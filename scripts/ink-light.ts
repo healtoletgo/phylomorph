@@ -98,7 +98,7 @@ window.glowRing = (night) => {
   document.body.appendChild(c3);
   const q = Ink.scene(c3, { clock: () => 0, number: 3 });
   // a thin stroke, as a stem is: thinner than the glow's taps are apart
-  q.add({ at: { box: [0.5, 0.5] }, depth: 1, material: { colour: [63, 122, 52], glow: 1 }, drops: Ink.stroke([[-40, 0], [40, 0]], () => 0.8) });
+  q.add({ at: { box: [0.5, 0.5] }, depth: 1, material: { colour: [63, 122, 52], glow: 1 }, drops: Ink.stroke([[-40, 0], [40, 0]], Ink.fromRadius(() => 0.8)) });
   q.set({ night, palette: Ink.palettes.gilded });
   const r = Ink.pixels(q, 0);
   if (r.kind !== 'webgl2') return null;
@@ -142,7 +142,7 @@ window.strip = (night) => {
   const q = Ink.scene(c5, { clock: () => 0, number: 5 });
   const y = (x) => 60 + 12 * Math.sin((x - 20) / 320 * Math.PI);
   const path = []; for (let x = 20; x <= 340; x += 8) path.push([x, y(x)]);
-  q.add({ at: { box: [0, 0] }, depth: 1, material: { colour: [63, 122, 52], translucency: 0.6 }, drops: Ink.stroke(path, (t) => 2.2 - 1.2 * t) });
+  q.add({ at: { box: [0, 0] }, depth: 1, material: { colour: [63, 122, 52], translucency: 0.6 }, drops: Ink.stroke(path, Ink.fromRadius((t) => 2.2 - 1.2 * t)) });
   q.add({ at: { box: [0.3, 0.1] }, depth: 3, light: { radius: 300, strength: 0.7 } });
   q.add({ at: { box: [0.7, 0.6] }, depth: 0.3, light: { radius: 200, strength: 0.8 } });
   q.set({ night, palette: Ink.palettes.gilded });
@@ -190,7 +190,7 @@ for (let i = 0; i < 24; i++) {
   const U = (f) => Math.min(f.w, f.h) * 0.3;
   s.add({ at: { box: [0.3, 0.2] }, depth: 3, light: (f) => ({ radius: U(f) * 4, strength: 0.7 }) });
   s.add({ at: { box: [0.5, 0.55] }, depth: 1, material: { ...(i % 3 ? { colour: Ink.hex(['#3f7a34', '#c08a1e', '#5b7fa6'][i % 3]) } : {}), ...Ink.styles[STY[i % STY.length]] },
-    drops: (f) => [Ink.drop(-0.6 * U(f), 0, (0.5 * U(f)) ** 2), ...Ink.stroke([[-0.6 * U(f), 0], [0.2 * U(f), -0.5 * U(f)], [0.9 * U(f), 0.2 * U(f)]], (t) => U(f) * (0.05 + 0.08 * Math.sin(Math.PI * t)))] });
+    drops: (f) => [Ink.drop(-0.6 * U(f), 0, (0.5 * U(f)) ** 2), ...Ink.stroke([[-0.6 * U(f), 0], [0.2 * U(f), -0.5 * U(f)], [0.9 * U(f), 0.2 * U(f)]], Ink.fromRadius((t) => U(f) * (0.05 + 0.08 * Math.sin(Math.PI * t))))] });
   scenes.push(s);
 }
 // how many canvases show ink at their own size (CSS size × DPR)

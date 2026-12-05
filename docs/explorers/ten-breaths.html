@@ -129,13 +129,14 @@ var Ink = (() => {
     emit: () => emit,
     fieldAt: () => fieldAt,
     fitName: () => fitName,
+    fromRadius: () => fromRadius,
     gather: () => gather,
     given: () => given,
     grey: () => grey,
     hash01: () => hash01,
     hex: () => hex,
     join: () => join,
-    lay: () => lay,
+    lay: () => lay2,
     lean: () => lean,
     lengthOf: () => lengthOf,
     lock: () => lock,
@@ -1183,17 +1184,17 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       gl.uniform1f(U["uLightA"] ?? null, p.lightA);
       gl.uniform4f(U["uDrawn"] ?? null, f.drawn.opacity, f.drawn.translucency, f.drawn.glow, f.drawn.lit);
       gl.uniform2f(U["uLine"] ?? null, f.drawn.outline, f.coloured ? 1 : 0);
-      const reach = lightsFor(lights, box);
+      const reach2 = lightsFor(lights, box);
       const L = new Float32Array(LIGHTS * 4);
       const Ls = new Float32Array(LIGHTS * 2);
-      reach.forEach((l, i) => {
+      reach2.forEach((l, i) => {
         L.set([l.x, l.y, l.depth, l.radius], i * 4);
         Ls.set([l.strength, l.sign], i * 2);
       });
-      gl.uniform1i(U["uN"] ?? null, reach.length);
+      gl.uniform1i(U["uN"] ?? null, reach2.length);
       gl.uniform4fv(U["uL"] ?? null, L);
       gl.uniform2fv(U["uLs"] ?? null, Ls);
-      const sh = shadowOf(reach, f, box, f.depth - farthest + GROUND_GAP);
+      const sh = shadowOf(reach2, f, box, f.depth - farthest + GROUND_GAP);
       gl.uniform4f(U["uShadow"] ?? null, -sh[0] * fw / w, sh[1] * fh / h, sh[2], sh[3] * (fw / w / 0.5));
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -1207,11 +1208,11 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     const half = Math.hypot((box[2] ?? 0) - cx, (box[3] ?? 0) - cy);
     return lights.filter((l) => l.strength > 0 && l.radius > 0 && Math.hypot(l.x - cx, l.y - cy) < l.radius + half).map((l) => ({ l, s: l.strength * (1 - Math.min(1, Math.hypot(l.x - cx, l.y - cy) / (l.radius + half))) })).sort((a, b) => b.s - a.s).slice(0, LIGHTS).map((x) => x.l);
   }
-  function shadowOf(reach, f, box, gap) {
+  function shadowOf(reach2, f, box, gap) {
     const cx = ((box[0] ?? 0) + (box[2] ?? 0)) / 2;
     const cy = ((box[1] ?? 0) + (box[3] ?? 0)) / 2;
     const amb = ambientShadow(f.lift);
-    const key = reach.find((l) => l.sign > 0 && l.depth > f.depth);
+    const key = reach2.find((l) => l.sign > 0 && l.depth > f.depth);
     if (!key) return [0, amb.offset, amb.strength, amb.blur];
     const dz = (key.depth - f.depth) * DEPTH_PX;
     const dx = key.x - cx;
@@ -1419,8 +1420,26 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     while (out.length < n) out.push(last2);
     return out;
   }
-  var FINE = 0.9;
   function stroke(path, profile, o = {}) {
+    if (typeof profile === "function")
+      return lay(
+        path,
+        (s) => radiusFor(profile(s)),
+        () => 0,
+        o
+      );
+    const left = (s) => Math.max(0, profile.left(s));
+    const right = (s) => Math.max(0, profile.right(s));
+    return lay(
+      path,
+      (s) => radiusFor((left(s) + right(s)) / 2),
+      (s) => (left(s) - right(s)) / 2,
+      o
+    );
+  }
+  var fromRadius = (radius) => (s) => halfWidthOf(radius(s));
+  var FINE = 0.9;
+  function lay(path, radius, shift, o) {
     const total = lengthOf(path);
     const out = [];
     if (total <= 0) return out;
@@ -1429,9 +1448,10 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     let at = 0;
     for (let guard = 0; guard < 4096 && at <= total; guard++) {
       const s = at / total;
-      const r = Math.max(0.05, profile(s));
+      const r = Math.max(0.05, radius(s));
       const want = Math.min(1, Math.max(0, s)) * total;
       let p = path[0] ?? [0, 0];
+      let left = [0, 0];
       for (; seg < path.length; seg++) {
         const a = path[seg - 1];
         const b = path[seg];
@@ -1439,16 +1459,62 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
         if (want - before <= l || seg === path.length - 1) {
           const u = l > 0 ? Math.min(1, (want - before) / l) : 0;
           p = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+          if (l > 0) left = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l];
           break;
         }
         before += l;
       }
-      const step = Math.max(0.35 * r, r < 1 ? Math.min(FINE, total / 2) : 0, total / 4e3);
-      out.push(drop(p[0], p[1], r * r * (step / (0.35 * r)), o));
+      const k = shift(s);
+      const fine = Math.min(FINE, total / 2) * Math.min(1, Math.max(0, (1 - r) / 0.9));
+      const step = Math.max(0.35 * r, fine, total / 4e3);
+      out.push(drop(p[0] + left[0] * k, p[1] + left[1] * k, r * r * (step / (0.35 * r)), o));
       at += step;
     }
     return out;
   }
+  var KNOTS = [0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 1, 1.5, 2, 4, 8];
+  var reach = null;
+  function reaches() {
+    if (reach) return reach;
+    reach = KNOTS.map((r) => {
+      const L = Math.max(200, r * 40);
+      const ds = lay(
+        [
+          [0, 0],
+          [L, 0]
+        ],
+        () => r,
+        () => 0,
+        {}
+      );
+      let lo = 0;
+      let hi = r * 12;
+      for (let i = 0; i < 40; i++) {
+        const m = (lo + hi) / 2;
+        if (coverage(fieldAt(ds, L / 2, m)) >= 0.5) lo = m;
+        else hi = m;
+      }
+      return lo;
+    });
+    return reach;
+  }
+  var between = (xs, ys, x) => {
+    const n = xs.length - 1;
+    const first = xs[0];
+    if (x <= first) return x / first * ys[0];
+    for (let i = 1; i <= n; i++) {
+      const x1 = xs[i];
+      if (x <= x1 || i === n) {
+        const x0 = xs[i - 1];
+        const y0 = ys[i - 1];
+        const y1 = ys[i];
+        return y0 + (x - x0) / (x1 - x0) * (y1 - y0);
+      }
+    }
+    return 0;
+  };
+  var halfWidthOf = (r) => between(KNOTS, reaches(), r);
+  var radiusFor = (halfWidth) => between(reaches(), KNOTS, halfWidth);
   var given = (places, mass, o = {}) => places.map((p, i) => drop(p[0], p[1], typeof mass === "function" ? mass(i) : mass, o));
 
   // src/ink/places.ts
@@ -2314,7 +2380,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
   }
 
   // src/ink/verbs.ts
-  var lay = (ds, k) => ds.map((d, i) => change([d], { mass: 0 }, 1 - ease(k * ds.length - i))[0] ?? d);
+  var lay2 = (ds, k) => ds.map((d, i) => change([d], { mass: 0 }, 1 - ease(k * ds.length - i))[0] ?? d);
   var confirm = (ds, k) => change(ds, { weight: 1 }, k);
   var warm = (ds, k) => change(ds, { warmth: 1 }, k);
   var grey = (ds, k) => change(ds, { grey: 1 }, k);
@@ -2354,7 +2420,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       return { ...d, x: about[0] + x * c - y * s, y: about[1] + x * s + y * c };
     });
   };
-  var lean = (ds, reach, k, share, f) => f.still ? [...ds] : ds.map((d) => ({ ...d, x: d.x + reach[0] * clamp01(k) * share(d), y: d.y + reach[1] * clamp01(k) * share(d) }));
+  var lean = (ds, reach2, k, share, f) => f.still ? [...ds] : ds.map((d) => ({ ...d, x: d.x + reach2[0] * clamp01(k) * share(d), y: d.y + reach2[1] * clamp01(k) * share(d) }));
   var bloom = (d, k, f) => {
     const u = clamp01(k);
     const r = radiusOf(d);

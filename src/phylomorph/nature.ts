@@ -1,7 +1,7 @@
 // The natural world in the ink core's words: a hill is a stroke along its ridge, wide enough to reach below the frame; a
 // blade, a stem, a leaf and a petal are strokes with profiles; a plume is drops. Air moves strokes: each reads the air at
 // its own root, a little late, and bends by it from the root outward, more where it is long and thin.
-import { type Drop, drop, hash01, type Point, rng, stroke } from '../ink/index.ts';
+import { type Drop, drop, fromRadius, hash01, type Point, rng, stroke } from '../ink/index.ts';
 
 /** The air at a place and time: the wind's gusts and the breath's out-breath, in px per unit of reach. */
 export interface Air {
@@ -55,7 +55,12 @@ export function land(top: (x: number) => number, w: number, h: number): Drop[] {
     const path: Point[] = [];
     const step = Math.max(r * 0.8, w / 120);
     for (let x = -0.12 * w; x <= 1.12 * w; x += step) path.push([x, top(x) + below + half]);
-    out.push(...stroke(path, () => r));
+    out.push(
+      ...stroke(
+        path,
+        fromRadius(() => r),
+      ),
+    );
     below += half * 1.1;
     r *= 2;
   }
@@ -81,7 +86,12 @@ export function grass(
     const lean = curl + (air(0.15 + r() * 0.4) * height * 0.32) / stiff;
     const wide = size * (0.012 + 0.012 * r());
     const path = blade([root[0] + spread, root[1]], height, lean, (r() - 0.5) * size * 0.2);
-    out.push(...stroke(path, (s) => (wide * (1 - s) ** 0.85 + size * 0.0007) / 3.8));
+    out.push(
+      ...stroke(
+        path,
+        fromRadius((s) => (wide * (1 - s) ** 0.85 + size * 0.0007) / 3.8),
+      ),
+    );
   }
   return out;
 }
@@ -92,7 +102,10 @@ export function plume(number: number, key: string, root: Point, size: number, ai
   const height = size * (0.8 + 0.3 * r());
   const lean = (r() - 0.5) * size * 0.25 + air(0.3) * height * 0.22;
   const path = blade(root, height, lean, (r() - 0.5) * size * 0.12, 20);
-  const out = stroke(path, (s) => (size * 0.0024 * (1 - 0.5 * s)) / 3.8);
+  const out = stroke(
+    path,
+    fromRadius((s) => (size * 0.0024 * (1 - 0.5 * s)) / 3.8),
+  );
   // the head: fine drops either side of the stem's last fifth, longest in its middle, a little warm where light catches
   const n = path.length - 1;
   for (let i = 0; i < 260; i++) {
@@ -138,7 +151,10 @@ export function flower(
   const height = size * g;
   const lean = air(0.25) * height * 0.18 - size * 0.06;
   const path = blade(root, height, lean, size * 0.08, 16);
-  const stem = stroke(path, (s) => (size * (0.011 * (1 - s) + 0.004)) / 3.8);
+  const stem = stroke(
+    path,
+    fromRadius((s) => (size * (0.011 * (1 - s) + 0.004)) / 3.8),
+  );
   const leaves: Drop[] = [];
   const along = (s: number): Point => {
     const i = Math.min(path.length - 2, Math.floor(s * (path.length - 1)));
@@ -171,7 +187,12 @@ export function flower(
       ]);
     }
     // a leaf's profile: narrow at the stalk, widest a third of the way, to a point
-    leaves.push(...stroke(leafPath, (u) => (len * 0.13 * Math.sin(Math.PI * u ** 0.75) ** 1.2 + size * 0.0015) / 3.8));
+    leaves.push(
+      ...stroke(
+        leafPath,
+        fromRadius((u) => (len * 0.13 * Math.sin(Math.PI * u ** 0.75) ** 1.2 + size * 0.0015) / 3.8),
+      ),
+    );
   });
   const head = path[path.length - 1] ?? root;
   const petals: Drop[] = [];
@@ -194,7 +215,10 @@ export function flower(
         ]);
       }
       petals.push(
-        ...stroke(p, (u) => (len * 0.2 * Math.sin(Math.PI * Math.min(1, 0.15 + u * 0.9)) ** 0.8 + 0.4) / 3.8),
+        ...stroke(
+          p,
+          fromRadius((u) => (len * 0.2 * Math.sin(Math.PI * Math.min(1, 0.15 + u * 0.9)) ** 0.8 + 0.4) / 3.8),
+        ),
       );
     }
     // its centre: a small whorl of warm drops (the golden angle), in front of the petals
@@ -223,7 +247,10 @@ function leafAt(base: Point, a: number, len: number, curl: number): Drop[] {
     x += (Math.cos(b) * len) / n;
     y += (Math.sin(b) * len) / n;
   }
-  return stroke(path, (u) => (len * 0.15 * Math.sin(Math.PI * u ** 0.7) ** 1.1 + len * 0.01) / 3.8);
+  return stroke(
+    path,
+    fromRadius((u) => (len * 0.15 * Math.sin(Math.PI * u ** 0.7) ** 1.1 + len * 0.01) / 3.8),
+  );
 }
 
 export interface Branch {
@@ -257,7 +284,7 @@ export function branch(
   const thick = len * 0.024;
   const wood = stroke(
     stem.map((q) => q.p),
-    (s) => (thick * (1 - s) ** 0.8 + len * 0.002) / 3.8,
+    fromRadius((s) => (thick * (1 - s) ** 0.8 + len * 0.002) / 3.8),
   );
   const leaves: Drop[] = [];
   const nt = 7 + Math.floor(r() * 3);
@@ -284,7 +311,7 @@ export function branch(
     wood.push(
       ...stroke(
         tw.map((q) => q.p),
-        (u) => (thick * 0.35 * (1 - u) + len * 0.0015) / 3.8,
+        fromRadius((u) => (thick * 0.35 * (1 - u) + len * 0.0015) / 3.8),
       ),
     );
     // leaves hang singly along the twig's outer part, each its own way, pulled toward down, a few at its tip

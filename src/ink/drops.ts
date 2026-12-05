@@ -1,6 +1,7 @@
 // Every ink thing is drops (ink and light, Every ink thing is drops). A drop is a place in its thing's frame, a mass, a
 // weight, a warmth and a grey; it has no colour and no depth of its own (both are its thing's). A stroke is drops along a
 // path; a given outline is drops whose places are data.
+import { coverage, fieldAt } from './field.ts';
 
 export type Point = readonly [number, number];
 export interface Drop {
@@ -97,14 +98,51 @@ export function spaced(paths: readonly (readonly Point[])[], n: number): Point[]
   return out;
 }
 
+/** A profile: how far a stroke's ink reaches from its path, as s goes 0..1 along it, in the path's units (its half-width). */
+export type Profile = (s: number) => number;
+/** A stroke's two sides: how far its ink reaches to the left of its path, as the path runs, and to the right. */
+export interface Sides {
+  left: Profile;
+  right: Profile;
+}
+
 /**
- * stroke(path, profile): drops along a path, each drop's radius what the profile says there (in the path's units, as s
- * goes 0..1), close enough to run together into a row about 3.8 times as wide as the profile. A leaf and a petal are
- * profiles. The renderer draws such a close run as its strip (field.ts), the same field.
+ * stroke(path, profile): ink along a path, reaching as far from it as the profile says at each place (or, given two sides,
+ * as far to each side; a side below zero is zero). A leaf and a petal are profiles. It is drops, close enough to run
+ * together, so it can divide; the renderer draws such a close run as its strip (field.ts), the same field, and the width it
+ * draws is the profile's.
  */
+export function stroke(path: readonly Point[], profile: Profile | Sides, o: DropOptions = {}): Drop[] {
+  if (typeof profile === 'function')
+    return lay(
+      path,
+      (s) => radiusFor(profile(s)),
+      () => 0,
+      o,
+    );
+  const left = (s: number): number => Math.max(0, profile.left(s));
+  const right = (s: number): number => Math.max(0, profile.right(s));
+  return lay(
+    path,
+    (s) => radiusFor((left(s) + right(s)) / 2),
+    (s) => (left(s) - right(s)) / 2,
+    o,
+  );
+}
+
+/** A profile given as its drops' radii, as strokes took it before profiles were drawn widths. For pages not yet moved over. */
+export const fromRadius =
+  (radius: Profile): Profile =>
+  (s) =>
+    halfWidthOf(radius(s));
+
 /** The least spacing of a stroke's drops (px): below a texel, closer drops add only cost. */
 const FINE = 0.9;
-export function stroke(path: readonly Point[], profile: (s: number) => number, o: DropOptions = {}): Drop[] {
+/**
+ * Drops along a path, each of the radius given there, its centre moved by shift (toward the path's left) from the path.
+ * The shift follows each straight piece of the path, so at a sharp corner of a two-sided stroke its edge steps.
+ */
+function lay(path: readonly Point[], radius: Profile, shift: Profile, o: DropOptions): Drop[] {
   const total = lengthOf(path);
   const out: Drop[] = [];
   if (total <= 0) return out;
@@ -114,9 +152,10 @@ export function stroke(path: readonly Point[], profile: (s: number) => number, o
   let at = 0;
   for (let guard = 0; guard < 4096 && at <= total; guard++) {
     const s = at / total;
-    const r = Math.max(0.05, profile(s));
+    const r = Math.max(0.05, radius(s));
     const want = Math.min(1, Math.max(0, s)) * total;
     let p: Point = path[0] ?? [0, 0];
+    let left: Point = [0, 0];
     for (; seg < path.length; seg++) {
       const a = path[seg - 1] as Point;
       const b = path[seg] as Point;
@@ -124,19 +163,73 @@ export function stroke(path: readonly Point[], profile: (s: number) => number, o
       if (want - before <= l || seg === path.length - 1) {
         const u = l > 0 ? Math.min(1, (want - before) / l) : 0;
         p = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+        if (l > 0) left = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l];
         break;
       }
       before += l;
     }
+    const k = shift(s);
     // drops 0.35 radii apart; where the stroke is finer than a pixel (radius under 1), up to FINE px apart, each heavier by
     // as much: the mass per length (what the field of a line is) is the same, with far fewer drops, and they still join
-    // (field.ts, NEAR). Wider strokes are as they were: each drop as wide as the profile.
-    const step = Math.max(0.35 * r, r < 1 ? Math.min(FINE, total / 2) : 0, total / 4000);
-    out.push(drop(p[0], p[1], r * r * (step / (0.35 * r)), o));
+    // (field.ts, NEAR). The wider spacing comes in gradually as the radius falls from 1, so the drawn width rises with the
+    // radius everywhere and has no step where it begins (a tapering blade passes through it).
+    const fine = Math.min(FINE, total / 2) * Math.min(1, Math.max(0, (1 - r) / 0.9));
+    const step = Math.max(0.35 * r, fine, total / 4000);
+    out.push(drop(p[0] + left[0] * k, p[1] + left[1] * k, r * r * (step / (0.35 * r)), o));
     at += step;
   }
   return out;
 }
+
+// ---------------------------------------------------------------- the width a stroke draws
+// How far the ink of a straight run of drops of radius r reaches from its path, measured once on the field itself (where
+// its coverage is half), at these radii; between them it is linear, past the last it grows as the last did. It rises with
+// r everywhere, so it has one inverse: the radius that draws a given half-width.
+const KNOTS = [0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 1, 1.5, 2, 4, 8];
+let reach: number[] | null = null;
+function reaches(): number[] {
+  if (reach) return reach;
+  reach = KNOTS.map((r) => {
+    const L = Math.max(200, r * 40);
+    const ds = lay(
+      [
+        [0, 0],
+        [L, 0],
+      ],
+      () => r,
+      () => 0,
+      {},
+    );
+    let lo = 0;
+    let hi = r * 12;
+    for (let i = 0; i < 40; i++) {
+      const m = (lo + hi) / 2;
+      if (coverage(fieldAt(ds, L / 2, m)) >= 0.5) lo = m;
+      else hi = m;
+    }
+    return lo;
+  });
+  return reach;
+}
+const between = (xs: readonly number[], ys: readonly number[], x: number): number => {
+  const n = xs.length - 1;
+  const first = xs[0] as number;
+  if (x <= first) return (x / first) * (ys[0] as number);
+  for (let i = 1; i <= n; i++) {
+    const x1 = xs[i] as number;
+    if (x <= x1 || i === n) {
+      const x0 = xs[i - 1] as number;
+      const y0 = ys[i - 1] as number;
+      const y1 = ys[i] as number;
+      return y0 + ((x - x0) / (x1 - x0)) * (y1 - y0);
+    }
+  }
+  return 0;
+};
+/** The half-width a run of drops of radius r draws. */
+export const halfWidthOf = (r: number): number => between(KNOTS, reaches(), r);
+/** The radius of drops that draws a half-width. */
+export const radiusFor = (halfWidth: number): number => between(reaches(), KNOTS, halfWidth);
 
 /** A given outline: drops at places the data gives (a hill's ridge, a body's skin), each of the given mass. */
 export const given = (places: readonly Point[], mass: number | ((i: number) => number), o: DropOptions = {}): Drop[] =>

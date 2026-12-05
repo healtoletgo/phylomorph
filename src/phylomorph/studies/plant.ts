@@ -3,6 +3,7 @@ import {
   type Drop,
   drop,
   type Frame,
+  fromRadius,
   hash01,
   hex,
   lay,
@@ -52,7 +53,7 @@ function leaf(a: Point, b: Point, width: number): Drop[] {
     return Math.max(0.01, width * w * teeth * (leafKind === 'lance' ? 0.65 : 1));
   };
   const m = between(a, b, 0.52);
-  return stroke([a, [m[0], m[1] - width * 1.3], b], profile);
+  return stroke([a, [m[0], m[1] - width * 1.3], b], fromRadius(profile));
 }
 
 function light(s: Scene, at: () => Point, strength: (f: Frame) => number, radius: number, depth: () => number): void {
@@ -216,7 +217,10 @@ const sunlight = demo(
         const p = path[11] ?? root(f);
         const q = path[16] ?? root(f);
         return [
-          ...stroke(path, (j) => u * (0.016 - j * 0.01)),
+          ...stroke(
+            path,
+            fromRadius((j) => u * (0.016 - j * 0.01)),
+          ),
           ...leaf(p, [p[0] - u * 0.47, p[1] - u * 0.18], u * 0.05),
           ...leaf(q, [q[0] + u * 0.44, q[1] - u * 0.1], u * 0.047),
         ];
@@ -249,7 +253,10 @@ const plant = (stem: Drop[] = [], leaves: Drop[] = [], head: Drop[] = []): Plant
 function seedHead(root: Point, u: number, age: number, drift: number): Plant {
   const stemSize = 0.12 + 0.82 * smooth(0, 0.55, age);
   const stalk = blade(root, u * stemSize, u * drift * 0.18, u * 0.08, 12);
-  const stem = stroke(stalk, (k) => u * (0.007 - 0.003 * k));
+  const stem = stroke(
+    stalk,
+    fromRadius((k) => u * (0.007 - 0.003 * k)),
+  );
   const node = stalk[6] ?? root;
   const tip = stalk.at(-1) ?? root;
   const leaves = leaf(node, [node[0] - u * 0.24 * age, node[1] - u * 0.13 * age], u * 0.012 * age);
@@ -277,7 +284,7 @@ function seedHead(root: Point, u: number, age: number, drift: number): Plant {
             [x, y],
             [x + (x - tip[0]) * 0.45, y - u * 0.08],
           ],
-          () => u * 0.0025,
+          fromRadius(() => u * 0.0025),
         ),
       );
   }
@@ -299,9 +306,12 @@ function seedling(root: Point, u: number, age: number): Plant {
         [root[0] + u * 0.08 * rootLength, root[1] + u * 0.14 * rootLength],
         [root[0] - u * 0.02 * rootLength, root[1] + u * 0.58 * rootLength],
       ],
-      (k) => u * (0.008 - 0.006 * k),
+      fromRadius((k) => u * (0.008 - 0.006 * k)),
     ),
-    ...stroke(path, () => u * 0.009 * lift),
+    ...stroke(
+      path,
+      fromRadius(() => u * 0.009 * lift),
+    ),
   ];
   const leaves: Drop[] = [];
   for (const sign of [-1, 1]) {
@@ -331,13 +341,21 @@ function shrub(root: Point, u: number, age: number): Plant {
     const tip = between(node, [node[0] + sign * u * 0.38, node[1] - u * 0.25], stage);
     if (stage > 0) {
       leaves.push(...leaf(node, [node[0] - sign * u * stage * 0.22, node[1] - u * stage * 0.16], u * stage * 0.029));
-      stem.push(...stroke([node, tip], () => u * stage * 0.006));
+      stem.push(
+        ...stroke(
+          [node, tip],
+          fromRadius(() => u * stage * 0.006),
+        ),
+      );
       const bud = smooth(0.7, 0.96, age);
       if (bud) leaves.push(...leaf(tip, [tip[0] + sign * u * bud * 0.15, tip[1] - u * bud * 0.12], u * bud * 0.025));
     }
   }
   stem.push(
-    ...stroke(blade(root, u * (0.1 + 0.74 * smooth(0, 0.72, age)), 0, u * 0.04), (k) => u * (0.02 - k * 0.017)),
+    ...stroke(
+      blade(root, u * (0.1 + 0.74 * smooth(0, 0.72, age)), 0, u * 0.04),
+      fromRadius((k) => u * (0.02 - k * 0.017)),
+    ),
   );
   return plant(stem, leaves);
 }
@@ -350,18 +368,35 @@ function spring(f: Frame, root: Point, u: number, age: number): Plant {
   const stem: Drop[] = [];
   const leaves: Drop[] = [];
   const tip: Point = [root[0] + u, root[1] - u * 0.2];
-  stem.push(...stroke([root, tip], (k) => u * (0.029 - 0.025 * k)));
+  stem.push(
+    ...stroke(
+      [root, tip],
+      fromRadius((k) => u * (0.029 - 0.025 * k)),
+    ),
+  );
   for (let i = 1; i <= 10; i++) {
     const node = between(root, tip, i / 11);
     const sign = i % 2 ? -1 : 1;
     const outer: Point = [node[0] + u * 0.32, node[1] + sign * u * 0.23];
-    stem.push(...stroke([node, outer], (k) => u * (0.012 - 0.008 * k)));
+    stem.push(
+      ...stroke(
+        [node, outer],
+        fromRadius((k) => u * (0.012 - 0.008 * k)),
+      ),
+    );
     for (let j = 1; j < 10; j++) {
       const p = between(node, outer, j / 10);
       const newest = j > 6 ? smooth(0.32, 0.88, age) : 1;
       const flicker = f.still ? 0 : Math.sin(f.t / 2000 + i + j) * u * 0.005;
       const q: Point = [p[0] + u * 0.08 * newest, p[1] + (j % 2 ? -1 : 1) * u * 0.12 * newest + flicker];
-      if (newest) leaves.push(...stroke([p, q], (k) => u * newest * (0.005 - 0.003 * k), { warmth: j > 6 ? 0.25 : 0 }));
+      if (newest)
+        leaves.push(
+          ...stroke(
+            [p, q],
+            fromRadius((k) => u * newest * (0.005 - 0.003 * k)),
+            { warmth: j > 6 ? 0.25 : 0 },
+          ),
+        );
     }
   }
   return plant(stem, leaves);
@@ -416,7 +451,7 @@ for (const [key, label] of garden) {
               ? []
               : stroke(
                   [point(f, 0, key === 'seedling' ? 0.61 : 0.93), point(f, 1, key === 'seedling' ? 0.61 : 0.93)],
-                  () => size(f) * 0.005,
+                  fromRadius(() => size(f) * 0.005),
                 ),
         });
         s.add({
@@ -537,7 +572,10 @@ demo(
             const q = { ...f, t: f.t - (1 - x) * 4000 };
             return [f.w * x, f.h * (0.18 + 0.21 * i - 0.14 * air(q, f.w * x, i * 0.27))];
           });
-          return stroke(path, () => Math.max(0.55, size(f) * 0.004));
+          return stroke(
+            path,
+            fromRadius(() => Math.max(0.55, size(f) * 0.004)),
+          );
         },
       });
     }
@@ -559,8 +597,16 @@ const flowers = demo('choices', (s) => {
       const root = point(f, 0.5, 0.97);
       const base = point(f, 0.5, 0.61);
       return [
-        ...stroke([root, base], () => size(f) * 0.014),
-        ...labels.flatMap((_, i) => stroke([base, tip(f, i)], () => size(f) * 0.009)),
+        ...stroke(
+          [root, base],
+          fromRadius(() => size(f) * 0.014),
+        ),
+        ...labels.flatMap((_, i) =>
+          stroke(
+            [base, tip(f, i)],
+            fromRadius(() => size(f) * 0.009),
+          ),
+        ),
       ];
     },
   });
@@ -578,7 +624,7 @@ const flowers = demo('choices', (s) => {
               [p[0] - u * 0.6, p[1]],
               [p[0] + u * 0.6, p[1]],
             ],
-            () => u * 0.4,
+            fromRadius(() => u * 0.4),
             { warmth: 0.17 },
           ),
         ];
@@ -609,7 +655,10 @@ const flowers = demo('choices', (s) => {
       const b = flower(plantNumber, root, u * 0.43, noWind, k, k);
       return [
         ...lay(
-          stroke([p, root], () => u * 0.008),
+          stroke(
+            [p, root],
+            fromRadius(() => u * 0.008),
+          ),
           k,
         ),
         ...b.stem,

@@ -2,7 +2,18 @@
 // the name rule, the size rule, light (continuous in the light's place), one space, the movers.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { drop, given, radiusOf, spaced, stroke, totalMass } from '../src/ink/drops.ts';
+import {
+  type Drop,
+  drop,
+  fromRadius,
+  given,
+  halfWidthOf,
+  radiusFor,
+  radiusOf,
+  spaced,
+  stroke,
+  totalMass,
+} from '../src/ink/drops.ts';
 import { CUT, coverage, fieldAt, HI, LO, shareAt, thickness } from '../src/ink/field.ts';
 import { onInk, onTriangles, pick } from '../src/ink/hit.ts';
 import {
@@ -68,19 +79,66 @@ test('thickness is 0 at the edge and grows inward, never past 1', () => {
   }
 });
 
-test('a stroke is drops along its path, as wide as its profile', () => {
-  const ds = stroke(
-    [
-      [0, 0],
-      [100, 0],
-    ],
-    (s) => 2 + 6 * s,
-  );
+/** How far a stroke's ink reaches from its path across x = at, toward +y (where its coverage is half). */
+const reachAt = (ds: readonly Drop[], at: number, cx = 0, cy = 0, dir = 1): number => {
+  let lo = 0;
+  let hi = 400;
+  for (let i = 0; i < 40; i++) {
+    const m = (lo + hi) / 2;
+    if (coverage(fieldAt(ds, at + cx, cy + dir * m)) >= 0.5) lo = m;
+    else hi = m;
+  }
+  return lo;
+};
+const line = (L: number): [number, number][] => [
+  [0, 0],
+  [L, 0],
+];
+
+test('a stroke draws its profile: the ink reaches as far from the path as the profile says', () => {
+  for (const w of [0.6, 1, 2, 4, 10, 40]) {
+    const L = Math.max(200, w * 30);
+    const got = reachAt(
+      stroke(line(L), () => w),
+      L / 2,
+    );
+    assert.ok(Math.abs(got - w) <= Math.max(0.02 * w, 0.03), `half-width ${w}: drew ${got.toFixed(3)}`);
+  }
+  const ds = stroke(line(100), (s) => 2 + 6 * s);
   assert.ok(ds.length > 10);
-  assert.ok(near(radiusOf(ds[0] ?? drop(0, 0, 0)), 2, 1e-6), "starts at the profile's width");
-  const last = ds[ds.length - 1] ?? drop(0, 0, 0);
-  assert.ok(Math.abs(radiusOf(last) - 8) < 0.5, 'ends near it');
-  assert.ok(onInk(ds, 50, 0) && !onInk(ds, 50, 20), 'the row fills its profile and no more');
+  assert.ok(onInk(ds, 50, 4) && !onInk(ds, 50, 9), 'the row fills its profile and no more');
+});
+
+test('the width a run of drops draws rises with their radius everywhere, so a profile has one radius', () => {
+  let was = 0;
+  for (let r = 0.06; r < 12; r *= 1.07) {
+    const w = halfWidthOf(r);
+    assert.ok(w > was, `rises at r = ${r.toFixed(3)}`);
+    assert.ok(near(radiusFor(w), r, 1e-9 + r * 1e-9), 'radiusFor is its inverse');
+    was = w;
+  }
+});
+
+test('fromRadius keeps a stroke given as radii exactly as it was drawn', () => {
+  const ds = stroke(
+    line(100),
+    fromRadius((s) => 2 + 6 * s),
+  );
+  assert.ok(near(radiusOf(ds[0] ?? drop(0, 0, 0)), 2, 1e-6), "starts at the profile's radius");
+  assert.ok(Math.abs(radiusOf(ds[ds.length - 1] ?? drop(0, 0, 0)) - 8) < 0.5, 'ends near it');
+});
+
+test('a stroke with two sides reaches as far as each says, to its left and to its right', () => {
+  // the path runs toward +x, so its left is toward −y (up the page)
+  const ds = stroke(line(300), { left: () => 12, right: () => 4 });
+  const left = reachAt(ds, 150, 0, 0, -1);
+  const right = reachAt(ds, 150, 0, 0, 1);
+  assert.ok(
+    Math.abs(left - 12) < 0.3 && Math.abs(right - 4) < 0.3,
+    `left ${left.toFixed(2)}, right ${right.toFixed(2)}`,
+  );
+  const none = stroke(line(300), { left: () => 6, right: () => -3 });
+  assert.ok(reachAt(none, 150, 0, 0, 1) < 0.3, 'a side below zero is zero');
 });
 
 test('spaced places and given outlines', () => {
@@ -111,7 +169,7 @@ test('places are measured on the thing: on a drop, on a stroke, on its box, on a
       [0, 0],
       [100, 0],
     ],
-    () => 4,
+    fromRadius(() => 4),
   );
   const a = measure(ds, { along: 0.5, across: 1 });
   assert.ok(Math.abs(a[0] - 50) < 2 && Math.abs(a[1] - 4) < 0.01, `half along, at its edge: ${a}`);
@@ -516,7 +574,7 @@ test('the mesh path: a close run of drops is drawn as its strip, which matches t
       [0, 0],
       [200, 0],
     ],
-    () => 4,
+    fromRadius(() => 4),
   );
   assert.equal(strips(st).lone.length, 0);
   for (const [x, dx, dy] of [
@@ -552,7 +610,7 @@ test('the mesh path: a close run of drops is drawn as its strip, which matches t
       [0, 0],
       [40, 0],
     ],
-    () => 3,
+    fromRadius(() => 3),
   );
   const before = strip(moved, 20, 10);
   (moved[10] as D).y = 30;
@@ -566,7 +624,7 @@ test('the mesh path: a close run of drops is drawn as its strip, which matches t
       [40, 10],
       [80, 0],
     ],
-    (t) => 6 * Math.sin(Math.PI * t) + 0.3,
+    fromRadius((t) => 6 * Math.sin(Math.PI * t) + 0.3),
   );
   const { pieces } = strips(pet);
   const len = (p: (typeof pieces)[number]) => Math.hypot(p.bx - p.ax, p.by - p.ay);
@@ -597,7 +655,7 @@ test('a thing keeps its strips while its drops do not change, and never a stale 
         [0, dy],
         [60, dy],
       ],
-      () => 3,
+      fromRadius(() => 3),
       { weight: w },
     );
   const a = keptStrips(key, laid(0));

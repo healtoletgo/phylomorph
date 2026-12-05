@@ -6,6 +6,7 @@ import {
   divide,
   drop,
   type Frame,
+  fromRadius,
   gather,
   grey,
   hash01,
@@ -75,7 +76,7 @@ function continuum(s: Scene, palette: Palette = palettes.gilded, night = true): 
     const origin = point(f, 0.5, 0.49);
     const outline = stroke(
       circle(f, origin, size(f) * 0.3, 40).slice(1, -2),
-      (j) => size(f) * (0.004 + 0.01 * Math.sin(Math.PI * j)),
+      fromRadius((j) => size(f) * (0.004 + 0.01 * Math.sin(Math.PI * j))),
     );
     const scatter = (amount: number) =>
       divide(warm(outline, 0.84), {
@@ -134,7 +135,12 @@ const ink =
   (s) => {
     groupInk(s, (f) => draw(f, f.still ? 0.58 : pulse(f)));
   };
-const arc = (f: Frame) => stroke(circle(f).slice(0, 20), () => size(f) * 0.009, gold);
+const arc = (f: Frame) =>
+  stroke(
+    circle(f).slice(0, 20),
+    fromRadius(() => size(f) * 0.009),
+    gold,
+  );
 const send: Drawing = (s) => {
   groupInk(s, (f) => [mark(f, 0.22, 0.5, 0.1), mark(f, 0.78, 0.5, 0.1)]);
   light(s, (f) => {
@@ -224,7 +230,10 @@ const states: [string, Drawing][] = [
         });
         return warm(
           lay(
-            stroke(path, () => size(f) * 0.009),
+            stroke(
+              path,
+              fromRadius(() => size(f) * 0.009),
+            ),
             k,
           ),
           k,
@@ -285,7 +294,11 @@ const lanes = demo(
         return rows.flatMap((events, i) => {
           const y = 0.33 + i * 0.34;
           return [
-            ...stroke([point(f, 0.04, y), point(f, 0.96, y)], () => 0.78, { weight: 0.64 }),
+            ...stroke(
+              [point(f, 0.04, y), point(f, 0.96, y)],
+              fromRadius(() => 0.78),
+              { weight: 0.64 },
+            ),
             ...events.map((x) => drop(f.w * x, f.h * y, 13, { warmth: x < grammar ? 0.9 : 0 })),
           ];
         });
@@ -294,7 +307,12 @@ const lanes = demo(
     s.add({
       depth: 0.2,
       material: { lit: 0, glow: 0.35 },
-      drops: (f) => stroke([point(f, grammar, 0.14), point(f, grammar, 0.86)], () => 0.6, { warmth: 0.9 }),
+      drops: (f) =>
+        stroke(
+          [point(f, grammar, 0.14), point(f, grammar, 0.86)],
+          fromRadius(() => 0.6),
+          { warmth: 0.9 },
+        ),
     });
   },
   { live: false },
@@ -384,7 +402,7 @@ const lineScene = card('parts-grid', 'strand', 'A strand with two ends', (s) => 
     const ends = [path[0], path[2]].map((p) => drop(p?.[0] ?? 0, p?.[1] ?? 0, (size(f) * 0.079) ** 2, gold));
     const width = (u: number): number =>
       size(f) * (profile === 'vine' ? 0.012 * Math.sin(Math.PI * u) : profile === 'cord' ? 0.014 : 0.006);
-    return ended ? ends : [...ends, ...stroke(path, width, gold)];
+    return ended ? ends : [...ends, ...stroke(path, fromRadius(width), gold)];
   });
   light(s, (f) => {
     const path = linePath(f);
@@ -453,17 +471,23 @@ for (const leaves of [false, true])
           const stem = blade(r, h, size(f) * 0.12, 0);
           if (!leaves)
             return lay(
-              stroke(stem, () => size(f) * 0.01),
+              stroke(
+                stem,
+                fromRadius(() => size(f) * 0.01),
+              ),
               f.still ? 1 : pulse(f),
             );
           const node = stem[5] ?? r;
           return [
-            ...stroke(stem, () => size(f) * 0.008),
+            ...stroke(
+              stem,
+              fromRadius(() => size(f) * 0.008),
+            ),
             ...[-1, 1].flatMap((sign) =>
               lay(
                 stroke(
                   [node, [node[0] + sign * h * 0.45, node[1] - h * 0.28]],
-                  (k) => h * Math.sin(k * Math.PI) * 0.055,
+                  fromRadius((k) => h * Math.sin(k * Math.PI) * 0.055),
                 ),
                 f.still ? 1 : pulse(f),
               ),
@@ -509,7 +533,11 @@ const space = demo(
         const status = parent('space-status');
         if (status.textContent !== saying) status.textContent = saying;
         return lay(
-          stroke(circle(f, point(f, 0.5, 0.4), size(f) * 0.19), () => size(f) * 0.006, gold),
+          stroke(
+            circle(f, point(f, 0.5, 0.4), size(f) * 0.19),
+            fromRadius(() => size(f) * 0.006),
+            gold,
+          ),
           remain / 120,
         );
       },
@@ -593,7 +621,11 @@ card('across-grid', 'stars', 'Stars at depth', (s) => {
 card('across-grid', 'earth', 'The breathing earth', verbsFor('Swell'));
 card('across-grid', 'timeline', 'A timeline', (s) => {
   groupInk(s, (f) => [
-    ...stroke([point(f, 0.07, 0.5), point(f, 0.93, 0.5)], () => size(f) * 0.006, { weight: 0.52 }),
+    ...stroke(
+      [point(f, 0.07, 0.5), point(f, 0.93, 0.5)],
+      fromRadius(() => size(f) * 0.006),
+      { weight: 0.52 },
+    ),
     ...[0.14, 0.22, 0.38, 0.54, 0.66, 0.82].map((x, i) =>
       drop(f.w * x, f.h * 0.5, (size(f) * (i === 3 ? 0.061 : 0.04)) ** 2, { warmth: 1, weight: i > 3 ? 0.28 : 1 }),
     ),

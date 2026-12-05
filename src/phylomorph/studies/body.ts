@@ -5,6 +5,7 @@ import {
   divide,
   drop,
   type Frame,
+  fromRadius,
   hex,
   type Material,
   type Point,
@@ -309,7 +310,7 @@ async function open(): Promise<void> {
                 [x, y + (i === 2 ? size(f) * 0.009 : 0)],
                 [x + size(f) * 0.026, y],
               ],
-              () => size(f) * 0.005,
+              fromRadius(() => size(f) * 0.005),
             ),
           );
         },
@@ -350,7 +351,11 @@ async function open(): Promise<void> {
           const places = ['wrist.L', 'lowerarm01.L', 'upperarm01.L', 'shoulder01.L', 'clavicle.L', 'spine02'].map(
             (key) => boneEnd(body, sk, view, key, 'head'),
           );
-          return stroke(places, () => Math.max(0.45, size(f) * 0.009), { warmth: 0.75 });
+          return stroke(
+            places,
+            fromRadius(() => Math.max(0.45, size(f) * 0.009)),
+            { warmth: 0.75 },
+          );
         },
       });
     }
