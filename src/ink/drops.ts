@@ -139,6 +139,12 @@ export const fromRadius =
 /** The least spacing of a stroke's drops (px): below a texel, closer drops add only cost. */
 const FINE = 0.9;
 /**
+ * A stroke's drops lie this many radii apart, and where they lie farther apart (finer than a pixel) each is heavier by as
+ * much: so a stroke's mass per length is its radius / STROKE_SPACING at every size, and its radius is STROKE_SPACING times
+ * its mass per length (what a hard edge reads back, gl.ts).
+ */
+export const STROKE_SPACING = 0.35;
+/**
  * Drops along a path, each of the radius given there, its centre moved by shift (toward the path's left) from the path.
  * The shift follows each straight piece of the path, so at a sharp corner of a two-sided stroke its edge steps.
  */
@@ -174,8 +180,8 @@ function lay(path: readonly Point[], radius: Profile, shift: Profile, o: DropOpt
     // (field.ts, NEAR). The wider spacing comes in gradually as the radius falls from 1, so the drawn width rises with the
     // radius everywhere and has no step where it begins (a tapering blade passes through it).
     const fine = Math.min(FINE, total / 2) * Math.min(1, Math.max(0, (1 - r) / 0.9));
-    const step = Math.max(0.35 * r, fine, total / 4000);
-    out.push(drop(p[0] + left[0] * k, p[1] + left[1] * k, r * r * (step / (0.35 * r)), o));
+    const step = Math.max(STROKE_SPACING * r, fine, total / 4000);
+    out.push(drop(p[0] + left[0] * k, p[1] + left[1] * k, r * r * (step / (STROKE_SPACING * r)), o));
     at += step;
   }
   return out;

@@ -10,11 +10,12 @@ import {
   halfWidthOf,
   radiusFor,
   radiusOf,
+  STROKE_SPACING,
   spaced,
   stroke,
   totalMass,
 } from '../src/ink/drops.ts';
-import { CUT, coverage, fieldAt, HI, LO, shareAt, thickness } from '../src/ink/field.ts';
+import { CUT, coverage, fieldAt, HI, LO, shareAt, strips, thickness } from '../src/ink/field.ts';
 import { onInk, onTriangles, pick } from '../src/ink/hit.ts';
 import {
   ambientShadow,
@@ -525,7 +526,7 @@ test('the ambient shadow of a lift: none at rest, stronger, farther and softer a
 });
 
 test('how a thing is drawn: the empty material is the Ink style, and each style says only its own axes', () => {
-  assert.deepEqual(drawnOf({}), { opacity: 1, outline: 0, translucency: 0.35, glow: 0, lit: 1 });
+  assert.deepEqual(drawnOf({}), { opacity: 1, outline: 0, translucency: 0.35, glow: 0, lit: 1, merge: 1, tint: null });
   assert.deepEqual(drawnOf(styles.ink), drawnOf({}));
   assert.equal(drawnOf(styles.silhouette).lit, 0);
   assert.deepEqual(drawnOf(styles.outline), { ...drawnOf({}), opacity: 0, outline: 1 });
@@ -558,7 +559,7 @@ test('one context for many views: a scene is copied from the lower-left corner, 
 });
 
 test('the mesh path: a close run of drops is drawn as its strip, which matches the drops summed', async () => {
-  const { strips, pieceAt, JOIN, TAPER } = await import('../src/ink/field.ts');
+  const { pieceAt, JOIN, TAPER } = await import('../src/ink/field.ts');
   type D = ReturnType<typeof drop>;
   const summed = (ds: D[], x: number, y: number): number => ds.reduce((a, d) => a + shareAt(d, x, y), 0);
   const strip = (ds: D[], x: number, y: number): number => fieldAt(ds, x, y).F;
@@ -687,4 +688,28 @@ test('whole-form divide respects the bead budget, conserves mass and lands on th
   assert.deepEqual(new Set(landed.map((d) => [d.x, d.y].join())), new Set(onto.map((p) => p.join())));
   assert.deepEqual(divide(source, { ...options, amount: 1, still: true }), landed);
   assert.equal(divide(source, { ...options, amount: 1, budget: 0 }), source);
+});
+
+test('a material merges as ink unless it says otherwise; its tint is its own hue unless given', () => {
+  assert.equal(drawnOf({}).merge, 1);
+  assert.equal(drawnOf({}).tint, null);
+  assert.deepEqual(drawnOf({ merge: 0, tint: [148, 224, 66] }).tint, [148, 224, 66]);
+  assert.ok(saysDrawn({ merge: 0 }) && saysDrawn({ tint: [1, 2, 3] }));
+});
+
+test('a hard edge follows a fast-widening stroke as one run; the field keeps its gentle taper', () => {
+  // a leaf's blunt base: half-width √s, so its first drops widen far faster than the field's strips allow
+  const ds = stroke(line(300), (s) => Math.max(0.05, 60 * Math.sqrt(s)));
+  assert.ok(strips(ds).lone.length > 0, 'the field leaves the base as drops');
+  assert.equal(strips(ds, true).lone.length, 0, 'a hard edge has none');
+  // and the radius it reads back from a piece's mass per length is the stroke's own, at every size
+  for (const w of [0.6, 2, 30]) {
+    const r = radiusFor(w);
+    const { pieces } = strips(
+      stroke(line(200), () => w),
+      true,
+    );
+    const mid = pieces[Math.floor(pieces.length / 2)] as (typeof pieces)[number];
+    assert.ok(near(STROKE_SPACING * mid.ma, r, r * 0.02), `half-width ${w}`);
+  }
 });

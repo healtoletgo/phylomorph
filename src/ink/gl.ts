@@ -12,6 +12,7 @@
 // The ink buffer is written down once, in docs/ink/core.html section 4. Drops fill it by summing their shares; the mesh
 // path fills it with triangles (a close run of drops as its strip, field.ts), so light, edge, shadow and focus never
 // need to know which.
+import { halfWidthOf, STROKE_SPACING } from './drops.ts';
 import { CUT, coverage, HI, keptStrips, LO, PEAK, type Piece, pieceAt, SOFT2, shareAt, thickness } from './field.ts';
 import {
   AGAINST,
@@ -77,53 +78,81 @@ const fieldScale = (w: number, h: number): number =>
   Math.min(1, Math.max(0.5, Math.sqrt(FS_BUDGET / Math.max(1, w * h))));
 const FL = 12; // floats a drop
 
+/**
+ * The hard edge (a material's merge below 1): a field that is 1 exactly at a stroke's half-width, rising inward to 1 +
+ * HARD_IN at its path (so the inking pass reads it thin at its margin, thick down its middle) and falling to 0 within
+ * HARD_OUT px outside it, linearly, so the edge's place survives the ink buffer's coarser texels and the inking pass can
+ * cut it at the screen's own pixels. Hard strokes that overlap add: thicker where they lie over one another.
+ */
+const HARD_IN = 3;
+const HARD_OUT = 2.5;
+const HARD = `float hard(float d, float hw){ return d<hw ? 1.+${HARD_IN.toFixed(1)}*(1.-d/max(hw,1e-3)) : max(0., 1.-(d-hw)/${HARD_OUT.toFixed(1)}); }`;
 const VS_FIELD = `#version 300 es
 layout(location=0) in vec2 aCorner; layout(location=1) in vec4 aDrop; layout(location=2) in vec4 aCol; layout(location=3) in vec4 aMore;
 uniform vec2 uRes;
-out vec2 vP; flat out vec4 vDrop; flat out vec4 vCol; flat out float vWarm; flat out vec2 vAns;
+out vec2 vP; flat out vec4 vDrop; flat out vec4 vCol; flat out float vWarm; flat out vec2 vAns; flat out float vHw;
 void main(){
-  float cut=sqrt(aDrop.z)*${CUT.toFixed(1)};
-  vec2 p=aDrop.xy+aCorner*cut; vP=p; vDrop=aDrop; vCol=aCol; vWarm=aMore.x; vAns=aMore.yz;
+  float cut=max(sqrt(aDrop.z)*${CUT.toFixed(1)}, aMore.w+${HARD_OUT.toFixed(1)}+1.);
+  vec2 p=aDrop.xy+aCorner*cut; vP=p; vDrop=aDrop; vCol=aCol; vWarm=aMore.x; vAns=aMore.yz; vHw=aMore.w;
   gl_Position=vec4(p.x/uRes.x*2.-1., 1.-p.y/uRes.y*2., 0., 1.);
 }`;
 const FS_FIELD = `#version 300 es
 precision highp float;
-in vec2 vP; flat in vec4 vDrop; flat in vec4 vCol; flat in float vWarm; flat in vec2 vAns;
+in vec2 vP; flat in vec4 vDrop; flat in vec4 vCol; flat in float vWarm; flat in vec2 vAns; flat in float vHw;
+uniform float uMerge;
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
+${HARD}
 void main(){
-  vec2 d=vP-vDrop.xy; float v=min(${PEAK.toFixed(1)}, vDrop.z/(dot(d,d)+${SOFT2.toFixed(3)}))-${(1 / (CUT * CUT)).toFixed(6)};
+  vec2 d=vP-vDrop.xy; float v=max(0., min(${PEAK.toFixed(1)}, vDrop.z/(dot(d,d)+${SOFT2.toFixed(3)}))-${(1 / (CUT * CUT)).toFixed(6)});
+  v=mix(hard(length(d), vHw), v, uMerge);
   if(v<=0.) discard;
   o0=vec4(v, v*vCol.rgb); o1=vec4(v*vCol.a, v*vWarm, v*vAns.x, v*vAns.y);
 }`;
 // the mesh path (field.ts, strips): a piece of a strip is one rectangle round it, as wide as its field reaches, and every
 // pixel of it writes the piece's field there, exact (the drops' kernel integrated along the piece), never interpolated
-const PL = 24; // floats a piece
+const PL = 28; // floats a piece
 const VS_PIECE = `#version 300 es
 layout(location=0) in vec2 aCorner; layout(location=1) in vec4 aAB; layout(location=2) in vec4 aM;
 layout(location=3) in vec4 aCa; layout(location=4) in vec4 aCb; layout(location=5) in vec4 aWa; layout(location=6) in vec4 aWb;
+layout(location=7) in vec4 aCut;
 uniform vec2 uRes;
-out vec2 vP; flat out vec4 vAB; flat out vec4 vM; flat out vec4 vCa; flat out vec4 vCb; flat out vec4 vWa; flat out vec4 vWb;
+out vec2 vP; flat out vec4 vAB; flat out vec4 vM; flat out vec4 vCa; flat out vec4 vCb; flat out vec4 vWa; flat out vec4 vWb; flat out vec4 vCut;
 void main(){
   vec2 a=aAB.xy, d=aAB.zw-a; float L=max(length(d),1e-4); vec2 u=d/L, n=vec2(-u.y,u.x);
-  float R=${CUT.toFixed(1)}*sqrt(max(aM.x/aM.z, aM.y/aM.w));
+  float R=max(${CUT.toFixed(1)}*sqrt(max(aM.x/aM.z, aM.y/aM.w)), max(aWa.w, abs(aWb.w))+${HARD_OUT.toFixed(1)}+1.);
   vec2 p=a+u*mix(-R, L+R, .5*aCorner.x+.5)+n*aCorner.y*R;
-  vP=p; vAB=aAB; vM=aM; vCa=aCa; vCb=aCb; vWa=aWa; vWb=aWb;
+  vP=p; vAB=aAB; vM=aM; vCa=aCa; vCb=aCb; vWa=aWa; vWb=aWb; vCut=aCut;
   gl_Position=vec4(p.x/uRes.x*2.-1., 1.-p.y/uRes.y*2., 0., 1.);
 }`;
 const FS_PIECE = `#version 300 es
 precision highp float;
 in vec2 vP; flat in vec4 vAB; flat in vec4 vM; flat in vec4 vCa; flat in vec4 vCb; flat in vec4 vWa; flat in vec4 vWb;
+flat in vec4 vCut;
+uniform float uMerge;
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
+${HARD}
 void main(){
   // field.ts's pieceAt, the same sums
   vec2 a=vAB.xy, d=vAB.zw-a; float L=length(d); vec2 u=d/L, q=vP-a;
   float t=dot(q,u), c=dot(q,vec2(-u.y,u.x)), rho2=c*c+${SOFT2.toFixed(3)}, r=sqrt(rho2), s=clamp(t/L,0.,1.);
-  float qf=mix(vM.x,vM.y,s)/mix(vM.z,vM.w,s), X2=${(CUT * CUT).toFixed(1)}*qf-rho2;
-  if(X2<=0.) discard;
-  float X=sqrt(X2), lo=max(-t,-X), hi=min(L-t,X);
-  if(hi<=lo) discard;
-  float al=vM.x+(vM.y-vM.x)*t/L, be=(vM.y-vM.x)/L, nu=vM.z+(vM.w-vM.z)*t/L, nup=(vM.w-vM.z)/L;
-  float v=al/r*(atan(hi/r)-atan(lo/r))+be*.5*log((rho2+hi*hi)/(rho2+lo*lo))-(nu*(hi-lo)+nup*.5*(hi*hi-lo*lo))/${(CUT * CUT).toFixed(1)};
+  float v=0.;
+  if(uMerge>0.){
+    float qf=mix(vM.x,vM.y,s)/mix(vM.z,vM.w,s), X2=${(CUT * CUT).toFixed(1)}*qf-rho2;
+    float X=sqrt(max(X2,0.)), lo=max(-t,-X), hi=min(L-t,X);
+    if(X2>0. && hi>lo){
+      float al=vM.x+(vM.y-vM.x)*t/L, be=(vM.y-vM.x)/L, nu=vM.z+(vM.w-vM.z)*t/L, nup=(vM.w-vM.z)/L;
+      v=max(0., al/r*(atan(hi/r)-atan(lo/r))+be*.5*log((rho2+hi*hi)/(rho2+lo*lo))-(nu*(hi-lo)+nup*.5*(hi*hi-lo*lo))/${(CUT * CUT).toFixed(1)});
+    }
+  }
+  if(uMerge<1.){
+    // the hard edge: each piece holds what lies between the cuts at its ends, each cut the bisector of the joint there (a
+    // mitre), so the pieces of a bending run neither overlap nor leave a gap; a run's end piece (its far half-width
+    // negative) rounds off past its far end, which has no cut
+    bool end=vWb.w<0.; float hw=mix(vWa.w, abs(vWb.w), s), h=0.;
+    bool own=dot(q, vCut.xy)>=0. && (dot(vCut.zw,vCut.zw)==0. || dot(vP-vAB.zw, vCut.zw)>0.);
+    if(own) h=hard(end && t>L ? length(q-u*L) : abs(c), hw);
+    v=mix(h, v, uMerge);
+  }
   if(v<=0.) discard;
   vec4 col=mix(vCa,vCb,s); vec3 w=mix(vWa.xyz,vWb.xyz,s);
   o0=vec4(v, v*col.rgb); o1=vec4(v*col.a, v*w.x, v*w.y, v*w.z);
@@ -153,6 +182,7 @@ uniform vec3 uHorizon, uLight, uEdgeInk; uniform float uLightA;
 uniform vec4 uDrawn; uniform vec2 uLine; // opacity, translucency, glow, lit; outline, coloured
 uniform int uN; uniform vec4 uL[${LIGHTS}]; uniform vec2 uLs[${LIGHTS}];
 uniform vec4 uShadow;
+uniform float uHard; uniform vec4 uTint; // 1 − its merge; the colour light takes through it (w 1), or its own hue (w 0)
 out vec4 o;
 // every read of the ink buffer stays in this scene's part of it (other scenes' ink, or nothing, lies past it), as the
 // texture's own edge clamps at the other two sides
@@ -177,7 +207,8 @@ void main(){
   float rim=smoothstep(.12,lo,F);
   if(F<.12 && sa<.002 && uDrawn.z<=0.) discard;
   vec3 col=a.yzw/max(F,1e-4); float wt=b.x/max(F,1e-4), warm=b.y/max(F,1e-4), bright=b.z/max(F,1e-4), halo=b.w/max(F,1e-4);
-  float full=smoothstep(lo,hi,F)*min(1.,wt);
+  // a hard edge is cut at the screen's own pixels: the field there is a distance, linear across the edge
+  float full=mix(smoothstep(lo,hi,F), clamp((F-1.)/max(fwidth(F),1e-4)+.5,0.,1.), uHard)*min(1.,wt);
   // its outline, about 2 px inside its edge, is always drawn; its fill hides what is behind as much as its opacity
   // (only near the edge, where the field is thin: inside, where drops overlap, the field is steep but no edge)
   float line=(1.-smoothstep(1.4,2.6,(F-1.)/max(gF,1e-3)))*(1.-smoothstep(1.6,2.6,F));
@@ -200,7 +231,7 @@ void main(){
     float body=smoothstep(${INK_TRANSLUCENCY.toFixed(2)},1.,uDrawn.y);
     keep+=${FACING.toFixed(2)}*a*(dot(n,Lv)-Lv.z); against+=${AGAINST.toFixed(2)}*a*behind*t*(1.-body);
     float th=${THROUGH.toFixed(2)}*a*behind*(1.-t)*(1.-t)*smoothstep(0.,.12,t)*min(1.,uDrawn.y/${INK_TRANSLUCENCY.toFixed(2)});
-    th+=.95*a*behind*body*mix(1.,.6,t)*smoothstep(0.,.06,t); through+=th; thr+=th*uLight*tint(col);
+    th+=.95*a*behind*body*mix(1.,.6,t)*smoothstep(0.,.06,t); through+=th; thr+=th*uLight*(uTint.w>.5 ? uTint.rgb : tint(col));
   }
   keep*=(1.-${EDGE.toFixed(2)}*(1.-smoothstep(0.,.35,t)))*max(0.,1.-against);
   keep=mix(1.,keep,uDrawn.w); // lit 0: light does not model its form (one tone); all else light does is kept
@@ -537,7 +568,9 @@ function setUp(gl: WebGL2RenderingContext): Gl {
     U[`${k}Res`] = gl.getUniformLocation(p, 'uRes');
   U['lGround'] = gl.getUniformLocation(light, 'uGround');
   U['lPass'] = gl.getUniformLocation(light, 'uPass');
-  for (const n of 'uF0 uF1 uRes uTexel uSpan uDepth uFade uSoft uNight uHorizon uLight uEdgeInk uLightA uDrawn uLine uN uL uLs uShadow'.split(
+  U['fMerge'] = gl.getUniformLocation(field, 'uMerge');
+  U['pMerge'] = gl.getUniformLocation(piece, 'uMerge');
+  for (const n of 'uF0 uF1 uRes uTexel uSpan uDepth uFade uSoft uNight uHorizon uLight uEdgeInk uLightA uDrawn uLine uN uL uLs uShadow uHard uTint'.split(
     ' ',
   ))
     U[n] = gl.getUniformLocation(ink, n);
@@ -747,12 +780,17 @@ function drawGl(
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.blendFunc(gl.ONE, gl.ONE);
     // the mesh path: each close run of drops as its strip's pieces; the rest as drops
-    const { pieces, lone } = keptStrips(f.key, f.drops);
+    // a hard edge follows each stroke as one run, and needs its exact half-width (drops.ts) and the cuts between its
+    // pieces; ink that merges fully does not
+    const hard = f.drawn.merge < 1;
+    const { pieces, lone } = keptStrips(f.key, f.drops, hard);
+    const cuts = hard ? cutsOf(pieces) : null;
     G.counts.pieces += pieces.length;
     G.counts.drops += lone.length;
     if (pieces.length) {
       gl.useProgram(G.piece);
       gl.uniform2f(G.U['pRes'] ?? null, w, h);
+      gl.uniform1f(G.U['pMerge'] ?? null, f.drawn.merge);
       upload(
         G,
         pieces.length,
@@ -781,11 +819,13 @@ function drawGl(
               a.warmth,
               a.bright,
               a.halo,
-              0,
+              hard ? halfWidthOf(STROKE_SPACING * pc.ma) : 0,
               c.warmth,
               c.bright,
               c.halo,
-              0,
+              // a run's end piece says so by its far half-width's sign
+              hard ? (pc.i === pc.j ? -1 : 1) * halfWidthOf(STROKE_SPACING * pc.mb) : 0,
+              ...(cuts ? cuts.subarray((o / PL) * 4, (o / PL) * 4 + 4) : [0, 0, 0, 0]),
             ],
             o,
           );
@@ -799,6 +839,7 @@ function drawGl(
     }
     gl.useProgram(G.field);
     gl.uniform2f(G.U['fRes'] ?? null, w, h);
+    gl.uniform1f(G.U['fMerge'] ?? null, f.drawn.merge);
     upload(G, lone.length, (b, o) => {
       const d = f.drops[lone[o / FL] ?? -1];
       if (d)
@@ -815,7 +856,7 @@ function drawGl(
             d.warmth,
             d.bright,
             d.halo,
-            0,
+            hard ? halfWidthOf(Math.sqrt(d.mass)) : 0,
           ],
           o,
         );
@@ -856,6 +897,9 @@ function drawGl(
     gl.uniform1f(U['uLightA'] ?? null, p.lightA);
     gl.uniform4f(U['uDrawn'] ?? null, f.drawn.opacity, f.drawn.translucency, f.drawn.glow, f.drawn.lit);
     gl.uniform2f(U['uLine'] ?? null, f.drawn.outline, f.coloured ? 1 : 0);
+    gl.uniform1f(U['uHard'] ?? null, 1 - f.drawn.merge);
+    const tn = f.drawn.tint;
+    gl.uniform4f(U['uTint'] ?? null, (tn?.[0] ?? 0) / 255, (tn?.[1] ?? 0) / 255, (tn?.[2] ?? 0) / 255, tn ? 1 : 0);
     const reach = lightsFor(lights, box);
     const L = new Float32Array(LIGHTS * 4);
     const Ls = new Float32Array(LIGHTS * 2);
@@ -874,6 +918,53 @@ function drawGl(
     gl.disable(gl.SCISSOR_TEST);
   }
   gl.bindVertexArray(null);
+}
+
+/**
+ * Where each piece of a strip stops and the next begins, for a hard edge: at each joint (two pieces ending on one drop),
+ * the bisector of the two, as a normal pointing into each piece; four numbers a piece, its a end then its b end. An end
+ * that meets no other piece is cut square at a (its own direction) and not at all at b (a run's rounded end).
+ */
+function cutsOf(pieces: readonly Piece[]): Float32Array {
+  const out = new Float32Array(pieces.length * 4);
+  const at = new Map<number, { k: number; end: 0 | 1; dx: number; dy: number }[]>();
+  pieces.forEach((pc, k) => {
+    const L = Math.hypot(pc.bx - pc.ax, pc.by - pc.ay) || 1;
+    const ux = (pc.bx - pc.ax) / L;
+    const uy = (pc.by - pc.ay) / L;
+    out[k * 4] = ux;
+    out[k * 4 + 1] = uy;
+    // which end lies on a drop: a always (on drop i); b on drop j, unless it is a run's end piece (i = j)
+    const ends: [number, 0 | 1, number, number][] = [[pc.i, 0, ux, uy]];
+    if (pc.i !== pc.j) ends.push([pc.j, 1, -ux, -uy]);
+    for (const [drop, end, dx, dy] of ends) {
+      const list = at.get(drop) ?? [];
+      list.push({ k, end, dx, dy });
+      at.set(drop, list);
+    }
+  });
+  for (const list of at.values()) {
+    const [x, y] = list;
+    if (!x || !y || list.length !== 2) continue;
+    for (const [me, other] of [
+      [x, y],
+      [y, x],
+    ] as const) {
+      let nx = me.dx - other.dx;
+      let ny = me.dy - other.dy;
+      const l = Math.hypot(nx, ny);
+      if (l < 1e-6) {
+        nx = me.dx;
+        ny = me.dy;
+      } else {
+        nx /= l;
+        ny /= l;
+      }
+      out[me.k * 4 + me.end * 2] = nx;
+      out[me.k * 4 + me.end * 2 + 1] = ny;
+    }
+  }
+  return out;
 }
 
 /** The lights that reach a field, strongest first, as many as the pass reads; shade included. */

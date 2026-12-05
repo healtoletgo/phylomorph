@@ -45,6 +45,14 @@ export interface Material {
   glow?: number;
   /** how much light models its form: the side toward a light and the dark edge (default 1; 0 is a silhouette) */
   lit?: number;
+  /**
+   * how much it runs together, as ink does (default 1): at 1 its drops join like mercury and its edge is the field's; at 0
+   * its edge is hard, each stroke exactly as wide as its profile, and strokes that overlap lie over one another, as a
+   * leaf's tissue does. Between, the two blend, so a plant can loosen into ink as it divides.
+   */
+  merge?: number;
+  /** the colour light takes as it passes through it (a leaf's yellow-green); its own colour when left out */
+  tint?: Rgb;
 }
 
 /** A colour from its hex, for a material: { colour: hex('#3f7a34') }. */
@@ -114,13 +122,18 @@ export const dropColour = (surface: Rgb, c: Colours, warmth: number, grey: numbe
 /** Ink's own translucency: light comes through where it is thin, not through its body. */
 export const INK_TRANSLUCENCY = 0.35;
 
-export type Drawn = Required<Omit<Material, 'colour'>>;
+export type Drawn = Required<Omit<Material, 'colour' | 'tint'>> & {
+  /** the colour light takes passing through, or none: then the light takes the ink's own hue */
+  tint: Rgb | null;
+};
 export const drawnOf = (m: Material): Drawn => ({
   opacity: m.opacity ?? 1,
   outline: m.outline ?? 0,
   translucency: m.translucency ?? INK_TRANSLUCENCY,
   glow: m.glow ?? 0,
   lit: m.lit ?? 1,
+  merge: m.merge ?? 1,
+  tint: m.tint ?? null,
 });
 /** Whether a material says anything about how it is drawn (a grown part may only carry a colour). */
 export const saysDrawn = (m: Material): boolean =>
@@ -128,7 +141,9 @@ export const saysDrawn = (m: Material): boolean =>
   m.outline !== undefined ||
   m.translucency !== undefined ||
   m.glow !== undefined ||
-  m.lit !== undefined;
+  m.lit !== undefined ||
+  m.merge !== undefined ||
+  m.tint !== undefined;
 
 /** The ordinary styles, each a sentence over the drawing axes, spread into a material: { colour, ...styles.glow }. */
 export const styles = {

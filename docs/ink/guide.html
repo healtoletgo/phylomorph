@@ -663,16 +663,16 @@ var Ink = (() => {
     return Math.max(0, v);
   }
   var kept = /* @__PURE__ */ new WeakMap();
-  function keptStrips(key, ds) {
+  function keptStrips(key, ds, hard = false) {
     let sig = 0;
     for (let i = 0; i < ds.length; i++) {
       const d = ds[i];
       sig += (i + 1) * (d.x * 1.31 + d.y * 1.73 + d.mass * 2.11 + d.weight + d.warmth * 3.7 + d.grey * 5.3 + (d.of ?? 0) * 7.1);
     }
     const k = kept.get(key);
-    if (k && k.n === ds.length && k.sig === sig) return k.st;
-    const st = strips(ds);
-    kept.set(key, { n: ds.length, sig, st });
+    if (k && k.n === ds.length && k.sig === sig && k.hard === hard) return k.st;
+    const st = strips(ds, hard);
+    kept.set(key, { n: ds.length, sig, hard, st });
     return st;
   }
   function fieldAt(ds, x, y) {
@@ -709,25 +709,25 @@ var Ink = (() => {
   var JOIN = 0.6;
   var NEAR = 1;
   var TAPER = 1.4;
-  function joins(a, b) {
+  function joins(a, b, hard) {
     if (a.of !== b.of) return false;
     const ra = Math.sqrt(a.mass);
     const rb = Math.sqrt(b.mass);
     const lo = Math.min(ra, rb);
     const L = Math.hypot(b.x - a.x, b.y - a.y);
-    return lo > 0 && L > 1e-4 && (L <= JOIN * lo || L <= NEAR) && Math.max(ra, rb) <= TAPER * lo;
+    return lo > 0 && L > 1e-4 && (L <= JOIN * lo || L <= NEAR) && (hard || Math.max(ra, rb) <= TAPER * lo);
   }
   var STRAIGHT = 0.015;
   var LINEAR = 0.015;
   var LONGEST = 32;
-  function strips(ds) {
+  function strips(ds, hard = false) {
     const pieces = [];
     const lone = [];
     const N = ds.length;
     const at = (k) => ds[k];
     const gap = new Float64Array(N);
     for (let k = 0; k + 1 < N; k++)
-      if (joins(at(k), at(k + 1))) gap[k] = Math.hypot(at(k + 1).x - at(k).x, at(k + 1).y - at(k).y);
+      if (joins(at(k), at(k + 1), hard)) gap[k] = Math.hypot(at(k + 1).x - at(k).x, at(k + 1).y - at(k).y);
     const val = (k) => [at(k).weight, at(k).warmth, at(k).grey];
     const spacing = (k) => {
       const l = k > 0 ? gap[k - 1] ?? 0 : 0;
@@ -837,6 +837,173 @@ var Ink = (() => {
     return { v: Math.max(0, v), s };
   }
 
+  // src/ink/drops.ts
+  var drop = (x, y, mass, o = {}) => ({
+    x,
+    y,
+    mass: Math.max(0, mass),
+    weight: o.weight ?? 1,
+    warmth: o.warmth ?? 0,
+    grey: o.grey ?? 0
+  });
+  var radiusOf = (d) => Math.sqrt(d.mass);
+  var totalMass = (ds) => ds.reduce((a, d) => a + d.mass, 0);
+  function lengthOf(path) {
+    let l = 0;
+    for (let i = 1; i < path.length; i++) {
+      const a = path[i - 1];
+      const b = path[i];
+      if (a && b) l += Math.hypot(b[0] - a[0], b[1] - a[1]);
+    }
+    return l;
+  }
+  function pointAlong(path, s) {
+    const total = lengthOf(path);
+    let want = Math.min(1, Math.max(0, s)) * total;
+    for (let i = 1; i < path.length; i++) {
+      const a = path[i - 1];
+      const b = path[i];
+      if (!a || !b) continue;
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (want <= l || i === path.length - 1) {
+        const u = l > 0 ? Math.min(1, want / l) : 0;
+        return {
+          p: [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u],
+          dir: l > 0 ? [(b[0] - a[0]) / l, (b[1] - a[1]) / l] : [1, 0]
+        };
+      }
+      want -= l;
+    }
+    const only = path[0] ?? [0, 0];
+    return { p: only, dir: [1, 0] };
+  }
+  function spaced(paths, n) {
+    const segs = [];
+    let total = 0;
+    for (const pl of paths)
+      for (let i = 1; i < pl.length; i++) {
+        const a = pl[i - 1];
+        const b = pl[i];
+        if (!a || !b) continue;
+        const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        segs.push([a, b, l]);
+        total += l;
+      }
+    const out = [];
+    if (n <= 0 || total <= 0) return out;
+    const step = total / n;
+    let at = step / 2;
+    let acc = 0;
+    for (const [a, b, l] of segs) {
+      while (at <= acc + l && out.length < n) {
+        const u = (at - acc) / l;
+        out.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]);
+        at += step;
+      }
+      acc += l;
+    }
+    const last2 = out[out.length - 1] ?? segs[0]?.[0] ?? [0, 0];
+    while (out.length < n) out.push(last2);
+    return out;
+  }
+  function stroke(path, profile, o = {}) {
+    if (typeof profile === "function")
+      return lay(
+        path,
+        (s) => radiusFor(profile(s)),
+        () => 0,
+        o
+      );
+    const left = (s) => Math.max(0, profile.left(s));
+    const right = (s) => Math.max(0, profile.right(s));
+    return lay(
+      path,
+      (s) => radiusFor((left(s) + right(s)) / 2),
+      (s) => (left(s) - right(s)) / 2,
+      o
+    );
+  }
+  var fromRadius = (radius) => (s) => halfWidthOf(radius(s));
+  var FINE = 0.9;
+  var STROKE_SPACING = 0.35;
+  function lay(path, radius, shift, o) {
+    const total = lengthOf(path);
+    const out = [];
+    if (total <= 0) return out;
+    let seg = 1;
+    let before = 0;
+    let at = 0;
+    for (let guard = 0; guard < 4096 && at <= total; guard++) {
+      const s = at / total;
+      const r = Math.max(0.05, radius(s));
+      const want = Math.min(1, Math.max(0, s)) * total;
+      let p = path[0] ?? [0, 0];
+      let left = [0, 0];
+      for (; seg < path.length; seg++) {
+        const a = path[seg - 1];
+        const b = path[seg];
+        const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (want - before <= l || seg === path.length - 1) {
+          const u = l > 0 ? Math.min(1, (want - before) / l) : 0;
+          p = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+          if (l > 0) left = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l];
+          break;
+        }
+        before += l;
+      }
+      const k = shift(s);
+      const fine = Math.min(FINE, total / 2) * Math.min(1, Math.max(0, (1 - r) / 0.9));
+      const step = Math.max(STROKE_SPACING * r, fine, total / 4e3);
+      out.push(drop(p[0] + left[0] * k, p[1] + left[1] * k, r * r * (step / (STROKE_SPACING * r)), o));
+      at += step;
+    }
+    return out;
+  }
+  var KNOTS = [0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 1, 1.5, 2, 4, 8];
+  var reach = null;
+  function reaches() {
+    if (reach) return reach;
+    reach = KNOTS.map((r) => {
+      const L = Math.max(200, r * 40);
+      const ds = lay(
+        [
+          [0, 0],
+          [L, 0]
+        ],
+        () => r,
+        () => 0,
+        {}
+      );
+      let lo = 0;
+      let hi = r * 12;
+      for (let i = 0; i < 40; i++) {
+        const m = (lo + hi) / 2;
+        if (coverage(fieldAt(ds, L / 2, m)) >= 0.5) lo = m;
+        else hi = m;
+      }
+      return lo;
+    });
+    return reach;
+  }
+  var between = (xs, ys, x) => {
+    const n = xs.length - 1;
+    const first = xs[0];
+    if (x <= first) return x / first * ys[0];
+    for (let i = 1; i <= n; i++) {
+      const x1 = xs[i];
+      if (x <= x1 || i === n) {
+        const x0 = xs[i - 1];
+        const y0 = ys[i - 1];
+        const y1 = ys[i];
+        return y0 + (x - x0) / (x1 - x0) * (y1 - y0);
+      }
+    }
+    return 0;
+  };
+  var halfWidthOf = (r) => between(KNOTS, reaches(), r);
+  var radiusFor = (halfWidth) => between(reaches(), KNOTS, halfWidth);
+  var given = (places, mass, o = {}) => places.map((p, i) => drop(p[0], p[1], typeof mass === "function" ? mass(i) : mass, o));
+
   // src/ink/light.ts
   var LUMA = [0.3, 0.59, 0.11];
   var OUTLINE = 0.5;
@@ -919,9 +1086,11 @@ var Ink = (() => {
     outline: m.outline ?? 0,
     translucency: m.translucency ?? INK_TRANSLUCENCY,
     glow: m.glow ?? 0,
-    lit: m.lit ?? 1
+    lit: m.lit ?? 1,
+    merge: m.merge ?? 1,
+    tint: m.tint ?? null
   });
-  var saysDrawn = (m) => m.opacity !== void 0 || m.outline !== void 0 || m.translucency !== void 0 || m.glow !== void 0 || m.lit !== void 0;
+  var saysDrawn = (m) => m.opacity !== void 0 || m.outline !== void 0 || m.translucency !== void 0 || m.glow !== void 0 || m.lit !== void 0 || m.merge !== void 0 || m.tint !== void 0;
   var styles = {
     ink: {},
     silhouette: { lit: 0 },
@@ -936,51 +1105,73 @@ var Ink = (() => {
   var FS_BUDGET = 1280 * 800 * 0.25;
   var fieldScale = (w, h) => Math.min(1, Math.max(0.5, Math.sqrt(FS_BUDGET / Math.max(1, w * h))));
   var FL = 12;
+  var HARD_IN = 3;
+  var HARD_OUT = 2.5;
+  var HARD = `float hard(float d, float hw){ return d<hw ? 1.+${HARD_IN.toFixed(1)}*(1.-d/max(hw,1e-3)) : max(0., 1.-(d-hw)/${HARD_OUT.toFixed(1)}); }`;
   var VS_FIELD = `#version 300 es
 layout(location=0) in vec2 aCorner; layout(location=1) in vec4 aDrop; layout(location=2) in vec4 aCol; layout(location=3) in vec4 aMore;
 uniform vec2 uRes;
-out vec2 vP; flat out vec4 vDrop; flat out vec4 vCol; flat out float vWarm; flat out vec2 vAns;
+out vec2 vP; flat out vec4 vDrop; flat out vec4 vCol; flat out float vWarm; flat out vec2 vAns; flat out float vHw;
 void main(){
-  float cut=sqrt(aDrop.z)*${CUT.toFixed(1)};
-  vec2 p=aDrop.xy+aCorner*cut; vP=p; vDrop=aDrop; vCol=aCol; vWarm=aMore.x; vAns=aMore.yz;
+  float cut=max(sqrt(aDrop.z)*${CUT.toFixed(1)}, aMore.w+${HARD_OUT.toFixed(1)}+1.);
+  vec2 p=aDrop.xy+aCorner*cut; vP=p; vDrop=aDrop; vCol=aCol; vWarm=aMore.x; vAns=aMore.yz; vHw=aMore.w;
   gl_Position=vec4(p.x/uRes.x*2.-1., 1.-p.y/uRes.y*2., 0., 1.);
 }`;
   var FS_FIELD = `#version 300 es
 precision highp float;
-in vec2 vP; flat in vec4 vDrop; flat in vec4 vCol; flat in float vWarm; flat in vec2 vAns;
+in vec2 vP; flat in vec4 vDrop; flat in vec4 vCol; flat in float vWarm; flat in vec2 vAns; flat in float vHw;
+uniform float uMerge;
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
+${HARD}
 void main(){
-  vec2 d=vP-vDrop.xy; float v=min(${PEAK.toFixed(1)}, vDrop.z/(dot(d,d)+${SOFT2.toFixed(3)}))-${(1 / (CUT * CUT)).toFixed(6)};
+  vec2 d=vP-vDrop.xy; float v=max(0., min(${PEAK.toFixed(1)}, vDrop.z/(dot(d,d)+${SOFT2.toFixed(3)}))-${(1 / (CUT * CUT)).toFixed(6)});
+  v=mix(hard(length(d), vHw), v, uMerge);
   if(v<=0.) discard;
   o0=vec4(v, v*vCol.rgb); o1=vec4(v*vCol.a, v*vWarm, v*vAns.x, v*vAns.y);
 }`;
-  var PL = 24;
+  var PL = 28;
   var VS_PIECE = `#version 300 es
 layout(location=0) in vec2 aCorner; layout(location=1) in vec4 aAB; layout(location=2) in vec4 aM;
 layout(location=3) in vec4 aCa; layout(location=4) in vec4 aCb; layout(location=5) in vec4 aWa; layout(location=6) in vec4 aWb;
+layout(location=7) in vec4 aCut;
 uniform vec2 uRes;
-out vec2 vP; flat out vec4 vAB; flat out vec4 vM; flat out vec4 vCa; flat out vec4 vCb; flat out vec4 vWa; flat out vec4 vWb;
+out vec2 vP; flat out vec4 vAB; flat out vec4 vM; flat out vec4 vCa; flat out vec4 vCb; flat out vec4 vWa; flat out vec4 vWb; flat out vec4 vCut;
 void main(){
   vec2 a=aAB.xy, d=aAB.zw-a; float L=max(length(d),1e-4); vec2 u=d/L, n=vec2(-u.y,u.x);
-  float R=${CUT.toFixed(1)}*sqrt(max(aM.x/aM.z, aM.y/aM.w));
+  float R=max(${CUT.toFixed(1)}*sqrt(max(aM.x/aM.z, aM.y/aM.w)), max(aWa.w, abs(aWb.w))+${HARD_OUT.toFixed(1)}+1.);
   vec2 p=a+u*mix(-R, L+R, .5*aCorner.x+.5)+n*aCorner.y*R;
-  vP=p; vAB=aAB; vM=aM; vCa=aCa; vCb=aCb; vWa=aWa; vWb=aWb;
+  vP=p; vAB=aAB; vM=aM; vCa=aCa; vCb=aCb; vWa=aWa; vWb=aWb; vCut=aCut;
   gl_Position=vec4(p.x/uRes.x*2.-1., 1.-p.y/uRes.y*2., 0., 1.);
 }`;
   var FS_PIECE = `#version 300 es
 precision highp float;
 in vec2 vP; flat in vec4 vAB; flat in vec4 vM; flat in vec4 vCa; flat in vec4 vCb; flat in vec4 vWa; flat in vec4 vWb;
+flat in vec4 vCut;
+uniform float uMerge;
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
+${HARD}
 void main(){
   // field.ts's pieceAt, the same sums
   vec2 a=vAB.xy, d=vAB.zw-a; float L=length(d); vec2 u=d/L, q=vP-a;
   float t=dot(q,u), c=dot(q,vec2(-u.y,u.x)), rho2=c*c+${SOFT2.toFixed(3)}, r=sqrt(rho2), s=clamp(t/L,0.,1.);
-  float qf=mix(vM.x,vM.y,s)/mix(vM.z,vM.w,s), X2=${(CUT * CUT).toFixed(1)}*qf-rho2;
-  if(X2<=0.) discard;
-  float X=sqrt(X2), lo=max(-t,-X), hi=min(L-t,X);
-  if(hi<=lo) discard;
-  float al=vM.x+(vM.y-vM.x)*t/L, be=(vM.y-vM.x)/L, nu=vM.z+(vM.w-vM.z)*t/L, nup=(vM.w-vM.z)/L;
-  float v=al/r*(atan(hi/r)-atan(lo/r))+be*.5*log((rho2+hi*hi)/(rho2+lo*lo))-(nu*(hi-lo)+nup*.5*(hi*hi-lo*lo))/${(CUT * CUT).toFixed(1)};
+  float v=0.;
+  if(uMerge>0.){
+    float qf=mix(vM.x,vM.y,s)/mix(vM.z,vM.w,s), X2=${(CUT * CUT).toFixed(1)}*qf-rho2;
+    float X=sqrt(max(X2,0.)), lo=max(-t,-X), hi=min(L-t,X);
+    if(X2>0. && hi>lo){
+      float al=vM.x+(vM.y-vM.x)*t/L, be=(vM.y-vM.x)/L, nu=vM.z+(vM.w-vM.z)*t/L, nup=(vM.w-vM.z)/L;
+      v=max(0., al/r*(atan(hi/r)-atan(lo/r))+be*.5*log((rho2+hi*hi)/(rho2+lo*lo))-(nu*(hi-lo)+nup*.5*(hi*hi-lo*lo))/${(CUT * CUT).toFixed(1)});
+    }
+  }
+  if(uMerge<1.){
+    // the hard edge: each piece holds what lies between the cuts at its ends, each cut the bisector of the joint there (a
+    // mitre), so the pieces of a bending run neither overlap nor leave a gap; a run's end piece (its far half-width
+    // negative) rounds off past its far end, which has no cut
+    bool end=vWb.w<0.; float hw=mix(vWa.w, abs(vWb.w), s), h=0.;
+    bool own=dot(q, vCut.xy)>=0. && (dot(vCut.zw,vCut.zw)==0. || dot(vP-vAB.zw, vCut.zw)>0.);
+    if(own) h=hard(end && t>L ? length(q-u*L) : abs(c), hw);
+    v=mix(h, v, uMerge);
+  }
   if(v<=0.) discard;
   vec4 col=mix(vCa,vCb,s); vec3 w=mix(vWa.xyz,vWb.xyz,s);
   o0=vec4(v, v*col.rgb); o1=vec4(v*col.a, v*w.x, v*w.y, v*w.z);
@@ -1001,6 +1192,7 @@ uniform vec3 uHorizon, uLight, uEdgeInk; uniform float uLightA;
 uniform vec4 uDrawn; uniform vec2 uLine; // opacity, translucency, glow, lit; outline, coloured
 uniform int uN; uniform vec4 uL[${LIGHTS}]; uniform vec2 uLs[${LIGHTS}];
 uniform vec4 uShadow;
+uniform float uHard; uniform vec4 uTint; // 1 − its merge; the colour light takes through it (w 1), or its own hue (w 0)
 out vec4 o;
 // every read of the ink buffer stays in this scene's part of it (other scenes' ink, or nothing, lies past it), as the
 // texture's own edge clamps at the other two sides
@@ -1025,7 +1217,8 @@ void main(){
   float rim=smoothstep(.12,lo,F);
   if(F<.12 && sa<.002 && uDrawn.z<=0.) discard;
   vec3 col=a.yzw/max(F,1e-4); float wt=b.x/max(F,1e-4), warm=b.y/max(F,1e-4), bright=b.z/max(F,1e-4), halo=b.w/max(F,1e-4);
-  float full=smoothstep(lo,hi,F)*min(1.,wt);
+  // a hard edge is cut at the screen's own pixels: the field there is a distance, linear across the edge
+  float full=mix(smoothstep(lo,hi,F), clamp((F-1.)/max(fwidth(F),1e-4)+.5,0.,1.), uHard)*min(1.,wt);
   // its outline, about 2 px inside its edge, is always drawn; its fill hides what is behind as much as its opacity
   // (only near the edge, where the field is thin: inside, where drops overlap, the field is steep but no edge)
   float line=(1.-smoothstep(1.4,2.6,(F-1.)/max(gF,1e-3)))*(1.-smoothstep(1.6,2.6,F));
@@ -1048,7 +1241,7 @@ void main(){
     float body=smoothstep(${INK_TRANSLUCENCY.toFixed(2)},1.,uDrawn.y);
     keep+=${FACING.toFixed(2)}*a*(dot(n,Lv)-Lv.z); against+=${AGAINST.toFixed(2)}*a*behind*t*(1.-body);
     float th=${THROUGH.toFixed(2)}*a*behind*(1.-t)*(1.-t)*smoothstep(0.,.12,t)*min(1.,uDrawn.y/${INK_TRANSLUCENCY.toFixed(2)});
-    th+=.95*a*behind*body*mix(1.,.6,t)*smoothstep(0.,.06,t); through+=th; thr+=th*uLight*tint(col);
+    th+=.95*a*behind*body*mix(1.,.6,t)*smoothstep(0.,.06,t); through+=th; thr+=th*uLight*(uTint.w>.5 ? uTint.rgb : tint(col));
   }
   keep*=(1.-${EDGE.toFixed(2)}*(1.-smoothstep(0.,.35,t)))*max(0.,1.-against);
   keep=mix(1.,keep,uDrawn.w); // lit 0: light does not model its form (one tone); all else light does is kept
@@ -1315,7 +1508,9 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       U[`${k}Res`] = gl.getUniformLocation(p, "uRes");
     U["lGround"] = gl.getUniformLocation(light, "uGround");
     U["lPass"] = gl.getUniformLocation(light, "uPass");
-    for (const n of "uF0 uF1 uRes uTexel uSpan uDepth uFade uSoft uNight uHorizon uLight uEdgeInk uLightA uDrawn uLine uN uL uLs uShadow".split(
+    U["fMerge"] = gl.getUniformLocation(field, "uMerge");
+    U["pMerge"] = gl.getUniformLocation(piece, "uMerge");
+    for (const n of "uF0 uF1 uRes uTexel uSpan uDepth uFade uSoft uNight uHorizon uLight uEdgeInk uLightA uDrawn uLine uN uL uLs uShadow uHard uTint".split(
       " "
     ))
       U[n] = gl.getUniformLocation(ink, n);
@@ -1500,12 +1695,15 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.blendFunc(gl.ONE, gl.ONE);
-      const { pieces, lone } = keptStrips(f.key, f.drops);
+      const hard = f.drawn.merge < 1;
+      const { pieces, lone } = keptStrips(f.key, f.drops, hard);
+      const cuts = hard ? cutsOf(pieces) : null;
       G.counts.pieces += pieces.length;
       G.counts.drops += lone.length;
       if (pieces.length) {
         gl.useProgram(G.piece);
         gl.uniform2f(G.U["pRes"] ?? null, w, h);
+        gl.uniform1f(G.U["pMerge"] ?? null, f.drawn.merge);
         upload(
           G,
           pieces.length,
@@ -1534,11 +1732,13 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
                 a.warmth,
                 a.bright,
                 a.halo,
-                0,
+                hard ? halfWidthOf(STROKE_SPACING * pc.ma) : 0,
                 c.warmth,
                 c.bright,
                 c.halo,
-                0
+                // a run's end piece says so by its far half-width's sign
+                hard ? (pc.i === pc.j ? -1 : 1) * halfWidthOf(STROKE_SPACING * pc.mb) : 0,
+                ...cuts ? cuts.subarray(o / PL * 4, o / PL * 4 + 4) : [0, 0, 0, 0]
               ],
               o
             );
@@ -1552,6 +1752,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       }
       gl.useProgram(G.field);
       gl.uniform2f(G.U["fRes"] ?? null, w, h);
+      gl.uniform1f(G.U["fMerge"] ?? null, f.drawn.merge);
       upload(G, lone.length, (b, o) => {
         const d = f.drops[lone[o / FL] ?? -1];
         if (d)
@@ -1568,7 +1769,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
               d.warmth,
               d.bright,
               d.halo,
-              0
+              hard ? halfWidthOf(Math.sqrt(d.mass)) : 0
             ],
             o
           );
@@ -1608,6 +1809,9 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       gl.uniform1f(U["uLightA"] ?? null, p.lightA);
       gl.uniform4f(U["uDrawn"] ?? null, f.drawn.opacity, f.drawn.translucency, f.drawn.glow, f.drawn.lit);
       gl.uniform2f(U["uLine"] ?? null, f.drawn.outline, f.coloured ? 1 : 0);
+      gl.uniform1f(U["uHard"] ?? null, 1 - f.drawn.merge);
+      const tn = f.drawn.tint;
+      gl.uniform4f(U["uTint"] ?? null, (tn?.[0] ?? 0) / 255, (tn?.[1] ?? 0) / 255, (tn?.[2] ?? 0) / 255, tn ? 1 : 0);
       const reach2 = lightsFor(lights, box);
       const L = new Float32Array(LIGHTS * 4);
       const Ls = new Float32Array(LIGHTS * 2);
@@ -1625,6 +1829,46 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       gl.disable(gl.SCISSOR_TEST);
     }
     gl.bindVertexArray(null);
+  }
+  function cutsOf(pieces) {
+    const out = new Float32Array(pieces.length * 4);
+    const at = /* @__PURE__ */ new Map();
+    pieces.forEach((pc, k) => {
+      const L = Math.hypot(pc.bx - pc.ax, pc.by - pc.ay) || 1;
+      const ux = (pc.bx - pc.ax) / L;
+      const uy = (pc.by - pc.ay) / L;
+      out[k * 4] = ux;
+      out[k * 4 + 1] = uy;
+      const ends = [[pc.i, 0, ux, uy]];
+      if (pc.i !== pc.j) ends.push([pc.j, 1, -ux, -uy]);
+      for (const [drop2, end, dx, dy] of ends) {
+        const list = at.get(drop2) ?? [];
+        list.push({ k, end, dx, dy });
+        at.set(drop2, list);
+      }
+    });
+    for (const list of at.values()) {
+      const [x, y] = list;
+      if (!x || !y || list.length !== 2) continue;
+      for (const [me, other] of [
+        [x, y],
+        [y, x]
+      ]) {
+        let nx = me.dx - other.dx;
+        let ny = me.dy - other.dy;
+        const l = Math.hypot(nx, ny);
+        if (l < 1e-6) {
+          nx = me.dx;
+          ny = me.dy;
+        } else {
+          nx /= l;
+          ny /= l;
+        }
+        out[me.k * 4 + me.end * 2] = nx;
+        out[me.k * 4 + me.end * 2 + 1] = ny;
+      }
+    }
+    return out;
   }
   function lightsFor(lights, box) {
     const cx = ((box[0] ?? 0) + (box[2] ?? 0)) / 2;
@@ -1774,172 +2018,6 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     return { px: Math.max(floor, want), named };
   }
   var textSetting = (rootPx) => Math.max(0.5, rootPx / 16);
-
-  // src/ink/drops.ts
-  var drop = (x, y, mass, o = {}) => ({
-    x,
-    y,
-    mass: Math.max(0, mass),
-    weight: o.weight ?? 1,
-    warmth: o.warmth ?? 0,
-    grey: o.grey ?? 0
-  });
-  var radiusOf = (d) => Math.sqrt(d.mass);
-  var totalMass = (ds) => ds.reduce((a, d) => a + d.mass, 0);
-  function lengthOf(path) {
-    let l = 0;
-    for (let i = 1; i < path.length; i++) {
-      const a = path[i - 1];
-      const b = path[i];
-      if (a && b) l += Math.hypot(b[0] - a[0], b[1] - a[1]);
-    }
-    return l;
-  }
-  function pointAlong(path, s) {
-    const total = lengthOf(path);
-    let want = Math.min(1, Math.max(0, s)) * total;
-    for (let i = 1; i < path.length; i++) {
-      const a = path[i - 1];
-      const b = path[i];
-      if (!a || !b) continue;
-      const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      if (want <= l || i === path.length - 1) {
-        const u = l > 0 ? Math.min(1, want / l) : 0;
-        return {
-          p: [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u],
-          dir: l > 0 ? [(b[0] - a[0]) / l, (b[1] - a[1]) / l] : [1, 0]
-        };
-      }
-      want -= l;
-    }
-    const only = path[0] ?? [0, 0];
-    return { p: only, dir: [1, 0] };
-  }
-  function spaced(paths, n) {
-    const segs = [];
-    let total = 0;
-    for (const pl of paths)
-      for (let i = 1; i < pl.length; i++) {
-        const a = pl[i - 1];
-        const b = pl[i];
-        if (!a || !b) continue;
-        const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        segs.push([a, b, l]);
-        total += l;
-      }
-    const out = [];
-    if (n <= 0 || total <= 0) return out;
-    const step = total / n;
-    let at = step / 2;
-    let acc = 0;
-    for (const [a, b, l] of segs) {
-      while (at <= acc + l && out.length < n) {
-        const u = (at - acc) / l;
-        out.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]);
-        at += step;
-      }
-      acc += l;
-    }
-    const last2 = out[out.length - 1] ?? segs[0]?.[0] ?? [0, 0];
-    while (out.length < n) out.push(last2);
-    return out;
-  }
-  function stroke(path, profile, o = {}) {
-    if (typeof profile === "function")
-      return lay(
-        path,
-        (s) => radiusFor(profile(s)),
-        () => 0,
-        o
-      );
-    const left = (s) => Math.max(0, profile.left(s));
-    const right = (s) => Math.max(0, profile.right(s));
-    return lay(
-      path,
-      (s) => radiusFor((left(s) + right(s)) / 2),
-      (s) => (left(s) - right(s)) / 2,
-      o
-    );
-  }
-  var fromRadius = (radius) => (s) => halfWidthOf(radius(s));
-  var FINE = 0.9;
-  function lay(path, radius, shift, o) {
-    const total = lengthOf(path);
-    const out = [];
-    if (total <= 0) return out;
-    let seg = 1;
-    let before = 0;
-    let at = 0;
-    for (let guard = 0; guard < 4096 && at <= total; guard++) {
-      const s = at / total;
-      const r = Math.max(0.05, radius(s));
-      const want = Math.min(1, Math.max(0, s)) * total;
-      let p = path[0] ?? [0, 0];
-      let left = [0, 0];
-      for (; seg < path.length; seg++) {
-        const a = path[seg - 1];
-        const b = path[seg];
-        const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        if (want - before <= l || seg === path.length - 1) {
-          const u = l > 0 ? Math.min(1, (want - before) / l) : 0;
-          p = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
-          if (l > 0) left = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l];
-          break;
-        }
-        before += l;
-      }
-      const k = shift(s);
-      const fine = Math.min(FINE, total / 2) * Math.min(1, Math.max(0, (1 - r) / 0.9));
-      const step = Math.max(0.35 * r, fine, total / 4e3);
-      out.push(drop(p[0] + left[0] * k, p[1] + left[1] * k, r * r * (step / (0.35 * r)), o));
-      at += step;
-    }
-    return out;
-  }
-  var KNOTS = [0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 1, 1.5, 2, 4, 8];
-  var reach = null;
-  function reaches() {
-    if (reach) return reach;
-    reach = KNOTS.map((r) => {
-      const L = Math.max(200, r * 40);
-      const ds = lay(
-        [
-          [0, 0],
-          [L, 0]
-        ],
-        () => r,
-        () => 0,
-        {}
-      );
-      let lo = 0;
-      let hi = r * 12;
-      for (let i = 0; i < 40; i++) {
-        const m = (lo + hi) / 2;
-        if (coverage(fieldAt(ds, L / 2, m)) >= 0.5) lo = m;
-        else hi = m;
-      }
-      return lo;
-    });
-    return reach;
-  }
-  var between = (xs, ys, x) => {
-    const n = xs.length - 1;
-    const first = xs[0];
-    if (x <= first) return x / first * ys[0];
-    for (let i = 1; i <= n; i++) {
-      const x1 = xs[i];
-      if (x <= x1 || i === n) {
-        const x0 = xs[i - 1];
-        const y0 = ys[i - 1];
-        const y1 = ys[i];
-        return y0 + (x - x0) / (x1 - x0) * (y1 - y0);
-      }
-    }
-    return 0;
-  };
-  var halfWidthOf = (r) => between(KNOTS, reaches(), r);
-  var radiusFor = (halfWidth) => between(reaches(), KNOTS, halfWidth);
-  var given = (places, mass, o = {}) => places.map((p, i) => drop(p[0], p[1], typeof mass === "function" ? mass(i) : mass, o));
 
   // src/ink/places.ts
   var PAGE = { x: 0, y: 0, s: 1 };

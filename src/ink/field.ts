@@ -36,8 +36,12 @@ export interface Sum {
  * drop's place, mass, values and thing, cheap beside finding the strips, says whether they have. Hits ask many points of
  * the same drops; a scene's frame asks again of drops that have not moved.
  */
-const kept = new WeakMap<object, { n: number; sig: number; st: ReturnType<typeof strips> }>();
-export function keptStrips<D extends StripDrop>(key: object, ds: readonly D[]): ReturnType<typeof strips> {
+const kept = new WeakMap<object, { n: number; sig: number; hard: boolean; st: ReturnType<typeof strips> }>();
+export function keptStrips<D extends StripDrop>(
+  key: object,
+  ds: readonly D[],
+  hard = false,
+): ReturnType<typeof strips> {
   let sig = 0;
   for (let i = 0; i < ds.length; i++) {
     const d = ds[i] as D;
@@ -46,9 +50,9 @@ export function keptStrips<D extends StripDrop>(key: object, ds: readonly D[]): 
       (d.x * 1.31 + d.y * 1.73 + d.mass * 2.11 + d.weight + d.warmth * 3.7 + d.grey * 5.3 + (d.of ?? 0) * 7.1);
   }
   const k = kept.get(key);
-  if (k && k.n === ds.length && k.sig === sig) return k.st;
-  const st = strips(ds);
-  kept.set(key, { n: ds.length, sig, st });
+  if (k && k.n === ds.length && k.sig === sig && k.hard === hard) return k.st;
+  const st = strips(ds, hard);
+  kept.set(key, { n: ds.length, sig, hard, st });
   return st;
 }
 
@@ -134,15 +138,19 @@ export interface Piece {
  */
 export type StripDrop = Pick<Drop, 'x' | 'y' | 'mass' | 'weight' | 'warmth' | 'grey'> & { of?: number };
 
-/** Whether drop b follows drop a closely enough to be the next piece of its strip. */
-function joins(a: StripDrop, b: StripDrop): boolean {
+/**
+ * Whether drop b follows drop a closely enough to be the next piece of its strip. A hard edge (a material's merge below
+ * 1) follows a stroke as one run however fast it widens; the field's own strips keep to a gentle taper, where they are
+ * exact.
+ */
+function joins(a: StripDrop, b: StripDrop, hard: boolean): boolean {
   if (a.of !== b.of) return false;
   const ra = Math.sqrt(a.mass);
   const rb = Math.sqrt(b.mass);
   const lo = Math.min(ra, rb);
   const L = Math.hypot(b.x - a.x, b.y - a.y);
   // two drops closer than NEAR join whatever their size: no texel can see between them (a fine stroke's drops)
-  return lo > 0 && L > 1e-4 && (L <= JOIN * lo || L <= NEAR) && Math.max(ra, rb) <= TAPER * lo;
+  return lo > 0 && L > 1e-4 && (L <= JOIN * lo || L <= NEAR) && (hard || Math.max(ra, rb) <= TAPER * lo);
 }
 
 /** How far a drop may lie off its piece's line, as a share of its radius, and how far its values may stray from linear. */
@@ -156,7 +164,7 @@ export const LONGEST = 32;
  * Drops as strips and lone drops. Each run of two or more drops that join is pieces, as long as the run stays straight
  * and its mass per length and its other values (given by values) stay linear along them, with half a piece at each end.
  */
-export function strips<D extends StripDrop>(ds: readonly D[]): { pieces: Piece[]; lone: number[] } {
+export function strips<D extends StripDrop>(ds: readonly D[], hard = false): { pieces: Piece[]; lone: number[] } {
   const pieces: Piece[] = [];
   const lone: number[] = [];
   const N = ds.length;
@@ -164,7 +172,7 @@ export function strips<D extends StripDrop>(ds: readonly D[]): { pieces: Piece[]
   // each drop's gap to the next (0 where the next does not join it), and its values, once
   const gap = new Float64Array(N);
   for (let k = 0; k + 1 < N; k++)
-    if (joins(at(k), at(k + 1))) gap[k] = Math.hypot(at(k + 1).x - at(k).x, at(k + 1).y - at(k).y);
+    if (joins(at(k), at(k + 1), hard)) gap[k] = Math.hypot(at(k + 1).x - at(k).x, at(k + 1).y - at(k).y);
   // what a strip carries linearly between its drops: the drop's own values (its colour on the page follows from them)
   const val = (k: number): readonly number[] => [at(k).weight, at(k).warmth, at(k).grey];
   // a drop's spacing within its run: the mean of its gaps (an end drop has one); its mass and drops per length from it
