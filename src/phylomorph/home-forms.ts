@@ -3,8 +3,8 @@ import {
   type Drop,
   divide,
   drop,
-  easeIO,
   type Frame,
+  gather,
   hex,
   type Material,
   type Point,
@@ -13,7 +13,7 @@ import {
   stroke,
   TAU,
 } from '../ink/index.ts';
-import { breath, circling, gold, light, paler, rainbow } from './home-kit.ts';
+import { beadSpots, breath, circling, crossing, gold, paler, parting, rainbow, sunBehind } from './home-kit.ts';
 import { at as along, leaf, mixC, type Part, type Pt, spine, twig } from './plants.ts';
 import { demo, phase, pulse, size } from './studies/study.ts';
 
@@ -90,23 +90,6 @@ const strip = (f: Frame): Part[] =>
     droop: 0.34 + swing(f, 5200, 0.08),
   });
 
-/** a sun behind everything: a glowing source, and its light */
-function sunBehind(s: Scene, at: (f: Frame) => [number, number], radius = 0.07, reach = 0.6): void {
-  s.add({
-    at: (f) => ({ box: at(f) }),
-    depth: -1,
-    material: { glow: 1, colour: hex('#fff3c8') },
-    drops: (f) => [drop(0, 0, (size(f) * radius) ** 2, {})],
-  });
-  light(s, at, reach, 1, -1);
-}
-const crossing =
-  (ms: number, from = 0.1, to = 0.9) =>
-  (f: Frame): [number, number] => [
-    f.still ? 0.5 : from + (to - from) * easeIO(pulse(f, ms)),
-    f.still ? 0.45 : 0.4 + 0.1 * Math.sin(TAU * phase(f, ms)),
-  ];
-
 // Every look, on every thing: a leaf
 demo('l-plain', (s) =>
   layers(s, bigLeaf, (pt, f) =>
@@ -134,25 +117,35 @@ demo('l-lit', (s) => {
     pt.kind === 'tissue' ? tissueOf(pt, { colour: rainbow(f), tint: rainbow(f, 0.5) }) : veinOf(pt),
   );
 });
-demo('l-parts', (s) =>
+demo('l-parts', (s) => {
+  // the leaf's own drops, each given to the bead nearest its place along the leaf; they travel to it and join it
   layers(
     s,
     bigLeaf,
-    (pt, f) => (pt.kind === 'tissue' ? { colour: rainbow(f), merge: 1, lit: 0, glow: 0 } : null),
+    (pt, f) =>
+      pt.kind === 'tissue' ? { colour: rainbow(f), merge: Math.min(1, parting(f).apart / 0.2), lit: 0, glow: 0 } : null,
     1,
     (d, _pt, f) => {
-      const a = f.still ? 0.5 : pulse(f, 8000);
-      return divide(d, {
-        amount: a,
-        number: 142,
-        radius: size(f) * 0.025,
-        budget: 24,
-        drift: (x, y) => [(x - f.w * 0.5) * 0.55, (y - f.h * 0.5) * 0.55 - size(f) * 0.05],
-        still: f.still,
+      const u = Math.max(0, (parting(f).apart - 0.2) / 0.8); // first the leaf loosens in place, then the beads pull apart
+      if (u === 0) return d;
+      const [x0, y0, x1, y1] = [f.w * 0.26, f.h * 0.78, f.w * 0.66, f.h * 0.24];
+      const share = (p: Drop) => ((p.x - x0) * (x1 - x0) + (p.y - y0) * (y1 - y0)) / ((x1 - x0) ** 2 + (y1 - y0) ** 2);
+      const spots = beadSpots(f);
+      const bead = (size(f) * 0.2) ** 2 / 5; // the same mass as the drop cell's beads, made of exactly these drops
+      return spots.flatMap((spot, i) => {
+        const group = d.filter((p) => Math.min(4, Math.max(0, Math.floor(share(p) * 5))) === i);
+        const have = group.reduce((a, p) => a + p.mass, 0);
+        const k = 1 + (bead / Math.max(have, 1e-6) - 1) * u;
+        return gather(
+          group.map((p) => ({ ...p, mass: p.mass * k })),
+          spot,
+          u,
+          f,
+        );
       });
     },
-  ),
-);
+  );
+});
 
 // An ensō, step by step
 const arc = (f: Frame, share = 1, n = 48): Point[] => {

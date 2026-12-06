@@ -3,23 +3,19 @@ import {
   coloursOf,
   type Drop,
   type DropOptions,
-  divide,
   drop,
-  easeIO,
   type Frame,
   fromRadius,
-  gather,
   hex,
   type Material,
   palettes,
   type Rgb,
   type Scene,
   stroke,
-  TAU,
 } from '../ink/index.ts';
 import './home-forms.ts';
-import { breath, circling, gold, green, light, paler, rainbow } from './home-kit.ts';
-import { demo, phase, point, pulse, size } from './studies/study.ts';
+import { breath, circling, crossing, gold, green, parting, rainbow, sunBehind } from './home-kit.ts';
+import { demo, point, size } from './studies/study.ts';
 
 const ball = (f: Frame, r: number, options: DropOptions = gold): Drop =>
   drop(f.w / 2, f.h / 2, (size(f) * r) ** 2, options);
@@ -40,17 +36,10 @@ demo('g-glow', (s) =>
 );
 
 demo('g-lit', (s) => {
-  const sun = (f: Frame) => (f.still ? 0.5 : 0.12 + 0.76 * easeIO(pulse(f, 9000)));
-  s.add({
-    at: (f) => ({ box: [sun(f), 0.5] }),
-    depth: -1,
-    material: (f) => ({ glow: 1, lit: 0, colour: paler(rainbow(f), 0.75) }),
-    drops: (f) => [drop(0, 0, (size(f) * 0.07) ** 2, {})],
-  });
-  light(s, (f) => [sun(f), 0.5], 0.6, 1, -1);
+  sunBehind(s, crossing(9000));
   s.add({
     depth: 0,
-    material: (f) => ({ colour: rainbow(f), lit: 0, translucency: 1 }),
+    material: (f) => ({ colour: rainbow(f), tint: rainbow(f, 0.5), lit: 0, translucency: 1 }),
     drops: (f) => [ball(f, 0.24, {})],
   });
 });
@@ -63,23 +52,7 @@ demo('g-shade', (s) => {
 demo('g-parts', (s) =>
   s.add({
     material: (f) => ({ colour: rainbow(f), lit: 0, glow: 0 }),
-    drops: (f) => {
-      const k = f.still ? 0.5 : phase(f, 8000);
-      const centre = point(f, 0.5, 0.5);
-      const reach = size(f) * 0.3;
-      const spot = (i: number, u: number): [number, number] => {
-        const a = (TAU * i) / 5 + 0.3;
-        return [centre[0] + Math.sin(a) * reach * u, centre[1] - Math.cos(a) * reach * u];
-      };
-      const whole = ball(f, 0.2, {});
-      const out = (u: number) => Array.from({ length: 5 }, (_, i) => spot(i, u));
-      const beads = (u: number) => divide(whole, out(u), 1, f);
-      if (k < 0.1) return [whole];
-      if (k < 0.5) return beads(0.05 + 0.95 * easeIO((k - 0.1) / 0.4));
-      if (k < 0.6) return beads(1);
-      if (k < 0.95) return gather(beads(1), centre, easeIO((k - 0.6) / 0.35), f);
-      return [whole];
-    },
+    drops: (f) => parting(f).drops,
   }),
 );
 
@@ -124,17 +97,8 @@ demo('m-opacity', (s) => {
 });
 swatch(
   'm-translucency',
-  (_f, b) => ({ translucency: b }),
-  (s) => {
-    const sun = (f: Frame) => (f.still ? 0.5 : 0.15 + 0.7 * easeIO(pulse(f, 5000)));
-    s.add({
-      at: (f) => ({ box: [sun(f), 0.5] }),
-      depth: -1,
-      material: { glow: 1, colour: hex('#fff3c8') },
-      drops: (f) => [drop(0, 0, (size(f) * 0.1) ** 2, {})],
-    });
-    light(s, (f) => [sun(f), 0.5], 0.7, 1, -1);
-  },
+  (f, b) => ({ colour: rainbow(f), tint: rainbow(f, 0.5), translucency: b }),
+  (s) => sunBehind(s, crossing(5000)),
   0.26,
 );
 swatch('m-glow', (_f, b) => ({ glow: b }), undefined, 0.17);

@@ -1,6 +1,6 @@
 // What the home page's live examples share: a light placed on the page, a key light that circles, a breath.
-import { type Frame, hex, type Rgb, type Scene, TAU } from '../ink/index.ts';
-import { pulse, reduced, size } from './studies/study.ts';
+import { type Drop, divide, drop, easeIO, type Frame, hex, type Rgb, type Scene, TAU } from '../ink/index.ts';
+import { phase, point, pulse, reduced, size } from './studies/study.ts';
 
 export const gold = { warmth: 0.85 };
 export const green = hex('#8fb07c');
@@ -48,3 +48,46 @@ export const rainbow = (f: Frame, lightness = 0.62): Rgb => {
 };
 /** a colour moved towards white by u */
 export const paler = (c: Rgb, u: number): Rgb => c.map((v) => Math.round(v + (255 - v) * u)) as unknown as Rgb;
+
+/** the five places the beads of "Parts into drops" travel to: the same in every cell */
+export const beadSpots = (f: Frame): [number, number][] => {
+  const centre = point(f, 0.5, 0.5);
+  const reach = size(f) * 0.3;
+  return Array.from({ length: 5 }, (_, i) => {
+    const a = (TAU * i) / 5 + 0.3;
+    return [centre[0] + Math.sin(a) * reach, centre[1] - Math.cos(a) * reach];
+  });
+};
+
+/**
+ * One drop parting into five beads, holding apart, and gathering back, on one timing for every "Parts into drops"
+ * cell. `apart` is how far they have gone, 0 to 1.
+ */
+export function parting(f: Frame): { drops: Drop[]; apart: number } {
+  const k = f.still ? 0.5 : phase(f, 8000);
+  const centre = point(f, 0.5, 0.5);
+  const spots = beadSpots(f);
+  const whole = drop(centre[0], centre[1], (size(f) * 0.2) ** 2, {});
+  if (k < 0.1 || k >= 0.95) return { drops: [whole], apart: 0 };
+  const u = k < 0.5 ? easeIO((k - 0.1) / 0.4) : k < 0.6 ? 1 : 1 - easeIO((k - 0.6) / 0.35);
+  const at = (v: number): [number, number][] =>
+    spots.map(([x, y]) => [centre[0] + (x - centre[0]) * v, centre[1] + (y - centre[1]) * v]);
+  return { drops: divide(whole, at(Math.max(0.05, u)), 1, f), apart: u };
+}
+
+/** a sun behind everything: a glowing source, and its light */
+export function sunBehind(s: Scene, at: (f: Frame) => [number, number], radius = 0.07, reach = 0.6): void {
+  s.add({
+    at: (f) => ({ box: at(f) }),
+    depth: -1,
+    material: { glow: 1, colour: hex('#fff3c8') },
+    drops: (f) => [drop(0, 0, (size(f) * radius) ** 2, {})],
+  });
+  light(s, at, reach, 1, -1);
+}
+export const crossing =
+  (ms: number, from = 0.1, to = 0.9) =>
+  (f: Frame): [number, number] => [
+    f.still ? 0.5 : from + (to - from) * easeIO(pulse(f, ms)),
+    f.still ? 0.45 : 0.4 + 0.1 * Math.sin(TAU * phase(f, ms)),
+  ];
