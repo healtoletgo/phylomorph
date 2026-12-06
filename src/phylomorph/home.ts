@@ -17,35 +17,12 @@ import {
   stroke,
   TAU,
 } from '../ink/index.ts';
-import { demo, phase, point, pulse, reduced, size } from './studies/study.ts';
+import './home-forms.ts';
+import { breath, circling, gold, green, light } from './home-kit.ts';
+import { demo, phase, point, pulse, size } from './studies/study.ts';
 
-const gold = { warmth: 0.85 };
-const breath = (f: Frame, ms = 6000): number => (f.still ? 0.6 : pulse(f, ms));
 const ball = (f: Frame, r: number, options: DropOptions = gold): Drop =>
   drop(f.w / 2, f.h / 2, (size(f) * r) ** 2, options);
-const green = hex('#8fb07c');
-
-function light(s: Scene, at: (f: Frame) => [number, number], radius: number, strength: number, depth: number): void {
-  s.add({
-    at: (f) => ({ box: [at(f)[0], at(f)[1]] }),
-    depth,
-    light: (f) => ({ radius: size(f) * radius, strength }),
-  });
-}
-
-function circling(s: Scene, ms: number): void {
-  const aim = (t: number) => {
-    const a = TAU * ((t % ms) / ms);
-    s.set({ key: { direction: [Math.cos(a) * 0.8, Math.sin(a) * 0.8, 0.5] } });
-  };
-  aim(0);
-  if (reduced.matches) return;
-  const tick = (t: number) => {
-    aim(t);
-    requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
-}
 
 // Every look, on every thing: a drop
 demo('g-glow', (s) =>

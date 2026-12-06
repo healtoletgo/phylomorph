@@ -1,0 +1,274 @@
+// The home page's leaf, ensō and form examples: drawn by the ink library from the plant study's own leaf (plants.ts).
+import {
+  type Drop,
+  divide,
+  drop,
+  easeIO,
+  type Frame,
+  hex,
+  type Material,
+  type Point,
+  type Rgb,
+  type Scene,
+  stroke,
+  TAU,
+} from '../ink/index.ts';
+import { breath, circling, gold, light } from './home-kit.ts';
+import { at as along, leaf, mixC, type Part, type Pt, spine, twig } from './plants.ts';
+import { demo, phase, pulse, size } from './studies/study.ts';
+
+const swing = (f: Frame, ms: number, k = 1): number => (f.still ? 0 : Math.sin(TAU * phase(f, ms)) * k);
+const tintOf = (pt: Part): Rgb => [pt.T[0] * 255, pt.T[1] * 255, pt.T[2] * 255];
+const ink: Rgb = [30, 45, 25];
+const bare = { opacity: 0 } satisfies Material;
+type Make = (f: Frame) => Part[];
+type Look = (pt: Part, f: Frame) => Material | null;
+type Shaper = (drops: Drop[], pt: Part, f: Frame) => readonly Drop[];
+
+/** a part list worked out once per frame, however many things read it */
+function once(make: Make): Make {
+  let key = '';
+  let kept: Part[] = [];
+  return (f) => {
+    const k = `${f.w}|${f.h}|${f.t}`;
+    if (k !== key) {
+      key = k;
+      kept = make(f);
+    }
+    return kept;
+  };
+}
+
+/** each part of the plant study's leaf is a thing of its own material: tissue, midrib, veins */
+function layers(s: Scene, parts: Make, look: Look, slots = 16, shape?: Shaper): void {
+  const get = once(parts);
+  for (let i = 0; i < slots; i++)
+    s.add({
+      depth: 0,
+      material: (f) => {
+        const pt = get(f)[i];
+        return (pt ? look(pt, f) : null) ?? bare;
+      },
+      drops: (f) => {
+        const pt = get(f)[i];
+        if (!pt || !look(pt, f)) return [];
+        const d = stroke(pt.path, { left: pt.right, right: pt.left });
+        return shape ? shape(d, pt, f) : d;
+      },
+    });
+}
+
+const veinOf = (pt: Part, extra: Material = {}): Material => ({
+  colour: mixC(pt.colour, ink, 0.55),
+  lit: 0,
+  merge: 0,
+  translucency: 0.05,
+  opacity: pt.kind === 'midrib' ? 0.55 : 0.35,
+  ...extra,
+});
+const tissueOf = (pt: Part, extra: Material = {}): Material => ({
+  colour: pt.colour,
+  lit: 0,
+  merge: 0,
+  translucency: pt.through,
+  tint: tintOf(pt),
+  ...extra,
+});
+
+/** the leaf of the grid: from the lower left, bending in the air */
+const bigLeaf = (f: Frame): Part[] =>
+  leaf(f.w * 0.22, f.h * 0.84, -0.78 + swing(f, 7000, 0.05), {
+    len: size(f) * 0.8,
+    shape: 'oval',
+    droop: 0.34 + swing(f, 5200, 0.08),
+  });
+/** the leaf of the build strip */
+const strip = (f: Frame): Part[] =>
+  leaf(f.w * 0.2, f.h * 0.84, -0.95 + swing(f, 7000, 0.05), {
+    len: size(f) * 0.78,
+    shape: 'oval',
+    droop: 0.34 + swing(f, 5200, 0.08),
+  });
+
+/** a sun behind everything: a glowing source, and its light */
+function sunBehind(s: Scene, at: (f: Frame) => [number, number], radius = 0.07, reach = 0.6): void {
+  s.add({
+    at: (f) => ({ box: at(f) }),
+    depth: -1,
+    material: { glow: 1, colour: hex('#fff3c8') },
+    drops: (f) => [drop(0, 0, (size(f) * radius) ** 2, {})],
+  });
+  light(s, at, reach, 1, -1);
+}
+const crossing =
+  (ms: number, from = 0.1, to = 0.9) =>
+  (f: Frame): [number, number] => [
+    f.still ? 0.5 : from + (to - from) * easeIO(pulse(f, ms)),
+    f.still ? 0.45 : 0.4 + 0.1 * Math.sin(TAU * phase(f, ms)),
+  ];
+
+// Every look, on every thing: a leaf
+demo('l-glow', (s) =>
+  layers(s, bigLeaf, (pt, f) => {
+    const g = 0.2 + 0.7 * breath(f);
+    if (pt.kind === 'tissue') return { colour: hex('#f2c45e'), lit: 0, merge: 0, glow: g };
+    return { colour: hex('#fff3c8'), lit: 0, merge: 0, opacity: pt.kind === 'midrib' ? 0.8 : 0.5, glow: g * 0.5 };
+  }),
+);
+demo('l-lit', (s) => {
+  sunBehind(s, crossing(9000));
+  layers(s, bigLeaf, (pt) => (pt.kind === 'tissue' ? tissueOf(pt) : veinOf(pt)));
+});
+demo('l-parts', (s) =>
+  layers(
+    s,
+    bigLeaf,
+    (pt) => (pt.kind === 'tissue' ? { colour: pt.colour, merge: 1, lit: 0.4 } : null),
+    1,
+    (d, _pt, f) => {
+      const a = f.still ? 0.5 : pulse(f, 8000);
+      return divide(d, {
+        amount: a,
+        number: 142,
+        radius: size(f) * 0.014,
+        budget: 30,
+        drift: (x, y) => [(x - f.w * 0.5) * 1.1, (y - f.h * 0.5) * 1.1 - size(f) * 0.25],
+        still: f.still,
+      });
+    },
+  ),
+);
+
+// An ensō, step by step
+const arc = (f: Frame, share = 1, n = 48): Point[] => {
+  const k = size(f) / 160;
+  const a0 = (50 * Math.PI) / 180;
+  const a1 = (355 * Math.PI) / 180;
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const a = a0 + (a1 - a0) * share * (i / n);
+    return [(80 + 50 * Math.cos(a)) * k, (80 + 50 * Math.sin(a)) * k];
+  });
+};
+const brush =
+  (f: Frame) =>
+  (s: number): number =>
+    (size(f) / 160) * (0.8 + 5 * Math.sin(Math.PI * s ** 0.6) ** 1.1) * (1 + 0.12 * (f.still ? 0 : swing(f, 5000)));
+const ensoOf =
+  (options = {}) =>
+  (f: Frame): Drop[] =>
+    stroke(arc(f), brush(f), options);
+
+demo('e1', (s) =>
+  s.add({
+    material: { colour: hex('#9aa190'), merge: 0, lit: 0 },
+    drops: (f) => {
+      const k = size(f) / 160;
+      const share = f.still ? 1 : 0.8 + 0.2 * pulse(f, 6000);
+      const p = arc(f, share, 44);
+      return [
+        ...p.filter((_, i) => i % 2 === 0).map(([x, y]) => drop(x, y, (1.1 * k) ** 2, {})),
+        ...[p[0], p[p.length - 1]].map((q) => drop((q as Point)[0], (q as Point)[1], (3.2 * k) ** 2, {})),
+      ];
+    },
+  }),
+);
+demo('e2', (s) => s.add({ material: { colour: hex('#c9c6b8'), lit: 0 }, drops: ensoOf() }));
+demo('e3', (s) => s.add({ material: { lit: 0 }, drops: ensoOf(gold) }));
+demo('e4', (s) => {
+  circling(s, 9000);
+  s.add({ material: (f) => ({ glow: 0.25 + 0.6 * breath(f, 5000), lit: 1 }), drops: ensoOf(gold) });
+});
+demo('e5', (s) => {
+  circling(s, 9000);
+  s.add({
+    material: (f) => ({ glow: 0.25 + 0.6 * breath(f, 5000), lit: 1 }),
+    drops: (f) => {
+      const c: Point = [f.w / 2, f.h / 2];
+      return divide(ensoOf(gold)(f), {
+        amount: f.still ? 0.5 : 0.62 * pulse(f, 6000),
+        number: 142,
+        radius: (size(f) / 160) * 3.4,
+        budget: 40,
+        drift: (x, y) => [(c[0] - x) * 0.45, (c[1] - y) * 0.45],
+        still: f.still,
+      });
+    },
+  });
+});
+
+// A leaf, step by step
+const stripSun = (f: Frame): [number, number] => [
+  f.still ? 0.62 : 0.55 + 0.12 * Math.sin(TAU * phase(f, 8000)),
+  f.still ? 0.3 : 0.28 + 0.05 * Math.cos(TAU * phase(f, 8000)),
+];
+demo('b1', (s) =>
+  layers(s, strip, (pt) =>
+    pt.kind === 'tissue'
+      ? null
+      : { colour: hex('#9aa190'), lit: 0, merge: 0, opacity: pt.kind === 'midrib' ? 0.95 : 0.7 },
+  ),
+);
+demo('b2', (s) =>
+  layers(s, strip, (pt) => (pt.kind === 'tissue' ? { colour: hex('#c9c6b8'), lit: 0, merge: 0, opacity: 0.9 } : null)),
+);
+demo('b3', (s) => layers(s, strip, (pt) => (pt.kind === 'tissue' ? tissueOf(pt, { translucency: 0.7 }) : veinOf(pt))));
+demo('b4', (s) => {
+  sunBehind(s, stripSun, 0.09, 0.8);
+  layers(s, strip, (pt) => (pt.kind === 'tissue' ? tissueOf(pt, { translucency: 0.15 }) : veinOf(pt)));
+});
+demo('b5', (s) => {
+  sunBehind(s, stripSun, 0.09, 0.8);
+  layers(s, strip, (pt) => (pt.kind === 'tissue' ? tissueOf(pt) : veinOf(pt)));
+});
+
+// Form: ink, loose drops along a path running together; a plant, crisp leaves swaying in the air
+demo('f-ink', (s) =>
+  s.add({
+    material: (f) => ({ glow: 0.25 + 0.2 * breath(f, 5000) }),
+    drops: (f) => {
+      const k = f.w / 150;
+      const bez = (u: number): Point => {
+        const v = 1 - u;
+        const x = v ** 3 * 14 + 3 * v * v * u * 40 + 3 * v * u * u * 90 + u ** 3 * 136;
+        const y = v ** 3 * 74 + 3 * v * v * u * 30 + 3 * v * u * u * 84 + u ** 3 * 30;
+        return [x * k, y * k];
+      };
+      const radii = [8, 10.5, 7, 9.5, 6.5];
+      return radii.map((r, i) => {
+        const u = (i + 0.5) / radii.length + (f.still ? 0 : 0.07 * Math.sin(TAU * phase(f, 7000) + i * 1.9));
+        const [x, y] = bez(u);
+        return drop(x, y, (r * k) ** 2, gold);
+      });
+    },
+  }),
+);
+demo('f-plant', (s) => {
+  const parts = (f: Frame): Part[] => {
+    const k = f.w / 150;
+    const sway = swing(f, 6000, 0.08);
+    const stem = spine(75 * k, 98 * k, 74 * k, 8, (u) => -Math.PI / 2 + sway * u + 0.06 * Math.sin(u * 3));
+    const out: Part[] = twig(stem, f.w * 0.5, 0.5);
+    const arm = (s0: number, side: number, len: number): Pt[] => {
+      const p = along(stem, s0);
+      return spine(p.x, p.y, len * k, 5, (u) => p.a + side * (0.9 - 0.5 * u) + sway * (0.6 + u));
+    };
+    const a1 = arm(0.45, 1, 40);
+    const a2 = arm(0.28, -1, 34);
+    out.push(...twig(a1, f.w * 0.4, 0.5), ...twig(a2, f.w * 0.4, 0.5));
+    const tip = (P: Pt[], size1: number, turn: number): Part[] => {
+      const e = P[P.length - 1] as Pt;
+      return leaf(e.x, e.y, e.a + turn, { len: size1 * k, shape: 'oval', droop: 0.2 });
+    };
+    out.push(...tip(stem, 30, 0), ...tip(a1, 26, 0.1), ...tip(a2, 24, -0.1));
+    return out;
+  };
+  layers(
+    s,
+    parts,
+    (pt) =>
+      pt.kind === 'tissue'
+        ? { colour: pt.colour, lit: 0.4, merge: 0, translucency: pt.through, tint: tintOf(pt) }
+        : veinOf(pt),
+    48,
+  );
+});
