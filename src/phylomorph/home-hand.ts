@@ -2,8 +2,8 @@
 
 import { released, sampleMesh } from '../ink/divide.ts';
 import type { FieldMesh } from '../ink/gl.ts';
-import { type Drop, divide, type Frame, type Material, type Point } from '../ink/index.ts';
-import { type Body, boneEnd, fk, poseOf, readBody, surfaceOf, type View } from './body.ts';
+import { type Drop, divide, type Frame, hex, type Material, type Point, type Scene } from '../ink/index.ts';
+import { type Body, type Bones, boneEnd, fk, loadBones, poseOf, readBody, surfaceOf, type View } from './body.ts';
 import { leafInk } from './home-forms.ts';
 import { beadSpots, breathing, demo, parting, rainbow } from './home-kit.ts';
 import { point, size } from './studies/study.ts';
@@ -12,12 +12,14 @@ const FLIP = Math.PI; // the other side of the hand to the viewer; set by lookin
 const PITCH = 0.4;
 let body: Body | undefined;
 let scratch = new Float32Array(0);
-let mask: Uint8Array | undefined;
-let key = '';
-let kept: Made | undefined;
+let skinMask: Uint8Array | undefined;
+let boneMask: Uint8Array | undefined;
+let bones: Bones | undefined;
+let seenAt = NaN;
+const kept = new Map<string, Made>();
 
-type Made = { drops: Drop[]; mesh: FieldMesh };
-/** the hand's surface, its fingers curling a little with the breath; `k` scales the whole view, `down` lowers it in the cell */
+type Made = { drops: Drop[]; skin: FieldMesh; bones: FieldMesh | undefined };
+/** the hand and forearm of the body: fingers curling a little with the breath, held up in front of us (a camera turn) */
 function surface(b: Body, f: Frame, k: number): Made {
   const bend = f.still ? 0.15 : 0.3 * breathing(f);
   const p = poseOf(b, { kind: 'pose', key: 'standing' }, 0);
@@ -34,9 +36,6 @@ function surface(b: Body, f: Frame, k: number): Made {
   const p0 = boneEnd(b, sk, view, 'wrist.R', 'head');
   const target = point(f, 0.55, 1.0);
   view.at = [target[0] - p0[0], target[1] - p0[1]];
-  if (scratch.length < b.skin.pos.length) scratch = new Float32Array(b.skin.pos.length);
-  const s = surfaceOf(b, 'skin', sk, view, scratch);
-  // the camera's turn: our own hand held up, fingers rising, the arm coming toward us from below
   const cp = Math.cos(PITCH);
   const sp = Math.sin(PITCH);
   const turn = (a: Float32Array, about: Point, flip: 1 | -1): void => {
@@ -49,26 +48,49 @@ function surface(b: Body, f: Frame, k: number): Made {
       a[i + 2] = -u * sp + z * cp;
     }
   };
-  turn(s.pos, target, -1);
-  turn(s.nrm, [0, 0], 1);
-  const tri: number[] = [];
-  for (let i = 0; i + 2 < b.triangles.length; i += 3) {
-    const [x, y, z] = [b.triangles[i] ?? 0, b.triangles[i + 1] ?? 0, b.triangles[i + 2] ?? 0];
-    if (mask?.[x] && mask[y] && mask[z]) tri.push(x, y, z);
-  }
-  const mesh = { ...s, tri: Uint16Array.from(tri) } as unknown as FieldMesh;
-  return { drops: [...sampleMesh(mesh as never)], mesh };
+  const of = (layer: 'skin' | Bones, tris: ArrayLike<number>, mask: Uint8Array | undefined): FieldMesh => {
+    const m = layer === 'skin' ? b.skin : layer;
+    if (scratch.length < m.pos.length) scratch = new Float32Array(m.pos.length);
+    const s = surfaceOf(b, layer, sk, view, scratch);
+    turn(s.pos, target, -1);
+    turn(s.nrm, [0, 0], 1);
+    const tri: number[] = [];
+    for (let i = 0; i + 2 < tris.length; i += 3) {
+      const [x, y, z] = [tris[i] ?? 0, tris[i + 1] ?? 0, tris[i + 2] ?? 0];
+      if (mask?.[x] && mask[y] && mask[z]) tri.push(x, y, z);
+    }
+    return { ...s, tri: Uint16Array.from(tri) } as unknown as FieldMesh;
+  };
+  const skin = of('skin', b.triangles, skinMask);
+  return {
+    drops: [...sampleMesh(skin as never)],
+    skin,
+    bones: bones ? of(bones, bones.tri, boneMask) : undefined,
+  };
 }
 
-/** the hand, filling its cell as the leaf does */
+/** the hand, filling its cell as the leaf does; worked out once a frame for every cell of one size */
 function hand(f: Frame): Made | undefined {
   if (!body) return undefined;
-  const k = `${f.w}|${f.h}|${f.t}`;
-  if (k === key && kept) return kept;
-  key = k;
-  kept = surface(body, f, 1.45);
-  return kept;
+  if (f.t !== seenAt) {
+    seenAt = f.t;
+    kept.clear();
+  }
+  const k = `${f.w}|${f.h}`;
+  let made = kept.get(k);
+  if (!made) {
+    made = surface(body, f, 1.45);
+    kept.set(k, made);
+  }
+  return made;
 }
+
+/** the same mesh with flat normals: lit as the ink's own contour is, with none of its own relief */
+const flat = (m: FieldMesh): FieldMesh => {
+  const nrm = new Float32Array(m.nrm.length);
+  for (let i = 2; i < nrm.length; i += 3) nrm[i] = 1;
+  return { ...m, nrm };
+};
 
 const make = (id: string, material: (f: Frame) => Material, parts = false): void => {
   const s = demo(id, (sc) =>
@@ -77,7 +99,7 @@ const make = (id: string, material: (f: Frame) => Material, parts = false): void
       mesh: (f) => {
         const h = hand(f);
         const u = parts ? parting(f, leafInk(f)).apart : 0;
-        return h && released(u) < 1 ? { ...h.mesh, release: released(u) } : null;
+        return h && released(u) < 1 ? { ...h.skin, release: released(u) } : null;
       },
       drops: (f) => {
         const h = hand(f);
@@ -102,28 +124,71 @@ make('h-glow', (f: Frame) => ({ colour: rainbow(f), glow: 0.3 + 0.7 * breathing(
 make('h-lit', (f: Frame) => ({ colour: rainbow(f), tint: rainbow(f, 0.5), translucency: 1 }));
 make('h-parts', (f: Frame) => ({ colour: rainbow(f), glow: 0 }), true);
 
+/** one layer of the hand, as a thing of its own */
+const layer = (
+  sc: Scene,
+  which: 'skin' | 'bones',
+  material: Material | ((f: Frame) => Material),
+  shape: (m: FieldMesh) => FieldMesh = (m) => m,
+  depth = 0,
+): void => {
+  sc.add({
+    depth,
+    material,
+    mesh: (f) => {
+      const m = hand(f)?.[which];
+      return m ? shape(m) : null;
+    },
+  });
+};
+const build = (id: string, setup: (sc: Scene) => void): void => {
+  hands.push(demo(id, setup));
+};
+// A hand, step by step
+build('hb1', (s) => layer(s, 'bones', { colour: hex('#9aa190') }));
+build('hb2', (s) => layer(s, 'skin', { colour: hex('#c9c6b8') }, flat));
+build('hb3', (s) => layer(s, 'skin', { colour: hex('#d9b49a') }, flat));
+build('hb4', (s) => layer(s, 'skin', { colour: hex('#d9b49a'), translucency: 0.3, tint: hex('#ffb27a') }, flat));
+build('hb5', (s) => layer(s, 'skin', { colour: hex('#d9b49a'), translucency: 0.3, tint: hex('#ffb27a') }));
+// Form: the body, its bones read through the skin
+build('f-body', (s) => {
+  layer(s, 'bones', { colour: hex('#f2c45e') }, (m) => m, -0.1);
+  layer(
+    s,
+    'skin',
+    (f) => ({ colour: hex('#d2a688'), opacity: 0.4 + 0.15 * breathing(f) }),
+    (m) => m,
+    0,
+  );
+});
+/** the hand's own part of a mesh: whatever is moved by the right forearm, wrist and fingers */
+const handOf = (b: Body, joint: (i: number) => number): Uint8Array => {
+  const n = b.skin.size.length;
+  const mask = new Uint8Array(n);
+  for (let i = 0; i < n; i++)
+    mask[i] = /^(lowerarm|wrist|hand|metacarpal|finger|thumb)\S*\.R$/.test(b.h.bones[joint(i)] ?? '') ? 1 : 0;
+  return mask;
+};
+const dominant = (m: { skinI: Uint8Array; skinW: Uint8Array }) => (i: number) => {
+  let best = 0;
+  for (let c = 1; c < 4; c++) if ((m.skinW[i * 4 + c] ?? 0) > (m.skinW[i * 4 + best] ?? 0)) best = c;
+  return m.skinI[i * 4 + best] ?? 0;
+};
+
 fetch('body.bin')
   .then((r) => r.arrayBuffer())
-  .then((buf) => {
+  .then(async (buf) => {
     const b = readBody(buf);
-    // the hand alone: the skin past the wrist, within reach of the fingers
-    const at = (n: string): number[] => {
-      const i = b.h.bones.indexOf(n);
-      return [b.rest[i * 3] ?? 0, b.rest[i * 3 + 1] ?? 0, b.rest[i * 3 + 2] ?? 0];
-    };
-    const w = at('wrist.R');
-    const m = at('finger3-2.R');
-    const e = [0, 1, 2].map((j) => (w[j] ?? 0) + ((m[j] ?? 0) - (w[j] ?? 0)) * 1.45);
-    const a = [0, 1, 2].map((j) => (e[j] ?? 0) - (w[j] ?? 0));
-    const len2 = a.reduce((s, x) => s + x * x, 0);
-    mask = new Uint8Array(b.skin.size.length);
-    for (let i = 0; i < mask.length; i++) {
-      const v = [0, 1, 2].map((j) => (b.skin.pos[i * 3 + j] ?? 0) - (w[j] ?? 0));
-      const along = ((v[0] ?? 0) * (a[0] ?? 0) + (v[1] ?? 0) * (a[1] ?? 0) + (v[2] ?? 0) * (a[2] ?? 0)) / len2;
-      const out = Math.hypot(v[0] ?? 0, v[1] ?? 0, v[2] ?? 0) ** 2 / len2;
-      mask[i] = along > -1.35 && out - along * along < 0.18 && along < 1.1 ? 1 : 0;
-    }
+    skinMask = handOf(b, dominant(b.skin));
     body = b;
+    for (const s of hands) s.draw();
+    bones = await loadBones(b);
+    boneMask = new Uint8Array(bones.size.length);
+    const pick = dominant(bones);
+    for (let i = 0; i < boneMask.length; i++)
+      boneMask[i] = /^(lowerarm|wrist|hand|metacarpal|finger|thumb)\S*\.R$/.test(b.h.bones[pick(i)] ?? '') ? 1 : 0;
+    kept.clear();
+    seenAt = NaN;
     for (const s of hands) s.draw();
   })
   .catch(() => undefined);
