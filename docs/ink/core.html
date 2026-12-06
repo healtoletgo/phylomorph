@@ -1588,7 +1588,13 @@ void main(){
   { vec2 gv=vec2(f0(uv+vec2(uTexel.x,0.)).x-f0(uv-vec2(uTexel.x,0.)).x, -(f0(uv+vec2(0.,uTexel.y)).x-f0(uv-vec2(0.,uTexel.y)).x))/(2.*tp);
     vec2 lean=-gv/sqrt(dot(gv,gv)+${(MOUND_FLAT * MOUND_FLAT).toFixed(5)}*F*F)*inversesqrt(max(F,1.));
     vec3 nm=vec3(lean, sqrt(max(0.,1.-dot(lean,lean))));
-    n=mix(n, nm, 1.-uHard); }
+    n=mix(n, nm, 1.-uHard);
+    // A hard stroke is a long mound too: its field is 1 at the edge, rising linearly in to the centre line, so how far out
+    // from the centre a point lies is 1-(F-1)/HARD_IN, and a round profile there leans that far, down the field's slope.
+    float off=clamp(1.-(F-1.)/${HARD_IN.toFixed(1)}, 0., .96);
+    vec2 lh=-gv/max(length(gv),1e-4)*off;
+    vec3 nh=vec3(lh, sqrt(max(0.,1.-dot(lh,lh))));
+    if(uMesh<.5) n=mix(n, nh, uHard); }
   float mound=(1.-uHard)*(uMesh>.5 ? 0. : 1.); // how much of this is a mound of ink: it takes light and shade more fully
   // a surface that knows its normal (a mesh) gives it here (x right, y up); the field's own slope is for drops and strokes
   vec4 g3=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel));
