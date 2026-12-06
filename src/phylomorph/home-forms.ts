@@ -13,11 +13,22 @@ import {
   stroke,
   TAU,
 } from '../ink/index.ts';
-import { beadSpots, breath, circling, crossing, gold, paler, parting, rainbow, sunBehind, swell } from './home-kit.ts';
+import {
+  beadSpots,
+  breathe,
+  breathing,
+  circling,
+  crossing,
+  gold,
+  paler,
+  parting,
+  rainbow,
+  sunBehind,
+} from './home-kit.ts';
 import { at as along, leaf, mixC, type Part, type Pt, spine, twig } from './plants.ts';
 import { demo, phase, pulse, size } from './studies/study.ts';
 
-const swing = (f: Frame, k = 1): number => (f.still ? 0 : (2 * breath(f) - 1) * k);
+const swing = (f: Frame, k = 1): number => (f.still ? 0 : (2 * breathing(f) - 1) * k);
 const tintOf = (pt: Part): Rgb => [pt.T[0] * 255, pt.T[1] * 255, pt.T[2] * 255];
 const ink: Rgb = [30, 45, 25];
 const bare = { opacity: 0 } satisfies Material;
@@ -100,7 +111,7 @@ demo('l-plain', (s) =>
 );
 demo('l-glow', (s) =>
   layers(s, bigLeaf, (pt, f) => {
-    const g = 0.2 + 0.7 * breath(f);
+    const g = 0.2 + 0.7 * breathing(f);
     if (pt.kind === 'tissue') return { colour: rainbow(f), lit: 0, merge: 0, glow: Math.min(1, g * 1.4) };
     return {
       colour: paler(rainbow(f), 0.75),
@@ -131,7 +142,7 @@ demo('l-parts', (s) => {
       const [x0, y0, x1, y1] = [f.w * 0.26, f.h * 0.78, f.w * 0.66, f.h * 0.24];
       const share = (p: Drop) => ((p.x - x0) * (x1 - x0) + (p.y - y0) * (y1 - y0)) / ((x1 - x0) ** 2 + (y1 - y0) ** 2);
       const spots = beadSpots(f);
-      const bead = swell(f, size(f) * 0.2) ** 2 / 5; // the same mass as the drop cell's beads, made of exactly these drops
+      const bead = breathe(drop(0, 0, (size(f) * 0.2) ** 2, {}), f).mass / 5; // the same mass as the drop cell's beads, made of exactly these drops
       return spots.flatMap((spot, i) => {
         const group = d.filter((p) => Math.min(4, Math.max(0, Math.floor(share(p) * 5))) === i);
         const have = group.reduce((a, p) => a + p.mass, 0);
@@ -184,12 +195,12 @@ demo('e2', (s) => s.add({ material: { colour: hex('#c9c6b8'), lit: 0 }, drops: e
 demo('e3', (s) => s.add({ material: { lit: 0 }, drops: ensoOf(gold) }));
 demo('e4', (s) => {
   circling(s, 9000);
-  s.add({ material: (f) => ({ glow: 0.25 + 0.6 * breath(f), lit: 1 }), drops: ensoOf(gold) });
+  s.add({ material: (f) => ({ glow: 0.25 + 0.6 * breathing(f), lit: 1 }), drops: ensoOf(gold) });
 });
 demo('e5', (s) => {
   circling(s, 9000);
   s.add({
-    material: (f) => ({ glow: 0.25 + 0.6 * breath(f), lit: 1 }),
+    material: (f) => ({ glow: 0.25 + 0.6 * breathing(f), lit: 1 }),
     drops: (f) => {
       const c: Point = [f.w / 2, f.h / 2];
       return divide(ensoOf(gold)(f), {
@@ -232,7 +243,7 @@ demo('b5', (s) => {
 // Form: ink, loose drops along a path running together; a plant, crisp leaves swaying in the air
 demo('f-ink', (s) =>
   s.add({
-    material: (f) => ({ glow: 0.25 + 0.2 * breath(f) }),
+    material: (f) => ({ glow: 0.25 + 0.2 * breathing(f) }),
     drops: (f) => {
       const k = f.w / 150;
       const bez = (u: number): Point => {

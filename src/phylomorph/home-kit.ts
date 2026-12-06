@@ -1,13 +1,27 @@
 // What the home page's live examples share: a light placed on the page, a key light that circles, a breath.
-import { type Drop, divide, drop, easeIO, type Frame, hex, type Rgb, type Scene, TAU } from '../ink/index.ts';
+import {
+  breath as breather,
+  type Drop,
+  divide,
+  drop,
+  easeIO,
+  type Frame,
+  hex,
+  type Rgb,
+  type Scene,
+  swell,
+  TAU,
+} from '../ink/index.ts';
 import { phase, point, pulse, reduced, size } from './studies/study.ts';
 
 export const gold = { warmth: 0.85 };
 export const green = hex('#8fb07c');
-/** The page's one breath: 0 to 1 and back every 6 s, the same phase everywhere. */
-export const breath = (f: Frame): number => (f.still ? 0.6 : pulse(f, 6000));
-/** a drop's radius on the breath: a little fuller on the in-breath */
-export const swell = (f: Frame, r: number): number => r * (1 + 0.15 * breath(f));
+/** The page's one breath, from the library's breath mover: 3 s in, 3 s out, the same phase everywhere. */
+const page = breather({ inMs: 3000, outMs: 3000 });
+/** how full the breath is, 0 to 1 */
+export const breathing = (f: Frame): number => (f.still ? 0.6 : page.expansion(f.t));
+/** a drop a little fuller on the in-breath, by the library's swell verb */
+export const breathe = (d: Drop, f: Frame): Drop => swell([d], breathing(f), 0.15, [d.x, d.y], f)[0] as Drop;
 
 export function light(
   s: Scene,
@@ -70,7 +84,7 @@ export function parting(f: Frame): { drops: Drop[]; apart: number } {
   const k = f.still ? 0.5 : phase(f, 8000);
   const centre = point(f, 0.5, 0.5);
   const spots = beadSpots(f);
-  const whole = drop(centre[0], centre[1], swell(f, size(f) * 0.2) ** 2, {});
+  const whole = breathe(drop(centre[0], centre[1], (size(f) * 0.2) ** 2, {}), f);
   if (k < 0.1 || k >= 0.95) return { drops: [whole], apart: 0 };
   const u = k < 0.5 ? easeIO((k - 0.1) / 0.4) : k < 0.6 ? 1 : 1 - easeIO((k - 0.6) / 0.35);
   const at = (v: number): [number, number][] =>
