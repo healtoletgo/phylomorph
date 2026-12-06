@@ -35,11 +35,52 @@ void (async () => {
     const rows = { fingers: state.fingers, toes: state.toes, eyes: state.eyes, mouth: state.mouth };
     const settle = (k) => Object.assign(state, rows, POSES[k].rows || {});
     const poses = {};
+    const clothFits = {};
+    const skinFits = {};
+    const restCloth = CLOTH.ok ? CLOTH.pos.slice() : null;
+    const clothFit = () => {
+      // Run the original wrap, bridges and clearance on this pose, then express the result as a rest-space move.
+      CLOTH.settle = true;
+      clothPose();
+      const shown = new Float32Array(CLOTH.N * 3);
+      const base = new Float32Array(shown.length);
+      const turns = new Float32Array(CLOTH.N * 4);
+      clothPosed(shown, turns);
+      const spans = CLOTH.bTS.slice();
+      CLOTH.bTS.fill(0);
+      CLOTH.pos.set(restCloth);
+      clothPosed(base, turns);
+      CLOTH.bTS.set(spans);
+      const fit = [];
+      for (let v = 0; v < CLOTH.N; v++) {
+        const i = v * 3;
+        const q = turns.subarray(v * 4, v * 4 + 4);
+        fit.push(...qrot(qconj(q), [shown[i] - base[i], shown[i + 1] - base[i + 1], shown[i + 2] - base[i + 2]]));
+      }
+      return fit;
+    };
+    state.layers.clothes = Boolean(restCloth);
     for (const k of keys) {
       settle(k);
       pose = clonePose(built(k).pose);
       poses[k] = take();
+      applyCorrectives();
+      if (POSC) {
+        const points = [],
+          moves = [];
+        for (let v = 0; v < BODY.NBODY; v++) {
+          const i = v * 3;
+          const delta = [POSC[i] - POS[i], POSC[i + 1] - POS[i + 1], POSC[i + 2] - POS[i + 2]];
+          if (delta.some((d) => Math.abs(d) >= 0.000005)) {
+            points.push(v);
+            moves.push(...delta);
+          }
+        }
+        skinFits[k] = { points, moves };
+      }
+      if (restCloth) clothFits[k] = clothFit();
     }
+    state.layers.clothes = false;
     // routes: from each pose to each other, the explorer's own route, played on a clock of our own
     let clock = 0;
     performance.now = () => clock;
@@ -74,12 +115,13 @@ void (async () => {
     };
     const C = CLOTH.ok
       ? {
-          pos: arr(CLOTH.pos),
+          pos: arr(restCloth),
           skin_i: arr(CLOTH.skin_i),
           skin_w: arr(CLOTH.skin_w),
           part: arr(CLOTH.part),
           tri: arr(CLOTH.tri),
           breath: Array.from(CLOTH.V).flatMap(breathAt),
+          fits: clothFits,
           N: CLOTH.N,
         }
       : null;
@@ -97,6 +139,7 @@ void (async () => {
       parts: BODY.H.parts,
       tri: arr(BODY.tri.subarray(0, BODY.NBT * 3)),
       breath: Array.from({ length: BODY.NBODY }, (_, i) => i).flatMap(breathAt),
+      skinFits,
       cloth: C,
       labels: Object.fromEntries(keys.map((k) => [k, POSES[k].label])),
       poses,

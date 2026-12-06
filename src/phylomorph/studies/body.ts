@@ -23,6 +23,7 @@ import {
   type Bones,
   boneEnd,
   type Clip,
+  fitOf,
   fk,
   framesOf,
   hasClip,
@@ -183,7 +184,15 @@ async function open(): Promise<void> {
     return { pose: clip, at: clip.kind === 'pose' ? 0 : at };
   };
   const figure = (s: Scene, whole: boolean): void => {
-    let cache: { key: string; sk: Skeleton; view: View; inks: Partial<Record<Layer, LayerInk>> } | undefined;
+    let cache:
+      | {
+          key: string;
+          sk: Skeleton;
+          view: View;
+          inks: Partial<Record<Layer, LayerInk>>;
+          fits: Record<Layer, ReturnType<typeof fitOf>>;
+        }
+      | undefined;
     const geometry = (f: Frame) => {
       const state = whole ? current(f) : { pose: { kind: 'pose', key: 'seated' } as Clip, at: 0 };
       const yaw = whole ? angle : 0.28;
@@ -202,13 +211,18 @@ async function open(): Promise<void> {
           unit: pxPerMetre * body.height,
           yaw: 0,
         };
-        cache = { key, sk, view, inks: {} };
+        const fits = {
+          skin: fitOf(body, 'skin', state.pose, state.at),
+          clothes: fitOf(body, 'clothes', state.pose, state.at),
+          bones: undefined,
+        };
+        cache = { key, sk, view, inks: {}, fits };
       }
       return cache;
     };
     const selectInk = (f: Frame, layer: Layer): LayerInk => {
       const g = geometry(f);
-      const ink = g.inks[layer] ?? inkOf(body, layer, g.sk, g.view, scratch, thickness[layer], bones);
+      const ink = g.inks[layer] ?? inkOf(body, layer, g.sk, g.view, scratch, thickness[layer], bones, g.fits[layer]);
       g.inks[layer] = ink;
       return ink;
     };
@@ -267,12 +281,20 @@ async function open(): Promise<void> {
       if (kept?.sk === g.sk && kept.fill === fill) return kept.mesh;
       const geometryLayer = layer === 'bones' ? bones : layer;
       if (!geometryLayer) return null;
-      const mesh = surfaceOf(body, geometryLayer, g.sk, g.view, scratch, {
-        at: heart(f),
-        k: moves ? oscillate(fill, 0.026, f) - 1 : 0,
-        reach: g.view.unit * 0.14,
-        fill,
-      });
+      const mesh = surfaceOf(
+        body,
+        geometryLayer,
+        g.sk,
+        g.view,
+        scratch,
+        {
+          at: heart(f),
+          k: moves ? oscillate(fill, 0.026, f) - 1 : 0,
+          reach: g.view.unit * 0.14,
+          fill,
+        },
+        g.fits[layer],
+      );
       surfaces.set(layer, { sk: g.sk, fill, mesh });
       return mesh;
     };

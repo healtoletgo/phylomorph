@@ -57,6 +57,7 @@ export interface Body {
   triangles: Uint16Array;
   /** the garments' triangles, into the clothes' points (empty in a body file baked before they were kept) */
   clothTriangles: Uint16Array;
+  fits: Record<'skin' | 'clothes', Map<string, Int16Array>>;
   /** the clips: a run of frames each, places (3 each) and the moving bones' turns (4 each, ×32767); 'poses' holds the
       labelled poses, one frame each, and 'a>b' the route from a to b */
   clips: Map<string, { p: Float32Array; q: Int16Array; n: number }>;
@@ -184,6 +185,21 @@ export function readBody(buf: ArrayBuffer): Body {
   const has = (name: string): boolean => h.blocks.some((b) => b.name === name);
   if (has('breath')) skin.breath = get('breath') as Int16Array;
   if (has('cloth_breath')) clothes.breath = get('cloth_breath') as Int16Array;
+  const fits = { skin: new Map<string, Int16Array>(), clothes: new Map<string, Int16Array>() };
+  for (const pose of h.poses) {
+    const cloth = `cloth_fit:${pose}`;
+    if (has(cloth)) fits.clothes.set(pose, get(cloth) as Int16Array);
+    const skinFit = `skin_fit:${pose}`;
+    if (has(`${skinFit}:points`)) {
+      const points = get(`${skinFit}:points`) as Uint16Array;
+      const moves = get(`${skinFit}:moves`) as Int16Array;
+      const fit = new Int16Array(skin.pos.length);
+      points.forEach((v, i) => {
+        fit.set(moves.subarray(i * 3, i * 3 + 3), v * 3);
+      });
+      fits.skin.set(pose, fit);
+    }
+  }
   const clips = new Map<string, { p: Float32Array; q: Int16Array; n: number }>();
   const clip = (block: string, key: string): void => {
     const p = get(`${block}:p`) as Float32Array;
@@ -206,6 +222,7 @@ export function readBody(buf: ArrayBuffer): Body {
     clothes,
     triangles: tri,
     clothTriangles: has('cloth_tri') ? (get('cloth_tri') as Uint16Array) : new Uint16Array(0),
+    fits,
     clips,
     height: hi - lo,
     bone: Object.fromEntries(h.bones.map((b, i) => [b, i])),
@@ -224,6 +241,23 @@ export const framesOf = (body: Body, c: Clip): number =>
   c.kind === 'pose' ? 1 : (body.clips.get(`${c.from}>${c.to}`)?.n ?? 1);
 export const hasClip = (body: Body, c: Clip): boolean =>
   c.kind === 'pose' ? body.h.poses.includes(c.key) : body.clips.has(`${c.from}>${c.to}`);
+
+interface Fit {
+  from: Int16Array;
+  to: Int16Array;
+  amount: number;
+}
+
+/** Retain the explorer's fitted endpoints as the rig moves along a route. */
+export function fitOf(body: Body, layer: 'skin' | 'clothes', clip: Clip, frame: number): Fit | undefined {
+  const fits = body.fits[layer];
+  const from = fits.get(clip.kind === 'pose' ? clip.key : clip.from);
+  const to = clip.kind === 'pose' ? from : fits.get(clip.to);
+  if (!from || !to) return undefined;
+  const amount = clip.kind === 'pose' ? 0 : Math.min(1, Math.max(0, frame / Math.max(1, framesOf(body, clip) - 1)));
+  return { from, to, amount };
+}
+
 /** a clip's frame k (fractional: the two frames either side, blended) */
 export function poseOf(body: Body, clip: Clip, frame: number): Pose {
   const key = clip.kind === 'pose' ? 'poses' : `${clip.from}>${clip.to}`;
@@ -318,9 +352,12 @@ export function fk(body: Body, pose: Pose, yaw = 0, shift: [number, number] = [0
 }
 
 /** a mesh skinned by a placing (the explorer's dual-quaternion blend), into out (3 each) */
-export function skinned(m: Mesh, sk: Skeleton, out: Float32Array, breath = 0): Float32Array {
+export function skinned(m: Mesh, sk: Skeleton, out: Float32Array, breath = 0, fit?: Fit): Float32Array {
   const DQ = sk.dq;
   const n = m.pos.length / 3;
+  const growth = breath * 0.00001;
+  const from = fit ? (1 - fit.amount) * 0.00001 : 0;
+  const to = fit ? fit.amount * 0.00001 : 0;
   for (let v = 0; v < n; v++) {
     const b0 = (m.skinI[v * 4] ?? 0) * 8;
     let rx = 0;
@@ -360,10 +397,17 @@ export function skinned(m: Mesh, sk: Skeleton, out: Float32Array, breath = 0): F
     dz /= l;
     dw /= l;
     const i = v * 3;
-    const b = breath * 0.00001;
-    const px = (m.pos[i] ?? 0) + (m.breath?.[i] ?? 0) * b;
-    const py = (m.pos[i + 1] ?? 0) + (m.breath?.[i + 1] ?? 0) * b;
-    const pz = (m.pos[i + 2] ?? 0) + (m.breath?.[i + 2] ?? 0) * b;
+    const px = (m.pos[i] ?? 0) + (m.breath?.[i] ?? 0) * growth + (fit?.from[i] ?? 0) * from + (fit?.to[i] ?? 0) * to;
+    const py =
+      (m.pos[i + 1] ?? 0) +
+      (m.breath?.[i + 1] ?? 0) * growth +
+      (fit?.from[i + 1] ?? 0) * from +
+      (fit?.to[i + 1] ?? 0) * to;
+    const pz =
+      (m.pos[i + 2] ?? 0) +
+      (m.breath?.[i + 2] ?? 0) * growth +
+      (fit?.from[i + 2] ?? 0) * from +
+      (fit?.to[i + 2] ?? 0) * to;
     const cx = ry * pz - rz * py + rw * px;
     const cy = rz * px - rx * pz + rw * py;
     const cz = rx * py - ry * px + rw * pz;
@@ -396,6 +440,7 @@ export function inkOf(
   scratch: Float32Array,
   thickness: number,
   bones?: Bones,
+  fit?: Fit,
 ): { drops: Drop[][]; near: number[] } {
   const R = body.h.regions.length;
   const drops: Drop[][] = Array.from({ length: R }, () => []);
@@ -428,7 +473,7 @@ export function inkOf(
     }
   } else {
     const m = layer === 'bones' && bones ? bones : layer === 'skin' ? body.skin : body.clothes;
-    skinned(m, sk, scratch);
+    skinned(m, sk, scratch, 0, fit);
     const n = m.pos.length / 3;
     for (let i = 0; i < n; i++) {
       const p = seen(body, v, scratch[i * 3] ?? 0, scratch[i * 3 + 1] ?? 0, scratch[i * 3 + 2] ?? 0);
@@ -457,12 +502,13 @@ export function surfaceOf(
   v: View,
   scratch: Float32Array,
   breath?: Breathing,
+  fit?: Fit,
 ): Surface {
   const m = typeof layer === 'object' ? layer : layer === 'skin' ? body.skin : body.clothes;
   const tri = typeof layer === 'object' ? layer.tri : layer === 'skin' ? body.triangles : body.clothTriangles;
   const n = m.pos.length / 3;
   const pos = new Float32Array(m.pos.length);
-  skinned(m, sk, scratch, breath?.fill);
+  skinned(m, sk, scratch, breath?.fill, fit);
   for (let i = 0; i < pos.length; i += 3) {
     const [px, py, z] = seen(body, v, scratch[i] ?? 0, scratch[i + 1] ?? 0, scratch[i + 2] ?? 0);
     let x = px;

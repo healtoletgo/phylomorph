@@ -29,6 +29,7 @@ interface Baked {
   parts: string[];
   tri: number[];
   breath?: number[];
+  skinFits?: Record<string, { points: number[]; moves: number[] }>;
   cloth: {
     pos: number[];
     skin_i: number[];
@@ -36,6 +37,7 @@ interface Baked {
     part: number[];
     tri: number[];
     breath?: number[];
+    fits?: Record<string, number[]>;
     N: number;
   } | null;
   labels: Record<string, string>;
@@ -139,8 +141,13 @@ const regionOf = (part: number): number => {
 };
 block('region', 'u8', Uint8Array.from(baked.part, regionOf));
 block('tri', 'u16', Uint16Array.from(baked.tri));
-const packBreath = (moves: number[]): Int16Array => Int16Array.from(moves, (m) => Math.round(m * 100_000));
-if (baked.breath) block('breath', 'i16', packBreath(baked.breath));
+const packMoves = (moves: number[]): Int16Array => Int16Array.from(moves, (m) => Math.round(m * 100_000));
+if (baked.breath) block('breath', 'i16', packMoves(baked.breath));
+if (baked.skinFits)
+  for (const [pose, { points, moves }] of Object.entries(baked.skinFits)) {
+    block(`skin_fit:${pose}:points`, 'u16', Uint16Array.from(points));
+    block(`skin_fit:${pose}:moves`, 'i16', packMoves(moves));
+  }
 block('rest', 'f32', Float32Array.from(baked.rest.flat()));
 block('tail', 'f32', Float32Array.from(baked.tail.flat()));
 if (baked.cloth) {
@@ -150,7 +157,10 @@ if (baked.cloth) {
   block('cloth_region', 'u8', Uint8Array.from(baked.cloth.part, regionOf));
   // the garments' triangles, as the explorer joins them (each garment's own, into the one list of cloth points)
   block('cloth_tri', 'u16', Uint16Array.from(baked.cloth.tri));
-  if (baked.cloth.breath) block('cloth_breath', 'i16', packBreath(baked.cloth.breath));
+  if (baked.cloth.breath) block('cloth_breath', 'i16', packMoves(baked.cloth.breath));
+  if (baked.cloth.fits) {
+    for (const [pose, fit] of Object.entries(baked.cloth.fits)) block(`cloth_fit:${pose}`, 'i16', packMoves(fit));
+  }
 }
 const NB = baked.bones.length;
 // a bone that turns the same in every pose and every frame (the face's, most fingers' and toes') is kept once, in 'still'; a
