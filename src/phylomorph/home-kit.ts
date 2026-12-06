@@ -111,9 +111,13 @@ export function sunBehind(s: Scene, at: (f: Frame) => [number, number], radius =
   });
   light(s, at, reach, 1, -1);
 }
+/** one smooth ellipse per breath, passing behind the thing along its upper edge and out in front of the light's way round */
 export const crossing =
   (from = 0.1, to = 0.9) =>
-  (f: Frame): [number, number] => [
-    f.still ? 0.5 : from + (to - from) * easeIO(cycle(f)),
-    f.still ? 0.45 : 0.4 + 0.1 * Math.sin(TAU * cycle(f)),
-  ];
+  (f: Frame): [number, number] => {
+    const a = TAU * cycle(f) + Math.PI;
+    return [
+      f.still ? 0.5 : (from + to) / 2 + ((to - from) / 2) * Math.cos(a),
+      f.still ? 0.45 : 0.62 + 0.22 * Math.sin(a),
+    ];
+  };

@@ -414,7 +414,7 @@ void main(){
     float body=smoothstep(${INK_TRANSLUCENCY.toFixed(2)},1.,uDrawn.y);
     keep+=${FACING.toFixed(2)}*a*(dot(n,Lv)-Lv.z); against+=${AGAINST.toFixed(2)}*a*behind*t*(1.-body);
     float th=${THROUGH.toFixed(2)}*a*behind*(1.-t)*(1.-t)*smoothstep(0.,.12,t)*min(1.,uDrawn.y/${INK_TRANSLUCENCY.toFixed(2)});
-    th+=.95*a*behind*body*mix(1.,.6,t)*smoothstep(0.,.06,t); through+=th; thr+=th*uLight*(uTint.w>.5 ? uTint.rgb : tint(col));
+    th+=.95*a*behind*body*mix(1.,.6,t*(1.-body))*smoothstep(0.,.06,t); through+=th; thr+=th*uLight*(uTint.w>.5 ? uTint.rgb : tint(col));
   }
   keep*=(1.-${EDGE.toFixed(2)}*(1.-smoothstep(0.,.35,t)))*max(0.,1.-against);
   keep=mix(1.,keep,uDrawn.w); // lit 0: light does not model its form (one tone); all else light does is kept
