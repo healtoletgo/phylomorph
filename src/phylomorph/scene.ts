@@ -3,7 +3,7 @@
 // breath moves the person's ribs, the air (and so every stem) and the ensō the heart lays; any part of the scene can
 // divide into drops and gather back.
 
-import { released } from '../ink/divide.ts';
+import { released, sampleMesh } from '../ink/divide.ts';
 import {
   breath,
   type Drop,
@@ -42,8 +42,6 @@ import {
   loadBones,
   meshOf,
   poseOf,
-  REGIONS,
-  type Region,
   readBody,
   type Skeleton,
   surfaceOf,
@@ -195,7 +193,7 @@ function form(
       const ds = shape(f);
       if (k <= 0 || !ds.length) return ds;
       const onto = settings.onto === 'air' || settings.onto === kind ? undefined : placesOf(f, settings.onto);
-      const fine = onto?.length ? 5 : 1;
+      const fine = onto?.length ? (remainder ? 5 : 2) : 1;
       const reach = kind === 'land' ? 0.3 : 1;
       const wind = drift(f);
       return divide(ds, {
@@ -209,7 +207,7 @@ function form(
           return [dx * reach, -dy * reach];
         },
         onto,
-        still: f.still,
+        still: f.still && remainder,
       });
     },
   });
@@ -440,6 +438,7 @@ let cache: {
   view: View;
   fits: Partial<Record<Layer, ReturnType<typeof fitOf>>>;
   ink: Partial<Record<Layer, ReturnType<typeof inkOf>>>;
+  samples: Partial<Record<Layer, readonly Drop[]>>;
   meshes: Partial<Record<Layer, { fill: number; mesh: Mesh }>>;
 } | null = null;
 let bodyFrame: Frame | undefined;
@@ -469,6 +468,7 @@ const bodyNow = (f: Frame) => {
       view: { at, unit: U, yaw: VIEW_YAW },
       fits: { skin: fitOf(body, 'skin', c, atFrame), clothes: fitOf(body, 'clothes', c, atFrame) },
       ink: {},
+      samples: {},
       meshes: {},
     };
   }
@@ -500,7 +500,7 @@ const chestAt = (f: Frame): Point | null => {
 };
 const canMesh = (layer: Layer): boolean => body !== null && meshOf(body, layer, bones) !== undefined;
 const surfaceNow = (f: Frame, layer: Layer): Mesh | null => {
-  if (!body || settings[layer] === 'hidden' || released(amount('person')) >= 1) return null;
+  if (!body || settings[layer] === 'hidden') return null;
   const source = meshOf(body, layer, bones);
   const b = bodyNow(f);
   if (!source || !b) return null;
@@ -518,58 +518,44 @@ const surfaceNow = (f: Frame, layer: Layer): Mesh | null => {
   b.meshes[layer] = { fill, mesh };
   return mesh;
 };
-for (const { layer, depth } of LAYERS) {
-  s.add({
-    depth: PERSON_DEPTH + depth,
-    material: () => {
-      const style = layerStyle(layer);
-      const k = 1 - released(amount('person'));
-      return {
-        ...style,
-        opacity: (style.opacity ?? 1) * k,
-        outline: (style.outline ?? 0) * k,
-        glow: (style.glow ?? 0) * k,
-      };
-    },
-    mesh: (f) => {
-      const m = surfaceNow(f, layer);
-      if (!m || layer !== 'clothes' || (layerStyle('skin').opacity ?? 1) < 1) return m;
-      const skin = surfaceNow(f, 'skin');
-      return skin ? { ...m, occludedBy: skin } : m;
-    },
-  });
-}
-/** nearer regions in front: a region's depth follows how near it is this frame */
-const personDepth = (f: Frame, layer: Layer, region: Region, rest: number): number =>
-  PERSON_DEPTH +
-  rest +
-  (settings[layer] === 'hidden' || (canMesh(layer) && amount('person') <= 0)
-    ? 0
-    : ((inkNow(f, layer)?.near[REGIONS.indexOf(region)] ?? 0) / lay(f).U) * 0.01);
-const personAt = (f: Frame, layer: Layer, region: Region): readonly Drop[] => {
+const personAt = (f: Frame, layer: Layer): readonly Drop[] => {
   if (settings[layer] === 'hidden') return [];
+  const current = bodyNow(f);
+  if (current && canMesh(layer)) {
+    const kept = current.samples[layer];
+    if (kept) return kept;
+    const mesh = surfaceNow(f, layer);
+    if (!mesh) return [];
+    const drops = sampleMesh(mesh);
+    current.samples[layer] = drops;
+    return drops;
+  }
   const ink = inkNow(f, layer);
   const chest = chestAt(f);
   if (!ink || !chest) return [];
-  const ds = ink.drops[REGIONS.indexOf(region)] ?? [];
-  return region === 'trunk' ? swell(ds, expansion(f), 0.025, chest, f) : ds;
+  return ink.drops.flatMap((ds, i) => (i === 0 ? swell(ds, expansion(f), 0.025, chest, f) : ds));
 };
-for (const region of REGIONS) {
-  for (const l of LAYERS) {
-    const key = `${region} ${l.layer}`;
-    form(
-      'person',
-      key,
-      (f) => lay(f).U * 0.012,
-      120,
-      (f) => personAt(f, l.layer, region),
-      {
-        depth: (f) => personDepth(f, l.layer, region, l.depth),
-        material: () => layerStyle(l.layer),
+for (const { layer, depth } of LAYERS) {
+  form(
+    'person',
+    layer,
+    (f) => lay(f).U * 0.036,
+    220,
+    (f) => personAt(f, layer),
+    {
+      depth: PERSON_DEPTH + depth,
+      material: () => layerStyle(layer),
+      mesh: (f) => {
+        const release = released(amount('person'));
+        if (release >= 1) return null;
+        const mesh = surfaceNow(f, layer);
+        if (!mesh) return null;
+        const skin = layer === 'clothes' && (layerStyle('skin').opacity ?? 1) === 1 ? surfaceNow(f, 'skin') : null;
+        return { ...mesh, release, ...(skin && { occludedBy: skin }) };
       },
-      () => canMesh(l.layer),
-    );
-  }
+    },
+    () => canMesh(layer),
+  );
 }
 /** a style changed: the materials read the settings each frame, so a frame is all it needs */
 const restyle = (): void => {

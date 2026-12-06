@@ -2,7 +2,7 @@
 // the name rule, the size rule, light (continuous in the light's place), one space, the movers.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { released } from '../src/ink/divide.ts';
+import { released, sampleMesh } from '../src/ink/divide.ts';
 import {
   type Drop,
   drop,
@@ -693,6 +693,15 @@ test('whole-form divide respects the bead budget, conserves mass and lands on th
   assert.deepEqual(new Set(landed.map((d) => [d.x, d.y].join())), new Set(onto.map((p) => p.join())));
   assert.deepEqual(divide(source, { ...options, amount: 1, still: true }), landed);
   assert.equal(divide(source, { ...options, amount: 1, budget: 0 }), source);
+});
+
+test('a mesh divides its silhouette once, including where the surface folds over itself', () => {
+  const pos = new Float32Array([0, 0, 1, 12, 0, 1, 12, 9, 1, 0, 9, 1, 0, 0, 0, 12, 0, 0, 12, 9, 0, 0, 9, 0]);
+  const nrm = new Float32Array(pos.length);
+  const front = sampleMesh({ pos, nrm, tri: new Uint16Array([0, 1, 2, 0, 2, 3]) });
+  const folded = sampleMesh({ pos, nrm, tri: new Uint16Array([0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6]) });
+  assert.ok(Math.abs(totalMass(front) * Math.PI - 108) < 1e-9);
+  assert.deepEqual(folded, front);
 });
 
 test('a material merges as ink unless it says otherwise; its tint is its own hue unless given', () => {

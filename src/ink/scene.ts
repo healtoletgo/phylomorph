@@ -53,6 +53,8 @@ export interface Mesh {
   pos: Float32Array;
   nrm: Float32Array;
   tri: Uint16Array | Uint32Array;
+  /** Share of the surface released into drops. Its ink edge recedes by this amount. */
+  release?: number;
   /** geometry in the same frame that hides this mesh where it lies in front */
   occludedBy?: Pick<Mesh, 'pos' | 'tri'>;
 }
@@ -246,7 +248,7 @@ export function scene(
       const b = boxOf(th.page);
       th.size = Math.max(b[2] - b[0], b[3] - b[1]);
       const m = value(th.spec.mesh, f);
-      if (m) {
+      if (m && (m.release ?? 0) < 1) {
         const onPage = (local: Float32Array): Float32Array => {
           if (zm.k === 0 && th.xf.s === 1 && th.xf.x === 0 && th.xf.y === 0) return local;
           const pos = new Float32Array(local.length);
@@ -262,6 +264,7 @@ export function scene(
           pos: onPage(m.pos),
           nrm: m.nrm,
           tri: m.tri,
+          ...(m.release === undefined ? {} : { release: m.release }),
           ...(m.occludedBy && { occludedBy: { pos: onPage(m.occludedBy.pos), tri: m.occludedBy.tri } }),
         };
       } else th.mesh = null;

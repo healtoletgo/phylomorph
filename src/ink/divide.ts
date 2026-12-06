@@ -1,5 +1,6 @@
-import { type Drop, type Point, radiusOf } from './drops.ts';
+import { type Drop, drop, type Point, radiusOf } from './drops.ts';
 import { hash01 } from './number.ts';
+import type { Mesh } from './scene.ts';
 import { clamp01, mix, smooth, TAU } from './time.ts';
 
 export interface Division {
@@ -19,6 +20,59 @@ export interface Division {
 
 /** The share of a form released into beads at this amount of Divide. */
 export const released = (amount: number): number => smooth(0, 0.92, amount);
+
+/** Take ink from the mesh's projected area, counting a point once even where triangles overlap in depth. */
+export function sampleMesh(mesh: Mesh): readonly Drop[] {
+  const { pos, tri } = mesh;
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (let i = 0; i + 2 < pos.length; i += 3) {
+    const x = pos[i] ?? 0;
+    const y = pos[i + 1] ?? 0;
+    x0 = Math.min(x0, x);
+    y0 = Math.min(y0, y);
+    x1 = Math.max(x1, x);
+    y1 = Math.max(y1, y);
+  }
+  if (!(x0 < x1 && y0 < y1)) return [];
+  const step = Math.max(1.5, Math.max(x1 - x0, y1 - y0) / 120);
+  const w = Math.ceil((x1 - x0) / step);
+  const h = Math.ceil((y1 - y0) / step);
+  const ink = new Uint8Array(w * h);
+  for (let t = 0; t + 2 < tri.length; t += 3) {
+    const a = (tri[t] ?? 0) * 3;
+    const b = (tri[t + 1] ?? 0) * 3;
+    const c = (tri[t + 2] ?? 0) * 3;
+    const x = ((pos[a] ?? 0) - x0) / step;
+    const y = ((pos[a + 1] ?? 0) - y0) / step;
+    const u = ((pos[b] ?? 0) - x0) / step - x;
+    const v = ((pos[b + 1] ?? 0) - y0) / step - y;
+    const p = ((pos[c] ?? 0) - x0) / step - x;
+    const q = ((pos[c + 1] ?? 0) - y0) / step - y;
+    const area = u * q - v * p;
+    if (Math.abs(area) < 1e-6) continue;
+    const left = Math.max(0, Math.ceil(x + Math.min(0, u, p) - 0.5));
+    const right = Math.min(w - 1, Math.floor(x + Math.max(0, u, p) - 0.5));
+    const top = Math.max(0, Math.ceil(y + Math.min(0, v, q) - 0.5));
+    const bottom = Math.min(h - 1, Math.floor(y + Math.max(0, v, q) - 0.5));
+    for (let j = top; j <= bottom; j++)
+      for (let i = left; i <= right; i++) {
+        const dx = i + 0.5 - x;
+        const dy = j + 0.5 - y;
+        const s = (q * dx - p * dy) / area;
+        const r = (u * dy - v * dx) / area;
+        if (s >= 0 && r >= 0 && s + r <= 1) ink[j * w + i] = 1;
+      }
+  }
+  const result: Drop[] = [];
+  const mass = (step * step) / Math.PI;
+  ink.forEach((on, i) => {
+    if (on) result.push(drop(x0 + ((i % w) + 0.5) * step, y0 + (Math.floor(i / w) + 0.5) * step, mass));
+  });
+  return result;
+}
 
 /** Sample a whole form by mass. Each bead carries the same share, including the last fractional share. */
 export function divideForm(drops: readonly Drop[], d: Division): readonly Drop[] {

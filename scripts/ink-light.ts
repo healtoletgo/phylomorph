@@ -15,6 +15,7 @@
 //   7. One context draws many views (docs/ink/core.html, section 10, stage 3): a page of 24 scenes all draw, all draw
 //      again after their one context is lost, and all draw at their new size after a resize.
 //   8. A scene resolves handles independently and releases its listeners and attachments when destroyed.
+//   9. A mesh and a nearby drop join when they share ink. Releasing a mesh moves its edge and keeps its centre opaque.
 // Without Chrome it says so and passes, so a machine without it can still run the other checks. With INK_LIGHT_OUT set to
 // a folder, it also writes what each path shows there, as .ppm images.
 import { spawn } from 'node:child_process';
@@ -90,6 +91,40 @@ window.lifecycle = () => {
   if (scene.where(c, at) !== null) return 'retained handle';
   if (button.tabIndex !== 2 || button.style.length) return button.outerHTML;
   return 'ok';
+};
+window.surfaceBridge = () => {
+  const view = document.createElement('canvas');
+  view.style.cssText = 'width:200px;height:160px';
+  document.body.appendChild(view);
+  const scene = Ink.scene(view, { live: false, maxDpr: 1 });
+  const pos = new Float32Array([60,55,0, 120,55,0, 120,115,0, 60,115,0]);
+  const nrm = new Float32Array([0,0,1, 0,0,1, 0,0,1, 0,0,1]);
+  const tri = new Uint16Array([0,1,2,0,2,3]);
+  let release = 0, join = false, separately = false, beadX = 130;
+  scene.add({
+    mesh: () => ({ pos, nrm, tri, release }),
+    drops: () => join ? [Ink.drop(beadX,85,64)] : [],
+  });
+  scene.add({ drops: () => separately ? [Ink.drop(beadX,85,64)] : [] });
+  const row = (xs) => {
+    const { width, data } = Ink.pixels(scene, 0);
+    return xs.map(x => data[(85*width+x)*4+3]);
+  };
+  const rest = row([90,117]);
+  release = .45;
+  const eroded = row([90,117]);
+  release = 0;
+  const gap = [118,119,120,121,122,123,124,125,126,127];
+  separately = true;
+  const apart = row(gap);
+  separately = false;
+  join = true;
+  const joined = row(gap);
+  beadX = 152;
+  const separated = row([119,130,152]);
+  scene.destroy();
+  view.remove();
+  return { rest, eroded, apart, joined, separated };
 };
 // a glow's light along a thin glowing stroke: the same all along it (no streaks), read on lines beside it
 window.glowRing = (night) => {
@@ -416,6 +451,23 @@ async function main(): Promise<number> {
         `${wrong.length ? 'FAIL' : 'ok  '} only opacity below 1 shows what is behind${wrong.length ? `: ${wrong.map(([k, v]) => `${k} alpha ${v[0]}`).join(', ')}` : ''}\n`,
       );
     }
+    const bridge = (await send('Runtime.evaluate', { expression: 'surfaceBridge()', returnByValue: true })).result
+      ?.result?.value as
+      | { rest: number[]; eroded: number[]; apart: number[]; joined: number[]; separated: number[] }
+      | undefined;
+    const opaque = (n: number | undefined): boolean => (n ?? 0) >= 250;
+    const bridged =
+      bridge &&
+      opaque(bridge.rest[0]) &&
+      opaque(bridge.rest[1]) &&
+      opaque(bridge.eroded[0]) &&
+      (bridge.eroded[1] ?? 255) < 128 &&
+      bridge.apart.some((a) => a < 100) &&
+      bridge.joined.every((a) => a >= 128) &&
+      (bridge.separated[1] ?? 255) < 100 &&
+      opaque(bridge.separated[2]);
+    if (!bridged) failed.push('surface bridge');
+    process.stdout.write(`${bridged ? 'ok  ' : 'FAIL'} a mesh edge joins and releases ink ${JSON.stringify(bridge)}\n`);
     // one context for many views: all draw, again after a lost context, and at a new size
     await send('Emulation.setDeviceMetricsOverride', { width: 1000, height: 800, deviceScaleFactor: 2, mobile: false });
     await send('Page.navigate', { url: pathToFileURL(join(dir, 'views.html')).href });

@@ -1,4 +1,4 @@
-import { released } from '../../ink/divide.ts';
+import { released, sampleMesh } from '../../ink/divide.ts';
 import {
   bloom,
   breath,
@@ -8,6 +8,7 @@ import {
   drop,
   type Frame,
   fromRadius,
+  hash01,
   hex,
   type Material,
   type Mesh,
@@ -35,7 +36,6 @@ import {
   loadBones,
   meshOf,
   poseOf,
-  REGIONS,
   readBody,
   type Skeleton,
   seen,
@@ -191,6 +191,7 @@ async function open(): Promise<void> {
           sk: Skeleton;
           view: View;
           inks: Partial<Record<Layer, LayerInk>>;
+          samples: Partial<Record<Layer, readonly Drop[]>>;
           fits: Record<Layer, ReturnType<typeof fitOf>>;
         }
       | undefined;
@@ -217,7 +218,7 @@ async function open(): Promise<void> {
           clothes: fitOf(body, 'clothes', state.pose, state.at),
           bones: undefined,
         };
-        cache = { key, sk, view, inks: {}, fits };
+        cache = { key, sk, view, inks: {}, samples: {}, fits };
       }
       return cache;
     };
@@ -244,49 +245,10 @@ async function open(): Promise<void> {
       if (mode === 'transparent' && layer === 'skin') return { ...drawn, opacity: 0.18, outline: 0.65 };
       return drawn;
     };
-    const surfaceMaterial = (layer: Layer, f: Frame): Material => {
-      const ink = material(layer, f);
-      const k = whole ? 1 - released(amount) : 1;
-      return {
-        ...ink,
-        opacity: (ink.opacity ?? 1) * k,
-        outline: (ink.outline ?? 0) * k,
-        glow: (ink.glow ?? 0) * k,
-      };
-    };
-    for (const [region, name] of REGIONS.entries()) {
-      layers.forEach((layer, rank) => {
-        s.add({
-          depth: (f) =>
-            !visible(layer) || (meshed(layer) && (!whole || amount <= 0))
-              ? 0
-              : ((selectInk(f, layer).near[region] ?? 0) / size(f)) * 0.28 + (rank - 1) * 0.002,
-          material: (f) => material(layer, f),
-          drops: (f) => {
-            if (layer === 'skin' && name === 'trunk') ground(s, f);
-            const hasSurface = meshed(layer);
-            if (!visible(layer) || (hasSurface && (!whole || amount <= 0))) return [];
-            const raw = selectInk(f, layer).drops[region] ?? [];
-            const moving = name === 'trunk' && breathing ? swell(raw, B.expansion(f.t), 0.026, heart(f), f) : raw;
-            return !whole || amount <= 0
-              ? moving
-              : divide(moving, {
-                  amount,
-                  number: 178 + region * 31 + rank,
-                  radius: size(f) * 0.006,
-                  budget: 135,
-                  remainder: !hasSurface,
-                  drift: (x, y) => [(f.w * 0.64 - x) * 0.17, -f.h * (0.12 + (y / f.h) * 0.12)],
-                  still: f.still,
-                });
-          },
-        });
-      });
-    }
     // Each surface uses its own material. Opaque skin hides fabric behind it, even across crossed limbs.
     const surfaces = new Map<Layer, { sk: Skeleton; fill: number; mesh: Mesh }>();
     const surface = (layer: Layer, f: Frame): Mesh | null => {
-      if (!visible(layer) || (whole && released(amount) >= 1)) return null;
+      if (!visible(layer)) return null;
       const g = geometry(f);
       const moves = whole && breathing && layer !== 'bones' && !f.still;
       const fill = moves ? B.expansion(f.t) : 0;
@@ -311,19 +273,66 @@ async function open(): Promise<void> {
       surfaces.set(layer, { sk: g.sk, fill, mesh });
       return mesh;
     };
-    if (whole) s.add({ depth: -0.05, material: (f) => surfaceMaterial('bones', f), mesh: (f) => surface('bones', f) });
-    s.add({ depth: -0.05, material: (f) => surfaceMaterial('skin', f), mesh: (f) => surface('skin', f) });
-    if (whole)
+    let air: { w: number; h: number; points: Point[] } | undefined;
+    const intoAir = (f: Frame): Point[] => {
+      if (air?.w !== f.w || air.h !== f.h) {
+        const cols = 12;
+        const rows = 11;
+        const points = Array.from({ length: cols * rows }, (_, i) => {
+          const x = ((i % cols) + 0.5 + (hash01(i * 2) - 0.5) * 0.28) / cols;
+          const y = (Math.floor(i / cols) + 0.5 + (hash01(i * 2 + 1) - 0.5) * 0.28) / rows;
+          return point(f, 0.055 + 0.89 * x, 0.035 + 0.88 * y);
+        });
+        air = { w: f.w, h: f.h, points };
+      }
+      return air.points;
+    };
+    const sample = (layer: Layer, f: Frame): readonly Drop[] => {
+      if (meshed(layer)) {
+        const g = geometry(f);
+        const kept = g.samples[layer];
+        if (kept) return kept;
+        const mesh = surface(layer, f);
+        const drops = mesh ? sampleMesh(mesh) : [];
+        g.samples[layer] = drops;
+        return drops;
+      }
+      return selectInk(f, layer).drops.flatMap((ds, i) =>
+        i === 0 && whole && breathing ? swell(ds, B.expansion(f.t), 0.026, heart(f), f) : ds,
+      );
+    };
+    for (const [rank, layer] of layers.entries()) {
       s.add({
         depth: -0.05,
-        material: (f) => surfaceMaterial('clothes', f),
+        material: (f) => material(layer, f),
         mesh: (f) => {
-          const clothes = surface('clothes', f);
-          if (!clothes || (material('skin', f).opacity ?? 1) < 1) return clothes;
-          const skin = surface('skin', f);
-          return skin ? { ...clothes, occludedBy: skin } : clothes;
+          const release = whole ? released(amount) : 0;
+          if (release >= 1) return null;
+          const mesh = surface(layer, f);
+          if (!mesh) return null;
+          const skin = layer === 'clothes' && (material('skin', f).opacity ?? 1) === 1 ? surface('skin', f) : null;
+          return { ...mesh, release, ...(skin && { occludedBy: skin }) };
+        },
+        drops: (f) => {
+          if (layer === 'skin') ground(s, f);
+          const hasSurface = meshed(layer);
+          if (!visible(layer) || (hasSurface && (!whole || amount <= 0))) return [];
+          const samples = sample(layer, f);
+          if (!whole || amount <= 0) return samples;
+          const onto = hasSurface ? intoAir(f) : undefined;
+          return divide(samples, {
+            amount,
+            number: 178 + rank,
+            radius: size(f) * 0.021,
+            budget: onto?.length ?? 220,
+            remainder: !hasSurface,
+            onto,
+            drift: (x, y) => [(x - f.w * 0.5) * 0.52 + f.w * 0.05, (y - f.h * 0.54) * 0.28 - f.h * 0.05],
+            still: f.still && !hasSurface,
+          });
         },
       });
+    }
     if (!whole) return;
     s.add({
       at: (f) => {

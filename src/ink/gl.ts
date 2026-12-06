@@ -74,6 +74,7 @@ export interface FieldMesh {
   nrm: Float32Array;
   tri: Uint16Array | Uint32Array;
   rgb: Rgb;
+  release?: number;
   occludedBy?: Pick<FieldMesh, 'pos' | 'tri'>;
 }
 export type Item = { field: Field } | { light: Light };
@@ -192,6 +193,70 @@ void main(){ float v=${MESH_F}.; vec3 n=normalize(vN); if(n.z<0.) n=normalize(ve
 const VS_FULL = `#version 300 es
 out vec2 vUv;
 void main(){ vec2 p=vec2((gl_VertexID<<1)&2, gl_VertexID&2); vUv=p; gl_Position=vec4(p*2.-1., 0., 1.); }`;
+
+// Find the closest point on the rasterized contour. Store the inside texel there too, for the surface normal and depth.
+const FS_CONTOUR = `#version 300 es
+precision highp float;
+precision highp int;
+uniform sampler2D uSource;
+uniform ivec4 uBox;
+uniform int uStep;
+out vec4 o;
+bool has(ivec2 p){ return texelFetch(uSource,p,0).w>.5; }
+void main(){
+  ivec2 p=ivec2(gl_FragCoord.xy);
+  o=vec4(-1.);
+  if(uStep==0){
+    bool inShape=has(p);
+    for(int i=0;i<4;i++){
+      ivec2 d=i<2 ? ivec2(2*i-1,0) : ivec2(0,2*i-5);
+      ivec2 q=p+d;
+      if(any(lessThan(q,uBox.xy))||any(greaterThanEqual(q,uBox.zw))) continue;
+      if(has(q)!=inShape){ o=vec4(vec2(p)+.5*vec2(d),vec2(inShape?p:q)); break; }
+    }
+  } else {
+    float best=1e20;
+    for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
+      ivec2 q=p+ivec2(x,y)*uStep;
+      if(any(lessThan(q,uBox.xy))||any(greaterThanEqual(q,uBox.zw))) continue;
+      vec4 c=texelFetch(uSource,q,0);
+      if(c.z<0.) continue;
+      vec2 d=c.xy-vec2(p); float d2=dot(d,d);
+      if(d2<best){ best=d2; o=c; }
+    }
+  }
+}`;
+
+// Give the contour a shoulder below the ink threshold. A bead close enough adds to it and pulls the edge outward.
+const FS_SURFACE = `#version 300 es
+precision highp float;
+precision highp int;
+uniform sampler2D uContour, uSurface;
+uniform vec2 uPixels; // CSS pixels per texel
+uniform float uRetreat, uWidth;
+uniform vec3 uColour;
+layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
+layout(location=2) out vec4 o2; layout(location=3) out vec4 o3;
+void main(){
+  ivec2 p=ivec2(gl_FragCoord.xy);
+  vec4 m=texelFetch(uSurface,p,0), edge=texelFetch(uContour,p,0);
+  bool inside=m.w>.5;
+  vec2 ray=(vec2(p)-edge.xy)*uPixels;
+  float span=length(ray);
+  float d=edge.z<0. ? (inside?1e4:-1e4) : (inside?span:-span);
+  float margin=d-uRetreat;
+  float f=clamp(1.+margin/uWidth,0.,2.);
+  if(f>0. && !inside) m=texelFetch(uSurface,ivec2(edge.zw),0);
+  vec2 normal=m.xy/max(m.w,1e-4);
+  if(edge.z>=0. && span>1e-4){
+    vec2 outward=ray/span*(inside?-1.:1.);
+    normal=mix(normal,.78*outward,.42*(1.-smoothstep(0.,uWidth,margin)));
+  }
+  o0=vec4(f,f*uColour);
+  o1=vec4(f,0.,0.,0.);
+  o2=vec4(0.,0.,f,0.);
+  o3=vec4(f*normal,f*m.z/max(m.w,1e-4),f);
+}`;
 /** light.ts's falloff, in the shaders */
 const FALL = 'float fall(float u){ return u>=1. ? 0. : pow(1.-max(u,0.), 1.5); }';
 
@@ -257,13 +322,13 @@ void main(){
   float full=mix(smoothstep(lo,hi,F), clamp((F-1.)/max(fwidth(F),1e-4)+.5,0.,1.), uHard)*min(1.,wt);
   // a mesh's edge is where its triangles end, rasterised in the ink buffer's texels: its coverage is smoothed over a
   // texel round each pixel (the explorer's 3 × 3 tap), so the edge is soft and even, not stepped
-  if(uMesh>.5){ float gc=0.; for(int k=0;k<9;k++){ vec2 q=vec2(float(k-(k/3)*3-1),float(k/3-1));
+  if(uMesh==1.){ float gc=0.; for(int k=0;k<9;k++){ vec2 q=vec2(float(k-(k/3)*3-1),float(k/3-1));
       gc+=min(1.,f0(uv+q*uTexel*1.1).x/${MESH_F}.)*(k==4?.25:(k-(k/2)*2==1?.125:.0625)); }
     full=smoothstep(.12,.88,gc); }
   // its outline, about 2 px inside its edge, is always drawn; its fill hides what is behind as much as its opacity
   // (only near the edge, where the field is thin: inside, where drops overlap, the field is steep but no edge)
   float line=(1.-smoothstep(1.4,2.6,(F-1.)/max(gF,1e-3)))*(1.-smoothstep(1.6,2.6,F));
-  if(uMesh>.5 && uLine.x>0.){
+  if(uMesh==1. && uLine.x>0.){
     vec2 px=2.*uSpan/uRes;
     float inside=min(min(f0(uv+vec2(px.x,0.)).x,f0(uv-vec2(px.x,0.)).x),
                      min(f0(uv+vec2(0.,px.y)).x,f0(uv-vec2(0.,px.y)).x));
@@ -278,13 +343,14 @@ void main(){
   float gy=-(hgt(f0(uv+vec2(0.,uTexel.y)).x)-hgt(f0(uv-vec2(0.,uTexel.y)).x))/(2.*tp.y);
   vec3 n=normalize(vec3(-gx*${SLOPE.toFixed(1)},-gy*${SLOPE.toFixed(1)},1.));
   // a surface that knows its normal (a mesh) gives it here (x right, y up); the field's own slope is for drops and strokes
-  vec4 g3=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel)); float meshed=smoothstep(.2,.8,g3.w/max(F,1e-4));
+  vec4 g3=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel));
+  float meshed=uMesh>1.5 ? smoothstep(.35,1.6,g3.w) : smoothstep(.2,.8,g3.w/max(F,1e-4));
   vec2 nxy=g3.xy/max(g3.w,1e-4); vec3 Nm=vec3(nxy, sqrt(max(0.,1.-dot(nxy,nxy))));
   // In the same depth units for every surface, take off the local slope so a smooth surface does not shade itself.
   float sh=0., ksh=0., ao=0.;
   float key=uKey.w*uDrawn.w;
   if(key>0. && F>=1.){
-    float z=meshed>.5 ? g3.z/max(g3.w,1e-4) : hgt(F)*${SLOPE.toFixed(1)};
+    float z=uMesh>1.5 ? surfaceAt(uv).x : (meshed>.5 ? g3.z/max(g3.w,1e-4) : hgt(F)*${SLOPE.toFixed(1)});
     vec2 px=uSpan/uRes;
     float za=surfaceAt(uv+vec2(2.,0.)*px).x, zb=surfaceAt(uv-vec2(2.,0.)*px).x;
     float zc=surfaceAt(uv+vec2(0.,2.)*px).x, zd=surfaceAt(uv-vec2(0.,2.)*px).x;
@@ -425,6 +491,15 @@ interface Gl {
   mtri: WebGLBuffer;
   mtriOf: Uint16Array | Uint32Array | null;
   depth: WebGLRenderbuffer;
+  contour: WebGLProgram;
+  surface: WebGLProgram;
+  contourBuffer: {
+    raw: WebGLTexture;
+    targets: readonly [WebGLTexture, WebGLTexture];
+    fbo: WebGLFramebuffer;
+    w: number;
+    h: number;
+  } | null;
   /** the ink buffer's size in texels (as large as the largest scene's) */
   fw: number;
   fh: number;
@@ -694,6 +769,8 @@ function setUp(gl: WebGL2RenderingContext): Gl {
   const piece = prog(VS_PIECE, FS_PIECE);
   const ink = prog(VS_FULL, FS_INK);
   const mesh = prog(VS_MESH, FS_MESH);
+  const contour = prog(VS_FULL, FS_CONTOUR);
+  const surface = prog(VS_FULL, FS_SURFACE);
   const light = prog(VS_FIELD, FS_LIGHT);
   const U: Record<string, WebGLUniformLocation | null> = {};
   for (const [k, p] of [
@@ -706,6 +783,9 @@ function setUp(gl: WebGL2RenderingContext): Gl {
   U['mRes'] = gl.getUniformLocation(mesh, 'uRes');
   U['mZ'] = gl.getUniformLocation(mesh, 'uZ');
   U['mCol'] = gl.getUniformLocation(mesh, 'uCol');
+  for (const n of ['uSource', 'uBox', 'uStep']) U[`contour:${n}`] = gl.getUniformLocation(contour, n);
+  for (const n of ['uContour', 'uSurface', 'uPixels', 'uRetreat', 'uWidth', 'uColour'])
+    U[`surface:${n}`] = gl.getUniformLocation(surface, n);
   U['lPass'] = gl.getUniformLocation(light, 'uPass');
   U['fMerge'] = gl.getUniformLocation(field, 'uMerge');
   U['pMerge'] = gl.getUniformLocation(piece, 'uMerge');
@@ -782,6 +862,9 @@ function setUp(gl: WebGL2RenderingContext): Gl {
     mtri,
     mtriOf: null,
     depth,
+    contour,
+    surface,
+    contourBuffer: null,
     fw: 0,
     fh: 0,
     most,
@@ -841,7 +924,7 @@ function upload(G: Gl, n: number, fill: (b: Float32Array, i: number) => void, pe
 }
 
 /** The box round a field's ink, its glow and shadow, in CSS px, or null when it is empty. */
-function boxOf(f: Field, margin: number): [number, number, number, number] | null {
+function boxOf(f: Pick<Field, 'mesh' | 'drops'>, margin: number): [number, number, number, number] | null {
   let x0 = Number.POSITIVE_INFINITY;
   let y0 = Number.POSITIVE_INFINITY;
   let x1 = Number.NEGATIVE_INFINITY;
@@ -864,6 +947,19 @@ function boxOf(f: Field, margin: number): [number, number, number, number] | nul
     y1 = Math.max(y1, d.y + r);
   }
   return x0 < x1 ? [x0, y0, x1, y1] : null;
+}
+
+function contourOf(mesh: FieldMesh) {
+  const bounds = boxOf({ mesh, drops: [] }, 0);
+  if (!bounds) return null;
+  const [x0, y0, x1, y1] = bounds;
+  const span = Math.min(x1 - x0, y1 - y0);
+  const release = Math.max(0, Math.min(1, mesh.release ?? 0));
+  return {
+    bounds,
+    width: Math.max(2, Math.min(6, span * 0.06)),
+    retreat: span * release * (0.08 + 0.42 * release * release),
+  };
 }
 
 /** One scene of w × h CSS px, drawn into the lower-left W × H device px of the one context. */
@@ -951,15 +1047,22 @@ function drawGl(
     // cleared wider than the inking pass reads (its slope, edge and shadow taps reach past its box), so no texel from an
     // earlier frame is read
     const m = 100;
-    gl.scissor(
+    const scissor = [
       Math.floor((box[0] - m) * kx),
       Math.floor((h - box[3] - m) * ky),
       Math.ceil((box[2] - box[0] + 2 * m) * kx) + 2,
       Math.ceil((box[3] - box[1] + 2 * m) * ky) + 2,
-    );
+    ] as const;
+    gl.scissor(...scissor);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    if (f.mesh) drawMesh(G, f.mesh, w, h);
+    const fluid = f.mesh && ((f.mesh.release ?? 0) > 0 || f.drops.length > 0);
+    if (f.mesh) {
+      if (fluid) {
+        drawMeshField(G, f.mesh, w, h, fw, fh);
+        gl.scissor(...scissor);
+      } else drawMesh(G, f.mesh, w, h);
+    }
     gl.blendFunc(gl.ONE, gl.ONE);
     // the mesh path: each close run of drops as its strip's pieces; the rest as drops
     // a hard edge follows each stroke as one run, and needs its exact half-width (drops.ts) and the cuts between its
@@ -1091,7 +1194,7 @@ function drawGl(
     gl.uniform4f(U['uDrawn'] ?? null, f.drawn.opacity, f.drawn.translucency, f.drawn.glow, f.drawn.lit);
     gl.uniform2f(U['uLine'] ?? null, f.drawn.outline, f.coloured ? 1 : 0);
     gl.uniform1f(U['uHard'] ?? null, 1 - f.drawn.merge);
-    gl.uniform1f(U['uMesh'] ?? null, f.mesh ? 1 : 0);
+    gl.uniform1f(U['uMesh'] ?? null, fluid ? 2 : f.mesh ? 1 : 0);
     gl.uniform4fv(U['uKey'] ?? null, direction);
     if (strength > 0) {
       const scale = Math.max(10, Math.min(h, box[3] - box[1] - 2 * margin)) / 1.75;
@@ -1117,6 +1220,84 @@ function drawGl(
     gl.disable(gl.SCISSOR_TEST);
   }
   gl.bindVertexArray(null);
+}
+
+/** Write the mesh's distance from the contour back as ink, before drops add their own shares. */
+function drawMeshField(G: Gl, m: FieldMesh, w: number, h: number, fw: number, fh: number): void {
+  const { gl, U } = G;
+  const profile = contourOf(m);
+  if (!profile) return;
+  const { bounds, width, retreat } = profile;
+  const [x0, y0, x1, y1] = bounds;
+  const sx = fw / w;
+  const sy = fh / h;
+  const pad = width + 4;
+  const left = Math.max(0, Math.floor((x0 - pad) * sx));
+  const bottom = Math.max(0, Math.floor((h - y1 - pad) * sy));
+  const right = Math.min(fw, Math.ceil((x1 + pad) * sx));
+  const top = Math.min(fh, Math.ceil((h - y0 + pad) * sy));
+  if (left >= right || bottom >= top) return;
+  gl.scissor(left, bottom, right - left, top - bottom);
+  G.contourBuffer ??= {
+    raw: gl.createTexture(),
+    targets: [gl.createTexture(), gl.createTexture()],
+    fbo: gl.createFramebuffer(),
+    w: 0,
+    h: 0,
+  };
+  const c = G.contourBuffer;
+  gl.activeTexture(gl.TEXTURE0);
+  if (c.w !== G.fw || c.h !== G.fh) {
+    c.w = G.fw;
+    c.h = G.fh;
+    for (const tex of [c.raw, ...c.targets]) {
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, c.w, c.h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    }
+  }
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT3, gl.TEXTURE_2D, c.raw, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  drawMesh(G, m, w, h);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT3, gl.TEXTURE_2D, G.tex[3], 0);
+
+  gl.disable(gl.BLEND);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, c.fbo);
+  gl.useProgram(G.contour);
+  gl.uniform4i(U['contour:uBox'] ?? null, left, bottom, right, top);
+  gl.uniform1i(U['contour:uSource'] ?? null, 0);
+  let a = c.targets[0];
+  let b = c.targets[1];
+  const jump = (from: WebGLTexture, to: WebGLTexture, step: number): void => {
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, to, 0);
+    gl.bindTexture(gl.TEXTURE_2D, from);
+    gl.uniform1i(U['contour:uStep'] ?? null, step);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
+  jump(c.raw, a, 0);
+  const reach = (retreat + width) * Math.max(sx, sy) + 2;
+  for (let step = 2 ** Math.floor(Math.log2(reach)); step >= 1; step /= 2) {
+    jump(a, b, step);
+    [a, b] = [b, a];
+  }
+  // A last one-texel step picks up the nearest site on thin or diagonal contours.
+  jump(a, b, 1);
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, G.fbo);
+  gl.useProgram(G.surface);
+  gl.bindTexture(gl.TEXTURE_2D, b);
+  gl.uniform1i(U['surface:uContour'] ?? null, 0);
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, c.raw);
+  gl.uniform1i(U['surface:uSurface'] ?? null, 1);
+  gl.uniform2f(U['surface:uPixels'] ?? null, 1 / sx, 1 / sy);
+  gl.uniform1f(U['surface:uRetreat'] ?? null, retreat);
+  gl.uniform1f(U['surface:uWidth'] ?? null, width);
+  gl.uniform3f(U['surface:uColour'] ?? null, m.rgb[0] / 255, m.rgb[1] / 255, m.rgb[2] / 255);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.enable(gl.BLEND);
 }
 
 /** A field's mesh into the ink buffer: the nearest surface at each texel, its colour and its normal. */
@@ -1255,8 +1436,8 @@ function shadowOf(
   return [sx * k, amb.offset + (sy - amb.offset) * k, Math.max(SHADOW * k, amb.strength), amb.blur];
 }
 
-/** Flat mesh coverage for browsers without the ink buffer. */
-function drawFlatMesh(g: CanvasRenderingContext2D, field: Field, mesh: FieldMesh, ground: Rgb): void {
+/** A union of triangles in Canvas. Put each triangle in the same winding so overlaps stay filled. */
+function meshPath(mesh: FieldMesh): Path2D {
   const path = new Path2D();
   const { pos, tri } = mesh;
   for (let i = 0; i + 2 < tri.length; i += 3) {
@@ -1272,10 +1453,67 @@ function drawFlatMesh(g: CanvasRenderingContext2D, field: Field, mesh: FieldMesh
     path.lineTo(pos[c] ?? 0, pos[c + 1] ?? 0);
     path.closePath();
   }
+  return path;
+}
+
+/** Coarse distance from the contour for the Canvas render path. */
+function canvasMeshField(
+  g: CanvasRenderingContext2D,
+  mesh: FieldMesh,
+  nx: number,
+  ny: number,
+  cell: number,
+): Float32Array {
+  const field = new Float32Array(nx * ny);
+  const profile = contourOf(mesh);
+  if (!profile) return field;
+  g.clearRect(0, 0, nx, ny);
+  g.setTransform(1 / cell, 0, 0, 1 / cell, 0, 0);
+  g.fillStyle = '#fff';
+  g.fill(meshPath(mesh));
+  g.resetTransform();
+  const data = g.getImageData(0, 0, nx, ny).data;
+  const inside = (i: number): boolean => (data[i * 4 + 3] ?? 0) >= 128;
+  field.fill(Infinity);
+  for (let y = 0; y < ny; y++)
+    for (let x = 0; x < nx; x++) {
+      const i = y * nx + x;
+      const mark = inside(i);
+      if (
+        (x > 0 && inside(i - 1) !== mark) ||
+        (x + 1 < nx && inside(i + 1) !== mark) ||
+        (y > 0 && inside(i - nx) !== mark) ||
+        (y + 1 < ny && inside(i + nx) !== mark)
+      )
+        field[i] = 0.5;
+    }
+  for (const d of [1, -1]) {
+    for (let j = 0; j < field.length; j++) {
+      const i = d > 0 ? j : field.length - 1 - j;
+      const x = i % nx;
+      let best = field[i] ?? Infinity;
+      if (x - d >= 0 && x - d < nx) best = Math.min(best, (field[i - d] ?? Infinity) + 1);
+      const row = i - d * nx;
+      if (row >= 0 && row < field.length) {
+        best = Math.min(best, (field[row] ?? Infinity) + 1);
+        if (x > 0) best = Math.min(best, (field[row - 1] ?? Infinity) + Math.SQRT2);
+        if (x + 1 < nx) best = Math.min(best, (field[row + 1] ?? Infinity) + Math.SQRT2);
+      }
+      field[i] = best;
+    }
+  }
+  for (let i = 0; i < field.length; i++) {
+    const distance = (field[i] ?? Infinity) * (inside(i) ? cell : -cell);
+    field[i] = Math.max(0, Math.min(2, 1 + (distance - profile.retreat) / profile.width));
+  }
+  return field;
+}
+
+function drawFlatMesh(g: CanvasRenderingContext2D, field: Field, mesh: FieldMesh, ground: Rgb): void {
   const colour = mesh.rgb.map((c, i) => c + ((ground[i] ?? 0) - c) * field.fade);
   g.fillStyle = `rgb(${colour.join(' ')})`;
   g.globalAlpha = Math.max(field.drawn.opacity, field.drawn.outline * 0.35);
-  g.fill(path);
+  g.fill(meshPath(mesh));
   g.globalAlpha = 1;
 }
 
@@ -1300,9 +1538,10 @@ function drawCanvas(
   if (!og) return;
   for (const it of items) {
     if ('light' in it) continue;
-    const ds = it.field.drops;
-    if (it.field.mesh) drawFlatMesh(g, it.field, it.field.mesh, p.ground);
-    if (!ds.length) continue;
+    const { drops: ds, mesh } = it.field;
+    const fluid = mesh && ((mesh.release ?? 0) > 0 || ds.length > 0) ? canvasMeshField(og, mesh, nx, ny, cell) : null;
+    if (mesh && !fluid) drawFlatMesh(g, it.field, mesh, p.ground);
+    if (!ds.length && !fluid) continue;
     const { pieces, lone } = keptStrips(it.field.key, ds);
     const img = og.createImageData(nx, ny);
     const px = img.data;
@@ -1310,11 +1549,11 @@ function drawCanvas(
       for (let gx = 0; gx < nx; gx++) {
         const x = (gx + 0.5) * cell;
         const y = (gy + 0.5) * cell;
-        let F = 0;
-        let r = 0;
-        let gg = 0;
-        let b = 0;
-        let wt = 0;
+        let F = fluid?.[gy * nx + gx] ?? 0;
+        let r = F * (mesh?.rgb[0] ?? 0);
+        let gg = F * (mesh?.rgb[1] ?? 0);
+        let b = F * (mesh?.rgb[2] ?? 0);
+        let wt = F;
         let wm = 0;
         // the same field the GPU draws: strips' pieces, and drops on their own
         for (const k of lone) {
