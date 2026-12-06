@@ -15,7 +15,8 @@
     "format": "biome check --write --error-on-warnings .",
     "test": "node --test \"tests/**/*.test.ts\"",
     "ink-light": "node scripts/ink-light.ts",
-    "check": "npm run typecheck && npm run lint && npm run build && npm test && npm run ink-light"
+    "board-light": "node scripts/board-light.ts",
+    "check": "npm run typecheck && npm run lint && npm run build && npm test && npm run ink-light && npm run board-light"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",

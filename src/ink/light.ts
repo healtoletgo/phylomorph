@@ -69,7 +69,7 @@ export const FACING = 1;
  * (a light behind has no front to share with the ambient, so it arrives whole, less what the body's own colour keeps); TAIL: the share of the light that dies as a long diffusion tail, at SIGMA / 4.
  */
 export const SSS = {
-  SIGMA: 3.2,
+  SIGMA: 5.5,
   TINT: 0.8,
   THICK: 0.4,
   STEPS: 32,
@@ -80,7 +80,7 @@ export const SSS = {
   GRAZE: 0.06,
   FLOOR: 0.1,
   BACK: 1.5,
-  BEHIND: 0.35,
+  BEHIND: 0.55,
   G: 0.8,
   BOOST: 5,
 } as const;

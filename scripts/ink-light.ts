@@ -15,7 +15,12 @@
 //   7. One context draws many views (docs/ink/core.html, section 10, stage 3): a page of 24 scenes all draw, all draw
 //      again after their one context is lost, and all draw at their new size after a resize.
 //   8. A scene resolves handles independently and releases its listeners and attachments when destroyed.
+//  10. A backlit translucent sphere is brightest near its light (forward scattering), at least 1.3x its far side.
+//  11. Under Below, a translucent sphere's bottom is at least 1.3x its top; at Night, lit from in front or from behind, its mean
+//      lightness is within 15% of the references' (131 and 148, out of 255).
 //   9. A mesh and a nearby drop join when they share ink. Releasing a mesh moves its edge and keeps its centre opaque.
+//  12. A transparent sphere is more opaque at its rim than its middle (Fresnel); an opaque sphere is drawn as before.
+//  13. A translucent sphere is brighter on the side its light comes from; a matte one (translucency 0) is unchanged.
 // Without Chrome it says so and passes, so a machine without it can still run the other checks. With INK_LIGHT_OUT set to
 // a folder, it also writes what each path shows there, as .ppm images.
 import { spawn } from 'node:child_process';
@@ -23,6 +28,7 @@ import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { ambientOf, colourOf, directionOf } from '../src/phylomorph/lighting.ts';
 import { inkBundle } from './ink-pages.ts';
 
 const CHROME = [
@@ -37,6 +43,21 @@ const STEP = 6;
 const GLOW_SPREAD = 8;
 /** how much a small scene's left and right edges may differ, out of 255 (its pixels and texels do not line up the same) */
 const EDGE_SLACK = 12;
+/** the matte sphere's luminance at six points, from the version before depth-based translucency (translucency 0 must not change) */
+const MATTE: number[] = [215, 175, 215, 175, 217, 164];
+/** how much brighter a backlit sphere is near its light than on its far side */
+const FORWARD = 1.3;
+/** how far a night mean may be from the references' (translucent white, Night), as a share */
+const NIGHT_WITHIN = 0.15;
+const NIGHT_REF = { 'In front': 131, Behind: 148 } as const;
+/** an opaque sphere's pixels from its middle to its rim (opacity 1), recorded before Fresnel: drawing it must not change */
+const SOLID: number[][] = [
+  [54, 104, 44, 255],
+  [54, 104, 44, 255],
+  [54, 104, 44, 255],
+  [54, 104, 44, 255],
+  [54, 104, 44, 255],
+];
 /** a channel may exceed its alpha by this much (rounding) */
 const SLACK = 2;
 
@@ -223,6 +244,58 @@ window.strip = (night) => {
     for (let x = 40; x <= 320; x += 0.5) { const v = L(x, y(x) + off); if (!Number.isNaN(prev)) worst = Math.max(worst, Math.abs(v - prev)); prev = v; } }
   return worst;
 };
+// forward scattering: a sphere of translucent white with a distant light behind it, off to one side, is brightest near where the
+// light sits (its disc on the frame: x = 0.5 + 0.5 lx, y = 0.5 - 0.8 ly), and dimmer on the far side
+window.lit = (night, direction, colour, ambient) => {
+  const c = document.createElement('canvas');
+  c.style.cssText = 'width:300px;height:300px';
+  document.body.appendChild(c);
+  const q = Ink.scene(c, { clock: () => 0, number: 6, maxDpr: 1 });
+  q.add({ at: { box: [0.5, 0.5] }, depth: 1, material: { colour: [235, 235, 235], translucency: 1 }, drops: [Ink.drop(0, 0, 110 * 110)] });
+  q.set({ night, ambient, key: { direction, strength: 1, colour } });
+  const r = Ink.pixels(q, 0);
+  c.remove();
+  if (r.kind !== 'webgl2') return null;
+  const L = (x, y) => { const o = (y * r.width + x) * 4; return 0.3 * r.data[o] + 0.59 * r.data[o + 1] + 0.11 * r.data[o + 2]; };
+  const cx = r.width / 2, cy = r.height / 2, R = 0.37 * r.width;
+  let t = 0, n = 0;
+  for (let y = 0; y < r.height; y++) for (let x = 0; x < r.width; x++) if (Math.hypot(x - cx, y - cy) < R * 0.9) { t += L(x, y); n++; }
+  const patch = (dy) => { let s = 0, m = 0; for (let j = -6; j <= 6; j++) for (let i = -6; i <= 6; i++) { s += L(Math.round(cx) + i, Math.round(cy + dy * R) + j); m++; } return s / m; };
+  return { mean: t / n, top: patch(-0.75), bottom: patch(0.75) };
+};
+window.backlit = (night) => {
+  const c6 = document.createElement('canvas');
+  c6.style.cssText = 'width:300px;height:300px';
+  document.body.appendChild(c6);
+  const q = Ink.scene(c6, { clock: () => 0, number: 6, maxDpr: 1 });
+  q.add({ at: { box: [0.5, 0.5] }, depth: 1, material: { colour: [235, 235, 235], translucency: 1 }, drops: [Ink.drop(0, 0, 110 * 110)] });
+  const lx = 0.35, ly = 0.25;
+  q.set({ night, ambient: night ? 0.3 : 0.55, key: { direction: [lx, ly, -Math.sqrt(1 - lx * lx - ly * ly)], strength: 1 } });
+  const r = Ink.pixels(q, 0);
+  c6.remove();
+  if (r.kind !== 'webgl2') return null;
+  const at = (fx, fy) => { let t = 0, n = 0;
+    for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) { const o = ((Math.round(fy * r.height) + dy) * r.width + Math.round(fx * r.width) + dx) * 4; t += 0.3 * r.data[o] + 0.59 * r.data[o + 1] + 0.11 * r.data[o + 2]; n++; }
+    return t / n; };
+  return [at(0.5 + 0.5 * lx, 0.5 - 0.8 * ly), at(0.5 - 0.5 * lx, 0.5 + 0.8 * ly)];
+};
+// depth-based translucency on a sphere: luminance at points of a white translucent sphere under a key light from one direction,
+// and the same points of a matte (translucency 0) sphere, whose pixels must not change with the model
+window.sphere = (direction, translucency, night) => {
+  const c6 = document.createElement('canvas');
+  c6.style.cssText = 'width:200px;height:200px';
+  document.body.appendChild(c6);
+  const q = Ink.scene(c6, { clock: () => 0, number: 6 });
+  q.add({ at: { box: [0, 0] }, depth: 1, material: { colour: [242, 242, 240], translucency }, drops: [Ink.drop(100, 100, 60 * 60)] });
+  q.add({ at: { box: [0.5, 0.5] }, depth: 1.5, light: { radius: 150, strength: 0.3 } });
+  q.set({ night, ambient: night ? 0.3 : 0.55, key: { direction, strength: 1 }, palette: Ink.palettes.gilded });
+  const r = Ink.pixels(q, 0);
+  c6.remove();
+  if (r.kind !== 'webgl2') return null;
+  const k = r.width / 200;
+  const at = (x, y) => { const o = (Math.round(y * k) * r.width + Math.round(x * k)) * 4; return Math.round(0.3 * r.data[o] + 0.59 * r.data[o + 1] + 0.11 * r.data[o + 2]); };
+  return { top: at(100, 100 - 40), bottom: at(100, 100 + 40), centre: at(100, 100), rim: at(100 + 52, 100), pts: [[100, 60], [100, 140], [60, 100], [140, 100], [72, 72], [128, 128]].map(([x, y]) => at(x, y)) };
+};
 // only a material with opacity below 1 shows what is behind it: each style's alpha at the middle of a drop
 window.opaque = () => {
   const c2 = document.createElement('canvas');
@@ -237,6 +310,22 @@ window.opaque = () => {
   const o = {};
   names.forEach((k, i) => { const j = (Math.round(r.height / 2) * r.width + Math.round(((i + 0.5) / names.length) * r.width)) * 4; o[k] = [r.data[j + 3], (Ink.styles[k].opacity ?? 1) >= 1]; });
   return o;
+};
+// Fresnel: a transparent sphere (opacity 0.15) is more opaque at its rim than at its middle; an opaque one (opacity 1) is
+// unchanged: its pixels along a radius, centre to rim, are returned for comparison with a recorded frame
+window.glass = () => {
+  const c2 = document.createElement('canvas');
+  c2.style.cssText = 'width:200px;height:160px';
+  document.body.appendChild(c2);
+  const q = Ink.scene(c2, { clock: () => 0, number: 2, maxDpr: 1 });
+  q.add({ at: { box: [0.25, 0.5] }, depth: 1, material: { colour: [63, 122, 52], opacity: 0.15 }, drops: [Ink.drop(0, 0, 2500)] });
+  q.add({ at: { box: [0.75, 0.5] }, depth: 1, material: { colour: [63, 122, 52] }, drops: [Ink.drop(0, 0, 2500)] });
+  q.set({ night: true, palette: Ink.palettes.gilded });
+  const r = Ink.pixels(q, 0);
+  if (r.kind !== 'webgl2') return null;
+  const at = (cx, dx) => { const j = (Math.round(r.height / 2) * r.width + Math.round(cx * r.width + dx)) * 4; return Array.from(r.data.slice(j, j + 4)); };
+  const radii = [0, 15, 30, 40, 46];
+  return { clear: radii.map((d) => at(0.25, d)), solid: radii.map((d) => at(0.75, d)) };
 };
 </script>`;
 
@@ -470,6 +559,44 @@ async function main(): Promise<number> {
     // the opacity invariant (docs/ink/core.html, section 13), on the WebGL2 path
     await send('Page.navigate', { url: pathToFileURL(join(dir, 'gl.html')).href });
     await sleep(400);
+    // forward scattering: a backlit sphere is brightest where the light sits behind it
+    for (const night of [false, true]) {
+      const v = (await send('Runtime.evaluate', { expression: `backlit(${night})`, returnByValue: true })).result
+        ?.result?.value as [number, number] | null | undefined;
+      if (!v) continue;
+      const ratio = v[0] / Math.max(v[1], 1);
+      const ok = ratio >= FORWARD;
+      if (!ok) failed.push('forward');
+      process.stdout.write(
+        `${ok ? 'ok  ' : 'FAIL'} a backlit sphere is brightest near its light, ${night ? 'Night' : 'Day'} (patch ${v[0].toFixed(0)}, far side ${v[1].toFixed(0)}: ${ratio.toFixed(2)}x of ${FORWARD}x)\n`,
+      );
+    }
+    // the light from below glows the sphere's bottom; Night is cool and dim, near the references' means
+    {
+      const args = (time: 'Day' | 'Night', light: 'Below' | 'In front' | 'Behind') =>
+        JSON.stringify([time === 'Night', directionOf(light), colourOf(time), ambientOf(time)]);
+      const read = async (time: 'Day' | 'Night', light: 'Below' | 'In front' | 'Behind') =>
+        (await send('Runtime.evaluate', { expression: `lit(...${args(time, light)})`, returnByValue: true })).result
+          ?.result?.value as { mean: number; top: number; bottom: number } | null | undefined;
+      const below = await read('Day', 'Below');
+      if (below) {
+        const ratio = below.bottom / Math.max(below.top, 1);
+        const ok = ratio >= FORWARD;
+        if (!ok) failed.push('below');
+        process.stdout.write(
+          `${ok ? 'ok  ' : 'FAIL'} a sphere lit from below glows at its bottom (bottom ${below.bottom.toFixed(0)}, top ${below.top.toFixed(0)}: ${ratio.toFixed(2)}x of ${FORWARD}x)\n`,
+        );
+        for (const light of ['In front', 'Behind'] as const) {
+          const m = (await read('Night', light))?.mean ?? 0;
+          const off = Math.abs(m / NIGHT_REF[light] - 1);
+          const good = off <= NIGHT_WITHIN;
+          if (!good) failed.push('night');
+          process.stdout.write(
+            `${good ? 'ok  ' : 'FAIL'} Night, ${light.toLowerCase()}: mean ${m.toFixed(0)} against the references' ${NIGHT_REF[light]} (${(off * 100).toFixed(0)}% of ${NIGHT_WITHIN * 100}%)\n`,
+          );
+        }
+      }
+    }
     const op = (await send('Runtime.evaluate', { expression: 'opaque()', returnByValue: true })).result?.result
       ?.value as Record<string, [number, boolean]> | null | undefined;
     if (op) {
@@ -478,6 +605,61 @@ async function main(): Promise<number> {
       if (wrong.length) failed.push('opacity');
       process.stdout.write(
         `${wrong.length ? 'FAIL' : 'ok  '} only opacity below 1 shows what is behind${wrong.length ? `: ${wrong.map(([k, v]) => `${k} alpha ${v[0]}`).join(', ')}` : ''}\n`,
+      );
+    }
+    // Fresnel (Schlick): clear where it faces the viewer, more opaque at its rim; opacity 1 draws as it always did
+    const glass = (await send('Runtime.evaluate', { expression: 'glass()', returnByValue: true })).result?.result
+      ?.value as { clear: number[][]; solid: number[][] } | null | undefined;
+    if (glass) {
+      if (process.env['GLASS_PRINT']) process.stdout.write(`${JSON.stringify(glass.solid)}\n`);
+      const rimHigher = (glass.clear[4]?.[3] ?? 0) > (glass.clear[0]?.[3] ?? 255) + 20;
+      const same = glass.solid.every((p, i) => p.every((v, k) => Math.abs(v - (SOLID[i]?.[k] ?? -99)) <= 2));
+      if (!rimHigher) failed.push('fresnel');
+      if (!same) failed.push('solid');
+      process.stdout.write(
+        `${rimHigher ? 'ok  ' : 'FAIL'} a transparent sphere is more opaque at its rim than its middle (alpha ${glass.clear[0]?.[3]} to ${glass.clear[4]?.[3]})\n`,
+      );
+      process.stdout.write(`${same ? 'ok  ' : 'FAIL'} an opaque sphere is drawn as before (opacity 1 unchanged)\n`);
+    }
+    // depth-based translucency: lit from below (a key toward the bottom of the page), the sphere is brighter at its bottom than
+    // its top; translucency 0 is what it was before the model
+    type Sph = { top: number; bottom: number; centre: number; rim: number; pts: number[] } | null;
+    const sph = async (d: number[], t: number, night = false): Promise<Sph> =>
+      (
+        await send('Runtime.evaluate', {
+          expression: `sphere(${JSON.stringify(d)}, ${t}, ${night})`,
+          returnByValue: true,
+        })
+      ).result?.result?.value as Sph;
+    const below = await sph([0, -0.97, 0.2], 1);
+    const matte = await sph([-0.7, 0.7, 0.3], 0);
+    // the light's own side is brighter than the far side, for a sphere on the light board's lights (the page's y is down: the
+    // key's y is up)
+    const sides: [string, number[], number, number][] = [
+      ['left', [-0.97, 0, 0.2], 2, 3],
+      ['right', [0.97, 0, 0.2], 3, 2],
+      ['above', [0, 0.97, 0.2], 0, 1],
+      ['below', [0, -0.97, 0.2], 1, 0],
+    ];
+    for (const [name, key, lit, far] of sides) {
+      const r = await sph(key, 1);
+      const ok = !!r && (r.pts[lit] ?? 0) > (r.pts[far] ?? 0) + 8;
+      if (!ok) failed.push(`translucent ${name}`);
+      process.stdout.write(
+        `${ok ? 'ok  ' : 'FAIL'} lit from the ${name}, that side of the sphere is brighter than the opposite (${r?.pts[lit]} against ${r?.pts[far]})\n`,
+      );
+    }
+    if (below && matte) {
+      const okBelow = below.bottom > below.top + 8;
+      const okMatte = MATTE.every((v, i) => Math.abs((matte.pts[i] ?? 0) - v) <= 1);
+      if (!okBelow) failed.push('translucent below');
+      if (!okMatte) failed.push('translucency 0');
+      process.stdout.write(
+        `${okBelow ? 'ok  ' : 'FAIL'} a translucent sphere lit from below is brighter at its bottom than its top (${below.bottom} against ${below.top})\n`,
+      );
+      // (a sphere lit from behind is brightest near its light, not at its rim: the forward-scattering probe above, backlit(), checks that)
+      process.stdout.write(
+        `${okMatte ? 'ok  ' : 'FAIL'} translucency 0 is unchanged for a sample frame (${JSON.stringify(matte.pts)} against ${JSON.stringify(MATTE)})\n`,
       );
     }
     const bridge = (await send('Runtime.evaluate', { expression: 'surfaceBridge()', returnByValue: true })).result

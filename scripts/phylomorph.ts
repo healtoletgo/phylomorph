@@ -12,6 +12,7 @@ const STUDIES = [
   ['ink', 'Ink'],
   ['plant', 'Plant'],
   ['body', 'Body'],
+  ['board', 'Light board'],
 ] as const;
 
 function studyPage(key: string, name: string, css: string, content: string): string {

@@ -1056,7 +1056,7 @@ var Ink = (() => {
   var DEPTH_PX = 240;
   var FACING = 1;
   var SSS = {
-    SIGMA: 3.2,
+    SIGMA: 5.5,
     TINT: 0.8,
     THICK: 0.4,
     STEPS: 32,
@@ -1067,7 +1067,7 @@ var Ink = (() => {
     GRAZE: 0.06,
     FLOOR: 0.1,
     BACK: 1.5,
-    BEHIND: 0.35,
+    BEHIND: 0.55,
     G: 0.8,
     BOOST: 5
   };
@@ -1414,6 +1414,7 @@ float patV(int k, vec2 uq){
 // straight out (z0 = H0 |L.z|), and ends where it leaves by a face (the slab) or by the margin (the coverage).
 float coverIn(vec2 q){ if(any(lessThan(q,vec2(0.))) || any(greaterThan(q,uSpan))) return 0.; /* past the frame the march has left the body: a clamped edge texel would read as more of it, and cut a seam where a limb crosses the edge */ return smoothstep(.9,1.3,textureLod(uF0, clamp(q, .5*uTexel, uSpan-.5*uTexel), 0.).x); } // explicit level: the march runs in divergent flow
 vec3 through(vec3 sig, float d){ return ${(1 - SSS_TAIL).toFixed(2)}*exp(-sig*d)+${SSS_TAIL.toFixed(2)}*exp(-.25*sig*d); }
+float KNEE(float t){ return t<.2 ? t : .2+.8*(t-.2); }
 float pathIn(vec2 uv, vec3 L, float H0, float jit, float size){
   vec2 px=uSpan/uRes; float ds=${SSS_REACH.toFixed(1)}*size/${SSS_STEPS.toFixed(1)};
   float sz=H0*(1.-L.z)/length(vec2(L.z,${SSS_GRAZE.toFixed(2)})), d=0.;
@@ -1564,7 +1565,7 @@ void main(){
   vec3 Tk=uTint.w>.5 ? uTint.rgb : tint(col);
   // thickness: the record's (a drop's from its field, a mesh's own); a folded cross-section (a leaf, a petal) is a thin sheet, its veins thicker
   float sheet=clamp(texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel)).z/max(F,1e-4),0.,1.)*(1.-meshed);
-  float size=max(uSurface.z,1.), H0=${SSS_THICK.toFixed(2)}*size*(${SSS_FLOOR.toFixed(2)}+mix(clamp(t,0.,1.), .12+.34*vein, .9*sheet));
+  float size=max(uSurface.z,1.), H0=${SSS_THICK.toFixed(2)}*size*(${SSS_FLOOR.toFixed(2)}+mix(KNEE(clamp(t,0.,1.)), .12+.34*vein, .9*sheet));
   float jit=.5; // mid-step, the same everywhere: the march's weights ramp smoothly, so a fixed offset leaves no grain (a per-pixel jitter did)
   vec3 sig=${SSS_SIGMA.toFixed(2)}*(2.-uDrawn.y)*(1.+${SSS_TINT.toFixed(2)}*(1.-Tk))*vec3(.92,1.,1.15); // per colour: the tint's own absorption, gently; blue dies first, so deep light is warm
   float into=uDrawn.y*uDrawn.w*${SSS_SPLIT.toFixed(2)}; // the share of each light that enters the body
