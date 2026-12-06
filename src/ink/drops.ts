@@ -15,6 +15,8 @@ export interface Drop {
   warmth: number;
   /** how far it has gone to the muted colour */
   grey: number;
+  /** its own matter's colour, where it differs from its thing's (a drop keeps it wherever it goes; joined, by mass) */
+  colour?: readonly [number, number, number];
 }
 export interface DropOptions {
   weight?: number;

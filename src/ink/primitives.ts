@@ -61,7 +61,17 @@ export function join(ds: readonly Drop[]): Drop {
   const m = totalMass(ds);
   const by = (k: (d: Drop) => number): number =>
     m > 0 ? ds.reduce((a, d) => a + k(d) * d.mass, 0) / m : ds.reduce((a, d) => a + k(d), 0) / Math.max(1, ds.length);
+  const own = ds.every((d) => d.colour);
   return {
+    ...(own
+      ? {
+          colour: [0, 1, 2].map((i) => by((d) => (d.colour as readonly number[])[i] as number)) as [
+            number,
+            number,
+            number,
+          ],
+        }
+      : {}),
     x: by((d) => d.x),
     y: by((d) => d.y),
     mass: m,
