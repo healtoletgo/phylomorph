@@ -41,4 +41,4 @@ export { type Inputs, type Mesh, type Scene, scene, type Thing, type ThingSpec }
 export { budget, detail, type Step } from './size.ts';
 export { cue, project, scaleAt } from './space.ts';
 export { cosEase, ease, easeIO, mix, smooth, spring, TAU, wrap } from './time.ts';
-export { bloom, confirm, divide, gather, grey, lay, lean, settle, soak, swell, turn, warm } from './verbs.ts';
+export { bloom, confirm, divide, gather, grey, lay, lean, massOf, settle, soak, swell, turn, warm } from './verbs.ts';

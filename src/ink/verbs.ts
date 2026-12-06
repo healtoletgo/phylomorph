@@ -43,33 +43,79 @@ export function divide(
   return divideInto(d as readonly Drop[], places, k, f, stagger);
 }
 /** Each drop to the nearest place with room (every place takes an equal share of the mass), then each group straight there. */
+/** the real mass of a set of drops: the area their ink covers, not the sum of their overlapping drops. */
+export function massOf(ds: readonly Drop[]): number {
+  if (!ds.length) return 0;
+  const c = 2;
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const d of ds) {
+    const r = radiusOf(d);
+    x0 = Math.min(x0, d.x - r);
+    y0 = Math.min(y0, d.y - r);
+    x1 = Math.max(x1, d.x + r);
+    y1 = Math.max(y1, d.y + r);
+  }
+  const w = Math.ceil((x1 - x0) / c) + 1;
+  const h = Math.ceil((y1 - y0) / c) + 1;
+  const g = new Uint8Array(w * h);
+  let n = 0;
+  for (const d of ds) {
+    const r2 = d.mass;
+    const r = Math.sqrt(r2);
+    for (let j = Math.floor((d.y - r - y0) / c); j <= Math.ceil((d.y + r - y0) / c); j++)
+      for (let i = Math.floor((d.x - r - x0) / c); i <= Math.ceil((d.x + r - x0) / c); i++) {
+        if (i < 0 || j < 0 || i >= w || j >= h || g[j * w + i]) continue;
+        if ((x0 + i * c - d.x) ** 2 + (y0 + j * c - d.y) ** 2 <= r2) {
+          g[j * w + i] = 1;
+          n++;
+        }
+      }
+  }
+  return (n * c * c) / Math.PI;
+}
+/** which place each drop goes to, decided once from where the drops start and kept while they move (and every run after) */
+const chosen = new Map<string, number[]>();
 function divideInto(ds: readonly Drop[], places: readonly Point[], k: number, f: F, stagger: number): Drop[] {
   if (!ds.length || !places.length) return [...ds];
+  const key = `${ds.length}|${places.map((p) => `${Math.round(p[0])},${Math.round(p[1])}`).join(';')}`;
   const room = ds.reduce((a, d) => a + d.mass, 0) / places.length;
-  const left = places.map(() => room);
-  const group: Drop[][] = places.map(() => []);
-  const pairs: { i: number; j: number; d2: number }[] = [];
-  for (let i = 0; i < ds.length; i++)
-    for (let j = 0; j < places.length; j++) {
-      const d = ds[i] as Drop;
-      const p = places[j] as Point;
-      pairs.push({ i, j, d2: (d.x - p[0]) ** 2 + (d.y - p[1]) ** 2 });
+  let pick = chosen.get(key);
+  if (!pick) {
+    const left = places.map(() => room);
+    pick = ds.map(() => -1);
+    const pairs: { i: number; j: number; d2: number }[] = [];
+    for (let i = 0; i < ds.length; i++)
+      for (let j = 0; j < places.length; j++) {
+        const d = ds[i] as Drop;
+        const p = places[j] as Point;
+        pairs.push({ i, j, d2: (d.x - p[0]) ** 2 + (d.y - p[1]) ** 2 });
+      }
+    pairs.sort((a, b) => a.d2 - b.d2);
+    for (const { i, j } of pairs) {
+      if ((pick[i] as number) >= 0 || (left[j] as number) <= 1e-9 * room) continue;
+      pick[i] = j;
+      (left[j] as number) -= (ds[i] as Drop).mass;
     }
-  pairs.sort((a, b) => a.d2 - b.d2);
-  const done = new Set<number>();
-  for (const { i, j } of pairs) {
-    const d = ds[i] as Drop;
-    if (done.has(i) || (left[j] as number) <= 1e-9 * room) continue;
-    done.add(i);
-    (left[j] as number) -= d.mass;
-    (group[j] as Drop[]).push(d);
+    if (chosen.size > 16) chosen.clear();
+    chosen.set(key, pick);
   }
+  const group: Drop[][] = places.map(() => []);
+  ds.forEach((d, i) => {
+    group[Math.max(0, pick[i] as number)]?.push(d);
+  });
+  // each bead is an equal share of the thing's real area (r = sqrt(A / n / pi)); the drops travelling to it carry its mass
+  const bead = massOf(ds) / places.length;
   return places.flatMap((p, j) => {
     const g = group[j] as Drop[];
     if (!g.length) return [];
-    if (k >= 1) return [{ ...join(g), x: p[0], y: p[1] }];
+    if (k >= 1) return [{ ...join(g), mass: bead, x: p[0], y: p[1] }];
+    const have = g.reduce((a, d) => a + d.mass, 0);
+    const s = 1 + (bead / Math.max(have, 1e-9) - 1) * clamp01(k);
     return move(
-      g,
+      g.map((d) => ({ ...d, mass: d.mass * s })),
       g.map(() => p),
       k,
       f,

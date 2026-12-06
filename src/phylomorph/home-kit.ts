@@ -79,7 +79,7 @@ export const paler = (c: Rgb, u: number): Rgb => c.map((v) => Math.round(v + (25
 /** the five places the beads of "Parts into drops" travel to: the same in every cell */
 export const beadSpots = (f: Frame): [number, number][] => {
   const centre = point(f, 0.5, 0.5);
-  const reach = size(f) * 0.3;
+  const reach = size(f) * 0.36;
   return Array.from({ length: 5 }, (_, i) => {
     const a = (TAU * i) / 5 + 0.3;
     return [centre[0] + Math.sin(a) * reach, centre[1] - Math.cos(a) * reach];
@@ -90,11 +90,11 @@ export const beadSpots = (f: Frame): [number, number][] => {
  * One drop parting into five beads, holding apart, and gathering back, on one timing for every "Parts into drops"
  * cell. `apart` is how far they have gone, 0 to 1.
  */
-export function parting(f: Frame): { drops: Drop[]; apart: number } {
+export function parting(f: Frame, ink = (size(f) * 0.2) ** 2): { drops: Drop[]; apart: number } {
   const u = parted(f);
   const centre = point(f, 0.5, 0.5);
   const spots = beadSpots(f);
-  const whole = breathe(drop(centre[0], centre[1], (size(f) * 0.2) ** 2, {}), f);
+  const whole = drop(centre[0], centre[1], ink, {});
   if (u <= 0) return { drops: [whole], apart: 0 };
   const at = (v: number): [number, number][] =>
     spots.map(([x, y]) => [centre[0] + (x - centre[0]) * v, centre[1] + (y - centre[1]) * v]);

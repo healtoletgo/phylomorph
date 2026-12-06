@@ -273,10 +273,22 @@ export function scene(
     const fields = new Map<Live, Field>();
     const items: Item[] = [];
     const pal = coloursOf(f.palette, f.night);
+    // ink merges only within its own depth: whole things at one depth that say a merge above 0 run together in one field
+    // (the first of them speaks for it); a merge of 0 keeps a thing's own hard edge, and one that says nothing keeps its field
+    const pool = new Map<number, Live>();
+    const rootOf = (th: Live): Live => {
+      if (th.root !== th || !(th.mat.merge !== undefined && th.mat.merge > 0)) return th.root;
+      const first = pool.get(th.depth);
+      if (first) return first;
+      pool.set(th.depth, th);
+      return th;
+    };
     for (const th of things) {
       if (!th.page.length && !th.mesh) continue;
       const mat = th.mat;
       const surface = surfaceOf(mat, pal);
+      const root = rootOf(th);
+      const share = root !== th.root ? (mat.opacity ?? 1) / Math.max(1e-6, root.mat.opacity ?? 1) : 1;
       const mixed = (mat.colour === undefined) !== (th.root.mat.colour === undefined);
       if (th.root !== th && (saysDrawn(mat) || mixed) && !warned.has(th)) {
         warned.add(th);
@@ -285,21 +297,21 @@ export function scene(
           'ink: a grown part is drawn as its whole is (and glows as its whole does); only its colour is its own',
         );
       }
-      let fl = fields.get(th.root);
+      let fl = fields.get(root);
       if (!fl) {
-        const c = cue(th.root.depth, zm.k > 0 ? zm.depth : 0);
+        const c = cue(root.depth, zm.k > 0 ? zm.depth : 0);
         fl = {
-          key: th.root,
+          key: root,
           drops: [],
-          depth: th.root.depth,
-          lift: effectOf(th.root.now).lift,
-          drawn: drawnOf(th.root.mat),
-          coloured: th.root.mat.colour !== undefined,
+          depth: root.depth,
+          lift: effectOf(root.now).lift,
+          drawn: drawnOf(root.mat),
+          coloured: root.mat.colour !== undefined,
           ink: pal.ink,
           fade: c.fade,
           soft: c.soft,
         };
-        fields.set(th.root, fl);
+        fields.set(root, fl);
         items.push({ field: fl });
       }
       if (th.mesh) fl.mesh = { ...th.mesh, rgb: surface };
@@ -319,7 +331,7 @@ export function scene(
           y: d.y,
           mass: d.mass,
           rgb: d.colour ? dropColour(d.colour as [number, number, number], pal, cw, cg) : rgb,
-          weight: d.weight,
+          weight: d.weight * share,
           warmth: d.warmth,
           grey: d.grey,
           of: th.order,

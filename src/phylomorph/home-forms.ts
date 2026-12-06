@@ -6,6 +6,7 @@ import {
   type Frame,
   hex,
   type Material,
+  massOf,
   type Point,
   type Rgb,
   type Scene,
@@ -112,43 +113,43 @@ demo('l-lit', (s) => {
     pt.kind === 'tissue' ? tissueOf(pt, { colour: rainbow(f), tint: rainbow(f, 0.5) }) : veinOf(pt),
   );
 });
+const veinWeight = (pt: Part): number => (pt.kind === 'midrib' ? 0.8 : 0.5);
+const veinColour = (f: Frame): Rgb => paler(rainbow(f), 0.75);
+/** the leaf's ink, as the mass of one drop of the same real mass: what the drop cell's drop holds, so both part into the same beads */
+let inkKey = '';
+let inkKept = 0;
+export const leafInk = (f: Frame): number => {
+  const k = `${f.w}|${f.h}|${f.t}`;
+  if (k !== inkKey) {
+    inkKey = k;
+    inkKept = massOf(bigLeaf(f).flatMap((q) => stroke(q.path, { left: q.right, right: q.left })));
+  }
+  return inkKept;
+};
+
 demo('l-parts', (s) => {
-  // one thing for the whole animation: the blade's drops carry the blade's colour, the veins' drops their own darker
-  // colour and weight. Its ink is exactly the drop cell's, at all times (set once per frame at rest, never over time),
-  // so the one unscaled divide gives beads the size of the drop cell's. It loosens (merge), parts, and gathers back.
-  const loose = (f: Frame) => Math.min(1, parting(f).apart / 0.2);
-  const away = (f: Frame) => Math.max(0, (parting(f).apart - 0.2) / 0.8);
+  // Drawn as the plain leaf at rest. As it loosens, every part's merge goes 0 to 1 and the parts, at one depth, run
+  // together as one pool, each drop keeping its colour. Then one divide takes all their drops to the five beads, and back.
+  const loose = (f: Frame) => Math.min(1, parting(f, leafInk(f)).apart / 0.2);
+  const away = (f: Frame) => Math.max(0, (parting(f, leafInk(f)).apart - 0.2) / 0.8);
   layers(
     s,
     bigLeaf,
-    (pt, f) => (pt.kind === 'tissue' ? { colour: rainbow(f), merge: loose(f), glow: 0 } : null),
+    (pt, f) =>
+      pt.kind === 'tissue'
+        ? { colour: rainbow(f), merge: loose(f), glow: 0 }
+        : { colour: veinColour(f), merge: loose(f), glow: 0, opacity: veinWeight(pt) },
     16,
     (d, pt, f, parts) => {
-      if (pt.kind !== 'tissue') return d;
-      const blade = rainbow(f);
-      const raw: Drop[] = [
-        ...d.map((p) => ({ ...p, colour: blade })),
-        ...parts
-          .filter((q) => q.kind !== 'tissue')
-          .flatMap((q) => {
-            const m = veinOf(q);
-            return stroke(q.path, { left: q.right, right: q.left }).map((p) => ({
-              ...p,
-              weight: m.opacity ?? 1,
-              colour: m.colour as Rgb,
-            }));
-          }),
-      ];
-      const have = raw.reduce((a, p) => a + p.mass, 0);
-      const bead = parting(f).drops.reduce((a, p) => a + p.mass, 0);
-      // the whole leaf, drawn smaller about its centre: area goes as the square of the scale, so its ink is the bead's whole
-      const k = bead / Math.max(have, 1e-6);
-      const sc = Math.sqrt(k);
-      const cx = raw.reduce((a, p) => a + p.x * p.mass, 0) / Math.max(have, 1e-6);
-      const cy = raw.reduce((a, p) => a + p.y * p.mass, 0) / Math.max(have, 1e-6);
-      const all = raw.map((p) => ({ ...p, x: cx + (p.x - cx) * sc, y: cy + (p.y - cy) * sc, mass: p.mass * k }));
       const u = away(f);
-      return u === 0 ? all : divide(all, beadSpots(f), u, f, 0);
+      if (u === 0) return d;
+      if (pt.kind !== 'tissue') return [];
+      const all = parts.flatMap((q) =>
+        stroke(q.path, { left: q.right, right: q.left }).map((p) =>
+          q.kind === 'tissue' ? { ...p, colour: rainbow(f) } : { ...p, weight: veinWeight(q), colour: veinColour(f) },
+        ),
+      );
+      return divide(all, beadSpots(f), u, f, 0);
     },
   );
 });

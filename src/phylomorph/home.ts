@@ -10,7 +10,7 @@ import {
   type Scene,
   stroke,
 } from '../ink/index.ts';
-import './home-forms.ts';
+import { leafInk } from './home-forms.ts';
 import { breathe, breathing, demo, gold, green, parting, rainbow } from './home-kit.ts';
 import { point, size } from './studies/study.ts';
 
@@ -43,7 +43,7 @@ demo('g-lit', (s) => {
 demo('g-parts', (s) =>
   s.add({
     material: (f) => ({ colour: rainbow(f), glow: 0 }),
-    drops: (f) => parting(f).drops,
+    drops: (f) => parting(f, leafInk(f)).drops,
   }),
 );
 
