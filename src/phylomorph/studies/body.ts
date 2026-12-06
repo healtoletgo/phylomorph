@@ -8,6 +8,7 @@ import {
   fromRadius,
   hex,
   type Material,
+  type Mesh,
   type Point,
   type Scene,
   stroke,
@@ -29,6 +30,7 @@ import {
   type Skeleton,
   seen,
   skinned,
+  surfaceOf,
   type View,
 } from '../body.ts';
 import { canvas, choice, demo, ground, point, press, size, slider } from './study.ts';
@@ -139,7 +141,9 @@ async function open(): Promise<void> {
     return { pose: clip, at: clip.kind === 'pose' ? 0 : at };
   };
   const figure = (s: Scene, whole: boolean): void => {
-    let cache: { key: string; sk: Skeleton; view: View; inks: Partial<Record<Layer, LayerInk>> } | undefined;
+    let cache:
+      | { key: string; sk: Skeleton; view: View; inks: Partial<Record<Layer, LayerInk>>; surface?: Mesh }
+      | undefined;
     const geometry = (f: Frame) => {
       const state = whole ? current(f) : { pose: { kind: 'pose', key: 'seated' } as Clip, at: 0 };
       const yaw = whole ? angle : 0.28;
@@ -185,7 +189,11 @@ async function open(): Promise<void> {
           }),
           drops: (f) => {
             if ((whole && looks[layer] === 'hidden') || (!whole && layer !== 'skin')) return [];
-            if (layer === 'skin' && name === 'trunk') ground(s, f);
+            // the skin is drawn as its mesh (below); its drops only place the ground
+            if (layer === 'skin') {
+              if (name === 'trunk') ground(s, f);
+              return [];
+            }
             const raw = selectInk(f, layer).drops[region] ?? [];
             const moving = name === 'trunk' && breathing ? swell(raw, B.expansion(f.t), 0.026, heart(f), f) : raw;
             return !whole || amount <= 0
@@ -202,6 +210,17 @@ async function open(): Promise<void> {
         });
       });
     }
+    // the skin: the mesh itself, posed and seen, filling the ink as it covers the page and lit by its own normals
+    s.add({
+      depth: -0.05,
+      material: () => ({ ...pigments.skin, ...styles[whole && looks.skin !== 'hidden' ? looks.skin : 'ink'] }),
+      mesh: (f) => {
+        if (whole && looks.skin === 'hidden') return null;
+        const g = geometry(f);
+        g.surface ??= surfaceOf(body, g.sk, g.view, scratch);
+        return g.surface ?? null;
+      },
+    });
     if (!whole) return;
     s.add({
       at: (f) => {

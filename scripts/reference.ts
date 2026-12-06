@@ -130,6 +130,7 @@ const ink = (): Shot[] => {
 // The port: the same views, drawn by the pages on the ink core (docs/ as built), under the same names, so diff lines them
 // up. A view is listed here once it is ported.
 const ported = (): Shot[] => [
+  { name: 'body-ink-day-clothes+skin', url: '/port/phylomorph/body.html', el: '#body-view', wait: 3000 },
   { name: 'ink-core', url: '/port/ink/core.html', el: 'html', wait: 3000, most: 2600 },
   ...['grass', 'seedling', 'shrub', 'branch', 'flower', 'head'].map((id) => ({
     name: `study-${id}-day-ahead`,

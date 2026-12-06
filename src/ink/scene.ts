@@ -5,7 +5,7 @@
 
 import type { Drop } from './drops.ts';
 import type { Frame } from './frame.ts';
-import { type Field, type Item, type PageDrop, renderer } from './gl.ts';
+import { type Field, type FieldMesh, type Item, type PageDrop, renderer } from './gl.ts';
 import { onInk, pick, type Target } from './hit.ts';
 import type { Light } from './light.ts';
 import {
@@ -37,6 +37,8 @@ export interface ThingSpec {
   material?: OrFrame<Material>;
   /** its drops, in its own frame */
   drops?: OrFrame<readonly Drop[]>;
+  /** a surface of triangles, in its own frame: drawn with its drops, lit as its own normals say */
+  mesh?: OrFrame<Mesh | null>;
   /** a light: its radius (in its own frame), its strength, and −1 for shade */
   light?: OrFrame<{ radius: number; strength: number; sign?: number }>;
   /** for places { tri, weights }: three of its drops to a triangle */
@@ -44,6 +46,13 @@ export interface ThingSpec {
 }
 export interface Thing {
   readonly spec: ThingSpec;
+}
+/** a surface: its points (x, y in its frame, z nearer larger, 3 each), their normals (x right, y up, z toward the
+ *  viewer, 3 each), and its triangles (3 points each) */
+export interface Mesh {
+  pos: Float32Array;
+  nrm: Float32Array;
+  tri: Uint16Array | Uint32Array;
 }
 
 export interface Inputs {
@@ -76,6 +85,8 @@ interface Live {
   handle: Thing;
   order: number;
   local: readonly Drop[];
+  /** its mesh this frame, on the page */
+  mesh: Omit<FieldMesh, 'rgb'> | null;
   xf: Xf;
   depth: number;
   /** its material this frame */
@@ -231,13 +242,24 @@ export function scene(
       });
       const b = boxOf(th.page);
       th.size = Math.max(b[2] - b[0], b[3] - b[1]);
+      const m = value(th.spec.mesh, f);
+      if (m) {
+        const pos = new Float32Array(m.pos.length);
+        for (let i = 0; i + 2 < m.pos.length; i += 3) {
+          const p = project(zm, inFrame(th.xf, [m.pos[i] ?? 0, m.pos[i + 1] ?? 0]), th.depth);
+          pos[i] = p[0];
+          pos[i + 1] = p[1];
+          pos[i + 2] = (m.pos[i + 2] ?? 0) * th.xf.s * k;
+        }
+        th.mesh = { pos, nrm: m.nrm, tri: m.tri };
+      } else th.mesh = null;
     }
     // fields: each thing's root gathers the parts grown from it
     const fields = new Map<Live, Field>();
     const items: Item[] = [];
     const pal = coloursOf(f.palette, f.night);
     for (const th of things) {
-      if (!th.page.length) continue;
+      if (!th.page.length && !th.mesh) continue;
       const mat = th.mat;
       const surface = surfaceOf(mat, pal);
       const mixed = (mat.colour === undefined) !== (th.root.mat.colour === undefined);
@@ -265,6 +287,7 @@ export function scene(
         fields.set(th.root, fl);
         items.push({ field: fl });
       }
+      if (th.mesh) fl.mesh = { ...th.mesh, rgb: surface };
       const { bright, halo } = effectOf(th.now);
       // a thing's drops mostly share their warmth and grey: one colour for each run of the same
       let cw = Number.NaN;
@@ -464,6 +487,7 @@ export function scene(
         depth: 0,
         mat: {},
         page: [],
+        mesh: null,
         root: undefined as unknown as Live,
         whole,
         width: 0,

@@ -37,7 +37,7 @@ export { FLOOR_PX, fitName, textSetting } from './name.ts';
 export { hash01, noise, rng } from './number.ts';
 export { boxOf, measure, type Place } from './places.ts';
 export { change, emit, join, lock, move, oscillate, split } from './primitives.ts';
-export { type Inputs, type Scene, scene, type Thing, type ThingSpec } from './scene.ts';
+export { type Inputs, type Mesh, type Scene, scene, type Thing, type ThingSpec } from './scene.ts';
 export { budget, detail, type Step } from './size.ts';
 export { cue, project, scaleAt } from './space.ts';
 export { cosEase, ease, easeIO, mix, smooth, spring, TAU, wrap } from './time.ts';

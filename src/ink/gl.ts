@@ -63,6 +63,16 @@ export interface Field {
   coloured: boolean;
   fade: number;
   soft: number;
+  /** a surface given as triangles: its points on the page (x, y in CSS px, z nearer larger), their normals (x right,
+   *  y up, z toward the viewer), its triangles, and its colour. It fills the ink buffer as it covers the page, nearest
+   *  surface first, and carries its own normals, so light models its form as the mesh is, not as the field is. */
+  mesh?: FieldMesh;
+}
+export interface FieldMesh {
+  pos: Float32Array;
+  nrm: Float32Array;
+  tri: Uint16Array | Uint32Array;
+  rgb: Rgb;
 }
 export type Item = { field: Field } | { light: Light };
 
@@ -100,7 +110,7 @@ const FS_FIELD = `#version 300 es
 precision highp float;
 in vec2 vP; flat in vec4 vDrop; flat in vec4 vCol; flat in float vWarm; flat in vec2 vAns; flat in float vHw;
 uniform float uMerge;
-layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;
+layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2; layout(location=3) out vec4 o3;
 ${HARD}
 void main(){
   vec2 d=vP-vDrop.xy; float v=max(0., min(${PEAK.toFixed(1)}, vDrop.z/(dot(d,d)+${SOFT2.toFixed(3)}))-${(1 / (CUT * CUT)).toFixed(6)});
@@ -108,7 +118,7 @@ void main(){
   if(v<=0.) discard;
   o0=vec4(v, v*vCol.rgb); o1=vec4(v*vCol.a, v*vWarm, v*vAns.x, v*vAns.y);
   // where on its stroke: along it (a lone drop: its start), and the share of the way out to its edge
-  o2=v*vec4(0., vHw>0. ? min(1.,length(d)/vHw) : 0., 1., 0.);
+  o2=v*vec4(0., vHw>0. ? min(1.,length(d)/vHw) : 0., 1., 0.); o3=vec4(0.);
 }`;
 // the mesh path (field.ts, strips): a piece of a strip is one rectangle round it, as wide as its field reaches, and every
 // pixel of it writes the piece's field there, exact (the drops' kernel integrated along the piece), never interpolated
@@ -131,7 +141,7 @@ precision highp float;
 in vec2 vP; flat in vec4 vAB; flat in vec4 vM; flat in vec4 vCa; flat in vec4 vCb; flat in vec4 vWa; flat in vec4 vWb;
 flat in vec4 vCut; flat in vec2 vAl;
 uniform float uMerge;
-layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;
+layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2; layout(location=3) out vec4 o3;
 ${HARD}
 void main(){
   // field.ts's pieceAt, the same sums
@@ -160,8 +170,25 @@ void main(){
   o0=vec4(v, v*col.rgb); o1=vec4(v*col.a, v*w.x, v*w.y, v*w.z);
   // where on its stroke: along it, and the share of the way from its path out to its edge
   float hwE=mix(vWa.w, abs(vWb.w), s), cE=(vWb.w<0. && t>L) ? length(q-u*L) : abs(c);
-  o2=v*vec4(mix(vAl.x, vAl.y, s), hwE>0. ? min(1.,cE/hwE) : 0., 1., 0.);
+  o2=v*vec4(mix(vAl.x, vAl.y, s), hwE>0. ? min(1.,cE/hwE) : 0., 1., 0.); o3=vec4(0.);
 }`;
+// the mesh: each triangle on the page, the nearest surface kept (a depth test), writing the field full (2: past its
+// edge's range) with its colour and its own normal; blending off, so a surface seen through another is not summed
+const MESH_F = 2;
+/** the Human Form explorer's key light (x right, y up, z toward the viewer): above and a little to the left */
+const KEY = [-0.38, 0.78, 0.5];
+const VS_MESH = `#version 300 es
+layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm;
+uniform vec2 uRes; uniform vec2 uZ;
+out vec3 vN; out float vZ;
+void main(){ vN=aNrm; vZ=aPos.z-uZ.x;
+  gl_Position=vec4(aPos.x/uRes.x*2.-1., 1.-aPos.y/uRes.y*2., 1.-2.*(aPos.z-uZ.x)/max(uZ.y-uZ.x,1e-3)*.98-.01, 1.); }`;
+const FS_MESH = `#version 300 es
+precision highp float;
+in vec3 vN; in float vZ; uniform vec3 uCol;
+layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2; layout(location=3) out vec4 o3;
+void main(){ float v=${MESH_F}.; vec3 n=normalize(vN); if(n.z<0.) n=normalize(vec3(n.xy,.02));
+  o0=vec4(v, v*uCol); o1=vec4(v, 0., 0., 0.); o2=vec4(0., 0., v, 0.); o3=v*vec4(n.xy, vZ, 1.); }`;
 const VS_FULL = `#version 300 es
 out vec2 vUv;
 void main(){ vec2 p=vec2((gl_VertexID<<1)&2, gl_VertexID&2); vUv=p; gl_Position=vec4(p*2.-1., 0., 1.); }`;
@@ -182,12 +209,12 @@ const ADD = `vec4 added(vec3 c, float a, vec3 g){
 const FS_INK = `#version 300 es
 precision highp float;
 in vec2 vUv;
-uniform sampler2D uF0, uF1, uF2; uniform vec2 uRes, uTexel, uSpan; uniform float uDepth, uFade, uSoft, uNight;
+uniform sampler2D uF0, uF1, uF2, uF3; uniform vec2 uRes, uTexel, uSpan; uniform float uDepth, uFade, uSoft, uNight;
 uniform vec3 uHorizon, uLight, uEdgeInk; uniform float uLightA;
 uniform vec4 uDrawn; uniform vec2 uLine; // opacity, translucency, glow, lit; outline, coloured
 uniform int uN; uniform vec4 uL[${LIGHTS}]; uniform vec2 uLs[${LIGHTS}];
 uniform vec4 uShadow;
-uniform float uHard; uniform vec4 uTint; // 1 − its merge; the colour light takes through it (w 1), or its own hue (w 0)
+uniform float uHard, uMesh; uniform vec2 uMeshK; uniform vec4 uTint; // the mesh: one gap in depth (px), the overlap's reach (px) // 1 − its merge; the colour light takes through it (w 1), or its own hue (w 0)
 out vec4 o;
 // every read of the ink buffer stays in this scene's part of it (other scenes' ink, or nothing, lies past it), as the
 // texture's own edge clamps at the other two sides
@@ -217,6 +244,11 @@ void main(){
   vec3 col=a.yzw/max(F,1e-4); float wt=b.x/max(F,1e-4), warm=b.y/max(F,1e-4), bright=b.z/max(F,1e-4), halo=b.w/max(F,1e-4);
   // a hard edge is cut at the screen's own pixels: the field there is a distance, linear across the edge
   float full=mix(smoothstep(lo,hi,F), clamp((F-1.)/max(fwidth(F),1e-4)+.5,0.,1.), uHard)*min(1.,wt);
+  // a mesh's edge is where its triangles end, rasterised in the ink buffer's texels: its coverage is smoothed over a
+  // texel round each pixel (the explorer's 3 × 3 tap), so the edge is soft and even, not stepped
+  if(uMesh>.5){ float gc=0.; for(int k=0;k<9;k++){ vec2 q=vec2(float(k-(k/3)*3-1),float(k/3-1));
+      gc+=min(1.,f0(uv+q*uTexel*1.1).x/${MESH_F}.)*(k==4?.25:(k-(k/2)*2==1?.125:.0625)); }
+    full=smoothstep(.12,.88,gc); }
   // its outline, about 2 px inside its edge, is always drawn; its fill hides what is behind as much as its opacity
   // (only near the edge, where the field is thin: inside, where drops overlap, the field is steep but no edge)
   float line=(1.-smoothstep(1.4,2.6,(F-1.)/max(gF,1e-3)))*(1.-smoothstep(1.6,2.6,F));
@@ -228,6 +260,26 @@ void main(){
   float gx=(hgt(f0(uv+vec2(uTexel.x,0.)).x)-hgt(f0(uv-vec2(uTexel.x,0.)).x))/(2.*tp.x);
   float gy=-(hgt(f0(uv+vec2(0.,uTexel.y)).x)-hgt(f0(uv-vec2(0.,uTexel.y)).x))/(2.*tp.y);
   vec3 n=normalize(vec3(-gx*${SLOPE.toFixed(1)},-gy*${SLOPE.toFixed(1)},1.));
+  // a surface that knows its normal (a mesh) gives it here (x right, y up); the field's own slope is for drops and strokes
+  vec4 g3=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel)); float meshed=smoothstep(.2,.8,g3.w/max(F,1e-4));
+  vec2 nxy=g3.xy/max(g3.w,1e-4); vec3 Nm=vec3(nxy, sqrt(max(0.,1.-dot(nxy,nxy))));
+  // where a nearer surface lies over this one (an arm over the body, a leg over a leg): the farther surface is shaded
+  // just beside the nearer edge, no line and no gap (the explorer's overlap). Depth is the mesh's own, in CSS px; the
+  // surface's own slope is taken off, so a smooth surface seen at a glancing angle does not shade itself.
+  float sh=0.;
+  if(uMesh>.5 && g3.w>.5*F){
+    float z=g3.z/g3.w; vec2 px=uSpan/uRes;
+    vec4 ga=texture(uF3,uv+vec2(2.,0.)*px), gb=texture(uF3,uv-vec2(2.,0.)*px), gc2=texture(uF3,uv+vec2(0.,2.)*px), gd=texture(uF3,uv-vec2(0.,2.)*px);
+    float za=ga.z/max(ga.w,1e-4), zb=gb.z/max(gb.w,1e-4), zc=gc2.z/max(gc2.w,1e-4), zd=gd.z/max(gd.w,1e-4);
+    vec2 sl=vec2(abs(z-zb)<abs(za-z) ? (z-zb)*.5 : (za-z)*.5, abs(z-zd)<abs(zc-z) ? (z-zd)*.5 : (zc-z)*.5);
+    for(int k=0;k<16;k++){
+      float ang=float(k-(k/8)*8)*.7854+(k<8?0.:.39), rad=uMeshK.y*(k<8?.4:1.);
+      vec2 o=vec2(cos(ang),sin(ang))*rad; vec4 gn=texture(uF3,uv+o*px); if(gn.w<.5) continue;
+      float dz=gn.z/gn.w-z-dot(sl,o), thr=2.5*uMeshK.x;
+      if(dz>thr) sh+=(k<8?1.:.6)*smoothstep(thr,thr+2.*uMeshK.x,dz)*(1.-smoothstep(12.*uMeshK.x,40.*uMeshK.x,dz));
+    }
+    sh=clamp(sh/6.,0.,1.); }
+  if(meshed>0.) { n=normalize(mix(n, vec3(Nm.x,-Nm.y,Nm.z), meshed)); t=mix(t,1.,meshed); }
   float keep=1., against=0., through=0., shade=0.; vec3 thr=vec3(0.);
   // tissue (a hard-edged material: a leaf, a blade, a petal), lit as the vegetation study lit it: where on its stroke this
   // is (along it, and the share of the way out to its edge), the light behind it as tissue feels it, and the glow of
@@ -253,6 +305,15 @@ void main(){
   keep*=(1.-${EDGE.toFixed(2)}*(1.-smoothstep(0.,.35,t)))*max(0.,1.-against);
   keep=mix(1.,keep,uDrawn.w); // lit 0: light does not model its form (one tone); all else light does is kept
   vec3 c=col*keep; through=clamp(through,0.,1.);
+  if(meshed>0.){
+    // the explorer's key light on its surface: one soft light from above and a little to the left; the far side of the
+    // form is less light (toward black, scaled), the near side a breath brighter
+    float lam=dot(Nm, normalize(vec3(${KEY.join(',')}))), form=smoothstep(.75,-.45,lam);
+    vec3 cm=col*(1.+.06*smoothstep(.3,.9,lam))*(1.-clamp(.34*form+.4*sh,0.,.8));
+    // uncoloured, it is the ink a quarter of the way to the ground, as the explorer's Ink style draws the skin
+    if(uLine.y<.5) cm=mix(cm, uHorizon, .25);
+    c=mix(c, cm*mix(1.,keep,.35), meshed*uDrawn.w);
+  }
   if(uHard>0.){
     // the study's law: its own colour where little light passes, what lies behind it tinted where much does, and the
     // glow of the light through it, whiter with distance, yellower toward the thin margin
@@ -324,7 +385,14 @@ interface Gl {
   pvao: WebGLVertexArrayObject;
   pinst: WebGLBuffer;
   fbo: WebGLFramebuffer;
-  tex: [WebGLTexture, WebGLTexture, WebGLTexture];
+  tex: [WebGLTexture, WebGLTexture, WebGLTexture, WebGLTexture];
+  /** the mesh path: its program, vertex array, points and triangles (and which list they hold), the depth buffer */
+  mesh: WebGLProgram;
+  mvao: WebGLVertexArrayObject;
+  mbuf: WebGLBuffer;
+  mtri: WebGLBuffer;
+  mtriOf: Uint16Array | Uint32Array | null;
+  depth: WebGLRenderbuffer;
   /** the ink buffer's size in texels (as large as the largest scene's) */
   fw: number;
   fh: number;
@@ -585,6 +653,7 @@ function setUp(gl: WebGL2RenderingContext): Gl {
   const field = prog(VS_FIELD, FS_FIELD);
   const piece = prog(VS_PIECE, FS_PIECE);
   const ink = prog(VS_FULL, FS_INK);
+  const mesh = prog(VS_MESH, FS_MESH);
   const light = prog(VS_FIELD, FS_LIGHT);
   const U: Record<string, WebGLUniformLocation | null> = {};
   for (const [k, p] of [
@@ -594,10 +663,13 @@ function setUp(gl: WebGL2RenderingContext): Gl {
   ] as const)
     U[`${k}Res`] = gl.getUniformLocation(p, 'uRes');
   U['lGround'] = gl.getUniformLocation(light, 'uGround');
+  U['mRes'] = gl.getUniformLocation(mesh, 'uRes');
+  U['mZ'] = gl.getUniformLocation(mesh, 'uZ');
+  U['mCol'] = gl.getUniformLocation(mesh, 'uCol');
   U['lPass'] = gl.getUniformLocation(light, 'uPass');
   U['fMerge'] = gl.getUniformLocation(field, 'uMerge');
   U['pMerge'] = gl.getUniformLocation(piece, 'uMerge');
-  for (const n of 'uF0 uF1 uF2 uRes uTexel uSpan uDepth uFade uSoft uNight uHorizon uLight uEdgeInk uLightA uDrawn uLine uN uL uLs uShadow uHard uTint'.split(
+  for (const n of 'uF0 uF1 uF2 uF3 uRes uTexel uSpan uDepth uFade uSoft uNight uHorizon uLight uEdgeInk uLightA uDrawn uLine uN uL uLs uShadow uHard uMesh uMeshK uTint'.split(
     ' ',
   ))
     U[n] = gl.getUniformLocation(ink, n);
@@ -628,8 +700,25 @@ function setUp(gl: WebGL2RenderingContext): Gl {
     gl.vertexAttribDivisor(1 + i, 1);
   }
   gl.bindVertexArray(null);
+  const mvao = gl.createVertexArray();
+  gl.bindVertexArray(mvao);
+  const mbuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, mbuf);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+  gl.enableVertexAttribArray(1);
+  gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+  const mtri = gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mtri);
+  gl.bindVertexArray(null);
   const fbo = gl.createFramebuffer();
-  const tex: [WebGLTexture, WebGLTexture, WebGLTexture] = [gl.createTexture(), gl.createTexture(), gl.createTexture()];
+  const depth = gl.createRenderbuffer();
+  const tex: [WebGLTexture, WebGLTexture, WebGLTexture, WebGLTexture] = [
+    gl.createTexture(),
+    gl.createTexture(),
+    gl.createTexture(),
+    gl.createTexture(),
+  ];
   const most = Math.min(
     ...(gl.getParameter(gl.MAX_VIEWPORT_DIMS) as Int32Array),
     gl.getParameter(gl.MAX_TEXTURE_SIZE) as number,
@@ -647,6 +736,12 @@ function setUp(gl: WebGL2RenderingContext): Gl {
     pinst,
     fbo,
     tex,
+    mesh,
+    mvao,
+    mbuf,
+    mtri,
+    mtriOf: null,
+    depth,
     fw: 0,
     fh: 0,
     most,
@@ -688,7 +783,10 @@ function fieldSize(G: Gl, w: number, h: number): [number, number] | null {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0);
   });
-  gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2]);
+  gl.bindRenderbuffer(gl.RENDERBUFFER, G.depth);
+  gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, fw, fh);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, G.depth);
+  gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2, gl.COLOR_ATTACHMENT3]);
   const ready = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   return ready ? need : null;
@@ -708,6 +806,16 @@ function boxOf(f: Field, margin: number): [number, number, number, number] | nul
   let y0 = Number.POSITIVE_INFINITY;
   let x1 = Number.NEGATIVE_INFINITY;
   let y1 = Number.NEGATIVE_INFINITY;
+  const P = f.mesh?.pos;
+  if (P)
+    for (let i = 0; i + 2 < P.length; i += 3) {
+      const x = P[i] ?? 0;
+      const y = P[i + 1] ?? 0;
+      x0 = Math.min(x0, x - margin);
+      y0 = Math.min(y0, y - margin);
+      x1 = Math.max(x1, x + margin);
+      y1 = Math.max(y1, y + margin);
+    }
   for (const d of f.drops) {
     const r = Math.sqrt(d.mass) * 2.2 + margin;
     x0 = Math.min(x0, d.x - r);
@@ -787,7 +895,7 @@ function drawGl(
     const f = it.field;
     // (a glow lights the ground farther out than a shadow falls)
     const box = boxOf(f, f.drawn.glow > 0 ? 64 : 48);
-    if (!box || !f.drops.length) continue;
+    if (!box || !(f.drops.length || f.mesh)) continue;
     // 1. the field, summed into the ink buffer (only over this field's box)
     gl.bindFramebuffer(gl.FRAMEBUFFER, G.fbo);
     gl.viewport(0, 0, fw, fh);
@@ -805,6 +913,7 @@ function drawGl(
     );
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
+    if (f.mesh) drawMesh(G, f.mesh, w, h);
     gl.blendFunc(gl.ONE, gl.ONE);
     // the mesh path: each close run of drops as its strip's pieces; the rest as drops
     // a hard edge follows each stroke as one run, and needs its exact half-width (drops.ts) and the cuts between its
@@ -918,6 +1027,10 @@ function drawGl(
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D, G.tex[2]);
     gl.uniform1i(U['uF2'] ?? null, 2);
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D, G.tex[3]);
+    gl.uniform1i(U['uF3'] ?? null, 3);
+    gl.activeTexture(gl.TEXTURE0);
     gl.uniform2f(U['uRes'] ?? null, w, h);
     gl.uniform2f(U['uTexel'] ?? null, 1 / G.fw, 1 / G.fh);
     gl.uniform2f(U['uSpan'] ?? null, fw / G.fw, fh / G.fh);
@@ -932,6 +1045,19 @@ function drawGl(
     gl.uniform4f(U['uDrawn'] ?? null, f.drawn.opacity, f.drawn.translucency, f.drawn.glow, f.drawn.lit);
     gl.uniform2f(U['uLine'] ?? null, f.drawn.outline, f.coloured ? 1 : 0);
     gl.uniform1f(U['uHard'] ?? null, 1 - f.drawn.merge);
+    gl.uniform1f(U['uMesh'] ?? null, f.mesh ? 1 : 0);
+    // the explorer's gap (12 mm) and overlap reach (3 cm), for a body about 1.75 m tall: as shares of the mesh's height
+    if (f.mesh) {
+      const P = f.mesh.pos;
+      let y0 = Number.POSITIVE_INFINITY;
+      let y1 = Number.NEGATIVE_INFINITY;
+      for (let i = 1; i < P.length; i += 3) {
+        y0 = Math.min(y0, P[i] ?? 0);
+        y1 = Math.max(y1, P[i] ?? 0);
+      }
+      const ppm = (y1 - y0) / 1.75;
+      gl.uniform2f(U['uMeshK'] ?? null, 0.012 * ppm, Math.min(22, Math.max(3, 0.03 * ppm)));
+    }
     const tn = f.drawn.tint;
     gl.uniform4f(U['uTint'] ?? null, (tn?.[0] ?? 0) / 255, (tn?.[1] ?? 0) / 255, (tn?.[2] ?? 0) / 255, tn ? 1 : 0);
     const reach = lightsFor(lights, box);
@@ -952,6 +1078,47 @@ function drawGl(
     gl.disable(gl.SCISSOR_TEST);
   }
   gl.bindVertexArray(null);
+}
+
+/** A field's mesh into the ink buffer: the nearest surface at each texel, its colour and its normal. */
+function drawMesh(G: Gl, m: FieldMesh, w: number, h: number): void {
+  const { gl } = G;
+  const n = m.pos.length / 3;
+  let z0 = Number.POSITIVE_INFINITY;
+  let z1 = Number.NEGATIVE_INFINITY;
+  const v = new Float32Array(n * 6);
+  for (let i = 0; i < n; i++) {
+    const z = m.pos[i * 3 + 2] ?? 0;
+    z0 = Math.min(z0, z);
+    z1 = Math.max(z1, z);
+    v[i * 6] = m.pos[i * 3] ?? 0;
+    v[i * 6 + 1] = m.pos[i * 3 + 1] ?? 0;
+    v[i * 6 + 2] = z;
+    v[i * 6 + 3] = m.nrm[i * 3] ?? 0;
+    v[i * 6 + 4] = m.nrm[i * 3 + 1] ?? 0;
+    v[i * 6 + 5] = m.nrm[i * 3 + 2] ?? 1;
+  }
+  gl.useProgram(G.mesh);
+  gl.uniform2f(G.U['mRes'] ?? null, w, h);
+  gl.uniform2f(G.U['mZ'] ?? null, z0, z1 + 1e-3);
+  gl.uniform3f(G.U['mCol'] ?? null, m.rgb[0] / 255, m.rgb[1] / 255, m.rgb[2] / 255);
+  gl.bindVertexArray(G.mvao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, G.mbuf);
+  gl.bufferData(gl.ARRAY_BUFFER, v, gl.STREAM_DRAW);
+  // the triangles rarely change: sent again only when they are another list
+  if (G.mtriOf !== m.tri) {
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.tri, gl.STATIC_DRAW);
+    G.mtriOf = m.tri;
+  }
+  gl.disable(gl.BLEND);
+  gl.enable(gl.DEPTH_TEST);
+  gl.depthFunc(gl.LESS);
+  gl.clearDepth(1);
+  gl.clear(gl.DEPTH_BUFFER_BIT);
+  gl.drawElements(gl.TRIANGLES, m.tri.length, m.tri instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, 0);
+  gl.disable(gl.DEPTH_TEST);
+  gl.enable(gl.BLEND);
+  gl.bindVertexArray(G.vao);
 }
 
 /**

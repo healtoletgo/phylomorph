@@ -5,7 +5,7 @@
 // frame of a route between two), the bones are placed (fk), the skin and the clothes are skinned (dual quaternions, as the
 // explorer's shader does) and seen from the front, and each region (the trunk with the head, each arm with its hand, each
 // leg with its foot) gives drops, since the body's regions only touch.
-import { type Drop, drop, type Point } from '../ink/index.ts';
+import { type Drop, drop, type Point, type Mesh as Surface } from '../ink/index.ts';
 
 /** the body's regions, as body.bin names them (the bake decides each point's): they only touch one another */
 export type Region = 'trunk' | 'lower limb.L' | 'lower limb.R' | 'upper limb.L' | 'upper limb.R';
@@ -359,6 +359,59 @@ export function inkOf(
     }
   }
   return { drops, near: near.map((z, i) => z / Math.max(1, count[i] ?? 0)) };
+}
+
+/**
+ * The skin as a surface for the ink core: its points posed and seen (x, y in the scene, z nearer larger), each point's
+ * normal (x right, y up, z toward the viewer: the mean of its triangles', by their area), and the body's triangles.
+ */
+export function surfaceOf(body: Body, sk: Skeleton, v: View, scratch: Float32Array): Surface {
+  const m = body.skin;
+  skinned(m, sk, scratch);
+  const n = m.pos.length / 3;
+  const pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const p = seen(body, v, scratch[i * 3] ?? 0, scratch[i * 3 + 1] ?? 0, scratch[i * 3 + 2] ?? 0);
+    pos[i * 3] = p[0];
+    pos[i * 3 + 1] = p[1];
+    pos[i * 3 + 2] = p[2];
+  }
+  const nrm = new Float32Array(n * 3);
+  const T = body.triangles;
+  for (let t = 0; t + 2 < T.length; t += 3) {
+    const a = (T[t] ?? 0) * 3;
+    const b = (T[t + 1] ?? 0) * 3;
+    const c = (T[t + 2] ?? 0) * 3;
+    // y up: the scene's y runs down
+    const ux = (pos[b] ?? 0) - (pos[a] ?? 0);
+    const uy = -((pos[b + 1] ?? 0) - (pos[a + 1] ?? 0));
+    const uz = (pos[b + 2] ?? 0) - (pos[a + 2] ?? 0);
+    const wx = (pos[c] ?? 0) - (pos[a] ?? 0);
+    const wy = -((pos[c + 1] ?? 0) - (pos[a + 1] ?? 0));
+    const wz = (pos[c + 2] ?? 0) - (pos[a + 2] ?? 0);
+    const nx = uy * wz - uz * wy;
+    const ny = uz * wx - ux * wz;
+    const nz = ux * wy - uy * wx;
+    for (const q of [a, b, c]) {
+      nrm[q] = (nrm[q] ?? 0) + nx;
+      nrm[q + 1] = (nrm[q + 1] ?? 0) + ny;
+      nrm[q + 2] = (nrm[q + 2] ?? 0) + nz;
+    }
+  }
+  // the triangles' winding decides which way is out: the nearest point faces the viewer
+  let near = 0;
+  for (let i = 1; i < n; i++) if ((pos[i * 3 + 2] ?? 0) > (pos[near * 3 + 2] ?? 0)) near = i;
+  const out = (nrm[near * 3 + 2] ?? 0) < 0 ? -1 : 1;
+  for (let i = 0; i < n; i++) {
+    const x = nrm[i * 3] ?? 0;
+    const y = nrm[i * 3 + 1] ?? 0;
+    const z = nrm[i * 3 + 2] ?? 0;
+    const l = (Math.hypot(x, y, z) || 1) * out;
+    nrm[i * 3] = x / l;
+    nrm[i * 3 + 1] = y / l;
+    nrm[i * 3 + 2] = z / l;
+  }
+  return { pos, nrm, tri: T };
 }
 
 /** a bone's head (where it turns) or tail (where the next begins), in the scene */
