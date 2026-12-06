@@ -3064,8 +3064,11 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       if (k >= 1) return [{ ...join(g), mass: bead, x: p[0], y: p[1] }];
       const have = g.reduce((a, d) => a + d.mass, 0);
       const s = 1 + (bead / Math.max(have, 1e-9) - 1) * clamp01(k);
+      const cx = g.reduce((a, d) => a + d.x * d.mass, 0) / Math.max(have, 1e-9);
+      const cy = g.reduce((a, d) => a + d.y * d.mass, 0) / Math.max(have, 1e-9);
+      const r = Math.sqrt(s);
       return move(
-        g.map((d) => ({ ...d, mass: d.mass * s })),
+        g.map((d) => ({ ...d, x: cx + (d.x - cx) * r, y: cy + (d.y - cy) * r, mass: d.mass * s })),
         g.map(() => p),
         k,
         f,

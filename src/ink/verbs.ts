@@ -114,8 +114,13 @@ function divideInto(ds: readonly Drop[], places: readonly Point[], k: number, f:
     if (k >= 1) return [{ ...join(g), mass: bead, x: p[0], y: p[1] }];
     const have = g.reduce((a, d) => a + d.mass, 0);
     const s = 1 + (bead / Math.max(have, 1e-9) - 1) * clamp01(k);
+    // the group shrinks as one shape (places about its centre by the same factor as its radii), so a thin part never
+    // stands proud of a thick one as the thick one gives up mass
+    const cx = g.reduce((a, d) => a + d.x * d.mass, 0) / Math.max(have, 1e-9);
+    const cy = g.reduce((a, d) => a + d.y * d.mass, 0) / Math.max(have, 1e-9);
+    const r = Math.sqrt(s);
     return move(
-      g.map((d) => ({ ...d, mass: d.mass * s })),
+      g.map((d) => ({ ...d, x: cx + (d.x - cx) * r, y: cy + (d.y - cy) * r, mass: d.mass * s })),
       g.map(() => p),
       k,
       f,
