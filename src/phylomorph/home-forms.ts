@@ -122,6 +122,12 @@ demo('l-glow', (s) =>
     };
   }),
 );
+demo('l-shade', (s) => {
+  layers(s, bigLeaf, (pt, f) =>
+    pt.kind === 'tissue' ? { colour: rainbow(f), lit: 1, merge: 0 } : veinOf(pt, { lit: 1 }),
+  );
+  circling(s);
+});
 demo('l-lit', (s) => {
   sunBehind(s, crossing());
   layers(s, bigLeaf, (pt, f) =>
@@ -134,7 +140,6 @@ demo('l-parts', (s) => {
   // carries their drops and they carry none.
   const loose = (f: Frame) => Math.min(1, parting(f).apart / 0.2);
   const away = (f: Frame) => Math.max(0, (parting(f).apart - 0.2) / 0.8);
-  const vein = (pt: Part) => stroke(pt.path, { left: pt.right, right: pt.left });
   layers(
     s,
     bigLeaf,
@@ -147,7 +152,7 @@ demo('l-parts', (s) => {
       const u = away(f);
       if (u === 0) return d;
       if (pt.kind !== 'tissue') return [];
-      const all = [...d, ...bigLeaf(f).flatMap((p) => (p.kind === 'tissue' ? [] : vein(p)))];
+      const all = d; // the veins have run into the blade's ink: fine strokes keep a strip's points when they move
       const bead = breathe(drop(0, 0, (size(f) * 0.2) ** 2, {}), f).mass; // the drop cell's whole, made of exactly these drops
       const have = all.reduce((a, p) => a + p.mass, 0);
       const k = 1 + (bead / Math.max(have, 1e-6) - 1) * u;
