@@ -794,6 +794,8 @@ const relight = (sky: HTMLCanvasElement): void => {
   s.set({
     palette: { ...base, day: { ...base.day, ground: haze }, night: { ...base.night, ground: haze } },
     night: settings.night,
+    // the light on everything evenly: little reaches the side of the person we see, so against the sun they are a silhouette
+    ambient: settings.night ? 0.4 : 0.6,
   });
   s.draw();
 };

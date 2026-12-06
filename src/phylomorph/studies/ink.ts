@@ -52,7 +52,7 @@ function light(s: Scene, source: Source, depth = 1, sign = 1): void {
 
 function card(group: string, id: string, name: string, build: (s: Scene) => void, options = {}): Scene {
   canvas(parent(group), id, name);
-  return demo(id, build, options);
+  return demo(id, build, { ambient: 0.55, ...options });
 }
 
 function mark(f: Frame, x = 0.5, y = 0.5, r = 0.12, options: DropOptions = gold): Drop {
@@ -118,7 +118,7 @@ card(
   'surface-light',
   'The same key light models drops and a brush stroke',
   (s) => {
-    s.set({ key: BODY_KEY });
+    s.set({ key: BODY_KEY, ambient: 0.55 });
     const material = { colour: hex('#9eb9c8') };
     s.add({
       material,

@@ -329,12 +329,11 @@ test('the size rule: detail shows by size, with a margin; under a budget the far
   assert.deepEqual([...gone], ['hand/nail'], "an indicator's steps go last, whatever its rung");
 });
 
-test('light: the side toward it is lighter, the side away darker, the edge dark', () => {
+test('light: a light only adds: the side toward it gains, the side away gains nothing', () => {
   const L = toward({ x: -100, y: 0, depth: 2, radius: 1000, strength: 1, sign: 1 }, 0, 0, 1);
-  const lit = inkLit(normalOf(0.01, 0), L, 1, 0.5).keep; // a gentle slope rising to the right: faces left, toward the light
-  const away = inkLit(normalOf(-0.01, 0), L, 1, 0.5).keep;
-  assert.ok(lit > 1 && away < 1 && away < lit);
-  assert.ok(inkLit([0, 0, 1], L, 1, 0).keep < inkLit([0, 0, 1], L, 1, 0.6).keep, 'the edge is darker');
+  const lit = inkLit(normalOf(0.01, 0), L, 1, 0.5).lit; // a gentle slope rising to the right: faces left, toward the light
+  const away = inkLit(normalOf(-0.01, 0), L, 1, 0.5).lit;
+  assert.ok(lit > 0 && away >= 0 && away < lit);
 });
 
 test("light: through thin ink only from behind, and every answer continuous in the light's place", () => {
@@ -353,12 +352,12 @@ test("light: through thin ink only from behind, and every answer continuous in t
     for (let d = 3; d > -1; d -= h / 200) {
       const a = at(30, d);
       const b = at(30, d - h / 200);
-      w = Math.max(w, Math.abs(a.keep - b.keep), Math.abs(a.through - b.through));
+      w = Math.max(w, Math.abs(a.lit - b.lit), Math.abs(a.through - b.through));
     }
     for (let x = -300; x < 300; x += h) {
       const a = at(x, 1);
       const b = at(x + h, 1);
-      w = Math.max(w, Math.abs(a.keep - b.keep), Math.abs(a.through - b.through));
+      w = Math.max(w, Math.abs(a.lit - b.lit), Math.abs(a.through - b.through));
     }
     return w;
   };

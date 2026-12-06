@@ -15,10 +15,8 @@
 import { halfWidthOf, STROKE_SPACING } from './drops.ts';
 import { CUT, coverage, HI, keptStrips, LO, PEAK, type Piece, pieceAt, SOFT2, shareAt, thickness } from './field.ts';
 import {
-  AGAINST,
   ambientShadow,
   DEPTH_PX,
-  EDGE,
   FACING,
   GROUND_GAP,
   type KeyLight,
@@ -273,7 +271,7 @@ const ADD = `vec4 added(vec3 c, float a, vec3 g){
 const FS_INK = `#version 300 es
 precision highp float;
 in vec2 vUv;
-uniform sampler2D uF0, uF1, uF2, uF3; uniform vec2 uRes, uTexel, uSpan; uniform float uDepth, uFade, uSoft, uNight;
+uniform sampler2D uF0, uF1, uF2, uF3; uniform vec2 uRes, uTexel, uSpan; uniform float uDepth, uFade, uSoft, uNight, uAmb;
 uniform vec3 uHorizon, uLight, uEdgeInk; uniform float uLightA;
 uniform vec4 uDrawn; uniform vec2 uLine; // opacity, translucency, glow, coloured (a contrast colour is never lit); outline, coloured
 uniform int uN; uniform vec4 uL[${LIGHTS}]; uniform vec2 uLs[${LIGHTS}];
@@ -394,9 +392,7 @@ void main(){
     }
   }
   if(meshed>0.) { n=normalize(mix(n, vec3(Nm.x,-Nm.y,Nm.z), meshed)); t=mix(t,1.,meshed); }
-  // thickness shapes light only through ink that lets light through: opaque matter is shaded evenly (no ring)
-  float tr=min(1., uDrawn.y/${INK_TRANSLUCENCY.toFixed(2)});
-  float keep=1., against=0., through=0., shade=0.; vec3 thr=vec3(0.);
+  float keep=1., lit=0., through=0.; vec3 thr=vec3(0.);
   // tissue (a hard-edged material: a leaf, a blade, a petal), lit as the vegetation study lit it: where on its stroke this
   // is (along it, and the share of the way out to its edge), the light behind it as tissue feels it, and the glow of
   // that light through it
@@ -406,7 +402,7 @@ void main(){
   for(int i=0;i<${LIGHTS};i++){ if(i>=uN) break;
     vec4 L=uL[i]; vec2 s=uLs[i]; vec3 d=vec3(L.xy-p, (L.z-uDepth)*${DEPTH_PX.toFixed(1)}); float a=s.x*fall(length(d.xy)/L.w);
     if(a<=0.) continue;
-    if(s.y<0.){ shade+=a; continue; }
+    if(s.y<0.) continue; // a light only adds light: a shade light has nothing to add
     vec3 Lv=normalize(d); float behind=smoothstep(0.,.6,-Lv.z);
     { float dist=max(length(d.xy),1.), b=s.x*glowS(dist/L.w)*behind, dd=dist/(L.w*.7);
       blrT=max(blrT,b); blT+=b*thT;
@@ -414,18 +410,19 @@ void main(){
     // translucency: up to ink's own (${INK_TRANSLUCENCY}) light comes through only where the ink is thin; past it, through the
     // whole body too (a leaf, a petal), less where it is thick, and the body no longer darkens against the light
     float body=smoothstep(${INK_TRANSLUCENCY.toFixed(2)},1.,uDrawn.y);
-    keep+=${FACING.toFixed(2)}*a*(dot(n,Lv)-Lv.z); against+=${AGAINST.toFixed(2)}*a*behind*mix(1.,t,tr)*(1.-body);
+    lit+=${FACING.toFixed(2)}*a*max(0.,dot(n,Lv));
     float th=${THROUGH.toFixed(2)}*a*behind*(1.-t)*(1.-t)*smoothstep(0.,.12,t)*min(1.,uDrawn.y/${INK_TRANSLUCENCY.toFixed(2)});
     th+=.95*a*behind*body*mix(1.,.6,t*(1.-body))*smoothstep(0.,.06,t); through+=th; thr+=th*uLight*(uTint.w>.5 ? uTint.rgb : tint(col));
   }
-  keep*=(1.-${EDGE.toFixed(2)}*tr*(1.-smoothstep(0.,.35,t)))*max(0.,1.-against);
+  keep=uAmb+lit; // the thing's look: its colour x (ambient + the light that reaches it)
   keep=mix(1.,keep,uDrawn.w); // a contrast colour (uncoloured ink) is never lit: one tone
   vec3 c=col*keep; through=clamp(through,0.,1.);
   if(key>0.){
-    float lam=dot(vec3(n.x,-n.y,n.z),uKey.xyz), form=1.-smoothstep(-.45,.75,lam);
-    vec3 cm=mix(col*(1.+.06*smoothstep(.3,.9,lam)), mix(col, vec3(1.), .22*smoothstep(.45,1.,lam)), mound)*(1.-clamp((.34+.13*mound)*form+.42*ksh*(.4+.6*smoothstep(-.1,.3,lam))+.3*ao+.12*sh,0.,.8));
+    float lam=dot(vec3(n.x,-n.y,n.z),uKey.xyz);
+    // the key adds its light on what faces it; what it cannot reach keeps the ambient; shadows are light that does not arrive
+    vec3 cm=mix(col, mix(col, vec3(1.), .22*smoothstep(.45,1.,lam)), mound)*(uAmb+.6*smoothstep(-.1,.9,lam)*(1.-clamp(.42*ksh+.12*sh,0.,.8)))*(1.-.3*ao);
     if(uLine.y<.5) cm=mix(cm, uHorizon, .25);
-    c=mix(c, cm*mix(1.,keep,.35), key);
+    c=mix(c, cm*mix(1.,keep/max(uAmb,.05),.35), key);
   }
   if(uHard>0.){
     // the study's law: its own colour where little light passes, what lies behind it tinted where much does, and the
@@ -437,7 +434,6 @@ void main(){
     cT+=smoothstep(0.,.04,blT)*uLight*(T*glTint+glWhite)*min(1.,thT*.8)*mix(1.,2.4,uNight);
     c=mix(mix(c, thr/max(through,1e-4), through), cT, uHard);
   } else c=mix(c, thr/max(through,1e-4), through);
-  c*=1.-.6*clamp(shade,0.,1.);
   // a glowing thing's fill is lifted toward its glow; uncoloured ink by Day glows only around it, since its fill lifted
   // toward the light would look warmed (a meaning), and a glow is the medium
   c=mix(c, glowC, .6*glow*max(uLine.y,uNight));
@@ -533,6 +529,7 @@ export interface Renderer {
     p: Colours,
     night: boolean,
     key: KeyLight | null,
+    ambient: number,
   ): void;
   /** for the bench: wait until the GPU has finished this canvas's last frame, its copy included (the first call makes the
    * bench's own small context, to read the canvas through) */
@@ -670,7 +667,7 @@ export function renderer(cv: HTMLCanvasElement, onBack: () => void): Renderer {
     get counts() {
       return S.G?.counts ?? { pieces: 0, drops: 0 };
     },
-    draw(items, w, h, dpr0, p, night, key) {
+    draw(items, w, h, dpr0, p, night, key, ambient) {
       const G = S.G;
       const dpr = G ? dprFit(w, h, dpr0, G.most) : dpr0;
       W = Math.max(1, Math.round(w * dpr));
@@ -709,7 +706,7 @@ export function renderer(cv: HTMLCanvasElement, onBack: () => void): Renderer {
         back(S);
         return;
       }
-      drawGl(G, field, items, w, h, W, H, p, night, key);
+      drawGl(G, field, items, w, h, W, H, p, night, key, ambient);
       S.last = me;
       g2.setTransform(1, 0, 0, 1, 0, 0);
       g2.globalCompositeOperation = 'copy';
@@ -799,7 +796,7 @@ function setUp(gl: WebGL2RenderingContext): Gl {
     U[`surface:${n}`] = gl.getUniformLocation(surface, n);
   U['fMerge'] = gl.getUniformLocation(field, 'uMerge');
   U['pMerge'] = gl.getUniformLocation(piece, 'uMerge');
-  for (const n of 'uF0 uF1 uF2 uF3 uRes uTexel uSpan uDepth uFade uSoft uNight uHorizon uLight uEdgeInk uLightA uDrawn uLine uN uL uLs uShadow uHard uMesh uSurface uKey uTint'.split(
+  for (const n of 'uF0 uF1 uF2 uF3 uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uHorizon uLight uEdgeInk uLightA uDrawn uLine uN uL uLs uShadow uHard uMesh uSurface uKey uTint'.split(
     ' ',
   ))
     U[n] = gl.getUniformLocation(ink, n);
@@ -984,6 +981,7 @@ function drawGl(
   p: Colours,
   night: boolean,
   key: KeyLight | null,
+  ambient: number,
 ): void {
   const { gl } = G;
   G.counts = { pieces: 0, drops: 0 };
@@ -1192,6 +1190,7 @@ function drawGl(
     gl.uniform1f(U['uFade'] ?? null, f.fade);
     gl.uniform1f(U['uSoft'] ?? null, f.soft);
     gl.uniform1f(U['uNight'] ?? null, night ? 1 : 0);
+    gl.uniform1f(U['uAmb'] ?? null, ambient);
     gl.uniform3f(U['uHorizon'] ?? null, p.ground[0] / 255, p.ground[1] / 255, p.ground[2] / 255);
     gl.uniform3f(U['uEdgeInk'] ?? null, f.ink[0] / 255, f.ink[1] / 255, f.ink[2] / 255);
     gl.uniform3f(U['uLight'] ?? null, light[0], light[1], light[2]);

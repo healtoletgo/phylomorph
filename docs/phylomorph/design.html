@@ -254,6 +254,7 @@
 <p>The order of work follows from the model. First the edge rule, so the body really is ink. Then one set of bones for plants and the body. Then light reads every surface, so the body's shading and the leaf's light-through work on everything. After each step, the page's three columns are redrawn live and checked beside the originals, in every style, by day and by night.</p>
 
 <h2 id="lcheck"><span class="n">9</span>Language check</h2>
+<div class="card check">Words, new: ambient (a scene setting, 0 to 1, default 1): the light that falls on everything evenly, from no direction. A thing's look is its colour x (ambient + the light that reaches it); a light only adds light (Shawn, 2026-12-06; orin).</div>
 <div class="card check">Removed: lit (Shawn, 2026-12-06): light and matter interact by themselves; a contrast colour is not lit.</div>
 <div class="card check">Words, decided by Shawn: matter (what a thing is made of: its properties; the code's Material becomes Matter) and form (what organizes it: its skeleton, its movers and how its matter holds together). The forms are ink, plant and body. A form has a skeleton: its bones. Form is Aristotle's sense, never shape: the modelled shape is the surface, and is always called shape. To free the word, the still form (reduced motion, src/ink/frame.ts) becomes the still version, the old docs' "forms" of drops become "ways to give a surface", and lit's description says "models its shape". Ink narrows from everything to one form; src/ink keeps its name until a separate rename.
 Words, new for matter: contrast colour (a palette colour, chosen against the ground); sheen; relief. Thickness, back face and pattern come from the kernel review. To check: the palette's colour named "ink" now clashes with the ink form; proposed rename to "contrast".
@@ -391,7 +392,7 @@ Holes: the kinds x primitives table on the kernel review is the test. Every cell
 <p>A form divides within its bead budget. Each bead carries the same share of the original mass. The scene reads the target from the same frame, so drops follow a moving destination. The ensō is the same verbs on a schedule: each out-breath an arc of drops leaves the heart and settles along a circle. At the tenth it closes and warms, and on the next breath it gathers back into the chest.</p>
 
 <h2 id="light"><span class="n">R8</span>Light</h2>
-<p>Light has no edge, adds where lights meet, and falls on nearer ink: the side toward it lighter, the far side darker, and thin ink glowing through by its thickness and translucency. The scene places four lights:</p>
+<p>Light has no edge, adds where lights meet, and falls on nearer ink: the side toward it lighter, and thin ink glowing through by its thickness and translucency. A light only adds light; ambient is the light that falls on everything evenly, a scene setting (Shawn, 2026-12-06; orin). The scene places four lights:</p>
 <ul>
   <li><strong>the sun's,</strong> at the sun, behind the hills, which also makes the sky's glow;</li>
   <li><strong>the heart's,</strong> rising with each in-breath;</li>

@@ -1,6 +1,6 @@
 import { coloursOf, type Frame, type Point, type Scene, scene } from '../../ink/index.ts';
 
-type Options = NonNullable<Parameters<typeof scene>[1]> & { night?: boolean };
+type Options = NonNullable<Parameters<typeof scene>[1]> & { night?: boolean; ambient?: number };
 
 export const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -8,7 +8,11 @@ export function demo(id: string, build: (s: Scene) => void, options: Options = {
   const view = document.getElementById(id);
   if (!(view instanceof HTMLCanvasElement)) throw new Error(`Missing example ${id}`);
   const s = scene(view, { maxDpr: 2, ...options });
-  s.set({ night: options.night ?? true, still: reduced.matches });
+  s.set({
+    night: options.night ?? true,
+    still: reduced.matches,
+    ...(options.ambient === undefined ? {} : { ambient: options.ambient }),
+  });
   reduced.addEventListener('change', () => s.set({ still: reduced.matches }));
   build(s);
   return s;

@@ -185,7 +185,7 @@ async function open(): Promise<void> {
     return { pose: clip, at: clip.kind === 'pose' ? 0 : at };
   };
   const figure = (s: Scene, whole: boolean): void => {
-    s.set({ key: BODY_KEY });
+    s.set({ key: BODY_KEY, ambient: 0.55 });
     let cache:
       | {
           key: string;

@@ -57,16 +57,13 @@ export function toward(l: Light, x: number, y: number, depth: number): [number, 
   return [dx / n, dy / n, dz / n];
 }
 
-export const FACING = 0.32;
-export const EDGE = 0.34;
+export const FACING = 1;
 export const THROUGH = 0.85;
-export const AGAINST = 0.3;
 
 /**
- * Ink lit by one light. n: the ink's surface direction (from its field's slope; z toward the viewer); L: toward the light;
- * a: the light's strength here (its falloff times its strength); t: thickness. Returns how much the ink's own colour is
- * kept (1 unlit; above 1 on the lit side, below on the side away and at the edge) and how much of the light's colour
- * shows through it.
+ * Ink lit by one light, which only adds light. n: the ink's surface direction (z toward the viewer); L: toward the light;
+ * a: the light's strength here (its falloff times its strength); t: thickness. Returns the light it adds to the ambient
+ * (the ink shows its colour x (ambient + lit)) and how much of the light's colour shows through it.
  */
 export function inkLit(
   n: readonly [number, number, number],
@@ -75,13 +72,9 @@ export function inkLit(
   t: number,
 ) {
   const facing = n[0] * L[0] + n[1] * L[1] + n[2] * L[2];
-  const edge = 1 - EDGE * (1 - smooth(0, 0.35, t));
   const behind = smooth(0, 0.6, -L[2]);
   const thin = (1 - t) ** 2 * smooth(0, 0.12, t);
-  // measured against a face turned to the viewer, so flat ink keeps its own colour and only its slopes take or lose light;
-  // thick ink is darker against a light behind it, thin ink lets light through
-  const keep = (1 + FACING * a * (facing - L[2])) * edge * (1 - AGAINST * a * behind * t);
-  return { keep, through: clamp01(THROUGH * a * behind * thin) };
+  return { lit: FACING * a * Math.max(0, facing), through: clamp01(THROUGH * a * behind * thin) };
 }
 
 /** How steep ink's surface is drawn: its height is 1 − 1/√F (a dome over a drop), its slope scaled by this. */

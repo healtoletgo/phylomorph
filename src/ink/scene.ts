@@ -63,6 +63,8 @@ export interface Inputs {
   palette?: Palette;
   key?: KeyLight | null;
   night?: boolean;
+  /** the light that falls on everything evenly, from no direction, 0 to 1 (default 1: a thing shows its own colour) */
+  ambient?: number;
   still?: boolean;
   text?: number;
 }
@@ -159,7 +161,14 @@ export function scene(
   // the page's own canvas, always: every scene draws through the one context and is copied here (gl.ts)
   const cv = canvas;
   const clock = o.clock ?? (() => performance.now());
-  const inputs: Required<Inputs> = { palette: palettes.gilded, key: null, night: false, still: false, text: 1 };
+  const inputs: Required<Inputs> = {
+    palette: palettes.gilded,
+    key: null,
+    night: false,
+    ambient: 1,
+    still: false,
+    text: 1,
+  };
   const things: Live[] = [];
   const sat: Sat[] = [];
   const handles = new Map<Thing, Live>();
@@ -409,7 +418,7 @@ export function scene(
     const busy = ease(dt);
     const items = layout(f);
     const dpr = fixed?.dpr ?? pageDpr();
-    R.draw(items, f.w, f.h, dpr, coloursOf(f.palette, f.night), f.night, inputs.key);
+    R.draw(items, f.w, f.h, dpr, coloursOf(f.palette, f.night), f.night, inputs.key, inputs.ambient);
     return placeAll(f, dt) || busy;
   }
 

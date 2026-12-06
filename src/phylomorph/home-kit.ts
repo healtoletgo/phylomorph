@@ -106,7 +106,7 @@ const CAMERA = 8;
 /** A light's orb, placed by perspective from its 3-D place (x, y as fractions of the view; z in depth, the thing at 0): the
  * nearer the camera the farther out and the larger it is, off the view as it nears the camera plane, and not drawn
  * once it is behind it. Its light falls from wherever it is. */
-export function sunBehind(s: Scene, at: (f: Frame) => number[], radius = 0.07, reach = 0.6): void {
+export function sunBehind(s: Scene, at: (f: Frame) => number[], radius = 0.07, reach = 1.6): void {
   const z = (f: Frame): number => at(f)[2] ?? -1;
   const k = (f: Frame): number => (z(f) < CAMERA * 0.9 ? CAMERA / (CAMERA - z(f)) : 0);
   const seen = (f: Frame): [number, number] => {
@@ -142,6 +142,6 @@ export function demo(id: string, build: (s: Scene) => void, options?: Parameters
       build(s);
       sunBehind(s, crossing());
     },
-    options,
+    { ambient: 0.55, ...options },
   );
 }
