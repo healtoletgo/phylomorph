@@ -59,6 +59,9 @@ export interface Material {
   pattern?: Pattern;
   /** the colour light takes as it passes through it (a leaf's yellow-green); its own colour when left out */
   tint?: Rgb;
+  /** what shows where a stroke has turned over (default: the front): a partial material over the front's. Its colour is
+   * drawn, and its light comes through BACK_THROUGH times as much. */
+  backFace?: Material;
 }
 
 /**
@@ -162,8 +165,10 @@ export const dropColour = (surface: Rgb, c: Colours, warmth: number, grey: numbe
 /** Ink's own translucency: light comes through where it is thin, not through its body. A material asks for it by name;
  * a material that says nothing is opaque (translucency 0). */
 export const INK_TRANSLUCENCY = 0.35;
+/** The plant study's back face lets this much more light through than the front. */
+export const BACK_THROUGH = 1.15;
 
-export type Drawn = Required<Omit<Material, 'colour' | 'tint'>> & {
+export type Drawn = Required<Omit<Material, 'colour' | 'tint' | 'backFace'>> & {
   /** the colour light takes passing through, or none: then the light takes the ink's own hue */
   tint: Rgb | null;
 };
@@ -188,7 +193,8 @@ export const saysDrawn = (m: Material): boolean =>
   m.sheen !== undefined ||
   m.relief !== undefined ||
   m.pattern !== undefined ||
-  m.tint !== undefined;
+  m.tint !== undefined ||
+  m.backFace !== undefined;
 
 /** The ordinary styles, each a sentence over the drawing axes, spread into a material: { colour, ...styles.glow }. */
 export const styles = {

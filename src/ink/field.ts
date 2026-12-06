@@ -12,7 +12,7 @@ export const CUT = 8;
 /** Kept off zero at a drop's centre (px²): the field is finite everywhere. */
 export const SOFT2 = 0.25;
 /** The most one drop adds at a point (the shader stores the field in half floats). */
-export const PEAK = 64;
+export const PEAK = 1024;
 
 /** One drop's share of the field at (x, y). */
 export function shareAt(d: Pick<Drop, 'x' | 'y' | 'mass'>, x: number, y: number): number {

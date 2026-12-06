@@ -17,12 +17,22 @@ export interface Drop {
   grey: number;
   /** its own matter's colour, where it differs from its thing's (a drop keeps it wherever it goes; joined, by mass) */
   colour?: readonly [number, number, number];
+  /** it shows its thing's back face (a stroke turned over) */
+  back?: boolean;
 }
 export interface DropOptions {
   weight?: number;
   warmth?: number;
   grey?: number;
 }
+/** A stroke's options: how its path turns (radians, 0 facing, a half turn showing its back) as s goes 0..1 along it. */
+export interface StrokeOptions extends DropOptions {
+  orientation?: (s: number) => number;
+}
+/** A stroke is never narrower than this fraction of its width, so it is never edge-on (the plant study's 0.12). */
+export const EDGE_ON = 0.12;
+/** How much a stroke turned by this much narrows: its |cos|, never below EDGE_ON. */
+export const narrowing = (turn: number): number => Math.max(EDGE_ON, Math.abs(Math.cos(turn)));
 
 export const drop = (x: number, y: number, mass: number, o: DropOptions = {}): Drop => ({
   x,
@@ -114,21 +124,26 @@ export interface Sides {
  * together, so it can divide; the renderer draws such a close run as its strip (field.ts), the same field, and the width it
  * draws is the profile's.
  */
-export function stroke(path: readonly Point[], profile: Profile | Sides, o: DropOptions = {}): Drop[] {
+export function stroke(path: readonly Point[], profile: Profile | Sides, o: StrokeOptions = {}): Drop[] {
+  const turn = o.orientation;
+  const narrow = (u: number): number => (turn ? narrowing(turn(u)) : 1);
+  const back = turn ? (u: number): boolean => Math.cos(turn(u)) < 0 : undefined;
   if (typeof profile === 'function')
     return lay(
       path,
-      (s) => radiusFor(profile(s)),
+      (u) => radiusFor(profile(u) * narrow(u)),
       () => 0,
       o,
+      back,
     );
-  const left = (s: number): number => Math.max(0, profile.left(s));
-  const right = (s: number): number => Math.max(0, profile.right(s));
+  const left = (u: number): number => Math.max(0, profile.left(u)) * narrow(u);
+  const right = (u: number): number => Math.max(0, profile.right(u)) * narrow(u);
   return lay(
     path,
-    (s) => radiusFor((left(s) + right(s)) / 2),
-    (s) => (left(s) - right(s)) / 2,
+    (u) => radiusFor((left(u) + right(u)) / 2),
+    (u) => (left(u) - right(u)) / 2,
     o,
+    back,
   );
 }
 
@@ -150,7 +165,13 @@ export const STROKE_SPACING = 0.35;
  * Drops along a path, each of the radius given there, its centre moved by shift (toward the path's left) from the path.
  * The shift follows each straight piece of the path, so at a sharp corner of a two-sided stroke its edge steps.
  */
-function lay(path: readonly Point[], radius: Profile, shift: Profile, o: DropOptions): Drop[] {
+function lay(
+  path: readonly Point[],
+  radius: Profile,
+  shift: Profile,
+  o: DropOptions,
+  back?: (s: number) => boolean,
+): Drop[] {
   const total = lengthOf(path);
   const out: Drop[] = [];
   if (total <= 0) return out;
@@ -183,7 +204,9 @@ function lay(path: readonly Point[], radius: Profile, shift: Profile, o: DropOpt
     // radius everywhere and has no step where it begins (a tapering blade passes through it).
     const fine = Math.min(FINE, total / 2) * Math.min(1, Math.max(0, (1 - r) / 0.9));
     const step = Math.max(STROKE_SPACING * r, fine, total / 4000);
-    out.push(drop(p[0] + left[0] * k, p[1] + left[1] * k, r * r * (step / (STROKE_SPACING * r)), o));
+    const d = drop(p[0] + left[0] * k, p[1] + left[1] * k, r * r * (step / (STROKE_SPACING * r)), o);
+    if (back?.(s)) d.back = true;
+    out.push(d);
     at += step;
   }
   return out;

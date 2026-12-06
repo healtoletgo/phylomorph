@@ -6,12 +6,13 @@ import {
   type Frame,
   fromRadius,
   hex,
+  INK_TRANSLUCENCY,
   type Material,
   type Scene,
   stroke,
 } from '../ink/index.ts';
 import { leafInk } from './home-forms.ts';
-import { breathe, breathing, demo, gold, green, parting, rainbow } from './home-kit.ts';
+import { breathe, breathing, circling, demo, gold, green, parting, rainbow } from './home-kit.ts';
 import './home-hand.ts';
 import { point, size } from './studies/study.ts';
 
@@ -87,3 +88,11 @@ swatch('m-relief', (_f, b) => ({ relief: b }));
 swatch('m-pattern', (_f, b) => ({
   pattern: [{ source: 'rest', curve: 'band', at: 0.1, width: 0.032, period: 0.2, axis: 'colour', amount: 0.8 * b }],
 }));
+// thickness: ink's own translucency, so only its thin rim lets the orbiting light through
+demo('m-thickness', (s) => {
+  s.add({
+    material: (f) => ({ colour: rainbow(f), tint: rainbow(f, 0.5), translucency: INK_TRANSLUCENCY }),
+    drops: (f) => [breathe(drop(f.w / 2, f.h / 2, (size(f) * 0.36) ** 2, {}), f)],
+  });
+  circling(s);
+});

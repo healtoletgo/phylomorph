@@ -340,7 +340,13 @@ export function scene(
           x: d.x,
           y: d.y,
           mass: d.mass,
-          rgb: d.colour ? dropColour(d.colour as [number, number, number], pal, cw, cg) : rgb,
+          rgb:
+            d.back && mat.backFace?.colour
+              ? dropColour(mat.backFace.colour, pal, cw, cg)
+              : d.colour
+                ? dropColour(d.colour as [number, number, number], pal, cw, cg)
+                : rgb,
+          back: d.back ?? false,
           weight: d.weight,
           warmth: d.warmth,
           grey: d.grey,

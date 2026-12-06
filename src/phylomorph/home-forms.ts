@@ -7,14 +7,15 @@ import {
   hex,
   type Material,
   massOf,
+  narrowing,
   type Point,
   type Rgb,
   type Scene,
   stroke,
   TAU,
 } from '../ink/index.ts';
-import { beadSpots, breathing, cycle, demo, gold, paler, parting, rainbow } from './home-kit.ts';
-import { at as along, leaf, mixC, type Part, type Pt, spine, twig } from './plants.ts';
+import { beadSpots, breathing, circling, cycle, demo, gold, paler, parting, rainbow } from './home-kit.ts';
+import { at as along, C, leaf, mixC, type Part, type Pt, spine, twig } from './plants.ts';
 import { size } from './studies/study.ts';
 
 const swing = (f: Frame, k = 1): number => (f.still ? 0 : (2 * breathing(f) - 1) * k);
@@ -42,7 +43,7 @@ function once(make: Make): Make {
 }
 
 /** each part of the plant study's leaf is a thing of its own material: tissue, midrib, veins */
-function layers(s: Scene, parts: Make, look: Look, slots = 16, shape?: Shaper): void {
+function layers(s: Scene, parts: Make, look: Look, slots = 16, shape?: Shaper, turn?: (f: Frame) => number): void {
   const get = once(parts);
   for (let i = 0; i < slots; i++)
     s.add({
@@ -54,7 +55,7 @@ function layers(s: Scene, parts: Make, look: Look, slots = 16, shape?: Shaper): 
       drops: (f) => {
         const pt = get(f)[i];
         if (!pt || !look(pt, f)) return [];
-        const d = stroke(pt.path, { left: pt.right, right: pt.left });
+        const d = stroke(pt.path, { left: pt.right, right: pt.left }, turn ? { orientation: () => turn(f) } : {});
         return shape ? shape(d, pt, f, get(f)) : d;
       },
     });
@@ -276,4 +277,44 @@ demo('f-plant', (s) => {
       pt.kind === 'tissue' ? { colour: pt.colour, merge: 0, translucency: pt.through, tint: tintOf(pt) } : veinOf(pt),
     48,
   );
+});
+
+// Back face: the leaf turns over about its midrib with the breath: front, narrowing to 0.12 of its width, its paler
+// underside, and back. Every part of it turns: tissue and veins alike.
+const turning = (f: Frame): number => Math.PI * Math.min(1, Math.max(0, (breathing(f) - 0.15) / 0.7));
+const about = (drops: Drop[], f: Frame, parts: Part[]): Drop[] => {
+  const mid = parts.find((q) => q.kind === 'midrib')?.path ?? [];
+  const k = narrowing(turning(f));
+  return drops.map((d) => {
+    let best = 0;
+    let far = Number.POSITIVE_INFINITY;
+    mid.forEach((m, i) => {
+      const r = (m[0] - d.x) ** 2 + (m[1] - d.y) ** 2;
+      if (r < far) {
+        far = r;
+        best = i;
+      }
+    });
+    const a = mid[Math.max(0, best - 1)];
+    const b = mid[Math.min(mid.length - 1, best + 1)];
+    const q = mid[best];
+    if (!a || !b || !q) return d;
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+    const run = (d.x - q[0]) * (u[0] as number) + (d.y - q[1]) * (u[1] as number);
+    const x = d.x - q[0] - run * (u[0] as number);
+    const y = d.y - q[1] - run * (u[1] as number);
+    return { ...d, x: d.x - x * (1 - k), y: d.y - y * (1 - k) };
+  });
+};
+demo('m-backface', (s) => {
+  layers(
+    s,
+    (f) => leaf(f.w * 0.5, f.h * 0.92, -Math.PI / 2, { len: size(f) * 0.84, shape: 'oval', droop: 0.1 }),
+    (pt) => (pt.kind === 'tissue' ? tissueOf(pt, { backFace: { colour: C.under } }) : veinOf(pt)),
+    16,
+    (drops, _pt, f, parts) => about(drops, f, parts),
+    turning,
+  );
+  circling(s);
 });

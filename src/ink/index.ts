@@ -8,11 +8,13 @@ export {
   fromRadius,
   given,
   lengthOf,
+  narrowing,
   type Point,
   type Profile,
   pointAlong,
   radiusOf,
   type Sides,
+  type StrokeOptions,
   spaced,
   stroke,
   totalMass,
@@ -21,6 +23,7 @@ export { coverage, fieldAt, thickness } from './field.ts';
 export type { Frame } from './frame.ts';
 export { onInk, onTriangles } from './hit.ts';
 export {
+  BACK_THROUGH,
   type Colours,
   coloursOf,
   dropColour,

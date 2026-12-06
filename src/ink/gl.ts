@@ -29,7 +29,7 @@ import {
   shadowShift,
   THROUGH,
 } from './light.ts';
-import { type Colours, type Drawn, INK_TRANSLUCENCY, type Rgb, termsOf } from './material.ts';
+import { BACK_THROUGH, type Colours, type Drawn, INK_TRANSLUCENCY, type Rgb, termsOf } from './material.ts';
 
 /** A drop on the page: its place and radius in CSS px, its colour (its thing's material, warmed and greyed), weight, warmth. */
 export interface PageDrop {
@@ -45,6 +45,8 @@ export interface PageDrop {
   /** its thing's interaction, eased: how much it brightens, and its halo in its own hue (0..1) */
   bright: number;
   halo: number;
+  /** it shows its thing's back face */
+  back?: boolean;
 }
 /** One field to ink: its drops, its depth, and its depth cues. */
 export interface Field {
@@ -120,7 +122,7 @@ void main(){
   if(v<=0.) discard;
   o0=vec4(v, v*vCol.rgb); o1=vec4(v*vCol.a, v*vWarm, v*vAns.x, v*vAns.y);
   // where on its stroke: along it (a lone drop: its start), and the share of the way out to its edge
-  o2=v*vec4(0., vHw>0. ? min(1.,length(d)/vHw) : 0., 1., 0.); o3=vec4(0.);
+  o2=v*vec4(0., vHw>0. ? min(1.,length(d)/vHw) : 0., 1., vDrop.w); o3=vec4(0.);
 }`;
 // the mesh path (field.ts, strips): a piece of a strip is one rectangle round it, as wide as its field reaches, and every
 // pixel of it writes the piece's field there, exact (the drops' kernel integrated along the piece), never interpolated
@@ -130,18 +132,18 @@ layout(location=0) in vec2 aCorner; layout(location=1) in vec4 aAB; layout(locat
 layout(location=3) in vec4 aCa; layout(location=4) in vec4 aCb; layout(location=5) in vec4 aWa; layout(location=6) in vec4 aWb;
 layout(location=7) in vec4 aCut; layout(location=8) in vec4 aAl;
 uniform vec2 uRes;
-out vec2 vP; flat out vec4 vAB; flat out vec4 vM; flat out vec4 vCa; flat out vec4 vCb; flat out vec4 vWa; flat out vec4 vWb; flat out vec4 vCut; flat out vec2 vAl;
+out vec2 vP; flat out vec4 vAB; flat out vec4 vM; flat out vec4 vCa; flat out vec4 vCb; flat out vec4 vWa; flat out vec4 vWb; flat out vec4 vCut; flat out vec4 vAl;
 void main(){
   vec2 a=aAB.xy, d=aAB.zw-a; float L=max(length(d),1e-4); vec2 u=d/L, n=vec2(-u.y,u.x);
   float R=max(${CUT.toFixed(1)}*sqrt(max(aM.x/aM.z, aM.y/aM.w)), max(aWa.w, abs(aWb.w))+${HARD_OUT.toFixed(1)}+1.);
   vec2 p=a+u*mix(-R, L+R, .5*aCorner.x+.5)+n*aCorner.y*R;
-  vP=p; vAB=aAB; vM=aM; vCa=aCa; vCb=aCb; vWa=aWa; vWb=aWb; vCut=aCut; vAl=aAl.xy;
+  vP=p; vAB=aAB; vM=aM; vCa=aCa; vCb=aCb; vWa=aWa; vWb=aWb; vCut=aCut; vAl=aAl;
   gl_Position=vec4(p.x/uRes.x*2.-1., 1.-p.y/uRes.y*2., 0., 1.);
 }`;
 const FS_PIECE = `#version 300 es
 precision highp float;
 in vec2 vP; flat in vec4 vAB; flat in vec4 vM; flat in vec4 vCa; flat in vec4 vCb; flat in vec4 vWa; flat in vec4 vWb;
-flat in vec4 vCut; flat in vec2 vAl;
+flat in vec4 vCut; flat in vec4 vAl;
 uniform float uMerge;
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2; layout(location=3) out vec4 o3;
 ${HARD}
@@ -172,7 +174,7 @@ void main(){
   o0=vec4(v, v*col.rgb); o1=vec4(v*col.a, v*w.x, v*w.y, v*w.z);
   // where on its stroke: along it, and the share of the way from its path out to its edge
   float hwE=mix(vWa.w, abs(vWb.w), s), cE=(vWb.w<0. && t>L) ? length(q-u*L) : abs(c);
-  o2=v*vec4(mix(vAl.x, vAl.y, s), hwE>0. ? min(1.,cE/hwE) : 0., 1., 0.); o3=vec4(0.);
+  o2=v*vec4(mix(vAl.x, vAl.y, s), hwE>0. ? min(1.,cE/hwE) : 0., 1., mix(vAl.z, vAl.w, s)); o3=vec4(0.);
 }`;
 // the mesh: each triangle on the page, the nearest surface kept (a depth test), writing the field full (2: past its
 // edge's range) with its colour and its own normal; blending off, so a surface seen through another is not summed
@@ -419,7 +421,7 @@ void main(){
   // tissue (a hard-edged material: a leaf, a blade, a petal), lit as the vegetation study lit it: where on its stroke this
   // is (along it, and the share of the way out to its edge), the light behind it as tissue feels it, and the glow of
   // that light through it
-  vec4 g2=texture(uF2,clamp(uv,.5*uTexel,uSpan-.5*uTexel)); float sAl=g2.x/max(g2.z,1e-4), eAc=clamp(g2.y/max(g2.z,1e-4),0.,1.);
+  vec4 g2=texture(uF2,clamp(uv,.5*uTexel,uSpan-.5*uTexel)); float sAl=g2.x/max(g2.z,1e-4), back=g2.w/max(g2.z,1e-4), eAc=clamp(g2.y/max(g2.z,1e-4),0.,1.);
   // pattern: each term reads a place (or the number), shapes it with a curve, and lays it on its axis. On the colour it
   // tints; on the normal it bends it (bumps for light to read, never the edge), by the curve's slope over about a pixel.
   for(int k=0;k<4;k++){ if(k>=uPN) break;
@@ -447,7 +449,7 @@ void main(){
     lit+=${FACING.toFixed(2)}*a*max(0.,dot(n,Lv));
     if(uMat.x>0.) spec+=a*pow(max(dot(n,normalize(Lv+vec3(0.,0.,1.))),0.), mix(8.,90.,uMat.x));
     float th=${THROUGH.toFixed(2)}*a*behind*(1.-t)*(1.-t)*smoothstep(0.,.12,t)*min(1.,uDrawn.y/${INK_TRANSLUCENCY.toFixed(2)});
-    th+=.95*a*behind*body*mix(1.,.6,t*(1.-body))*smoothstep(0.,.06,t); through+=th; thr+=th*uLight*(uTint.w>.5 ? uTint.rgb : tint(col));
+    th+=.95*a*behind*body*mix(1.,.6,t*(1.-body))*smoothstep(0.,.06,t); th*=1.+${(BACK_THROUGH - 1).toFixed(2)}*back; through+=th; thr+=th*uLight*(uTint.w>.5 ? uTint.rgb : tint(col));
   }
   keep=uAmb+lit; // the thing's look: its colour x (ambient + the light that reaches it)
   keep=mix(1.,keep,uDrawn.w); // a contrast colour (uncoloured ink) is never lit: one tone
@@ -1157,8 +1159,8 @@ function drawGl(
               ...(cuts ? cuts.subarray((o / PL) * 4, (o / PL) * 4 + 4) : [0, 0, 0, 0]),
               pc.sa,
               pc.sb,
-              0,
-              0,
+              a.back ? 1 : 0,
+              c.back ? 1 : 0,
             ],
             o,
           );
@@ -1181,7 +1183,7 @@ function drawGl(
             d.x,
             d.y,
             d.mass,
-            0,
+            d.back ? 1 : 0,
             d.rgb[0] / 255,
             d.rgb[1] / 255,
             d.rgb[2] / 255,
