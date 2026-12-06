@@ -777,6 +777,11 @@ s.add({
 
 /** the sun's height decides the sky (painted on the canvas behind the ink), the hills' and the sun's colours, and whether
     the ink is drawn for Night */
+/** the light everywhere, continuous with the sun's height: about 0.95 at full day, about 0.3 in deep night */
+const ambientAt = (h: number): number => {
+  const t = Math.min(1, Math.max(0, (h + 0.2) / 0.9));
+  return 0.3 + 0.65 * t * t * (3 - 2 * t);
+};
 const relight = (sky: HTMLCanvasElement): void => {
   const k = paintSky(sky, settings.sun, Math.min(2, devicePixelRatio || 1));
   settings.night = heightOf(settings.sun[1]) < NIGHT_BELOW;
@@ -795,7 +800,7 @@ const relight = (sky: HTMLCanvasElement): void => {
     palette: { ...base, day: { ...base.day, ground: haze }, night: { ...base.night, ground: haze } },
     night: settings.night,
     // the light on everything evenly: little reaches the side of the person we see, so against the sun they are a silhouette
-    ambient: settings.night ? 0.4 : 0.6,
+    ambient: ambientAt(heightOf(settings.sun[1])),
   });
   s.draw();
 };

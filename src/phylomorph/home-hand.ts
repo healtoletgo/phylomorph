@@ -2,7 +2,7 @@
 
 import { released, sampleMesh } from '../ink/divide.ts';
 import type { FieldMesh } from '../ink/gl.ts';
-import { type Drop, divide, type Frame, hex, type Material, type Scene } from '../ink/index.ts';
+import { type Drop, divide, type Frame, hex, type Material, occlusionOf, type Scene } from '../ink/index.ts';
 import { type Body, type Bones, fk, loadBones, poseOf, readBody, surfaceOf, type View } from './body.ts';
 import { leafInk } from './home-forms.ts';
 import { beadSpots, breathing, demo, parting, rainbow } from './home-kit.ts';
@@ -81,7 +81,18 @@ function surface(b: Body, f: Frame, curl = f.still ? 0.4 : 1 - breathing(f)): Ma
       const [x, y, z] = [tris[i] ?? 0, tris[i + 1] ?? 0, tris[i + 2] ?? 0];
       if (mask?.[x] && mask[y] && mask[z]) tri.push(x, y, z);
     }
-    return { ...s, tri: Uint16Array.from(tri) } as unknown as FieldMesh;
+    const mesh = { ...s, tri: Uint16Array.from(tri) } as unknown as FieldMesh;
+    // enclosure comes from the hand's own 3-D shape, worked out once (on the first pose seen: posing barely changes it)
+    let occlusion = occlusions.get(which);
+    if (!occlusion) {
+      // the normals point y up, the positions y down: flip the one that makes the normals point out of the shape
+      const nrm = Float32Array.from(s.nrm);
+      for (let i = 1; i < nrm.length; i += 3) nrm[i] = -(nrm[i] ?? 0);
+      occlusion = occlusionOf(s.pos, nrm, mesh.tri);
+      occlusions.set(which, occlusion);
+    }
+    mesh.occlusion = occlusion;
+    return mesh;
   };
   const skin = meshes('skin', b.triangles, skinMask);
   let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
@@ -127,6 +138,7 @@ const shown = (m: FieldMesh): FieldMesh => {
   return { ...m, pos };
 };
 
+const occlusions = new Map<unknown, Float32Array>();
 /** the hand, filling its cell as the leaf does; worked out once a frame for every cell of one size */
 function hand(f: Frame): Made | undefined {
   if (!body) return undefined;

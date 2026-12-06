@@ -58,6 +58,8 @@ export interface Mesh {
   release?: number;
   /** geometry in the same frame that hides this mesh where it lies in front */
   occludedBy?: Pick<Mesh, 'pos' | 'tri'>;
+  /** per vertex, how shut in it is: see occlusionOf */
+  occlusion?: Float32Array;
 }
 
 export interface Inputs {
@@ -284,6 +286,7 @@ export function scene(
           pos: onPage(m.pos),
           nrm: m.nrm,
           tri: m.tri,
+          ...(m.occlusion && { occlusion: m.occlusion }),
           ...(m.release === undefined ? {} : { release: m.release }),
           ...(m.occludedBy && { occludedBy: { pos: onPage(m.occludedBy.pos), tri: m.occludedBy.tri } }),
         };

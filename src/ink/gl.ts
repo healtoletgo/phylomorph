@@ -83,6 +83,8 @@ export interface FieldMesh {
   halo?: number;
   release?: number;
   occludedBy?: Pick<FieldMesh, 'pos' | 'tri'>;
+  /** per vertex, how shut in it is (0 open, up to 1 in a crease), worked out once from the mesh's shape */
+  occlusion?: Float32Array;
 }
 export type Item = { field: Field } | { light: Light };
 
@@ -186,17 +188,17 @@ void main(){
 // edge's range) with its colour and its own normal; blending off, so a surface seen through another is not summed
 const MESH_F = 2;
 const VS_MESH = `#version 300 es
-layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm;
+layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in float aOcclusion;
 uniform vec2 uRes; uniform vec2 uZ;
-out vec3 vN; out float vZ;
-void main(){ vN=aNrm; vZ=aPos.z-uZ.x;
+out vec3 vN; out float vZ, vO;
+void main(){ vN=aNrm; vO=aOcclusion; vZ=aPos.z-uZ.x;
   gl_Position=vec4(aPos.x/uRes.x*2.-1., 1.-aPos.y/uRes.y*2., 1.-2.*(aPos.z-uZ.x)/max(uZ.y-uZ.x,1e-3)*.98-.01, 1.); }`;
 const FS_MESH = `#version 300 es
 precision highp float;
-in vec3 vN; in float vZ; uniform vec3 uCol, uMore; // uMore: its warmth, brightness and halo, as a drop writes them
+in vec3 vN; in float vZ, vO; uniform vec3 uCol, uMore; // uMore: its warmth, brightness and halo, as a drop writes them
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2; layout(location=3) out vec4 o3;
 void main(){ float v=${MESH_F}.; vec3 n=normalize(vN); if(n.z<0.) n=normalize(vec3(n.xy,.02));
-  o0=vec4(v, v*uCol); o1=vec4(v, v*uMore); o2=vec4(0., 0., v, 0.); o3=v*vec4(n.xy, vZ, 1.); }`;
+  o0=vec4(v, v*uCol); o1=vec4(v, v*uMore); o2=vec4(v*vO, 0., v, 0.); o3=v*vec4(n.xy, vZ, 1.); }`;
 const VS_FULL = `#version 300 es
 out vec2 vUv;
 void main(){ vec2 p=vec2((gl_VertexID<<1)&2, gl_VertexID&2); vUv=p; gl_Position=vec4(p*2.-1., 0., 1.); }`;
@@ -413,7 +415,7 @@ void main(){
       o=ray*uSurface.y*.4; gn=surfaceAt(uv+o*px); dz=gn.x-z-dot(sl,o);
       ao+=gn.y*smoothstep(.0045*uSurface.z,.015*uSurface.z,dz)*(1.-smoothstep(.04*uSurface.z,.08*uSurface.z,dz));
     }
-    sh=clamp(sh/4.,0.,1.); ao=clamp(ao/4.,0.,1.);
+    sh=clamp(sh/4.,0.,1.); ao=clamp((ao-.5)/3.5,0.,1.); // enclosure takes several directions: a thin ridge beside a point blocks only one or two
     // A surface above a ray toward the light shades this point. Three rays give the shadow a soft edge.
     float along=length(uKey.xy);
     if(along>1e-3){
@@ -447,7 +449,7 @@ void main(){
     }
   }
   float tissue=smoothstep(${INK_TRANSLUCENCY.toFixed(2)},1.,uDrawn.y); // matter that light passes through its body, not only where thin: a leaf, a petal
-  float zT=clamp(uDepth,0.,1.), thT=uDrawn.y*.85*(.45+.55*zT)*mix(.74,1.14,eAc)*mix(.88,1.06,sAl);
+  float zT=clamp(uDepth,0.,1.), thT=uDrawn.y*.85*(.45+.55*zT)*mix(.74,1.14,eAc)*mix(.88,1.06,g3.w>0. ? 0. : sAl);
   float blT=0., blrT=0., glTint=0., glWhite=0.;
   for(int i=0;i<${LIGHTS};i++){ if(i>=uN) break;
     vec4 L=uL[i]; vec2 s=uLs[i]; vec3 d=vec3(L.xy-p, (L.z-uDepth)*${DEPTH_PX.toFixed(1)}); float a=s.x*fall(length(d.xy)/L.w);
@@ -465,13 +467,14 @@ void main(){
     float th=${THROUGH.toFixed(2)}*a*behind*(1.-t)*(1.-t)*smoothstep(0.,.12,t)*min(1.,uDrawn.y/${INK_TRANSLUCENCY.toFixed(2)});
     th+=.95*a*behind*body*mix(1.,.6,t*(1.-body))*smoothstep(0.,.06,t); th*=1.+${(BACK_THROUGH - 1).toFixed(2)}*back; through+=th; thr+=th*uLight*(uTint.w>.5 ? uTint.rgb : tint(col));
   }
-  keep=uAmb*(aoOn ? 1.-.5*ao : 1.)+lit; // the thing's look: its colour x (ambient + the light that reaches it)
+  float rch=(aoOn && g3.w>0.) ? 1.-clamp(sAl,0.,1.) : 1.; // a mesh's own enclosure, worked out from its shape
+  keep=uAmb*rch*(aoOn ? (1.-.5*ao)*(1.-.14*(1.-clamp(n.z,0.,1.))) : 1.)+lit; // the thing's look: its colour x (ambient + the light that reaches it)
   keep=mix(1.,keep,uDrawn.w); // a contrast colour (uncoloured ink) is never lit: one tone
   vec3 c=col*keep+uLight*uMat.x*min(spec,1.)*uDrawn.w; through=clamp(through,0.,1.);
   if(key>0.){
     float lam=dot(vec3(n.x,-n.y,n.z),uKey.xyz);
     // the key adds its light on what faces it; what it cannot reach keeps the ambient; shadows are light that does not arrive
-    vec3 cm=mix(col, mix(col, vec3(1.), .22*smoothstep(.45,1.,lam)), mound)*(uAmb+.6*smoothstep(-.1,.9,lam)*(1.-clamp(.42*ksh+.12*sh,0.,.8)))*(1.-.3*ao);
+    vec3 cm=mix(col, mix(col, vec3(1.), .22*smoothstep(.45,1.,lam)), mound)*(uAmb*rch+.6*smoothstep(-.1,.9,lam)*(1.-clamp(.42*ksh+.12*sh,0.,.8)))*(1.-.3*ao);
     if(uLine.y<.5) cm=mix(cm, uHorizon, .25);
     c=mix(c, cm*mix(1.,keep/max(uAmb,.05),.35), key);
     // sheen: the light's mirror image, where the normal halves the way to the light and the viewer; the light's own colour
@@ -890,9 +893,11 @@ function setUp(gl: WebGL2RenderingContext): Gl {
   const mbuf = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, mbuf);
   gl.enableVertexAttribArray(0);
-  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0);
   gl.enableVertexAttribArray(1);
-  gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+  gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 28, 12);
+  gl.enableVertexAttribArray(2);
+  gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 28, 24);
   const mtri = gl.createBuffer();
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mtri);
   gl.bindVertexArray(null);
@@ -1401,15 +1406,16 @@ function drawMesh(G: Gl, m: FieldMesh, w: number, h: number): void {
       z1 = Math.max(z1, z);
     }
   }
-  const draw = (pos: Float32Array, tri: FieldMesh['tri'], nrm?: Float32Array): void => {
-    const v = new Float32Array(pos.length * 2);
-    for (let i = 0; i < pos.length; i += 3) {
-      v[i * 2] = pos[i] ?? 0;
-      v[i * 2 + 1] = pos[i + 1] ?? 0;
-      v[i * 2 + 2] = pos[i + 2] ?? 0;
-      v[i * 2 + 3] = nrm?.[i] ?? 0;
-      v[i * 2 + 4] = nrm?.[i + 1] ?? 0;
-      v[i * 2 + 5] = nrm?.[i + 2] ?? 1;
+  const draw = (pos: Float32Array, tri: FieldMesh['tri'], nrm?: Float32Array, occlusion?: Float32Array): void => {
+    const v = new Float32Array((pos.length / 3) * 7);
+    for (let i = 0, j = 0; i < pos.length; i += 3, j += 7) {
+      v[j] = pos[i] ?? 0;
+      v[j + 1] = pos[i + 1] ?? 0;
+      v[j + 2] = pos[i + 2] ?? 0;
+      v[j + 3] = nrm?.[i] ?? 0;
+      v[j + 4] = nrm?.[i + 1] ?? 0;
+      v[j + 5] = nrm?.[i + 2] ?? 1;
+      v[j + 6] = occlusion?.[i / 3] ?? 0;
     }
     gl.bufferData(gl.ARRAY_BUFFER, v, gl.STREAM_DRAW);
     if (G.mtriOf !== tri) {
@@ -1435,7 +1441,7 @@ function drawMesh(G: Gl, m: FieldMesh, w: number, h: number): void {
     draw(m.occludedBy.pos, m.occludedBy.tri);
     gl.colorMask(true, true, true, true);
   }
-  draw(m.pos, m.tri, m.nrm);
+  draw(m.pos, m.tri, m.nrm, m.occlusion);
   gl.disable(gl.DEPTH_TEST);
   gl.enable(gl.BLEND);
   gl.bindVertexArray(G.vao);

@@ -162,7 +162,7 @@ export interface Part {
   /** depth, 0 far .. 1 near */
   z: number;
   /** how its surface rounds across it, when not round: a leaf's tissue is folded */
-  section?: 'folded' | 'grooved';
+  section?: 'folded' | 'grooved' | 'round';
 }
 const pts = (P: readonly Pt[]): Point[] => P.map((p) => [p.x, p.y]);
 
@@ -208,7 +208,7 @@ function tissue(
       T: o.T,
       through: o.through,
       z: o.z,
-      section: 'grooved',
+      section: 'round' as const,
     });
   }
 }

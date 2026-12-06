@@ -93,7 +93,7 @@ interface Item {
   left: (s: number) => number;
   right: (s: number) => number;
   material: Record<string, unknown>;
-  section?: 'folded' | 'grooved';
+  section?: 'folded' | 'grooved' | 'round';
   glow?: { x: number; y: number; r: number };
 }
 /** ink finer than a pixel breaks up: the study drew its hairlines with .8 px of soft edge each side */
@@ -148,7 +148,7 @@ function itemsOf(parts: readonly Recorded[]): Item[] {
         out.push({
           key: `vein|${q(vc[0], 0.25)},${q(vc[1], 0.25)},${q(vc[2], 0.25)}`,
           path: v.path,
-          section: 'grooved' as const,
+          section: 'round' as const,
           left: seen(v.hw),
           right: seen(v.hw),
           material: { colour: vc, merge: 0, translucency: 0.05, opacity: 0.35 },

@@ -92,6 +92,35 @@ window.lifecycle = () => {
   if (button.tabIndex !== 2 || button.style.length) return button.outerHTML;
   return 'ok';
 };
+// one surface record: a drop, a stroke and a mesh disc of the same radius, drawn the same way (a glowing plain colour, one key
+// light): where their shapes agree, so do their records: the same edge, an opaque inside, and a halo of the same character
+window.record = (glow) => {
+  const view = document.createElement('canvas');
+  view.style.cssText = 'width:360px;height:120px';
+  document.body.appendChild(view);
+  const scene = Ink.scene(view, { live: false, maxDpr: 1 });
+  const R = 20, mat = { colour: [200, 120, 40], glow, merge: 0 };
+  const soft = { colour: [200, 120, 40], glow };
+  scene.add({ material: soft, drops: [Ink.drop(60, 60, R * R)] });
+  scene.add({ material: mat, drops: Ink.stroke([[179.5, 60], [180.5, 60]], () => R) });
+  const n = 32, pos = [180 + 120, 60, 0], nrm = [0, 0, 1], tri = [];
+  for (let k = 0; k < n; k++) { const a = (k / n) * 2 * Math.PI; pos.push(300 + R * Math.cos(a), 60 + R * Math.sin(a), 0); nrm.push(0, 0, 1); }
+  pos[0] = 300;
+  for (let k = 0; k < n; k++) tri.push(0, 1 + k, 1 + ((k + 1) % n));
+  scene.add({ material: soft, mesh: () => ({ pos: new Float32Array(pos), nrm: new Float32Array(nrm), tri: new Uint16Array(tri), rgb: [200, 120, 40] }) });
+  scene.set({ night: false, palette: Ink.palettes.gilded });
+  const { width, data } = Ink.pixels(scene, 0);
+  const out = [];
+  for (const cx of [60, 180, 300]) {
+    const a = (x) => data[(60 * width + Math.round(cx + x)) * 4 + 3];
+    let edge = 0;
+    for (let x = 0; x < 50; x += 0.5) if (a(x) >= 128) edge = x;
+    out.push({ edge, inside: a(0), halo: a(R + 5) });
+  }
+  scene.destroy();
+  view.remove();
+  return out;
+};
 window.surfaceBridge = () => {
   const view = document.createElement('canvas');
   view.style.cssText = 'width:200px;height:160px';
@@ -468,6 +497,22 @@ async function main(): Promise<number> {
       opaque(bridge.separated[2]);
     if (!bridged) failed.push('surface bridge');
     process.stdout.write(`${bridged ? 'ok  ' : 'FAIL'} a mesh edge joins and releases ink ${JSON.stringify(bridge)}\n`);
+    type Rec = { edge: number; inside: number; halo: number }[] | undefined;
+    const plain = (await send('Runtime.evaluate', { expression: 'record(0)', returnByValue: true })).result?.result
+      ?.value as Rec;
+    const glowing = (await send('Runtime.evaluate', { expression: 'record(1)', returnByValue: true })).result?.result
+      ?.value as Rec;
+    const rec = { plain, glowing };
+    const same =
+      !!plain &&
+      !!glowing &&
+      plain.every((r) => r.inside >= 250 && Math.abs(r.edge - 20) <= 2 && r.halo < 30) &&
+      glowing.every((r) => r.halo >= 0.4 * Math.max(...glowing.map((g) => g.halo))) &&
+      Math.abs((glowing[1]?.halo ?? 0) - (glowing[2]?.halo ?? 255)) <= 40;
+    if (!same) failed.push('record');
+    process.stdout.write(
+      `${same ? 'ok  ' : 'FAIL'} a drop, a stroke and a mesh of one shape write the same record ${JSON.stringify(rec)}\n`,
+    );
     // one context for many views: all draw, again after a lost context, and at a new size
     await send('Emulation.setDeviceMetricsOverride', { width: 1000, height: 800, deviceScaleFactor: 2, mobile: false });
     await send('Page.navigate', { url: pathToFileURL(join(dir, 'views.html')).href });
