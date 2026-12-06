@@ -46,6 +46,7 @@ export async function buildPhylomorph(): Promise<string[]> {
   const css = readFileSync(join(SRC, 'studies/studies.css'), 'utf8');
   const pages = [
     { key: 'scene', entry: 'main.ts', html: readFileSync(join(SRC, 'page.html'), 'utf8') },
+    { key: 'index', entry: 'home.ts', html: readFileSync(join(SRC, 'home.html'), 'utf8') },
     ...STUDIES.map(([key, label]) => ({
       key,
       entry: `studies/${key}.ts`,
