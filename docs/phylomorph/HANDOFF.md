@@ -4,7 +4,7 @@ December 5, 2026. Source is on `main` at `b2d7a45` in `healtoletgo/bell-and-sile
 `df94fa2f` in `healtoletgo/healtoletgo.github.io`. The five HTML files and the baked body matched the public bytes.
 
 - [Scene](https://healtoletgo.com/phylomorph/scene.html) · [Beads leaving the heart](https://healtoletgo.com/phylomorph/scene.html?dusk&t=6700) · [Beads returning](https://healtoletgo.com/phylomorph/scene.html?dusk&t=117000)
-- [Design](https://healtoletgo.com/phylomorph/) · [Technical review and rewrite proposal](https://healtoletgo.com/phylomorph/#release)
+- [Design](https://healtoletgo.com/phylomorph/) · [Technical review and rewrite proposal](https://phylomorph.healtoletgo.com/design.html#release)
 - [Ink and Light](https://healtoletgo.com/phylomorph/ink.html) · [Plant](https://healtoletgo.com/phylomorph/plant.html) · [Body](https://healtoletgo.com/phylomorph/body.html)
 
 ## What Shawn asked for
