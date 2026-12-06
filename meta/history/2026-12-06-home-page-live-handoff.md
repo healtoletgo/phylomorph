@@ -55,3 +55,25 @@ drawn live by the library, never mocked up, and moves. Source: `src/phylomorph/h
   midrib valley is still faint; the hand's beads are larger than the drop's (it holds more ink); bands in the near hills.
 - Known: faint bands in the scene's near ground at dusk; the night hill lines a little fainter; veins show as ridges in the
   loosened leaf (relief, accepted); a mesh's edge gives way all at once, not locally (design section 7).
+
+## Later the same day (rendering unification and the look)
+
+- **Design section 10:** form makes 3-D surfaces; matter renders them (camera, ink buffer, merge, light, every
+  property). Steps 1 (cleanups) and 2 (one surface record, kind branches 7 to 2) are done; step 3 (one edge) began with
+  occlusion no longer reading silhouettes as creases. Still to do: one distance-to-edge for halo and outline, one
+  compositing by depth, one set of bones.
+- **Light:** the home orbit is a distant sun (a directional key), drawn as pure glow, brightest at its centre. A glowing
+  thing's fill is its glow. One softer (wrapped) light law for all matter. A fully lit matte surface peaks at 0.85 of its
+  colour (EXPOSURE), leaving headroom for gloss; the sun's strength is 1 - ambient.
+- **Ambient:** a soft dome; continuous with the sun's height (0.3 to 0.95); meshes carry per-vertex occlusion and
+  thickness (src/ink/occlusion.ts).
+- **Translucency:** a standard model (Frostbite-style transmission, Beer-Lambert absorption by thickness) plus
+  screen-space subsurface scattering; a folded cross-section is a thin sheet. Open: backlit should be luminous (brighter
+  than front-lit), side bleed subtle; Shawn keeps finding it not realistic enough; a reference picture was asked for.
+- **Leaf:** the vegetation study's venation, a 48-point spine; veins are `raised` strokes that write only a relief layer
+  (distance to centreline, MIN blend) read by the blade as a lean and a tint; panels bulge between veins (BULGE 0.5).
+- **Home grid:** three scenes (drop, leaf, hand) under one row of toggles: Glowing, Translucent, Transparent, Glossy,
+  Divided, then Colour (off: white). Reviewed by orin. Blue sky behind every example. Fingers curl ~31 degrees with the breath.
+- **Open:** glow halo widths (fold into step 3's distance to edge; an attempt is in the scratchpad as glow-attempt.patch,
+  not durable); grooved strokes on the relief layer; a few tiny specks on the leaf; the mesh record slot shared with
+  cross-section.
