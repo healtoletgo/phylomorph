@@ -28,6 +28,7 @@ export {
   type Material,
   type Palette,
   palettes,
+  type Rgb,
   styles,
   surfaceOf,
 } from './material.ts';

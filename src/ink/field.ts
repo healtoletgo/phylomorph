@@ -130,6 +130,9 @@ export interface Piece {
   nb: number;
   i: number;
   j: number;
+  /** how far along its run (0 at the run's first drop, 1 at its last) its two ends lie, by length */
+  sa: number;
+  sb: number;
 }
 
 /**
@@ -234,8 +237,24 @@ export function strips<D extends StripDrop>(ds: readonly D[], hard = false): { p
       nb: 1 / L,
       i: e,
       j: e,
+      sa: along[e] ?? 0,
+      sb: along[e] ?? 0,
     });
   };
+  // each drop's share of its run's length, from the run's first drop
+  const along = new Float64Array(N);
+  for (let r = 0; r < N; ) {
+    let e = r;
+    while (e + 1 < N && gap[e]) e++;
+    let acc = 0;
+    for (let k = r; k < e; k++) {
+      along[k] = acc;
+      acc += gap[k] ?? 0;
+    }
+    along[e] = acc;
+    for (let k = r; k <= e; k++) along[k] = acc > 0 ? (along[k] ?? 0) / acc : 0;
+    r = e + 1;
+  }
   let i = 0;
   while (i < N) {
     let j = i;
@@ -254,7 +273,20 @@ export function strips<D extends StripDrop>(ds: readonly D[], hard = false): { p
       while (m > k + 1 && !fits(k, m)) m = k + ((m - k) >> 1);
       const a = at(k);
       const b = at(m);
-      pieces.push({ ax: a.x, ay: a.y, bx: b.x, by: b.y, ma: mpl(k), mb: mpl(m), na: npl(k), nb: npl(m), i: k, j: m });
+      pieces.push({
+        ax: a.x,
+        ay: a.y,
+        bx: b.x,
+        by: b.y,
+        ma: mpl(k),
+        mb: mpl(m),
+        na: npl(k),
+        nb: npl(m),
+        i: k,
+        j: m,
+        sa: along[k] ?? 0,
+        sb: along[m] ?? 0,
+      });
       k = m;
     }
     cap(j, j - 1);

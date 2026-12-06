@@ -174,3 +174,7 @@ footer {
     aspect-ratio: 4 / 3;
   }
 }
+/* the vegetation study's frame: its views were composed at 16:9 */
+#backlight {
+  aspect-ratio: 16 / 9;
+}

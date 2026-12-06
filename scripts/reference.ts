@@ -18,6 +18,8 @@ import { extname, join, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const STUDY_TAG = 'study-before-core-port';
+/** the core's own ink look as it was before light was rebuilt: its pages are originals too, so the rebuild cannot lose it */
+const INK_TAG = 'ink-look-before-light';
 const CHROME = [
   process.env['CHROME'],
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -35,6 +37,8 @@ interface Shot {
   el: string;
   /** which of the matching elements */
   index?: number;
+  /** at most this tall (px): a long page's first screens */
+  most?: number;
   /** how long to let it settle after loading (ms) */
   wait?: number;
   /** what to hide: readouts that are not the picture (a frame's time) */
@@ -102,6 +106,39 @@ const explorer = (): Shot[] => {
   return out;
 };
 
+// The core's own pages: the scene at three times of day and divided onto the plants at night, and the top of the ink
+// pages (their figures), as the tag drew them.
+const ink = (): Shot[] => {
+  const page = (name: string, url: string, el: string, most?: number): Shot => ({
+    name: `ink-${name}`,
+    url: `/ink-look/${url}`,
+    el,
+    wait: 3000,
+    ...(most ? { most } : {}),
+  });
+  return [
+    page('scene-day', 'phylomorph/scene.html?day&t=6700', 'html', 2400),
+    page('scene-dusk', 'phylomorph/scene.html?dusk&t=6700', 'html', 2400),
+    page('scene-night', 'phylomorph/scene.html?night&t=6700', 'html', 2400),
+    page('scene-onto', 'phylomorph/scene.html?night&t=5040&scope=person&onto=plants&drops=1', 'html', 2400),
+    page('studies', 'phylomorph/ink.html', 'html', 2600),
+    page('core', 'ink/core.html', 'html', 2600),
+    page('ten-breaths', 'explorers/ten-breaths.html', 'html', 2400),
+  ];
+};
+
+// The port: the same views, drawn by the pages on the ink core (docs/ as built), under the same names, so diff lines them
+// up. A view is listed here once it is ported.
+const ported = (): Shot[] => [
+  { name: 'ink-core', url: '/port/ink/core.html', el: 'html', wait: 3000, most: 2600 },
+  {
+    name: 'study-hero-day-ahead',
+    url: '/port/phylomorph/plant.html',
+    el: '#backlight',
+    wait: 2500,
+  },
+];
+
 // ---------------------------------------------------------------- serving the originals
 const TYPES: Record<string, string> = {
   '.html': 'text/html',
@@ -110,8 +147,13 @@ const TYPES: Record<string, string> = {
   '.bin': 'application/octet-stream',
   '.js': 'text/javascript',
 };
-function serve(studyDir: string): Promise<{ server: Server; port: number }> {
-  const roots: Record<string, string> = { study: studyDir, 'human-form': join(ROOT, 'docs/human-form') };
+function serve(studyDir: string, inkDir: string): Promise<{ server: Server; port: number }> {
+  const roots: Record<string, string> = {
+    study: studyDir,
+    'human-form': join(ROOT, 'docs/human-form'),
+    'ink-look': join(inkDir, 'docs'),
+    port: join(ROOT, 'docs'),
+  };
   const server = createServer((req, res) => {
     const path = decodeURIComponent((req.url ?? '/').split(/[?#]/)[0] ?? '/');
     const [, top = '', ...rest] = path.split('/');
@@ -136,6 +178,10 @@ function serve(studyDir: string): Promise<{ server: Server; port: number }> {
 // ---------------------------------------------------------------- one headless Chrome, driven over its debugging port
 interface Cdp {
   send(method: string, params?: object): Promise<{ result?: Record<string, unknown>; error?: { message: string } }>;
+  /** the next time Chrome sends this event */
+  once(method: string): Promise<void>;
+  /** every time Chrome sends this event */
+  on(method: string, f: (params: Record<string, unknown>) => void): void;
   close(): void;
 }
 async function chrome(): Promise<Cdp> {
@@ -173,11 +219,20 @@ async function chrome(): Promise<Cdp> {
   await new Promise((r) => ws.addEventListener('open', r));
   let id = 0;
   const pend = new Map<number, (v: never) => void>();
+  const waiting = new Map<string, (() => void)[]>();
+  const always = new Map<string, ((p: Record<string, unknown>) => void)[]>();
   ws.addEventListener('message', (m) => {
     const d = JSON.parse(String(m.data));
     if (d.id) pend.get(d.id)?.(d as never);
+    else if (d.method) {
+      for (const f of always.get(d.method) ?? []) f(d.params ?? {});
+      for (const f of waiting.get(d.method) ?? []) f();
+      waiting.delete(d.method);
+    }
   });
   return {
+    on: (method, f) => always.set(method, [...(always.get(method) ?? []), f]),
+    once: (method) => new Promise((r) => waiting.set(method, [...(waiting.get(method) ?? []), r])),
     send: (method, params = {}) =>
       new Promise((r) => {
         const i = ++id;
@@ -191,19 +246,27 @@ async function chrome(): Promise<Cdp> {
   };
 }
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
 /** Load a page afresh (a hash change alone would not reload it) and let it settle. */
 async function load(c: Cdp, port: number, s: Shot): Promise<void> {
   await c.send('Page.navigate', { url: 'about:blank' });
+  // virtual time: the page's clock runs only as far as the budget, the same on every load, so what still eases under
+  // reduced motion (a glow settling, a drop arriving) is at one moment
+  await c.send('Emulation.setVirtualTimePolicy', { policy: 'pause' });
   await c.send('Page.navigate', { url: `http://127.0.0.1:${port}${s.url}` });
-  await sleep(s.wait ?? 2000);
+  const done = c.once('Emulation.virtualTimeBudgetExpired');
+  await c.send('Emulation.setVirtualTimePolicy', {
+    policy: 'pauseIfNetworkFetchesPending',
+    budget: s.wait ?? 2000,
+  });
+  await done;
 }
 /** One shot of the page as loaded (or, on a page that applies its address live, after setting this shot's). */
 async function picture(c: Cdp, s: Shot): Promise<Buffer> {
   if (s.page) {
     await c.send('Runtime.evaluate', { expression: `location.hash = ${JSON.stringify(s.url.split('#')[1] ?? '')}` });
-    await sleep(900);
+    const ran = c.once('Emulation.virtualTimeBudgetExpired');
+    await c.send('Emulation.setVirtualTimePolicy', { policy: 'pauseIfNetworkFetchesPending', budget: 900 });
+    await ran;
   }
   const box = await c.send('Runtime.evaluate', {
     returnByValue: true,
@@ -212,13 +275,16 @@ async function picture(c: Cdp, s: Shot): Promise<Buffer> {
       if (${JSON.stringify(s.hide ?? '')}) { const st = document.createElement('style'); st.textContent = ${JSON.stringify(s.hide ?? '')} + '{visibility:hidden!important}'; document.head.append(st); }
       const e = document.querySelectorAll(${JSON.stringify(s.el)})[${s.index ?? 0}]; if (!e) return null;
       e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect();
-      return { x: r.left + scrollX, y: r.top + scrollY, width: r.width, height: r.height }; })()`,
+      return { x: r.left + scrollX, y: r.top + scrollY, width: r.width, height: Math.min(r.height, ${s.most ?? 1e9}) }; })()`,
   });
   type Box = { x: number; y: number; width: number; height: number };
   const found = box.result?.['result'] as { value: Box | null } | undefined;
   const clip = found ? found.value : null;
   if (!clip || clip.width < 4 || clip.height < 4) throw new Error(`${s.name}: no ${s.el} on ${s.url}`);
-  await sleep(600); // a frame after scrolling it into view (views draw only on screen)
+  // frames after scrolling it into view (views draw only on screen): virtual time runs on for a moment
+  const ran = c.once('Emulation.virtualTimeBudgetExpired');
+  await c.send('Emulation.setVirtualTimePolicy', { policy: 'pauseIfNetworkFetchesPending', budget: 600 });
+  await ran;
   const shot = await c.send('Page.captureScreenshot', {
     format: 'png',
     captureBeyondViewport: true,
@@ -228,28 +294,44 @@ async function picture(c: Cdp, s: Shot): Promise<Buffer> {
   return Buffer.from(String(shot.result?.['data']), 'base64');
 }
 
-async function shoot(dir: string, only: string): Promise<void> {
+async function shoot(dir: string, only: string, isPort = false): Promise<void> {
   const studyDir = mkdtempSync(join(tmpdir(), 'study-'));
   writeFileSync(
     join(studyDir, 'study.html'),
     execFileSync('git', ['show', `${STUDY_TAG}:docs/vegetation/study.html`], { cwd: ROOT, maxBuffer: 1 << 26 }),
   );
+  const inkDir = mkdtempSync(join(tmpdir(), 'ink-look-'));
+  execFileSync('sh', ['-c', `git archive ${INK_TAG} docs | tar -x -C "${inkDir}"`], { cwd: ROOT });
   mkdirSync(dir, { recursive: true });
-  const { server, port } = await serve(studyDir);
+  const { server, port } = await serve(studyDir, inkDir);
   const c = await chrome();
   const t0 = performance.now();
   const unsteady: string[] = [];
   try {
     await c.send('Page.enable');
+    // tall enough that every view is on screen at load (views draw only on screen, and time runs only while loading)
     await c.send('Emulation.setDeviceMetricsOverride', {
       width: 1280,
-      height: 900,
+      height: 7000,
       deviceScaleFactor: 1,
       mobile: false,
     });
     // reduced motion: the originals' own still mode (nothing flutters; the air is held at t), so a picture is one moment
     await c.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-    const shots = [...study(), ...explorer()].filter((s) => s.name.includes(only));
+    // what the pages say went wrong, said here
+    await c.send('Runtime.enable');
+    c.on('Runtime.consoleAPICalled', (p) => {
+      if (p['type'] !== 'error' && p['type'] !== 'warning') return;
+      const args = (p['args'] as { value?: unknown; description?: string }[] | undefined) ?? [];
+      process.stdout.write(
+        `page ${String(p['type'])}: ${args.map((x) => x.description ?? String(x.value)).join(' ')}\n`,
+      );
+    });
+    c.on('Runtime.exceptionThrown', (p) => {
+      const d = p['exceptionDetails'] as { exception?: { description?: string }; text?: string } | undefined;
+      process.stdout.write(`page error: ${d?.exception?.description ?? d?.text ?? '?'}\n`);
+    });
+    const shots = (isPort ? ported() : [...study(), ...explorer(), ...ink()]).filter((s) => s.name.includes(only));
     // each page is loaded twice, and each of its shots taken from both: a shot is a reference only if the two agree to
     // within a level (the GPU's rounding)
     const pages = new Map<string, Shot[]>();
@@ -261,6 +343,14 @@ async function shoot(dir: string, only: string): Promise<void> {
         await load(c, port, first);
         const row: Buffer[] = [];
         for (const s of group) row.push(await picture(c, s));
+        if (k === 0 && process.env['REF_EVAL']) {
+          const r = await c.send('Runtime.evaluate', {
+            expression: process.env['REF_EVAL'],
+            returnByValue: true,
+            awaitPromise: true,
+          });
+          process.stdout.write(`eval: ${JSON.stringify(r.result?.['result'] ?? r.result)}\n`);
+        }
         taken.push(row);
       }
       for (const [i, s] of group.entries()) {
@@ -365,8 +455,9 @@ const [cmd, ...args] = process.argv.slice(2);
 const flags = Object.fromEntries(args.filter((x) => x.startsWith('--')).map((x) => x.slice(2).split('=')));
 const pos = args.filter((x) => !x.startsWith('--'));
 if (cmd === 'shoot') await shoot(pos[0] ?? join(ROOT, 'refs/look/originals'), String(flags['only'] ?? ''));
+else if (cmd === 'port') await shoot(pos[0] ?? join(ROOT, 'refs/look/port'), String(flags['only'] ?? ''), true);
 else if (cmd === 'diff' && pos[0] && pos[1]) await diff(pos[0], pos[1], pos[2] ?? join(ROOT, 'refs/look/diff'));
 else {
-  process.stdout.write('node scripts/reference.ts shoot [dir] [--only=name] | diff a b [out]\n');
+  process.stdout.write('node scripts/reference.ts shoot|port [dir] [--only=name] | diff a b [out]\n');
   process.exitCode = 1;
 }

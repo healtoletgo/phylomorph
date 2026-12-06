@@ -10,12 +10,14 @@ import {
   noise,
   type Point,
   palettes,
+  type Rgb,
   type Scene,
   smooth,
   stroke,
   TAU,
 } from '../../ink/index.ts';
 import { airAt, blade, branch, flower, grass, land, plume, ridge } from '../nature.ts';
+import { at, mixC, type Part, type Pt, partNo, spine, leaf as studyLeaf, twig } from '../plants.ts';
 import { css, skyNow } from '../sky.ts';
 import { canvas, choice, demo, point, press, pulse, size, slider } from './study.ts';
 
@@ -31,7 +33,7 @@ const clamp = (n: number): number => Math.min(1, Math.max(0, n));
 const start = performance.now();
 let time = 0.39;
 let growth = 0.84;
-let sun = 0.57;
+let sun = 0.64;
 let back = true;
 let wind = 0.5;
 let airKind: 'gusts' | 'steady' | 'breath' = 'gusts';
@@ -193,44 +195,147 @@ controls(
   true,
 );
 
+// Light through a leaf: the vegetation study's view, its rules carried over (plants.ts) and drawn through the ink core.
+// The sun is ahead of you, behind the leaves; it is where the study put it, and the slider moves it across.
+const DAY = { top: hex('#4a84c4'), hor: hex('#d2e4ee'), sun: hex('#fff3d4'), amb: 0.6, lit: 1.08, ink: hex('#141c10') };
+const heroLeaf = (shape: string) => {
+  const parts = (w: number, h: number) => {
+    const M = Math.min(w, h);
+    const TW = spine(w * 1.02, M * 0.12, w * 0.3, 10, (s) => Math.PI - 0.3 + 0.35 * s * s);
+    const q1 = at(TW, 0.45);
+    const q2 = at(TW, 0.75);
+    const q3 = TW[TW.length - 1] as Pt;
+    return [
+      ...studyLeaf(q1.x, q1.y, Math.PI * 0.62, {
+        len: M * 0.33,
+        shape,
+        z: 0.78,
+        droop: 0.35,
+        pet: M * 0.03,
+        petW: 1.1,
+        n: partNo(4127, 'leaf:1'),
+      }),
+      ...studyLeaf(q2.x, q2.y, Math.PI * 0.42, {
+        len: M * 0.27,
+        shape,
+        z: 0.82,
+        droop: 0.3,
+        pet: M * 0.025,
+        petW: 1.1,
+        n: partNo(4127, 'leaf:2'),
+      }),
+      ...twig(TW, M, 0.9),
+      ...studyLeaf(q3.x, q3.y, Math.PI * 0.78, {
+        len: M * 0.46,
+        shape,
+        z: 0.96,
+        droop: 0.28,
+        pet: M * 0.035,
+        petW: 1.4,
+        n: partNo(4127, 'leaf:3'),
+      }),
+    ];
+  };
+  return parts;
+};
 const sunlight = demo(
   'backlight',
   (s) => {
-    const root = (f: Frame) => point(f, 0.58, 0.95);
-    s.add({
-      depth: -2,
-      material: { colour: hex('#f7c990'), lit: 0, glow: 0.7 },
-      drops: (f) => [drop(f.w * sun, f.h * 0.42, (size(f) * 0.13) ** 2, { warmth: 0.75 })],
+    const canvasEl = s.canvas;
+    canvasEl.style.background = `linear-gradient(rgb(${DAY.top.join(' ')}), rgb(${DAY.hor.join(' ')}) 80%)`;
+    const p = palettes.gilded;
+    s.set({
+      night: false,
+      palette: { ...p, day: { ...p.day, ground: DAY.hor, light: DAY.sun, ink: DAY.ink } },
     });
-    light(
-      s,
-      () => [sun, 0.42],
-      () => 0.95,
-      0.8,
-      () => (back ? -1.5 : 2.5),
-    );
+    // the sun: its disc, and its light, behind everything
     s.add({
-      material: { colour: hex('#426139'), translucency: 1 },
-      drops: (f) => {
-        const u = size(f);
-        const path = blade(root(f), u * 0.82, -u * 0.37, u * 0.18, 20);
-        const p = path[11] ?? root(f);
-        const q = path[16] ?? root(f);
-        return [
-          ...stroke(
-            path,
-            fromRadius((j) => u * (0.016 - j * 0.01)),
+      depth: -2.2,
+      material: { colour: DAY.sun, lit: 0, glow: 0.9 },
+      drops: (f) => [drop(f.w * sun, f.h * 0.34, (size(f) * 0.026 + 2) ** 2, { warmth: 0.8 })],
+    });
+    s.add({
+      at: () => ({ box: [sun, 0.34] }),
+      depth: () => (back ? -2 : 3),
+      light: (f) => ({ radius: 0.55 * Math.max(f.w, f.h), strength: 1 }),
+    });
+    // the study's horizon: two pale hills in haze, and the ground, with a far row of grass along it
+    const HILL = [hex('#a6bdb0'), hex('#86a37e')];
+    for (let i = 0; i < 2; i++)
+      s.add({
+        depth: -1.6 + i * 0.5,
+        material: { colour: HILL[i] as Rgb, lit: 0.3, opacity: 0.8 },
+        drops: (f) => land(ridge(4127, i + 7, f.w, f.h * (0.75 + i * 0.03), f.h * (0.05 - i * 0.02)), f.w, f.h),
+      });
+    s.add({
+      depth: 0,
+      material: { colour: hex('#4f6a3a'), lit: 0.4 },
+      drops: (f) => land(() => f.h * 0.8, f.w, f.h),
+    });
+    s.add({
+      depth: -0.7,
+      material: { colour: hex('#6f8a68'), lit: 0.2, opacity: 0.75, translucency: 0.6 },
+      drops: (f) =>
+        Array.from({ length: 11 }, (_, i) =>
+          grass(
+            4127,
+            `far:${i}`,
+            [f.w * (0.08 + i * 0.087 + 0.02 * Math.sin(i * 7)), f.h * 0.81],
+            size(f) * 0.09,
+            5,
+            noWind,
           ),
-          ...leaf(p, [p[0] - u * 0.47, p[1] - u * 0.18], u * 0.05),
-          ...leaf(q, [q[0] + u * 0.44, q[1] - u * 0.1], u * 0.047),
-        ];
-      },
+        ).flat(),
+    });
+    s.add({
+      depth: 0.6,
+      material: { colour: hex('#5b7a45'), lit: 0.3, translucency: 0.7 },
+      drops: (f) => [
+        ...grass(4127, 'near:l', [f.w * 0.17, f.h * 1.0], size(f) * 0.5, 9, noWind),
+        ...grass(4127, 'near:r', [f.w * 0.87, f.h * 1.0], size(f) * 0.5, 7, noWind),
+      ],
     });
     s.add({
       depth: 0.7,
-      material: { colour: straw, translucency: 1 },
-      drops: (f) => plume(plantNumber, 'light', point(f, 0.82, 1), size(f) * 0.69, noWind),
+      material: { colour: straw, translucency: 1, opacity: 0.85 },
+      drops: (f) => [
+        ...plume(4127, 'hero:1', [f.w * 0.88, f.h * 1.02], size(f) * 0.62, noWind),
+        ...plume(4127, 'hero:2', [f.w * 0.9, f.h * 1.02], size(f) * 0.55, noWind),
+      ],
     });
+    // the leaves, each part a thing of its own material: tissue lets light through, veins are drawn on it
+    const sky = [DAY.top[0] / 255, DAY.top[1] / 255, DAY.top[2] / 255];
+    const front = (c: readonly number[]): Rgb =>
+      [0, 1, 2].map((i) => Math.min(255, (c[i] ?? 0) * DAY.amb * (1 + ((sky[i] ?? 1) - 1) * 0.22))) as unknown as Rgb;
+    let kept: { k: string; v: Part[] } | null = null;
+    const partsAt = (f: Frame): Part[] => {
+      const k = `${f.w}x${f.h}|${leafKind}`;
+      if (!kept || kept.k !== k) kept = { k, v: heroLeaf(leafKind)(f.w, f.h) };
+      return kept.v;
+    };
+    for (let i = 0; i < 72; i++)
+      s.add({
+        depth: (f) => partsAt(f)[i]?.z ?? 0,
+        material: (f) => {
+          const pt = partsAt(f)[i];
+          if (!pt) return {};
+          const T: Rgb = [pt.T[0] * 255, pt.T[1] * 255, pt.T[2] * 255];
+          if (pt.kind === 'tissue')
+            return { colour: front(pt.colour), lit: 0, merge: 0, translucency: pt.through, tint: T };
+          // veins: darker than the glowing tissue against the sun behind (the study's ink at .45)
+          return {
+            colour: front(mixC(pt.colour, DAY.ink, 0.45)),
+            lit: 0,
+            merge: 0,
+            translucency: 0.05,
+            opacity: pt.kind === 'midrib' ? 0.45 : 0.3,
+          };
+        },
+        drops: (f) => {
+          const pt = partsAt(f)[i];
+          return pt ? stroke(pt.path, { left: pt.right, right: pt.left }) : [];
+        },
+      });
   },
   { live: false },
 );
