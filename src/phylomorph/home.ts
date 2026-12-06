@@ -82,3 +82,5 @@ demo('m-opacity', (s) => {
 swatch('m-translucency', (f, b) => ({ colour: rainbow(f), tint: rainbow(f, 0.5), translucency: b }), undefined, 0.26);
 swatch('m-glow', (_f, b) => ({ glow: b }), undefined, 0.17);
 swatch('m-outline', (_f, b) => ({ outline: b }));
+swatch('m-sheen', (_f, b) => ({ sheen: b }));
+swatch('m-relief', (_f, b) => ({ relief: b }));

@@ -49,6 +49,12 @@ export interface Material {
    * leaf's tissue does. Between, the two blend, so a plant can loosen into ink as it divides.
    */
   merge?: number;
+  /** how glossy it is, how much it mirrors the light: from matte (0, the default) to wet (1), a tight bright highlight in the
+   * light's colour (mercury, wet bark) */
+  sheen?: number;
+  /** small bumps that light reads but the outline does not show, a pattern on the normal (default 0); its grain comes
+   * from the thing's number, and it stays still */
+  relief?: number;
   /** the colour light takes as it passes through it (a leaf's yellow-green); its own colour when left out */
   tint?: Rgb;
 }
@@ -131,6 +137,8 @@ export const drawnOf = (m: Material): Drawn => ({
   translucency: m.translucency ?? 0,
   glow: m.glow ?? 0,
   merge: m.merge ?? 1,
+  sheen: m.sheen ?? 0,
+  relief: m.relief ?? 0,
   tint: m.tint ?? null,
 });
 /** Whether a material says anything about how it is drawn (a grown part may only carry a colour). */
@@ -140,6 +148,8 @@ export const saysDrawn = (m: Material): boolean =>
   m.translucency !== undefined ||
   m.glow !== undefined ||
   m.merge !== undefined ||
+  m.sheen !== undefined ||
+  m.relief !== undefined ||
   m.tint !== undefined;
 
 /** The ordinary styles, each a sentence over the drawing axes, spread into a material: { colour, ...styles.glow }. */

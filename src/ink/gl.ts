@@ -59,6 +59,8 @@ export interface Field {
   /** how it is drawn: its material's axes (docs/ink/core.html, section 13), and whether it has a colour of its own */
   drawn: Drawn;
   coloured: boolean;
+  /** its number, 0..1: the one random number of the thing, for its relief */
+  number: number;
   fade: number;
   soft: number;
   /** a surface given as triangles: its points on the page (x, y in CSS px, z nearer larger), their normals (x right,
@@ -273,7 +275,8 @@ precision highp float;
 in vec2 vUv;
 uniform sampler2D uF0, uF1, uF2, uF3; uniform vec2 uRes, uTexel, uSpan; uniform float uDepth, uFade, uSoft, uNight, uAmb;
 uniform vec3 uHorizon, uLight, uEdgeInk; uniform float uLightA;
-uniform vec4 uDrawn; uniform vec2 uLine; // opacity, translucency, glow, coloured (a contrast colour is never lit); outline, coloured
+uniform vec4 uDrawn; uniform vec3 uMat; // sheen, relief, the thing's number
+uniform vec2 uLine; // opacity, translucency, glow, coloured (a contrast colour is never lit); outline, coloured
 uniform int uN; uniform vec4 uL[${LIGHTS}]; uniform vec2 uLs[${LIGHTS}];
 uniform vec4 uShadow;
 uniform float uHard, uMesh;
@@ -285,6 +288,9 @@ out vec4 o;
 vec4 f0(vec2 q){ return texture(uF0, clamp(q, .5*uTexel, uSpan-.5*uTexel)); }
 float lum(vec3 c){ return dot(c, vec3(${LUMA.join(',')})); }
 vec3 tint(vec3 c){ return mix(c/max(max(c.r,max(c.g,c.b)),1e-3), vec3(1.), .25); }
+float vh(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(vh(i),vh(i+vec2(1.,0.)),f.x), mix(vh(i+vec2(0.,1.)),vh(i+vec2(1.,1.)),f.x), f.y); }
 float thick(float F){ return F<=1. ? 0. : (F-1.)/(F+1.); }
 float hgt(float F){ return F<=1. ? 0. : 1.-inversesqrt(F); }
 // Front depth in CSS pixels and whether there is a surface here. A triangle writes its own depth; the field has height.
@@ -392,7 +398,14 @@ void main(){
     }
   }
   if(meshed>0.) { n=normalize(mix(n, vec3(Nm.x,-Nm.y,Nm.z), meshed)); t=mix(t,1.,meshed); }
-  float keep=1., lit=0., through=0.; vec3 thr=vec3(0.);
+  // relief: small bumps only light reads. A pattern on the normal (never the edge), from the thing's number, still.
+  if(uMat.y>0.){
+    vec2 q=(uv/uSpan)*uRes*.16+uMat.z*37.;
+    float e=1.;
+    vec2 gr=vec2(vnoise(q+vec2(e,0.))-vnoise(q-vec2(e,0.)), vnoise(q+vec2(0.,e))-vnoise(q-vec2(0.,e)));
+    n=normalize(n+vec3(gr.x,-gr.y,0.)*uMat.y*1.1);
+  }
+  float keep=1., lit=0., through=0., spec=0.; vec3 thr=vec3(0.);
   // tissue (a hard-edged material: a leaf, a blade, a petal), lit as the vegetation study lit it: where on its stroke this
   // is (along it, and the share of the way out to its edge), the light behind it as tissue feels it, and the glow of
   // that light through it
@@ -411,18 +424,25 @@ void main(){
     // whole body too (a leaf, a petal), less where it is thick, and the body no longer darkens against the light
     float body=smoothstep(${INK_TRANSLUCENCY.toFixed(2)},1.,uDrawn.y);
     lit+=${FACING.toFixed(2)}*a*max(0.,dot(n,Lv));
+    if(uMat.x>0.) spec+=a*pow(max(dot(n,normalize(Lv+vec3(0.,0.,1.))),0.), mix(8.,90.,uMat.x));
     float th=${THROUGH.toFixed(2)}*a*behind*(1.-t)*(1.-t)*smoothstep(0.,.12,t)*min(1.,uDrawn.y/${INK_TRANSLUCENCY.toFixed(2)});
     th+=.95*a*behind*body*mix(1.,.6,t*(1.-body))*smoothstep(0.,.06,t); through+=th; thr+=th*uLight*(uTint.w>.5 ? uTint.rgb : tint(col));
   }
   keep=uAmb+lit; // the thing's look: its colour x (ambient + the light that reaches it)
   keep=mix(1.,keep,uDrawn.w); // a contrast colour (uncoloured ink) is never lit: one tone
-  vec3 c=col*keep; through=clamp(through,0.,1.);
+  vec3 c=col*keep+uLight*uMat.x*min(spec,1.)*uDrawn.w; through=clamp(through,0.,1.);
   if(key>0.){
     float lam=dot(vec3(n.x,-n.y,n.z),uKey.xyz);
     // the key adds its light on what faces it; what it cannot reach keeps the ambient; shadows are light that does not arrive
     vec3 cm=mix(col, mix(col, vec3(1.), .22*smoothstep(.45,1.,lam)), mound)*(uAmb+.6*smoothstep(-.1,.9,lam)*(1.-clamp(.42*ksh+.12*sh,0.,.8)))*(1.-.3*ao);
     if(uLine.y<.5) cm=mix(cm, uHorizon, .25);
     c=mix(c, cm*mix(1.,keep/max(uAmb,.05),.35), key);
+    // sheen: the light's mirror image, where the normal halves the way to the light and the viewer; the light's own colour
+    if(uMat.x>0.){
+      vec3 hv=normalize(normalize(uKey.xyz)+vec3(0.,0.,1.));
+      float sp=pow(max(dot(vec3(n.x,-n.y,n.z),hv),0.), mix(8.,90.,uMat.x));
+      c+=uLight*sp*uMat.x*key*(1.-clamp(.5*ksh,0.,1.));
+    }
   }
   if(uHard>0.){
     // the study's law: its own colour where little light passes, what lies behind it tinted where much does, and the
@@ -796,7 +816,7 @@ function setUp(gl: WebGL2RenderingContext): Gl {
     U[`surface:${n}`] = gl.getUniformLocation(surface, n);
   U['fMerge'] = gl.getUniformLocation(field, 'uMerge');
   U['pMerge'] = gl.getUniformLocation(piece, 'uMerge');
-  for (const n of 'uF0 uF1 uF2 uF3 uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uHorizon uLight uEdgeInk uLightA uDrawn uLine uN uL uLs uShadow uHard uMesh uSurface uKey uTint'.split(
+  for (const n of 'uF0 uF1 uF2 uF3 uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uHorizon uLight uEdgeInk uLightA uDrawn uMat uLine uN uL uLs uShadow uHard uMesh uSurface uKey uTint'.split(
     ' ',
   ))
     U[n] = gl.getUniformLocation(ink, n);
@@ -1196,6 +1216,7 @@ function drawGl(
     gl.uniform3f(U['uLight'] ?? null, light[0], light[1], light[2]);
     gl.uniform1f(U['uLightA'] ?? null, p.lightA);
     gl.uniform4f(U['uDrawn'] ?? null, f.drawn.opacity, f.drawn.translucency, f.drawn.glow, f.coloured ? 1 : 0);
+    gl.uniform3f(U['uMat'] ?? null, f.drawn.sheen, f.drawn.relief, f.number);
     gl.uniform2f(U['uLine'] ?? null, f.drawn.outline, f.coloured ? 1 : 0);
     gl.uniform1f(U['uHard'] ?? null, 1 - f.drawn.merge);
     gl.uniform1f(U['uMesh'] ?? null, fluid ? 2 : f.mesh ? 1 : 0);

@@ -19,6 +19,7 @@ import {
   surfaceOf,
 } from './material.ts';
 import { fitName } from './name.ts';
+import { hash01 } from './number.ts';
 import { boxOf, inFrame, measure, PAGE, type Place, partFrame, type Xf } from './places.ts';
 import { cue, liftScale, NO_ZOOM, project, scaleAt, type Zoom } from './space.ts';
 import { approach, effectOf, type Interaction, REST, type States } from './states.ts';
@@ -314,6 +315,7 @@ export function scene(
           depth: root.depth,
           lift: effectOf(root.now).lift,
           drawn: drawnOf(root.mat),
+          number: hash01(root.order),
           coloured: root.mat.colour !== undefined,
           ink: pal.ink,
           fade: c.fade,
