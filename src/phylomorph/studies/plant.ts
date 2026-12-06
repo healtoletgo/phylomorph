@@ -6,6 +6,7 @@ import {
   fromRadius,
   hash01,
   hex,
+  INK_TRANSLUCENCY,
   lay,
   noise,
   type Point,
@@ -74,7 +75,7 @@ const landscape = demo('landscape-view', (s) => {
   for (let i = 2; i >= 0; i--) {
     s.add({
       depth: -0.34 - i * 0.92,
-      material: () => ({ colour: skyNow(high()).hills[2 - i] ?? groundInk }),
+      material: () => ({ colour: skyNow(high()).hills[2 - i] ?? groundInk, translucency: INK_TRANSLUCENCY }),
       drops: (f) => {
         const rise = 0.1 + (f.still ? 0 : pulse(f, 8000) * (0.014 - i * 0.004));
         return land(ridge(plantNumber, i, f.w, f.h * (0.9 - i * 0.14), f.h * rise), f.w, f.h);
@@ -83,7 +84,7 @@ const landscape = demo('landscape-view', (s) => {
   }
   s.add({
     depth: -3,
-    material: { opacity: 0.5 },
+    material: { opacity: 0.5, translucency: INK_TRANSLUCENCY },
     drops: (f) =>
       Array.from({ length: 24 }, (_, i) => {
         const [x, y] = orbit((i + 0.5) / 48);
@@ -92,7 +93,11 @@ const landscape = demo('landscape-view', (s) => {
   });
   s.add({
     depth: -3.8,
-    material: () => ({ colour: time < 0.5 ? hex('#f8bc63') : hex('#e2e6ce'), glow: 0.7 }),
+    material: () => ({
+      colour: time < 0.5 ? hex('#f8bc63') : hex('#e2e6ce'),
+      glow: 0.7,
+      translucency: INK_TRANSLUCENCY,
+    }),
     drops: (f) => {
       const [x, y] = orbit(time);
       const r = size(f) * 0.064;
@@ -108,7 +113,7 @@ const landscape = demo('landscape-view', (s) => {
   });
   s.add({
     depth: -4,
-    material: { glow: 0.25 },
+    material: { glow: 0.25, translucency: INK_TRANSLUCENCY },
     drops: (f) =>
       time < 0.5
         ? []
@@ -247,7 +252,7 @@ const sunlight = demo(
     // the sun: its disc, and its light, behind everything
     s.add({
       depth: -2.2,
-      material: { colour: DAY.sun, glow: 0.9 },
+      material: { colour: DAY.sun, glow: 0.9, translucency: INK_TRANSLUCENCY },
       drops: (f) => [drop(f.w * sun, f.h * 0.34, (size(f) * 0.026 + 2) ** 2, { warmth: 0.8 })],
     });
     s.add({
@@ -260,12 +265,12 @@ const sunlight = demo(
     for (let i = 0; i < 2; i++)
       s.add({
         depth: -1.6 + i * 0.5,
-        material: { colour: HILL[i] as Rgb, opacity: 0.8 },
+        material: { colour: HILL[i] as Rgb, opacity: 0.8, translucency: INK_TRANSLUCENCY },
         drops: (f) => land(ridge(4127, i + 7, f.w, f.h * (0.75 + i * 0.03), f.h * (0.05 - i * 0.02)), f.w, f.h),
       });
     s.add({
       depth: 0,
-      material: { colour: hex('#4f6a3a') },
+      material: { colour: hex('#4f6a3a'), translucency: INK_TRANSLUCENCY },
       drops: (f) => land(() => f.h * 0.8, f.w, f.h),
     });
     s.add({
@@ -422,7 +427,7 @@ demo(
       branch(plantNumber, 'wind', point(f, 0, 0.16), 0.15, Math.min(f.w * 0.54, size(f) * 1.16), (lag) =>
         air(f, 0, lag + 0.45),
       );
-    s.add({ material: { colour: wood }, drops: (f) => b(f).wood });
+    s.add({ material: { colour: wood, translucency: INK_TRANSLUCENCY }, drops: (f) => b(f).wood });
     s.add({ depth: 0.1, material: { colour: young, translucency: 0.85 }, drops: (f) => b(f).leaves });
     for (let i = 0; i < 3; i++) {
       const x = 0.13 + 0.21 * i;
@@ -471,7 +476,7 @@ demo(
     const lines = ['#9aa39a', '#84a863', '#cfaa5e', '#c58f72'];
     for (let i = 0; i < lines.length; i++) {
       s.add({
-        material: { colour: hex(lines[i] ?? '#aaaaaa') },
+        material: { colour: hex(lines[i] ?? '#aaaaaa'), translucency: INK_TRANSLUCENCY },
         drops: (f) => {
           const path = Array.from({ length: 32 }, (_, j): Point => {
             const x = j / 31;
@@ -498,7 +503,7 @@ const flowers = demo('choices', (s) => {
     return point(f, 0.5 + (i - 1) * 0.22 + offset, i === 1 ? 0.28 : 0.47);
   }
   s.add({
-    material: { colour: green },
+    material: { colour: green, translucency: INK_TRANSLUCENCY },
     drops: (f) => {
       const root = point(f, 0.5, 0.97);
       const base = point(f, 0.5, 0.61);
@@ -551,7 +556,7 @@ const flowers = demo('choices', (s) => {
   });
   s.add({
     depth: 0.9,
-    material: { colour: hex('#d8aa64'), glow: 0.48 },
+    material: { colour: hex('#d8aa64'), glow: 0.48, translucency: INK_TRANSLUCENCY },
     drops: (f) => {
       if (selected < 0) return [];
       const p = tip(f, selected);

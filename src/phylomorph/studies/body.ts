@@ -10,6 +10,7 @@ import {
   fromRadius,
   hash01,
   hex,
+  INK_TRANSLUCENCY,
   type Material,
   type Mesh,
   oscillate,
@@ -235,7 +236,7 @@ async function open(): Promise<void> {
     const visible = (layer: Layer): boolean =>
       whole ? looks[layer] !== 'hidden' && (layer !== 'bones' || bones !== undefined) : layer === 'skin';
     const style = (layer: Layer): Style => (whole && visible(layer) ? looks[layer] : 'ink');
-    const material = (layer: Layer, f: Frame): Material => {
+    const plainOf = (layer: Layer, f: Frame): Material => {
       const mode = style(layer);
       const drawn = mode === 'hidden' ? {} : styles[mode];
       const pal = coloursOf(palette, f.night);
@@ -246,6 +247,7 @@ async function open(): Promise<void> {
         return { colour: pal.ink, ...drawn, opacity: 0.18, outline: 0.65 };
       return { colour: pal.ink, ...drawn };
     };
+    const material = (layer: Layer, f: Frame): Material => ({ translucency: INK_TRANSLUCENCY, ...plainOf(layer, f) });
     // Each surface uses its own material. Opaque skin hides fabric behind it, even across crossed limbs.
     const surfaces = new Map<Layer, { sk: Skeleton; fill: number; mesh: Mesh }>();
     const surface = (layer: Layer, f: Frame): Mesh | null => {
@@ -426,11 +428,11 @@ async function open(): Promise<void> {
       result = { ink: surface, sk, view, triangle };
       return result;
     };
-    s.add({ material: { colour: hex('#c4ac8f') }, drops: (f) => form(f).ink });
+    s.add({ material: { colour: hex('#c4ac8f'), translucency: INK_TRANSLUCENCY }, drops: (f) => form(f).ink });
     if (kind === 'hand') {
       s.add({
         depth: 0.4,
-        material: { colour: hex('#9a6744'), opacity: 0.68 },
+        material: { colour: hex('#9a6744'), opacity: 0.68, translucency: INK_TRANSLUCENCY },
         drops: (f) => {
           const { sk, view } = form(f);
           const names = Array.from({ length: 5 }, (_, i) => `finger${i + 1}-2.R`);
@@ -456,7 +458,7 @@ async function open(): Promise<void> {
     if (kind === 'path') {
       s.add({
         depth: 0.6,
-        material: { colour: hex('#a66a37'), glow: 0.7 },
+        material: { colour: hex('#a66a37'), glow: 0.7, translucency: INK_TRANSLUCENCY },
         drops: (f) => {
           const { sk, view } = form(f);
           const places = ['wrist.L', 'lowerarm01.L', 'upperarm01.L', 'shoulder01.L', 'clavicle.L', 'spine02'].map(

@@ -13,6 +13,7 @@ import {
   type Frame,
   gather,
   hex,
+  INK_TRANSLUCENCY,
   type Material,
   type Mesh,
   oscillate,
@@ -249,6 +250,7 @@ BANDS.forEach((b, i) => {
       material: () => ({
         colour: rgbOf(skyHere().hills[i] ?? hex(b.colour)),
         outline: settings.night ? 0.5 : 0,
+        translucency: INK_TRANSLUCENCY,
       }),
     },
   );
@@ -285,6 +287,7 @@ MISTS.forEach((m, i) => {
           colour: rgbOf(k.horizon.map((c) => c + (255 - c) * 0.45)),
           opacity: 0.05 + 0.17 * e,
           outline: 0,
+          translucency: INK_TRANSLUCENCY,
         };
       },
     },
@@ -305,7 +308,11 @@ form(
   (f) => land((x) => bankTop(f, x), f.w, f.h),
   {
     depth: -0.25,
-    material: () => ({ colour: rgbOf(skyHere().hills[2], 0.72), outline: settings.night ? 0.5 : 0 }),
+    material: () => ({
+      colour: rgbOf(skyHere().hills[2], 0.72),
+      outline: settings.night ? 0.5 : 0,
+      translucency: INK_TRANSLUCENCY,
+    }),
   },
 );
 
@@ -322,7 +329,10 @@ form(
     const [x, y] = sunAt(f);
     return [drop(x, y, sunRadius(f) ** 2)];
   },
-  { depth: -6, material: () => ({ colour: rgbOf(skyHere().sun), glow: settings.night ? 1 : 0 }) },
+  {
+    depth: -6,
+    material: () => ({ colour: rgbOf(skyHere().sun), glow: settings.night ? 1 : 0, translucency: INK_TRANSLUCENCY }),
+  },
 );
 // its light: behind the hills when it is in the sky, behind you (in front of everything, above) when it is not
 s.add({
@@ -357,7 +367,7 @@ const layerStyle = (layer: Layer): Material => {
     outline: styles.outline,
     hidden: { opacity: 0 },
   };
-  return { ...colour[layer], ...by[style] };
+  return { translucency: INK_TRANSLUCENCY, ...colour[layer], ...by[style] };
 };
 // ---- the body: loaded beside the page (body.bin); until it is here the person is not drawn
 let body: Body | null = null;
@@ -616,7 +626,7 @@ form(
   (f) => branchNow(f).wood,
   {
     depth: 3,
-    material: { colour: hex('#221f1a') },
+    material: { colour: hex('#221f1a'), translucency: INK_TRANSLUCENCY },
   },
 );
 form(
@@ -751,7 +761,7 @@ form(
     }
     return ds;
   },
-  { depth: 0.25, material: { glow: 0.55 } },
+  { depth: 0.25, material: { glow: 0.55, translucency: INK_TRANSLUCENCY } },
 );
 s.add({
   at: () => ({ box: settings.sunBehindYou ? [0.7, 0.42] : settings.sun }),

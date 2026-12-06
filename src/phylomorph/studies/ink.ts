@@ -11,6 +11,7 @@ import {
   grey,
   hash01,
   hex,
+  INK_TRANSLUCENCY,
   lay,
   lean,
   lock,
@@ -33,7 +34,7 @@ import { airAt, blade, grass, land, ridge } from '../nature.ts';
 import { canvas, choice, demo, ground, phase, point, press, pulse, reduced, size, slider } from './study.ts';
 
 const parent = (id: string) => document.getElementById(id) as HTMLElement;
-const mat = { glow: 0.4 } satisfies Material;
+const mat = { glow: 0.4, translucency: INK_TRANSLUCENCY } satisfies Material;
 const gold = { warmth: 0.85 };
 type Drops = (f: Frame) => readonly Drop[];
 type Source = (f: Frame) => { at: Point; radius: number; strength: number };
@@ -311,7 +312,7 @@ const lanes = demo(
   'grammar-lanes',
   (s) => {
     s.add({
-      material: {},
+      material: { translucency: INK_TRANSLUCENCY },
       drops: (f) => {
         const rows = [
           [0.06, 0.48, 0.72],
@@ -332,7 +333,7 @@ const lanes = demo(
     });
     s.add({
       depth: 0.2,
-      material: { glow: 0.35 },
+      material: { glow: 0.35, translucency: INK_TRANSLUCENCY },
       drops: (f) =>
         stroke(
           [point(f, grammar, 0.14), point(f, grammar, 0.86)],
@@ -535,7 +536,7 @@ const space = demo(
     for (let i = 0; i < 3; i++) {
       s.add({
         depth: () => -i * (spreadDepth ? 2.4 : 0.65) - 0.5,
-        material: { colour: hex(['#395145', '#638178', '#82969b'][i] ?? '#395145') },
+        material: { colour: hex(['#395145', '#638178', '#82969b'][i] ?? '#395145'), translucency: INK_TRANSLUCENCY },
         drops: (f) =>
           land(ridge(541, i, f.w, f.h * (0.78 - i * 0.145), f.h * (0.11 + pulse(f, 8000) * 0.014)), f.w, f.h),
       });

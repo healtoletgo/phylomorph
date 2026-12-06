@@ -117,7 +117,8 @@ export const dropColour = (surface: Rgb, c: Colours, warmth: number, grey: numbe
   mixRgb(mixRgb(surface, c.gold, warmth), c.lost, grey);
 
 /** How a thing is drawn: a material's drawing axes, with their defaults (docs/ink/core.html, section 13). */
-/** Ink's own translucency: light comes through where it is thin, not through its body. */
+/** Ink's own translucency: light comes through where it is thin, not through its body. A material asks for it by name;
+ * a material that says nothing is opaque (translucency 0). */
 export const INK_TRANSLUCENCY = 0.35;
 
 export type Drawn = Required<Omit<Material, 'colour' | 'tint'>> & {
@@ -127,7 +128,7 @@ export type Drawn = Required<Omit<Material, 'colour' | 'tint'>> & {
 export const drawnOf = (m: Material): Drawn => ({
   opacity: m.opacity ?? 1,
   outline: m.outline ?? 0,
-  translucency: m.translucency ?? INK_TRANSLUCENCY,
+  translucency: m.translucency ?? 0,
   glow: m.glow ?? 0,
   merge: m.merge ?? 1,
   tint: m.tint ?? null,

@@ -1,7 +1,17 @@
 // Drawing the vegetation study's recorded parts (growth.ts) through the ink core, and the study's backdrop: its sky,
 // the sun ahead of you behind the plants, two hills in haze, and the ground. Parts that look alike and lie next to each
 // other in the study's drawing order become one thing, so a plant is a few dozen things however many strokes it has.
-import { drop, type Frame, hex, type Point, palettes, type Rgb, type Scene, stroke } from '../../ink/index.ts';
+import {
+  drop,
+  type Frame,
+  hex,
+  INK_TRANSLUCENCY,
+  type Point,
+  palettes,
+  type Rgb,
+  type Scene,
+  stroke,
+} from '../../ink/index.ts';
 import { land, ridge } from '../nature.ts';
 import { at, clamp } from '../plants.ts';
 
@@ -25,7 +35,7 @@ export function backdrop(s: Scene, ground: number, soil = false): void {
   s.set({ night: false, palette: { ...p, day: { ...p.day, ground: DAY.hor, light: DAY.sun, ink: DAY.ink } } });
   s.add({
     depth: -2.2,
-    material: { colour: [255, 252, 240], glow: 1 },
+    material: { colour: [255, 252, 240], glow: 1, translucency: INK_TRANSLUCENCY },
     drops: (f) => [drop(f.w * SUN.u, f.h * SUN.v, (Math.min(f.w, f.h) * 0.03 + 2) ** 2, { warmth: 1 })],
   });
   s.add({
@@ -37,13 +47,13 @@ export function backdrop(s: Scene, ground: number, soil = false): void {
   for (let i = 0; i < 2; i++)
     s.add({
       depth: -1.6 + i * 0.5,
-      material: { colour: HILL[i] as Rgb, opacity: 0.8 },
+      material: { colour: HILL[i] as Rgb, opacity: 0.8, translucency: INK_TRANSLUCENCY },
       drops: (f) =>
         land(ridge(4127, i + 7, f.w, f.h * (ground - 0.03 + i * 0.015), f.h * (0.04 - i * 0.015)), f.w, f.h),
     });
   s.add({
     depth: 0,
-    material: { colour: soil ? hex('#3b3428') : hex('#4f6a3a') },
+    material: { colour: soil ? hex('#3b3428') : hex('#4f6a3a'), translucency: INK_TRANSLUCENCY },
     drops: (f) => land(() => f.h * ground, f.w, f.h),
   });
 }
@@ -191,7 +201,7 @@ function itemsOf(parts: readonly Recorded[]): Item[] {
         path: [],
         left: () => 0,
         right: () => 0,
-        material: { colour: DAY.sun, glow: 0.35, opacity: clamp((o.a ?? 0) * 0.35) },
+        material: { colour: DAY.sun, glow: 0.35, opacity: clamp((o.a ?? 0) * 0.35), translucency: INK_TRANSLUCENCY },
         glow: { x: o.x ?? 0, y: o.y ?? 0, r: o.r ?? 0 },
       });
       continue;

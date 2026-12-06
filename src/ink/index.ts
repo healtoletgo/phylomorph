@@ -25,6 +25,7 @@ export {
   coloursOf,
   dropColour,
   hex,
+  INK_TRANSLUCENCY,
   type Material,
   type Palette,
   palettes,

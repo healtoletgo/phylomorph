@@ -750,6 +750,7 @@ var Ink = (() => {
   var index_exports = {};
   __export(index_exports, {
     FLOOR_PX: () => FLOOR_PX,
+    INK_TRANSLUCENCY: () => INK_TRANSLUCENCY,
     TAU: () => TAU,
     bell: () => bell,
     bench: () => bench,
@@ -1334,7 +1335,7 @@ var Ink = (() => {
   var drawnOf = (m) => ({
     opacity: m.opacity ?? 1,
     outline: m.outline ?? 0,
-    translucency: m.translucency ?? INK_TRANSLUCENCY,
+    translucency: m.translucency ?? 0,
     glow: m.glow ?? 0,
     merge: m.merge ?? 1,
     tint: m.tint ?? null
