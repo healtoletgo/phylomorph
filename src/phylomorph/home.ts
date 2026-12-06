@@ -12,6 +12,7 @@ import {
 } from '../ink/index.ts';
 import { leafInk } from './home-forms.ts';
 import { breathe, breathing, demo, gold, green, parting, rainbow } from './home-kit.ts';
+import './home-hand.ts';
 import { point, size } from './studies/study.ts';
 
 const ball = (f: Frame, r: number, options: DropOptions = gold): Drop =>

@@ -727,15 +727,15 @@
         <p class="k">What that buys</p>
         <h2>Every look, on every thing</h2>
         <p>
-          Each look below started in one study. Once it lives in the shared library, a drop, a leaf and a head can all
+          Each look below started in one study. Once it lives in the shared library, a drop, a leaf and a hand can all
           have it.
         </p>
         <!-- biome-ignore lint/a11y/useSemanticElements: a grid of cells, not tabular data -->
-        <div class="grid" role="table" aria-label="Four looks applied to a drop, a leaf and a head">
+        <div class="grid" role="table" aria-label="Four looks applied to a drop, a leaf and a hand">
           <div></div>
           <div class="h">a drop</div>
           <div class="h">a leaf</div>
-          <div class="h">a head</div>
+          <div class="h">a hand</div>
 
           <div class="r">Plain<small>no effect</small></div>
           <div class="c">
@@ -745,9 +745,7 @@
             <canvas id="l-plain" role="img" aria-label="A leaf with no effect, gently breathing"></canvas>
           </div>
           <div class="c">
-            <svg aria-hidden="true" viewBox="0 0 160 130">
-              <g transform="translate(20,-8) scale(.82)"><use href="#p-head" fill="#f2c45e" /></g>
-            </svg>
+            <canvas id="h-plain" role="img" aria-label="A hand with no effect, gently breathing"></canvas>
           </div>
 
           <div class="r">Glows<small>from the ink</small></div>
@@ -758,9 +756,7 @@
             <canvas id="l-glow" role="img" aria-label="A leaf whose glow breathes"></canvas>
           </div>
           <div class="c">
-            <svg aria-hidden="true" viewBox="0 0 160 130">
-              <g transform="translate(20,-8) scale(.82)" filter="url(#p-glow)"><use href="#p-head" fill="#f2c45e" /></g>
-            </svg>
+            <canvas id="h-glow" role="img" aria-label="A hand whose glow breathes"></canvas>
           </div>
 
           <div class="r">Translucent<small>from the plants</small></div>
@@ -771,13 +767,7 @@
             <canvas id="l-lit" role="img" aria-label="A leaf with a light orbiting it"></canvas>
           </div>
           <div class="c">
-            <svg aria-hidden="true" viewBox="0 0 160 130">
-              <rect width="160" height="130" fill="url(#p-sun)" />
-              <g transform="translate(20,-8) scale(.82)">
-                <use href="#p-head" fill="#c25a3c" />
-                <use href="#p-head" fill="#ffb27a" opacity=".55" filter="url(#p-soft)" transform="translate(4,0)" />
-              </g>
-            </svg>
+            <canvas id="h-lit" role="img" aria-label="A hand with a light orbiting it"></canvas>
           </div>
 
           <div class="r">Parts into drops<small>from the ink</small></div>
@@ -788,22 +778,10 @@
             <canvas id="l-parts" role="img" aria-label="A leaf parting into drops and gathering again"></canvas>
           </div>
           <div class="c">
-            <svg aria-hidden="true" viewBox="0 0 160 130">
-              <g transform="translate(20,-8) scale(.82)" filter="url(#p-goo)" fill="#d2a688">
-                <use href="#p-head" />
-                <circle cx="42" cy="66" r="10" />
-                <circle cx="26" cy="58" r="8" />
-                <circle cx="12" cy="48" r="6.5" />
-                <circle cx="50" cy="26" r="8" />
-              </g>
-            </svg>
+            <canvas id="h-parts" role="img" aria-label="A hand parting into drops and gathering again"></canvas>
           </div>
         </div>
-        <p class="cap">
-          Drawings of the design. Gold label: where the look began. These will be redrawn live by the library as each
-          piece lands.
-        </p>
-        <p class="cap">Solid frames are drawn live by the library; dashed ones are drawings still to be made real.</p>
+        <p class="cap">Every cell is drawn live by the library. Gold label: where the look began.</p>
       </section>
 
       <section id="matter">
