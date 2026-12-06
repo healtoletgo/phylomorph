@@ -12,13 +12,23 @@ import {
   swell,
   TAU,
 } from '../ink/index.ts';
-import { phase, point, pulse, reduced, size } from './studies/study.ts';
+import { point, reduced, size } from './studies/study.ts';
 
 export const gold = { warmth: 0.85 };
 export const green = hex('#8fb07c');
 /** The page's one breath, from the library's breath mover: 3 s in, 3 s out, the same phase everywhere. */
 const page = breather({ inMs: 3000, outMs: 3000 });
 /** how full the breath is, 0 to 1 */
+/** how far through one whole breath it is, 0 to 1 (the in-breath is the first half) */
+export const cycle = (f: Frame): number => (f.still ? 0.25 : page.phase(f.t));
+/** the breath's turns: whole breaths begun, and how far the out-breath has gone (an eased 0 to 1) */
+const outward = (f: Frame): number => (f.still ? 0 : page.count(f.t) + easeIO(page.exhale(f.t)));
+/** how far the ink is parted: it divides on the out-breath and gathers on the in-breath */
+export const parted = (f: Frame): number => {
+  if (f.still) return 0.5;
+  const i = page.inhale(f.t);
+  return i < 1 ? 1 - easeIO(i) : easeIO(page.exhale(f.t));
+};
 export const breathing = (f: Frame): number => (f.still ? 0.6 : page.expansion(f.t));
 /** a drop a little fuller on the in-breath, by the library's swell verb */
 export const breathe = (d: Drop, f: Frame): Drop => swell([d], breathing(f), 0.15, [d.x, d.y], f)[0] as Drop;
@@ -37,10 +47,10 @@ export function light(
   });
 }
 
-/** A key light going round once in ms, strong and low enough that a lit form shows light to dark. */
-export function circling(s: Scene, ms: number): void {
+/** A key light going round once a breath, strong and low enough that a lit form shows light to dark. */
+export function circling(s: Scene): void {
   const aim = (t: number) => {
-    const a = TAU * ((t % ms) / ms);
+    const a = TAU * page.phase(t);
     s.set({ key: { direction: [Math.cos(a) * 0.9, Math.sin(a) * 0.9, 0.2], strength: 1 } });
   };
   aim(0);
@@ -52,9 +62,9 @@ export function circling(s: Scene, ms: number): void {
   requestAnimationFrame(tick);
 }
 
-/** One slow turn round the hue wheel (40 s), the same for every cell: starts at gold, passes through green. */
+/** One turn round the hue wheel in ten breaths, the same for every cell: starts at gold, passes through green. */
 export const rainbow = (f: Frame, lightness = 0.62): Rgb => {
-  const h = f.still ? 45 : (45 + 360 * ((f.t % 40000) / 40000)) % 360;
+  const h = f.still ? 45 : (45 + 36 * outward(f)) % 360; // a tenth of the wheel each out-breath, held on the in-breath
   const s = 0.6;
   const c = (1 - Math.abs(2 * lightness - 1)) * s;
   const k = (n: number) => {
@@ -81,12 +91,11 @@ export const beadSpots = (f: Frame): [number, number][] => {
  * cell. `apart` is how far they have gone, 0 to 1.
  */
 export function parting(f: Frame): { drops: Drop[]; apart: number } {
-  const k = f.still ? 0.5 : phase(f, 8000);
+  const u = parted(f);
   const centre = point(f, 0.5, 0.5);
   const spots = beadSpots(f);
   const whole = breathe(drop(centre[0], centre[1], (size(f) * 0.2) ** 2, {}), f);
-  if (k < 0.1 || k >= 0.95) return { drops: [whole], apart: 0 };
-  const u = k < 0.5 ? easeIO((k - 0.1) / 0.4) : k < 0.6 ? 1 : 1 - easeIO((k - 0.6) / 0.35);
+  if (u <= 0) return { drops: [whole], apart: 0 };
   const at = (v: number): [number, number][] =>
     spots.map(([x, y]) => [centre[0] + (x - centre[0]) * v, centre[1] + (y - centre[1]) * v]);
   return { drops: divide(whole, at(Math.max(0.05, u)), 1, f), apart: u };
@@ -103,8 +112,8 @@ export function sunBehind(s: Scene, at: (f: Frame) => [number, number], radius =
   light(s, at, reach, 1, -1);
 }
 export const crossing =
-  (ms: number, from = 0.1, to = 0.9) =>
+  (from = 0.1, to = 0.9) =>
   (f: Frame): [number, number] => [
-    f.still ? 0.5 : from + (to - from) * easeIO(pulse(f, ms)),
-    f.still ? 0.45 : 0.4 + 0.1 * Math.sin(TAU * phase(f, ms)),
+    f.still ? 0.5 : from + (to - from) * easeIO(cycle(f)),
+    f.still ? 0.45 : 0.4 + 0.1 * Math.sin(TAU * cycle(f)),
   ];

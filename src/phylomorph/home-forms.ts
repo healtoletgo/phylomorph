@@ -18,6 +18,7 @@ import {
   breathing,
   circling,
   crossing,
+  cycle,
   gold,
   paler,
   parting,
@@ -25,7 +26,7 @@ import {
   sunBehind,
 } from './home-kit.ts';
 import { at as along, leaf, mixC, type Part, type Pt, spine, twig } from './plants.ts';
-import { demo, phase, pulse, size } from './studies/study.ts';
+import { demo, size } from './studies/study.ts';
 
 const swing = (f: Frame, k = 1): number => (f.still ? 0 : (2 * breathing(f) - 1) * k);
 const tintOf = (pt: Part): Rgb => [pt.T[0] * 255, pt.T[1] * 255, pt.T[2] * 255];
@@ -122,31 +123,36 @@ demo('l-glow', (s) =>
   }),
 );
 demo('l-lit', (s) => {
-  sunBehind(s, crossing(9000));
+  sunBehind(s, crossing());
   layers(s, bigLeaf, (pt, f) =>
     pt.kind === 'tissue' ? tissueOf(pt, { colour: rainbow(f), tint: rainbow(f, 0.5) }) : veinOf(pt),
   );
 });
 demo('l-parts', (s) => {
-  // first the leaf loosens in place; then its own drops, blade and veins, each to the nearest bead with room, and join it
+  // the leaf loosens in place, its veins running into the blade's ink; then all its drops, in one divide, go to the
+  // nearest bead with room and join it. The veins are things of their own, so while the ink moves the blade thing
+  // carries their drops and they carry none.
   const loose = (f: Frame) => Math.min(1, parting(f).apart / 0.2);
   const away = (f: Frame) => Math.max(0, (parting(f).apart - 0.2) / 0.8);
+  const vein = (pt: Part) => stroke(pt.path, { left: pt.right, right: pt.left });
   layers(
     s,
     bigLeaf,
     (pt, f) =>
       pt.kind === 'tissue'
         ? { colour: rainbow(f), merge: loose(f), lit: 0, glow: 0 }
-        : veinOf(pt, { colour: mixC(veinOf(pt).colour as Rgb, rainbow(f), away(f)), merge: loose(f) }),
+        : veinOf(pt, { colour: mixC(veinOf(pt).colour as Rgb, rainbow(f), loose(f)), merge: loose(f) }),
     16,
     (d, pt, f) => {
       const u = away(f);
       if (u === 0) return d;
+      if (pt.kind !== 'tissue') return [];
+      const all = [...d, ...bigLeaf(f).flatMap((p) => (p.kind === 'tissue' ? [] : vein(p)))];
       const bead = breathe(drop(0, 0, (size(f) * 0.2) ** 2, {}), f).mass; // the drop cell's whole, made of exactly these drops
-      const have = d.reduce((a, p) => a + p.mass, 0);
-      const k = 1 + ((pt.kind === 'tissue' ? bead : bead * 0.25) / Math.max(have, 1e-6) - 1) * u;
+      const have = all.reduce((a, p) => a + p.mass, 0);
+      const k = 1 + (bead / Math.max(have, 1e-6) - 1) * u;
       return divide(
-        d.map((p) => ({ ...p, mass: p.mass * k })),
+        all.map((p) => ({ ...p, mass: p.mass * k })),
         beadSpots(f),
         u,
         f,
@@ -179,7 +185,7 @@ demo('e1', (s) =>
     material: { colour: hex('#9aa190'), merge: 0, lit: 0 },
     drops: (f) => {
       const k = size(f) / 160;
-      const share = f.still ? 1 : 0.8 + 0.2 * pulse(f, 6000);
+      const share = f.still ? 1 : 0.8 + 0.2 * breathing(f);
       const p = arc(f, share, 44);
       return [
         ...p.filter((_, i) => i % 2 === 0).map(([x, y]) => drop(x, y, (1.1 * k) ** 2, {})),
@@ -191,17 +197,17 @@ demo('e1', (s) =>
 demo('e2', (s) => s.add({ material: { colour: hex('#c9c6b8'), lit: 0 }, drops: ensoOf() }));
 demo('e3', (s) => s.add({ material: { lit: 0 }, drops: ensoOf(gold) }));
 demo('e4', (s) => {
-  circling(s, 9000);
+  circling(s);
   s.add({ material: (f) => ({ glow: 0.25 + 0.6 * breathing(f), lit: 1 }), drops: ensoOf(gold) });
 });
 demo('e5', (s) => {
-  circling(s, 9000);
+  circling(s);
   s.add({
     material: (f) => ({ glow: 0.25 + 0.6 * breathing(f), lit: 1 }),
     drops: (f) => {
       const c: Point = [f.w / 2, f.h / 2];
       return divide(ensoOf(gold)(f), {
-        amount: f.still ? 0.5 : 0.62 * pulse(f, 6000),
+        amount: f.still ? 0.5 : 0.62 * breathing(f),
         number: 142,
         radius: (size(f) / 160) * 3.4,
         budget: 40,
@@ -214,8 +220,8 @@ demo('e5', (s) => {
 
 // A leaf, step by step
 const stripSun = (f: Frame): [number, number] => [
-  f.still ? 0.62 : 0.55 + 0.12 * Math.sin(TAU * phase(f, 8000)),
-  f.still ? 0.3 : 0.28 + 0.05 * Math.cos(TAU * phase(f, 8000)),
+  f.still ? 0.62 : 0.55 + 0.12 * Math.sin(TAU * cycle(f)),
+  f.still ? 0.3 : 0.28 + 0.05 * Math.cos(TAU * cycle(f)),
 ];
 demo('b1', (s) =>
   layers(s, strip, (pt) =>
@@ -251,7 +257,7 @@ demo('f-ink', (s) =>
       };
       const radii = [8, 10.5, 7, 9.5, 6.5];
       return radii.map((r, i) => {
-        const u = (i + 0.5) / radii.length + (f.still ? 0 : 0.07 * Math.sin(TAU * phase(f, 7000) + i * 1.9));
+        const u = (i + 0.5) / radii.length + (f.still ? 0 : 0.07 * Math.sin(TAU * cycle(f) + i * 1.9));
         const [x, y] = bez(u);
         return drop(x, y, (r * k) ** 2, gold);
       });
