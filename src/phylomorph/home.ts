@@ -42,6 +42,20 @@ demo('g-lit', (s) => {
   });
 });
 
+demo('g-clear', (s) =>
+  s.add({
+    material: (f) => ({ colour: rainbow(f), glow: 0, opacity: 0.45 }),
+    drops: (f) => [ball(f, 0.2, {})],
+  }),
+);
+
+demo('g-gloss', (s) =>
+  s.add({
+    material: (f) => ({ colour: rainbow(f), glow: 0, sheen: 1 }),
+    drops: (f) => [ball(f, 0.2, {})],
+  }),
+);
+
 demo('g-parts', (s) =>
   s.add({
     material: (f) => ({ colour: rainbow(f), glow: 0 }),

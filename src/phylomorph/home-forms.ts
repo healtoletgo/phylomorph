@@ -133,6 +133,20 @@ demo('l-lit', (s) => {
     pt.kind === 'tissue' ? tissueOf(pt, { colour: rainbow(f), tint: rainbow(f, 0.5) }) : veinOf(pt),
   );
 });
+demo('l-clear', (s) =>
+  layers(s, bigLeaf, (pt, f) =>
+    pt.kind === 'tissue'
+      ? { colour: rainbow(f), merge: 0, glow: 0, opacity: 0.45 }
+      : { colour: paler(rainbow(f), 0.75), merge: 0, glow: 0, opacity: pt.kind === 'midrib' ? 0.8 : 0.5 },
+  ),
+);
+demo('l-gloss', (s) =>
+  layers(s, bigLeaf, (pt, f) =>
+    pt.kind === 'tissue'
+      ? { colour: rainbow(f), merge: 0, glow: 0, sheen: 1 }
+      : { colour: paler(rainbow(f), 0.75), merge: 0, glow: 0, opacity: pt.kind === 'midrib' ? 0.8 : 0.5 },
+  ),
+);
 const veinWeight = (pt: Part): number => (pt.kind === 'midrib' ? 0.8 : 0.5);
 const veinColour = (f: Frame): Rgb => paler(rainbow(f), 0.75);
 /** the leaf's ink, as the mass of one drop of the same real mass: what the drop cell's drop holds, so both part into the same beads */

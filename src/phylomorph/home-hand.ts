@@ -207,6 +207,8 @@ const hands: { draw: () => void }[] = [];
 make('h-plain', (f: Frame) => ({ colour: rainbow(f), glow: 0 }));
 make('h-glow', (f: Frame) => ({ colour: rainbow(f), glow: 0.3 + 0.7 * breathing(f) }));
 make('h-lit', (f: Frame) => ({ colour: rainbow(f), tint: rainbow(f, 0.5), translucency: 1 }));
+make('h-clear', (f: Frame) => ({ colour: rainbow(f), glow: 0, opacity: 0.45 }));
+make('h-gloss', (f: Frame) => ({ colour: rainbow(f), glow: 0, sheen: 1 }));
 make('h-parts', (f: Frame) => ({ colour: rainbow(f), glow: 0 }), true);
 
 /** one layer of the hand, as a thing of its own */
