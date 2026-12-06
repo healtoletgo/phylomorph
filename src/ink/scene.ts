@@ -288,7 +288,6 @@ export function scene(
       const mat = th.mat;
       const surface = surfaceOf(mat, pal);
       const root = rootOf(th);
-      const share = root !== th.root ? (mat.opacity ?? 1) / Math.max(1e-6, root.mat.opacity ?? 1) : 1;
       const mixed = (mat.colour === undefined) !== (th.root.mat.colour === undefined);
       if (th.root !== th && (saysDrawn(mat) || mixed) && !warned.has(th)) {
         warned.add(th);
@@ -331,7 +330,7 @@ export function scene(
           y: d.y,
           mass: d.mass,
           rgb: d.colour ? dropColour(d.colour as [number, number, number], pal, cw, cg) : rgb,
-          weight: d.weight * share,
+          weight: d.weight,
           warmth: d.warmth,
           grey: d.grey,
           of: th.order,

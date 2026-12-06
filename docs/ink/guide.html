@@ -2743,7 +2743,6 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
         const mat = th.mat;
         const surface = surfaceOf(mat, pal2);
         const root = rootOf(th);
-        const share = root !== th.root ? (mat.opacity ?? 1) / Math.max(1e-6, root.mat.opacity ?? 1) : 1;
         const mixed = mat.colour === void 0 !== (th.root.mat.colour === void 0);
         if (th.root !== th && (saysDrawn(mat) || mixed) && !warned.has(th)) {
           warned.add(th);
@@ -2784,7 +2783,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
             y: d.y,
             mass: d.mass,
             rgb: d.colour ? dropColour(d.colour, pal2, cw, cg) : rgb,
-            weight: d.weight * share,
+            weight: d.weight,
             warmth: d.warmth,
             grey: d.grey,
             of: th.order,

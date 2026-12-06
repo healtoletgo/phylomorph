@@ -146,7 +146,7 @@ demo('l-parts', (s) => {
       if (pt.kind !== 'tissue') return [];
       const all = parts.flatMap((q) =>
         stroke(q.path, { left: q.right, right: q.left }).map((p) =>
-          q.kind === 'tissue' ? { ...p, colour: rainbow(f) } : { ...p, weight: veinWeight(q), colour: veinColour(f) },
+          q.kind === 'tissue' ? { ...p, colour: rainbow(f) } : { ...p, colour: veinColour(f) },
         ),
       );
       return divide(all, beadSpots(f), u, f, 0);
