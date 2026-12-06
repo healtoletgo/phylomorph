@@ -334,7 +334,13 @@ const sunlight = demo(
         },
         drops: (f) => {
           const pt = partsAt(f)[i];
-          return pt ? stroke(pt.path, { left: pt.right, right: pt.left }) : [];
+          return pt
+            ? stroke(pt.path, {
+                left: pt.right,
+                right: pt.left,
+                ...(pt.section ? { crossSection: pt.section } : {}),
+              })
+            : [];
         },
       });
   },

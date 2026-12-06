@@ -47,6 +47,8 @@ export interface PageDrop {
   halo: number;
   /** it shows its thing's back face */
   back?: boolean;
+  /** how its surface rounds across it: 1 folded (a leaf), -1 grooved (a vein), 0 round */
+  section?: number;
 }
 /** One field to ink: its drops, its depth, and its depth cues. */
 export interface Field {
@@ -61,8 +63,6 @@ export interface Field {
   /** how it is drawn: its material's axes (docs/ink/core.html, section 13), and whether it has a colour of its own */
   drawn: Drawn;
   coloured: boolean;
-  /** 1 if its strokes are folded across (a leaf), 0 if round */
-  fold: number;
   /** its number, 0..1: the one random number of the thing, for its relief */
   number: number;
   fade: number;
@@ -77,6 +77,10 @@ export interface FieldMesh {
   nrm: Float32Array;
   tri: Uint16Array | Uint32Array;
   rgb: Rgb;
+  /** its warmth, brightness and halo (0..1), as a drop's are */
+  warmth?: number;
+  bright?: number;
+  halo?: number;
   release?: number;
   occludedBy?: Pick<FieldMesh, 'pos' | 'tri'>;
 }
@@ -92,7 +96,7 @@ const GLOW_LEVELS = 1;
 const FS_BUDGET = 1280 * 800 * 0.25;
 const fieldScale = (w: number, h: number): number =>
   Math.min(1, Math.max(0.5, Math.sqrt(FS_BUDGET / Math.max(1, w * h))));
-const FL = 12; // floats a drop
+const FL = 16; // floats a drop (the last four: its cross-section, then padding)
 
 /**
  * The hard edge (a material's merge below 1): a field that is 1 exactly at a stroke's half-width, rising inward to 1 +
@@ -104,17 +108,17 @@ const HARD_IN = 3;
 const HARD_OUT = 2.5;
 const HARD = `float hard(float d, float hw){ return d<hw ? 1.+${HARD_IN.toFixed(1)}*(1.-d/max(hw,1e-3)) : max(0., 1.-(d-hw)/${HARD_OUT.toFixed(1)}); }`;
 const VS_FIELD = `#version 300 es
-layout(location=0) in vec2 aCorner; layout(location=1) in vec4 aDrop; layout(location=2) in vec4 aCol; layout(location=3) in vec4 aMore;
+layout(location=0) in vec2 aCorner; layout(location=1) in vec4 aDrop; layout(location=2) in vec4 aCol; layout(location=3) in vec4 aMore; layout(location=4) in float aSec;
 uniform vec2 uRes;
-out vec2 vP; flat out vec4 vDrop; flat out vec4 vCol; flat out float vWarm; flat out vec2 vAns; flat out float vHw;
+out vec2 vP; flat out float vSec; flat out vec4 vDrop; flat out vec4 vCol; flat out float vWarm; flat out vec2 vAns; flat out float vHw;
 void main(){
   float cut=max(sqrt(aDrop.z)*${CUT.toFixed(1)}, aMore.w+${HARD_OUT.toFixed(1)}+1.);
-  vec2 p=aDrop.xy+aCorner*cut; vP=p; vDrop=aDrop; vCol=aCol; vWarm=aMore.x; vAns=aMore.yz; vHw=aMore.w;
+  vec2 p=aDrop.xy+aCorner*cut; vP=p; vDrop=aDrop; vCol=aCol; vWarm=aMore.x; vAns=aMore.yz; vHw=aMore.w; vSec=aSec;
   gl_Position=vec4(p.x/uRes.x*2.-1., 1.-p.y/uRes.y*2., 0., 1.);
 }`;
 const FS_FIELD = `#version 300 es
 precision highp float;
-in vec2 vP; flat in vec4 vDrop; flat in vec4 vCol; flat in float vWarm; flat in vec2 vAns; flat in float vHw;
+in vec2 vP; flat in vec4 vDrop; flat in vec4 vCol; flat in float vWarm; flat in vec2 vAns; flat in float vHw; flat in float vSec;
 uniform float uMerge;
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2; layout(location=3) out vec4 o3;
 ${HARD}
@@ -124,28 +128,28 @@ void main(){
   if(v<=0.) discard;
   o0=vec4(v, v*vCol.rgb); o1=vec4(v*vCol.a, v*vWarm, v*vAns.x, v*vAns.y);
   // where on its stroke: along it (a lone drop: its start), and the share of the way out to its edge
-  o2=v*vec4(0., vHw>0. ? min(1.,length(d)/vHw) : 0., 1., vDrop.w); o3=vec4(0.);
+  o2=v*vec4(0., vHw>0. ? min(1.,length(d)/vHw) : 0., 1., vDrop.w); o3=vec4(0., 0., v*vSec, 0.);
 }`;
 // the mesh path (field.ts, strips): a piece of a strip is one rectangle round it, as wide as its field reaches, and every
 // pixel of it writes the piece's field there, exact (the drops' kernel integrated along the piece), never interpolated
-const PL = 32; // floats a piece
+const PL = 36; // floats a piece (the last four: its two ends' cross-sections, then padding)
 const VS_PIECE = `#version 300 es
 layout(location=0) in vec2 aCorner; layout(location=1) in vec4 aAB; layout(location=2) in vec4 aM;
 layout(location=3) in vec4 aCa; layout(location=4) in vec4 aCb; layout(location=5) in vec4 aWa; layout(location=6) in vec4 aWb;
-layout(location=7) in vec4 aCut; layout(location=8) in vec4 aAl;
+layout(location=7) in vec4 aCut; layout(location=8) in vec4 aAl; layout(location=9) in vec2 aSec;
 uniform vec2 uRes;
-out vec2 vP; flat out vec4 vAB; flat out vec4 vM; flat out vec4 vCa; flat out vec4 vCb; flat out vec4 vWa; flat out vec4 vWb; flat out vec4 vCut; flat out vec4 vAl;
+out vec2 vP; flat out vec2 vSec; flat out vec4 vAB; flat out vec4 vM; flat out vec4 vCa; flat out vec4 vCb; flat out vec4 vWa; flat out vec4 vWb; flat out vec4 vCut; flat out vec4 vAl;
 void main(){
   vec2 a=aAB.xy, d=aAB.zw-a; float L=max(length(d),1e-4); vec2 u=d/L, n=vec2(-u.y,u.x);
   float R=max(${CUT.toFixed(1)}*sqrt(max(aM.x/aM.z, aM.y/aM.w)), max(aWa.w, abs(aWb.w))+${HARD_OUT.toFixed(1)}+1.);
   vec2 p=a+u*mix(-R, L+R, .5*aCorner.x+.5)+n*aCorner.y*R;
-  vP=p; vAB=aAB; vM=aM; vCa=aCa; vCb=aCb; vWa=aWa; vWb=aWb; vCut=aCut; vAl=aAl;
+  vP=p; vAB=aAB; vM=aM; vCa=aCa; vCb=aCb; vWa=aWa; vWb=aWb; vCut=aCut; vAl=aAl; vSec=aSec;
   gl_Position=vec4(p.x/uRes.x*2.-1., 1.-p.y/uRes.y*2., 0., 1.);
 }`;
 const FS_PIECE = `#version 300 es
 precision highp float;
 in vec2 vP; flat in vec4 vAB; flat in vec4 vM; flat in vec4 vCa; flat in vec4 vCb; flat in vec4 vWa; flat in vec4 vWb;
-flat in vec4 vCut; flat in vec4 vAl;
+flat in vec4 vCut; flat in vec4 vAl; flat in vec2 vSec;
 uniform float uMerge;
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2; layout(location=3) out vec4 o3;
 ${HARD}
@@ -176,7 +180,7 @@ void main(){
   o0=vec4(v, v*col.rgb); o1=vec4(v*col.a, v*w.x, v*w.y, v*w.z);
   // where on its stroke: along it, and the share of the way from its path out to its edge
   float hwE=mix(vWa.w, abs(vWb.w), s), cE=(vWb.w<0. && t>L) ? length(q-u*L) : abs(c);
-  o2=v*vec4(mix(vAl.x, vAl.y, s), hwE>0. ? min(1.,cE/hwE) : 0., 1., mix(vAl.z, vAl.w, s)); o3=vec4(0.);
+  o2=v*vec4(mix(vAl.x, vAl.y, s), hwE>0. ? min(1.,cE/hwE) : 0., 1., mix(vAl.z, vAl.w, s)); o3=vec4(0., 0., v*mix(vSec.x, vSec.y, s), 0.);
 }`;
 // the mesh: each triangle on the page, the nearest surface kept (a depth test), writing the field full (2: past its
 // edge's range) with its colour and its own normal; blending off, so a surface seen through another is not summed
@@ -189,10 +193,10 @@ void main(){ vN=aNrm; vZ=aPos.z-uZ.x;
   gl_Position=vec4(aPos.x/uRes.x*2.-1., 1.-aPos.y/uRes.y*2., 1.-2.*(aPos.z-uZ.x)/max(uZ.y-uZ.x,1e-3)*.98-.01, 1.); }`;
 const FS_MESH = `#version 300 es
 precision highp float;
-in vec3 vN; in float vZ; uniform vec3 uCol;
+in vec3 vN; in float vZ; uniform vec3 uCol, uMore; // uMore: its warmth, brightness and halo, as a drop writes them
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2; layout(location=3) out vec4 o3;
 void main(){ float v=${MESH_F}.; vec3 n=normalize(vN); if(n.z<0.) n=normalize(vec3(n.xy,.02));
-  o0=vec4(v, v*uCol); o1=vec4(v, 0., 0., 0.); o2=vec4(0., 0., v, 0.); o3=v*vec4(n.xy, vZ, 1.); }`;
+  o0=vec4(v, v*uCol); o1=vec4(v, v*uMore); o2=vec4(0., 0., v, 0.); o3=v*vec4(n.xy, vZ, 1.); }`;
 const VS_FULL = `#version 300 es
 out vec2 vUv;
 void main(){ vec2 p=vec2((gl_VertexID<<1)&2, gl_VertexID&2); vUv=p; gl_Position=vec4(p*2.-1., 0., 1.); }`;
@@ -283,7 +287,7 @@ uniform vec4 uDrawn; uniform vec3 uMat; uniform vec4 uBox; uniform int uPN; unif
 uniform vec2 uLine; // opacity, translucency, glow, coloured (a contrast colour is never lit); outline, coloured
 uniform int uN; uniform vec4 uL[${LIGHTS}]; uniform vec2 uLs[${LIGHTS}];
 uniform vec4 uShadow;
-uniform float uHard, uMesh, uFold;
+uniform float uHard, uMesh;
 uniform vec3 uSurface; // depth bias and reach in CSS px, followed by the height used to scale the shade
 uniform vec4 uKey, uTint; // light direction and strength; transmitted colour and whether it is set
 out vec4 o;
@@ -380,7 +384,8 @@ void main(){
     // a folded stroke (a leaf): a slight valley down the midrib, each half arching up and out, the margin turning down
     float lf=-.5*cos(2.856*off)+.9*smoothstep(.65,.96,off);
     vec2 lhf=-gv/max(length(gv),1e-4)*lf;
-    lh=uFold<0. ? -.8*lh : mix(lh, lhf, uFold);
+    float sec=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel)).z/max(F,1e-4); // this stroke's cross-section: 1 folded, -1 grooved
+    lh=mix(mix(lh, lhf, clamp(sec,0.,1.)), -.8*lh, clamp(-sec,0.,1.));
     vec3 nh=vec3(lh, sqrt(max(0.,1.-dot(lh,lh))));
     if(uMesh<.5) n=mix(n, nh, uHard); }
   float mound=(1.-uHard)*(uMesh>.5 ? 0. : 1.); // how much of this is a mound of ink: it takes light and shade more fully
@@ -441,6 +446,7 @@ void main(){
       n=normalize(n+vec3(gr.x,-gr.y,0.)*am*1.5);
     }
   }
+  float tissue=smoothstep(${INK_TRANSLUCENCY.toFixed(2)},1.,uDrawn.y); // matter that light passes through its body, not only where thin: a leaf, a petal
   float zT=clamp(uDepth,0.,1.), thT=uDrawn.y*.85*(.45+.55*zT)*mix(.74,1.14,eAc)*mix(.88,1.06,sAl);
   float blT=0., blrT=0., glTint=0., glWhite=0.;
   for(int i=0;i<${LIGHTS};i++){ if(i>=uN) break;
@@ -453,7 +459,7 @@ void main(){
       float g=glowS(dd)*s.x*behind, k=.5*(1.-smoothstep(0.,.3,dd)); glTint+=g*(1.-k); glWhite+=g*k; }
     // translucency: up to ink's own (${INK_TRANSLUCENCY}) light comes through only where the ink is thin; past it, through the
     // whole body too (a leaf, a petal), less where it is thick, and the body no longer darkens against the light
-    float body=smoothstep(${INK_TRANSLUCENCY.toFixed(2)},1.,uDrawn.y);
+    float body=tissue;
     lit+=${FACING.toFixed(2)}*a*max(0.,dot(n,Lv));
     if(uMat.x>0.) spec+=a*pow(max(dot(n,normalize(Lv+vec3(0.,0.,1.))),0.), mix(8.,90.,uMat.x));
     float th=${THROUGH.toFixed(2)}*a*behind*(1.-t)*(1.-t)*smoothstep(0.,.12,t)*min(1.,uDrawn.y/${INK_TRANSLUCENCY.toFixed(2)});
@@ -475,7 +481,7 @@ void main(){
       c+=uLight*sp*uMat.x*key*(1.-clamp(.5*ksh,0.,1.));
     }
   }
-  if(uHard>0.){
+  if(uHard*tissue>0.){
     // the study's law: its own colour where little light passes, what lies behind it tinted where much does, and the
     // glow of the light through it, whiter with distance, yellower toward the thin margin
     vec3 T=uTint.w>.5 ? uTint.rgb : tint(col); T=mix(T, vec3(1.), (1.-zT)*.5); T=mix(T, T*vec3(1.05,1.05,.74), eAc*eAc*.7);
@@ -483,7 +489,7 @@ void main(){
     vec3 seen=mix(uHorizon, uLight, clamp(blrT*1.4,0.,1.));
     vec3 cT=c*face + seen*mix(vec3(1.),T,smoothstep(.004,.03,blT))*(1.-face);
     cT+=smoothstep(0.,.04,blT)*uLight*(T*glTint+glWhite)*min(1.,thT*.8)*mix(1.,2.4,uNight);
-    c=mix(mix(c, thr/max(through,1e-4), through), cT, uHard);
+    c=mix(mix(c, thr/max(through,1e-4), through), cT, uHard*tissue);
   } else c=mix(c, thr/max(through,1e-4), through);
   // a glowing thing's fill is lifted toward its glow; uncoloured ink by Day glows only around it, since its fill lifted
   // toward the light would look warmed (a meaning), and a glow is the medium
@@ -842,12 +848,13 @@ function setUp(gl: WebGL2RenderingContext): Gl {
   U['mRes'] = gl.getUniformLocation(mesh, 'uRes');
   U['mZ'] = gl.getUniformLocation(mesh, 'uZ');
   U['mCol'] = gl.getUniformLocation(mesh, 'uCol');
+  U['mMore'] = gl.getUniformLocation(mesh, 'uMore');
   for (const n of ['uSource', 'uBox', 'uStep']) U[`contour:${n}`] = gl.getUniformLocation(contour, n);
   for (const n of ['uContour', 'uSurface', 'uPixels', 'uRetreat', 'uWidth', 'uColour'])
     U[`surface:${n}`] = gl.getUniformLocation(surface, n);
   U['fMerge'] = gl.getUniformLocation(field, 'uMerge');
   U['pMerge'] = gl.getUniformLocation(piece, 'uMerge');
-  for (const n of 'uF0 uF1 uF2 uF3 uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uHorizon uLight uEdgeInk uLightA uDrawn uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uMesh uFold uSurface uKey uTint'.split(
+  for (const n of 'uF0 uF1 uF2 uF3 uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uHorizon uLight uEdgeInk uLightA uDrawn uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uMesh uSurface uKey uTint'.split(
     ' ',
   ))
     U[n] = gl.getUniformLocation(ink, n);
@@ -860,9 +867,9 @@ function setUp(gl: WebGL2RenderingContext): Gl {
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   const inst = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, inst);
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 4; i++) {
     gl.enableVertexAttribArray(1 + i);
-    gl.vertexAttribPointer(1 + i, 4, gl.FLOAT, false, FL * 4, i * 16);
+    gl.vertexAttribPointer(1 + i, i < 3 ? 4 : 1, gl.FLOAT, false, FL * 4, i * 16);
     gl.vertexAttribDivisor(1 + i, 1);
   }
   const pvao = gl.createVertexArray();
@@ -874,7 +881,7 @@ function setUp(gl: WebGL2RenderingContext): Gl {
   gl.bindBuffer(gl.ARRAY_BUFFER, pinst);
   for (let i = 0; i < PL / 4; i++) {
     gl.enableVertexAttribArray(1 + i);
-    gl.vertexAttribPointer(1 + i, 4, gl.FLOAT, false, PL * 4, i * 16);
+    gl.vertexAttribPointer(1 + i, i < 8 ? 4 : 2, gl.FLOAT, false, PL * 4, i * 16);
     gl.vertexAttribDivisor(1 + i, 1);
   }
   gl.bindVertexArray(null);
@@ -1169,6 +1176,10 @@ function drawGl(
               pc.sb,
               a.back ? 1 : 0,
               c.back ? 1 : 0,
+              a.section ?? 0,
+              c.section ?? 0,
+              0,
+              0,
             ],
             o,
           );
@@ -1200,6 +1211,10 @@ function drawGl(
             d.bright,
             d.halo,
             hard ? halfWidthOf(Math.sqrt(d.mass)) : 0,
+            d.section ?? 0,
+            0,
+            0,
+            0,
           ],
           o,
         );
@@ -1269,13 +1284,12 @@ function drawGl(
     );
     gl.uniform2f(U['uLine'] ?? null, f.drawn.outline, f.coloured ? 1 : 0);
     gl.uniform1f(U['uHard'] ?? null, 1 - f.drawn.merge);
-    gl.uniform1f(U['uFold'] ?? null, f.fold);
     gl.uniform1f(U['uMesh'] ?? null, fluid ? 2 : f.mesh ? 1 : 0);
     gl.uniform4fv(U['uKey'] ?? null, direction);
-    if (strength > 0) {
-      const scale = Math.max(10, Math.min(h, box[3] - box[1] - 2 * margin)) / 1.75;
+    // the occlusion pass reads it whenever it runs (a key light, or an ambient or lights), so it is always set
+    const scale = Math.max(10, Math.min(h, box[3] - box[1] - 2 * margin)) / 1.75;
+    if (strength > 0)
       gl.uniform3f(U['uSurface'] ?? null, 0.012 * scale, Math.min(22, Math.max(3, 0.03 * scale)), scale);
-    }
     const tn = f.drawn.tint;
     gl.uniform4f(U['uTint'] ?? null, (tn?.[0] ?? 0) / 255, (tn?.[1] ?? 0) / 255, (tn?.[2] ?? 0) / 255, tn ? 1 : 0);
     const reach = lightsFor(lights, box);
@@ -1409,6 +1423,7 @@ function drawMesh(G: Gl, m: FieldMesh, w: number, h: number): void {
   gl.uniform2f(G.U['mRes'] ?? null, w, h);
   gl.uniform2f(G.U['mZ'] ?? null, z0, z1 + 1e-3);
   gl.uniform3f(G.U['mCol'] ?? null, m.rgb[0] / 255, m.rgb[1] / 255, m.rgb[2] / 255);
+  gl.uniform3f(G.U['mMore'] ?? null, m.warmth ?? 0, m.bright ?? 0, m.halo ?? 0);
   gl.bindVertexArray(G.mvao);
   gl.bindBuffer(gl.ARRAY_BUFFER, G.mbuf);
   gl.disable(gl.BLEND);

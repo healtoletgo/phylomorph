@@ -195,34 +195,54 @@ function tissue(
     ...(o.folded ? { section: 'folded' as const } : {}),
   });
   if (!o.veins) return;
-  // the study's veins(): a midrib that tapers from base to tip, side veins thinner and fading before the margin
-  const P = o.P;
-  const n = P.length - 1;
-  const z = o.z;
-  const vw = Math.max(0.45, (o.veinW ?? 0.7) * (0.6 + 0.4 * z));
   // the study drew veins as anti-aliased lines with .8 px of soft edge each side; ink finer than a pixel breaks up, so
   // a vein is never drawn narrower than that line was seen
-  const seen = (hw: (s: number) => number) => (s: number) => Math.max(0.7, hw(s));
-  const end = 0.9;
-  const nrm = (p: Pt, sd: number): Point => [-Math.sin(p.a) * sd, Math.cos(p.a) * sd];
-  const vein = (kind: Kind, path: Point[], hw: (s: number) => number): void => {
-    out.push({ kind, path, left: hw, right: hw, colour: o.col, T: o.T, through: o.through, z, section: 'grooved' });
-  };
-  const mid: Point[] = [];
-  for (let i = 0; i <= n; i++) {
-    if (i / n > end) {
-      const q = at(P, end);
-      mid.push([q.x, q.y]);
-      break;
-    }
-    const p = P[i] as Pt;
-    mid.push([p.x, p.y]);
+  for (const v of veinPaths(o)) {
+    const hw = (s: number) => Math.max(0.7, v.hw(s));
+    out.push({
+      kind: v.kind,
+      path: v.path,
+      left: hw,
+      right: hw,
+      colour: o.col,
+      T: o.T,
+      through: o.through,
+      z: o.z,
+      section: 'grooved',
+    });
   }
-  vein(
-    'midrib',
-    mid,
-    seen((s) => vw * 0.5 * (1.3 - 0.85 * s)),
-  );
+}
+/** The study's veins(): a midrib that tapers from base to tip, side veins thinner and fading before the margin. */
+export function veinPaths(o: {
+  P: readonly Pt[];
+  hl: (s: number) => number;
+  hr: (s: number) => number;
+  veins?: 'net' | 'parallel' | 'fan' | null;
+  nv?: number;
+  veinW?: number;
+  z?: number;
+}): { kind: Kind; path: Point[]; hw: (s: number) => number }[] {
+  const { P, hl, hr } = o;
+  const n = P.length - 1;
+  const z = o.z ?? 1;
+  const vw = Math.max(0.45, (o.veinW ?? 0.7) * (0.6 + 0.4 * z));
+  const end = o.veins === 'fan' ? 0.78 : 0.9;
+  const nrm = (p: Pt, sd: number): Point => [-Math.sin(p.a) * sd, Math.cos(p.a) * sd];
+  const quad = quadPts;
+  const out: { kind: Kind; path: Point[]; hw: (s: number) => number }[] = [];
+  if (o.veins !== 'fan') {
+    const mid: Point[] = [];
+    for (let i = 0; i <= n; i++) {
+      if (i / n > end) {
+        const e = at(P, end);
+        mid.push([e.x, e.y]);
+        break;
+      }
+      const p = P[i] as Pt;
+      mid.push([p.x, p.y]);
+    }
+    out.push({ kind: 'midrib', path: mid, hw: (s) => vw * 0.5 * (1.3 - 0.85 * s) });
+  }
   if (o.veins === 'net') {
     const nv = o.nv ? o.nv : 6;
     for (let k = 1; k <= nv; k++) {
@@ -231,15 +251,15 @@ function tissue(
       const A = at(P, s0);
       const B = at(P, s1);
       for (const sd of [1, -1]) {
-        const hf = sd > 0 ? o.hl : o.hr;
+        const hf = sd > 0 ? hl : hr;
         const h0 = hf(s0);
         const h1 = hf(s1);
         if (h1 < 2.2) continue;
         const nA = nrm(A, sd);
         const nB = nrm(B, sd);
-        vein(
-          'vein',
-          quadPts(
+        out.push({
+          kind: 'vein',
+          path: quad(
             A.x,
             A.y,
             A.x + nA[0] * h0 * 0.5 + Math.cos(A.a) * h0 * 0.2,
@@ -247,11 +267,41 @@ function tissue(
             B.x + nB[0] * h1 * 0.78,
             B.y + nB[1] * h1 * 0.78,
           ),
-          seen((s) => vw * 0.3 * (1 - 0.7 * s)),
-        );
+          hw: (s) => vw * 0.3 * (1 - 0.7 * s),
+        });
       }
     }
+  } else if (o.veins === 'parallel') {
+    for (const f of [0.5, -0.5]) {
+      const line: Point[] = [];
+      for (let i = 0; i <= n; i++) {
+        const s = i / n;
+        if (s > 0.85) break;
+        const p = P[i] as Pt;
+        const hf = f > 0 ? hl : hr;
+        const nn = nrm(p, 1);
+        line.push([p.x + nn[0] * hf(s) * f, p.y + nn[1] * hf(s) * f]);
+      }
+      out.push({ kind: 'vein', path: line, hw: (s) => vw * 0.3 * (1 - 0.6 * s) });
+    }
+  } else if (o.veins === 'fan') {
+    const B = at(P, end);
+    const m = at(P, 0.45);
+    const p0 = P[0] as Pt;
+    for (const f of [-0.6, -0.28, 0, 0.28, 0.6]) {
+      const hf = f > 0 ? hl : hr;
+      const nn = nrm(B, 1);
+      const h = hf(end) * f;
+      const hm = hf(0.45) * f * 0.8;
+      const nm = nrm(m, 1);
+      out.push({
+        kind: 'vein',
+        path: quad(p0.x, p0.y, m.x + nm[0] * hm, m.y + nm[1] * hm, B.x + nn[0] * h, B.y + nn[1] * h),
+        hw: (s) => vw * 0.32 * (1 - 0.6 * s),
+      });
+    }
   }
+  return out;
 }
 
 export interface LeafOptions {

@@ -325,7 +325,6 @@ export function scene(
           depth: root.depth,
           lift: effectOf(root.now).lift,
           drawn: drawnOf(root.mat),
-          fold: 0,
           number: hash01(root.order),
           coloured: root.mat.colour !== undefined,
           ink: pal.ink,
@@ -335,15 +334,13 @@ export function scene(
         fields.set(root, fl);
         items.push({ field: fl });
       }
-      if (th.mesh) fl.mesh = { ...th.mesh, rgb: surface };
       const { bright, halo } = effectOf(th.now);
+      if (th.mesh) fl.mesh = { ...th.mesh, rgb: surface, bright, halo };
       // a thing's drops mostly share their warmth and grey: one colour for each run of the same
       let cw = Number.NaN;
       let cg = Number.NaN;
       let rgb = surface;
       for (const d of th.page) {
-        // a thing has one cross-section: its first stroke's, if its strokes disagree
-        if (d.section && fl.fold === 0 && fl.drops.length === 0) fl.fold = d.section === 'folded' ? 1 : -1;
         if (d.warmth !== cw || d.grey !== cg) {
           cw = d.warmth;
           cg = d.grey;
@@ -360,6 +357,7 @@ export function scene(
                 ? dropColour(d.colour as [number, number, number], pal, cw, cg)
                 : rgb,
           back: d.back ?? false,
+          section: d.section === 'folded' ? 1 : d.section === 'grooved' ? -1 : 0,
           weight: d.weight,
           warmth: d.warmth,
           grey: d.grey,
