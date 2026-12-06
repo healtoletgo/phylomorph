@@ -727,3 +727,22 @@ test('a hard edge follows a fast-widening stroke as one run; the field keeps its
     assert.ok(near(STROKE_SPACING * mid.ma, r, r * 0.02), `half-width ${w}`);
   }
 });
+
+test('drops gathering onto one another keep their field finite and their strips long enough to draw', () => {
+  const d = (x: number, y: number) => ({ x, y, mass: 40, weight: 1, warmth: 0, grey: 0 });
+  for (const gap of [0, 1e-9, 1e-5, 2e-4, 1e-3, 0.01, 0.1, 0.4]) {
+    const ds = [d(300, 200), d(300 + gap, 200), d(300, 200 + gap), d(300 - gap, 200), d(300, 200 - gap)];
+    const { pieces, lone } = strips(ds);
+    // a piece shorter than the shader's 32-bit places can hold is noise: none is made
+    for (const p of pieces) assert.ok(p.i === p.j || Math.hypot(p.bx - p.ax, p.by - p.ay) >= 0.19, `gap ${gap}`);
+    assert.ok(pieces.length + lone.length > 0);
+    for (const [x, y] of [
+      [300, 200],
+      [301, 200],
+      [300, 205],
+    ] as const) {
+      const f = fieldAt(ds, x, y).F;
+      assert.ok(Number.isFinite(f) && f > 0, `gap ${gap} at ${x},${y}`);
+    }
+  }
+});

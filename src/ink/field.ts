@@ -113,6 +113,9 @@ export const JOIN = 0.6;
 export const NEAR = 1;
 /** ... and the larger radius is no more than this many times the smaller (a gentle taper). */
 export const TAPER = 1.4;
+/** The shortest gap a piece spans (px): the shader holds places in 32 bits, which cannot tell a shorter piece's direction or
+ * length from rounding (gathering drops meeting), so drops closer than this stay lone drops, which sum to the same field. */
+export const FINEST = 0.2;
 
 /**
  * One piece of a strip: a straight stretch from a to b, its mass per unit length and its drops per unit length at each
@@ -153,7 +156,7 @@ function joins(a: StripDrop, b: StripDrop, hard: boolean): boolean {
   const lo = Math.min(ra, rb);
   const L = Math.hypot(b.x - a.x, b.y - a.y);
   // two drops closer than NEAR join whatever their size: no texel can see between them (a fine stroke's drops)
-  return lo > 0 && L > 1e-4 && (L <= JOIN * lo || L <= NEAR) && (hard || Math.max(ra, rb) <= TAPER * lo);
+  return lo > 0 && L > FINEST && (L <= JOIN * lo || L <= NEAR) && (hard || Math.max(ra, rb) <= TAPER * lo);
 }
 
 /** How far a drop may lie off its piece's line, as a share of its radius, and how far its values may stray from linear. */

@@ -930,13 +930,14 @@ var Ink = (() => {
   var JOIN = 0.6;
   var NEAR = 1;
   var TAPER = 1.4;
+  var FINEST = 0.2;
   function joins(a, b, hard) {
     if (a.of !== b.of) return false;
     const ra = Math.sqrt(a.mass);
     const rb = Math.sqrt(b.mass);
     const lo = Math.min(ra, rb);
     const L = Math.hypot(b.x - a.x, b.y - a.y);
-    return lo > 0 && L > 1e-4 && (L <= JOIN * lo || L <= NEAR) && (hard || Math.max(ra, rb) <= TAPER * lo);
+    return lo > 0 && L > FINEST && (L <= JOIN * lo || L <= NEAR) && (hard || Math.max(ra, rb) <= TAPER * lo);
   }
   var STRAIGHT = 0.015;
   var LINEAR = 0.015;
