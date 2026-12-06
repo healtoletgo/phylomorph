@@ -548,7 +548,9 @@ void main(){
   // In the same depth units for every surface, take off the local slope so a smooth surface does not shade itself.
   float sh=0., ksh=0., ao=0.;
   float key=uKey.w*uDrawn.w;
-  if(key>0. && F>=1.){
+  // ambient occlusion: once a scene sets ambient or adds a light, ambient reaches less of what nearby surfaces enclose
+  bool aoOn=uAmb<.999 || uN>0;
+  if((key>0. || aoOn) && F>=1.){
     float z=uMesh>1.5 ? surfaceAt(uv).x : (meshed>.5 ? g3.z/max(g3.w,1e-4) : hgt(F)*${SLOPE.toFixed(1)});
     vec2 px=uSpan/uRes;
     float za=surfaceAt(uv+vec2(2.,0.)*px).x, zb=surfaceAt(uv-vec2(2.,0.)*px).x;
@@ -614,7 +616,7 @@ void main(){
     float th=${THROUGH.toFixed(2)}*a*behind*(1.-t)*(1.-t)*smoothstep(0.,.12,t)*min(1.,uDrawn.y/${INK_TRANSLUCENCY.toFixed(2)});
     th+=.95*a*behind*body*mix(1.,.6,t*(1.-body))*smoothstep(0.,.06,t); th*=1.+${(BACK_THROUGH-1).toFixed(2)}*back; through+=th; thr+=th*uLight*(uTint.w>.5 ? uTint.rgb : tint(col));
   }
-  keep=uAmb+lit; // the thing's look: its colour x (ambient + the light that reaches it)
+  keep=uAmb*(aoOn ? 1.-.5*ao : 1.)+lit; // the thing's look: its colour x (ambient + the light that reaches it)
   keep=mix(1.,keep,uDrawn.w); // a contrast colour (uncoloured ink) is never lit: one tone
   vec3 c=col*keep+uLight*uMat.x*min(spec,1.)*uDrawn.w; through=clamp(through,0.,1.);
   if(key>0.){
