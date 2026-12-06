@@ -284,19 +284,19 @@ void main(){
 }`;
 /** taps each side of the subsurface blur, and its reach as a share of the thing's size at full translucency */
 const SSS_TAPS = 10;
-const SSS_REACH = 0.07;
+const SSS_REACH = 0.16;
 /**
  * Subsurface scattering (Jimenez et al., Separable Subsurface Scattering): the diffuse light of translucent matter, blurred
  * in two separable passes, each colour by its own width (the tint's), never across a gap in depth or off the matter.
  */
 const FS_BLUR = `#version 300 es
 precision highp float;
-uniform sampler2D uA, uB; uniform vec2 uDir; uniform vec3 uReach; // direction (device px); radius (px) of translucent light, depth gap kept
-out vec4 o;
+uniform sampler2D uA, uB, uC; uniform vec2 uDir; uniform vec3 uReach; // direction (device px); radius (px) of translucent light, depth gap kept
+layout(location=0) out vec4 o; layout(location=1) out vec4 o1;
 void main(){
-  ivec2 q=ivec2(gl_FragCoord.xy); vec4 a=texelFetch(uA,q,0), b=texelFetch(uB,q,0);
-  if(b.w<.5){ o=a; return; }
-  vec3 acc=a.rgb, wsum=vec3(1.); ivec2 sz=textureSize(uA,0);
+  ivec2 q=ivec2(gl_FragCoord.xy); vec4 a=texelFetch(uA,q,0), b=texelFetch(uB,q,0), cc=texelFetch(uC,q,0);
+  if(b.w<.5){ o=a; o1=cc; return; }
+  vec3 acc=a.rgb, wsum=vec3(1.); vec4 accC=cc; vec4 wC=vec4(1.); ivec2 sz=textureSize(uA,0);
   for(int i=1;i<=${SSS_TAPS};i++) for(int sg=-1;sg<=1;sg+=2){
     float u=float(i)/${SSS_TAPS.toFixed(1)};
     vec3 r=uReach.x*(.3+1.1*clamp(b.rgb,0.,1.)); // light that travels far inside is the tint's colour
@@ -307,9 +307,11 @@ void main(){
       vec4 sa=texelFetch(uA,p,0), sb=texelFetch(uB,p,0);
       float ok=sb.w>.5 && abs(sa.w-a.w)<uReach.y ? 1. : 0.;
       acc[c]+=sa[c]*w*ok; wsum[c]+=w*ok;
+      vec4 sc=texelFetch(uC,p,0); accC[c]+=sc[c]*w*ok; wC[c]+=w*ok;
+      if(c==1){ accC.w+=sc.w*w*ok; wC.w+=w*ok; }
     }
   }
-  o=vec4(acc/wsum, a.w);
+  o=vec4(acc/wsum, a.w); o1=accC/wC;
 }`;
 /** Exposure: a matte surface lit full-on peaks at its colour times this, leaving range above it for gloss (sheen). */
 const EXPOSURE = 0.85;
@@ -345,8 +347,8 @@ uniform vec4 uShadow;
 uniform float uHard, uRaster; // uRaster: its edge is where triangles end (a solid mesh), not a field's contour
 uniform vec3 uSurface; // depth bias and reach in CSS px, followed by the height used to scale the shade
 uniform vec4 uKey, uTint; // light direction and strength; transmitted colour and whether it is set
-uniform int uPass; uniform sampler2D uBl; // uPass 1: write the diffuse light itself (for the subsurface blur); uBl: that light, blurred
-layout(location=0) out vec4 o; layout(location=1) out vec4 o1;
+uniform int uPass; uniform sampler2D uBl, uBt; // uPass 1: write the diffuse light itself (for the subsurface blur); uBl: that light, blurred
+layout(location=0) out vec4 o; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;
 // every read of the ink buffer stays in this scene's part of it (other scenes' ink, or nothing, lies past it), as the
 // texture's own edge clamps at the other two sides
 vec4 f0(vec2 q){ return texture(uF0, clamp(q, .5*uTexel, uSpan-.5*uTexel)); }
@@ -513,7 +515,7 @@ void main(){
   vec3 Tk=uTint.w>.5 ? uTint.rgb : tint(col);
   float tisT=smoothstep(${INK_TRANSLUCENCY.toFixed(2)},1.,uDrawn.y)*clamp(texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel)).z/max(F,1e-4),0.,1.)*(1.-meshed); // a folded cross-section (a leaf, a petal) is a thin sheet: its thickness a small share of the field's; veins thicker
   float tB=clamp(t,0.,1.)*(1.-.9*tisT)+(.3+.5*vein)*tisT;
-  vec3 Tth=min(vec3(1.),1.6*exp(log(clamp(Tk,.02,1.))*${THICK_X.toFixed(1)}*(.2+tB))); // Beer-Lambert: the tint's own absorption through the thickness
+  vec3 Tth=exp(log(clamp(Tk,.02,1.))*${THICK_X.toFixed(1)}*(.2+tB)); // Beer-Lambert: the tint's own absorption through the thickness
   // tissue (a hard-edged material: a leaf, a blade, a petal), lit as the vegetation study lit it: where on its stroke this
   // is (along it, and the share of the way out to its edge), the light behind it as tissue feels it, and the glow of
   // that light through it
@@ -573,18 +575,19 @@ void main(){
     }
   }
   if(uPass==1){ // the light pass: the light that reaches this point, its depth, the matter's tint, whether it is here
-    o=vec4(eS,eS,eS,surfaceAt(uv).x); o1=vec4(Tk, full); return; }
+    o=vec4(eS,eS,eS,surfaceAt(uv).x); o1=vec4(Tk, full); o2=vec4(thr, through); return; }
   // subsurface scattering: light that enters translucent matter diffuses inside, so the light at a point is the light round it
   // (blurred, wider in the colours the matter's tint lets travel); translucency 0 keeps the sharp light
+  if(uDrawn.y>0.){ vec4 bt=texelFetch(uBt, ivec2(gl_FragCoord.xy), 0); thr=mix(thr, bt.rgb, uDrawn.y); through=mix(through, bt.w, uDrawn.y); } // the light through the body diffuses too
   if(uDrawn.y>0.){ vec3 eB=texelFetch(uBl, ivec2(gl_FragCoord.xy), 0).rgb; c+=col*${EXPOSURE.toFixed(2)}*(mix(vec3(eS), eB, uDrawn.y)-eS); }
   if(uHard*tissue>0.){
     // the study's law: its own colour where little light passes, what lies behind it tinted where much does, and the
     // glow of the light through it, whiter with distance, yellower toward the thin margin
-    vec3 T=uTint.w>.5 ? uTint.rgb : tint(col); T=mix(T, vec3(1.), (1.-zT)*.5); T=mix(T, T*vec3(1.05,1.05,.74), eAc*eAc*.7);
+    vec3 T=uTint.w>.5 ? uTint.rgb : tint(col); 
     float face=1.-min(.86, blT*1.15);
     vec3 seen=mix(uHorizon, uLight, clamp(blrT*1.4,0.,1.));
     vec3 cT=c*face + seen*mix(vec3(1.),T,smoothstep(.004,.03,blT))*(1.-face);
-    cT+=smoothstep(0.,.04,blT)*uLight*(T*glTint+glWhite)*min(1.,thT*.8)*mix(1.,2.4,uNight);
+    cT+=smoothstep(0.,.04,blT)*uLight*T*(glTint+glWhite)*min(1.,thT*.8)*mix(1.,2.4,uNight);
     c=mix(mix(c, thr/max(through,1e-4), through), cT, uHard*tissue);
   } else c=mix(c, thr/max(through,1e-4), through);
   // a hard-edged body's own law replaces the point lights' through-light above; the key's passes through it the same way
@@ -641,7 +644,7 @@ interface Gl {
   blur: WebGLProgram;
   /** the subsurface targets: light and depth (two, blurred across then down), the tint and presence, and their frame buffers */
   sss: {
-    t: [WebGLTexture, WebGLTexture, WebGLTexture];
+    t: [WebGLTexture, WebGLTexture, WebGLTexture, WebGLTexture, WebGLTexture];
     f: [WebGLFramebuffer, WebGLFramebuffer, WebGLFramebuffer];
     w: number;
     h: number;
@@ -948,7 +951,7 @@ function setUp(gl: WebGL2RenderingContext): Gl {
   const light = prog(VS_FIELD, FS_LIGHT);
   const blur = prog(VS_FULL, FS_BLUR);
   const U: Record<string, WebGLUniformLocation | null> = {};
-  for (const n of ['uA', 'uB', 'uDir', 'uReach']) U[`blur:${n}`] = gl.getUniformLocation(blur, n);
+  for (const n of ['uA', 'uB', 'uC', 'uDir', 'uReach']) U[`blur:${n}`] = gl.getUniformLocation(blur, n);
   for (const [k, p] of [
     ['f', field],
     ['p', piece],
@@ -966,7 +969,7 @@ function setUp(gl: WebGL2RenderingContext): Gl {
   U['fMerge'] = gl.getUniformLocation(field, 'uMerge');
   U['pMerge'] = gl.getUniformLocation(piece, 'uMerge');
   U['pRelief'] = gl.getUniformLocation(piece, 'uRelief');
-  for (const n of 'uF0 uF1 uF2 uF3 uRel uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uHorizon uLight uEdgeInk uLightA uDrawn uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uRaster uSurface uKey uTint uPass uBl'.split(
+  for (const n of 'uF0 uF1 uF2 uF3 uRel uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uHorizon uLight uEdgeInk uLightA uDrawn uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uRaster uSurface uKey uTint uPass uBl uBt'.split(
     ' ',
   ))
     U[n] = gl.getUniformLocation(ink, n);
@@ -1461,9 +1464,14 @@ function drawGl(
     gl.bindTexture(gl.TEXTURE_2D, G.tex[1]);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, G.tex[0]);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, G.tex[2]);
     gl.activeTexture(gl.TEXTURE5);
     gl.bindTexture(gl.TEXTURE_2D, G.sss?.t[0] ?? null);
     gl.uniform1i(U['uBl'] ?? null, 5);
+    gl.activeTexture(gl.TEXTURE6);
+    gl.bindTexture(gl.TEXTURE_2D, G.sss?.t[3] ?? null);
+    gl.uniform1i(U['uBt'] ?? null, 6);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, W, H);
@@ -1485,7 +1493,13 @@ function scatter(G: Gl, W: number, H: number, k: number, reach: number, gap: num
   if (!G.sss || G.sss.w < W || G.sss.h < H) {
     const w = Math.max(W, G.sss?.w ?? 0);
     const h = Math.max(H, G.sss?.h ?? 0);
-    const t: [WebGLTexture, WebGLTexture, WebGLTexture] = [gl.createTexture(), gl.createTexture(), gl.createTexture()];
+    const t: [WebGLTexture, WebGLTexture, WebGLTexture, WebGLTexture, WebGLTexture] = [
+      gl.createTexture(),
+      gl.createTexture(),
+      gl.createTexture(),
+      gl.createTexture(),
+      gl.createTexture(),
+    ];
     for (const tex of t) {
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
@@ -1505,15 +1519,18 @@ function scatter(G: Gl, W: number, H: number, k: number, reach: number, gap: num
         gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, tx, 0);
       gl.drawBuffers(ts.map((_, i) => gl.COLOR_ATTACHMENT0 + i));
     };
-    attach(f[0], t[0], t[2]); // light and depth, and the tint with whether the matter is here
-    attach(f[1], t[1]);
-    attach(f[2], t[0]);
+    attach(f[0], t[0], t[2], t[3]); // light and depth; the tint and whether the matter is here; the light through the body
+    attach(f[1], t[1], t[4]);
+    attach(f[2], t[0], t[3]);
     G.sss = { t, f, w, h };
     gl.bindTexture(gl.TEXTURE_2D, G.tex[0]); // unit 0 holds the ink buffer again
   }
   const { t, f } = G.sss;
-  gl.activeTexture(gl.TEXTURE5); // the blurred light is read by the final pass only: not while it is drawn into
-  gl.bindTexture(gl.TEXTURE_2D, null);
+  for (const unit of [gl.TEXTURE5, gl.TEXTURE6]) {
+    // the blurred light is read by the final pass only: not while it is drawn into
+    gl.activeTexture(unit);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+  }
   gl.activeTexture(gl.TEXTURE0);
   gl.disable(gl.BLEND);
   gl.bindFramebuffer(gl.FRAMEBUFFER, f[0]);
@@ -1527,18 +1544,21 @@ function scatter(G: Gl, W: number, H: number, k: number, reach: number, gap: num
   gl.useProgram(G.blur);
   gl.uniform1i(U['blur:uA'] ?? null, 0);
   gl.uniform1i(U['blur:uB'] ?? null, 1);
+  gl.uniform1i(U['blur:uC'] ?? null, 2);
   gl.uniform3f(U['blur:uReach'] ?? null, reach * k, gap, 0);
   gl.activeTexture(gl.TEXTURE1);
   gl.bindTexture(gl.TEXTURE_2D, t[2]);
-  gl.activeTexture(gl.TEXTURE0);
-  const pass = (from: WebGLTexture, to: WebGLFramebuffer, x: number, y: number): void => {
-    gl.bindTexture(gl.TEXTURE_2D, from);
+  const pass = (a: WebGLTexture, c: WebGLTexture, to: WebGLFramebuffer, x: number, y: number): void => {
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, c);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, a);
     gl.bindFramebuffer(gl.FRAMEBUFFER, to);
     gl.uniform2f(U['blur:uDir'] ?? null, x, y);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
-  pass(t[0], f[1], 1, 0);
-  pass(t[1], f[2], 0, 1);
+  pass(t[0], t[3], f[1], 1, 0);
+  pass(t[1], t[4], f[2], 0, 1);
 }
 
 /** Write the mesh's distance from the contour back as ink, before drops add their own shares. */
