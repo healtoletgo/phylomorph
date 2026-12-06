@@ -306,6 +306,8 @@ const {
   BACK: SSS_BACK,
   FLOOR: SSS_FLOOR,
   BEHIND: SSS_BEHIND,
+  G: SSS_G,
+  BOOST: SSS_BOOST,
 } = SSS;
 /** light.ts's falloff, in the shaders */
 const FALL = 'float fall(float u){ return u>=1. ? 0. : pow(1.-max(u,0.), 1.5); }';
@@ -372,6 +374,13 @@ float pathIn(vec2 uv, vec3 L, float H0, float jit, float size){
     d+=ds*w*coverIn(uv+L.xy*s*px); }
   return d/size;
 }
+// Forward scattering: light passing through translucent matter mostly keeps its direction, so the viewer sees the glow gathered where
+// the light sits behind. Henyey-Greenstein on the angle between the view ray and the direction toward the light, scaled from 0 (the
+// light straight in front, where nothing comes forward) to 1 (straight behind); the transmitted light is 1 + BOOST of that.
+float hg(float c){ float g=${SSS_G.toFixed(2)}; return (1.-g*g)/pow(1.+g*g-2.*g*c,1.5); }
+float fwd(vec3 D, vec3 W){ float lo=hg(-1.), hi=hg(1.); return 1.+${SSS_BOOST.toFixed(2)}*(hg(clamp(dot(D,W),-1.,1.))-lo)/(hi-lo); }
+// the view ray through a pixel: a distant light's angle to it is how far the pixel is from the light's disc (the frame's x, and y over 1.6, are the direction's x and y)
+vec3 viewRay(vec2 p){ vec2 q=vec2(2.*(p.x/uRes.x-.5), 2.*(.5-p.y/uRes.y)/1.6); return normalize(vec3(q,-sqrt(max(1.-dot(q,q),.04)))); }
 float thick(float F){ return F<=1. ? 0. : (F-1.)/(F+1.); }
 float hgt(float F){ return F<=1. ? 0. : 1.-inversesqrt(F); }
 // Front depth in CSS pixels and whether there is a surface here. A triangle writes its own depth; the field has height.
@@ -509,7 +518,7 @@ void main(){
   // thickness: the record's (a drop's from its field, a mesh's own); a folded cross-section (a leaf, a petal) is a thin sheet, its veins thicker
   float sheet=clamp(texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel)).z/max(F,1e-4),0.,1.)*(1.-meshed);
   float size=max(uSurface.z,1.), H0=${SSS_THICK.toFixed(2)}*size*(${SSS_FLOOR.toFixed(2)}+mix(clamp(t,0.,1.), .12+.34*vein, .9*sheet));
-  float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+  float jit=.5; // mid-step, the same everywhere: the march's weights ramp smoothly, so a fixed offset leaves no grain (a per-pixel jitter did)
   vec3 sig=${SSS_SIGMA.toFixed(2)}*(2.-uDrawn.y)*(1.+${SSS_TINT.toFixed(2)}*(1.-Tk))*vec3(.92,1.,1.15); // per colour: the tint's own absorption, gently; blue dies first, so deep light is warm
   float into=uDrawn.y*uDrawn.w*${SSS_SPLIT.toFixed(2)}; // the share of each light that enters the body
   float amount=into*(1.+${(BACK_THROUGH - 1).toFixed(2)}*back);
@@ -532,7 +541,7 @@ void main(){
     lit+=${FACING.toFixed(2)}*a*(1.-into)*max(0.,(dot(n,Lv)+.5*uDrawn.y)/(1.+.5*uDrawn.y)); // wrap diffuse: translucent matter takes light past its terminator
     if(uMat.x>0.) spec+=a*pow(max(dot(n,normalize(Lv+vec3(0.,0.,1.))),0.), mix(8.,90.,uMat.x));
     reflT+=a*max(dot(n,Lv),0.); glossT+=a*pow(max(dot(n,normalize(Lv+vec3(0.,0.,1.))),0.),${GLOSS.toFixed(0)}.);
-    if(amount>0.){ vec3 th=a*(1.+${SSS_GAIN.toFixed(2)}*(1.-max(Lv.z,0.)))*through(sig,pathIn(uv,vec3(Lv.x,-Lv.y,Lv.z),H0,jit,size)); scat+=th; scatBack+=th*clamp(-${SSS_BACK.toFixed(2)}*Lv.z,0.,1.); } // light that enters where it falls and travels through
+    if(amount>0.){ vec3 th=a*(1.+${SSS_GAIN.toFixed(2)}*(1.-max(Lv.z,0.)))*fwd(Lv,vec3(0.,0.,-1.))*through(sig,pathIn(uv,vec3(Lv.x,-Lv.y,Lv.z),H0,jit,size)); scat+=th; scatBack+=th*clamp(-${SSS_BACK.toFixed(2)}*Lv.z,0.,1.); } // light that enters where it falls and travels through
   }
   float rch=(aoOn && g3.w>0.) ? 1.-clamp(sAl,0.,1.) : 1.; // a mesh's own enclosure, worked out from its shape
   keep=uAmb*rch*(aoOn ? (1.-.5*ao)*(1.-.14*(1.-clamp(n.z,0.,1.))) : 1.)+lit; // the thing's look: its colour x (ambient + the light that reaches it)
@@ -542,7 +551,7 @@ void main(){
     float lam=dot(vec3(n.x,-n.y,n.z),uKey.xyz);
     // the same law as a point light's: light wraps past the terminator, and travels through the body
     lam=(lam+.5*uDrawn.y)/(1.+.5*uDrawn.y);
-    if(amount>0.){ float kz=uKey.z/max(length(uKey.xyz),1e-3); vec3 th=key*mix(1.-uAmb,${SSS_BEHIND.toFixed(2)},clamp(-kz,0.,1.))*(1.-.6*clamp(.42*ksh+.12*sh,0.,.8))*(1.+${SSS_GAIN.toFixed(2)}*(1.-max(kz,0.)))*through(sig,pathIn(uv,vec3(uKey.x,uKey.y,uKey.z)/max(length(uKey.xyz),1e-3),H0,jit,size)); scat+=th; scatBack+=th*clamp(-${SSS_BACK.toFixed(2)}*kz,0.,1.); }
+    if(amount>0.){ float kz=uKey.z/max(length(uKey.xyz),1e-3); vec3 th=key*mix(1.-uAmb,${SSS_BEHIND.toFixed(2)},clamp(-kz,0.,1.))*(1.-.6*clamp(.42*ksh+.12*sh,0.,.8))*(1.+${SSS_GAIN.toFixed(2)}*(1.-max(kz,0.)))*fwd(uKey.xyz/max(length(uKey.xyz),1e-3),viewRay(p))*through(sig,pathIn(uv,vec3(uKey.x,uKey.y,uKey.z)/max(length(uKey.xyz),1e-3),H0,jit,size)); scat+=th; scatBack+=th*clamp(-${SSS_BACK.toFixed(2)}*kz,0.,1.); }
     // the key adds its light on what faces it; what it cannot reach keeps the ambient; shadows are light that does not arrive
     float cmE=(uAmb*rch+(1.-uAmb)*(1.-into)*smoothstep(-.1,.9,(.5*lam+.5))*(1.-clamp(.42*ksh+.12*sh,0.,.8)))*(1.-.3*ao);
     vec3 cm=col*${EXPOSURE.toFixed(2)}*cmE;

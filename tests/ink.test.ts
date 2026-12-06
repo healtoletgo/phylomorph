@@ -18,7 +18,17 @@ import {
 } from '../src/ink/drops.ts';
 import { CUT, coverage, fieldAt, HI, LO, shareAt, strips, thickness } from '../src/ink/field.ts';
 import { onInk, onTriangles, pick } from '../src/ink/hit.ts';
-import { ambientShadow, falloff, inkLit, lightness, normalOf, shadowShift, tint, toward } from '../src/ink/light.ts';
+import {
+  ambientShadow,
+  falloff,
+  forward,
+  inkLit,
+  lightness,
+  normalOf,
+  shadowShift,
+  tint,
+  toward,
+} from '../src/ink/light.ts';
 import {
   coloursOf,
   drawnOf,
@@ -741,4 +751,16 @@ test('one rendering path: the inking pass reads the surface record, and asks the
     const body = src.slice(at, src.indexOf('`;', at));
     assert.ok(/o0=/.test(body) && /o1=/.test(body) && /o2=/.test(body) && /o3=/.test(body), `${fs} writes the record`);
   }
+});
+
+test('forward scattering: nothing extra from a light in front, the most from one straight behind, rising between', () => {
+  assert.equal(forward(-1), 1);
+  assert.ok(forward(1) > 2);
+  let last = 0;
+  for (let c = -1; c <= 1; c += 0.1) {
+    const f = forward(c);
+    assert.ok(f >= last);
+    last = f;
+  }
+  assert.ok(forward(0.9) - 1 > 3 * (forward(0.3) - 1), 'a lobe: close to the light is far brighter than across');
 });

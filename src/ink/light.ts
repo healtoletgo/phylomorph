@@ -78,8 +78,21 @@ export const SSS = {
   GRAZE: 0.06,
   FLOOR: 0.1,
   BACK: 1.5,
-  BEHIND: 0.8,
+  BEHIND: 0.35,
+  G: 0.8,
+  BOOST: 5,
 } as const;
+
+/**
+ * Forward scattering: light through translucent matter mostly keeps its direction. The Henyey-Greenstein phase (G: how forward),
+ * for c, the cosine of the angle between the view ray and the direction toward the light (1 where the light is straight behind),
+ * scaled from 0 where the light is straight in front to 1 where it is straight behind; the transmitted light is multiplied by
+ * 1 + BOOST of that. The shader's `fwd` is this.
+ */
+export const forward = (c: number): number => {
+  const hg = (x: number) => (1 - SSS.G * SSS.G) / (1 + SSS.G * SSS.G - 2 * SSS.G * x) ** 1.5;
+  return 1 + (SSS.BOOST * (hg(c) - hg(-1))) / (hg(1) - hg(-1));
+};
 
 /** The share of light left after it has travelled d (in sizes) through matter of absorption sigma. */
 export const transport = (sigma: number, d: number): number =>
