@@ -1,0 +1,43 @@
+# Build the pages and publish them to phylomorph.healtoletgo.com on every push to main.
+# The site: docs/phylomorph at the root, the other design folders beside it (their ../ links are to each other).
+name: Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # the light check needs a local Chrome; it runs in npm run check before each push
+      - name: Check (types, lint, build, tests)
+        run: npm run typecheck && npm run lint && npm run build && npm test
+      - name: Assemble the site
+        run: |
+          mkdir _site
+          cp -R docs/phylomorph/. _site/
+          cp -R docs/ink docs/vegetation docs/human-form docs/explorers docs/landscape _site/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      # the artifact just uploaded is not always listed at once; deploy-pages looks it up by name
+      - run: sleep 10
+      - id: deployment
+        uses: actions/deploy-pages@v4
