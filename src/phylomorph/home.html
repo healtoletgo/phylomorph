@@ -9,6 +9,7 @@
     :root {
       --ground: #1d241b;
       --panel: #232b20;
+      --sky: linear-gradient(180deg, #5f93c9 0%, #8fb6dd 70%, #b5cfe8 100%);
       --text: #ece7db;
       --soft: #c9c6b8;
       --muted: #9aa190;
@@ -258,6 +259,12 @@
       aspect-ratio: 3 / 2;
       border-radius: 10px;
       background: rgba(0, 0, 0, 0.18);
+    }
+    .grid canvas,
+    .sw canvas,
+    .form canvas,
+    .build canvas {
+      background: var(--sky);
     }
     .grid canvas {
       display: block;

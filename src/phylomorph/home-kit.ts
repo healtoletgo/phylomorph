@@ -130,7 +130,7 @@ export function sunDisc(s: Scene, radius = 0.07): void {
     },
     depth: -3,
     material: { glow: 1, colour: hex('#fff3c8') },
-    drops: (f) => (way(f)[2] < 0 ? [drop(0, 0, (size(f) * radius * 0.12) ** 2, {})] : []),
+    drops: (f) => (way(f)[2] < 0 ? [drop(0, 0, (size(f) * radius * 0.3) ** 2, {})] : []),
   });
 }
 
