@@ -1,6 +1,9 @@
 // The home page's hand column: the body study's own hand (studies/body.ts, the 'hand' detail), drawn by the library.
-import { type Drop, divide, drop, type Frame, type Material, massOf, type Point, swell } from '../ink/index.ts';
-import { type Body, boneEnd, fk, poseOf, readBody, seen, skinned, type View } from './body.ts';
+
+import { released, sampleMesh } from '../ink/divide.ts';
+import type { FieldMesh } from '../ink/gl.ts';
+import { type Drop, divide, type Frame, type Material } from '../ink/index.ts';
+import { type Body, boneEnd, fk, poseOf, readBody, surfaceOf, type View } from './body.ts';
 import { leafInk } from './home-forms.ts';
 import { beadSpots, breathing, demo, parting, rainbow } from './home-kit.ts';
 import { point, size } from './studies/study.ts';
@@ -9,12 +12,11 @@ let body: Body | undefined;
 let scratch = new Float32Array(0);
 let mask: Uint8Array | undefined;
 let key = '';
-let kept: Drop[] = [];
-let scale = 0;
-let scaleKey = '';
+let kept: Made | undefined;
 
-/** the hand's surface drops, its fingers curling a little with the breath; `k` scales the whole view */
-function surface(b: Body, f: Frame, k: number): Drop[] {
+type Made = { drops: Drop[]; mesh: FieldMesh };
+/** the hand's surface, its fingers curling a little with the breath; `k` scales the whole view, `down` lowers it in the cell */
+function surface(b: Body, f: Frame, k: number): Made {
   const bend = f.still ? 0.15 : 0.3 * breathing(f);
   const p = poseOf(b, { kind: 'pose', key: 'standing' }, 0);
   for (let i = 2; i <= 5; i++)
@@ -29,35 +31,26 @@ function surface(b: Body, f: Frame, k: number): Drop[] {
   const view: View = { at: [0, 0], unit: size(f) * 4.9 * k, yaw };
   const p0 = boneEnd(b, sk, view, 'wrist.R', 'head');
   const p1 = boneEnd(b, sk, view, 'finger3-2.R', 'tail');
-  const target = point(f, 0.5, 0.51);
+  const target = point(f, 0.5, 0.52);
   view.at = [target[0] - p0[0] * 0.44 - p1[0] * 0.56, target[1] - p0[1] * 0.44 - p1[1] * 0.56];
-  const { skin } = b;
-  if (scratch.length < skin.pos.length) scratch = new Float32Array(skin.pos.length);
-  skinned(skin, sk, scratch);
-  const out: Drop[] = [];
-  for (let i = 0; i < skin.size.length; i++) {
-    if (!mask?.[i]) continue;
-    const [x, y] = seen(b, view, scratch[i * 3] ?? 0, scratch[i * 3 + 1] ?? 0, scratch[i * 3 + 2] ?? 0);
-    const r = (((skin.size[i] ?? 0) * view.unit) / b.height) * 0.41;
-    if (r > 0 && x + 3 * r >= 0 && x - 3 * r <= f.w && y + 3 * r >= 0 && y - 3 * r <= f.h) out.push(drop(x, y, r * r));
+  if (scratch.length < b.skin.pos.length) scratch = new Float32Array(b.skin.pos.length);
+  const s = surfaceOf(b, 'skin', sk, view, scratch);
+  const tri: number[] = [];
+  for (let i = 0; i + 2 < b.triangles.length; i += 3) {
+    const [x, y, z] = [b.triangles[i] ?? 0, b.triangles[i + 1] ?? 0, b.triangles[i + 2] ?? 0];
+    if (mask?.[x] && mask[y] && mask[z]) tri.push(x, y, z);
   }
-  return out;
+  const mesh = { ...s, tri: Uint16Array.from(tri) } as unknown as FieldMesh;
+  return { drops: [...sampleMesh(mesh as never)], mesh };
 }
 
-/** the hand, holding the same mass as the cell's leaf */
-function hand(f: Frame): Drop[] {
-  if (!body) return [];
+/** the hand, filling its cell as the leaf does */
+function hand(f: Frame): Made | undefined {
+  if (!body) return undefined;
   const k = `${f.w}|${f.h}|${f.t}`;
-  if (k === key) return kept;
-  const sk = `${f.w}|${f.h}`;
-  if (sk !== scaleKey) {
-    scaleKey = sk;
-    scale = Math.sqrt(leafInk(f) / Math.max(1, massOf(surface(body, f, 1))));
-  }
+  if (k === key && kept) return kept;
   key = k;
-  const drops = surface(body, f, scale);
-  const c = point(f, 0.5, 0.5);
-  kept = swell(drops, breathing(f), 0.04, c as Point, f) as Drop[];
+  kept = surface(body, f, 1.7);
   return kept;
 }
 
@@ -65,11 +58,15 @@ const make = (id: string, material: (f: Frame) => Material, parts = false): void
   const s = demo(id, (sc) =>
     sc.add({
       material,
+      mesh: (f) => {
+        const h = hand(f);
+        const u = parts ? parting(f, leafInk(f)).apart : 0;
+        return h && released(u) < 1 ? { ...h.mesh, release: released(u) } : null;
+      },
       drops: (f) => {
         const h = hand(f);
-        if (!parts || h.length === 0) return h;
-        const u = parting(f, leafInk(f)).apart;
-        return u === 0 ? h : divide(h, beadSpots(f), u, f, 0);
+        const u = parts ? parting(f, leafInk(f)).apart : 0;
+        return h && u > 0 ? divide(h.drops, beadSpots(f), u, f, 0) : [];
       },
     }),
   );

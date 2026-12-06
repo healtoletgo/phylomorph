@@ -76,12 +76,53 @@ export function massOf(ds: readonly Drop[]): number {
   }
   return (n * c * c) / Math.PI;
 }
+/** each drop's own share of the real area the ink covers: overlapping drops split the ground they share */
+function shares(ds: readonly Drop[]): number[] {
+  const c = 2;
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const d of ds) {
+    const r = radiusOf(d);
+    x0 = Math.min(x0, d.x - r);
+    y0 = Math.min(y0, d.y - r);
+    x1 = Math.max(x1, d.x + r);
+    y1 = Math.max(y1, d.y + r);
+  }
+  const w = Math.ceil((x1 - x0) / c) + 1;
+  const h = Math.ceil((y1 - y0) / c) + 1;
+  const count = new Uint16Array(w * h);
+  const cells = (d: Drop, each: (n: number) => void): void => {
+    const r2 = d.mass;
+    const r = Math.sqrt(r2);
+    for (let j = Math.max(0, Math.floor((d.y - r - y0) / c)); j <= Math.min(h - 1, Math.ceil((d.y + r - y0) / c)); j++)
+      for (
+        let i = Math.max(0, Math.floor((d.x - r - x0) / c));
+        i <= Math.min(w - 1, Math.ceil((d.x + r - x0) / c));
+        i++
+      )
+        if ((x0 + i * c - d.x) ** 2 + (y0 + j * c - d.y) ** 2 <= r2) each(j * w + i);
+  };
+  for (const d of ds)
+    cells(d, (n) => {
+      count[n] = (count[n] ?? 0) + 1;
+    });
+  return ds.map((d) => {
+    let a = 0;
+    cells(d, (n) => {
+      a += 1 / (count[n] as number);
+    });
+    return (a * c * c) / Math.PI;
+  });
+}
 /** which place each drop goes to, decided once from where the drops start and kept while they move (and every run after) */
 const chosen = new Map<string, number[]>();
 function divideInto(ds: readonly Drop[], places: readonly Point[], k: number, f: F, stagger: number): Drop[] {
   if (!ds.length || !places.length) return [...ds];
   const key = `${ds.length}|${places.map((p) => `${Math.round(p[0])},${Math.round(p[1])}`).join(';')}`;
-  const room = ds.reduce((a, d) => a + d.mass, 0) / places.length;
+  const area = shares(ds);
+  const room = area.reduce((a, v) => a + v, 0) / places.length;
   let pick = chosen.get(key);
   if (!pick) {
     const left = places.map(() => room);
@@ -97,14 +138,17 @@ function divideInto(ds: readonly Drop[], places: readonly Point[], k: number, f:
     for (const { i, j } of pairs) {
       if ((pick[i] as number) >= 0 || (left[j] as number) <= 1e-9 * room) continue;
       pick[i] = j;
-      (left[j] as number) -= (ds[i] as Drop).mass;
+      (left[j] as number) -= area[i] as number;
     }
     if (chosen.size > 16) chosen.clear();
     chosen.set(key, pick);
   }
   const group: Drop[][] = places.map(() => []);
+  const groupArea = places.map(() => 0);
   ds.forEach((d, i) => {
-    group[Math.max(0, pick[i] as number)]?.push(d);
+    const j = Math.max(0, pick[i] as number);
+    group[j]?.push(d);
+    groupArea[j] = (groupArea[j] as number) + (area[i] as number);
   });
   // each bead is an equal share of the thing's real area (r = sqrt(A / n / pi)); the drops travelling to it carry its mass
   const bead = massOf(ds) / places.length;
@@ -112,12 +156,16 @@ function divideInto(ds: readonly Drop[], places: readonly Point[], k: number, f:
     const g = group[j] as Drop[];
     if (!g.length) return [];
     if (k >= 1) return [{ ...join(g), mass: bead, x: p[0], y: p[1] }];
-    const have = g.reduce((a, d) => a + d.mass, 0);
+    const have = groupArea[j] as number;
     const s = 1 + (bead / Math.max(have, 1e-9) - 1) * clamp01(k);
     // the group shrinks as one shape (places about its centre by the same factor as its radii), so a thin part never
     // stands proud of a thick one as the thick one gives up mass
-    const cx = g.reduce((a, d) => a + d.x * d.mass, 0) / Math.max(have, 1e-9);
-    const cy = g.reduce((a, d) => a + d.y * d.mass, 0) / Math.max(have, 1e-9);
+    const weight = Math.max(
+      g.reduce((a, d) => a + d.mass, 0),
+      1e-9,
+    );
+    const cx = g.reduce((a, d) => a + d.x * d.mass, 0) / weight;
+    const cy = g.reduce((a, d) => a + d.y * d.mass, 0) / weight;
     const r = Math.sqrt(s);
     return move(
       g.map((d) => ({ ...d, x: cx + (d.x - cx) * r, y: cy + (d.y - cy) * r, mass: d.mass * s })),
