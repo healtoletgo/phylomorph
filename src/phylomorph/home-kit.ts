@@ -109,7 +109,9 @@ export const colouring: { mode: (typeof COLOURINGS)[number]; custom: Rgb } = {
   custom: [201, 162, 39],
 };
 /** the ink study's own gold ink, for a drop whose colour is its natural one */
-export const inkOf = (): DropOptions => (colouring.mode === 'Natural' ? gold : {});
+export const inkOf = (): DropOptions => ({});
+/** the ink's own gold, as a real colour, so light and every look of matter apply to it (uncoloured ink is never lit) */
+export const INK_GOLD: Rgb = [217, 166, 74];
 const WHITE: Rgb = [242, 242, 240];
 /** the colour a part shows under the colouring chosen: `own` is its natural one (none: the ink's own) */
 export const toned = (f: Frame, own?: Rgb, lightness = 0.62): Rgb | undefined =>

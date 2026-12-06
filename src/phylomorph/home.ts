@@ -22,6 +22,7 @@ import {
   demo,
   gold,
   green,
+  INK_GOLD,
   inkOf,
   looks,
   matterOf,
@@ -39,7 +40,7 @@ const ball = (f: Frame, r: number, options: DropOptions = gold): Drop =>
 // Every look, on every thing: a drop, from the pressed set
 demo('g-live', (s) =>
   s.add({
-    material: (f) => matterOf(f),
+    material: (f) => matterOf(f, 0, { colour: INK_GOLD }),
     drops: (f) => (looks.divided ? parting(f, branchInk(f)).drops : [ball(f, 0.2, inkOf())]),
   }),
 );

@@ -24,9 +24,9 @@ npm run build >/dev/null 2>&1
 npm run format >/dev/null 2>&1 || true
 npm run check > ../check.log 2>&1 || npm run check > ../check.log 2>&1 || { grep -E "FAIL|not ok|×|error" ../check.log | head -5; git diff -- src tests scripts package.json > "../$(basename "$wt")-unshipped.patch"; echo "CHECK FAILED; work kept uncommitted and saved to ../$(basename "$wt")-unshipped.patch"; exit 1; }
 git add -A src docs tests scripts package.json
+git commit -q -F "$msg"
 left=$(git status --porcelain | grep -v '^??.*node_modules' | grep -v '^?? node_modules' || true)
 [ -z "$left" ] || { echo "UNCOMMITTED CHANGES LEFT OUTSIDE THE COMMIT:"; echo "$left"; exit 1; }
-git commit -q -F "$msg"
 git push -q origin HEAD:main
 git log --oneline -1
 cd ~/projects/phylomorph && git pull -q --ff-only
