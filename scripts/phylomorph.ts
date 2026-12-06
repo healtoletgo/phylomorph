@@ -28,6 +28,7 @@ function studyPage(key: string, name: string, css: string, content: string): str
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${name} · Phylomorph</title>
+<link rel="icon" href="img/mark.svg" type="image/svg+xml">
 <style>${css}</style>
 </head>
 <body>

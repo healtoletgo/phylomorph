@@ -1,3 +1,5 @@
+<p><img src="docs/phylomorph/img/mark.svg" width="96" alt=""> <img src="docs/phylomorph/img/wordmark.svg" height="64" alt="Phylomorph"></p>
+
 # Phylomorph
 
 One language of ink and light for plants, landscape and the human form, drawn in the browser.
