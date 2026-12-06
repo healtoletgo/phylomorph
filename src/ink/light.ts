@@ -3,7 +3,7 @@
 // thickness, tinted, and nothing behind is seen through. Nearer ink takes light from what is behind it: a soft shadow.
 // All of these are less light, never shade (shade is a light's negative sign, meaning unreachable). Every answer is
 // continuous in the light's place: there is no switch between lit from the front and from behind.
-import { clamp01, mix, smooth } from './time.ts';
+import { clamp01, mix } from './time.ts';
 
 /** A colour with channels 0..1. */
 export type Rgb01 = readonly [number, number, number];
@@ -58,12 +58,42 @@ export function toward(l: Light, x: number, y: number, depth: number): [number, 
 }
 
 export const FACING = 1;
-export const THROUGH = 0.85;
+
+/**
+ * Depth-based translucency (GPU Gems, ch. 16, "Real-Time Approximations to Subsurface Scattering"): light arrives through
+ * matter as exp(-sigma d), d the distance it travelled inside from where it entered (gl.ts marches it; the shader's
+ * constants are these). Lengths are shares of the thing's size. SIGMA: how fast light dies inside; THICK: half-thickness of
+ * the body where it is thickest; TAIL: the share of the light that dies as a long diffusion tail, at SIGMA / 4.
+ */
+export const SSS = {
+  SIGMA: 2.4,
+  TINT: 0.8,
+  THICK: 0.4,
+  STEPS: 32,
+  REACH: 1.7,
+  TAIL: 0.35,
+  SPLIT: 0.7,
+  GAIN: 0.4,
+} as const;
+
+/** The share of light left after it has travelled d (in sizes) through matter of absorption sigma. */
+export const transport = (sigma: number, d: number): number =>
+  (1 - SSS.TAIL) * Math.exp(-sigma * d) + SSS.TAIL * Math.exp(-0.25 * sigma * d);
+
+/**
+ * How far light from direction L (z toward the viewer) travels through a slab of thickness t (0..1, a share of the thickest),
+ * starting where the light crosses the body: on the midplane where it goes across, and on the face where it comes straight
+ * in or goes straight out. In sizes; the in-plane part (a body's margin) is gl.ts's march.
+ */
+export function pathThrough(Lz: number, t: number): number {
+  const h = SSS.THICK * (0.04 + clamp01(t));
+  return Math.min(SSS.REACH, (h * (1 - Lz)) / Math.hypot(Lz, 0.2));
+}
 
 /**
  * Ink lit by one light, which only adds light. n: the ink's surface direction (z toward the viewer); L: toward the light;
  * a: the light's strength here (its falloff times its strength); t: thickness. Returns the light it adds to the ambient
- * (the ink shows its colour x (ambient + lit)) and how much of the light's colour shows through it.
+ * (the ink shows its colour x (ambient + lit)) and the light that travels through its body (translucency 1, sigma as set).
  */
 export function inkLit(
   n: readonly [number, number, number],
@@ -72,9 +102,7 @@ export function inkLit(
   t: number,
 ) {
   const facing = n[0] * L[0] + n[1] * L[1] + n[2] * L[2];
-  const behind = smooth(0, 0.6, -L[2]);
-  const thin = (1 - t) ** 2 * smooth(0, 0.12, t);
-  return { lit: FACING * a * Math.max(0, facing), through: clamp01(THROUGH * a * behind * thin) };
+  return { lit: FACING * a * Math.max(0, facing), through: a * transport(SSS.SIGMA, pathThrough(L[2], t)) };
 }
 
 /** How steep ink's surface is drawn: its height is 1 − 1/√F (a dome over a drop), its slope scaled by this. */

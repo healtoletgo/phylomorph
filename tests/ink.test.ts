@@ -336,16 +336,17 @@ test('light: a light only adds: the side toward it gains, the side away gains no
   assert.ok(lit > 0 && away >= 0 && away < lit);
 });
 
-test("light: through thin ink only from behind, and every answer continuous in the light's place", () => {
-  const at = (lx: number, ld: number) =>
+test("light: through ink by distance travelled inside, and every answer continuous in the light's place", () => {
+  const at = (lx: number, ld: number, t = 0.2) =>
     inkLit(
       normalOf(0.02, 0.01),
       toward({ x: lx, y: -40, depth: ld, radius: 1000, strength: 1, sign: 1 }, 0, 0, 1),
       1,
-      0.2,
+      t,
     );
-  assert.equal(at(0, 3).through, 0, 'none from in front');
-  assert.ok(at(0, -1).through > 0.1, 'thin ink glows with the light behind');
+  assert.ok(at(0, 3).through > 0.95, 'from in front, light enters where it falls');
+  assert.ok(at(0, -1).through > 0.2, 'thin ink glows with the light behind');
+  assert.ok(at(0, -1, 0.2).through > at(0, -1, 1).through, 'thicker, dimmer');
   // continuous: the largest change between neighbouring places of the light shrinks with the step (a switch would not)
   const worst = (h: number): number => {
     let w = 0;
