@@ -60,6 +60,8 @@ export interface Mesh {
   occludedBy?: Pick<Mesh, 'pos' | 'tri'>;
   /** per vertex, how shut in it is: see occlusionOf */
   occlusion?: Float32Array;
+  /** per vertex, how thick it is (0 thin, 1 thick): see thicknessOf */
+  thickness?: Float32Array;
 }
 
 export interface Inputs {
@@ -287,6 +289,7 @@ export function scene(
           nrm: m.nrm,
           tri: m.tri,
           ...(m.occlusion && { occlusion: m.occlusion }),
+          ...(m.thickness && { thickness: m.thickness }),
           ...(m.release === undefined ? {} : { release: m.release }),
           ...(m.occludedBy && { occludedBy: { pos: onPage(m.occludedBy.pos), tri: m.occludedBy.tri } }),
         };

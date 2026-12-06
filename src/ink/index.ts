@@ -43,7 +43,7 @@ export {
 export { type Breath, bell, breath, cycle, type Mover, span } from './movers.ts';
 export { FLOOR_PX, fitName, textSetting } from './name.ts';
 export { hash01, noise, rng } from './number.ts';
-export { occlusionOf } from './occlusion.ts';
+export { occlusionOf, thicknessOf } from './occlusion.ts';
 export { boxOf, measure, type Place } from './places.ts';
 export { change, emit, join, lock, move, oscillate, split } from './primitives.ts';
 export { type Inputs, type Mesh, type Scene, scene, type Thing, type ThingSpec } from './scene.ts';

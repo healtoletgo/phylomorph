@@ -61,3 +61,58 @@ export function occlusionOf(
   }
   return out;
 }
+
+/**
+ * How thick each point of a closed surface is, 0 thin to 1 thick, worked out once from the mesh's own 3-D shape: for every
+ * vertex, the distance through the mesh along its inward normal to the surface on the far side (a ray cast against its
+ * triangles), as a share of `full` times the mesh's own size. A fingertip or a web is thin, a palm or wrist thick.
+ * pos and nrm as for occlusionOf (normals pointing out).
+ */
+export function thicknessOf(
+  pos: Float32Array,
+  nrm: Float32Array,
+  tri: ArrayLike<number>,
+  options: { full?: number } = {},
+): Float32Array {
+  const n = pos.length / 3;
+  const used = new Uint8Array(n);
+  for (const v of Array.from(tri)) used[v] = 1;
+  const lo = [Infinity, Infinity, Infinity];
+  const hi = [-Infinity, -Infinity, -Infinity];
+  for (let v = 0; v < n; v++)
+    if (used[v])
+      for (let a = 0; a < 3; a++) {
+        lo[a] = Math.min(lo[a] ?? 0, pos[v * 3 + a] ?? 0);
+        hi[a] = Math.max(hi[a] ?? 0, pos[v * 3 + a] ?? 0);
+      }
+  const diag = Math.hypot((hi[0] ?? 0) - (lo[0] ?? 0), (hi[1] ?? 0) - (lo[1] ?? 0), (hi[2] ?? 0) - (lo[2] ?? 0));
+  const full = (options.full ?? 0.1) * diag;
+  const P = (v: number, a: number): number => pos[v * 3 + a] ?? 0;
+  const T = Array.from(tri);
+  const out = new Float32Array(n);
+  for (let v = 0; v < n; v++) {
+    if (!used[v]) continue;
+    const o = [P(v, 0), P(v, 1), P(v, 2)] as const;
+    const d = [-(nrm[v * 3] ?? 0), -(nrm[v * 3 + 1] ?? 0), -(nrm[v * 3 + 2] ?? 0)] as const;
+    let best = Infinity;
+    for (let i = 0; i + 2 < T.length; i += 3) {
+      const [a, b, c] = [T[i] ?? 0, T[i + 1] ?? 0, T[i + 2] ?? 0];
+      if (a === v || b === v || c === v) continue;
+      const e1 = [P(b, 0) - P(a, 0), P(b, 1) - P(a, 1), P(b, 2) - P(a, 2)] as const;
+      const e2 = [P(c, 0) - P(a, 0), P(c, 1) - P(a, 1), P(c, 2) - P(a, 2)] as const;
+      const h = [d[1] * e2[2] - d[2] * e2[1], d[2] * e2[0] - d[0] * e2[2], d[0] * e2[1] - d[1] * e2[0]] as const;
+      const det = e1[0] * h[0] + e1[1] * h[1] + e1[2] * h[2];
+      if (Math.abs(det) < 1e-12) continue;
+      const s = [o[0] - P(a, 0), o[1] - P(a, 1), o[2] - P(a, 2)] as const;
+      const u = (s[0] * h[0] + s[1] * h[1] + s[2] * h[2]) / det;
+      if (u < 0 || u > 1) continue;
+      const q = [s[1] * e1[2] - s[2] * e1[1], s[2] * e1[0] - s[0] * e1[2], s[0] * e1[1] - s[1] * e1[0]] as const;
+      const w = (d[0] * q[0] + d[1] * q[1] + d[2] * q[2]) / det;
+      if (w < 0 || u + w > 1) continue;
+      const t = (e2[0] * q[0] + e2[1] * q[1] + e2[2] * q[2]) / det;
+      if (t > 1e-6 * diag && t < best) best = t;
+    }
+    out[v] = Number.isFinite(best) ? Math.min(1, best / full) : 0.5;
+  }
+  return out;
+}

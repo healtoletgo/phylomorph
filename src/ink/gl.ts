@@ -85,6 +85,8 @@ export interface FieldMesh {
   occludedBy?: Pick<FieldMesh, 'pos' | 'tri'>;
   /** per vertex, how shut in it is (0 open, up to 1 in a crease), worked out once from the mesh's shape */
   occlusion?: Float32Array;
+  /** per vertex, how thick it is (0 thin, 1 thick), worked out once from the mesh's shape */
+  thickness?: Float32Array;
 }
 export type Item = { field: Field } | { light: Light };
 
@@ -201,17 +203,17 @@ void main(){
 // edge's range) with its colour and its own normal; blending off, so a surface seen through another is not summed
 const MESH_F = 2;
 const VS_MESH = `#version 300 es
-layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in float aOcclusion;
+layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in float aOcclusion; layout(location=3) in float aThick;
 uniform vec2 uRes; uniform vec2 uZ;
-out vec3 vN; out float vZ, vO;
-void main(){ vN=aNrm; vO=aOcclusion; vZ=aPos.z-uZ.x;
+out vec3 vN; out float vZ, vO, vT;
+void main(){ vN=aNrm; vO=aOcclusion; vT=aThick; vZ=aPos.z-uZ.x;
   gl_Position=vec4(aPos.x/uRes.x*2.-1., 1.-aPos.y/uRes.y*2., 1.-2.*(aPos.z-uZ.x)/max(uZ.y-uZ.x,1e-3)*.98-.01, 1.); }`;
 const FS_MESH = `#version 300 es
 precision highp float;
-in vec3 vN; in float vZ, vO; uniform vec3 uCol, uMore; // uMore: its warmth, brightness and halo, as a drop writes them
+in vec3 vN; in float vZ, vO, vT; uniform vec3 uCol, uMore; // uMore: its warmth, brightness and halo, as a drop writes them
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2; layout(location=3) out vec4 o3;
 void main(){ float v=${MESH_F}.; vec3 n=normalize(vN); if(n.z<0.) n=normalize(vec3(n.xy,.02));
-  o0=vec4(v, v*uCol); o1=vec4(v, v*uMore); o2=vec4(v*vO, 0., v, 0.); o3=v*vec4(n.xy, vZ, 1.); }`;
+  o0=vec4(v, v*uCol); o1=vec4(v, v*uMore); o2=vec4(v*vO, v*vT, v, 0.); o3=v*vec4(n.xy, vZ, 1.); }`;
 const VS_FULL = `#version 300 es
 out vec2 vUv;
 void main(){ vec2 p=vec2((gl_VertexID<<1)&2, gl_VertexID&2); vUv=p; gl_Position=vec4(p*2.-1., 0., 1.); }`;
@@ -460,16 +462,16 @@ void main(){
       }
     }
   }
-  if(meshed>0.) { n=normalize(mix(n, vec3(Nm.x,-Nm.y,Nm.z), meshed)); t=mix(t,1.,meshed); }
+  vec4 g2=texture(uF2,clamp(uv,.5*uTexel,uSpan-.5*uTexel)); float sAl=g2.x/max(g2.z,1e-4), back=g2.w/max(g2.z,1e-4), eAc=clamp(g2.y/max(g2.z,1e-4),0.,1.);
+  if(meshed>0.) { n=normalize(mix(n, vec3(Nm.x,-Nm.y,Nm.z), meshed)); t=mix(t,eAc,meshed); eAc=mix(eAc,0.,meshed); } // a mesh carries its own thickness where a drop's edge-share goes
   float kthT=0., keep=1., lit=0., through=0., spec=0.; vec3 thr=vec3(0.);
   // the matter's colour as it comes through its own thickness: blazing and pale where thin (past the matte peak), deeper and more
   // saturated the thicker it is (the light is absorbed in it, colour by colour)
   vec3 Tk=uTint.w>.5 ? uTint.rgb : tint(col);
-  vec3 Tth=pow(clamp(Tk,.02,1.), vec3(1.+2.6*t*uDrawn.y))*mix(1.5,.17,pow(clamp(t,0.,1.),.35));
+  vec3 Tth=pow(clamp(Tk,.02,1.), vec3(1.+1.2*t*uDrawn.y))*mix(1.5,.62,pow(clamp(t,0.,1.),.35));
   // tissue (a hard-edged material: a leaf, a blade, a petal), lit as the vegetation study lit it: where on its stroke this
   // is (along it, and the share of the way out to its edge), the light behind it as tissue feels it, and the glow of
   // that light through it
-  vec4 g2=texture(uF2,clamp(uv,.5*uTexel,uSpan-.5*uTexel)); float sAl=g2.x/max(g2.z,1e-4), back=g2.w/max(g2.z,1e-4), eAc=clamp(g2.y/max(g2.z,1e-4),0.,1.);
   // pattern: each term reads a place (or the number), shapes it with a curve, and lays it on its axis. On the colour it
   // tints; on the normal it bends it (bumps for light to read, never the edge), by the curve's slope over about a pixel.
   for(int k=0;k<4;k++){ if(k>=uPN) break;
@@ -962,11 +964,13 @@ function setUp(gl: WebGL2RenderingContext): Gl {
   const mbuf = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, mbuf);
   gl.enableVertexAttribArray(0);
-  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0);
+  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0);
   gl.enableVertexAttribArray(1);
-  gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 28, 12);
+  gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12);
   gl.enableVertexAttribArray(2);
-  gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 28, 24);
+  gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 32, 24);
+  gl.enableVertexAttribArray(3);
+  gl.vertexAttribPointer(3, 1, gl.FLOAT, false, 32, 28);
   const mtri = gl.createBuffer();
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mtri);
   gl.bindVertexArray(null);
@@ -1507,9 +1511,15 @@ function drawMesh(G: Gl, m: FieldMesh, w: number, h: number): void {
       z1 = Math.max(z1, z);
     }
   }
-  const draw = (pos: Float32Array, tri: FieldMesh['tri'], nrm?: Float32Array, occlusion?: Float32Array): void => {
-    const v = new Float32Array((pos.length / 3) * 7);
-    for (let i = 0, j = 0; i < pos.length; i += 3, j += 7) {
+  const draw = (
+    pos: Float32Array,
+    tri: FieldMesh['tri'],
+    nrm?: Float32Array,
+    occlusion?: Float32Array,
+    thick?: Float32Array,
+  ): void => {
+    const v = new Float32Array((pos.length / 3) * 8);
+    for (let i = 0, j = 0; i < pos.length; i += 3, j += 8) {
       v[j] = pos[i] ?? 0;
       v[j + 1] = pos[i + 1] ?? 0;
       v[j + 2] = pos[i + 2] ?? 0;
@@ -1517,6 +1527,7 @@ function drawMesh(G: Gl, m: FieldMesh, w: number, h: number): void {
       v[j + 4] = nrm?.[i + 1] ?? 0;
       v[j + 5] = nrm?.[i + 2] ?? 1;
       v[j + 6] = occlusion?.[i / 3] ?? 0;
+      v[j + 7] = thick?.[i / 3] ?? 1;
     }
     gl.bufferData(gl.ARRAY_BUFFER, v, gl.STREAM_DRAW);
     if (G.mtriOf !== tri) {
@@ -1542,7 +1553,7 @@ function drawMesh(G: Gl, m: FieldMesh, w: number, h: number): void {
     draw(m.occludedBy.pos, m.occludedBy.tri);
     gl.colorMask(true, true, true, true);
   }
-  draw(m.pos, m.tri, m.nrm, m.occlusion);
+  draw(m.pos, m.tri, m.nrm, m.occlusion, m.thickness);
   gl.disable(gl.DEPTH_TEST);
   gl.enable(gl.BLEND);
   gl.bindVertexArray(G.vao);

@@ -2,7 +2,16 @@
 
 import { released, sampleMesh } from '../ink/divide.ts';
 import type { FieldMesh } from '../ink/gl.ts';
-import { type Drop, divide, type Frame, hex, type Material, occlusionOf, type Scene } from '../ink/index.ts';
+import {
+  type Drop,
+  divide,
+  type Frame,
+  hex,
+  type Material,
+  occlusionOf,
+  type Scene,
+  thicknessOf,
+} from '../ink/index.ts';
 import { type Body, type Bones, fk, loadBones, poseOf, readBody, surfaceOf, type View } from './body.ts';
 import { leafInk } from './home-forms.ts';
 import { beadSpots, breathing, demo, parting, rainbow } from './home-kit.ts';
@@ -90,8 +99,11 @@ function surface(b: Body, f: Frame, curl = f.still ? 0.4 : 1 - breathing(f)): Ma
       for (let i = 1; i < nrm.length; i += 3) nrm[i] = -(nrm[i] ?? 0);
       occlusion = occlusionOf(s.pos, nrm, mesh.tri);
       occlusions.set(which, occlusion);
+      thicknesses.set(which, thicknessOf(s.pos, nrm, mesh.tri));
     }
     mesh.occlusion = occlusion;
+    const thickness = thicknesses.get(which);
+    if (thickness) mesh.thickness = thickness;
     return mesh;
   };
   const skin = meshes('skin', b.triangles, skinMask);
@@ -139,6 +151,7 @@ const shown = (m: FieldMesh): FieldMesh => {
 };
 
 const occlusions = new Map<unknown, Float32Array>();
+const thicknesses = new Map<unknown, Float32Array>();
 /** the hand, filling its cell as the leaf does; worked out once a frame for every cell of one size */
 function hand(f: Frame): Made | undefined {
   if (!body) return undefined;
