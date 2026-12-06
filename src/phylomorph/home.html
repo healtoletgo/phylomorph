@@ -211,42 +211,55 @@
     }
 
     /* every look, every thing */
-    .grid {
-      display: grid;
-      grid-template-columns: 120px repeat(3, 1fr);
-      gap: 10px;
+    .looks {
+      display: flex;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      gap: 8px;
       margin-top: 24px;
+      max-width: 780px;
       align-items: center;
+    }
+    .looks button {
+      flex: none;
+      font: inherit;
+      font-size: 15px;
+      color: var(--text);
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 6px 16px;
+      cursor: pointer;
+    }
+    .looks button[aria-pressed="true"] {
+      color: #14110a;
+      background: var(--gold);
+      border-color: var(--gold);
+    }
+    .looks .sep {
+      flex: none;
+      width: 1px;
+      height: 22px;
+      background: var(--line);
+      margin: 0 6px;
+    }
+    .scenes {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 10px;
       max-width: 780px;
     }
-    .grid .h {
-      text-align: center;
-      color: var(--muted);
-      font-size: 14px;
-    }
-    .grid .r {
-      color: var(--text);
-      font-size: 15.5px;
-      line-height: 1.3;
-    }
-    .grid .r small {
-      display: block;
-      color: var(--muted);
-      font-size: 12.5px;
-      margin-top: 2px;
-    }
-    .grid .c {
+    .scenes .c {
       background: var(--panel);
       border: 1px solid var(--line);
       border-radius: 12px;
       overflow: hidden;
-      position: relative;
     }
-    .grid .c {
-      border: 1px dashed rgba(236, 231, 219, 0.28);
-    }
-    .grid .c:has(canvas) {
-      border: 1px solid var(--line);
+    @media (max-width: 640px) {
+      .scenes {
+        grid-template-columns: 1fr;
+      }
     }
     .build canvas {
       display: block;
@@ -260,13 +273,13 @@
       border-radius: 10px;
       background: rgba(0, 0, 0, 0.18);
     }
-    .grid canvas,
+    .scenes canvas,
     .sw canvas,
     .form canvas,
     .build canvas {
       background: var(--sky);
     }
-    .grid canvas {
+    .scenes canvas {
       display: block;
       width: 100%;
       aspect-ratio: 160 / 130;
@@ -277,48 +290,6 @@
       height: 64px;
       margin: 0 auto;
     }
-    .grid .c.from::after {
-      content: "the original";
-      position: absolute;
-      left: 8px;
-      top: 6px;
-      font-size: 11px;
-      color: var(--gold);
-      letter-spacing: 0.04em;
-    }
-    /* on a phone the grid stacks: each row's name, then its cells full width, each named by its column */
-    @media (max-width: 640px) {
-      .grid {
-        grid-template-columns: 1fr;
-        gap: 10px;
-      }
-      .grid > :nth-child(-n + 4) {
-        display: none;
-      }
-      .grid .r {
-        font-size: 18px;
-        margin-top: 18px;
-      }
-      .grid > .c:nth-child(4n + 2)::before,
-      .grid > .c:nth-child(4n + 3)::before,
-      .grid > .c:nth-child(4n + 4)::before {
-        position: absolute;
-        right: 10px;
-        top: 6px;
-        font-size: 12px;
-        color: var(--muted);
-      }
-      .grid > .c:nth-child(4n + 2)::before {
-        content: "a drop";
-      }
-      .grid > .c:nth-child(4n + 3)::before {
-        content: "a leaf";
-      }
-      .grid > .c:nth-child(4n + 4)::before {
-        content: "a hand";
-      }
-    }
-
     /* matter and form */
     .mf {
       display: grid;
@@ -745,82 +716,24 @@
         <h2>Every look, on every thing</h2>
         <p>
           Each look below started in one study. Once it lives in the shared library, a drop, a leaf and a hand can all
-          have it.
+          have it: press the buttons, in any combination, to put them on all three.
         </p>
-        <!-- biome-ignore lint/a11y/useSemanticElements: a grid of cells, not tabular data -->
-        <div class="grid" role="table" aria-label="Four looks applied to a drop, a leaf and a hand">
-          <div></div>
-          <div class="h">a drop</div>
-          <div class="h">a leaf</div>
-          <div class="h">a hand</div>
-
-          <div class="r">Plain<small>no effect</small></div>
-          <div class="c">
-            <canvas id="g-plain" role="img" aria-label="A drop with no effect, gently breathing"></canvas>
-          </div>
-          <div class="c">
-            <canvas id="l-plain" role="img" aria-label="A leaf with no effect, gently breathing"></canvas>
-          </div>
-          <div class="c">
-            <canvas id="h-plain" role="img" aria-label="A hand with no effect, gently breathing"></canvas>
-          </div>
-
-          <div class="r">Glows<small>from the ink</small></div>
-          <div class="c from">
-            <canvas id="g-glow" role="img" aria-label="A gold drop whose glow breathes"></canvas>
-          </div>
-          <div class="c">
-            <canvas id="l-glow" role="img" aria-label="A leaf whose glow breathes"></canvas>
-          </div>
-          <div class="c">
-            <canvas id="h-glow" role="img" aria-label="A hand whose glow breathes"></canvas>
-          </div>
-
-          <div class="r">Translucent<small>from the plants</small></div>
-          <div class="c">
-            <canvas id="g-lit" role="img" aria-label="A drop with a light orbiting it"></canvas>
-          </div>
-          <div class="c from">
-            <canvas id="l-lit" role="img" aria-label="A leaf with a light orbiting it"></canvas>
-          </div>
-          <div class="c">
-            <canvas id="h-lit" role="img" aria-label="A hand with a light orbiting it"></canvas>
-          </div>
-
-          <div class="r">Transparent<small>see-through</small></div>
-          <div class="c">
-            <canvas id="g-clear" role="img" aria-label="A drop, see-through, the sky and sun showing through"></canvas>
-          </div>
-          <div class="c">
-            <canvas id="l-clear" role="img" aria-label="A leaf, see-through, the sky and sun showing through"></canvas>
-          </div>
-          <div class="c">
-            <canvas id="h-clear" role="img" aria-label="A hand, see-through, the sky and sun showing through"></canvas>
-          </div>
-
-          <div class="r">Glossy<small>from the plants</small></div>
-          <div class="c">
-            <canvas id="g-gloss" role="img" aria-label="A drop, with a sharp highlight from the orbiting sun"></canvas>
-          </div>
-          <div class="c">
-            <canvas id="l-gloss" role="img" aria-label="A leaf, with a sharp highlight from the orbiting sun"></canvas>
-          </div>
-          <div class="c">
-            <canvas id="h-gloss" role="img" aria-label="A hand, with a sharp highlight from the orbiting sun"></canvas>
-          </div>
-
-          <div class="r">Parts into drops<small>from the ink</small></div>
-          <div class="c from">
-            <canvas id="g-parts" role="img" aria-label="A drop parting into beads and gathering again"></canvas>
-          </div>
-          <div class="c">
-            <canvas id="l-parts" role="img" aria-label="A leaf parting into drops and gathering again"></canvas>
-          </div>
-          <div class="c">
-            <canvas id="h-parts" role="img" aria-label="A hand parting into drops and gathering again"></canvas>
-          </div>
+        <div class="looks">
+          <button type="button" data-look="glow" aria-pressed="false" title="From the ink">Glowing</button>
+          <button type="button" data-look="translucent" aria-pressed="false" title="From the plants">
+            Translucent
+          </button>
+          <button type="button" data-look="transparent" aria-pressed="false">Transparent</button>
+          <button type="button" data-look="glossy" aria-pressed="false" title="From the plants">Glossy</button>
+          <button type="button" data-look="divided" aria-pressed="false" title="From the ink">Divided</button>
+          <span class="sep" aria-hidden="true"></span>
+          <button type="button" data-look="colour" aria-pressed="true">Colour</button>
         </div>
-        <p class="cap">Every cell is drawn live by the library. Gold label: where the look began.</p>
+        <div class="scenes">
+          <div class="c"><canvas id="g-live" role="img" aria-label="A drop, with the pressed looks"></canvas></div>
+          <div class="c"><canvas id="l-live" role="img" aria-label="A leaf, with the pressed looks"></canvas></div>
+          <div class="c"><canvas id="h-live" role="img" aria-label="A hand, with the pressed looks"></canvas></div>
+        </div>
       </section>
 
       <section id="matter">

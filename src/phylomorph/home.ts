@@ -12,56 +12,30 @@ import {
   stroke,
 } from '../ink/index.ts';
 import { leafInk } from './home-forms.ts';
-import { breathe, breathing, circling, demo, gold, green, parting, rainbow } from './home-kit.ts';
+import { breathe, breathing, circling, demo, gold, green, looks, matterOf, parting, rainbow } from './home-kit.ts';
 import './home-hand.ts';
 import { point, size } from './studies/study.ts';
 
 const ball = (f: Frame, r: number, options: DropOptions = gold): Drop =>
   breathe(drop(f.w / 2, f.h / 2, (size(f) * r) ** 2, options), f);
 
-// Every look, on every thing: a drop
-demo('g-plain', (s) =>
+// Every look, on every thing: a drop, from the pressed set
+demo('g-live', (s) =>
   s.add({
-    material: (f) => ({ colour: rainbow(f), glow: 0 }),
-    drops: (f) => [ball(f, 0.2, {})],
+    material: (f) => matterOf(f),
+    drops: (f) => (looks.divided ? parting(f, leafInk(f)).drops : [ball(f, 0.2, {})]),
   }),
 );
 
-demo('g-glow', (s) =>
-  s.add({
-    material: (f) => ({ colour: rainbow(f), glow: 0.3 + 0.7 * breathing(f) }),
-    drops: (f) => [ball(f, 0.2, {})],
-  }),
-);
-
-demo('g-lit', (s) => {
-  s.add({
-    depth: 0,
-    material: (f) => ({ colour: rainbow(f), tint: rainbow(f, 0.5), translucency: 1 }),
-    drops: (f) => [ball(f, 0.24, {})],
+// the row of buttons: each toggles one look for all three scenes
+for (const b of document.querySelectorAll<HTMLButtonElement>('#every [data-look]')) {
+  const key = b.dataset['look'] as keyof typeof looks;
+  b.setAttribute('aria-pressed', String(looks[key]));
+  b.addEventListener('click', () => {
+    looks[key] = !looks[key];
+    b.setAttribute('aria-pressed', String(looks[key]));
   });
-});
-
-demo('g-clear', (s) =>
-  s.add({
-    material: (f) => ({ colour: rainbow(f), glow: 0, opacity: 0.45 }),
-    drops: (f) => [ball(f, 0.2, {})],
-  }),
-);
-
-demo('g-gloss', (s) =>
-  s.add({
-    material: (f) => ({ colour: rainbow(f), glow: 0, sheen: 1 }),
-    drops: (f) => [ball(f, 0.2, {})],
-  }),
-);
-
-demo('g-parts', (s) =>
-  s.add({
-    material: (f) => ({ colour: rainbow(f), glow: 0 }),
-    drops: (f) => parting(f, leafInk(f)).drops,
-  }),
-);
+}
 
 // Every thing is matter: the same drop, one property breathing between none and full
 const swatch = (

@@ -7,6 +7,7 @@ import {
   easeIO,
   type Frame,
   hex,
+  type Material,
   type Rgb,
   type Scene,
   swell,
@@ -73,6 +74,29 @@ export const rainbow = (f: Frame, lightness = 0.62): Rgb => {
     return Math.round(255 * (lightness - (c / 2) * Math.max(-1, Math.min(m - 3, 9 - m, 1))));
   };
   return [k(0), k(8), k(4)];
+};
+/** The pressed buttons of "Every look, on every thing": read afresh every frame by the three scenes. */
+export const looks: Record<'glow' | 'translucent' | 'transparent' | 'glossy' | 'divided' | 'colour', boolean> = {
+  glow: false,
+  translucent: false,
+  transparent: false,
+  glossy: false,
+  divided: false,
+  colour: true,
+};
+const WHITE: Rgb = [242, 242, 240];
+/** The matter the pressed set asks for: each pressed look adds its values, none overrides another. */
+export const matterOf = (f: Frame, paleness = 0): Material => {
+  const colour = looks.colour ? rainbow(f, 0.62) : WHITE;
+  const m: Material = { colour: paleness ? paler(colour, paleness) : colour, glow: 0 };
+  if (looks.glow) m.glow = 0.3 + 0.7 * breathing(f);
+  if (looks.translucent) {
+    m.translucency = 1;
+    m.tint = looks.colour ? rainbow(f, 0.5) : WHITE;
+  }
+  if (looks.transparent) m.opacity = 0.45;
+  if (looks.glossy) m.sheen = 1;
+  return m;
 };
 /** a colour moved towards white by u */
 export const paler = (c: Rgb, u: number): Rgb => c.map((v) => Math.round(v + (255 - v) * u)) as unknown as Rgb;

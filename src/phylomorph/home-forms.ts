@@ -14,7 +14,19 @@ import {
   stroke,
   TAU,
 } from '../ink/index.ts';
-import { beadSpots, breathing, circling, cycle, demo, gold, paler, parting, rainbow } from './home-kit.ts';
+import {
+  beadSpots,
+  breathing,
+  circling,
+  cycle,
+  demo,
+  gold,
+  looks,
+  matterOf,
+  paler,
+  parting,
+  rainbow,
+} from './home-kit.ts';
 import { at as along, C, leaf, mixC, type Part, type Pt, spine, twig } from './plants.ts';
 import { size } from './studies/study.ts';
 
@@ -108,48 +120,10 @@ const strip = (f: Frame): Part[] =>
     droop: 0.34 + swing(f, 0.08),
   });
 
-// Every look, on every thing: a leaf
-demo('l-plain', (s) =>
-  layers(s, bigLeaf, (pt, f) =>
-    pt.kind === 'tissue'
-      ? { colour: rainbow(f), merge: 0, glow: 0 }
-      : { colour: paler(rainbow(f), 0.75), merge: 0, glow: 0, opacity: pt.kind === 'midrib' ? 0.8 : 0.5 },
-  ),
-);
-demo('l-glow', (s) =>
-  layers(s, bigLeaf, (pt, f) => {
-    const g = 0.2 + 0.7 * breathing(f);
-    if (pt.kind === 'tissue') return { colour: rainbow(f), merge: 0, glow: Math.min(1, g * 1.4) };
-    return {
-      colour: paler(rainbow(f), 0.75),
-      merge: 0,
-      opacity: pt.kind === 'midrib' ? 0.8 : 0.5,
-      glow: g * 0.5,
-    };
-  }),
-);
-demo('l-lit', (s) => {
-  layers(s, bigLeaf, (pt, f) =>
-    pt.kind === 'tissue' ? tissueOf(pt, { colour: rainbow(f), tint: rainbow(f, 0.5) }) : veinOf(pt),
-  );
-});
-demo('l-clear', (s) =>
-  layers(s, bigLeaf, (pt, f) =>
-    pt.kind === 'tissue'
-      ? { colour: rainbow(f), merge: 0, glow: 0, opacity: 0.45 }
-      : { colour: paler(rainbow(f), 0.75), merge: 0, glow: 0, opacity: pt.kind === 'midrib' ? 0.8 : 0.5 },
-  ),
-);
-demo('l-gloss', (s) =>
-  layers(s, bigLeaf, (pt, f) =>
-    pt.kind === 'tissue'
-      ? { colour: rainbow(f), merge: 0, glow: 0, sheen: 1 }
-      : { colour: paler(rainbow(f), 0.75), merge: 0, glow: 0, opacity: pt.kind === 'midrib' ? 0.8 : 0.5 },
-  ),
-);
+// Every look, on every thing: a leaf, from the pressed set
 const veinWeight = (pt: Part): number => (pt.kind === 'midrib' ? 0.8 : 0.5);
-const veinColour = (f: Frame): Rgb => paler(rainbow(f), 0.75);
-/** the leaf's ink, as the mass of one drop of the same real mass: what the drop cell's drop holds, so both part into the same beads */
+const veinColour = (f: Frame): Rgb => (looks.colour ? paler(rainbow(f), 0.75) : [242, 242, 240]);
+/** the leaf's ink, as the mass of one drop of the same real mass: what the drop's drop holds, so both part into the same beads */
 let inkKey = '';
 let inkKept = 0;
 export const leafInk = (f: Frame): number => {
@@ -161,18 +135,27 @@ export const leafInk = (f: Frame): number => {
   return inkKept;
 };
 
-demo('l-parts', (s) => {
-  // Drawn as the plain leaf at rest. As it loosens, every part's merge goes 0 to 1 and the parts, at one depth, run
-  // together as one pool, each drop keeping its colour. Then one divide takes all their drops to the five beads, and back.
-  const loose = (f: Frame) => Math.min(1, parting(f, leafInk(f)).apart / 0.2);
-  const away = (f: Frame) => Math.max(0, (parting(f, leafInk(f)).apart - 0.2) / 0.8);
+demo('l-live', (s) => {
+  // Parting (when pressed): as it loosens, every part's merge goes 0 to 1 and the parts, at one depth, run together as one
+  // pool, each drop keeping its colour. Then one divide takes all their drops to the five beads, and back.
+  const apart = (f: Frame) => (looks.divided ? parting(f, leafInk(f)).apart : 0);
+  const loose = (f: Frame) => Math.min(1, apart(f) / 0.2);
+  const away = (f: Frame) => Math.max(0, (apart(f) - 0.2) / 0.8);
   layers(
     s,
     bigLeaf,
-    (pt, f) =>
-      pt.kind === 'tissue'
-        ? { colour: rainbow(f), merge: loose(f), glow: 0 }
-        : { colour: veinColour(f), merge: loose(f), glow: 0, opacity: veinWeight(pt) },
+    (pt, f) => {
+      if (pt.kind !== 'tissue') {
+        const m: Material = { colour: veinColour(f), merge: loose(f), glow: 0, opacity: veinWeight(pt) };
+        if (looks.glow) m.glow = (0.2 + 0.7 * breathing(f)) * 0.5;
+        return m;
+      }
+      const m = matterOf(f);
+      m.merge = loose(f);
+      if (looks.glow) m.glow = Math.min(1, (0.2 + 0.7 * breathing(f)) * 1.4);
+      if (looks.translucent) m.translucency = pt.through;
+      return m;
+    },
     16,
     (d, pt, f, parts) => {
       const u = away(f);
@@ -180,7 +163,7 @@ demo('l-parts', (s) => {
       if (pt.kind !== 'tissue') return [];
       const all = parts.flatMap((q) =>
         stroke(q.path, { left: q.right, right: q.left }).map((p) =>
-          q.kind === 'tissue' ? { ...p, colour: rainbow(f) } : { ...p, colour: veinColour(f) },
+          q.kind === 'tissue' ? { ...p, colour: matterOf(f).colour as Rgb } : { ...p, colour: veinColour(f) },
         ),
       );
       return divide(all, beadSpots(f), u, f, 0);

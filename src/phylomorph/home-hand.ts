@@ -14,7 +14,7 @@ import {
 } from '../ink/index.ts';
 import { type Body, type Bones, fk, loadBones, poseOf, readBody, surfaceOf, type View } from './body.ts';
 import { leafInk } from './home-forms.ts';
-import { beadSpots, breathing, demo, parting, rainbow } from './home-kit.ts';
+import { beadSpots, breathing, demo, looks, matterOf, parting } from './home-kit.ts';
 import { point } from './studies/study.ts';
 
 let body: Body | undefined;
@@ -184,12 +184,12 @@ const make = (id: string, material: (f: Frame) => Material, parts = false): void
       material,
       mesh: (f) => {
         const h = hand(f);
-        const u = parts ? parting(f, leafInk(f)).apart : 0;
+        const u = parts && looks.divided ? parting(f, leafInk(f)).apart : 0;
         return h && released(u) < 1 ? { ...h.skin, release: released(u) } : null;
       },
       drops: (f) => {
         const h = hand(f);
-        const u = parts ? parting(f, leafInk(f)).apart : 0;
+        const u = parts && looks.divided ? parting(f, leafInk(f)).apart : 0;
         return h && u > 0
           ? divide(
               h.drops.filter((d) => d.y < f.h),
@@ -205,12 +205,7 @@ const make = (id: string, material: (f: Frame) => Material, parts = false): void
   hands.push(s);
 };
 const hands: { draw: () => void }[] = [];
-make('h-plain', (f: Frame) => ({ colour: rainbow(f), glow: 0 }));
-make('h-glow', (f: Frame) => ({ colour: rainbow(f), glow: 0.3 + 0.7 * breathing(f) }));
-make('h-lit', (f: Frame) => ({ colour: rainbow(f), tint: rainbow(f, 0.5), translucency: 1 }));
-make('h-clear', (f: Frame) => ({ colour: rainbow(f), glow: 0, opacity: 0.45 }));
-make('h-gloss', (f: Frame) => ({ colour: rainbow(f), glow: 0, sheen: 1 }));
-make('h-parts', (f: Frame) => ({ colour: rainbow(f), glow: 0 }), true);
+make('h-live', matterOf, true);
 
 /** one layer of the hand, as a thing of its own */
 const layer = (
