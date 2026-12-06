@@ -18,6 +18,8 @@ import { at as along, leaf, mixC, type Part, type Pt, spine, twig } from './plan
 import { size } from './studies/study.ts';
 
 const swing = (f: Frame, k = 1): number => (f.still ? 0 : (2 * breathing(f) - 1) * k);
+/** a leaf rises as the drops swell and drifts down as they shrink, in the breath's own phase (up is negative y) */
+const drift = (f: Frame): number => -swing(f, size(f) * 0.05);
 const tintOf = (pt: Part): Rgb => [pt.T[0] * 255, pt.T[1] * 255, pt.T[2] * 255];
 const ink: Rgb = [30, 45, 25];
 const bare = { opacity: 0 } satisfies Material;
@@ -75,14 +77,14 @@ const tissueOf = (pt: Part, extra: Material = {}): Material => ({
 
 /** the leaf of the grid: from the lower left, bending in the air */
 const bigLeaf = (f: Frame): Part[] =>
-  leaf(f.w * 0.22, f.h * 0.84, -0.78 + swing(f, 0.05), {
+  leaf(f.w * 0.22, f.h * 0.84 + drift(f), -0.78 + swing(f, 0.02), {
     len: size(f) * 0.8,
     shape: 'oval',
     droop: 0.34 + swing(f, 0.08),
   });
 /** the leaf of the build strip */
 const strip = (f: Frame): Part[] =>
-  leaf(f.w * 0.2, f.h * 0.84, -0.95 + swing(f, 0.05), {
+  leaf(f.w * 0.2, f.h * 0.84 + drift(f), -0.95 + swing(f, 0.02), {
     len: size(f) * 0.78,
     shape: 'oval',
     droop: 0.34 + swing(f, 0.08),
