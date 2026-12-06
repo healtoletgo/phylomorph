@@ -261,6 +261,8 @@ export function scene(
           warmth: d.warmth,
           grey: d.grey,
           ...(d.section ? { section: d.section } : {}),
+          ...(d.back ? { back: d.back } : {}),
+          ...(d.colour ? { colour: d.colour } : {}),
         };
       });
       const b = boxOf(th.page);

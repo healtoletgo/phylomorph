@@ -3045,7 +3045,9 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
             weight: d.weight,
             warmth: d.warmth,
             grey: d.grey,
-            ...d.section ? { section: d.section } : {}
+            ...d.section ? { section: d.section } : {},
+            ...d.back ? { back: d.back } : {},
+            ...d.colour ? { colour: d.colour } : {}
           };
         });
         const b = boxOf2(th.page);
