@@ -32,6 +32,7 @@ const partsOf = (f: Frame, age: number): Part[] => {
         len: m * l.k * grow,
         shape: 'oval',
         droop: 0.3 + 0.1 * swing(f),
+        side: 1,
         pet: m * 0.05 * grow,
         petW: 1.1,
         open: 0.3 + 0.7 * grow,

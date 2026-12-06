@@ -96,6 +96,7 @@ const tissueOf = (pt: Part, extra: Material = {}): Material => ({
 const strip = (f: Frame): Part[] =>
   leaf(f.w * 0.2, f.h * 0.84 + drift(f), -0.95 + swing(f, 0.02), {
     len: size(f) * 0.78,
+    side: 1,
     shape: 'oval',
     droop: 0.34 + swing(f, 0.08),
   });
@@ -206,11 +207,11 @@ demo('f-plant', (s) => {
     const a1 = arm(0.45, 1, 40);
     const a2 = arm(0.28, -1, 34);
     out.push(...twig(a1, f.w * 0.4, 0.5), ...twig(a2, f.w * 0.4, 0.5));
-    const tip = (P: Pt[], size1: number, turn: number): Part[] => {
+    const tip = (P: Pt[], size1: number, turn: number, side: 1 | -1): Part[] => {
       const e = P[P.length - 1] as Pt;
-      return leaf(e.x, e.y, e.a + turn, { len: size1 * k, shape: 'oval', droop: 0.2 });
+      return leaf(e.x, e.y, e.a + turn, { len: size1 * k, shape: 'oval', droop: 0.2, side });
     };
-    out.push(...tip(stem, 30, 0), ...tip(a1, 26, 0.1), ...tip(a2, 24, -0.1));
+    out.push(...tip(stem, 30, 0, 1), ...tip(a1, 26, 0.1, 1), ...tip(a2, 24, -0.1, -1));
     return out;
   };
   layers(

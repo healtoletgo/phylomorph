@@ -310,6 +310,8 @@ export interface LeafOptions {
   shape?: string;
   z?: number;
   droop?: number;
+  /** which way the leaf curls and droops (+1 or -1); by default read from the heading, so a swaying leaf passes its heading at rest */
+  side?: 1 | -1;
   pet?: number;
   petW?: number;
   n?: number;
@@ -324,7 +326,7 @@ export function leaf(x0: number, y0: number, a: number, o: LeafOptions): Part[] 
   let x = x0;
   let y = y0;
   const z = o.z ?? 1;
-  const gs = Math.cos(a) >= 0 ? 1 : -1;
+  const gs = o.side ?? (Math.cos(a) >= 0 ? 1 : -1);
   const op = o.open ?? 1;
   const name = o.shape ? o.shape : 'oval';
   const sh = SHAPES[name] as Shape;
