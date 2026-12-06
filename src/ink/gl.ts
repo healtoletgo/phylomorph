@@ -401,9 +401,9 @@ void main(){
   if((key>0. || aoOn) && F>=1.){
     float z=uMesh>1.5 ? surfaceAt(uv).x : (meshed>.5 ? g3.z/max(g3.w,1e-4) : hgt(F)*${SLOPE.toFixed(1)});
     vec2 px=uSpan/uRes;
-    float za=surfaceAt(uv+vec2(2.,0.)*px).x, zb=surfaceAt(uv-vec2(2.,0.)*px).x;
-    float zc=surfaceAt(uv+vec2(0.,2.)*px).x, zd=surfaceAt(uv-vec2(0.,2.)*px).x;
-    vec2 sl=vec2(abs(z-zb)<abs(za-z) ? (z-zb)*.5 : (za-z)*.5, abs(z-zd)<abs(zc-z) ? (z-zd)*.5 : (zc-z)*.5);
+    float za=surfaceAt(uv+vec2(4.,0.)*px).x, zb=surfaceAt(uv-vec2(4.,0.)*px).x;
+    float zc=surfaceAt(uv+vec2(0.,4.)*px).x, zd=surfaceAt(uv-vec2(0.,4.)*px).x;
+    vec2 sl=vec2(za-zb, zc-zd)*.125; // the surface's own slope, per pixel: a rise counts only beyond what it gives
     for(int k=0;k<8;k++){
       float ang=float(k)*.7854;
       vec2 ray=vec2(cos(ang),sin(ang));
@@ -1288,8 +1288,7 @@ function drawGl(
     gl.uniform4fv(U['uKey'] ?? null, direction);
     // the occlusion pass reads it whenever it runs (a key light, or an ambient or lights), so it is always set
     const scale = Math.max(10, Math.min(h, box[3] - box[1] - 2 * margin)) / 1.75;
-    if (strength > 0)
-      gl.uniform3f(U['uSurface'] ?? null, 0.012 * scale, Math.min(22, Math.max(3, 0.03 * scale)), scale);
+    gl.uniform3f(U['uSurface'] ?? null, 0.012 * scale, Math.min(22, Math.max(3, 0.03 * scale)), scale);
     const tn = f.drawn.tint;
     gl.uniform4f(U['uTint'] ?? null, (tn?.[0] ?? 0) / 255, (tn?.[1] ?? 0) / 255, (tn?.[2] ?? 0) / 255, tn ? 1 : 0);
     const reach = lightsFor(lights, box);
