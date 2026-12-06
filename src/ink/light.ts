@@ -66,14 +66,17 @@ export const FACING = 1;
  * the body where it is thickest; TAIL: the share of the light that dies as a long diffusion tail, at SIGMA / 4.
  */
 export const SSS = {
-  SIGMA: 2.4,
+  SIGMA: 3.2,
   TINT: 0.8,
   THICK: 0.4,
   STEPS: 32,
   REACH: 1.7,
   TAIL: 0.35,
-  SPLIT: 0.7,
-  GAIN: 0.4,
+  SPLIT: 0.8,
+  GAIN: 1.0,
+  GRAZE: 0.06,
+  FLOOR: 0.1,
+  BACK: 1.5,
 } as const;
 
 /** The share of light left after it has travelled d (in sizes) through matter of absorption sigma. */
@@ -86,8 +89,8 @@ export const transport = (sigma: number, d: number): number =>
  * in or goes straight out. In sizes; the in-plane part (a body's margin) is gl.ts's march.
  */
 export function pathThrough(Lz: number, t: number): number {
-  const h = SSS.THICK * (0.04 + clamp01(t));
-  return Math.min(SSS.REACH, (h * (1 - Lz)) / Math.hypot(Lz, 0.2));
+  const h = SSS.THICK * (SSS.FLOOR + clamp01(t));
+  return Math.min(SSS.REACH, (h * (1 - Lz)) / Math.hypot(Lz, SSS.GRAZE));
 }
 
 /**

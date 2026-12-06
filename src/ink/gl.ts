@@ -302,6 +302,9 @@ const {
   TAIL: SSS_TAIL,
   SPLIT: SSS_SPLIT,
   GAIN: SSS_GAIN,
+  GRAZE: SSS_GRAZE,
+  BACK: SSS_BACK,
+  FLOOR: SSS_FLOOR,
 } = SSS;
 /** light.ts's falloff, in the shaders */
 const FALL = 'float fall(float u){ return u>=1. ? 0. : pow(1.-max(u,0.), 1.5); }';
@@ -363,7 +366,7 @@ float coverIn(vec2 q){ return smoothstep(.9,1.3,textureLod(uF0, clamp(q, .5*uTex
 vec3 through(vec3 sig, float d){ return ${(1 - SSS_TAIL).toFixed(2)}*exp(-sig*d)+${SSS_TAIL.toFixed(2)}*exp(-.25*sig*d); }
 float pathIn(vec2 uv, vec3 L, float H0, float jit, float size){
   vec2 px=uSpan/uRes; float ds=${SSS_REACH.toFixed(1)}*size/${SSS_STEPS.toFixed(1)};
-  float sz=H0*(1.-L.z)/length(vec2(L.z,.2)), d=0.;
+  float sz=H0*(1.-L.z)/length(vec2(L.z,${SSS_GRAZE.toFixed(2)})), d=0.;
   for(int k=0;k<${SSS_STEPS};k++){ float s=(float(k)+jit)*ds; float w=clamp((sz-s)/ds,0.,1.);
     d+=ds*w*coverIn(uv+L.xy*s*px); }
   return d/size;
@@ -500,13 +503,13 @@ void main(){
   }
   vec4 g2=texture(uF2,clamp(uv,.5*uTexel,uSpan-.5*uTexel)); float sAl=g2.x/max(g2.z,1e-4), back=g2.w/max(g2.z,1e-4), eAc=clamp(g2.y/max(g2.z,1e-4),0.,1.);
   if(meshed>0.) { n=normalize(mix(n, vec3(Nm.x,-Nm.y,Nm.z), meshed)); t=mix(t,eAc,meshed); eAc=mix(eAc,0.,meshed); } // a mesh carries its own thickness where a drop's edge-share goes
-  float keep=1., lit=0., spec=0., reflT=0., glossT=0.; vec3 scat=vec3(0.); // reflT, glossT: the light each light mirrors off the surface (Fresnel's reflection, its tight highlight)
+  float keep=1., lit=0., spec=0., reflT=0., glossT=0.; vec3 scat=vec3(0.), scatBack=vec3(0.); // reflT, glossT: the light each light mirrors off the surface (Fresnel's reflection, its tight highlight)
   vec3 Tk=uTint.w>.5 ? uTint.rgb : tint(col);
   // thickness: the record's (a drop's from its field, a mesh's own); a folded cross-section (a leaf, a petal) is a thin sheet, its veins thicker
   float sheet=clamp(texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel)).z/max(F,1e-4),0.,1.)*(1.-meshed);
-  float size=max(uSurface.z,1.), H0=${SSS_THICK.toFixed(2)}*size*(.04+mix(clamp(t,0.,1.), .12+.4*vein, .9*sheet));
+  float size=max(uSurface.z,1.), H0=${SSS_THICK.toFixed(2)}*size*(${SSS_FLOOR.toFixed(2)}+mix(clamp(t,0.,1.), .12+.4*vein, .9*sheet));
   float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
-  vec3 sig=${SSS_SIGMA.toFixed(2)}*(2.-uDrawn.y)*(1.+${SSS_TINT.toFixed(2)}*(1.-Tk))*vec3(.85,1.,1.3); // per colour: the tint's own absorption, gently; blue dies first, so deep light is warm
+  vec3 sig=${SSS_SIGMA.toFixed(2)}*(2.-uDrawn.y)*(1.+${SSS_TINT.toFixed(2)}*(1.-Tk))*vec3(.92,1.,1.15); // per colour: the tint's own absorption, gently; blue dies first, so deep light is warm
   float into=uDrawn.y*uDrawn.w*${SSS_SPLIT.toFixed(2)}; // the share of each light that enters the body
   float amount=into*(1.+${(BACK_THROUGH - 1).toFixed(2)}*back);
   // pattern: each term reads a place (or the number), shapes it with a curve, and lays it on its axis. On the colour it
@@ -528,7 +531,7 @@ void main(){
     lit+=${FACING.toFixed(2)}*a*(1.-into)*max(0.,(dot(n,Lv)+.5*uDrawn.y)/(1.+.5*uDrawn.y)); // wrap diffuse: translucent matter takes light past its terminator
     if(uMat.x>0.) spec+=a*pow(max(dot(n,normalize(Lv+vec3(0.,0.,1.))),0.), mix(8.,90.,uMat.x));
     reflT+=a*max(dot(n,Lv),0.); glossT+=a*pow(max(dot(n,normalize(Lv+vec3(0.,0.,1.))),0.),${GLOSS.toFixed(0)}.);
-    if(amount>0.) scat+=a*(1.+${SSS_GAIN.toFixed(2)}*(1.-max(Lv.z,0.)))*through(sig,pathIn(uv,vec3(Lv.x,-Lv.y,Lv.z),H0,jit,size)); // light that enters where it falls and travels through
+    if(amount>0.){ vec3 th=a*(1.+${SSS_GAIN.toFixed(2)}*(1.-max(Lv.z,0.)))*through(sig,pathIn(uv,vec3(Lv.x,-Lv.y,Lv.z),H0,jit,size)); scat+=th; scatBack+=th*clamp(-${SSS_BACK.toFixed(2)}*Lv.z,0.,1.); } // light that enters where it falls and travels through
   }
   float rch=(aoOn && g3.w>0.) ? 1.-clamp(sAl,0.,1.) : 1.; // a mesh's own enclosure, worked out from its shape
   keep=uAmb*rch*(aoOn ? (1.-.5*ao)*(1.-.14*(1.-clamp(n.z,0.,1.))) : 1.)+lit; // the thing's look: its colour x (ambient + the light that reaches it)
@@ -538,7 +541,7 @@ void main(){
     float lam=dot(vec3(n.x,-n.y,n.z),uKey.xyz);
     // the same law as a point light's: light wraps past the terminator, and travels through the body
     lam=(lam+.5*uDrawn.y)/(1.+.5*uDrawn.y);
-    if(amount>0.) scat+=key*(1.-uAmb)*(1.-.6*clamp(.42*ksh+.12*sh,0.,.8))*(1.+${SSS_GAIN.toFixed(2)}*(1.-max(uKey.z/max(length(uKey.xyz),1e-3),0.)))*through(sig,pathIn(uv,vec3(uKey.x,uKey.y,uKey.z)/max(length(uKey.xyz),1e-3),H0,jit,size));
+    if(amount>0.){ float kz=uKey.z/max(length(uKey.xyz),1e-3); vec3 th=key*(1.-uAmb)*(1.-.6*clamp(.42*ksh+.12*sh,0.,.8))*(1.+${SSS_GAIN.toFixed(2)}*(1.-max(kz,0.)))*through(sig,pathIn(uv,vec3(uKey.x,uKey.y,uKey.z)/max(length(uKey.xyz),1e-3),H0,jit,size)); scat+=th; scatBack+=th*clamp(-${SSS_BACK.toFixed(2)}*kz,0.,1.); }
     // the key adds its light on what faces it; what it cannot reach keeps the ambient; shadows are light that does not arrive
     float cmE=(uAmb*rch+(1.-uAmb)*(1.-into)*smoothstep(-.1,.9,(.5*lam+.5))*(1.-clamp(.42*ksh+.12*sh,0.,.8)))*(1.-.3*ao);
     vec3 cm=col*${EXPOSURE.toFixed(2)}*cmE;
@@ -569,7 +572,7 @@ void main(){
   float ring=rim*(1.-full);
   float ga=ring*clamp(give*uLightA*1.2+halo*.55,0.,1.);
   vec3 gc=mix(mix(col, tint(col), clamp(warm*2.,0.,1.)), glowC, glow/max(warm+glow,1e-3));
-  { float gs=ring*clamp(lum(sc)*.9,0.,1.); if(gs>ga){ ga=gs; gc=uLight*mix(vec3(1.),Tk,.5); } } // light through the body reaches just past its margin
+  { float gs=ring*clamp(lum(scatBack*amount*${EXPOSURE.toFixed(2)}*mix(vec3(1.),uLight,.5)*mix(vec3(1.),Tk,.5))*.9,0.,1.); if(gs>ga){ ga=gs; gc=uLight*mix(vec3(1.),Tk,.5); } } // light through the body reaches just past its margin
   // a glow also lights the ground well past the edge: wider and stronger than warmth's ring, so that uncoloured ink by
   // Day (whose fill keeps its tone) still reads as glowing
   // (the ink softened over about 30 px, as the shadow is, so even a thin stroke lights a wide band of ground)

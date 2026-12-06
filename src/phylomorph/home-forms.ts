@@ -135,7 +135,7 @@ export const leafInk = (f: Frame): number => {
   return inkKept;
 };
 
-demo('l-live', (s) => {
+export const leafThing = (s: Scene): void => {
   // Parting (when pressed): as it loosens, every part's merge goes 0 to 1 and the parts, at one depth, run together as one
   // pool, each drop keeping its colour. Then one divide takes all their drops to the five beads, and back.
   const apart = (f: Frame) => (looks.divided ? parting(f, leafInk(f)).apart : 0);
@@ -169,7 +169,8 @@ demo('l-live', (s) => {
       return divide(all, beadSpots(f), u, f, 0);
     },
   );
-});
+};
+demo('l-live', leafThing);
 
 // An ensō, step by step
 const arc = (f: Frame, share = 1, n = 48): Point[] => {

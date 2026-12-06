@@ -158,15 +158,23 @@ export function sunDisc(s: Scene, radius = 0.07): void {
   });
 }
 
-/** a live example of the home page: drawn by the library, with the one light that orbits it once a breath */
-export function demo(id: string, build: (s: Scene) => void, options?: Parameters<typeof plain>[2]): Scene {
+/** a live example of the home page: drawn by the library, with the one light that orbits it once a breath (`sun: false`: no
+ * orbit and no disc, the light is the caller's). A page shows the examples it has a canvas for. */
+export function demo(
+  id: string,
+  build: (s: Scene) => void,
+  options?: Parameters<typeof plain>[2] & { sun?: boolean },
+): Scene | undefined {
+  if (!document.getElementById(id)) return undefined;
+  const { sun: orbits = true, ...rest } = options ?? {};
   return plain(
     id,
     (s) => {
       build(s);
+      if (!orbits) return;
       sunDisc(s);
       sun(s);
     },
-    { ambient: 0.55, ...options },
+    { ambient: 0.55, ...rest },
   );
 }

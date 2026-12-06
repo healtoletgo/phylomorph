@@ -184,31 +184,40 @@ const flat = (m: FieldMesh): FieldMesh => {
   return { ...m, nrm };
 };
 
-const make = (id: string, material: (f: Frame) => Material, parts = false): void => {
-  const s = demo(id, (sc) =>
-    sc.add({
-      material,
-      mesh: (f) => {
-        const h = hand(f);
-        const u = parts && looks.divided ? parting(f, leafInk(f)).apart : 0;
-        return h && released(u) < 1 ? { ...h.skin, release: released(u) } : null;
-      },
-      drops: (f) => {
-        const h = hand(f);
-        const u = parts && looks.divided ? parting(f, leafInk(f)).apart : 0;
-        return h && u > 0
-          ? divide(
-              h.drops.filter((d) => d.y < f.h),
-              beadSpots(f),
-              u,
-              f,
-              0,
-            )
-          : [];
-      },
-    }),
+export const make = (
+  id: string,
+  material: (f: Frame) => Material,
+  parts = false,
+  options?: Parameters<typeof demo>[2],
+): Scene | undefined => {
+  const s = demo(
+    id,
+    (sc) =>
+      sc.add({
+        material,
+        mesh: (f) => {
+          const h = hand(f);
+          const u = parts && looks.divided ? parting(f, leafInk(f)).apart : 0;
+          return h && released(u) < 1 ? { ...h.skin, release: released(u) } : null;
+        },
+        drops: (f) => {
+          const h = hand(f);
+          const u = parts && looks.divided ? parting(f, leafInk(f)).apart : 0;
+          return h && u > 0
+            ? divide(
+                h.drops.filter((d) => d.y < f.h),
+                beadSpots(f),
+                u,
+                f,
+                0,
+              )
+            : [];
+        },
+      }),
+    options,
   );
-  hands.push(s);
+  if (s) hands.push(s);
+  return s;
 };
 const hands: { draw: () => void }[] = [];
 make('h-live', matterOf, true);
@@ -231,7 +240,8 @@ const layer = (
   });
 };
 const build = (id: string, setup: (sc: Scene) => void): void => {
-  hands.push(demo(id, setup));
+  const s = demo(id, setup);
+  if (s) hands.push(s);
 };
 // A hand, step by step
 build('hb1', (s) => layer(s, 'bones', { colour: hex('#9aa190') }));

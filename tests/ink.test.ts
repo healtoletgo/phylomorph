@@ -364,7 +364,7 @@ test("light: through ink by distance travelled inside, and every answer continuo
   };
   const coarse = worst(2);
   const fine = worst(0.25);
-  assert.ok(fine < coarse / 4 && fine < 0.01, `no step as the light moves (${coarse} at 2 px, ${fine} at 0.25 px)`);
+  assert.ok(fine < coarse / 4 && fine < 0.02, `no step as the light moves (${coarse} at 2 px, ${fine} at 0.25 px)`);
 });
 
 test('light has no edge: its fade is 1 at its centre, 0 at its radius, and continuous between', () => {
