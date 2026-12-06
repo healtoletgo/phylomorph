@@ -198,7 +198,7 @@ function tissue(
   // the study drew veins as anti-aliased lines with .8 px of soft edge each side; ink finer than a pixel breaks up, so
   // a vein is never drawn narrower than that line was seen
   for (const v of veinPaths(o)) {
-    const hw = (s: number) => Math.max(1.5, 1.6 * v.hw(s));
+    const hw = (s: number) => Math.max(0.9, 1.6 * v.hw(s));
     out.push({
       kind: v.kind,
       path: v.path,
@@ -241,33 +241,37 @@ export function veinPaths(o: {
       const p = P[i] as Pt;
       mid.push([p.x, p.y]);
     }
-    out.push({ kind: 'midrib', path: mid, hw: (s) => vw * 0.5 * (1.3 - 0.85 * s) });
+    out.push({ kind: 'midrib', path: mid, hw: (s) => vw * 0.6 * (1.4 - 1.25 * s) });
   }
   if (o.veins === 'net') {
     const nv = o.nv ? o.nv : 6;
     for (let k = 1; k <= nv; k++) {
       const s0 = 0.05 + (0.8 * k) / (nv + 1);
-      const s1 = Math.min(0.96, s0 + 0.14);
+      const s1 = Math.min(0.96, s0 + 0.3);
       const A = at(P, s0);
       const B = at(P, s1);
       for (const sd of [1, -1]) {
         const hf = sd > 0 ? hl : hr;
-        const h0 = hf(s0);
         const h1 = hf(s1);
         if (h1 < 2.2) continue;
-        const nA = nrm(A, sd);
+        // leaves the midrib at an acute angle (about 50 degrees), then curves smoothly toward the tip, nearly to the margin
         const nB = nrm(B, sd);
+        const ex = B.x + nB[0] * h1 * 0.86;
+        const ey = B.y + nB[1] * h1 * 0.86;
+        const nA = nrm(A, sd);
+        const d = 0.5 * Math.hypot(ex - A.x, ey - A.y);
+        const ang = 0.87;
         out.push({
           kind: 'vein',
           path: quad(
             A.x,
             A.y,
-            A.x + nA[0] * h0 * 0.5 + Math.cos(A.a) * h0 * 0.2,
-            A.y + nA[1] * h0 * 0.5 + Math.sin(A.a) * h0 * 0.2,
-            B.x + nB[0] * h1 * 0.78,
-            B.y + nB[1] * h1 * 0.78,
+            A.x + Math.cos(A.a) * d * Math.cos(ang) + nA[0] * d * Math.sin(ang),
+            A.y + Math.sin(A.a) * d * Math.cos(ang) + nA[1] * d * Math.sin(ang),
+            ex,
+            ey,
           ),
-          hw: (s) => vw * 0.3 * (1 - 0.7 * s),
+          hw: (s) => vw * 0.42 * (1 - 0.9 * s),
         });
       }
     }

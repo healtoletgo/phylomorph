@@ -108,7 +108,7 @@ const FL = 16; // floats a drop (the last four: its cross-section, then padding)
  */
 const HARD_IN = 3;
 const HARD_OUT = 2.5;
-const RIDGE = 0.8; // the steepest lean of a raised stroke's flank
+const RIDGE = 0.22; // the steepest lean of a raised stroke's flank
 const HARD = `float hard(float d, float hw){ return d<hw ? 1.+${HARD_IN.toFixed(1)}*(1.-d/max(hw,1e-3)) : max(0., 1.-(d-hw)/${HARD_OUT.toFixed(1)}); }`;
 const VS_FIELD = `#version 300 es
 layout(location=0) in vec2 aCorner; layout(location=1) in vec4 aDrop; layout(location=2) in vec4 aCol; layout(location=3) in vec4 aMore; layout(location=4) in float aSec;
@@ -188,7 +188,7 @@ void main(){
   o2=v*vec4(mix(vAl.x, vAl.y, s), hwE>0. ? min(1.,cE/hwE) : 0., 1., mix(vAl.z, vAl.w, s)); float sc=mix(vSec.x, vSec.y, s);
   // a raised stroke (a vein) writes no cross-section of its own: it tilts the surface of what it lies on, outward from its path,
   // by how far out across its width a point lies (a round ridge), and the tilt falls away over the hard edge's outer range
-  vec2 tilt=vec2(0.); if(sc>1.5){ float x=clamp(abs(c)/max(hwE,1e-3),0.,1.); tilt=sign(c)*vec2(-u.y,u.x)*${RIDGE.toFixed(2)}*min(1.,v)*x*(1.-smoothstep(1.,1.6,abs(c)/max(hwE,1e-3))); sc=0.; }
+  vec2 tilt=vec2(0.); if(sc>1.5){ float x=clamp(abs(c)/max(hwE,1e-3),0.,1.); tilt=sign(c)*vec2(-u.y,u.x)*${RIDGE.toFixed(2)}*min(1.,v)*sin(3.14159*x)*smoothstep(.5,2.,hwE)*(1.-smoothstep(1.,1.6,abs(c)/max(hwE,1e-3))); sc=0.; }
   o3=vec4(tilt, v*sc, 0.);
 }`;
 // the mesh: each triangle on the page, the nearest surface kept (a depth test), writing the field full (2: past its
