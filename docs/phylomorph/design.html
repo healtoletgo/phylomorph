@@ -71,7 +71,7 @@
 <nav aria-label="Design studies" class="try"><a href="ink.html">Ink and light</a> · <a href="plant.html">Plants in ink</a> · <a href="body.html">The body in ink</a> · <a href="kernel.html">Every capability, and its state</a> · <a href="https://healtoletgo.com/working.html">How the work is done</a></nav>
 
 <nav class="toc" aria-label="Contents">
-  <a href="#idea">1 The idea</a><a href="#matter">2 Matter and form</a><a href="#primitives">3 The primitives</a><a href="#apart">4 Three studies, taken apart</a><a href="#together">5 Put back together</a><a href="#across">6 Changing form</a><a href="#edge">7 One edge</a><a href="#stands">8 Where the library stands</a><a href="#lcheck">9 Language check</a><a href="#record">The record of the first pass</a>
+  <a href="#idea">1 The idea</a><a href="#matter">2 Matter and form</a><a href="#primitives">3 The primitives</a><a href="#apart">4 Three studies, taken apart</a><a href="#together">5 Put back together</a><a href="#across">6 Changing form</a><a href="#edge">7 One edge</a><a href="#stands">8 Where the library stands</a><a href="#lcheck">9 Language check</a><a href="#line">10 Form makes surfaces; matter renders them</a><a href="#record">The record of the first pass</a>
 </nav>
 
 <h2 id="idea"><span class="n">1</span>The idea</h2>
@@ -268,6 +268,30 @@ Holes: the kinds x primitives table on the kernel review is the test. Every cell
 <div class="card"><p><strong>orin's review, 2026-12-05: accreting.</strong> The direction (unify by union) holds. Taken: one join law, the ink's own field, in place of a smooth minimum; edges seeded at depth steps; the normal blended at necks; a bead keeps the depth it left; shares defined per drop per bone; parting moves mass; merge is an axis of matter; bones stay pivots; orientation added; skin, bones and clothes are things on shared bones.</p>
 <p><strong>Words, decided by Shawn:</strong> matter and form. orin had proposed ink as the substance with rigs organizing it, and objected that "form" already had three jobs. Shawn chose form for its exact meaning (Aristotle's matter and form, and the "-morph" in Phylomorph), with ink as one of the forms. The cost is two renames and one discipline: shape is never called form.</p>
 <p><strong>Still to prove on the reference rig:</strong> that shadow by depth is the explorer's shading (nose, chin, collarbone), and that turning drops by shares of rotation holds at the elbow the way the explorer's dual-quaternion skinning does.</p></div>
+
+<h2 id="line"><span class="n">10</span>Form makes surfaces; matter renders them</h2>
+<p class="meta">Decided by Shawn, 2026-12-06. The three kinds now all draw 3-D, contoured masses, and all of them can change form, so the rendering can be one path.</p>
+<p><strong>The line.</strong> Form ends in 3-D. It moves masses and hands matter their <strong>surfaces</strong>, placed in 3-D: drops, strokes and meshes, the three ways to give a surface. Everything from there to the picture is matter's.</p>
+<div class="scroll"><table>
+  <tr><th>Form: the 3-D surfaces</th><th>Matter: rendering them</th></tr>
+  <tr><td>Bones, and the movers that turn and grow them: breath, air, pose, age</td><td>The camera: projecting the surfaces into the picture</td></tr>
+  <tr><td>The verbs: divide, gather, settle and the rest, moving mass</td><td>The ink buffer: what each pixel holds</td></tr>
+  <tr><td>Surfaces in 3-D: a drop (place, radius), a stroke (path, profile, cross-section, orientation), a mesh (triangles, normals)</td><td>Merge: how surfaces fuse as they are drawn</td></tr>
+  <tr><td>Mass: how much there is, kept through every change. Form's own invariant; matter never reads it</td><td>Each surface's direction for light, and relief</td></tr>
+  <tr><td>Place: where each surface is in 3-D (its depth is matter's word, for the pixel)</td><td>Colour, tint, opacity, translucency, glow, sheen, back face, pattern, outline</td></tr>
+  <tr><td></td><td>Light, ambient and occlusion; edges; compositing by depth</td></tr>
+</table></div>
+<p>So form never knows how a thing will look, and matter never knows whether a surface came from ink, a plant or a body. The only place the kind of surface matters is where matter first draws it: a drop, a stroke and a mesh are drawn three ways. After that there is one path. A body seen "from your own eyes" is a form (the body in its pose) seen through a matter setting (the camera at its eyes).</p>
+<p>A surface is the skin of a mass. <strong>Orientation</strong> is form's: how a stroke turns along its path. <strong>Back face</strong> is matter's: the second matter shown where that turn shows the other side. <strong>Merge</strong> is matter's, a value like any other, and supersedes section 2, where it was the form's. <strong>Pattern</strong> is matter's; its terms act on colour or on the surface's direction, read only as values.</p>
+<p><strong>The order of work.</strong> Each step is small enough to publish on its own.</p>
+<ol class="principles">
+  <li><strong>Cleanups.</strong> The light-through law keyed on translucency, not on a hard edge; meshes write every channel drops do; cross-section per drop, and passed by the studies; one vein code; occlusion never reads a stale surface.</li>
+  <li><strong>One rendering path.</strong> Each way of drawing a surface writes the same record (coverage, height, direction, depth, thickness, distance to edge); shading reads it without asking what kind it came from.</li>
+  <li><strong>One edge.</strong> Every surface's distance to its own edge, as section 7 designs; one outline from it.</li>
+  <li><strong>One compositing.</strong> Real depth per pixel for every surface; the body's depth nudges and hiding rule go; a mesh that has not divided is one with nothing released.</li>
+  <li><strong>One set of bones.</strong> Plants and the body on the same bones, moved by the same movers; the breath one way, not three.</li>
+</ol>
+<p class="meta">Steps 3 and 4 build on step 2's shared record; the cleanups stand alone. What stays different is only where the phenomena differ: the three ways a surface is first drawn, and where its depth comes from (a mesh has real depth; a drop's comes from its height). Everything else is values, read the same way for every surface. Reviewed by orin, 2026-12-06: its fixes are taken, except renaming "ways to give a surface" to "forms of surface", which would give form a second job.</p>
 
 <h2 id="record" style="margin-top:80px">The record of the first pass</h2>
 <p class="meta">What follows is the first pass at this library: its principles, the scene, reviews and evidence. Where it disagrees with the sections above, the sections above hold. For example, it calls the body a "given outline" of drops, and the body is now a mesh surface.</p>
