@@ -7,7 +7,7 @@ import type { Drop } from './drops.ts';
 import type { Frame } from './frame.ts';
 import { type Field, type FieldMesh, type Item, type PageDrop, renderer } from './gl.ts';
 import { onInk, pick, type Target } from './hit.ts';
-import type { Light } from './light.ts';
+import type { KeyLight, Light } from './light.ts';
 import {
   coloursOf,
   drawnOf,
@@ -59,6 +59,7 @@ export interface Mesh {
 
 export interface Inputs {
   palette?: Palette;
+  key?: KeyLight | null;
   night?: boolean;
   still?: boolean;
   text?: number;
@@ -156,7 +157,7 @@ export function scene(
   // the page's own canvas, always: every scene draws through the one context and is copied here (gl.ts)
   const cv = canvas;
   const clock = o.clock ?? (() => performance.now());
-  const inputs: Required<Inputs> = { palette: palettes.gilded, night: false, still: false, text: 1 };
+  const inputs: Required<Inputs> = { palette: palettes.gilded, key: null, night: false, still: false, text: 1 };
   const things: Live[] = [];
   const sat: Sat[] = [];
   const handles = new Map<Thing, Live>();
@@ -247,6 +248,7 @@ export function scene(
       const m = value(th.spec.mesh, f);
       if (m) {
         const onPage = (local: Float32Array): Float32Array => {
+          if (zm.k === 0 && th.xf.s === 1 && th.xf.x === 0 && th.xf.y === 0) return local;
           const pos = new Float32Array(local.length);
           for (let i = 0; i + 2 < local.length; i += 3) {
             const p = project(zm, inFrame(th.xf, [local[i] ?? 0, local[i + 1] ?? 0]), th.depth);
@@ -393,7 +395,7 @@ export function scene(
     const busy = ease(dt);
     const items = layout(f);
     const dpr = fixed?.dpr ?? pageDpr();
-    R.draw(items, f.w, f.h, dpr, coloursOf(f.palette, f.night), f.night);
+    R.draw(items, f.w, f.h, dpr, coloursOf(f.palette, f.night), f.night, inputs.key);
     return placeAll(f, dt) || busy;
   }
 

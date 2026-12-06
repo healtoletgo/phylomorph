@@ -28,6 +28,7 @@ import {
   turn,
   warm,
 } from '../../ink/index.ts';
+import { BODY_KEY } from '../body.ts';
 import { airAt, blade, grass, land, ridge } from '../nature.ts';
 import { canvas, choice, demo, ground, phase, point, press, pulse, reduced, size, slider } from './study.ts';
 
@@ -110,6 +111,31 @@ card('media', 'merging', 'Ink merges', (s) =>
     const x = 0.16 - pulse(f) * 0.12;
     return [mark(f, 0.5 - x, 0.5, 0.19), mark(f, 0.5 + x, 0.5, 0.15)];
   }),
+);
+card(
+  'media',
+  'surface-light',
+  'The same key light models drops and a brush stroke',
+  (s) => {
+    s.set({ key: BODY_KEY });
+    const material = { colour: hex('#9eb9c8') };
+    s.add({
+      material,
+      drops: (f) => [mark(f, 0.24, 0.46, 0.14, {}), mark(f, 0.34, 0.55, 0.115, {})],
+    });
+    s.add({
+      material,
+      drops: (f) =>
+        stroke(
+          Array.from({ length: 17 }, (_, i) => {
+            const u = i / 16;
+            return point(f, 0.54 + 0.3 * u, 0.63 - 0.31 * Math.sin(Math.PI * u * 0.7));
+          }),
+          fromRadius((u) => size(f) * (0.008 + 0.028 * Math.sin(Math.PI * u))),
+        ),
+    });
+  },
+  { live: false },
 );
 card('media', 'depth-example', 'Ink at different depths', (s) => {
   s.add({ depth: -2, drops: (f) => [mark(f, 0.2 + pulse(f) * 0.6, 0.5, 0.19)] });

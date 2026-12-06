@@ -12,6 +12,8 @@ export type Region = 'trunk' | 'lower limb.L' | 'lower limb.R' | 'upper limb.L' 
 /** the order body.bin numbers them in (readBody refuses a file that says otherwise) */
 export const REGIONS: readonly Region[] = ['trunk', 'lower limb.L', 'lower limb.R', 'upper limb.L', 'upper limb.R'];
 export type Layer = 'skin' | 'clothes' | 'bones';
+/** Human Form's light from above and a little to the left. */
+export const BODY_KEY = { direction: [-0.38, 0.78, 0.5] as const };
 
 interface Header {
   fps: number;
@@ -64,6 +66,12 @@ export interface Body {
   /** the standing height, for the scene's unit */
   height: number;
   bone: Record<string, number>;
+}
+
+/** The drawable surface of a layer. Older bakes may only have clothes as drops. */
+export function meshOf(body: Body, layer: Layer, bones?: Bones): 'skin' | 'clothes' | Bones | undefined {
+  if (layer === 'bones') return bones;
+  return layer === 'skin' || body.clothTriangles.length ? layer : undefined;
 }
 
 /** Each point receives one third of the area of every triangle that meets it. */
@@ -509,10 +517,15 @@ export function surfaceOf(
   const n = m.pos.length / 3;
   const pos = new Float32Array(m.pos.length);
   skinned(m, sk, scratch, breath?.fill, fit);
+  const [x0, y0] = v.at;
+  const scale = v.unit / body.height;
+  const cos = Math.cos(v.yaw);
+  const sin = Math.sin(v.yaw);
   for (let i = 0; i < pos.length; i += 3) {
-    const [px, py, z] = seen(body, v, scratch[i] ?? 0, scratch[i + 1] ?? 0, scratch[i + 2] ?? 0);
-    let x = px;
-    let y = py;
+    const px = scratch[i] ?? 0;
+    const pz = scratch[i + 2] ?? 0;
+    let x = x0 + (px * cos + pz * sin) * scale;
+    let y = y0 - (scratch[i + 1] ?? 0) * scale;
     if (breath && !m.breath && breath.k !== 0) {
       const dx = x - breath.at[0];
       const dy = y - breath.at[1];
@@ -522,7 +535,7 @@ export function surfaceOf(
     }
     pos[i] = x;
     pos[i + 1] = y;
-    pos[i + 2] = z;
+    pos[i + 2] = (-px * sin + pz * cos) * scale;
   }
   const nrm = new Float32Array(n * 3);
   for (let t = 0; t + 2 < tri.length; t += 3) {

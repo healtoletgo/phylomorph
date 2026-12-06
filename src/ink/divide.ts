@@ -9,17 +9,22 @@ export interface Division {
   budget: number;
   /** Preferred bead radius in the source's units. A budget can make the beads larger. */
   radius: number;
+  /** Include the undivided share in the returned drops. A caller drawing that share as a surface can omit it. */
+  remainder?: boolean;
   /** Drift in the source's frame, as [right, down]. */
   drift: (x: number, y: number) => Point;
   onto?: readonly Point[] | undefined;
   still?: boolean;
 }
 
+/** The share of a form released into beads at this amount of Divide. */
+export const released = (amount: number): number => smooth(0, 0.92, amount);
+
 /** Sample a whole form by mass. Each bead carries the same share, including the last fractional share. */
 export function divideForm(drops: readonly Drop[], d: Division): readonly Drop[] {
   const amount = Number.isFinite(d.amount) ? clamp01(d.amount) : 0;
   const budget = Number.isFinite(d.budget) ? Math.floor(d.budget) : 0;
-  if (amount === 0 || budget < 1 || !drops.length) return drops;
+  if (amount === 0 || budget < 1 || !drops.length) return d.remainder === false ? [] : drops;
 
   let total = 0;
   let top = Infinity;
@@ -31,14 +36,14 @@ export function divideForm(drops: readonly Drop[], d: Division): readonly Drop[]
     top = Math.min(top, source.y - r);
     bottom = Math.max(bottom, source.y + r);
   }
-  if (!(total > 0) || !Number.isFinite(total)) return drops;
+  if (!(total > 0) || !Number.isFinite(total)) return d.remainder === false ? [] : drops;
 
   const count = Math.max(1, Math.min(budget, Math.round(total / Math.max(0.01, d.radius ** 2)) || 1));
   const share = total / count;
-  const released = smooth(0, 0.92, amount);
+  const shareReleased = released(amount);
   const result: Drop[] = [];
-  if (released < 1) {
-    for (const source of drops) result.push({ ...source, mass: source.mass * (1 - released) });
+  if (d.remainder !== false && shareReleased < 1) {
+    for (const source of drops) result.push({ ...source, mass: source.mass * (1 - shareReleased) });
   }
 
   const height = Math.max(1, bottom - top);
@@ -72,7 +77,7 @@ export function divideForm(drops: readonly Drop[], d: Division): readonly Drop[]
         ? mix(fromY, target[1], u) + vy * lift * spread
         : fromY + (vy * spread + (hash01(seed + 8) - 0.5) * scatter * 0.5) * u;
       const loosen = smooth(0, 0.3, u);
-      result.push({ ...source, mass: share * released, x: mix(source.x, x, loosen), y: mix(source.y, y, loosen) });
+      result.push({ ...source, mass: share * shareReleased, x: mix(source.x, x, loosen), y: mix(source.y, y, loosen) });
       i++;
     }
   }

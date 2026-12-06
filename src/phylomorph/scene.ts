@@ -1,7 +1,9 @@
 // Evening, one breath: a person sits on a bank at sunset, with grasses and hills going back
-// into the haze. Every thing is ink (drops, strokes, given outlines) and every light is light, drawn by the ink core. The
+// into the haze. Meshes, drops and strokes are ink drawn by the same core. The
 // breath moves the person's ribs, the air (and so every stem) and the ensō the heart lays; any part of the scene can
 // divide into drops and gather back.
+
+import { released } from '../ink/divide.ts';
 import {
   breath,
   type Drop,
@@ -11,6 +13,8 @@ import {
   gather,
   hex,
   type Material,
+  type Mesh,
+  oscillate,
   type Palette,
   type Point,
   palettes,
@@ -23,19 +27,26 @@ import {
   warm,
 } from '../ink/index.ts';
 import {
+  BODY_KEY,
   type Body,
+  type Bones,
+  type Breathing,
   type Clip,
+  fitOf,
   fk,
   framesOf,
   hasClip,
   heartOf,
   inkOf,
   type Layer,
+  loadBones,
+  meshOf,
   poseOf,
   REGIONS,
   type Region,
   readBody,
   type Skeleton,
+  surfaceOf,
   type View,
 } from './body.ts';
 import { type Air, airAt, branch, grass, land, plume, ridge } from './nature.ts';
@@ -115,7 +126,7 @@ const setPlaying = (on: boolean): void => {
 const PACE = { inMs: 4000, outMs: 6000 };
 const B = breath(PACE);
 const s = scene(canvas, { clock, number: NUMBER, live: true, maxDpr: 2 });
-s.set({ still: REDUCED.matches });
+s.set({ still: REDUCED.matches, key: { ...BODY_KEY, strength: 0.55 } });
 REDUCED.addEventListener('change', () => {
   s.set({ still: REDUCED.matches });
   setPlaying(!REDUCED.matches);
@@ -162,6 +173,7 @@ function form(
   budget: number,
   raw: Form,
   spec: Omit<ThingSpec, 'drops'>,
+  surface?: () => boolean,
 ): void {
   let frame: Frame | undefined;
   let drops: readonly Drop[] = [];
@@ -177,8 +189,10 @@ function form(
   s.add({
     ...spec,
     drops: (f) => {
-      const ds = shape(f);
       const k = amount(kind);
+      const remainder = !surface?.();
+      if (k <= 0 && !remainder) return [];
+      const ds = shape(f);
       if (k <= 0 || !ds.length) return ds;
       const onto = settings.onto === 'air' || settings.onto === kind ? undefined : placesOf(f, settings.onto);
       const fine = onto?.length ? 5 : 1;
@@ -188,6 +202,7 @@ function form(
         amount: k,
         number,
         budget: budget * fine,
+        remainder,
         radius: radius(f) / Math.sqrt(fine),
         drift: (x, y) => {
           const [dx, dy] = wind(x, y);
@@ -230,7 +245,7 @@ BANDS.forEach((b, i) => {
     (f) => f.h * 0.008,
     800,
     (f) => land(ridge(NUMBER, i, f.w, f.h * b.base, f.h * b.rise), f.w, f.h),
-    { depth: b.depth, material: () => ({ colour: rgbOf(skyHere().hills[i] ?? hex(b.colour)), lit: 0.6 }) },
+    { depth: b.depth, material: () => ({ colour: rgbOf(skyHere().hills[i] ?? hex(b.colour)), lit: 0 }) },
   );
 });
 // mist at the foot of each far band, as the foreground study lays it: a row of large faint drops in the haze's colour,
@@ -284,7 +299,7 @@ form(
   (f) => f.h * 0.008,
   800,
   (f) => land((x) => bankTop(f, x), f.w, f.h),
-  { depth: -0.25, material: () => ({ colour: rgbOf(skyHere().hills[2], 0.72), lit: 0.7 }) },
+  { depth: -0.25, material: () => ({ colour: rgbOf(skyHere().hills[2], 0.72), lit: 0 }) },
 );
 
 // ------------------------------------------------------------------ the sun: a drop of gold ink that gives light
@@ -339,6 +354,8 @@ const layerStyle = (layer: Layer): Material => {
 };
 // ---- the body: loaded beside the page (body.bin); until it is here the person is not drawn
 let body: Body | null = null;
+let bones: Bones | undefined;
+let loadingBones = false;
 /** what waits for the body: each runs once it is here */
 const onBody: (() => void)[] = [];
 let onMissing = (_why: string): void => {};
@@ -353,7 +370,7 @@ fetch('body.bin')
     scratch = new Float32Array(Math.max(body.skin.pos.length, body.clothes.pos.length));
     playback.clip = { kind: 'pose', key: settings.pose };
     for (const f of onBody.splice(0)) f();
-    s.draw();
+    restyle();
   })
   .catch((e: unknown) => {
     onMissing(String(e));
@@ -415,19 +432,28 @@ const tick = (t: number): void => {
   }
 };
 
-/** the body this frame, seen from the front: its skeleton, the view, and each layer's drops per region. Worked out once
-    per pose and size: a held pose costs nothing more per frame (the breath's swell is laid on after). */
+/** The pose and its samples are shared by the surface, the heart and Divide. */
 const VIEW_YAW = 0.32;
-let cache: { key: string; sk: Skeleton; view: View; ink: Partial<Record<Layer, ReturnType<typeof inkOf>>> } | null =
-  null;
+let cache: {
+  key: string;
+  sk: Skeleton;
+  view: View;
+  fits: Partial<Record<Layer, ReturnType<typeof fitOf>>>;
+  ink: Partial<Record<Layer, ReturnType<typeof inkOf>>>;
+  meshes: Partial<Record<Layer, { fill: number; mesh: Mesh }>>;
+} | null = null;
+let bodyFrame: Frame | undefined;
 let scratch = new Float32Array(0);
 const bodyNow = (f: Frame) => {
   if (!body) return null;
+  if (bodyFrame === f) return cache;
+  bodyFrame = f;
   tick(f.t);
   const c = playback.clip;
+  const atFrame = frameNow(f.t);
   const key = [
     c.kind === 'pose' ? c.key : `${c.from}>${c.to}`,
-    frameNow(f.t).toFixed(3),
+    atFrame.toFixed(3),
     playback.yaw,
     playback.shift.join(),
     f.w,
@@ -437,7 +463,14 @@ const bodyNow = (f: Frame) => {
     const sk = skeletonAt(f.t);
     if (!sk) return null;
     const { U, at } = lay(f);
-    cache = { key, sk, view: { at, unit: U, yaw: VIEW_YAW }, ink: {} };
+    cache = {
+      key,
+      sk,
+      view: { at, unit: U, yaw: VIEW_YAW },
+      fits: { skin: fitOf(body, 'skin', c, atFrame), clothes: fitOf(body, 'clothes', c, atFrame) },
+      ink: {},
+      meshes: {},
+    };
   }
   return cache;
 };
@@ -455,7 +488,7 @@ const inkNow = (f: Frame, layer: Layer) => {
   if (!b || !body) return null;
   let ink = b.ink[layer];
   if (!ink) {
-    ink = inkOf(body, layer, b.sk, b.view, scratch, THICK[layer]);
+    ink = inkOf(body, layer, b.sk, b.view, scratch, THICK[layer], bones, b.fits[layer]);
     b.ink[layer] = ink;
   }
   return ink;
@@ -465,9 +498,54 @@ const chestAt = (f: Frame): Point | null => {
   const b = bodyNow(f);
   return b && body ? heartOf(body, b.sk, b.view) : null;
 };
+const canMesh = (layer: Layer): boolean => body !== null && meshOf(body, layer, bones) !== undefined;
+const surfaceNow = (f: Frame, layer: Layer): Mesh | null => {
+  if (!body || settings[layer] === 'hidden' || released(amount('person')) >= 1) return null;
+  const source = meshOf(body, layer, bones);
+  const b = bodyNow(f);
+  if (!source || !b) return null;
+  const moves = settings.breathing && layer !== 'bones' && !f.still;
+  const fill = moves ? expansion(f) : 0;
+  const kept = b.meshes[layer];
+  if (kept?.fill === fill) return kept.mesh;
+  const breathing: Breathing = {
+    at: heartOf(body, b.sk, b.view),
+    fill,
+    k: moves ? oscillate(fill, 0.025, f) - 1 : 0,
+    reach: b.view.unit * 0.14,
+  };
+  const mesh = surfaceOf(body, source, b.sk, b.view, scratch, breathing, b.fits[layer]);
+  b.meshes[layer] = { fill, mesh };
+  return mesh;
+};
+for (const { layer, depth } of LAYERS) {
+  s.add({
+    depth: PERSON_DEPTH + depth,
+    material: () => {
+      const style = layerStyle(layer);
+      const k = 1 - released(amount('person'));
+      return {
+        ...style,
+        opacity: (style.opacity ?? 1) * k,
+        outline: (style.outline ?? 0) * k,
+        glow: (style.glow ?? 0) * k,
+      };
+    },
+    mesh: (f) => {
+      const m = surfaceNow(f, layer);
+      if (!m || layer !== 'clothes' || (layerStyle('skin').opacity ?? 1) < 1) return m;
+      const skin = surfaceNow(f, 'skin');
+      return skin ? { ...m, occludedBy: skin } : m;
+    },
+  });
+}
 /** nearer regions in front: a region's depth follows how near it is this frame */
 const personDepth = (f: Frame, layer: Layer, region: Region, rest: number): number =>
-  PERSON_DEPTH + rest + ((inkNow(f, layer)?.near[REGIONS.indexOf(region)] ?? 0) / lay(f).U) * 0.01;
+  PERSON_DEPTH +
+  rest +
+  (settings[layer] === 'hidden' || (canMesh(layer) && amount('person') <= 0)
+    ? 0
+    : ((inkNow(f, layer)?.near[REGIONS.indexOf(region)] ?? 0) / lay(f).U) * 0.01);
 const personAt = (f: Frame, layer: Layer, region: Region): readonly Drop[] => {
   if (settings[layer] === 'hidden') return [];
   const ink = inkNow(f, layer);
@@ -489,11 +567,27 @@ for (const region of REGIONS) {
         depth: (f) => personDepth(f, l.layer, region, l.depth),
         material: () => layerStyle(l.layer),
       },
+      () => canMesh(l.layer),
     );
   }
 }
 /** a style changed: the materials read the settings each frame, so a frame is all it needs */
-const restyle = (): void => s.draw();
+const restyle = (): void => {
+  if (body && settings.bones !== 'hidden' && !bones && !loadingBones) {
+    loadingBones = true;
+    void loadBones(body)
+      .then((mesh) => {
+        bones = mesh;
+        if (mesh.pos.length > scratch.length) scratch = new Float32Array(mesh.pos.length);
+        if (cache) delete cache.ink.bones;
+        s.draw();
+      })
+      .catch(() => {
+        // Keep the rig strokes available if the fitted asset could not load.
+      });
+  }
+  s.draw();
+};
 
 // the heart's light: it rises with the in-breath
 s.add({

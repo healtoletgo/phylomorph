@@ -2,6 +2,7 @@
 // the name rule, the size rule, light (continuous in the light's place), one space, the movers.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { released } from '../src/ink/divide.ts';
 import {
   type Drop,
   drop,
@@ -682,7 +683,11 @@ test('whole-form divide respects the bead budget, conserves mass and lands on th
     assert.ok(Math.abs(totalMass(beads) - totalMass(source)) < 1e-9);
     assert.ok(beads.length <= options.budget + source.length);
     assert.deepEqual(divide(source, { ...options, amount }), beads);
+    const loose = divide(source, { ...options, amount, remainder: false });
+    assert.ok(loose.length <= options.budget);
+    assert.ok(Math.abs(totalMass(loose) - totalMass(source) * released(amount)) < 1e-9);
   }
+  assert.deepEqual(divide(source, { ...options, amount: 0, remainder: false }), []);
   const landed = divide(source, { ...options, amount: 1 });
   assert.equal(landed.length, options.budget);
   assert.deepEqual(new Set(landed.map((d) => [d.x, d.y].join())), new Set(onto.map((p) => p.join())));

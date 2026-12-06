@@ -1,3 +1,4 @@
+import { released } from '../../ink/divide.ts';
 import {
   bloom,
   breath,
@@ -20,6 +21,7 @@ import {
   swell,
 } from '../../ink/index.ts';
 import {
+  BODY_KEY,
   type Bones,
   boneEnd,
   type Clip,
@@ -31,6 +33,7 @@ import {
   inkOf,
   type Layer,
   loadBones,
+  meshOf,
   poseOf,
   REGIONS,
   readBody,
@@ -167,10 +170,7 @@ async function open(): Promise<void> {
   });
 
   type LayerInk = ReturnType<typeof inkOf>;
-  /** The mesh gives way to drops during Divide. Old bakes still show clothes as drops. */
-  const meshed = (layer: Layer, whole: boolean): boolean =>
-    !(whole && amount > 0) &&
-    (layer === 'skin' || (layer === 'clothes' ? body.clothTriangles.length > 0 : bones !== undefined));
+  const meshed = (layer: Layer): boolean => meshOf(body, layer, bones) !== undefined;
   const current = (f: Frame): { pose: Clip; at: number } => {
     const at = Math.max(0, ((f.t - began) / 1000) * body.h.fps);
     if (clip.kind === 'route' && (f.still || at >= framesOf(body, clip) - 1)) {
@@ -184,6 +184,7 @@ async function open(): Promise<void> {
     return { pose: clip, at: clip.kind === 'pose' ? 0 : at };
   };
   const figure = (s: Scene, whole: boolean): void => {
+    s.set({ key: BODY_KEY });
     let cache:
       | {
           key: string;
@@ -243,17 +244,28 @@ async function open(): Promise<void> {
       if (mode === 'transparent' && layer === 'skin') return { ...drawn, opacity: 0.18, outline: 0.65 };
       return drawn;
     };
+    const surfaceMaterial = (layer: Layer, f: Frame): Material => {
+      const ink = material(layer, f);
+      const k = whole ? 1 - released(amount) : 1;
+      return {
+        ...ink,
+        opacity: (ink.opacity ?? 1) * k,
+        outline: (ink.outline ?? 0) * k,
+        glow: (ink.glow ?? 0) * k,
+      };
+    };
     for (const [region, name] of REGIONS.entries()) {
       layers.forEach((layer, rank) => {
         s.add({
           depth: (f) =>
-            !visible(layer) || meshed(layer, whole)
+            !visible(layer) || (meshed(layer) && (!whole || amount <= 0))
               ? 0
               : ((selectInk(f, layer).near[region] ?? 0) / size(f)) * 0.28 + (rank - 1) * 0.002,
           material: (f) => material(layer, f),
           drops: (f) => {
             if (layer === 'skin' && name === 'trunk') ground(s, f);
-            if (!visible(layer) || meshed(layer, whole)) return [];
+            const hasSurface = meshed(layer);
+            if (!visible(layer) || (hasSurface && (!whole || amount <= 0))) return [];
             const raw = selectInk(f, layer).drops[region] ?? [];
             const moving = name === 'trunk' && breathing ? swell(raw, B.expansion(f.t), 0.026, heart(f), f) : raw;
             return !whole || amount <= 0
@@ -263,6 +275,7 @@ async function open(): Promise<void> {
                   number: 178 + region * 31 + rank,
                   radius: size(f) * 0.006,
                   budget: 135,
+                  remainder: !hasSurface,
                   drift: (x, y) => [(f.w * 0.64 - x) * 0.17, -f.h * (0.12 + (y / f.h) * 0.12)],
                   still: f.still,
                 });
@@ -273,13 +286,13 @@ async function open(): Promise<void> {
     // Each surface uses its own material. Opaque skin hides fabric behind it, even across crossed limbs.
     const surfaces = new Map<Layer, { sk: Skeleton; fill: number; mesh: Mesh }>();
     const surface = (layer: Layer, f: Frame): Mesh | null => {
-      if (!visible(layer) || !meshed(layer, whole)) return null;
+      if (!visible(layer) || (whole && released(amount) >= 1)) return null;
       const g = geometry(f);
       const moves = whole && breathing && layer !== 'bones' && !f.still;
       const fill = moves ? B.expansion(f.t) : 0;
       const kept = surfaces.get(layer);
       if (kept?.sk === g.sk && kept.fill === fill) return kept.mesh;
-      const geometryLayer = layer === 'bones' ? bones : layer;
+      const geometryLayer = meshOf(body, layer, bones);
       if (!geometryLayer) return null;
       const mesh = surfaceOf(
         body,
@@ -298,12 +311,12 @@ async function open(): Promise<void> {
       surfaces.set(layer, { sk: g.sk, fill, mesh });
       return mesh;
     };
-    if (whole) s.add({ depth: -0.05, material: (f) => material('bones', f), mesh: (f) => surface('bones', f) });
-    s.add({ depth: -0.05, material: (f) => material('skin', f), mesh: (f) => surface('skin', f) });
+    if (whole) s.add({ depth: -0.05, material: (f) => surfaceMaterial('bones', f), mesh: (f) => surface('bones', f) });
+    s.add({ depth: -0.05, material: (f) => surfaceMaterial('skin', f), mesh: (f) => surface('skin', f) });
     if (whole)
       s.add({
         depth: -0.05,
-        material: (f) => material('clothes', f),
+        material: (f) => surfaceMaterial('clothes', f),
         mesh: (f) => {
           const clothes = surface('clothes', f);
           if (!clothes || (material('skin', f).opacity ?? 1) < 1) return clothes;

@@ -42,6 +42,12 @@ export interface Light {
   sign: number;
 }
 
+/** A light far enough away to have one direction across the whole scene. Axes: right, up, toward the viewer. */
+export interface KeyLight {
+  direction: readonly [number, number, number];
+  strength?: number;
+}
+
 /**
  * A light's fade with distance, as a share of its radius: (1 − u)^1.5, about 60% of it at 0.3 and nothing at 1, where
  * it arrives flat, so a light shows no edge and not even a crease (gl.ts's shaders use the same curve).
