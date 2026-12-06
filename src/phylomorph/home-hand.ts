@@ -2,12 +2,14 @@
 
 import { released, sampleMesh } from '../ink/divide.ts';
 import type { FieldMesh } from '../ink/gl.ts';
-import { type Drop, divide, type Frame, type Material } from '../ink/index.ts';
+import { type Drop, divide, type Frame, type Material, type Point } from '../ink/index.ts';
 import { type Body, boneEnd, fk, poseOf, readBody, surfaceOf, type View } from './body.ts';
 import { leafInk } from './home-forms.ts';
 import { beadSpots, breathing, demo, parting, rainbow } from './home-kit.ts';
 import { point, size } from './studies/study.ts';
 
+const FLIP = Math.PI; // the other side of the hand to the viewer; set by looking
+const PITCH = 0.4;
 let body: Body | undefined;
 let scratch = new Float32Array(0);
 let mask: Uint8Array | undefined;
@@ -26,15 +28,29 @@ function surface(b: Body, f: Frame, k: number): Made {
       const turn = bend * (0.29 + j * 0.045);
       p.q.set([0, Math.sin(turn), 0, Math.cos(turn)], joint * 4);
     }
-  const yaw = -0.46 - (Math.PI / 10) * 0.38;
+  const yaw = -0.46 - (Math.PI / 10) * 0.38 + FLIP;
   const sk = fk(b, p, 0);
   const view: View = { at: [0, 0], unit: size(f) * 4.9 * k, yaw };
   const p0 = boneEnd(b, sk, view, 'wrist.R', 'head');
-  const p1 = boneEnd(b, sk, view, 'finger3-2.R', 'tail');
-  const target = point(f, 0.5, 0.52);
-  view.at = [target[0] - p0[0] * 0.44 - p1[0] * 0.56, target[1] - p0[1] * 0.44 - p1[1] * 0.56];
+  const target = point(f, 0.55, 1.0);
+  view.at = [target[0] - p0[0], target[1] - p0[1]];
   if (scratch.length < b.skin.pos.length) scratch = new Float32Array(b.skin.pos.length);
   const s = surfaceOf(b, 'skin', sk, view, scratch);
+  // the camera's turn: our own hand held up, fingers rising, the arm coming toward us from below
+  const cp = Math.cos(PITCH);
+  const sp = Math.sin(PITCH);
+  const turn = (a: Float32Array, about: Point, flip: 1 | -1): void => {
+    for (let i = 0; i < a.length; i += 3) {
+      const x = -((a[i] ?? 0) - about[0]);
+      const u = -(flip * (a[i + 1] ?? 0) - about[1] * flip);
+      const z = a[i + 2] ?? 0;
+      a[i] = about[0] + x;
+      a[i + 1] = flip * (about[1] * flip + (u * cp + z * sp));
+      a[i + 2] = -u * sp + z * cp;
+    }
+  };
+  turn(s.pos, target, -1);
+  turn(s.nrm, [0, 0], 1);
   const tri: number[] = [];
   for (let i = 0; i + 2 < b.triangles.length; i += 3) {
     const [x, y, z] = [b.triangles[i] ?? 0, b.triangles[i + 1] ?? 0, b.triangles[i + 2] ?? 0];
@@ -50,7 +66,7 @@ function hand(f: Frame): Made | undefined {
   const k = `${f.w}|${f.h}|${f.t}`;
   if (k === key && kept) return kept;
   key = k;
-  kept = surface(body, f, 1.7);
+  kept = surface(body, f, 1.45);
   return kept;
 }
 
@@ -66,7 +82,15 @@ const make = (id: string, material: (f: Frame) => Material, parts = false): void
       drops: (f) => {
         const h = hand(f);
         const u = parts ? parting(f, leafInk(f)).apart : 0;
-        return h && u > 0 ? divide(h.drops, beadSpots(f), u, f, 0) : [];
+        return h && u > 0
+          ? divide(
+              h.drops.filter((d) => d.y < f.h),
+              beadSpots(f),
+              u,
+              f,
+              0,
+            )
+          : [];
       },
     }),
   );
@@ -97,7 +121,7 @@ fetch('body.bin')
       const v = [0, 1, 2].map((j) => (b.skin.pos[i * 3 + j] ?? 0) - (w[j] ?? 0));
       const along = ((v[0] ?? 0) * (a[0] ?? 0) + (v[1] ?? 0) * (a[1] ?? 0) + (v[2] ?? 0) * (a[2] ?? 0)) / len2;
       const out = Math.hypot(v[0] ?? 0, v[1] ?? 0, v[2] ?? 0) ** 2 / len2;
-      mask[i] = along > -0.08 && out < 1.5 ? 1 : 0;
+      mask[i] = along > -1.35 && out - along * along < 0.18 && along < 1.1 ? 1 : 0;
     }
     body = b;
     for (const s of hands) s.draw();
