@@ -2,6 +2,7 @@
 import {
   breath as breather,
   type Drop,
+  type DropOptions,
   divide,
   drop,
   easeIO,
@@ -107,6 +108,8 @@ export const colouring: { mode: (typeof COLOURINGS)[number]; custom: Rgb } = {
   mode: 'Natural',
   custom: [201, 162, 39],
 };
+/** the ink study's own gold ink, for a drop whose colour is its natural one */
+export const inkOf = (): DropOptions => (colouring.mode === 'Natural' ? gold : {});
 const WHITE: Rgb = [242, 242, 240];
 /** the colour a part shows under the colouring chosen: `own` is its natural one (none: the ink's own) */
 export const toned = (f: Frame, own?: Rgb, lightness = 0.62): Rgb | undefined =>
@@ -159,7 +162,7 @@ export function parting(f: Frame, ink = (size(f) * 0.2) ** 2): { drops: Drop[]; 
   const u = parted(f);
   const centre = point(f, 0.5, 0.5);
   const spots = beadSpots(f);
-  const whole = drop(centre[0], centre[1], ink, {});
+  const whole = drop(centre[0], centre[1], ink, inkOf());
   if (u <= 0) return { drops: [whole], apart: 0 };
   const at = (v: number): [number, number][] =>
     spots.map(([x, y]) => [centre[0] + (x - centre[0]) * v, centre[1] + (y - centre[1]) * v]);

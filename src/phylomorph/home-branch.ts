@@ -1,53 +1,71 @@
 // The home page's branch: the plant study's grown branch ("A branch in spring", growth.ts), entering from the left edge with a
 // few leaves on short stalks, swaying with the page's breath. Every look of the pressed set applies to it as to the drop.
 import { type Drop, divide, type Frame, type Material, massOf, type Rgb, type Scene, stroke } from '../ink/index.ts';
-import { record, SHOPS } from './growth.ts';
 import { ageOf, beadSpots, breathing, colouring, demo, looks, matterOf, paler, parted, toned } from './home-kit.ts';
-import { mixC } from './plants.ts';
-import { type Item, itemsOf, runsOf } from './studies/grown.ts';
+import { at as along, leaf, mixC, type Part, smooth, spine, twig } from './plants.ts';
+import { type Item, runsOf } from './studies/grown.ts';
+import { size } from './studies/study.ts';
 
-const SLOTS = 48;
-const NO = 4127 + 3 * 11;
-const shop = SHOPS.find((x) => x.id === 'branch') as (typeof SHOPS)[number];
-const params = { ...shop.params, type: 'deciduous', years: 8 };
-interface Spot {
-  x: number;
-  y: number;
-  a: number;
-}
-/** the branch's recorded parts, bent a little about its root by the breath (up is negative y) */
-const sway = (f: Frame, parts: unknown[]): unknown[] => {
-  const k = f.still ? 0 : (2 * breathing(f) - 1) * 0.03;
-  const [ox, oy] = [-f.w * 0.02, f.h * 0.5];
-  const c = Math.cos(k);
-  const s = Math.sin(k);
-  const turn = (p: Spot): Spot => ({
-    x: ox + (p.x - ox) * c - (p.y - oy) * s,
-    y: oy + (p.x - ox) * s + (p.y - oy) * c,
-    a: p.a + k,
+const SLOTS = 24;
+const swing = (f: Frame): number => (f.still ? 0 : 2 * breathing(f) - 1);
+/** the study's own colours and leaf, on a stem of its wood: reaching in from the left edge, carrying three leaves on short
+ *  stalks. `age` (0 to 1) grows the stem from its root and each leaf, in turn, from its stalk. */
+const partsOf = (f: Frame, age: number): Part[] => {
+  const m = size(f);
+  const [x0, y0, len] = [-f.w * 0.02, f.h * 0.74, f.w * 0.88];
+  const g = smooth(0, 0.7, age);
+  const bend = swing(f) * 0.07;
+  const head = (s: number): number => -0.42 - 0.5 * s * s + bend * s;
+  const whole = spine(x0, y0, len, 40, head);
+  const stem = spine(x0, y0, len * g, Math.max(2, Math.round(40 * g)), (t) => head(t * g));
+  const out: Part[] = g > 0.02 ? twig(stem, m * 1.5, 0.9) : [];
+  [
+    { s: 0.42, side: -1, k: 0.4, at: 0.15 },
+    { s: 0.7, side: 1, k: 0.42, at: 0.3 },
+    { s: 1, side: -1, k: 0.38, at: 0.45 },
+  ].forEach((l, i) => {
+    const grow = smooth(l.at, l.at + 0.5, age);
+    if (grow <= 0.02 || l.s > g + 0.001) return;
+    const p = along(whole, l.s);
+    out.push(
+      ...leaf(p.x, p.y, p.a + l.side * (l.s === 1 ? 0.5 : 1.0) + bend * 0.5, {
+        len: m * l.k * grow,
+        shape: 'oval',
+        droop: 0.3 + 0.1 * swing(f),
+        pet: m * 0.05 * grow,
+        petW: 1.1,
+        open: 0.3 + 0.7 * grow,
+        n: 7 + i,
+        z: 1,
+      }),
+    );
   });
-  return parts.map((o) => {
-    const q = o as { P?: Spot[] };
-    return q.P ? { ...q, P: q.P.map(turn) } : o;
-  });
+  return out;
 };
-const runsOfBranch = (f: Frame, age: number): Item[][] =>
-  runsOf(
-    itemsOf(
-      sway(
-        f,
-        record((E) => shop.draw(E, f.w, f.h, age * shop.dur, params, NO), f.w * 0.64, f.w),
-      ) as never,
-    ),
-    SLOTS,
-  );
+/** the parts as things to draw: tissue as its part is, veins raised on it in a darker own colour */
+const itemOf = (pt: Part): Item => {
+  const vein = pt.kind !== 'tissue';
+  const own = vein ? mixC(pt.colour, [30, 45, 25], 0.55) : pt.colour;
+  return {
+    key: `${vein ? 'vein|' : ''}${own.map(Math.round).join(',')}|${pt.through}|${pt.section ?? ''}`,
+    path: pt.path,
+    left: pt.right,
+    right: pt.left,
+    own: [...own],
+    ...(vein ? { section: 'raised' as never } : pt.section ? { section: pt.section } : {}),
+    material: vein
+      ? { colour: own, merge: 0, translucency: 0.05, opacity: pt.kind === 'midrib' ? 0.55 : 0.35 }
+      : { colour: pt.colour, merge: 0, translucency: pt.through, tint: pt.T.map((v) => v * 255) },
+  };
+};
+const runsOfBranch = (f: Frame, age: number): Item[][] => runsOf(partsOf(f, age).map(itemOf), SLOTS);
 let key = '';
 let kept: Item[][] = [];
 const runs = (f: Frame): Item[][] => {
   const k = `${f.w}|${f.h}|${f.t}|${looks.growing}`;
   if (k !== key) {
     key = k;
-    kept = runsOfBranch(f, Math.max(0.02, ageOf(f)));
+    kept = runsOfBranch(f, ageOf(f));
   }
   return kept;
 };

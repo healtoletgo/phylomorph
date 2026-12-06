@@ -22,6 +22,7 @@ import {
   demo,
   gold,
   green,
+  inkOf,
   looks,
   matterOf,
   parting,
@@ -39,7 +40,7 @@ const ball = (f: Frame, r: number, options: DropOptions = gold): Drop =>
 demo('g-live', (s) =>
   s.add({
     material: (f) => matterOf(f),
-    drops: (f) => (looks.divided ? parting(f, branchInk(f)).drops : [ball(f, 0.2, {})]),
+    drops: (f) => (looks.divided ? parting(f, branchInk(f)).drops : [ball(f, 0.2, inkOf())]),
   }),
 );
 
