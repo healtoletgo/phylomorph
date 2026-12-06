@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Phylomorph: matter and form</title>
+<title>Phylomorph: matter and rig</title>
 <style>
   :root { --ground: #1d241b; --panel: #232b20; --text: #ece7db; --soft: #c9c6b8; --muted: #9aa190; --line: rgba(236,231,219,.13); --gold: #f2c45e; --green: #8fb07c; }
   * { box-sizing: border-box; }
@@ -61,15 +61,15 @@
 </head>
 <body>
 <main>
-<h1>Phylomorph: matter and form</h1>
-<p class="lede"><a class="open" href="scene.html">Open the scene →</a> One matter that can take any form: ink, plant or body. Three studies, each beautiful in its own way, taken apart into one small set of primitives and put back together from them, with nothing lost.</p>
+<h1>Phylomorph: matter and rig</h1>
+<p class="lede"><a class="open" href="scene.html">Open the scene →</a> One matter, held by any rig: ink, plant or body. Three studies, each beautiful in its own way, taken apart into one small set of primitives and put back together from them, with nothing lost.</p>
 <p class="meta">A design, revised 2026-12-05. The shared ink core (<code>src/ink</code>) draws the scene and the studies. The first half of this page is the design: the model the library is built to. The second half is the record of the first pass, kept for its reasoning and evidence. Each capability of the originals is listed, with its state, on <a href="kernel.html">the kernel review</a>.</p>
 
 <a class="hero" href="scene.html"><figure style="margin:22px 0 4px"><img src="img/hero.jpg" alt="Dusk: a dark ink figure sits cross-legged on a low crest, left of centre, facing a sun low over hazy hills; a large golden ensō, brushed in ink, nearly circles the sun; a branch with hanging leaves reaches in over the top-left corner, and tall plumes stand against the light at the right edge."></figure><span>Open the scene →</span></a>
 <nav aria-label="Design studies" class="try"><a href="ink.html">Ink and light</a> · <a href="plant.html">Plants in ink</a> · <a href="body.html">The body in ink</a> · <a href="kernel.html">Every capability, and its state</a></nav>
 
 <nav class="toc" aria-label="Contents">
-  <a href="#idea">1 The idea</a><a href="#matter">2 Matter and form</a><a href="#primitives">3 The primitives</a><a href="#apart">4 Three studies, taken apart</a><a href="#together">5 Put back together</a><a href="#across">6 Changing form</a><a href="#edge">7 One edge</a><a href="#stands">8 Where the library stands</a><a href="#lcheck">9 Language check</a><a href="#record">The record of the first pass</a>
+  <a href="#idea">1 The idea</a><a href="#matter">2 Matter and rig</a><a href="#primitives">3 The primitives</a><a href="#apart">4 Three studies, taken apart</a><a href="#together">5 Put back together</a><a href="#across">6 Between rigs</a><a href="#edge">7 One edge</a><a href="#stands">8 Where the library stands</a><a href="#lcheck">9 Language check</a><a href="#record">The record of the first pass</a>
 </nav>
 
 <h2 id="idea"><span class="n">1</span>The idea</h2>
@@ -85,34 +85,68 @@
   <p>The same few words name what you see, how you think about it and what the code calls. There is no second set of words for the code and none for the user.</p>
 </div>
 
-<h2 id="matter"><span class="n">2</span>Matter and form</h2>
-<p><strong>Matter</strong> is the one substance. It has a material: its colour, how much light passes through it, whether it glows, and how light sees it (shaded, silhouette, transparent). Flat colour is shaded with no modelling: <code>lit: 0</code>.</p>
-<p><strong>A form</strong> is a way matter organizes itself: what arranges it, and what moves it. There are three so far.</p>
+<h2 id="matter"><span class="n">2</span>Matter and rig</h2>
+<p>Every thing is <strong>matter</strong>, shaped into a surface and held by a <strong>rig</strong>.</p>
+<ul>
+  <li><strong>Matter</strong> is what a thing is made of: its colour, how it lets light through, whether it glows, how it is lit. A drop that leaves carries its matter with it.</li>
+  <li><strong>A rig</strong> is what organizes the matter: its bones, the movers that turn and grow them, and how its matter holds together. Ink is one rig among three.</li>
+</ul>
 <div class="scroll"><table>
-  <tr><th>Form</th><th>What organizes the matter</th><th>Its bones</th><th>What moves it</th><th>Its usual material</th></tr>
-  <tr><td>Ink</td><td>Surface tension</td><td>Points and paths, loose</td><td>Breath, bell, clock, the verbs</td><td>Merge 1: runs together like mercury</td></tr>
-  <tr><td>Plant</td><td>Growth</td><td>Stems and veins, a tree</td><td>Age (growth from the tips), air</td><td>Merge 0: tissue keeps its own edge</td></tr>
-  <tr><td>Body</td><td>Anatomy</td><td>A skeleton, with joints and their limits</td><td>Pose and route, breath</td><td>Lit, shaded by its own normals</td></tr>
+  <tr><th>Rig</th><th>What organizes the matter</th><th>Its bones</th><th>What moves it</th><th>How its matter holds together</th></tr>
+  <tr><td>Ink</td><td>Surface tension</td><td>Points and paths, loose</td><td>Breath, bell, clock, the verbs</td><td>Runs together like mercury, necks and splits (merge 1)</td></tr>
+  <tr><td>Plant</td><td>Growth</td><td>Stems and veins, a tree</td><td>Age (growth from the tips), air</td><td>Tissue keeps its own edge and overlaps (merge 0)</td></tr>
+  <tr><td>Body</td><td>Anatomy</td><td>A skeleton, with joints and their limits</td><td>Pose and route, breath</td><td>Skin over the skeleton, clothes over the skin</td></tr>
 </table></div>
-<p><strong>Matter can change form.</strong> The matter of a person's arm can be taken over by the plant form and grow into stems. A body letting go hands its matter to the ink form, and it runs as drops. Ink gathered by the body form becomes a person. While it changes, matter is held by two forms at once, by shares, and only the shares change. The matter keeps its material throughout, so nothing fades into something else.</p>
-<div class="card"><p><strong>The subtle body.</strong> A form is like the subtle body behind a collection of matter: the organizing principle that brings it into being as a person, or a plant, or flowing ink. The form arranges, and the matter is what it arranges. "Subtle body" is the image here, not a word in the library. In the yogic tradition it names the energetic body, the nadis, meridians and chakras, which are layers on the human body.</p></div>
-<p class="meta"><strong>Ink</strong> is no longer the name of everything: it is one form, matter held by surface tension. That also keeps Bell &amp; Silence's rule, "the ink responds", meaning what it already did. The pair <em>matter</em> and <em>form</em> is Aristotle's (hylomorphism: every thing is matter given form), and <em>-morph</em> is already in the name.</p>
+<p><strong>Matter can move between rigs.</strong> The matter of a person's arm can be taken over by the plant rig and grow into stems. A body letting go hands its matter to the ink rig, and it runs as drops. Ink gathered by the body rig becomes a person. While it moves, matter is held by two rigs at once, by shares. How it holds together follows the shares, so a leaf loosens into mercury as the ink rig takes it. The matter itself stays as it was, so nothing fades into something else.</p>
+<div class="card"><p><strong>The subtle body.</strong> A rig is like the subtle body behind a collection of matter: the organizing principle that brings it into being as a person, or a plant, or flowing ink. The rig arranges, and the matter is what it arranges. "Subtle body" is the image here, not a word in the library. In the yogic tradition it names the energetic body, the nadis, meridians and chakras, which are layers on the human body.</p></div>
+
+<h3>The properties of matter</h3>
+<p>These cover ink, the body, hills, the sun and the interface. Each works on every thing.</p>
+<div class="scroll"><table>
+  <tr><th>Property</th><th>What it is</th></tr>
+  <tr><td>Colour</td><td>One of two kinds.
+    <ul>
+      <li><strong>A colour</strong> (red, a skin tone, a leaf's green) is lit by the scene: brighter by day, darker at night, shaded by the light.</li>
+      <li><strong>A contrast colour</strong> comes from the palette and is chosen against the ground. It swaps between light and dark mode, the way text on a page does, and is not lit.</li>
+    </ul>
+    A person, a plant, a hill or any object always has a colour. Only marks that carry meaning, such as an interface's ring, a countdown or a heads-up mark, may use a contrast colour.</td></tr>
+  <tr><td>Opacity</td><td>How much it hides what is behind it: plain alpha, no blur.</td></tr>
+  <tr><td>Translucency</td><td>What is behind shows through it, blurred, and tinted by the matter it passes through. The brighter what is behind, the more shows: the sun through a leaf is this, and so is a lamp behind a hand. The tint (a leaf's yellow-green, a hand's red) is part of it.</td></tr>
+  <tr><td>Glow</td><td>The light it gives: a colour of its own (by default its colour) and a strength. Glow is light, so it has no edge and lights what is near it.</td></tr>
+  <tr><td>Outline</td><td>An explicit line at its edge: how strong, and in what colour (by default the contrast colour). It is never drawn unless asked for.</td></tr>
+  <tr><td>Lit</td><td>How much light models it. At 1 it is shaded, so the nose, chin and collarbone show. At 0 it is flat colour, or a silhouette when dark.</td></tr>
+</table></div>
+
+<h3>What plants add to matter</h3>
+<p>The vegetation study is the richest of the three in its matter. Taken apart, each thing it did turns out to be a property that every thing can use. None of them is specific to plants.</p>
+<div class="scroll"><table>
+  <tr><th>Property</th><th>In the study</th><th>What it is</th><th>On other things</th></tr>
+  <tr><td>Thickness</td><td>Light comes through the margin brighter and yellower than through the midrib. Wood lets almost none through.</td><td>Translucency acts through the matter's thickness. The thickness comes from the surface: the profile, the cross-section, a vein adding to it, a mesh's own depth.</td><td>Ears and fingertips glowing red against the sun; a drop's rim lit through.</td></tr>
+  <tr><td>Back face</td><td>A leaf turned over shows a paler underside that lets more light through.</td><td>Matter can differ on its other side: it carries a second matter for its back.</td><td>The inside of clothes; a petal-wing turning over; a hand's palm and back.</td></tr>
+  <tr><td>Pattern</td><td>Bark striations and fissures, lichen on old wood, a petal's striation fanning from its base, its paler margin, its flush.</td><td>Any property varying across the surface, keyed to its place, its number and its age.</td><td>Freckles; the darker lines of a face; the grain of a brush in an ensō; snow on a hill.</td></tr>
+  <tr><td>Relief</td><td>Rough bark.</td><td>Small bumps that light reads but the outline does not show: a pattern on the normal.</td><td>Skin's texture; rock on a hill; a dry brush's tooth in ink.</td></tr>
+  <tr><td>Sheen</td><td>Glints on a seed head; a waxy leaf.</td><td>How glossy it is: how much it mirrors the light, from matte to wet.</td><td>Mercury's highlight; wet bark; skin's soft sheen; felt with none.</td></tr>
+  <tr><td>Age</td><td>Lichen only on old wood; fissures rougher near the base.</td><td>Not a property: a mover that patterns read.</td><td>Autumn colour; ageing skin; ink drying from wet to matte.</td></tr>
+  <tr><td>Veins</td><td>Crisp veins, dark against the sun and pale in front light.</td><td>Not a property: bones that carry their own thicker matter.</td><td>Meridians on the skin; vessels inside it; a glowing vein.</td></tr>
+</table></div>
+<p><strong>Composed, not added.</strong> Dew is ink-rig matter (clear, sheen 1, translucency 1) sitting on plant-rig matter. Bark is plant matter with relief, a pattern by age, and almost no translucency. A leaf is thin, translucent matter with a paler back face and veins. A petal is the same with a pattern fanning from its base.</p>
+<p class="meta"><strong>Not taken, yet.</strong> Two more properties are real in nature but have no original to match: <em>fuzz</em> (a soft rim at grazing angles, as on a velvet leaf or a peach) and <em>iridescence</em> (colour that shifts with the angle, as on a beetle or a wing). Each would be one more property for every thing, reviewed by orin when a study asks for it.</p>
 
 <h2 id="primitives"><span class="n">3</span>The primitives</h2>
-<p>Matter is a <strong>surface</strong> in a <strong>material</strong>; its merge says how it joins other matter. A form is <strong>bones</strong> and the <strong>movers</strong> that turn and grow them. <strong>Light</strong> sees it all. In full: every thing is <strong>bones</strong> with a <strong>surface</strong> around them, in a <strong>material</strong>, seen by <strong>light</strong>, moved by <strong>movers</strong>, joined to other matter by <strong>merge</strong>. Each sits at a <strong>depth</strong>, and its <strong>number</strong> fixes its shape. That is the whole kernel. Kinds such as leaf, head and ensō are not in it. Each is matter in a form, a recipe that fills these in.</p>
+<p>A thing is a <strong>rig</strong> (its <strong>bones</strong>, and the <strong>movers</strong> that turn and grow them) holding <strong>matter</strong> shaped into a <strong>surface</strong>, seen by <strong>light</strong>. It sits at a <strong>depth</strong>, and its <strong>number</strong> fixes its shape. That is the whole kernel. Kinds such as leaf, head and ensō are not in it: each is a function that returns things.</p>
 <div class="prims">
   <figure><svg viewBox="0 0 160 120" aria-hidden="true"><g stroke="#9aa190" stroke-width="1.6" fill="none"><circle cx="30" cy="60" r="2.5" fill="#9aa190"/><path d="M60 95 C70 70, 80 50, 100 30"/><path d="M110 100 L120 70 L140 50 M120 70 L105 45"/></g><g fill="#f2c45e"><circle cx="60" cy="95" r="3"/><circle cx="110" cy="100" r="3"/><circle cx="120" cy="70" r="3"/></g></svg>
     <figcaption><strong>Bones.</strong> Pivots that turn, nested in one another: a plant's stems and veins, a body's skeleton. A path is laid in a bone's frame and bent by its bones; a free drop has a place and no bone. Motion and growth act here.</figcaption></figure>
   <figure><svg viewBox="0 0 160 120" aria-hidden="true"><path d="M60 95 C70 70, 80 50, 100 30" stroke="#9aa190" stroke-width="1" fill="none" stroke-dasharray="3 3"/><path d="M52 96 C58 70, 72 44, 100 30 C 92 56, 80 78, 68 98 Z" fill="#c9c6b8" opacity=".85"/><circle cx="30" cy="60" r="12" fill="#c9c6b8" opacity=".85"/><path d="M110 100 L120 70 L140 50" stroke="#c9c6b8" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity=".85"/></svg>
     <figcaption><strong>Surface.</strong> What lies around the bones: a radius about a point, a profile along a path, skin over a skeleton (a mesh). Every surface says, at each pixel, how far it is from its edge, its thickness, its normal and its depth.</figcaption></figure>
   <figure><svg viewBox="0 0 160 120" aria-hidden="true"><defs><filter id="pb" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter></defs><circle cx="34" cy="60" r="16" fill="#3f6b2a"/><circle cx="80" cy="60" r="16" fill="#d9b49a"/><circle cx="126" cy="60" r="20" fill="#f2c45e" filter="url(#pb)" opacity=".8"/><circle cx="126" cy="60" r="14" fill="#f2c45e"/></svg>
-    <figcaption><strong>Material.</strong> Colour, opacity, outline, translucency, tint, glow, lit and pattern, plus how its back face differs. Each one is an axis that works on every surface.</figcaption></figure>
+    <figcaption><strong>Matter.</strong> Colour (a colour, or a contrast colour), opacity, translucency, glow in its own colour, outline, lit, sheen; and, from the plants, thickness, back face, pattern and relief. Each works on every surface.</figcaption></figure>
   <figure><svg viewBox="0 0 160 120" aria-hidden="true"><defs><radialGradient id="pl"><stop offset="0" stop-color="#fbe3a4"/><stop offset=".4" stop-color="#f2c45e" stop-opacity=".55"/><stop offset="1" stop-color="#f2c45e" stop-opacity="0"/></radialGradient><linearGradient id="ps" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ece7db"/><stop offset="1" stop-color="#4a4a40"/></linearGradient></defs><circle cx="40" cy="44" r="40" fill="url(#pl)"/><circle cx="104" cy="70" r="26" fill="url(#ps)"/></svg>
     <figcaption><strong>Light.</strong> Glow with no edge. It reads the surface: front light on its normal, the rim, light through its thickness, what lies behind it, and shadow cast by depth. Glow and pulses are light, never ink.</figcaption></figure>
   <figure><svg viewBox="0 0 160 120" aria-hidden="true"><g fill="#c9c6b8"><circle cx="40" cy="60" r="18"/><circle cx="66" cy="60" r="9"/><path d="M48 52 Q 56 58 62 54 L 62 66 Q 56 62 48 68 Z"/><circle cx="110" cy="60" r="18"/><circle cx="140" cy="60" r="9"/></g></svg>
-    <figcaption><strong>Merge</strong> (an axis of material, pictured on its own because so much rests on it). How surfaces join. At 1 they flow together like mercury, necking as they part. At 0 each keeps its own exact edge, the way leaf tissue overlaps. Parting and joining are what merge looks like over time.</figcaption></figure>
+    <figcaption><strong>Merge</strong> (the rig's: how its matter holds together). How surfaces join. At 1 they flow together like mercury, necking as they part. At 0 each keeps its own exact edge, the way leaf tissue overlaps. Parting and joining are what merge looks like over time.</figcaption></figure>
   <figure><svg viewBox="0 0 160 120" aria-hidden="true"><path d="M10 80 C 40 30, 60 30, 80 60 S 120 90, 150 40" stroke="#f2c45e" stroke-width="2" fill="none"/><g stroke="#9aa190" stroke-width="1.2"><path d="M10 100 H150"/></g><text x="12" y="114" style="font-size:11px">breath · clock · air · age · pose</text></svg>
-    <figcaption><strong>Movers.</strong> Readings of time: breath, clock, bell, air, a plant's age, a body's pose and route. They turn bones and change materials. They never change what a thing's number made: light and redrawing leave its shape as it was grown.</figcaption></figure>
+    <figcaption><strong>Movers.</strong> Readings of time: breath, clock, bell, air, a plant's age, a body's pose and route. They turn bones and change matter. They never change what a thing's number made: light and redrawing leave its shape as it was grown.</figcaption></figure>
 </div>
 <p class="meta">Two coordinates go with these. <strong>Depth</strong> puts each thing on its plane, from the far mountains to the camera plane where the interface lives. Ink merges only within its own depth, and depth's cues (haze, focus, softness) are one function of it. A thing's <strong>number</strong> generates its whole shape, with one stream per part. The verbs (divide, gather, settle, swell, lean, turn, warm…) are functions over these, so every verb works on every thing.</p>
 
@@ -121,30 +155,30 @@
 <div class="scroll"><table class="apart">
   <tr><th>Study</th><th>What made it beautiful</th><th>Primitive</th><th>So now, for instance</th></tr>
   <tr><td>Mercury ink</td><td>Drops that run together, neck and split</td><td>surface (point) + merge</td><td>a body's skin necks into the drops leaving it</td></tr>
-  <tr><td></td><td>Glow, warmth, light coming out of warmed ink</td><td>light; material (glow)</td><td>a leaf's veins or a body's meridians glow</td></tr>
+  <tr><td></td><td>Glow, warmth, light coming out of warmed ink</td><td>light; matter (glow)</td><td>a leaf's veins or a body's meridians glow</td></tr>
   <tr><td></td><td>Divide, gather, settle, swell</td><td>verbs on bones and surface</td><td>a hill divides; a flower gathers into a hand</td></tr>
   <tr><td>Vegetation</td><td>Exact tapered profiles, two sides, cupped</td><td>surface (path, profile, cross-section)</td><td>an ensō's brush, a forearm, a wing</td></tr>
   <tr><td></td><td>Growth from the tips, unrolling, buds swelling</td><td>movers (age) on bones</td><td>petals grow from a person's back</td></tr>
   <tr><td></td><td>Wind: springs, windward first, near after far</td><td>movers (air) on bones</td><td>hair, clothes, a released stream sway in the same air</td></tr>
   <tr><td></td><td>Sun through a leaf, yellower at the margin; veins dark against it</td><td>light (through thickness, tint)</td><td>skin or a drop lit from behind</td></tr>
-  <tr><td></td><td>Crisp veins that add thickness</td><td>bones with their own surface and material</td><td>vessels and meridians inside the body</td></tr>
-  <tr><td></td><td>The hard edge of tissue; a paler underside</td><td>merge 0; material (back face)</td><td>a petal-wing turning over</td></tr>
+  <tr><td></td><td>Crisp veins that add thickness</td><td>bones with their own surface and matter</td><td>vessels and meridians inside the body</td></tr>
+  <tr><td></td><td>The hard edge of tissue; a paler underside</td><td>merge 0; matter (back face)</td><td>a petal-wing turning over</td></tr>
   <tr><td></td><td>Haze, focus by depth; no two leaves alike</td><td>depth; number</td><td>far figures in haze; no two figures alike</td></tr>
   <tr><td>The body</td><td>A real skeleton, poses, natural routes, breath</td><td>bones; movers (pose, breath)</td><td>a plant breathes; a branch moves through poses</td></tr>
   <tr><td></td><td>Skin over the skeleton, every detail</td><td>surface (mesh)</td><td>any shape with data behind it</td></tr>
   <tr><td></td><td>Shading: detail that shows only in shadow (nose, chin, collarbone)</td><td>light (front, shadow by depth) reading the normal</td><td>lumpy ink, a 3-D leaf, an ensō shaded like a body</td></tr>
-  <tr><td></td><td>Contours and creases without outlines</td><td>light and material reading steps in depth and normal</td><td>a leaf folding over itself</td></tr>
-  <tr><td></td><td>Skin, bones and clothes, each styled apart</td><td>separate things on the same bones, each with its own material</td><td>a plant's wood and leaves, each with its own material</td></tr>
+  <tr><td></td><td>Contours and creases without outlines</td><td>light and matter reading steps in depth and normal</td><td>a leaf folding over itself</td></tr>
+  <tr><td></td><td>Skin, bones and clothes, each styled apart</td><td>separate things on the same bones, each with its own matter</td><td>a plant's wood and leaves, each with its own matter</td></tr>
 </table></div>
 
 <h2 id="together"><span class="n">5</span>Put back together</h2>
-<p>Three things built from the same primitives, one column each. The kind is only which bones, which surface and which material. Light and merge are the same for all three.</p>
+<p>Three things built from the same primitives, one column each. The kind is only which bones, which surface and which matter. Light is the same for all three.</p>
 
 <h3>An ensō</h3>
 <div class="build">
   <figure><svg viewBox="0 0 160 160"><path d="M112 118 A 50 50 0 1 1 128 76" stroke="#9aa190" stroke-width="1.5" fill="none" stroke-dasharray="3 4"/><circle cx="112" cy="118" r="3" fill="#f2c45e"/><circle cx="128" cy="76" r="3" fill="#f2c45e"/></svg><figcaption>Bones: one path, laid by the out-breath</figcaption></figure>
   <figure><svg viewBox="0 0 160 160"><path d="M112 118 A 50 50 0 1 1 128 76" stroke="#c9c6b8" stroke-width="11" fill="none" stroke-linecap="round"/><path d="M128 76 Q 131 86 129 96" stroke="#c9c6b8" stroke-width="4" fill="none" stroke-linecap="round"/></svg><figcaption>Surface: a brush profile, full in the middle, a dry tail</figcaption></figure>
-  <figure><svg viewBox="0 0 160 160"><path d="M112 118 A 50 50 0 1 1 128 76" stroke="#f2c45e" stroke-width="11" fill="none" stroke-linecap="round"/><path d="M128 76 Q 131 86 129 96" stroke="#f2c45e" stroke-width="4" fill="none" stroke-linecap="round"/></svg><figcaption>Material: gold, glow 0.55, merge 1</figcaption></figure>
+  <figure><svg viewBox="0 0 160 160"><path d="M112 118 A 50 50 0 1 1 128 76" stroke="#f2c45e" stroke-width="11" fill="none" stroke-linecap="round"/><path d="M128 76 Q 131 86 129 96" stroke="#f2c45e" stroke-width="4" fill="none" stroke-linecap="round"/></svg><figcaption>Matter: gold, glow 0.55, merge 1</figcaption></figure>
   <figure><svg viewBox="0 0 160 160"><defs><filter id="eg" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7"/></filter></defs><path d="M112 118 A 50 50 0 1 1 128 76" stroke="#f2c45e" stroke-width="16" fill="none" filter="url(#eg)" opacity=".7"/></svg><figcaption>Light: its glow, plus front light on its rounded cross-section</figcaption></figure>
   <figure><svg viewBox="0 0 160 160"><path d="M112 118 A 50 50 0 1 1 128 76" stroke="#f2c45e" stroke-width="16" fill="none" filter="url(#eg)" opacity=".55"/><path d="M112 118 A 50 50 0 1 1 128 76" stroke="#f2c45e" stroke-width="11" fill="none" stroke-linecap="round"/><path d="M107 120 Q 100 126 96 128" stroke="#f2c45e" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="92" cy="131" r="5" fill="#f2c45e"/><circle cx="80" cy="140" r="3.5" fill="#f2c45e"/></svg><figcaption>Merge: beads neck off and travel to the heart</figcaption></figure>
 </div>
@@ -153,7 +187,7 @@
 <div class="build">
   <figure><svg viewBox="0 0 160 160"><g stroke="#9aa190" stroke-width="1.5" fill="none"><path d="M30 136 C 60 110, 92 70, 132 28"/><path d="M62 108 L 46 86 M62 108 L 84 104 M84 84 L 66 62 M84 84 L 106 80 M104 62 L 90 44 M104 62 L 122 58"/></g><circle cx="30" cy="136" r="3" fill="#f2c45e"/><circle cx="62" cy="108" r="2.5" fill="#f2c45e"/></svg><figcaption>Bones: a midrib and veins, which turn in the air</figcaption></figure>
   <figure><svg viewBox="0 0 160 160"><path d="M30 136 C 30 96, 70 46, 132 28 C 120 80, 80 124, 30 136 Z" fill="#c9c6b8" opacity=".85"/><path d="M14 22 Q 36 34 58 22" stroke="#c9c6b8" stroke-width="1.5" fill="none"/><text x="36" y="48" text-anchor="middle" style="font-size:10px">cupped</text></svg><figcaption>Surface: a profile on each side, a cupped cross-section, veins adding thickness</figcaption></figure>
-  <figure><svg viewBox="0 0 160 160"><path d="M30 136 C 30 96, 70 46, 132 28 C 120 80, 80 124, 30 136 Z" fill="#46603a"/><g stroke="#8fb07c" stroke-width="1.4" fill="none"><path d="M30 136 C 60 110, 92 70, 132 28"/><path d="M62 108 L 46 86 M62 108 L 84 104 M84 84 L 66 62 M84 84 L 106 80 M104 62 L 90 44 M104 62 L 122 58" stroke-width=".9"/></g></svg><figcaption>Material: green, translucency 1, a yellow-green tint, merge 0, a paler back face</figcaption></figure>
+  <figure><svg viewBox="0 0 160 160"><path d="M30 136 C 30 96, 70 46, 132 28 C 120 80, 80 124, 30 136 Z" fill="#46603a"/><g stroke="#8fb07c" stroke-width="1.4" fill="none"><path d="M30 136 C 60 110, 92 70, 132 28"/><path d="M62 108 L 46 86 M62 108 L 84 104 M84 84 L 66 62 M84 84 L 106 80 M104 62 L 90 44 M104 62 L 122 58" stroke-width=".9"/></g></svg><figcaption>Matter: green, translucency 1, a yellow-green tint, merge 0, a paler back face</figcaption></figure>
   <figure><svg viewBox="0 0 160 160"><defs><radialGradient id="ls" cx=".62" cy=".38"><stop offset="0" stop-color="#fbe3a4"/><stop offset=".35" stop-color="#f2c45e" stop-opacity=".6"/><stop offset="1" stop-color="#f2c45e" stop-opacity="0"/></radialGradient></defs><rect width="160" height="160" fill="url(#ls)"/></svg><figcaption>Light: the sun behind it</figcaption></figure>
   <figure><svg viewBox="0 0 160 160"><defs><radialGradient id="lt" cx=".62" cy=".38"><stop offset="0" stop-color="#d8ec7a"/><stop offset=".6" stop-color="#7fb52e"/><stop offset="1" stop-color="#3f6b2a"/></radialGradient><filter id="lv"><feGaussianBlur stdDeviation="2.5"/></filter></defs><rect width="160" height="160" fill="url(#ls)" opacity=".6"/><path d="M30 136 C 30 96, 70 46, 132 28 C 120 80, 80 124, 30 136 Z" fill="url(#lt)"/><g stroke="#2c4220" fill="none"><path d="M30 136 C 60 110, 92 70, 132 28" stroke-width="2"/><path d="M62 108 L 46 86 M62 108 L 84 104 M84 84 L 66 62 M84 84 L 106 80 M104 62 L 90 44 M104 62 L 122 58" stroke-width="1"/></g></svg><figcaption>Lit through: brighter where it is thin, veins dark against it</figcaption></figure>
 </div>
@@ -162,22 +196,22 @@
 <div class="build">
   <figure><svg viewBox="0 0 160 160"><g stroke="#9aa190" stroke-width="1.4" fill="none"><path d="M66 36 C 84 26, 106 30, 110 48 C 112 58, 112 64, 114 70 L 112 84 C 112 96, 108 104, 98 106 C 92 107, 86 104, 82 98"/><circle cx="98" cy="60" r="6"/><path d="M60 110 C 56 90, 50 60, 66 36"/></g><g fill="#f2c45e"><circle cx="72" cy="118" r="3"/><circle cx="72" cy="130" r="3"/><circle cx="72" cy="142" r="3"/><circle cx="84" cy="96" r="2.5"/></g></svg><figcaption>Bones: a skull, a jaw that opens, a neck that turns</figcaption></figure>
   <figure><svg viewBox="0 0 160 160"><path id="hd" d="M62 30 C 80 18, 108 22, 114 44 C 117 54, 116 60, 118 66 L 126 80 L 118 84 C 120 88, 121 90, 118 93 C 121 96, 119 99, 116 100 C 117 106, 114 110, 104 112 C 98 114, 94 116, 92 124 L 94 156 L 58 156 C 58 132, 52 120, 46 104 C 38 80, 42 44, 62 30 Z" fill="#c9c6b8" opacity=".85"/><g stroke="#232b20" stroke-width=".6" opacity=".5" fill="none"><path d="M62 30 L 80 60 L 114 44 M80 60 L 118 66 M80 60 L 104 112 M80 60 L 46 104 M80 60 L 92 124"/></g></svg><figcaption>Surface: the skin, a mesh skinned to those bones</figcaption></figure>
-  <figure><svg viewBox="0 0 160 160"><path d="M62 30 C 80 18, 108 22, 114 44 C 117 54, 116 60, 118 66 L 126 80 L 118 84 C 120 88, 121 90, 118 93 C 121 96, 119 99, 116 100 C 117 106, 114 110, 104 112 C 98 114, 94 116, 92 124 L 94 156 L 58 156 C 58 132, 52 120, 46 104 C 38 80, 42 44, 62 30 Z" fill="#d9b49a"/><g stroke="#f4ead8" stroke-width="1" opacity=".35" fill="none"><path d="M66 36 C 84 26, 106 30, 110 48 C 112 58, 112 64, 114 70 L 112 84 C 112 96, 108 104, 98 106"/><circle cx="98" cy="60" r="6"/></g></svg><figcaption>Material: skin, lit 1, slightly translucent. Skin, bones and clothes are separate things on the same bones, each with its own material, kept in order by depth.</figcaption></figure>
+  <figure><svg viewBox="0 0 160 160"><path d="M62 30 C 80 18, 108 22, 114 44 C 117 54, 116 60, 118 66 L 126 80 L 118 84 C 120 88, 121 90, 118 93 C 121 96, 119 99, 116 100 C 117 106, 114 110, 104 112 C 98 114, 94 116, 92 124 L 94 156 L 58 156 C 58 132, 52 120, 46 104 C 38 80, 42 44, 62 30 Z" fill="#d9b49a"/><g stroke="#f4ead8" stroke-width="1" opacity=".35" fill="none"><path d="M66 36 C 84 26, 106 30, 110 48 C 112 58, 112 64, 114 70 L 112 84 C 112 96, 108 104, 98 106"/><circle cx="98" cy="60" r="6"/></g></svg><figcaption>Matter: skin, lit 1, slightly translucent. Skin, bones and clothes are separate things on the same bones, each with its own matter, kept in order by depth.</figcaption></figure>
   <figure><svg viewBox="0 0 160 160"><defs><linearGradient id="kl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6e0" stop-opacity=".9"/><stop offset="1" stop-color="#fff6e0" stop-opacity="0"/></linearGradient></defs><rect width="160" height="160" fill="url(#kl)" opacity=".5"/><path d="M20 20 L 50 44" stroke="#f2c45e" stroke-width="2" marker-end="url(#ar)"/></svg><figcaption>Light: a key light from above left, with shadow cast by depth</figcaption></figure>
   <figure><svg viewBox="0 0 160 160"><defs><linearGradient id="hs" x1=".1" y1=".05" x2=".9" y2=".95"><stop offset="0" stop-color="#ecd2bc"/><stop offset=".55" stop-color="#cfa385"/><stop offset="1" stop-color="#8a6450"/></linearGradient><filter id="hb"><feGaussianBlur stdDeviation="2.2"/></filter><clipPath id="hc"><path d="M62 30 C 80 18, 108 22, 114 44 C 117 54, 116 60, 118 66 L 126 80 L 118 84 C 120 88, 121 90, 118 93 C 121 96, 119 99, 116 100 C 117 106, 114 110, 104 112 C 98 114, 94 116, 92 124 L 94 156 L 58 156 C 58 132, 52 120, 46 104 C 38 80, 42 44, 62 30 Z"/></clipPath></defs><path d="M62 30 C 80 18, 108 22, 114 44 C 117 54, 116 60, 118 66 L 126 80 L 118 84 C 120 88, 121 90, 118 93 C 121 96, 119 99, 116 100 C 117 106, 114 110, 104 112 C 98 114, 94 116, 92 124 L 94 156 L 58 156 C 58 132, 52 120, 46 104 C 38 80, 42 44, 62 30 Z" fill="url(#hs)"/><g clip-path="url(#hc)" fill="#5a3e30" filter="url(#hb)" opacity=".55"><ellipse cx="114" cy="88" rx="6" ry="3"/><ellipse cx="100" cy="118" rx="12" ry="5"/><ellipse cx="102" cy="62" rx="6" ry="4"/><ellipse cx="117" cy="102" rx="3" ry="2"/></g></svg><figcaption>Shaded: shadow under the nose, lip and chin, the detail only shadow shows</figcaption></figure>
 </div>
 <p class="meta">These columns are drawings of the design. As each primitive lands in the core, the columns will be drawn live by the library, one canvas per column, each built from the column before it. The page will then be its own proof that a leaf and a head are the same machinery.</p>
 
-<h2 id="across"><span class="n">6</span>Changing form</h2>
-<p>Matter is held by a form, or by two at once, by shares that change over time. A <strong>share</strong> is per drop, per bone: how much of a bone's turn a drop follows. Each bone's motion is a sum of its movers' readings (pose, growth, air) by shares, so "held by two forms" is a bone whose shares move from one mover to another. <strong>Parting</strong> is a different act: mass moves from one surface to another (split and join, the mass kept), place by place. A mesh really does give mass to its drops, and the drops keep its material.</p>
+<h2 id="across"><span class="n">6</span>Between rigs</h2>
+<p>Matter is held by a rig, or by two at once, by shares that change over time. A <strong>share</strong> is per drop, per bone: how much of a bone's turn a drop follows. Each bone's motion is a sum of its movers' readings (pose, growth, air) by shares, so "held by two rigs" is a bone whose shares move from one mover to another. <strong>Parting</strong> is a different act: mass moves from one surface to another (split and join, the mass kept), place by place. A mesh really does give mass to its drops, and the drops keep its matter.</p>
 <div class="scroll"><table>
   <tr><th>What you see</th><th>Said in primitives</th></tr>
-  <tr><td>Butterfly wings</td><td>Petal bones grow (movers: age) from two places on the spine. Their surface is a petal's profile, their material a petal's, so the sun behind lights them through and they turn over to their paler back face in the air.</td></tr>
-  <tr><td>A person becoming a plant</td><td>The arm's bones keep growing by plant rules past the hand, branching. The surface along them changes from skin to bark to leaf, and the material moves along the bones with them. The person's other bones follow, drawn toward the new stems.</td></tr>
-  <tr><td>A body dissolving</td><td>The surface parts into drops (merge, over time). Each drop carries the surface's material and normal, so it is shaded like the skin it left. Gathering is the same in reverse, back onto the bones.</td></tr>
+  <tr><td>Butterfly wings</td><td>Petal bones grow (movers: age) from two places on the spine. Their surface is a petal's profile, their matter a petal's, so the sun behind lights them through and they turn over to their paler back face in the air.</td></tr>
+  <tr><td>A person becoming a plant</td><td>The arm's bones keep growing by plant rules past the hand, branching. The surface along them changes from skin to bark to leaf, and the matter moves along the bones with them. The person's other bones follow, drawn toward the new stems.</td></tr>
+  <tr><td>A body dissolving</td><td>The surface parts into drops (merge, over time). Each drop carries the surface's matter and normal, so it is shaded like the skin it left. Gathering is the same in reverse, back onto the bones.</td></tr>
   <tr><td>Nectar leaving the chest</td><td>Drops neck off the skin at the heart and travel a path to somewhere else. A pulse of light runs along the path ahead of them.</td></tr>
   <tr><td>An ensō from a person</td><td>The ensō's bones are a path laid from the heart. Its ink is the body's own ink, parted off and laid along the path.</td></tr>
-  <tr><td>A shaded ensō, a glowing body</td><td>Materials swap freely: the ensō with lit 1 and a round cross-section is shaded like a limb, and the body with glow 1 is light.</td></tr>
+  <tr><td>A shaded ensō, a glowing body</td><td>Matter swaps freely: the ensō with lit 1 and a round cross-section is shaded like a limb, and the body with glow 1 is light.</td></tr>
 </table></div>
 
 <h2 id="edge"><span class="n">7</span>One edge</h2>
@@ -219,14 +253,15 @@
 <p>The order of work follows from the model. First the edge rule, so the body really is ink. Then one set of bones for plants and the body. Then light reads every surface, so the body's shading and the leaf's light-through work on everything. After each step, the page's three columns are redrawn live and checked beside the originals, in every style, by day and by night.</p>
 
 <h2 id="lcheck"><span class="n">9</span>Language check</h2>
-<div class="card check">Words, new: matter (the one substance, with a material); form (a way matter organizes itself: ink, plant, body). Clash to resolve: "still form" already means the reduced-motion version of a motion (src/ink/frame.ts, core.html), and the core's old "three forms" of drops. Proposed: keep form for this meaning and rename the still form. Orin to decide. Ink narrows from everything to one form; the code's src/ink keeps its name until a separate rename.
-Words, kept: bones are pivots with a rotation, as the kernel review decided; paths are laid in their frames. surface is the kept word for what lies around the bones. merge is the existing material axis; parting is divide over time, not a new verb.
-Kinds: leaf, head and ensō leave the kernel. They are recipes, ordinary functions that return things. Drop, stroke and mesh are three ways to give a surface, not three kinds.
-Kernel: bones, surface, material (merge among its axes), light, movers; depth and number. It grows by cross-section, orientation, back face, pattern and per-surface distance, all on the kernel review.
+<div class="card check">Words, decided by Shawn: matter (what a thing is made of: its properties, in the code's Material) and rig (what organizes it: bones, movers and how its matter holds together). The rigs are ink, plant and body. "Form" is not used, so the still form keeps its meaning. Ink narrows from everything to one rig; src/ink keeps its name until a separate rename.
+Words, new for matter: contrast colour (a palette colour, chosen against the ground); sheen; relief. Thickness, back face and pattern come from the kernel review. To check: the palette's colour named "ink" now clashes with the ink rig; proposed rename to "contrast".
+Words, kept: bones are pivots with a rotation, as the kernel review decided; paths are laid in their frames. surface is what lies around the bones. merge moves from matter to the rig. Parting is divide over time, not a new verb.
+Kinds: leaf, head and ensō are functions that return things. Drop, stroke and mesh are three ways to give a surface, not three kinds.
+Kernel: rig (bones, movers, merge), surface, matter, light; depth and number. It grows by cross-section, orientation, back face, pattern, relief, sheen and per-surface distance.
 Second paths: the mesh's whole-edge retreat goes (section 7). The plants' own bending goes into bones. Glow and light are one.
 Holes: the kinds x primitives table on the kernel review is the test. Every cell is drawn beside its original.</div>
-<div class="card"><p><strong>orin's review, 2026-12-05: accreting.</strong> The direction (unify by union) holds. Taken: one join law, the ink's own field, in place of a smooth minimum; edges seeded at depth steps; the normal blended at necks; a bead keeps the depth it left; shares defined per drop per bone; parting moves mass; merge is an axis of material; bones stay pivots; orientation added; skin, bones and clothes are things on shared bones.</p>
-<p><strong>Open, for Shawn: the words matter and form.</strong> orin's case against them: "matter" is a second word for ink, which ink and light already defines as matter with mass. "Form" already has three jobs: the still form of reduced motion, a form of the language, and the shape light models. orin's alternative is <em>ink</em> as the one substance, with <em>rigs</em> (the animation word for bones and what drives them) as the organizing principles: the plant rig, the body rig, and ink with no rig runs free like mercury. The case for matter and form is that it says what this is: ink is one way of behaving, not the stuff, and Phylomorph is named for form.</p>
+<div class="card"><p><strong>orin's review, 2026-12-05: accreting.</strong> The direction (unify by union) holds. Taken: one join law, the ink's own field, in place of a smooth minimum; edges seeded at depth steps; the normal blended at necks; a bead keeps the depth it left; shares defined per drop per bone; parting moves mass; merge is an axis of matter; bones stay pivots; orientation added; skin, bones and clothes are things on shared bones.</p>
+<p><strong>Words, decided by Shawn:</strong> matter and rig. orin had proposed keeping ink as the substance, with rigs organizing it. Shawn kept rigs and made ink one of them: ink is a way matter behaves, not the matter itself. The code's Material becomes Matter, and merge moves to the rig, because how matter holds together is what the rig decides.</p>
 <p><strong>Still to prove on the reference rig:</strong> that shadow by depth is the explorer's shading (nose, chin, collarbone), and that turning drops by shares of rotation holds at the elbow the way the explorer's dual-quaternion skinning does.</p></div>
 
 <h2 id="record" style="margin-top:80px">The record of the first pass</h2>
