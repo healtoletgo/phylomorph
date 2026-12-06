@@ -102,38 +102,37 @@ export function parting(f: Frame, ink = (size(f) * 0.2) ** 2): { drops: Drop[]; 
   return { drops: divide(whole, at(Math.max(0.05, u)), 1, f), apart: u };
 }
 
-/** How far the camera is in front of the thing, in the light's depth units: a light past it is behind the camera. */
-const CAMERA = 8;
-/** A light's orb, placed by perspective from its 3-D place (x, y as fractions of the view; z in depth, the thing at 0): the
- * nearer the camera the farther out and the larger it is, off the view as it nears the camera plane, and not drawn
- * once it is behind it. Its light falls from wherever it is. */
-export function sunBehind(s: Scene, at: (f: Frame) => number[], radius = 0.07, reach = 1.6): void {
-  const z = (f: Frame): number => at(f)[2] ?? -1;
-  const k = (f: Frame): number => (z(f) < CAMERA * 0.9 ? CAMERA / (CAMERA - z(f)) : 0);
-  const seen = (f: Frame): [number, number] => {
-    const [x = 0.5, y = 0.5] = at(f);
-    return [0.5 + (x - 0.5) * k(f), 0.5 + (y - 0.5) * k(f)];
+/** The sun's direction toward it, turning at constant speed once a breath: from behind the camera (z toward the viewer), out
+ * past the upper right, behind the thing, back past the lower left. A distant light: one direction across the whole thing. */
+export const sunWay = (phase: number): [number, number, number] => {
+  const a = TAU * phase;
+  return [0.9 * Math.sin(a), 0.55 * Math.sin(a), Math.cos(a)];
+};
+/** The sun as a distant key light, aimed afresh every frame; its disc (see `sunDisc`) shows where the direction falls. */
+export function sun(s: Scene): void {
+  const aim = (phase: number) => s.set({ key: { direction: sunWay(phase), strength: 1 } });
+  aim(0.25);
+  if (reduced.matches) return;
+  const tick = (t: number) => {
+    aim(page.phase(t));
+    requestAnimationFrame(tick);
   };
-  // one thing: the glowing orb you see, and the light it casts, both at the orbit's place
+  requestAnimationFrame(tick);
+}
+/** The sun's disc: a glowing orb of constant size (it is far away) where the direction falls in the view, far behind the
+ * thing so the thing hides it, and not drawn while the direction points from behind the camera. */
+export function sunDisc(s: Scene, radius = 0.07): void {
+  const way = (f: Frame) => sunWay(cycle(f));
   s.add({
-    at: (f) => ({ box: seen(f) }),
-    depth: z,
+    at: (f) => {
+      const [x, y] = way(f);
+      return { box: [0.5 + 0.5 * x, 0.5 - 0.5 * y * 1.6] };
+    },
+    depth: -3,
     material: { glow: 1, colour: hex('#fff3c8') },
-    drops: (f) => (k(f) > 0 ? [drop(0, 0, (size(f) * radius * k(f)) ** 2, {})] : []),
-    light: (f) => ({ radius: size(f) * reach * Math.max(1, k(f)), strength: 0.6 }),
+    drops: (f) => (way(f)[2] < 0 ? [drop(0, 0, (size(f) * radius) ** 2, {})] : []),
   });
 }
-/** The light's orbit, once per breath, in 3-D: from behind the camera, out past the thing at the upper right, behind it, back
- * past it at the lower left, and round again. A smooth closed curve: x, y, then depth (3 in front, -3 behind, in front of the camera at 8, so true perspective stays gentle; the orb leaves the view before it comes round in front). Its angle is linear in the breath's phase: one steady circuit, not eased. */
-export const crossing =
-  (from = 0.1, to = 0.9) =>
-  (f: Frame): [number, number, number] => {
-    if (f.still) return [0.5, 0.45, -1];
-    const a = TAU * cycle(f);
-    const r = (to - from) / 2;
-    const near = (1 + Math.cos(a)) / 2; // 1 at the camera, 0 behind the thing
-    return [(from + to) / 2 + r * Math.sin(a) + 0.45 * near, 0.5 - 0.3 * Math.sin(a) + 0.4 * near, 3 * Math.cos(a)];
-  };
 
 /** a live example of the home page: drawn by the library, with the one light that orbits it once a breath */
 export function demo(id: string, build: (s: Scene) => void, options?: Parameters<typeof plain>[2]): Scene {
@@ -141,7 +140,8 @@ export function demo(id: string, build: (s: Scene) => void, options?: Parameters
     id,
     (s) => {
       build(s);
-      sunBehind(s, crossing());
+      sunDisc(s);
+      sun(s);
     },
     { ambient: 0.55, ...options },
   );
