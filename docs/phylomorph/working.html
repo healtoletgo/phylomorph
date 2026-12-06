@@ -35,9 +35,10 @@
 <p class="meta"><a href="index.html">← Phylomorph</a></p>
 <h1>How the work is done</h1>
 <p class="lede">The conversation stays with one designer. The legwork goes to cheaper hands, under rules that keep the results as good and the tokens few.</p>
-<p class="meta">A working agreement, 2026-12-06. It applies to every Phylomorph session, and to any project that adopts it.</p>
+<p class="meta">A working agreement, 2026-12-06, revised the same day after a fuller proposal (section 10). It applies to every Phylomorph session, and to any project that adopts it.</p>
 
 <h2><span class="n">1</span>The idea</h2>
+<p><strong>The aim:</strong> Shawn works with one coherent intelligence for the life of a project. He never manages agents, models, handoffs or recovery. The measure is good work per unit of resource, and quality comes first.</p>
 <p>Most tokens in a session are not spent on thinking. They go on <strong>reading</strong> (whole files, whole transcripts, screenshots), on <strong>cold starts</strong> (a new agent rebuilding context the main thread already had), and on <strong>long reports</strong> that nobody needed in full. Judgment is cheap by comparison. So the rules below do three things. They keep judgment with the strongest model, send reading and doing to the cheapest model that can do it well, and make every handoff small in both directions.</p>
 <svg viewBox="0 0 820 210" role="img" aria-label="Diagram: Shawn talks with Opus, the designer. Opus sends short briefs to orin (Opus, design review only), to builders (Sonnet: code, ports, checks) and to runners (Haiku: search, extract, build, publish, capture). Each sends back a short report with evidence. Opus judges the evidence and publishes.">
   <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#9aa190"/></marker></defs>
@@ -54,72 +55,107 @@
 </svg>
 
 <h2><span class="n">2</span>Who does what</h2>
+<p>These are roles, not necessarily separate agents. The main thread is both the voice Shawn talks to and the designer.</p>
 <div class="scroll"><table>
-  <tr><th>Role</th><th>Model</th><th>Does</th><th>Never</th></tr>
-  <tr><td>The designer</td><td>Opus, the main thread</td><td>Talks with Shawn. Makes every design and word decision. Writes design pages and briefs. Judges the evidence agents bring back. Decides what is published.</td><td>Broad searching, mechanical edits across many files, long build-and-test loops, reading whole files or transcripts.</td></tr>
-  <tr><td>orin</td><td>Opus</td><td>Reviews a design that adds a word, kind, form, verb or file kind, before it is built.</td><td>Code edits; reviewing pure fixes.</td></tr>
-  <tr><td>Builder</td><td>Sonnet</td><td>Implements from a brief: code, ports of the originals' drawing code, renames, tests. Renders the check grid. Reviews code before a merge.</td><td>Changes a design or a word; calls a look "beautiful" or "matched". It brings pictures and numbers.</td></tr>
-  <tr><td>Runner</td><td>Haiku</td><td>Finds things, extracts them (transcripts to text, a list of uses of a word), builds and checks, publishes, captures screenshots, and reports pass or fail.</td><td>Judgment of any kind; editing source beyond a mechanical rename it was given.</td></tr>
+  <tr><th>Role</th><th>Model</th><th>Does</th></tr>
+  <tr><td>The designer</td><td>Opus, the main thread</td><td>Talks with Shawn. Holds the design whole: concepts, architecture, words, the look. Writes the design pages and the briefs. Judges evidence. Approves what is published.</td></tr>
+  <tr><td>orin</td><td>Opus</td><td>Independent criticism of a design before it is built. It advises and never decides. "No material concerns" is an allowed finding.</td></tr>
+  <tr><td>Builder</td><td>Sonnet</td><td>Implementation, ports of the originals' drawing code, refactoring, renames, tests, debugging, code review. Renders the comparison grid.</td></tr>
+  <tr><td>Runner</td><td>Haiku</td><td>Search, extraction, mechanical edits, builds, screenshots, measurement, and publishing what was approved.</td></tr>
+  <tr><td>Scripts</td><td>none</td><td>Anything repeated and checkable: composites, extraction, publishing and verifying, the ledger. A script costs nothing to run and doesn't drift.</td></tr>
 </table></div>
+<p><strong>Authority.</strong> A builder makes its own engineering choices: algorithms, data structures, how to test. It does not silently change what the design says: public words, kinds, contracts, the intended look, agreed behaviour. Consequential changes, new public concepts, a rule it can't keep and real uncertainty come back to the designer. Routine choices don't. The designer has the same relationship with Shawn: he owns direction, values and consequential decisions, and the designer's job includes challenging him.</p>
 <p class="meta">Fable is not used. It isn't available on this account.</p>
 
 <h2><span class="n">3</span>When to spawn</h2>
 <ol class="rules">
-  <li><strong>Inline first.</strong> If the main thread already has the context and the job is under about five tool calls, it does the job itself. A new agent starts cold, and rebuilding that context often costs more than the job.</li>
-  <li><strong>Spawn to keep reading out of the main thread.</strong> Search across many files, extraction from transcripts, and a build-check-fix loop all produce output the designer never needs to see. Send these out and get back only the conclusion.</li>
-  <li><strong>Pick the cheapest model that can do it well.</strong> Haiku for anything mechanical with a clear pass or fail. Sonnet for anything that needs code sense. Opus only for design judgment (orin), never for doing.</li>
-  <li><strong>Continue an agent rather than start a new one.</strong> Follow-ups on the same topic go to the same agent through SendMessage, so its context isn't paid for twice.</li>
-  <li><strong>At most two heavy agents at once</strong> (CLAUDE.md), and only for independent work. Never put two agents on the same files.</li>
-  <li><strong>No speculative agents.</strong> Every agent has a job Shawn asked for, or one the current task needs. Nothing exploratory runs "just in case".</li>
+  <li><strong>Inline first.</strong> If the designer already has the context and the job is small, it does it. "About five tool calls" is a rule of thumb, not a law. Weigh what the agent would have to read, the cost of briefing it, and the risk of rework.</li>
+  <li><strong>Spawn to keep bulk out of the main thread:</strong> broad searches, large files and logs, transcripts, iterative debugging, collecting screenshots, repetitive changes.</li>
+  <li><strong>Cheapest reliable means first:</strong> a script, then a runner, then a builder. The designer's own effort goes to judgment.</li>
+  <li><strong>Continue or renew deliberately.</strong> Follow-ups on the same work go to the same agent through SendMessage while its context is still relevant. Start fresh when the work changes, when old history dominates, or when a fresh eye is the point.</li>
+  <li><strong>At most two heavy agents at once</strong>, on independent work, never on the same files. Use a worktree when they must touch neighbouring code.</li>
+  <li><strong>No speculative agents.</strong> Each one serves a request or a step the task needs.</li>
 </ol>
 
 <h2><span class="n">4</span>The brief</h2>
-<p>A brief carries everything needed and nothing to re-derive. It gives decisions as facts, not as reasoning to be rebuilt. It names files by path and line, and says what not to open.</p>
-<pre>Goal: one sentence, the outcome.
-Decided (do not revisit): the words, the design section, the rules
-  that apply (port the look; every property on every thing).
-Where: files to change, with line ranges. Files not to read.
-Done when: the check that proves it (a command, a picture, a diff).
-Budget: how many tool calls or minutes. At the budget, stop and report.
-Return: at most N words. Paths changed, the evidence, any
-  question. No file contents, no logs beyond the failing lines.</pre>
+<p>Use only the fields that apply. A brief gives decisions as facts, not as reasoning to rebuild. It names where to look, and it lets the agent read further when it has a reason to.</p>
+<pre>goal        the outcome, in a sentence
+intent      why it matters, where following the letter could miss the point
+decided     words, design sections, standing rules (port the look;
+            every property on every thing)
+authority   what it may decide on its own
+scope       files and line ranges; what not to open
+acceptance  the check that proves it: a command, a picture, a diff
+budget      tool calls or minutes, in proportion to the job
+escalate    when to stop and ask
+return      the word cap and the shape below</pre>
 
 <h2><span class="n">5</span>What comes back</h2>
+<pre>status      complete | partial | blocked
+conclusion  first, in a few lines
+changes     paths
+evidence    commands and results, measurements, a composite's path
+deviations  surprises, rules not kept
+questions   what needs the designer
+remaining   what is left</pre>
 <ul>
-  <li><strong>The conclusion first,</strong> then the evidence: the changed paths, the command and its result, and the path to a composite image if there is one.</li>
-  <li><strong>Questions instead of guesses.</strong> A judgment call, a second failure or a surprise comes back to the designer rather than being retried.</li>
-  <li><strong>No dumps.</strong> The designer reads a diff or a crop only when the report says something needs judging.</li>
+  <li><strong>References, not dumps.</strong> Logs, diffs and images stay in files, and the report gives their paths.</li>
+  <li><strong>Diagnose before retrying.</strong> Come back after two genuinely different approaches have failed. Come back sooner if an assumption turns out wrong, a rule can't be met, or the budget is at risk. Keep the partial work and say what failed.</li>
 </ul>
 
-<h2><span class="n">6</span>Guardrails that keep the results brilliant</h2>
-<ol class="rules">
-  <li><strong>Judgment never leaves the designer.</strong> Words, kinds, design, and whether something looks right are decided by Opus with Shawn. Cheaper agents bring evidence, not verdicts.</li>
-  <li><strong>The originals are the gate.</strong> A builder renders the port beside its original in every style, by day and by night, as one composite image. The designer looks at that one image, worst cell first.</li>
-  <li><strong>orin reviews before building</strong> anything that adds a word or a kind, and is given the design, not the reasoning behind it.</li>
-  <li><strong>Briefs restate the standing rules.</strong> Port the look, never approximate it. Every property on every thing. One way to say each thing. A builder that cannot meet a rule stops and asks.</li>
-  <li><strong>Publish what was judged.</strong> The designer publishes only after looking, and says which cells were not seen.</li>
-</ol>
+<h2><span class="n">6</span>Gates</h2>
+<div class="scroll"><table>
+  <tr><th>Gate</th><th>What it takes</th></tr>
+  <tr><td>Concept</td><td>orin reviews anything that adds a word, kind, form, verb or file kind, given the design without the reasoning behind it. The designer resolves each finding and records any lasting disagreement on the design page.</td></tr>
+  <tr><td>Implementation</td><td>Tests and review in proportion to the change, checked against the design and the acceptance line.</td></tr>
+  <tr><td>Look</td><td>Port the original, never approximate it. One composite image shows every style, by day and by night, with full-resolution crops where it matters. The designer looks at the worst cell. Builders bring pictures and numbers. Whether it is right is the designer's call.</td></tr>
+  <tr><td>Publication</td><td>The designer approves a specific commit, after looking, and says what wasn't seen. A script publishes exactly that commit and checks the public bytes.</td></tr>
+</table></div>
+<p><strong>Efficiency never overrides quality.</strong></p>
 
 <h2><span class="n">7</span>Habits that save tokens</h2>
 <div class="scroll"><table>
   <tr><th>Instead of</th><th>Do</th></tr>
   <tr><td>Reading a whole file</td><td>Grep for the place, then read only that range.</td></tr>
-  <tr><td>Reading a transcript</td><td>A runner extracts only what was typed, filtered by topic, to a text file in the scratchpad.</td></tr>
-  <tr><td>Many full screenshots</td><td>One composite grid at half scale, cropped to what matters.</td></tr>
-  <tr><td>Rebuilding a page to check one word</td><td>Grep the built output.</td></tr>
-  <tr><td>Retrying a failing command</td><td>Read the error once and fix the cause. After two failures, report back.</td></tr>
-  <tr><td>Long replies to Shawn</td><td>Say what changed and the link, and ask only the decision that is his.</td></tr>
-  <tr><td>A review that reads the codebase</td><td>Point the reviewer at the design and the few files it touches, with a word cap.</td></tr>
+  <tr><td>Reading a transcript</td><td>Extract only what Shawn typed, filtered by topic, to a scratch file.</td></tr>
+  <tr><td>Many full screenshots</td><td>One composite at half scale, plus crops.</td></tr>
+  <tr><td>Rebuilding to check one word</td><td>Grep the built output.</td></tr>
+  <tr><td>Retrying a failing command</td><td>Read the error once and fix the cause.</td></tr>
+  <tr><td>Long replies to Shawn</td><td>Say what changed and give the link. Ask only the decisions that are his.</td></tr>
 </table></div>
 
-<h2><span class="n">8</span>Making it stick</h2>
-<p>Rules in prose drift, so the roles are made structural:</p>
+<h2><span class="n">8</span>Continuity</h2>
+<p><strong>The designer must be reconstructible, not merely resumable.</strong> Contexts end: they compact, a session closes, the account or the tool changes (Shawn moves between Claude Code and Codex). What survives is written down, in one place per kind of knowledge, never in two competing summaries:</p>
+<div class="scroll"><table>
+  <tr><th>Kind</th><th>Where</th><th>Read</th></tr>
+  <tr><td>How we work</td><td>This page, the agent definitions, and the memory index</td><td>Always</td></tr>
+  <tr><td>The design: its words, decisions, rejected alternatives, open questions</td><td>The design pages (<a href="index.html">Phylomorph</a>, <a href="kernel.html">the kernel review</a>)</td><td>When the work touches them</td></tr>
+  <tr><td>Where the work stands</td><td>The latest handoff in <code>meta/history/</code>: goals, files, what's unfinished, decisions pending, failures, next steps</td><td>On starting or resuming</td></tr>
+  <tr><td>Preferences and corrections</td><td>The memory files, each with its reason</td><td>Selectively</td></tr>
+  <tr><td>What was said</td><td>The original transcripts, extracted on demand</td><td>Rarely</td></tr>
+</table></div>
+<p>A handoff is written at natural boundaries (a phase done, a topic change, before a context runs out), not after every exchange. A new context reads the handoff and the design, then says back the goals, constraints and open questions before it starts work. Don't renew eagerly. A long context that is cached can be cheaper than rebuilding one, so renew when the history has become noise, not on a schedule.</p>
+
+<h2><span class="n">9</span>Making it stick</h2>
 <ul>
-  <li><strong>Agent definitions with the model fixed.</strong> <code>.claude/agents/builder.md</code> (Sonnet) and <code>runner.md</code> (Haiku), each with its brief contract and return cap in its instructions. orin is fixed to Opus. Spawning then picks the model by role, not by habit.</li>
-  <li><strong>A ledger.</strong> Each finished agent's tokens (the harness reports them) go on one line in <code>meta/tokens.md</code>, with role, model, job and tokens. A glance shows where the budget goes. For example, orin's matter-and-form review cost about 39 thousand tokens.</li>
-  <li><strong>A memory.</strong> The rule is saved for every session: Opus designs and judges, Sonnet builds, Haiku runs, and briefs are small in both directions.</li>
+  <li><strong>Agent definitions with the model fixed:</strong> <code>.claude/agents/builder.md</code> (Sonnet) and <code>runner.md</code> (Haiku), with the brief and return contract in their instructions. orin runs on Opus.</li>
+  <li><strong>The same agreement for Codex:</strong> <code>AGENTS.md</code> at the root points Codex at this page, the design pages and the latest handoff, so switching tools doesn't lose the project.</li>
+  <li><strong>A ledger</strong> (<code>meta/tokens.md</code>) of what the harness actually reports for each agent (tokens, tool calls, time), with its role, model, job and outcome. The belief that reading and cold starts dominate the cost is a hypothesis until the ledger shows it.</li>
+  <li><strong>Scripts for the repeated checks:</strong> the reference rig's composite, transcript extraction, publish-and-verify. Instructions are for judgment. Software is for anything objectively checkable. The bookkeeping must stay cheaper than what it saves.</li>
 </ul>
-<p class="meta">This page is the agreement. The memory and the agent definitions are how it is kept.</p>
+
+<h2><span class="n">10</span>Considered, not adopted yet</h2>
+<p>These are from a fuller proposal, 2026-12-06. Each is worth testing only if the ledger or experience says the baseline falls short.</p>
+<div class="scroll"><table>
+  <tr><th>Idea</th><th>Why not now</th></tr>
+  <tr><td>A separate conversational agent in front of a resumable designer</td><td>In Claude Code a subagent's words never reach Shawn directly. The main thread has to relay them, so every answer would be generated twice, at the cost of extra latency and lost nuance. The direct designer stays the baseline.</td></tr>
+  <tr><td>A standing "rememberer" agent</td><td>The memory files, the design pages and the handoffs already hold this. Add it only if knowledge measurably gets lost.</td></tr>
+  <tr><td>Early compaction (a 20–40k-token target)</td><td>Compaction loses nuance, and a cached context is cheap to keep. Worth one measured experiment before any default.</td></tr>
+  <tr><td>An agent registry, per-harness adapters, a full usage schema</td><td>Machinery ahead of need. Start with <code>AGENTS.md</code> and the ledger, and let a real second harness show which abstraction is missing.</td></tr>
+  <tr><td>Codex or Gemini as builders under a Claude designer</td><td>Possible today (<code>codex exec</code>), but Codex's recent choices needed correcting. Revisit with a measured trial on one well-briefed job.</td></tr>
+</table></div>
+
+<div class="card"><p><strong>The relationship is continuous. The knowledge is durable. The intelligence is summoned where needed. The context is disposable. The design remains whole.</strong></p></div>
 </main>
 </body>
 </html>
