@@ -14,24 +14,24 @@ import {
   stroke,
 } from '../ink/index.ts';
 import './home-forms.ts';
-import { breath, circling, crossing, gold, green, parting, rainbow, sunBehind } from './home-kit.ts';
+import { breath, circling, crossing, gold, green, parting, rainbow, sunBehind, swell } from './home-kit.ts';
 import { demo, point, size } from './studies/study.ts';
 
 const ball = (f: Frame, r: number, options: DropOptions = gold): Drop =>
-  drop(f.w / 2, f.h / 2, (size(f) * r) ** 2, options);
+  drop(f.w / 2, f.h / 2, swell(f, size(f) * r) ** 2, options);
 
 // Every look, on every thing: a drop
 demo('g-plain', (s) =>
   s.add({
     material: (f) => ({ colour: rainbow(f), glow: 0, lit: 0 }),
-    drops: (f) => [ball(f, 0.2 + 0.03 * breath(f), {})],
+    drops: (f) => [ball(f, 0.2, {})],
   }),
 );
 
 demo('g-glow', (s) =>
   s.add({
     material: (f) => ({ colour: rainbow(f), lit: 0, glow: 0.3 + 0.7 * breath(f) }),
-    drops: (f) => [ball(f, 0.2 + 0.03 * breath(f), {})],
+    drops: (f) => [ball(f, 0.2, {})],
   }),
 );
 
@@ -65,8 +65,8 @@ const swatch = (
 ): void => {
   demo(id, (s) => {
     s.add({
-      material: (f) => ({ colour: green, lit: 0, ...material(f, breath(f, 5000)) }),
-      drops: (f) => [drop(f.w / 2, f.h / 2, (size(f) * radius) ** 2, {})],
+      material: (f) => ({ colour: green, lit: 0, ...material(f, breath(f)) }),
+      drops: (f) => [drop(f.w / 2, f.h / 2, swell(f, size(f) * radius) ** 2, {})],
     });
     setup?.(s);
   });
@@ -91,8 +91,8 @@ demo('m-opacity', (s) => {
       ),
   });
   s.add({
-    material: (f) => ({ colour: green, opacity: 1 - 0.85 * breath(f, 5000) }),
-    drops: (f) => [drop(f.w / 2, f.h / 2, (size(f) * 0.32) ** 2, {})],
+    material: (f) => ({ colour: green, opacity: 1 - 0.85 * breath(f) }),
+    drops: (f) => [drop(f.w / 2, f.h / 2, swell(f, size(f) * 0.32) ** 2, {})],
   });
 });
 swatch(

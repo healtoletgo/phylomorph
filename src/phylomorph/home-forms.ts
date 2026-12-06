@@ -13,11 +13,11 @@ import {
   stroke,
   TAU,
 } from '../ink/index.ts';
-import { beadSpots, breath, circling, crossing, gold, paler, parting, rainbow, sunBehind } from './home-kit.ts';
+import { beadSpots, breath, circling, crossing, gold, paler, parting, rainbow, sunBehind, swell } from './home-kit.ts';
 import { at as along, leaf, mixC, type Part, type Pt, spine, twig } from './plants.ts';
 import { demo, phase, pulse, size } from './studies/study.ts';
 
-const swing = (f: Frame, ms: number, k = 1): number => (f.still ? 0 : Math.sin(TAU * phase(f, ms)) * k);
+const swing = (f: Frame, k = 1): number => (f.still ? 0 : (2 * breath(f) - 1) * k);
 const tintOf = (pt: Part): Rgb => [pt.T[0] * 255, pt.T[1] * 255, pt.T[2] * 255];
 const ink: Rgb = [30, 45, 25];
 const bare = { opacity: 0 } satisfies Material;
@@ -77,17 +77,17 @@ const tissueOf = (pt: Part, extra: Material = {}): Material => ({
 
 /** the leaf of the grid: from the lower left, bending in the air */
 const bigLeaf = (f: Frame): Part[] =>
-  leaf(f.w * 0.22, f.h * 0.84, -0.78 + swing(f, 7000, 0.05), {
+  leaf(f.w * 0.22, f.h * 0.84, -0.78 + swing(f, 0.05), {
     len: size(f) * 0.8,
     shape: 'oval',
-    droop: 0.34 + swing(f, 5200, 0.08),
+    droop: 0.34 + swing(f, 0.08),
   });
 /** the leaf of the build strip */
 const strip = (f: Frame): Part[] =>
-  leaf(f.w * 0.2, f.h * 0.84, -0.95 + swing(f, 7000, 0.05), {
+  leaf(f.w * 0.2, f.h * 0.84, -0.95 + swing(f, 0.05), {
     len: size(f) * 0.78,
     shape: 'oval',
-    droop: 0.34 + swing(f, 5200, 0.08),
+    droop: 0.34 + swing(f, 0.08),
   });
 
 // Every look, on every thing: a leaf
@@ -131,7 +131,7 @@ demo('l-parts', (s) => {
       const [x0, y0, x1, y1] = [f.w * 0.26, f.h * 0.78, f.w * 0.66, f.h * 0.24];
       const share = (p: Drop) => ((p.x - x0) * (x1 - x0) + (p.y - y0) * (y1 - y0)) / ((x1 - x0) ** 2 + (y1 - y0) ** 2);
       const spots = beadSpots(f);
-      const bead = (size(f) * 0.2) ** 2 / 5; // the same mass as the drop cell's beads, made of exactly these drops
+      const bead = swell(f, size(f) * 0.2) ** 2 / 5; // the same mass as the drop cell's beads, made of exactly these drops
       return spots.flatMap((spot, i) => {
         const group = d.filter((p) => Math.min(4, Math.max(0, Math.floor(share(p) * 5))) === i);
         const have = group.reduce((a, p) => a + p.mass, 0);
@@ -160,7 +160,7 @@ const arc = (f: Frame, share = 1, n = 48): Point[] => {
 const brush =
   (f: Frame) =>
   (s: number): number =>
-    (size(f) / 160) * (0.8 + 5 * Math.sin(Math.PI * s ** 0.6) ** 1.1) * (1 + 0.12 * (f.still ? 0 : swing(f, 5000)));
+    (size(f) / 160) * (0.8 + 5 * Math.sin(Math.PI * s ** 0.6) ** 1.1) * (1 + 0.12 * (f.still ? 0 : swing(f)));
 const ensoOf =
   (options = {}) =>
   (f: Frame): Drop[] =>
@@ -184,12 +184,12 @@ demo('e2', (s) => s.add({ material: { colour: hex('#c9c6b8'), lit: 0 }, drops: e
 demo('e3', (s) => s.add({ material: { lit: 0 }, drops: ensoOf(gold) }));
 demo('e4', (s) => {
   circling(s, 9000);
-  s.add({ material: (f) => ({ glow: 0.25 + 0.6 * breath(f, 5000), lit: 1 }), drops: ensoOf(gold) });
+  s.add({ material: (f) => ({ glow: 0.25 + 0.6 * breath(f), lit: 1 }), drops: ensoOf(gold) });
 });
 demo('e5', (s) => {
   circling(s, 9000);
   s.add({
-    material: (f) => ({ glow: 0.25 + 0.6 * breath(f, 5000), lit: 1 }),
+    material: (f) => ({ glow: 0.25 + 0.6 * breath(f), lit: 1 }),
     drops: (f) => {
       const c: Point = [f.w / 2, f.h / 2];
       return divide(ensoOf(gold)(f), {
@@ -232,7 +232,7 @@ demo('b5', (s) => {
 // Form: ink, loose drops along a path running together; a plant, crisp leaves swaying in the air
 demo('f-ink', (s) =>
   s.add({
-    material: (f) => ({ glow: 0.25 + 0.2 * breath(f, 5000) }),
+    material: (f) => ({ glow: 0.25 + 0.2 * breath(f) }),
     drops: (f) => {
       const k = f.w / 150;
       const bez = (u: number): Point => {
@@ -253,7 +253,7 @@ demo('f-ink', (s) =>
 demo('f-plant', (s) => {
   const parts = (f: Frame): Part[] => {
     const k = f.w / 150;
-    const sway = swing(f, 6000, 0.08);
+    const sway = swing(f, 0.08);
     const stem = spine(75 * k, 98 * k, 74 * k, 8, (u) => -Math.PI / 2 + sway * u + 0.06 * Math.sin(u * 3));
     const out: Part[] = twig(stem, f.w * 0.5, 0.5);
     const arm = (s0: number, side: number, len: number): Pt[] => {

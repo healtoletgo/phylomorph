@@ -4,7 +4,10 @@ import { phase, point, pulse, reduced, size } from './studies/study.ts';
 
 export const gold = { warmth: 0.85 };
 export const green = hex('#8fb07c');
-export const breath = (f: Frame, ms = 6000): number => (f.still ? 0.6 : pulse(f, ms));
+/** The page's one breath: 0 to 1 and back every 6 s, the same phase everywhere. */
+export const breath = (f: Frame): number => (f.still ? 0.6 : pulse(f, 6000));
+/** a drop's radius on the breath: a little fuller on the in-breath */
+export const swell = (f: Frame, r: number): number => r * (1 + 0.15 * breath(f));
 
 export function light(
   s: Scene,
@@ -67,7 +70,7 @@ export function parting(f: Frame): { drops: Drop[]; apart: number } {
   const k = f.still ? 0.5 : phase(f, 8000);
   const centre = point(f, 0.5, 0.5);
   const spots = beadSpots(f);
-  const whole = drop(centre[0], centre[1], (size(f) * 0.2) ** 2, {});
+  const whole = drop(centre[0], centre[1], swell(f, size(f) * 0.2) ** 2, {});
   if (k < 0.1 || k >= 0.95) return { drops: [whole], apart: 0 };
   const u = k < 0.5 ? easeIO((k - 0.1) / 0.4) : k < 0.6 ? 1 : 1 - easeIO((k - 0.6) / 0.35);
   const at = (v: number): [number, number][] =>
