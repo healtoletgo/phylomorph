@@ -506,6 +506,7 @@ test('how a thing is drawn: the empty material is the Ink style, and each style 
     merge: 1,
     sheen: 0,
     relief: 0,
+    pattern: [],
     tint: null,
   });
   assert.deepEqual(drawnOf(styles.ink), drawnOf({}));

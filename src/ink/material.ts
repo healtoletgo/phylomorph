@@ -55,8 +55,26 @@ export interface Material {
   /** small bumps that light reads but the outline does not show, a pattern on the normal (default 0); its grain comes
    * from the thing's number, and it stays still */
   relief?: number;
+  /** how it varies across its surface: a list of terms (default none: plain) */
+  pattern?: readonly PatternTerm[];
   /** the colour light takes as it passes through it (a leaf's yellow-green); its own colour when left out */
   tint?: Rgb;
+}
+
+/**
+ * One term of a pattern: a source read at each point of the surface, shaped by a curve, laid on the colour by an amount
+ * (positive lifts toward light, negative toward dark). The sources: noise (keyed by the thing's number), along (0 at a
+ * stroke's start to 1 at its end), edge (0 at the centre to 1 at the edge), rest (0 to 1 across the thing's own box).
+ * The curves: a Gaussian band at `at`, or a step up through `at`; `width` is how wide, `repeat` how many times the
+ * source runs over the thing (noise: how many bumps across it). Still: it reads place and number, never light or time.
+ */
+export interface PatternTerm {
+  source: 'noise' | 'along' | 'edge' | 'rest';
+  curve: 'band' | 'step';
+  at: number;
+  width: number;
+  amount: number;
+  repeat?: number;
 }
 
 /** A colour from its hex, for a material: { colour: hex('#3f7a34') }. */
@@ -139,6 +157,7 @@ export const drawnOf = (m: Material): Drawn => ({
   merge: m.merge ?? 1,
   sheen: m.sheen ?? 0,
   relief: m.relief ?? 0,
+  pattern: m.pattern ?? [],
   tint: m.tint ?? null,
 });
 /** Whether a material says anything about how it is drawn (a grown part may only carry a colour). */
@@ -150,6 +169,7 @@ export const saysDrawn = (m: Material): boolean =>
   m.merge !== undefined ||
   m.sheen !== undefined ||
   m.relief !== undefined ||
+  m.pattern !== undefined ||
   m.tint !== undefined;
 
 /** The ordinary styles, each a sentence over the drawing axes, spread into a material: { colour, ...styles.glow }. */

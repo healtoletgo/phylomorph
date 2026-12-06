@@ -1117,9 +1117,10 @@ var Ink = (() => {
     merge: m.merge ?? 1,
     sheen: m.sheen ?? 0,
     relief: m.relief ?? 0,
+    pattern: m.pattern ?? [],
     tint: m.tint ?? null
   });
-  var saysDrawn = (m) => m.opacity !== void 0 || m.outline !== void 0 || m.translucency !== void 0 || m.glow !== void 0 || m.merge !== void 0 || m.sheen !== void 0 || m.relief !== void 0 || m.tint !== void 0;
+  var saysDrawn = (m) => m.opacity !== void 0 || m.outline !== void 0 || m.translucency !== void 0 || m.glow !== void 0 || m.merge !== void 0 || m.sheen !== void 0 || m.relief !== void 0 || m.pattern !== void 0 || m.tint !== void 0;
   var styles = {
     ink: {},
     silhouette: {},
@@ -1296,7 +1297,7 @@ precision highp float;
 in vec2 vUv;
 uniform sampler2D uF0, uF1, uF2, uF3; uniform vec2 uRes, uTexel, uSpan; uniform float uDepth, uFade, uSoft, uNight, uAmb;
 uniform vec3 uHorizon, uLight, uEdgeInk; uniform float uLightA;
-uniform vec4 uDrawn; uniform vec3 uMat; // sheen, relief, the thing's number
+uniform vec4 uDrawn; uniform vec3 uMat; uniform vec4 uBox; uniform int uPN; uniform vec4 uPat[3]; uniform vec3 uPatK[3]; // sheen, relief, the thing's number
 uniform vec2 uLine; // opacity, translucency, glow, coloured (a contrast colour is never lit); outline, coloured
 uniform int uN; uniform vec4 uL[${LIGHTS}]; uniform vec2 uLs[${LIGHTS}];
 uniform vec4 uShadow;
@@ -1433,6 +1434,16 @@ void main(){
   // is (along it, and the share of the way out to its edge), the light behind it as tissue feels it, and the glow of
   // that light through it
   vec4 g2=texture(uF2,clamp(uv,.5*uTexel,uSpan-.5*uTexel)); float sAl=g2.x/max(g2.z,1e-4), eAc=clamp(g2.y/max(g2.z,1e-4),0.,1.);
+  // pattern: each term reads a place (or the number), shapes it with a curve, and lays it on the colour
+  for(int k=0;k<3;k++){ if(k>=uPN) break;
+    float sc=uPat[k].x, src=0.;
+    vec2 rest=(p-uBox.xy)/max(uBox.zw,vec2(1.));
+    if(sc<.5) src=vnoise(rest*(uPatK[k].y>0.?uPatK[k].y:8.)+uMat.z*37.);
+    else if(sc<1.5) src=sAl; else if(sc<2.5) src=g2.z>0. ? eAc : clamp(inversesqrt(max(F,1.)),0.,1.); else src=rest.x;
+    if(sc>=.5 && uPatK[k].y>0.) src=fract(src*uPatK[k].y);
+    float v= uPatK[k].x<.5 ? exp(-pow((src-uPat[k].y)/max(uPat[k].z,1e-3),2.)) : smoothstep(uPat[k].y-uPat[k].z, uPat[k].y+uPat[k].z, src);
+    float am=uPat[k].w; col=mix(col, am>0.?vec3(1.):vec3(0.), clamp(abs(am)*v,0.,1.));
+  }
   float zT=clamp(uDepth,0.,1.), thT=uDrawn.y*.85*(.45+.55*zT)*mix(.74,1.14,eAc)*mix(.88,1.06,sAl);
   float blT=0., blrT=0., glTint=0., glWhite=0.;
   for(int i=0;i<${LIGHTS};i++){ if(i>=uN) break;
@@ -1744,7 +1755,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       U[`surface:${n}`] = gl.getUniformLocation(surface, n);
     U["fMerge"] = gl.getUniformLocation(field, "uMerge");
     U["pMerge"] = gl.getUniformLocation(piece, "uMerge");
-    for (const n of "uF0 uF1 uF2 uF3 uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uHorizon uLight uEdgeInk uLightA uDrawn uMat uLine uN uL uLs uShadow uHard uMesh uSurface uKey uTint".split(
+    for (const n of "uF0 uF1 uF2 uF3 uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uHorizon uLight uEdgeInk uLightA uDrawn uMat uBox uPN uPat uPatK uLine uN uL uLs uShadow uHard uMesh uSurface uKey uTint".split(
       " "
     ))
       U[n] = gl.getUniformLocation(ink, n);
@@ -2114,6 +2125,22 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       gl.uniform1f(U["uLightA"] ?? null, p.lightA);
       gl.uniform4f(U["uDrawn"] ?? null, f.drawn.opacity, f.drawn.translucency, f.drawn.glow, f.coloured ? 1 : 0);
       gl.uniform3f(U["uMat"] ?? null, f.drawn.sheen, f.drawn.relief, f.number);
+      const terms = f.drawn.pattern.slice(0, 3);
+      const rb = boxOf(f, 0) ?? [0, 0, 1, 1];
+      gl.uniform4f(U["uBox"] ?? null, rb[0], rb[1], rb[2] - rb[0], rb[3] - rb[1]);
+      gl.uniform1i(U["uPN"] ?? null, terms.length);
+      const SRC = { noise: 0, along: 1, edge: 2, rest: 3 };
+      gl.uniform4fv(
+        U["uPat[0]"] ?? U["uPat"] ?? null,
+        [...terms.flatMap((t) => [SRC[t.source], t.at, t.width, t.amount]), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0].slice(
+          0,
+          12
+        )
+      );
+      gl.uniform3fv(
+        U["uPatK[0]"] ?? U["uPatK"] ?? null,
+        [...terms.flatMap((t) => [t.curve === "band" ? 0 : 1, t.repeat ?? 0, 0]), 0, 0, 0, 0, 0, 0, 0, 0, 0].slice(0, 9)
+      );
       gl.uniform2f(U["uLine"] ?? null, f.drawn.outline, f.coloured ? 1 : 0);
       gl.uniform1f(U["uHard"] ?? null, 1 - f.drawn.merge);
       gl.uniform1f(U["uMesh"] ?? null, fluid ? 2 : f.mesh ? 1 : 0);

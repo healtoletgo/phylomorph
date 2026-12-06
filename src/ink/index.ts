@@ -28,6 +28,7 @@ export {
   INK_TRANSLUCENCY,
   type Material,
   type Palette,
+  type PatternTerm,
   palettes,
   type Rgb,
   styles,
