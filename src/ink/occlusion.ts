@@ -24,7 +24,7 @@ export function occlusionOf(
       }
   const diag = Math.hypot((hi[0] ?? 0) - (lo[0] ?? 0), (hi[1] ?? 0) - (lo[1] ?? 0), (hi[2] ?? 0) - (lo[2] ?? 0));
   const R = (options.radius ?? 0.05) * diag;
-  const depth = options.depth ?? 0.75;
+  const depth = Math.min(options.depth ?? 0.25, 0.25);
   const cell = new Map<number, number[]>();
   const key = (x: number, y: number, z: number): number => ((x + 512) * 1024 + (y + 512)) * 1024 + (z + 512);
   const at = (v: number, a: number): number => Math.floor(((pos[v * 3 + a] ?? 0) - (lo[a] ?? 0)) / R);
@@ -57,7 +57,7 @@ export function occlusionOf(
             const up = (dx * nx + dy * ny + dz * nz) / len;
             shut += w * Math.max(0, Math.min(1, (up - 0.2) / 0.5));
           }
-    if (all > 0) out[v] = depth * Math.min(1, (2 * shut) / all);
+    if (all > 0) out[v] = depth * Math.max(0, Math.min(1, ((2 * shut) / all - 0.35) / 0.65)) ** 2;
   }
   return out;
 }

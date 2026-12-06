@@ -129,7 +129,7 @@ export function sunDisc(s: Scene, radius = 0.07): void {
       return { box: [0.5 + 0.5 * x, 0.5 - 0.5 * y * 1.6] };
     },
     depth: -3,
-    material: { glow: 1, colour: hex('#fff3c8') },
+    material: { glow: 1, opacity: 0, colour: hex('#fff3c8') },
     drops: (f) => (way(f)[2] < 0 ? [drop(0, 0, (size(f) * radius) ** 2, {})] : []),
   });
 }

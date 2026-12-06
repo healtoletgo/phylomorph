@@ -998,7 +998,7 @@ void main(){
     float off=clamp(1.-(F-1.)/${HARD_IN.toFixed(1)}, 0., .96);
     vec2 lh=-gv/max(length(gv),1e-4)*off;
     // a folded stroke (a leaf): a slight valley down the midrib, each half arching up and out, the margin turning down
-    float lf=-.5*cos(2.856*off)+.9*smoothstep(.65,.96,off);
+    float lf=.95*pow(off,1.6)-.3*(1.-smoothstep(0.,.4,off));
     vec2 lhf=-gv/max(length(gv),1e-4)*lf;
     float sec=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel)).z/max(F,1e-4); // this stroke's cross-section: 1 folded, -1 grooved
     lh=mix(mix(lh, lhf, clamp(sec,0.,1.)), -.8*lh, clamp(-sec,0.,1.));
@@ -3000,7 +3000,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
         }
     const diag = Math.hypot((hi[0] ?? 0) - (lo[0] ?? 0), (hi[1] ?? 0) - (lo[1] ?? 0), (hi[2] ?? 0) - (lo[2] ?? 0));
     const R = (options.radius ?? 0.05) * diag;
-    const depth = options.depth ?? 0.75;
+    const depth = Math.min(options.depth ?? 0.25, 0.25);
     const cell = /* @__PURE__ */ new Map();
     const key = (x, y, z) => ((x + 512) * 1024 + (y + 512)) * 1024 + (z + 512);
     const at = (v, a) => Math.floor(((pos[v * 3 + a] ?? 0) - (lo[a] ?? 0)) / R);
@@ -3032,7 +3032,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
               const up = (dx * nx + dy * ny + dz * nz) / len;
               shut += w * Math.max(0, Math.min(1, (up - 0.2) / 0.5));
             }
-      if (all2 > 0) out[v] = depth * Math.min(1, 2 * shut / all2);
+      if (all2 > 0) out[v] = depth * Math.max(0, Math.min(1, (2 * shut / all2 - 0.35) / 0.65)) ** 2;
     }
     return out;
   }
