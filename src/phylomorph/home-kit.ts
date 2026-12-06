@@ -13,6 +13,7 @@ import {
   swell,
   TAU,
 } from '../ink/index.ts';
+import { directionOf, type LightChoice } from './lighting.ts';
 import { demo as plain, point, reduced, size } from './studies/study.ts';
 
 export const gold = { warmth: 0.85 };
@@ -126,6 +127,11 @@ export function parting(f: Frame, ink = (size(f) * 0.2) ** 2): { drops: Drop[]; 
   return { drops: divide(whole, at(Math.max(0.05, u)), 1, f), apart: u };
 }
 
+/** The light the three live scenes share: Moving is the circling sun, else a fixed direction. */
+export const stage: { light: LightChoice; scenes: Scene[] } = { light: 'Moving', scenes: [] };
+const LIVE = ['g-live', 'l-live', 'h-live'];
+const fixed = (s: Scene) => (LIVE.includes(s.canvas.id) ? directionOf(stage.light) : undefined);
+
 /** The sun's direction toward it, turning at constant speed once a breath: from behind the camera (z toward the viewer), out
  * past the upper right, behind the thing, back past the lower left. A distant light: one direction across the whole thing. */
 export const sunWay = (phase: number): [number, number, number] => {
@@ -134,7 +140,7 @@ export const sunWay = (phase: number): [number, number, number] => {
 };
 /** The sun as a distant key light, aimed afresh every frame; its disc (see `sunDisc`) shows where the direction falls. */
 export function sun(s: Scene): void {
-  const aim = (phase: number) => s.set({ key: { direction: sunWay(phase), strength: 1 } });
+  const aim = (phase: number) => s.set({ key: { direction: fixed(s) ?? sunWay(phase), strength: 1 } });
   aim(0.25);
   if (reduced.matches) return;
   const tick = (t: number) => {
@@ -154,7 +160,7 @@ export function sunDisc(s: Scene, radius = 0.07): void {
     },
     depth: -3,
     material: { glow: 1, colour: hex('#fff3c8') },
-    drops: (f) => (way(f)[2] < 0 ? [drop(0, 0, (size(f) * radius * 0.45) ** 2, {})] : []),
+    drops: (f) => (!fixed(s) && way(f)[2] < 0 ? [drop(0, 0, (size(f) * radius * 0.45) ** 2, {})] : []),
   });
 }
 
@@ -167,7 +173,7 @@ export function demo(
 ): Scene | undefined {
   if (!document.getElementById(id)) return undefined;
   const { sun: orbits = true, ...rest } = options ?? {};
-  return plain(
+  const made = plain(
     id,
     (s) => {
       build(s);
@@ -177,4 +183,6 @@ export function demo(
     },
     { ambient: 0.55, ...rest },
   );
+  if (LIVE.includes(id)) stage.scenes.push(made);
+  return made;
 }

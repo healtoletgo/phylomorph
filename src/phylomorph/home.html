@@ -211,16 +211,20 @@
     }
 
     /* every look, every thing */
+    .controls {
+      position: relative;
+      margin-top: 24px;
+      max-width: 780px;
+    }
     .looks {
       display: flex;
       flex-wrap: nowrap;
       overflow-x: auto;
       gap: 8px;
-      margin-top: 24px;
-      max-width: 780px;
       align-items: center;
     }
-    .looks button {
+    .looks .menu,
+    .panel button {
       flex: none;
       font: inherit;
       font-size: 15px;
@@ -231,17 +235,47 @@
       padding: 6px 16px;
       cursor: pointer;
     }
-    .looks button[aria-pressed="true"] {
+    .looks .menu[aria-expanded="true"] {
+      border-color: var(--gold);
+    }
+    .panel button[aria-pressed="true"] {
       color: #14110a;
       background: var(--gold);
       border-color: var(--gold);
     }
-    .looks .sep {
+    .panel {
+      position: absolute;
+      top: calc(100% + 6px);
+      z-index: 5;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 6px;
+      padding: 10px;
+      background: var(--ground);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    }
+    .panel[hidden] {
+      display: none;
+    }
+    .sel {
       flex: none;
-      width: 1px;
-      height: 22px;
-      background: var(--line);
-      margin: 0 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 15px;
+      color: var(--soft);
+    }
+    .sel select {
+      font: inherit;
+      font-size: 15px;
+      color: var(--text);
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 5px 10px;
     }
     .scenes {
       display: grid;
@@ -717,16 +751,39 @@
           Each look below started in one study. Once it lives in the shared library, a drop, a leaf and a hand can all
           have it: press the buttons, in any combination, to put them on all three.
         </p>
-        <div class="looks">
-          <button type="button" data-look="glow" aria-pressed="false" title="From the ink">Glowing</button>
-          <button type="button" data-look="translucent" aria-pressed="false" title="From the plants">
-            Translucent
-          </button>
-          <button type="button" data-look="transparent" aria-pressed="false">Transparent</button>
-          <button type="button" data-look="glossy" aria-pressed="false" title="From the plants">Glossy</button>
-          <button type="button" data-look="divided" aria-pressed="false" title="From the ink">Divided</button>
-          <span class="sep" aria-hidden="true"></span>
-          <button type="button" data-look="colour" aria-pressed="true">Colour</button>
+        <div class="controls">
+          <div class="looks">
+            <button type="button" id="matter-btn" class="menu" aria-expanded="false" aria-controls="matter-panel">
+              Matter ▾
+            </button>
+            <button type="button" id="form-btn" class="menu" aria-expanded="false" aria-controls="form-panel">
+              Form ▾
+            </button>
+            <label class="sel"
+              >Light
+              <select id="light-pick"></select>
+            </label>
+            <label class="sel"
+              >Time
+              <select id="time-pick"></select>
+            </label>
+            <label class="sel"
+              >Background
+              <select id="ground-pick"></select>
+            </label>
+          </div>
+          <fieldset class="panel" id="matter-panel" aria-label="Matter" hidden>
+            <button type="button" data-look="glow" aria-pressed="false" title="From the ink">Glowing</button>
+            <button type="button" data-look="translucent" aria-pressed="false" title="From the plants">
+              Translucent
+            </button>
+            <button type="button" data-look="transparent" aria-pressed="false">Transparent</button>
+            <button type="button" data-look="glossy" aria-pressed="false" title="From the plants">Glossy</button>
+            <button type="button" data-look="colour" aria-pressed="true">Colour</button>
+          </fieldset>
+          <fieldset class="panel" id="form-panel" aria-label="Form" hidden>
+            <button type="button" data-look="divided" aria-pressed="false" title="From the ink">Divided</button>
+          </fieldset>
         </div>
         <div class="scenes">
           <div class="c"><canvas id="g-live" role="img" aria-label="A drop, with the pressed looks"></canvas></div>

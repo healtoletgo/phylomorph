@@ -12,7 +12,30 @@ import {
   stroke,
 } from '../ink/index.ts';
 import { leafInk } from './home-forms.ts';
-import { breathe, breathing, circling, demo, gold, green, looks, matterOf, parting, rainbow } from './home-kit.ts';
+import {
+  breathe,
+  breathing,
+  circling,
+  demo,
+  gold,
+  green,
+  looks,
+  matterOf,
+  parting,
+  rainbow,
+  stage,
+} from './home-kit.ts';
+import {
+  ambientOf,
+  BACKGROUNDS,
+  type BackgroundChoice,
+  groundOf,
+  isNight,
+  LIGHTS,
+  type LightChoice,
+  TIMES,
+  type TimeChoice,
+} from './lighting.ts';
 import './home-hand.ts';
 import { point, size } from './studies/study.ts';
 
@@ -36,6 +59,73 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('#every [data-look]
     b.setAttribute('aria-pressed', String(looks[key]));
   });
 }
+
+// Matter and Form open small panels; Light, Time and Background are menus. All apply to the three scenes at once.
+const PANELS = [
+  { btn: 'matter-btn', panel: 'matter-panel', name: 'Matter' },
+  { btn: 'form-btn', panel: 'form-panel', name: 'Form' },
+].map((p) => ({
+  ...p,
+  b: document.getElementById(p.btn) as HTMLButtonElement,
+  p: document.getElementById(p.panel) as HTMLElement,
+}));
+const closeAll = (): void => {
+  for (const x of PANELS) {
+    x.p.hidden = true;
+    x.b.setAttribute('aria-expanded', 'false');
+  }
+};
+const labels = (): void => {
+  for (const x of PANELS) {
+    const on = [...x.p.querySelectorAll<HTMLElement>('[data-look]')].filter(
+      (e) => e.getAttribute('aria-pressed') === 'true',
+    ).length;
+    x.b.textContent = `${x.name}${on ? ` · ${on}` : ''} ▾`;
+  }
+};
+for (const x of PANELS) {
+  x.b.addEventListener('click', () => {
+    const open = x.p.hidden;
+    closeAll();
+    if (!open) return;
+    x.p.hidden = false;
+    x.p.style.left = `${x.b.offsetLeft - (x.b.parentElement?.scrollLeft ?? 0)}px`;
+    x.b.setAttribute('aria-expanded', 'true');
+  });
+  x.p.addEventListener('click', labels);
+}
+document.addEventListener('click', (e) => {
+  if (
+    !(e.target instanceof Node) ||
+    PANELS.some((x) => x.b.contains(e.target as Node) || x.p.contains(e.target as Node))
+  )
+    return;
+  closeAll();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeAll();
+});
+labels();
+
+const fill = (id: string, list: readonly string[]): HTMLSelectElement => {
+  const sel = document.getElementById(id) as HTMLSelectElement;
+  for (const v of list) sel.add(new Option(v, v));
+  return sel;
+};
+const lightPick = fill('light-pick', LIGHTS);
+const timePick = fill('time-pick', TIMES);
+const groundPick = fill('ground-pick', BACKGROUNDS);
+groundPick.value = 'Sky';
+const apply = (): void => {
+  const time = timePick.value as TimeChoice;
+  stage.light = lightPick.value as LightChoice;
+  for (const s of stage.scenes) {
+    s.set({ night: isNight(time), ambient: ambientOf(time) });
+    s.canvas.style.background = groundOf(groundPick.value as BackgroundChoice, time);
+    s.draw();
+  }
+};
+for (const sel of [lightPick, timePick, groundPick]) sel.addEventListener('change', apply);
 
 // Every thing is matter: the same drop, one property breathing between none and full
 const swatch = (
