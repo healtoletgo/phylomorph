@@ -108,7 +108,8 @@ const FL = 16; // floats a drop (the last four: its cross-section, then padding)
  */
 const HARD_IN = 3;
 const HARD_OUT = 2.5;
-const RIDGE = 0.22; // the steepest lean of a raised stroke's flank
+const RIDGE = 0.3; // the steepest lean of a raised stroke's flank
+const RELIEF_REACH = 1.3; // how far out, in its half-widths, a raised stroke's relief is written
 const HARD = `float hard(float d, float hw){ return d<hw ? 1.+${HARD_IN.toFixed(1)}*(1.-d/max(hw,1e-3)) : max(0., 1.-(d-hw)/${HARD_OUT.toFixed(1)}); }`;
 const VS_FIELD = `#version 300 es
 layout(location=0) in vec2 aCorner; layout(location=1) in vec4 aDrop; layout(location=2) in vec4 aCol; layout(location=3) in vec4 aMore; layout(location=4) in float aSec;
@@ -153,10 +154,19 @@ const FS_PIECE = `#version 300 es
 precision highp float;
 in vec2 vP; flat in vec4 vAB; flat in vec4 vM; flat in vec4 vCa; flat in vec4 vCb; flat in vec4 vWa; flat in vec4 vWb;
 flat in vec4 vCut; flat in vec4 vAl; flat in vec2 vSec;
-uniform float uMerge;
+uniform float uMerge; uniform float uRelief;
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2; layout(location=3) out vec4 o3;
 ${HARD}
 void main(){
+  // the relief layer (a raised or grooved stroke): no field, only how far out across its width a point lies, the nearest stroke winning (min blending)
+  if(uRelief>.5){
+    float sr=clamp((vP-vAB.xy).x*0.+dot(vP-vAB.xy,normalize(vAB.zw-vAB.xy))/max(length(vAB.zw-vAB.xy),1e-4),0.,1.);
+    if(mix(vSec.x, vSec.y, sr)<1.5) discard;
+    vec2 dr=vAB.zw-vAB.xy; float Lr=length(dr); vec2 ur=dr/Lr, qr=vP-vAB.xy; float tr=dot(qr,ur);
+    float hr=max(mix(vWa.w, abs(vWb.w), sr),1.2), dd=(vWb.w<0. && tr>Lr) ? length(qr-ur*Lr) : abs(dot(qr,vec2(-ur.y,ur.x)));
+    if(dd/hr>${RELIEF_REACH.toFixed(1)}) discard;
+    o0=vec4(dd/hr, hr, 0., 0.); return;
+  }
   // field.ts's pieceAt, the same sums
   vec2 a=vAB.xy, d=vAB.zw-a; float L=length(d); vec2 u=d/L, q=vP-a;
   float t=dot(q,u), c=dot(q,vec2(-u.y,u.x)), rho2=c*c+${SOFT2.toFixed(3)}, r=sqrt(rho2), s=clamp(t/L,0.,1.);
@@ -179,17 +189,13 @@ void main(){
     v=mix(h, v, uMerge);
   }
   if(v<=0.) discard;
-  // a raised stroke only colours and tilts what it lies on: it adds no height to the field, so its share is a flat 1 across its width
-  if(mix(vSec.x, vSec.y, s)>1.5){ v=1.-smoothstep(hw0-.5, hw0+.8, abs(c)); if(v<=0.) discard; }
+  if(mix(vSec.x, vSec.y, s)>1.5) discard; // a raised stroke has no field: it writes the relief layer
   vec4 col=mix(vCa,vCb,s); vec3 w=mix(vWa.xyz,vWb.xyz,s);
   o0=vec4(v, v*col.rgb); o1=vec4(v*col.a, v*w.x, v*w.y, v*w.z);
   // where on its stroke: along it, and the share of the way from its path out to its edge
   float hwE=mix(vWa.w, abs(vWb.w), s), cE=(vWb.w<0. && t>L) ? length(q-u*L) : abs(c);
   o2=v*vec4(mix(vAl.x, vAl.y, s), hwE>0. ? min(1.,cE/hwE) : 0., 1., mix(vAl.z, vAl.w, s)); float sc=mix(vSec.x, vSec.y, s);
-  // a raised stroke (a vein) writes no cross-section of its own: it tilts the surface of what it lies on, outward from its path,
-  // by how far out across its width a point lies (a round ridge), and the tilt falls away over the hard edge's outer range
-  vec2 tilt=vec2(0.); if(sc>1.5){ float x=clamp(abs(c)/max(hwE,1e-3),0.,1.); tilt=sign(c)*vec2(-u.y,u.x)*${RIDGE.toFixed(2)}*min(1.,v)*sin(3.14159*x)*smoothstep(.5,2.,hwE)*(1.-smoothstep(1.,1.6,abs(c)/max(hwE,1e-3))); sc=0.; }
-  o3=vec4(tilt, v*sc, 0.);
+  o3=vec4(0., 0., v*sc, 0.);
 }`;
 // the mesh: each triangle on the page, the nearest surface kept (a depth test), writing the field full (2: past its
 // edge's range) with its colour and its own normal; blending off, so a surface seen through another is not summed
@@ -292,7 +298,7 @@ const ADD = `vec4 added(vec3 c, float a, vec3 g){
 const FS_INK = `#version 300 es
 precision highp float;
 in vec2 vUv;
-uniform sampler2D uF0, uF1, uF2, uF3; uniform vec2 uRes, uTexel, uSpan; uniform float uDepth, uFade, uSoft, uNight, uAmb;
+uniform sampler2D uF0, uF1, uF2, uF3, uRel; uniform vec2 uRes, uTexel, uSpan; uniform float uDepth, uFade, uSoft, uNight, uAmb;
 uniform vec3 uHorizon, uLight, uEdgeInk; uniform float uLightA;
 uniform vec4 uDrawn; uniform vec3 uMat; uniform vec4 uBox; uniform int uPN; uniform vec4 uPatA[4], uPatB[4], uPatC[4]; // sheen, (unused), the thing's number; terms: source curve at width / period axis amount toward-set / toward
 uniform vec2 uLine; // opacity, translucency, glow, coloured (a contrast colour is never lit); outline, coloured
@@ -400,7 +406,17 @@ void main(){
     vec3 nh=vec3(lh, sqrt(max(0.,1.-dot(lh,lh))));
     n=mix(n, nh, uHard); }
   // a raised stroke's tilt (a vein): added to the surface it lies on, in the same frame as the lean above
-  { vec4 gr=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel)); n=normalize(vec3(n.xy+gr.xy*(1.-smoothstep(.35,1.6,gr.w)), n.z)); }
+  // (a raised stroke, a vein: no ink of its own, so no edge; the layer holds how far out across its width a point lies, the nearest
+  // stroke's. The surface rises there as a raised cosine: it leans outward by the profile's slope, and takes a paler tint.)
+  { vec2 rc=clamp(uv,.5*uTexel,uSpan-.5*uTexel); vec2 rd=1.5*uTexel;
+    vec4 r0=texture(uRel,rc);
+    if(r0.x<${RELIEF_REACH.toFixed(1)}){
+      vec2 rg=vec2(texture(uRel,rc+vec2(rd.x,0.)).x-texture(uRel,rc-vec2(rd.x,0.)).x, texture(uRel,rc+vec2(0.,rd.y)).x-texture(uRel,rc-vec2(0.,rd.y)).x);
+      float xr=min(r0.x,1.), wide=1., prof=.5+.5*cos(3.14159*xr);
+      vec2 outward=rg/max(length(rg),1e-4)*smoothstep(0.,.08,length(rg));
+      n=normalize(vec3(n.xy+outward*${RIDGE.toFixed(2)}*sin(3.14159*xr)*wide, n.z));
+      col=mix(col, mix(col,vec3(1.),.5), .45*prof*wide); }
+  }
   // a surface that knows its normal (a mesh) gives it here (x right, y up); the field's own slope is for drops and strokes
   vec4 g3=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel));
   float meshed=smoothstep(.35,1.6,g3.w);
@@ -568,6 +584,9 @@ interface Gl {
   pvao: WebGLVertexArrayObject;
   pinst: WebGLBuffer;
   fbo: WebGLFramebuffer;
+  /** the relief layer: raised and grooved strokes' nearest distance across their width, one target of its own */
+  relief: WebGLTexture;
+  rfbo: WebGLFramebuffer;
   tex: [WebGLTexture, WebGLTexture, WebGLTexture, WebGLTexture];
   /** the mesh path: its program, vertex array, points and triangles (and which list they hold), the depth buffer */
   mesh: WebGLProgram;
@@ -875,7 +894,8 @@ function setUp(gl: WebGL2RenderingContext): Gl {
     U[`surface:${n}`] = gl.getUniformLocation(surface, n);
   U['fMerge'] = gl.getUniformLocation(field, 'uMerge');
   U['pMerge'] = gl.getUniformLocation(piece, 'uMerge');
-  for (const n of 'uF0 uF1 uF2 uF3 uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uHorizon uLight uEdgeInk uLightA uDrawn uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uRaster uSurface uKey uTint'.split(
+  U['pRelief'] = gl.getUniformLocation(piece, 'uRelief');
+  for (const n of 'uF0 uF1 uF2 uF3 uRel uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uHorizon uLight uEdgeInk uLightA uDrawn uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uRaster uSurface uKey uTint'.split(
     ' ',
   ))
     U[n] = gl.getUniformLocation(ink, n);
@@ -943,6 +963,8 @@ function setUp(gl: WebGL2RenderingContext): Gl {
     pvao,
     pinst,
     fbo,
+    relief: gl.createTexture(),
+    rfbo: gl.createFramebuffer(),
     tex,
     mesh,
     mvao,
@@ -994,6 +1016,16 @@ function fieldSize(G: Gl, w: number, h: number): [number, number] | null {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0);
   });
+  gl.bindFramebuffer(gl.FRAMEBUFFER, G.rfbo);
+  gl.bindTexture(gl.TEXTURE_2D, G.relief);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, fw, fh, 0, gl.RGBA, gl.HALF_FLOAT, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, G.relief, 0);
+  gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, G.fbo);
   gl.bindRenderbuffer(gl.RENDERBUFFER, G.depth);
   gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, fw, fh);
   gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, G.depth);
@@ -1140,6 +1172,12 @@ function drawGl(
     gl.scissor(...scissor);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
+    // the relief layer, cleared to 'far from any stroke' over the same texels
+    gl.bindFramebuffer(gl.FRAMEBUFFER, G.rfbo);
+    gl.clearColor(9, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.clearColor(0, 0, 0, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, G.fbo);
     const fluid = f.mesh && ((f.mesh.release ?? 0) > 0 || f.drops.length > 0);
     if (f.mesh) {
       if (fluid) {
@@ -1211,7 +1249,18 @@ function drawGl(
         G.pinst,
       );
       gl.bindVertexArray(G.pvao);
+      gl.uniform1f(G.U['pRelief'] ?? null, 0);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, pieces.length);
+      if (f.drops.some((d) => d.section === 2)) {
+        // raised strokes: the relief layer only, the nearest stroke kept (min blending)
+        gl.bindFramebuffer(gl.FRAMEBUFFER, G.rfbo);
+        gl.blendEquation(gl.MIN);
+        gl.uniform1f(G.U['pRelief'] ?? null, 1);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, pieces.length);
+        gl.uniform1f(G.U['pRelief'] ?? null, 0);
+        gl.blendEquation(gl.FUNC_ADD);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, G.fbo);
+      }
       gl.bindVertexArray(G.vao);
     }
     gl.useProgram(G.field);
@@ -1271,6 +1320,9 @@ function drawGl(
     gl.activeTexture(gl.TEXTURE3);
     gl.bindTexture(gl.TEXTURE_2D, G.tex[3]);
     gl.uniform1i(U['uF3'] ?? null, 3);
+    gl.activeTexture(gl.TEXTURE4);
+    gl.bindTexture(gl.TEXTURE_2D, G.relief);
+    gl.uniform1i(U['uRel'] ?? null, 4);
     gl.activeTexture(gl.TEXTURE0);
     gl.uniform2f(U['uRes'] ?? null, w, h);
     gl.uniform2f(U['uTexel'] ?? null, 1 / G.fw, 1 / G.fh);

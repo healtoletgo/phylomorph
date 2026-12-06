@@ -271,7 +271,7 @@ export function veinPaths(o: {
             ex,
             ey,
           ),
-          hw: (s) => vw * 0.42 * (1 - 0.9 * s),
+          hw: (s) => vw * 0.22 * (1 - 0.8 * s),
         });
       }
     }
