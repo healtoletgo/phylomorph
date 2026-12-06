@@ -1771,7 +1771,7 @@ void main(){
   if(uHard*tissue>0.) c=mix(c, uLight*(uTint.w>.5 ? uTint.rgb : tint(col)), uHard*tissue*kthT);
   // a glowing thing's fill is lifted toward its glow; uncoloured ink by Day glows only around it, since its fill lifted
   // toward the light would look warmed (a meaning), and a glow is the medium
-  c=mix(c, glowC, .6*glow*max(uLine.y,uNight));
+  c=mix(c, glowC, glow*max(uLine.y,uNight));
   // the outline: ink (not light), drawn only as its material's outline asks
   c=mix(c, uEdgeInk, uLine.x*line);
   // far ink fades into the horizon; the light it gives does not (a far sun is still bright)
