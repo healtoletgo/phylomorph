@@ -52,30 +52,48 @@ export interface Material {
   /** how glossy it is, how much it mirrors the light: from matte (0, the default) to wet (1), a tight bright highlight in the
    * light's colour (mercury, wet bark) */
   sheen?: number;
-  /** small bumps that light reads but the outline does not show, a pattern on the normal (default 0); its grain comes
-   * from the thing's number, and it stays still */
+  /** small bumps that light reads but the outline does not show (default 0): shorthand for one fine noise term on the
+   * normal; its grain comes from the thing's number, and it stays still */
   relief?: number;
   /** how it varies across its surface: a list of terms (default none: plain) */
-  pattern?: readonly PatternTerm[];
+  pattern?: Pattern;
   /** the colour light takes as it passes through it (a leaf's yellow-green); its own colour when left out */
   tint?: Rgb;
 }
 
 /**
- * One term of a pattern: a source read at each point of the surface, shaped by a curve, laid on the colour by an amount
- * (positive lifts toward light, negative toward dark). The sources: noise (keyed by the thing's number), along (0 at a
- * stroke's start to 1 at its end), edge (0 at the centre to 1 at the edge), rest (0 to 1 across the thing's own box).
- * The curves: a Gaussian band at `at`, or a step up through `at`; `width` is how wide, `repeat` how many times the
- * source runs over the thing (noise: how many bumps across it). Still: it reads place and number, never light or time.
+ * One term of a pattern: a source read at each place of the surface, shaped by a curve, laid on an axis by an amount.
+ * Sources: noise (keyed by the thing's number; its bumps are `period` long in the thing's box, or fine, a couple of
+ * pixels, when left out), along (0 at a stroke's start to 1 at its end), edge (0 at the centre to 1 at the edge), rest
+ * (0 to 1 across the thing's own box). Curves: a Gaussian band at `at`, or a step up through `at`; `width` is how wide.
+ * `period`: the source repeats every `period` of its own units, `at` and `width` being within one. Axes: colour (tint
+ * toward `toward`, default a paler version of the thing's colour) or normal (bends the surface's normal: bumps the light
+ * reads, never the edge). `amount` is 0..1. It reads place and number only: light and time never change it.
  */
-export interface PatternTerm {
+export interface Term {
   source: 'noise' | 'along' | 'edge' | 'rest';
   curve: 'band' | 'step';
   at: number;
   width: number;
+  period?: number;
+  axis: 'colour' | 'normal';
   amount: number;
-  repeat?: number;
+  toward?: Rgb;
 }
+export type Pattern = readonly Term[];
+
+/** Relief is shorthand for one normal term of fine noise. */
+export const reliefTerm = (amount: number): Term => ({
+  source: 'noise',
+  curve: 'step',
+  at: 0.5,
+  width: 0.5,
+  axis: 'normal',
+  amount,
+});
+/** A material's whole pattern: its terms, then its relief as the normal term it stands for. */
+export const termsOf = (d: Pick<Drawn, 'pattern' | 'relief'>): Pattern =>
+  d.relief > 0 ? [...d.pattern, reliefTerm(d.relief)] : d.pattern;
 
 /** A colour from its hex, for a material: { colour: hex('#3f7a34') }. */
 export const hex = (s: string): Rgb => [

@@ -29,7 +29,7 @@ import {
   shadowShift,
   THROUGH,
 } from './light.ts';
-import { type Colours, type Drawn, INK_TRANSLUCENCY, type Rgb } from './material.ts';
+import { type Colours, type Drawn, INK_TRANSLUCENCY, type Rgb, termsOf } from './material.ts';
 
 /** A drop on the page: its place and radius in CSS px, its colour (its thing's material, warmed and greyed), weight, warmth. */
 export interface PageDrop {
@@ -275,7 +275,7 @@ precision highp float;
 in vec2 vUv;
 uniform sampler2D uF0, uF1, uF2, uF3; uniform vec2 uRes, uTexel, uSpan; uniform float uDepth, uFade, uSoft, uNight, uAmb;
 uniform vec3 uHorizon, uLight, uEdgeInk; uniform float uLightA;
-uniform vec4 uDrawn; uniform vec3 uMat; uniform vec4 uBox; uniform int uPN; uniform vec4 uPat[3]; uniform vec3 uPatK[3]; // sheen, relief, the thing's number
+uniform vec4 uDrawn; uniform vec3 uMat; uniform vec4 uBox; uniform int uPN; uniform vec4 uPatA[4], uPatB[4], uPatC[4]; // sheen, (unused), the thing's number; terms: source curve at width / period axis amount toward-set / toward
 uniform vec2 uLine; // opacity, translucency, glow, coloured (a contrast colour is never lit); outline, coloured
 uniform int uN; uniform vec4 uL[${LIGHTS}]; uniform vec2 uLs[${LIGHTS}];
 uniform vec4 uShadow;
@@ -291,6 +291,23 @@ vec3 tint(vec3 c){ return mix(c/max(max(c.r,max(c.g,c.b)),1e-3), vec3(1.), .25);
 float vh(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
   return mix(mix(vh(i),vh(i+vec2(1.,0.)),f.x), mix(vh(i+vec2(0.,1.)),vh(i+vec2(1.,1.)),f.x), f.y); }
+// one pattern term's value, 0..1, at a place of the surface
+float patV(int k, vec2 uq){
+  vec2 pp=vec2(uq.x/uSpan.x, 1.-uq.y/uSpan.y)*uRes, rest=(pp-uBox.xy)/max(uBox.zw,vec2(1.));
+  float sc=uPatA[k].x, per=uPatB[k].x, src;
+  if(sc<.5){
+    vec2 q=per>0. ? rest/per+uMat.z*37. : (uq/uSpan)*uRes*.5+uMat.z*37.;
+    src=(vnoise(q)+.6*vnoise(q*2.3+11.))/1.6;
+  } else {
+    vec4 g=texture(uF2,clamp(uq,.5*uTexel,uSpan-.5*uTexel));
+    if(sc<1.5) src=g.x/max(g.z,1e-4);
+    else if(sc<2.5) src=g.z>0. ? clamp(g.y/max(g.z,1e-4),0.,1.) : clamp(inversesqrt(max(f0(uq).x,1.)),0.,1.);
+    else src=rest.x;
+    if(per>0.) src=mod(src,per);
+  }
+  float at=uPatA[k].z, w=max(uPatA[k].w,1e-3);
+  return uPatA[k].y<.5 ? exp(-pow((src-at)/w,2.)) : smoothstep(at-w,at+w,src);
+}
 float thick(float F){ return F<=1. ? 0. : (F-1.)/(F+1.); }
 float hgt(float F){ return F<=1. ? 0. : 1.-inversesqrt(F); }
 // Front depth in CSS pixels and whether there is a surface here. A triangle writes its own depth; the field has height.
@@ -398,29 +415,21 @@ void main(){
     }
   }
   if(meshed>0.) { n=normalize(mix(n, vec3(Nm.x,-Nm.y,Nm.z), meshed)); t=mix(t,1.,meshed); }
-  // relief: small bumps only light reads. A pattern on the normal (never the edge), from the thing's number, still.
-  if(uMat.y>0.){
-    // fine grain: about two device pixels a bump, and a finer octave over it, so many bumps cross a drop
-    vec2 q=(uv/uSpan)*uRes*.5+uMat.z*37.;
-    vec2 gr=vec2(vnoise(q+vec2(.7,0.))-vnoise(q-vec2(.7,0.)), vnoise(q+vec2(0.,.7))-vnoise(q-vec2(0.,.7)));
-    vec2 q2=q*2.3+11.;
-    gr+=.6*vec2(vnoise(q2+vec2(.7,0.))-vnoise(q2-vec2(.7,0.)), vnoise(q2+vec2(0.,.7))-vnoise(q2-vec2(0.,.7)));
-    n=normalize(n+vec3(gr.x,-gr.y,0.)*uMat.y*1.3);
-  }
   float keep=1., lit=0., through=0., spec=0.; vec3 thr=vec3(0.);
   // tissue (a hard-edged material: a leaf, a blade, a petal), lit as the vegetation study lit it: where on its stroke this
   // is (along it, and the share of the way out to its edge), the light behind it as tissue feels it, and the glow of
   // that light through it
   vec4 g2=texture(uF2,clamp(uv,.5*uTexel,uSpan-.5*uTexel)); float sAl=g2.x/max(g2.z,1e-4), eAc=clamp(g2.y/max(g2.z,1e-4),0.,1.);
-  // pattern: each term reads a place (or the number), shapes it with a curve, and lays it on the colour
-  for(int k=0;k<3;k++){ if(k>=uPN) break;
-    float sc=uPat[k].x, src=0.;
-    vec2 rest=(p-uBox.xy)/max(uBox.zw,vec2(1.));
-    if(sc<.5) src=vnoise(rest*(uPatK[k].y>0.?uPatK[k].y:8.)+uMat.z*37.);
-    else if(sc<1.5) src=sAl; else if(sc<2.5) src=g2.z>0. ? eAc : clamp(inversesqrt(max(F,1.)),0.,1.); else src=rest.x;
-    if(sc>=.5 && uPatK[k].y>0.) src=fract(src*uPatK[k].y);
-    float v= uPatK[k].x<.5 ? exp(-pow((src-uPat[k].y)/max(uPat[k].z,1e-3),2.)) : smoothstep(uPat[k].y-uPat[k].z, uPat[k].y+uPat[k].z, src);
-    float am=uPat[k].w; col=mix(col, am>0.?vec3(1.):vec3(0.), clamp(abs(am)*v,0.,1.));
+  // pattern: each term reads a place (or the number), shapes it with a curve, and lays it on its axis. On the colour it
+  // tints; on the normal it bends it (bumps for light to read, never the edge), by the curve's slope over about a pixel.
+  for(int k=0;k<4;k++){ if(k>=uPN) break;
+    float am=uPatB[k].z;
+    if(uPatB[k].y<.5){
+      col=mix(col, uPatB[k].w>.5 ? uPatC[k].rgb : mix(col,vec3(1.),.6), clamp(am*patV(k,uv),0.,1.));
+    } else {
+      vec2 d=1.4*uSpan/uRes; vec2 gr=vec2(patV(k,uv+vec2(d.x,0.))-patV(k,uv-vec2(d.x,0.)), patV(k,uv+vec2(0.,d.y))-patV(k,uv-vec2(0.,d.y)));
+      n=normalize(n+vec3(gr.x,-gr.y,0.)*am*1.5);
+    }
   }
   float zT=clamp(uDepth,0.,1.), thT=uDrawn.y*.85*(.45+.55*zT)*mix(.74,1.14,eAc)*mix(.88,1.06,sAl);
   float blT=0., blrT=0., glTint=0., glWhite=0.;
@@ -828,7 +837,7 @@ function setUp(gl: WebGL2RenderingContext): Gl {
     U[`surface:${n}`] = gl.getUniformLocation(surface, n);
   U['fMerge'] = gl.getUniformLocation(field, 'uMerge');
   U['pMerge'] = gl.getUniformLocation(piece, 'uMerge');
-  for (const n of 'uF0 uF1 uF2 uF3 uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uHorizon uLight uEdgeInk uLightA uDrawn uMat uBox uPN uPat uPatK uLine uN uL uLs uShadow uHard uMesh uSurface uKey uTint'.split(
+  for (const n of 'uF0 uF1 uF2 uF3 uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uHorizon uLight uEdgeInk uLightA uDrawn uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uMesh uSurface uKey uTint'.split(
     ' ',
   ))
     U[n] = gl.getUniformLocation(ink, n);
@@ -1228,22 +1237,25 @@ function drawGl(
     gl.uniform3f(U['uLight'] ?? null, light[0], light[1], light[2]);
     gl.uniform1f(U['uLightA'] ?? null, p.lightA);
     gl.uniform4f(U['uDrawn'] ?? null, f.drawn.opacity, f.drawn.translucency, f.drawn.glow, f.coloured ? 1 : 0);
-    gl.uniform3f(U['uMat'] ?? null, f.drawn.sheen, f.drawn.relief, f.number);
-    const terms = f.drawn.pattern.slice(0, 3);
+    gl.uniform3f(U['uMat'] ?? null, f.drawn.sheen, 0, f.number);
+    const terms = termsOf(f.drawn).slice(0, 4);
     const rb = boxOf(f, 0) ?? [0, 0, 1, 1];
     gl.uniform4f(U['uBox'] ?? null, rb[0], rb[1], rb[2] - rb[0], rb[3] - rb[1]);
     gl.uniform1i(U['uPN'] ?? null, terms.length);
     const SRC = { noise: 0, along: 1, edge: 2, rest: 3 };
+    const pack = (row: (t: (typeof terms)[number]) => number[]): number[] =>
+      [...terms.flatMap(row), ...new Array(16).fill(0)].slice(0, 16);
     gl.uniform4fv(
-      U['uPat[0]'] ?? U['uPat'] ?? null,
-      [...terms.flatMap((t) => [SRC[t.source], t.at, t.width, t.amount]), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0].slice(
-        0,
-        12,
-      ),
+      U['uPatA[0]'] ?? U['uPatA'] ?? null,
+      pack((t) => [SRC[t.source], t.curve === 'band' ? 0 : 1, t.at, t.width]),
     );
-    gl.uniform3fv(
-      U['uPatK[0]'] ?? U['uPatK'] ?? null,
-      [...terms.flatMap((t) => [t.curve === 'band' ? 0 : 1, t.repeat ?? 0, 0]), 0, 0, 0, 0, 0, 0, 0, 0, 0].slice(0, 9),
+    gl.uniform4fv(
+      U['uPatB[0]'] ?? U['uPatB'] ?? null,
+      pack((t) => [t.period ?? 0, t.axis === 'colour' ? 0 : 1, t.amount, t.toward ? 1 : 0]),
+    );
+    gl.uniform4fv(
+      U['uPatC[0]'] ?? U['uPatC'] ?? null,
+      pack((t) => [(t.toward?.[0] ?? 0) / 255, (t.toward?.[1] ?? 0) / 255, (t.toward?.[2] ?? 0) / 255, 0]),
     );
     gl.uniform2f(U['uLine'] ?? null, f.drawn.outline, f.coloured ? 1 : 0);
     gl.uniform1f(U['uHard'] ?? null, 1 - f.drawn.merge);

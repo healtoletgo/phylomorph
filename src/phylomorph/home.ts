@@ -85,5 +85,5 @@ swatch('m-outline', (_f, b) => ({ outline: b }));
 swatch('m-sheen', (_f, b) => ({ sheen: b }));
 swatch('m-relief', (_f, b) => ({ relief: b }));
 swatch('m-pattern', (_f, b) => ({
-  pattern: [{ source: 'rest', curve: 'band', at: 0.5, width: 0.16, repeat: 5, amount: 0.8 * b }],
+  pattern: [{ source: 'rest', curve: 'band', at: 0.1, width: 0.032, period: 0.2, axis: 'colour', amount: 0.8 * b }],
 }));

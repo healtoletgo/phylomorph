@@ -28,11 +28,14 @@ export {
   INK_TRANSLUCENCY,
   type Material,
   type Palette,
-  type PatternTerm,
+  type Pattern,
   palettes,
   type Rgb,
+  reliefTerm,
   styles,
   surfaceOf,
+  type Term,
+  termsOf,
 } from './material.ts';
 export { type Breath, bell, breath, cycle, type Mover, span } from './movers.ts';
 export { FLOOR_PX, fitName, textSetting } from './name.ts';
