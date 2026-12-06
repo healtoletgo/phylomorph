@@ -1085,7 +1085,9 @@ void main(){
   // the matter's colour as it comes through its own thickness: blazing and pale where thin (past the matte peak), deeper and more
   // saturated the thicker it is (the light is absorbed in it, colour by colour)
   vec3 Tk=uTint.w>.5 ? uTint.rgb : tint(col);
-  vec3 Tth=exp(log(clamp(Tk,.02,1.))*${THICK_X.toFixed(1)}*(.2+clamp(t,0.,1.))); // Beer-Lambert: the tint's own absorption through the thickness
+  float tisT=smoothstep(${INK_TRANSLUCENCY.toFixed(2)},1.,uDrawn.y)*clamp(texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel)).z/max(F,1e-4),0.,1.)*(1.-meshed); // a folded cross-section (a leaf, a petal) is a thin sheet: its thickness a small share of the field's; veins thicker
+  float tB=clamp(t,0.,1.)*(1.-.9*tisT)+(.3+.5*vein)*tisT;
+  vec3 Tth=min(vec3(1.),1.6*exp(log(clamp(Tk,.02,1.))*${THICK_X.toFixed(1)}*(.2+tB))); // Beer-Lambert: the tint's own absorption through the thickness
   // tissue (a hard-edged material: a leaf, a blade, a petal), lit as the vegetation study lit it: where on its stroke this
   // is (along it, and the share of the way out to its edge), the light behind it as tissue feels it, and the glow of
   // that light through it
@@ -1115,7 +1117,7 @@ void main(){
     // whole body too (a leaf, a petal), less where it is thick, and the body no longer darkens against the light
     lit+=${FACING.toFixed(2)}*a*max(0.,(dot(n,Lv)+.5*uDrawn.y)/(1.+.5*uDrawn.y)); // wrap diffuse: translucent matter takes light past its terminator
     if(uMat.x>0.) spec+=a*pow(max(dot(n,normalize(Lv+vec3(0.,0.,1.))),0.), mix(8.,90.,uMat.x));
-    float th=a*uDrawn.y*trans(Lv,n)*(1.+${(BACK_THROUGH - 1).toFixed(2)}*back); through+=th; thr+=th*uLight*Tth;
+    float th=a*uDrawn.y*trans(Lv,n*(1.-tisT))*(1.+${(BACK_THROUGH - 1).toFixed(2)}*back); through+=th; thr+=th*uLight*Tth;
   }
   float rch=(aoOn && g3.w>0.) ? 1.-clamp(sAl,0.,1.) : 1.; // a mesh's own enclosure, worked out from its shape
   keep=uAmb*rch*(aoOn ? (1.-.5*ao)*(1.-.14*(1.-clamp(n.z,0.,1.))) : 1.)+lit; // the thing's look: its colour x (ambient + the light that reaches it)
@@ -1127,7 +1129,7 @@ void main(){
     // how directly the light is behind it, most where it is thin
     float bz0=pow(max(-uKey.z,0.),3.);
     float lamR=lam; lam=(lam+.5*uDrawn.y)/(1.+.5*uDrawn.y);
-    { float kth=key*uDrawn.y*trans(uKey.xyz,vec3(n.x,-n.y,n.z))*(1.-.6*clamp(.42*ksh+.12*sh,0.,.8));
+    { float kth=key*uDrawn.y*trans(uKey.xyz,vec3(n.x,-n.y,n.z)*(1.-tisT))*(1.-.6*clamp(.42*ksh+.12*sh,0.,.8));
       kthT=kth; through=clamp(through+kth,0.,1.); thr+=kth*uLight*Tth; }
     // the key adds its light on what faces it; what it cannot reach keeps the ambient; shadows are light that does not arrive
     vec3 cm=col*${EXPOSURE.toFixed(2)}*(uAmb*rch+(1.-uAmb)*smoothstep(-.1,.9,(.5*lam+.5))*(1.-clamp(.42*ksh+.12*sh,0.,.8)))*(1.-.3*ao);
