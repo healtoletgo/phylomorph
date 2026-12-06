@@ -6,6 +6,7 @@
 import { released, sampleMesh } from '../ink/divide.ts';
 import {
   breath,
+  coloursOf,
   type Drop,
   divide,
   drop,
@@ -344,7 +345,7 @@ s.add({
 // ------------------------------------------------------------------ the person: three inks along one pose
 const layerStyle = (layer: Layer): Material => {
   const colour: Record<Layer, Material> = {
-    skin: {},
+    skin: { colour: coloursOf(palettes[settings.palette], settings.night).ink },
     clothes: { colour: hex('#b9773a') },
     bones: { colour: hex('#e8dcc0') },
   };

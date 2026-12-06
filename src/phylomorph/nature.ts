@@ -61,7 +61,7 @@ export function land(top: (x: number) => number, w: number, h: number): Drop[] {
         fromRadius(() => r),
       ),
     );
-    below += half * 1.1;
+    below += half * 0.45; // rows overlap, so the hill is one mound, not a stack of ridges
     r *= 2;
   }
   return out;

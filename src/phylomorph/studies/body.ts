@@ -242,8 +242,9 @@ async function open(): Promise<void> {
       if (layer === 'clothes') return { colour: pal.lost, ...drawn };
       if (layer === 'bones' && mode === 'ink' && (style('skin') === 'transparent' || style('skin') === 'outline'))
         return { opacity: 0.12, outline: 0.5 };
-      if (mode === 'transparent' && layer === 'skin') return { ...drawn, opacity: 0.18, outline: 0.65 };
-      return { ...drawn };
+      if (mode === 'transparent' && layer === 'skin')
+        return { colour: pal.ink, ...drawn, opacity: 0.18, outline: 0.65 };
+      return { colour: pal.ink, ...drawn };
     };
     // Each surface uses its own material. Opaque skin hides fabric behind it, even across crossed limbs.
     const surfaces = new Map<Layer, { sk: Skeleton; fill: number; mesh: Mesh }>();
