@@ -1383,6 +1383,7 @@ var Ink = (() => {
   var FL = 16;
   var HARD_IN = 3;
   var HARD_OUT = 2.5;
+  var RIDGE = 0.8;
   var HARD = `float hard(float d, float hw){ return d<hw ? 1.+${HARD_IN.toFixed(1)}*(1.-d/max(hw,1e-3)) : max(0., 1.-(d-hw)/${HARD_OUT.toFixed(1)}); }`;
   var VS_FIELD = `#version 300 es
 layout(location=0) in vec2 aCorner; layout(location=1) in vec4 aDrop; layout(location=2) in vec4 aCol; layout(location=3) in vec4 aMore; layout(location=4) in float aSec;
@@ -1402,10 +1403,10 @@ ${HARD}
 void main(){
   vec2 d=vP-vDrop.xy; float v=max(0., min(${PEAK.toFixed(1)}, vDrop.z/(dot(d,d)+${SOFT2.toFixed(3)}))-${(1 / (CUT * CUT)).toFixed(6)});
   v=mix(hard(length(d), vHw), v, uMerge);
-  if(v<=0.) discard;
+  if(v<=0. || (vSec>1.5 && uMerge<1.)) discard; // a raised stroke is drawn by its pieces
   o0=vec4(v, v*vCol.rgb); o1=vec4(v*vCol.a, v*vWarm, v*vAns.x, v*vAns.y);
   // where on its stroke: along it (a lone drop: its start), and the share of the way out to its edge
-  o2=v*vec4(0., vHw>0. ? min(1.,length(d)/vHw) : 0., 1., vDrop.w); o3=vec4(0., 0., v*vSec, 0.);
+  o2=v*vec4(0., vHw>0. ? min(1.,length(d)/vHw) : 0., 1., vDrop.w); o3=vec4(0., 0., vSec>1.5 ? 0. : v*vSec, 0.);
 }`;
   var PL = 36;
   var VS_PIECE = `#version 300 es
@@ -1432,7 +1433,7 @@ void main(){
   // field.ts's pieceAt, the same sums
   vec2 a=vAB.xy, d=vAB.zw-a; float L=length(d); vec2 u=d/L, q=vP-a;
   float t=dot(q,u), c=dot(q,vec2(-u.y,u.x)), rho2=c*c+${SOFT2.toFixed(3)}, r=sqrt(rho2), s=clamp(t/L,0.,1.);
-  float v=0.;
+  float v=0., hw0=mix(vWa.w, abs(vWb.w), s);
   if(uMerge>0.){
     float qf=mix(vM.x,vM.y,s)/mix(vM.z,vM.w,s), X2=${(CUT * CUT).toFixed(1)}*qf-rho2;
     float X=sqrt(max(X2,0.)), lo=max(-t,-X), hi=min(L-t,X);
@@ -1451,11 +1452,17 @@ void main(){
     v=mix(h, v, uMerge);
   }
   if(v<=0.) discard;
+  // a raised stroke only colours and tilts what it lies on: it adds no height to the field, so its share is a flat 1 across its width
+  if(mix(vSec.x, vSec.y, s)>1.5){ v=1.-smoothstep(hw0-.5, hw0+.8, abs(c)); if(v<=0.) discard; }
   vec4 col=mix(vCa,vCb,s); vec3 w=mix(vWa.xyz,vWb.xyz,s);
   o0=vec4(v, v*col.rgb); o1=vec4(v*col.a, v*w.x, v*w.y, v*w.z);
   // where on its stroke: along it, and the share of the way from its path out to its edge
   float hwE=mix(vWa.w, abs(vWb.w), s), cE=(vWb.w<0. && t>L) ? length(q-u*L) : abs(c);
-  o2=v*vec4(mix(vAl.x, vAl.y, s), hwE>0. ? min(1.,cE/hwE) : 0., 1., mix(vAl.z, vAl.w, s)); o3=vec4(0., 0., v*mix(vSec.x, vSec.y, s), 0.);
+  o2=v*vec4(mix(vAl.x, vAl.y, s), hwE>0. ? min(1.,cE/hwE) : 0., 1., mix(vAl.z, vAl.w, s)); float sc=mix(vSec.x, vSec.y, s);
+  // a raised stroke (a vein) writes no cross-section of its own: it tilts the surface of what it lies on, outward from its path,
+  // by how far out across its width a point lies (a round ridge), and the tilt falls away over the hard edge's outer range
+  vec2 tilt=vec2(0.); if(sc>1.5){ float x=clamp(abs(c)/max(hwE,1e-3),0.,1.); tilt=sign(c)*vec2(-u.y,u.x)*${RIDGE.toFixed(2)}*min(1.,v)*x*(1.-smoothstep(1.,1.6,abs(c)/max(hwE,1e-3))); sc=0.; }
+  o3=vec4(tilt, v*sc, 0.);
 }`;
   var MESH_F = 2;
   var VS_MESH = `#version 300 es
@@ -1649,6 +1656,8 @@ void main(){
     lh=mix(mix(lh, lhf, clamp(sec,0.,1.)), -.8*lh, clamp(-sec,0.,1.));
     vec3 nh=vec3(lh, sqrt(max(0.,1.-dot(lh,lh))));
     n=mix(n, nh, uHard); }
+  // a raised stroke's tilt (a vein): added to the surface it lies on, in the same frame as the lean above
+  { vec4 gr=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel)); n=normalize(vec3(n.xy+gr.xy*(1.-smoothstep(.35,1.6,gr.w)), n.z)); }
   // a surface that knows its normal (a mesh) gives it here (x right, y up); the field's own slope is for drops and strokes
   vec4 g3=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel));
   float meshed=smoothstep(.35,1.6,g3.w);
@@ -3148,7 +3157,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
             mass: d.mass,
             rgb: d.back && mat.backFace?.colour ? dropColour(mat.backFace.colour, pal2, cw, cg) : d.colour ? dropColour(d.colour, pal2, cw, cg) : rgb,
             back: d.back ?? false,
-            section: d.section === "folded" ? 1 : d.section === "grooved" ? -1 : 0,
+            section: d.section === "folded" ? 1 : d.section === "grooved" ? -1 : d.section === "raised" ? 2 : 0,
             weight: d.weight,
             warmth: d.warmth,
             grey: d.grey,

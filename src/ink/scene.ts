@@ -360,7 +360,7 @@ export function scene(
                 ? dropColour(d.colour as [number, number, number], pal, cw, cg)
                 : rgb,
           back: d.back ?? false,
-          section: d.section === 'folded' ? 1 : d.section === 'grooved' ? -1 : 0,
+          section: d.section === 'folded' ? 1 : d.section === 'grooved' ? -1 : d.section === 'raised' ? 2 : 0,
           weight: d.weight,
           warmth: d.warmth,
           grey: d.grey,

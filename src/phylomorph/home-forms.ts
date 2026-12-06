@@ -42,25 +42,38 @@ function once(make: Make): Make {
   };
 }
 
-/** each part of the plant study's leaf is a thing of its own material: tissue, midrib, veins */
+/** each part of the plant study's leaf is a thing of its own material, except its veins: they lie on their tissue as raised
+ *  strokes of that thing (one surface, ridged), in the paler colour their own look gives them */
 function layers(s: Scene, parts: Make, look: Look, slots = 16, shape?: Shaper, turn?: (f: Frame) => number): void {
   const get = once(parts);
+  const veined = (pt: Part): boolean => pt.kind === 'midrib' || pt.kind === 'vein';
   for (let i = 0; i < slots; i++)
     s.add({
       depth: 0,
       material: (f) => {
         const pt = get(f)[i];
-        return (pt ? look(pt, f) : null) ?? bare;
+        return (pt && !veined(pt) ? look(pt, f) : null) ?? bare;
       },
       drops: (f) => {
-        const pt = get(f)[i];
-        if (!pt || !look(pt, f)) return [];
-        const d = stroke(
+        const all = get(f);
+        const pt = all[i];
+        if (!pt || veined(pt) || !look(pt, f)) return [];
+        const drops = stroke(
           pt.path,
           { left: pt.right, right: pt.left },
           { ...(turn ? { orientation: () => turn(f) } : {}), ...(pt.section ? { crossSection: pt.section } : {}) },
         );
-        return shape ? shape(d, pt, f, get(f)) : d;
+        for (let j = i + 1; j < all.length && veined(all[j] as Part); j++) {
+          const v = all[j] as Part;
+          const m = look(v, f);
+          if (!m?.colour) continue;
+          const c = mixC(pt.colour, m.colour as Rgb, m.opacity ?? 1);
+          for (const d of stroke(v.path, { left: v.right, right: v.left }, { crossSection: 'raised' })) {
+            d.colour = c;
+            drops.push(d);
+          }
+        }
+        return shape ? shape(drops, pt, f, all) : drops;
       },
     });
 }
