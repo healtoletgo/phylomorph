@@ -468,19 +468,16 @@ void main(){
 const FS_LIGHT = `#version 300 es
 precision highp float;
 in vec2 vP; flat in vec4 vDrop; flat in vec4 vCol; flat in float vWarm;
-uniform vec2 uRes; uniform vec3 uGround; uniform float uPass;
+uniform vec2 uRes;
 out vec4 o;
 ${FALL}
-${ADD}
 void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed(1)}));
   // light has no edge, and the scene's border must not give it one: what a light shows fades out before the border
   vec2 q=(vP-.5*uRes)/(.5*uRes); a*=1.-smoothstep(.55,1.,length(q));
   if(a<=.002) discard;
-  // vCol.a: 1 added (Night), 0 laid over (Day). Added light is drawn twice: first the ground it needs where the canvas
-  // is clear (blended by what is not yet covered), then the light itself, added to whatever is there, ink or ground
-  if(vCol.a<.5) o=vec4(vCol.rgb*a, a);
-  else if(uPass<.5){ float al=added(vCol.rgb, a, uGround).a; o=vec4(uGround*al, al); }
-  else o=vec4(vCol.rgb*a, 0.); }`;
+  // vCol.a: 1 added (Night), 0 laid over (Day). Both are blended by the coverage already there (a light falls only on matter);
+  // added light raises alpha by its brightest channel so its colour never passes its alpha (premultiplied)
+  o=vCol.a<.5 ? vec4(vCol.rgb*a, a) : vec4(vCol.rgb*a, max(vCol.r, max(vCol.g, vCol.b))*a); }`;
 
 interface Gl {
   gl: WebGL2RenderingContext;
@@ -798,7 +795,6 @@ function setUp(gl: WebGL2RenderingContext): Gl {
   for (const n of ['uSource', 'uBox', 'uStep']) U[`contour:${n}`] = gl.getUniformLocation(contour, n);
   for (const n of ['uContour', 'uSurface', 'uPixels', 'uRetreat', 'uWidth', 'uColour'])
     U[`surface:${n}`] = gl.getUniformLocation(surface, n);
-  U['lPass'] = gl.getUniformLocation(light, 'uPass');
   U['fMerge'] = gl.getUniformLocation(field, 'uMerge');
   U['pMerge'] = gl.getUniformLocation(piece, 'uMerge');
   for (const n of 'uF0 uF1 uF2 uF3 uRes uTexel uSpan uDepth uFade uSoft uNight uHorizon uLight uEdgeInk uLightA uDrawn uLine uN uL uLs uShadow uHard uMesh uSurface uKey uTint'.split(
@@ -1033,15 +1029,10 @@ function drawGl(
           o,
         );
       });
-      if (l.sign > 0 && p.add) {
-        // added: the ground under the light where nothing covers it yet, then the light on top of everything there
-        gl.uniform1f(G.U['lPass'] ?? null, 0);
-        // (alpha adds in full, so the light that follows always has room: its colour never passes its alpha)
-        gl.blendFuncSeparate(gl.ONE_MINUS_DST_ALPHA, gl.ONE, gl.ONE, gl.ONE);
-        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 1);
-        gl.uniform1f(G.U['lPass'] ?? null, 1);
-        gl.blendFunc(gl.ONE, gl.ONE);
-      } else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      // a light falls only on matter: where the canvas is still clear (no ink there) it lights nothing, so there is no patch or
+      // haze of light on empty ground; where ink is, it adds (Night) or lies over (Day) as before
+      const over = p.add && l.sign > 0 ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA;
+      gl.blendFuncSeparate(gl.DST_ALPHA, over, gl.DST_ALPHA, over);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 1);
       continue;
     }
