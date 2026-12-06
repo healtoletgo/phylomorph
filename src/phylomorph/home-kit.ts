@@ -38,7 +38,7 @@ export function light(
   at: (f: Frame) => [number, number],
   radius: number,
   strength: number,
-  depth: number,
+  depth: number | ((f: Frame) => number),
 ): void {
   s.add({
     at: (f) => ({ box: [at(f)[0], at(f)[1]] }),
@@ -101,23 +101,25 @@ export function parting(f: Frame): { drops: Drop[]; apart: number } {
   return { drops: divide(whole, at(Math.max(0.05, u)), 1, f), apart: u };
 }
 
-/** a sun behind everything: a glowing source, and its light */
-export function sunBehind(s: Scene, at: (f: Frame) => [number, number], radius = 0.07, reach = 0.6): void {
+/** a sun and its light: its depth is the third number of where it is (default behind, -1); in front of the thing (above 0) it is
+ * drawn over it, larger the nearer the camera, and gone as it passes the camera; behind, the thing hides it */
+export function sunBehind(s: Scene, at: (f: Frame) => number[], radius = 0.07, reach = 0.6): void {
+  const z = (f: Frame): number => at(f)[2] ?? -1;
   s.add({
-    at: (f) => ({ box: at(f) }),
-    depth: -1,
-    material: { glow: 1, colour: hex('#fff3c8') },
-    drops: (f) => [drop(0, 0, (size(f) * radius) ** 2, {})],
+    at: (f) => ({ box: [at(f)[0] ?? 0.5, at(f)[1] ?? 0.5] }),
+    depth: z,
+    material: (f) => ({ glow: 1, colour: hex('#fff3c8'), opacity: 1 - Math.min(1, Math.max(0, (z(f) - 0.75) / 0.2)) }),
+    drops: (f) => [drop(0, 0, (size(f) * radius * (1 + 0.9 * Math.max(0, z(f)))) ** 2, {})],
   });
-  light(s, at, reach, 1, -1);
+  light(s, (f) => [at(f)[0] ?? 0.5, at(f)[1] ?? 0.5], reach, 1, z);
 }
-/** one smooth ellipse per breath, passing behind the thing along its upper edge and out in front of the light's way round */
+/** the light's orbit, once per breath, in depth: from behind the camera, out past the thing at the upper right, behind it,
+ * back past it at the lower left, and round again. A smooth closed curve: x, y, then depth (1 at the camera, -1 behind). */
 export const crossing =
   (from = 0.1, to = 0.9) =>
-  (f: Frame): [number, number] => {
-    const a = TAU * cycle(f) + Math.PI;
-    return [
-      f.still ? 0.5 : (from + to) / 2 + ((to - from) / 2) * Math.cos(a),
-      f.still ? 0.45 : 0.62 + 0.22 * Math.sin(a),
-    ];
+  (f: Frame): [number, number, number] => {
+    if (f.still) return [0.5, 0.45, -1];
+    const a = TAU * cycle(f);
+    const r = (to - from) / 2;
+    return [(from + to) / 2 + r * Math.sin(a), 0.5 - 0.3 * Math.sin(a) + 0.07 * Math.cos(a), Math.cos(a)];
   };
