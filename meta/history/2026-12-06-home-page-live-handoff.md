@@ -77,3 +77,12 @@ drawn live by the library, never mocked up, and moves. Source: `src/phylomorph/h
 - **Open:** glow halo widths (fold into step 3's distance to edge; an attempt is in the scratchpad as glow-attempt.patch,
   not durable); grooved strokes on the relief layer; a few tiny specks on the leaf; the mesh record slot shared with
   cross-section.
+
+## To do (ideas from Shawn)
+
+- **An age slider for the body** (Shawn, 2026-12-06): from adult down to a newborn, then on back to conception: the
+  infant, the foetus, the embryo, down to a single cell. A form mover (age), in the same family as a plant's growth
+  from seed and ink gathering from drops: one changing form, matter kept, no crossfades, the body's own ink reshaping
+  through each stage. Good for Phylomorph's plant, human and mercury animations alike (a person and a plant growing from
+  a single drop of ink, and returning to it). Needs a design (what drives the shape at each stage: scaled proportions,
+  a rig per stage, or a continuum of the mesh) and orin before it's built.
