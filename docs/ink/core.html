@@ -1219,6 +1219,7 @@ var Ink = (() => {
       const step = Math.max(STROKE_SPACING * r, fine, total / 4e3);
       const d = drop(p[0] + left[0] * k, p[1] + left[1] * k, r * r * (step / (STROKE_SPACING * r)), o);
       if (back2?.(s)) d.back = true;
+      if (o.crossSection && o.crossSection !== "round") d.section = o.crossSection;
       out.push(d);
       at += step;
     }
@@ -1545,7 +1546,7 @@ uniform vec4 uDrawn; uniform vec3 uMat; uniform vec4 uBox; uniform int uPN; unif
 uniform vec2 uLine; // opacity, translucency, glow, coloured (a contrast colour is never lit); outline, coloured
 uniform int uN; uniform vec4 uL[${LIGHTS}]; uniform vec2 uLs[${LIGHTS}];
 uniform vec4 uShadow;
-uniform float uHard, uMesh;
+uniform float uHard, uMesh, uFold;
 uniform vec3 uSurface; // depth bias and reach in CSS px, followed by the height used to scale the shade
 uniform vec4 uKey, uTint; // light direction and strength; transmitted colour and whether it is set
 out vec4 o;
@@ -1639,6 +1640,10 @@ void main(){
     // from the centre a point lies is 1-(F-1)/HARD_IN, and a round profile there leans that far, down the field's slope.
     float off=clamp(1.-(F-1.)/${HARD_IN.toFixed(1)}, 0., .96);
     vec2 lh=-gv/max(length(gv),1e-4)*off;
+    // a folded stroke (a leaf): a slight valley down the midrib, each half arching up and out, the margin turning down
+    float lf=-.2*cos(2.856*off)+.45*smoothstep(.8,.96,off);
+    vec2 lhf=-gv/max(length(gv),1e-4)*lf;
+    lh=mix(lh, lhf, uFold);
     vec3 nh=vec3(lh, sqrt(max(0.,1.-dot(lh,lh))));
     if(uMesh<.5) n=mix(n, nh, uHard); }
   float mound=(1.-uHard)*(uMesh>.5 ? 0. : 1.); // how much of this is a mound of ink: it takes light and shade more fully
@@ -2010,7 +2015,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       U[`surface:${n}`] = gl.getUniformLocation(surface, n);
     U["fMerge"] = gl.getUniformLocation(field, "uMerge");
     U["pMerge"] = gl.getUniformLocation(piece, "uMerge");
-    for (const n of "uF0 uF1 uF2 uF3 uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uHorizon uLight uEdgeInk uLightA uDrawn uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uMesh uSurface uKey uTint".split(
+    for (const n of "uF0 uF1 uF2 uF3 uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uHorizon uLight uEdgeInk uLightA uDrawn uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uMesh uFold uSurface uKey uTint".split(
       " "
     ))
       U[n] = gl.getUniformLocation(ink, n);
@@ -2400,6 +2405,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       );
       gl.uniform2f(U["uLine"] ?? null, f.drawn.outline, f.coloured ? 1 : 0);
       gl.uniform1f(U["uHard"] ?? null, 1 - f.drawn.merge);
+      gl.uniform1f(U["uFold"] ?? null, f.fold);
       gl.uniform1f(U["uMesh"] ?? null, fluid ? 2 : f.mesh ? 1 : 0);
       gl.uniform4fv(U["uKey"] ?? null, direction);
       if (strength > 0) {
@@ -3032,7 +3038,15 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
         const m2 = (th.xf.s * k) ** 2;
         th.page = th.local.map((d) => {
           const p = project(zm, inFrame(th.xf, [d.x, d.y]), th.depth);
-          return { x: p[0], y: p[1], mass: d.mass * m2, weight: d.weight, warmth: d.warmth, grey: d.grey };
+          return {
+            x: p[0],
+            y: p[1],
+            mass: d.mass * m2,
+            weight: d.weight,
+            warmth: d.warmth,
+            grey: d.grey,
+            ...d.section ? { section: d.section } : {}
+          };
         });
         const b = boxOf2(th.page);
         th.size = Math.max(b[2] - b[0], b[3] - b[1]);
@@ -3090,6 +3104,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
             depth: root.depth,
             lift: effectOf(root.now).lift,
             drawn: drawnOf(root.mat),
+            fold: 0,
             number: hash01(root.order),
             coloured: root.mat.colour !== void 0,
             ink: pal2.ink,
@@ -3105,6 +3120,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
         let cg = Number.NaN;
         let rgb = surface;
         for (const d of th.page) {
+          if (d.section === "folded" && fl.fold === 0 && fl.drops.length === 0) fl.fold = 1;
           if (d.warmth !== cw || d.grey !== cg) {
             cw = d.warmth;
             cg = d.grey;

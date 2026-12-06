@@ -61,6 +61,8 @@ export interface Field {
   /** how it is drawn: its material's axes (docs/ink/core.html, section 13), and whether it has a colour of its own */
   drawn: Drawn;
   coloured: boolean;
+  /** 1 if its strokes are folded across (a leaf), 0 if round */
+  fold: number;
   /** its number, 0..1: the one random number of the thing, for its relief */
   number: number;
   fade: number;
@@ -281,7 +283,7 @@ uniform vec4 uDrawn; uniform vec3 uMat; uniform vec4 uBox; uniform int uPN; unif
 uniform vec2 uLine; // opacity, translucency, glow, coloured (a contrast colour is never lit); outline, coloured
 uniform int uN; uniform vec4 uL[${LIGHTS}]; uniform vec2 uLs[${LIGHTS}];
 uniform vec4 uShadow;
-uniform float uHard, uMesh;
+uniform float uHard, uMesh, uFold;
 uniform vec3 uSurface; // depth bias and reach in CSS px, followed by the height used to scale the shade
 uniform vec4 uKey, uTint; // light direction and strength; transmitted colour and whether it is set
 out vec4 o;
@@ -375,6 +377,10 @@ void main(){
     // from the centre a point lies is 1-(F-1)/HARD_IN, and a round profile there leans that far, down the field's slope.
     float off=clamp(1.-(F-1.)/${HARD_IN.toFixed(1)}, 0., .96);
     vec2 lh=-gv/max(length(gv),1e-4)*off;
+    // a folded stroke (a leaf): a slight valley down the midrib, each half arching up and out, the margin turning down
+    float lf=-.2*cos(2.856*off)+.45*smoothstep(.8,.96,off);
+    vec2 lhf=-gv/max(length(gv),1e-4)*lf;
+    lh=mix(lh, lhf, uFold);
     vec3 nh=vec3(lh, sqrt(max(0.,1.-dot(lh,lh))));
     if(uMesh<.5) n=mix(n, nh, uHard); }
   float mound=(1.-uHard)*(uMesh>.5 ? 0. : 1.); // how much of this is a mound of ink: it takes light and shade more fully
@@ -841,7 +847,7 @@ function setUp(gl: WebGL2RenderingContext): Gl {
     U[`surface:${n}`] = gl.getUniformLocation(surface, n);
   U['fMerge'] = gl.getUniformLocation(field, 'uMerge');
   U['pMerge'] = gl.getUniformLocation(piece, 'uMerge');
-  for (const n of 'uF0 uF1 uF2 uF3 uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uHorizon uLight uEdgeInk uLightA uDrawn uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uMesh uSurface uKey uTint'.split(
+  for (const n of 'uF0 uF1 uF2 uF3 uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uHorizon uLight uEdgeInk uLightA uDrawn uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uMesh uFold uSurface uKey uTint'.split(
     ' ',
   ))
     U[n] = gl.getUniformLocation(ink, n);
@@ -1263,6 +1269,7 @@ function drawGl(
     );
     gl.uniform2f(U['uLine'] ?? null, f.drawn.outline, f.coloured ? 1 : 0);
     gl.uniform1f(U['uHard'] ?? null, 1 - f.drawn.merge);
+    gl.uniform1f(U['uFold'] ?? null, f.fold);
     gl.uniform1f(U['uMesh'] ?? null, fluid ? 2 : f.mesh ? 1 : 0);
     gl.uniform4fv(U['uKey'] ?? null, direction);
     if (strength > 0) {

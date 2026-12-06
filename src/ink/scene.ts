@@ -253,7 +253,15 @@ export function scene(
       const m2 = (th.xf.s * k) ** 2;
       th.page = th.local.map((d) => {
         const p = project(zm, inFrame(th.xf, [d.x, d.y]), th.depth);
-        return { x: p[0], y: p[1], mass: d.mass * m2, weight: d.weight, warmth: d.warmth, grey: d.grey };
+        return {
+          x: p[0],
+          y: p[1],
+          mass: d.mass * m2,
+          weight: d.weight,
+          warmth: d.warmth,
+          grey: d.grey,
+          ...(d.section ? { section: d.section } : {}),
+        };
       });
       const b = boxOf(th.page);
       th.size = Math.max(b[2] - b[0], b[3] - b[1]);
@@ -315,6 +323,7 @@ export function scene(
           depth: root.depth,
           lift: effectOf(root.now).lift,
           drawn: drawnOf(root.mat),
+          fold: 0,
           number: hash01(root.order),
           coloured: root.mat.colour !== undefined,
           ink: pal.ink,
@@ -331,6 +340,8 @@ export function scene(
       let cg = Number.NaN;
       let rgb = surface;
       for (const d of th.page) {
+        // a thing has one cross-section: its first stroke's, if its strokes disagree
+        if (d.section === 'folded' && fl.fold === 0 && fl.drops.length === 0) fl.fold = 1;
         if (d.warmth !== cw || d.grey !== cg) {
           cw = d.warmth;
           cg = d.grey;

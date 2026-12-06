@@ -55,7 +55,11 @@ function layers(s: Scene, parts: Make, look: Look, slots = 16, shape?: Shaper, t
       drops: (f) => {
         const pt = get(f)[i];
         if (!pt || !look(pt, f)) return [];
-        const d = stroke(pt.path, { left: pt.right, right: pt.left }, turn ? { orientation: () => turn(f) } : {});
+        const d = stroke(
+          pt.path,
+          { left: pt.right, right: pt.left },
+          { ...(turn ? { orientation: () => turn(f) } : {}), ...(pt.section ? { crossSection: pt.section } : {}) },
+        );
         return shape ? shape(d, pt, f, get(f)) : d;
       },
     });

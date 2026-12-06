@@ -19,7 +19,12 @@ export interface Drop {
   colour?: readonly [number, number, number];
   /** it shows its thing's back face (a stroke turned over) */
   back?: boolean;
+  /** how the stroke it came from rounds across it, when not the default (see StrokeOptions.crossSection) */
+  section?: CrossSection;
 }
+/** How a stroke's surface rounds across it: 'round', a long mound (the default: a brush stroke); 'folded', a leaf's upper
+ * surface: a slight valley along the midrib, each half arching gently up and out, the margin turning down at the edge. */
+export type CrossSection = 'round' | 'folded';
 export interface DropOptions {
   weight?: number;
   warmth?: number;
@@ -28,6 +33,7 @@ export interface DropOptions {
 /** A stroke's options: how its path turns (radians, 0 facing, a half turn showing its back) as s goes 0..1 along it. */
 export interface StrokeOptions extends DropOptions {
   orientation?: (s: number) => number;
+  crossSection?: CrossSection;
 }
 /** A stroke is never narrower than this fraction of its width, so it is never edge-on (the plant study's 0.12). */
 export const EDGE_ON = 0.12;
@@ -169,7 +175,7 @@ function lay(
   path: readonly Point[],
   radius: Profile,
   shift: Profile,
-  o: DropOptions,
+  o: StrokeOptions,
   back?: (s: number) => boolean,
 ): Drop[] {
   const total = lengthOf(path);
@@ -206,6 +212,7 @@ function lay(
     const step = Math.max(STROKE_SPACING * r, fine, total / 4000);
     const d = drop(p[0] + left[0] * k, p[1] + left[1] * k, r * r * (step / (STROKE_SPACING * r)), o);
     if (back?.(s)) d.back = true;
+    if (o.crossSection && o.crossSection !== 'round') d.section = o.crossSection;
     out.push(d);
     at += step;
   }

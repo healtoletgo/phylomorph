@@ -161,6 +161,8 @@ export interface Part {
   through: number;
   /** depth, 0 far .. 1 near */
   z: number;
+  /** how its surface rounds across it, when not round: a leaf's tissue is folded */
+  section?: 'folded';
 }
 const pts = (P: readonly Pt[]): Point[] => P.map((p) => [p.x, p.y]);
 
@@ -178,6 +180,7 @@ function tissue(
     veins?: 'net' | 'parallel';
     nv?: number;
     veinW?: number;
+    folded?: boolean;
   },
 ): void {
   out.push({
@@ -189,6 +192,7 @@ function tissue(
     T: o.T,
     through: o.through,
     z: o.z,
+    ...(o.folded ? { section: 'folded' as const } : {}),
   });
   if (!o.veins) return;
   // the study's veins(): a midrib that tapers from base to tip, side veins thinner and fading before the margin
@@ -313,6 +317,7 @@ export function leaf(x0: number, y0: number, a: number, o: LeafOptions): Part[] 
     col,
     T: TR['leaf'] as never,
     through: 0.84,
+    folded: true,
     veins: 'net',
     nv: Math.max(3, (sh.nv ?? 0) + nvD),
     z,
