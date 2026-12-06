@@ -243,7 +243,14 @@ BANDS.forEach((b, i) => {
     (f) => f.h * 0.008,
     800,
     (f) => land(ridge(NUMBER, i, f.w, f.h * b.base, f.h * b.rise), f.w, f.h),
-    { depth: b.depth, material: () => ({ colour: rgbOf(skyHere().hills[i] ?? hex(b.colour)), lit: 0 }) },
+    {
+      depth: b.depth,
+      material: () => ({
+        colour: rgbOf(skyHere().hills[i] ?? hex(b.colour)),
+        lit: 0,
+        outline: settings.night ? 0.5 : 0,
+      }),
+    },
   );
 });
 // mist at the foot of each far band, as the foreground study lays it: a row of large faint drops in the haze's colour,
@@ -297,7 +304,10 @@ form(
   (f) => f.h * 0.008,
   800,
   (f) => land((x) => bankTop(f, x), f.w, f.h),
-  { depth: -0.25, material: () => ({ colour: rgbOf(skyHere().hills[2], 0.72), lit: 0 }) },
+  {
+    depth: -0.25,
+    material: () => ({ colour: rgbOf(skyHere().hills[2], 0.72), lit: 0, outline: settings.night ? 0.5 : 0 }),
+  },
 );
 
 // ------------------------------------------------------------------ the sun: a drop of gold ink that gives light
@@ -313,7 +323,7 @@ form(
     const [x, y] = sunAt(f);
     return [drop(x, y, sunRadius(f) ** 2)];
   },
-  { depth: -6, material: () => ({ colour: rgbOf(skyHere().sun), glow: settings.night ? 1 : 0 }) },
+  { depth: -6, material: () => ({ colour: rgbOf(skyHere().sun), glow: settings.night ? 1 : 0, lit: 1 }) },
 );
 // its light: behind the hills when it is in the sky, behind you (in front of everything, above) when it is not
 s.add({
@@ -336,9 +346,9 @@ s.add({
 // ------------------------------------------------------------------ the person: three inks along one pose
 const layerStyle = (layer: Layer): Material => {
   const colour: Record<Layer, Material> = {
-    skin: {},
-    clothes: { colour: hex('#b9773a') },
-    bones: { colour: hex('#e8dcc0') },
+    skin: { lit: 1 },
+    clothes: { colour: hex('#b9773a'), lit: 1 },
+    bones: { colour: hex('#e8dcc0'), lit: 1 },
   };
   const style = settings[layer];
   const by: Record<Style, Material> = {
@@ -665,7 +675,7 @@ CLUMPS.forEach((c, i) => {
         ? grass(NUMBER, String(i), root, size, c.n ?? 12, wind)
         : plume(NUMBER, String(i), root, size, wind);
     },
-    { depth: c.depth, material: { colour: hex(c.colour), translucency: c.kind === 'plume' ? 1 : 0.6 } },
+    { depth: c.depth, material: { colour: hex(c.colour), translucency: c.kind === 'plume' ? 1 : 0.6, lit: 1 } },
   );
 });
 

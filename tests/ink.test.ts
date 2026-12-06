@@ -18,17 +18,7 @@ import {
 } from '../src/ink/drops.ts';
 import { CUT, coverage, fieldAt, HI, LO, shareAt, strips, thickness } from '../src/ink/field.ts';
 import { onInk, onTriangles, pick } from '../src/ink/hit.ts';
-import {
-  ambientShadow,
-  falloff,
-  inkLit,
-  lightness,
-  normalOf,
-  outline,
-  shadowShift,
-  tint,
-  toward,
-} from '../src/ink/light.ts';
+import { ambientShadow, falloff, inkLit, lightness, normalOf, shadowShift, tint, toward } from '../src/ink/light.ts';
 import {
   coloursOf,
   drawnOf,
@@ -492,24 +482,6 @@ test('colour: an uncoloured thing flips with the ground; a coloured thing keeps 
   assert.deepEqual(ink(skin, false), ink(skin, true), 'a coloured thing is its colour by day and by night');
 });
 
-test('the outline: none for ink in contrast, most where a colour matches the ground, continuous', () => {
-  const by = (c: string): [number, number, number] =>
-    [0, 1, 2].map((k) => Number.parseInt(c.slice(1 + 2 * k, 3 + 2 * k), 16) / 255) as [number, number, number];
-  const night = by('#1d241b');
-  const day = by('#fbf9f4');
-  assert.equal(outline(by('#f3eee4'), night, 0), 0, 'uncoloured ink at night: no change');
-  assert.equal(outline(by('#2b3527'), day, 0), 0, 'uncoloured ink by day: no change');
-  assert.ok(outline(by('#2a1e16'), night, 0) > 0.4, 'deep skin at night: it is outlined');
-  assert.ok(outline(by('#f3e6ea'), day, 0) > 0.4, 'a pale petal by day: it is outlined');
-  assert.equal(outline(by('#2a1e16'), night, 0.5), 0, 'only at the edge, not the fill');
-  let last = outline([0, 0, 0], night, 0);
-  for (let v = 0.01; v <= 1; v += 0.01) {
-    const s = outline([v, v, v], night, 0);
-    assert.ok(Math.abs(s - last) < 0.05, 'continuous in the colour');
-    last = s;
-  }
-});
-
 test("a glow keeps its thing's hue: the tint is lighter, the same hue", () => {
   const umber: [number, number, number] = [0.35, 0.23, 0.16];
   const t = tint(umber);
@@ -527,7 +499,7 @@ test('the ambient shadow of a lift: none at rest, stronger, farther and softer a
 });
 
 test('how a thing is drawn: the empty material is the Ink style, and each style says only its own axes', () => {
-  assert.deepEqual(drawnOf({}), { opacity: 1, outline: 0, translucency: 0.35, glow: 0, lit: 1, merge: 1, tint: null });
+  assert.deepEqual(drawnOf({}), { opacity: 1, outline: 0, translucency: 0.35, glow: 0, lit: 0, merge: 1, tint: null });
   assert.deepEqual(drawnOf(styles.ink), drawnOf({}));
   assert.equal(drawnOf(styles.silhouette).lit, 0);
   assert.deepEqual(drawnOf(styles.outline), { ...drawnOf({}), opacity: 0, outline: 1 });

@@ -36,14 +36,14 @@ export interface Material {
   colour?: Rgb;
   /** how much of what is behind its fill it hides: 1 opaque, below 1 transparent (default 1) */
   opacity?: number;
-  /** how much its outline is drawn, in ink, beyond what the colour rule draws (default 0) */
+  /** how much its outline is drawn, in ink, (default 0: never automatic) */
   outline?: number;
   /** how much light passes through it, filtered by its tint: up to ink's own (the default) only its thin parts, past it
    * its whole body, as a leaf or a petal (1) */
   translucency?: number;
   /** how much light it gives, in its own hue, or the palette's light if uncoloured (default 0) */
   glow?: number;
-  /** how much light models its form: the side toward a light and the dark edge (default 1; 0 is a silhouette) */
+  /** how much light models its form: the side toward a light and the dark edge (default 0: flat colour; 1 models it) */
   lit?: number;
   /**
    * how much it runs together, as ink does (default 1): at 1 its drops join like mercury and its edge is the field's; at 0
@@ -131,7 +131,7 @@ export const drawnOf = (m: Material): Drawn => ({
   outline: m.outline ?? 0,
   translucency: m.translucency ?? INK_TRANSLUCENCY,
   glow: m.glow ?? 0,
-  lit: m.lit ?? 1,
+  lit: m.lit ?? 0,
   merge: m.merge ?? 1,
   tint: m.tint ?? null,
 });

@@ -293,7 +293,7 @@ const sunlight = demo(
     });
     s.add({
       depth: 0.7,
-      material: { colour: straw, translucency: 1, opacity: 0.85 },
+      material: { colour: straw, translucency: 1, opacity: 0.85, lit: 1 },
       drops: (f) => [
         ...plume(4127, 'hero:1', [f.w * 0.88, f.h * 1.02], size(f) * 0.62, noWind),
         ...plume(4127, 'hero:2', [f.w * 0.9, f.h * 1.02], size(f) * 0.55, noWind),
@@ -424,13 +424,13 @@ demo(
       branch(plantNumber, 'wind', point(f, 0, 0.16), 0.15, Math.min(f.w * 0.54, size(f) * 1.16), (lag) =>
         air(f, 0, lag + 0.45),
       );
-    s.add({ material: { colour: wood }, drops: (f) => b(f).wood });
-    s.add({ depth: 0.1, material: { colour: young, translucency: 0.85 }, drops: (f) => b(f).leaves });
+    s.add({ material: { colour: wood, lit: 1 }, drops: (f) => b(f).wood });
+    s.add({ depth: 0.1, material: { colour: young, translucency: 0.85, lit: 1 }, drops: (f) => b(f).leaves });
     for (let i = 0; i < 3; i++) {
       const x = 0.13 + 0.21 * i;
       s.add({
         depth: i * 0.1,
-        material: { colour: green, translucency: 0.7 },
+        material: { colour: green, translucency: 0.7, lit: 1 },
         drops: (f) =>
           grass(plantNumber, String(i), point(f, x, 0.97), size(f) * (0.44 - i * 0.05), 11, (lag) =>
             air(f, f.w * x, lag),
@@ -439,7 +439,7 @@ demo(
     }
     s.add({
       depth: 0.4,
-      material: { colour: straw, translucency: 1 },
+      material: { colour: straw, translucency: 1, lit: 1 },
       drops: (f) =>
         plume(plantNumber, 'wind', point(f, 0.87, 0.95), size(f) * 0.78, (lag) => air(f, f.w * 0.87, lag + 0.25)),
     });
@@ -447,13 +447,17 @@ demo(
       flower(plantNumber, point(f, 0.66, 0.9), size(f) * 0.65, (lag) => air(f, f.w * 0.66, lag), 0.7);
     s.add({
       depth: 0.41,
-      material: { colour: green, translucency: 0.8 },
+      material: { colour: green, translucency: 0.8, lit: 1 },
       drops: (f) => {
         const p = bloomForm(f);
         return [...p.stem, ...p.leaves];
       },
     });
-    s.add({ depth: 0.42, material: { colour: hex('#de9b56'), translucency: 1 }, drops: (f) => bloomForm(f).petals });
+    s.add({
+      depth: 0.42,
+      material: { colour: hex('#de9b56'), translucency: 1, lit: 1 },
+      drops: (f) => bloomForm(f).petals,
+    });
   },
   { clock: () => performance.now() - start },
 );
@@ -496,7 +500,7 @@ const flowers = demo('choices', (s) => {
     return point(f, 0.5 + (i - 1) * 0.22 + offset, i === 1 ? 0.28 : 0.47);
   }
   s.add({
-    material: { colour: green },
+    material: { colour: green, lit: 1 },
     drops: (f) => {
       const root = point(f, 0.5, 0.97);
       const base = point(f, 0.5, 0.61);
@@ -517,7 +521,7 @@ const flowers = demo('choices', (s) => {
   labels.forEach((id, i) => {
     const t = s.add({
       depth: 1,
-      material: { colour: hex(['#657347', '#7a6036', '#805448'][i] ?? '#657347'), translucency: 0.68 },
+      material: { colour: hex(['#657347', '#7a6036', '#805448'][i] ?? '#657347'), translucency: 0.68, lit: 1 },
       drops: (f) => {
         const p = tip(f, i);
         const u = size(f) * (selected === i ? 0.16 : 0.14);
@@ -549,7 +553,7 @@ const flowers = demo('choices', (s) => {
   });
   s.add({
     depth: 0.9,
-    material: { colour: hex('#d8aa64'), glow: 0.48 },
+    material: { colour: hex('#d8aa64'), glow: 0.48, lit: 1 },
     drops: (f) => {
       if (selected < 0) return [];
       const p = tip(f, selected);

@@ -33,7 +33,7 @@ import { airAt, blade, grass, land, ridge } from '../nature.ts';
 import { canvas, choice, demo, ground, phase, point, press, pulse, reduced, size, slider } from './study.ts';
 
 const parent = (id: string) => document.getElementById(id) as HTMLElement;
-const mat = { glow: 0.4 } satisfies Material;
+const mat = { glow: 0.4, lit: 1 } satisfies Material;
 const gold = { warmth: 0.85 };
 type Drops = (f: Frame) => readonly Drop[];
 type Source = (f: Frame) => { at: Point; radius: number; strength: number };
@@ -118,7 +118,7 @@ card(
   'The same key light models drops and a brush stroke',
   (s) => {
     s.set({ key: BODY_KEY });
-    const material = { colour: hex('#9eb9c8') };
+    const material = { colour: hex('#9eb9c8'), lit: 1 };
     s.add({
       material,
       drops: (f) => [mark(f, 0.24, 0.46, 0.14, {}), mark(f, 0.34, 0.55, 0.115, {})],
@@ -535,7 +535,7 @@ const space = demo(
     for (let i = 0; i < 3; i++) {
       s.add({
         depth: () => -i * (spreadDepth ? 2.4 : 0.65) - 0.5,
-        material: { colour: hex(['#395145', '#638178', '#82969b'][i] ?? '#395145') },
+        material: { colour: hex(['#395145', '#638178', '#82969b'][i] ?? '#395145'), lit: 1 },
         drops: (f) =>
           land(ridge(541, i, f.w, f.h * (0.78 - i * 0.145), f.h * (0.11 + pulse(f, 8000) * 0.014)), f.w, f.h),
       });

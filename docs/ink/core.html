@@ -1256,8 +1256,6 @@ var Ink = (() => {
 
   // src/ink/light.ts
   var LUMA = [0.3, 0.59, 0.11];
-  var OUTLINE = 0.5;
-  var OUTLINE_RANGE = 0.35;
   var DEPTH_PX = 240;
   var FACING = 0.32;
   var EDGE = 0.34;
@@ -1337,7 +1335,7 @@ var Ink = (() => {
     outline: m.outline ?? 0,
     translucency: m.translucency ?? INK_TRANSLUCENCY,
     glow: m.glow ?? 0,
-    lit: m.lit ?? 1,
+    lit: m.lit ?? 0,
     merge: m.merge ?? 1,
     tint: m.tint ?? null
   });
@@ -1556,7 +1554,7 @@ void main(){
   float lo=1.-min(${(1 - LO).toFixed(2)}, .75*gF)-.5*uSoft, hi=1.+min(${(HI - 1).toFixed(2)}, .75*gF)+uSoft;
   float Fs=0.; // nearer ink takes light from what is behind it: the field a little away from the light, softened
   if(uShadow.z>0.){ for(int i=-2;i<=2;i++) for(int j=-2;j<=2;j++) Fs+=min(2.,f0( uv+(uShadow.xy+vec2(i,j)*uShadow.w)*uTexel).x); Fs/=25.; }
-  float sa=uShadow.z*smoothstep(.15,1.2,Fs);
+  float sa=uShadow.z*uDrawn.w*smoothstep(.15,1.2,Fs);
   float rim=smoothstep(.12,lo,F);
   if(F<.12 && sa<.002 && uDrawn.z<=0.) discard;
   vec3 col=a.yzw/max(F,1e-4); float wt=b.x/max(F,1e-4), warm=b.y/max(F,1e-4), bright=b.z/max(F,1e-4), halo=b.w/max(F,1e-4);
@@ -1567,7 +1565,7 @@ void main(){
   if(uMesh==1.){ float gc=0.; for(int k=0;k<9;k++){ vec2 q=vec2(float(k-(k/3)*3-1),float(k/3-1));
       gc+=min(1.,f0(uv+q*uTexel*1.1).x/${MESH_F}.)*(k==4?.25:(k-(k/2)*2==1?.125:.0625)); }
     full=smoothstep(.12,.88,gc); }
-  // its outline, about 2 px inside its edge, is always drawn; its fill hides what is behind as much as its opacity
+  // its outline, about 2 px inside its edge, is drawn as its material asks; its fill hides what is behind as much as its opacity
   // (only near the edge, where the field is thin: inside, where drops overlap, the field is steep but no edge)
   float line=(1.-smoothstep(1.4,2.6,(F-1.)/max(gF,1e-3)))*(1.-smoothstep(1.6,2.6,F));
   if(uMesh==1. && uLine.x>0.){
@@ -1676,9 +1674,8 @@ void main(){
   // a glowing thing's fill is lifted toward its glow; uncoloured ink by Day glows only around it, since its fill lifted
   // toward the light would look warmed (a meaning), and a glow is the medium
   c=mix(c, glowC, .6*glow*max(uLine.y,uNight));
-  // the outline: ink (not light), as much as the colour fails to contrast with the ground (light.ts's outline), or as
-  // much as its material's outline asks, the greater
-  c=mix(c, uEdgeInk, max(${OUTLINE.toFixed(2)}*(1.-smoothstep(0.,${OUTLINE_RANGE.toFixed(2)},abs(lum(col)-lum(uHorizon))))*(1.-smoothstep(0.,.35,t)), uLine.x*line));
+  // the outline: ink (not light), drawn only as its material's outline asks
+  c=mix(c, uEdgeInk, uLine.x*line);
   // far ink fades into the horizon; the light it gives does not (a far sun is still bright)
   c=mix(c, uHorizon, uFade*(1.-give));
   float lu=dot(c,vec3(.3,.59,.11)); c=mix(c, clamp(c+(c-lu)*.5+.06,0.,1.), bright);
