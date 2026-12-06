@@ -45,9 +45,15 @@ function surface(b: Body, f: Frame, curl = f.still ? 0.4 : 1 - breathing(f)): Ma
     for (let j = 1; j <= 3; j++) {
       const joint = b.bone[`finger${i}-${j}.R`];
       if (joint === undefined) continue;
-      const turn = ((i === 2 ? 0.1 : 0.12) + 0.3 * curl) * (0.29 + j * 0.045);
+      // a quaternion about y turns by twice this: each joint swings 0.54 rad (about 31 degrees) from open to curled
+      const turn = (i === 2 ? 0.1 : 0.12) * (0.29 + j * 0.045) + 0.27 * curl;
       p.q.set([0, Math.sin(turn), 0, Math.cos(turn)], joint * 4);
     }
+  for (const [name, joint] of Object.entries(b.bone)) {
+    if (!/^thumb\S*\.R$/.test(name)) continue;
+    const turn = 0.12 * curl; // the thumb a little too: about 14 degrees a joint
+    p.q.set([0, Math.sin(turn), 0, Math.cos(turn)], joint * 4);
+  }
   const sk = fk(b, p, 0);
   const at = (name: string): V3 => (sk.wp[b.bone[name] ?? 0] as V3 | undefined) ?? [0, 0, 0];
   const eyeL = at('eye.L');
