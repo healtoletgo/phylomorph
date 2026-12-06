@@ -13,7 +13,21 @@ import {
   swell,
   TAU,
 } from '../ink/index.ts';
-import { colourOf, directionOf, type LightChoice, type TimeChoice } from './lighting.ts';
+import {
+  ambientOf,
+  type BackgroundChoice,
+  colourOf,
+  dayAt,
+  directionOf,
+  groundOf,
+  hillsAt,
+  horizonOf,
+  isNight,
+  type LightChoice,
+  setFixed,
+  type TimeChoice,
+} from './lighting.ts';
+import { NIGHT_BELOW } from './sky.ts';
 import { demo as plain, point, reduced, size } from './studies/study.ts';
 
 export const gold = { warmth: 0.85 };
@@ -129,14 +143,28 @@ export function parting(f: Frame, ink = (size(f) * 0.2) ** 2): { drops: Drop[]; 
   return { drops: divide(whole, at(Math.max(0.05, u)), 1, f), apart: u };
 }
 
-/** The light the three live scenes share: Moving is the circling sun, else a fixed direction. */
-export const stage: { light: LightChoice; time: TimeChoice; scenes: Scene[] } = {
+/** The light the three live scenes share: Moving is the circling sun, else a fixed direction. `ground` is the background: with a
+ * horizon (Hills) the sun is a day and the hills hide it. `aims` re-aim every scene's light now. */
+export const stage: {
+  light: LightChoice;
+  time: TimeChoice;
+  ground: BackgroundChoice;
+  scenes: Scene[];
+  aims: (() => void)[];
+} = {
   light: 'Moving',
   time: 'Day',
+  ground: 'Sky',
   scenes: [],
+  aims: [],
 };
 const LIVE = ['g-live', 'l-live', 'h-live'];
 const fixed = (s: Scene) => (LIVE.includes(s.canvas.id) ? directionOf(stage.light) : undefined);
+/** a held moment of the cycle (?phase=0.1), for looking at one */
+const held = Number(new URLSearchParams(location.search).get('phase') ?? Number.NaN);
+const phaseAt = (t: number): number => (Number.isFinite(held) ? held : page.phase(t));
+/** is the sun a day, rising and setting behind the hills? */
+const daily = (s: Scene): boolean => !fixed(s) && horizonOf(stage.ground) !== undefined;
 
 /** The sun's direction toward it, turning at constant speed once a breath: from behind the camera (z toward the viewer), out
  * past the upper right, behind the thing, back past the lower left. A distant light: one direction across the whole thing. */
@@ -146,28 +174,70 @@ export const sunWay = (phase: number): [number, number, number] => {
 };
 /** The sun as a distant key light, aimed afresh every frame; its disc (see `sunDisc`) shows where the direction falls. */
 export function sun(s: Scene): void {
-  const aim = (phase: number) =>
-    s.set({ key: { direction: fixed(s) ?? sunWay(phase), strength: 1, colour: colourOf(stage.time) } });
+  let last = 0.25;
+  const aim = (phase: number) => {
+    last = phase;
+    const f = fixed(s);
+    if (f) {
+      s.set({
+        key: { direction: f, strength: setFixed(f, stage.ground) ? 0 : 1, colour: colourOf(stage.time) },
+        night: isNight(stage.time),
+        ambient: ambientOf(stage.time),
+      });
+      s.canvas.style.background = groundOf(stage.ground, stage.time);
+    } else if (daily(s)) {
+      const d = dayAt(phase);
+      s.set({
+        key: { direction: d.direction, strength: d.direct, colour: d.colour },
+        night: heightNight(d.height),
+        ambient: d.ambient,
+      });
+      s.canvas.style.background = hillsAt(d.height);
+    } else {
+      s.set({
+        key: { direction: sunWay(phase), strength: 1, colour: colourOf(stage.time) },
+        night: isNight(stage.time),
+        ambient: ambientOf(stage.time),
+      });
+      s.canvas.style.background = groundOf(stage.ground, stage.time);
+    }
+  };
   aim(0.25);
+  if (LIVE.includes(s.canvas.id)) stage.aims.push(() => aim(last));
   if (reduced.matches) return;
   const tick = (t: number) => {
-    aim(page.phase(t));
+    aim(phaseAt(t));
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
 }
+const heightNight = (h: number): boolean => h < NIGHT_BELOW * 0.5;
 /** The sun's disc: a glowing orb of constant size (it is far away) where the direction falls in the view, far behind the
- * thing so the thing hides it, and not drawn while the direction points from behind the camera. */
+ * thing so the thing hides it, and not drawn while the direction points from behind the camera. With a horizon it is a day's
+ * sun: the hills hide it, so it shrinks to nothing as it sinks past the horizon line. */
 export function sunDisc(s: Scene, radius = 0.07): void {
-  const way = (f: Frame) => sunWay(cycle(f));
+  const day = (f: Frame) => dayAt(f.still ? 0.25 : phaseAt(f.t));
   s.add({
     at: (f) => {
-      const [x, y] = way(f);
+      if (daily(s)) {
+        const d = day(f);
+        return { box: [0.5 + 0.5 * d.direction[0], (horizonOf(stage.ground) ?? 0.5) - 0.45 * d.height] };
+      }
+      const [x, y] = sunWay(cycle(f));
       return { box: [0.5 + 0.5 * x, 0.5 - 0.5 * y * 1.6] };
     },
     depth: -3,
     material: { glow: 1, colour: hex('#fff3c8') },
-    drops: (f) => (!fixed(s) && way(f)[2] < 0 ? [drop(0, 0, (size(f) * radius * 0.45) ** 2, {})] : []),
+    drops: (f) => {
+      if (fixed(s)) return [];
+      const r = (size(f) * radius * 0.45) ** 2;
+      if (daily(s)) {
+        const d = day(f);
+        const v = Math.min(1, Math.max(0, d.height / 0.12 + 0.3));
+        return v > 0 ? [drop(0, 0, r * v * v, {})] : [];
+      }
+      return sunWay(cycle(f))[2] < 0 ? [drop(0, 0, r, {})] : [];
+    },
   });
 }
 

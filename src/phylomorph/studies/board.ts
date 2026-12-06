@@ -12,6 +12,7 @@ import {
   isNight,
   LIGHTS,
   type LightChoice,
+  setFixed,
   type TimeChoice,
 } from '../lighting.ts';
 import { choice, size } from './study.ts';
@@ -74,9 +75,10 @@ function show(): void {
   looks.translucent = matter === 'translucent' || matter === 'thickness';
   looks.transparent = matter === 'transparent';
   for (const s of scenes) {
+    const direction = directionOf(COLUMNS[scenes.indexOf(s) % COLUMNS.length] as LightChoice) ?? [0, 0, 1];
     const key = {
-      direction: directionOf(COLUMNS[scenes.indexOf(s) % COLUMNS.length] as LightChoice) ?? [0, 0, 1],
-      strength: 1,
+      direction,
+      strength: setFixed(direction, background) ? 0 : 1,
       colour: colourOf(time),
     };
     s.set({ night: isNight(time), ambient: ambientOf(time), key, view: matter === 'thickness' ? 'thickness' : null });

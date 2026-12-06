@@ -25,17 +25,7 @@ import {
   rainbow,
   stage,
 } from './home-kit.ts';
-import {
-  ambientOf,
-  BACKGROUNDS,
-  type BackgroundChoice,
-  groundOf,
-  isNight,
-  LIGHTS,
-  type LightChoice,
-  TIMES,
-  type TimeChoice,
-} from './lighting.ts';
+import { BACKGROUNDS, type BackgroundChoice, LIGHTS, type LightChoice, TIMES, type TimeChoice } from './lighting.ts';
 import './home-hand.ts';
 import { point, size } from './studies/study.ts';
 
@@ -120,11 +110,9 @@ const apply = (): void => {
   const time = timePick.value as TimeChoice;
   stage.light = lightPick.value as LightChoice;
   stage.time = time;
-  for (const s of stage.scenes) {
-    s.set({ night: isNight(time), ambient: ambientOf(time) });
-    s.canvas.style.background = groundOf(groundPick.value as BackgroundChoice, time);
-    s.draw();
-  }
+  stage.ground = groundPick.value as BackgroundChoice;
+  for (const aim of stage.aims) aim();
+  for (const s of stage.scenes) s.draw();
 };
 for (const sel of [lightPick, timePick, groundPick]) sel.addEventListener('change', apply);
 

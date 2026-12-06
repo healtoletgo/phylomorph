@@ -50,7 +50,7 @@ import {
   type View,
 } from './body.ts';
 import { type Air, airAt, branch, grass, land, plume, ridge } from './nature.ts';
-import { heightOf, NIGHT_BELOW, paintSky, skyNow } from './sky.ts';
+import { ambientAt, heightOf, NIGHT_BELOW, paintSky, skyNow } from './sky.ts';
 
 const $ = <T extends HTMLElement>(id: string): T => {
   const el = document.getElementById(id);
@@ -777,11 +777,6 @@ s.add({
 
 /** the sun's height decides the sky (painted on the canvas behind the ink), the hills' and the sun's colours, and whether
     the ink is drawn for Night */
-/** the light everywhere, continuous with the sun's height: about 0.95 at full day, about 0.3 in deep night */
-const ambientAt = (h: number): number => {
-  const t = Math.min(1, Math.max(0, (h + 0.2) / 0.9));
-  return 0.3 + 0.65 * t * t * (3 - 2 * t);
-};
 const relight = (sky: HTMLCanvasElement): void => {
   const k = paintSky(sky, settings.sun, Math.min(2, devicePixelRatio || 1));
   settings.night = heightOf(settings.sun[1]) < NIGHT_BELOW;

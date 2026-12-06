@@ -22,6 +22,13 @@ export const SUN_AT = { day: 0.16, dusk: 0.47, night: 0.66 } as const;
 export const NIGHT_BELOW = 0.12;
 
 export const skyNow = (v: number): Sky => skyAt(heightOf(v), DAY);
+/** the light everywhere, continuous with the sun's height: about 0.95 at full day, about 0.3 in deep night */
+export const ambientAt = (h: number): number => {
+  const t = Math.min(1, Math.max(0, (h + 0.2) / 0.9));
+  return 0.3 + 0.65 * t * t * (3 - 2 * t);
+};
+/** the sky for a sun at a height (1 the top of its arc, 0 on the hills, below 0 set) */
+export const skyAtHeight = (h: number): Sky => skyAt(h, DAY);
 export const css = (c: RGB, a = 1): string => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`;
 
 // the stars: one layer per size, from a fixed number (the foreground study's)
