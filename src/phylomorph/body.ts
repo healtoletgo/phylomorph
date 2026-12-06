@@ -35,6 +35,17 @@ interface Mesh {
   region: Uint8Array;
   /** each point's share of the surface, as a radius (metres) */
   size: Float32Array;
+  /** rest-space displacement at the top of an in-breath, in 10 µm units */
+  breath?: Int16Array;
+}
+export type Bones = Mesh & { tri: Uint16Array };
+interface BoneFile {
+  format: string;
+  body: { triangles: number; tri_sha256_16: string };
+  quant: { lo: number[]; hi: number[] };
+  positions: string;
+  indices: string;
+  bones: { at: Record<string, { joint: string; v: [number, number]; t: [number, number] }> }[];
 }
 export interface Body {
   h: Header;
@@ -52,6 +63,82 @@ export interface Body {
   /** the standing height, for the scene's unit */
   height: number;
   bone: Record<string, number>;
+}
+
+/** Each point receives one third of the area of every triangle that meets it. */
+function measureSurface(m: Mesh, tri: Uint16Array): void {
+  const P = m.pos;
+  for (let t = 0; t + 2 < tri.length; t += 3) {
+    const a = (tri[t] ?? 0) * 3;
+    const b = (tri[t + 1] ?? 0) * 3;
+    const c = (tri[t + 2] ?? 0) * 3;
+    const ux = (P[b] ?? 0) - (P[a] ?? 0);
+    const uy = (P[b + 1] ?? 0) - (P[a + 1] ?? 0);
+    const uz = (P[b + 2] ?? 0) - (P[a + 2] ?? 0);
+    const vx = (P[c] ?? 0) - (P[a] ?? 0);
+    const vy = (P[c + 1] ?? 0) - (P[a + 1] ?? 0);
+    const vz = (P[c + 2] ?? 0) - (P[a + 2] ?? 0);
+    const area = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 6;
+    for (const v of [a / 3, b / 3, c / 3]) m.size[v] = (m.size[v] ?? 0) + area;
+  }
+  for (let i = 0; i < m.size.length; i++) m.size[i] = Math.sqrt(m.size[i] ?? 0);
+}
+
+/** The fitted anatomy the Human Form explorer loads, with one rigid joint per piece. */
+export async function loadBones(body: Body): Promise<Bones> {
+  const response = await fetch('../human-form/bones.json');
+  if (!response.ok) throw new Error(`Bone file returned ${response.status}`);
+  const d = (await response.json()) as BoneFile;
+  const T = body.triangles;
+  if (d.format !== 'bell-bones 1' || d.body.triangles * 3 !== T.length)
+    throw new Error('The bones were fitted to a different body');
+  const bytes = new Uint8Array(T.buffer as ArrayBuffer, T.byteOffset, T.byteLength);
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  const prefix = Array.from(hash.subarray(0, 8), (c) => c.toString(16).padStart(2, '0')).join('');
+  if (prefix !== d.body.tri_sha256_16) throw new Error('The bones were fitted to a different body');
+  const u16 = (encoded: string): Uint16Array =>
+    new Uint16Array(Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0)).buffer);
+  const p = u16(d.positions);
+  const ix = u16(d.indices);
+  const n = p.length / 3;
+  const m: Bones = {
+    pos: new Float32Array(p.length),
+    skinI: new Uint8Array(n * 4),
+    skinW: new Uint8Array(n * 4),
+    region: new Uint8Array(n),
+    size: new Float32Array(n),
+    tri: new Uint16Array(ix.length),
+  };
+  const { lo, hi } = d.quant;
+  const spans = hi.map((x, i) => (x - (lo[i] ?? 0)) / 65535);
+  for (const b of d.bones) {
+    for (const {
+      joint,
+      v: [v0, nv],
+      t: [t0, nt],
+    } of Object.values(b.at)) {
+      const j = body.bone[joint];
+      if (j === undefined) throw new Error(`Missing joint ${joint}`);
+      const side = joint.slice(-2);
+      const region = /^(upperleg|lowerleg|foot|toe)/.test(joint)
+        ? `lower limb${side}`
+        : /^(upperarm|lowerarm|wrist|finger|thumb)/.test(joint)
+          ? `upper limb${side}`
+          : 'trunk';
+      for (let v = v0; v < v0 + nv; v++) {
+        m.skinI[v * 4] = j;
+        m.skinW[v * 4] = 255;
+        m.region[v] = Math.max(0, REGIONS.indexOf(region as Region));
+        for (let c = 0; c < 3; c++) {
+          const i = v * 3 + c;
+          m.pos[i] = (body.rest[j * 3 + c] ?? 0) + (lo[c] ?? 0) + (p[i] ?? 0) * (spans[c] ?? 0);
+        }
+      }
+      for (let t = t0 * 3; t < (t0 + nt) * 3; t++) m.tri[t] = v0 + (ix[t] ?? 0);
+    }
+  }
+  measureSurface(m, m.tri);
+  return m;
 }
 
 export function readBody(buf: ArrayBuffer): Body {
@@ -82,23 +169,8 @@ export function readBody(buf: ArrayBuffer): Body {
     get('skin_w') as Uint8Array,
     get('region') as Uint8Array,
   );
-  // each skin point's share of the surface: a third of each triangle it is a corner of
-  const area = new Float32Array(h.nbody);
   const P = skin.pos;
-  for (let t = 0; t + 2 < tri.length; t += 3) {
-    const a = (tri[t] ?? 0) * 3;
-    const b = (tri[t + 1] ?? 0) * 3;
-    const c = (tri[t + 2] ?? 0) * 3;
-    const ux = (P[b] ?? 0) - (P[a] ?? 0);
-    const uy = (P[b + 1] ?? 0) - (P[a + 1] ?? 0);
-    const uz = (P[b + 2] ?? 0) - (P[a + 2] ?? 0);
-    const vx = (P[c] ?? 0) - (P[a] ?? 0);
-    const vy = (P[c + 1] ?? 0) - (P[a + 1] ?? 0);
-    const vz = (P[c + 2] ?? 0) - (P[a + 2] ?? 0);
-    const A = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 6;
-    for (const v of [tri[t], tri[t + 1], tri[t + 2]]) if (v !== undefined && v < h.nbody) area[v] = (area[v] ?? 0) + A;
-  }
-  for (let i = 0; i < h.nbody; i++) skin.size[i] = Math.sqrt(area[i] ?? 0);
+  measureSurface(skin, tri);
   const clothes = mesh(
     get('cloth_pos') as Float32Array,
     get('cloth_i') as Uint8Array,
@@ -109,6 +181,9 @@ export function readBody(buf: ArrayBuffer): Body {
   let mean = 0;
   for (let i = 0; i < h.nbody; i++) mean += (skin.size[i] ?? 0) / h.nbody;
   clothes.size.fill(mean * 1.15);
+  const has = (name: string): boolean => h.blocks.some((b) => b.name === name);
+  if (has('breath')) skin.breath = get('breath') as Int16Array;
+  if (has('cloth_breath')) clothes.breath = get('cloth_breath') as Int16Array;
   const clips = new Map<string, { p: Float32Array; q: Int16Array; n: number }>();
   const clip = (block: string, key: string): void => {
     const p = get(`${block}:p`) as Float32Array;
@@ -130,9 +205,7 @@ export function readBody(buf: ArrayBuffer): Body {
     skin,
     clothes,
     triangles: tri,
-    clothTriangles: h.blocks.some((b) => b.name === 'cloth_tri')
-      ? (get('cloth_tri') as Uint16Array)
-      : new Uint16Array(0),
+    clothTriangles: has('cloth_tri') ? (get('cloth_tri') as Uint16Array) : new Uint16Array(0),
     clips,
     height: hi - lo,
     bone: Object.fromEntries(h.bones.map((b, i) => [b, i])),
@@ -245,7 +318,7 @@ export function fk(body: Body, pose: Pose, yaw = 0, shift: [number, number] = [0
 }
 
 /** a mesh skinned by a placing (the explorer's dual-quaternion blend), into out (3 each) */
-export function skinned(m: Mesh, sk: Skeleton, out: Float32Array): Float32Array {
+export function skinned(m: Mesh, sk: Skeleton, out: Float32Array, breath = 0): Float32Array {
   const DQ = sk.dq;
   const n = m.pos.length / 3;
   for (let v = 0; v < n; v++) {
@@ -286,9 +359,11 @@ export function skinned(m: Mesh, sk: Skeleton, out: Float32Array): Float32Array 
     dy /= l;
     dz /= l;
     dw /= l;
-    const px = m.pos[v * 3] ?? 0;
-    const py = m.pos[v * 3 + 1] ?? 0;
-    const pz = m.pos[v * 3 + 2] ?? 0;
+    const i = v * 3;
+    const b = breath * 0.00001;
+    const px = (m.pos[i] ?? 0) + (m.breath?.[i] ?? 0) * b;
+    const py = (m.pos[i + 1] ?? 0) + (m.breath?.[i + 1] ?? 0) * b;
+    const pz = (m.pos[i + 2] ?? 0) + (m.breath?.[i + 2] ?? 0) * b;
     const cx = ry * pz - rz * py + rw * px;
     const cy = rz * px - rx * pz + rw * py;
     const cz = rx * py - ry * px + rw * pz;
@@ -320,13 +395,14 @@ export function inkOf(
   v: View,
   scratch: Float32Array,
   thickness: number,
+  bones?: Bones,
 ): { drops: Drop[][]; near: number[] } {
   const R = body.h.regions.length;
   const drops: Drop[][] = Array.from({ length: R }, () => []);
   const near = new Array<number>(R).fill(0);
   const count = new Array<number>(R).fill(0);
   const k = v.unit / body.height;
-  if (layer === 'bones') {
+  if (layer === 'bones' && !bones) {
     // the rig's main bones, as strokes from head to tail inside the skin
     for (const [name, r, w] of BONE_STROKES) {
       const i = body.bone[name];
@@ -351,7 +427,7 @@ export function inkOf(
       count[s] = (count[s] ?? 0) + 1;
     }
   } else {
-    const m = layer === 'skin' ? body.skin : body.clothes;
+    const m = layer === 'bones' && bones ? bones : layer === 'skin' ? body.skin : body.clothes;
     skinned(m, sk, scratch);
     const n = m.pos.length / 3;
     for (let i = 0; i < n; i++) {
@@ -371,26 +447,27 @@ export interface Breathing {
   at: Point;
   k: number;
   reach: number;
+  fill: number;
 }
 /** A posed layer in page coordinates, with a normal at each point computed from its triangles. */
 export function surfaceOf(
   body: Body,
-  layer: 'skin' | 'clothes',
+  layer: 'skin' | 'clothes' | Bones,
   sk: Skeleton,
   v: View,
   scratch: Float32Array,
   breath?: Breathing,
 ): Surface {
-  const m = layer === 'skin' ? body.skin : body.clothes;
-  const tri = layer === 'skin' ? body.triangles : body.clothTriangles;
+  const m = typeof layer === 'object' ? layer : layer === 'skin' ? body.skin : body.clothes;
+  const tri = typeof layer === 'object' ? layer.tri : layer === 'skin' ? body.triangles : body.clothTriangles;
   const n = m.pos.length / 3;
   const pos = new Float32Array(m.pos.length);
-  skinned(m, sk, scratch);
+  skinned(m, sk, scratch, breath?.fill);
   for (let i = 0; i < pos.length; i += 3) {
     const [px, py, z] = seen(body, v, scratch[i] ?? 0, scratch[i + 1] ?? 0, scratch[i + 2] ?? 0);
     let x = px;
     let y = py;
-    if (breath && breath.k !== 0) {
+    if (breath && !m.breath && breath.k !== 0) {
       const dx = x - breath.at[0];
       const dy = y - breath.at[1];
       const w = Math.exp(-(dx * dx + dy * dy) / (breath.reach * breath.reach));

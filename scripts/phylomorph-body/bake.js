@@ -14,6 +14,10 @@ void (async () => {
     }
     await log('ready');
     render = () => {};
+    state.face = 'faceless';
+    faceAmt = 0;
+    faceTween = null;
+    applyMorph();
     const FPS = 10;
     const keys = Object.keys(POSES).filter((k) => POSES[k].label);
     // a pose as the scene keeps it: the root's place, and each bone's turn in its parent's frame as fk left it (the shoulder's rhythm,
@@ -60,6 +64,14 @@ void (async () => {
         await log(`${a}>${b} ${frames.length}`);
       }
     const arr = (a) => Array.from(a);
+    // The explorer's full natural in-breath in rest space, shared by the skin and the cloth over it.
+    const breathAt = (v) => {
+      const r = BREATH.row[v];
+      if (r < 0) return [0, 0, 0];
+      return [0, 1, 2].map((c) =>
+        [0.315, 0.9, 0.72].reduce((d, w, p) => d + w * BREATH.scale[p] * BREATH.f[r * 36 + p * 6 + c], 0),
+      );
+    };
     const C = CLOTH.ok
       ? {
           pos: arr(CLOTH.pos),
@@ -67,6 +79,7 @@ void (async () => {
           skin_w: arr(CLOTH.skin_w),
           part: arr(CLOTH.part),
           tri: arr(CLOTH.tri),
+          breath: Array.from(CLOTH.V).flatMap(breathAt),
           N: CLOTH.N,
         }
       : null;
@@ -83,6 +96,7 @@ void (async () => {
       part: arr(BODY.part.subarray(0, BODY.NBODY)),
       parts: BODY.H.parts,
       tri: arr(BODY.tri.subarray(0, BODY.NBT * 3)),
+      breath: Array.from({ length: BODY.NBODY }, (_, i) => i).flatMap(breathAt),
       cloth: C,
       labels: Object.fromEntries(keys.map((k) => [k, POSES[k].label])),
       poses,

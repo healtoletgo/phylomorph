@@ -1,6 +1,7 @@
 import {
   bloom,
   breath,
+  coloursOf,
   type Drop,
   divide,
   drop,
@@ -10,13 +11,16 @@ import {
   type Material,
   type Mesh,
   oscillate,
+  type Palette,
   type Point,
+  palettes,
   type Scene,
   stroke,
   styles,
   swell,
 } from '../../ink/index.ts';
 import {
+  type Bones,
   boneEnd,
   type Clip,
   fk,
@@ -25,6 +29,7 @@ import {
   heartOf,
   inkOf,
   type Layer,
+  loadBones,
   poseOf,
   REGIONS,
   readBody,
@@ -48,10 +53,26 @@ const labels = {
 type Style = keyof typeof labels;
 const looks: Record<Layer, Style> = { skin: 'ink', clothes: 'hidden', bones: 'hidden' };
 const layers = ['bones', 'skin', 'clothes'] as const;
-const pigments: Record<Layer, Material> = {
-  bones: { colour: hex('#e1cfa0') },
-  skin: {},
-  clothes: { colour: hex('#b47549') },
+// Human Form's default Board palette.
+const palette: Palette = {
+  name: 'Board',
+  day: {
+    ...palettes.gilded.day,
+    ground: hex('#f6eee4'),
+    ink: hex('#5d5b7e'),
+    gold: hex('#c4934a'),
+    light: hex('#eeae62'),
+    lost: hex('#8f8aa6'),
+    shade: hex('#5d5b7e'),
+  },
+  night: {
+    ...palettes.gilded.night,
+    ground: hex('#1c1a25'),
+    ink: hex('#d6cfe6'),
+    gold: hex('#e0b36a'),
+    light: hex('#f6cf8f'),
+    lost: hex('#a49dbb'),
+  },
 };
 const thickness: Record<Layer, number> = { bones: 0.76, clothes: 0.68, skin: 0.52 };
 const B = breath({ inMs: 4000, outMs: 6000 });
@@ -71,7 +92,9 @@ async function open(): Promise<void> {
   const response = await fetch('body.bin');
   if (!response.ok) throw new Error(`Body file returned ${response.status}`);
   const body = readBody(await response.arrayBuffer());
-  const scratch = new Float32Array(Math.max(body.skin.pos.length, body.clothes.pos.length));
+  let scratch = new Float32Array(Math.max(body.skin.pos.length, body.clothes.pos.length));
+  let bones: Bones | undefined;
+  let pendingBones = false;
   const views: Scene[] = [];
   const refresh = (): void => {
     for (const s of views) s.draw();
@@ -96,6 +119,25 @@ async function open(): Promise<void> {
     for (const [key, label] of Object.entries(labels)) select.add(new Option(label, key, false, key === looks[layer]));
     choice<Style>(select.id, (v) => {
       looks[layer] = v;
+      if (layer === 'bones' && v !== 'hidden' && !bones && !pendingBones) {
+        pendingBones = true;
+        const status = el('body-status');
+        status.textContent = 'Loading the bones…';
+        status.hidden = false;
+        void loadBones(body)
+          .then((mesh) => {
+            bones = mesh;
+            if (scratch.length < mesh.pos.length) scratch = new Float32Array(mesh.pos.length);
+            status.hidden = true;
+            refresh();
+          })
+          .catch((error: unknown) => {
+            status.textContent = error instanceof Error ? error.message : 'The bones could not load.';
+          })
+          .finally(() => {
+            pendingBones = false;
+          });
+      }
       refresh();
     });
   }
@@ -126,7 +168,8 @@ async function open(): Promise<void> {
   type LayerInk = ReturnType<typeof inkOf>;
   /** The mesh gives way to drops during Divide. Old bakes still show clothes as drops. */
   const meshed = (layer: Layer, whole: boolean): boolean =>
-    layer !== 'bones' && !(whole && amount > 0) && (layer === 'skin' || body.clothTriangles.length > 0);
+    !(whole && amount > 0) &&
+    (layer === 'skin' || (layer === 'clothes' ? body.clothTriangles.length > 0 : bones !== undefined));
   const current = (f: Frame): { pose: Clip; at: number } => {
     const at = Math.max(0, ((f.t - began) / 1000) * body.h.fps);
     if (clip.kind === 'route' && (f.still || at >= framesOf(body, clip) - 1)) {
@@ -165,7 +208,7 @@ async function open(): Promise<void> {
     };
     const selectInk = (f: Frame, layer: Layer): LayerInk => {
       const g = geometry(f);
-      const ink = g.inks[layer] ?? inkOf(body, layer, g.sk, g.view, scratch, thickness[layer]);
+      const ink = g.inks[layer] ?? inkOf(body, layer, g.sk, g.view, scratch, thickness[layer], bones);
       g.inks[layer] = ink;
       return ink;
     };
@@ -173,11 +216,19 @@ async function open(): Promise<void> {
       const g = geometry(f);
       return heartOf(body, g.sk, g.view);
     };
-    const visible = (layer: Layer): boolean => (whole ? looks[layer] !== 'hidden' : layer === 'skin');
-    const material = (layer: Layer): Material => ({
-      ...pigments[layer],
-      ...styles[whole && looks[layer] !== 'hidden' ? looks[layer] : 'ink'],
-    });
+    const visible = (layer: Layer): boolean =>
+      whole ? looks[layer] !== 'hidden' && (layer !== 'bones' || bones !== undefined) : layer === 'skin';
+    const style = (layer: Layer): Style => (whole && visible(layer) ? looks[layer] : 'ink');
+    const material = (layer: Layer, f: Frame): Material => {
+      const mode = style(layer);
+      const drawn = mode === 'hidden' ? {} : styles[mode];
+      const pal = coloursOf(palette, f.night);
+      if (layer === 'clothes') return { colour: pal.lost, ...drawn };
+      if (layer === 'bones' && mode === 'ink' && (style('skin') === 'transparent' || style('skin') === 'outline'))
+        return { lit: 0, opacity: 0.12, outline: 0.5 };
+      if (mode === 'transparent' && layer === 'skin') return { ...drawn, opacity: 0.18, outline: 0.65 };
+      return drawn;
+    };
     for (const [region, name] of REGIONS.entries()) {
       layers.forEach((layer, rank) => {
         s.add({
@@ -185,7 +236,7 @@ async function open(): Promise<void> {
             !visible(layer) || meshed(layer, whole)
               ? 0
               : ((selectInk(f, layer).near[region] ?? 0) / size(f)) * 0.28 + (rank - 1) * 0.002,
-          material: () => material(layer),
+          material: (f) => material(layer, f),
           drops: (f) => {
             if (layer === 'skin' && name === 'trunk') ground(s, f);
             if (!visible(layer) || meshed(layer, whole)) return [];
@@ -206,25 +257,34 @@ async function open(): Promise<void> {
       });
     }
     // Each surface uses its own material. Opaque skin hides fabric behind it, even across crossed limbs.
-    const surfaces = new Map<'skin' | 'clothes', { sk: Skeleton; breath: number; mesh: Mesh }>();
-    const surface = (layer: 'skin' | 'clothes', f: Frame): Mesh | null => {
+    const surfaces = new Map<Layer, { sk: Skeleton; fill: number; mesh: Mesh }>();
+    const surface = (layer: Layer, f: Frame): Mesh | null => {
       if (!visible(layer) || !meshed(layer, whole)) return null;
       const g = geometry(f);
-      const k = whole && breathing ? oscillate(B.expansion(f.t), 0.026, f) - 1 : 0;
+      const moves = whole && breathing && layer !== 'bones' && !f.still;
+      const fill = moves ? B.expansion(f.t) : 0;
       const kept = surfaces.get(layer);
-      if (kept?.sk === g.sk && kept.breath === k) return kept.mesh;
-      const mesh = surfaceOf(body, layer, g.sk, g.view, scratch, { at: heart(f), k, reach: g.view.unit * 0.14 });
-      surfaces.set(layer, { sk: g.sk, breath: k, mesh });
+      if (kept?.sk === g.sk && kept.fill === fill) return kept.mesh;
+      const geometryLayer = layer === 'bones' ? bones : layer;
+      if (!geometryLayer) return null;
+      const mesh = surfaceOf(body, geometryLayer, g.sk, g.view, scratch, {
+        at: heart(f),
+        k: moves ? oscillate(fill, 0.026, f) - 1 : 0,
+        reach: g.view.unit * 0.14,
+        fill,
+      });
+      surfaces.set(layer, { sk: g.sk, fill, mesh });
       return mesh;
     };
-    s.add({ depth: -0.05, material: () => material('skin'), mesh: (f) => surface('skin', f) });
+    if (whole) s.add({ depth: -0.05, material: (f) => material('bones', f), mesh: (f) => surface('bones', f) });
+    s.add({ depth: -0.05, material: (f) => material('skin', f), mesh: (f) => surface('skin', f) });
     if (whole)
       s.add({
         depth: -0.05,
-        material: () => material('clothes'),
+        material: (f) => material('clothes', f),
         mesh: (f) => {
           const clothes = surface('clothes', f);
-          if (!clothes || (material('skin').opacity ?? 1) < 1) return clothes;
+          if (!clothes || (material('skin', f).opacity ?? 1) < 1) return clothes;
           const skin = surface('skin', f);
           return skin ? { ...clothes, occludedBy: skin } : clothes;
         },
@@ -401,6 +461,7 @@ async function open(): Promise<void> {
     canvas(el('places-grid'), name, label);
     views.push(demo(name, (s) => detail(s, id), { clock, live: id !== 'path' }));
   }
+  for (const s of views) s.set({ palette });
   el('body-status').hidden = true;
 }
 
