@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phylomorph: how the work is done</title>
+<style>
+  :root { --ground:#1d241b; --panel:#232b20; --text:#ece7db; --soft:#c9c6b8; --muted:#9aa190; --line:rgba(236,231,219,.13); --gold:#f2c45e; --green:#8fb07c; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; background:var(--ground); color:var(--text); }
+  body { font:16.5px/1.62 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif; }
+  main { max-width:860px; margin:0 auto; padding:44px 22px 80px; }
+  h1 { font-weight:300; font-size:38px; line-height:1.15; margin:0 0 10px; }
+  h2 { font-weight:400; font-size:24px; margin:48px 0 10px; }
+  h2 .n { color:var(--gold); margin-right:10px; font-weight:300; }
+  p,li { color:var(--soft); } strong { color:var(--text); font-weight:600; } a { color:var(--gold); }
+  code { font:14px/1.4 ui-monospace,Menlo,monospace; color:var(--text); background:rgba(236,231,219,.07); padding:1px 5px; border-radius:4px; }
+  .lede { font-size:19px; font-style:italic; }
+  .meta { font-size:13.5px; color:var(--muted); }
+  table { width:100%; border-collapse:collapse; font-size:14.5px; margin:14px 0; }
+  th { text-align:left; font-weight:500; color:var(--muted); font-size:12px; letter-spacing:.08em; text-transform:uppercase; border-bottom:1px solid var(--line); padding:8px 8px 6px 0; }
+  td { vertical-align:top; border-bottom:1px solid var(--line); padding:8px 10px 8px 0; color:var(--soft); }
+  td:first-child { color:var(--text); white-space:nowrap; }
+  .scroll { overflow-x:auto; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 18px; margin:16px 0; }
+  pre { font:13.5px/1.5 ui-monospace,Menlo,monospace; color:var(--soft); background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 16px; white-space:pre-wrap; }
+  ol.rules { padding-left:0; list-style:none; counter-reset:r; }
+  ol.rules li { counter-increment:r; position:relative; padding-left:34px; margin:12px 0; }
+  ol.rules li::before { content:counter(r); position:absolute; left:0; top:0; color:var(--gold); font-weight:300; font-size:19px; }
+  svg { display:block; width:100%; height:auto; } svg text { font-family:"Avenir Next",Avenir,system-ui,sans-serif; fill:var(--soft); }
+</style>
+</head>
+<body>
+<main>
+<p class="meta"><a href="index.html">← Phylomorph</a></p>
+<h1>How the work is done</h1>
+<p class="lede">The conversation stays with one designer. The legwork goes to cheaper hands, under rules that keep the results as good and the tokens few.</p>
+<p class="meta">A working agreement, 2026-12-06. It applies to every Phylomorph session, and to any project that adopts it.</p>
+
+<h2><span class="n">1</span>The idea</h2>
+<p>Most tokens in a session are not spent on thinking. They go on <strong>reading</strong> (whole files, whole transcripts, screenshots), on <strong>cold starts</strong> (a new agent rebuilding context the main thread already had), and on <strong>long reports</strong> that nobody needed in full. Judgment is cheap by comparison. So the rules below do three things. They keep judgment with the strongest model, send reading and doing to the cheapest model that can do it well, and make every handoff small in both directions.</p>
+<svg viewBox="0 0 820 210" role="img" aria-label="Diagram: Shawn talks with Opus, the designer. Opus sends short briefs to orin (Opus, design review only), to builders (Sonnet: code, ports, checks) and to runners (Haiku: search, extract, build, publish, capture). Each sends back a short report with evidence. Opus judges the evidence and publishes.">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#9aa190"/></marker></defs>
+  <g font-size="13">
+    <rect x="10" y="80" width="120" height="50" rx="10" fill="#232b20" stroke="rgba(236,231,219,.2)"/><text x="70" y="110" text-anchor="middle">Shawn</text>
+    <rect x="200" y="65" width="170" height="80" rx="10" fill="#232b20" stroke="#f2c45e"/><text x="285" y="95" text-anchor="middle" style="fill:#f2c45e">Opus: the designer</text><text x="285" y="117" text-anchor="middle" style="font-size:12px">talks, decides, judges,</text><text x="285" y="133" text-anchor="middle" style="font-size:12px">writes briefs, publishes</text>
+    <rect x="470" y="10" width="330" height="50" rx="10" fill="#232b20" stroke="rgba(236,231,219,.2)"/><text x="635" y="32" text-anchor="middle">orin · Opus</text><text x="635" y="50" text-anchor="middle" style="font-size:12px;fill:#9aa190">design review only: new words, kinds, forms</text>
+    <rect x="470" y="80" width="330" height="50" rx="10" fill="#232b20" stroke="rgba(236,231,219,.2)"/><text x="635" y="102" text-anchor="middle">builder · Sonnet</text><text x="635" y="120" text-anchor="middle" style="font-size:12px;fill:#9aa190">code, ports, renames, check grids, code review</text>
+    <rect x="470" y="150" width="330" height="50" rx="10" fill="#232b20" stroke="rgba(236,231,219,.2)"/><text x="635" y="172" text-anchor="middle">runner · Haiku</text><text x="635" y="190" text-anchor="middle" style="font-size:12px;fill:#9aa190">search, extract, build, publish, capture</text>
+    <path d="M130 105 H195" stroke="#9aa190" stroke-width="1.6" marker-end="url(#a)"/><path d="M195 105 H135" stroke="#9aa190" stroke-width="1.6" marker-end="url(#a)"/>
+    <path d="M370 95 L465 38" stroke="#9aa190" stroke-width="1.4" marker-end="url(#a)"/><path d="M370 105 H465" stroke="#9aa190" stroke-width="1.4" marker-end="url(#a)"/><path d="M370 115 L465 172" stroke="#9aa190" stroke-width="1.4" marker-end="url(#a)"/>
+    <text x="418" y="150" text-anchor="middle" style="font-size:11px;fill:#9aa190">brief ↗ · report ↙</text>
+  </g>
+</svg>
+
+<h2><span class="n">2</span>Who does what</h2>
+<div class="scroll"><table>
+  <tr><th>Role</th><th>Model</th><th>Does</th><th>Never</th></tr>
+  <tr><td>The designer</td><td>Opus, the main thread</td><td>Talks with Shawn. Makes every design and word decision. Writes design pages and briefs. Judges the evidence agents bring back. Decides what is published.</td><td>Broad searching, mechanical edits across many files, long build-and-test loops, reading whole files or transcripts.</td></tr>
+  <tr><td>orin</td><td>Opus</td><td>Reviews a design that adds a word, kind, form, verb or file kind, before it is built.</td><td>Code edits; reviewing pure fixes.</td></tr>
+  <tr><td>Builder</td><td>Sonnet</td><td>Implements from a brief: code, ports of the originals' drawing code, renames, tests. Renders the check grid. Reviews code before a merge.</td><td>Changes a design or a word; calls a look "beautiful" or "matched". It brings pictures and numbers.</td></tr>
+  <tr><td>Runner</td><td>Haiku</td><td>Finds things, extracts them (transcripts to text, a list of uses of a word), builds and checks, publishes, captures screenshots, and reports pass or fail.</td><td>Judgment of any kind; editing source beyond a mechanical rename it was given.</td></tr>
+</table></div>
+<p class="meta">Fable is not used. It isn't available on this account.</p>
+
+<h2><span class="n">3</span>When to spawn</h2>
+<ol class="rules">
+  <li><strong>Inline first.</strong> If the main thread already has the context and the job is under about five tool calls, it does the job itself. A new agent starts cold, and rebuilding that context often costs more than the job.</li>
+  <li><strong>Spawn to keep reading out of the main thread.</strong> Search across many files, extraction from transcripts, and a build-check-fix loop all produce output the designer never needs to see. Send these out and get back only the conclusion.</li>
+  <li><strong>Pick the cheapest model that can do it well.</strong> Haiku for anything mechanical with a clear pass or fail. Sonnet for anything that needs code sense. Opus only for design judgment (orin), never for doing.</li>
+  <li><strong>Continue an agent rather than start a new one.</strong> Follow-ups on the same topic go to the same agent through SendMessage, so its context isn't paid for twice.</li>
+  <li><strong>At most two heavy agents at once</strong> (CLAUDE.md), and only for independent work. Never put two agents on the same files.</li>
+  <li><strong>No speculative agents.</strong> Every agent has a job Shawn asked for, or one the current task needs. Nothing exploratory runs "just in case".</li>
+</ol>
+
+<h2><span class="n">4</span>The brief</h2>
+<p>A brief carries everything needed and nothing to re-derive. It gives decisions as facts, not as reasoning to be rebuilt. It names files by path and line, and says what not to open.</p>
+<pre>Goal: one sentence, the outcome.
+Decided (do not revisit): the words, the design section, the rules
+  that apply (port the look; every property on every thing).
+Where: files to change, with line ranges. Files not to read.
+Done when: the check that proves it (a command, a picture, a diff).
+Budget: how many tool calls or minutes. At the budget, stop and report.
+Return: at most N words. Paths changed, the evidence, any
+  question. No file contents, no logs beyond the failing lines.</pre>
+
+<h2><span class="n">5</span>What comes back</h2>
+<ul>
+  <li><strong>The conclusion first,</strong> then the evidence: the changed paths, the command and its result, and the path to a composite image if there is one.</li>
+  <li><strong>Questions instead of guesses.</strong> A judgment call, a second failure or a surprise comes back to the designer rather than being retried.</li>
+  <li><strong>No dumps.</strong> The designer reads a diff or a crop only when the report says something needs judging.</li>
+</ul>
+
+<h2><span class="n">6</span>Guardrails that keep the results brilliant</h2>
+<ol class="rules">
+  <li><strong>Judgment never leaves the designer.</strong> Words, kinds, design, and whether something looks right are decided by Opus with Shawn. Cheaper agents bring evidence, not verdicts.</li>
+  <li><strong>The originals are the gate.</strong> A builder renders the port beside its original in every style, by day and by night, as one composite image. The designer looks at that one image, worst cell first.</li>
+  <li><strong>orin reviews before building</strong> anything that adds a word or a kind, and is given the design, not the reasoning behind it.</li>
+  <li><strong>Briefs restate the standing rules.</strong> Port the look, never approximate it. Every property on every thing. One way to say each thing. A builder that cannot meet a rule stops and asks.</li>
+  <li><strong>Publish what was judged.</strong> The designer publishes only after looking, and says which cells were not seen.</li>
+</ol>
+
+<h2><span class="n">7</span>Habits that save tokens</h2>
+<div class="scroll"><table>
+  <tr><th>Instead of</th><th>Do</th></tr>
+  <tr><td>Reading a whole file</td><td>Grep for the place, then read only that range.</td></tr>
+  <tr><td>Reading a transcript</td><td>A runner extracts only what was typed, filtered by topic, to a text file in the scratchpad.</td></tr>
+  <tr><td>Many full screenshots</td><td>One composite grid at half scale, cropped to what matters.</td></tr>
+  <tr><td>Rebuilding a page to check one word</td><td>Grep the built output.</td></tr>
+  <tr><td>Retrying a failing command</td><td>Read the error once and fix the cause. After two failures, report back.</td></tr>
+  <tr><td>Long replies to Shawn</td><td>Say what changed and the link, and ask only the decision that is his.</td></tr>
+  <tr><td>A review that reads the codebase</td><td>Point the reviewer at the design and the few files it touches, with a word cap.</td></tr>
+</table></div>
+
+<h2><span class="n">8</span>Making it stick</h2>
+<p>Rules in prose drift, so the roles are made structural:</p>
+<ul>
+  <li><strong>Agent definitions with the model fixed.</strong> <code>.claude/agents/builder.md</code> (Sonnet) and <code>runner.md</code> (Haiku), each with its brief contract and return cap in its instructions. orin is fixed to Opus. Spawning then picks the model by role, not by habit.</li>
+  <li><strong>A ledger.</strong> Each finished agent's tokens (the harness reports them) go on one line in <code>meta/tokens.md</code>, with role, model, job and tokens. A glance shows where the budget goes. For example, orin's matter-and-form review cost about 39 thousand tokens.</li>
+  <li><strong>A memory.</strong> The rule is saved for every session: Opus designs and judges, Sonnet builds, Haiku runs, and briefs are small in both directions.</li>
+</ul>
+<p class="meta">This page is the agreement. The memory and the agent definitions are how it is kept.</p>
+</main>
+</body>
+</html>
