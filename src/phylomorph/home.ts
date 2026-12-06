@@ -18,17 +18,24 @@ import {
   TAU,
 } from '../ink/index.ts';
 import './home-forms.ts';
-import { breath, circling, gold, green, light } from './home-kit.ts';
+import { breath, circling, gold, green, light, paler, rainbow } from './home-kit.ts';
 import { demo, phase, point, pulse, size } from './studies/study.ts';
 
 const ball = (f: Frame, r: number, options: DropOptions = gold): Drop =>
   drop(f.w / 2, f.h / 2, (size(f) * r) ** 2, options);
 
 // Every look, on every thing: a drop
+demo('g-plain', (s) =>
+  s.add({
+    material: (f) => ({ colour: rainbow(f), glow: 0, lit: 0 }),
+    drops: (f) => [ball(f, 0.2 + 0.03 * breath(f), {})],
+  }),
+);
+
 demo('g-glow', (s) =>
   s.add({
-    material: (f) => ({ glow: 0.15 + 0.75 * breath(f) }),
-    drops: (f) => [ball(f, 0.2 + 0.03 * breath(f))],
+    material: (f) => ({ colour: rainbow(f), glow: 0.3 + 0.7 * breath(f) }),
+    drops: (f) => [ball(f, 0.2 + 0.03 * breath(f), {})],
   }),
 );
 
@@ -37,20 +44,21 @@ demo('g-lit', (s) => {
   s.add({
     at: (f) => ({ box: [sun(f), 0.5] }),
     depth: -1,
-    material: { glow: 1, colour: hex('#fff3c8') },
+    material: (f) => ({ glow: 1, colour: paler(rainbow(f), 0.75) }),
     drops: (f) => [drop(0, 0, (size(f) * 0.07) ** 2, {})],
   });
   light(s, (f) => [sun(f), 0.5], 0.6, 1, -1);
-  s.add({ depth: 0, material: { colour: green, translucency: 1 }, drops: (f) => [ball(f, 0.24, {})] });
+  s.add({ depth: 0, material: (f) => ({ colour: rainbow(f), translucency: 1 }), drops: (f) => [ball(f, 0.24, {})] });
 });
 
 demo('g-shade', (s) => {
-  s.add({ material: { colour: green, lit: 1 }, drops: (f) => [ball(f, 0.26, {})] });
+  s.add({ material: (f) => ({ colour: rainbow(f), lit: 1 }), drops: (f) => [ball(f, 0.26, {})] });
   circling(s, 8000);
 });
 
 demo('g-parts', (s) =>
   s.add({
+    material: (f) => ({ colour: rainbow(f), glow: 0 }),
     drops: (f) => {
       const k = f.still ? 0.5 : phase(f, 8000);
       const centre = point(f, 0.5, 0.5);
@@ -59,7 +67,7 @@ demo('g-parts', (s) =>
         const a = (TAU * i) / 5 + 0.3;
         return [centre[0] + Math.sin(a) * reach * u, centre[1] - Math.cos(a) * reach * u];
       };
-      const whole = ball(f, 0.2);
+      const whole = ball(f, 0.2, {});
       const out = (u: number) => Array.from({ length: 5 }, (_, i) => spot(i, u));
       const beads = (u: number) => divide(whole, out(u), 1, f);
       if (k < 0.1) return [whole];

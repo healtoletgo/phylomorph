@@ -13,7 +13,7 @@ import {
   stroke,
   TAU,
 } from '../ink/index.ts';
-import { breath, circling, gold, light } from './home-kit.ts';
+import { breath, circling, gold, light, paler, rainbow } from './home-kit.ts';
 import { at as along, leaf, mixC, type Part, type Pt, spine, twig } from './plants.ts';
 import { demo, phase, pulse, size } from './studies/study.ts';
 
@@ -108,31 +108,46 @@ const crossing =
   ];
 
 // Every look, on every thing: a leaf
+demo('l-plain', (s) =>
+  layers(s, bigLeaf, (pt, f) =>
+    pt.kind === 'tissue'
+      ? { colour: rainbow(f), lit: 0, merge: 0, glow: 0 }
+      : { colour: paler(rainbow(f), 0.75), lit: 0, merge: 0, glow: 0, opacity: pt.kind === 'midrib' ? 0.8 : 0.5 },
+  ),
+);
 demo('l-glow', (s) =>
   layers(s, bigLeaf, (pt, f) => {
     const g = 0.2 + 0.7 * breath(f);
-    if (pt.kind === 'tissue') return { colour: hex('#f2c45e'), lit: 0, merge: 0, glow: g };
-    return { colour: hex('#fff3c8'), lit: 0, merge: 0, opacity: pt.kind === 'midrib' ? 0.8 : 0.5, glow: g * 0.5 };
+    if (pt.kind === 'tissue') return { colour: rainbow(f), lit: 0, merge: 0, glow: Math.min(1, g * 1.4) };
+    return {
+      colour: paler(rainbow(f), 0.75),
+      lit: 0,
+      merge: 0,
+      opacity: pt.kind === 'midrib' ? 0.8 : 0.5,
+      glow: g * 0.5,
+    };
   }),
 );
 demo('l-lit', (s) => {
   sunBehind(s, crossing(9000));
-  layers(s, bigLeaf, (pt) => (pt.kind === 'tissue' ? tissueOf(pt) : veinOf(pt)));
+  layers(s, bigLeaf, (pt, f) =>
+    pt.kind === 'tissue' ? tissueOf(pt, { colour: rainbow(f), tint: rainbow(f, 0.5) }) : veinOf(pt),
+  );
 });
 demo('l-parts', (s) =>
   layers(
     s,
     bigLeaf,
-    (pt) => (pt.kind === 'tissue' ? { colour: pt.colour, merge: 1, lit: 0.4 } : null),
+    (pt, f) => (pt.kind === 'tissue' ? { colour: rainbow(f), merge: 1, lit: 0.4, glow: 0 } : null),
     1,
     (d, _pt, f) => {
       const a = f.still ? 0.5 : pulse(f, 8000);
       return divide(d, {
         amount: a,
         number: 142,
-        radius: size(f) * 0.014,
-        budget: 30,
-        drift: (x, y) => [(x - f.w * 0.5) * 1.1, (y - f.h * 0.5) * 1.1 - size(f) * 0.25],
+        radius: size(f) * 0.02,
+        budget: 40,
+        drift: (x, y) => [(x - f.w * 0.5) * 0.3, (y - f.h * 0.5) * 0.3 - size(f) * 0.04],
         still: f.still,
       });
     },
