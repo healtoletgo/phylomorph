@@ -48,10 +48,10 @@ function surface(b: Body, f: Frame, k: number): Made {
       a[i + 2] = -u * sp + z * cp;
     }
   };
-  const of = (layer: 'skin' | Bones, tris: ArrayLike<number>, mask: Uint8Array | undefined): FieldMesh => {
-    const m = layer === 'skin' ? b.skin : layer;
+  const meshFor = (which: 'skin' | Bones, tris: ArrayLike<number>, mask: Uint8Array | undefined): FieldMesh => {
+    const m = which === 'skin' ? b.skin : which;
     if (scratch.length < m.pos.length) scratch = new Float32Array(m.pos.length);
-    const s = surfaceOf(b, layer, sk, view, scratch);
+    const s = surfaceOf(b, which, sk, view, scratch);
     turn(s.pos, target, -1);
     turn(s.nrm, [0, 0], 1);
     const tri: number[] = [];
@@ -61,11 +61,11 @@ function surface(b: Body, f: Frame, k: number): Made {
     }
     return { ...s, tri: Uint16Array.from(tri) } as unknown as FieldMesh;
   };
-  const skin = of('skin', b.triangles, skinMask);
+  const skin = meshFor('skin', b.triangles, skinMask);
   return {
     drops: [...sampleMesh(skin as never)],
     skin,
-    bones: bones ? of(bones, bones.tri, boneMask) : undefined,
+    bones: bones ? meshFor(bones, bones.tri, boneMask) : undefined,
   };
 }
 
