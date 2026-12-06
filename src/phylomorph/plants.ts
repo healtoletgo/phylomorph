@@ -198,7 +198,7 @@ function tissue(
   // the study drew veins as anti-aliased lines with .8 px of soft edge each side; ink finer than a pixel breaks up, so
   // a vein is never drawn narrower than that line was seen
   for (const v of veinPaths(o)) {
-    const hw = (s: number) => Math.max(0.7, v.hw(s));
+    const hw = (s: number) => Math.max(1.5, 1.6 * v.hw(s));
     out.push({
       kind: v.kind,
       path: v.path,
