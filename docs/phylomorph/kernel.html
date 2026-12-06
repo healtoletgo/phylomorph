@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Phylomorph: one ink, every look</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a design review for one reader who cares about beauty and about fewer words; calm, exact, no hype.
+   IDEA: a botanist's plate: specimens (the originals' capabilities) pinned and labelled by the mechanism that carries them.
+   PICTURE: the kernel as one pipeline: three ways to fill ink -> one ink buffer -> light, edges, air -> the picture.
+   COLOUR and TYPE: white paper, ink black, leaf green #3f6b2a, through-light lime #9fd64a as the one accent; Newsreader titles, Inter text.
+   LAYOUT: finding and picture first; then the rule, the kernel, the generalizations, the full inventory, the matrix, the order. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1410);--ink:light-dark(#141814,#e6ebe4);--mute:light-dark(#5b645a,#9aa598);--leaf:light-dark(#3f6b2a,#8cc46a);--lime:light-dark(#7fb52e,#a8e05a);--line:light-dark(#dfe5dc,#263026);--tint:light-dark(#f2f7ec,#162016)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.wrap{max-width:1140px;margin:0 auto}
+h1,h2,h3{font-family:Newsreader,Georgia,serif;font-weight:600;line-height:1.08;text-wrap:balance;margin:0 0 .4em}
+h1{font-size:clamp(32px,4.6vw,50px)}h2{font-size:clamp(25px,3vw,33px);margin-top:.2em}h3{font-size:20px;margin-top:1.4em}
+p,li{max-width:70ch}.mute{color:var(--mute)}.lede{font-size:18px}
+.top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(20px,4vw,48px);align-items:center}
+@media(max-width:860px){.top{grid-template-columns:1fr}}
+.fig svg{width:100%;height:auto;display:block}
+nav.scroll{display:flex;gap:18px;white-space:nowrap;padding:12px max(5vw,16px);border-block:1px solid var(--line);font-size:14px;overflow-x:auto}
+nav a{color:var(--leaf);text-decoration:none}@media(min-width:900px){nav.scroll{position:sticky;top:0;background:var(--bg);z-index:2}}
+table{border-collapse:collapse;width:100%;font-size:14.5px;margin:12px 0 4px}th,td{text-align:left;padding:7px 10px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}th{font-weight:600}
+.scroll{overflow-x:auto}code{font-size:.92em;background:var(--tint);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.rules{counter-reset:r;list-style:none;padding:0;display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr))}
+.rules li{counter-increment:r;padding:14px 16px 14px 52px;position:relative;background:var(--tint);border-radius:10px}
+.rules li::before{content:counter(r);position:absolute;left:16px;top:12px;font:600 22px Newsreader,serif;color:var(--leaf)}
+.k{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}.k section{border-top:3px solid var(--leaf);padding-top:10px}
+.st{font-size:12.5px;font-weight:600;white-space:nowrap;padding:1px 7px;border-radius:9px}.have{background:var(--tint);color:var(--leaf)}.part{background:light-dark(#fff4d6,#3a3118);color:light-dark(#7a5a00,#e7c76a)}.to{background:light-dark(#f3e9e7,#3a201c);color:light-dark(#9a3b2b,#f0a596)}
+details{border-top:1px solid var(--line);padding:10px 0}summary{cursor:pointer;font-weight:600;font-size:17px;min-height:30px}
+.matrix td,.matrix th{text-align:center}.matrix td:first-child,.matrix th:first-child{text-align:left}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+
+<header class="band"><div class="wrap top">
+<div>
+<p class="mute" style="margin:0 0 8px">Phylomorph design review · 5 December 2026 · revised after orin (verdict: accreting, fixes below taken)</p>
+<h1>Every look the explorations had comes from six mechanisms reading one ink buffer</h1>
+<p class="lede">The plant study and the body explorer each drew with code of their own: a switch on <em>what kind of thing this is</em> (leaf, vein, bark, petal; skin, bone, garment). Every branch of those switches turns out to be one of a few general mechanisms reading a few general values. Build those once, in the core, and each look works on every thing: lumpy ink lit like the body, a leaf in 3-D, veins in skin, a moon that is a lit sphere.</p>
+<p><strong>The bar:</strong> every capability below, at the originals' full sophistication. A capability is not ported until its original's picture is matched beside it, in every style, by day and by night.</p>
+</div>
+<div class="fig" aria-label="The kernel: three ways to fill ink write one ink buffer; light, edges and air read it">
+<svg viewBox="0 0 660 430" role="img">
+<defs><radialGradient id="sun" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffe9a8"/><stop offset=".5" stop-color="#cfe58a" stop-opacity=".55"/><stop offset="1" stop-color="#9fd64a" stop-opacity="0"/></radialGradient>
+<linearGradient id="lf" x1="0" x2="1"><stop offset="0" stop-color="#3f6b2a"/><stop offset="1" stop-color="#8ec53e"/></linearGradient></defs>
+<g font-family="Inter,sans-serif" font-size="13" fill="currentColor">
+<text x="14" y="26" font-weight="600">Fill</text>
+<g transform="translate(14,44)"><circle cx="22" cy="22" r="15" fill="currentColor" opacity=".85"/><circle cx="44" cy="26" r="10" fill="currentColor" opacity=".85"/><circle cx="34" cy="18" r="9" fill="currentColor" opacity=".85"/><text x="72" y="20">drops</text><text x="72" y="37" class="m" opacity=".6">merge 1: mercury</text></g>
+<g transform="translate(14,124)"><path d="M6 40 C 30 4, 70 0, 96 6 C 70 24, 40 40, 6 40Z" fill="url(#lf)"/><path d="M6 40 C 40 22, 70 10, 96 6" stroke="#2c4a1d" stroke-width="1.2" fill="none"/><text x="108" y="20">strokes</text><text x="108" y="37" opacity=".6">path, profile,</text><text x="108" y="52" opacity=".6">cross-section</text></g>
+<g transform="translate(14,214)"><path d="M10 50 L40 6 L70 30 L56 62 Z M40 6 L56 62 M10 50 L56 62" fill="#c9a48a" fill-opacity=".55" stroke="#6b4a36" stroke-width="1"/><text x="88" y="24">mesh</text><text x="88" y="41" opacity=".6">triangles, normals</text></g>
+<path d="M150 70 C 230 70, 240 190, 262 196 M216 160 C 240 160, 244 196, 262 200 M196 240 C 236 236, 240 206, 262 204" stroke="currentColor" stroke-opacity=".35" fill="none" stroke-width="1.4"/>
+<rect x="264" y="120" width="130" height="164" rx="10" fill="none" stroke="#3f6b2a" stroke-width="2"/>
+<text x="279" y="146" font-weight="600">ink buffer</text>
+<g opacity=".75" font-size="12"><text x="279" y="170">coverage · edge</text><text x="279" y="188">thickness</text><text x="279" y="206">normal · depth</text><text x="279" y="224">along · across · rest</text><text x="279" y="242">part · back depth</text><text x="279" y="262" opacity=".7">per pixel</text></g>
+<path d="M396 170 L430 112 M396 202 L430 202 M396 236 L430 290" stroke="currentColor" stroke-opacity=".35" fill="none" stroke-width="1.4"/>
+<circle cx="560" cy="96" r="54" fill="url(#sun)"/><text x="440" y="104" font-weight="600">light</text><text x="440" y="121" opacity=".6" font-size="12">front · through · behind</text>
+<text x="440" y="198" font-weight="600">edges</text><text x="440" y="215" opacity=".6" font-size="12">silhouette · contour · crease · hem</text>
+<text x="440" y="292" font-weight="600">depth's cues</text><text x="440" y="309" opacity=".6" font-size="12">haze · focus · softness</text>
+<text x="14" y="352" font-weight="600">Moves</text><text x="14" y="372" opacity=".7">bones turn drops by a share of their rotation; air, breath and pose move bones</text>
+<text x="14" y="396" font-weight="600">Looks</text><text x="14" y="414" opacity=".7">a style is weights on material, light and edges; a pattern is terms: source, curve, mask, axis</text>
+</g></svg></div>
+</div></header>
+
+<nav class="scroll" aria-label="Sections"><a href="#rule">The rule</a><a href="#kernel">The kernel</a><a href="#gen">Generalizations</a><a href="#inv">Every capability</a><a href="#matrix">Kinds × mechanisms</a><a href="#check">Language check</a><a href="#order">Order of work</a><a href="#ask">For Shawn</a></nav>
+
+<section class="band" id="rule"><div class="wrap">
+<h2>The rule: port every look, generalize every mechanism</h2>
+<p>This is the direction your last messages took (veins on a body, glowing meridians, translucent droplets, vessels inside soft tissue, lumpy ink lit like the body, a 3-D leaf), said as rules that can be applied to anything Phylomorph draws.</p>
+<ol class="rules">
+<li><strong>Name the phenomenon, not the object.</strong> A vein is not a feature; it is a stroke on its leaf, with its own colours, adding thickness. A leaf's underside is not a flag; it is its back face. Bark is not a mode; it is a round cross-section with a pattern along it.</li>
+<li><strong>A mechanism reads values, never kinds.</strong> A branch on <em>what thing this is</em> in a shader or a renderer is a defect. A branch on a value (thickness, normal, depth, distance to the edge) is the design.</li>
+<li><strong>Every filler gives every value.</strong> Drops, strokes and meshes each write coverage, edge, thickness, normal, depth, place along and across, rest position, part. Then every mechanism works on every thing without being told about it.</li>
+<li><strong>Every axis on every thing.</strong> A material axis, a light, an edge or a motion that works on one kind and not the others is a hole in the table, and the table is a test.</li>
+<li><strong>The originals are the reference pictures.</strong> No capability is dropped or approximated. A reference rig renders the originals at a fixed time, sun and number in every style by day and by night, and diffs the port against them. Matched means the diff says so, not the eye alone.</li>
+<li><strong>A new look grows the kernel by one general axis, or none.</strong> When a new exploration (water, fire, fabric, a flower that is an interface) needs something, find which mechanism it is; if none, add one general axis, reviewed by orin, that every kind gets.</li>
+</ol>
+</div></section>
+
+<section class="band" id="kernel" style="background:var(--tint)"><div class="wrap">
+<h2>The kernel</h2>
+<p>Six mechanisms and one buffer. Words already decided keep their meanings (thing, whole, place, drop, stroke, profile, material, number, frame, spring, depth's cues). orin reviewed the first draft; its corrections are folded in, and what it found the draft would have lost is now in the inventory.</p>
+<div class="k">
+<section><h3>1. Fill: drops, strokes, mesh</h3>
+<p>Three ways to put ink in the buffer, all of them drops underneath, so all can divide and gather.</p>
+<ul><li><strong>Drops</strong> sum as the field: mercury at <code>merge: 1</code>.</li>
+<li><strong>Strokes</strong>: drops along a path with a <code>profile</code> (the half-width along it; two sides allowed) and a new <code>cross-section</code>: how the surface rounds across it. Flat is a blade, round a stem or a tube, cupped a leaf; the field's own bulge is the default. It shapes the hard field's rise inward, so the normal comes from its slope, as ink's already does.</li>
+<li>A stroke's <strong>path may be 3-D</strong>, with an <em>orientation</em> along it: twist, curl and a leaf turning over are its orientation turning, never thinner than the study's 0.12 of its width (a leaf is never edge-on). What shows when it turns is its <strong>back face</strong>, a material axis: the study's paler underside and its 1.15× light through.</li>
+<li><strong>Mesh</strong>: a thing's <code>tris</code> (it already has them, for places) drawn as triangles, with a normal per drop. The body is drops at its vertices, so it too divides.</li></ul></section>
+<section><h3>2. The ink buffer holds the surface</h3>
+<p>Today it holds, per pixel: the field, colour, weight, warmth and the state's brightness and halo. It grows to hold what every mechanism reads:</p>
+<ul><li>coverage and distance to the edge (hard or merged)</li><li>thickness</li><li>normal and depth (written by mesh and 3-D strokes; derived from slope for drops)</li><li>place <em>along</em> and <em>across</em> (a stroke's s and its signed distance; a mesh's place; a drop's own angle and share)</li><li>rest position (the explorer's fields are keyed to the body at rest)</li><li>part: which thing, which garment layer</li><li>back-face depth, for a mesh's own thickness (the explorer's through-light)</li></ul>
+<p class="mute">Laid out once, for every writer, before any light is built. Cost: three or four more render targets; the bench decides which share.</p></section>
+<section><h3>3. Bones and air move things</h3>
+<p>Things nest today, each part in its whole. New: <strong>bones</strong>, each a pivot and a rotation; a drop turns about a bone by a share of its rotation (the study's continuous bend; the body's skinning is the same form with full shares, after a probe of the blending error). A plant's spine is bones; the skeleton is bones. Every motion is a mover on bones:</p>
+<ul><li><strong>air</strong>, a scene input like the clock: one-way, breath, gusts; it crosses the frame, windward first, near after far</li><li>a bone's answer is a weighted sum of <strong>springs</strong> (the core's <code>spring</code>, given a period and damping: a blade 1.3 s, a seed head 2.7 s, lightly damped) plus its own flutter, less for far things</li><li><strong>pose</strong> for the body; breath for everything</li></ul>
+<p>The CPU poses by the same sums as the GPU, so places and hits agree with the picture.</p></section>
+<section><h3>4. Light reads the surface</h3>
+<p>Lights are things (today). On a surface each light gives, by the values alone:</p>
+<ul><li><strong>front</strong>: normal toward the light, wrapped soft (<code>lit</code>)</li><li><strong>rim</strong>: thin tissue at the edge facing the light</li><li><strong>through</strong>: one law, light let through = <code>exp(−thickness / scale)</code> × <code>translucency</code> × <code>tint</code>. The explorer uses it as is; the study's per-vertex amounts are converted to thickness where strokes are written, and a probe shows the fit within 1/255. Its depth and night factors move to depth's cues and the palette.</li><li><strong>behind</strong>: the scene behind at coarse detail (the study's veil: low resolution, the sky blurred, no disc, veins or glints), seen through the thickness; drawn between bands of depth. The cheap path is the size rule's coarsest step, not a second path.</li><li><strong>shadow</strong>: one walk toward the light through depth, the ground in it, so the explorer's key shadow, its occlusion ring and ink's ambient shadow are one</li><li><strong>glow is light</strong>, kept apart from opacity: large lights (sun, moon) computed directly, small glowing shapes (a vein, a meridian) gathered by blur</li><li>one rim law, decided before building; one falloff, the study's two (sharp sky glow, smooth tissue glow) as its curve</li><li>some light is <strong>added</strong> (the seed heads' glints), so the compositing rule is an axis: over, added, least ink over the ground, see-through</li></ul></section>
+<section><h3>5. Material and pattern</h3>
+<p>The axes stay: colour, opacity, outline, translucency, glow, lit, merge, tint. One addition: <strong>pattern</strong>, a list of <em>terms</em>, each <strong>source → curve → mask → axis</strong> by an amount. A source is noise keyed by the number, a coordinate (along, across, distance to the edge, rest position) or data (the moon's seas, twenty discs and Tycho); the curve is any smooth curve (a Gaussian band for a crease, a step for a margin); the mask is itself a pattern (lichen only on old wood, away from the edge); the axis is colour, thickness or normal. "Fanned from the base" is a coordinate, not a case. Closed under itself, so not a table.</p>
+<p><strong>Veins</strong> are strokes on their leaf, with their own material: pale in front light, ink lit from behind, opacity rising with the light through, as the study draws them; and they add thickness. Meridians and vessels are the same, at places on skin, or inside it in 3-D.</p></section>
+<section><h3>6. Edges and air</h3>
+<p><strong>Edges</strong> are one detector on the buffer: a step in coverage (silhouette), in depth (contour), in normal (crease), in part or layer (hem, seam). A style weights each. Today's <code>outline</code> is the silhouette weight; the study keeps one: bark's faint dark edge.</p>
+<p><strong>Depth's cues</strong> (the decided word) are one function of depth for everything: haze toward the horizon, softness, and focus (the study: sharpest near depth 0.85, the very nearest soft again).</p>
+<p><strong>The size rule</strong> sets detail by size on screen, everywhere: vein levels, the moon's seas from 6 px, a bone's outline from 4–10 px, creases from 30–60 px, the veil's coarseness.</p>
+<p><strong>A style</strong> is weights on material, light and edges plus its compositing rule. The explorer's Silhouette, Contour, Transparent, Ink and Glow and the core's styles are the same table.</p></section>
+</div>
+</div></section>
+
+<section class="band" id="gen"><div class="wrap">
+<h2>Generalizations: special cases that disappear</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>In the originals</th><th>Was</th><th>Becomes</th></tr></thead><tbody>
+<tr><td>Study: <code>kind</code> 0–6 in the fragment shader</td><td>a switch on leaf, vein, bark, rim dot, petal</td><td>values: thickness, cross-section, pattern, a vein's own material, outline, the compositing rule; no kinds</td></tr>
+<tr><td>Study: leaf turning over</td><td>the vertex shader narrows the stroke through zero and sets an <em>under</em> flag</td><td>a 3-D stroke's orientation turning, never below 0.12 of its width; the underside is its back face, a material axis</td></tr>
+<tr><td>Study: bark lit round, faint dark edge</td><td>bark-only code</td><td>a round cross-section lit by the sun, plus its outline (the faint fixed edge)</td></tr>
+<tr><td>Study: veins dark backlit, pale in front</td><td>vein kinds 2 and 3</td><td>strokes with their own material (pale in front, ink behind), adding thickness</td></tr>
+<tr><td>Study: petal striation, crease, margin</td><td>petal-only noise</td><td>pattern terms: noise, a band across, a margin step</td></tr>
+<tr><td>Study: rim on thin edges</td><td>a uniform per kind</td><td>light's rim term on every surface</td></tr>
+<tr><td>Study: the veil, laid again between three depth bands</td><td>a framebuffer the leaf shader samples</td><td>light from behind: the scene at coarse detail, by bands of depth</td></tr>
+<tr><td>Study: moon phase, terminator, earthshine, seas</td><td>a 40-line moon shader</td><td>a sphere lit from a direction given by the date's phase, hard terminator; rim and earthshine terms; seas a data pattern</td></tr>
+<tr><td>Study: hills, sun disc, stars</td><td>a painted backdrop</td><td>things at depth: hills are strokes in haze, the sun a glowing drop, stars drops</td></tr>
+<tr><td>Study: two bones a stroke, air springs</td><td>per-stroke attributes</td><td>bones turning drops by a share of their rotation; air a scene input; a bone's answer a sum of springs</td></tr>
+<tr><td>Explorer: skinning (dual quaternions)</td><td>explorer-only</td><td>bones, the same as the plants'</td></tr>
+<tr><td>Explorer: contours, creases, hems</td><td>its own composite pass</td><td>the edge detector, every thing</td></tr>
+<tr><td>Explorer: key light and soft shadow</td><td>a fixed light from above left</td><td>the scene's sun (a style may hold it fixed); shadow by depth, every thing</td></tr>
+<tr><td>Explorer: bones under skin, skin under clothes</td><td>passes inked at a set strength</td><td>light from behind through a translucent layer</td></tr>
+<tr><td>Explorer: style switch (opaque, ink over ground, see-through, bones)</td><td>a switch on the style number</td><td>the compositing rule, one axis of a style</td></tr>
+<tr><td>Study and explorer: three shadows</td><td>ray walk, occlusion ring, ink's offset shadow</td><td>one walk through depth with the ground in it</td></tr>
+<tr><td>Explorer: feature strokes, meridians</td><td>ribbons in screen space</td><td>strokes at places on the mesh, carried by its bones</td></tr>
+<tr><td>Core: mercury ink</td><td>lit by a slope guess</td><td>the same light as the body: front, rim, through, shadow</td></tr>
+<tr><td>Core: <code>light</code> and <code>glow</code></td><td>two ways to give light</td><td>one: glow is light, kept apart from opacity; a pure light is a glowing drop no one sees</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band" id="inv" style="background:var(--tint)"><div class="wrap">
+<h2>Every capability of the originals, and what carries it</h2>
+<p>The checklist for "no compromises". <span class="st have">have</span> works in the core today; <span class="st part">part</span> started; <span class="st to">to build</span>. Each row is done only beside its original's picture.</p>
+<details open><summary>The plant study: light</summary><div class="scroll"><table class="stack"><thead><tr><th>Capability</th><th>Mechanism</th><th>State</th></tr></thead><tbody id="t-light"></tbody></table></div></details>
+<details><summary>The plant study: forms, growth and air</summary><div class="scroll"><table class="stack"><thead><tr><th>Capability</th><th>Mechanism</th><th>State</th></tr></thead><tbody id="t-form"></tbody></table></div></details>
+<details><summary>The plant study: sky, interface and machinery</summary><div class="scroll"><table class="stack"><thead><tr><th>Capability</th><th>Mechanism</th><th>State</th></tr></thead><tbody id="t-sky"></tbody></table></div></details>
+<details><summary>The body explorer</summary><div class="scroll"><table class="stack"><thead><tr><th>Capability</th><th>Mechanism</th><th>State</th></tr></thead><tbody id="t-body"></tbody></table></div></details>
+<details><summary>New, from your last messages</summary><div class="scroll"><table class="stack"><thead><tr><th>Capability</th><th>Mechanism</th><th>State</th></tr></thead><tbody id="t-new"></tbody></table></div></details>
+</div></section>
+
+<section class="band" id="matrix"><div class="wrap">
+<h2>Kinds × mechanisms: the table that is the test</h2>
+<p>Each cell is a test that draws the kind with the mechanism and checks it against a reference picture. Today most of the table is empty; when it is full, rule 4 holds.</p>
+<div class="scroll"><table class="matrix"><thead><tr><th>Mechanism</th><th>Drops</th><th>Strokes</th><th>Mesh</th><th>Lights and sky</th></tr></thead><tbody id="t-matrix"></tbody></table></div>
+</div></section>
+
+<section class="band" id="check" style="background:var(--tint)"><div class="wrap">
+<h2>Language check</h2>
+<ul>
+<li><strong>Words.</strong> New: <code>cross-section</code> (how a stroke's surface rounds across it; not "section", the docs' word for their parts), <code>orientation</code> (how a 3-D path turns; not "frame", which is an animation frame), <code>back face</code> (not "underside", near <code>Sides</code>), <code>bones</code> (pivot and rotation), <code>air</code> (the moving air only), <code>pattern</code> and its <code>terms</code> (not "layers": a layer is a garment's). Reused, not added: <code>spring</code> (the core's, given a period and damping), <em>depth's cues</em> for haze and focus, <em>ink buffer</em> for the per-pixel record, the size rule. Kept: <em>surface</em>, <em>number</em>, <em>profile</em>.</li>
+<li><strong>Kinds.</strong> Fewer: the study's seven shader kinds and the explorer's per-pass rules go. Things, materials, lights, styles stay first-class; bones are things' frames, so they can be named, passed and nested like any frame.</li>
+<li><strong>Kernel.</strong> Grows by the buffer's channels, cross-section, orientation, back face, bones, pattern and the compositing rule. Everything else reduces to them.</li>
+<li><strong>Second paths removed.</strong> light and glow become one; two through-light laws become one; three shadows become one walk; the veil and see-through layers become one; the explorer's style switch becomes the compositing rule; its key light and the scene's sun become one.</li>
+<li><strong>Holes.</strong> The matrix above. Known open: whether the Canvas fallback carries more than coverage and colour (proposed: no, it stays the honest still); CPU hits read field and posed triangles, not light.</li>
+</ul>
+</div></section>
+
+<section class="band" id="order"><div class="wrap">
+<h2>Order of work</h2>
+<p>Each step ends with the reference rig's diff, every style by day and night, the bench, and a merge. The hard edge and tint are already in.</p>
+<ol start="0">
+<li><strong>The reference rig</strong> (built: <code>node scripts/reference.ts shoot</code>, then <code>diff</code>). 55 shots, every one drawn twice and steady within one level: the study's hero, air, interface, grass and seedling views at day, dusk and night with the sun ahead and behind; the explorer's five styles by day and night, skin and bones, and its five palettes. About 2.7 minutes for all, seconds for one view with <code>--only</code>.</li>
+<li><strong>The buffer laid out once</strong> for every writer: thickness, normal, depth, back-face depth, along/across, rest position, part. Pixel-identical at defaults.</li>
+<li><strong>Decisions before light</strong>, each with a probe: the one through law (fit within 1/255), the one rim law, the one falloff, glow is light, the compositing rule.</li>
+<li><strong>Light reads it.</strong> Front, rim, through, behind (the veil), the shadow walk. Gate: "Light through a leaf" matched.</li>
+<li><strong>Cross-section, orientation and back face, pattern terms, veins.</strong> Then the study's plant rules ported verbatim into <code>plants.ts</code>, view by view, with numeric tests.</li>
+<li><strong>Bones, air, springs</strong>, after the probe of bone blending at the study's largest bend. CPU and GPU pose by one sum. Gate: "Grown, in moving air" matched, leaves turning over included.</li>
+<li><strong>Mesh and edges.</strong> The explorer's body in its five styles and six palettes, matched. Lumpy ink lit like the body falls out here; tested.</li>
+<li><strong>The sky as things.</strong> Sun, moon with phase and seas, stars, hills, the night's light from the moon. Gate: the study's backdrops matched.</li>
+<li><strong>Meridians, vessels.</strong> Vessel data needs an openly licensed model; candidates come to you first.</li>
+</ol>
+</div></section>
+
+<section class="band" id="ask" style="background:var(--tint)"><div class="wrap">
+<h2>For Shawn</h2>
+<ol>
+<li><strong>The rule needs no new principle.</strong> orin points out the canon already says it (a keyword must not decide a type; axes are orthogonal). What makes it bite here is the reference rig and the kinds × mechanisms table as tests, and orin checking each new axis against every kind. The rules are saved for every Phylomorph session.</li>
+<li><strong>Glow is light.</strong> Folding <code>light</code> into glow removes a word and a path, and changes every page that places a light. Recommendation: yes, decided in step 2, before light is built.</li>
+<li><strong>The explorer's fixed key light.</strong> Recommendation: the body is lit by the scene's sun like everything else; the explorer's look is a style that holds the sun above left.</li>
+</ol>
+</div></section>
+
+<script>{
+const S={have:'have',part:'part',to:'to build'};
+const row=([c,m,s])=>`<tr><td>${c}</td><td>${m}</td><td><span class="st ${s}">${S[s]}</span></td></tr>`;
+const T={
+'t-light':[
+['No outlines, no halo: fill, value and light only','edge weights 0','have'],
+['Soft edge like wet ink, in the stroke\'s own colour (no pale ring)','merge between 0 and 1; edge cut in own colour','part'],
+['Exact stroke widths, two unequal sides (a cupped leaf)','profile as half-width; Sides','have'],
+['Hard edge cut at screen pixels','merge 0','have'],
+['Softness by depth: far softest, focus at 0.85 sharpest, nearest soft again','air: focus','to'],
+['Haze toward the horizon by depth','air: haze','part'],
+['Seen through, diffused: what is behind, tinted by the leaf','light: behind','to'],
+['Laid again between three bands of depth, so a leaf sees the bands behind it','light: behind (the picture so far)','to'],
+['A bright small thing behind (the moon) spreads to a soft warmth through tissue','light: behind, blurred by thickness','to'],
+['Thickness: less light at base and midrib, more and yellower at margin and tip','thickness from section + profile','part'],
+['The glow per pixel: brightest and warmest toward the sun, softer and greener away','light: through, the study\'s profile','to'],
+['Tissue feels the light smoothly: no core, no ring','light: through profile (glowS)','to'],
+['Colour light takes through tissue','tint','have'],
+['Thick parts (stems, wood) let little through','thickness','part'],
+['Veins: midrib tapers base to tip','vein strokes (profile)','to'],
+['Side veins thinner, fainter, fading before the margin','vein strokes (profile, weight)','to'],
+['Veins dark backlit, pale and raised in front light, one blend','thickness under light: through vs front','to'],
+['Rim: thin tissue at the edge facing the sun','light: rim','to'],
+['Night: tissue darkens toward the night blue','palette, by day and night','part'],
+['Front light models the leaf (lit side)','light: front on normal','part'],
+['Petal striation fanning from the base, never to the tip','pattern: fanned layer','to'],
+['Petal flush from its number','pattern: low layer, number','to'],
+['Petal crease down the midrib','pattern: band across, normal','to'],
+['Petal margin thin, paler, glows more','pattern: margin band on colour and thickness','to'],
+['Bark lit round toward the sun, both sides half-lit when the light runs along it','section round + front light','to'],
+['Bark striations long along the axis, fine across','pattern: stretched layer','to'],
+['Fissures in old wood, rougher near the base','pattern: ridged layer by age','to'],
+['Lichen on old wood','pattern: thresholded layer','to'],
+['Bark fades out in back-light','light: through vs front','to'],
+['Bark\'s faint darker edge, a fixed 0.9 px line toward ink','outline','part'],
+['Underside paler when a leaf turns over; 1.15× light through it','back face, a material axis','to'],
+['A leaf never edge-on: turning narrows it to 0.12, not zero','orientation, least projected width','to'],
+['Veins pale (0.98, 0.98, 0.91) in front light, ink when lit from behind','a vein\'s own material','to'],
+['Vein levels shown by size','the size rule','to'],
+['Blades: rim brightest where light runs across them','one rim law','to'],
+['Blades: opacity grows with light from behind','light: through on opacity','to'],
+['Seed-head glints, added on top','compositing: added','to'],
+['Two glow falloffs: sharp for the sky, smooth for tissue','one falloff, its curve','to'],
+['Through-light depth factor, ×2.4 glow at night, tint whiter with distance, yellower toward the margin','depth\'s cues; palette; pattern on tint','to'],
+['The veil without veins, rims, glints or the sun\'s disc; a cheaper path when off','light: behind at coarse detail; the size rule','to'],
+['Focus and press: brightens in its own hue, glow bleeds past the edge, no outline','states: bright and halo','have'],
+['Press scales and lifts the thing','states: lift (scale to add)','part'],
+['Light never shapes: moving the sun rebuilds nothing','light only in the inking pass','have'],
+['No two leaves alike: size ±15%, hue ±4°, lightness ±6%, unequal halves, twist, vein count','number, a stream per part','part'],
+],
+'t-form':[
+['Leaf shapes (lance, oval, …) as profile functions','profile','part'],
+['Spine: a path bent by a heading along it','path','have'],
+['Blades, culms, nodding heads, glumes, seed heads, tufts','strokes; plant rules','to'],
+['Seedling with cotyledons and coat; shrub; bough with buds; vine','plant rules','to'],
+['Flower: petals, calyx, disc, centre, stem','plant rules; pattern','to'],
+['Growth where real plants grow: tips, base, unrolling base first, buds swelling','plant rules over age','to'],
+['A small wet bead where ink is being laid','a drop at the growing tip','to'],
+['Growing back, in reverse; children first','plant rules over age','to'],
+['Grown once, bent on the GPU; nothing rebuilt while the air moves','bones on the GPU','to'],
+['Up to two bones a stroke: what carries it, and its own','bones by weight','to'],
+['One spring, many stiffnesses, a pure function of time','spring on each bone','to'],
+['Air crosses the frame: windward first, near after far','air: delay by place and depth','to'],
+['Thin things bend more and settle sooner; seed heads lag and nod','spring period, damping','to'],
+['Leaves flutter; in strong air turn over','bone turning a 3-D frame','to'],
+['Breath air: out on the out-breath, gentler back on the in-breath','air: breath','to'],
+['One-way air; gusts as slow swells and quick flicker','air','to'],
+['Reduced motion: a one-way air held as a lean, breath air upright','air, still','to'],
+],
+'t-sky':[
+['Sky painted by time of day, kept until the time changes','palette and time; the ground','part'],
+['Hills in haze','strokes at depth; air: haze','to'],
+['Sun glow with the study\'s falloff, drawn under everything','a glowing drop; light falloff','part'],
+['Sun disc','a glowing drop','to'],
+['Moon: tonight\'s phase, terminator as a hard ellipse, waxing on the right','sphere lit from the phase\'s direction, hard edge','to'],
+['Moon face darker toward its rim; earthshine on the dark part','front light; faint light from the earth','to'],
+['Moon seas once gibbous (fullness over 0.45, disc 6 px or more), Tycho, a silver glow round it','pattern from data; the size rule; glow','to'],
+['At night the light behind the scene is the moon itself','the scene\'s light by time','part'],
+['Stars','drops at depth','to'],
+['Drag the sun or the moon','a light is a thing; a hit on it','part'],
+['Names on ink set along paths, shrinking with their thing to a floor','sit along a path (today: at a place)','part'],
+['Buttons at places, posed by the same sums','places; bones on the CPU','part'],
+['Hits on posed triangles, front to back, 2 px to spare','hit on the posed fill','part'],
+['One shared context; only views on screen draw; the loop sleeps','core','have'],
+['Lost context rebuilt; without WebGL2 a still from the same strokes','core','have'],
+['Honest timing: CPU issue and GPU finish','bench','have'],
+],
+'t-body':[
+['The skinned mesh (MakeHuman), posed','mesh; bones','to'],
+['Normals and depth per pixel','ink buffer','to'],
+['Key light from above left, soft shadow cast by protrusions','light: front, shadow by depth','to'],
+['Occlusion: the farther surface shaded beside a nearer edge; the nearer edge catching light','light: shadow and rim by depth','to'],
+['Contours where a nearer surface lies beside','edges: depth','to'],
+['Creases where two parts fold at one depth','edges: normal','to'],
+['Hems where a garment ends on skin','edges: part/layer','to'],
+['Head and neck fold as one part; the face kept quiet','part grouping; edge weights by part','to'],
+['Styles: Silhouette, Contour, Transparent, Ink, Glow','styles as weights','part'],
+['Palettes: Ember, Frost, Gilded, Sienna, Umber, Water','palettes','part'],
+['Bones seen through skin, each outlined by its size','light: behind; edges by part','to'],
+['Skin under clothes inked at a see-through strength','light: behind','to'],
+['Feature strokes hidden by the skin in front','strokes at places, depth-tested','to'],
+['A seen colour as ink over the ground (least opacity that makes it)','inking pass','part'],
+['Faceless head; lids that shut','the mesh\'s data','to'],
+['Through-light by the body\'s own thickness (back-face depth), exp(−t/0.028)','the one through law; back-face depth','to'],
+['Face features inked darker, never lighter (darken, line, pool)','pattern terms on colour, darken only','to'],
+['Wash pooling at the edge (Ink style)','pattern on distance to the edge','to'],
+['Glow style: a blurred copy of coverage','glow is light, gathered by blur','part'],
+['Normals smoothed at grazing angles; shadow blur that respects depth','light: front; the shadow walk','to'],
+['Fields keyed to the body at rest','rest position in the buffer','to'],
+['Others dimmed around a selected bone','states: selected','part'],
+['Pinholes closed at the lip seam; head and face handled as one part','part grouping','to'],
+['Meridians, acupoints, chakras as layers','strokes and drops at places','to'],
+],
+'t-new':[
+['Lumpy ink shaded like the body','drops write normal; light: front, shadow','to'],
+['A 3-D leaf: curl, twist, turning to the sun','3-D path frame; section','to'],
+['Translucent droplets glowing at their rims','thickness + translucency + tint on drops','part'],
+['Veins in skin; veins in droplets','vein strokes at places','to'],
+['Meridians that glow and light the tissue round them','vein strokes; glow is light','to'],
+['Vessels inside soft tissue, in 3-D, seen through it','3-D strokes inside; light: behind','to'],
+['Beads keep their material and their veins\' thickness when a thing divides','drops carry values','part'],
+]};
+for(const id in T) document.getElementById(id).innerHTML=T[id].map(row).join('');
+const M=[['Merge / hard edge','have','have','to','to'],['Thickness and the through law','have','part','to','—'],['Front light on a normal','part','part','to','to'],['Rim','to','to','to','to'],['Back face','—','to','to','—'],['Light from behind (veil)','to','to','to','—'],['Shadow walk','part','part','to','to'],['Cross-section','—','to','—','to'],['Pattern terms','to','to','to','to'],['Veins with their own material','to','to','to','—'],['Glow is light','part','part','to','part'],['Compositing rule','part','part','to','to'],['Edges: silhouette','have','have','to','—'],['Edges: contour, crease, hem','to','to','to','—'],['Bones and air','to','to','to','—'],['Depth\'s cues','part','part','to','part'],['Size rule','part','part','to','to'],['Divide and gather','have','have','to','to'],['Places and hits','have','have','part','part']];
+const cell=s=>s==='—'?'<td class="mute">—</td>':`<td><span class="st ${s}">${S[s]}</span></td>`;
+document.getElementById('t-matrix').innerHTML=M.map(([m,...c])=>`<tr><td>${m}</td>${c.map(cell).join('')}</tr>`).join('');
+}</script>
+</body></html>
