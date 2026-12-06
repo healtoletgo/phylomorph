@@ -43,15 +43,13 @@ drawn live by the library, never mocked up, and moves. Source: `src/phylomorph/h
   words back; the designer runs `npm run check` (about 8 s) before each push.
 - **One worktree per builder**, in the session scratchpad (`pub` for home-page work, `wt-stroke` for library and light).
   The designer rebases each onto `origin/main`, rebuilds the generated `docs/` rather than merging them, checks and pushes.
-- Publish with the session's ship script (rebase with autostash, build, lint, check, commit, push; stops on failure and
+- Publish with `scripts/ship-worktree.sh <worktree> <message-file>` (rebase with autostash, build, lint, check, commit, push; stops on failure and
   saves the work). Builders never `git reset --hard`; in prototype mode they still lint and type-check.
 - Token ledger: healtoletgo `meta/tokens.md`. Fresh builders with tight briefs have been the cheapest (50 to 60k tokens);
   long-continued ones grow past 150k.
 
 ## State and next (updated late 2026-12-06)
 
-- Live and real: the drop and leaf columns, the matter swatches (colour, opacity, translucency, glow, outline), the ink and
-  plant form cards, the ensō and leaf build strips.
 - Done: every grid cell, all eleven matter swatches, the three form cards and the three build strips are live.
 - Next: the photos (hero, study cards, scene shots) as live canvases; haze; the thickness swatch's weak rim; the fold's
   midrib valley is still faint; the hand's beads are larger than the drop's (it holds more ink); bands in the near hills.
