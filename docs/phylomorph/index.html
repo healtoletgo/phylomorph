@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Phylomorph: one library</title>
+<title>Phylomorph: one set of primitives</title>
 <style>
   :root { --ground: #1d241b; --panel: #232b20; --text: #ece7db; --soft: #c9c6b8; --muted: #9aa190; --line: rgba(236,231,219,.13); --gold: #f2c45e; --green: #8fb07c; }
   * { box-sizing: border-box; }
@@ -49,23 +49,172 @@
   nav.toc a { color: var(--soft); text-decoration: none; display: block; padding: 2px 0; }
   nav.toc a:hover { color: var(--gold); }
   @media (max-width: 640px) { nav.toc { columns: 1; } }
+  .prims { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+  .prims figure { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px 14px; }
+  .prims svg { max-height: 110px; }
+  .build { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .build figure { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px; }
+  .build figcaption { font-size: 12.5px; line-height: 1.4; }
+  @media (max-width: 640px) { .build { grid-template-columns: repeat(2, 1fr); } .build figure:last-child { grid-column: span 2; } }
+  table.apart td:first-child { color: var(--gold); }
 </style>
 </head>
 <body>
 <main>
-<h1>Phylomorph: one library</h1>
-<p class="lede"><a class="open" href="scene.html">Open the scene →</a> A hill, a blade of grass, a branch, a person and an ensō, made of one ink and lit by one light, so any of them can become any other.</p>
-<p class="meta">A design, 2026-12-05. The shared ink core (<code>src/ink</code>) draws the scene, these studies, and the original guide’s shared-core examples. This page says how the natural world and the human form are built on it, adding no kind of thing, and what the core gains. The scene below is the evidence. It replaces an earlier attempt that wrote a new renderer from scratch and lost the look of the studies; that attempt is <a href="archive/codex-breathing-meadow.html">archived</a>.</p>
+<h1>Phylomorph: one set of primitives</h1>
+<p class="lede"><a class="open" href="scene.html">Open the scene →</a> Three studies, each beautiful in its own way, taken apart into one small set of primitives, and each put back together from them, with nothing lost.</p>
+<p class="meta">A design, revised 2026-12-05. The shared ink core (<code>src/ink</code>) draws the scene and the studies. The first half of this page is the design: the model the library is built to. The second half is the record of the first pass, kept for its reasoning and evidence. Each capability of the originals is listed, with its state, on <a href="kernel.html">the kernel review</a>.</p>
 
 <a class="hero" href="scene.html"><figure style="margin:22px 0 4px"><img src="img/hero.jpg" alt="Dusk: a dark ink figure sits cross-legged on a low crest, left of centre, facing a sun low over hazy hills; a large golden ensō, brushed in ink, nearly circles the sun; a branch with hanging leaves reaches in over the top-left corner, and tall plumes stand against the light at the right edge."></figure><span>Open the scene →</span></a>
-<nav aria-label="Design studies" class="try"><a href="ink.html">Ink and light</a> · <a href="plant.html">Plants in ink</a> · <a href="body.html">The body in ink</a></nav>
-<p class="meta">Evening, one breath. Drag the sun (its height is the time of day: Day, Dusk and Night), change the palette, divide any part into drops and gather it back, and style the person's skin, clothes and bones apart.</p>
+<nav aria-label="Design studies" class="try"><a href="ink.html">Ink and light</a> · <a href="plant.html">Plants in ink</a> · <a href="body.html">The body in ink</a> · <a href="kernel.html">Every capability, and its state</a></nav>
 
 <nav class="toc" aria-label="Contents">
-  <a href="#principles">1 Principles</a><a href="#kernel">2 The kernel</a><a href="#reduces">3 Everything reduces to it</a><a href="#stroke">4 One form, many things</a><a href="#person">5 The person</a><a href="#air">6 Air</a><a href="#divide">7 Divide and gather</a><a href="#light">8 Light</a><a href="#table">9 What applies to what</a><a href="#become">10 Becoming one another</a><a href="#possible">11 What it makes possible</a><a href="#limits">12 Limits</a><a href="#changes">13 What the core gains</a><a href="#check">14 Language check</a><a href="#review">15 Review</a><a href="#second">16 Adversarial review</a><a href="#third">17 Third pass</a><a href="#release">18 Library review</a>
+  <a href="#idea">1 The idea</a><a href="#primitives">2 The primitives</a><a href="#apart">3 Three studies, taken apart</a><a href="#together">4 Put back together</a><a href="#across">5 Across kinds</a><a href="#edge">6 One edge</a><a href="#stands">7 Where the library stands</a><a href="#lcheck">8 Language check</a><a href="#record">The record of the first pass</a>
 </nav>
 
-<h2 id="principles"><span class="n">1</span>Principles</h2>
+<h2 id="idea"><span class="n">1</span>The idea</h2>
+<p>There were three studies, each beautiful in its own way:</p>
+<ul>
+  <li><strong>Mercury ink and light.</strong> Liquid ink that flows, necks, merges and splits like mercury, and light that glows with soft edges. The sun, the hills and the sky fit it well.</li>
+  <li><strong>Vegetation.</strong> Plants in 2½-D, as real and natural as they can be: sun through leaves, crisp veins, believable growth, wind.</li>
+  <li><strong>The human body.</strong> A body that has to be shaded, because much of what makes it read as a person shows only in its shadows: a real skeleton, skin and clothes, breath, natural movement. None of the other inks was shaded like this.</li>
+</ul>
+<p>They are to be <strong>one thing</strong>. Petals grow from a person's back like butterfly wings. Hands and arms grow into a plant until the person is drawn into becoming one. A body dissolves into drops. Drops stream from the chest and go somewhere else.</p>
+<div class="card">
+  <p><strong>Unify by union, not by intersection.</strong> The first attempts kept only what the three studies shared, called it ink, and everything looked like plain ink. Here each study is taken apart into primitives. The primitives are made general, so that every capability of every study works on every thing. Each study is then rebuilt from them, matched to its original picture. A leaf can be shaded like a face, a face can be lit through like a leaf, and both can part into mercury.</p>
+  <p>The same few words name what you see, how you think about it and what the code calls. There is no second set of words for the code and none for the user.</p>
+</div>
+
+<h2 id="primitives"><span class="n">2</span>The primitives</h2>
+<p>Every thing is <strong>bones</strong> with a <strong>surface</strong> around them, in a <strong>material</strong>, seen by <strong>light</strong>, moved by <strong>movers</strong>, joined to other ink by <strong>merge</strong>. Each sits at a <strong>depth</strong>, and its <strong>number</strong> fixes its shape. That is the whole kernel. Kinds such as leaf, head and ensō are not in it. Each kind is a recipe that fills these in.</p>
+<div class="prims">
+  <figure><svg viewBox="0 0 160 120" aria-hidden="true"><g stroke="#9aa190" stroke-width="1.6" fill="none"><circle cx="30" cy="60" r="2.5" fill="#9aa190"/><path d="M60 95 C70 70, 80 50, 100 30"/><path d="M110 100 L120 70 L140 50 M120 70 L105 45"/></g><g fill="#f2c45e"><circle cx="60" cy="95" r="3"/><circle cx="110" cy="100" r="3"/><circle cx="120" cy="70" r="3"/></g></svg>
+    <figcaption><strong>Bones.</strong> A thing's inner structure: points and paths that turn about pivots. A drop's bone is a point, a stroke's is its path, a plant's is its stems and veins, a body's is its skeleton. Motion and growth act here.</figcaption></figure>
+  <figure><svg viewBox="0 0 160 120" aria-hidden="true"><path d="M60 95 C70 70, 80 50, 100 30" stroke="#9aa190" stroke-width="1" fill="none" stroke-dasharray="3 3"/><path d="M52 96 C58 70, 72 44, 100 30 C 92 56, 80 78, 68 98 Z" fill="#c9c6b8" opacity=".85"/><circle cx="30" cy="60" r="12" fill="#c9c6b8" opacity=".85"/><path d="M110 100 L120 70 L140 50" stroke="#c9c6b8" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity=".85"/></svg>
+    <figcaption><strong>Surface.</strong> What lies around the bones: a radius about a point, a profile along a path, skin over a skeleton (a mesh). Every surface says, at each pixel, how far it is from its edge, its thickness, its normal and its depth.</figcaption></figure>
+  <figure><svg viewBox="0 0 160 120" aria-hidden="true"><defs><filter id="pb" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter></defs><circle cx="34" cy="60" r="16" fill="#3f6b2a"/><circle cx="80" cy="60" r="16" fill="#d9b49a"/><circle cx="126" cy="60" r="20" fill="#f2c45e" filter="url(#pb)" opacity=".8"/><circle cx="126" cy="60" r="14" fill="#f2c45e"/></svg>
+    <figcaption><strong>Material.</strong> Colour, opacity, outline, translucency, tint, glow, lit and pattern, plus how its back face differs. Each one is an axis that works on every surface.</figcaption></figure>
+  <figure><svg viewBox="0 0 160 120" aria-hidden="true"><defs><radialGradient id="pl"><stop offset="0" stop-color="#fbe3a4"/><stop offset=".4" stop-color="#f2c45e" stop-opacity=".55"/><stop offset="1" stop-color="#f2c45e" stop-opacity="0"/></radialGradient><linearGradient id="ps" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ece7db"/><stop offset="1" stop-color="#4a4a40"/></linearGradient></defs><circle cx="40" cy="44" r="40" fill="url(#pl)"/><circle cx="104" cy="70" r="26" fill="url(#ps)"/></svg>
+    <figcaption><strong>Light.</strong> Glow with no edge. It reads the surface: front light on its normal, the rim, light through its thickness, what lies behind it, and shadow cast by depth. Glow and pulses are light, never ink.</figcaption></figure>
+  <figure><svg viewBox="0 0 160 120" aria-hidden="true"><g fill="#c9c6b8"><circle cx="40" cy="60" r="18"/><circle cx="66" cy="60" r="9"/><path d="M48 52 Q 56 58 62 54 L 62 66 Q 56 62 48 68 Z"/><circle cx="110" cy="60" r="18"/><circle cx="140" cy="60" r="9"/></g></svg>
+    <figcaption><strong>Merge.</strong> How surfaces join. At 1 they flow together like mercury, necking as they part. At 0 each keeps its own exact edge, the way leaf tissue overlaps. Parting and joining are what merge looks like over time.</figcaption></figure>
+  <figure><svg viewBox="0 0 160 120" aria-hidden="true"><path d="M10 80 C 40 30, 60 30, 80 60 S 120 90, 150 40" stroke="#f2c45e" stroke-width="2" fill="none"/><g stroke="#9aa190" stroke-width="1.2"><path d="M10 100 H150"/></g><text x="12" y="114" style="font-size:11px">breath · clock · air · age · pose</text></svg>
+    <figcaption><strong>Movers.</strong> Readings of time: breath, clock, bell, air, a plant's age, a body's pose and route. They turn bones and change materials. Light, time and redrawing never change a thing's shape. Only growth does.</figcaption></figure>
+</div>
+<p class="meta">Two coordinates go with these. <strong>Depth</strong> puts each thing on its plane, from the far mountains to the camera plane where the interface lives. Ink merges only within its own depth, and depth's cues (haze, focus, softness) are one function of it. A thing's <strong>number</strong> generates its whole shape, with one stream per part. The verbs (divide, gather, settle, swell, lean, turn, warm…) are functions over these, so every verb works on every thing.</p>
+
+<h2 id="apart"><span class="n">3</span>Three studies, taken apart</h2>
+<p>Each look the originals had, found in the primitive that carries it. Once it lives there, it works on every thing.</p>
+<div class="scroll"><table class="apart">
+  <tr><th>Study</th><th>What made it beautiful</th><th>Primitive</th><th>So now, for instance</th></tr>
+  <tr><td>Mercury ink</td><td>Drops that run together, neck and split</td><td>surface (point) + merge</td><td>a body's skin necks into the drops leaving it</td></tr>
+  <tr><td></td><td>Glow, warmth, light coming out of warmed ink</td><td>light; material (glow)</td><td>a leaf's veins or a body's meridians glow</td></tr>
+  <tr><td></td><td>Divide, gather, settle, swell</td><td>verbs on bones and surface</td><td>a hill divides; a flower gathers into a hand</td></tr>
+  <tr><td>Vegetation</td><td>Exact tapered profiles, two sides, cupped</td><td>surface (path, profile, cross-section)</td><td>an ensō's brush, a forearm, a wing</td></tr>
+  <tr><td></td><td>Growth from the tips, unrolling, buds swelling</td><td>movers (age) on bones</td><td>petals grow from a person's back</td></tr>
+  <tr><td></td><td>Wind: springs, windward first, near after far</td><td>movers (air) on bones</td><td>hair, clothes, a released stream sway in the same air</td></tr>
+  <tr><td></td><td>Sun through a leaf, yellower at the margin; veins dark against it</td><td>light (through thickness, tint)</td><td>skin or a drop lit from behind</td></tr>
+  <tr><td></td><td>Crisp veins that add thickness</td><td>bones with their own surface and material</td><td>vessels and meridians inside the body</td></tr>
+  <tr><td></td><td>The hard edge of tissue; a paler underside</td><td>merge 0; material (back face)</td><td>a petal-wing turning over</td></tr>
+  <tr><td></td><td>Haze, focus by depth; no two leaves alike</td><td>depth; number</td><td>far figures in haze; no two figures alike</td></tr>
+  <tr><td>The body</td><td>A real skeleton, poses, natural routes, breath</td><td>bones; movers (pose, breath)</td><td>a plant breathes; a branch moves through poses</td></tr>
+  <tr><td></td><td>Skin over the skeleton, every detail</td><td>surface (mesh)</td><td>any shape with data behind it</td></tr>
+  <tr><td></td><td>Shading: detail that shows only in shadow (nose, chin, collarbone)</td><td>light (front, shadow by depth) reading the normal</td><td>lumpy ink, a 3-D leaf, an ensō shaded like a body</td></tr>
+  <tr><td></td><td>Contours and creases without outlines</td><td>light and material reading steps in depth and normal</td><td>a leaf folding over itself</td></tr>
+  <tr><td></td><td>Skin, bones and clothes, each styled apart</td><td>separate things on the same bones, each with its own material</td><td>a plant's wood and leaves, each with its own material</td></tr>
+</table></div>
+
+<h2 id="together"><span class="n">4</span>Put back together</h2>
+<p>Three things built from the same primitives, one column each. The kind is only which bones, which surface and which material. Light and merge are the same for all three.</p>
+
+<h3>An ensō</h3>
+<div class="build">
+  <figure><svg viewBox="0 0 160 160"><path d="M112 118 A 50 50 0 1 1 128 76" stroke="#9aa190" stroke-width="1.5" fill="none" stroke-dasharray="3 4"/><circle cx="112" cy="118" r="3" fill="#f2c45e"/><circle cx="128" cy="76" r="3" fill="#f2c45e"/></svg><figcaption>Bones: one path, laid by the out-breath</figcaption></figure>
+  <figure><svg viewBox="0 0 160 160"><path d="M112 118 A 50 50 0 1 1 128 76" stroke="#c9c6b8" stroke-width="11" fill="none" stroke-linecap="round"/><path d="M128 76 Q 131 86 129 96" stroke="#c9c6b8" stroke-width="4" fill="none" stroke-linecap="round"/></svg><figcaption>Surface: a brush profile, full in the middle, a dry tail</figcaption></figure>
+  <figure><svg viewBox="0 0 160 160"><path d="M112 118 A 50 50 0 1 1 128 76" stroke="#f2c45e" stroke-width="11" fill="none" stroke-linecap="round"/><path d="M128 76 Q 131 86 129 96" stroke="#f2c45e" stroke-width="4" fill="none" stroke-linecap="round"/></svg><figcaption>Material: gold, glow 0.55, merge 1</figcaption></figure>
+  <figure><svg viewBox="0 0 160 160"><defs><filter id="eg" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7"/></filter></defs><path d="M112 118 A 50 50 0 1 1 128 76" stroke="#f2c45e" stroke-width="16" fill="none" filter="url(#eg)" opacity=".7"/></svg><figcaption>Light: its glow, plus front light on its rounded cross-section</figcaption></figure>
+  <figure><svg viewBox="0 0 160 160"><path d="M112 118 A 50 50 0 1 1 128 76" stroke="#f2c45e" stroke-width="16" fill="none" filter="url(#eg)" opacity=".55"/><path d="M112 118 A 50 50 0 1 1 128 76" stroke="#f2c45e" stroke-width="11" fill="none" stroke-linecap="round"/><path d="M107 120 Q 100 126 96 128" stroke="#f2c45e" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="92" cy="131" r="5" fill="#f2c45e"/><circle cx="80" cy="140" r="3.5" fill="#f2c45e"/></svg><figcaption>Merge: beads neck off and travel to the heart</figcaption></figure>
+</div>
+
+<h3>A leaf</h3>
+<div class="build">
+  <figure><svg viewBox="0 0 160 160"><g stroke="#9aa190" stroke-width="1.5" fill="none"><path d="M30 136 C 60 110, 92 70, 132 28"/><path d="M62 108 L 46 86 M62 108 L 84 104 M84 84 L 66 62 M84 84 L 106 80 M104 62 L 90 44 M104 62 L 122 58"/></g><circle cx="30" cy="136" r="3" fill="#f2c45e"/><circle cx="62" cy="108" r="2.5" fill="#f2c45e"/></svg><figcaption>Bones: a midrib and veins, which turn in the air</figcaption></figure>
+  <figure><svg viewBox="0 0 160 160"><path d="M30 136 C 30 96, 70 46, 132 28 C 120 80, 80 124, 30 136 Z" fill="#c9c6b8" opacity=".85"/><path d="M14 22 Q 36 34 58 22" stroke="#c9c6b8" stroke-width="1.5" fill="none"/><text x="36" y="48" text-anchor="middle" style="font-size:10px">cupped</text></svg><figcaption>Surface: a profile on each side, a cupped cross-section, veins adding thickness</figcaption></figure>
+  <figure><svg viewBox="0 0 160 160"><path d="M30 136 C 30 96, 70 46, 132 28 C 120 80, 80 124, 30 136 Z" fill="#46603a"/><g stroke="#8fb07c" stroke-width="1.4" fill="none"><path d="M30 136 C 60 110, 92 70, 132 28"/><path d="M62 108 L 46 86 M62 108 L 84 104 M84 84 L 66 62 M84 84 L 106 80 M104 62 L 90 44 M104 62 L 122 58" stroke-width=".9"/></g></svg><figcaption>Material: green, translucency 1, a yellow-green tint, merge 0, a paler back face</figcaption></figure>
+  <figure><svg viewBox="0 0 160 160"><defs><radialGradient id="ls" cx=".62" cy=".38"><stop offset="0" stop-color="#fbe3a4"/><stop offset=".35" stop-color="#f2c45e" stop-opacity=".6"/><stop offset="1" stop-color="#f2c45e" stop-opacity="0"/></radialGradient></defs><rect width="160" height="160" fill="url(#ls)"/></svg><figcaption>Light: the sun behind it</figcaption></figure>
+  <figure><svg viewBox="0 0 160 160"><defs><radialGradient id="lt" cx=".62" cy=".38"><stop offset="0" stop-color="#d8ec7a"/><stop offset=".6" stop-color="#7fb52e"/><stop offset="1" stop-color="#3f6b2a"/></radialGradient><filter id="lv"><feGaussianBlur stdDeviation="2.5"/></filter></defs><rect width="160" height="160" fill="url(#ls)" opacity=".6"/><path d="M30 136 C 30 96, 70 46, 132 28 C 120 80, 80 124, 30 136 Z" fill="url(#lt)"/><g stroke="#2c4220" fill="none"><path d="M30 136 C 60 110, 92 70, 132 28" stroke-width="2"/><path d="M62 108 L 46 86 M62 108 L 84 104 M84 84 L 66 62 M84 84 L 106 80 M104 62 L 90 44 M104 62 L 122 58" stroke-width="1"/></g></svg><figcaption>Lit through: brighter where it is thin, veins dark against it</figcaption></figure>
+</div>
+
+<h3>A head</h3>
+<div class="build">
+  <figure><svg viewBox="0 0 160 160"><g stroke="#9aa190" stroke-width="1.4" fill="none"><path d="M66 36 C 84 26, 106 30, 110 48 C 112 58, 112 64, 114 70 L 112 84 C 112 96, 108 104, 98 106 C 92 107, 86 104, 82 98"/><circle cx="98" cy="60" r="6"/><path d="M60 110 C 56 90, 50 60, 66 36"/></g><g fill="#f2c45e"><circle cx="72" cy="118" r="3"/><circle cx="72" cy="130" r="3"/><circle cx="72" cy="142" r="3"/><circle cx="84" cy="96" r="2.5"/></g></svg><figcaption>Bones: a skull, a jaw that opens, a neck that turns</figcaption></figure>
+  <figure><svg viewBox="0 0 160 160"><path id="hd" d="M62 30 C 80 18, 108 22, 114 44 C 117 54, 116 60, 118 66 L 126 80 L 118 84 C 120 88, 121 90, 118 93 C 121 96, 119 99, 116 100 C 117 106, 114 110, 104 112 C 98 114, 94 116, 92 124 L 94 156 L 58 156 C 58 132, 52 120, 46 104 C 38 80, 42 44, 62 30 Z" fill="#c9c6b8" opacity=".85"/><g stroke="#232b20" stroke-width=".6" opacity=".5" fill="none"><path d="M62 30 L 80 60 L 114 44 M80 60 L 118 66 M80 60 L 104 112 M80 60 L 46 104 M80 60 L 92 124"/></g></svg><figcaption>Surface: the skin, a mesh skinned to those bones</figcaption></figure>
+  <figure><svg viewBox="0 0 160 160"><path d="M62 30 C 80 18, 108 22, 114 44 C 117 54, 116 60, 118 66 L 126 80 L 118 84 C 120 88, 121 90, 118 93 C 121 96, 119 99, 116 100 C 117 106, 114 110, 104 112 C 98 114, 94 116, 92 124 L 94 156 L 58 156 C 58 132, 52 120, 46 104 C 38 80, 42 44, 62 30 Z" fill="#d9b49a"/><g stroke="#f4ead8" stroke-width="1" opacity=".35" fill="none"><path d="M66 36 C 84 26, 106 30, 110 48 C 112 58, 112 64, 114 70 L 112 84 C 112 96, 108 104, 98 106"/><circle cx="98" cy="60" r="6"/></g></svg><figcaption>Material: skin, lit 1, slightly translucent, so the skull shows when asked</figcaption></figure>
+  <figure><svg viewBox="0 0 160 160"><defs><linearGradient id="kl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6e0" stop-opacity=".9"/><stop offset="1" stop-color="#fff6e0" stop-opacity="0"/></linearGradient></defs><rect width="160" height="160" fill="url(#kl)" opacity=".5"/><path d="M20 20 L 50 44" stroke="#f2c45e" stroke-width="2" marker-end="url(#ar)"/></svg><figcaption>Light: a key light from above left, with shadow cast by depth</figcaption></figure>
+  <figure><svg viewBox="0 0 160 160"><defs><linearGradient id="hs" x1=".1" y1=".05" x2=".9" y2=".95"><stop offset="0" stop-color="#ecd2bc"/><stop offset=".55" stop-color="#cfa385"/><stop offset="1" stop-color="#8a6450"/></linearGradient><filter id="hb"><feGaussianBlur stdDeviation="2.2"/></filter><clipPath id="hc"><path d="M62 30 C 80 18, 108 22, 114 44 C 117 54, 116 60, 118 66 L 126 80 L 118 84 C 120 88, 121 90, 118 93 C 121 96, 119 99, 116 100 C 117 106, 114 110, 104 112 C 98 114, 94 116, 92 124 L 94 156 L 58 156 C 58 132, 52 120, 46 104 C 38 80, 42 44, 62 30 Z"/></clipPath></defs><path d="M62 30 C 80 18, 108 22, 114 44 C 117 54, 116 60, 118 66 L 126 80 L 118 84 C 120 88, 121 90, 118 93 C 121 96, 119 99, 116 100 C 117 106, 114 110, 104 112 C 98 114, 94 116, 92 124 L 94 156 L 58 156 C 58 132, 52 120, 46 104 C 38 80, 42 44, 62 30 Z" fill="url(#hs)"/><g clip-path="url(#hc)" fill="#5a3e30" filter="url(#hb)" opacity=".55"><ellipse cx="114" cy="88" rx="6" ry="3"/><ellipse cx="100" cy="118" rx="12" ry="5"/><ellipse cx="102" cy="62" rx="6" ry="4"/><ellipse cx="117" cy="102" rx="3" ry="2"/></g></svg><figcaption>Shaded: shadow under the nose, lip and chin, the detail only shadow shows</figcaption></figure>
+</div>
+<p class="meta">These columns are drawings of the design. As each primitive lands in the core, the columns will be drawn live by the library, one canvas per column, each built from the column before it. The page will then be its own proof that a leaf and a head are the same machinery.</p>
+
+<h2 id="across"><span class="n">5</span>Across kinds</h2>
+<p>Because the kinds are recipes over the same primitives, crossing them is a matter of which bones grow and what surface they carry. Nothing is converted from one representation to another.</p>
+<div class="scroll"><table>
+  <tr><th>What you see</th><th>Said in primitives</th></tr>
+  <tr><td>Butterfly wings</td><td>Petal bones grow (movers: age) from two places on the spine. Their surface is a petal's profile, their material a petal's, so the sun behind lights them through and they turn over to their paler back face in the air.</td></tr>
+  <tr><td>A person becoming a plant</td><td>The arm's bones keep growing by plant rules past the hand, branching. The surface along them changes from skin to bark to leaf, and the material moves along the bones with them. The person's other bones follow, drawn toward the new stems.</td></tr>
+  <tr><td>A body dissolving</td><td>The surface parts into drops (merge, over time). Each drop carries the surface's material and normal, so it is shaded like the skin it left. Gathering is the same in reverse, back onto the bones.</td></tr>
+  <tr><td>Nectar leaving the chest</td><td>Drops neck off the skin at the heart and travel a path to somewhere else. A pulse of light runs along the path ahead of them.</td></tr>
+  <tr><td>An ensō from a person</td><td>The ensō's bones are a path laid from the heart. Its ink is the body's own ink, parted off and laid along the path.</td></tr>
+  <tr><td>A shaded ensō, a glowing body</td><td>Materials swap freely: the ensō with lit 1 and a round cross-section is shaded like a limb, and the body with glow 1 is light.</td></tr>
+</table></div>
+
+<h2 id="edge"><span class="n">6</span>One edge</h2>
+<p>This is the one technical rule that makes the body really ink and still a shaded body. <strong>Every surface writes, at each pixel, its distance to its own edge</strong>:</p>
+<ul>
+  <li>a drop: its radius;</li>
+  <li>a stroke: its profile;</li>
+  <li>a mesh: the distance to its silhouette, which the core already finds in a few jump-flood passes.</li>
+</ul>
+<p>The edge is where the distance reaches zero. Surfaces that may run together join by a smooth minimum whose width is their merge.</p>
+<svg viewBox="0 0 820 190" role="img" aria-label="Three panels. Left: a mesh edge alone, crisp. Middle: a bead leaving the edge takes a dent out of the surface where it was, and the bead and the dent are joined by a neck. Right: the bead has gone; the dent heals and the edge is crisp again.">
+  <g font-size="13">
+    <g transform="translate(20,20)"><path d="M0 140 L 0 40 Q 0 20 30 20 L 230 20" fill="none" stroke="#9aa190"/><path d="M0 140 L 0 40 Q 0 20 30 20 L 230 20 L 230 140 Z" fill="#c9c6b8" opacity=".85" transform="translate(0,0)"/><text x="115" y="165" text-anchor="middle">at rest: the mesh's own edge, exactly</text></g>
+    <g transform="translate(290,20)"><path d="M0 140 L 0 40 Q 0 20 30 20 L 90 20 Q 105 20 110 30 Q 115 40 120 30 Q 125 20 140 20 L 230 20 L 230 140 Z" fill="#c9c6b8" opacity=".85"/><path d="M103 24 C 113 17, 112 10, 110 2 L 120 2 C 118 10, 117 17, 127 24 Z" fill="#c9c6b8" opacity=".85"/><circle cx="115" cy="-4" r="9" fill="#c9c6b8" opacity=".85"/><text x="115" y="165" text-anchor="middle">parting: a dent where the bead was, a neck</text></g>
+    <g transform="translate(560,20)"><path d="M0 140 L 0 40 Q 0 20 30 20 L 230 20 L 230 140 Z" fill="#c9c6b8" opacity=".85"/><circle cx="130" cy="-6" r="8" fill="#c9c6b8" opacity=".85" transform="translate(20,0)"/><text x="115" y="165" text-anchor="middle">gone: the dent heals; the edge is crisp</text></g>
+  </g>
+</svg>
+<ul>
+  <li><strong>Where nothing is leaving,</strong> the edge is the surface's own, exactly: the explorer's skin, the study's leaf profile, at full fidelity.</li>
+  <li><strong>Where a bead leaves,</strong> it takes its mass from the surface right there, as a local dent. Bead and dent are joined by the same smooth minimum, so a neck forms, thins and snaps the way mercury does.</li>
+  <li><strong>Shading never changes.</strong> The normal and the depth still come from the mesh, so the skin around the dent is lit exactly as before. The bead takes its normal from its own dome.</li>
+</ul>
+<div class="card"><p><strong>Why the edges look wrong today.</strong> When the body releases drops, the core draws its edge back <em>everywhere at once</em>, by an amount guessed from the size of its bounding box (<code>contourOf</code> in <code>src/ink/gl.ts</code>). The whole silhouette shrinks and softens, rather than giving way only where the ink leaves. The local dent and the smooth minimum above replace it, with no new word.</p></div>
+
+<h2 id="stands"><span class="n">7</span>Where the library stands</h2>
+<p>An honest map. "Part" means it runs, but not yet for every kind or not yet at the original's fidelity. The <a href="kernel.html">kernel review</a> lists every capability one by one.</p>
+<div class="scroll"><table>
+  <tr><th>Primitive</th><th>State</th><th>What remains</th></tr>
+  <tr><td>Bones</td><td>part</td><td>The body is skinned to its skeleton. The plants still bend their own paths. One set of bones, turned by shares, for both.</td></tr>
+  <tr><td>Surface</td><td>part</td><td>Drops, strokes and a mesh all fill the one ink buffer, and the mesh writes its normals. Still to come: cross-section, thickness for every surface, and the distance-to-edge for every surface on equal terms.</td></tr>
+  <tr><td>Merge</td><td>part</td><td>Drops and strokes join as mercury or keep a hard edge. A mesh's edge gives way all at once instead of locally (section 6).</td></tr>
+  <tr><td>Material</td><td>part</td><td>Colour, opacity, outline, translucency, tint, glow, lit and merge work on every thing. Pattern and back face are still to come.</td></tr>
+  <tr><td>Light</td><td>part</td><td>Glow, front light and the leaf's light through are in. Still to come: one shadow walk by depth, light from behind (the veil), and the rim on every surface.</td></tr>
+  <tr><td>Movers</td><td>have</td><td>Breath, clock, bell, pose and route. Air is still read by each plant on its own, not yet as one input to the scene.</td></tr>
+  <tr><td>Depth, number</td><td>have</td><td>Haze is in. Focus by depth is still to come.</td></tr>
+</table></div>
+<p>The order of work follows from the model. First the edge rule, so the body really is ink. Then one set of bones for plants and the body. Then light reads every surface, so the body's shading and the leaf's light-through work on everything. After each step, the page's three columns are redrawn live and checked beside the originals, in every style, by day and by night.</p>
+
+<h2 id="lcheck"><span class="n">8</span>Language check</h2>
+<div class="card check">Words: bones widens from the kernel review's "a pivot and a rotation" to a thing's whole inner structure (a drop's point, a stroke's path, a plant's stems, a skeleton). surface is the kept word for what lies around the bones. merge is the existing material axis; parting is divide over time, not a new verb. No word is added.
+Kinds: leaf, head and ensō leave the kernel. They are recipes, ordinary functions that return things. Drop, stroke and mesh are three ways to give a surface, not three kinds.
+Kernel: bones, surface, material, light, movers, merge; depth and number. It grows by cross-section, back face, pattern and per-surface distance, all on the kernel review.
+Second paths: the mesh's whole-edge retreat goes (section 6). The plants' own bending goes into bones. Glow and light are one.
+Holes: the kinds x primitives table on the kernel review is the test. Every cell is drawn beside its original.</div>
+<p class="meta">This model needs an orin review before it is built.</p>
+
+<h2 id="record" style="margin-top:80px">The record of the first pass</h2>
+<p class="meta">What follows is the first pass at this library: its principles, the scene, reviews and evidence. Where it disagrees with the sections above, the sections above hold. For example, it calls the body a "given outline" of drops, and the body is now a mesh surface.</p>
+
+<h2 id="principles"><span class="n">R1</span>Principles</h2>
 <ol class="principles">
   <li><strong>Everything bounded is ink; everything that glows without an edge is light.</strong> The sun's disc is ink; its glow is light. A hill is ink. The pulse that travels along a strand is light. Shade is light with a negative sign.</li>
   <li><strong>Ink is drops, in three forms.</strong> A drop; a <em>stroke</em>: drops along a path, each as wide as a profile says; a <em>given outline</em>: drops at places from data. A blade, a leaf, a petal, a limb, a ridge and an arc of an ensō are all strokes. There is no fourth form.</li>
@@ -78,7 +227,7 @@
   <li><strong>Simple, then normal, then elegant, then expressive, then fast.</strong> In that order, when they pull against each other.</li>
 </ol>
 
-<h2 id="kernel"><span class="n">2</span>The kernel, on one page</h2>
+<h2 id="kernel"><span class="n">R2</span>The kernel, on one page</h2>
 <p>Everything the scene draws comes from these, all already in the core. Each frame, the scene reads its movers at the frame's time, asks each thing for its drops and lights, places them on their wholes, sorts them far to near, and draws each field once.</p>
 <svg viewBox="0 0 820 300" role="img" aria-label="Diagram: movers (breath, clock, bell, air) feed things; each thing has drops in one of three forms (drop, stroke, given outline), a place on its whole, a depth and a material; things and lights go to the scene, which sorts by depth into fields; the renderer draws each field's ink, lit by every light.">
   <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#9aa190"/></marker></defs>
@@ -122,7 +271,7 @@
   <tr><td>mover</td><td>A reading of time, 0..1: <code>breath</code>, <code>cycle</code>, <code>bell</code>, <code>span</code>.</td></tr>
 </table>
 
-<h2 id="reduces"><span class="n">3</span>Everything in the scene reduces to it</h2>
+<h2 id="reduces"><span class="n">R3</span>Everything in the scene reduces to it</h2>
 <p>Every element of <a href="scene.html">the scene</a>, said in the kernel's words. Nothing below is a new kind; the plant and person modules are functions that return drops. Rows struck through were in the first composition and are gone from this one (section 17).</p>
 <div class="scroll"><table>
   <tr><th>Element</th><th>Form</th><th>Material</th><th>Moved by</th></tr>
@@ -143,7 +292,7 @@
   <tr><td>The sky</td><td>Not a thing: the palette's ground, and the low sun's light laid on it</td><td>The palette</td><td>The sun</td></tr>
 </table></div>
 
-<h2 id="stroke"><span class="n">4</span>One form, many things</h2>
+<h2 id="stroke"><span class="n">R4</span>One form, many things</h2>
 <p>The stroke is the one form that does most of the work. A thing is a stroke when it has a path and a profile, and only the profile says what it is.</p>
 <svg viewBox="0 0 820 230" role="img" aria-label="Diagram: the same stroke function draws five things that differ only by path and profile: a grass blade (tapering), a leaf (widest a third of the way), a petal (round-tipped), a forearm (wrist narrow, elbow wide), and an arc of an ensō (brush: thick in the middle).">
   <g font-size="13">
@@ -156,7 +305,7 @@
 </svg>
 <p class="meta">Each is <code>stroke(path, profile)</code>: the same drops, the same field, the same light, the same verbs. Leaves are drawn in the stem's own ink, so the two run together where they meet; two separate plants only overlap.</p>
 
-<h2 id="person"><span class="n">5</span>The person</h2>
+<h2 id="person"><span class="n">R5</span>The person</h2>
 <p>The person is <strong>the body of the Human Form explorer</strong>: MakeHuman's mesh (CC0), its rig of 141 bones, and the explorer's poses: Standing, Seated, Warrior-like, Triangle-like, Downward-dog-like, Reaching up, Supine and Full lotus. Choosing a pose moves the body there by <strong>the explorer's own route</strong>, as a person would: from the lotus, a foot at a time onto the floor, up through a squat, then standing. <code>scripts/phylomorph-body.ts</code> runs the explorer headless and records what it does: the body at rest, the poses, and each route between two poses, played and sampled ten times a second. The scene reads that, places the bones, and skins the mesh each frame, as the explorer's shader does.</p>
 <p>The body is <strong>ink with a given outline</strong>: a drop at every point of the skin (13,380), each as large as its share of the surface. The drops run together into the body's form, so it is one ink, the same ink as the hills and the flower. The trunk with the neck and head, each upper limb with its hand and each lower limb with its foot (anatomy's words) are separate <strong>regions</strong> that only touch, as the human-form design asks. Which region each point of the skin belongs to is decided once, when the body is baked. The nearer region is drawn in front, frame by frame, so a crossed leg passes in front of the other.</p>
 <p><strong>Skin, clothes and bones are three inks on one body.</strong> The skin is the mesh. The clothes are the explorer's fitted shirt and leggings, made from the skin's own points lifted off it, so they move with it in every pose. The bones are the rig's bones, drawn as strokes from each joint to the next inside the skin. Each layer is a thing of its own for every region, with its own material. Bones lie just behind the skin, so they show only through skin that lets them; clothes lie just in front.</p>
@@ -169,7 +318,7 @@
   <p><strong>Where a pose can come from.</strong> From the explorer's presets and routes (as here), which has presets with limits; or from a camera. MediaPipe's Pose Landmarker returns 33 points per person, in the browser, on the device. Its shoulders, elbows, wrists, hips, knees and ankles map one to one onto these joints. It is Apache-licensed. It is built for one person with the head in frame. Its depth is relative and not for measurement. Its makers exclude life-critical use, and its accuracy differs by skin tone and gender. It also reports usage metrics to Google, which needs the person's consent. So it suits a gentle mirror ("your ink figure breathes and moves with you") and checking hand-made poses against photographs. It does not suit correcting a practitioner's alignment.</p>
 </div>
 
-<h2 id="air"><span class="n">6</span>Air</h2>
+<h2 id="air"><span class="n">R6</span>Air</h2>
 <p>The air is one function of place and time: the wind's gusts, which travel across the scene, and the out-breath's puff. Every stem reads it <strong>at its own root, a little late</strong> (each its own lag), and bends by it from the root outward, more where it is long and slender. The flower's leaves flutter, the petals turn, the plumes nod and the grasses fan. The same air carries released drops. Today the plant modules bend their own paths by it. The design is that the bending be the core's <code>lean</code>, toward the air, by a share that grows along the stroke. The air is then not a mover (a mover is a number 0..1 of time) but a value over place and time; section 13 says how the core should hold it.</p>
 <svg viewBox="0 0 820 150" role="img" aria-label="Diagram: a gust travels from left to right; three stems each read the air at their root a little later than the one before, so they bend in a wave; the tallest bends most.">
   <g font-size="13">
@@ -181,12 +330,12 @@
   </g>
 </svg>
 
-<h2 id="divide"><span class="n">7</span>Divide and gather</h2>
+<h2 id="divide"><span class="n">R7</span>Divide and gather</h2>
 <p>Any thing can <strong>divide into drops</strong> and gather back by one amount, from 0 for the whole form to 1 for its beads. A scene can supply a drift or target places. The land uses a shorter drift than the plants and person.</p>
 <figure><img src="img/divide.jpg" alt="The person dividing into pale beads that drift up and to the right on the air, while the hills and plants stay whole."><figcaption>The person, half divided (<a href="scene.html?drops=0.5&amp;scope=person">open</a>). The same control divides the plants, the land or the sun, or everything at once.</figcaption></figure>
 <p>A form divides within its bead budget. Each bead carries the same share of the original mass. The scene reads the target from the same frame, so drops follow a moving destination. The ensō is the same verbs on a schedule: each out-breath an arc of drops leaves the heart and settles along a circle. At the tenth it closes and warms, and on the next breath it gathers back into the chest.</p>
 
-<h2 id="light"><span class="n">8</span>Light</h2>
+<h2 id="light"><span class="n">R8</span>Light</h2>
 <p>Light has no edge, adds where lights meet, and falls on nearer ink: the side toward it lighter, the far side darker, and thin ink glowing through by its thickness and translucency. The scene places four lights:</p>
 <ul>
   <li><strong>the sun's,</strong> at the sun, behind the hills, which also makes the sky's glow;</li>
@@ -197,7 +346,7 @@
 <p>Translucency is one axis of every material. With the sun low behind them, the plume heads and grass glow at their thin edges, and a translucent skin or sleeve does the same.</p>
 <figure><img src="img/dawn.jpg" alt="Morning in the 'Ink in water' palette: under a blue sky with a high sun, the figure in deep blue ink in a Warrior-like pose, the ensō in blue."><figcaption>The palette is a parameter (<a href="scene.html?palette=water&amp;sun=0.62,0.3&amp;pose=warrior">open</a>): “Ink in water” in the morning, the sun dragged high, the ensō in blue ink round it, the body in the Warrior-like pose.</figcaption></figure>
 
-<h2 id="table"><span class="n">9</span>What applies to what</h2>
+<h2 id="table"><span class="n">R9</span>What applies to what</h2>
 <p>Because every thing is drops, almost every property and verb applies to everything. The holes are the design's limits, listed in section 12. The person’s skin and clothes use given outlines sampled from posed surfaces.</p>
 <div class="scroll"><table>
   <tr><th>Property or verb</th><th>Drop</th><th>Stroke</th><th>Given outline</th><th>Person part</th><th>Light</th></tr>
@@ -214,7 +363,7 @@
   <tr><td>grown (runs together)</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="y">within a part</td><td class="n0">—</td></tr>
 </table></div>
 
-<h2 id="become"><span class="n">10</span>Becoming one another</h2>
+<h2 id="become"><span class="n">R10</span>Becoming one another</h2>
 <p><strong>Can ink become a person? A plant?</strong> Yes, and the scene does it: choose what divides and what it settles <em>onto</em>. Choose <strong>Onto</strong> to make the drops travel to another thing's drops. Every form is drops, so every form has places to travel to, and mass is kept. The counts must match first, by <code>divide</code> or <code>join</code>. The ensō shows it in small: its drops come from the hands and go back into the hand.</p>
 <svg viewBox="0 0 820 140" role="img" aria-label="Diagram: a person's drops divide, drift and settle onto the places of a plant's strokes; the reverse gathers them back. Mass is kept throughout.">
   <g font-size="13">
@@ -228,7 +377,7 @@
 </svg>
 <p><strong>Combining things in one scene</strong> is placing them on wholes at depths. A flower grown from a hand is a part of the hand: it runs into the fingers. The earlier composition showed this through its strand. A flower beside the person is a thing of its own and only overlaps. Which one you want is a choice of whole and of grown, not a feature.</p>
 
-<h2 id="possible"><span class="n">11</span>What it makes possible</h2>
+<h2 id="possible"><span class="n">R11</span>What it makes possible</h2>
 <ul>
   <li><strong>A person becoming a meadow:</strong> divide the person onto plants (<a href="scene.html?drops=1&amp;scope=person&amp;onto=plants">built</a>). Next: the amount following the breath, so the person goes out to the meadow on the out-breath and comes home on the in-breath.</li>
   <li><strong>A plant growing from the hands:</strong> a stem grown from the fingertip, its growth the breath's count.</li>
@@ -240,7 +389,7 @@
   <li><strong>Your own figure:</strong> the pose from a camera, so the ink figure breathes and moves with the person in front of it.</li>
 </ul>
 
-<h2 id="limits"><span class="n">12</span>Limits, honestly</h2>
+<h2 id="limits"><span class="n">R12</span>Limits, honestly</h2>
 <ul>
   <li><strong>Ink within a thing runs together.</strong> That is the medium's charm and its cost: blades of one clump web where they cross. Parts that must only touch have to be separate things, as the person's limbs are.</li>
   <li><strong>Eight lights per ink field.</strong> A scene can draw more lights directly. The renderer selects up to eight to illuminate each field.</li>
@@ -253,7 +402,7 @@
   <li><strong>Cost is not yet measured on a phone.</strong> The core has a bench; this scene should be run on it before it grows.</li>
 </ul>
 
-<h2 id="changes"><span class="n">13</span>What the core gains</h2>
+<h2 id="changes"><span class="n">R13</span>What the core gains</h2>
 <p>The library is <code>src/ink</code>. The scene's modules (<code>src/phylomorph/nature.ts</code>, <code>body.ts</code> and <code>sky.ts</code>) supply geometry and light for the shared core; none adds a kind. What the core gains, or should:</p>
 <table>
   <tr><th>Change</th><th>Why</th><th>State</th></tr>
@@ -267,14 +416,14 @@
   <tr><td>A stroke's profile is its half-width</td><td>Then no caller divides by 3.8. It changes every stroke the core draws, so the ensō and the guide must be converted with it.</td><td>Needs Shawn's yes: it touches the app's drawing.</td></tr>
 </table>
 
-<h2 id="check"><span class="n">14</span>Language check</h2>
+<h2 id="check"><span class="n">R14</span>Language check</h2>
 <div class="card check">Words: no new kind or verb in the core. "pose" and the landmark names are the domain's (anatomy; MediaPipe also says landmark). The scene's code still has words to settle (review, finding 2): "part" names both the core's part and the person's regions; "release", "loosen" and "most" say what divide and budget say; "layer" names both skin, clothes and bones and a band of land; "Style" is a second list beside the core's styles.
 Kinds: thing, drop, light, mover and material, unchanged. Every form takes every verb and every material axis. The air is a value over place and time, not yet a kind of the core.
 Kernel: plants, land and the person reduce to strokes and drops. The core resolves attachment, compositing and whole-form division.
 Second paths: three left, from the review (the scene no longer edits other things' specs): "hidden" is said two ways; depth tiers live in two files; the 3.8 width is in eight places.
 Limits: eight lights illuminate each field. The air bends the plants. The body uses baked poses and routes.</div>
 
-<h2 id="review"><span class="n">15</span>First review</h2>
+<h2 id="review"><span class="n">R15</span>First review</h2>
 <p>Orin reviewed the first version of the scene and design as a language. <strong>Verdict: accreting.</strong> The ink core is a real kernel, and the scene's things do reduce to drops, strokes and lights. But the scene grew its own versions of what the core has.</p>
 <table>
   <tr><th>Finding</th><th>What changes</th></tr>
@@ -292,7 +441,7 @@ Limits: eight lights illuminate each field. The air bends the plants. The body u
 <p>A second review, of the round that brought in the real body, found it <strong>drifting</strong>. The fixes so far: one word per meaning (a <em>clip</em> is a pose or a route that plays, since "run" is ink running together; <em>forward kinematics</em> and a <em>skeleton</em>, since "place" is the core's word; a bone's <em>head</em> and <em>tail</em>, as the explorer says); regions in anatomy's words, decided once, in the bake; two address forms, <code>?pose=</code> and <code>?route=a&gt;b&amp;frame=</code>; and a bug where an address that held a pose left the Pose list loading. Still open: each region's nearness is set from inside its drawing (the core's depth is not yet a function of the frame), and the scene redraws bones as strokes where the explorer has them as rigid parts.</p>
 <p class="meta">The four claims the review found false on this page are corrected above: petals grown from the stem, five lights, the air reducing to lean, and the language check. The first finding is done (section 16); the next two are the next round.</p>
 
-<h2 id="second"><span class="n">16</span>Adversarial review, 2026-12-05</h2>
+<h2 id="second"><span class="n">R16</span>Adversarial review, 2026-12-05</h2>
 <p>A second pass, against four questions: is this the composition that best shows a phylomorphic interface; is it as beautiful as the original studies; are the scene's things one kind with every property; and is the code simple, normal, robust and fast. Orin reviewed composability and code; the composition and visual findings are mine, judged beside the vegetation and foreground studies, in every palette, by Day, Dusk and Night. Each change below is in the live <a href="scene.html">scene</a>.</p>
 
 <h3>Visuals: beside the originals</h3>
@@ -340,7 +489,7 @@ Limits: eight lights illuminate each field. The air bends the plants. The body u
 </table>
 <p class="meta">Still to do from Orin's list: the core's <code>divide</code>; fewer short-lived objects per drop (about 65,000 a frame); fewer drops for skin smaller than a texel on phones, keeping mass; a measured cost on a phone.</p>
 
-<h2 id="third"><span class="n">17</span>Third pass: recomposed, and the evening plays by itself</h2>
+<h2 id="third"><span class="n">R17</span>Third pass: recomposed, and the evening plays by itself</h2>
 <p>Shawn: “some flickering and aliasing on mobile iPhone … feel free to recreate the scene dramatically differently to make it nicer and more beautifully demoable … look critically at output.” What was found and done, each in the live <a href="scene.html">scene</a>.</p>
 
 <h3>Flicker on a phone</h3>
@@ -364,7 +513,7 @@ Limits: eight lights illuminate each field. The air bends the plants. The body u
 <p>The page opens playing the evening, so a newcomer sees the continuum without learning a control. Orin's form, chosen over a “Show me” button (a second play button) and over making Play mean the tour when nothing has been touched (one word, two jobs): <strong>chapters, as in a video</strong>. Each chapter is an address, read by the same reader as the page's own address; the sun's place, the amount divided and the wind ease toward it, and a pose is walked to by its route. It runs on the scene's clock, so Pause pauses it. Touching any other control, a pose or the sun leaves it, with the scene as it is; pressing a chapter goes there. <code>?chapter=3</code> starts at the third.</p>
 <p>Orin's check after it was built: it matches, with defects. Fixed: Play pressed from the keyboard left the evening, and Tab alone left it; while a chapter held, every control was set again sixty times a second, even paused; the address reader depended on the current settings; one call was written twice; two coined names. The next revision made Onto sample the target in the same frame and removed the source from that control for single-kind division. Still open here, “The person returns” is not yet a word the page uses elsewhere; and the removals (the strand, the flower, Send light, the page's day colours) were not reviewed before they were made.</p>
 
-<h2 id="release"><span class="n">18</span>Library review</h2>
+<h2 id="release"><span class="n">R18</span>Library review</h2>
 <p>Keep the vocabulary small. Ink consists of drops, grouped into things and placed in a scene. Light has its own place, strength and depth. Plants and bodies supply geometry and motion. Their scenes decide what that motion means.</p>
 <table>
   <thead><tr><th>Finding</th><th>Revision</th></tr></thead>
