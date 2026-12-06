@@ -16,15 +16,16 @@ export const LIGHTS = [
 export type LightChoice = (typeof LIGHTS)[number];
 export type Direction = [number, number, number];
 
+// The side lights sit slightly behind the thing (z -0.2), as in the references, so each glows on its own side.
 const FIXED: Record<Exclude<LightChoice, 'Moving'>, Direction> = {
   Behind: [0, 0, -1],
   'In front': [0, 0, 1],
-  Left: [-0.97, 0, 0.2],
-  Right: [0.97, 0, 0.2],
-  Above: [0, 0.97, 0.2],
-  Below: [0, -0.97, 0.2],
-  'Upper left': [-0.69, 0.69, 0.2],
-  'Upper right': [0.69, 0.69, 0.2],
+  Left: [-0.97, 0, -0.2],
+  Right: [0.97, 0, -0.2],
+  Above: [0, 0.97, -0.2],
+  Below: [0, -0.97, -0.2],
+  'Upper left': [-0.69, 0.69, -0.2],
+  'Upper right': [0.69, 0.69, -0.2],
 };
 /** the direction toward a fixed light; none for Moving (the caller's own sun) */
 export const directionOf = (light: LightChoice): Direction | undefined =>
@@ -32,7 +33,14 @@ export const directionOf = (light: LightChoice): Direction | undefined =>
 
 export const TIMES = ['Day', 'Dusk', 'Night'] as const;
 export type TimeChoice = (typeof TIMES)[number];
-const AMBIENT: Record<TimeChoice, number> = { Day: 0.55, Dusk: 0.45, Night: 0.3 };
+const AMBIENT: Record<TimeChoice, number> = { Day: 0.55, Dusk: 0.45, Night: 0.34 };
+/** the colour and dimness of the key light at a time: Day a warm white sun, Dusk warmer and lower, Night a cool, dim moonlight */
+const KEY_COLOUR: Record<TimeChoice, readonly [number, number, number]> = {
+  Day: [1, 0.97, 0.92],
+  Dusk: [1, 0.82, 0.66],
+  Night: [0.4, 0.5, 0.6],
+};
+export const colourOf = (time: TimeChoice): readonly [number, number, number] => KEY_COLOUR[time];
 export const ambientOf = (time: TimeChoice): number => AMBIENT[time];
 export const isNight = (time: TimeChoice): boolean => time === 'Night';
 

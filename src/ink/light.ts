@@ -34,6 +34,8 @@ export interface Light {
 export interface KeyLight {
   direction: readonly [number, number, number];
   strength?: number;
+  /** the light's colour and dimness, channels 0..1 (default white, full): moonlight is cool and dim */
+  colour?: Rgb01;
 }
 
 /**

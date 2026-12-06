@@ -6,10 +6,12 @@ import { demo, looks, matterOf } from '../home-kit.ts';
 import {
   ambientOf,
   type BackgroundChoice,
+  colourOf,
   directionOf,
   groundOf,
   isNight,
   LIGHTS,
+  type LightChoice,
   type TimeChoice,
 } from '../lighting.ts';
 import { choice, size } from './study.ts';
@@ -56,7 +58,7 @@ ROWS.forEach((row, r) => {
     if (!s) return;
     s.set({
       still: true,
-      key: { direction: directionOf(light) ?? [0, 0, 1], strength: 1 },
+      key: { direction: directionOf(light) ?? [0, 0, 1], strength: 1, colour: colourOf('Day') },
       night: false,
       ambient: ambientOf('Day'),
     });
@@ -72,7 +74,12 @@ function show(): void {
   looks.translucent = matter === 'translucent' || matter === 'thickness';
   looks.transparent = matter === 'transparent';
   for (const s of scenes) {
-    s.set({ night: isNight(time), ambient: ambientOf(time), view: matter === 'thickness' ? 'thickness' : null });
+    const key = {
+      direction: directionOf(COLUMNS[scenes.indexOf(s) % COLUMNS.length] as LightChoice) ?? [0, 0, 1],
+      strength: 1,
+      colour: colourOf(time),
+    };
+    s.set({ night: isNight(time), ambient: ambientOf(time), key, view: matter === 'thickness' ? 'thickness' : null });
     s.canvas.style.background = groundOf(background, time);
     s.draw();
   }

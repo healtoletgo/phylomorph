@@ -119,6 +119,7 @@ groundPick.value = 'Sky';
 const apply = (): void => {
   const time = timePick.value as TimeChoice;
   stage.light = lightPick.value as LightChoice;
+  stage.time = time;
   for (const s of stage.scenes) {
     s.set({ night: isNight(time), ambient: ambientOf(time) });
     s.canvas.style.background = groundOf(groundPick.value as BackgroundChoice, time);

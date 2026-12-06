@@ -13,7 +13,7 @@ import {
   swell,
   TAU,
 } from '../ink/index.ts';
-import { directionOf, type LightChoice } from './lighting.ts';
+import { colourOf, directionOf, type LightChoice, type TimeChoice } from './lighting.ts';
 import { demo as plain, point, reduced, size } from './studies/study.ts';
 
 export const gold = { warmth: 0.85 };
@@ -54,7 +54,9 @@ export function light(
 export function circling(s: Scene): void {
   const aim = (t: number) => {
     const a = TAU * page.phase(t);
-    s.set({ key: { direction: [Math.cos(a) * 0.9, Math.sin(a) * 0.9, 0.2], strength: 1 } });
+    s.set({
+      key: { direction: [Math.cos(a) * 0.9, Math.sin(a) * 0.9, 0.2], strength: 1, colour: colourOf(stage.time) },
+    });
   };
   aim(0);
   if (reduced.matches) return;
@@ -128,7 +130,11 @@ export function parting(f: Frame, ink = (size(f) * 0.2) ** 2): { drops: Drop[]; 
 }
 
 /** The light the three live scenes share: Moving is the circling sun, else a fixed direction. */
-export const stage: { light: LightChoice; scenes: Scene[] } = { light: 'Moving', scenes: [] };
+export const stage: { light: LightChoice; time: TimeChoice; scenes: Scene[] } = {
+  light: 'Moving',
+  time: 'Day',
+  scenes: [],
+};
 const LIVE = ['g-live', 'l-live', 'h-live'];
 const fixed = (s: Scene) => (LIVE.includes(s.canvas.id) ? directionOf(stage.light) : undefined);
 
@@ -140,7 +146,8 @@ export const sunWay = (phase: number): [number, number, number] => {
 };
 /** The sun as a distant key light, aimed afresh every frame; its disc (see `sunDisc`) shows where the direction falls. */
 export function sun(s: Scene): void {
-  const aim = (phase: number) => s.set({ key: { direction: fixed(s) ?? sunWay(phase), strength: 1 } });
+  const aim = (phase: number) =>
+    s.set({ key: { direction: fixed(s) ?? sunWay(phase), strength: 1, colour: colourOf(stage.time) } });
   aim(0.25);
   if (reduced.matches) return;
   const tick = (t: number) => {

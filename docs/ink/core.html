@@ -1595,7 +1595,7 @@ void main(){
 precision highp float;
 in vec2 vUv;
 uniform sampler2D uF0, uF1, uF2, uF3, uRel; uniform vec2 uRes, uTexel, uSpan; uniform float uDepth, uFade, uSoft, uNight, uAmb, uView;
-uniform vec3 uHorizon, uLight, uEdgeInk; uniform float uLightA;
+uniform vec3 uHorizon, uLight, uEdgeInk, uKeyC; uniform float uLightA;
 uniform vec4 uDrawn; uniform vec3 uMat; uniform vec4 uBox; uniform int uPN; uniform vec4 uPatA[4], uPatB[4], uPatC[4]; // sheen, (unused), the thing's number; terms: source curve at width / period axis amount toward-set / toward
 uniform vec2 uLine; // opacity, translucency, glow, coloured (a contrast colour is never lit); outline, coloured
 uniform int uN; uniform vec4 uL[${LIGHTS}]; uniform vec2 uLs[${LIGHTS}];
@@ -1633,7 +1633,7 @@ float patV(int k, vec2 uq){
 // toward the light L (x right, y up, z toward the viewer) through the thing's own coverage; the body is a slab of half-thickness H0
 // (px). The march starts on the midplane where the light crosses the body, on the face where it comes straight in or goes
 // straight out (z0 = H0 |L.z|), and ends where it leaves by a face (the slab) or by the margin (the coverage).
-float coverIn(vec2 q){ return smoothstep(.9,1.3,textureLod(uF0, clamp(q, .5*uTexel, uSpan-.5*uTexel), 0.).x); } // explicit level: the march runs in divergent flow
+float coverIn(vec2 q){ if(any(lessThan(q,vec2(0.))) || any(greaterThan(q,uSpan))) return 0.; /* past the frame the march has left the body: a clamped edge texel would read as more of it, and cut a seam where a limb crosses the edge */ return smoothstep(.9,1.3,textureLod(uF0, clamp(q, .5*uTexel, uSpan-.5*uTexel), 0.).x); } // explicit level: the march runs in divergent flow
 vec3 through(vec3 sig, float d){ return ${(1 - SSS_TAIL).toFixed(2)}*exp(-sig*d)+${SSS_TAIL.toFixed(2)}*exp(-.25*sig*d); }
 float pathIn(vec2 uv, vec3 L, float H0, float jit, float size){
   vec2 px=uSpan/uRes; float ds=${SSS_REACH.toFixed(1)}*size/${SSS_STEPS.toFixed(1)};
@@ -1825,6 +1825,8 @@ void main(){
     vec3 cm=col*${EXPOSURE.toFixed(2)}*cmE;
     if(uLine.y<.5) cm=mix(cm, uHorizon, .25);
     c=mix(c, cm*mix(1.,keep/max(uAmb,.05),.35), key);
+    { float kI=max(uKeyC.r,max(uKeyC.g,uKeyC.b)); // the light's colour tints what it falls on, the ambient with it; its dimness lowers the matter it reaches
+      c*=mix(vec3(1.),uKeyC/max(kI,1e-3),key)*mix(1.,kI,key*smoothstep(-.1,.9,.5*lam+.5)); }
     // sheen: the light's mirror image, where the normal halves the way to the light and the viewer; the light's own colour
     { vec3 nk=vec3(n.x,-n.y,n.z), hk=normalize(normalize(uKey.xyz)+vec3(0.,0.,1.)); float lk=key*(1.-clamp(.5*ksh,0.,1.));
       reflT+=lk*max(dot(nk,uKey.xyz),0.); glossT+=lk*pow(max(dot(nk,hk),0.),${GLOSS.toFixed(0)}.); }
@@ -2115,7 +2117,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     U["fMerge"] = gl.getUniformLocation(field, "uMerge");
     U["pMerge"] = gl.getUniformLocation(piece, "uMerge");
     U["pRelief"] = gl.getUniformLocation(piece, "uRelief");
-    for (const n of "uF0 uF1 uF2 uF3 uRel uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uView uHorizon uLight uEdgeInk uLightA uDrawn uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uRaster uSurface uKey uTint".split(
+    for (const n of "uF0 uF1 uF2 uF3 uRel uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uView uHorizon uLight uEdgeInk uKeyC uLightA uDrawn uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uRaster uSurface uKey uTint".split(
       " "
     ))
       U[n] = gl.getUniformLocation(ink, n);
@@ -2310,7 +2312,9 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     gl.bindVertexArray(G.vao);
     const lights = items.flatMap((it) => "light" in it ? [it.light] : []);
     const farthest = Math.min(...items.flatMap((it) => "field" in it ? [it.field.depth - it.field.lift] : []));
-    const light = [p.light[0] / 255, p.light[1] / 255, p.light[2] / 255];
+    const kc = key?.colour ?? [1, 1, 1];
+    const kmax = Math.max(kc[0], kc[1], kc[2], 1e-3);
+    const light = key?.colour ? [kc[0] / kmax, kc[1] / kmax, kc[2] / kmax] : [p.light[0] / 255, p.light[1] / 255, p.light[2] / 255];
     const [right, up, front] = key?.direction ?? [0, 0, 0];
     const length = Math.hypot(right, up, front);
     const strength = length > 0 ? Math.min(1, Math.max(0, key?.strength ?? 1)) : 0;
@@ -2525,6 +2529,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       gl.uniform3f(U["uHorizon"] ?? null, p.ground[0] / 255, p.ground[1] / 255, p.ground[2] / 255);
       gl.uniform3f(U["uEdgeInk"] ?? null, f.ink[0] / 255, f.ink[1] / 255, f.ink[2] / 255);
       gl.uniform3f(U["uLight"] ?? null, light[0], light[1], light[2]);
+      gl.uniform3f(U["uKeyC"] ?? null, kc[0], kc[1], kc[2]);
       gl.uniform1f(U["uLightA"] ?? null, p.lightA);
       gl.uniform4f(U["uDrawn"] ?? null, f.drawn.opacity, f.drawn.translucency, f.drawn.glow, f.coloured ? 1 : 0);
       gl.uniform3f(U["uMat"] ?? null, f.drawn.sheen, 0, f.number);
