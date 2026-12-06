@@ -13,7 +13,7 @@ import {
   thicknessOf,
 } from '../ink/index.ts';
 import { type Body, type Bones, fk, loadBones, poseOf, readBody, surfaceOf, type View } from './body.ts';
-import { leafInk } from './home-forms.ts';
+import { branchInk } from './home-branch.ts';
 import { beadSpots, breathing, demo, looks, matterOf, parting } from './home-kit.ts';
 import { point } from './studies/study.ts';
 
@@ -197,12 +197,12 @@ export const make = (
         material,
         mesh: (f) => {
           const h = hand(f);
-          const u = parts && looks.divided ? parting(f, leafInk(f)).apart : 0;
+          const u = parts && looks.divided ? parting(f, branchInk(f)).apart : 0;
           return h && released(u) < 1 ? { ...h.skin, release: released(u) } : null;
         },
         drops: (f) => {
           const h = hand(f);
-          const u = parts && looks.divided ? parting(f, leafInk(f)).apart : 0;
+          const u = parts && looks.divided ? parting(f, branchInk(f)).apart : 0;
           return h && u > 0
             ? divide(
                 h.drops.filter((d) => d.y < f.h),
@@ -220,7 +220,7 @@ export const make = (
   return s;
 };
 const hands: { draw: () => void }[] = [];
-make('h-live', matterOf, true);
+make('h-live', (f) => matterOf(f, 0, { colour: hex('#d9b49a'), tint: hex('#ffb27a') }), true);
 
 /** one layer of the hand, as a thing of its own */
 const layer = (

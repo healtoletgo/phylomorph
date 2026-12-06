@@ -6,7 +6,6 @@ import {
   type Frame,
   hex,
   type Material,
-  massOf,
   narrowing,
   type Point,
   type Rgb,
@@ -14,19 +13,7 @@ import {
   stroke,
   TAU,
 } from '../ink/index.ts';
-import {
-  beadSpots,
-  breathing,
-  circling,
-  cycle,
-  demo,
-  gold,
-  looks,
-  matterOf,
-  paler,
-  parting,
-  rainbow,
-} from './home-kit.ts';
+import { breathing, circling, cycle, demo, gold } from './home-kit.ts';
 import { at as along, C, leaf, mixC, type Part, type Pt, spine, twig } from './plants.ts';
 import { size } from './studies/study.ts';
 
@@ -105,13 +92,6 @@ const tissueOf = (pt: Part, extra: Material = {}): Material => ({
   ...extra,
 });
 
-/** the leaf of the grid: from the lower left, bending in the air */
-const bigLeaf = (f: Frame): Part[] =>
-  leaf(f.w * 0.22, f.h * 0.84 + drift(f), -0.78 + swing(f, 0.02), {
-    len: size(f) * 0.8,
-    shape: 'oval',
-    droop: 0.34 + swing(f, 0.08),
-  });
 /** the leaf of the build strip */
 const strip = (f: Frame): Part[] =>
   leaf(f.w * 0.2, f.h * 0.84 + drift(f), -0.95 + swing(f, 0.02), {
@@ -119,58 +99,6 @@ const strip = (f: Frame): Part[] =>
     shape: 'oval',
     droop: 0.34 + swing(f, 0.08),
   });
-
-// Every look, on every thing: a leaf, from the pressed set
-const veinWeight = (pt: Part): number => (pt.kind === 'midrib' ? 0.8 : 0.5);
-const veinColour = (f: Frame): Rgb => (looks.colour ? paler(rainbow(f), 0.75) : [242, 242, 240]);
-/** the leaf's ink, as the mass of one drop of the same real mass: what the drop's drop holds, so both part into the same beads */
-let inkKey = '';
-let inkKept = 0;
-export const leafInk = (f: Frame): number => {
-  const k = `${f.w}|${f.h}|${f.t}`;
-  if (k !== inkKey) {
-    inkKey = k;
-    inkKept = massOf(bigLeaf(f).flatMap((q) => stroke(q.path, { left: q.right, right: q.left })));
-  }
-  return inkKept;
-};
-
-export const leafThing = (s: Scene): void => {
-  // Parting (when pressed): as it loosens, every part's merge goes 0 to 1 and the parts, at one depth, run together as one
-  // pool, each drop keeping its colour. Then one divide takes all their drops to the five beads, and back.
-  const apart = (f: Frame) => (looks.divided ? parting(f, leafInk(f)).apart : 0);
-  const loose = (f: Frame) => Math.min(1, apart(f) / 0.2);
-  const away = (f: Frame) => Math.max(0, (apart(f) - 0.2) / 0.8);
-  layers(
-    s,
-    bigLeaf,
-    (pt, f) => {
-      if (pt.kind !== 'tissue') {
-        const m: Material = { colour: veinColour(f), merge: loose(f), glow: 0, opacity: veinWeight(pt) };
-        if (looks.glow) m.glow = (0.2 + 0.7 * breathing(f)) * 0.5;
-        return m;
-      }
-      const m = matterOf(f);
-      m.merge = loose(f);
-      if (looks.glow) m.glow = Math.min(1, (0.2 + 0.7 * breathing(f)) * 1.4);
-      if (looks.translucent) m.translucency = pt.through;
-      return m;
-    },
-    16,
-    (d, pt, f, parts) => {
-      const u = away(f);
-      if (u === 0) return d;
-      if (pt.kind !== 'tissue') return [];
-      const all = parts.flatMap((q) =>
-        stroke(q.path, { left: q.right, right: q.left }).map((p) =>
-          q.kind === 'tissue' ? { ...p, colour: matterOf(f).colour as Rgb } : { ...p, colour: veinColour(f) },
-        ),
-      );
-      return divide(all, beadSpots(f), u, f, 0);
-    },
-  );
-};
-demo('l-live', leafThing);
 
 // An ensō, step by step
 const arc = (f: Frame, share = 1, n = 48): Point[] => {

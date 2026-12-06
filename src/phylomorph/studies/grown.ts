@@ -87,8 +87,10 @@ interface Recorded {
   r?: number;
   a?: number;
 }
-interface Item {
+export interface Item {
   key: string;
+  /** the part's own colour, unlit (a vein's is its tissue's, darkened) */
+  own?: number[];
   path: Point[];
   left: (s: number) => number;
   right: (s: number) => number;
@@ -102,7 +104,7 @@ const seen = (hw: (s: number) => number) => (s: number) => Math.max(SEEN, hw(s))
 const q = (v: number, k: number): number => Math.round(v * k);
 
 /** each recorded part as the things it draws: its tissue, and its veins on it */
-function itemsOf(parts: readonly Recorded[]): Item[] {
+export function itemsOf(parts: readonly Recorded[]): Item[] {
   const out: Item[] = [];
   for (const o of parts) {
     if (o.glow) continue;
@@ -131,6 +133,7 @@ function itemsOf(parts: readonly Recorded[]): Item[] {
     out.push({
       key: `${o.veins ? 'f|' : ''}${q(c[0], 0.25)},${q(c[1], 0.25)},${q(c[2], 0.25)}|${q(through, 20)}|${q(alpha, 20)}|${soft}|${T ? T.map((v) => q(v, 0.1)).join(',') : ''}`,
       path,
+      own: col,
       ...(o.veins ? { section: 'folded' as const } : {}),
       left: thin(hr),
       right: thin(hl),
@@ -148,6 +151,7 @@ function itemsOf(parts: readonly Recorded[]): Item[] {
         out.push({
           key: `vein|${q(vc[0], 0.25)},${q(vc[1], 0.25)},${q(vc[2], 0.25)}`,
           path: v.path,
+          own: mixC(col, DAY.ink, 0.45),
           section: 'round' as const,
           left: seen(v.hw),
           right: seen(v.hw),
@@ -159,7 +163,7 @@ function itemsOf(parts: readonly Recorded[]): Item[] {
 }
 
 /** runs of items alike in the drawing order, at most n (past n, alike items join wherever they lie) */
-function runsOf(items: readonly Item[], n: number): Item[][] {
+export function runsOf(items: readonly Item[], n: number): Item[][] {
   const runs: Item[][] = [];
   for (const it of items) {
     const last = runs[runs.length - 1];

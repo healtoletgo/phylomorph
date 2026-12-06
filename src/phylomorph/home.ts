@@ -11,11 +11,14 @@ import {
   type Scene,
   stroke,
 } from '../ink/index.ts';
-import { leafInk } from './home-forms.ts';
+import './home-forms.ts';
+import { branchInk } from './home-branch.ts';
 import {
   breathe,
   breathing,
+  COLOURINGS,
   circling,
+  colouring,
   demo,
   gold,
   green,
@@ -36,7 +39,7 @@ const ball = (f: Frame, r: number, options: DropOptions = gold): Drop =>
 demo('g-live', (s) =>
   s.add({
     material: (f) => matterOf(f),
-    drops: (f) => (looks.divided ? parting(f, leafInk(f)).drops : [ball(f, 0.2, {})]),
+    drops: (f) => (looks.divided ? parting(f, branchInk(f)).drops : [ball(f, 0.2, {})]),
   }),
 );
 
@@ -102,6 +105,16 @@ const fill = (id: string, list: readonly string[]): HTMLSelectElement => {
   for (const v of list) sel.add(new Option(v, v));
   return sel;
 };
+const colourPick = fill('colour-pick', COLOURINGS);
+const colourWell = document.getElementById('colour-well') as HTMLInputElement;
+const colourChanged = (): void => {
+  colouring.mode = colourPick.value as (typeof COLOURINGS)[number];
+  colouring.custom = hex(colourWell.value);
+  colourWell.hidden = colouring.mode !== 'Custom';
+  for (const s of stage.scenes) s.draw();
+};
+for (const e of [colourPick, colourWell]) e.addEventListener('input', colourChanged);
+colourChanged();
 const lightPick = fill('light-pick', LIGHTS);
 const timePick = fill('time-pick', TIMES);
 const groundPick = fill('ground-pick', BACKGROUNDS);

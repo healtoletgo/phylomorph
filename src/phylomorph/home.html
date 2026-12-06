@@ -779,15 +779,22 @@
             </button>
             <button type="button" data-look="transparent" aria-pressed="false">Transparent</button>
             <button type="button" data-look="glossy" aria-pressed="false" title="From the plants">Glossy</button>
-            <button type="button" data-look="colour" aria-pressed="true">Colour</button>
+            <label class="sel"
+              >Colour
+              <select id="colour-pick"></select>
+              <input type="color" id="colour-well" value="#c9a227" aria-label="Custom colour" hidden>
+            </label>
           </fieldset>
           <fieldset class="panel" id="form-panel" aria-label="Form" hidden>
             <button type="button" data-look="divided" aria-pressed="false" title="From the ink">Divided</button>
+            <button type="button" data-look="growing" aria-pressed="false" title="From the plants">Growing</button>
           </fieldset>
         </div>
         <div class="scenes">
           <div class="c"><canvas id="g-live" role="img" aria-label="A drop, with the pressed looks"></canvas></div>
-          <div class="c"><canvas id="l-live" role="img" aria-label="A leaf, with the pressed looks"></canvas></div>
+          <div class="c">
+            <canvas id="l-live" role="img" aria-label="A branch with leaves, with the pressed looks"></canvas>
+          </div>
           <div class="c"><canvas id="h-live" role="img" aria-label="A hand, with the pressed looks"></canvas></div>
         </div>
       </section>

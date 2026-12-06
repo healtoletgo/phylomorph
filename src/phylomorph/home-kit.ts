@@ -93,23 +93,46 @@ export const rainbow = (f: Frame, lightness = 0.62): Rgb => {
   return [k(0), k(8), k(4)];
 };
 /** The pressed buttons of "Every look, on every thing": read afresh every frame by the three scenes. */
-export const looks: Record<'glow' | 'translucent' | 'transparent' | 'glossy' | 'divided' | 'colour', boolean> = {
+export const looks: Record<'glow' | 'translucent' | 'transparent' | 'glossy' | 'divided' | 'growing', boolean> = {
   glow: false,
   translucent: false,
   transparent: false,
   glossy: false,
   divided: false,
-  colour: true,
+  growing: false,
+};
+/** Colour is a choice: each part's own colours, white, one colour for everything, or the rainbow over time */
+export const COLOURINGS = ['Natural', 'White', 'Custom', 'Cycle'] as const;
+export const colouring: { mode: (typeof COLOURINGS)[number]; custom: Rgb } = {
+  mode: 'Natural',
+  custom: [201, 162, 39],
 };
 const WHITE: Rgb = [242, 242, 240];
+/** the colour a part shows under the colouring chosen: `own` is its natural one (none: the ink's own) */
+export const toned = (f: Frame, own?: Rgb, lightness = 0.62): Rgb | undefined =>
+  colouring.mode === 'Natural'
+    ? own
+    : colouring.mode === 'White'
+      ? WHITE
+      : colouring.mode === 'Custom'
+        ? colouring.custom
+        : rainbow(f, lightness);
+/** how grown the form is, 0 to 1: over two breaths from nothing to full and back (full when Growing is not pressed) */
+export const ageOf = (f: Frame): number => {
+  if (!looks.growing || f.still) return 1;
+  const a = ((page.count(f.t) % 2) + page.phase(f.t)) / 2;
+  return 0.5 - 0.5 * Math.cos(TAU * a);
+};
 /** The matter the pressed set asks for: each pressed look adds its values, none overrides another. */
-export const matterOf = (f: Frame, paleness = 0): Material => {
-  const colour = looks.colour ? rainbow(f, 0.62) : WHITE;
-  const m: Material = { colour: paleness ? paler(colour, paleness) : colour, glow: 0 };
+export const matterOf = (f: Frame, paleness = 0, own: { colour?: Rgb; tint?: Rgb } = {}): Material => {
+  const colour = toned(f, own.colour, 0.62);
+  const m: Material = { glow: 0 };
+  if (colour) m.colour = paleness ? paler(colour, paleness) : colour;
   if (looks.glow) m.glow = 0.3 + 0.7 * breathing(f);
   if (looks.translucent) {
     m.translucency = 1;
-    m.tint = looks.colour ? rainbow(f, 0.5) : WHITE;
+    const tint = toned(f, own.tint, 0.5);
+    if (tint) m.tint = tint;
   }
   if (looks.transparent) m.opacity = 0.45;
   if (looks.glossy) m.sheen = 1;

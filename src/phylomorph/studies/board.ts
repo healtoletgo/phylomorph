@@ -1,8 +1,8 @@
 // The light board: a sphere, the home page's hand and its leaf, white, still, under one fixed sun from each of eight directions.
 import { drop, type Scene } from '../../ink/index.ts';
-import { leafThing } from '../home-forms.ts';
+import { branchThing } from '../home-branch.ts';
 import { make } from '../home-hand.ts';
-import { demo, looks, matterOf } from '../home-kit.ts';
+import { colouring, demo, looks, matterOf } from '../home-kit.ts';
 import {
   ambientOf,
   type BackgroundChoice,
@@ -55,7 +55,7 @@ ROWS.forEach((row, r) => {
           )
         : r === 1
           ? make(id, matterOf, false, options)
-          : demo(id, leafThing, options);
+          : demo(id, branchThing, options);
     if (!s) return;
     s.set({
       still: true,
@@ -71,7 +71,7 @@ function show(): void {
   const matter = (document.getElementById('matter') as HTMLSelectElement).value;
   const time = (document.getElementById('time') as HTMLSelectElement).value as TimeChoice;
   const background = (document.getElementById('background') as HTMLSelectElement).value as BackgroundChoice;
-  looks.colour = false;
+  colouring.mode = 'White';
   looks.translucent = matter === 'translucent' || matter === 'thickness';
   looks.transparent = matter === 'transparent';
   for (const s of scenes) {
