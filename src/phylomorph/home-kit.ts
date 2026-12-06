@@ -120,7 +120,7 @@ export function sunBehind(s: Scene, at: (f: Frame) => number[], radius = 0.07, r
     depth: z,
     material: { glow: 1, colour: hex('#fff3c8') },
     drops: (f) => (k(f) > 0 ? [drop(0, 0, (size(f) * radius * k(f)) ** 2, {})] : []),
-    light: (f) => ({ radius: size(f) * reach * Math.max(1, k(f)), strength: 1 }),
+    light: (f) => ({ radius: size(f) * reach * Math.max(1, k(f)), strength: 0.6 }),
   });
 }
 /** The light's orbit, once per breath, in 3-D: from behind the camera, out past the thing at the upper right, behind it, back

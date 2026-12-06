@@ -23,8 +23,8 @@ export interface Drop {
   section?: CrossSection;
 }
 /** How a stroke's surface rounds across it: 'round', a long mound (the default: a brush stroke); 'folded', a leaf's upper
- * surface: a slight valley along the midrib, each half arching gently up and out, the margin turning down at the edge. */
-export type CrossSection = 'round' | 'folded';
+ * surface: a slight valley along the midrib, each half arching gently up and out, the margin turning down at the edge; 'grooved', a groove (a vein in a leaf): the round mound turned in. */
+export type CrossSection = 'round' | 'folded' | 'grooved';
 export interface DropOptions {
   weight?: number;
   warmth?: number;

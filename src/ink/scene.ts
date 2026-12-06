@@ -341,7 +341,7 @@ export function scene(
       let rgb = surface;
       for (const d of th.page) {
         // a thing has one cross-section: its first stroke's, if its strokes disagree
-        if (d.section === 'folded' && fl.fold === 0 && fl.drops.length === 0) fl.fold = 1;
+        if (d.section && fl.fold === 0 && fl.drops.length === 0) fl.fold = d.section === 'folded' ? 1 : -1;
         if (d.warmth !== cw || d.grey !== cg) {
           cw = d.warmth;
           cg = d.grey;

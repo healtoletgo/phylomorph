@@ -162,7 +162,7 @@ export interface Part {
   /** depth, 0 far .. 1 near */
   z: number;
   /** how its surface rounds across it, when not round: a leaf's tissue is folded */
-  section?: 'folded';
+  section?: 'folded' | 'grooved';
 }
 const pts = (P: readonly Pt[]): Point[] => P.map((p) => [p.x, p.y]);
 
@@ -206,7 +206,7 @@ function tissue(
   const end = 0.9;
   const nrm = (p: Pt, sd: number): Point => [-Math.sin(p.a) * sd, Math.cos(p.a) * sd];
   const vein = (kind: Kind, path: Point[], hw: (s: number) => number): void => {
-    out.push({ kind, path, left: hw, right: hw, colour: o.col, T: o.T, through: o.through, z });
+    out.push({ kind, path, left: hw, right: hw, colour: o.col, T: o.T, through: o.through, z, section: 'grooved' });
   };
   const mid: Point[] = [];
   for (let i = 0; i <= n; i++) {
