@@ -512,7 +512,7 @@ void main(){
   o1=vec4(f,0.,0.,0.);
   o2=vec4(0.,0.,f,0.);
   o3=vec4(f*normal,f*m.z/max(m.w,1e-4),f);
-}`;var FALL="float fall(float u){ return u>=1. ? 0. : pow(1.-max(u,0.), 1.5); }";var ADD=`vec4 added(vec3 c, float a, vec3 g){
+}`;var EXPOSURE=.85;var FALL="float fall(float u){ return u>=1. ? 0. : pow(1.-max(u,0.), 1.5); }";var ADD=`vec4 added(vec3 c, float a, vec3 g){
   vec3 need=c*a/max(vec3(1e-3), 1.-g);
   float al=clamp(max(need.r, max(need.g, need.b)), 0., 1.);
   return vec4(min(g*al+c*a, vec3(al)), al); }`;var FS_INK=`#version 300 es
@@ -705,11 +705,11 @@ void main(){
   float rch=(aoOn && g3.w>0.) ? 1.-clamp(sAl,0.,1.) : 1.; // a mesh's own enclosure, worked out from its shape
   keep=uAmb*rch*(aoOn ? (1.-.5*ao)*(1.-.14*(1.-clamp(n.z,0.,1.))) : 1.)+lit; // the thing's look: its colour x (ambient + the light that reaches it)
   keep=mix(1.,keep,uDrawn.w); // a contrast colour (uncoloured ink) is never lit: one tone
-  vec3 c=col*keep+uLight*uMat.x*min(spec,1.)*uDrawn.w; through=clamp(through,0.,1.);
+  vec3 c=col*${EXPOSURE.toFixed(2)}*keep+uLight*uMat.x*min(spec,1.)*uDrawn.w; through=clamp(through,0.,1.);
   if(key>0.){
     float lam=dot(vec3(n.x,-n.y,n.z),uKey.xyz);
     // the key adds its light on what faces it; what it cannot reach keeps the ambient; shadows are light that does not arrive
-    vec3 cm=mix(col, mix(col, vec3(1.), .22*smoothstep(.45,1.,lam)), mound)*(uAmb*rch+.6*smoothstep(-.1,.9,lam)*(1.-clamp(.42*ksh+.12*sh,0.,.8)))*(1.-.3*ao);
+    vec3 cm=col*${EXPOSURE.toFixed(2)}*(uAmb*rch+(1.-uAmb)*smoothstep(-.1,.9,lam)*(1.-clamp(.42*ksh+.12*sh,0.,.8)))*(1.-.3*ao);
     if(uLine.y<.5) cm=mix(cm, uHorizon, .25);
     c=mix(c, cm*mix(1.,keep/max(uAmb,.05),.35), key);
     // sheen: the light's mirror image, where the normal halves the way to the light and the viewer; the light's own colour
