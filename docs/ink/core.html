@@ -1700,7 +1700,7 @@ void main(){
     }
   }
   if(meshed>0.) { n=normalize(mix(n, vec3(Nm.x,-Nm.y,Nm.z), meshed)); t=mix(t,1.,meshed); }
-  float keep=1., lit=0., through=0., spec=0.; vec3 thr=vec3(0.);
+  float kthT=0., keep=1., lit=0., through=0., spec=0.; vec3 thr=vec3(0.);
   // tissue (a hard-edged material: a leaf, a blade, a petal), lit as the vegetation study lit it: where on its stroke this
   // is (along it, and the share of the way out to its edge), the light behind it as tissue feels it, and the glow of
   // that light through it
@@ -1730,7 +1730,7 @@ void main(){
     // translucency: up to ink's own (${INK_TRANSLUCENCY}) light comes through only where the ink is thin; past it, through the
     // whole body too (a leaf, a petal), less where it is thick, and the body no longer darkens against the light
     float body=tissue;
-    lit+=${FACING.toFixed(2)}*a*max(0.,dot(n,Lv));
+    lit+=${FACING.toFixed(2)}*a*max(0.,(dot(n,Lv)+.5*uDrawn.y)/(1.+.5*uDrawn.y)); // translucent matter wraps light past its terminator
     if(uMat.x>0.) spec+=a*pow(max(dot(n,normalize(Lv+vec3(0.,0.,1.))),0.), mix(8.,90.,uMat.x));
     float th=${THROUGH.toFixed(2)}*a*behind*(1.-t)*(1.-t)*smoothstep(0.,.12,t)*min(1.,uDrawn.y/${INK_TRANSLUCENCY.toFixed(2)});
     th+=.95*a*behind*body*mix(1.,.6,t*(1.-body))*smoothstep(0.,.06,t); th*=1.+${(BACK_THROUGH - 1).toFixed(2)}*back; through+=th; thr+=th*uLight*(uTint.w>.5 ? uTint.rgb : tint(col));
@@ -1741,6 +1741,11 @@ void main(){
   vec3 c=col*${EXPOSURE.toFixed(2)}*keep+uLight*uMat.x*min(spec,1.)*uDrawn.w; through=clamp(through,0.,1.);
   if(key>0.){
     float lam=dot(vec3(n.x,-n.y,n.z),uKey.xyz);
+    // the same law as a point light's: light wraps past the terminator, and passes through the body (in its own tint) by
+    // how directly the light is behind it, most where it is thin
+    lam=(lam+.5*uDrawn.y)/(1.+.5*uDrawn.y);
+    { float kth=.8*key*uDrawn.y*smoothstep(0.,.6,-uKey.z)*mix(1.,.35,t)*(1.-.6*clamp(.42*ksh+.12*sh,0.,.8));
+      kthT=kth; through=clamp(through+kth,0.,1.); thr+=kth*uLight*(uTint.w>.5 ? uTint.rgb : tint(col)); }
     // the key adds its light on what faces it; what it cannot reach keeps the ambient; shadows are light that does not arrive
     vec3 cm=col*${EXPOSURE.toFixed(2)}*(uAmb*rch+(1.-uAmb)*smoothstep(-.1,.9,(.5*lam+.5))*(1.-clamp(.42*ksh+.12*sh,0.,.8)))*(1.-.3*ao);
     if(uLine.y<.5) cm=mix(cm, uHorizon, .25);
@@ -1762,6 +1767,8 @@ void main(){
     cT+=smoothstep(0.,.04,blT)*uLight*(T*glTint+glWhite)*min(1.,thT*.8)*mix(1.,2.4,uNight);
     c=mix(mix(c, thr/max(through,1e-4), through), cT, uHard*tissue);
   } else c=mix(c, thr/max(through,1e-4), through);
+  // a hard-edged body's own law replaces the point lights' through-light above; the key's passes through it the same way
+  if(uHard*tissue>0.) c=mix(c, uLight*(uTint.w>.5 ? uTint.rgb : tint(col)), uHard*tissue*kthT);
   // a glowing thing's fill is lifted toward its glow; uncoloured ink by Day glows only around it, since its fill lifted
   // toward the light would look warmed (a meaning), and a glow is the medium
   c=mix(c, glowC, .6*glow*max(uLine.y,uNight));
