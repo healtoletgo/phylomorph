@@ -16,6 +16,8 @@ let fingerMask: Uint8Array | undefined;
 let bones: Bones | undefined;
 let seenAt = NaN;
 const kept = new Map<string, Made>();
+/** the hand's ink at rest, measured once for each cell size: the beads hold the same mass however the fingers curl */
+const atRest = new Map<string, Drop[]>();
 
 type Made = { drops: Drop[]; skin: FieldMesh; bones: FieldMesh | undefined };
 type V3 = [number, number, number];
@@ -28,8 +30,7 @@ const unit = (a: V3): V3 => {
 };
 /** the hand as the body sees it: the seated body (full lotus, hands on the knees), seen from its own eyes, the fingers
  * curling a little on the out-breath and opening on the in-breath */
-function surface(b: Body, f: Frame): Made {
-  const curl = f.still ? 0.4 : 1 - breathing(f);
+function surface(b: Body, f: Frame, curl = f.still ? 0.4 : 1 - breathing(f)): Made {
   const p = poseOf(b, { kind: 'pose', key: 'lotus' }, 0);
   for (let i = 2; i <= 5; i++)
     for (let j = 1; j <= 3; j++) {
@@ -110,8 +111,21 @@ function surface(b: Body, f: Frame): Made {
       bone.pos[i + 2] = (bone.pos[i + 2] ?? 0) * k;
     }
   }
-  return { drops: [...sampleMesh(skin as never)], skin, bones: bone };
+  return {
+    drops: [...sampleMesh(shown(skin) as never)].filter((o) => o.x > 0 && o.x < f.w && o.y > 0 && o.y < f.h),
+    skin,
+    bones: bone,
+  };
 }
+
+/** the mesh's own triangles only: the vertices nothing uses are put where the first used one is, so the ink sampled is the hand's */
+const shown = (m: FieldMesh): FieldMesh => {
+  const pos = new Float32Array(m.pos.length);
+  const i0 = (m.tri[0] ?? 0) * 3;
+  for (let i = 0; i < pos.length; i += 3) pos.set([m.pos[i0] ?? 0, m.pos[i0 + 1] ?? 0, m.pos[i0 + 2] ?? 0], i);
+  for (const v of m.tri) pos.set(m.pos.subarray(v * 3, v * 3 + 3), v * 3);
+  return { ...m, pos };
+};
 
 /** the hand, filling its cell as the leaf does; worked out once a frame for every cell of one size */
 function hand(f: Frame): Made | undefined {
@@ -124,6 +138,8 @@ function hand(f: Frame): Made | undefined {
   let made = kept.get(k);
   if (!made) {
     made = surface(body, f);
+    if (!atRest.has(k)) atRest.set(k, surface(body, f, 0.4).drops);
+    made.drops = atRest.get(k) ?? made.drops;
     kept.set(k, made);
   }
   return made;
