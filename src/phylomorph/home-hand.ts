@@ -2,58 +2,79 @@
 
 import { released, sampleMesh } from '../ink/divide.ts';
 import type { FieldMesh } from '../ink/gl.ts';
-import { type Drop, divide, type Frame, hex, type Material, type Point, type Scene } from '../ink/index.ts';
-import { type Body, type Bones, boneEnd, fk, loadBones, poseOf, readBody, surfaceOf, type View } from './body.ts';
+import { type Drop, divide, type Frame, hex, type Material, type Scene } from '../ink/index.ts';
+import { type Body, type Bones, fk, loadBones, poseOf, readBody, surfaceOf, type View } from './body.ts';
 import { leafInk } from './home-forms.ts';
 import { beadSpots, breathing, demo, parting, rainbow } from './home-kit.ts';
-import { point, size } from './studies/study.ts';
+import { point } from './studies/study.ts';
 
-const FLIP = Math.PI; // the other side of the hand to the viewer; set by looking
-const PITCH = 0.4;
 let body: Body | undefined;
 let scratch = new Float32Array(0);
 let skinMask: Uint8Array | undefined;
 let boneMask: Uint8Array | undefined;
+let fingerMask: Uint8Array | undefined;
 let bones: Bones | undefined;
 let seenAt = NaN;
 const kept = new Map<string, Made>();
 
 type Made = { drops: Drop[]; skin: FieldMesh; bones: FieldMesh | undefined };
-/** the hand and forearm of the body: fingers curling a little with the breath, held up in front of us (a camera turn) */
-function surface(b: Body, f: Frame, k: number): Made {
-  const bend = f.still ? 0.15 : 0.3 * breathing(f);
-  const p = poseOf(b, { kind: 'pose', key: 'standing' }, 0);
+type V3 = [number, number, number];
+const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const dot = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit = (a: V3): V3 => {
+  const l = Math.hypot(...a) || 1;
+  return [a[0] / l, a[1] / l, a[2] / l];
+};
+/** the hand as the body sees it: the seated body (full lotus, hands on the knees), seen from its own eyes, the fingers
+ * curling a little on the out-breath and opening on the in-breath */
+function surface(b: Body, f: Frame): Made {
+  const curl = f.still ? 0.4 : 1 - breathing(f);
+  const p = poseOf(b, { kind: 'pose', key: 'lotus' }, 0);
   for (let i = 2; i <= 5; i++)
     for (let j = 1; j <= 3; j++) {
       const joint = b.bone[`finger${i}-${j}.R`];
       if (joint === undefined) continue;
-      const turn = bend * (0.29 + j * 0.045);
+      const turn = ((i === 2 ? 0.1 : 0.12) + 0.3 * curl) * (0.29 + j * 0.045);
       p.q.set([0, Math.sin(turn), 0, Math.cos(turn)], joint * 4);
     }
-  const yaw = -0.46 - (Math.PI / 10) * 0.38 + FLIP;
   const sk = fk(b, p, 0);
-  const view: View = { at: [0, 0], unit: size(f) * 4.9 * k, yaw };
-  const p0 = boneEnd(b, sk, view, 'wrist.R', 'head');
-  const target = point(f, 0.55, 1.0);
-  view.at = [target[0] - p0[0], target[1] - p0[1]];
-  const cp = Math.cos(PITCH);
-  const sp = Math.sin(PITCH);
-  const turn = (a: Float32Array, about: Point, flip: 1 | -1): void => {
+  const at = (name: string): V3 => (sk.wp[b.bone[name] ?? 0] as V3 | undefined) ?? [0, 0, 0];
+  const eyeL = at('eye.L');
+  const eyeR = at('eye.R');
+  const eye: V3 = [(eyeL[0] + eyeR[0]) / 2, (eyeL[1] + eyeR[1]) / 2, (eyeL[2] + eyeR[2]) / 2];
+  // the world is y up; the surface below comes out in metres, y down: so the camera is worked out in that frame
+  const flip = (v: V3): V3 => [v[0], -v[1], v[2]];
+  const E = flip(eye);
+  const hb = at('finger3-1.R');
+  const T = flip(hb);
+  const d = unit(sub(T, E));
+  const R = unit(cross([0, -1, 0], d));
+  const D = cross(R, d);
+  const metres: View = { at: [0, 0], unit: b.height, yaw: 0 };
+  const project = (a: Float32Array, isPoint: boolean): void => {
     for (let i = 0; i < a.length; i += 3) {
-      const x = -((a[i] ?? 0) - about[0]);
-      const u = -(flip * (a[i + 1] ?? 0) - about[1] * flip);
-      const z = a[i + 2] ?? 0;
-      a[i] = about[0] + x;
-      a[i + 1] = flip * (about[1] * flip + (u * cp + z * sp));
-      a[i + 2] = -u * sp + z * cp;
+      const v: V3 = [a[i] ?? 0, a[i + 1] ?? 0, a[i + 2] ?? 0];
+      if (!isPoint) {
+        a[i] = dot(v, R);
+        a[i + 1] = dot(v, D);
+        a[i + 2] = -dot(v, d);
+      } else {
+        const w = sub(v, E);
+        const z = dot(w, d) || 1e-6;
+        a[i] = dot(w, R) / z;
+        a[i + 1] = dot(w, D) / z;
+        a[i + 2] = -z;
+      }
     }
   };
-  const meshFor = (which: 'skin' | Bones, tris: ArrayLike<number>, mask: Uint8Array | undefined): FieldMesh => {
+  // seen once at unit focal length; then fitted so the hand (not the forearm) fills the cell with a margin
+  const meshes = (which: 'skin' | Bones, tris: ArrayLike<number>, mask: Uint8Array | undefined): FieldMesh => {
     const m = which === 'skin' ? b.skin : which;
     if (scratch.length < m.pos.length) scratch = new Float32Array(m.pos.length);
-    const s = surfaceOf(b, which, sk, view, scratch);
-    turn(s.pos, target, -1);
-    turn(s.nrm, [0, 0], 1);
+    const s = surfaceOf(b, which, sk, metres, scratch);
+    project(s.pos, true);
+    project(s.nrm, false);
     const tri: number[] = [];
     for (let i = 0; i + 2 < tris.length; i += 3) {
       const [x, y, z] = [tris[i] ?? 0, tris[i + 1] ?? 0, tris[i + 2] ?? 0];
@@ -61,12 +82,35 @@ function surface(b: Body, f: Frame, k: number): Made {
     }
     return { ...s, tri: Uint16Array.from(tri) } as unknown as FieldMesh;
   };
-  const skin = meshFor('skin', b.triangles, skinMask);
-  return {
-    drops: [...sampleMesh(skin as never)],
-    skin,
-    bones: bones ? meshFor(bones, bones.tri, boneMask) : undefined,
+  const skin = meshes('skin', b.triangles, skinMask);
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < skin.pos.length / 3; i++)
+    if (fingerMask?.[i]) {
+      x0 = Math.min(x0, skin.pos[i * 3] ?? 0);
+      x1 = Math.max(x1, skin.pos[i * 3] ?? 0);
+      y0 = Math.min(y0, skin.pos[i * 3 + 1] ?? 0);
+      y1 = Math.max(y1, skin.pos[i * 3 + 1] ?? 0);
+    }
+  const k = Math.min((f.w * 0.78) / (x1 - x0), (f.h * 0.78) / (y1 - y0));
+  const [cx, cy] = point(f, 0.5, 0.5);
+  const fit = (m: FieldMesh): FieldMesh => {
+    for (let i = 0; i < m.pos.length; i += 3) {
+      m.pos[i] = cx + ((m.pos[i] ?? 0) - (x0 + x1) / 2) * k;
+      m.pos[i + 1] = cy + ((m.pos[i + 1] ?? 0) - (y0 + y1) / 2) * k;
+      m.pos[i + 2] = (m.pos[i + 2] ?? 0) * k;
+    }
+    return m;
   };
+  fit(skin);
+  const bone = bones ? meshes(bones, bones.tri, boneMask) : undefined;
+  if (bone) {
+    for (let i = 0; i < bone.pos.length; i += 3) {
+      bone.pos[i] = cx + ((bone.pos[i] ?? 0) - (x0 + x1) / 2) * k;
+      bone.pos[i + 1] = cy + ((bone.pos[i + 1] ?? 0) - (y0 + y1) / 2) * k;
+      bone.pos[i + 2] = (bone.pos[i + 2] ?? 0) * k;
+    }
+  }
+  return { drops: [...sampleMesh(skin as never)], skin, bones: bone };
 }
 
 /** the hand, filling its cell as the leaf does; worked out once a frame for every cell of one size */
@@ -79,7 +123,7 @@ function hand(f: Frame): Made | undefined {
   const k = `${f.w}|${f.h}`;
   let made = kept.get(k);
   if (!made) {
-    made = surface(body, f, 1.45);
+    made = surface(body, f);
     kept.set(k, made);
   }
   return made;
@@ -162,11 +206,14 @@ build('f-body', (s) => {
   );
 });
 /** the hand's own part of a mesh: whatever is moved by the right forearm, wrist and fingers */
-const handOf = (b: Body, joint: (i: number) => number): Uint8Array => {
+const handOf = (
+  b: Body,
+  joint: (i: number) => number,
+  only = /^(lowerarm|wrist|hand|metacarpal|finger|thumb)\S*\.R$/,
+): Uint8Array => {
   const n = b.skin.size.length;
   const mask = new Uint8Array(n);
-  for (let i = 0; i < n; i++)
-    mask[i] = /^(lowerarm|wrist|hand|metacarpal|finger|thumb)\S*\.R$/.test(b.h.bones[joint(i)] ?? '') ? 1 : 0;
+  for (let i = 0; i < n; i++) mask[i] = only.test(b.h.bones[joint(i)] ?? '') ? 1 : 0;
   return mask;
 };
 const dominant = (m: { skinI: Uint8Array; skinW: Uint8Array }) => (i: number) => {
@@ -180,6 +227,7 @@ fetch('body.bin')
   .then(async (buf) => {
     const b = readBody(buf);
     skinMask = handOf(b, dominant(b.skin));
+    fingerMask = handOf(b, dominant(b.skin), /^(hand|metacarpal|finger|thumb)\S*\.R$/);
     body = b;
     for (const s of hands) s.draw();
     bones = await loadBones(b);
