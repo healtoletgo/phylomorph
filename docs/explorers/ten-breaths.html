@@ -2971,8 +2971,44 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
   var soak = (ds, k) => change(ds, { mass: 0, weight: 0 }, k);
   var settle = (ds, onto, k, f, stagger = 0.3) => move(ds, onto, k, f, stagger);
   function divide(d, to, k = 0, f = { still: false }, stagger = 0.3) {
-    if ("amount" in to) return divideForm(d, to);
-    return move(split(d, to.length), to, k, f, stagger);
+    if (!Array.isArray(to) && "amount" in to) return divideForm(d, to);
+    const places = to;
+    if (!Array.isArray(d)) return move(split(d, places.length), places, k, f, stagger);
+    return divideInto(d, places, k, f, stagger);
+  }
+  function divideInto(ds, places, k, f, stagger) {
+    if (!ds.length || !places.length) return [...ds];
+    const room = ds.reduce((a, d) => a + d.mass, 0) / places.length;
+    const left = places.map(() => room);
+    const group = places.map(() => []);
+    const pairs = [];
+    for (let i = 0; i < ds.length; i++)
+      for (let j = 0; j < places.length; j++) {
+        const d = ds[i];
+        const p = places[j];
+        pairs.push({ i, j, d2: (d.x - p[0]) ** 2 + (d.y - p[1]) ** 2 });
+      }
+    pairs.sort((a, b) => a.d2 - b.d2);
+    const done = /* @__PURE__ */ new Set();
+    for (const { i, j } of pairs) {
+      const d = ds[i];
+      if (done.has(i) || left[j] <= 1e-9 * room) continue;
+      done.add(i);
+      left[j] -= d.mass;
+      group[j].push(d);
+    }
+    return places.flatMap((p, j) => {
+      const g = group[j];
+      if (!g.length) return [];
+      if (k >= 1) return [{ ...join(g), x: p[0], y: p[1] }];
+      return move(
+        g,
+        g.map(() => p),
+        k,
+        f,
+        stagger
+      );
+    });
   }
   var gather = (ds, into, k, f, stagger = 0.3) => {
     if (!ds.length) return [];

@@ -22,8 +22,13 @@ export const soak = (ds: readonly Drop[], k: number): Drop[] => change(ds, { mas
 /** settle: drops travel to another thing's places (counts matching). */
 export const settle = (ds: readonly Drop[], onto: readonly Point[], k: number, f: F, stagger = 0.3): Drop[] =>
   move(ds, onto, k, f, stagger);
-/** Divide one drop into explicit places, or divide a whole form into a bounded number of beads. */
+/**
+ * Divide one drop into explicit places; or a form's own drops into places, each going to the nearest place that keeps
+ * every place's mass equal (ink does the least work: short straight paths, none crossing), and joining there; or a whole
+ * form into a bounded number of beads.
+ */
 export function divide(d: Drop, to: readonly Point[], k: number, f: F, stagger?: number): Drop[];
+export function divide(d: readonly Drop[], to: readonly Point[], k: number, f: F, stagger?: number): Drop[];
 export function divide(d: readonly Drop[], options: Division): readonly Drop[];
 export function divide(
   d: Drop | readonly Drop[],
@@ -32,8 +37,45 @@ export function divide(
   f: F = { still: false },
   stagger = 0.3,
 ): readonly Drop[] {
-  if ('amount' in to) return divideForm(d as readonly Drop[], to);
-  return move(split(d as Drop, to.length), to, k, f, stagger);
+  if (!Array.isArray(to) && 'amount' in to) return divideForm(d as readonly Drop[], to as Division);
+  const places = to as readonly Point[];
+  if (!Array.isArray(d)) return move(split(d as Drop, places.length), places, k, f, stagger);
+  return divideInto(d as readonly Drop[], places, k, f, stagger);
+}
+/** Each drop to the nearest place with room (every place takes an equal share of the mass), then each group straight there. */
+function divideInto(ds: readonly Drop[], places: readonly Point[], k: number, f: F, stagger: number): Drop[] {
+  if (!ds.length || !places.length) return [...ds];
+  const room = ds.reduce((a, d) => a + d.mass, 0) / places.length;
+  const left = places.map(() => room);
+  const group: Drop[][] = places.map(() => []);
+  const pairs: { i: number; j: number; d2: number }[] = [];
+  for (let i = 0; i < ds.length; i++)
+    for (let j = 0; j < places.length; j++) {
+      const d = ds[i] as Drop;
+      const p = places[j] as Point;
+      pairs.push({ i, j, d2: (d.x - p[0]) ** 2 + (d.y - p[1]) ** 2 });
+    }
+  pairs.sort((a, b) => a.d2 - b.d2);
+  const done = new Set<number>();
+  for (const { i, j } of pairs) {
+    const d = ds[i] as Drop;
+    if (done.has(i) || (left[j] as number) <= 1e-9 * room) continue;
+    done.add(i);
+    (left[j] as number) -= d.mass;
+    (group[j] as Drop[]).push(d);
+  }
+  return places.flatMap((p, j) => {
+    const g = group[j] as Drop[];
+    if (!g.length) return [];
+    if (k >= 1) return [{ ...join(g), x: p[0], y: p[1] }];
+    return move(
+      g,
+      g.map(() => p),
+      k,
+      f,
+      stagger,
+    );
+  });
 }
 /** gather: drops travel to one place and, there, join into one drop. */
 export const gather = (ds: readonly Drop[], into: Point, k: number, f: F, stagger = 0.3): Drop[] => {

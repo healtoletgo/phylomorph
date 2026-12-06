@@ -4,7 +4,6 @@ import {
   divide,
   drop,
   type Frame,
-  gather,
   hex,
   type Material,
   type Point,
@@ -129,31 +128,29 @@ demo('l-lit', (s) => {
   );
 });
 demo('l-parts', (s) => {
-  // the leaf's own drops, each given to the bead nearest its place along the leaf; they travel to it and join it
+  // first the leaf loosens in place; then its own drops, blade and veins, each to the nearest bead with room, and join it
+  const loose = (f: Frame) => Math.min(1, parting(f).apart / 0.2);
+  const away = (f: Frame) => Math.max(0, (parting(f).apart - 0.2) / 0.8);
   layers(
     s,
     bigLeaf,
     (pt, f) =>
-      pt.kind === 'tissue' ? { colour: rainbow(f), merge: Math.min(1, parting(f).apart / 0.2), lit: 0, glow: 0 } : null,
-    1,
-    (d, _pt, f) => {
-      const u = Math.max(0, (parting(f).apart - 0.2) / 0.8); // first the leaf loosens in place, then the beads pull apart
+      pt.kind === 'tissue'
+        ? { colour: rainbow(f), merge: loose(f), lit: 0, glow: 0 }
+        : veinOf(pt, { colour: mixC(veinOf(pt).colour as Rgb, rainbow(f), away(f)), merge: loose(f) }),
+    16,
+    (d, pt, f) => {
+      const u = away(f);
       if (u === 0) return d;
-      const [x0, y0, x1, y1] = [f.w * 0.26, f.h * 0.78, f.w * 0.66, f.h * 0.24];
-      const share = (p: Drop) => ((p.x - x0) * (x1 - x0) + (p.y - y0) * (y1 - y0)) / ((x1 - x0) ** 2 + (y1 - y0) ** 2);
-      const spots = beadSpots(f);
-      const bead = breathe(drop(0, 0, (size(f) * 0.2) ** 2, {}), f).mass / 5; // the same mass as the drop cell's beads, made of exactly these drops
-      return spots.flatMap((spot, i) => {
-        const group = d.filter((p) => Math.min(4, Math.max(0, Math.floor(share(p) * 5))) === i);
-        const have = group.reduce((a, p) => a + p.mass, 0);
-        const k = 1 + (bead / Math.max(have, 1e-6) - 1) * u;
-        return gather(
-          group.map((p) => ({ ...p, mass: p.mass * k })),
-          spot,
-          u,
-          f,
-        );
-      });
+      const bead = breathe(drop(0, 0, (size(f) * 0.2) ** 2, {}), f).mass; // the drop cell's whole, made of exactly these drops
+      const have = d.reduce((a, p) => a + p.mass, 0);
+      const k = 1 + ((pt.kind === 'tissue' ? bead : bead * 0.25) / Math.max(have, 1e-6) - 1) * u;
+      return divide(
+        d.map((p) => ({ ...p, mass: p.mass * k })),
+        beadSpots(f),
+        u,
+        f,
+      );
     },
   );
 });
