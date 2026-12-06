@@ -63,7 +63,8 @@ export const FACING = 1;
  * Depth-based translucency (GPU Gems, ch. 16, "Real-Time Approximations to Subsurface Scattering"): light arrives through
  * matter as exp(-sigma d), d the distance it travelled inside from where it entered (gl.ts marches it; the shader's
  * constants are these). Lengths are shares of the thing's size. SIGMA: how fast light dies inside; THICK: half-thickness of
- * the body where it is thickest; TAIL: the share of the light that dies as a long diffusion tail, at SIGMA / 4.
+ * the body where it is thickest; BEHIND: the share of a key light that reaches the body through it when the key is straight behind
+ * (a light behind has no front to share with the ambient, so it arrives whole, less what the body's own colour keeps); TAIL: the share of the light that dies as a long diffusion tail, at SIGMA / 4.
  */
 export const SSS = {
   SIGMA: 3.2,
@@ -77,6 +78,7 @@ export const SSS = {
   GRAZE: 0.06,
   FLOOR: 0.1,
   BACK: 1.5,
+  BEHIND: 0.8,
 } as const;
 
 /** The share of light left after it has travelled d (in sizes) through matter of absorption sigma. */

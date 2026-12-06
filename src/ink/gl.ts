@@ -305,6 +305,7 @@ const {
   GRAZE: SSS_GRAZE,
   BACK: SSS_BACK,
   FLOOR: SSS_FLOOR,
+  BEHIND: SSS_BEHIND,
 } = SSS;
 /** light.ts's falloff, in the shaders */
 const FALL = 'float fall(float u){ return u>=1. ? 0. : pow(1.-max(u,0.), 1.5); }';
@@ -323,7 +324,7 @@ const ADD = `vec4 added(vec3 c, float a, vec3 g){
 const FS_INK = `#version 300 es
 precision highp float;
 in vec2 vUv;
-uniform sampler2D uF0, uF1, uF2, uF3, uRel; uniform vec2 uRes, uTexel, uSpan; uniform float uDepth, uFade, uSoft, uNight, uAmb;
+uniform sampler2D uF0, uF1, uF2, uF3, uRel; uniform vec2 uRes, uTexel, uSpan; uniform float uDepth, uFade, uSoft, uNight, uAmb, uView;
 uniform vec3 uHorizon, uLight, uEdgeInk; uniform float uLightA;
 uniform vec4 uDrawn; uniform vec3 uMat; uniform vec4 uBox; uniform int uPN; uniform vec4 uPatA[4], uPatB[4], uPatC[4]; // sheen, (unused), the thing's number; terms: source curve at width / period axis amount toward-set / toward
 uniform vec2 uLine; // opacity, translucency, glow, coloured (a contrast colour is never lit); outline, coloured
@@ -507,7 +508,7 @@ void main(){
   vec3 Tk=uTint.w>.5 ? uTint.rgb : tint(col);
   // thickness: the record's (a drop's from its field, a mesh's own); a folded cross-section (a leaf, a petal) is a thin sheet, its veins thicker
   float sheet=clamp(texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel)).z/max(F,1e-4),0.,1.)*(1.-meshed);
-  float size=max(uSurface.z,1.), H0=${SSS_THICK.toFixed(2)}*size*(${SSS_FLOOR.toFixed(2)}+mix(clamp(t,0.,1.), .12+.4*vein, .9*sheet));
+  float size=max(uSurface.z,1.), H0=${SSS_THICK.toFixed(2)}*size*(${SSS_FLOOR.toFixed(2)}+mix(clamp(t,0.,1.), .12+.34*vein, .9*sheet));
   float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
   vec3 sig=${SSS_SIGMA.toFixed(2)}*(2.-uDrawn.y)*(1.+${SSS_TINT.toFixed(2)}*(1.-Tk))*vec3(.92,1.,1.15); // per colour: the tint's own absorption, gently; blue dies first, so deep light is warm
   float into=uDrawn.y*uDrawn.w*${SSS_SPLIT.toFixed(2)}; // the share of each light that enters the body
@@ -541,7 +542,7 @@ void main(){
     float lam=dot(vec3(n.x,-n.y,n.z),uKey.xyz);
     // the same law as a point light's: light wraps past the terminator, and travels through the body
     lam=(lam+.5*uDrawn.y)/(1.+.5*uDrawn.y);
-    if(amount>0.){ float kz=uKey.z/max(length(uKey.xyz),1e-3); vec3 th=key*(1.-uAmb)*(1.-.6*clamp(.42*ksh+.12*sh,0.,.8))*(1.+${SSS_GAIN.toFixed(2)}*(1.-max(kz,0.)))*through(sig,pathIn(uv,vec3(uKey.x,uKey.y,uKey.z)/max(length(uKey.xyz),1e-3),H0,jit,size)); scat+=th; scatBack+=th*clamp(-${SSS_BACK.toFixed(2)}*kz,0.,1.); }
+    if(amount>0.){ float kz=uKey.z/max(length(uKey.xyz),1e-3); vec3 th=key*mix(1.-uAmb,${SSS_BEHIND.toFixed(2)},clamp(-kz,0.,1.))*(1.-.6*clamp(.42*ksh+.12*sh,0.,.8))*(1.+${SSS_GAIN.toFixed(2)}*(1.-max(kz,0.)))*through(sig,pathIn(uv,vec3(uKey.x,uKey.y,uKey.z)/max(length(uKey.xyz),1e-3),H0,jit,size)); scat+=th; scatBack+=th*clamp(-${SSS_BACK.toFixed(2)}*kz,0.,1.); }
     // the key adds its light on what faces it; what it cannot reach keeps the ambient; shadows are light that does not arrive
     float cmE=(uAmb*rch+(1.-uAmb)*(1.-into)*smoothstep(-.1,.9,(.5*lam+.5))*(1.-clamp(.42*ksh+.12*sh,0.,.8)))*(1.-.3*ao);
     vec3 cm=col*${EXPOSURE.toFixed(2)}*cmE;
@@ -595,6 +596,7 @@ void main(){
   vec4 g=uNight>.5 ? added(gc, ga, uHorizon) : vec4(gc*ga, ga);
   float alpha=min(1., cov+under+g.a+max(shine.r,max(shine.g,shine.b)));
   o=vec4(min(c*cov+g.rgb+shine, vec3(alpha)), alpha);
+  if(uView>.5) o=vec4(vec3(H0/(${SSS_THICK.toFixed(2)}*size))*alpha, alpha); // debug view: the thickness the translucency term reads, 0 thin to 1 thick
 }`;
 const FS_LIGHT = `#version 300 es
 precision highp float;
@@ -666,6 +668,7 @@ export interface Renderer {
     night: boolean,
     key: KeyLight | null,
     ambient: number,
+    thicknessView: boolean,
   ): void;
   /** for the bench: wait until the GPU has finished this canvas's last frame, its copy included (the first call makes the
    * bench's own small context, to read the canvas through) */
@@ -803,7 +806,7 @@ export function renderer(cv: HTMLCanvasElement, onBack: () => void): Renderer {
     get counts() {
       return S.G?.counts ?? { pieces: 0, drops: 0 };
     },
-    draw(items, w, h, dpr0, p, night, key, ambient) {
+    draw(items, w, h, dpr0, p, night, key, ambient, thicknessView) {
       const G = S.G;
       const dpr = G ? dprFit(w, h, dpr0, G.most) : dpr0;
       W = Math.max(1, Math.round(w * dpr));
@@ -842,7 +845,7 @@ export function renderer(cv: HTMLCanvasElement, onBack: () => void): Renderer {
         back(S);
         return;
       }
-      drawGl(G, field, items, w, h, W, H, p, night, key, ambient);
+      drawGl(G, field, items, w, h, W, H, p, night, key, ambient, thicknessView);
       S.last = me;
       g2.setTransform(1, 0, 0, 1, 0, 0);
       g2.globalCompositeOperation = 'copy';
@@ -934,7 +937,7 @@ function setUp(gl: WebGL2RenderingContext): Gl {
   U['fMerge'] = gl.getUniformLocation(field, 'uMerge');
   U['pMerge'] = gl.getUniformLocation(piece, 'uMerge');
   U['pRelief'] = gl.getUniformLocation(piece, 'uRelief');
-  for (const n of 'uF0 uF1 uF2 uF3 uRel uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uHorizon uLight uEdgeInk uLightA uDrawn uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uRaster uSurface uKey uTint'.split(
+  for (const n of 'uF0 uF1 uF2 uF3 uRel uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uView uHorizon uLight uEdgeInk uLightA uDrawn uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uRaster uSurface uKey uTint'.split(
     ' ',
   ))
     U[n] = gl.getUniformLocation(ink, n);
@@ -1136,6 +1139,7 @@ function drawGl(
   night: boolean,
   key: KeyLight | null,
   ambient: number,
+  thicknessView: boolean,
 ): void {
   const { gl } = G;
   G.counts = { pieces: 0, drops: 0 };
@@ -1373,6 +1377,7 @@ function drawGl(
     gl.uniform1f(U['uSoft'] ?? null, f.soft);
     gl.uniform1f(U['uNight'] ?? null, night ? 1 : 0);
     gl.uniform1f(U['uAmb'] ?? null, ambient);
+    gl.uniform1f(U['uView'] ?? null, thicknessView ? 1 : 0);
     gl.uniform3f(U['uHorizon'] ?? null, p.ground[0] / 255, p.ground[1] / 255, p.ground[2] / 255);
     gl.uniform3f(U['uEdgeInk'] ?? null, f.ink[0] / 255, f.ink[1] / 255, f.ink[2] / 255);
     gl.uniform3f(U['uLight'] ?? null, light[0], light[1], light[2]);

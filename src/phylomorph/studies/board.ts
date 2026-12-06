@@ -69,10 +69,10 @@ function show(): void {
   const time = (document.getElementById('time') as HTMLSelectElement).value as TimeChoice;
   const background = (document.getElementById('background') as HTMLSelectElement).value as BackgroundChoice;
   looks.colour = false;
-  looks.translucent = matter === 'translucent';
+  looks.translucent = matter === 'translucent' || matter === 'thickness';
   looks.transparent = matter === 'transparent';
   for (const s of scenes) {
-    s.set({ night: isNight(time), ambient: ambientOf(time) });
+    s.set({ night: isNight(time), ambient: ambientOf(time), view: matter === 'thickness' ? 'thickness' : null });
     s.canvas.style.background = groundOf(background, time);
     s.draw();
   }

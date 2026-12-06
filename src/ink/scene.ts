@@ -70,6 +70,8 @@ export interface Inputs {
   night?: boolean;
   /** the light that falls on everything evenly, from no direction, 0 to 1 (default 1: a thing shows its own colour) */
   ambient?: number;
+  /** a debug view: 'thickness' draws each thing's thickness as it reaches the translucency term, as grey */
+  view?: 'thickness' | null;
   still?: boolean;
   text?: number;
 }
@@ -171,6 +173,7 @@ export function scene(
     key: null,
     night: false,
     ambient: 1,
+    view: null,
     still: false,
     text: 1,
   };
@@ -443,7 +446,17 @@ export function scene(
     const busy = ease(dt);
     const items = layout(f);
     const dpr = fixed?.dpr ?? pageDpr();
-    R.draw(items, f.w, f.h, dpr, coloursOf(f.palette, f.night), f.night, inputs.key, inputs.ambient);
+    R.draw(
+      items,
+      f.w,
+      f.h,
+      dpr,
+      coloursOf(f.palette, f.night),
+      f.night,
+      inputs.key,
+      inputs.ambient,
+      inputs.view === 'thickness',
+    );
     return placeAll(f, dt) || busy;
   }
 
