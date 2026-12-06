@@ -74,7 +74,7 @@ const landscape = demo('landscape-view', (s) => {
   for (let i = 2; i >= 0; i--) {
     s.add({
       depth: -0.34 - i * 0.92,
-      material: () => ({ colour: skyNow(high()).hills[2 - i] ?? groundInk, lit: 0.55 }),
+      material: () => ({ colour: skyNow(high()).hills[2 - i] ?? groundInk }),
       drops: (f) => {
         const rise = 0.1 + (f.still ? 0 : pulse(f, 8000) * (0.014 - i * 0.004));
         return land(ridge(plantNumber, i, f.w, f.h * (0.9 - i * 0.14), f.h * rise), f.w, f.h);
@@ -83,7 +83,7 @@ const landscape = demo('landscape-view', (s) => {
   }
   s.add({
     depth: -3,
-    material: { opacity: 0.5, lit: 0 },
+    material: { opacity: 0.5 },
     drops: (f) =>
       Array.from({ length: 24 }, (_, i) => {
         const [x, y] = orbit((i + 0.5) / 48);
@@ -92,7 +92,7 @@ const landscape = demo('landscape-view', (s) => {
   });
   s.add({
     depth: -3.8,
-    material: () => ({ colour: time < 0.5 ? hex('#f8bc63') : hex('#e2e6ce'), lit: 0, glow: 0.7 }),
+    material: () => ({ colour: time < 0.5 ? hex('#f8bc63') : hex('#e2e6ce'), glow: 0.7 }),
     drops: (f) => {
       const [x, y] = orbit(time);
       const r = size(f) * 0.064;
@@ -108,7 +108,7 @@ const landscape = demo('landscape-view', (s) => {
   });
   s.add({
     depth: -4,
-    material: { lit: 0, glow: 0.25 },
+    material: { glow: 0.25 },
     drops: (f) =>
       time < 0.5
         ? []
@@ -247,7 +247,7 @@ const sunlight = demo(
     // the sun: its disc, and its light, behind everything
     s.add({
       depth: -2.2,
-      material: { colour: DAY.sun, lit: 0, glow: 0.9 },
+      material: { colour: DAY.sun, glow: 0.9 },
       drops: (f) => [drop(f.w * sun, f.h * 0.34, (size(f) * 0.026 + 2) ** 2, { warmth: 0.8 })],
     });
     s.add({
@@ -260,17 +260,17 @@ const sunlight = demo(
     for (let i = 0; i < 2; i++)
       s.add({
         depth: -1.6 + i * 0.5,
-        material: { colour: HILL[i] as Rgb, lit: 0.3, opacity: 0.8 },
+        material: { colour: HILL[i] as Rgb, opacity: 0.8 },
         drops: (f) => land(ridge(4127, i + 7, f.w, f.h * (0.75 + i * 0.03), f.h * (0.05 - i * 0.02)), f.w, f.h),
       });
     s.add({
       depth: 0,
-      material: { colour: hex('#4f6a3a'), lit: 0.4 },
+      material: { colour: hex('#4f6a3a') },
       drops: (f) => land(() => f.h * 0.8, f.w, f.h),
     });
     s.add({
       depth: -0.7,
-      material: { colour: hex('#6f8a68'), lit: 0.2, opacity: 0.75, translucency: 0.6 },
+      material: { colour: hex('#6f8a68'), opacity: 0.75, translucency: 0.6 },
       drops: (f) =>
         Array.from({ length: 11 }, (_, i) =>
           grass(
@@ -285,7 +285,7 @@ const sunlight = demo(
     });
     s.add({
       depth: 0.6,
-      material: { colour: hex('#5b7a45'), lit: 0.3, translucency: 0.7 },
+      material: { colour: hex('#5b7a45'), translucency: 0.7 },
       drops: (f) => [
         ...grass(4127, 'near:l', [f.w * 0.17, f.h * 1.0], size(f) * 0.5, 9, noWind),
         ...grass(4127, 'near:r', [f.w * 0.87, f.h * 1.0], size(f) * 0.5, 7, noWind),
@@ -293,7 +293,7 @@ const sunlight = demo(
     });
     s.add({
       depth: 0.7,
-      material: { colour: straw, translucency: 1, opacity: 0.85, lit: 1 },
+      material: { colour: straw, translucency: 1, opacity: 0.85 },
       drops: (f) => [
         ...plume(4127, 'hero:1', [f.w * 0.88, f.h * 1.02], size(f) * 0.62, noWind),
         ...plume(4127, 'hero:2', [f.w * 0.9, f.h * 1.02], size(f) * 0.55, noWind),
@@ -318,12 +318,10 @@ const sunlight = demo(
           const pt = partsAt(f)[i];
           if (!pt) return {};
           const T: Rgb = [pt.T[0] * 255, pt.T[1] * 255, pt.T[2] * 255];
-          if (pt.kind === 'tissue')
-            return { colour: front(pt.colour), lit: 0, merge: 0, translucency: pt.through, tint: T };
+          if (pt.kind === 'tissue') return { colour: front(pt.colour), merge: 0, translucency: pt.through, tint: T };
           // veins: darker than the glowing tissue against the sun behind (the study's ink at .45)
           return {
             colour: front(mixC(pt.colour, DAY.ink, 0.45)),
-            lit: 0,
             merge: 0,
             translucency: 0.05,
             opacity: pt.kind === 'midrib' ? 0.45 : 0.3,
@@ -424,13 +422,13 @@ demo(
       branch(plantNumber, 'wind', point(f, 0, 0.16), 0.15, Math.min(f.w * 0.54, size(f) * 1.16), (lag) =>
         air(f, 0, lag + 0.45),
       );
-    s.add({ material: { colour: wood, lit: 1 }, drops: (f) => b(f).wood });
-    s.add({ depth: 0.1, material: { colour: young, translucency: 0.85, lit: 1 }, drops: (f) => b(f).leaves });
+    s.add({ material: { colour: wood }, drops: (f) => b(f).wood });
+    s.add({ depth: 0.1, material: { colour: young, translucency: 0.85 }, drops: (f) => b(f).leaves });
     for (let i = 0; i < 3; i++) {
       const x = 0.13 + 0.21 * i;
       s.add({
         depth: i * 0.1,
-        material: { colour: green, translucency: 0.7, lit: 1 },
+        material: { colour: green, translucency: 0.7 },
         drops: (f) =>
           grass(plantNumber, String(i), point(f, x, 0.97), size(f) * (0.44 - i * 0.05), 11, (lag) =>
             air(f, f.w * x, lag),
@@ -439,7 +437,7 @@ demo(
     }
     s.add({
       depth: 0.4,
-      material: { colour: straw, translucency: 1, lit: 1 },
+      material: { colour: straw, translucency: 1 },
       drops: (f) =>
         plume(plantNumber, 'wind', point(f, 0.87, 0.95), size(f) * 0.78, (lag) => air(f, f.w * 0.87, lag + 0.25)),
     });
@@ -447,7 +445,7 @@ demo(
       flower(plantNumber, point(f, 0.66, 0.9), size(f) * 0.65, (lag) => air(f, f.w * 0.66, lag), 0.7);
     s.add({
       depth: 0.41,
-      material: { colour: green, translucency: 0.8, lit: 1 },
+      material: { colour: green, translucency: 0.8 },
       drops: (f) => {
         const p = bloomForm(f);
         return [...p.stem, ...p.leaves];
@@ -455,7 +453,7 @@ demo(
     });
     s.add({
       depth: 0.42,
-      material: { colour: hex('#de9b56'), translucency: 1, lit: 1 },
+      material: { colour: hex('#de9b56'), translucency: 1 },
       drops: (f) => bloomForm(f).petals,
     });
   },
@@ -473,7 +471,7 @@ demo(
     const lines = ['#9aa39a', '#84a863', '#cfaa5e', '#c58f72'];
     for (let i = 0; i < lines.length; i++) {
       s.add({
-        material: { colour: hex(lines[i] ?? '#aaaaaa'), lit: 0 },
+        material: { colour: hex(lines[i] ?? '#aaaaaa') },
         drops: (f) => {
           const path = Array.from({ length: 32 }, (_, j): Point => {
             const x = j / 31;
@@ -500,7 +498,7 @@ const flowers = demo('choices', (s) => {
     return point(f, 0.5 + (i - 1) * 0.22 + offset, i === 1 ? 0.28 : 0.47);
   }
   s.add({
-    material: { colour: green, lit: 1 },
+    material: { colour: green },
     drops: (f) => {
       const root = point(f, 0.5, 0.97);
       const base = point(f, 0.5, 0.61);
@@ -521,7 +519,7 @@ const flowers = demo('choices', (s) => {
   labels.forEach((id, i) => {
     const t = s.add({
       depth: 1,
-      material: { colour: hex(['#657347', '#7a6036', '#805448'][i] ?? '#657347'), translucency: 0.68, lit: 1 },
+      material: { colour: hex(['#657347', '#7a6036', '#805448'][i] ?? '#657347'), translucency: 0.68 },
       drops: (f) => {
         const p = tip(f, i);
         const u = size(f) * (selected === i ? 0.16 : 0.14);
@@ -553,7 +551,7 @@ const flowers = demo('choices', (s) => {
   });
   s.add({
     depth: 0.9,
-    material: { colour: hex('#d8aa64'), glow: 0.48, lit: 1 },
+    material: { colour: hex('#d8aa64'), glow: 0.48 },
     drops: (f) => {
       if (selected < 0) return [];
       const p = tip(f, selected);

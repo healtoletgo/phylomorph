@@ -275,7 +275,7 @@ precision highp float;
 in vec2 vUv;
 uniform sampler2D uF0, uF1, uF2, uF3; uniform vec2 uRes, uTexel, uSpan; uniform float uDepth, uFade, uSoft, uNight;
 uniform vec3 uHorizon, uLight, uEdgeInk; uniform float uLightA;
-uniform vec4 uDrawn; uniform vec2 uLine; // opacity, translucency, glow, lit; outline, coloured
+uniform vec4 uDrawn; uniform vec2 uLine; // opacity, translucency, glow, coloured (a contrast colour is never lit); outline, coloured
 uniform int uN; uniform vec4 uL[${LIGHTS}]; uniform vec2 uLs[${LIGHTS}];
 uniform vec4 uShadow;
 uniform float uHard, uMesh;
@@ -417,7 +417,7 @@ void main(){
     th+=.95*a*behind*body*mix(1.,.6,t*(1.-body))*smoothstep(0.,.06,t); through+=th; thr+=th*uLight*(uTint.w>.5 ? uTint.rgb : tint(col));
   }
   keep*=(1.-${EDGE.toFixed(2)}*(1.-smoothstep(0.,.35,t)))*max(0.,1.-against);
-  keep=mix(1.,keep,uDrawn.w); // lit 0: light does not model its form (one tone); all else light does is kept
+  keep=mix(1.,keep,uDrawn.w); // a contrast colour (uncoloured ink) is never lit: one tone
   vec3 c=col*keep; through=clamp(through,0.,1.);
   if(key>0.){
     float lam=dot(vec3(n.x,-n.y,n.z),uKey.xyz), form=1.-smoothstep(-.45,.75,lam);
@@ -1203,7 +1203,7 @@ function drawGl(
     gl.uniform3f(U['uEdgeInk'] ?? null, f.ink[0] / 255, f.ink[1] / 255, f.ink[2] / 255);
     gl.uniform3f(U['uLight'] ?? null, light[0], light[1], light[2]);
     gl.uniform1f(U['uLightA'] ?? null, p.lightA);
-    gl.uniform4f(U['uDrawn'] ?? null, f.drawn.opacity, f.drawn.translucency, f.drawn.glow, f.drawn.lit);
+    gl.uniform4f(U['uDrawn'] ?? null, f.drawn.opacity, f.drawn.translucency, f.drawn.glow, f.coloured ? 1 : 0);
     gl.uniform2f(U['uLine'] ?? null, f.drawn.outline, f.coloured ? 1 : 0);
     gl.uniform1f(U['uHard'] ?? null, 1 - f.drawn.merge);
     gl.uniform1f(U['uMesh'] ?? null, fluid ? 2 : f.mesh ? 1 : 0);

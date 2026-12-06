@@ -11,8 +11,8 @@ import {
   stroke,
 } from '../ink/index.ts';
 import './home-forms.ts';
-import { breathe, breathing, circling, crossing, gold, green, parting, rainbow, sunBehind } from './home-kit.ts';
-import { demo, point, size } from './studies/study.ts';
+import { breathe, breathing, demo, gold, green, parting, rainbow } from './home-kit.ts';
+import { point, size } from './studies/study.ts';
 
 const ball = (f: Frame, r: number, options: DropOptions = gold): Drop =>
   breathe(drop(f.w / 2, f.h / 2, (size(f) * r) ** 2, options), f);
@@ -20,35 +20,29 @@ const ball = (f: Frame, r: number, options: DropOptions = gold): Drop =>
 // Every look, on every thing: a drop
 demo('g-plain', (s) =>
   s.add({
-    material: (f) => ({ colour: rainbow(f), glow: 0, lit: 0 }),
+    material: (f) => ({ colour: rainbow(f), glow: 0 }),
     drops: (f) => [ball(f, 0.2, {})],
   }),
 );
 
 demo('g-glow', (s) =>
   s.add({
-    material: (f) => ({ colour: rainbow(f), lit: 0, glow: 0.3 + 0.7 * breathing(f) }),
+    material: (f) => ({ colour: rainbow(f), glow: 0.3 + 0.7 * breathing(f) }),
     drops: (f) => [ball(f, 0.2, {})],
   }),
 );
 
 demo('g-lit', (s) => {
-  sunBehind(s, crossing());
   s.add({
     depth: 0,
-    material: (f) => ({ colour: rainbow(f), tint: rainbow(f, 0.5), lit: 0, translucency: 1 }),
+    material: (f) => ({ colour: rainbow(f), tint: rainbow(f, 0.5), translucency: 1 }),
     drops: (f) => [ball(f, 0.24, {})],
   });
 });
 
-demo('g-shade', (s) => {
-  s.add({ material: (f) => ({ colour: rainbow(f), lit: 1 }), drops: (f) => [ball(f, 0.26, {})] });
-  circling(s);
-});
-
 demo('g-parts', (s) =>
   s.add({
-    material: (f) => ({ colour: rainbow(f), lit: 0, glow: 0 }),
+    material: (f) => ({ colour: rainbow(f), glow: 0 }),
     drops: (f) => parting(f).drops,
   }),
 );
@@ -62,7 +56,7 @@ const swatch = (
 ): void => {
   demo(id, (s) => {
     s.add({
-      material: (f) => ({ colour: green, lit: 0, ...material(f, breathing(f)) }),
+      material: (f) => ({ colour: green, ...material(f, breathing(f)) }),
       drops: (f) => [breathe(drop(f.w / 2, f.h / 2, (size(f) * radius) ** 2, {}), f)],
     });
     setup?.(s);
@@ -84,16 +78,6 @@ demo('m-opacity', (s) => {
     drops: (f) => [breathe(drop(f.w / 2, f.h / 2, (size(f) * 0.32) ** 2, {}), f)],
   });
 });
-swatch(
-  'm-translucency',
-  (f, b) => ({ colour: rainbow(f), tint: rainbow(f, 0.5), translucency: b }),
-  (s) => sunBehind(s, crossing()),
-  0.26,
-);
+swatch('m-translucency', (f, b) => ({ colour: rainbow(f), tint: rainbow(f, 0.5), translucency: b }), undefined, 0.26);
 swatch('m-glow', (_f, b) => ({ glow: b }), undefined, 0.17);
 swatch('m-outline', (_f, b) => ({ outline: b }));
-swatch(
-  'm-lit',
-  (_f, b) => ({ lit: b }),
-  (s) => circling(s),
-);

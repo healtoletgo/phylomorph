@@ -12,20 +12,9 @@ import {
   stroke,
   TAU,
 } from '../ink/index.ts';
-import {
-  beadSpots,
-  breathing,
-  circling,
-  crossing,
-  cycle,
-  gold,
-  paler,
-  parting,
-  rainbow,
-  sunBehind,
-} from './home-kit.ts';
+import { beadSpots, breathing, cycle, demo, gold, paler, parting, rainbow } from './home-kit.ts';
 import { at as along, leaf, mixC, type Part, type Pt, spine, twig } from './plants.ts';
-import { demo, size } from './studies/study.ts';
+import { size } from './studies/study.ts';
 
 const swing = (f: Frame, k = 1): number => (f.still ? 0 : (2 * breathing(f) - 1) * k);
 const tintOf = (pt: Part): Rgb => [pt.T[0] * 255, pt.T[1] * 255, pt.T[2] * 255];
@@ -70,7 +59,6 @@ function layers(s: Scene, parts: Make, look: Look, slots = 16, shape?: Shaper): 
 
 const veinOf = (pt: Part, extra: Material = {}): Material => ({
   colour: mixC(pt.colour, ink, 0.55),
-  lit: 0,
   merge: 0,
   translucency: 0.05,
   opacity: pt.kind === 'midrib' ? 0.55 : 0.35,
@@ -78,7 +66,6 @@ const veinOf = (pt: Part, extra: Material = {}): Material => ({
 });
 const tissueOf = (pt: Part, extra: Material = {}): Material => ({
   colour: pt.colour,
-  lit: 0,
   merge: 0,
   translucency: pt.through,
   tint: tintOf(pt),
@@ -104,31 +91,23 @@ const strip = (f: Frame): Part[] =>
 demo('l-plain', (s) =>
   layers(s, bigLeaf, (pt, f) =>
     pt.kind === 'tissue'
-      ? { colour: rainbow(f), lit: 0, merge: 0, glow: 0 }
-      : { colour: paler(rainbow(f), 0.75), lit: 0, merge: 0, glow: 0, opacity: pt.kind === 'midrib' ? 0.8 : 0.5 },
+      ? { colour: rainbow(f), merge: 0, glow: 0 }
+      : { colour: paler(rainbow(f), 0.75), merge: 0, glow: 0, opacity: pt.kind === 'midrib' ? 0.8 : 0.5 },
   ),
 );
 demo('l-glow', (s) =>
   layers(s, bigLeaf, (pt, f) => {
     const g = 0.2 + 0.7 * breathing(f);
-    if (pt.kind === 'tissue') return { colour: rainbow(f), lit: 0, merge: 0, glow: Math.min(1, g * 1.4) };
+    if (pt.kind === 'tissue') return { colour: rainbow(f), merge: 0, glow: Math.min(1, g * 1.4) };
     return {
       colour: paler(rainbow(f), 0.75),
-      lit: 0,
       merge: 0,
       opacity: pt.kind === 'midrib' ? 0.8 : 0.5,
       glow: g * 0.5,
     };
   }),
 );
-demo('l-shade', (s) => {
-  layers(s, bigLeaf, (pt, f) =>
-    pt.kind === 'tissue' ? { colour: rainbow(f), lit: 1, merge: 0 } : veinOf(pt, { lit: 1 }),
-  );
-  circling(s);
-});
 demo('l-lit', (s) => {
-  sunBehind(s, crossing());
   layers(s, bigLeaf, (pt, f) =>
     pt.kind === 'tissue' ? tissueOf(pt, { colour: rainbow(f), tint: rainbow(f, 0.5) }) : veinOf(pt),
   );
@@ -142,7 +121,7 @@ demo('l-parts', (s) => {
   layers(
     s,
     bigLeaf,
-    (pt, f) => (pt.kind === 'tissue' ? { colour: rainbow(f), merge: loose(f), lit: 0, glow: 0 } : null),
+    (pt, f) => (pt.kind === 'tissue' ? { colour: rainbow(f), merge: loose(f), glow: 0 } : null),
     16,
     (d, pt, f, parts) => {
       if (pt.kind !== 'tissue') return d;
@@ -195,7 +174,7 @@ const ensoOf =
 
 demo('e1', (s) =>
   s.add({
-    material: { colour: hex('#9aa190'), merge: 0, lit: 0 },
+    material: { colour: hex('#9aa190'), merge: 0 },
     drops: (f) => {
       const k = size(f) / 160;
       const share = f.still ? 1 : 0.8 + 0.2 * breathing(f);
@@ -207,16 +186,14 @@ demo('e1', (s) =>
     },
   }),
 );
-demo('e2', (s) => s.add({ material: { colour: hex('#c9c6b8'), lit: 0 }, drops: ensoOf() }));
-demo('e3', (s) => s.add({ material: { lit: 0 }, drops: ensoOf(gold) }));
+demo('e2', (s) => s.add({ material: { colour: hex('#c9c6b8') }, drops: ensoOf() }));
+demo('e3', (s) => s.add({ material: {}, drops: ensoOf(gold) }));
 demo('e4', (s) => {
-  circling(s);
-  s.add({ material: (f) => ({ glow: 0.25 + 0.6 * breathing(f), lit: 1 }), drops: ensoOf(gold) });
+  s.add({ material: (f) => ({ glow: 0.25 + 0.6 * breathing(f) }), drops: ensoOf(gold) });
 });
 demo('e5', (s) => {
-  circling(s);
   s.add({
-    material: (f) => ({ glow: 0.25 + 0.6 * breathing(f), lit: 1 }),
+    material: (f) => ({ glow: 0.25 + 0.6 * breathing(f) }),
     drops: (f) => {
       const c: Point = [f.w / 2, f.h / 2];
       return divide(ensoOf(gold)(f), {
@@ -232,27 +209,19 @@ demo('e5', (s) => {
 });
 
 // A leaf, step by step
-const stripSun = (f: Frame): [number, number] => [
-  f.still ? 0.62 : 0.55 + 0.12 * Math.sin(TAU * cycle(f)),
-  f.still ? 0.3 : 0.28 + 0.05 * Math.cos(TAU * cycle(f)),
-];
 demo('b1', (s) =>
   layers(s, strip, (pt) =>
-    pt.kind === 'tissue'
-      ? null
-      : { colour: hex('#9aa190'), lit: 0, merge: 0, opacity: pt.kind === 'midrib' ? 0.95 : 0.7 },
+    pt.kind === 'tissue' ? null : { colour: hex('#9aa190'), merge: 0, opacity: pt.kind === 'midrib' ? 0.95 : 0.7 },
   ),
 );
 demo('b2', (s) =>
-  layers(s, strip, (pt) => (pt.kind === 'tissue' ? { colour: hex('#c9c6b8'), lit: 0, merge: 0, opacity: 0.9 } : null)),
+  layers(s, strip, (pt) => (pt.kind === 'tissue' ? { colour: hex('#c9c6b8'), merge: 0, opacity: 0.9 } : null)),
 );
 demo('b3', (s) => layers(s, strip, (pt) => (pt.kind === 'tissue' ? tissueOf(pt, { translucency: 0.7 }) : veinOf(pt))));
 demo('b4', (s) => {
-  sunBehind(s, stripSun, 0.09, 0.8);
   layers(s, strip, (pt) => (pt.kind === 'tissue' ? tissueOf(pt, { translucency: 0.15 }) : veinOf(pt)));
 });
 demo('b5', (s) => {
-  sunBehind(s, stripSun, 0.09, 0.8);
   layers(s, strip, (pt) => (pt.kind === 'tissue' ? tissueOf(pt) : veinOf(pt)));
 });
 
@@ -301,9 +270,7 @@ demo('f-plant', (s) => {
     s,
     parts,
     (pt) =>
-      pt.kind === 'tissue'
-        ? { colour: pt.colour, lit: 0.4, merge: 0, translucency: pt.through, tint: tintOf(pt) }
-        : veinOf(pt),
+      pt.kind === 'tissue' ? { colour: pt.colour, merge: 0, translucency: pt.through, tint: tintOf(pt) } : veinOf(pt),
     48,
   );
 });

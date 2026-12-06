@@ -499,9 +499,8 @@ test('the ambient shadow of a lift: none at rest, stronger, farther and softer a
 });
 
 test('how a thing is drawn: the empty material is the Ink style, and each style says only its own axes', () => {
-  assert.deepEqual(drawnOf({}), { opacity: 1, outline: 0, translucency: 0.35, glow: 0, lit: 0, merge: 1, tint: null });
+  assert.deepEqual(drawnOf({}), { opacity: 1, outline: 0, translucency: 0.35, glow: 0, merge: 1, tint: null });
   assert.deepEqual(drawnOf(styles.ink), drawnOf({}));
-  assert.equal(drawnOf(styles.silhouette).lit, 0);
   assert.deepEqual(drawnOf(styles.outline), { ...drawnOf({}), opacity: 0, outline: 1 });
   assert.ok(drawnOf(styles.transparent).opacity < 1 && drawnOf(styles.transparent).outline === 1);
   assert.equal(drawnOf(styles.glow).glow, 1);

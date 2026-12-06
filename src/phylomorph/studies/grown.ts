@@ -25,7 +25,7 @@ export function backdrop(s: Scene, ground: number, soil = false): void {
   s.set({ night: false, palette: { ...p, day: { ...p.day, ground: DAY.hor, light: DAY.sun, ink: DAY.ink } } });
   s.add({
     depth: -2.2,
-    material: { colour: [255, 252, 240], lit: 0, glow: 1 },
+    material: { colour: [255, 252, 240], glow: 1 },
     drops: (f) => [drop(f.w * SUN.u, f.h * SUN.v, (Math.min(f.w, f.h) * 0.03 + 2) ** 2, { warmth: 1 })],
   });
   s.add({
@@ -37,13 +37,13 @@ export function backdrop(s: Scene, ground: number, soil = false): void {
   for (let i = 0; i < 2; i++)
     s.add({
       depth: -1.6 + i * 0.5,
-      material: { colour: HILL[i] as Rgb, lit: 0.3, opacity: 0.8 },
+      material: { colour: HILL[i] as Rgb, opacity: 0.8 },
       drops: (f) =>
         land(ridge(4127, i + 7, f.w, f.h * (ground - 0.03 + i * 0.015), f.h * (0.04 - i * 0.015)), f.w, f.h),
     });
   s.add({
     depth: 0,
-    material: { colour: soil ? hex('#3b3428') : hex('#4f6a3a'), lit: soil ? 0 : 0.4 },
+    material: { colour: soil ? hex('#3b3428') : hex('#4f6a3a') },
     drops: (f) => land(() => f.h * ground, f.w, f.h),
   });
 }
@@ -191,7 +191,7 @@ function itemsOf(parts: readonly Recorded[]): Item[] {
         path: [],
         left: () => 0,
         right: () => 0,
-        material: { colour: DAY.sun, lit: 0, glow: 0.35, opacity: clamp((o.a ?? 0) * 0.35) },
+        material: { colour: DAY.sun, glow: 0.35, opacity: clamp((o.a ?? 0) * 0.35) },
         glow: { x: o.x ?? 0, y: o.y ?? 0, r: o.r ?? 0 },
       });
       continue;
@@ -214,7 +214,6 @@ function itemsOf(parts: readonly Recorded[]): Item[] {
       right: thin(hl),
       material: {
         colour: c,
-        lit: o.flat ? 0.5 : 0,
         merge: soft ? 1 : 0,
         translucency: through,
         opacity: alpha,
@@ -229,7 +228,7 @@ function itemsOf(parts: readonly Recorded[]): Item[] {
           path: v.path,
           left: seen(v.hw),
           right: seen(v.hw),
-          material: { colour: vc, lit: 0, merge: 0, translucency: 0.05, opacity: 0.35 },
+          material: { colour: vc, merge: 0, translucency: 0.05, opacity: 0.35 },
         });
     }
   }

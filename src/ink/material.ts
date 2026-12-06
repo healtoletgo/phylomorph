@@ -43,8 +43,6 @@ export interface Material {
   translucency?: number;
   /** how much light it gives, in its own hue, or the palette's light if uncoloured (default 0) */
   glow?: number;
-  /** how much light models its form: the side toward a light and the dark edge (default 0: flat colour; 1 models it) */
-  lit?: number;
   /**
    * how much it runs together, as ink does (default 1): at 1 its drops join like mercury and its edge is the field's; at 0
    * its edge is hard, each stroke exactly as wide as its profile, and strokes that overlap lie over one another, as a
@@ -131,7 +129,6 @@ export const drawnOf = (m: Material): Drawn => ({
   outline: m.outline ?? 0,
   translucency: m.translucency ?? INK_TRANSLUCENCY,
   glow: m.glow ?? 0,
-  lit: m.lit ?? 0,
   merge: m.merge ?? 1,
   tint: m.tint ?? null,
 });
@@ -141,14 +138,13 @@ export const saysDrawn = (m: Material): boolean =>
   m.outline !== undefined ||
   m.translucency !== undefined ||
   m.glow !== undefined ||
-  m.lit !== undefined ||
   m.merge !== undefined ||
   m.tint !== undefined;
 
 /** The ordinary styles, each a sentence over the drawing axes, spread into a material: { colour, ...styles.glow }. */
 export const styles = {
   ink: {},
-  silhouette: { lit: 0 },
+  silhouette: {},
   outline: { opacity: 0, outline: 1 },
   transparent: { opacity: 0.35, outline: 1 },
   glow: { glow: 1 },

@@ -12,7 +12,7 @@ import {
   swell,
   TAU,
 } from '../ink/index.ts';
-import { point, reduced, size } from './studies/study.ts';
+import { demo as plain, point, reduced, size } from './studies/study.ts';
 
 export const gold = { warmth: 0.85 };
 export const green = hex('#8fb07c');
@@ -101,25 +101,46 @@ export function parting(f: Frame): { drops: Drop[]; apart: number } {
   return { drops: divide(whole, at(Math.max(0.05, u)), 1, f), apart: u };
 }
 
-/** a sun and its light: its depth is the third number of where it is (default behind, -1); in front of the thing (above 0) it is
- * drawn over it, larger the nearer the camera, and gone as it passes the camera; behind, the thing hides it */
+/** How far the camera is in front of the thing, in the light's depth units: a light past it is behind the camera. */
+const CAMERA = 1.2;
+/** A light's disc, placed by perspective from its 3-D place (x, y as fractions of the view; z in depth, the thing at 0): the
+ * nearer the camera the farther out and the larger it is, off the view as it nears the camera plane, and not drawn
+ * once it is behind it. Its light falls from wherever it is. */
 export function sunBehind(s: Scene, at: (f: Frame) => number[], radius = 0.07, reach = 0.6): void {
   const z = (f: Frame): number => at(f)[2] ?? -1;
+  const k = (f: Frame): number => (z(f) < CAMERA * (1 - 1 / 12) ? CAMERA / (CAMERA - z(f)) : 0);
+  const seen = (f: Frame): [number, number] => {
+    const [x = 0.5, y = 0.5] = at(f);
+    return [0.5 + (x - 0.5) * Math.max(1, k(f)), 0.5 + (y - 0.5) * Math.max(1, k(f))];
+  };
   s.add({
-    at: (f) => ({ box: [at(f)[0] ?? 0.5, at(f)[1] ?? 0.5] }),
+    at: (f) => ({ box: seen(f) }),
     depth: z,
-    material: (f) => ({ glow: 1, colour: hex('#fff3c8'), opacity: 1 - Math.min(1, Math.max(0, (z(f) - 0.75) / 0.2)) }),
-    drops: (f) => [drop(0, 0, (size(f) * radius * (1 + 0.9 * Math.max(0, z(f)))) ** 2, {})],
+    material: { glow: 1, colour: hex('#fff3c8') },
+    drops: (f) => (k(f) > 0 ? [drop(0, 0, (size(f) * radius * Math.max(1, k(f))) ** 2, {})] : []),
   });
   light(s, (f) => [at(f)[0] ?? 0.5, at(f)[1] ?? 0.5], reach, 1, z);
 }
-/** the light's orbit, once per breath, in depth: from behind the camera, out past the thing at the upper right, behind it,
- * back past it at the lower left, and round again. A smooth closed curve: x, y, then depth (1 at the camera, -1 behind). */
+/** The light's orbit, once per breath, in 3-D: from behind the camera, out past the thing at the upper right, behind it, back
+ * past it at the lower left, and round again. A smooth closed curve: x, y, then depth (up to 1.6 in front, -1.6 behind). */
 export const crossing =
   (from = 0.1, to = 0.9) =>
   (f: Frame): [number, number, number] => {
     if (f.still) return [0.5, 0.45, -1];
     const a = TAU * cycle(f);
     const r = (to - from) / 2;
-    return [(from + to) / 2 + r * Math.sin(a), 0.5 - 0.3 * Math.sin(a) + 0.07 * Math.cos(a), Math.cos(a)];
+    const near = (1 + Math.cos(a)) / 2; // 1 at the camera, 0 behind the thing
+    return [(from + to) / 2 + r * Math.sin(a) + 0.15 * near, 0.5 - 0.3 * Math.sin(a) + 0.12 * near, 1.6 * Math.cos(a)];
   };
+
+/** a live example of the home page: drawn by the library, with the one light that orbits it once a breath */
+export function demo(id: string, build: (s: Scene) => void, options?: Parameters<typeof plain>[2]): Scene {
+  return plain(
+    id,
+    (s) => {
+      build(s);
+      sunBehind(s, crossing());
+    },
+    options,
+  );
+}

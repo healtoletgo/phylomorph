@@ -247,7 +247,6 @@ BANDS.forEach((b, i) => {
       depth: b.depth,
       material: () => ({
         colour: rgbOf(skyHere().hills[i] ?? hex(b.colour)),
-        lit: 0,
         outline: settings.night ? 0.5 : 0,
       }),
     },
@@ -284,7 +283,6 @@ MISTS.forEach((m, i) => {
         return {
           colour: rgbOf(k.horizon.map((c) => c + (255 - c) * 0.45)),
           opacity: 0.05 + 0.17 * e,
-          lit: 0,
           outline: 0,
         };
       },
@@ -306,7 +304,7 @@ form(
   (f) => land((x) => bankTop(f, x), f.w, f.h),
   {
     depth: -0.25,
-    material: () => ({ colour: rgbOf(skyHere().hills[2], 0.72), lit: 0, outline: settings.night ? 0.5 : 0 }),
+    material: () => ({ colour: rgbOf(skyHere().hills[2], 0.72), outline: settings.night ? 0.5 : 0 }),
   },
 );
 
@@ -323,7 +321,7 @@ form(
     const [x, y] = sunAt(f);
     return [drop(x, y, sunRadius(f) ** 2)];
   },
-  { depth: -6, material: () => ({ colour: rgbOf(skyHere().sun), glow: settings.night ? 1 : 0, lit: 1 }) },
+  { depth: -6, material: () => ({ colour: rgbOf(skyHere().sun), glow: settings.night ? 1 : 0 }) },
 );
 // its light: behind the hills when it is in the sky, behind you (in front of everything, above) when it is not
 s.add({
@@ -346,9 +344,9 @@ s.add({
 // ------------------------------------------------------------------ the person: three inks along one pose
 const layerStyle = (layer: Layer): Material => {
   const colour: Record<Layer, Material> = {
-    skin: { lit: 1 },
-    clothes: { colour: hex('#b9773a'), lit: 1 },
-    bones: { colour: hex('#e8dcc0'), lit: 1 },
+    skin: {},
+    clothes: { colour: hex('#b9773a') },
+    bones: { colour: hex('#e8dcc0') },
   };
   const style = settings[layer];
   const by: Record<Style, Material> = {
@@ -617,7 +615,7 @@ form(
   (f) => branchNow(f).wood,
   {
     depth: 3,
-    material: { colour: hex('#221f1a'), lit: 0.4 },
+    material: { colour: hex('#221f1a') },
   },
 );
 form(
@@ -628,7 +626,7 @@ form(
   (f) => branchNow(f).leaves,
   {
     depth: 3,
-    material: { colour: hex('#2c4023'), translucency: 1, lit: 0.6 },
+    material: { colour: hex('#2c4023'), translucency: 1 },
   },
 );
 
@@ -675,7 +673,7 @@ CLUMPS.forEach((c, i) => {
         ? grass(NUMBER, String(i), root, size, c.n ?? 12, wind)
         : plume(NUMBER, String(i), root, size, wind);
     },
-    { depth: c.depth, material: { colour: hex(c.colour), translucency: c.kind === 'plume' ? 1 : 0.6, lit: 1 } },
+    { depth: c.depth, material: { colour: hex(c.colour), translucency: c.kind === 'plume' ? 1 : 0.6 } },
   );
 });
 
@@ -752,7 +750,7 @@ form(
     }
     return ds;
   },
-  { depth: 0.25, material: { glow: 0.55, lit: 0.55 } },
+  { depth: 0.25, material: { glow: 0.55 } },
 );
 s.add({
   at: () => ({ box: settings.sunBehindYou ? [0.7, 0.42] : settings.sun }),
