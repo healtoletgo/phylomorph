@@ -34,7 +34,7 @@ demo('g-plain', (s) =>
 
 demo('g-glow', (s) =>
   s.add({
-    material: (f) => ({ colour: rainbow(f), glow: 0.3 + 0.7 * breath(f) }),
+    material: (f) => ({ colour: rainbow(f), lit: 0, glow: 0.3 + 0.7 * breath(f) }),
     drops: (f) => [ball(f, 0.2 + 0.03 * breath(f), {})],
   }),
 );
@@ -44,11 +44,15 @@ demo('g-lit', (s) => {
   s.add({
     at: (f) => ({ box: [sun(f), 0.5] }),
     depth: -1,
-    material: (f) => ({ glow: 1, colour: paler(rainbow(f), 0.75) }),
+    material: (f) => ({ glow: 1, lit: 0, colour: paler(rainbow(f), 0.75) }),
     drops: (f) => [drop(0, 0, (size(f) * 0.07) ** 2, {})],
   });
   light(s, (f) => [sun(f), 0.5], 0.6, 1, -1);
-  s.add({ depth: 0, material: (f) => ({ colour: rainbow(f), translucency: 1 }), drops: (f) => [ball(f, 0.24, {})] });
+  s.add({
+    depth: 0,
+    material: (f) => ({ colour: rainbow(f), lit: 0, translucency: 1 }),
+    drops: (f) => [ball(f, 0.24, {})],
+  });
 });
 
 demo('g-shade', (s) => {
@@ -58,11 +62,11 @@ demo('g-shade', (s) => {
 
 demo('g-parts', (s) =>
   s.add({
-    material: (f) => ({ colour: rainbow(f), glow: 0 }),
+    material: (f) => ({ colour: rainbow(f), lit: 0, glow: 0 }),
     drops: (f) => {
       const k = f.still ? 0.5 : phase(f, 8000);
       const centre = point(f, 0.5, 0.5);
-      const reach = size(f) * 0.19;
+      const reach = size(f) * 0.3;
       const spot = (i: number, u: number): [number, number] => {
         const a = (TAU * i) / 5 + 0.3;
         return [centre[0] + Math.sin(a) * reach * u, centre[1] - Math.cos(a) * reach * u];
@@ -88,7 +92,7 @@ const swatch = (
 ): void => {
   demo(id, (s) => {
     s.add({
-      material: (f) => ({ colour: green, ...material(f, breath(f, 5000)) }),
+      material: (f) => ({ colour: green, lit: 0, ...material(f, breath(f, 5000)) }),
       drops: (f) => [drop(f.w / 2, f.h / 2, (size(f) * radius) ** 2, {})],
     });
     setup?.(s);

@@ -138,16 +138,16 @@ demo('l-parts', (s) =>
   layers(
     s,
     bigLeaf,
-    (pt, f) => (pt.kind === 'tissue' ? { colour: rainbow(f), merge: 1, lit: 0.4, glow: 0 } : null),
+    (pt, f) => (pt.kind === 'tissue' ? { colour: rainbow(f), merge: 1, lit: 0, glow: 0 } : null),
     1,
     (d, _pt, f) => {
       const a = f.still ? 0.5 : pulse(f, 8000);
       return divide(d, {
         amount: a,
         number: 142,
-        radius: size(f) * 0.02,
-        budget: 40,
-        drift: (x, y) => [(x - f.w * 0.5) * 0.3, (y - f.h * 0.5) * 0.3 - size(f) * 0.04],
+        radius: size(f) * 0.025,
+        budget: 24,
+        drift: (x, y) => [(x - f.w * 0.5) * 0.55, (y - f.h * 0.5) * 0.55 - size(f) * 0.05],
         still: f.still,
       });
     },
