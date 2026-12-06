@@ -726,3 +726,18 @@ test('drops gathering onto one another keep their field finite and their strips 
     }
   }
 });
+
+test('one rendering path: the inking pass reads the surface record, and asks the kind of surface only for its edge', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../src/ink/gl.ts', import.meta.url), 'utf8');
+  const ink = src.slice(src.indexOf('const FS_INK'), src.indexOf('const FS_LIGHT'));
+  assert.ok(!/uMesh/.test(ink) && !/uMesh/.test(src), 'no branch on a mesh, a stroke or a drop');
+  // the one difference left is how a solid mesh's edge is read (step 3, one edge, removes it)
+  assert.ok((ink.match(/uRaster>/g) ?? []).length <= 2, 'the kind of surface is asked for its edge only');
+  // every way of drawing a surface writes all four channels of the record
+  for (const fs of ['FS_FIELD', 'FS_PIECE', 'FS_MESH', 'FS_SURFACE']) {
+    const at = src.indexOf(`const ${fs} =`);
+    const body = src.slice(at, src.indexOf('`;', at));
+    assert.ok(/o0=/.test(body) && /o1=/.test(body) && /o2=/.test(body) && /o3=/.test(body), `${fs} writes the record`);
+  }
+});

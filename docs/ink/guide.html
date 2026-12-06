@@ -1325,7 +1325,7 @@ uniform vec4 uDrawn; uniform vec3 uMat; uniform vec4 uBox; uniform int uPN; unif
 uniform vec2 uLine; // opacity, translucency, glow, coloured (a contrast colour is never lit); outline, coloured
 uniform int uN; uniform vec4 uL[${LIGHTS}]; uniform vec2 uLs[${LIGHTS}];
 uniform vec4 uShadow;
-uniform float uHard, uMesh;
+uniform float uHard, uRaster; // uRaster: its edge is where triangles end (a solid mesh), not a field's contour
 uniform vec3 uSurface; // depth bias and reach in CSS px, followed by the height used to scale the shade
 uniform vec4 uKey, uTint; // light direction and strength; transmitted colour and whether it is set
 out vec4 o;
@@ -1358,10 +1358,8 @@ float thick(float F){ return F<=1. ? 0. : (F-1.)/(F+1.); }
 float hgt(float F){ return F<=1. ? 0. : 1.-inversesqrt(F); }
 // Front depth in CSS pixels and whether there is a surface here. A triangle writes its own depth; the field has height.
 vec2 surfaceAt(vec2 uv){
-  if(uMesh>.5){
-    vec4 data=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel));
-    if(data.w>.5) return vec2(data.z/data.w,1.);
-  }
+  vec4 data=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel));
+  if(data.w>.5) return vec2(data.z/data.w,1.);
   float field=f0(uv).x;
   return vec2(hgt(field)*${SLOPE.toFixed(1)}, step(1.,field));
 }
@@ -1388,17 +1386,19 @@ void main(){
   float full=mix(smoothstep(lo,hi,F), clamp((F-1.)/max(fwidth(F),1e-4)+.5,0.,1.), uHard)*min(1.,wt);
   // a mesh's edge is where its triangles end, rasterised in the ink buffer's texels: its coverage is smoothed over a
   // texel round each pixel (the explorer's 3 × 3 tap), so the edge is soft and even, not stepped
-  if(uMesh==1.){ float gc=0.; for(int k=0;k<9;k++){ vec2 q=vec2(float(k-(k/3)*3-1),float(k/3-1));
+  float edgeD=(F-1.)/max(gF,1e-3); // the surface record's distance to its edge, in px (a field's: its contour's slope)
+  if(uRaster>.5){ float gc=0.; for(int k=0;k<9;k++){ vec2 q=vec2(float(k-(k/3)*3-1),float(k/3-1));
       gc+=min(1.,f0(uv+q*uTexel*1.1).x/${MESH_F}.)*(k==4?.25:(k-(k/2)*2==1?.125:.0625)); }
     full=smoothstep(.12,.88,gc); }
   // its outline, about 2 px inside its edge, is drawn as its material asks; its fill hides what is behind as much as its opacity
   // (only near the edge, where the field is thin: inside, where drops overlap, the field is steep but no edge)
-  float line=(1.-smoothstep(1.4,2.6,(F-1.)/max(gF,1e-3)))*(1.-smoothstep(1.6,2.6,F));
-  if(uMesh==1. && uLine.x>0.){
+  float line=(1.-smoothstep(1.4,2.6,edgeD))*(1.-smoothstep(1.6,2.6,F));
+  if(uRaster>.5){
     vec2 px=2.*uSpan/uRes;
     float inside=min(min(f0(uv+vec2(px.x,0.)).x,f0(uv-vec2(px.x,0.)).x),
                      min(f0(uv+vec2(0.,px.y)).x,f0(uv-vec2(0.,px.y)).x));
-    line=1.-smoothstep(.25,${MESH_F}.,inside);
+    edgeD=2.*clamp(inside/${MESH_F}.,0.,1.);
+    line=uLine.x>0. ? 1.-smoothstep(.25,${MESH_F}.,inside) : line;
   }
   float cov=full*max(line*uLine.x,uDrawn.x);
   // the light it gives: its warmth and its material's glow add; a glow is its own hue, or the palette's light if uncoloured
@@ -1425,11 +1425,11 @@ void main(){
     float sec=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel)).z/max(F,1e-4); // this stroke's cross-section: 1 folded, -1 grooved
     lh=mix(mix(lh, lhf, clamp(sec,0.,1.)), -.8*lh, clamp(-sec,0.,1.));
     vec3 nh=vec3(lh, sqrt(max(0.,1.-dot(lh,lh))));
-    if(uMesh<.5) n=mix(n, nh, uHard); }
-  float mound=(1.-uHard)*(uMesh>.5 ? 0. : 1.); // how much of this is a mound of ink: it takes light and shade more fully
+    n=mix(n, nh, uHard); }
   // a surface that knows its normal (a mesh) gives it here (x right, y up); the field's own slope is for drops and strokes
   vec4 g3=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel));
-  float meshed=uMesh>1.5 ? smoothstep(.35,1.6,g3.w) : smoothstep(.2,.8,g3.w/max(F,1e-4));
+  float meshed=smoothstep(.35,1.6,g3.w);
+  float mound=(1.-uHard)*(1.-meshed); // how much of this is a mound of ink: it takes light and shade more fully
   vec2 nxy=g3.xy/max(g3.w,1e-4); vec3 Nm=vec3(nxy, sqrt(max(0.,1.-dot(nxy,nxy))));
   // In the same depth units for every surface, take off the local slope so a smooth surface does not shade itself.
   float sh=0., ksh=0., ao=0.;
@@ -1437,7 +1437,7 @@ void main(){
   // ambient occlusion: once a scene sets ambient or adds a light, ambient reaches less of what nearby surfaces enclose
   bool aoOn=uAmb<.999 || uN>0;
   if((key>0. || aoOn) && F>=1.){
-    float z=uMesh>1.5 ? surfaceAt(uv).x : (meshed>.5 ? g3.z/max(g3.w,1e-4) : hgt(F)*${SLOPE.toFixed(1)});
+    float z=surfaceAt(uv).x;
     vec2 px=uSpan/uRes;
     float za=surfaceAt(uv+vec2(4.,0.)*px).x, zb=surfaceAt(uv-vec2(4.,0.)*px).x;
     float zc=surfaceAt(uv+vec2(0.,4.)*px).x, zd=surfaceAt(uv-vec2(0.,4.)*px).x;
@@ -1550,7 +1550,7 @@ void main(){
   if(glow>0.){ float Fg=0., W=0.; vec4 Cg=vec4(0.);
     for(int i=-4;i<=4;i++) for(int j=-4;j<=4;j++){ vec2 d=vec2(i,j)*2.5; float w=exp(-dot(d,d)/50.);
       vec4 q=textureLod(uF0, clamp(uv+d*uTexel*(2./tp), uTexel, uSpan-uTexel), ${GLOW_LEVELS}.); Fg+=min(1.,q.x)*w; Cg+=q*w; W+=w; }
-    Fg/=W; float k=glow*pow(smoothstep(0.,.9,Fg),1.8)*(1.-full)*mix(.9,.6,uNight);
+    Fg/=W; float k=glow*pow(smoothstep(0.,.4,Fg),.8)*(1.-full)*mix(.9,.6,uNight);
     if(k>ga){ ga=k; gc=uLine.y>.5 ? tint(Cg.yzw/max(Cg.x,1e-4)) : uLight; } }
   float under=(1.-cov)*sa*(1.-ga);
   // Night adds the glow (as light, over the ground); Day lays it over. Either way the colour stays premultiplied.
@@ -1797,7 +1797,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       U[`surface:${n}`] = gl.getUniformLocation(surface, n);
     U["fMerge"] = gl.getUniformLocation(field, "uMerge");
     U["pMerge"] = gl.getUniformLocation(piece, "uMerge");
-    for (const n of "uF0 uF1 uF2 uF3 uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uHorizon uLight uEdgeInk uLightA uDrawn uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uMesh uSurface uKey uTint".split(
+    for (const n of "uF0 uF1 uF2 uF3 uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uHorizon uLight uEdgeInk uLightA uDrawn uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uRaster uSurface uKey uTint".split(
       " "
     ))
       U[n] = gl.getUniformLocation(ink, n);
@@ -2195,7 +2195,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       );
       gl.uniform2f(U["uLine"] ?? null, f.drawn.outline, f.coloured ? 1 : 0);
       gl.uniform1f(U["uHard"] ?? null, 1 - f.drawn.merge);
-      gl.uniform1f(U["uMesh"] ?? null, fluid ? 2 : f.mesh ? 1 : 0);
+      gl.uniform1f(U["uRaster"] ?? null, f.mesh && !fluid ? 1 : 0);
       gl.uniform4fv(U["uKey"] ?? null, direction);
       const scale = Math.max(10, Math.min(h, box[3] - box[1] - 2 * margin)) / 1.75;
       gl.uniform3f(U["uSurface"] ?? null, 0.012 * scale, Math.min(22, Math.max(3, 0.03 * scale)), scale);
