@@ -26,6 +26,10 @@ interface Header {
   poses: string[];
   routes: Record<string, number>;
   moving: number[];
+  /** the ages (years) the body was baked at besides its own, and its own; each has the blocks age:<years>:pos and :joints */
+  ages?: number[];
+  ageDefault?: number;
+  ageStep?: number;
   blocks: { name: string; type: string; off: number; n: number }[];
 }
 interface Mesh {
@@ -66,6 +70,12 @@ export interface Body {
   /** the standing height, for the scene's unit */
   height: number;
   bone: Record<string, number>;
+  /** the body at the ages baked beside its own: each one's skin and joints as moves from the default body's */
+  ages: { years: number; pos: Int16Array; joints: Float32Array }[];
+  /** the years of the default body */
+  years: number;
+  /** what the root's place is moved by at this age (the poses were baked at the default body's) */
+  lift: [number, number, number];
 }
 
 /** The drawable surface of a layer. Older bakes may only have clothes as drops. */
@@ -234,7 +244,73 @@ export function readBody(buf: ArrayBuffer): Body {
     clips,
     height: hi - lo,
     bone: Object.fromEntries(h.bones.map((b, i) => [b, i])),
+    ages: (h.ages ?? []).map((years) => ({
+      years,
+      pos: get(`age:${years}:pos`) as Int16Array,
+      joints: get(`age:${years}:joints`) as Float32Array,
+    })),
+    years: h.ageDefault ?? 30,
+    lift: [0, 0, 0],
   };
+}
+
+/** the skin's size at an age, kept: a body's points' shares are measured once for each age baked */
+const sizes = new WeakMap<Body, Map<number, Float32Array>>();
+
+/** The body at an age in years: the two nearest ages baked (the default's own included) blended, skin and joints alike. The body's
+ * own shape changes (MakeHuman's age shapes), nothing is faded. At the default age it is the body itself. */
+export function atAge(body: Body, years: number): Body {
+  const nodes = [...body.ages.map((a) => a.years), body.years].sort((a, b) => a - b);
+  const lo = nodes[0] ?? body.years;
+  const hi = nodes[nodes.length - 1] ?? body.years;
+  const y = Math.max(lo, Math.min(hi, years));
+  if (y === body.years || body.ages.length === 0) return body;
+  const below = nodes.filter((n) => n <= y).pop() ?? lo;
+  const above = nodes.find((n) => n >= y) ?? hi;
+  const u = above === below ? 0 : (y - below) / (above - below);
+  const step = body.h.ageStep ?? 5e-5;
+  const move = (n: number, k: 'pos' | 'joints'): ((i: number) => number) => {
+    const a = body.ages.find((x) => x.years === n);
+    if (!a) return () => 0;
+    const d = a[k];
+    return k === 'pos' ? (i) => (d[i] ?? 0) * step : (i) => d[i] ?? 0;
+  };
+  const NB = body.h.bones.length;
+  const sizeAt = (n: number): Float32Array => {
+    const k = sizes.get(body) ?? new Map<number, Float32Array>();
+    sizes.set(body, k);
+    let got = k.get(n);
+    if (!got) {
+      const m: Mesh = { ...body.skin, size: new Float32Array(body.skin.size.length) };
+      const at = move(n, 'pos');
+      m.pos = Float32Array.from(body.skin.pos, (v, i) => v + at(i));
+      measureSurface(m, body.triangles);
+      got = m.size;
+      k.set(n, got);
+    }
+    return got;
+  };
+  const [p0, p1] = [move(below, 'pos'), move(above, 'pos')];
+  const [j0, j1] = [move(below, 'joints'), move(above, 'joints')];
+  const pos = Float32Array.from(body.skin.pos, (v, i) => v + p0(i) * (1 - u) + p1(i) * u);
+  const rest = Float32Array.from(body.rest, (v, i) => v + j0(i) * (1 - u) + j1(i) * u);
+  const tail = Float32Array.from(body.tail, (v, i) => v + j0(NB * 3 + i) * (1 - u) + j1(NB * 3 + i) * u);
+  const [s0, s1] = [sizeAt(below), sizeAt(above)];
+  const size = Float32Array.from(s0, (v, i) => v * (1 - u) + (s1[i] ?? 0) * u);
+  const root = body.h.parents.indexOf(-1);
+  const lift: [number, number, number] = [0, 1, 2].map(
+    (c) => (rest[root * 3 + c] ?? 0) - (body.rest[root * 3 + c] ?? 0),
+  ) as [number, number, number];
+  const height = (() => {
+    let a = Infinity;
+    let b = -Infinity;
+    for (let i = 1; i < pos.length; i += 3) {
+      a = Math.min(a, pos[i] ?? 0);
+      b = Math.max(b, pos[i] ?? 0);
+    }
+    return b - a;
+  })();
+  return { ...body, skin: { ...body.skin, pos, size }, rest, tail, height, lift };
 }
 
 // ---- a pose: the root's place and every bone's turn in its parent's frame
@@ -296,6 +372,9 @@ export function poseOf(body: Body, clip: Clip, frame: number): Pose {
   });
   const p: [number, number, number] = [0, 0, 0];
   for (let j = 0; j < 3; j++) p[j] = (r.p[k0 * 3 + j] ?? 0) * (1 - u) + (r.p[k1 * 3 + j] ?? 0) * u;
+  p[0] += body.lift[0];
+  p[1] += body.lift[1];
+  p[2] += body.lift[2];
   return { p, q };
 }
 

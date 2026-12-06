@@ -11,7 +11,7 @@ The MakeHuman assets are released under **CC0 1.0** (public domain dedication). 
 - Repository: <https://github.com/makehumancommunity/makehuman>
 - Commit: `a8bc2d54ff0ac92e78ff71431b1023eda42bf482` (2024-06-26)
 - Fetched as raw files from `https://raw.githubusercontent.com/makehumancommunity/makehuman/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/<path>`
-- First round: 86 files, 19.8 MB. Face round: 177 files, 1,182,455 bytes. Faces round (round 10): 6 files, 25,643 bytes (below). Nothing else was downloaded.
+- Age round: the 12 baby and child macro targets (table below), 5,436,605 bytes. First round: 86 files, 19.8 MB. Face round: 177 files, 1,182,455 bytes. Faces round (round 10): 6 files, 25,643 bytes (below). Nothing else was downloaded.
 
 | Path under `makehuman/` | Files | Bytes | Used for |
 |---|---|---|---|
@@ -21,6 +21,7 @@ The MakeHuman assets are released under **CC0 1.0** (public domain dedication). 
 | `data/rigs/default_weights.mhw` | 1 | 897,521 | skin weights |
 | `data/modifiers/modeling_modifiers.json` | 1 | 17,484 | reference: how MakeHuman blends macros |
 | `data/targets/macrodetails/{african,asian,caucasian}-{female,male}-{young,old}.target` | 12 | 4,973,999 | sex and age (averaged over the three); from round 10 also the six starting faces (each one's difference from that average, head only) |
+| `data/targets/macrodetails/{african,asian,caucasian}-{female,male}-{baby,child}.target` | 12 | 5,436,605 | the age below 25: the baby (1 year) and child (11 years) shapes per sex, averaged over the three as the young and old are; the page adds them by MakeHuman's own age blend (key ages 1, 11, 25, 90, linear between neighbours; `modeling_modifiers.json`), kept apart from the 50 body vectors as `age_v`, `age_scale`, `age_joint_deltas` (Body parameters, Age 1 to 80), and baked into `phylomorph/body.bin` at nine ages. Each carries the header "This asset was explicitly released as CC0 in september 2020" |
 | `data/targets/macrodetails/universal-{female,male}-{young,old}-{min,average,max}muscle-{min,average,max}weight.target` | 36 | 5,454,064 | musculature and weight |
 | `data/targets/macrodetails/height/*-averagemuscle-averageweight-{min,max}height.target` | 8 | 3,461,524 | height |
 | `data/targets/macrodetails/proportions/*` | 8 | 2,130,155 | downloaded, not used |
@@ -61,7 +62,7 @@ The build is `body-build/` (Python 3 with numpy and scipy; about three seconds o
 MAKEHUMAN=/path/to/makehuman/data sh docs/human-form/body-build/make.sh [out.bin]
 ```
 
-- **Input.** `MAKEHUMAN` names a folder laid out as `makehuman/data` at the pinned commit above, holding the 113 files listed in `body-build/files.txt` (18.2 MB): `3dobjs/base.obj`, the two rig files, the two face pose-unit files, and the targets in the tables above. Each comes from `https://raw.githubusercontent.com/makehumancommunity/makehuman/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/<path>`. They are not in this repository, and the build fetches nothing: `make.sh` checks every file against its SHA-256 in `files.txt` and stops, naming them, if any is missing or different.
+- **Input.** `MAKEHUMAN` names a folder laid out as `makehuman/data` at the pinned commit above, holding the 125 files listed in `body-build/files.txt` (23.6 MB, the 12 age targets included): `3dobjs/base.obj`, the two rig files, the two face pose-unit files, and the targets in the tables above. Each comes from `https://raw.githubusercontent.com/makehumancommunity/makehuman/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/<path>`. They are not in this repository, and the build fetches nothing: `make.sh` checks every file against its SHA-256 in `files.txt` and stops, naming them, if any is missing or different.
 - **Output.** `body.bin` and `body.b64.txt` (its base64 plus a newline) beside the page, or `out.bin` and `out.b64.txt`. Nothing else is written: no caches.
 - **Files.** `build.py` (the whole build, in the order of "What was changed" below), `correctives.py` (the shoulder's and the seat's correctives, below; `corrective-states.json` holds their states), `breath.py` (the breath's targets, below) and `rig.py` (its copy of the page's rig), `mh.py` (readers for the `.obj`, `.target`, rig and weight files, as data), `morphs.py` (the 50 body morph vectors), `frames.py` and `bvh.py` (the face pose units as joint rotations), `files.txt` (the inputs), `make.sh`.
 - **The skeleton.** The breath reads `../bones.json` (as data) for the rib cage's moves. bones.json is fitted to this file's rest form, which the breath does not change, so there is no cycle; rebuild body.bin after bones.json changes.

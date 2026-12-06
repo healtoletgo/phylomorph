@@ -40,6 +40,8 @@ interface Baked {
     fits?: Record<string, number[]>;
     N: number;
   } | null;
+  ageDefault?: number;
+  ages?: Record<string, { pos: number[]; rest: number[]; tail: number[] }>;
   labels: Record<string, string>;
   poses: Record<string, number[]>;
   routes: Record<string, number[][]>;
@@ -148,6 +150,29 @@ if (baked.skinFits)
     block(`skin_fit:${pose}:points`, 'u16', Uint16Array.from(points));
     block(`skin_fit:${pose}:moves`, 'i16', packMoves(moves));
   }
+// the body at other ages (the explorer's own age blend and joint fitting): per age, the skin's places and the rig's joints as moves from
+// the default body's (BAKE_AGES, comma-separated, keeps only some of those baked)
+const AGE_STEP = 5e-5;
+const wanted = process.env['BAKE_AGES']?.split(',').map(Number);
+const ages = Object.keys(baked.ages ?? {})
+  .map(Number)
+  .filter((y) => !wanted || wanted.includes(y))
+  .sort((a, b) => a - b);
+const restFlat = [...baked.rest.flat(), ...baked.tail.flat()];
+for (const y of ages) {
+  const a = baked.ages?.[String(y)];
+  if (!a) continue;
+  block(
+    `age:${y}:pos`,
+    'i16',
+    Int16Array.from(a.pos, (v, i) => Math.round((v - (baked.pos[i] ?? 0)) / AGE_STEP)),
+  );
+  block(
+    `age:${y}:joints`,
+    'f32',
+    Float32Array.from([...a.rest, ...a.tail], (v, i) => v - (restFlat[i] ?? 0)),
+  );
+}
 block('rest', 'f32', Float32Array.from(baked.rest.flat()));
 block('tail', 'f32', Float32Array.from(baked.tail.flat()));
 if (baked.cloth) {
@@ -211,6 +236,9 @@ const header = Buffer.from(
     bones: baked.bones,
     parents: baked.parents,
     regions: REGIONS,
+    ages,
+    ageDefault: baked.ageDefault ?? 30,
+    ageStep: AGE_STEP,
     nbody: baked.nbody,
     ncloth: baked.cloth?.N ?? 0,
     labels: baked.labels,

@@ -12,7 +12,7 @@ import json, struct, collections
 import numpy as np
 from scipy import sparse
 from mh import read_obj, read_skel, read_weights, read_target
-from morphs import build as build_vecs
+from morphs import build as build_vecs, age_vectors
 from frames import unit as bvh_unit
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, '..', 'body.bin')
@@ -224,7 +224,8 @@ if SHOULDER_WEIGHTS:
 
 # ---------------------------------------------------------------- morph vectors (metres) and joints as linear functions of vertices
 vecs = build_vecs(); VN = list(vecs)
-Mfull = np.stack([(_prop_map(_VB + vecs[n]) - V) for n in VN]) * 0.1   # (50, NV, 3): each target's end, through the proportions' map
+avecs = age_vectors(); AN = list(avecs); NVB = len(VN); VN = VN + AN   # the baby and child shapes ride along as vectors 50 to 53, and are split off again below
+Mfull = np.stack([(_prop_map(_VB + {**vecs, **avecs}[n]) - V) for n in VN]) * 0.1   # (54, NV, 3): each target's end, through the proportions' map
 V0 = V * 0.1
 def joint(P, name): return P[..., SJ[name], :].mean(-2)
 J0 = np.stack([[joint(V0, HEADJ[n]), joint(V0, TAILJ[n])] for n in order])        # (nb, 2, 3)
@@ -387,7 +388,7 @@ R0 = V0[:NB] - c0; u0 = R0 / np.linalg.norm(R0, axis=1, keepdims=True)
 fwd = np.array([0, -0.25, 1.0]); fwd /= np.linalg.norm(fwd)
 s_face = sstep(np.cos(68 * np.pi / 180), np.cos(52 * np.pi / 180), u0 @ fwd) * sstep(0.35, 0.75, whead)
 for _ in range(3): s_face = np.maximum(s_face, 0.5 * (An @ s_face)) * (whead > 0.2)
-Xs = np.concatenate([V0[None, :NB], Mfull[:, :NB]])      # (51, NB, 3)
+Xs = np.concatenate([V0[None, :NB], Mfull[:, :NB]])      # (1 + 50 + 4, NB, 3): the rest shape, the 50 vectors, then the age shapes
 X = Xs.transpose(1, 0, 2).reshape(NB, -1).copy()
 S = s_face[:, None]
 D = X[:, 3:]
@@ -481,7 +482,9 @@ tris = np.concatenate([tris[~drop], tris[drop]])   # folded ones after the good 
 NBT = len(tris)
 print('dropped tris', int(drop.sum()))
 Xs = X.reshape(NB, -1, 3).transpose(1, 0, 2)
-P0 = Xs[0]; MB = Xs[1:]
+P0 = Xs[0]; MB = Xs[1:1 + NVB]; MBA = Xs[1 + NVB:]
+# the age shapes leave here: the 50 go on to the basis as before; these four are kept whole (each its own deltas on the body's points, and its joints')
+MfullA = Mfull[NVB:]; JDA = JD[NVB:]; Mfull = Mfull[:NVB]; JD = JD[:NVB]; VN = VN[:NVB]
 FLOOR = -P0[:, 1].min()
 P0 = P0 + [0, FLOOR, 0]; J0 = J0 + [0, FLOOR, 0]; c = c + [0, FLOOR, 0]
 
@@ -1002,6 +1005,14 @@ if CAPS:
     import correctives
     _hj = json.dumps(header, separators=(',', ':')).encode(); _hj += b' ' * ((-len(_hj)) % 4)
     header['correctives'] = correctives.bake(struct.pack('<I', len(_hj)) + _hj + b''.join(blocks), put, workers=CORRECTIVE_WORKERS)
+# ---------------------------------------------------------------- the baby and child shapes (morphs.py age_vectors), appended last: blocks age_v, age_scale, age_joint_deltas
+# Per sex, the baby's and the child's own shape on the body's points (mirror-symmetric, stored for the half like the basis, 16 bits each
+# by its own scale) and what it does to each joint (exact, as the other vectors' do). The page adds them by MakeHuman's age blend.
+_sym = (MBA + MBA[:, mir] * [-1, 1, 1]) / 2
+_ah = _sym[:, half]; _as = np.abs(_ah).reshape(len(AN), -1).max(1) / 32767
+put('age_v', np.round(_ah / _as[:, None, None]).astype(np.int16)); put('age_scale', _as.astype(np.float32)); put('age_joint_deltas', JDA.astype(np.float32))
+header['age'] = {'vectors': AN, 'years': {'baby': 1, 'child': 11, 'young': 25, 'old': 90}, 'rule': 'MakeHuman modeling_modifiers.json: the age in years blends neighbouring key ages linearly'}
+print('age shapes: %d vectors, worst reconstruction %.3f mm' % (len(AN), 1000 * np.abs(_ah - np.round(_ah / _as[:, None, None]) * _as[:, None, None]).max()))
 hj = json.dumps(header, separators=(',', ':')).encode()
 hj += b' ' * ((-len(hj)) % 4)
 with open(OUT, 'wb') as f:

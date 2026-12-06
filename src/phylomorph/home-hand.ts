@@ -12,9 +12,9 @@ import {
   type Scene,
   thicknessOf,
 } from '../ink/index.ts';
-import { type Body, type Bones, fk, loadBones, poseOf, readBody, surfaceOf, type View } from './body.ts';
+import { atAge, type Body, type Bones, fk, loadBones, poseOf, readBody, surfaceOf, type View } from './body.ts';
 import { branchInk } from './home-branch.ts';
-import { beadSpots, breathing, demo, looks, matterOf, parting } from './home-kit.ts';
+import { ageOf, beadSpots, breathing, demo, looks, matterOf, parting } from './home-kit.ts';
 import { point } from './studies/study.ts';
 
 let body: Body | undefined;
@@ -28,6 +28,14 @@ const kept = new Map<string, Made>();
 /** the hand's ink at rest, measured once for each cell size: the beads hold the same mass however the fingers curl */
 const atRest = new Map<string, Drop[]>();
 
+/** the years the hand shows: the body's own, or (Growing) from the youngest baked to the oldest and back over its two breaths */
+const YOUNGEST = 1;
+const OLDEST = 90;
+const BANDS = 24;
+const yearsOf = (f: Frame): number => (looks.growing && !f.still ? YOUNGEST + (OLDEST - YOUNGEST) * ageOf(f) : NaN);
+/** the age band the ink's mass is measured for: the beads keep the mass of the hand they were measured on */
+const bandOf = (f: Frame): number => (looks.growing && !f.still ? Math.round(ageOf(f) * BANDS) : -1);
+
 type Made = { drops: Drop[]; skin: FieldMesh; bones: FieldMesh | undefined };
 type V3 = [number, number, number];
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -39,7 +47,8 @@ const unit = (a: V3): V3 => {
 };
 /** the hand as the body sees it: the seated body (full lotus, hands on the knees), seen from its own eyes, the fingers
  * curling a little on the out-breath and opening on the in-breath */
-function surface(b: Body, f: Frame, curl = f.still ? 0.4 : 1 - breathing(f)): Made {
+function surface(b0: Body, f: Frame, curl = f.still ? 0.4 : 1 - breathing(f), years = yearsOf(f)): Made {
+  const b = Number.isNaN(years) ? b0 : atAge(b0, years);
   const p = poseOf(b, { kind: 'pose', key: 'lotus' }, 0);
   for (let i = 2; i <= 5; i++)
     for (let j = 1; j <= 3; j++) {
@@ -99,17 +108,17 @@ function surface(b: Body, f: Frame, curl = f.still ? 0.4 : 1 - breathing(f)): Ma
     }
     const mesh = { ...s, tri: Uint16Array.from(tri) } as unknown as FieldMesh;
     // enclosure comes from the hand's own 3-D shape, worked out once (on the first pose seen: posing barely changes it)
-    let occlusion = occlusions.get(which);
+    let occlusion = occlusions.get(layerOf(which));
     if (!occlusion) {
       // the normals point y up, the positions y down: flip the one that makes the normals point out of the shape
       const nrm = Float32Array.from(s.nrm);
       for (let i = 1; i < nrm.length; i += 3) nrm[i] = -(nrm[i] ?? 0);
       occlusion = occlusionOf(s.pos, nrm, mesh.tri);
-      occlusions.set(which, occlusion);
-      thicknesses.set(which, thicknessOf(s.pos, nrm, mesh.tri));
+      occlusions.set(layerOf(which), occlusion);
+      thicknesses.set(layerOf(which), thicknessOf(s.pos, nrm, mesh.tri));
     }
     mesh.occlusion = occlusion;
-    const thickness = thicknesses.get(which);
+    const thickness = thicknesses.get(layerOf(which));
     if (thickness) mesh.thickness = thickness;
     return mesh;
   };
@@ -133,7 +142,7 @@ function surface(b: Body, f: Frame, curl = f.still ? 0.4 : 1 - breathing(f)): Ma
     return m;
   };
   fit(skin);
-  const bone = bones ? meshes(bones, bones.tri, boneMask) : undefined;
+  const bone = bones ? meshes(grown(bones, b0, b), bones.tri, boneMask) : undefined;
   if (bone) {
     for (let i = 0; i < bone.pos.length; i += 3) {
       bone.pos[i] = cx + ((bone.pos[i] ?? 0) - (x0 + x1) / 2) * k;
@@ -148,6 +157,25 @@ function surface(b: Body, f: Frame, curl = f.still ? 0.4 : 1 - breathing(f)): Ma
   };
 }
 
+/** the bones at the body's age: each bone keeps its place about its joint, scaled with the hand (the joint to the knuckle) */
+const grown = (m: Bones, b0: Body, b: Body): Bones => {
+  if (b === b0) return m;
+  const reach = (x: Body): number => {
+    const [w, k] = [x.bone['wrist.R'] as number, x.bone['finger3-1.R'] as number];
+    return Math.hypot(...([0, 1, 2].map((c) => (x.rest[k * 3 + c] ?? 0) - (x.rest[w * 3 + c] ?? 0)) as V3));
+  };
+  const k = reach(b) / (reach(b0) || 1);
+  const pos = new Float32Array(m.pos.length);
+  for (let i = 0; i < m.size.length; i++) {
+    const j = dominantOf(m, i);
+    for (let c = 0; c < 3; c++) {
+      const at = b.rest[j * 3 + c] ?? 0;
+      pos[i * 3 + c] = at + ((m.pos[i * 3 + c] ?? 0) - (b0.rest[j * 3 + c] ?? 0)) * k;
+    }
+  }
+  return { ...m, pos };
+};
+
 /** the mesh's own triangles only: the vertices nothing uses are put where the first used one is, so the ink sampled is the hand's */
 const shown = (m: FieldMesh): FieldMesh => {
   const pos = new Float32Array(m.pos.length);
@@ -157,8 +185,10 @@ const shown = (m: FieldMesh): FieldMesh => {
   return { ...m, pos };
 };
 
-const occlusions = new Map<unknown, Float32Array>();
-const thicknesses = new Map<unknown, Float32Array>();
+/** a mesh's key for what is worked out once about its shape: the bones are rebuilt for each age, but are one thing */
+const layerOf = (which: 'skin' | Bones): string => (which === 'skin' ? 'skin' : 'bones');
+const occlusions = new Map<string, Float32Array>();
+const thicknesses = new Map<string, Float32Array>();
 /** the hand, filling its cell as the leaf does; worked out once a frame for every cell of one size */
 function hand(f: Frame): Made | undefined {
   if (!body) return undefined;
@@ -170,8 +200,13 @@ function hand(f: Frame): Made | undefined {
   let made = kept.get(k);
   if (!made) {
     made = surface(body, f);
-    if (!atRest.has(k)) atRest.set(k, surface(body, f, 0.4).drops);
-    made.drops = atRest.get(k) ?? made.drops;
+    // the mass of the ink is measured once for each age band (the body at that age, at rest)
+    const band = `${k}|${bandOf(f)}`;
+    if (!atRest.has(band)) {
+      const b = bandOf(f);
+      atRest.set(band, surface(body, f, 0.4, b < 0 ? NaN : YOUNGEST + ((OLDEST - YOUNGEST) * b) / BANDS).drops);
+    }
+    made.drops = atRest.get(band) ?? made.drops;
     kept.set(k, made);
   }
   return made;
@@ -271,11 +306,12 @@ const handOf = (
   for (let i = 0; i < n; i++) mask[i] = only.test(b.h.bones[joint(i)] ?? '') ? 1 : 0;
   return mask;
 };
-const dominant = (m: { skinI: Uint8Array; skinW: Uint8Array }) => (i: number) => {
+const dominantOf = (m: { skinI: Uint8Array; skinW: Uint8Array }, i: number): number => {
   let best = 0;
   for (let c = 1; c < 4; c++) if ((m.skinW[i * 4 + c] ?? 0) > (m.skinW[i * 4 + best] ?? 0)) best = c;
   return m.skinI[i * 4 + best] ?? 0;
 };
+const dominant = (m: { skinI: Uint8Array; skinW: Uint8Array }) => (i: number) => dominantOf(m, i);
 
 fetch('body.bin')
   .then((r) => r.arrayBuffer())

@@ -20,3 +20,9 @@ def build():
     L = ('upperleg-height', 'lowerleg-height', 'upperarm-length', 'lowerarm-length')
     vecs['limbs+'] = sum(T(f'measure/measure-{t}-incr.target') for t in L); vecs['limbs-'] = sum(T(f'measure/measure-{t}-decr.target') for t in L)
     return vecs
+# The baby and child macro shapes, per sex, averaged over the three ancestries as the young and old are. They are kept apart from the 50
+# (the explorer's body basis is unchanged), and ride through the same steps (proportions, faceless form, quiet form) as extra vectors;
+# the page adds them by MakeHuman's own age blend (data/modifiers/modeling_modifiers.json: years 1, 11, 25, 90 for baby, child, young, old).
+AGES = ('baby', 'child')
+def age_vectors():
+    return {f'age:{g}:{a}': sum(T(f'macrodetails/{r}-{g}-{a}.target') for r in ('african', 'asian', 'caucasian')) / 3 for g in ('female', 'male') for a in AGES}

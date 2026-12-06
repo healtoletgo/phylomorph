@@ -536,6 +536,7 @@ function parseBody(buf) {
   const B = { H, bytes: buf.byteLength };
   for (const k of ['pos', 'tri', 'skin_i', 'skin_w', 'part', 'radial', 'mirror', 'half', 'basis', 'basis_scale', 'coef', 'joints', 'joint_deltas', 'proxy_v', 'proxy_t',
     'face_v', 'face_mirror', 'face_half', 'face_basis', 'face_basis_scale', 'face_coef', 'face_delta', 'ft_i', 'ft_v', 'face_joint_deltas', 'feat', 'bt_i', 'bt_v', 'bt_joint_deltas']) B[k] = get(k);
+  if (H.age) { B.age_v = get('age_v'); B.age_scale = get('age_scale'); B.age_joint_deltas = get('age_joint_deltas'); } // optional: the baby's and the child's shapes (the age below 25)
   if (H.faceless_i) { B.faceless_i = get('faceless_i'); B.faceless_v = get('faceless_v'); } // optional: the lid and lip pockets closed, for Faceless
   if (H.clothes) for (const k of ['clothes_v', 'clothes_t', 'clothes_height', 'clothes_bridge', 'clothes_bridge_ts']) B[k] = get(k); // optional: the clothes (the Clothes layer)
   if (H.breath) { B.breath_i = get('breath_i'); B.breath_v = get('breath_v'); } // optional: the breath targets (Breath and sway)
@@ -557,7 +558,7 @@ const PARAMS = [
   { k: 'fat', label: 'Body fat', min: 0, max: 1, step: 0.01, def: 0.5, ends: ['Less', 'More'] },
   { k: 'fatdist', label: 'Fat distribution', min: -1, max: 1, step: 0.02, def: 0, ends: ['Belly', 'Hips and thighs'] },
   { k: 'sex', label: 'Female ↔ Male', min: 0, max: 1, step: 0.01, def: 0.65, ends: ['Female', 'Male'], title: 'A blend of body shape, not a category.' },
-  { k: 'age', label: 'Age', min: 25, max: 80, step: 1, def: 30, ends: ['25', '80'] },
+  { k: 'age', label: 'Age', min: 1, max: 80, step: 1, def: 30, ends: ['1', '80'] },
   { k: 'limbs', label: 'Limbs', min: -1, max: 1, step: 0.02, def: 0, ends: ['Shorter', 'Longer'] },
   { k: 'shoulders', label: 'Shoulders', min: -1, max: 1, step: 0.02, def: 0, ends: ['Narrow', 'Broad'] },
   // face proportions (MakeHuman's face targets): only with the face
@@ -587,11 +588,18 @@ const FACES = {
   faceless: { label: 'Faceless' } };
 const hasFace = (k) => k !== 'faceless';
 let faceBlend = FACES[1].w.slice(), blendTween = null; // the blend now (eased between faces)
+/** MakeHuman's age blend: the years between neighbouring key ages (baby 1, child 11, young 25, old 90) blend those two linearly. From 25 up it is the one the page always had. */
+function ageWeights(y) {
+  const av = 0.5 + ((Math.max(25, y) - 25) / 65) * 0.5, old = (av - 0.5) * 2;
+  if (y >= 25) return { baby: 0, child: 0, young: 1 - old, old };
+  const toChild = clamp((y - 1) / 10), toYoung = clamp((y - 11) / 14);
+  return { baby: 1 - toChild, child: toChild * (1 - toYoung), young: toChild * toYoung, old: 0 };
+}
 const fatActive = (b) => clamp((b.fat - 0.2) / 0.35);
 function morphWeights(b) {
   const u = new Float32Array(BODY.NVEC), I = (n) => BODY.VI[n];
   const g = { female: 1 - b.sex, male: b.sex };
-  const av = 0.5 + ((b.age - 25) / 65) * 0.5, a = { young: 1 - (av - 0.5) * 2, old: (av - 0.5) * 2 };
+  const a = ageWeights(b.age);
   const tri = (x) => (x < 0.5 ? { min: 1 - 2 * x, average: 2 * x, max: 0 } : { min: 0, average: 2 - 2 * x, max: 2 * x - 1 });
   const lift = (x, lo) => (x < 0.5 ? lo + (0.5 - lo) * 2 * x : x);
   const m = tri(lift(b.muscle, 0.15)), w = tri(lift(b.fat, 0.2)), // MakeHuman's lowest corner is emaciated: the sliders start a little way in
@@ -626,6 +634,19 @@ function applyMorph() {
   const NJ = B.NBN * 6;
   for (let i = 0; i < NJ; i++) JNT[i] = B.joints[i];
   for (let n = 0; n < B.NVEC; n++) if (u[n]) { const o = n * NJ; for (let i = 0; i < NJ; i++) JNT[i] += u[n] * B.joint_deltas[o + i]; }
+  if (B.age_v) { // below 25 years: the baby's and the child's shapes (per sex), by their weights, on the skin and the joints
+    const ag = ageWeights(state.body.age), gw = { female: 1 - state.body.sex, male: state.body.sex }, NH3 = B.NH * 3;
+    B.H.age.vectors.forEach((name, n) => {
+      const [, G, A] = name.split(':'), w = gw[G] * ag[A]; if (!w) return;
+      const sc = w * B.age_scale[n], o = n * NH3;
+      for (let h = 0; h < B.NH; h++) {
+        const v = B.half[h], m = B.mirror[v], dx = sc * B.age_v[o + h * 3], dy = sc * B.age_v[o + h * 3 + 1], dz = sc * B.age_v[o + h * 3 + 2];
+        POS[v * 3] += dx; POS[v * 3 + 1] += dy; POS[v * 3 + 2] += dz;
+        if (m !== v) { POS[m * 3] -= dx; POS[m * 3 + 1] += dy; POS[m * 3 + 2] += dz; }
+      }
+      for (let i = 0; i < NJ; i++) JNT[i] += w * B.age_joint_deltas[n * NJ + i];
+    });
+  }
   if (!SDISP || SDISP.length !== B.NV * 3) { SDISP = new Float32Array(B.NV * 3); JSD = new Float32Array(NJ); } else { SDISP.fill(0); JSD.fill(0); }
   B.H.body_params.forEach((key, pi) => { // body targets beyond the basis (Head depth), sparse and exact, with or without the face
     const x = state.body[key] || 0; if (!x) return;
@@ -650,7 +671,7 @@ function applyMorph() {
     H.face_params.forEach((key, pi) => { const x = state.body[key] || 0; if (x) addT(2 * pi + (x > 0 ? 0 : 1), Math.abs(x)); });
     // the blend: per sex and age corner, the first two shapes' differences from their average are stored (the third's is minus their
     // sum), so a blend w adds (w0 - w2) and (w1 - w2) of them; the equal blend adds nothing
-    const gw = { female: 1 - state.body.sex, male: state.body.sex }, av = 0.5 + ((state.body.age - 25) / 65) * 0.5, aw = { young: 1 - (av - 0.5) * 2, old: (av - 0.5) * 2 };
+    const gw = { female: 1 - state.body.sex, male: state.body.sex }, aw = ageWeights(state.body.age);
     H.ancestry.forEach((n, j) => { const [, G, A] = n.split(':'), x = gw[G] * aw[A] * (faceBlend[j % 2] - faceBlend[2]); if (Math.abs(x) > 1e-6) addT(H.ancestry_off + j, x); });
     for (let j = 0; j < NF3; j++) fac[j] += fs[j];
     for (let hh = 0; hh < B.NFH; hh++) {

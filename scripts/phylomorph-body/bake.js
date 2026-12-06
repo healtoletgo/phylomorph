@@ -3,6 +3,8 @@
 // the default body at rest, its rig, every labelled pose, and every route between two of them as the explorer plays it,
 // sampled. It reads the explorer's own state (BODY, REST, POS, CLOTH, POSES, routes); it changes nothing the explorer keeps.
 // Run by scripts/phylomorph-body.ts; the output is folded into docs/phylomorph/body.bin.
+// the ages the body is baked at, in years: MakeHuman's key ages (baby 1, child 11, young 25, old 90) between which its blend is linear
+const AGES = [1, 3, 6, 11, 16, 25, 45, 70, 90];
 void (async () => {
   const log = (m) => fetch('/log', { method: 'POST', body: m });
   window.addEventListener('error', (e) => log(`error: ${e.message} @${e.lineno}`));
@@ -145,6 +147,21 @@ void (async () => {
       poses,
       routes,
     };
+    // the body at other ages, as the explorer's own age blend and joint fitting make them (the skin's places and the rig's joints)
+    const years = state.body.age;
+    out.ageDefault = years;
+    out.ages = {};
+    for (const y of AGES) {
+      state.body.age = y;
+      applyMorph();
+      out.ages[y] = {
+        pos: arr(POS.subarray(0, BODY.NBODY * 3)),
+        rest: REST.flatMap((p) => p.slice()),
+        tail: TAIL.flatMap((p) => p.slice()),
+      };
+    }
+    state.body.age = years;
+    applyMorph();
     await fetch('/out', { method: 'POST', body: JSON.stringify(out) });
     document.title = 'BAKED';
   } catch (e) {

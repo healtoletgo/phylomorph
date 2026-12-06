@@ -1,4 +1,4 @@
-# The MakeHuman files the body build reads (113), as paths under makehuman/data/ at commit a8bc2d54ff0ac92e78ff71431b1023eda42bf482.
+# The MakeHuman files the body build reads (125), as paths under makehuman/data/ at commit a8bc2d54ff0ac92e78ff71431b1023eda42bf482.
 # Each is fetched from https://raw.githubusercontent.com/makehumancommunity/makehuman/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/<path>
 # path  sha256
 3dobjs/base.obj  8e761e6624b8f54536409135d1636da63b32486a90d4897f84e121d144f6fb4c
@@ -114,3 +114,15 @@ targets/nose/nose-scale-horiz-incr.target  cc319e3ddb0523fa2b563dcfc840cf2f915a8
 targets/nose/nose-scale-vert-decr.target  a154747135740f63f60df812024fcde24df2a6713effa3c6f27797aeee7d3311
 targets/nose/nose-scale-vert-incr.target  b87163e4272d77bcdb7b51328504167f71a7a47b630dc9b13da9c68e0f06c20f
 targets/stomach/stomach-pregnant-incr.target  559c384d27b42097432f847d5cf61488f029fd8aa68b6e69d442c00cd0589057
+targets/macrodetails/african-female-baby.target  b1d4b5c76c73107b8f433bba6e224addf9da542287612868a02109d0f5a1c235
+targets/macrodetails/african-female-child.target  f88b8f252df8a9a3f35f78e1664983e9a30756bca1e454afce39438296eb7b41
+targets/macrodetails/african-male-baby.target  32ce877fa330805971ca636a78aa736bc486b37118e91d2e4bfb9f1ad2cd48a1
+targets/macrodetails/african-male-child.target  5b89c85ed7ba9984b5e57a5844b10eb74ab7fcfa79f77a5a3ec697dd860969ed
+targets/macrodetails/asian-female-baby.target  43c2a05ac425c4084f9dc30687a294cc5b61699d7c075985536f7e9c3b23f78d
+targets/macrodetails/asian-female-child.target  a4fffea45a475a24a0a7332dac28a07dfd60a9af9eb50b61ed5abd1178197f75
+targets/macrodetails/asian-male-baby.target  296f9dd9c9716a0e43afb9dadfb35e11be0ecc1f15d2efae6e903b0e91bc07a5
+targets/macrodetails/asian-male-child.target  c1b56e9cc549cd7c463f407557d7adceaa217b528c600d34c19df98bc3d6472e
+targets/macrodetails/caucasian-female-baby.target  2ae0b8f760a3608b8e628b9af80054592d0fd0ac4b7867f81d8fc86b5a75c170
+targets/macrodetails/caucasian-female-child.target  17fc408839c0a407bf4efd96d9af7eebcdf20d74698659f3597b0647ed6b147e
+targets/macrodetails/caucasian-male-baby.target  f970a2e354b70f8438508a884cd40a9b2ea5cbd24fa6b89a99071a30720c7417
+targets/macrodetails/caucasian-male-child.target  401b9b0349c88dc7aacb81e71f67daf747fecde0f7fd7f3f6e10fb2ce5586d1e
