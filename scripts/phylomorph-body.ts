@@ -28,7 +28,7 @@ interface Baked {
   part: number[];
   parts: string[];
   tri: number[];
-  cloth: { pos: number[]; skin_i: number[]; skin_w: number[]; part: number[]; N: number } | null;
+  cloth: { pos: number[]; skin_i: number[]; skin_w: number[]; part: number[]; tri: number[]; N: number } | null;
   labels: Record<string, string>;
   poses: Record<string, number[]>;
   routes: Record<string, number[][]>;
@@ -137,6 +137,8 @@ if (baked.cloth) {
   block('cloth_i', 'u8', Uint8Array.from(baked.cloth.skin_i));
   block('cloth_w', 'u8', Uint8Array.from(baked.cloth.skin_w));
   block('cloth_region', 'u8', Uint8Array.from(baked.cloth.part, regionOf));
+  // the garments' triangles, as the explorer joins them (each garment's own, into the one list of cloth points)
+  block('cloth_tri', 'u16', Uint16Array.from(baked.cloth.tri));
 }
 const NB = baked.bones.length;
 // a bone that turns the same in every pose and every frame (the face's, most fingers' and toes') is kept once, in 'still'; a

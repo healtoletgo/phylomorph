@@ -9,6 +9,7 @@ import {
   hex,
   type Material,
   type Mesh,
+  oscillate,
   type Point,
   type Scene,
   stroke,
@@ -58,7 +59,6 @@ const clockStart = performance.now();
 const clock = (): number => performance.now() - clockStart;
 let angle = Math.PI / 10;
 let fingers = 0;
-let face = true;
 let breathing = true;
 let amount = 0;
 let touched = -Infinity;
@@ -111,10 +111,6 @@ async function open(): Promise<void> {
     fingers = v;
     refresh();
   });
-  choice('face', (v) => {
-    face = v === 'features';
-    refresh();
-  });
   choice<'night' | 'day'>('body-light', (v) => {
     for (const s of views) s.set({ night: v === 'night' });
   });
@@ -128,6 +124,9 @@ async function open(): Promise<void> {
   });
 
   type LayerInk = ReturnType<typeof inkOf>;
+  /** The mesh gives way to drops during Divide. Old bakes still show clothes as drops. */
+  const meshed = (layer: Layer, whole: boolean): boolean =>
+    layer !== 'bones' && !(whole && amount > 0) && (layer === 'skin' || body.clothTriangles.length > 0);
   const current = (f: Frame): { pose: Clip; at: number } => {
     const at = Math.max(0, ((f.t - began) / 1000) * body.h.fps);
     if (clip.kind === 'route' && (f.still || at >= framesOf(body, clip) - 1)) {
@@ -141,9 +140,7 @@ async function open(): Promise<void> {
     return { pose: clip, at: clip.kind === 'pose' ? 0 : at };
   };
   const figure = (s: Scene, whole: boolean): void => {
-    let cache:
-      | { key: string; sk: Skeleton; view: View; inks: Partial<Record<Layer, LayerInk>>; surface?: Mesh }
-      | undefined;
+    let cache: { key: string; sk: Skeleton; view: View; inks: Partial<Record<Layer, LayerInk>> } | undefined;
     const geometry = (f: Frame) => {
       const state = whole ? current(f) : { pose: { kind: 'pose', key: 'seated' } as Clip, at: 0 };
       const yaw = whole ? angle : 0.28;
@@ -176,24 +173,22 @@ async function open(): Promise<void> {
       const g = geometry(f);
       return heartOf(body, g.sk, g.view);
     };
+    const visible = (layer: Layer): boolean => (whole ? looks[layer] !== 'hidden' : layer === 'skin');
+    const material = (layer: Layer): Material => ({
+      ...pigments[layer],
+      ...styles[whole && looks[layer] !== 'hidden' ? looks[layer] : 'ink'],
+    });
     for (const [region, name] of REGIONS.entries()) {
       layers.forEach((layer, rank) => {
         s.add({
           depth: (f) =>
-            (whole ? looks[layer] === 'hidden' : layer !== 'skin')
+            !visible(layer) || meshed(layer, whole)
               ? 0
               : ((selectInk(f, layer).near[region] ?? 0) / size(f)) * 0.28 + (rank - 1) * 0.002,
-          material: () => ({
-            ...pigments[layer],
-            ...styles[whole && looks[layer] !== 'hidden' ? looks[layer] : 'ink'],
-          }),
+          material: () => material(layer),
           drops: (f) => {
-            if ((whole && looks[layer] === 'hidden') || (!whole && layer !== 'skin')) return [];
-            // the skin is drawn as its mesh (below); its drops only place the ground
-            if (layer === 'skin') {
-              if (name === 'trunk') ground(s, f);
-              return [];
-            }
+            if (layer === 'skin' && name === 'trunk') ground(s, f);
+            if (!visible(layer) || meshed(layer, whole)) return [];
             const raw = selectInk(f, layer).drops[region] ?? [];
             const moving = name === 'trunk' && breathing ? swell(raw, B.expansion(f.t), 0.026, heart(f), f) : raw;
             return !whole || amount <= 0
@@ -210,17 +205,30 @@ async function open(): Promise<void> {
         });
       });
     }
-    // the skin: the mesh itself, posed and seen, filling the ink as it covers the page and lit by its own normals
-    s.add({
-      depth: -0.05,
-      material: () => ({ ...pigments.skin, ...styles[whole && looks.skin !== 'hidden' ? looks.skin : 'ink'] }),
-      mesh: (f) => {
-        if (whole && looks.skin === 'hidden') return null;
-        const g = geometry(f);
-        g.surface ??= surfaceOf(body, g.sk, g.view, scratch);
-        return g.surface ?? null;
-      },
-    });
+    // Each surface uses its own material. Opaque skin hides fabric behind it, even across crossed limbs.
+    const surfaces = new Map<'skin' | 'clothes', { sk: Skeleton; breath: number; mesh: Mesh }>();
+    const surface = (layer: 'skin' | 'clothes', f: Frame): Mesh | null => {
+      if (!visible(layer) || !meshed(layer, whole)) return null;
+      const g = geometry(f);
+      const k = whole && breathing ? oscillate(B.expansion(f.t), 0.026, f) - 1 : 0;
+      const kept = surfaces.get(layer);
+      if (kept?.sk === g.sk && kept.breath === k) return kept.mesh;
+      const mesh = surfaceOf(body, layer, g.sk, g.view, scratch, { at: heart(f), k, reach: g.view.unit * 0.14 });
+      surfaces.set(layer, { sk: g.sk, breath: k, mesh });
+      return mesh;
+    };
+    s.add({ depth: -0.05, material: () => material('skin'), mesh: (f) => surface('skin', f) });
+    if (whole)
+      s.add({
+        depth: -0.05,
+        material: () => material('clothes'),
+        mesh: (f) => {
+          const clothes = surface('clothes', f);
+          if (!clothes || (material('skin').opacity ?? 1) < 1) return clothes;
+          const skin = surface('skin', f);
+          return skin ? { ...clothes, occludedBy: skin } : clothes;
+        },
+      });
     if (!whole) return;
     s.add({
       at: (f) => {
@@ -314,27 +322,6 @@ async function open(): Promise<void> {
       return result;
     };
     s.add({ material: { colour: hex('#c4ac8f') }, drops: (f) => form(f).ink });
-    if (kind === 'face') {
-      s.add({
-        depth: 0.15,
-        material: { colour: hex('#675344'), opacity: 0.75 },
-        drops: (f) => {
-          if (!face) return [];
-          const { sk, view } = form(f);
-          const pts = ['eye.L', 'eye.R', 'oris05'].map((key) => boneEnd(body, sk, view, key, 'head'));
-          return pts.flatMap(([x, y], i) =>
-            stroke(
-              [
-                [x - size(f) * 0.026, y],
-                [x, y + (i === 2 ? size(f) * 0.009 : 0)],
-                [x + size(f) * 0.026, y],
-              ],
-              fromRadius(() => size(f) * 0.005),
-            ),
-          );
-        },
-      });
-    }
     if (kind === 'hand') {
       s.add({
         depth: 0.4,

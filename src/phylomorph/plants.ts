@@ -220,7 +220,7 @@ function tissue(
     seen((s) => vw * 0.5 * (1.3 - 0.85 * s)),
   );
   if (o.veins === 'net') {
-    const nv = o.nv || 6;
+    const nv = o.nv ? o.nv : 6;
     for (let k = 1; k <= nv; k++) {
       const s0 = 0.05 + (0.8 * k) / (nv + 1);
       const s1 = Math.min(0.96, s0 + 0.14);
@@ -271,7 +271,7 @@ export function leaf(x0: number, y0: number, a: number, o: LeafOptions): Part[] 
   const z = o.z ?? 1;
   const gs = Math.cos(a) >= 0 ? 1 : -1;
   const op = o.open ?? 1;
-  const name = o.shape || 'oval';
+  const name = o.shape ? o.shape : 'oval';
   const sh = SHAPES[name] as Shape;
   const pf = PF[name] as (s: number) => number;
   const vr = o.n != null ? stream(o.n, 'look') : null;
@@ -283,7 +283,7 @@ export function leaf(x0: number, y0: number, a: number, o: LeafOptions): Part[] 
   const tw = vr ? (vr() - 0.5) * 1.2 : 0;
   if ((o.pet ?? 0) > 0.5) {
     const PP = spine(x, y, o.pet ?? 0, 3, (s) => a + 0.2 * gs * s);
-    const w = o.petW || 0.9;
+    const w = o.petW ? o.petW : 0.9;
     tissue(out, { P: PP, hl: () => w, hr: () => w, col: C.stem, T: TR['leaf'] as never, through: 0.3, z: z - 0.001 });
     const end = PP[3] as Pt;
     x = end.x;
@@ -298,7 +298,7 @@ export function leaf(x0: number, y0: number, a: number, o: LeafOptions): Part[] 
     y,
     len,
     sh.serr ? 34 : 12,
-    (s) => a + (o.droop ?? 0.3) * gs * s ** 1.6 + cs * curl * s ** 2.4 + (o.tw || 0) * s,
+    (s) => a + (o.droop ?? 0.3) * gs * s ** 1.6 + cs * curl * s ** 2.4 + (o.tw ?? 0) * s,
   );
   const W = len * sh.r * (o.wf ?? 1);
   const twK = (s: number): number => Math.max(0.4, Math.abs(Math.cos(tw * s)));
@@ -314,7 +314,7 @@ export function leaf(x0: number, y0: number, a: number, o: LeafOptions): Part[] 
     T: TR['leaf'] as never,
     through: 0.84,
     veins: 'net',
-    nv: Math.max(3, (sh.nv || 0) + nvD),
+    nv: Math.max(3, (sh.nv ?? 0) + nvD),
     z,
   });
   return out;

@@ -61,7 +61,14 @@ void (async () => {
       }
     const arr = (a) => Array.from(a);
     const C = CLOTH.ok
-      ? { pos: arr(CLOTH.pos), skin_i: arr(CLOTH.skin_i), skin_w: arr(CLOTH.skin_w), part: arr(CLOTH.part), N: CLOTH.N }
+      ? {
+          pos: arr(CLOTH.pos),
+          skin_i: arr(CLOTH.skin_i),
+          skin_w: arr(CLOTH.skin_w),
+          part: arr(CLOTH.part),
+          tri: arr(CLOTH.tri),
+          N: CLOTH.N,
+        }
       : null;
     const out = {
       fps: FPS,

@@ -122,7 +122,7 @@ function veinsOf(
     out.push({ path: mid, hw: (s) => vw * 0.5 * (1.3 - 0.85 * s) });
   }
   if (o.veins === 'net') {
-    const nv = o.nv || 6;
+    const nv = o.nv ? o.nv : 6;
     for (let k = 1; k <= nv; k++) {
       const s0 = 0.05 + (0.8 * k) / (nv + 1);
       const s1 = Math.min(0.96, s0 + 0.14);

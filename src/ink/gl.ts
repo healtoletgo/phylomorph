@@ -73,6 +73,7 @@ export interface FieldMesh {
   nrm: Float32Array;
   tri: Uint16Array | Uint32Array;
   rgb: Rgb;
+  occludedBy?: Pick<FieldMesh, 'pos' | 'tri'>;
 }
 export type Item = { field: Field } | { light: Light };
 
@@ -214,7 +215,7 @@ uniform vec3 uHorizon, uLight, uEdgeInk; uniform float uLightA;
 uniform vec4 uDrawn; uniform vec2 uLine; // opacity, translucency, glow, lit; outline, coloured
 uniform int uN; uniform vec4 uL[${LIGHTS}]; uniform vec2 uLs[${LIGHTS}];
 uniform vec4 uShadow;
-uniform float uHard, uMesh; uniform vec2 uMeshK; uniform vec4 uTint; // the mesh: one gap in depth (px), the overlap's reach (px) // 1 − its merge; the colour light takes through it (w 1), or its own hue (w 0)
+uniform float uHard, uMesh; uniform vec4 uMeshK; uniform vec4 uTint; // the mesh: one gap in depth (px), the overlap's reach (px), px a metre // 1 − its merge; the colour light takes through it (w 1), or its own hue (w 0)
 out vec4 o;
 // every read of the ink buffer stays in this scene's part of it (other scenes' ink, or nothing, lies past it), as the
 // texture's own edge clamps at the other two sides
@@ -252,6 +253,12 @@ void main(){
   // its outline, about 2 px inside its edge, is always drawn; its fill hides what is behind as much as its opacity
   // (only near the edge, where the field is thin: inside, where drops overlap, the field is steep but no edge)
   float line=(1.-smoothstep(1.4,2.6,(F-1.)/max(gF,1e-3)))*(1.-smoothstep(1.6,2.6,F));
+  if(uMesh>.5 && uLine.x>0.){
+    vec2 px=2.*uSpan/uRes;
+    float inside=min(min(f0(uv+vec2(px.x,0.)).x,f0(uv-vec2(px.x,0.)).x),
+                     min(f0(uv+vec2(0.,px.y)).x,f0(uv-vec2(0.,px.y)).x));
+    line=1.-smoothstep(.25,${MESH_F}.,inside);
+  }
   float cov=full*max(line*uLine.x,uDrawn.x);
   // the light it gives: its warmth and its material's glow add; a glow is its own hue, or the palette's light if uncoloured
   float glow=uDrawn.z, give=clamp(warm+glow,0.,1.);
@@ -266,7 +273,7 @@ void main(){
   // where a nearer surface lies over this one (an arm over the body, a leg over a leg): the farther surface is shaded
   // just beside the nearer edge, no line and no gap (the explorer's overlap). Depth is the mesh's own, in CSS px; the
   // surface's own slope is taken off, so a smooth surface seen at a glancing angle does not shade itself.
-  float sh=0.;
+  float sh=0., ksh=0., ao=0.;
   if(uMesh>.5 && g3.w>.5*F){
     float z=g3.z/g3.w; vec2 px=uSpan/uRes;
     vec4 ga=texture(uF3,uv+vec2(2.,0.)*px), gb=texture(uF3,uv-vec2(2.,0.)*px), gc2=texture(uF3,uv+vec2(0.,2.)*px), gd=texture(uF3,uv-vec2(0.,2.)*px);
@@ -278,7 +285,25 @@ void main(){
       float dz=gn.z/gn.w-z-dot(sl,o), thr=2.5*uMeshK.x;
       if(dz>thr) sh+=(k<8?1.:.6)*smoothstep(thr,thr+2.*uMeshK.x,dz)*(1.-smoothstep(12.*uMeshK.x,40.*uMeshK.x,dz));
     }
-    sh=clamp(sh/6.,0.,1.); }
+    sh=clamp(sh/6.,0.,1.);
+    // the key light's shadow, as the explorer cast it: walk from this point toward the light, three rays a soft light's
+    // width apart; a surface above a ray (its rise over the run, against the light's own) shades the point
+    float ppm=uMeshK.z; vec3 K=normalize(vec3(${KEY.join(',')})); vec2 dl=normalize(K.xy), sd=vec2(-dl.y,dl.x);
+    float tl=K.z/length(K.xy), smax=clamp(.07*ppm,6.,90.);
+    // (the explorer blurred its shade buffer; here each pixel takes five rays and twelve steps, its pattern turned a
+    // little per pixel, so the steps average out to a soft penumbra)
+    float j1=fract(sin(dot(gl_FragCoord.xy,vec2(39.35,11.13)))*24634.63);
+    for(int e=0;e<2;e++){ vec2 eo=(e==0?1.:-1.)*vec2(.9,-.6)*px; // two points either side of the pixel, averaged
+    for(int w=-2;w<=2;w++){ float hz=-1e3;
+      for(int k=0;k<12;k++){ float tt=(float(k)+.5+.8*(j1-.5))/12., d=smax*tt*tt+1.5; vec2 o=dl*d+sd*float(w)*(1.+.12*d);
+        vec4 gn=texture(uF3,uv+eo+o*px); if(gn.w<.5) continue;
+        hz=max(hz,(gn.z/gn.w-z-.008*ppm)/d-.5*tt); }
+      ksh+=smoothstep(tl-.5,tl+1.,hz)/10.; } }
+    // creases: a nearer surface close around the point, as the explorer's occlusion
+    for(int k=0;k<12;k++){ float an=float(k)*.5236; vec2 o=vec2(cos(an),sin(an))*uMeshK.y*(k-(k/2)*2==0?.3:.55);
+      vec4 gn=texture(uF3,uv+o*px); if(gn.w<.5) continue; float dz=gn.z/gn.w-z-dot(sl,o);
+      ao+=smoothstep(.0045*ppm,.015*ppm,dz)*(1.-smoothstep(.04*ppm,.08*ppm,dz)); }
+    ao=clamp(ao/6.,0.,1.); }
   if(meshed>0.) { n=normalize(mix(n, vec3(Nm.x,-Nm.y,Nm.z), meshed)); t=mix(t,1.,meshed); }
   float keep=1., against=0., through=0., shade=0.; vec3 thr=vec3(0.);
   // tissue (a hard-edged material: a leaf, a blade, a petal), lit as the vegetation study lit it: where on its stroke this
@@ -308,8 +333,8 @@ void main(){
   if(meshed>0.){
     // the explorer's key light on its surface: one soft light from above and a little to the left; the far side of the
     // form is less light (toward black, scaled), the near side a breath brighter
-    float lam=dot(Nm, normalize(vec3(${KEY.join(',')}))), form=smoothstep(.75,-.45,lam);
-    vec3 cm=col*(1.+.06*smoothstep(.3,.9,lam))*(1.-clamp(.34*form+.4*sh,0.,.8));
+    float lam=dot(Nm, normalize(vec3(${KEY.join(',')}))), form=1.-smoothstep(-.45,.75,lam);
+    vec3 cm=col*(1.+.06*smoothstep(.3,.9,lam))*(1.-clamp(.34*form+.42*ksh*(.4+.6*smoothstep(-.1,.3,lam))+.3*ao+.12*sh,0.,.8));
     // uncoloured, it is the ink a quarter of the way to the ground, as the explorer's Ink style draws the skin
     if(uLine.y<.5) cm=mix(cm, uHorizon, .25);
     c=mix(c, cm*mix(1.,keep,.35), meshed*uDrawn.w);
@@ -1056,7 +1081,7 @@ function drawGl(
         y1 = Math.max(y1, P[i] ?? 0);
       }
       const ppm = (y1 - y0) / 1.75;
-      gl.uniform2f(U['uMeshK'] ?? null, 0.012 * ppm, Math.min(22, Math.max(3, 0.03 * ppm)));
+      gl.uniform4f(U['uMeshK'] ?? null, 0.012 * ppm, Math.min(22, Math.max(3, 0.03 * ppm)), ppm, 0);
     }
     const tn = f.drawn.tint;
     gl.uniform4f(U['uTint'] ?? null, (tn?.[0] ?? 0) / 255, (tn?.[1] ?? 0) / 255, (tn?.[2] ?? 0) / 255, tn ? 1 : 0);
@@ -1083,39 +1108,49 @@ function drawGl(
 /** A field's mesh into the ink buffer: the nearest surface at each texel, its colour and its normal. */
 function drawMesh(G: Gl, m: FieldMesh, w: number, h: number): void {
   const { gl } = G;
-  const n = m.pos.length / 3;
   let z0 = Number.POSITIVE_INFINITY;
   let z1 = Number.NEGATIVE_INFINITY;
-  const v = new Float32Array(n * 6);
-  for (let i = 0; i < n; i++) {
-    const z = m.pos[i * 3 + 2] ?? 0;
-    z0 = Math.min(z0, z);
-    z1 = Math.max(z1, z);
-    v[i * 6] = m.pos[i * 3] ?? 0;
-    v[i * 6 + 1] = m.pos[i * 3 + 1] ?? 0;
-    v[i * 6 + 2] = z;
-    v[i * 6 + 3] = m.nrm[i * 3] ?? 0;
-    v[i * 6 + 4] = m.nrm[i * 3 + 1] ?? 0;
-    v[i * 6 + 5] = m.nrm[i * 3 + 2] ?? 1;
+  for (const { pos } of m.occludedBy ? [m, m.occludedBy] : [m]) {
+    for (let i = 2; i < pos.length; i += 3) {
+      const z = pos[i] ?? 0;
+      z0 = Math.min(z0, z);
+      z1 = Math.max(z1, z);
+    }
   }
+  const draw = (pos: Float32Array, tri: FieldMesh['tri'], nrm?: Float32Array): void => {
+    const v = new Float32Array(pos.length * 2);
+    for (let i = 0; i < pos.length; i += 3) {
+      v[i * 2] = pos[i] ?? 0;
+      v[i * 2 + 1] = pos[i + 1] ?? 0;
+      v[i * 2 + 2] = pos[i + 2] ?? 0;
+      v[i * 2 + 3] = nrm?.[i] ?? 0;
+      v[i * 2 + 4] = nrm?.[i + 1] ?? 0;
+      v[i * 2 + 5] = nrm?.[i + 2] ?? 1;
+    }
+    gl.bufferData(gl.ARRAY_BUFFER, v, gl.STREAM_DRAW);
+    if (G.mtriOf !== tri) {
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, tri, gl.STATIC_DRAW);
+      G.mtriOf = tri;
+    }
+    gl.drawElements(gl.TRIANGLES, tri.length, tri instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, 0);
+  };
   gl.useProgram(G.mesh);
   gl.uniform2f(G.U['mRes'] ?? null, w, h);
   gl.uniform2f(G.U['mZ'] ?? null, z0, z1 + 1e-3);
   gl.uniform3f(G.U['mCol'] ?? null, m.rgb[0] / 255, m.rgb[1] / 255, m.rgb[2] / 255);
   gl.bindVertexArray(G.mvao);
   gl.bindBuffer(gl.ARRAY_BUFFER, G.mbuf);
-  gl.bufferData(gl.ARRAY_BUFFER, v, gl.STREAM_DRAW);
-  // the triangles rarely change: sent again only when they are another list
-  if (G.mtriOf !== m.tri) {
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.tri, gl.STATIC_DRAW);
-    G.mtriOf = m.tri;
-  }
   gl.disable(gl.BLEND);
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LESS);
   gl.clearDepth(1);
   gl.clear(gl.DEPTH_BUFFER_BIT);
-  gl.drawElements(gl.TRIANGLES, m.tri.length, m.tri instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, 0);
+  if (m.occludedBy) {
+    gl.colorMask(false, false, false, false);
+    draw(m.occludedBy.pos, m.occludedBy.tri);
+    gl.colorMask(true, true, true, true);
+  }
+  draw(m.pos, m.tri, m.nrm);
   gl.disable(gl.DEPTH_TEST);
   gl.enable(gl.BLEND);
   gl.bindVertexArray(G.vao);

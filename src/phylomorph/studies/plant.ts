@@ -48,8 +48,14 @@ function air(f: Frame, x: number, delay = 0): number {
   return airAt({ wind, out: 0.2, t: f.t }, x, f.w, delay);
 }
 
-function light(s: Scene, at: () => Point, strength: (f: Frame) => number, radius: number, depth: () => number): void {
-  s.add({ at: () => ({ box: at() }), depth, light: (f) => ({ radius: size(f) * radius, strength: strength(f) }) });
+function light(
+  s: Scene,
+  place: () => Point,
+  strength: (f: Frame) => number,
+  radius: number,
+  depth: () => number,
+): void {
+  s.add({ at: () => ({ box: place() }), depth, light: (f) => ({ radius: size(f) * radius, strength: strength(f) }) });
 }
 
 const sky = el('sky');
@@ -294,9 +300,11 @@ const sunlight = demo(
       ],
     });
     // the leaves, each part a thing of its own material: tissue lets light through, veins are drawn on it
-    const sky = [DAY.top[0] / 255, DAY.top[1] / 255, DAY.top[2] / 255];
+    const skyBlue = [DAY.top[0] / 255, DAY.top[1] / 255, DAY.top[2] / 255];
     const front = (c: readonly number[]): Rgb =>
-      [0, 1, 2].map((i) => Math.min(255, (c[i] ?? 0) * DAY.amb * (1 + ((sky[i] ?? 1) - 1) * 0.22))) as unknown as Rgb;
+      [0, 1, 2].map((i) =>
+        Math.min(255, (c[i] ?? 0) * DAY.amb * (1 + ((skyBlue[i] ?? 1) - 1) * 0.22)),
+      ) as unknown as Rgb;
     let kept: { k: string; v: Part[] } | null = null;
     const partsAt = (f: Frame): Part[] => {
       const k = `${f.w}x${f.h}|${leafKind}`;

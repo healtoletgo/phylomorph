@@ -53,6 +53,8 @@ export interface Mesh {
   pos: Float32Array;
   nrm: Float32Array;
   tri: Uint16Array | Uint32Array;
+  /** geometry in the same frame that hides this mesh where it lies in front */
+  occludedBy?: Pick<Mesh, 'pos' | 'tri'>;
 }
 
 export interface Inputs {
@@ -244,14 +246,22 @@ export function scene(
       th.size = Math.max(b[2] - b[0], b[3] - b[1]);
       const m = value(th.spec.mesh, f);
       if (m) {
-        const pos = new Float32Array(m.pos.length);
-        for (let i = 0; i + 2 < m.pos.length; i += 3) {
-          const p = project(zm, inFrame(th.xf, [m.pos[i] ?? 0, m.pos[i + 1] ?? 0]), th.depth);
-          pos[i] = p[0];
-          pos[i + 1] = p[1];
-          pos[i + 2] = (m.pos[i + 2] ?? 0) * th.xf.s * k;
-        }
-        th.mesh = { pos, nrm: m.nrm, tri: m.tri };
+        const onPage = (local: Float32Array): Float32Array => {
+          const pos = new Float32Array(local.length);
+          for (let i = 0; i + 2 < local.length; i += 3) {
+            const p = project(zm, inFrame(th.xf, [local[i] ?? 0, local[i + 1] ?? 0]), th.depth);
+            pos[i] = p[0];
+            pos[i + 1] = p[1];
+            pos[i + 2] = (local[i + 2] ?? 0) * th.xf.s * k;
+          }
+          return pos;
+        };
+        th.mesh = {
+          pos: onPage(m.pos),
+          nrm: m.nrm,
+          tri: m.tri,
+          ...(m.occludedBy && { occludedBy: { pos: onPage(m.occludedBy.pos), tri: m.occludedBy.tri } }),
+        };
       } else th.mesh = null;
     }
     // fields: each thing's root gathers the parts grown from it

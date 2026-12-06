@@ -44,6 +44,8 @@ export interface Body {
   skin: Mesh;
   clothes: Mesh;
   triangles: Uint16Array;
+  /** the garments' triangles, into the clothes' points (empty in a body file baked before they were kept) */
+  clothTriangles: Uint16Array;
   /** the clips: a run of frames each, places (3 each) and the moving bones' turns (4 each, ×32767); 'poses' holds the
       labelled poses, one frame each, and 'a>b' the route from a to b */
   clips: Map<string, { p: Float32Array; q: Int16Array; n: number }>;
@@ -128,6 +130,9 @@ export function readBody(buf: ArrayBuffer): Body {
     skin,
     clothes,
     triangles: tri,
+    clothTriangles: h.blocks.some((b) => b.name === 'cloth_tri')
+      ? (get('cloth_tri') as Uint16Array)
+      : new Uint16Array(0),
     clips,
     height: hi - lo,
     bone: Object.fromEntries(h.bones.map((b, i) => [b, i])),
@@ -361,27 +366,46 @@ export function inkOf(
   return { drops, near: near.map((z, i) => z / Math.max(1, count[i] ?? 0)) };
 }
 
-/**
- * The skin as a surface for the ink core: its points posed and seen (x, y in the scene, z nearer larger), each point's
- * normal (x right, y up, z toward the viewer: the mean of its triangles', by their area), and the body's triangles.
- */
-export function surfaceOf(body: Body, sk: Skeleton, v: View, scratch: Float32Array): Surface {
-  const m = body.skin;
-  skinned(m, sk, scratch);
+/** the breath on a surface: its points move out from a place by k (a share), fading with distance past reach */
+export interface Breathing {
+  at: Point;
+  k: number;
+  reach: number;
+}
+/** A posed layer in page coordinates, with a normal at each point computed from its triangles. */
+export function surfaceOf(
+  body: Body,
+  layer: 'skin' | 'clothes',
+  sk: Skeleton,
+  v: View,
+  scratch: Float32Array,
+  breath?: Breathing,
+): Surface {
+  const m = layer === 'skin' ? body.skin : body.clothes;
+  const tri = layer === 'skin' ? body.triangles : body.clothTriangles;
   const n = m.pos.length / 3;
-  const pos = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) {
-    const p = seen(body, v, scratch[i * 3] ?? 0, scratch[i * 3 + 1] ?? 0, scratch[i * 3 + 2] ?? 0);
-    pos[i * 3] = p[0];
-    pos[i * 3 + 1] = p[1];
-    pos[i * 3 + 2] = p[2];
+  const pos = new Float32Array(m.pos.length);
+  skinned(m, sk, scratch);
+  for (let i = 0; i < pos.length; i += 3) {
+    const [px, py, z] = seen(body, v, scratch[i] ?? 0, scratch[i + 1] ?? 0, scratch[i + 2] ?? 0);
+    let x = px;
+    let y = py;
+    if (breath && breath.k !== 0) {
+      const dx = x - breath.at[0];
+      const dy = y - breath.at[1];
+      const w = Math.exp(-(dx * dx + dy * dy) / (breath.reach * breath.reach));
+      x += dx * breath.k * w;
+      y += dy * breath.k * w;
+    }
+    pos[i] = x;
+    pos[i + 1] = y;
+    pos[i + 2] = z;
   }
   const nrm = new Float32Array(n * 3);
-  const T = body.triangles;
-  for (let t = 0; t + 2 < T.length; t += 3) {
-    const a = (T[t] ?? 0) * 3;
-    const b = (T[t + 1] ?? 0) * 3;
-    const c = (T[t + 2] ?? 0) * 3;
+  for (let t = 0; t + 2 < tri.length; t += 3) {
+    const a = (tri[t] ?? 0) * 3;
+    const b = (tri[t + 1] ?? 0) * 3;
+    const c = (tri[t + 2] ?? 0) * 3;
     // y up: the scene's y runs down
     const ux = (pos[b] ?? 0) - (pos[a] ?? 0);
     const uy = -((pos[b + 1] ?? 0) - (pos[a + 1] ?? 0));
@@ -398,20 +422,20 @@ export function surfaceOf(body: Body, sk: Skeleton, v: View, scratch: Float32Arr
       nrm[q + 2] = (nrm[q + 2] ?? 0) + nz;
     }
   }
-  // the triangles' winding decides which way is out: the nearest point faces the viewer
+  // The triangles' winding decides which way is out: the nearest point faces the viewer.
   let near = 0;
   for (let i = 1; i < n; i++) if ((pos[i * 3 + 2] ?? 0) > (pos[near * 3 + 2] ?? 0)) near = i;
   const out = (nrm[near * 3 + 2] ?? 0) < 0 ? -1 : 1;
-  for (let i = 0; i < n; i++) {
-    const x = nrm[i * 3] ?? 0;
-    const y = nrm[i * 3 + 1] ?? 0;
-    const z = nrm[i * 3 + 2] ?? 0;
+  for (let i = 0; i < nrm.length; i += 3) {
+    const x = nrm[i] ?? 0;
+    const y = nrm[i + 1] ?? 0;
+    const z = nrm[i + 2] ?? 0;
     const l = (Math.hypot(x, y, z) || 1) * out;
-    nrm[i * 3] = x / l;
-    nrm[i * 3 + 1] = y / l;
-    nrm[i * 3 + 2] = z / l;
+    nrm[i] = x / l;
+    nrm[i + 1] = y / l;
+    nrm[i + 2] = z / l;
   }
-  return { pos, nrm, tri: T };
+  return { pos, nrm, tri };
 }
 
 /** a bone's head (where it turns) or tail (where the next begins), in the scene */
