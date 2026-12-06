@@ -23,11 +23,12 @@ const page = breather({ inMs: 3000, outMs: 3000 });
 export const cycle = (f: Frame): number => (f.still ? 0.25 : page.phase(f.t));
 /** the breath's turns: whole breaths begun, and how far the out-breath has gone (an eased 0 to 1) */
 const outward = (f: Frame): number => (f.still ? 0 : page.count(f.t) + easeIO(page.exhale(f.t)));
-/** how far the ink is parted: it divides on the out-breath and gathers on the in-breath */
+/** how far the ink is parted, over a cycle of two breaths: whole through the first, dividing in the last second of its
+ * out-breath, apart through the second, gathering (the reverse) in the last second of its out-breath */
 export const parted = (f: Frame): number => {
   if (f.still) return 0.5;
-  const i = page.inhale(f.t);
-  return i < 1 ? 1 - easeIO(i) : easeIO(page.exhale(f.t));
+  const q = easeIO(Math.max(0, Math.min(1, (page.phase(f.t) * page.periodMs - (page.periodMs - 1000)) / 1000)));
+  return page.count(f.t) % 2 === 0 ? q : 1 - q;
 };
 export const breathing = (f: Frame): number => (f.still ? 0.6 : page.expansion(f.t));
 /** a drop a little fuller on the in-breath, by the library's swell verb */
