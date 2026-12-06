@@ -98,6 +98,8 @@ export function inkLit(
 
 /** How steep ink's surface is drawn: its height is 1 − 1/√F (a dome over a drop), its slope scaled by this. */
 export const SLOPE = 26;
+/** How little of the field's slope (per px, as a share of the field) a mound needs to lean: below it, it lies flat (a saddle). */
+export const MOUND_FLAT = 0.03;
 /** The surface direction of ink from the slope of its height (gx, gy per px), so a drop reads as a bead. */
 export function normalOf(gx: number, gy: number, k = SLOPE): [number, number, number] {
   const x = -gx * k;

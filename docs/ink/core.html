@@ -1264,6 +1264,7 @@ var Ink = (() => {
   var THROUGH = 0.85;
   var AGAINST = 0.3;
   var SLOPE = 26;
+  var MOUND_FLAT = 0.03;
   var shadowShift = (L, gap) => {
     const h = Math.max(0.25, Math.abs(L[2]));
     const k = Math.min(28, (5 + 3 * gap) / h);
@@ -1583,6 +1584,14 @@ void main(){
   float gx=(hgt(f0(uv+vec2(uTexel.x,0.)).x)-hgt(f0(uv-vec2(uTexel.x,0.)).x))/(2.*tp.x);
   float gy=-(hgt(f0(uv+vec2(0.,uTexel.y)).x)-hgt(f0(uv-vec2(0.,uTexel.y)).x))/(2.*tp.y);
   vec3 n=normalize(vec3(-gx*${SLOPE.toFixed(1)},-gy*${SLOPE.toFixed(1)},1.));
+  // Soft ink is a mound (a bead of mercury): a drop's field is q/r², so 1/√F is how far out its radius a point lies, and a sphere
+  // there leans that far to the side. The lean points down the field's slope; where the slope fails (the saddle between drops
+  // that merge, a drop's top) the mound lies flat. A hard edge (a stroke's distance) and a mesh keep the slope above.
+  { vec2 gv=vec2(f0(uv+vec2(uTexel.x,0.)).x-f0(uv-vec2(uTexel.x,0.)).x, -(f0(uv+vec2(0.,uTexel.y)).x-f0(uv-vec2(0.,uTexel.y)).x))/(2.*tp);
+    vec2 lean=-gv/sqrt(dot(gv,gv)+${(MOUND_FLAT * MOUND_FLAT).toFixed(5)}*F*F)*inversesqrt(max(F,1.));
+    vec3 nm=vec3(lean, sqrt(max(0.,1.-dot(lean,lean))));
+    n=mix(n, nm, 1.-uHard); }
+  float mound=(1.-uHard)*(uMesh>.5 ? 0. : 1.); // how much of this is a mound of ink: it takes light and shade more fully
   // a surface that knows its normal (a mesh) gives it here (x right, y up); the field's own slope is for drops and strokes
   vec4 g3=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel));
   float meshed=uMesh>1.5 ? smoothstep(.35,1.6,g3.w) : smoothstep(.2,.8,g3.w/max(F,1e-4));
@@ -1649,7 +1658,7 @@ void main(){
   vec3 c=col*keep; through=clamp(through,0.,1.);
   if(key>0.){
     float lam=dot(vec3(n.x,-n.y,n.z),uKey.xyz), form=1.-smoothstep(-.45,.75,lam);
-    vec3 cm=col*(1.+.06*smoothstep(.3,.9,lam))*(1.-clamp(.34*form+.42*ksh*(.4+.6*smoothstep(-.1,.3,lam))+.3*ao+.12*sh,0.,.8));
+    vec3 cm=mix(col*(1.+.06*smoothstep(.3,.9,lam)), mix(col, vec3(1.), .22*smoothstep(.45,1.,lam)), mound)*(1.-clamp((.34+.13*mound)*form+.42*ksh*(.4+.6*smoothstep(-.1,.3,lam))+.3*ao+.12*sh,0.,.8));
     if(uLine.y<.5) cm=mix(cm, uHorizon, .25);
     c=mix(c, cm*mix(1.,keep,.35), key);
   }
