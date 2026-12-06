@@ -8,3 +8,6 @@ docs/human-form/*-build/*.npz
 refs/look/
 # mocap and anything derived from it: used locally to validate motion, never committed
 refs/mocap/
+# local only, never committed: the built body (body.b64.txt is the committed form) and the spike's built page
+docs/human-form/body.bin
+archive/2026-12-05-codex-phylomorph/docs/phylomorph-lab/
