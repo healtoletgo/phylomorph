@@ -279,19 +279,36 @@
       color: var(--gold);
       letter-spacing: 0.04em;
     }
+    /* on a phone the grid stacks: each row's name, then its cells full width, each named by its column */
     @media (max-width: 640px) {
       .grid {
-        grid-template-columns: 72px repeat(3, 1fr);
-        gap: 6px;
+        grid-template-columns: 1fr;
+        gap: 10px;
       }
-      .grid .r {
-        font-size: 13px;
-      }
-      .grid .r small {
+      .grid > :nth-child(-n + 4) {
         display: none;
       }
-      .grid .c.from::after {
-        content: "●";
+      .grid .r {
+        font-size: 18px;
+        margin-top: 18px;
+      }
+      .grid > .c:nth-child(4n + 2)::before,
+      .grid > .c:nth-child(4n + 3)::before,
+      .grid > .c:nth-child(4n + 4)::before {
+        position: absolute;
+        right: 10px;
+        top: 6px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .grid > .c:nth-child(4n + 2)::before {
+        content: "a drop";
+      }
+      .grid > .c:nth-child(4n + 3)::before {
+        content: "a leaf";
+      }
+      .grid > .c:nth-child(4n + 4)::before {
+        content: "a hand";
       }
     }
 
@@ -414,10 +431,7 @@
     }
     @media (max-width: 640px) {
       .build {
-        grid-template-columns: repeat(2, 1fr);
-      }
-      .build figure:last-child {
-        grid-column: span 2;
+        grid-template-columns: 1fr;
       }
       .build figure::after {
         display: none;
