@@ -1,0 +1,124 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "includes": ["src/**", "scripts/**", "tests/**", "*.json"]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 120
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single",
+      "trailingCommas": "all",
+      "semicolons": "always"
+    }
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "suspicious": {
+        "noExplicitAny": "error",
+        "noConsole": "error",
+        "noEvolvingTypes": "error",
+        "noImplicitAnyLet": "error",
+        "useErrorMessage": "error",
+        "noUnusedExpressions": "error",
+        "noTsIgnore": "error",
+        "noDoubleEquals": "error",
+        "noAlert": "error",
+        "useAwait": "error",
+        "noImportCycles": "error",
+        "noShadow": "error",
+        "noUnnecessaryConditions": "error"
+      },
+      "style": {
+        "noNonNullAssertion": "error",
+        "useConst": "error",
+        "noParameterAssign": "error",
+        "useNamingConvention": "off",
+        "noInferrableTypes": "error",
+        "useExportType": "error",
+        "useImportType": "error",
+        "useBlockStatements": "off",
+        "noDescendingSpecificity": "off",
+        "useThrowNewError": "error",
+        "useThrowOnlyError": "error",
+        "useForOf": "error",
+        "noUselessElse": "error",
+        "useCollapsedElseIf": "error",
+        "useNodejsImportProtocol": "error",
+        "useNodeAssertStrict": "error",
+        "noUnusedTemplateLiteral": "error",
+        "useConsistentArrayType": "error",
+        "noYodaExpression": "error"
+      },
+      "correctness": {
+        "noUnusedVariables": "error",
+        "noUnusedImports": "error",
+        "noUndeclaredVariables": "error",
+        "noUnusedFunctionParameters": "error",
+        "noUnusedPrivateClassMembers": "error",
+        "noUndeclaredDependencies": "error",
+        "useImportExtensions": "error"
+      },
+      "complexity": {
+        "noForEach": "off",
+        "useLiteralKeys": "off",
+        "noImportantStyles": "off",
+        "noUselessUndefinedInitialization": "error",
+        "noUselessStringConcat": "error"
+      },
+      "nursery": {
+        "noFloatingPromises": "error",
+        "useAwaitThenable": "error",
+        "noBaseToString": "error",
+        "usePromiseRejectErrors": "error",
+        "noUselessTypeAssertion": "error",
+        "useExhaustiveSwitchCases": "error",
+        "noUnsafePlusOperands": "error",
+        "useNullishCoalescing": "error"
+      }
+    }
+  },
+  "assist": {
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  },
+  "css": {
+    "linter": {
+      "enabled": true
+    }
+  },
+  "html": {
+    "linter": {
+      "enabled": true
+    },
+    "formatter": {
+      "enabled": true,
+      "whitespaceSensitivity": "css"
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["src/phylomorph/growth.ts"],
+      "linter": {
+        "enabled": false
+      },
+      "formatter": {
+        "enabled": false
+      }
+    }
+  ]
+}

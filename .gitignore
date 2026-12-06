@@ -1,0 +1,10 @@
+.DS_Store
+node_modules/
+__pycache__/
+*.pyc
+docs/human-form/*-build/*.npy
+docs/human-form/*-build/*.npz
+# reference pictures (scripts/reference.ts): drawn from the originals, never committed
+refs/look/
+# mocap and anything derived from it: used locally to validate motion, never committed
+refs/mocap/
