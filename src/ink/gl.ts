@@ -27,7 +27,6 @@ import {
   SHADOW,
   SLOPE,
   shadowShift,
-  THROUGH,
 } from './light.ts';
 import { BACK_THROUGH, type Colours, type Drawn, INK_TRANSLUCENCY, type Rgb, termsOf } from './material.ts';
 
@@ -283,6 +282,12 @@ void main(){
 }`;
 /** Exposure: a matte surface lit full-on peaks at its colour times this, leaving range above it for gloss (sheen). */
 const EXPOSURE = 0.85;
+/** Translucency's transmission: the distortion d, power p and scale s of t = s * pow(clamp(dot(V, -(L + N d))), p) */
+const TRANS_D = 0.2;
+const TRANS_P = 2;
+const TRANS_S = 2;
+/** Beer-Lambert: light through thickness x takes exp(-sigma x), sigma = -ln(tint) per colour, x = THICK_X * (floor + thickness) */
+const THICK_X = 2.5;
 /** light.ts's falloff, in the shaders */
 const FALL = 'float fall(float u){ return u>=1. ? 0. : pow(1.-max(u,0.), 1.5); }';
 
@@ -335,6 +340,9 @@ float patV(int k, vec2 uq){
   float at=uPatA[k].z, w=max(uPatA[k].w,1e-3);
   return uPatA[k].y<.5 ? exp(-pow((src-at)/w,2.)) : smoothstep(at-w,at+w,src);
 }
+// Transmission (the fast translucency of real-time rendering): light L reaches the viewer V=(0,0,1) through the body, its direction bent by the normal
+// N times a distortion; sharpened by a power, scaled. Beer-Lambert then takes it through the thickness, colour by colour.
+float trans(vec3 L, vec3 N){ return min(1., ${TRANS_S.toFixed(1)}*pow(clamp(-normalize(L+N*${TRANS_D.toFixed(2)}).z,0.,1.), ${TRANS_P.toFixed(1)})); }
 float thick(float F){ return F<=1. ? 0. : (F-1.)/(F+1.); }
 float hgt(float F){ return F<=1. ? 0. : 1.-inversesqrt(F); }
 // Front depth in CSS pixels and whether there is a surface here. A triangle writes its own depth; the field has height.
@@ -468,7 +476,7 @@ void main(){
   // the matter's colour as it comes through its own thickness: blazing and pale where thin (past the matte peak), deeper and more
   // saturated the thicker it is (the light is absorbed in it, colour by colour)
   vec3 Tk=uTint.w>.5 ? uTint.rgb : tint(col);
-  vec3 Tth=pow(clamp(Tk,.02,1.), vec3(1.+1.2*t*uDrawn.y))*mix(1.5,.62,pow(clamp(t,0.,1.),.35));
+  vec3 Tth=exp(log(clamp(Tk,.02,1.))*${THICK_X.toFixed(1)}*(.2+clamp(t,0.,1.))); // Beer-Lambert: the tint's own absorption through the thickness
   // tissue (a hard-edged material: a leaf, a blade, a petal), lit as the vegetation study lit it: where on its stroke this
   // is (along it, and the share of the way out to its edge), the light behind it as tissue feels it, and the glow of
   // that light through it
@@ -496,11 +504,9 @@ void main(){
       float g=glowS(dd)*s.x*behind, k=.5*(1.-smoothstep(0.,.3,dd)); glTint+=g*(1.-k); glWhite+=g*k; }
     // translucency: up to ink's own (${INK_TRANSLUCENCY}) light comes through only where the ink is thin; past it, through the
     // whole body too (a leaf, a petal), less where it is thick, and the body no longer darkens against the light
-    float body=tissue;
-    lit+=${FACING.toFixed(2)}*a*max(0.,(dot(n,Lv)+.5*uDrawn.y)/(1.+.5*uDrawn.y)); // translucent matter wraps light past its terminator
+    lit+=${FACING.toFixed(2)}*a*max(0.,(dot(n,Lv)+.5*uDrawn.y)/(1.+.5*uDrawn.y)); // wrap diffuse: translucent matter takes light past its terminator
     if(uMat.x>0.) spec+=a*pow(max(dot(n,normalize(Lv+vec3(0.,0.,1.))),0.), mix(8.,90.,uMat.x));
-    float th=${THROUGH.toFixed(2)}*a*behind*(1.-t)*(1.-t)*smoothstep(0.,.12,t)*min(1.,uDrawn.y/${INK_TRANSLUCENCY.toFixed(2)});
-    th+=.95*a*behind*body*mix(1.,.6,t*(1.-body))*smoothstep(0.,.06,t); th*=1.+${(BACK_THROUGH - 1).toFixed(2)}*back; through+=th; thr+=th*uLight*Tth;
+    float th=a*uDrawn.y*trans(Lv,n)*(1.+${(BACK_THROUGH - 1).toFixed(2)}*back); through+=th; thr+=th*uLight*Tth;
   }
   float rch=(aoOn && g3.w>0.) ? 1.-clamp(sAl,0.,1.) : 1.; // a mesh's own enclosure, worked out from its shape
   keep=uAmb*rch*(aoOn ? (1.-.5*ao)*(1.-.14*(1.-clamp(n.z,0.,1.))) : 1.)+lit; // the thing's look: its colour x (ambient + the light that reaches it)
@@ -512,36 +518,13 @@ void main(){
     // how directly the light is behind it, most where it is thin
     float bz0=pow(max(-uKey.z,0.),3.);
     float lamR=lam; lam=(lam+.5*uDrawn.y)/(1.+.5*uDrawn.y);
-    { float kth=.8*key*uDrawn.y*smoothstep(0.,.6,-uKey.z)*mix(1.,.3,pow(clamp(t,0.,1.),.5))*(1.-.6*clamp(.42*ksh+.12*sh,0.,.8));
+    { float kth=key*uDrawn.y*trans(uKey.xyz,vec3(n.x,-n.y,n.z))*(1.-.6*clamp(.42*ksh+.12*sh,0.,.8));
       kthT=kth; through=clamp(through+kth,0.,1.); thr+=kth*uLight*Tth; }
     // the key adds its light on what faces it; what it cannot reach keeps the ambient; shadows are light that does not arrive
     vec3 cm=col*${EXPOSURE.toFixed(2)}*(uAmb*rch+(1.-uAmb)*smoothstep(-.1,.9,(.5*lam+.5))*(1.-clamp(.42*ksh+.12*sh,0.,.8)))*(1.-.3*ao);
     if(uLine.y<.5) cm=mix(cm, uHorizon, .25);
-    { // translucent matter is milky (its shading's range compressed toward its mean) and the side away from the light is filled by
-      // light scattered inside it: a deep saturated version of its own colour, never grey
-      float tr0=uDrawn.y; vec3 mid=col*${EXPOSURE.toFixed(2)}*(uAmb*rch+(1.-uAmb)*.62);
-      cm=mix(cm, mid, .85*tr0);
-      float away=1.-smoothstep(-.35,.55,lamR);
-      vec3 deep=pow(clamp(Tk,.02,1.),vec3(2.4))*(.5+.5*clamp(t,0.,1.));
-      cm+=deep*away*tr0*.5*(1.-.5*bz0);
-    }
     c=mix(c, cm*mix(1.,keep/max(uAmb,.05),.35), key);
-    // light through the body, as light: the sun behind a translucent thing glows through it in its tint, brightest where thin,
-    // dimmer where thick (it may rise past the matte peak, a saturated tint, never white); a soft bloom where the sun is straight
-    // behind; a warm terminator where the light is to the side (bleeding into the dark side); a raised stroke stands darker.
-    { float tr=uDrawn.y, bk=smoothstep(0.,.6,-uKey.z), bz=pow(max(-uKey.z,0.),3.), thin=pow(1.-clamp(t,0.,1.),1.5);
-      vec3 Ts=uTint.w>.5 ? uTint.rgb : tint(col); float Tl=dot(Ts,vec3(.3,.59,.11)); Ts=clamp(Tl+(Ts-Tl)*1.4,0.,1.);
-      Ts*=mix(vec3(1.),vec3(1.06,1.,.72),thin*.7);
-      float sw=key*tr*(1.-.6*clamp(.42*ksh+.12*sh,0.,.8));
-      float gl=sw*(bk*(.06+1.1*thin)+bz*.4*(1.-.9*t));
-      float bleed=sw*.45*(1.-bk)*exp(-pow((lamR+.12)/.32,2.))*(.5+.5*thin);
-      c=mix(c, c*.55, clamp(gl,0.,1.)*vein*.8);
-      c+=uLight*Ts*gl*(1.-.85*vein)+uLight*Ts*vec3(1.,.8,.55)*bleed;
-      // the light shows through: a soft patch where the sun sits behind it, wider and fuller the thicker the matter scatters it
-      { vec2 sx=vec2(uKey.x,-uKey.y); float tt=clamp(t,0.,1.), wd=.35+.9*tt;
-        float pa=exp(-pow(length(n.xy-.5*sx)/wd,2.));
-        c+=uLight*Ts*sw*bz*.12*pa*(.25+.75*tt); }
-    }
+    c=mix(c, c*(1.-.45*vein*uDrawn.y*kthT), 1.); // a raised stroke stands darker against light through the body
     // sheen: the light's mirror image, where the normal halves the way to the light and the viewer; the light's own colour
     if(uMat.x>0.){
       vec3 hv=normalize(normalize(uKey.xyz)+vec3(0.,0.,1.));

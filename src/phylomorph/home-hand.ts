@@ -84,6 +84,7 @@ function surface(b: Body, f: Frame, curl = f.still ? 0.4 : 1 - breathing(f)): Ma
     if (scratch.length < m.pos.length) scratch = new Float32Array(m.pos.length);
     const s = surfaceOf(b, which, sk, metres, scratch);
     project(s.pos, true);
+    for (let i = 1; i < s.nrm.length; i += 3) s.nrm[i] = -(s.nrm[i] ?? 0); // the normals are y up, like the world; the camera is worked out y down
     project(s.nrm, false);
     const tri: number[] = [];
     for (let i = 0; i + 2 < tris.length; i += 3) {
