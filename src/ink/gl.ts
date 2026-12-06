@@ -110,6 +110,8 @@ const FL = 16; // floats a drop (the last four: its cross-section, then padding)
 const HARD_IN = 3;
 const HARD_OUT = 2.5;
 const RIDGE = 0.3; // the steepest lean of a raised stroke's flank
+const BULGE_REACH = 14; // how far out, in a vein's half-widths, the panel between veins bulges (the relief is written this far)
+const BULGE = 0.2; // the steepest lean of that bulge
 const RELIEF_REACH = 1.3; // how far out, in its half-widths, a raised stroke's relief is written
 const HARD = `float hard(float d, float hw){ return d<hw ? 1.+${HARD_IN.toFixed(1)}*(1.-d/max(hw,1e-3)) : max(0., 1.-(d-hw)/${HARD_OUT.toFixed(1)}); }`;
 const VS_FIELD = `#version 300 es
@@ -165,7 +167,7 @@ void main(){
     if(mix(vSec.x, vSec.y, sr)<1.5) discard;
     vec2 dr=vAB.zw-vAB.xy; float Lr=length(dr); vec2 ur=dr/Lr, qr=vP-vAB.xy; float tr=dot(qr,ur);
     float hr=max(mix(vWa.w, abs(vWb.w), sr),1.2), dd=(vWb.w<0. && tr>Lr) ? length(qr-ur*Lr) : abs(dot(qr,vec2(-ur.y,ur.x)));
-    if(dd/hr>${RELIEF_REACH.toFixed(1)}) discard;
+    if(dd/hr>${BULGE_REACH.toFixed(1)}) discard;
     o0=vec4(dd/hr, hr, 0., 0.); return;
   }
   // field.ts's pieceAt, the same sums
@@ -420,12 +422,15 @@ void main(){
   // stroke's. The surface rises there as a raised cosine: it leans outward by the profile's slope, and takes a paler tint.)
   { vec2 rc=clamp(uv,.5*uTexel,uSpan-.5*uTexel); vec2 rd=1.5*uTexel;
     vec4 r0=texture(uRel,rc);
-    if(r0.x<${RELIEF_REACH.toFixed(1)}){
+    if(r0.x<${BULGE_REACH.toFixed(1)}){
       vec2 rg=vec2(texture(uRel,rc+vec2(rd.x,0.)).x-texture(uRel,rc-vec2(rd.x,0.)).x, texture(uRel,rc+vec2(0.,rd.y)).x-texture(uRel,rc-vec2(0.,rd.y)).x);
-      float xr=min(r0.x,1.), wide=1., prof=.5+.5*cos(3.14159*xr);
       vec2 outward=rg/max(length(rg),1e-4)*smoothstep(0.,.08,length(rg));
-      n=normalize(vec3(n.xy+outward*${RIDGE.toFixed(2)}*sin(3.14159*xr)*wide, n.z));
-      col=mix(col, mix(col,vec3(1.),.5), .45*prof*wide); }
+      // a vein lies in a groove (the surface falls toward it), and the panel between veins bulges: it rises with distance from the nearest vein and settles flat midway
+      float xr=min(r0.x,1.), prof=.5+.5*cos(3.14159*xr);
+      float tb=clamp((r0.x-${RELIEF_REACH.toFixed(1)})/${(BULGE_REACH - RELIEF_REACH).toFixed(1)},0.,1.);
+      float rise=${RIDGE.toFixed(2)}*sin(3.14159*xr)*step(r0.x,${RELIEF_REACH.toFixed(1)})+${BULGE.toFixed(2)}*sin(3.14159*tb);
+      n=normalize(vec3(n.xy-outward*rise, n.z));
+      if(r0.x<${RELIEF_REACH.toFixed(1)}) col=mix(col, mix(col,vec3(1.),.5), .45*prof); }
   }
   float vein=0.; // how far a raised stroke (a vein) is here: it stands darker against light from behind
   { vec2 rc=clamp(uv,.5*uTexel,uSpan-.5*uTexel); float r0=texture(uRel,rc).x; vein=r0<${RELIEF_REACH.toFixed(1)} ? .5+.5*cos(3.14159*min(r0,1.)) : 0.; }
@@ -1194,7 +1199,7 @@ function drawGl(
     gl.clear(gl.COLOR_BUFFER_BIT);
     // the relief layer, cleared to 'far from any stroke' over the same texels
     gl.bindFramebuffer(gl.FRAMEBUFFER, G.rfbo);
-    gl.clearColor(9, 0, 0, 0);
+    gl.clearColor(99, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.clearColor(0, 0, 0, 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, G.fbo);

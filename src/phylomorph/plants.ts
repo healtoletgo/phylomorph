@@ -241,37 +241,34 @@ export function veinPaths(o: {
       const p = P[i] as Pt;
       mid.push([p.x, p.y]);
     }
-    out.push({ kind: 'midrib', path: mid, hw: (s) => vw * 0.6 * (1.4 - 1.25 * s) });
+    out.push({ kind: 'midrib', path: mid, hw: (s) => vw * 0.5 * (1.3 - 0.85 * s) });
   }
   if (o.veins === 'net') {
     const nv = o.nv ? o.nv : 6;
     for (let k = 1; k <= nv; k++) {
       const s0 = 0.05 + (0.8 * k) / (nv + 1);
-      const s1 = Math.min(0.96, s0 + 0.3);
+      const s1 = Math.min(0.96, s0 + 0.14);
       const A = at(P, s0);
       const B = at(P, s1);
       for (const sd of [1, -1]) {
         const hf = sd > 0 ? hl : hr;
+        const h0 = hf(s0);
         const h1 = hf(s1);
         if (h1 < 2.2) continue;
-        // leaves the midrib at an acute angle (about 50 degrees), then curves smoothly toward the tip, nearly to the margin
-        const nB = nrm(B, sd);
-        const ex = B.x + nB[0] * h1 * 0.86;
-        const ey = B.y + nB[1] * h1 * 0.86;
+        // as the study drew it: out from the midrib and on toward the tip, ending short of the margin
         const nA = nrm(A, sd);
-        const d = 0.5 * Math.hypot(ex - A.x, ey - A.y);
-        const ang = 0.87;
+        const nB = nrm(B, sd);
         out.push({
           kind: 'vein',
           path: quad(
             A.x,
             A.y,
-            A.x + Math.cos(A.a) * d * Math.cos(ang) + nA[0] * d * Math.sin(ang),
-            A.y + Math.sin(A.a) * d * Math.cos(ang) + nA[1] * d * Math.sin(ang),
-            ex,
-            ey,
+            A.x + nA[0] * h0 * 0.5 + Math.cos(A.a) * h0 * 0.2,
+            A.y + nA[1] * h0 * 0.5 + Math.sin(A.a) * h0 * 0.2,
+            B.x + nB[0] * h1 * 0.78,
+            B.y + nB[1] * h1 * 0.78,
           ),
-          hw: (s) => vw * 0.22 * (1 - 0.8 * s),
+          hw: (s) => vw * 0.3 * (1 - 0.7 * s),
         });
       }
     }
@@ -355,7 +352,7 @@ export function leaf(x0: number, y0: number, a: number, o: LeafOptions): Part[] 
     x,
     y,
     len,
-    sh.serr ? 34 : 12,
+    sh.serr ? 34 : 48,
     (s) => a + (o.droop ?? 0.3) * gs * s ** 1.6 + cs * curl * s ** 2.4 + (o.tw ?? 0) * s,
   );
   const W = len * sh.r * (o.wf ?? 1);
