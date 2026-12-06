@@ -131,6 +131,12 @@ const ink = (): Shot[] => {
 // up. A view is listed here once it is ported.
 const ported = (): Shot[] => [
   { name: 'ink-core', url: '/port/ink/core.html', el: 'html', wait: 3000, most: 2600 },
+  ...['grass', 'seedling', 'shrub', 'branch', 'flower', 'head'].map((id) => ({
+    name: `study-${id}-day-ahead`,
+    url: '/port/phylomorph/plant.html',
+    el: `#${({ grass: 'grass-seeds', branch: 'spring', head: 'seedhead' } as Record<string, string>)[id] ?? id}`,
+    wait: 2500,
+  })),
   {
     name: 'study-hero-day-ahead',
     url: '/port/phylomorph/plant.html',

@@ -12,13 +12,14 @@ import {
   palettes,
   type Rgb,
   type Scene,
-  smooth,
   stroke,
   TAU,
 } from '../../ink/index.ts';
-import { airAt, blade, branch, flower, grass, land, plume, ridge } from '../nature.ts';
+import { record, SHOPS } from '../growth.ts';
+import { airAt, branch, flower, grass, land, plume, ridge } from '../nature.ts';
 import { at, mixC, type Part, type Pt, partNo, spine, leaf as studyLeaf, twig } from '../plants.ts';
 import { css, skyNow } from '../sky.ts';
+import { backdrop, grown, SUN } from './grown.ts';
 import { canvas, choice, demo, point, press, pulse, size, slider } from './study.ts';
 
 const el = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
@@ -28,7 +29,6 @@ const straw = hex('#bda767');
 const wood = hex('#695342');
 const groundInk = hex('#394832');
 const plantNumber = 4217;
-const between = (a: Point, b: Point, u: number): Point => [a[0] + u * (b[0] - a[0]), a[1] + u * (b[1] - a[1])];
 const clamp = (n: number): number => Math.min(1, Math.max(0, n));
 const start = performance.now();
 let time = 0.39;
@@ -46,16 +46,6 @@ function air(f: Frame, x: number, delay = 0): number {
   if (airKind === 'steady' || f.still) return wind * 0.5;
   if (airKind === 'breath') return wind * Math.sin(((f.t - delay * 1000) / 8000) * TAU);
   return airAt({ wind, out: 0.2, t: f.t }, x, f.w, delay);
-}
-
-function leaf(a: Point, b: Point, width: number): Drop[] {
-  const profile = (u: number): number => {
-    const w = Math.sin(Math.PI * u) ** (leafKind === 'lance' ? 1.45 : 0.72);
-    const teeth = leafKind === 'toothed' ? 0.83 + 0.17 * Math.cos(TAU * u * 8) : 1;
-    return Math.max(0.01, width * w * teeth * (leafKind === 'lance' ? 0.65 : 1));
-  };
-  const m = between(a, b, 0.52);
-  return stroke([a, [m[0], m[1] - width * 1.3], b], fromRadius(profile));
 }
 
 function light(s: Scene, at: () => Point, strength: (f: Frame) => number, radius: number, depth: () => number): void {
@@ -348,240 +338,41 @@ choice<'front' | 'back'>('light-side', (v) => {
   sunlight.draw();
 });
 
-interface Plant {
-  stem: Drop[];
-  leaves: Drop[];
-  head: Drop[];
-}
-const plant = (stem: Drop[] = [], leaves: Drop[] = [], head: Drop[] = []): Plant => ({ stem, leaves, head });
-
-function seedHead(root: Point, u: number, age: number, drift: number): Plant {
-  const stemSize = 0.12 + 0.82 * smooth(0, 0.55, age);
-  const stalk = blade(root, u * stemSize, u * drift * 0.18, u * 0.08, 12);
-  const stem = stroke(
-    stalk,
-    fromRadius((k) => u * (0.007 - 0.003 * k)),
-  );
-  const node = stalk[6] ?? root;
-  const tip = stalk.at(-1) ?? root;
-  const leaves = leaf(node, [node[0] - u * 0.24 * age, node[1] - u * 0.13 * age], u * 0.012 * age);
-  const open = smooth(0.42, 0.85, age);
-  if (!open) return plant(stem, leaves);
-  if (seedKind === 'plume') {
-    const p = plume(plantNumber, 'head', root, u * stemSize, () => drift);
-    return plant(
-      stem,
-      leaves,
-      p.filter((d) => d.y < tip[1] + u * 0.14).map((d) => ({ ...d, mass: d.mass * open })),
-    );
-  }
-  const n = seedKind === 'foxtail' ? 39 : 14;
-  const crown: Drop[] = [];
-  for (let i = 0; i < n; i++) {
-    const h = i / n;
-    const x = tip[0] + u * (i % 2 ? -1 : 1) * Math.sin(h * Math.PI) * (seedKind === 'foxtail' ? 0.046 : 0.072) * open;
-    const y = tip[1] - u * 0.25 * h * open;
-    crown.push(drop(x, y, (u * (seedKind === 'foxtail' ? 0.019 : 0.023) * open) ** 2, { warmth: clamp(age - 0.12) }));
-    if (seedKind === 'wheat')
-      crown.push(
-        ...stroke(
-          [
-            [x, y],
-            [x + (x - tip[0]) * 0.45, y - u * 0.08],
-          ],
-          fromRadius(() => u * 0.0025),
-        ),
-      );
-  }
-  return plant(stem, leaves, crown);
-}
-
-function seedling(root: Point, u: number, age: number): Plant {
-  const rootLength = smooth(0.07, 0.59, age);
-  const lift = smooth(0.25, 0.9, age);
-  const height = u * Math.max(0.015, lift);
-  const reach = u * 0.22 * Math.sin(lift * Math.PI);
-  const path = blade(root, height, reach, u * 0.07 * lift, 16);
-  const tip = path.at(-1) ?? root;
-  const stem = [
-    drop(root[0], root[1], (u * (0.028 + 0.026 * smooth(0, 0.2, age))) ** 2),
-    ...stroke(
-      [
-        root,
-        [root[0] + u * 0.08 * rootLength, root[1] + u * 0.14 * rootLength],
-        [root[0] - u * 0.02 * rootLength, root[1] + u * 0.58 * rootLength],
-      ],
-      fromRadius((k) => u * (0.008 - 0.006 * k)),
-    ),
-    ...stroke(
-      path,
-      fromRadius(() => u * 0.009 * lift),
-    ),
-  ];
-  const leaves: Drop[] = [];
-  for (const sign of [-1, 1]) {
-    const seedLeaf = smooth(0.44, 0.64, age);
-    const trueLeaf = smooth(0.62, 0.94, age);
-    const node = path[10] ?? root;
-    if (seedLeaf)
-      leaves.push(
-        ...leaf(node, [node[0] + sign * u * 0.23 * seedLeaf, node[1] - u * 0.12 * seedLeaf], u * seedLeaf * 0.034),
-      );
-    if (trueLeaf)
-      leaves.push(
-        ...leaf(tip, [tip[0] + sign * u * 0.3 * trueLeaf, tip[1] - u * 0.16 * trueLeaf], u * trueLeaf * 0.041),
-      );
-  }
-  return plant(stem, leaves);
-}
-
-function shrub(root: Point, u: number, age: number): Plant {
-  const stem: Drop[] = [];
-  const leaves: Drop[] = [];
-  for (let i = 0; i < 6; i++) {
-    const height = u * 0.12 * (i + 1);
-    const stage = smooth(i * 0.09, i * 0.09 + 0.3, age);
-    const node: Point = [root[0] + Math.sin(i) * u * 0.038, root[1] - height];
-    const sign = i % 2 ? 1 : -1;
-    const tip = between(node, [node[0] + sign * u * 0.38, node[1] - u * 0.25], stage);
-    if (stage > 0) {
-      leaves.push(...leaf(node, [node[0] - sign * u * stage * 0.22, node[1] - u * stage * 0.16], u * stage * 0.029));
-      stem.push(
-        ...stroke(
-          [node, tip],
-          fromRadius(() => u * stage * 0.006),
-        ),
-      );
-      const bud = smooth(0.7, 0.96, age);
-      if (bud) leaves.push(...leaf(tip, [tip[0] + sign * u * bud * 0.15, tip[1] - u * bud * 0.12], u * bud * 0.025));
-    }
-  }
-  stem.push(
-    ...stroke(
-      blade(root, u * (0.1 + 0.74 * smooth(0, 0.72, age)), 0, u * 0.04),
-      fromRadius((k) => u * (0.02 - k * 0.017)),
-    ),
-  );
-  return plant(stem, leaves);
-}
-
-function spring(f: Frame, root: Point, u: number, age: number): Plant {
-  if (branchKind === 'broadleaf') {
-    const b = branch(plantNumber, 'spring', root, 0.23, u, noWind);
-    return plant(b.wood, lay(b.leaves, smooth(0.24, 0.98, age)));
-  }
-  const stem: Drop[] = [];
-  const leaves: Drop[] = [];
-  const tip: Point = [root[0] + u, root[1] - u * 0.2];
-  stem.push(
-    ...stroke(
-      [root, tip],
-      fromRadius((k) => u * (0.029 - 0.025 * k)),
-    ),
-  );
-  for (let i = 1; i <= 10; i++) {
-    const node = between(root, tip, i / 11);
-    const sign = i % 2 ? -1 : 1;
-    const outer: Point = [node[0] + u * 0.32, node[1] + sign * u * 0.23];
-    stem.push(
-      ...stroke(
-        [node, outer],
-        fromRadius((k) => u * (0.012 - 0.008 * k)),
-      ),
-    );
-    for (let j = 1; j < 10; j++) {
-      const p = between(node, outer, j / 10);
-      const newest = j > 6 ? smooth(0.32, 0.88, age) : 1;
-      const flicker = f.still ? 0 : Math.sin(f.t / 2000 + i + j) * u * 0.005;
-      const q: Point = [p[0] + u * 0.08 * newest, p[1] + (j % 2 ? -1 : 1) * u * 0.12 * newest + flicker];
-      if (newest)
-        leaves.push(
-          ...stroke(
-            [p, q],
-            fromRadius((k) => u * newest * (0.005 - 0.003 * k)),
-            { warmth: j > 6 ? 0.25 : 0 },
-          ),
-        );
-    }
-  }
-  return plant(stem, leaves);
-}
-
+// Growing from nothing: the vegetation study's six workshops, their growth rules carried over verbatim (growth.ts).
+// The page's one Growth slider is how far through each workshop's own growing time it is.
 const garden = [
-  ['grass-seeds', 'Grass tuft to seed heads'],
-  ['seedling', 'Seedling from a seed'],
-  ['shrub', 'Branching plant'],
-  ['spring', 'A branch in spring'],
-  ['flower', 'A flower opens'],
-  ['seedhead', 'A seed head ripens'],
+  ['grass-seeds', 'Grass tuft to seed heads', 'grass'],
+  ['seedling', 'Seedling from a seed', 'seedling'],
+  ['shrub', 'Branching plant', 'shrub'],
+  ['spring', 'A branch in spring', 'branch'],
+  ['flower', 'A flower opens', 'flower'],
+  ['seedhead', 'A seed head ripens', 'head'],
 ] as const;
 const growers: Scene[] = [];
-for (const [key, label] of garden) {
+garden.forEach(([key, label, shopId], index) => {
   canvas(el('growth-grid'), key, label);
-  let frame: Frame | undefined;
-  let cached: Plant;
-  const geometry = (f: Frame): Plant => {
-    if (frame === f) return cached;
-    const age = growth;
-    const u = size(f);
-    const root = point(f, 0.5, key === 'seedling' ? 0.61 : 0.91);
-    if (key === 'grass-seeds') {
-      const plants = [-1, 0, 1].map((i) =>
-        seedHead([root[0] + i * u * 0.22, root[1]], u * (0.56 + (1 - Math.abs(i)) * 0.13), age, i * 0.7),
-      );
-      cached = plant(
-        plants.flatMap((p) => p.stem),
-        grass(plantNumber, key, root, u * (0.04 + age * 0.64), 14, noWind),
-        plants.flatMap((p) => p.head),
-      );
-    } else if (key === 'seedling') cached = seedling(root, u * 0.59, age);
-    else if (key === 'shrub') cached = shrub(root, u, age);
-    else if (key === 'spring') cached = spring(f, point(f, 0.065, 0.53), u * 1.24, age);
-    else if (key === 'flower') {
-      const p = flower(plantNumber, root, u * 0.93, noWind, age, age);
-      cached = plant(p.stem, p.leaves, p.petals);
-    } else cached = seedHead(root, u * 0.74, age, 0.24);
-    frame = f;
-    return cached;
+  const shop = SHOPS.find((x) => x.id === shopId) as (typeof SHOPS)[number];
+  const no = 4127 + index * 11;
+  const params = (): Record<string, unknown> => {
+    const p: Record<string, unknown> = { ...shop.params };
+    if (shopId === 'head') p['kind'] = seedKind;
+    if ('shape' in p) p['shape'] = leafKind;
+    if (shopId === 'branch') p['type'] = branchKind === 'conifer' ? 'conifer' : 'deciduous';
+    return p;
   };
   growers.push(
     demo(
       key,
       (s) => {
-        s.add({
-          depth: -1.5,
-          material: { colour: groundInk, lit: 0 },
-          drops: (f) =>
-            key === 'spring'
-              ? []
-              : stroke(
-                  [point(f, 0, key === 'seedling' ? 0.61 : 0.93), point(f, 1, key === 'seedling' ? 0.61 : 0.93)],
-                  fromRadius(() => size(f) * 0.005),
-                ),
-        });
-        s.add({
-          depth: 0,
-          material: { colour: key === 'spring' || key === 'seedling' ? wood : green },
-          drops: (f) => geometry(f).stem,
-        });
-        s.add({ depth: 0.1, material: { colour: young, translucency: 0.76 }, drops: (f) => geometry(f).leaves });
-        s.add({
-          depth: 0.2,
-          material: { colour: key === 'flower' ? hex('#e9a35c') : straw, translucency: 0.9 },
-          drops: (f) => geometry(f).head,
-        });
-        light(
-          s,
-          () => [0.72, 0.15],
-          () => 0.56,
-          0.58,
-          () => -0.75,
+        backdrop(s, shop.ground, Boolean((shop as { soil?: boolean }).soil));
+        grown(s, (f) =>
+          record((E: unknown) => shop.draw(E, f.w, f.h, growth * shop.dur, params(), no), f.w * SUN.u, f.w),
         );
       },
       { live: false },
     ),
   );
-}
+});
 const redrawGrowth = (): void => {
   for (const s of growers) s.draw();
 };
