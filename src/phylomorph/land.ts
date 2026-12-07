@@ -195,7 +195,6 @@ function ramp(R: number): Rgb {
 /** the colour at real distance R and bearing a: deep olive near, sage, then a low-frequency field of muted yellow-green and
  * golden ochre meadows across the middle, then blue-green, blue-grey and lavender on the mountains, less saturated outward */
 export function colourAt(R: number, a = 0): Rgb {
-  const base = ramp(R);
   const plain = ramp(Math.min(R, 900)); // plains, meadows and coast keep their own colours to the rim; the blues are the mountains'
   const x = R * Math.cos(a);
   const z = R * Math.sin(a);
@@ -203,8 +202,11 @@ export function colourAt(R: number, a = 0): Rgb {
   const f = fbm(x / 130 + 11, z / 130 + 11, 60, 2);
   const meadow = mix(MEADOW, OCHRE, smooth(0.45, 0.66, f));
   const share = smooth(20, 140, R) * (1 - smooth(2500, 7000, R)) * 0.75;
-  const range = smooth(150, 600, mountains(x, z, R));
-  const far = mix(mix(plain, meadow, share), mix(base, BLUEGREY, 0.55), range * 0.8);
+  const high = mountains(x, z, R);
+  const range = smooth(150, 600, high);
+  // the mountains' own colour: dark forest on the lower slopes, grey-brown rock above; the air makes them blue with distance
+  const slope = mix(FOREST, ROCK, smooth(450, 1300, high));
+  const far = mix(mix(plain, meadow, share), slope, range);
   // within about 20 m the ground is richer: patches of lush green, dry straw and clover, finer the nearer, and bare earth
   // in the open patch where the person stands
   const near = 1 - smooth(8, 22, R);
@@ -221,7 +223,8 @@ export function colourAt(R: number, a = 0): Rgb {
 const SAND = hex('#d6c79a');
 const TEAL = hex('#2f6f78');
 const GREYBLUE = hex('#8fa8c0');
-const BLUEGREY = hex('#7f8fb4');
+const FOREST = hex('#33432f');
+const ROCK = hex('#6a5f55');
 const BEDDARK = hex('#3f6a66');
 /** sand on the beach band, then a seabed of sand going dark with depth; the water is its own surface over it */
 function seaColour(c: Rgb, shore: { beach: number; shallow: number; wet: number }): Rgb {

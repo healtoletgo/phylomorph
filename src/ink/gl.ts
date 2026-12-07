@@ -333,6 +333,11 @@ const ADD = `vec4 added(vec3 c, float a, vec3 g){
 
 /** The air (docs/phylomorph/design.html, Air): O'Neil's single scattering (GPU Gems 2, ch. 16), marched along the view ray in the
  * scene as drawn; each sample is taken to its real place by the compression's inverse, and density and length are real metres. */
+/** The ink's lit colour (0..1) in the air's physical units: the surface's radiance is its colour times this, then it crosses the air
+ * with the same transmittance and sits under the same in-scattered light and exposure as the sky. */
+const SURF_LIGHT = 2.2;
+/** what is beyond the air (the stars) is faint: its light is added under the air's, so daylight hides it and a dark sky shows it */
+const STAR_LIGHT = 0.2;
 const AIR = `
 uniform vec3 uCam, uCr, uCu, uCo, uSun; uniform vec4 uAP; // the camera and its axes, the sun's direction; range, dust, sun strength, on
 const float KC=10., EYEH=1.87, RPL=6371000., HTOP=100000., HR=8000., HM=1200.;
@@ -342,8 +347,8 @@ float heightOf(vec3 Q){ return length(Q+vec3(0.,RPL,0.))-RPL; }
 bool beyondAir(vec3 O, vec3 w, float t){ float h=heightOf(realOf(O+w*t)); return h>HTOP || h<0.; }
 float airMass(float c){ float z=min(degrees(acos(clamp(c,-1.,1.))),95.5); return 1./(max(c,0.)+.50572*pow(96.07995-z,-1.6364)); }
 // in-scattered light S and the share T that crosses, along the ray from the camera: dist is the surface's distance, or negative for the far side
-void airAlong(vec3 w, float dist, out vec3 S, out vec3 T){
-  S=vec3(0.); T=vec3(1.); vec3 O=uCam; float tin=0., tout;
+void airAlong(vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts){
+  S=vec3(0.); T=vec3(1.); Ts=vec3(1.); vec3 O=uCam; float tin=0., tout;
   float b=dot(O,w), cc=dot(O,O)-90000.; // a ball of 300 drawn metres about the centre holds the air in view
   if(cc>0.){ float d=b*b-cc; if(d<0. || b>0.) return; tin=-b-sqrt(d); tout=-b+sqrt(d); }
   else { float lo=0., hi=log(2e5); for(int i=0;i<18;i++){ float m=.5*(lo+hi); if(beyondAir(O,w,exp(m))) hi=m; else lo=m; } tout=exp(lo); }
@@ -368,6 +373,8 @@ void airAlong(vec3 w, float dist, out vec3 S, out vec3 T){
     odR+=dR; odM+=dM; Qa=Qb; ta=tb;
   }
   S=uAP.z*(sum+sumM); T=exp(-(BR*odR+vec3(1.1*BM)*uAP.y*odM));
+  { float hh=heightOf(Qa), cz=dot(normalize(Qa+vec3(0.,RPL,0.)),uSun), m=airMass(cz); // the sun's light at the surface reddens as it climbs through the air
+    Ts=exp(-(BR*exp(-max(hh,0.)/HR)*HR*m+vec3(1.1*BM)*uAP.y*exp(-max(hh,0.)/HM)*HM*m)); }
 }
 vec3 airRay(vec3 v){ return normalize(uCr*v.x+uCu*v.y+uCo*v.z); }`;
 
@@ -674,7 +681,7 @@ void main(){
   if(uAP.w>.5 && uLens.x>0.){
     vec3 w=airRay(viewRay(p)); float dist=-1.; bool surf=false;
     if(uBeyond<.5){ vec4 da=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel)); if(da.w>.5){ surf=true; float z=da.z/da.w+uAZ; dist=(uAP.x-z*uAP.x/uLens.x)/max(-dot(w,uCo),1e-3); } }
-    if(uBeyond>.5 || surf){ vec3 S,T; airAlong(w,dist,S,T); vec3 ex=exp(-S); o.rgb=o.rgb*T*ex+(1.-ex)*o.a; }
+    if(uBeyond>.5 || surf){ vec3 S,T,Ts; airAlong(w,dist,S,T,Ts); vec3 rad=o.rgb/max(o.a,1e-3)*${SURF_LIGHT.toFixed(1)}*T*mix(vec3(1.),Ts,step(0.,dist))*(uBeyond>.5?${STAR_LIGHT.toFixed(2)}:1.); o.rgb=o.a*(1.-exp(-(rad+S))); }
   }
   if(uView>.5) o=vec4(vec3(H0/(${SSS_THICK.toFixed(2)}*size))*alpha, alpha); // debug view: the thickness the translucency term reads, 0 thin to 1 thick
 }`;
@@ -684,7 +691,7 @@ in vec2 vUv; uniform vec2 uRes; uniform vec3 uLens;
 ${AIR}
 out vec4 o;
 vec3 viewRay(vec2 p){ return normalize(vec3((p.x-uLens.y)/uLens.x, -(p.y-uLens.z)/uLens.x, -1.)); }
-void main(){ vec2 p=vec2(vUv.x, 1.-vUv.y)*uRes; vec3 w=airRay(viewRay(p)); vec3 S,T; airAlong(w,-1.,S,T); o=vec4(1.-exp(-S),1.); }`;
+void main(){ vec2 p=vec2(vUv.x, 1.-vUv.y)*uRes; vec3 w=airRay(viewRay(p)); vec3 S,T,Ts; airAlong(w,-1.,S,T,Ts); o=vec4(1.-exp(-S),1.); }`;
 const FS_LIGHT = `#version 300 es
 precision highp float;
 in vec2 vP; flat in vec4 vDrop; flat in vec4 vCol; flat in float vWarm;

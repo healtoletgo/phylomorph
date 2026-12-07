@@ -28,7 +28,7 @@ import { approach, effectOf, type Interaction, REST, type States } from './state
 
 type OrFrame<T> = T | ((f: Frame) => T);
 /** the sun's strength in the air: a constant, tuned so noon reads the blue of the old sky (the exposure is 1 - exp(-x)) */
-const AIR_STRENGTH = 35;
+const AIR_STRENGTH = 32;
 export interface ThingSpec {
   /** the thing it sits on; the scene when left out */
   whole?: Thing;
