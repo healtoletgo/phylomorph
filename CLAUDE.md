@@ -2,6 +2,9 @@
 
 One language of ink and light (plants, landscape, human form), drawn in the browser. Node >= 22.18, TypeScript run directly.
 
+Purpose: a representation of consciousness, in which worlds, bodies and thoughts arise, transform and dissolve. Judge every
+design against meta/intention.md: the intentions, what is established, what is open, and where the code constrains it.
+
 ## Commands (idle machine)
 | Command | What | Time |
 |---|---|---|
