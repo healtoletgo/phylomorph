@@ -1070,6 +1070,8 @@ interface Gl {
     w: number;
     h: number;
   } | null;
+  /** the ground's own draw, multisampled so its edge is cut finer than a texel, then resolved into the field */
+  msaa: { fbo: WebGLFramebuffer; rbs: WebGLRenderbuffer[]; depth: WebGLRenderbuffer; w: number; h: number } | null;
   /** the ink buffer's size in texels (as large as the largest scene's) */
   fw: number;
   fh: number;
@@ -1534,6 +1536,7 @@ function setUp(gl: WebGL2RenderingContext): Gl {
     contour,
     surface,
     contourBuffer: null,
+    msaa: null,
     fw: 0,
     fh: 0,
     most,
@@ -1950,7 +1953,7 @@ function drawGl(
       if (fluid) {
         drawMeshField(G, f.mesh, w, h, fw, fh);
         gl.scissor(...scissor);
-      } else drawMesh(G, f.mesh, w, h);
+      } else drawMeshResolved(G, f.mesh, w, h, scissor);
     }
     gl.blendFunc(gl.ONE, gl.ONE);
     // the mesh path: each close run of drops as its strip's pieces; the rest as drops
@@ -2602,6 +2605,65 @@ function meshAttribs(gl: WebGL2RenderingContext): void {
   at(7, 2, 68);
 }
 const zRanges = new WeakMap<Float32Array, [number, number]>();
+
+/** A mesh drawn with 4 samples a texel and resolved into the field: its edge, a coverage of 0 to 1 at the texels it cuts, is then smooth under the field's linear read, not stairs of whole texels. */
+function drawMeshResolved(
+  G: Gl,
+  m: FieldMesh,
+  w: number,
+  h: number,
+  scissor: readonly [number, number, number, number],
+): void {
+  const { gl } = G;
+  let ms = G.msaa;
+  if (!ms || ms.w !== G.fw || ms.h !== G.fh) {
+    if (ms) {
+      gl.deleteFramebuffer(ms.fbo);
+      for (const r of [...ms.rbs, ms.depth]) gl.deleteRenderbuffer(r);
+    }
+    const fbo = gl.createFramebuffer();
+    const rbs = [0, 1, 2, 3].map(() => gl.createRenderbuffer());
+    const depth = gl.createRenderbuffer();
+    ms = { fbo, rbs, depth, w: G.fw, h: G.fh };
+    G.msaa = ms;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    rbs.forEach((r, i) => {
+      gl.bindRenderbuffer(gl.RENDERBUFFER, r);
+      gl.renderbufferStorageMultisample(gl.RENDERBUFFER, 4, gl.RGBA16F, G.fw, G.fh);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.RENDERBUFFER, r);
+    });
+    gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
+    gl.renderbufferStorageMultisample(gl.RENDERBUFFER, 4, gl.DEPTH_COMPONENT16, G.fw, G.fh);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2, gl.COLOR_ATTACHMENT3]);
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, ms.fbo);
+  gl.scissor(...scissor);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  drawMesh(G, m, w, h);
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, ms.fbo);
+  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, G.fbo);
+  const [sx, sy, sw, sh] = scissor;
+  for (let i = 0; i < 4; i++) {
+    gl.readBuffer(gl.COLOR_ATTACHMENT0 + i);
+    gl.drawBuffers([0, 1, 2, 3].map((j) => (j === i ? gl.COLOR_ATTACHMENT0 + i : gl.NONE)));
+    gl.blitFramebuffer(
+      sx,
+      sy,
+      sx + sw,
+      sy + sh,
+      sx,
+      sy,
+      sx + sw,
+      sy + sh,
+      gl.COLOR_BUFFER_BIT | (i === 0 ? gl.DEPTH_BUFFER_BIT : 0),
+      gl.NEAREST,
+    );
+  }
+  gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2, gl.COLOR_ATTACHMENT3]);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, G.fbo);
+}
 
 function drawMesh(G: Gl, m: FieldMesh, w: number, h: number): void {
   const { gl } = G;

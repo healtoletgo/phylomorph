@@ -3509,6 +3509,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       contour,
       surface,
       contourBuffer: null,
+      msaa: null,
       fw: 0,
       fh: 0,
       most,
@@ -3829,7 +3830,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
         if (fluid) {
           drawMeshField(G, f.mesh, w, h, fw, fh);
           gl.scissor(...scissor);
-        } else drawMesh(G, f.mesh, w, h);
+        } else drawMeshResolved(G, f.mesh, w, h, scissor);
       }
       gl.blendFunc(gl.ONE, gl.ONE);
       let K = keptDrops.get(f.key);
@@ -4415,6 +4416,57 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     at(7, 2, 68);
   }
   var zRanges = /* @__PURE__ */ new WeakMap();
+  function drawMeshResolved(G, m, w, h, scissor) {
+    const { gl } = G;
+    let ms = G.msaa;
+    if (!ms || ms.w !== G.fw || ms.h !== G.fh) {
+      if (ms) {
+        gl.deleteFramebuffer(ms.fbo);
+        for (const r of [...ms.rbs, ms.depth]) gl.deleteRenderbuffer(r);
+      }
+      const fbo = gl.createFramebuffer();
+      const rbs = [0, 1, 2, 3].map(() => gl.createRenderbuffer());
+      const depth = gl.createRenderbuffer();
+      ms = { fbo, rbs, depth, w: G.fw, h: G.fh };
+      G.msaa = ms;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      rbs.forEach((r, i) => {
+        gl.bindRenderbuffer(gl.RENDERBUFFER, r);
+        gl.renderbufferStorageMultisample(gl.RENDERBUFFER, 4, gl.RGBA16F, G.fw, G.fh);
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.RENDERBUFFER, r);
+      });
+      gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
+      gl.renderbufferStorageMultisample(gl.RENDERBUFFER, 4, gl.DEPTH_COMPONENT16, G.fw, G.fh);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+      gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2, gl.COLOR_ATTACHMENT3]);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, ms.fbo);
+    gl.scissor(...scissor);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    drawMesh(G, m, w, h);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, ms.fbo);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, G.fbo);
+    const [sx, sy, sw, sh] = scissor;
+    for (let i = 0; i < 4; i++) {
+      gl.readBuffer(gl.COLOR_ATTACHMENT0 + i);
+      gl.drawBuffers([0, 1, 2, 3].map((j) => j === i ? gl.COLOR_ATTACHMENT0 + i : gl.NONE));
+      gl.blitFramebuffer(
+        sx,
+        sy,
+        sx + sw,
+        sy + sh,
+        sx,
+        sy,
+        sx + sw,
+        sy + sh,
+        gl.COLOR_BUFFER_BIT | (i === 0 ? gl.DEPTH_BUFFER_BIT : 0),
+        gl.NEAREST
+      );
+    }
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2, gl.COLOR_ATTACHMENT3]);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, G.fbo);
+  }
   function drawMesh(G, m, w, h) {
     const { gl } = G;
     let z0 = Number.POSITIVE_INFINITY;
