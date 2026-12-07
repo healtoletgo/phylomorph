@@ -60,22 +60,41 @@ function fbm(px: number, py: number, part: number, octaves = 4): number {
   return sum / norm;
 }
 
-/** The land's real height (metres above where the person stands) at real distance R and bearing a: a meadow with gentle
- * undulation of a few metres; rolling hills 15 to 60 m high from about 100 m to 3 km; broader hills 100 to 300 m from 3 to 8 km;
- * mountain ranges 400 to 1500 m from 8 to 20 km, as soft separate peaks with saddles; a different skyline each way. */
+/** value noise of a base wavelength (metres) in real (x, z), whose octaves each fade out where the person would see their
+ * features smaller than a few pixels: an octave of wavelength w shows fully when w > R / 8 and not at all when w < R / 24. */
+function seenNoise(x: number, z: number, part: number, wave: number, R: number, octaves = 4): number {
+  let sum = 0;
+  let amp = 0.5;
+  let norm = 0;
+  let w = wave;
+  for (let o = 0; o < octaves; o++) {
+    const seen = smooth(R / 24, R / 8, w);
+    sum += amp * (seen * noise(x / w + o * 7.3, z / w + o * 3.1, part + o) + (1 - seen) * 0.5);
+    norm += amp;
+    w /= 2.03;
+    amp *= 0.5;
+  }
+  // an octave that has faded leaves its middle value behind, so nothing jumps
+  return sum / norm;
+}
+
+/** The land's real height (metres above where the person stands) at real position (R, a), computed from the Cartesian point so
+ * features are round swells in any direction: a meadow with a few metres of undulation; rolling hills 15 to 60 m high from
+ * about 100 m to 3 km; broader hills 100 to 300 m from 3 to 8 km; a few soft ranges and lone rounded peaks, 300 to 1200 m, on
+ * about half the rim from 8 to 20 km, with low hills between. Finer octaves vanish with distance: the far land is smooth. */
 export function heightAt(R: number, a: number): number {
   const x = R * Math.cos(a);
   const z = R * Math.sin(a);
   const meadow =
-    (fbm(x / 25, z / 25, 10, 3) - 0.5) * 3 * smooth(1, 10, R) +
-    (fbm(x / 120, z / 120, 11, 2) - 0.5) * 14 * smooth(15, 100, R);
-  const rolling = (fbm(x / 380, z / 380, 30, 4) - 0.3) * 190 * smooth(80, 400, R) * (1 - smooth(2500, 4500, R));
-  const broad = (fbm(x / 2200, z / 2200, 31, 4) - 0.25) * 720 * smooth(2000, 4000, R) * (1 - smooth(9000, 13000, R));
-  const ridge = smooth(0.35, 0.65, fbm(x / 5500 + 3, z / 5500 + 3, 50, 3));
-  const peak = 1 - Math.abs(2 * fbm(x / 1800, z / 1800, 51, 4) - 1);
-  const tall = 1100 + 1400 * noise(x / 7000 + 2, z / 7000 + 2, 52);
-  const range = smooth(7000, 10500, R) * (1 - 0.15 * smooth(16000, 20000, R));
-  return meadow + rolling + broad + tall * ridge * (0.25 + 0.75 * peak * peak) * range;
+    (seenNoise(x, z, 10, 40, R, 3) - 0.5) * 4 * smooth(1, 10, R) +
+    (seenNoise(x, z, 11, 150, R, 2) - 0.5) * 16 * smooth(15, 100, R);
+  const rolling = (seenNoise(x, z, 30, 700, R, 3) - 0.3) * 200 * smooth(80, 400, R) * (1 - smooth(2500, 4500, R));
+  const broad = (seenNoise(x, z, 31, 3500, R, 3) - 0.25) * 400 * smooth(2000, 4000, R) * (1 - smooth(9000, 13000, R));
+  const range = smooth(0.45, 0.62, seenNoise(x, z, 50, 9000, R, 2));
+  const peaks = smooth(0.3, 0.65, seenNoise(x, z, 51, 3500, R, 3));
+  const tall = 500 + 800 * noise(x / 9000 + 2, z / 9000 + 2, 52);
+  const zone = smooth(7000, 10500, R) * (1 - 0.1 * smooth(16000, 20000, R));
+  return meadow + rolling + broad + tall * range * peaks * zone;
 }
 
 const STOPS: [number, Rgb][] = [
@@ -85,9 +104,9 @@ const STOPS: [number, Rgb][] = [
   [900, hex('#9aa45f')],
   [3000, hex('#86a07e')],
   [5500, hex('#8eaaa6')],
-  [8000, hex('#98a8c4')],
-  [14000, hex('#a9aed0')],
-  [20400, hex('#bdb6dc')],
+  [8000, hex('#a4b2cc')],
+  [14000, hex('#b6b8d8')],
+  [20400, hex('#c8c0e2')],
 ];
 const OCHRE = hex('#b6a052');
 const MEADOW = hex('#98a652');
@@ -108,9 +127,9 @@ export function colourAt(R: number, a = 0): Rgb {
   }
   const x = R * Math.cos(a);
   const z = R * Math.sin(a);
-  const f = fbm(x / 300 + 11, z / 300 + 11, 60, 2);
+  const f = fbm(x / 500 + 11, z / 500 + 11, 60, 2);
   const meadow = mix(MEADOW, OCHRE, smooth(0.45, 0.66, f));
-  const share = smooth(20, 140, R) * (1 - smooth(1200, 5000, R)) * 0.6;
+  const share = smooth(20, 140, R) * (1 - smooth(2500, 7000, R)) * 0.75;
   return mix(base, meadow, share);
 }
 

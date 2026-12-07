@@ -2,7 +2,8 @@
 main {
   width: min(100% - 24px, 1500px);
 }
-#land-view {
+#land-view,
+#eye-view {
   aspect-ratio: 16 / 9;
 }
 </style>
@@ -19,6 +20,13 @@ main {
     id="land-view"
     role="img"
     aria-label="A disk of land with hills and mountains at its rim, under a sky with the sun and moon"
+  ></canvas>
+</figure>
+<figure class="hero">
+  <canvas
+    id="eye-view"
+    role="img"
+    aria-label="The same land from the person's eye: a countryside to a far horizon, turning the other way"
   ></canvas>
 </figure>
 <div class="controls">
