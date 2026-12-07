@@ -62,6 +62,8 @@ export interface Mesh {
   occlusion?: Float32Array;
   /** per vertex, how thick it is (0 thin, 1 thick): see thicknessOf */
   thickness?: Float32Array;
+  /** per vertex, its own colour (r, g, b, 0..1), in place of the material's */
+  colour?: Float32Array;
 }
 
 export interface Inputs {
@@ -293,6 +295,7 @@ export function scene(
           tri: m.tri,
           ...(m.occlusion && { occlusion: m.occlusion }),
           ...(m.thickness && { thickness: m.thickness }),
+          ...(m.colour && { colour: m.colour }),
           ...(m.release === undefined ? {} : { release: m.release }),
           ...(m.occludedBy && { occludedBy: { pos: onPage(m.occludedBy.pos), tri: m.occludedBy.tri } }),
         };

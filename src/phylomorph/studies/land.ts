@@ -1,13 +1,13 @@
 import { drop, type Frame, hex, type Mesh, type Scene } from '../../ink/index.ts';
 import { sunWay } from '../home-kit.ts';
-import { type Ground, ground as makeGround } from '../land.ts';
+import { type Ground, ground as makeGround, person as makePerson } from '../land.ts';
 import { ambientAt, css, skyAtHeight } from '../sky.ts';
 import { demo, size } from './study.ts';
 
 const el = (id: string): HTMLInputElement => document.getElementById(id) as HTMLInputElement;
 const TAU = Math.PI * 2;
 const ELEVATION = (35 * Math.PI) / 180;
-const SKY = 92;
+const SKY = 52;
 const BREATH_MS = 10000;
 const BREATHS = 14;
 const state: { turn: number; turning: boolean; phase: number; moves: boolean } = {
@@ -19,6 +19,7 @@ const state: { turn: number; turning: boolean; phase: number; moves: boolean } =
 
 const t0 = performance.now();
 const ground = makeGround();
+const standing = makePerson();
 type V = [number, number, number];
 const dot = (a: V, b: V): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a: V, b: V): V => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -32,8 +33,9 @@ function camera(turn: number, w: number, h: number) {
   const out: V = [Math.sin(turn) * Math.cos(ELEVATION), Math.sin(ELEVATION), Math.cos(turn) * Math.cos(ELEVATION)];
   const right = unit(cross([0, 1, 0], out));
   const up = cross(out, right);
-  const k = Math.min(w / 225, h / 196);
-  return { out, right, up, k, cx: w / 2, cy: h * 0.52, D: 2400 };
+  // the disk, 152 m across, fills three quarters of the width
+  const k = Math.min((0.75 * w) / 152.4, (0.8 * h) / 100);
+  return { out, right, up, k, cx: w / 2, cy: h * 0.53, D: 2400 };
 }
 type Camera = ReturnType<typeof camera>;
 const project = (c: Camera, p: V): V => {
@@ -55,7 +57,9 @@ function seen(c: Camera, pos: Float32Array, nrm: Float32Array): { pos: Float32Ar
   return { pos: p, nrm: n };
 }
 
-let kept: { key: string; whole: { pos: Float32Array; nrm: Float32Array }; rim: Mesh; c: Camera } | undefined;
+let kept:
+  | { key: string; whole: { pos: Float32Array; nrm: Float32Array }; rim: Mesh; mark: Mesh; c: Camera }
+  | undefined;
 function view(f: Frame, g: Ground): NonNullable<typeof kept> {
   const turn = state.turning ? state.turn + (TAU * f.t) / (BREATHS * BREATH_MS) : state.turn;
   const key = `${f.w}x${f.h}@${turn.toFixed(4)}`;
@@ -63,7 +67,8 @@ function view(f: Frame, g: Ground): NonNullable<typeof kept> {
   const c = camera(turn, f.w, f.h);
   const whole = seen(c, g.pos, g.nrm);
   const wall = seen(c, g.rim.pos, g.rim.nrm);
-  kept = { key, whole, rim: { ...wall, tri: g.rim.tri }, c };
+  const mark = seen(c, standing.pos, standing.nrm);
+  kept = { key, whole, rim: { ...wall, tri: g.rim.tri }, mark: { ...mark, tri: standing.tri }, c };
   return kept;
 }
 
@@ -86,9 +91,9 @@ function lit(s: Scene, f: Frame, g: Ground): void {
     lastDir = toCamera;
     s.set({
       night: h < 0.04,
-      ambient: ambientAt(h),
+      ambient: 0.5 * ambientAt(h),
       key: day
-        ? { direction: toCamera, strength: 0.55 + 0.45 * Math.min(1, h * 2) }
+        ? { direction: toCamera, strength: 0.8 + 0.6 * Math.min(1, h * 2) }
         : { direction: toCamera, strength: 0.35, colour: [0.62, 0.72, 1] },
     });
   }
@@ -100,30 +105,16 @@ let lastDir: V | undefined;
 
 function build(s: Scene): void {
   const g = ground;
-  const slices = g.bands.map((b) => {
-    const a = b.from * g.across;
-    const z = (b.to + 1) * g.across;
-    const tri = g.tri.slice(b.from * g.across * 6, b.to * g.across * 6).map((v) => v - a);
-    return { a, z, tri, occlusion: g.occlusion.slice(a, z) };
-  });
-  g.bands.forEach((b, i) => {
-    const part = slices[i];
-    if (!part) return;
-    s.add({
-      depth: 0,
-      material: { colour: b.colour },
-      mesh: (f) => {
-        const v = view(f, g);
-        return {
-          pos: v.whole.pos.slice(part.a * 3, part.z * 3),
-          nrm: v.whole.nrm.slice(part.a * 3, part.z * 3),
-          tri: part.tri,
-          occlusion: part.occlusion,
-        };
-      },
-    });
+  s.add({
+    depth: 0,
+    material: { colour: hex('#8a9a63') },
+    mesh: (f) => {
+      const v = view(f, g);
+      return { pos: v.whole.pos, nrm: v.whole.nrm, tri: g.tri, occlusion: g.occlusion, colour: g.colour };
+    },
   });
   s.add({ depth: 0, material: { colour: hex('#2a2520') }, mesh: (f) => view(f, g).rim });
+  s.add({ depth: 0, material: { colour: hex('#e6dfcc') }, mesh: (f) => view(f, g).mark });
   const disc = (colour: string, way: (f: Frame) => V, mass: number, first = false): void => {
     s.add({
       depth: -3,
@@ -180,16 +171,4 @@ for (const part of location.hash.slice(1).split('&')) {
 if (location.hash.includes('shot')) {
   const c = document.getElementById('land-view') as HTMLCanvasElement;
   c.style.cssText += ';position:fixed;left:0;top:0;width:1280px;height:720px;z-index:9;border-radius:0';
-}
-if (location.hash.includes('bench')) {
-  let n = 0;
-  let t = performance.now();
-  const tick = (): void => {
-    if (++n === 120)
-      (document.getElementById('land-status') as HTMLElement).textContent =
-        `land frame ${((performance.now() - t) / n).toFixed(1)} ms, ground built by ${(t - t0).toFixed(0)} ms`;
-    if (n < 121) requestAnimationFrame(tick);
-  };
-  t = performance.now();
-  requestAnimationFrame(tick);
 }

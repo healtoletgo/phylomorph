@@ -1,15 +1,15 @@
 // Land: the ground form. A height field over real distance, sampled on a radial grid whose spacing grows with the distance,
 // moved point by point through the scene's compression (ink/space.ts) into one mesh, finest at the centre; coloured by real
 // distance; with a thin dark band round the rim. One number makes the whole of it.
-import { compress, hex, occlusionOf, type Rgb } from '../ink/index.ts';
+import { COMPRESSION_RADIUS, compress, compressionAt, hex, type Rgb } from '../ink/index.ts';
 
 /** the land's one number: every part draws from a sub-stream of it */
 export const LAND = 7;
 const FAR = 40000;
-const GROWTH = 1.06;
-const AROUND = 168;
+const GROWTH = 1.05;
+const AROUND = 400;
 /** the rim's thickness, in drawn metres */
-const RIM = 1.1;
+const RIM = 0.5;
 
 const lattice = (ix: number, iy: number, part: number): number => {
   let h = Math.imul(ix, 0x1b873593) ^ Math.imul(iy, 0x85ebca6b) ^ Math.imul(part * 977 + LAND * 131 + 1, 0xc2b2ae35);
@@ -51,69 +51,93 @@ function fbm(px: number, py: number, part: number, octaves = 4): number {
   return sum / norm;
 }
 
-/** The land's real height (metres above where the person stands) at real distance R and bearing a: gentle undulation near,
- * rolling hills from about 100 m, mountains about a kilometre high from about 5 to 15 km, a different silhouette each way. */
+/** The land's real height (metres above where the person stands) at real distance R and bearing a: an undulation of about half
+ * a metre near; rolling hills 20 to 80 m high from about 150 m to 3 km, with a few clumped rises; mountains 300 to 650 m high
+ * as separate peaks and ranges (with gaps and saddles) from 5 to 15 km, a different skyline each way. */
 export function heightAt(R: number, a: number): number {
   const x = R * Math.cos(a);
   const z = R * Math.sin(a);
-  const near = (fbm(x / 14, z / 14, 10) - 0.5) * 2.4 + (fbm(x / 60, z / 60, 20) - 0.5) * 5;
-  const hills = (fbm(x / 520, z / 520, 30) - 0.35) * 150 * smooth(60, 500, R);
-  const way = noise(Math.cos(a) * 2.1 + 9, Math.sin(a) * 2.1 + 9, 40);
-  const strength = 0.3 + 0.7 * way ** 1.2;
-  const ridge = 1 - Math.abs(2 * fbm(x / 2600, z / 2600, 50, 5) - 1);
+  const near =
+    (fbm(x / 18, z / 18, 10) - 0.5) * 1.1 * smooth(1, 8, R) +
+    (fbm(x / 90, z / 90, 11, 2) - 0.5) * 20 * smooth(25, 120, R);
+  const swell = (fbm(x / 700, z / 700, 30, 3) - 0.4) * 170 + (fbm(x / 300, z / 300, 31, 2) - 0.5) * 50;
+  const rise = smooth(0.6, 0.85, noise(x / 700 + 4, z / 700 + 4, 33));
+  const far = 1 - 0.6 * smooth(3000, 9000, R);
+  const hills = (swell + 80 * rise * rise) * smooth(60, 500, R) * far;
+  const peaks = smooth(0.4, 0.7, fbm(x / 4200, z / 4200, 50, 3)) ** 1.25;
+  const tall = 420 + 300 * noise(x / 8000 + 2, z / 8000 + 2, 51);
+  const grain = 0.75 + 0.5 * fbm(x / 1300, z / 1300, 52, 2);
   const band = smooth(3500, 6500, R) * (1 - smooth(14000, 19500, R));
-  const mountains = 1250 * band * strength * ridge ** 1.6;
-  return near * smooth(1, 6, R) + hills + mountains;
+  return near + hills + tall * peaks * grain * band;
 }
 
 const STOPS: [number, Rgb][] = [
-  [0, hex('#4f6228')],
-  [25, hex('#667b3a')],
-  [150, hex('#86996a')],
-  [800, hex('#a3a864')],
-  [3000, hex('#8f9a82')],
-  [7000, hex('#7a889f')],
-  [16000, hex('#9387b3')],
+  [0, hex('#62742f')],
+  [30, hex('#74883f')],
+  [160, hex('#8fa068')],
+  [900, hex('#9aa45f')],
+  [3000, hex('#80957a')],
+  [6000, hex('#84a49a')],
+  [10000, hex('#93a0bd')],
+  [18000, hex('#b0a6cf')],
   [40000, hex('#a79dc4')],
 ];
-/** the colour at real distance R: deep olive near, sage, muted yellow-green, then blue-grey and lavender on the mountains */
-export function colourAt(R: number): Rgb {
+const OCHRE = hex('#b6a052');
+const MEADOW = hex('#98a652');
+const mix = (a: Rgb, b: Rgb, k: number): Rgb => a.map((v, i) => v + ((b[i] ?? v) - v) * k) as unknown as Rgb;
+/** the colour at real distance R and bearing a: deep olive near, sage, then a low-frequency field of muted yellow-green and
+ * golden ochre meadows across the middle, then blue-green, blue-grey and lavender on the mountains, less saturated outward */
+export function colourAt(R: number, a = 0): Rgb {
   const u = Math.log1p(R);
+  let base = STOPS[0]?.[1] as Rgb;
   for (let i = 1; i < STOPS.length; i++) {
     const [r1, c1] = STOPS[i] as [number, Rgb];
     if (R <= r1 || i === STOPS.length - 1) {
       const [r0, c0] = STOPS[i - 1] as [number, Rgb];
       const k = Math.min(1, Math.max(0, (u - Math.log1p(r0)) / (Math.log1p(r1) - Math.log1p(r0))));
-      return c0.map((v, j) => Math.round(v + ((c1[j] ?? v) - v) * k)) as unknown as Rgb;
+      base = mix(c0, c1, k * k * (3 - 2 * k));
+      break;
     }
   }
-  return STOPS[0]?.[1] as Rgb;
+  const x = R * Math.cos(a);
+  const z = R * Math.sin(a);
+  const f = fbm(x / 300 + 11, z / 300 + 11, 60, 2);
+  const meadow = mix(MEADOW, OCHRE, smooth(0.45, 0.66, f));
+  const share = smooth(20, 140, R) * (1 - smooth(1200, 5000, R)) * 0.6;
+  return mix(base, meadow, share);
 }
 
-/** a surface in world metres (x east, y up, z north), as a Mesh is but in the world's axes, with the real distance of each ring */
+/** a surface in world metres (x east, y up, z north), as a Mesh is but in the world's axes: one continuous ground */
 export interface Ground {
   pos: Float32Array;
   nrm: Float32Array;
   tri: Uint32Array;
   occlusion: Float32Array;
-  /** a band of rings: the first vertex row, the last, and its colour */
-  bands: { from: number; to: number; colour: Rgb }[];
+  /** per vertex colour, channels 0..1, by the vertex's real distance and bearing */
+  colour: Float32Array;
   across: number;
   /** the rim's band, drawn dark */
   rim: { pos: Float32Array; nrm: Float32Array; tri: Uint32Array };
 }
 
+/** the real distance at which the map puts a drawn distance r */
+const realOf = (r: number): number =>
+  r >= COMPRESSION_RADIUS ? FAR : Math.min(FAR, (r * COMPRESSION_RADIUS) / (COMPRESSION_RADIUS - r));
+
 export function ground(): Ground {
   const radii = [0];
-  for (let R = 0.35; R < FAR; R *= GROWTH) radii.push(R);
+  for (let R = 0.6; R < FAR; R *= GROWTH) radii.push(R);
   radii.push(FAR);
   const rows = radii.length;
   const pos = new Float32Array(rows * AROUND * 3);
+  const colour = new Float32Array(rows * AROUND * 3);
   radii.forEach((R, i) => {
     for (let j = 0; j < AROUND; j++) {
       const a = (j / AROUND) * Math.PI * 2;
       const [x, y, z] = compress(R * Math.cos(a), heightAt(R, a), R * Math.sin(a));
       pos.set([x, y, z], (i * AROUND + j) * 3);
+      const c = colourAt(R, a);
+      colour.set([c[0] / 255, c[1] / 255, c[2] / 255], (i * AROUND + j) * 3);
     }
   });
   const tri = new Uint32Array((rows - 1) * AROUND * 6);
@@ -128,15 +152,8 @@ export function ground(): Ground {
       tri.set([a, c, b, b, c, d], n);
       n += 6;
     }
-  const nrm = normals(pos, tri);
-  const occlusion = occlusionOf(pos, nrm, tri, { radius: 0.03, depth: 0.2 });
-  const bands: Ground['bands'] = [];
-  const per = 4;
-  for (let i = 0; i < rows - 1; i += per) {
-    const to = Math.min(rows - 1, i + per + 1);
-    const mid = ((radii[i] ?? 0) + (radii[Math.min(rows - 1, i + per)] ?? 0)) / 2;
-    bands.push({ from: i, to, colour: colourAt(mid) });
-  }
+  const nrm = normals(pos, tri, AROUND);
+  const occlusion = valleys(pos);
   // the rim: a thin wall straight down from the last ring
   const wall = new Float32Array(AROUND * 2 * 3);
   const wallN = new Float32Array(AROUND * 2 * 3);
@@ -155,11 +172,11 @@ export function ground(): Ground {
     const j1 = (j + 1) % AROUND;
     wallTri.set([j, AROUND + j, j1, j1, AROUND + j, AROUND + j1], j * 6);
   }
-  return { pos, nrm, tri, occlusion, bands, across: AROUND, rim: { pos: wall, nrm: wallN, tri: wallTri } };
+  return { pos, nrm, tri, occlusion, colour, across: AROUND, rim: { pos: wall, nrm: wallN, tri: wallTri } };
 }
 
 /** area-weighted vertex normals of the compressed surface, pointing up */
-function normals(pos: Float32Array, tri: Uint32Array): Float32Array {
+function normals(pos: Float32Array, tri: Uint32Array, across: number): Float32Array {
   const out = new Float32Array(pos.length);
   for (let t = 0; t < tri.length; t += 3) {
     const [a, b, c] = [(tri[t] ?? 0) * 3, (tri[t + 1] ?? 0) * 3, (tri[t + 2] ?? 0) * 3];
@@ -179,6 +196,12 @@ function normals(pos: Float32Array, tri: Uint32Array): Float32Array {
       out[k + 2] = (out[k + 2] ?? 0) + nz;
     }
   }
+  // the first ring is one point: its vertices share one normal
+  for (let k = 0; k < 3; k++) {
+    let sum = 0;
+    for (let j = 0; j < across; j++) sum += out[j * 3 + k] ?? 0;
+    for (let j = 0; j < across; j++) out[j * 3 + k] = sum;
+  }
   for (let v = 0; v < out.length; v += 3) {
     const l = Math.hypot(out[v] ?? 0, out[v + 1] ?? 0, out[v + 2] ?? 0) || 1;
     const sign = (out[v + 1] ?? 0) < 0 ? -1 : 1;
@@ -187,4 +210,61 @@ function normals(pos: Float32Array, tri: Uint32Array): Float32Array {
     out[v + 2] = ((out[v + 2] ?? 0) / l) * sign;
   }
   return out;
+}
+
+/** how shut in each vertex is (0 open, up to 0.25 in a valley): how far its neighbours, a few drawn metres round it, stand above it */
+function valleys(pos: Float32Array): Float32Array {
+  const out = new Float32Array(pos.length / 3);
+  const reach = 3;
+  for (let v = 0; v < out.length; v++) {
+    const x = pos[v * 3] ?? 0;
+    const y = pos[v * 3 + 1] ?? 0;
+    const z = pos[v * 3 + 2] ?? 0;
+    let up = 0;
+    for (let k = 0; k < 6; k++) {
+      const q = (k / 6) * Math.PI * 2;
+      const nx = x + reach * Math.cos(q);
+      const nz = z + reach * Math.sin(q);
+      const r = Math.hypot(nx, nz);
+      const R = realOf(r);
+      const a = Math.atan2(nz, nx);
+      up += heightAt(R, a) * compressionAt(R) - y;
+    }
+    out[v] = 0.25 * smooth(0, 1.2, up / 6);
+  }
+  return out;
+}
+
+/** the person's mark at the exact centre: an upright capsule, 1.98 m tall (the eye's height above the feet is the scene's own), plain matter */
+export function person(height = 1.98, radius = 0.25): { pos: Float32Array; nrm: Float32Array; tri: Uint32Array } {
+  const SIDES = 12;
+  const ARC = 5;
+  const rings: [number, number, number, number][] = []; // y, ring radius, normal's horizontal and vertical parts
+  for (let i = 0; i <= ARC; i++) {
+    const q = (i / ARC) * (Math.PI / 2);
+    rings.push([radius * (1 - Math.cos(q)), radius * Math.sin(q), Math.sin(q), -Math.cos(q)]);
+  }
+  for (let i = 0; i <= ARC; i++) {
+    const q = (i / ARC) * (Math.PI / 2);
+    rings.push([height - radius + radius * Math.sin(q), radius * Math.cos(q), Math.cos(q), Math.sin(q)]);
+  }
+  const pos = new Float32Array(rings.length * SIDES * 3);
+  const nrm = new Float32Array(pos.length);
+  rings.forEach(([y, r, nh, nv], i) => {
+    for (let j = 0; j < SIDES; j++) {
+      const t = (j / SIDES) * Math.PI * 2;
+      pos.set([r * Math.cos(t), y, r * Math.sin(t)], (i * SIDES + j) * 3);
+      nrm.set([nh * Math.cos(t), nv, nh * Math.sin(t)], (i * SIDES + j) * 3);
+    }
+  });
+  const tri = new Uint32Array((rings.length - 1) * SIDES * 6);
+  let n = 0;
+  for (let i = 0; i < rings.length - 1; i++)
+    for (let j = 0; j < SIDES; j++) {
+      const j1 = (j + 1) % SIDES;
+      const [a, b, c, d] = [i * SIDES + j, i * SIDES + j1, (i + 1) * SIDES + j, (i + 1) * SIDES + j1];
+      tri.set([a, b, c, b, d, c], n);
+      n += 6;
+    }
+  return { pos, nrm, tri };
 }

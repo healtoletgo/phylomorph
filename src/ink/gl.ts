@@ -87,6 +87,8 @@ export interface FieldMesh {
   occlusion?: Float32Array;
   /** per vertex, how thick it is (0 thin, 1 thick), worked out once from the mesh's shape */
   thickness?: Float32Array;
+  /** per vertex, its own colour (r, g, b, 0..1), in place of rgb */
+  colour?: Float32Array;
 }
 export type Item = { field: Field } | { light: Light };
 
@@ -205,17 +207,17 @@ void main(){
 // edge's range) with its colour and its own normal; blending off, so a surface seen through another is not summed
 const MESH_F = 2;
 const VS_MESH = `#version 300 es
-layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in float aOcclusion; layout(location=3) in float aThick;
+layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in float aOcclusion; layout(location=3) in float aThick; layout(location=4) in vec3 aCol;
 uniform vec2 uRes; uniform vec2 uZ;
-out vec3 vN; out float vZ, vO, vT;
-void main(){ vN=aNrm; vO=aOcclusion; vT=aThick; vZ=aPos.z-uZ.x;
+out vec3 vN, vC; out float vZ, vO, vT;
+void main(){ vN=aNrm; vC=aCol; vO=aOcclusion; vT=aThick; vZ=aPos.z-uZ.x;
   gl_Position=vec4(aPos.x/uRes.x*2.-1., 1.-aPos.y/uRes.y*2., 1.-2.*(aPos.z-uZ.x)/max(uZ.y-uZ.x,1e-3)*.98-.01, 1.); }`;
 const FS_MESH = `#version 300 es
 precision highp float;
-in vec3 vN; in float vZ, vO, vT; uniform vec3 uCol, uMore; // uMore: its warmth, brightness and halo, as a drop writes them
+in vec3 vN, vC; in float vZ, vO, vT; uniform vec3 uCol, uMore; uniform float uOwn; // uOwn: colour per vertex // uMore: its warmth, brightness and halo, as a drop writes them
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2; layout(location=3) out vec4 o3;
 void main(){ float v=${MESH_F}.; vec3 n=normalize(vN); if(n.z<0.) n=normalize(vec3(n.xy,.02));
-  o0=vec4(v, v*uCol); o1=vec4(v, v*uMore); o2=vec4(v*vO, v*vT, v, 0.); o3=v*vec4(n.xy, vZ, 1.); }`;
+  o0=vec4(v, v*mix(uCol, vC, uOwn)); o1=vec4(v, v*uMore); o2=vec4(v*vO, v*vT, v, 0.); o3=v*vec4(n.xy, vZ, 1.); }`;
 const VS_FULL = `#version 300 es
 out vec2 vUv;
 void main(){ vec2 p=vec2((gl_VertexID<<1)&2, gl_VertexID&2); vUv=p; gl_Position=vec4(p*2.-1., 0., 1.); }`;
@@ -945,6 +947,7 @@ function setUp(gl: WebGL2RenderingContext): Gl {
   U['mZ'] = gl.getUniformLocation(mesh, 'uZ');
   U['mCol'] = gl.getUniformLocation(mesh, 'uCol');
   U['mMore'] = gl.getUniformLocation(mesh, 'uMore');
+  U['mOwn'] = gl.getUniformLocation(mesh, 'uOwn');
   for (const n of ['uSource', 'uBox', 'uStep']) U[`contour:${n}`] = gl.getUniformLocation(contour, n);
   for (const n of ['uContour', 'uSurface', 'uPixels', 'uRetreat', 'uWidth', 'uColour'])
     U[`surface:${n}`] = gl.getUniformLocation(surface, n);
@@ -987,13 +990,15 @@ function setUp(gl: WebGL2RenderingContext): Gl {
   const mbuf = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, mbuf);
   gl.enableVertexAttribArray(0);
-  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0);
+  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 44, 0);
   gl.enableVertexAttribArray(1);
-  gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12);
+  gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 44, 12);
   gl.enableVertexAttribArray(2);
-  gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 32, 24);
+  gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 44, 24);
   gl.enableVertexAttribArray(3);
-  gl.vertexAttribPointer(3, 1, gl.FLOAT, false, 32, 28);
+  gl.vertexAttribPointer(3, 1, gl.FLOAT, false, 44, 28);
+  gl.enableVertexAttribArray(4);
+  gl.vertexAttribPointer(4, 3, gl.FLOAT, false, 44, 32);
   const mtri = gl.createBuffer();
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mtri);
   gl.bindVertexArray(null);
@@ -1554,9 +1559,10 @@ function drawMesh(G: Gl, m: FieldMesh, w: number, h: number): void {
     nrm?: Float32Array,
     occlusion?: Float32Array,
     thick?: Float32Array,
+    colour?: Float32Array,
   ): void => {
-    const v = new Float32Array((pos.length / 3) * 8);
-    for (let i = 0, j = 0; i < pos.length; i += 3, j += 8) {
+    const v = new Float32Array((pos.length / 3) * 11);
+    for (let i = 0, j = 0; i < pos.length; i += 3, j += 11) {
       v[j] = pos[i] ?? 0;
       v[j + 1] = pos[i + 1] ?? 0;
       v[j + 2] = pos[i + 2] ?? 0;
@@ -1565,6 +1571,9 @@ function drawMesh(G: Gl, m: FieldMesh, w: number, h: number): void {
       v[j + 5] = nrm?.[i + 2] ?? 1;
       v[j + 6] = occlusion?.[i / 3] ?? 0;
       v[j + 7] = thick?.[i / 3] ?? 1;
+      v[j + 8] = colour?.[i] ?? 0;
+      v[j + 9] = colour?.[i + 1] ?? 0;
+      v[j + 10] = colour?.[i + 2] ?? 0;
     }
     gl.bufferData(gl.ARRAY_BUFFER, v, gl.STREAM_DRAW);
     if (G.mtriOf !== tri) {
@@ -1577,6 +1586,7 @@ function drawMesh(G: Gl, m: FieldMesh, w: number, h: number): void {
   gl.uniform2f(G.U['mRes'] ?? null, w, h);
   gl.uniform2f(G.U['mZ'] ?? null, z0, z1 + 1e-3);
   gl.uniform3f(G.U['mCol'] ?? null, m.rgb[0] / 255, m.rgb[1] / 255, m.rgb[2] / 255);
+  gl.uniform1f(G.U['mOwn'] ?? null, m.colour ? 1 : 0);
   gl.uniform3f(G.U['mMore'] ?? null, m.warmth ?? 0, m.bright ?? 0, m.halo ?? 0);
   gl.bindVertexArray(G.mvao);
   gl.bindBuffer(gl.ARRAY_BUFFER, G.mbuf);
@@ -1590,7 +1600,7 @@ function drawMesh(G: Gl, m: FieldMesh, w: number, h: number): void {
     draw(m.occludedBy.pos, m.occludedBy.tri);
     gl.colorMask(true, true, true, true);
   }
-  draw(m.pos, m.tri, m.nrm, m.occlusion, m.thickness);
+  draw(m.pos, m.tri, m.nrm, m.occlusion, m.thickness, m.colour);
   gl.disable(gl.DEPTH_TEST);
   gl.enable(gl.BLEND);
   gl.bindVertexArray(G.vao);
