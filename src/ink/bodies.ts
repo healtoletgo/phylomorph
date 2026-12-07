@@ -29,7 +29,7 @@ export const MOON_TILT = 5.1;
 /** the share of the sun's light that reaches an eclipsed moon through the ring of the Earth's air (a taste number, drawn against the lit face: the real one is about 1e-3) */
 export const RING_SHARE = 0.12;
 /** the moon's brightness and the Earth's reflected light on its dark side (drawn against the lit face; the real earthshine is about 1e-4 of the sun's light, far too faint to draw) */
-export const EARTHSHINE = 3e-2;
+export const EARTHSHINE = 8e-3;
 
 const RAD = Math.PI / 180;
 const dot = (a: readonly number[], b: readonly number[]): number =>

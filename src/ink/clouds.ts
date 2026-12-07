@@ -21,31 +21,54 @@ export interface CloudSky {
 }
 export const MAX_LAYERS = 4;
 
-/** a day's weather from its number: a low layer at 1.5 km and a high one at 7 km, and the air's dust. `clouds` overrides every layer's coverage. */
+/**
+ * A day's weather from its number (0..9 each a different sky; any whole number maps onto them; the number's other draws set the
+ * details). `clouds` overrides every layer's coverage. A layer is low (1.5 km: fluffy cumulus, stratocumulus, stratus) or high
+ * (7 km: faint cirrus streaks, fine mackerel); two only when they differ in kind. Aloft the wind is 2 to 4 times the low wind,
+ * within 45 degrees of its direction, never against it.
+ *  0 clear            1 a few cumulus        2 cirrus streaks alone   3 scattered cumulus under cirrus
+ *  4 broken stratocumulus under mackerel     5 mackerel alone         6 big cumulus banks under cirrus
+ *  7 stratocumulus overcast                  8 grey stratus, thick    9 medium cumulus under faint mackerel
+ */
+type Range = readonly [number, number];
+/** a layer's kind: coverage, shape and density, each a range the number draws from */
+const kind = (cover: Range, shape: Range, density: Range) => ({ cover, shape, density });
+type Kind = ReturnType<typeof kind>;
+const CIRRUS = kind([0.4, 0.6], [0.52, 0.62], [0.008, 0.016]);
+const SKIES: readonly (readonly [Kind | null, Kind | null])[] = [
+  [null, null],
+  [kind([0.35, 0.5], [0.12, 0.2], [1, 1.3]), null],
+  [null, CIRRUS],
+  [kind([0.36, 0.48], [0.15, 0.25], [1, 1.3]), kind([0.3, 0.5], [0.52, 0.62], [0.007, 0.014])],
+  [kind([0.5, 0.62], [0.35, 0.42], [0.9, 1.2]), kind([0.5, 0.65], [0.85, 0.95], [0.012, 0.022])],
+  [null, kind([0.6, 0.75], [0.85, 0.95], [0.015, 0.028])],
+  [kind([0.65, 0.8], [0.04, 0.12], [1.2, 1.5]), kind([0.3, 0.4], [0.52, 0.62], [0.007, 0.012])],
+  [kind([0.85, 0.95], [0.36, 0.44], [1, 1.3]), null],
+  [kind([1, 1], [0, 0.04], [1.4, 1.6]), null],
+  [kind([0.5, 0.6], [0.2, 0.3], [0.9, 1.2]), kind([0.4, 0.5], [0.85, 0.95], [0.008, 0.012])],
+];
 export function weather(number: number, clouds?: number): { layers: CloudLayer[]; dust: number } {
   const part = (name: string, lo: number, hi: number): number => lo + (hi - lo) * rng(number, name)();
-  const heading = (name: string, speed: number): [number, number] => {
-    const a = part(`${name}/way`, 0, 2 * Math.PI);
-    return [Math.cos(a) * speed, Math.sin(a) * speed];
+  const sky = SKIES[((Math.floor(number) % 10) + 10) % 10] as readonly [Kind | null, Kind | null];
+  const way = part('low/way', 0, 2 * Math.PI);
+  const lowSpeed = part('low/speed', 3, 8);
+  const highWay = way + part('high/way', -Math.PI / 4, Math.PI / 4);
+  const highSpeed = lowSpeed * part('high/ratio', 2, 4);
+  const make = (name: 'low' | 'high', k: Kind, height: number, a: number, speed: number): CloudLayer => ({
+    height,
+    coverage: part(`${name}/coverage`, ...k.cover),
+    shape: part(`${name}/shape`, ...k.shape),
+    density: part(`${name}/density`, ...k.density),
+    wind: [Math.cos(a) * speed, Math.sin(a) * speed],
+    offset: [part(`${name}/x`, 0, 1e5), part(`${name}/z`, 0, 1e5)],
+  });
+  const layers: CloudLayer[] = [];
+  if (sky[0]) layers.push(make('low', sky[0], 1500, way, lowSpeed));
+  if (sky[1]) layers.push(make('high', sky[1], 7000, highWay, highSpeed));
+  return {
+    layers: layers.map((l) => (clouds === undefined ? l : { ...l, coverage: clouds })),
+    dust: part('dust', 0.5, 2.5),
   };
-  const low: CloudLayer = {
-    height: 1500,
-    coverage: part('low/coverage', 0.1, 1),
-    shape: part('low/shape', 0, 0.6),
-    density: part('low/density', 0.7, 1.4),
-    wind: heading('low', part('low/speed', 3, 12)),
-    offset: [part('low/x', 0, 1e5), part('low/z', 0, 1e5)],
-  };
-  const high: CloudLayer = {
-    height: 7000,
-    coverage: part('high/coverage', 0, 0.9),
-    shape: part('high/shape', 0.5, 1),
-    density: part('high/density', 0.3, 0.8),
-    wind: heading('high', part('high/speed', 8, 25)),
-    offset: [part('high/x', 0, 1e5), part('high/z', 0, 1e5)],
-  };
-  const layers = [low, high].map((l) => (clouds === undefined ? l : { ...l, coverage: clouds }));
-  return { layers, dust: part('dust', 0.5, 2.5) };
 }
 
 // ---- the noise: one tileable 256 x 256 RGBA8, a different noise in each channel (the octaves read different channels) ----
@@ -88,18 +111,31 @@ function noiseBytes(): Uint8Array {
 /** uCL: height, coverage, shape, density; uCW: wind (m/s), offset (m); uCT: the sun's light by layer and cosine from the point's own up; uCU: the moon's light at the layer's height; uCS: the count and the time */
 export const CLOUD_FIELD = `
 uniform sampler2D uCN; uniform vec4 uCL[${MAX_LAYERS}], uCW[${MAX_LAYERS}], uCS; uniform sampler2D uCT; uniform vec3 uCU[${MAX_LAYERS}];
-// the cloud at a real point q (metres, in the layer's plane): 0 clear .. 1 dense. Octaves drift at their own speeds, so clouds change shape as they move.
+// the cloud at a real point q (metres, in the layer's plane): 0 clear .. 1 dense. Nothing repeats and nothing slides rigidly: each octave
+// is turned and scaled by its own (irrational) amount and drifts at its own speed while it circles slowly, so clouds change shape as
+// they move; a slow read gives banks and clear patches and a warp read bends the edges so they billow and tear.
+vec2 cloudRot(vec2 v, float a){ float c=cos(a), s=sin(a); return vec2(c*v.x-s*v.y, s*v.x+c*v.y); }
 float cloudAt(vec2 q, int i, float bias){
-  vec4 L=uCL[i], W=uCW[i]; float s=L.z;
-  float cell=8000.*pow(.0625,pow(s,.8)), tile=8.*cell, stretch=mix(2.5,1.,smoothstep(0.,.4,s));
+  vec4 L=uCL[i], W=uCW[i]; float s=L.z, t=uCS.y;
+  float cell=8000.*pow(.0625,pow(s,.8)), tile=8.*cell;
+  float stretch=1.+.5*(1.-smoothstep(0.,.3,s))+1.6*exp(-pow((s-.58)/.12,2.)); // streaks for cirrus
   vec2 wd=W.xy/max(length(W.xy),1e-3), pp=vec2(-wd.y,wd.x);
+  vec2 base=q-W.xy*t+W.zw;
+  vec2 rb=vec2(dot(base,wd)/stretch,dot(base,pp))/tile;
+  // the bank: a very slow, very large read that moves with the wind and turns clear patches and thick banks
+  vec2 rbank=cloudRot(rb,.7)*.19+vec2(.31,.57);
+  float bank=texture(uCN,rbank,bias+2.).r*.65+texture(uCN,cloudRot(rb,-1.1)*.43,bias+2.).g*.35;
+  // the warp: bends every octave's read
+  vec2 wp=vec2(texture(uCN,cloudRot(rb,2.1)*.8+vec2(t*2e-6,0.),bias+1.).b,texture(uCN,cloudRot(rb,-.4)*.8+vec2(.5,t*2e-6),bias+1.).a)-.5;
   float n=0.; float wt=0.; float a=.5;
   for(int k=0;k<4;k++){
-    vec2 qk=q-W.xy*uCS.y*(1.+.3*float(k))+W.zw;
-    vec2 r=vec2(dot(qk,wd)/stretch,dot(qk,pp))/tile*exp2(float(k));
-    vec4 t=texture(uCN,r,bias); n+=a*(k==0?t.r:k==1?t.g:k==2?t.b:t.a); wt+=a; a*=.5; }
+    float fk=float(k);
+    float sc=exp2(fk)*(1.+.13*sin(fk*2.3+1.)); // a size that is not an exact doubling
+    vec2 r=cloudRot(rb*(1.+.3*fk*mix(1.,bank,.5))*sc*.5+wp*(.09-.015*fk),.9*fk+.35*fk*fk);
+    r+=vec2(.07*sin(t*5e-4*(1.+fk)+fk*1.7),.07*cos(t*4e-4*(1.+.7*fk)+fk))+vec2(fk*.173,fk*.311);
+    vec4 tx=texture(uCN,r,bias); n+=a*(k==0?tx.r:k==1?tx.g:k==2?tx.b:tx.a); wt+=a; a*=.5; }
   n/=wt;
-  float th=mix(.74,.2,L.y), edge=mix(.32,.1,smoothstep(0.,.5,s))+.1*smoothstep(.5,1.,s);
+  float th=mix(.8,.3,L.y)+(.5-bank)*.4, edge=mix(.32,.1,smoothstep(0.,.5,s))+.1*smoothstep(.5,1.,s)+.12*smoothstep(.45,.8,s); // the high cells are soft
   return smoothstep(th,th+edge,n)*(.55+.45*n);
 }
 const float CLOUD_K=6.;
@@ -134,12 +170,15 @@ vec3 cloudsOver(vec3 w, vec3 X){
   vec2 sx=uSun.xz/max(uSun.y,.12);
   for(int i=${MAX_LAYERS}-1;i>=0;i--){ if(i>=n) continue; vec4 L=uCL[i];
     float t=(L.x-1.87)/w.y; vec2 q=w.xz*t;
-    float d=cloudAt(q,i,0.); float tau=CLOUD_K*L.w*d; float Tc=exp(-tau);
+    float mb=clamp(-log2(w.y),0.,2.5)+(L.z>.5?.7:0.); // far and fine cells are read blurred, not as flecks
+    float d=cloudAt(q,i,mb); float tau=CLOUD_K*L.w*d; float Tc=exp(-tau);
     Tc=mix(1.,Tc,smoothstep(.01,.05,w.y)); if(Tc>.999) continue;
-    float d1=cloudAt(q+sx*150.,i,0.), d2=cloudAt(q+sx*450.,i,0.);
+    float d1=cloudAt(q+sx*150.,i,mb), d2=cloudAt(q+sx*450.,i,mb);
     float s1=exp(-CLOUD_K*L.w*.5*(.3*d+.35*d1+.35*d2));
     float hg=cloudHG(cs,.72);
-    vec3 C=sunAtCloud(q,L.x,i)*s1*(1.2+3.*hg*(1.-.7*d))/PI + uCU[i]*MOONK*wm*exp(-1.5*d*L.w)*.7/PI + amb*(1.-.55*d)*.85;
+    vec3 sa=sunAtCloud(q,L.x,i); sa=pow(max(sa,vec3(1e-6)),vec3(1.+.6*(1.-smoothstep(0.,.4,uSun.y)))); // the low sun's light is gold and orange: deepened, then the forward glow is eased so it does not burn to white
+    float lit=s1*(1.2+3.*hg*(1.-.7*d)); lit=lit/(1.+.18*lit*(1.-smoothstep(0.,.4,uSun.y)));
+    vec3 C=sa*lit/PI + uCU[i]*MOONK*wm*exp(-1.5*d*L.w)*.7/PI + amb*(.55+.45*exp(-L.x/6000.))*(1.-.55*d)*.85; // the sky's light at the cloud's height: thinner air aloft
     vec3 Sf,Tf,Tsf; float Gf; airLook(w,min(t,20000.),Sf,Tf,Tsf,Gf);
     X=Tc*X+(1.-Tc)*(Sf+Tf*C); }
   return X; }
@@ -192,6 +231,8 @@ export function setClouds(
 ): void {
   const layers = (sky?.layers ?? []).slice(0, MAX_LAYERS).sort((a, b) => a.height - b.height);
   gl.uniform4f(at('uCS'), layers.length, sky?.time ?? 0, 0, 0);
+  gl.uniform1i(at('uCN'), UNIT); // the samplers always point at their own units: left at 0 with no clouds, they would read a bound target (a feedback loop)
+  gl.uniform1i(at('uCT'), SUN_UNIT);
   if (!sky || layers.length === 0) return;
   let tex = textures.get(gl);
   if (!tex) {
