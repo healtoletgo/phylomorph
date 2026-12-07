@@ -26,6 +26,7 @@ import {
   type LightChoice,
   lightAt,
   setFixed,
+  skyAt,
   type TimeChoice,
 } from './lighting.ts';
 import { NIGHT_BELOW } from './sky.ts';
@@ -222,16 +223,16 @@ export function sun(s: Scene): void {
         ambient: ambientOf(stage.time),
       });
       paint(s, groundOf(stage.ground, stage.time));
-    } else if (horizonOf(stage.ground) !== undefined) {
+    } else if (stage.ground === 'Sky' || stage.ground === 'Hills') {
       const dir = sunWay(phase);
-      const h = heightOver(dir, horizonOf(stage.ground) ?? 0.5);
+      const h = heightOver(dir, horizonOf('Hills') ?? 0.5);
       const d = lightAt(h);
       s.set({
         key: { direction: dir, strength: d.direct, colour: d.colour },
         night: heightNight(h),
         ambient: d.ambient,
       });
-      paint(s, hillsAt(h));
+      paint(s, stage.ground === 'Hills' ? hillsAt(h) : skyAt(h));
     } else {
       s.set({
         key: { direction: sunWay(phase), strength: 1, colour: colourOf(stage.time) },
