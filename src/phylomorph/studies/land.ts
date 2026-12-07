@@ -21,6 +21,7 @@ import { sunWay } from '../home-kit.ts';
 import { landHeights, ground as makeGround, person as makePerson, readHeight, rebuildWorld } from '../land.ts';
 import { demo, page, size } from './study.ts';
 import { LEAF_COLOUR, LEAF_MATERIAL, leavesAt, makeTree, WOOD_COLOUR, WOOD_MATERIAL, woodAt } from './tree.ts';
+import { makeTufts, tuftsAt } from './tufts.ts';
 
 const TAU = Math.PI * 2;
 const add3 = (a: V, b: V): V => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -178,6 +179,8 @@ const heightOfSun = (f: Frame): number => sunAt(f)[1] / 0.55;
 /** the tree, grown once by the plant code (growth.ts), standing 3.5 m from the person; 5.5 m tall */
 const TREE_AT: [number, number] = [1.85, 2.97];
 const tree = makeTree(20260612, 5.5);
+/** the ground cover: 600 tufts of grass within 40 m of the eye, on land above the beach band, from one number */
+const tufts = makeTufts(20260613, 0, 40, (x, z) => readHeight(Math.hypot(x, z), Math.atan2(z, x)) > -7.5);
 
 /** the stars' directions: one number, 800 points on a sphere */
 const STARS: V[] = (() => {
@@ -343,6 +346,20 @@ function viewer(id: string, fromEye: boolean): void {
         (_f, lod) => leavesAt(tree, origin, sway, shift, { w: Math.sin(phaseNow()), phase: phaseNow() }, lod.level),
         true,
       ),
+    });
+    // the grass: full tufts within 7 m of the eye, the far row's tuft beyond
+    s.add({
+      depth: 0.5,
+      material: { colour: LEAF_COLOUR, ...LEAF_MATERIAL },
+      drops: kept((f) => {
+        const at = camera(f).at as V;
+        return tuftsAt(
+          tufts,
+          (tf) =>
+            shift([tf.at[0], readHeight(Math.hypot(tf.at[0], tf.at[2]), Math.atan2(tf.at[2], tf.at[0])), tf.at[2]]),
+          (tf) => Math.hypot(tf.at[0] - at[0], tf.at[2] - at[2]) < 7,
+        );
+      }, true),
     });
     if (!fromEye) {
       s.add({ depth: 0, material: { colour: hex('#2a2520') }, mesh: () => ({ ...ground.rim }) });
