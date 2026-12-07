@@ -18,7 +18,9 @@ Look, most visible first:
   cloud rims) sparkle a lot.
 - [x] Dusk clouds: the red key leaked into the shaded base; the self-shadow is squared below a high sun (28f92ba). Pink
   tops, slate bases. A builder's added blue tint was dropped: not needed.
-- [ ] Morning 0.1: the key adds almost nothing to drops.
+- Morning 0.1, measured (no fix): key 0.3 on blades and ground alike, ridge vis 1, deck 0.4, blade reach 0.5 (80% goes
+  to light-through, `through` about 1). Nothing is broken. The critique-7 sheet's 0.1 tile reads well; closed unless it
+  shows again.
 - [ ] Close grass floats: no root, contact shadow or soil; near blades bead-like close up.
 - [ ] A dark band between the far beach and the sea (rc/f.png, turn=-25 fov=25).
 - [ ] Night grass blades a little lighter than the ground they stand on.
