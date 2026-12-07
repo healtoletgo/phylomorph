@@ -640,7 +640,7 @@ vec3 cloudsOver(vec3 w, vec3 X){
     float mm=clamp(uMoon.y,-1.,1.); vec3 ma=texture(uCT,vec2((sign(mm)*sqrt(abs(mm))+1.)*.5,(float(i)+.5)/${MAX_LAYERS}.)).rgb; // the moon's light at this height, by its own height and phase (uMoon.w)
     float hh=(L.x-1.87)*(2.*RPL+L.x+1.87), rb=(RPL+1.87)*w.y, tc=hh/(rb+sqrt(rb*rb+hh)); // where the ray meets the curved layer: the sun's reach is read there, not on the flat sheet (which puts a far cloud hundreds of km too far toward the sun)
     vec3 sa=sunAtCloud(w.xz*tc,L.x,i); sa=pow(max(sa,vec3(1e-6)),vec3(1.+.6*(1.-smoothstep(0.,.4,uSun.y)))); // the low sun's light is gold and orange: deepened, then the forward glow is eased so it does not burn to white
-    float lit=s1*fc*(1.2+3.*hg*(1.-.7*d)); lit=lit/(1.+.7*lit*(1.-smoothstep(0.,.4,uSun.y)));
+    float lit=s1*fc*(1.2+3.*hg*(1.-.7*d)); lit=.5*lit/(1.+lit*mix(.7,.9,1.-smoothstep(0.,.4,uSun.y))); // soft cap at every height: the forward glow's peak (6x the body) must not pass the tone's shoulder, or every lit face reads flat
     vec3 C=sa*lit/PI + ma*MOONK*uMoon.w*wm*.12/PI + amb*(.55+.45*exp(-L.x/6000.))*(.85-.3*d)*1.2*(1.-.5*cov)*(1.-.6*wm); // the body takes the moon's light and the sky's, the edge no more (no term brightens thin cloud); at night the cloud is darker than the sky it hides // the sky's light at the cloud's height: thinner air aloft
     vec3 Sf,Tf,Tsf; float Gf; airLook(w,min(t,20000.),Sf,Tf,Tsf,Gf);
     X=Tc*X+(1.-Tc)*(Sf+Tf*C); }
