@@ -412,9 +412,13 @@ try {
           .map(([n, v]) => `${n} ${v.toFixed(2)}`)
           .join(', ')}${
           kind === 'ozoom'
-            ? ` | draws: ${Object.entries(k.inks)
-                .map(([a, b]) => `${a}: ${b.toFixed(2)}`)
-                .join(', ')}`
+            ? ` | draws: ${(() => {
+                const ranked = Object.entries(k.inks).sort((x, y) => y[1] - x[1]);
+                return [
+                  ...ranked.slice(0, 10).map(([a, b]) => `${a}: ${b.toFixed(2)}`),
+                  ...(ranked.length > 10 ? [`(${ranked.length - 10} more)`] : []),
+                ].join(', ');
+              })()}`
             : ''
         }`,
       );
