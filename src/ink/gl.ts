@@ -365,12 +365,15 @@ const AIR = `
 uniform vec3 uCam, uCr, uCu, uCo, uSun; uniform vec4 uAP; uniform vec2 uRad; uniform float uE; // uRad: 1 when the radiance buffer is drawn, the exposure; uE: the light on a level surface at the eye
 #define PI 3.14159265 // the camera and its axes, the sun's direction; range, dust, sun strength, 1 the eye / 2 the overview
 const float KC=10., EYEH=1.87, RPL=6371000., HTOP=100000.;
+// the sun's and moon's discs as drawn: 2 degrees across (radius in radians), larger than their true 0.53, as they look to the eye
+// beside a land drawn nearer than it is; their light, shadows and glow keep the true size
+const float DISC=.01745;
 ${AIR_GLSL}
 // Earth's air along a real ray from the eye (Hillaire 2020: Rayleigh, Mie, ozone, the sun's transmittance and the multiple scattering
 // from tables, the ridges' shadow in the air). w: the direction; dist: the real distance of the surface that stops it, or negative for
 // the sky (the ray runs to the top of the air, or to the curved ground if it points below the horizon).
 // S: the light scattered in; T: the share that crosses; Ts: the sun's share that reaches the end; G: 1 where the ray ends on the ground.
-void airMarch(vec3 sun, vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float G){
+void airMarch(vec3 sun, float gm, vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float G){
   S=vec3(0.); T=vec3(1.); Ts=vec3(1.); G=0.;
   float Ro=RPL+EYEH, c0=EYEH*(2.*RPL+EYEH), b=Ro*w.y, wxz=w.x*w.x+w.z*w.z;
   float dT=(RPL+HTOP)*(RPL+HTOP)-Ro*Ro*wxz, tout=-b+sqrt(max(dT,0.));
@@ -380,7 +383,7 @@ void airMarch(vec3 sun, vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts,
   if(tout<=0.) return;
   const int N=16; vec3 od=vec3(0.), sum=vec3(0.);
   float ta=0., cs=dot(w,sun), phR=.0597*(1.+cs*cs);
-  float phM=.1193*(1.-GM*GM)/(2.+GM*GM)*(1.+cs*cs)/pow(1.+GM*GM-2.*GM*cs,1.5); // Cornette-Shanks
+  float phM=.1193*(1.-gm*gm)/(2.+gm*gm)*(1.+cs*cs)/pow(1.+gm*gm-2.*gm*cs,1.5); // Cornette-Shanks; gm the dust's forward peak
   for(int i=0;i<N;i++){
     float tb=tout*pow(float(i+1)/float(N),3.), tm=.5*(ta+tb), len=tb-ta;
     float X=c0+2.*b*tm+tm*tm, ql=sqrt(RPL*RPL+X), h=max(X/(ql+RPL),0.);
@@ -400,11 +403,11 @@ void airMarch(vec3 sun, vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts,
   { float X=c0+2.*b*tout+tout*tout, ql=sqrt(RPL*RPL+X); float hh=max(X/(ql+RPL),0.); float cz=(Ro*sun.y+tout*cs)/ql; // the sun's light at the end reddens as it climbs through the air
     Ts=(cz<0. ? smoothstep(-1.,1.,(ql*sqrt(max(1.-cz*cz,0.))-RPL)/(ql*.0046)) : 1.)*trans(RPL+hh,min(cz,1.)); }
 }
-void airAlong(vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float G){ airMarch(uSun,w,dist,S,T,Ts,G); }
+void airAlong(vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float G){ airMarch(uSun,GM,w,dist,S,T,Ts,G); }
 // the radiance buffer's air: the sun's light and, when it is below the sky, the moon's (its share of the sun's) scattered in
-void airAll(vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float G){ airMarch(uSun,w,dist,S,T,Ts,G);
+void airAll(vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float G){ airMarch(uSun,GM,w,dist,S,T,Ts,G);
   float wm=1.-smoothstep(.06,.1,uSun.y); // the moon's light fades in as the sun's gets small beside it
-  if(wm>0.){ vec3 S2,T2,Ts2; float G2; airMarch(-uSun,w,dist,S2,T2,Ts2,G2); S+=wm*${MOON_SHARE.toExponential(1)}*S2; } }
+  if(wm>0.){ vec3 S2,T2,Ts2; float G2; airMarch(-uSun,0.,w,dist,S2,T2,Ts2,G2); // the moon is a plain disc: its light in the dust has no forward glow S+=wm*${MOON_SHARE.toExponential(1)}*S2; } }
 vec3 airRay(vec3 v){ return normalize(uCr*v.x+uCu*v.y+uCo*v.z); }
 // a surface at the compressed point P: its real distance from the eye (the compression undone) and the direction there
 float realDist(vec3 P, out vec3 dir){ vec3 d=P-vec3(0.,EYEH,0.); float r=max(length(d),1e-4); dir=d/r; return KC*(exp(min(r/KC,18.))-1.); }`;
@@ -745,12 +748,12 @@ void main(){ vec2 p=vec2(vUv.x, 1.-vUv.y)*uRes; vec3 w=airRay(viewRay(p)); vec3 
     airAll(w,-1.,S,T,Ts,G);
     float ds=acos(clamp(dot(w,uSun),-1.,1.)), dm=acos(clamp(-dot(w,uSun),-1.,1.));
     vec3 X=S+G*vec3(.04,.055,.07)*uE/PI*T+(1.-G)*T*(${SKY_GLOW.toExponential(1)}*vec3(.5,.7,1.)
-      +14700.*vec3(1.,.96,.85)*(1.-smoothstep(.0043,.0050,ds))+${(MOON_SHARE * 14700 * 0.12).toExponential(1)}*vec3(.85,.9,1.)*(1.-smoothstep(.0043,.0050,dm)));
+      +14700.*vec3(1.,.96,.85)*(1.-smoothstep(DISC-.0007,DISC,ds))+${(MOON_SHARE * 14700 * 0.12).toExponential(1)}*vec3(.85,.9,1.)*(1.-smoothstep(DISC-.0007,DISC,dm)));
     o=vec4(min(X*uRad.y,vec3(6e4)),1.); return; }
   airAlong(w,-1.,S,T,Ts,G); vec3 X=S+G*vec3(.04,.055,.07)*${SURF_LIGHT.toFixed(1)}*T*Ts;
   // the sun's and moon's discs (.53 degrees across) at their true directions, through the air's transmittance: red and dim near the horizon
   float ds=acos(clamp(dot(w,uSun),-1.,1.)), dm=acos(clamp(-dot(w,uSun),-1.,1.));
-  X+=(1.-G)*T*(60.*vec3(1.,.96,.85)*(1.-smoothstep(.0043,.0050,ds))+1.5*vec3(.85,.9,1.)*(1.-smoothstep(.0043,.0050,dm)));
+  X+=(1.-G)*T*(60.*vec3(1.,.96,.85)*(1.-smoothstep(DISC-.0007,DISC,ds))+1.5*vec3(.85,.9,1.)*(1.-smoothstep(DISC-.0007,DISC,dm)));
   o=vec4(1.-exp(-X),1.); }`;
 /** The tone pass (Land): the radiance buffer's exposed light to the screen. A curve on luminance (linear to KNEE, then easing to 1);
  * a colour still above 1 is desaturated toward its luminance until it fits, so a bright blue stays blue; as the exposure rises past

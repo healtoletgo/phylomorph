@@ -269,11 +269,11 @@ function viewer(id: string, fromEye: boolean): void {
       s.add({ depth: 0, material: { colour: hex('#e6dfcc') }, mesh: () => ({ ...standing }) });
     }
     /** a disc is drawn in front of the land when it is nearer the overview camera than the land's centre, behind otherwise (depth is fixed per thing, so two things, one of which shows) */
-    const disc = (colour: string, way: (f: Frame) => V, mass: number, first = false): void => {
+    const disc = (colour: string, way: (f: Frame) => V, mass: number, glow: number, first = false): void => {
       for (const front of fromEye ? [false] : [false, true]) {
         s.add({
           depth: front ? 3 : -3,
-          material: { glow: 1, colour: hex(colour) },
+          material: { glow, colour: hex(colour) },
           drops: (f) => {
             if (first && !front) lit(s, f);
             if (fromEye) return []; // the air draws the eye's sun and moon
@@ -286,8 +286,8 @@ function viewer(id: string, fromEye: boolean): void {
         });
       }
     };
-    disc('#fff3c8', sunAt, 0.03, true);
-    disc('#dfe6f5', (f) => sunAt(f).map((c) => -c) as V, 0.024);
+    disc('#fff3c8', sunAt, 0.03, 1, true);
+    disc('#dfe6f5', (f) => sunAt(f).map((c) => -c) as V, 0.024, 0); // the moon: a plain disc, no glow
   }
 }
 
