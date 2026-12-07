@@ -9,12 +9,12 @@ if [[ -n "$(git status --porcelain -- src tests docs scripts package.json | grep
   git stash -q -u
   git reset -q --hard origin/main
   if ! git stash pop -q; then
-    # generated pages are rebuilt below, so main's copy will do; any other conflict stops, keeping the stash
-    for f in $(git diff --name-only --diff-filter=U); do
-      case $f in docs/phylomorph/design.html|docs/phylomorph/kernel.html) echo "CONFLICT in $f; work kept in git stash"; exit 1;;
-        docs/*) git checkout -q --theirs -- "$f"; git reset -q -- "$f";;
-        *) echo "CONFLICT in $f; work kept in git stash"; exit 1;; esac
-    done
+    # generated pages are rebuilt below, so main's copy will do; any conflict in source stops, keeping the stash
+    bad=$(git diff --name-only --diff-filter=U | grep -v '^docs/' | grep -v '^docs/phylomorph/design.html$' || true)
+    if [[ -n "$bad" ]] || git diff --name-only --diff-filter=U | grep -qE '^docs/phylomorph/(design|kernel)\.html$'; then
+      echo "CONFLICT in: $bad (or a hand-written page); work kept in git stash"; exit 1
+    fi
+    git checkout -q origin/main -- docs && git reset -q
     git stash drop -q
   fi
 else
