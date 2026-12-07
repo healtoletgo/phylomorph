@@ -120,3 +120,12 @@ Not built: it was measured and dropped, as the design's measure-first rule says.
     most of the screen. So packing them apart made the field buffer five times the old one (648x1856).
 - The attempt is kept in the session scratchpad as atlas-attempt.patch. One field buffer reused per field, with its
   contents invalidated after use, is the simpler design and stays.
+
+## Outcome of Part 1
+Built in 5f37ddd, fc9baad, af3a1b6, 7ae168a, 20a056d, 52952df, 5b32554, d4ce6f6, 774ff59 and efb73e8. orin's
+after-build review found reach had lost the sharp curve for opaque things. It also found two key routes, and
+`meshed`/`mvis` still driving light. All three were fixed in 774ff59 and efb73e8. What stays, and why:
+- `sky` remains a branch in ambient(). A flat dome made a table would run the sky lookup on every page with no sky.
+  The branch is on a page-wide uniform, not on a thing's kind.
+- The ink ray shadow is skipped where a thing has its own horizon shadow, so each thing gets one shadow.
+- The MSAA ground path (0b2e5ca) is a second mesh route, kept because it fixed the stair-stepped edges.
