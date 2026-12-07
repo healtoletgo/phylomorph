@@ -420,7 +420,8 @@ float cloudAt(vec2 q, int i, float bias){
     r+=vec2(.07*sin(t*5e-4*(1.+fk)+fk*1.7),.07*cos(t*4e-4*(1.+.7*fk)+fk))+vec2(fk*.173,fk*.311);
     vec4 tx=texture(uCN,r,bias); n+=a*(k==0?tx.r:k==1?tx.g:k==2?tx.b:tx.a); wt+=a; a*=.5; }
   n/=wt;
-  float th=mix(.8,.3,L.y)+(.5-bank)*.4, edge=mix(.32,.1,smoothstep(0.,.5,s))+.1*smoothstep(.5,1.,s)+.12*smoothstep(.45,.8,s); // the high cells are soft
+  n=clamp(.5+(n-.5)*2.4,0.,1.); // the octaves average toward .5: spread them, so a coverage threshold finds clouds and gaps (they had stayed under it)
+  float th=mix(.8,.12,L.y)+(.5-bank)*.4, edge=mix(.32,.1,smoothstep(0.,.5,s))+.1*smoothstep(.5,1.,s)+.12*smoothstep(.45,.8,s); // the high cells are soft
   return smoothstep(th,th+edge,n)*(.55+.45*n);
 }
 const float CLOUD_K=6.;
