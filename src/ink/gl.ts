@@ -1371,9 +1371,10 @@ function setUp(gl: WebGL2RenderingContext): Gl {
       throw new Error(`ink shader: ${gl.getShaderInfoLog(s) ?? ''}`);
     return s;
   };
-  const prog = (vs: string, fs: string, record?: string[]): WebGLProgram => {
+  const prog = (name: string, vs: string, fs: string, record?: string[]): WebGLProgram => {
     const p = gl.createProgram();
     if (!p) throw new Error('no program');
+    (p as WebGLProgram & { label?: string }).label = name; // the cost tool names each draw by this
     const vertex = sh(gl.VERTEX_SHADER, vs);
     const fragment = sh(gl.FRAGMENT_SHADER, fs);
     gl.attachShader(p, vertex);
@@ -1388,22 +1389,22 @@ function setUp(gl: WebGL2RenderingContext): Gl {
       throw new Error(`ink program: ${gl.getProgramInfoLog(p) ?? ''}`);
     return p;
   };
-  const field = prog(VS_FIELD, FS_FIELD);
-  const piece = prog(VS_PIECE, FS_PIECE);
-  const ink = prog(VS_FULL, FS_INK);
+  const field = prog('field', VS_FIELD, FS_FIELD);
+  const piece = prog('piece', VS_PIECE, FS_PIECE);
+  const ink = prog('ink', VS_FULL, FS_INK);
   const project = {
-    piece: prog(VS_PROJECT_PIECE, FS_NONE, ['o0', 'o1', 'o2', 'o3', 'o4', 'o5', 'o6', 'o7', 'o8']),
-    drop: prog(VS_PROJECT_DROP, FS_NONE, ['o0', 'o1', 'o2', 'o3']),
+    piece: prog('project-piece', VS_PROJECT_PIECE, FS_NONE, ['o0', 'o1', 'o2', 'o3', 'o4', 'o5', 'o6', 'o7', 'o8']),
+    drop: prog('project-drop', VS_PROJECT_DROP, FS_NONE, ['o0', 'o1', 'o2', 'o3']),
     tf: gl.createTransformFeedback(),
   };
-  const mesh = prog(VS_MESH, FS_MESH);
-  const contour = prog(VS_FULL, FS_CONTOUR);
-  const surface = prog(VS_FULL, FS_SURFACE);
-  const light = prog(VS_FIELD, FS_LIGHT);
-  const sky = prog(VS_FULL, FS_SKY);
-  const tone = prog(VS_FULL, FS_TONE);
-  const airvol = prog(VS_FULL, FS_AIRVOL);
-  const shadow = prog(VS_FULL, RIDGE_SHADOW_FS);
+  const mesh = prog('mesh', VS_MESH, FS_MESH);
+  const contour = prog('contour', VS_FULL, FS_CONTOUR);
+  const surface = prog('surface', VS_FULL, FS_SURFACE);
+  const light = prog('light', VS_FIELD, FS_LIGHT);
+  const sky = prog('sky', VS_FULL, FS_SKY);
+  const tone = prog('tone', VS_FULL, FS_TONE);
+  const airvol = prog('airvol', VS_FULL, FS_AIRVOL);
+  const shadow = prog('shadow', VS_FULL, RIDGE_SHADOW_FS);
   const U: Record<string, WebGLUniformLocation | null> = {};
   for (const [k, p] of [
     ['f', field],

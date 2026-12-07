@@ -47,8 +47,7 @@ const SCALE = flag('scale', '');
 const INJECT = `(() => {
   ${SCALE ? `globalThis.phyScale = ${Number(SCALE)};` : ''}
   const P = WebGL2RenderingContext.prototype;
-  const NAMES = ['field', 'piece', 'ink', 'mesh', 'contour', 'surface', 'light', 'sky', 'tone', 'air'];
-  const W = (window.__cost = { turn: ${args.includes('--turn')}, off: new Set(), edits: ${JSON.stringify(EDIT.length === 2 ? [EDIT] : [])}, first: 0, ctxs: [], draws: 0, timed: false, log: [], ext: null, renderer: '' });
+  const W = (window.__cost = { kind: 'sun', off: new Set(), edits: ${JSON.stringify(EDIT.length === 2 ? [EDIT] : [])}, first: 0, ctxs: [], draws: 0, timed: false, log: [], ext: null, renderer: '' });
   const wrap = (name, f) => { const o = P[name]; P[name] = function (...a) { return f.call(this, o, a); }; };
   const getContext = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (...a) {
@@ -61,25 +60,25 @@ const INJECT = `(() => {
     }
     return c;
   };
-  wrap('createProgram', function (o) { const p = o.call(this); p.__n = NAMES[(this.__np = (this.__np ?? -1) + 1) % NAMES.length]; return p; });
+  const nameOf = (p) => (p && p.label) || '?'; // the renderer names each program when it makes it (prog in ink/gl.ts)
   wrap('shaderSource', function (o, [s, src]) { for (const [from, to] of W.edits) src = src.split(from).join(to); return o.call(this, s, src); });
   wrap('useProgram', function (o, [p]) { this.__p = p; return o.call(this, p); });
-  wrap('getUniformLocation', function (o, [p, n]) { const l = o.call(this, p, n); if (l) { l.__n = n; l.__p = p.__n; } return l; });
+  wrap('getUniformLocation', function (o, [p, n]) { const l = o.call(this, p, n); if (l) { l.__n = n; l.__p = nameOf(p); } return l; });
   wrap('generateMipmap', function (o, a) { if (W.off.has('mip')) return; return o.apply(this, a); });
   wrap('uniform4f', function (o, [l, x, y, z, w]) { if (W.off.has('air') && l && l.__n === 'uAP' && l.__p === 'ink') w = 0; return o.call(this, l, x, y, z, w); });
   for (const k of ['drawArrays', 'drawArraysInstanced', 'drawElements', 'drawElementsInstanced']) {
     wrap(k, function (o, a) {
-      const n = this.__p?.__n ?? '?';
+      const n = nameOf(this.__p);
       if (!W.first) W.first = performance.now();
       W.draws++;
       if (W.off.has(n)) return;
-      if (W.off.has('small')) { const b = this.getParameter(this.SCISSOR_BOX); if (Math.max(b[2], b[3]) < 300 && (n === 'ink' || (n === 'field' && !(a[3] > 1)))) return; }
+      if (W.off.has('small') && this.isEnabled(this.SCISSOR_TEST)) { const b = this.getParameter(this.SCISSOR_BOX); if (Math.max(b[2], b[3]) < 300 && (n === 'ink' || (n === 'field' && !(a[3] > 1)))) return; }
       if (!W.timed || !W.ext) return o.apply(this, a);
       const q = this.createQuery();
       this.beginQuery(W.ext.TIME_ELAPSED_EXT, q);
       const r = o.apply(this, a);
       this.endQuery(W.ext.TIME_ELAPSED_EXT);
-      W.log.push([this, q, n, (n === 'ink' ? '' : n + ' ') + this.getParameter(this.SCISSOR_BOX).slice(2).join('x') + (a[3] > 1 ? '*' + a[3] : ''), W.cur]);
+      W.log.push([this, q, n, (n === 'ink' ? '' : n + ' ') + (this.isEnabled(this.SCISSOR_TEST) ? this.getParameter(this.SCISSOR_BOX).slice(2).join('x') : '') + (a[3] > 1 ? '*' + a[3] : ''), W.cur]);
       return r;
     });
   }
@@ -105,19 +104,23 @@ const INJECT = `(() => {
     W.timed = timed; W.log = []; W.draws = 0; W.samples = [];
     for (let i = 0; i < n; i++) {
       const got = new Promise((r) => { W.onframe = r; setTimeout(r, 1000); });
-      if (W.turn) {
-        // a turn: drag the overview a step across (the pointer capture is not real here)
-        const c = document.getElementById('land-view');
+      const c = document.getElementById(W.kind === 'ozoom' ? 'land-view' : 'eye-view');
+      if (W.kind === 'turn') {
+        // a turn: drag one finger a step across (the pointer capture is not real here)
         c.setPointerCapture = () => {};
         const o = { pointerId: 7, pointerType: 'touch', bubbles: true, clientY: 300 };
         if (i === 0) c.dispatchEvent(new PointerEvent('pointerdown', { ...o, clientX: 400 }));
-        c.dispatchEvent(new PointerEvent('pointermove', { ...o, clientX: 400 + 9 * (i + 1) }));
+        c.dispatchEvent(new PointerEvent('pointermove', { ...o, clientX: 400 + (i % 16 < 8 ? 9 : -9) * (i % 8 + 1) }));
+      } else if (W.kind === 'zoom' || W.kind === 'ozoom') {
+        // a zoom: wheel in and out by turns
+        c.dispatchEvent(new WheelEvent('wheel', { deltaY: i % 16 < 8 ? -40 : 40, bubbles: true, cancelable: true }));
       } else {
         window.land.setSun((i % 8) / 8);
       }
       await got;
     }
     W.timed = false;
+    if (W.kind === 'turn') document.getElementById('eye-view').dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, pointerType: 'touch', bubbles: true }));
     const by = {}; let bad = false;
     const inks = {}; const gpuF = [];
     for (const [c, q, n2, box, fi] of W.log) {
@@ -343,7 +346,21 @@ try {
       );
     }
     if (!quick) {
-      await set(['field', 'piece', 'ink', 'mesh', 'contour', 'surface', 'light', 'sky', 'tone', 'air']);
+      await set([
+        'field',
+        'piece',
+        'ink',
+        'mesh',
+        'contour',
+        'surface',
+        'light',
+        'sky',
+        'tone',
+        'airvol',
+        'shadow',
+        'project-piece',
+        'project-drop',
+      ]);
       const bare = await run(16);
       out.push(`CPU per frame with every draw skipped (the page's own code, no GL draws) ${bare.cpu.toFixed(2)} ms`);
     }
@@ -368,6 +385,33 @@ try {
         .map(([k, v]) => `${k}: ${v.toFixed(2)}`)
         .join(', ')}`,
     );
+    // the GPU per pass for each kind of frame: a sun change (rebuilds the air), a turn, an eye zoom, an overview zoom
+    for (const kind of ['sun', 'turn', 'zoom', 'ozoom']) {
+      if (kind === 'ozoom') {
+        await send('Page.navigate', { url: 'about:blank' });
+        await sleep(200);
+        await send('Page.navigate', { url: `http://127.0.0.1:${served}/${page}#view=overview` });
+        for (
+          let i = 0;
+          i < 200 &&
+          (await ev('!!(window.__cost && window.__cost.first && document.getElementById("land-view"))')) !== true;
+          i++
+        )
+          await sleep(100);
+        await sleep(500);
+      }
+      await ev(`window.__cost.kind=${JSON.stringify(kind)}`);
+      await run(WARM, true);
+      const k = await timed(Math.min(frames, 32));
+      out.push(
+        `[${kind}] GPU total ${spread(k.gpuF)}${k.bad ? ' (disjoint)' : ''}; per pass ms/frame: ${Object.entries(k.by)
+          .sort((x, y) => y[1] - x[1])
+          .slice(0, 6)
+          .map(([n, v]) => `${n} ${v.toFixed(2)}`)
+          .join(', ')}`,
+      );
+    }
+    await ev('window.__cost.kind="sun"');
     if (!quick) {
       const rows: [number, string][] = Object.entries(base0.by).map(([k, v]) => [
         v,
