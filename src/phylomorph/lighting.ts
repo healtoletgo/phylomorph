@@ -80,23 +80,12 @@ const HORIZON_AT: Record<BackgroundChoice, number | undefined> = {
 };
 export const horizonOf = (background: BackgroundChoice): number | undefined => HORIZON_AT[background];
 
-/** The sun of a day, for a background with a horizon: at constant angular speed it rises on the left (phase 0), arcs behind the
- * thing, sets on the right and goes round under the ground. `height` is -1 to 1 (0 on the horizon); `direct` fades from 0 to 1 over
- * a short twilight, so the direct light is gone below the horizon. */
-export function dayAt(phase: number): {
-  direction: Direction;
-  height: number;
-  direct: number;
-  colour: [number, number, number];
-  ambient: number;
-} {
-  const a = 2 * Math.PI * phase;
-  const height = Math.sin(a);
+/** The light of a sun at a height (-1 to 1, 0 on the horizon), for a background with a horizon: `direct` fades from 0 to 1 over
+ * a short twilight, so the direct light is gone below the horizon; the colour and the ambient follow the height. */
+export function lightAt(height: number): { direct: number; colour: [number, number, number]; ambient: number } {
   const t = Math.min(1, Math.max(0, (height + 0.04) / 0.2));
   const sun = skyAtHeight(height).sun;
   return {
-    direction: [-0.9 * Math.cos(a), 0.9 * height, -0.3],
-    height,
     direct: t * t * (3 - 2 * t),
     colour: [sun[0] / 255, sun[1] / 255, sun[2] / 255],
     ambient: ambientAt(height),

@@ -18,13 +18,13 @@ import {
   ambientOf,
   type BackgroundChoice,
   colourOf,
-  dayAt,
   directionOf,
   groundOf,
   hillsAt,
   horizonOf,
   isNight,
   type LightChoice,
+  lightAt,
   setFixed,
   type TimeChoice,
 } from './lighting.ts';
@@ -188,17 +188,26 @@ export const stage: {
 };
 const LIVE = ['g-live', 'l-live', 'h-live'];
 const fixed = (s: Scene) => (LIVE.includes(s.canvas.id) ? directionOf(stage.light) : undefined);
-/** a held moment of the cycle (?phase=0.1), for looking at one */
-const held = Number(new URLSearchParams(location.search).get('phase') ?? Number.NaN);
-const phaseAt = (t: number): number => (Number.isFinite(held) ? held : page.phase(t));
-/** is the sun a day, rising and setting behind the hills? */
-const daily = (s: Scene): boolean => !fixed(s) && horizonOf(stage.ground) !== undefined;
-
+/** how high the sun is over a background's horizon (0 on it, 1 at the top of its arc; below 0 set), from where its direction
+ * falls in the view */
+const heightOver = (dir: [number, number, number], horizon: number): number => (horizon - discY(dir)) / 0.45;
+const discY = (dir: [number, number, number]): number => 0.5 - 0.5 * dir[1] * 1.6;
 /** The sun's direction toward it, turning at constant speed once a breath: from behind the camera (z toward the viewer), out
  * past the upper right, behind the thing, back past the lower left. A distant light: one direction across the whole thing. */
 export const sunWay = (phase: number): [number, number, number] => {
   const a = TAU * phase;
   return [0.9 * Math.sin(a), 0.55 * Math.sin(a), Math.cos(a)];
+};
+/** a live scene's background goes on its frame, so the sun's disc (its own canvas, between) can sit behind the hills */
+const paint = (s: Scene, css: string): void => {
+  const live = LIVE.includes(s.canvas.id);
+  (live && s.canvas.parentElement ? s.canvas.parentElement : s.canvas).style.background = css;
+  const back = document.getElementById(`${s.canvas.id}-sun`);
+  if (back) {
+    const h = horizonOf(stage.ground);
+    back.style.maskImage =
+      h === undefined ? 'none' : `linear-gradient(180deg, #000 ${h * 100}%, transparent ${h * 100}%)`;
+  }
 };
 /** The sun as a distant key light, aimed afresh every frame; its disc (see `sunDisc`) shows where the direction falls. */
 export function sun(s: Scene): void {
@@ -212,61 +221,71 @@ export function sun(s: Scene): void {
         night: isNight(stage.time),
         ambient: ambientOf(stage.time),
       });
-      s.canvas.style.background = groundOf(stage.ground, stage.time);
-    } else if (daily(s)) {
-      const d = dayAt(phase);
+      paint(s, groundOf(stage.ground, stage.time));
+    } else if (horizonOf(stage.ground) !== undefined) {
+      const dir = sunWay(phase);
+      const h = heightOver(dir, horizonOf(stage.ground) ?? 0.5);
+      const d = lightAt(h);
       s.set({
-        key: { direction: d.direction, strength: d.direct, colour: d.colour },
-        night: heightNight(d.height),
+        key: { direction: dir, strength: d.direct, colour: d.colour },
+        night: heightNight(h),
         ambient: d.ambient,
       });
-      s.canvas.style.background = hillsAt(d.height);
+      paint(s, hillsAt(h));
     } else {
       s.set({
         key: { direction: sunWay(phase), strength: 1, colour: colourOf(stage.time) },
         night: isNight(stage.time),
         ambient: ambientOf(stage.time),
       });
-      s.canvas.style.background = groundOf(stage.ground, stage.time);
+      paint(s, groundOf(stage.ground, stage.time));
     }
   };
   aim(0.25);
   if (LIVE.includes(s.canvas.id)) stage.aims.push(() => aim(last));
   if (reduced.matches) return;
   const tick = (t: number) => {
-    aim(phaseAt(t));
+    aim(page.phase(t));
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
 }
 const heightNight = (h: number): boolean => h < NIGHT_BELOW * 0.5;
 /** The sun's disc: a glowing orb of constant size (it is far away) where the direction falls in the view, far behind the
- * thing so the thing hides it, and not drawn while the direction points from behind the camera. With a horizon it is a day's
- * sun: the hills hide it, so it shrinks to nothing as it sinks past the horizon line. */
-export function sunDisc(s: Scene, radius = 0.07): void {
-  const day = (f: Frame) => dayAt(f.still ? 0.25 : phaseAt(f.t));
+ * thing so the thing hides it, and not drawn while the direction points from behind the camera. With a horizon the hills hide
+ * it: it is not drawn once it has sunk to the horizon line. */
+export function sunDisc(s: Scene, radius = 0.07, owner: Scene = s): void {
   s.add({
     at: (f) => {
-      if (daily(s)) {
-        const d = day(f);
-        return { box: [0.5 + 0.5 * d.direction[0], (horizonOf(stage.ground) ?? 0.5) - 0.45 * d.height] };
-      }
       const [x, y] = sunWay(cycle(f));
       return { box: [0.5 + 0.5 * x, 0.5 - 0.5 * y * 1.6] };
     },
     depth: -3,
     material: { glow: 1, colour: hex('#fff3c8') },
     drops: (f) => {
-      if (fixed(s)) return [];
-      const r = (size(f) * radius * 0.45) ** 2;
-      if (daily(s)) {
-        const d = day(f);
-        const v = Math.min(1, Math.max(0, d.height / 0.12 + 0.3));
-        return v > 0 ? [drop(0, 0, r * v * v, {})] : [];
-      }
-      return sunWay(cycle(f))[2] < 0 ? [drop(0, 0, r, {})] : [];
+      if (fixed(owner)) return [];
+      const dir = sunWay(cycle(f));
+      if (dir[2] >= 0) return [];
+      return [drop(0, 0, (size(f) * radius * 0.45) ** 2, {})];
     },
   });
+}
+
+/** a live scene's sun disc on a canvas of its own under the scene: the frame's hills show over it (masked at the horizon line) */
+function liveDisc(id: string): void {
+  const main = document.getElementById(id) as HTMLCanvasElement;
+  const frame = main.parentElement;
+  if (!frame) return;
+  frame.style.position = 'relative';
+  const back = document.createElement('canvas');
+  back.id = `${id}-sun`;
+  back.setAttribute('aria-hidden', 'true');
+  back.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;background:transparent';
+  frame.insertBefore(back, main);
+  main.style.position = 'relative';
+  main.style.background = 'transparent';
+  const owner = main as unknown as { id: string };
+  plain(back.id, (b) => sunDisc(b, 0.07, { canvas: owner } as unknown as Scene), { ambient: 0.55 });
 }
 
 /** a live example of the home page: drawn by the library, with the one light that orbits it once a breath (`sun: false`: no
@@ -283,7 +302,8 @@ export function demo(
     (s) => {
       build(s);
       if (!orbits) return;
-      sunDisc(s);
+      if (LIVE.includes(id)) liveDisc(id);
+      else sunDisc(s);
       sun(s);
     },
     { ambient: 0.55, ...rest },
