@@ -23,13 +23,6 @@ interface Axis {
 }
 const add = (a: V, b: V): V => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const cross = (a: V, b: V): V => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const turn = (a: V, k: V, t: number): V => {
-  const c = Math.cos(t);
-  const s = Math.sin(t);
-  const d = k[0] * a[0] + k[1] * a[1] + k[2] * a[2];
-  const x = cross(k, a);
-  return [0, 1, 2].map((i) => (a[i] as number) * c + (x[i] as number) * s + (k[i] as number) * d * (1 - c)) as V;
-};
 
 export interface Tree {
   axes: Axis[];
@@ -107,42 +100,33 @@ export const WOOD_MATERIAL = { translucency: 0.1, tint: TR.wood.map((v) => v * 2
 export const LEAF_COLOUR = hex('#4b7932');
 export const WOOD_COLOUR = hex('#5f4d3e');
 
-/** a wind step: how far the whole tree leans (w, -1..1) and the lag of each leaf's own swing */
-export interface Wind {
-  w: number;
-  phase: number;
-}
-
-/** every leaf's drops placed in the world: base through `place` (sway then compression), its own bone swung about the
- * horizontal axis across the wind by its own lag */
-export function leavesAt(
-  tree: Tree,
-  origin: V,
-  sway: (p: V, w: number) => V,
-  shift: (p: V) => V,
-  wind: Wind,
-  level: (i: number) => number,
-): Drop[] {
+/** every leaf's drops placed in the world at rest: base through `shift` (the compression), each drop carrying its bend (its
+ * offset from the leaf's base and the lag of the leaf's own swing); the wind (ink/bend.ts) leans and swings them on the GPU */
+export function leavesAt(tree: Tree, origin: V, shift: (p: V) => V, level: (i: number) => number): Drop[] {
   const out: Drop[] = [];
-  const across: V = [-0.37, 0, 0.93];
   tree.leaves.forEach((lf, i) => {
     const lag = ((lf.no % 997) / 997) * 2.4;
-    const own = Math.sin(wind.phase - lag);
-    const th = 0.28 * own * wind.w;
-    const dir = turn(lf.dir, across, th);
-    const n = turn(lf.n, across, th);
+    const dir = lf.dir;
+    const n = lf.n;
     const side = cross(n, dir);
-    const base = shift(add(origin, sway(lf.at, wind.w)));
+    const base = shift(add(origin, lf.at));
     const set = (tree.pieces[i] as Drop[][])[level(i)] as Drop[];
     const g = 0.25 * lf.len;
     for (const d of set) {
       const q = clamp(d.x / lf.len, 0, 1.2);
+      const z = d.z ?? 0;
+      const r: V = [
+        dir[0] * d.x + side[0] * d.y + n[0] * z,
+        dir[1] * d.x + side[1] * d.y + n[1] * z,
+        dir[2] * d.x + side[2] * d.y + n[2] * z,
+      ];
       out.push({
         ...d,
-        x: base[0] + dir[0] * d.x + side[0] * d.y + n[0] * (d.z ?? 0),
-        y: base[1] + dir[1] * d.x + side[1] * d.y + n[1] * (d.z ?? 0) - g * q * q,
-        z: base[2] + dir[2] * d.x + side[2] * d.y + n[2] * (d.z ?? 0),
+        x: base[0] + r[0],
+        y: base[1] + r[1] - g * q * q,
+        z: base[2] + r[2],
         normal: n,
+        bend: [r[0], r[1], r[2], lag],
       });
     }
   });

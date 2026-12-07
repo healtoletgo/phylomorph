@@ -11,10 +11,12 @@ import {
   EYE,
   type Frame,
   hex,
+  NO_BEND,
   type Projection,
   projection,
   radiusAt,
   type Scene,
+  type Wind,
 } from '../../ink/index.ts';
 import { setOverride, setWorld, worldNumber } from '../../ink/number.ts';
 import { sunWay } from '../home-kit.ts';
@@ -27,11 +29,9 @@ const TAU = Math.PI * 2;
 const add3 = (a: V, b: V): V => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const ELEVATION = (35 * Math.PI) / 180;
 const BREATH_MS = 10000;
-/** the breath in steps of a cycle: the scene draws when something changes, so the sway is a change 15 times a second */
-const BREATH_STEPS = 150;
-let breathStep = 0;
-/** the breath lays the tree out again (about a tenth of a second); it is held back so that costs at most one frame in six, and a turn, a pan or a sun change never waits behind it */
-let breathAfter = 0;
+/** the breath's steps a second: the scene draws when something changes, so the sway is a change this often (the GPU bends the drops; nothing is laid out again) */
+const BREATH_RATE = 15;
+let breath = 0;
 const state: {
   turn: number;
   phase: number;
@@ -103,16 +103,9 @@ const turnAt = (_f: { t: number }): number => state.turn;
 const t0 = performance.now();
 if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
   setInterval(() => {
-    const k = Math.floor(((performance.now() - t0) / BREATH_MS) * BREATH_STEPS) % BREATH_STEPS;
-    if (k === breathStep || performance.now() < breathAfter) return;
-    breathStep = k;
+    breath = (((performance.now() - t0) / BREATH_MS) * TAU) % TAU;
     drawAll();
-    // the draw runs in the next animation frame, after this one is queued: how long that frame took holds the next breath back
-    requestAnimationFrame((from) => {
-      const end = performance.now();
-      breathAfter = end + 5 * (end - from);
-    });
-  }, 33);
+  }, 1000 / BREATH_RATE);
 setWorld(Number(new URLSearchParams(location.hash.slice(1)).get('world') ?? 0));
 let ground = makeGround();
 let landAir = landHeights();
@@ -300,13 +293,18 @@ function viewer(id: string, fromEye: boolean): void {
     // the tree: every point at its real place, through the compression; the page's breath sways it, more toward the top
     const base = readHeight(Math.hypot(...TREE_AT), Math.atan2(TREE_AT[1], TREE_AT[0]));
     const origin: V = [TREE_AT[0], base, TREE_AT[1]];
-    // the wind: the tree leans more toward its top, and each leaf swings on its own bone with its own lag
-    const sway = (p: V, w: number): V => {
-      const k = (p[1] / 5.5) ** 2 * 0.18 * w;
-      return [p[0] + k, p[1], p[2] + 0.4 * k];
-    };
+    // the wind: the tree leans more toward its top, and each leaf swings on its own bone with its own lag (on the GPU, ink/bend.ts)
+    const wind = (): Wind => ({
+      amount: Math.sin(breath),
+      phase: breath,
+      base: origin[1],
+      height: 5.5,
+      lean: 0.18,
+      toward: [1, 0.4],
+      swing: 0.28,
+      across: [-0.37, 0, 0.93],
+    });
     const shift = (p: V): V => compress(p[0], p[1], p[2], COMPRESSION_RADIUS, state.squeeze) as V;
-    const phaseNow = (): number => (TAU * breathStep) / BREATH_STEPS;
     /** detail by size on the page: a leaf's drops are its whole self when it is more than a few pixels, its blade alone when small, a few drops when tiny */
     const lodOf = (f: Frame): { key: number; level: (i: number) => number } => {
       const cam = camera(f);
@@ -320,13 +318,13 @@ function viewer(id: string, fromEye: boolean): void {
       };
       return { key: Math.round(Math.log2(unit) * 3), level };
     };
-    /** a tree layer laid out again only when the breath step, the compression or the size step on the page changes (not for the sun, light, turn: the renderer puts those on the page) */
+    /** a tree layer laid out again only when the compression or the size step on the page changes (not for the sun, light, turn: the renderer puts those on the page) */
     const kept = <T>(make: (f: Frame, lod: ReturnType<typeof lodOf>) => T, byLod = false): ((f: Frame) => T) => {
       let key = '';
       let out: T;
       return (f) => {
         const lod = lodOf(f);
-        const k = `${breathStep}|${state.squeeze}|${byLod ? lod.key : ''}`;
+        const k = `${state.squeeze}|${byLod ? lod.key : ''}`;
         if (k !== key || out === undefined) {
           key = k;
           out = make(f, lod);
@@ -337,15 +335,14 @@ function viewer(id: string, fromEye: boolean): void {
     s.add({
       depth: 0.5,
       material: { colour: WOOD_COLOUR, ...WOOD_MATERIAL },
-      drops: kept(() => woodAt(tree, (p: V) => shift(add3(origin, sway(p, Math.sin(phaseNow())))))),
+      wind,
+      drops: kept(() => woodAt(tree, (p: V) => shift(add3(origin, p))).map((d) => ({ ...d, bend: NO_BEND }))),
     });
     s.add({
       depth: 0.5,
       material: { colour: LEAF_COLOUR, opacity: 0.94, ...LEAF_MATERIAL },
-      drops: kept(
-        (_f, lod) => leavesAt(tree, origin, sway, shift, { w: Math.sin(phaseNow()), phase: phaseNow() }, lod.level),
-        true,
-      ),
+      wind,
+      drops: kept((_f, lod) => leavesAt(tree, origin, shift, lod.level), true),
     });
     // the grass: full tufts within 7 m of the eye, the far row's tuft beyond
     s.add({

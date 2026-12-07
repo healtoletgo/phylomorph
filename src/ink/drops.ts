@@ -4,7 +4,9 @@
 import { coverage, fieldAt } from './field.ts';
 
 export type Point = readonly [number, number];
+
 /** a place in the world, for a drop or a stroke drawn through a camera (design section 12) */
+import type { Bend } from './bend.ts';
 export type Point3 = readonly [number, number, number];
 const zOf = (p: Point | Point3): number | undefined => (p as readonly number[])[2];
 export interface Drop {
@@ -28,6 +30,8 @@ export interface Drop {
   normal?: Point3;
   /** how the stroke it came from rounds across it, when not the default (see StrokeOptions.crossSection) */
   section?: CrossSection;
+  /** where it sits in its thing's wind (bend.ts): the wind bends it on the GPU, so a breath never lays it out again. Only for drops in the world. */
+  bend?: Bend;
 }
 /** How a stroke's surface rounds across it: 'round', a long mound (the default: a brush stroke); 'folded', a leaf's upper
  * surface: a slight valley along the midrib, each half arching gently up and out, the margin turning down at the edge; 'grooved', a groove: the round mound turned in; 'raised': a round ridge lying on the surface of the stroke that shares

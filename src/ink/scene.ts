@@ -4,6 +4,7 @@
 // Page elements sit on things by one call; a button sitting on a thing is its press and its text its name.
 
 import { airShare, exposureFromAir, lightFromAir, moonLevel, phaseLevel } from './air.ts';
+import { type Wind, windUniforms } from './bend.ts';
 import { moonSky } from './bodies.ts';
 import { type CameraSpec, type Projection, projection, projectMesh, type Vec3 } from './camera.ts';
 import type { CloudSky } from './clouds.ts';
@@ -56,6 +57,8 @@ export interface ThingSpec {
   grown?: boolean;
   /** its material: its colour and how it is drawn (plain ink when left out); a grown part may carry only a colour */
   material?: OrFrame<Material>;
+  /** how the air moves it now: its drops that carry a `bend` lean and swing by it on the GPU, so a breath lays nothing out again (world drops) */
+  wind?: OrFrame<Wind>;
   /** its drops, in its own frame */
   drops?: OrFrame<readonly Drop[]>;
   /** a surface of triangles, in its own frame: drawn with its drops, lit as its own normals say */
@@ -545,6 +548,7 @@ export function scene(
             y: d.y,
             ...(th.world && d.z !== undefined ? { z: d.z } : {}),
             ...(th.world && d.normal ? { normal: d.normal } : {}),
+            ...(th.world && d.bend ? { bend: d.bend } : {}),
             mass: d.mass,
             rgb:
               d.back && backColour
@@ -566,7 +570,7 @@ export function scene(
       }
       // a field of one thing keeps that thing's own array (so the renderer's keep of it holds); several are joined
       if (th.world && theView && uni && !fl.drops.length && !fl.world)
-        fl.world = { drops: pd.out, view: theView, uniforms: uni };
+        fl.world = { drops: pd.out, view: theView, uniforms: uni, wind: windUniforms(value(th.spec.wind, f)) };
       else {
         // one field of several things (or of a thing that is not in the world): all on the page
         if (fl.world) {

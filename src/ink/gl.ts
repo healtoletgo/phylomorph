@@ -14,6 +14,7 @@
 // need to know which.
 
 import { AIR_GLSL, airTables, MS_H, MS_W, ridgeShadow, TR_H, TR_W } from './air.ts';
+import { type Bend, WIND_FLOATS } from './bend.ts';
 import {
   DRAW_K,
   drawnMoon,
@@ -82,6 +83,8 @@ export interface PageDrop {
   /** in the world (see Field.world): its place's depth, and how its surface faces, when it says */
   z?: number;
   normal?: readonly [number, number, number];
+  /** its place in its thing's wind (bend.ts) */
+  bend?: Bend;
 }
 /** Drops left in the world, in their own space, with the view that puts them on the page: the GPU does that, so a camera's move is the view's uniforms. */
 export interface WorldDrops {
@@ -89,6 +92,8 @@ export interface WorldDrops {
   view: View;
   /** the view as its uniforms (view.ts) */
   uniforms: Float32Array;
+  /** the wind that bends them now (bend.ts windUniforms); drops carrying a bend lean and swing by it, with nothing laid out again */
+  wind?: Float32Array;
 }
 /** One field to ink: its drops, its depth, and its depth cues. */
 export interface Field {
@@ -1397,7 +1402,7 @@ function setUp(gl: WebGL2RenderingContext): Gl {
     ['jp', project.piece],
     ['jd', project.drop],
   ] as const)
-    for (const n of ['uView', 'uHard', 'uReach']) U[`${k}${n.slice(1)}`] = gl.getUniformLocation(p, n);
+    for (const n of ['uView', 'uWind', 'uHard', 'uReach']) U[`${k}${n.slice(1)}`] = gl.getUniformLocation(p, n);
   U['fMerge'] = gl.getUniformLocation(field, 'uMerge');
   U['pMerge'] = gl.getUniformLocation(piece, 'uMerge');
   U['pRelief'] = gl.getUniformLocation(piece, 'uRelief');
@@ -1712,8 +1717,8 @@ function residentFor(G: Gl, w: WorldDrops, hard: boolean): Held {
     hard,
     pbuf,
     lbuf,
-    pvao: attribs(gl, pbuf, 12, SRC_PIECE),
-    lvao: attribs(gl, lbuf, 5, SRC_DROP),
+    pvao: attribs(gl, pbuf, 14, SRC_PIECE),
+    lvao: attribs(gl, lbuf, 6, SRC_DROP),
   };
   held.set(w.drops, h);
   return h;
@@ -1731,8 +1736,9 @@ function worldBoxOf(
   return b ? [b[0] - margin, b[1] - margin, b[2] + margin, b[3] + margin] : [0, 0, w, h];
 }
 let reachKept: Float32Array | null = null;
+const NO_WIND = new Float32Array(WIND_FLOATS);
 /** The world's drops put on the page by the vertex shaders, into the instance buffers the field's shaders read (transform feedback): the view's uniforms are all that changes. */
-function projectResident(G: Gl, r: Held, view: Float32Array, hard: boolean): void {
+function projectResident(G: Gl, r: Held, view: Float32Array, hard: boolean, wind: Float32Array): void {
   const { gl, U } = G;
   reachKept ??= reachTable();
   gl.enable(gl.RASTERIZER_DISCARD);
@@ -1748,16 +1754,19 @@ function projectResident(G: Gl, r: Held, view: Float32Array, hard: boolean): voi
     if (!n) return;
     gl.useProgram(prog);
     gl.uniform4fv(U[`${k}View`] ?? null, view);
+    gl.uniform4fv(U[`${k}Wind`] ?? null, wind);
     gl.uniform1f(U[`${k}Hard`] ?? null, hard ? 1 : 0);
     gl.uniform1fv(U[`${k}Reach`] ?? null, reachKept as Float32Array);
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER, into);
     gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER, n * per * 4, gl.STREAM_COPY);
     gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, into);
+    gl.bindBuffer(gl.ARRAY_BUFFER, null);
     gl.beginTransformFeedback(gl.POINTS);
     gl.drawArrays(gl.POINTS, 0, n);
     gl.endTransformFeedback();
     gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
+    gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER, null);
   };
   pass(G.project.piece, 'jp', r.pvao, G.pinst, r.np, OUT_PIECE);
   pass(G.project.drop, 'jd', r.lvao, G.inst, r.nl, OUT_DROP);
@@ -1925,7 +1934,7 @@ function drawGl(
       };
       keptDrops.set(f.key, K);
     }
-    if (resident && f.world) projectResident(G, resident, f.world.uniforms, hard);
+    if (resident && f.world) projectResident(G, resident, f.world.uniforms, hard, f.world.wind ?? NO_WIND);
     const { pieces, lone, cuts } = K ?? { pieces: [] as Piece[], lone: [] as number[], cuts: null };
     const np = resident ? resident.np : pieces.length;
     const nl = resident ? resident.nl : lone.length;
