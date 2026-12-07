@@ -3720,7 +3720,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     };
   }
   function fieldSize(G, w, h, dpr = 1) {
-    const fs = Math.min(fieldScale(w, h, dpr), G.most / w, G.most / h);
+    const fs = Math.min(0.5, fieldScale(w, h, dpr), G.most / w, G.most / h);
     const need = [Math.max(1, Math.ceil(w * fs)), Math.max(1, Math.ceil(h * fs))];
     const fw = grown(G.fw, need[0]);
     const fh = grown(G.fh, need[1]);

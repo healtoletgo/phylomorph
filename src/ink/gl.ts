@@ -1530,7 +1530,7 @@ function setUp(gl: WebGL2RenderingContext): Gl {
 
 /** The ink buffer grown to hold a scene of w × h CSS px; gives the scene's part of it, in texels. */
 function fieldSize(G: Gl, w: number, h: number, dpr = 1): [number, number] | null {
-  const fs = Math.min(fieldScale(w, h, dpr), G.most / w, G.most / h);
+  const fs = Math.min(0.5, fieldScale(w, h, dpr), G.most / w, G.most / h);
   const need: [number, number] = [Math.max(1, Math.ceil(w * fs)), Math.max(1, Math.ceil(h * fs))];
   const fw = grown(G.fw, need[0]);
   const fh = grown(G.fh, need[1]);
