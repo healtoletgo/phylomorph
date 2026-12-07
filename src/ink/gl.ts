@@ -276,7 +276,7 @@ const DBG = typeof location !== 'undefined' ? +(/debug=(\d+)/.exec(location.hash
 const FS_MESH = `#version 300 es
 precision highp float;
 #define DBG ${DBG}
-in vec3 vN, vC, vP, vWP, vWN; in vec2 vHz; in float vZ, vO, vT; uniform vec3 uCol, uMore, uLens, uCr, uCu, uCo, uSun, uMoonKey; uniform float uWorld; uniform vec2 uClear; uniform float uOwn;
+in vec3 vN, vC, vP, vWP, vWN; in vec2 vHz; in float vZ, vO, vT; uniform vec3 uCol, uMore, uLens, uCr, uCu, uCo, uSun, uMoonKey, uEye; uniform float uWorld; uniform vec2 uClear; uniform float uOwn;
 ${CLOUD_FIELD}
 // uClear: a face that shows nothing (front, back) writes nothing, so it hides nothing behind it
  // uOwn: colour per vertex // uMore: its warmth, brightness and halo, as a drop writes them
@@ -285,7 +285,7 @@ void main(){ float v=${MESH_F}.;
   // a mesh with a place in the world: its page normal is the real normal turned by the camera's axes, its distance the real one from
   // the eye, and its light's visibility the key's elevation against the land's horizon toward the key's bearing (soft over about a degree: the sun's disc and the ridge's own roughness)
   vec3 nP=vN; float dist=vZ, kv=0.;
-  if(uWorld>.5){ vec3 wn=normalize(vWN); nP=vec3(dot(wn,uCr),dot(wn,uCu),dot(wn,uCo)); dist=length(vWP-vec3(0.,1.87,0.))*1e-3;
+  if(uWorld>.5){ vec3 wn=normalize(vWN); nP=vec3(dot(wn,uCr),dot(wn,uCu),dot(wn,uCo)); dist=length(vWP-uEye)*1e-3;
     vec3 src=uSun.y>-.026 ? uSun : uMoonKey; float el=asin(clamp(src.y,-1.,1.)), hz=(src.x*.6+src.z*.8)>0. ? vHz.x : vHz.y;
     float cs0=cloudShade(vWP,src); float rg=.05+.95*smoothstep(-.03,.10,el-hz); if(DBG==10) cs0=1.; if(DBG==11) rg=1.; kv=vis(rg,0.,cs0); // the deck takes the key (what it takes comes back as the dome's light, below)
     kv=max(kv,.03); } // g2v reads a visibility under .025 as 'this surface has no key' and lights it in full: a deep shadow must stay a shadow
@@ -1475,7 +1475,7 @@ function setUp(gl: WebGL2RenderingContext): Gl {
   U['mOwn'] = gl.getUniformLocation(mesh, 'uOwn');
   U['mClear'] = gl.getUniformLocation(mesh, 'uClear');
   U['mLens'] = gl.getUniformLocation(mesh, 'uLens');
-  for (const n of ['uCr', 'uCu', 'uCo', 'uSun', 'uMoonKey', 'uWorld', ...CLOUD_NAMES])
+  for (const n of ['uCr', 'uCu', 'uCo', 'uSun', 'uMoonKey', 'uEye', 'uWorld', ...CLOUD_NAMES])
     U[`m${n.slice(1)}`] = gl.getUniformLocation(mesh, n);
   for (const n of ['uSource', 'uBox', 'uStep']) U[`contour:${n}`] = gl.getUniformLocation(contour, n);
   for (const n of ['uContour', 'uSurface', 'uPixels', 'uRetreat', 'uWidth', 'uColour'])
@@ -1897,7 +1897,10 @@ function drawGl(
   const { gl } = G;
   G.counts = { pieces: 0, drops: 0 };
   G.air = air;
-  const eyeSky = !!air && lens[0] > 0 && Math.hypot(air.at[0], air.at[2]) < 0.01 && Math.abs(air.at[1] - 1.87) < 0.01;
+  const eyeSky =
+    !!air &&
+    lens[0] > 0 &&
+    Math.hypot(air.at[0] - air.eye.at[0], air.at[1] - air.eye.at[1], air.at[2] - air.eye.at[2]) < 0.01;
   if (air && lens[0] > 0) buildAir(G, air, !!(air.radiance && eyeSky));
   const rad = air?.radiance && eyeSky ? radianceOf(G, W, H) : null;
   const target = rad?.fbo ?? null;
@@ -2257,7 +2260,11 @@ function drawGl(
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.disable(gl.SCISSOR_TEST);
   }
-  if (air && lens[0] > 0 && Math.hypot(air.at[0], air.at[2]) < 0.01 && Math.abs(air.at[1] - 1.87) < 0.01) {
+  if (
+    air &&
+    lens[0] > 0 &&
+    Math.hypot(air.at[0] - air.eye.at[0], air.at[1] - air.eye.at[1], air.at[2] - air.eye.at[2]) < 0.01
+  ) {
     // the air's own light, under everything drawn: it fills what is still clear
     gl.useProgram(G.sky);
     gl.bindFramebuffer(gl.FRAMEBUFFER, target);
@@ -2841,6 +2848,7 @@ function drawMesh(G: Gl, m: FieldMesh, w: number, h: number): void {
     gl.uniform3f(G.U['mCu'] ?? null, air.up[0], air.up[1], air.up[2]);
     gl.uniform3f(G.U['mCo'] ?? null, air.out[0], air.out[1], air.out[2]);
     gl.uniform3f(G.U['mSun'] ?? null, air.sun[0], air.sun[1], air.sun[2]);
+    gl.uniform3f(G.U['mEye'] ?? null, air.eye.at[0], air.eye.at[1], air.eye.at[2]);
     setClouds(gl, (n) => G.U[`m${n.slice(1)}`] ?? null, air.clouds, air.sun);
     const mk = air.moon?.key ?? [-air.sun[0], -air.sun[1], -air.sun[2]];
     gl.uniform3f(G.U['mMoonKey'] ?? null, mk[0], mk[1], mk[2]);

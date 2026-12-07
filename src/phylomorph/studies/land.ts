@@ -137,7 +137,8 @@ const scaleOutside = (w: number, h: number): number =>
   Math.min((0.75 * w) / (2 * radiusAt(state.squeeze)), (0.8 * h) / (100 * grown()));
 /** the camera outside: 35 degrees above the horizontal, a long lens, looking at the centre, turned about the disk by `turn` */
 function outside(turn: number, f: Frame): Camera {
-  const [px, pz] = view.pan;
+  const px = eye.at[0] + view.pan[0];
+  const pz = eye.at[2] + view.pan[1];
   const out: V = [Math.sin(turn) * Math.cos(ELEVATION), Math.sin(ELEVATION), Math.cos(turn) * Math.cos(ELEVATION)];
   // the disk, 2A across, fills three quarters of the width
   const k = scaleOutside(f.w, f.h);
