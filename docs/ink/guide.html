@@ -1101,8 +1101,8 @@ void main(){
   var kind = (cover, shape, density) => ({ cover, shape, density });
   var CIRRUS = kind([0.4, 0.6], [0.52, 0.62], [8e-3, 0.016]);
   var SKIES = [
-    [null, null],
     [kind([0.35, 0.5], [0.12, 0.2], [1, 1.3]), null],
+    [null, null],
     [null, CIRRUS],
     [kind([0.36, 0.48], [0.15, 0.25], [1, 1.3]), kind([0.3, 0.5], [0.52, 0.62], [7e-3, 0.014])],
     [kind([0.5, 0.62], [0.35, 0.42], [0.9, 1.2]), kind([0.5, 0.65], [0.85, 0.95], [0.012, 0.022])],
@@ -1153,8 +1153,8 @@ uniform sampler2D uCN; uniform vec4 uCL[${MAX_LAYERS}], uCW[${MAX_LAYERS}], uCS;
 vec2 cloudRot(vec2 v, float a){ float c=cos(a), s=sin(a); return vec2(c*v.x-s*v.y, s*v.x+c*v.y); }
 float cloudAt(vec2 q, int i, float bias){
   vec4 L=uCL[i], W=uCW[i]; float s=L.z, t=uCS.y;
-  float cell=8000.*pow(.0625,pow(s,.8)), tile=8.*cell;
-  float stretch=1.+.5*(1.-smoothstep(0.,.3,s))+1.6*exp(-pow((s-.58)/.12,2.)); // streaks for cirrus
+  float cell=8000.*pow(.0625,pow(s,.8))*mix(.16,1.,smoothstep(.3,.55,s)), tile=8.*cell; // low clouds are heaps a few hundred metres to a few km across, not banks of a hundred km
+  float stretch=1.+.15*(1.-smoothstep(0.,.3,s))+1.6*exp(-pow((s-.58)/.12,2.)); // streaks for cirrus
   vec2 wd=W.xy/max(length(W.xy),1e-3), pp=vec2(-wd.y,wd.x);
   vec2 base=q-W.xy*t+W.zw;
   vec2 rb=vec2(dot(base,wd)/stretch,dot(base,pp))/tile;
@@ -1167,12 +1167,12 @@ float cloudAt(vec2 q, int i, float bias){
   for(int k=0;k<4;k++){
     float fk=float(k);
     float sc=exp2(fk)*(1.+.13*sin(fk*2.3+1.)); // a size that is not an exact doubling
-    vec2 r=cloudRot(rb*(1.+.3*fk*mix(1.,bank,.5))*sc*.5+wp*(.09-.015*fk),.9*fk+.35*fk*fk);
+    vec2 r=cloudRot(rb*(1.+.3*fk*mix(1.,bank,.5))*sc*.5+wp*(.09-.015*fk)*mix(.35,1.,smoothstep(.3,.55,s)),.9*fk+.35*fk*fk);
     r+=vec2(.07*sin(t*5e-4*(1.+fk)+fk*1.7),.07*cos(t*4e-4*(1.+.7*fk)+fk))+vec2(fk*.173,fk*.311);
     vec4 tx=texture(uCN,r,bias); n+=a*(k==0?tx.r:k==1?tx.g:k==2?tx.b:tx.a); wt+=a; a*=.5; }
   n/=wt;
   n=clamp(.5+(n-.5)*2.4,0.,1.); // the octaves average toward .5: spread them, so a coverage threshold finds clouds and gaps (they had stayed under it)
-  float th=mix(.8,.12,L.y)+(.5-bank)*.4, edge=mix(.32,.1,smoothstep(0.,.5,s))+.1*smoothstep(.5,1.,s)+.12*smoothstep(.45,.8,s); // the high cells are soft
+  float th=mix(.8,.12,L.y)+(.5-bank)*.4, edge=mix(.19,.1,smoothstep(0.,.5,s))+.1*smoothstep(.5,1.,s)+.12*smoothstep(.45,.8,s); // the high cells are soft
   return smoothstep(th,th+edge,n)*(.55+.45*n);
 }
 const float CLOUD_K=6.;
@@ -1205,7 +1205,7 @@ vec3 cloudsOver(vec3 w, vec3 X){
   float cs=dot(w,uSun), wm=1.-smoothstep(.06,.1,uSun.y), cm=dot(w,-uSun);
   vec2 sx=uSun.xz/max(uSun.y,.12);
   for(int i=${MAX_LAYERS}-1;i>=0;i--){ if(i>=n) continue; vec4 L=uCL[i];
-    float t=(L.x-1.87)/w.y; vec2 q=w.xz*t;
+    float t=(L.x-1.87)/w.y; float wl=w.y+.16*(1.-smoothstep(.3,.55,L.z)); vec2 q=w.xz*(L.x-1.87)/wl; // a heap has height: seen low, its sides do not flatten to a sheet
     float mb=clamp(-log2(w.y),0.,2.5)+(L.z>.5?.7:0.); // far and fine cells are read blurred, not as flecks
     float d=cloudAt(q,i,mb); float tau=CLOUD_K*L.w*d; float Tc=exp(-tau);
     Tc=mix(1.,Tc,smoothstep(.01,.05,w.y)); if(Tc>.999) continue;
