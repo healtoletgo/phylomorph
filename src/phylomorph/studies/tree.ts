@@ -98,7 +98,11 @@ export function makeTree(no: number, height: number): Tree {
 }
 
 /** the tissue's and the bark's own matter: translucency and tint as the study's `through` and TR say */
-export const LEAF_MATERIAL = { translucency: 0.45, tint: TR.leaf.map((v) => v * 255) as [number, number, number] };
+export const LEAF_MATERIAL = {
+  translucency: 0.3,
+  sheen: 0.5,
+  tint: TR.leaf.map((v) => v * 255) as [number, number, number],
+};
 export const WOOD_MATERIAL = { translucency: 0.1, tint: TR.wood.map((v) => v * 255) as [number, number, number] };
 export const LEAF_COLOUR = hex('#4b7932');
 export const WOOD_COLOUR = hex('#5f4d3e');

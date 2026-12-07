@@ -1545,7 +1545,7 @@ export function growTree(no, height = 5.5) {
           let n0 = v3.add(up, v3.mul(dir, -v3.dot(up, dir)));
           if (Math.hypot(...n0) < 0.2) n0 = v3.cross(dir, nd.f);
           const n = turnAbout(v3.unit(n0), dir, (Lr() - 0.5) * 1.6);
-          leaves.push({ at: nd.p, dir, n, len: height * (0.022 + 0.008 * Lr()), no: partNo(no, id + ':leaf:' + nd.k + ':' + sgn) });
+          leaves.push({ at: nd.p, dir, n, len: height * (0.036 + 0.013 * Lr()), no: partNo(no, id + ':leaf:' + nd.k + ':' + sgn) });
         }
       }
       // a cluster at each twig's end: a few leaves fanned about the heading
@@ -1556,7 +1556,7 @@ export function growTree(no, height = 5.5) {
           const dir = v3.unit(v3.add(turnAbout(v3.add(nd.f, v3.mul(nd.d, 0.9)), nd.f, (j / m) * TAU + Tr()), v3.mul(up, 0.15)));
           let n0 = v3.add(up, v3.mul(dir, -v3.dot(up, dir)));
           if (Math.hypot(...n0) < 0.2) n0 = v3.cross(dir, nd.f);
-          leaves.push({ at: nd.p, dir, n: turnAbout(v3.unit(n0), dir, (Tr() - 0.5) * 1.6), len: height * (0.024 + 0.008 * Tr()), no: partNo(no, id + ':tip:' + j) });
+          leaves.push({ at: nd.p, dir, n: turnAbout(v3.unit(n0), dir, (Tr() - 0.5) * 1.6), len: height * (0.038 + 0.013 * Tr()), no: partNo(no, id + ':tip:' + j) });
         }
       }
       // a branch leaves at the node's azimuth, swung out from the axis; fewer toward the top and the ends
