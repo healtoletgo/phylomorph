@@ -36,7 +36,9 @@ Perf (budget: realtime zoom, pan, animate; last measured sun ~32-35, turn ~25-34
 machine busy):
 - [x] Glow mipmaps: measured not a share (COST_OFF=mip, ozoom field pass 14.6 off vs 11.4-16.6 on; noise ±2 ms). The
   cost is the fixed per-field passes, below.
-- [ ] The overview's small field and ink pairs: a fixed ~3.5 ms each.
+- [ ] The overview's small field and ink pairs: a fixed ~3.5 ms each. Ruled out: mipmaps, unscissored clears, read-backs,
+  invalidate. Untested guess: render-pass switches (fbo, rfbo, target) each load/store the full buffer on a tiled GPU;
+  the fix would batch the small fields into one pass. Noise ±5 ms at ozoom: measure with more runs first.
 - [ ] Field texels capped at half a CSS px: why finer ones drop the mesh ground is unknown; thin strokes lost on phones.
 
 ## From meta/intention.md (doors to keep open; designs go through orin first)
