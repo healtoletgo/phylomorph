@@ -70,10 +70,10 @@ function transmittance(r: number, mu: number): [number, number, number] {
 export function sunTransmittance(h: number, cz: number): [number, number, number] {
   const r = PLANET + h;
   const t = transmittance(r, cz);
-  if (cz >= 0) return t;
-  // the planet's shadow has a penumbra, the sun's width (.0046 rad), so the light fades with the sun's height rather than cutting off
-  const x = Math.min(1, Math.max(-1, (r * Math.sqrt(Math.max(1 - cz * cz, 0)) - PLANET) / (r * 0.0046)));
-  const k = (x + 1) / 2;
+  // the planet's shadow: the sun's height above this point's own horizon (which dips by acos(R/r)), against a penumbra the
+  // sun's width (.0046 rad), so the light fades with the sun's height, continuous through the sun at the level
+  const e = Math.asin(Math.min(1, Math.max(-1, cz))) + Math.acos(Math.min(1, PLANET / r));
+  const k = Math.min(1, Math.max(0, (e + 0.0046) / 0.0092));
   const v = k * k * (3 - 2 * k);
   return [t[0] * v, t[1] * v, t[2] * v];
 }
