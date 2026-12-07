@@ -808,6 +808,7 @@ var Ink = (() => {
     pixels: () => pixels,
     pointAlong: () => pointAlong,
     project: () => project,
+    projection: () => projection,
     radiusAt: () => radiusAt,
     radiusOf: () => radiusOf,
     reliefTerm: () => reliefTerm,
@@ -2921,6 +2922,72 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     }
   }
 
+  // src/ink/camera.ts
+  var dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  var cross = (a, b) => [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0]
+  ];
+  var unit = (a) => {
+    const l = Math.hypot(...a) || 1;
+    return [a[0] / l, a[1] / l, a[2] / l];
+  };
+  function projection(c, f) {
+    const out = unit([c.at[0] - c.to[0], c.at[1] - c.to[1], c.at[2] - c.to[2]]);
+    const right = unit(cross([0, 1, 0], out));
+    const up = cross(out, right);
+    const [cx, cy] = [(c.centre?.[0] ?? 0.5) * f.w, (c.centre?.[1] ?? 0.5) * f.h];
+    const range = Math.hypot(c.at[0] - c.to[0], c.at[1] - c.to[1], c.at[2] - c.to[2]) || 1;
+    const near = c.near ?? 0.05;
+    const focal = c.fov > 0 ? f.h / 2 / Math.tan(c.fov / 2) : 0;
+    const scale = c.scale ?? 1;
+    return {
+      key: `${[...c.at, ...c.to, c.fov, scale, cx, cy, near, f.w, f.h].join(",")}`,
+      out,
+      right,
+      up,
+      project: (p) => {
+        if (c.fov <= 0) {
+          const q2 = [p[0] - c.to[0], p[1] - c.to[1], p[2] - c.to[2]];
+          return [cx + scale * dot(q2, right), cy - scale * dot(q2, up), scale * dot(q2, out)];
+        }
+        const q = [p[0] - c.at[0], p[1] - c.at[1], p[2] - c.at[2]];
+        const d = -dot(q, out);
+        if (d < near) return null;
+        return [cx + focal * dot(q, right) / d, cy - focal * dot(q, up) / d, -(d - range) * focal / range];
+      }
+    };
+  }
+  var NOWHERE = -1e6;
+  function projectMesh(l, pos, nrm, tri) {
+    const p = new Float32Array(pos.length);
+    const n = nrm ? new Float32Array(nrm.length) : void 0;
+    const ok = new Uint8Array(pos.length / 3);
+    for (let i = 0; i < pos.length; i += 3) {
+      const q = l.project([pos[i] ?? 0, pos[i + 1] ?? 0, pos[i + 2] ?? 0]);
+      if (q) {
+        p.set(q, i);
+        ok[i / 3] = 1;
+      } else p.set([0, 0, NOWHERE], i);
+      if (n && nrm) {
+        const v = [nrm[i] ?? 0, nrm[i + 1] ?? 0, nrm[i + 2] ?? 0];
+        n.set([dot(v, l.right), dot(v, l.up), dot(v, l.out)], i);
+      }
+    }
+    if (!tri) return n ? { pos: p, nrm: n } : { pos: p };
+    const keep = [];
+    const all2 = ok.every((v) => v === 1);
+    if (!all2) {
+      for (let t = 0; t < tri.length; t += 3) {
+        const [a, b, d] = [tri[t] ?? 0, tri[t + 1] ?? 0, tri[t + 2] ?? 0];
+        if (ok[a] && ok[b] && ok[d]) keep.push(a, b, d);
+      }
+    }
+    const out = all2 ? tri : new Uint32Array(keep);
+    return n ? { pos: p, nrm: n, tri: out } : { pos: p, tri: out };
+  }
+
   // src/ink/hit.ts
   var onInk = (ds, x, y) => coverage(fieldAt(ds, x, y)) >= 0.5;
   function onTriangles(pts, tris, x, y) {
@@ -3141,6 +3208,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       palette: palettes.gilded,
       key: null,
       night: false,
+      camera: null,
       ambient: 1,
       view: null,
       still: false,
@@ -3191,6 +3259,14 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
         k: f.still ? zoomTo.k >= 0.5 ? 1 : 0 : zoomTo.k
       };
     };
+    const projected = /* @__PURE__ */ new WeakMap();
+    const seen = (l, pos, nrm, tri) => {
+      const kept2 = projected.get(pos);
+      if (kept2 && kept2.key === l.key && kept2.nrm === nrm && kept2.tri === tri) return kept2.out;
+      const out = projectMesh(l, pos, nrm, tri);
+      projected.set(pos, { key: l.key, nrm, tri, out });
+      return out;
+    };
     const value = (v, f) => typeof v === "function" ? v(f) : v;
     function layout(f) {
       for (const th of things) {
@@ -3238,7 +3314,20 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
         const b = boxOf2(th.page);
         th.size = Math.max(b[2] - b[0], b[3] - b[1]);
         const m = value(th.spec.mesh, f);
-        if (m && (m.release ?? 0) < 1) {
+        const cam = inputs.camera ? value(handles.get(inputs.camera)?.spec.camera, f) : void 0;
+        const l = cam ? projection(cam, f) : void 0;
+        if (m && l && (m.release ?? 0) < 1) {
+          const w = seen(l, m.pos, m.nrm, m.tri);
+          th.mesh = {
+            pos: w.pos,
+            nrm: w.nrm ?? m.nrm,
+            tri: w.tri ?? m.tri,
+            ...m.occlusion && { occlusion: m.occlusion },
+            ...m.thickness && { thickness: m.thickness },
+            ...m.colour && { colour: m.colour },
+            ...m.release === void 0 ? {} : { release: m.release }
+          };
+        } else if (m && (m.release ?? 0) < 1) {
           const onPage = (local) => {
             if (zm.k === 0 && th.xf.s === 1 && th.xf.x === 0 && th.xf.y === 0) return local;
             const pos = new Float32Array(local.length);

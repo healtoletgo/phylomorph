@@ -3,6 +3,7 @@
 // together only within a thing and the parts grown from it. Depth is a thing's: nearer larger, any real number.
 // Page elements sit on things by one call; a button sitting on a thing is its press and its text its name.
 
+import { type CameraSpec, type Projection, projection, projectMesh } from './camera.ts';
 import type { Drop } from './drops.ts';
 import type { Frame } from './frame.ts';
 import { type Field, type FieldMesh, type Item, type PageDrop, renderer } from './gl.ts';
@@ -40,6 +41,8 @@ export interface ThingSpec {
   drops?: OrFrame<readonly Drop[]>;
   /** a surface of triangles, in its own frame: drawn with its drops, lit as its own normals say */
   mesh?: OrFrame<Mesh | null>;
+  /** a camera, in place of drops: a place in 3-D, where it looks, and its fov (0 orthographic); a scene names one to draw through */
+  camera?: CameraSpec;
   /** a light: its radius (in its own frame), its strength, and −1 for shade */
   light?: OrFrame<{ radius: number; strength: number; sign?: number }>;
   /** for places { tri, weights }: three of its drops to a triangle */
@@ -70,6 +73,8 @@ export interface Inputs {
   palette?: Palette;
   key?: KeyLight | null;
   night?: boolean;
+  /** the camera thing this scene draws through (see camera.ts); none: the default, orthographic, facing the page, which is the identity */
+  camera?: Thing | null;
   /** the light that falls on everything evenly, from no direction, 0 to 1 (default 1: a thing shows its own colour) */
   ambient?: number;
   /** a debug view: 'thickness' draws each thing's thickness as it reaches the translucency term, as grey */
@@ -174,6 +179,7 @@ export function scene(
     palette: palettes.gilded,
     key: null,
     night: false,
+    camera: null,
     ambient: 1,
     view: null,
     still: false,
@@ -226,6 +232,18 @@ export function scene(
       k: f.still ? (zoomTo.k >= 0.5 ? 1 : 0) : zoomTo.k,
     };
   };
+  const projected = new WeakMap<
+    Float32Array,
+    { key: string; nrm: Float32Array | undefined; tri: Mesh['tri'] | undefined; out: ReturnType<typeof projectMesh> }
+  >();
+  /** a mesh through the camera, kept while the camera and the mesh (its points, normals and triangles) stay as they are */
+  const seen = (l: Projection, pos: Float32Array, nrm: Float32Array | undefined, tri: Mesh['tri'] | undefined) => {
+    const kept = projected.get(pos);
+    if (kept && kept.key === l.key && kept.nrm === nrm && kept.tri === tri) return kept.out;
+    const out = projectMesh(l, pos, nrm, tri);
+    projected.set(pos, { key: l.key, nrm, tri, out });
+    return out;
+  };
   const value = <T>(v: OrFrame<T> | undefined, f: Frame): T | undefined =>
     typeof v === 'function' ? (v as (f: Frame) => T)(f) : v;
 
@@ -277,7 +295,20 @@ export function scene(
       const b = boxOf(th.page);
       th.size = Math.max(b[2] - b[0], b[3] - b[1]);
       const m = value(th.spec.mesh, f);
-      if (m && (m.release ?? 0) < 1) {
+      const cam = inputs.camera ? value(handles.get(inputs.camera)?.spec.camera, f) : undefined;
+      const l = cam ? projection(cam, f) : undefined;
+      if (m && l && (m.release ?? 0) < 1) {
+        const w = seen(l, m.pos, m.nrm, m.tri);
+        th.mesh = {
+          pos: w.pos,
+          nrm: w.nrm ?? m.nrm,
+          tri: w.tri ?? m.tri,
+          ...(m.occlusion && { occlusion: m.occlusion }),
+          ...(m.thickness && { thickness: m.thickness }),
+          ...(m.colour && { colour: m.colour }),
+          ...(m.release === undefined ? {} : { release: m.release }),
+        };
+      } else if (m && (m.release ?? 0) < 1) {
         const onPage = (local: Float32Array): Float32Array => {
           if (zm.k === 0 && th.xf.s === 1 && th.xf.x === 0 && th.xf.y === 0) return local;
           const pos = new Float32Array(local.length);

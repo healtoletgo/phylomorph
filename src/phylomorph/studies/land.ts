@@ -1,6 +1,17 @@
-import { COMPRESSION_RADIUS, drop, EYE, type Frame, hex, type Mesh, radiusAt, type Scene } from '../../ink/index.ts';
+import {
+  type Camera,
+  COMPRESSION_RADIUS,
+  drop,
+  EYE,
+  type Frame,
+  hex,
+  type Projection,
+  projection,
+  radiusAt,
+  type Scene,
+} from '../../ink/index.ts';
 import { sunWay } from '../home-kit.ts';
-import { type Ground, ground as makeGround, person as makePerson } from '../land.ts';
+import { ground as makeGround, person as makePerson } from '../land.ts';
 import { ambientAt, css, skyAtHeight } from '../sky.ts';
 import { demo, size } from './study.ts';
 
@@ -24,87 +35,30 @@ const grown = (): number => radiusAt(state.squeeze) / COMPRESSION_RADIUS;
 const standing = makePerson();
 type V = [number, number, number];
 const dot = (a: V, b: V): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross = (a: V, b: V): V => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const unit = (a: V): V => {
-  const l = Math.hypot(...a) || 1;
-  return [a[0] / l, a[1] / l, a[2] / l];
-};
-
-/** A camera on the one land: `out` points from what it looks at back to the camera; `project` gives screen x, y and a depth
- * (larger is nearer); `behind` is how far in front of the camera a point must be to be drawn (none for the outside view). */
-interface Camera {
-  out: V;
-  right: V;
-  up: V;
-  project: (p: V) => V;
-  near: number;
-}
-function basis(out: V): { out: V; right: V; up: V } {
-  const right = unit(cross([0, 1, 0], out));
-  return { out, right, up: cross(out, right) };
-}
 
 /** the camera outside: 35 degrees above the horizontal, a long lens, looking at the centre, turned about the disk by `turn` */
-function outside(turn: number, w: number, h: number): Camera {
+function outside(turn: number, f: Frame): Camera {
   const out: V = [Math.sin(turn) * Math.cos(ELEVATION), Math.sin(ELEVATION), Math.cos(turn) * Math.cos(ELEVATION)];
-  const b = basis(out);
   // the disk, 2A across, fills three quarters of the width
-  const k = Math.min((0.75 * w) / (2 * radiusAt(state.squeeze)), (0.8 * h) / (100 * grown()));
-  const cx = w / 2;
-  const cy = h * 0.53;
+  const k = Math.min((0.75 * f.w) / (2 * radiusAt(state.squeeze)), (0.8 * f.h) / (100 * grown()));
   const D = 2400 * grown();
   return {
-    ...b,
-    near: Number.NEGATIVE_INFINITY,
-    project: (p) => {
-      const z = dot(p, out);
-      const s = D / (D - z);
-      return [cx + k * dot(p, b.right) * s, cy - k * dot(p, b.up) * s, z * k];
-    },
+    at: [out[0] * D, out[1] * D, out[2] * D],
+    to: [0, 0, 0],
+    fov: 2 * Math.atan(f.h / 2 / (k * D)),
+    centre: [0.5, 0.53],
   };
 }
-/** the camera at the person's eye, level, a 60 degree lens, looking along `bearing` */
-function atEye(bearing: number, w: number, h: number): Camera {
-  const b = basis([-Math.sin(bearing), 0, -Math.cos(bearing)]);
-  const f = w / 2 / Math.tan(Math.PI / 6);
+/** the camera at the person's eye, level, a 60 degree lens (across the width), looking along `bearing` */
+function atEye(bearing: number, f: Frame): Camera {
+  const look: V = [Math.sin(bearing), 0, Math.cos(bearing)];
   const eye: V = [0, EYE, 0];
   return {
-    ...b,
+    at: eye,
+    to: [eye[0] + look[0], eye[1], eye[2] + look[2]],
+    fov: 2 * Math.atan(f.h / 2 / (f.w / 2 / Math.tan(Math.PI / 6))),
     near: 0.4,
-    project: (p) => {
-      const q: V = [p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]];
-      const d = -dot(q, b.out);
-      if (d < 0.05) return [0, 0, -1e6];
-      return [w / 2 + (f * dot(q, b.right)) / d, h / 2 - (f * dot(q, b.up)) / d, -d * 6];
-    },
   };
-}
-
-/** the land as one camera sees it: its vertices moved to the screen; a camera at the eye drops what is behind it */
-function seen(
-  c: Camera,
-  pos: Float32Array,
-  nrm: Float32Array,
-  tri?: Uint32Array,
-): { pos: Float32Array; nrm: Float32Array; tri?: Uint32Array } {
-  const p = new Float32Array(pos.length);
-  const n = new Float32Array(nrm.length);
-  const eyeY = c.near > 0 ? EYE : 0;
-  const ahead = new Uint8Array(pos.length / 3);
-  for (let i = 0; i < pos.length; i += 3) {
-    const q: V = [pos[i] ?? 0, pos[i + 1] ?? 0, pos[i + 2] ?? 0];
-    p.set(c.project(q), i);
-    if (c.near > 0) ahead[i / 3] = -dot([q[0], q[1] - eyeY, q[2]], c.out) > c.near ? 1 : 0;
-    const v: V = [nrm[i] ?? 0, nrm[i + 1] ?? 0, nrm[i + 2] ?? 0];
-    n.set([dot(v, c.right), dot(v, c.up), dot(v, c.out)], i);
-  }
-  if (!tri || c.near <= 0) return tri ? { pos: p, nrm: n, tri } : { pos: p, nrm: n };
-  const keep: number[] = [];
-  for (let t = 0; t < tri.length; t += 3) {
-    const [a, b, d] = [tri[t] ?? 0, tri[t + 1] ?? 0, tri[t + 2] ?? 0];
-    if (ahead[a] && ahead[b] && ahead[d]) keep.push(a, b, d);
-  }
-  return { pos: p, nrm: n, tri: new Uint32Array(keep) };
 }
 
 const sunAt = (f: Frame): V => sunWay(state.moves ? (f.t / 30000) % 1 : state.phase);
@@ -113,52 +67,27 @@ const scenes: Scene[] = [];
 
 /** One view of the one land, sun and moon at the one moment: from outside, or from the person's eye turning the other way. */
 function viewer(id: string, fromEye: boolean): void {
-  let kept:
-    | {
-        key: string;
-        whole: { pos: Float32Array; nrm: Float32Array; tri?: Uint32Array };
-        rim: Mesh;
-        mark: Mesh;
-        c: Camera;
-      }
-    | undefined;
   let litKey = '';
   let lastDir: V | undefined;
   const turnAt = (f: Frame): number => (state.turning ? state.turn + (TAU * f.t) / (BREATHS * BREATH_MS) : state.turn);
-  const view = (f: Frame, g: Ground): NonNullable<typeof kept> => {
-    const turn = turnAt(f);
-    const key = `${f.w}x${f.h}@${turn.toFixed(4)}:${state.squeeze}`;
-    if (kept?.key === key) return kept;
-    const c = fromEye ? atEye(-turn, f.w, f.h) : outside(turn, f.w, f.h);
-    const whole = seen(c, g.pos, g.nrm, g.tri);
-    const wall = seen(c, g.rim.pos, g.rim.nrm);
-    const mark = seen(c, standing.pos, standing.nrm);
-    kept = { key, whole, rim: { ...wall, tri: g.rim.tri }, mark: { ...mark, tri: standing.tri }, c };
-    return kept;
-  };
-  const where = (c: Camera, w: V): [number, number] | undefined => {
-    if (!fromEye)
-      return c.project([w[0] * SKY * grown(), w[1] * SKY * grown(), w[2] * SKY * grown()]).slice(0, 2) as [
-        number,
-        number,
-      ];
-    if (-dot(w, c.out) < 0.05) return undefined;
-    return c.project([w[0] * SKY * grown(), EYE + w[1] * SKY * grown(), w[2] * SKY * grown()]).slice(0, 2) as [
-      number,
-      number,
-    ];
+  /** this view's camera: the scene's one camera, named in its inputs */
+  const camera = (f: Frame): Camera => (fromEye ? atEye(-turnAt(f), f) : outside(turnAt(f), f));
+  const where = (l: Projection, w: V): [number, number] | undefined => {
+    const up = fromEye ? EYE : 0;
+    const q = l.project([w[0] * SKY * grown(), up + w[1] * SKY * grown(), w[2] * SKY * grown()]);
+    return q ? [q[0], q[1]] : undefined;
   };
 
   /** the sky is the space around: its gradient by the sun's height (indigo above, peach by a low sun), and the light the sun and moon give */
-  const lit = (s: Scene, f: Frame, g: Ground): void => {
+  const lit = (s: Scene, f: Frame): void => {
     const w = sunAt(f);
     const h = heightOfSun(f);
     const k = skyAtHeight(h);
-    const v = view(f, g);
-    const at = where(v.c, w);
+    const l = projection(camera(f), f);
+    const at = where(l, w);
     const day = h > 0.02;
     const dir = day ? w : (w.map((c) => -c) as V);
-    const toCamera: V = [dot(dir, v.c.right), dot(dir, v.c.up), dot(dir, v.c.out)];
+    const toCamera: V = [dot(dir, l.right), dot(dir, l.up), dot(dir, l.out)];
     const key = `${h.toFixed(3)}`;
     if (litKey !== key || !lastDir || lastDir.some((c, i) => Math.abs(c - (toCamera[i] ?? 0)) > 1e-3)) {
       litKey = key;
@@ -185,32 +114,29 @@ function viewer(id: string, fromEye: boolean): void {
   scenes.push(made);
 
   function build(s: Scene): void {
+    s.set({ camera: s.add({ camera }) });
     s.add({
       depth: 0,
       material: { colour: hex('#8a9a63') },
-      mesh: (f) => {
-        const v = view(f, ground);
-        return {
-          pos: v.whole.pos,
-          nrm: v.whole.nrm,
-          tri: v.whole.tri ?? ground.tri,
-          occlusion: ground.occlusion,
-          colour: ground.colour,
-        };
-      },
+      mesh: () => ({
+        pos: ground.pos,
+        nrm: ground.nrm,
+        tri: ground.tri,
+        occlusion: ground.occlusion,
+        colour: ground.colour,
+      }),
     });
     if (!fromEye) {
-      s.add({ depth: 0, material: { colour: hex('#2a2520') }, mesh: (f) => view(f, ground).rim });
-      s.add({ depth: 0, material: { colour: hex('#e6dfcc') }, mesh: (f) => view(f, ground).mark });
+      s.add({ depth: 0, material: { colour: hex('#2a2520') }, mesh: () => ({ ...ground.rim }) });
+      s.add({ depth: 0, material: { colour: hex('#e6dfcc') }, mesh: () => ({ ...standing }) });
     }
     const disc = (colour: string, way: (f: Frame) => V, mass: number, first = false): void => {
       s.add({
         depth: -3,
         material: { glow: 1, colour: hex(colour) },
         drops: (f) => {
-          if (first) lit(s, f, ground);
-          const v = view(f, ground);
-          const at = where(v.c, way(f));
+          if (first) lit(s, f);
+          const at = where(projection(camera(f), f), way(f));
           if (!at) return [];
           const m = size(f) * mass * 1.5;
           const x = fromEye ? at[0] : Math.min(f.w - m, Math.max(m, at[0]));
