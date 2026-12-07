@@ -11,6 +11,7 @@ import { onInk, pick, type Target } from './hit.ts';
 import type { KeyLight, Light } from './light.ts';
 import {
   coloursOf,
+  type Drawn,
   drawnOf,
   dropColour,
   type Material,
@@ -391,6 +392,7 @@ export function scene(
           depth: root.depth,
           lift: effectOf(root.now).lift,
           drawn: drawnOf(root.mat),
+          back: root.mat.backFace ? drawnOf({ ...root.mat, ...root.mat.backFace }) : undefined,
           number: hash01(root.order),
           coloured: root.mat.colour !== undefined,
           ink: pal.ink,
@@ -398,10 +400,16 @@ export function scene(
           soft: c.soft,
         };
         fields.set(root, fl);
-        items.push({ field: fl });
       }
+      // a material may change from frame to frame (a sky's colour follows the sun)
+      fl.drawn = drawnOf(root.mat);
+      fl.back = root.mat.backFace ? drawnOf({ ...root.mat, ...root.mat.backFace }) : undefined;
+      items.push({ field: fl });
       const { bright, halo } = effectOf(th.now);
-      if (th.mesh) fl.mesh = { ...th.mesh, rgb: surface, bright, halo };
+      // a face that shows nothing (no opacity, glow or outline) is not drawn at all, so it hides nothing behind it
+      const shows = (d: Drawn): number => (d.opacity <= 0 && d.glow <= 0 && d.outline <= 0 ? 1 : 0);
+      if (th.mesh)
+        fl.mesh = { ...th.mesh, rgb: surface, bright, halo, clear: [shows(fl.drawn), shows(fl.back ?? fl.drawn)] };
       // a thing's drops mostly share their warmth and grey: one colour for each run of the same
       let cw = Number.NaN;
       let cg = Number.NaN;
@@ -502,6 +510,13 @@ export function scene(
     const cam = inputs.camera ? value(handles.get(inputs.camera)?.spec.camera, f) : undefined;
     return cam ? projection(cam, f).lens : [0, 0, 0];
   }
+  /** world up in the camera's axes (right, up, out), for what reads how much a surface faces up */
+  function upOf(f: Frame): Vec3 {
+    const cam = inputs.camera ? value(handles.get(inputs.camera)?.spec.camera, f) : undefined;
+    if (!cam) return [0, 1, 0];
+    const l = projection(cam, f);
+    return [l.right[1], l.up[1], l.out[1]];
+  }
   function render(t: number, dt: number): boolean {
     const f = frameOf(t);
     if (!f.w || !f.h) return false;
@@ -519,6 +534,7 @@ export function scene(
       inputs.ambient,
       inputs.view === 'thickness',
       lensOf(f),
+      upOf(f),
     );
     return placeAll(f, dt) || busy;
   }

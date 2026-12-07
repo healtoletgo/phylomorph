@@ -59,8 +59,9 @@ export interface Material {
   pattern?: Pattern;
   /** the colour light takes as it passes through it (a leaf's yellow-green); its own colour when left out */
   tint?: Rgb;
-  /** what shows where a stroke has turned over (default: the front): a partial material over the front's. Its colour is
-   * drawn, and its light comes through BACK_THROUGH times as much. */
+  /** what shows where a surface faces away from the eye, a stroke turned over or a mesh seen from behind (default: the
+   * front): a partial material over the front's, every axis of it (opacity and glow too, so `{ opacity: 0, backFace: {
+   * opacity: 1 } }` is one-sided). Its light comes through BACK_THROUGH times as much. */
   backFace?: Material;
 }
 
@@ -68,13 +69,13 @@ export interface Material {
  * One term of a pattern: a source read at each place of the surface, shaped by a curve, laid on an axis by an amount.
  * Sources: noise (keyed by the thing's number; its bumps are `period` long in the thing's box, or fine, a couple of
  * pixels, when left out), along (0 at a stroke's start to 1 at its end), edge (0 at the centre to 1 at the edge), rest
- * (0 to 1 across the thing's own box). Curves: a Gaussian band at `at`, or a step up through `at`; `width` is how wide.
+ * (0 to 1 across the thing's own box), up (how much the surface faces up in the world: 1 facing up, 0.5 upright, 0 facing down). Curves: a Gaussian band at `at`, or a step up through `at`; `width` is how wide.
  * `period`: the source repeats every `period` of its own units, `at` and `width` being within one. Axes: colour (tint
  * toward `toward`, default a paler version of the thing's colour) or normal (bends the surface's normal: bumps the light
  * reads, never the edge). `amount` is 0..1. It reads place and number only: light and time never change it.
  */
 export interface Term {
-  source: 'noise' | 'along' | 'edge' | 'rest';
+  source: 'noise' | 'along' | 'edge' | 'rest' | 'up';
   curve: 'band' | 'step';
   at: number;
   width: number;

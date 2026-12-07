@@ -874,15 +874,17 @@ void main(){
   var VS_MESH = `#version 300 es
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in float aOcclusion; layout(location=3) in float aThick; layout(location=4) in vec3 aCol;
 uniform vec2 uRes; uniform vec2 uZ;
-out vec3 vN, vC; out float vZ, vO, vT;
-void main(){ vN=aNrm; vC=aCol; vO=aOcclusion; vT=aThick; vZ=aPos.z-uZ.x;
+out vec3 vN, vC, vP; out float vZ, vO, vT;
+void main(){ vN=aNrm; vP=aPos; vC=aCol; vO=aOcclusion; vT=aThick; vZ=aPos.z-uZ.x;
   gl_Position=vec4(aPos.x/uRes.x*2.-1., 1.-aPos.y/uRes.y*2., 1.-2.*(aPos.z-uZ.x)/max(uZ.y-uZ.x,1e-3)*.98-.01, 1.); }`;
   var FS_MESH = `#version 300 es
 precision highp float;
-in vec3 vN, vC; in float vZ, vO, vT; uniform vec3 uCol, uMore; uniform float uOwn; // uOwn: colour per vertex // uMore: its warmth, brightness and halo, as a drop writes them
+in vec3 vN, vC, vP; in float vZ, vO, vT; uniform vec3 uCol, uMore, uLens; uniform vec2 uClear; uniform float uOwn; // uClear: a face that shows nothing (front, back) writes nothing, so it hides nothing behind it
+ // uOwn: colour per vertex // uMore: its warmth, brightness and halo, as a drop writes them
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2; layout(location=3) out vec4 o3;
-void main(){ float v=${MESH_F}.; vec3 n=normalize(vN); if(n.z<0.) n=normalize(vec3(n.xy,.02));
-  o0=vec4(v, v*mix(uCol, vC, uOwn)); o1=vec4(v, v*uMore); o2=vec4(v*vO, v*vT, v, 0.); o3=v*vec4(n.xy, vZ, 1.); }`;
+void main(){ float v=${MESH_F}.; vec3 ray=uLens.x>0. ? normalize(vec3((vP.x-uLens.y)/uLens.x, -(vP.y-uLens.z)/uLens.x, -1.)) : vec3(0.,0.,-1.); bool bk=dot(vN,ray)>0.; // a face is a back face when the eye is behind it: by the ray to it, not by the normal's z (a camera inside a sphere sees its inside, whose outward normals face the near side too)
+   if((bk?uClear.y:uClear.x)>.5) discard; vec3 n=normalize(vN); if(bk) n=normalize(vec3(n.xy,.02));
+  o0=vec4(v, v*mix(uCol, vC, uOwn)); o1=vec4(v, v*uMore); o2=vec4(v*vO, v*vT, v, v*(float(bk)+2.*float(vN.z<0.))); o3=v*vec4(normalize(vN).xy, vZ, 1.); }`;
   var VS_FULL = `#version 300 es
 out vec2 vUv;
 void main(){ vec2 p=vec2((gl_VertexID<<1)&2, gl_VertexID&2); vUv=p; gl_Position=vec4(p*2.-1., 0., 1.); }`;
@@ -978,13 +980,13 @@ precision highp float;
 in vec2 vUv;
 uniform sampler2D uF0, uF1, uF2, uF3, uRel; uniform vec2 uRes, uTexel, uSpan; uniform float uDepth, uFade, uSoft, uNight, uAmb, uView;
 uniform vec3 uHorizon, uLight, uEdgeInk, uKeyC; uniform float uLightA;
-uniform vec4 uDrawn; uniform vec3 uMat; uniform vec4 uBox; uniform int uPN; uniform vec4 uPatA[4], uPatB[4], uPatC[4]; // sheen, (unused), the thing's number; terms: source curve at width / period axis amount toward-set / toward
+uniform vec4 uDrawn, uDrawnB; uniform vec3 uMat; uniform vec4 uBox; uniform int uPN; uniform vec4 uPatA[4], uPatB[4], uPatC[4]; // sheen, (unused), the thing's number; terms: source curve at width / period axis amount toward-set / toward
 uniform vec2 uLine; // opacity, translucency, glow, coloured (a contrast colour is never lit); outline, coloured
 uniform int uN; uniform vec4 uL[${LIGHTS}]; uniform vec2 uLs[${LIGHTS}];
 uniform vec4 uShadow;
 uniform float uHard, uRaster; // uRaster: its edge is where triangles end (a solid mesh), not a field's contour
 uniform vec3 uSurface; // depth bias and reach in CSS px, followed by the height used to scale the shade
-uniform vec3 uLens; uniform vec4 uKey, uTint; // light direction and strength; transmitted colour and whether it is set
+uniform vec3 uLens, uUp; uniform vec4 uKey, uTint; // light direction and strength; transmitted colour and whether it is set
 layout(location=0) out vec4 o; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;
 // every read of the ink buffer stays in this scene's part of it (other scenes' ink, or nothing, lies past it), as the
 // texture's own edge clamps at the other two sides
@@ -995,6 +997,8 @@ float vh(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
   return mix(mix(vh(i),vh(i+vec2(1.,0.)),f.x), mix(vh(i+vec2(0.,1.)),vh(i+vec2(1.,1.)),f.x), f.y); }
 // one pattern term's value, 0..1, at a place of the surface
+float g2f(vec2 uq){ vec4 g=texture(uF2,clamp(uq,.5*uTexel,uSpan-.5*uTexel)); return floor(g.w/max(g.z,1e-4)+.5); } // the mesh's face flags: 1 back, 2 its outward normal faces away
+float g2b(vec2 uq){ return mod(g2f(uq),2.); }
 float patV(int k, vec2 uq){
   vec2 pp=vec2(uq.x/uSpan.x, 1.-uq.y/uSpan.y)*uRes, rest=(pp-uBox.xy)/max(uBox.zw,vec2(1.));
   float sc=uPatA[k].x, per=uPatB[k].x, src;
@@ -1005,7 +1009,10 @@ float patV(int k, vec2 uq){
     vec4 g=texture(uF2,clamp(uq,.5*uTexel,uSpan-.5*uTexel));
     if(sc<1.5) src=g.x/max(g.z,1e-4);
     else if(sc<2.5) src=g.z>0. ? clamp(g.y/max(g.z,1e-4),0.,1.) : clamp(inversesqrt(max(f0(uq).x,1.)),0.,1.);
-    else src=rest.x;
+    else if(sc<3.5) src=rest.x;
+    else { // up: how much the surface faces up in the world, (1+cos)/2 of the angle between its outward normal and world up
+      vec4 g3=texture(uF3,clamp(uq,.5*uTexel,uSpan-.5*uTexel)); vec2 nx=g3.xy/max(g3.w,1e-4); float nz=sqrt(max(0.,1.-dot(nx,nx)))*(g2f(uq)>1.5?-1.:1.);
+      src=.5+.5*dot(vec3(nx.x,-nx.y,nz),uUp); }
     if(per>0.) src=mod(src,per);
   }
   float at=uPatA[k].z, w=max(uPatA[k].w,1e-3);
@@ -1054,14 +1061,16 @@ void main(){
   vec2 uv=vUv*uSpan, p=vec2(vUv.x, 1.-vUv.y)*uRes, tp=uTexel*uRes/uSpan; // tp: CSS px a texel
   vec4 a=f0(uv), b=texture(uF1,clamp(uv,.5*uTexel,uSpan-.5*uTexel));
   float F=a.x;
+  // where its surface faces away from the eye, its back face's axes show (a mesh and a turned-over stroke alike)
+  vec4 dr=mix(uDrawn,uDrawnB,g2b(uv));
   // the soft edge (LO..HI of the field), never wider than about 1.5 px on screen, so a large drop is as crisp as a small one
   float gF=length(vec2(f0(uv+vec2(uTexel.x,0.)).x-f0(uv-vec2(uTexel.x,0.)).x, f0(uv+vec2(0.,uTexel.y)).x-f0(uv-vec2(0.,uTexel.y)).x))/(2.*tp.x);
   float lo=1.-min(${(1 - LO).toFixed(2)}, .75*gF)-.5*uSoft, hi=1.+min(${(HI - 1).toFixed(2)}, .75*gF)+uSoft;
   float Fs=0.; // nearer ink takes light from what is behind it: the field a little away from the light, softened
   if(uShadow.z>0.){ for(int i=-2;i<=2;i++) for(int j=-2;j<=2;j++) Fs+=min(2.,f0( uv+(uShadow.xy+vec2(i,j)*uShadow.w)*uTexel).x); Fs/=25.; }
-  float sa=uShadow.z*uDrawn.w*smoothstep(.15,1.2,Fs);
+  float sa=uShadow.z*dr.w*smoothstep(.15,1.2,Fs);
   float rim=smoothstep(.12,lo,F);
-  if(F<.12 && sa<.002 && uDrawn.z<=0.) discard;
+  if(F<.12 && sa<.002 && dr.z<=0.) discard;
   vec3 col=a.yzw/max(F,1e-4); float wt=b.x/max(F,1e-4), warm=b.y/max(F,1e-4), bright=b.z/max(F,1e-4), halo=b.w/max(F,1e-4);
   // a hard edge is cut at the screen's own pixels: the field there is a distance, linear across the edge
   float full=mix(smoothstep(lo,hi,F), clamp((F-1.)/max(fwidth(F),1e-4)+.5,0.,1.), uHard)*min(1.,wt);
@@ -1081,9 +1090,9 @@ void main(){
     edgeD=2.*clamp(inside/${MESH_F}.,0.,1.);
     line=uLine.x>0. ? 1.-smoothstep(.25,${MESH_F}.,inside) : line;
   }
-  float cov=full*max(line*uLine.x,uDrawn.x);
+  float cov=full*max(line*uLine.x,dr.x);
   // the light it gives: its warmth and its material's glow add; a glow is its own hue, or the palette's light if uncoloured
-  float glow=uDrawn.z, give=clamp(warm+glow,0.,1.);
+  float glow=dr.z, give=clamp(warm+glow,0.,1.);
   vec3 glowC=uLine.y>.5 ? tint(col) : uLight;
   float t=thick(F);
   float gx=(hgt(f0(uv+vec2(uTexel.x,0.)).x)-hgt(f0(uv-vec2(uTexel.x,0.)).x))/(2.*tp.x);
@@ -1128,10 +1137,10 @@ void main(){
   vec4 g3=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel));
   float meshed=smoothstep(.35,1.6,g3.w);
   float mound=(1.-uHard)*(1.-meshed); // how much of this is a mound of ink: it takes light and shade more fully
-  vec2 nxy=g3.xy/max(g3.w,1e-4); vec3 Nm=vec3(nxy, sqrt(max(0.,1.-dot(nxy,nxy))));
+  vec2 nxy=g3.xy/max(g3.w,1e-4); vec3 Nm=vec3(nxy, sqrt(max(0.,1.-dot(nxy,nxy)))); if(g2b(uv)>.5) Nm=normalize(vec3(nxy,.02)); // a back face shades as edge-on
   // In the same depth units for every surface, take off the local slope so a smooth surface does not shade itself.
   float sh=0., ksh=0., ao=0.;
-  float key=uKey.w*uDrawn.w;
+  float key=uKey.w*dr.w;
   // ambient occlusion: once a scene sets ambient or adds a light, ambient reaches less of what nearby surfaces enclose
   bool aoOn=uAmb<.999 || uN>0;
   if((key>0. || aoOn) && F>=1.){
@@ -1175,8 +1184,8 @@ void main(){
   // the march starts at a different fraction of a step at each pixel (interleaved gradient noise): a fixed start made every pixel cross the
   // body's edge in the same step, so the path read as bands the width of a step, parallel to the silhouette; now they are fine, even grain
   float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
-  vec3 sig=${SSS_SIGMA.toFixed(2)}*(2.-uDrawn.y)*(1.+${SSS_TINT.toFixed(2)}*(1.-Tk))*vec3(.92,1.,1.15); // per colour: the tint's own absorption, gently; blue dies first, so deep light is warm
-  float into=uDrawn.y*uDrawn.w*${SSS_SPLIT.toFixed(2)}; // the share of each light that enters the body
+  vec3 sig=${SSS_SIGMA.toFixed(2)}*(2.-dr.y)*(1.+${SSS_TINT.toFixed(2)}*(1.-Tk))*vec3(.92,1.,1.15); // per colour: the tint's own absorption, gently; blue dies first, so deep light is warm
+  float into=dr.y*dr.w*${SSS_SPLIT.toFixed(2)}; // the share of each light that enters the body
   float amount=into*(1.+${(BACK_THROUGH - 1).toFixed(2)}*back);
   // pattern: each term reads a place (or the number), shapes it with a curve, and lays it on its axis. On the colour it
   // tints; on the normal it bends it (bumps for light to read, never the edge), by the curve's slope over about a pixel.
@@ -1189,24 +1198,25 @@ void main(){
       n=normalize(n+vec3(gr.x,-gr.y,0.)*am*1.5);
     }
   }
+  glowC=uLine.y>.5 ? tint(col) : uLight; // its glow is its colour as patterned, not before
   for(int i=0;i<${LIGHTS};i++){ if(i>=uN) break;
     vec4 L=uL[i]; vec2 s=uLs[i]; vec3 d=vec3(L.xy-p, (L.z-uDepth)*${DEPTH_PX.toFixed(1)}); float a=s.x*fall(length(d.xy)/L.w);
     if(a<=0.) continue;
     if(s.y<0.) continue; // a light only adds light: a shade light has nothing to add
     vec3 Lv=normalize(d);
-    lit+=${FACING.toFixed(2)}*a*(1.-into)*max(0.,(dot(n,Lv)+.5*uDrawn.y)/(1.+.5*uDrawn.y)); // wrap diffuse: translucent matter takes light past its terminator
+    lit+=${FACING.toFixed(2)}*a*(1.-into)*max(0.,(dot(n,Lv)+.5*dr.y)/(1.+.5*dr.y)); // wrap diffuse: translucent matter takes light past its terminator
     if(uMat.x>0.) spec+=a*pow(max(dot(n,normalize(Lv-viewRay(p))),0.), mix(8.,90.,uMat.x));
     reflT+=a*max(dot(n,Lv),0.); glossT+=a*pow(max(dot(n,normalize(Lv-viewRay(p))),0.),${GLOSS.toFixed(0)}.);
     if(amount>0.){ vec3 th=a*(1.+${SSS_GAIN.toFixed(2)}*(1.-max(Lv.z,0.)))*fwd(Lv,vec3(0.,0.,-1.))*through(sig,pathIn(uv,vec3(Lv.x,-Lv.y,Lv.z),H0,jit,size)); scat+=th; scatBack+=th*clamp(-${SSS_BACK.toFixed(2)}*Lv.z,0.,1.); } // light that enters where it falls and travels through
   }
   float rch=(aoOn && g3.w>0.) ? 1.-clamp(sAl,0.,1.) : 1.; // a mesh's own enclosure, worked out from its shape
   keep=uAmb*rch*(aoOn ? (1.-.5*ao)*(1.-.14*(1.-clamp(n.z,0.,1.))) : 1.)+lit; // the thing's look: its colour x (ambient + the light that reaches it)
-  keep=mix(1.,keep,uDrawn.w); // a contrast colour (uncoloured ink) is never lit: one tone
-  vec3 c=col*${EXPOSURE.toFixed(2)}*keep+uLight*uMat.x*min(spec,1.)*uDrawn.w;
+  keep=mix(1.,keep,dr.w); // a contrast colour (uncoloured ink) is never lit: one tone
+  vec3 c=col*${EXPOSURE.toFixed(2)}*keep+uLight*uMat.x*min(spec,1.)*dr.w;
   if(key>0.){
     float lam=dot(vec3(n.x,-n.y,n.z),uKey.xyz);
     // the same law as a point light's: light wraps past the terminator, and travels through the body
-    lam=(lam+.5*uDrawn.y)/(1.+.5*uDrawn.y);
+    lam=(lam+.5*dr.y)/(1.+.5*dr.y);
     if(amount>0.){ float kz=uKey.z/max(length(uKey.xyz),1e-3); vec3 th=key*mix(1.-uAmb,${SSS_BEHIND.toFixed(2)},clamp(-kz,0.,1.))*(1.-.6*clamp(.42*ksh+.12*sh,0.,.8))*(1.+${SSS_GAIN.toFixed(2)}*(1.-max(kz,0.)))*fwd(uKey.xyz/max(length(uKey.xyz),1e-3),viewRay(p))*through(sig,pathIn(uv,vec3(uKey.x,uKey.y,uKey.z)/max(length(uKey.xyz),1e-3),H0,jit,size)); scat+=th; scatBack+=th*clamp(-${SSS_BACK.toFixed(2)}*kz,0.,1.); }
     // the key adds its light on what faces it; what it cannot reach keeps the ambient; shadows are light that does not arrive
     float cmE=(uAmb*rch+(1.-uAmb)*(1.-into)*smoothstep(-.1,.9,(.5*lam+.5))*(1.-clamp(.42*ksh+.12*sh,0.,.8)))*(1.-.3*ao);
@@ -1254,8 +1264,8 @@ void main(){
     if(k>ga){ ga=k; gc=uLine.y>.5 ? tint(Cg.yzw/max(Cg.x,1e-4)) : uLight; } }
   // Fresnel (Schlick): matter with opacity below 1 is clear where it faces the viewer and whiter and more opaque toward its
   // silhouette; each light shows mirrored on the side that faces it, and in a tight highlight. The world behind keeps (1 - cover).
-  float clr=1.-uDrawn.x, fr=${F0.toFixed(2)}+${(1 - F0).toFixed(2)}*pow(1.-clamp(n.z,0.,1.),${FRESNEL_POWER.toFixed(1)});
-  cov=full*max(line*uLine.x, mix(uDrawn.x,1.,fr));
+  float clr=1.-dr.x, fr=${F0.toFixed(2)}+${(1 - F0).toFixed(2)}*pow(1.-clamp(n.z,0.,1.),${FRESNEL_POWER.toFixed(1)});
+  cov=full*max(line*uLine.x, mix(dr.x,1.,fr));
   c=mix(c, mix(uHorizon,uLight,.6), clr*fr);
   vec3 shine=mix(uLight,vec3(1.),.6)*clr*(reflT*fr*${REFLECT.toFixed(1)}+glossT*${GLINT.toFixed(1)})*full;
   float under=(1.-cov)*sa*(1.-ga);
@@ -1378,7 +1388,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       get counts() {
         return S.G?.counts ?? { pieces: 0, drops: 0 };
       },
-      draw(items, w, h, dpr0, p, night, key, ambient, thicknessView, lens) {
+      draw(items, w, h, dpr0, p, night, key, ambient, thicknessView, lens, worldUp) {
         const G = S.G;
         const dpr = G ? dprFit(w, h, dpr0, G.most) : dpr0;
         W = Math.max(1, Math.round(w * dpr));
@@ -1416,7 +1426,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
           back(S);
           return;
         }
-        drawGl(G, field, items, w, h, W, H, p, night, key, ambient, thicknessView, lens);
+        drawGl(G, field, items, w, h, W, H, p, night, key, ambient, thicknessView, lens, worldUp);
         S.last = me;
         g2.setTransform(1, 0, 0, 1, 0, 0);
         g2.globalCompositeOperation = "copy";
@@ -1500,13 +1510,15 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     U["mCol"] = gl.getUniformLocation(mesh, "uCol");
     U["mMore"] = gl.getUniformLocation(mesh, "uMore");
     U["mOwn"] = gl.getUniformLocation(mesh, "uOwn");
+    U["mClear"] = gl.getUniformLocation(mesh, "uClear");
+    U["mLens"] = gl.getUniformLocation(mesh, "uLens");
     for (const n of ["uSource", "uBox", "uStep"]) U[`contour:${n}`] = gl.getUniformLocation(contour, n);
     for (const n of ["uContour", "uSurface", "uPixels", "uRetreat", "uWidth", "uColour"])
       U[`surface:${n}`] = gl.getUniformLocation(surface, n);
     U["fMerge"] = gl.getUniformLocation(field, "uMerge");
     U["pMerge"] = gl.getUniformLocation(piece, "uMerge");
     U["pRelief"] = gl.getUniformLocation(piece, "uRelief");
-    for (const n of "uF0 uF1 uF2 uF3 uRel uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uView uHorizon uLight uEdgeInk uKeyC uLightA uDrawn uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uRaster uSurface uKey uTint uLens".split(
+    for (const n of "uF0 uF1 uF2 uF3 uRel uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uView uHorizon uLight uEdgeInk uKeyC uLightA uDrawn uDrawnB uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uRaster uSurface uKey uTint uLens uUp".split(
       " "
     ))
       U[n] = gl.getUniformLocation(ink, n);
@@ -1567,6 +1579,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       gl.getParameter(gl.MAX_TEXTURE_SIZE)
     );
     return {
+      lens: [0, 0, 0],
       gl,
       field,
       piece,
@@ -1689,7 +1702,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       retreat: span2 * release * (0.08 + 0.42 * release * release)
     };
   }
-  function drawGl(G, [fw, fh], items, w, h, W, H, p, night, key, ambient, thicknessView, lens) {
+  function drawGl(G, [fw, fh], items, w, h, W, H, p, night, key, ambient, thicknessView, lens, worldUp) {
     const { gl } = G;
     G.counts = { pieces: 0, drops: 0 };
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -1917,19 +1930,23 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       gl.uniform1f(U["uNight"] ?? null, night ? 1 : 0);
       gl.uniform1f(U["uAmb"] ?? null, ambient);
       gl.uniform1f(U["uView"] ?? null, thicknessView ? 1 : 0);
+      G.lens = lens;
       gl.uniform3f(U["uLens"] ?? null, lens[0], lens[1], lens[2]);
+      gl.uniform3f(U["uUp"] ?? null, worldUp[0], worldUp[1], worldUp[2]);
       gl.uniform3f(U["uHorizon"] ?? null, p.ground[0] / 255, p.ground[1] / 255, p.ground[2] / 255);
       gl.uniform3f(U["uEdgeInk"] ?? null, f.ink[0] / 255, f.ink[1] / 255, f.ink[2] / 255);
       gl.uniform3f(U["uLight"] ?? null, light[0], light[1], light[2]);
       gl.uniform3f(U["uKeyC"] ?? null, kc[0], kc[1], kc[2]);
       gl.uniform1f(U["uLightA"] ?? null, p.lightA);
       gl.uniform4f(U["uDrawn"] ?? null, f.drawn.opacity, f.drawn.translucency, f.drawn.glow, f.coloured ? 1 : 0);
+      const bd = f.back ?? f.drawn;
+      gl.uniform4f(U["uDrawnB"] ?? null, bd.opacity, bd.translucency, bd.glow, f.coloured ? 1 : 0);
       gl.uniform3f(U["uMat"] ?? null, f.drawn.sheen, 0, f.number);
       const terms = termsOf(f.drawn).slice(0, 4);
       const rb = boxOf(f, 0) ?? [0, 0, 1, 1];
       gl.uniform4f(U["uBox"] ?? null, rb[0], rb[1], rb[2] - rb[0], rb[3] - rb[1]);
       gl.uniform1i(U["uPN"] ?? null, terms.length);
-      const SRC = { noise: 0, along: 1, edge: 2, rest: 3 };
+      const SRC = { noise: 0, along: 1, edge: 2, rest: 3, up: 4 };
       const pack = (row) => [...terms.flatMap(row), ...new Array(16).fill(0)].slice(0, 16);
       gl.uniform4fv(
         U["uPatA[0]"] ?? U["uPatA"] ?? null,
@@ -2085,6 +2102,8 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     gl.uniform2f(G.U["mZ"] ?? null, z0, z1 + 1e-3);
     gl.uniform3f(G.U["mCol"] ?? null, m.rgb[0] / 255, m.rgb[1] / 255, m.rgb[2] / 255);
     gl.uniform1f(G.U["mOwn"] ?? null, m.colour ? 1 : 0);
+    gl.uniform3f(G.U["mLens"] ?? null, G.lens[0], G.lens[1], G.lens[2]);
+    gl.uniform2f(G.U["mClear"] ?? null, m.clear?.[0] ?? 0, m.clear?.[1] ?? 0);
     gl.uniform3f(G.U["mMore"] ?? null, m.warmth ?? 0, m.bright ?? 0, m.halo ?? 0);
     gl.bindVertexArray(G.mvao);
     gl.bindBuffer(gl.ARRAY_BUFFER, G.mbuf);
@@ -2788,6 +2807,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
             depth: root.depth,
             lift: effectOf(root.now).lift,
             drawn: drawnOf(root.mat),
+            back: root.mat.backFace ? drawnOf({ ...root.mat, ...root.mat.backFace }) : void 0,
             number: hash01(root.order),
             coloured: root.mat.colour !== void 0,
             ink: pal2.ink,
@@ -2795,10 +2815,14 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
             soft: c.soft
           };
           fields.set(root, fl);
-          items.push({ field: fl });
         }
+        fl.drawn = drawnOf(root.mat);
+        fl.back = root.mat.backFace ? drawnOf({ ...root.mat, ...root.mat.backFace }) : void 0;
+        items.push({ field: fl });
         const { bright, halo } = effectOf(th.now);
-        if (th.mesh) fl.mesh = { ...th.mesh, rgb: surface, bright, halo };
+        const shows = (d) => d.opacity <= 0 && d.glow <= 0 && d.outline <= 0 ? 1 : 0;
+        if (th.mesh)
+          fl.mesh = { ...th.mesh, rgb: surface, bright, halo, clear: [shows(fl.drawn), shows(fl.back ?? fl.drawn)] };
         let cw = Number.NaN;
         let cg = Number.NaN;
         let rgb = surface;
@@ -2887,6 +2911,12 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       const cam = inputs.camera ? value(handles.get(inputs.camera)?.spec.camera, f) : void 0;
       return cam ? projection(cam, f).lens : [0, 0, 0];
     }
+    function upOf(f) {
+      const cam = inputs.camera ? value(handles.get(inputs.camera)?.spec.camera, f) : void 0;
+      if (!cam) return [0, 1, 0];
+      const l = projection(cam, f);
+      return [l.right[1], l.up[1], l.out[1]];
+    }
     function render(t, dt) {
       const f = frameOf(t);
       if (!f.w || !f.h) return false;
@@ -2903,7 +2933,8 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
         inputs.key,
         inputs.ambient,
         inputs.view === "thickness",
-        lensOf(f)
+        lensOf(f),
+        upOf(f)
       );
       return placeAll(f, dt) || busy;
     }

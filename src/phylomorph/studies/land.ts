@@ -15,7 +15,7 @@ import {
 import { growTree } from '../growth.ts';
 import { sunWay } from '../home-kit.ts';
 import { heightAt, ground as makeGround, person as makePerson } from '../land.ts';
-import { ambientAt, css, skyAtHeight } from '../sky.ts';
+import { ambientAt, skyAtHeight } from '../sky.ts';
 import { demo, size } from './study.ts';
 
 const el = (id: string): HTMLInputElement => document.getElementById(id) as HTMLInputElement;
@@ -118,6 +118,35 @@ const tree = growTree(20260612, 5.5);
 const WOOD = hex('#5f4d3e');
 const LEAF = hex('#4b7932');
 
+/** a unit sphere's points, normals pointing out, and triangles */
+const SPHERE = (() => {
+  const nu = 48;
+  const nv = 24;
+  const unit = new Float32Array((nu + 1) * (nv + 1) * 3);
+  const tri = new Uint16Array(nu * nv * 6);
+  for (let j = 0; j <= nv; j++) {
+    for (let i = 0; i <= nu; i++) {
+      const a = (TAU * i) / nu;
+      const b = (Math.PI * j) / nv;
+      const k = (j * (nu + 1) + i) * 3;
+      unit[k] = Math.sin(b) * Math.cos(a);
+      unit[k + 1] = Math.cos(b);
+      unit[k + 2] = Math.sin(b) * Math.sin(a);
+    }
+  }
+  let t = 0;
+  for (let j = 0; j < nv; j++) {
+    for (let i = 0; i < nu; i++) {
+      const p = j * (nu + 1) + i;
+      tri.set([p, p + 1, p + nu + 1, p + 1, p + nu + 2, p + nu + 1], t);
+      t += 6;
+    }
+  }
+  return { unit, tri };
+})();
+/** the sky: a sphere of radius r about the land */
+const sky = (r: number) => ({ pos: SPHERE.unit.map((c) => c * r), nrm: SPHERE.unit, tri: SPHERE.tri });
+
 /** One view of the one land, sun and moon at the one moment: from outside, or from the person's eye, turning with it. */
 function viewer(id: string, fromEye: boolean): void {
   let litKey = '';
@@ -130,13 +159,11 @@ function viewer(id: string, fromEye: boolean): void {
     return q ? [q[0], q[1]] : undefined;
   };
 
-  /** the sky is the space around: its gradient by the sun's height (indigo above, peach by a low sun), and the light the sun and moon give */
+  /** the light the sun and moon give (the sky itself is a thing in the scene) */
   const lit = (s: Scene, f: Frame): void => {
     const w = sunAt(f);
     const h = heightOfSun(f);
-    const k = skyAtHeight(h);
     const l = projection(camera(f), f);
-    const at = where(l, w);
     const day = h > 0.02;
     const dir = day ? w : (w.map((c) => -c) as V);
     const toCamera: V = [dot(dir, l.right), dot(dir, l.up), dot(dir, l.out)];
@@ -152,17 +179,6 @@ function viewer(id: string, fromEye: boolean): void {
           : { direction: toCamera, strength: 0.35, colour: [0.62, 0.72, 1] },
       });
     }
-    const glow = at
-      ? `radial-gradient(ellipse 70% 90% at ${((at[0] / f.w) * 100).toFixed(1)}% ${((at[1] / f.h) * 100).toFixed(1)}%, ${css(k.sun, 0.55 * k.glow)} 0%, ${css(k.sun, 0)} 100%), `
-      : '';
-    // from the eye the horizon is the middle of the picture, so the sky's horizon colour sits there
-    // (tilting up moves the horizon down the picture)
-    const vf = Math.tan((view.fov * DEG) / 2) * (f.h / f.w);
-    const hz = clamp(50 + 50 * (Math.tan(view.tilt * DEG) / vf), -400, 500).toFixed(1);
-    const sky = fromEye
-      ? `linear-gradient(180deg, ${css(k.top)} 0%, ${css(k.horizon)} ${hz}%, ${css(k.horizon)} 100%)`
-      : `linear-gradient(180deg, ${css(k.top)} 0%, ${css(k.horizon)} 100%)`;
-    s.canvas.style.background = `${glow}${sky}`;
   };
 
   const made = demo(id, build, { night: false, clock: () => performance.now() - t0 });
@@ -171,6 +187,22 @@ function viewer(id: string, fromEye: boolean): void {
 
   function build(s: Scene): void {
     s.set({ camera: s.add({ camera }) });
+    // the sky: a sphere painted on its inside, its colour the air's at this sun height, graded from the top toward the horizon
+    // by which way it faces; its outside shows nothing (no opacity, no glow), so from outside its near half is clear and its
+    // far half's inside is the backdrop behind the disk
+    s.add({
+      depth: -5,
+      material: (f) => {
+        const k = skyAtHeight(heightOfSun(f));
+        return {
+          colour: k.top,
+          opacity: 0,
+          pattern: [{ source: 'up', curve: 'band', at: 0.5, width: 0.3, axis: 'colour', amount: 1, toward: k.horizon }],
+          backFace: { opacity: 1, glow: 1 },
+        };
+      },
+      mesh: () => sky(2 * radiusAt(state.squeeze)),
+    });
     s.add({
       depth: 0,
       material: { colour: hex('#8a9a63') },
