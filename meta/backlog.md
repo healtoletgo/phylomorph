@@ -35,7 +35,9 @@ zoom, pan and animation. No gates.
   now keeps its last 4 colourings. A real drag across dusk hitches once.
 - [x] Quiet measurement (below).
 - [x] Pixel ratio capped at 2; the moon shares the sun's air march (8b3f02b).
-- [ ] Phone GPU ~24-29 ms: fewer occlusion taps next.
+- [x] Occlusion and shadow rays 8 -> 4 directions, checkerboard (e4f1845); saving unmeasured (load 12).
+- [ ] Phone GPU by pass (49a4ded): piece 14.4 ms, field 6.4, ink 6.1, mesh 3.4 = 29.4. The piece pass (189k drops,
+  grass overdraw?) is the target now. Re-measure on an idle machine.
 - [x] The cost tool (7764108): 15 s a run (--quick 8 s), medians, warm-up, interleaved diffs flagged within noise. Two
   runs: desktop 20.7/21.3 ms, phone 29.2/27.8 ms GPU at full resolution. Note: macOS mediaanalysisd and fseventsd
   hold ~90% CPU each, so the machine is never fully quiet.
