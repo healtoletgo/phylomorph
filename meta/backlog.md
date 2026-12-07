@@ -36,8 +36,9 @@ zoom, pan and animation. No gates.
 - [x] Quiet measurement (below).
 - [x] Pixel ratio capped at 2; the moon shares the sun's air march (8b3f02b).
 - [ ] Phone GPU ~24-29 ms: fewer occlusion taps next.
-- [ ] (builder running) The cost tool: +-6 ms run to run on a quiet machine, 2.5 min a run, negative part diffs. Median,
-  warm-up, interleaved diffs, under 40 s.
+- [x] The cost tool (7764108): 15 s a run (--quick 8 s), medians, warm-up, interleaved diffs flagged within noise. Two
+  runs: desktop 20.7/21.3 ms, phone 29.2/27.8 ms GPU at full resolution. Note: macOS mediaanalysisd and fseventsd
+  hold ~90% CPU each, so the machine is never fully quiet.
 - [ ] Was: nothing stands on the ground (grass tufts, stones, flowers by distance; port the originals' tufts
   from growth.ts, instanced). The near ground reads as a blurred photo.
 - [ ] The ground's shadow side: cool, sky-filled, not olive.
@@ -93,6 +94,25 @@ Improved since round 1: richer sunset sky, stars, layered haze on the range, the
 - [ ] Sun disc: flat white at 0.45, no limb; weak glow at the horizon.
 - [x] Dark blotches on grass and leaves: g2v read overlapping drops' flags as mesh key visibility (138b8c4).
 - [ ] Grass: near blades still bead-like in close-up; halo rings.
+
+## From critique 4 (scratchpad critic4/sheet.png; checked by the designer)
+- [x] One sky fill and a cloud-shaded key for meshes and drops (d43081a): day ground lighter and bluer, overcast shades
+  leaves and grass. Night barely moved (the moonlit dome is tiny).
+- [x] Night reads blue-grey under a moon; a moonless night keeps the land's silhouette (0507ec8, tone step lift).
+- [x] White halos and orange outlines: the translucency ring took the light's colour, now the thing's (97b6132).
+- [x] Milky smears: the grazing sheen, dropped; the sky fill does its work (7c28158).
+- [ ] The beach glares: pink-magenta at sunset, lilac at dusk, near white at noon; the ground pinkish at sunset with grass
+  black against it. The sky fill (gain 8, d43081a) is too strong on bright sand.
+- [ ] Was: light on things doesn't match the sky: dark murky ground under a bright morning or afternoon sky;
+  tree and grass sun-lit under overcast (the cloud's shade reaches the mesh only); night a crushed black mass. One term:
+  each thing's fill is the sky above it, the key shaded by the deck, for meshes and drops alike.
+- [ ] Facing the sun: grass edges outlined orange; milky horizontal smears on the ground; the range a flat cut-out, no rim
+  or haze.
+- [ ] Leaves carry white halos against a bright sky.
+- [ ] Greenish vertical streaks down the range's face (a2.png).
+- [ ] Close grass floats: no root, contact shadow or soil.
+- [ ] Phone: the tree crown is cut off at the top.
+Improved since round 3: blotches gone, the cone and pools gone, sunset clouds coloured and shaped, overcast plain.
 
 ## Next
 - [ ] GPU drops, the rest: ground, stars and discs as world drops; strips kept per array; wind as a vertex-shader bend.
