@@ -177,7 +177,8 @@ Improved since round 3: blotches gone, the cone and pools gone, sunset clouds co
 - Not taken: "no moon in view" (the default view doesn't face it).
 
 ## From meta/intention.md (doors to keep open; designs go through orin first)
-- [x] The eye as one value, `Eye = {at, up}` (b8e1bad, 203e9cf); `#eye=x,z` moves it.
+- [x] The eye as one value, `Eye = {at, up}` (b8e1bad, 203e9cf, 2497216); `#eye=x,z` moves it.
+- [ ] The cloud layers still read their decks from a 1.87 m eye (clouds.ts:146, 176, 185).
 - [ ] Plants and the tree stay resident round the origin, not the eye: a moved eye stands in bare grass.
 - [ ] The sky bodies as things: the disc in FS_SKY becomes the cheap representation of a Thing at depth infinity.
 - [ ] One stated look rule ("drawn at the eye's level from physical colours") in place of per-body caps (moon, sun
@@ -189,7 +190,7 @@ Improved since round 3: blotches gone, the cone and pools gone, sunset clouds co
 - [x] The disc at its own level; the region cap (it drew an arc) removed; a hue-keeping Reinhard shoulder on the max channel from 0.7.
 - [x] Low-sun cloud bodies shade grey: a fourth light-path tap at 3 km, Beer 1.6 (d738f98).
 - [x] Low-sun cloud grey fades in softly (69b9313); a facing term from the density's slope (1591eff).
-- [ ] Low-sun cloud lit faces still flat cream after three rounds. Stop tweaking: measure the lit radiance pre-tone across a face first. Suspect it sits far over the tone shoulder, so any factor still lands at the top.
+- [x] Low-sun cloud lit faces have form, noon rims white (ef9f600 measured 1.4-4.2 over the shoulder; ae9d9cc halves and caps only toward a low sun).
 - [ ] The disc is near white again at 0.46 (SUN_SCREEN 8, whitening from 1.2 to 16). Try whitening starting further over, then stop: Shawn judges it.
 - [ ] Dotted cloud edges near the sun (not from the cap).
 
