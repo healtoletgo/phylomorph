@@ -14,9 +14,9 @@ Look, most visible first:
 - [x] Ghost leaves: the tree's leaves had opacity .94, and with sheen that sent them down the glass path (415dffc).
 - [x] The glass path is continuous: one `mir` value from sheen and clearness, no `dr.x<1.` test (68a5857). Sea unchanged.
 - [x] Phone white block on the far sea: a zero normal on sea-edge pixels made `rad` non-finite (94cb71d).
-- Horizon dashes, measured: at every weather, the sky's bright horizon band shows through gaps in the sea's edge row
-  (x≈625, 1178-1235, rows 450-451 at 1400x900). Not the clouds, glitter or ink. Next: the sea mesh's far edge falls
-  short of the true horizon in places; extend it past the horizon, or have the sky below w.y=0 take the sea's colour.
+- Horizon dashes (1-2 px, x≈625 and 1178-1235, rows 450-451 at 1400x900, every weather): not the clouds, glitter,
+  ink, or the sea's outer ring (1600 segments; a skirt at 1.5×FAR changed nothing). They sit over dry far sand. Next,
+  if ever: a per-pass dump of those pixels to see which pass writes them. Low priority: two rounds spent.
 - [ ] 1-2 px white dashes at the horizon under weather=8, made outside the ink pass; the noon sea's specks (mirrored
   cloud rims) sparkle a lot.
 - [x] Dusk clouds: the red key leaked into the shaded base; the self-shadow is squared below a high sun (28f92ba). Pink
