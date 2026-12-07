@@ -138,7 +138,13 @@ Improved since round 3: blotches gone, the cone and pools gone, sunset clouds co
 - [x] Weather 8: the deck took 40% of the key and added up to 2.5x dome; now it conserves (c85b173). The ground's
   patches are its albedo (mesh key off changed nothing): left as is.
 - [ ] The sun facing at 0.47: a hard disc, little glow, the range flat with no rim or haze (as before).
-- [ ] Range streaks and stair-stepped shore (as before).
+- [x] Stair-stepped shore, range and sun cut: the ground rasterised unfiltered at half a CSS px; now 4x MSAA resolved
+  into the field (0b2e5ca). Smooth at turn=60.
+- [x] Sun halo: a stray // swallowed the glow (4ccca05). The disc is still near-white (the tone step's path to white).
+- [x] One light, Part 1: vis() (5f37ddd), ambient() (fc9baad, af3a1b6), reach and gloss (7ae168a, 20a056d).
+  Part 2 (one field pass) measured slower and dropped; invalidation was the win (cf19983).
+- [ ] (builder running) Gloss conserves light (diffuse x (1-F)); the sea's hard-edged two tones.
+- [ ] (builder running) Range: vertical green and purple streaks down its face.
 - [ ] Dusk 0.49: salmon clouds hard-edged.
 - Not taken: "no moon at night" (the moon is where it is; the default view doesn't face it). Overview void: asked Shawn.
 
