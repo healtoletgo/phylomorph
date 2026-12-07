@@ -43,6 +43,10 @@ zoom, pan and animation. No gates.
   them off). Naming them and the fixed cost.
 - [x] Sun change: airMarch steps by ray length (4 under 100 m, 8 under 1.5 km, else 16) (96cd4ae): airvol desktop
   ~29 -> ~3 ms, phone ~17 -> ~5-10 ms (noisy). Pictures within 8/255.
+- Measured at f13b652 (load 10, noisy), GPU median ms at full resolution, desktop / phone: sun 31 / 33, turn 32 / 24,
+  eye zoom 27 / 30, overview zoom 32 / 30. Half resolution while moving. The overview's two glow fields cost ~5.5 ms
+  each on their first frames.
+- [ ] The cost tool prints every overview draw (tens of KB): cap the per-draw list at the top 10.
 - [ ] Was: phone GPU by pass (49a4ded): piece 14.4 ms, field 6.4, ink 6.1, mesh 3.4 = 29.4. The piece pass (189k drops,
   grass overdraw?) is the target now. Re-measure on an idle machine.
 - [x] The cost tool (7764108): 15 s a run (--quick 8 s), medians, warm-up, interleaved diffs flagged within noise. Two
