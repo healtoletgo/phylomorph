@@ -59,3 +59,5 @@ orin reviewed this page (build with changes); its five changes are applied above
 Built: Eye {at, up} in space.ts; compress, the air (shader and CPU twins), the light, worldUp and the Eye camera (`cameraAtEye`) take it; `#eye=x,z` moves it on Land. The first build drew black at a moved eye because gl.ts still tested the camera against the origin (`eyeSky`) and the mesh shader measured distance from (0,1.87,0); both now read the eye. The overview camera looks at the eye.
 Left as is: sun and moon directions are read in the eye's frame (y along `eye.up`), so `up` other than (0,1,0) is not yet carried through the CPU key direction; clouds.ts still reads its decks from 1.87 m.
 Checked: default eye within 0.01 of main (Land 0.25 within 0.06, animation noise), ink/plant/body < 0.004; eye=40,-25 lit at sun 0.25 and 0.5.
+
+orin's after-build review: four second sources removed (2497216); the clouds' 1.87 literals remain (clouds.ts:146, 176, 185).
