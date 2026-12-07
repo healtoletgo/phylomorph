@@ -7,11 +7,11 @@
 // b, then each end's colour and weight, warmth, brightness, halo and back; the far ends of the pieces they meet; sections;
 // and each end's normal.
 
-import type { Bend } from './bend.ts';
-import { GLSL_BEND, NO_BEND } from './bend.ts';
 import { EDGE_ON, GRAIN, halfWidthOf, KNOTS, radiusFor, reaches, STROKE_SPACING } from './drops.ts';
 import { type Piece, strips } from './field.ts';
 import type { PageDrop } from './gl.ts';
+import type { Sway } from './sway.ts';
+import { GLSL_SWAY, NO_SWAY } from './sway.ts';
 import { facing, GLSL_FACING, GLSL_VIEW, place, type View } from './view.ts';
 
 /** Floats a source piece, a source lone drop, and the instance records they become (gl.ts: PL and FL). */
@@ -22,7 +22,7 @@ export const OUT_DROP = 16;
 
 const NOT = '-1.0e6';
 /** how far the wind may move a drop beyond where it rests (the world's unit): the box round a bending thing is this much wider */
-const BEND_REACH = 0.6;
+const SWAY_REACH = 0.6;
 const GLSL_REACH = `uniform float uReach[16];
 const float KN[16]=float[16](${KNOTS.map((k) => k.toFixed(3)).join(',')});
 float between(float xs[16], float ys[16], float x){
@@ -40,7 +40,7 @@ float turned(float c, float rg){ return rg>0. ? rOf(hwOf(rg)*max(${EDGE_ON}, abs
 export const VS_PROJECT_PIECE = `#version 300 es
 ${GLSL_VIEW}
 ${GLSL_FACING}
-${GLSL_BEND}
+${GLSL_SWAY}
 ${GLSL_REACH}
 layout(location=0) in vec4 aA; layout(location=1) in vec4 aB; layout(location=2) in vec4 aN;
 layout(location=3) in vec4 aCa; layout(location=4) in vec4 aCb; layout(location=5) in vec4 aWa; layout(location=6) in vec4 aWb;
@@ -50,8 +50,8 @@ uniform float uHard;
 out vec4 o0; out vec4 o1; out vec4 o2; out vec4 o3; out vec4 o4; out vec4 o5; out vec4 o6; out vec4 o7; out vec4 o8;
 // one end: its place on the page, its mass and drops per length there (the world's, times the size, narrowed by the turn), and its back
 void end(vec3 P0, float ma, float na, vec4 N, vec4 B, float back, out vec4 v, out float mp, out float np, out float bk){
-  vec3 P=bendTo(P0, B); v=viewPoint(P, 0.); bk=back; float rho=1.;
-  if(N.w>.5){ float c=viewCos(bendTurn(N.xyz, B), P); if(c<0.) bk=1.; rho=turned(c, ${GRAIN.toFixed(1)}*sqrt(ma/max(na,1e-9))); }
+  vec3 P=windPoint(P0, B); v=viewPoint(P, 0.); bk=back; float rho=1.;
+  if(N.w>.5){ float c=viewCos(windNormal(N.xyz, B), P); if(c<0.) bk=1.; rho=turned(c, ${GRAIN.toFixed(1)}*sqrt(ma/max(na,1e-9))); }
   mp=ma*rho*v.w; np=na/rho/max(v.w,1e-9);
 }
 void main(){
@@ -67,7 +67,7 @@ void main(){
   vec2 d=vb.xy-va.xy; float L=max(length(d),1e-9); vec2 u=d/L;
   vec4 cut=vec4(u,0.,0.);
   if(hard){
-    vec4 pv=viewPoint(bendTo(aPrev.xyz,aBa),0.), nx=viewPoint(bendTo(aNext.xyz,aBb),0.);
+    vec4 pv=viewPoint(windPoint(aPrev.xyz,aBa),0.), nx=viewPoint(windPoint(aNext.xyz,aBb),0.);
     if(aPrev.w>.5 && pv.w>0.){ vec2 o=normalize(pv.xy-va.xy); vec2 n=u-o; float l=length(n); cut.xy= l<1e-6 ? u : n/l; }
     if(aNext.w>.5 && nx.w>0.){ vec2 o=normalize(nx.xy-vb.xy); vec2 n=-u-o; float l=length(n); cut.zw= l<1e-6 ? -u : n/l; }
   } else cut=vec4(0.);
@@ -81,15 +81,15 @@ void main(){
 export const VS_PROJECT_DROP = `#version 300 es
 ${GLSL_VIEW}
 ${GLSL_FACING}
-${GLSL_BEND}
+${GLSL_SWAY}
 ${GLSL_REACH}
-layout(location=0) in vec4 aP; layout(location=1) in vec4 aC; layout(location=2) in vec4 aW; layout(location=3) in vec4 aS; layout(location=4) in vec4 aNrm; layout(location=5) in vec4 aBend;
+layout(location=0) in vec4 aP; layout(location=1) in vec4 aC; layout(location=2) in vec4 aW; layout(location=3) in vec4 aS; layout(location=4) in vec4 aNrm; layout(location=5) in vec4 aSway;
 uniform float uHard;
 out vec4 o0; out vec4 o1; out vec4 o2; out vec4 o3;
 void main(){
-  vec3 P=bendTo(aP.xyz, aBend); vec4 v=viewPoint(P, 0.); float mass=aP.w, back=aW.w;
+  vec3 P=windPoint(aP.xyz, aSway); vec4 v=viewPoint(P, 0.); float mass=aP.w, back=aW.w;
   if(v.w<=0.){ o0=vec4(${NOT},${NOT},0.,0.); o1=vec4(0.); o2=vec4(0.); o3=vec4(0.); gl_Position=vec4(0.); return; }
-  if(aNrm.w>.5){ float c=viewCos(bendTurn(aNrm.xyz, aBend), P); if(c<0.) back=1.; float rho=turned(c, ${GRAIN.toFixed(1)}*sqrt(mass)); mass*=rho*rho; }
+  if(aNrm.w>.5){ float c=viewCos(windNormal(aNrm.xyz, aSway), P); if(c<0.) back=1.; float rho=turned(c, ${GRAIN.toFixed(1)}*sqrt(mass)); mass*=rho*rho; }
   float mp=mass*v.w*v.w;
   o0=vec4(v.xy, mp, back); o1=aC; o2=vec4(aW.xyz, uHard>.5 ? hwOf(sqrt(mp)) : 0.); o3=vec4(aS.x,0.,0.,0.);
   gl_Position=vec4(0.);
@@ -109,7 +109,7 @@ interface Worldly {
   mass: number;
   back?: boolean;
   normal?: readonly [number, number, number];
-  bend?: Bend;
+  sway?: Sway;
 }
 /** World drops' place and mass on the page, narrowed and turned by how each faces the view: the CPU's run of what the vertex shader does (the Canvas fallback, hit testing). */
 export function worldToPage<D extends Worldly>(ds: readonly D[], view: View): D[] {
@@ -164,9 +164,9 @@ function boundsFor(drops: readonly Worldly[]): Bounds {
     box[4] = Math.max(box[4], d.y);
     box[5] = Math.max(box[5], d.z ?? 0);
     reach = Math.max(reach, Math.sqrt(d.mass));
-    if (d.bend) lean = true;
+    if (d.sway) lean = true;
   }
-  if (lean) reach += BEND_REACH;
+  if (lean) reach += SWAY_REACH;
   return { box, reach };
 }
 
@@ -249,8 +249,8 @@ export function residentOf(drops: readonly PageDrop[], hard: boolean): Resident 
         0,
         ...nrm(a),
         ...nrm(c),
-        ...(a.bend ?? NO_BEND),
-        ...(c.bend ?? NO_BEND),
+        ...(a.sway ?? NO_SWAY),
+        ...(c.sway ?? NO_SWAY),
       ],
       k * SRC_PIECE,
     );
@@ -277,7 +277,7 @@ export function residentOf(drops: readonly PageDrop[], hard: boolean): Resident 
         0,
         0,
         ...(d.normal ? [d.normal[0], d.normal[1], d.normal[2], 1] : [0, 0, 0, 0]),
-        ...(d.bend ?? NO_BEND),
+        ...(d.sway ?? NO_SWAY),
       ],
       k * SRC_DROP,
     );

@@ -100,8 +100,8 @@ export const WOOD_MATERIAL = { translucency: 0.1, tint: TR.wood.map((v) => v * 2
 export const LEAF_COLOUR = hex('#4b7932');
 export const WOOD_COLOUR = hex('#5f4d3e');
 
-/** every leaf's drops placed in the world at rest: base through `shift` (the compression), each drop carrying its bend (its
- * offset from the leaf's base and the lag of the leaf's own swing); the wind (ink/bend.ts) leans and swings them on the GPU */
+/** every leaf's drops placed in the world at rest: base through `shift` (the compression), each drop carrying its sway (its
+ * offset from the leaf's base and the lag of the leaf's own swing); the wind (ink/sway.ts) leans and swings them on the GPU */
 export function leavesAt(tree: Tree, origin: V, shift: (p: V) => V, level: (i: number) => number): Drop[] {
   const out: Drop[] = [];
   tree.leaves.forEach((lf, i) => {
@@ -126,7 +126,7 @@ export function leavesAt(tree: Tree, origin: V, shift: (p: V) => V, level: (i: n
         y: base[1] + r[1] - g * q * q,
         z: base[2] + r[2],
         normal: n,
-        bend: [r[0], r[1], r[2], lag],
+        sway: [r[0], r[1], r[2], lag],
       });
     }
   });

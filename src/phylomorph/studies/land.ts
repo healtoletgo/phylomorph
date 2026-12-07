@@ -11,7 +11,7 @@ import {
   EYE,
   type Frame,
   hex,
-  NO_BEND,
+  NO_SWAY,
   type Projection,
   projection,
   radiusAt,
@@ -293,7 +293,7 @@ function viewer(id: string, fromEye: boolean): void {
     // the tree: every point at its real place, through the compression; the page's breath sways it, more toward the top
     const base = readHeight(Math.hypot(...TREE_AT), Math.atan2(TREE_AT[1], TREE_AT[0]));
     const origin: V = [TREE_AT[0], base, TREE_AT[1]];
-    // the wind: the tree leans more toward its top, and each leaf swings on its own bone with its own lag (on the GPU, ink/bend.ts)
+    // the wind: the tree leans more toward its top, and each leaf swings on its own bone with its own lag (on the GPU, ink/sway.ts)
     const wind = (): Wind => ({
       amount: Math.sin(breath),
       phase: breath,
@@ -336,7 +336,7 @@ function viewer(id: string, fromEye: boolean): void {
       depth: 0.5,
       material: { colour: WOOD_COLOUR, ...WOOD_MATERIAL },
       wind,
-      drops: kept(() => woodAt(tree, (p: V) => shift(add3(origin, p))).map((d) => ({ ...d, bend: NO_BEND }))),
+      drops: kept(() => woodAt(tree, (p: V) => shift(add3(origin, p))).map((d) => ({ ...d, sway: NO_SWAY }))),
     });
     s.add({
       depth: 0.5,

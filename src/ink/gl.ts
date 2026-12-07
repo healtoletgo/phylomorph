@@ -14,7 +14,6 @@
 // need to know which.
 
 import { AIR_GLSL, airTables, MS_H, MS_W, ridgeShadow, TR_H, TR_W } from './air.ts';
-import { type Bend, WIND_FLOATS } from './bend.ts';
 import {
   DRAW_K,
   drawnMoon,
@@ -60,6 +59,7 @@ import {
   VS_PROJECT_PIECE,
   worldToPage,
 } from './resident.ts';
+import { type Sway, WIND_FLOATS } from './sway.ts';
 import type { View } from './view.ts';
 
 /** A drop on the page: its place and radius in CSS px, its colour (its thing's material, warmed and greyed), weight, warmth. */
@@ -83,8 +83,8 @@ export interface PageDrop {
   /** in the world (see Field.world): its place's depth, and how its surface faces, when it says */
   z?: number;
   normal?: readonly [number, number, number];
-  /** its place in its thing's wind (bend.ts) */
-  bend?: Bend;
+  /** its place in its thing's wind (sway.ts) */
+  sway?: Sway;
 }
 /** Drops left in the world, in their own space, with the view that puts them on the page: the GPU does that, so a camera's move is the view's uniforms. */
 export interface WorldDrops {
@@ -92,7 +92,7 @@ export interface WorldDrops {
   view: View;
   /** the view as its uniforms (view.ts) */
   uniforms: Float32Array;
-  /** the wind that bends them now (bend.ts windUniforms); drops carrying a bend lean and swing by it, with nothing laid out again */
+  /** the wind that bends them now (sway.ts windUniforms); drops carrying a sway lean and swing by it, with nothing laid out again */
   wind?: Float32Array;
 }
 /** One field to ink: its drops, its depth, and its depth cues. */

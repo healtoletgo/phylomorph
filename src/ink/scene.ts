@@ -4,7 +4,6 @@
 // Page elements sit on things by one call; a button sitting on a thing is its press and its text its name.
 
 import { airShare, exposureFromAir, lightFromAir, moonLevel, phaseLevel } from './air.ts';
-import { type Wind, windUniforms } from './bend.ts';
 import { moonSky } from './bodies.ts';
 import { type CameraSpec, type Projection, projection, projectMesh, type Vec3 } from './camera.ts';
 import type { CloudSky } from './clouds.ts';
@@ -41,6 +40,7 @@ import { boxOf, inFrame, measure, PAGE, type Place, partFrame, type Xf } from '.
 import { boundsOf, pageBoxOf, worldToPage } from './resident.ts';
 import { cue, liftScale, NO_ZOOM, project, scaleAt, type Zoom } from './space.ts';
 import { approach, effectOf, type Interaction, REST, type States } from './states.ts';
+import { type Wind, windUniforms } from './sway.ts';
 import { type View, viewUniforms } from './view.ts';
 
 type OrFrame<T> = T | ((f: Frame) => T);
@@ -57,7 +57,7 @@ export interface ThingSpec {
   grown?: boolean;
   /** its material: its colour and how it is drawn (plain ink when left out); a grown part may carry only a colour */
   material?: OrFrame<Material>;
-  /** how the air moves it now: its drops that carry a `bend` lean and swing by it on the GPU, so a breath lays nothing out again (world drops) */
+  /** how the air moves it now: its drops that carry a `sway` lean and swing by it on the GPU, so a breath lays nothing out again (world drops) */
   wind?: OrFrame<Wind>;
   /** its drops, in its own frame */
   drops?: OrFrame<readonly Drop[]>;
@@ -548,7 +548,7 @@ export function scene(
             y: d.y,
             ...(th.world && d.z !== undefined ? { z: d.z } : {}),
             ...(th.world && d.normal ? { normal: d.normal } : {}),
-            ...(th.world && d.bend ? { bend: d.bend } : {}),
+            ...(th.world && d.sway ? { sway: d.sway } : {}),
             mass: d.mass,
             rgb:
               d.back && backColour

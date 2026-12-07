@@ -1,7 +1,7 @@
-// Wind: a bend the vertex shader gives drops that stay on the GPU. A thing says how the wind moves it (`wind`, a few numbers
-// that change every frame); each of its drops says where it sits (`bend`: its offset from the point it turns about, and the
+// Wind: a sway the vertex shader gives drops that stay on the GPU. A thing says how the wind moves it (`wind`, a few numbers
+// that change every frame); each of its drops says where it sits (`sway`: its offset from the point it turns about, and the
 // lag of its own swing). Nothing is laid out again for a breath: the whole thing leans with its height, and each drop swings
-// about its pivot across the wind, so the bend is the ink core's and any drops may carry it (a tree, grass).
+// about its pivot across the wind, so the sway is the ink core's and any drops may carry it (a tree, grass).
 import type { Point3 } from './drops.ts';
 
 /** How the air moves a thing now. */
@@ -20,8 +20,8 @@ export interface Wind {
   swing: number;
   across: Point3;
 }
-/** A drop's place in the bend: its offset from its pivot, and the lag (radians) of its own swing. */
-export type Bend = readonly [number, number, number, number];
+/** A drop's place in the sway: its offset from its pivot, and the lag (radians) of its own swing. */
+export type Sway = readonly [number, number, number, number];
 
 export const WIND_FLOATS = 12;
 export function windUniforms(w: Wind | undefined, into: Float32Array = new Float32Array(WIND_FLOATS)): Float32Array {
@@ -30,20 +30,20 @@ export function windUniforms(w: Wind | undefined, into: Float32Array = new Float
   into.set([w.amount, w.phase, w.base, 1 / w.height, w.lean, w.toward[0], w.toward[1], w.swing, ...w.across, 1]);
   return into;
 }
-/** A drop's bend for a leaning point: the drop's own place when nothing swings. */
-export const NO_BEND: Bend = [0, 0, 0, 0];
+/** A drop's sway for a leaning point: the drop's own place when nothing swings. */
+export const NO_SWAY: Sway = [0, 0, 0, 0];
 
-/** The bend in GLSL: `bendTo(p, b)` is where the point p (at rest) is now, `bendTurn(n, b)` how its surface faces now. */
-export const GLSL_BEND = `uniform vec4 uWind[3];
-float bendAngle(vec4 b){ return uWind[1].w*sin(uWind[0].y-b.w)*uWind[0].x; }
-vec3 bendAbout(vec3 a, float t){
+/** The sway in GLSL: `windPoint(p, b)` is where the point p (at rest) is now, `windNormal(n, b)` how its surface faces now. */
+export const GLSL_SWAY = `uniform vec4 uWind[3];
+float swayAngle(vec4 b){ return uWind[1].w*sin(uWind[0].y-b.w)*uWind[0].x; }
+vec3 swayAbout(vec3 a, float t){
   vec3 k=uWind[2].xyz; float c=cos(t), s=sin(t);
   return a*c+cross(k,a)*s+k*dot(k,a)*(1.-c);
 }
-vec3 bendTo(vec3 p, vec4 b){
+vec3 windPoint(vec3 p, vec4 b){
   if(uWind[2].w<.5) return p;
   float h=(p.y-uWind[0].z)*uWind[0].w; float k=h*h*uWind[1].x*uWind[0].x;
   vec3 r=b.xyz;
-  return p+vec3(k*uWind[1].y, 0., k*uWind[1].z)+(bendAbout(r, bendAngle(b))-r);
+  return p+vec3(k*uWind[1].y, 0., k*uWind[1].z)+(swayAbout(r, swayAngle(b))-r);
 }
-vec3 bendTurn(vec3 n, vec4 b){ return uWind[2].w<.5 ? n : bendAbout(n, bendAngle(b)); }`;
+vec3 windNormal(vec3 n, vec4 b){ return uWind[2].w<.5 ? n : swayAbout(n, swayAngle(b)); }`;
