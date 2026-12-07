@@ -1,4 +1,4 @@
-import { drop, type Frame, hex, type Mesh, type Scene } from '../../ink/index.ts';
+import { COMPRESSION_RADIUS, drop, type Frame, hex, type Mesh, type Scene } from '../../ink/index.ts';
 import { sunWay } from '../home-kit.ts';
 import { type Ground, ground as makeGround, person as makePerson } from '../land.ts';
 import { ambientAt, css, skyAtHeight } from '../sky.ts';
@@ -33,8 +33,8 @@ function camera(turn: number, w: number, h: number) {
   const out: V = [Math.sin(turn) * Math.cos(ELEVATION), Math.sin(ELEVATION), Math.cos(turn) * Math.cos(ELEVATION)];
   const right = unit(cross([0, 1, 0], out));
   const up = cross(out, right);
-  // the disk, 152 m across, fills three quarters of the width
-  const k = Math.min((0.75 * w) / 152.4, (0.8 * h) / 100);
+  // the disk, 2A across, fills three quarters of the width
+  const k = Math.min((0.75 * w) / (2 * COMPRESSION_RADIUS), (0.8 * h) / 100);
   return { out, right, up, k, cx: w / 2, cy: h * 0.53, D: 2400 };
 }
 type Camera = ReturnType<typeof camera>;
@@ -123,7 +123,10 @@ function build(s: Scene): void {
         if (first) lit(s, f, g);
         const v = view(f, g);
         const w = way(f);
-        const [x, y] = project(v.c, [w[0] * SKY, w[1] * SKY, w[2] * SKY]);
+        const [px, py] = project(v.c, [w[0] * SKY, w[1] * SKY, w[2] * SKY]);
+        const m = size(f) * mass * 1.5;
+        const x = Math.min(f.w - m, Math.max(m, px));
+        const y = Math.min(f.h - m, Math.max(m, py));
         return [drop(x, y, (size(f) * mass) ** 2)];
       },
     });

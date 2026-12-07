@@ -1,11 +1,20 @@
 // Land: the ground form. A height field over real distance, sampled on a radial grid whose spacing grows with the distance,
 // moved point by point through the scene's compression (ink/space.ts) into one mesh, finest at the centre; coloured by real
 // distance; with a thin dark band round the rim. One number makes the whole of it.
-import { COMPRESSION_RADIUS, compress, compressionAt, hex, type Rgb } from '../ink/index.ts';
+import {
+  COMPRESSION_RADIUS,
+  COMPRESSION_SCALE,
+  compress,
+  compressionAt,
+  HORIZON,
+  hex,
+  type Rgb,
+} from '../ink/index.ts';
 
 /** the land's one number: every part draws from a sub-stream of it */
 export const LAND = 7;
-const FAR = 40000;
+/** the horizon's real distance: where the drawn distance reaches the scene's radius */
+const FAR = HORIZON;
 const GROWTH = 1.05;
 const AROUND = 400;
 /** the rim's thickness, in drawn metres */
@@ -51,24 +60,22 @@ function fbm(px: number, py: number, part: number, octaves = 4): number {
   return sum / norm;
 }
 
-/** The land's real height (metres above where the person stands) at real distance R and bearing a: an undulation of about half
- * a metre near; rolling hills 20 to 80 m high from about 150 m to 3 km, with a few clumped rises; mountains 300 to 650 m high
- * as separate peaks and ranges (with gaps and saddles) from 5 to 15 km, a different skyline each way. */
+/** The land's real height (metres above where the person stands) at real distance R and bearing a: a meadow with gentle
+ * undulation of a few metres; rolling hills 15 to 60 m high from about 100 m to 3 km; broader hills 100 to 300 m from 3 to 8 km;
+ * mountain ranges 400 to 1500 m from 8 to 20 km, as soft separate peaks with saddles; a different skyline each way. */
 export function heightAt(R: number, a: number): number {
   const x = R * Math.cos(a);
   const z = R * Math.sin(a);
-  const near =
-    (fbm(x / 18, z / 18, 10) - 0.5) * 1.1 * smooth(1, 8, R) +
-    (fbm(x / 90, z / 90, 11, 2) - 0.5) * 20 * smooth(25, 120, R);
-  const swell = (fbm(x / 700, z / 700, 30, 3) - 0.4) * 170 + (fbm(x / 300, z / 300, 31, 2) - 0.5) * 50;
-  const rise = smooth(0.6, 0.85, noise(x / 700 + 4, z / 700 + 4, 33));
-  const far = 1 - 0.6 * smooth(3000, 9000, R);
-  const hills = (swell + 80 * rise * rise) * smooth(60, 500, R) * far;
-  const peaks = smooth(0.4, 0.7, fbm(x / 4200, z / 4200, 50, 3)) ** 1.25;
-  const tall = 420 + 300 * noise(x / 8000 + 2, z / 8000 + 2, 51);
-  const grain = 0.75 + 0.5 * fbm(x / 1300, z / 1300, 52, 2);
-  const band = smooth(3500, 6500, R) * (1 - smooth(14000, 19500, R));
-  return near + hills + tall * peaks * grain * band;
+  const meadow =
+    (fbm(x / 25, z / 25, 10, 3) - 0.5) * 3 * smooth(1, 10, R) +
+    (fbm(x / 120, z / 120, 11, 2) - 0.5) * 14 * smooth(15, 100, R);
+  const rolling = (fbm(x / 380, z / 380, 30, 4) - 0.3) * 190 * smooth(80, 400, R) * (1 - smooth(2500, 4500, R));
+  const broad = (fbm(x / 2200, z / 2200, 31, 4) - 0.25) * 720 * smooth(2000, 4000, R) * (1 - smooth(9000, 13000, R));
+  const ridge = smooth(0.35, 0.65, fbm(x / 5500 + 3, z / 5500 + 3, 50, 3));
+  const peak = 1 - Math.abs(2 * fbm(x / 1800, z / 1800, 51, 4) - 1);
+  const tall = 1100 + 1400 * noise(x / 7000 + 2, z / 7000 + 2, 52);
+  const range = smooth(7000, 10500, R) * (1 - 0.15 * smooth(16000, 20000, R));
+  return meadow + rolling + broad + tall * ridge * (0.25 + 0.75 * peak * peak) * range;
 }
 
 const STOPS: [number, Rgb][] = [
@@ -76,11 +83,11 @@ const STOPS: [number, Rgb][] = [
   [30, hex('#74883f')],
   [160, hex('#8fa068')],
   [900, hex('#9aa45f')],
-  [3000, hex('#80957a')],
-  [6000, hex('#84a49a')],
-  [10000, hex('#93a0bd')],
-  [18000, hex('#b0a6cf')],
-  [40000, hex('#a79dc4')],
+  [3000, hex('#86a07e')],
+  [5500, hex('#8eaaa6')],
+  [8000, hex('#98a8c4')],
+  [14000, hex('#a9aed0')],
+  [20400, hex('#bdb6dc')],
 ];
 const OCHRE = hex('#b6a052');
 const MEADOW = hex('#98a652');
@@ -122,7 +129,7 @@ export interface Ground {
 
 /** the real distance at which the map puts a drawn distance r */
 const realOf = (r: number): number =>
-  r >= COMPRESSION_RADIUS ? FAR : Math.min(FAR, (r * COMPRESSION_RADIUS) / (COMPRESSION_RADIUS - r));
+  r >= COMPRESSION_RADIUS ? FAR : Math.min(FAR, COMPRESSION_SCALE * (Math.exp(r / COMPRESSION_SCALE) - 1));
 
 export function ground(): Ground {
   const radii = [0];

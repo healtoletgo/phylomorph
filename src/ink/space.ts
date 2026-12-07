@@ -48,13 +48,22 @@ export function project(zm: Zoom, p: Point, z: number): Point {
   return [cx + (p[0] - zm.target[0]) * s, cy + (p[1] - zm.target[1]) * s];
 }
 
-/** The scene's radius A, in metres: the real distance at which the compression has halved things (docs/phylomorph/design.html, Land). */
-export const COMPRESSION_RADIUS = 76.2;
+/** The compression's scale K, in metres: near the centre the map is the identity, past it each tenfold of distance gets the same drawn length. */
+export const COMPRESSION_SCALE = 10;
+/** The horizon's real distance R_max, in metres: the farthest the scene shows. */
+export const HORIZON = 20000;
+/** The scene's radius A, in metres drawn, derived: K ln(1 + R_max / K), about 76 m (docs/phylomorph/design.html, Land). */
+export const COMPRESSION_RADIUS = COMPRESSION_SCALE * Math.log1p(HORIZON / COMPRESSION_SCALE);
 /** The eye of a person 1.98 m tall, above the scene's centre, in metres. */
 export const EYE = 1.87;
-/** The compression's factor at real horizontal distance R from the centre: A / (A + R). One for what is here, a half at R = A,
- * and nothing past A however far R goes. (`scaleAt`, above, is the camera's zoom: another map.) */
-export const compressionAt = (R: number, A = COMPRESSION_RADIUS): number => A / (A + R);
+/** The compression's factor at real horizontal distance R from the centre: r / R, where r = K ln(1 + R / K) is the drawn distance.
+ * One for what is here; r reaches A at R = R_max, the horizon, and past it the drawn distance stays A.
+ * (`scaleAt`, above, is the camera's zoom: another map.) */
+export const compressionAt = (R: number, A = COMPRESSION_RADIUS): number => {
+  if (R < 1e-6) return 1;
+  const K = COMPRESSION_SCALE;
+  return Math.min(A, K * Math.log1p(R / K)) / R;
+};
 /** A real point (x, z across the ground, y up from the centre) moved toward the eye by the compression: every form uses this one map. */
 export function compress(x: number, y: number, z: number, A = COMPRESSION_RADIUS): [number, number, number] {
   const s = compressionAt(Math.hypot(x, z), A);

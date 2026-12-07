@@ -106,8 +106,10 @@ var Ink = (() => {
   __export(index_exports, {
     BACK_THROUGH: () => BACK_THROUGH,
     COMPRESSION_RADIUS: () => COMPRESSION_RADIUS,
+    COMPRESSION_SCALE: () => COMPRESSION_SCALE,
     EYE: () => EYE,
     FLOOR_PX: () => FLOOR_PX,
+    HORIZON: () => HORIZON,
     INK_TRANSLUCENCY: () => INK_TRANSLUCENCY,
     TAU: () => TAU,
     bell: () => bell,
@@ -2440,9 +2442,15 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     const cy = mix(zm.target[1], zm.centre[1], k);
     return [cx + (p[0] - zm.target[0]) * s, cy + (p[1] - zm.target[1]) * s];
   }
-  var COMPRESSION_RADIUS = 76.2;
+  var COMPRESSION_SCALE = 10;
+  var HORIZON = 2e4;
+  var COMPRESSION_RADIUS = COMPRESSION_SCALE * Math.log1p(HORIZON / COMPRESSION_SCALE);
   var EYE = 1.87;
-  var compressionAt = (R, A = COMPRESSION_RADIUS) => A / (A + R);
+  var compressionAt = (R, A = COMPRESSION_RADIUS) => {
+    if (R < 1e-6) return 1;
+    const K = COMPRESSION_SCALE;
+    return Math.min(A, K * Math.log1p(R / K)) / R;
+  };
   function compress(x, y, z, A = COMPRESSION_RADIUS) {
     const s = compressionAt(Math.hypot(x, z), A);
     return [x * s, EYE + (y - EYE) * s, z * s];

@@ -48,6 +48,16 @@ export { boxOf, measure, type Place } from './places.ts';
 export { change, emit, join, lock, move, oscillate, split } from './primitives.ts';
 export { type Inputs, type Mesh, type Scene, scene, type Thing, type ThingSpec } from './scene.ts';
 export { budget, detail, type Step } from './size.ts';
-export { COMPRESSION_RADIUS, compress, compressionAt, cue, EYE, project, scaleAt } from './space.ts';
+export {
+  COMPRESSION_RADIUS,
+  COMPRESSION_SCALE,
+  compress,
+  compressionAt,
+  cue,
+  EYE,
+  HORIZON,
+  project,
+  scaleAt,
+} from './space.ts';
 export { cosEase, ease, easeIO, mix, smooth, spring, TAU, wrap } from './time.ts';
 export { bloom, confirm, divide, gather, grey, lay, lean, massOf, settle, soak, swell, turn, warm } from './verbs.ts';
