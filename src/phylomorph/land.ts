@@ -263,6 +263,7 @@ const horizonAt = (x: number, y: number, z: number): [number, number] => [
   horizonToward(x, y, z, ...SET),
 ];
 let worldKept: WorldMesh | undefined;
+let worldAt = ''; // the eye's ground position the kept mesh is centred on
 /** the world changed: rebuild the field (GPU, read back once) and drop what was made from the old one; returns the milliseconds */
 export function rebuildWorld(): number {
   const ms = buildField();
@@ -272,14 +273,17 @@ export function rebuildWorld(): number {
 }
 /** the land's own world mesh: the same at every compression, so made once. The horizon map is worked on a coarse lattice of the
  * mesh's rows and columns and interpolated between. */
-function landWorld(radii: number[], tri: Uint32Array): WorldMesh {
-  if (worldKept) return worldKept;
+function landWorld(radii: number[], tri: Uint32Array, ex: number, ez: number): WorldMesh {
+  const key = `${ex},${ez}`;
+  if (worldKept && worldAt === key) return worldKept;
   const rows = radii.length;
   const pos = new Float32Array(rows * AROUND * 3);
   radii.forEach((R, i) => {
     for (let j = 0; j < AROUND; j++) {
       const a = (j / AROUND) * Math.PI * 2;
-      pos.set([R * Math.cos(a), readHeight(R, a), R * Math.sin(a)], (i * AROUND + j) * 3);
+      const x = ex + R * Math.cos(a);
+      const z = ez + R * Math.sin(a);
+      pos.set([x, readHeight(Math.hypot(x, z), Math.atan2(z, x)), z], (i * AROUND + j) * 3);
     }
   });
   const nrm = normals(pos, tri, AROUND);
@@ -289,8 +293,8 @@ function landWorld(radii: number[], tri: Uint32Array): WorldMesh {
     if (R > 460) return;
     for (let j = 0; j < AROUND; j++) {
       const a = (j / AROUND) * Math.PI * 2;
-      const x = R * Math.cos(a);
-      const z = R * Math.sin(a);
+      const x = ex + R * Math.cos(a);
+      const z = ez + R * Math.sin(a);
       const k = (i * AROUND + j) * 3;
       const [gx, gz] = lumpSlope(x, z, R);
       const nx = (nrm[k] ?? 0) - gx;
@@ -331,6 +335,7 @@ function landWorld(radii: number[], tri: Uint32Array): WorldMesh {
       }
     }
   }
+  worldAt = key;
   worldKept = { pos, nrm, horizon };
   return worldKept;
 }
@@ -448,15 +453,20 @@ export function ground(t = 1, eye: Eye = DEFAULT_EYE): Ground {
   const radii = [0];
   for (let R = 0.06; R < FAR; R *= GROWTH) radii.push(R);
   radii.push(FAR);
+  const [ex, , ez] = eye.at;
   const rows = radii.length;
   const pos = new Float32Array(rows * AROUND * 3);
   const colour = new Float32Array(rows * AROUND * 3);
   radii.forEach((R, i) => {
     for (let j = 0; j < AROUND; j++) {
       const a = (j / AROUND) * Math.PI * 2;
-      const [x, y, z] = compress(R * Math.cos(a), readHeight(R, a), R * Math.sin(a), COMPRESSION_RADIUS, t, eye);
+      const wx = ex + R * Math.cos(a); // rings are round the eye, so the finest ground is where it stands
+      const wz = ez + R * Math.sin(a);
+      const Rw = Math.hypot(wx, wz);
+      const aw = Math.atan2(wz, wx);
+      const [x, y, z] = compress(wx, readHeight(Rw, aw), wz, COMPRESSION_RADIUS, t, eye);
       pos.set([x, y, z], (i * AROUND + j) * 3);
-      const c = colourAt(R, a);
+      const c = colourAt(Rw, aw);
       colour.set([c[0] / 255, c[1] / 255, c[2] / 255], (i * AROUND + j) * 3);
     }
   });
@@ -473,11 +483,11 @@ export function ground(t = 1, eye: Eye = DEFAULT_EYE): Ground {
       n += 6;
     }
   const nrm = normals(pos, tri, AROUND);
-  const world = landWorld(radii, tri);
+  const world = landWorld(radii, tri, ex, ez);
   // shading by the valleys is read once, on the compressed disk (its hollows are the same hollows at every t)
   const home = eye.at.every((v, i) => v === DEFAULT_EYE.at[i]) && eye.up.every((v, i) => v === DEFAULT_EYE.up[i]); // the eye by its value
-  if (t === 1 && home) valleyKept = valleys(pos);
-  const occlusion = t === 1 && !home ? valleys(pos) : (valleyKept ?? ground(1).occlusion);
+  if (t === 1 && home) valleyKept = valleys(pos, eye);
+  const occlusion = t === 1 && !home ? valleys(pos, eye) : (valleyKept ?? ground(1).occlusion);
   // the rim: a thin wall straight down from the last ring
   const wall = new Float32Array(AROUND * 2 * 3);
   const wallN = new Float32Array(AROUND * 2 * 3);
@@ -538,7 +548,8 @@ function normals(pos: Float32Array, tri: Uint32Array, across: number): Float32Ar
 }
 
 /** how shut in each vertex is (0 open, up to 0.25 in a valley): how far its neighbours, a few drawn metres round it, stand above it */
-function valleys(pos: Float32Array): Float32Array {
+function valleys(pos: Float32Array, eye: Eye): Float32Array {
+  const [ex, , ez] = eye.at;
   const out = new Float32Array(pos.length / 3);
   const reach = 3;
   for (let v = 0; v < out.length; v++) {
@@ -548,12 +559,13 @@ function valleys(pos: Float32Array): Float32Array {
     let up = 0;
     for (let k = 0; k < 6; k++) {
       const q = (k / 6) * Math.PI * 2;
-      const nx = x + reach * Math.cos(q);
-      const nz = z + reach * Math.sin(q);
-      const r = Math.hypot(nx, nz);
-      const R = realOf(r);
+      const nx = x - ex + reach * Math.cos(q);
+      const nz = z - ez + reach * Math.sin(q);
+      const R = realOf(Math.hypot(nx, nz)); // real distance from the eye
       const a = Math.atan2(nz, nx);
-      up += readHeight(R, a) * compressionAt(R) - y;
+      const wx = ex + R * Math.cos(a);
+      const wz = ez + R * Math.sin(a);
+      up += readHeight(Math.hypot(wx, wz), Math.atan2(wz, wx)) * compressionAt(R) - y;
     }
     out[v] = 0.25 * smooth(0, 1.2, up / 6);
   }
