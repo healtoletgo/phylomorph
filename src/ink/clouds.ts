@@ -145,7 +145,7 @@ const float CLOUD_K=6.;
 // the share of what lies behind a direction w that crosses the layers (stars, discs): exp of the optical depth in each layer's plane
 float cloudT(vec3 w){
   float T=1.; int n=int(uCS.x); if(w.y<.01) return 1.;
-  for(int i=0;i<${MAX_LAYERS};i++){ if(i>=n) break; vec4 L=uCL[i]; vec2 q=w.xz*(L.x-1.87)/w.y;
+  for(int i=0;i<${MAX_LAYERS};i++){ if(i>=n) break; vec4 L=uCL[i]; vec2 q=uEye.xz+w.xz*(L.x-dot(uEye,uEyeUp))/w.y;
     T*=mix(1.,exp(-3.*CLOUD_K*L.w*cloudAt(q,i,0.)),smoothstep(.01,.05,w.y)); } // a point of light needs far less cloud to vanish than a surface
   return T; }
 // the share of the light from a body's direction l that reaches the real point p through the low layers (one tap each)
@@ -175,7 +175,7 @@ vec3 cloudsOver(vec3 w, vec3 X){
   float cs=dot(w,uSun), wm=1.-smoothstep(.06,.1,uSun.y), cm=dot(w,-uSun);
   vec2 sx=uSun.xz/max(uSun.y,.12); sx+=normalize(uSun.xz+1e-4)*.6; sx*=min(1.,1.5/max(length(sx),1e-3)); // the light's slant, never less than a heap's own: even a noon sun is read from its side of the body
   for(int i=${MAX_LAYERS}-1;i>=0;i--){ if(i>=n) continue; vec4 L=uCL[i];
-    float t=(L.x-1.87)/w.y; float wl=w.y+.16*(1.-smoothstep(.3,.55,L.z)); vec2 q=w.xz*(L.x-1.87)/wl; // a heap has height: seen low, its sides do not flatten to a sheet
+    float eh=dot(uEye,uEyeUp); float t=(L.x-eh)/w.y; float wl=w.y+.16*(1.-smoothstep(.3,.55,L.z)); vec2 q=uEye.xz+w.xz*(L.x-eh)/wl; // a heap has height: seen low, its sides do not flatten to a sheet
     float mb=clamp(-log2(w.y),0.,2.5)+(L.z>.5?.7:0.); // far and fine cells are read blurred, not as flecks
     float d=cloudAt(q,i,mb); float tau=CLOUD_K*L.w*d; float Tc=exp(-tau);
     Tc=mix(1.,Tc,smoothstep(.01,.05,w.y)); if(Tc>.999) continue;
@@ -185,7 +185,7 @@ vec3 cloudsOver(vec3 w, vec3 X){
     float hg=cloudHG(cs,.72);
     vec2 gr=vec2(cloudAt(q+vec2(90.,0.),i,mb)-d,cloudAt(q+vec2(0.,90.),i,mb)-d)/90.; vec3 nf=normalize(vec3(-gr.x*900.,.5+.5*(1.-min(d,1.)),-gr.y*900.)); float fc=mix(.45,1.,clamp(.5*(dot(nf,uSun)+1.),0.,1.)); fc=mix(1.,fc,smoothstep(.1,.6,d)); // the face's turn to the sun, read from the density's slope: faces toward the sun stay bright, faces away fall to the shade, and the thin edge keeps its silver
     float mm=clamp(uMoon.y,-1.,1.); vec3 ma=texture(uCT,vec2((sign(mm)*sqrt(abs(mm))+1.)*.5,(float(i)+.5)/${MAX_LAYERS}.)).rgb; // the moon's light at this height, by its own height and phase (uMoon.w)
-    float hh=(L.x-1.87)*(2.*RPL+L.x+1.87), rb=(RPL+1.87)*w.y, tc=hh/(rb+sqrt(rb*rb+hh)); // where the ray meets the curved layer: the sun's reach is read there, not on the flat sheet (which puts a far cloud hundreds of km too far toward the sun)
+    float hh=(L.x-eh)*(2.*RPL+L.x+eh), rb=(RPL+eh)*w.y, tc=hh/(rb+sqrt(rb*rb+hh)); // where the ray meets the curved layer: the sun's reach is read there, not on the flat sheet (which puts a far cloud hundreds of km too far toward the sun)
     vec3 sa=sunAtCloud(w.xz*tc,L.x,i); sa=pow(max(sa,vec3(1e-6)),vec3(1.+.6*(1.-smoothstep(0.,.4,uSun.y)))); // the low sun's light is gold and orange: deepened, then the forward glow is eased so it does not burn to white
     float lit=s1*fc*(1.2+3.*hg*(1.-.7*d)); float hi=smoothstep(.35,.7,uSun.y); lit=mix(.5,1.,hi)*lit/(1.+lit*.75*(1.-hi)); // a low sun raises the eye's exposure, so the lit term is halved and soft-capped there to keep the faces under the tone's shoulder (they read flat otherwise); a high sun leaves it whole, so the rims stay white
     vec3 C=sa*lit/PI + ma*MOONK*uMoon.w*wm*.12/PI + amb*(.55+.45*exp(-L.x/6000.))*(.85-.3*d)*1.2*(1.-.5*cov)*(1.-.6*wm); // the body takes the moon's light and the sky's, the edge no more (no term brightens thin cloud); at night the cloud is darker than the sky it hides // the sky's light at the cloud's height: thinner air aloft

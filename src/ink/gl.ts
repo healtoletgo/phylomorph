@@ -276,7 +276,7 @@ const DBG = typeof location !== 'undefined' ? +(/debug=(\d+)/.exec(location.hash
 const FS_MESH = `#version 300 es
 precision highp float;
 #define DBG ${DBG}
-in vec3 vN, vC, vP, vWP, vWN; in vec2 vHz; in float vZ, vO, vT; uniform vec3 uCol, uMore, uLens, uCr, uCu, uCo, uSun, uMoonKey, uEye; uniform float uWorld; uniform vec2 uClear; uniform float uOwn;
+in vec3 vN, vC, vP, vWP, vWN; in vec2 vHz; in float vZ, vO, vT; uniform vec3 uCol, uMore, uLens, uCr, uCu, uCo, uSun, uMoonKey, uEye, uEyeUp; uniform float uWorld; uniform vec2 uClear; uniform float uOwn;
 ${CLOUD_FIELD}
 // uClear: a face that shows nothing (front, back) writes nothing, so it hides nothing behind it
  // uOwn: colour per vertex // uMore: its warmth, brightness and halo, as a drop writes them
