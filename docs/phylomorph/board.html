@@ -1326,10 +1326,10 @@ void main(){
   float lu=lum(c); c=mix(c, clamp(c+(c-lu)*.5+.06,0.,1.), bright);
   // around the ink: the light it gives, its halo in interaction (its own hue), and its shadow
   float ring=rim*(1.-full);
-  float ga=ring*clamp(give*uLightA*1.2+halo*.55,0.,1.);
+  float ga=ring*clamp(give*uLightA*1.2+halo*.55,0.,1.); float over=0.; // over: a ring of the body's own light, laid over, never added
   vec3 gc=mix(mix(col, tint(col), clamp(warm*2.,0.,1.)), glowC, glow/max(warm+glow,1e-3));
   // light through the body reaches just past its margin
-  { float gs=ring*clamp(lum(scatBack*amount*${EXPOSURE.toFixed(2)}*mix(vec3(1.),uLight,.5)*mix(vec3(1.),Tk,.5))*.9,0.,1.); if(gs>ga){ ga=gs; gc=col*mix(vec3(1.),uLight,.5)*mix(vec3(1.),Tk,.5); } }
+  { float gs=ring*clamp(lum(scatBack*amount*${EXPOSURE.toFixed(2)}*mix(vec3(1.),uLight,.5)*mix(vec3(1.),Tk,.5))*.9,0.,1.); if(gs>ga){ ga=gs; gc=c; over=1.; } } // the body's lit colour, at its own level: light through matter is not a light added to the ground, so at night it never rims the ink lighter than its body
   // a glow also lights the ground well past the edge: wider and stronger than warmth's ring, so that uncoloured ink by
   // Day (whose fill keeps its tone) still reads as glowing
   // (the ink softened over about 30 px, as the shadow is, so even a thin stroke lights a wide band of ground)
@@ -1349,7 +1349,7 @@ void main(){
   vec3 shine=mix(uLight,vec3(1.),.6)*clr*(reflT*fr*${REFLECT.toFixed(1)}+glossT*${GLINT.toFixed(1)})*full;
   float under=(1.-cov)*sa*(1.-ga);
   // Night adds the glow (as light, over the ground); Day lays it over. Either way the colour stays premultiplied.
-  vec4 g=uNight>.5 ? added(gc, ga, uHorizon) : vec4(gc*ga, ga);
+  vec4 g=(uNight>.5 && over<.5) ? added(gc, ga, uHorizon) : vec4(gc*ga, ga);
   float alpha=min(1., cov+under+g.a+max(shine.r,max(shine.g,shine.b)));
   o=vec4(min(c*cov+g.rgb+shine, vec3(alpha)), alpha);
   if(uRad.x<.5 && uAP.w>.5 && uLens.x>0.){
