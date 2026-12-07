@@ -177,8 +177,8 @@ Improved since round 3: blotches gone, the cone and pools gone, sunset clouds co
 - Not taken: "no moon in view" (the default view doesn't face it).
 
 ## From meta/intention.md (doors to keep open; designs go through orin first)
-- [ ] The perceptual origin as one value (place and up), in place of the eye hard-coded at (0, 1.87, 0) in space.ts,
-  air.ts and the shaders. Small; needed for two experiencers and a body-centred view.
+- [x] The eye as one value, `Eye = {at, up}` (b8e1bad, 203e9cf); `#eye=x,z` moves it.
+- [ ] Plants and the tree stay resident round the origin, not the eye: a moved eye stands in bare grass.
 - [ ] The sky bodies as things: the disc in FS_SKY becomes the cheap representation of a Thing at depth infinity.
 - [ ] One stated look rule ("drawn at the eye's level from physical colours") in place of per-body caps (moon, sun
   440dbe8 with a 0.6 rad sky cap round it: check for a visible ring).
