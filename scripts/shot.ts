@@ -1,5 +1,5 @@
 // One picture of a built page (docs/phylomorph): serves the folder, drives headless Chrome, writes a PNG, prints its path.
-//   npm run shot -- land.html#turn=180&sun=0.3 --out /path/x.png [--el id] [--wait 3000] [--size 1400x900] [--js code] [--timeout 60000]
+//   npm run shot -- land.html#turn=180&sun=0.3 --out /path/x.png [--el id] [--wait 3000] [--size 1400x900] [--js code] [--pre code] [--timeout 60000]
 // A hard timeout kills Chrome and exits 1 (headless Chrome can hang on WebGL pages). --el crops to the element with that id (or a
 // CSS selector); --js runs in the page before the shot, after the page has loaded and --wait has passed (its result is ignored).
 import { spawn } from 'node:child_process';
@@ -35,6 +35,7 @@ const timeout = Number(flag('timeout', '60000'));
 const [W, H] = flag('size', '1400x900').split('x').map(Number) as [number, number];
 const el = flag('el');
 const js = flag('js');
+const pre = flag('pre'); // runs before the page's own scripts (e.g. to remove WebGL extensions)
 
 const fail = (msg: string): never => {
   process.stderr.write(`shot: ${msg}\n`);
@@ -122,6 +123,7 @@ try {
   const evaluate = async (expression: string): Promise<unknown> =>
     (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result?.result?.value;
   await send('Page.enable');
+  if (pre) await send('Page.addScriptToEvaluateOnNewDocument', { source: pre });
   await send('Runtime.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
   await send('Page.navigate', { url: `http://127.0.0.1:${served}/${page}` });

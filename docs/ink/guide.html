@@ -2132,7 +2132,7 @@ void main(){
     if(uBeyond>.5){ // a star is a point: the glow round it is not star-light, so only the core (what is near full coverage) is drawn
       vec3 S0,T,Ts; float G; airLook(dir,dist,S0,T,Ts,G); float k=smoothstep(.7,.98,max(o.r,max(o.g,o.b))); o=vec4(c0*${STAR_RAD.toExponential(1)}*T*k*uRad.y, 0.); } // added light: it leaves the buffer's coverage alone
     else { if(surf){ vec3 S0,T,Ts; float G; airLook(dir,dist,S0,T,Ts,G); rad*=T; S=S0; }
-      o.rgb=o.a*(rad+S)*uRad.y; }
+      o.rgb=o.a*min((rad+S)*uRad.y, vec3(6e4)); } // the half-float buffer's own limit is 65504: past it a value is infinite, and the tone pass draws it white
   }
   if(uView>.5) o=vec4(vec3(H0/(${SSS_THICK.toFixed(2)}*size))*alpha, alpha); // debug view: the thickness the translucency term reads, 0 thin to 1 thick
 }`;
