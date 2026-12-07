@@ -71,7 +71,7 @@
 <nav aria-label="Design studies" class="try"><a href="ink.html">Ink and light</a> · <a href="plant.html">Plants in ink</a> · <a href="body.html">The body in ink</a> · <a href="kernel.html">Every capability, and its state</a> · <a href="https://healtoletgo.com/working.html">How the work is done</a></nav>
 
 <nav class="toc" aria-label="Contents">
-  <a href="#idea">1 The idea</a><a href="#matter">2 Matter and form</a><a href="#primitives">3 The primitives</a><a href="#apart">4 Three studies, taken apart</a><a href="#together">5 Put back together</a><a href="#across">6 Changing form</a><a href="#edge">7 One edge</a><a href="#stands">8 Where the library stands</a><a href="#lcheck">9 Language check</a><a href="#line">10 Form makes surfaces; matter renders them</a><a href="#land">11 Land</a><a href="#record">The record of the first pass</a>
+  <a href="#idea">1 The idea</a><a href="#matter">2 Matter and form</a><a href="#primitives">3 The primitives</a><a href="#apart">4 Three studies, taken apart</a><a href="#together">5 Put back together</a><a href="#across">6 Changing form</a><a href="#edge">7 One edge</a><a href="#stands">8 Where the library stands</a><a href="#lcheck">9 Language check</a><a href="#line">10 Form makes surfaces; matter renders them</a><a href="#land">11 Land</a><a href="#camera">12 One camera</a><a href="#record">The record of the first pass</a>
 </nav>
 
 <h2 id="idea"><span class="n">1</span>The idea</h2>
@@ -323,6 +323,23 @@ Holes: the kinds x primitives table on the kernel review is the test. Every cell
   <li><strong>Holes closed:</strong> landscape was the one kind not in 3-D; it now goes through the same rendering path as everything else.</li>
 </ul></div>
 
+<h2 id="camera"><span class="n">12</span>One camera, and plants in 3-D</h2>
+<p class="meta">Proposed 2026-12-06, for land's step 3 (a tree by the person). Reviewed by orin (approved with changes, folded in).</p>
+<p><strong>What is so today.</strong> Section 10 gives the camera to matter, but ink has none. A thing has a 2-D frame and one depth; its drops and strokes are 2-D points in that frame. A mesh's vertices arrive already projected: each place that shows 3-D projects its own (the body study, the home page's hand and sun, the land study), four cameras written four times. The plant code grows in 2-D, so a plant can't stand in the land and hold from outside.</p>
+<p><strong>The camera is a thing.</strong> It has a place like any thing (so it can sit on a whole: the eye camera is on the person's head) and a <code>fov</code> (field of view) instead of drops; <code>fov</code> 0 is orthographic. A scene draws through one camera, named; the land study has two cameras in one scene, the outside one and the eye, and draws twice. Every surface given in 3-D is projected by it: a mesh's vertices; a drop's centre; a stroke's path, point by point. The four hand-written projections go.</p>
+<p><strong>Size and depth are two things.</strong> Perspective size comes from the camera alone: a drop's radius and a stroke's width shrink with distance from it. Depth stays matter's per-pixel order (R2: depth never sizes), now derived from the 3-D place. <strong>Order of the maps:</strong> the scene's compression first, then the camera's projection. Detail reads the person's eye (section 11), never the drawing camera.</p>
+<p><strong>Flat ink is a case of it, not a second path.</strong> A thing given in 2-D is a thing on a plane, and the plane sits on a whole (section 2's word): the interface's marks sit on the camera, so they move with it; a landscape plane of R6 sits on the scene, so it stays in the world. The 2-D frame is that plane's coordinates. The default camera is orthographic, facing the page, so today's pictures come out exactly as they are.</p>
+<p><strong>Zoom</strong> today moves toward a thing with parallax by depth: that is a move of the camera's place, and becomes one. A change of <code>fov</code> is not called zoom.</p>
+<p><strong>Plants in 3-D.</strong> The plant code grows with a heading in 3-D (a branch turns about its own axis as well as in the picture; leaves set round the stem by phyllotaxis, each with its own facing), and gives its strokes as 3-D paths with orientation (section 10 already has stroke orientation). The plant study's flat look is then a camera looking straight at the plant. The land places a tree at its real distance and scales it with the compression like any thing.</p>
+<p><strong>Order.</strong> (1) The camera in ink, the default reproducing today; the land study's projection moved onto it. (2) Drops and strokes given in 3-D. (3) The plant code in 3-D; a tree in the land. (4) The body, the hand and the home sun move onto the camera.</p>
+<div class="check"><p><strong>Language check.</strong></p><ul>
+  <li><strong>Words:</strong> <em>camera</em> (ordinary; section 10's word), a thing. <code>fov</code>, the field of view. <em>zoom</em> keeps its meaning: a move of the camera toward a thing. <em>depth</em> narrowed to order only (R2 edited to match). <em>whole</em> reused for where a plane sits.</li>
+  <li><strong>Kinds:</strong> no new kind. Drops, strokes and meshes all gain the same thing (3-D places), so none is second-class.</li>
+  <li><strong>Kernel:</strong> grows by one thing with a view (the camera) and lets every surface's place be 3-D. This is the kernel change section 10 already decided in words.</li>
+  <li><strong>Second paths closed:</strong> four hand-written projections; the 2½-D planes and 3-D as two models of depth.</li>
+  <li><strong>Holes closed:</strong> drops and strokes couldn't be 3-D while meshes were.</li>
+</ul></div>
+
 <h2 id="record" style="margin-top:80px">The record of the first pass</h2>
 <p class="meta">What follows is the first pass at this library: its principles, the scene, reviews and evidence. Where it disagrees with the sections above, the sections above hold. For example, it calls the body a "given outline" of drops, and the body is now a mesh surface.</p>
 
@@ -377,7 +394,7 @@ Holes: the kinds x primitives table on the kernel review is the test. Every cell
   <tr><td>given outline</td><td>Drops at places the data gives: a body's skin, a traced shape.</td></tr>
   <tr><td>thing, whole, part</td><td>A thing sits at a place on its whole (the scene is the root); a part grown from its whole runs together with it.</td></tr>
   <tr><td>place</td><td>Where on a thing: on a drop by angle; on a stroke by how far along and across; by its box; by a triangle and three weights.</td></tr>
-  <tr><td>depth</td><td>A number, nearer larger. It orders, fades and softens; it never sizes.</td></tr>
+  <tr><td>depth</td><td>A number, nearer larger. It orders, fades and softens; it never sizes (size comes from the camera, section 12).</td></tr>
   <tr><td>material</td><td>Colour, opacity, outline, translucency, glow. The palette is the scene's: ground, ink, gold, light, lost, shade, by Day and by Night.</td></tr>
   <tr><td>light</td><td>Energy with no edge at a place: radius, strength, and a sign (−1 is shade).</td></tr>
   <tr><td>mover</td><td>A reading of time, 0..1: <code>breath</code>, <code>cycle</code>, <code>bell</code>, <code>span</code>.</td></tr>
