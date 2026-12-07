@@ -33,7 +33,17 @@ section per critique, measurements at the bottom.
   - cumulus with form, overcast conserving light, smooth land edges (MSAA), the range's colour streaks, phone framing.
 - **Diagnostics:** `debug=N` in the hash shows one light term as the pixel's colour (About lists the terms).
 
-## Open, in order (details in the backlog)
+## Later the same night (after Shawn's intention, meta/intention.md)
+- The eye is one value, `Eye = {at, up}` (design: 2026-12-07-the-eye-design.md, orin twice); `#eye=x,z` moves it.
+- Sun disc at its own level; tone a hue-keeping Reinhard shoulder; cumulus with form at a low sun and white rims at noon.
+- Fixed: dotted cloud edges (a quad-splitting `continue`); night ghost grass and flat night (a power lift); overcast
+  (no direct key, a grey dome, the sea mirrors the clouds); the range's comb fans; ghost leaves and a continuous glass
+  path; the sunset sky seam (the planet-shadow test, one formula now); the phone's white block (a zero normal).
+- `shot --phone` gives real phone pictures.
+- Lesson, in memory: a hard edge on screen is a branch or threshold; find the one whose boundary matches its shape.
+- The backlog is groomed to one open list.
+
+## Open at the start of the evening (superseded: see meta/backlog.md's open list)
 1. Dusk clouds: the far side brownish, not blue-grey; edges hard.
 2. The sun disc is near white: the tone step's path to white.
 3. Morning at 0.1: dim, no gold rake.

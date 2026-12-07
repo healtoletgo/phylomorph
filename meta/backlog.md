@@ -13,7 +13,9 @@ Look, most visible first:
   edge cut by hills, beach edges, leaf halos, sand under a cloud shadow.
 - [x] Ghost leaves: the tree's leaves had opacity .94, and with sheen that sent them down the glass path (415dffc).
 - [x] The glass path is continuous: one `mir` value from sheen and clearness, no `dr.x<1.` test (68a5857). Sea unchanged.
-- [ ] Phone: a white block on the far sea at the horizon; the sea's specks (mirrored cloud rims) sparkle a lot at noon.
+- [x] Phone white block on the far sea: a zero normal on sea-edge pixels made `rad` non-finite (94cb71d).
+- [ ] 1-2 px white dashes at the horizon under weather=8, made outside the ink pass; the noon sea's specks (mirrored
+  cloud rims) sparkle a lot.
 - [ ] Dusk clouds: the far side brownish, not blue-grey (edges fixed in 881ad17).
 - [ ] Morning 0.1: the key adds almost nothing to drops.
 - [ ] Close grass floats: no root, contact shadow or soil; near blades bead-like close up.
