@@ -657,15 +657,6 @@ export function scene(
     const cam = inputs.camera ? value(handles.get(inputs.camera)?.spec.camera, f) : undefined;
     return cam ? projection(cam, f).lens : [0, 0, 0];
   }
-  /** the eye's up in the camera's axes (right, up, out), for what reads how much a surface faces up */
-  function upOf(f: Frame): Vec3 {
-    const up = inputs.eye.up;
-    const cam = inputs.camera ? value(handles.get(inputs.camera)?.spec.camera, f) : undefined;
-    if (!cam) return [...up];
-    const l = projection(cam, f);
-    const dot = (v: Vec3) => v[0] * up[0] + v[1] * up[1] + v[2] * up[2];
-    return [dot(l.right), dot(l.up), dot(l.out)];
-  }
   let lit:
     | { k: string; r: ReturnType<typeof exposureFromAir>; sky: ReturnType<typeof moonSky> | undefined }
     | undefined;
@@ -747,7 +738,6 @@ export function scene(
       inputs.ambient,
       inputs.view === 'thickness',
       lensOf(f),
-      upOf(f),
       airOf(f),
       inputs.ambientColour,
     );

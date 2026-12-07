@@ -465,8 +465,9 @@ export function ground(t = 1, eye: Eye = DEFAULT_EYE): Ground {
   const nrm = normals(pos, tri, AROUND);
   const world = landWorld(radii, tri);
   // shading by the valleys is read once, on the compressed disk (its hollows are the same hollows at every t)
-  if (t === 1 && eye === DEFAULT_EYE) valleyKept = valleys(pos);
-  const occlusion = t === 1 && eye !== DEFAULT_EYE ? valleys(pos) : (valleyKept ?? ground(1).occlusion);
+  const home = eye.at.every((v, i) => v === DEFAULT_EYE.at[i]) && eye.up.every((v, i) => v === DEFAULT_EYE.up[i]); // the eye by its value
+  if (t === 1 && home) valleyKept = valleys(pos);
+  const occlusion = t === 1 && !home ? valleys(pos) : (valleyKept ?? ground(1).occlusion);
   // the rim: a thin wall straight down from the last ring
   const wall = new Float32Array(AROUND * 2 * 3);
   const wallN = new Float32Array(AROUND * 2 * 3);

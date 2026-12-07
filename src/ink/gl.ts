@@ -59,7 +59,7 @@ import {
   VS_PROJECT_PIECE,
   worldToPage,
 } from './resident.ts';
-import type { Eye } from './space.ts';
+import { DEFAULT_EYE, type Eye } from './space.ts';
 import { type Sway, WIND_FLOATS } from './sway.ts';
 import type { View } from './view.ts';
 
@@ -429,13 +429,12 @@ const SK_H = 128;
 const AV_FAR = 20000;
 const AV_D0 = 2;
 const AV_L = Math.log(1 + AV_FAR / AV_D0);
-const EYE_DIP = -Math.acos(6371000 / (6371000 + 1.87));
-const AV_RANGE = Math.PI / 2 + Math.abs(EYE_DIP);
 const AIR_HEAD = `
 uniform vec3 uCam, uCr, uCu, uCo, uSun; uniform vec4 uMoon; uniform vec4 uAP; uniform vec2 uRad; uniform float uE; // uRad: 1 when the radiance buffer is drawn, the exposure; uE: the light on a level surface at the eye
 #define PI 3.14159265 // the camera and its axes, the sun's direction; range, dust, sun strength, 1 the eye / 2 the overview
 uniform vec3 uEye, uEyeUp; // the eye: its place in the world (m) and the planet's up there
 const float KC=10., RPL=6371000., HTOP=100000.;
+float eyeDip(){ float h=dot(uEye,uEyeUp); return -atan(sqrt(h*(2.*RPL+h))/RPL); } // the horizon's elevation at the eye's height
 // the sun's and moon's discs as drawn: 3 degrees across (radius in radians), larger than their true 0.53, as they look to the eye
 // beside a land drawn nearer than it is; their light, shadows and glow keep the true size
 const float DISC=.02618;
@@ -501,13 +500,13 @@ const AIR_LOOK = `
 // is log-spaced from the eye to AV_FAR.
 precision highp sampler3D;
 uniform sampler3D uAV, uAVT; uniform sampler2D uSK, uSKT, uSKS;
-const float EHOR=${EYE_DIP.toExponential(6)}, ERNG=${(Math.PI / 2 + Math.abs(EYE_DIP)).toFixed(6)}, AVL=${AV_L.toFixed(6)}, AVD0=${AV_D0.toFixed(1)}, AVN=${AV_D.toFixed(1)};
+const float AVL=${AV_L.toFixed(6)}, AVD0=${AV_D0.toFixed(1)}, AVN=${AV_D.toFixed(1)};
 vec4 lin3(sampler3D t, vec3 q){ ivec3 n=textureSize(t,0); vec3 x=q*vec3(n)-.5; ivec3 i=ivec3(floor(x)); vec3 f=x-vec3(i); vec4 r=vec4(0.);
   for(int c=0;c<8;c++){ ivec3 d=ivec3(c&1,(c>>1)&1,(c>>2)&1); ivec3 j=i+d; j.x=(j.x+n.x)%n.x; j=clamp(j,ivec3(0,0,0),n-1); j.x=(i.x+d.x+n.x)%n.x;
     vec3 wt=mix(1.-f,f,vec3(d)); r+=texelFetch(t,j,0)*(wt.x*wt.y*wt.z); } return r; }
 vec4 lin2(sampler2D t, vec2 q){ ivec2 n=textureSize(t,0); vec2 x=q*vec2(n)-.5; ivec2 i=ivec2(floor(x)); vec2 f=x-vec2(i); vec4 r=vec4(0.);
   for(int c=0;c<4;c++){ ivec2 d=ivec2(c&1,c>>1); ivec2 j=i+d; j.x=(j.x+n.x)%n.x; j.y=clamp(j.y,0,n.y-1); vec2 wt=mix(1.-f,f,vec2(d)); r+=texelFetch(t,j,0)*(wt.x*wt.y); } return r; }
-vec2 airUV(vec3 w){ float d=asin(clamp(w.y,-1.,1.))-EHOR; return vec2((abs(w.x)+abs(w.z)<1e-9 ? 0. : atan(w.x,w.z))*(.5/PI)+.5, .5+.5*sign(d)*sqrt(abs(d)/ERNG)); }
+vec2 airUV(vec3 w){ float d=asin(clamp(w.y,-1.,1.))-eyeDip(); return vec2((abs(w.x)+abs(w.z)<1e-9 ? 0. : atan(w.x,w.z))*(.5/PI)+.5, .5+.5*sign(d)*sqrt(abs(d)/(PI/2.-eyeDip()))); }
 void airSky(vec3 w, out vec3 S, out vec3 T, out vec3 Ts, out float G){ vec2 q=airUV(w); vec4 a=lin2(uSK,q); S=a.rgb; G=a.a; T=lin2(uSKT,q).rgb; Ts=lin2(uSKS,q).rgb; }
 void airLook(vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float G){
   Ts=vec3(1.); G=0.;
@@ -537,7 +536,7 @@ uniform int uN; uniform vec4 uL[${LIGHTS}]; uniform vec2 uLs[${LIGHTS}];
 uniform vec4 uShadow;
 uniform float uHard, uRaster; // uRaster: its edge is where triangles end (a solid mesh), not a field's contour
 uniform vec3 uSurface; // depth bias and reach in CSS px, followed by the height used to scale the shade
-uniform vec3 uLens, uUp; uniform vec4 uKey, uTint; // light direction and strength; transmitted colour and whether it is set
+uniform vec3 uLens; uniform vec4 uKey, uTint; // light direction and strength; transmitted colour and whether it is set
 layout(location=0) out vec4 o; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;
 // every read of the ink buffer stays in this scene's part of it (other scenes' ink, or nothing, lies past it), as the
 // texture's own edge clamps at the other two sides
@@ -566,7 +565,7 @@ float patV(int k, vec2 uq){
     else if(sc<3.5) src=rest.x;
     else { // up: how much the surface faces up in the world, (1+cos)/2 of the angle between its outward normal and world up
       vec4 g3=texture(uF3,clamp(uq,.5*uTexel,uSpan-.5*uTexel)); vec2 nx=g3.xy/max(g3.w,1e-4); float nz=sqrt(max(0.,1.-dot(nx,nx)))*(g2f(uq)>1.5?-1.:1.);
-      src=.5+.5*dot(vec3(nx.x,-nx.y,nz),uUp); }
+      src=.5+.5*dot(vec3(nx.x,-nx.y,nz),vec3(dot(uEyeUp,uCr),dot(uEyeUp,uCu),dot(uEyeUp,uCo))); }
     if(per>0.) src=mod(src,per);
   }
   float at=uPatA[k].z, w=max(uPatA[k].w,1e-3);
@@ -617,7 +616,7 @@ ${ADD}
 // (uAC) and amount (uAmb), the same in every direction.
 vec3 ambient(vec3 N, bool sky){
   if(!sky) return uAC*uAmb;
-  vec3 wn=normalize(N.x*uCr+N.y*uCu+N.z*uCo); vec3 Sz,Tz,Tsz,Sh,Th,Tsh; float Gz,Gh; airSky(vec3(0.,1.,0.),Sz,Tz,Tsz,Gz); airSky(normalize(vec3(uSun.x,.25,uSun.z)),Sh,Th,Tsh,Gh);
+  vec3 wn=normalize(N.x*uCr+N.y*uCu+N.z*uCo); vec3 Sz,Tz,Tsz,Sh,Th,Tsh; float Gz,Gh; airSky(uEyeUp,Sz,Tz,Tsz,Gz); airSky(normalize(vec3(uSun.x,.25,uSun.z)),Sh,Th,Tsh,Gh);
   // light is conserved: the key the deck takes (1-csk) comes back as dome light, less what it absorbs (.3)
   float csk=cloudShade(uEye,uSun.y>${SUN_SET} ? uSun : uMoon.xyz); vec3 dome=(.5*Sz+.5*Sh)*(1.+.7*(1.-csk)*min((1.-uAmb)/max(uAmb,.05),4.));
   return pow(max(dome*(.5+.5*wn.y)*PI/max(uE,1e-9),vec3(0.)),vec3(1./2.2))/${EXPOSURE.toFixed(2)}; }
@@ -981,7 +980,7 @@ precision highp float;
 in vec2 vUv; uniform vec4 uSlice; // x: the real distance (negative: to the top of the air), y: 1 for the radiance buffer's air (the moon's light too)
 ${AIR}
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;
-void main(){ float az=(vUv.x-.5)*2.*PI, d=sign(vUv.y-.5)*pow(2.*abs(vUv.y-.5),2.)*${AV_RANGE.toFixed(6)}, e=d+${EYE_DIP.toExponential(6)};
+void main(){ float az=(vUv.x-.5)*2.*PI, d=sign(vUv.y-.5)*pow(2.*abs(vUv.y-.5),2.)*(PI/2.-eyeDip()), e=d+eyeDip();
   vec3 w=vec3(cos(e)*sin(az), sin(e), cos(e)*cos(az)); vec3 S,T,Ts; float G;
   if(uSlice.y>.5) airAll(w,uSlice.x,S,T,Ts,G); else airAlong(w,uSlice.x,S,T,Ts,G);
   o0=vec4(S,G); o1=vec4(T,1.); o2=vec4(Ts,1.); }`;
@@ -1153,7 +1152,6 @@ export interface Renderer {
     ambient: number,
     thicknessView: boolean,
     lens: readonly [number, number, number],
-    worldUp: readonly [number, number, number],
     air?: AirView | null,
     ambientColour?: Rgb | null,
   ): void;
@@ -1293,7 +1291,7 @@ export function renderer(cv: HTMLCanvasElement, onBack: () => void): Renderer {
     get counts() {
       return S.G?.counts ?? { pieces: 0, drops: 0 };
     },
-    draw(items, w, h, dpr0, p, night, key, ambient, thicknessView, lens, worldUp, air, ambientColour) {
+    draw(items, w, h, dpr0, p, night, key, ambient, thicknessView, lens, air, ambientColour) {
       const G = S.G;
       const dpr = G ? dprFit(w, h, dpr0, G.most) : dpr0;
       W = Math.max(1, Math.round(w * dpr));
@@ -1346,7 +1344,6 @@ export function renderer(cv: HTMLCanvasElement, onBack: () => void): Renderer {
         ambient,
         thicknessView,
         lens,
-        worldUp,
         air ?? null,
         ambientColour ?? null,
       );
@@ -1488,7 +1485,7 @@ function setUp(gl: WebGL2RenderingContext): Gl {
   U['fMerge'] = gl.getUniformLocation(field, 'uMerge');
   U['pMerge'] = gl.getUniformLocation(piece, 'uMerge');
   U['pRelief'] = gl.getUniformLocation(piece, 'uRelief');
-  for (const n of 'uF0 uF1 uF2 uF3 uRel uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uView uHorizon uLight uEdgeInk uKeyC uLightA uAC uDrawn uDrawnB uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uRaster uSurface uKey uTint uLens uUp uCam uEye uEyeUp uCr uCu uCo uSun uAP uRad uE uLP uShX uShM uAV uAVT uSK uSKT uSKS uAZ uBeyond uCN uCL uCW uCS uCT uCU'.split(
+  for (const n of 'uF0 uF1 uF2 uF3 uRel uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uView uHorizon uLight uEdgeInk uKeyC uLightA uAC uDrawn uDrawnB uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uRaster uSurface uKey uTint uLens uCam uEye uEyeUp uCr uCu uCo uSun uAP uRad uE uLP uShX uShM uAV uAVT uSK uSKT uSKS uAZ uBeyond uCN uCL uCW uCS uCT uCU'.split(
     ' ',
   ))
     U[n] = gl.getUniformLocation(ink, n);
@@ -1890,7 +1887,6 @@ function drawGl(
   ambient: number,
   thicknessView: boolean,
   lens: readonly [number, number, number],
-  worldUp: readonly [number, number, number],
   air: AirView | null,
   ambientColour: Rgb | null,
 ): void {
@@ -2186,6 +2182,11 @@ function drawGl(
       gl.activeTexture(gl.TEXTURE0);
     } else {
       gl.uniform4f(U['uAP'] ?? null, 0, 0, 0, 0);
+      const home = DEFAULT_EYE.up; // no air, no camera: the eye's up in the screen's own axes
+      gl.uniform3f(U['uEyeUp'] ?? null, home[0], home[1], home[2]);
+      gl.uniform3f(U['uCr'] ?? null, 1, 0, 0);
+      gl.uniform3f(U['uCu'] ?? null, 0, 1, 0);
+      gl.uniform3f(U['uCo'] ?? null, 0, 0, 1);
       // a sampler3D left at its default unit 0 shares it with a sampler2D, which Chrome rejects (INVALID_OPERATION on every draw)
       gl.uniform1i(U['uAV'] ?? null, 5);
       gl.uniform1i(U['uAVT'] ?? null, 6);
@@ -2196,7 +2197,6 @@ function drawGl(
     gl.uniform1f(U['uView'] ?? null, thicknessView ? 1 : 0);
     G.lens = lens;
     gl.uniform3f(U['uLens'] ?? null, lens[0], lens[1], lens[2]);
-    gl.uniform3f(U['uUp'] ?? null, worldUp[0], worldUp[1], worldUp[2]);
     gl.uniform3f(U['uHorizon'] ?? null, p.ground[0] / 255, p.ground[1] / 255, p.ground[2] / 255);
     gl.uniform3f(U['uEdgeInk'] ?? null, f.ink[0] / 255, f.ink[1] / 255, f.ink[2] / 255);
     gl.uniform3f(U['uLight'] ?? null, light[0], light[1], light[2]);
