@@ -29,7 +29,7 @@ export function landStream(): number {
 }
 
 /** the form's constants, in one place for the shader and the readers */
-export const MATTER = { snowLine: 2300, rockSlope: [40, 52], snowSlope: [34, 50], greenTop: [1700, 2600] } as const;
+export const MATTER = { snowLine: 1900, rockSlope: [40, 52], snowSlope: [34, 50], greenTop: [1500, 2300] } as const;
 
 export const GLSL_TERRAIN = /* glsl */ `
 uniform float uLand;
@@ -109,8 +109,8 @@ float rawLand(vec2 p, float R, float inland) {
   float foot = (0.55 + swells(fp, 40u, 3)) * (450.0 + 550.0 * smoothstep(3000.0, 10000.0, s));
   foot *= smoothstep(1200.0, 5500.0, s) * inland * (1.0 - 0.9 * smoothstep(0.0, 1200.0, p.x));
   // the range: peaks to 4 km standing behind the foothills, easing toward the sea
-  float env = smoothstep(9500.0, 15500.0, s) * (1.0 - 0.6 * smoothstep(0.0, 5000.0, p.x));
-  float range = 3900.0 * pow(alpine(p), 1.15) * env * inland;
+  float env = smoothstep(8500.0, 14500.0, s) * (1.0 - 0.6 * smoothstep(0.0, 5000.0, p.x));
+  float range = 4000.0 * pow(alpine(p), 1.3) * env * inland;
   // the ring: high hills and low ranges standing round to the west and north (the eye in a valley), dropping toward the sea
   float ringAt = 0.5 + 0.5 * gn(p / 7000.0 + 9.0, 50u).x * 1.4;
   float ring = (350.0 + 900.0 * clamp(ringAt, 0.0, 1.0) + 700.0 * clamp(0.5 + swells(p / 2400.0, 52u, 3), 0.0, 1.0)) * smoothstep(2500.0, 9000.0, R) * inland * smoothstep(8000.0, 12500.0, -coast(p));
