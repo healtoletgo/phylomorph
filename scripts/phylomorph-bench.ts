@@ -1,12 +1,13 @@
 // Times the Phylomorph scene's frames in headless Chrome: serves docs/phylomorph, opens the scene with ?bench=WxHxDPR and an
 // address (a chapter, a pose, a divide), and prints what the ink core's bench posts back. Development only:
 //   node scripts/phylomorph-bench.ts 390x390x3 "chapter=1" "chapter=3" "night&drops=1&scope=all"
-import { spawn } from 'node:child_process';
+
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { launchChrome } from './browser.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DOCS = join(ROOT, 'docs/phylomorph');
@@ -22,7 +23,7 @@ interface Timing {
 }
 const run = (address: string): Promise<{ frame: Timing } | null> =>
   new Promise((resolve) => {
-    let chrome: ReturnType<typeof spawn> | null = null;
+    let chrome: ReturnType<typeof launchChrome> | null = null;
     const done = (r: { frame: Timing } | null): void => {
       chrome?.kill();
       server.close();
@@ -55,7 +56,7 @@ const run = (address: string): Promise<{ frame: Timing } | null> =>
     server.listen(0, '127.0.0.1', () => {
       const addr = server.address();
       const port = typeof addr === 'object' && addr ? addr.port : 0;
-      chrome = spawn(CHROME, [
+      chrome = launchChrome(CHROME, [
         '--headless=new',
         '--mute-audio',
         '--use-angle=metal',

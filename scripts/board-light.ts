@@ -5,11 +5,12 @@
 //   3. the leaf's veins, which are thicker, are 10 to 20% darker than the blade beside them.
 // The Thickness view (a chooser value on the board) supplies the masks: it draws each thing's thickness as the shader reads it.
 // Without Chrome it says so and passes.
-import { spawn } from 'node:child_process';
+
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { launchChrome } from './browser.ts';
 
 const CHROME = [
   process.env['CHROME'],
@@ -126,7 +127,7 @@ async function main(): Promise<number> {
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   const served = (server.address() as { port: number }).port;
   const port = 9950 + Math.floor(Math.random() * 40);
-  const chrome = spawn(
+  const chrome = launchChrome(
     CHROME,
     [
       '--headless=new',

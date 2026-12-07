@@ -2,11 +2,12 @@
 //   npm run shot -- land.html#turn=180&sun=0.3 --out /path/x.png [--el id] [--wait 3000] [--size 1400x900] [--js code] [--pre code] [--timeout 60000]
 // A hard timeout kills Chrome and exits 1 (headless Chrome can hang on WebGL pages). --el crops to the element with that id (or a
 // CSS selector); --js runs in the page before the shot, after the page has loaded and --wait has passed (its result is ignored).
-import { spawn } from 'node:child_process';
+
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { launchChrome } from './browser.ts';
 
 const CHROME = [
   process.env['CHROME'],
@@ -60,7 +61,7 @@ await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
 const served = (server.address() as { port: number }).port;
 const port = 9900 + Math.floor(Math.random() * 90);
 const dir = mkdtempSync(join(tmpdir(), 'shot-'));
-const chrome = spawn(
+const chrome = launchChrome(
   CHROME as string,
   [
     '--headless=new',

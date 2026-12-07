@@ -5,11 +5,12 @@
 // ink, sky, tone). What no draw call separates (the air march, the ridges' air-shadow, the moon's second march) is switched off in
 // turn (uniform or shader source edited by a script injected before the page, so the page itself is untouched) and the GPU total is
 // differenced. Needs the timer query: fails without it.
-import { spawn } from 'node:child_process';
+
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { launchChrome } from './browser.ts';
 
 const CHROME = [
   process.env['CHROME'],
@@ -145,7 +146,7 @@ await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
 const served = (server.address() as { port: number }).port;
 const port = 9800 + Math.floor(Math.random() * 90);
 const dir = mkdtempSync(join(tmpdir(), 'cost-'));
-const chrome = spawn(
+const chrome = launchChrome(
   CHROME as string,
   [
     '--headless=new',

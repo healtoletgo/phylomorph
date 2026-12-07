@@ -1,10 +1,11 @@
 // Compiles every shader of the ink renderer (src/ink/gl.ts SHADERS) and links its programs, in headless Chrome's own WebGL2 (the real
 // compiler, no page, no scene), so a shader that does not compile fails `npm run quick`, not the page. Prints the first error.
-import { spawn } from 'node:child_process';
+
 import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build } from 'esbuild';
+import { launchChrome } from './browser.ts';
 
 const CHROME = [
   process.env['CHROME'],
@@ -51,7 +52,7 @@ for(const [v,f] of P){const a=sh(gl.VERTEX_SHADER,v),b=sh(gl.FRAGMENT_SHADER,f);
 if(bad.length){for(const n of Object.keys(S)){const s=gl.createShader(n.startsWith('VS')?gl.VERTEX_SHADER:gl.FRAGMENT_SHADER);gl.shaderSource(s,S[n]);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))logs[n]=gl.getShaderInfoLog(s);}}
 return JSON.stringify({bad,logs});})()`;
 const port = 9700 + Math.floor(Math.random() * 90);
-const chrome = spawn(
+const chrome = launchChrome(
   CHROME,
   [
     '--headless=new',

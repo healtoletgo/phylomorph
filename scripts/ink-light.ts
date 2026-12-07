@@ -23,12 +23,13 @@
 //  13. A translucent sphere is brighter on the side its light comes from; a matte one (translucency 0) is unchanged.
 // Without Chrome it says so and passes, so a machine without it can still run the other checks. With INK_LIGHT_OUT set to
 // a folder, it also writes what each path shows there, as .ppm images.
-import { spawn } from 'node:child_process';
+
 import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { directionOf, moonlight, referenceOf } from '../src/phylomorph/lighting.ts';
+import { launchChrome } from './browser.ts';
 import { inkBundle } from './ink-pages.ts';
 
 const CHROME = [
@@ -436,7 +437,7 @@ async function main(): Promise<number> {
   writeFileSync(join(dir, 'canvas.html'), page(core, true));
   writeFileSync(join(dir, 'views.html'), views(core));
   const port = 9800 + Math.floor(Math.random() * 150);
-  const chrome = spawn(
+  const chrome = launchChrome(
     CHROME,
     [
       '--headless=new',

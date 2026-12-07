@@ -10,11 +10,12 @@
 //
 // Each shot is drawn twice and must come out the same, or the rig says it is not a reference. Nothing here is
 // published: refs/look/ is ignored by git.
-import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
+import { type ChildProcess, execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join, resolve } from 'node:path';
+import { launchChrome } from './browser.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const STUDY_TAG = 'study-before-core-port';
@@ -195,7 +196,7 @@ async function chrome(): Promise<Cdp> {
   if (!CHROME) throw new Error('no Chrome found (set CHROME)');
   const profile = mkdtempSync(join(tmpdir(), 'reference-'));
   const port = 9300 + Math.floor(Math.random() * 400);
-  const proc: ChildProcess = spawn(
+  const proc: ChildProcess = launchChrome(
     CHROME,
     [
       '--headless=new',

@@ -4,12 +4,13 @@
 // its own script, and packs what that sends. Run it when the explorer's body, poses or routes change:
 //   node scripts/phylomorph-body.ts
 // The file: a little-endian u32 header length, a JSON header (names, counts, labels, each block's offset), then the blocks.
-import { spawn } from 'node:child_process';
+
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { launchChrome } from './browser.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const HF = join(ROOT, 'docs/human-form');
@@ -55,7 +56,7 @@ const baked: Baked & { error?: string } =
     : await new Promise<Baked & { error?: string }>((resolve, reject) => {
         // the explorer's page ends with its script (no closing body tag): the bake runs after it
         const page = `${readFileSync(join(HF, 'explorer.html'), 'utf8')}\n<script>${readFileSync(join(ROOT, 'scripts/phylomorph-body/bake.js'), 'utf8')}</script>\n`;
-        let chrome: ReturnType<typeof spawn> | null = null;
+        let chrome: ReturnType<typeof launchChrome> | null = null;
         const server = createServer((req, res) => {
           if (req.method === 'POST' && req.url === '/log') {
             const parts: Buffer[] = [];
@@ -99,7 +100,7 @@ const baked: Baked & { error?: string } =
           const addr = server.address();
           const port = typeof addr === 'object' && addr ? addr.port : 0;
           const profile = mkdtempSync(join(tmpdir(), 'bake-'));
-          chrome = spawn(CHROME, [
+          chrome = launchChrome(CHROME, [
             '--headless=new',
             '--mute-audio',
             '--use-angle=metal',
