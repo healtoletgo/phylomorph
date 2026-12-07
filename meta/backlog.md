@@ -178,7 +178,7 @@ Improved since round 3: blotches gone, the cone and pools gone, sunset clouds co
 
 ## From meta/intention.md (doors to keep open; designs go through orin first)
 - [x] The eye as one value, `Eye = {at, up}` (b8e1bad, 203e9cf, 2497216); `#eye=x,z` moves it.
-- [ ] The cloud layers still read their decks from a 1.87 m eye (clouds.ts:146, 176, 185).
+- [x] The cloud layers read the eye (f38e91f). Only the default in space.ts holds 1.87.
 - [ ] Plants and the tree stay resident round the origin, not the eye: a moved eye stands in bare grass.
 - [ ] The sky bodies as things: the disc in FS_SKY becomes the cheap representation of a Thing at depth infinity.
 - [ ] One stated look rule ("drawn at the eye's level from physical colours") in place of per-body caps (moon, sun
@@ -193,6 +193,14 @@ Improved since round 3: blotches gone, the cone and pools gone, sunset clouds co
 - [x] Low-sun cloud lit faces have form, noon rims white (ef9f600 measured 1.4-4.2 over the shoulder; ae9d9cc halves and caps only toward a low sun).
 - [ ] The disc is near white again at 0.46 (SUN_SCREEN 8, whitening from 1.2 to 16). Try whitening starting further over, then stop: Shawn judges it.
 - [ ] Dotted cloud edges near the sun (not from the cap).
+
+## Critique 7 (sheet: scratchpad c/sheet.png, at ae9d9cc), judged
+- [ ] Cloud edges: dotted, dashed rims by day (s25, s40) and chewed orange-brown clumps at dusk (s49). One cause likely: the cloud's edge alpha. First.
+- [ ] Night (s60): the land grey-green, flat; grass reads as pale ghost outlines (drops brighter at their rims than the ground). Moonlit land should go blue-silver and darker than the sky near the horizon.
+- [ ] Overcast (w8): the land still looks sunlit and saturated green.
+- [ ] A moved eye stands in bare land (plants resident round the origin): already listed.
+- Judged not defects: the dusk mountain as a dark silhouette (right at sun 0.49); the sun disc's hard edge (a disc is hard; the halo carries the glow).
+- Waiting on Shawn: the overview on black.
 
 ## Next
 - [ ] GPU drops, the rest: ground, stars and discs as world drops; strips kept per array; wind as a vertex-shader bend.
