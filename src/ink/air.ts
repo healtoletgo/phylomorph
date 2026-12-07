@@ -412,6 +412,8 @@ export function lightFromAir(sunDir: V3, moonSky?: MoonSky): SkyLight {
 export const NIGHT_STOPS = 3;
 /** the screen's level for a white surface in full sun */
 const EXPOSE = 1.6;
+/** how much of the fall of the light the eye makes up at once, before the dark floor takes over (0: none, 1: all of it) */
+const ADAPT = 0.4;
 let noonLight: number | undefined;
 /** The eye's exposure for a sun direction, from the model's own light: the light on a level surface at the eye, E (units of the
  * sun's irradiance). The gain is the day's while E is within NIGHT_STOPS of noon's, then rises as E falls, so the dark scene sits
@@ -429,7 +431,9 @@ export function exposureFromAir(
   const floor = noonLight * 2 ** -NIGHT_STOPS * phase; // the dark scene's level on the screen follows the moon's phase: up to PHASE_STOPS lower at the new moon
   // against the day's, 1 or more: a softplus of the stops (half a stop wide) in place of a hard max, so adaptation has no corner
   const W = 0.5 * Math.LN2;
-  const gain = Math.exp(W * Math.log1p(Math.exp(Math.log(floor / E) / W)));
+  // the eye also eases toward the dimmer light before it has to (late afternoon is still seen as gold, not as a dim day): ADAPT of the stops
+  const stops = Math.max(Math.log(floor / E), ADAPT * Math.log(noonLight / E));
+  const gain = Math.exp(W * Math.log1p(Math.exp(stops / W)));
   return {
     light: E,
     exposure: (EXPOSE * Math.PI * gain) / noonLight,
