@@ -185,6 +185,12 @@ Improved since round 3: blotches gone, the cone and pools gone, sunset clouds co
 - Later, by design: 3-D divide/gather; interface marks as things at depth 0; a bounded subjective depth; the
   first-person body.
 
+## Sun and tone (440dbe8, af9c9fc, 2f530c7)
+- [x] The disc at its own level; the region cap (it drew an arc) removed; a hue-keeping Reinhard shoulder on the max channel from 0.7.
+- [ ] Low-sun cloud tops are flat peach: the sunlit side has no form (it was flat before the tone change too). The cloud model's lit side needs self-shadowing or a density gradient, not more tone work.
+- [ ] The disc is near white again at 0.46 (SUN_SCREEN 8, whitening from 1.2 to 16). Try whitening starting further over, then stop: Shawn judges it.
+- [ ] Dotted cloud edges near the sun (not from the cap).
+
 ## Next
 - [ ] GPU drops, the rest: ground, stars and discs as world drops; strips kept per array; wind as a vertex-shader bend.
 - [ ] Clouds: gold and orange near the sun (muted now); mackerel faint; half-resolution cloud term; motion check at real
