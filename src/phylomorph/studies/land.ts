@@ -356,7 +356,7 @@ function viewer(id: string, fromEye: boolean): void {
     });
     s.add({
       depth: 0.5,
-      material: { colour: LEAF_COLOUR, opacity: 0.94, ...LEAF_MATERIAL },
+      material: { colour: LEAF_COLOUR, opacity: 1, ...LEAF_MATERIAL },
       wind,
       drops: kept((_f, lod) => leavesAt(tree, origin, shift, lod.level), true),
     });
