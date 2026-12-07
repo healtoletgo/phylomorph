@@ -2843,8 +2843,10 @@ void main(){
     float za=surfaceAt(uv+vec2(4.,0.)*px).x, zb=surfaceAt(uv-vec2(4.,0.)*px).x;
     float zc=surfaceAt(uv+vec2(0.,4.)*px).x, zd=surfaceAt(uv-vec2(0.,4.)*px).x;
     vec2 sl=vec2(za-zb, zc-zd)*.125; // the surface's own slope, per pixel: a rise counts only beyond what it gives
-    for(int k=0;k<8;k++){
-      float ang=float(k)*.7854;
+    // four of the eight directions, the set alternating by pixel (a checkerboard): half the taps, the same sum, a grain finer than the eye
+    float par=mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.);
+    for(int k=0;k<4;k++){
+      float ang=(float(k)*2.+par)*.7854;
       vec2 ray=vec2(cos(ang),sin(ang));
       vec2 o=ray*uSurface.y, gn=surfaceAt(uv+o*px);
       float dz=gn.x-z-dot(sl,o), thr=2.5*uSurface.x;
@@ -2852,7 +2854,7 @@ void main(){
       o=ray*uSurface.y*.4; gn=surfaceAt(uv+o*px); dz=gn.x-z-dot(sl,o);
       ao+=gn.y*smoothstep(.0045*uSurface.z,.015*uSurface.z,dz)*(1.-smoothstep(.04*uSurface.z,.08*uSurface.z,dz))*(1.-smoothstep(.5,1.,dz/(.4*uSurface.y))); // a step steeper than the way across to it is a silhouette (one part before another), not an enclosure: light and shade show it, not a line
     }
-    sh=clamp(sh/4.,0.,1.); ao=aoW*clamp((ao-.5)/3.5,0.,1.); // enclosure takes several directions: a thin ridge beside a point blocks only one or two
+    sh=clamp(sh/2.,0.,1.); ao=aoW*clamp((ao*2.-.5)/3.5,0.,1.); // enclosure takes several directions: a thin ridge beside a point blocks only one or two
     // A surface above a ray toward the light shades this point. Three rays give the shadow a soft edge.
     float along=length(uKey.xy);
     if(along>1e-3){
