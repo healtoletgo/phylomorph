@@ -52,9 +52,9 @@ function outside(turn: number, f: Frame): Camera {
     centre: [0.5, 0.53],
   };
 }
-/** the camera at the person's eye, level, a 60 degree lens (across the width), looking along `bearing` */
-function atEye(bearing: number, f: Frame): Camera {
-  const look: V = [Math.sin(bearing), 0, Math.cos(bearing)];
+/** the camera at the person's eye, level, a 60 degree lens (across the width), looking where the overview camera looks away from itself (screen-up there is forward here), so the two turn together */
+function atEye(turn: number, f: Frame): Camera {
+  const look: V = [-Math.sin(turn), 0, -Math.cos(turn)];
   const eye: V = [0, EYE, 0];
   return {
     at: eye,
@@ -73,13 +73,13 @@ const tree = growTree(20260612, 5.5);
 const WOOD = hex('#5f4d3e');
 const LEAF = hex('#4b7932');
 
-/** One view of the one land, sun and moon at the one moment: from outside, or from the person's eye turning the other way. */
+/** One view of the one land, sun and moon at the one moment: from outside, or from the person's eye, turning with it. */
 function viewer(id: string, fromEye: boolean): void {
   let litKey = '';
   let lastDir: V | undefined;
   const turnAt = (f: Frame): number => (state.turning ? state.turn + (TAU * f.t) / (BREATHS * BREATH_MS) : state.turn);
   /** this view's camera: the scene's one camera, named in its inputs */
-  const camera = (f: Frame): Camera => (fromEye ? atEye(-turnAt(f), f) : outside(turnAt(f), f));
+  const camera = (f: Frame): Camera => (fromEye ? atEye(turnAt(f), f) : outside(turnAt(f), f));
   const where = (l: Projection, w: V): [number, number] | undefined => {
     const up = fromEye ? EYE : 0;
     const q = l.project([w[0] * SKY * grown(), up + w[1] * SKY * grown(), w[2] * SKY * grown()]);

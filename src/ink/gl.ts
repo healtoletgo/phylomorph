@@ -336,7 +336,7 @@ uniform int uN; uniform vec4 uL[${LIGHTS}]; uniform vec2 uLs[${LIGHTS}];
 uniform vec4 uShadow;
 uniform float uHard, uRaster; // uRaster: its edge is where triangles end (a solid mesh), not a field's contour
 uniform vec3 uSurface; // depth bias and reach in CSS px, followed by the height used to scale the shade
-uniform vec4 uKey, uTint; // light direction and strength; transmitted colour and whether it is set
+uniform vec3 uLens; uniform vec4 uKey, uTint; // light direction and strength; transmitted colour and whether it is set
 layout(location=0) out vec4 o; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;
 // every read of the ink buffer stays in this scene's part of it (other scenes' ink, or nothing, lies past it), as the
 // texture's own edge clamps at the other two sides
@@ -382,8 +382,11 @@ float pathIn(vec2 uv, vec3 L, float H0, float jit, float size){
 // light straight in front, where nothing comes forward) to 1 (straight behind); the transmitted light is 1 + BOOST of that.
 float hg(float c){ float g=${SSS_G.toFixed(2)}; return (1.-g*g)/pow(1.+g*g-2.*g*c,1.5); }
 float fwd(vec3 D, vec3 W){ float lo=hg(-1.), hi=hg(1.); return 1.+${SSS_BOOST.toFixed(2)}*(hg(clamp(dot(D,W),-1.,1.))-lo)/(hi-lo); }
-// the view ray through a pixel: a distant light's angle to it is how far the pixel is from the light's disc (the frame's x, and y over 1.6, are the direction's x and y)
-vec3 viewRay(vec2 p){ vec2 q=vec2(2.*(p.x/uRes.x-.5), 2.*(.5-p.y/uRes.y)/1.6); return normalize(vec3(q,-sqrt(max(1.-dot(q,q),.04)))); }
+// the view ray through a pixel, in the camera's axes (x right, y up, z toward the camera): from the lens the scene is drawn through (focal length
+// and centre in CSS px, uLens). With no lens named, the frame is taken as a wide view (x, and y over 1.6, are the direction's x and y),
+// which the light board's translucency is tuned to. The light's angle to it is how far the pixel is from the light's disc.
+vec3 viewRay(vec2 p){ if(uLens.x>0.) return normalize(vec3((p.x-uLens.y)/uLens.x, -(p.y-uLens.z)/uLens.x, -1.));
+  vec2 q=vec2(2.*(p.x/uRes.x-.5), 2.*(.5-p.y/uRes.y)/1.6); return normalize(vec3(q,-sqrt(max(1.-dot(q,q),.04)))); }
 float thick(float F){ return F<=1. ? 0. : (F-1.)/(F+1.); }
 float hgt(float F){ return F<=1. ? 0. : 1.-inversesqrt(F); }
 // Front depth in CSS pixels and whether there is a surface here. A triangle writes its own depth; the field has height.
@@ -544,8 +547,8 @@ void main(){
     if(s.y<0.) continue; // a light only adds light: a shade light has nothing to add
     vec3 Lv=normalize(d);
     lit+=${FACING.toFixed(2)}*a*(1.-into)*max(0.,(dot(n,Lv)+.5*uDrawn.y)/(1.+.5*uDrawn.y)); // wrap diffuse: translucent matter takes light past its terminator
-    if(uMat.x>0.) spec+=a*pow(max(dot(n,normalize(Lv+vec3(0.,0.,1.))),0.), mix(8.,90.,uMat.x));
-    reflT+=a*max(dot(n,Lv),0.); glossT+=a*pow(max(dot(n,normalize(Lv+vec3(0.,0.,1.))),0.),${GLOSS.toFixed(0)}.);
+    if(uMat.x>0.) spec+=a*pow(max(dot(n,normalize(Lv-viewRay(p))),0.), mix(8.,90.,uMat.x));
+    reflT+=a*max(dot(n,Lv),0.); glossT+=a*pow(max(dot(n,normalize(Lv-viewRay(p))),0.),${GLOSS.toFixed(0)}.);
     if(amount>0.){ vec3 th=a*(1.+${SSS_GAIN.toFixed(2)}*(1.-max(Lv.z,0.)))*fwd(Lv,vec3(0.,0.,-1.))*through(sig,pathIn(uv,vec3(Lv.x,-Lv.y,Lv.z),H0,jit,size)); scat+=th; scatBack+=th*clamp(-${SSS_BACK.toFixed(2)}*Lv.z,0.,1.); } // light that enters where it falls and travels through
   }
   float rch=(aoOn && g3.w>0.) ? 1.-clamp(sAl,0.,1.) : 1.; // a mesh's own enclosure, worked out from its shape
@@ -565,10 +568,10 @@ void main(){
     { float kI=max(uKeyC.r,max(uKeyC.g,uKeyC.b)); // the light's colour tints what it falls on, the ambient with it; its dimness lowers the matter it reaches
       c*=mix(vec3(1.),uKeyC/max(kI,1e-3),key)*mix(1.,kI,key*smoothstep(-.1,.9,.5*lam+.5)); }
     // sheen: the light's mirror image, where the normal halves the way to the light and the viewer; the light's own colour
-    { vec3 nk=vec3(n.x,-n.y,n.z), hk=normalize(normalize(uKey.xyz)+vec3(0.,0.,1.)); float lk=key*(1.-clamp(.5*ksh,0.,1.));
+    { vec3 nk=vec3(n.x,-n.y,n.z), hk=normalize(normalize(uKey.xyz)-viewRay(p)); float lk=key*(1.-clamp(.5*ksh,0.,1.));
       reflT+=lk*max(dot(nk,uKey.xyz),0.); glossT+=lk*pow(max(dot(nk,hk),0.),${GLOSS.toFixed(0)}.); }
     if(uMat.x>0.){
-      vec3 hv=normalize(normalize(uKey.xyz)+vec3(0.,0.,1.));
+      vec3 hv=normalize(normalize(uKey.xyz)-viewRay(p));
       float sp=pow(max(dot(vec3(n.x,-n.y,n.z),hv),0.), mix(8.,90.,uMat.x));
       c+=uLight*sp*uMat.x*key*(1.-clamp(.5*ksh,0.,1.));
     }
@@ -685,6 +688,7 @@ export interface Renderer {
     key: KeyLight | null,
     ambient: number,
     thicknessView: boolean,
+    lens: readonly [number, number, number],
   ): void;
   /** for the bench: wait until the GPU has finished this canvas's last frame, its copy included (the first call makes the
    * bench's own small context, to read the canvas through) */
@@ -822,7 +826,7 @@ export function renderer(cv: HTMLCanvasElement, onBack: () => void): Renderer {
     get counts() {
       return S.G?.counts ?? { pieces: 0, drops: 0 };
     },
-    draw(items, w, h, dpr0, p, night, key, ambient, thicknessView) {
+    draw(items, w, h, dpr0, p, night, key, ambient, thicknessView, lens) {
       const G = S.G;
       const dpr = G ? dprFit(w, h, dpr0, G.most) : dpr0;
       W = Math.max(1, Math.round(w * dpr));
@@ -861,7 +865,7 @@ export function renderer(cv: HTMLCanvasElement, onBack: () => void): Renderer {
         back(S);
         return;
       }
-      drawGl(G, field, items, w, h, W, H, p, night, key, ambient, thicknessView);
+      drawGl(G, field, items, w, h, W, H, p, night, key, ambient, thicknessView, lens);
       S.last = me;
       g2.setTransform(1, 0, 0, 1, 0, 0);
       g2.globalCompositeOperation = 'copy';
@@ -954,7 +958,7 @@ function setUp(gl: WebGL2RenderingContext): Gl {
   U['fMerge'] = gl.getUniformLocation(field, 'uMerge');
   U['pMerge'] = gl.getUniformLocation(piece, 'uMerge');
   U['pRelief'] = gl.getUniformLocation(piece, 'uRelief');
-  for (const n of 'uF0 uF1 uF2 uF3 uRel uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uView uHorizon uLight uEdgeInk uKeyC uLightA uDrawn uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uRaster uSurface uKey uTint'.split(
+  for (const n of 'uF0 uF1 uF2 uF3 uRel uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uView uHorizon uLight uEdgeInk uKeyC uLightA uDrawn uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uRaster uSurface uKey uTint uLens'.split(
     ' ',
   ))
     U[n] = gl.getUniformLocation(ink, n);
@@ -1159,6 +1163,7 @@ function drawGl(
   key: KeyLight | null,
   ambient: number,
   thicknessView: boolean,
+  lens: readonly [number, number, number],
 ): void {
   const { gl } = G;
   G.counts = { pieces: 0, drops: 0 };
@@ -1403,6 +1408,7 @@ function drawGl(
     gl.uniform1f(U['uNight'] ?? null, night ? 1 : 0);
     gl.uniform1f(U['uAmb'] ?? null, ambient);
     gl.uniform1f(U['uView'] ?? null, thicknessView ? 1 : 0);
+    gl.uniform3f(U['uLens'] ?? null, lens[0], lens[1], lens[2]);
     gl.uniform3f(U['uHorizon'] ?? null, p.ground[0] / 255, p.ground[1] / 255, p.ground[2] / 255);
     gl.uniform3f(U['uEdgeInk'] ?? null, f.ink[0] / 255, f.ink[1] / 255, f.ink[2] / 255);
     gl.uniform3f(U['uLight'] ?? null, light[0], light[1], light[2]);

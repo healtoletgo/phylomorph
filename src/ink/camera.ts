@@ -42,6 +42,8 @@ export interface Projection {
   up: Vec3;
   /** a world point on the page: x, y in CSS px, and depth (nearer larger); null if it is not ahead */
   project(p: Vec3): Vec3 | null;
+  /** the lens as the page sees it: focal length and the view's centre, in CSS px (focal 0: orthographic, every view ray straight in) */
+  lens: Vec3;
   /** how many CSS px a world unit is across at this point (perspective: nearer is larger; orthographic: the same everywhere) */
   size(p: Vec3): number;
 }
@@ -60,6 +62,7 @@ export function projection(c: Camera, f: Frame): Projection {
     out,
     right,
     up,
+    lens: [focal, cx, cy],
     size: (p) => {
       if (c.fov <= 0) return scale;
       const d = -((p[0] - c.at[0]) * out[0] + (p[1] - c.at[1]) * out[1] + (p[2] - c.at[2]) * out[2]);

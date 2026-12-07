@@ -183,9 +183,8 @@ const STRAW = hex('#a8a054');
 const CLOVER = hex('#6f9a3c');
 const EARTH = hex('#7b6643');
 const mix = (a: Rgb, b: Rgb, k: number): Rgb => a.map((v, i) => v + ((b[i] ?? v) - v) * k) as unknown as Rgb;
-/** the colour at real distance R and bearing a: deep olive near, sage, then a low-frequency field of muted yellow-green and
- * golden ochre meadows across the middle, then blue-green, blue-grey and lavender on the mountains, less saturated outward */
-export function colourAt(R: number, a = 0): Rgb {
+/** the colour ramp by real distance: olive near, sage, then blue-green, blue-grey and lavender outward */
+function ramp(R: number): Rgb {
   const u = Math.log1p(R);
   let base = STOPS[0]?.[1] as Rgb;
   for (let i = 1; i < STOPS.length; i++) {
@@ -197,13 +196,20 @@ export function colourAt(R: number, a = 0): Rgb {
       break;
     }
   }
+  return base;
+}
+/** the colour at real distance R and bearing a: deep olive near, sage, then a low-frequency field of muted yellow-green and
+ * golden ochre meadows across the middle, then blue-green, blue-grey and lavender on the mountains, less saturated outward */
+export function colourAt(R: number, a = 0): Rgb {
+  const base = ramp(R);
+  const plain = ramp(Math.min(R, 900)); // plains, meadows and coast keep their own colours to the rim; the blues are the mountains'
   const rho = warped(R);
   const sea = shoreAt(R, a);
   const f = fbm((rho * Math.cos(a)) / 130 + 11, (rho * Math.sin(a)) / 130 + 11, 60, 2);
   const meadow = mix(MEADOW, OCHRE, smooth(0.45, 0.66, f));
   const share = smooth(20, 140, R) * (1 - smooth(2500, 7000, R)) * 0.75;
   const range = smooth(0.6, 1, sectors(a).mountain) * smooth(7000, 11000, R);
-  const far = mix(mix(base, meadow, share), mix(base, BLUEGREY, 0.55), range * 0.8);
+  const far = mix(mix(plain, meadow, share), mix(base, BLUEGREY, 0.55), range * 0.8);
   // within about 20 m the ground is richer: patches of lush green, dry straw and clover, finer the nearer, and bare earth
   // in the open patch where the person stands
   const near = 1 - smooth(8, 22, R);
@@ -249,6 +255,63 @@ export interface Ground {
 const realOf = (r: number): number =>
   r >= COMPRESSION_RADIUS ? FAR : Math.min(FAR, COMPRESSION_SCALE * (Math.exp(r / COMPRESSION_SCALE) - 1));
 
+/** the water: its own, finer grid over the coast's sector (the sea's ripples are small, and the sun's mirror image breaks into glints
+ * only where the mesh resolves them), flat at sea level through the same compression as the land. Its normals are up, tilted a
+ * little by noise as wide as a cell, so each facet mirrors the sun on its own. */
+function waterAt(t: number): Water {
+  const wide = 1600;
+  const radii: number[] = [];
+  for (let R = 90; R < FAR; R *= 1.02) radii.push(R);
+  radii.push(FAR);
+  const at = (i: number, j: number): [number, number] => {
+    const R = radii[i] ?? FAR;
+    const a = (j / wide) * Math.PI * 2;
+    return [R * Math.cos(a), R * Math.sin(a)];
+  };
+  const wetAt = (i: number, j: number): boolean => offshore(...at(i, j % wide)) > -12;
+  const index = new Map<number, number>();
+  const pts: number[] = [];
+  const take = (i: number, j: number): number => {
+    const key = i * wide + (j % wide);
+    let v = index.get(key);
+    if (v === undefined) {
+      v = pts.length / 3;
+      index.set(key, v);
+      pts.push(i, j % wide, 0);
+    }
+    return v;
+  };
+  const tri: number[] = [];
+  for (let i = 0; i < radii.length - 1; i++)
+    for (let j = 0; j < wide; j++)
+      if (wetAt(i, j) || wetAt(i, j + 1) || wetAt(i + 1, j) || wetAt(i + 1, j + 1)) {
+        const a = take(i, j);
+        const b = take(i, j + 1);
+        const c = take(i + 1, j);
+        const d = take(i + 1, j + 1);
+        tri.push(a, c, b, b, c, d);
+      }
+  const n = pts.length / 3;
+  const pos = new Float32Array(n * 3);
+  const nrm = new Float32Array(n * 3);
+  const colour = new Float32Array(n * 3);
+  for (let v = 0; v < n; v++) {
+    const i = pts[v * 3] ?? 0;
+    const j = pts[v * 3 + 1] ?? 0;
+    const R = radii[i] ?? FAR;
+    const [x, z] = at(i, j);
+    pos.set(compress(x, SEA, z, COMPRESSION_RADIUS, t), v * 3);
+    const wc = waterColour(R);
+    colour.set([wc[0] / 255, wc[1] / 255, wc[2] / 255], v * 3);
+    const cell = 0.008 * R;
+    const tx = 0.3 * (noise(x / cell + 40, z / cell, 95) - 0.5);
+    const tz = 0.3 * (noise(x / cell, z / cell + 40, 96) - 0.5);
+    const l = Math.hypot(tx, 1, tz);
+    nrm.set([tx / l, 1 / l, tz / l], v * 3);
+  }
+  return { pos, nrm, tri: Uint32Array.from(tri), occlusion: new Float32Array(n), colour };
+}
+
 let valleyKept: Float32Array | undefined;
 /** the land with the fraction t of the compression applied (1 is the scene's disk, 0 the real land); the same mesh, re-mapped */
 export function ground(t = 1): Ground {
@@ -259,25 +322,16 @@ export function ground(t = 1): Ground {
   const rows = radii.length;
   const pos = new Float32Array(rows * AROUND * 3);
   const colour = new Float32Array(rows * AROUND * 3);
-  const wpos = new Float32Array(rows * AROUND * 3);
-  const wcol = new Float32Array(rows * AROUND * 3);
-  const wet = new Uint8Array(rows * AROUND);
   radii.forEach((R, i) => {
     for (let j = 0; j < AROUND; j++) {
       const a = (j / AROUND) * Math.PI * 2;
       const [x, y, z] = compress(R * Math.cos(a), heightAt(R, a), R * Math.sin(a), COMPRESSION_RADIUS, t);
       pos.set([x, y, z], (i * AROUND + j) * 3);
-      const [wx, wy, wz] = compress(R * Math.cos(a), SEA, R * Math.sin(a), COMPRESSION_RADIUS, t);
-      wpos.set([wx, wy, wz], (i * AROUND + j) * 3);
-      const wc = waterColour(R);
-      wcol.set([wc[0] / 255, wc[1] / 255, wc[2] / 255], (i * AROUND + j) * 3);
-      wet[i * AROUND + j] = offshore(R * Math.cos(a), R * Math.sin(a)) > -12 ? 1 : 0;
       const c = colourAt(R, a);
       colour.set([c[0] / 255, c[1] / 255, c[2] / 255], (i * AROUND + j) * 3);
     }
   });
   const tri = new Uint32Array((rows - 1) * AROUND * 6);
-  const water: number[] = [];
   let n = 0;
   for (let i = 0; i < rows - 1; i++)
     for (let j = 0; j < AROUND; j++) {
@@ -288,9 +342,6 @@ export function ground(t = 1): Ground {
       const d = (i + 1) * AROUND + j1;
       tri.set([a, c, b, b, c, d], n);
       n += 6;
-      if (wet[a] || wet[b] || wet[c] || wet[d]) {
-        water.push(a, c, b, b, c, d);
-      }
     }
   const nrm = normals(pos, tri, AROUND);
   // shading by the valleys is read once, on the compressed disk (its hollows are the same hollows at every t)
@@ -314,23 +365,7 @@ export function ground(t = 1): Ground {
     const j1 = (j + 1) % AROUND;
     wallTri.set([j, AROUND + j, j1, j1, AROUND + j, AROUND + j1], j * 6);
   }
-  // the water's normals are up, rippled a little so the sun's mirror image spreads into a path of glitter
-  const wnrm = new Float32Array(wpos.length);
-  for (let v = 0; v < wnrm.length / 3; v++) {
-    const x = wpos[v * 3] ?? 0;
-    const z = wpos[v * 3 + 2] ?? 0;
-    const tx = 0.12 * (noise(x / 3 + 40, z / 3, 95) - 0.5);
-    const tz = 0.12 * (noise(x / 3, z / 3 + 40, 96) - 0.5);
-    const l = Math.hypot(tx, 1, tz);
-    wnrm.set([tx / l, 1 / l, tz / l], v * 3);
-  }
-  const sea: Water = {
-    pos: wpos,
-    nrm: wnrm,
-    tri: Uint32Array.from(water),
-    occlusion: new Float32Array(rows * AROUND),
-    colour: wcol,
-  };
+  const sea = waterAt(t);
   return { pos, nrm, tri, occlusion, colour, across: AROUND, sea, rim: { pos: wall, nrm: wallN, tri: wallTri } };
 }
 

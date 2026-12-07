@@ -497,6 +497,11 @@ export function scene(
   }
 
   const pageDpr = (): number => Math.min(o.maxDpr ?? 3, window.devicePixelRatio || 1);
+  /** the lens the scene is drawn through, for the light's view of each pixel: none (orthographic) when no camera is named */
+  function lensOf(f: Frame): Vec3 {
+    const cam = inputs.camera ? value(handles.get(inputs.camera)?.spec.camera, f) : undefined;
+    return cam ? projection(cam, f).lens : [0, 0, 0];
+  }
   function render(t: number, dt: number): boolean {
     const f = frameOf(t);
     if (!f.w || !f.h) return false;
@@ -513,6 +518,7 @@ export function scene(
       inputs.key,
       inputs.ambient,
       inputs.view === 'thickness',
+      lensOf(f),
     );
     return placeAll(f, dt) || busy;
   }
