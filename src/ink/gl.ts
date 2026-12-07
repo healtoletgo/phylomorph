@@ -13,7 +13,7 @@
 // path fills it with triangles (a close run of drops as its strip, field.ts), so light, edge, shadow and focus never
 // need to know which.
 
-import { AIR_GLSL, airTables, MS_H, MS_W, RIDGE_SHADOW_FS, TR_H, TR_W } from './air.ts';
+import { AIR_GLSL, airTables, MS_H, MS_W, RIDGE_GLSL, RIDGE_SHADOW_FS, TR_H, TR_W } from './air.ts';
 import {
   DRAW_K,
   drawnMoon,
@@ -525,6 +525,7 @@ precision highp float;
 #define DBG ${DBG}
 in vec2 vUv;
 ${AIR_READ}
+${RIDGE_GLSL}
 ${CLOUD_FIELD}
 uniform float uAZ, uBeyond;
 uniform sampler2D uF0, uF1, uF2, uF3, uRel; uniform vec2 uRes, uTexel, uSpan; uniform float uDepth, uFade, uSoft, uNight, uAmb, uView;
@@ -710,7 +711,7 @@ void main(){
   if(mvis<0. && uRad.x>.5){ // a drop is in the world: its point is the view ray to its depth, as the air march reads it; the deck reads the key there, as a mesh does
     vec3 srcD=uSun.y>${SUN_SET} ? uSun : uMoon.xyz; vec3 Pd=vec3(0.,${EYE_M},0.);
     if(g3.w>.5 && uLens.x>0.){ vec3 wd=airRay(viewRay(p)); float zd=g3.z/g3.w+uAZ; Pd=uCam+wd*((uAP.x-zd*uAP.x/uLens.x)/max(-dot(wd,uCo),1e-3)); }
-    deckV=cloudShade(Pd,srcD); }
+    deckV=cloudShade(Pd,srcD); ridgeV=ridgeVis(Pd,srcD,!(uSun.y>${SUN_SET})); }
   key*=vis(ridgeV,0.,deckV);
   // ambient occlusion: once a scene sets ambient or adds a light, ambient reaches less of what nearby surfaces enclose
   // in the air the enclosure fades in as the ambient's share falls away from all of the light (a switch at one share showed as a step)
@@ -1481,7 +1482,7 @@ function setUp(gl: WebGL2RenderingContext): Gl {
   U['fMerge'] = gl.getUniformLocation(field, 'uMerge');
   U['pMerge'] = gl.getUniformLocation(piece, 'uMerge');
   U['pRelief'] = gl.getUniformLocation(piece, 'uRelief');
-  for (const n of 'uF0 uF1 uF2 uF3 uRel uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uView uHorizon uLight uEdgeInk uKeyC uLightA uAC uDrawn uDrawnB uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uRaster uSurface uKey uTint uLens uUp uCam uCr uCu uCo uSun uAP uRad uE uLP uAV uAVT uSK uSKT uSKS uAZ uBeyond uCN uCL uCW uCS uCT uCU'.split(
+  for (const n of 'uF0 uF1 uF2 uF3 uRel uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uView uHorizon uLight uEdgeInk uKeyC uLightA uAC uDrawn uDrawnB uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uRaster uSurface uKey uTint uLens uUp uCam uCr uCu uCo uSun uAP uRad uE uLP uShX uShM uAV uAVT uSK uSKT uSKS uAZ uBeyond uCN uCL uCW uCS uCT uCU'.split(
     ' ',
   ))
     U[n] = gl.getUniformLocation(ink, n);
@@ -2166,8 +2167,15 @@ function drawGl(
     gl.uniform1f(U['uFade'] ?? null, air ? 0 : f.fade);
     gl.uniform1f(U['uAZ'] ?? null, MESH_Z0);
     gl.uniform1f(U['uBeyond'] ?? null, f.depth <= -3 ? 1 : 0);
-    if (air) setAir(gl, U, '', air, lens[0]);
-    else {
+    if (air) {
+      setAir(gl, U, '', air, lens[0]);
+      for (const i of [0, 1]) {
+        gl.activeTexture(gl.TEXTURE13 + i); // the ridges' baked shadow, the sun's and the moon's (buildAir bakes them)
+        gl.bindTexture(gl.TEXTURE_2D, G.shade[i] ?? null);
+        gl.uniform1i(U[i ? 'uShM' : 'uShX'] ?? null, 13 + i);
+      }
+      gl.activeTexture(gl.TEXTURE0);
+    } else {
       gl.uniform4f(U['uAP'] ?? null, 0, 0, 0, 0);
       // a sampler3D left at its default unit 0 shares it with a sampler2D, which Chrome rejects (INVALID_OPERATION on every draw)
       gl.uniform1i(U['uAV'] ?? null, 5);

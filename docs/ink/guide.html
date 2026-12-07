@@ -763,17 +763,8 @@ var Ink = (() => {
     kept = { tr, ms };
     return kept;
   }
-  var AIR_GLSL = `
-const float PL=${PLANET.toFixed(1)}, TOPH=${TOP.toFixed(1)}, RTOP=${R_TOP.toFixed(1)}, HTOPR=${H_TOP.toFixed(1)};
-const vec3 BR=vec3(${RAYLEIGH.map((v) => v.toExponential(3)).join(",")}), BO=vec3(${OZONE.map((v) => v.toExponential(3)).join(",")});
-const float HR=${RAYLEIGH_H.toFixed(1)}, HM=${MIE_H.toFixed(1)}, MSC=${MIE_SCATTER.toExponential(3)}, MEX=${MIE_EXTINCT.toExponential(3)}, GM=${MIE_G.toFixed(2)};
-uniform sampler2D uTr, uMs, uLand; uniform vec4 uLP; // the tables; the land's heights: extent (m), 1 if there is one
-float ozone(float h){ return max(h<25000.? h/15000.-.6667 : -h/15000.+2.6667, 0.); }
-// the sun's transmittance from radius r, cosine mu to the up (Hillaire's parameterisation)
-vec3 trans(float r, float mu){
-  float rho=sqrt(max(r*r-PL*PL,0.)); float d=max(0.,-r*mu+sqrt(max(r*r*mu*mu-r*r+RTOP*RTOP,0.))); float dmin=RTOP-r, dmax=rho+HTOPR;
-  return texture(uTr, vec2((d-dmin)/(dmax-dmin), rho/HTOPR)).rgb; }
-vec3 multi(float h, float cz){ return texture(uMs, vec2(clamp(cz,-1.,1.)*.5+.5, clamp(h/TOPH,0.,1.))).rgb; }
+  var RIDGE_GLSL = `
+uniform vec4 uLP; // the land's heights: extent (m), 1 if there is one
 // how much of the light a point in the air keeps past the ridges: one look at the baked shadow map (ridgeShadow): per ground cell the height
 // below which the light is blocked, and the width of its soft edge
 uniform sampler2D uShX, uShM; // the sun's, the moon's
@@ -783,6 +774,19 @@ float ridgeVis(vec3 P, vec3 sun, bool moon){
   if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.) return 1.;
   vec2 s=moon ? texture(uShM,uv).rg : texture(uShX,uv).rg;
   return smoothstep(-1.,1.,(P.y-s.x)/s.y); }
+`;
+  var AIR_GLSL = `
+const float PL=${PLANET.toFixed(1)}, TOPH=${TOP.toFixed(1)}, RTOP=${R_TOP.toFixed(1)}, HTOPR=${H_TOP.toFixed(1)};
+const vec3 BR=vec3(${RAYLEIGH.map((v) => v.toExponential(3)).join(",")}), BO=vec3(${OZONE.map((v) => v.toExponential(3)).join(",")});
+const float HR=${RAYLEIGH_H.toFixed(1)}, HM=${MIE_H.toFixed(1)}, MSC=${MIE_SCATTER.toExponential(3)}, MEX=${MIE_EXTINCT.toExponential(3)}, GM=${MIE_G.toFixed(2)};
+uniform sampler2D uTr, uMs, uLand; // the tables; the land's heights
+${RIDGE_GLSL}
+float ozone(float h){ return max(h<25000.? h/15000.-.6667 : -h/15000.+2.6667, 0.); }
+// the sun's transmittance from radius r, cosine mu to the up (Hillaire's parameterisation)
+vec3 trans(float r, float mu){
+  float rho=sqrt(max(r*r-PL*PL,0.)); float d=max(0.,-r*mu+sqrt(max(r*r*mu*mu-r*r+RTOP*RTOP,0.))); float dmin=RTOP-r, dmax=rho+HTOPR;
+  return texture(uTr, vec2((d-dmin)/(dmax-dmin), rho/HTOPR)).rgb; }
+vec3 multi(float h, float cz){ return texture(uMs, vec2(clamp(cz,-1.,1.)*.5+.5, clamp(h/TOPH,0.,1.))).rgb; }
 `;
   var dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   function lookupMs(ms, h, cz) {
@@ -2675,6 +2679,7 @@ precision highp float;
 #define DBG ${DBG}
 in vec2 vUv;
 ${AIR_READ}
+${RIDGE_GLSL}
 ${CLOUD_FIELD}
 uniform float uAZ, uBeyond;
 uniform sampler2D uF0, uF1, uF2, uF3, uRel; uniform vec2 uRes, uTexel, uSpan; uniform float uDepth, uFade, uSoft, uNight, uAmb, uView;
@@ -2860,7 +2865,7 @@ void main(){
   if(mvis<0. && uRad.x>.5){ // a drop is in the world: its point is the view ray to its depth, as the air march reads it; the deck reads the key there, as a mesh does
     vec3 srcD=uSun.y>${SUN_SET} ? uSun : uMoon.xyz; vec3 Pd=vec3(0.,${EYE_M},0.);
     if(g3.w>.5 && uLens.x>0.){ vec3 wd=airRay(viewRay(p)); float zd=g3.z/g3.w+uAZ; Pd=uCam+wd*((uAP.x-zd*uAP.x/uLens.x)/max(-dot(wd,uCo),1e-3)); }
-    deckV=cloudShade(Pd,srcD); }
+    deckV=cloudShade(Pd,srcD); ridgeV=ridgeVis(Pd,srcD,!(uSun.y>${SUN_SET})); }
   key*=vis(ridgeV,0.,deckV);
   // ambient occlusion: once a scene sets ambient or adds a light, ambient reaches less of what nearby surfaces enclose
   // in the air the enclosure fades in as the ambient's share falls away from all of the light (a switch at one share showed as a step)
@@ -3451,7 +3456,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     U["fMerge"] = gl.getUniformLocation(field, "uMerge");
     U["pMerge"] = gl.getUniformLocation(piece, "uMerge");
     U["pRelief"] = gl.getUniformLocation(piece, "uRelief");
-    for (const n of "uF0 uF1 uF2 uF3 uRel uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uView uHorizon uLight uEdgeInk uKeyC uLightA uAC uDrawn uDrawnB uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uRaster uSurface uKey uTint uLens uUp uCam uCr uCu uCo uSun uAP uRad uE uLP uAV uAVT uSK uSKT uSKS uAZ uBeyond uCN uCL uCW uCS uCT uCU".split(
+    for (const n of "uF0 uF1 uF2 uF3 uRel uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uView uHorizon uLight uEdgeInk uKeyC uLightA uAC uDrawn uDrawnB uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uRaster uSurface uKey uTint uLens uUp uCam uCr uCu uCo uSun uAP uRad uE uLP uShX uShM uAV uAVT uSK uSKT uSKS uAZ uBeyond uCN uCL uCW uCS uCT uCU".split(
       " "
     ))
       U[n] = gl.getUniformLocation(ink, n);
@@ -4035,8 +4040,15 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       gl.uniform1f(U["uFade"] ?? null, air ? 0 : f.fade);
       gl.uniform1f(U["uAZ"] ?? null, MESH_Z0);
       gl.uniform1f(U["uBeyond"] ?? null, f.depth <= -3 ? 1 : 0);
-      if (air) setAir(gl, U, "", air, lens2[0]);
-      else {
+      if (air) {
+        setAir(gl, U, "", air, lens2[0]);
+        for (const i of [0, 1]) {
+          gl.activeTexture(gl.TEXTURE13 + i);
+          gl.bindTexture(gl.TEXTURE_2D, G.shade[i] ?? null);
+          gl.uniform1i(U[i ? "uShM" : "uShX"] ?? null, 13 + i);
+        }
+        gl.activeTexture(gl.TEXTURE0);
+      } else {
         gl.uniform4f(U["uAP"] ?? null, 0, 0, 0, 0);
         gl.uniform1i(U["uAV"] ?? null, 5);
         gl.uniform1i(U["uAVT"] ?? null, 6);

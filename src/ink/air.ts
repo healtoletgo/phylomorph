@@ -184,17 +184,9 @@ export function airTables(): AirTables {
 }
 
 /** The shader side of the tables: the sun's transmittance and the multiple scattering at a height and sun cosine */
-export const AIR_GLSL = `
-const float PL=${PLANET.toFixed(1)}, TOPH=${TOP.toFixed(1)}, RTOP=${R_TOP.toFixed(1)}, HTOPR=${H_TOP.toFixed(1)};
-const vec3 BR=vec3(${RAYLEIGH.map((v) => v.toExponential(3)).join(',')}), BO=vec3(${OZONE.map((v) => v.toExponential(3)).join(',')});
-const float HR=${RAYLEIGH_H.toFixed(1)}, HM=${MIE_H.toFixed(1)}, MSC=${MIE_SCATTER.toExponential(3)}, MEX=${MIE_EXTINCT.toExponential(3)}, GM=${MIE_G.toFixed(2)};
-uniform sampler2D uTr, uMs, uLand; uniform vec4 uLP; // the tables; the land's heights: extent (m), 1 if there is one
-float ozone(float h){ return max(h<25000.? h/15000.-.6667 : -h/15000.+2.6667, 0.); }
-// the sun's transmittance from radius r, cosine mu to the up (Hillaire's parameterisation)
-vec3 trans(float r, float mu){
-  float rho=sqrt(max(r*r-PL*PL,0.)); float d=max(0.,-r*mu+sqrt(max(r*r*mu*mu-r*r+RTOP*RTOP,0.))); float dmin=RTOP-r, dmax=rho+HTOPR;
-  return texture(uTr, vec2((d-dmin)/(dmax-dmin), rho/HTOPR)).rgb; }
-vec3 multi(float h, float cz){ return texture(uMs, vec2(clamp(cz,-1.,1.)*.5+.5, clamp(h/TOPH,0.,1.))).rgb; }
+/** the ridges' baked shadow, read at a point in the world: the air passes and the ink pass both include it */
+export const RIDGE_GLSL = `
+uniform vec4 uLP; // the land's heights: extent (m), 1 if there is one
 // how much of the light a point in the air keeps past the ridges: one look at the baked shadow map (ridgeShadow): per ground cell the height
 // below which the light is blocked, and the width of its soft edge
 uniform sampler2D uShX, uShM; // the sun's, the moon's
@@ -204,6 +196,20 @@ float ridgeVis(vec3 P, vec3 sun, bool moon){
   if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.) return 1.;
   vec2 s=moon ? texture(uShM,uv).rg : texture(uShX,uv).rg;
   return smoothstep(-1.,1.,(P.y-s.x)/s.y); }
+`;
+
+export const AIR_GLSL = `
+const float PL=${PLANET.toFixed(1)}, TOPH=${TOP.toFixed(1)}, RTOP=${R_TOP.toFixed(1)}, HTOPR=${H_TOP.toFixed(1)};
+const vec3 BR=vec3(${RAYLEIGH.map((v) => v.toExponential(3)).join(',')}), BO=vec3(${OZONE.map((v) => v.toExponential(3)).join(',')});
+const float HR=${RAYLEIGH_H.toFixed(1)}, HM=${MIE_H.toFixed(1)}, MSC=${MIE_SCATTER.toExponential(3)}, MEX=${MIE_EXTINCT.toExponential(3)}, GM=${MIE_G.toFixed(2)};
+uniform sampler2D uTr, uMs, uLand; // the tables; the land's heights
+${RIDGE_GLSL}
+float ozone(float h){ return max(h<25000.? h/15000.-.6667 : -h/15000.+2.6667, 0.); }
+// the sun's transmittance from radius r, cosine mu to the up (Hillaire's parameterisation)
+vec3 trans(float r, float mu){
+  float rho=sqrt(max(r*r-PL*PL,0.)); float d=max(0.,-r*mu+sqrt(max(r*r*mu*mu-r*r+RTOP*RTOP,0.))); float dmin=RTOP-r, dmax=rho+HTOPR;
+  return texture(uTr, vec2((d-dmin)/(dmax-dmin), rho/HTOPR)).rgb; }
+vec3 multi(float h, float cz){ return texture(uMs, vec2(clamp(cz,-1.,1.)*.5+.5, clamp(h/TOPH,0.,1.))).rgb; }
 `;
 
 type V3 = readonly [number, number, number];
