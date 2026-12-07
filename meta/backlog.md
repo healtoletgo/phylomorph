@@ -104,8 +104,11 @@ Improved since round 1: richer sunset sky, stars, layered haze on the range, the
 - [x] Beach glare gone; one fill for land meshes: the sky dome at gain 1 (dfc3d70, cd20776).
 - [x] Drops take the sky fill too (dcbe327).
 - [x] Phone: in portrait the default turns +6 and tilts +4; the tree frames the right edge (0983f89, 7abb048).
-- [ ] (builder running) Shawn, iPhone: the night sky under a full moon turns whitish lilac, clouds dark against it.
-- [ ] Early morning (0.1) dim; the trunk goes blue-purple.
+- [x] Shawn's whitish night sky: the sun's glow had no below-horizon gate; flipped at 0.695 (1b5132d).
+- [x] Night clouds: the moon term peaked where cloud is thin (bright rims); now dim, soft, no rims (d333b2b).
+- [x] Trunk purple at 0.1: the ambient tint applied twice on land things (590308d).
+- [ ] (builder running) One cloud stays bright at sun 0.62 (age 14.77): sunlit long after dusk?
+- [ ] (builder running) Morning: no low gold sun raking the land and the trunk at 0.1; dim.
 - [ ] Was: light on things doesn't match the sky: dark murky ground under a bright morning or afternoon sky;
   tree and grass sun-lit under overcast (the cloud's shade reaches the mesh only); night a crushed black mass. One term:
   each thing's fill is the sky above it, the key shaded by the deck, for meshes and drops alike.
