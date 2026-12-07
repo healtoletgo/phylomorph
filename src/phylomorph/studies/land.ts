@@ -134,6 +134,11 @@ function viewer(id: string, fromEye: boolean): void {
         colour: ground.colour,
       }),
     });
+    s.add({
+      depth: 0,
+      material: { colour: hex('#3a7a80'), opacity: 0.82, sheen: 0.9 },
+      mesh: () => ({ ...ground.sea }),
+    });
     // the tree: every point at its real place, through the compression; the page's breath sways it, more toward the top
     const base = heightAt(Math.hypot(...TREE_AT), Math.atan2(TREE_AT[1], TREE_AT[0]));
     const swayed = (f: Frame) => {
