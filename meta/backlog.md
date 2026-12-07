@@ -198,7 +198,8 @@ Improved since round 3: blotches gone, the cone and pools gone, sunset clouds co
 - [x] Cloud edges: an early `continue` split pixel quads along every outline, so the texture reads lost their derivatives; the skip now waits for the whole quad (881ad17). Sky pass about 2 ms, unchanged (machine busy: sun 34, turn 18, zoom 25, overview zoom 35 ms).
 - [x] Night ghost outlines: the light-through-matter ring was added as light; now laid over in the body's lit colour (1fece40).
 - [ ] Night land flat grey-green. The moon's key against the ambient matches noon's share (0.28 against 0.25), so the flatness is downstream: suspect the night tone (lift and desaturation) compressing contrast. Measure the tone's input against its output at night first.
-- [ ] Overcast (w8): the land still looks sunlit and saturated green.
+- [x] Overcast: the deck's shadow had a 25% key floor and the dome gave back 0.7 of the key taken; now no floor, a 0.25 give-back going grey (1656ab2). Land dull and shadowless at weather 8.
+- [ ] Overcast sea still sparkles with sun glints: the sea's sun glitter should take the key's visibility (cloudShade) like every other key term.
 - [ ] A moved eye stands in bare land (plants resident round the origin): already listed.
 - Judged not defects: the dusk mountain as a dark silhouette (right at sun 0.49); the sun disc's hard edge (a disc is hard; the halo carries the glow).
 - Waiting on Shawn: the overview on black.
