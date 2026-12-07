@@ -40,7 +40,7 @@ const state: {
 } = {
   clouds: -1,
   weather: worldNumber(),
-  turn: (20 * Math.PI) / 180,
+  turn: (238 * Math.PI) / 180,
   phase: 0.38,
   squeeze: 1,
   /** the moon's age in days since new (keeps counting; read modulo 29.5) and its latitude in degrees off the sun's path: a full moon a little off the path, as most are */
