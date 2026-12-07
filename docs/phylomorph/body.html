@@ -1266,7 +1266,7 @@ void main(){
     }
   }
   // the dome's colour and the key's: the key tints only its own share of the light, shadow keeps the dome's (applied once)
-  c*=mix(key>0. || !sky ? ambV : vec3(1.),vec3(1.),wk*key)*mix(vec3(1.), uKeyC/max(max(uKeyC.r,max(uKeyC.g,uKeyC.b)),1e-3), wk*key);
+  c*=mix(ambV,vec3(1.),wk*key)*mix(vec3(1.), uKeyC/max(max(uKeyC.r,max(uKeyC.g,uKeyC.b)),1e-3), wk*key);
   // the light that travelled through the body adds to the matter's own lighting, in its light's colour and its tint's; it
   // may pass the matte peak, but never to white: past 0.9 the brightest colour is eased in, hue kept
   vec3 sc=scat*amount*${EXPOSURE.toFixed(2)}*mix(vec3(1.),uLight,.5)*mix(vec3(1.),Tk,.5);
