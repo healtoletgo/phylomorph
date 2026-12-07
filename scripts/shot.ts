@@ -67,6 +67,7 @@ const chrome = launchChrome(
     '--headless=new',
     '--mute-audio',
     '--enable-unsafe-swiftshader',
+    ...(process.env['SHOT_FLAGS'] ?? '').split(' ').filter(Boolean),
     '--hide-scrollbars',
     `--window-size=${W},${H}`,
     `--remote-debugging-port=${port}`,
@@ -142,6 +143,7 @@ try {
       `(()=>{const e=document.getElementById(${JSON.stringify(el)})||document.querySelector(${JSON.stringify(el)});if(!e)return null;e.scrollIntoView({block:'center',inline:'center'});const b=e.getBoundingClientRect();return {x:b.x,y:b.y,width:b.width,height:b.height}})()`,
     )) as { x: number; y: number; width: number; height: number } | null;
     if (!r) fail(`no element ${el}`);
+    await sleep(1500); // a canvas draws only once it is on screen (IntersectionObserver): give it time to wake
     shot['clip'] = { ...r, scale: 1 };
   }
   const png = (await send('Page.captureScreenshot', shot)).result?.data;

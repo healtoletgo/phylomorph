@@ -1533,7 +1533,8 @@ export function growTree(no, height = 5.5) {
         d = v3.unit(v3.add(v3.mul(r, Math.cos(phi)), v3.mul(side, Math.sin(phi))));
       nodes.push({ p, f, r, d, phi, k });
     }
-    axes.push({ pts, order, w0, n: partNo(no, id) });
+    const ax = { pts, order, w0, n: partNo(no, id), kids: [] };
+    axes.push(ax);
     for (const nd of nodes) {
       const last = nd.k === N - 1;
       // leaves: set round the stem, each with its own facing (a normal), mostly up, rolled about its own heading
@@ -1563,7 +1564,7 @@ export function growTree(no, height = 5.5) {
         const th = (order ? 0.8 : 1.0) + 0.2 * Math.abs(Math.sin(nd.phi)),
           nf = v3.unit(v3.add(v3.mul(nd.f, Math.cos(th)), v3.mul(nd.d, Math.sin(th))));
         const share = (nd.k / N) * 0;
-        grow(
+        const kid = grow(
           id + '.' + nd.k,
           nd.p,
           nf,
@@ -1574,9 +1575,42 @@ export function growTree(no, height = 5.5) {
           nd.phi + 1.1,
           w0 * (order ? 0.35 : 0.45),
         );
+        ax.kids.push({ at: nd.k + 1, kid });
       }
     }
+    return ax;
   }
   grow('axis', [0, 0, 0], [0, 1, 0], [1, 0, 0], 0, 11, height / 11 / 1.05, azi0, height * 0.026);
   return { axes, leaves };
+}
+
+/** the tree's woody half-widths, by the bough's rule (drawBough/boughFrame): the area of an axis at a point is the sum of what it
+ * carries beyond (Leonardo), swelling a little at each collar. S is the unit the rule is written in (the tree's own size), yrs 0..1 its age.
+ * Sets `hw` on each axis (one per point, metres) and returns the axes. */
+export function treeWidths(axes, S, yrs = 0.85) {
+  const tipA = (S * 0.0026) ** 2,
+    lenA = S * 1.4e-5;
+  function load(ax) {
+    const np = ax.pts.length;
+    ax.A = new Float32Array(np);
+    let A = tipA;
+    for (let i = np - 1; i >= 0; i--) {
+      for (const kd of ax.kids) if (kd.at === i) A += load(kd.kid);
+      if (i < np - 1) A += lenA * Math.hypot(...v3.add(ax.pts[i + 1], v3.mul(ax.pts[i], -1))) * (0.4 + yrs);
+      ax.A[i] = A;
+    }
+    return A;
+  }
+  const root = axes[0];
+  load(root);
+  const k = (S * (0.0045 + 0.017 * yrs)) / Math.sqrt(root.A[0]);
+  for (const ax of axes) {
+    const nodes = ax.kids.map((kd) => kd.at);
+    ax.hw = Array.from(ax.A, (A, i) => {
+      let w = Math.sqrt(A) * k;
+      for (const nd of nodes) w *= 1 + 0.13 * Math.exp(-(((i - nd) / 1.2) ** 2));
+      return w + 0.004;
+    });
+  }
+  return axes;
 }

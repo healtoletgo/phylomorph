@@ -15,15 +15,15 @@ import {
   projection,
   radiusAt,
   type Scene,
-  stroke,
 } from '../../ink/index.ts';
 import { setOverride, setWorld, worldNumber } from '../../ink/number.ts';
-import { growTree } from '../growth.ts';
 import { sunWay } from '../home-kit.ts';
 import { landHeights, ground as makeGround, person as makePerson, readHeight, rebuildWorld } from '../land.ts';
 import { demo, page, size } from './study.ts';
+import { LEAF_COLOUR, LEAF_MATERIAL, leavesAt, makeTree, WOOD_COLOUR, WOOD_MATERIAL, woodAt } from './tree.ts';
 
 const TAU = Math.PI * 2;
+const add3 = (a: V, b: V): V => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const ELEVATION = (35 * Math.PI) / 180;
 const BREATH_MS = 10000;
 /** the breath in steps of a cycle: the scene draws when something changes, so the sway is a change 15 times a second */
@@ -170,9 +170,7 @@ const moonAt = (f: Frame): V => placeMoon(sunAt(f), [-0.8, 0, 0.6], state.age, s
 const heightOfSun = (f: Frame): number => sunAt(f)[1] / 0.55;
 /** the tree, grown once by the plant code (growth.ts), standing 3.5 m from the person; 5.5 m tall */
 const TREE_AT: [number, number] = [2.2, 2.7];
-const tree = growTree(20260612, 5.5);
-const WOOD = hex('#5f4d3e');
-const LEAF = hex('#4b7932');
+const tree = makeTree(20260612, 5.5);
 
 /** the stars' directions: one number, 800 points on a sphere */
 const STARS: V[] = (() => {
@@ -291,58 +289,53 @@ function viewer(id: string, fromEye: boolean): void {
     });
     // the tree: every point at its real place, through the compression; the page's breath sways it, more toward the top
     const base = readHeight(Math.hypot(...TREE_AT), Math.atan2(TREE_AT[1], TREE_AT[0]));
-    const swayed = (_f: Frame) => {
-      const w = Math.sin((TAU * breathStep) / BREATH_STEPS);
-      return (p: V): V => {
-        const k = (p[1] / 5.5) ** 2 * 0.18 * w;
-        return compress(
-          TREE_AT[0] + p[0] + k,
-          base + p[1],
-          TREE_AT[1] + p[2] + 0.4 * k,
-          COMPRESSION_RADIUS,
-          state.squeeze,
-        );
-      };
+    const origin: V = [TREE_AT[0], base, TREE_AT[1]];
+    // the wind: the tree leans more toward its top, and each leaf swings on its own bone with its own lag
+    const sway = (p: V, w: number): V => {
+      const k = (p[1] / 5.5) ** 2 * 0.18 * w;
+      return [p[0] + k, p[1], p[2] + 0.4 * k];
     };
-    /** a tree layer laid out again only when the breath step or the compression changes (not for the sun, the eye, turn or size: it is in the world, and the renderer puts it on the page) */
-    const kept = <T>(make: (f: Frame) => T): ((f: Frame) => T) => {
+    const shift = (p: V): V => compress(p[0], p[1], p[2], COMPRESSION_RADIUS, state.squeeze) as V;
+    const phaseNow = (): number => (TAU * breathStep) / BREATH_STEPS;
+    /** detail by size on the page: a leaf's drops are its whole self when it is more than a few pixels, its blade alone when small, a few drops when tiny */
+    const lodOf = (f: Frame): { key: number; level: (i: number) => number } => {
+      const cam = camera(f);
+      const unit = f.h / 2 / Math.tan(cam.fov / 2);
+      const at = cam.at as V;
+      const level = (i: number): number => {
+        const lf = tree.leaves[i] as { at: V; len: number };
+        const d = Math.hypot(origin[0] + lf.at[0] - at[0], origin[1] + lf.at[1] - at[1], origin[2] + lf.at[2] - at[2]);
+        const px = (lf.len * unit) / Math.max(d, 0.3);
+        return px >= 26 ? 0 : px >= 8 ? 1 : 2;
+      };
+      return { key: Math.round(Math.log2(unit) * 3), level };
+    };
+    /** a tree layer laid out again only when the breath step, the compression or the size step on the page changes (not for the sun, light, turn: the renderer puts those on the page) */
+    const kept = <T>(make: (f: Frame, lod: ReturnType<typeof lodOf>) => T, byLod = false): ((f: Frame) => T) => {
       let key = '';
       let out: T;
       return (f) => {
-        const k = `${breathStep}|${state.squeeze}`;
+        const lod = lodOf(f);
+        const k = `${breathStep}|${state.squeeze}|${byLod ? lod.key : ''}`;
         if (k !== key || out === undefined) {
           key = k;
-          out = make(f);
+          out = make(f, lod);
         }
         return out;
       };
     };
     s.add({
       depth: 0.5,
-      material: { colour: WOOD },
-      drops: kept((f) => {
-        const at = swayed(f);
-        return tree.axes.flatMap((ax: { pts: V[]; w0: number }) =>
-          stroke(ax.pts.map(at), (u) => ax.w0 * (1 - 0.8 * u) + 0.012),
-        );
-      }),
+      material: { colour: WOOD_COLOUR, ...WOOD_MATERIAL },
+      drops: kept(() => woodAt(tree, (p: V) => shift(add3(origin, sway(p, Math.sin(phaseNow())))))),
     });
     s.add({
       depth: 0.5,
-      material: { colour: LEAF, opacity: 0.9, translucency: 0.5 },
-      drops: kept((f) => {
-        const at = swayed(f);
-        return tree.leaves.flatMap((lf: { at: V; dir: V; n: V; len: number }) => {
-          const along = (q: number): V => [
-            lf.at[0] + lf.dir[0] * lf.len * q,
-            lf.at[1] + lf.dir[1] * lf.len * q - 0.25 * lf.len * q * q,
-            lf.at[2] + lf.dir[2] * lf.len * q,
-          ];
-          const path = [0, 0.25, 0.5, 0.75, 1].map((q) => at(along(q)));
-          // its surface faces the way the leaf's normal says: the renderer narrows the blade as it turns edge-on from the camera, and shows its back when it faces away
-          return stroke(path, (u) => 0.42 * lf.len * Math.sin(Math.PI * u) ** 0.8, { normal: lf.n });
-        });
-      }),
+      material: { colour: LEAF_COLOUR, opacity: 0.9, ...LEAF_MATERIAL },
+      drops: kept(
+        (_f, lod) => leavesAt(tree, origin, sway, shift, { w: Math.sin(phaseNow()), phase: phaseNow() }, lod.level),
+        true,
+      ),
     });
     if (!fromEye) {
       s.add({ depth: 0, material: { colour: hex('#2a2520') }, mesh: () => ({ ...ground.rim }) });
