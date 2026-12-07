@@ -287,6 +287,7 @@ export function page(o: {
   const panel = node('div', 'panel', app);
   panel.hidden = true;
   const bar = node('div', 'bar', app);
+  const dock = node('div', 'dock', bar);
   let opened = '';
   let drawn = (): void => undefined;
   const entries: { spec: Spec; button: HTMLButtonElement; refresh: () => void; v: number }[] = [];
@@ -444,7 +445,7 @@ export function page(o: {
 
   const control = (spec: Spec): Handle => {
     const r = registered(spec.name);
-    const entry = { spec, button: icon(bar, spec.name), refresh: (): undefined => undefined, v: spec.value };
+    const entry = { spec, button: icon(dock, spec.name), refresh: (): undefined => undefined, v: spec.value };
     const words = (v: number): string =>
       spec.show?.(v) ?? (Array.isArray(spec.steps) ? (spec.steps[Math.round(v)] ?? '') : String(Number(v.toFixed(3))));
     const put = (v: number): void => {
