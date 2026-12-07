@@ -9,7 +9,8 @@ One language of ink and light (plants, landscape, human form), drawn in the brow
 | `npm run typecheck` | `tsc --noEmit` | ~1 s |
 | `npm run lint` / `npm run format` | biome check / check --write (`--error-on-warnings`) | ~1 s |
 | `npm test` | node --test tests/ | ~1 s |
-| `npm run check` | typecheck, lint, build, test, ink-light, board-light (Chrome; skipped without) | ~25 s |
+| `npm run quick` | typecheck and lint: the prototype check, run by the ship script | ~1.5 s |
+| `npm run check` | typecheck, lint, build, test, ink-light, board-light (Chrome look checks): production only | ~25 s |
 | `npm run shot -- land.html#turn=180 --out /abs/x.png [--el id] [--wait 3000] [--size 1400x900] [--js code] [--timeout 60000]` | picture of a built page; prints the path; kills Chrome at the timeout | ~4 s |
 Build before shot. Never hand-roll Chrome or a server for a picture; use shot.
 
@@ -55,5 +56,5 @@ Build before shot. Never hand-roll Chrome or a server for a picture; use shot.
 - Plain words, ordinary industry names; do not rename public words, kinds or contracts silently. Read the design pages before renaming.
 - Port the originals' drawing code, never approximate. Judge looks across all styles x day/night; never call a look beautiful.
 - Never `git reset --hard` or discard uncommitted work; catch up with `git fetch && git rebase --autostash origin/main`. Don't commit or push unless told.
-- Prototype: build, lint, typecheck, one shot, ~15 tool calls. Production: full `npm run check`, tests, the style x day/night composite.
+- Prototype: build and `npm run quick`, one shot you have looked at, ~15 tool calls. No tests, no full check. Production: full `npm run check`, tests, the style x day/night composite.
 - Keep loops fast: if a build or check passes its budget (build < 1 min, check < 2 min), say so and fix it first.
