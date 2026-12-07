@@ -93,17 +93,22 @@ export function tuftsAt(t: Tufts, base: (tf: Tuft) => V, level: (tf: Tuft) => nu
     const s = Math.sin(tf.yaw);
     const set = (t.pieces[level(tf)] as Drop[][])[tf.kind] as Drop[];
     const k = tf.size;
+    const lag = (b[0] * 0.55 + b[2] * 0.3) % (Math.PI * 2);
     const normal: V = [s, 0, c];
     for (const d of set) {
       const x = d.x * k;
       const z = (d.z ?? 0) * k;
+      const dy = (d.y as number) * k;
       out.push({
         ...d,
         mass: d.mass * k * k,
         x: b[0] + c * x + s * z,
-        y: b[1] + (d.y as number) * k,
+        y: b[1] + dy,
         z: b[2] - s * x + c * z,
         normal,
+        // the blade swings about its foot: the offset from the foot is the height on the blade (tips move, roots stay), and
+        // the tuft's place lags the swing so the meadow ripples in a wave across the wind
+        sway: [c * x + s * z, dy, -s * x + c * z, lag],
       });
     }
   }

@@ -304,6 +304,8 @@ function viewer(id: string, fromEye: boolean): void {
       swing: 0.28,
       across: [-0.37, 0, 0.93],
     });
+    // the grass: the same wind with no lean of its own; each blade drop swings about its tuft's foot, tips more than roots
+    const grassWind = (): Wind => ({ ...wind(), lean: 0, swing: 0.3 });
     const shift = (p: V): V => compress(p[0], p[1], p[2], COMPRESSION_RADIUS, state.squeeze) as V;
     /** detail by size on the page: a leaf's drops are its whole self when it is more than a few pixels, its blade alone when small, a few drops when tiny */
     const lodOf = (f: Frame): { key: number; level: (i: number) => number } => {
@@ -348,6 +350,7 @@ function viewer(id: string, fromEye: boolean): void {
     s.add({
       depth: 0.5,
       material: { colour: LEAF_COLOUR, ...LEAF_MATERIAL },
+      wind: grassWind,
       drops: kept((f) => {
         const at = camera(f).at as V;
         return tuftsAt(
