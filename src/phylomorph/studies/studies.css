@@ -315,8 +315,13 @@ body.app-page {
   margin-left: auto;
   color: var(--gold);
 }
+#app .panel.text {
+  overflow-y: auto;
+}
+#app .panel.text > * {
+  flex: none;
+}
 #app .panel .about {
-  overflow: auto;
   color: var(--muted);
 }
 #app .panel .about p {

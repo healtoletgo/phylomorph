@@ -69,7 +69,7 @@ const ICONS = {
   full: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
   exit: 'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5',
   about: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v6M12 7.5v.5',
-  diagnostics: 'M3 12h4l3-7 4 14 3-7h4',
+  copy: 'M9 9h11v11H9zM5 15V4h11',
 } as const;
 type Icon = keyof typeof ICONS;
 export const REGISTRY: Record<string, { icon: Icon; label: string }> = {
@@ -80,7 +80,7 @@ export const REGISTRY: Record<string, { icon: Icon; label: string }> = {
   reset: { icon: 'reset', label: 'Reset' },
   full: { icon: 'full', label: 'Full screen' },
   about: { icon: 'about', label: 'About' },
-  diagnostics: { icon: 'diagnostics', label: 'Diagnostics' },
+  copy: { icon: 'copy', label: 'Copy' },
 };
 
 const registered = (name: string): { icon: Icon; label: string } => {
@@ -335,7 +335,7 @@ export function page(o: {
   window.addEventListener('pageshow', refit);
   new ResizeObserver(refit).observe(document.documentElement);
 
-  // page actions, top right: Reset, Full screen, About, Diagnostics
+  // page actions, top right: Reset, Full screen, About
   const reset = icon(acts, 'reset');
   hold(reset, () => o.reset(current));
   if (document.fullscreenEnabled) {
@@ -358,18 +358,11 @@ export function page(o: {
       into.classList.add('text');
       const body = node('div', 'about', into);
       body.innerHTML = o.about;
-      return undefined;
-    }),
-  );
-  const diag = icon(acts, 'diagnostics');
-  diag.addEventListener('click', () =>
-    open('diagnostics', diag, (into) => {
-      into.classList.add('text');
+      // Diagnostics below the About text, built only now that the panel is open
       const row = node('div', 'row', into);
       node('strong', '', row, 'Diagnostics');
       const done = node('span', 'done', row);
-      const copy = node('button', 'word', row, 'Copy');
-      copy.type = 'button';
+      const copy = icon(row, 'copy');
       const text = node('textarea', 'diag', into);
       text.readOnly = true;
       text.spellcheck = false;
