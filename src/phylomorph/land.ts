@@ -82,6 +82,26 @@ function seenNoise(x: number, z: number, part: number, wave: number, R: number, 
   return sum / norm;
 }
 
+/** the slope (dh/dx, dh/dz) of the ground's small relief at real (x, z), seen from real distance R */
+function lumpSlope(x: number, z: number, R: number): [number, number] {
+  let gx = 0;
+  let gz = 0;
+  let amp = 0.5;
+  for (const [w, part] of [
+    [4, 81],
+    [1.3, 82],
+    [0.42, 83],
+  ] as const) {
+    const seen = smooth(R / 10, R / 4, w) * (1 - smooth(150, 450, R));
+    const e = w / 6;
+    const h = (u: number, v: number): number => noise(u / w, v / w, part);
+    gx += (amp * seen * (h(x + e, z) - h(x - e, z))) / ((2 * e) / w);
+    gz += (amp * seen * (h(x, z + e) - h(x, z - e))) / ((2 * e) / w);
+    amp *= 0.8;
+  }
+  return [gx * 6, gz * 6];
+}
+
 const SEA = -14;
 /** the water's surface: the sea's own thing, flat at sea level, through the same compression as the land */
 export interface Water {
@@ -250,6 +270,23 @@ function landWorld(radii: number[], tri: Uint32Array): WorldMesh {
     }
   });
   const nrm = normals(pos, tri, AROUND);
+  // the ground's own small relief, of real size (lumps of 4 m, 1.3 m and 0.4 m), tilts the normal so a raking sun finds it: each
+  // size shows only where it spans a few mesh cells, so the near ground is fine and the far ground broad
+  radii.forEach((R, i) => {
+    if (R > 460) return;
+    for (let j = 0; j < AROUND; j++) {
+      const a = (j / AROUND) * Math.PI * 2;
+      const x = R * Math.cos(a);
+      const z = R * Math.sin(a);
+      const k = (i * AROUND + j) * 3;
+      const [gx, gz] = lumpSlope(x, z, R);
+      const nx = (nrm[k] ?? 0) - gx;
+      const ny = nrm[k + 1] ?? 1;
+      const nz = (nrm[k + 2] ?? 0) - gz;
+      const l = Math.hypot(nx, ny, nz) || 1;
+      nrm.set([nx / l, ny / l, nz / l], k);
+    }
+  });
   const RS = 3;
   const CS = 5;
   const ri = [...new Set([...Array.from({ length: Math.ceil(rows / RS) }, (_, k) => k * RS), rows - 1])];

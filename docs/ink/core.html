@@ -3103,13 +3103,14 @@ void main(){
     lam=(lam+.5*dr.y)/(1.+.5*dr.y);
     if(amount>0.){ float kz=uKey.z/max(length(uKey.xyz),1e-3); vec3 th=key*mix(1.-uAmb,${SSS_BEHIND.toFixed(2)},clamp(-kz,0.,1.))*(1.-.6*clamp(.42*ksh+.12*sh,0.,.8))*(1.+${SSS_GAIN.toFixed(2)}*(1.-max(kz,0.)))*fwd(uKey.xyz/max(length(uKey.xyz),1e-3),viewRay(p))*through(sig,pathIn(uv,vec3(uKey.x,uKey.y,uKey.z)/max(length(uKey.xyz),1e-3),H0,jit,size)); scat+=th; scatBack+=th*clamp(-${SSS_BACK.toFixed(2)}*kz,0.,1.); }
     // the key adds its light on what faces it; what it cannot reach keeps the ambient; shadows are light that does not arrive
+    float lamS=mix(smoothstep(-.1,.9,.5*lam+.5),smoothstep(-.05,.55,lam),meshed); // a meshed surface (the ground) turns from the key sharply: a slope facing away is in shadow, the sky fills it
     float cmE=(uAmb*rch+(1.-uAmb)*(1.-into)*smoothstep(-.1,.9,(.5*lam+.5))*(1.-clamp(.42*ksh+.12*sh,0.,.8)))*(1.-.3*ao);
     wk=1.-clamp(uAmb*rch*(1.-.3*ao)/max(cmE,1e-3),0.,1.);
     vec3 cm=col*${EXPOSURE.toFixed(2)}*cmE;
     if(uLine.y<.5) cm=mix(cm, uHorizon, .25);
     c=mix(c, cm*mix(1.,keep/max(uAmb,.05),.35), key);
     if(uAC.w<.5){ float kI=max(uKeyC.r,max(uKeyC.g,uKeyC.b)); // the light's colour tints what it falls on, the ambient with it; its dimness lowers the matter it reaches
-      c*=mix(vec3(1.),uKeyC/max(kI,1e-3),key)*mix(1.,kI,key*smoothstep(-.1,.9,.5*lam+.5)); }
+      c*=mix(vec3(1.),uKeyC/max(kI,1e-3),key)*mix(1.,kI,key*lamS); }
     // sheen: the light's mirror image, where the normal halves the way to the light and the viewer; the light's own colour
     { vec3 nk=vec3(n.x,-n.y,n.z), hk=normalize(normalize(uKey.xyz)-viewRay(p)); float lk=key*(1.-clamp(.5*ksh,0.,1.));
       reflT+=lk*max(dot(nk,uKey.xyz),0.); glossT+=lk*pow(max(dot(nk,hk),0.),${GLOSS.toFixed(0)}.); }
