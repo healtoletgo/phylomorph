@@ -15,7 +15,7 @@ import {
 import { growTree } from '../growth.ts';
 import { sunWay } from '../home-kit.ts';
 import { heightAt, ground as makeGround, person as makePerson } from '../land.ts';
-import { ambientAt, skyAtHeight } from '../sky.ts';
+import { ambientAt } from '../sky.ts';
 import { demo, size } from './study.ts';
 
 const el = (id: string): HTMLInputElement => document.getElementById(id) as HTMLInputElement;
@@ -118,34 +118,22 @@ const tree = growTree(20260612, 5.5);
 const WOOD = hex('#5f4d3e');
 const LEAF = hex('#4b7932');
 
-/** a unit sphere's points, normals pointing out, and triangles */
-const SPHERE = (() => {
-  const nu = 48;
-  const nv = 24;
-  const unit = new Float32Array((nu + 1) * (nv + 1) * 3);
-  const tri = new Uint16Array(nu * nv * 6);
-  for (let j = 0; j <= nv; j++) {
-    for (let i = 0; i <= nu; i++) {
-      const a = (TAU * i) / nu;
-      const b = (Math.PI * j) / nv;
-      const k = (j * (nu + 1) + i) * 3;
-      unit[k] = Math.sin(b) * Math.cos(a);
-      unit[k + 1] = Math.cos(b);
-      unit[k + 2] = Math.sin(b) * Math.sin(a);
-    }
-  }
-  let t = 0;
-  for (let j = 0; j < nv; j++) {
-    for (let i = 0; i < nu; i++) {
-      const p = j * (nu + 1) + i;
-      tri.set([p, p + 1, p + nu + 1, p + 1, p + nu + 2, p + nu + 1], t);
-      t += 6;
-    }
-  }
-  return { unit, tri };
+/** the stars' directions: one number, 800 points on a sphere */
+const STARS: V[] = (() => {
+  let n = 20260612;
+  const rnd = (): number => {
+    n = (n + 0x6d2b79f5) | 0;
+    let t = Math.imul(n ^ (n >>> 15), 1 | n);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  return Array.from({ length: 800 }, (): V => {
+    const y = 2 * rnd() - 1;
+    const a = TAU * rnd();
+    const r = Math.sqrt(1 - y * y);
+    return [r * Math.cos(a), y, r * Math.sin(a)];
+  });
 })();
-/** the sky: a sphere of radius r about the land */
-const sky = (r: number) => ({ pos: SPHERE.unit.map((c) => c * r), nrm: SPHERE.unit, tri: SPHERE.tri });
 
 /** One view of the one land, sun and moon at the one moment: from outside, or from the person's eye, turning with it. */
 function viewer(id: string, fromEye: boolean): void {
@@ -183,25 +171,26 @@ function viewer(id: string, fromEye: boolean): void {
 
   const made = demo(id, build, { night: false, clock: () => performance.now() - t0 });
   scenes.push(made);
+  made.canvas.style.background = '#000';
   steer(made.canvas, fromEye);
 
   function build(s: Scene): void {
     s.set({ camera: s.add({ camera }) });
-    // the sky: a sphere painted on its inside, its colour the air's at this sun height, graded from the top toward the horizon
-    // by which way it faces; its outside shows nothing (no opacity, no glow), so from outside its near half is clear and its
-    // far half's inside is the backdrop behind the disk
+    // the air: sunlight scattered by a gas, about the person's eye at the centre; the dark beyond is the canvas, black
+    s.add({ air: { sun: sunAt } });
+    // the stars: drops that glow, on a sphere far beyond the air, placed by one number; never smaller than a pixel
     s.add({
-      depth: -5,
-      material: (f) => {
-        const k = skyAtHeight(heightOfSun(f));
-        return {
-          colour: k.top,
-          opacity: 0,
-          pattern: [{ source: 'up', curve: 'band', at: 0.5, width: 0.3, axis: 'colour', amount: 1, toward: k.horizon }],
-          backFace: { opacity: 1, glow: 1 },
-        };
+      depth: -4,
+      material: { glow: 1, colour: hex('#9aa4b8') },
+      drops: (f) => {
+        const l = projection(camera(f), f);
+        const R = 20 * radiusAt(state.squeeze);
+        const up = fromEye ? EYE : 0;
+        return STARS.flatMap((d) => {
+          const q = l.project([d[0] * R, up + d[1] * R, d[2] * R]);
+          return q ? [drop(q[0], q[1], 1.6)] : [];
+        });
       },
-      mesh: () => sky(2 * radiusAt(state.squeeze)),
     });
     s.add({
       depth: 0,

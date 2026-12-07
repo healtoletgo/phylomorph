@@ -6,7 +6,7 @@
 import { type CameraSpec, type Projection, projection, projectMesh, type Vec3 } from './camera.ts';
 import type { Drop } from './drops.ts';
 import type { Frame } from './frame.ts';
-import { type Field, type FieldMesh, type Item, type PageDrop, renderer } from './gl.ts';
+import { type AirView, type Field, type FieldMesh, type Item, type PageDrop, renderer } from './gl.ts';
 import { onInk, pick, type Target } from './hit.ts';
 import type { KeyLight, Light } from './light.ts';
 import {
@@ -27,6 +27,8 @@ import { cue, liftScale, NO_ZOOM, project, scaleAt, type Zoom } from './space.ts
 import { approach, effectOf, type Interaction, REST, type States } from './states.ts';
 
 type OrFrame<T> = T | ((f: Frame) => T);
+/** the sun's strength in the air: a constant, tuned so noon reads the blue of the old sky (the exposure is 1 - exp(-x)) */
+const AIR_STRENGTH = 35;
 export interface ThingSpec {
   /** the thing it sits on; the scene when left out */
   whole?: Thing;
@@ -44,6 +46,8 @@ export interface ThingSpec {
   mesh?: OrFrame<Mesh | null>;
   /** a camera, in place of drops: a place in 3-D, where it looks, and its fov (0 orthographic); a scene names one to draw through */
   camera?: CameraSpec;
+  /** air: a gas that fills a shell about this place (default the scene's centre), scattering the sun's light; dust is its Mie amount (default 1). The sun's direction, unmapped. One air per scene. */
+  air?: { dust?: number; sun: OrFrame<Vec3> };
   /** a light: its radius (in its own frame), its strength, and −1 for shade */
   light?: OrFrame<{ radius: number; strength: number; sign?: number }>;
   /** for places { tri, weights }: three of its drops to a triangle */
@@ -517,6 +521,28 @@ export function scene(
     const l = projection(cam, f);
     return [l.right[1], l.up[1], l.out[1]];
   }
+  /** the one air, as the scene's camera sees it (none: no air, or no perspective camera) */
+  function airOf(f: Frame): AirView | null {
+    const cam = inputs.camera ? value(handles.get(inputs.camera)?.spec.camera, f) : undefined;
+    if (!cam || cam.fov <= 0) return null;
+    for (const th of handles.values()) {
+      const a = th.spec.air;
+      if (!a) continue;
+      const l = projection(cam, f);
+      const range = Math.hypot(cam.at[0] - cam.to[0], cam.at[1] - cam.to[1], cam.at[2] - cam.to[2]) || 1;
+      return {
+        at: cam.at,
+        right: l.right,
+        up: l.up,
+        out: l.out,
+        range,
+        sun: value(a.sun, f) ?? [0, 1, 0],
+        dust: a.dust ?? 1,
+        strength: AIR_STRENGTH,
+      };
+    }
+    return null;
+  }
   function render(t: number, dt: number): boolean {
     const f = frameOf(t);
     if (!f.w || !f.h) return false;
@@ -535,6 +561,7 @@ export function scene(
       inputs.view === 'thickness',
       lensOf(f),
       upOf(f),
+      airOf(f),
     );
     return placeAll(f, dt) || busy;
   }

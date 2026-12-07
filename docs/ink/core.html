@@ -1620,9 +1620,48 @@ void main(){
   vec3 need=c*a/max(vec3(1e-3), 1.-g);
   float al=clamp(max(need.r, max(need.g, need.b)), 0., 1.);
   return vec4(min(g*al+c*a, vec3(al)), al); }`;
+  var AIR = `
+uniform vec3 uCam, uCr, uCu, uCo, uSun; uniform vec4 uAP; // the camera and its axes, the sun's direction; range, dust, sun strength, on
+const float KC=10., EYEH=1.87, RPL=6371000., HTOP=100000., HR=8000., HM=1200.;
+const vec3 BR=vec3(5.8e-6,13.5e-6,33.1e-6); const float BM=21e-6, GM=.76;
+vec3 realOf(vec3 P){ float r=length(P.xz); float R=KC*(exp(min(r/KC,18.))-1.); float s=r>1e-3 ? r/R : 1.; return vec3(P.x/s, EYEH+(P.y-EYEH)/s, P.z/s); }
+float heightOf(vec3 Q){ return length(Q+vec3(0.,RPL,0.))-RPL; }
+bool beyondAir(vec3 O, vec3 w, float t){ float h=heightOf(realOf(O+w*t)); return h>HTOP || h<0.; }
+float airMass(float c){ float z=min(degrees(acos(clamp(c,-1.,1.))),95.5); return 1./(max(c,0.)+.50572*pow(96.07995-z,-1.6364)); }
+// in-scattered light S and the share T that crosses, along the ray from the camera: dist is the surface's distance, or negative for the far side
+void airAlong(vec3 w, float dist, out vec3 S, out vec3 T){
+  S=vec3(0.); T=vec3(1.); vec3 O=uCam; float tin=0., tout;
+  float b=dot(O,w), cc=dot(O,O)-90000.; // a ball of 300 drawn metres about the centre holds the air in view
+  if(cc>0.){ float d=b*b-cc; if(d<0. || b>0.) return; tin=-b-sqrt(d); tout=-b+sqrt(d); }
+  else { float lo=0., hi=log(2e5); for(int i=0;i<18;i++){ float m=.5*(lo+hi); if(beyondAir(O,w,exp(m))) hi=m; else lo=m; } tout=exp(lo); }
+  if(dist>0.) tout=min(tout,dist);
+  if(tout<=tin) return;
+  const int N=12; float odR=0., odM=0.; vec3 sum=vec3(0.), sumM=vec3(0.);
+  vec3 Qa=realOf(O+w*tin); float ta=tin;
+  float cs=dot(w,uSun), phR=.0597*(1.+cs*cs), phM=(1.-GM*GM)/(12.566*pow(1.+GM*GM-2.*GM*cs,1.5));
+  for(int i=0;i<N;i++){
+    float tb=tin+(tout-tin)*pow(float(i+1)/float(N),3.);
+    vec3 Qb=realOf(O+w*tb), Qm=realOf(O+w*.5*(ta+tb));
+    float len=length(Qb-Qa), h=heightOf(Qm);
+    float dR=exp(-max(h,0.)/HR)*len, dM=exp(-max(h,0.)/HM)*len;
+    vec3 q=Qm+vec3(0.,RPL,0.); vec3 up=normalize(q); float cz=dot(up,uSun);
+    float perp=length(q-dot(q,uSun)*uSun);
+    float lit=(cz<0. && perp<RPL) ? 0. : 1.;
+    float m=airMass(cz);
+    vec3 odS=BR*exp(-max(h,0.)/HR)*HR*m+vec3(1.1*BM)*uAP.y*exp(-max(h,0.)/HM)*HM*m;
+    vec3 tv=exp(-(BR*(odR+.5*dR)+vec3(1.1*BM)*uAP.y*(odM+.5*dM)));
+    vec3 tr=exp(-odS)*tv*lit;
+    sum+=tr*BR*dR*phR; sumM+=tr*BM*uAP.y*dM*phM;
+    odR+=dR; odM+=dM; Qa=Qb; ta=tb;
+  }
+  S=uAP.z*(sum+sumM); T=exp(-(BR*odR+vec3(1.1*BM)*uAP.y*odM));
+}
+vec3 airRay(vec3 v){ return normalize(uCr*v.x+uCu*v.y+uCo*v.z); }`;
   var FS_INK = `#version 300 es
 precision highp float;
 in vec2 vUv;
+${AIR}
+uniform float uAZ, uBeyond;
 uniform sampler2D uF0, uF1, uF2, uF3, uRel; uniform vec2 uRes, uTexel, uSpan; uniform float uDepth, uFade, uSoft, uNight, uAmb, uView;
 uniform vec3 uHorizon, uLight, uEdgeInk, uKeyC; uniform float uLightA;
 uniform vec4 uDrawn, uDrawnB; uniform vec3 uMat; uniform vec4 uBox; uniform int uPN; uniform vec4 uPatA[4], uPatB[4], uPatC[4]; // sheen, (unused), the thing's number; terms: source curve at width / period axis amount toward-set / toward
@@ -1918,8 +1957,20 @@ void main(){
   vec4 g=uNight>.5 ? added(gc, ga, uHorizon) : vec4(gc*ga, ga);
   float alpha=min(1., cov+under+g.a+max(shine.r,max(shine.g,shine.b)));
   o=vec4(min(c*cov+g.rgb+shine, vec3(alpha)), alpha);
+  if(uAP.w>.5 && uLens.x>0.){
+    vec3 w=airRay(viewRay(p)); float dist=-1.; bool surf=false;
+    if(uBeyond<.5){ vec4 da=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel)); if(da.w>.5){ surf=true; float z=da.z/da.w+uAZ; dist=(uAP.x-z*uAP.x/uLens.x)/max(-dot(w,uCo),1e-3); } }
+    if(uBeyond>.5 || surf){ vec3 S,T; airAlong(w,dist,S,T); vec3 ex=exp(-S); o.rgb=o.rgb*T*ex+(1.-ex)*o.a; }
+  }
   if(uView>.5) o=vec4(vec3(H0/(${SSS_THICK.toFixed(2)}*size))*alpha, alpha); // debug view: the thickness the translucency term reads, 0 thin to 1 thick
 }`;
+  var FS_SKY = `#version 300 es
+precision highp float;
+in vec2 vUv; uniform vec2 uRes; uniform vec3 uLens;
+${AIR}
+out vec4 o;
+vec3 viewRay(vec2 p){ return normalize(vec3((p.x-uLens.y)/uLens.x, -(p.y-uLens.z)/uLens.x, -1.)); }
+void main(){ vec2 p=vec2(vUv.x, 1.-vUv.y)*uRes; vec3 w=airRay(viewRay(p)); vec3 S,T; airAlong(w,-1.,S,T); o=vec4(1.-exp(-S),1.); }`;
   var FS_LIGHT = `#version 300 es
 precision highp float;
 in vec2 vP; flat in vec4 vDrop; flat in vec4 vCol; flat in float vWarm;
@@ -1933,6 +1984,8 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
   // vCol.a: 1 added (Night), 0 laid over (Day). Both are blended by the coverage already there (a light falls only on matter);
   // added light raises alpha by its brightest channel so its colour never passes its alpha (premultiplied)
   o=vCol.a<.5 ? vec4(vCol.rgb*a, a) : vec4(vCol.rgb*a, max(vCol.r, max(vCol.g, vCol.b))*a); }`;
+  var MESH_Z0 = 0;
+  var AIR_NAMES = ["uCam", "uCr", "uCu", "uCo", "uSun", "uAP"];
   var one = null;
   var sourceOf = (W, H, H0) => [0, H0 - H, W, H];
   var grown = (now, need) => Math.max(now, need);
@@ -2033,7 +2086,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       get counts() {
         return S.G?.counts ?? { pieces: 0, drops: 0 };
       },
-      draw(items, w, h, dpr0, p, night, key, ambient, thicknessView, lens, worldUp) {
+      draw(items, w, h, dpr0, p, night, key, ambient, thicknessView, lens, worldUp, air) {
         const G = S.G;
         const dpr = G ? dprFit(w, h, dpr0, G.most) : dpr0;
         W = Math.max(1, Math.round(w * dpr));
@@ -2071,7 +2124,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
           back(S);
           return;
         }
-        drawGl(G, field, items, w, h, W, H, p, night, key, ambient, thicknessView, lens, worldUp);
+        drawGl(G, field, items, w, h, W, H, p, night, key, ambient, thicknessView, lens, worldUp, air ?? null);
         S.last = me;
         g2.setTransform(1, 0, 0, 1, 0, 0);
         g2.globalCompositeOperation = "copy";
@@ -2142,6 +2195,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     const contour = prog(VS_FULL, FS_CONTOUR);
     const surface = prog(VS_FULL, FS_SURFACE);
     const light = prog(VS_FIELD, FS_LIGHT);
+    const sky = prog(VS_FULL, FS_SKY);
     const U = {};
     for (const [k, p] of [
       ["f", field],
@@ -2163,10 +2217,11 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     U["fMerge"] = gl.getUniformLocation(field, "uMerge");
     U["pMerge"] = gl.getUniformLocation(piece, "uMerge");
     U["pRelief"] = gl.getUniformLocation(piece, "uRelief");
-    for (const n of "uF0 uF1 uF2 uF3 uRel uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uView uHorizon uLight uEdgeInk uKeyC uLightA uDrawn uDrawnB uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uRaster uSurface uKey uTint uLens uUp".split(
+    for (const n of "uF0 uF1 uF2 uF3 uRel uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uView uHorizon uLight uEdgeInk uKeyC uLightA uDrawn uDrawnB uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uRaster uSurface uKey uTint uLens uUp uCam uCr uCu uCo uSun uAP uAZ uBeyond".split(
       " "
     ))
       U[n] = gl.getUniformLocation(ink, n);
+    for (const n of ["uRes", "uLens", ...AIR_NAMES]) U[`sky:${n}`] = gl.getUniformLocation(sky, n);
     const vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
     const quad = gl.createBuffer();
@@ -2229,6 +2284,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       field,
       piece,
       ink,
+      sky,
       light,
       U,
       vao,
@@ -2347,7 +2403,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       retreat: span2 * release * (0.08 + 0.42 * release * release)
     };
   }
-  function drawGl(G, [fw, fh], items, w, h, W, H, p, night, key, ambient, thicknessView, lens, worldUp) {
+  function drawGl(G, [fw, fh], items, w, h, W, H, p, night, key, ambient, thicknessView, lens, worldUp, air) {
     const { gl } = G;
     G.counts = { pieces: 0, drops: 0 };
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -2570,7 +2626,11 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       gl.uniform2f(U["uTexel"] ?? null, 1 / G.fw, 1 / G.fh);
       gl.uniform2f(U["uSpan"] ?? null, fw / G.fw, fh / G.fh);
       gl.uniform1f(U["uDepth"] ?? null, f.depth);
-      gl.uniform1f(U["uFade"] ?? null, f.fade);
+      gl.uniform1f(U["uFade"] ?? null, air ? 0 : f.fade);
+      gl.uniform1f(U["uAZ"] ?? null, MESH_Z0);
+      gl.uniform1f(U["uBeyond"] ?? null, f.depth <= -3 ? 1 : 0);
+      if (air) setAir(gl, U, "", air, lens[0]);
+      else gl.uniform4f(U["uAP"] ?? null, 0, 0, 0, 0);
       gl.uniform1f(U["uSoft"] ?? null, f.soft);
       gl.uniform1f(U["uNight"] ?? null, night ? 1 : 0);
       gl.uniform1f(U["uAmb"] ?? null, ambient);
@@ -2634,7 +2694,28 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.disable(gl.SCISSOR_TEST);
     }
+    if (air && lens[0] > 0) {
+      gl.useProgram(G.sky);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, W, H);
+      gl.disable(gl.SCISSOR_TEST);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE_MINUS_DST_ALPHA, gl.ONE);
+      gl.uniform2f(G.U["sky:uRes"] ?? null, w, h);
+      gl.uniform3f(G.U["sky:uLens"] ?? null, lens[0], lens[1], lens[2]);
+      setAir(gl, G.U, "sky:", air, lens[0]);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
     gl.bindVertexArray(null);
+  }
+  function setAir(gl, U, prefix, a, focal) {
+    const at = (n) => U[`${prefix}${n}`] ?? null;
+    gl.uniform3f(at("uCam"), a.at[0], a.at[1], a.at[2]);
+    gl.uniform3f(at("uCr"), a.right[0], a.right[1], a.right[2]);
+    gl.uniform3f(at("uCu"), a.up[0], a.up[1], a.up[2]);
+    gl.uniform3f(at("uCo"), a.out[0], a.out[1], a.out[2]);
+    gl.uniform3f(at("uSun"), a.sun[0], a.sun[1], a.sun[2]);
+    gl.uniform4f(at("uAP"), a.range, a.dust, a.strength, focal > 0 ? 1 : 0);
   }
   function drawMeshField(G, m, w, h, fw, fh) {
     const { gl, U } = G;
@@ -2744,6 +2825,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     };
     gl.useProgram(G.mesh);
     gl.uniform2f(G.U["mRes"] ?? null, w, h);
+    MESH_Z0 = z0;
     gl.uniform2f(G.U["mZ"] ?? null, z0, z1 + 1e-3);
     gl.uniform3f(G.U["mCol"] ?? null, m.rgb[0] / 255, m.rgb[1] / 255, m.rgb[2] / 255);
     gl.uniform1f(G.U["mOwn"] ?? null, m.colour ? 1 : 0);
@@ -3232,6 +3314,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
   }
 
   // src/ink/scene.ts
+  var AIR_STRENGTH = 35;
   var all = /* @__PURE__ */ new Set();
   var raf = 0;
   var last = -1;
@@ -3562,6 +3645,27 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       const l = projection(cam, f);
       return [l.right[1], l.up[1], l.out[1]];
     }
+    function airOf(f) {
+      const cam = inputs.camera ? value(handles.get(inputs.camera)?.spec.camera, f) : void 0;
+      if (!cam || cam.fov <= 0) return null;
+      for (const th of handles.values()) {
+        const a = th.spec.air;
+        if (!a) continue;
+        const l = projection(cam, f);
+        const range = Math.hypot(cam.at[0] - cam.to[0], cam.at[1] - cam.to[1], cam.at[2] - cam.to[2]) || 1;
+        return {
+          at: cam.at,
+          right: l.right,
+          up: l.up,
+          out: l.out,
+          range,
+          sun: value(a.sun, f) ?? [0, 1, 0],
+          dust: a.dust ?? 1,
+          strength: AIR_STRENGTH
+        };
+      }
+      return null;
+    }
     function render(t, dt) {
       const f = frameOf(t);
       if (!f.w || !f.h) return false;
@@ -3579,7 +3683,8 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
         inputs.ambient,
         inputs.view === "thickness",
         lensOf(f),
-        upOf(f)
+        upOf(f),
+        airOf(f)
       );
       return placeAll(f, dt) || busy;
     }

@@ -331,9 +331,51 @@ const ADD = `vec4 added(vec3 c, float a, vec3 g){
   float al=clamp(max(need.r, max(need.g, need.b)), 0., 1.);
   return vec4(min(g*al+c*a, vec3(al)), al); }`;
 
+/** The air (docs/phylomorph/design.html, Air): O'Neil's single scattering (GPU Gems 2, ch. 16), marched along the view ray in the
+ * scene as drawn; each sample is taken to its real place by the compression's inverse, and density and length are real metres. */
+const AIR = `
+uniform vec3 uCam, uCr, uCu, uCo, uSun; uniform vec4 uAP; // the camera and its axes, the sun's direction; range, dust, sun strength, on
+const float KC=10., EYEH=1.87, RPL=6371000., HTOP=100000., HR=8000., HM=1200.;
+const vec3 BR=vec3(5.8e-6,13.5e-6,33.1e-6); const float BM=21e-6, GM=.76;
+vec3 realOf(vec3 P){ float r=length(P.xz); float R=KC*(exp(min(r/KC,18.))-1.); float s=r>1e-3 ? r/R : 1.; return vec3(P.x/s, EYEH+(P.y-EYEH)/s, P.z/s); }
+float heightOf(vec3 Q){ return length(Q+vec3(0.,RPL,0.))-RPL; }
+bool beyondAir(vec3 O, vec3 w, float t){ float h=heightOf(realOf(O+w*t)); return h>HTOP || h<0.; }
+float airMass(float c){ float z=min(degrees(acos(clamp(c,-1.,1.))),95.5); return 1./(max(c,0.)+.50572*pow(96.07995-z,-1.6364)); }
+// in-scattered light S and the share T that crosses, along the ray from the camera: dist is the surface's distance, or negative for the far side
+void airAlong(vec3 w, float dist, out vec3 S, out vec3 T){
+  S=vec3(0.); T=vec3(1.); vec3 O=uCam; float tin=0., tout;
+  float b=dot(O,w), cc=dot(O,O)-90000.; // a ball of 300 drawn metres about the centre holds the air in view
+  if(cc>0.){ float d=b*b-cc; if(d<0. || b>0.) return; tin=-b-sqrt(d); tout=-b+sqrt(d); }
+  else { float lo=0., hi=log(2e5); for(int i=0;i<18;i++){ float m=.5*(lo+hi); if(beyondAir(O,w,exp(m))) hi=m; else lo=m; } tout=exp(lo); }
+  if(dist>0.) tout=min(tout,dist);
+  if(tout<=tin) return;
+  const int N=12; float odR=0., odM=0.; vec3 sum=vec3(0.), sumM=vec3(0.);
+  vec3 Qa=realOf(O+w*tin); float ta=tin;
+  float cs=dot(w,uSun), phR=.0597*(1.+cs*cs), phM=(1.-GM*GM)/(12.566*pow(1.+GM*GM-2.*GM*cs,1.5));
+  for(int i=0;i<N;i++){
+    float tb=tin+(tout-tin)*pow(float(i+1)/float(N),3.);
+    vec3 Qb=realOf(O+w*tb), Qm=realOf(O+w*.5*(ta+tb));
+    float len=length(Qb-Qa), h=heightOf(Qm);
+    float dR=exp(-max(h,0.)/HR)*len, dM=exp(-max(h,0.)/HM)*len;
+    vec3 q=Qm+vec3(0.,RPL,0.); vec3 up=normalize(q); float cz=dot(up,uSun);
+    float perp=length(q-dot(q,uSun)*uSun);
+    float lit=(cz<0. && perp<RPL) ? 0. : 1.;
+    float m=airMass(cz);
+    vec3 odS=BR*exp(-max(h,0.)/HR)*HR*m+vec3(1.1*BM)*uAP.y*exp(-max(h,0.)/HM)*HM*m;
+    vec3 tv=exp(-(BR*(odR+.5*dR)+vec3(1.1*BM)*uAP.y*(odM+.5*dM)));
+    vec3 tr=exp(-odS)*tv*lit;
+    sum+=tr*BR*dR*phR; sumM+=tr*BM*uAP.y*dM*phM;
+    odR+=dR; odM+=dM; Qa=Qb; ta=tb;
+  }
+  S=uAP.z*(sum+sumM); T=exp(-(BR*odR+vec3(1.1*BM)*uAP.y*odM));
+}
+vec3 airRay(vec3 v){ return normalize(uCr*v.x+uCu*v.y+uCo*v.z); }`;
+
 const FS_INK = `#version 300 es
 precision highp float;
 in vec2 vUv;
+${AIR}
+uniform float uAZ, uBeyond;
 uniform sampler2D uF0, uF1, uF2, uF3, uRel; uniform vec2 uRes, uTexel, uSpan; uniform float uDepth, uFade, uSoft, uNight, uAmb, uView;
 uniform vec3 uHorizon, uLight, uEdgeInk, uKeyC; uniform float uLightA;
 uniform vec4 uDrawn, uDrawnB; uniform vec3 uMat; uniform vec4 uBox; uniform int uPN; uniform vec4 uPatA[4], uPatB[4], uPatC[4]; // sheen, (unused), the thing's number; terms: source curve at width / period axis amount toward-set / toward
@@ -629,8 +671,20 @@ void main(){
   vec4 g=uNight>.5 ? added(gc, ga, uHorizon) : vec4(gc*ga, ga);
   float alpha=min(1., cov+under+g.a+max(shine.r,max(shine.g,shine.b)));
   o=vec4(min(c*cov+g.rgb+shine, vec3(alpha)), alpha);
+  if(uAP.w>.5 && uLens.x>0.){
+    vec3 w=airRay(viewRay(p)); float dist=-1.; bool surf=false;
+    if(uBeyond<.5){ vec4 da=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel)); if(da.w>.5){ surf=true; float z=da.z/da.w+uAZ; dist=(uAP.x-z*uAP.x/uLens.x)/max(-dot(w,uCo),1e-3); } }
+    if(uBeyond>.5 || surf){ vec3 S,T; airAlong(w,dist,S,T); vec3 ex=exp(-S); o.rgb=o.rgb*T*ex+(1.-ex)*o.a; }
+  }
   if(uView>.5) o=vec4(vec3(H0/(${SSS_THICK.toFixed(2)}*size))*alpha, alpha); // debug view: the thickness the translucency term reads, 0 thin to 1 thick
 }`;
+const FS_SKY = `#version 300 es
+precision highp float;
+in vec2 vUv; uniform vec2 uRes; uniform vec3 uLens;
+${AIR}
+out vec4 o;
+vec3 viewRay(vec2 p){ return normalize(vec3((p.x-uLens.y)/uLens.x, -(p.y-uLens.z)/uLens.x, -1.)); }
+void main(){ vec2 p=vec2(vUv.x, 1.-vUv.y)*uRes; vec3 w=airRay(viewRay(p)); vec3 S,T; airAlong(w,-1.,S,T); o=vec4(1.-exp(-S),1.); }`;
 const FS_LIGHT = `#version 300 es
 precision highp float;
 in vec2 vP; flat in vec4 vDrop; flat in vec4 vCol; flat in float vWarm;
@@ -645,7 +699,22 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
   // added light raises alpha by its brightest channel so its colour never passes its alpha (premultiplied)
   o=vCol.a<.5 ? vec4(vCol.rgb*a, a) : vec4(vCol.rgb*a, max(vCol.r, max(vCol.g, vCol.b))*a); }`;
 
+/** The air as one camera sees it (all in the scene as drawn): the camera, its axes, the lens range, the sun's direction, dust and strength */
+export interface AirView {
+  at: readonly [number, number, number];
+  right: readonly [number, number, number];
+  up: readonly [number, number, number];
+  out: readonly [number, number, number];
+  range: number;
+  sun: readonly [number, number, number];
+  dust: number;
+  strength: number;
+}
+let MESH_Z0 = 0;
+const AIR_NAMES = ['uCam', 'uCr', 'uCu', 'uCo', 'uSun', 'uAP'] as const;
+
 interface Gl {
+  sky: WebGLProgram;
   /** the lens the scene is drawn through, for the mesh pass's back faces */
   lens: readonly [number, number, number];
   gl: WebGL2RenderingContext;
@@ -706,6 +775,7 @@ export interface Renderer {
     thicknessView: boolean,
     lens: readonly [number, number, number],
     worldUp: readonly [number, number, number],
+    air?: AirView | null,
   ): void;
   /** for the bench: wait until the GPU has finished this canvas's last frame, its copy included (the first call makes the
    * bench's own small context, to read the canvas through) */
@@ -843,7 +913,7 @@ export function renderer(cv: HTMLCanvasElement, onBack: () => void): Renderer {
     get counts() {
       return S.G?.counts ?? { pieces: 0, drops: 0 };
     },
-    draw(items, w, h, dpr0, p, night, key, ambient, thicknessView, lens, worldUp) {
+    draw(items, w, h, dpr0, p, night, key, ambient, thicknessView, lens, worldUp, air) {
       const G = S.G;
       const dpr = G ? dprFit(w, h, dpr0, G.most) : dpr0;
       W = Math.max(1, Math.round(w * dpr));
@@ -882,7 +952,7 @@ export function renderer(cv: HTMLCanvasElement, onBack: () => void): Renderer {
         back(S);
         return;
       }
-      drawGl(G, field, items, w, h, W, H, p, night, key, ambient, thicknessView, lens, worldUp);
+      drawGl(G, field, items, w, h, W, H, p, night, key, ambient, thicknessView, lens, worldUp, air ?? null);
       S.last = me;
       g2.setTransform(1, 0, 0, 1, 0, 0);
       g2.globalCompositeOperation = 'copy';
@@ -956,6 +1026,7 @@ function setUp(gl: WebGL2RenderingContext): Gl {
   const contour = prog(VS_FULL, FS_CONTOUR);
   const surface = prog(VS_FULL, FS_SURFACE);
   const light = prog(VS_FIELD, FS_LIGHT);
+  const sky = prog(VS_FULL, FS_SKY);
   const U: Record<string, WebGLUniformLocation | null> = {};
   for (const [k, p] of [
     ['f', field],
@@ -977,10 +1048,11 @@ function setUp(gl: WebGL2RenderingContext): Gl {
   U['fMerge'] = gl.getUniformLocation(field, 'uMerge');
   U['pMerge'] = gl.getUniformLocation(piece, 'uMerge');
   U['pRelief'] = gl.getUniformLocation(piece, 'uRelief');
-  for (const n of 'uF0 uF1 uF2 uF3 uRel uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uView uHorizon uLight uEdgeInk uKeyC uLightA uDrawn uDrawnB uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uRaster uSurface uKey uTint uLens uUp'.split(
+  for (const n of 'uF0 uF1 uF2 uF3 uRel uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uView uHorizon uLight uEdgeInk uKeyC uLightA uDrawn uDrawnB uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uRaster uSurface uKey uTint uLens uUp uCam uCr uCu uCo uSun uAP uAZ uBeyond'.split(
     ' ',
   ))
     U[n] = gl.getUniformLocation(ink, n);
+  for (const n of ['uRes', 'uLens', ...AIR_NAMES]) U[`sky:${n}`] = gl.getUniformLocation(sky, n);
   const vao = gl.createVertexArray();
   gl.bindVertexArray(vao);
   const quad = gl.createBuffer();
@@ -1043,6 +1115,7 @@ function setUp(gl: WebGL2RenderingContext): Gl {
     field,
     piece,
     ink,
+    sky,
     light,
     U,
     vao,
@@ -1185,6 +1258,7 @@ function drawGl(
   thicknessView: boolean,
   lens: readonly [number, number, number],
   worldUp: readonly [number, number, number],
+  air: AirView | null,
 ): void {
   const { gl } = G;
   G.counts = { pieces: 0, drops: 0 };
@@ -1424,7 +1498,11 @@ function drawGl(
     gl.uniform2f(U['uTexel'] ?? null, 1 / G.fw, 1 / G.fh);
     gl.uniform2f(U['uSpan'] ?? null, fw / G.fw, fh / G.fh);
     gl.uniform1f(U['uDepth'] ?? null, f.depth);
-    gl.uniform1f(U['uFade'] ?? null, f.fade);
+    gl.uniform1f(U['uFade'] ?? null, air ? 0 : f.fade);
+    gl.uniform1f(U['uAZ'] ?? null, MESH_Z0);
+    gl.uniform1f(U['uBeyond'] ?? null, f.depth <= -3 ? 1 : 0);
+    if (air) setAir(gl, U, '', air, lens[0]);
+    else gl.uniform4f(U['uAP'] ?? null, 0, 0, 0, 0);
     gl.uniform1f(U['uSoft'] ?? null, f.soft);
     gl.uniform1f(U['uNight'] ?? null, night ? 1 : 0);
     gl.uniform1f(U['uAmb'] ?? null, ambient);
@@ -1491,7 +1569,36 @@ function drawGl(
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.disable(gl.SCISSOR_TEST);
   }
+  if (air && lens[0] > 0) {
+    // the air's own light, under everything drawn: it fills what is still clear
+    gl.useProgram(G.sky);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, W, H);
+    gl.disable(gl.SCISSOR_TEST);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE_MINUS_DST_ALPHA, gl.ONE);
+    gl.uniform2f(G.U['sky:uRes'] ?? null, w, h);
+    gl.uniform3f(G.U['sky:uLens'] ?? null, lens[0], lens[1], lens[2]);
+    setAir(gl, G.U, 'sky:', air, lens[0]);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
   gl.bindVertexArray(null);
+}
+
+function setAir(
+  gl: WebGL2RenderingContext,
+  U: Record<string, WebGLUniformLocation | null>,
+  prefix: string,
+  a: AirView,
+  focal: number,
+): void {
+  const at = (n: string) => U[`${prefix}${n}`] ?? null;
+  gl.uniform3f(at('uCam'), a.at[0], a.at[1], a.at[2]);
+  gl.uniform3f(at('uCr'), a.right[0], a.right[1], a.right[2]);
+  gl.uniform3f(at('uCu'), a.up[0], a.up[1], a.up[2]);
+  gl.uniform3f(at('uCo'), a.out[0], a.out[1], a.out[2]);
+  gl.uniform3f(at('uSun'), a.sun[0], a.sun[1], a.sun[2]);
+  gl.uniform4f(at('uAP'), a.range, a.dust, a.strength, focal > 0 ? 1 : 0);
 }
 
 /** Write the mesh's distance from the contour back as ink, before drops add their own shares. */
@@ -1615,6 +1722,7 @@ function drawMesh(G: Gl, m: FieldMesh, w: number, h: number): void {
   };
   gl.useProgram(G.mesh);
   gl.uniform2f(G.U['mRes'] ?? null, w, h);
+  MESH_Z0 = z0;
   gl.uniform2f(G.U['mZ'] ?? null, z0, z1 + 1e-3);
   gl.uniform3f(G.U['mCol'] ?? null, m.rgb[0] / 255, m.rgb[1] / 255, m.rgb[2] / 255);
   gl.uniform1f(G.U['mOwn'] ?? null, m.colour ? 1 : 0);
