@@ -198,3 +198,125 @@ float ridgeVis(vec3 P, vec3 sun){
     v=min(v, smoothstep(-1.,1.,(q.y-H)/(s*.0046+6.))); }
   return v; }
 `;
+
+type V3 = readonly [number, number, number];
+const dot3 = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+function lookupMs(ms: Float32Array, h: number, cz: number): [number, number, number] {
+  const u = ((Math.max(-1, Math.min(1, cz)) + 1) / 2) * (MS_N - 1);
+  const v = Math.min(1, Math.max(0, h / TOP)) * (MS_N - 1);
+  const x0 = Math.floor(u);
+  const y0 = Math.floor(v);
+  const x1 = Math.min(MS_N - 1, x0 + 1);
+  const y1 = Math.min(MS_N - 1, y0 + 1);
+  const fx = u - x0;
+  const fy = v - y0;
+  const at = (x: number, y: number, k: number) => ms[(y * MS_N + x) * 4 + k] ?? 0;
+  const out: [number, number, number] = [0, 0, 0];
+  for (let k = 0; k < 3; k++)
+    out[k] =
+      (at(x0, y0, k) * (1 - fx) + at(x1, y0, k) * fx) * (1 - fy) + (at(x0, y1, k) * (1 - fx) + at(x1, y1, k) * fx) * fy;
+  return out;
+}
+
+/** the sky's radiance (rgb, for a sun of irradiance 1) from the eye along an upward direction w: the CPU twin of the shader's march
+ * (no ridges), for the ambient light's colour and share */
+export function skyRadiance(w: V3, sun: V3, dust = 1): [number, number, number] {
+  const tabs = airTables();
+  const Ro = PLANET + EYE_HEIGHT;
+  const b = Ro * w[1];
+  const wxz = w[0] * w[0] + w[2] * w[2];
+  const tout = -b + Math.sqrt(Math.max(R_TOP * R_TOP - Ro * Ro * wxz, 0));
+  const cs = dot3(w, sun);
+  const phR = 0.0597 * (1 + cs * cs);
+  const phM =
+    (((0.1193 * (1 - MIE_G * MIE_G)) / (2 + MIE_G * MIE_G)) * (1 + cs * cs)) /
+    (1 + MIE_G * MIE_G - 2 * MIE_G * cs) ** 1.5;
+  const N = 16;
+  const od = [0, 0, 0];
+  const out: [number, number, number] = [0, 0, 0];
+  let ta = 0;
+  for (let i = 0; i < N; i++) {
+    const tb = tout * ((i + 1) / N) ** 3;
+    const tm = 0.5 * (ta + tb);
+    const len = tb - ta;
+    const q: V3 = [w[0] * tm, Ro + w[1] * tm, w[2] * tm];
+    const ql = Math.hypot(q[0], q[1], q[2]);
+    const h = Math.max(ql - PLANET, 0);
+    const cz = dot3([q[0] / ql, q[1] / ql, q[2] / ql], sun);
+    const ts = sunTransmittance(h, Math.min(cz, 1));
+    const ms = lookupMs(tabs.ms, h, cz);
+    const dR = Math.exp(-h / RAYLEIGH_H) * len;
+    const dM = Math.exp(-h / MIE_H) * len * dust;
+    const o = ozoneAt(h) * len;
+    for (let k = 0; k < 3; k++) {
+      const rs = (RAYLEIGH[k] as number) * dR;
+      const ext = rs + MIE_EXTINCT * dM + (OZONE[k] as number) * o;
+      const tv = Math.exp(-((od[k] as number) + 0.5 * ext));
+      out[k] =
+        (out[k] as number) +
+        tv * ((ts[k] as number) * (rs * phR + MIE_SCATTER * dM * phM) + (ms[k] as number) * (rs + MIE_SCATTER * dM));
+      od[k] = (od[k] as number) + ext;
+    }
+    ta = tb;
+  }
+  return out;
+}
+
+export interface SkyLight {
+  /** the key: the sun, or once it reaches no land the moon; its direction (world: x east, y up, z north), colour normalised to its brightest channel, and amount E (relative to the sun overhead above the air = 1) on a level surface */
+  key: { direction: [number, number, number]; colour: [number, number, number]; amount: number };
+  /** the ambient: the sky's irradiance and the ground's bounce; colour normalised to its brightest channel, share E_amb / (E_key + E_amb) */
+  ambient: { colour: [number, number, number]; share: number; amount: number };
+}
+/** the moon's light against the sun's: about 1/400,000 (full moon) */
+const MOON = 1 / 400000;
+/** the elevation (radians) below which the sun reaches no land */
+const SUN_DOWN = -(1.5 * Math.PI) / 180;
+
+/** The one light from the air at the eye, for a sun direction (a unit vector, y up): its key and its ambient. */
+export function lightFromAir(sunDir: V3): SkyLight {
+  const el = Math.asin(Math.max(-1, Math.min(1, sunDir[1])));
+  const sunKey = el > SUN_DOWN;
+  const moon: V3 = [-sunDir[0], -sunDir[1], -sunDir[2]];
+  const keyDir = sunKey ? sunDir : moon;
+  const scale = sunKey ? 1 : MOON;
+  const t = sunTransmittance(EYE_HEIGHT, Math.max(keyDir[1], 0)); // the colour at the horizon holds for a key just below it
+  const tmax = Math.max(t[0], t[1], t[2], 1e-12);
+  const keyAmount = scale * tmax * Math.max(keyDir[1], 0);
+  const keyRgb: [number, number, number] = [t[0] / tmax, t[1] / tmax, t[2] / tmax];
+  // sky irradiance on a level surface: the radiance over the upper hemisphere (5 bands of elevation, 8 of azimuth), for the sun's sky
+  // and the moon's
+  const bands = [0.087, 0.26, 0.5, 0.77, 0.985];
+  const edges = [0, 0.1736, 0.4226, 0.6428, 0.866, 1];
+  const sky = [0, 0, 0];
+  for (const [src, k] of [
+    [sunDir, 1],
+    [moon, MOON],
+  ] as const) {
+    for (let i = 0; i < bands.length; i++) {
+      const s = bands[i] as number;
+      const c = Math.sqrt(1 - s * s);
+      const dOmega = (((edges[i + 1] as number) - (edges[i] as number)) * 2 * Math.PI) / 8;
+      for (let j = 0; j < 8; j++) {
+        const a = ((j + 0.5) / 8) * 2 * Math.PI;
+        const L = skyRadiance([c * Math.cos(a), s, c * Math.sin(a)], src);
+        for (let m = 0; m < 3; m++) sky[m] = (sky[m] as number) + (L[m] as number) * k * s * dOmega;
+      }
+    }
+  }
+  // the ground's bounce: one albedo of the light that falls on the ground, seen by half of what a surface faces
+  const down = [0, 0, 0];
+  for (let m = 0; m < 3; m++) down[m] = (sky[m] as number) + keyAmount * (keyRgb[m] as number);
+  const amb: [number, number, number] = [0, 0, 0];
+  for (let m = 0; m < 3; m++) amb[m] = (sky[m] as number) + 0.5 * GROUND_ALBEDO * (down[m] as number);
+  const amax = Math.max(amb[0], amb[1], amb[2], 1e-12);
+  return {
+    key: { direction: [...keyDir], colour: keyRgb, amount: keyAmount },
+    ambient: {
+      colour: [amb[0] / amax, amb[1] / amax, amb[2] / amax],
+      share: amax / (amax + keyAmount),
+      amount: amax,
+    },
+  };
+}

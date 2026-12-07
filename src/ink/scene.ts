@@ -18,6 +18,7 @@ import {
 } from './gl.ts';
 import { onInk, pick, type Target } from './hit.ts';
 import type { KeyLight, Light } from './light.ts';
+import type { Rgb } from './material.ts';
 import {
   coloursOf,
   type Drawn,
@@ -93,6 +94,8 @@ export interface Inputs {
   camera?: Thing | null;
   /** the light that falls on everything evenly, from no direction, 0 to 1 (default 1: a thing shows its own colour) */
   ambient?: number;
+  /** the colour of that light (its brightest channel 1): shadows take it, not the key's; none: the key's colour tints it too */
+  ambientColour?: Rgb | null;
   /** a debug view: 'thickness' draws each thing's thickness as it reaches the translucency term, as grey */
   view?: 'thickness' | null;
   still?: boolean;
@@ -197,6 +200,7 @@ export function scene(
     night: false,
     camera: null,
     ambient: 1,
+    ambientColour: null,
     view: null,
     still: false,
     text: 1,
@@ -575,6 +579,7 @@ export function scene(
       lensOf(f),
       upOf(f),
       airOf(f),
+      inputs.ambientColour,
     );
     return placeAll(f, dt) || busy;
   }

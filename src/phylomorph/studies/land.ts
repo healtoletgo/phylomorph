@@ -1,3 +1,4 @@
+import { lightFromAir, type SkyLight } from '../../ink/air.ts';
 import {
   type Camera,
   COMPRESSION_RADIUS,
@@ -15,7 +16,6 @@ import {
 import { growTree } from '../growth.ts';
 import { sunWay } from '../home-kit.ts';
 import { heightAt, landHeights, ground as makeGround, person as makePerson } from '../land.ts';
-import { ambientAt } from '../sky.ts';
 import { demo, size } from './study.ts';
 
 const el = (id: string): HTMLInputElement => document.getElementById(id) as HTMLInputElement;
@@ -110,6 +110,12 @@ function atEye(turn: number, f: Frame): Camera {
   };
 }
 
+let airLit: { at: number; light: SkyLight } | undefined;
+/** the one light from the air for a sun direction (kept while the sun stays put) */
+const skyLightAt = (w: V): SkyLight => {
+  if (!airLit || Math.abs(airLit.at - w[1]) > 1e-4) airLit = { at: w[1], light: lightFromAir(w) };
+  return airLit.light;
+};
 const sunAt = (_f: Frame): V => sunWay(state.phase);
 const heightOfSun = (f: Frame): number => sunAt(f)[1] / 0.55;
 /** the tree, grown once by the plant code (growth.ts), standing 3.5 m from the person; 5.5 m tall */
@@ -152,8 +158,9 @@ function viewer(id: string, fromEye: boolean): void {
     const w = sunAt(f);
     const h = heightOfSun(f);
     const l = projection(camera(f), f);
+    const air = skyLightAt(w);
     const day = h > 0.02;
-    const dir = day ? w : (w.map((c) => -c) as V);
+    const dir = air.key.direction;
     const toCamera: V = [dot(dir, l.right), dot(dir, l.up), dot(dir, l.out)];
     const key = `${h.toFixed(3)}`;
     if (litKey !== key || !lastDir || lastDir.some((c, i) => Math.abs(c - (toCamera[i] ?? 0)) > 1e-3)) {
@@ -161,10 +168,10 @@ function viewer(id: string, fromEye: boolean): void {
       lastDir = toCamera;
       s.set({
         night: h < 0.04,
-        ambient: 0.5 * (0.45 + 0.55 * ambientAt(h)),
-        key: day
-          ? { direction: toCamera, strength: 0.8 + 0.6 * Math.min(1, h * 2) }
-          : { direction: toCamera, strength: 0.35, colour: [0.62, 0.72, 1] },
+        // one light from the air: the key's colour and the ambient's colour and share are the air's; the amount is still today's
+        ambient: air.ambient.share,
+        ambientColour: air.ambient.colour,
+        key: { direction: toCamera, strength: day ? 0.8 + 0.6 * Math.min(1, h * 2) : 0.35, colour: air.key.colour },
       });
     }
   };

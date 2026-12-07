@@ -993,6 +993,8 @@ float ridgeVis(vec3 P, vec3 sun){
     v=min(v, smoothstep(-1.,1.,(q.y-H)/(s*.0046+6.))); }
   return v; }
 `;
+  var MOON = 1 / 4e5;
+  var SUN_DOWN = -(1.5 * Math.PI) / 180;
 
   // src/engine/math.ts
   var LN1000 = Math.log(1e3);
@@ -1834,7 +1836,7 @@ in vec2 vUv;
 ${AIR}
 uniform float uAZ, uBeyond;
 uniform sampler2D uF0, uF1, uF2, uF3, uRel; uniform vec2 uRes, uTexel, uSpan; uniform float uDepth, uFade, uSoft, uNight, uAmb, uView;
-uniform vec3 uHorizon, uLight, uEdgeInk, uKeyC; uniform float uLightA;
+uniform vec3 uHorizon, uLight, uEdgeInk, uKeyC; uniform float uLightA; uniform vec4 uAC; // uAC: the ambient's colour (brightest channel 1) and whether it is set
 uniform vec4 uDrawn, uDrawnB; uniform vec3 uMat; uniform vec4 uBox; uniform int uPN; uniform vec4 uPatA[4], uPatB[4], uPatC[4]; // sheen, (unused), the thing's number; terms: source curve at width / period axis amount toward-set / toward
 uniform vec2 uLine; // opacity, translucency, glow, coloured (a contrast colour is never lit); outline, coloured
 uniform int uN; uniform vec4 uL[${LIGHTS}]; uniform vec2 uLs[${LIGHTS}];
@@ -2070,6 +2072,7 @@ void main(){
   keep=uAmb*rch*(aoOn ? (1.-.5*ao)*(1.-.14*(1.-clamp(n.z,0.,1.))) : 1.)+lit; // the thing's look: its colour x (ambient + the light that reaches it)
   keep=mix(1.,keep,dr.w); // a contrast colour (uncoloured ink) is never lit: one tone
   vec3 c=col*${EXPOSURE.toFixed(2)}*keep+uLight*uMat.x*min(spec,1.)*dr.w;
+  float wk=0.; // the share of the light at this pixel that is the key's
   if(key>0.){
     float lam=dot(vec3(n.x,-n.y,n.z),uKey.xyz);
     // the same law as a point light's: light wraps past the terminator, and travels through the body
@@ -2077,10 +2080,11 @@ void main(){
     if(amount>0.){ float kz=uKey.z/max(length(uKey.xyz),1e-3); vec3 th=key*mix(1.-uAmb,${SSS_BEHIND.toFixed(2)},clamp(-kz,0.,1.))*(1.-.6*clamp(.42*ksh+.12*sh,0.,.8))*(1.+${SSS_GAIN.toFixed(2)}*(1.-max(kz,0.)))*fwd(uKey.xyz/max(length(uKey.xyz),1e-3),viewRay(p))*through(sig,pathIn(uv,vec3(uKey.x,uKey.y,uKey.z)/max(length(uKey.xyz),1e-3),H0,jit,size)); scat+=th; scatBack+=th*clamp(-${SSS_BACK.toFixed(2)}*kz,0.,1.); }
     // the key adds its light on what faces it; what it cannot reach keeps the ambient; shadows are light that does not arrive
     float cmE=(uAmb*rch+(1.-uAmb)*(1.-into)*smoothstep(-.1,.9,(.5*lam+.5))*(1.-clamp(.42*ksh+.12*sh,0.,.8)))*(1.-.3*ao);
+    wk=1.-clamp(uAmb*rch*(1.-.3*ao)/max(cmE,1e-3),0.,1.);
     vec3 cm=col*${EXPOSURE.toFixed(2)}*cmE;
     if(uLine.y<.5) cm=mix(cm, uHorizon, .25);
     c=mix(c, cm*mix(1.,keep/max(uAmb,.05),.35), key);
-    { float kI=max(uKeyC.r,max(uKeyC.g,uKeyC.b)); // the light's colour tints what it falls on, the ambient with it; its dimness lowers the matter it reaches
+    if(uAC.w<.5){ float kI=max(uKeyC.r,max(uKeyC.g,uKeyC.b)); // the light's colour tints what it falls on, the ambient with it; its dimness lowers the matter it reaches
       c*=mix(vec3(1.),uKeyC/max(kI,1e-3),key)*mix(1.,kI,key*smoothstep(-.1,.9,.5*lam+.5)); }
     // sheen: the light's mirror image, where the normal halves the way to the light and the viewer; the light's own colour
     { vec3 nk=vec3(n.x,-n.y,n.z), hk=normalize(normalize(uKey.xyz)-viewRay(p)); float lk=key*(1.-clamp(.5*ksh,0.,1.));
@@ -2091,6 +2095,8 @@ void main(){
       c+=uLight*sp*uMat.x*key*(1.-clamp(.5*ksh,0.,1.));
     }
   }
+  // an ambient with its own colour: the key tints only its own share of the light, shadow keeps the sky's colour
+  if(uAC.w>.5) c*=mix(uAC.rgb, uKeyC/max(max(uKeyC.r,max(uKeyC.g,uKeyC.b)),1e-3), wk*key);
   // the light that travelled through the body adds to the matter's own lighting, in its light's colour and its tint's; it
   // may pass the matte peak, but never to white: past 0.9 the brightest colour is eased in, hue kept
   vec3 sc=scat*amount*${EXPOSURE.toFixed(2)}*mix(vec3(1.),uLight,.5)*mix(vec3(1.),Tk,.5);
@@ -2263,7 +2269,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       get counts() {
         return S.G?.counts ?? { pieces: 0, drops: 0 };
       },
-      draw(items, w, h, dpr0, p, night, key, ambient, thicknessView, lens, worldUp, air) {
+      draw(items, w, h, dpr0, p, night, key, ambient, thicknessView, lens, worldUp, air, ambientColour) {
         const G = S.G;
         const dpr = G ? dprFit(w, h, dpr0, G.most) : dpr0;
         W = Math.max(1, Math.round(w * dpr));
@@ -2301,7 +2307,24 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
           back(S);
           return;
         }
-        drawGl(G, field, items, w, h, W, H, p, night, key, ambient, thicknessView, lens, worldUp, air ?? null);
+        drawGl(
+          G,
+          field,
+          items,
+          w,
+          h,
+          W,
+          H,
+          p,
+          night,
+          key,
+          ambient,
+          thicknessView,
+          lens,
+          worldUp,
+          air ?? null,
+          ambientColour ?? null
+        );
         S.last = me;
         g2.setTransform(1, 0, 0, 1, 0, 0);
         g2.globalCompositeOperation = "copy";
@@ -2395,7 +2418,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     U["fMerge"] = gl.getUniformLocation(field, "uMerge");
     U["pMerge"] = gl.getUniformLocation(piece, "uMerge");
     U["pRelief"] = gl.getUniformLocation(piece, "uRelief");
-    for (const n of "uF0 uF1 uF2 uF3 uRel uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uView uHorizon uLight uEdgeInk uKeyC uLightA uDrawn uDrawnB uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uRaster uSurface uKey uTint uLens uUp uCam uCr uCu uCo uSun uAP uTr uMs uLand uLP uAZ uBeyond".split(
+    for (const n of "uF0 uF1 uF2 uF3 uRel uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uView uHorizon uLight uEdgeInk uKeyC uLightA uAC uDrawn uDrawnB uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uRaster uSurface uKey uTint uLens uUp uCam uCr uCu uCo uSun uAP uTr uMs uLand uLP uAZ uBeyond".split(
       " "
     ))
       U[n] = gl.getUniformLocation(ink, n);
@@ -2588,7 +2611,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       retreat: span2 * release * (0.08 + 0.42 * release * release)
     };
   }
-  function drawGl(G, [fw, fh], items, w, h, W, H, p, night, key, ambient, thicknessView, lens, worldUp, air) {
+  function drawGl(G, [fw, fh], items, w, h, W, H, p, night, key, ambient, thicknessView, lens, worldUp, air, ambientColour) {
     const { gl } = G;
     G.counts = { pieces: 0, drops: 0 };
     G.air = air;
@@ -2828,6 +2851,13 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       gl.uniform3f(U["uEdgeInk"] ?? null, f.ink[0] / 255, f.ink[1] / 255, f.ink[2] / 255);
       gl.uniform3f(U["uLight"] ?? null, light[0], light[1], light[2]);
       gl.uniform3f(U["uKeyC"] ?? null, kc[0], kc[1], kc[2]);
+      gl.uniform4f(
+        U["uAC"] ?? null,
+        ambientColour?.[0] ?? 1,
+        ambientColour?.[1] ?? 1,
+        ambientColour?.[2] ?? 1,
+        ambientColour ? 1 : 0
+      );
       gl.uniform1f(U["uLightA"] ?? null, p.lightA);
       gl.uniform4f(U["uDrawn"] ?? null, f.drawn.opacity, f.drawn.translucency, f.drawn.glow, f.coloured ? 1 : 0);
       const bd = f.back ?? f.drawn;
@@ -3592,6 +3622,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       night: false,
       camera: null,
       ambient: 1,
+      ambientColour: null,
       view: null,
       still: false,
       text: 1
@@ -3937,7 +3968,8 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
         inputs.view === "thickness",
         lensOf(f),
         upOf(f),
-        airOf(f)
+        airOf(f),
+        inputs.ambientColour
       );
       return placeAll(f, dt) || busy;
     }
