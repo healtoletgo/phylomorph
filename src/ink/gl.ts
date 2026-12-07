@@ -13,7 +13,7 @@
 // path fills it with triangles (a close run of drops as its strip, field.ts), so light, edge, shadow and focus never
 // need to know which.
 
-import { AIR_GLSL, airTables, MS_H, MS_W, ridgeShadow, TR_H, TR_W } from './air.ts';
+import { AIR_GLSL, airTables, MS_H, MS_W, RIDGE_SHADOW_FS, TR_H, TR_W } from './air.ts';
 import {
   DRAW_K,
   drawnMoon,
@@ -1028,9 +1028,13 @@ interface Gl {
   tone: WebGLProgram;
   /** builds the air in eye directions */
   airvol: WebGLProgram;
+  shadow: WebGLProgram;
+  shadowFbo: WebGLFramebuffer;
   /** the land the air in eye directions was built for */
   airLand?: LandHeights | undefined;
   shade: (WebGLTexture | null)[];
+  shadeKey: string[];
+  shadeLand: unknown[];
   rad: { tex: WebGLTexture; fbo: WebGLFramebuffer; w: number; h: number } | null;
   tex: [WebGLTexture, WebGLTexture, WebGLTexture, WebGLTexture];
   /** the mesh path: its program, vertex array, points and triangles (and which list they hold), the depth buffer */
@@ -1377,6 +1381,7 @@ function setUp(gl: WebGL2RenderingContext): Gl {
   const sky = prog(VS_FULL, FS_SKY);
   const tone = prog(VS_FULL, FS_TONE);
   const airvol = prog(VS_FULL, FS_AIRVOL);
+  const shadow = prog(VS_FULL, RIDGE_SHADOW_FS);
   const U: Record<string, WebGLUniformLocation | null> = {};
   for (const [k, p] of [
     ['f', field],
@@ -1486,7 +1491,11 @@ function setUp(gl: WebGL2RenderingContext): Gl {
     sky,
     tone,
     airvol,
+    shadow,
+    shadowFbo: gl.createFramebuffer() as WebGLFramebuffer,
     shade: [],
+    shadeKey: [],
+    shadeLand: [],
     rad: null,
     light,
     U,
@@ -2342,15 +2351,37 @@ function buildAir(G: Gl, a: AirView, rad: boolean): void {
     gl.activeTexture(gl.TEXTURE0 + unit);
     gl.bindTexture(gl.TEXTURE_2D, G.shade[unit - 11] ?? null);
     if (!a.land) return;
+    const k = `${dir.join(',')}|${a.land.size}`;
+    if (G.shadeKey[unit - 11] === k && G.shadeLand[unit - 11] === a.land) return; // the light has not moved: the baked map stands
+    G.shadeKey[unit - 11] = k;
+    G.shadeLand[unit - 11] = a.land;
     const n = Math.min(a.land.size, SHADE_N);
     const t = G.shade[unit - 11] ?? (gl.createTexture() as WebGLTexture);
     G.shade[unit - 11] = t;
     gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, n, n, 0, gl.RG, gl.FLOAT, ridgeShadow(a.land, dir, n));
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, n, n, 0, gl.RG, gl.HALF_FLOAT, null);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    // the bake: one pass over the cells, the same march the shader did
+    gl.bindFramebuffer(gl.FRAMEBUFFER, G.shadowFbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
+    gl.viewport(0, 0, n, n);
+    gl.disable(gl.BLEND);
+    gl.disable(gl.SCISSOR_TEST);
+    gl.useProgram(G.shadow);
+    gl.activeTexture(gl.TEXTURE7);
+    gl.bindTexture(gl.TEXTURE_2D, tb.land);
+    gl.uniform1i(gl.getUniformLocation(G.shadow, 'uLand'), 7);
+    gl.uniform3f(gl.getUniformLocation(G.shadow, 'uDir'), dir[0], dir[1], dir[2]);
+    gl.uniform1f(gl.getUniformLocation(G.shadow, 'uExt'), a.land.extent);
+    gl.uniform1f(gl.getUniformLocation(G.shadow, 'uN'), n);
+    gl.bindVertexArray(G.vao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.useProgram(p);
   };
   shade(a.sun, 11);
   shade(rad ? (a.moon?.dir ?? [-a.sun[0], -a.sun[1], -a.sun[2]]) : a.sun, 12);

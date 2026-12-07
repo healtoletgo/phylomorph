@@ -443,56 +443,25 @@ export function exposureFromAir(
 }
 
 /**
- * The ridges' air-shadow, baked for one light direction: the same march the shader used to do at every air step (12 taps from 60 m to
- * 24 km toward the light over the land's heights, the planet's curve taken off, a soft edge widening with distance), done once per
- * ground cell. A point at height y over the cell keeps smoothstep(-1,1,(y - Y)/W) of the light, where the tap that blocks most gives
- * Y (the height the light must clear) and W (its soft edge). Two floats a cell, row-major like the heights.
+ * The ridges' air-shadow, baked on the GPU for one light direction (one pass when the light moves): the march the shader used to do at
+ * every air step (12 taps from 60 m to 24 km toward the light over the land's heights, the planet's curve taken off, a soft edge
+ * widening with distance), done once per ground cell. A point at height y over the cell keeps smoothstep(-1,1,(y - Y)/W) of the
+ * light, where the tap that blocks most gives Y (the height the light must clear) and W (its soft edge). Output (Y, W) per cell.
+ * uLand holds the heights in km; uDir is the light; uLP.x is the land's extent in m; uN the map's side.
  */
-export function ridgeShadow(
-  land: { size: number; extent: number; data: Float32Array },
-  dir: V3,
-  n: number,
-): Float32Array {
-  const { size, extent, data } = land;
-  const out = new Float32Array(n * n * 2);
-  const at = (i: number, j: number) =>
-    data[Math.min(size - 1, Math.max(0, j)) * size + Math.min(size - 1, Math.max(0, i))] ?? 0;
-  const height = (u: number, v: number): number => {
-    const x = u * size - 0.5;
-    const y = v * size - 0.5;
-    const i = Math.floor(x);
-    const j = Math.floor(y);
-    const fx = x - i;
-    const fy = y - j;
-    return (
-      (at(i, j) * (1 - fx) + at(i + 1, j) * fx) * (1 - fy) + (at(i, j + 1) * (1 - fx) + at(i + 1, j + 1) * fx) * fy
-    );
-  };
-  for (let r = 0; r < n; r++)
-    for (let c = 0; c < n; c++) {
-      const px = ((c + 0.5) / n - 0.5) * 2 * extent * 0.5;
-      const pz = ((r + 0.5) / n - 0.5) * 2 * extent * 0.5;
-      let bestY = -1e4;
-      let bestW = 1;
-      let bestTop = -Infinity;
-      for (let k = 0; k < 12; k++) {
-        const s = 60 * 400 ** (k / 11);
-        const qx = px + dir[0] * s;
-        const qz = pz + dir[2] * s;
-        const u = (qx / extent) * 0.5 + 0.5;
-        const v = (qz / extent) * 0.5 + 0.5;
-        if (u < 0 || v < 0 || u > 1 || v > 1) break;
-        const Y = height(u, v) - (qx * qx + qz * qz) / (2 * PLANET) - dir[1] * s;
-        const W = s * 0.0046 + 6;
-        if (Y + W > bestTop) {
-          bestTop = Y + W;
-          bestY = Y;
-          bestW = W;
-        }
-      }
-      const o = (r * n + c) * 2;
-      out[o] = bestY;
-      out[o + 1] = bestW;
-    }
-  return out;
-}
+export const RIDGE_SHADOW_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uLand; uniform vec3 uDir; uniform float uExt, uN;
+out vec2 o;
+void main(){
+  vec2 p=((gl_FragCoord.xy)/uN-.5)*uExt;
+  float bestY=-1e4, bestW=1., bestTop=-1e30;
+  for(int k=0;k<12;k++){
+    float s=60.*pow(400., float(k)/11.);
+    vec2 q=p+uDir.xz*s; vec2 uv=q/uExt+.5;
+    if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.) break;
+    float Y=texture(uLand,uv).r*1000.-dot(q,q)/(2.*${PLANET.toFixed(1)})-uDir.y*s;
+    float W=s*.0046+6.;
+    if(Y+W>bestTop){ bestTop=Y+W; bestY=Y; bestW=W; }
+  }
+  o=vec2(bestY,bestW); }`;
