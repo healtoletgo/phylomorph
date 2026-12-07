@@ -2671,7 +2671,7 @@ ${AIR_READ}
 ${CLOUD_FIELD}
 uniform float uAZ, uBeyond;
 uniform sampler2D uF0, uF1, uF2, uF3, uRel; uniform vec2 uRes, uTexel, uSpan; uniform float uDepth, uFade, uSoft, uNight, uAmb, uView;
-uniform vec3 uHorizon, uLight, uEdgeInk, uKeyC; uniform float uLightA; uniform vec4 uAC; // uAC: the ambient's colour (brightest channel 1) and whether it is set
+uniform vec3 uHorizon, uLight, uEdgeInk, uKeyC; uniform float uLightA; uniform vec3 uAC; // uAC: the flat dome's colour (brightest channel 1)
 uniform vec4 uDrawn, uDrawnB; uniform vec3 uMat; uniform vec4 uBox; uniform int uPN; uniform vec4 uPatA[4], uPatB[4], uPatC[4]; // sheen, (unused), the thing's number; terms: source curve at width / period axis amount toward-set / toward
 uniform vec2 uLine; // opacity, translucency, glow, coloured (a contrast colour is never lit); outline, coloured
 uniform int uN; uniform vec4 uL[${LIGHTS}]; uniform vec2 uLs[${LIGHTS}];
@@ -2749,6 +2749,12 @@ vec2 surfaceAt(vec2 uv){
 float glowS(float d){ return d>=1. ? 0. : .95*exp(-4.2*d)*(1.-d*d); }
 ${FALL}
 ${ADD}
+// the light from the whole sky, by the normal N (page space), as the colour that, lit as the key is, reads as the dome's radiance. A page with no sky has a flat dome: its colour (uAC) and amount (uAmb), the same in every direction.
+vec3 ambient(vec3 N, bool sky){
+  if(!sky) return uAC*uAmb;
+  vec3 wn=normalize(N.x*uCr+N.y*uCu+N.z*uCo); vec3 Sz,Tz,Tsz,Sh,Th,Tsh; float Gz,Gh; airSky(vec3(0.,1.,0.),Sz,Tz,Tsz,Gz); airSky(normalize(vec3(uSun.x,.25,uSun.z)),Sh,Th,Tsh,Gh);
+  float csk=cloudShade(vec3(0.,1.87,0.),uSun.y>-.026 ? uSun : uMoon.xyz); vec3 dome=(.5*Sz+.5*Sh)*(1.+.7*(1.-csk)*min((1.-uAmb)/max(uAmb,.05),4.)); // light is conserved: the key the deck takes (1-csk) comes back as dome light, less what it absorbs (.3)
+  return pow(max(dome*(.5+.5*wn.y)*PI/max(uE,1e-9),vec3(0.)),vec3(1./2.2))/${EXPOSURE.toFixed(2)}; }
 void main(){
   // the scene's part of the ink buffer is its lower-left uSpan; its top row is the page's top
   vec2 uv=vUv*uSpan, p=vec2(vUv.x, 1.-vUv.y)*uRes, tp=uTexel*uRes/uSpan; // tp: CSS px a texel
@@ -2911,11 +2917,8 @@ void main(){
   }
   float rch=(aoOn && g3.w>0.) ? 1.-aoW*clamp(sAl,0.,1.) : 1.; // a mesh's own enclosure, worked out from its shape
   // ONE FILL (meshes and drops alike, by the thing's own normal; ao scales it below): a thing lit in the sky's world (land) is filled by the sky alone: the table's dome (the sun's and the moon's light in it, the cloud deck as the sky under cloud), as radiance, by how open the thing is to the sky; no flat ambient
-  float ambS=uAmb; vec3 ambV=vec3(1.); bool skyW=uRad.x>.5 && uAP.w>.5 && (uMat.x<=0. || mvis<0.); // glossy meshes (water) keep their own fill; a glossy drop (leaf, blade) is lit by the sky like the ground beside it
-  if(skyW){ vec3 sn=mix(vec3(n.x,-n.y,n.z),Nm,meshed); vec3 wn=normalize(sn.x*uCr+sn.y*uCu+sn.z*uCo); vec3 Sz,Tz,Tsz,Sh,Th,Tsh; float Gz,Gh; airSky(vec3(0.,1.,0.),Sz,Tz,Tsz,Gz); airSky(normalize(vec3(uSun.x,.25,uSun.z)),Sh,Th,Tsh,Gh);
-    float csk=cloudShade(vec3(0.,1.87,0.),uSun.y>-.026 ? uSun : uMoon.xyz); vec3 dome=(.5*Sz+.5*Sh)*(1.+.7*(1.-csk)*min((1.-uAmb)/max(uAmb,.05),4.)); // light is conserved: the key the deck takes (1-csk) comes back as dome light, less what it absorbs (.3)
-    vec3 fr=pow(max(dome*(.5+.5*wn.y)*PI/max(uE,1e-9),vec3(0.)),vec3(1./2.2))/${EXPOSURE.toFixed(2)}; // the colour that, lit as the key is, reads as the dome's radiance
-    ambS=max(fr.r,max(fr.g,fr.b)); ambV=fr/max(ambS,1e-6); }
+  bool sky=uRad.x>.5 && uAP.w>.5 && (uMat.x<=0. || mvis<0.); // glossy meshes (water) keep a flat dome for now; a glossy drop (leaf, blade) is lit by the sky like the ground beside it
+  vec3 amb=ambient(mix(vec3(n.x,-n.y,n.z),Nm,meshed), sky); float ambS=max(amb.r,max(amb.g,amb.b)); vec3 ambV=ambS>1e-6 ? amb/ambS : vec3(1.);
   keep=ambS*rch*(aoOn ? (1.-.5*ao)*(1.-aoW*.14*(1.-clamp(n.z,0.,1.))) : 1.)+lit; // the thing's look: its colour x (ambient + the light that reaches it)
   keep=mix(1.,keep,dr.w); // a contrast colour (uncoloured ink) is never lit: one tone
   vec3 c=col*${EXPOSURE.toFixed(2)}*keep+uLight*uMat.x*min(spec,1.)*dr.w;
@@ -2932,9 +2935,6 @@ void main(){
     vec3 cm=col*${EXPOSURE.toFixed(2)}*cmE;
     if(uLine.y<.5) cm=mix(cm, uHorizon, .25);
     c=mix(c, cm*mix(1.,keep/max(ambS,.05),.35), key);
-    if(skyW) c*=mix(ambV,vec3(1.),key*wk);
-    if(uAC.w<.5){ float kI=max(uKeyC.r,max(uKeyC.g,uKeyC.b)); // the light's colour tints what it falls on, the ambient with it; its dimness lowers the matter it reaches
-      c*=mix(vec3(1.),uKeyC/max(kI,1e-3),key)*mix(1.,kI,key*lamS); }
     // sheen: the light's mirror image, where the normal halves the way to the light and the viewer; the light's own colour
     { vec3 nk=vec3(n.x,-n.y,n.z), hk=normalize(normalize(uKey.xyz)-viewRay(p)); float lk=key*vis(1.,clamp(.5*ksh,0.,1.),1.);
       reflT+=lk*max(dot(nk,uKey.xyz),0.); glossT+=lk*pow(max(dot(nk,hk),0.),${GLOSS.toFixed(0)}.); }
@@ -2944,8 +2944,8 @@ void main(){
       c+=uLight*sp*uMat.x*key*vis(1.,clamp(.5*ksh,0.,1.),1.);
     }
   }
-  // an ambient with its own colour: the key tints only its own share of the light, shadow keeps the sky's colour (a thing in the sky's world has the dome's colour applied once, above)
-  if(uAC.w>.5) c*=mix(skyW ? vec3(1.) : uAC.rgb, uKeyC/max(max(uKeyC.r,max(uKeyC.g,uKeyC.b)),1e-3), wk*key);
+  // the dome's colour and the key's: the key tints only its own share of the light, shadow keeps the dome's (applied once)
+  c*=mix(key>0. || !sky ? ambV : vec3(1.),vec3(1.),wk*key)*mix(vec3(1.), uKeyC/max(max(uKeyC.r,max(uKeyC.g,uKeyC.b)),1e-3), wk*key);
   // the light that travelled through the body adds to the matter's own lighting, in its light's colour and its tint's; it
   // may pass the matte peak, but never to white: past 0.9 the brightest colour is eased in, hue kept
   vec3 sc=scat*amount*${EXPOSURE.toFixed(2)}*mix(vec3(1.),uLight,.5)*mix(vec3(1.),Tk,.5);
@@ -4010,13 +4010,8 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       gl.uniform3f(U["uEdgeInk"] ?? null, f.ink[0] / 255, f.ink[1] / 255, f.ink[2] / 255);
       gl.uniform3f(U["uLight"] ?? null, light[0], light[1], light[2]);
       gl.uniform3f(U["uKeyC"] ?? null, kc[0], kc[1], kc[2]);
-      gl.uniform4f(
-        U["uAC"] ?? null,
-        ambientColour?.[0] ?? 1,
-        ambientColour?.[1] ?? 1,
-        ambientColour?.[2] ?? 1,
-        ambientColour ? 1 : 0
-      );
+      const dome = ambientColour ?? [kc[0] / kmax, kc[1] / kmax, kc[2] / kmax];
+      gl.uniform3f(U["uAC"] ?? null, dome[0], dome[1], dome[2]);
       gl.uniform1f(U["uLightA"] ?? null, p.lightA);
       gl.uniform4f(U["uDrawn"] ?? null, f.drawn.opacity, f.drawn.translucency, f.drawn.glow, f.coloured ? 1 : 0);
       const bd = f.back ?? f.drawn;
