@@ -1308,7 +1308,7 @@ void main(){
     // FILL: every thing, mesh or drop, is filled by the sky above it (the table's dome, with the sun's and the moon's light in it), by how open it is to the sky; under cloud the deck is the sky
     if(uMat.x<=0.){ vec3 wn=normalize(Nm.x*uCr+Nm.y*uCu+Nm.z*uCo); vec3 Sz,Tz,Tsz,Sh,Th,Tsh; float Gz,Gh; airSky(vec3(0.,1.,0.),Sz,Tz,Tsz,Gz); airSky(normalize(vec3(uSun.x,.25,uSun.z)),Sh,Th,Tsh,Gh);
       float csk=cloudShade(vec3(0.,1.87,0.),uSun.y>-.026 ? uSun : uMoon.xyz); vec3 dome=(.5*Sz+.5*Sh)*(1.+1.5*(1.-csk));
-      rad+=pow(c0,vec3(2.2))*dome*(.5+.5*wn.y)*8.; } // 8: the one fill gain
+      rad+=pow(c0,vec3(2.2))*dome*(.5+.5*wn.y)*.35; } // a white surface open to the sky is lit by at most the sky's radiance, and the sky is the minority of an open surface's light: .35 of it
       if(surf){ vec3 S0,T,Ts; float G; airLook(dir,dist,S0,T,Ts,G);
         // WATER LOOK: a clear mesh with a sheen (the sea) mirrors the sky above it, Fresnel's share, and the sun's glitter where its facets turn the sun to the eye
         if(meshed>0. && uMat.x>0. && dr.x<1.){ vec3 wn=normalize(Nm.x*uCr+Nm.y*uCu+Nm.z*uCo); vec3 rf=reflect(w,wn); rf.y=max(rf.y,.004); rf=normalize(rf);
