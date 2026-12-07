@@ -821,7 +821,7 @@ void main(){
     vec3 w=airRay(viewRay(p)); vec3 dir=w; float dist=-1.; bool surf=false;
     if(uBeyond<.5){ vec4 da=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel)); if(da.w>.5){ surf=true; if(g2v(uv)>=0.) dist=da.z/da.w*1000.; else { float z=da.z/da.w+uAZ; float t=(uAP.x-z*uAP.x/uLens.x)/max(-dot(w,uCo),1e-3); dist=realDist(uCam+w*t,dir); } } }
     if(uBeyond>.5){ // a star is a point: the glow round it is not star-light, so only the core (what is near full coverage) is drawn
-      vec3 S0,T,Ts; float G; airLook(dir,dist,S0,T,Ts,G); float k=smoothstep(.7,.98,max(o.r,max(o.g,o.b))); o=vec4(c0*${STAR_RAD.toExponential(1)}*T*cloudT(w)*k*uRad.y, 0.); } // added light: it leaves the buffer's coverage alone
+      vec3 S0,T,Ts; float G; airLook(dir,dist,S0,T,Ts,G); float k=smoothstep(.7,.98,max(o.r,max(o.g,o.b)))*(1.-G)*(1.-smoothstep(3e-4,3e-3,max(S0.r,max(S0.g,S0.b)))); o=vec4(c0*${STAR_RAD.toExponential(1)}*T*cloudT(w)*k*uRad.y, 0.); } // added light: it leaves the buffer's coverage alone
     else { if(surf){ vec3 S0,T,Ts; float G; airLook(dir,dist,S0,T,Ts,G);
         // WATER LOOK: a clear mesh with a sheen (the sea) mirrors the sky above it, Fresnel's share, and the sun's glitter where its facets turn the sun to the eye
         if(meshed>0. && uMat.x>0. && dr.x<1.){ vec3 wn=normalize(Nm.x*uCr+Nm.y*uCu+Nm.z*uCo); vec3 rf=reflect(w,wn); rf.y=max(rf.y,.004); rf=normalize(rf);
@@ -1850,7 +1850,9 @@ function drawGl(
   const length = Math.hypot(right, up, front);
   const strength = length > 0 ? Math.min(1, Math.max(0, key?.strength ?? 1)) : 0;
   const direction = [right / (length || 1), up / (length || 1), front / (length || 1), strength];
-  for (const it of items) {
+  // the stars (beyond the air) are drawn last, as light added only where the sky shows: land drawn before them covers them, whatever its alpha
+  const beyond = (it: Item): boolean => 'field' in it && it.field.depth <= -3;
+  for (const it of [...items.filter((x) => !beyond(x)), ...items.filter(beyond)]) {
     if ('light' in it) {
       const l = it.light;
       const c = l.sign < 0 ? p.shade : p.light;
@@ -2165,7 +2167,9 @@ function drawGl(
     gl.bindFramebuffer(gl.FRAMEBUFFER, target);
     gl.viewport(0, 0, W, H);
     gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    // a star is light added only where the sky shows (what land has drawn already covers it)
+    if (f.depth <= -3 && rad) gl.blendFunc(gl.ONE_MINUS_DST_ALPHA, gl.ONE);
+    else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.disable(gl.SCISSOR_TEST);
   }
