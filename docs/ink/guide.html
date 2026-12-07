@@ -626,6 +626,7 @@ var Ink = (() => {
   var OZONE = [65e-8, 1881e-9, 85e-9];
   var MIE_G = 0.8;
   var GROUND_ALBEDO = 0.3;
+  var EYE_HEIGHT = 1.87;
   var TR_W = 256;
   var TR_H = 64;
   var MS_N = 32;
@@ -657,6 +658,11 @@ var Ink = (() => {
       a = b;
     }
     return [Math.exp(-(od[0] ?? 0)), Math.exp(-(od[1] ?? 0)), Math.exp(-(od[2] ?? 0))];
+  }
+  function sunTransmittance(h, cz) {
+    const r = PLANET + h;
+    if (cz < 0 && r * Math.sqrt(Math.max(1 - cz * cz, 0)) < PLANET) return [0, 0, 0];
+    return transmittance(r, cz);
   }
   function lookupTr(tr, r, mu) {
     const rho = Math.sqrt(Math.max(r * r - PLANET * PLANET, 0));
@@ -772,8 +778,120 @@ float ridgeVis(vec3 P, vec3 sun){
     v=min(v, smoothstep(-1.,1.,(q.y-H)/(s*.0046+6.))); }
   return v; }
 `;
+  var dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  function lookupMs(ms, h, cz) {
+    const u = (Math.max(-1, Math.min(1, cz)) + 1) / 2 * (MS_N - 1);
+    const v = Math.min(1, Math.max(0, h / TOP)) * (MS_N - 1);
+    const x0 = Math.floor(u);
+    const y0 = Math.floor(v);
+    const x1 = Math.min(MS_N - 1, x0 + 1);
+    const y1 = Math.min(MS_N - 1, y0 + 1);
+    const fx = u - x0;
+    const fy = v - y0;
+    const at = (x, y, k) => ms[(y * MS_N + x) * 4 + k] ?? 0;
+    const out = [0, 0, 0];
+    for (let k = 0; k < 3; k++)
+      out[k] = (at(x0, y0, k) * (1 - fx) + at(x1, y0, k) * fx) * (1 - fy) + (at(x0, y1, k) * (1 - fx) + at(x1, y1, k) * fx) * fy;
+    return out;
+  }
+  function skyRadiance(w, sun, dust = 1) {
+    const tabs = airTables();
+    const Ro = PLANET + EYE_HEIGHT;
+    const b = Ro * w[1];
+    const wxz = w[0] * w[0] + w[2] * w[2];
+    const tout = -b + Math.sqrt(Math.max(R_TOP * R_TOP - Ro * Ro * wxz, 0));
+    const cs = dot3(w, sun);
+    const phR = 0.0597 * (1 + cs * cs);
+    const phM = 0.1193 * (1 - MIE_G * MIE_G) / (2 + MIE_G * MIE_G) * (1 + cs * cs) / (1 + MIE_G * MIE_G - 2 * MIE_G * cs) ** 1.5;
+    const N = 16;
+    const od = [0, 0, 0];
+    const out = [0, 0, 0];
+    let ta = 0;
+    for (let i = 0; i < N; i++) {
+      const tb = tout * ((i + 1) / N) ** 3;
+      const tm = 0.5 * (ta + tb);
+      const len = tb - ta;
+      const q = [w[0] * tm, Ro + w[1] * tm, w[2] * tm];
+      const ql = Math.hypot(q[0], q[1], q[2]);
+      const h = Math.max(ql - PLANET, 0);
+      const cz = dot3([q[0] / ql, q[1] / ql, q[2] / ql], sun);
+      const ts = sunTransmittance(h, Math.min(cz, 1));
+      const ms = lookupMs(tabs.ms, h, cz);
+      const dR = Math.exp(-h / RAYLEIGH_H) * len;
+      const dM = Math.exp(-h / MIE_H) * len * dust;
+      const o = ozoneAt(h) * len;
+      for (let k = 0; k < 3; k++) {
+        const rs = RAYLEIGH[k] * dR;
+        const ext = rs + MIE_EXTINCT * dM + OZONE[k] * o;
+        const tv = Math.exp(-(od[k] + 0.5 * ext));
+        out[k] = out[k] + tv * (ts[k] * (rs * phR + MIE_SCATTER * dM * phM) + ms[k] * (rs + MIE_SCATTER * dM));
+        od[k] = od[k] + ext;
+      }
+      ta = tb;
+    }
+    return out;
+  }
   var MOON = 1 / 4e5;
   var SUN_DOWN = -(1.5 * Math.PI) / 180;
+  function lightFromAir(sunDir) {
+    const el = Math.asin(Math.max(-1, Math.min(1, sunDir[1])));
+    const sunKey = el > SUN_DOWN;
+    const moon = [-sunDir[0], -sunDir[1], -sunDir[2]];
+    const keyDir = sunKey ? sunDir : moon;
+    const scale = sunKey ? 1 : MOON;
+    const t = sunTransmittance(EYE_HEIGHT, Math.max(keyDir[1], 0));
+    const tmax = Math.max(t[0], t[1], t[2], 1e-12);
+    const keyAmount = scale * tmax * Math.max(keyDir[1], 0);
+    const keyRgb = [t[0] / tmax, t[1] / tmax, t[2] / tmax];
+    const bands = [0.087, 0.26, 0.5, 0.77, 0.985];
+    const edges = [0, 0.1736, 0.4226, 0.6428, 0.866, 1];
+    const sky = [0, 0, 0];
+    for (const [src, k] of [
+      [sunDir, 1],
+      [moon, MOON]
+    ]) {
+      for (let i = 0; i < bands.length; i++) {
+        const s = bands[i];
+        const c = Math.sqrt(1 - s * s);
+        const dOmega = (edges[i + 1] - edges[i]) * 2 * Math.PI / 8;
+        for (let j = 0; j < 8; j++) {
+          const a = (j + 0.5) / 8 * 2 * Math.PI;
+          const L = skyRadiance([c * Math.cos(a), s, c * Math.sin(a)], src);
+          for (let m = 0; m < 3; m++) sky[m] = sky[m] + L[m] * k * s * dOmega;
+        }
+      }
+    }
+    const down = [0, 0, 0];
+    for (let m = 0; m < 3; m++) down[m] = sky[m] + keyAmount * keyRgb[m];
+    const amb = [0, 0, 0];
+    for (let m = 0; m < 3; m++) amb[m] = sky[m] + 0.5 * GROUND_ALBEDO * down[m];
+    const amax = Math.max(amb[0], amb[1], amb[2], 1e-12);
+    return {
+      key: { direction: [...keyDir], colour: keyRgb, amount: keyAmount },
+      ambient: {
+        colour: [amb[0] / amax, amb[1] / amax, amb[2] / amax],
+        share: amax / (amax + keyAmount),
+        amount: amax
+      }
+    };
+  }
+  var NIGHT_STOPS = 3;
+  var EXPOSE = 1.6;
+  var noonLight;
+  function exposureFromAir(sunDir, l = lightFromAir(sunDir)) {
+    noonLight ??= (() => {
+      const n = lightFromAir([0, 1, 0]);
+      return n.key.amount + n.ambient.amount;
+    })();
+    const E = Math.max(l.key.amount + l.ambient.amount, 1e-12);
+    const floor = noonLight * 2 ** -NIGHT_STOPS;
+    const gain = Math.max(1, floor / E);
+    return {
+      light: E,
+      exposure: EXPOSE * Math.PI * gain / noonLight,
+      night: Math.min(1, Math.max(0, Math.log2(gain) / 12))
+    };
+  }
 
   // src/engine/math.ts
   var LN1000 = Math.log(1e3);
@@ -1568,15 +1686,21 @@ void main(){
   return vec4(min(g*al+c*a, vec3(al)), al); }`;
   var SURF_LIGHT = 2.2;
   var STAR_LIGHT = 0.2;
+  var MOON_SHARE = 25e-7;
+  var STAR_RAD = 3e-5;
+  var SKY_GLOW = 3e-8;
+  var KNEE = 0.6;
+  var PURKINJE = 0.7;
   var AIR = `
-uniform vec3 uCam, uCr, uCu, uCo, uSun; uniform vec4 uAP; // the camera and its axes, the sun's direction; range, dust, sun strength, 1 the eye / 2 the overview
+uniform vec3 uCam, uCr, uCu, uCo, uSun; uniform vec4 uAP; uniform vec2 uRad; uniform float uE; // uRad: 1 when the radiance buffer is drawn, the exposure; uE: the light on a level surface at the eye
+#define PI 3.14159265 // the camera and its axes, the sun's direction; range, dust, sun strength, 1 the eye / 2 the overview
 const float KC=10., EYEH=1.87, RPL=6371000., HTOP=100000.;
 ${AIR_GLSL}
 // Earth's air along a real ray from the eye (Hillaire 2020: Rayleigh, Mie, ozone, the sun's transmittance and the multiple scattering
 // from tables, the ridges' shadow in the air). w: the direction; dist: the real distance of the surface that stops it, or negative for
 // the sky (the ray runs to the top of the air, or to the curved ground if it points below the horizon).
 // S: the light scattered in; T: the share that crosses; Ts: the sun's share that reaches the end; G: 1 where the ray ends on the ground.
-void airAlong(vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float G){
+void airMarch(vec3 sun, vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float G){
   S=vec3(0.); T=vec3(1.); Ts=vec3(1.); G=0.;
   float Ro=RPL+EYEH, c0=EYEH*(2.*RPL+EYEH), b=Ro*w.y, wxz=w.x*w.x+w.z*w.z;
   float dT=(RPL+HTOP)*(RPL+HTOP)-Ro*Ro*wxz, tout=-b+sqrt(max(dT,0.));
@@ -1585,27 +1709,31 @@ void airAlong(vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float
   if(dist>0. && dist<tout){ tout=dist; G=0.; }
   if(tout<=0.) return;
   const int N=16; vec3 od=vec3(0.), sum=vec3(0.);
-  float ta=0., cs=dot(w,uSun), phR=.0597*(1.+cs*cs);
+  float ta=0., cs=dot(w,sun), phR=.0597*(1.+cs*cs);
   float phM=.1193*(1.-GM*GM)/(2.+GM*GM)*(1.+cs*cs)/pow(1.+GM*GM-2.*GM*cs,1.5); // Cornette-Shanks
   for(int i=0;i<N;i++){
     float tb=tout*pow(float(i+1)/float(N),3.), tm=.5*(ta+tb), len=tb-ta;
     float X=c0+2.*b*tm+tm*tm, ql=sqrt(RPL*RPL+X), h=max(X/(ql+RPL),0.);
-    float cz=(Ro*uSun.y+tm*cs)/ql;
+    float cz=(Ro*sun.y+tm*cs)/ql;
     float perp=sqrt(max(ql*ql-(cz*ql)*(cz*ql),0.));
     float lit=(cz<0. && perp<RPL) ? 0. : 1.;
     float dR=exp(-h/HR)*len, dM=exp(-h/HM)*len*uAP.y;
     vec3 ext=BR*dR+vec3(MEX)*dM+BO*ozone(h)*len;
     vec3 tv=exp(-(od+.5*ext));
     vec3 sct=BR*dR+vec3(MSC)*dM;
-    float vis=lit*ridgeVis(vec3(0.,EYEH,0.)+w*tm, uSun);
+    float vis=lit*ridgeVis(vec3(0.,EYEH,0.)+w*tm, sun);
     vec3 ts=trans(RPL+h,min(cz,1.))*vis;
     sum+=tv*(ts*(BR*dR*phR+vec3(MSC)*dM*phM)+multi(h,cz)*sct);
     od+=ext; ta=tb;
   }
   S=uAP.z*sum; T=exp(-od);
-  { float X=c0+2.*b*tout+tout*tout, ql=sqrt(RPL*RPL+X); float hh=max(X/(ql+RPL),0.); float cz=(Ro*uSun.y+tout*cs)/ql; // the sun's light at the end reddens as it climbs through the air
+  { float X=c0+2.*b*tout+tout*tout, ql=sqrt(RPL*RPL+X); float hh=max(X/(ql+RPL),0.); float cz=(Ro*sun.y+tout*cs)/ql; // the sun's light at the end reddens as it climbs through the air
     Ts=cz<0. && ql*sqrt(max(1.-cz*cz,0.))<RPL ? vec3(0.) : trans(RPL+hh,min(cz,1.)); }
 }
+void airAlong(vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float G){ airMarch(uSun,w,dist,S,T,Ts,G); }
+// the radiance buffer's air: the sun's light and, when it is below the sky, the moon's (its share of the sun's) scattered in
+void airAll(vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float G){ airMarch(uSun,w,dist,S,T,Ts,G);
+  if(uSun.y<.1){ vec3 S2,T2,Ts2; float G2; airMarch(-uSun,w,dist,S2,T2,Ts2,G2); S+=${MOON_SHARE.toExponential(1)}*S2; } }
 vec3 airRay(vec3 v){ return normalize(uCr*v.x+uCu*v.y+uCo*v.z); }
 // a surface at the compressed point P: its real distance from the eye (the compression undone) and the direction there
 float realDist(vec3 P, out vec3 dir){ vec3 d=P-vec3(0.,EYEH,0.); float r=max(length(d),1e-4); dir=d/r; return KC*(exp(min(r/KC,18.))-1.); }`;
@@ -1915,10 +2043,19 @@ void main(){
   vec4 g=uNight>.5 ? added(gc, ga, uHorizon) : vec4(gc*ga, ga);
   float alpha=min(1., cov+under+g.a+max(shine.r,max(shine.g,shine.b)));
   o=vec4(min(c*cov+g.rgb+shine, vec3(alpha)), alpha);
-  if(uAP.w>.5 && uLens.x>0.){
+  if(uRad.x<.5 && uAP.w>.5 && uLens.x>0.){
     vec3 w=airRay(viewRay(p)); float dist=-1.; bool surf=false; vec3 dir=w;
     if(uBeyond<.5){ vec4 da=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel)); if(da.w>.5){ surf=true; if(g2v(uv)>=0.) dist=da.z/da.w*1000.; else { float z=da.z/da.w+uAZ; float t=(uAP.x-z*uAP.x/uLens.x)/max(-dot(w,uCo),1e-3); dist=realDist(uCam+w*t,dir); } } }
     if(surf || (uBeyond>.5 && uAP.w<1.5)){ vec3 S,T,Ts; float G; airAlong(dir,dist,S,T,Ts,G); vec3 rad=o.rgb/max(o.a,1e-3)*${SURF_LIGHT.toFixed(1)}*T*(uBeyond>.5?${STAR_LIGHT.toFixed(2)}*exp(-12.*max(S.r,max(S.g,S.b))):1.); o.rgb=o.a*(1.-exp(-(rad+S))); }
+  }
+  if(uRad.x>.5){ // the radiance buffer: the ink's colour is its albedo, lit by the light at the eye, through the air, exposed
+    vec3 c0=o.rgb/max(o.a,1e-3); vec3 rad=pow(c0,vec3(2.2))*uE/PI; vec3 S=vec3(0.);
+    vec3 w=airRay(viewRay(p)); vec3 dir=w; float dist=-1.; bool surf=false;
+    if(uBeyond<.5){ vec4 da=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel)); if(da.w>.5){ surf=true; if(g2v(uv)>=0.) dist=da.z/da.w*1000.; else { float z=da.z/da.w+uAZ; float t=(uAP.x-z*uAP.x/uLens.x)/max(-dot(w,uCo),1e-3); dist=realDist(uCam+w*t,dir); } } }
+    if(uBeyond>.5){ // a star is a point: the glow round it is not star-light, so only the core (what is near full coverage) is drawn
+      vec3 S0,T,Ts; float G; airAll(dir,dist,S0,T,Ts,G); float k=smoothstep(.7,.98,max(o.r,max(o.g,o.b))); o=vec4(c0*${STAR_RAD.toExponential(1)}*T*k*uRad.y, 0.); } // added light: it leaves the buffer's coverage alone
+    else { if(surf){ vec3 S0,T,Ts; float G; airAll(dir,dist,S0,T,Ts,G); rad*=T; S=S0; }
+      o.rgb=o.a*(rad+S)*uRad.y; }
   }
   if(uView>.5) o=vec4(vec3(H0/(${SSS_THICK.toFixed(2)}*size))*alpha, alpha); // debug view: the thickness the translucency term reads, 0 thin to 1 thick
 }`;
@@ -1928,15 +2065,36 @@ in vec2 vUv; uniform vec2 uRes; uniform vec3 uLens;
 ${AIR}
 out vec4 o;
 vec3 viewRay(vec2 p){ return normalize(vec3((p.x-uLens.y)/uLens.x, -(p.y-uLens.z)/uLens.x, -1.)); }
-void main(){ vec2 p=vec2(vUv.x, 1.-vUv.y)*uRes; vec3 w=airRay(viewRay(p)); vec3 S,T,Ts; float G; airAlong(w,-1.,S,T,Ts,G); vec3 X=S+G*vec3(.04,.055,.07)*${SURF_LIGHT.toFixed(1)}*T*Ts;
+void main(){ vec2 p=vec2(vUv.x, 1.-vUv.y)*uRes; vec3 w=airRay(viewRay(p)); vec3 S,T,Ts; float G;
+  if(uRad.x>.5){ // the radiance buffer: the air's light in units of the sun's irradiance, the sea a dark albedo under the light at the eye, then the exposure
+    airAll(w,-1.,S,T,Ts,G);
+    float ds=acos(clamp(dot(w,uSun),-1.,1.)), dm=acos(clamp(-dot(w,uSun),-1.,1.));
+    vec3 X=S+G*vec3(.04,.055,.07)*uE/PI*T+(1.-G)*T*(${SKY_GLOW.toExponential(1)}*vec3(.5,.7,1.)
+      +14700.*vec3(1.,.96,.85)*(1.-smoothstep(.0043,.0050,ds))+${(MOON_SHARE * 14700 * 0.12).toExponential(1)}*vec3(.85,.9,1.)*(1.-smoothstep(.0043,.0050,dm)));
+    o=vec4(min(X*uRad.y,vec3(6e4)),1.); return; }
+  airAlong(w,-1.,S,T,Ts,G); vec3 X=S+G*vec3(.04,.055,.07)*${SURF_LIGHT.toFixed(1)}*T*Ts;
   // the sun's and moon's discs (.53 degrees across) at their true directions, through the air's transmittance: red and dim near the horizon
   float ds=acos(clamp(dot(w,uSun),-1.,1.)), dm=acos(clamp(-dot(w,uSun),-1.,1.));
   X+=(1.-G)*T*(60.*vec3(1.,.96,.85)*(1.-smoothstep(.0043,.0050,ds))+1.5*vec3(.85,.9,1.)*(1.-smoothstep(.0043,.0050,dm)));
   o=vec4(1.-exp(-X),1.); }`;
+  var FS_TONE = `#version 300 es
+precision highp float;
+in vec2 vUv; uniform sampler2D uT; uniform float uPur; out vec4 o;
+void main(){ vec4 t=texture(uT,vUv); float a=clamp(t.a,0.,1.); vec3 c=t.rgb/max(t.a,1e-4);
+  float Y=dot(c,vec3(.2126,.7152,.0722));
+  vec3 night=vec3(.62,.82,1.15); // the blue-grey the dark eye sees
+  c=mix(c, mix(vec3(Y),night*Y/dot(night,vec3(.2126,.7152,.0722)),.8), uPur*${PURKINJE.toFixed(2)});
+  Y=dot(c,vec3(.2126,.7152,.0722));
+  float Yt=Y<${KNEE.toFixed(2)} ? Y : ${KNEE.toFixed(2)}+${(1 - KNEE).toFixed(2)}*(1.-exp(-(Y-${KNEE.toFixed(2)})/${(1 - KNEE).toFixed(2)}));
+  c*=Yt/max(Y,1e-6);
+  float mx=max(c.r,max(c.g,c.b));
+  if(mx>1.){ float k=(1.-Yt)/max(mx-Yt,1e-6); c=vec3(Yt)+(c-vec3(Yt))*clamp(k,0.,1.); }
+  c=pow(clamp(c,0.,1.),vec3(1./2.2));
+  o=vec4(c*a,a); }`;
   var FS_LIGHT = `#version 300 es
 precision highp float;
 in vec2 vP; flat in vec4 vDrop; flat in vec4 vCol; flat in float vWarm;
-uniform vec2 uRes;
+uniform vec2 uRes; uniform float uRadL; // uRadL: in the radiance buffer, the light's colour as radiance (the light at the eye over pi, exposed); 0 otherwise
 out vec4 o;
 ${FALL}
 void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed(1)}));
@@ -1945,9 +2103,10 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
   if(a<=.002) discard;
   // vCol.a: 1 added (Night), 0 laid over (Day). Both are blended by the coverage already there (a light falls only on matter);
   // added light raises alpha by its brightest channel so its colour never passes its alpha (premultiplied)
-  o=vCol.a<.5 ? vec4(vCol.rgb*a, a) : vec4(vCol.rgb*a, max(vCol.r, max(vCol.g, vCol.b))*a); }`;
+  vec3 lc=uRadL>0. ? pow(vCol.rgb,vec3(2.2))*uRadL : vCol.rgb;
+  o=vCol.a<.5 ? vec4(lc*a, a) : vec4(lc*a, max(vCol.r, max(vCol.g, vCol.b))*a); }`;
   var MESH_Z0 = 0;
-  var AIR_NAMES = ["uCam", "uCr", "uCu", "uCo", "uSun", "uAP", "uTr", "uMs", "uLand", "uLP"];
+  var AIR_NAMES = ["uCam", "uCr", "uCu", "uCo", "uSun", "uAP", "uRad", "uE", "uTr", "uMs", "uLand", "uLP"];
   var one = null;
   var sourceOf = (W, H, H0) => [0, H0 - H, W, H];
   var grown = (now, need) => Math.max(now, need);
@@ -2175,6 +2334,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     const surface = prog(VS_FULL, FS_SURFACE);
     const light = prog(VS_FIELD, FS_LIGHT);
     const sky = prog(VS_FULL, FS_SKY);
+    const tone = prog(VS_FULL, FS_TONE);
     const U = {};
     for (const [k, p] of [
       ["f", field],
@@ -2183,6 +2343,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     ])
       U[`${k}Res`] = gl.getUniformLocation(p, "uRes");
     U["lGround"] = gl.getUniformLocation(light, "uGround");
+    U["lRadL"] = gl.getUniformLocation(light, "uRadL");
     U["mRes"] = gl.getUniformLocation(mesh, "uRes");
     U["mZ"] = gl.getUniformLocation(mesh, "uZ");
     U["mCol"] = gl.getUniformLocation(mesh, "uCol");
@@ -2197,11 +2358,13 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     U["fMerge"] = gl.getUniformLocation(field, "uMerge");
     U["pMerge"] = gl.getUniformLocation(piece, "uMerge");
     U["pRelief"] = gl.getUniformLocation(piece, "uRelief");
-    for (const n of "uF0 uF1 uF2 uF3 uRel uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uView uHorizon uLight uEdgeInk uKeyC uLightA uAC uDrawn uDrawnB uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uRaster uSurface uKey uTint uLens uUp uCam uCr uCu uCo uSun uAP uTr uMs uLand uLP uAZ uBeyond".split(
+    for (const n of "uF0 uF1 uF2 uF3 uRel uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uView uHorizon uLight uEdgeInk uKeyC uLightA uAC uDrawn uDrawnB uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uRaster uSurface uKey uTint uLens uUp uCam uCr uCu uCo uSun uAP uRad uE uTr uMs uLand uLP uAZ uBeyond".split(
       " "
     ))
       U[n] = gl.getUniformLocation(ink, n);
     for (const n of ["uRes", "uLens", ...AIR_NAMES]) U[`sky:${n}`] = gl.getUniformLocation(sky, n);
+    U["tone:uT"] = gl.getUniformLocation(tone, "uT");
+    U["tone:uPur"] = gl.getUniformLocation(tone, "uPur");
     const vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
     const quad = gl.createBuffer();
@@ -2272,6 +2435,8 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       piece,
       ink,
       sky,
+      tone,
+      rad: null,
       light,
       U,
       vao,
@@ -2394,7 +2559,10 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     const { gl } = G;
     G.counts = { pieces: 0, drops: 0 };
     G.air = air;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    const eyeSky = !!air && lens[0] > 0 && Math.hypot(air.at[0], air.at[2]) < 0.01 && Math.abs(air.at[1] - 1.87) < 0.01;
+    const rad = air?.radiance && eyeSky ? radianceOf(G, W, H) : null;
+    const target = rad?.fbo ?? null;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target);
     gl.viewport(0, 0, W, H);
     gl.enable(gl.SCISSOR_TEST);
     gl.scissor(0, 0, W, H);
@@ -2420,6 +2588,10 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
         if (a <= 2e-3 || l.radius <= 0) continue;
         gl.useProgram(G.light);
         gl.uniform2f(G.U["lRes"] ?? null, w, h);
+        gl.uniform1f(
+          G.U["lRadL"] ?? null,
+          rad && air?.radiance ? air.radiance.light / Math.PI * air.radiance.exposure : 0
+        );
         gl.uniform3f(G.U["lGround"] ?? null, p.ground[0] / 255, p.ground[1] / 255, p.ground[2] / 255);
         upload(G, 1, (b, o) => {
           b.set(
@@ -2583,7 +2755,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
         gl.bindTexture(gl.TEXTURE_2D, G.tex[0]);
         gl.generateMipmap(gl.TEXTURE_2D);
       }
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target);
       gl.viewport(0, 0, W, H);
       const k = W / w;
       gl.scissor(
@@ -2682,7 +2854,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       gl.uniform4f(U["uShadow"] ?? null, -sh[0] * fw / w, sh[1] * fh / h, sh[2], sh[3] * (fw / w / 0.5));
       gl.useProgram(G.ink);
       gl.activeTexture(gl.TEXTURE0);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target);
       gl.viewport(0, 0, W, H);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -2691,7 +2863,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     }
     if (air && lens[0] > 0 && Math.hypot(air.at[0], air.at[2]) < 0.01 && Math.abs(air.at[1] - 1.87) < 0.01) {
       gl.useProgram(G.sky);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target);
       gl.viewport(0, 0, W, H);
       gl.disable(gl.SCISSOR_TEST);
       gl.enable(gl.BLEND);
@@ -2701,7 +2873,38 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       setAir(gl, G.U, "sky:", air, lens[0]);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
+    if (rad && air?.radiance) {
+      gl.useProgram(G.tone);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, W, H);
+      gl.disable(gl.SCISSOR_TEST);
+      gl.disable(gl.BLEND);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, rad.tex);
+      gl.uniform1i(G.U["tone:uT"] ?? null, 0);
+      gl.uniform1f(G.U["tone:uPur"] ?? null, air.radiance.night);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.enable(gl.BLEND);
+    }
     gl.bindVertexArray(null);
+  }
+  function radianceOf(G, W, H) {
+    const { gl } = G;
+    if (G.rad && G.rad.w === W && G.rad.h === H) return G.rad;
+    if (G.rad) {
+      gl.deleteTexture(G.rad.tex);
+      gl.deleteFramebuffer(G.rad.fbo);
+    }
+    const tex = gl.createTexture();
+    const fbo = gl.createFramebuffer();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, W, H, 0, gl.RGBA, gl.HALF_FLOAT, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    G.rad = { tex, fbo, w: W, h: H };
+    return G.rad;
   }
   function setAir(gl, U, prefix, a, focal) {
     const at = (n) => U[`${prefix}${n}`] ?? null;
@@ -2720,6 +2923,8 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     gl.activeTexture(gl.TEXTURE7);
     gl.bindTexture(gl.TEXTURE_2D, t.land);
     gl.activeTexture(gl.TEXTURE0);
+    gl.uniform2f(at("uRad"), a.radiance && eye && focal > 0 ? 1 : 0, a.radiance?.exposure ?? 1);
+    gl.uniform1f(at("uE"), a.radiance?.light ?? 1);
     gl.uniform1i(at("uTr"), 5);
     gl.uniform1i(at("uMs"), 6);
     gl.uniform1i(at("uLand"), 7);
@@ -3707,6 +3912,11 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       const l = projection(cam, f);
       return [l.right[1], l.up[1], l.out[1]];
     }
+    let lit;
+    const radianceAt = (sun) => {
+      if (!lit || Math.abs(lit.y - sun[1]) > 1e-4) lit = { y: sun[1], r: exposureFromAir(sun) };
+      return lit.r;
+    };
     function airOf(f) {
       const cam = inputs.camera ? value(handles.get(inputs.camera)?.spec.camera, f) : void 0;
       if (!cam || cam.fov <= 0) return null;
@@ -3714,6 +3924,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
         const a = th.spec.air;
         if (!a) continue;
         const l = projection(cam, f);
+        const sun = value(a.sun, f) ?? [0, 1, 0];
         const range = Math.hypot(cam.at[0] - cam.to[0], cam.at[1] - cam.to[1], cam.at[2] - cam.to[2]) || 1;
         return {
           at: cam.at,
@@ -3721,9 +3932,10 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
           up: l.up,
           out: l.out,
           range,
-          sun: value(a.sun, f) ?? [0, 1, 0],
+          sun,
           dust: a.dust ?? 1,
-          strength: AIR_STRENGTH,
+          strength: a.land ? 1 : AIR_STRENGTH,
+          ...a.land && { radiance: radianceAt(sun) },
           ...a.land && { land: a.land }
         };
       }

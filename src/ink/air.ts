@@ -320,3 +320,30 @@ export function lightFromAir(sunDir: V3): SkyLight {
     },
   };
 }
+
+/** How far under the day the dark may be seen, in stops: the eye adapts to dim light until the scene sits this far down, no further.
+ * The one taste number of the exposure. */
+export const NIGHT_STOPS = 3;
+/** the screen's level for a white surface in full sun */
+const EXPOSE = 1.6;
+let noonLight: number | undefined;
+/** The eye's exposure for a sun direction, from the model's own light: the light on a level surface at the eye, E (units of the
+ * sun's irradiance). The gain is the day's while E is within NIGHT_STOPS of noon's, then rises as E falls, so the dark scene sits
+ * NIGHT_STOPS under the day and never lower; night: 0 by day, 1 at the full adaptation (for the eye's colours). */
+export function exposureFromAir(
+  sunDir: V3,
+  l: SkyLight = lightFromAir(sunDir),
+): { light: number; exposure: number; night: number } {
+  noonLight ??= (() => {
+    const n = lightFromAir([0, 1, 0]);
+    return n.key.amount + n.ambient.amount;
+  })();
+  const E = Math.max(l.key.amount + l.ambient.amount, 1e-12);
+  const floor = noonLight * 2 ** -NIGHT_STOPS;
+  const gain = Math.max(1, floor / E); // against the day's, 1 or more
+  return {
+    light: E,
+    exposure: (EXPOSE * Math.PI * gain) / noonLight,
+    night: Math.min(1, Math.max(0, Math.log2(gain) / 12)),
+  };
+}

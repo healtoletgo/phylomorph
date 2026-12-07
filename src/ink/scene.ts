@@ -3,6 +3,7 @@
 // together only within a thing and the parts grown from it. Depth is a thing's: nearer larger, any real number.
 // Page elements sit on things by one call; a button sitting on a thing is its press and its text its name.
 
+import { exposureFromAir } from './air.ts';
 import { type CameraSpec, type Projection, projection, projectMesh, type Vec3 } from './camera.ts';
 import type { Drop } from './drops.ts';
 import type { Frame } from './frame.ts';
@@ -537,6 +538,12 @@ export function scene(
     const l = projection(cam, f);
     return [l.right[1], l.up[1], l.out[1]];
   }
+  let lit: { y: number; r: ReturnType<typeof exposureFromAir> } | undefined;
+  /** the exposure the sun's height gives (kept while the sun stays put) */
+  const radianceAt = (sun: Vec3) => {
+    if (!lit || Math.abs(lit.y - sun[1]) > 1e-4) lit = { y: sun[1], r: exposureFromAir(sun) };
+    return lit.r;
+  };
   /** the one air, as the scene's camera sees it (none: no air, or no perspective camera) */
   function airOf(f: Frame): AirView | null {
     const cam = inputs.camera ? value(handles.get(inputs.camera)?.spec.camera, f) : undefined;
@@ -545,6 +552,7 @@ export function scene(
       const a = th.spec.air;
       if (!a) continue;
       const l = projection(cam, f);
+      const sun = value(a.sun, f) ?? [0, 1, 0];
       const range = Math.hypot(cam.at[0] - cam.to[0], cam.at[1] - cam.to[1], cam.at[2] - cam.to[2]) || 1;
       return {
         at: cam.at,
@@ -552,9 +560,10 @@ export function scene(
         up: l.up,
         out: l.out,
         range,
-        sun: value(a.sun, f) ?? [0, 1, 0],
+        sun,
         dust: a.dust ?? 1,
-        strength: AIR_STRENGTH,
+        strength: a.land ? 1 : AIR_STRENGTH,
+        ...(a.land && { radiance: radianceAt(sun) }),
         ...(a.land && { land: a.land }),
       };
     }

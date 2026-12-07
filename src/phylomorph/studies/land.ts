@@ -159,7 +159,6 @@ function viewer(id: string, fromEye: boolean): void {
     const h = heightOfSun(f);
     const l = projection(camera(f), f);
     const air = skyLightAt(w);
-    const day = h > 0.02;
     const dir = air.key.direction;
     const toCamera: V = [dot(dir, l.right), dot(dir, l.up), dot(dir, l.out)];
     const key = `${h.toFixed(3)}`;
@@ -171,7 +170,7 @@ function viewer(id: string, fromEye: boolean): void {
         // one light from the air: the key's colour and the ambient's colour and share are the air's; the amount is still today's
         ambient: air.ambient.share,
         ambientColour: air.ambient.colour,
-        key: { direction: toCamera, strength: day ? 0.8 + 0.6 * Math.min(1, h * 2) : 0.35, colour: air.key.colour },
+        key: { direction: toCamera, strength: 1, colour: air.key.colour }, // how much light there is, the exposure and the light at the eye say
       });
     }
   };
