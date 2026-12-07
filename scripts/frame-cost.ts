@@ -361,7 +361,10 @@ try {
     await set([]);
     // shader edits apply when a program is made: a second injected script sets them, and the page is loaded again
     for (const [name, edits] of [
-      ["moon's second march (airAll)", [['if(wm>0.){', 'if(false){']]],
+      [
+        "moon's second light in the air march (airAll)",
+        [['airMarch(uSun,GM,false,wm>0.,', 'airMarch(uSun,GM,false,false,']],
+      ],
       ['ink: occlusion and shadow rays (8 taps x 3 loops)', [['if((key>0. || aoOn) && F>=1.){', 'if(false){']]],
       ['ink: light through the body (pathIn)', [['if(amount>0.){', 'if(false){']]],
       ['ink: the soft shadow (9 taps)', [['if(uShadow.z>0.){', 'if(false){']]],

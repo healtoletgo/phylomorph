@@ -2587,8 +2587,9 @@ const float DISC=.02618;
 // from tables, the ridges' shadow in the air). w: the direction; dist: the real distance of the surface that stops it, or negative for
 // the sky (the ray runs to the top of the air, or to the curved ground if it points below the horizon).
 // S: the light scattered in; T: the share that crosses; Ts: the sun's share that reaches the end; G: 1 where the ray ends on the ground.
-void airMarch(vec3 sun, float gm, bool moon, vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float G){
-  S=vec3(0.); T=vec3(1.); Ts=vec3(1.); G=0.;
+// two: a second light (the moon's) is scattered in the same steps, into S2 (the extinction, the steps and T are the air's, not the light's)
+void airMarch(vec3 sun, float gm, bool moon, bool two, vec3 sun2, out vec3 S2, vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float G){
+  S2=vec3(0.); S=vec3(0.); T=vec3(1.); Ts=vec3(1.); G=0.;
   float Ro=RPL+EYEH, c0=EYEH*(2.*RPL+EYEH), b=Ro*w.y, wxz=w.x*w.x+w.z*w.z;
   float dT=(RPL+HTOP)*(RPL+HTOP)-Ro*Ro*wxz, tout=-b+sqrt(max(dT,0.));
   float dG=RPL*RPL-Ro*Ro*wxz;
@@ -2598,6 +2599,8 @@ void airMarch(vec3 sun, float gm, bool moon, vec3 w, float dist, out vec3 S, out
   const int N=16; vec3 od=vec3(0.), sum=vec3(0.);
   float ta=0., cs=dot(w,sun), phR=.0597*(1.+cs*cs);
   float phM=.1193*(1.-gm*gm)/(2.+gm*gm)*(1.+cs*cs)/pow(1.+gm*gm-2.*gm*cs,1.5); // Cornette-Shanks; gm the dust's forward peak
+  float cs2=dot(w,sun2), phR2=.0597*(1.+cs2*cs2), phM2=.05965*(1.+cs2*cs2); // the moon: gm 0
+  vec3 sum2=vec3(0.);
   for(int i=0;i<N;i++){
     float tb=tout*pow(float(i+1)/float(N),3.), tm=.5*(ta+tb), len=tb-ta;
     float X=c0+2.*b*tm+tm*tm, ql=sqrt(RPL*RPL+X), h=max(X/(ql+RPL),0.);
@@ -2611,18 +2614,23 @@ void airMarch(vec3 sun, float gm, bool moon, vec3 w, float dist, out vec3 S, out
     float vis=lit*((dist<0. && w.y<0.) ? 1. : ridgeVis(vec3(0.,EYEH,0.)+w*tm, sun, moon)); // the sky table's rays that end on the ground are never seen as air: they read no ridge
     vec3 ts=trans(RPL+h,min(cz,1.))*vis;
     sum+=tv*(ts*(BR*dR*phR+vec3(MSC)*dM*phM)+multi(h,cz)*sct);
+    if(two){ float cz2=(Ro*sun2.y+tm*cs2)/ql, perp2=sqrt(max(ql*ql-(cz2*ql)*(cz2*ql),0.));
+      float lit2=cz2<0. ? smoothstep(-1.,1.,(perp2-RPL)/(ql*.0046)) : 1.;
+      float vis2=lit2*((dist<0. && w.y<0.) ? 1. : ridgeVis(vec3(0.,EYEH,0.)+w*tm, sun2, true));
+      vec3 ts2=trans(RPL+h,min(cz2,1.))*vis2;
+      sum2+=tv*(ts2*(BR*dR*phR2+vec3(MSC)*dM*phM2)+multi(h,cz2)*sct); }
     od+=ext; ta=tb;
   }
-  S=uAP.z*sum; T=exp(-od);
+  S=uAP.z*sum; S2=uAP.z*sum2; T=exp(-od);
   { float X=c0+2.*b*tout+tout*tout, ql=sqrt(RPL*RPL+X); float hh=max(X/(ql+RPL),0.); float cz=(Ro*sun.y+tout*cs)/ql; // the sun's light at the end reddens as it climbs through the air
     Ts=(cz<0. ? smoothstep(-1.,1.,(ql*sqrt(max(1.-cz*cz,0.))-RPL)/(ql*.0046)) : 1.)*trans(RPL+hh,min(cz,1.)); }
 }
-void airAlong(vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float G){ airMarch(uSun,GM,false,w,dist,S,T,Ts,G); }
+void airAlong(vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float G){ vec3 S2; airMarch(uSun,GM,false,false,uSun,S2,w,dist,S,T,Ts,G); }
 // the radiance buffer's air: the sun's light and, when it is below the sky, the moon's (its share of the sun's) scattered in
-void airAll(vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float G){ airMarch(uSun,GM,false,w,dist,S,T,Ts,G);
-  float wm=(uMoon.w>0. && uMoon.y>-.3) ? 1.-smoothstep(-.12,-.06,uSun.y) : 0.; // no march while the sun's light is millions of times the moon's, or the moon is well below the horizon
-  // (the moon is a plain disc: gm 0, no forward glow) the moon's light fades in as the sun's gets small beside it
-  if(wm>0.){ vec3 S2,T2,Ts2; float G2; airMarch(uMoon.xyz,0.,true,w,dist,S2,T2,Ts2,G2); S+=wm*${MOON_SHARE.toExponential(1)}*uMoon.w*S2; } }
+void airAll(vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float G){
+  float wm=(uMoon.w>0. && uMoon.y>-.3) ? 1.-smoothstep(-.12,-.06,uSun.y) : 0.; // no march for the moon while the sun's light is millions of times the moon's, or the moon is well below the horizon
+  // (the moon is a plain disc: gm 0, no forward glow) its light fades in as the sun's gets small beside it; one march, two lights
+  vec3 S2; airMarch(uSun,GM,false,wm>0.,uMoon.xyz,S2,w,dist,S,T,Ts,G); S+=wm*${MOON_SHARE.toExponential(1)}*uMoon.w*S2; }
 `;
   var AIR_TAIL = `vec3 airRay(vec3 v){ return normalize(uCr*v.x+uCu*v.y+uCo*v.z); }
 // a surface at the compressed point P: its real distance from the eye (the compression undone) and the direction there
@@ -5229,7 +5237,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
         }
       return busy;
     }
-    const pageDpr = () => Math.min(o.maxDpr ?? 3, window.devicePixelRatio || 1);
+    const pageDpr = () => Math.min(o.maxDpr ?? 2, window.devicePixelRatio || 1);
     function lensOf(f) {
       const cam = inputs.camera ? value(handles.get(inputs.camera)?.spec.camera, f) : void 0;
       return cam ? projection(cam, f).lens : [0, 0, 0];

@@ -648,7 +648,7 @@ export function scene(
     return busy;
   }
 
-  const pageDpr = (): number => Math.min(o.maxDpr ?? 3, window.devicePixelRatio || 1);
+  const pageDpr = (): number => Math.min(o.maxDpr ?? 2, window.devicePixelRatio || 1);
   /** the lens the scene is drawn through, for the light's view of each pixel: none (orthographic) when no camera is named */
   function lensOf(f: Frame): Vec3 {
     const cam = inputs.camera ? value(handles.get(inputs.camera)?.spec.camera, f) : undefined;
