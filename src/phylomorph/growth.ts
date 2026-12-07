@@ -1486,3 +1486,90 @@ export function record(draw: (E: unknown) => void, sunX: number | null = null, w
   return E.parts;
 }
 export { at, C, clamp, drawTuft, farRow, hex, leaf, mix, mul, PF, partNo, rng, SHAPES, smooth, spine, TR, tuftGenome };
+
+// ================================================================ a tree in 3-D
+// The shrub's rules (nodes laid one after another, 137.5 degrees of phyllotaxis between them, branches leaving at an angle,
+// everything from one number and a stream per part) with a third dimension: each axis carries a frame, its heading `f`
+// and a reference direction `r` about it. A node's azimuth round the axis (the phyllotaxis) picks the direction a branch or
+// a leaf leaves in, and the frame rolls a little as it grows. Metres; y up. Not drawn here: it returns 3-D paths.
+const v3 = {
+  add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
+  mul: (a, k) => [a[0] * k, a[1] * k, a[2] * k],
+  dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+  cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+  unit: (a) => {
+    const l = Math.hypot(a[0], a[1], a[2]) || 1;
+    return [a[0] / l, a[1] / l, a[2] / l];
+  },
+};
+/** `a` turned about the unit axis `k` by `t` */
+const turnAbout = (a, k, t) => {
+  const c = Math.cos(t),
+    s = Math.sin(t);
+  return v3.add(v3.add(v3.mul(a, c), v3.mul(v3.cross(k, a), s)), v3.mul(k, v3.dot(k, a) * (1 - c)));
+};
+/** a deciduous tree standing at the origin: axes (3-D paths with a half-width at each point) and leaves (a base, a heading, a facing) */
+export function growTree(no, height = 5.5) {
+  const up = [0, 1, 0],
+    axes = [],
+    leaves = [],
+    azi0 = rng(no, 'phyllotaxis')() * TAU;
+  function grow(id, base, f, r, order, N, step, azi, w0) {
+    const R = rng(no, id),
+      pts = [base];
+    let p = base;
+    const nodes = [];
+    for (let k = 0; k < N; k++) {
+      const q = R(),
+        s = step * (1 - 0.05 * k) * (0.85 + 0.3 * R());
+      // bend: toward the light (up) for the trunk, outward and down for the rest, with a little wander; then roll about the axis
+      const lift = order === 0 ? 0.28 : order === 1 ? 0.06 : -0.04;
+      f = v3.unit(v3.add(f, v3.add(v3.mul(up, lift), [(R() - 0.5) * 0.22, (R() - 0.5) * 0.12, (R() - 0.5) * 0.22])));
+      r = turnAbout(v3.unit(v3.add(r, v3.mul(f, -v3.dot(r, f)))), f, (q - 0.5) * 0.5);
+      p = v3.add(p, v3.mul(f, s));
+      pts.push(p);
+      const phi = azi + k * 2.39996,
+        side = v3.cross(f, r),
+        d = v3.unit(v3.add(v3.mul(r, Math.cos(phi)), v3.mul(side, Math.sin(phi))));
+      nodes.push({ p, f, r, d, phi, k });
+    }
+    axes.push({ pts, order, w0, n: partNo(no, id) });
+    for (const nd of nodes) {
+      const last = nd.k === N - 1;
+      // leaves: set round the stem, each with its own facing (a normal), mostly up, rolled about its own heading
+      if (order >= 1 && nd.k >= 1) {
+        const Lr = rng(no, id + ':leaf:' + nd.k);
+        for (const sgn of [1, -1]) {
+          const dir = v3.unit(v3.add(v3.mul(nd.f, 0.5), v3.add(v3.mul(sgn > 0 ? nd.d : turnAbout(nd.d, nd.f, 2.1), 0.9), v3.mul(up, 0.2))));
+          let n0 = v3.add(up, v3.mul(dir, -v3.dot(up, dir)));
+          if (Math.hypot(...n0) < 0.2) n0 = v3.cross(dir, nd.f);
+          const n = turnAbout(v3.unit(n0), dir, (Lr() - 0.5) * 1.6);
+          leaves.push({ at: nd.p, dir, n, len: height * (0.04 + 0.016 * Lr()), no: partNo(no, id + ':leaf:' + nd.k + ':' + sgn) });
+        }
+      }
+      if (last && order >= 1) {
+        const dir = nd.f;
+        leaves.push({ at: nd.p, dir, n: v3.unit(v3.add(up, v3.mul(dir, -v3.dot(up, dir)))), len: height * 0.05, no: partNo(no, id + ':tip') });
+      }
+      // a branch leaves at the node's azimuth, swung out from the axis; fewer toward the top and the ends
+      if (order < 2 && nd.k >= (order ? 1 : 3) && nd.k < N - 1 && rng(no, id + ':b:' + nd.k)() < (order ? 0.55 : 0.8)) {
+        const th = (order ? 0.7 : 1.0) + 0.2 * Math.abs(Math.sin(nd.phi)),
+          nf = v3.unit(v3.add(v3.mul(nd.f, Math.cos(th)), v3.mul(nd.d, Math.sin(th))));
+        const share = (nd.k / N) * 0;
+        grow(
+          id + '.' + nd.k,
+          nd.p,
+          nf,
+          nd.f,
+          order + 1,
+          order ? 4 : Math.max(4, Math.round(7 - nd.k * 0.35)),
+          height * (order ? 0.05 : 0.07) * (1 - 0.35 * (nd.k / N) - share),
+          nd.phi + 1.1,
+          w0 * (order ? 0.3 : 0.45),
+        );
+      }
+    }
+  }
+  grow('axis', [0, 0, 0], [0, 1, 0], [1, 0, 0], 0, 11, height / 11 / 1.05, azi0, height * 0.026);
+  return { axes, leaves };
+}
