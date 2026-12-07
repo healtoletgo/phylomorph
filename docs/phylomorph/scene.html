@@ -430,7 +430,8 @@ float cloudHG(float c, float g){ return (1.-g*g)/(12.566*pow(1.+g*g-2.*g*c,1.5))
 vec3 cloudsOver(vec3 w, vec3 X){
   int n=int(uCS.x); if(n==0 || w.y<.01) return X;
   vec3 S0,T0,Ts0; float G0; airSky(vec3(0.,1.,0.),S0,T0,Ts0,G0);
-  vec3 amb=S0+${glow};
+  vec3 Sd,Td,Tsd; float Gd; airSky(w,Sd,Td,Tsd,Gd); // the sunset band lights the cloud's shaded side as much as the zenith does
+  vec3 amb=mix(S0,Sd,.7)+${glow};
   float cs=dot(w,uSun), wm=1.-smoothstep(.06,.1,uSun.y), cm=dot(w,-uSun);
   vec2 sx=uSun.xz/max(uSun.y,.12);
   for(int i=${MAX_LAYERS}-1;i>=0;i--){ if(i>=n) continue; vec4 L=uCL[i];
