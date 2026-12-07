@@ -36,7 +36,12 @@ zoom, pan and animation. No gates.
 - [x] Quiet measurement (below).
 - [x] Pixel ratio capped at 2; the moon shares the sun's air march (8b3f02b).
 - [x] Occlusion and shadow rays 8 -> 4 directions, checkerboard (e4f1845); saving unmeasured (load 12).
-- [ ] Phone GPU by pass (49a4ded): piece 14.4 ms, field 6.4, ink 6.1, mesh 3.4 = 29.4. The piece pass (189k drops,
+- [x] The cost tool names draws by program (c6cfd17); the old "piece 12.6 ms" was the air-volume build (sun changes only).
+- Phone GPU by kind of frame (c6cfd17, full resolution): sun 39 (airvol 14.8), turn 35 (ink 8.9, field 8.8), eye zoom
+  25.8, overview zoom 40 (ink 19.3, field 17.5). Desktop: sun 63, turn 20.7, eye zoom 20.8, overview zoom 41.1.
+- [ ] (builder running) Overview zoom: ink and field ~37 ms on the phone.
+- [ ] Sun change: the air volume rebuilt per frame (32 slices x 16-step march): skip slices past the ray's end, or fewer.
+- [ ] Was: phone GPU by pass (49a4ded): piece 14.4 ms, field 6.4, ink 6.1, mesh 3.4 = 29.4. The piece pass (189k drops,
   grass overdraw?) is the target now. Re-measure on an idle machine.
 - [x] The cost tool (7764108): 15 s a run (--quick 8 s), medians, warm-up, interleaved diffs flagged within noise. Two
   runs: desktop 20.7/21.3 ms, phone 29.2/27.8 ms GPU at full resolution. Note: macOS mediaanalysisd and fseventsd
