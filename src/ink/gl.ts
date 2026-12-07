@@ -527,7 +527,7 @@ float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
 // one pattern term's value, 0..1, at a place of the surface
 float g2f(vec2 uq){ vec4 g=texture(uF2,clamp(uq,.5*uTexel,uSpan-.5*uTexel)); return floor(g.w/max(g.z,1e-4)+.5); } // the mesh's face flags: 1 back, 2 its outward normal faces away
 float g2b(vec2 uq){ return mod(g2f(uq),2.); }
-float g2v(vec2 uq){ vec4 g=texture(uF2,clamp(uq,.5*uTexel,uSpan-.5*uTexel)); float r=g.w/max(g.z,1e-4); float fr=(r-floor(r+.5))/.45; return fr>.025 ? clamp((fr-.05)/.95,0.,1.) : -1.; } // a world mesh's visibility of its key, or -1 for a surface that has none
+float g2v(vec2 uq){ vec4 g=texture(uF2,clamp(uq,.5*uTexel,uSpan-.5*uTexel)); float r=g.w/max(g.z,1e-4); float fr=(r-floor(r+.5))/.45; return (fr>.025 && texture(uF3,clamp(uq,.5*uTexel,uSpan-.5*uTexel)).w>.35) ? clamp((fr-.05)/.95,0.,1.) : -1.; } // a world mesh's visibility of its key (only a mesh writes one: the mean of drops' and pieces' flags where they overlap is not), or -1 for a surface that has none
 float patV(int k, vec2 uq){
   vec2 pp=vec2(uq.x/uSpan.x, 1.-uq.y/uSpan.y)*uRes, rest=(pp-uBox.xy)/max(uBox.zw,vec2(1.));
   float sc=uPatA[k].x, per=uPatB[k].x, src;
