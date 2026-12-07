@@ -21,7 +21,9 @@ Look, most visible first:
 - [ ] Close grass floats: no root, contact shadow or soil; near blades bead-like close up.
 - [ ] A dark band between the far beach and the sea (rc/f.png, turn=-25 fov=25).
 - [ ] Night grass blades a little lighter than the ground they stand on.
-- [ ] A moved eye stands in bare land: plants and the tree are resident round the origin, not the eye.
+- [x] Grass round a moved eye, by world cell (3a6b50c).
+- [ ] At a moved eye the near ground is flat, even green: no relief shading or cloud shadows (g4025.png). Something else
+  (the relief buffer, the ground's detail) is still baked round the origin.
 - [x] Phone pictures: `shot --phone` (a3505dd). The framing looks right.
 - Shawn's call: the sun disc near white at 0.46 (it is the brightest point; gold only very low); the overview on black.
 
