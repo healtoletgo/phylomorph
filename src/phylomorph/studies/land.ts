@@ -474,6 +474,18 @@ bind('compression', (v) => {
 bind('sun-phase', (v) => {
   state.phase = Number(v.value);
 });
+// one step of the sun at either end of its range; the sun's way is a circle, so a step past either end comes round
+for (const [id, dir] of [
+  ['sun-back', -1],
+  ['sun-on', 1],
+] as const) {
+  el(id).addEventListener('click', () => {
+    const r = el('sun-phase');
+    const step = Number(r.step);
+    r.value = String((((Number(r.value) + dir * step) % 1) + 1) % 1);
+    r.dispatchEvent(new Event('input'));
+  });
+}
 (window as unknown as { land: typeof state & { view: typeof view } }).land = Object.assign(state, { view });
 // a link can set the view: land.html#turn=120&sun=0.47
 for (const part of location.hash.slice(1).split('&')) {

@@ -1,4 +1,19 @@
 <style>
+.sun-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sun-row input {
+  flex: 1;
+  min-width: 0;
+}
+.sun-row button {
+  min-width: 36px;
+  min-height: 36px;
+  font-size: 20px;
+  line-height: 1;
+}
 main {
   width: min(100% - 24px, 1500px);
 }
@@ -75,7 +90,10 @@ figure.hero.full canvas {
     aria-label="The same land from the person's eye: a countryside to a far horizon, turning the other way"
   ></canvas>
 </figure>
-<div class="controls">
-  <label>Sun <input id="sun-phase" type="range" min="0" max="1" step="0.005" value="0.38"></label>
+<div class="controls sun-row">
+  <span>Sun</span>
+  <button type="button" id="sun-back" aria-label="Sun one step back">&lsaquo;</button>
+  <input id="sun-phase" type="range" min="0" max="1" step="0.002" value="0.38" aria-label="Sun">
+  <button type="button" id="sun-on" aria-label="Sun one step on">&rsaquo;</button>
 </div>
 <p id="land-status" role="status"></p>
