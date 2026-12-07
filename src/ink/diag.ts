@@ -136,58 +136,19 @@ export function report(settings: Lines): string {
   return groups.map(([g, ls]) => `${g}\n${ls.map(([k, v]) => `${k}: ${v}`).join('\n')}`).join('\n\n');
 }
 
-/** The Diagnostics button (top right of the page) and its panel; the text is made only when the panel opens. */
-export function diagnosticsButton(settings: () => Lines): void {
-  const css = document.createElement('style');
-  css.textContent = `
-#diag-btn{position:fixed;top:8px;right:8px;z-index:100;width:44px;height:44px;border-radius:22px;border:1px solid #0004;background:#fffd;color:#222;font:600 20px/1 system-ui;cursor:pointer;padding:0}
-#diag-panel{position:fixed;inset:8px;z-index:99;display:none;flex-direction:column;gap:8px;padding:12px;padding-top:60px;background:#fff;color:#111;border:1px solid #0004;border-radius:10px;font:14px system-ui}
-#diag-panel.open{display:flex}
-#diag-panel h2{margin:0;font-size:1rem;position:absolute;top:18px;left:14px}
-#diag-panel .bar{position:absolute;top:8px;right:62px;display:flex;gap:8px;align-items:center}
-#diag-panel button{color:#111;min-width:44px;min-height:44px;font:inherit;border-radius:8px;border:1px solid #0004;background:#fff;cursor:pointer;padding:0 14px}
-#diag-text{background:#f4f4f4;color:#111;border:1px solid #0003;flex:1;width:100%;box-sizing:border-box;font:12px/1.35 ui-monospace,monospace;white-space:pre;overflow:auto;resize:none}`;
-  document.head.append(css);
-  const btn = document.createElement('button');
-  btn.id = 'diag-btn';
-  btn.type = 'button';
-  btn.textContent = 'i';
-  btn.setAttribute('aria-label', 'Diagnostics');
-  btn.title = 'Diagnostics';
-  const panel = document.createElement('div');
-  panel.id = 'diag-panel';
-  panel.setAttribute('role', 'dialog');
-  panel.setAttribute('aria-label', 'Diagnostics');
-  panel.innerHTML =
-    '<h2>Diagnostics</h2><div class="bar"><span id="diag-done" role="status"></span><button type="button" id="diag-copy">Copy</button><button type="button" id="diag-x" aria-label="Close">×</button></div><textarea id="diag-text" readonly spellcheck="false"></textarea>';
-  document.body.append(btn, panel);
-  const text = panel.querySelector('textarea') as HTMLTextAreaElement;
-  const done = panel.querySelector('#diag-done') as HTMLElement;
-  const toggle = (): void => {
-    const open = !panel.classList.contains('open');
-    panel.classList.toggle('open', open);
-    if (open) {
-      done.textContent = '';
-      text.value = report(settings());
-    }
-  };
-  btn.addEventListener('click', toggle);
-  panel.querySelector('#diag-x')?.addEventListener('click', toggle);
-  panel.querySelector('#diag-copy')?.addEventListener('click', async () => {
-    let ok = false;
+/** Put text on the clipboard; false when the page may not (the caller then asks the person to select and copy). */
+export async function copyText(text: string, field?: HTMLTextAreaElement): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    if (!field) return false;
+    field.focus();
+    field.select();
     try {
-      await navigator.clipboard.writeText(text.value);
-      ok = true;
+      return document.execCommand('copy');
     } catch {
-      text.focus();
-      text.select();
-      try {
-        ok = document.execCommand('copy');
-      } catch {
-        ok = false;
-      }
+      return false;
     }
-    done.textContent = ok ? 'Copied' : 'Select the text and copy';
-    if (ok) setTimeout(() => (done.textContent = ''), 1500);
-  });
+  }
 }

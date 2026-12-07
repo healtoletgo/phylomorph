@@ -55,3 +55,377 @@ export function canvas(parent: HTMLElement, id: string, label: string, caption =
   figure.append(el, name);
   parent.append(figure);
 }
+
+// ---- the page as one view with its controls on it (design 16) ----
+
+/** One registry: a control's or action's name, its icon (24x24 line drawing) and its word. */
+const ICONS = {
+  eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  overview: 'M3 14c0-2.5 4-4.5 9-4.5s9 2 9 4.5-4 4.5-9 4.5-9-2-9-4.5zM8 9l4-5 4 5',
+  sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2',
+  compression: 'M3 12h7M7 8l3 4-3 4M21 12h-7M17 8l-3 4 3 4M12 5v14',
+  reset: 'M4 12a8 8 0 1 0 2.5-5.8M4 4v5h5',
+  full: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
+  exit: 'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5',
+  about: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v6M12 7.5v.5',
+  diagnostics: 'M3 12h4l3-7 4 14 3-7h4',
+} as const;
+type Icon = keyof typeof ICONS;
+export const REGISTRY: Record<string, { icon: Icon; label: string }> = {
+  eye: { icon: 'eye', label: 'Eye' },
+  overview: { icon: 'overview', label: 'Overview' },
+  sun: { icon: 'sun', label: 'Sun' },
+  compression: { icon: 'compression', label: 'Compression' },
+  reset: { icon: 'reset', label: 'Reset' },
+  full: { icon: 'full', label: 'Full screen' },
+  about: { icon: 'about', label: 'About' },
+  diagnostics: { icon: 'diagnostics', label: 'Diagnostics' },
+};
+
+const svg = (icon: Icon): string =>
+  `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[icon]}"/></svg>`;
+
+function node<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  cls = '',
+  parent?: HTMLElement,
+  text?: string,
+): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  parent?.append(e);
+  return e;
+}
+
+/** a press that repeats while held (and works from the keyboard) */
+function hold(b: HTMLElement, act: () => void): void {
+  let wait = 0;
+  let every = 0;
+  const stop = (): void => {
+    clearTimeout(wait);
+    clearInterval(every);
+  };
+  b.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    navigator.vibrate?.(6);
+    act();
+    wait = window.setTimeout(() => {
+      every = window.setInterval(act, 70);
+    }, 420);
+  });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave'] as const) b.addEventListener(ev, stop);
+  b.addEventListener('click', (e) => {
+    if (e.detail === 0) act();
+  });
+}
+
+/** A control: a named value with steps, shown in some views. Its icon and word come from REGISTRY by name. */
+export type Spec = {
+  name: string;
+  kind: 'number' | 'choice';
+  /** a number's value, or a choice's index */
+  value: number;
+  /** a number's range and step, or a choice's values */
+  steps: { min: number; max: number; step: number } | string[];
+  views: string[];
+  /** the period of a cyclic number (the Sun's is 1, a day): drawn as a ribbon, dragged without end; the value keeps counting */
+  cycle?: number;
+  show?: (v: number) => string;
+  set: (v: number) => void;
+};
+export type Handle = { value: () => number; set: (v: number) => void };
+type Lines = [string, string | number][];
+
+/** the ribbon of a cyclic control: labels slide under a fixed mark; drag either way for ever; a flick glides and eases to a stop */
+function ribbon(
+  into: HTMLElement,
+  spec: Spec,
+  get: () => number,
+  put: (v: number) => void,
+  label: (at: number) => string,
+): () => void {
+  const cycle = spec.cycle ?? 1;
+  const cv = node('canvas', 'ribbon', into);
+  cv.setAttribute('role', 'slider');
+  cv.setAttribute('aria-label', REGISTRY[spec.name]?.label ?? spec.name);
+  const PER = 520; // pixels to one cycle
+  const draw = (): void => {
+    const dpr = devicePixelRatio || 1;
+    const w = cv.clientWidth;
+    const h = cv.clientHeight;
+    if (!w) return;
+    if (cv.width !== Math.round(w * dpr)) {
+      cv.width = Math.round(w * dpr);
+      cv.height = Math.round(h * dpr);
+    }
+    const c = cv.getContext('2d');
+    if (!c) return;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, w, h);
+    const v = get();
+    const style = getComputedStyle(cv);
+    const ink = style.getPropertyValue('--text') || '#ece7db';
+    const gold = style.getPropertyValue('--gold') || '#f2c45e';
+    const n = 24; // marks to a cycle
+    const at = v / cycle;
+    const first = Math.floor(at - w / 2 / PER - 1);
+    c.textAlign = 'center';
+    c.font = '13px system-ui, sans-serif';
+    c.fillStyle = ink;
+    c.strokeStyle = ink;
+    for (let k = first * n; k <= (at + w / 2 / PER + 1) * n; k++) {
+      const x = w / 2 + (k / n - at) * PER;
+      if (x < -30 || x > w + 30) continue;
+      const major = k % 3 === 0;
+      c.globalAlpha = major ? 0.9 : 0.45;
+      c.beginPath();
+      c.moveTo(x, h - 4);
+      c.lineTo(x, h - (major ? 20 : 12));
+      c.stroke();
+      if (major) c.fillText(label(((((k / n) % 1) + 1) % 1) * cycle), x, h - 26);
+    }
+    c.globalAlpha = 1;
+    c.strokeStyle = gold;
+    c.lineWidth = 2.5;
+    c.beginPath();
+    c.moveTo(w / 2, 4);
+    c.lineTo(w / 2, h - 2);
+    c.stroke();
+  };
+  let glide = 0;
+  let drag: { x: number; v: number; last: number; at: number; speed: number } | undefined;
+  cv.addEventListener('pointerdown', (e) => {
+    cancelAnimationFrame(glide);
+    cv.setPointerCapture(e.pointerId);
+    drag = { x: e.clientX, v: get(), last: e.clientX, at: performance.now(), speed: 0 };
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const now = performance.now();
+    const dt = Math.max(1, now - drag.at);
+    // dragging right slides the ribbon right: the mark reads earlier
+    drag.speed = 0.7 * drag.speed + 0.3 * (-(e.clientX - drag.last) / PER / dt);
+    drag.last = e.clientX;
+    drag.at = now;
+    put(drag.v - ((e.clientX - drag.x) / PER) * cycle);
+  });
+  const lift = (): void => {
+    const d = drag;
+    drag = undefined;
+    if (!d || performance.now() - d.at > 80 || Math.abs(d.speed) < 1e-5) return;
+    let speed = d.speed * cycle;
+    let t = performance.now();
+    const go = (now: number): void => {
+      const dt = now - t;
+      t = now;
+      put(get() + speed * dt);
+      speed *= Math.exp(-dt / 320);
+      if (Math.abs(speed) > 2e-6) glide = requestAnimationFrame(go);
+    };
+    glide = requestAnimationFrame(go);
+  };
+  cv.addEventListener('pointerup', lift);
+  cv.addEventListener('pointercancel', () => {
+    drag = undefined;
+  });
+  return draw;
+}
+
+/**
+ * The page: one full-window view (the elements marked data-view in #app), a View choice top left, page actions top right,
+ * an icon bar along the bottom with one icon per control for the current view, and one panel at a time above the bar.
+ */
+export function page(o: {
+  views: string[];
+  view: string;
+  /** the view changed (the page keeps each view's own camera) */
+  change: (view: string, was: string) => void;
+  reset: (view: string) => void;
+  /** the About text (HTML) */
+  about: string;
+  diagnostics: () => Lines;
+  report: (settings: Lines) => string;
+  copy: (text: string, field: HTMLTextAreaElement) => Promise<boolean>;
+}): { control: (spec: Spec) => Handle; view: () => string } {
+  const app = document.getElementById('app');
+  if (!app) throw new Error('Missing #app');
+  let current = o.view;
+  const top = node('div', 'top left', app);
+  const acts = node('div', 'top right', app);
+  const panel = node('div', 'panel', app);
+  panel.hidden = true;
+  const bar = node('div', 'bar', app);
+  let opened = '';
+  const entries: { spec: Spec; button: HTMLButtonElement; refresh: () => void; v: number }[] = [];
+
+  const icon = (parent: HTMLElement, name: string, cls = 'icon'): HTMLButtonElement => {
+    const r = REGISTRY[name] ?? { icon: 'about' as Icon, label: name };
+    const b = node('button', cls, parent);
+    b.type = 'button';
+    b.setAttribute('aria-label', r.label);
+    b.innerHTML = svg(r.icon);
+    return b;
+  };
+  const close = (): void => {
+    opened = '';
+    panel.hidden = true;
+    panel.replaceChildren();
+    for (const b of document.querySelectorAll('#app .on')) b.classList.remove('on');
+  };
+  const open = (name: string, button: HTMLElement, fill: (into: HTMLElement) => (() => void) | undefined): void => {
+    const was = opened;
+    close();
+    if (was === name) return;
+    opened = name;
+    button.classList.add('on');
+    panel.hidden = false;
+    fill(panel)?.();
+  };
+
+  // View: a choice, top left
+  const views = node('div', 'segment', top);
+  const viewButtons = o.views.map((name) => {
+    const b = icon(views, name, 'icon word');
+    node('span', '', b, REGISTRY[name]?.label ?? name);
+    b.addEventListener('click', () => select(name));
+    return [name, b] as const;
+  });
+  const select = (name: string): void => {
+    if (name === current) return;
+    const was = current;
+    current = name;
+    show();
+    o.change(name, was);
+  };
+  const show = (): void => {
+    for (const [n, b] of viewButtons) b.setAttribute('aria-pressed', String(n === current));
+    for (const v of document.querySelectorAll<HTMLElement>('#app [data-view]'))
+      v.hidden = v.dataset['view'] !== current;
+    for (const e of entries) e.button.hidden = !e.spec.views.includes(current);
+    const own = entries.find((e) => e.spec.name === opened);
+    if (own?.button.hidden) close();
+  };
+
+  // page actions, top right: Reset, Full screen, About, Diagnostics
+  const reset = icon(acts, 'reset');
+  hold(reset, () => o.reset(current));
+  if (document.fullscreenEnabled) {
+    const full = icon(acts, 'full');
+    const flip = (): void => {
+      const on = document.fullscreenElement !== null;
+      full.innerHTML = svg(on ? 'exit' : 'full');
+      full.setAttribute('aria-label', on ? 'Exit full screen' : 'Full screen');
+    };
+    full.addEventListener('click', () => {
+      void (
+        document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
+      ).catch(() => undefined);
+    });
+    document.addEventListener('fullscreenchange', flip);
+  }
+  const about = icon(acts, 'about');
+  about.addEventListener('click', () =>
+    open('about', about, (into) => {
+      into.classList.add('text');
+      const body = node('div', 'about', into);
+      body.innerHTML = o.about;
+      return undefined;
+    }),
+  );
+  const diag = icon(acts, 'diagnostics');
+  diag.addEventListener('click', () =>
+    open('diagnostics', diag, (into) => {
+      into.classList.add('text');
+      const row = node('div', 'row', into);
+      node('strong', '', row, 'Diagnostics');
+      const done = node('span', 'done', row);
+      const copy = node('button', 'word', row, 'Copy');
+      copy.type = 'button';
+      const text = node('textarea', 'diag', into);
+      text.readOnly = true;
+      text.spellcheck = false;
+      text.value = o.report(o.diagnostics());
+      copy.addEventListener('click', () => {
+        void o.copy(text.value, text).then((ok) => {
+          done.textContent = ok ? 'Copied' : 'Select the text and copy';
+        });
+      });
+      return undefined;
+    }),
+  );
+  // a tap on the view closes the panel
+  app.addEventListener('pointerdown', (e) => {
+    if (opened && e.target instanceof HTMLCanvasElement && !e.target.classList.contains('ribbon')) close();
+  });
+
+  const control = (spec: Spec): Handle => {
+    const r = REGISTRY[spec.name] ?? { icon: 'about' as Icon, label: spec.name };
+    const entry = { spec, button: icon(bar, spec.name), refresh: (): undefined => undefined, v: spec.value };
+    const words = (v: number): string =>
+      spec.show?.(v) ?? (Array.isArray(spec.steps) ? (spec.steps[Math.round(v)] ?? '') : String(Number(v.toFixed(3))));
+    const put = (v: number): void => {
+      const range = Array.isArray(spec.steps) ? { min: 0, max: spec.steps.length - 1, step: 1 } : spec.steps;
+      let next = spec.cycle ? v : Math.min(range.max, Math.max(range.min, v));
+      if (spec.kind === 'choice') next = ((Math.round(v) % (range.max + 1)) + range.max + 1) % (range.max + 1);
+      entry.v = next;
+      spec.set(next);
+      entry.refresh();
+    };
+    const stepBy = (dir: number): void => {
+      const step = Array.isArray(spec.steps) ? 1 : spec.steps.step;
+      put(Math.round((entry.v + dir * step) / step) * step);
+    };
+    entries.push(entry);
+    show();
+    entry.button.addEventListener('click', () =>
+      open(spec.name, entry.button, (into) => {
+        into.classList.remove('text');
+        const head = node('div', 'row', into);
+        node('strong', '', head, r.label);
+        const value = node('output', '', head);
+        const line = node('div', 'row', into);
+        const back = node('button', 'step', line, '‹');
+        back.type = 'button';
+        back.setAttribute('aria-label', `${r.label} one step back`);
+        let draw: (() => void) | undefined;
+        if (spec.cycle)
+          draw = ribbon(
+            line,
+            spec,
+            () => entry.v,
+            put,
+            (at) => words(at),
+          );
+        else if (!Array.isArray(spec.steps)) {
+          const input = node('input', 'range', line);
+          input.type = 'range';
+          input.min = String(spec.steps.min);
+          input.max = String(spec.steps.max);
+          input.step = String(spec.steps.step);
+          input.setAttribute('aria-label', r.label);
+          input.addEventListener('input', () => put(input.valueAsNumber));
+          draw = () => {
+            input.value = String(entry.v);
+          };
+        } else node('span', 'choice', line);
+        const fwd = node('button', 'step', line, '›');
+        fwd.type = 'button';
+        fwd.setAttribute('aria-label', `${r.label} one step on`);
+        hold(back, () => stepBy(-1));
+        hold(fwd, () => stepBy(1));
+        entry.refresh = () => {
+          value.textContent = words(entry.v);
+          const c = line.querySelector('.choice');
+          if (c) c.textContent = words(entry.v);
+          draw?.();
+        };
+        entry.refresh();
+        return () => requestAnimationFrame(() => entry.refresh());
+      }),
+    );
+    return { value: () => entry.v, set: put };
+  };
+  show();
+  return { control, view: () => current };
+}

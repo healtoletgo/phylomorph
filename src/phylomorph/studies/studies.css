@@ -183,3 +183,213 @@ footer {
   aspect-ratio: 1 / 1;
   height: auto;
 }
+
+/* the page as one view with its controls on it (design 16): a study that is an app, not a document */
+body.app-page {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+#app {
+  position: fixed;
+  inset: 0;
+  background: #000;
+}
+#app canvas[data-view] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  border-radius: 0;
+  touch-action: none;
+}
+#app [hidden] {
+  display: none !important;
+}
+#app button {
+  font: inherit;
+  color: var(--text);
+  background: rgb(29 36 27 / 0.78);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    transform 0.08s,
+    background 0.08s,
+    color 0.08s;
+}
+#app button:active {
+  transform: scale(0.9);
+  background: var(--gold);
+  color: #1d241b;
+}
+#app button.on,
+#app button[aria-pressed="true"] {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+#app button:active svg {
+  stroke: #1d241b;
+}
+#app .top,
+#app .bar {
+  position: absolute;
+  display: flex;
+  gap: 8px;
+  z-index: 3;
+}
+#app .top {
+  top: max(10px, env(safe-area-inset-top));
+}
+#app .top.left {
+  left: max(10px, env(safe-area-inset-left));
+}
+#app .top.right {
+  right: max(10px, env(safe-area-inset-right));
+}
+#app .segment {
+  display: flex;
+  gap: 4px;
+}
+#app .bar {
+  left: 0;
+  right: 0;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  justify-content: center;
+}
+#app .panel {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(max(10px, env(safe-area-inset-bottom)) + 60px);
+  width: min(100% - 20px, 560px);
+  max-height: 62%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  background: rgb(35 43 32 / 0.92);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+#app .panel .row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#app .panel .row > strong {
+  flex: none;
+}
+#app .panel output {
+  margin-left: auto;
+  color: var(--gold);
+}
+#app .panel .about {
+  overflow: auto;
+  color: var(--muted);
+}
+#app .panel .about p {
+  margin: 0 0 10px;
+}
+#app .panel .done {
+  margin-left: auto;
+  color: var(--muted);
+}
+#app .panel textarea {
+  -webkit-user-select: text;
+  user-select: text;
+  flex: 1;
+  min-height: 160px;
+  background: #1a2018;
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font:
+    12px / 1.35 ui-monospace,
+    monospace;
+  white-space: pre;
+  resize: none;
+}
+#app .step {
+  flex: none;
+  width: 48px;
+  font-size: 30px;
+  line-height: 1;
+  padding: 0;
+}
+#app .choice {
+  flex: 1;
+  text-align: center;
+}
+#app .ribbon {
+  flex: 1;
+  min-width: 0;
+  height: 64px;
+  border-radius: 12px;
+  background: rgb(0 0 0 / 0.3);
+  touch-action: none;
+  cursor: grab;
+}
+#app input.range {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  margin: 0;
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+  touch-action: pan-x;
+}
+#app input.range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+}
+#app input.range::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+}
+#app input.range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 28px;
+  height: 28px;
+  margin-top: -11px;
+  border-radius: 50%;
+  background: var(--gold);
+  border: 0;
+}
+#app input.range::-moz-range-thumb {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--gold);
+  border: 0;
+}
+@media (max-width: 560px) {
+  #app .segment button span {
+    display: none;
+  }
+}

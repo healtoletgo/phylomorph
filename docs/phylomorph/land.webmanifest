@@ -1,0 +1,15 @@
+{
+  "name": "Land · Phylomorph",
+  "short_name": "Land",
+  "start_url": "land.html",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "icons": [
+    {
+      "src": "img/mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

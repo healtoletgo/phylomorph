@@ -16,6 +16,7 @@ const COMMIT = (() => {
     return 'unknown';
   }
 })();
+const APPS = new Set(['land']);
 const MARK = '<!-- SCENE SCRIPT -->';
 const STUDIES = [
   ['ink', 'Ink'],
@@ -24,6 +25,31 @@ const STUDIES = [
   ['board', 'Light board'],
   ['land', 'Land'],
 ] as const;
+
+/** a study that is one full-window view with its controls on it (design 16): no nav, no main, a home-screen web app */
+function appPage(name: string, key: string, css: string, content: string): string {
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="${name}">
+<meta name="theme-color" content="#000000">
+<title>${name} · Phylomorph</title>
+<link rel="icon" href="img/mark.svg" type="image/svg+xml">
+<link rel="manifest" href="${key}.webmanifest">
+<style>${css}</style>
+</head>
+<body class="app-page">
+${content.trim()}
+${MARK}
+</body>
+</html>
+`;
+}
 
 function studyPage(key: string, name: string, css: string, content: string): string {
   const links = [
@@ -61,7 +87,9 @@ export async function buildPhylomorph(): Promise<string[]> {
     ...STUDIES.map(([key, label]) => ({
       key,
       entry: `studies/${key}.ts`,
-      html: studyPage(key, label, css, readFileSync(join(SRC, `studies/${key}.html`), 'utf8')),
+      html: APPS.has(key)
+        ? appPage(label, key, css, readFileSync(join(SRC, `studies/${key}.html`), 'utf8'))
+        : studyPage(key, label, css, readFileSync(join(SRC, `studies/${key}.html`), 'utf8')),
     })),
   ];
   const output = await Promise.all(
@@ -86,6 +114,19 @@ export async function buildPhylomorph(): Promise<string[]> {
   );
   return output.map(({ key, path, page }) => {
     writeFileSync(path, page);
+    if (APPS.has(key)) {
+      const label = STUDIES.find(([k]) => k === key)?.[1] ?? key;
+      const manifest = {
+        name: `${label} · Phylomorph`,
+        short_name: label,
+        start_url: `${key}.html`,
+        display: 'standalone',
+        background_color: '#000000',
+        theme_color: '#000000',
+        icons: [{ src: 'img/mark.svg', sizes: 'any', type: 'image/svg+xml' }],
+      };
+      writeFileSync(join(DOCS, `${key}.webmanifest`), JSON.stringify(manifest, null, 2));
+    }
     return `docs/phylomorph/${key}.html (${(Buffer.byteLength(page) / 1024).toFixed(0)} KB)`;
   });
 }

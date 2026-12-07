@@ -1,5 +1,5 @@
 import { exposureFromAir, lightFromAir, type SkyLight } from '../../ink/air.ts';
-import { diagnosticsButton } from '../../ink/diag.ts';
+import { copyText, report } from '../../ink/diag.ts';
 import {
   type Camera,
   COMPRESSION_RADIUS,
@@ -17,9 +17,8 @@ import {
 import { growTree } from '../growth.ts';
 import { sunWay } from '../home-kit.ts';
 import { heightAt, landHeights, ground as makeGround, person as makePerson } from '../land.ts';
-import { demo, size } from './study.ts';
+import { demo, page, size } from './study.ts';
 
-const el = (id: string): HTMLInputElement => document.getElementById(id) as HTMLInputElement;
 const TAU = Math.PI * 2;
 const ELEVATION = (35 * Math.PI) / 180;
 const BREATH_MS = 10000;
@@ -41,9 +40,13 @@ const view: { fov: number; tilt: number; dist: number; pan: [number, number] } =
   dist: 1,
   pan: [0, 0],
 };
-const scenes: Scene[] = [];
+/** each view's scene, camera reset and own turn; only the view on show is drawn */
+const scenes: Record<string, Scene> = {};
+const resets: Record<string, () => void> = {};
+const turns: Record<string, number> = {};
+let showing = 'eye';
 const drawAll = (): void => {
-  for (const s of scenes) s.draw();
+  scenes[showing]?.draw();
 };
 const redraw = drawAll;
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
@@ -128,7 +131,8 @@ const skyLightAt = (w: V): SkyLight => {
   if (!airLit || Math.abs(airLit.at - w[1]) > 1e-4) airLit = { at: w[1], light: lightFromAir(w) };
   return airLit.light;
 };
-const sunAt = (_f: Frame): V => sunWay(state.phase);
+/** the sun's value keeps counting through the days; its way is one circle a day */
+const sunAt = (_f: Frame): V => sunWay(((state.phase % 1) + 1) % 1);
 const heightOfSun = (f: Frame): number => sunAt(f)[1] / 0.55;
 /** the tree, grown once by the plant code (growth.ts), standing 3.5 m from the person; 5.5 m tall */
 const TREE_AT: [number, number] = [2.2, 2.7];
@@ -188,9 +192,10 @@ function viewer(id: string, fromEye: boolean): void {
   };
 
   const made = demo(id, build, { night: false, live: false, clock: () => performance.now() - t0 });
-  scenes.push(made);
+  const name = fromEye ? 'eye' : 'overview';
+  scenes[name] = made;
   made.canvas.style.background = '#000';
-  steer(made.canvas, fromEye);
+  resets[name] = steer(made.canvas, fromEye);
 
   function build(s: Scene): void {
     /** the stars laid out again only when the camera, the size or the compression changes (not for the sun) */
@@ -329,16 +334,8 @@ function viewer(id: string, fromEye: boolean): void {
   }
 }
 
-const isFull = (frame: HTMLElement): boolean =>
-  document.fullscreenElement === frame || frame.classList.contains('full');
-
-/** One finger or the mouse looks (the eye) or turns the land (the overview); two fingers pinch to zoom, and pan the overview; Ctrl+wheel zooms; double-tap resets. Each view has a Full screen and a Reset button. */
-function steer(canvas: HTMLCanvasElement, fromEye: boolean): void {
-  const frame = canvas.closest('figure') as HTMLElement;
-  const touchAction = (): void => {
-    canvas.style.touchAction = isFull(frame) ? 'none' : 'pan-y';
-  };
-  touchAction();
+/** One finger or the mouse looks (the eye) or turns the land (the overview); two fingers pinch to zoom, and pan the overview; Ctrl+wheel zooms; double-tap resets. Returns the view's reset. */
+function steer(canvas: HTMLCanvasElement, fromEye: boolean): () => void {
   const reset = (): void => {
     if (fromEye) {
       view.fov = FOV0;
@@ -349,40 +346,6 @@ function steer(canvas: HTMLCanvasElement, fromEye: boolean): void {
     }
     redraw();
   };
-  // the buttons
-  const bar = document.createElement('div');
-  bar.className = 'viewbar';
-  const button = (text: string, label: string, act: () => void): HTMLButtonElement => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = text;
-    b.setAttribute('aria-label', label);
-    b.addEventListener('click', act);
-    bar.append(b);
-    return b;
-  };
-  button('Reset', fromEye ? 'Reset the eye view' : 'Reset the overview', reset);
-  const full = button('Full screen', 'Full screen', () => {
-    void (async () => {
-      if (isFull(frame)) {
-        frame.classList.remove('full');
-        if (document.fullscreenElement === frame) await document.exitFullscreen();
-      } else if (document.fullscreenEnabled && frame.requestFullscreen) {
-        try {
-          await frame.requestFullscreen();
-        } catch {
-          frame.classList.add('full');
-        }
-      } else frame.classList.add('full');
-      changed();
-    })();
-  });
-  const changed = (): void => {
-    full.textContent = isFull(frame) ? 'Exit full screen' : 'Full screen';
-    touchAction();
-  };
-  frame.append(bar);
-  document.addEventListener('fullscreenchange', changed);
 
   // pointers
   const down = new Map<number, [number, number]>();
@@ -468,8 +431,7 @@ function steer(canvas: HTMLCanvasElement, fromEye: boolean): void {
       // the scene follows the finger: dragging right looks left (turn grows), dragging down looks up
       const across = view.fov / canvas.clientWidth;
       setTurn(start.turn + dx * across);
-      // a mouse tilts anywhere; a finger only in full screen, since inline its vertical drag scrolls the page
-      if (isFull(frame) || e.pointerType === 'mouse') setTilt(start.tilt + dy * across);
+      setTilt(start.tilt + dy * across);
     } else setTurn(start.turn - (dx * 180) / canvas.clientWidth);
   });
   const lift = (e: PointerEvent): void => {
@@ -491,7 +453,6 @@ function steer(canvas: HTMLCanvasElement, fromEye: boolean): void {
   canvas.addEventListener(
     'wheel',
     (e) => {
-      if (!e.ctrlKey && !isFull(frame)) return;
       e.preventDefault();
       const zoom = Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.002));
       if (fromEye) setFov(view.fov * zoom);
@@ -499,67 +460,81 @@ function steer(canvas: HTMLCanvasElement, fromEye: boolean): void {
     },
     { passive: false },
   );
+  return reset;
 }
 
 viewer('land-view', false);
 viewer('eye-view', true);
-const bind = (id: string, apply: (v: HTMLInputElement) => void): void => {
-  const input = el(id);
-  input.addEventListener('input', () => {
-    apply(input);
-    drawAll();
-  });
-  apply(input);
+const hash = new URLSearchParams(location.hash.slice(1));
+showing = hash.get('view') === 'overview' ? 'overview' : 'eye';
+turns['eye'] = turns['overview'] = state.turn;
+const clock = (v: number): string => {
+  const m = Math.round(((((v * 24 + 6) % 24) + 24) % 24) * 60) % 1440;
+  if (m === 0) return 'midnight';
+  if (m === 720) return 'noon';
+  const hour = Math.floor(m / 60) % 12 || 12;
+  return `${hour}${m % 60 ? `:${String(m % 60).padStart(2, '0')}` : ''} ${m < 720 ? 'am' : 'pm'}`;
 };
-bind('compression', (v) => {
-  state.squeeze = Number(v.value);
-  ground = makeGround(state.squeeze);
-  const words = state.squeeze <= 0 ? 'Real' : state.squeeze >= 1 ? 'Compressed' : `${Math.round(state.squeeze * 100)}%`;
-  el('compression-value').textContent = words;
+const shell = page({
+  views: ['eye', 'overview'],
+  view: showing,
+  change: (v, was) => {
+    turns[was] = state.turn;
+    showing = v;
+    state.turn = turns[v] ?? state.turn;
+    drawAll();
+  },
+  reset: (v) => resets[v]?.(),
+  about: (document.getElementById('about') as HTMLTemplateElement).innerHTML,
+  diagnostics: () => diagnosticsLines(),
+  report,
+  copy: copyText,
 });
-bind('sun-phase', (v) => {
-  state.phase = Number(v.value);
+const sun = shell.control({
+  name: 'sun',
+  kind: 'number',
+  value: state.phase,
+  steps: { min: -Infinity, max: Infinity, step: 1 / 48 },
+  views: ['eye', 'overview'],
+  cycle: 1,
+  show: clock,
+  set: (v) => {
+    state.phase = v;
+    drawAll();
+  },
 });
-// one step of the sun at either end of its range; the sun's way is a circle, so a step past either end comes round
-for (const [id, dir] of [
-  ['sun-back', -1],
-  ['sun-on', 1],
-] as const) {
-  el(id).addEventListener('click', () => {
-    const r = el('sun-phase');
-    const step = Number(r.step);
-    r.value = String((((Number(r.value) + dir * step) % 1) + 1) % 1);
-    r.dispatchEvent(new Event('input'));
-  });
-}
+const squeeze = shell.control({
+  name: 'compression',
+  kind: 'number',
+  value: state.squeeze,
+  steps: { min: 0, max: 1, step: 0.01 },
+  views: ['overview'],
+  show: (v) => (v <= 0 ? 'Real' : v >= 1 ? 'Compressed' : `${Math.round(v * 100)}%`),
+  set: (v) => {
+    state.squeeze = v;
+    ground = makeGround(v);
+    drawAll();
+  },
+});
 (window as unknown as { land: typeof state & { view: typeof view } }).land = Object.assign(state, { view });
-// a link can set the view: land.html#turn=120&sun=0.47
-for (const part of location.hash.slice(1).split('&')) {
-  const [name, value] = part.split('=');
-  if (name === 'turn') {
-    setTurn(Number(value));
-  }
-  if (name === 'compression') {
-    el('compression').value = String(value);
-    el('compression').dispatchEvent(new Event('input'));
-  }
-  if (name === 'sun') {
-    state.phase = Number(value);
-    el('sun-phase').value = String(value);
-  }
-}
+// a link can set the view: land.html#turn=120&sun=0.47&view=overview
+if (hash.has('turn')) setTurn(Number(hash.get('turn')));
+turns['eye'] = turns['overview'] = state.turn;
+if (hash.has('compression')) squeeze.set(Number(hash.get('compression')));
+if (hash.has('sun')) sun.set(Number(hash.get('sun')));
 if (location.hash.includes('shot')) {
   const c = document.getElementById('land-view') as HTMLCanvasElement;
   c.style.cssText += ';position:fixed;left:0;top:0;width:1280px;height:720px;z-index:9;border-radius:0';
 }
 
 const r3 = (v: readonly number[]): string => v.map((x) => Number(x.toPrecision(5))).join(' ');
-diagnosticsButton(() => {
-  const w = sunWay(state.phase);
+function diagnosticsLines(): [string, string | number][] {
+  const w = sunWay(((state.phase % 1) + 1) % 1);
   const l = lightFromAir(w);
   const e = exposureFromAir(w, l);
   return [
-    ['sun phase', state.phase],
+    ['sun phase (keeps counting; read modulo 1)', state.phase],
+    ['view', showing],
     ['compression', state.squeeze],
     ['turn (degrees, both views)', Number((state.turn / DEG).toFixed(2))],
     ['eye tilt (degrees)', view.tilt],
@@ -576,4 +551,4 @@ diagnosticsButton(() => {
     ['exposure', Number(e.exposure.toPrecision(5))],
     ['night', Number(e.night.toPrecision(5))],
   ];
-});
+}
