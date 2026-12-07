@@ -2600,7 +2600,8 @@ void airMarch(vec3 sun, float gm, bool moon, vec3 w, float dist, out vec3 S, out
 void airAlong(vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float G){ airMarch(uSun,GM,false,w,dist,S,T,Ts,G); }
 // the radiance buffer's air: the sun's light and, when it is below the sky, the moon's (its share of the sun's) scattered in
 void airAll(vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float G){ airMarch(uSun,GM,false,w,dist,S,T,Ts,G);
-  float wm=1.-smoothstep(.06,.1,uSun.y); // (the moon is a plain disc: gm 0, no forward glow) the moon's light fades in as the sun's gets small beside it
+  float wm=(uMoon.w>0. && uMoon.y>-.3) ? 1.-smoothstep(-.12,-.06,uSun.y) : 0.; // no march while the sun's light is millions of times the moon's, or the moon is well below the horizon
+  // (the moon is a plain disc: gm 0, no forward glow) the moon's light fades in as the sun's gets small beside it
   if(wm>0.){ vec3 S2,T2,Ts2; float G2; airMarch(uMoon.xyz,0.,true,w,dist,S2,T2,Ts2,G2); S+=wm*${MOON_SHARE.toExponential(1)}*uMoon.w*S2; } }
 `;
   var AIR_TAIL = `vec3 airRay(vec3 v){ return normalize(uCr*v.x+uCu*v.y+uCo*v.z); }
@@ -2724,7 +2725,7 @@ void main(){
   float gF=length(vec2(f0(uv+vec2(uTexel.x,0.)).x-f0(uv-vec2(uTexel.x,0.)).x, f0(uv+vec2(0.,uTexel.y)).x-f0(uv-vec2(0.,uTexel.y)).x))/(2.*tp.x);
   float lo=1.-min(${(1 - LO).toFixed(2)}, .75*gF)-.5*uSoft, hi=1.+min(${(HI - 1).toFixed(2)}, .75*gF)+uSoft;
   float Fs=0.; // nearer ink takes light from what is behind it: the field a little away from the light, softened
-  if(uShadow.z>0.){ for(int i=-2;i<=2;i++) for(int j=-2;j<=2;j++) Fs+=min(2.,f0( uv+(uShadow.xy+vec2(i,j)*uShadow.w)*uTexel).x); Fs/=25.; }
+  if(uShadow.z>0.){ for(int i=-1;i<=1;i++) for(int j=-1;j<=1;j++) Fs+=min(2.,f0( uv+(uShadow.xy+vec2(i,j)*uShadow.w*1.67)*uTexel).x); Fs/=9.; }
   float sa=uShadow.z*dr.w*smoothstep(.15,1.2,Fs);
   float rim=smoothstep(.12,lo,F);
   if(F<.12 && sa<.002 && dr.z<=0.) discard;

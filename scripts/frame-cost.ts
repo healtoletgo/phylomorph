@@ -2,7 +2,7 @@
 // load-to-first-frame, CPU ms per frame, and GPU ms per frame total and by part, at 1280x720 and at a phone's 390x844 at dpr 3.
 //   npm run cost [-- --steps 24] [--page land.html] [--timeout 120000]
 // The GPU by part: EXT_disjoint_timer_query_webgl2 on every draw, grouped by program (field, piece, mesh, contour, surface, light,
-// ink, sky, tone). What no draw call separates (the air march, the ridges' air-shadow, the moon's second march) is switched off in
+// ink, sky, tone). What no draw call separates (the air march, the moon's second march) is switched off in
 // turn (uniform or shader source edited by a script injected before the page, so the page itself is untouched) and the GPU total is
 // differenced. Needs the timer query: fails without it.
 
@@ -332,11 +332,10 @@ try {
     await set([]);
     // shader edits apply when a program is made: a second injected script sets them, and the page is loaded again
     for (const [name, edits] of [
-      ['ridges air-shadow (ridgeVis, 12 taps per air step)', [['ridgeVis(vec3(0.,EYEH,0.)+w*tm, sun)', '1.0']]],
       ["moon's second march (airAll)", [['if(wm>0.){', 'if(false){']]],
       ['ink: occlusion and shadow rays (8 taps x 3 loops)', [['if((key>0. || aoOn) && F>=1.){', 'if(false){']]],
       ['ink: light through the body (pathIn)', [['if(amount>0.){', 'if(false){']]],
-      ['ink: the soft shadow (25 taps)', [['if(uShadow.z>0.){', 'if(false){']]],
+      ['ink: the soft shadow (9 taps)', [['if(uShadow.z>0.){', 'if(false){']]],
     ] as [string, [string, string][]][]) {
       const sid = (await send('Page.addScriptToEvaluateOnNewDocument', {
         source: `window.__cost.edits=${JSON.stringify(edits)};`,
