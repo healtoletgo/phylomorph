@@ -143,8 +143,12 @@ Improved since round 3: blotches gone, the cone and pools gone, sunset clouds co
 - [x] Sun halo: a stray // swallowed the glow (4ccca05). The disc is still near-white (the tone step's path to white).
 - [x] One light, Part 1: vis() (5f37ddd), ambient() (fc9baad, af3a1b6), reach and gloss (7ae168a, 20a056d).
   Part 2 (one field pass) measured slower and dropped; invalidation was the win (cf19983).
-- [ ] (builder running) Gloss conserves light (diffuse x (1-F)); the sea's hard-edged two tones.
-- [ ] (builder running) Range: vertical green and purple streaks down its face.
+- [x] The sea's band was a cloud's shadow read by one tap: soft edge, and the shadow takes only the sun and glitter
+  (52952df). Every thing takes the sky dome; glossy diffuse x (1-F), the mirror x F; the kind test gone (5b32554).
+- [ ] Sand and shallows under a cloud's shadow read dark slate (dome only): check the dome's share against the key.
+- [ ] (builder running) Range streaks: not ridgeVis, in-scatter or the horizon lattice; testing the forest/rock map
+  stretched down cliffs.
+- [ ] (builder running) One light, step 4: dead lines out; FS_INK's light read top to bottom.
 - [ ] Dusk 0.49: salmon clouds hard-edged.
 - Not taken: "no moon at night" (the moon is where it is; the default view doesn't face it). Overview void: asked Shawn.
 
