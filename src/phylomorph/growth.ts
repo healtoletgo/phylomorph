@@ -1523,7 +1523,7 @@ export function growTree(no, height = 5.5) {
       const q = R(),
         s = step * (1 - 0.05 * k) * (0.85 + 0.3 * R());
       // bend: toward the light (up) for the trunk, outward and down for the rest, with a little wander; then roll about the axis
-      const lift = order === 0 ? 0.28 : order === 1 ? 0.06 : -0.04;
+      const lift = order === 0 ? 0.28 : order === 1 ? 0.1 : order === 2 ? 0.02 : -0.03;
       f = v3.unit(v3.add(f, v3.add(v3.mul(up, lift), [(R() - 0.5) * 0.22, (R() - 0.5) * 0.12, (R() - 0.5) * 0.22])));
       r = turnAbout(v3.unit(v3.add(r, v3.mul(f, -v3.dot(r, f)))), f, (q - 0.5) * 0.5);
       p = v3.add(p, v3.mul(f, s));
@@ -1537,23 +1537,30 @@ export function growTree(no, height = 5.5) {
     for (const nd of nodes) {
       const last = nd.k === N - 1;
       // leaves: set round the stem, each with its own facing (a normal), mostly up, rolled about its own heading
-      if (order >= 1 && nd.k >= 1) {
+      if (order >= 2 || order === 1) {
         const Lr = rng(no, id + ':leaf:' + nd.k);
         for (const sgn of [1, -1]) {
           const dir = v3.unit(v3.add(v3.mul(nd.f, 0.5), v3.add(v3.mul(sgn > 0 ? nd.d : turnAbout(nd.d, nd.f, 2.1), 0.9), v3.mul(up, 0.2))));
           let n0 = v3.add(up, v3.mul(dir, -v3.dot(up, dir)));
           if (Math.hypot(...n0) < 0.2) n0 = v3.cross(dir, nd.f);
           const n = turnAbout(v3.unit(n0), dir, (Lr() - 0.5) * 1.6);
-          leaves.push({ at: nd.p, dir, n, len: height * (0.04 + 0.016 * Lr()), no: partNo(no, id + ':leaf:' + nd.k + ':' + sgn) });
+          leaves.push({ at: nd.p, dir, n, len: height * (0.022 + 0.008 * Lr()), no: partNo(no, id + ':leaf:' + nd.k + ':' + sgn) });
         }
       }
+      // a cluster at each twig's end: a few leaves fanned about the heading
       if (last && order >= 1) {
-        const dir = nd.f;
-        leaves.push({ at: nd.p, dir, n: v3.unit(v3.add(up, v3.mul(dir, -v3.dot(up, dir)))), len: height * 0.05, no: partNo(no, id + ':tip') });
+        const Tr = rng(no, id + ':tip'),
+          m = order >= 2 ? 5 : 3;
+        for (let j = 0; j < m; j++) {
+          const dir = v3.unit(v3.add(turnAbout(v3.add(nd.f, v3.mul(nd.d, 0.9)), nd.f, (j / m) * TAU + Tr()), v3.mul(up, 0.15)));
+          let n0 = v3.add(up, v3.mul(dir, -v3.dot(up, dir)));
+          if (Math.hypot(...n0) < 0.2) n0 = v3.cross(dir, nd.f);
+          leaves.push({ at: nd.p, dir, n: turnAbout(v3.unit(n0), dir, (Tr() - 0.5) * 1.6), len: height * (0.024 + 0.008 * Tr()), no: partNo(no, id + ':tip:' + j) });
+        }
       }
       // a branch leaves at the node's azimuth, swung out from the axis; fewer toward the top and the ends
-      if (order < 2 && nd.k >= (order ? 1 : 3) && nd.k < N - 1 && rng(no, id + ':b:' + nd.k)() < (order ? 0.55 : 0.8)) {
-        const th = (order ? 0.7 : 1.0) + 0.2 * Math.abs(Math.sin(nd.phi)),
+      if (order < 3 && nd.k >= (order ? 1 : 2) && nd.k < N - 1 && rng(no, id + ':b:' + nd.k)() < (order ? 0.7 : 0.85)) {
+        const th = (order ? 0.8 : 1.0) + 0.2 * Math.abs(Math.sin(nd.phi)),
           nf = v3.unit(v3.add(v3.mul(nd.f, Math.cos(th)), v3.mul(nd.d, Math.sin(th))));
         const share = (nd.k / N) * 0;
         grow(
@@ -1562,10 +1569,10 @@ export function growTree(no, height = 5.5) {
           nf,
           nd.f,
           order + 1,
-          order ? 4 : Math.max(4, Math.round(7 - nd.k * 0.35)),
-          height * (order ? 0.05 : 0.07) * (1 - 0.35 * (nd.k / N) - share),
+          order === 2 ? 3 : order ? 5 : Math.max(5, Math.round(8 - nd.k * 0.3)),
+          height * (order === 2 ? 0.04 : order ? 0.06 : 0.09) * (1 - 0.35 * (nd.k / N) - share),
           nd.phi + 1.1,
-          w0 * (order ? 0.3 : 0.45),
+          w0 * (order ? 0.35 : 0.45),
         );
       }
     }
