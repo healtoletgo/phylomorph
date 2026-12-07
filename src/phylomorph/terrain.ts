@@ -13,8 +13,6 @@ export const AROUND = 720;
 export const GROWTH = 1.025;
 export const FIRST = 0.06;
 export const SEA = -14;
-/** the sea's side of the shore a few hundred metres north of the eye */
-export const SHORE_NORTH = 260;
 
 /** the grid's radii: 0, then FIRST growing by GROWTH, ending at FAR */
 export function radii(): number[] {
@@ -92,11 +90,11 @@ float alpine(vec2 p) {
   }
   return (0.3 + 0.8 * dome) * a / 1.5;
 }
-// how far past the shore p lies (metres, negative on land): sea to the north and, farther south, to the east
+// how far past the shore p lies (metres, negative on land): a broad tilt (low toward the north-east, high toward the range)
+// bent by continental noise at three scales: the one coast, bays and headlands, and the sea is where this is above zero
 float coast(vec2 p) {
-  float dn = -p.y - ${SHORE_NORTH.toFixed(1)};
-  float de = (p.x - (800.0 - 0.1 * p.y)) * 0.95;
-  return max(dn, de) + 380.0 * gn(p / 2600.0, 70u).x;
+  float tilt = dot(p, vec2(0.95, 0.1)) - 14500.0;
+  return tilt + 2800.0 * gn(p / 14000.0 + 5.0, 70u).x + 900.0 * gn(p / 3800.0, 71u).x + 220.0 * gn(p / 1300.0, 72u).x;
 }
 float rawLand(vec2 p, float R, float inland) {
   float tame = (0.3 + 0.7 * inland) * (1.0 - 0.85 * smoothstep(0.0, 700.0, p.x));
@@ -113,7 +111,10 @@ float rawLand(vec2 p, float R, float inland) {
   // the range: peaks to 4 km standing behind the foothills, easing toward the sea
   float env = smoothstep(9500.0, 15500.0, s) * (1.0 - 0.6 * smoothstep(0.0, 5000.0, p.x));
   float range = 3900.0 * pow(alpine(p), 1.15) * env * inland;
-  return m + foot + range + lift;
+  // the ring: high hills and low ranges standing round to the west and north (the eye in a valley), dropping toward the sea
+  float ringAt = 0.5 + 0.5 * gn(p / 7000.0 + 9.0, 50u).x * 1.4;
+  float ring = (350.0 + 900.0 * clamp(ringAt, 0.0, 1.0) + 700.0 * clamp(0.5 + swells(p / 2400.0, 52u, 3), 0.0, 1.0)) * smoothstep(2500.0, 9000.0, R) * inland * smoothstep(8000.0, 12500.0, -coast(p));
+  return m + foot + range + lift + ring;
 }
 float kept(float x, float f) { return 0.5 * (x + f + sqrt((x - f) * (x - f) + 100.0)); }
 float terrainHeight(vec2 p) {
