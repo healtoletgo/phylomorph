@@ -154,6 +154,15 @@ function ramp(R: number): Rgb {
   }
   return base;
 }
+/** the steepest slope within a ring or two and a column or two: a cliff's foot is the cliff's, so the meadow's green stops at its
+ * own vertices and cannot fan up between them */
+function steepNear(R: number, a: number): number {
+  const da = ((Math.PI * 2) / AROUND) * 2;
+  let m = 0;
+  for (const fr of [0.93, 0.97, 1, 1.03, 1.07])
+    for (const fa of [-1, 0, 1]) m = Math.max(m, slopeDeg(R * fr, a + fa * da));
+  return m;
+}
 /** the colour at real distance R and bearing a: deep olive near, sage, then a low-frequency field of muted yellow-green and
  * golden ochre meadows across the middle, then blue-green, blue-grey and lavender on the mountains, less saturated outward */
 export function colourAt(R: number, a = 0): Rgb {
@@ -164,13 +173,14 @@ export function colourAt(R: number, a = 0): Rgb {
   const f = fbm(x / 130 + 11, z / 130 + 11, 60, 2);
   const meadow = mix(MEADOW, OCHRE, smooth(0.45, 0.66, f));
   const share = smooth(20, 140, R) * (1 - smooth(2500, 7000, R)) * 0.75;
+  const hill = 1 - smooth(40, 200, readHeight(R, a)); // meadow stays on low ground; a mountain's face is never tinted
   const high = readHeight(R, a);
   const m = matter(R, a);
   // steep ground is the mountain's whatever its height, so a cliff's foot is not meadow-green smeared up between vertices
-  const range = Math.max(smooth(150, 600, high), smooth(14, 30, slopeDeg(R, a)));
+  const range = Math.max(smooth(150, 600, high), smooth(14, 30, steepNear(R, a)));
   // the mountains' own colour: dark forest on the lower slopes, grey-brown rock above; the air makes them blue with distance
   const slope = mix(mix(FOREST, ROCK, Math.max(m.rock, smooth(900, 1900, high))), SNOW, m.snow);
-  const far = mix(mix(plain, meadow, share), slope, range);
+  const far = mix(mix(plain, meadow, share * hill), slope, range);
   // within about 20 m the ground is richer: patches of lush green, dry straw and clover, finer the nearer, and bare earth
   // in the open patch where the person stands
   const near = 1 - smooth(8, 22, R);
