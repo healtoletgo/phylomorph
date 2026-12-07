@@ -23,8 +23,9 @@ Look, most visible first:
 - [ ] A dark band between the far beach and the sea (rc/f.png, turn=-25 fov=25).
 - [ ] Night grass blades a little lighter than the ground they stand on.
 - [x] Grass round a moved eye, by world cell (3a6b50c).
-- [ ] At a moved eye the near ground is flat, even green: no relief shading or cloud shadows (g4025.png). Something else
-  (the relief buffer, the ground's detail) is still baked round the origin.
+- [x] The land's rings, colour, relief and valleys centre on the eye (341aa39); the near ground there is still smoother
+  than the default's (cpu_b.png).
+- [ ] Overview: the sun's glow sits in a visible dark-grey box (cpu_c.png, top right): its field box clips the glow.
 - [x] Phone pictures: `shot --phone` (a3505dd). The framing looks right.
 - Shawn's call: the sun disc near white at 0.46 (it is the brightest point; gold only very low); the overview on black.
 
