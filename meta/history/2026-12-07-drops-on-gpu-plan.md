@@ -77,3 +77,11 @@ Turn-frame CPU about 1–2 ms on desktop and 3–5 ms on a phone, against 27 and
 3. The resident contract for meshes, then for the land's things.
 4. land.ts.
 5. `npm run check`, turn shots in both views, and phone timing.
+
+## Next after this plan (Shawn, 2026-12-07): Land's tree drawn by the originals' code
+Land draws its own substitute for the tree (land.ts:277-308: 5-point leaf strokes, one flat colour, plain taper, one global
+sway). The look must be the originals': growth.ts `leaf()` (:196: species shape, spine, veins, fold, curl, petiole, rim,
+per-leaf variation) and the bough drawing (about :925: taper, flare at nodes, air chains per stroke). The world acts on
+it: leaf tones are the leaf's matter, lit by the key and ambient; ridge shadow through visible(p, body); the air in front;
+wind through the air chains. It is a port, not a new design: Land calls the same functions the vegetation study calls,
+placing each leaf's drops in 3-D by its at, dir and n. It starts once the GPU-drops builder has finished land.ts.
