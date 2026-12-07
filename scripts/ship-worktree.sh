@@ -14,7 +14,7 @@ if [[ -n "$(git status --porcelain -- src tests docs scripts package.json | grep
     if [[ -n "$bad" ]] || git diff --name-only --diff-filter=U | grep -qE '^docs/phylomorph/(design|kernel)\.html$'; then
       echo "CONFLICT in: $bad (or a hand-written page); work kept in git stash"; exit 1
     fi
-    git checkout -q origin/main -- docs && git reset -q
+    git diff --name-only --diff-filter=U | xargs git checkout -q origin/main -- && git reset -q
     git stash drop -q
   fi
 else
