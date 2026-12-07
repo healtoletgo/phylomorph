@@ -20,6 +20,10 @@ export interface Tufts {
 }
 
 const KINDS = 6;
+const smooth = (t: number): number => {
+  const u = Math.min(1, t);
+  return u * u * (3 - 2 * u);
+};
 /** the tuft recorded and turned to drops in a metre-sized frame; S is its height in metres */
 function piece(G: unknown, S: number, kind: 'foxtail', f = 1): Drop[] {
   // seen large, a blade is recorded `f` times larger (its drops then lie closer than their size, so they merge) and
@@ -121,9 +125,13 @@ export function tuftsAt(t: Tufts, base: (tf: Tuft) => V, level: (tf: Tuft) => nu
       const x = d.x * k;
       const z = (d.z ?? 0) * k;
       const dy = (d.y as number) * k;
+      // low in a tuft the blades shade each other and the sky is hidden: its colour is dimmer at the root, by the height on the tuft
+      const dim = 0.4 + 0.6 * smooth(Math.max(0, (d.y as number) / 0.5) / 0.6);
+      const own = d.colour ?? [90, 120, 60];
       out.push({
         ...d,
         mass: d.mass * k * k,
+        colour: [own[0] * dim, own[1] * dim, own[2] * dim],
         x: b[0] + c * x + s * z,
         y: b[1] + dy,
         z: b[2] - s * x + c * z,
