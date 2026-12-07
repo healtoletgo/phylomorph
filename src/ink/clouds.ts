@@ -85,9 +85,9 @@ function noiseBytes(): Uint8Array {
 }
 
 // ---- the GLSL: one density, read by the sky (drawn, lit, hiding), the stars, and the land's shadow ----
-/** uCL: height, coverage, shape, density; uCW: wind (m/s), offset (m); uCT, uCU: the sun's and the moon's light at the layer's height; uCS: the count and the time */
+/** uCL: height, coverage, shape, density; uCW: wind (m/s), offset (m); uCT: the sun's light by layer and cosine from the point's own up; uCU: the moon's light at the layer's height; uCS: the count and the time */
 export const CLOUD_FIELD = `
-uniform sampler2D uCN; uniform vec4 uCL[${MAX_LAYERS}], uCW[${MAX_LAYERS}], uCS; uniform vec3 uCT[${MAX_LAYERS}], uCU[${MAX_LAYERS}];
+uniform sampler2D uCN; uniform vec4 uCL[${MAX_LAYERS}], uCW[${MAX_LAYERS}], uCS; uniform sampler2D uCT; uniform vec3 uCU[${MAX_LAYERS}];
 // the cloud at a real point q (metres, in the layer's plane): 0 clear .. 1 dense. Octaves drift at their own speeds, so clouds change shape as they move.
 float cloudAt(vec2 q, int i, float bias){
   vec4 L=uCL[i], W=uCW[i]; float s=L.z;
@@ -119,6 +119,10 @@ float cloudShade(vec3 p, vec3 l){
 /** the clouds in the sky pass: what they hide and what they show. MOONK the moon's light against the sun's, GLOW the sky's faint glow. */
 export const cloudSky = (moonk: number, glow: string): string => `
 const float MOONK=${moonk.toExponential(1)};
+// the sun's light at a real point of a layer: the transmittance at that point's height and the sun's angle from that point's own up (the planet curves away under a far cloud), cut by the planet's shadow with its penumbra; one row per layer, by sqrt-spaced cosine
+vec3 sunAtCloud(vec2 q, float h, int i){
+  vec3 up=normalize(vec3(q.x,h+RPL,q.y)); float mu=clamp(dot(uSun,up),-1.,1.);
+  return texture(uCT,vec2((sign(mu)*sqrt(abs(mu))+1.)*.5,(float(i)+.5)/${MAX_LAYERS}.)).rgb; }
 float cloudHG(float c, float g){ return (1.-g*g)/(12.566*pow(1.+g*g-2.*g*c,1.5)); }
 // X: the light from behind the clouds (the air, stars, discs); the clouds are laid over it from the highest layer down
 vec3 cloudsOver(vec3 w, vec3 X){
@@ -135,7 +139,7 @@ vec3 cloudsOver(vec3 w, vec3 X){
     float d1=cloudAt(q+sx*150.,i,0.), d2=cloudAt(q+sx*450.,i,0.);
     float s1=exp(-CLOUD_K*L.w*.5*(.3*d+.35*d1+.35*d2));
     float hg=cloudHG(cs,.72);
-    vec3 C=uCT[i]*s1*(1.2+3.*hg*(1.-.7*d))/PI + uCU[i]*MOONK*wm*exp(-1.5*d*L.w)*.7/PI + amb*(1.-.55*d)*.85;
+    vec3 C=sunAtCloud(q,L.x,i)*s1*(1.2+3.*hg*(1.-.7*d))/PI + uCU[i]*MOONK*wm*exp(-1.5*d*L.w)*.7/PI + amb*(1.-.55*d)*.85;
     vec3 Sf,Tf,Tsf; float Gf; airLook(w,min(t,20000.),Sf,Tf,Tsf,Gf);
     X=Tc*X+(1.-Tc)*(Sf+Tf*C); }
   return X; }
@@ -144,6 +148,40 @@ vec3 cloudsOver(vec3 w, vec3 X){
 // ---- the GL side: the noise texture and the uniforms ----
 export const CLOUD_NAMES = ['uCN', 'uCL', 'uCW', 'uCS', 'uCT', 'uCU'] as const;
 const UNIT = 11;
+const SUN_UNIT = 12;
+const SUN_N = 256;
+const sunTextures = new WeakMap<WebGL2RenderingContext, { tex: WebGLTexture; key: string }>();
+/** the sun's light for each layer's height by cosine from the point's own up (sqrt-spaced), planet's shadow included: it depends on the heights only */
+function sunTable(gl: WebGL2RenderingContext, heights: number[]): void {
+  const key = heights.join(',');
+  let s = sunTextures.get(gl);
+  if (!s) {
+    s = { tex: gl.createTexture() as WebGLTexture, key: '' };
+    sunTextures.set(gl, s);
+  }
+  gl.activeTexture(gl.TEXTURE0 + SUN_UNIT);
+  gl.bindTexture(gl.TEXTURE_2D, s.tex);
+  if (s.key !== key) {
+    const d = new Float32Array(SUN_N * MAX_LAYERS * 4);
+    heights.forEach((h, i) => {
+      for (let k = 0; k < SUN_N; k++) {
+        const u = (k / (SUN_N - 1)) * 2 - 1;
+        const t = sunTransmittance(h, Math.sign(u) * u * u);
+        d.set([t[0], t[1], t[2], 1], (i * SUN_N + k) * 4);
+      }
+    });
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, SUN_N, MAX_LAYERS, 0, gl.RGBA, gl.FLOAT, d);
+    for (const [n, v] of [
+      [gl.TEXTURE_MIN_FILTER, gl.LINEAR],
+      [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+      [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+      [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+    ] as const)
+      gl.texParameteri(gl.TEXTURE_2D, n, v);
+    s.key = key;
+  }
+  gl.activeTexture(gl.TEXTURE0);
+}
 const textures = new WeakMap<WebGL2RenderingContext, WebGLTexture>();
 /** set the clouds on the program in use: `at` finds a uniform of that program by name; the sun's direction sets each layer's light */
 export function setClouds(
@@ -174,16 +212,18 @@ export function setClouds(
   gl.uniform1i(at('uCN'), UNIT);
   const L = new Float32Array(MAX_LAYERS * 4);
   const W = new Float32Array(MAX_LAYERS * 4);
-  const T = new Float32Array(MAX_LAYERS * 3);
   const U = new Float32Array(MAX_LAYERS * 3);
   layers.forEach((l, i) => {
     L.set([l.height, l.coverage, l.shape, l.density], i * 4);
     W.set([l.wind[0], l.wind[1], l.offset?.[0] ?? 0, l.offset?.[1] ?? 0], i * 4);
-    T.set(sunTransmittance(l.height, sun[1]), i * 3);
     U.set(sunTransmittance(l.height, -sun[1]), i * 3);
   });
   gl.uniform4fv(at('uCL'), L);
   gl.uniform4fv(at('uCW'), W);
-  gl.uniform3fv(at('uCT'), T);
+  sunTable(
+    gl,
+    layers.map((l) => l.height),
+  );
+  gl.uniform1i(at('uCT'), SUN_UNIT);
   gl.uniform3fv(at('uCU'), U);
 }

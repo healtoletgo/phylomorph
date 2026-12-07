@@ -689,7 +689,7 @@ float ridgeVis(vec3 P, vec3 sun){
     return out;
   }
   var CLOUD_FIELD = `
-uniform sampler2D uCN; uniform vec4 uCL[${MAX_LAYERS}], uCW[${MAX_LAYERS}], uCS; uniform vec3 uCT[${MAX_LAYERS}], uCU[${MAX_LAYERS}];
+uniform sampler2D uCN; uniform vec4 uCL[${MAX_LAYERS}], uCW[${MAX_LAYERS}], uCS; uniform sampler2D uCT; uniform vec3 uCU[${MAX_LAYERS}];
 // the cloud at a real point q (metres, in the layer's plane): 0 clear .. 1 dense. Octaves drift at their own speeds, so clouds change shape as they move.
 float cloudAt(vec2 q, int i, float bias){
   vec4 L=uCL[i], W=uCW[i]; float s=L.z;
@@ -720,6 +720,10 @@ float cloudShade(vec3 p, vec3 l){
 `;
   var cloudSky = (moonk, glow) => `
 const float MOONK=${moonk.toExponential(1)};
+// the sun's light at a real point of a layer: the transmittance at that point's height and the sun's angle from that point's own up (the planet curves away under a far cloud), cut by the planet's shadow with its penumbra; one row per layer, by sqrt-spaced cosine
+vec3 sunAtCloud(vec2 q, float h, int i){
+  vec3 up=normalize(vec3(q.x,h+RPL,q.y)); float mu=clamp(dot(uSun,up),-1.,1.);
+  return texture(uCT,vec2((sign(mu)*sqrt(abs(mu))+1.)*.5,(float(i)+.5)/${MAX_LAYERS}.)).rgb; }
 float cloudHG(float c, float g){ return (1.-g*g)/(12.566*pow(1.+g*g-2.*g*c,1.5)); }
 // X: the light from behind the clouds (the air, stars, discs); the clouds are laid over it from the highest layer down
 vec3 cloudsOver(vec3 w, vec3 X){
@@ -736,13 +740,46 @@ vec3 cloudsOver(vec3 w, vec3 X){
     float d1=cloudAt(q+sx*150.,i,0.), d2=cloudAt(q+sx*450.,i,0.);
     float s1=exp(-CLOUD_K*L.w*.5*(.3*d+.35*d1+.35*d2));
     float hg=cloudHG(cs,.72);
-    vec3 C=uCT[i]*s1*(1.2+3.*hg*(1.-.7*d))/PI + uCU[i]*MOONK*wm*exp(-1.5*d*L.w)*.7/PI + amb*(1.-.55*d)*.85;
+    vec3 C=sunAtCloud(q,L.x,i)*s1*(1.2+3.*hg*(1.-.7*d))/PI + uCU[i]*MOONK*wm*exp(-1.5*d*L.w)*.7/PI + amb*(1.-.55*d)*.85;
     vec3 Sf,Tf,Tsf; float Gf; airLook(w,min(t,20000.),Sf,Tf,Tsf,Gf);
     X=Tc*X+(1.-Tc)*(Sf+Tf*C); }
   return X; }
 `;
   var CLOUD_NAMES = ["uCN", "uCL", "uCW", "uCS", "uCT", "uCU"];
   var UNIT = 11;
+  var SUN_UNIT = 12;
+  var SUN_N = 256;
+  var sunTextures = /* @__PURE__ */ new WeakMap();
+  function sunTable(gl, heights) {
+    const key = heights.join(",");
+    let s = sunTextures.get(gl);
+    if (!s) {
+      s = { tex: gl.createTexture(), key: "" };
+      sunTextures.set(gl, s);
+    }
+    gl.activeTexture(gl.TEXTURE0 + SUN_UNIT);
+    gl.bindTexture(gl.TEXTURE_2D, s.tex);
+    if (s.key !== key) {
+      const d = new Float32Array(SUN_N * MAX_LAYERS * 4);
+      heights.forEach((h, i) => {
+        for (let k = 0; k < SUN_N; k++) {
+          const u = k / (SUN_N - 1) * 2 - 1;
+          const t = sunTransmittance(h, Math.sign(u) * u * u);
+          d.set([t[0], t[1], t[2], 1], (i * SUN_N + k) * 4);
+        }
+      });
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, SUN_N, MAX_LAYERS, 0, gl.RGBA, gl.FLOAT, d);
+      for (const [n, v] of [
+        [gl.TEXTURE_MIN_FILTER, gl.LINEAR],
+        [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+        [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+        [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]
+      ])
+        gl.texParameteri(gl.TEXTURE_2D, n, v);
+      s.key = key;
+    }
+    gl.activeTexture(gl.TEXTURE0);
+  }
   var textures = /* @__PURE__ */ new WeakMap();
   function setClouds(gl, at, sky, sun) {
     const layers = (sky?.layers ?? []).slice(0, MAX_LAYERS).sort((a, b) => a.height - b.height);
@@ -767,17 +804,19 @@ vec3 cloudsOver(vec3 w, vec3 X){
     gl.uniform1i(at("uCN"), UNIT);
     const L = new Float32Array(MAX_LAYERS * 4);
     const W = new Float32Array(MAX_LAYERS * 4);
-    const T = new Float32Array(MAX_LAYERS * 3);
     const U = new Float32Array(MAX_LAYERS * 3);
     layers.forEach((l, i) => {
       L.set([l.height, l.coverage, l.shape, l.density], i * 4);
       W.set([l.wind[0], l.wind[1], l.offset?.[0] ?? 0, l.offset?.[1] ?? 0], i * 4);
-      T.set(sunTransmittance(l.height, sun[1]), i * 3);
       U.set(sunTransmittance(l.height, -sun[1]), i * 3);
     });
     gl.uniform4fv(at("uCL"), L);
     gl.uniform4fv(at("uCW"), W);
-    gl.uniform3fv(at("uCT"), T);
+    sunTable(
+      gl,
+      layers.map((l) => l.height)
+    );
+    gl.uniform1i(at("uCT"), SUN_UNIT);
     gl.uniform3fv(at("uCU"), U);
   }
 
