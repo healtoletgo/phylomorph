@@ -173,7 +173,7 @@ const heightOfSun = (f: Frame): number => sunAt(f)[1] / 0.55;
 const TREE_AT: [number, number] = [1.85, 2.97];
 const tree = makeTree(20260612, 5.5);
 /** the ground cover: 600 tufts of grass within 40 m of the eye, on land above the beach band, from one number */
-const tufts = makeTufts(20260613, 600, 40, (x, z) => readHeight(Math.hypot(x, z), Math.atan2(z, x)) > -7.5);
+const tufts = makeTufts(20260613, 1800, 40, (x, z) => readHeight(Math.hypot(x, z), Math.atan2(z, x)) > -7.5);
 
 /** the stars' directions: one number, 800 points on a sphere */
 const STARS: V[] = (() => {
@@ -354,7 +354,10 @@ function viewer(id: string, fromEye: boolean): void {
           tufts,
           (tf) =>
             shift([tf.at[0], readHeight(Math.hypot(tf.at[0], tf.at[2]), Math.atan2(tf.at[2], tf.at[0])), tf.at[2]]),
-          (tf) => Math.hypot(tf.at[0] - at[0], tf.at[2] - at[2]) < 7,
+          (tf) => {
+            const d = Math.hypot(tf.at[0] - at[0], tf.at[2] - at[2]);
+            return d < 1.8 ? 0 : d < 5 ? 1 : d < 14 ? 2 : 3;
+          },
         );
       }, true),
     });
