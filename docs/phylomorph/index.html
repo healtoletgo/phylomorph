@@ -1616,6 +1616,7 @@ in vec2 vUv;
 ${AIR_READ}
 ${RIDGE_GLSL}
 ${CLOUD_FIELD}
+${cloudSky(MOON_SHARE,`${SKY_GLOW.toExponential(1)}*vec3(.5,.7,1.)`)}
 uniform float uAZ, uBeyond;
 uniform sampler2D uF0, uF1, uF2, uF3, uRel; uniform vec2 uRes, uTexel, uSpan; uniform float uDepth, uFade, uSoft, uNight, uAmb, uView;
 uniform vec3 uHorizon, uLight, uEdgeInk, uKeyC; uniform float uLightA; uniform vec3 uAC; // uAC: the flat dome's colour (brightest channel 1)
@@ -1977,10 +1978,10 @@ void main(){
         o=vec4(c0*${STAR_RAD.toExponential(1)}*T*cloudT(w)*k*uRad.y, 0.); }
     else {
       if(surf){ vec3 S0,T,Ts; float G; airLook(dir,dist,S0,T,Ts,G); dD=vec3(T.g,S0.g,dist*.0001);
-        // WATER LOOK: a clear mesh with a sheen (the sea) mirrors the sky above it, Fresnel's share, and the sun's glitter where its facets turn the sun to the eye
+        // WATER LOOK: a clear mesh with a sheen (the sea) mirrors the sky above it, clouds and all, Fresnel's share, and the sun's glitter where its facets turn the sun to the eye
         if(uMat.x>0. && dr.x<1.){ vec3 wn=normalize(n.x*uCr-n.y*uCu+n.z*uCo); vec3 rf=reflect(w,wn); rf.y=max(rf.y,.004); rf=normalize(rf);
-          vec3 Sr,Tr,Tsr; float Gr; airSky(rf,Sr,Tr,Tsr,Gr); float cz=clamp(dot(-w,wn),0.,1.), Fw=.02+.98*pow(1.-cz,5.);
-          float as=acos(clamp(dot(rf,uSun),-1.,1.)); vec3 gl=ridgeV*Tr*${SUN_RADIANCE}.*vec3(1.,.9,.7)*.08*exp(-as*as/.0016)*smoothstep(-.02,.06,uSun.y);
+          vec3 Sr,Tr,Tsr; float Gr; airSky(rf,Sr,Tr,Tsr,Gr); Sr=cloudsOver(rf,Sr); float cz=clamp(dot(-w,wn),0.,1.), Fw=.02+.98*pow(1.-cz,5.);
+          float as=acos(clamp(dot(rf,uSun),-1.,1.)); vec3 gl=vis(ridgeV,0.,cloudShade(dist>0. ? uEye+w*dist : uEye,uSun))*Tr*${SUN_RADIANCE}.*vec3(1.,.9,.7)*.08*exp(-as*as/.0016)*smoothstep(-.02,.06,uSun.y);
             float gm=max(gl.r,max(gl.g,gl.b))*uRad.y; gl*=gm>1e-6 ? 3.*(1.-exp(-gm/3.))/gm : 1.;
           rad=mix(rad, Sr+gl, Fw); }
         rad*=T; S=S0; }
