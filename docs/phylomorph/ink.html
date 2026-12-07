@@ -479,9 +479,9 @@ void main(){
 uniform vec3 uCam, uCr, uCu, uCo, uSun; uniform vec4 uAP; uniform vec2 uRad; uniform float uE; // uRad: 1 when the radiance buffer is drawn, the exposure; uE: the light on a level surface at the eye
 #define PI 3.14159265 // the camera and its axes, the sun's direction; range, dust, sun strength, 1 the eye / 2 the overview
 const float KC=10., EYEH=1.87, RPL=6371000., HTOP=100000.;
-// the sun's and moon's discs as drawn: 2 degrees across (radius in radians), larger than their true 0.53, as they look to the eye
+// the sun's and moon's discs as drawn: 3 degrees across (radius in radians), larger than their true 0.53, as they look to the eye
 // beside a land drawn nearer than it is; their light, shadows and glow keep the true size
-const float DISC=.01745;
+const float DISC=.02618;
 ${AIR_GLSL}
 // Earth's air along a real ray from the eye (Hillaire 2020: Rayleigh, Mie, ozone, the sun's transmittance and the multiple scattering
 // from tables, the ridges' shadow in the air). w: the direction; dist: the real distance of the surface that stops it, or negative for
