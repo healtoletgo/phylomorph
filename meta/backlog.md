@@ -165,14 +165,15 @@ Improved since round 3: blotches gone, the cone and pools gone, sunset clouds co
   (0b2e5ca) is a second mesh path, kept for now (it fixed the stairs).
 - [x] Day cumulus: white sunward sides, grey bases (e871b6f).
 - [x] Dusk clouds: the light-path taps overshot at a low sun; clamped, more ambient (870b3b1).
-- [ ] Dusk clouds: the far side still orange, not blue-grey; edges hard.
+- [x] Dusk clouds' ambient from the zenith dome at a low sun; deeper shade (7f46c63).
+- [ ] Dusk clouds: the far side brownish, not blue-grey; edges hard.
 - [x] The dark band: a real cloud's shadow, read at 3% (the floor); now Beer, a thick deck passes 25% (9bc784a).
   Clouds are placed by uCS.y, so the same sun gives the same shadow. `debug=N` shows one light term (About).
 - [x] Drops read the deck's shade (a615632) and the ridge shadow (d8b6622) at their own world point: one route for every
   thing. Phone ink pass +1 ms.
 - [ ] A thin dark strip remains at the far right of the shore (another cause).
 - [x] Night grass paler than its ground: drops never read the ridge shadow (d8b6622).
-- [ ] The new-moon night nearly black (a07).
+- [x] The new-moon night: airglow toward the horizon; the tree and grass read black against it (4e0a545).
 - Not taken: "no moon in view" (the default view doesn't face it).
 
 ## Next
