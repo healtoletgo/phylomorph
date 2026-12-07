@@ -401,6 +401,8 @@ try {
         await sleep(500);
       }
       await ev(`window.__cost.kind=${JSON.stringify(kind)}`);
+      if (process.env['COST_OFF'])
+        await ev(`window.__cost.off=new Set(${JSON.stringify(process.env['COST_OFF'].split(','))})`);
       await run(WARM, true);
       const k = await timed(Math.min(frames, 32));
       out.push(
@@ -408,7 +410,13 @@ try {
           .sort((x, y) => y[1] - x[1])
           .slice(0, 6)
           .map(([n, v]) => `${n} ${v.toFixed(2)}`)
-          .join(', ')}`,
+          .join(', ')}${
+          kind === 'ozoom'
+            ? ` | draws: ${Object.entries(k.inks)
+                .map(([a, b]) => `${a}: ${b.toFixed(2)}`)
+                .join(', ')}`
+            : ''
+        }`,
       );
     }
     await ev('window.__cost.kind="sun"');
