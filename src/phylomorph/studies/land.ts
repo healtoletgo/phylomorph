@@ -31,6 +31,52 @@ const state: { turn: number; turning: boolean; phase: number; moves: boolean; sq
   squeeze: 1,
 };
 
+const DEG = Math.PI / 180;
+/** the viewers' own cameras: the eye's lens (degrees across the width) and tilt (degrees, up is positive); the overview's distance (a multiple of the usual) and the point it looks at, on the ground */
+const FOV0 = 60;
+const view: { fov: number; tilt: number; dist: number; pan: [number, number] } = {
+  fov: FOV0,
+  tilt: 0,
+  dist: 1,
+  pan: [0, 0],
+};
+const scenes: Scene[] = [];
+const redraw = (): void => {
+  for (const s of scenes) s.draw();
+};
+const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
+/** one setter for each value, holding its limits; everything that moves the value calls it */
+function setTurn(deg: number): void {
+  const d = ((deg % 360) + 360) % 360;
+  state.turn = d * DEG;
+  state.turning = false;
+  el('turning').checked = false;
+  el('turn-land').value = String(d);
+  redraw();
+}
+function setFov(deg: number): void {
+  view.fov = clamp(deg, 20, 90);
+  redraw();
+}
+function setTilt(deg: number): void {
+  view.tilt = clamp(deg, -80, 80);
+  redraw();
+}
+function setDist(multiple: number): void {
+  view.dist = clamp(multiple, 0.3, 3);
+  redraw();
+}
+function setPan(x: number, z: number): void {
+  const r = radiusAt(state.squeeze);
+  const m = Math.hypot(x, z);
+  const k = m > r ? r / m : 1;
+  view.pan = [x * k, z * k];
+  redraw();
+}
+/** the angle on screen, in radians: the turn, and the slow turning on top while it is on */
+const turnAt = (f: { t: number }): number =>
+  state.turning ? state.turn + (TAU * f.t) / (BREATHS * BREATH_MS) : state.turn;
+
 const t0 = performance.now();
 let ground = makeGround();
 const grown = (): number => radiusAt(state.squeeze) / COMPRESSION_RADIUS;
@@ -40,34 +86,39 @@ const standing = makePerson();
 type V = [number, number, number];
 const dot = (a: V, b: V): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
+/** pixels to the metre at the disk's centre in the usual overview */
+const scaleOutside = (w: number, h: number): number =>
+  Math.min((0.75 * w) / (2 * radiusAt(state.squeeze)), (0.8 * h) / (100 * grown()));
 /** the camera outside: 35 degrees above the horizontal, a long lens, looking at the centre, turned about the disk by `turn` */
 function outside(turn: number, f: Frame): Camera {
+  const [px, pz] = view.pan;
   const out: V = [Math.sin(turn) * Math.cos(ELEVATION), Math.sin(ELEVATION), Math.cos(turn) * Math.cos(ELEVATION)];
   // the disk, 2A across, fills three quarters of the width
-  const k = Math.min((0.75 * f.w) / (2 * radiusAt(state.squeeze)), (0.8 * f.h) / (100 * grown()));
+  const k = scaleOutside(f.w, f.h);
   const D = 2400 * grown();
+  const Z = D * view.dist;
   return {
-    at: [out[0] * D, out[1] * D, out[2] * D],
-    to: [0, 0, 0],
+    at: [px + out[0] * Z, out[1] * Z, pz + out[2] * Z],
+    to: [px, 0, pz],
     fov: 2 * Math.atan(f.h / 2 / (k * D)),
     centre: [0.5, 0.53],
   };
 }
 /** the camera at the person's eye, level, a 60 degree lens (across the width), looking where the overview camera looks away from itself (screen-up there is forward here), so the two turn together */
 function atEye(turn: number, f: Frame): Camera {
-  const look: V = [-Math.sin(turn), 0, -Math.cos(turn)];
+  const p = view.tilt * DEG;
+  const look: V = [-Math.sin(turn) * Math.cos(p), Math.sin(p), -Math.cos(turn) * Math.cos(p)];
   const eye: V = [0, EYE, 0];
   return {
     at: eye,
-    to: [eye[0] + look[0], eye[1], eye[2] + look[2]],
-    fov: 2 * Math.atan(f.h / 2 / (f.w / 2 / Math.tan(Math.PI / 6))),
+    to: [eye[0] + look[0], eye[1] + look[1], eye[2] + look[2]],
+    fov: 2 * Math.atan(f.h / 2 / (f.w / 2 / Math.tan((view.fov * DEG) / 2))),
     near: 0.4,
   };
 }
 
 const sunAt = (f: Frame): V => sunWay(state.moves ? (f.t / 30000) % 1 : state.phase);
 const heightOfSun = (f: Frame): number => sunAt(f)[1] / 0.55;
-const scenes: Scene[] = [];
 /** the tree, grown once by the plant code (growth.ts), standing 3.5 m from the person; 5.5 m tall */
 const TREE_AT: [number, number] = [2.2, 2.7];
 const tree = growTree(20260612, 5.5);
@@ -78,7 +129,6 @@ const LEAF = hex('#4b7932');
 function viewer(id: string, fromEye: boolean): void {
   let litKey = '';
   let lastDir: V | undefined;
-  const turnAt = (f: Frame): number => (state.turning ? state.turn + (TAU * f.t) / (BREATHS * BREATH_MS) : state.turn);
   /** this view's camera: the scene's one camera, named in its inputs */
   const camera = (f: Frame): Camera => (fromEye ? atEye(turnAt(f), f) : outside(turnAt(f), f));
   const where = (l: Projection, w: V): [number, number] | undefined => {
@@ -113,14 +163,18 @@ function viewer(id: string, fromEye: boolean): void {
       ? `radial-gradient(ellipse 70% 90% at ${((at[0] / f.w) * 100).toFixed(1)}% ${((at[1] / f.h) * 100).toFixed(1)}%, ${css(k.sun, 0.55 * k.glow)} 0%, ${css(k.sun, 0)} 100%), `
       : '';
     // from the eye the horizon is the middle of the picture, so the sky's horizon colour sits there
+    // (tilting up moves the horizon down the picture)
+    const vf = Math.tan((view.fov * DEG) / 2) * (f.h / f.w);
+    const hz = clamp(50 + 50 * (Math.tan(view.tilt * DEG) / vf), -400, 500).toFixed(1);
     const sky = fromEye
-      ? `linear-gradient(180deg, ${css(k.top)} 0%, ${css(k.horizon)} 50%, ${css(k.horizon)} 100%)`
+      ? `linear-gradient(180deg, ${css(k.top)} 0%, ${css(k.horizon)} ${hz}%, ${css(k.horizon)} 100%)`
       : `linear-gradient(180deg, ${css(k.top)} 0%, ${css(k.horizon)} 100%)`;
     s.canvas.style.background = `${glow}${sky}`;
   };
 
   const made = demo(id, build, { night: false, clock: () => performance.now() - t0 });
   scenes.push(made);
+  steer(made.canvas, fromEye);
 
   function build(s: Scene): void {
     s.set({ camera: s.add({ camera }) });
@@ -215,6 +269,180 @@ function viewer(id: string, fromEye: boolean): void {
   }
 }
 
+const isFull = (frame: HTMLElement): boolean =>
+  document.fullscreenElement === frame || frame.classList.contains('full');
+
+/** One finger or the mouse looks (the eye) or turns the land (the overview); two fingers pinch to zoom, and pan the overview; Ctrl+wheel zooms; double-tap resets. Each view has a Full screen and a Reset button. */
+function steer(canvas: HTMLCanvasElement, fromEye: boolean): void {
+  const frame = canvas.closest('figure') as HTMLElement;
+  const now = (): { t: number } => ({ t: performance.now() - t0 });
+  const touchAction = (): void => {
+    canvas.style.touchAction = isFull(frame) ? 'none' : 'pan-y';
+  };
+  touchAction();
+  const reset = (): void => {
+    if (fromEye) {
+      view.fov = FOV0;
+      view.tilt = 0;
+    } else {
+      view.dist = 1;
+      view.pan = [0, 0];
+    }
+    redraw();
+  };
+  // the buttons
+  const bar = document.createElement('div');
+  bar.className = 'viewbar';
+  const button = (text: string, label: string, act: () => void): HTMLButtonElement => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = text;
+    b.setAttribute('aria-label', label);
+    b.addEventListener('click', act);
+    bar.append(b);
+    return b;
+  };
+  button('Reset', fromEye ? 'Reset the eye view' : 'Reset the overview', reset);
+  const full = button('Full screen', 'Full screen', () => {
+    void (async () => {
+      if (isFull(frame)) {
+        frame.classList.remove('full');
+        if (document.fullscreenElement === frame) await document.exitFullscreen();
+      } else if (document.fullscreenEnabled && frame.requestFullscreen) {
+        try {
+          await frame.requestFullscreen();
+        } catch {
+          frame.classList.add('full');
+        }
+      } else frame.classList.add('full');
+      changed();
+    })();
+  });
+  const changed = (): void => {
+    full.textContent = isFull(frame) ? 'Exit full screen' : 'Full screen';
+    touchAction();
+  };
+  frame.append(bar);
+  document.addEventListener('fullscreenchange', changed);
+
+  // pointers
+  const down = new Map<number, [number, number]>();
+  type Start = {
+    x: number;
+    y: number;
+    turn: number;
+    tilt: number;
+    fov: number;
+    dist: number;
+    pan: [number, number];
+    span: number;
+  };
+  let start: Start = { x: 0, y: 0, turn: 0, tilt: 0, fov: 0, dist: 1, pan: [0, 0], span: 1 };
+  let moved = false;
+  let panning = false;
+  let lastTap = { t: -1e9, x: 0, y: 0 };
+  const centre = (): [number, number] => {
+    const ps = [...down.values()];
+    return [ps.reduce((a, p) => a + p[0], 0) / ps.length, ps.reduce((a, p) => a + p[1], 0) / ps.length];
+  };
+  const spread = (): number => {
+    const [a = [0, 0], b = [0, 0]] = [...down.values()];
+    return Math.hypot(a[0] - b[0], a[1] - b[1]) || 1;
+  };
+  const rebase = (): void => {
+    const [x, y] = centre();
+    start = {
+      x,
+      y,
+      turn: state.turn / DEG,
+      tilt: view.tilt,
+      fov: view.fov,
+      dist: view.dist,
+      pan: [...view.pan],
+      span: spread(),
+    };
+  };
+  /** move the point the overview looks at, so the land follows a drag of (dx, dy) pixels */
+  const panBy = (dx: number, dy: number): void => {
+    const t = state.turn;
+    const k = scaleOutside(canvas.clientWidth, canvas.clientHeight);
+    const across = (start.dist / k) * dx;
+    const along = (start.dist / k / Math.sin(ELEVATION)) * dy;
+    // the land moves right by dx and up the picture by -dy; the look-at point moves the other way
+    setPan(
+      start.pan[0] - (Math.cos(t) * across + Math.sin(t) * along),
+      start.pan[1] - (-Math.sin(t) * across + Math.cos(t) * along),
+    );
+  };
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    canvas.setPointerCapture(e.pointerId);
+    down.set(e.pointerId, [e.clientX, e.clientY]);
+    moved = down.size > 1;
+    panning = !fromEye && e.pointerType === 'mouse' && e.shiftKey;
+    rebase();
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!down.has(e.pointerId)) return;
+    down.set(e.pointerId, [e.clientX, e.clientY]);
+    const [cx, cy] = centre();
+    const dx = cx - start.x;
+    const dy = cy - start.y;
+    if (down.size >= 2) {
+      moved = true;
+      const zoom = start.span / spread();
+      if (fromEye) setFov(start.fov * zoom);
+      else {
+        setDist(start.dist * zoom);
+        panBy(dx, dy);
+      }
+      return;
+    }
+    if (!moved) {
+      if (Math.hypot(dx, dy) < 4) return;
+      moved = true;
+      // no jump: freeze the slow turning at the angle on screen, and measure from here
+      if (state.turning) setTurn(turnAt(now()) / DEG);
+      rebase();
+      return;
+    }
+    if (panning) panBy(dx, dy);
+    else if (fromEye) {
+      // the scene follows the finger: dragging right looks left (turn grows), dragging down looks up
+      const across = view.fov / canvas.clientWidth;
+      setTurn(start.turn + dx * across);
+      if (isFull(frame)) setTilt(start.tilt + dy * across);
+    } else setTurn(start.turn - (dx * 180) / canvas.clientWidth);
+  });
+  const lift = (e: PointerEvent): void => {
+    if (!down.delete(e.pointerId)) return;
+    if (e.type === 'pointerup' && !moved && down.size === 0) {
+      const t = performance.now();
+      if (t - lastTap.t < 350 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30) {
+        reset();
+        lastTap = { t: -1e9, x: 0, y: 0 };
+      } else lastTap = { t, x: e.clientX, y: e.clientY };
+    }
+    if (down.size > 0) {
+      rebase();
+      moved = true;
+    }
+  };
+  canvas.addEventListener('pointerup', lift);
+  canvas.addEventListener('pointercancel', lift);
+  canvas.addEventListener(
+    'wheel',
+    (e) => {
+      if (!e.ctrlKey && !isFull(frame)) return;
+      e.preventDefault();
+      const zoom = Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.002));
+      if (fromEye) setFov(view.fov * zoom);
+      else setDist(view.dist * zoom);
+    },
+    { passive: false },
+  );
+}
+
 viewer('land-view', false);
 viewer('eye-view', true);
 const bind = (id: string, apply: (v: HTMLInputElement) => void): void => {
@@ -225,9 +453,7 @@ const bind = (id: string, apply: (v: HTMLInputElement) => void): void => {
   });
   apply(input);
 };
-bind('turn-land', (v) => {
-  state.turn = (Number(v.value) * Math.PI) / 180;
-});
+el('turn-land').addEventListener('input', () => setTurn(Number(el('turn-land').value)));
 bind('compression', (v) => {
   state.squeeze = Number(v.value);
   ground = makeGround(state.squeeze);
@@ -243,15 +469,12 @@ bind('sun-phase', (v) => {
 bind('sun-moves', (v) => {
   state.moves = v.checked;
 });
-(window as unknown as { land: typeof state }).land = state;
+(window as unknown as { land: typeof state & { view: typeof view } }).land = Object.assign(state, { view });
 // a link can set the view: land.html#turn=120&sun=0.47
 for (const part of location.hash.slice(1).split('&')) {
   const [name, value] = part.split('=');
   if (name === 'turn') {
-    state.turn = (Number(value) * Math.PI) / 180;
-    state.turning = false;
-    el('turn-land').value = String(value);
-    el('turning').checked = false;
+    setTurn(Number(value));
   }
   if (name === 'compression') {
     el('compression').value = String(value);
