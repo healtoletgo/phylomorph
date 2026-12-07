@@ -1968,7 +1968,7 @@ function drawGl(
     }
     const f = it.field;
     // (a glow lights the ground farther out than a shadow falls)
-    const margin = f.drawn.glow > 0 ? 64 : 48;
+    const margin = f.drawn.glow > 0 ? 128 : 48; // the glow fades out smoothly to about 100 px past the ink
     const hard = f.drawn.merge < 1;
     const resident = f.world ? residentFor(G, f.world, hard) : null;
     const box = resident && f.world ? worldBoxOf(resident, f.world.view, margin, w, h) : boxOf(f, margin);

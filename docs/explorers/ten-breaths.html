@@ -3439,7 +3439,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
         continue;
       }
       const f = it.field;
-      const margin = f.drawn.glow > 0 ? 64 : 48;
+      const margin = f.drawn.glow > 0 ? 128 : 48;
       const hard = f.drawn.merge < 1;
       const resident = f.world ? residentFor(G, f.world, hard) : null;
       const box = resident && f.world ? worldBoxOf(resident, f.world.view, margin, w, h) : boxOf(f, margin);
