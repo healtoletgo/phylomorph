@@ -27,7 +27,8 @@ Look, most visible first:
 - [x] Grass round a moved eye, by world cell (3a6b50c).
 - [x] The land's rings, colour, relief and valleys centre on the eye (341aa39); the near ground there is still smoother
   than the default's (cpu_b.png).
-- [ ] Overview: the sun's glow sits in a visible dark-grey box (cpu_c.png, top right): its field box clips the glow.
+- [x] Overview sun's grey box: the glow reached ~100 px, the glowing field's margin was 64; now 128 (bc15315). Better:
+  derive the margin from the glow's reach, one number.
 - [x] Phone pictures: `shot --phone` (a3505dd). The framing looks right.
 - Shawn's call: the sun disc near white at 0.46 (it is the brightest point; gold only very low); the overview on black.
 
@@ -40,7 +41,6 @@ machine busy):
 ## From meta/intention.md (doors to keep open; designs go through orin first)
 - [x] The eye as one value, `Eye = {at, up}` (b8e1bad, 203e9cf, 2497216); `#eye=x,z` moves it.
 - [x] The cloud layers read the eye (f38e91f). Only the default in space.ts holds 1.87.
-- [ ] Plants and the tree stay resident round the origin, not the eye: a moved eye stands in bare grass.
 - [ ] The sky bodies as things: the disc in FS_SKY becomes the cheap representation of a Thing at depth infinity.
 - [ ] One stated look rule ("drawn at the eye's level from physical colours") in place of per-body caps (moon, sun
   440dbe8 with a 0.6 rad sky cap round it: check for a visible ring).
