@@ -26,6 +26,16 @@ Today: now_sun_0_25_fov_100.png and now_sun_0_6_fov_100.png in the session's scr
    moon path on the water. Ours at night is grey and flat.
 7. **Wide.** A wide, panoramic field of view, with a slight curve to the horizon.
 
+## Shawn, on the target
+"Distant objects can have simpler geometries (baked into the form somehow): they never come closer. It doesn't have
+to be photorealistic, or the same as those reference images, but it needs to be AS BEAUTIFUL as those images."
+- The bar is the beauty, not the content: our own land, plants and sky, as beautiful.
+- Far things are baked. A far range, a far hill line, a far forest or far cloud bank is a simple form made once (a
+  silhouette layer, a strip, a texture on a few triangles), with its light, colour and detail baked in where they do
+  not change with the frame. The eye never reaches them, so they never need the near form. This is orin's point 3
+  carried to its end: the same number makes both, and far off the form is the cheap one.
+- That is also the main road to fast: the far half of the picture costs almost nothing.
+
 ## Fast
 Target: 60 fps (16 ms) at full resolution on desktop and phone, zoom, pan and animation included. Today the GPU frame is
 about 24-35 ms. The look work must pay for itself: each step is measured, and one that costs more than about 1 ms
