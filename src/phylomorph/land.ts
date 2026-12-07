@@ -302,7 +302,7 @@ function waterAt(t: number): Water {
     const [R, a] = atPolar(i, j);
     return [R * Math.cos(a), R * Math.sin(a)];
   };
-  const wetAt = (i: number, j: number): boolean => readHeight(...atPolar(i, j % wide)) < -13;
+  const wetAt = (i: number, j: number): boolean => readHeight(...atPolar(i, j % wide)) < SEA;
   const index = new Map<number, number>();
   const pts: number[] = [];
   const take = (i: number, j: number): number => {
@@ -336,7 +336,27 @@ function waterAt(t: number): Water {
     const i = pts[v * 3] ?? 0;
     const j = pts[v * 3 + 1] ?? 0;
     const R = radii[i] ?? FAR;
-    const [x, z] = at(i, j);
+    // a vertex that stands on dry land slides along its row or column to where the land crosses sea level, so the water's edge
+    // is the shore's own curve and not the grid's
+    let [x, z] = at(i, j);
+    if (!wetAt(i, j)) {
+      const h0 = readHeight(...atPolar(i, j % wide));
+      for (const [di, dj] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ] as const) {
+        const ni = i + di;
+        const nj = (j + dj + wide) % wide;
+        if (ni < 0 || ni >= radii.length || !wetAt(ni, nj)) continue;
+        const h1 = readHeight(...atPolar(ni, nj));
+        const f = Math.min(1, Math.max(0, (h0 - SEA) / (h0 - h1)));
+        const [x1, z1] = at(ni, nj);
+        [x, z] = [x + (x1 - x) * f, z + (z1 - z) * f];
+        break;
+      }
+    }
     pos.set(compress(x, SEA, z, COMPRESSION_RADIUS, t), v * 3);
     wpos.set([x, SEA, z], v * 3);
     // the horizon changes slowly over the water: worked at every third ring and 16th column, the nearest taken

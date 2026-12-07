@@ -169,7 +169,7 @@ const sunAt = (_f: Frame): V => sunWay(((state.phase % 1) + 1) % 1);
 const moonAt = (f: Frame): V => placeMoon(sunAt(f), [-0.8, 0, 0.6], state.age, state.latitude).direction;
 const heightOfSun = (f: Frame): number => sunAt(f)[1] / 0.55;
 /** the tree, grown once by the plant code (growth.ts), standing 3.5 m from the person; 5.5 m tall */
-const TREE_AT: [number, number] = [2.2, 2.7];
+const TREE_AT: [number, number] = [1.85, 2.97];
 const tree = makeTree(20260612, 5.5);
 
 /** the stars' directions: one number, 800 points on a sphere */
