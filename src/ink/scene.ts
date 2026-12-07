@@ -35,8 +35,10 @@ import {
 import { fitName } from './name.ts';
 import { hash01 } from './number.ts';
 import { boxOf, inFrame, measure, PAGE, type Place, partFrame, type Xf } from './places.ts';
+import { boundsOf, pageBoxOf, worldToPage } from './resident.ts';
 import { cue, liftScale, NO_ZOOM, project, scaleAt, type Zoom } from './space.ts';
 import { approach, effectOf, type Interaction, REST, type States } from './states.ts';
+import { type View, viewUniforms } from './view.ts';
 
 type OrFrame<T> = T | ((f: Frame) => T);
 /** the sun's strength in the air: a constant, tuned so noon reads the blue of the old sky (the exposure is 1 - exp(-x)) */
@@ -144,6 +146,11 @@ interface Live {
     out: { pos: Float32Array; nrm?: Float32Array; tri?: Uint16Array | Uint32Array };
   } | null;
   pageBox: ReturnType<typeof boxOf> | null;
+  /** its drops are in the world (they have a z) and a camera is named: they stay in their own space, and the GPU puts them on the page */
+  world: boolean;
+  /** the view it is drawn through this frame, and its page drops made when something asks (a hit, the Canvas fallback) */
+  view: View | null;
+  lazy: { local: readonly Drop[]; key: string; page: Drop[] } | null;
   /** its drops as the renderer takes them, from what they were made from */
   pageDrops: {
     page: Drop[];
@@ -240,6 +247,17 @@ export function scene(
   let downOn: Live | null = null;
   let hovered: Live | null = null;
   const warned = new WeakSet<Live>();
+  const NOTHING: Drop[] = [];
+  const worldy = new WeakMap<readonly Drop[], boolean>();
+  /** whether every drop is in the world (has a z): so one rule holds, in or out of the world, for a thing's whole array */
+  const inWorld = (ds: readonly Drop[]): boolean => {
+    let w = worldy.get(ds);
+    if (w === undefined) {
+      w = ds.every((d) => d.z !== undefined);
+      worldy.set(ds, w);
+    }
+    return w;
+  };
   const live = o.live ?? true;
 
   const onBack = (): void => {
@@ -289,6 +307,15 @@ export function scene(
   const value = <T>(v: OrFrame<T> | undefined, f: Frame): T | undefined =>
     typeof v === 'function' ? (v as (f: Frame) => T)(f) : v;
 
+  /** a thing's drops on the page: laid out already, or (in the world) made now, for what asks of the page itself */
+  const pageOf = (th: Live): Drop[] => {
+    if (!th.world || !th.view) return th.page;
+    const key = th.view.variant === 'zoom' ? '' : th.view.lens.key;
+    if (th.lazy && th.lazy.local === th.local && th.lazy.key === key) return th.lazy.page;
+    const page = worldToPage(th.local, th.view);
+    th.lazy = { local: th.local, key, page };
+    return page;
+  };
   /** Lay out every thing this frame: its drops, its frame on its whole, its depth, and its drops on the page. */
   function layout(f: Frame): Item[] {
     for (const th of things) {
@@ -320,7 +347,22 @@ export function scene(
     // the camera this scene draws through, if one is named: a drop given in 3-D (it has a z) is projected by it
     const cam = inputs.camera ? value(handles.get(inputs.camera)?.spec.camera, f) : undefined;
     const view = cam ? projection(cam, f) : undefined;
+    const theView: View | null =
+      cam && view ? { variant: cam.fov > 0 ? 'perspective' : 'orthographic', camera: cam, lens: view } : null;
+    const uni = theView ? viewUniforms(theView) : null;
     for (const th of things) {
+      th.view = theView;
+      th.world = !!theView && th.local.length > 0 && !th.spec.mesh && inWorld(th.local);
+      if (th.world && theView) {
+        // in the world, it is drawn from where it is: nothing of it is laid out on the page
+        th.page = NOTHING;
+        th.pageFrom = null;
+        th.pageBox = null;
+        const b = pageBoxOf(boundsOf(th.local), theView);
+        th.size = b ? Math.max(b[2] - b[0], b[3] - b[1]) : Math.max(f.w, f.h);
+        th.mesh = null;
+        continue;
+      }
       const k = scaleAt(zm, th.depth);
       const m2 = (th.xf.s * k) ** 2;
       const pk = `${view?.key ?? ''}|${zm.target}|${zm.depth}|${zm.centre}|${zm.Z}|${zm.k}|${th.xf.x},${th.xf.y},${th.xf.s}|${th.depth}`;
@@ -424,7 +466,7 @@ export function scene(
       return th;
     };
     for (const th of things) {
-      if (!th.page.length && !th.mesh) continue;
+      if (!th.world && !th.page.length && !th.mesh) continue;
       const mat = th.mat;
       const surface = surfaceOf(mat, pal);
       const root = rootOf(th);
@@ -466,9 +508,10 @@ export function scene(
       // a thing's drops as the renderer takes them: made again only when what they depend on changed
       const backColour = mat.backFace?.colour;
       let pd = th.pageDrops;
+      const source: readonly Drop[] = th.world ? th.local : th.page;
       if (
         !pd ||
-        pd.page !== th.page ||
+        pd.page !== source ||
         pd.surface !== surface ||
         pd.pal !== pal ||
         pd.back !== backColour ||
@@ -479,7 +522,7 @@ export function scene(
         let cg = Number.NaN;
         let rgb = surface;
         const out: PageDrop[] = [];
-        for (const d of th.page) {
+        for (const d of source) {
           if (d.warmth !== cw || d.grey !== cg) {
             cw = d.warmth;
             cg = d.grey;
@@ -488,6 +531,8 @@ export function scene(
           out.push({
             x: d.x,
             y: d.y,
+            ...(th.world && d.z !== undefined ? { z: d.z } : {}),
+            ...(th.world && d.normal ? { normal: d.normal } : {}),
             mass: d.mass,
             rgb:
               d.back && backColour
@@ -505,10 +550,20 @@ export function scene(
             halo,
           } satisfies PageDrop);
         }
-        pd = th.pageDrops = { page: th.page, surface, pal, back: backColour, bright, halo, out };
+        pd = th.pageDrops = { page: source as Drop[], surface, pal, back: backColour, bright, halo, out };
       }
       // a field of one thing keeps that thing's own array (so the renderer's keep of it holds); several are joined
-      fl.drops = fl.drops.length ? fl.drops.concat(pd.out) : pd.out;
+      if (th.world && theView && uni && !fl.drops.length && !fl.world)
+        fl.world = { drops: pd.out, view: theView, uniforms: uni };
+      else {
+        // one field of several things (or of a thing that is not in the world): all on the page
+        if (fl.world) {
+          fl.drops = worldToPage(fl.world.drops, fl.world.view);
+          delete fl.world;
+        }
+        const add = th.world && theView ? worldToPage(pd.out, theView) : pd.out;
+        fl.drops = fl.drops.length ? fl.drops.concat(add) : add;
+      }
     }
     for (const th of things) {
       const l = value(th.spec.light, f);
@@ -530,7 +585,10 @@ export function scene(
     const depthOf = (it: Item): number => ('light' in it ? it.light.depth - 1e-6 : it.field.depth);
     items.sort((a, b) => depthOf(a) - depthOf(b));
     counts = {
-      drops: items.reduce((a, it) => a + ('field' in it ? it.field.drops.length : 0), 0),
+      drops: items.reduce(
+        (a, it) => a + ('field' in it ? it.field.drops.length + (it.field.world?.drops.length ?? 0) : 0),
+        0,
+      ),
       fields: fields.size,
       lights: items.length - fields.size,
     };
@@ -671,7 +729,7 @@ export function scene(
   const targets = (): Target<Live>[] =>
     things
       .filter((th) => sat.some((x) => x.th === th && x.button && x.named))
-      .map((th) => ({ item: th, depth: th.depth, order: th.order, under: (x, y) => onInk(th.page, x, y) }));
+      .map((th) => ({ item: th, depth: th.depth, order: th.order, under: (x, y) => onInk(pageOf(th), x, y) }));
   const buttonOf = (th: Live): HTMLElement | undefined => sat.find((x) => x.th === th && x.button)?.el;
   function listen(c: HTMLCanvasElement): void {
     const options = { signal: events.signal };
@@ -745,6 +803,9 @@ export function scene(
         page: [],
         pageFrom: null,
         pageBox: null,
+        world: false,
+        view: null,
+        lazy: null,
         seenFrom: null,
         pageDrops: null,
         mesh: null,
@@ -910,7 +971,7 @@ export function scene(
           item: t,
           depth: t.depth,
           order: t.order,
-          under: (px: number, py: number) => onInk(t.page, px, py),
+          under: (px: number, py: number) => onInk(pageOf(t), px, py),
         })),
         x,
         y,

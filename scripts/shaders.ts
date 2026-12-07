@@ -33,6 +33,8 @@ const { SHADERS } = (await import(`data:text/javascript;base64,${Buffer.from(cod
 const PAIRS: [string, string][] = [
   ['VS_FIELD', 'FS_FIELD'],
   ['VS_PIECE', 'FS_PIECE'],
+  ['VS_PROJECT_PIECE', 'FS_NONE'],
+  ['VS_PROJECT_DROP', 'FS_NONE'],
   ['VS_FULL', 'FS_INK'],
   ['VS_MESH', 'FS_MESH'],
   ['VS_FULL', 'FS_CONTOUR'],

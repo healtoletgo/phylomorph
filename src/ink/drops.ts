@@ -24,6 +24,8 @@ export interface Drop {
   colour?: readonly [number, number, number];
   /** it shows its thing's back face (a stroke turned over) */
   back?: boolean;
+  /** the way the surface it lies on faces, in the world (a leaf's): the scene narrows it as the camera sees it edge-on and shows its back when it faces away. Only for drops in the world. */
+  normal?: Point3;
   /** how the stroke it came from rounds across it, when not the default (see StrokeOptions.crossSection) */
   section?: CrossSection;
 }
@@ -39,10 +41,13 @@ export interface DropOptions {
 /** A stroke's options: how its path turns (radians, 0 facing, a half turn showing its back) as s goes 0..1 along it. */
 export interface StrokeOptions extends DropOptions {
   orientation?: (s: number) => number;
+  /** a stroke in the world lies on a surface facing this way: its drops carry it, and the scene (the renderer, on the GPU) narrows and turns it by the camera, so a turn of the camera never lays it again. Instead of `orientation`. */
+  normal?: Point3;
   crossSection?: CrossSection;
 }
 /** The size a stroke given in the world is laid at: pixels to the world's unit (its grain, not its size on the page). */
-const PER_UNIT = 100;
+export const GRAIN = 100;
+const PER_UNIT = GRAIN;
 /** A stroke is never narrower than this fraction of its width, so it is never edge-on (the plant study's 0.12). */
 export const EDGE_ON = 0.12;
 /** How much a stroke turned by this much narrows: its |cos|, never below EDGE_ON. */
@@ -155,7 +160,14 @@ export function stroke(path: readonly (Point | Point3)[], profile: Profile | Sid
       () => 0,
       o,
       o.orientation ? (u) => Math.cos((o.orientation as (s: number) => number)(u)) < 0 : undefined,
-    ).map((d) => ({ ...d, x: d.x / U, y: d.y / U, z: (d.z ?? 0) / U, mass: d.mass / (U * U) }));
+    ).map((d) => ({
+      ...d,
+      x: d.x / U,
+      y: d.y / U,
+      z: (d.z ?? 0) / U,
+      mass: d.mass / (U * U),
+      ...(o.normal ? { normal: o.normal } : {}),
+    }));
   }
   const turn = o.orientation;
   const narrow = (u: number): number => (turn ? narrowing(turn(u)) : 1);
@@ -253,9 +265,9 @@ function lay(
 // How far the ink of a straight run of drops of radius r reaches from its path, measured once on the field itself (where
 // its coverage is half), at these radii; between them it is linear, past the last it grows as the last did. It rises with
 // r everywhere, so it has one inverse: the radius that draws a given half-width.
-const KNOTS = [0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 1, 1.5, 2, 4, 8];
+export const KNOTS = [0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 1, 1.5, 2, 4, 8];
 let reach: number[] | null = null;
-function reaches(): number[] {
+export function reaches(): number[] {
   if (reach) return reach;
   reach = KNOTS.map((r) => {
     const L = Math.max(200, r * 40);

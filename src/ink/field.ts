@@ -47,7 +47,14 @@ export function keptStrips<D extends StripDrop>(
     const d = ds[i] as D;
     sig +=
       (i + 1) *
-      (d.x * 1.31 + d.y * 1.73 + d.mass * 2.11 + d.weight + d.warmth * 3.7 + d.grey * 5.3 + (d.of ?? 0) * 7.1);
+      (d.x * 1.31 +
+        d.y * 1.73 +
+        (d.z ?? 0) * 1.19 +
+        d.mass * 2.11 +
+        d.weight +
+        d.warmth * 3.7 +
+        d.grey * 5.3 +
+        (d.of ?? 0) * 7.1);
   }
   const k = kept.get(key);
   if (k && k.n === ds.length && k.sig === sig && k.hard === hard) return k.st;
@@ -127,6 +134,9 @@ export interface Piece {
   ay: number;
   bx: number;
   by: number;
+  /** their depth, for drops in the world (a stroke's places there are x, y, z); 0 on the page */
+  az: number;
+  bz: number;
   ma: number;
   mb: number;
   na: number;
@@ -142,7 +152,7 @@ export interface Piece {
  * What a strip is made of: drops, and on the page the thing each came from (a run never crosses from one thing to
  * another, so the renderer, which draws a thing with the parts grown from it, splits as hits on one thing do).
  */
-export type StripDrop = Pick<Drop, 'x' | 'y' | 'mass' | 'weight' | 'warmth' | 'grey'> & { of?: number };
+export type StripDrop = Pick<Drop, 'x' | 'y' | 'mass' | 'weight' | 'warmth' | 'grey'> & { of?: number; z?: number };
 
 /**
  * Whether drop b follows drop a closely enough to be the next piece of its strip. A hard edge (a material's merge below
@@ -154,7 +164,7 @@ function joins(a: StripDrop, b: StripDrop, hard: boolean): boolean {
   const ra = Math.sqrt(a.mass);
   const rb = Math.sqrt(b.mass);
   const lo = Math.min(ra, rb);
-  const L = Math.hypot(b.x - a.x, b.y - a.y);
+  const L = Math.hypot(b.x - a.x, b.y - a.y, (b.z ?? 0) - (a.z ?? 0));
   // two drops closer than NEAR join whatever their size: no texel can see between them (a fine stroke's drops)
   return lo > 0 && L > FINEST && (L <= JOIN * lo || L <= NEAR) && (hard || Math.max(ra, rb) <= TAPER * lo);
 }
@@ -178,7 +188,8 @@ export function strips<D extends StripDrop>(ds: readonly D[], hard = false): { p
   // each drop's gap to the next (0 where the next does not join it), and its values, once
   const gap = new Float64Array(N);
   for (let k = 0; k + 1 < N; k++)
-    if (joins(at(k), at(k + 1), hard)) gap[k] = Math.hypot(at(k + 1).x - at(k).x, at(k + 1).y - at(k).y);
+    if (joins(at(k), at(k + 1), hard))
+      gap[k] = Math.hypot(at(k + 1).x - at(k).x, at(k + 1).y - at(k).y, (at(k + 1).z ?? 0) - (at(k).z ?? 0));
   // what a strip carries linearly between its drops: the drop's own values (its colour on the page follows from them)
   const val = (k: number): readonly number[] => [at(k).weight, at(k).warmth, at(k).grey];
   // a drop's spacing within its run: the mean of its gaps (an end drop has one); its mass and drops per length from it
@@ -193,10 +204,11 @@ export function strips<D extends StripDrop>(ds: readonly D[], hard = false): { p
   const fits = (k: number, m: number): boolean => {
     const a = at(k);
     const b = at(m);
-    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    const wx = b.x - a.x;
+    const wy = b.y - a.y;
+    const wz = (b.z ?? 0) - (a.z ?? 0);
+    const len = Math.hypot(wx, wy, wz);
     if (len <= 0) return false;
-    const ux = (b.x - a.x) / len;
-    const uy = (b.y - a.y) / len;
     const ma = mpl(k);
     const mb = mpl(m);
     const na = npl(k);
@@ -208,7 +220,12 @@ export function strips<D extends StripDrop>(ds: readonly D[], hard = false): { p
       const d = at(q);
       along += gap[q - 1] ?? 0;
       const s = along / len;
-      if (Math.abs((d.x - a.x) * -uy + (d.y - a.y) * ux) > STRAIGHT * Math.sqrt(d.mass)) return false;
+      // how far the drop lies off the line a to b: the cross product's length over the line's
+      const px = d.x - a.x;
+      const py = d.y - a.y;
+      const pz = (d.z ?? 0) - (a.z ?? 0);
+      const off = Math.hypot(py * wz - pz * wy, pz * wx - px * wz, px * wy - py * wx) / len;
+      if (off > STRAIGHT * Math.sqrt(d.mass)) return false;
       const want = ma + (mb - ma) * s;
       if (Math.abs(mpl(q) - want) > LINEAR * want) return false;
       const nw = na + (nb - na) * s;
@@ -229,11 +246,14 @@ export function strips<D extends StripDrop>(ds: readonly D[], hard = false): { p
     const m = d.mass / L;
     const ux = (d.x - at(o).x) / L;
     const uy = (d.y - at(o).y) / L;
+    const uz = ((d.z ?? 0) - (at(o).z ?? 0)) / L;
     pieces.push({
       ax: d.x,
       ay: d.y,
       bx: d.x + (ux * L) / 2,
       by: d.y + (uy * L) / 2,
+      az: d.z ?? 0,
+      bz: (d.z ?? 0) + (uz * L) / 2,
       ma: m,
       mb: m,
       na: 1 / L,
@@ -281,6 +301,8 @@ export function strips<D extends StripDrop>(ds: readonly D[], hard = false): { p
         ay: a.y,
         bx: b.x,
         by: b.y,
+        az: a.z ?? 0,
+        bz: b.z ?? 0,
         ma: mpl(k),
         mb: mpl(m),
         na: npl(k),

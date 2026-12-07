@@ -32,6 +32,21 @@ import {
   shadowShift,
 } from './light.ts';
 import { BACK_THROUGH, type Colours, type Drawn, type Rgb, termsOf } from './material.ts';
+import {
+  FS_NONE,
+  OUT_DROP,
+  OUT_PIECE,
+  pageBoxOf,
+  type Resident,
+  reachTable,
+  residentOf,
+  SRC_DROP,
+  SRC_PIECE,
+  VS_PROJECT_DROP,
+  VS_PROJECT_PIECE,
+  worldToPage,
+} from './resident.ts';
+import type { View } from './view.ts';
 
 /** A drop on the page: its place and radius in CSS px, its colour (its thing's material, warmed and greyed), weight, warmth. */
 export interface PageDrop {
@@ -51,12 +66,24 @@ export interface PageDrop {
   back?: boolean;
   /** how its surface rounds across it: 1 folded (a leaf), -1 grooved (a vein), 0 round */
   section?: number;
+  /** in the world (see Field.world): its place's depth, and how its surface faces, when it says */
+  z?: number;
+  normal?: readonly [number, number, number];
+}
+/** Drops left in the world, in their own space, with the view that puts them on the page: the GPU does that, so a camera's move is the view's uniforms. */
+export interface WorldDrops {
+  drops: PageDrop[];
+  view: View;
+  /** the view as its uniforms (view.ts) */
+  uniforms: Float32Array;
 }
 /** One field to ink: its drops, its depth, and its depth cues. */
 export interface Field {
   /** what it is drawn for (its root thing): its strips are kept under it while its drops do not change */
   key: object;
   drops: PageDrop[];
+  /** or, in place of drops, the field's one thing's drops in the world (its drops are then empty) */
+  world?: WorldDrops;
   depth: number;
   /** its palette's ink, the contrast colour its outline is drawn in */
   ink: Rgb;
@@ -787,16 +814,31 @@ ${SAFE}
 ${AIR_READ}
 out vec4 o;
 vec3 viewRay(vec2 p){ return normalize(vec3((p.x-uLens.y)/uLens.x, -(p.y-uLens.z)/uLens.x, -1.)); }
+// A body's disc is a circle on the screen, not on the sphere: a rectilinear lens stretches angles toward its edges, and a disc
+// drawn by angle is an ellipse there. The angle used for a disc (and the sun's glow) is the pixel's distance from the body's
+// projected centre, as the angle that distance subtends at the view's centre: one rule for every body.
+float discAngle(vec2 p, vec3 s){
+  vec3 v=vec3(dot(s,uCr), dot(s,uCu), dot(s,uCo));
+  if(v.z>=-1e-4) return 3.2;
+  vec2 c=vec2(uLens.y+uLens.x*v.x/(-v.z), uLens.z-uLens.x*v.y/(-v.z));
+  return atan(length(p-c)/uLens.x);
+}
+// the ray turned about the body so that its angle from it is the screen's (blended away from it, where the sky's own gradient rules)
+vec3 roundAbout(vec3 w, vec3 s, vec2 p){
+  float ds=acos(clamp(dot(w,s),-1.,1.)), d2=mix(discAngle(p,s), ds, smoothstep(.2,.6,ds));
+  vec3 t=w-s*dot(w,s); float l=length(t); if(l<1e-5) return w;
+  return normalize(s*cos(d2)+t/l*sin(d2));
+}
 void main(){ vec2 p=vec2(vUv.x, 1.-vUv.y)*uRes; vec3 w=airRay(viewRay(p)); vec3 S,T,Ts; float G;
   if(uRad.x>.5){ // the radiance buffer: the air's light in units of the sun's irradiance, the sea a dark albedo under the light at the eye, then the exposure
-    airSky(w,S,T,Ts,G);
-    float ds=acos(clamp(dot(w,uSun),-1.,1.)), dm=acos(clamp(-dot(w,uSun),-1.,1.));
+    airSky(roundAbout(w,uSun,p),S,T,Ts,G);
+    float ds=discAngle(p,uSun), dm=discAngle(p,-uSun);
     vec3 X=S+G*vec3(.04,.055,.07)*uE/PI*T+(1.-G)*T*(${SKY_GLOW.toExponential(1)}*vec3(.5,.7,1.)
       +14700.*vec3(1.,.96,.85)*(1.-smoothstep(DISC-.0007,DISC,ds))+${(MOON_SHARE * 14700 * 0.12).toExponential(1)}*vec3(.85,.9,1.)*(1.-smoothstep(DISC-.0007,DISC,dm)));
     o=vec4(min(finite(X)*uRad.y,vec3(2e4)),1.); return; }
-  airSky(w,S,T,Ts,G); vec3 X=S+G*vec3(.04,.055,.07)*${SURF_LIGHT.toFixed(1)}*T*Ts;
+  airSky(roundAbout(w,uSun,p),S,T,Ts,G); vec3 X=S+G*vec3(.04,.055,.07)*${SURF_LIGHT.toFixed(1)}*T*Ts;
   // the sun's and moon's discs (.53 degrees across) at their true directions, through the air's transmittance: red and dim near the horizon
-  float ds=acos(clamp(dot(w,uSun),-1.,1.)), dm=acos(clamp(-dot(w,uSun),-1.,1.));
+  float ds=discAngle(p,uSun), dm=discAngle(p,-uSun);
   X+=(1.-G)*T*(60.*vec3(1.,.96,.85)*(1.-smoothstep(DISC-.0007,DISC,ds))+1.5*vec3(.85,.9,1.)*(1.-smoothstep(DISC-.0007,DISC,dm)));
   o=vec4(1.-exp(-X),1.); }`;
 /** The air built in eye directions: one draw per distance slice (and one for the sky), each texel the march along that direction to that distance. */
@@ -893,6 +935,8 @@ interface Gl {
   gl: WebGL2RenderingContext;
   field: WebGLProgram;
   piece: WebGLProgram;
+  /** the world's drops put on the page (transform feedback into the instance buffers) */
+  project: { piece: WebGLProgram; drop: WebGLProgram; tf: WebGLTransformFeedback };
   ink: WebGLProgram;
   light: WebGLProgram;
   U: Record<string, WebGLUniformLocation | null>;
@@ -1196,6 +1240,9 @@ export const SHADERS = {
   FS_FIELD,
   VS_PIECE,
   FS_PIECE,
+  VS_PROJECT_PIECE,
+  VS_PROJECT_DROP,
+  FS_NONE,
   VS_MESH,
   FS_MESH,
   VS_FULL,
@@ -1222,13 +1269,14 @@ function setUp(gl: WebGL2RenderingContext): Gl {
       throw new Error(`ink shader: ${gl.getShaderInfoLog(s) ?? ''}`);
     return s;
   };
-  const prog = (vs: string, fs: string): WebGLProgram => {
+  const prog = (vs: string, fs: string, record?: string[]): WebGLProgram => {
     const p = gl.createProgram();
     if (!p) throw new Error('no program');
     const vertex = sh(gl.VERTEX_SHADER, vs);
     const fragment = sh(gl.FRAGMENT_SHADER, fs);
     gl.attachShader(p, vertex);
     gl.attachShader(p, fragment);
+    if (record) gl.transformFeedbackVaryings(p, record, gl.INTERLEAVED_ATTRIBS);
     gl.linkProgram(p);
     gl.deleteShader(vertex);
     gl.deleteShader(fragment);
@@ -1241,6 +1289,11 @@ function setUp(gl: WebGL2RenderingContext): Gl {
   const field = prog(VS_FIELD, FS_FIELD);
   const piece = prog(VS_PIECE, FS_PIECE);
   const ink = prog(VS_FULL, FS_INK);
+  const project = {
+    piece: prog(VS_PROJECT_PIECE, FS_NONE, ['o0', 'o1', 'o2', 'o3', 'o4', 'o5', 'o6', 'o7', 'o8']),
+    drop: prog(VS_PROJECT_DROP, FS_NONE, ['o0', 'o1', 'o2', 'o3']),
+    tf: gl.createTransformFeedback(),
+  };
   const mesh = prog(VS_MESH, FS_MESH);
   const contour = prog(VS_FULL, FS_CONTOUR);
   const surface = prog(VS_FULL, FS_SURFACE);
@@ -1268,6 +1321,11 @@ function setUp(gl: WebGL2RenderingContext): Gl {
   for (const n of ['uSource', 'uBox', 'uStep']) U[`contour:${n}`] = gl.getUniformLocation(contour, n);
   for (const n of ['uContour', 'uSurface', 'uPixels', 'uRetreat', 'uWidth', 'uColour'])
     U[`surface:${n}`] = gl.getUniformLocation(surface, n);
+  for (const [k, p] of [
+    ['jp', project.piece],
+    ['jd', project.drop],
+  ] as const)
+    for (const n of ['uView', 'uHard', 'uReach']) U[`${k}${n.slice(1)}`] = gl.getUniformLocation(p, n);
   U['fMerge'] = gl.getUniformLocation(field, 'uMerge');
   U['pMerge'] = gl.getUniformLocation(piece, 'uMerge');
   U['pRelief'] = gl.getUniformLocation(piece, 'uRelief');
@@ -1346,6 +1404,7 @@ function setUp(gl: WebGL2RenderingContext): Gl {
     gl,
     field,
     piece,
+    project,
     ink,
     sky,
     tone,
@@ -1529,6 +1588,111 @@ function unionBox(
   return x0 < x1 ? [x0, y0, x1, y1] : null;
 }
 
+/** What the GPU holds of a field's world drops (resident.ts): static buffers of source pieces and drops, made again only when the drops (shape or colour) or the edge's hardness change. */
+interface Held extends Resident {
+  gl: WebGL2RenderingContext;
+  drops: readonly PageDrop[];
+  hard: boolean;
+  pbuf: WebGLBuffer | null;
+  lbuf: WebGLBuffer | null;
+  pvao: WebGLVertexArrayObject | null;
+  lvao: WebGLVertexArrayObject | null;
+}
+const held = new WeakMap<object, Held>();
+function attribs(
+  gl: WebGL2RenderingContext,
+  buf: WebGLBuffer | null,
+  n: number,
+  per: number,
+): WebGLVertexArrayObject | null {
+  const vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  for (let i = 0; i < n; i++) {
+    gl.enableVertexAttribArray(i);
+    gl.vertexAttribPointer(i, 4, gl.FLOAT, false, per * 4, i * 16);
+  }
+  gl.bindVertexArray(null);
+  return vao;
+}
+function residentFor(G: Gl, w: WorldDrops, hard: boolean): Held {
+  const { gl } = G;
+  let h = held.get(w.drops);
+  if (h && h.gl === gl && h.hard === hard) return h;
+  if (h) {
+    gl.deleteBuffer(h.pbuf);
+    gl.deleteBuffer(h.lbuf);
+    gl.deleteVertexArray(h.pvao);
+    gl.deleteVertexArray(h.lvao);
+  }
+  const r = residentOf(w.drops, hard);
+  const pbuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, pbuf);
+  gl.bufferData(gl.ARRAY_BUFFER, r.pieces, gl.STATIC_DRAW);
+  const lbuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, lbuf);
+  gl.bufferData(gl.ARRAY_BUFFER, r.lone, gl.STATIC_DRAW);
+  h = {
+    ...r,
+    gl,
+    drops: w.drops,
+    hard,
+    pbuf,
+    lbuf,
+    pvao: attribs(gl, pbuf, 12, SRC_PIECE),
+    lvao: attribs(gl, lbuf, 5, SRC_DROP),
+  };
+  held.set(w.drops, h);
+  return h;
+}
+/** The box round a world field's ink, glow and shadow on the page (the whole canvas when a corner of its world box is not ahead of the camera). */
+function worldBoxOf(
+  r: Resident,
+  view: View,
+  margin: number,
+  w: number,
+  h: number,
+): [number, number, number, number] | null {
+  if (!r.np && !r.nl) return null;
+  const b = pageBoxOf(r, view);
+  return b ? [b[0] - margin, b[1] - margin, b[2] + margin, b[3] + margin] : [0, 0, w, h];
+}
+let reachKept: Float32Array | null = null;
+/** The world's drops put on the page by the vertex shaders, into the instance buffers the field's shaders read (transform feedback): the view's uniforms are all that changes. */
+function projectResident(G: Gl, r: Held, view: Float32Array, hard: boolean): void {
+  const { gl, U } = G;
+  reachKept ??= reachTable();
+  gl.enable(gl.RASTERIZER_DISCARD);
+  gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, G.project.tf);
+  const pass = (
+    prog: WebGLProgram,
+    k: 'jp' | 'jd',
+    vao: WebGLVertexArrayObject | null,
+    into: WebGLBuffer,
+    n: number,
+    per: number,
+  ): void => {
+    if (!n) return;
+    gl.useProgram(prog);
+    gl.uniform4fv(U[`${k}View`] ?? null, view);
+    gl.uniform1f(U[`${k}Hard`] ?? null, hard ? 1 : 0);
+    gl.uniform1fv(U[`${k}Reach`] ?? null, reachKept as Float32Array);
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER, into);
+    gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER, n * per * 4, gl.STREAM_COPY);
+    gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, into);
+    gl.beginTransformFeedback(gl.POINTS);
+    gl.drawArrays(gl.POINTS, 0, n);
+    gl.endTransformFeedback();
+    gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
+  };
+  pass(G.project.piece, 'jp', r.pvao, G.pinst, r.np, OUT_PIECE);
+  pass(G.project.drop, 'jd', r.lvao, G.inst, r.nl, OUT_DROP);
+  gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null);
+  gl.bindVertexArray(G.vao);
+  gl.disable(gl.RASTERIZER_DISCARD);
+}
+
 function contourOf(mesh: FieldMesh) {
   const bounds = boxOf({ mesh, drops: [] }, 0);
   if (!bounds) return null;
@@ -1632,8 +1796,10 @@ function drawGl(
     const f = it.field;
     // (a glow lights the ground farther out than a shadow falls)
     const margin = f.drawn.glow > 0 ? 64 : 48;
-    const box = boxOf(f, margin);
-    if (!box || !(f.drops.length || f.mesh)) continue;
+    const hard = f.drawn.merge < 1;
+    const resident = f.world ? residentFor(G, f.world, hard) : null;
+    const box = resident && f.world ? worldBoxOf(resident, f.world.view, margin, w, h) : boxOf(f, margin);
+    if (!box || !(f.drops.length || f.mesh || resident?.np || resident?.nl)) continue;
     // 1. the field, summed into the ink buffer (only over this field's box)
     gl.bindFramebuffer(gl.FRAMEBUFFER, G.fbo);
     gl.viewport(0, 0, fw, fh);
@@ -1669,9 +1835,9 @@ function drawGl(
     // the mesh path: each close run of drops as its strip's pieces; the rest as drops
     // a hard edge follows each stroke as one run, and needs its exact half-width (drops.ts) and the cuts between its
     // pieces; ink that merges fully does not
-    const hard = f.drawn.merge < 1;
     let K = keptDrops.get(f.key);
-    if (!K || K.drops !== f.drops || K.hard !== hard) {
+    if (resident) K = undefined;
+    else if (!K || K.drops !== f.drops || K.hard !== hard) {
       const { pieces, lone } = keptStrips(f.key, f.drops, hard);
       K = {
         drops: f.drops,
@@ -1686,67 +1852,71 @@ function drawGl(
       };
       keptDrops.set(f.key, K);
     }
-    const { pieces, lone, cuts } = K;
-    G.counts.pieces += pieces.length;
-    G.counts.drops += lone.length;
-    if (pieces.length) {
+    if (resident && f.world) projectResident(G, resident, f.world.uniforms, hard);
+    const { pieces, lone, cuts } = K ?? { pieces: [] as Piece[], lone: [] as number[], cuts: null };
+    const np = resident ? resident.np : pieces.length;
+    const nl = resident ? resident.nl : lone.length;
+    G.counts.pieces += np;
+    G.counts.drops += nl;
+    if (np) {
       gl.useProgram(G.piece);
       gl.uniform2f(G.U['pRes'] ?? null, w, h);
       gl.uniform1f(G.U['pMerge'] ?? null, f.drawn.merge);
-      K.pdata ??= packFloats(pieces.length, PL, (b, o) => {
-        const pc = pieces[o / PL] as Piece;
-        const a = f.drops[pc.i] as PageDrop;
-        const c = f.drops[pc.j] as PageDrop;
-        b.set(
-          [
-            pc.ax,
-            pc.ay,
-            pc.bx,
-            pc.by,
-            pc.ma,
-            pc.mb,
-            pc.na,
-            pc.nb,
-            a.rgb[0] / 255,
-            a.rgb[1] / 255,
-            a.rgb[2] / 255,
-            a.weight,
-            c.rgb[0] / 255,
-            c.rgb[1] / 255,
-            c.rgb[2] / 255,
-            c.weight,
-            a.warmth,
-            a.bright,
-            a.halo,
-            hard ? halfWidthOf(STROKE_SPACING * pc.ma) : 0,
-            c.warmth,
-            c.bright,
-            c.halo,
-            // a run's end piece says so by its far half-width's sign
-            hard ? (pc.i === pc.j ? -1 : 1) * halfWidthOf(STROKE_SPACING * pc.mb) : 0,
-            ...(cuts ? cuts.subarray((o / PL) * 4, (o / PL) * 4 + 4) : [0, 0, 0, 0]),
-            pc.sa,
-            pc.sb,
-            a.back ? 1 : 0,
-            c.back ? 1 : 0,
-            a.section ?? 0,
-            c.section ?? 0,
-            0,
-            0,
-          ],
-          o,
-        );
-      });
-      uploadData(G, K.pdata, G.pinst);
+      if (K)
+        K.pdata ??= packFloats(pieces.length, PL, (b, o) => {
+          const pc = pieces[o / PL] as Piece;
+          const a = f.drops[pc.i] as PageDrop;
+          const c = f.drops[pc.j] as PageDrop;
+          b.set(
+            [
+              pc.ax,
+              pc.ay,
+              pc.bx,
+              pc.by,
+              pc.ma,
+              pc.mb,
+              pc.na,
+              pc.nb,
+              a.rgb[0] / 255,
+              a.rgb[1] / 255,
+              a.rgb[2] / 255,
+              a.weight,
+              c.rgb[0] / 255,
+              c.rgb[1] / 255,
+              c.rgb[2] / 255,
+              c.weight,
+              a.warmth,
+              a.bright,
+              a.halo,
+              hard ? halfWidthOf(STROKE_SPACING * pc.ma) : 0,
+              c.warmth,
+              c.bright,
+              c.halo,
+              // a run's end piece says so by its far half-width's sign
+              hard ? (pc.i === pc.j ? -1 : 1) * halfWidthOf(STROKE_SPACING * pc.mb) : 0,
+              ...(cuts ? cuts.subarray((o / PL) * 4, (o / PL) * 4 + 4) : [0, 0, 0, 0]),
+              pc.sa,
+              pc.sb,
+              a.back ? 1 : 0,
+              c.back ? 1 : 0,
+              a.section ?? 0,
+              c.section ?? 0,
+              0,
+              0,
+            ],
+            o,
+          );
+        });
+      if (K?.pdata) uploadData(G, K.pdata, G.pinst);
       gl.bindVertexArray(G.pvao);
       gl.uniform1f(G.U['pRelief'] ?? null, 0);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, pieces.length);
-      if (K.relief) {
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, np);
+      if (K ? K.relief : resident?.relief) {
         // raised strokes: the relief layer only, the nearest stroke kept (min blending)
         gl.bindFramebuffer(gl.FRAMEBUFFER, G.rfbo);
         gl.blendEquation(gl.MIN);
         gl.uniform1f(G.U['pRelief'] ?? null, 1);
-        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, pieces.length);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, np);
         gl.uniform1f(G.U['pRelief'] ?? null, 0);
         gl.blendEquation(gl.FUNC_ADD);
         gl.bindFramebuffer(gl.FRAMEBUFFER, G.fbo);
@@ -1756,33 +1926,34 @@ function drawGl(
     gl.useProgram(G.field);
     gl.uniform2f(G.U['fRes'] ?? null, w, h);
     gl.uniform1f(G.U['fMerge'] ?? null, f.drawn.merge);
-    K.ldata ??= packFloats(lone.length, FL, (b, o) => {
-      const d = f.drops[lone[o / FL] ?? -1];
-      if (d)
-        b.set(
-          [
-            d.x,
-            d.y,
-            d.mass,
-            d.back ? 1 : 0,
-            d.rgb[0] / 255,
-            d.rgb[1] / 255,
-            d.rgb[2] / 255,
-            d.weight,
-            d.warmth,
-            d.bright,
-            d.halo,
-            hard ? halfWidthOf(Math.sqrt(d.mass)) : 0,
-            d.section ?? 0,
-            0,
-            0,
-            0,
-          ],
-          o,
-        );
-    });
-    uploadData(G, K.ldata, G.inst);
-    if (lone.length) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, lone.length);
+    if (K)
+      K.ldata ??= packFloats(lone.length, FL, (b, o) => {
+        const d = f.drops[lone[o / FL] ?? -1];
+        if (d)
+          b.set(
+            [
+              d.x,
+              d.y,
+              d.mass,
+              d.back ? 1 : 0,
+              d.rgb[0] / 255,
+              d.rgb[1] / 255,
+              d.rgb[2] / 255,
+              d.weight,
+              d.warmth,
+              d.bright,
+              d.halo,
+              hard ? halfWidthOf(Math.sqrt(d.mass)) : 0,
+              d.section ?? 0,
+              0,
+              0,
+              0,
+            ],
+            o,
+          );
+      });
+    if (K?.ldata) uploadData(G, K.ldata, G.inst);
+    if (nl) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, nl);
     if (f.drawn.glow > 0) {
       gl.bindTexture(gl.TEXTURE_2D, G.tex[0]);
       gl.generateMipmap(gl.TEXTURE_2D);
@@ -2526,7 +2697,8 @@ function drawCanvas(
   if (!og) return;
   for (const it of items) {
     if ('light' in it) continue;
-    const { drops: ds, mesh } = it.field;
+    const { mesh } = it.field;
+    const ds = it.field.world ? worldToPage(it.field.world.drops, it.field.world.view) : it.field.drops;
     const fluid = mesh && ((mesh.release ?? 0) > 0 || ds.length > 0) ? canvasMeshField(og, mesh, nx, ny, cell) : null;
     if (mesh && !fluid) drawFlatMesh(g, it.field, mesh, p.ground);
     if (!ds.length && !fluid) continue;

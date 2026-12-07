@@ -263,12 +263,12 @@ function viewer(id: string, fromEye: boolean): void {
         );
       };
     };
-    /** a tree layer laid out again only when the breath step, the compression or the eye's place changes (not for the sun, turn or size) */
+    /** a tree layer laid out again only when the breath step or the compression changes (not for the sun, the eye, turn or size: it is in the world, and the renderer puts it on the page) */
     const kept = <T>(make: (f: Frame) => T): ((f: Frame) => T) => {
       let key = '';
       let out: T;
       return (f) => {
-        const k = `${breathStep}|${state.squeeze}|${camera(f).at.join(',')}`;
+        const k = `${breathStep}|${state.squeeze}`;
         if (k !== key || out === undefined) {
           key = k;
           out = make(f);
@@ -291,7 +291,6 @@ function viewer(id: string, fromEye: boolean): void {
       material: { colour: LEAF, opacity: 0.9, translucency: 0.5 },
       drops: kept((f) => {
         const at = swayed(f);
-        const eye = camera(f).at;
         return tree.leaves.flatMap((lf: { at: V; dir: V; n: V; len: number }) => {
           const along = (q: number): V => [
             lf.at[0] + lf.dir[0] * lf.len * q,
@@ -299,14 +298,8 @@ function viewer(id: string, fromEye: boolean): void {
             lf.at[2] + lf.dir[2] * lf.len * q,
           ];
           const path = [0, 0.25, 0.5, 0.75, 1].map((q) => at(along(q)));
-          const mid = path[2] as V;
-          const toEye: V = [eye[0] - mid[0], eye[1] - mid[1], eye[2] - mid[2]];
-          const l = Math.hypot(...toEye) || 1;
-          // the leaf's facing, as a turn from the camera: its blade narrows as it turns edge-on, and shows its back when it faces away
-          const turn = Math.acos(Math.max(-1, Math.min(1, dot(lf.n, toEye) / l)));
-          return stroke(path, (u) => 0.42 * lf.len * Math.sin(Math.PI * u) ** 0.8, {
-            orientation: () => turn,
-          });
+          // its surface faces the way the leaf's normal says: the renderer narrows the blade as it turns edge-on from the camera, and shows its back when it faces away
+          return stroke(path, (u) => 0.42 * lf.len * Math.sin(Math.PI * u) ** 0.8, { normal: lf.n });
         });
       }),
     });

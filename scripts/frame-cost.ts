@@ -234,7 +234,7 @@ try {
     let ready = false;
     for (let i = 0; i < 200 && !ready; i++) {
       await sleep(100);
-      ready = (await ev('!!(window.__cost && window.__cost.first && document.getElementById("sun-phase"))')) === true;
+      ready = (await ev('!!(window.__cost && window.__cost.first && document.getElementById("land-view"))')) === true;
     }
     if (!ready) fail(`${label}: no frame drawn`);
     const first = Math.round(Number(await ev('window.__cost.first')));
@@ -349,7 +349,7 @@ try {
       for (
         let i = 0;
         i < 200 &&
-        (await ev('!!(window.__cost && window.__cost.first && document.getElementById("sun-phase"))')) !== true;
+        (await ev('!!(window.__cost && window.__cost.first && document.getElementById("land-view"))')) !== true;
         i++
       )
         await sleep(100);

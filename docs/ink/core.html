@@ -1238,7 +1238,7 @@ float ridgeVis(vec3 P, vec3 sun){
     let sig = 0;
     for (let i = 0; i < ds.length; i++) {
       const d = ds[i];
-      sig += (i + 1) * (d.x * 1.31 + d.y * 1.73 + d.mass * 2.11 + d.weight + d.warmth * 3.7 + d.grey * 5.3 + (d.of ?? 0) * 7.1);
+      sig += (i + 1) * (d.x * 1.31 + d.y * 1.73 + (d.z ?? 0) * 1.19 + d.mass * 2.11 + d.weight + d.warmth * 3.7 + d.grey * 5.3 + (d.of ?? 0) * 7.1);
     }
     const k = kept2.get(key);
     if (k && k.n === ds.length && k.sig === sig && k.hard === hard) return k.st;
@@ -1286,7 +1286,7 @@ float ridgeVis(vec3 P, vec3 sun){
     const ra = Math.sqrt(a.mass);
     const rb = Math.sqrt(b.mass);
     const lo = Math.min(ra, rb);
-    const L = Math.hypot(b.x - a.x, b.y - a.y);
+    const L = Math.hypot(b.x - a.x, b.y - a.y, (b.z ?? 0) - (a.z ?? 0));
     return lo > 0 && L > FINEST && (L <= JOIN * lo || L <= NEAR) && (hard || Math.max(ra, rb) <= TAPER * lo);
   }
   var STRAIGHT = 0.015;
@@ -1299,7 +1299,8 @@ float ridgeVis(vec3 P, vec3 sun){
     const at = (k) => ds[k];
     const gap = new Float64Array(N);
     for (let k = 0; k + 1 < N; k++)
-      if (joins(at(k), at(k + 1), hard)) gap[k] = Math.hypot(at(k + 1).x - at(k).x, at(k + 1).y - at(k).y);
+      if (joins(at(k), at(k + 1), hard))
+        gap[k] = Math.hypot(at(k + 1).x - at(k).x, at(k + 1).y - at(k).y, (at(k + 1).z ?? 0) - (at(k).z ?? 0));
     const val = (k) => [at(k).weight, at(k).warmth, at(k).grey];
     const spacing = (k) => {
       const l = k > 0 ? gap[k - 1] ?? 0 : 0;
@@ -1311,10 +1312,11 @@ float ridgeVis(vec3 P, vec3 sun){
     const fits = (k, m) => {
       const a = at(k);
       const b = at(m);
-      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      const wx = b.x - a.x;
+      const wy = b.y - a.y;
+      const wz = (b.z ?? 0) - (a.z ?? 0);
+      const len = Math.hypot(wx, wy, wz);
       if (len <= 0) return false;
-      const ux = (b.x - a.x) / len;
-      const uy = (b.y - a.y) / len;
       const ma = mpl(k);
       const mb = mpl(m);
       const na = npl(k);
@@ -1326,7 +1328,11 @@ float ridgeVis(vec3 P, vec3 sun){
         const d = at(q);
         along2 += gap[q - 1] ?? 0;
         const s = along2 / len;
-        if (Math.abs((d.x - a.x) * -uy + (d.y - a.y) * ux) > STRAIGHT * Math.sqrt(d.mass)) return false;
+        const px = d.x - a.x;
+        const py = d.y - a.y;
+        const pz = (d.z ?? 0) - (a.z ?? 0);
+        const off = Math.hypot(py * wz - pz * wy, pz * wx - px * wz, px * wy - py * wx) / len;
+        if (off > STRAIGHT * Math.sqrt(d.mass)) return false;
         const want = ma + (mb - ma) * s;
         if (Math.abs(mpl(q) - want) > LINEAR * want) return false;
         const nw = na + (nb - na) * s;
@@ -1345,11 +1351,14 @@ float ridgeVis(vec3 P, vec3 sun){
       const m = d.mass / L;
       const ux = (d.x - at(o).x) / L;
       const uy = (d.y - at(o).y) / L;
+      const uz = ((d.z ?? 0) - (at(o).z ?? 0)) / L;
       pieces.push({
         ax: d.x,
         ay: d.y,
         bx: d.x + ux * L / 2,
         by: d.y + uy * L / 2,
+        az: d.z ?? 0,
+        bz: (d.z ?? 0) + uz * L / 2,
         ma: m,
         mb: m,
         na: 1 / L,
@@ -1394,6 +1403,8 @@ float ridgeVis(vec3 P, vec3 sun){
           ay: a.y,
           bx: b.x,
           by: b.y,
+          az: a.z ?? 0,
+          bz: b.z ?? 0,
           ma: mpl(k),
           mb: mpl(m),
           na: npl(k),
@@ -1439,7 +1450,8 @@ float ridgeVis(vec3 P, vec3 sun){
 
   // src/ink/drops.ts
   var zOf = (p) => p[2];
-  var PER_UNIT = 100;
+  var GRAIN = 100;
+  var PER_UNIT = GRAIN;
   var EDGE_ON = 0.12;
   var narrowing = (turn2) => Math.max(EDGE_ON, Math.abs(Math.cos(turn2)));
   var drop = (x, y, mass, o = {}) => ({
@@ -1522,7 +1534,14 @@ float ridgeVis(vec3 P, vec3 sun){
         () => 0,
         o,
         o.orientation ? (u) => Math.cos(o.orientation(u)) < 0 : void 0
-      ).map((d) => ({ ...d, x: d.x / U, y: d.y / U, z: (d.z ?? 0) / U, mass: d.mass / (U * U) }));
+      ).map((d) => ({
+        ...d,
+        x: d.x / U,
+        y: d.y / U,
+        z: (d.z ?? 0) / U,
+        mass: d.mass / (U * U),
+        ...o.normal ? { normal: o.normal } : {}
+      }));
     }
     const turn2 = o.orientation;
     const narrow = (u) => turn2 ? narrowing(turn2(u)) : 1;
@@ -1751,6 +1770,422 @@ float ridgeVis(vec3 P, vec3 sun){
     transparent: { opacity: 0.35, outline: 1 },
     glow: { glow: 1 }
   };
+
+  // src/ink/camera.ts
+  var dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  var cross = (a, b) => [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0]
+  ];
+  var unit = (a) => {
+    const l = Math.hypot(...a) || 1;
+    return [a[0] / l, a[1] / l, a[2] / l];
+  };
+  function projection(c, f) {
+    const out = unit([c.at[0] - c.to[0], c.at[1] - c.to[1], c.at[2] - c.to[2]]);
+    const right = unit(cross([0, 1, 0], out));
+    const up = cross(out, right);
+    const [cx, cy] = [(c.centre?.[0] ?? 0.5) * f.w, (c.centre?.[1] ?? 0.5) * f.h];
+    const range = Math.hypot(c.at[0] - c.to[0], c.at[1] - c.to[1], c.at[2] - c.to[2]) || 1;
+    const near = c.near ?? 0.05;
+    const focal = c.fov > 0 ? f.h / 2 / Math.tan(c.fov / 2) : 0;
+    const scale = c.scale ?? 1;
+    return {
+      key: `${[...c.at, ...c.to, c.fov, scale, cx, cy, near, f.w, f.h].join(",")}`,
+      out,
+      right,
+      up,
+      lens: [focal, cx, cy],
+      size: (p) => {
+        if (c.fov <= 0) return scale;
+        const d = -((p[0] - c.at[0]) * out[0] + (p[1] - c.at[1]) * out[1] + (p[2] - c.at[2]) * out[2]);
+        return d < near ? 0 : focal / d;
+      },
+      project: (p) => {
+        if (c.fov <= 0) {
+          const q2 = [p[0] - c.to[0], p[1] - c.to[1], p[2] - c.to[2]];
+          return [cx + scale * dot(q2, right), cy - scale * dot(q2, up), scale * dot(q2, out)];
+        }
+        const q = [p[0] - c.at[0], p[1] - c.at[1], p[2] - c.at[2]];
+        const d = -dot(q, out);
+        if (d < near) return null;
+        return [cx + focal * dot(q, right) / d, cy - focal * dot(q, up) / d, -(d - range) * focal / range];
+      }
+    };
+  }
+  var NOWHERE = -1e6;
+  function projectMesh(l, pos, nrm, tri) {
+    const p = new Float32Array(pos.length);
+    const n = nrm ? new Float32Array(nrm.length) : void 0;
+    const ok = new Uint8Array(pos.length / 3);
+    for (let i = 0; i < pos.length; i += 3) {
+      const q = l.project([pos[i] ?? 0, pos[i + 1] ?? 0, pos[i + 2] ?? 0]);
+      if (q) {
+        p.set(q, i);
+        ok[i / 3] = 1;
+      } else p.set([0, 0, NOWHERE], i);
+      if (n && nrm) {
+        const v = [nrm[i] ?? 0, nrm[i + 1] ?? 0, nrm[i + 2] ?? 0];
+        n.set([dot(v, l.right), dot(v, l.up), dot(v, l.out)], i);
+      }
+    }
+    if (!tri) return n ? { pos: p, nrm: n } : { pos: p };
+    const keep = [];
+    const all2 = ok.every((v) => v === 1);
+    if (!all2) {
+      for (let t = 0; t < tri.length; t += 3) {
+        const [a, b, d] = [tri[t] ?? 0, tri[t + 1] ?? 0, tri[t + 2] ?? 0];
+        if (ok[a] && ok[b] && ok[d]) keep.push(a, b, d);
+      }
+    }
+    const out = all2 ? tri : new Uint32Array(keep);
+    return n ? { pos: p, nrm: n, tri: out } : { pos: p, tri: out };
+  }
+
+  // src/ink/space.ts
+  var CUES = { fade: 0.35, softFar: 0.05, softNear: 0.18, near: 2 };
+  function cue(z, focal = 0) {
+    const behind = Math.max(0, focal - z);
+    const front = Math.max(0, z - focal - CUES.near);
+    return { fade: 1 - Math.exp(-behind * CUES.fade), soft: behind * CUES.softFar + front * CUES.softNear };
+  }
+  var NO_ZOOM = { target: [0, 0], depth: 0, centre: [0, 0], Z: 1, k: 0 };
+  var PARALLAX = 0.3;
+  var LIFT = 0.2;
+  var liftScale = (delta) => 1 + LIFT * delta;
+  var scaleAt = (zm, z) => zm.Z ** (zm.k * Math.exp((z - zm.depth) * PARALLAX));
+  function project(zm, p, z) {
+    if (zm.k <= 0 || zm.Z === 1) return p;
+    const s = scaleAt(zm, z);
+    const k = clamp01(zm.k);
+    const cx = mix(zm.target[0], zm.centre[0], k);
+    const cy = mix(zm.target[1], zm.centre[1], k);
+    return [cx + (p[0] - zm.target[0]) * s, cy + (p[1] - zm.target[1]) * s];
+  }
+  var COMPRESSION_SCALE = 10;
+  var HORIZON = 2e4;
+  var COMPRESSION_RADIUS = COMPRESSION_SCALE * Math.log1p(HORIZON / COMPRESSION_SCALE);
+  var EYE = 1.87;
+  var compressionAt = (R, A = COMPRESSION_RADIUS) => {
+    if (R < 1e-6) return 1;
+    const K = COMPRESSION_SCALE;
+    return Math.min(A, K * Math.log1p(R / K)) / R;
+  };
+  var radiusAt = (t) => HORIZON ** (1 - t) * COMPRESSION_RADIUS ** t;
+  function compress(x, y, z, A = COMPRESSION_RADIUS, t = 1) {
+    const s = compressionAt(Math.hypot(x, z), A) ** t;
+    return [x * s, EYE + (y - EYE) * s, z * s];
+  }
+
+  // src/ink/view.ts
+  function place(v, p, depth) {
+    if (v.variant === "zoom") {
+      const q2 = project(v.zoom, [p[0], p[1]], depth);
+      return { x: q2[0], y: q2[1], z: depth, size: v.zoom.k <= 0 || v.zoom.Z === 1 ? 1 : scaleAt(v.zoom, depth) };
+    }
+    const q = v.lens.project([p[0], p[1], p[2]]);
+    if (!q) return null;
+    return { x: q[0], y: q[1], z: q[2], size: v.lens.size([p[0], p[1], p[2]]) };
+  }
+  function facing(v, n, p) {
+    if (v.variant === "zoom") return 1;
+    const c = v.camera;
+    const e = v.variant === "perspective" ? [c.at[0] - p[0], c.at[1] - p[1], c.at[2] - p[2]] : [v.lens.out[0], v.lens.out[1], v.lens.out[2]];
+    const l = Math.hypot(e[0], e[1], e[2]) || 1;
+    return Math.max(-1, Math.min(1, (n[0] * e[0] + n[1] * e[1] + n[2] * e[2]) / l));
+  }
+  var VIEW_FLOATS = 24;
+  function viewUniforms(v, into = new Float32Array(VIEW_FLOATS)) {
+    into.fill(0);
+    if (v.variant === "zoom") {
+      const z = v.zoom;
+      into.set([0, z.k, z.Z, z.depth, z.target[0], z.target[1], z.centre[0], z.centre[1]]);
+      return into;
+    }
+    const c = v.camera;
+    const l = v.lens;
+    const range = Math.hypot(c.at[0] - c.to[0], c.at[1] - c.to[1], c.at[2] - c.to[2]) || 1;
+    into.set([v.variant === "perspective" ? 1 : 2, l.lens[0], l.lens[1], l.lens[2]], 0);
+    into.set([...l.right, c.scale ?? 1], 4);
+    into.set([...l.up, c.near ?? 0.05], 8);
+    into.set([...l.out, range], 12);
+    into.set(c.at, 16);
+    into.set(c.to, 20);
+    return into;
+  }
+  var GLSL_VIEW = `uniform vec4 uView[6];
+vec4 viewPoint(vec3 p, float depth){
+  int v=int(uView[0].x);
+  if(v==0){
+    float k=uView[0].y, Z=uView[0].z;
+    if(k<=0. || Z==1.) return vec4(p.xy, depth, 1.);
+    float s=pow(Z, k*exp((depth-uView[0].w)*${PARALLAX}));
+    vec2 c=mix(uView[1].xy, uView[1].zw, clamp(k,0.,1.));
+    return vec4(c+(p.xy-uView[1].xy)*s, depth, s);
+  }
+  vec3 right=uView[1].xyz, up=uView[2].xyz, out_=uView[3].xyz;
+  float focal=uView[0].y; vec2 c=uView[0].zw;
+  if(v==2){
+    vec3 q=p-uView[5].xyz;
+    return vec4(c.x+uView[1].w*dot(q,right), c.y-uView[1].w*dot(q,up), uView[1].w*dot(q,out_), uView[1].w);
+  }
+  vec3 q=p-uView[4].xyz; float d=-dot(q,out_);
+  if(d<uView[2].w) return vec4(0., 0., 0., 0.);
+  return vec4(c.x+focal*dot(q,right)/d, c.y-focal*dot(q,up)/d, -(d-uView[3].w)*focal/uView[3].w, focal/d);
+}`;
+  var GLSL_FACING = `float viewCos(vec3 n, vec3 p){
+  int v=int(uView[0].x);
+  if(v==0) return 1.;
+  vec3 e=v==1 ? uView[4].xyz-p : uView[3].xyz;
+  float l=length(e); if(l<=0.) l=1.;
+  return clamp(dot(n,e)/l,-1.,1.);
+}`;
+
+  // src/ink/resident.ts
+  var SRC_PIECE = 48;
+  var SRC_DROP = 20;
+  var OUT_PIECE = 36;
+  var OUT_DROP = 16;
+  var NOT = "-1.0e6";
+  var GLSL_REACH = `uniform float uReach[16];
+const float KN[16]=float[16](${KNOTS.map((k) => k.toFixed(3)).join(",")});
+float between(float xs[16], float ys[16], float x){
+  if(x<=xs[0]) return x/xs[0]*ys[0];
+  for(int i=1;i<16;i++){
+    if(x<=xs[i] || i==15){ float x0=xs[i-1]; return ys[i-1]+(x-x0)/(xs[i]-x0)*(ys[i]-ys[i-1]); }
+  }
+  return 0.;
+}
+float hwOf(float r){ return between(KN, uReach, r); }
+float rOf(float hw){ return between(uReach, KN, hw); }
+// how much a drop's radius is scaled when its surface turns by cosine c: the width the stroke draws, narrowed, as a radius
+float turned(float c, float rg){ return rg>0. ? rOf(hwOf(rg)*max(${EDGE_ON}, abs(c)))/rg : 1.; }`;
+  var VS_PROJECT_PIECE = `#version 300 es
+${GLSL_VIEW}
+${GLSL_FACING}
+${GLSL_REACH}
+layout(location=0) in vec4 aA; layout(location=1) in vec4 aB; layout(location=2) in vec4 aN;
+layout(location=3) in vec4 aCa; layout(location=4) in vec4 aCb; layout(location=5) in vec4 aWa; layout(location=6) in vec4 aWb;
+layout(location=7) in vec4 aPrev; layout(location=8) in vec4 aNext; layout(location=9) in vec4 aSec;
+layout(location=10) in vec4 aNa; layout(location=11) in vec4 aNb;
+uniform float uHard;
+out vec4 o0; out vec4 o1; out vec4 o2; out vec4 o3; out vec4 o4; out vec4 o5; out vec4 o6; out vec4 o7; out vec4 o8;
+// one end: its place on the page, its mass and drops per length there (the world's, times the size, narrowed by the turn), and its back
+void end(vec3 P, float ma, float na, vec4 N, float back, out vec4 v, out float mp, out float np, out float bk){
+  v=viewPoint(P, 0.); bk=back; float rho=1.;
+  if(N.w>.5){ float c=viewCos(N.xyz, P); if(c<0.) bk=1.; rho=turned(c, ${GRAIN.toFixed(1)}*sqrt(ma/max(na,1e-9))); }
+  mp=ma*rho*v.w; np=na/rho/max(v.w,1e-9);
+}
+void main(){
+  vec4 va, vb; float ma, mb, na, nb, ba, bb;
+  end(aA.xyz, aA.w, aN.x, aNa, aWa.w, va, ma, na, ba);
+  end(aB.xyz, aB.w, aN.y, aNb, aWb.w, vb, mb, nb, bb);
+  if(va.w<=0. || vb.w<=0.){
+    o0=vec4(${NOT},${NOT},${NOT},${NOT}); o1=vec4(0.,0.,1.,1.); o2=vec4(0.); o3=vec4(0.); o4=vec4(0.); o5=vec4(0.); o6=vec4(0.); o7=vec4(0.); o8=vec4(0.);
+    gl_Position=vec4(0.); return;
+  }
+  bool hard=uHard>.5; bool endPiece=aSec.z>.5;
+  float ha=hard ? hwOf(${STROKE_SPACING.toFixed(2)}*ma) : 0., hb=hard ? hwOf(${STROKE_SPACING.toFixed(2)}*mb) : 0.;
+  vec2 d=vb.xy-va.xy; float L=max(length(d),1e-9); vec2 u=d/L;
+  vec4 cut=vec4(u,0.,0.);
+  if(hard){
+    vec4 pv=viewPoint(aPrev.xyz,0.), nx=viewPoint(aNext.xyz,0.);
+    if(aPrev.w>.5 && pv.w>0.){ vec2 o=normalize(pv.xy-va.xy); vec2 n=u-o; float l=length(n); cut.xy= l<1e-6 ? u : n/l; }
+    if(aNext.w>.5 && nx.w>0.){ vec2 o=normalize(nx.xy-vb.xy); vec2 n=-u-o; float l=length(n); cut.zw= l<1e-6 ? -u : n/l; }
+  } else cut=vec4(0.);
+  o0=vec4(va.xy, vb.xy); o1=vec4(ma, mb, na, nb);
+  o2=aCa; o3=aCb;
+  o4=vec4(aWa.xyz, ha); o5=vec4(aWb.xyz, endPiece ? -hb : hb);
+  o6=cut; o7=vec4(aN.z, aN.w, ba, bb); o8=vec4(aSec.xy, 0., 0.);
+  gl_Position=vec4(0.);
+}`;
+  var VS_PROJECT_DROP = `#version 300 es
+${GLSL_VIEW}
+${GLSL_FACING}
+${GLSL_REACH}
+layout(location=0) in vec4 aP; layout(location=1) in vec4 aC; layout(location=2) in vec4 aW; layout(location=3) in vec4 aS; layout(location=4) in vec4 aNrm;
+uniform float uHard;
+out vec4 o0; out vec4 o1; out vec4 o2; out vec4 o3;
+void main(){
+  vec4 v=viewPoint(aP.xyz, 0.); float mass=aP.w, back=aW.w;
+  if(v.w<=0.){ o0=vec4(${NOT},${NOT},0.,0.); o1=vec4(0.); o2=vec4(0.); o3=vec4(0.); gl_Position=vec4(0.); return; }
+  if(aNrm.w>.5){ float c=viewCos(aNrm.xyz, aP.xyz); if(c<0.) back=1.; float rho=turned(c, ${GRAIN.toFixed(1)}*sqrt(mass)); mass*=rho*rho; }
+  float mp=mass*v.w*v.w;
+  o0=vec4(v.xy, mp, back); o1=aC; o2=vec4(aW.xyz, uHard>.5 ? hwOf(sqrt(mp)) : 0.); o3=vec4(aS.x,0.,0.,0.);
+  gl_Position=vec4(0.);
+}`;
+  var FS_NONE = `#version 300 es
+precision highp float;
+out vec4 o; void main(){ o=vec4(0.); }`;
+  var reachTable = () => new Float32Array(reaches());
+  function worldToPage(ds, view) {
+    const out = [];
+    for (const d of ds) {
+      const w = [d.x, d.y, d.z ?? 0];
+      const q = place(view, w, 0);
+      if (!q || q.size <= 0) continue;
+      let mass = d.mass;
+      let back2 = d.back ?? false;
+      if (d.normal) {
+        const c = facing(view, d.normal, w);
+        if (c < 0) back2 = true;
+        const rg = GRAIN * Math.sqrt(mass);
+        if (rg > 0) {
+          const rho = radiusFor(halfWidthOf(rg) * Math.max(EDGE_ON, Math.abs(c))) / rg;
+          mass *= rho * rho;
+        }
+      }
+      const o = { ...d, x: q.x, y: q.y, mass: mass * q.size * q.size };
+      delete o.z;
+      delete o.normal;
+      if (back2) o.back = true;
+      out.push(o);
+    }
+    return out;
+  }
+  function boundsOf(drops) {
+    const box = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+    let reach2 = 0;
+    for (const d of drops) {
+      box[0] = Math.min(box[0], d.x);
+      box[1] = Math.min(box[1], d.y);
+      box[2] = Math.min(box[2], d.z ?? 0);
+      box[3] = Math.max(box[3], d.x);
+      box[4] = Math.max(box[4], d.y);
+      box[5] = Math.max(box[5], d.z ?? 0);
+      reach2 = Math.max(reach2, Math.sqrt(d.mass));
+    }
+    return { box, reach: reach2 };
+  }
+  function residentOf(drops, hard) {
+    const G = GRAIN;
+    const scaled = drops.map((d) => ({
+      x: d.x * G,
+      y: d.y * G,
+      z: (d.z ?? 0) * G,
+      mass: d.mass * G * G,
+      weight: d.weight,
+      warmth: d.warmth,
+      grey: d.grey,
+      of: d.of
+    }));
+    const { pieces, lone } = strips(scaled, hard);
+    const meets = /* @__PURE__ */ new Map();
+    pieces.forEach((pc, k) => {
+      for (const [drop2, end] of [[pc.i, 0], ...pc.i !== pc.j ? [[pc.j, 1]] : []])
+        meets.set(drop2, [...meets.get(drop2) ?? [], { k, end }]);
+    });
+    const far = (k, end) => {
+      const list = meets.get(end === 0 ? pieces[k].i : pieces[k].j) ?? [];
+      if (list.length !== 2) return [0, 0, 0, 0];
+      const o = list.find((e) => e.k !== k || e.end !== end);
+      if (!o) return [0, 0, 0, 0];
+      const q = pieces[o.k];
+      return o.end === 0 ? [q.bx / G, q.by / G, q.bz / G, 1] : [q.ax / G, q.ay / G, q.az / G, 1];
+    };
+    const src = new Float32Array(pieces.length * SRC_PIECE);
+    pieces.forEach((pc, k) => {
+      const a = drops[pc.i];
+      const c = drops[pc.j];
+      const nrm = (d) => d.normal ? [d.normal[0], d.normal[1], d.normal[2], 1] : [0, 0, 0, 0];
+      src.set(
+        [
+          pc.ax / G,
+          pc.ay / G,
+          pc.az / G,
+          pc.ma / G,
+          pc.bx / G,
+          pc.by / G,
+          pc.bz / G,
+          pc.mb / G,
+          pc.na * G,
+          pc.nb * G,
+          pc.sa,
+          pc.sb,
+          a.rgb[0] / 255,
+          a.rgb[1] / 255,
+          a.rgb[2] / 255,
+          a.weight,
+          c.rgb[0] / 255,
+          c.rgb[1] / 255,
+          c.rgb[2] / 255,
+          c.weight,
+          a.warmth,
+          a.bright,
+          a.halo,
+          a.back ? 1 : 0,
+          c.warmth,
+          c.bright,
+          c.halo,
+          c.back ? 1 : 0,
+          ...far(k, 0),
+          ...pc.i === pc.j ? [0, 0, 0, 0] : far(k, 1),
+          a.section ?? 0,
+          c.section ?? 0,
+          pc.i === pc.j ? 1 : 0,
+          0,
+          ...nrm(a),
+          ...nrm(c)
+        ],
+        k * SRC_PIECE
+      );
+    });
+    const ls = new Float32Array(lone.length * SRC_DROP);
+    lone.forEach((i, k) => {
+      const d = drops[i];
+      ls.set(
+        [
+          d.x,
+          d.y,
+          d.z ?? 0,
+          d.mass,
+          d.rgb[0] / 255,
+          d.rgb[1] / 255,
+          d.rgb[2] / 255,
+          d.weight,
+          d.warmth,
+          d.bright,
+          d.halo,
+          d.back ? 1 : 0,
+          d.section ?? 0,
+          0,
+          0,
+          0,
+          ...d.normal ? [d.normal[0], d.normal[1], d.normal[2], 1] : [0, 0, 0, 0]
+        ],
+        k * SRC_DROP
+      );
+    });
+    const { box, reach: reach2 } = boundsOf(drops);
+    return {
+      pieces: src,
+      lone: ls,
+      np: pieces.length,
+      nl: lone.length,
+      box,
+      reach: reach2,
+      relief: drops.some((d) => d.section === 2)
+    };
+  }
+  function pageBoxOf(r, view, margin = 2.2) {
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    let size = 0;
+    for (let c = 0; c < 8; c++) {
+      const q = place(view, [r.box[c & 1 ? 3 : 0], r.box[c & 2 ? 4 : 1], r.box[c & 4 ? 5 : 2]], 0);
+      if (!q || q.size <= 0) return null;
+      x0 = Math.min(x0, q.x);
+      y0 = Math.min(y0, q.y);
+      x1 = Math.max(x1, q.x);
+      y1 = Math.max(y1, q.y);
+      size = Math.max(size, q.size);
+    }
+    const m = r.reach * size * margin;
+    return [x0 - m, y0 - m, x1 + m, y1 + m];
+  }
 
   // src/ink/gl.ts
   var LIGHTS = 8;
@@ -2388,16 +2823,31 @@ ${SAFE}
 ${AIR_READ}
 out vec4 o;
 vec3 viewRay(vec2 p){ return normalize(vec3((p.x-uLens.y)/uLens.x, -(p.y-uLens.z)/uLens.x, -1.)); }
+// A body's disc is a circle on the screen, not on the sphere: a rectilinear lens stretches angles toward its edges, and a disc
+// drawn by angle is an ellipse there. The angle used for a disc (and the sun's glow) is the pixel's distance from the body's
+// projected centre, as the angle that distance subtends at the view's centre: one rule for every body.
+float discAngle(vec2 p, vec3 s){
+  vec3 v=vec3(dot(s,uCr), dot(s,uCu), dot(s,uCo));
+  if(v.z>=-1e-4) return 3.2;
+  vec2 c=vec2(uLens.y+uLens.x*v.x/(-v.z), uLens.z-uLens.x*v.y/(-v.z));
+  return atan(length(p-c)/uLens.x);
+}
+// the ray turned about the body so that its angle from it is the screen's (blended away from it, where the sky's own gradient rules)
+vec3 roundAbout(vec3 w, vec3 s, vec2 p){
+  float ds=acos(clamp(dot(w,s),-1.,1.)), d2=mix(discAngle(p,s), ds, smoothstep(.2,.6,ds));
+  vec3 t=w-s*dot(w,s); float l=length(t); if(l<1e-5) return w;
+  return normalize(s*cos(d2)+t/l*sin(d2));
+}
 void main(){ vec2 p=vec2(vUv.x, 1.-vUv.y)*uRes; vec3 w=airRay(viewRay(p)); vec3 S,T,Ts; float G;
   if(uRad.x>.5){ // the radiance buffer: the air's light in units of the sun's irradiance, the sea a dark albedo under the light at the eye, then the exposure
-    airSky(w,S,T,Ts,G);
-    float ds=acos(clamp(dot(w,uSun),-1.,1.)), dm=acos(clamp(-dot(w,uSun),-1.,1.));
+    airSky(roundAbout(w,uSun,p),S,T,Ts,G);
+    float ds=discAngle(p,uSun), dm=discAngle(p,-uSun);
     vec3 X=S+G*vec3(.04,.055,.07)*uE/PI*T+(1.-G)*T*(${SKY_GLOW.toExponential(1)}*vec3(.5,.7,1.)
       +14700.*vec3(1.,.96,.85)*(1.-smoothstep(DISC-.0007,DISC,ds))+${(MOON_SHARE * 14700 * 0.12).toExponential(1)}*vec3(.85,.9,1.)*(1.-smoothstep(DISC-.0007,DISC,dm)));
     o=vec4(min(finite(X)*uRad.y,vec3(2e4)),1.); return; }
-  airSky(w,S,T,Ts,G); vec3 X=S+G*vec3(.04,.055,.07)*${SURF_LIGHT.toFixed(1)}*T*Ts;
+  airSky(roundAbout(w,uSun,p),S,T,Ts,G); vec3 X=S+G*vec3(.04,.055,.07)*${SURF_LIGHT.toFixed(1)}*T*Ts;
   // the sun's and moon's discs (.53 degrees across) at their true directions, through the air's transmittance: red and dim near the horizon
-  float ds=acos(clamp(dot(w,uSun),-1.,1.)), dm=acos(clamp(-dot(w,uSun),-1.,1.));
+  float ds=discAngle(p,uSun), dm=discAngle(p,-uSun);
   X+=(1.-G)*T*(60.*vec3(1.,.96,.85)*(1.-smoothstep(DISC-.0007,DISC,ds))+1.5*vec3(.85,.9,1.)*(1.-smoothstep(DISC-.0007,DISC,dm)));
   o=vec4(1.-exp(-X),1.); }`;
   var FS_AIRVOL = `#version 300 es
@@ -2665,13 +3115,14 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
         throw new Error(`ink shader: ${gl.getShaderInfoLog(s) ?? ""}`);
       return s;
     };
-    const prog = (vs, fs) => {
+    const prog = (vs, fs, record) => {
       const p = gl.createProgram();
       if (!p) throw new Error("no program");
       const vertex = sh(gl.VERTEX_SHADER, vs);
       const fragment = sh(gl.FRAGMENT_SHADER, fs);
       gl.attachShader(p, vertex);
       gl.attachShader(p, fragment);
+      if (record) gl.transformFeedbackVaryings(p, record, gl.INTERLEAVED_ATTRIBS);
       gl.linkProgram(p);
       gl.deleteShader(vertex);
       gl.deleteShader(fragment);
@@ -2684,6 +3135,11 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     const field = prog(VS_FIELD, FS_FIELD);
     const piece = prog(VS_PIECE, FS_PIECE);
     const ink = prog(VS_FULL, FS_INK);
+    const project2 = {
+      piece: prog(VS_PROJECT_PIECE, FS_NONE, ["o0", "o1", "o2", "o3", "o4", "o5", "o6", "o7", "o8"]),
+      drop: prog(VS_PROJECT_DROP, FS_NONE, ["o0", "o1", "o2", "o3"]),
+      tf: gl.createTransformFeedback()
+    };
     const mesh = prog(VS_MESH, FS_MESH);
     const contour = prog(VS_FULL, FS_CONTOUR);
     const surface = prog(VS_FULL, FS_SURFACE);
@@ -2711,6 +3167,11 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     for (const n of ["uSource", "uBox", "uStep"]) U[`contour:${n}`] = gl.getUniformLocation(contour, n);
     for (const n of ["uContour", "uSurface", "uPixels", "uRetreat", "uWidth", "uColour"])
       U[`surface:${n}`] = gl.getUniformLocation(surface, n);
+    for (const [k, p] of [
+      ["jp", project2.piece],
+      ["jd", project2.drop]
+    ])
+      for (const n of ["uView", "uHard", "uReach"]) U[`${k}${n.slice(1)}`] = gl.getUniformLocation(p, n);
     U["fMerge"] = gl.getUniformLocation(field, "uMerge");
     U["pMerge"] = gl.getUniformLocation(piece, "uMerge");
     U["pRelief"] = gl.getUniformLocation(piece, "uRelief");
@@ -2789,6 +3250,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       gl,
       field,
       piece,
+      project: project2,
       ink,
       sky,
       tone,
@@ -2939,6 +3401,80 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     const y1 = Math.max(m ? m[3] : -Infinity, d ? d[3] : -Infinity) + margin;
     return x0 < x1 ? [x0, y0, x1, y1] : null;
   }
+  var held = /* @__PURE__ */ new WeakMap();
+  function attribs(gl, buf, n, per) {
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    for (let i = 0; i < n; i++) {
+      gl.enableVertexAttribArray(i);
+      gl.vertexAttribPointer(i, 4, gl.FLOAT, false, per * 4, i * 16);
+    }
+    gl.bindVertexArray(null);
+    return vao;
+  }
+  function residentFor(G, w, hard) {
+    const { gl } = G;
+    let h = held.get(w.drops);
+    if (h && h.gl === gl && h.hard === hard) return h;
+    if (h) {
+      gl.deleteBuffer(h.pbuf);
+      gl.deleteBuffer(h.lbuf);
+      gl.deleteVertexArray(h.pvao);
+      gl.deleteVertexArray(h.lvao);
+    }
+    const r = residentOf(w.drops, hard);
+    const pbuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, pbuf);
+    gl.bufferData(gl.ARRAY_BUFFER, r.pieces, gl.STATIC_DRAW);
+    const lbuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, lbuf);
+    gl.bufferData(gl.ARRAY_BUFFER, r.lone, gl.STATIC_DRAW);
+    h = {
+      ...r,
+      gl,
+      drops: w.drops,
+      hard,
+      pbuf,
+      lbuf,
+      pvao: attribs(gl, pbuf, 12, SRC_PIECE),
+      lvao: attribs(gl, lbuf, 5, SRC_DROP)
+    };
+    held.set(w.drops, h);
+    return h;
+  }
+  function worldBoxOf(r, view, margin, w, h) {
+    if (!r.np && !r.nl) return null;
+    const b = pageBoxOf(r, view);
+    return b ? [b[0] - margin, b[1] - margin, b[2] + margin, b[3] + margin] : [0, 0, w, h];
+  }
+  var reachKept = null;
+  function projectResident(G, r, view, hard) {
+    const { gl, U } = G;
+    reachKept ??= reachTable();
+    gl.enable(gl.RASTERIZER_DISCARD);
+    gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, G.project.tf);
+    const pass = (prog, k, vao, into, n, per) => {
+      if (!n) return;
+      gl.useProgram(prog);
+      gl.uniform4fv(U[`${k}View`] ?? null, view);
+      gl.uniform1f(U[`${k}Hard`] ?? null, hard ? 1 : 0);
+      gl.uniform1fv(U[`${k}Reach`] ?? null, reachKept);
+      gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER, into);
+      gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER, n * per * 4, gl.STREAM_COPY);
+      gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, into);
+      gl.beginTransformFeedback(gl.POINTS);
+      gl.drawArrays(gl.POINTS, 0, n);
+      gl.endTransformFeedback();
+      gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
+    };
+    pass(G.project.piece, "jp", r.pvao, G.pinst, r.np, OUT_PIECE);
+    pass(G.project.drop, "jd", r.lvao, G.inst, r.nl, OUT_DROP);
+    gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null);
+    gl.bindVertexArray(G.vao);
+    gl.disable(gl.RASTERIZER_DISCARD);
+  }
   function contourOf(mesh) {
     const bounds = boxOf({ mesh, drops: [] }, 0);
     if (!bounds) return null;
@@ -3016,8 +3552,10 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       }
       const f = it.field;
       const margin = f.drawn.glow > 0 ? 64 : 48;
-      const box = boxOf(f, margin);
-      if (!box || !(f.drops.length || f.mesh)) continue;
+      const hard = f.drawn.merge < 1;
+      const resident = f.world ? residentFor(G, f.world, hard) : null;
+      const box = resident && f.world ? worldBoxOf(resident, f.world.view, margin, w, h) : boxOf(f, margin);
+      if (!box || !(f.drops.length || f.mesh || resident?.np || resident?.nl)) continue;
       gl.bindFramebuffer(gl.FRAMEBUFFER, G.fbo);
       gl.viewport(0, 0, fw, fh);
       gl.enable(gl.SCISSOR_TEST);
@@ -3046,9 +3584,9 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
         } else drawMesh(G, f.mesh, w, h);
       }
       gl.blendFunc(gl.ONE, gl.ONE);
-      const hard = f.drawn.merge < 1;
       let K = keptDrops.get(f.key);
-      if (!K || K.drops !== f.drops || K.hard !== hard) {
+      if (resident) K = void 0;
+      else if (!K || K.drops !== f.drops || K.hard !== hard) {
         const { pieces: pieces2, lone: lone2 } = keptStrips(f.key, f.drops, hard);
         K = {
           drops: f.drops,
@@ -3063,66 +3601,70 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
         };
         keptDrops.set(f.key, K);
       }
-      const { pieces, lone, cuts } = K;
-      G.counts.pieces += pieces.length;
-      G.counts.drops += lone.length;
-      if (pieces.length) {
+      if (resident && f.world) projectResident(G, resident, f.world.uniforms, hard);
+      const { pieces, lone, cuts } = K ?? { pieces: [], lone: [], cuts: null };
+      const np = resident ? resident.np : pieces.length;
+      const nl = resident ? resident.nl : lone.length;
+      G.counts.pieces += np;
+      G.counts.drops += nl;
+      if (np) {
         gl.useProgram(G.piece);
         gl.uniform2f(G.U["pRes"] ?? null, w, h);
         gl.uniform1f(G.U["pMerge"] ?? null, f.drawn.merge);
-        K.pdata ??= packFloats(pieces.length, PL, (b, o) => {
-          const pc = pieces[o / PL];
-          const a = f.drops[pc.i];
-          const c = f.drops[pc.j];
-          b.set(
-            [
-              pc.ax,
-              pc.ay,
-              pc.bx,
-              pc.by,
-              pc.ma,
-              pc.mb,
-              pc.na,
-              pc.nb,
-              a.rgb[0] / 255,
-              a.rgb[1] / 255,
-              a.rgb[2] / 255,
-              a.weight,
-              c.rgb[0] / 255,
-              c.rgb[1] / 255,
-              c.rgb[2] / 255,
-              c.weight,
-              a.warmth,
-              a.bright,
-              a.halo,
-              hard ? halfWidthOf(STROKE_SPACING * pc.ma) : 0,
-              c.warmth,
-              c.bright,
-              c.halo,
-              // a run's end piece says so by its far half-width's sign
-              hard ? (pc.i === pc.j ? -1 : 1) * halfWidthOf(STROKE_SPACING * pc.mb) : 0,
-              ...cuts ? cuts.subarray(o / PL * 4, o / PL * 4 + 4) : [0, 0, 0, 0],
-              pc.sa,
-              pc.sb,
-              a.back ? 1 : 0,
-              c.back ? 1 : 0,
-              a.section ?? 0,
-              c.section ?? 0,
-              0,
-              0
-            ],
-            o
-          );
-        });
-        uploadData(G, K.pdata, G.pinst);
+        if (K)
+          K.pdata ??= packFloats(pieces.length, PL, (b, o) => {
+            const pc = pieces[o / PL];
+            const a = f.drops[pc.i];
+            const c = f.drops[pc.j];
+            b.set(
+              [
+                pc.ax,
+                pc.ay,
+                pc.bx,
+                pc.by,
+                pc.ma,
+                pc.mb,
+                pc.na,
+                pc.nb,
+                a.rgb[0] / 255,
+                a.rgb[1] / 255,
+                a.rgb[2] / 255,
+                a.weight,
+                c.rgb[0] / 255,
+                c.rgb[1] / 255,
+                c.rgb[2] / 255,
+                c.weight,
+                a.warmth,
+                a.bright,
+                a.halo,
+                hard ? halfWidthOf(STROKE_SPACING * pc.ma) : 0,
+                c.warmth,
+                c.bright,
+                c.halo,
+                // a run's end piece says so by its far half-width's sign
+                hard ? (pc.i === pc.j ? -1 : 1) * halfWidthOf(STROKE_SPACING * pc.mb) : 0,
+                ...cuts ? cuts.subarray(o / PL * 4, o / PL * 4 + 4) : [0, 0, 0, 0],
+                pc.sa,
+                pc.sb,
+                a.back ? 1 : 0,
+                c.back ? 1 : 0,
+                a.section ?? 0,
+                c.section ?? 0,
+                0,
+                0
+              ],
+              o
+            );
+          });
+        if (K?.pdata) uploadData(G, K.pdata, G.pinst);
         gl.bindVertexArray(G.pvao);
         gl.uniform1f(G.U["pRelief"] ?? null, 0);
-        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, pieces.length);
-        if (K.relief) {
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, np);
+        if (K ? K.relief : resident?.relief) {
           gl.bindFramebuffer(gl.FRAMEBUFFER, G.rfbo);
           gl.blendEquation(gl.MIN);
           gl.uniform1f(G.U["pRelief"] ?? null, 1);
-          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, pieces.length);
+          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, np);
           gl.uniform1f(G.U["pRelief"] ?? null, 0);
           gl.blendEquation(gl.FUNC_ADD);
           gl.bindFramebuffer(gl.FRAMEBUFFER, G.fbo);
@@ -3132,33 +3674,34 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       gl.useProgram(G.field);
       gl.uniform2f(G.U["fRes"] ?? null, w, h);
       gl.uniform1f(G.U["fMerge"] ?? null, f.drawn.merge);
-      K.ldata ??= packFloats(lone.length, FL, (b, o) => {
-        const d = f.drops[lone[o / FL] ?? -1];
-        if (d)
-          b.set(
-            [
-              d.x,
-              d.y,
-              d.mass,
-              d.back ? 1 : 0,
-              d.rgb[0] / 255,
-              d.rgb[1] / 255,
-              d.rgb[2] / 255,
-              d.weight,
-              d.warmth,
-              d.bright,
-              d.halo,
-              hard ? halfWidthOf(Math.sqrt(d.mass)) : 0,
-              d.section ?? 0,
-              0,
-              0,
-              0
-            ],
-            o
-          );
-      });
-      uploadData(G, K.ldata, G.inst);
-      if (lone.length) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, lone.length);
+      if (K)
+        K.ldata ??= packFloats(lone.length, FL, (b, o) => {
+          const d = f.drops[lone[o / FL] ?? -1];
+          if (d)
+            b.set(
+              [
+                d.x,
+                d.y,
+                d.mass,
+                d.back ? 1 : 0,
+                d.rgb[0] / 255,
+                d.rgb[1] / 255,
+                d.rgb[2] / 255,
+                d.weight,
+                d.warmth,
+                d.bright,
+                d.halo,
+                hard ? halfWidthOf(Math.sqrt(d.mass)) : 0,
+                d.section ?? 0,
+                0,
+                0,
+                0
+              ],
+              o
+            );
+        });
+      if (K?.ldata) uploadData(G, K.ldata, G.inst);
+      if (nl) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, nl);
       if (f.drawn.glow > 0) {
         gl.bindTexture(gl.TEXTURE_2D, G.tex[0]);
         gl.generateMipmap(gl.TEXTURE_2D);
@@ -3778,7 +4321,8 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     if (!og) return;
     for (const it of items) {
       if ("light" in it) continue;
-      const { drops: ds, mesh } = it.field;
+      const { mesh } = it.field;
+      const ds = it.field.world ? worldToPage(it.field.world.drops, it.field.world.view) : it.field.drops;
       const fluid = mesh && ((mesh.release ?? 0) > 0 || ds.length > 0) ? canvasMeshField(og, mesh, nx, ny, cell) : null;
       if (mesh && !fluid) drawFlatMesh(g, it.field, mesh, p.ground);
       if (!ds.length && !fluid) continue;
@@ -3834,78 +4378,6 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       g.imageSmoothingEnabled = true;
       g.drawImage(off, 0, 0, w, h);
     }
-  }
-
-  // src/ink/camera.ts
-  var dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-  var cross = (a, b) => [
-    a[1] * b[2] - a[2] * b[1],
-    a[2] * b[0] - a[0] * b[2],
-    a[0] * b[1] - a[1] * b[0]
-  ];
-  var unit = (a) => {
-    const l = Math.hypot(...a) || 1;
-    return [a[0] / l, a[1] / l, a[2] / l];
-  };
-  function projection(c, f) {
-    const out = unit([c.at[0] - c.to[0], c.at[1] - c.to[1], c.at[2] - c.to[2]]);
-    const right = unit(cross([0, 1, 0], out));
-    const up = cross(out, right);
-    const [cx, cy] = [(c.centre?.[0] ?? 0.5) * f.w, (c.centre?.[1] ?? 0.5) * f.h];
-    const range = Math.hypot(c.at[0] - c.to[0], c.at[1] - c.to[1], c.at[2] - c.to[2]) || 1;
-    const near = c.near ?? 0.05;
-    const focal = c.fov > 0 ? f.h / 2 / Math.tan(c.fov / 2) : 0;
-    const scale = c.scale ?? 1;
-    return {
-      key: `${[...c.at, ...c.to, c.fov, scale, cx, cy, near, f.w, f.h].join(",")}`,
-      out,
-      right,
-      up,
-      lens: [focal, cx, cy],
-      size: (p) => {
-        if (c.fov <= 0) return scale;
-        const d = -((p[0] - c.at[0]) * out[0] + (p[1] - c.at[1]) * out[1] + (p[2] - c.at[2]) * out[2]);
-        return d < near ? 0 : focal / d;
-      },
-      project: (p) => {
-        if (c.fov <= 0) {
-          const q2 = [p[0] - c.to[0], p[1] - c.to[1], p[2] - c.to[2]];
-          return [cx + scale * dot(q2, right), cy - scale * dot(q2, up), scale * dot(q2, out)];
-        }
-        const q = [p[0] - c.at[0], p[1] - c.at[1], p[2] - c.at[2]];
-        const d = -dot(q, out);
-        if (d < near) return null;
-        return [cx + focal * dot(q, right) / d, cy - focal * dot(q, up) / d, -(d - range) * focal / range];
-      }
-    };
-  }
-  var NOWHERE = -1e6;
-  function projectMesh(l, pos, nrm, tri) {
-    const p = new Float32Array(pos.length);
-    const n = nrm ? new Float32Array(nrm.length) : void 0;
-    const ok = new Uint8Array(pos.length / 3);
-    for (let i = 0; i < pos.length; i += 3) {
-      const q = l.project([pos[i] ?? 0, pos[i + 1] ?? 0, pos[i + 2] ?? 0]);
-      if (q) {
-        p.set(q, i);
-        ok[i / 3] = 1;
-      } else p.set([0, 0, NOWHERE], i);
-      if (n && nrm) {
-        const v = [nrm[i] ?? 0, nrm[i + 1] ?? 0, nrm[i + 2] ?? 0];
-        n.set([dot(v, l.right), dot(v, l.up), dot(v, l.out)], i);
-      }
-    }
-    if (!tri) return n ? { pos: p, nrm: n } : { pos: p };
-    const keep = [];
-    const all2 = ok.every((v) => v === 1);
-    if (!all2) {
-      for (let t = 0; t < tri.length; t += 3) {
-        const [a, b, d] = [tri[t] ?? 0, tri[t + 1] ?? 0, tri[t + 2] ?? 0];
-        if (ok[a] && ok[b] && ok[d]) keep.push(a, b, d);
-      }
-    }
-    const out = all2 ? tri : new Uint32Array(keep);
-    return n ? { pos: p, nrm: n, tri: out } : { pos: p, tri: out };
   }
 
   // src/ink/hit.ts
@@ -4006,26 +4478,26 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     }
     return x0 <= x1 ? [x0, y0, x1, y1] : [0, 0, 0, 0];
   }
-  function measure(ds, place, tris = []) {
-    if ("drop" in place) {
-      const d = ds[place.drop];
+  function measure(ds, place2, tris = []) {
+    if ("drop" in place2) {
+      const d = ds[place2.drop];
       if (!d) return [0, 0];
-      const r = radiusOf(d) * place.share;
-      return [d.x + Math.cos(place.angle) * r, d.y + Math.sin(place.angle) * r];
+      const r = radiusOf(d) * place2.share;
+      return [d.x + Math.cos(place2.angle) * r, d.y + Math.sin(place2.angle) * r];
     }
-    if ("box" in place) {
+    if ("box" in place2) {
       const [x0, y0, x1, y1] = boxOf2(ds);
-      return [x0 + (x1 - x0) * place.box[0], y0 + (y1 - y0) * place.box[1]];
+      return [x0 + (x1 - x0) * place2.box[0], y0 + (y1 - y0) * place2.box[1]];
     }
-    if ("tri" in place) {
-      const a = ds[tris[place.tri * 3] ?? -1];
-      const b = ds[tris[place.tri * 3 + 1] ?? -1];
-      const c = ds[tris[place.tri * 3 + 2] ?? -1];
+    if ("tri" in place2) {
+      const a = ds[tris[place2.tri * 3] ?? -1];
+      const b = ds[tris[place2.tri * 3 + 1] ?? -1];
+      const c = ds[tris[place2.tri * 3 + 2] ?? -1];
       if (!a || !b || !c) return [0, 0];
-      const [u, v, w] = place.weights;
+      const [u, v, w] = place2.weights;
       return [a.x * u + b.x * v + c.x * w, a.y * u + b.y * v + c.y * w];
     }
-    return onStroke(ds, place.along, place.across);
+    return onStroke(ds, place2.along, place2.across);
   }
   function onStroke(ds, along, across) {
     const first = ds[0];
@@ -4053,41 +4525,6 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       want -= l;
     }
     return [first.x, first.y];
-  }
-
-  // src/ink/space.ts
-  var CUES = { fade: 0.35, softFar: 0.05, softNear: 0.18, near: 2 };
-  function cue(z, focal = 0) {
-    const behind = Math.max(0, focal - z);
-    const front = Math.max(0, z - focal - CUES.near);
-    return { fade: 1 - Math.exp(-behind * CUES.fade), soft: behind * CUES.softFar + front * CUES.softNear };
-  }
-  var NO_ZOOM = { target: [0, 0], depth: 0, centre: [0, 0], Z: 1, k: 0 };
-  var PARALLAX = 0.3;
-  var LIFT = 0.2;
-  var liftScale = (delta) => 1 + LIFT * delta;
-  var scaleAt = (zm, z) => zm.Z ** (zm.k * Math.exp((z - zm.depth) * PARALLAX));
-  function project(zm, p, z) {
-    if (zm.k <= 0 || zm.Z === 1) return p;
-    const s = scaleAt(zm, z);
-    const k = clamp01(zm.k);
-    const cx = mix(zm.target[0], zm.centre[0], k);
-    const cy = mix(zm.target[1], zm.centre[1], k);
-    return [cx + (p[0] - zm.target[0]) * s, cy + (p[1] - zm.target[1]) * s];
-  }
-  var COMPRESSION_SCALE = 10;
-  var HORIZON = 2e4;
-  var COMPRESSION_RADIUS = COMPRESSION_SCALE * Math.log1p(HORIZON / COMPRESSION_SCALE);
-  var EYE = 1.87;
-  var compressionAt = (R, A = COMPRESSION_RADIUS) => {
-    if (R < 1e-6) return 1;
-    const K = COMPRESSION_SCALE;
-    return Math.min(A, K * Math.log1p(R / K)) / R;
-  };
-  var radiusAt = (t) => HORIZON ** (1 - t) * COMPRESSION_RADIUS ** t;
-  function compress(x, y, z, A = COMPRESSION_RADIUS, t = 1) {
-    const s = compressionAt(Math.hypot(x, z), A) ** t;
-    return [x * s, EYE + (y - EYE) * s, z * s];
   }
 
   // src/ink/states.ts
@@ -4149,6 +4586,16 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     let downOn = null;
     let hovered = null;
     const warned = /* @__PURE__ */ new WeakSet();
+    const NOTHING = [];
+    const worldy = /* @__PURE__ */ new WeakMap();
+    const inWorld = (ds) => {
+      let w = worldy.get(ds);
+      if (w === void 0) {
+        w = ds.every((d) => d.z !== void 0);
+        worldy.set(ds, w);
+      }
+      return w;
+    };
     const live = o.live ?? true;
     const onBack = () => {
       dirty = true;
@@ -4190,6 +4637,14 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       return out;
     };
     const value = (v, f) => typeof v === "function" ? v(f) : v;
+    const pageOf = (th) => {
+      if (!th.world || !th.view) return th.page;
+      const key = th.view.variant === "zoom" ? "" : th.view.lens.key;
+      if (th.lazy && th.lazy.local === th.local && th.lazy.key === key) return th.lazy.page;
+      const page = worldToPage(th.local, th.view);
+      th.lazy = { local: th.local, key, page };
+      return page;
+    };
     function layout(f) {
       for (const th of things) {
         const s2 = th.spec;
@@ -4218,7 +4673,20 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       drawnZoom = zm;
       const cam = inputs.camera ? value(handles.get(inputs.camera)?.spec.camera, f) : void 0;
       const view = cam ? projection(cam, f) : void 0;
+      const theView = cam && view ? { variant: cam.fov > 0 ? "perspective" : "orthographic", camera: cam, lens: view } : null;
+      const uni = theView ? viewUniforms(theView) : null;
       for (const th of things) {
+        th.view = theView;
+        th.world = !!theView && th.local.length > 0 && !th.spec.mesh && inWorld(th.local);
+        if (th.world && theView) {
+          th.page = NOTHING;
+          th.pageFrom = null;
+          th.pageBox = null;
+          const b2 = pageBoxOf(boundsOf(th.local), theView);
+          th.size = b2 ? Math.max(b2[2] - b2[0], b2[3] - b2[1]) : Math.max(f.w, f.h);
+          th.mesh = null;
+          continue;
+        }
         const k = scaleAt(zm, th.depth);
         const m2 = (th.xf.s * k) ** 2;
         const pk = `${view?.key ?? ""}|${zm.target}|${zm.depth}|${zm.centre}|${zm.Z}|${zm.k}|${th.xf.x},${th.xf.y},${th.xf.s}|${th.depth}`;
@@ -4314,7 +4782,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
         return th;
       };
       for (const th of things) {
-        if (!th.page.length && !th.mesh) continue;
+        if (!th.world && !th.page.length && !th.mesh) continue;
         const mat = th.mat;
         const surface = surfaceOf(mat, pal2);
         const root = rootOf(th);
@@ -4352,12 +4820,13 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
           fl.mesh = { ...th.mesh, rgb: surface, bright, halo, clear: [shows(fl.drawn), shows(fl.back ?? fl.drawn)] };
         const backColour = mat.backFace?.colour;
         let pd = th.pageDrops;
-        if (!pd || pd.page !== th.page || pd.surface !== surface || pd.pal !== pal2 || pd.back !== backColour || pd.bright !== bright || pd.halo !== halo) {
+        const source = th.world ? th.local : th.page;
+        if (!pd || pd.page !== source || pd.surface !== surface || pd.pal !== pal2 || pd.back !== backColour || pd.bright !== bright || pd.halo !== halo) {
           let cw = Number.NaN;
           let cg = Number.NaN;
           let rgb = surface;
           const out = [];
-          for (const d of th.page) {
+          for (const d of source) {
             if (d.warmth !== cw || d.grey !== cg) {
               cw = d.warmth;
               cg = d.grey;
@@ -4366,6 +4835,8 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
             out.push({
               x: d.x,
               y: d.y,
+              ...th.world && d.z !== void 0 ? { z: d.z } : {},
+              ...th.world && d.normal ? { normal: d.normal } : {},
               mass: d.mass,
               rgb: d.back && backColour ? dropColour(backColour, pal2, cw, cg) : d.colour ? dropColour(d.colour, pal2, cw, cg) : rgb,
               back: d.back ?? false,
@@ -4378,9 +4849,18 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
               halo
             });
           }
-          pd = th.pageDrops = { page: th.page, surface, pal: pal2, back: backColour, bright, halo, out };
+          pd = th.pageDrops = { page: source, surface, pal: pal2, back: backColour, bright, halo, out };
         }
-        fl.drops = fl.drops.length ? fl.drops.concat(pd.out) : pd.out;
+        if (th.world && theView && uni && !fl.drops.length && !fl.world)
+          fl.world = { drops: pd.out, view: theView, uniforms: uni };
+        else {
+          if (fl.world) {
+            fl.drops = worldToPage(fl.world.drops, fl.world.view);
+            delete fl.world;
+          }
+          const add = th.world && theView ? worldToPage(pd.out, theView) : pd.out;
+          fl.drops = fl.drops.length ? fl.drops.concat(add) : add;
+        }
       }
       for (const th of things) {
         const l = value(th.spec.light, f);
@@ -4401,7 +4881,10 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       const depthOf = (it) => "light" in it ? it.light.depth - 1e-6 : it.field.depth;
       items.sort((a, b) => depthOf(a) - depthOf(b));
       counts = {
-        drops: items.reduce((a, it) => a + ("field" in it ? it.field.drops.length : 0), 0),
+        drops: items.reduce(
+          (a, it) => a + ("field" in it ? it.field.drops.length + (it.field.world?.drops.length ?? 0) : 0),
+          0
+        ),
         fields: fields.size,
         lights: items.length - fields.size
       };
@@ -4529,7 +5012,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       wake();
     });
     ro.observe(cv);
-    const targets = () => things.filter((th) => sat.some((x) => x.th === th && x.button && x.named)).map((th) => ({ item: th, depth: th.depth, order: th.order, under: (x, y) => onInk(th.page, x, y) }));
+    const targets = () => things.filter((th) => sat.some((x) => x.th === th && x.button && x.named)).map((th) => ({ item: th, depth: th.depth, order: th.order, under: (x, y) => onInk(pageOf(th), x, y) }));
     const buttonOf = (th) => sat.find((x) => x.th === th && x.button)?.el;
     function listen(c) {
       const options = { signal: events.signal };
@@ -4601,6 +5084,9 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
           page: [],
           pageFrom: null,
           pageBox: null,
+          world: false,
+          view: null,
+          lazy: null,
           seenFrom: null,
           pageDrops: null,
           mesh: null,
@@ -4658,7 +5144,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
         dirty = true;
         wake();
       },
-      sit(el, t, place) {
+      sit(el, t, place2) {
         const th = find(t);
         if (!th) throw new Error("sit: that thing is not in this scene");
         const earlier = sat.findIndex((a) => a.el === el);
@@ -4740,7 +5226,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
             else el.setAttribute(name, previous);
           }
         };
-        sat.push({ el, th, place, button, perPx, named: false, shown: 0, detach });
+        sat.push({ el, th, place: place2, button, perPx, named: false, shown: 0, detach });
         dirty = true;
         wake();
       },
@@ -4749,10 +5235,10 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
         dirty = true;
         wake();
       },
-      where(t, place) {
+      where(t, place2) {
         const th = find(t);
         if (!th) return null;
-        const p = measure(th.local, place, th.spec.tris);
+        const p = measure(th.local, place2, th.spec.tris);
         const q = project(drawnZoom, inFrame(th.xf, [p[0], p[1]]), th.depth);
         return { x: q[0], y: q[1], depth: th.depth, size: th.size };
       },
@@ -4762,7 +5248,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
             item: t,
             depth: t.depth,
             order: t.order,
-            under: (px, py) => onInk(t.page, px, py)
+            under: (px, py) => onInk(pageOf(t), px, py)
           })),
           x,
           y,
