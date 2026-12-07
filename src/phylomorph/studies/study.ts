@@ -82,6 +82,11 @@ export const REGISTRY: Record<string, { icon: Icon; label: string }> = {
   diagnostics: { icon: 'diagnostics', label: 'Diagnostics' },
 };
 
+const registered = (name: string): { icon: Icon; label: string } => {
+  const r = REGISTRY[name];
+  if (!r) throw new Error(`No icon registered for "${name}"`);
+  return r;
+};
 const svg = (icon: Icon): string =>
   `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[icon]}"/></svg>`;
 
@@ -123,7 +128,6 @@ function hold(b: HTMLElement, act: () => void): void {
 /** A control: a named value with steps, shown in some views. Its icon and word come from REGISTRY by name. */
 export type Spec = {
   name: string;
-  kind: 'number' | 'choice';
   /** a number's value, or a choice's index */
   value: number;
   /** a number's range and step, or a choice's values */
@@ -148,7 +152,7 @@ function ribbon(
   const cycle = spec.cycle ?? 1;
   const cv = node('canvas', 'ribbon', into);
   cv.setAttribute('role', 'slider');
-  cv.setAttribute('aria-label', REGISTRY[spec.name]?.label ?? spec.name);
+  cv.setAttribute('aria-label', registered(spec.name).label);
   const PER = 520; // pixels to one cycle
   const draw = (): void => {
     const dpr = devicePixelRatio || 1;
@@ -185,6 +189,17 @@ function ribbon(
       c.stroke();
       if (major) c.fillText(label(((((k / n) % 1) + 1) % 1) * cycle), x, h - 26);
     }
+    // fade the ribbon out toward both ends, so labels slide in and out
+    c.globalCompositeOperation = 'destination-out';
+    const fade = c.createLinearGradient(0, 0, w, 0);
+    const edge = Math.min(0.3, 60 / w);
+    fade.addColorStop(0, 'rgba(0,0,0,1)');
+    fade.addColorStop(edge, 'rgba(0,0,0,0)');
+    fade.addColorStop(1 - edge, 'rgba(0,0,0,0)');
+    fade.addColorStop(1, 'rgba(0,0,0,1)');
+    c.fillStyle = fade;
+    c.fillRect(0, 0, w, h);
+    c.globalCompositeOperation = 'source-over';
     c.globalAlpha = 1;
     c.strokeStyle = gold;
     c.lineWidth = 2.5;
@@ -260,7 +275,7 @@ export function page(o: {
   const entries: { spec: Spec; button: HTMLButtonElement; refresh: () => void; v: number }[] = [];
 
   const icon = (parent: HTMLElement, name: string, cls = 'icon'): HTMLButtonElement => {
-    const r = REGISTRY[name] ?? { icon: 'about' as Icon, label: name };
+    const r = registered(name);
     const b = node('button', cls, parent);
     b.type = 'button';
     b.setAttribute('aria-label', r.label);
@@ -287,7 +302,7 @@ export function page(o: {
   const views = node('div', 'segment', top);
   const viewButtons = o.views.map((name) => {
     const b = icon(views, name, 'icon word');
-    node('span', '', b, REGISTRY[name]?.label ?? name);
+    node('span', '', b, registered(name).label);
     b.addEventListener('click', () => select(name));
     return [name, b] as const;
   });
@@ -360,14 +375,14 @@ export function page(o: {
   });
 
   const control = (spec: Spec): Handle => {
-    const r = REGISTRY[spec.name] ?? { icon: 'about' as Icon, label: spec.name };
+    const r = registered(spec.name);
     const entry = { spec, button: icon(bar, spec.name), refresh: (): undefined => undefined, v: spec.value };
     const words = (v: number): string =>
       spec.show?.(v) ?? (Array.isArray(spec.steps) ? (spec.steps[Math.round(v)] ?? '') : String(Number(v.toFixed(3))));
     const put = (v: number): void => {
       const range = Array.isArray(spec.steps) ? { min: 0, max: spec.steps.length - 1, step: 1 } : spec.steps;
       let next = spec.cycle ? v : Math.min(range.max, Math.max(range.min, v));
-      if (spec.kind === 'choice') next = ((Math.round(v) % (range.max + 1)) + range.max + 1) % (range.max + 1);
+      if (Array.isArray(spec.steps)) next = ((Math.round(v) % (range.max + 1)) + range.max + 1) % (range.max + 1);
       entry.v = next;
       spec.set(next);
       entry.refresh();

@@ -492,7 +492,6 @@ const shell = page({
 });
 const sun = shell.control({
   name: 'sun',
-  kind: 'number',
   value: state.phase,
   steps: { min: -Infinity, max: Infinity, step: 1 / 48 },
   views: ['eye', 'overview'],
@@ -505,7 +504,6 @@ const sun = shell.control({
 });
 const squeeze = shell.control({
   name: 'compression',
-  kind: 'number',
   value: state.squeeze,
   steps: { min: 0, max: 1, step: 0.01 },
   views: ['overview'],
