@@ -16,7 +16,8 @@ Look, most visible first:
 - [x] Phone white block on the far sea: a zero normal on sea-edge pixels made `rad` non-finite (94cb71d).
 - [ ] 1-2 px white dashes at the horizon under weather=8, made outside the ink pass; the noon sea's specks (mirrored
   cloud rims) sparkle a lot.
-- [ ] Dusk clouds: the far side brownish, not blue-grey (edges fixed in 881ad17).
+- [x] Dusk clouds: the red key leaked into the shaded base; the self-shadow is squared below a high sun (28f92ba). Pink
+  tops, slate bases. A builder's added blue tint was dropped: not needed.
 - [ ] Morning 0.1: the key adds almost nothing to drops.
 - [ ] Close grass floats: no root, contact shadow or soil; near blades bead-like close up.
 - [ ] A dark band between the far beach and the sea (rc/f.png, turn=-25 fov=25).
