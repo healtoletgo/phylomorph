@@ -1365,8 +1365,8 @@ void airMarch(vec3 sun, float gm, vec3 w, float dist, out vec3 S, out vec3 T, ou
 void airAlong(vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float G){ airMarch(uSun,GM,w,dist,S,T,Ts,G); }
 // the radiance buffer's air: the sun's light and, when it is below the sky, the moon's (its share of the sun's) scattered in
 void airAll(vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float G){ airMarch(uSun,GM,w,dist,S,T,Ts,G);
-  float wm=1.-smoothstep(.06,.1,uSun.y); // the moon's light fades in as the sun's gets small beside it
-  if(wm>0.){ vec3 S2,T2,Ts2; float G2; airMarch(-uSun,0.,w,dist,S2,T2,Ts2,G2); // the moon is a plain disc: its light in the dust has no forward glow S+=wm*${MOON_SHARE.toExponential(1)}*S2; } }
+  float wm=1.-smoothstep(.06,.1,uSun.y); // (the moon is a plain disc: gm 0, no forward glow) the moon's light fades in as the sun's gets small beside it
+  if(wm>0.){ vec3 S2,T2,Ts2; float G2; airMarch(-uSun,0.,w,dist,S2,T2,Ts2,G2); S+=wm*${MOON_SHARE.toExponential(1)}*S2; } }
 vec3 airRay(vec3 v){ return normalize(uCr*v.x+uCu*v.y+uCo*v.z); }
 // a surface at the compressed point P: its real distance from the eye (the compression undone) and the direction there
 float realDist(vec3 P, out vec3 dir){ vec3 d=P-vec3(0.,EYEH,0.); float r=max(length(d),1e-4); dir=d/r; return KC*(exp(min(r/KC,18.))-1.); }`;var FS_INK=`#version 300 es
