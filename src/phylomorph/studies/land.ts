@@ -1,5 +1,6 @@
 import '../terrain-debug.ts';
-import { exposureFromAir, lightFromAir, type SkyLight } from '../../ink/air.ts';
+import { exposureFromAir, lightFromAir, phaseLevel, type SkyLight } from '../../ink/air.ts';
+import { loadMoonMap, MOON_TILT, moonSky, placeMoon, SYNODIC_DAYS } from '../../ink/bodies.ts';
 import { type CloudSky, weather as weatherOf } from '../../ink/clouds.ts';
 import { copyText, report } from '../../ink/diag.ts';
 import {
@@ -28,12 +29,23 @@ const BREATH_MS = 10000;
 /** the breath in steps of a cycle: the scene draws when something changes, so the sway is a change 15 times a second */
 const BREATH_STEPS = 150;
 let breathStep = 0;
-const state: { turn: number; phase: number; squeeze: number; clouds: number; weather: number } = {
+const state: {
+  turn: number;
+  phase: number;
+  squeeze: number;
+  clouds: number;
+  weather: number;
+  age: number;
+  latitude: number;
+} = {
   clouds: -1,
   weather: worldNumber(),
   turn: (20 * Math.PI) / 180,
   phase: 0.38,
   squeeze: 1,
+  /** the moon's age in days since new (keeps counting; read modulo 29.5) and its latitude in degrees off the sun's path: a full moon a little off the path, as most are */
+  age: 14.77,
+  latitude: 3,
 };
 
 const DEG = Math.PI / 180;
@@ -132,10 +144,11 @@ function atEye(turn: number, f: Frame): Camera {
   };
 }
 
-let airLit: { at: number; light: SkyLight } | undefined;
-/** the one light from the air for a sun direction (kept while the sun stays put) */
-const skyLightAt = (w: V): SkyLight => {
-  if (!airLit || Math.abs(airLit.at - w[1]) > 1e-4) airLit = { at: w[1], light: lightFromAir(w) };
+let airLit: { at: string; light: SkyLight } | undefined;
+/** the one light from the air for the sun's and moon's places (kept while they stay put) */
+const skyLightAt = (w: V, m: V): SkyLight => {
+  const at = `${w.map((c) => c.toFixed(4))}|${m.map((c) => c.toFixed(4))}`;
+  if (!airLit || airLit.at !== at) airLit = { at, light: lightFromAir(w, moonSky(w, m)) };
   return airLit.light;
 };
 /** the weather: the day's cloud layers and dust from its number; Clouds (0 to 1) replaces every layer's coverage, below 0 it is the day's */
@@ -150,6 +163,8 @@ const weatherNow = (): ReturnType<typeof weatherOf> => {
 const skyAt = (_f: Frame): CloudSky => ({ layers: weatherNow().layers, time: state.phase * 86400 });
 /** the sun's value keeps counting through the days; its way is one circle a day */
 const sunAt = (_f: Frame): V => sunWay(((state.phase % 1) + 1) % 1);
+/** the moon: on the sun's path run back by its age, then off the path by its latitude. The path turns about (-0.8, 0, 0.6), sunrise x up. */
+const moonAt = (f: Frame): V => placeMoon(sunAt(f), [-0.8, 0, 0.6], state.age, state.latitude).direction;
 const heightOfSun = (f: Frame): number => sunAt(f)[1] / 0.55;
 /** the tree, grown once by the plant code (growth.ts), standing 3.5 m from the person; 5.5 m tall */
 const TREE_AT: [number, number] = [2.2, 2.7];
@@ -191,15 +206,15 @@ function viewer(id: string, fromEye: boolean): void {
     const w = sunAt(f);
     const h = heightOfSun(f);
     const l = projection(camera(f), f);
-    const air = skyLightAt(w);
+    const air = skyLightAt(w, moonAt(f));
     const dir = air.key.direction;
     const toCamera: V = [dot(dir, l.right), dot(dir, l.up), dot(dir, l.out)];
-    const key = `${h.toFixed(3)}`;
+    const key = `${h.toFixed(3)}|${state.age}|${state.latitude}`;
     if (litKey !== key || !lastDir || lastDir.some((c, i) => Math.abs(c - (toCamera[i] ?? 0)) > 1e-3)) {
       litKey = key;
       lastDir = toCamera;
       s.set({
-        night: h < 0.04,
+        night: h < 0.04 || moonSky(w, moonAt(f)).sunShare < 0.05, // the sun is down, or covered by the moon
         // one light from the air: the key's colour and the ambient's colour and share are the air's; the amount is still today's
         ambient: air.ambient.share,
         ambientColour: air.ambient.colour,
@@ -230,7 +245,7 @@ function viewer(id: string, fromEye: boolean): void {
     };
     s.set({ camera: s.add({ camera }) });
     // the air: sunlight scattered by a gas, about the person's eye at the centre; the dark beyond is the canvas, black
-    s.add({ air: { sun: sunAt, land: landHeights(), dust: () => weatherNow().dust, clouds: skyAt } });
+    s.add({ air: { sun: sunAt, moon: moonAt, land: landHeights(), dust: () => weatherNow().dust, clouds: skyAt } });
     // the stars: drops that glow, on a sphere far beyond the air, placed by one number; never smaller than a pixel
     s.add({
       depth: -4,
@@ -340,7 +355,7 @@ function viewer(id: string, fromEye: boolean): void {
       }
     };
     disc('#fff3c8', sunAt, 0.03, 1, true);
-    disc('#dfe6f5', (f) => sunAt(f).map((c) => -c) as V, 0.024, 0); // the moon: a plain disc, no glow
+    disc('#dfe6f5', moonAt, 0.024, 0); // the moon: a plain disc, no glow
   }
 }
 
@@ -542,6 +557,29 @@ const cloudsControl = shell.control({
     drawAll();
   },
 });
+const moonAge = shell.control({
+  name: 'moon',
+  value: state.age,
+  steps: { min: -Infinity, max: Infinity, step: 0.5 },
+  views: ['eye', 'overview'],
+  cycle: SYNODIC_DAYS,
+  show: (v) => `day ${(Math.round(v * 10) / 10).toFixed(1)}`,
+  set: (v) => {
+    state.age = v;
+    drawAll();
+  },
+});
+const moonLatitude = shell.control({
+  name: 'latitude',
+  value: state.latitude,
+  steps: { min: -MOON_TILT, max: MOON_TILT, step: 0.1 },
+  views: ['eye', 'overview'],
+  show: (v) => `${v.toFixed(1)}\u00b0`,
+  set: (v) => {
+    state.latitude = v;
+    drawAll();
+  },
+});
 const squeeze = shell.control({
   name: 'compression',
   value: state.squeeze,
@@ -565,6 +603,11 @@ if (hash.has('compression')) squeeze.set(Number(hash.get('compression')));
 if (hash.has('sun')) sun.set(Number(hash.get('sun')));
 if (hash.has('weather')) weatherControl.set(Number(hash.get('weather')));
 if (hash.has('clouds')) cloudsControl.set(Number(hash.get('clouds')));
+if (hash.has('tilt')) view.tilt = Number(hash.get('tilt'));
+if (hash.has('fov')) setFov(Number(hash.get('fov')));
+if (hash.has('age')) moonAge.set(Number(hash.get('age')));
+if (hash.has('latitude')) moonLatitude.set(Number(hash.get('latitude')));
+void loadMoonMap().then(() => drawAll()); // the moon's map has arrived: draw it
 if (location.hash.includes('shot')) {
   const c = document.getElementById('land-view') as HTMLCanvasElement;
   c.style.cssText += ';position:fixed;left:0;top:0;width:1280px;height:720px;z-index:9;border-radius:0';
@@ -573,10 +616,13 @@ if (location.hash.includes('shot')) {
 const r3 = (v: readonly number[]): string => v.map((x) => Number(x.toPrecision(5))).join(' ');
 function diagnosticsLines(): [string, string | number][] {
   const w = sunWay(((state.phase % 1) + 1) % 1);
-  const l = lightFromAir(w);
-  const e = exposureFromAir(w, l);
+  const m = moonAt(undefined as unknown as Frame);
+  const l = lightFromAir(w, moonSky(w, m));
+  const e = exposureFromAir(w, l, phaseLevel(moonSky(w, m)));
   return [
     ['sun phase (keeps counting; read modulo 1)', state.phase],
+    ['moon age (days; read modulo 29.5)', state.age],
+    ['moon latitude (degrees)', state.latitude],
     ['view', showing],
     ['compression', state.squeeze],
     ['turn (degrees, both views)', Number((state.turn / DEG).toFixed(2))],

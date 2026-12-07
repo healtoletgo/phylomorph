@@ -12,7 +12,19 @@
 // The ink buffer is written down once, in docs/ink/core.html section 4. Drops fill it by summing their shares; the mesh
 // path fills it with triangles (a close run of drops as its strip, field.ts), so light, edge, shadow and focus never
 // need to know which.
+
 import { AIR_GLSL, airTables, MS_H, MS_W, TR_H, TR_W } from './air.ts';
+import {
+  DRAW_K,
+  drawnMoon,
+  EARTH_RADIUS_FROM_MOON,
+  EARTHSHINE,
+  loadMoonMap,
+  MOON_RADIUS,
+  moonMapReady,
+  ringLight,
+  SUN_RADIUS,
+} from './bodies.ts';
 import { CLOUD_FIELD, CLOUD_NAMES, type CloudSky, cloudSky, setClouds } from './clouds.ts';
 import { formats, shaderLogs } from './diag.ts';
 import { halfWidthOf, STROKE_SPACING } from './drops.ts';
@@ -255,7 +267,7 @@ void main(){ vN=aNrm; vWP=aWP; vWN=aWN; vHz=aHz; vP=aPos; vC=aCol; vO=aOcclusion
   gl_Position=vec4(aPos.x/uRes.x*2.-1., 1.-aPos.y/uRes.y*2., 1.-2.*(aPos.z-uZ.x)/max(uZ.y-uZ.x,1e-3)*.98-.01, 1.); }`;
 const FS_MESH = `#version 300 es
 precision highp float;
-in vec3 vN, vC, vP, vWP, vWN; in vec2 vHz; in float vZ, vO, vT; uniform vec3 uCol, uMore, uLens, uCr, uCu, uCo, uSun; uniform float uWorld; uniform vec2 uClear; uniform float uOwn;
+in vec3 vN, vC, vP, vWP, vWN; in vec2 vHz; in float vZ, vO, vT; uniform vec3 uCol, uMore, uLens, uCr, uCu, uCo, uSun, uMoonKey; uniform float uWorld; uniform vec2 uClear; uniform float uOwn;
 ${CLOUD_FIELD}
 // uClear: a face that shows nothing (front, back) writes nothing, so it hides nothing behind it
  // uOwn: colour per vertex // uMore: its warmth, brightness and halo, as a drop writes them
@@ -265,7 +277,7 @@ void main(){ float v=${MESH_F}.;
   // the eye, and its light's visibility the key's elevation against the land's horizon toward the key's bearing (soft over about a degree: the sun's disc and the ridge's own roughness)
   vec3 nP=vN; float dist=vZ, vis=0.;
   if(uWorld>.5){ vec3 wn=normalize(vWN); nP=vec3(dot(wn,uCr),dot(wn,uCu),dot(wn,uCo)); dist=length(vWP-vec3(0.,1.87,0.))*1e-3;
-    vec3 src=uSun.y>-.026 ? uSun : -uSun; float el=asin(clamp(src.y,-1.,1.)), hz=(src.x*.6+src.z*.8)>0. ? vHz.x : vHz.y;
+    vec3 src=uSun.y>-.026 ? uSun : uMoonKey; float el=asin(clamp(src.y,-1.,1.)), hz=(src.x*.6+src.z*.8)>0. ? vHz.x : vHz.y;
     vis=(.05+.95*smoothstep(-.02,.02,el-hz))*cloudShade(vWP,src); }
   vec3 ray=uLens.x>0. ? normalize(vec3((vP.x-uLens.y)/uLens.x, -(vP.y-uLens.z)/uLens.x, -1.)) : vec3(0.,0.,-1.); bool bk=dot(nP,ray)>0.; // a face is a back face when the eye is behind it: by the ray to it, not by the normal's z (a camera inside a sphere sees its inside, whose outward normals face the near side too)
    if((bk?uClear.y:uClear.x)>.5) discard; vec3 n=normalize(nP); if(bk) n=normalize(vec3(n.xy,.02));
@@ -404,7 +416,7 @@ const AV_L = Math.log(1 + AV_FAR / AV_D0);
 const EYE_DIP = -Math.acos(6371000 / (6371000 + 1.87));
 const AV_RANGE = Math.PI / 2 + Math.abs(EYE_DIP);
 const AIR_HEAD = `
-uniform vec3 uCam, uCr, uCu, uCo, uSun; uniform vec4 uAP; uniform vec2 uRad; uniform float uE; // uRad: 1 when the radiance buffer is drawn, the exposure; uE: the light on a level surface at the eye
+uniform vec3 uCam, uCr, uCu, uCo, uSun; uniform vec4 uMoon; uniform vec4 uAP; uniform vec2 uRad; uniform float uE; // uRad: 1 when the radiance buffer is drawn, the exposure; uE: the light on a level surface at the eye
 #define PI 3.14159265 // the camera and its axes, the sun's direction; range, dust, sun strength, 1 the eye / 2 the overview
 const float KC=10., EYEH=1.87, RPL=6371000., HTOP=100000.;
 // the sun's and moon's discs as drawn: 3 degrees across (radius in radians), larger than their true 0.53, as they look to the eye
@@ -450,7 +462,7 @@ void airAlong(vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float
 // the radiance buffer's air: the sun's light and, when it is below the sky, the moon's (its share of the sun's) scattered in
 void airAll(vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float G){ airMarch(uSun,GM,w,dist,S,T,Ts,G);
   float wm=1.-smoothstep(.06,.1,uSun.y); // (the moon is a plain disc: gm 0, no forward glow) the moon's light fades in as the sun's gets small beside it
-  if(wm>0.){ vec3 S2,T2,Ts2; float G2; airMarch(-uSun,0.,w,dist,S2,T2,Ts2,G2); S+=wm*${MOON_SHARE.toExponential(1)}*S2; } }
+  if(wm>0.){ vec3 S2,T2,Ts2; float G2; airMarch(uMoon.xyz,0.,w,dist,S2,T2,Ts2,G2); S+=wm*${MOON_SHARE.toExponential(1)}*uMoon.w*S2; } }
 `;
 const AIR_TAIL = `vec3 airRay(vec3 v){ return normalize(uCr*v.x+uCu*v.y+uCo*v.z); }
 // a surface at the compressed point P: its real distance from the eye (the compression undone) and the direction there
@@ -811,6 +823,33 @@ const SAFE = `
 bool nonFinite(float x){ return (floatBitsToUint(x)&0x7f800000u)==0x7f800000u; }
 float finite(float x){ return nonFinite(x) ? ((floatBitsToUint(x)&0x007fffffu)!=0u || x<0. ? 0. : 65504.) : x; }
 vec3 finite(vec3 x){ return vec3(finite(x.r),finite(x.g),finite(x.b)); }`;
+/** The moon as a lit sphere (design 14), drawn at its drawn place: each pixel of its disc is a point on a sphere with the real moon's
+ * albedo (NASA map, near side to us), lit by the sun with Lommel-Seeliger reflectance (the moon's own law: a full moon looks flat),
+ * the sun's share at that point (the Earth's shadow, with the red ring of its air, in a lunar eclipse), and the Earth's light on the
+ * dark side. rgb: the radiance against the full moon's centre (1); a: the disc's coverage. */
+const MOON_DISC = MOON_SHARE * 14700 * 0.12;
+/** the brightest the moon's lit face is drawn, on the screen (before the tone pass), so its surface and phase stay readable at night */
+const MOON_SCREEN = 0.9;
+const MOON_GLSL = `
+uniform vec3 uMoonD, uRing; uniform sampler2D uMoonMap;
+const float MDISC=${(DRAW_K * MOON_RADIUS).toFixed(5)}; // the moon's drawn radius: its true radius magnified by the one DRAW_K
+float lensArea(float r, float R, float d){ if(d>=r+R) return 0.; if(d<=abs(r-R)) return PI*min(r,R)*min(r,R);
+  float a=r*r*acos(clamp((d*d+r*r-R*R)/(2.*d*r),-1.,1.)), b=R*R*acos(clamp((d*d+R*R-r*r)/(2.*d*R),-1.,1.));
+  return a+b-.5*sqrt(max((-d+r+R)*(d+r-R)*(d-r+R)*(d+r+R),0.)); }
+vec4 moonSphere(vec3 w){
+  vec3 m=uMoonD; float c=dot(w,m), r=acos(clamp(c,-1.,1.)), cov=1.-smoothstep(MDISC-.0007,MDISC,r);
+  if(cov<=0.) return vec4(0.);
+  vec3 up0=abs(m.y)>.99 ? vec3(1.,0.,0.) : vec3(0.,1.,0.), e1=normalize(cross(m,up0)), e2=cross(e1,m);
+  vec3 d=w-m*c; vec2 q=vec2(dot(d,e1),dot(d,e2))/sin(MDISC); float rr=min(length(q),1.); q*=rr/max(length(q),1e-6);
+  float z=sqrt(1.-rr*rr); vec3 n=e1*q.x+e2*q.y-m*z;
+  float alb=dot(texture(uMoonMap, vec2(.5+atan(q.x,z)/(2.*PI), .5-asin(clamp(q.y,-1.,1.))/PI)).rgb, vec3(.3,.59,.11))/.6;
+  float mu0=max(dot(n,uSun),0.);
+  vec3 P=normalize(uMoon.xyz+(q.x*e1+q.y*e2)*${MOON_RADIUS});
+  float sep=acos(clamp(dot(P,-uSun),-1.,1.)), clear=1.-lensArea(${SUN_RADIUS},${EARTH_RADIUS_FROM_MOON},sep)/(PI*${SUN_RADIUS}*${SUN_RADIUS});
+  vec3 sunAt=vec3(clear)+(1.-clear)*uRing; // the sun's share at this point of the moon: visible(sun, Earth)
+  float earth=(1.+dot(uSun,uMoon.xyz))*.5; // the Earth's phase seen from the moon: full at the new moon
+  return vec4(alb*(2.*mu0/max(mu0+z,1e-4)*sunAt+${EARTHSHINE.toExponential(1)}*earth)*vec3(.85,.9,1.), cov); }
+`;
 const FS_SKY = `#version 300 es
 precision highp float;
 in vec2 vUv; uniform vec2 uRes; uniform vec3 uLens;
@@ -818,6 +857,7 @@ ${SAFE}
 ${AIR_READ}
 ${CLOUD_FIELD}
 ${cloudSky(MOON_SHARE, `${SKY_GLOW.toExponential(1)}*vec3(.5,.7,1.)`)}
+${MOON_GLSL}
 out vec4 o;
 vec3 viewRay(vec2 p){ return normalize(vec3((p.x-uLens.y)/uLens.x, -(p.y-uLens.z)/uLens.x, -1.)); }
 // A body's disc is a circle on the screen, not on the sphere: a rectilinear lens stretches angles toward its edges, and a disc
@@ -838,15 +878,15 @@ vec3 roundAbout(vec3 w, vec3 s, vec2 p){
 void main(){ vec2 p=vec2(vUv.x, 1.-vUv.y)*uRes; vec3 w=airRay(viewRay(p)); vec3 S,T,Ts; float G;
   if(uRad.x>.5){ // the radiance buffer: the air's light in units of the sun's irradiance, the sea a dark albedo under the light at the eye, then the exposure
     airSky(roundAbout(w,uSun,p),S,T,Ts,G);
-    float ds=discAngle(p,uSun), dm=discAngle(p,-uSun);
+    float ds=discAngle(p,uSun); vec4 mn=moonSphere(roundAbout(w,uMoonD,p));
     vec3 X=S+G*vec3(.04,.055,.07)*uE/PI*T+(1.-G)*T*(${SKY_GLOW.toExponential(1)}*vec3(.5,.7,1.)
-      +14700.*vec3(1.,.96,.85)*(1.-smoothstep(DISC-.0007,DISC,ds))+${(MOON_SHARE * 14700 * 0.12).toExponential(1)}*vec3(.85,.9,1.)*(1.-smoothstep(DISC-.0007,DISC,dm)));
+      +14700.*vec3(1.,.96,.85)*(1.-smoothstep(DISC-.0007,DISC,ds))*(1.-mn.a)+min(${MOON_DISC.toExponential(1)}, ${MOON_SCREEN.toFixed(2)}/max(uRad.y,1e-6))*mn.rgb*mn.a); // the moon is drawn at its own level: the eye adapted to the dark would burn it flat white, so its lit face never passes MOON_SCREEN
     X=cloudsOver(w,X);
     o=vec4(min(finite(X)*uRad.y,vec3(2e4)),1.); return; }
   airSky(roundAbout(w,uSun,p),S,T,Ts,G); vec3 X=S+G*vec3(.04,.055,.07)*${SURF_LIGHT.toFixed(1)}*T*Ts;
   // the sun's and moon's discs (.53 degrees across) at their true directions, through the air's transmittance: red and dim near the horizon
-  float ds=discAngle(p,uSun), dm=discAngle(p,-uSun);
-  X+=(1.-G)*T*(60.*vec3(1.,.96,.85)*(1.-smoothstep(DISC-.0007,DISC,ds))+1.5*vec3(.85,.9,1.)*(1.-smoothstep(DISC-.0007,DISC,dm)));
+  float ds=discAngle(p,uSun); vec4 mn=moonSphere(roundAbout(w,uMoonD,p));
+  X+=(1.-G)*T*(60.*vec3(1.,.96,.85)*(1.-smoothstep(DISC-.0007,DISC,ds))*(1.-mn.a)+1.5*mn.rgb*mn.a);
   o=vec4(1.-exp(-X),1.); }`;
 /** The air built in eye directions: one draw per distance slice (and one for the sky), each texel the march along that direction to that distance. */
 const FS_AIRVOL = `#version 300 es
@@ -908,6 +948,8 @@ export interface AirView {
   clouds?: CloudSky;
   /** Land's one radiance buffer: the light on a level surface at the eye (units of the sun's irradiance), the exposure, and how far the eye has adapted to the dark (0 day, 1 the most) */
   radiance?: { light: number; exposure: number; night: number };
+  /** the moon (bodies.ts): its true direction, the key's direction at night (air.ts moonKey), and how much its light is against the full moon's */
+  moon?: { dir: readonly [number, number, number]; key: readonly [number, number, number]; shine: number };
   /** the real land's heights (metres above where the person stands) on a square grid, size x size, about the eye: for the ridges' shadow in the air */
   land?: LandHeights;
 }
@@ -925,6 +967,11 @@ const AIR_NAMES = [
   'uCu',
   'uCo',
   'uSun',
+  'uMoon',
+  'uMoonD',
+  'uMoonKey',
+  'uRing',
+  'uMoonMap',
   'uAP',
   'uRad',
   'uE',
@@ -1327,7 +1374,7 @@ function setUp(gl: WebGL2RenderingContext): Gl {
   U['mOwn'] = gl.getUniformLocation(mesh, 'uOwn');
   U['mClear'] = gl.getUniformLocation(mesh, 'uClear');
   U['mLens'] = gl.getUniformLocation(mesh, 'uLens');
-  for (const n of ['uCr', 'uCu', 'uCo', 'uSun', 'uWorld', ...CLOUD_NAMES])
+  for (const n of ['uCr', 'uCu', 'uCo', 'uSun', 'uMoonKey', 'uWorld', ...CLOUD_NAMES])
     U[`m${n.slice(1)}`] = gl.getUniformLocation(mesh, n);
   for (const n of ['uSource', 'uBox', 'uStep']) U[`contour:${n}`] = gl.getUniformLocation(contour, n);
   for (const n of ['uContour', 'uSurface', 'uPixels', 'uRetreat', 'uWidth', 'uColour'])
@@ -2130,6 +2177,39 @@ function radianceOf(G: Gl, W: number, H: number): NonNullable<Gl['rad']> {
   return G.rad;
 }
 
+/** the moon's albedo map as a texture, on a unit of its own (11): a grey pixel until the image has loaded */
+const MOON_TEX = new WeakMap<WebGL2RenderingContext, { tex: WebGLTexture; loaded: boolean }>();
+function moonMap(gl: WebGL2RenderingContext, where: WebGLUniformLocation | null): void {
+  let m = MOON_TEX.get(gl);
+  if (!m) {
+    const tex = gl.createTexture() as WebGLTexture;
+    m = { tex, loaded: false };
+    MOON_TEX.set(gl, m);
+    gl.activeTexture(gl.TEXTURE11);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([150, 150, 150, 255]));
+    for (const [k, v] of [
+      [gl.TEXTURE_MIN_FILTER, gl.LINEAR],
+      [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+      [gl.TEXTURE_WRAP_S, gl.REPEAT],
+      [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+    ] as const)
+      gl.texParameteri(gl.TEXTURE_2D, k, v);
+  }
+  if (!m.loaded) {
+    const img = moonMapReady();
+    if (img) {
+      gl.activeTexture(gl.TEXTURE11);
+      gl.bindTexture(gl.TEXTURE_2D, m.tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+      m.loaded = true;
+    } else void loadMoonMap();
+  }
+  gl.activeTexture(gl.TEXTURE11);
+  gl.bindTexture(gl.TEXTURE_2D, m.tex);
+  gl.uniform1i(where, 11);
+  gl.activeTexture(gl.TEXTURE0);
+}
 function setAir(
   gl: WebGL2RenderingContext,
   U: Record<string, WebGLUniformLocation | null>,
@@ -2143,6 +2223,16 @@ function setAir(
   gl.uniform3f(at('uCu'), a.up[0], a.up[1], a.up[2]);
   gl.uniform3f(at('uCo'), a.out[0], a.out[1], a.out[2]);
   gl.uniform3f(at('uSun'), a.sun[0], a.sun[1], a.sun[2]);
+  const sunV: [number, number, number] = [a.sun[0], a.sun[1], a.sun[2]];
+  const moon = a.moon?.dir ?? [-a.sun[0], -a.sun[1], -a.sun[2]];
+  const drawn = drawnMoon(sunV, [moon[0], moon[1], moon[2]]);
+  gl.uniform4f(at('uMoon'), moon[0], moon[1], moon[2], a.moon?.shine ?? 1);
+  gl.uniform3f(at('uMoonD'), drawn[0], drawn[1], drawn[2]);
+  const key = a.moon?.key ?? moon;
+  gl.uniform3f(at('uMoonKey'), key[0], key[1], key[2]);
+  const ring = ringLight();
+  gl.uniform3f(at('uRing'), ring[0], ring[1], ring[2]);
+  moonMap(gl, at('uMoonMap'));
   const eye = Math.hypot(a.at[0], a.at[2]) < 0.01 && Math.abs(a.at[1] - 1.87) < 0.01;
   gl.uniform4f(at('uAP'), a.range, a.dust, a.strength, focal > 0 ? (eye ? 1 : 2) : 0);
   const v = AIR_VOL.get(gl);
@@ -2184,7 +2274,7 @@ const AIR_VOL = new WeakMap<WebGL2RenderingContext, AirVol>();
  */
 function buildAir(G: Gl, a: AirView, rad: boolean): void {
   const { gl } = G;
-  const key = `${rad}|${a.sun.join(',')}|${a.dust}|${a.strength}|${a.land ? a.land.size : 0}`;
+  const key = `${rad}|${a.sun.join(',')}|${a.moon ? `${a.moon.dir.join(',')},${a.moon.shine}` : ''}|${a.dust}|${a.strength}|${a.land ? a.land.size : 0}`;
   let v = AIR_VOL.get(gl);
   if (v?.key === key && (!a.land || G.airLand === a.land)) return;
   G.airLand = a.land;
@@ -2224,6 +2314,8 @@ function buildAir(G: Gl, a: AirView, rad: boolean): void {
   gl.uniform1i(at('uMs'), 6);
   gl.uniform1i(at('uLand'), 7);
   gl.uniform3f(at('uSun'), a.sun[0], a.sun[1], a.sun[2]);
+  const mdir = a.moon?.dir ?? [-a.sun[0], -a.sun[1], -a.sun[2]];
+  gl.uniform4f(at('uMoon'), mdir[0], mdir[1], mdir[2], a.moon?.shine ?? 1);
   gl.uniform4f(at('uAP'), a.range, a.dust, a.strength, 1);
   gl.uniform4f(at('uLP'), a.land?.extent ?? 1, a.land ? 1 : 0, 0, 0);
   gl.uniform2f(at('uRad'), rad ? 1 : 0, 1);
@@ -2516,6 +2608,8 @@ function drawMesh(G: Gl, m: FieldMesh, w: number, h: number): void {
     gl.uniform3f(G.U['mCo'] ?? null, air.out[0], air.out[1], air.out[2]);
     gl.uniform3f(G.U['mSun'] ?? null, air.sun[0], air.sun[1], air.sun[2]);
     setClouds(gl, (n) => G.U[`m${n.slice(1)}`] ?? null, air.clouds, air.sun);
+    const mk = air.moon?.key ?? [-air.sun[0], -air.sun[1], -air.sun[2]];
+    gl.uniform3f(G.U['mMoonKey'] ?? null, mk[0], mk[1], mk[2]);
   }
   draw(m.pos, m.tri, m.nrm, m.occlusion, m.thickness, m.colour, placed ? m.world : undefined);
   gl.disable(gl.DEPTH_TEST);

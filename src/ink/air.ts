@@ -328,13 +328,46 @@ function skyIrradiance(sine: number): [number, number, number] {
   ];
 }
 
-/** The one light from the air at the eye, for a sun direction (a unit vector, y up): its key and its ambient. */
-export function lightFromAir(sunDir: V3): SkyLight {
+/** What the light and the air need of the moon (bodies.ts moonSky): its true direction, the lit fraction of its disc (0 new, 1 full),
+ * the share of the sun's disc the moon leaves clear (a solar eclipse), and the colour of the sun's light that reaches the moon (white,
+ * or red in a lunar eclipse; its brightest channel 1: the night's level is symbolic, so an eclipse tints the moonlight and never darkens it). */
+export interface MoonSky {
+  dir: V3;
+  lit: number;
+  sunShare: number;
+  tint: V3;
+}
+/** How many stops darker the night is at the new moon than at the full: moonlight is symbolic, the night always readable. A taste
+ * number, kept with NIGHT_STOPS. */
+export const PHASE_STOPS = 1;
+/** the level of the moon's light for its lit fraction against the full moon's (1): 2^-PHASE_STOPS at the new moon, between by the lit fraction, times the share of the sun that reaches it */
+export const phaseLevel = (m: MoonSky): number => 1 - (1 - 2 ** -PHASE_STOPS) * (1 - m.lit);
+export const moonLevel = (m: MoonSky): number => phaseLevel(m);
+/** the elevation of the moon's key when the moon is below the horizon: high on its side */
+const HIGH_KEY = (55 * Math.PI) / 180;
+/** The moon's key direction: the moon's own when it is up; when it is down, high in the sky on its side (eased through the horizon, so the key never jumps). */
+export function moonKey(dir: V3): V3 {
+  const el = Math.asin(Math.max(-1, Math.min(1, dir[1])));
+  const t = Math.min(1, Math.max(0, (el + (4 * Math.PI) / 180) / ((16 * Math.PI) / 180)));
+  const e = HIGH_KEY + (el - HIGH_KEY) * (t * t * (3 - 2 * t));
+  const h = Math.hypot(dir[0], dir[2]);
+  const [ax, az] = h > 1e-6 ? [dir[0] / h, dir[2] / h] : [0.6, 0.8];
+  return [Math.cos(e) * ax, Math.sin(e), Math.cos(e) * az];
+}
+/** the sky's scatter of the sun at a total eclipse, against the whole sun's: light from round the shadow, a twilight */
+const AROUND = 2e-5;
+/** the share of the sun that lights the air: the sun's disc left clear, never less than the light from round the shadow */
+export const airShare = (sunShare: number): number => Math.max(sunShare, AROUND);
+
+/** The one light from the air at the eye, for a sun direction (a unit vector, y up) and the moon's sky (default: full, opposite the sun): its key and its ambient. */
+export function lightFromAir(sunDir: V3, moonSky?: MoonSky): SkyLight {
+  const ms: MoonSky = moonSky ?? { dir: [-sunDir[0], -sunDir[1], -sunDir[2]], lit: 1, sunShare: 1, tint: [1, 1, 1] };
   const el = Math.asin(Math.max(-1, Math.min(1, sunDir[1])));
   const sunKey = el > SUN_DOWN;
-  const moon: V3 = [-sunDir[0], -sunDir[1], -sunDir[2]];
+  const moon = moonKey(ms.dir);
+  const moonScale = MOON * moonLevel(ms);
   const keyDir = sunKey ? sunDir : moon;
-  const scale = sunKey ? 1 : MOON;
+  const scale = sunKey ? ms.sunShare : moonScale;
   const t = sunTransmittance(EYE_HEIGHT, Math.max(keyDir[1], 0)); // the colour at the horizon holds for a key just below it
   const tmax = Math.max(t[0], t[1], t[2], 1e-12);
   // the key's disc (0.53 degrees) sets gradually: a level surface takes the light of the part still above the horizon, so the
@@ -342,13 +375,18 @@ export function lightFromAir(sunDir: V3): SkyLight {
   const r = 0.00465;
   const ky = keyDir[1];
   const keyAmount = scale * tmax * (ky >= r ? ky : ky <= -r ? 0 : ((ky + r) * (ky + r)) / (4 * r));
-  const keyRgb: [number, number, number] = [t[0] / tmax, t[1] / tmax, t[2] / tmax];
+  const tn = sunKey ? [1, 1, 1] : ms.tint;
+  const keyRgb: [number, number, number] = [
+    (t[0] / tmax) * (tn[0] as number),
+    (t[1] / tmax) * (tn[1] as number),
+    (t[2] / tmax) * (tn[2] as number),
+  ];
   // sky irradiance on a level surface: the radiance over the upper hemisphere (5 bands of elevation, 8 of azimuth), for the sun's sky
   // and the moon's
   const sky = [0, 0, 0];
   for (const [src, k] of [
-    [sunDir, 1],
-    [moon, MOON],
+    [sunDir, airShare(ms.sunShare)],
+    [moon, moonScale],
   ] as const) {
     const e = skyIrradiance(src[1]);
     for (let m = 0; m < 3; m++) sky[m] = (sky[m] as number) + (e[m] as number) * k;
@@ -381,13 +419,14 @@ let noonLight: number | undefined;
 export function exposureFromAir(
   sunDir: V3,
   l: SkyLight = lightFromAir(sunDir),
-): { light: number; exposure: number; night: number } {
+  phase = 1,
+): { light: number; exposure: number; night: number; key: V3 } {
   noonLight ??= (() => {
     const n = lightFromAir([0, 1, 0]);
     return n.key.amount + n.ambient.amount;
   })();
   const E = Math.max(l.key.amount + l.ambient.amount, 1e-12);
-  const floor = noonLight * 2 ** -NIGHT_STOPS;
+  const floor = noonLight * 2 ** -NIGHT_STOPS * phase; // the dark scene's level on the screen follows the moon's phase: up to PHASE_STOPS lower at the new moon
   // against the day's, 1 or more: a softplus of the stops (half a stop wide) in place of a hard max, so adaptation has no corner
   const W = 0.5 * Math.LN2;
   const gain = Math.exp(W * Math.log1p(Math.exp(Math.log(floor / E) / W)));
@@ -395,5 +434,6 @@ export function exposureFromAir(
     light: E,
     exposure: (EXPOSE * Math.PI * gain) / noonLight,
     night: Math.min(1, Math.max(0, Math.log2(gain) / 12)),
+    key: l.key.direction,
   };
 }

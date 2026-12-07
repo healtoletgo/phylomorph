@@ -3,7 +3,8 @@
 // together only within a thing and the parts grown from it. Depth is a thing's: nearer larger, any real number.
 // Page elements sit on things by one call; a button sitting on a thing is its press and its text its name.
 
-import { exposureFromAir } from './air.ts';
+import { airShare, exposureFromAir, lightFromAir, moonLevel, phaseLevel } from './air.ts';
+import { moonSky } from './bodies.ts';
 import { type CameraSpec, type Projection, projection, projectMesh, type Vec3 } from './camera.ts';
 import type { CloudSky } from './clouds.ts';
 import { frameTimed } from './diag.ts';
@@ -62,7 +63,13 @@ export interface ThingSpec {
   /** a camera, in place of drops: a place in 3-D, where it looks, and its fov (0 orthographic); a scene names one to draw through */
   camera?: CameraSpec;
   /** air: a gas that fills a shell about this place (default the scene's centre), scattering the sun's light; dust is its Mie amount (default 1). The sun's direction, unmapped. One air per scene. */
-  air?: { dust?: OrFrame<number>; sun: OrFrame<Vec3>; land?: LandHeights; clouds?: OrFrame<CloudSky> };
+  air?: {
+    dust?: OrFrame<number>;
+    sun: OrFrame<Vec3>;
+    moon?: OrFrame<Vec3>;
+    land?: LandHeights;
+    clouds?: OrFrame<CloudSky>;
+  };
   /** a light: its radius (in its own frame), its strength, and −1 for shade */
   light?: OrFrame<{ radius: number; strength: number; sign?: number }>;
   /** for places { tri, weights }: three of its drops to a triangle */
@@ -645,11 +652,17 @@ export function scene(
     const l = projection(cam, f);
     return [l.right[1], l.up[1], l.out[1]];
   }
-  let lit: { y: number; r: ReturnType<typeof exposureFromAir> } | undefined;
-  /** the exposure the sun's height gives (kept while the sun stays put) */
-  const radianceAt = (sun: Vec3) => {
-    if (!lit || Math.abs(lit.y - sun[1]) > 1e-4) lit = { y: sun[1], r: exposureFromAir(sun) };
-    return lit.r;
+  let lit:
+    | { k: string; r: ReturnType<typeof exposureFromAir>; sky: ReturnType<typeof moonSky> | undefined }
+    | undefined;
+  /** the exposure the sun's and moon's places give (kept while they stay put) */
+  const radianceAt = (sun: Vec3, moon?: Vec3) => {
+    const k = `${sun.map((c) => c.toFixed(4))}|${moon?.map((c) => c.toFixed(4))}`;
+    if (!lit || lit.k !== k) {
+      const sky = moon && moonSky(sun, moon);
+      lit = { k, r: exposureFromAir(sun, lightFromAir(sun, sky), sky ? phaseLevel(sky) : 1), sky };
+    }
+    return lit;
   };
   /** the one air, as the scene's camera sees it (none: no air, or no perspective camera) */
   function airOf(f: Frame): AirView | null {
@@ -660,6 +673,8 @@ export function scene(
       if (!a) continue;
       const l = projection(cam, f);
       const sun = value(a.sun, f) ?? [0, 1, 0];
+      const moonAt = a.moon ? value(a.moon, f) : undefined;
+      const rad = a.land ? radianceAt(sun, moonAt) : undefined;
       const range = Math.hypot(cam.at[0] - cam.to[0], cam.at[1] - cam.to[1], cam.at[2] - cam.to[2]) || 1;
       return {
         at: cam.at,
@@ -670,8 +685,15 @@ export function scene(
         sun,
         dust: value(a.dust, f) ?? 1,
         ...(a.clouds && { clouds: value(a.clouds, f) as CloudSky }),
-        strength: a.land ? 1 : AIR_STRENGTH,
-        ...(a.land && { radiance: radianceAt(sun) }),
+        strength: a.land ? airShare(rad?.sky?.sunShare ?? 1) : AIR_STRENGTH,
+        ...(rad && { radiance: rad.r }),
+        ...(rad && {
+          moon: {
+            dir: rad.sky?.dir ?? [-sun[0], -sun[1], -sun[2]],
+            key: rad.r.key,
+            shine: rad.sky ? moonLevel(rad.sky) : 1,
+          },
+        }),
         ...(a.land && { land: a.land }),
       };
     }
