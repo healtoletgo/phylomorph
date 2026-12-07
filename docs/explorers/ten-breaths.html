@@ -460,7 +460,9 @@ float ridgeVis(vec3 P, vec3 sun){
     const scale = sunKey ? 1 : MOON;
     const t = sunTransmittance(EYE_HEIGHT, Math.max(keyDir[1], 0));
     const tmax = Math.max(t[0], t[1], t[2], 1e-12);
-    const keyAmount = scale * tmax * Math.max(keyDir[1], 0);
+    const r = 465e-5;
+    const ky = keyDir[1];
+    const keyAmount = scale * tmax * (ky >= r ? ky : ky <= -r ? 0 : (ky + r) * (ky + r) / (4 * r));
     const keyRgb = [t[0] / tmax, t[1] / tmax, t[2] / tmax];
     const sky = [0, 0, 0];
     for (const [src, k] of [

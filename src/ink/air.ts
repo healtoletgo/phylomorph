@@ -337,7 +337,11 @@ export function lightFromAir(sunDir: V3): SkyLight {
   const scale = sunKey ? 1 : MOON;
   const t = sunTransmittance(EYE_HEIGHT, Math.max(keyDir[1], 0)); // the colour at the horizon holds for a key just below it
   const tmax = Math.max(t[0], t[1], t[2], 1e-12);
-  const keyAmount = scale * tmax * Math.max(keyDir[1], 0);
+  // the key's disc (0.53 degrees) sets gradually: a level surface takes the light of the part still above the horizon, so the
+  // light fades over the disc, with no corner at the horizon
+  const r = 0.00465;
+  const ky = keyDir[1];
+  const keyAmount = scale * tmax * (ky >= r ? ky : ky <= -r ? 0 : ((ky + r) * (ky + r)) / (4 * r));
   const keyRgb: [number, number, number] = [t[0] / tmax, t[1] / tmax, t[2] / tmax];
   // sky irradiance on a level surface: the radiance over the upper hemisphere (5 bands of elevation, 8 of azimuth), for the sun's sky
   // and the moon's
