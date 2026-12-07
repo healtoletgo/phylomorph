@@ -260,6 +260,8 @@ export function page(o: {
   /** the About text (HTML) */
   about: string;
   diagnostics: () => Lines;
+  /** the window's size changed (visual viewport, rotation, returning to the tab): draw the view again */
+  redraw?: () => void;
   report: (settings: Lines) => string;
   copy: (text: string, field: HTMLTextAreaElement) => Promise<boolean>;
 }): { control: (spec: Spec) => Handle; view: () => string } {
@@ -321,6 +323,13 @@ export function page(o: {
     const own = entries.find((e) => e.spec.name === opened);
     if (own?.button.hidden) close();
   };
+
+  // the view follows the window: the shell's CSS size is 100dvh; these only ask for a frame when the window changes
+  const refit = (): void => o.redraw?.();
+  window.visualViewport?.addEventListener('resize', refit);
+  window.addEventListener('orientationchange', refit);
+  window.addEventListener('pageshow', refit);
+  new ResizeObserver(refit).observe(document.documentElement);
 
   // page actions, top right: Reset, Full screen, About, Diagnostics
   const reset = icon(acts, 'reset');
