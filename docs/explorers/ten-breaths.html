@@ -797,7 +797,7 @@ uniform sampler2D uCN; uniform vec4 uCL[${MAX_LAYERS}], uCW[${MAX_LAYERS}], uCS;
 // is turned and scaled by its own (irrational) amount and drifts at its own speed while it circles slowly, so clouds change shape as
 // they move; a slow read gives banks and clear patches and a warp read bends the edges so they billow and tear.
 vec2 cloudRot(vec2 v, float a){ float c=cos(a), s=sin(a); return vec2(c*v.x-s*v.y, s*v.x+c*v.y); }
-float cloudAt(vec2 q, int i, float bias){
+float cloudDens(vec2 q, int i, float bias, float wide){
   vec4 L=uCL[i], W=uCW[i]; float s=L.z, t=uCS.y;
   float cell=8000.*pow(.0625,pow(s,.8))*mix(.16,1.,smoothstep(.3,.55,s)), tile=8.*cell; // low clouds are heaps a few hundred metres to a few km across, not banks of a hundred km
   float stretch=1.+.15*(1.-smoothstep(0.,.3,s))+1.6*exp(-pow((s-.58)/.12,2.)); // streaks for cirrus
@@ -819,8 +819,10 @@ float cloudAt(vec2 q, int i, float bias){
   n/=wt;
   n=clamp(.5+(n-.5)*2.4,0.,1.); // the octaves average toward .5: spread them, so a coverage threshold finds clouds and gaps (they had stayed under it)
   float th=mix(.8,.12,L.y)+(.5-bank)*.4, edge=mix(.19,.1,smoothstep(0.,.5,s))+.1*smoothstep(.5,1.,s)+.12*smoothstep(.45,.8,s); // the high cells are soft
-  return smoothstep(th,th+edge,n)*(.55+.45*n);
+  return smoothstep(th,th+edge*wide,n)*(.55+.45*n);
 }
+float cloudAt(vec2 q, int i, float bias){ return cloudDens(q,i,bias,1.); }
+float cloudDepth(vec2 q, int i, float bias){ return cloudDens(q,i,bias,2.2); } // the body's depth toward the light: the coverage cut is nearly a step, so the surface density says in or out; this reads the same noise with a wide edge, so the thickness keeps growing inside the body
 const float CLOUD_K=6.;
 // the share of what lies behind a direction w that crosses the layers (stars, discs): exp of the optical depth in each layer's plane
 float cloudT(vec3 w){
@@ -860,12 +862,12 @@ vec3 cloudsOver(vec3 w, vec3 X){
     Tc=mix(1.,Tc,smoothstep(.01,.05,w.y)); if(Tc>.999) continue;
     float d1=cloudAt(q+sx*150.,i,mb), d2=cloudAt(q+sx*450.,i,mb);
     float d3=cloudAt(q+sx*1500.,i,mb), d4=cloudAt(q-sx*1200.+vec2(900.,0.),i,mb), cov=smoothstep(.15,1.,.5*(d3+d4+d)*min(L.w,1.)); // the deck: cloud far toward the sun and all around
-    float d5=cloudAt(q+sx*3000.,i,mb); float od=.3*d1+.35*d2+.3*d3+.2*d5; float s1=.04+.96*exp(-CLOUD_K*L.w*1.6*od)*(1.+.6*clamp(d-.5*(d1+d2),-.3,.3)*2.); // Beer on the sun's path (three taps toward it) and the thickness lost toward the sun: the sunward side is bright, the base and far side are in the body's shade
+    float e1=cloudDepth(q+sx*100.,i,mb), e2=cloudDepth(q+sx*300.,i,mb), e3=cloudDepth(q+sx*800.,i,mb), e4=cloudDepth(q+sx*1500.,i,mb), e5=cloudDepth(q+sx*3000.,i,mb); float od=1.3*(.3*e1+.3*e2+.3*e3+.25*e4+.15*e5); float s1=.04+.96*exp(-CLOUD_K*L.w*1.6*od)*(1.+.6*clamp(d-.5*(d1+d2),-.3,.3)*2.); // Beer on the sun's path (three taps toward it) and the thickness lost toward the sun: the sunward side is bright, the base and far side are in the body's shade
     float hg=cloudHG(cs,.72);
     float mm=clamp(uMoon.y,-1.,1.); vec3 ma=texture(uCT,vec2((sign(mm)*sqrt(abs(mm))+1.)*.5,(float(i)+.5)/${MAX_LAYERS}.)).rgb; // the moon's light at this height, by its own height and phase (uMoon.w)
     float hh=(L.x-1.87)*(2.*RPL+L.x+1.87), rb=(RPL+1.87)*w.y, tc=hh/(rb+sqrt(rb*rb+hh)); // where the ray meets the curved layer: the sun's reach is read there, not on the flat sheet (which puts a far cloud hundreds of km too far toward the sun)
     vec3 sa=sunAtCloud(w.xz*tc,L.x,i); sa=pow(max(sa,vec3(1e-6)),vec3(1.+.6*(1.-smoothstep(0.,.4,uSun.y)))); // the low sun's light is gold and orange: deepened, then the forward glow is eased so it does not burn to white
-    float lit=s1*(1.2+3.*hg*(1.-.7*d)); lit=lit/(1.+.18*lit*(1.-smoothstep(0.,.4,uSun.y)));
+    float lit=s1*(1.2+3.*hg*(1.-.7*d)); lit=lit/(1.+.7*lit*(1.-smoothstep(0.,.4,uSun.y)));
     vec3 C=sa*lit/PI + ma*MOONK*uMoon.w*wm*.12/PI + amb*(.55+.45*exp(-L.x/6000.))*(.85-.3*d)*1.2*(1.-.5*cov)*(1.-.6*wm); // the body takes the moon's light and the sky's, the edge no more (no term brightens thin cloud); at night the cloud is darker than the sky it hides // the sky's light at the cloud's height: thinner air aloft
     vec3 Sf,Tf,Tsf; float Gf; airLook(w,min(t,20000.),Sf,Tf,Tsf,Gf);
     X=Tc*X+(1.-Tc)*(Sf+Tf*C); }
