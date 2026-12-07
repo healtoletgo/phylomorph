@@ -91,7 +91,6 @@ const INJECT = `(() => {
     if (W.draws !== d0) { W.finish(); W.samples.push([t1 - t0, performance.now() - t0]); W.onframe?.(); }
   });
   W.sweep = async (n, timed) => {
-    const s = document.getElementById('sun-phase');
     W.timed = timed; W.log = []; W.draws = 0; W.samples = [];
     for (let i = 0; i < n; i++) {
       const got = new Promise((r) => { W.onframe = r; setTimeout(r, 1000); });
@@ -103,8 +102,7 @@ const INJECT = `(() => {
         if (i === 0) c.dispatchEvent(new PointerEvent('pointerdown', { ...o, clientX: 400 }));
         c.dispatchEvent(new PointerEvent('pointermove', { ...o, clientX: 400 + 9 * (i + 1) }));
       } else {
-        s.value = String(i / n);
-        s.dispatchEvent(new Event('input'));
+        window.land.setSun(i / n);
       }
       await got;
     }

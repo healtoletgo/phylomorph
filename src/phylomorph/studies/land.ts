@@ -1,5 +1,6 @@
 import '../terrain-debug.ts';
 import { exposureFromAir, lightFromAir, type SkyLight } from '../../ink/air.ts';
+import { type CloudSky, weather as weatherOf } from '../../ink/clouds.ts';
 import { copyText, report } from '../../ink/diag.ts';
 import {
   type Camera,
@@ -15,6 +16,7 @@ import {
   type Scene,
   stroke,
 } from '../../ink/index.ts';
+import { setOverride, worldNumber } from '../../ink/number.ts';
 import { growTree } from '../growth.ts';
 import { sunWay } from '../home-kit.ts';
 import { heightAt, landHeights, ground as makeGround, person as makePerson } from '../land.ts';
@@ -26,7 +28,9 @@ const BREATH_MS = 10000;
 /** the breath in steps of a cycle: the scene draws when something changes, so the sway is a change 15 times a second */
 const BREATH_STEPS = 150;
 let breathStep = 0;
-const state: { turn: number; phase: number; squeeze: number } = {
+const state: { turn: number; phase: number; squeeze: number; clouds: number; weather: number } = {
+  clouds: -1,
+  weather: worldNumber(),
   turn: (20 * Math.PI) / 180,
   phase: 0.38,
   squeeze: 1,
@@ -134,6 +138,16 @@ const skyLightAt = (w: V): SkyLight => {
   if (!airLit || Math.abs(airLit.at - w[1]) > 1e-4) airLit = { at: w[1], light: lightFromAir(w) };
   return airLit.light;
 };
+/** the weather: the day's cloud layers and dust from its number; Clouds (0 to 1) replaces every layer's coverage, below 0 it is the day's */
+let todays: { key: string; w: ReturnType<typeof weatherOf> } | undefined;
+const weatherNow = (): ReturnType<typeof weatherOf> => {
+  const n = state.weather;
+  const key = `${n}|${state.clouds}`;
+  if (todays?.key !== key) todays = { key, w: weatherOf(n, state.clouds < 0 ? undefined : state.clouds) };
+  return todays.w;
+};
+/** the wind drifts the clouds with the sun's time: one turn of the sun is a day */
+const skyAt = (_f: Frame): CloudSky => ({ layers: weatherNow().layers, time: state.phase * 86400 });
 /** the sun's value keeps counting through the days; its way is one circle a day */
 const sunAt = (_f: Frame): V => sunWay(((state.phase % 1) + 1) % 1);
 const heightOfSun = (f: Frame): number => sunAt(f)[1] / 0.55;
@@ -216,7 +230,7 @@ function viewer(id: string, fromEye: boolean): void {
     };
     s.set({ camera: s.add({ camera }) });
     // the air: sunlight scattered by a gas, about the person's eye at the centre; the dark beyond is the canvas, black
-    s.add({ air: { sun: sunAt, land: landHeights() } });
+    s.add({ air: { sun: sunAt, land: landHeights(), dust: () => weatherNow().dust, clouds: skyAt } });
     // the stars: drops that glow, on a sphere far beyond the air, placed by one number; never smaller than a pixel
     s.add({
       depth: -4,
@@ -505,6 +519,29 @@ const sun = shell.control({
     drawAll();
   },
 });
+const weatherControl = shell.control({
+  name: 'weather',
+  value: state.weather,
+  steps: { min: -Infinity, max: Infinity, step: 1 },
+  views: ['eye', 'overview'],
+  show: (v) => String(Math.round(v)),
+  set: (v) => {
+    state.weather = Math.round(v);
+    setOverride('weather', state.weather);
+    drawAll();
+  },
+});
+const cloudsControl = shell.control({
+  name: 'clouds',
+  value: state.clouds,
+  steps: { min: -0.05, max: 1, step: 0.05 },
+  views: ['eye', 'overview'],
+  show: (v) => (v < 0 ? "The day's" : `${Math.round(v * 100)}%`),
+  set: (v) => {
+    state.clouds = v < 0 ? -1 : v;
+    drawAll();
+  },
+});
 const squeeze = shell.control({
   name: 'compression',
   value: state.squeeze,
@@ -517,12 +554,17 @@ const squeeze = shell.control({
     drawAll();
   },
 });
-(window as unknown as { land: typeof state & { view: typeof view } }).land = Object.assign(state, { view });
+(window as unknown as { land: typeof state & { view: typeof view } }).land = Object.assign(state, {
+  view,
+  setSun: sun.set,
+});
 // a link can set the view: land.html#turn=120&sun=0.47&view=overview
 if (hash.has('turn')) setTurn(Number(hash.get('turn')));
 turns['eye'] = turns['overview'] = state.turn;
 if (hash.has('compression')) squeeze.set(Number(hash.get('compression')));
 if (hash.has('sun')) sun.set(Number(hash.get('sun')));
+if (hash.has('weather')) weatherControl.set(Number(hash.get('weather')));
+if (hash.has('clouds')) cloudsControl.set(Number(hash.get('clouds')));
 if (location.hash.includes('shot')) {
   const c = document.getElementById('land-view') as HTMLCanvasElement;
   c.style.cssText += ';position:fixed;left:0;top:0;width:1280px;height:720px;z-index:9;border-radius:0';

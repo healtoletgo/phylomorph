@@ -13,6 +13,7 @@
 // path fills it with triangles (a close run of drops as its strip, field.ts), so light, edge, shadow and focus never
 // need to know which.
 import { AIR_GLSL, airTables, MS_H, MS_W, TR_H, TR_W } from './air.ts';
+import { CLOUD_FIELD, CLOUD_NAMES, type CloudSky, cloudSky, setClouds } from './clouds.ts';
 import { formats, shaderLogs } from './diag.ts';
 import { halfWidthOf, STROKE_SPACING } from './drops.ts';
 import { CUT, coverage, HI, keptStrips, LO, PEAK, type Piece, pieceAt, SOFT2, shareAt, thickness } from './field.ts';
@@ -254,7 +255,9 @@ void main(){ vN=aNrm; vWP=aWP; vWN=aWN; vHz=aHz; vP=aPos; vC=aCol; vO=aOcclusion
   gl_Position=vec4(aPos.x/uRes.x*2.-1., 1.-aPos.y/uRes.y*2., 1.-2.*(aPos.z-uZ.x)/max(uZ.y-uZ.x,1e-3)*.98-.01, 1.); }`;
 const FS_MESH = `#version 300 es
 precision highp float;
-in vec3 vN, vC, vP, vWP, vWN; in vec2 vHz; in float vZ, vO, vT; uniform vec3 uCol, uMore, uLens, uCr, uCu, uCo, uSun; uniform float uWorld; uniform vec2 uClear; uniform float uOwn; // uClear: a face that shows nothing (front, back) writes nothing, so it hides nothing behind it
+in vec3 vN, vC, vP, vWP, vWN; in vec2 vHz; in float vZ, vO, vT; uniform vec3 uCol, uMore, uLens, uCr, uCu, uCo, uSun; uniform float uWorld; uniform vec2 uClear; uniform float uOwn;
+${CLOUD_FIELD}
+// uClear: a face that shows nothing (front, back) writes nothing, so it hides nothing behind it
  // uOwn: colour per vertex // uMore: its warmth, brightness and halo, as a drop writes them
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2; layout(location=3) out vec4 o3;
 void main(){ float v=${MESH_F}.;
@@ -263,7 +266,7 @@ void main(){ float v=${MESH_F}.;
   vec3 nP=vN; float dist=vZ, vis=0.;
   if(uWorld>.5){ vec3 wn=normalize(vWN); nP=vec3(dot(wn,uCr),dot(wn,uCu),dot(wn,uCo)); dist=length(vWP-vec3(0.,1.87,0.))*1e-3;
     vec3 src=uSun.y>-.026 ? uSun : -uSun; float el=asin(clamp(src.y,-1.,1.)), hz=(src.x*.6+src.z*.8)>0. ? vHz.x : vHz.y;
-    vis=.05+.95*smoothstep(-.02,.02,el-hz); }
+    vis=(.05+.95*smoothstep(-.02,.02,el-hz))*cloudShade(vWP,src); }
   vec3 ray=uLens.x>0. ? normalize(vec3((vP.x-uLens.y)/uLens.x, -(vP.y-uLens.z)/uLens.x, -1.)) : vec3(0.,0.,-1.); bool bk=dot(nP,ray)>0.; // a face is a back face when the eye is behind it: by the ray to it, not by the normal's z (a camera inside a sphere sees its inside, whose outward normals face the near side too)
    if((bk?uClear.y:uClear.x)>.5) discard; vec3 n=normalize(nP); if(bk) n=normalize(vec3(n.xy,.02));
   o0=vec4(v, v*mix(uCol, vC, uOwn)); o1=vec4(v, v*uMore); o2=vec4(v*vO, v*vT, v, v*(float(bk)+2.*float(nP.z<0.)+.45*vis)); o3=v*vec4(normalize(nP).xy, dist, 1.); }`;
@@ -481,6 +484,7 @@ const FS_INK = `#version 300 es
 precision highp float;
 in vec2 vUv;
 ${AIR_READ}
+${CLOUD_FIELD}
 uniform float uAZ, uBeyond;
 uniform sampler2D uF0, uF1, uF2, uF3, uRel; uniform vec2 uRes, uTexel, uSpan; uniform float uDepth, uFade, uSoft, uNight, uAmb, uView;
 uniform vec3 uHorizon, uLight, uEdgeInk, uKeyC; uniform float uLightA; uniform vec4 uAC; // uAC: the ambient's colour (brightest channel 1) and whether it is set
@@ -796,7 +800,7 @@ void main(){
     vec3 w=airRay(viewRay(p)); vec3 dir=w; float dist=-1.; bool surf=false;
     if(uBeyond<.5){ vec4 da=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel)); if(da.w>.5){ surf=true; if(g2v(uv)>=0.) dist=da.z/da.w*1000.; else { float z=da.z/da.w+uAZ; float t=(uAP.x-z*uAP.x/uLens.x)/max(-dot(w,uCo),1e-3); dist=realDist(uCam+w*t,dir); } } }
     if(uBeyond>.5){ // a star is a point: the glow round it is not star-light, so only the core (what is near full coverage) is drawn
-      vec3 S0,T,Ts; float G; airLook(dir,dist,S0,T,Ts,G); float k=smoothstep(.7,.98,max(o.r,max(o.g,o.b))); o=vec4(c0*${STAR_RAD.toExponential(1)}*T*k*uRad.y, 0.); } // added light: it leaves the buffer's coverage alone
+      vec3 S0,T,Ts; float G; airLook(dir,dist,S0,T,Ts,G); float k=smoothstep(.7,.98,max(o.r,max(o.g,o.b))); o=vec4(c0*${STAR_RAD.toExponential(1)}*T*cloudT(w)*k*uRad.y, 0.); } // added light: it leaves the buffer's coverage alone
     else { if(surf){ vec3 S0,T,Ts; float G; airLook(dir,dist,S0,T,Ts,G); rad*=T; S=S0; }
       o.rgb=o.a*min((rad+S)*uRad.y, vec3(6e4)); } // the half-float buffer's own limit is 65504: past it a value is infinite, and the tone pass draws it white
   }
@@ -812,6 +816,8 @@ precision highp float;
 in vec2 vUv; uniform vec2 uRes; uniform vec3 uLens;
 ${SAFE}
 ${AIR_READ}
+${CLOUD_FIELD}
+${cloudSky(MOON_SHARE, `${SKY_GLOW.toExponential(1)}*vec3(.5,.7,1.)`)}
 out vec4 o;
 vec3 viewRay(vec2 p){ return normalize(vec3((p.x-uLens.y)/uLens.x, -(p.y-uLens.z)/uLens.x, -1.)); }
 // A body's disc is a circle on the screen, not on the sphere: a rectilinear lens stretches angles toward its edges, and a disc
@@ -835,6 +841,7 @@ void main(){ vec2 p=vec2(vUv.x, 1.-vUv.y)*uRes; vec3 w=airRay(viewRay(p)); vec3 
     float ds=discAngle(p,uSun), dm=discAngle(p,-uSun);
     vec3 X=S+G*vec3(.04,.055,.07)*uE/PI*T+(1.-G)*T*(${SKY_GLOW.toExponential(1)}*vec3(.5,.7,1.)
       +14700.*vec3(1.,.96,.85)*(1.-smoothstep(DISC-.0007,DISC,ds))+${(MOON_SHARE * 14700 * 0.12).toExponential(1)}*vec3(.85,.9,1.)*(1.-smoothstep(DISC-.0007,DISC,dm)));
+    X=cloudsOver(w,X);
     o=vec4(min(finite(X)*uRad.y,vec3(2e4)),1.); return; }
   airSky(roundAbout(w,uSun,p),S,T,Ts,G); vec3 X=S+G*vec3(.04,.055,.07)*${SURF_LIGHT.toFixed(1)}*T*Ts;
   // the sun's and moon's discs (.53 degrees across) at their true directions, through the air's transmittance: red and dim near the horizon
@@ -897,6 +904,8 @@ export interface AirView {
   sun: readonly [number, number, number];
   dust: number;
   strength: number;
+  /** weather: the cloud layers and the time they have drifted (Land) */
+  clouds?: CloudSky;
   /** Land's one radiance buffer: the light on a level surface at the eye (units of the sun's irradiance), the exposure, and how far the eye has adapted to the dark (0 day, 1 the most) */
   radiance?: { light: number; exposure: number; night: number };
   /** the real land's heights (metres above where the person stands) on a square grid, size x size, about the eye: for the ridges' shadow in the air */
@@ -910,6 +919,7 @@ export interface LandHeights {
 }
 let MESH_Z0 = 0;
 const AIR_NAMES = [
+  ...CLOUD_NAMES,
   'uCam',
   'uCr',
   'uCu',
@@ -1317,7 +1327,8 @@ function setUp(gl: WebGL2RenderingContext): Gl {
   U['mOwn'] = gl.getUniformLocation(mesh, 'uOwn');
   U['mClear'] = gl.getUniformLocation(mesh, 'uClear');
   U['mLens'] = gl.getUniformLocation(mesh, 'uLens');
-  for (const n of ['uCr', 'uCu', 'uCo', 'uSun', 'uWorld']) U[`m${n.slice(1)}`] = gl.getUniformLocation(mesh, n);
+  for (const n of ['uCr', 'uCu', 'uCo', 'uSun', 'uWorld', ...CLOUD_NAMES])
+    U[`m${n.slice(1)}`] = gl.getUniformLocation(mesh, n);
   for (const n of ['uSource', 'uBox', 'uStep']) U[`contour:${n}`] = gl.getUniformLocation(contour, n);
   for (const n of ['uContour', 'uSurface', 'uPixels', 'uRetreat', 'uWidth', 'uColour'])
     U[`surface:${n}`] = gl.getUniformLocation(surface, n);
@@ -1329,7 +1340,7 @@ function setUp(gl: WebGL2RenderingContext): Gl {
   U['fMerge'] = gl.getUniformLocation(field, 'uMerge');
   U['pMerge'] = gl.getUniformLocation(piece, 'uMerge');
   U['pRelief'] = gl.getUniformLocation(piece, 'uRelief');
-  for (const n of 'uF0 uF1 uF2 uF3 uRel uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uView uHorizon uLight uEdgeInk uKeyC uLightA uAC uDrawn uDrawnB uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uRaster uSurface uKey uTint uLens uUp uCam uCr uCu uCo uSun uAP uRad uE uLP uAV uAVT uSK uSKT uSKS uAZ uBeyond'.split(
+  for (const n of 'uF0 uF1 uF2 uF3 uRel uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uView uHorizon uLight uEdgeInk uKeyC uLightA uAC uDrawn uDrawnB uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uRaster uSurface uKey uTint uLens uUp uCam uCr uCu uCo uSun uAP uRad uE uLP uAV uAVT uSK uSKT uSKS uAZ uBeyond uCN uCL uCW uCS uCT uCU'.split(
     ' ',
   ))
     U[n] = gl.getUniformLocation(ink, n);
@@ -2154,6 +2165,7 @@ function setAir(
   gl.uniform1i(at('uSK'), 7);
   gl.uniform1i(at('uSKT'), 8);
   gl.uniform1i(at('uSKS'), 9);
+  setClouds(gl, at, a.clouds, a.sun);
   gl.uniform4f(at('uLP'), a.land?.extent ?? 1, a.land ? 1 : 0, 0, 0);
 }
 
@@ -2503,6 +2515,7 @@ function drawMesh(G: Gl, m: FieldMesh, w: number, h: number): void {
     gl.uniform3f(G.U['mCu'] ?? null, air.up[0], air.up[1], air.up[2]);
     gl.uniform3f(G.U['mCo'] ?? null, air.out[0], air.out[1], air.out[2]);
     gl.uniform3f(G.U['mSun'] ?? null, air.sun[0], air.sun[1], air.sun[2]);
+    setClouds(gl, (n) => G.U[`m${n.slice(1)}`] ?? null, air.clouds, air.sun);
   }
   draw(m.pos, m.tri, m.nrm, m.occlusion, m.thickness, m.colour, placed ? m.world : undefined);
   gl.disable(gl.DEPTH_TEST);

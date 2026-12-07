@@ -5,6 +5,7 @@
 
 import { exposureFromAir } from './air.ts';
 import { type CameraSpec, type Projection, projection, projectMesh, type Vec3 } from './camera.ts';
+import type { CloudSky } from './clouds.ts';
 import { frameTimed } from './diag.ts';
 import type { Drop } from './drops.ts';
 import type { Frame } from './frame.ts';
@@ -61,7 +62,7 @@ export interface ThingSpec {
   /** a camera, in place of drops: a place in 3-D, where it looks, and its fov (0 orthographic); a scene names one to draw through */
   camera?: CameraSpec;
   /** air: a gas that fills a shell about this place (default the scene's centre), scattering the sun's light; dust is its Mie amount (default 1). The sun's direction, unmapped. One air per scene. */
-  air?: { dust?: number; sun: OrFrame<Vec3>; land?: LandHeights };
+  air?: { dust?: OrFrame<number>; sun: OrFrame<Vec3>; land?: LandHeights; clouds?: OrFrame<CloudSky> };
   /** a light: its radius (in its own frame), its strength, and −1 for shade */
   light?: OrFrame<{ radius: number; strength: number; sign?: number }>;
   /** for places { tri, weights }: three of its drops to a triangle */
@@ -667,7 +668,8 @@ export function scene(
         out: l.out,
         range,
         sun,
-        dust: a.dust ?? 1,
+        dust: value(a.dust, f) ?? 1,
+        ...(a.clouds && { clouds: value(a.clouds, f) as CloudSky }),
         strength: a.land ? 1 : AIR_STRENGTH,
         ...(a.land && { radiance: radianceAt(sun) }),
         ...(a.land && { land: a.land }),

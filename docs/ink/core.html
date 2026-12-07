@@ -868,11 +868,11 @@ var Ink = (() => {
   var toTop = (r, mu) => -r * mu + Math.sqrt(Math.max(r * r * mu * mu - r * r + R_TOP * R_TOP, 0));
   function transmittance(r, mu) {
     const d = toTop(r, mu);
-    const N = 48;
+    const N2 = 48;
     let a = 0;
     const od = [0, 0, 0];
-    for (let i = 0; i < N; i++) {
-      const b = d * ((i + 1) / N) ** 2;
+    for (let i = 0; i < N2; i++) {
+      const b = d * ((i + 1) / N2) ** 2;
       const m = 0.5 * (a + b);
       const rr = Math.sqrt(Math.max(r * r + 2 * r * mu * m + m * m, PLANET * PLANET));
       const e = extinctionAt(rr - PLANET);
@@ -1029,12 +1029,12 @@ float ridgeVis(vec3 P, vec3 sun){
     const cs = dot3(w, sun);
     const phR = 0.0597 * (1 + cs * cs);
     const phM = 0.1193 * (1 - MIE_G * MIE_G) / (2 + MIE_G * MIE_G) * (1 + cs * cs) / (1 + MIE_G * MIE_G - 2 * MIE_G * cs) ** 1.5;
-    const N = 16;
+    const N2 = 16;
     const od = [0, 0, 0];
     const out = [0, 0, 0];
     let ta = 0;
-    for (let i = 0; i < N; i++) {
-      const tb = tout * ((i + 1) / N) ** 3;
+    for (let i = 0; i < N2; i++) {
+      const tb = tout * ((i + 1) / N2) ** 3;
       const tm = 0.5 * (ta + tb);
       const len = tb - ta;
       const q = [w[0] * tm, Ro + w[1] * tm, w[2] * tm];
@@ -1150,26 +1150,6 @@ float ridgeVis(vec3 P, vec3 sun){
     };
   }
 
-  // src/ink/diag.ts
-  var formats = {};
-  var shaderLogs = [];
-  var errors = [];
-  var frames = [];
-  var firstDraw;
-  function frameTimed(ms, end) {
-    firstDraw ??= end;
-    frames.push(ms);
-    if (frames.length > 30) frames.shift();
-  }
-  if (typeof window !== "undefined") {
-    window.addEventListener("error", (e) => {
-      errors.push(`${e.message} (${e.filename ?? ""}:${e.lineno ?? 0})`);
-    });
-    window.addEventListener("unhandledrejection", (e) => {
-      errors.push(`unhandledrejection: ${e.reason instanceof Error ? e.reason.message : String(e.reason)}`);
-    });
-  }
-
   // src/engine/math.ts
   var LN1000 = Math.log(1e3);
   var clamp01 = (x) => Math.min(1, Math.max(0, x));
@@ -1197,6 +1177,170 @@ float ridgeVis(vec3 P, vec3 sun){
     return Object.assign(next, {
       signed: () => next() * 2 - 1,
       normal: () => (next() + next() + next() + next() - 2) * Math.sqrt(3)
+    });
+  }
+
+  // src/ink/number.ts
+  function hash01(n) {
+    let h = Math.imul(n ^ n >>> 16, 73244475);
+    h = Math.imul(h ^ h >>> 16, 73244475);
+    return ((h ^ h >>> 16) >>> 0) / 4294967296;
+  }
+  function noise(number, channel, t, period) {
+    const ch = typeof channel === "string" ? hashString(channel) : channel;
+    const x = t / period;
+    const i = Math.floor(x);
+    const f = x - i;
+    const k = number * 31 + ch * 977 | 0;
+    const a = hash01(k + i * 7919);
+    const b = hash01(k + (i + 1) * 7919);
+    return a + (b - a) * f * f * (3 - 2 * f);
+  }
+
+  // src/ink/clouds.ts
+  var MAX_LAYERS = 4;
+  var N = 256;
+  function noiseBytes() {
+    const out = new Uint8Array(N * N * 4);
+    const lattice = (cells, ch) => {
+      const r = rng(1234 + ch * 77, `cloud/${cells}`);
+      return Float32Array.from({ length: cells * cells }, () => r());
+    };
+    const value = (g, cells, x, y) => {
+      const u = x / N * cells;
+      const v = y / N * cells;
+      const i = Math.floor(u);
+      const j = Math.floor(v);
+      const fx = u - i;
+      const fy = v - j;
+      const sx = fx * fx * (3 - 2 * fx);
+      const sy = fy * fy * (3 - 2 * fy);
+      const at = (a, b) => g[(b % cells + cells) % cells * cells + (a % cells + cells) % cells];
+      const top = at(i, j) + (at(i + 1, j) - at(i, j)) * sx;
+      const bot = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * sx;
+      return top + (bot - top) * sy;
+    };
+    for (let c = 0; c < 4; c++) {
+      const a = lattice(8, c);
+      const b = lattice(16, c);
+      const d = lattice(32, c);
+      for (let y = 0; y < N; y++)
+        for (let x = 0; x < N; x++) {
+          const v = 0.6 * value(a, 8, x, y) + 0.28 * value(b, 16, x, y) + 0.12 * value(d, 32, x, y);
+          out[(y * N + x) * 4 + c] = Math.round(Math.min(1, Math.max(0, v)) * 255);
+        }
+    }
+    return out;
+  }
+  var CLOUD_FIELD = `
+uniform sampler2D uCN; uniform vec4 uCL[${MAX_LAYERS}], uCW[${MAX_LAYERS}], uCS; uniform vec3 uCT[${MAX_LAYERS}], uCU[${MAX_LAYERS}];
+// the cloud at a real point q (metres, in the layer's plane): 0 clear .. 1 dense. Octaves drift at their own speeds, so clouds change shape as they move.
+float cloudAt(vec2 q, int i, float bias){
+  vec4 L=uCL[i], W=uCW[i]; float s=L.z;
+  float cell=8000.*pow(.0625,pow(s,.8)), tile=8.*cell, stretch=mix(2.5,1.,smoothstep(0.,.4,s));
+  vec2 wd=W.xy/max(length(W.xy),1e-3), pp=vec2(-wd.y,wd.x);
+  float n=0.; float wt=0.; float a=.5;
+  for(int k=0;k<4;k++){
+    vec2 qk=q-W.xy*uCS.y*(1.+.3*float(k))+W.zw;
+    vec2 r=vec2(dot(qk,wd)/stretch,dot(qk,pp))/tile*exp2(float(k));
+    vec4 t=texture(uCN,r,bias); n+=a*(k==0?t.r:k==1?t.g:k==2?t.b:t.a); wt+=a; a*=.5; }
+  n/=wt;
+  float th=mix(.74,.2,L.y), edge=mix(.32,.1,smoothstep(0.,.5,s))+.1*smoothstep(.5,1.,s);
+  return smoothstep(th,th+edge,n)*(.55+.45*n);
+}
+const float CLOUD_K=6.;
+// the share of what lies behind a direction w that crosses the layers (stars, discs): exp of the optical depth in each layer's plane
+float cloudT(vec3 w){
+  float T=1.; int n=int(uCS.x); if(w.y<.01) return 1.;
+  for(int i=0;i<${MAX_LAYERS};i++){ if(i>=n) break; vec4 L=uCL[i]; vec2 q=w.xz*(L.x-1.87)/w.y;
+    T*=mix(1.,exp(-3.*CLOUD_K*L.w*cloudAt(q,i,0.)),smoothstep(.01,.05,w.y)); } // a point of light needs far less cloud to vanish than a surface
+  return T; }
+// the share of the light from a body's direction l that reaches the real point p through the low layers (one tap each)
+float cloudShade(vec3 p, vec3 l){
+  float T=1.; int n=int(uCS.x); if(l.y<.03) return 1.;
+  for(int i=0;i<${MAX_LAYERS};i++){ if(i>=n) break; vec4 L=uCL[i]; if(L.x>4000.||L.x<=p.y) continue; vec3 q=p+l*((L.x-p.y)/l.y);
+    T*=exp(-CLOUD_K*L.w*cloudAt(q.xz,i,2.)); }
+  return T; }
+`;
+  var cloudSky = (moonk, glow) => `
+const float MOONK=${moonk.toExponential(1)};
+float cloudHG(float c, float g){ return (1.-g*g)/(12.566*pow(1.+g*g-2.*g*c,1.5)); }
+// X: the light from behind the clouds (the air, stars, discs); the clouds are laid over it from the highest layer down
+vec3 cloudsOver(vec3 w, vec3 X){
+  int n=int(uCS.x); if(n==0 || w.y<.01) return X;
+  vec3 S0,T0,Ts0; float G0; airSky(vec3(0.,1.,0.),S0,T0,Ts0,G0);
+  vec3 amb=S0+${glow};
+  float cs=dot(w,uSun), wm=1.-smoothstep(.06,.1,uSun.y), cm=dot(w,-uSun);
+  vec2 sx=uSun.xz/max(uSun.y,.12);
+  for(int i=${MAX_LAYERS}-1;i>=0;i--){ if(i>=n) continue; vec4 L=uCL[i];
+    float t=(L.x-1.87)/w.y; vec2 q=w.xz*t;
+    float d=cloudAt(q,i,0.); float tau=CLOUD_K*L.w*d; float Tc=exp(-tau);
+    Tc=mix(1.,Tc,smoothstep(.01,.05,w.y)); if(Tc>.999) continue;
+    float d1=cloudAt(q+sx*150.,i,0.), d2=cloudAt(q+sx*450.,i,0.);
+    float s1=exp(-CLOUD_K*L.w*.5*(.3*d+.35*d1+.35*d2));
+    float hg=cloudHG(cs,.72);
+    vec3 C=uCT[i]*s1*(1.2+3.*hg*(1.-.7*d))/PI + uCU[i]*MOONK*wm*exp(-1.5*d*L.w)*.7/PI + amb*(1.-.55*d)*.85;
+    vec3 Sf,Tf,Tsf; float Gf; airLook(w,min(t,20000.),Sf,Tf,Tsf,Gf);
+    X=Tc*X+(1.-Tc)*(Sf+Tf*C); }
+  return X; }
+`;
+  var CLOUD_NAMES = ["uCN", "uCL", "uCW", "uCS", "uCT", "uCU"];
+  var UNIT = 11;
+  var textures = /* @__PURE__ */ new WeakMap();
+  function setClouds(gl, at, sky, sun) {
+    const layers = (sky?.layers ?? []).slice(0, MAX_LAYERS).sort((a, b) => a.height - b.height);
+    gl.uniform4f(at("uCS"), layers.length, sky?.time ?? 0, 0, 0);
+    if (!sky || layers.length === 0) return;
+    let tex = textures.get(gl);
+    if (!tex) {
+      tex = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE0 + UNIT);
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, noiseBytes());
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+      textures.set(gl, tex);
+    }
+    gl.activeTexture(gl.TEXTURE0 + UNIT);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.uniform1i(at("uCN"), UNIT);
+    const L = new Float32Array(MAX_LAYERS * 4);
+    const W = new Float32Array(MAX_LAYERS * 4);
+    const T = new Float32Array(MAX_LAYERS * 3);
+    const U = new Float32Array(MAX_LAYERS * 3);
+    layers.forEach((l, i) => {
+      L.set([l.height, l.coverage, l.shape, l.density], i * 4);
+      W.set([l.wind[0], l.wind[1], l.offset?.[0] ?? 0, l.offset?.[1] ?? 0], i * 4);
+      T.set(sunTransmittance(l.height, sun[1]), i * 3);
+      U.set(sunTransmittance(l.height, -sun[1]), i * 3);
+    });
+    gl.uniform4fv(at("uCL"), L);
+    gl.uniform4fv(at("uCW"), W);
+    gl.uniform3fv(at("uCT"), T);
+    gl.uniform3fv(at("uCU"), U);
+  }
+
+  // src/ink/diag.ts
+  var formats = {};
+  var shaderLogs = [];
+  var errors = [];
+  var frames = [];
+  var firstDraw;
+  function frameTimed(ms, end) {
+    firstDraw ??= end;
+    frames.push(ms);
+    if (frames.length > 30) frames.shift();
+  }
+  if (typeof window !== "undefined") {
+    window.addEventListener("error", (e) => {
+      errors.push(`${e.message} (${e.filename ?? ""}:${e.lineno ?? 0})`);
+    });
+    window.addEventListener("unhandledrejection", (e) => {
+      errors.push(`unhandledrejection: ${e.reason instanceof Error ? e.reason.message : String(e.reason)}`);
     });
   }
 
@@ -1295,10 +1439,10 @@ float ridgeVis(vec3 P, vec3 sun){
   function strips(ds, hard = false) {
     const pieces = [];
     const lone = [];
-    const N = ds.length;
+    const N2 = ds.length;
     const at = (k) => ds[k];
-    const gap = new Float64Array(N);
-    for (let k = 0; k + 1 < N; k++)
+    const gap = new Float64Array(N2);
+    for (let k = 0; k + 1 < N2; k++)
       if (joins(at(k), at(k + 1), hard))
         gap[k] = Math.hypot(at(k + 1).x - at(k).x, at(k + 1).y - at(k).y, (at(k + 1).z ?? 0) - (at(k).z ?? 0));
     const val = (k) => [at(k).weight, at(k).warmth, at(k).grey];
@@ -1369,10 +1513,10 @@ float ridgeVis(vec3 P, vec3 sun){
         sb: along[e] ?? 0
       });
     };
-    const along = new Float64Array(N);
-    for (let r = 0; r < N; ) {
+    const along = new Float64Array(N2);
+    for (let r = 0; r < N2; ) {
       let e = r;
-      while (e + 1 < N && gap[e]) e++;
+      while (e + 1 < N2 && gap[e]) e++;
       let acc = 0;
       for (let k = r; k < e; k++) {
         along[k] = acc;
@@ -1383,9 +1527,9 @@ float ridgeVis(vec3 P, vec3 sun){
       r = e + 1;
     }
     let i = 0;
-    while (i < N) {
+    while (i < N2) {
       let j = i;
-      while (j + 1 < N && gap[j]) j++;
+      while (j + 1 < N2 && gap[j]) j++;
       if (j === i) {
         lone.push(i);
         i++;
@@ -2293,7 +2437,9 @@ void main(){ vN=aNrm; vWP=aWP; vWN=aWN; vHz=aHz; vP=aPos; vC=aCol; vO=aOcclusion
   gl_Position=vec4(aPos.x/uRes.x*2.-1., 1.-aPos.y/uRes.y*2., 1.-2.*(aPos.z-uZ.x)/max(uZ.y-uZ.x,1e-3)*.98-.01, 1.); }`;
   var FS_MESH = `#version 300 es
 precision highp float;
-in vec3 vN, vC, vP, vWP, vWN; in vec2 vHz; in float vZ, vO, vT; uniform vec3 uCol, uMore, uLens, uCr, uCu, uCo, uSun; uniform float uWorld; uniform vec2 uClear; uniform float uOwn; // uClear: a face that shows nothing (front, back) writes nothing, so it hides nothing behind it
+in vec3 vN, vC, vP, vWP, vWN; in vec2 vHz; in float vZ, vO, vT; uniform vec3 uCol, uMore, uLens, uCr, uCu, uCo, uSun; uniform float uWorld; uniform vec2 uClear; uniform float uOwn;
+${CLOUD_FIELD}
+// uClear: a face that shows nothing (front, back) writes nothing, so it hides nothing behind it
  // uOwn: colour per vertex // uMore: its warmth, brightness and halo, as a drop writes them
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2; layout(location=3) out vec4 o3;
 void main(){ float v=${MESH_F}.;
@@ -2302,7 +2448,7 @@ void main(){ float v=${MESH_F}.;
   vec3 nP=vN; float dist=vZ, vis=0.;
   if(uWorld>.5){ vec3 wn=normalize(vWN); nP=vec3(dot(wn,uCr),dot(wn,uCu),dot(wn,uCo)); dist=length(vWP-vec3(0.,1.87,0.))*1e-3;
     vec3 src=uSun.y>-.026 ? uSun : -uSun; float el=asin(clamp(src.y,-1.,1.)), hz=(src.x*.6+src.z*.8)>0. ? vHz.x : vHz.y;
-    vis=.05+.95*smoothstep(-.02,.02,el-hz); }
+    vis=(.05+.95*smoothstep(-.02,.02,el-hz))*cloudShade(vWP,src); }
   vec3 ray=uLens.x>0. ? normalize(vec3((vP.x-uLens.y)/uLens.x, -(vP.y-uLens.z)/uLens.x, -1.)) : vec3(0.,0.,-1.); bool bk=dot(nP,ray)>0.; // a face is a back face when the eye is behind it: by the ray to it, not by the normal's z (a camera inside a sphere sees its inside, whose outward normals face the near side too)
    if((bk?uClear.y:uClear.x)>.5) discard; vec3 n=normalize(nP); if(bk) n=normalize(vec3(n.xy,.02));
   o0=vec4(v, v*mix(uCol, vC, uOwn)); o1=vec4(v, v*uMore); o2=vec4(v*vO, v*vT, v, v*(float(bk)+2.*float(nP.z<0.)+.45*vis)); o3=v*vec4(normalize(nP).xy, dist, 1.); }`;
@@ -2491,6 +2637,7 @@ void airLook(vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float 
 precision highp float;
 in vec2 vUv;
 ${AIR_READ}
+${CLOUD_FIELD}
 uniform float uAZ, uBeyond;
 uniform sampler2D uF0, uF1, uF2, uF3, uRel; uniform vec2 uRes, uTexel, uSpan; uniform float uDepth, uFade, uSoft, uNight, uAmb, uView;
 uniform vec3 uHorizon, uLight, uEdgeInk, uKeyC; uniform float uLightA; uniform vec4 uAC; // uAC: the ambient's colour (brightest channel 1) and whether it is set
@@ -2806,7 +2953,7 @@ void main(){
     vec3 w=airRay(viewRay(p)); vec3 dir=w; float dist=-1.; bool surf=false;
     if(uBeyond<.5){ vec4 da=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel)); if(da.w>.5){ surf=true; if(g2v(uv)>=0.) dist=da.z/da.w*1000.; else { float z=da.z/da.w+uAZ; float t=(uAP.x-z*uAP.x/uLens.x)/max(-dot(w,uCo),1e-3); dist=realDist(uCam+w*t,dir); } } }
     if(uBeyond>.5){ // a star is a point: the glow round it is not star-light, so only the core (what is near full coverage) is drawn
-      vec3 S0,T,Ts; float G; airLook(dir,dist,S0,T,Ts,G); float k=smoothstep(.7,.98,max(o.r,max(o.g,o.b))); o=vec4(c0*${STAR_RAD.toExponential(1)}*T*k*uRad.y, 0.); } // added light: it leaves the buffer's coverage alone
+      vec3 S0,T,Ts; float G; airLook(dir,dist,S0,T,Ts,G); float k=smoothstep(.7,.98,max(o.r,max(o.g,o.b))); o=vec4(c0*${STAR_RAD.toExponential(1)}*T*cloudT(w)*k*uRad.y, 0.); } // added light: it leaves the buffer's coverage alone
     else { if(surf){ vec3 S0,T,Ts; float G; airLook(dir,dist,S0,T,Ts,G); rad*=T; S=S0; }
       o.rgb=o.a*min((rad+S)*uRad.y, vec3(6e4)); } // the half-float buffer's own limit is 65504: past it a value is infinite, and the tone pass draws it white
   }
@@ -2821,6 +2968,8 @@ precision highp float;
 in vec2 vUv; uniform vec2 uRes; uniform vec3 uLens;
 ${SAFE}
 ${AIR_READ}
+${CLOUD_FIELD}
+${cloudSky(MOON_SHARE, `${SKY_GLOW.toExponential(1)}*vec3(.5,.7,1.)`)}
 out vec4 o;
 vec3 viewRay(vec2 p){ return normalize(vec3((p.x-uLens.y)/uLens.x, -(p.y-uLens.z)/uLens.x, -1.)); }
 // A body's disc is a circle on the screen, not on the sphere: a rectilinear lens stretches angles toward its edges, and a disc
@@ -2844,6 +2993,7 @@ void main(){ vec2 p=vec2(vUv.x, 1.-vUv.y)*uRes; vec3 w=airRay(viewRay(p)); vec3 
     float ds=discAngle(p,uSun), dm=discAngle(p,-uSun);
     vec3 X=S+G*vec3(.04,.055,.07)*uE/PI*T+(1.-G)*T*(${SKY_GLOW.toExponential(1)}*vec3(.5,.7,1.)
       +14700.*vec3(1.,.96,.85)*(1.-smoothstep(DISC-.0007,DISC,ds))+${(MOON_SHARE * 14700 * 0.12).toExponential(1)}*vec3(.85,.9,1.)*(1.-smoothstep(DISC-.0007,DISC,dm)));
+    X=cloudsOver(w,X);
     o=vec4(min(finite(X)*uRad.y,vec3(2e4)),1.); return; }
   airSky(roundAbout(w,uSun,p),S,T,Ts,G); vec3 X=S+G*vec3(.04,.055,.07)*${SURF_LIGHT.toFixed(1)}*T*Ts;
   // the sun's and moon's discs (.53 degrees across) at their true directions, through the air's transmittance: red and dim near the horizon
@@ -2893,6 +3043,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
   o=vCol.a<.5 ? vec4(lc*a, a) : vec4(lc*a, max(vCol.r, max(vCol.g, vCol.b))*a); }`;
   var MESH_Z0 = 0;
   var AIR_NAMES = [
+    ...CLOUD_NAMES,
     "uCam",
     "uCr",
     "uCu",
@@ -3163,7 +3314,8 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     U["mOwn"] = gl.getUniformLocation(mesh, "uOwn");
     U["mClear"] = gl.getUniformLocation(mesh, "uClear");
     U["mLens"] = gl.getUniformLocation(mesh, "uLens");
-    for (const n of ["uCr", "uCu", "uCo", "uSun", "uWorld"]) U[`m${n.slice(1)}`] = gl.getUniformLocation(mesh, n);
+    for (const n of ["uCr", "uCu", "uCo", "uSun", "uWorld", ...CLOUD_NAMES])
+      U[`m${n.slice(1)}`] = gl.getUniformLocation(mesh, n);
     for (const n of ["uSource", "uBox", "uStep"]) U[`contour:${n}`] = gl.getUniformLocation(contour, n);
     for (const n of ["uContour", "uSurface", "uPixels", "uRetreat", "uWidth", "uColour"])
       U[`surface:${n}`] = gl.getUniformLocation(surface, n);
@@ -3175,7 +3327,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     U["fMerge"] = gl.getUniformLocation(field, "uMerge");
     U["pMerge"] = gl.getUniformLocation(piece, "uMerge");
     U["pRelief"] = gl.getUniformLocation(piece, "uRelief");
-    for (const n of "uF0 uF1 uF2 uF3 uRel uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uView uHorizon uLight uEdgeInk uKeyC uLightA uAC uDrawn uDrawnB uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uRaster uSurface uKey uTint uLens uUp uCam uCr uCu uCo uSun uAP uRad uE uLP uAV uAVT uSK uSKT uSKS uAZ uBeyond".split(
+    for (const n of "uF0 uF1 uF2 uF3 uRel uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uView uHorizon uLight uEdgeInk uKeyC uLightA uAC uDrawn uDrawnB uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uRaster uSurface uKey uTint uLens uUp uCam uCr uCu uCo uSun uAP uRad uE uLP uAV uAVT uSK uSKT uSKS uAZ uBeyond uCN uCL uCW uCS uCT uCU".split(
       " "
     ))
       U[n] = gl.getUniformLocation(ink, n);
@@ -3887,6 +4039,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     gl.uniform1i(at("uSK"), 7);
     gl.uniform1i(at("uSKT"), 8);
     gl.uniform1i(at("uSKS"), 9);
+    setClouds(gl, at, a.clouds, a.sun);
     gl.uniform4f(at("uLP"), a.land?.extent ?? 1, a.land ? 1 : 0, 0, 0);
   }
   var AIR_VOL = /* @__PURE__ */ new WeakMap();
@@ -4176,6 +4329,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       gl.uniform3f(G.U["mCu"] ?? null, air.up[0], air.up[1], air.up[2]);
       gl.uniform3f(G.U["mCo"] ?? null, air.out[0], air.out[1], air.out[2]);
       gl.uniform3f(G.U["mSun"] ?? null, air.sun[0], air.sun[1], air.sun[2]);
+      setClouds(gl, (n) => G.U[`m${n.slice(1)}`] ?? null, air.clouds, air.sun);
     }
     draw(m.pos, m.tri, m.nrm, m.occlusion, m.thickness, m.colour, placed ? m.world : void 0);
     gl.disable(gl.DEPTH_TEST);
@@ -4439,23 +4593,6 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     return { px: Math.max(floor, want), named };
   }
   var textSetting = (rootPx) => Math.max(0.5, rootPx / 16);
-
-  // src/ink/number.ts
-  function hash01(n) {
-    let h = Math.imul(n ^ n >>> 16, 73244475);
-    h = Math.imul(h ^ h >>> 16, 73244475);
-    return ((h ^ h >>> 16) >>> 0) / 4294967296;
-  }
-  function noise(number, channel, t, period) {
-    const ch = typeof channel === "string" ? hashString(channel) : channel;
-    const x = t / period;
-    const i = Math.floor(x);
-    const f = x - i;
-    const k = number * 31 + ch * 977 | 0;
-    const a = hash01(k + i * 7919);
-    const b = hash01(k + (i + 1) * 7919);
-    return a + (b - a) * f * f * (3 - 2 * f);
-  }
 
   // src/ink/places.ts
   var PAGE = { x: 0, y: 0, s: 1 };
@@ -4955,7 +5092,8 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
           out: l.out,
           range,
           sun,
-          dust: a.dust ?? 1,
+          dust: value(a.dust, f) ?? 1,
+          ...a.clouds && { clouds: value(a.clouds, f) },
           strength: a.land ? 1 : AIR_STRENGTH,
           ...a.land && { radiance: radianceAt(sun) },
           ...a.land && { land: a.land }
