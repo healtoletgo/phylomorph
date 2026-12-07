@@ -1,0 +1,137 @@
+// One picture of a built page (docs/phylomorph): serves the folder, drives headless Chrome, writes a PNG, prints its path.
+//   npm run shot -- land.html#turn=180&sun=0.3 --out /path/x.png [--el id] [--wait 3000] [--size 1400x900] [--js code] [--timeout 60000]
+// A hard timeout kills Chrome and exits 1 (headless Chrome can hang on WebGL pages). --el crops to the element with that id (or a
+// CSS selector); --js runs in the page before the shot, after the page has loaded and --wait has passed (its result is ignored).
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+const CHROME = [
+  process.env['CHROME'],
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/usr/bin/google-chrome',
+  '/usr/bin/chromium',
+].find((p) => p && existsSync(p));
+const DOCS = new URL('../docs/phylomorph/', import.meta.url).pathname;
+const TYPES: Record<string, string> = {
+  html: 'text/html',
+  js: 'text/javascript',
+  json: 'application/json',
+  png: 'image/png',
+  ico: 'image/x-icon',
+};
+
+const args = process.argv.slice(2);
+const flag = (name: string, fallback = ''): string => {
+  const i = args.indexOf(`--${name}`);
+  return i >= 0 ? (args[i + 1] ?? fallback) : fallback;
+};
+const page = args.find((a, i) => !a.startsWith('--') && !args[i - 1]?.startsWith('--')) ?? 'index.html';
+const out = resolve(flag('out', 'shot.png'));
+const wait = Number(flag('wait', '3000'));
+const timeout = Number(flag('timeout', '60000'));
+const [W, H] = flag('size', '1400x900').split('x').map(Number) as [number, number];
+const el = flag('el');
+const js = flag('js');
+
+const fail = (msg: string): never => {
+  process.stderr.write(`shot: ${msg}\n`);
+  process.exit(1);
+};
+if (!CHROME) fail('no Chrome (set CHROME to its path)');
+
+const server = createServer((req, res) => {
+  const name =
+    decodeURIComponent((req.url ?? '/').split(/[?#]/)[0] ?? '')
+      .replace(/^\/+/, '')
+      .replace(/\.\.+/g, '') || 'index.html';
+  try {
+    const body = readFileSync(join(DOCS, name));
+    res.writeHead(200, { 'content-type': TYPES[name.split('.').pop() ?? ''] ?? 'application/octet-stream' });
+    res.end(body);
+  } catch {
+    res.writeHead(404).end();
+  }
+});
+await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+const served = (server.address() as { port: number }).port;
+const port = 9900 + Math.floor(Math.random() * 90);
+const dir = mkdtempSync(join(tmpdir(), 'shot-'));
+const chrome = spawn(
+  CHROME as string,
+  [
+    '--headless=new',
+    '--mute-audio',
+    '--enable-unsafe-swiftshader',
+    '--hide-scrollbars',
+    `--window-size=${W},${H}`,
+    `--remote-debugging-port=${port}`,
+    `--user-data-dir=${join(dir, 'profile')}`,
+    'about:blank',
+  ],
+  { stdio: 'ignore' },
+);
+const done = (code: number): never => {
+  chrome.kill('SIGKILL');
+  server.close();
+  process.exit(code);
+};
+setTimeout(() => {
+  process.stderr.write(`shot: timed out after ${timeout} ms\n`);
+  done(1);
+}, timeout).unref();
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+try {
+  let url = '';
+  for (let i = 0; i < 200 && !url; i++) {
+    try {
+      const tabs = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()) as {
+        type: string;
+        webSocketDebuggerUrl: string;
+      }[];
+      url = tabs.find((t) => t.type === 'page')?.webSocketDebuggerUrl ?? '';
+    } catch {}
+    if (!url) await sleep(100);
+  }
+  const ws = new WebSocket(url);
+  await new Promise((r) => ws.addEventListener('open', r));
+  let id = 0;
+  type Reply = { result?: { result?: { value?: unknown }; data?: string }; error?: { message: string } };
+  const pend = new Map<number, (v: Reply) => void>();
+  ws.addEventListener('message', (m) => {
+    const d = JSON.parse(String(m.data));
+    if (d.id) pend.get(d.id)?.(d);
+  });
+  const send = (method: string, params = {}) =>
+    new Promise<Reply>((r) => {
+      const i = ++id;
+      pend.set(i, r);
+      ws.send(JSON.stringify({ id: i, method, params }));
+    });
+  const evaluate = async (expression: string): Promise<unknown> =>
+    (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result?.result?.value;
+  await send('Page.enable');
+  await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
+  await send('Page.navigate', { url: `http://127.0.0.1:${served}/${page}` });
+  await sleep(Math.min(wait, 1500));
+  if (js) await evaluate(`(async()=>{${js}\n})()`);
+  await sleep(Math.max(wait - 1500, 500));
+  const shot: Record<string, unknown> = { format: 'png' };
+  if (el) {
+    const r = (await evaluate(
+      `(()=>{const e=document.getElementById(${JSON.stringify(el)})||document.querySelector(${JSON.stringify(el)});if(!e)return null;e.scrollIntoView({block:'center',inline:'center'});const b=e.getBoundingClientRect();return {x:b.x,y:b.y,width:b.width,height:b.height}})()`,
+    )) as { x: number; y: number; width: number; height: number } | null;
+    if (!r) fail(`no element ${el}`);
+    shot['clip'] = { ...r, scale: 1 };
+  }
+  const png = (await send('Page.captureScreenshot', shot)).result?.data;
+  if (!png) fail('no screenshot');
+  writeFileSync(out, Buffer.from(png as string, 'base64'));
+  process.stdout.write(`${out}\n`);
+  done(0);
+} catch (e) {
+  fail(String(e));
+}
