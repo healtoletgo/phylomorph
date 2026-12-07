@@ -1,0 +1,287 @@
+// Where the frame time goes (Land study). Drives headless Chrome with the GPU on, loads land.html, sweeps the sun slider, and reports
+// load-to-first-frame, CPU ms per frame, and GPU ms per frame total and by part, at 1280x720 and at a phone's 390x844 at dpr 3.
+//   npm run cost [-- --steps 24] [--page land.html] [--timeout 120000]
+// The GPU by part: EXT_disjoint_timer_query_webgl2 on every draw, grouped by program (field, piece, mesh, contour, surface, light,
+// ink, sky, tone). What no draw call separates (the air march, the ridges' air-shadow, the moon's second march) is switched off in
+// turn (uniform or shader source edited by a script injected before the page, so the page itself is untouched) and the GPU total is
+// differenced. Needs the timer query: fails without it.
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const CHROME = [
+  process.env['CHROME'],
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/usr/bin/google-chrome',
+  '/usr/bin/chromium',
+].find((p) => p && existsSync(p));
+const DOCS = new URL('../docs/phylomorph/', import.meta.url).pathname;
+const args = process.argv.slice(2);
+const flag = (n: string, d: string): string => {
+  const i = args.indexOf(`--${n}`);
+  return i >= 0 ? (args[i + 1] ?? d) : d;
+};
+const page = flag('page', 'land.html');
+const steps = Number(flag('steps', '24'));
+const timeout = Number(flag('timeout', '180000'));
+const fail = (m: string): never => {
+  process.stderr.write(`cost: ${m}\n`);
+  process.exit(1);
+};
+if (!CHROME) fail('no Chrome (set CHROME to its path)');
+
+// runs in the page before anything else
+const INJECT = `(() => {
+  const P = WebGL2RenderingContext.prototype;
+  const NAMES = ['field', 'piece', 'ink', 'mesh', 'contour', 'surface', 'light', 'sky', 'tone'];
+  const W = (window.__cost = { off: new Set(), edits: [], first: 0, ctxs: [], draws: 0, timed: false, log: [], ext: null, renderer: '' });
+  const wrap = (name, f) => { const o = P[name]; P[name] = function (...a) { return f.call(this, o, a); }; };
+  const getContext = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (...a) {
+    const c = getContext.apply(this, a);
+    if (c && a[0] === 'webgl2' && !W.ctxs.includes(c)) {
+      W.ctxs.push(c);
+      const d = c.getExtension('WEBGL_debug_renderer_info');
+      if (d) W.renderer = c.getParameter(d.UNMASKED_RENDERER_WEBGL);
+      W.ext = c.getExtension('EXT_disjoint_timer_query_webgl2');
+    }
+    return c;
+  };
+  wrap('createProgram', function (o) { const p = o.call(this); p.__n = NAMES[(this.__np = (this.__np ?? -1) + 1) % NAMES.length]; return p; });
+  wrap('shaderSource', function (o, [s, src]) { for (const [from, to] of W.edits) src = src.split(from).join(to); return o.call(this, s, src); });
+  wrap('useProgram', function (o, [p]) { this.__p = p; return o.call(this, p); });
+  wrap('getUniformLocation', function (o, [p, n]) { const l = o.call(this, p, n); if (l) { l.__n = n; l.__p = p.__n; } return l; });
+  wrap('uniform4f', function (o, [l, x, y, z, w]) { if (W.off.has('air') && l && l.__n === 'uAP' && l.__p === 'ink') w = 0; return o.call(this, l, x, y, z, w); });
+  for (const k of ['drawArrays', 'drawArraysInstanced', 'drawElements', 'drawElementsInstanced']) {
+    wrap(k, function (o, a) {
+      const n = this.__p?.__n ?? '?';
+      if (!W.first) W.first = performance.now();
+      if (W.off.has(n)) return;
+      W.draws++;
+      if (!W.timed || !W.ext) return o.apply(this, a);
+      const q = this.createQuery();
+      this.beginQuery(W.ext.TIME_ELAPSED_EXT, q);
+      const r = o.apply(this, a);
+      this.endQuery(W.ext.TIME_ELAPSED_EXT);
+      W.log.push([this, q, n, n === 'ink' ? this.getParameter(this.SCISSOR_BOX).slice(2).join('x') : '']);
+      return r;
+    });
+  }
+  W.finish = () => { for (const c of W.ctxs) c.finish(); };
+  // the page draws in its animation frame: time each frame's callbacks, then wait for the GPU
+  const raf = window.requestAnimationFrame.bind(window);
+  W.samples = []; W.onframe = null;
+  window.requestAnimationFrame = (cb) => raf((t) => {
+    const d0 = W.draws, t0 = performance.now();
+    cb(t);
+    const t1 = performance.now();
+    if (W.draws !== d0) { W.finish(); W.samples.push([t1 - t0, performance.now() - t0]); W.onframe?.(); }
+  });
+  W.sweep = async (n, timed) => {
+    const s = document.getElementById('sun-phase');
+    W.timed = timed; W.log = []; W.draws = 0; W.samples = [];
+    for (let i = 0; i < n; i++) {
+      const got = new Promise((r) => { W.onframe = r; setTimeout(r, 1000); });
+      s.value = String(i / n);
+      s.dispatchEvent(new Event('input'));
+      await got;
+    }
+    W.timed = false;
+    const by = {}; let bad = false;
+    const inks = {};
+    for (const [c, q, n2, box] of W.log) {
+      if (c.getParameter(W.ext.GPU_DISJOINT_EXT)) bad = true;
+      const ms = c.getQueryParameter(q, c.QUERY_RESULT) / 1e6;
+      by[n2] = (by[n2] ?? 0) + ms;
+      if (box) inks[box] = (inks[box] ?? 0) + ms;
+    }
+    const k = Math.max(1, W.samples.length);
+    for (const key in by) by[key] /= k;
+    const mean = (i) => W.samples.reduce((x, y) => x + y[i], 0) / k;
+    return { cpu: mean(0), wall: mean(1), by, inks: Object.fromEntries(Object.entries(inks).map(([a, b]) => [a, b / k])), drawsPerFrame: W.draws / k, frames: W.samples.length, bad };
+  };
+})();`;
+
+const types: Record<string, string> = {
+  html: 'text/html',
+  js: 'text/javascript',
+  json: 'application/json',
+  png: 'image/png',
+};
+const server = createServer((req, res) => {
+  const name =
+    decodeURIComponent((req.url ?? '/').split(/[?#]/)[0] ?? '')
+      .replace(/^\/+/, '')
+      .replace(/\.\.+/g, '') || 'index.html';
+  try {
+    res.writeHead(200, { 'content-type': types[name.split('.').pop() ?? ''] ?? 'application/octet-stream' });
+    res.end(readFileSync(join(DOCS, name)));
+  } catch {
+    res.writeHead(404).end();
+  }
+});
+await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+const served = (server.address() as { port: number }).port;
+const port = 9800 + Math.floor(Math.random() * 90);
+const dir = mkdtempSync(join(tmpdir(), 'cost-'));
+const chrome = spawn(
+  CHROME as string,
+  [
+    '--headless=new',
+    '--mute-audio',
+    '--hide-scrollbars',
+    '--ignore-gpu-blocklist',
+    `--remote-debugging-port=${port}`,
+    `--user-data-dir=${join(dir, 'profile')}`,
+    'about:blank',
+  ],
+  { stdio: 'ignore' },
+);
+const done = (code: number): never => {
+  chrome.kill('SIGKILL');
+  server.close();
+  process.exit(code);
+};
+setTimeout(() => {
+  process.stderr.write(`cost: timed out after ${timeout} ms\n`);
+  done(1);
+}, timeout).unref();
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+type R = {
+  inks: Record<string, number>;
+  cpu: number;
+  wall: number;
+  by: Record<string, number>;
+  drawsPerFrame: number;
+  bad: boolean;
+};
+try {
+  let url = '';
+  for (let i = 0; i < 200 && !url; i++) {
+    try {
+      const tabs = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()) as {
+        type: string;
+        webSocketDebuggerUrl: string;
+      }[];
+      url = tabs.find((t) => t.type === 'page')?.webSocketDebuggerUrl ?? '';
+    } catch {}
+    if (!url) await sleep(100);
+  }
+  const ws = new WebSocket(url);
+  await new Promise((r) => ws.addEventListener('open', r));
+  let id = 0;
+  const pend = new Map<
+    number,
+    (v: { result?: { result?: { value?: unknown }; exceptionDetails?: unknown } }) => void
+  >();
+  ws.addEventListener('message', (m) => {
+    const d = JSON.parse(String(m.data));
+    if (d.id) pend.get(d.id)?.(d);
+    if (d.method === 'Runtime.exceptionThrown')
+      process.stderr.write(
+        `page error: ${JSON.stringify(d.params.exceptionDetails?.exception?.description).slice(0, 600)}\n`,
+      );
+  });
+  const send = (method: string, params = {}) =>
+    new Promise<{ result?: { result?: { value?: unknown }; exceptionDetails?: unknown } }>((r) => {
+      const i = ++id;
+      pend.set(i, r);
+      ws.send(JSON.stringify({ id: i, method, params }));
+    });
+  const ev = async (expr: string): Promise<unknown> => {
+    const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
+    if (r.result?.exceptionDetails) fail(`page: ${JSON.stringify(r.result.exceptionDetails).slice(0, 400)}`);
+    return r.result?.result?.value;
+  };
+  await send('Page.enable');
+  await send('Runtime.enable');
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: INJECT });
+
+  const sizes: [string, number, number, number][] = [
+    ['desktop 1280x720 dpr1', 1280, 720, 1],
+    ['phone 390x844 dpr3', 390, 844, 3],
+  ];
+  const out: string[] = [];
+  let gpu = '';
+  for (const [label, w, h, dpr] of sizes) {
+    await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: dpr, mobile: dpr > 1 });
+    await send('Page.navigate', { url: 'about:blank' });
+    await sleep(200);
+    await send('Page.navigate', { url: `http://127.0.0.1:${served}/${page}` });
+    let ready = false;
+    for (let i = 0; i < 200 && !ready; i++) {
+      await sleep(100);
+      ready = (await ev('!!(window.__cost && window.__cost.first && document.getElementById("sun-phase"))')) === true;
+    }
+    if (!ready) fail(`${label}: no frame drawn`);
+    const first = Math.round(Number(await ev('window.__cost.first')));
+    await sleep(1500);
+    gpu = String(await ev('window.__cost.renderer'));
+    const hasTimer = (await ev('!!window.__cost.ext')) === true;
+    const run = async (n = steps, withQueries = false): Promise<R> =>
+      (await ev(`window.__cost.sweep(${n}, ${withQueries}).then(JSON.stringify)`).then((s) =>
+        JSON.parse(String(s)),
+      )) as R;
+    await run(8);
+    const base = await run();
+    const set = async (off: string[], edits: [string, string][] = []) => {
+      await ev(
+        `(()=>{const W=window.__cost;W.off=new Set(${JSON.stringify(off)});W.edits=${JSON.stringify(edits)};})()`,
+      );
+    };
+    out.push(`\n== ${label}: load to first draw ${first} ms; GPU timer query ${hasTimer ? 'yes' : 'no'}`);
+    out.push(
+      `CPU per frame (dispatch of the sun slider) ${base.cpu.toFixed(2)} ms; frame to gl.finish ${base.wall.toFixed(2)} ms; draw calls per frame ${base.drawsPerFrame.toFixed(1)}`,
+    );
+    if (!hasTimer) fail('no EXT_disjoint_timer_query_webgl2 here');
+    const gpuOf = (t: R) => Object.values(t.by).reduce((x, y) => x + y, 0);
+    const timed = async (): Promise<R> => {
+      await run(4);
+      return run(steps, true);
+    };
+    await set([]);
+    const base0 = await timed();
+    const total = gpuOf(base0);
+    const rows: [number, string][] = Object.entries(base0.by).map(([k, v]) => [v, `${k} pass(es) (GPU, timer query)`]);
+    out.push(
+      `GPU total ${total.toFixed(2)} ms per frame${base0.bad ? ' (disjoint, unreliable)' : ''}; ink draws (scissor box: ms per frame): ${Object.entries(
+        base0.inks,
+      )
+        .map(([k, v]) => `${k}: ${v.toFixed(2)}`)
+        .join(', ')}`,
+    );
+    await set(['air']);
+    rows.push([total - gpuOf(await timed()), 'of which air march in the ink pass (uAP.w = 0, GPU total difference)']);
+    // shader edits apply when a program is made: a second injected script sets them, and the page is loaded again
+    for (const [name, edits] of [
+      ['ridges air-shadow (ridgeVis, 12 taps per air step)', [['ridgeVis(vec3(0.,EYEH,0.)+w*tm, sun)', '1.0']]],
+      ["moon's second march (airAll)", [['if(wm>0.){', 'if(false){']]],
+    ] as [string, [string, string][]][]) {
+      const sid = (await send('Page.addScriptToEvaluateOnNewDocument', {
+        source: `window.__cost.edits=${JSON.stringify(edits)};`,
+      })) as { result?: { identifier?: string } };
+      await send('Page.navigate', { url: 'about:blank' });
+      await sleep(200);
+      await send('Page.navigate', { url: `http://127.0.0.1:${served}/${page}` });
+      for (
+        let i = 0;
+        i < 200 &&
+        (await ev('!!(window.__cost && window.__cost.first && document.getElementById("sun-phase"))')) !== true;
+        i++
+      )
+        await sleep(100);
+      await sleep(1500);
+      rows.push([total - gpuOf(await timed()), `of which ${name} (GPU total difference)`]);
+      await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: sid.result?.identifier });
+    }
+    out.push('GPU ms per frame by part, mean over a full sun sweep, biggest first:');
+    for (const [v, n] of rows.sort((a, b) => b[0] - a[0])) out.push(`  ${v.toFixed(2).padStart(7)}  ${n}`);
+  }
+  process.stdout.write(`GPU: ${gpu}\n${out.join('\n')}\n`);
+  done(0);
+} catch (e) {
+  fail(String(e));
+}

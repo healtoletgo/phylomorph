@@ -1114,6 +1114,23 @@ export function renderer(cv: HTMLCanvasElement, onBack: () => void): Renderer {
   };
 }
 
+/** every shader's source, for scripts/shaders.ts (the quick check compiles them all) */
+export const SHADERS = {
+  VS_FIELD,
+  FS_FIELD,
+  VS_PIECE,
+  FS_PIECE,
+  VS_MESH,
+  FS_MESH,
+  VS_FULL,
+  FS_CONTOUR,
+  FS_SURFACE,
+  FS_INK,
+  FS_SKY,
+  FS_TONE,
+  FS_LIGHT,
+};
+
 function setUp(gl: WebGL2RenderingContext): Gl {
   // extensions go with a lost context: ask again on every set-up, or the float ink buffer cannot be drawn into
   gl.getExtension('EXT_color_buffer_float');

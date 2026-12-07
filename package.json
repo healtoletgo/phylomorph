@@ -17,7 +17,9 @@
     "ink-light": "node scripts/ink-light.ts",
     "board-light": "node scripts/board-light.ts",
     "shot": "node scripts/shot.ts",
-    "quick": "npm run typecheck && npm run lint",
+    "cost": "node scripts/frame-cost.ts",
+    "shaders": "node scripts/shaders.ts",
+    "quick": "npm run typecheck && npm run lint && npm run shaders",
     "check": "npm run typecheck && npm run lint && npm run build && npm test && npm run ink-light && npm run board-light"
   },
   "devDependencies": {
