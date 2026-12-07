@@ -22,6 +22,9 @@ const el = (id: string): HTMLInputElement => document.getElementById(id) as HTML
 const TAU = Math.PI * 2;
 const ELEVATION = (35 * Math.PI) / 180;
 const BREATH_MS = 10000;
+/** the breath in steps of a cycle: the scene draws when something changes, so the sway is a change 15 times a second */
+const BREATH_STEPS = 150;
+let breathStep = 0;
 const state: { turn: number; phase: number; squeeze: number } = {
   turn: (20 * Math.PI) / 180,
   phase: 0.38,
@@ -71,6 +74,13 @@ function setPan(x: number, z: number): void {
 const turnAt = (_f: { t: number }): number => state.turn;
 
 const t0 = performance.now();
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+  setInterval(() => {
+    const k = Math.floor(((performance.now() - t0) / BREATH_MS) * BREATH_STEPS) % BREATH_STEPS;
+    if (k === breathStep) return;
+    breathStep = k;
+    for (const sc of scenes) sc.draw();
+  }, 33);
 let ground = makeGround();
 const grown = (): number => radiusAt(state.squeeze) / COMPRESSION_RADIUS;
 /** the sun and moon circle a little beyond the disk's rim, at every compression */
@@ -175,7 +185,7 @@ function viewer(id: string, fromEye: boolean): void {
     }
   };
 
-  const made = demo(id, build, { night: false, clock: () => performance.now() - t0 });
+  const made = demo(id, build, { night: false, live: false, clock: () => performance.now() - t0 });
   scenes.push(made);
   made.canvas.style.background = '#000';
   steer(made.canvas, fromEye);
@@ -217,8 +227,8 @@ function viewer(id: string, fromEye: boolean): void {
     });
     // the tree: every point at its real place, through the compression; the page's breath sways it, more toward the top
     const base = heightAt(Math.hypot(...TREE_AT), Math.atan2(TREE_AT[1], TREE_AT[0]));
-    const swayed = (f: Frame) => {
-      const w = Math.sin((TAU * f.t) / BREATH_MS);
+    const swayed = (_f: Frame) => {
+      const w = Math.sin((TAU * breathStep) / BREATH_STEPS);
       return (p: V): V => {
         const k = (p[1] / 5.5) ** 2 * 0.18 * w;
         return compress(
@@ -230,20 +240,33 @@ function viewer(id: string, fromEye: boolean): void {
         );
       };
     };
+    /** a tree layer laid out again only when the breath step, the compression or the eye's place changes (not for the sun, turn or size) */
+    const kept = <T>(make: (f: Frame) => T): ((f: Frame) => T) => {
+      let key = '';
+      let out: T;
+      return (f) => {
+        const k = `${breathStep}|${state.squeeze}|${camera(f).at.join(',')}`;
+        if (k !== key || out === undefined) {
+          key = k;
+          out = make(f);
+        }
+        return out;
+      };
+    };
     s.add({
       depth: 0.5,
       material: { colour: WOOD },
-      drops: (f) => {
+      drops: kept((f) => {
         const at = swayed(f);
         return tree.axes.flatMap((ax: { pts: V[]; w0: number }) =>
           stroke(ax.pts.map(at), (u) => ax.w0 * (1 - 0.8 * u) + 0.012),
         );
-      },
+      }),
     });
     s.add({
       depth: 0.5,
       material: { colour: LEAF, opacity: 0.9, translucency: 0.5 },
-      drops: (f) => {
+      drops: kept((f) => {
         const at = swayed(f);
         const eye = camera(f).at;
         return tree.leaves.flatMap((lf: { at: V; dir: V; n: V; len: number }) => {
@@ -262,7 +285,7 @@ function viewer(id: string, fromEye: boolean): void {
             orientation: () => turn,
           });
         });
-      },
+      }),
     });
     if (!fromEye) {
       s.add({ depth: 0, material: { colour: hex('#2a2520') }, mesh: () => ({ ...ground.rim }) });
