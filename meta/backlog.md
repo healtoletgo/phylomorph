@@ -34,7 +34,8 @@ Look, most visible first:
 
 Perf (budget: realtime zoom, pan, animate; last measured sun ~32-35, turn ~25-34, zoom ~25, overview zoom ~30 ms GPU,
 machine busy):
-- [ ] Glow mipmaps every frame; the overview's glow fields ~5.5 ms on first frames.
+- [x] Glow mipmaps: measured not a share (COST_OFF=mip, ozoom field pass 14.6 off vs 11.4-16.6 on; noise ±2 ms). The
+  cost is the fixed per-field passes, below.
 - [ ] The overview's small field and ink pairs: a fixed ~3.5 ms each.
 - [ ] Field texels capped at half a CSS px: why finer ones drop the mesh ground is unknown; thin strokes lost on phones.
 
