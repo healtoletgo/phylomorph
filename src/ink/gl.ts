@@ -913,7 +913,7 @@ const MOON_DISC = MOON_SHARE * SUN_RADIANCE * 0.12;
 /** the brightest the moon's lit face is drawn, on the screen (before the tone pass), so its surface and phase stay readable at night */
 const MOON_SCREEN = 0.9;
 /** the brightest the sun's disc is drawn, on the screen: it keeps its hue and sits here once over (the same rule as the moon), so the tone pass never bleaches it; the glow and sky round it carry the brightness */
-const SUN_SCREEN = 0.97;
+const SUN_SCREEN = 3;
 const MOON_GLSL = `
 uniform vec3 uMoonD, uRing; uniform sampler2D uMoonMap;
 const float MDISC=${(DRAW_K * MOON_RADIUS).toFixed(5)}; // the moon's drawn radius: its true radius magnified by the one DRAW_K
@@ -968,7 +968,6 @@ void main(){ vec2 p=vec2(vUv.x, 1.-vUv.y)*uRes; vec3 w=airRay(viewRay(p)); vec3 
     vec3 Hx=(1.-G)*T*${SUN_RADIANCE}.*vec3(1.,.8,.5)*(.00005*exp(-ds/.04)+.000004*exp(-ds/.2))*(1.-mn.a)*smoothstep(-.02,.06,uSun.y); float Hm=max(Hx.r,max(Hx.g,Hx.b))*uRad.y; vec3 Dd=Dx; Dx+=Hx*(Hm>1e-6 ? .8*(1.-exp(-Hm/.8))/Hm : 1.); // the glow is the sun disc scattered: none while the sun is below the horizon (the exposure at night would lift it to white)
     float dm=dk*(1.-mn.a)*(1.-G); vec3 X=S*(1.-dm)+Dx+G*vec3(.04,.055,.07)*uE/PI*T+(1.-G)*T*(${SKY_GLOW.toExponential(1)}*(1.+5.*pow(1.-max(w.y,0.),4.))*vec3(.5,.7,1.)
       +min(${MOON_DISC.toExponential(1)}, ${MOON_SCREEN.toFixed(2)}/max(uRad.y,1e-6))*mn.rgb*mn.a); // the moon is drawn at its own level: the eye adapted to the dark would burn it flat white, so its lit face never passes MOON_SCREEN
-    vec3 Oc=X-Dd; float Om=max(Oc.r,max(Oc.g,Oc.b))*uRad.y, Ol=${SUN_SCREEN.toFixed(2)}*.85; Oc*=Om>Ol ? mix(1., Ol/Om, 1.-smoothstep(.1,.6,ds)) : 1.; X=Oc+Dd; // the sky and glow round the sun never pass the disc, so it stays the brightest point (not a hole)
     X=cloudsOver(w,X);
     o=vec4(min(finite(X)*uRad.y,vec3(2e4)),1.); return; }
   airSky(roundAbout(w,uSun,p),S,T,Ts,G); vec3 X=S+G*vec3(.04,.055,.07)*${SURF_LIGHT.toFixed(1)}*T*Ts;
@@ -1005,7 +1004,7 @@ void main(){ vec4 t=texture(uT,vUv);
   float Yt=Y<${KNEE.toFixed(2)} ? Y : ${KNEE.toFixed(2)}+${(1 - KNEE).toFixed(2)}*(1.-exp(-(Y-${KNEE.toFixed(2)})/${(1 - KNEE).toFixed(2)}));
   c*=Yt/max(Y,1e-6);
   float mx=max(c.r,max(c.g,c.b));
-  if(mx>1.){ float k=(1.-Yt)/max(mx-Yt,1e-6); c=vec3(Yt)+(c-vec3(Yt))*clamp(k,0.,1.); }
+  if(mx>1.){ float k=(1.-Yt)/max(mx-Yt,1e-6); vec3 w=vec3(Yt)+(c-vec3(Yt))*clamp(k,0.,1.); c=mix(c/mx, w, smoothstep(1.,2.4,mx)); } // over 1 the colour is scaled to fit (hue kept), and whitens only far over
   c=pow(clamp(c,0.,1.),vec3(1./2.2));
   o=vec4(c*a,a); }`;
 const FS_LIGHT = `#version 300 es
