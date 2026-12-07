@@ -7,8 +7,8 @@ zoom, pan and animation. No gates.
 ## Open (groomed 2026-12-07 night at d85724e; the critique history is in git)
 Look, most visible first:
 - [x] The range's comb fans: foot vertices read gentle and went meadow green; now the steepest slope nearby (ba49920).
-- [ ] A vertical seam in the sky at sun 0.5 (r50.png): fixed to a world direction; suspect the ridge's air shadow by
-  azimuth bin (builder on it).
+- [x] The vertical seam in the sunset sky: the planet-shadow test switched on at cz<0, a great circle 90 degrees from a
+  level sun; now one continuous formula, the sun above the point's own horizon (fb9c49b). It predated today (bisect).
 - [x] Recheck (rc/, at d85724e): ridge stair steps GONE, blotches on tufts GONE. Unsure, not seen in frame: the sun's
   edge cut by hills, beach edges, leaf halos, sand under a cloud shadow.
 - [x] Ghost leaves: the tree's leaves had opacity .94, and with sheen that sent them down the glass path (415dffc).
