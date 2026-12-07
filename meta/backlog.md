@@ -187,7 +187,8 @@ Improved since round 3: blotches gone, the cone and pools gone, sunset clouds co
 
 ## Sun and tone (440dbe8, af9c9fc, 2f530c7)
 - [x] The disc at its own level; the region cap (it drew an arc) removed; a hue-keeping Reinhard shoulder on the max channel from 0.7.
-- [ ] Low-sun cloud tops are flat peach: the sunlit side has no form (it was flat before the tone change too). The cloud model's lit side needs self-shadowing or a density gradient, not more tone work.
+- [x] Low-sun cloud bodies shade grey: a fourth light-path tap at 3 km, Beer 1.6 (d738f98).
+- [ ] Low-sun cloud lit faces: still flat peach inside, with a hard line to the grey; the line wants a soft falloff with optical depth.
 - [ ] The disc is near white again at 0.46 (SUN_SCREEN 8, whitening from 1.2 to 16). Try whitening starting further over, then stop: Shawn judges it.
 - [ ] Dotted cloud edges near the sun (not from the cap).
 
