@@ -2487,13 +2487,13 @@ void main(){
     if(s.y<0.) continue; // a light only adds light: a shade light has nothing to add
     vec3 Lv=normalize(d);
     lit+=${FACING.toFixed(2)}*a*(1.-into)*max(0.,(dot(n,Lv)+.5*dr.y)/(1.+.5*dr.y)); // wrap diffuse: translucent matter takes light past its terminator
-    if(uMat.x>0.) spec+=a*pow(max(dot(n,normalize(Lv-viewRay(p))),0.), mix(8.,90.,uMat.x));
+    spec+=a*pow(max(dot(n,normalize(Lv-viewRay(p))),0.), mix(8.,90.,uMat.x));
     reflT+=a*max(dot(n,Lv),0.); glossT+=a*pow(max(dot(n,normalize(Lv-viewRay(p))),0.),${GLOSS.toFixed(0)}.);
     if(amount>0.){ vec3 th=a*(1.+${SSS_GAIN.toFixed(2)}*(1.-max(Lv.z,0.)))*fwd(Lv,vec3(0.,0.,-1.))*through(sig,pathIn(uv,vec3(Lv.x,-Lv.y,Lv.z),H0,jit,size)); scat+=th; scatBack+=th*clamp(-${SSS_BACK.toFixed(2)}*Lv.z,0.,1.); } // light that enters where it falls and travels through
   }
   float rch=(aoOn && g3.w>0.) ? 1.-aoW*clamp(sAl,0.,1.) : 1.; // a mesh's own enclosure, worked out from its shape
   // ONE FILL (meshes and drops alike, by the thing's own normal; ao scales it below): a thing lit in the sky's world (land) is filled by the sky alone: the table's dome (the sun's and the moon's light in it, the cloud deck as the sky under cloud), as radiance, by how open the thing is to the sky; no flat ambient
-  bool sky=uRad.x>.5 && uAP.w>.5 && (uMat.x<=0. || mvis<0.); // glossy meshes (water) keep a flat dome for now; a glossy drop (leaf, blade) is lit by the sky like the ground beside it
+  bool sky=uRad.x>.5 && uAP.w>.5; // every thing in the sky's world is lit by the sky: water, drops and ground alike
   vec3 amb=ambient(mix(vec3(n.x,-n.y,n.z),Nm,meshed), sky); float ambS=max(amb.r,max(amb.g,amb.b)); vec3 ambV=ambS>1e-6 ? amb/ambS : vec3(1.);
   keep=ambS*rch*(aoOn ? (1.-.5*ao)*(1.-aoW*.14*(1.-clamp(n.z,0.,1.))) : 1.)+lit; // the thing's look: its colour x (ambient + the light that reaches it)
   keep=mix(1.,keep,dr.w); // a contrast colour (uncoloured ink) is never lit: one tone
@@ -2505,20 +2505,15 @@ void main(){
     lam=(lam+.5*dr.y)/(1.+.5*dr.y);
     if(amount>0.){ float kz=uKey.z/max(length(uKey.xyz),1e-3); vec3 th=key*mix(1.-uAmb,${SSS_BEHIND.toFixed(2)},clamp(-kz,0.,1.))*vis(1.,.6*clamp(.42*ksh+.12*sh,0.,.8),1.)*(1.+${SSS_GAIN.toFixed(2)}*(1.-max(kz,0.)))*fwd(uKey.xyz/max(length(uKey.xyz),1e-3),viewRay(p))*through(sig,pathIn(uv,vec3(uKey.x,uKey.y,uKey.z)/max(length(uKey.xyz),1e-3),H0,jit,size)); scat+=th; scatBack+=th*clamp(-${SSS_BACK.toFixed(2)}*kz,0.,1.); }
     // the key adds its light on what faces it; what it cannot reach keeps the ambient; shadows are light that does not arrive
-    float lamS=mix(smoothstep(-.1,.9,.5*lam+.5),smoothstep(-.05,.55,lam),meshed); // a meshed surface (the ground) turns from the key sharply: a slope facing away is in shadow, the sky fills it
     float cmE=(ambS*rch+(1.-uAmb)*(1.-into)*smoothstep(-.1,.9,(.5*lam+.5))*vis(1.,clamp(.42*ksh+.12*sh,0.,.8),1.))*(1.-.3*ao);
     wk=1.-clamp(ambS*rch*(1.-.3*ao)/max(cmE,1e-3),0.,1.);
     vec3 cm=col*${EXPOSURE.toFixed(2)}*cmE;
     if(uLine.y<.5) cm=mix(cm, uHorizon, .25);
     c=mix(c, cm*mix(1.,keep/max(ambS,.05),.35), key);
     // sheen: the light's mirror image, where the normal halves the way to the light and the viewer; the light's own colour
-    { vec3 nk=vec3(n.x,-n.y,n.z), hk=normalize(normalize(uKey.xyz)-viewRay(p)); float lk=key*vis(1.,clamp(.5*ksh,0.,1.),1.);
-      reflT+=lk*max(dot(nk,uKey.xyz),0.); glossT+=lk*pow(max(dot(nk,hk),0.),${GLOSS.toFixed(0)}.); }
-    if(uMat.x>0.){
-      vec3 hv=normalize(normalize(uKey.xyz)-viewRay(p));
-      float sp=pow(max(dot(vec3(n.x,-n.y,n.z),hv),0.), mix(8.,90.,uMat.x));
-      c+=uLight*sp*uMat.x*key*vis(1.,clamp(.5*ksh,0.,1.),1.);
-    }
+    vec3 nk=vec3(n.x,-n.y,n.z), hk=normalize(normalize(uKey.xyz)-viewRay(p)); float lk=key*vis(1.,clamp(.5*ksh,0.,1.),1.);
+    reflT+=lk*max(dot(nk,uKey.xyz),0.); glossT+=lk*pow(max(dot(nk,hk),0.),${GLOSS.toFixed(0)}.);
+    c+=uLight*uMat.x*lk*pow(max(dot(nk,hk),0.),mix(8.,90.,uMat.x)); // gloss: by sheen, on every thing
   }
   // the dome's colour and the key's: the key tints only its own share of the light, shadow keeps the dome's (applied once)
   c*=mix(ambV,vec3(1.),wk*key)*mix(vec3(1.), uKeyC/max(max(uKeyC.r,max(uKeyC.g,uKeyC.b)),1e-3), wk*key);
