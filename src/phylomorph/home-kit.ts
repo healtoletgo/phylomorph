@@ -193,16 +193,35 @@ export const stage: {
 const LIVE = ['g-live', 'l-live', 'h-live'];
 const fixed = (s: Scene) =>
   LIVE.includes(s.canvas.id) && stage.ground !== 'Land' ? directionOf(stage.light) : undefined;
-/** how high the sun is over a background's horizon (0 on it, 1 at the top of its arc; below 0 set), from where its direction
- * falls in the view */
-const heightOver = (dir: [number, number, number], horizon: number): number => (horizon - discY(dir)) / 0.45;
-const discY = (dir: [number, number, number]): number => 0.5 - 0.5 * dir[1] * 1.6;
-/** The sun's direction toward it, turning at constant speed once in two breaths: from behind the camera (z toward the viewer), out
- * past the upper right, behind the thing, back past the lower left. A distant light: one direction across the whole thing. */
+/** how high the sun is on Land (0 on the horizon, 1 near the top of its arc; below 0 set): its elevation, scaled so the arc's noon is 1 */
+const heightOver = (dir: [number, number, number]): number => dir[1] / NOON_UP;
+/** the sun's noon elevation on Land: high, not overhead, so the light still models the thing */
+const NOON_UP = Math.sin((70 * Math.PI) / 180);
+const NOON_TILT = Math.cos((70 * Math.PI) / 180);
+/** The sun's direction toward it (z toward the viewer). On Land a great circle, constant speed, once in two breaths: it rises on
+ * the horizon behind the camera and a little right, climbs to near overhead at a quarter, and sets on the horizon in front and to
+ * the left, then is below the ground. On Space and Studio the sun keeps its older circling around the thing. */
 export const sunWay = (phase: number): [number, number, number] => {
   const a = TAU * phase;
-  return [0.9 * Math.sin(a), 0.55 * Math.sin(a), Math.cos(a)];
+  if (stage.ground !== 'Land') return [0.9 * Math.sin(a), 0.55 * Math.sin(a), Math.cos(a)];
+  const [c, n] = [Math.cos(a), Math.sin(a)];
+  // from sunrise S = (0.6, 0, 0.8) toward the noon vector, tilted up to 70 degrees
+  return [0.6 * c + 0.8 * NOON_TILT * n, NOON_UP * n, 0.8 * c - 0.6 * NOON_TILT * n];
 };
+const FOV_TAN = Math.tan((30 * Math.PI) / 180);
+const PITCH = Math.atan((2 * HORIZON_AT - 1) * FOV_TAN);
+/** where a direction appears through the Land camera (vertical field of view 60 degrees, pitched so elevation 0 falls on the
+ * hills' horizon line): a place in the frame, or nothing when it is behind the camera or well out of frame */
+const seen = (dir: [number, number, number], f: Frame): [number, number] | undefined => {
+  const depth = dir[1] * Math.sin(PITCH) - dir[2] * Math.cos(PITCH);
+  if (depth < 0.05) return undefined;
+  const x = dir[0] / (depth * FOV_TAN * (f.w / f.h));
+  const y = (dir[1] * Math.cos(PITCH) + dir[2] * Math.sin(PITCH)) / (depth * FOV_TAN);
+  return Math.abs(x) > 1.15 || Math.abs(y) > 1.15 ? undefined : [0.5 + 0.5 * x, 0.5 - 0.5 * y];
+};
+/** where a sun or moon direction's disc sits in the frame, if it shows */
+const discAt = (dir: [number, number, number], f: Frame): [number, number] | undefined =>
+  stage.ground === 'Land' ? seen(dir, f) : dir[2] >= 0 ? undefined : [0.5 + 0.5 * dir[0], 0.5 - 0.5 * dir[1] * 1.6];
 /** the moon's direction: opposite the sun's on its arc */
 const moonWay = (way: [number, number, number]): [number, number, number] => [-way[0], -way[1], -way[2]];
 /** a live scene's background goes on its frame, so the sun's disc (its own canvas, between) can sit behind the hills */
@@ -225,7 +244,7 @@ export function sun(s: Scene): void {
     if (stage.ground === 'Land') {
       // Moving is the sun's one arc over a breath; Day, Dusk and Night hold it at a place in that arc
       const dir = sunWay(heldAt(stage.light) ?? phase);
-      const h = heightOver(dir, HORIZON_AT);
+      const h = heightOver(dir);
       const d = lightAt(h);
       // once the sun is down the moon, opposite it on the same arc, is the key light
       const m = moonAt(h);
@@ -268,30 +287,26 @@ const heightNight = (h: number): boolean => h < NIGHT_BELOW * 0.5;
 export function sunDisc(s: Scene, radius = 0.07, owner: Scene = s): void {
   s.add({
     at: (f) => {
-      const [x, y] = sunWay(heldNow(f));
-      return { box: [0.5 + 0.5 * x, 0.5 - 0.5 * y * 1.6] };
+      return { box: discAt(sunWay(heldNow(f)), f) ?? [0.5, 0.5] };
     },
     depth: -3,
     material: { glow: 1, colour: hex('#fff3c8') },
     drops: (f) => {
       if (fixed(owner)) return [];
-      const dir = sunWay(heldNow(f));
-      if (dir[2] >= 0) return [];
+      if (!discAt(sunWay(heldNow(f)), f)) return [];
       return [drop(0, 0, (size(f) * radius * 0.45) ** 2, {})];
     },
   });
   // the moon, a pale disc opposite the sun, on Land only; the hills hide it as they hide the sun
   s.add({
     at: (f) => {
-      const [x, y] = moonWay(sunWay(heldNow(f)));
-      return { box: [0.5 + 0.5 * x, 0.5 - 0.5 * y * 1.6] };
+      return { box: discAt(moonWay(sunWay(heldNow(f))), f) ?? [0.5, 0.5] };
     },
     depth: -3,
     material: { glow: 1, colour: hex(MOON_DISC) },
     drops: (f) => {
       if (stage.ground !== 'Land') return [];
-      const dir = moonWay(sunWay(heldNow(f)));
-      if (dir[2] >= 0) return [];
+      if (!discAt(moonWay(sunWay(heldNow(f))), f)) return [];
       return [drop(0, 0, (size(f) * radius * 0.4) ** 2, {})];
     },
   });
