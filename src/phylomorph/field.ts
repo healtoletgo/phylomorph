@@ -61,7 +61,19 @@ const step = (a: number, b: number, v: number): number => {
 /** matter shares (snow, rock) from height and slope: the shader's matterAt, on the CPU */
 export function matter(R: number, a: number): { snow: number; rock: number } {
   const h = readHeight(R, a);
-  const deg = slopeDeg(R, a);
+  // the slope is the face's, not one column's: averaged over a few columns and rings so gullies don't streak the rock
+  const da = ((Math.PI * 2) / AROUND) * 2;
+  let deg = 0;
+  for (const [fa, fr] of [
+    [0, 1],
+    [-1, 1],
+    [1, 1],
+    [0, 0.9],
+    [0, 1.1],
+    [-2, 1],
+    [2, 1],
+  ] as const)
+    deg += slopeDeg(R * fr, a + fa * da) / 7;
   const high = step(MATTER.snowLine - 120, MATTER.snowLine + 320, h);
   const snow = high * (1 - step(MATTER.snowSlope[0], MATTER.snowSlope[1], deg));
   const rock =

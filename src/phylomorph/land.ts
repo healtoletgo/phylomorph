@@ -12,7 +12,7 @@ import {
   radiusAt,
 } from '../ink/index.ts';
 import { worldNumber } from '../ink/number.ts';
-import { buildField, matter, readHeight } from './field.ts';
+import { buildField, matter, readHeight, slopeDeg } from './field.ts';
 
 export { readHeight };
 
@@ -164,7 +164,8 @@ export function colourAt(R: number, a = 0): Rgb {
   const share = smooth(20, 140, R) * (1 - smooth(2500, 7000, R)) * 0.75;
   const high = readHeight(R, a);
   const m = matter(R, a);
-  const range = smooth(150, 600, high);
+  // steep ground is the mountain's whatever its height, so a cliff's foot is not meadow-green smeared up between vertices
+  const range = Math.max(smooth(150, 600, high), smooth(14, 30, slopeDeg(R, a)));
   // the mountains' own colour: dark forest on the lower slopes, grey-brown rock above; the air makes them blue with distance
   const slope = mix(mix(FOREST, ROCK, Math.max(m.rock, smooth(900, 1900, high))), SNOW, m.snow);
   const far = mix(mix(plain, meadow, share), slope, range);
