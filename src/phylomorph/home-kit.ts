@@ -15,19 +15,15 @@ import {
   TAU,
 } from '../ink/index.ts';
 import {
-  ambientOf,
   type BackgroundChoice,
-  colourOf,
   directionOf,
   groundOf,
+  HORIZON_AT,
+  heldAt,
   hillsAt,
-  horizonOf,
-  isNight,
   type LightChoice,
   lightAt,
-  setFixed,
-  skyAt,
-  type TimeChoice,
+  referenceOf,
 } from './lighting.ts';
 import { NIGHT_BELOW } from './sky.ts';
 import { demo as plain, point, reduced, size } from './studies/study.ts';
@@ -71,7 +67,11 @@ export function circling(s: Scene): void {
   const aim = (t: number) => {
     const a = TAU * page.phase(t);
     s.set({
-      key: { direction: [Math.cos(a) * 0.9, Math.sin(a) * 0.9, 0.2], strength: 1, colour: colourOf(stage.time) },
+      key: {
+        direction: [Math.cos(a) * 0.9, Math.sin(a) * 0.9, 0.2],
+        strength: 1,
+        colour: referenceOf('Studio').colour,
+      },
     });
   };
   aim(0);
@@ -176,19 +176,18 @@ export function parting(f: Frame, ink = (size(f) * 0.2) ** 2): { drops: Drop[]; 
  * horizon (Hills) the sun is a day and the hills hide it. `aims` re-aim every scene's light now. */
 export const stage: {
   light: LightChoice;
-  time: TimeChoice;
   ground: BackgroundChoice;
   scenes: Scene[];
   aims: (() => void)[];
 } = {
   light: 'Moving',
-  time: 'Day',
-  ground: 'Sky',
+  ground: 'Land',
   scenes: [],
   aims: [],
 };
 const LIVE = ['g-live', 'l-live', 'h-live'];
-const fixed = (s: Scene) => (LIVE.includes(s.canvas.id) ? directionOf(stage.light) : undefined);
+const fixed = (s: Scene) =>
+  LIVE.includes(s.canvas.id) && stage.ground !== 'Land' ? directionOf(stage.light) : undefined;
 /** how high the sun is over a background's horizon (0 on it, 1 at the top of its arc; below 0 set), from where its direction
  * falls in the view */
 const heightOver = (dir: [number, number, number], horizon: number): number => (horizon - discY(dir)) / 0.45;
@@ -205,7 +204,7 @@ const paint = (s: Scene, css: string): void => {
   (live && s.canvas.parentElement ? s.canvas.parentElement : s.canvas).style.background = css;
   const back = document.getElementById(`${s.canvas.id}-sun`);
   if (back) {
-    const h = horizonOf(stage.ground);
+    const h = stage.ground === 'Land' ? HORIZON_AT : undefined;
     back.style.maskImage =
       h === undefined ? 'none' : `linear-gradient(180deg, #000 ${h * 100}%, transparent ${h * 100}%)`;
   }
@@ -216,30 +215,25 @@ export function sun(s: Scene): void {
   const aim = (phase: number) => {
     last = phase;
     const f = fixed(s);
-    if (f) {
-      s.set({
-        key: { direction: f, strength: setFixed(f, stage.ground) ? 0 : 1, colour: colourOf(stage.time) },
-        night: isNight(stage.time),
-        ambient: ambientOf(stage.time),
-      });
-      paint(s, groundOf(stage.ground, stage.time));
-    } else if (stage.ground === 'Sky' || stage.ground === 'Hills') {
-      const dir = sunWay(phase);
-      const h = heightOver(dir, horizonOf('Hills') ?? 0.5);
+    if (stage.ground === 'Land') {
+      // Moving is the sun's one arc over a breath; Day, Dusk and Night hold it at a place in that arc
+      const dir = sunWay(heldAt(stage.light) ?? phase);
+      const h = heightOver(dir, HORIZON_AT);
       const d = lightAt(h);
       s.set({
         key: { direction: dir, strength: d.direct, colour: d.colour },
         night: heightNight(h),
         ambient: d.ambient,
       });
-      paint(s, stage.ground === 'Hills' ? hillsAt(h) : skyAt(h));
+      paint(s, hillsAt(h));
     } else {
+      const r = referenceOf(stage.ground);
       s.set({
-        key: { direction: sunWay(phase), strength: 1, colour: colourOf(stage.time) },
-        night: isNight(stage.time),
-        ambient: ambientOf(stage.time),
+        key: { direction: f ?? sunWay(phase), strength: 1, colour: r.colour },
+        night: r.night,
+        ambient: r.ambient,
       });
-      paint(s, groundOf(stage.ground, stage.time));
+      paint(s, groundOf(stage.ground));
     }
   };
   aim(0.25);
@@ -251,6 +245,8 @@ export function sun(s: Scene): void {
   };
   requestAnimationFrame(tick);
 }
+/** the phase of the sun's way a frame shows: held on Land at Day, Dusk or Night, else the moving sun's */
+const heldNow = (f: Frame): number => (stage.ground === 'Land' ? heldAt(stage.light) : undefined) ?? cycle(f);
 const heightNight = (h: number): boolean => h < NIGHT_BELOW * 0.5;
 /** The sun's disc: a glowing orb of constant size (it is far away) where the direction falls in the view, far behind the
  * thing so the thing hides it, and not drawn while the direction points from behind the camera. With a horizon the hills hide
@@ -258,14 +254,14 @@ const heightNight = (h: number): boolean => h < NIGHT_BELOW * 0.5;
 export function sunDisc(s: Scene, radius = 0.07, owner: Scene = s): void {
   s.add({
     at: (f) => {
-      const [x, y] = sunWay(cycle(f));
+      const [x, y] = sunWay(heldNow(f));
       return { box: [0.5 + 0.5 * x, 0.5 - 0.5 * y * 1.6] };
     },
     depth: -3,
     material: { glow: 1, colour: hex('#fff3c8') },
     drops: (f) => {
       if (fixed(owner)) return [];
-      const dir = sunWay(cycle(f));
+      const dir = sunWay(heldNow(f));
       if (dir[2] >= 0) return [];
       return [drop(0, 0, (size(f) * radius * 0.45) ** 2, {})];
     },

@@ -3,21 +3,10 @@ import { drop, type Scene } from '../../ink/index.ts';
 import { branchThing } from '../home-branch.ts';
 import { make } from '../home-hand.ts';
 import { colouring, demo, looks, matterOf } from '../home-kit.ts';
-import {
-  ambientOf,
-  type BackgroundChoice,
-  colourOf,
-  directionOf,
-  groundOf,
-  isNight,
-  LIGHTS,
-  type LightChoice,
-  setFixed,
-  type TimeChoice,
-} from '../lighting.ts';
+import { DIRECTIONS, directionOf, groundOf, referenceOf } from '../lighting.ts';
 import { choice, size } from './study.ts';
 
-const COLUMNS = LIGHTS.filter((l) => l !== 'Moving');
+const COLUMNS = DIRECTIONS;
 const ROWS = ['Sphere', 'Hand', 'Leaf'] as const;
 
 const board = document.getElementById('board') as HTMLElement;
@@ -59,9 +48,9 @@ ROWS.forEach((row, r) => {
     if (!s) return;
     s.set({
       still: true,
-      key: { direction: directionOf(light) ?? [0, 0, 1], strength: 1, colour: colourOf('Day') },
+      key: { direction: directionOf(light) ?? [0, 0, 1], strength: 1, colour: referenceOf('Studio').colour },
       night: false,
-      ambient: ambientOf('Day'),
+      ambient: referenceOf('Studio').ambient,
     });
     scenes.push(s);
   });
@@ -69,24 +58,19 @@ ROWS.forEach((row, r) => {
 
 function show(): void {
   const matter = (document.getElementById('matter') as HTMLSelectElement).value;
-  const time = (document.getElementById('time') as HTMLSelectElement).value as TimeChoice;
-  const background = (document.getElementById('background') as HTMLSelectElement).value as BackgroundChoice;
+  const background = (document.getElementById('background') as HTMLSelectElement).value as 'Space' | 'Studio';
   colouring.mode = 'White';
   looks.translucent = matter === 'translucent' || matter === 'thickness';
   looks.transparent = matter === 'transparent';
   for (const s of scenes) {
-    const direction = directionOf(COLUMNS[scenes.indexOf(s) % COLUMNS.length] as LightChoice) ?? [0, 0, 1];
-    const key = {
-      direction,
-      strength: setFixed(direction, background) ? 0 : 1,
-      colour: colourOf(time),
-    };
-    s.set({ night: isNight(time), ambient: ambientOf(time), key, view: matter === 'thickness' ? 'thickness' : null });
-    s.canvas.style.background = groundOf(background, time);
+    const direction = directionOf(COLUMNS[scenes.indexOf(s) % COLUMNS.length] ?? 'Behind') ?? [0, 0, 1];
+    const r = referenceOf(background);
+    const key = { direction, strength: 1, colour: r.colour };
+    s.set({ night: r.night, ambient: r.ambient, key, view: matter === 'thickness' ? 'thickness' : null });
+    s.canvas.style.background = groundOf(background);
     s.draw();
   }
 }
 choice('matter', show);
-choice('time', show);
 choice('background', show);
 show();

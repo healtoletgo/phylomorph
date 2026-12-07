@@ -30,7 +30,7 @@ import {
   rainbow,
   stage,
 } from './home-kit.ts';
-import { BACKGROUNDS, type BackgroundChoice, LIGHTS, type LightChoice, TIMES, type TimeChoice } from './lighting.ts';
+import { BACKGROUNDS, type BackgroundChoice, LIGHTS, type LightChoice } from './lighting.ts';
 import './home-hand.ts';
 import { point, size } from './studies/study.ts';
 
@@ -55,7 +55,7 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('#every [data-look]
   });
 }
 
-// Matter and Form open small panels; Light, Time and Background are menus. All apply to the three scenes at once.
+// Matter and Form open small panels; Background and Light are menus. All apply to the three scenes at once.
 const PANELS = [
   { btn: 'matter-btn', panel: 'matter-panel', name: 'Matter' },
   { btn: 'form-btn', panel: 'form-panel', name: 'Form' },
@@ -117,19 +117,27 @@ const colourChanged = (): void => {
 };
 for (const e of [colourPick, colourWell]) e.addEventListener('input', colourChanged);
 colourChanged();
-const lightPick = fill('light-pick', LIGHTS);
-const timePick = fill('time-pick', TIMES);
 const groundPick = fill('ground-pick', BACKGROUNDS);
-groundPick.value = 'Sky';
+const lightPick = fill('light-pick', []);
+// Light's choices depend on the background; switching keeps Moving if it was chosen, else resets to the background's first
+const listLights = (): void => {
+  const was = lightPick.value;
+  const list = LIGHTS[groundPick.value as BackgroundChoice];
+  lightPick.replaceChildren(...list.map((v) => new Option(v, v)));
+  lightPick.value = was === 'Moving' ? was : (list[0] ?? 'Moving');
+};
 const apply = (): void => {
-  const time = timePick.value as TimeChoice;
   stage.light = lightPick.value as LightChoice;
-  stage.time = time;
   stage.ground = groundPick.value as BackgroundChoice;
   for (const aim of stage.aims) aim();
   for (const s of stage.scenes) s.draw();
 };
-for (const sel of [lightPick, timePick, groundPick]) sel.addEventListener('change', apply);
+listLights();
+groundPick.addEventListener('change', () => {
+  listLights();
+  apply();
+});
+lightPick.addEventListener('change', apply);
 
 // Every thing is matter: the same drop, one property breathing between none and full
 const swatch = (

@@ -21,9 +21,9 @@ const DOCS = new URL('../docs/phylomorph/', import.meta.url).pathname;
 const TYPES: Record<string, string> = { html: 'text/html', bin: 'application/octet-stream', ico: 'image/x-icon' };
 
 /** run in the page: set the board's choosers, wait, and return each cell's luma (rows 0 sphere, 1 hand, 2 leaf; columns 0 behind, 1 in front) */
-const READ = `(async (matter, time) => {
+const READ = `(async (matter, background) => {
   const set = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('change')); };
-  set('matter', matter); set('time', time);
+  set('matter', matter); set('background', background);
   await new Promise((r) => setTimeout(r, 3000));
   const out = {};
   for (const r of [1, 2]) for (const c of [0, 1]) {
@@ -173,16 +173,16 @@ async function main(): Promise<number> {
     await send('Emulation.setDeviceMetricsOverride', { width: 1500, height: 900, deviceScaleFactor: 1, mobile: false });
     await send('Page.navigate', { url: `http://127.0.0.1:${served}/board.html` });
     await sleep(1500);
-    const read = async (matter: string, time: string): Promise<Cells | undefined> =>
+    const read = async (matter: string, background: string): Promise<Cells | undefined> =>
       (
         await send('Runtime.evaluate', {
-          expression: `${READ}(${JSON.stringify(matter)}, ${JSON.stringify(time)})`,
+          expression: `${READ}(${JSON.stringify(matter)}, ${JSON.stringify(background)})`,
           awaitPromise: true,
           returnByValue: true,
         })
       ).result?.result?.value as Cells | undefined;
-    const thick = await read('thickness', 'Day');
-    const lit = await read('translucent', 'Day');
+    const thick = await read('thickness', 'Studio');
+    const lit = await read('translucent', 'Studio');
     ws.close();
     if (!thick || !lit) {
       process.stdout.write('FAIL board light: no pixels\n');
