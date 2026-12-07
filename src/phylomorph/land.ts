@@ -79,31 +79,26 @@ function seenNoise(x: number, z: number, part: number, wave: number, R: number, 
   return sum / norm;
 }
 
-/** The land's real height (metres above where the person stands) at real position (R, a), computed from the Cartesian point so
- * features are round swells in any direction: a meadow with a few metres of undulation; rolling hills 15 to 60 m high from
- * about 100 m to 3 km; broader hills 100 to 300 m from 3 to 8 km; a few soft ranges and lone rounded peaks, 300 to 1200 m, on
- * about half the rim from 8 to 20 km, with low hills between. Finer octaves vanish with distance: the far land is smooth. */
+/** The land's real height (metres above where the person stands) at real position (R, a), made in real metres from the
+ * Cartesian point (x east, z north): the sea to the north past a shore a few hundred metres off, with a bay and headlands; a
+ * meadow with a few metres of undulation underfoot; rolling hills of 100 to 400 m across, metres to tens of metres high; and
+ * to the south one real range of two ridges, 8 to 15 km off, running across the line of sight. Finer octaves vanish with
+ * distance: the far land is smooth. Nothing here depends on the compression: it only maps this land. */
 export function heightAt(R: number, a: number): number {
   const x = R * Math.cos(a);
   const z = R * Math.sin(a);
-  // the hills are laid out in the warped distance, so that the compression's squeeze of the radius does not draw them as rings
-  const rho = warped(R);
-  const wx = rho * Math.cos(a);
-  const wz = rho * Math.sin(a);
+  const d = offshore(x, z);
+  const inland = smooth(0, 1500, -d);
   const meadow =
     // near the person: swells and hollows of 0.1 to 0.5 m over 2 to 6 m, with an open flat patch about 2 m across underfoot
     (seenNoise(x, z, 12, 5, R, 2) - 0.5) * 0.9 * smooth(1, 2.2, R) +
     (seenNoise(x, z, 10, 40, R, 3) - 0.5) * 4 * smooth(1, 10, R) +
     (seenNoise(x, z, 11, 150, R, 2) - 0.5) * 16 * smooth(15, 100, R);
-  const w = sectors(a);
-  const hills = 1 - 0.8 * w.mountain;
-  const rolling =
-    (seenNoise(wx, wz, 30, 150, rho, 3) - 0.3) * 200 * smooth(60, 600, R) * (1 - smooth(1500, 6000, R)) * hills;
-  const broad =
-    (seenNoise(wx, wz, 31, 400, rho, 3) - 0.25) * 400 * smooth(1000, 4000, R) * (1 - smooth(6000, 20000, R)) * hills;
-  const land = meadow + rolling + broad + mountains(x, z, R) * w.mountain;
+  // the hills: round swells of about 250 m (tens of metres high) and of about 1.2 km (up to ~100 m, foothills toward the range)
+  const rolling = (seenNoise(x, z, 30, 250, R, 3) - 0.4) * 60 * smooth(60, 400, R) * (0.3 + 0.7 * inland);
+  const broad = (seenNoise(x, z, 31, 1200, R, 3) - 0.3) * 160 * smooth(800, 3000, R) * inland;
+  const land = meadow + rolling + broad + mountains(x, z, R);
   // the land comes down gently to the beach over the last few hundred metres and goes on below the water as a seabed
-  const d = offshore(x, z);
   const shore = smooth(-260, -8, d);
   const bed = SEA + 0.8 - 60 * (1 - Math.exp(-d / 2000));
   const rocks = smooth(-25, -8, d) * (1 - smooth(8, 30, d)) * smooth(0.68, 0.8, noise(x / 9, z / 9, 90)) * 1.2;
@@ -112,36 +107,41 @@ export function heightAt(R: number, a: number): number {
 
 /** the sea's level, metres below where the person stands, on a low bluff so the sea is a real band below the horizon */
 const SEA = -14;
-/** where the mountains and the sea lie, as bearings from the person, and how far each sector reaches either side */
-const MOUNTAIN_AT = 1.0;
-const SEA_AT = MOUNTAIN_AT + 2.45;
-const turned = (a: number, to: number): number => Math.abs(Math.atan2(Math.sin(a - to), Math.cos(a - to)));
-/** how much of the direction a belongs to the mountains: whole near the middle, fading to none, so nothing has a seam */
-function sectors(a: number): { mountain: number } {
-  return {
-    mountain: 1 - smooth(0.87, 1.31, turned(a, MOUNTAIN_AT)),
-  };
+/** the sea lies to the north (-z, which the eye faces at turn 0), the range to the south */
+const SEA_AT = -Math.PI / 2;
+/** the range's own axes: s is the distance south of the person, t the distance along the range (east positive) */
+function rangeAxes(x: number, z: number): { s: number; t: number } {
+  return { s: -(x * Math.cos(SEA_AT) + z * Math.sin(SEA_AT)), t: -x * Math.sin(SEA_AT) + z * Math.cos(SEA_AT) };
 }
-/** two ranges, rounded, with saddles: a near one of about a kilometre, and a taller one behind it that rises above it from the
- * eye (a far range only where it clears the nearer one on its line of sight). Within the horizon's 20 km. */
+/** one range of two ridges across the line of sight, the near about 9.5 km off and 700 to 1100 m high, the far about 12.5 km and
+ * 1300 to 2200 m, each rounded, with saddles along its crest, and ending in foothills at about 14 km either side. The far ridge
+ * rises above the near one from the eye, so none is hidden. */
 function mountains(x: number, z: number, R: number): number {
-  const near = smooth(7000, 9500, R) * (1 - smooth(11500, 13500, R));
-  const far = smooth(13500, 15500, R) * (1 - smooth(18500, 19900, R));
-  const n1 = seenNoise(x, z, 53, 3200, R, 3);
-  const n2 = seenNoise(x, z, 54, 3800, R, 3);
-  return near * (700 + 900 * smooth(0.2, 0.8, n1)) + far * (1500 + 1500 * smooth(0.2, 0.8, n2));
+  const { s, t } = rangeAxes(x, z);
+  // the crest line wanders a little, so it is not a ruler
+  const wander = (noise(t / 2500 + 5, 0.5, 55) - 0.5) * 1800;
+  const along = 1 - smooth(10000, 15000, Math.abs(t));
+  const ridge = (at: number, half: number, low: number, high: number, part: number): number => {
+    const across = Math.exp(-(((s - at - wander) / half) ** 2));
+    const crest = low + (high - low) * smooth(0.2, 0.8, seenNoise(t, 0, part, 2600, R, 3));
+    return across * crest;
+  };
+  return along * (ridge(9500, 1500, 700, 1100, 53) + ridge(12500, 1900, 1300, 2200, 54)) * smooth(0, 4000, s);
 }
-/** how far past the waterline the point (x, z) lies, in metres along the way to the sea (negative on land): the coast is a bay,
- * its line a smooth function of the sideways position, near the person (about 150 m) in the middle and curving away to headlands
- * on both sides, wandering a little */
+/** how far past the waterline the point (x, z) lies, in metres along the way to the sea (negative on land): a shore running
+ * across the sea's direction a few hundred metres from the person, with a bay in front of them and headlands either side, its line
+ * wandering a little */
 function offshore(x: number, z: number): number {
   const u = x * Math.cos(SEA_AT) + z * Math.sin(SEA_AT);
   const v = -x * Math.sin(SEA_AT) + z * Math.cos(SEA_AT);
+  const bay = Math.exp(-((v / 700) ** 2));
+  const headlands = Math.exp(-(((Math.abs(v) - 1500) / 600) ** 2));
   const coast =
-    150 +
-    0.00025 * v * v +
-    (noise(v / 700 + 3, 0.5, 81) - 0.5) * (80 + 500 * smooth(0, 1800, Math.abs(v))) +
-    (noise(v / 150 + 9, 2.5, 82) - 0.5) * 40;
+    260 -
+    130 * bay +
+    380 * headlands +
+    (noise(v / 500 + 3, 0.5, 81) - 0.5) * 260 +
+    (noise(v / 120 + 9, 2.5, 82) - 0.5) * 40;
   return u - coast;
 }
 /** the water's surface: the sea's own thing, flat at sea level, through the same compression as the land */
@@ -157,12 +157,6 @@ function shoreAt(R: number, a: number): { beach: number; shallow: number; wet: n
   const d = offshore(R * Math.cos(a), R * Math.sin(a));
   const beach = smooth(-40, -10, d) * (1 - smooth(10, 40, d));
   return { beach, shallow: smooth(-10, 5, d) * (1 - smooth(60, 260, d)), wet: smooth(-5, 10, d) };
-}
-
-/** distance in the units the hills are laid out in: between the real distance and the drawn one, so a hill is as wide as it is long
- * in the outside view, and still a swell in the eye's */
-function warped(R: number): number {
-  return 100 * (Math.max(R, 1e-6) / 100) ** 0.45;
 }
 
 const STOPS: [number, Rgb][] = [
@@ -203,19 +197,18 @@ function ramp(R: number): Rgb {
 export function colourAt(R: number, a = 0): Rgb {
   const base = ramp(R);
   const plain = ramp(Math.min(R, 900)); // plains, meadows and coast keep their own colours to the rim; the blues are the mountains'
-  const rho = warped(R);
+  const x = R * Math.cos(a);
+  const z = R * Math.sin(a);
   const sea = shoreAt(R, a);
-  const f = fbm((rho * Math.cos(a)) / 130 + 11, (rho * Math.sin(a)) / 130 + 11, 60, 2);
+  const f = fbm(x / 130 + 11, z / 130 + 11, 60, 2);
   const meadow = mix(MEADOW, OCHRE, smooth(0.45, 0.66, f));
   const share = smooth(20, 140, R) * (1 - smooth(2500, 7000, R)) * 0.75;
-  const range = smooth(0.6, 1, sectors(a).mountain) * smooth(7000, 11000, R);
+  const range = smooth(150, 600, mountains(x, z, R));
   const far = mix(mix(plain, meadow, share), mix(base, BLUEGREY, 0.55), range * 0.8);
   // within about 20 m the ground is richer: patches of lush green, dry straw and clover, finer the nearer, and bare earth
   // in the open patch where the person stands
   const near = 1 - smooth(8, 22, R);
   if (near <= 0) return seaColour(far, sea);
-  const x = R * Math.cos(a);
-  const z = R * Math.sin(a);
   const patch = seenNoise(x + 40, z + 40, 70, 3, R, 3);
   const grain = seenNoise(x, z, 75, 0.7, R, 2);
   let c = mix(LUSH, STRAW, smooth(0.38, 0.62, patch));
