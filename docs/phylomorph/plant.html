@@ -691,7 +691,7 @@ vec3 cloudsOver(vec3 w, vec3 X){
     Tc=mix(1.,Tc,smoothstep(.01,.05,w.y)); if(Tc>.999) continue;
     float d1=cloudAt(q+sx*150.,i,mb), d2=cloudAt(q+sx*450.,i,mb);
     float d3=cloudAt(q+sx*1500.,i,mb), d4=cloudAt(q-sx*1200.+vec2(900.,0.),i,mb), cov=smoothstep(.15,1.,.5*(d3+d4+d)*min(L.w,1.)); // the deck: cloud far toward the sun and all around
-    float od=.3*d1+.35*d2+.2*d3; float s1=.04+.96*exp(-CLOUD_K*L.w*1.1*od)*(1.+.6*clamp(d-.5*(d1+d2),-.3,.3)*2.); // Beer on the sun's path (three taps toward it) and the thickness lost toward the sun: the sunward side is bright, the base and far side are in the body's shade
+    float d5=cloudAt(q+sx*3000.,i,mb); float od=.3*d1+.35*d2+.3*d3+.2*d5; float s1=.04+.96*exp(-CLOUD_K*L.w*1.6*od)*(1.+.6*clamp(d-.5*(d1+d2),-.3,.3)*2.); // Beer on the sun's path (three taps toward it) and the thickness lost toward the sun: the sunward side is bright, the base and far side are in the body's shade
     float hg=cloudHG(cs,.72);
     float mm=clamp(uMoon.y,-1.,1.); vec3 ma=texture(uCT,vec2((sign(mm)*sqrt(abs(mm))+1.)*.5,(float(i)+.5)/${MAX_LAYERS}.)).rgb; // the moon's light at this height, by its own height and phase (uMoon.w)
     float hh=(L.x-1.87)*(2.*RPL+L.x+1.87), rb=(RPL+1.87)*w.y, tc=hh/(rb+sqrt(rb*rb+hh)); // where the ray meets the curved layer: the sun's reach is read there, not on the flat sheet (which puts a far cloud hundreds of km too far toward the sun)
