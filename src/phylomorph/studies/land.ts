@@ -1,4 +1,5 @@
-import { lightFromAir, type SkyLight } from '../../ink/air.ts';
+import { exposureFromAir, lightFromAir, type SkyLight } from '../../ink/air.ts';
+import { diagnosticsButton } from '../../ink/diag.ts';
 import {
   type Camera,
   COMPRESSION_RADIUS,
@@ -41,9 +42,10 @@ const view: { fov: number; tilt: number; dist: number; pan: [number, number] } =
   pan: [0, 0],
 };
 const scenes: Scene[] = [];
-const redraw = (): void => {
+const drawAll = (): void => {
   for (const s of scenes) s.draw();
 };
+const redraw = drawAll;
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 /** one setter for each value, holding its limits; everything that moves the value calls it */
 function setTurn(deg: number): void {
@@ -79,7 +81,7 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
     const k = Math.floor(((performance.now() - t0) / BREATH_MS) * BREATH_STEPS) % BREATH_STEPS;
     if (k === breathStep) return;
     breathStep = k;
-    for (const sc of scenes) sc.draw();
+    drawAll();
   }, 33);
 let ground = makeGround();
 const grown = (): number => radiusAt(state.squeeze) / COMPRESSION_RADIUS;
@@ -505,7 +507,7 @@ const bind = (id: string, apply: (v: HTMLInputElement) => void): void => {
   const input = el(id);
   input.addEventListener('input', () => {
     apply(input);
-    for (const s of scenes) s.draw();
+    drawAll();
   });
   apply(input);
 };
@@ -550,3 +552,28 @@ if (location.hash.includes('shot')) {
   const c = document.getElementById('land-view') as HTMLCanvasElement;
   c.style.cssText += ';position:fixed;left:0;top:0;width:1280px;height:720px;z-index:9;border-radius:0';
 }
+
+const r3 = (v: readonly number[]): string => v.map((x) => Number(x.toPrecision(5))).join(' ');
+diagnosticsButton(() => {
+  const w = sunWay(state.phase);
+  const l = lightFromAir(w);
+  const e = exposureFromAir(w, l);
+  return [
+    ['sun phase', state.phase],
+    ['compression', state.squeeze],
+    ['turn (degrees, both views)', Number((state.turn / DEG).toFixed(2))],
+    ['eye tilt (degrees)', view.tilt],
+    ['eye zoom (lens degrees across)', view.fov],
+    ['overview zoom (distance multiple)', view.dist],
+    ['overview pan', r3(view.pan)],
+    ['key colour', r3(l.key.colour)],
+    ['key amount', Number(l.key.amount.toPrecision(5))],
+    ['key direction', r3(l.key.direction)],
+    ['ambient colour', r3(l.ambient.colour)],
+    ['ambient share', Number(l.ambient.share.toPrecision(5))],
+    ['ambient amount', Number(l.ambient.amount.toPrecision(5))],
+    ['exposure light', Number(e.light.toPrecision(5))],
+    ['exposure', Number(e.exposure.toPrecision(5))],
+    ['night', Number(e.night.toPrecision(5))],
+  ];
+});

@@ -1,4 +1,6 @@
 // Build the scene and its three studies as single-file HTML pages. The scene and Body load the adjacent baked body.
+
+import { execSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,6 +9,13 @@ import { build } from 'esbuild';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = join(ROOT, 'src/phylomorph');
 const DOCS = join(ROOT, 'docs/phylomorph');
+const COMMIT = (() => {
+  try {
+    return execSync('git rev-parse --short HEAD', { cwd: ROOT, encoding: 'utf8' }).trim();
+  } catch {
+    return 'unknown';
+  }
+})();
 const MARK = '<!-- SCENE SCRIPT -->';
 const STUDIES = [
   ['ink', 'Ink'],
@@ -66,6 +75,7 @@ export async function buildPhylomorph(): Promise<string[]> {
         legalComments: 'none',
         charset: 'utf8',
         minifyWhitespace: true,
+        define: { __COMMIT__: JSON.stringify(COMMIT) },
       });
       const js = result.outputFiles[0]?.text;
       if (!js || !html.includes(MARK)) throw new Error(`Missing script or script marker for ${key}`);

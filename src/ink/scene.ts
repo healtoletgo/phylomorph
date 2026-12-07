@@ -5,6 +5,7 @@
 
 import { exposureFromAir } from './air.ts';
 import { type CameraSpec, type Projection, projection, projectMesh, type Vec3 } from './camera.ts';
+import { frameTimed } from './diag.ts';
 import type { Drop } from './drops.ts';
 import type { Frame } from './frame.ts';
 import {
@@ -645,7 +646,9 @@ export function scene(
     step(dt: number): boolean {
       if (!(live || dirty)) return false;
       dirty = false;
+      const began = performance.now();
       if (render(clock(), dt)) dirty = true;
+      frameTimed(performance.now() - began, performance.now());
       return dirty || live;
     },
   };

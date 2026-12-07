@@ -13,6 +13,7 @@
 // path fills it with triangles (a close run of drops as its strip, field.ts), so light, edge, shadow and focus never
 // need to know which.
 import { AIR_GLSL, airTables, MS_H, MS_W, TR_H, TR_W } from './air.ts';
+import { formats, shaderLogs } from './diag.ts';
 import { halfWidthOf, STROKE_SPACING } from './drops.ts';
 import { CUT, coverage, HI, keptStrips, LO, PEAK, type Piece, pieceAt, SOFT2, shareAt, thickness } from './field.ts';
 import {
@@ -1205,6 +1206,8 @@ function setUp(gl: WebGL2RenderingContext): Gl {
     if (!s) throw new Error('no shader');
     gl.shaderSource(s, src);
     gl.compileShader(s);
+    const log = gl.getShaderInfoLog(s);
+    if (log) shaderLogs.push(`shader: ${log}`);
     if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost())
       throw new Error(`ink shader: ${gl.getShaderInfoLog(s) ?? ''}`);
     return s;
@@ -1219,6 +1222,8 @@ function setUp(gl: WebGL2RenderingContext): Gl {
     gl.linkProgram(p);
     gl.deleteShader(vertex);
     gl.deleteShader(fragment);
+    const log = gl.getProgramInfoLog(p);
+    if (log) shaderLogs.push(`program: ${log}`);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost())
       throw new Error(`ink program: ${gl.getProgramInfoLog(p) ?? ''}`);
     return p;
@@ -1924,6 +1929,7 @@ function radianceOf(G: Gl, W: number, H: number): NonNullable<Gl['rad']> {
   const fbo = gl.createFramebuffer();
   gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, W, H, 0, gl.RGBA, gl.HALF_FLOAT, null);
+  formats['radiance'] = 'RGBA16F / HALF_FLOAT, NEAREST, NEAREST';
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
   gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
@@ -1995,6 +2001,7 @@ function buildAir(G: Gl, a: AirView, rad: boolean): void {
     gl.bindTexture(target, t);
     if (target === gl.TEXTURE_3D) gl.texImage3D(target, 0, gl.RGBA32F, w, h, d, 0, gl.RGBA, gl.FLOAT, null);
     else gl.texImage2D(target, 0, gl.RGBA32F, w, h, 0, gl.RGBA, gl.FLOAT, null);
+    formats[target === gl.TEXTURE_3D ? 'air volume' : 'sky table'] = 'RGBA32F / FLOAT, NEAREST, NEAREST';
     gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     return t;
@@ -2064,6 +2071,8 @@ function airTextures(gl: WebGL2RenderingContext, land: LandHeights | undefined):
     const tx = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, tx);
     gl.texImage2D(gl.TEXTURE_2D, 0, internal, w, h, 0, format, gl.FLOAT, data);
+    formats[w === TR_W ? 'transmittance' : w === MS_W ? 'multiple scattering' : 'land heights (irradiance table)'] =
+      `${internal === gl.RGBA16F ? 'RGBA16F' : 'R16F'} / uploaded as FLOAT, LINEAR, LINEAR`;
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
