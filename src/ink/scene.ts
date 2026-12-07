@@ -132,6 +132,10 @@ export interface Scene {
   readonly canvas: HTMLCanvasElement;
 }
 
+/** While the view moves the scene draws at this fraction of its size per axis; it settles to full after this many ms still. */
+const MOVING_SCALE = 0.5;
+const SETTLE = 150;
+
 interface Live {
   spec: ThingSpec;
   handle: Thing;
@@ -699,12 +703,27 @@ export function scene(
     }
     return null;
   }
+  let lastDraw = -1e9;
+  let settle: ReturnType<typeof setTimeout> | undefined;
   function render(t: number, dt: number): boolean {
     const f = frameOf(t);
     if (!f.w || !f.h) return false;
     const busy = ease(dt);
     const items = layout(f);
-    const dpr = fixed?.dpr ?? pageDpr();
+    // frames close together mean the view is moving: draw at half size per axis and let the browser scale it up; once still
+    // for SETTLE ms, draw once at full size
+    const now = performance.now();
+    const moving = !fixed && now - lastDraw < SETTLE;
+    lastDraw = now;
+    if (moving) {
+      clearTimeout(settle);
+      settle = setTimeout(() => {
+        dirty = true;
+        wake();
+      }, SETTLE + 10);
+    }
+    const scale = (globalThis as { phyScale?: number }).phyScale ?? (moving ? MOVING_SCALE : 1);
+    const dpr = (fixed?.dpr ?? pageDpr()) * scale;
     R.draw(
       items,
       f.w,

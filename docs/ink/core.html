@@ -4997,6 +4997,8 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
 
   // src/ink/scene.ts
   var AIR_STRENGTH = 32;
+  var MOVING_SCALE = 0.5;
+  var SETTLE = 150;
   var all = /* @__PURE__ */ new Set();
   var raf = 0;
   var last = -1;
@@ -5432,12 +5434,25 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       }
       return null;
     }
+    let lastDraw = -1e9;
+    let settle2;
     function render(t, dt) {
       const f = frameOf(t);
       if (!f.w || !f.h) return false;
       const busy = ease2(dt);
       const items = layout(f);
-      const dpr = fixed?.dpr ?? pageDpr();
+      const now = performance.now();
+      const moving = !fixed && now - lastDraw < SETTLE;
+      lastDraw = now;
+      if (moving) {
+        clearTimeout(settle2);
+        settle2 = setTimeout(() => {
+          dirty = true;
+          wake();
+        }, SETTLE + 10);
+      }
+      const scale = globalThis.phyScale ?? (moving ? MOVING_SCALE : 1);
+      const dpr = (fixed?.dpr ?? pageDpr()) * scale;
       R.draw(
         items,
         f.w,

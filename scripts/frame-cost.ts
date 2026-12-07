@@ -35,7 +35,9 @@ if (!CHROME) fail('no Chrome (set CHROME to its path)');
 
 // runs in the page before anything else
 const EDIT = flag('edit', '').split('=>');
+const SCALE = flag('scale', '');
 const INJECT = `(() => {
+  ${SCALE ? `globalThis.phyScale = ${Number(SCALE)};` : ''}
   const P = WebGL2RenderingContext.prototype;
   const NAMES = ['field', 'piece', 'ink', 'mesh', 'contour', 'surface', 'light', 'sky', 'tone', 'air'];
   const W = (window.__cost = { turn: ${args.includes('--turn')}, off: new Set(), edits: ${JSON.stringify(EDIT.length === 2 ? [EDIT] : [])}, first: 0, ctxs: [], draws: 0, timed: false, log: [], ext: null, renderer: '' });
