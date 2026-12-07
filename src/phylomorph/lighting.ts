@@ -6,8 +6,8 @@ import { ambientAt, css, skyAtHeight } from './sky.ts';
  * the grey ground of the reference boards. */
 export const BACKGROUNDS = ['Land', 'Space', 'Studio'] as const;
 export type BackgroundChoice = (typeof BACKGROUNDS)[number];
-/** Where the sun is held on Land: a place in its one arc (a phase of `sunWay`), the same arc Moving travels */
-const LAND_AT = { Day: 0.2, Dusk: 0.49, Night: 0.6 } as const;
+/** Where the sun is held on Land: a place in its one arc (a phase of `sunWay`), the same arc Moving travels; at Night the sun is down and the moon, opposite it, is high */
+const LAND_AT = { Day: 0.2, Dusk: 0.49, Night: 0.8 } as const;
 /** The directions of a light on Space and Studio, toward it (z toward the viewer). The side lights sit slightly behind the thing
  * (z -0.2), as in the references, so each glows on its own side. */
 const FIXED = {
@@ -37,19 +37,25 @@ export const directionOf = (light: LightChoice): Direction | undefined =>
 export const heldAt = (light: LightChoice): number | undefined => LAND_AT[light as keyof typeof LAND_AT];
 
 type Time = keyof typeof LAND_AT;
-/** the key light's colour and the ambient for the two backgrounds without a sky: Studio as the day board, Space as the night board */
-const KEY_COLOUR: Record<Time, readonly [number, number, number]> = {
-  Day: [1, 0.97, 0.92],
-  Dusk: [1, 0.82, 0.66],
-  Night: [0.4, 0.5, 0.6],
-};
-const AMBIENT: Record<Time, number> = { Day: 0.55, Dusk: 0.45, Night: 0.34 };
-const REFERENCE: Record<'Space' | 'Studio', Time> = { Space: 'Night', Studio: 'Day' };
+/** The sun's light on a background without a sky: daylight, wherever it shines. Studio is lit as the day board (ambient 0.55);
+ * Space has no sky to scatter light, so almost none (0.08). */
+const SUNLIGHT: readonly [number, number, number] = [1, 0.97, 0.92];
+const REFERENCE = {
+  Space: { colour: SUNLIGHT, ambient: 0.08, night: false },
+  Studio: { colour: SUNLIGHT, ambient: 0.55, night: false },
+} as const;
 /** the fixed light of a background without a sky: its key colour, its ambient, and whether the ink is drawn for night */
-export const referenceOf = (background: 'Space' | 'Studio') => {
-  const t = REFERENCE[background];
-  return { colour: KEY_COLOUR[t], ambient: AMBIENT[t], night: t === 'Night' };
-};
+export const referenceOf = (background: 'Space' | 'Studio') => REFERENCE[background];
+/** The moon's light, on Land at night: the night references' cool, dim blue-white, with the night board's ambient. */
+export const moonlight = { colour: [0.4, 0.5, 0.6] as [number, number, number], ambient: 0.34, night: true };
+/** the moon's disc, pale */
+export const MOON_DISC = '#dfe8ff';
+/** The moon's light for a sun at a height: the moon is opposite the sun on its arc, so it is up when the sun is down. `direct`
+ * fades in over the same short twilight as the sun's fades out. */
+export function moonAt(sunHeight: number): { direct: number; colour: [number, number, number] } {
+  const t = Math.min(1, Math.max(0, (-sunHeight - 0.04) / 0.2));
+  return { direct: t * t * (3 - 2 * t), colour: moonlight.colour };
+}
 /** the fixed ground of a background without a sky */
 export const groundOf = (background: 'Space' | 'Studio'): string =>
   background === 'Space' ? 'rgb(11 16 28)' : 'rgb(128 128 128)';

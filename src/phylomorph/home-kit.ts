@@ -23,6 +23,8 @@ import {
   hillsAt,
   type LightChoice,
   lightAt,
+  MOON_DISC,
+  moonAt,
   referenceOf,
 } from './lighting.ts';
 import { NIGHT_BELOW } from './sky.ts';
@@ -35,6 +37,9 @@ const page = breather({ inMs: 3000, outMs: 3000 });
 /** how full the breath is, 0 to 1 */
 /** how far through one whole breath it is, 0 to 1 (the in-breath is the first half) */
 export const cycle = (f: Frame): number => (f.still ? 0.25 : page.phase(f.t));
+/** how far round its orbit the sun is: one circuit takes two breaths, at constant speed (the same two as Divided's: whole through
+ * the first, the day half, apart through the second, the night half) */
+const sunPhase = (t: number): number => ((page.count(t) % 2) + page.phase(t)) / 2;
 /** the breath's turns: whole breaths begun, and how far the out-breath has gone (an eased 0 to 1) */
 const outward = (f: Frame): number => (f.still ? 0 : page.count(f.t) + easeIO(page.exhale(f.t)));
 /** how far the ink is parted, over a cycle of two breaths: whole through the first, dividing in the last second of its
@@ -62,10 +67,10 @@ export function light(
   });
 }
 
-/** A key light going round once a breath, strong and low enough that a lit form shows light to dark. */
+/** A key light going round once in two breaths, strong and low enough that a lit form shows light to dark. */
 export function circling(s: Scene): void {
   const aim = (t: number) => {
-    const a = TAU * page.phase(t);
+    const a = TAU * sunPhase(t);
     s.set({
       key: {
         direction: [Math.cos(a) * 0.9, Math.sin(a) * 0.9, 0.2],
@@ -192,12 +197,14 @@ const fixed = (s: Scene) =>
  * falls in the view */
 const heightOver = (dir: [number, number, number], horizon: number): number => (horizon - discY(dir)) / 0.45;
 const discY = (dir: [number, number, number]): number => 0.5 - 0.5 * dir[1] * 1.6;
-/** The sun's direction toward it, turning at constant speed once a breath: from behind the camera (z toward the viewer), out
+/** The sun's direction toward it, turning at constant speed once in two breaths: from behind the camera (z toward the viewer), out
  * past the upper right, behind the thing, back past the lower left. A distant light: one direction across the whole thing. */
 export const sunWay = (phase: number): [number, number, number] => {
   const a = TAU * phase;
   return [0.9 * Math.sin(a), 0.55 * Math.sin(a), Math.cos(a)];
 };
+/** the moon's direction: opposite the sun's on its arc */
+const moonWay = (way: [number, number, number]): [number, number, number] => [-way[0], -way[1], -way[2]];
 /** a live scene's background goes on its frame, so the sun's disc (its own canvas, between) can sit behind the hills */
 const paint = (s: Scene, css: string): void => {
   const live = LIVE.includes(s.canvas.id);
@@ -220,8 +227,14 @@ export function sun(s: Scene): void {
       const dir = sunWay(heldAt(stage.light) ?? phase);
       const h = heightOver(dir, HORIZON_AT);
       const d = lightAt(h);
+      // once the sun is down the moon, opposite it on the same arc, is the key light
+      const m = moonAt(h);
+      const key =
+        d.direct > 0
+          ? { direction: dir, strength: d.direct, colour: d.colour }
+          : { direction: moonWay(dir), strength: m.direct, colour: m.colour };
       s.set({
-        key: { direction: dir, strength: d.direct, colour: d.colour },
+        key,
         night: heightNight(h),
         ambient: d.ambient,
       });
@@ -240,13 +253,14 @@ export function sun(s: Scene): void {
   if (LIVE.includes(s.canvas.id)) stage.aims.push(() => aim(last));
   if (reduced.matches) return;
   const tick = (t: number) => {
-    aim(page.phase(t));
+    aim(sunPhase(t));
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
 }
 /** the phase of the sun's way a frame shows: held on Land at Day, Dusk or Night, else the moving sun's */
-const heldNow = (f: Frame): number => (stage.ground === 'Land' ? heldAt(stage.light) : undefined) ?? cycle(f);
+const heldNow = (f: Frame): number =>
+  (stage.ground === 'Land' ? heldAt(stage.light) : undefined) ?? (f.still ? 0.25 : sunPhase(f.t));
 const heightNight = (h: number): boolean => h < NIGHT_BELOW * 0.5;
 /** The sun's disc: a glowing orb of constant size (it is far away) where the direction falls in the view, far behind the
  * thing so the thing hides it, and not drawn while the direction points from behind the camera. With a horizon the hills hide
@@ -264,6 +278,21 @@ export function sunDisc(s: Scene, radius = 0.07, owner: Scene = s): void {
       const dir = sunWay(heldNow(f));
       if (dir[2] >= 0) return [];
       return [drop(0, 0, (size(f) * radius * 0.45) ** 2, {})];
+    },
+  });
+  // the moon, a pale disc opposite the sun, on Land only; the hills hide it as they hide the sun
+  s.add({
+    at: (f) => {
+      const [x, y] = moonWay(sunWay(heldNow(f)));
+      return { box: [0.5 + 0.5 * x, 0.5 - 0.5 * y * 1.6] };
+    },
+    depth: -3,
+    material: { glow: 1, colour: hex(MOON_DISC) },
+    drops: (f) => {
+      if (stage.ground !== 'Land') return [];
+      const dir = moonWay(sunWay(heldNow(f)));
+      if (dir[2] >= 0) return [];
+      return [drop(0, 0, (size(f) * radius * 0.4) ** 2, {})];
     },
   });
 }

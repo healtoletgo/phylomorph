@@ -28,7 +28,7 @@ import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { directionOf, referenceOf } from '../src/phylomorph/lighting.ts';
+import { directionOf, moonlight, referenceOf } from '../src/phylomorph/lighting.ts';
 import { inkBundle } from './ink-pages.ts';
 
 const CHROME = [
@@ -574,7 +574,7 @@ async function main(): Promise<number> {
     // the light from below glows the sphere's bottom; Night is cool and dim, near the references' means
     {
       const args = (time: 'Day' | 'Night', light: 'Below' | 'In front' | 'Behind') => {
-        const r = referenceOf(time === 'Night' ? 'Space' : 'Studio');
+        const r = time === 'Night' ? moonlight : referenceOf('Studio');
         return JSON.stringify([r.night, directionOf(light), r.colour, r.ambient]);
       };
       const read = async (time: 'Day' | 'Night', light: 'Below' | 'In front' | 'Behind') =>
