@@ -149,8 +149,9 @@ float cloudT(vec3 w){
 // the share of the light from a body's direction l that reaches the real point p through the low layers (one tap each)
 float cloudShade(vec3 p, vec3 l){
   float T=1.; int n=int(uCS.x); if(l.y<.03) return 1.;
-  for(int i=0;i<${MAX_LAYERS};i++){ if(i>=n) break; vec4 L=uCL[i]; if(L.x>4000.||L.x<=p.y) continue; vec3 q=p+l*((L.x-p.y)/l.y);
-    T*=exp(-CLOUD_K*L.w*cloudAt(q.xz,i,2.)); }
+  for(int i=0;i<${MAX_LAYERS};i++){ if(i>=n) break; vec4 L=uCL[i]; if(L.x>4000.||L.x<=p.y) continue; float d=(L.x-p.y)/l.y; vec3 q=p+l*d; float r=.15*d; // the shadow's edge softens with the distance to the cloud (an extended light, a deep cloud): four taps about the point, a seventh of the way up
+    float cv=.25*(cloudAt(q.xz+vec2(r,0.),i,2.)+cloudAt(q.xz-vec2(r,0.),i,2.)+cloudAt(q.xz+vec2(0.,r),i,2.)+cloudAt(q.xz-vec2(0.,r),i,2.));
+    T*=exp(-CLOUD_K*L.w*cv); }
   return T; }
 // everything that hides the key from a point, multiplied: ridge (the share of the key the land's horizon lets through), ink (the share the ink's own shadow takes), deck (cloudShade)
 float vis(float ridge, float ink, float deck){ return ridge*(1.-ink)*deck; }

@@ -843,7 +843,7 @@ void main(){
         // WATER LOOK: a clear mesh with a sheen (the sea) mirrors the sky above it, Fresnel's share, and the sun's glitter where its facets turn the sun to the eye
         if(meshed>0. && uMat.x>0. && dr.x<1.){ vec3 wn=normalize(Nm.x*uCr+Nm.y*uCu+Nm.z*uCo); vec3 rf=reflect(w,wn); rf.y=max(rf.y,.004); rf=normalize(rf);
           vec3 Sr,Tr,Tsr; float Gr; airSky(rf,Sr,Tr,Tsr,Gr); float cz=clamp(dot(-w,wn),0.,1.), Fw=.02+.98*pow(1.-cz,5.);
-          float as=acos(clamp(dot(rf,uSun),-1.,1.)); vec3 gl=Tr*14700.*vec3(1.,.9,.7)*.08*exp(-as*as/.0016)*smoothstep(-.02,.06,uSun.y); float gm=max(gl.r,max(gl.g,gl.b))*uRad.y; gl*=gm>1e-6 ? 3.*(1.-exp(-gm/3.))/gm : 1.;
+          float as=acos(clamp(dot(rf,uSun),-1.,1.)); float kvis=g2v(uv); vec3 gl=(kvis>=0. ? kvis : 1.)*Tr*14700.*vec3(1.,.9,.7)*.08*exp(-as*as/.0016)*smoothstep(-.02,.06,uSun.y); float gm=max(gl.r,max(gl.g,gl.b))*uRad.y; gl*=gm>1e-6 ? 3.*(1.-exp(-gm/3.))/gm : 1.;
           rad=mix(rad, Sr+gl, Fw*(1.-dr.x)); }
         rad*=T; S=S0; }
       o.rgb=o.a*min((rad+S)*uRad.y, vec3(6e4)); } // the half-float buffer's own limit is 65504: past it a value is infinite, and the tone pass draws it white
