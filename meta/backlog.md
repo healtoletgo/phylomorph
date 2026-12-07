@@ -34,7 +34,10 @@ zoom, pan and animation. No gates.
 - [x] Sun step 153 -> 0.5 ms CPU, turn 0.3 ms (6c85af2): the night/day palette flip rebuilt ~360k PageDrops; each thing
   now keeps its last 4 colourings. A real drag across dusk hitches once.
 - [x] Quiet measurement (below).
-- [ ] Phone GPU 30 ms: cap the pixel ratio at 2; cheaper occlusion rays; moon march only when it shows.
+- [x] Pixel ratio capped at 2; the moon shares the sun's air march (8b3f02b).
+- [ ] Phone GPU ~24-29 ms: fewer occlusion taps next.
+- [ ] (builder running) The cost tool: +-6 ms run to run on a quiet machine, 2.5 min a run, negative part diffs. Median,
+  warm-up, interleaved diffs, under 40 s.
 - [ ] Was: nothing stands on the ground (grass tufts, stones, flowers by distance; port the originals' tufts
   from growth.ts, instanced). The near ground reads as a blurred photo.
 - [ ] The ground's shadow side: cool, sky-filled, not olive.
@@ -80,7 +83,9 @@ Improved since round 1: richer sunset sky, stars, layered haze on the range, the
 - [x] Sunset sheen takes the key's visibility (3be27c9): no pools or cone behind the range.
 - [x] Clouds have form; the default weather has a few cumulus (949f2fa): the low noise was tens of km across.
 - [x] Clouds lit through the body (3793063): bright tops, soft edges, gold lining toward the sun.
-- [ ] Clouds: bases not yet grey-blue; overcast reads too white.
+- [x] Overcast grey and dim (16717e6).
+- [x] Night clouds follow the moon's phase and height: near-black at new moon, dim grey under a bright one (92c0583).
+- [x] Fair cumulus tops white again (92c0583); bodies still light grey; thin edges still a little rimmed.
 - [ ] Overview: a disc on black, no sky or horizon; reads as a diagram.
 - [ ] Shore and beach edges still stair-stepped; a ruled edge under the beach band. Not the colour ramp (per-pixel sand
   colour changed nothing; attempt in scratchpad edges-attempt.patch): a geometry or depth edge, maybe a second surface.
