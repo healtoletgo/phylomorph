@@ -91,6 +91,8 @@ export function heightAt(R: number, a: number): number {
   const wx = rho * Math.cos(a);
   const wz = rho * Math.sin(a);
   const meadow =
+    // near the person: swells and hollows of 0.1 to 0.5 m over 2 to 6 m, with an open flat patch about 2 m across underfoot
+    (seenNoise(x, z, 12, 5, R, 2) - 0.5) * 0.9 * smooth(1, 2.2, R) +
     (seenNoise(x, z, 10, 40, R, 3) - 0.5) * 4 * smooth(1, 10, R) +
     (seenNoise(x, z, 11, 150, R, 2) - 0.5) * 16 * smooth(15, 100, R);
   const rolling = (seenNoise(wx, wz, 30, 150, rho, 3) - 0.3) * 200 * smooth(60, 600, R) * (1 - smooth(1500, 6000, R));
@@ -122,6 +124,10 @@ const STOPS: [number, Rgb][] = [
 ];
 const OCHRE = hex('#b6a052');
 const MEADOW = hex('#98a652');
+const LUSH = hex('#4f7a2a');
+const STRAW = hex('#a8a054');
+const CLOVER = hex('#6f9a3c');
+const EARTH = hex('#7b6643');
 const mix = (a: Rgb, b: Rgb, k: number): Rgb => a.map((v, i) => v + ((b[i] ?? v) - v) * k) as unknown as Rgb;
 /** the colour at real distance R and bearing a: deep olive near, sage, then a low-frequency field of muted yellow-green and
  * golden ochre meadows across the middle, then blue-green, blue-grey and lavender on the mountains, less saturated outward */
@@ -141,7 +147,20 @@ export function colourAt(R: number, a = 0): Rgb {
   const f = fbm((rho * Math.cos(a)) / 130 + 11, (rho * Math.sin(a)) / 130 + 11, 60, 2);
   const meadow = mix(MEADOW, OCHRE, smooth(0.45, 0.66, f));
   const share = smooth(20, 140, R) * (1 - smooth(2500, 7000, R)) * 0.75;
-  return mix(base, meadow, share);
+  const far = mix(base, meadow, share);
+  // within about 20 m the ground is richer: patches of lush green, dry straw and clover, finer the nearer, and bare earth
+  // in the open patch where the person stands
+  const near = 1 - smooth(8, 22, R);
+  if (near <= 0) return far;
+  const x = R * Math.cos(a);
+  const z = R * Math.sin(a);
+  const patch = seenNoise(x + 40, z + 40, 70, 3, R, 3);
+  const grain = seenNoise(x, z, 75, 0.7, R, 2);
+  let c = mix(LUSH, STRAW, smooth(0.38, 0.62, patch));
+  c = mix(c, CLOVER, smooth(0.62, 0.8, grain) * 0.6);
+  c = mix(c, mix(c, [0, 0, 0] as unknown as Rgb, 0.22), smooth(0.55, 0.3, grain) * 0.5);
+  c = mix(c, EARTH, 1 - smooth(0.7, 1.5, R + (grain - 0.5) * 0.8));
+  return mix(far, c, near);
 }
 
 /** a surface in world metres (x east, y up, z north), as a Mesh is but in the world's axes: one continuous ground */
@@ -164,8 +183,9 @@ const realOf = (r: number): number =>
 let valleyKept: Float32Array | undefined;
 /** the land with the fraction t of the compression applied (1 is the scene's disk, 0 the real land); the same mesh, re-mapped */
 export function ground(t = 1): Ground {
+  // finest at the centre (a few cm there), the spacing growing with the distance
   const radii = [0];
-  for (let R = 0.6; R < FAR; R *= GROWTH) radii.push(R);
+  for (let R = 0.06; R < FAR; R *= GROWTH) radii.push(R);
   radii.push(FAR);
   const rows = radii.length;
   const pos = new Float32Array(rows * AROUND * 3);
