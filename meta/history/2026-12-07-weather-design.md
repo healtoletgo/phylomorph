@@ -111,3 +111,31 @@ No volume march.
 - **The Clouds slider** replaces the day's coverage on every layer while it is moved off its "the day's" position.
 - **Wind** is a real velocity in metres per second. nature.ts has a `wind` that means a gust in px: that is a second
   meaning, logged to be unified (one wind, real, read by the stems too, as design 13 R6 intended), not left as it is.
+
+## Round 2 (Shawn, 2026-12-07): natural, not mechanical
+Shawn likes the clouds. Two layers moving independently is good, but:
+- they look regular and mechanical;
+- two similar layers moving in near-opposite directions right above each other doesn't read right.
+
+The layers must be clearly different, or there must be one.
+
+- **The weather number decides how many layers there are** (zero, one or two) and what each is like. Two layers come
+  only when they are clearly different in kind:
+  - low: big, fluffy, irregular cumulus, or flat stratocumulus;
+  - high: thin wispy cirrus streaks, or small fine mackerel cells, much fainter.
+- **Wind as in nature.** It is faster aloft: the high layer moves about 2–4× the low one. The high wind's direction
+  differs from the low one's by at most about 45°, never opposite. Drift is slow enough to read as weather, not as
+  scrolling.
+- **Not mechanical:**
+  - no visible repeat of the tile;
+  - a large-scale coverage that varies across the sky (clear patches and banks);
+  - cells that vary in size;
+  - domain warp so the edges billow and tear;
+  - per-octave drift that changes shape over time, without one rigid slide.
+- The other open items from round 1 are included:
+  - the clouds near the sun gold and orange;
+  - soft high cells, not hard flecks;
+  - the ambient from the sky at the cloud's height;
+  - weather numbers that give distinct skies;
+  - earthshine at a faint ashen level;
+  - the sky's cloud term at half resolution.

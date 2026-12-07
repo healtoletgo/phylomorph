@@ -133,3 +133,8 @@ background as the other icons, in the bottom bar's right end. Each one draws its
 - **Overview:** the compass only.
 
 This removes a kind (readout) and adds two view actions that sit beside Reset. "Readout" leaves the ledger.
+
+## Change (2026-12-07): the Eye's lens is set on the screen's longer side
+The Eye's lens angle (60°) applies to the screen's longer side. On a portrait phone it was set on the width, which made
+the view about 88° tall: a wide-angle stretch that bends clouds and the sun near the top and bottom as the view tilts.
+Now a portrait phone sees 60° top to bottom and about 37° across, and landscape is as before. Zoom still scales it.
