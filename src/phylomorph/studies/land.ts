@@ -1,4 +1,4 @@
-import { COMPRESSION_RADIUS, drop, EYE, type Frame, hex, type Mesh, type Scene } from '../../ink/index.ts';
+import { COMPRESSION_RADIUS, drop, EYE, type Frame, hex, type Mesh, radiusAt, type Scene } from '../../ink/index.ts';
 import { sunWay } from '../home-kit.ts';
 import { type Ground, ground as makeGround, person as makePerson } from '../land.ts';
 import { ambientAt, css, skyAtHeight } from '../sky.ts';
@@ -10,15 +10,17 @@ const ELEVATION = (35 * Math.PI) / 180;
 const SKY = 52;
 const BREATH_MS = 10000;
 const BREATHS = 14;
-const state: { turn: number; turning: boolean; phase: number; moves: boolean } = {
+const state: { turn: number; turning: boolean; phase: number; moves: boolean; squeeze: number } = {
   turn: (20 * Math.PI) / 180,
   turning: true,
   phase: 0.38,
   moves: false,
+  squeeze: 1,
 };
 
 const t0 = performance.now();
-const ground = makeGround();
+let ground = makeGround();
+const grown = (): number => radiusAt(state.squeeze) / COMPRESSION_RADIUS;
 const standing = makePerson();
 type V = [number, number, number];
 const dot = (a: V, b: V): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -47,10 +49,10 @@ function outside(turn: number, w: number, h: number): Camera {
   const out: V = [Math.sin(turn) * Math.cos(ELEVATION), Math.sin(ELEVATION), Math.cos(turn) * Math.cos(ELEVATION)];
   const b = basis(out);
   // the disk, 2A across, fills three quarters of the width
-  const k = Math.min((0.75 * w) / (2 * COMPRESSION_RADIUS), (0.8 * h) / 100);
+  const k = Math.min((0.75 * w) / (2 * radiusAt(state.squeeze)), (0.8 * h) / (100 * grown()));
   const cx = w / 2;
   const cy = h * 0.53;
-  const D = 2400;
+  const D = 2400 * grown();
   return {
     ...b,
     near: Number.NEGATIVE_INFINITY,
@@ -125,7 +127,7 @@ function viewer(id: string, fromEye: boolean): void {
   const turnAt = (f: Frame): number => (state.turning ? state.turn + (TAU * f.t) / (BREATHS * BREATH_MS) : state.turn);
   const view = (f: Frame, g: Ground): NonNullable<typeof kept> => {
     const turn = turnAt(f);
-    const key = `${f.w}x${f.h}@${turn.toFixed(4)}`;
+    const key = `${f.w}x${f.h}@${turn.toFixed(4)}:${state.squeeze}`;
     if (kept?.key === key) return kept;
     const c = fromEye ? atEye(-turn, f.w, f.h) : outside(turn, f.w, f.h);
     const whole = seen(c, g.pos, g.nrm, g.tri);
@@ -135,9 +137,16 @@ function viewer(id: string, fromEye: boolean): void {
     return kept;
   };
   const where = (c: Camera, w: V): [number, number] | undefined => {
-    if (!fromEye) return c.project([w[0] * SKY, w[1] * SKY, w[2] * SKY]).slice(0, 2) as [number, number];
+    if (!fromEye)
+      return c.project([w[0] * SKY * grown(), w[1] * SKY * grown(), w[2] * SKY * grown()]).slice(0, 2) as [
+        number,
+        number,
+      ];
     if (-dot(w, c.out) < 0.05) return undefined;
-    return c.project([w[0] * SKY, EYE + w[1] * SKY, w[2] * SKY]).slice(0, 2) as [number, number];
+    return c.project([w[0] * SKY * grown(), EYE + w[1] * SKY * grown(), w[2] * SKY * grown()]).slice(0, 2) as [
+      number,
+      number,
+    ];
   };
 
   /** the sky is the space around: its gradient by the sun's height (indigo above, peach by a low sun), and the light the sun and moon give */
@@ -176,32 +185,31 @@ function viewer(id: string, fromEye: boolean): void {
   scenes.push(made);
 
   function build(s: Scene): void {
-    const g = ground;
     s.add({
       depth: 0,
       material: { colour: hex('#8a9a63') },
       mesh: (f) => {
-        const v = view(f, g);
+        const v = view(f, ground);
         return {
           pos: v.whole.pos,
           nrm: v.whole.nrm,
-          tri: v.whole.tri ?? g.tri,
-          occlusion: g.occlusion,
-          colour: g.colour,
+          tri: v.whole.tri ?? ground.tri,
+          occlusion: ground.occlusion,
+          colour: ground.colour,
         };
       },
     });
     if (!fromEye) {
-      s.add({ depth: 0, material: { colour: hex('#2a2520') }, mesh: (f) => view(f, g).rim });
-      s.add({ depth: 0, material: { colour: hex('#e6dfcc') }, mesh: (f) => view(f, g).mark });
+      s.add({ depth: 0, material: { colour: hex('#2a2520') }, mesh: (f) => view(f, ground).rim });
+      s.add({ depth: 0, material: { colour: hex('#e6dfcc') }, mesh: (f) => view(f, ground).mark });
     }
     const disc = (colour: string, way: (f: Frame) => V, mass: number, first = false): void => {
       s.add({
         depth: -3,
         material: { glow: 1, colour: hex(colour) },
         drops: (f) => {
-          if (first) lit(s, f, g);
-          const v = view(f, g);
+          if (first) lit(s, f, ground);
+          const v = view(f, ground);
           const at = where(v.c, way(f));
           if (!at) return [];
           const m = size(f) * mass * 1.5;
@@ -229,6 +237,12 @@ const bind = (id: string, apply: (v: HTMLInputElement) => void): void => {
 bind('turn-land', (v) => {
   state.turn = (Number(v.value) * Math.PI) / 180;
 });
+bind('compression', (v) => {
+  state.squeeze = Number(v.value);
+  ground = makeGround(state.squeeze);
+  const words = state.squeeze <= 0 ? 'Real' : state.squeeze >= 1 ? 'Compressed' : `${Math.round(state.squeeze * 100)}%`;
+  el('compression-value').textContent = words;
+});
 bind('turning', (v) => {
   state.turning = v.checked;
 });
@@ -247,6 +261,10 @@ for (const part of location.hash.slice(1).split('&')) {
     state.turning = false;
     el('turn-land').value = String(value);
     el('turning').checked = false;
+  }
+  if (name === 'compression') {
+    el('compression').value = String(value);
+    el('compression').dispatchEvent(new Event('input'));
   }
   if (name === 'sun') {
     state.phase = Number(value);

@@ -57,6 +57,7 @@ export {
   EYE,
   HORIZON,
   project,
+  radiusAt,
   scaleAt,
 } from './space.ts';
 export { cosEase, ease, easeIO, mix, smooth, spring, TAU, wrap } from './time.ts';

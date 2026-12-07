@@ -64,8 +64,10 @@ export const compressionAt = (R: number, A = COMPRESSION_RADIUS): number => {
   const K = COMPRESSION_SCALE;
   return Math.min(A, K * Math.log1p(R / K)) / R;
 };
-/** A real point (x, z across the ground, y up from the centre) moved toward the eye by the compression: every form uses this one map. */
-export function compress(x: number, y: number, z: number, A = COMPRESSION_RADIUS): [number, number, number] {
-  const s = compressionAt(Math.hypot(x, z), A);
+/** The scene's radius when only the fraction t of the compression is applied: r_t = R^(1-t) A^t at the horizon R; the real land at 0, A at 1. */
+export const radiusAt = (t: number): number => HORIZON ** (1 - t) * COMPRESSION_RADIUS ** t;
+/** A real point (x, z across the ground, y up from the centre) moved toward the eye by the compression: every form uses this one map. With t, each drawn distance is the geometric blend r_t = R^(1-t) r^t, on the same line of sight to the eye (scale (r/R)^t). */
+export function compress(x: number, y: number, z: number, A = COMPRESSION_RADIUS, t = 1): [number, number, number] {
+  const s = compressionAt(Math.hypot(x, z), A) ** t;
   return [x * s, EYE + (y - EYE) * s, z * s];
 }

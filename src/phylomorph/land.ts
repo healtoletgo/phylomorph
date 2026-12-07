@@ -9,6 +9,7 @@ import {
   HORIZON,
   hex,
   type Rgb,
+  radiusAt,
 } from '../ink/index.ts';
 
 /** the land's one number: every part draws from a sub-stream of it */
@@ -160,7 +161,9 @@ export interface Ground {
 const realOf = (r: number): number =>
   r >= COMPRESSION_RADIUS ? FAR : Math.min(FAR, COMPRESSION_SCALE * (Math.exp(r / COMPRESSION_SCALE) - 1));
 
-export function ground(): Ground {
+let valleyKept: Float32Array | undefined;
+/** the land with the fraction t of the compression applied (1 is the scene's disk, 0 the real land); the same mesh, re-mapped */
+export function ground(t = 1): Ground {
   const radii = [0];
   for (let R = 0.6; R < FAR; R *= GROWTH) radii.push(R);
   radii.push(FAR);
@@ -170,7 +173,7 @@ export function ground(): Ground {
   radii.forEach((R, i) => {
     for (let j = 0; j < AROUND; j++) {
       const a = (j / AROUND) * Math.PI * 2;
-      const [x, y, z] = compress(R * Math.cos(a), heightAt(R, a), R * Math.sin(a));
+      const [x, y, z] = compress(R * Math.cos(a), heightAt(R, a), R * Math.sin(a), COMPRESSION_RADIUS, t);
       pos.set([x, y, z], (i * AROUND + j) * 3);
       const c = colourAt(R, a);
       colour.set([c[0] / 255, c[1] / 255, c[2] / 255], (i * AROUND + j) * 3);
@@ -189,7 +192,9 @@ export function ground(): Ground {
       n += 6;
     }
   const nrm = normals(pos, tri, AROUND);
-  const occlusion = valleys(pos);
+  // shading by the valleys is read once, on the compressed disk (its hollows are the same hollows at every t)
+  if (t === 1) valleyKept = valleys(pos);
+  const occlusion = valleyKept ?? ground(1).occlusion;
   // the rim: a thin wall straight down from the last ring
   const wall = new Float32Array(AROUND * 2 * 3);
   const wallN = new Float32Array(AROUND * 2 * 3);
@@ -200,7 +205,7 @@ export function ground(): Ground {
     const z = pos[(last + j) * 3 + 2] ?? 0;
     const l = Math.hypot(x, z) || 1;
     wall.set([x, y, z], j * 3);
-    wall.set([x, y - RIM, z], (AROUND + j) * 3);
+    wall.set([x, y - RIM * (radiusAt(t) / COMPRESSION_RADIUS), z], (AROUND + j) * 3);
     for (const k of [j, AROUND + j]) wallN.set([x / l, 0, z / l], k * 3);
   }
   const wallTri = new Uint32Array(AROUND * 6);

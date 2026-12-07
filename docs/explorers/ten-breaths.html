@@ -163,6 +163,7 @@ var Ink = (() => {
     pixels: () => pixels,
     pointAlong: () => pointAlong,
     project: () => project,
+    radiusAt: () => radiusAt,
     radiusOf: () => radiusOf,
     reliefTerm: () => reliefTerm,
     rng: () => rng,
@@ -2451,8 +2452,9 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     const K = COMPRESSION_SCALE;
     return Math.min(A, K * Math.log1p(R / K)) / R;
   };
-  function compress(x, y, z, A = COMPRESSION_RADIUS) {
-    const s = compressionAt(Math.hypot(x, z), A);
+  var radiusAt = (t) => HORIZON ** (1 - t) * COMPRESSION_RADIUS ** t;
+  function compress(x, y, z, A = COMPRESSION_RADIUS, t = 1) {
+    const s = compressionAt(Math.hypot(x, z), A) ** t;
     return [x * s, EYE + (y - EYE) * s, z * s];
   }
 
