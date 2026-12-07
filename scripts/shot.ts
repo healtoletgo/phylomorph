@@ -1,5 +1,5 @@
 // One picture of a built page (docs/phylomorph): serves the folder, drives headless Chrome, writes a PNG, prints its path.
-//   npm run shot -- land.html#turn=180&sun=0.3 --out /path/x.png [--el id] [--wait 3000] [--size 1400x900] [--js code] [--pre code] [--timeout 60000]
+//   npm run shot -- land.html#turn=180&sun=0.3 --out /path/x.png [--el id] [--wait 3000] [--size 1400x900] [--dpr 1] [--phone (390x844, dpr 3, touch)] [--js code] [--pre code] [--timeout 60000]
 // A hard timeout kills Chrome and exits 1 (headless Chrome can hang on WebGL pages). --el crops to the element with that id (or a
 // CSS selector); --js runs in the page before the shot, after the page has loaded and --wait has passed (its result is ignored).
 
@@ -33,7 +33,10 @@ const page = args.find((a, i) => !a.startsWith('--') && !args[i - 1]?.startsWith
 const out = resolve(flag('out', 'shot.png'));
 const wait = Number(flag('wait', '3000'));
 const timeout = Number(flag('timeout', '60000'));
-const [W, H] = flag('size', '1400x900').split('x').map(Number) as [number, number];
+const phone = args.includes('--phone'); // preset: 390x844, device scale 3, touch, mobile
+const [W, H] = flag('size', phone ? '390x844' : '1400x900')
+  .split('x')
+  .map(Number) as [number, number];
 const el = flag('el');
 const js = flag('js');
 const pre = flag('pre'); // runs before the page's own scripts (e.g. to remove WebGL extensions)
@@ -130,9 +133,10 @@ try {
   await send('Emulation.setDeviceMetricsOverride', {
     width: W,
     height: H,
-    deviceScaleFactor: Number(process.env['DPR'] || 1),
-    mobile: false,
+    deviceScaleFactor: Number(flag('dpr', '') || process.env['DPR'] || (phone ? 3 : 1)),
+    mobile: phone,
   });
+  if (phone) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   await send('Page.navigate', { url: `http://127.0.0.1:${served}/${page}` });
   await sleep(Math.min(wait, 1500));
   if (js) await evaluate(`(async()=>{${js}\n})()`);
