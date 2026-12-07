@@ -49,7 +49,7 @@ const state: {
 };
 
 const DEG = Math.PI / 180;
-/** the viewers' own cameras: the eye's lens (degrees across the width) and tilt (degrees, up is positive); the overview's distance (a multiple of the usual) and the point it looks at, on the ground */
+/** the viewers' own cameras: the eye's lens (degrees across the longer side) and tilt (degrees, up is positive); the overview's distance (a multiple of the usual) and the point it looks at, on the ground */
 const FOV0 = 60;
 const view: { fov: number; tilt: number; dist: number; pan: [number, number] } = {
   fov: FOV0,
@@ -133,7 +133,7 @@ function outside(turn: number, f: Frame): Camera {
     centre: [0.5, 0.53],
   };
 }
-/** the camera at the person's eye, level, a 60 degree lens (across the width), looking where the overview camera looks away from itself (screen-up there is forward here), so the two turn together */
+/** the camera at the person's eye, level, a 60 degree lens (across the longer side), looking where the overview camera looks away from itself (screen-up there is forward here), so the two turn together */
 function atEye(turn: number, f: Frame): Camera {
   const p = view.tilt * DEG;
   const look: V = [-Math.sin(turn) * Math.cos(p), Math.sin(p), -Math.cos(turn) * Math.cos(p)];
@@ -141,7 +141,7 @@ function atEye(turn: number, f: Frame): Camera {
   return {
     at: eye,
     to: [eye[0] + look[0], eye[1] + look[1], eye[2] + look[2]],
-    fov: 2 * Math.atan(f.h / 2 / (f.w / 2 / Math.tan((view.fov * DEG) / 2))),
+    fov: 2 * Math.atan(f.h / 2 / (Math.max(f.w, f.h) / 2 / Math.tan((view.fov * DEG) / 2))),
     near: 0.4,
   };
 }
@@ -459,7 +459,7 @@ function steer(canvas: HTMLCanvasElement, fromEye: boolean): () => void {
     if (panning) panBy(dx, dy);
     else if (fromEye) {
       // the scene follows the finger: dragging right looks left (turn grows), dragging down looks up
-      const across = view.fov / canvas.clientWidth;
+      const across = view.fov / Math.max(canvas.clientWidth, canvas.clientHeight);
       setTurn(start.turn + dx * across);
       setTilt(start.tilt + dy * across);
     } else setTurn(start.turn - (dx * 180) / canvas.clientWidth);
@@ -653,7 +653,7 @@ function diagnosticsLines(): [string, string | number][] {
     ['compression', state.squeeze],
     ['turn (degrees, both views)', Number((state.turn / DEG).toFixed(2))],
     ['eye tilt (degrees)', view.tilt],
-    ['eye zoom (lens degrees across)', view.fov],
+    ['eye zoom (lens degrees across the longer side)', view.fov],
     ['overview zoom (distance multiple)', view.dist],
     ['overview pan', r3(view.pan)],
     ['key colour', r3(l.key.colour)],
