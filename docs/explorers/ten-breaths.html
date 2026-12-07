@@ -459,6 +459,8 @@ var Ink = (() => {
   }
 
   // src/ink/drops.ts
+  var zOf = (p) => p[2];
+  var PER_UNIT = 100;
   var EDGE_ON = 0.12;
   var narrowing = (turn2) => Math.max(EDGE_ON, Math.abs(Math.cos(turn2)));
   var drop = (x, y, mass, o = {}) => ({
@@ -476,7 +478,7 @@ var Ink = (() => {
     for (let i = 1; i < path.length; i++) {
       const a = path[i - 1];
       const b = path[i];
-      if (a && b) l += Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (a && b) l += Math.hypot(b[0] - a[0], b[1] - a[1], (zOf(b) ?? 0) - (zOf(a) ?? 0));
     }
     return l;
   }
@@ -530,6 +532,19 @@ var Ink = (() => {
     return out;
   }
   function stroke(path, profile, o = {}) {
+    if (path.some((p) => zOf(p) !== void 0)) {
+      const U = PER_UNIT;
+      const big = path.map((p) => [p[0] * U, p[1] * U, (zOf(p) ?? 0) * U]);
+      const wide = (f) => (u) => f(u) * U;
+      const one2 = typeof profile === "function" ? wide(profile) : wide((u) => (profile.left(u) + profile.right(u)) / 2);
+      return lay(
+        big,
+        (u) => radiusFor(one2(u) * (o.orientation ? narrowing(o.orientation(u)) : 1)),
+        () => 0,
+        o,
+        o.orientation ? (u) => Math.cos(o.orientation(u)) < 0 : void 0
+      ).map((d) => ({ ...d, x: d.x / U, y: d.y / U, z: (d.z ?? 0) / U, mass: d.mass / (U * U) }));
+    }
     const turn2 = o.orientation;
     const narrow = (u) => turn2 ? narrowing(turn2(u)) : 1;
     const back2 = turn2 ? (u) => Math.cos(turn2(u)) < 0 : void 0;
@@ -565,16 +580,19 @@ var Ink = (() => {
       const s = at / total;
       const r = Math.max(0.05, radius(s));
       const want = Math.min(1, Math.max(0, s)) * total;
-      let p = path[0] ?? [0, 0];
+      const first = path[0] ?? [0, 0];
+      let p = [first[0], first[1]];
+      let pz = zOf(first);
       let left = [0, 0];
       for (; seg < path.length; seg++) {
         const a = path[seg - 1];
         const b = path[seg];
-        const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const l = Math.hypot(b[0] - a[0], b[1] - a[1], (zOf(b) ?? 0) - (zOf(a) ?? 0));
         if (want - before <= l || seg === path.length - 1) {
           const u = l > 0 ? Math.min(1, (want - before) / l) : 0;
           p = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
-          if (l > 0) left = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l];
+          if (pz !== void 0) pz = (zOf(a) ?? 0) + ((zOf(b) ?? 0) - (zOf(a) ?? 0)) * u;
+          if (l > 0 && pz === void 0) left = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l];
           break;
         }
         before += l;
@@ -583,6 +601,7 @@ var Ink = (() => {
       const fine = Math.min(FINE, total / 2) * Math.min(1, Math.max(0, (1 - r) / 0.9));
       const step = Math.max(STROKE_SPACING * r, fine, total / 4e3);
       const d = drop(p[0] + left[0] * k, p[1] + left[1] * k, r * r * (step / (STROKE_SPACING * r)), o);
+      if (pz !== void 0) d.z = pz;
       if (back2?.(s)) d.back = true;
       if (o.crossSection && o.crossSection !== "round") d.section = o.crossSection;
       out.push(d);
@@ -2302,6 +2321,11 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       out,
       right,
       up,
+      size: (p) => {
+        if (c.fov <= 0) return scale;
+        const d = -((p[0] - c.at[0]) * out[0] + (p[1] - c.at[1]) * out[1] + (p[2] - c.at[2]) * out[2]);
+        return d < near ? 0 : focal / d;
+      },
       project: (p) => {
         if (c.fov <= 0) {
           const q2 = [p[0] - c.to[0], p[1] - c.to[1], p[2] - c.to[2]];
@@ -2649,30 +2673,51 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       }
       const zm = zoomOf(f);
       drawnZoom = zm;
+      const cam = inputs.camera ? value(handles.get(inputs.camera)?.spec.camera, f) : void 0;
+      const view = cam ? projection(cam, f) : void 0;
       for (const th of things) {
         const k = scaleAt(zm, th.depth);
         const m2 = (th.xf.s * k) ** 2;
-        th.page = th.local.map((d) => {
+        th.page = th.local.flatMap((d) => {
+          const w = view && d.z !== void 0 ? [d.x, d.y, d.z] : void 0;
+          if (w && view) {
+            const q = view.project(w);
+            const px = view.size(w);
+            if (!q || px <= 0) return [];
+            return [
+              {
+                x: q[0],
+                y: q[1],
+                mass: d.mass * px * px,
+                weight: d.weight,
+                warmth: d.warmth,
+                grey: d.grey,
+                ...d.section ? { section: d.section } : {},
+                ...d.back ? { back: d.back } : {},
+                ...d.colour ? { colour: d.colour } : {}
+              }
+            ];
+          }
           const p = project(zm, inFrame(th.xf, [d.x, d.y]), th.depth);
-          return {
-            x: p[0],
-            y: p[1],
-            mass: d.mass * m2,
-            weight: d.weight,
-            warmth: d.warmth,
-            grey: d.grey,
-            ...d.section ? { section: d.section } : {},
-            ...d.back ? { back: d.back } : {},
-            ...d.colour ? { colour: d.colour } : {}
-          };
+          return [
+            {
+              x: p[0],
+              y: p[1],
+              mass: d.mass * m2,
+              weight: d.weight,
+              warmth: d.warmth,
+              grey: d.grey,
+              ...d.section ? { section: d.section } : {},
+              ...d.back ? { back: d.back } : {},
+              ...d.colour ? { colour: d.colour } : {}
+            }
+          ];
         });
         const b = boxOf2(th.page);
         th.size = Math.max(b[2] - b[0], b[3] - b[1]);
         const m = value(th.spec.mesh, f);
-        const cam = inputs.camera ? value(handles.get(inputs.camera)?.spec.camera, f) : void 0;
-        const l = cam ? projection(cam, f) : void 0;
-        if (m && l && (m.release ?? 0) < 1) {
-          const w = seen(l, m.pos, m.nrm, m.tri);
+        if (m && view && (m.release ?? 0) < 1) {
+          const w = seen(view, m.pos, m.nrm, m.tri);
           th.mesh = {
             pos: w.pos,
             nrm: w.nrm ?? m.nrm,

@@ -11,6 +11,7 @@ export {
   lengthOf,
   narrowing,
   type Point,
+  type Point3,
   type Profile,
   pointAlong,
   radiusOf,

@@ -4,9 +4,14 @@
 import { coverage, fieldAt } from './field.ts';
 
 export type Point = readonly [number, number];
+/** a place in the world, for a drop or a stroke drawn through a camera (design section 12) */
+export type Point3 = readonly [number, number, number];
+const zOf = (p: Point | Point3): number | undefined => (p as readonly number[])[2];
 export interface Drop {
   x: number;
   y: number;
+  /** given, the drop is in the world (x, y, z) and its mass is in the world's units: a scene drawing through a camera projects its place and shrinks its size with distance. Without a camera it is drawn at x, y as if flat. */
+  z?: number;
   /** its area: a drop of mass q is √q across, as a radius */
   mass: number;
   /** how solid: faint while expected (toward 0), full when known (1) */
@@ -36,6 +41,8 @@ export interface StrokeOptions extends DropOptions {
   orientation?: (s: number) => number;
   crossSection?: CrossSection;
 }
+/** The size a stroke given in the world is laid at: pixels to the world's unit (its grain, not its size on the page). */
+const PER_UNIT = 100;
 /** A stroke is never narrower than this fraction of its width, so it is never edge-on (the plant study's 0.12). */
 export const EDGE_ON = 0.12;
 /** How much a stroke turned by this much narrows: its |cos|, never below EDGE_ON. */
@@ -54,12 +61,12 @@ export const radiusOf = (d: Drop): number => Math.sqrt(d.mass);
 export const totalMass = (ds: readonly Drop[]): number => ds.reduce((a, d) => a + d.mass, 0);
 
 /** The length of a path. */
-export function lengthOf(path: readonly Point[]): number {
+export function lengthOf(path: readonly (Point | Point3)[]): number {
   let l = 0;
   for (let i = 1; i < path.length; i++) {
     const a = path[i - 1];
     const b = path[i];
-    if (a && b) l += Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (a && b) l += Math.hypot(b[0] - a[0], b[1] - a[1], (zOf(b) ?? 0) - (zOf(a) ?? 0));
   }
   return l;
 }
@@ -131,7 +138,25 @@ export interface Sides {
  * together, so it can divide; the renderer draws such a close run as its strip (field.ts), the same field, and the width it
  * draws is the profile's.
  */
-export function stroke(path: readonly Point[], profile: Profile | Sides, o: StrokeOptions = {}): Drop[] {
+export function stroke(path: readonly (Point | Point3)[], profile: Profile | Sides, o: StrokeOptions = {}): Drop[] {
+  // a path in the world (points of three) is laid at a fixed size on the page, then given back in the world's units: its
+  // drops are spaced by the picture's grain, and the scene sets their size by the camera
+  if (path.some((p) => zOf(p) !== undefined)) {
+    const U = PER_UNIT;
+    const big = path.map((p): Point3 => [p[0] * U, p[1] * U, (zOf(p) ?? 0) * U]);
+    const wide =
+      (f: Profile): Profile =>
+      (u) =>
+        f(u) * U;
+    const one = typeof profile === 'function' ? wide(profile) : wide((u) => (profile.left(u) + profile.right(u)) / 2);
+    return lay(
+      big,
+      (u) => radiusFor(one(u) * (o.orientation ? narrowing(o.orientation(u)) : 1)),
+      () => 0,
+      o,
+      o.orientation ? (u) => Math.cos((o.orientation as (s: number) => number)(u)) < 0 : undefined,
+    ).map((d) => ({ ...d, x: d.x / U, y: d.y / U, z: (d.z ?? 0) / U, mass: d.mass / (U * U) }));
+  }
   const turn = o.orientation;
   const narrow = (u: number): number => (turn ? narrowing(turn(u)) : 1);
   const back = turn ? (u: number): boolean => Math.cos(turn(u)) < 0 : undefined;
@@ -173,7 +198,7 @@ export const STROKE_SPACING = 0.35;
  * The shift follows each straight piece of the path, so at a sharp corner of a two-sided stroke its edge steps.
  */
 function lay(
-  path: readonly Point[],
+  path: readonly (Point | Point3)[],
   radius: Profile,
   shift: Profile,
   o: StrokeOptions,
@@ -190,16 +215,19 @@ function lay(
     const s = at / total;
     const r = Math.max(0.05, radius(s));
     const want = Math.min(1, Math.max(0, s)) * total;
-    let p: Point = path[0] ?? [0, 0];
+    const first = path[0] ?? [0, 0];
+    let p: Point = [first[0], first[1]];
+    let pz = zOf(first);
     let left: Point = [0, 0];
     for (; seg < path.length; seg++) {
-      const a = path[seg - 1] as Point;
-      const b = path[seg] as Point;
-      const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const a = path[seg - 1] as Point | Point3;
+      const b = path[seg] as Point | Point3;
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1], (zOf(b) ?? 0) - (zOf(a) ?? 0));
       if (want - before <= l || seg === path.length - 1) {
         const u = l > 0 ? Math.min(1, (want - before) / l) : 0;
         p = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
-        if (l > 0) left = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l];
+        if (pz !== undefined) pz = (zOf(a) ?? 0) + ((zOf(b) ?? 0) - (zOf(a) ?? 0)) * u;
+        if (l > 0 && pz === undefined) left = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l];
         break;
       }
       before += l;
@@ -212,6 +240,7 @@ function lay(
     const fine = Math.min(FINE, total / 2) * Math.min(1, Math.max(0, (1 - r) / 0.9));
     const step = Math.max(STROKE_SPACING * r, fine, total / 4000);
     const d = drop(p[0] + left[0] * k, p[1] + left[1] * k, r * r * (step / (STROKE_SPACING * r)), o);
+    if (pz !== undefined) d.z = pz;
     if (back?.(s)) d.back = true;
     if (o.crossSection && o.crossSection !== 'round') d.section = o.crossSection;
     out.push(d);

@@ -3,7 +3,7 @@
 // together only within a thing and the parts grown from it. Depth is a thing's: nearer larger, any real number.
 // Page elements sit on things by one call; a button sitting on a thing is its press and its text its name.
 
-import { type CameraSpec, type Projection, projection, projectMesh } from './camera.ts';
+import { type CameraSpec, type Projection, projection, projectMesh, type Vec3 } from './camera.ts';
 import type { Drop } from './drops.ts';
 import type { Frame } from './frame.ts';
 import { type Field, type FieldMesh, type Item, type PageDrop, renderer } from './gl.ts';
@@ -275,30 +275,53 @@ export function scene(
     }
     const zm = zoomOf(f);
     drawnZoom = zm;
+    // the camera this scene draws through, if one is named: a drop given in 3-D (it has a z) is projected by it
+    const cam = inputs.camera ? value(handles.get(inputs.camera)?.spec.camera, f) : undefined;
+    const view = cam ? projection(cam, f) : undefined;
     for (const th of things) {
       const k = scaleAt(zm, th.depth);
       const m2 = (th.xf.s * k) ** 2;
-      th.page = th.local.map((d) => {
+      th.page = th.local.flatMap((d) => {
+        const w: Vec3 | undefined = view && d.z !== undefined ? [d.x, d.y, d.z] : undefined;
+        if (w && view) {
+          // in the world: its place on the page from the camera, its size from the camera alone (a drop not ahead is not drawn)
+          const q = view.project(w);
+          const px = view.size(w);
+          if (!q || px <= 0) return [];
+          return [
+            {
+              x: q[0],
+              y: q[1],
+              mass: d.mass * px * px,
+              weight: d.weight,
+              warmth: d.warmth,
+              grey: d.grey,
+              ...(d.section ? { section: d.section } : {}),
+              ...(d.back ? { back: d.back } : {}),
+              ...(d.colour ? { colour: d.colour } : {}),
+            },
+          ];
+        }
         const p = project(zm, inFrame(th.xf, [d.x, d.y]), th.depth);
-        return {
-          x: p[0],
-          y: p[1],
-          mass: d.mass * m2,
-          weight: d.weight,
-          warmth: d.warmth,
-          grey: d.grey,
-          ...(d.section ? { section: d.section } : {}),
-          ...(d.back ? { back: d.back } : {}),
-          ...(d.colour ? { colour: d.colour } : {}),
-        };
+        return [
+          {
+            x: p[0],
+            y: p[1],
+            mass: d.mass * m2,
+            weight: d.weight,
+            warmth: d.warmth,
+            grey: d.grey,
+            ...(d.section ? { section: d.section } : {}),
+            ...(d.back ? { back: d.back } : {}),
+            ...(d.colour ? { colour: d.colour } : {}),
+          },
+        ];
       });
       const b = boxOf(th.page);
       th.size = Math.max(b[2] - b[0], b[3] - b[1]);
       const m = value(th.spec.mesh, f);
-      const cam = inputs.camera ? value(handles.get(inputs.camera)?.spec.camera, f) : undefined;
-      const l = cam ? projection(cam, f) : undefined;
-      if (m && l && (m.release ?? 0) < 1) {
-        const w = seen(l, m.pos, m.nrm, m.tri);
+      if (m && view && (m.release ?? 0) < 1) {
+        const w = seen(view, m.pos, m.nrm, m.tri);
         th.mesh = {
           pos: w.pos,
           nrm: w.nrm ?? m.nrm,

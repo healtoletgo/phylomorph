@@ -1,6 +1,7 @@
 import {
   type Camera,
   COMPRESSION_RADIUS,
+  compress,
   drop,
   EYE,
   type Frame,
@@ -9,9 +10,10 @@ import {
   projection,
   radiusAt,
   type Scene,
+  stroke,
 } from '../../ink/index.ts';
 import { sunWay } from '../home-kit.ts';
-import { ground as makeGround, person as makePerson } from '../land.ts';
+import { heightAt, ground as makeGround, person as makePerson } from '../land.ts';
 import { ambientAt, css, skyAtHeight } from '../sky.ts';
 import { demo, size } from './study.ts';
 
@@ -64,6 +66,15 @@ function atEye(bearing: number, f: Frame): Camera {
 const sunAt = (f: Frame): V => sunWay(state.moves ? (f.t / 30000) % 1 : state.phase);
 const heightOfSun = (f: Frame): number => sunAt(f)[1] / 0.55;
 const scenes: Scene[] = [];
+/** real places (metres across the ground) of the 3-D stems: near the person, ahead, to the sides and behind */
+const STEMS: [number, number][] = [
+  [1.2, 2.5],
+  [-2, 3],
+  [3, 0.5],
+  [-3.5, -1],
+  [0.5, -3],
+  [6, 8],
+];
 
 /** One view of the one land, sun and moon at the one moment: from outside, or from the person's eye turning the other way. */
 function viewer(id: string, fromEye: boolean): void {
@@ -126,6 +137,23 @@ function viewer(id: string, fromEye: boolean): void {
         colour: ground.colour,
       }),
     });
+    // a fixture for 3-D ink: a stem (a stroke) with a drop at its tip, standing at real places near the person, each point
+    // through the compression; their own things, drawn after the ground
+    for (const [x, z] of STEMS) {
+      const real = (h: number): V =>
+        compress(x, heightAt(Math.hypot(x, z), Math.atan2(z, x)) + h, z, COMPRESSION_RADIUS, state.squeeze);
+      s.add({
+        depth: 0.5,
+        material: { colour: hex('#4f6b2e') },
+        drops: () => {
+          const tip = real(1.65);
+          return [
+            ...stroke([real(0), real(0.5), real(1), real(1.5)], () => 0.05),
+            { ...drop(tip[0], tip[1], 0.22 ** 2, { warmth: 0.6 }), z: tip[2] },
+          ];
+        },
+      });
+    }
     if (!fromEye) {
       s.add({ depth: 0, material: { colour: hex('#2a2520') }, mesh: () => ({ ...ground.rim }) });
       s.add({ depth: 0, material: { colour: hex('#e6dfcc') }, mesh: () => ({ ...standing }) });
