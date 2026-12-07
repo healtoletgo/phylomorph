@@ -1525,7 +1525,7 @@ void main(){
 }`;var F0=.04;var FRESNEL_POWER=2;var REFLECT=1.2;var GLINT=.5;var GLOSS=120;var EXPOSURE=.85;var SUN_RADIANCE=14700;var SUN_SET=-.026;var{SIGMA:SSS_SIGMA,TINT:SSS_TINT,THICK:SSS_THICK,STEPS:SSS_STEPS,REACH:SSS_REACH,TAIL:SSS_TAIL,SPLIT:SSS_SPLIT,GAIN:SSS_GAIN,GRAZE:SSS_GRAZE,BACK:SSS_BACK,FLOOR:SSS_FLOOR,BEHIND:SSS_BEHIND,G:SSS_G,BOOST:SSS_BOOST}=SSS;var FALL="float fall(float u){ return u>=1. ? 0. : pow(1.-max(u,0.), 1.5); }";var ADD=`vec4 added(vec3 c, float a, vec3 g){
   vec3 need=c*a/max(vec3(1e-3), 1.-g);
   float al=clamp(max(need.r, max(need.g, need.b)), 0., 1.);
-  return vec4(min(g*al+c*a, vec3(al)), al); }`;var SURF_LIGHT=2.2;var STAR_LIGHT=.2;var MOON_SHARE=25e-7;var STAR_RAD=3e-5;var SKY_GLOW=3e-8;var KNEE=.6;var PURKINJE=.7;var DARK_LIFT=.3;var SHADE_N=256;var AV_W=128;var AV_H=64;var AV_D=32;var SK_W=256;var SK_H=128;var AV_FAR=2e4;var AV_D0=2;var AV_L=Math.log(1+AV_FAR/AV_D0);var EYE_DIP=-Math.acos(6371e3/(6371e3+1.87));var AV_RANGE=Math.PI/2+Math.abs(EYE_DIP);var AIR_HEAD=`
+  return vec4(min(g*al+c*a, vec3(al)), al); }`;var SURF_LIGHT=2.2;var STAR_LIGHT=.2;var MOON_SHARE=25e-7;var STAR_RAD=3e-5;var SKY_GLOW=3e-8;var PURKINJE=.7;var DARK_LIFT=.3;var SHADE_N=256;var AV_W=128;var AV_H=64;var AV_D=32;var SK_W=256;var SK_H=128;var AV_FAR=2e4;var AV_D0=2;var AV_L=Math.log(1+AV_FAR/AV_D0);var EYE_DIP=-Math.acos(6371e3/(6371e3+1.87));var AV_RANGE=Math.PI/2+Math.abs(EYE_DIP);var AIR_HEAD=`
 uniform vec3 uCam, uCr, uCu, uCo, uSun; uniform vec4 uMoon; uniform vec4 uAP; uniform vec2 uRad; uniform float uE; // uRad: 1 when the radiance buffer is drawn, the exposure; uE: the light on a level surface at the eye
 #define PI 3.14159265 // the camera and its axes, the sun's direction; range, dust, sun strength, 1 the eye / 2 the overview
 uniform vec3 uEye, uEyeUp; // the eye: its place in the world (m) and the planet's up there
@@ -1987,7 +1987,7 @@ void main(){
 }`;var SAFE=`
 bool nonFinite(float x){ return (floatBitsToUint(x)&0x7f800000u)==0x7f800000u; }
 float finite(float x){ return nonFinite(x) ? ((floatBitsToUint(x)&0x007fffffu)!=0u || x<0. ? 0. : 65504.) : x; }
-vec3 finite(vec3 x){ return vec3(finite(x.r),finite(x.g),finite(x.b)); }`;var MOON_DISC=MOON_SHARE*SUN_RADIANCE*.12;var MOON_SCREEN=.9;var SUN_SCREEN=3;var MOON_GLSL=`
+vec3 finite(vec3 x){ return vec3(finite(x.r),finite(x.g),finite(x.b)); }`;var MOON_DISC=MOON_SHARE*SUN_RADIANCE*.12;var MOON_SCREEN=.9;var SUN_SCREEN=8;var MOON_GLSL=`
 uniform vec3 uMoonD, uRing; uniform sampler2D uMoonMap;
 const float MDISC=${(DRAW_K*MOON_RADIUS).toFixed(5)}; // the moon's drawn radius: its true radius magnified by the one DRAW_K
 float lensArea(float r, float R, float d){ if(d>=r+R) return 0.; if(d<=abs(r-R)) return PI*min(r,R)*min(r,R);
@@ -2066,10 +2066,10 @@ void main(){ vec4 t=texture(uT,vUv);
   c=mix(c, mix(vec3(Y),night*Y/dot(night,vec3(.2126,.7152,.0722)),.8), uPur*${PURKINJE.toFixed(2)});
   Y=dot(c,vec3(.2126,.7152,.0722));
   c*=pow(max(Y,1e-6),-uPur*${DARK_LIFT.toFixed(2)}); Y=pow(max(Y,1e-6),1.-uPur*${DARK_LIFT.toFixed(2)}); // the dark eye's compressive response: dim values rise toward the middle
-  float Yt=Y<${KNEE.toFixed(2)} ? Y : ${KNEE.toFixed(2)}+${(1-KNEE).toFixed(2)}*(1.-exp(-(Y-${KNEE.toFixed(2)})/${(1-KNEE).toFixed(2)}));
-  c*=Yt/max(Y,1e-6);
+  float Yt=Y;
   float mx=max(c.r,max(c.g,c.b));
-  if(mx>1.){ float k=(1.-Yt)/max(mx-Yt,1e-6); vec3 w=vec3(Yt)+(c-vec3(Yt))*clamp(k,0.,1.); c=mix(c/mx, w, smoothstep(1.,2.4,mx)); } // over 1 the colour is scaled to fit (hue kept), and whitens only far over
+  if(mx>.7){ float x=(mx-.7)/.3; float m2=.7+.3*x/(1.+x); // (Y above the knee is not compressed first: the shoulder on the brightest channel is the one roll-off)
+   c=mix(c*(m2/mx), vec3(m2), smoothstep(1.2,16.,mx)); } // the brightest channel rolls off from .7 (Reinhard shoulder: 1 to 3 stay distinct below the maximum), the colour scaled with it (hue kept), whitening only far over
   c=pow(clamp(c,0.,1.),vec3(1./2.2));
   o=vec4(c*a,a); }`;var FS_LIGHT=`#version 300 es
 precision highp float;

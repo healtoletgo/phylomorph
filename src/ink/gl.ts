@@ -415,8 +415,7 @@ const MOON_SHARE = 2.5e-6;
 /** radiance buffer (Land): a star's radiance, and the sky's faint glow with no sun or moon, in units of the sun's irradiance */
 const STAR_RAD = 3e-5;
 const SKY_GLOW = 3e-8;
-/** the tone pass: the curve is linear to KNEE then rolls off to 1; the night vision (Purkinje) blue-grey, and how much of its pull at the full gain */
-const KNEE = 0.6;
+/** the tone pass: the brightest channel is linear to .7 then rolls off to 1; the night vision (Purkinje) blue-grey, and how much of its pull at the full gain */
 const PURKINJE = 0.7;
 /** the dark eye lifts dim values (luminance to the power 1 - DARK_LIFT at the full gain) */
 const DARK_LIFT = 0.3;
@@ -914,7 +913,7 @@ const MOON_DISC = MOON_SHARE * SUN_RADIANCE * 0.12;
 /** the brightest the moon's lit face is drawn, on the screen (before the tone pass), so its surface and phase stay readable at night */
 const MOON_SCREEN = 0.9;
 /** the brightest the sun's disc is drawn, on the screen: it keeps its hue and sits here once over (the same rule as the moon), so the tone pass never bleaches it; the glow and sky round it carry the brightness */
-const SUN_SCREEN = 3;
+const SUN_SCREEN = 8;
 const MOON_GLSL = `
 uniform vec3 uMoonD, uRing; uniform sampler2D uMoonMap;
 const float MDISC=${(DRAW_K * MOON_RADIUS).toFixed(5)}; // the moon's drawn radius: its true radius magnified by the one DRAW_K
@@ -1002,10 +1001,10 @@ void main(){ vec4 t=texture(uT,vUv);
   c=mix(c, mix(vec3(Y),night*Y/dot(night,vec3(.2126,.7152,.0722)),.8), uPur*${PURKINJE.toFixed(2)});
   Y=dot(c,vec3(.2126,.7152,.0722));
   c*=pow(max(Y,1e-6),-uPur*${DARK_LIFT.toFixed(2)}); Y=pow(max(Y,1e-6),1.-uPur*${DARK_LIFT.toFixed(2)}); // the dark eye's compressive response: dim values rise toward the middle
-  float Yt=Y<${KNEE.toFixed(2)} ? Y : ${KNEE.toFixed(2)}+${(1 - KNEE).toFixed(2)}*(1.-exp(-(Y-${KNEE.toFixed(2)})/${(1 - KNEE).toFixed(2)}));
-  c*=Yt/max(Y,1e-6);
+  float Yt=Y;
   float mx=max(c.r,max(c.g,c.b));
-  if(mx>1.){ float k=(1.-Yt)/max(mx-Yt,1e-6); vec3 w=vec3(Yt)+(c-vec3(Yt))*clamp(k,0.,1.); c=mix(c/mx, w, smoothstep(1.,2.4,mx)); } // over 1 the colour is scaled to fit (hue kept), and whitens only far over
+  if(mx>.7){ float x=(mx-.7)/.3; float m2=.7+.3*x/(1.+x); // (Y above the knee is not compressed first: the shoulder on the brightest channel is the one roll-off)
+   c=mix(c*(m2/mx), vec3(m2), smoothstep(1.2,16.,mx)); } // the brightest channel rolls off from .7 (Reinhard shoulder: 1 to 3 stay distinct below the maximum), the colour scaled with it (hue kept), whitening only far over
   c=pow(clamp(c,0.,1.),vec3(1./2.2));
   o=vec4(c*a,a); }`;
 const FS_LIGHT = `#version 300 es
