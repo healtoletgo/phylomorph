@@ -21,7 +21,9 @@ export const EYE_HEIGHT = 1.87;
 
 export const TR_W = 256;
 export const TR_H = 64;
-export const MS_N = 32;
+export const MS_W = 96;
+/** and its heights: the light there changes slowly with height */
+export const MS_H = 12;
 
 const R_TOP = PLANET + TOP;
 const H_TOP = Math.sqrt(R_TOP * R_TOP - PLANET * PLANET);
@@ -62,18 +64,23 @@ function transmittance(r: number, mu: number): [number, number, number] {
   return [Math.exp(-(od[0] ?? 0)), Math.exp(-(od[1] ?? 0)), Math.exp(-(od[2] ?? 0))];
 }
 
-/** the sun's (or the moon's) light at a height h metres up and cosine cz to the up: its transmittance, rgb, 0 if the planet is in
+/** the sun's (or the moon's) light at a height h metres up and cosine cz to the up: its transmittance, rgb, faded to 0 as the planet comes in
  * the way. The CPU twin of the shader's: the same constants and the same integral. */
 export function sunTransmittance(h: number, cz: number): [number, number, number] {
   const r = PLANET + h;
-  if (cz < 0 && r * Math.sqrt(Math.max(1 - cz * cz, 0)) < PLANET) return [0, 0, 0];
-  return transmittance(r, cz);
+  const t = transmittance(r, cz);
+  if (cz >= 0) return t;
+  // the planet's shadow has a penumbra, the sun's width (.0046 rad), so the light fades with the sun's height rather than cutting off
+  const x = Math.min(1, Math.max(-1, (r * Math.sqrt(Math.max(1 - cz * cz, 0)) - PLANET) / (r * 0.0046)));
+  const k = (x + 1) / 2;
+  const v = k * k * (3 - 2 * k);
+  return [t[0] * v, t[1] * v, t[2] * v];
 }
 
 export interface AirTables {
   /** TR_W x TR_H, rgba: the transmittance table by (distance to the top of the air, height) as Hillaire parameterises it */
   tr: Float32Array;
-  /** MS_N x MS_N, rgba: the multiply scattered light per unit of scattering, by (sun cosine * .5 + .5, height / TOP) */
+  /** MS_W x MS_H, rgba: the multiply scattered light per unit of scattering, by (sun cosine * .5 + .5, height / TOP) */
   ms: Float32Array;
 }
 
@@ -117,11 +124,11 @@ export function airTables(): AirTables {
   // directions, and the share F that scatters again (isotropic): the sum of all orders is L2 / (1 - F)
   const DIRS = 64;
   const STEPS = 20;
-  const ms = new Float32Array(MS_N * MS_N * 4);
-  for (let y = 0; y < MS_N; y++) {
-    const r = PLANET + 1 + (y / (MS_N - 1)) * (TOP - 2);
-    for (let x = 0; x < MS_N; x++) {
-      const c = (x / (MS_N - 1)) * 2 - 1;
+  const ms = new Float32Array(MS_W * MS_H * 4);
+  for (let y = 0; y < MS_H; y++) {
+    const r = PLANET + 1 + (y / (MS_H - 1)) * (TOP - 2);
+    for (let x = 0; x < MS_W; x++) {
+      const c = (x / (MS_W - 1)) * 2 - 1;
       const sun = [Math.sqrt(1 - c * c), c, 0] as const;
       const L = [0, 0, 0];
       const F = [0, 0, 0];
@@ -167,7 +174,7 @@ export function airTables(): AirTables {
             L[k] = (L[k] ?? 0) + ((th[k] ?? 0) * (ts[k] ?? 0) * Math.max(nz, 0) * GROUND_ALBEDO) / Math.PI / DIRS;
         }
       }
-      const o = (y * MS_N + x) * 4;
+      const o = (y * MS_W + x) * 4;
       for (let k = 0; k < 3; k++) ms[o + k] = (L[k] ?? 0) / (1 - Math.min(F[k] ?? 0, 0.95));
       ms[o + 3] = 1;
     }
@@ -203,15 +210,15 @@ type V3 = readonly [number, number, number];
 const dot3 = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 function lookupMs(ms: Float32Array, h: number, cz: number): [number, number, number] {
-  const u = ((Math.max(-1, Math.min(1, cz)) + 1) / 2) * (MS_N - 1);
-  const v = Math.min(1, Math.max(0, h / TOP)) * (MS_N - 1);
+  const u = ((Math.max(-1, Math.min(1, cz)) + 1) / 2) * (MS_W - 1);
+  const v = Math.min(1, Math.max(0, h / TOP)) * (MS_H - 1);
   const x0 = Math.floor(u);
   const y0 = Math.floor(v);
-  const x1 = Math.min(MS_N - 1, x0 + 1);
-  const y1 = Math.min(MS_N - 1, y0 + 1);
+  const x1 = Math.min(MS_W - 1, x0 + 1);
+  const y1 = Math.min(MS_H - 1, y0 + 1);
   const fx = u - x0;
   const fy = v - y0;
-  const at = (x: number, y: number, k: number) => ms[(y * MS_N + x) * 4 + k] ?? 0;
+  const at = (x: number, y: number, k: number) => ms[(y * MS_W + x) * 4 + k] ?? 0;
   const out: [number, number, number] = [0, 0, 0];
   for (let k = 0; k < 3; k++)
     out[k] =
@@ -274,6 +281,53 @@ const MOON = 1 / 400000;
 /** the elevation (radians) below which the sun reaches no land */
 const SUN_DOWN = -(1.5 * Math.PI) / 180;
 
+const IRR_N = 128;
+let irrTable: Float64Array | undefined;
+/** the sky's elevation of the sun (sine) at table entry i: dense near the horizon (sin = 0), -1..1 */
+const irrSine = (i: number): number => {
+  const u = (2 * i) / (IRR_N - 1) - 1;
+  return Math.sign(u) * u * u;
+};
+/** The sky's irradiance on a level surface at the eye (rgb, units of the sun's irradiance) for a sun at a given sine of elevation: the
+ * radiance over the upper hemisphere, cosine-weighted, 24 x 2 azimuths by 12 bands of the sine (dense at the horizon), built once on
+ * demand, then interpolated: the sky's light is a smooth function of the sun's height alone. */
+function skyIrradiance(sine: number): [number, number, number] {
+  if (!irrTable) {
+    const A = 24;
+    const B = 12;
+    const t = new Float64Array(IRR_N * 3);
+    for (let n = 0; n < IRR_N; n++) {
+      const se = irrSine(n);
+      const ce = Math.sqrt(1 - se * se);
+      const sun: V3 = [ce, se, 0];
+      for (let b = 0; b < B; b++) {
+        const u0 = b / B;
+        const u1 = (b + 1) / B;
+        const s = ((u0 + u1) / 2) ** 2;
+        const dS = u1 * u1 - u0 * u0;
+        const c = Math.sqrt(1 - s * s);
+        for (let j = 0; j < A; j++) {
+          const a = ((j + 0.5) / A) * Math.PI;
+          const L = skyRadiance([c * Math.cos(a), s, c * Math.sin(a)], sun);
+          for (let m = 0; m < 3; m++)
+            t[n * 3 + m] = (t[n * 3 + m] as number) + (L[m] as number) * s * dS * ((2 * Math.PI) / A);
+        }
+      }
+    }
+    irrTable = t;
+  }
+  const x = Math.min(1, Math.max(-1, sine));
+  const f = ((Math.sign(x) * Math.sqrt(Math.abs(x)) + 1) / 2) * (IRR_N - 1);
+  const i0 = Math.min(IRR_N - 2, Math.floor(f));
+  const w = f - i0;
+  const T = irrTable;
+  return [0, 1, 2].map((m) => (T[i0 * 3 + m] as number) * (1 - w) + (T[(i0 + 1) * 3 + m] as number) * w) as [
+    number,
+    number,
+    number,
+  ];
+}
+
 /** The one light from the air at the eye, for a sun direction (a unit vector, y up): its key and its ambient. */
 export function lightFromAir(sunDir: V3): SkyLight {
   const el = Math.asin(Math.max(-1, Math.min(1, sunDir[1])));
@@ -287,23 +341,13 @@ export function lightFromAir(sunDir: V3): SkyLight {
   const keyRgb: [number, number, number] = [t[0] / tmax, t[1] / tmax, t[2] / tmax];
   // sky irradiance on a level surface: the radiance over the upper hemisphere (5 bands of elevation, 8 of azimuth), for the sun's sky
   // and the moon's
-  const bands = [0.087, 0.26, 0.5, 0.77, 0.985];
-  const edges = [0, 0.1736, 0.4226, 0.6428, 0.866, 1];
   const sky = [0, 0, 0];
   for (const [src, k] of [
     [sunDir, 1],
     [moon, MOON],
   ] as const) {
-    for (let i = 0; i < bands.length; i++) {
-      const s = bands[i] as number;
-      const c = Math.sqrt(1 - s * s);
-      const dOmega = (((edges[i + 1] as number) - (edges[i] as number)) * 2 * Math.PI) / 8;
-      for (let j = 0; j < 8; j++) {
-        const a = ((j + 0.5) / 8) * 2 * Math.PI;
-        const L = skyRadiance([c * Math.cos(a), s, c * Math.sin(a)], src);
-        for (let m = 0; m < 3; m++) sky[m] = (sky[m] as number) + (L[m] as number) * k * s * dOmega;
-      }
-    }
+    const e = skyIrradiance(src[1]);
+    for (let m = 0; m < 3; m++) sky[m] = (sky[m] as number) + (e[m] as number) * k;
   }
   // the ground's bounce: one albedo of the light that falls on the ground, seen by half of what a surface faces
   const down = [0, 0, 0];
@@ -340,7 +384,9 @@ export function exposureFromAir(
   })();
   const E = Math.max(l.key.amount + l.ambient.amount, 1e-12);
   const floor = noonLight * 2 ** -NIGHT_STOPS;
-  const gain = Math.max(1, floor / E); // against the day's, 1 or more
+  // against the day's, 1 or more: a softplus of the stops (half a stop wide) in place of a hard max, so adaptation has no corner
+  const W = 0.5 * Math.LN2;
+  const gain = Math.exp(W * Math.log1p(Math.exp(Math.log(floor / E) / W)));
   return {
     light: E,
     exposure: (EXPOSE * Math.PI * gain) / noonLight,

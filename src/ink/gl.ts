@@ -12,7 +12,7 @@
 // The ink buffer is written down once, in docs/ink/core.html section 4. Drops fill it by summing their shares; the mesh
 // path fills it with triangles (a close run of drops as its strip, field.ts), so light, edge, shadow and focus never
 // need to know which.
-import { AIR_GLSL, airTables, MS_N, TR_H, TR_W } from './air.ts';
+import { AIR_GLSL, airTables, MS_H, MS_W, TR_H, TR_W } from './air.ts';
 import { halfWidthOf, STROKE_SPACING } from './drops.ts';
 import { CUT, coverage, HI, keptStrips, LO, PEAK, type Piece, pieceAt, SOFT2, shareAt, thickness } from './field.ts';
 import {
@@ -231,11 +231,11 @@ in vec3 vN, vC, vP, vWP, vWN; in vec2 vHz; in float vZ, vO, vT; uniform vec3 uCo
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2; layout(location=3) out vec4 o3;
 void main(){ float v=${MESH_F}.;
   // a mesh with a place in the world: its page normal is the real normal turned by the camera's axes, its distance the real one from
-  // the eye, and its light's visibility the key's elevation against the land's horizon toward the key's bearing (soft over the sun's 0.53 degrees)
+  // the eye, and its light's visibility the key's elevation against the land's horizon toward the key's bearing (soft over about a degree: the sun's disc and the ridge's own roughness)
   vec3 nP=vN; float dist=vZ, vis=0.;
   if(uWorld>.5){ vec3 wn=normalize(vWN); nP=vec3(dot(wn,uCr),dot(wn,uCu),dot(wn,uCo)); dist=length(vWP-vec3(0.,1.87,0.))*1e-3;
     vec3 src=uSun.y>-.026 ? uSun : -uSun; float el=asin(clamp(src.y,-1.,1.)), hz=(src.x*.6+src.z*.8)>0. ? vHz.x : vHz.y;
-    vis=.05+.95*smoothstep(-.0046,.0046,el-hz); }
+    vis=.05+.95*smoothstep(-.02,.02,el-hz); }
   vec3 ray=uLens.x>0. ? normalize(vec3((vP.x-uLens.y)/uLens.x, -(vP.y-uLens.z)/uLens.x, -1.)) : vec3(0.,0.,-1.); bool bk=dot(nP,ray)>0.; // a face is a back face when the eye is behind it: by the ray to it, not by the normal's z (a camera inside a sphere sees its inside, whose outward normals face the near side too)
    if((bk?uClear.y:uClear.x)>.5) discard; vec3 n=normalize(nP); if(bk) n=normalize(vec3(n.xy,.02));
   o0=vec4(v, v*mix(uCol, vC, uOwn)); o1=vec4(v, v*uMore); o2=vec4(v*vO, v*vT, v, v*(float(bk)+2.*float(nP.z<0.)+.45*vis)); o3=v*vec4(normalize(nP).xy, dist, 1.); }`;
@@ -386,7 +386,7 @@ void airMarch(vec3 sun, vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts,
     float X=c0+2.*b*tm+tm*tm, ql=sqrt(RPL*RPL+X), h=max(X/(ql+RPL),0.);
     float cz=(Ro*sun.y+tm*cs)/ql;
     float perp=sqrt(max(ql*ql-(cz*ql)*(cz*ql),0.));
-    float lit=(cz<0. && perp<RPL) ? 0. : 1.;
+    float lit=cz<0. ? smoothstep(-1.,1.,(perp-RPL)/(ql*.0046)) : 1.; // the planet's shadow has a penumbra the sun's width (.0046 rad), as in air.ts
     float dR=exp(-h/HR)*len, dM=exp(-h/HM)*len*uAP.y;
     vec3 ext=BR*dR+vec3(MEX)*dM+BO*ozone(h)*len;
     vec3 tv=exp(-(od+.5*ext));
@@ -398,12 +398,13 @@ void airMarch(vec3 sun, vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts,
   }
   S=uAP.z*sum; T=exp(-od);
   { float X=c0+2.*b*tout+tout*tout, ql=sqrt(RPL*RPL+X); float hh=max(X/(ql+RPL),0.); float cz=(Ro*sun.y+tout*cs)/ql; // the sun's light at the end reddens as it climbs through the air
-    Ts=cz<0. && ql*sqrt(max(1.-cz*cz,0.))<RPL ? vec3(0.) : trans(RPL+hh,min(cz,1.)); }
+    Ts=(cz<0. ? smoothstep(-1.,1.,(ql*sqrt(max(1.-cz*cz,0.))-RPL)/(ql*.0046)) : 1.)*trans(RPL+hh,min(cz,1.)); }
 }
 void airAlong(vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float G){ airMarch(uSun,w,dist,S,T,Ts,G); }
 // the radiance buffer's air: the sun's light and, when it is below the sky, the moon's (its share of the sun's) scattered in
 void airAll(vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float G){ airMarch(uSun,w,dist,S,T,Ts,G);
-  if(uSun.y<.1){ vec3 S2,T2,Ts2; float G2; airMarch(-uSun,w,dist,S2,T2,Ts2,G2); S+=${MOON_SHARE.toExponential(1)}*S2; } }
+  float wm=1.-smoothstep(.06,.1,uSun.y); // the moon's light fades in as the sun's gets small beside it
+  if(wm>0.){ vec3 S2,T2,Ts2; float G2; airMarch(-uSun,w,dist,S2,T2,Ts2,G2); S+=wm*${MOON_SHARE.toExponential(1)}*S2; } }
 vec3 airRay(vec3 v){ return normalize(uCr*v.x+uCu*v.y+uCo*v.z); }
 // a surface at the compressed point P: its real distance from the eye (the compression undone) and the direction there
 float realDist(vec3 P, out vec3 dir){ vec3 d=P-vec3(0.,EYEH,0.); float r=max(length(d),1e-4); dir=d/r; return KC*(exp(min(r/KC,18.))-1.); }`;
@@ -1818,7 +1819,7 @@ function airTextures(gl: WebGL2RenderingContext, land: LandHeights | undefined):
     const tb = airTables();
     t = {
       tr: makeTex(gl.RGBA16F, gl.RGBA, TR_W, TR_H, tb.tr),
-      ms: makeTex(gl.RGBA16F, gl.RGBA, MS_N, MS_N, tb.ms),
+      ms: makeTex(gl.RGBA16F, gl.RGBA, MS_W, MS_H, tb.ms),
       land: makeTex(gl.R16F, gl.RED, 1, 1, new Float32Array(1)),
     };
     AIR_TEX.set(gl, t);
