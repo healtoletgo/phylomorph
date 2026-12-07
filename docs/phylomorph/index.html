@@ -1204,7 +1204,7 @@ float cloudDens(vec2 q, int i, float bias, float wide){
     vec4 tx=texture(uCN,r,bias); n+=a*(k==0?tx.r:k==1?tx.g:k==2?tx.b:tx.a); wt+=a; a*=.5; }
   n/=wt;
   n=clamp(.5+(n-.5)*2.4,0.,1.); // the octaves average toward .5: spread them, so a coverage threshold finds clouds and gaps (they had stayed under it)
-  float th=mix(.8,.12,L.y)+(.5-bank)*.4, edge=mix(.19,.1,smoothstep(0.,.5,s))+.1*smoothstep(.5,1.,s)+.12*smoothstep(.45,.8,s); // the high cells are soft
+  float th=mix(.8,.12,L.y)+(.5-bank)*.4*(1.-smoothstep(.85,1.,L.y))-.6*smoothstep(.85,1.,L.y), edge=mix(.19,.1,smoothstep(0.,.5,s))+.1*smoothstep(.5,1.,s)+.12*smoothstep(.45,.8,s); // the high cells are soft
   return smoothstep(th,th+edge*wide,n)*(.55+.45*n);
 }
 float cloudAt(vec2 q, int i, float bias){ return cloudDens(q,i,bias,1.); }
@@ -1221,7 +1221,7 @@ float cloudShade(vec3 p, vec3 l){
   float T=1.; int n=int(uCS.x); if(l.y<.03) return 1.;
   for(int i=0;i<${MAX_LAYERS};i++){ if(i>=n) break; vec4 L=uCL[i]; if(L.x>4000.||L.x<=p.y) continue; float d=(L.x-p.y)/l.y; vec3 q=p+l*d; float r=.15*d; // the shadow's edge softens with the distance to the cloud (an extended light, a deep cloud): four taps about the point, a seventh of the way up
     float cv=.25*(cloudAt(q.xz+vec2(r,0.),i,2.)+cloudAt(q.xz-vec2(r,0.),i,2.)+cloudAt(q.xz+vec2(0.,r),i,2.)+cloudAt(q.xz-vec2(0.,r),i,2.));
-    T*=mix(.25,1.,exp(-CLOUD_K*L.w*cv)); } // a thick deck's shadow still passes about a quarter of the sun (light scattered forward through it): the ground under it is dim, not black
+    T*=exp(-CLOUD_K*L.w*cv); } // the DIRECT share: a thick deck leaves none (no shading, no shadows); the quarter it scatters through is the dome's, below
   return T; }
 // everything that hides the key from a point, multiplied: ridge (the share of the key the land's horizon lets through), ink (the share the ink's own shadow takes), deck (cloudShade)
 float vis(float ridge, float ink, float deck){ return ridge*(1.-ink)*deck; }
@@ -1707,8 +1707,8 @@ ${ADD}
 vec3 ambient(vec3 N, bool sky){
   if(!sky) return uAC*uAmb;
   vec3 wn=normalize(N.x*uCr+N.y*uCu+N.z*uCo); vec3 Sz,Tz,Tsz,Sh,Th,Tsh; float Gz,Gh; airSky(uEyeUp,Sz,Tz,Tsz,Gz); airSky(normalize(vec3(uSun.x,.25,uSun.z)),Sh,Th,Tsh,Gh);
-  // light is conserved: the key the deck takes (1-csk) comes back as dome light, less what it absorbs (.3)
-  float csk=cloudShade(uEye,uSun.y>${SUN_SET} ? uSun : uMoon.xyz); vec3 dome=(.5*Sz+.5*Sh)*(1.+.7*(1.-csk)*min((1.-uAmb)/max(uAmb,.05),4.));
+  // csk is the direct share of the key; a deck scatters a quarter of what it takes through as grey dome light (the rest it absorbs)
+  float csk=cloudShade(uEye,uSun.y>${SUN_SET} ? uSun : uMoon.xyz); vec3 dome=(.5*Sz+.5*Sh)*(1.+.25*(1.-csk)*min((1.-uAmb)/max(uAmb,.05),4.)); dome=mix(dome,vec3(dot(dome,vec3(.3,.59,.11))),.85*(1.-csk));
   return pow(max(dome*(.5+.5*wn.y)*PI/max(uE,1e-9),vec3(0.)),vec3(1./2.2))/${EXPOSURE.toFixed(2)}; }
 void main(){
   // the scene's part of the ink buffer is its lower-left uSpan; its top row is the page's top
