@@ -186,8 +186,14 @@ const heightOfSun = (f: Frame): number => sunAt(f)[1] / 0.55;
 /** the tree, grown once by the plant code (growth.ts), standing 3.5 m from the person; 5.5 m tall */
 const TREE_AT: [number, number] = [1.85, 2.97];
 const tree = makeTree(20260612, 5.5);
-/** the ground cover: 600 tufts of grass within 40 m of the eye, on land above the beach band, from one number */
-const tufts = makeTufts(20260613, 1800, 40, (x, z) => readHeight(Math.hypot(x, z), Math.atan2(z, x)) > -7.5);
+/** the ground cover: tufts of grass within 40 m of the eye, each from its world cell, on land above the beach band, from one number */
+const tufts = makeTufts(
+  20260613,
+  1800,
+  40,
+  [eye.at[0], eye.at[2]],
+  (x, z) => readHeight(Math.hypot(x, z), Math.atan2(z, x)) > -7.5,
+);
 
 /** the stars' directions: one number, 800 points on a sphere */
 const STARS: V[] = (() => {
