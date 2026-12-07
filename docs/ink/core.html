@@ -3159,8 +3159,8 @@ void main(){
       c+=uLight*sp*uMat.x*key*(1.-clamp(.5*ksh,0.,1.));
     }
   }
-  // an ambient with its own colour: the key tints only its own share of the light, shadow keeps the sky's colour
-  if(uAC.w>.5) c*=mix(uAC.rgb, uKeyC/max(max(uKeyC.r,max(uKeyC.g,uKeyC.b)),1e-3), wk*key);
+  // an ambient with its own colour: the key tints only its own share of the light, shadow keeps the sky's colour (a thing in the sky's world has the dome's colour applied once, above)
+  if(uAC.w>.5) c*=mix(skyW ? vec3(1.) : uAC.rgb, uKeyC/max(max(uKeyC.r,max(uKeyC.g,uKeyC.b)),1e-3), wk*key);
   // the light that travelled through the body adds to the matter's own lighting, in its light's colour and its tint's; it
   // may pass the matte peak, but never to white: past 0.9 the brightest colour is eased in, hue kept
   vec3 sc=scat*amount*${EXPOSURE.toFixed(2)}*mix(vec3(1.),uLight,.5)*mix(vec3(1.),Tk,.5);
