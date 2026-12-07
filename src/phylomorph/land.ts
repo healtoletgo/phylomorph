@@ -85,16 +85,27 @@ function seenNoise(x: number, z: number, part: number, wave: number, R: number, 
 export function heightAt(R: number, a: number): number {
   const x = R * Math.cos(a);
   const z = R * Math.sin(a);
+  // the hills are laid out in the warped distance, so that the compression's squeeze of the radius does not draw them as rings
+  const rho = warped(R);
+  const wx = rho * Math.cos(a);
+  const wz = rho * Math.sin(a);
   const meadow =
     (seenNoise(x, z, 10, 40, R, 3) - 0.5) * 4 * smooth(1, 10, R) +
     (seenNoise(x, z, 11, 150, R, 2) - 0.5) * 16 * smooth(15, 100, R);
-  const rolling = (seenNoise(x, z, 30, 700, R, 3) - 0.3) * 200 * smooth(80, 400, R) * (1 - smooth(2500, 4500, R));
-  const broad = (seenNoise(x, z, 31, 3500, R, 3) - 0.25) * 400 * smooth(2000, 4000, R) * (1 - smooth(9000, 13000, R));
-  const range = smooth(0.45, 0.62, seenNoise(x, z, 50, 9000, R, 2));
-  const peaks = smooth(0.3, 0.65, seenNoise(x, z, 51, 3500, R, 3));
-  const tall = 500 + 800 * noise(x / 9000 + 2, z / 9000 + 2, 52);
-  const zone = smooth(7000, 10500, R) * (1 - 0.1 * smooth(16000, 20000, R));
+  const rolling = (seenNoise(wx, wz, 30, 150, rho, 3) - 0.3) * 200 * smooth(60, 600, R) * (1 - smooth(1500, 6000, R));
+  const broad =
+    (seenNoise(wx, wz, 31, 400, rho, 3) - 0.25) * 400 * smooth(1000, 4000, R) * (1 - smooth(6000, 20000, R));
+  const range = smooth(0.4, 0.58, seenNoise(wx, wz, 50, 650, rho, 2));
+  const peaks = smooth(0.25, 0.6, seenNoise(wx, wz, 51, 300, rho, 3));
+  const tall = 600 + 900 * noise(wx / 650 + 2, wz / 650 + 2, 52);
+  const zone = smooth(4000, 9000, R) * (1 - 0.1 * smooth(16000, 20000, R));
   return meadow + rolling + broad + tall * range * peaks * zone;
+}
+
+/** distance in the units the hills are laid out in: between the real distance and the drawn one, so a hill is as wide as it is long
+ * in the outside view, and still a swell in the eye's */
+function warped(R: number): number {
+  return 100 * (Math.max(R, 1e-6) / 100) ** 0.45;
 }
 
 const STOPS: [number, Rgb][] = [
@@ -125,9 +136,8 @@ export function colourAt(R: number, a = 0): Rgb {
       break;
     }
   }
-  const x = R * Math.cos(a);
-  const z = R * Math.sin(a);
-  const f = fbm(x / 500 + 11, z / 500 + 11, 60, 2);
+  const rho = warped(R);
+  const f = fbm((rho * Math.cos(a)) / 130 + 11, (rho * Math.sin(a)) / 130 + 11, 60, 2);
   const meadow = mix(MEADOW, OCHRE, smooth(0.45, 0.66, f));
   const share = smooth(20, 140, R) * (1 - smooth(2500, 7000, R)) * 0.75;
   return mix(base, meadow, share);
