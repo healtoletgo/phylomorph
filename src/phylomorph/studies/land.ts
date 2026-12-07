@@ -247,12 +247,10 @@ function viewer(id: string, fromEye: boolean): void {
     };
     s.set({ camera: s.add({ camera }) });
     // the air: sunlight scattered by a gas, about the person's eye at the centre; the dark beyond is the canvas, black
-<<<<<<< HEAD
-    s.add({ air: { sun: sunAt, moon: moonAt, land: landHeights(), dust: () => weatherNow().dust, clouds: skyAt } });
-=======
     s.add({
       air: {
         sun: sunAt,
+        moon: moonAt,
         get land() {
           return landAir;
         },
@@ -260,7 +258,6 @@ function viewer(id: string, fromEye: boolean): void {
         clouds: skyAt,
       },
     });
->>>>>>> 6a5ec97 (Land: the alpine land from the world's number; the World control)
     // the stars: drops that glow, on a sphere far beyond the air, placed by one number; never smaller than a pixel
     s.add({
       depth: -4,
@@ -636,15 +633,12 @@ if (hash.has('compression')) squeeze.set(Number(hash.get('compression')));
 if (hash.has('sun')) sun.set(Number(hash.get('sun')));
 if (hash.has('weather')) weatherControl.set(Number(hash.get('weather')));
 if (hash.has('clouds')) cloudsControl.set(Number(hash.get('clouds')));
-<<<<<<< HEAD
 if (hash.has('tilt')) view.tilt = Number(hash.get('tilt'));
 if (hash.has('fov')) setFov(Number(hash.get('fov')));
 if (hash.has('age')) moonAge.set(Number(hash.get('age')));
 if (hash.has('latitude')) moonLatitude.set(Number(hash.get('latitude')));
 void loadMoonMap().then(() => drawAll()); // the moon's map has arrived: draw it
-=======
 void world;
->>>>>>> 6a5ec97 (Land: the alpine land from the world's number; the World control)
 if (location.hash.includes('shot')) {
   const c = document.getElementById('land-view') as HTMLCanvasElement;
   c.style.cssText += ';position:fixed;left:0;top:0;width:1280px;height:720px;z-index:9;border-radius:0';
