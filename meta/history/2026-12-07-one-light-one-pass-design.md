@@ -109,3 +109,14 @@ orin reviewed this page (build with changes); its seven changes are applied abov
 
 Not in scope: lighting in exposed units instead of physical radiance (the rewrite review's point 5). That is a
 separate decision for Shawn.
+
+## Outcome of Part 2 (the same day)
+Not built: it was measured and dropped, as the design's measure-first rule says.
+- cf19983 added `invalidateFramebuffer` on the field and relief buffers, so the tiles are no longer stored. That alone
+  took the phone overview zoom from about 38 ms to 26-28.
+- The atlas was then built as designed, and the pictures matched. It was slower: overview zoom 39-57 ms, and the ink
+  pass doubled.
+  - In the overview, the fields' screen boxes are large and overlap: the land mesh and the resident world each cover
+    most of the screen. So packing them apart made the field buffer five times the old one (648x1856).
+- The attempt is kept in the session scratchpad as atlas-attempt.patch. One field buffer reused per field, with its
+  contents invalidated after use, is the simpler design and stays.
