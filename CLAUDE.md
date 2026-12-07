@@ -10,6 +10,7 @@ One language of ink and light (plants, landscape, human form), drawn in the brow
 | `npm run lint` / `npm run format` | biome check / check --write (`--error-on-warnings`) | ~1 s |
 | `npm test` | node --test tests/ | ~1 s |
 | `npm run quick` | typecheck and lint: the prototype check, run by the ship script | ~1.5 s |
+| `npm run cost [-- --quick] [--shaders]` | GPU ms per frame (median, p10-p90) and by part, desktop and phone; --quick totals only; --shaders adds shader-edit rows | ~15 s (quick ~8 s) |
 | `npm run check` | typecheck, lint, build, test, ink-light, board-light (Chrome look checks): production only | ~25 s |
 | `npm run shot -- land.html#turn=180 --out /abs/x.png [--el id] [--wait 3000] [--size 1400x900] [--js code] [--timeout 60000]` | picture of a built page; prints the path; kills Chrome at the timeout | ~4 s |
 Build before shot. Never hand-roll Chrome or a server for a picture; use shot.
