@@ -21,7 +21,6 @@ import { demo, size } from './study.ts';
 const el = (id: string): HTMLInputElement => document.getElementById(id) as HTMLInputElement;
 const TAU = Math.PI * 2;
 const ELEVATION = (35 * Math.PI) / 180;
-const SKY = 52;
 const BREATH_MS = 10000;
 const BREATHS = 14;
 const state: { turn: number; turning: boolean; phase: number; moves: boolean; squeeze: number } = {
@@ -35,6 +34,8 @@ const state: { turn: number; turning: boolean; phase: number; moves: boolean; sq
 const t0 = performance.now();
 let ground = makeGround();
 const grown = (): number => radiusAt(state.squeeze) / COMPRESSION_RADIUS;
+/** the sun and moon circle a little beyond the disk's rim, at every compression */
+const orbit = (): number => 1.25 * radiusAt(state.squeeze);
 const standing = makePerson();
 type V = [number, number, number];
 const dot = (a: V, b: V): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -82,7 +83,7 @@ function viewer(id: string, fromEye: boolean): void {
   const camera = (f: Frame): Camera => (fromEye ? atEye(turnAt(f), f) : outside(turnAt(f), f));
   const where = (l: Projection, w: V): [number, number] | undefined => {
     const up = fromEye ? EYE : 0;
-    const q = l.project([w[0] * SKY * grown(), up + w[1] * SKY * grown(), w[2] * SKY * grown()]);
+    const q = l.project([w[0] * orbit(), up + w[1] * orbit(), w[2] * orbit()]);
     return q ? [q[0], q[1]] : undefined;
   };
 
@@ -192,20 +193,22 @@ function viewer(id: string, fromEye: boolean): void {
       s.add({ depth: 0, material: { colour: hex('#2a2520') }, mesh: () => ({ ...ground.rim }) });
       s.add({ depth: 0, material: { colour: hex('#e6dfcc') }, mesh: () => ({ ...standing }) });
     }
+    /** a disc is drawn in front of the land when it is nearer the overview camera than the land's centre, behind otherwise (depth is fixed per thing, so two things, one of which shows) */
     const disc = (colour: string, way: (f: Frame) => V, mass: number, first = false): void => {
-      s.add({
-        depth: -3,
-        material: { glow: 1, colour: hex(colour) },
-        drops: (f) => {
-          if (first) lit(s, f);
-          const at = where(projection(camera(f), f), way(f));
-          if (!at) return [];
-          const m = size(f) * mass * 1.5;
-          const x = fromEye ? at[0] : Math.min(f.w - m, Math.max(m, at[0]));
-          const y = fromEye ? at[1] : Math.min(f.h - m, Math.max(m, at[1]));
-          return [drop(x, y, (size(f) * mass) ** 2)];
-        },
-      });
+      for (const front of fromEye ? [false] : [false, true]) {
+        s.add({
+          depth: front ? 3 : -3,
+          material: { glow: 1, colour: hex(colour) },
+          drops: (f) => {
+            if (first && !front) lit(s, f);
+            const w = way(f);
+            if (!fromEye && dot(w, camera(f).at as V) > 0 !== front) return [];
+            const at = where(projection(camera(f), f), w);
+            if (!at) return [];
+            return [drop(at[0], at[1], (size(f) * mass) ** 2)];
+          },
+        });
+      }
     };
     disc('#fff3c8', sunAt, 0.03, true);
     disc('#dfe6f5', (f) => sunAt(f).map((c) => -c) as V, 0.024);
