@@ -1919,6 +1919,14 @@ function drawGl(
     if (!box || !(f.drops.length || f.mesh || resident?.np || resident?.nl)) continue;
     // 1. the field, summed into the ink buffer (only over this field's box)
     gl.bindFramebuffer(gl.FRAMEBUFFER, G.fbo);
+    // nothing of the last field is wanted: a tiled GPU need not reload it (only the cleared box below is read)
+    gl.invalidateFramebuffer(gl.FRAMEBUFFER, [
+      gl.COLOR_ATTACHMENT0,
+      gl.COLOR_ATTACHMENT1,
+      gl.COLOR_ATTACHMENT2,
+      gl.COLOR_ATTACHMENT3,
+      gl.DEPTH_ATTACHMENT,
+    ]);
     gl.viewport(0, 0, fw, fh);
     gl.enable(gl.SCISSOR_TEST);
     const kx = fw / w;
@@ -1937,6 +1945,7 @@ function drawGl(
     gl.clear(gl.COLOR_BUFFER_BIT);
     // the relief layer, cleared to 'far from any stroke' over the same texels
     gl.bindFramebuffer(gl.FRAMEBUFFER, G.rfbo);
+    gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
     gl.clearColor(99, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.clearColor(0, 0, 0, 0);
