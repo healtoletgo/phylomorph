@@ -93,7 +93,7 @@ float alpine(vec2 p) {
 // how far past the shore p lies (metres, negative on land): a broad tilt (low toward the north-east, high toward the range)
 // bent by continental noise at three scales: the one coast, bays and headlands, and the sea is where this is above zero
 float coast(vec2 p) {
-  float tilt = dot(p, vec2(0.95, 0.1)) - 14500.0;
+  float tilt = dot(p, vec2(0.95, 0.1)) - 500.0;
   return tilt + 2800.0 * gn(p / 14000.0 + 5.0, 70u).x + 900.0 * gn(p / 3800.0, 71u).x + 220.0 * gn(p / 1300.0, 72u).x;
 }
 float rawLand(vec2 p, float R, float inland) {
