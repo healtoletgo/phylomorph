@@ -12,8 +12,7 @@ Look, most visible first:
 - [x] Recheck (rc/, at d85724e): ridge stair steps GONE, blotches on tufts GONE. Unsure, not seen in frame: the sun's
   edge cut by hills, beach edges, leaf halos, sand under a cloud shadow.
 - [x] Ghost leaves: the tree's leaves had opacity .94, and with sheen that sent them down the glass path (415dffc).
-- [ ] The glass path is a cliff: opacity .94 and 1.0 look entirely different (mirror, see-through, pale rim). By values,
-  the see-through share and the mirror should scale with 1-opacity, continuously. Design point for one light.
+- [x] The glass path is continuous: one `mir` value from sheen and clearness, no `dr.x<1.` test (68a5857). Sea unchanged.
 - [ ] Phone: a white block on the far sea at the horizon; the sea's specks (mirrored cloud rims) sparkle a lot at noon.
 - [ ] Dusk clouds: the far side brownish, not blue-grey (edges fixed in 881ad17).
 - [ ] Morning 0.1: the key adds almost nothing to drops.
