@@ -22,12 +22,9 @@ const el = (id: string): HTMLInputElement => document.getElementById(id) as HTML
 const TAU = Math.PI * 2;
 const ELEVATION = (35 * Math.PI) / 180;
 const BREATH_MS = 10000;
-const BREATHS = 14;
-const state: { turn: number; turning: boolean; phase: number; moves: boolean; squeeze: number } = {
+const state: { turn: number; phase: number; squeeze: number } = {
   turn: (20 * Math.PI) / 180,
-  turning: true,
   phase: 0.38,
-  moves: false,
   squeeze: 1,
 };
 
@@ -49,9 +46,6 @@ const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.m
 function setTurn(deg: number): void {
   const d = ((deg % 360) + 360) % 360;
   state.turn = d * DEG;
-  state.turning = false;
-  el('turning').checked = false;
-  el('turn-land').value = String(d);
   redraw();
 }
 function setFov(deg: number): void {
@@ -73,9 +67,8 @@ function setPan(x: number, z: number): void {
   view.pan = [x * k, z * k];
   redraw();
 }
-/** the angle on screen, in radians: the turn, and the slow turning on top while it is on */
-const turnAt = (f: { t: number }): number =>
-  state.turning ? state.turn + (TAU * f.t) / (BREATHS * BREATH_MS) : state.turn;
+/** the angle on screen, in radians */
+const turnAt = (_f: { t: number }): number => state.turn;
 
 const t0 = performance.now();
 let ground = makeGround();
@@ -117,7 +110,7 @@ function atEye(turn: number, f: Frame): Camera {
   };
 }
 
-const sunAt = (f: Frame): V => sunWay(state.moves ? (f.t / 30000) % 1 : state.phase);
+const sunAt = (_f: Frame): V => sunWay(state.phase);
 const heightOfSun = (f: Frame): number => sunAt(f)[1] / 0.55;
 /** the tree, grown once by the plant code (growth.ts), standing 3.5 m from the person; 5.5 m tall */
 const TREE_AT: [number, number] = [2.2, 2.7];
@@ -275,7 +268,6 @@ const isFull = (frame: HTMLElement): boolean =>
 /** One finger or the mouse looks (the eye) or turns the land (the overview); two fingers pinch to zoom, and pan the overview; Ctrl+wheel zooms; double-tap resets. Each view has a Full screen and a Reset button. */
 function steer(canvas: HTMLCanvasElement, fromEye: boolean): void {
   const frame = canvas.closest('figure') as HTMLElement;
-  const now = (): { t: number } => ({ t: performance.now() - t0 });
   const touchAction = (): void => {
     canvas.style.touchAction = isFull(frame) ? 'none' : 'pan-y';
   };
@@ -401,8 +393,6 @@ function steer(canvas: HTMLCanvasElement, fromEye: boolean): void {
     if (!moved) {
       if (Math.hypot(dx, dy) < 4) return;
       moved = true;
-      // no jump: freeze the slow turning at the angle on screen, and measure from here
-      if (state.turning) setTurn(turnAt(now()) / DEG);
       rebase();
       return;
     }
@@ -411,7 +401,8 @@ function steer(canvas: HTMLCanvasElement, fromEye: boolean): void {
       // the scene follows the finger: dragging right looks left (turn grows), dragging down looks up
       const across = view.fov / canvas.clientWidth;
       setTurn(start.turn + dx * across);
-      if (isFull(frame)) setTilt(start.tilt + dy * across);
+      // a mouse tilts anywhere; a finger only in full screen, since inline its vertical drag scrolls the page
+      if (isFull(frame) || e.pointerType === 'mouse') setTilt(start.tilt + dy * across);
     } else setTurn(start.turn - (dx * 180) / canvas.clientWidth);
   });
   const lift = (e: PointerEvent): void => {
@@ -453,21 +444,14 @@ const bind = (id: string, apply: (v: HTMLInputElement) => void): void => {
   });
   apply(input);
 };
-el('turn-land').addEventListener('input', () => setTurn(Number(el('turn-land').value)));
 bind('compression', (v) => {
   state.squeeze = Number(v.value);
   ground = makeGround(state.squeeze);
   const words = state.squeeze <= 0 ? 'Real' : state.squeeze >= 1 ? 'Compressed' : `${Math.round(state.squeeze * 100)}%`;
   el('compression-value').textContent = words;
 });
-bind('turning', (v) => {
-  state.turning = v.checked;
-});
 bind('sun-phase', (v) => {
   state.phase = Number(v.value);
-});
-bind('sun-moves', (v) => {
-  state.moves = v.checked;
 });
 (window as unknown as { land: typeof state & { view: typeof view } }).land = Object.assign(state, { view });
 // a link can set the view: land.html#turn=120&sun=0.47
