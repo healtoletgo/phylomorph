@@ -303,9 +303,12 @@ function waterAt(t: number): Water {
     pos.set(compress(x, SEA, z, COMPRESSION_RADIUS, t), v * 3);
     const wc = waterColour(R);
     colour.set([wc[0] / 255, wc[1] / 255, wc[2] / 255], v * 3);
-    const cell = 0.008 * R;
-    const tx = 0.3 * (noise(x / cell + 40, z / cell, 95) - 0.5);
-    const tz = 0.3 * (noise(x / cell, z / cell + 40, 96) - 0.5);
+    // the ripples are noise over the mesh's own rows and columns, a cell a few vertices each way: sampled in real metres, the
+    // rings (2% of R apart) were far coarser than the columns (0.4%), and the noise changed fast outward and slowly around: spokes
+    const u = i / 1.5;
+    const w = j / 6;
+    const tx = 0.3 * (noise(u + 40, w, 95) - 0.5);
+    const tz = 0.3 * (noise(u, w + 40, 96) - 0.5);
     const l = Math.hypot(tx, 1, tz);
     nrm.set([tx / l, 1 / l, tz / l], v * 3);
   }
