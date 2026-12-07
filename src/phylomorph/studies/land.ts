@@ -17,10 +17,10 @@ import {
   type Scene,
   stroke,
 } from '../../ink/index.ts';
-import { setOverride, worldNumber } from '../../ink/number.ts';
+import { setOverride, setWorld, worldNumber } from '../../ink/number.ts';
 import { growTree } from '../growth.ts';
 import { sunWay } from '../home-kit.ts';
-import { heightAt, landHeights, ground as makeGround, person as makePerson } from '../land.ts';
+import { landHeights, ground as makeGround, person as makePerson, readHeight, rebuildWorld } from '../land.ts';
 import { demo, page, size } from './study.ts';
 
 const TAU = Math.PI * 2;
@@ -105,7 +105,9 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
     breathStep = k;
     drawAll();
   }, 33);
+setWorld(Number(new URLSearchParams(location.hash.slice(1)).get('world') ?? 0));
 let ground = makeGround();
+let landAir = landHeights();
 const grown = (): number => radiusAt(state.squeeze) / COMPRESSION_RADIUS;
 /** the sun and moon circle a little beyond the disk's rim, at every compression */
 const orbit = (): number => 1.25 * radiusAt(state.squeeze);
@@ -245,7 +247,20 @@ function viewer(id: string, fromEye: boolean): void {
     };
     s.set({ camera: s.add({ camera }) });
     // the air: sunlight scattered by a gas, about the person's eye at the centre; the dark beyond is the canvas, black
+<<<<<<< HEAD
     s.add({ air: { sun: sunAt, moon: moonAt, land: landHeights(), dust: () => weatherNow().dust, clouds: skyAt } });
+=======
+    s.add({
+      air: {
+        sun: sunAt,
+        get land() {
+          return landAir;
+        },
+        dust: () => weatherNow().dust,
+        clouds: skyAt,
+      },
+    });
+>>>>>>> 6a5ec97 (Land: the alpine land from the world's number; the World control)
     // the stars: drops that glow, on a sphere far beyond the air, placed by one number; never smaller than a pixel
     s.add({
       depth: -4,
@@ -278,7 +293,7 @@ function viewer(id: string, fromEye: boolean): void {
       mesh: () => ({ ...ground.sea }),
     });
     // the tree: every point at its real place, through the compression; the page's breath sways it, more toward the top
-    const base = heightAt(Math.hypot(...TREE_AT), Math.atan2(TREE_AT[1], TREE_AT[0]));
+    const base = readHeight(Math.hypot(...TREE_AT), Math.atan2(TREE_AT[1], TREE_AT[0]));
     const swayed = (_f: Frame) => {
       const w = Math.sin((TAU * breathStep) / BREATH_STEPS);
       return (p: V): V => {
@@ -592,6 +607,24 @@ const squeeze = shell.control({
     drawAll();
   },
 });
+const world = shell.control({
+  name: 'world',
+  value: worldNumber(),
+  steps: { min: 0, max: 99999, step: 1 },
+  typed: true,
+  views: ['eye', 'overview'],
+  set: (v) => {
+    setWorld(v);
+    const ms = rebuildWorld();
+    ground = makeGround(state.squeeze);
+    landAir = landHeights();
+    (window as unknown as { worldMs: number }).worldMs = ms;
+    const h = new URLSearchParams(location.hash.slice(1));
+    h.set('world', String(v));
+    history.replaceState(null, '', `#${h}`);
+    drawAll();
+  },
+});
 (window as unknown as { land: typeof state & { view: typeof view } }).land = Object.assign(state, {
   view,
   setSun: sun.set,
@@ -603,11 +636,15 @@ if (hash.has('compression')) squeeze.set(Number(hash.get('compression')));
 if (hash.has('sun')) sun.set(Number(hash.get('sun')));
 if (hash.has('weather')) weatherControl.set(Number(hash.get('weather')));
 if (hash.has('clouds')) cloudsControl.set(Number(hash.get('clouds')));
+<<<<<<< HEAD
 if (hash.has('tilt')) view.tilt = Number(hash.get('tilt'));
 if (hash.has('fov')) setFov(Number(hash.get('fov')));
 if (hash.has('age')) moonAge.set(Number(hash.get('age')));
 if (hash.has('latitude')) moonLatitude.set(Number(hash.get('latitude')));
 void loadMoonMap().then(() => drawAll()); // the moon's map has arrived: draw it
+=======
+void world;
+>>>>>>> 6a5ec97 (Land: the alpine land from the world's number; the World control)
 if (location.hash.includes('shot')) {
   const c = document.getElementById('land-view') as HTMLCanvasElement;
   c.style.cssText += ';position:fixed;left:0;top:0;width:1280px;height:720px;z-index:9;border-radius:0';

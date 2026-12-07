@@ -11,9 +11,11 @@ import {
   type Rgb,
   radiusAt,
 } from '../ink/index.ts';
+import { worldNumber } from '../ink/number.ts';
+import { buildField, matter, readHeight } from './field.ts';
 
-/** the land's one number: every part draws from a sub-stream of it */
-export const LAND = 7;
+export { readHeight };
+
 /** the horizon's real distance: where the drawn distance reaches the scene's radius */
 const FAR = HORIZON;
 const GROWTH = 1.05;
@@ -22,7 +24,8 @@ const AROUND = 400;
 const RIM = 0.5;
 
 const lattice = (ix: number, iy: number, part: number): number => {
-  let h = Math.imul(ix, 0x1b873593) ^ Math.imul(iy, 0x85ebca6b) ^ Math.imul(part * 977 + LAND * 131 + 1, 0xc2b2ae35);
+  let h =
+    Math.imul(ix, 0x1b873593) ^ Math.imul(iy, 0x85ebca6b) ^ Math.imul(part * 977 + worldNumber() * 131 + 1, 0xc2b2ae35);
   h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
   h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
   return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
@@ -79,71 +82,7 @@ function seenNoise(x: number, z: number, part: number, wave: number, R: number, 
   return sum / norm;
 }
 
-/** The land's real height (metres above where the person stands) at real position (R, a), made in real metres from the
- * Cartesian point (x east, z north): the sea to the north past a shore a few hundred metres off, with a bay and headlands; a
- * meadow with a few metres of undulation underfoot; rolling hills of 100 to 400 m across, metres to tens of metres high; and
- * to the south one real range of two ridges, 8 to 15 km off, running across the line of sight. Finer octaves vanish with
- * distance: the far land is smooth. Nothing here depends on the compression: it only maps this land. */
-export function heightAt(R: number, a: number): number {
-  const x = R * Math.cos(a);
-  const z = R * Math.sin(a);
-  const d = offshore(x, z);
-  const inland = smooth(0, 1500, -d);
-  const meadow =
-    // near the person: swells and hollows of 0.1 to 0.5 m over 2 to 6 m, with an open flat patch about 2 m across underfoot
-    (seenNoise(x, z, 12, 5, R, 2) - 0.5) * 0.9 * smooth(1, 2.2, R) +
-    (seenNoise(x, z, 10, 40, R, 3) - 0.5) * 4 * smooth(1, 10, R) +
-    (seenNoise(x, z, 11, 150, R, 2) - 0.5) * 16 * smooth(15, 100, R);
-  // the hills: round swells of about 250 m (tens of metres high) and of about 1.2 km (up to ~100 m, foothills toward the range)
-  const rolling = (seenNoise(x, z, 30, 250, R, 3) - 0.4) * 60 * smooth(60, 400, R) * (0.3 + 0.7 * inland);
-  const broad = (seenNoise(x, z, 31, 1200, R, 3) - 0.3) * 160 * smooth(800, 3000, R) * inland;
-  const land = meadow + rolling + broad + mountains(x, z, R);
-  // the land comes down gently to the beach over the last few hundred metres and goes on below the water as a seabed
-  const shore = smooth(-260, -8, d);
-  const bed = SEA + 0.8 - 60 * (1 - Math.exp(-d / 2000));
-  const rocks = smooth(-25, -8, d) * (1 - smooth(8, 30, d)) * smooth(0.68, 0.8, noise(x / 9, z / 9, 90)) * 1.2;
-  return land * (1 - shore) + bed * shore + rocks;
-}
-
-/** the sea's level, metres below where the person stands, on a low bluff so the sea is a real band below the horizon */
 const SEA = -14;
-/** the sea lies to the north (-z, which the eye faces at turn 0), the range to the south */
-const SEA_AT = -Math.PI / 2;
-/** the range's own axes: s is the distance south of the person, t the distance along the range (east positive) */
-function rangeAxes(x: number, z: number): { s: number; t: number } {
-  return { s: -(x * Math.cos(SEA_AT) + z * Math.sin(SEA_AT)), t: -x * Math.sin(SEA_AT) + z * Math.cos(SEA_AT) };
-}
-/** one range of two ridges across the line of sight, the near about 9.5 km off and 700 to 1100 m high, the far about 12.5 km and
- * 1300 to 2200 m, each rounded, with saddles along its crest, and ending in foothills at about 14 km either side. The far ridge
- * rises above the near one from the eye, so none is hidden. */
-function mountains(x: number, z: number, R: number): number {
-  const { s, t } = rangeAxes(x, z);
-  // the crest line wanders a little, so it is not a ruler
-  const wander = (noise(t / 2500 + 5, 0.5, 55) - 0.5) * 1800;
-  const along = 1 - smooth(10000, 15000, Math.abs(t));
-  const ridge = (at: number, half: number, low: number, high: number, part: number): number => {
-    const across = Math.exp(-(((s - at - wander) / half) ** 2));
-    const crest = low + (high - low) * smooth(0.2, 0.8, seenNoise(t, 0, part, 2600, R, 3));
-    return across * crest;
-  };
-  return along * (ridge(9500, 1500, 700, 1100, 53) + ridge(12500, 1900, 1300, 2200, 54)) * smooth(0, 4000, s);
-}
-/** how far past the waterline the point (x, z) lies, in metres along the way to the sea (negative on land): a shore running
- * across the sea's direction a few hundred metres from the person, with a bay in front of them and headlands either side, its line
- * wandering a little */
-function offshore(x: number, z: number): number {
-  const u = x * Math.cos(SEA_AT) + z * Math.sin(SEA_AT);
-  const v = -x * Math.sin(SEA_AT) + z * Math.cos(SEA_AT);
-  const bay = Math.exp(-((v / 700) ** 2));
-  const headlands = Math.exp(-(((Math.abs(v) - 1500) / 600) ** 2));
-  const coast =
-    260 -
-    130 * bay +
-    380 * headlands +
-    (noise(v / 500 + 3, 0.5, 81) - 0.5) * 260 +
-    (noise(v / 120 + 9, 2.5, 82) - 0.5) * 40;
-  return u - coast;
-}
 /** the water's surface: the sea's own thing, flat at sea level, through the same compression as the land */
 export interface Water {
   pos: Float32Array;
@@ -155,9 +94,9 @@ export interface Water {
 }
 /** the shore at real (R, a): `beach` how much of the sand band lies here, `shallow` how much of the seabed is near the waterline */
 function shoreAt(R: number, a: number): { beach: number; shallow: number; wet: number } {
-  const d = offshore(R * Math.cos(a), R * Math.sin(a));
-  const beach = smooth(-40, -10, d) * (1 - smooth(10, 40, d));
-  return { beach, shallow: smooth(-10, 5, d) * (1 - smooth(60, 260, d)), wet: smooth(-5, 10, d) };
+  const h = readHeight(R, a);
+  const beach = smooth(-15.5, -13.5, h) * (1 - smooth(-11, -8, h));
+  return { beach, shallow: smooth(-18, -14.5, h) * (1 - smooth(-12, -9, h)), wet: 1 - smooth(-14, -11, h) };
 }
 
 const STOPS: [number, Rgb][] = [
@@ -203,10 +142,11 @@ export function colourAt(R: number, a = 0): Rgb {
   const f = fbm(x / 130 + 11, z / 130 + 11, 60, 2);
   const meadow = mix(MEADOW, OCHRE, smooth(0.45, 0.66, f));
   const share = smooth(20, 140, R) * (1 - smooth(2500, 7000, R)) * 0.75;
-  const high = mountains(x, z, R);
+  const high = readHeight(R, a);
+  const m = matter(R, a);
   const range = smooth(150, 600, high);
   // the mountains' own colour: dark forest on the lower slopes, grey-brown rock above; the air makes them blue with distance
-  const slope = mix(FOREST, ROCK, smooth(450, 1300, high));
+  const slope = mix(mix(FOREST, ROCK, Math.max(m.rock, smooth(900, 1900, high))), SNOW, m.snow);
   const far = mix(mix(plain, meadow, share), slope, range);
   // within about 20 m the ground is richer: patches of lush green, dry straw and clover, finer the nearer, and bare earth
   // in the open patch where the person stands
@@ -226,6 +166,7 @@ const TEAL = hex('#2f6f78');
 const GREYBLUE = hex('#8fa8c0');
 const FOREST = hex('#33432f');
 const ROCK = hex('#6a5f55');
+const SNOW = hex('#eef0f4');
 const BEDDARK = hex('#3f6a66');
 /** sand on the beach band, then a seabed of sand going dark with depth; the water is its own surface over it */
 function seaColour(c: Rgb, shore: { beach: number; shallow: number; wet: number }): Rgb {
@@ -263,7 +204,7 @@ export function landHeights(size = 160, extent = FAR): { size: number; extent: n
     for (let i = 0; i < size; i++) {
       const x = ((i + 0.5) / size) * 2 * extent - extent;
       const z = ((j + 0.5) / size) * 2 * extent - extent;
-      data[j * size + i] = heightAt(Math.hypot(x, z), Math.atan2(z, x));
+      data[j * size + i] = readHeight(Math.hypot(x, z), Math.atan2(z, x));
     }
   return { size, extent, data };
 }
@@ -279,7 +220,7 @@ function horizonToward(x: number, y: number, z: number, dx: number, dz: number):
   for (let r = 4; r < FAR; r *= 1.08) {
     const px = x + dx * r;
     const pz = z + dz * r;
-    const h = heightAt(Math.hypot(px, pz), Math.atan2(pz, px));
+    const h = readHeight(Math.hypot(px, pz), Math.atan2(pz, px));
     best = Math.max(best, Math.atan2(h - y - (r * r) / (2 * PLANET), r));
   }
   return best;
@@ -289,6 +230,13 @@ const horizonAt = (x: number, y: number, z: number): [number, number] => [
   horizonToward(x, y, z, ...SET),
 ];
 let worldKept: WorldMesh | undefined;
+/** the world changed: rebuild the field (GPU, read back once) and drop what was made from the old one; returns the milliseconds */
+export function rebuildWorld(): number {
+  const ms = buildField();
+  worldKept = undefined;
+  valleyKept = undefined;
+  return ms;
+}
 /** the land's own world mesh: the same at every compression, so made once. The horizon map is worked on a coarse lattice of the
  * mesh's rows and columns and interpolated between. */
 function landWorld(radii: number[], tri: Uint32Array): WorldMesh {
@@ -298,7 +246,7 @@ function landWorld(radii: number[], tri: Uint32Array): WorldMesh {
   radii.forEach((R, i) => {
     for (let j = 0; j < AROUND; j++) {
       const a = (j / AROUND) * Math.PI * 2;
-      pos.set([R * Math.cos(a), heightAt(R, a), R * Math.sin(a)], (i * AROUND + j) * 3);
+      pos.set([R * Math.cos(a), readHeight(R, a), R * Math.sin(a)], (i * AROUND + j) * 3);
     }
   });
   const nrm = normals(pos, tri, AROUND);
@@ -349,12 +297,12 @@ function waterAt(t: number): Water {
   const radii: number[] = [];
   for (let R = 90; R < FAR; R *= 1.02) radii.push(R);
   radii.push(FAR);
+  const atPolar = (i: number, j: number): [number, number] => [radii[i] ?? FAR, (j / wide) * Math.PI * 2];
   const at = (i: number, j: number): [number, number] => {
-    const R = radii[i] ?? FAR;
-    const a = (j / wide) * Math.PI * 2;
+    const [R, a] = atPolar(i, j);
     return [R * Math.cos(a), R * Math.sin(a)];
   };
-  const wetAt = (i: number, j: number): boolean => offshore(...at(i, j % wide)) > -12;
+  const wetAt = (i: number, j: number): boolean => readHeight(...atPolar(i, j % wide)) < -13;
   const index = new Map<number, number>();
   const pts: number[] = [];
   const take = (i: number, j: number): number => {
@@ -436,7 +384,7 @@ export function ground(t = 1): Ground {
   radii.forEach((R, i) => {
     for (let j = 0; j < AROUND; j++) {
       const a = (j / AROUND) * Math.PI * 2;
-      const [x, y, z] = compress(R * Math.cos(a), heightAt(R, a), R * Math.sin(a), COMPRESSION_RADIUS, t);
+      const [x, y, z] = compress(R * Math.cos(a), readHeight(R, a), R * Math.sin(a), COMPRESSION_RADIUS, t);
       pos.set([x, y, z], (i * AROUND + j) * 3);
       const c = colourAt(R, a);
       colour.set([c[0] / 255, c[1] / 255, c[2] / 255], (i * AROUND + j) * 3);
@@ -534,7 +482,7 @@ function valleys(pos: Float32Array): Float32Array {
       const r = Math.hypot(nx, nz);
       const R = realOf(r);
       const a = Math.atan2(nz, nx);
-      up += heightAt(R, a) * compressionAt(R) - y;
+      up += readHeight(R, a) * compressionAt(R) - y;
     }
     out[v] = 0.25 * smooth(0, 1.2, up / 6);
   }

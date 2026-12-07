@@ -74,6 +74,7 @@ const ICONS = {
   exit: 'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5',
   about: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v6M12 7.5v.5',
   copy: 'M9 9h11v11H9zM5 15V4h11',
+  world: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',
 } as const;
 type Icon = keyof typeof ICONS;
 export const REGISTRY: Record<string, { icon: Icon; label: string }> = {
@@ -89,6 +90,7 @@ export const REGISTRY: Record<string, { icon: Icon; label: string }> = {
   full: { icon: 'full', label: 'Full screen' },
   about: { icon: 'about', label: 'About' },
   copy: { icon: 'copy', label: 'Copy' },
+  world: { icon: 'world', label: 'World' },
 };
 
 const registered = (name: string): { icon: Icon; label: string } => {
@@ -144,6 +146,8 @@ export type Spec = {
   views: string[];
   /** the period of a cyclic number (the Sun's is 1, a day): drawn as a ribbon, dragged without end; the value keeps counting */
   cycle?: number;
+  /** a whole number typed into a field (the World's), with ‹ › beside it, instead of a slider */
+  typed?: boolean;
   show?: (v: number) => string;
   set: (v: number) => void;
 };
@@ -427,13 +431,14 @@ export function page(o: {
             (at) => words(at),
           );
         else if (!Array.isArray(spec.steps)) {
-          const input = node('input', 'range', line);
-          input.type = 'range';
+          const input = node('input', spec.typed ? 'typed' : 'range', line);
+          input.type = spec.typed ? 'number' : 'range';
           input.min = String(spec.steps.min);
           input.max = String(spec.steps.max);
           input.step = String(spec.steps.step);
           input.setAttribute('aria-label', r.label);
-          input.addEventListener('input', () => put(input.valueAsNumber));
+          if (spec.typed) input.addEventListener('change', () => put(Math.round(input.valueAsNumber) || 0));
+          else input.addEventListener('input', () => put(input.valueAsNumber));
           draw = () => {
             input.value = String(entry.v);
           };

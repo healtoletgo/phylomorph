@@ -75,51 +75,56 @@ float swells(vec2 p, uint st, int octaves) {
   }
   return s;
 }
-// the range: ridged noise whose own slope damps each octave (gullies and flutes), after a domain warp
+// the range: broad massifs (domes about 9 km across) carrying ridged noise, whose own slope damps each octave (gullies and
+// flutes), after a domain warp. Five octaves, the finest about 600 m: no single-texel spires, sharp arêtes on broad bases.
 float alpine(vec2 p) {
-  vec2 w = p + 1800.0 * vec2(gn(p / 9000.0, 80u).x, gn(p / 9000.0 + 3.0, 81u).x);
-  vec2 q = w / 7500.0;
+  vec2 w = p + 2200.0 * vec2(gn(p / 11000.0, 80u).x, gn(p / 11000.0 + 3.0, 81u).x);
+  float dome = clamp(0.55 + 1.2 * gn(w / 9000.0, 82u).x, 0.0, 1.0);
+  dome = dome * dome * (3.0 - 2.0 * dome);
+  vec2 q = w / 9500.0;
   float a = 0.0, b = 1.0; vec2 d = vec2(0.0);
-  for (int k = 0; k < 7; k++) {
+  for (int k = 0; k < 5; k++) {
     vec3 n = gn(q, 90u + uint(k));
     float r = 1.0 - abs(n.x) * 1.414;
-    d += -sign(n.x) * n.yz * 1.414 * 0.35;
-    a += b * r * r / (1.0 + dot(d, d));
-    q = TURN * q * 2.07 + 31.0; b *= 0.5;
+    d += -sign(n.x) * n.yz * 1.414 * 0.3;
+    a += b * pow(max(r, 0.0), 1.25) / (1.0 + dot(d, d));
+    q = TURN * q * 2.07 + 31.0; b *= 0.42;
   }
-  return a / 1.3;
+  return (0.3 + 0.8 * dome) * a / 1.5;
 }
 // how far past the shore p lies (metres, negative on land): sea to the north and, farther south, to the east
 float coast(vec2 p) {
   float dn = -p.y - ${SHORE_NORTH.toFixed(1)};
-  float de = (p.x - (7000.0 - 0.33 * p.y)) * 0.95;
+  float de = (p.x - (800.0 - 0.1 * p.y)) * 0.95;
   return max(dn, de) + 380.0 * gn(p / 2600.0, 70u).x;
 }
 float rawLand(vec2 p, float R, float inland) {
-  float tame = 0.15 + 0.85 * inland;
-  float lift = 36.0 * inland;
+  float tame = (0.3 + 0.7 * inland) * (1.0 - 0.85 * smoothstep(0.0, 700.0, p.x));
+  float lift = 36.0 * inland - 320.0 * smoothstep(30.0, 800.0, p.x);
   // the meadow: swells 300 to 1000 m across, rolling 20 to 120 m; fine cover fades with distance
-  float m = 150.0 * swells(p / 800.0, 10u, 3) * tame;
+  float m = 230.0 * swells(p / 1100.0, 10u, 3) * tame * smoothstep(80.0, 500.0, R);
+  m += 45.0 * swells(p / 330.0, 14u, 2) * tame * smoothstep(40.0, 400.0, R);
   m += 0.25 * swells(p / 5.0, 12u, 2) * (1.0 - smoothstep(20.0, 100.0, R)) * smoothstep(1.0, 2.2, R);
   // the foothills: long ridges running along the range, 300 to 900 m
   float s = p.y;
   vec2 fp = vec2(p.x / 1.8, p.y) / 2600.0;
   float foot = (0.55 + swells(fp, 40u, 3)) * (450.0 + 550.0 * smoothstep(3000.0, 10000.0, s));
-  foot *= smoothstep(1200.0, 5500.0, s) * inland;
+  foot *= smoothstep(1200.0, 5500.0, s) * inland * (1.0 - 0.9 * smoothstep(0.0, 1200.0, p.x));
   // the range: peaks to 4 km standing behind the foothills, easing toward the sea
   float env = smoothstep(9500.0, 15500.0, s) * (1.0 - 0.6 * smoothstep(0.0, 5000.0, p.x));
-  float range = 3700.0 * pow(alpine(p), 1.2) * env * inland;
+  float range = 3900.0 * pow(alpine(p), 1.15) * env * inland;
   return m + foot + range + lift;
 }
-float kept(float x) { float f = SEA + 8.0; return 0.5 * (x + f + sqrt((x - f) * (x - f) + 100.0)); }
+float kept(float x, float f) { return 0.5 * (x + f + sqrt((x - f) * (x - f) + 100.0)); }
 float terrainHeight(vec2 p) {
   float R = length(p);
   float d = coast(p);
   float inland = smoothstep(0.0, 1500.0, -d);
-  float home = rawLand(vec2(0.0), 0.0, smoothstep(0.0, 1500.0, -coast(vec2(0.0))));
+  float homeIn = smoothstep(0.0, 1500.0, -coast(vec2(0.0)));
+  float home = rawLand(vec2(0.0), 0.0, homeIn);
   float land = rawLand(p, R, inland) - home;
   // no pools inland: the hollows are smoothly kept above the sea
-  land = kept(land) - kept(0.0);
+  land = kept(land, SEA + 1.0 + 7.0 * inland) - kept(0.0, SEA + 1.0 + 7.0 * homeIn);
   float shore = smoothstep(-260.0, -8.0, d);
   float bed = SEA + 0.8 - 60.0 * (1.0 - exp(-max(d, 0.0) / 2000.0));
   return mix(land, bed, shore);

@@ -82,6 +82,7 @@ export function terrainDebug(): boolean {
   field.build();
   field.read();
   const ms = performance.now() - t0;
+  (window as unknown as { field: unknown }).field = field;
   const prog = compile(
     gl,
     '#version 300 es\nvoid main(){gl_Position=vec4(float((gl_VertexID<<1)&2)*2.0-1.0,float(gl_VertexID&2)*2.0-1.0,0.0,1.0);}',
