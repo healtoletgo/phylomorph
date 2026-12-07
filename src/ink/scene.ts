@@ -6,7 +6,7 @@
 import { type CameraSpec, type Projection, projection, projectMesh, type Vec3 } from './camera.ts';
 import type { Drop } from './drops.ts';
 import type { Frame } from './frame.ts';
-import { type AirView, type Field, type FieldMesh, type Item, type PageDrop, renderer } from './gl.ts';
+import { type AirView, type Field, type FieldMesh, type Item, type PageDrop, renderer, type WorldMesh } from './gl.ts';
 import { onInk, pick, type Target } from './hit.ts';
 import type { KeyLight, Light } from './light.ts';
 import {
@@ -66,6 +66,8 @@ export interface Mesh {
   release?: number;
   /** geometry in the same frame that hides this mesh where it lies in front */
   occludedBy?: Pick<Mesh, 'pos' | 'tri'>;
+  /** its place in the world, in real metres: per vertex position and normal, and the horizon's elevation toward sunrise and sunset */
+  world?: WorldMesh;
   /** per vertex, how shut in it is: see occlusionOf */
   occlusion?: Float32Array;
   /** per vertex, how thick it is (0 thin, 1 thick): see thicknessOf */
@@ -334,6 +336,7 @@ export function scene(
           ...(m.occlusion && { occlusion: m.occlusion }),
           ...(m.thickness && { thickness: m.thickness }),
           ...(m.colour && { colour: m.colour }),
+          ...(m.world && { world: m.world }),
           ...(m.release === undefined ? {} : { release: m.release }),
         };
       } else if (m && (m.release ?? 0) < 1) {

@@ -201,6 +201,7 @@ function viewer(id: string, fromEye: boolean): void {
         tri: ground.tri,
         occlusion: ground.occlusion,
         colour: ground.colour,
+        world: ground.world,
       }),
     });
     s.add({

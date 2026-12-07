@@ -1517,19 +1517,26 @@ void main(){
 }`;
   var MESH_F = 2;
   var VS_MESH = `#version 300 es
-layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in float aOcclusion; layout(location=3) in float aThick; layout(location=4) in vec3 aCol;
+layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in float aOcclusion; layout(location=3) in float aThick; layout(location=4) in vec3 aCol; layout(location=5) in vec3 aWP; layout(location=6) in vec3 aWN; layout(location=7) in vec2 aHz;
 uniform vec2 uRes; uniform vec2 uZ;
-out vec3 vN, vC, vP; out float vZ, vO, vT;
-void main(){ vN=aNrm; vP=aPos; vC=aCol; vO=aOcclusion; vT=aThick; vZ=aPos.z-uZ.x;
+out vec3 vN, vC, vP, vWP, vWN; out vec2 vHz; out float vZ, vO, vT;
+void main(){ vN=aNrm; vWP=aWP; vWN=aWN; vHz=aHz; vP=aPos; vC=aCol; vO=aOcclusion; vT=aThick; vZ=aPos.z-uZ.x;
   gl_Position=vec4(aPos.x/uRes.x*2.-1., 1.-aPos.y/uRes.y*2., 1.-2.*(aPos.z-uZ.x)/max(uZ.y-uZ.x,1e-3)*.98-.01, 1.); }`;
   var FS_MESH = `#version 300 es
 precision highp float;
-in vec3 vN, vC, vP; in float vZ, vO, vT; uniform vec3 uCol, uMore, uLens; uniform vec2 uClear; uniform float uOwn; // uClear: a face that shows nothing (front, back) writes nothing, so it hides nothing behind it
+in vec3 vN, vC, vP, vWP, vWN; in vec2 vHz; in float vZ, vO, vT; uniform vec3 uCol, uMore, uLens, uCr, uCu, uCo, uSun; uniform float uWorld; uniform vec2 uClear; uniform float uOwn; // uClear: a face that shows nothing (front, back) writes nothing, so it hides nothing behind it
  // uOwn: colour per vertex // uMore: its warmth, brightness and halo, as a drop writes them
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2; layout(location=3) out vec4 o3;
-void main(){ float v=${MESH_F}.; vec3 ray=uLens.x>0. ? normalize(vec3((vP.x-uLens.y)/uLens.x, -(vP.y-uLens.z)/uLens.x, -1.)) : vec3(0.,0.,-1.); bool bk=dot(vN,ray)>0.; // a face is a back face when the eye is behind it: by the ray to it, not by the normal's z (a camera inside a sphere sees its inside, whose outward normals face the near side too)
-   if((bk?uClear.y:uClear.x)>.5) discard; vec3 n=normalize(vN); if(bk) n=normalize(vec3(n.xy,.02));
-  o0=vec4(v, v*mix(uCol, vC, uOwn)); o1=vec4(v, v*uMore); o2=vec4(v*vO, v*vT, v, v*(float(bk)+2.*float(vN.z<0.))); o3=v*vec4(normalize(vN).xy, vZ, 1.); }`;
+void main(){ float v=${MESH_F}.;
+  // a mesh with a place in the world: its page normal is the real normal turned by the camera's axes, its distance the real one from
+  // the eye, and its light's visibility the key's elevation against the land's horizon toward the key's bearing (soft over the sun's 0.53 degrees)
+  vec3 nP=vN; float dist=vZ, vis=0.;
+  if(uWorld>.5){ vec3 wn=normalize(vWN); nP=vec3(dot(wn,uCr),dot(wn,uCu),dot(wn,uCo)); dist=length(vWP-vec3(0.,1.87,0.))*1e-3;
+    vec3 src=uSun.y>-.026 ? uSun : -uSun; float el=asin(clamp(src.y,-1.,1.)), hz=(src.x*.6+src.z*.8)>0. ? vHz.x : vHz.y;
+    vis=.05+.95*smoothstep(-.0046,.0046,el-hz); }
+  vec3 ray=uLens.x>0. ? normalize(vec3((vP.x-uLens.y)/uLens.x, -(vP.y-uLens.z)/uLens.x, -1.)) : vec3(0.,0.,-1.); bool bk=dot(nP,ray)>0.; // a face is a back face when the eye is behind it: by the ray to it, not by the normal's z (a camera inside a sphere sees its inside, whose outward normals face the near side too)
+   if((bk?uClear.y:uClear.x)>.5) discard; vec3 n=normalize(nP); if(bk) n=normalize(vec3(n.xy,.02));
+  o0=vec4(v, v*mix(uCol, vC, uOwn)); o1=vec4(v, v*uMore); o2=vec4(v*vO, v*vT, v, v*(float(bk)+2.*float(nP.z<0.)+.45*vis)); o3=v*vec4(normalize(nP).xy, dist, 1.); }`;
   var VS_FULL = `#version 300 es
 out vec2 vUv;
 void main(){ vec2 p=vec2((gl_VertexID<<1)&2, gl_VertexID&2); vUv=p; gl_Position=vec4(p*2.-1., 0., 1.); }`;
@@ -1626,7 +1633,18 @@ void main(){
 uniform vec3 uCam, uCr, uCu, uCo, uSun; uniform vec4 uAP; // the camera and its axes, the sun's direction; range, dust, sun strength, 1 the eye / 2 the overview
 const float KC=10., EYEH=1.87, RPL=6371000., HTOP=100000., HR=8000., HM=1200.;
 const vec3 BR=vec3(5.8e-6,13.5e-6,33.1e-6); const float BM=21e-6, GM=.76;
-float airMass(float c){ float z=min(degrees(acos(clamp(c,-1.,1.))),95.5); return 1./(max(c,0.)+.50572*pow(96.07995-z,-1.6364)); }
+// The optical depth of Rayleigh and Mie from a point at height h along the sun's direction (cosine cz to the local up), valid at every
+// angle: a short march through the spherical shell (cubic spacing, fine where the air is thick). 1e3 where the planet is in the way.
+vec2 sunDepth(float h, float cz){
+  float r0=RPL+h, TOP=RPL+HTOP;
+  if(cz<0. && r0*sqrt(max(1.-cz*cz,0.))<RPL) return vec2(1e3);
+  float smax=-r0*cz+sqrt(max(r0*r0*cz*cz-r0*r0+TOP*TOP,0.));
+  float a=0., odR=0., odM=0.;
+  for(int i=0;i<8;i++){ float b=smax*pow(float(i+1)/8.,3.), m=.5*(a+b); float r=sqrt(max(r0*r0+2.*r0*cz*m+m*m,1.)); float hh=max(r-RPL,0.);
+    odR+=exp(-hh/HR)*(b-a); odM+=exp(-hh/HM)*(b-a); a=b; }
+  return vec2(odR,odM);
+}
+vec3 sunExt(float h, float cz){ vec2 d=sunDepth(h,cz); return exp(-(BR*d.x+vec3(1.1*BM)*uAP.y*d.y)); }
 // Earth's air along a real ray from the eye (O'Neil, GPU Gems 2 ch. 16). w: the direction; dist: the real distance of the surface
 // that stops it, or negative for the sky (the ray runs to the top of the air, or to the curved ground if it points below the horizon).
 // S: the light scattered in; T: the share that crosses; Ts: the sun's share that reaches the end; G: 1 where the ray ends on the ground.
@@ -1647,16 +1665,15 @@ void airAlong(vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float
     float cz=(Ro*uSun.y+tm*cs)/ql;
     float perp=sqrt(max(ql*ql-(cz*ql)*(cz*ql),0.));
     float lit=(cz<0. && perp<RPL) ? 0. : 1.;
-    float dR=exp(-h/HR)*len, dM=exp(-h/HM)*len, m=airMass(cz);
-    vec3 odS=BR*exp(-h/HR)*HR*m+vec3(1.1*BM)*uAP.y*exp(-h/HM)*HM*m;
+    float dR=exp(-h/HR)*len, dM=exp(-h/HM)*len;
     vec3 tv=exp(-(BR*(odR+.5*dR)+vec3(1.1*BM)*uAP.y*(odM+.5*dM)));
-    vec3 tr=exp(-odS)*tv*lit;
+    vec3 tr=sunExt(h,cz)*tv*lit;
     sum+=tr*BR*dR*phR; sumM+=tr*BM*uAP.y*dM*phM;
     odR+=dR; odM+=dM; ta=tb;
   }
   S=uAP.z*(sum+sumM); T=exp(-(BR*odR+vec3(1.1*BM)*uAP.y*odM));
-  { float X=c0+2.*b*tout+tout*tout, ql=sqrt(RPL*RPL+X); hh=max(X/(ql+RPL),0.); float cz=(Ro*uSun.y+tout*cs)/ql, m=airMass(cz); // the sun's light at the end reddens as it climbs through the air
-    Ts=exp(-(BR*exp(-hh/HR)*HR*m+vec3(1.1*BM)*uAP.y*exp(-hh/HM)*HM*m))*smoothstep(-.03,.06,cz); }
+  { float X=c0+2.*b*tout+tout*tout, ql=sqrt(RPL*RPL+X); hh=max(X/(ql+RPL),0.); float cz=(Ro*uSun.y+tout*cs)/ql; // the sun's light at the end reddens as it climbs through the air
+    Ts=sunExt(hh,cz); }
 }
 vec3 airRay(vec3 v){ return normalize(uCr*v.x+uCu*v.y+uCo*v.z); }
 // a surface at the compressed point P: its real distance from the eye (the compression undone) and the direction there
@@ -1687,6 +1704,7 @@ float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
 // one pattern term's value, 0..1, at a place of the surface
 float g2f(vec2 uq){ vec4 g=texture(uF2,clamp(uq,.5*uTexel,uSpan-.5*uTexel)); return floor(g.w/max(g.z,1e-4)+.5); } // the mesh's face flags: 1 back, 2 its outward normal faces away
 float g2b(vec2 uq){ return mod(g2f(uq),2.); }
+float g2v(vec2 uq){ vec4 g=texture(uF2,clamp(uq,.5*uTexel,uSpan-.5*uTexel)); float r=g.w/max(g.z,1e-4); float fr=(r-floor(r+.5))/.45; return fr>.025 ? clamp((fr-.05)/.95,0.,1.) : -1.; } // a world mesh's visibility of its key, or -1 for a surface that has none
 float patV(int k, vec2 uq){
   vec2 pp=vec2(uq.x/uSpan.x, 1.-uq.y/uSpan.y)*uRes, rest=(pp-uBox.xy)/max(uBox.zw,vec2(1.));
   float sc=uPatA[k].x, per=uPatB[k].x, src;
@@ -1828,7 +1846,7 @@ void main(){
   vec2 nxy=g3.xy/max(g3.w,1e-4); vec3 Nm=vec3(nxy, sqrt(max(0.,1.-dot(nxy,nxy)))); if(g2b(uv)>.5) Nm=normalize(vec3(nxy,.02)); // a back face shades as edge-on
   // In the same depth units for every surface, take off the local slope so a smooth surface does not shade itself.
   float sh=0., ksh=0., ao=0.;
-  float key=uKey.w*dr.w;
+  float key=uKey.w*dr.w; float mvis=g2v(uv); if(mvis>=0.) key*=mvis; // the key reaches a mesh by its horizon map, not by a ray over the screen
   // ambient occlusion: once a scene sets ambient or adds a light, ambient reaches less of what nearby surfaces enclose
   bool aoOn=uAmb<.999 || uN>0;
   if((key>0. || aoOn) && F>=1.){
@@ -1860,6 +1878,7 @@ void main(){
         }
         ksh+=smoothstep(tl-.5,tl+1.,hz)/3.;
       }
+      if(mvis>=0.) ksh=0.;
     }
   }
   vec4 g2=texture(uF2,clamp(uv,.5*uTexel,uSpan-.5*uTexel)); float sAl=g2.x/max(g2.z,1e-4), back=g2.w/max(g2.z,1e-4), eAc=clamp(g2.y/max(g2.z,1e-4),0.,1.);
@@ -1963,8 +1982,8 @@ void main(){
   o=vec4(min(c*cov+g.rgb+shine, vec3(alpha)), alpha);
   if(uAP.w>.5 && uLens.x>0.){
     vec3 w=airRay(viewRay(p)); float dist=-1.; bool surf=false; vec3 dir=w;
-    if(uBeyond<.5){ vec4 da=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel)); if(da.w>.5){ surf=true; float z=da.z/da.w+uAZ; float t=(uAP.x-z*uAP.x/uLens.x)/max(-dot(w,uCo),1e-3); dist=realDist(uCam+w*t,dir); } }
-    if(surf || (uBeyond>.5 && uAP.w<1.5)){ vec3 S,T,Ts; float G; airAlong(dir,dist,S,T,Ts,G); vec3 rad=o.rgb/max(o.a,1e-3)*${SURF_LIGHT.toFixed(1)}*T*mix(vec3(1.),Ts,step(0.,dist))*(uBeyond>.5?${STAR_LIGHT.toFixed(2)}*exp(-12.*max(S.r,max(S.g,S.b))):1.); o.rgb=o.a*(1.-exp(-(rad+S))); }
+    if(uBeyond<.5){ vec4 da=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel)); if(da.w>.5){ surf=true; if(g2v(uv)>=0.) dist=da.z/da.w*1000.; else { float z=da.z/da.w+uAZ; float t=(uAP.x-z*uAP.x/uLens.x)/max(-dot(w,uCo),1e-3); dist=realDist(uCam+w*t,dir); } } }
+    if(surf || (uBeyond>.5 && uAP.w<1.5)){ vec3 S,T,Ts; float G; airAlong(dir,dist,S,T,Ts,G); vec3 rad=o.rgb/max(o.a,1e-3)*${SURF_LIGHT.toFixed(1)}*T*(uBeyond>.5?${STAR_LIGHT.toFixed(2)}*exp(-12.*max(S.r,max(S.g,S.b))):1.); o.rgb=o.a*(1.-exp(-(rad+S))); }
   }
   if(uView>.5) o=vec4(vec3(H0/(${SSS_THICK.toFixed(2)}*size))*alpha, alpha); // debug view: the thickness the translucency term reads, 0 thin to 1 thick
 }`;
@@ -2219,6 +2238,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     U["mOwn"] = gl.getUniformLocation(mesh, "uOwn");
     U["mClear"] = gl.getUniformLocation(mesh, "uClear");
     U["mLens"] = gl.getUniformLocation(mesh, "uLens");
+    for (const n of ["uCr", "uCu", "uCo", "uSun", "uWorld"]) U[`m${n.slice(1)}`] = gl.getUniformLocation(mesh, n);
     for (const n of ["uSource", "uBox", "uStep"]) U[`contour:${n}`] = gl.getUniformLocation(contour, n);
     for (const n of ["uContour", "uSurface", "uPixels", "uRetreat", "uWidth", "uColour"])
       U[`surface:${n}`] = gl.getUniformLocation(surface, n);
@@ -2262,15 +2282,21 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     const mbuf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, mbuf);
     gl.enableVertexAttribArray(0);
-    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 44, 0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 80, 0);
     gl.enableVertexAttribArray(1);
-    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 44, 12);
+    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 80, 12);
     gl.enableVertexAttribArray(2);
-    gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 44, 24);
+    gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 80, 24);
     gl.enableVertexAttribArray(3);
-    gl.vertexAttribPointer(3, 1, gl.FLOAT, false, 44, 28);
+    gl.vertexAttribPointer(3, 1, gl.FLOAT, false, 80, 28);
     gl.enableVertexAttribArray(4);
-    gl.vertexAttribPointer(4, 3, gl.FLOAT, false, 44, 32);
+    gl.vertexAttribPointer(4, 3, gl.FLOAT, false, 80, 32);
+    gl.enableVertexAttribArray(5);
+    gl.vertexAttribPointer(5, 3, gl.FLOAT, false, 80, 44);
+    gl.enableVertexAttribArray(6);
+    gl.vertexAttribPointer(6, 3, gl.FLOAT, false, 80, 56);
+    gl.enableVertexAttribArray(7);
+    gl.vertexAttribPointer(7, 2, gl.FLOAT, false, 80, 68);
     const mtri = gl.createBuffer();
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mtri);
     gl.bindVertexArray(null);
@@ -2288,6 +2314,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     );
     return {
       lens: [0, 0, 0],
+      air: null,
       gl,
       field,
       piece,
@@ -2414,6 +2441,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
   function drawGl(G, [fw, fh], items, w, h, W, H, p, night, key, ambient, thicknessView, lens, worldUp, air) {
     const { gl } = G;
     G.counts = { pieces: 0, drops: 0 };
+    G.air = air;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, W, H);
     gl.enable(gl.SCISSOR_TEST);
@@ -2810,9 +2838,9 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
         z1 = Math.max(z1, z);
       }
     }
-    const draw = (pos, tri, nrm, occlusion, thick, colour) => {
-      const v = new Float32Array(pos.length / 3 * 11);
-      for (let i = 0, j = 0; i < pos.length; i += 3, j += 11) {
+    const draw = (pos, tri, nrm, occlusion, thick, colour, world) => {
+      const v = new Float32Array(pos.length / 3 * 20);
+      for (let i = 0, j = 0; i < pos.length; i += 3, j += 20) {
         v[j] = pos[i] ?? 0;
         v[j + 1] = pos[i + 1] ?? 0;
         v[j + 2] = pos[i + 2] ?? 0;
@@ -2824,6 +2852,14 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
         v[j + 8] = colour?.[i] ?? 0;
         v[j + 9] = colour?.[i + 1] ?? 0;
         v[j + 10] = colour?.[i + 2] ?? 0;
+        v[j + 11] = world?.pos[i] ?? 0;
+        v[j + 12] = world?.pos[i + 1] ?? 0;
+        v[j + 13] = world?.pos[i + 2] ?? 0;
+        v[j + 14] = world?.nrm[i] ?? 0;
+        v[j + 15] = world?.nrm[i + 1] ?? 1;
+        v[j + 16] = world?.nrm[i + 2] ?? 0;
+        v[j + 17] = world?.horizon[i / 3 * 2] ?? 0;
+        v[j + 18] = world?.horizon[i / 3 * 2 + 1] ?? 0;
       }
       gl.bufferData(gl.ARRAY_BUFFER, v, gl.STREAM_DRAW);
       if (G.mtriOf !== tri) {
@@ -2853,7 +2889,16 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       draw(m.occludedBy.pos, m.occludedBy.tri);
       gl.colorMask(true, true, true, true);
     }
-    draw(m.pos, m.tri, m.nrm, m.occlusion, m.thickness, m.colour);
+    const air = G.air;
+    const placed = !!(m.world && air);
+    gl.uniform1f(G.U["mWorld"] ?? null, placed ? 1 : 0);
+    if (air) {
+      gl.uniform3f(G.U["mCr"] ?? null, air.right[0], air.right[1], air.right[2]);
+      gl.uniform3f(G.U["mCu"] ?? null, air.up[0], air.up[1], air.up[2]);
+      gl.uniform3f(G.U["mCo"] ?? null, air.out[0], air.out[1], air.out[2]);
+      gl.uniform3f(G.U["mSun"] ?? null, air.sun[0], air.sun[1], air.sun[2]);
+    }
+    draw(m.pos, m.tri, m.nrm, m.occlusion, m.thickness, m.colour, placed ? m.world : void 0);
     gl.disable(gl.DEPTH_TEST);
     gl.enable(gl.BLEND);
     gl.bindVertexArray(G.vao);
@@ -3486,6 +3531,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
             ...m.occlusion && { occlusion: m.occlusion },
             ...m.thickness && { thickness: m.thickness },
             ...m.colour && { colour: m.colour },
+            ...m.world && { world: m.world },
             ...m.release === void 0 ? {} : { release: m.release }
           };
         } else if (m && (m.release ?? 0) < 1) {

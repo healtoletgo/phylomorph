@@ -151,6 +151,7 @@ export interface Water {
   tri: Uint32Array;
   occlusion: Float32Array;
   colour: Float32Array;
+  world: WorldMesh;
 }
 /** the shore at real (R, a): `beach` how much of the sand band lies here, `shallow` how much of the seabed is near the waterline */
 function shoreAt(R: number, a: number): { beach: number; shallow: number; wet: number } {
@@ -233,7 +234,15 @@ function seaColour(c: Rgb, shore: { beach: number; shallow: number; wet: number 
 const waterColour = (R: number): Rgb => mix(TEAL, GREYBLUE, smooth(300, 14000, R));
 
 /** a surface in world metres (x east, y up, z north), as a Mesh is but in the world's axes: one continuous ground */
+/** a mesh's place in the world, in real metres (x, y up, z): the position and normal of each vertex, and the elevation angle of the
+ * land's horizon (planet's curve included) toward the two azimuths the sun and moon ever take, sunrise's then sunset's */
+export interface WorldMesh {
+  pos: Float32Array;
+  nrm: Float32Array;
+  horizon: Float32Array;
+}
 export interface Ground {
+  world: WorldMesh;
   pos: Float32Array;
   nrm: Float32Array;
   tri: Uint32Array;
@@ -245,6 +254,75 @@ export interface Ground {
   rim: { pos: Float32Array; nrm: Float32Array; tri: Uint32Array };
   /** the sea's surface over the seabed */
   sea: Water;
+}
+
+const PLANET = 6371000;
+/** the horizontal bearings the sun and moon ever take (see sunWay in home-kit.ts): sunrise's, then sunset's (its opposite) */
+const RISE: [number, number] = [0.6, 0.8];
+const SET: [number, number] = [-0.6, -0.8];
+/** the elevation angle (radians) of the land's horizon from a real point toward a bearing: the highest of the land along it, each
+ * point dropped by the planet's curve (d^2 / 2R), and no lower than the planet's own horizon at the point's height */
+function horizonToward(x: number, y: number, z: number, dx: number, dz: number): number {
+  let best = -Math.sqrt((2 * Math.max(y, 0)) / PLANET);
+  for (let r = 4; r < FAR; r *= 1.08) {
+    const px = x + dx * r;
+    const pz = z + dz * r;
+    const h = heightAt(Math.hypot(px, pz), Math.atan2(pz, px));
+    best = Math.max(best, Math.atan2(h - y - (r * r) / (2 * PLANET), r));
+  }
+  return best;
+}
+const horizonAt = (x: number, y: number, z: number): [number, number] => [
+  horizonToward(x, y, z, ...RISE),
+  horizonToward(x, y, z, ...SET),
+];
+let worldKept: WorldMesh | undefined;
+/** the land's own world mesh: the same at every compression, so made once. The horizon map is worked on a coarse lattice of the
+ * mesh's rows and columns and interpolated between. */
+function landWorld(radii: number[], tri: Uint32Array): WorldMesh {
+  if (worldKept) return worldKept;
+  const rows = radii.length;
+  const pos = new Float32Array(rows * AROUND * 3);
+  radii.forEach((R, i) => {
+    for (let j = 0; j < AROUND; j++) {
+      const a = (j / AROUND) * Math.PI * 2;
+      pos.set([R * Math.cos(a), heightAt(R, a), R * Math.sin(a)], (i * AROUND + j) * 3);
+    }
+  });
+  const nrm = normals(pos, tri, AROUND);
+  const RS = 3;
+  const CS = 5;
+  const ri = [...new Set([...Array.from({ length: Math.ceil(rows / RS) }, (_, k) => k * RS), rows - 1])];
+  const cn = AROUND / CS;
+  const coarse = new Float32Array(ri.length * cn * 2);
+  ri.forEach((i, ci) => {
+    for (let cj = 0; cj < cn; cj++) {
+      const k = (i * AROUND + cj * CS) * 3;
+      coarse.set(horizonAt(pos[k] ?? 0, pos[k + 1] ?? 0, pos[k + 2] ?? 0), (ci * cn + cj) * 2);
+    }
+  });
+  const horizon = new Float32Array(rows * AROUND * 2);
+  let c0 = 0;
+  for (let i = 0; i < rows; i++) {
+    while (c0 < ri.length - 2 && (ri[c0 + 1] ?? 0) <= i) c0++;
+    const ra = ri[c0] ?? 0;
+    const rb = ri[c0 + 1] ?? ra;
+    const fr = rb === ra ? 0 : Math.min(1, (i - ra) / (rb - ra));
+    for (let j = 0; j < AROUND; j++) {
+      const u = j / CS;
+      const j0 = Math.floor(u) % cn;
+      const j1 = (j0 + 1) % cn;
+      const fj = u - Math.floor(u);
+      for (let k = 0; k < 2; k++) {
+        const at = (c: number, jj: number) => coarse[(c * cn + jj) * 2 + k] ?? 0;
+        const lo = at(c0, j0) * (1 - fj) + at(c0, j1) * fj;
+        const hi = at(c0 + 1, j0) * (1 - fj) + at(c0 + 1, j1) * fj;
+        horizon[(i * AROUND + j) * 2 + k] = lo * (1 - fr) + hi * fr;
+      }
+    }
+  }
+  worldKept = { pos, nrm, horizon };
+  return worldKept;
 }
 
 /** the real distance at which the map puts a drawn distance r */
@@ -291,12 +369,27 @@ function waterAt(t: number): Water {
   const pos = new Float32Array(n * 3);
   const nrm = new Float32Array(n * 3);
   const colour = new Float32Array(n * 3);
+  const wpos = new Float32Array(n * 3);
+  const hz = new Float32Array(n * 2);
+  const seen = new Map<number, [number, number]>();
   for (let v = 0; v < n; v++) {
     const i = pts[v * 3] ?? 0;
     const j = pts[v * 3 + 1] ?? 0;
     const R = radii[i] ?? FAR;
     const [x, z] = at(i, j);
     pos.set(compress(x, SEA, z, COMPRESSION_RADIUS, t), v * 3);
+    wpos.set([x, SEA, z], v * 3);
+    // the horizon changes slowly over the water: worked at every third ring and 16th column, the nearest taken
+    const ci = Math.round(i / 3);
+    const cj = Math.round((pts[v * 3 + 1] ?? 0) / 16);
+    const key = ci * 1000 + cj;
+    let h = seen.get(key);
+    if (!h) {
+      const [cx, cz] = at(Math.min(ci * 3, radii.length - 1), (cj * 16) % wide);
+      h = horizonAt(cx, SEA, cz);
+      seen.set(key, h);
+    }
+    hz.set(h, v * 2);
     const wc = waterColour(R);
     colour.set([wc[0] / 255, wc[1] / 255, wc[2] / 255], v * 3);
     // the ripples are noise over the mesh's own rows and columns, a cell a few vertices each way: sampled in real metres, the
@@ -308,7 +401,14 @@ function waterAt(t: number): Water {
     const l = Math.hypot(tx, 1, tz);
     nrm.set([tx / l, 1 / l, tz / l], v * 3);
   }
-  return { pos, nrm, tri: Uint32Array.from(tri), occlusion: new Float32Array(n), colour };
+  return {
+    pos,
+    nrm,
+    tri: Uint32Array.from(tri),
+    occlusion: new Float32Array(n),
+    colour,
+    world: { pos: wpos, nrm, horizon: hz },
+  };
 }
 
 let valleyKept: Float32Array | undefined;
@@ -343,6 +443,7 @@ export function ground(t = 1): Ground {
       n += 6;
     }
   const nrm = normals(pos, tri, AROUND);
+  const world = landWorld(radii, tri);
   // shading by the valleys is read once, on the compressed disk (its hollows are the same hollows at every t)
   if (t === 1) valleyKept = valleys(pos);
   const occlusion = valleyKept ?? ground(1).occlusion;
@@ -365,7 +466,7 @@ export function ground(t = 1): Ground {
     wallTri.set([j, AROUND + j, j1, j1, AROUND + j, AROUND + j1], j * 6);
   }
   const sea = waterAt(t);
-  return { pos, nrm, tri, occlusion, colour, across: AROUND, sea, rim: { pos: wall, nrm: wallN, tri: wallTri } };
+  return { world, pos, nrm, tri, occlusion, colour, across: AROUND, sea, rim: { pos: wall, nrm: wallN, tri: wallTri } };
 }
 
 /** area-weighted vertex normals of the compressed surface, pointing up */
