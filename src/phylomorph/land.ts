@@ -256,6 +256,18 @@ export interface Ground {
   sea: Water;
 }
 
+/** the real land's heights on a square grid over ±extent metres (x east, z north), for the ridges' shadow in the air */
+export function landHeights(size = 160, extent = FAR): { size: number; extent: number; data: Float32Array } {
+  const data = new Float32Array(size * size);
+  for (let j = 0; j < size; j++)
+    for (let i = 0; i < size; i++) {
+      const x = ((i + 0.5) / size) * 2 * extent - extent;
+      const z = ((j + 0.5) / size) * 2 * extent - extent;
+      data[j * size + i] = heightAt(Math.hypot(x, z), Math.atan2(z, x));
+    }
+  return { size, extent, data };
+}
+
 const PLANET = 6371000;
 /** the horizontal bearings the sun and moon ever take (see sunWay in home-kit.ts): sunrise's, then sunset's (its opposite) */
 const RISE: [number, number] = [0.6, 0.8];

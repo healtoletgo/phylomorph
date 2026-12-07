@@ -14,7 +14,7 @@ import {
 } from '../../ink/index.ts';
 import { growTree } from '../growth.ts';
 import { sunWay } from '../home-kit.ts';
-import { heightAt, ground as makeGround, person as makePerson } from '../land.ts';
+import { heightAt, landHeights, ground as makeGround, person as makePerson } from '../land.ts';
 import { ambientAt } from '../sky.ts';
 import { demo, size } from './study.ts';
 
@@ -177,7 +177,7 @@ function viewer(id: string, fromEye: boolean): void {
   function build(s: Scene): void {
     s.set({ camera: s.add({ camera }) });
     // the air: sunlight scattered by a gas, about the person's eye at the centre; the dark beyond is the canvas, black
-    s.add({ air: { sun: sunAt } });
+    s.add({ air: { sun: sunAt, land: landHeights() } });
     // the stars: drops that glow, on a sphere far beyond the air, placed by one number; never smaller than a pixel
     s.add({
       depth: -4,

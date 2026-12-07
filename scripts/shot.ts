@@ -104,6 +104,14 @@ try {
   ws.addEventListener('message', (m) => {
     const d = JSON.parse(String(m.data));
     if (d.id) pend.get(d.id)?.(d);
+    if (d.method === 'Runtime.exceptionThrown')
+      process.stderr.write(
+        `page error: ${JSON.stringify(d.params.exceptionDetails?.exception?.description ?? d.params.exceptionDetails?.text).slice(0, 1500)}\n`,
+      );
+    if (d.method === 'Runtime.consoleAPICalled' && (d.params.type === 'error' || d.params.type === 'warning'))
+      process.stderr.write(
+        `console error: ${JSON.stringify(d.params.args?.[0]?.value ?? d.params.args?.[0]?.description).slice(0, 1500)}\n`,
+      );
   });
   const send = (method: string, params = {}) =>
     new Promise<Reply>((r) => {
@@ -114,6 +122,7 @@ try {
   const evaluate = async (expression: string): Promise<unknown> =>
     (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result?.result?.value;
   await send('Page.enable');
+  await send('Runtime.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
   await send('Page.navigate', { url: `http://127.0.0.1:${served}/${page}` });
   await sleep(Math.min(wait, 1500));

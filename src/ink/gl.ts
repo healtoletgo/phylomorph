@@ -12,6 +12,7 @@
 // The ink buffer is written down once, in docs/ink/core.html section 4. Drops fill it by summing their shares; the mesh
 // path fills it with triangles (a close run of drops as its strip, field.ts), so light, edge, shadow and focus never
 // need to know which.
+import { AIR_GLSL, airTables, MS_N, TR_H, TR_W } from './air.ts';
 import { halfWidthOf, STROKE_SPACING } from './drops.ts';
 import { CUT, coverage, HI, keptStrips, LO, PEAK, type Piece, pieceAt, SOFT2, shareAt, thickness } from './field.ts';
 import {
@@ -354,22 +355,11 @@ const SURF_LIGHT = 2.2;
 const STAR_LIGHT = 0.2;
 const AIR = `
 uniform vec3 uCam, uCr, uCu, uCo, uSun; uniform vec4 uAP; // the camera and its axes, the sun's direction; range, dust, sun strength, 1 the eye / 2 the overview
-const float KC=10., EYEH=1.87, RPL=6371000., HTOP=100000., HR=8000., HM=1200.;
-const vec3 BR=vec3(5.8e-6,13.5e-6,33.1e-6); const float BM=21e-6, GM=.76;
-// The optical depth of Rayleigh and Mie from a point at height h along the sun's direction (cosine cz to the local up), valid at every
-// angle: a short march through the spherical shell (cubic spacing, fine where the air is thick). 1e3 where the planet is in the way.
-vec2 sunDepth(float h, float cz){
-  float r0=RPL+h, TOP=RPL+HTOP;
-  if(cz<0. && r0*sqrt(max(1.-cz*cz,0.))<RPL) return vec2(1e3);
-  float smax=-r0*cz+sqrt(max(r0*r0*cz*cz-r0*r0+TOP*TOP,0.));
-  float a=0., odR=0., odM=0.;
-  for(int i=0;i<8;i++){ float b=smax*pow(float(i+1)/8.,3.), m=.5*(a+b); float r=sqrt(max(r0*r0+2.*r0*cz*m+m*m,1.)); float hh=max(r-RPL,0.);
-    odR+=exp(-hh/HR)*(b-a); odM+=exp(-hh/HM)*(b-a); a=b; }
-  return vec2(odR,odM);
-}
-vec3 sunExt(float h, float cz){ vec2 d=sunDepth(h,cz); return exp(-(BR*d.x+vec3(1.1*BM)*uAP.y*d.y)); }
-// Earth's air along a real ray from the eye (O'Neil, GPU Gems 2 ch. 16). w: the direction; dist: the real distance of the surface
-// that stops it, or negative for the sky (the ray runs to the top of the air, or to the curved ground if it points below the horizon).
+const float KC=10., EYEH=1.87, RPL=6371000., HTOP=100000.;
+${AIR_GLSL}
+// Earth's air along a real ray from the eye (Hillaire 2020: Rayleigh, Mie, ozone, the sun's transmittance and the multiple scattering
+// from tables, the ridges' shadow in the air). w: the direction; dist: the real distance of the surface that stops it, or negative for
+// the sky (the ray runs to the top of the air, or to the curved ground if it points below the horizon).
 // S: the light scattered in; T: the share that crosses; Ts: the sun's share that reaches the end; G: 1 where the ray ends on the ground.
 void airAlong(vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float G){
   S=vec3(0.); T=vec3(1.); Ts=vec3(1.); G=0.;
@@ -379,24 +369,27 @@ void airAlong(vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float
   if(b<0. && dG>=0.){ float tg=-b-sqrt(dG); if(tg>0. && tg<tout){ tout=tg; G=1.; } }
   if(dist>0. && dist<tout){ tout=dist; G=0.; }
   if(tout<=0.) return;
-  const int N=16; float odR=0., odM=0.; vec3 sum=vec3(0.), sumM=vec3(0.);
-  float ta=0., cs=dot(w,uSun), phR=.0597*(1.+cs*cs), phM=(1.-GM*GM)/(12.566*pow(1.+GM*GM-2.*GM*cs,1.5));
-  float hh=EYEH;
+  const int N=16; vec3 od=vec3(0.), sum=vec3(0.);
+  float ta=0., cs=dot(w,uSun), phR=.0597*(1.+cs*cs);
+  float phM=.1193*(1.-GM*GM)/(2.+GM*GM)*(1.+cs*cs)/pow(1.+GM*GM-2.*GM*cs,1.5); // Cornette-Shanks
   for(int i=0;i<N;i++){
     float tb=tout*pow(float(i+1)/float(N),3.), tm=.5*(ta+tb), len=tb-ta;
     float X=c0+2.*b*tm+tm*tm, ql=sqrt(RPL*RPL+X), h=max(X/(ql+RPL),0.);
     float cz=(Ro*uSun.y+tm*cs)/ql;
     float perp=sqrt(max(ql*ql-(cz*ql)*(cz*ql),0.));
     float lit=(cz<0. && perp<RPL) ? 0. : 1.;
-    float dR=exp(-h/HR)*len, dM=exp(-h/HM)*len;
-    vec3 tv=exp(-(BR*(odR+.5*dR)+vec3(1.1*BM)*uAP.y*(odM+.5*dM)));
-    vec3 tr=sunExt(h,cz)*tv*lit;
-    sum+=tr*BR*dR*phR; sumM+=tr*BM*uAP.y*dM*phM;
-    odR+=dR; odM+=dM; ta=tb;
+    float dR=exp(-h/HR)*len, dM=exp(-h/HM)*len*uAP.y;
+    vec3 ext=BR*dR+vec3(MEX)*dM+BO*ozone(h)*len;
+    vec3 tv=exp(-(od+.5*ext));
+    vec3 sct=BR*dR+vec3(MSC)*dM;
+    float vis=lit*ridgeVis(vec3(0.,EYEH,0.)+w*tm, uSun);
+    vec3 ts=trans(RPL+h,min(cz,1.))*vis;
+    sum+=tv*(ts*(BR*dR*phR+vec3(MSC)*dM*phM)+multi(h,cz)*sct);
+    od+=ext; ta=tb;
   }
-  S=uAP.z*(sum+sumM); T=exp(-(BR*odR+vec3(1.1*BM)*uAP.y*odM));
-  { float X=c0+2.*b*tout+tout*tout, ql=sqrt(RPL*RPL+X); hh=max(X/(ql+RPL),0.); float cz=(Ro*uSun.y+tout*cs)/ql; // the sun's light at the end reddens as it climbs through the air
-    Ts=sunExt(hh,cz); }
+  S=uAP.z*sum; T=exp(-od);
+  { float X=c0+2.*b*tout+tout*tout, ql=sqrt(RPL*RPL+X); float hh=max(X/(ql+RPL),0.); float cz=(Ro*uSun.y+tout*cs)/ql; // the sun's light at the end reddens as it climbs through the air
+    Ts=cz<0. && ql*sqrt(max(1.-cz*cz,0.))<RPL ? vec3(0.) : trans(RPL+hh,min(cz,1.)); }
 }
 vec3 airRay(vec3 v){ return normalize(uCr*v.x+uCu*v.y+uCo*v.z); }
 // a surface at the compressed point P: its real distance from the eye (the compression undone) and the direction there
@@ -746,9 +739,17 @@ export interface AirView {
   sun: readonly [number, number, number];
   dust: number;
   strength: number;
+  /** the real land's heights (metres above where the person stands) on a square grid, size x size, about the eye: for the ridges' shadow in the air */
+  land?: LandHeights;
+}
+/** the land's heights over [-extent, extent] in x (east) and z (north) */
+export interface LandHeights {
+  size: number;
+  extent: number;
+  data: Float32Array;
 }
 let MESH_Z0 = 0;
-const AIR_NAMES = ['uCam', 'uCr', 'uCu', 'uCo', 'uSun', 'uAP'] as const;
+const AIR_NAMES = ['uCam', 'uCr', 'uCu', 'uCo', 'uSun', 'uAP', 'uTr', 'uMs', 'uLand', 'uLP'] as const;
 
 interface Gl {
   sky: WebGLProgram;
@@ -1088,7 +1089,7 @@ function setUp(gl: WebGL2RenderingContext): Gl {
   U['fMerge'] = gl.getUniformLocation(field, 'uMerge');
   U['pMerge'] = gl.getUniformLocation(piece, 'uMerge');
   U['pRelief'] = gl.getUniformLocation(piece, 'uRelief');
-  for (const n of 'uF0 uF1 uF2 uF3 uRel uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uView uHorizon uLight uEdgeInk uKeyC uLightA uDrawn uDrawnB uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uRaster uSurface uKey uTint uLens uUp uCam uCr uCu uCo uSun uAP uAZ uBeyond'.split(
+  for (const n of 'uF0 uF1 uF2 uF3 uRel uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uView uHorizon uLight uEdgeInk uKeyC uLightA uDrawn uDrawnB uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uRaster uSurface uKey uTint uLens uUp uCam uCr uCu uCo uSun uAP uTr uMs uLand uLP uAZ uBeyond'.split(
     ' ',
   ))
     U[n] = gl.getUniformLocation(ink, n);
@@ -1648,6 +1649,61 @@ function setAir(
   gl.uniform3f(at('uSun'), a.sun[0], a.sun[1], a.sun[2]);
   const eye = Math.hypot(a.at[0], a.at[2]) < 0.01 && Math.abs(a.at[1] - 1.87) < 0.01;
   gl.uniform4f(at('uAP'), a.range, a.dust, a.strength, focal > 0 ? (eye ? 1 : 2) : 0);
+  const t = airTextures(gl, a.land);
+  gl.activeTexture(gl.TEXTURE5);
+  gl.bindTexture(gl.TEXTURE_2D, t.tr);
+  gl.activeTexture(gl.TEXTURE6);
+  gl.bindTexture(gl.TEXTURE_2D, t.ms);
+  gl.activeTexture(gl.TEXTURE7);
+  gl.bindTexture(gl.TEXTURE_2D, t.land);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.uniform1i(at('uTr'), 5);
+  gl.uniform1i(at('uMs'), 6);
+  gl.uniform1i(at('uLand'), 7);
+  gl.uniform4f(at('uLP'), a.land?.extent ?? 1, a.land ? 1 : 0, 0, 0);
+}
+
+interface AirTex {
+  tr: WebGLTexture | null;
+  ms: WebGLTexture | null;
+  land: WebGLTexture | null;
+  kept?: LandHeights;
+}
+const AIR_TEX = new WeakMap<WebGL2RenderingContext, AirTex>();
+/** the transmittance and multiple-scattering tables, built once per context, and the land's heights as the scene gives them */
+function airTextures(gl: WebGL2RenderingContext, land: LandHeights | undefined): AirTex {
+  let t = AIR_TEX.get(gl);
+  const makeTex = (internal: number, format: number, w: number, h: number, data: Float32Array): WebGLTexture | null => {
+    const tx = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tx);
+    gl.texImage2D(gl.TEXTURE_2D, 0, internal, w, h, 0, format, gl.FLOAT, data);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return tx;
+  };
+  if (!t) {
+    const tb = airTables();
+    t = {
+      tr: makeTex(gl.RGBA16F, gl.RGBA, TR_W, TR_H, tb.tr),
+      ms: makeTex(gl.RGBA16F, gl.RGBA, MS_N, MS_N, tb.ms),
+      land: makeTex(gl.R16F, gl.RED, 1, 1, new Float32Array(1)),
+    };
+    AIR_TEX.set(gl, t);
+  }
+  if (land && t.kept !== land) {
+    t.kept = land;
+    gl.deleteTexture(t.land);
+    t.land = makeTex(
+      gl.R16F,
+      gl.RED,
+      land.size,
+      land.size,
+      land.data.map((v) => v / 1000),
+    );
+  }
+  return t;
 }
 
 /** Write the mesh's distance from the contour back as ink, before drops add their own shares. */

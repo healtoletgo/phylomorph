@@ -1,0 +1,200 @@
+/**
+ * The air's constants and tables: Hillaire 2020 (EGSR, "A Scalable and Production Ready Sky and Atmosphere Rendering
+ * Technique"): Rayleigh, Mie (Cornette-Shanks) and an ozone layer, on a spherical Earth, in metres. The transmittance table and
+ * the multiple-scattering table are built here once, on the CPU, and uploaded as small float textures (gl.ts); the same
+ * transmittance, direct, is the CPU twin that gives the sun's and moon's colour at the eye (sunTransmittance). The shader's
+ * constants (the AIR block in gl.ts) are these, written from AIR_GLSL below.
+ */
+
+export const PLANET = 6371000;
+export const TOP = 100000;
+export const RAYLEIGH_H = 8000;
+export const MIE_H = 1200;
+export const RAYLEIGH: readonly [number, number, number] = [5.802e-6, 13.558e-6, 33.1e-6];
+export const MIE_SCATTER = 3.996e-6;
+export const MIE_EXTINCT = 4.44e-6;
+export const OZONE: readonly [number, number, number] = [0.65e-6, 1.881e-6, 0.085e-6];
+export const MIE_G = 0.8;
+/** the ground's albedo in the multiple-scattering table, and for the ground bounce of the ambient (2b) */
+export const GROUND_ALBEDO = 0.3;
+export const EYE_HEIGHT = 1.87;
+
+export const TR_W = 256;
+export const TR_H = 64;
+export const MS_N = 32;
+
+const R_TOP = PLANET + TOP;
+const H_TOP = Math.sqrt(R_TOP * R_TOP - PLANET * PLANET);
+
+/** ozone density 0..1: a tent, 0 at 10 km, 1 at 25 km, 0 at 40 km */
+const ozoneAt = (h: number): number => Math.max(0, h < 25000 ? h / 15000 - 2 / 3 : -h / 15000 + 8 / 3);
+
+/** the extinction (per metre, rgb) of the air at height h */
+export function extinctionAt(h: number, dust = 1): [number, number, number] {
+  const r = Math.exp(-h / RAYLEIGH_H);
+  const m = Math.exp(-h / MIE_H) * dust;
+  const o = ozoneAt(h);
+  return [
+    RAYLEIGH[0] * r + MIE_EXTINCT * m + OZONE[0] * o,
+    RAYLEIGH[1] * r + MIE_EXTINCT * m + OZONE[1] * o,
+    RAYLEIGH[2] * r + MIE_EXTINCT * m + OZONE[2] * o,
+  ];
+}
+
+/** the distance from radius r along a direction with cosine mu to the local up, to the top of the air */
+const toTop = (r: number, mu: number): number =>
+  -r * mu + Math.sqrt(Math.max(r * r * mu * mu - r * r + R_TOP * R_TOP, 0));
+
+/** the share of light (rgb) that crosses from radius r, along cosine mu to the up, to the top of the air */
+function transmittance(r: number, mu: number): [number, number, number] {
+  const d = toTop(r, mu);
+  const N = 48;
+  let a = 0;
+  const od = [0, 0, 0];
+  for (let i = 0; i < N; i++) {
+    const b = d * ((i + 1) / N) ** 2;
+    const m = 0.5 * (a + b);
+    const rr = Math.sqrt(Math.max(r * r + 2 * r * mu * m + m * m, PLANET * PLANET));
+    const e = extinctionAt(rr - PLANET);
+    for (let k = 0; k < 3; k++) od[k] = (od[k] ?? 0) + (e[k] as number) * (b - a);
+    a = b;
+  }
+  return [Math.exp(-(od[0] ?? 0)), Math.exp(-(od[1] ?? 0)), Math.exp(-(od[2] ?? 0))];
+}
+
+/** the sun's (or the moon's) light at a height h metres up and cosine cz to the up: its transmittance, rgb, 0 if the planet is in
+ * the way. The CPU twin of the shader's: the same constants and the same integral. */
+export function sunTransmittance(h: number, cz: number): [number, number, number] {
+  const r = PLANET + h;
+  if (cz < 0 && r * Math.sqrt(Math.max(1 - cz * cz, 0)) < PLANET) return [0, 0, 0];
+  return transmittance(r, cz);
+}
+
+export interface AirTables {
+  /** TR_W x TR_H, rgba: the transmittance table by (distance to the top of the air, height) as Hillaire parameterises it */
+  tr: Float32Array;
+  /** MS_N x MS_N, rgba: the multiply scattered light per unit of scattering, by (sun cosine * .5 + .5, height / TOP) */
+  ms: Float32Array;
+}
+
+function lookupTr(tr: Float32Array, r: number, mu: number): [number, number, number] {
+  const rho = Math.sqrt(Math.max(r * r - PLANET * PLANET, 0));
+  const d = toTop(r, mu);
+  const dmin = R_TOP - r;
+  const dmax = rho + H_TOP;
+  const u = Math.min(1, Math.max(0, (d - dmin) / (dmax - dmin))) * (TR_W - 1);
+  const v = Math.min(1, Math.max(0, rho / H_TOP)) * (TR_H - 1);
+  const x0 = Math.floor(u);
+  const y0 = Math.floor(v);
+  const x1 = Math.min(TR_W - 1, x0 + 1);
+  const y1 = Math.min(TR_H - 1, y0 + 1);
+  const fx = u - x0;
+  const fy = v - y0;
+  const out: [number, number, number] = [0, 0, 0];
+  for (let k = 0; k < 3; k++) {
+    const at = (x: number, y: number) => tr[(y * TR_W + x) * 4 + k] ?? 0;
+    out[k] = (at(x0, y0) * (1 - fx) + at(x1, y0) * fx) * (1 - fy) + (at(x0, y1) * (1 - fx) + at(x1, y1) * fx) * fy;
+  }
+  return out;
+}
+
+let kept: AirTables | undefined;
+/** both tables, built once (a few tens of milliseconds) */
+export function airTables(): AirTables {
+  if (kept) return kept;
+  const tr = new Float32Array(TR_W * TR_H * 4);
+  for (let y = 0; y < TR_H; y++) {
+    const rho = H_TOP * (y / (TR_H - 1));
+    const r = Math.sqrt(rho * rho + PLANET * PLANET);
+    for (let x = 0; x < TR_W; x++) {
+      const d = R_TOP - r + (x / (TR_W - 1)) * (rho + H_TOP - (R_TOP - r));
+      const mu = d <= 0 ? 1 : Math.max(-1, Math.min(1, (H_TOP * H_TOP - rho * rho - d * d) / (2 * r * d)));
+      const t = transmittance(r, mu);
+      tr.set([t[0], t[1], t[2], 1], (y * TR_W + x) * 4);
+    }
+  }
+  // multiple scattering (Hillaire 5.5): at a point, the light that reaches it once scattered, from the sun, over a sphere of
+  // directions, and the share F that scatters again (isotropic): the sum of all orders is L2 / (1 - F)
+  const DIRS = 64;
+  const STEPS = 20;
+  const ms = new Float32Array(MS_N * MS_N * 4);
+  for (let y = 0; y < MS_N; y++) {
+    const r = PLANET + 1 + (y / (MS_N - 1)) * (TOP - 2);
+    for (let x = 0; x < MS_N; x++) {
+      const c = (x / (MS_N - 1)) * 2 - 1;
+      const sun = [Math.sqrt(1 - c * c), c, 0] as const;
+      const L = [0, 0, 0];
+      const F = [0, 0, 0];
+      for (let n = 0; n < DIRS; n++) {
+        const cy = 1 - (2 * (n + 0.5)) / DIRS;
+        const sy = Math.sqrt(1 - cy * cy);
+        const ph = n * 2.399963229728653;
+        const w = [sy * Math.cos(ph), cy, sy * Math.sin(ph)] as const;
+        // the ray from (0, r, 0) to the planet or the top
+        const b = r * w[1];
+        const dTop = -b + Math.sqrt(b * b - r * r + R_TOP * R_TOP);
+        const dG = b * b - r * r + PLANET * PLANET;
+        const hit = b < 0 && dG >= 0;
+        const len = hit ? -b - Math.sqrt(dG) : dTop;
+        const dt = len / STEPS;
+        const th = [1, 1, 1];
+        for (let i = 0; i < STEPS; i++) {
+          const m = (i + 0.5) * dt;
+          const q = [w[0] * m, r + w[1] * m, w[2] * m];
+          const qr = Math.hypot(q[0] ?? 0, q[1] ?? 0, q[2] ?? 0);
+          const up = [(q[0] ?? 0) / qr, (q[1] ?? 0) / qr, (q[2] ?? 0) / qr];
+          const cz = (up[0] ?? 0) * sun[0] + (up[1] ?? 0) * sun[1];
+          const lit = cz < 0 && qr * Math.sqrt(Math.max(1 - cz * cz, 0)) < PLANET ? 0 : 1;
+          const h = qr - PLANET;
+          const e = extinctionAt(h);
+          const ts = lit ? lookupTr(tr, qr, Math.min(1, cz)) : [0, 0, 0];
+          const rr = Math.exp(-h / RAYLEIGH_H);
+          const mm = Math.exp(-h / MIE_H);
+          for (let k = 0; k < 3; k++) {
+            const sc = (RAYLEIGH[k] ?? 0) * rr + MIE_SCATTER * mm;
+            const tv = Math.exp(-(e[k] as number) * dt);
+            L[k] = (L[k] ?? 0) + ((th[k] ?? 0) * sc * (ts[k] ?? 0) * dt) / (4 * Math.PI) / DIRS;
+            F[k] = (F[k] ?? 0) + ((th[k] ?? 0) * sc * dt) / DIRS;
+            th[k] = (th[k] ?? 0) * tv;
+          }
+        }
+        if (hit) {
+          const q = [w[0] * len, r + w[1] * len, w[2] * len];
+          const qr = Math.hypot(q[0] ?? 0, q[1] ?? 0, q[2] ?? 0);
+          const nz = ((q[0] ?? 0) * sun[0] + (q[1] ?? 0) * sun[1]) / qr;
+          const ts = nz > 0 ? lookupTr(tr, PLANET, Math.min(1, nz)) : [0, 0, 0];
+          for (let k = 0; k < 3; k++)
+            L[k] = (L[k] ?? 0) + ((th[k] ?? 0) * (ts[k] ?? 0) * Math.max(nz, 0) * GROUND_ALBEDO) / Math.PI / DIRS;
+        }
+      }
+      const o = (y * MS_N + x) * 4;
+      for (let k = 0; k < 3; k++) ms[o + k] = (L[k] ?? 0) / (1 - Math.min(F[k] ?? 0, 0.95));
+      ms[o + 3] = 1;
+    }
+  }
+  kept = { tr, ms };
+  return kept;
+}
+
+/** The shader side of the tables: the sun's transmittance and the multiple scattering at a height and sun cosine */
+export const AIR_GLSL = `
+const float PL=${PLANET.toFixed(1)}, TOPH=${TOP.toFixed(1)}, RTOP=${R_TOP.toFixed(1)}, HTOPR=${H_TOP.toFixed(1)};
+const vec3 BR=vec3(${RAYLEIGH.map((v) => v.toExponential(3)).join(',')}), BO=vec3(${OZONE.map((v) => v.toExponential(3)).join(',')});
+const float HR=${RAYLEIGH_H.toFixed(1)}, HM=${MIE_H.toFixed(1)}, MSC=${MIE_SCATTER.toExponential(3)}, MEX=${MIE_EXTINCT.toExponential(3)}, GM=${MIE_G.toFixed(2)};
+uniform sampler2D uTr, uMs, uLand; uniform vec4 uLP; // the tables; the land's heights: extent (m), 1 if there is one
+float ozone(float h){ return max(h<25000.? h/15000.-.6667 : -h/15000.+2.6667, 0.); }
+// the sun's transmittance from radius r, cosine mu to the up (Hillaire's parameterisation)
+vec3 trans(float r, float mu){
+  float rho=sqrt(max(r*r-PL*PL,0.)); float d=max(0.,-r*mu+sqrt(max(r*r*mu*mu-r*r+RTOP*RTOP,0.))); float dmin=RTOP-r, dmax=rho+HTOPR;
+  return texture(uTr, vec2((d-dmin)/(dmax-dmin), rho/HTOPR)).rgb; }
+vec3 multi(float h, float cz){ return texture(uMs, vec2(clamp(cz,-1.,1.)*.5+.5, clamp(h/TOPH,0.,1.))).rgb; }
+// how much of the sun a point in the air keeps past the ridges: marched toward the sun over the land's heights (the planet's curve taken off)
+float ridgeVis(vec3 P, vec3 sun){
+  if(uLP.y<.5 || P.y>2400. || sun.y>.6) return 1.;
+  float v=1.;
+  for(int k=0;k<12;k++){ float s=60.*pow(400.,float(k)/11.); vec3 q=P+sun*s; vec2 uv=q.xz/uLP.x*.5+.5;
+    if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.) break;
+    float H=texture(uLand,uv).r*1000.-dot(q.xz,q.xz)/(2.*PL);
+    v=min(v, smoothstep(-1.,1.,(q.y-H)/(s*.0046+6.))); }
+  return v; }
+`;

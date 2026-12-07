@@ -6,7 +6,16 @@
 import { type CameraSpec, type Projection, projection, projectMesh, type Vec3 } from './camera.ts';
 import type { Drop } from './drops.ts';
 import type { Frame } from './frame.ts';
-import { type AirView, type Field, type FieldMesh, type Item, type PageDrop, renderer, type WorldMesh } from './gl.ts';
+import {
+  type AirView,
+  type Field,
+  type FieldMesh,
+  type Item,
+  type LandHeights,
+  type PageDrop,
+  renderer,
+  type WorldMesh,
+} from './gl.ts';
 import { onInk, pick, type Target } from './hit.ts';
 import type { KeyLight, Light } from './light.ts';
 import {
@@ -47,7 +56,7 @@ export interface ThingSpec {
   /** a camera, in place of drops: a place in 3-D, where it looks, and its fov (0 orthographic); a scene names one to draw through */
   camera?: CameraSpec;
   /** air: a gas that fills a shell about this place (default the scene's centre), scattering the sun's light; dust is its Mie amount (default 1). The sun's direction, unmapped. One air per scene. */
-  air?: { dust?: number; sun: OrFrame<Vec3> };
+  air?: { dust?: number; sun: OrFrame<Vec3>; land?: LandHeights };
   /** a light: its radius (in its own frame), its strength, and −1 for shade */
   light?: OrFrame<{ radius: number; strength: number; sign?: number }>;
   /** for places { tri, weights }: three of its drops to a triangle */
@@ -542,6 +551,7 @@ export function scene(
         sun: value(a.sun, f) ?? [0, 1, 0],
         dust: a.dust ?? 1,
         strength: AIR_STRENGTH,
+        ...(a.land && { land: a.land }),
       };
     }
     return null;
