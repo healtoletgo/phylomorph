@@ -361,14 +361,26 @@ const SKY_GLOW = 3e-8;
 /** the tone pass: the curve is linear to KNEE then rolls off to 1; the night vision (Purkinje) blue-grey, and how much of its pull at the full gain */
 const KNEE = 0.6;
 const PURKINJE = 0.7;
-const AIR = `
+/** the air in eye directions (buildAir): azimuth x elevation x distance, and the sky's table; the eye's own horizon dip centres the elevation */
+const AV_W = 128;
+const AV_H = 64;
+const AV_D = 32;
+const SK_W = 256;
+const SK_H = 128;
+const AV_FAR = 20000;
+const AV_D0 = 2;
+const AV_L = Math.log(1 + AV_FAR / AV_D0);
+const EYE_DIP = -Math.acos(6371000 / (6371000 + 1.87));
+const AV_RANGE = Math.PI / 2 + Math.abs(EYE_DIP);
+const AIR_HEAD = `
 uniform vec3 uCam, uCr, uCu, uCo, uSun; uniform vec4 uAP; uniform vec2 uRad; uniform float uE; // uRad: 1 when the radiance buffer is drawn, the exposure; uE: the light on a level surface at the eye
 #define PI 3.14159265 // the camera and its axes, the sun's direction; range, dust, sun strength, 1 the eye / 2 the overview
 const float KC=10., EYEH=1.87, RPL=6371000., HTOP=100000.;
 // the sun's and moon's discs as drawn: 3 degrees across (radius in radians), larger than their true 0.53, as they look to the eye
 // beside a land drawn nearer than it is; their light, shadows and glow keep the true size
 const float DISC=.02618;
-${AIR_GLSL}
+`;
+const AIR_MARCH = `${AIR_GLSL}
 // Earth's air along a real ray from the eye (Hillaire 2020: Rayleigh, Mie, ozone, the sun's transmittance and the multiple scattering
 // from tables, the ridges' shadow in the air). w: the direction; dist: the real distance of the surface that stops it, or negative for
 // the sky (the ray runs to the top of the air, or to the curved ground if it points below the horizon).
@@ -408,14 +420,39 @@ void airAlong(vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float
 void airAll(vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float G){ airMarch(uSun,GM,w,dist,S,T,Ts,G);
   float wm=1.-smoothstep(.06,.1,uSun.y); // (the moon is a plain disc: gm 0, no forward glow) the moon's light fades in as the sun's gets small beside it
   if(wm>0.){ vec3 S2,T2,Ts2; float G2; airMarch(-uSun,0.,w,dist,S2,T2,Ts2,G2); S+=wm*${MOON_SHARE.toExponential(1)}*S2; } }
-vec3 airRay(vec3 v){ return normalize(uCr*v.x+uCu*v.y+uCo*v.z); }
+`;
+const AIR_TAIL = `vec3 airRay(vec3 v){ return normalize(uCr*v.x+uCu*v.y+uCo*v.z); }
 // a surface at the compressed point P: its real distance from the eye (the compression undone) and the direction there
 float realDist(vec3 P, out vec3 dir){ vec3 d=P-vec3(0.,EYEH,0.); float r=max(length(d),1e-4); dir=d/r; return KC*(exp(min(r/KC,18.))-1.); }`;
+const AIR_LOOK = `
+// the air in eye directions, built on the GPU once for each light (buildAir): the light scattered in and the share that crosses, at a
+// direction and a real distance, or to the top of the air (the sky). The elevation is centred on the eye's own horizon, the distance
+// is log-spaced from the eye to AV_FAR.
+precision highp sampler3D;
+uniform sampler3D uAV, uAVT; uniform sampler2D uSK, uSKT, uSKS;
+const float EHOR=${EYE_DIP.toExponential(6)}, ERNG=${(Math.PI / 2 + Math.abs(EYE_DIP)).toFixed(6)}, AVL=${AV_L.toFixed(6)}, AVD0=${AV_D0.toFixed(1)}, AVN=${AV_D.toFixed(1)};
+vec4 lin3(sampler3D t, vec3 q){ ivec3 n=textureSize(t,0); vec3 x=q*vec3(n)-.5; ivec3 i=ivec3(floor(x)); vec3 f=x-vec3(i); vec4 r=vec4(0.);
+  for(int c=0;c<8;c++){ ivec3 d=ivec3(c&1,(c>>1)&1,(c>>2)&1); ivec3 j=i+d; j.x=(j.x+n.x)%n.x; j=clamp(j,ivec3(0,0,0),n-1); j.x=(i.x+d.x+n.x)%n.x;
+    vec3 wt=mix(1.-f,f,vec3(d)); r+=texelFetch(t,j,0)*(wt.x*wt.y*wt.z); } return r; }
+vec4 lin2(sampler2D t, vec2 q){ ivec2 n=textureSize(t,0); vec2 x=q*vec2(n)-.5; ivec2 i=ivec2(floor(x)); vec2 f=x-vec2(i); vec4 r=vec4(0.);
+  for(int c=0;c<4;c++){ ivec2 d=ivec2(c&1,c>>1); ivec2 j=i+d; j.x=(j.x+n.x)%n.x; j.y=clamp(j.y,0,n.y-1); vec2 wt=mix(1.-f,f,vec2(d)); r+=texelFetch(t,j,0)*(wt.x*wt.y); } return r; }
+vec2 airUV(vec3 w){ float d=asin(clamp(w.y,-1.,1.))-EHOR; return vec2(atan(w.x,w.z)*(.5/PI)+.5, .5+.5*sign(d)*sqrt(abs(d)/ERNG)); }
+void airSky(vec3 w, out vec3 S, out vec3 T, out vec3 Ts, out float G){ vec2 q=airUV(w); vec4 a=lin2(uSK,q); S=a.rgb; G=a.a; T=lin2(uSKT,q).rgb; Ts=lin2(uSKS,q).rgb; }
+void airLook(vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float G){
+  Ts=vec3(1.); G=0.;
+  if(dist<0.){ airSky(w,S,T,Ts,G); return; }
+  float k=min(log(1.+dist/AVD0)/AVL,1.)*(AVN-1.)/AVN+.5/AVN;
+  vec2 q=airUV(w); S=lin3(uAV,vec3(q,k)).rgb; T=lin3(uAVT,vec3(q,k)).rgb; }
+`;
+/** the whole air, marching (the build's shader) */
+const AIR = AIR_HEAD + AIR_MARCH + AIR_TAIL;
+/** the air as the ink and sky passes read it */
+const AIR_READ = AIR_HEAD + AIR_LOOK + AIR_TAIL;
 
 const FS_INK = `#version 300 es
 precision highp float;
 in vec2 vUv;
-${AIR}
+${AIR_READ}
 uniform float uAZ, uBeyond;
 uniform sampler2D uF0, uF1, uF2, uF3, uRel; uniform vec2 uRes, uTexel, uSpan; uniform float uDepth, uFade, uSoft, uNight, uAmb, uView;
 uniform vec3 uHorizon, uLight, uEdgeInk, uKeyC; uniform float uLightA; uniform vec4 uAC; // uAC: the ambient's colour (brightest channel 1) and whether it is set
@@ -724,15 +761,15 @@ void main(){
   if(uRad.x<.5 && uAP.w>.5 && uLens.x>0.){
     vec3 w=airRay(viewRay(p)); float dist=-1.; bool surf=false; vec3 dir=w;
     if(uBeyond<.5){ vec4 da=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel)); if(da.w>.5){ surf=true; if(g2v(uv)>=0.) dist=da.z/da.w*1000.; else { float z=da.z/da.w+uAZ; float t=(uAP.x-z*uAP.x/uLens.x)/max(-dot(w,uCo),1e-3); dist=realDist(uCam+w*t,dir); } } }
-    if(surf || (uBeyond>.5 && uAP.w<1.5)){ vec3 S,T,Ts; float G; airAlong(dir,dist,S,T,Ts,G); vec3 rad=o.rgb/max(o.a,1e-3)*${SURF_LIGHT.toFixed(1)}*T*(uBeyond>.5?${STAR_LIGHT.toFixed(2)}*exp(-12.*max(S.r,max(S.g,S.b))):1.); o.rgb=o.a*(1.-exp(-(rad+S))); }
+    if(surf || (uBeyond>.5 && uAP.w<1.5)){ vec3 S,T,Ts; float G; airLook(dir,dist,S,T,Ts,G); vec3 rad=o.rgb/max(o.a,1e-3)*${SURF_LIGHT.toFixed(1)}*T*(uBeyond>.5?${STAR_LIGHT.toFixed(2)}*exp(-12.*max(S.r,max(S.g,S.b))):1.); o.rgb=o.a*(1.-exp(-(rad+S))); }
   }
   if(uRad.x>.5){ // the radiance buffer: the ink's colour is its albedo, lit by the light at the eye, through the air, exposed
     vec3 c0=o.rgb/max(o.a,1e-3); vec3 rad=pow(c0,vec3(2.2))*uE/PI; vec3 S=vec3(0.);
     vec3 w=airRay(viewRay(p)); vec3 dir=w; float dist=-1.; bool surf=false;
     if(uBeyond<.5){ vec4 da=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel)); if(da.w>.5){ surf=true; if(g2v(uv)>=0.) dist=da.z/da.w*1000.; else { float z=da.z/da.w+uAZ; float t=(uAP.x-z*uAP.x/uLens.x)/max(-dot(w,uCo),1e-3); dist=realDist(uCam+w*t,dir); } } }
     if(uBeyond>.5){ // a star is a point: the glow round it is not star-light, so only the core (what is near full coverage) is drawn
-      vec3 S0,T,Ts; float G; airAll(dir,dist,S0,T,Ts,G); float k=smoothstep(.7,.98,max(o.r,max(o.g,o.b))); o=vec4(c0*${STAR_RAD.toExponential(1)}*T*k*uRad.y, 0.); } // added light: it leaves the buffer's coverage alone
-    else { if(surf){ vec3 S0,T,Ts; float G; airAll(dir,dist,S0,T,Ts,G); rad*=T; S=S0; }
+      vec3 S0,T,Ts; float G; airLook(dir,dist,S0,T,Ts,G); float k=smoothstep(.7,.98,max(o.r,max(o.g,o.b))); o=vec4(c0*${STAR_RAD.toExponential(1)}*T*k*uRad.y, 0.); } // added light: it leaves the buffer's coverage alone
+    else { if(surf){ vec3 S0,T,Ts; float G; airLook(dir,dist,S0,T,Ts,G); rad*=T; S=S0; }
       o.rgb=o.a*(rad+S)*uRad.y; }
   }
   if(uView>.5) o=vec4(vec3(H0/(${SSS_THICK.toFixed(2)}*size))*alpha, alpha); // debug view: the thickness the translucency term reads, 0 thin to 1 thick
@@ -740,21 +777,31 @@ void main(){
 const FS_SKY = `#version 300 es
 precision highp float;
 in vec2 vUv; uniform vec2 uRes; uniform vec3 uLens;
-${AIR}
+${AIR_READ}
 out vec4 o;
 vec3 viewRay(vec2 p){ return normalize(vec3((p.x-uLens.y)/uLens.x, -(p.y-uLens.z)/uLens.x, -1.)); }
 void main(){ vec2 p=vec2(vUv.x, 1.-vUv.y)*uRes; vec3 w=airRay(viewRay(p)); vec3 S,T,Ts; float G;
   if(uRad.x>.5){ // the radiance buffer: the air's light in units of the sun's irradiance, the sea a dark albedo under the light at the eye, then the exposure
-    airAll(w,-1.,S,T,Ts,G);
+    airSky(w,S,T,Ts,G);
     float ds=acos(clamp(dot(w,uSun),-1.,1.)), dm=acos(clamp(-dot(w,uSun),-1.,1.));
     vec3 X=S+G*vec3(.04,.055,.07)*uE/PI*T+(1.-G)*T*(${SKY_GLOW.toExponential(1)}*vec3(.5,.7,1.)
       +14700.*vec3(1.,.96,.85)*(1.-smoothstep(DISC-.0007,DISC,ds))+${(MOON_SHARE * 14700 * 0.12).toExponential(1)}*vec3(.85,.9,1.)*(1.-smoothstep(DISC-.0007,DISC,dm)));
     o=vec4(min(X*uRad.y,vec3(6e4)),1.); return; }
-  airAlong(w,-1.,S,T,Ts,G); vec3 X=S+G*vec3(.04,.055,.07)*${SURF_LIGHT.toFixed(1)}*T*Ts;
+  airSky(w,S,T,Ts,G); vec3 X=S+G*vec3(.04,.055,.07)*${SURF_LIGHT.toFixed(1)}*T*Ts;
   // the sun's and moon's discs (.53 degrees across) at their true directions, through the air's transmittance: red and dim near the horizon
   float ds=acos(clamp(dot(w,uSun),-1.,1.)), dm=acos(clamp(-dot(w,uSun),-1.,1.));
   X+=(1.-G)*T*(60.*vec3(1.,.96,.85)*(1.-smoothstep(DISC-.0007,DISC,ds))+1.5*vec3(.85,.9,1.)*(1.-smoothstep(DISC-.0007,DISC,dm)));
   o=vec4(1.-exp(-X),1.); }`;
+/** The air built in eye directions: one draw per distance slice (and one for the sky), each texel the march along that direction to that distance. */
+const FS_AIRVOL = `#version 300 es
+precision highp float;
+in vec2 vUv; uniform vec4 uSlice; // x: the real distance (negative: to the top of the air), y: 1 for the radiance buffer's air (the moon's light too)
+${AIR}
+layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;
+void main(){ float az=(vUv.x-.5)*2.*PI, d=sign(vUv.y-.5)*pow(2.*abs(vUv.y-.5),2.)*${AV_RANGE.toFixed(6)}, e=d+${EYE_DIP.toExponential(6)};
+  vec3 w=vec3(cos(e)*sin(az), sin(e), cos(e)*cos(az)); vec3 S,T,Ts; float G;
+  if(uSlice.y>.5) airAll(w,uSlice.x,S,T,Ts,G); else airAlong(w,uSlice.x,S,T,Ts,G);
+  o0=vec4(S,G); o1=vec4(T,1.); o2=vec4(Ts,1.); }`;
 /** The tone pass (Land): the radiance buffer's exposed light to the screen. A curve on luminance (linear to KNEE, then easing to 1);
  * a colour still above 1 is desaturated toward its luminance until it fits, so a bright blue stays blue; as the exposure rises past
  * the day's (uRad.y is the gain against the day's), vision shifts toward a blue-grey with less colour (Purkinje); then to the screen's encoding. */
@@ -809,7 +856,22 @@ export interface LandHeights {
   data: Float32Array;
 }
 let MESH_Z0 = 0;
-const AIR_NAMES = ['uCam', 'uCr', 'uCu', 'uCo', 'uSun', 'uAP', 'uRad', 'uE', 'uTr', 'uMs', 'uLand', 'uLP'] as const;
+const AIR_NAMES = [
+  'uCam',
+  'uCr',
+  'uCu',
+  'uCo',
+  'uSun',
+  'uAP',
+  'uRad',
+  'uE',
+  'uLP',
+  'uAV',
+  'uAVT',
+  'uSK',
+  'uSKT',
+  'uSKS',
+] as const;
 
 interface Gl {
   sky: WebGLProgram;
@@ -834,6 +896,10 @@ interface Gl {
   rfbo: WebGLFramebuffer;
   /** the tone pass's program, and the radiance buffer (a half-float target the size of the canvas) it reads */
   tone: WebGLProgram;
+  /** builds the air in eye directions */
+  airvol: WebGLProgram;
+  /** the land the air in eye directions was built for */
+  airLand?: LandHeights | undefined;
   rad: { tex: WebGLTexture; fbo: WebGLFramebuffer; w: number; h: number } | null;
   tex: [WebGLTexture, WebGLTexture, WebGLTexture, WebGLTexture];
   /** the mesh path: its program, vertex array, points and triangles (and which list they hold), the depth buffer */
@@ -1127,6 +1193,7 @@ export const SHADERS = {
   FS_SURFACE,
   FS_INK,
   FS_SKY,
+  FS_AIRVOL,
   FS_TONE,
   FS_LIGHT,
 };
@@ -1166,6 +1233,7 @@ function setUp(gl: WebGL2RenderingContext): Gl {
   const light = prog(VS_FIELD, FS_LIGHT);
   const sky = prog(VS_FULL, FS_SKY);
   const tone = prog(VS_FULL, FS_TONE);
+  const airvol = prog(VS_FULL, FS_AIRVOL);
   const U: Record<string, WebGLUniformLocation | null> = {};
   for (const [k, p] of [
     ['f', field],
@@ -1189,7 +1257,7 @@ function setUp(gl: WebGL2RenderingContext): Gl {
   U['fMerge'] = gl.getUniformLocation(field, 'uMerge');
   U['pMerge'] = gl.getUniformLocation(piece, 'uMerge');
   U['pRelief'] = gl.getUniformLocation(piece, 'uRelief');
-  for (const n of 'uF0 uF1 uF2 uF3 uRel uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uView uHorizon uLight uEdgeInk uKeyC uLightA uAC uDrawn uDrawnB uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uRaster uSurface uKey uTint uLens uUp uCam uCr uCu uCo uSun uAP uRad uE uTr uMs uLand uLP uAZ uBeyond'.split(
+  for (const n of 'uF0 uF1 uF2 uF3 uRel uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uView uHorizon uLight uEdgeInk uKeyC uLightA uAC uDrawn uDrawnB uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uRaster uSurface uKey uTint uLens uUp uCam uCr uCu uCo uSun uAP uRad uE uLP uAV uAVT uSK uSKT uSKS uAZ uBeyond'.split(
     ' ',
   ))
     U[n] = gl.getUniformLocation(ink, n);
@@ -1267,6 +1335,7 @@ function setUp(gl: WebGL2RenderingContext): Gl {
     ink,
     sky,
     tone,
+    airvol,
     rad: null,
     light,
     U,
@@ -1417,6 +1486,7 @@ function drawGl(
   G.counts = { pieces: 0, drops: 0 };
   G.air = air;
   const eyeSky = !!air && lens[0] > 0 && Math.hypot(air.at[0], air.at[2]) < 0.01 && Math.abs(air.at[1] - 1.87) < 0.01;
+  if (air && lens[0] > 0) buildAir(G, air, !!(air.radiance && eyeSky));
   const rad = air?.radiance && eyeSky ? radianceOf(G, W, H) : null;
   const target = rad?.fbo ?? null;
   gl.bindFramebuffer(gl.FRAMEBUFFER, target);
@@ -1802,20 +1872,107 @@ function setAir(
   gl.uniform3f(at('uSun'), a.sun[0], a.sun[1], a.sun[2]);
   const eye = Math.hypot(a.at[0], a.at[2]) < 0.01 && Math.abs(a.at[1] - 1.87) < 0.01;
   gl.uniform4f(at('uAP'), a.range, a.dust, a.strength, focal > 0 ? (eye ? 1 : 2) : 0);
-  const t = airTextures(gl, a.land);
-  gl.activeTexture(gl.TEXTURE5);
-  gl.bindTexture(gl.TEXTURE_2D, t.tr);
-  gl.activeTexture(gl.TEXTURE6);
-  gl.bindTexture(gl.TEXTURE_2D, t.ms);
-  gl.activeTexture(gl.TEXTURE7);
-  gl.bindTexture(gl.TEXTURE_2D, t.land);
-  gl.activeTexture(gl.TEXTURE0);
-  gl.uniform2f(at('uRad'), a.radiance && eye && focal > 0 ? 1 : 0, a.radiance?.exposure ?? 1);
+  const v = AIR_VOL.get(gl);
+  const rad = !!(a.radiance && eye && focal > 0);
+  gl.uniform2f(at('uRad'), rad ? 1 : 0, a.radiance?.exposure ?? 1);
   gl.uniform1f(at('uE'), a.radiance?.light ?? 1);
+  if (v) {
+    [v.vol[0], v.vol[1]].forEach((t, i) => {
+      gl.activeTexture(gl.TEXTURE5 + i);
+      gl.bindTexture(gl.TEXTURE_3D, t);
+    });
+    v.sky.forEach((t, i) => {
+      gl.activeTexture(gl.TEXTURE7 + i);
+      gl.bindTexture(gl.TEXTURE_2D, t);
+    });
+    gl.activeTexture(gl.TEXTURE0);
+  }
+  gl.uniform1i(at('uAV'), 5);
+  gl.uniform1i(at('uAVT'), 6);
+  gl.uniform1i(at('uSK'), 7);
+  gl.uniform1i(at('uSKT'), 8);
+  gl.uniform1i(at('uSKS'), 9);
+  gl.uniform4f(at('uLP'), a.land?.extent ?? 1, a.land ? 1 : 0, 0, 0);
+}
+
+interface AirVol {
+  key: string;
+  vol: [WebGLTexture, WebGLTexture];
+  sky: [WebGLTexture, WebGLTexture, WebGLTexture];
+  fbo: WebGLFramebuffer;
+}
+const AIR_VOL = new WeakMap<WebGL2RenderingContext, AirVol>();
+/**
+ * The air in eye directions, built on the GPU when the light changes (the sun's height, the dust, the land), never for a turn: the
+ * eye only turns, so the light along every direction at every distance is the same from frame to frame. One draw for each of the
+ * distance slices and one for the sky, each texel the march (airMarch) along its direction to its distance; the ink and the sky
+ * read it with one look. `rad` is the radiance buffer's air (the moon's light added), otherwise the sun's alone.
+ */
+function buildAir(G: Gl, a: AirView, rad: boolean): void {
+  const { gl } = G;
+  const key = `${rad}|${a.sun.join(',')}|${a.dust}|${a.strength}|${a.land ? a.land.size : 0}`;
+  let v = AIR_VOL.get(gl);
+  if (v?.key === key && (!a.land || G.airLand === a.land)) return;
+  G.airLand = a.land;
+  gl.activeTexture(gl.TEXTURE10); // a texture made here binds on a unit the frame does not use
+  const tex = (target: number, w: number, h: number, d: number): WebGLTexture => {
+    const t = gl.createTexture() as WebGLTexture;
+    gl.bindTexture(target, t);
+    if (target === gl.TEXTURE_3D) gl.texImage3D(target, 0, gl.RGBA32F, w, h, d, 0, gl.RGBA, gl.FLOAT, null);
+    else gl.texImage2D(target, 0, gl.RGBA32F, w, h, 0, gl.RGBA, gl.FLOAT, null);
+    gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    return t;
+  };
+  if (!v) {
+    v = {
+      key: '',
+      vol: [tex(gl.TEXTURE_3D, AV_W, AV_H, AV_D), tex(gl.TEXTURE_3D, AV_W, AV_H, AV_D)],
+      sky: [tex(gl.TEXTURE_2D, SK_W, SK_H, 0), tex(gl.TEXTURE_2D, SK_W, SK_H, 0), tex(gl.TEXTURE_2D, SK_W, SK_H, 0)],
+      fbo: gl.createFramebuffer() as WebGLFramebuffer,
+    };
+    AIR_VOL.set(gl, v);
+  }
+  v.key = key;
+  const tb = airTextures(gl, a.land);
+  const p = G.airvol;
+  const at = (n: string) => gl.getUniformLocation(p, n);
+  gl.useProgram(p);
+  gl.activeTexture(gl.TEXTURE5);
+  gl.bindTexture(gl.TEXTURE_2D, tb.tr);
+  gl.activeTexture(gl.TEXTURE6);
+  gl.bindTexture(gl.TEXTURE_2D, tb.ms);
+  gl.activeTexture(gl.TEXTURE7);
+  gl.bindTexture(gl.TEXTURE_2D, tb.land);
+  gl.activeTexture(gl.TEXTURE0);
   gl.uniform1i(at('uTr'), 5);
   gl.uniform1i(at('uMs'), 6);
   gl.uniform1i(at('uLand'), 7);
+  gl.uniform3f(at('uSun'), a.sun[0], a.sun[1], a.sun[2]);
+  gl.uniform4f(at('uAP'), a.range, a.dust, a.strength, 1);
   gl.uniform4f(at('uLP'), a.land?.extent ?? 1, a.land ? 1 : 0, 0, 0);
+  gl.uniform2f(at('uRad'), rad ? 1 : 0, 1);
+  const slice = at('uSlice');
+  gl.bindFramebuffer(gl.FRAMEBUFFER, v.fbo);
+  gl.disable(gl.BLEND);
+  gl.disable(gl.SCISSOR_TEST);
+  gl.bindVertexArray(G.vao);
+  gl.viewport(0, 0, AV_W, AV_H);
+  gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.NONE]);
+  for (let i = 0; i < AV_D; i++) {
+    const dist = i === 0 ? 1e-4 : AV_D0 * (Math.exp((AV_L * i) / (AV_D - 1)) - 1);
+    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, v.vol[0], 0, i);
+    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, v.vol[1], 0, i);
+    gl.uniform4f(slice, dist, rad ? 1 : 0, 0, 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  gl.viewport(0, 0, SK_W, SK_H);
+  for (const [i, t] of v.sky.entries())
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0);
+  gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2]);
+  gl.uniform4f(slice, -1, rad ? 1 : 0, 0, 0);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 }
 
 interface AirTex {

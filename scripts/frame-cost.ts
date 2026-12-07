@@ -35,7 +35,7 @@ if (!CHROME) fail('no Chrome (set CHROME to its path)');
 // runs in the page before anything else
 const INJECT = `(() => {
   const P = WebGL2RenderingContext.prototype;
-  const NAMES = ['field', 'piece', 'ink', 'mesh', 'contour', 'surface', 'light', 'sky', 'tone'];
+  const NAMES = ['field', 'piece', 'ink', 'mesh', 'contour', 'surface', 'light', 'sky', 'tone', 'air'];
   const W = (window.__cost = { off: new Set(), edits: [], first: 0, ctxs: [], draws: 0, timed: false, log: [], ext: null, renderer: '' });
   const wrap = (name, f) => { const o = P[name]; P[name] = function (...a) { return f.call(this, o, a); }; };
   const getContext = HTMLCanvasElement.prototype.getContext;
