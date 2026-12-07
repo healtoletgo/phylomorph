@@ -680,8 +680,8 @@ float cloudHG(float c, float g){ return (1.-g*g)/(12.566*pow(1.+g*g-2.*g*c,1.5))
 vec3 cloudsOver(vec3 w, vec3 X){
   int n=int(uCS.x); if(n==0 || w.y<.01) return X;
   vec3 S0,T0,Ts0; float G0; airSky(vec3(0.,1.,0.),S0,T0,Ts0,G0);
-  vec3 Sd,Td,Tsd; float Gd; airSky(w,Sd,Td,Tsd,Gd); // the sunset band lights the cloud's shaded side as much as the zenith does
-  vec3 amb=mix(S0,Sd,.7)+${glow2};
+  vec3 Sd,Td,Tsd; float Gd; airSky(w,Sd,Td,Tsd,Gd); // at dusk the far side has only the dome above; the band weighs in as the sun climbs
+  vec3 amb=mix(S0,Sd,.7*smoothstep(.1,.4,uSun.y))+${glow2};
   float cs=dot(w,uSun), wm=1.-smoothstep(.06,.1,uSun.y), cm=dot(w,-uSun);
   vec2 sx=uSun.xz/max(uSun.y,.12); sx+=normalize(uSun.xz+1e-4)*.6; sx*=min(1.,1.5/max(length(sx),1e-3)); // the light's slant, never less than a heap's own: even a noon sun is read from its side of the body
   for(int i=${MAX_LAYERS}-1;i>=0;i--){ if(i>=n) continue; vec4 L=uCL[i];
@@ -691,7 +691,7 @@ vec3 cloudsOver(vec3 w, vec3 X){
     Tc=mix(1.,Tc,smoothstep(.01,.05,w.y)); if(Tc>.999) continue;
     float d1=cloudAt(q+sx*150.,i,mb), d2=cloudAt(q+sx*450.,i,mb);
     float d3=cloudAt(q+sx*1500.,i,mb), d4=cloudAt(q-sx*1200.+vec2(900.,0.),i,mb), cov=smoothstep(.15,1.,.5*(d3+d4+d)*min(L.w,1.)); // the deck: cloud far toward the sun and all around
-    float od=.3*d1+.35*d2+.2*d3; float s1=.04+.96*exp(-CLOUD_K*L.w*.45*od)*(1.+.6*clamp(d-.5*(d1+d2),-.3,.3)*2.); // Beer on the sun's path (three taps toward it) and the thickness lost toward the sun: the sunward side is bright, the base and far side are in the body's shade
+    float od=.3*d1+.35*d2+.2*d3; float s1=.04+.96*exp(-CLOUD_K*L.w*1.1*od)*(1.+.6*clamp(d-.5*(d1+d2),-.3,.3)*2.); // Beer on the sun's path (three taps toward it) and the thickness lost toward the sun: the sunward side is bright, the base and far side are in the body's shade
     float hg=cloudHG(cs,.72);
     float mm=clamp(uMoon.y,-1.,1.); vec3 ma=texture(uCT,vec2((sign(mm)*sqrt(abs(mm))+1.)*.5,(float(i)+.5)/${MAX_LAYERS}.)).rgb; // the moon's light at this height, by its own height and phase (uMoon.w)
     float hh=(L.x-1.87)*(2.*RPL+L.x+1.87), rb=(RPL+1.87)*w.y, tc=hh/(rb+sqrt(rb*rb+hh)); // where the ray meets the curved layer: the sun's reach is read there, not on the flat sheet (which puts a far cloud hundreds of km too far toward the sun)
