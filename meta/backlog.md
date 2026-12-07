@@ -6,17 +6,18 @@ zoom, pan and animation. No gates.
 
 ## Open (groomed 2026-12-07 night at d85724e; the critique history is in git)
 Look, most visible first:
-- [ ] Recheck, may be fixed by MSAA ground edges, one light and the cloud fixes: hill, range and sun-lower-edge stair
-  steps; shore stair steps; dark diamonds on hills at golden hour (vHz lattice); dark crumpled blotches on tufts;
-  white halos on leaves against a bright sky; sand slate under a cloud shadow. A critic confirms which remain.
+- [ ] The range's face: pale comb fans down the cliffs at dusk and pale gouges by day (rc/h.png, rc/f.png); the old
+  "dark diamonds" are gone from the hills. Probably 8d59595's meadow green by height or its per-column noise.
+- [x] Recheck (rc/, at d85724e): ridge stair steps GONE, blotches on tufts GONE. Unsure, not seen in frame: the sun's
+  edge cut by hills, beach edges, leaf halos, sand under a cloud shadow.
+- [ ] Phone (`shot --phone`, scratchpad phone.png): leaves see-through, a white block and specks on the far sea.
 - [ ] Dusk clouds: the far side brownish, not blue-grey (edges fixed in 881ad17).
 - [ ] Morning 0.1: the key adds almost nothing to drops.
 - [ ] Close grass floats: no root, contact shadow or soil; near blades bead-like close up.
-- [ ] A thin dark strip at the far right of the shore.
+- [ ] A dark band between the far beach and the sea (rc/f.png, turn=-25 fov=25).
 - [ ] Night grass blades a little lighter than the ground they stand on.
 - [ ] A moved eye stands in bare land: plants and the tree are resident round the origin, not the eye.
-- [ ] Phone framing: the tree crowds the frame, crown cut. The shot tool ignores `--size`, so no phone pictures: fix the
-  tool first.
+- [x] Phone pictures: `shot --phone` (a3505dd). The framing looks right.
 - Shawn's call: the sun disc near white at 0.46 (it is the brightest point; gold only very low); the overview on black.
 
 Perf (budget: realtime zoom, pan, animate; last measured sun ~32-35, turn ~25-34, zoom ~25, overview zoom ~30 ms GPU,
