@@ -75,7 +75,7 @@ for(const [name,u] of ${JSON.stringify(VIEWS.map(([n, v]) => [n, [...viewUniform
 }
 return JSON.stringify(out);})()`;
 
-test('the GLSL view matches the CPU for every variant', { skip: !CHROME }, async (t) => {
+test('the GLSL view matches the CPU for every variant', { skip: !CHROME }, async (ctx) => {
   const port = 9800 + Math.floor(Math.random() * 90);
   const chrome = spawn(
     CHROME as string,
@@ -103,7 +103,7 @@ test('the GLSL view matches the CPU for every variant', { skip: !CHROME }, async
       if (!url) await new Promise((r) => setTimeout(r, 30));
     }
     if (!url) {
-      t.skip('headless Chrome did not start');
+      ctx.skip('headless Chrome did not start');
       return;
     }
     const ws = new WebSocket(url);
