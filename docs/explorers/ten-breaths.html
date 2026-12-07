@@ -2018,7 +2018,7 @@ void main(){ float v=${MESH_F}.;
   vec3 nP=vN; float dist=vZ, vis=0.;
   if(uWorld>.5){ vec3 wn=normalize(vWN); nP=vec3(dot(wn,uCr),dot(wn,uCu),dot(wn,uCo)); dist=length(vWP-vec3(0.,1.87,0.))*1e-3;
     vec3 src=uSun.y>-.026 ? uSun : uMoonKey; float el=asin(clamp(src.y,-1.,1.)), hz=(src.x*.6+src.z*.8)>0. ? vHz.x : vHz.y;
-    vis=(.05+.95*smoothstep(-.02,.02,el-hz))*cloudShade(vWP,src);
+    float cs0=cloudShade(vWP,src); vis=(.05+.95*smoothstep(-.03,.10,el-hz))*mix(cs0,1.,.6*(1.-cs0)); // overcast: the sky's light still reaches, soft and flat
     vis=max(vis,.03); } // g2v reads a visibility under .025 as 'this surface has no key' and lights it in full: a deep shadow must stay a shadow
   vec3 ray=uLens.x>0. ? normalize(vec3((vP.x-uLens.y)/uLens.x, -(vP.y-uLens.z)/uLens.x, -1.)) : vec3(0.,0.,-1.); bool bk=uWorld<.5 && dot(nP,ray)>0.; // a face is a back face when the eye is behind it: by the ray to it, not by the normal's z (a camera inside a sphere sees its inside, whose outward normals face the near side too)
    if((bk?uClear.y:uClear.x)>.5) discard; vec3 n=normalize(nP); if(bk) n=normalize(vec3(n.xy,.02));
