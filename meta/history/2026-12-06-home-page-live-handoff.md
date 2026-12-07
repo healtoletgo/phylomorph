@@ -86,3 +86,24 @@ drawn live by the library, never mocked up, and moves. Source: `src/phylomorph/h
   through each stage. Good for Phylomorph's plant, human and mercury animations alike (a person and a plant growing from
   a single drop of ink, and returning to it). Needs a design (what drives the shape at each stage: scaled proportions,
   a rig per stage, or a continuum of the mesh) and orin before it's built.
+
+## Evening (light, matter and the controls)
+
+- **Home controls:** Matter ▾ (Glowing, Translucent, Transparent, Glossy; Colour: Natural | White | Custom | Cycle) ·
+  Form ▾ (Divided, Growing) · Background (Land | Space | Studio) · Light (on Land: Moving, a day, or Day | Dusk | Night;
+  in Space or Studio: Moving, circling, or eight directions). Day and night belong to land. One list in
+  src/phylomorph/lighting.ts serves the home page and the light board (docs/phylomorph/board.html). Reviewed by orin.
+- **Scenes:** a drop (natural gold, a real colour), a branch reaching in with a few leaves (plants.ts parts; leaves take
+  their curl `side` from their rest heading), the body's own right hand seen from its eyes (lotus pose), its fingers
+  curling with the breath. Growing: the branch grows from a bare twig and back; the hand ages 1 to 90 and back
+  (MakeHuman's own age shapes, baked: body.bin `age` block, body.ts atAge).
+- **Light:** one sun arc everywhere (rises behind the camera, overhead, sets at the lower left); with land the horizon
+  decides the day; the sky follows (blue, red dusk, black night).
+- **Translucency:** light travelling inside the material (a march toward the light, exp(-sigma d)), plus forward
+  scattering (Henyey-Greenstein, brightest where the light sits behind), tuned on the light board against Shawn's
+  reference sheets (refs/, local, not committed). **Transparency:** Fresnel (Schlick), like glass.
+- **Process:** scripts/ship-worktree.sh publishes a worktree (rebase, build, lint, check, commit incl. scripts and
+  package.json, push; refuses leftovers). Builders never hard-reset. Briefs name the method.
+- **Open:** the hand and leaf still less voluminous than the references when translucent; the glow halo (step 3:
+  distance to edge); steps 4 and 5 (one compositing, one set of bones); the sun's disc on its own canvas (fold into
+  compositing); clothes and face don't age; the scene's and study's leaves still take the default curl side.
