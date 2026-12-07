@@ -133,7 +133,8 @@ Improved since round 3: blotches gone, the cone and pools gone, sunset clouds co
 ## From critique 5 (scratchpad critic5/sheet.png; checked by the designer)
 - [ ] (builder running) Leaves and grass near-black at a low sun (0.1, 0.45-0.53); lit at 0.25. The drops' key fails at a low
   sun (see the morning item above).
-- [ ] Weather 8: the land as bright and saturated as a clear day (a regression of the one fill, cd20776?).
+- [x] Weather 8: the deck took 40% of the key and added up to 2.5x dome; now it conserves (c85b173). The ground's
+  patches are its albedo (mesh key off changed nothing): left as is.
 - [ ] The sun facing at 0.47: a hard disc, little glow, the range flat with no rim or haze (as before).
 - [ ] Range streaks and stair-stepped shore (as before).
 - [ ] Dusk 0.49: salmon clouds hard-edged.
