@@ -479,7 +479,7 @@ vec3 cloudsOver(vec3 w, vec3 X){
     float mm=clamp(uMoon.y,-1.,1.); vec3 ma=texture(uCT,vec2((sign(mm)*sqrt(abs(mm))+1.)*.5,(float(i)+.5)/${MAX_LAYERS}.)).rgb; // the moon's light at this height, by its own height and phase (uMoon.w)
     vec3 sa=sunAtCloud(q,L.x,i); sa=pow(max(sa,vec3(1e-6)),vec3(1.+.6*(1.-smoothstep(0.,.4,uSun.y)))); // the low sun's light is gold and orange: deepened, then the forward glow is eased so it does not burn to white
     float lit=s1*(1.2+3.*hg*(1.-.7*d)); lit=lit/(1.+.18*lit*(1.-smoothstep(0.,.4,uSun.y)));
-    vec3 C=sa*lit/PI + ma*MOONK*uMoon.w*wm*exp(-1.5*d*L.w)*.7/PI + amb*(.55+.45*exp(-L.x/6000.))*(.8-.1*d)*.85*(1.-.5*cov); // the sky's light at the cloud's height: thinner air aloft
+    vec3 C=sa*lit/PI + ma*MOONK*uMoon.w*wm*.12/PI + amb*(.55+.45*exp(-L.x/6000.))*(.8-.1*d)*.85*(1.-.5*cov)*(1.-.6*wm); // the body takes the moon's light and the sky's, the edge no more (no term brightens thin cloud); at night the cloud is darker than the sky it hides // the sky's light at the cloud's height: thinner air aloft
     vec3 Sf,Tf,Tsf; float Gf; airLook(w,min(t,20000.),Sf,Tf,Tsf,Gf);
     X=Tc*X+(1.-Tc)*(Sf+Tf*C); }
   return X; }
