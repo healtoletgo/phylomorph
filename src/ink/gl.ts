@@ -410,6 +410,8 @@ const SKY_GLOW = 3e-8;
 /** the tone pass: the curve is linear to KNEE then rolls off to 1; the night vision (Purkinje) blue-grey, and how much of its pull at the full gain */
 const KNEE = 0.6;
 const PURKINJE = 0.7;
+/** the dark eye lifts dim values (luminance to the power 1 - DARK_LIFT at the full gain) */
+const DARK_LIFT = 0.3;
 /** the air in eye directions (buildAir): azimuth x elevation x distance, and the sky's table; the eye's own horizon dip centres the elevation */
 const SHADE_N = 256; // the ridges' shadow map's side
 const AV_W = 128;
@@ -950,6 +952,7 @@ void main(){ vec4 t=texture(uT,vUv);
   vec3 night=vec3(.62,.82,1.15); // the blue-grey the dark eye sees
   c=mix(c, mix(vec3(Y),night*Y/dot(night,vec3(.2126,.7152,.0722)),.8), uPur*${PURKINJE.toFixed(2)});
   Y=dot(c,vec3(.2126,.7152,.0722));
+  c*=pow(max(Y,1e-6),-uPur*${DARK_LIFT.toFixed(2)}); Y=pow(max(Y,1e-6),1.-uPur*${DARK_LIFT.toFixed(2)}); // the dark eye's compressive response: dim values rise toward the middle
   float Yt=Y<${KNEE.toFixed(2)} ? Y : ${KNEE.toFixed(2)}+${(1 - KNEE).toFixed(2)}*(1.-exp(-(Y-${KNEE.toFixed(2)})/${(1 - KNEE).toFixed(2)}));
   c*=Yt/max(Y,1e-6);
   float mx=max(c.r,max(c.g,c.b));
