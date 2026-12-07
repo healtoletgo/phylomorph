@@ -786,7 +786,7 @@ vec3 cloudsOver(vec3 w, vec3 X){
     vec3 Sf,Tf,Tsf; float Gf; airLook(w,min(t,20000.),Sf,Tf,Tsf,Gf);
     X=Tc*X+(1.-Tc)*(Sf+Tf*C); }
   return X; }
-`;var CLOUD_NAMES=["uCN","uCL","uCW","uCS","uCT","uCU"];var UNIT=11;var SUN_UNIT=12;var SUN_N=256;var sunTextures=new WeakMap;function sunTable(gl,heights){const key=heights.join(",");let s=sunTextures.get(gl);if(!s){s={tex:gl.createTexture(),key:""};sunTextures.set(gl,s)}gl.activeTexture(gl.TEXTURE0+SUN_UNIT);gl.bindTexture(gl.TEXTURE_2D,s.tex);if(s.key!==key){const d=new Float32Array(SUN_N*MAX_LAYERS*4);heights.forEach((h,i)=>{for(let k=0;k<SUN_N;k++){const u=k/(SUN_N-1)*2-1;const t=sunTransmittance(h,Math.sign(u)*u*u);d.set([t[0],t[1],t[2],1],(i*SUN_N+k)*4)}});gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,SUN_N,MAX_LAYERS,0,gl.RGBA,gl.FLOAT,d);for(const[n,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,n,v);s.key=key}gl.activeTexture(gl.TEXTURE0)}var textures=new WeakMap;function setClouds(gl,at3,sky,sun2){const layers=(sky?.layers??[]).slice(0,MAX_LAYERS).sort((a,b)=>a.height-b.height);gl.uniform4f(at3("uCS"),layers.length,sky?.time??0,0,0);gl.uniform1i(at3("uCN"),UNIT);gl.uniform1i(at3("uCT"),SUN_UNIT);if(!sky||layers.length===0)return;let tex=textures.get(gl);if(!tex){tex=gl.createTexture();gl.activeTexture(gl.TEXTURE0+UNIT);gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,N,N,0,gl.RGBA,gl.UNSIGNED_BYTE,noiseBytes());gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);textures.set(gl,tex)}gl.activeTexture(gl.TEXTURE0+UNIT);gl.bindTexture(gl.TEXTURE_2D,tex);gl.activeTexture(gl.TEXTURE0);gl.uniform1i(at3("uCN"),UNIT);const L=new Float32Array(MAX_LAYERS*4);const W2=new Float32Array(MAX_LAYERS*4);const U=new Float32Array(MAX_LAYERS*3);layers.forEach((l,i)=>{L.set([l.height,l.coverage,l.shape,l.density],i*4);W2.set([l.wind[0],l.wind[1],l.offset?.[0]??0,l.offset?.[1]??0],i*4);U.set(sunTransmittance(l.height,-sun2[1]),i*3)});gl.uniform4fv(at3("uCL"),L);gl.uniform4fv(at3("uCW"),W2);sunTable(gl,layers.map(l=>l.height));gl.uniform1i(at3("uCT"),SUN_UNIT);gl.uniform3fv(at3("uCU"),U)}var commit=true?"314f5e8":"unknown";var formats={};var shaderLogs=[];var errors=[];var frames=[];var firstDraw;function frameTimed(ms,end){firstDraw??=end;frames.push(ms);if(frames.length>30)frames.shift()}if(typeof window!=="undefined"){window.addEventListener("error",e=>{errors.push(`${e.message} (${e.filename??""}:${e.lineno??0})`)});window.addEventListener("unhandledrejection",e=>{errors.push(`unhandledrejection: ${e.reason instanceof Error?e.reason.message:String(e.reason)}`)})}var fmt=n=>Number.isFinite(n)?Number(n.toPrecision(5)).toString():String(n);var vec=v=>v.map(fmt).join(" ");function webgl(){const out=[];const gl=document.createElement("canvas").getContext("webgl2");if(!gl)return[["version","no WebGL2"]];out.push(["version",String(gl.getParameter(gl.VERSION))]);const dbg=gl.getExtension("WEBGL_debug_renderer_info");out.push(["renderer",dbg?String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)):`masked: ${gl.getParameter(gl.RENDERER)}`]);out.push(["vendor",dbg?String(gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL)):`masked: ${gl.getParameter(gl.VENDOR)}`]);for(const n of["MAX_TEXTURE_SIZE","MAX_3D_TEXTURE_SIZE","MAX_DRAW_BUFFERS"])out.push([n,String(gl.getParameter(gl[n]))]);for(const[sn,st]of[["vertex",gl.VERTEX_SHADER],["fragment",gl.FRAGMENT_SHADER]])for(const[pn,pt]of[["highp",gl.HIGH_FLOAT],["mediump",gl.MEDIUM_FLOAT]]){const p=gl.getShaderPrecisionFormat(st,pt);out.push([`precision ${sn} ${pn}`,p?`range ${p.rangeMin}..${p.rangeMax}, precision ${p.precision}`:"none"])}out.push(["extensions",(gl.getSupportedExtensions()??[]).join(" ")]);for(const[k,v]of Object.entries(formats))out.push([`format ${k}`,v]);try{const ext=gl.getExtension("EXT_color_buffer_float");const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,1,1,0,gl.RGBA,gl.HALF_FLOAT,null);const fbo=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);const status=gl.checkFramebufferStatus(gl.FRAMEBUFFER);out.push(["probe EXT_color_buffer_float",ext?"yes":"no"]);out.push(["probe framebuffer complete",status===gl.FRAMEBUFFER_COMPLETE?"yes":`no (0x${status.toString(16)})`]);for(const v of[1e3,7e4]){gl.clearColor(v,v/2,v/4,1);gl.clear(gl.COLOR_BUFFER_BIT);const px=new Float32Array(4);gl.readPixels(0,0,1,1,gl.RGBA,gl.FLOAT,px);out.push([`probe write ${v}, ${v/2}, ${v/4}, 1 read`,`${vec([...px])} (gl error ${gl.getError()})`])}}catch(e){out.push(["probe",`failed: ${e instanceof Error?e.message:String(e)}`])}return out}function report(settings){const vv=window.visualViewport;const sorted=[...frames].sort((a,b)=>a-b);const timing=sorted.length?[["frames",sorted.length],["cpu ms min / median / max",vec([sorted[0]??0,sorted[sorted.length>>1]??0,sorted[sorted.length-1]??0])],["first draw ms after page start",firstDraw===void 0?"none":fmt(firstDraw)]]:[["frames","none drawn yet"]];const groups=[["Page",[["url",location.href],["build",commit],["time",new Date().toString()]]],["Device",[["user agent",navigator.userAgent],["screen",`${screen.width}x${screen.height}`],["inner size",`${innerWidth}x${innerHeight}`],["devicePixelRatio",devicePixelRatio],["visual viewport",vv?`${fmt(vv.width)}x${fmt(vv.height)} scale ${fmt(vv.scale)} at ${fmt(vv.offsetLeft)},${fmt(vv.offsetTop)}`:"none"]]],["WebGL",webgl()],["Shaders",shaderLogs.length?shaderLogs.map((l,i)=>[`log ${i+1}`,l]):[["logs","none"]]],["Settings",settings],["Timing",timing],["Errors",errors.length?errors.map((l,i)=>[`error ${i+1}`,l]):[["errors","none"]]]];return groups.map(([g,ls])=>`${g}
+`;var CLOUD_NAMES=["uCN","uCL","uCW","uCS","uCT","uCU"];var UNIT=11;var SUN_UNIT=12;var SUN_N=256;var sunTextures=new WeakMap;function sunTable(gl,heights){const key=heights.join(",");let s=sunTextures.get(gl);if(!s){s={tex:gl.createTexture(),key:""};sunTextures.set(gl,s)}gl.activeTexture(gl.TEXTURE0+SUN_UNIT);gl.bindTexture(gl.TEXTURE_2D,s.tex);if(s.key!==key){const d=new Float32Array(SUN_N*MAX_LAYERS*4);heights.forEach((h,i)=>{for(let k=0;k<SUN_N;k++){const u=k/(SUN_N-1)*2-1;const t=sunTransmittance(h,Math.sign(u)*u*u);d.set([t[0],t[1],t[2],1],(i*SUN_N+k)*4)}});gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,SUN_N,MAX_LAYERS,0,gl.RGBA,gl.FLOAT,d);for(const[n,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,n,v);s.key=key}gl.activeTexture(gl.TEXTURE0)}var textures=new WeakMap;function setClouds(gl,at3,sky,sun2){const layers=(sky?.layers??[]).slice(0,MAX_LAYERS).sort((a,b)=>a.height-b.height);gl.uniform4f(at3("uCS"),layers.length,sky?.time??0,0,0);gl.uniform1i(at3("uCN"),UNIT);gl.uniform1i(at3("uCT"),SUN_UNIT);if(!sky||layers.length===0)return;let tex=textures.get(gl);if(!tex){tex=gl.createTexture();gl.activeTexture(gl.TEXTURE0+UNIT);gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,N,N,0,gl.RGBA,gl.UNSIGNED_BYTE,noiseBytes());gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);textures.set(gl,tex)}gl.activeTexture(gl.TEXTURE0+UNIT);gl.bindTexture(gl.TEXTURE_2D,tex);gl.activeTexture(gl.TEXTURE0);gl.uniform1i(at3("uCN"),UNIT);const L=new Float32Array(MAX_LAYERS*4);const W2=new Float32Array(MAX_LAYERS*4);const U=new Float32Array(MAX_LAYERS*3);layers.forEach((l,i)=>{L.set([l.height,l.coverage,l.shape,l.density],i*4);W2.set([l.wind[0],l.wind[1],l.offset?.[0]??0,l.offset?.[1]??0],i*4);U.set(sunTransmittance(l.height,-sun2[1]),i*3)});gl.uniform4fv(at3("uCL"),L);gl.uniform4fv(at3("uCW"),W2);sunTable(gl,layers.map(l=>l.height));gl.uniform1i(at3("uCT"),SUN_UNIT);gl.uniform3fv(at3("uCU"),U)}var commit=true?"c52bc13":"unknown";var formats={};var shaderLogs=[];var errors=[];var frames=[];var firstDraw;function frameTimed(ms,end){firstDraw??=end;frames.push(ms);if(frames.length>30)frames.shift()}if(typeof window!=="undefined"){window.addEventListener("error",e=>{errors.push(`${e.message} (${e.filename??""}:${e.lineno??0})`)});window.addEventListener("unhandledrejection",e=>{errors.push(`unhandledrejection: ${e.reason instanceof Error?e.reason.message:String(e.reason)}`)})}var fmt=n=>Number.isFinite(n)?Number(n.toPrecision(5)).toString():String(n);var vec=v=>v.map(fmt).join(" ");function webgl(){const out=[];const gl=document.createElement("canvas").getContext("webgl2");if(!gl)return[["version","no WebGL2"]];out.push(["version",String(gl.getParameter(gl.VERSION))]);const dbg=gl.getExtension("WEBGL_debug_renderer_info");out.push(["renderer",dbg?String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)):`masked: ${gl.getParameter(gl.RENDERER)}`]);out.push(["vendor",dbg?String(gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL)):`masked: ${gl.getParameter(gl.VENDOR)}`]);for(const n of["MAX_TEXTURE_SIZE","MAX_3D_TEXTURE_SIZE","MAX_DRAW_BUFFERS"])out.push([n,String(gl.getParameter(gl[n]))]);for(const[sn,st]of[["vertex",gl.VERTEX_SHADER],["fragment",gl.FRAGMENT_SHADER]])for(const[pn,pt]of[["highp",gl.HIGH_FLOAT],["mediump",gl.MEDIUM_FLOAT]]){const p=gl.getShaderPrecisionFormat(st,pt);out.push([`precision ${sn} ${pn}`,p?`range ${p.rangeMin}..${p.rangeMax}, precision ${p.precision}`:"none"])}out.push(["extensions",(gl.getSupportedExtensions()??[]).join(" ")]);for(const[k,v]of Object.entries(formats))out.push([`format ${k}`,v]);try{const ext=gl.getExtension("EXT_color_buffer_float");const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,1,1,0,gl.RGBA,gl.HALF_FLOAT,null);const fbo=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);const status=gl.checkFramebufferStatus(gl.FRAMEBUFFER);out.push(["probe EXT_color_buffer_float",ext?"yes":"no"]);out.push(["probe framebuffer complete",status===gl.FRAMEBUFFER_COMPLETE?"yes":`no (0x${status.toString(16)})`]);for(const v of[1e3,7e4]){gl.clearColor(v,v/2,v/4,1);gl.clear(gl.COLOR_BUFFER_BIT);const px=new Float32Array(4);gl.readPixels(0,0,1,1,gl.RGBA,gl.FLOAT,px);out.push([`probe write ${v}, ${v/2}, ${v/4}, 1 read`,`${vec([...px])} (gl error ${gl.getError()})`])}}catch(e){out.push(["probe",`failed: ${e instanceof Error?e.message:String(e)}`])}return out}function report(settings){const vv=window.visualViewport;const sorted=[...frames].sort((a,b)=>a-b);const timing=sorted.length?[["frames",sorted.length],["cpu ms min / median / max",vec([sorted[0]??0,sorted[sorted.length>>1]??0,sorted[sorted.length-1]??0])],["first draw ms after page start",firstDraw===void 0?"none":fmt(firstDraw)]]:[["frames","none drawn yet"]];const groups=[["Page",[["url",location.href],["build",commit],["time",new Date().toString()]]],["Device",[["user agent",navigator.userAgent],["screen",`${screen.width}x${screen.height}`],["inner size",`${innerWidth}x${innerHeight}`],["devicePixelRatio",devicePixelRatio],["visual viewport",vv?`${fmt(vv.width)}x${fmt(vv.height)} scale ${fmt(vv.scale)} at ${fmt(vv.offsetLeft)},${fmt(vv.offsetTop)}`:"none"]]],["WebGL",webgl()],["Shaders",shaderLogs.length?shaderLogs.map((l,i)=>[`log ${i+1}`,l]):[["logs","none"]]],["Settings",settings],["Timing",timing],["Errors",errors.length?errors.map((l,i)=>[`error ${i+1}`,l]):[["errors","none"]]]];return groups.map(([g,ls])=>`${g}
 ${ls.map(([k,v])=>`${k}: ${v}`).join("\n")}`).join("\n\n")}async function copyText(text,field2){try{await navigator.clipboard.writeText(text);return true}catch{if(!field2)return false;field2.focus();field2.select();try{return document.execCommand("copy")}catch{return false}}}var LO=.8;var HI=1.25;var CUT=8;var SOFT2=.25;var PEAK=1024;function shareAt(d,x,y){if(d.mass<=0)return 0;const dx=x-d.x;const dy=y-d.y;const v=Math.min(PEAK,d.mass/(dx*dx+dy*dy+SOFT2))-1/(CUT*CUT);return Math.max(0,v)}var kept2=new WeakMap;function keptStrips(key,ds,hard=false){let sig2=0;for(let i=0;i<ds.length;i++){const d=ds[i];sig2+=(i+1)*(d.x*1.31+d.y*1.73+(d.z??0)*1.19+d.mass*2.11+d.weight+d.warmth*3.7+d.grey*5.3+(d.of??0)*7.1)}const k=kept2.get(key);if(k&&k.n===ds.length&&k.sig===sig2&&k.hard===hard)return k.st;const st=strips(ds,hard);kept2.set(key,{n:ds.length,sig:sig2,hard,st});return st}function fieldAt(ds,x,y){let F=0;let weight=0;let warmth=0;let grey2=0;const{pieces,lone}=keptStrips(ds,ds);for(const k of lone){const d=ds[k];if(!d)continue;const v=shareAt(d,x,y);if(!v)continue;F+=v;weight+=v*d.weight;warmth+=v*d.warmth;grey2+=v*d.grey}for(const p of pieces){const{v,s}=pieceAt(p,x,y);if(!v)continue;const a=ds[p.i];const b=ds[p.j];if(!a||!b)continue;F+=v;weight+=v*(a.weight+(b.weight-a.weight)*s);warmth+=v*(a.warmth+(b.warmth-a.warmth)*s);grey2+=v*(a.grey+(b.grey-a.grey)*s)}return F>0?{F,weight:weight/F,warmth:warmth/F,grey:grey2/F}:{F:0,weight:0,warmth:0,grey:0}}var coverage=s=>smooth(LO,HI,s.F)*Math.min(1,s.weight);var thickness=F=>F<=1?0:(F-1)/(F+1);var JOIN=.6;var NEAR2=1;var TAPER=1.4;var FINEST=.2;function joins(a,b,hard){if(a.of!==b.of)return false;const ra=Math.sqrt(a.mass);const rb=Math.sqrt(b.mass);const lo=Math.min(ra,rb);const L=Math.hypot(b.x-a.x,b.y-a.y,(b.z??0)-(a.z??0));return lo>0&&L>FINEST&&(L<=JOIN*lo||L<=NEAR2)&&(hard||Math.max(ra,rb)<=TAPER*lo)}var STRAIGHT=.015;var LINEAR=.015;var LONGEST=32;function strips(ds,hard=false){const pieces=[];const lone=[];const N2=ds.length;const at3=k=>ds[k];const gap=new Float64Array(N2);for(let k=0;k+1<N2;k++)if(joins(at3(k),at3(k+1),hard))gap[k]=Math.hypot(at3(k+1).x-at3(k).x,at3(k+1).y-at3(k).y,(at3(k+1).z??0)-(at3(k).z??0));const val=k=>[at3(k).weight,at3(k).warmth,at3(k).grey];const spacing=k=>{const l=k>0?gap[k-1]??0:0;const r=gap[k]??0;return l&&r?(l+r)/2:l||r};const mpl=k=>at3(k).mass/spacing(k);const npl=k=>1/spacing(k);const fits=(k,m)=>{const a=at3(k);const b=at3(m);const wx=b.x-a.x;const wy=b.y-a.y;const wz=(b.z??0)-(a.z??0);const len=Math.hypot(wx,wy,wz);if(len<=0)return false;const ma=mpl(k);const mb=mpl(m);const na=npl(k);const nb=npl(m);const va=val(k);const vb=val(m);let along2=0;for(let q2=k+1;q2<m;q2++){const d=at3(q2);along2+=gap[q2-1]??0;const s=along2/len;const px=d.x-a.x;const py=d.y-a.y;const pz=(d.z??0)-(a.z??0);const off=Math.hypot(py*wz-pz*wy,pz*wx-px*wz,px*wy-py*wx)/len;if(off>STRAIGHT*Math.sqrt(d.mass))return false;const want=ma+(mb-ma)*s;if(Math.abs(mpl(q2)-want)>LINEAR*want)return false;const nw=na+(nb-na)*s;if(Math.abs(npl(q2)-nw)>LINEAR*nw)return false;const v=val(q2);for(let c=0;c<v.length;c++){const w=(va[c]??0)+((vb[c]??0)-(va[c]??0))*s;if(Math.abs((v[c]??0)-w)>LINEAR*Math.max(1,Math.abs(w)))return false}}return Math.abs(along2+(gap[m-1]??0)-len)<=STRAIGHT*len};const cap=(e,o)=>{const d=at3(e);const L=spacing(e);const m=d.mass/L;const ux=(d.x-at3(o).x)/L;const uy=(d.y-at3(o).y)/L;const uz=((d.z??0)-(at3(o).z??0))/L;pieces.push({ax:d.x,ay:d.y,bx:d.x+ux*L/2,by:d.y+uy*L/2,az:d.z??0,bz:(d.z??0)+uz*L/2,ma:m,mb:m,na:1/L,nb:1/L,i:e,j:e,sa:along[e]??0,sb:along[e]??0})};const along=new Float64Array(N2);for(let r=0;r<N2;){let e=r;while(e+1<N2&&gap[e])e++;let acc=0;for(let k=r;k<e;k++){along[k]=acc;acc+=gap[k]??0}along[e]=acc;for(let k=r;k<=e;k++)along[k]=acc>0?(along[k]??0)/acc:0;r=e+1}let i=0;while(i<N2){let j=i;while(j+1<N2&&gap[j])j++;if(j===i){lone.push(i);i++;continue}cap(i,i+1);let k=i;while(k<j){let m=Math.min(j,k+LONGEST);while(m>k+1&&!fits(k,m))m=k+(m-k>>1);const a=at3(k);const b=at3(m);pieces.push({ax:a.x,ay:a.y,bx:b.x,by:b.y,az:a.z??0,bz:b.z??0,ma:mpl(k),mb:mpl(m),na:npl(k),nb:npl(m),i:k,j:m,sa:along[k]??0,sb:along[m]??0});k=m}cap(j,j-1);i=j+1}return{pieces,lone}}function pieceAt(p,x,y){const dx=p.bx-p.ax;const dy=p.by-p.ay;const L=Math.hypot(dx,dy);if(L<=0)return{v:0,s:0};const ux=dx/L;const uy=dy/L;const t=(x-p.ax)*ux+(y-p.ay)*uy;const rho2=((x-p.ax)*-uy+(y-p.ay)*ux)**2+SOFT2;const r=Math.sqrt(rho2);const s=Math.min(1,Math.max(0,t/L));const nf=p.na+(p.nb-p.na)*s;const qf=(p.ma+(p.mb-p.ma)*s)/nf;const X2=CUT*CUT*qf-rho2;if(X2<=0)return{v:0,s};const X=Math.sqrt(X2);const lo=Math.max(-t,-X);const hi=Math.min(L-t,X);if(hi<=lo)return{v:0,s};const alpha=p.ma+(p.mb-p.ma)*t/L;const beta=(p.mb-p.ma)/L;const nu=p.na+(p.nb-p.na)*t/L;const nup=(p.nb-p.na)/L;const v=alpha/r*(Math.atan(hi/r)-Math.atan(lo/r))+beta/2*Math.log((rho2+hi*hi)/(rho2+lo*lo))-(nu*(hi-lo)+nup*(hi*hi-lo*lo)/2)/(CUT*CUT);return{v:Math.max(0,v),s}}var zOf=p=>p[2];var GRAIN=100;var PER_UNIT=GRAIN;var EDGE_ON=.12;var narrowing=turn2=>Math.max(EDGE_ON,Math.abs(Math.cos(turn2)));var drop=(x,y,mass,o={})=>({x,y,mass:Math.max(0,mass),weight:o.weight??1,warmth:o.warmth??0,grey:o.grey??0});var radiusOf=d=>Math.sqrt(d.mass);function lengthOf(path){let l=0;for(let i=1;i<path.length;i++){const a=path[i-1];const b=path[i];if(a&&b)l+=Math.hypot(b[0]-a[0],b[1]-a[1],(zOf(b)??0)-(zOf(a)??0))}return l}function stroke(path,profile,o={}){if(path.some(p=>zOf(p)!==void 0)){const U=PER_UNIT;const big=path.map(p=>[p[0]*U,p[1]*U,(zOf(p)??0)*U]);const wide=f=>u=>f(u)*U;const one2=typeof profile==="function"?wide(profile):wide(u=>(profile.left(u)+profile.right(u))/2);return lay(big,u=>radiusFor(one2(u)*(o.orientation?narrowing(o.orientation(u)):1)),()=>0,o,o.orientation?u=>Math.cos(o.orientation(u))<0:void 0).map(d=>({...d,x:d.x/U,y:d.y/U,z:(d.z??0)/U,mass:d.mass/(U*U),...o.normal?{normal:o.normal}:{}}))}const turn2=o.orientation;const narrow=u=>turn2?narrowing(turn2(u)):1;const back2=turn2?u=>Math.cos(turn2(u))<0:void 0;if(typeof profile==="function")return lay(path,u=>radiusFor(profile(u)*narrow(u)),()=>0,o,back2);const left=u=>Math.max(0,profile.left(u))*narrow(u);const right=u=>Math.max(0,profile.right(u))*narrow(u);return lay(path,u=>radiusFor((left(u)+right(u))/2),u=>(left(u)-right(u))/2,o,back2)}var FINE=.9;var STROKE_SPACING=.35;function lay(path,radius,shift,o,back2){const total=lengthOf(path);const out=[];if(total<=0)return out;let seg=1;let before=0;let at3=0;for(let guard=0;guard<4096&&at3<=total;guard++){const s=at3/total;const r=Math.max(.05,radius(s));const want=Math.min(1,Math.max(0,s))*total;const first=path[0]??[0,0];let p=[first[0],first[1]];let pz=zOf(first);let left=[0,0];for(;seg<path.length;seg++){const a=path[seg-1];const b=path[seg];const l=Math.hypot(b[0]-a[0],b[1]-a[1],(zOf(b)??0)-(zOf(a)??0));if(want-before<=l||seg===path.length-1){const u=l>0?Math.min(1,(want-before)/l):0;p=[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u];if(pz!==void 0)pz=(zOf(a)??0)+((zOf(b)??0)-(zOf(a)??0))*u;if(l>0&&pz===void 0)left=[(b[1]-a[1])/l,-(b[0]-a[0])/l];break}before+=l}const k=shift(s);const fine=Math.min(FINE,total/2)*Math.min(1,Math.max(0,(1-r)/.9));const step2=Math.max(STROKE_SPACING*r,fine,total/4e3);const d=drop(p[0]+left[0]*k,p[1]+left[1]*k,r*r*(step2/(STROKE_SPACING*r)),o);if(pz!==void 0)d.z=pz;if(back2?.(s))d.back=true;if(o.crossSection&&o.crossSection!=="round")d.section=o.crossSection;out.push(d);at3+=step2}return out}var KNOTS=[.1,.15,.2,.3,.4,.5,.6,.7,.8,.9,.95,1,1.5,2,4,8];var reach=null;function reaches(){if(reach)return reach;reach=KNOTS.map(r=>{const L=Math.max(200,r*40);const ds=lay([[0,0],[L,0]],()=>r,()=>0,{});let lo=0;let hi=r*12;for(let i=0;i<40;i++){const m=(lo+hi)/2;if(coverage(fieldAt(ds,L/2,m))>=.5)lo=m;else hi=m}return lo});return reach}var between2=(xs,ys,x)=>{const n=xs.length-1;const first=xs[0];if(x<=first)return x/first*ys[0];for(let i=1;i<=n;i++){const x1=xs[i];if(x<=x1||i===n){const x0=xs[i-1];const y0=ys[i-1];const y1=ys[i];return y0+(x-x0)/(x1-x0)*(y1-y0)}}return 0};var halfWidthOf=r=>between2(KNOTS,reaches(),r);var radiusFor=halfWidth=>between2(reaches(),KNOTS,halfWidth);var LUMA=[.3,.59,.11];var DEPTH_PX=240;var FACING=1;var SSS={SIGMA:5.5,TINT:.8,THICK:.4,STEPS:32,REACH:1.7,TAIL:.35,SPLIT:.8,GAIN:1,GRAZE:.06,FLOOR:.1,BACK:1.5,BEHIND:.55,G:.8,BOOST:5};var SLOPE=26;var MOUND_FLAT=.03;var shadowShift=(L,gap)=>{const h=Math.max(.25,Math.abs(L[2]));const k=Math.min(28,(5+3*gap)/h);return[-L[0]*k,-L[1]*k]};var GROUND_GAP=3;var AMBIENT_SHADOW=.34;var LIFT_DEPTH=4;function ambientShadow(lift){const k=clamp01(lift);return{strength:AMBIENT_SHADOW*k,offset:2+9*k,blur:2.5+3.5*k}}var SHADOW=.16;var reliefTerm=amount=>({source:"noise",curve:"step",at:.5,width:.5,axis:"normal",amount});var termsOf=d=>d.relief>0?[...d.pattern,reliefTerm(d.relief)]:d.pattern;var hex=s=>[Number.parseInt(s.slice(1,3),16),Number.parseInt(s.slice(3,5),16),Number.parseInt(s.slice(5,7),16)];var pal=([ground3,ink,gold,light,lost,shade,lightA,shadeA],add2)=>({ground:hex(ground3),ink:hex(ink),gold:hex(gold),light:hex(light),lost:hex(lost),shade:hex(shade),lightA,shadeA,add:add2});var palette=(name,day,night)=>({name,day:pal(day,false),night:pal(night,true)});var palettes={gilded:palette("Gilded glow",["#fbf9f4","#2b3527","#bf861a","#efc65a","#6d7364","#2b3527",.55,.22],["#1d241b","#f3eee4","#f2c45e","#fbe3a4","#a9b09d","#050704",.5,.8]),water:palette("Ink in water",["#f4f5f2","#1d2530","#1d5596","#7fb6e6","#6e7780","#1d2530",.5,.22],["#0f151c","#e2e8ee","#9ccbfa","#d0e8ff","#8b96a1","#010203",.45,.8]),ember:palette("Ember",["#f8f2ec","#2a2320","#c0431a","#f2944f","#776c66","#2a2320",.5,.22],["#17110e","#f0e5db","#ff8b4a","#ffc28c","#a29286","#030201",.5,.8]),frost:palette("Frost",["#f2f6f7","#22303a","#1b76a0","#86cfe9","#6a7880","#22303a",.5,.22],["#0e181d","#e4eef2","#b6ebfd","#e2f8ff","#8ea0a8","#010304",.42,.8])};var coloursOf=(p,night)=>night?p.night:p.day;var mixRgb=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];var surfaceOf=(m,c)=>m.colour??c.ink;var dropColour=(surface,c,warmth,grey2)=>mixRgb(mixRgb(surface,c.gold,warmth),c.lost,grey2);var INK_TRANSLUCENCY=.35;var BACK_THROUGH=1.15;var drawnOf=m=>({opacity:m.opacity??1,outline:m.outline??0,translucency:m.translucency??0,glow:m.glow??0,merge:m.merge??1,sheen:m.sheen??0,relief:m.relief??0,pattern:m.pattern??[],tint:m.tint??null});var saysDrawn=m=>m.opacity!==void 0||m.outline!==void 0||m.translucency!==void 0||m.glow!==void 0||m.merge!==void 0||m.sheen!==void 0||m.relief!==void 0||m.pattern!==void 0||m.tint!==void 0||m.backFace!==void 0;var WIND_FLOATS=12;function windUniforms(w,into=new Float32Array(WIND_FLOATS)){into.fill(0);if(!w)return into;into.set([w.amount,w.phase,w.base,1/w.height,w.lean,w.toward[0],w.toward[1],w.swing,...w.across,1]);return into}var NO_SWAY=[0,0,0,0];var GLSL_SWAY=`uniform vec4 uWind[3];
 float swayAngle(vec4 b){ return uWind[1].w*sin(uWind[0].y-b.w)*uWind[0].x; }
 vec3 swayAbout(vec3 a, float t){
@@ -935,7 +935,7 @@ ${HARD}
 void main(){
   // the relief layer (a raised or grooved stroke): no field, only how far out across its width a point lies, the nearest stroke winning (min blending)
   if(uRelief>.5){
-    float sr=clamp((vP-vAB.xy).x*0.+dot(vP-vAB.xy,normalize(vAB.zw-vAB.xy))/max(length(vAB.zw-vAB.xy),1e-4),0.,1.);
+    float sr=clamp(dot(vP-vAB.xy,normalize(vAB.zw-vAB.xy))/max(length(vAB.zw-vAB.xy),1e-4),0.,1.);
     if(mix(vSec.x, vSec.y, sr)<1.5) discard;
     vec2 dr=vAB.zw-vAB.xy; float Lr=length(dr); vec2 ur=dr/Lr, qr=vP-vAB.xy; float tr=dot(qr,ur);
     float hr=max(mix(vWa.w, abs(vWb.w), sr),1.2), dd=(vWb.w<0. && tr>Lr) ? length(qr-ur*Lr) : abs(dot(qr,vec2(-ur.y,ur.x)));
@@ -1053,7 +1053,7 @@ void main(){
   o1=vec4(f,0.,0.,0.);
   o2=vec4(0.,0.,f,0.);
   o3=vec4(f*normal,f*m.z/max(m.w,1e-4),f);
-}`;var F0=.04;var FRESNEL_POWER=2;var REFLECT=1.2;var GLINT=.5;var GLOSS=120;var EXPOSURE=.85;var{SIGMA:SSS_SIGMA,TINT:SSS_TINT,THICK:SSS_THICK,STEPS:SSS_STEPS,REACH:SSS_REACH,TAIL:SSS_TAIL,SPLIT:SSS_SPLIT,GAIN:SSS_GAIN,GRAZE:SSS_GRAZE,BACK:SSS_BACK,FLOOR:SSS_FLOOR,BEHIND:SSS_BEHIND,G:SSS_G,BOOST:SSS_BOOST}=SSS;var FALL="float fall(float u){ return u>=1. ? 0. : pow(1.-max(u,0.), 1.5); }";var ADD=`vec4 added(vec3 c, float a, vec3 g){
+}`;var F0=.04;var FRESNEL_POWER=2;var REFLECT=1.2;var GLINT=.5;var GLOSS=120;var EXPOSURE=.85;var SUN_RADIANCE=14700;var SUN_SET=-.026;var EYE_M=1.87;var{SIGMA:SSS_SIGMA,TINT:SSS_TINT,THICK:SSS_THICK,STEPS:SSS_STEPS,REACH:SSS_REACH,TAIL:SSS_TAIL,SPLIT:SSS_SPLIT,GAIN:SSS_GAIN,GRAZE:SSS_GRAZE,BACK:SSS_BACK,FLOOR:SSS_FLOOR,BEHIND:SSS_BEHIND,G:SSS_G,BOOST:SSS_BOOST}=SSS;var FALL="float fall(float u){ return u>=1. ? 0. : pow(1.-max(u,0.), 1.5); }";var ADD=`vec4 added(vec3 c, float a, vec3 g){
   vec3 need=c*a/max(vec3(1e-3), 1.-g);
   float al=clamp(max(need.r, max(need.g, need.b)), 0., 1.);
   return vec4(min(g*al+c*a, vec3(al)), al); }`;var SURF_LIGHT=2.2;var STAR_LIGHT=.2;var MOON_SHARE=25e-7;var STAR_RAD=3e-5;var SKY_GLOW=3e-8;var KNEE=.6;var PURKINJE=.7;var DARK_LIFT=.3;var SHADE_N=256;var AV_W=128;var AV_H=64;var AV_D=32;var SK_W=256;var SK_H=128;var AV_FAR=2e4;var AV_D0=2;var AV_L=Math.log(1+AV_FAR/AV_D0);var EYE_DIP=-Math.acos(6371e3/(6371e3+1.87));var AV_RANGE=Math.PI/2+Math.abs(EYE_DIP);var AIR_HEAD=`
@@ -1142,7 +1142,8 @@ ${CLOUD_FIELD}
 uniform float uAZ, uBeyond;
 uniform sampler2D uF0, uF1, uF2, uF3, uRel; uniform vec2 uRes, uTexel, uSpan; uniform float uDepth, uFade, uSoft, uNight, uAmb, uView;
 uniform vec3 uHorizon, uLight, uEdgeInk, uKeyC; uniform float uLightA; uniform vec3 uAC; // uAC: the flat dome's colour (brightest channel 1)
-uniform vec4 uDrawn, uDrawnB; uniform vec3 uMat; uniform vec4 uBox; uniform int uPN; uniform vec4 uPatA[4], uPatB[4], uPatC[4]; // sheen, (unused), the thing's number; terms: source curve at width / period axis amount toward-set / toward
+// sheen, (unused), the thing's number; terms: source curve at width / period axis amount toward-set / toward
+uniform vec4 uDrawn, uDrawnB; uniform vec3 uMat; uniform vec4 uBox; uniform int uPN; uniform vec4 uPatA[4], uPatB[4], uPatC[4];
 uniform vec2 uLine; // opacity, translucency, glow, coloured (a contrast colour is never lit); outline, coloured
 uniform int uN; uniform vec4 uL[${LIGHTS}]; uniform vec2 uLs[${LIGHTS}];
 uniform vec4 uShadow;
@@ -1161,7 +1162,9 @@ float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
 // one pattern term's value, 0..1, at a place of the surface
 float g2f(vec2 uq){ vec4 g=texture(uF2,clamp(uq,.5*uTexel,uSpan-.5*uTexel)); return floor(g.w/max(g.z,1e-4)+.5); } // the mesh's face flags: 1 back, 2 its outward normal faces away
 float g2b(vec2 uq){ return mod(g2f(uq),2.); }
-float g2v(vec2 uq){ vec4 g=texture(uF2,clamp(uq,.5*uTexel,uSpan-.5*uTexel)); float r=g.w/max(g.z,1e-4); float fr=(r-floor(r+.5))/.45; return (fr>.025 && texture(uF3,clamp(uq,.5*uTexel,uSpan-.5*uTexel)).w>.35) ? clamp((fr-.05)/.95,0.,1.) : -1.; } // a world mesh's visibility of its key (only a mesh writes one: the mean of drops' and pieces' flags where they overlap is not), or -1 for a surface that has none
+// a world mesh's visibility of its key (only a mesh writes one: the mean of drops' and pieces' flags where they overlap is not), or -1 for a surface that has none
+float g2v(vec2 uq){ vec4 g=texture(uF2,clamp(uq,.5*uTexel,uSpan-.5*uTexel)); float r=g.w/max(g.z,1e-4); float fr=(r-floor(r+.5))/.45;
+  return (fr>.025 && texture(uF3,clamp(uq,.5*uTexel,uSpan-.5*uTexel)).w>.35) ? clamp((fr-.05)/.95,0.,1.) : -1.; }
 float patV(int k, vec2 uq){
   vec2 pp=vec2(uq.x/uSpan.x, 1.-uq.y/uSpan.y)*uRes, rest=(pp-uBox.xy)/max(uBox.zw,vec2(1.));
   float sc=uPatA[k].x, per=uPatB[k].x, src;
@@ -1185,7 +1188,10 @@ float patV(int k, vec2 uq){
 // toward the light L (x right, y up, z toward the viewer) through the thing's own coverage; the body is a slab of half-thickness H0
 // (px). The march starts on the midplane where the light crosses the body, on the face where it comes straight in or goes
 // straight out (z0 = H0 |L.z|), and ends where it leaves by a face (the slab) or by the margin (the coverage).
-float coverIn(vec2 q){ if(any(lessThan(q,vec2(0.))) || any(greaterThan(q,uSpan))) return 0.; /* past the frame the march has left the body: a clamped edge texel would read as more of it, and cut a seam where a limb crosses the edge */ return smoothstep(.9,1.3,textureLod(uF0, clamp(q, .5*uTexel, uSpan-.5*uTexel), 0.).x); } // explicit level: the march runs in divergent flow
+// past the frame the march has left the body: a clamped edge texel would read as more of it, and cut a seam where a limb crosses the edge;
+// an explicit level, since the march runs in divergent flow
+float coverIn(vec2 q){ if(any(lessThan(q,vec2(0.))) || any(greaterThan(q,uSpan))) return 0.;
+  return smoothstep(.9,1.3,textureLod(uF0, clamp(q, .5*uTexel, uSpan-.5*uTexel), 0.).x); }
 vec3 through(vec3 sig, float d){ return ${(1-SSS_TAIL).toFixed(2)}*exp(-sig*d)+${SSS_TAIL.toFixed(2)}*exp(-.25*sig*d); }
 float KNEE(float t){ return t<.2 ? t : .2+.8*(t-.2); }
 float pathIn(vec2 uv, vec3 L, float H0, float jit, float size){
@@ -1219,11 +1225,13 @@ vec2 surfaceAt(vec2 uv){
 float glowS(float d){ return d>=1. ? 0. : .95*exp(-4.2*d)*(1.-d*d); }
 ${FALL}
 ${ADD}
-// the light from the whole sky, by the normal N (page space), as the colour that, lit as the key is, reads as the dome's radiance. A page with no sky has a flat dome: its colour (uAC) and amount (uAmb), the same in every direction.
+// the light from the whole sky, by the normal N (page space), as the colour that, lit as the key is, reads as the dome's radiance. A page with no sky has a flat dome: its colour
+// (uAC) and amount (uAmb), the same in every direction.
 vec3 ambient(vec3 N, bool sky){
   if(!sky) return uAC*uAmb;
   vec3 wn=normalize(N.x*uCr+N.y*uCu+N.z*uCo); vec3 Sz,Tz,Tsz,Sh,Th,Tsh; float Gz,Gh; airSky(vec3(0.,1.,0.),Sz,Tz,Tsz,Gz); airSky(normalize(vec3(uSun.x,.25,uSun.z)),Sh,Th,Tsh,Gh);
-  float csk=cloudShade(vec3(0.,1.87,0.),uSun.y>-.026 ? uSun : uMoon.xyz); vec3 dome=(.5*Sz+.5*Sh)*(1.+.7*(1.-csk)*min((1.-uAmb)/max(uAmb,.05),4.)); // light is conserved: the key the deck takes (1-csk) comes back as dome light, less what it absorbs (.3)
+  // light is conserved: the key the deck takes (1-csk) comes back as dome light, less what it absorbs (.3)
+  float csk=cloudShade(vec3(0.,${EYE_M},0.),uSun.y>${SUN_SET} ? uSun : uMoon.xyz); vec3 dome=(.5*Sz+.5*Sh)*(1.+.7*(1.-csk)*min((1.-uAmb)/max(uAmb,.05),4.));
   return pow(max(dome*(.5+.5*wn.y)*PI/max(uE,1e-9),vec3(0.)),vec3(1./2.2))/${EXPOSURE.toFixed(2)}; }
 void main(){
   // the scene's part of the ink buffer is its lower-left uSpan; its top row is the page's top
@@ -1262,7 +1270,6 @@ void main(){
   float cov=full*max(line*uLine.x,dr.x);
   // the light it gives: its warmth and its material's glow add; a glow is its own hue, or the palette's light if uncoloured
   float glow=dr.z, give=clamp(warm+glow,0.,1.);
-  vec3 glowC=uLine.y>.5 ? tint(col) : uLight;
   float t=thick(F);
   float gx=(hgt(f0(uv+vec2(uTexel.x,0.)).x)-hgt(f0(uv-vec2(uTexel.x,0.)).x))/(2.*tp.x);
   float gy=-(hgt(f0(uv+vec2(0.,uTexel.y)).x)-hgt(f0(uv-vec2(0.,uTexel.y)).x))/(2.*tp.y);
@@ -1294,14 +1301,14 @@ void main(){
       vec2 rg=vec2(texture(uRel,rc+vec2(rd.x,0.)).x-texture(uRel,rc-vec2(rd.x,0.)).x, texture(uRel,rc+vec2(0.,rd.y)).x-texture(uRel,rc-vec2(0.,rd.y)).x);
       vec2 outward=rg/max(length(rg),1e-4)*smoothstep(0.,.08,length(rg));
       // a vein lies in a groove (the surface falls toward it), and the panel between veins bulges: it rises with distance from the nearest vein and settles flat midway
-      float xr=min(r0.x,1.), prof=.5+.5*cos(3.14159*xr);
+      float xr=min(r0.x,1.), prof=.5+.5*cos(PI*xr);
       float tb=clamp((r0.x-${RELIEF_REACH.toFixed(1)})/${(BULGE_REACH-RELIEF_REACH).toFixed(1)},0.,1.);
-      float rise=${RIDGE.toFixed(2)}*sin(3.14159*xr)*step(r0.x,${RELIEF_REACH.toFixed(1)})+${BULGE.toFixed(2)}*sin(3.14159*tb);
+      float rise=${RIDGE.toFixed(2)}*sin(PI*xr)*step(r0.x,${RELIEF_REACH.toFixed(1)})+${BULGE.toFixed(2)}*sin(PI*tb);
       n=normalize(vec3(n.xy-outward*rise, n.z));
       if(r0.x<${RELIEF_REACH.toFixed(1)}) col=mix(col, mix(col,vec3(1.),.5), .45*prof); }
   }
   float vein=0.; // how far a raised stroke (a vein) is here: it stands darker against light from behind
-  { vec2 rc=clamp(uv,.5*uTexel,uSpan-.5*uTexel); float r0=texture(uRel,rc).x; vein=r0<${RELIEF_REACH.toFixed(1)} ? .5+.5*cos(3.14159*min(r0,1.)) : 0.; }
+  { vec2 rc=clamp(uv,.5*uTexel,uSpan-.5*uTexel); float r0=texture(uRel,rc).x; vein=r0<${RELIEF_REACH.toFixed(1)} ? .5+.5*cos(PI*min(r0,1.)) : 0.; }
   // a surface that knows its normal (a mesh) gives it here (x right, y up); the field's own slope is for drops and strokes
   vec4 g3=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel));
   float meshed=smoothstep(.35,1.6,g3.w);
@@ -1312,7 +1319,8 @@ void main(){
   float sh=0., ksh=0., ao=0.;
   float key=uKey.w*dr.w*(uRad.x>.5 ? 1.-uAmb : 1.); float mvis=g2v(uv); // in the air the key counts by its share of the light, so a key with none draws nothing and its direction may change unseen
    if(mvis>=0.) key*=mvis; // the key reaches a mesh by its horizon map, not by a ray over the screen
-  else if(uRad.x>.5){ float cs0=cloudShade(vec3(0.,1.87,0.),uSun.y>-.026 ? uSun : uMoon.xyz); key*=vis(1.,0.,cs0); } // a drop is under the same cloud deck as the land: the deck takes the key, and gives back DECK_KEEP of it as dome light
+  // a drop is under the same cloud deck as the land: the deck takes the key, and gives back DECK_KEEP of it as dome light
+  else if(uRad.x>.5){ float cs0=cloudShade(vec3(0.,${EYE_M},0.),uSun.y>${SUN_SET} ? uSun : uMoon.xyz); key*=vis(1.,0.,cs0); }
   // ambient occlusion: once a scene sets ambient or adds a light, ambient reaches less of what nearby surfaces enclose
   // in the air the enclosure fades in as the ambient's share falls away from all of the light (a switch at one share showed as a step)
   float aoW=uN>0 ? 1. : (uRad.x>.5 ? 1.-smoothstep(.9,1.,uAmb) : float(uAmb<.999));
@@ -1332,7 +1340,8 @@ void main(){
       float dz=gn.x-z-dot(sl,o), thr=2.5*uSurface.x;
       sh+=gn.y*smoothstep(thr,thr+2.*uSurface.x,dz)*(1.-smoothstep(12.*uSurface.x,40.*uSurface.x,dz));
       o=ray*uSurface.y*.4; gn=surfaceAt(uv+o*px); dz=gn.x-z-dot(sl,o);
-      ao+=gn.y*smoothstep(.0045*uSurface.z,.015*uSurface.z,dz)*(1.-smoothstep(.04*uSurface.z,.08*uSurface.z,dz))*(1.-smoothstep(.5,1.,dz/(.4*uSurface.y))); // a step steeper than the way across to it is a silhouette (one part before another), not an enclosure: light and shade show it, not a line
+      // a step steeper than the way across to it is a silhouette (one part before another), not an enclosure: light and shade show it, not a line
+      ao+=gn.y*smoothstep(.0045*uSurface.z,.015*uSurface.z,dz)*(1.-smoothstep(.04*uSurface.z,.08*uSurface.z,dz))*(1.-smoothstep(.5,1.,dz/(.4*uSurface.y)));
     }
     sh=clamp(sh/2.,0.,1.); ao=aoW*clamp((ao*2.-.5)/3.5,0.,1.); // enclosure takes several directions: a thin ridge beside a point blocks only one or two
     // A surface above a ray toward the light shades this point. Three rays give the shadow a soft edge.
@@ -1353,7 +1362,7 @@ void main(){
   }
   vec4 g2=texture(uF2,clamp(uv,.5*uTexel,uSpan-.5*uTexel)); float sAl=g2.x/max(g2.z,1e-4), back=g2.w/max(g2.z,1e-4), eAc=clamp(g2.y/max(g2.z,1e-4),0.,1.);
   if(meshed>0.) { n=normalize(mix(n, vec3(Nm.x,-Nm.y,Nm.z), meshed)); t=mix(t,eAc,meshed); eAc=mix(eAc,0.,meshed); } // a mesh carries its own thickness where a drop's edge-share goes
-  float keep=1., lit=0., spec=0., reflT=0., glossT=0.; vec3 scat=vec3(0.), scatBack=vec3(0.); // reflT, glossT: the light each light mirrors off the surface (Fresnel's reflection, its tight highlight)
+  float lit=0., spec=0., reflT=0., glossT=0.; vec3 scat=vec3(0.), scatBack=vec3(0.); // reflT, glossT: the light each light mirrors off the surface (Fresnel's reflection, its tight highlight)
   vec3 Tk=uTint.w>.5 ? uTint.rgb : tint(col);
   // thickness: the record's (a drop's from its field, a mesh's own); a folded cross-section (a leaf, a petal) is a thin sheet, its veins thicker
   float sheet=clamp(texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel)).z/max(F,1e-4),0.,1.)*(1.-meshed);
@@ -1375,7 +1384,7 @@ void main(){
       n=normalize(n+vec3(gr.x,-gr.y,0.)*am*1.5);
     }
   }
-  glowC=uLine.y>.5 ? tint(col) : uLight; // its glow is its colour as patterned, not before
+  vec3 glowC=uLine.y>.5 ? tint(col) : uLight; // its glow is its colour as patterned, not before
   for(int i=0;i<${LIGHTS};i++){ if(i>=uN) break;
     vec4 L=uL[i]; vec2 s=uLs[i]; vec3 d=vec3(L.xy-p, (L.z-uDepth)*${DEPTH_PX.toFixed(1)}); float a=s.x*fall(length(d.xy)/L.w);
     if(a<=0.) continue;
@@ -1384,13 +1393,19 @@ void main(){
     lit+=${FACING.toFixed(2)}*a*(1.-into)*max(0.,(dot(n,Lv)+.5*dr.y)/(1.+.5*dr.y)); // wrap diffuse: translucent matter takes light past its terminator
     spec+=a*pow(max(dot(n,normalize(Lv-viewRay(p))),0.), mix(8.,90.,uMat.x));
     reflT+=a*max(dot(n,Lv),0.); glossT+=a*pow(max(dot(n,normalize(Lv-viewRay(p))),0.),${GLOSS.toFixed(0)}.);
-    if(amount>0.){ vec3 th=a*(1.+${SSS_GAIN.toFixed(2)}*(1.-max(Lv.z,0.)))*fwd(Lv,vec3(0.,0.,-1.))*through(sig,pathIn(uv,vec3(Lv.x,-Lv.y,Lv.z),H0,jit,size)); scat+=th; scatBack+=th*clamp(-${SSS_BACK.toFixed(2)}*Lv.z,0.,1.); } // light that enters where it falls and travels through
+    // light that enters where it falls and travels through
+    if(amount>0.){ vec3 th=a*(1.+${SSS_GAIN.toFixed(2)}*(1.-max(Lv.z,0.)))
+      *fwd(Lv,vec3(0.,0.,-1.))*through(sig,pathIn(uv,vec3(Lv.x,-Lv.y,Lv.z),H0,jit,size));
+      scat+=th; scatBack+=th*clamp(-${SSS_BACK.toFixed(2)}*Lv.z,0.,1.); }
   }
   float rch=(aoOn && g3.w>0.) ? 1.-aoW*clamp(sAl,0.,1.) : 1.; // a mesh's own enclosure, worked out from its shape
-  // ONE FILL (meshes and drops alike, by the thing's own normal; ao scales it below): a thing lit in the sky's world (land) is filled by the sky alone: the table's dome (the sun's and the moon's light in it, the cloud deck as the sky under cloud), as radiance, by how open the thing is to the sky; no flat ambient
+  // ONE FILL (meshes and drops alike, by the thing's own normal; ao scales it below): a thing lit in the sky's world (land) is filled by
+  // the sky alone: the table's dome (the sun's and the moon's light in it, the cloud deck as the sky under cloud), as radiance, by how
+  // open the thing is to the sky; no flat ambient
+ 
   bool sky=uRad.x>.5 && uAP.w>.5; // every thing takes the sky dome; a glossy one's diffuse keeps (1 - F) of it, the mirrored sky takes F (below)
   vec3 amb=ambient(mix(vec3(n.x,-n.y,n.z),Nm,meshed), sky); float ambS=max(amb.r,max(amb.g,amb.b)); vec3 ambV=ambS>1e-6 ? amb/ambS : vec3(1.);
-  keep=ambS*rch*(aoOn ? (1.-.5*ao)*(1.-aoW*.14*(1.-clamp(n.z,0.,1.))) : 1.)+lit; // the thing's look: its colour x (ambient + the light that reaches it)
+  float keep=ambS*rch*(aoOn ? (1.-.5*ao)*(1.-aoW*.14*(1.-clamp(n.z,0.,1.))) : 1.)+lit; // the thing's look: its colour x (ambient + the light that reaches it)
   keep=mix(1.,keep,dr.w); // a contrast colour (uncoloured ink) is never lit: one tone
   vec3 c=col*${EXPOSURE.toFixed(2)}*keep+uLight*uMat.x*min(spec,1.)*dr.w;
   float wk=0.; // the share of the light at this pixel that is the key's
@@ -1398,10 +1413,16 @@ void main(){
     float lam=dot(vec3(n.x,-n.y,n.z),uKey.xyz);
     // the same law as a point light's: light wraps past the terminator, and travels through the body
     lam=(lam+.5*dr.y)/(1.+.5*dr.y);
-    if(amount>0.){ float kz=uKey.z/max(length(uKey.xyz),1e-3); vec3 th=key*mix(1.-uAmb,${SSS_BEHIND.toFixed(2)},clamp(-kz,0.,1.))*vis(1.,.6*clamp(.42*ksh+.12*sh,0.,.8),1.)*(1.+${SSS_GAIN.toFixed(2)}*(1.-max(kz,0.)))*fwd(uKey.xyz/max(length(uKey.xyz),1e-3),viewRay(p))*through(sig,pathIn(uv,vec3(uKey.x,uKey.y,uKey.z)/max(length(uKey.xyz),1e-3),H0,jit,size)); scat+=th; scatBack+=th*clamp(-${SSS_BACK.toFixed(2)}*kz,0.,1.); }
-    // the key adds its light on what faces it; what it cannot reach keeps the ambient; shadows are light that does not arrive
-    float cmE=(ambS*rch+(1.-uAmb)*(1.-into)*smoothstep(-.1,.9,(.5*lam+.5))*vis(1.,clamp(.42*ksh+.12*sh,0.,.8),1.))*(1.-.3*ao);
-    wk=1.-clamp(ambS*rch*(1.-.3*ao)/max(cmE,1e-3),0.,1.);
+    float shade=clamp(.42*ksh+.12*sh,0.,.8), keyVis=vis(1.,shade,1.); // the key's shadow here, and what the shadow leaves of it
+    if(amount>0.){ float kz=uKey.z/max(length(uKey.xyz),1e-3); vec3 kd=uKey.xyz/max(length(uKey.xyz),1e-3);
+      vec3 th=key*mix(1.-uAmb,${SSS_BEHIND.toFixed(2)},clamp(-kz,0.,1.))*vis(1.,.6*shade,1.)*(1.+${SSS_GAIN.toFixed(2)}*(1.-max(kz,0.)))
+        *fwd(kd,viewRay(p))*through(sig,pathIn(uv,kd,H0,jit,size));
+      scat+=th; scatBack+=th*clamp(-${SSS_BACK.toFixed(2)}*kz,0.,1.); }
+    // THE LIGHT: key x vis x reach + ambient x open x colour. The key's share (1-uAmb) reaches what faces it; its vis is the shadow
+    // that does not arrive; the ambient is the dome (ambS) in the share that is open to it (rch: its own enclosure; ao: its neighbours').
+    float reach=(1.-uAmb)*(1.-into)*smoothstep(-.1,.9,.5*lam+.5), open=ambS*rch*(1.-.3*ao);
+    float cmE=reach*keyVis*(1.-.3*ao)+open;
+    wk=1.-clamp(open/max(cmE,1e-3),0.,1.);
     vec3 cm=col*${EXPOSURE.toFixed(2)}*cmE;
     if(uLine.y<.5) cm=mix(cm, uHorizon, .25);
     c=mix(c, cm*mix(1.,keep/max(ambS,.05),.35), key);
@@ -1423,12 +1444,13 @@ void main(){
   c=mix(c, uEdgeInk, uLine.x*line);
   // far ink fades into the horizon; the light it gives does not (a far sun is still bright)
   c=mix(c, uHorizon, uFade*(1.-give));
-  float lu=dot(c,vec3(.3,.59,.11)); c=mix(c, clamp(c+(c-lu)*.5+.06,0.,1.), bright);
+  float lu=lum(c); c=mix(c, clamp(c+(c-lu)*.5+.06,0.,1.), bright);
   // around the ink: the light it gives, its halo in interaction (its own hue), and its shadow
   float ring=rim*(1.-full);
   float ga=ring*clamp(give*uLightA*1.2+halo*.55,0.,1.);
   vec3 gc=mix(mix(col, tint(col), clamp(warm*2.,0.,1.)), glowC, glow/max(warm+glow,1e-3));
-  { float gs=ring*clamp(lum(scatBack*amount*${EXPOSURE.toFixed(2)}*mix(vec3(1.),uLight,.5)*mix(vec3(1.),Tk,.5))*.9,0.,1.); if(gs>ga){ ga=gs; gc=col*mix(vec3(1.),uLight,.5)*mix(vec3(1.),Tk,.5); } } // light through the body reaches just past its margin
+  // light through the body reaches just past its margin
+  { float gs=ring*clamp(lum(scatBack*amount*${EXPOSURE.toFixed(2)}*mix(vec3(1.),uLight,.5)*mix(vec3(1.),Tk,.5))*.9,0.,1.); if(gs>ga){ ga=gs; gc=col*mix(vec3(1.),uLight,.5)*mix(vec3(1.),Tk,.5); } }
   // a glow also lights the ground well past the edge: wider and stronger than warmth's ring, so that uncoloured ink by
   // Day (whose fill keeps its tone) still reads as glowing
   // (the ink softened over about 30 px, as the shadow is, so even a thin stroke lights a wide band of ground)
@@ -1453,21 +1475,30 @@ void main(){
   o=vec4(min(c*cov+g.rgb+shine, vec3(alpha)), alpha);
   if(uRad.x<.5 && uAP.w>.5 && uLens.x>0.){
     vec3 w=airRay(viewRay(p)); float dist=-1.; bool surf=false; vec3 dir=w;
-    if(uBeyond<.5){ vec4 da=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel)); if(da.w>.5){ surf=true; if(g2v(uv)>=0.) dist=da.z/da.w*1000.; else { float z=da.z/da.w+uAZ; float t=(uAP.x-z*uAP.x/uLens.x)/max(-dot(w,uCo),1e-3); dist=realDist(uCam+w*t,dir); } } }
-    if(surf || (uBeyond>.5 && uAP.w<1.5)){ vec3 S,T,Ts; float G; airLook(dir,dist,S,T,Ts,G); vec3 rad=o.rgb/max(o.a,1e-3)*${SURF_LIGHT.toFixed(1)}*T*(uBeyond>.5?${STAR_LIGHT.toFixed(2)}*exp(-12.*max(S.r,max(S.g,S.b))):1.); o.rgb=o.a*(1.-exp(-(rad+S))); }
+    if(uBeyond<.5){ vec4 da=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel));
+      if(da.w>.5){ surf=true; if(g2v(uv)>=0.) dist=da.z/da.w*1000.;
+        else { float z=da.z/da.w+uAZ; float t=(uAP.x-z*uAP.x/uLens.x)/max(-dot(w,uCo),1e-3); dist=realDist(uCam+w*t,dir); } } }
+    if(surf || (uBeyond>.5 && uAP.w<1.5)){ vec3 S,T,Ts; float G; airLook(dir,dist,S,T,Ts,G);
+      vec3 rad=o.rgb/max(o.a,1e-3)*${SURF_LIGHT.toFixed(1)}*T
+      *(uBeyond>.5?${STAR_LIGHT.toFixed(2)}*exp(-12.*max(S.r,max(S.g,S.b))):1.); o.rgb=o.a*(1.-exp(-(rad+S))); }
   }
   if(uRad.x>.5){ // the radiance buffer: the ink's colour is its albedo, lit by the light at the eye, through the air, exposed
     vec3 c0=o.rgb/max(o.a,1e-3); vec3 rad=pow(c0,vec3(2.2))*uE/PI; vec3 S=vec3(0.);
     vec3 w=airRay(viewRay(p)); vec3 dir=w; float dist=-1.; bool surf=false;
-    if(uBeyond<.5){ vec4 da=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel)); if(da.w>.5){ surf=true; if(g2v(uv)>=0.) dist=da.z/da.w*1000.; else { float z=da.z/da.w+uAZ; float t=(uAP.x-z*uAP.x/uLens.x)/max(-dot(w,uCo),1e-3); dist=realDist(uCam+w*t,dir); } } }
+    if(uBeyond<.5){ vec4 da=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel));
+      if(da.w>.5){ surf=true; if(g2v(uv)>=0.) dist=da.z/da.w*1000.;
+        else { float z=da.z/da.w+uAZ; float t=(uAP.x-z*uAP.x/uLens.x)/max(-dot(w,uCo),1e-3); dist=realDist(uCam+w*t,dir); } } }
     if(uBeyond>.5){ // a star is a point: the glow round it is not star-light, so only the core (what is near full coverage) is drawn
-      vec3 S0,T,Ts; float G; airLook(dir,dist,S0,T,Ts,G); float k=smoothstep(.7,.98,max(o.r,max(o.g,o.b)))*(1.-G)*(1.-smoothstep(3e-4,3e-3,max(S0.r,max(S0.g,S0.b)))); o=vec4(c0*${STAR_RAD.toExponential(1)}*T*cloudT(w)*k*uRad.y, 0.); } // added light: it leaves the buffer's coverage alone
+      // added light: it leaves the buffer's coverage alone
+      vec3 S0,T,Ts; float G; airLook(dir,dist,S0,T,Ts,G); float k=smoothstep(.7,.98,max(o.r,max(o.g,o.b)))*(1.-G)*(1.-smoothstep(3e-4,3e-3,max(S0.r,max(S0.g,S0.b))));
+        o=vec4(c0*${STAR_RAD.toExponential(1)}*T*cloudT(w)*k*uRad.y, 0.); }
     else {
       if(surf){ vec3 S0,T,Ts; float G; airLook(dir,dist,S0,T,Ts,G);
         // WATER LOOK: a clear mesh with a sheen (the sea) mirrors the sky above it, Fresnel's share, and the sun's glitter where its facets turn the sun to the eye
         if(meshed>0. && uMat.x>0. && dr.x<1.){ vec3 wn=normalize(Nm.x*uCr+Nm.y*uCu+Nm.z*uCo); vec3 rf=reflect(w,wn); rf.y=max(rf.y,.004); rf=normalize(rf);
           vec3 Sr,Tr,Tsr; float Gr; airSky(rf,Sr,Tr,Tsr,Gr); float cz=clamp(dot(-w,wn),0.,1.), Fw=.02+.98*pow(1.-cz,5.);
-          float as=acos(clamp(dot(rf,uSun),-1.,1.)); float kvis=g2v(uv); vec3 gl=(kvis>=0. ? kvis : 1.)*Tr*14700.*vec3(1.,.9,.7)*.08*exp(-as*as/.0016)*smoothstep(-.02,.06,uSun.y); float gm=max(gl.r,max(gl.g,gl.b))*uRad.y; gl*=gm>1e-6 ? 3.*(1.-exp(-gm/3.))/gm : 1.;
+          float as=acos(clamp(dot(rf,uSun),-1.,1.)); float kvis=g2v(uv); vec3 gl=(kvis>=0. ? kvis : 1.)*Tr*${SUN_RADIANCE}.*vec3(1.,.9,.7)*.08*exp(-as*as/.0016)*smoothstep(-.02,.06,uSun.y);
+            float gm=max(gl.r,max(gl.g,gl.b))*uRad.y; gl*=gm>1e-6 ? 3.*(1.-exp(-gm/3.))/gm : 1.;
           rad=mix(rad, Sr+gl, Fw); }
         rad*=T; S=S0; }
       o.rgb=o.a*min((rad+S)*uRad.y, vec3(6e4)); } // the half-float buffer's own limit is 65504: past it a value is infinite, and the tone pass draws it white
@@ -1476,7 +1507,7 @@ void main(){
 }`;var SAFE=`
 bool nonFinite(float x){ return (floatBitsToUint(x)&0x7f800000u)==0x7f800000u; }
 float finite(float x){ return nonFinite(x) ? ((floatBitsToUint(x)&0x007fffffu)!=0u || x<0. ? 0. : 65504.) : x; }
-vec3 finite(vec3 x){ return vec3(finite(x.r),finite(x.g),finite(x.b)); }`;var MOON_DISC=MOON_SHARE*14700*.12;var MOON_SCREEN=.9;var MOON_GLSL=`
+vec3 finite(vec3 x){ return vec3(finite(x.r),finite(x.g),finite(x.b)); }`;var MOON_DISC=MOON_SHARE*SUN_RADIANCE*.12;var MOON_SCREEN=.9;var MOON_GLSL=`
 uniform vec3 uMoonD, uRing; uniform sampler2D uMoonMap;
 const float MDISC=${(DRAW_K*MOON_RADIUS).toFixed(5)}; // the moon's drawn radius: its true radius magnified by the one DRAW_K
 float lensArea(float r, float R, float d){ if(d>=r+R) return 0.; if(d<=abs(r-R)) return PI*min(r,R)*min(r,R);
@@ -1525,8 +1556,8 @@ void main(){ vec2 p=vec2(vUv.x, 1.-vUv.y)*uRes; vec3 w=airRay(viewRay(p)); vec3 
     airSky(roundAbout(w,uSun,p),S,T,Ts,G);
     float ds=discAngle(p,uSun); vec4 mn=moonSphere(roundAbout(w,uMoonD,p));
     // SUN LOOK: the disc keeps its colour through the exposure (a hue-preserving soft cap: gold to orange-red as the air reddens it, white only when little air reddens it), and a glow of its own round it
-    float ew=.0012; float dk=1.-smoothstep(DISC-ew,DISC+.2*ew,ds); vec3 Dx=(1.-G)*T*14700.*vec3(1.,.96,.85)*dk*(1.-mn.a); float Dm=max(Dx.r,max(Dx.g,Dx.b))*uRad.y; Dx=pow(Dx/max(max(Dx.r,max(Dx.g,Dx.b)),1e-9),vec3(.9))*Dm/max(uRad.y,1e-9); Dx*=Dm>1e-6 ? 2.2*(1.-exp(-Dm/2.2))/Dm : 1.; // the cap sits under 1 so the tone pass does not bleach the hue
-    vec3 Hx=(1.-G)*T*14700.*vec3(1.,.8,.5)*(.00005*exp(-ds/.04)+.000004*exp(-ds/.2))*(1.-mn.a)*smoothstep(-.02,.06,uSun.y); float Hm=max(Hx.r,max(Hx.g,Hx.b))*uRad.y; Dx+=Hx*(Hm>1e-6 ? .8*(1.-exp(-Hm/.8))/Hm : 1.); // the glow is the sun disc scattered: none while the sun is below the horizon (the exposure at night would lift it to white)
+    float ew=.0012; float dk=1.-smoothstep(DISC-ew,DISC+.2*ew,ds); vec3 Dx=(1.-G)*T*${SUN_RADIANCE}.*vec3(1.,.96,.85)*dk*(1.-mn.a); float Dm=max(Dx.r,max(Dx.g,Dx.b))*uRad.y; Dx=pow(Dx/max(max(Dx.r,max(Dx.g,Dx.b)),1e-9),vec3(.9))*Dm/max(uRad.y,1e-9); Dx*=Dm>1e-6 ? 2.2*(1.-exp(-Dm/2.2))/Dm : 1.; // the cap sits under 1 so the tone pass does not bleach the hue
+    vec3 Hx=(1.-G)*T*${SUN_RADIANCE}.*vec3(1.,.8,.5)*(.00005*exp(-ds/.04)+.000004*exp(-ds/.2))*(1.-mn.a)*smoothstep(-.02,.06,uSun.y); float Hm=max(Hx.r,max(Hx.g,Hx.b))*uRad.y; Dx+=Hx*(Hm>1e-6 ? .8*(1.-exp(-Hm/.8))/Hm : 1.); // the glow is the sun disc scattered: none while the sun is below the horizon (the exposure at night would lift it to white)
     float dm=dk*(1.-mn.a)*(1.-G); vec3 X=S*(1.-dm)+Dx+G*vec3(.04,.055,.07)*uE/PI*T+(1.-G)*T*(${SKY_GLOW.toExponential(1)}*vec3(.5,.7,1.)
       +min(${MOON_DISC.toExponential(1)}, ${MOON_SCREEN.toFixed(2)}/max(uRad.y,1e-6))*mn.rgb*mn.a); // the moon is drawn at its own level: the eye adapted to the dark would burn it flat white, so its lit face never passes MOON_SCREEN
     X=cloudsOver(w,X);
