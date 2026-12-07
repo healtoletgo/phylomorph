@@ -2072,14 +2072,14 @@ void main(){ vec4 t=texture(uT,vUv);
   vec3 night=vec3(.62,.82,1.15); // the blue-grey the dark eye sees
   c=mix(c, mix(vec3(Y),night*Y/dot(night,vec3(.2126,.7152,.0722)),.8), uPur*${PURKINJE.toFixed(2)});
   Y=dot(c,vec3(.2126,.7152,.0722));
-  float lift=pow(.005,-uPur*${DARK_LIFT.toFixed(2)}); c*=lift; Y*=lift; // the dark eye is more sensitive: dim values rise by one gain (the typical night level to the middle), so the light and shade keep their ratio
+  float lift=pow(.005,-uPur*${DARK_LIFT.toFixed(2)}); lift*=1.+.3*uPur; c*=lift; Y*=lift; // the dark eye is more sensitive: dim values rise by one gain (the typical night level to the middle), so the light and shade keep their ratio
   float Yt=Y;
   float mx=max(c.r,max(c.g,c.b));
   if(mx>.7){ float x=(mx-.7)/.3; float m2=.7+.3*x/(1.+x); // (Y above the knee is not compressed first: the shoulder on the brightest channel is the one roll-off)
    c=mix(c*(m2/mx), vec3(m2), smoothstep(1.2,16.,mx)); } // the brightest channel rolls off from .7 (Reinhard shoulder: 1 to 3 stay distinct below the maximum), the colour scaled with it (hue kept), whitening only far over
   { float Yg=dot(c,vec3(.2126,.7152,.0722)); c=max(vec3(Yg)+(c-Yg)*(1.3+.9*uPur),0.); } // the grade: clean colour, saturation about the luminance (more in the dark, where the eye sees blue and green, not grey)
   c=pow(clamp(c,0.,1.),vec3(1./2.2));
-  c=mix(c,c*c*(3.-2.*c),.3); // a gentle S-curve, once on every pixel
+  c=mix(c,c*c*(3.-2.*c),.3+.5*uPur); // a gentle S-curve, once on every pixel
   o=vec4(c*a,a); }`;var FS_LIGHT=`#version 300 es
 precision highp float;
 in vec2 vP; flat in vec4 vDrop; flat in vec4 vCol; flat in float vWarm;
