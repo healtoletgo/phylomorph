@@ -37,7 +37,7 @@ const EDIT = flag('edit', '').split('=>');
 const INJECT = `(() => {
   const P = WebGL2RenderingContext.prototype;
   const NAMES = ['field', 'piece', 'ink', 'mesh', 'contour', 'surface', 'light', 'sky', 'tone', 'air'];
-  const W = (window.__cost = { off: new Set(), edits: ${JSON.stringify(EDIT.length === 2 ? [EDIT] : [])}, first: 0, ctxs: [], draws: 0, timed: false, log: [], ext: null, renderer: '' });
+  const W = (window.__cost = { turn: ${args.includes('--turn')}, off: new Set(), edits: ${JSON.stringify(EDIT.length === 2 ? [EDIT] : [])}, first: 0, ctxs: [], draws: 0, timed: false, log: [], ext: null, renderer: '' });
   const wrap = (name, f) => { const o = P[name]; P[name] = function (...a) { return f.call(this, o, a); }; };
   const getContext = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (...a) {
@@ -94,8 +94,17 @@ const INJECT = `(() => {
     W.timed = timed; W.log = []; W.draws = 0; W.samples = [];
     for (let i = 0; i < n; i++) {
       const got = new Promise((r) => { W.onframe = r; setTimeout(r, 1000); });
-      s.value = String(i / n);
-      s.dispatchEvent(new Event('input'));
+      if (W.turn) {
+        // a turn: drag the overview a step across (the pointer capture is not real here)
+        const c = document.getElementById('land-view');
+        c.setPointerCapture = () => {};
+        const o = { pointerId: 7, pointerType: 'touch', bubbles: true, clientY: 300 };
+        if (i === 0) c.dispatchEvent(new PointerEvent('pointerdown', { ...o, clientX: 400 }));
+        c.dispatchEvent(new PointerEvent('pointermove', { ...o, clientX: 400 + 9 * (i + 1) }));
+      } else {
+        s.value = String(i / n);
+        s.dispatchEvent(new Event('input'));
+      }
       await got;
     }
     W.timed = false;
@@ -267,7 +276,7 @@ try {
       const prof = (await send('Profiler.stop', {})) as {
         result: {
           profile: {
-            nodes: { id: number; callFrame: { functionName: string; lineNumber: number } }[];
+            nodes: { id: number; callFrame: { functionName: string; lineNumber: number; columnNumber: number } }[];
             samples: number[];
             timeDeltas: number[];
           };
@@ -279,9 +288,10 @@ try {
       const byName = new Map<string, number>();
       for (const nd of nodes)
         byName.set(
-          `${nd.callFrame.functionName || '(anon)'}:${nd.callFrame.lineNumber}`,
-          (byName.get(`${nd.callFrame.functionName || '(anon)'}:${nd.callFrame.lineNumber}`) ?? 0) +
-            (own.get(nd.id) ?? 0),
+          `${nd.callFrame.functionName || '(anon)'}:${nd.callFrame.lineNumber}:${nd.callFrame.columnNumber}`,
+          (byName.get(
+            `${nd.callFrame.functionName || '(anon)'}:${nd.callFrame.lineNumber}:${nd.callFrame.columnNumber}`,
+          ) ?? 0) + (own.get(nd.id) ?? 0),
         );
       out.push(
         'CPU profile, self ms over 24 frames: ' +

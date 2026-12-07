@@ -133,6 +133,26 @@ interface Live {
   /** its material this frame */
   mat: Material;
   page: Drop[];
+  /** what its page drops were laid out from (its drops, the camera, the zoom, its frame and depth): light, air and time never change them */
+  pageFrom: { local: readonly Drop[]; key: string } | null;
+  seenFrom: {
+    key: string;
+    pos: unknown;
+    nrm: unknown;
+    tri: unknown;
+    out: { pos: Float32Array; nrm?: Float32Array; tri?: Uint16Array | Uint32Array };
+  } | null;
+  pageBox: ReturnType<typeof boxOf> | null;
+  /** its drops as the renderer takes them, from what they were made from */
+  pageDrops: {
+    page: Drop[];
+    surface: unknown;
+    pal: unknown;
+    back: unknown;
+    bright: number;
+    halo: number;
+    out: PageDrop[];
+  } | null;
   root: Live;
   whole: Live | undefined;
   width: number;
@@ -302,18 +322,36 @@ export function scene(
     for (const th of things) {
       const k = scaleAt(zm, th.depth);
       const m2 = (th.xf.s * k) ** 2;
-      th.page = th.local.flatMap((d) => {
-        const w: Vec3 | undefined = view && d.z !== undefined ? [d.x, d.y, d.z] : undefined;
-        if (w && view) {
-          // in the world: its place on the page from the camera, its size from the camera alone (a drop not ahead is not drawn)
-          const q = view.project(w);
-          const px = view.size(w);
-          if (!q || px <= 0) return [];
+      const pk = `${view?.key ?? ''}|${zm.target}|${zm.depth}|${zm.centre}|${zm.Z}|${zm.k}|${th.xf.x},${th.xf.y},${th.xf.s}|${th.depth}`;
+      if (!(th.pageFrom && th.pageFrom.local === th.local && th.pageFrom.key === pk)) {
+        th.pageFrom = { local: th.local, key: pk };
+        th.page = th.local.flatMap((d) => {
+          const w: Vec3 | undefined = view && d.z !== undefined ? [d.x, d.y, d.z] : undefined;
+          if (w && view) {
+            // in the world: its place on the page from the camera, its size from the camera alone (a drop not ahead is not drawn)
+            const q = view.project(w);
+            const px = view.size(w);
+            if (!q || px <= 0) return [];
+            return [
+              {
+                x: q[0],
+                y: q[1],
+                mass: d.mass * px * px,
+                weight: d.weight,
+                warmth: d.warmth,
+                grey: d.grey,
+                ...(d.section ? { section: d.section } : {}),
+                ...(d.back ? { back: d.back } : {}),
+                ...(d.colour ? { colour: d.colour } : {}),
+              },
+            ];
+          }
+          const p = project(zm, inFrame(th.xf, [d.x, d.y]), th.depth);
           return [
             {
-              x: q[0],
-              y: q[1],
-              mass: d.mass * px * px,
+              x: p[0],
+              y: p[1],
+              mass: d.mass * m2,
               weight: d.weight,
               warmth: d.warmth,
               grey: d.grey,
@@ -322,27 +360,20 @@ export function scene(
               ...(d.colour ? { colour: d.colour } : {}),
             },
           ];
-        }
-        const p = project(zm, inFrame(th.xf, [d.x, d.y]), th.depth);
-        return [
-          {
-            x: p[0],
-            y: p[1],
-            mass: d.mass * m2,
-            weight: d.weight,
-            warmth: d.warmth,
-            grey: d.grey,
-            ...(d.section ? { section: d.section } : {}),
-            ...(d.back ? { back: d.back } : {}),
-            ...(d.colour ? { colour: d.colour } : {}),
-          },
-        ];
-      });
-      const b = boxOf(th.page);
+        });
+        th.pageBox = boxOf(th.page);
+      }
+      const b = th.pageBox as NonNullable<typeof th.pageBox>;
       th.size = Math.max(b[2] - b[0], b[3] - b[1]);
       const m = value(th.spec.mesh, f);
       if (m && view && (m.release ?? 0) < 1) {
-        const w = seen(view, m.pos, m.nrm, m.tri);
+        // seen from the camera: made again only when the camera or the mesh's points change
+        const sk = th.seenFrom;
+        const w =
+          sk && sk.key === view.key && sk.pos === m.pos && sk.nrm === m.nrm && sk.tri === m.tri
+            ? sk.out
+            : seen(view, m.pos, m.nrm, m.tri);
+        th.seenFrom = { key: view.key, pos: m.pos, nrm: m.nrm, tri: m.tri, out: w };
         th.mesh = {
           pos: w.pos,
           nrm: w.nrm ?? m.nrm,
@@ -431,36 +462,52 @@ export function scene(
       const shows = (d: Drawn): number => (d.opacity <= 0 && d.glow <= 0 && d.outline <= 0 ? 1 : 0);
       if (th.mesh)
         fl.mesh = { ...th.mesh, rgb: surface, bright, halo, clear: [shows(fl.drawn), shows(fl.back ?? fl.drawn)] };
-      // a thing's drops mostly share their warmth and grey: one colour for each run of the same
-      let cw = Number.NaN;
-      let cg = Number.NaN;
-      let rgb = surface;
-      for (const d of th.page) {
-        if (d.warmth !== cw || d.grey !== cg) {
-          cw = d.warmth;
-          cg = d.grey;
-          rgb = dropColour(surface, pal, cw, cg);
+      // a thing's drops as the renderer takes them: made again only when what they depend on changed
+      const backColour = mat.backFace?.colour;
+      let pd = th.pageDrops;
+      if (
+        !pd ||
+        pd.page !== th.page ||
+        pd.surface !== surface ||
+        pd.pal !== pal ||
+        pd.back !== backColour ||
+        pd.bright !== bright ||
+        pd.halo !== halo
+      ) {
+        let cw = Number.NaN;
+        let cg = Number.NaN;
+        let rgb = surface;
+        const out: PageDrop[] = [];
+        for (const d of th.page) {
+          if (d.warmth !== cw || d.grey !== cg) {
+            cw = d.warmth;
+            cg = d.grey;
+            rgb = dropColour(surface, pal, cw, cg);
+          }
+          out.push({
+            x: d.x,
+            y: d.y,
+            mass: d.mass,
+            rgb:
+              d.back && backColour
+                ? dropColour(backColour, pal, cw, cg)
+                : d.colour
+                  ? dropColour(d.colour as [number, number, number], pal, cw, cg)
+                  : rgb,
+            back: d.back ?? false,
+            section: d.section === 'folded' ? 1 : d.section === 'grooved' ? -1 : d.section === 'raised' ? 2 : 0,
+            weight: d.weight,
+            warmth: d.warmth,
+            grey: d.grey,
+            of: th.order,
+            bright,
+            halo,
+          } satisfies PageDrop);
         }
-        fl.drops.push({
-          x: d.x,
-          y: d.y,
-          mass: d.mass,
-          rgb:
-            d.back && mat.backFace?.colour
-              ? dropColour(mat.backFace.colour, pal, cw, cg)
-              : d.colour
-                ? dropColour(d.colour as [number, number, number], pal, cw, cg)
-                : rgb,
-          back: d.back ?? false,
-          section: d.section === 'folded' ? 1 : d.section === 'grooved' ? -1 : d.section === 'raised' ? 2 : 0,
-          weight: d.weight,
-          warmth: d.warmth,
-          grey: d.grey,
-          of: th.order,
-          bright,
-          halo,
-        } satisfies PageDrop);
+        pd = th.pageDrops = { page: th.page, surface, pal, back: backColour, bright, halo, out };
       }
+      // a field of one thing keeps that thing's own array (so the renderer's keep of it holds); several are joined
+      fl.drops = fl.drops.length ? fl.drops.concat(pd.out) : pd.out;
     }
     for (const th of things) {
       const l = value(th.spec.light, f);
@@ -693,6 +740,10 @@ export function scene(
         depth: 0,
         mat: {},
         page: [],
+        pageFrom: null,
+        pageBox: null,
+        seenFrom: null,
+        pageDrops: null,
         mesh: null,
         root: undefined as unknown as Live,
         whole,

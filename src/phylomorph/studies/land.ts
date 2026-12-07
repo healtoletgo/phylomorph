@@ -191,6 +191,19 @@ function viewer(id: string, fromEye: boolean): void {
   steer(made.canvas, fromEye);
 
   function build(s: Scene): void {
+    /** the stars laid out again only when the camera, the size or the compression changes (not for the sun) */
+    const starsKept = <T>(make: (f: Frame) => T): ((f: Frame) => T) => {
+      let key = '';
+      let out: T;
+      return (f) => {
+        const k = `${projection(camera(f), f).key}|${state.squeeze}`;
+        if (k !== key || out === undefined) {
+          key = k;
+          out = make(f);
+        }
+        return out;
+      };
+    };
     s.set({ camera: s.add({ camera }) });
     // the air: sunlight scattered by a gas, about the person's eye at the centre; the dark beyond is the canvas, black
     s.add({ air: { sun: sunAt, land: landHeights() } });
@@ -198,7 +211,7 @@ function viewer(id: string, fromEye: boolean): void {
     s.add({
       depth: -4,
       material: { glow: 1, colour: hex('#9aa4b8') },
-      drops: (f) => {
+      drops: starsKept((f) => {
         const l = projection(camera(f), f);
         const R = 20 * radiusAt(state.squeeze);
         const up = fromEye ? EYE : 0;
@@ -206,7 +219,7 @@ function viewer(id: string, fromEye: boolean): void {
           const q = l.project([d[0] * R, up + d[1] * R, d[2] * R]);
           return q ? [drop(q[0], q[1], 1.6)] : [];
         });
-      },
+      }),
     });
     s.add({
       depth: 0,

@@ -907,7 +907,6 @@ interface Gl {
   mvao: WebGLVertexArrayObject;
   mbuf: WebGLBuffer;
   mtri: WebGLBuffer;
-  mtriOf: Uint16Array | Uint32Array | null;
   depth: WebGLRenderbuffer;
   contour: WebGLProgram;
   surface: WebGLProgram;
@@ -1351,7 +1350,6 @@ function setUp(gl: WebGL2RenderingContext): Gl {
     mvao,
     mbuf,
     mtri,
-    mtriOf: null,
     depth,
     contour,
     surface,
@@ -1424,29 +1422,95 @@ function upload(G: Gl, n: number, fill: (b: Float32Array, i: number) => void, pe
   gl.bufferData(gl.ARRAY_BUFFER, G.buf.subarray(0, n * per), gl.STREAM_DRAW);
 }
 
-/** The box round a field's ink, its glow and shadow, in CSS px, or null when it is empty. */
-function boxOf(f: Pick<Field, 'mesh' | 'drops'>, margin: number): [number, number, number, number] | null {
+/** Upload floats already packed. */
+function uploadData(G: Gl, data: Float32Array, into: WebGLBuffer): void {
+  const { gl } = G;
+  gl.bindBuffer(gl.ARRAY_BUFFER, into);
+  gl.bufferData(gl.ARRAY_BUFFER, data, gl.STREAM_DRAW);
+}
+
+/** Pack n records of `per` floats, each written by fill, into a new array. */
+function packFloats(n: number, per: number, fill: (b: Float32Array, i: number) => void): Float32Array {
+  const b = new Float32Array(n * per);
+  for (let i = 0; i < n; i++) fill(b, i * per);
+  return b;
+}
+
+/**
+ * What a field's drops come to for the renderer (their strips, packed instances, the extent they cover): the same drops (the
+ * same array, as the scene keeps it while the camera and the thing's own time have not moved) are not made again for a frame
+ * that only changes the light.
+ */
+interface Kept {
+  drops: readonly PageDrop[];
+  hard: boolean;
+  ext: [number, number, number, number] | null;
+  pieces: Piece[];
+  lone: number[];
+  cuts: Float32Array | null;
+  pdata: Float32Array | null;
+  ldata: Float32Array | null;
+  relief: boolean;
+}
+const keptDrops = new WeakMap<object, Kept>();
+/** The extent of the drops with no margin; a margin widens it. */
+const dropExtents = new WeakMap<readonly PageDrop[], [number, number, number, number] | null>();
+function dropsExtent(drops: readonly PageDrop[]): [number, number, number, number] | null {
+  if (dropExtents.has(drops)) return dropExtents.get(drops) ?? null;
+  const e = dropsExtentOf(drops);
+  dropExtents.set(drops, e);
+  return e;
+}
+function dropsExtentOf(drops: readonly PageDrop[]): [number, number, number, number] | null {
   let x0 = Number.POSITIVE_INFINITY;
   let y0 = Number.POSITIVE_INFINITY;
   let x1 = Number.NEGATIVE_INFINITY;
   let y1 = Number.NEGATIVE_INFINITY;
-  const P = f.mesh?.pos;
-  if (P)
-    for (let i = 0; i + 2 < P.length; i += 3) {
-      const x = P[i] ?? 0;
-      const y = P[i + 1] ?? 0;
-      x0 = Math.min(x0, x - margin);
-      y0 = Math.min(y0, y - margin);
-      x1 = Math.max(x1, x + margin);
-      y1 = Math.max(y1, y + margin);
-    }
-  for (const d of f.drops) {
-    const r = Math.sqrt(d.mass) * 2.2 + margin;
+  for (const d of drops) {
+    const r = Math.sqrt(d.mass) * 2.2;
     x0 = Math.min(x0, d.x - r);
     y0 = Math.min(y0, d.y - r);
     x1 = Math.max(x1, d.x + r);
     y1 = Math.max(y1, d.y + r);
   }
+  return x0 <= x1 ? [x0, y0, x1, y1] : null;
+}
+const meshExtents = new WeakMap<Float32Array, [number, number, number, number] | null>();
+function meshExtent(P: Float32Array): [number, number, number, number] | null {
+  if (meshExtents.has(P)) return meshExtents.get(P) ?? null;
+  let x0 = Number.POSITIVE_INFINITY;
+  let y0 = Number.POSITIVE_INFINITY;
+  let x1 = Number.NEGATIVE_INFINITY;
+  let y1 = Number.NEGATIVE_INFINITY;
+  for (let i = 0; i + 2 < P.length; i += 3) {
+    const x = P[i] ?? 0;
+    const y = P[i + 1] ?? 0;
+    x0 = Math.min(x0, x);
+    y0 = Math.min(y0, y);
+    x1 = Math.max(x1, x);
+    y1 = Math.max(y1, y);
+  }
+  const e: [number, number, number, number] | null = x0 <= x1 ? [x0, y0, x1, y1] : null;
+  meshExtents.set(P, e);
+  return e;
+}
+
+/** The box round a field's ink, its glow and shadow, in CSS px, or null when it is empty. */
+function boxOf(f: Pick<Field, 'mesh' | 'drops'>, margin: number): [number, number, number, number] | null {
+  const m = f.mesh?.pos ? meshExtent(f.mesh.pos) : null;
+  const d = f.drops.length ? dropsExtent(f.drops) : null;
+  return unionBox(m, d, margin);
+}
+function unionBox(
+  m: readonly number[] | null,
+  d: readonly number[] | null,
+  margin: number,
+): [number, number, number, number] | null {
+  if (!m && !d) return null;
+  const x0 = Math.min(m ? (m[0] as number) : Infinity, d ? (d[0] as number) : Infinity) - margin;
+  const y0 = Math.min(m ? (m[1] as number) : Infinity, d ? (d[1] as number) : Infinity) - margin;
+  const x1 = Math.max(m ? (m[2] as number) : -Infinity, d ? (d[2] as number) : -Infinity) + margin;
+  const y1 = Math.max(m ? (m[3] as number) : -Infinity, d ? (d[3] as number) : -Infinity) + margin;
   return x0 < x1 ? [x0, y0, x1, y1] : null;
 }
 
@@ -1591,68 +1655,78 @@ function drawGl(
     // a hard edge follows each stroke as one run, and needs its exact half-width (drops.ts) and the cuts between its
     // pieces; ink that merges fully does not
     const hard = f.drawn.merge < 1;
-    const { pieces, lone } = keptStrips(f.key, f.drops, hard);
-    const cuts = hard ? cutsOf(pieces) : null;
+    let K = keptDrops.get(f.key);
+    if (!K || K.drops !== f.drops || K.hard !== hard) {
+      const { pieces, lone } = keptStrips(f.key, f.drops, hard);
+      K = {
+        drops: f.drops,
+        hard,
+        ext: null,
+        pieces,
+        lone,
+        cuts: hard ? cutsOf(pieces) : null,
+        pdata: null,
+        ldata: null,
+        relief: f.drops.some((d) => d.section === 2),
+      };
+      keptDrops.set(f.key, K);
+    }
+    const { pieces, lone, cuts } = K;
     G.counts.pieces += pieces.length;
     G.counts.drops += lone.length;
     if (pieces.length) {
       gl.useProgram(G.piece);
       gl.uniform2f(G.U['pRes'] ?? null, w, h);
       gl.uniform1f(G.U['pMerge'] ?? null, f.drawn.merge);
-      upload(
-        G,
-        pieces.length,
-        (b, o) => {
-          const pc = pieces[o / PL] as Piece;
-          const a = f.drops[pc.i] as PageDrop;
-          const c = f.drops[pc.j] as PageDrop;
-          b.set(
-            [
-              pc.ax,
-              pc.ay,
-              pc.bx,
-              pc.by,
-              pc.ma,
-              pc.mb,
-              pc.na,
-              pc.nb,
-              a.rgb[0] / 255,
-              a.rgb[1] / 255,
-              a.rgb[2] / 255,
-              a.weight,
-              c.rgb[0] / 255,
-              c.rgb[1] / 255,
-              c.rgb[2] / 255,
-              c.weight,
-              a.warmth,
-              a.bright,
-              a.halo,
-              hard ? halfWidthOf(STROKE_SPACING * pc.ma) : 0,
-              c.warmth,
-              c.bright,
-              c.halo,
-              // a run's end piece says so by its far half-width's sign
-              hard ? (pc.i === pc.j ? -1 : 1) * halfWidthOf(STROKE_SPACING * pc.mb) : 0,
-              ...(cuts ? cuts.subarray((o / PL) * 4, (o / PL) * 4 + 4) : [0, 0, 0, 0]),
-              pc.sa,
-              pc.sb,
-              a.back ? 1 : 0,
-              c.back ? 1 : 0,
-              a.section ?? 0,
-              c.section ?? 0,
-              0,
-              0,
-            ],
-            o,
-          );
-        },
-        PL,
-        G.pinst,
-      );
+      K.pdata ??= packFloats(pieces.length, PL, (b, o) => {
+        const pc = pieces[o / PL] as Piece;
+        const a = f.drops[pc.i] as PageDrop;
+        const c = f.drops[pc.j] as PageDrop;
+        b.set(
+          [
+            pc.ax,
+            pc.ay,
+            pc.bx,
+            pc.by,
+            pc.ma,
+            pc.mb,
+            pc.na,
+            pc.nb,
+            a.rgb[0] / 255,
+            a.rgb[1] / 255,
+            a.rgb[2] / 255,
+            a.weight,
+            c.rgb[0] / 255,
+            c.rgb[1] / 255,
+            c.rgb[2] / 255,
+            c.weight,
+            a.warmth,
+            a.bright,
+            a.halo,
+            hard ? halfWidthOf(STROKE_SPACING * pc.ma) : 0,
+            c.warmth,
+            c.bright,
+            c.halo,
+            // a run's end piece says so by its far half-width's sign
+            hard ? (pc.i === pc.j ? -1 : 1) * halfWidthOf(STROKE_SPACING * pc.mb) : 0,
+            ...(cuts ? cuts.subarray((o / PL) * 4, (o / PL) * 4 + 4) : [0, 0, 0, 0]),
+            pc.sa,
+            pc.sb,
+            a.back ? 1 : 0,
+            c.back ? 1 : 0,
+            a.section ?? 0,
+            c.section ?? 0,
+            0,
+            0,
+          ],
+          o,
+        );
+      });
+      uploadData(G, K.pdata, G.pinst);
       gl.bindVertexArray(G.pvao);
       gl.uniform1f(G.U['pRelief'] ?? null, 0);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, pieces.length);
-      if (f.drops.some((d) => d.section === 2)) {
+      if (K.relief) {
         // raised strokes: the relief layer only, the nearest stroke kept (min blending)
         gl.bindFramebuffer(gl.FRAMEBUFFER, G.rfbo);
         gl.blendEquation(gl.MIN);
@@ -1667,7 +1741,7 @@ function drawGl(
     gl.useProgram(G.field);
     gl.uniform2f(G.U['fRes'] ?? null, w, h);
     gl.uniform1f(G.U['fMerge'] ?? null, f.drawn.merge);
-    upload(G, lone.length, (b, o) => {
+    K.ldata ??= packFloats(lone.length, FL, (b, o) => {
       const d = f.drops[lone[o / FL] ?? -1];
       if (d)
         b.set(
@@ -1692,6 +1766,7 @@ function drawGl(
           o,
         );
     });
+    uploadData(G, K.ldata, G.inst);
     if (lone.length) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, lone.length);
     if (f.drawn.glow > 0) {
       gl.bindTexture(gl.TEXTURE_2D, G.tex[0]);
@@ -2097,16 +2172,52 @@ function drawMeshField(G: Gl, m: FieldMesh, w: number, h: number, fw: number, fh
 }
 
 /** A field's mesh into the ink buffer: the nearest surface at each texel, its colour and its normal. */
+interface MeshGl {
+  gl: WebGL2RenderingContext;
+  vao: WebGLVertexArrayObject;
+  buf: WebGLBuffer;
+  pos: Float32Array | null;
+  nrm: Float32Array | undefined;
+  occlusion: Float32Array | undefined;
+  thick: Float32Array | undefined;
+  colour: Float32Array | undefined;
+  world: WorldMesh | undefined;
+}
+/** a mesh's own buffers, kept by its triangles (they are the mesh's, and do not change with the view) */
+const meshGl = new WeakMap<object, MeshGl>();
+function meshAttribs(gl: WebGL2RenderingContext): void {
+  const at = (i: number, n: number, o: number): void => {
+    gl.enableVertexAttribArray(i);
+    gl.vertexAttribPointer(i, n, gl.FLOAT, false, 80, o);
+  };
+  at(0, 3, 0);
+  at(1, 3, 12);
+  at(2, 1, 24);
+  at(3, 1, 28);
+  at(4, 3, 32);
+  at(5, 3, 44);
+  at(6, 3, 56);
+  at(7, 2, 68);
+}
+const zRanges = new WeakMap<Float32Array, [number, number]>();
+
 function drawMesh(G: Gl, m: FieldMesh, w: number, h: number): void {
   const { gl } = G;
   let z0 = Number.POSITIVE_INFINITY;
   let z1 = Number.NEGATIVE_INFINITY;
   for (const { pos } of m.occludedBy ? [m, m.occludedBy] : [m]) {
-    for (let i = 2; i < pos.length; i += 3) {
-      const z = pos[i] ?? 0;
-      z0 = Math.min(z0, z);
-      z1 = Math.max(z1, z);
+    let r = zRanges.get(pos);
+    if (!r) {
+      r = [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY];
+      for (let i = 2; i < pos.length; i += 3) {
+        const z = pos[i] ?? 0;
+        r[0] = Math.min(r[0], z);
+        r[1] = Math.max(r[1], z);
+      }
+      zRanges.set(pos, r);
     }
+    z0 = Math.min(z0, r[0]);
+    z1 = Math.max(z1, r[1]);
   }
   const draw = (
     pos: Float32Array,
@@ -2117,32 +2228,56 @@ function drawMesh(G: Gl, m: FieldMesh, w: number, h: number): void {
     colour?: Float32Array,
     world?: WorldMesh,
   ): void => {
-    const v = new Float32Array((pos.length / 3) * 20);
-    for (let i = 0, j = 0; i < pos.length; i += 3, j += 20) {
-      v[j] = pos[i] ?? 0;
-      v[j + 1] = pos[i + 1] ?? 0;
-      v[j + 2] = pos[i + 2] ?? 0;
-      v[j + 3] = nrm?.[i] ?? 0;
-      v[j + 4] = nrm?.[i + 1] ?? 0;
-      v[j + 5] = nrm?.[i + 2] ?? 1;
-      v[j + 6] = occlusion?.[i / 3] ?? 0;
-      v[j + 7] = thick?.[i / 3] ?? 1;
-      v[j + 8] = colour?.[i] ?? 0;
-      v[j + 9] = colour?.[i + 1] ?? 0;
-      v[j + 10] = colour?.[i + 2] ?? 0;
-      v[j + 11] = world?.pos[i] ?? 0;
-      v[j + 12] = world?.pos[i + 1] ?? 0;
-      v[j + 13] = world?.pos[i + 2] ?? 0;
-      v[j + 14] = world?.nrm[i] ?? 0;
-      v[j + 15] = world?.nrm[i + 1] ?? 1;
-      v[j + 16] = world?.nrm[i + 2] ?? 0;
-      v[j + 17] = world?.horizon[(i / 3) * 2] ?? 0;
-      v[j + 18] = world?.horizon[(i / 3) * 2 + 1] ?? 0;
-    }
-    gl.bufferData(gl.ARRAY_BUFFER, v, gl.STREAM_DRAW);
-    if (G.mtriOf !== tri) {
+    // a mesh's vertices are packed and uploaded again only when its points or what it carries change (the sun does not)
+    let e = meshGl.get(tri);
+    if (e && e.gl !== gl) e = undefined;
+    if (!e) {
+      const vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      meshAttribs(gl);
+      const tbuf = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, tbuf);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, tri, gl.STATIC_DRAW);
-      G.mtriOf = tri;
+      e = { gl, vao, buf, pos: null, nrm, occlusion, thick, colour, world };
+      meshGl.set(tri, e);
+    } else {
+      gl.bindVertexArray(e.vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, e.buf);
+    }
+    if (
+      e.pos !== pos ||
+      e.nrm !== nrm ||
+      e.occlusion !== occlusion ||
+      e.thick !== thick ||
+      e.colour !== colour ||
+      e.world !== world
+    ) {
+      const v = new Float32Array((pos.length / 3) * 20);
+      for (let i = 0, j = 0; i < pos.length; i += 3, j += 20) {
+        v[j] = pos[i] ?? 0;
+        v[j + 1] = pos[i + 1] ?? 0;
+        v[j + 2] = pos[i + 2] ?? 0;
+        v[j + 3] = nrm?.[i] ?? 0;
+        v[j + 4] = nrm?.[i + 1] ?? 0;
+        v[j + 5] = nrm?.[i + 2] ?? 1;
+        v[j + 6] = occlusion?.[i / 3] ?? 0;
+        v[j + 7] = thick?.[i / 3] ?? 1;
+        v[j + 8] = colour?.[i] ?? 0;
+        v[j + 9] = colour?.[i + 1] ?? 0;
+        v[j + 10] = colour?.[i + 2] ?? 0;
+        v[j + 11] = world?.pos[i] ?? 0;
+        v[j + 12] = world?.pos[i + 1] ?? 0;
+        v[j + 13] = world?.pos[i + 2] ?? 0;
+        v[j + 14] = world?.nrm[i] ?? 0;
+        v[j + 15] = world?.nrm[i + 1] ?? 1;
+        v[j + 16] = world?.nrm[i + 2] ?? 0;
+        v[j + 17] = world?.horizon[(i / 3) * 2] ?? 0;
+        v[j + 18] = world?.horizon[(i / 3) * 2 + 1] ?? 0;
+      }
+      gl.bufferData(gl.ARRAY_BUFFER, v, gl.STREAM_DRAW);
+      Object.assign(e, { pos, nrm, occlusion, thick, colour, world });
     }
     gl.drawElements(gl.TRIANGLES, tri.length, tri instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, 0);
   };
