@@ -339,44 +339,44 @@ const SURF_LIGHT = 2.2;
 /** what is beyond the air (the stars) is faint: its light is added under the air's, so daylight hides it and a dark sky shows it */
 const STAR_LIGHT = 0.2;
 const AIR = `
-uniform vec3 uCam, uCr, uCu, uCo, uSun; uniform vec4 uAP; // the camera and its axes, the sun's direction; range, dust, sun strength, on
+uniform vec3 uCam, uCr, uCu, uCo, uSun; uniform vec4 uAP; // the camera and its axes, the sun's direction; range, dust, sun strength, 1 the eye / 2 the overview
 const float KC=10., EYEH=1.87, RPL=6371000., HTOP=100000., HR=8000., HM=1200.;
 const vec3 BR=vec3(5.8e-6,13.5e-6,33.1e-6); const float BM=21e-6, GM=.76;
-vec3 realOf(vec3 P){ float r=length(P.xz); float R=KC*(exp(min(r/KC,18.))-1.); float s=r>1e-3 ? r/R : 1.; return vec3(P.x/s, EYEH+(P.y-EYEH)/s, P.z/s); }
-float heightOf(vec3 Q){ return length(Q+vec3(0.,RPL,0.))-RPL; }
-bool beyondAir(vec3 O, vec3 w, float t){ float h=heightOf(realOf(O+w*t)); return h>HTOP || h<0.; }
 float airMass(float c){ float z=min(degrees(acos(clamp(c,-1.,1.))),95.5); return 1./(max(c,0.)+.50572*pow(96.07995-z,-1.6364)); }
-// in-scattered light S and the share T that crosses, along the ray from the camera: dist is the surface's distance, or negative for the far side
-void airAlong(vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts){
-  S=vec3(0.); T=vec3(1.); Ts=vec3(1.); vec3 O=uCam; float tin=0., tout;
-  float b=dot(O,w), cc=dot(O,O)-90000.; // a ball of 300 drawn metres about the centre holds the air in view
-  if(cc>0.){ float d=b*b-cc; if(d<0. || b>0.) return; tin=-b-sqrt(d); tout=-b+sqrt(d); }
-  else { float lo=0., hi=log(2e5); for(int i=0;i<18;i++){ float m=.5*(lo+hi); if(beyondAir(O,w,exp(m))) hi=m; else lo=m; } tout=exp(lo); }
-  if(dist>0.) tout=min(tout,dist);
-  if(tout<=tin) return;
-  const int N=12; float odR=0., odM=0.; vec3 sum=vec3(0.), sumM=vec3(0.);
-  vec3 Qa=realOf(O+w*tin); float ta=tin;
-  float cs=dot(w,uSun), phR=.0597*(1.+cs*cs), phM=(1.-GM*GM)/(12.566*pow(1.+GM*GM-2.*GM*cs,1.5));
+// Earth's air along a real ray from the eye (O'Neil, GPU Gems 2 ch. 16). w: the direction; dist: the real distance of the surface
+// that stops it, or negative for the sky (the ray runs to the top of the air, or to the curved ground if it points below the horizon).
+// S: the light scattered in; T: the share that crosses; Ts: the sun's share that reaches the end; G: 1 where the ray ends on the ground.
+void airAlong(vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float G){
+  S=vec3(0.); T=vec3(1.); Ts=vec3(1.); G=0.;
+  float Ro=RPL+EYEH, c0=EYEH*(2.*RPL+EYEH), b=Ro*w.y, wxz=w.x*w.x+w.z*w.z;
+  float dT=(RPL+HTOP)*(RPL+HTOP)-Ro*Ro*wxz, tout=-b+sqrt(max(dT,0.));
+  float dG=RPL*RPL-Ro*Ro*wxz;
+  if(b<0. && dG>=0.){ float tg=-b-sqrt(dG); if(tg>0. && tg<tout){ tout=tg; G=1.; } }
+  if(dist>0. && dist<tout){ tout=dist; G=0.; }
+  if(tout<=0.) return;
+  const int N=16; float odR=0., odM=0.; vec3 sum=vec3(0.), sumM=vec3(0.);
+  float ta=0., cs=dot(w,uSun), phR=.0597*(1.+cs*cs), phM=(1.-GM*GM)/(12.566*pow(1.+GM*GM-2.*GM*cs,1.5));
+  float hh=EYEH;
   for(int i=0;i<N;i++){
-    float tb=tin+(tout-tin)*pow(float(i+1)/float(N),3.);
-    vec3 Qb=realOf(O+w*tb), Qm=realOf(O+w*.5*(ta+tb));
-    float len=length(Qb-Qa), h=heightOf(Qm);
-    float dR=exp(-max(h,0.)/HR)*len, dM=exp(-max(h,0.)/HM)*len;
-    vec3 q=Qm+vec3(0.,RPL,0.); vec3 up=normalize(q); float cz=dot(up,uSun);
-    float perp=length(q-dot(q,uSun)*uSun);
+    float tb=tout*pow(float(i+1)/float(N),3.), tm=.5*(ta+tb), len=tb-ta;
+    float X=c0+2.*b*tm+tm*tm, ql=sqrt(RPL*RPL+X), h=max(X/(ql+RPL),0.);
+    float cz=(Ro*uSun.y+tm*cs)/ql;
+    float perp=sqrt(max(ql*ql-(cz*ql)*(cz*ql),0.));
     float lit=(cz<0. && perp<RPL) ? 0. : 1.;
-    float m=airMass(cz);
-    vec3 odS=BR*exp(-max(h,0.)/HR)*HR*m+vec3(1.1*BM)*uAP.y*exp(-max(h,0.)/HM)*HM*m;
+    float dR=exp(-h/HR)*len, dM=exp(-h/HM)*len, m=airMass(cz);
+    vec3 odS=BR*exp(-h/HR)*HR*m+vec3(1.1*BM)*uAP.y*exp(-h/HM)*HM*m;
     vec3 tv=exp(-(BR*(odR+.5*dR)+vec3(1.1*BM)*uAP.y*(odM+.5*dM)));
     vec3 tr=exp(-odS)*tv*lit;
     sum+=tr*BR*dR*phR; sumM+=tr*BM*uAP.y*dM*phM;
-    odR+=dR; odM+=dM; Qa=Qb; ta=tb;
+    odR+=dR; odM+=dM; ta=tb;
   }
   S=uAP.z*(sum+sumM); T=exp(-(BR*odR+vec3(1.1*BM)*uAP.y*odM));
-  { float hh=heightOf(Qa), cz=dot(normalize(Qa+vec3(0.,RPL,0.)),uSun), m=airMass(cz); // the sun's light at the surface reddens as it climbs through the air
-    Ts=exp(-(BR*exp(-max(hh,0.)/HR)*HR*m+vec3(1.1*BM)*uAP.y*exp(-max(hh,0.)/HM)*HM*m)); }
+  { float X=c0+2.*b*tout+tout*tout, ql=sqrt(RPL*RPL+X); hh=max(X/(ql+RPL),0.); float cz=(Ro*uSun.y+tout*cs)/ql, m=airMass(cz); // the sun's light at the end reddens as it climbs through the air
+    Ts=exp(-(BR*exp(-hh/HR)*HR*m+vec3(1.1*BM)*uAP.y*exp(-hh/HM)*HM*m))*smoothstep(-.03,.06,cz); }
 }
-vec3 airRay(vec3 v){ return normalize(uCr*v.x+uCu*v.y+uCo*v.z); }`;
+vec3 airRay(vec3 v){ return normalize(uCr*v.x+uCu*v.y+uCo*v.z); }
+// a surface at the compressed point P: its real distance from the eye (the compression undone) and the direction there
+float realDist(vec3 P, out vec3 dir){ vec3 d=P-vec3(0.,EYEH,0.); float r=max(length(d),1e-4); dir=d/r; return KC*(exp(min(r/KC,18.))-1.); }`;
 
 const FS_INK = `#version 300 es
 precision highp float;
@@ -679,9 +679,9 @@ void main(){
   float alpha=min(1., cov+under+g.a+max(shine.r,max(shine.g,shine.b)));
   o=vec4(min(c*cov+g.rgb+shine, vec3(alpha)), alpha);
   if(uAP.w>.5 && uLens.x>0.){
-    vec3 w=airRay(viewRay(p)); float dist=-1.; bool surf=false;
-    if(uBeyond<.5){ vec4 da=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel)); if(da.w>.5){ surf=true; float z=da.z/da.w+uAZ; dist=(uAP.x-z*uAP.x/uLens.x)/max(-dot(w,uCo),1e-3); } }
-    if(uBeyond>.5 || surf){ vec3 S,T,Ts; airAlong(w,dist,S,T,Ts); vec3 rad=o.rgb/max(o.a,1e-3)*${SURF_LIGHT.toFixed(1)}*T*mix(vec3(1.),Ts,step(0.,dist))*(uBeyond>.5?${STAR_LIGHT.toFixed(2)}:1.); o.rgb=o.a*(1.-exp(-(rad+S))); }
+    vec3 w=airRay(viewRay(p)); float dist=-1.; bool surf=false; vec3 dir=w;
+    if(uBeyond<.5){ vec4 da=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel)); if(da.w>.5){ surf=true; float z=da.z/da.w+uAZ; float t=(uAP.x-z*uAP.x/uLens.x)/max(-dot(w,uCo),1e-3); dist=realDist(uCam+w*t,dir); } }
+    if(surf || (uBeyond>.5 && uAP.w<1.5)){ vec3 S,T,Ts; float G; airAlong(dir,dist,S,T,Ts,G); vec3 rad=o.rgb/max(o.a,1e-3)*${SURF_LIGHT.toFixed(1)}*T*mix(vec3(1.),Ts,step(0.,dist))*(uBeyond>.5?${STAR_LIGHT.toFixed(2)}*exp(-12.*max(S.r,max(S.g,S.b))):1.); o.rgb=o.a*(1.-exp(-(rad+S))); }
   }
   if(uView>.5) o=vec4(vec3(H0/(${SSS_THICK.toFixed(2)}*size))*alpha, alpha); // debug view: the thickness the translucency term reads, 0 thin to 1 thick
 }`;
@@ -691,7 +691,11 @@ in vec2 vUv; uniform vec2 uRes; uniform vec3 uLens;
 ${AIR}
 out vec4 o;
 vec3 viewRay(vec2 p){ return normalize(vec3((p.x-uLens.y)/uLens.x, -(p.y-uLens.z)/uLens.x, -1.)); }
-void main(){ vec2 p=vec2(vUv.x, 1.-vUv.y)*uRes; vec3 w=airRay(viewRay(p)); vec3 S,T,Ts; airAlong(w,-1.,S,T,Ts); o=vec4(1.-exp(-S),1.); }`;
+void main(){ vec2 p=vec2(vUv.x, 1.-vUv.y)*uRes; vec3 w=airRay(viewRay(p)); vec3 S,T,Ts; float G; airAlong(w,-1.,S,T,Ts,G); vec3 X=S+G*vec3(.04,.055,.07)*${SURF_LIGHT.toFixed(1)}*T*Ts;
+  // the sun's and moon's discs (.53 degrees across) at their true directions, through the air's transmittance: red and dim near the horizon
+  float ds=acos(clamp(dot(w,uSun),-1.,1.)), dm=acos(clamp(-dot(w,uSun),-1.,1.));
+  X+=(1.-G)*T*(60.*vec3(1.,.96,.85)*(1.-smoothstep(.0043,.0050,ds))+1.5*vec3(.85,.9,1.)*(1.-smoothstep(.0043,.0050,dm)));
+  o=vec4(1.-exp(-X),1.); }`;
 const FS_LIGHT = `#version 300 es
 precision highp float;
 in vec2 vP; flat in vec4 vDrop; flat in vec4 vCol; flat in float vWarm;
@@ -1576,7 +1580,7 @@ function drawGl(
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.disable(gl.SCISSOR_TEST);
   }
-  if (air && lens[0] > 0) {
+  if (air && lens[0] > 0 && Math.hypot(air.at[0], air.at[2]) < 0.01 && Math.abs(air.at[1] - 1.87) < 0.01) {
     // the air's own light, under everything drawn: it fills what is still clear
     gl.useProgram(G.sky);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -1605,7 +1609,8 @@ function setAir(
   gl.uniform3f(at('uCu'), a.up[0], a.up[1], a.up[2]);
   gl.uniform3f(at('uCo'), a.out[0], a.out[1], a.out[2]);
   gl.uniform3f(at('uSun'), a.sun[0], a.sun[1], a.sun[2]);
-  gl.uniform4f(at('uAP'), a.range, a.dust, a.strength, focal > 0 ? 1 : 0);
+  const eye = Math.hypot(a.at[0], a.at[2]) < 0.01 && Math.abs(a.at[1] - 1.87) < 0.01;
+  gl.uniform4f(at('uAP'), a.range, a.dust, a.strength, focal > 0 ? (eye ? 1 : 2) : 0);
 }
 
 /** Write the mesh's distance from the contour back as ink, before drops add their own shares. */

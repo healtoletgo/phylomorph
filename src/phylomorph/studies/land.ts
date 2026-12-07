@@ -269,6 +269,7 @@ function viewer(id: string, fromEye: boolean): void {
           material: { glow: 1, colour: hex(colour) },
           drops: (f) => {
             if (first && !front) lit(s, f);
+            if (fromEye) return []; // the air draws the eye's sun and moon
             const w = way(f);
             if (!fromEye && dot(w, camera(f).at as V) > 0 !== front) return [];
             const at = where(projection(camera(f), f), w);
