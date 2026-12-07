@@ -5342,9 +5342,11 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
         if (th.mesh)
           fl.mesh = { ...th.mesh, rgb: surface, bright, halo, clear: [shows(fl.drawn), shows(fl.back ?? fl.drawn)] };
         const backColour = mat.backFace?.colour;
-        let pd = th.pageDrops;
         const source = th.world ? th.local : th.page;
-        if (!pd || pd.page !== source || pd.surface !== surface || pd.pal !== pal2 || pd.back !== backColour || pd.bright !== bright || pd.halo !== halo) {
+        let pd = th.pageDrops.find(
+          (p) => p.page === source && p.surface === surface && p.pal === pal2 && p.back === backColour && p.bright === bright && p.halo === halo
+        );
+        if (!pd) {
           let cw = Number.NaN;
           let cg = Number.NaN;
           let rgb = surface;
@@ -5373,7 +5375,8 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
               halo
             });
           }
-          pd = th.pageDrops = { page: source, surface, pal: pal2, back: backColour, bright, halo, out };
+          pd = { page: source, surface, pal: pal2, back: backColour, bright, halo, out };
+          th.pageDrops = [pd, ...th.pageDrops.filter((p) => p.page === source)].slice(0, 4);
         }
         if (th.world && theView && uni && !fl.drops.length && !fl.world)
           fl.world = { drops: pd.out, view: theView, uniforms: uni, wind: windUniforms(value(th.spec.wind, f)) };
@@ -5639,7 +5642,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
           view: null,
           lazy: null,
           seenFrom: null,
-          pageDrops: null,
+          pageDrops: [],
           mesh: null,
           root: void 0,
           whole,

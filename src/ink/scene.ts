@@ -166,7 +166,7 @@ interface Live {
   /** the view it is drawn through this frame, and its page drops made when something asks (a hit, the Canvas fallback) */
   view: View | null;
   lazy: { local: readonly Drop[]; key: string; page: Drop[] } | null;
-  /** its drops as the renderer takes them, from what they were made from */
+  /** its drops as the renderer takes them, from what they were made from; the last few are kept, so day and night (colour, not shape) swap without laying out again */
   pageDrops: {
     page: Drop[];
     surface: unknown;
@@ -175,7 +175,7 @@ interface Live {
     bright: number;
     halo: number;
     out: PageDrop[];
-  } | null;
+  }[];
   root: Live;
   whole: Live | undefined;
   width: number;
@@ -522,17 +522,17 @@ export function scene(
         fl.mesh = { ...th.mesh, rgb: surface, bright, halo, clear: [shows(fl.drawn), shows(fl.back ?? fl.drawn)] };
       // a thing's drops as the renderer takes them: made again only when what they depend on changed
       const backColour = mat.backFace?.colour;
-      let pd = th.pageDrops;
       const source: readonly Drop[] = th.world ? th.local : th.page;
-      if (
-        !pd ||
-        pd.page !== source ||
-        pd.surface !== surface ||
-        pd.pal !== pal ||
-        pd.back !== backColour ||
-        pd.bright !== bright ||
-        pd.halo !== halo
-      ) {
+      let pd = th.pageDrops.find(
+        (p) =>
+          p.page === source &&
+          p.surface === surface &&
+          p.pal === pal &&
+          p.back === backColour &&
+          p.bright === bright &&
+          p.halo === halo,
+      );
+      if (!pd) {
         let cw = Number.NaN;
         let cg = Number.NaN;
         let rgb = surface;
@@ -566,7 +566,8 @@ export function scene(
             halo,
           } satisfies PageDrop);
         }
-        pd = th.pageDrops = { page: source as Drop[], surface, pal, back: backColour, bright, halo, out };
+        pd = { page: source as Drop[], surface, pal, back: backColour, bright, halo, out };
+        th.pageDrops = [pd, ...th.pageDrops.filter((p) => p.page === source)].slice(0, 4);
       }
       // a field of one thing keeps that thing's own array (so the renderer's keep of it holds); several are joined
       if (th.world && theView && uni && !fl.drops.length && !fl.world)
@@ -854,7 +855,7 @@ export function scene(
         view: null,
         lazy: null,
         seenFrom: null,
-        pageDrops: null,
+        pageDrops: [],
         mesh: null,
         root: undefined as unknown as Live,
         whole,
