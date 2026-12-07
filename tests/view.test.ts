@@ -83,7 +83,7 @@ test('the GLSL view matches the CPU for every variant', { skip: !CHROME }, async
       '--headless=new',
       '--mute-audio',
       '--ignore-gpu-blocklist',
-      ...(process.env.CI ? ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : []),
+      ...(process.env['CI'] ? ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : []),
       `--remote-debugging-port=${port}`,
       `--user-data-dir=${join(mkdtempSync(join(tmpdir(), 'view-')), 'profile')}`,
       'about:blank',
