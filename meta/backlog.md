@@ -160,12 +160,15 @@ Improved since round 3: blotches gone, the cone and pools gone, sunset clouds co
   two key routes; meshed/mvis still drive light; `sky` a branch in ambient(). Also flagged: the MSAA ground path
   (0b2e5ca) is a second mesh path, kept for now (it fixed the stairs).
 - [x] Day cumulus: white sunward sides, grey bases (e871b6f).
-- [ ] Dusk clouds: still flat salmon slabs, hard-edged; their shade should cool to blue-grey.
+- [x] Dusk clouds: the light-path taps overshot at a low sun; clamped, more ambient (870b3b1).
+- [ ] Dusk clouds: the far side still orange, not blue-grey; edges hard.
 - [x] The dark band: a real cloud's shadow, read at 3% (the floor); now Beer, a thick deck passes 25% (9bc784a).
   Clouds are placed by uCS.y, so the same sun gives the same shadow. `debug=N` shows one light term (About).
-- [ ] Drops take the deck's shade at the eye (`cloudShade(eye)`, gl.ts ~709), not at their own place: one route.
+- [x] Drops read the deck's shade (a615632) and the ridge shadow (d8b6622) at their own world point: one route for every
+  thing. Phone ink pass +1 ms.
 - [ ] A thin dark strip remains at the far right of the shore (another cause).
-- [ ] Night: grass paler than the ground beneath it (a06); the new-moon night nearly black (a07).
+- [x] Night grass paler than its ground: drops never read the ridge shadow (d8b6622).
+- [ ] The new-moon night nearly black (a07).
 - Not taken: "no moon in view" (the default view doesn't face it).
 
 ## Next
