@@ -195,7 +195,7 @@ Improved since round 3: blotches gone, the cone and pools gone, sunset clouds co
 - [ ] Dotted cloud edges near the sun (not from the cap).
 
 ## Critique 7 (sheet: scratchpad c/sheet.png, at ae9d9cc), judged
-- [ ] Cloud edges: dotted, dashed rims by day (s25, s40) and chewed orange-brown clumps at dusk (s49). One cause likely: the cloud's edge alpha. First.
+- [x] Cloud edges: an early `continue` split pixel quads along every outline, so the texture reads lost their derivatives; the skip now waits for the whole quad (881ad17). Sky pass about 2 ms, unchanged (machine busy: sun 34, turn 18, zoom 25, overview zoom 35 ms).
 - [ ] Night (s60): the land grey-green, flat; grass reads as pale ghost outlines (drops brighter at their rims than the ground). Moonlit land should go blue-silver and darker than the sky near the horizon.
 - [ ] Overcast (w8): the land still looks sunlit and saturated green.
 - [ ] A moved eye stands in bare land (plants resident round the origin): already listed.
