@@ -94,12 +94,12 @@ export type Item = { field: Field } | { light: Light };
 export const LIGHTS = 8;
 /** How many halvings of the ink buffer a glow softens through (level 1: 2 texels, 4 CSS px, to a texel). */
 const GLOW_LEVELS = 1;
-/** Field texels per CSS px: half a texel on a large scene, up to one on a small one (a phone), within one budget of texels,
+/** Field texels per CSS px: half a texel on a large scene, up to one on a small one, and on a high-DPR screen up to the DPR (at most 2: a mesh's edge is cut in these texels, so one per CSS px on a phone's 3x screen is stairs), within one budget of texels,
     so a thin stroke on a small screen is still wider than a texel and does not break up and shimmer as it moves. The
     shadow's and the glow's reach are said in CSS px (at half a texel), so they look the same at any scale. */
 const FS_BUDGET = 1280 * 800 * 0.25;
-const fieldScale = (w: number, h: number): number =>
-  Math.min(1, Math.max(0.5, Math.sqrt(FS_BUDGET / Math.max(1, w * h))));
+const fieldScale = (w: number, h: number, dpr = 1): number =>
+  Math.min(Math.max(1, Math.min(2, dpr)), Math.max(0.5, Math.sqrt(FS_BUDGET / Math.max(1, w * h))));
 const FL = 16; // floats a drop (the last four: its cross-section, then padding)
 
 /**
@@ -519,7 +519,9 @@ void main(){
   // thickness: the record's (a drop's from its field, a mesh's own); a folded cross-section (a leaf, a petal) is a thin sheet, its veins thicker
   float sheet=clamp(texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel)).z/max(F,1e-4),0.,1.)*(1.-meshed);
   float size=max(uSurface.z,1.), H0=${SSS_THICK.toFixed(2)}*size*(${SSS_FLOOR.toFixed(2)}+mix(KNEE(clamp(t,0.,1.)), .12+.34*vein, .9*sheet));
-  float jit=.5; // mid-step, the same everywhere: the march's weights ramp smoothly, so a fixed offset leaves no grain (a per-pixel jitter did)
+  // the march starts at a different fraction of a step at each pixel (interleaved gradient noise): a fixed start made every pixel cross the
+  // body's edge in the same step, so the path read as bands the width of a step, parallel to the silhouette; now they are fine, even grain
+  float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
   vec3 sig=${SSS_SIGMA.toFixed(2)}*(2.-uDrawn.y)*(1.+${SSS_TINT.toFixed(2)}*(1.-Tk))*vec3(.92,1.,1.15); // per colour: the tint's own absorption, gently; blue dies first, so deep light is warm
   float into=uDrawn.y*uDrawn.w*${SSS_SPLIT.toFixed(2)}; // the share of each light that enters the body
   float amount=into*(1.+${(BACK_THROUGH - 1).toFixed(2)}*back);
@@ -848,7 +850,7 @@ export function renderer(cv: HTMLCanvasElement, onBack: () => void): Renderer {
         cv.width = W;
         cv.height = H;
       }
-      const field = fieldSize(G, w, h);
+      const field = fieldSize(G, w, h, dpr);
       if (!field) {
         S.G = null;
         S.last = null;
@@ -1040,8 +1042,8 @@ function setUp(gl: WebGL2RenderingContext): Gl {
 }
 
 /** The ink buffer grown to hold a scene of w × h CSS px; gives the scene's part of it, in texels. */
-function fieldSize(G: Gl, w: number, h: number): [number, number] | null {
-  const fs = Math.min(fieldScale(w, h), G.most / w, G.most / h);
+function fieldSize(G: Gl, w: number, h: number, dpr = 1): [number, number] | null {
+  const fs = Math.min(fieldScale(w, h, dpr), G.most / w, G.most / h);
   const need: [number, number] = [Math.max(1, Math.ceil(w * fs)), Math.max(1, Math.ceil(h * fs))];
   const fw = grown(G.fw, need[0]);
   const fh = grown(G.fh, need[1]);

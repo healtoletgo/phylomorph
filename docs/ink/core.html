@@ -1395,7 +1395,7 @@ var Ink = (() => {
   var LIGHTS = 8;
   var GLOW_LEVELS = 1;
   var FS_BUDGET = 1280 * 800 * 0.25;
-  var fieldScale = (w, h) => Math.min(1, Math.max(0.5, Math.sqrt(FS_BUDGET / Math.max(1, w * h))));
+  var fieldScale = (w, h, dpr = 1) => Math.min(Math.max(1, Math.min(2, dpr)), Math.max(0.5, Math.sqrt(FS_BUDGET / Math.max(1, w * h))));
   var FL = 16;
   var HARD_IN = 3;
   var HARD_OUT = 2.5;
@@ -1787,7 +1787,9 @@ void main(){
   // thickness: the record's (a drop's from its field, a mesh's own); a folded cross-section (a leaf, a petal) is a thin sheet, its veins thicker
   float sheet=clamp(texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel)).z/max(F,1e-4),0.,1.)*(1.-meshed);
   float size=max(uSurface.z,1.), H0=${SSS_THICK.toFixed(2)}*size*(${SSS_FLOOR.toFixed(2)}+mix(KNEE(clamp(t,0.,1.)), .12+.34*vein, .9*sheet));
-  float jit=.5; // mid-step, the same everywhere: the march's weights ramp smoothly, so a fixed offset leaves no grain (a per-pixel jitter did)
+  // the march starts at a different fraction of a step at each pixel (interleaved gradient noise): a fixed start made every pixel cross the
+  // body's edge in the same step, so the path read as bands the width of a step, parallel to the silhouette; now they are fine, even grain
+  float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
   vec3 sig=${SSS_SIGMA.toFixed(2)}*(2.-uDrawn.y)*(1.+${SSS_TINT.toFixed(2)}*(1.-Tk))*vec3(.92,1.,1.15); // per colour: the tint's own absorption, gently; blue dies first, so deep light is warm
   float into=uDrawn.y*uDrawn.w*${SSS_SPLIT.toFixed(2)}; // the share of each light that enters the body
   float amount=into*(1.+${(BACK_THROUGH - 1).toFixed(2)}*back);
@@ -2020,7 +2022,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
           cv.width = W;
           cv.height = H;
         }
-        const field = fieldSize(G, w, h);
+        const field = fieldSize(G, w, h, dpr);
         if (!field) {
           S.G = null;
           S.last = null;
@@ -2207,8 +2209,8 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       counts: { pieces: 0, drops: 0 }
     };
   }
-  function fieldSize(G, w, h) {
-    const fs = Math.min(fieldScale(w, h), G.most / w, G.most / h);
+  function fieldSize(G, w, h, dpr = 1) {
+    const fs = Math.min(fieldScale(w, h, dpr), G.most / w, G.most / h);
     const need = [Math.max(1, Math.ceil(w * fs)), Math.max(1, Math.ceil(h * fs))];
     const fw = grown(G.fw, need[0]);
     const fh = grown(G.fh, need[1]);
