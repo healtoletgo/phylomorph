@@ -33,10 +33,11 @@ const fail = (m: string): never => {
 if (!CHROME) fail('no Chrome (set CHROME to its path)');
 
 // runs in the page before anything else
+const EDIT = flag('edit', '').split('=>');
 const INJECT = `(() => {
   const P = WebGL2RenderingContext.prototype;
   const NAMES = ['field', 'piece', 'ink', 'mesh', 'contour', 'surface', 'light', 'sky', 'tone', 'air'];
-  const W = (window.__cost = { off: new Set(), edits: [], first: 0, ctxs: [], draws: 0, timed: false, log: [], ext: null, renderer: '' });
+  const W = (window.__cost = { off: new Set(), edits: ${JSON.stringify(EDIT.length === 2 ? [EDIT] : [])}, first: 0, ctxs: [], draws: 0, timed: false, log: [], ext: null, renderer: '' });
   const wrap = (name, f) => { const o = P[name]; P[name] = function (...a) { return f.call(this, o, a); }; };
   const getContext = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (...a) {
@@ -53,21 +54,30 @@ const INJECT = `(() => {
   wrap('shaderSource', function (o, [s, src]) { for (const [from, to] of W.edits) src = src.split(from).join(to); return o.call(this, s, src); });
   wrap('useProgram', function (o, [p]) { this.__p = p; return o.call(this, p); });
   wrap('getUniformLocation', function (o, [p, n]) { const l = o.call(this, p, n); if (l) { l.__n = n; l.__p = p.__n; } return l; });
+  wrap('generateMipmap', function (o, a) { if (W.off.has('mip')) return; return o.apply(this, a); });
   wrap('uniform4f', function (o, [l, x, y, z, w]) { if (W.off.has('air') && l && l.__n === 'uAP' && l.__p === 'ink') w = 0; return o.call(this, l, x, y, z, w); });
   for (const k of ['drawArrays', 'drawArraysInstanced', 'drawElements', 'drawElementsInstanced']) {
     wrap(k, function (o, a) {
       const n = this.__p?.__n ?? '?';
       if (!W.first) W.first = performance.now();
-      if (W.off.has(n)) return;
       W.draws++;
+      if (W.off.has(n)) return;
+      if (W.off.has('small')) { const b = this.getParameter(this.SCISSOR_BOX); if (Math.max(b[2], b[3]) < 300 && (n === 'ink' || (n === 'field' && !(a[3] > 1)))) return; }
       if (!W.timed || !W.ext) return o.apply(this, a);
       const q = this.createQuery();
       this.beginQuery(W.ext.TIME_ELAPSED_EXT, q);
       const r = o.apply(this, a);
       this.endQuery(W.ext.TIME_ELAPSED_EXT);
-      W.log.push([this, q, n, n === 'ink' ? this.getParameter(this.SCISSOR_BOX).slice(2).join('x') : '']);
+      W.log.push([this, q, n, (n === 'ink' ? '' : n + ' ') + this.getParameter(this.SCISSOR_BOX).slice(2).join('x') + (a[3] > 1 ? '*' + a[3] : '')]);
       return r;
     });
+  }
+  W.gl = {}; W.glOn = false;
+  for (const k of Object.getOwnPropertyNames(P)) {
+    const d = Object.getOwnPropertyDescriptor(P, k);
+    if (!d || typeof d.value !== 'function' || k === 'constructor') continue;
+    const f = d.value;
+    P[k] = function (...a) { if (!W.glOn) return f.apply(this, a); const t = performance.now(); const r = f.apply(this, a); const e = W.gl[k] ?? (W.gl[k] = [0, 0]); e[0] += performance.now() - t; e[1]++; return r; };
   }
   W.finish = () => { for (const c of W.ctxs) c.finish(); };
   // the page draws in its animation frame: time each frame's callbacks, then wait for the GPU
@@ -236,13 +246,63 @@ try {
     out.push(
       `CPU per frame (dispatch of the sun slider) ${base.cpu.toFixed(2)} ms; frame to gl.finish ${base.wall.toFixed(2)} ms; draw calls per frame ${base.drawsPerFrame.toFixed(1)}`,
     );
+    if (args.includes('--profile')) {
+      await ev('window.__cost.gl={};window.__cost.glOn=true');
+      await run(16);
+      const g = (await ev('window.__cost.glOn=false;JSON.stringify(window.__cost.gl)').then((x) =>
+        JSON.parse(String(x)),
+      )) as Record<string, number[]>;
+      out.push(
+        'CPU in GL calls, ms per frame (calls): ' +
+          Object.entries(g)
+            .sort((x, y) => (y[1][0] ?? 0) - (x[1][0] ?? 0))
+            .slice(0, 10)
+            .map(([k, v]) => `${k} ${((v[0] ?? 0) / 16).toFixed(2)} (${((v[1] ?? 0) / 16).toFixed(0)})`)
+            .join('; '),
+      );
+      await send('Profiler.enable', {});
+      await send('Profiler.setSamplingInterval', { interval: 200 });
+      await send('Profiler.start', {});
+      await run(24);
+      const prof = (await send('Profiler.stop', {})) as {
+        result: {
+          profile: {
+            nodes: { id: number; callFrame: { functionName: string; lineNumber: number } }[];
+            samples: number[];
+            timeDeltas: number[];
+          };
+        };
+      };
+      const { nodes, samples, timeDeltas } = prof.result.profile;
+      const own = new Map<number, number>();
+      for (const [si, nid] of samples.entries()) own.set(nid, (own.get(nid) ?? 0) + (timeDeltas[si] ?? 0));
+      const byName = new Map<string, number>();
+      for (const nd of nodes)
+        byName.set(
+          `${nd.callFrame.functionName || '(anon)'}:${nd.callFrame.lineNumber}`,
+          (byName.get(`${nd.callFrame.functionName || '(anon)'}:${nd.callFrame.lineNumber}`) ?? 0) +
+            (own.get(nd.id) ?? 0),
+        );
+      out.push(
+        'CPU profile, self ms over 24 frames: ' +
+          [...byName]
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 14)
+            .map(([k, v]) => `${k} ${(v / 1000).toFixed(0)}`)
+            .join('; '),
+      );
+    }
+    await set(['field', 'piece', 'ink', 'mesh', 'contour', 'surface', 'light', 'sky', 'tone', 'air']);
+    const bare = await run();
+    out.push(`CPU per frame with every draw skipped (the page's own code, no GL draws) ${bare.cpu.toFixed(2)} ms`);
+    await set([]);
     if (!hasTimer) fail('no EXT_disjoint_timer_query_webgl2 here');
     const gpuOf = (t: R) => Object.values(t.by).reduce((x, y) => x + y, 0);
     const timed = async (): Promise<R> => {
       await run(4);
       return run(steps, true);
     };
-    await set([]);
+    await set(flag('off', '').split(',').filter(Boolean));
     const base0 = await timed();
     const total = gpuOf(base0);
     const rows: [number, string][] = Object.entries(base0.by).map(([k, v]) => [v, `${k} pass(es) (GPU, timer query)`]);
@@ -255,10 +315,19 @@ try {
     );
     await set(['air']);
     rows.push([total - gpuOf(await timed()), 'of which air march in the ink pass (uAP.w = 0, GPU total difference)']);
+    await set(['mip']);
+    rows.push([
+      total - gpuOf(await timed()),
+      'of which the glow mipmaps (generateMipmap skipped, GPU total difference)',
+    ]);
+    await set([]);
     // shader edits apply when a program is made: a second injected script sets them, and the page is loaded again
     for (const [name, edits] of [
       ['ridges air-shadow (ridgeVis, 12 taps per air step)', [['ridgeVis(vec3(0.,EYEH,0.)+w*tm, sun)', '1.0']]],
       ["moon's second march (airAll)", [['if(wm>0.){', 'if(false){']]],
+      ['ink: occlusion and shadow rays (8 taps x 3 loops)', [['if((key>0. || aoOn) && F>=1.){', 'if(false){']]],
+      ['ink: light through the body (pathIn)', [['if(amount>0.){', 'if(false){']]],
+      ['ink: the soft shadow (25 taps)', [['if(uShadow.z>0.){', 'if(false){']]],
     ] as [string, [string, string][]][]) {
       const sid = (await send('Page.addScriptToEvaluateOnNewDocument', {
         source: `window.__cost.edits=${JSON.stringify(edits)};`,
