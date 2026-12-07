@@ -107,8 +107,11 @@ Improved since round 1: richer sunset sky, stars, layered haze on the range, the
 - [x] Shawn's whitish night sky: the sun's glow had no below-horizon gate; flipped at 0.695 (1b5132d).
 - [x] Night clouds: the moon term peaked where cloud is thin (bright rims); now dim, soft, no rims (d333b2b).
 - [x] Trunk purple at 0.1: the ambient tint applied twice on land things (590308d).
-- [ ] (builder running) One cloud stays bright at sun 0.62 (age 14.77): sunlit long after dusk?
-- [ ] (builder running) Morning: no low gold sun raking the land and the trunk at 0.1; dim.
+- [x] A cloud bright at 0.62: the sun's reach was read at the flat-sheet point, far toward the sun; now the curved
+  layer's hit (6e9037e). Not reproduced, so unverified.
+- [ ] Morning 0.1: the key adds almost nothing to drops (blade key-only 21,31,17 vs ground 67,84,59; 0.25 blade 72,95,53).
+  Key colour through the air is right; ADAPT no effect. Next: drops' key visibility at a low sun (ksh, ridge, tree
+  shadow) versus the mesh's. Pictures scratchpad m-*.png.
 - [ ] Was: light on things doesn't match the sky: dark murky ground under a bright morning or afternoon sky;
   tree and grass sun-lit under overcast (the cloud's shade reaches the mesh only); night a crushed black mass. One term:
   each thing's fill is the sky above it, the key shaded by the deck, for meshes and drops alike.
