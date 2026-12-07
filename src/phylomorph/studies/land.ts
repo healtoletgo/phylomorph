@@ -1,3 +1,4 @@
+import '../terrain-debug.ts';
 import { exposureFromAir, lightFromAir, type SkyLight } from '../../ink/air.ts';
 import { copyText, report } from '../../ink/diag.ts';
 import {
