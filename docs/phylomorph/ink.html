@@ -1271,7 +1271,7 @@ void main(){
   }
   float rch=(aoOn && g3.w>0.) ? 1.-aoW*clamp(sAl,0.,1.) : 1.; // a mesh's own enclosure, worked out from its shape
   // ONE FILL (meshes and drops alike, by the thing's own normal; ao scales it below): a thing lit in the sky's world (land) is filled by the sky alone: the table's dome (the sun's and the moon's light in it, the cloud deck as the sky under cloud), as radiance, by how open the thing is to the sky; no flat ambient
-  bool sky=uRad.x>.5 && uAP.w>.5; // every thing in the sky's world is lit by the sky: water, drops and ground alike
+  bool sky=uRad.x>.5 && uAP.w>.5 && (uMat.x<=0. || mvis<0.); // glossy meshes (water, leaves) keep the flat dome: the sea mirrors the sky by Fresnel, a leaf shows its own relief; lighting them by the dome double-counts the sky
   vec3 amb=ambient(mix(vec3(n.x,-n.y,n.z),Nm,meshed), sky); float ambS=max(amb.r,max(amb.g,amb.b)); vec3 ambV=ambS>1e-6 ? amb/ambS : vec3(1.);
   keep=ambS*rch*(aoOn ? (1.-.5*ao)*(1.-aoW*.14*(1.-clamp(n.z,0.,1.))) : 1.)+lit; // the thing's look: its colour x (ambient + the light that reaches it)
   keep=mix(1.,keep,dr.w); // a contrast colour (uncoloured ink) is never lit: one tone
