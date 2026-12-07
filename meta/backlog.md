@@ -176,6 +176,15 @@ Improved since round 3: blotches gone, the cone and pools gone, sunset clouds co
 - [x] The new-moon night: airglow toward the horizon; the tree and grass read black against it (4e0a545).
 - Not taken: "no moon in view" (the default view doesn't face it).
 
+## From meta/intention.md (doors to keep open; designs go through orin first)
+- [ ] The perceptual origin as one value (place and up), in place of the eye hard-coded at (0, 1.87, 0) in space.ts,
+  air.ts and the shaders. Small; needed for two experiencers and a body-centred view.
+- [ ] The sky bodies as things: the disc in FS_SKY becomes the cheap representation of a Thing at depth infinity.
+- [ ] One stated look rule ("drawn at the eye's level from physical colours") in place of per-body caps (moon, sun
+  440dbe8 with a 0.6 rad sky cap round it: check for a visible ring).
+- Later, by design: 3-D divide/gather; interface marks as things at depth 0; a bounded subjective depth; the
+  first-person body.
+
 ## Next
 - [ ] GPU drops, the rest: ground, stars and discs as world drops; strips kept per array; wind as a vertex-shader bend.
 - [ ] Clouds: gold and orange near the sun (muted now); mackerel faint; half-resolution cloud term; motion check at real
