@@ -1,0 +1,115 @@
+# Backlog: the Land study
+
+The loop: perf, visual critique and the backlog run side by side. Perf and critique add items here; builders take them from
+the top. Order of values: simple >> normal >> elegant >> visually spectacular >> performant. Performance means realtime
+zoom, pan and animation. No gates.
+
+## Now
+- [x] GPU: the ridges' air-shadow baked per light (79f8125): phone GPU 192 -> 75 ms.
+- [x] GPU round 2 (c7f3113): moon march only when it matters, soft shadow 9 taps: GPU ~45-55 ms desktop and phone.
+- [x] GPU round 3 (077710d): every scene draws at half resolution while moving, full when still. Phone ~67-91 -> 35-46 ms
+  (noisy). Less than 4x: a fixed cost remains (find it on an idle machine).
+- [ ] GPU: glow mipmaps every frame; occlusion rays; pathIn.
+- [ ] CPU: profile the turn frame and the sun change (138 ms CPU per sun change, all page JS). Builder running.
+- [x] Critique 1 (findings below).
+
+## From critique 1 (pictures: scratchpad critic1/; checked by the designer)
+- [x] The sea is missing from the eye view: the shore sat 14.5 km out. Now 500 m (e0246aa). Note: turn=90 faces west.
+- [x] A bay with headlands, sea about a quarter of the horizon; default eye turn 238 (bcf773c).
+- [x] Shore a smooth curve with a beach; trunk at the right edge (487e1f0).
+- [ ] The sea is now a thin band behind the beach in the default view.
+- [ ] Hard dark diamonds and wedges on the hills at golden hour and in twilight (probably the ridge shadow; recheck after
+  the GPU change).
+- [x] Ground relief the sun rakes across (54fec38); range slopes now model. Default view still flat.
+- [x] Grass round 1 (e4cf7b4, c087f71): 600 ported tufts within 40 m; gives scale.
+- [x] Grass round 2 (25cd26c): solid near blades, 1800 clumped tufts, four detail levels. Drops 95k -> 189k.
+- [x] Grass vanishing at noon: not reproduced on 25cd26c (pictures were mid-change). Maybe tufts arrive after the first
+  frame, so a shot can catch bare ground.
+- [ ] (builder running) Dark crumpled blotches on tufts and overlapping leaves: not AO, key shadow, ink shadow or heads (toggled). Next: the ink pass's colour where
+  drops overlap.
+- [x] Grass sways (06e42b1): one Wind for the layer, a Sway per blade drop, the lag by place makes the ripple.
+- [ ] Per-tuft lean or foot needs Wind to take a per-drop foot: design first (orin).
+- [x] Tree sway on the GPU (b086eaf): laid out once, the breath bends in the vertex shader. orin: keep, not a kind (a reading, like Light and Air); Bend -> Sway done (ed61f44).
+- [x] ridgeShadow baked on the GPU, only when the light or land changes (c2cecb6). Sun step 129 -> 108 ms CPU.
+- [x] Sun step 153 -> 0.5 ms CPU, turn 0.3 ms (6c85af2): the night/day palette flip rebuilt ~360k PageDrops; each thing
+  now keeps its last 4 colourings. A real drag across dusk hitches once.
+- [x] Quiet measurement (below).
+- [ ] Phone GPU 30 ms: cap the pixel ratio at 2; cheaper occlusion rays; moon march only when it shows.
+- [ ] Was: nothing stands on the ground (grass tufts, stones, flowers by distance; port the originals' tufts
+  from growth.ts, instanced). The near ground reads as a blurred photo.
+- [ ] The ground's shadow side: cool, sky-filled, not olive.
+- [ ] Was: the ground has no light direction: flat soft blotches, no raking light, no warm/cool contrast, shadows olive not
+  blue-violet; nothing gives the near ground its scale.
+- [ ] The tree is out of frame in the default eye view; nothing in the foreground gives the scene its scale.
+- [ ] Dusk goes black too early; a moonlit night has no moonlight on the land.
+- [ ] Heavy weather: the land goes black while the sky stays bright; no cloud bases.
+- [ ] A hard horizontal seam near the middle of the frame (heavy.png, noon.png).
+- [ ] The critic's phone shot came out at desktop size: `shot --size` may be ignored.
+
+## From critique 2 (scratchpad critic2/, sheetA.png, sheetB.png)
+- [x] Clouds draw (7c4e5e4, ec8d8de): the noise sat near 0.5 and never crossed coverage. `weather` picks a weather; 6 and 8
+  are heavy.
+- [x] Under heavy cloud the land keeps 60% of the lost light as sky light (b232413).
+- [x] The box was the land's per-vertex horizon step (vHz, coarse lattice); edge softened (b232413). Was: a hard dark box shadow on a hill (turn=20, sun=0.45); round 1's diamonds, still there after the bake.
+- [ ] (builder running: the sunset) Late afternoon (0.45) is dull, not gold and raking; the ground is too dark at a low sun.
+- [x] The sea mirrors the sky with a sun glitter; a warm glow round the sun (dcd27aa).
+- [x] Sunset round 2 (cad2578): the disc replaces the sky behind it (orange, not white); leaves dark against the sunset.
+- [x] Sunset round 3 (9942818): round disc with a soft edge (pale, not gold yet); land facing the sun has sky fill and a
+  grazing sheen.
+- [ ] Sun disc gold, not pale; rim light on hills.
+- [ ] Was, sunset round 3: the disc dim, muddy and jagged-edged (reads as a moon); the ground facing the sun black; no rim
+  light; afternoon still flat (exposure ADAPT 0.4 in air.ts barely moved it).
+- [x] Stars drawn last, only where the sky shows, faded by the sky's brightness (762d5ad).
+- [x] Land vanished on small canvases (and so on every drag at half resolution): field texels capped at half a CSS px
+  (c326974). Specks gone with it.
+- [ ] Why finer field texels drop the mesh ground is unknown; the cap also loses fine thin strokes on high-DPR phones.
+- [ ] The sun's lower edge is stair-stepped where the hills cut it (the range's mesh edge, as the shore was).
+- [ ] Was, sunset round 2: the disc still near-white; afternoon (0.45) flat; no rim light on hills; leaves against the
+  sunset look grey and see-through; the beach a flat purple-grey.
+- [ ] Was: the sea doesn't take the sky: a navy bar under an orange dusk; no glint, no reflection of the bright horizon.
+- [ ] The sun is a flat white disc: no bloom, no warm core, no rim light on the hills near it.
+- [ ] Night: the land is flat black; no moonlight on land or sea.
+- [ ] Overview: black void round the land disc; a stray white dot.
+- [x] Phone: the dock already scrolled with 48 px buttons; its hard edge read as clipping, now fades (a02dc5d).
+Improved since round 1: richer sunset sky, stars, layered haze on the range, the tree lit and shaded, water bright at noon.
+
+- [ ] Hill and range edges are stair-stepped against the sky (the mesh's cells, as the shore was).
+- [ ] The horizon term vHz comes from a coarse lattice: per-pixel would remove its steps for good.
+
+## From critique 3 (scratchpad critic3/; checked by the designer)
+- [x] Sunset sheen takes the key's visibility (3be27c9): no pools or cone behind the range.
+- [x] Clouds have form; the default weather has a few cumulus (949f2fa): the low noise was tens of km across.
+- [x] Clouds lit through the body (3793063): bright tops, soft edges, gold lining toward the sun.
+- [ ] Clouds: bases not yet grey-blue; overcast reads too white.
+- [ ] Overview: a disc on black, no sky or horizon; reads as a diagram.
+- [ ] Shore and beach edges still stair-stepped; a ruled edge under the beach band. Not the colour ramp (per-pixel sand
+  colour changed nothing; attempt in scratchpad edges-attempt.patch): a geometry or depth edge, maybe a second surface.
+- [ ] Phone: the tree crowds the frame; the range a sliver.
+- [ ] Sun disc: flat white at 0.45, no limb; weak glow at the horizon.
+- [x] Dark blotches on grass and leaves: g2v read overlapping drops' flags as mesh key visibility (138b8c4).
+- [ ] Grass: near blades still bead-like in close-up; halo rings.
+
+## Next
+- [ ] GPU drops, the rest: ground, stars and discs as world drops; strips kept per array; wind as a vertex-shader bend.
+- [ ] Clouds: gold and orange near the sun (muted now); mackerel faint; half-resolution cloud term; motion check at real
+  seconds; light shafts.
+- [ ] Moon: the Overview moon as a lit sphere; clouds lit from the moon at night; review MOON_RADIUS 0.275°, MOON_SCREEN
+  0.9, RING_SHARE 0.12.
+- [ ] Terrain: snow dulled by haze; re-measure the sea's share; the Overview's dark patches.
+- [ ] Light v5: step 4 (water), step 5 (the ink grade).
+- [ ] Small: remove page({redraw}); phylomorph's own playwright-core; orin's review of compass/tilt, lens, Diagnostics in
+  About; Ink, Plant and Body pages on to `control(...)`.
+
+## Baselines (npm run cost, desktop 1280x720, 2026-12-07)
+| Measure | Before |
+|---|---|
+| CPU per sun change | 138 ms |
+| GPU per frame | 209 ms |
+| of which ridge air-shadow | 117 ms |
+
+## Quiet measurement at 3be27c9 (npm run cost --steps 8, nothing else running)
+| Measure | Desktop 1280x720 | Phone 390x844 dpr3 |
+|---|---|---|
+| CPU per sun step | 0.46 ms | 0.36 ms |
+| GPU per frame (full res; half res while moving) | 16.3 ms | 30.0 ms |
+Phone's biggest: moon's second march 7.5, occlusion rays 6.4, air march 5.3, glow mipmaps 3.6.
