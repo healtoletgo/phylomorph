@@ -195,15 +195,15 @@ vec3 trans(float r, float mu){
   float rho=sqrt(max(r*r-PL*PL,0.)); float d=max(0.,-r*mu+sqrt(max(r*r*mu*mu-r*r+RTOP*RTOP,0.))); float dmin=RTOP-r, dmax=rho+HTOPR;
   return texture(uTr, vec2((d-dmin)/(dmax-dmin), rho/HTOPR)).rgb; }
 vec3 multi(float h, float cz){ return texture(uMs, vec2(clamp(cz,-1.,1.)*.5+.5, clamp(h/TOPH,0.,1.))).rgb; }
-// how much of the sun a point in the air keeps past the ridges: marched toward the sun over the land's heights (the planet's curve taken off)
-float ridgeVis(vec3 P, vec3 sun){
+// how much of the light a point in the air keeps past the ridges: one look at the baked shadow map (ridgeShadow): per ground cell the height
+// below which the light is blocked, and the width of its soft edge
+uniform sampler2D uShX, uShM; // the sun's, the moon's
+float ridgeVis(vec3 P, vec3 sun, bool moon){
   if(uLP.y<.5 || P.y>2400. || sun.y>.6) return 1.;
-  float v=1.;
-  for(int k=0;k<12;k++){ float s=60.*pow(400.,float(k)/11.); vec3 q=P+sun*s; vec2 uv=q.xz/uLP.x*.5+.5;
-    if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.) break;
-    float H=texture(uLand,uv).r*1000.-dot(q.xz,q.xz)/(2.*PL);
-    v=min(v, smoothstep(-1.,1.,(q.y-H)/(s*.0046+6.))); }
-  return v; }
+  vec2 uv=P.xz/uLP.x*.5+.5;
+  if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.) return 1.;
+  vec2 s=moon ? texture(uShM,uv).rg : texture(uShX,uv).rg;
+  return smoothstep(-1.,1.,(P.y-s.x)/s.y); }
 `;
 
 type V3 = readonly [number, number, number];
@@ -436,4 +436,59 @@ export function exposureFromAir(
     night: Math.min(1, Math.max(0, Math.log2(gain) / 12)),
     key: l.key.direction,
   };
+}
+
+/**
+ * The ridges' air-shadow, baked for one light direction: the same march the shader used to do at every air step (12 taps from 60 m to
+ * 24 km toward the light over the land's heights, the planet's curve taken off, a soft edge widening with distance), done once per
+ * ground cell. A point at height y over the cell keeps smoothstep(-1,1,(y - Y)/W) of the light, where the tap that blocks most gives
+ * Y (the height the light must clear) and W (its soft edge). Two floats a cell, row-major like the heights.
+ */
+export function ridgeShadow(
+  land: { size: number; extent: number; data: Float32Array },
+  dir: V3,
+  n: number,
+): Float32Array {
+  const { size, extent, data } = land;
+  const out = new Float32Array(n * n * 2);
+  const at = (i: number, j: number) =>
+    data[Math.min(size - 1, Math.max(0, j)) * size + Math.min(size - 1, Math.max(0, i))] ?? 0;
+  const height = (u: number, v: number): number => {
+    const x = u * size - 0.5;
+    const y = v * size - 0.5;
+    const i = Math.floor(x);
+    const j = Math.floor(y);
+    const fx = x - i;
+    const fy = y - j;
+    return (
+      (at(i, j) * (1 - fx) + at(i + 1, j) * fx) * (1 - fy) + (at(i, j + 1) * (1 - fx) + at(i + 1, j + 1) * fx) * fy
+    );
+  };
+  for (let r = 0; r < n; r++)
+    for (let c = 0; c < n; c++) {
+      const px = ((c + 0.5) / n - 0.5) * 2 * extent * 0.5;
+      const pz = ((r + 0.5) / n - 0.5) * 2 * extent * 0.5;
+      let bestY = -1e4;
+      let bestW = 1;
+      let bestTop = -Infinity;
+      for (let k = 0; k < 12; k++) {
+        const s = 60 * 400 ** (k / 11);
+        const qx = px + dir[0] * s;
+        const qz = pz + dir[2] * s;
+        const u = (qx / extent) * 0.5 + 0.5;
+        const v = (qz / extent) * 0.5 + 0.5;
+        if (u < 0 || v < 0 || u > 1 || v > 1) break;
+        const Y = height(u, v) - (qx * qx + qz * qz) / (2 * PLANET) - dir[1] * s;
+        const W = s * 0.0046 + 6;
+        if (Y + W > bestTop) {
+          bestTop = Y + W;
+          bestY = Y;
+          bestW = W;
+        }
+      }
+      const o = (r * n + c) * 2;
+      out[o] = bestY;
+      out[o + 1] = bestW;
+    }
+  return out;
 }

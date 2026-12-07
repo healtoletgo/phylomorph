@@ -13,7 +13,7 @@
 // path fills it with triangles (a close run of drops as its strip, field.ts), so light, edge, shadow and focus never
 // need to know which.
 
-import { AIR_GLSL, airTables, MS_H, MS_W, TR_H, TR_W } from './air.ts';
+import { AIR_GLSL, airTables, MS_H, MS_W, ridgeShadow, TR_H, TR_W } from './air.ts';
 import {
   DRAW_K,
   drawnMoon,
@@ -406,6 +406,7 @@ const SKY_GLOW = 3e-8;
 const KNEE = 0.6;
 const PURKINJE = 0.7;
 /** the air in eye directions (buildAir): azimuth x elevation x distance, and the sky's table; the eye's own horizon dip centres the elevation */
+const SHADE_N = 256; // the ridges' shadow map's side
 const AV_W = 128;
 const AV_H = 64;
 const AV_D = 32;
@@ -429,7 +430,7 @@ const AIR_MARCH = `${AIR_GLSL}
 // from tables, the ridges' shadow in the air). w: the direction; dist: the real distance of the surface that stops it, or negative for
 // the sky (the ray runs to the top of the air, or to the curved ground if it points below the horizon).
 // S: the light scattered in; T: the share that crosses; Ts: the sun's share that reaches the end; G: 1 where the ray ends on the ground.
-void airMarch(vec3 sun, float gm, vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float G){
+void airMarch(vec3 sun, float gm, bool moon, vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float G){
   S=vec3(0.); T=vec3(1.); Ts=vec3(1.); G=0.;
   float Ro=RPL+EYEH, c0=EYEH*(2.*RPL+EYEH), b=Ro*w.y, wxz=w.x*w.x+w.z*w.z;
   float dT=(RPL+HTOP)*(RPL+HTOP)-Ro*Ro*wxz, tout=-b+sqrt(max(dT,0.));
@@ -450,7 +451,7 @@ void airMarch(vec3 sun, float gm, vec3 w, float dist, out vec3 S, out vec3 T, ou
     vec3 ext=BR*dR+vec3(MEX)*dM+BO*ozone(h)*len;
     vec3 tv=exp(-(od+.5*ext));
     vec3 sct=BR*dR+vec3(MSC)*dM;
-    float vis=lit*ridgeVis(vec3(0.,EYEH,0.)+w*tm, sun);
+    float vis=lit*ridgeVis(vec3(0.,EYEH,0.)+w*tm, sun, moon);
     vec3 ts=trans(RPL+h,min(cz,1.))*vis;
     sum+=tv*(ts*(BR*dR*phR+vec3(MSC)*dM*phM)+multi(h,cz)*sct);
     od+=ext; ta=tb;
@@ -459,11 +460,11 @@ void airMarch(vec3 sun, float gm, vec3 w, float dist, out vec3 S, out vec3 T, ou
   { float X=c0+2.*b*tout+tout*tout, ql=sqrt(RPL*RPL+X); float hh=max(X/(ql+RPL),0.); float cz=(Ro*sun.y+tout*cs)/ql; // the sun's light at the end reddens as it climbs through the air
     Ts=(cz<0. ? smoothstep(-1.,1.,(ql*sqrt(max(1.-cz*cz,0.))-RPL)/(ql*.0046)) : 1.)*trans(RPL+hh,min(cz,1.)); }
 }
-void airAlong(vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float G){ airMarch(uSun,GM,w,dist,S,T,Ts,G); }
+void airAlong(vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float G){ airMarch(uSun,GM,false,w,dist,S,T,Ts,G); }
 // the radiance buffer's air: the sun's light and, when it is below the sky, the moon's (its share of the sun's) scattered in
-void airAll(vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float G){ airMarch(uSun,GM,w,dist,S,T,Ts,G);
+void airAll(vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float G){ airMarch(uSun,GM,false,w,dist,S,T,Ts,G);
   float wm=1.-smoothstep(.06,.1,uSun.y); // (the moon is a plain disc: gm 0, no forward glow) the moon's light fades in as the sun's gets small beside it
-  if(wm>0.){ vec3 S2,T2,Ts2; float G2; airMarch(uMoon.xyz,0.,w,dist,S2,T2,Ts2,G2); S+=wm*${MOON_SHARE.toExponential(1)}*uMoon.w*S2; } }
+  if(wm>0.){ vec3 S2,T2,Ts2; float G2; airMarch(uMoon.xyz,0.,true,w,dist,S2,T2,Ts2,G2); S+=wm*${MOON_SHARE.toExponential(1)}*uMoon.w*S2; } }
 `;
 const AIR_TAIL = `vec3 airRay(vec3 v){ return normalize(uCr*v.x+uCu*v.y+uCo*v.z); }
 // a surface at the compressed point P: its real distance from the eye (the compression undone) and the direction there
@@ -1013,6 +1014,7 @@ interface Gl {
   airvol: WebGLProgram;
   /** the land the air in eye directions was built for */
   airLand?: LandHeights | undefined;
+  shade: (WebGLTexture | null)[];
   rad: { tex: WebGLTexture; fbo: WebGLFramebuffer; w: number; h: number } | null;
   tex: [WebGLTexture, WebGLTexture, WebGLTexture, WebGLTexture];
   /** the mesh path: its program, vertex array, points and triangles (and which list they hold), the depth buffer */
@@ -1468,6 +1470,7 @@ function setUp(gl: WebGL2RenderingContext): Gl {
     sky,
     tone,
     airvol,
+    shade: [],
     rad: null,
     light,
     U,
@@ -2315,10 +2318,28 @@ function buildAir(G: Gl, a: AirView, rad: boolean): void {
   gl.bindTexture(gl.TEXTURE_2D, tb.ms);
   gl.activeTexture(gl.TEXTURE7);
   gl.bindTexture(gl.TEXTURE_2D, tb.land);
+  const shade = (dir: readonly [number, number, number], unit: number): void => {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, G.shade[unit - 11] ?? null);
+    if (!a.land) return;
+    const n = Math.min(a.land.size, SHADE_N);
+    const t = G.shade[unit - 11] ?? (gl.createTexture() as WebGLTexture);
+    G.shade[unit - 11] = t;
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, n, n, 0, gl.RG, gl.FLOAT, ridgeShadow(a.land, dir, n));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  };
+  shade(a.sun, 11);
+  shade(rad ? (a.moon?.dir ?? [-a.sun[0], -a.sun[1], -a.sun[2]]) : a.sun, 12);
   gl.activeTexture(gl.TEXTURE0);
   gl.uniform1i(at('uTr'), 5);
   gl.uniform1i(at('uMs'), 6);
   gl.uniform1i(at('uLand'), 7);
+  gl.uniform1i(at('uShX'), 11);
+  gl.uniform1i(at('uShM'), 12);
   gl.uniform3f(at('uSun'), a.sun[0], a.sun[1], a.sun[2]);
   const mdir = a.moon?.dir ?? [-a.sun[0], -a.sun[1], -a.sun[2]];
   gl.uniform4f(at('uMoon'), mdir[0], mdir[1], mdir[2], a.moon?.shine ?? 1);
