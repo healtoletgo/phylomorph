@@ -152,6 +152,8 @@ float cloudShade(vec3 p, vec3 l){
   for(int i=0;i<${MAX_LAYERS};i++){ if(i>=n) break; vec4 L=uCL[i]; if(L.x>4000.||L.x<=p.y) continue; vec3 q=p+l*((L.x-p.y)/l.y);
     T*=exp(-CLOUD_K*L.w*cloudAt(q.xz,i,2.)); }
   return T; }
+// everything that hides the key from a point, multiplied: ridge (the share of the key the land's horizon lets through), ink (the share the ink's own shadow takes), deck (cloudShade)
+float vis(float ridge, float ink, float deck){ return ridge*(1.-ink)*deck; }
 `;
 /** the clouds in the sky pass: what they hide and what they show. MOONK the moon's light against the sun's, GLOW the sky's faint glow. */
 export const cloudSky = (moonk: number, glow: string): string => `
