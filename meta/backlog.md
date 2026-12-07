@@ -101,8 +101,11 @@ Improved since round 1: richer sunset sky, stars, layered haze on the range, the
 - [x] Night reads blue-grey under a moon; a moonless night keeps the land's silhouette (0507ec8, tone step lift).
 - [x] White halos and orange outlines: the translucency ring took the light's colour, now the thing's (97b6132).
 - [x] Milky smears: the grazing sheen, dropped; the sky fill does its work (7c28158).
-- [ ] The beach glares: pink-magenta at sunset, lilac at dusk, near white at noon; the ground pinkish at sunset with grass
-  black against it. The sky fill (gain 8, d43081a) is too strong on bright sand.
+- [x] Beach glare gone; one fill for land meshes: the sky dome at gain 1 (dfc3d70, cd20776).
+- [x] Drops take the sky fill too (dcbe327).
+- [x] Phone: in portrait the default turns +6 and tilts +4; the tree frames the right edge (0983f89, 7abb048).
+- [ ] (builder running) Shawn, iPhone: the night sky under a full moon turns whitish lilac, clouds dark against it.
+- [ ] Early morning (0.1) dim; the trunk goes blue-purple.
 - [ ] Was: light on things doesn't match the sky: dark murky ground under a bright morning or afternoon sky;
   tree and grass sun-lit under overcast (the cloud's shade reaches the mesh only); night a crushed black mass. One term:
   each thing's fill is the sky above it, the key shaded by the deck, for meshes and drops alike.
