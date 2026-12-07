@@ -125,7 +125,12 @@ try {
   await send('Page.enable');
   if (pre) await send('Page.addScriptToEvaluateOnNewDocument', { source: pre });
   await send('Runtime.enable');
-  await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
+  await send('Emulation.setDeviceMetricsOverride', {
+    width: W,
+    height: H,
+    deviceScaleFactor: Number(process.env['DPR'] || 1),
+    mobile: false,
+  });
   await send('Page.navigate', { url: `http://127.0.0.1:${served}/${page}` });
   await sleep(Math.min(wait, 1500));
   if (js) await evaluate(`(async()=>{${js}\n})()`);
