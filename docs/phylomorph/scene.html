@@ -1000,6 +1000,7 @@ void main(){
   float sh=0., ksh=0., ao=0.;
   float key=uKey.w*dr.w*(uRad.x>.5 ? 1.-uAmb : 1.); float mvis=g2v(uv); // in the air the key counts by its share of the light, so a key with none draws nothing and its direction may change unseen
    if(mvis>=0.) key*=mvis; // the key reaches a mesh by its horizon map, not by a ray over the screen
+  else if(uRad.x>.5){ float cs0=cloudShade(vec3(0.,1.87,0.),uSun.y>-.026 ? uSun : uMoon.xyz); key*=mix(cs0,1.,.6*(1.-cs0)); } // a drop is under the same cloud deck as the land: the key is shaded by it
   // ambient occlusion: once a scene sets ambient or adds a light, ambient reaches less of what nearby surfaces enclose
   // in the air the enclosure fades in as the ambient's share falls away from all of the light (a switch at one share showed as a step)
   float aoW=uN>0 ? 1. : (uRad.x>.5 ? 1.-smoothstep(.9,1.,uAmb) : float(uAmb<.999));
@@ -1151,15 +1152,20 @@ void main(){
     if(uBeyond<.5){ vec4 da=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel)); if(da.w>.5){ surf=true; if(g2v(uv)>=0.) dist=da.z/da.w*1000.; else { float z=da.z/da.w+uAZ; float t=(uAP.x-z*uAP.x/uLens.x)/max(-dot(w,uCo),1e-3); dist=realDist(uCam+w*t,dir); } } }
     if(uBeyond>.5){ // a star is a point: the glow round it is not star-light, so only the core (what is near full coverage) is drawn
       vec3 S0,T,Ts; float G; airLook(dir,dist,S0,T,Ts,G); float k=smoothstep(.7,.98,max(o.r,max(o.g,o.b)))*(1.-G)*(1.-smoothstep(3e-4,3e-3,max(S0.r,max(S0.g,S0.b)))); o=vec4(c0*${STAR_RAD.toExponential(1)}*T*cloudT(w)*k*uRad.y, 0.); } // added light: it leaves the buffer's coverage alone
-    else { if(surf){ vec3 S0,T,Ts; float G; airLook(dir,dist,S0,T,Ts,G);
+    else {
+    // FILL: every thing, mesh or drop, is filled by the sky above it (the table's dome, with the sun's and the moon's light in it), by how open it is to the sky; under cloud the deck is the sky
+    if(uMat.x<=0.){ vec3 wn=normalize(Nm.x*uCr+Nm.y*uCu+Nm.z*uCo); vec3 Sz,Tz,Tsz,Sh,Th,Tsh; float Gz,Gh; airSky(vec3(0.,1.,0.),Sz,Tz,Tsz,Gz); airSky(normalize(vec3(uSun.x,.25,uSun.z)),Sh,Th,Tsh,Gh);
+      float csk=cloudShade(vec3(0.,1.87,0.),uSun.y>-.026 ? uSun : uMoon.xyz); vec3 dome=(.5*Sz+.5*Sh)*(1.+1.5*(1.-csk));
+      rad+=pow(c0,vec3(2.2))*dome*(.5+.5*wn.y)*8.; } // 8: the one fill gain
+      if(surf){ vec3 S0,T,Ts; float G; airLook(dir,dist,S0,T,Ts,G);
         // WATER LOOK: a clear mesh with a sheen (the sea) mirrors the sky above it, Fresnel's share, and the sun's glitter where its facets turn the sun to the eye
         if(meshed>0. && uMat.x>0. && dr.x<1.){ vec3 wn=normalize(Nm.x*uCr+Nm.y*uCu+Nm.z*uCo); vec3 rf=reflect(w,wn); rf.y=max(rf.y,.004); rf=normalize(rf);
           vec3 Sr,Tr,Tsr; float Gr; airSky(rf,Sr,Tr,Tsr,Gr); float cz=clamp(dot(-w,wn),0.,1.), Fw=.02+.98*pow(1.-cz,5.);
           float as=acos(clamp(dot(rf,uSun),-1.,1.)); vec3 gl=Tr*14700.*vec3(1.,.9,.7)*.08*exp(-as*as/.0016)*smoothstep(-.02,.06,uSun.y); float gm=max(gl.r,max(gl.g,gl.b))*uRad.y; gl*=gm>1e-6 ? 3.*(1.-exp(-gm/3.))/gm : 1.;
           rad=mix(rad, Sr+gl, Fw*(1.-dr.x)); }
         // LAND LOOK: land turned from the sun still takes the sky's light (the dome and the bright air toward the sun, by how far it faces up), and its slopes and grass at a grazing angle catch the low sun's warm sheen
-        if(meshed>0. && uMat.x<=0.){ vec3 wn=normalize(Nm.x*uCr+Nm.y*uCu+Nm.z*uCo); vec3 Sz,Tz,Tsz,Sh,Th,Tsh; float Gz,Gh; airSky(vec3(0.,1.,0.),Sz,Tz,Tsz,Gz); airSky(normalize(vec3(uSun.x,.25,uSun.z)),Sh,Th,Tsh,Gh);
-          vec3 c0l=pow(c0,vec3(2.2)); float up=.5+.5*wn.y; rad+=c0l*(.5*Sz+.5*Sh)*up*.12;
+        if(uMat.x<=0.){ vec3 wn=normalize(Nm.x*uCr+Nm.y*uCu+Nm.z*uCo); vec3 Sz,Tz,Tsz,Sh,Th,Tsh; float Gz,Gh; airSky(vec3(0.,1.,0.),Sz,Tz,Tsz,Gz); airSky(normalize(vec3(uSun.x,.25,uSun.z)),Sh,Th,Tsh,Gh);
+          vec3 c0l=pow(c0,vec3(2.2));
           vec3 hv=normalize(uSun-w); float gr=pow(max(dot(wn,hv),0.),6.)*(1.-.6*max(wn.y,0.)); vec3 warm=mix(vec3(1.,.9,.7),vec3(1.,.5,.2),1.-smoothstep(0.,.25,uSun.y));
           vec3 sg=warm*14700.*.0006*gr*smoothstep(-.02,.06,uSun.y)*(.3+c0l*3.)*dr.w*uE/PI*0.; sg=warm*Tsh*14700.*.000004*gr*(.3+c0l*3.)*smoothstep(-.02,.06,uSun.y); sg*=g2v(uv)*smoothstep(-.05,.55,dot(wn,uSun))*(1.-clamp(.42*ksh+.12*sh,0.,1.)); float sm=max(sg.r,max(sg.g,sg.b))*uRad.y; sg*=sm>1e-6 ? .18*(1.-exp(-sm/.18))/sm : 1.; rad+=sg; } // the sheen is sunlight: none where the key is hidden (the land's horizon, its shadows, a slope turned away)
         rad*=T; S=S0; }
