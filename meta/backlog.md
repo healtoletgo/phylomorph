@@ -23,11 +23,8 @@ Look, most visible first:
   shows again.
 - [x] Close grass roots: drop colour 0.4 at the foot to 1 at 0.3 height (fbad2f6). A colour, not light: revisit when
   drops carry `open`. Near blades still bead-like close up.
-- [ ] The dark strip along the shore (rc/f.png; also in the default view): a cumulus shadow lying on the sand, measured.
-  Normal 71,77,77; deck off 199,194,163; kv .05 (debug=12). The dome is not taken (ambient reads the eye's dome).
-  Sand in shade at 0.4 of sunlit is plausible; what reads wrong is the neutral grey (shade under a blue sky is bluish)
-  and that it sits exactly along the shore in both views. Next: check the shade's tint, and whether the deck's cloud
-  sits there by chance.
+- [x] The dark strip along the shore: a cumulus shadow on the sand, correct. Ambient is blue (ambV .70,.79,1); the
+  sand's yellow cancels it to grey, as it should. One cloud, the same in both views from the same eye.
 - [ ] Night grass blades a little lighter than the ground they stand on.
 - [x] Grass round a moved eye, by world cell (3a6b50c).
 - [x] The land's rings, colour, relief and valleys centre on the eye (341aa39); the near ground there is still smoother
