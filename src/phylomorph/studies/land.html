@@ -1,0 +1,30 @@
+<style>
+main {
+  width: min(100% - 24px, 1500px);
+}
+#land-view {
+  aspect-ratio: 16 / 9;
+}
+</style>
+<header>
+  <h1>Land</h1>
+  <p class="intro">
+    The land is a small world seen from outside. It is the ground as one person standing at its centre would see it,
+    drawn point by point so that near things keep their size and far mountains come in to the rim. The sun and moon
+    circle just beyond the rim.
+  </p>
+</header>
+<figure class="hero">
+  <canvas
+    id="land-view"
+    role="img"
+    aria-label="A disk of land with hills and mountains at its rim, under a sky with the sun and moon"
+  ></canvas>
+</figure>
+<div class="controls">
+  <label>Turn <input id="turn-land" type="range" min="0" max="360" step="1" value="20"></label>
+  <label><input id="turning" type="checkbox" checked> Turn slowly</label>
+  <label>Sun <input id="sun-phase" type="range" min="0" max="1" step="0.005" value="0.38"></label>
+  <label><input id="sun-moves" type="checkbox"> Sun moves</label>
+</div>
+<p id="land-status" role="status"></p>

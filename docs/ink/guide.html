@@ -529,6 +529,8 @@ var Ink = (() => {
   var index_exports = {};
   __export(index_exports, {
     BACK_THROUGH: () => BACK_THROUGH,
+    COMPRESSION_RADIUS: () => COMPRESSION_RADIUS,
+    EYE: () => EYE,
     FLOOR_PX: () => FLOOR_PX,
     INK_TRANSLUCENCY: () => INK_TRANSLUCENCY,
     TAU: () => TAU,
@@ -540,6 +542,8 @@ var Ink = (() => {
     budget: () => budget,
     change: () => change,
     coloursOf: () => coloursOf,
+    compress: () => compress,
+    compressionAt: () => compressionAt,
     confirm: () => confirm,
     cosEase: () => cosEase,
     coverage: () => coverage,
@@ -2852,6 +2856,13 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     const cx = mix(zm.target[0], zm.centre[0], k);
     const cy = mix(zm.target[1], zm.centre[1], k);
     return [cx + (p[0] - zm.target[0]) * s, cy + (p[1] - zm.target[1]) * s];
+  }
+  var COMPRESSION_RADIUS = 76.2;
+  var EYE = 1.87;
+  var compressionAt = (R, A = COMPRESSION_RADIUS) => A / (A + R);
+  function compress(x, y, z, A = COMPRESSION_RADIUS) {
+    const s = compressionAt(Math.hypot(x, z), A);
+    return [x * s, EYE + (y - EYE) * s, z * s];
   }
 
   // src/ink/states.ts
