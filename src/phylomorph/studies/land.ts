@@ -6,9 +6,11 @@ import { copyText, report } from '../../ink/diag.ts';
 import {
   type Camera,
   COMPRESSION_RADIUS,
+  cameraAtEye,
   compress,
+  DEFAULT_EYE,
   drop,
-  EYE,
+  type Eye,
   type Frame,
   hex,
   NO_SWAY,
@@ -114,7 +116,14 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
     drawAll();
   }, 1000 / BREATH_RATE);
 setWorld(Number(new URLSearchParams(location.hash.slice(1)).get('world') ?? 0));
-let ground = makeGround();
+/** where the person stands: the one eye of the page. A link can move it: land.html#eye=40,-25 (x east, z north, in metres; stands on the ground there) */
+const eye: Eye = (() => {
+  const [x = 0, z = 0] = (new URLSearchParams(location.hash.slice(1)).get('eye') ?? '0,0').split(',').map(Number);
+  return x || z
+    ? { at: [x, DEFAULT_EYE.at[1] + readHeight(Math.hypot(x, z), Math.atan2(z, x)), z], up: DEFAULT_EYE.up }
+    : DEFAULT_EYE;
+})();
+let ground = makeGround(1, eye);
 let landAir = landHeights();
 const grown = (): number => radiusAt(state.squeeze) / COMPRESSION_RADIUS;
 /** the sun and moon circle a little beyond the disk's rim, at every compression */
@@ -145,20 +154,17 @@ function outside(turn: number, f: Frame): Camera {
 function atEye(turn: number, f: Frame): Camera {
   const p = view.tilt * DEG;
   const look: V = [-Math.sin(turn) * Math.cos(p), Math.sin(p), -Math.cos(turn) * Math.cos(p)];
-  const eye: V = [0, EYE, 0];
-  return {
-    at: eye,
-    to: [eye[0] + look[0], eye[1] + look[1], eye[2] + look[2]],
+  return cameraAtEye(eye, look, {
     fov: 2 * Math.atan(f.h / 2 / (Math.max(f.w, f.h) / 2 / Math.tan((view.fov * DEG) / 2))),
     near: 0.4,
-  };
+  });
 }
 
 let airLit: { at: string; light: SkyLight } | undefined;
 /** the one light from the air for the sun's and moon's places (kept while they stay put) */
 const skyLightAt = (w: V, m: V): SkyLight => {
   const at = `${w.map((c) => c.toFixed(4))}|${m.map((c) => c.toFixed(4))}`;
-  if (!airLit || airLit.at !== at) airLit = { at, light: lightFromAir(w, moonSky(w, m)) };
+  if (!airLit || airLit.at !== at) airLit = { at, light: lightFromAir(w, moonSky(w, m), eye) };
   return airLit.light;
 };
 /** the weather: the day's cloud layers and dust from its number; Clouds (0 to 1) replaces every layer's coverage, below 0 it is the day's */
@@ -206,8 +212,8 @@ function viewer(id: string, fromEye: boolean): void {
   /** this view's camera: the scene's one camera, named in its inputs */
   const camera = (f: Frame): Camera => (fromEye ? atEye(turnAt(f), f) : outside(turnAt(f), f));
   const where = (l: Projection, w: V): [number, number] | undefined => {
-    const up = fromEye ? EYE : 0;
-    const q = l.project([w[0] * orbit(), up + w[1] * orbit(), w[2] * orbit()]);
+    const [ox, oy, oz] = fromEye ? eye.at : [0, 0, 0];
+    const q = l.project([ox + w[0] * orbit(), oy + w[1] * orbit(), oz + w[2] * orbit()]);
     return q ? [q[0], q[1]] : undefined;
   };
 
@@ -253,7 +259,7 @@ function viewer(id: string, fromEye: boolean): void {
         return out;
       };
     };
-    s.set({ camera: s.add({ camera }) });
+    s.set({ camera: s.add({ camera }), eye });
     // the air: sunlight scattered by a gas, about the person's eye at the centre; the dark beyond is the canvas, black
     s.add({
       air: {
@@ -273,9 +279,9 @@ function viewer(id: string, fromEye: boolean): void {
       drops: starsKept((f) => {
         const l = projection(camera(f), f);
         const R = 20 * radiusAt(state.squeeze);
-        const up = fromEye ? EYE : 0;
+        const [ox, oy, oz] = fromEye ? eye.at : [0, 0, 0];
         return STARS.flatMap((d) => {
-          const q = l.project([d[0] * R, up + d[1] * R, d[2] * R]);
+          const q = l.project([ox + d[0] * R, oy + d[1] * R, oz + d[2] * R]);
           return q ? [drop(q[0], q[1], 1.6)] : [];
         });
       }),
@@ -313,7 +319,7 @@ function viewer(id: string, fromEye: boolean): void {
     });
     // the grass: the same wind with no lean of its own; each blade drop swings about its tuft's foot, tips more than roots
     const grassWind = (): Wind => ({ ...wind(), lean: 0, swing: 0.3 });
-    const shift = (p: V): V => compress(p[0], p[1], p[2], COMPRESSION_RADIUS, state.squeeze) as V;
+    const shift = (p: V): V => compress(p[0], p[1], p[2], COMPRESSION_RADIUS, state.squeeze, eye) as V;
     /** detail by size on the page: a leaf's drops are its whole self when it is more than a few pixels, its blade alone when small, a few drops when tiny */
     const lodOf = (f: Frame): { key: number; level: (i: number) => number } => {
       const cam = camera(f);
@@ -629,7 +635,7 @@ const squeeze = shell.control({
   show: (v) => (v <= 0 ? 'Real' : v >= 1 ? 'Compressed' : `${Math.round(v * 100)}%`),
   set: (v) => {
     state.squeeze = v;
-    ground = makeGround(v);
+    ground = makeGround(v, eye);
     drawAll();
   },
 });
@@ -642,7 +648,7 @@ const world = shell.control({
   set: (v) => {
     setWorld(v);
     const ms = rebuildWorld();
-    ground = makeGround(state.squeeze);
+    ground = makeGround(state.squeeze, eye);
     landAir = landHeights();
     (window as unknown as { worldMs: number }).worldMs = ms;
     const h = new URLSearchParams(location.hash.slice(1));
@@ -677,8 +683,8 @@ const r3 = (v: readonly number[]): string => v.map((x) => Number(x.toPrecision(5
 function diagnosticsLines(): [string, string | number][] {
   const w = sunWay(((state.phase % 1) + 1) % 1);
   const m = moonAt(undefined as unknown as Frame);
-  const l = lightFromAir(w, moonSky(w, m));
-  const e = exposureFromAir(w, l, phaseLevel(moonSky(w, m)));
+  const l = lightFromAir(w, moonSky(w, m), eye);
+  const e = exposureFromAir(w, l, phaseLevel(moonSky(w, m)), eye);
   return [
     ['sun phase (keeps counting; read modulo 1)', state.phase],
     ['moon age (days; read modulo 29.5)', state.age],
@@ -687,6 +693,7 @@ function diagnosticsLines(): [string, string | number][] {
       'debug term (hash #debug=N paints one term of the light: 1 albedo, 2 key x vis, 3 reach, 4 ambient, 5 open, 6 ridge/deck vis, 7 air, 8 mesh coverage, 9 kind; 10 no deck shadow, 11 no ridge shadow, 12 key visibility, 13 height)',
       location.hash.match(/debug=(\d+)/)?.[1] ?? 'off',
     ],
+    ['eye (hash #eye=x,z moves it: metres east, north)', r3(eye.at)],
     ['view', showing],
     ['compression', state.squeeze],
     ['turn (degrees, both views)', Number((state.turn / DEG).toFixed(2))],

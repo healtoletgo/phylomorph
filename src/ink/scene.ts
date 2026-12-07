@@ -38,7 +38,7 @@ import { fitName } from './name.ts';
 import { hash01 } from './number.ts';
 import { boxOf, inFrame, measure, PAGE, type Place, partFrame, type Xf } from './places.ts';
 import { boundsOf, pageBoxOf, worldToPage } from './resident.ts';
-import { cue, liftScale, NO_ZOOM, project, scaleAt, type Zoom } from './space.ts';
+import { cue, DEFAULT_EYE, type Eye, liftScale, NO_ZOOM, project, scaleAt, type Zoom } from './space.ts';
 import { approach, effectOf, type Interaction, REST, type States } from './states.ts';
 import { type Wind, windUniforms } from './sway.ts';
 import { type View, viewUniforms } from './view.ts';
@@ -107,6 +107,8 @@ export interface Inputs {
   night?: boolean;
   /** the camera thing this scene draws through (see camera.ts); none: the default, orthographic, facing the page, which is the identity */
   camera?: Thing | null;
+  /** the eye: where the world is perceived from (default: a person's, at the centre). The air and the light start here; set once, it reaches every pass */
+  eye?: Eye;
   /** the light that falls on everything evenly, from no direction, 0 to 1 (default 1: a thing shows its own colour) */
   ambient?: number;
   /** the colour of that light (its brightest channel 1): shadows take it, not the key's; none: the key's colour tints it too */
@@ -245,6 +247,7 @@ export function scene(
     camera: null,
     ambient: 1,
     ambientColour: null,
+    eye: DEFAULT_EYE,
     view: null,
     still: false,
     text: 1,
@@ -654,22 +657,25 @@ export function scene(
     const cam = inputs.camera ? value(handles.get(inputs.camera)?.spec.camera, f) : undefined;
     return cam ? projection(cam, f).lens : [0, 0, 0];
   }
-  /** world up in the camera's axes (right, up, out), for what reads how much a surface faces up */
+  /** the eye's up in the camera's axes (right, up, out), for what reads how much a surface faces up */
   function upOf(f: Frame): Vec3 {
+    const up = inputs.eye.up;
     const cam = inputs.camera ? value(handles.get(inputs.camera)?.spec.camera, f) : undefined;
-    if (!cam) return [0, 1, 0];
+    if (!cam) return [...up];
     const l = projection(cam, f);
-    return [l.right[1], l.up[1], l.out[1]];
+    const dot = (v: Vec3) => v[0] * up[0] + v[1] * up[1] + v[2] * up[2];
+    return [dot(l.right), dot(l.up), dot(l.out)];
   }
   let lit:
     | { k: string; r: ReturnType<typeof exposureFromAir>; sky: ReturnType<typeof moonSky> | undefined }
     | undefined;
   /** the exposure the sun's and moon's places give (kept while they stay put) */
   const radianceAt = (sun: Vec3, moon?: Vec3) => {
-    const k = `${sun.map((c) => c.toFixed(4))}|${moon?.map((c) => c.toFixed(4))}`;
+    const eye = inputs.eye;
+    const k = `${sun.map((c) => c.toFixed(4))}|${moon?.map((c) => c.toFixed(4))}|${eye.at}|${eye.up}`;
     if (!lit || lit.k !== k) {
       const sky = moon && moonSky(sun, moon);
-      lit = { k, r: exposureFromAir(sun, lightFromAir(sun, sky), sky ? phaseLevel(sky) : 1), sky };
+      lit = { k, r: exposureFromAir(sun, lightFromAir(sun, sky, eye), sky ? phaseLevel(sky) : 1, eye), sky };
     }
     return lit;
   };
@@ -687,6 +693,7 @@ export function scene(
       const range = Math.hypot(cam.at[0] - cam.to[0], cam.at[1] - cam.to[1], cam.at[2] - cam.to[2]) || 1;
       return {
         at: cam.at,
+        eye: inputs.eye,
         right: l.right,
         up: l.up,
         out: l.out,

@@ -3,6 +3,7 @@
 // (`camera`). Every mesh's vertices are projected by it, one by one: the page position, and a depth that only
 // orders (nearer larger). Perspective size comes from the camera alone. With no camera, nothing is projected: today's pictures.
 import type { Frame } from './frame.ts';
+import type { Eye } from './space.ts';
 
 export type Vec3 = [number, number, number];
 export interface Camera {
@@ -18,6 +19,10 @@ export interface Camera {
   centre?: [number, number];
   /** perspective only: how far ahead a point must be to be drawn; a triangle with a point nearer than this is dropped */
   near?: number;
+}
+/** the camera that stands at the eye, looking along `look` (a direction): the one way a view is from the eye */
+export function cameraAtEye(eye: Eye, look: Vec3, rest: Pick<Camera, 'fov'> & Partial<Camera>): Camera {
+  return { ...rest, at: eye.at, to: [eye.at[0] + look[0], eye.at[1] + look[1], eye.at[2] + look[2]] };
 }
 /** a camera, or one that reads the frame (its projection follows the canvas) */
 export type CameraSpec = Camera | ((f: Frame) => Camera);

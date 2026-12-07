@@ -59,6 +59,7 @@ import {
   VS_PROJECT_PIECE,
   worldToPage,
 } from './resident.ts';
+import type { Eye } from './space.ts';
 import { type Sway, WIND_FLOATS } from './sway.ts';
 import type { View } from './view.ts';
 
@@ -371,8 +372,6 @@ const EXPOSURE = 0.85;
 const SUN_RADIANCE = 14700;
 /** the sun's height under which the moon is the key (the sun's disc has set) */
 const SUN_SET = -0.026;
-/** the eye's height above the ground (m): where the cloud deck is read from */
-const EYE_M = 1.87;
 /** Depth-based translucency's constants are light.ts's (SSS): the shader marches the path, light.ts holds the law. */
 const {
   SIGMA: SSS_SIGMA,
@@ -436,7 +435,8 @@ const AV_RANGE = Math.PI / 2 + Math.abs(EYE_DIP);
 const AIR_HEAD = `
 uniform vec3 uCam, uCr, uCu, uCo, uSun; uniform vec4 uMoon; uniform vec4 uAP; uniform vec2 uRad; uniform float uE; // uRad: 1 when the radiance buffer is drawn, the exposure; uE: the light on a level surface at the eye
 #define PI 3.14159265 // the camera and its axes, the sun's direction; range, dust, sun strength, 1 the eye / 2 the overview
-const float KC=10., EYEH=1.87, RPL=6371000., HTOP=100000.;
+uniform vec3 uEye, uEyeUp; // the eye: its place in the world (m) and the planet's up there
+const float KC=10., RPL=6371000., HTOP=100000.;
 // the sun's and moon's discs as drawn: 3 degrees across (radius in radians), larger than their true 0.53, as they look to the eye
 // beside a land drawn nearer than it is; their light, shadows and glow keep the true size
 const float DISC=.02618;
@@ -449,7 +449,8 @@ const AIR_MARCH = `${AIR_GLSL}
 // two: a second light (the moon's) is scattered in the same steps, into S2 (the extinction, the steps and T are the air's, not the light's)
 void airMarch(vec3 sun, float gm, bool moon, bool two, vec3 sun2, out vec3 S2, vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float G){
   S2=vec3(0.); S=vec3(0.); T=vec3(1.); Ts=vec3(1.); G=0.;
-  float Ro=RPL+EYEH, c0=EYEH*(2.*RPL+EYEH), b=Ro*w.y, wxz=w.x*w.x+w.z*w.z;
+  float EH=dot(uEye,uEyeUp), wy=dot(w,uEyeUp), sy=dot(sun,uEyeUp), sy2=dot(sun2,uEyeUp);
+  float Ro=RPL+EH, c0=EH*(2.*RPL+EH), b=Ro*wy, wxz=max(dot(w,w)-wy*wy,0.);
   float dT=(RPL+HTOP)*(RPL+HTOP)-Ro*Ro*wxz, tout=-b+sqrt(max(dT,0.));
   float dG=RPL*RPL-Ro*Ro*wxz;
   if(b<0. && dG>=0.){ float tg=-b-sqrt(dG); if(tg>0. && tg<tout){ tout=tg; G=1.; } }
@@ -464,25 +465,25 @@ void airMarch(vec3 sun, float gm, bool moon, bool two, vec3 sun2, out vec3 S2, v
   for(int i=0;i<16;i++){ if(i>=N) break;
     float tb=tout*pow(float(i+1)/float(N),3.), tm=.5*(ta+tb), len=tb-ta;
     float X=c0+2.*b*tm+tm*tm, ql=sqrt(RPL*RPL+X), h=max(X/(ql+RPL),0.);
-    float cz=(Ro*sun.y+tm*cs)/ql;
+    float cz=(Ro*sy+tm*cs)/ql;
     float perp=sqrt(max(ql*ql-(cz*ql)*(cz*ql),0.));
     float lit=cz<0. ? smoothstep(-1.,1.,(perp-RPL)/(ql*.0046)) : 1.; // the planet's shadow has a penumbra the sun's width (.0046 rad), as in air.ts
     float dR=exp(-h/HR)*len, dM=exp(-h/HM)*len*uAP.y;
     vec3 ext=BR*dR+vec3(MEX)*dM+BO*ozone(h)*len;
     vec3 tv=exp(-(od+.5*ext));
     vec3 sct=BR*dR+vec3(MSC)*dM;
-    float vis=lit*((dist<0. && w.y<0.) ? 1. : ridgeVis(vec3(0.,EYEH,0.)+w*tm, sun, moon)); // the sky table's rays that end on the ground are never seen as air: they read no ridge
+    float vis=lit*((dist<0. && wy<0.) ? 1. : ridgeVis(uEye+w*tm, sun, moon)); // the sky table's rays that end on the ground are never seen as air: they read no ridge
     vec3 ts=trans(RPL+h,min(cz,1.))*vis;
     sum+=tv*(ts*(BR*dR*phR+vec3(MSC)*dM*phM)+multi(h,cz)*sct);
-    if(two){ float cz2=(Ro*sun2.y+tm*cs2)/ql, perp2=sqrt(max(ql*ql-(cz2*ql)*(cz2*ql),0.));
+    if(two){ float cz2=(Ro*sy2+tm*cs2)/ql, perp2=sqrt(max(ql*ql-(cz2*ql)*(cz2*ql),0.));
       float lit2=cz2<0. ? smoothstep(-1.,1.,(perp2-RPL)/(ql*.0046)) : 1.;
-      float vis2=lit2*((dist<0. && w.y<0.) ? 1. : ridgeVis(vec3(0.,EYEH,0.)+w*tm, sun2, true));
+      float vis2=lit2*((dist<0. && wy<0.) ? 1. : ridgeVis(uEye+w*tm, sun2, true));
       vec3 ts2=trans(RPL+h,min(cz2,1.))*vis2;
       sum2+=tv*(ts2*(BR*dR*phR2+vec3(MSC)*dM*phM2)+multi(h,cz2)*sct); }
     od+=ext; ta=tb;
   }
   S=uAP.z*sum; S2=uAP.z*sum2; T=exp(-od);
-  { float X=c0+2.*b*tout+tout*tout, ql=sqrt(RPL*RPL+X); float hh=max(X/(ql+RPL),0.); float cz=(Ro*sun.y+tout*cs)/ql; // the sun's light at the end reddens as it climbs through the air
+  { float X=c0+2.*b*tout+tout*tout, ql=sqrt(RPL*RPL+X); float hh=max(X/(ql+RPL),0.); float cz=(Ro*sy+tout*cs)/ql; // the sun's light at the end reddens as it climbs through the air
     Ts=(cz<0. ? smoothstep(-1.,1.,(ql*sqrt(max(1.-cz*cz,0.))-RPL)/(ql*.0046)) : 1.)*trans(RPL+hh,min(cz,1.)); }
 }
 void airAlong(vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float G){ vec3 S2; airMarch(uSun,GM,false,false,uSun,S2,w,dist,S,T,Ts,G); }
@@ -494,7 +495,7 @@ void airAll(vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float G
 `;
 const AIR_TAIL = `vec3 airRay(vec3 v){ return normalize(uCr*v.x+uCu*v.y+uCo*v.z); }
 // a surface at the compressed point P: its real distance from the eye (the compression undone) and the direction there
-float realDist(vec3 P, out vec3 dir){ vec3 d=P-vec3(0.,EYEH,0.); float r=max(length(d),1e-4); dir=d/r; return KC*(exp(min(r/KC,18.))-1.); }`;
+float realDist(vec3 P, out vec3 dir){ vec3 d=P-uEye; float r=max(length(d),1e-4); dir=d/r; return KC*(exp(min(r/KC,18.))-1.); }`;
 const AIR_LOOK = `
 // the air in eye directions, built on the GPU once for each light (buildAir): the light scattered in and the share that crosses, at a
 // direction and a real distance, or to the top of the air (the sky). The elevation is centred on the eye's own horizon, the distance
@@ -619,7 +620,7 @@ vec3 ambient(vec3 N, bool sky){
   if(!sky) return uAC*uAmb;
   vec3 wn=normalize(N.x*uCr+N.y*uCu+N.z*uCo); vec3 Sz,Tz,Tsz,Sh,Th,Tsh; float Gz,Gh; airSky(vec3(0.,1.,0.),Sz,Tz,Tsz,Gz); airSky(normalize(vec3(uSun.x,.25,uSun.z)),Sh,Th,Tsh,Gh);
   // light is conserved: the key the deck takes (1-csk) comes back as dome light, less what it absorbs (.3)
-  float csk=cloudShade(vec3(0.,${EYE_M},0.),uSun.y>${SUN_SET} ? uSun : uMoon.xyz); vec3 dome=(.5*Sz+.5*Sh)*(1.+.7*(1.-csk)*min((1.-uAmb)/max(uAmb,.05),4.));
+  float csk=cloudShade(uEye,uSun.y>${SUN_SET} ? uSun : uMoon.xyz); vec3 dome=(.5*Sz+.5*Sh)*(1.+.7*(1.-csk)*min((1.-uAmb)/max(uAmb,.05),4.));
   return pow(max(dome*(.5+.5*wn.y)*PI/max(uE,1e-9),vec3(0.)),vec3(1./2.2))/${EXPOSURE.toFixed(2)}; }
 void main(){
   // the scene's part of the ink buffer is its lower-left uSpan; its top row is the page's top
@@ -709,7 +710,7 @@ void main(){
   float ridgeV=mvis>=0. ? mvis : 1.;
   float deckV=1.;
   if(mvis<0. && uRad.x>.5){ // a drop is in the world: its point is the view ray to its depth, as the air march reads it; the deck reads the key there, as a mesh does
-    vec3 srcD=uSun.y>${SUN_SET} ? uSun : uMoon.xyz; vec3 Pd=vec3(0.,${EYE_M},0.);
+    vec3 srcD=uSun.y>${SUN_SET} ? uSun : uMoon.xyz; vec3 Pd=uEye;
     if(g3.w>.5 && uLens.x>0.){ vec3 wd=airRay(viewRay(p)); float zd=g3.z/g3.w+uAZ; Pd=uCam+wd*((uAP.x-zd*uAP.x/uLens.x)/max(-dot(wd,uCo),1e-3)); }
     deckV=cloudShade(Pd,srcD); ridgeV=ridgeVis(Pd,srcD,!(uSun.y>${SUN_SET})); }
   key*=vis(ridgeV,0.,deckV);
@@ -1029,6 +1030,8 @@ export interface AirView {
   up: readonly [number, number, number];
   out: readonly [number, number, number];
   range: number;
+  /** the eye: where the air starts and the planet's up there */
+  eye: Eye;
   sun: readonly [number, number, number];
   dust: number;
   strength: number;
@@ -1051,6 +1054,8 @@ let MESH_Z0 = 0;
 const AIR_NAMES = [
   ...CLOUD_NAMES,
   'uCam',
+  'uEye',
+  'uEyeUp',
   'uCr',
   'uCu',
   'uCo',
@@ -1484,7 +1489,7 @@ function setUp(gl: WebGL2RenderingContext): Gl {
   U['fMerge'] = gl.getUniformLocation(field, 'uMerge');
   U['pMerge'] = gl.getUniformLocation(piece, 'uMerge');
   U['pRelief'] = gl.getUniformLocation(piece, 'uRelief');
-  for (const n of 'uF0 uF1 uF2 uF3 uRel uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uView uHorizon uLight uEdgeInk uKeyC uLightA uAC uDrawn uDrawnB uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uRaster uSurface uKey uTint uLens uUp uCam uCr uCu uCo uSun uAP uRad uE uLP uShX uShM uAV uAVT uSK uSKT uSKS uAZ uBeyond uCN uCL uCW uCS uCT uCU'.split(
+  for (const n of 'uF0 uF1 uF2 uF3 uRel uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uView uHorizon uLight uEdgeInk uKeyC uLightA uAC uDrawn uDrawnB uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uRaster uSurface uKey uTint uLens uUp uCam uEye uEyeUp uCr uCu uCo uSun uAP uRad uE uLP uShX uShM uAV uAVT uSK uSKT uSKS uAZ uBeyond uCN uCL uCW uCS uCT uCU'.split(
     ' ',
   ))
     U[n] = gl.getUniformLocation(ink, n);
@@ -2346,6 +2351,8 @@ function setAir(
 ): void {
   const at = (n: string) => U[`${prefix}${n}`] ?? null;
   gl.uniform3f(at('uCam'), a.at[0], a.at[1], a.at[2]);
+  gl.uniform3f(at('uEye'), a.eye.at[0], a.eye.at[1], a.eye.at[2]);
+  gl.uniform3f(at('uEyeUp'), a.eye.up[0], a.eye.up[1], a.eye.up[2]);
   gl.uniform3f(at('uCr'), a.right[0], a.right[1], a.right[2]);
   gl.uniform3f(at('uCu'), a.up[0], a.up[1], a.up[2]);
   gl.uniform3f(at('uCo'), a.out[0], a.out[1], a.out[2]);
@@ -2360,7 +2367,7 @@ function setAir(
   const ring = ringLight();
   gl.uniform3f(at('uRing'), ring[0], ring[1], ring[2]);
   moonMap(gl, at('uMoonMap'));
-  const eye = Math.hypot(a.at[0], a.at[2]) < 0.01 && Math.abs(a.at[1] - 1.87) < 0.01;
+  const eye = Math.hypot(a.at[0] - a.eye.at[0], a.at[1] - a.eye.at[1], a.at[2] - a.eye.at[2]) < 0.01;
   gl.uniform4f(at('uAP'), a.range, a.dust, a.strength, focal > 0 ? (eye ? 1 : 2) : 0);
   const v = AIR_VOL.get(gl);
   const rad = !!(a.radiance && eye && focal > 0);
@@ -2401,7 +2408,7 @@ const AIR_VOL = new WeakMap<WebGL2RenderingContext, AirVol>();
  */
 function buildAir(G: Gl, a: AirView, rad: boolean): void {
   const { gl } = G;
-  const key = `${rad}|${a.sun.join(',')}|${a.moon ? `${a.moon.dir.join(',')},${a.moon.shine}` : ''}|${a.dust}|${a.strength}|${a.land ? a.land.size : 0}`;
+  const key = `${rad}|${a.sun.join(',')}|${a.moon ? `${a.moon.dir.join(',')},${a.moon.shine}` : ''}|${a.dust}|${a.strength}|${a.land ? a.land.size : 0}|${a.eye.at}|${a.eye.up}`;
   let v = AIR_VOL.get(gl);
   if (v?.key === key && (!a.land || G.airLand === a.land)) return;
   G.airLand = a.land;
@@ -2484,6 +2491,8 @@ function buildAir(G: Gl, a: AirView, rad: boolean): void {
   const mdir = a.moon?.dir ?? [-a.sun[0], -a.sun[1], -a.sun[2]];
   gl.uniform4f(at('uMoon'), mdir[0], mdir[1], mdir[2], a.moon?.shine ?? 1);
   gl.uniform4f(at('uAP'), a.range, a.dust, a.strength, 1);
+  gl.uniform3f(at('uEye'), a.eye.at[0], a.eye.at[1], a.eye.at[2]);
+  gl.uniform3f(at('uEyeUp'), a.eye.up[0], a.eye.up[1], a.eye.up[2]);
   gl.uniform4f(at('uLP'), a.land?.extent ?? 1, a.land ? 1 : 0, 0, 0);
   gl.uniform2f(at('uRad'), rad ? 1 : 0, 1);
   const slice = at('uSlice');

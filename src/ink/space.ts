@@ -2,6 +2,7 @@
 // passes in front; depth only orders and fades: ink farther than the camera's focal depth fades toward the horizon and
 // softens.
 // The camera's one move is a zoom toward a thing: nearer things grow more than far ones, and the page is never zoomed.
+import type { Vec3 } from './camera.ts';
 import type { Point } from './drops.ts';
 import { clamp01, mix } from './time.ts';
 
@@ -54,8 +55,15 @@ export const COMPRESSION_SCALE = 10;
 export const HORIZON = 20000;
 /** The scene's radius A, in metres drawn, derived: K ln(1 + R_max / K), about 76 m (docs/phylomorph/design.html, Land). */
 export const COMPRESSION_RADIUS = COMPRESSION_SCALE * Math.log1p(HORIZON / COMPRESSION_SCALE);
-/** The eye of a person 1.98 m tall, above the scene's centre, in metres. */
-export const EYE = 1.87;
+/** The eye: where the world is perceived from. `at` is a place in the world, in metres; `up` is the planet's up there (a unit vector). Compression, the air and the light all start here. It is not the camera: a camera is where the drawing looks from. */
+export interface Eye {
+  at: Vec3;
+  up: Vec3;
+}
+/** The eye of a person 1.98 m tall, standing at the scene's centre. */
+export const DEFAULT_EYE: Eye = { at: [0, 1.87, 0], up: [0, 1, 0] };
+/** The eye's height above the planet's surface, in metres: its place along its up. */
+export const eyeHeight = (eye: Eye): number => eye.at[0] * eye.up[0] + eye.at[1] * eye.up[1] + eye.at[2] * eye.up[2];
 /** The compression's factor at real horizontal distance R from the centre: r / R, where r = K ln(1 + R / K) is the drawn distance.
  * One for what is here; r reaches A at R = R_max, the horizon, and past it the drawn distance stays A.
  * (`scaleAt`, above, is the camera's zoom: another map.) */
@@ -66,8 +74,18 @@ export const compressionAt = (R: number, A = COMPRESSION_RADIUS): number => {
 };
 /** The scene's radius when only the fraction t of the compression is applied: r_t = R^(1-t) A^t at the horizon R; the real land at 0, A at 1. */
 export const radiusAt = (t: number): number => HORIZON ** (1 - t) * COMPRESSION_RADIUS ** t;
-/** A real point (x, z across the ground, y up from the centre) moved toward the eye by the compression: every form uses this one map. With t, each drawn distance is the geometric blend r_t = R^(1-t) r^t, on the same line of sight to the eye (scale (r/R)^t). */
-export function compress(x: number, y: number, z: number, A = COMPRESSION_RADIUS, t = 1): [number, number, number] {
-  const s = compressionAt(Math.hypot(x, z), A) ** t;
-  return [x * s, EYE + (y - EYE) * s, z * s];
+/** A real point (x, z across the ground, y up) moved toward the eye by the compression: every form uses this one map. With t, each drawn distance is the geometric blend r_t = R^(1-t) r^t, on the same line of sight to the eye (scale (r/R)^t). */
+export function compress(
+  x: number,
+  y: number,
+  z: number,
+  A = COMPRESSION_RADIUS,
+  t = 1,
+  eye: Eye = DEFAULT_EYE,
+): [number, number, number] {
+  const [ex, ey, ez] = eye.at;
+  const dx = x - ex;
+  const dz = z - ez;
+  const s = compressionAt(Math.hypot(dx, dz), A) ** t;
+  return [ex + dx * s, ey + (y - ey) * s, ez + dz * s];
 }

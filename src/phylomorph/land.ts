@@ -6,6 +6,8 @@ import {
   COMPRESSION_SCALE,
   compress,
   compressionAt,
+  DEFAULT_EYE,
+  type Eye,
   HORIZON,
   hex,
   type Rgb,
@@ -330,7 +332,7 @@ const realOf = (r: number): number =>
 /** the water: its own, finer grid over the coast's sector (the sea's ripples are small, and the sun's mirror image breaks into glints
  * only where the mesh resolves them), flat at sea level through the same compression as the land. Its normals are up, tilted a
  * little by noise as wide as a cell, so each facet mirrors the sun on its own. */
-function waterAt(t: number): Water {
+function waterAt(t: number, eye: Eye): Water {
   const wide = 1600;
   const radii: number[] = [];
   for (let R = 90; R < FAR; R *= 1.02) radii.push(R);
@@ -395,7 +397,7 @@ function waterAt(t: number): Water {
         break;
       }
     }
-    pos.set(compress(x, SEA, z, COMPRESSION_RADIUS, t), v * 3);
+    pos.set(compress(x, SEA, z, COMPRESSION_RADIUS, t, eye), v * 3);
     wpos.set([x, SEA, z], v * 3);
     // the horizon changes slowly over the water: worked at every third ring and 16th column, the nearest taken
     const ci = Math.round(i / 3);
@@ -431,7 +433,7 @@ function waterAt(t: number): Water {
 
 let valleyKept: Float32Array | undefined;
 /** the land with the fraction t of the compression applied (1 is the scene's disk, 0 the real land); the same mesh, re-mapped */
-export function ground(t = 1): Ground {
+export function ground(t = 1, eye: Eye = DEFAULT_EYE): Ground {
   // finest at the centre (a few cm there), the spacing growing with the distance
   const radii = [0];
   for (let R = 0.06; R < FAR; R *= GROWTH) radii.push(R);
@@ -442,7 +444,7 @@ export function ground(t = 1): Ground {
   radii.forEach((R, i) => {
     for (let j = 0; j < AROUND; j++) {
       const a = (j / AROUND) * Math.PI * 2;
-      const [x, y, z] = compress(R * Math.cos(a), readHeight(R, a), R * Math.sin(a), COMPRESSION_RADIUS, t);
+      const [x, y, z] = compress(R * Math.cos(a), readHeight(R, a), R * Math.sin(a), COMPRESSION_RADIUS, t, eye);
       pos.set([x, y, z], (i * AROUND + j) * 3);
       const c = colourAt(R, a);
       colour.set([c[0] / 255, c[1] / 255, c[2] / 255], (i * AROUND + j) * 3);
@@ -463,8 +465,8 @@ export function ground(t = 1): Ground {
   const nrm = normals(pos, tri, AROUND);
   const world = landWorld(radii, tri);
   // shading by the valleys is read once, on the compressed disk (its hollows are the same hollows at every t)
-  if (t === 1) valleyKept = valleys(pos);
-  const occlusion = valleyKept ?? ground(1).occlusion;
+  if (t === 1 && eye === DEFAULT_EYE) valleyKept = valleys(pos);
+  const occlusion = t === 1 && eye !== DEFAULT_EYE ? valleys(pos) : (valleyKept ?? ground(1).occlusion);
   // the rim: a thin wall straight down from the last ring
   const wall = new Float32Array(AROUND * 2 * 3);
   const wallN = new Float32Array(AROUND * 2 * 3);
@@ -483,7 +485,7 @@ export function ground(t = 1): Ground {
     const j1 = (j + 1) % AROUND;
     wallTri.set([j, AROUND + j, j1, j1, AROUND + j, AROUND + j1], j * 6);
   }
-  const sea = waterAt(t);
+  const sea = waterAt(t, eye);
   return { world, pos, nrm, tri, occlusion, colour, across: AROUND, sea, rim: { pos: wall, nrm: wallN, tri: wallTri } };
 }
 

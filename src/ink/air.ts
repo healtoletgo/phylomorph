@@ -6,6 +6,8 @@
  * constants (the AIR block in gl.ts) are these, written from AIR_GLSL below.
  */
 
+import { DEFAULT_EYE, type Eye, eyeHeight } from './space.ts';
+
 export const PLANET = 6371000;
 export const TOP = 100000;
 export const RAYLEIGH_H = 8000;
@@ -17,7 +19,6 @@ export const OZONE: readonly [number, number, number] = [0.65e-6, 1.881e-6, 0.08
 export const MIE_G = 0.8;
 /** the ground's albedo in the multiple-scattering table, and for the ground bounce of the ambient (2b) */
 export const GROUND_ALBEDO = 0.3;
-export const EYE_HEIGHT = 1.87;
 
 export const TR_W = 256;
 export const TR_H = 64;
@@ -234,9 +235,9 @@ function lookupMs(ms: Float32Array, h: number, cz: number): [number, number, num
 
 /** the sky's radiance (rgb, for a sun of irradiance 1) from the eye along an upward direction w: the CPU twin of the shader's march
  * (no ridges), for the ambient light's colour and share */
-export function skyRadiance(w: V3, sun: V3, dust = 1): [number, number, number] {
+export function skyRadiance(w: V3, sun: V3, dust = 1, eye: Eye = DEFAULT_EYE): [number, number, number] {
   const tabs = airTables();
-  const Ro = PLANET + EYE_HEIGHT;
+  const Ro = PLANET + eyeHeight(eye); // directions are in the eye's frame: y along eye.up
   const b = Ro * w[1];
   const wxz = w[0] * w[0] + w[2] * w[2];
   const tout = -b + Math.sqrt(Math.max(R_TOP * R_TOP - Ro * Ro * wxz, 0));
@@ -288,7 +289,7 @@ const MOON = 1 / 400000;
 const SUN_DOWN = -(1.5 * Math.PI) / 180;
 
 const IRR_N = 128;
-let irrTable: Float64Array | undefined;
+const irrTables = new Map<number, Float64Array>(); // by the eye's height
 /** the sky's elevation of the sun (sine) at table entry i: dense near the horizon (sin = 0), -1..1 */
 const irrSine = (i: number): number => {
   const u = (2 * i) / (IRR_N - 1) - 1;
@@ -297,7 +298,9 @@ const irrSine = (i: number): number => {
 /** The sky's irradiance on a level surface at the eye (rgb, units of the sun's irradiance) for a sun at a given sine of elevation: the
  * radiance over the upper hemisphere, cosine-weighted, 24 x 2 azimuths by 12 bands of the sine (dense at the horizon), built once on
  * demand, then interpolated: the sky's light is a smooth function of the sun's height alone. */
-function skyIrradiance(sine: number): [number, number, number] {
+function skyIrradiance(sine: number, eye: Eye): [number, number, number] {
+  const height = eyeHeight(eye);
+  let irrTable = irrTables.get(height);
   if (!irrTable) {
     const A = 24;
     const B = 12;
@@ -314,13 +317,14 @@ function skyIrradiance(sine: number): [number, number, number] {
         const c = Math.sqrt(1 - s * s);
         for (let j = 0; j < A; j++) {
           const a = ((j + 0.5) / A) * Math.PI;
-          const L = skyRadiance([c * Math.cos(a), s, c * Math.sin(a)], sun);
+          const L = skyRadiance([c * Math.cos(a), s, c * Math.sin(a)], sun, 1, eye);
           for (let m = 0; m < 3; m++)
             t[n * 3 + m] = (t[n * 3 + m] as number) + (L[m] as number) * s * dS * ((2 * Math.PI) / A);
         }
       }
     }
     irrTable = t;
+    irrTables.set(height, t);
   }
   const x = Math.min(1, Math.max(-1, sine));
   const f = ((Math.sign(x) * Math.sqrt(Math.abs(x)) + 1) / 2) * (IRR_N - 1);
@@ -366,7 +370,7 @@ const AROUND = 2e-5;
 export const airShare = (sunShare: number): number => Math.max(sunShare, AROUND);
 
 /** The one light from the air at the eye, for a sun direction (a unit vector, y up) and the moon's sky (default: full, opposite the sun): its key and its ambient. */
-export function lightFromAir(sunDir: V3, moonSky?: MoonSky): SkyLight {
+export function lightFromAir(sunDir: V3, moonSky?: MoonSky, eye: Eye = DEFAULT_EYE): SkyLight {
   const ms: MoonSky = moonSky ?? { dir: [-sunDir[0], -sunDir[1], -sunDir[2]], lit: 1, sunShare: 1, tint: [1, 1, 1] };
   const el = Math.asin(Math.max(-1, Math.min(1, sunDir[1])));
   const sunKey = el > SUN_DOWN;
@@ -374,7 +378,7 @@ export function lightFromAir(sunDir: V3, moonSky?: MoonSky): SkyLight {
   const moonScale = MOON * moonLevel(ms);
   const keyDir = sunKey ? sunDir : moon;
   const scale = sunKey ? ms.sunShare : moonScale;
-  const t = sunTransmittance(EYE_HEIGHT, Math.max(keyDir[1], 0)); // the colour at the horizon holds for a key just below it
+  const t = sunTransmittance(eyeHeight(eye), Math.max(keyDir[1], 0)); // the colour at the horizon holds for a key just below it
   const tmax = Math.max(t[0], t[1], t[2], 1e-12);
   // the key's disc (0.53 degrees) sets gradually: a level surface takes the light of the part still above the horizon, so the
   // light fades over the disc, with no corner at the horizon
@@ -394,7 +398,7 @@ export function lightFromAir(sunDir: V3, moonSky?: MoonSky): SkyLight {
     [sunDir, airShare(ms.sunShare)],
     [moon, moonScale],
   ] as const) {
-    const e = skyIrradiance(src[1]);
+    const e = skyIrradiance(src[1], eye);
     for (let m = 0; m < 3; m++) sky[m] = (sky[m] as number) + (e[m] as number) * k;
   }
   // the ground's bounce: one albedo of the light that falls on the ground, seen by half of what a surface faces
@@ -420,7 +424,7 @@ export const NIGHT_STOPS = 3;
 const EXPOSE = 1.6;
 /** how much of the fall of the light the eye makes up at once, before the dark floor takes over (0: none, 1: all of it) */
 const ADAPT = 0.4;
-let noonLight: number | undefined;
+const noonLights = new Map<number, number>(); // by the eye's height
 /** The eye's exposure for a sun direction, from the model's own light: the light on a level surface at the eye, E (units of the
  * sun's irradiance). The gain is the day's while E is within NIGHT_STOPS of noon's, then rises as E falls, so the dark scene sits
  * NIGHT_STOPS under the day and never lower; night: 0 by day, 1 at the full adaptation (for the eye's colours). */
@@ -428,11 +432,15 @@ export function exposureFromAir(
   sunDir: V3,
   l: SkyLight = lightFromAir(sunDir),
   phase = 1,
+  eye: Eye = DEFAULT_EYE,
 ): { light: number; exposure: number; night: number; key: V3 } {
-  noonLight ??= (() => {
-    const n = lightFromAir([0, 1, 0]);
-    return n.key.amount + n.ambient.amount;
-  })();
+  const height = eyeHeight(eye);
+  let noonLight = noonLights.get(height);
+  if (noonLight === undefined) {
+    const n = lightFromAir([0, 1, 0], undefined, eye);
+    noonLight = n.key.amount + n.ambient.amount;
+    noonLights.set(height, noonLight);
+  }
   const E = Math.max(l.key.amount + l.ambient.amount, 1e-12);
   const floor = noonLight * 2 ** -NIGHT_STOPS * phase; // the dark scene's level on the screen follows the moon's phase: up to PHASE_STOPS lower at the new moon
   // against the day's, 1 or more: a softplus of the stops (half a stop wide) in place of a hard max, so adaptation has no corner

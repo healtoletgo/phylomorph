@@ -1,6 +1,6 @@
 // The ink core's one face (docs/ink/core.html): what the app imports, and what a design page has as the global Ink.
 export { type BenchResult, type BenchSize, bench, drawAt, loseContext, pixels } from './bench.ts';
-export { type Camera, type CameraSpec, type Projection, projection } from './camera.ts';
+export { type Camera, type CameraSpec, cameraAtEye, type Projection, projection } from './camera.ts';
 export type { Division } from './divide.ts';
 export {
   type Drop,
@@ -56,7 +56,9 @@ export {
   compress,
   compressionAt,
   cue,
-  EYE,
+  DEFAULT_EYE,
+  type Eye,
+  eyeHeight,
   HORIZON,
   project,
   radiusAt,
