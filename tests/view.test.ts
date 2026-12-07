@@ -75,7 +75,7 @@ for(const [name,u] of ${JSON.stringify(VIEWS.map(([n, v]) => [n, [...viewUniform
 }
 return JSON.stringify(out);})()`;
 
-test('the GLSL view matches the CPU for every variant', { skip: !CHROME }, async () => {
+test('the GLSL view matches the CPU for every variant', { skip: !CHROME }, async (t) => {
   const port = 9800 + Math.floor(Math.random() * 90);
   const chrome = spawn(
     CHROME as string,
@@ -83,6 +83,7 @@ test('the GLSL view matches the CPU for every variant', { skip: !CHROME }, async
       '--headless=new',
       '--mute-audio',
       '--ignore-gpu-blocklist',
+      ...(process.env.CI ? ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : []),
       `--remote-debugging-port=${port}`,
       `--user-data-dir=${join(mkdtempSync(join(tmpdir(), 'view-')), 'profile')}`,
       'about:blank',
@@ -100,6 +101,10 @@ test('the GLSL view matches the CPU for every variant', { skip: !CHROME }, async
         url = tabs.find((t) => t.type === 'page')?.webSocketDebuggerUrl ?? '';
       } catch {}
       if (!url) await new Promise((r) => setTimeout(r, 30));
+    }
+    if (!url) {
+      t.skip('headless Chrome did not start');
+      return;
     }
     const ws = new WebSocket(url);
     await new Promise((r) => ws.addEventListener('open', r));

@@ -99,3 +99,37 @@ is dragged continuously in either direction, forever, for as many cycles as you 
 part that reads it takes it modulo the cycle, so there is no jump at the wrap. A flick keeps it gliding a short way and
 it eases to a stop. ‹ › still step. A control without a cycle stays a bounded slider. This is one more field of the one
 control form (`cycle?`), not a new kind.
+
+## Addition (Shawn, 2026-12-07): the heading and tilt readout
+A small, graphical, read-only readout in the bottom bar, at its right end, for views with a camera that turns.
+- **Heading:** a compass ring that turns with the view, its N marked in gold, plus E, S and W as small ticks or letters;
+  the top of the ring is where you look.
+- **Tilt:** a short arc beside it, with the horizon as a line and a needle at the view's tilt, from −90° to +90°.
+- Both are drawn as thin ink lines in the page's colours, with no numbers by default. Tapping them shows the degrees
+  for a moment.
+- It reads the view's camera (turn, tilt) each frame it is drawn. It sets nothing, so it is not a control: there is no
+  icon, no panel and no URL state. In the Overview it shows the heading only.
+- Word: **heading** (the ordinary navigation word for the direction you face); **tilt** (already the camera's word).
+- **After orin's review:**
+  - **Kind:** a **readout** is a new kind: output, not input, and not a control. It is logged in the ledger.
+  - **Words:** the angle you face stays **turn**, the existing hash and camera word, so "heading" is not used. The readout
+    is the **compass** (it shows the turn) and the **tilt** (the view direction's angle above the horizon, derived from
+    the camera's at and to, with `tilt` the name wherever it is computed).
+  - **Form:** "tap shows degrees" is cut. There are no numbers; the drawing is the readout.
+
+## Change (Shawn, 2026-12-07): About holds Diagnostics
+There is one entry point for information about the view: **About** (ⓘ). Its panel shows the About text first, then
+Diagnostics below it, reached by scrolling within the panel. The Copy action there is an icon button (copy glyph,
+aria-label "Copy"). The separate Diagnostics icon is removed. This removes a page action; it adds none.
+
+## Change (Shawn, 2026-12-07): compass and tilt become view actions
+The readout kind is removed. The compass and the tilt are **view actions**, like Reset: buttons on the same button
+background as the other icons, in the bottom bar's right end. Each one draws its state as its icon.
+- **Compass:** bold and symbolic. A ring with a bold N needle or wedge pointing to north, and at most three small
+  ticks for E, S and W. Tapping it turns the view to face north (turn 0), easing over about 0.3 s.
+- **Tilt:** one dimension, so one bold mark. A horizon line with a bold needle at the view's tilt. Tapping it levels
+  the view (tilt 0), easing the same way.
+- **Style:** the strokes match the other icons' weight. No fine detail.
+- **Overview:** the compass only.
+
+This removes a kind (readout) and adds two view actions that sit beside Reset. "Readout" leaves the ledger.
