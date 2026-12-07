@@ -421,6 +421,12 @@ body.app-page {
   scroll-snap-type: x proximity;
   scrollbar-width: none;
   overscroll-behavior: contain;
+  scroll-padding-inline: 12px;
+  /* a soft edge says the dock scrolls, rather than a button cut off */
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
+  padding-right: 20px;
+  margin-right: -12px;
 }
 #app .dock::-webkit-scrollbar {
   display: none;
