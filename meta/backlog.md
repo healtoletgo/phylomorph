@@ -155,6 +155,15 @@ Improved since round 3: blotches gone, the cone and pools gone, sunset clouds co
 - [ ] Dusk 0.49: salmon clouds hard-edged.
 - Not taken: "no moon at night" (the moon is where it is; the default view doesn't face it). Overview void: asked Shawn.
 
+## From critique 6 (scratchpad critic6/sheet_desktop.png; checked by the designer)
+- [ ] (builder running) orin's after-build review: reach lost the sharp curve for opaque things (relief no longer rakes);
+  two key routes; meshed/mvis still drive light; `sky` a branch in ambient(). Also flagged: the MSAA ground path
+  (0b2e5ca) is a second mesh path, kept for now (it fixed the stairs).
+- [ ] Day cumulus at 0.25: flat grey bodies, no sunlit side; dusk clouds flat salmon slabs, hard-edged.
+- [ ] The dark band between the sea and the beach is the largest dark shape in the day view (the parked strip, also near).
+- [ ] Night: grass paler than the ground beneath it (a06); the new-moon night nearly black (a07).
+- Not taken: "no moon in view" (the default view doesn't face it).
+
 ## Next
 - [ ] GPU drops, the rest: ground, stars and discs as world drops; strips kept per array; wind as a vertex-shader bend.
 - [ ] Clouds: gold and orange near the sun (muted now); mackerel faint; half-resolution cloud term; motion check at real
