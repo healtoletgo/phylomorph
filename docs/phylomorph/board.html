@@ -847,7 +847,7 @@ void main(){ float v=${MESH_F}.;
   vec3 nP=vN; float dist=vZ, vis=0.;
   if(uWorld>.5){ vec3 wn=normalize(vWN); nP=vec3(dot(wn,uCr),dot(wn,uCu),dot(wn,uCo)); dist=length(vWP-vec3(0.,1.87,0.))*1e-3;
     vec3 src=uSun.y>-.026 ? uSun : uMoonKey; float el=asin(clamp(src.y,-1.,1.)), hz=(src.x*.6+src.z*.8)>0. ? vHz.x : vHz.y;
-    float cs0=cloudShade(vWP,src); vis=(.05+.95*smoothstep(-.03,.10,el-hz))*mix(cs0,1.,.6*(1.-cs0)); // overcast: the sky's light still reaches, soft and flat
+    float cs0=cloudShade(vWP,src); vis=(.05+.95*smoothstep(-.03,.10,el-hz))*cs0; // the deck takes the key (what it takes comes back as the dome's light, below)
     vis=max(vis,.03); } // g2v reads a visibility under .025 as 'this surface has no key' and lights it in full: a deep shadow must stay a shadow
   vec3 ray=uLens.x>0. ? normalize(vec3((vP.x-uLens.y)/uLens.x, -(vP.y-uLens.z)/uLens.x, -1.)) : vec3(0.,0.,-1.); bool bk=uWorld<.5 && dot(nP,ray)>0.; // a face is a back face when the eye is behind it: by the ray to it, not by the normal's z (a camera inside a sphere sees its inside, whose outward normals face the near side too)
    if((bk?uClear.y:uClear.x)>.5) discard; vec3 n=normalize(nP); if(bk) n=normalize(vec3(n.xy,.02));
@@ -1162,7 +1162,7 @@ void main(){
   float sh=0., ksh=0., ao=0.;
   float key=uKey.w*dr.w*(uRad.x>.5 ? 1.-uAmb : 1.); float mvis=g2v(uv); // in the air the key counts by its share of the light, so a key with none draws nothing and its direction may change unseen
    if(mvis>=0.) key*=mvis; // the key reaches a mesh by its horizon map, not by a ray over the screen
-  else if(uRad.x>.5){ float cs0=cloudShade(vec3(0.,1.87,0.),uSun.y>-.026 ? uSun : uMoon.xyz); key*=mix(cs0,1.,.6*(1.-cs0)); } // a drop is under the same cloud deck as the land: the key is shaded by it
+  else if(uRad.x>.5){ float cs0=cloudShade(vec3(0.,1.87,0.),uSun.y>-.026 ? uSun : uMoon.xyz); key*=cs0; } // a drop is under the same cloud deck as the land: the deck takes the key, and gives back DECK_KEEP of it as dome light
   // ambient occlusion: once a scene sets ambient or adds a light, ambient reaches less of what nearby surfaces enclose
   // in the air the enclosure fades in as the ambient's share falls away from all of the light (a switch at one share showed as a step)
   float aoW=uN>0 ? 1. : (uRad.x>.5 ? 1.-smoothstep(.9,1.,uAmb) : float(uAmb<.999));
@@ -1240,7 +1240,7 @@ void main(){
   // ONE FILL (meshes and drops alike, by the thing's own normal; ao scales it below): a thing lit in the sky's world (land) is filled by the sky alone: the table's dome (the sun's and the moon's light in it, the cloud deck as the sky under cloud), as radiance, by how open the thing is to the sky; no flat ambient
   float ambS=uAmb; vec3 ambV=vec3(1.); bool skyW=uRad.x>.5 && uAP.w>.5 && (uMat.x<=0. || mvis<0.); // glossy meshes (water) keep their own fill; a glossy drop (leaf, blade) is lit by the sky like the ground beside it
   if(skyW){ vec3 sn=mix(vec3(n.x,-n.y,n.z),Nm,meshed); vec3 wn=normalize(sn.x*uCr+sn.y*uCu+sn.z*uCo); vec3 Sz,Tz,Tsz,Sh,Th,Tsh; float Gz,Gh; airSky(vec3(0.,1.,0.),Sz,Tz,Tsz,Gz); airSky(normalize(vec3(uSun.x,.25,uSun.z)),Sh,Th,Tsh,Gh);
-    float csk=cloudShade(vec3(0.,1.87,0.),uSun.y>-.026 ? uSun : uMoon.xyz); vec3 dome=(.5*Sz+.5*Sh)*(1.+1.5*(1.-csk));
+    float csk=cloudShade(vec3(0.,1.87,0.),uSun.y>-.026 ? uSun : uMoon.xyz); vec3 dome=(.5*Sz+.5*Sh)*(1.+.7*(1.-csk)*min((1.-uAmb)/max(uAmb,.05),4.)); // light is conserved: the key the deck takes (1-csk) comes back as dome light, less what it absorbs (.3)
     vec3 fr=pow(max(dome*(.5+.5*wn.y)*PI/max(uE,1e-9),vec3(0.)),vec3(1./2.2))/${EXPOSURE.toFixed(2)}; // the colour that, lit as the key is, reads as the dome's radiance
     ambS=max(fr.r,max(fr.g,fr.b)); ambV=fr/max(ambS,1e-6); }
   keep=ambS*rch*(aoOn ? (1.-.5*ao)*(1.-aoW*.14*(1.-clamp(n.z,0.,1.))) : 1.)+lit; // the thing's look: its colour x (ambient + the light that reaches it)
