@@ -146,8 +146,11 @@ Improved since round 3: blotches gone, the cone and pools gone, sunset clouds co
 - [x] The sea's band was a cloud's shadow read by one tap: soft edge, and the shadow takes only the sun and glitter
   (52952df). Every thing takes the sky dome; glossy diffuse x (1-F), the mirror x F; the kind test gone (5b32554).
 - [ ] Sand and shallows under a cloud's shadow read dark slate (dome only): check the dome's share against the key.
-- [ ] (builder running) Range streaks: not ridgeVis, in-scatter or the horizon lattice; testing the forest/rock map
-  stretched down cliffs.
+- [x] Range streaks: meadow green by height alone ran up cliff feet; mauve was per-column slope noise (8d59595).
+  Faint pale wedges remain at the foot at 0.45.
+- [ ] Black strip along the far shore under the range (turn=-25, fov=25). Survives: no sea mesh, seabed colour, wet band,
+  horizon shadow, valley and screen AO, outline, forest colour, normals up; land colour forced bright dims it to grey.
+  Left: the air on below-horizon ground, depth-edge pixels. Pictures scratchpad b0-b5, c1-c5.
 - [ ] (builder running) One light, step 4: dead lines out; FS_INK's light read top to bottom.
 - [ ] Dusk 0.49: salmon clouds hard-edged.
 - Not taken: "no moon at night" (the moon is where it is; the default view doesn't face it). Overview void: asked Shawn.
