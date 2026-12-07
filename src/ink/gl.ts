@@ -446,12 +446,13 @@ void airMarch(vec3 sun, float gm, bool moon, bool two, vec3 sun2, out vec3 S2, v
   if(b<0. && dG>=0.){ float tg=-b-sqrt(dG); if(tg>0. && tg<tout){ tout=tg; G=1.; } }
   if(dist>0. && dist<tout){ tout=dist; G=0.; }
   if(tout<=0.) return;
-  const int N=16; vec3 od=vec3(0.), sum=vec3(0.);
+  int N=tout<100. ? 4 : (tout<1500. ? 8 : 16); // a short ray crosses air of one density: fewer steps
+  vec3 od=vec3(0.), sum=vec3(0.);
   float ta=0., cs=dot(w,sun), phR=.0597*(1.+cs*cs);
   float phM=.1193*(1.-gm*gm)/(2.+gm*gm)*(1.+cs*cs)/pow(1.+gm*gm-2.*gm*cs,1.5); // Cornette-Shanks; gm the dust's forward peak
   float cs2=dot(w,sun2), phR2=.0597*(1.+cs2*cs2), phM2=.05965*(1.+cs2*cs2); // the moon: gm 0
   vec3 sum2=vec3(0.);
-  for(int i=0;i<N;i++){
+  for(int i=0;i<16;i++){ if(i>=N) break;
     float tb=tout*pow(float(i+1)/float(N),3.), tm=.5*(ta+tb), len=tb-ta;
     float X=c0+2.*b*tm+tm*tm, ql=sqrt(RPL*RPL+X), h=max(X/(ql+RPL),0.);
     float cz=(Ro*sun.y+tm*cs)/ql;
