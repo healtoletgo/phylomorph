@@ -409,6 +409,18 @@ body.app-page {
     display: none;
   }
 }
+
+/* the readout: compass and tilt, output only, at the bar's right end */
+#app .readout {
+  position: absolute;
+  right: 10px;
+  bottom: 0;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  color: var(--muted);
+  pointer-events: none;
+}
 </style>
 </head>
 <body>

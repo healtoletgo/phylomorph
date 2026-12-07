@@ -1,4 +1,5 @@
 import { coloursOf, type Frame, type Point, type Scene, scene } from '../../ink/index.ts';
+import { type Look, readout } from './readout.ts';
 
 type Options = NonNullable<Parameters<typeof scene>[1]> & { night?: boolean; ambient?: number };
 
@@ -263,8 +264,10 @@ export function page(o: {
   /** the window's size changed (visual viewport, rotation, returning to the tab): draw the view again */
   redraw?: () => void;
   report: (settings: Lines) => string;
+  /** the camera now: the compass and tilt read it */
+  look?: () => Look;
   copy: (text: string, field: HTMLTextAreaElement) => Promise<boolean>;
-}): { control: (spec: Spec) => Handle; view: () => string } {
+}): { control: (spec: Spec) => Handle; view: () => string; drawn: () => void } {
   const app = document.getElementById('app');
   if (!app) throw new Error('Missing #app');
   let current = o.view;
@@ -274,6 +277,7 @@ export function page(o: {
   panel.hidden = true;
   const bar = node('div', 'bar', app);
   let opened = '';
+  const drawn = o.look ? readout(bar, o.look, () => current) : (): void => undefined;
   const entries: { spec: Spec; button: HTMLButtonElement; refresh: () => void; v: number }[] = [];
 
   const icon = (parent: HTMLElement, name: string, cls = 'icon'): HTMLButtonElement => {
@@ -451,5 +455,5 @@ export function page(o: {
     return { value: () => entry.v, set: put };
   };
   show();
-  return { control, view: () => current };
+  return { control, view: () => current, drawn };
 }

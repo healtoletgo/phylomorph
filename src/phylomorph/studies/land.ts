@@ -45,8 +45,10 @@ const scenes: Record<string, Scene> = {};
 const resets: Record<string, () => void> = {};
 const turns: Record<string, number> = {};
 let showing = 'eye';
+let drawn = (): void => undefined;
 const drawAll = (): void => {
   scenes[showing]?.draw();
+  drawn();
 };
 const redraw = drawAll;
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
@@ -488,8 +490,15 @@ const shell = page({
   about: (document.getElementById('about') as HTMLTemplateElement).innerHTML,
   diagnostics: () => diagnosticsLines(),
   report,
+  look: () => {
+    const f = { w: 1, h: 1, t: 0 } as Frame;
+    const c = showing === 'eye' ? atEye(state.turn, f) : outside(state.turn, f);
+    return { at: c.at, to: c.to };
+  },
   copy: copyText,
 });
+drawn = shell.drawn;
+drawn();
 const sun = shell.control({
   name: 'sun',
   value: state.phase,
