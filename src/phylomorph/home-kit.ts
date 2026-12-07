@@ -193,20 +193,17 @@ export const stage: {
 const LIVE = ['g-live', 'l-live', 'h-live'];
 const fixed = (s: Scene) =>
   LIVE.includes(s.canvas.id) && stage.ground !== 'Land' ? directionOf(stage.light) : undefined;
-/** how high the sun is on Land (0 on the horizon, 1 near the top of its arc; below 0 set): its elevation, scaled so the arc's noon is 1 */
-const heightOver = (dir: [number, number, number]): number => dir[1] / NOON_UP;
-/** the sun's noon elevation on Land: high, not overhead, so the light still models the thing */
-const NOON_UP = Math.sin((70 * Math.PI) / 180);
-const NOON_TILT = Math.cos((70 * Math.PI) / 180);
-/** The sun's direction toward it (z toward the viewer). On Land a great circle, constant speed, once in two breaths: it rises on
- * the horizon behind the camera and a little right, climbs to near overhead at a quarter, and sets on the horizon in front and to
- * the left, then is below the ground. On Space and Studio the sun keeps its older circling around the thing. */
+/** how high the sun is on Land (0 on the horizon, 1 overhead; below 0 set) */
+const heightOver = (dir: [number, number, number]): number => dir[1];
+/** The sun's direction toward it (z toward the viewer). On Land it orbits the land: a vertical great circle at constant speed,
+ * once in two breaths. It rises on the horizon behind the camera and a little right, passes straight overhead at a quarter, sets
+ * on the horizon in front and to the left, and passes straight underneath at three quarters. On Space and Studio the sun keeps its older circling around the thing. */
 export const sunWay = (phase: number): [number, number, number] => {
   const a = TAU * phase;
   if (stage.ground !== 'Land') return [0.9 * Math.sin(a), 0.55 * Math.sin(a), Math.cos(a)];
   const [c, n] = [Math.cos(a), Math.sin(a)];
-  // from sunrise S = (0.6, 0, 0.8) toward the noon vector, tilted up to 70 degrees
-  return [0.6 * c + 0.8 * NOON_TILT * n, NOON_UP * n, 0.8 * c - 0.6 * NOON_TILT * n];
+  // from sunrise (0.6, 0, 0.8) up through overhead (0, 1, 0)
+  return [0.6 * c, n, 0.8 * c];
 };
 const FOV_TAN = Math.tan((30 * Math.PI) / 180);
 const PITCH = Math.atan((2 * HORIZON_AT - 1) * FOV_TAN);
