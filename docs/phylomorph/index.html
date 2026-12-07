@@ -1234,7 +1234,7 @@ vec3 cloudsOver(vec3 w, vec3 X){
   vec3 Sd,Td,Tsd; float Gd; airSky(w,Sd,Td,Tsd,Gd); // the sunset band lights the cloud's shaded side as much as the zenith does
   vec3 amb=mix(S0,Sd,.7)+${glow};
   float cs=dot(w,uSun), wm=1.-smoothstep(.06,.1,uSun.y), cm=dot(w,-uSun);
-  vec2 sx=uSun.xz/max(uSun.y,.12);
+  vec2 sx=uSun.xz/max(uSun.y,.12); sx+=normalize(uSun.xz+1e-4)*.6; // the light's slant, never less than a heap's own: even a noon sun is read from its side of the body
   for(int i=${MAX_LAYERS}-1;i>=0;i--){ if(i>=n) continue; vec4 L=uCL[i];
     float t=(L.x-1.87)/w.y; float wl=w.y+.16*(1.-smoothstep(.3,.55,L.z)); vec2 q=w.xz*(L.x-1.87)/wl; // a heap has height: seen low, its sides do not flatten to a sheet
     float mb=clamp(-log2(w.y),0.,2.5)+(L.z>.5?.7:0.); // far and fine cells are read blurred, not as flecks
@@ -1242,13 +1242,13 @@ vec3 cloudsOver(vec3 w, vec3 X){
     Tc=mix(1.,Tc,smoothstep(.01,.05,w.y)); if(Tc>.999) continue;
     float d1=cloudAt(q+sx*150.,i,mb), d2=cloudAt(q+sx*450.,i,mb);
     float d3=cloudAt(q+sx*1500.,i,mb), d4=cloudAt(q-sx*1200.+vec2(900.,0.),i,mb), cov=smoothstep(.15,1.,.5*(d3+d4+d)*min(L.w,1.)); // the deck: cloud far toward the sun and all around
-    float s1=(.2+.8*exp(-CLOUD_K*L.w*(.1*(d1+d2)+.4*d3)))*(.55+.45*smoothstep(.1,.6,d)); // the sun's light through the cloud and the deck toward it; an isolated heap stays bright
+    float od=.3*d1+.35*d2+.2*d3; float s1=.15+.85*exp(-CLOUD_K*L.w*.45*od)*(1.+.6*clamp(d-.5*(d1+d2),-.3,.3)*2.); // Beer on the sun's path (three taps toward it) and the thickness lost toward the sun: the sunward side is bright, the base and far side are in the body's shade
     float hg=cloudHG(cs,.72);
     float mm=clamp(uMoon.y,-1.,1.); vec3 ma=texture(uCT,vec2((sign(mm)*sqrt(abs(mm))+1.)*.5,(float(i)+.5)/${MAX_LAYERS}.)).rgb; // the moon's light at this height, by its own height and phase (uMoon.w)
     float hh=(L.x-1.87)*(2.*RPL+L.x+1.87), rb=(RPL+1.87)*w.y, tc=hh/(rb+sqrt(rb*rb+hh)); // where the ray meets the curved layer: the sun's reach is read there, not on the flat sheet (which puts a far cloud hundreds of km too far toward the sun)
     vec3 sa=sunAtCloud(w.xz*tc,L.x,i); sa=pow(max(sa,vec3(1e-6)),vec3(1.+.6*(1.-smoothstep(0.,.4,uSun.y)))); // the low sun's light is gold and orange: deepened, then the forward glow is eased so it does not burn to white
     float lit=s1*(1.2+3.*hg*(1.-.7*d)); lit=lit/(1.+.18*lit*(1.-smoothstep(0.,.4,uSun.y)));
-    vec3 C=sa*lit/PI + ma*MOONK*uMoon.w*wm*.12/PI + amb*(.55+.45*exp(-L.x/6000.))*(.8-.1*d)*.85*(1.-.5*cov)*(1.-.6*wm); // the body takes the moon's light and the sky's, the edge no more (no term brightens thin cloud); at night the cloud is darker than the sky it hides // the sky's light at the cloud's height: thinner air aloft
+    vec3 C=sa*lit/PI + ma*MOONK*uMoon.w*wm*.12/PI + amb*(.55+.45*exp(-L.x/6000.))*(.85-.3*d)*.85*(1.-.5*cov)*(1.-.6*wm); // the body takes the moon's light and the sky's, the edge no more (no term brightens thin cloud); at night the cloud is darker than the sky it hides // the sky's light at the cloud's height: thinner air aloft
     vec3 Sf,Tf,Tsf; float Gf; airLook(w,min(t,20000.),Sf,Tf,Tsf,Gf);
     X=Tc*X+(1.-Tc)*(Sf+Tf*C); }
   return X; }
