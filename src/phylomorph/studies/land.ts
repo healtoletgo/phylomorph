@@ -32,6 +32,13 @@ const BREATH_MS = 10000;
 /** the breath's steps a second: the scene draws when something changes, so the sway is a change this often (the GPU bends the drops; nothing is laid out again) */
 const BREATH_RATE = 15;
 let breath = 0;
+/** a portrait screen is narrow across the lens: the default look turns toward the bay and the range, and tilts up so the crown and sky fit */
+const portrait = (): boolean => innerHeight > innerWidth;
+const TURN0 = (238 * Math.PI) / 180;
+const turnDefault = (): number => TURN0 + (portrait() ? (PORTRAIT_TURN * Math.PI) / 180 : 0);
+const tiltDefault = (): number => (portrait() ? PORTRAIT_TILT : 0);
+const PORTRAIT_TURN = -12;
+const PORTRAIT_TILT = 8;
 const state: {
   turn: number;
   phase: number;
@@ -43,7 +50,7 @@ const state: {
 } = {
   clouds: -1,
   weather: worldNumber(),
-  turn: (238 * Math.PI) / 180,
+  turn: turnDefault(),
   phase: 0.38,
   squeeze: 1,
   /** the moon's age in days since new (keeps counting; read modulo 29.5) and its latitude in degrees off the sun's path: a full moon a little off the path, as most are */
@@ -56,7 +63,7 @@ const DEG = Math.PI / 180;
 const FOV0 = 60;
 const view: { fov: number; tilt: number; dist: number; pan: [number, number] } = {
   fov: FOV0,
-  tilt: 0,
+  tilt: tiltDefault(),
   dist: 1,
   pan: [0, 0],
 };
@@ -396,7 +403,7 @@ function steer(canvas: HTMLCanvasElement, fromEye: boolean): () => void {
   const reset = (): void => {
     if (fromEye) {
       view.fov = FOV0;
-      view.tilt = 0;
+      view.tilt = tiltDefault();
     } else {
       view.dist = 1;
       view.pan = [0, 0];
