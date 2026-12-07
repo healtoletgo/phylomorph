@@ -417,7 +417,7 @@ const STAR_RAD = 3e-5;
 const SKY_GLOW = 3e-8;
 /** the tone pass: the brightest channel is linear to .7 then rolls off to 1; the night vision (Purkinje) blue-grey, and how much of its pull at the full gain */
 const PURKINJE = 0.7;
-/** the dark eye lifts dim values (luminance to the power 1 - DARK_LIFT at the full gain) */
+/** the dark eye lifts dim values (a gain of 0.005 to the power -DARK_LIFT at the full gain: one scale, so shading keeps its ratio) */
 const DARK_LIFT = 0.3;
 /** the air in eye directions (buildAir): azimuth x elevation x distance, and the sky's table; the eye's own horizon dip centres the elevation */
 const SHADE_N = 256; // the ridges' shadow map's side
@@ -999,7 +999,7 @@ void main(){ vec4 t=texture(uT,vUv);
   vec3 night=vec3(.62,.82,1.15); // the blue-grey the dark eye sees
   c=mix(c, mix(vec3(Y),night*Y/dot(night,vec3(.2126,.7152,.0722)),.8), uPur*${PURKINJE.toFixed(2)});
   Y=dot(c,vec3(.2126,.7152,.0722));
-  c*=pow(max(Y,1e-6),-uPur*${DARK_LIFT.toFixed(2)}); Y=pow(max(Y,1e-6),1.-uPur*${DARK_LIFT.toFixed(2)}); // the dark eye's compressive response: dim values rise toward the middle
+  float lift=pow(.005,-uPur*${DARK_LIFT.toFixed(2)}); c*=lift; Y*=lift; // the dark eye is more sensitive: dim values rise by one gain (the typical night level to the middle), so the light and shade keep their ratio
   float Yt=Y;
   float mx=max(c.r,max(c.g,c.b));
   if(mx>.7){ float x=(mx-.7)/.3; float m2=.7+.3*x/(1.+x); // (Y above the knee is not compressed first: the shoulder on the brightest channel is the one roll-off)

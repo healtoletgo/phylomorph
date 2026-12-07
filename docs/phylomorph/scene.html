@@ -1304,7 +1304,7 @@ void main(){ vec4 t=texture(uT,vUv);
   vec3 night=vec3(.62,.82,1.15); // the blue-grey the dark eye sees
   c=mix(c, mix(vec3(Y),night*Y/dot(night,vec3(.2126,.7152,.0722)),.8), uPur*${PURKINJE.toFixed(2)});
   Y=dot(c,vec3(.2126,.7152,.0722));
-  c*=pow(max(Y,1e-6),-uPur*${DARK_LIFT.toFixed(2)}); Y=pow(max(Y,1e-6),1.-uPur*${DARK_LIFT.toFixed(2)}); // the dark eye's compressive response: dim values rise toward the middle
+  float lift=pow(.005,-uPur*${DARK_LIFT.toFixed(2)}); c*=lift; Y*=lift; // the dark eye is more sensitive: dim values rise by one gain (the typical night level to the middle), so the light and shade keep their ratio
   float Yt=Y;
   float mx=max(c.r,max(c.g,c.b));
   if(mx>.7){ float x=(mx-.7)/.3; float m2=.7+.3*x/(1.+x); // (Y above the knee is not compressed first: the shoulder on the brightest channel is the one roll-off)
