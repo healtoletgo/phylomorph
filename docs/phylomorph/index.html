@@ -1916,7 +1916,7 @@ void main(){
         if(meshed>0. && uMat.x<=0.){ vec3 wn=normalize(Nm.x*uCr+Nm.y*uCu+Nm.z*uCo); vec3 Sz,Tz,Tsz,Sh,Th,Tsh; float Gz,Gh; airSky(vec3(0.,1.,0.),Sz,Tz,Tsz,Gz); airSky(normalize(vec3(uSun.x,.25,uSun.z)),Sh,Th,Tsh,Gh);
           vec3 c0l=pow(c0,vec3(2.2)); float up=.5+.5*wn.y; rad+=c0l*(.5*Sz+.5*Sh)*up*.12;
           vec3 hv=normalize(uSun-w); float gr=pow(max(dot(wn,hv),0.),6.)*(1.-.6*max(wn.y,0.)); vec3 warm=mix(vec3(1.,.9,.7),vec3(1.,.5,.2),1.-smoothstep(0.,.25,uSun.y));
-          vec3 sg=warm*14700.*.0006*gr*smoothstep(-.02,.06,uSun.y)*(.3+c0l*3.)*dr.w*uE/PI*0.; sg=warm*Tsh*14700.*.000004*gr*(.3+c0l*3.)*smoothstep(-.02,.06,uSun.y); float sm=max(sg.r,max(sg.g,sg.b))*uRad.y; sg*=sm>1e-6 ? .18*(1.-exp(-sm/.18))/sm : 1.; rad+=sg; }
+          vec3 sg=warm*14700.*.0006*gr*smoothstep(-.02,.06,uSun.y)*(.3+c0l*3.)*dr.w*uE/PI*0.; sg=warm*Tsh*14700.*.000004*gr*(.3+c0l*3.)*smoothstep(-.02,.06,uSun.y); sg*=g2v(uv)*smoothstep(-.05,.55,dot(wn,uSun))*(1.-clamp(.42*ksh+.12*sh,0.,1.)); float sm=max(sg.r,max(sg.g,sg.b))*uRad.y; sg*=sm>1e-6 ? .18*(1.-exp(-sm/.18))/sm : 1.; rad+=sg; } // the sheen is sunlight: none where the key is hidden (the land's horizon, its shadows, a slope turned away)
         rad*=T; S=S0; }
       o.rgb=o.a*min((rad+S)*uRad.y, vec3(6e4)); } // the half-float buffer's own limit is 65504: past it a value is infinite, and the tone pass draws it white
   }
