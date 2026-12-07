@@ -45,3 +45,15 @@ finds a cheaper form before it ships (a texture, a lower rate, a cheaper represe
 
 Steps 4-6 add things (river, rock, flower, far tree): each is a `Thing` with one number. Words are checked by orin before
 build. Every step is checked at noon, sunset and night, and on the phone (memory: check every style).
+
+## orin's review
+Verdict: build with changes. CLAUDE.md names no word registry; I checked Thing/ThingSpec (src/ink/scene.ts:49-83), CloudSky layers, docs/ink/core.html and intention.md.
+1. Words: add none. "river, rock, flower, far tree" are not kinds. They are Things with a material, or plants. Say so in the step text, so nobody adds a `Rock` or `River` type.
+2. One scatter, not four. Tufts, wildflowers, seed heads, rocks and far trees are one form: a field of Things drawn from one number per cell (cell number -> count, place, kind of plant or rock, size). Tufts and CLUMPS (phylomorph/scene.ts:654-678) and growth.ts far rows are already this by hand; unify them first and let steps 5 and 6 use it. Rocks differ by material and mesh, not by code.
+3. Far representation: one rule by size (size.ts, detail by distance): a cell far off is one drop or a texture patch, near it is the full plant. The same number draws both, so shape never depends on distance. Steps 5 and 6 share this rule.
+4. Step 3 (cirrus): another entry in CloudSky `layers` with its own parameters (stretch along wind, feathering). Do not add `cirrus` as a type; if the layer needs a mode flag, it is a defect: give the layer its values (altitude, stretch, coverage) and read those.
+5. Step 4 (hills, snow, river): Land's height field gains octaves and far ranges, and snow is a material value of height (read values, not kinds). The river is a place on the height field (a curve lowering the ground) plus a water material. Reuse the sea's material and the sun's glint; do not write a second water.
+6. Step 7: sun, moon, halo, glow band, Milky Way and moon path are looks of the sky, one stated rule (intention, door 7: drawn at the eye's level, from physical colours). A halo and rays are one parameter of the disc (glare radius), not a word each. The moon path on water is the sea's reflection of any bright sky point, not a moon feature: noon sun and sunset glow take it too.
+7. Doors: none closed if the sun and moon stay `Thing`s at depth infinity drawn cheaply (door 3). Do not add more hard-coded disc code in FS_SKY that a Thing cannot reach; give the disc its radius, colour and glare as material values. Any new eye height constant breaks door 1: use the existing EYE only.
+8. Doors 2 and 5: nothing here may assume 2-D transformation or metres-only depth. The scatter reads place and depth from the Thing.
+9. Speed: each step is measured with `npm run cost`, and over 1 ms means a cheaper form before shipping. Order is right, but build the scatter (2) before step 5.
