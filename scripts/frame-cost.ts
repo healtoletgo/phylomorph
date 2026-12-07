@@ -152,6 +152,7 @@ const chrome = launchChrome(
     '--headless=new',
     '--mute-audio',
     '--hide-scrollbars',
+    ...(process.env['CHROME_FLAGS'] ? [process.env['CHROME_FLAGS']] : []),
     '--ignore-gpu-blocklist',
     `--remote-debugging-port=${port}`,
     `--user-data-dir=${join(dir, 'profile')}`,
@@ -277,7 +278,11 @@ try {
       const prof = (await send('Profiler.stop', {})) as {
         result: {
           profile: {
-            nodes: { id: number; callFrame: { functionName: string; lineNumber: number; columnNumber: number } }[];
+            nodes: {
+              id: number;
+              children?: number[];
+              callFrame: { functionName: string; lineNumber: number; columnNumber: number };
+            }[];
             samples: number[];
             timeDeltas: number[];
           };
@@ -294,6 +299,28 @@ try {
             `${nd.callFrame.functionName || '(anon)'}:${nd.callFrame.lineNumber}:${nd.callFrame.columnNumber}`,
           ) ?? 0) + (own.get(nd.id) ?? 0),
         );
+      const incl = new Map<number, number>();
+      const byId = new Map(nodes.map((nd) => [nd.id, nd]));
+      const subtree = (nid: number): number => {
+        let t = own.get(nid) ?? 0;
+        for (const c of byId.get(nid)?.children ?? []) t += subtree(c);
+        incl.set(nid, t);
+        return t;
+      };
+      subtree(nodes[0]?.id ?? 1);
+      const inclBy = new Map<string, number>();
+      for (const nd of nodes) {
+        const k = `${nd.callFrame.functionName || '(anon)'}:${nd.callFrame.lineNumber}:${nd.callFrame.columnNumber}`;
+        inclBy.set(k, Math.max(inclBy.get(k) ?? 0, incl.get(nd.id) ?? 0));
+      }
+      out.push(
+        'CPU profile, inclusive ms over 24 frames: ' +
+          [...inclBy]
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 22)
+            .map(([k, v]) => `${k} ${(v / 1000).toFixed(0)}`)
+            .join('; '),
+      );
       out.push(
         'CPU profile, self ms over 24 frames: ' +
           [...byName]

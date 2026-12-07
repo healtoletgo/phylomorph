@@ -29,6 +29,8 @@ const BREATH_MS = 10000;
 /** the breath in steps of a cycle: the scene draws when something changes, so the sway is a change 15 times a second */
 const BREATH_STEPS = 150;
 let breathStep = 0;
+/** the breath lays the tree out again (about a tenth of a second); it is held back so that costs at most one frame in six, and a turn, a pan or a sun change never waits behind it */
+let breathAfter = 0;
 const state: {
   turn: number;
   phase: number;
@@ -101,9 +103,14 @@ const t0 = performance.now();
 if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
   setInterval(() => {
     const k = Math.floor(((performance.now() - t0) / BREATH_MS) * BREATH_STEPS) % BREATH_STEPS;
-    if (k === breathStep) return;
+    if (k === breathStep || performance.now() < breathAfter) return;
     breathStep = k;
     drawAll();
+    // the draw runs in the next animation frame, after this one is queued: how long that frame took holds the next breath back
+    requestAnimationFrame((from) => {
+      const end = performance.now();
+      breathAfter = end + 5 * (end - from);
+    });
   }, 33);
 setWorld(Number(new URLSearchParams(location.hash.slice(1)).get('world') ?? 0));
 let ground = makeGround();
