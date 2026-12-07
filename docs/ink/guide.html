@@ -3841,7 +3841,11 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       gl.uniform1f(U["uAZ"] ?? null, MESH_Z0);
       gl.uniform1f(U["uBeyond"] ?? null, f.depth <= -3 ? 1 : 0);
       if (air) setAir(gl, U, "", air, lens2[0]);
-      else gl.uniform4f(U["uAP"] ?? null, 0, 0, 0, 0);
+      else {
+        gl.uniform4f(U["uAP"] ?? null, 0, 0, 0, 0);
+        gl.uniform1i(U["uAV"] ?? null, 5);
+        gl.uniform1i(U["uAVT"] ?? null, 6);
+      }
       gl.uniform1f(U["uSoft"] ?? null, f.soft);
       gl.uniform1f(U["uNight"] ?? null, night ? 1 : 0);
       gl.uniform1f(U["uAmb"] ?? null, ambient);
@@ -4324,6 +4328,9 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       setClouds(gl, (n) => G.U[`m${n.slice(1)}`] ?? null, air.clouds, air.sun);
       const mk = air.moon?.key ?? [-air.sun[0], -air.sun[1], -air.sun[2]];
       gl.uniform3f(G.U["mMoonKey"] ?? null, mk[0], mk[1], mk[2]);
+    } else {
+      gl.uniform1i(G.U["mCN"] ?? null, 11);
+      gl.uniform1i(G.U["mCT"] ?? null, 12);
     }
     draw(m.pos, m.tri, m.nrm, m.occlusion, m.thickness, m.colour, placed ? m.world : void 0);
     gl.disable(gl.DEPTH_TEST);

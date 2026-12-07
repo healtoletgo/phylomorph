@@ -2052,7 +2052,12 @@ function drawGl(
     gl.uniform1f(U['uAZ'] ?? null, MESH_Z0);
     gl.uniform1f(U['uBeyond'] ?? null, f.depth <= -3 ? 1 : 0);
     if (air) setAir(gl, U, '', air, lens[0]);
-    else gl.uniform4f(U['uAP'] ?? null, 0, 0, 0, 0);
+    else {
+      gl.uniform4f(U['uAP'] ?? null, 0, 0, 0, 0);
+      // a sampler3D left at its default unit 0 shares it with a sampler2D, which Chrome rejects (INVALID_OPERATION on every draw)
+      gl.uniform1i(U['uAV'] ?? null, 5);
+      gl.uniform1i(U['uAVT'] ?? null, 6);
+    }
     gl.uniform1f(U['uSoft'] ?? null, f.soft);
     gl.uniform1f(U['uNight'] ?? null, night ? 1 : 0);
     gl.uniform1f(U['uAmb'] ?? null, ambient);
@@ -2610,6 +2615,10 @@ function drawMesh(G: Gl, m: FieldMesh, w: number, h: number): void {
     setClouds(gl, (n) => G.U[`m${n.slice(1)}`] ?? null, air.clouds, air.sun);
     const mk = air.moon?.key ?? [-air.sun[0], -air.sun[1], -air.sun[2]];
     gl.uniform3f(G.U['mMoonKey'] ?? null, mk[0], mk[1], mk[2]);
+  } else {
+    // the cloud samplers left on unit 0 would read the ink buffer this pass draws into (a feedback loop: Chrome rejects the draw)
+    gl.uniform1i(G.U['mCN'] ?? null, 11);
+    gl.uniform1i(G.U['mCT'] ?? null, 12);
   }
   draw(m.pos, m.tri, m.nrm, m.occlusion, m.thickness, m.colour, placed ? m.world : undefined);
   gl.disable(gl.DEPTH_TEST);
