@@ -1,5 +1,4 @@
 import { coloursOf, type Frame, type Point, type Scene, scene } from '../../ink/index.ts';
-import { type Look, readout } from './readout.ts';
 
 type Options = NonNullable<Parameters<typeof scene>[1]> & { night?: boolean; ambient?: number };
 
@@ -276,8 +275,8 @@ export function page(o: {
   /** the window's size changed (visual viewport, rotation, returning to the tab): draw the view again */
   redraw?: () => void;
   report: (settings: Lines) => string;
-  /** the camera now: the compass and tilt read it */
-  look?: () => Look;
+  /** the view's turn and tilt in degrees; the compass and tilt buttons draw them and set them (a number left out stays) */
+  pose?: { get: () => { turn: number; tilt: number }; set: (turn?: number, tilt?: number) => void };
   copy: (text: string, field: HTMLTextAreaElement) => Promise<boolean>;
 }): { control: (spec: Spec) => Handle; view: () => string; drawn: () => void } {
   const app = document.getElementById('app');
@@ -289,7 +288,7 @@ export function page(o: {
   panel.hidden = true;
   const bar = node('div', 'bar', app);
   let opened = '';
-  const drawn = o.look ? readout(bar, o.look, () => current) : (): void => undefined;
+  let drawn = (): void => undefined;
   const entries: { spec: Spec; button: HTMLButtonElement; refresh: () => void; v: number }[] = [];
 
   const icon = (parent: HTMLElement, name: string, cls = 'icon'): HTMLButtonElement => {
@@ -387,6 +386,57 @@ export function page(o: {
       return undefined;
     }),
   );
+  // the compass and tilt: view actions at the bar's right end, drawn from the pose, tapped to face north and to level
+  const pose = o.pose;
+  if (pose) {
+    const end = node('div', 'pose', bar);
+    const wrap = (inner: string): string =>
+      `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+    const compass = node('button', 'icon', end);
+    compass.type = 'button';
+    compass.setAttribute('aria-label', 'Face north');
+    const tilt = node('button', 'icon', end);
+    tilt.type = 'button';
+    tilt.setAttribute('aria-label', 'Level');
+    let last = '';
+    drawn = (): void => {
+      const p = pose.get();
+      const key = `${p.turn.toFixed(1)}|${p.tilt.toFixed(1)}|${current}`;
+      if (key === last) return;
+      last = key;
+      // the ring turns with the view: north is the bold wedge and N; E, S and W are small ticks
+      compass.innerHTML = wrap(
+        `<g transform="rotate(${p.turn.toFixed(1)} 12 12)"><circle cx="12" cy="12" r="9"/><path d="M12 1.5L8.6 7.2H15.4Z" fill="currentColor" stroke-width="1"/><path d="M21 12h-2.2M12 21v-2.2M3 12h2.2" stroke-width="1.7"/><text x="12" y="16.4" text-anchor="middle" font-size="9.5" font-weight="800" font-family="system-ui,sans-serif" fill="currentColor" stroke="none">N</text></g>`,
+      );
+      tilt.hidden = current !== 'eye';
+      tilt.innerHTML = wrap(
+        `<path d="M2.5 12H21.5" opacity="0.55"/><path d="M5 12H19" stroke-width="3" transform="rotate(${(-p.tilt).toFixed(1)} 5 12)" stroke="var(--gold)"/><circle cx="5" cy="12" r="1.8" fill="currentColor" stroke="none"/>`,
+      );
+    };
+    const eases = { turn: 0, tilt: 0 };
+    const toward = (turn: number | undefined, level: boolean): void => {
+      const own = turn === undefined ? 'tilt' : 'turn';
+      cancelAnimationFrame(eases[own]);
+      const from = pose.get();
+      const dTurn = turn === undefined ? 0 : ((((turn - from.turn + 540) % 360) + 360) % 360) - 180;
+      const dTilt = level ? -from.tilt : 0;
+      if (reduced.matches) {
+        pose.set(turn, level ? 0 : undefined);
+        return;
+      }
+      const t0 = performance.now();
+      const go = (now: number): void => {
+        const u = Math.min(1, (now - t0) / 300);
+        const k = u * u * (3 - 2 * u);
+        pose.set(turn === undefined ? undefined : from.turn + dTurn * k, level ? from.tilt + dTilt * k : undefined);
+        if (u < 1) eases[own] = requestAnimationFrame(go);
+        else pose.set(turn ?? undefined, level ? 0 : undefined);
+      };
+      eases[own] = requestAnimationFrame(go);
+    };
+    compass.addEventListener('click', () => toward(0, false));
+    tilt.addEventListener('click', () => toward(undefined, true));
+  }
   // a tap on the view closes the panel
   app.addEventListener('pointerdown', (e) => {
     if (opened && e.target instanceof HTMLCanvasElement && !e.target.classList.contains('ribbon')) close();

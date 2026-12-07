@@ -399,16 +399,13 @@ body.app-page {
   }
 }
 
-/* the readout: compass and tilt, output only, at the bar's right end */
-#app .readout {
+/* the compass and tilt: view actions at the bar's right end */
+#app .pose {
   position: absolute;
-  right: 10px;
+  right: max(10px, env(safe-area-inset-right));
   bottom: 0;
   display: flex;
-  gap: 4px;
-  align-items: center;
-  color: var(--muted);
-  pointer-events: none;
+  gap: 8px;
 }
 #app input.typed {
   flex: 1;

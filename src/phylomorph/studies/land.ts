@@ -525,10 +525,12 @@ const shell = page({
   about: (document.getElementById('about') as HTMLTemplateElement).innerHTML,
   diagnostics: () => diagnosticsLines(),
   report,
-  look: () => {
-    const f = { w: 1, h: 1, t: 0 } as Frame;
-    const c = showing === 'eye' ? atEye(state.turn, f) : outside(state.turn, f);
-    return { at: c.at, to: c.to };
+  pose: {
+    get: () => ({ turn: state.turn / DEG, tilt: view.tilt }),
+    set: (turn, tilt) => {
+      if (turn !== undefined) setTurn(turn);
+      if (tilt !== undefined) setTilt(tilt);
+    },
   },
   copy: copyText,
 });
