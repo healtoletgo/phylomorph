@@ -3177,6 +3177,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     gl.disable(gl.SCISSOR_TEST);
     gl.bindVertexArray(G.vao);
     gl.viewport(0, 0, AV_W, AV_H);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT2, gl.TEXTURE_2D, null, 0);
     gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.NONE]);
     for (let i = 0; i < AV_D; i++) {
       const dist = i === 0 ? 1e-4 : AV_D0 * (Math.exp(AV_L * i / (AV_D - 1)) - 1);

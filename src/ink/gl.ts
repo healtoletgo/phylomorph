@@ -2050,6 +2050,9 @@ function buildAir(G: Gl, a: AirView, rad: boolean): void {
   gl.disable(gl.SCISSOR_TEST);
   gl.bindVertexArray(G.vao);
   gl.viewport(0, 0, AV_W, AV_H);
+  // The sky pass leaves a sky-sized texture on attachment 2; WebKit calls the frame buffer incomplete (sizes differ) even though
+  // attachment 2 is not drawn, so the draws failed and the view went white. Detach it.
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT2, gl.TEXTURE_2D, null, 0);
   gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.NONE]);
   for (let i = 0; i < AV_D; i++) {
     const dist = i === 0 ? 1e-4 : AV_D0 * (Math.exp((AV_L * i) / (AV_D - 1)) - 1);
