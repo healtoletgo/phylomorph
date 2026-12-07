@@ -763,7 +763,7 @@ float cloudShade(vec3 p, vec3 l){
   float T=1.; int n=int(uCS.x); if(l.y<.03) return 1.;
   for(int i=0;i<${MAX_LAYERS};i++){ if(i>=n) break; vec4 L=uCL[i]; if(L.x>4000.||L.x<=p.y) continue; float d=(L.x-p.y)/l.y; vec3 q=p+l*d; float r=.15*d; // the shadow's edge softens with the distance to the cloud (an extended light, a deep cloud): four taps about the point, a seventh of the way up
     float cv=.25*(cloudAt(q.xz+vec2(r,0.),i,2.)+cloudAt(q.xz-vec2(r,0.),i,2.)+cloudAt(q.xz+vec2(0.,r),i,2.)+cloudAt(q.xz-vec2(0.,r),i,2.));
-    T*=exp(-CLOUD_K*L.w*cv); }
+    T*=mix(.25,1.,exp(-CLOUD_K*L.w*cv)); } // a thick deck's shadow still passes about a quarter of the sun (light scattered forward through it): the ground under it is dim, not black
   return T; }
 // everything that hides the key from a point, multiplied: ridge (the share of the key the land's horizon lets through), ink (the share the ink's own shadow takes), deck (cloudShade)
 float vis(float ridge, float ink, float deck){ return ridge*(1.-ink)*deck; }
@@ -2030,8 +2030,10 @@ uniform vec2 uRes; uniform vec2 uZ;
 out vec3 vN, vC, vP, vWP, vWN; out vec2 vHz; out float vZ, vO, vT;
 void main(){ vN=aNrm; vWP=aWP; vWN=aWN; vHz=aHz; vP=aPos; vC=aCol; vO=aOcclusion; vT=aThick; vZ=aPos.z-uZ.x;
   gl_Position=vec4(aPos.x/uRes.x*2.-1., 1.-aPos.y/uRes.y*2., 1.-2.*(aPos.z-uZ.x)/max(uZ.y-uZ.x,1e-3)*.98-.01, 1.); }`;
+  var DBG = typeof location !== "undefined" ? +(/debug=(\d+)/.exec(location.hash)?.[1] ?? 0) : 0;
   var FS_MESH = `#version 300 es
 precision highp float;
+#define DBG ${DBG}
 in vec3 vN, vC, vP, vWP, vWN; in vec2 vHz; in float vZ, vO, vT; uniform vec3 uCol, uMore, uLens, uCr, uCu, uCo, uSun, uMoonKey; uniform float uWorld; uniform vec2 uClear; uniform float uOwn;
 ${CLOUD_FIELD}
 // uClear: a face that shows nothing (front, back) writes nothing, so it hides nothing behind it
@@ -2043,11 +2045,11 @@ void main(){ float v=${MESH_F}.;
   vec3 nP=vN; float dist=vZ, kv=0.;
   if(uWorld>.5){ vec3 wn=normalize(vWN); nP=vec3(dot(wn,uCr),dot(wn,uCu),dot(wn,uCo)); dist=length(vWP-vec3(0.,1.87,0.))*1e-3;
     vec3 src=uSun.y>-.026 ? uSun : uMoonKey; float el=asin(clamp(src.y,-1.,1.)), hz=(src.x*.6+src.z*.8)>0. ? vHz.x : vHz.y;
-    float cs0=cloudShade(vWP,src); kv=vis(.05+.95*smoothstep(-.03,.10,el-hz),0.,cs0); // the deck takes the key (what it takes comes back as the dome's light, below)
+    float cs0=cloudShade(vWP,src); float rg=.05+.95*smoothstep(-.03,.10,el-hz); if(DBG==10) cs0=1.; if(DBG==11) rg=1.; kv=vis(rg,0.,cs0); // the deck takes the key (what it takes comes back as the dome's light, below)
     kv=max(kv,.03); } // g2v reads a visibility under .025 as 'this surface has no key' and lights it in full: a deep shadow must stay a shadow
   vec3 ray=uLens.x>0. ? normalize(vec3((vP.x-uLens.y)/uLens.x, -(vP.y-uLens.z)/uLens.x, -1.)) : vec3(0.,0.,-1.); bool bk=uWorld<.5 && dot(nP,ray)>0.; // a face is a back face when the eye is behind it: by the ray to it, not by the normal's z (a camera inside a sphere sees its inside, whose outward normals face the near side too)
    if((bk?uClear.y:uClear.x)>.5) discard; vec3 n=normalize(nP); if(bk) n=normalize(vec3(n.xy,.02));
-  o0=vec4(v, v*mix(uCol, vC, uOwn)); o1=vec4(v, v*uMore); o2=vec4(v*vO, v*vT, v, v*(float(bk)+2.*float(uWorld<.5 && nP.z<0.)+.45*kv)); o3=v*vec4(normalize(nP).xy, dist, 1.); }`;
+  o0=vec4(v, v*mix(uCol, vC, uOwn)); if(DBG==12) o0=vec4(v, v*vec3(clamp(kv,0.,1.))); if(DBG==13) o0=vec4(v, v*vec3(clamp(vWP.y/40.,0.,1.), clamp(-vWP.y/40.,0.,1.), 0.)); o1=vec4(v, v*uMore); o2=vec4(v*vO, v*vT, v, v*(float(bk)+2.*float(uWorld<.5 && nP.z<0.)+.45*kv)); o3=v*vec4(normalize(nP).xy, dist, 1.); }`;
   var VS_FULL = `#version 300 es
 out vec2 vUv;
 void main(){ vec2 p=vec2((gl_VertexID<<1)&2, gl_VertexID&2); vUv=p; gl_Position=vec4(p*2.-1., 0., 1.); }`;
@@ -2246,6 +2248,7 @@ void airLook(vec3 w, float dist, out vec3 S, out vec3 T, out vec3 Ts, out float 
   var AIR_READ = AIR_HEAD + AIR_LOOK + AIR_TAIL;
   var FS_INK = `#version 300 es
 precision highp float;
+#define DBG ${DBG}
 in vec2 vUv;
 ${AIR_READ}
 ${CLOUD_FIELD}
@@ -2347,7 +2350,7 @@ void main(){
   // the scene's part of the ink buffer is its lower-left uSpan; its top row is the page's top
   vec2 uv=vUv*uSpan, p=vec2(vUv.x, 1.-vUv.y)*uRes, tp=uTexel*uRes/uSpan; // tp: CSS px a texel
   vec4 a=f0(uv), b=texture(uF1,clamp(uv,.5*uTexel,uSpan-.5*uTexel));
-  float F=a.x;
+  float F=a.x; vec3 dA=vec3(0.), dB=vec3(0.), dC=vec3(0.), dD=vec3(0.);
   // where its surface faces away from the eye, its back face's axes show (a mesh and a turned-over stroke alike)
   vec4 dr=mix(uDrawn,uDrawnB,g2b(uv));
   // the soft edge (LO..HI of the field), never wider than about 1.5 px on screen, so a large drop is as crisp as a small one
@@ -2519,6 +2522,7 @@ void main(){
   float keep=ambS*rch*(aoOn ? (1.-.5*ao)*(1.-aoW*.14*(1.-clamp(n.z,0.,1.))) : 1.)+lit; // the thing's look: its colour x (ambient + the light that reaches it)
   keep=mix(1.,keep,dr.w); // a contrast colour (uncoloured ink) is never lit: one tone
   vec3 c=col*${EXPOSURE.toFixed(2)}*keep+uLight*uMat.x*min(spec,1.)*dr.w;
+  dA=vec3(key); dB=vec3(0.);
   float wk=0.; // the share of the light at this pixel that is the key's
   if(key>0.){
     float lam=dot(vec3(n.x,-n.y,n.z),uKey.xyz);
@@ -2532,7 +2536,7 @@ void main(){
     // THE LIGHT: key x vis x reach + ambient x open x colour. The key's share (1-uAmb) reaches what faces it; its vis is the shadow
     // that does not arrive; the ambient is the dome (ambS) in the share that is open to it (rch: its own enclosure; ao: its neighbours').
     float reach=(1.-uAmb)*(1.-into)*mix(smoothstep(-.05,.55,lam), smoothstep(-.1,.9,.5*lam+.5), dr.y), open=ambS*rch*(1.-.3*ao);
-    float cmE=reach*keyVis*(1.-.3*ao)+open;
+    float cmE=reach*keyVis*(1.-.3*ao)+open; dA=vec3(key*keyVis, reach, open); dB=vec3(ambS, ridgeV, deckV); dC=col;
     wk=1.-clamp(open/max(cmE,1e-3),0.,1.);
     vec3 cm=col*${EXPOSURE.toFixed(2)}*cmE;
     if(uLine.y<.5) cm=mix(cm, uHorizon, .25);
@@ -2604,7 +2608,7 @@ void main(){
       vec3 S0,T,Ts; float G; airLook(dir,dist,S0,T,Ts,G); float k=smoothstep(.7,.98,max(o.r,max(o.g,o.b)))*(1.-G)*(1.-smoothstep(3e-4,3e-3,max(S0.r,max(S0.g,S0.b))));
         o=vec4(c0*${STAR_RAD.toExponential(1)}*T*cloudT(w)*k*uRad.y, 0.); }
     else {
-      if(surf){ vec3 S0,T,Ts; float G; airLook(dir,dist,S0,T,Ts,G);
+      if(surf){ vec3 S0,T,Ts; float G; airLook(dir,dist,S0,T,Ts,G); dD=vec3(T.g,S0.g,dist*.0001);
         // WATER LOOK: a clear mesh with a sheen (the sea) mirrors the sky above it, Fresnel's share, and the sun's glitter where its facets turn the sun to the eye
         if(uMat.x>0. && dr.x<1.){ vec3 wn=normalize(n.x*uCr-n.y*uCu+n.z*uCo); vec3 rf=reflect(w,wn); rf.y=max(rf.y,.004); rf=normalize(rf);
           vec3 Sr,Tr,Tsr; float Gr; airSky(rf,Sr,Tr,Tsr,Gr); float cz=clamp(dot(-w,wn),0.,1.), Fw=.02+.98*pow(1.-cz,5.);
@@ -2614,6 +2618,7 @@ void main(){
         rad*=T; S=S0; }
       o.rgb=o.a*min((rad+S)*uRad.y, vec3(6e4)); } // the half-float buffer's own limit is 65504: past it a value is infinite, and the tone pass draws it white
   }
+  if(DBG>0 && DBG<10 && o.a>.01){ vec3 g3q=vec3(g3.w*.1, mvis, g2.w/max(g2.z,1e-4)*.1); vec3 v= DBG==1?dC : DBG==2?vec3(dA.x) : DBG==3?vec3(dA.y) : DBG==4?vec3(dB.x) : DBG==5?vec3(dA.z) : DBG==6?vec3(dB.y,dB.z,0.) : DBG==7?dD : DBG==8?g3q : vec3(uRaster, uMat.x, uHard); o=vec4(v,1.); }
   if(uView>.5) o=vec4(vec3(H0/(${SSS_THICK.toFixed(2)}*size))*alpha, alpha); // debug view: the thickness the translucency term reads, 0 thin to 1 thick
 }`;
   var SAFE = `

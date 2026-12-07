@@ -683,6 +683,10 @@ function diagnosticsLines(): [string, string | number][] {
     ['sun phase (keeps counting; read modulo 1)', state.phase],
     ['moon age (days; read modulo 29.5)', state.age],
     ['moon latitude (degrees)', state.latitude],
+    [
+      'debug term (hash #debug=N paints one term of the light: 1 albedo, 2 key x vis, 3 reach, 4 ambient, 5 open, 6 ridge/deck vis, 7 air, 8 mesh coverage, 9 kind; 10 no deck shadow, 11 no ridge shadow, 12 key visibility, 13 height)',
+      location.hash.match(/debug=(\d+)/)?.[1] ?? 'off',
+    ],
     ['view', showing],
     ['compression', state.squeeze],
     ['turn (degrees, both views)', Number((state.turn / DEG).toFixed(2))],
