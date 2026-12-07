@@ -689,9 +689,12 @@ void main(){
   vec2 nxy=g3.xy/max(g3.w,1e-4); vec3 Nm=vec3(nxy, sqrt(max(0.,1.-dot(nxy,nxy)))); if(g2b(uv)>.5) Nm=normalize(vec3(nxy,.02)); // a back face shades as edge-on
   // In the same depth units for every surface, take off the local slope so a smooth surface does not shade itself.
   float sh=0., ksh=0., ao=0.;
-  float key=uKey.w*dr.w; float mvis=g2v(uv); if(mvis>=0.) key*=mvis; // the key reaches a mesh by its horizon map, not by a ray over the screen
+  float key=uKey.w*dr.w*(uRad.x>.5 ? 1.-uAmb : 1.); float mvis=g2v(uv); // in the air the key counts by its share of the light, so a key with none draws nothing and its direction may change unseen
+   if(mvis>=0.) key*=mvis; // the key reaches a mesh by its horizon map, not by a ray over the screen
   // ambient occlusion: once a scene sets ambient or adds a light, ambient reaches less of what nearby surfaces enclose
-  bool aoOn=uAmb<.999 || uN>0;
+  // in the air the enclosure fades in as the ambient's share falls away from all of the light (a switch at one share showed as a step)
+  float aoW=uN>0 ? 1. : (uRad.x>.5 ? 1.-smoothstep(.9,1.,uAmb) : float(uAmb<.999));
+  bool aoOn=aoW>0.;
   if((key>0. || aoOn) && F>=1.){
     float z=surfaceAt(uv).x;
     vec2 px=uSpan/uRes;
@@ -707,7 +710,7 @@ void main(){
       o=ray*uSurface.y*.4; gn=surfaceAt(uv+o*px); dz=gn.x-z-dot(sl,o);
       ao+=gn.y*smoothstep(.0045*uSurface.z,.015*uSurface.z,dz)*(1.-smoothstep(.04*uSurface.z,.08*uSurface.z,dz))*(1.-smoothstep(.5,1.,dz/(.4*uSurface.y))); // a step steeper than the way across to it is a silhouette (one part before another), not an enclosure: light and shade show it, not a line
     }
-    sh=clamp(sh/4.,0.,1.); ao=clamp((ao-.5)/3.5,0.,1.); // enclosure takes several directions: a thin ridge beside a point blocks only one or two
+    sh=clamp(sh/4.,0.,1.); ao=aoW*clamp((ao-.5)/3.5,0.,1.); // enclosure takes several directions: a thin ridge beside a point blocks only one or two
     // A surface above a ray toward the light shades this point. Three rays give the shadow a soft edge.
     float along=length(uKey.xy);
     if(along>1e-3){
@@ -759,8 +762,8 @@ void main(){
     reflT+=a*max(dot(n,Lv),0.); glossT+=a*pow(max(dot(n,normalize(Lv-viewRay(p))),0.),${GLOSS.toFixed(0)}.);
     if(amount>0.){ vec3 th=a*(1.+${SSS_GAIN.toFixed(2)}*(1.-max(Lv.z,0.)))*fwd(Lv,vec3(0.,0.,-1.))*through(sig,pathIn(uv,vec3(Lv.x,-Lv.y,Lv.z),H0,jit,size)); scat+=th; scatBack+=th*clamp(-${SSS_BACK.toFixed(2)}*Lv.z,0.,1.); } // light that enters where it falls and travels through
   }
-  float rch=(aoOn && g3.w>0.) ? 1.-clamp(sAl,0.,1.) : 1.; // a mesh's own enclosure, worked out from its shape
-  keep=uAmb*rch*(aoOn ? (1.-.5*ao)*(1.-.14*(1.-clamp(n.z,0.,1.))) : 1.)+lit; // the thing's look: its colour x (ambient + the light that reaches it)
+  float rch=(aoOn && g3.w>0.) ? 1.-aoW*clamp(sAl,0.,1.) : 1.; // a mesh's own enclosure, worked out from its shape
+  keep=uAmb*rch*(aoOn ? (1.-.5*ao)*(1.-aoW*.14*(1.-clamp(n.z,0.,1.))) : 1.)+lit; // the thing's look: its colour x (ambient + the light that reaches it)
   keep=mix(1.,keep,dr.w); // a contrast colour (uncoloured ink) is never lit: one tone
   vec3 c=col*${EXPOSURE.toFixed(2)}*keep+uLight*uMat.x*min(spec,1.)*dr.w;
   float wk=0.; // the share of the light at this pixel that is the key's
