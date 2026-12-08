@@ -41,8 +41,9 @@ function noised(x: number, y: number, seed: number): [number, number, number] {
     k4 = a - b - c + d;
   return [a + k1 * ux + k2 * uy + k4 * ux * uy, dx * (k1 + k4 * uy), dy * (k2 + k4 * ux)];
 }
-// eroded fBm: an octave counts for less where the sum of slopes so far is large
-function terrain(x: number, y: number, seed: number, octaves: number): number {
+// eroded fBm: an octave counts for less where the sum of slopes so far is large.
+// angularity (0..1) mixes each octave toward its fold 1 - 2|n|: a crease (ridge) where n crosses 0, scoops between
+function terrain(x: number, y: number, seed: number, octaves: number, ang: number): number {
   let a = 0,
     b = 1,
     sx = 0,
@@ -50,9 +51,11 @@ function terrain(x: number, y: number, seed: number, octaves: number): number {
     px = x,
     py = y;
   for (let i = 0; i < octaves; i++) {
-    const [n, nx, ny] = noised(px, py, seed);
-    sx += nx;
-    sy += ny;
+    const [n0, nx0, ny0] = noised(px, py, seed);
+    const n = n0 + ang * (1 - 2 * Math.abs(n0) - n0),
+      k = 1 - ang - 2 * ang * Math.sign(n0);
+    sx += k * nx0;
+    sy += k * ny0;
     a += (b * n) / (1 + sx * sx + sy * sy);
     b *= 0.5;
     [px, py] = [2 * (0.8 * px - 0.6 * py), 2 * (0.6 * px + 0.8 * py)];
@@ -64,7 +67,7 @@ const N = Math.max(32, Math.min(512, Math.round(num('grid', 256)))); // vertices
 const scale = num('scale', 5); // noise cells across the land: more means more, smaller mountains
 const SEED = Math.round(num('seed', 0));
 // a ranged value varies across the land between its min and max by low-frequency value noise (its own sub-stream of seed)
-const SALT: Record<string, number> = { height: 1, repose: 2, sharpness: 3 };
+const SALT: Record<string, number> = { height: 1, repose: 2, smoothing: 3, angularity: 4 };
 const field = (k: string, d: number): ((x: number, y: number) => number) => {
   const [lo, hi] = range(k, d);
   if (lo === hi) return () => lo;
@@ -72,20 +75,21 @@ const field = (k: string, d: number): ((x: number, y: number) => number) => {
   return (x, y) => lo + (hi - lo) * Math.min(1, Math.max(0, 0.5 + 0.7 * noised(x * 2.5 + 3.7, y * 2.5 + 1.3, sd)[0]));
 };
 const heightAt = field('height', 1);
+const angAt = field('angularity', 0);
 const H = new Float32Array(N * N);
 for (let j = 0; j < N; j++)
   for (let i = 0; i < N; i++) {
     const x = i / (N - 1),
       y = j / (N - 1);
     // a little lift so the mountains stand above valley floors, not a sea of bumps
-    const t = terrain(x * scale + 11.3, y * scale + 7.1, SEED, 9);
+    const t = terrain(x * scale + 11.3, y * scale + 7.1, SEED, 9, Math.min(1, Math.max(0, angAt(x, y))));
     H[j * N + i] = 0.09 * heightAt(x, y) * (t + 0.6 * Math.max(0, t) * Math.max(0, t));
   }
 // thermal erosion: where the drop to a neighbour exceeds tan(repose) * distance, move a fraction of the excess downhill
 const tErode0 = performance.now();
 {
   const rep = field('repose', 35),
-    shp = field('sharpness', 0.5);
+    smo = field('smoothing', 0.5);
   const cell = 1 / (N - 1);
   const talus = new Float32Array(N * N);
   for (let j = 0; j < N; j++)
@@ -114,7 +118,7 @@ const tErode0 = performance.now();
       }
     for (let c = 0; c < N * N; c++) H[c] = (H[c] ?? 0) + (D[c] ?? 0);
   }
-  // sharpness: 1 keeps the creases, 0 rounds them (mix toward a box-blurred copy, radius 3 cells, twice)
+  // smoothing: 0 keeps the creases, 1 rounds them (mix toward a box-blurred copy, radius 3 cells, twice)
   const B = Float32Array.from(H),
     S = new Float32Array(N * N);
   for (let pass = 0; pass < 2; pass++)
@@ -133,7 +137,7 @@ const tErode0 = performance.now();
     }
   for (let j = 0; j < N; j++)
     for (let i = 0; i < N; i++) {
-      const m = 1 - Math.min(1, Math.max(0, shp(i / (N - 1), j / (N - 1))));
+      const m = Math.min(1, Math.max(0, smo(i / (N - 1), j / (N - 1))));
       H[j * N + i] = (H[j * N + i] ?? 0) * (1 - m) + (B[j * N + i] ?? 0) * m;
     }
 }
@@ -217,7 +221,8 @@ addEventListener('hashchange', () => location.reload());
     ['tilt', 'tilt', 6, -30, 60, 1, false],
     ['fov', 'fov', 50, 20, 120, 1, false],
     ['repose', 'angle of repose (°)', 35, 5, 89, 1, true],
-    ['sharpness', 'sharpness', 0.5, 0, 1, 0.01, true],
+    ['smoothing', 'smoothing', 0.5, 0, 1, 0.01, true],
+    ['angularity', 'angularity', 0, 0, 1, 0.01, true],
   ];
   for (const [k, label, d, min, max, inc, ranged] of rows) {
     const [lo, hi] = range(k, d);
