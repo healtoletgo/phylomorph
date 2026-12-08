@@ -4,7 +4,12 @@ The loop: perf, visual critique and the backlog run side by side. Perf and criti
 the top. Order of values: simple >> normal >> elegant >> visually spectacular >> performant. Performance means realtime
 zoom, pan and animation. No gates.
 
-## Open (groomed 2026-12-07 night at d85724e; the critique history is in git)
+## Open
+- [ ] Night 0.75: the ground mesh is near black while the grass drops on it are moonlit (n75.png). One light should
+  give both the same moon key: find why the mesh's moon key or exposure differs.
+- [ ] Backlit grass at a low sun reads as black silhouettes (comp.png, sunset panels): blades against the sun should
+  glow (light through) and catch rim light, as in the sunset target.
+(groomed 2026-12-07 night at d85724e; the critique history is in git)
 Look, most visible first:
 - [x] The range's comb fans: foot vertices read gentle and went meadow green; now the steepest slope nearby (ba49920).
 - [x] The vertical seam in the sunset sky: the planet-shadow test switched on at cz<0, a great circle 90 degrees from a
