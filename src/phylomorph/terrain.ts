@@ -115,7 +115,13 @@ float rawLand(vec2 p, float R, float inland) {
   // the ring: high hills and low ranges standing round to the west and north (the eye in a valley), dropping toward the sea
   float ringAt = 0.5 + 0.5 * gn(p / 7000.0 + 9.0, 50u).x * 1.4;
   float ring = (350.0 + 900.0 * clamp(ringAt, 0.0, 1.0) + 700.0 * clamp(0.5 + swells(p / 2400.0, 52u, 3), 0.0, 1.0)) * smoothstep(2500.0, 9000.0, R) * inland * smoothstep(8000.0, 12500.0, -coast(p));
-  return m + foot + range + lift + ring;
+  // rolling hills: broad smooth rolls 700 m to 2 km, rising with distance so line after line stands over the one in front
+  float roll = (40.0 + 260.0 * smoothstep(1200.0, 9000.0, R)) * swells((p + 5000.0) / 1900.0, 30u, 3) * tame * smoothstep(500.0, 2500.0, R);
+  roll += 70.0 * smoothstep(3000.0, 12000.0, R) * swells(vec2(p.x, p.y * 1.6) / 800.0 + 40.0, 34u, 2) * tame;
+  // the far range: taller and farther than the first, behind it; snow comes from its height
+  float farEnv = smoothstep(14500.0, 18500.0, R) * smoothstep(6000.0, 12000.0, -coast(p)) * inland;
+  float farRange = 3300.0 * pow(alpine(p * 0.8 + 40000.0), 1.3) * farEnv;
+  return m + foot + range + lift + ring + roll + farRange;
 }
 float kept(float x, float f) { return 0.5 * (x + f + sqrt((x - f) * (x - f) + 100.0)); }
 float terrainHeight(vec2 p) {
