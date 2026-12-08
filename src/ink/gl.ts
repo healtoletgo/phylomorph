@@ -891,9 +891,12 @@ void main(){
     else {
       if(surf){ vec3 S0,T,Ts; float G; airLook(dir,dist,S0,T,Ts,G); dD=vec3(T.g,S0.g,dist*.0001);
         // WATER LOOK: a clear mesh with a sheen (the sea) mirrors the sky above it, clouds and all, Fresnel's share, and the sun's glitter where its facets turn the sun to the eye
-        if(mir>0. && dot(n,n)>1e-6){ vec3 wn=normalize(n.x*uCr-n.y*uCu+n.z*uCo); vec3 rf=reflect(w,wn); rf.y=max(rf.y,.004); rf=normalize(rf);
+        if(mir>0. && dot(n,n)>1e-6){ vec3 wn=normalize(n.x*uCr-n.y*uCu+n.z*uCo);
+          // filtered by footprint: facets finer than a pixel would flip the glint pixel to pixel as the view turns; their tilt fades toward level
+          // water and the glint's lobe widens by the variance they had (Toksvig), so the far sea is a soft band, the same wherever the view points
+          float fw=length(fwidth(wn)); wn=normalize(mix(wn,vec3(0.,1.,0.),smoothstep(.02,.12,fw))); vec3 rf=reflect(w,wn); rf.y=max(rf.y,.004); rf=normalize(rf);
           vec3 Sr,Tr,Tsr; float Gr; airSky(rf,Sr,Tr,Tsr,Gr); Sr=cloudsOver(rf,Sr); float cz=clamp(dot(-w,wn),0.,1.), Fw=.02+.98*pow(1.-cz,5.);
-          float as=acos(clamp(dot(rf,uSun),-1.,1.)); vec3 gl=vis(ridgeV,0.,cloudShade(dist>0. ? uEye+w*dist : uEye,uSun))*Tr*${SUN_RADIANCE}.*vec3(1.,.9,.7)*.08*exp(-as*as/.0016)*smoothstep(-.02,.06,uSun.y);
+          float as=acos(clamp(dot(rf,uSun),-1.,1.)); vec3 gl=vis(ridgeV,0.,cloudShade(dist>0. ? uEye+w*dist : uEye,uSun))*Tr*${SUN_RADIANCE}.*vec3(1.,.9,.7)*.08*exp(-as*as/(.0016+2.*fw*fw))*.0016/(.0016+2.*fw*fw)*smoothstep(-.02,.06,uSun.y);
             float gm=max(gl.r,max(gl.g,gl.b))*uRad.y; gl*=gm>1e-6 ? 3.*(1.-exp(-gm/3.))/gm : 1.;
           rad=mix(rad, Sr+gl, Fw*mir); }
         rad*=T; S=S0; }
