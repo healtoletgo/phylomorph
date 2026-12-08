@@ -1,7 +1,7 @@
+import { createHash } from 'node:crypto';
 // Build the scene and its three studies as single-file HTML pages. The scene and Body load the adjacent baked body.
 
-import { execSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
@@ -9,12 +9,19 @@ import { build } from 'esbuild';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = join(ROOT, 'src/phylomorph');
 const DOCS = join(ROOT, 'docs/phylomorph');
+// the source's own fingerprint, not HEAD's: a page stamped with HEAD is stale the moment it is committed, so every build
+// after a commit changed the page and every ship saw a dirty docs/ (a build of the same source must give the same page)
 const COMMIT = (() => {
-  try {
-    return execSync('git rev-parse --short HEAD', { cwd: ROOT, encoding: 'utf8' }).trim();
-  } catch {
-    return 'unknown';
-  }
+  const h = createHash('sha1');
+  const walk = (d: string): void => {
+    for (const n of readdirSync(d).sort()) {
+      const f = join(d, n);
+      if (statSync(f).isDirectory()) walk(f);
+      else h.update(n).update(readFileSync(f));
+    }
+  };
+  walk(join(ROOT, 'src'));
+  return h.digest('hex').slice(0, 7);
 })();
 const APPS = new Set(['land']);
 const MARK = '<!-- SCENE SCRIPT -->';
