@@ -5,6 +5,10 @@ the top. Order of values: simple >> normal >> elegant >> visually spectacular >>
 zoom, pan and animation. No gates.
 
 ## Open
+- [ ] Fast, measured 2026-12-07 late (load 5-7, so ±several ms): desktop sun 39, turn 33, zoom 25 ms; ink pass 8-10
+  (occlusion and shadow rays 4.5-8, light-through 4-6), field sums 5-8, piece sums 4-6.5, sky 2-4, tone 3-4.
+  Phone is about the same at 1.4x the pixels, so cost is per pass and per thing, not per pixel: fewer passes, not
+  lower resolution. Measure only with no builder running.
 - [ ] Night, the real cause under 356ee32: the ink pass never registers `uMoon`, so drops have no moon direction; and
   the mesh's moon `cloudShade` read ~.06 everywhere (a near-total deck shadow from a high moon with few clouds: the
   moon key's vector, length or elevation is wrong). 356ee32 turns the deck off for the moon key, which reads well but
