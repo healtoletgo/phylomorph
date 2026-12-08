@@ -179,7 +179,11 @@ export function colourAt(R: number, a = 0): Rgb {
   // steep ground is the mountain's whatever its height, so a cliff's foot is not meadow-green smeared up between vertices
   const range = Math.max(smooth(150, 600, high), smooth(14, 30, steepNear(R, a)));
   // the mountains' own colour: dark forest on the lower slopes, grey-brown rock above; the air makes them blue with distance
-  const slope = mix(mix(FOREST, ROCK, Math.max(m.rock, smooth(900, 1900, high))), SNOW, m.snow);
+  // snow lies in streaks: ridged noise breaks it, so rock shows between (the gullies), and it thins at the edges
+  const ridged = 1 - Math.abs(fbm(x / 700 + 5, z / 700 + 5, 61, 3) - 0.5) * 2;
+  const snow = m.snow * smooth(0.45, 0.75, ridged);
+  const forest = mix(FOREST, FOREST_FAR, smooth(2500, 12000, R)); // far land takes the near colours; the air does the blueing
+  const slope = mix(mix(forest, ROCK, Math.max(m.rock, smooth(900, 1900, high))), SNOW, snow);
   const far = mix(mix(plain, meadow, share * hill), slope, range);
   // within about 20 m the ground is richer: patches of lush green, dry straw and clover, finer the nearer, and bare earth
   // in the open patch where the person stands
@@ -198,6 +202,7 @@ const SAND = hex('#d0c6a0');
 const TEAL = hex('#2f6f78');
 const GREYBLUE = hex('#8fa8c0');
 const FOREST = hex('#33432f');
+const FOREST_FAR = hex('#58783f');
 const ROCK = hex('#6a5f55');
 const SNOW = hex('#eef0f4');
 const BEDDARK = hex('#3f6a66');

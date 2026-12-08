@@ -29,7 +29,7 @@ export function landStream(): number {
 }
 
 /** the form's constants, in one place for the shader and the readers */
-export const MATTER = { snowLine: 1900, rockSlope: [40, 52], snowSlope: [34, 50], greenTop: [1500, 2300] } as const;
+export const MATTER = { snowLine: 2700, rockSlope: [40, 52], snowSlope: [26, 38], greenTop: [1500, 2300] } as const;
 
 export const GLSL_TERRAIN = /* glsl */ `
 uniform float uLand;
@@ -116,7 +116,7 @@ float rawLand(vec2 p, float R, float inland) {
   float ringAt = 0.5 + 0.5 * gn(p / 7000.0 + 9.0, 50u).x * 1.4;
   float ring = (350.0 + 900.0 * clamp(ringAt, 0.0, 1.0) + 700.0 * clamp(0.5 + swells(p / 2400.0, 52u, 3), 0.0, 1.0)) * smoothstep(2500.0, 9000.0, R) * inland * smoothstep(8000.0, 12500.0, -coast(p));
   // rolling hills: broad smooth rolls 700 m to 2 km, rising with distance so line after line stands over the one in front
-  float roll = (40.0 + 260.0 * smoothstep(1200.0, 9000.0, R)) * swells((p + 5000.0) / 1900.0, 30u, 3) * tame * smoothstep(500.0, 2500.0, R);
+  float roll = (90.0 + 650.0 * smoothstep(600.0, 7000.0, R)) * swells(vec2(p.x / 3.0, p.y) / 1000.0 + 70.0, 30u, 2) * tame * smoothstep(500.0, 2500.0, R);
   roll += 70.0 * smoothstep(3000.0, 12000.0, R) * swells(vec2(p.x, p.y * 1.6) / 800.0 + 40.0, 34u, 2) * tame;
   // the far range: taller and farther than the first, behind it; snow comes from its height
   float farEnv = smoothstep(14500.0, 18500.0, R) * smoothstep(6000.0, 12000.0, -coast(p)) * inland;
@@ -140,7 +140,7 @@ float terrainHeight(vec2 p) {
 // matter from height and slope: (snow, rock, meadow) shares
 vec3 matterAt(float h, float ny, vec2 p) {
   float deg = degrees(acos(clamp(ny, 0.0, 1.0)));
-  float line = ${MATTER.snowLine.toFixed(1)} + 260.0 * gn(p / 1700.0, 60u).x;
+  float line = ${MATTER.snowLine.toFixed(1)} + 380.0 * gn(p / 1700.0, 60u).x;
   float high = smoothstep(line - 120.0, line + 320.0, h);
   float snow = high * (1.0 - smoothstep(${MATTER.snowSlope[0].toFixed(1)}, ${MATTER.snowSlope[1].toFixed(1)}, deg));
   float rock = max(smoothstep(${MATTER.rockSlope[0].toFixed(1)}, ${MATTER.rockSlope[1].toFixed(1)}, deg), smoothstep(${MATTER.greenTop[0].toFixed(1)}, ${MATTER.greenTop[1].toFixed(1)}, h)) * (1.0 - snow);
