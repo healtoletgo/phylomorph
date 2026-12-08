@@ -78,7 +78,8 @@ export function colourAt(R: number, a = 0): Rgb {
   const snow = m.snow;
   const forest = mix(FOREST, FOREST_FAR, smooth(2500, 12000, R)); // far land takes the near colours; the air does the blueing
   const slope = mix(mix(forest, ROCK, Math.max(m.rock, smooth(900, 1900, high))), SNOW, snow);
-  const far = mix(mix(plain, meadow, share * hill), slope, range);
+  // for now, while the mountains' shape is worked on: one green plain and plain grey mountains, no snow, no bands
+  const far = mix(MEADOW, ROCK, smooth(20, 80, high)) ?? mix(mix(plain, meadow, share * hill), slope, range);
   // within about 20 m the ground is richer: patches of lush green, dry straw and clover, finer the nearer, and bare earth
   // in the open patch where the person stands
   const near = 1 - smooth(8, 22, R);
@@ -93,7 +94,7 @@ const TEAL = hex('#2f6f78');
 const GREYBLUE = hex('#8fa8c0');
 const FOREST = hex('#33432f');
 const FOREST_FAR = hex('#58783f');
-const ROCK = hex('#6e7078');
+const ROCK = hex('#8a8a8a');
 const SNOW = hex('#eef0f4');
 const BEDDARK = hex('#3f6a66');
 /** sand on the beach band, then a seabed of sand going dark with depth; the water is its own surface over it */

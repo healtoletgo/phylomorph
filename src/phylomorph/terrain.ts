@@ -192,6 +192,8 @@ vec3 matterAt(float h, float ny, vec2 p) {
   float high = smoothstep(line - 120.0, line + 320.0, h);
   float snow = high * (1.0 - smoothstep(${MATTER.snowSlope[0].toFixed(1)}, ${MATTER.snowSlope[1].toFixed(1)}, deg));
   float rock = max(smoothstep(${MATTER.rockSlope[0].toFixed(1)}, ${MATTER.rockSlope[1].toFixed(1)}, deg), smoothstep(${MATTER.greenTop[0].toFixed(1)}, ${MATTER.greenTop[1].toFixed(1)}, h)) * (1.0 - snow);
+  // for now no snow, and rock is simply what stands above the plain (the mountains' shape is worked on alone)
+  snow = 0.0; rock = smoothstep(20.0, 80.0, h);
   return vec3(snow, rock, max(0.0, 1.0 - snow - rock));
 }
 float radiusOfRow(float i) { return i < 0.5 ? 0.0 : min(FARR, FIRST * pow(GROWTH, i - 1.0)); }
