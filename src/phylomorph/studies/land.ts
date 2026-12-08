@@ -116,8 +116,8 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
     drawAll();
   }, 1000 / BREATH_RATE);
 setWorld(Number(new URLSearchParams(location.hash.slice(1)).get('world') ?? 0));
-/** the plants (tree, grass, flowers) are drawn unless the hash says `plants=0` */
-const PLANTS = new URLSearchParams(location.hash.slice(1)).get('plants') !== '0';
+/** the plants (tree, grass, flowers) are drawn only when the hash says `plants=1`: off while the land's shape is worked on */
+const PLANTS = new URLSearchParams(location.hash.slice(1)).get('plants') === '1';
 /** where the person stands: the one eye of the page. A link can move it: land.html#eye=40,-25 (x east, z north, in metres; stands on the ground there) */
 const eye: Eye = (() => {
   const [x = 0, z = 0] = (new URLSearchParams(location.hash.slice(1)).get('eye') ?? '0,0').split(',').map(Number);
@@ -339,7 +339,7 @@ function viewer(id: string, fromEye: boolean): void {
       mesh: () => ({ ...ground.sea }),
     });
     if (PLANTS) {
-      // `plants=0` in the hash leaves them out: the land, the water, the sky's bodies and the light alone
+      // `plants=1` in the hash brings them: the land, the water, the sky's bodies and the light alone
       // the tree: every point at its real place, through the compression; the page's breath sways it, more toward the top
       const base = readHeight(Math.hypot(...TREE_AT), Math.atan2(TREE_AT[1], TREE_AT[0]));
       const origin: V = [TREE_AT[0], base, TREE_AT[1]];
