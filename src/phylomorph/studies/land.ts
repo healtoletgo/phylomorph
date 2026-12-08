@@ -333,11 +333,7 @@ function viewer(id: string, fromEye: boolean): void {
         world: ground.world,
       }),
     });
-    s.add({
-      depth: 0,
-      material: { colour: hex('#3a7a80'), opacity: 0.82, sheen: 0.9 },
-      mesh: () => ({ ...ground.sea }),
-    });
+    // no sea for now: ground.sea is kept for when it comes back
     if (PLANTS) {
       // `plants=1` in the hash brings them: the land, the water, the sky's bodies and the light alone
       // the tree: every point at its real place, through the compression; the page's breath sways it, more toward the top

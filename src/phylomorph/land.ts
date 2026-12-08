@@ -20,7 +20,10 @@ export { readHeight };
 /** the horizon's real distance: where the drawn distance reaches the scene's radius */
 const FAR = HORIZON;
 const GROWTH = 1.05;
-const AROUND = 400;
+const AROUND = 1440;
+/** past this distance the rings keep a fixed spacing, so a far ridge is drawn with as many vertices as a near one */
+const STEP_FROM = 2400;
+const STEP = 110;
 /** the rim's thickness, in drawn metres */
 const RIM = 0.5;
 
@@ -46,35 +49,9 @@ function shoreAt(R: number, a: number): { beach: number; shallow: number; wet: n
   return { beach, shallow: smooth(-18, -14.5, h) * (1 - smooth(-12, -9, h)), wet: 1 - smooth(-14, -11, h) };
 }
 
-const STOPS: [number, Rgb][] = [
-  [0, hex('#62742f')],
-  [30, hex('#74883f')],
-  [160, hex('#8fa068')],
-  [900, hex('#9aa45f')],
-  [3000, hex('#86a07e')],
-  [5500, hex('#8eaaa6')],
-  [8000, hex('#98aac0')],
-  [14000, hex('#a4b4cc')],
-  [20400, hex('#b0bcd4')],
-];
 const MEADOW = hex('#8fa650');
 const EARTH = hex('#7b6643');
 const mix = (a: Rgb, b: Rgb, k: number): Rgb => a.map((v, i) => v + ((b[i] ?? v) - v) * k) as unknown as Rgb;
-/** the colour ramp by real distance: olive near, sage, then blue-green, blue-grey and lavender outward */
-function ramp(R: number): Rgb {
-  const u = Math.log1p(R);
-  let base = STOPS[0]?.[1] as Rgb;
-  for (let i = 1; i < STOPS.length; i++) {
-    const [r1, c1] = STOPS[i] as [number, Rgb];
-    if (R <= r1 || i === STOPS.length - 1) {
-      const [r0, c0] = STOPS[i - 1] as [number, Rgb];
-      const k = Math.min(1, Math.max(0, (u - Math.log1p(r0)) / (Math.log1p(r1) - Math.log1p(r0))));
-      base = mix(c0, c1, k * k * (3 - 2 * k));
-      break;
-    }
-  }
-  return base;
-}
 /** the steepest slope within a ring or two and a column or two: a cliff's foot is the cliff's, so the meadow's green stops at its
  * own vertices and cannot fan up between them */
 function steepNear(R: number, a: number): number {
@@ -87,7 +64,7 @@ function steepNear(R: number, a: number): number {
 /** the colour at real distance R and bearing a: deep olive near, sage, then a low-frequency field of muted yellow-green and
  * golden ochre meadows across the middle, then blue-green, blue-grey and lavender on the mountains, less saturated outward */
 export function colourAt(R: number, a = 0): Rgb {
-  const plain = ramp(Math.min(R, 900)); // plains, meadows and coast keep their own colours to the rim; the blues are the mountains'
+  const plain = MEADOW; // a flat plain is one colour whatever its distance; the air does the rest // plains, meadows and coast keep their own colours to the rim; the blues are the mountains'
   const sea = shoreAt(R, a);
   const meadow = MEADOW;
   const share = smooth(20, 140, R) * (1 - smooth(2500, 7000, R)) * 0.9;
@@ -345,7 +322,8 @@ let valleyKept: Float32Array | undefined;
 export function ground(t = 1, eye: Eye = DEFAULT_EYE): Ground {
   // finest at the centre (a few cm there), the spacing growing with the distance
   const radii = [0];
-  for (let R = 0.06; R < FAR; R *= GROWTH) radii.push(R);
+  for (let R = 0.06; R < STEP_FROM; R *= GROWTH) radii.push(R);
+  for (let R = STEP_FROM; R < FAR - STEP / 2; R += STEP) radii.push(R);
   radii.push(FAR);
   const [ex, , ez] = eye.at;
   const rows = radii.length;
