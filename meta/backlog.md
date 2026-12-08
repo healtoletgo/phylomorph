@@ -73,6 +73,14 @@ machine busy):
 | GPU per frame | 209 ms |
 | of which ridge air-shadow | 117 ms |
 
+## Eye view by pass (npm run cost --quick, desktop 1280x720, GPU ms, medians of 3 runs, busy machine, 2026-12-07)
+| Row | total | ink | field | piece | project | sky | tone | airvol | mesh |
+|---|---|---|---|---|---|---|---|---|---|
+| sun | 37-47 | 7-10 | 7-10 | 6-9 | 3-4 | 2.2-2.9 | - | 5.6-10 | ~2 |
+| turn | 21-34 | 9.0 | 6.9 | 5.1 | 2.0 | 3.0 | 2.9 | - | - |
+| zoom | 25-31 | 9.4 | 4.6 | 4.4 | 1.3 | 3.3 | 3.3 | - | - |
+Biggest: the per-field ink pass (about 35%), then field and piece sums (each field a fixed ~2-3 ms), then sky and tone (~3 each, near fixed). The air march is only a cost on sun change. Unmeasured idea: bake far fields (far range) once.
+
 ## Quiet measurement at 3be27c9 (npm run cost --steps 8, nothing else running)
 | Measure | Desktop 1280x720 | Phone 390x844 dpr3 |
 |---|---|---|
