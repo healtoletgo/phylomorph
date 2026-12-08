@@ -108,8 +108,8 @@ const TR = {
   straw: [1, 0.92, 0.62],
   wood: [0.5, 0.4, 0.3],
 };
-const PETAL = { gold: hex('#f2be44'), rose: hex('#e98aa4'), white: hex('#f4f0e6') };
-const PETAL_T = { gold: [1, 0.82, 0.34], rose: [1, 0.6, 0.66], white: [1, 0.97, 0.86] };
+const PETAL = { gold: hex('#f2be44'), rose: hex('#e98aa4'), white: hex('#f4f0e6'), violet: hex('#8d5fcf') };
+const PETAL_T = { gold: [1, 0.82, 0.34], rose: [1, 0.6, 0.66], white: [1, 0.97, 0.86], violet: [0.72, 0.52, 1] };
 const SHAPES = {
   lance: { p: 0.6, q: 1.15, r: 0.15, nv: 8 },
   oval: { p: 0.5, q: 0.85, r: 0.3, nv: 6 },
@@ -1244,7 +1244,7 @@ function drawFlower(E, no, age, x0, y0, z, S, P) {
   );
   const LV = [0.16, 0.31, 0.47]
     .map((f, j) => ({ f, j, sd: j % 2 ? lside : -lside, tb: tAt(f / 1, 0, 7) }))
-    .filter((n) => sl >= n.f * Ls);
+    .filter((n) => sl >= n.f * Ls && P.leaves !== false);
   const goLeaf = (n) => {
     const q = at(ST, (n.f * Ls) / sl),
       lz = z + n.sd * 0.004,
@@ -1278,6 +1278,37 @@ function drawFlower(E, no, age, x0, y0, z, S, P) {
   if (age < 4.5) bead(E, tip.x, tip.y, S * 0.004, z, C.stem, 1 - sig(age, 0, 7), [top]);
   const bud = sig(age, 3.6, 3.6);
   if (bud <= 0.01) return;
+  if (P.head === 'spike' || P.head === 'umbel') {
+    // the same flower, its blooms gathered: florets (the petal colour, small round marks) up the stem's end, or in a flat head on it
+    const col = PETAL[P.colour],
+      T = PETAL_T[P.colour],
+      top2 = bone('stem', 0.6, x0, y0, 0.75),
+      fl = (x, y, rx, ry, a, k) =>
+        dot(E, x, y, rx, ry, a, {
+          col: mix(col, [255, 252, 245], 0.1 * (k % 3)),
+          T,
+          through: 0.9,
+          z: z + 0.01 + k * 1e-4,
+          air: [top2],
+          rim: 0.5,
+        });
+    if (P.head === 'spike') {
+      for (let k = 0; k < 22; k++) {
+        const u = k / 21,
+          q = at(ST, 0.5 + 0.5 * u),
+          sd = k % 2 ? 1 : -1,
+          rr = S * 0.026 * (1 - 0.55 * u);
+        fl(q.x + sd * rr * 0.7, q.y, rr, rr * 0.75, q.a + sd * 0.5, k);
+      }
+    } else {
+      for (let k = 0; k < 19; k++) {
+        const t = k * 2.4 + th0,
+          rr = S * 0.075 * Math.sqrt((k + 0.5) / 19);
+        fl(tip.x + rr * Math.cos(t), tip.y - S * 0.02 + rr * Math.sin(t) * 0.4, S * 0.02, S * 0.016, 0, k);
+      }
+    }
+    return;
+  }
   const tilt = 0.55 * sig(age, 7.5, 3),
     ca = Math.cos(tilt),
     A = [Math.cos(tip.a) * ca, Math.sin(tip.a) * ca, Math.sin(tilt)];
@@ -1484,7 +1515,7 @@ export function record(draw: (E: unknown) => void, sunX: number | null = null, w
   draw(E);
   return E.parts;
 }
-export { at, C, clamp, drawTuft, farRow, hex, leaf, mix, mul, PF, partNo, rng, SHAPES, smooth, spine, TR, tuftGenome };
+export { at, C, clamp, drawFlower, drawTuft, farRow, hex, leaf, mix, mul, PF, partNo, rng, SHAPES, smooth, spine, TR, tuftGenome };
 
 // ================================================================ a tree in 3-D
 // The shrub's rules (nodes laid one after another, 137.5 degrees of phyllotaxis between them, branches leaving at an angle,

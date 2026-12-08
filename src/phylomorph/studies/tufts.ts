@@ -3,7 +3,7 @@
 // number per tuft. Near tufts are the full grass (blades and heads); beyond a few metres the far row's seven-blade tuft
 // (`farTufts`' genome), so detail goes by distance from the eye. All drops are world drops, like the tree's leaves.
 import { type Drop, stroke } from '../../ink/index.ts';
-import { drawTuft, partNo, record, rng, tuftGenome } from '../growth.ts';
+import { drawFlower, drawTuft, partNo, record, rng, tuftGenome } from '../growth.ts';
 import { scatter } from '../scatter.ts';
 import { itemsOf } from './grown.ts';
 
@@ -27,11 +27,10 @@ const smooth = (t: number): number => {
   const u = Math.min(1, t);
   return u * u * (3 - 2 * u);
 };
-/** the tuft recorded and turned to drops in a metre-sized frame; S is its height in metres */
-function piece(G: unknown, S: number, kind: 'foxtail', f = 1): Drop[] {
-  // seen large, a blade is recorded `f` times larger (its drops then lie closer than their size, so they merge) and
-  // given back at its own size: detail goes by how large the thing is seen
-  const parts = record((E) => drawTuft(E, G, 1e3, 0, 0, 0.9, S * f, kind));
+/** a drawing recorded and turned to drops in a metre-sized frame; seen large, it is recorded `f` times larger (its drops then lie
+ * closer than their size, so they merge) and given back at its own size: detail goes by how large the thing is seen */
+function pieceOf(draw: (E: unknown, f: number) => void, f: number): Drop[] {
+  const parts = record((E) => draw(E, f));
   const out: Drop[] = [];
   for (const it of itemsOf(parts as never)) {
     if (it.section === 'round') continue; // the parallel veins: far finer than a pixel at this size
@@ -46,6 +45,58 @@ function piece(G: unknown, S: number, kind: 'foxtail', f = 1): Drop[] {
   }
   return out;
 }
+const piece = (G: unknown, S: number, kind: 'foxtail', f = 1): Drop[] =>
+  pieceOf((E, k) => drawTuft(E, G, 1e3, 0, 0, 0.9, S * k, kind), f);
+
+/** the wildflowers, in the vegetation study's plant kinds: the flower (lupin-like violet spike, white umbel head, gold buttercup)
+ * and the foxtail's culms alone for the pale seed heads. Index KINDS + i in a Tuft's kind; S is the height in metres */
+const BLOOMS: { draw: (E: unknown, no: number, S: number) => void; S: number; f: number }[] = [
+  {
+    S: 0.8,
+    f: 12,
+    draw: (E, no, S) => drawFlower(E, no, 1e3, 0, 0, 0.9, S, { leaves: false, head: 'spike', colour: 'violet' }),
+  },
+  {
+    S: 0.7,
+    f: 12,
+    draw: (E, no, S) => drawFlower(E, no, 1e3, 0, 0, 0.9, S, { leaves: false, head: 'umbel', colour: 'white' }),
+  },
+  {
+    S: 0.5,
+    f: 200,
+    draw: (E, no, S) =>
+      drawFlower(E, no, 1e3, 0, 0, 0.9, S, { leaves: false, petals: 5, petal: 'round', colour: 'gold' }),
+  },
+  { S: 0.7, f: 2, draw: (E, no, S) => drawTuft(E, tuftGenome(no, 0, 3, 1), 1e3, 0, 0, 0.9, S, 'foxtail') },
+];
+/** the far form of the same drawing: the head's drops (the top fifth) gathered to one drop of their mean colour */
+function oneDrop(set: Drop[]): Drop[] {
+  const top = set.reduce((a, d) => Math.max(a, d.y as number), 0);
+  const h = set.filter((d) => (d.y as number) > top * 0.8);
+  const m = h.reduce((a, d) => a + d.mass, 0);
+  const at = (f: (d: Drop) => number): number => h.reduce((a, d) => a + f(d) * d.mass, 0) / m;
+  const c = [0, 1, 2].map((i) => at((d) => ((d.colour ?? [0, 0, 0]) as unknown as number[])[i] ?? 0));
+  return [
+    {
+      ...(h[0] as Drop),
+      x: at((d) => d.x),
+      y: at((d) => d.y as number),
+      z: at((d) => d.z ?? 0),
+      mass: m * 1.2,
+      colour: c as V,
+    },
+  ];
+}
+
+/** low-frequency noise of the world (0..1), one lattice number per 16 m: the drifts of a kind */
+const drift = (no: number, salt: string, x: number, z: number): number => {
+  const i = Math.floor(x / 16);
+  const j = Math.floor(z / 16);
+  const fx = smooth(x / 16 - i);
+  const fz = smooth(z / 16 - j);
+  const v = (a: number, b: number): number => rng(no, `${salt}:${a}:${b}`)();
+  return (v(i, j) * (1 - fx) + v(i + 1, j) * fx) * (1 - fz) + (v(i, j + 1) * (1 - fx) + v(i + 1, j + 1) * fx) * fz;
+};
 
 /** the tufts within `reach` of the eye (x, z): dense near it, in clumps with gaps, thinning far off; `dry` says where land is above the beach.
  * Each one comes from its own world cell (a metre square) and the one number, so the same plant stands at the same world place whichever
@@ -68,6 +119,13 @@ export function makeTufts(
       piece(tuftGenome(partNo(no, `lv${l}:${i}`), blades, heads, 1), S, 'foxtail', f),
     ),
   );
+  // the wildflowers' kinds follow the grass's: close and full (levels 0, 1), then one drop of the head's colour
+  BLOOMS.forEach((b, i) => {
+    const bn = partNo(no, `bloom:${i}`);
+    const full = pieceOf((E, f) => b.draw(E, bn, b.S * f), b.f);
+    const far = oneDrop(full);
+    for (const [l, lv] of pieces.entries()) lv.push(l < 2 ? full : far);
+  });
   // clumps: one soft patch per 8 m world cell, centre and width from the cell; the ground between them is thin
   const CELL = 8;
   const clumpAt = (i: number, j: number): { x: number; z: number; w: number } => {
@@ -98,7 +156,27 @@ export function makeTufts(
     const kind = Math.floor(r() * KINDS);
     return dry(x, z) && keep <= thick(x, z) ? { at: [x, 0, z] as V, yaw, size, kind } : undefined;
   });
-  return { tufts, pieces };
+  // the wildflowers: another number's cell stream (a sub-stream of the world's), a few near the eye, in drifts of one kind
+  const wn = partNo(no, 'blooms');
+  const bloomReach = Math.min(reach, 22);
+  const blooms = scatter(
+    rng,
+    wn,
+    eye,
+    1.2,
+    bloomReach,
+    (d) => 0.45 * Math.exp(-d / 7),
+    (r, x, z) => {
+      const keep = r();
+      const yaw = r() * Math.PI * 2;
+      const size = 0.8 + 0.5 * r();
+      const k = drift(wn, 'kind', x, z) * 4 + (r() - 0.5) * 0.5;
+      const kind = KINDS + Math.max(0, Math.min(3, Math.floor(k)));
+      const patch = smooth((drift(wn, 'patch', x, z) - 0.4) / 0.25);
+      return dry(x, z) && keep <= patch ? { at: [x, 0, z] as V, yaw, size, kind } : undefined;
+    },
+  );
+  return { tufts: [...tufts, ...blooms], pieces };
 }
 
 /** every tuft's drops placed in the world: `base` is the ground point (already through the compression); `level` says how large it is seen: 0 close, 1 full, 2 far, 3 texture */
@@ -109,7 +187,8 @@ export function tuftsAt(t: Tufts, base: (tf: Tuft) => V, level: (tf: Tuft) => nu
     const c = Math.cos(tf.yaw);
     const s = Math.sin(tf.yaw);
     const set = (t.pieces[level(tf)] as Drop[][])[tf.kind] as Drop[];
-    const k = tf.size * (level(tf) >= 2 ? 1.5 : 1); // far tufts are larger, for the detail they lack
+    const bloom = tf.kind >= KINDS;
+    const k = tf.size * (level(tf) >= 2 && !bloom ? 1.5 : 1); // far tufts are larger, for the detail they lack
     const lag = (b[0] * 0.55 + b[2] * 0.3) % (Math.PI * 2);
     const normal: V = [s, 0, c];
     for (const d of set) {
@@ -117,10 +196,14 @@ export function tuftsAt(t: Tufts, base: (tf: Tuft) => V, level: (tf: Tuft) => nu
       const z = (d.z ?? 0) * k;
       const dy = (d.y as number) * k;
       // low in a tuft the blades shade each other and the sky is hidden: its colour is dimmer at the root, by the height on the tuft
-      const dim = 0.6 + 0.4 * smooth(Math.max(0, (d.y as number) / 0.5) / 0.6);
+      const dim = bloom ? 1 : 0.6 + 0.4 * smooth(Math.max(0, (d.y as number) / 0.5) / 0.6);
       // a blade is the same grass as the ground it stands in: the drawing's colour is lifted to the ground's level
       // (its own hue kept), or after the radiance pass's gamma a blade at .6 of the ground reads at .37: a silhouette
-      const own = (d.colour ?? [90, 120, 60]).map((v) => Math.min(255, v * GRASS_LIFT)) as [number, number, number];
+      const own = (d.colour ?? [90, 120, 60]).map((v) => Math.min(255, v * (bloom ? 1.15 : GRASS_LIFT))) as [
+        number,
+        number,
+        number,
+      ];
       out.push({
         ...d,
         mass: d.mass * k * k,
