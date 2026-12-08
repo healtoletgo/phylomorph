@@ -73,6 +73,7 @@ const INJECT = `(() => {
       W.draws++;
       if (W.off.has(n)) return;
       if (W.off.has('small') && this.isEnabled(this.SCISSOR_TEST)) { const b = this.getParameter(this.SCISSOR_BOX); if (Math.max(b[2], b[3]) < 300 && (n === 'ink' || (n === 'field' && !(a[3] > 1)))) return; }
+      if (W.whole && W.ext) { if (!W.wq) { W.wq = [this, this.createQuery()]; this.beginQuery(W.ext.TIME_ELAPSED_EXT, W.wq[1]); } return o.apply(this, a); }
       if (!W.timed || !W.ext) return o.apply(this, a);
       const q = this.createQuery();
       this.beginQuery(W.ext.TIME_ELAPSED_EXT, q);
@@ -97,9 +98,19 @@ const INJECT = `(() => {
     W.cur = W.samples.length;
     const d0 = W.draws, t0 = performance.now();
     cb(t);
+    if (W.wq) { W.wq[0].endQuery(W.ext.TIME_ELAPSED_EXT); W.wl.push(W.wq); W.wq = null; }
     const t1 = performance.now();
     if (W.draws !== d0) { W.finish(); W.samples.push([t1 - t0, performance.now() - t0]); W.onframe?.(); }
   });
+  W.wl = []; W.whole = false;
+  // the frame's true GPU time: one query round the whole frame's draws (a query per draw splits the tiled GPU's passes and costs more)
+  W.sweepWhole = async (n) => {
+    W.whole = true; W.wl = [];
+    await W.sweep(n, false);
+    W.whole = false;
+    const v = W.wl.map(([c, q]) => c.getQueryParameter(q, c.QUERY_RESULT) / 1e6).sort((x, y) => x - y);
+    return { med: v[Math.floor(v.length / 2)] ?? 0, p10: v[Math.floor(v.length * 0.1)] ?? 0, p90: v[Math.floor(v.length * 0.9)] ?? 0, n: v.length };
+  };
   W.sweep = async (n, timed) => {
     W.timed = timed; W.log = []; W.draws = 0; W.samples = [];
     for (let i = 0; i < n; i++) {
@@ -405,6 +416,16 @@ try {
         await ev(`window.__cost.off=new Set(${JSON.stringify(process.env['COST_OFF'].split(','))})`);
       await run(WARM, true);
       const k = await timed(Math.min(frames, 32));
+      const whole = (await ev('window.__cost.sweepWhole(32).then(JSON.stringify)').then((x) =>
+        JSON.parse(String(x)),
+      )) as {
+        med: number;
+        p10: number;
+        p90: number;
+      };
+      out.push(
+        `[${kind}] TRUE frame GPU (one query round the frame): median ${whole.med.toFixed(2)} ms (p10 ${whole.p10.toFixed(2)} .. p90 ${whole.p90.toFixed(2)})`,
+      );
       out.push(
         `[${kind}] GPU total ${spread(k.gpuF)}${k.bad ? ' (disjoint)' : ''}; per pass ms/frame: ${Object.entries(k.by)
           .sort((x, y) => y[1] - x[1])
