@@ -1036,7 +1036,7 @@ void main(){ vec4 t=texture(uT,vUv);
   float mx=max(c.r,max(c.g,c.b));
   if(mx>.7){ float x=(mx-.7)/.3; float m2=.7+.3*x/(1.+x); // (Y above the knee is not compressed first: the shoulder on the brightest channel is the one roll-off)
    c=mix(c*(m2/mx), vec3(m2), smoothstep(1.2,16.,mx)); } // the brightest channel rolls off from .7 (Reinhard shoulder: 1 to 3 stay distinct below the maximum), the colour scaled with it (hue kept), whitening only far over
-  { float Yg=dot(c,vec3(.2126,.7152,.0722)); c=max(vec3(Yg)+(c-Yg)*(1.3+.9*uPur),0.); } // the grade: clean colour, saturation about the luminance (more in the dark, where the eye sees blue and green, not grey)
+  { float Yg=dot(c,vec3(.2126,.7152,.0722)); float mx0=max(c.r,max(c.g,c.b)), sat0=(mx0-min(c.r,min(c.g,c.b)))/max(mx0,.001); c=max(vec3(Yg)+(c-Yg)*(1.3+.9*uPur)*(1.-.45*sat0),0.); } // the grade: clean colour, saturation about the luminance (a vibrance curve: the already-saturated are boosted less, so no neon; more in the dark, where the eye sees blue and green, not grey)
   c=pow(clamp(c,0.,1.),vec3(1./2.2));
   c=mix(c,c*c*(3.-2.*c),.3+.5*uPur); // a gentle S-curve, once on every pixel
   o=vec4(c*a,a); }`;

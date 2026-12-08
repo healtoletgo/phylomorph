@@ -132,10 +132,10 @@ const STOPS: [number, Rgb][] = [
   [14000, hex('#b6b8d8')],
   [20400, hex('#c8c0e2')],
 ];
-const OCHRE = hex('#b6a052');
-const MEADOW = hex('#98a652');
+const OCHRE = hex('#a3a652');
+const MEADOW = hex('#8fa650');
 const LUSH = hex('#4f7a2a');
-const STRAW = hex('#a8a054');
+const STRAW = hex('#8fa24e');
 const CLOVER = hex('#6f9a3c');
 const EARTH = hex('#7b6643');
 const mix = (a: Rgb, b: Rgb, k: number): Rgb => a.map((v, i) => v + ((b[i] ?? v) - v) * k) as unknown as Rgb;
@@ -194,7 +194,7 @@ export function colourAt(R: number, a = 0): Rgb {
   return seaColour(mix(far, c, near), sea);
 }
 
-const SAND = hex('#d6c79a');
+const SAND = hex('#d0c6a0');
 const TEAL = hex('#2f6f78');
 const GREYBLUE = hex('#8fa8c0');
 const FOREST = hex('#33432f');
