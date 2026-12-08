@@ -58,17 +58,18 @@ function terrain(x: number, y: number, seed: number, octaves: number): number {
 const N = Math.max(32, Math.min(512, Math.round(num('grid', 256)))); // vertices per side
 const scale = num('scale', 5); // noise cells across the land: more means more, smaller mountains
 const height = num('height', 1);
-const seed = Math.round(num('seed', 0));
+const SEED = Math.round(num('seed', 0));
 const H = new Float32Array(N * N);
 for (let j = 0; j < N; j++)
   for (let i = 0; i < N; i++) {
     const x = i / (N - 1),
       y = j / (N - 1);
     // a little lift so the mountains stand above valley floors, not a sea of bumps
-    const t = terrain(x * scale + 11.3, y * scale + 7.1, seed, 9);
+    const t = terrain(x * scale + 11.3, y * scale + 7.1, SEED, 9);
     H[j * N + i] = 0.09 * height * (t + 0.6 * Math.max(0, t) * Math.max(0, t));
   }
-const at = (i: number, j: number): number => H[Math.min(N - 1, Math.max(0, j)) * N + Math.min(N - 1, Math.max(0, i))];
+const at = (i: number, j: number): number =>
+  H[Math.min(N - 1, Math.max(0, j)) * N + Math.min(N - 1, Math.max(0, i))] ?? 0;
 const verts = new Float32Array(N * N * 6);
 const step = 1 / (N - 1);
 for (let j = 0; j < N; j++)
@@ -149,11 +150,12 @@ function frame(): void {
   const rx = -fz,
     rz = fx,
     rl = Math.hypot(rx, rz);
-  const r = [rx / rl, 0, rz / rl];
-  const u = [r[1] * fz - r[2] * fy, r[2] * fx - r[0] * fz, r[0] * fy - r[1] * fx];
-  const e = [ex, ey, ez],
-    f = [fx, fy, fz];
-  const dot = (p: number[], s: number[]): number => p[0] * s[0] + p[1] * s[1] + p[2] * s[2];
+  const r: [number, number, number] = [rx / rl, 0, rz / rl];
+  const u: [number, number, number] = [r[1] * fz - r[2] * fy, r[2] * fx - r[0] * fz, r[0] * fy - r[1] * fx];
+  const e: [number, number, number] = [ex, ey, ez],
+    f: [number, number, number] = [fx, fy, fz];
+  const dot = (p: number[], s: number[]): number =>
+    (p[0] ?? 0) * (s[0] ?? 0) + (p[1] ?? 0) * (s[1] ?? 0) + (p[2] ?? 0) * (s[2] ?? 0);
   // prettier-ignore
   const view = [r[0], u[0], -f[0], 0, r[1], u[1], -f[1], 0, r[2], u[2], -f[2], 0, -dot(r, e), -dot(u, e), dot(f, e), 1];
   const ft = 1 / Math.tan((state.fov * Math.PI) / 360),
