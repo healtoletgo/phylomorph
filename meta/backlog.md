@@ -5,6 +5,11 @@ the top. Order of values: simple >> normal >> elegant >> visually spectacular >>
 zoom, pan and animation. No gates.
 
 ## Open
+- [ ] Night, the real cause under 356ee32: the ink pass never registers `uMoon`, so drops have no moon direction; and
+  the mesh's moon `cloudShade` read ~.06 everywhere (a near-total deck shadow from a high moon with few clouds: the
+  moon key's vector, length or elevation is wrong). 356ee32 turns the deck off for the moon key, which reads well but
+  is a branch over a bug. Register uMoon in the ink pass, fix the moon's cloudShade, then take the branch out. Meadow now
+  brighter than the blades at night (99,144,138 vs 37,65,61).
 - [ ] Ship script: its own `git stash`/pop leaves "stash entry kept" after most ships (the commit lands); the stash pile
   in the worktrees grows. Replace the stash with a patch file (git diff > p; reset; git apply p).
 - [ ] Cirrus (8467585): combed streaks, pink at sunset; still blobby, not feathered or curled; sparse at sunset.
