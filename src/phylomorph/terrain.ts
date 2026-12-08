@@ -29,7 +29,7 @@ export function landStream(): number {
 }
 
 /** the form's constants, in one place for the shader and the readers */
-export const MATTER = { snowLine: 2900, rockSlope: [44, 56], snowSlope: [34, 48], greenTop: [800, 1500] } as const;
+export const MATTER = { snowLine: 1750, rockSlope: [44, 56], snowSlope: [34, 48], greenTop: [300, 750] } as const;
 
 export const GLSL_TERRAIN = /* glsl */ `
 uniform float uLand;
@@ -88,12 +88,12 @@ float peaks(vec2 p, float cell, uint st, float eMin, out float top) {
   for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
     ivec2 c = ic + ivec2(i, j);
     vec2 ctr = (vec2(c) + 0.5 + 0.7 * (vec2(rnd(c, st, 1u), rnd(c, st, 2u)) - 0.5)) * cell;
-    float env = smoothstep(7500.0, 12500.0, ctr.y) * (1.0 - 0.6 * smoothstep(0.0, 5000.0, ctr.x));
+    // a ring of mountains round the plain: from about 7 km out to the land's edge
     float rc = length(ctr);
-    if (rc > 14000.0) env = max(env, smoothstep(14500.0, 18500.0, rc) * smoothstep(6000.0, 12000.0, -coast(ctr)));
+    float env = smoothstep(9000.0, 12000.0, rc) * (1.0 - smoothstep(18000.0, 19800.0, rc));
     env *= step(eMin, rnd(c, st, 9u));
     if (env <= 0.0) continue;
-    float H = (1500.0 + 2500.0 * pow(rnd(c, st, 3u), 0.8)) * (0.45 + 0.55 * env);
+    float H = (700.0 + 1300.0 * pow(rnd(c, st, 3u), 0.8)) * (0.45 + 0.55 * env);
     float r = H / tan(radians(36.0 + 14.0 * rnd(c, st, 4u)));
     int n = 3 + int(floor(rnd(c, st, 5u) * 3.0));
     float rot = 6.2831853 * rnd(c, st, 6u);
@@ -134,7 +134,8 @@ float hills(vec2 p, float cell, uint st) {
 // how far past the shore p lies (metres, negative on land): a broad tilt (low toward the north-east, high toward the range)
 // bent by continental noise at three scales: the one coast, bays and headlands, and the sea is where this is above zero
 float coast(vec2 p) {
-  // the sea is a bay opening east: a curve (the shore bows away on both sides), headlands and a beach line bending it
+  // no sea for now: the land is a plain ringed with mountains (the bay below is kept for when the sea comes back)
+  return -1e4;
   float tilt = 0.95 * p.x - 380.0 - p.y * p.y / 3200.0;
   return tilt + 1400.0 * gn(p / 5200.0 + 5.0, 70u).x + 420.0 * gn(p / 1700.0, 71u).x + 90.0 * gn(p / 520.0, 72u).x;
 }
@@ -162,12 +163,13 @@ float rawLand(vec2 p, float R, float inland) {
   float pk = peaks(p, 4000.0, 100u, 0.15, top);
   float gul = 0.0;
   if (pk > 0.0) {
-    float u = pk / 3200.0;
+    float u = pk / max(top, 1.0);
     float rid = (1.0 - abs(gn(p / 650.0, 110u).x) * 1.414) * 0.6 + (1.0 - abs(gn(p / 280.0, 111u).x) * 1.414) * 0.4;
-    gul = 0.07 * 3000.0 * (rid - 0.5) * smoothstep(0.95, 0.55, u) * smoothstep(0.0, 0.12, u);
+    gul = 0.05 * top * (rid - 0.5) * smoothstep(0.95, 0.55, u) * smoothstep(0.0, 0.12, u);
   }
   float range = max(pk + gul, 0.0) * inland;
-  return knoll + hl + range + lift;
+  // for now the plain is flat and the mountains alone stand on it (the knoll, hills and tilt above are kept, unused)
+  return range + 0.0 * (knoll + hl + lift);
 }
 float kept(float x, float f) { return 0.5 * (x + f + sqrt((x - f) * (x - f) + 100.0)); }
 float terrainHeight(vec2 p) {
