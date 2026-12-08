@@ -423,7 +423,7 @@ export const NIGHT_STOPS = 3;
 /** the screen's level for a white surface in full sun */
 const EXPOSE = 1.6;
 /** how much of the fall of the light the eye makes up at once, before the dark floor takes over (0: none, 1: all of it) */
-const ADAPT = 0.4;
+const ADAPT = 0.7;
 const noonLights = new Map<number, number>(); // by the eye's height
 /** The eye's exposure for a sun direction, from the model's own light: the light on a level surface at the eye, E (units of the
  * sun's irradiance). The gain is the day's while E is within NIGHT_STOPS of noon's, then rises as E falls, so the dark scene sits

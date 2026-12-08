@@ -942,7 +942,7 @@ const MOON_DISC = MOON_SHARE * SUN_RADIANCE * 0.12;
 /** the brightest the moon's lit face is drawn, on the screen (before the tone pass), so its surface and phase stay readable at night */
 const MOON_SCREEN = 0.9;
 /** the brightest the sun's disc is drawn, on the screen: it keeps its hue and sits here once over (the same rule as the moon), so the tone pass never bleaches it; the glow and sky round it carry the brightness */
-const SUN_SCREEN = 8;
+const SUN_SCREEN = 2.5;
 const MOON_GLSL = `
 uniform vec3 uMoonD, uRing; uniform sampler2D uMoonMap;
 const float MDISC=${(DRAW_K * MOON_RADIUS).toFixed(5)}; // the moon's drawn radius: its true radius magnified by the one DRAW_K
@@ -995,7 +995,7 @@ void main(){ vec2 p=vec2(vUv.x, 1.-vUv.y)*uRes; vec3 w=airRay(viewRay(p)); vec3 
     airSky(roundAbout(w,uSun,p),S,T,Ts,G);
     float ds=discAngle(p,uSun); vec4 mn=moonSphere(roundAbout(w,uMoonD,p));
     // SUN LOOK: the disc keeps its colour through the exposure (a hue-preserving soft cap: gold to orange-red as the air reddens it, white only when little air reddens it), and a glow of its own round it
-    float ew=.0012; float dk=1.-smoothstep(DISC-ew,DISC+.2*ew,ds); vec3 Dx=(1.-G)*T*${SUN_RADIANCE}.*vec3(1.,.96,.85)*dk*(1.-mn.a); float Dm=max(Dx.r,max(Dx.g,Dx.b))*uRad.y; Dx=pow(Dx/max(max(Dx.r,max(Dx.g,Dx.b)),1e-9),vec3(.9))*Dm/max(uRad.y,1e-9); Dx*=Dm>${SUN_SCREEN.toFixed(2)} ? ${SUN_SCREEN.toFixed(2)}/Dm : 1.; // the disc is drawn at its own level, like the moon: its brightest channel never passes SUN_SCREEN, so the tone pass does not bleach the hue
+    float ew=.0012; float dk=1.-smoothstep(DISC-ew,DISC+.2*ew,ds); vec3 Dx=(1.-G)*T*${SUN_RADIANCE}.*vec3(1.,.96,.85)*dk*(1.-mn.a); float Dm=max(Dx.r,max(Dx.g,Dx.b))*uRad.y; Dx=pow(Dx/max(max(Dx.r,max(Dx.g,Dx.b)),1e-9),vec3(2.2))*Dm/max(uRad.y,1e-9); Dx*=Dm>${SUN_SCREEN.toFixed(2)} ? ${SUN_SCREEN.toFixed(2)}/Dm : 1.; // the disc is drawn at its own level, like the moon: its brightest channel never passes SUN_SCREEN, so the tone pass does not bleach the hue
     vec3 Hx=(1.-G)*T*${SUN_RADIANCE}.*vec3(1.,.8,.5)*(.00005*exp(-ds/.04)+.000004*exp(-ds/.2))*(1.-mn.a)*smoothstep(-.02,.06,uSun.y); float Hm=max(Hx.r,max(Hx.g,Hx.b))*uRad.y; vec3 Dd=Dx; Dx+=Hx*(Hm>1e-6 ? .8*(1.-exp(-Hm/.8))/Hm : 1.); // the glow is the sun disc scattered: none while the sun is below the horizon (the exposure at night would lift it to white)
     float dm=dk*(1.-mn.a)*(1.-G); vec3 X=S*(1.-dm)+Dx+G*vec3(.04,.055,.07)*uE/PI*T+(1.-G)*T*(${SKY_GLOW.toExponential(1)}*(1.+5.*pow(1.-max(w.y,0.),4.))*vec3(.5,.7,1.)
       +min(${MOON_DISC.toExponential(1)}, ${MOON_SCREEN.toFixed(2)}/max(uRad.y,1e-6))*mn.rgb*mn.a); // the moon is drawn at its own level: the eye adapted to the dark would burn it flat white, so its lit face never passes MOON_SCREEN
