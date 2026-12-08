@@ -5,6 +5,7 @@
 import { compile } from '../terrain.ts';
 
 declare const __COMMIT__: string;
+declare const __BUILT__: string;
 
 // any hash value is a number or a range "min,max" (a single value means min = max)
 const range = (k: string, d: number): [number, number] => {
@@ -393,9 +394,9 @@ addEventListener('hashchange', () => apply());
   closer.style.cssText =
     'font:20px/1 system-ui;color:#fff;background:none;border:0;padding:0 2px 4px 8px;cursor:pointer';
   closer.addEventListener('click', () => box?.removeAttribute('open'));
-  // which version this is: the build's hash of the source (the same one every page shows)
+  // which version this is: when it was built, and the build's hash of the source (the same one every page shows)
   const ver = document.createElement('div');
-  ver.textContent = `version ${typeof __COMMIT__ === 'string' ? __COMMIT__ : 'unknown'}`;
+  ver.textContent = `built ${typeof __BUILT__ === 'string' ? __BUILT__ : '?'} · ${typeof __COMMIT__ === 'string' ? __COMMIT__ : '?'}`;
   ver.style.cssText = 'opacity:0.7';
   const head = document.createElement('div');
   head.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin:0 0 4px';
