@@ -13,7 +13,6 @@ import {
   type Rgb,
   radiusAt,
 } from '../ink/index.ts';
-import { worldNumber } from '../ink/number.ts';
 import { buildField, matter, readHeight, slopeDeg } from './field.ts';
 
 export { readHeight };
@@ -25,84 +24,10 @@ const AROUND = 400;
 /** the rim's thickness, in drawn metres */
 const RIM = 0.5;
 
-const lattice = (ix: number, iy: number, part: number): number => {
-  let h =
-    Math.imul(ix, 0x1b873593) ^ Math.imul(iy, 0x85ebca6b) ^ Math.imul(part * 977 + worldNumber() * 131 + 1, 0xc2b2ae35);
-  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
-  h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
-  return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
-};
 const smooth = (a: number, b: number, v: number): number => {
   const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
-/** value noise 0..1 */
-function noise(x: number, y: number, part: number): number {
-  const ix = Math.floor(x);
-  const iy = Math.floor(y);
-  const u = x - ix;
-  const v = y - iy;
-  const s = u * u * (3 - 2 * u);
-  const t = v * v * (3 - 2 * v);
-  const a = lattice(ix, iy, part);
-  const b = lattice(ix + 1, iy, part);
-  const c = lattice(ix, iy + 1, part);
-  const d = lattice(ix + 1, iy + 1, part);
-  return a + (b - a) * s + (c - a) * t + (a - b - c + d) * s * t;
-}
-function fbm(px: number, py: number, part: number, octaves = 4): number {
-  let x = px;
-  let y = py;
-  let sum = 0;
-  let amp = 0.5;
-  let norm = 0;
-  for (let o = 0; o < octaves; o++) {
-    sum += amp * noise(x, y, part + o);
-    norm += amp;
-    x *= 2.03;
-    y *= 2.03;
-    amp *= 0.5;
-  }
-  return sum / norm;
-}
-
-/** value noise of a base wavelength (metres) in real (x, z), whose octaves each fade out where the person would see their
- * features smaller than a few pixels: an octave of wavelength w shows fully when w > R / 8 and not at all when w < R / 24. */
-function seenNoise(x: number, z: number, part: number, wave: number, R: number, octaves = 4): number {
-  let sum = 0;
-  let amp = 0.5;
-  let norm = 0;
-  let w = wave;
-  for (let o = 0; o < octaves; o++) {
-    const seen = smooth(R / 24, R / 8, w);
-    sum += amp * (seen * noise(x / w + o * 7.3, z / w + o * 3.1, part + o) + (1 - seen) * 0.5);
-    norm += amp;
-    w /= 2.03;
-    amp *= 0.5;
-  }
-  // an octave that has faded leaves its middle value behind, so nothing jumps
-  return sum / norm;
-}
-
-/** the slope (dh/dx, dh/dz) of the ground's small relief at real (x, z), seen from real distance R */
-function lumpSlope(x: number, z: number, R: number): [number, number] {
-  let gx = 0;
-  let gz = 0;
-  let amp = 0.5;
-  for (const [w, part] of [
-    [4, 81],
-    [1.3, 82],
-    [0.42, 83],
-  ] as const) {
-    const seen = smooth(R / 10, R / 4, w) * (1 - smooth(150, 450, R));
-    const e = w / 6;
-    const h = (u: number, v: number): number => noise(u / w, v / w, part);
-    gx += (amp * seen * (h(x + e, z) - h(x - e, z))) / ((2 * e) / w);
-    gz += (amp * seen * (h(x, z + e) - h(x, z - e))) / ((2 * e) / w);
-    amp *= 0.8;
-  }
-  return [gx * 6, gz * 6];
-}
 
 const SEA = -14;
 /** the water's surface: the sea's own thing, flat at sea level, through the same compression as the land */
@@ -128,15 +53,11 @@ const STOPS: [number, Rgb][] = [
   [900, hex('#9aa45f')],
   [3000, hex('#86a07e')],
   [5500, hex('#8eaaa6')],
-  [8000, hex('#a4b2cc')],
-  [14000, hex('#b6b8d8')],
-  [20400, hex('#c8c0e2')],
+  [8000, hex('#98aac0')],
+  [14000, hex('#a4b4cc')],
+  [20400, hex('#b0bcd4')],
 ];
-const OCHRE = hex('#a3a652');
 const MEADOW = hex('#8fa650');
-const LUSH = hex('#4f7a2a');
-const STRAW = hex('#8fa24e');
-const CLOVER = hex('#6f9a3c');
 const EARTH = hex('#7b6643');
 const mix = (a: Rgb, b: Rgb, k: number): Rgb => a.map((v, i) => v + ((b[i] ?? v) - v) * k) as unknown as Rgb;
 /** the colour ramp by real distance: olive near, sage, then blue-green, blue-grey and lavender outward */
@@ -167,12 +88,9 @@ function steepNear(R: number, a: number): number {
  * golden ochre meadows across the middle, then blue-green, blue-grey and lavender on the mountains, less saturated outward */
 export function colourAt(R: number, a = 0): Rgb {
   const plain = ramp(Math.min(R, 900)); // plains, meadows and coast keep their own colours to the rim; the blues are the mountains'
-  const x = R * Math.cos(a);
-  const z = R * Math.sin(a);
   const sea = shoreAt(R, a);
-  const f = fbm(x / 130 + 11, z / 130 + 11, 60, 2);
-  const meadow = mix(MEADOW, OCHRE, smooth(0.45, 0.66, f));
-  const share = smooth(20, 140, R) * (1 - smooth(2500, 7000, R)) * 0.75;
+  const meadow = MEADOW;
+  const share = smooth(20, 140, R) * (1 - smooth(2500, 7000, R)) * 0.9;
   const hill = 1 - smooth(40, 200, readHeight(R, a)); // meadow stays on low ground; a mountain's face is never tinted
   const high = readHeight(R, a);
   const m = matter(R, a);
@@ -180,8 +98,7 @@ export function colourAt(R: number, a = 0): Rgb {
   const range = Math.max(smooth(150, 600, high), smooth(14, 30, steepNear(R, a)));
   // the mountains' own colour: dark forest on the lower slopes, grey-brown rock above; the air makes them blue with distance
   // snow lies in streaks: ridged noise breaks it, so rock shows between (the gullies), and it thins at the edges
-  const ridged = 1 - Math.abs(fbm(x / 700 + 5, z / 700 + 5, 61, 3) - 0.5) * 2;
-  const snow = m.snow * smooth(0.45, 0.75, ridged);
+  const snow = m.snow;
   const forest = mix(FOREST, FOREST_FAR, smooth(2500, 12000, R)); // far land takes the near colours; the air does the blueing
   const slope = mix(mix(forest, ROCK, Math.max(m.rock, smooth(900, 1900, high))), SNOW, snow);
   const far = mix(mix(plain, meadow, share * hill), slope, range);
@@ -189,12 +106,8 @@ export function colourAt(R: number, a = 0): Rgb {
   // in the open patch where the person stands
   const near = 1 - smooth(8, 22, R);
   if (near <= 0) return seaColour(far, sea);
-  const patch = seenNoise(x + 40, z + 40, 70, 3, R, 3);
-  const grain = seenNoise(x, z, 75, 0.7, R, 2);
-  let c = mix(LUSH, STRAW, smooth(0.38, 0.62, patch));
-  c = mix(c, CLOVER, smooth(0.62, 0.8, grain) * 0.6);
-  c = mix(c, mix(c, [0, 0, 0] as unknown as Rgb, 0.22), smooth(0.55, 0.3, grain) * 0.5);
-  c = mix(c, EARTH, 1 - smooth(0.7, 1.5, R + (grain - 0.5) * 0.8));
+  let c = MEADOW;
+  c = mix(c, EARTH, 1 - smooth(0.7, 1.5, R));
   return seaColour(mix(far, c, near), sea);
 }
 
@@ -203,7 +116,7 @@ const TEAL = hex('#2f6f78');
 const GREYBLUE = hex('#8fa8c0');
 const FOREST = hex('#33432f');
 const FOREST_FAR = hex('#58783f');
-const ROCK = hex('#6a5f55');
+const ROCK = hex('#6e7078');
 const SNOW = hex('#eef0f4');
 const BEDDARK = hex('#3f6a66');
 /** sand on the beach band, then a seabed of sand going dark with depth; the water is its own surface over it */
@@ -292,23 +205,6 @@ function landWorld(radii: number[], tri: Uint32Array, ex: number, ez: number): W
     }
   });
   const nrm = normals(pos, tri, AROUND);
-  // the ground's own small relief, of real size (lumps of 4 m, 1.3 m and 0.4 m), tilts the normal so a raking sun finds it: each
-  // size shows only where it spans a few mesh cells, so the near ground is fine and the far ground broad
-  radii.forEach((R, i) => {
-    if (R > 460) return;
-    for (let j = 0; j < AROUND; j++) {
-      const a = (j / AROUND) * Math.PI * 2;
-      const x = ex + R * Math.cos(a);
-      const z = ez + R * Math.sin(a);
-      const k = (i * AROUND + j) * 3;
-      const [gx, gz] = lumpSlope(x, z, R);
-      const nx = (nrm[k] ?? 0) - gx;
-      const ny = nrm[k + 1] ?? 1;
-      const nz = (nrm[k + 2] ?? 0) - gz;
-      const l = Math.hypot(nx, ny, nz) || 1;
-      nrm.set([nx / l, ny / l, nz / l], k);
-    }
-  });
   const RS = 3;
   const CS = 5;
   const ri = [...new Set([...Array.from({ length: Math.ceil(rows / RS) }, (_, k) => k * RS), rows - 1])];

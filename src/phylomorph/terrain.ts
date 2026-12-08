@@ -29,7 +29,7 @@ export function landStream(): number {
 }
 
 /** the form's constants, in one place for the shader and the readers */
-export const MATTER = { snowLine: 2700, rockSlope: [40, 52], snowSlope: [26, 38], greenTop: [1500, 2300] } as const;
+export const MATTER = { snowLine: 3500, rockSlope: [40, 52], snowSlope: [26, 38], greenTop: [1500, 2300] } as const;
 
 export const GLSL_TERRAIN = /* glsl */ `
 uniform float uLand;
@@ -81,7 +81,7 @@ float alpine(vec2 p) {
   dome = dome * dome * (3.0 - 2.0 * dome);
   vec2 q = w / 9500.0;
   float a = 0.0, b = 1.0; vec2 d = vec2(0.0);
-  for (int k = 0; k < 5; k++) {
+  for (int k = 0; k < 3; k++) {
     vec3 n = gn(q, 90u + uint(k));
     float r = 1.0 - abs(n.x) * 1.414;
     d += -sign(n.x) * n.yz * 1.414 * 0.3;
@@ -101,13 +101,11 @@ float rawLand(vec2 p, float R, float inland) {
   float tame = (0.3 + 0.7 * inland) * (1.0 - 0.85 * smoothstep(0.0, 700.0, p.x));
   float lift = 36.0 * inland - 320.0 * smoothstep(30.0, 800.0, p.x);
   // the meadow: swells 300 to 1000 m across, rolling 20 to 120 m; fine cover fades with distance
-  float m = 230.0 * swells(p / 1100.0, 10u, 3) * tame * smoothstep(80.0, 500.0, R);
-  m += 45.0 * swells(p / 330.0, 14u, 2) * tame * smoothstep(40.0, 400.0, R);
-  m += 0.25 * swells(p / 5.0, 12u, 2) * (1.0 - smoothstep(20.0, 100.0, R)) * smoothstep(1.0, 2.2, R);
+  float m = 380.0 * swells(p / 1500.0, 10u, 2) * tame * smoothstep(80.0, 500.0, R);
   // the foothills: long ridges running along the range, 300 to 900 m
   float s = p.y;
   vec2 fp = vec2(p.x / 1.8, p.y) / 2600.0;
-  float foot = (0.55 + swells(fp, 40u, 3)) * (450.0 + 550.0 * smoothstep(3000.0, 10000.0, s));
+  float foot = (0.55 + swells(fp, 40u, 2)) * (450.0 + 550.0 * smoothstep(3000.0, 10000.0, s));
   foot *= smoothstep(1200.0, 5500.0, s) * inland * (1.0 - 0.9 * smoothstep(0.0, 1200.0, p.x));
   // the range: peaks to 4 km standing behind the foothills, easing toward the sea
   float env = smoothstep(8500.0, 14500.0, s) * (1.0 - 0.6 * smoothstep(0.0, 5000.0, p.x));
@@ -116,8 +114,8 @@ float rawLand(vec2 p, float R, float inland) {
   float ringAt = 0.5 + 0.5 * gn(p / 7000.0 + 9.0, 50u).x * 1.4;
   float ring = (350.0 + 900.0 * clamp(ringAt, 0.0, 1.0) + 700.0 * clamp(0.5 + swells(p / 2400.0, 52u, 3), 0.0, 1.0)) * smoothstep(2500.0, 9000.0, R) * inland * smoothstep(8000.0, 12500.0, -coast(p));
   // rolling hills: broad smooth rolls 700 m to 2 km, rising with distance so line after line stands over the one in front
-  float roll = (90.0 + 650.0 * smoothstep(600.0, 7000.0, R)) * swells(vec2(p.x / 3.0, p.y) / 1000.0 + 70.0, 30u, 2) * tame * smoothstep(500.0, 2500.0, R);
-  roll += 70.0 * smoothstep(3000.0, 12000.0, R) * swells(vec2(p.x, p.y * 1.6) / 800.0 + 40.0, 34u, 2) * tame;
+  float roll = (160.0 + 650.0 * smoothstep(600.0, 7000.0, R)) * swells(vec2(p.x / 2.0, p.y) / 1300.0 + 70.0, 30u, 2) * tame * smoothstep(300.0, 1800.0, R);
+  roll += 160.0 * smoothstep(1500.0, 9000.0, R) * swells(vec2(p.x, p.y * 1.4) / 1700.0 + 40.0, 34u, 1) * tame;
   // the far range: taller and farther than the first, behind it; snow comes from its height
   float farEnv = smoothstep(14500.0, 18500.0, R) * smoothstep(6000.0, 12000.0, -coast(p)) * inland;
   float farRange = 3300.0 * pow(alpine(p * 0.8 + 40000.0), 1.3) * farEnv;
