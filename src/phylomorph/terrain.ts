@@ -81,31 +81,57 @@ float smaxK(float a, float b, float k) {
 }
 float coast(vec2 p);
 float knollAt(float R, float inland);
-// peaks: one pyramid per cell (3 to 5 planar faces, random turn), ridges straight from summit to base; max() makes saddles
-float peaks(vec2 p, float cell, uint st, float eMin, out float top) {
+// one pyramid (n planar faces) of height H, face slope r out, turned by rot; the base flares out as a talus (power > 1)
+float pyr(vec2 q, float H, float r, float rot, int n) {
+  float f = -1e9;
+  for (int k = 0; k < 5; k++) {
+    if (k >= n) break;
+    float a = rot + 6.2831853 * float(k) / float(n);
+    f = max(f, dot(q, vec2(cos(a), sin(a))));
+  }
+  return H * pow(max(1.0 - f / r, 0.0), 1.3);
+}
+// peaks: one massif per cell: a main pyramid and three spurs, each ending in a lower peak on a ridge (the bisector of two faces),
+// the spurs with a smaller peak of their own; max() of planar faces keeps ridges crisp and makes saddles. One band of the ring.
+float peaks(vec2 p, float cell, uint st, float r0, float r1, float h0, float hs, float eMin, inout float best, inout float top) {
   vec2 g = p / cell; ivec2 ic = ivec2(floor(g));
-  float best = 0.0; top = 1.0;
   for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
     ivec2 c = ic + ivec2(i, j);
     vec2 ctr = (vec2(c) + 0.5 + 0.7 * (vec2(rnd(c, st, 1u), rnd(c, st, 2u)) - 0.5)) * cell;
-    // a ring of mountains round the plain: from about 7 km out to the land's edge
     float rc = length(ctr);
-    float env = smoothstep(9000.0, 12000.0, rc) * (1.0 - smoothstep(18000.0, 19800.0, rc));
+    float env = smoothstep(r0, r0 + 2200.0, rc) * (1.0 - smoothstep(r1 - 1800.0, r1, rc));
     env *= step(eMin, rnd(c, st, 9u));
     if (env <= 0.0) continue;
-    float H = (700.0 + 1300.0 * pow(rnd(c, st, 3u), 0.8)) * (0.45 + 0.55 * env);
+    float H = (h0 + hs * pow(rnd(c, st, 3u), 0.8)) * (0.45 + 0.55 * env);
     float r = H / tan(radians(36.0 + 14.0 * rnd(c, st, 4u)));
     int n = 3 + int(floor(rnd(c, st, 5u) * 3.0));
     float rot = 6.2831853 * rnd(c, st, 6u);
-    vec2 q = p - ctr; float f = -1e9;
-    for (int k = 0; k < 5; k++) {
-      if (k >= n) break;
-      float a = rot + 6.2831853 * float(k) / float(n);
-      f = max(f, dot(q, vec2(cos(a), sin(a))));
+    vec2 q = p - ctr;
+    float h = pyr(q, H, r, rot, n);
+    for (int k = 0; k < 3; k++) {
+      uint kk = 20u + uint(k) * 4u;
+      float a = rot + 6.2831853 * (float(k) + 0.5 + 0.3 * (rnd(c, st, kk) - 0.5)) / 3.0 + 0.5 * rnd(c, st, kk + 3u);
+      float d = r * (0.4 + 0.3 * rnd(c, st, kk + 1u));
+      float Hc = H * (0.3 + 0.3 * rnd(c, st, kk + 2u));
+      vec2 qc = q - d * vec2(cos(a), sin(a));
+      float rcd = Hc / tan(radians(36.0 + 14.0 * rnd(c, st, kk + 3u)));
+      h = max(h, pyr(qc, Hc, rcd, rot + 1.7 * float(k), 4));
+      // a second, smaller peak further down the same spur
+      float d2 = d * 1.6;
+      float H2 = Hc * 0.55;
+      vec2 q2 = q - d2 * vec2(cos(a + 0.25 * (rnd(c, st, kk + 2u) - 0.5)), sin(a + 0.25 * (rnd(c, st, kk + 2u) - 0.5)));
+      h = max(h, pyr(q2, H2, H2 / tan(radians(42.0)), rot + 0.9 * float(k), 3));
     }
-    float h = H * (1.0 - f / r);
     if (h > best) { best = h; top = H; }
   }
+  return best;
+}
+float allPeaks(vec2 p, out float top) {
+  float best = 0.0; top = 1.0;
+  // three ranges in depth: the nearer lower and fewer, the farther taller
+  peaks(p, 2200.0, 110u, 9000.0, 12500.0, 380.0, 520.0, 0.45, best, top);
+  peaks(p, 3000.0, 120u, 12000.0, 15500.0, 700.0, 800.0, 0.3, best, top);
+  peaks(p, 3800.0, 100u, 15000.0, 19800.0, 1100.0, 1200.0, 0.15, best, top);
   return best;
 }
 // hills: one dome per cell, stretched along a random turn, 0.12 to 0.2 of its radius high, smooth-maxed with its neighbours
@@ -160,7 +186,7 @@ float rawLand(vec2 p, float R, float inland) {
   hl *= tame * min(1.0, inland * 8.0);
   // peaks: coarse cells over the range's envelope, with a little gully detail fading toward the summit
   float top;
-  float pk = peaks(p, 4000.0, 100u, 0.15, top);
+  float pk = allPeaks(p, top);
   float gul = 0.0;
   if (pk > 0.0) {
     float u = pk / max(top, 1.0);
