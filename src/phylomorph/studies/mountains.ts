@@ -4,6 +4,8 @@
 // sky light and distance haze. Drag to look round from where you stand; values come from the hash.
 import { compile } from '../terrain.ts';
 
+declare const __COMMIT__: string;
+
 // any hash value is a number or a range "min,max" (a single value means min = max)
 const range = (k: string, d: number): [number, number] => {
   const v = new URLSearchParams(location.hash.slice(1)).get(k);
@@ -389,9 +391,16 @@ addEventListener('hashchange', () => apply());
   closer.textContent = '×';
   closer.setAttribute('aria-label', 'Close parameters');
   closer.style.cssText =
-    'display:block;margin-left:auto;font:20px/1 system-ui;color:#fff;background:none;border:0;padding:0 2px 4px 8px;cursor:pointer';
+    'font:20px/1 system-ui;color:#fff;background:none;border:0;padding:0 2px 4px 8px;cursor:pointer';
   closer.addEventListener('click', () => box?.removeAttribute('open'));
-  panel?.append(closer);
+  // which version this is: the build's hash of the source (the same one every page shows)
+  const ver = document.createElement('div');
+  ver.textContent = `version ${typeof __COMMIT__ === 'string' ? __COMMIT__ : 'unknown'}`;
+  ver.style.cssText = 'opacity:0.7';
+  const head = document.createElement('div');
+  head.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin:0 0 4px';
+  head.append(ver, closer);
+  panel?.append(head);
   // a press anywhere outside the panel closes it
   document.addEventListener('pointerdown', (e) => {
     if (box?.open && !box.contains(e.target as Node)) box.removeAttribute('open');
