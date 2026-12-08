@@ -4,6 +4,7 @@
 // Drag to look round from where you stand; values come from the hash.
 import { compile } from '../terrain.ts';
 import { defaultParams, erosionFilter, fbm } from './erosion.ts';
+import { METHODS, type Method, shapeHeights } from './mountain-shapes.ts';
 
 declare const __COMMIT__: string;
 declare const __BUILT__: string;
@@ -15,6 +16,11 @@ const num = (k: string, d: number): number => {
 };
 
 // when the page was built, in the viewer's local time, like "Dec 8 8:42am"
+const methodName = (): Method => {
+  const v = new URLSearchParams(location.hash.slice(1)).get('method') as Method | null;
+  return v && METHODS.includes(v) ? v : 'filter';
+};
+
 const builtAt = (): string => {
   const d = typeof __BUILT__ === 'string' ? new Date(__BUILT__) : null;
   if (!d || Number.isNaN(d.getTime())) return '?';
@@ -61,18 +67,22 @@ function makeLand(): void {
   const ox = seed * 17.31 + 5.3,
     oy = seed * 9.77 + 2.9;
   H = new Float32Array(N * N);
-  for (let j = 0; j < N; j++)
-    for (let i = 0; i < N; i++) {
-      const x = i / (N - 1) + ox,
-        y = j / (N - 1) + oy;
-      // base: a few octaves, so big masses, raised to 0..1 around 0.5
-      const b = fbm(x, y, scale, 4, 2, 0.45);
-      const A = 0.25;
-      const base: [number, number, number] = [0.5 + A * b[0], A * b[1], A * b[2]];
-      const fade = Math.min(1, Math.max(-1, (base[0] - 0.5) / (A * 0.6)));
-      const d = erosionFilter(x, y, base, fade, q);
-      H[j * N + i] = (base[0] + d[0] - 0.5) * height;
-    }
+  const method = methodName();
+  if (method !== 'filter')
+    H = shapeHeights(method, { N, scale, seed, height, detail: q.octaves, erosion: num('erosion', 0.6) });
+  else
+    for (let j = 0; j < N; j++)
+      for (let i = 0; i < N; i++) {
+        const x = i / (N - 1) + ox,
+          y = j / (N - 1) + oy;
+        // base: a few octaves, so big masses, raised to 0..1 around 0.5
+        const b = fbm(x, y, scale, 4, 2, 0.45);
+        const A = 0.25;
+        const base: [number, number, number] = [0.5 + A * b[0], A * b[1], A * b[2]];
+        const fade = Math.min(1, Math.max(-1, (base[0] - 0.5) / (A * 0.6)));
+        const d = erosionFilter(x, y, base, fade, q);
+        H[j * N + i] = (base[0] + d[0] - 0.5) * height;
+      }
   const verts = new Float32Array(N * N * 6);
   const step = 1 / (N - 1);
   for (let j = 0; j < N; j++)
@@ -127,7 +137,7 @@ const state = { turn: num('turn', 0), tilt: num('tilt', 6), fov: num('fov', 50) 
 const LAND = ['height', 'scale', 'seed', 'sharpness', 'erosion', 'detail', 'grid'];
 let landKey = '';
 const apply = (only?: string): void => {
-  const key = LAND.map((k) => num(k, Number.NaN)).join(';');
+  const key = LAND.map((k) => num(k, Number.NaN)).join(';') + methodName();
   if (key !== landKey) {
     landKey = key;
     makeLand();
@@ -173,6 +183,11 @@ addEventListener('hashchange', () => apply());
   document.addEventListener('pointerdown', (e) => {
     if (box?.open && !box.contains(e.target as Node)) box.removeAttribute('open');
   });
+  const sel = document.createElement('select');
+  sel.setAttribute('aria-label', 'method');
+  for (const m of METHODS) sel.append(new Option(m, m, false, m === methodName()));
+  sel.addEventListener('change', () => put('method', sel.value));
+  panel?.append(sel);
   const rows: [string, string, number, number, number, number][] = [
     // key, label, default, min, max, step
     ['height', 'height', 1, 0, 3, 0.05],
