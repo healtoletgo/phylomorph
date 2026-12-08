@@ -3,6 +3,7 @@
 // function of (number, settings, age) that calls stroke(E, o); here stroke() records o on E.parts, and the page draws
 // the parts through the ink core (studies/grown.ts). Typed loosely on purpose: the code is the study's, line for line.
 import { partNo as studyPartNo } from './plants.ts';
+import { scatterRow } from './scatter.ts';
 
 const partNo = studyPartNo;
 function mulberry32(a) {
@@ -1377,11 +1378,9 @@ function drawFlower(E, no, age, x0, y0, z, S, P) {
 const farTufts = (no) => Array.from({ length: 9 }, (_, i) => tuftGenome(partNo(no, 'far:' + i), 7, 0, 1));
 function farRow(E, w, yb, z, S, no, x0 = 0, x1 = 1) {
   const T = farTufts(no);
-  T.forEach((G, i) => {
-    const r = rng(no, 'far:' + i + ':place'),
-      u = x0 + (x1 - x0) * ((i + 0.5 + (r() - 0.5) * 0.6) / T.length);
-    drawTuft(E, G, 1e3, u * w, yb + (r() - 0.5) * S * 0.04, z + i * 0.001, S * (0.8 + 0.4 * r()), 'foxtail');
-  });
+  scatterRow(rng, no, 'far', T.length, x0, x1, (i, u, r) =>
+    drawTuft(E, T[i], 1e3, u * w, yb + (r() - 0.5) * S * 0.04, z + i * 0.001, S * (0.8 + 0.4 * r()), 'foxtail'),
+  );
 }
 
 /** the six workshops, as the study laid them out: how long each grows, its settings, where its ground is, and how it draws */

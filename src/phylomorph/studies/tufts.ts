@@ -4,6 +4,7 @@
 // (`farTufts`' genome), so detail goes by distance from the eye. All drops are world drops, like the tree's leaves.
 import { type Drop, stroke } from '../../ink/index.ts';
 import { drawTuft, partNo, record, rng, tuftGenome } from '../growth.ts';
+import { scatter } from '../scatter.ts';
 import { itemsOf } from './grown.ts';
 
 type V = [number, number, number];
@@ -90,25 +91,13 @@ export function makeTufts(
     const u = Math.max(d - 1.4, 0.4) / span;
     return (count * 0.8 * u ** -0.2) / (span * 2 * Math.PI * Math.max(d, 1.4));
   };
-  const tufts: Tuft[] = [];
-  const [ex, ez] = eye;
-  for (let i = Math.floor(ex - reach); i < ex + reach; i++)
-    for (let j = Math.floor(ez - reach); j < ez + reach; j++) {
-      const d = Math.hypot(i + 0.5 - ex, j + 0.5 - ez);
-      if (d < 1.4 || d > reach) continue;
-      const r = rng(no, `cell:${i}:${j}`);
-      const lam = density(d);
-      for (let n = Math.floor(lam + r()); n > 0; n--) {
-        const x = i + r();
-        const z = j + r();
-        const keep = r();
-        const yaw = r() * Math.PI * 2;
-        const size = 1 + 1.1 * r();
-        const kind = Math.floor(r() * KINDS);
-        if (!dry(x, z) || keep > thick(x, z)) continue;
-        tufts.push({ at: [x, 0, z], yaw, size, kind });
-      }
-    }
+  const tufts = scatter(rng, no, eye, 1.4, reach, density, (r, x, z) => {
+    const keep = r();
+    const yaw = r() * Math.PI * 2;
+    const size = 1 + 1.1 * r();
+    const kind = Math.floor(r() * KINDS);
+    return dry(x, z) && keep <= thick(x, z) ? { at: [x, 0, z] as V, yaw, size, kind } : undefined;
+  });
   return { tufts, pieces };
 }
 
