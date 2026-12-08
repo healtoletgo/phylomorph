@@ -188,12 +188,12 @@ const withCirrus = (layers: readonly CloudLayer[]): readonly CloudLayer[] => {
     ...layers,
     {
       height: 9000,
-      coverage: 0.5,
+      coverage: 0.3,
       shape: 0.58,
-      density: 0.025,
+      density: 0.05,
       wind: [w[0] * k, w[1] * k],
       offset: [31000, 17000],
-      stretch: 3,
+      stretch: 6,
       fibre: 1,
     },
   ];
