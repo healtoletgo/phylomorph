@@ -116,6 +116,8 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
     drawAll();
   }, 1000 / BREATH_RATE);
 setWorld(Number(new URLSearchParams(location.hash.slice(1)).get('world') ?? 0));
+/** the plants (tree, grass, flowers) are drawn unless the hash says `plants=0` */
+const PLANTS = new URLSearchParams(location.hash.slice(1)).get('plants') !== '0';
 /** where the person stands: the one eye of the page. A link can move it: land.html#eye=40,-25 (x east, z north, in metres; stands on the ground there) */
 const eye: Eye = (() => {
   const [x = 0, z = 0] = (new URLSearchParams(location.hash.slice(1)).get('eye') ?? '0,0').split(',').map(Number);
@@ -178,7 +180,13 @@ const weatherNow = (): ReturnType<typeof weatherOf> => {
   return todays.w;
 };
 /** the wind drifts the clouds with the sun's time: one turn of the sun is a day */
-const skyAt = (_f: Frame): CloudSky => ({ layers: withCirrus(weatherNow().layers), time: state.phase * 86400 });
+const skyAt = (_f: Frame): CloudSky => ({
+  layers: covered(withCirrus(weatherNow().layers)),
+  time: state.phase * 86400,
+});
+/** Clouds, when set, is every layer's coverage, the high one's too; a layer with none is not drawn (0 is a clear sky) */
+const covered = (layers: readonly CloudLayer[]): readonly CloudLayer[] =>
+  state.clouds < 0 ? layers : layers.map((l) => ({ ...l, coverage: state.clouds })).filter((l) => l.coverage > 0);
 /** a thin high layer on the day's wind: 9 km, long cells combed along it, feathered; added when the day has none that high */
 const withCirrus = (layers: readonly CloudLayer[]): readonly CloudLayer[] => {
   if (layers.some((l) => l.height > 5000)) return layers;
@@ -330,80 +338,87 @@ function viewer(id: string, fromEye: boolean): void {
       material: { colour: hex('#3a7a80'), opacity: 0.82, sheen: 0.9 },
       mesh: () => ({ ...ground.sea }),
     });
-    // the tree: every point at its real place, through the compression; the page's breath sways it, more toward the top
-    const base = readHeight(Math.hypot(...TREE_AT), Math.atan2(TREE_AT[1], TREE_AT[0]));
-    const origin: V = [TREE_AT[0], base, TREE_AT[1]];
-    // the wind: the tree leans more toward its top, and each leaf swings on its own bone with its own lag (on the GPU, ink/sway.ts)
-    const wind = (): Wind => ({
-      amount: Math.sin(breath),
-      phase: breath,
-      base: origin[1],
-      height: 5.5,
-      lean: 0.18,
-      toward: [1, 0.4],
-      swing: 0.28,
-      across: [-0.37, 0, 0.93],
-    });
-    // the grass: the same wind with no lean of its own; each blade drop swings about its tuft's foot, tips more than roots
-    const grassWind = (): Wind => ({ ...wind(), lean: 0, swing: 0.3 });
-    const shift = (p: V): V => compress(p[0], p[1], p[2], COMPRESSION_RADIUS, state.squeeze, eye) as V;
-    /** detail by size on the page: a leaf's drops are its whole self when it is more than a few pixels, its blade alone when small, a few drops when tiny */
-    const lodOf = (f: Frame): { key: number; level: (i: number) => number } => {
-      const cam = camera(f);
-      const unit = f.h / 2 / Math.tan(cam.fov / 2);
-      const at = cam.at as V;
-      const level = (i: number): number => {
-        const lf = tree.leaves[i] as { at: V; len: number };
-        const d = Math.hypot(origin[0] + lf.at[0] - at[0], origin[1] + lf.at[1] - at[1], origin[2] + lf.at[2] - at[2]);
-        const px = (lf.len * unit) / Math.max(d, 0.3);
-        return px >= 26 ? 0 : px >= 8 ? 1 : 2;
+    if (PLANTS) {
+      // `plants=0` in the hash leaves them out: the land, the water, the sky's bodies and the light alone
+      // the tree: every point at its real place, through the compression; the page's breath sways it, more toward the top
+      const base = readHeight(Math.hypot(...TREE_AT), Math.atan2(TREE_AT[1], TREE_AT[0]));
+      const origin: V = [TREE_AT[0], base, TREE_AT[1]];
+      // the wind: the tree leans more toward its top, and each leaf swings on its own bone with its own lag (on the GPU, ink/sway.ts)
+      const wind = (): Wind => ({
+        amount: Math.sin(breath),
+        phase: breath,
+        base: origin[1],
+        height: 5.5,
+        lean: 0.18,
+        toward: [1, 0.4],
+        swing: 0.28,
+        across: [-0.37, 0, 0.93],
+      });
+      // the grass: the same wind with no lean of its own; each blade drop swings about its tuft's foot, tips more than roots
+      const grassWind = (): Wind => ({ ...wind(), lean: 0, swing: 0.3 });
+      const shift = (p: V): V => compress(p[0], p[1], p[2], COMPRESSION_RADIUS, state.squeeze, eye) as V;
+      /** detail by size on the page: a leaf's drops are its whole self when it is more than a few pixels, its blade alone when small, a few drops when tiny */
+      const lodOf = (f: Frame): { key: number; level: (i: number) => number } => {
+        const cam = camera(f);
+        const unit = f.h / 2 / Math.tan(cam.fov / 2);
+        const at = cam.at as V;
+        const level = (i: number): number => {
+          const lf = tree.leaves[i] as { at: V; len: number };
+          const d = Math.hypot(
+            origin[0] + lf.at[0] - at[0],
+            origin[1] + lf.at[1] - at[1],
+            origin[2] + lf.at[2] - at[2],
+          );
+          const px = (lf.len * unit) / Math.max(d, 0.3);
+          return px >= 26 ? 0 : px >= 8 ? 1 : 2;
+        };
+        return { key: Math.round(Math.log2(unit) * 3), level };
       };
-      return { key: Math.round(Math.log2(unit) * 3), level };
-    };
-    /** a tree layer laid out again only when the compression or the size step on the page changes (not for the sun, light, turn: the renderer puts those on the page) */
-    const kept = <T>(make: (f: Frame, lod: ReturnType<typeof lodOf>) => T, byLod = false): ((f: Frame) => T) => {
-      let key = '';
-      let out: T;
-      return (f) => {
-        const lod = lodOf(f);
-        const k = `${state.squeeze}|${byLod ? lod.key : ''}`;
-        if (k !== key || out === undefined) {
-          key = k;
-          out = make(f, lod);
-        }
-        return out;
+      /** a tree layer laid out again only when the compression or the size step on the page changes (not for the sun, light, turn: the renderer puts those on the page) */
+      const kept = <T>(make: (f: Frame, lod: ReturnType<typeof lodOf>) => T, byLod = false): ((f: Frame) => T) => {
+        let key = '';
+        let out: T;
+        return (f) => {
+          const lod = lodOf(f);
+          const k = `${state.squeeze}|${byLod ? lod.key : ''}`;
+          if (k !== key || out === undefined) {
+            key = k;
+            out = make(f, lod);
+          }
+          return out;
+        };
       };
-    };
-    s.add({
-      depth: 0.5,
-      material: { colour: WOOD_COLOUR, ...WOOD_MATERIAL },
-      wind,
-      drops: kept(() => woodAt(tree, (p: V) => shift(add3(origin, p))).map((d) => ({ ...d, sway: NO_SWAY }))),
-    });
-    s.add({
-      depth: 0.5,
-      material: { colour: LEAF_COLOUR, opacity: 1, ...LEAF_MATERIAL },
-      wind,
-      drops: kept((_f, lod) => leavesAt(tree, origin, shift, lod.level), true),
-    });
-    // the grass: full tufts within 7 m of the eye, the far row's tuft beyond
-    s.add({
-      depth: 0.5,
-      material: { colour: LEAF_COLOUR, ...LEAF_MATERIAL },
-      wind: grassWind,
-      drops: kept((f) => {
-        const at = camera(f).at as V;
-        return tuftsAt(
-          tufts,
-          (tf) =>
-            shift([tf.at[0], readHeight(Math.hypot(tf.at[0], tf.at[2]), Math.atan2(tf.at[2], tf.at[0])), tf.at[2]]),
-          (tf) => {
-            const d = Math.hypot(tf.at[0] - at[0], tf.at[2] - at[2]);
-            return d < 1.8 ? 0 : d < 5 ? 1 : d < 14 ? 2 : 3;
-          },
-        );
-      }, true),
-    });
+      s.add({
+        depth: 0.5,
+        material: { colour: WOOD_COLOUR, ...WOOD_MATERIAL },
+        wind,
+        drops: kept(() => woodAt(tree, (p: V) => shift(add3(origin, p))).map((d) => ({ ...d, sway: NO_SWAY }))),
+      });
+      s.add({
+        depth: 0.5,
+        material: { colour: LEAF_COLOUR, opacity: 1, ...LEAF_MATERIAL },
+        wind,
+        drops: kept((_f, lod) => leavesAt(tree, origin, shift, lod.level), true),
+      });
+      // the grass: full tufts within 7 m of the eye, the far row's tuft beyond
+      s.add({
+        depth: 0.5,
+        material: { colour: LEAF_COLOUR, ...LEAF_MATERIAL },
+        wind: grassWind,
+        drops: kept((f) => {
+          const at = camera(f).at as V;
+          return tuftsAt(
+            tufts,
+            (tf) =>
+              shift([tf.at[0], readHeight(Math.hypot(tf.at[0], tf.at[2]), Math.atan2(tf.at[2], tf.at[0])), tf.at[2]]),
+            (tf) => {
+              const d = Math.hypot(tf.at[0] - at[0], tf.at[2] - at[2]);
+              return d < 1.8 ? 0 : d < 5 ? 1 : d < 14 ? 2 : 3;
+            },
+          );
+        }, true),
+      });
+    }
     if (!fromEye) {
       s.add({ depth: 0, material: { colour: hex('#2a2520') }, mesh: () => ({ ...ground.rim }) });
       s.add({ depth: 0, material: { colour: hex('#e6dfcc') }, mesh: () => ({ ...standing }) });
