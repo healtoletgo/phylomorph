@@ -18,7 +18,7 @@ const num = (k: string, d: number): number => {
 // when the page was built, in the viewer's local time, like "Dec 8 8:42am"
 const methodName = (): Method => {
   const v = new URLSearchParams(location.hash.slice(1)).get('method') as Method | null;
-  return v && METHODS.includes(v) ? v : 'range';
+  return v && METHODS.includes(v) ? v : 'elevated';
 };
 
 const builtAt = (): string => {
