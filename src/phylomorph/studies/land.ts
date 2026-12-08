@@ -1,7 +1,7 @@
 import '../terrain-debug.ts';
 import { exposureFromAir, lightFromAir, phaseLevel, type SkyLight } from '../../ink/air.ts';
 import { loadMoonMap, MOON_TILT, moonSky, placeMoon, SYNODIC_DAYS } from '../../ink/bodies.ts';
-import { type CloudSky, weather as weatherOf } from '../../ink/clouds.ts';
+import { type CloudLayer, type CloudSky, weather as weatherOf } from '../../ink/clouds.ts';
 import { copyText, report } from '../../ink/diag.ts';
 import {
   type Camera,
@@ -178,7 +178,26 @@ const weatherNow = (): ReturnType<typeof weatherOf> => {
   return todays.w;
 };
 /** the wind drifts the clouds with the sun's time: one turn of the sun is a day */
-const skyAt = (_f: Frame): CloudSky => ({ layers: weatherNow().layers, time: state.phase * 86400 });
+const skyAt = (_f: Frame): CloudSky => ({ layers: withCirrus(weatherNow().layers), time: state.phase * 86400 });
+/** a thin high layer on the day's wind: 9 km, long cells combed along it, feathered; added when the day has none that high */
+const withCirrus = (layers: readonly CloudLayer[]): readonly CloudLayer[] => {
+  if (layers.some((l) => l.height > 5000)) return layers;
+  const w = layers[0]?.wind ?? [6, 2];
+  const k = 3 / Math.max(Math.hypot(w[0], w[1]), 1e-3);
+  return [
+    ...layers,
+    {
+      height: 9000,
+      coverage: 0.5,
+      shape: 0.58,
+      density: 0.025,
+      wind: [w[0] * k, w[1] * k],
+      offset: [31000, 17000],
+      stretch: 3,
+      fibre: 1,
+    },
+  ];
+};
 /** the sun's value keeps counting through the days; its way is one circle a day */
 const sunAt = (_f: Frame): V => sunWay(((state.phase % 1) + 1) % 1);
 /** the moon: on the sun's path run back by its age, then off the path by its latitude. The path turns about (-0.8, 0, 0.6), sunrise x up. */

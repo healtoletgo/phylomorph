@@ -13,6 +13,10 @@ export interface CloudLayer {
   wind: readonly [number, number];
   /** where the noise starts, in metres (from the weather's number) */
   offset?: readonly [number, number];
+  /** how much longer the cells are along the wind than across it (1 round; default from the shape: heaps about 1.15, streaks of high cloud up to 2.7) */
+  stretch?: number;
+  /** 0..1 feathering: the fine octaves keep the wind's grain (they turn less) and are combed apart across it into fibres. Default 0 */
+  fibre?: number;
 }
 /** the layers (any number up to MAX_LAYERS) and the time (s) the wind has drifted them */
 export interface CloudSky {
@@ -108,9 +112,9 @@ function noiseBytes(): Uint8Array {
 }
 
 // ---- the GLSL: one density, read by the sky (drawn, lit, hiding), the stars, and the land's shadow ----
-/** uCL: height, coverage, shape, density; uCW: wind (m/s), offset (m); uCT: the sun's light by layer and cosine from the point's own up; uCU: the moon's light at the layer's height; uCS: the count and the time */
+/** uCL: height, coverage, shape, density; uCW: wind (m/s), offset (m); uCF: stretch, fibre; uCT: the sun's light by layer and cosine from the point's own up; uCU: the moon's light at the layer's height; uCS: the count and the time */
 export const CLOUD_FIELD = `
-uniform sampler2D uCN; uniform vec4 uCL[${MAX_LAYERS}], uCW[${MAX_LAYERS}], uCS; uniform sampler2D uCT; uniform vec3 uCU[${MAX_LAYERS}];
+uniform sampler2D uCN; uniform vec4 uCL[${MAX_LAYERS}], uCW[${MAX_LAYERS}], uCF[${MAX_LAYERS}], uCS; uniform sampler2D uCT; uniform vec3 uCU[${MAX_LAYERS}];
 // the cloud at a real point q (metres, in the layer's plane): 0 clear .. 1 dense. Nothing repeats and nothing slides rigidly: each octave
 // is turned and scaled by its own (irrational) amount and drifts at its own speed while it circles slowly, so clouds change shape as
 // they move; a slow read gives banks and clear patches and a warp read bends the edges so they billow and tear.
@@ -118,7 +122,7 @@ vec2 cloudRot(vec2 v, float a){ float c=cos(a), s=sin(a); return vec2(c*v.x-s*v.
 float cloudDens(vec2 q, int i, float bias, float wide){
   vec4 L=uCL[i], W=uCW[i]; float s=L.z, t=uCS.y;
   float cell=8000.*pow(.0625,pow(s,.8))*mix(.16,1.,smoothstep(.3,.55,s)), tile=8.*cell; // low clouds are heaps a few hundred metres to a few km across, not banks of a hundred km
-  float stretch=1.+.15*(1.-smoothstep(0.,.3,s))+1.6*exp(-pow((s-.58)/.12,2.)); // streaks for cirrus
+  float stretch=uCF[i].x, fib=uCF[i].y; // cells longer along the wind; fibres combed across it
   vec2 wd=W.xy/max(length(W.xy),1e-3), pp=vec2(-wd.y,wd.x);
   vec2 base=q-W.xy*t+W.zw;
   vec2 rb=vec2(dot(base,wd)/stretch,dot(base,pp))/tile;
@@ -127,11 +131,12 @@ float cloudDens(vec2 q, int i, float bias, float wide){
   float bank=texture(uCN,rbank,bias+2.).r*.65+texture(uCN,cloudRot(rb,-1.1)*.43,bias+2.).g*.35;
   // the warp: bends every octave's read
   vec2 wp=vec2(texture(uCN,cloudRot(rb,2.1)*.8+vec2(t*2e-6,0.),bias+1.).b,texture(uCN,cloudRot(rb,-.4)*.8+vec2(.5,t*2e-6),bias+1.).a)-.5;
+  float fw=fib>0.?(texture(uCN,vec2(rb.x*.7,rb.y*9.)+vec2(.37,.11),bias).g-.5)*fib*.22:0.; // fibres: the fine octaves are pulled apart across the wind by a quick read along it
   float n=0.; float wt=0.; float a=.5;
   for(int k=0;k<4;k++){
     float fk=float(k);
     float sc=exp2(fk)*(1.+.13*sin(fk*2.3+1.)); // a size that is not an exact doubling
-    vec2 r=cloudRot(rb*(1.+.3*fk*mix(1.,bank,.5))*sc*.5+wp*(.09-.015*fk)*mix(.35,1.,smoothstep(.3,.55,s)),.9*fk+.35*fk*fk);
+    vec2 r=cloudRot((rb+vec2(0.,fw*step(1.5,fk)))*(1.+.3*fk*mix(1.,bank,.5))*sc*.5+wp*(.09-.015*fk)*mix(.35,1.,smoothstep(.3,.55,s)),(.9*fk+.35*fk*fk)*(1.-.9*fib));
     r+=vec2(.07*sin(t*5e-4*(1.+fk)+fk*1.7),.07*cos(t*4e-4*(1.+.7*fk)+fk))+vec2(fk*.173,fk*.311);
     vec4 tx=texture(uCN,r,bias); n+=a*(k==0?tx.r:k==1?tx.g:k==2?tx.b:tx.a); wt+=a; a*=.5; }
   n/=wt;
@@ -196,7 +201,7 @@ vec3 cloudsOver(vec3 w, vec3 X){
 `;
 
 // ---- the GL side: the noise texture and the uniforms ----
-export const CLOUD_NAMES = ['uCN', 'uCL', 'uCW', 'uCS', 'uCT', 'uCU'] as const;
+export const CLOUD_NAMES = ['uCN', 'uCL', 'uCW', 'uCF', 'uCS', 'uCT', 'uCU'] as const;
 const UNIT = 11;
 const SUN_UNIT = 12;
 const SUN_N = 256;
@@ -232,6 +237,10 @@ function sunTable(gl: WebGL2RenderingContext, heights: number[]): void {
   }
   gl.activeTexture(gl.TEXTURE0);
 }
+const smooth = (a: number, b: number, x: number): number => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
 const textures = new WeakMap<WebGL2RenderingContext, WebGLTexture>();
 /** set the clouds on the program in use: `at` finds a uniform of that program by name; the sun's direction sets each layer's light */
 export function setClouds(
@@ -264,14 +273,24 @@ export function setClouds(
   gl.uniform1i(at('uCN'), UNIT);
   const L = new Float32Array(MAX_LAYERS * 4);
   const W = new Float32Array(MAX_LAYERS * 4);
+  const F = new Float32Array(MAX_LAYERS * 4);
   const U = new Float32Array(MAX_LAYERS * 3);
   layers.forEach((l, i) => {
     L.set([l.height, l.coverage, l.shape, l.density], i * 4);
     W.set([l.wind[0], l.wind[1], l.offset?.[0] ?? 0, l.offset?.[1] ?? 0], i * 4);
+    const shape = l.shape;
+    F.set(
+      [
+        l.stretch ?? 1 + 0.15 * (1 - smooth(0, 0.3, shape)) + 1.6 * Math.exp(-(((shape - 0.58) / 0.12) ** 2)),
+        l.fibre ?? 0,
+      ],
+      i * 4,
+    );
     U.set(sunTransmittance(l.height, -sun[1]), i * 3);
   });
   gl.uniform4fv(at('uCL'), L);
   gl.uniform4fv(at('uCW'), W);
+  gl.uniform4fv(at('uCF'), F);
   sunTable(
     gl,
     layers.map((l) => l.height),
