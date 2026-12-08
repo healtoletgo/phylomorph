@@ -1263,7 +1263,7 @@ void main(){
   vec2 nxy=g3.xy/max(g3.w,1e-4); vec3 Nm=vec3(nxy, sqrt(max(0.,1.-dot(nxy,nxy)))); if(g2b(uv)>.5) Nm=normalize(vec3(nxy,.02)); // a back face shades as edge-on
   // In the same depth units for every surface, take off the local slope so a smooth surface does not shade itself.
   float sh=0., ksh=0., ao=0.;
-  float key=uKey.w*dr.w*(uRad.x>.5 ? 1.-uAmb : 1.); float mvis=g2v(uv); // in the air the key counts by its share of the light, so a key with none draws nothing and its direction may change unseen
+  float key=uKey.w*dr.w; float kS=uRad.x>.5 ? 1.-uAmb : 1.; float mvis=g2v(uv); // in the air the key counts by its share of the light, so a key with none draws nothing and its direction may change unseen
   // one route for every thing: vis takes the ridge (a mesh's horizon map, which already holds the deck), the ink's shadow (below) and the deck (cloudShade, which takes the key and gives back DECK_KEEP of it as dome light); one that does not apply is 1
   float ridgeV=mvis>=0. ? mvis : 1.;
   float deckV=1.;
@@ -1369,7 +1369,7 @@ void main(){
     lam=(lam+.5*dr.y)/(1.+.5*dr.y);
     float shade=clamp(.42*ksh+.12*sh,0.,.8), keyVis=vis(1.,shade,1.); // the key's shadow here, and what the shadow leaves of it
     if(amount>0.){ float kz=uKey.z/max(length(uKey.xyz),1e-3); vec3 kd=uKey.xyz/max(length(uKey.xyz),1e-3);
-      vec3 th=key*mix(uRad.x>.5 ? 1. : 1.-uAmb,${SSS_BEHIND.toFixed(2)},clamp(-kz,0.,1.))*vis(1.,.6*shade,1.)*(1.+${SSS_GAIN.toFixed(2)}*(1.-max(kz,0.)))
+      vec3 th=key*mix(1.-uAmb,${SSS_BEHIND.toFixed(2)},clamp(-kz,0.,1.))*vis(1.,.6*shade,1.)*(1.+${SSS_GAIN.toFixed(2)}*(1.-max(kz,0.)))
         *fwd(kd,viewRay(p))*through(sig,pathIn(uv,kd,H0,jit,size));
       scat+=th; scatBack+=th*clamp(-${SSS_BACK.toFixed(2)}*kz,0.,1.); }
     // THE LIGHT: key x vis x reach + ambient x open x colour. The key's share (1-uAmb) reaches what faces it; its vis is the shadow
@@ -1381,7 +1381,7 @@ void main(){
     if(uLine.y<.5) cm=mix(cm, uHorizon, .25);
     c=mix(c, cm*mix(1.,keep/max(ambS,.05),.35), key);
     // sheen: the light's mirror image, where the normal halves the way to the light and the viewer; the light's own colour
-    vec3 nk=vec3(n.x,-n.y,n.z), hk=normalize(normalize(uKey.xyz)-viewRay(p)); float lk=key*vis(1.,clamp(.5*ksh,0.,1.),1.);
+    vec3 nk=vec3(n.x,-n.y,n.z), hk=normalize(normalize(uKey.xyz)-viewRay(p)); float lk=key*kS*vis(1.,clamp(.5*ksh,0.,1.),1.);
     reflT+=lk*max(dot(nk,uKey.xyz),0.); glossT+=lk*pow(max(dot(nk,hk),0.),${GLOSS.toFixed(0)}.);
     c+=uLight*uMat.x*lk*pow(max(dot(nk,hk),0.),mix(8.,90.,uMat.x)); // gloss: by sheen, on every thing
   }
