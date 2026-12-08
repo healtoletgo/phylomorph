@@ -1,7 +1,7 @@
 // mountains.html: natural mountains from a noise height map, cheaply. The height map is made once on the CPU with the
 // "eroded" fBm of Inigo Quilez's Elevated (each octave damped where the octaves below are already steep, so slopes stay
 // smooth and detail gathers on ridges and in valleys). It becomes one static mesh; each frame is one draw with plain sun,
-// sky light and distance haze. Drag to walk round the range; values come from the hash.
+// sky light and distance haze. Drag to look round from where you stand; values come from the hash.
 import { compile } from '../terrain.ts';
 
 const num = (k: string, d: number): number => {
@@ -135,11 +135,10 @@ function frame(): void {
   gl.clearColor(0.55, 0.68, 0.85, 1);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST);
-  // the eye stands near the edge of the land, a little above the ground there, looking across it
-  const a = (state.turn * Math.PI) / 180,
-    R = 0.42;
-  const ex = Math.sin(a) * R,
-    ez = Math.cos(a) * R;
+  // the eye stands at the middle of the land, a little above the ground there; a drag turns it where it stands
+  const a = (state.turn * Math.PI) / 180;
+  const ex = 0,
+    ez = 0;
   const ey =
     Math.max(at(Math.round((ex + 0.5) * (N - 1)), Math.round((ez + 0.5) * (N - 1))) + 0.025, 0.07) * num('lift', 1);
   const t = (state.tilt * Math.PI) / 180;
