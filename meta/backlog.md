@@ -5,6 +5,11 @@ the top. Order of values: simple >> normal >> elegant >> visually spectacular >>
 zoom, pan and animation. No gates.
 
 ## Open
+- [ ] The shore's staircase: mesh edges cut in 2-CSS-px field texels (`fieldScale` capped at 0.5 texel per CSS px,
+  `FS_BUDGET`). Same at dpr 1 and 2. Fix the edge, not the budget: the field's mesh coverage should resolve to a
+  sub-texel edge (interpolated), as the MSAA land edges do.
+- Sea, decided: the visible sea is a distant grazing strip, so it is a mirror with a glint band, as in the targets.
+  No near waves to show (water-body colour by 1-F tried: no visible change, not shipped). Stable on pan since 4321d99.
 - [ ] Night 0.75: the ground mesh is near black while the grass drops on it are moonlit (n75.png). One light should
   give both the same moon key: find why the mesh's moon key or exposure differs.
 - [ ] Backlit grass at a low sun reads as black silhouettes (comp.png, sunset panels): blades against the sun should
