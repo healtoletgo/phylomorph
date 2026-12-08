@@ -11,13 +11,8 @@ const SRC = join(ROOT, 'src/phylomorph');
 const DOCS = join(ROOT, 'docs/phylomorph');
 // the source's own fingerprint, not HEAD's: a page stamped with HEAD is stale the moment it is committed, so every build
 // after a commit changed the page and every ship saw a dirty docs/ (a build of the same source must give the same page)
-// when the pages were built, local time, e.g. "Dec 8 8:32am"
-const BUILT = (() => {
-  const d = new Date();
-  const h = d.getHours() % 12 || 12,
-    m = String(d.getMinutes()).padStart(2, '0');
-  return `${d.toLocaleString('en-US', { month: 'short' })} ${d.getDate()} ${h}:${m}${d.getHours() < 12 ? 'am' : 'pm'}`;
-})();
+// when the pages were built, as an ISO instant; a page shows it in the viewer's own time zone
+const BUILT = new Date().toISOString();
 const COMMIT = (() => {
   const h = createHash('sha1');
   const walk = (d: string): void => {
