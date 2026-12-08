@@ -1,0 +1,780 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mountains">
+<meta name="theme-color" content="#000000">
+<title>Mountains · Phylomorph</title>
+<link rel="icon" href="img/mark.svg" type="image/svg+xml">
+<link rel="manifest" href="mountains.webmanifest">
+<style>:root {
+  color-scheme: dark;
+  --paper: #1d241b;
+  --panel: #232b20;
+  --text: #ece7db;
+  --muted: #c9c6b8;
+  --gold: #f2c45e;
+  --line: #41483a;
+}
+* {
+  box-sizing: border-box;
+}
+html {
+  background: var(--paper);
+  color: var(--text);
+}
+body {
+  margin: 0;
+  font:
+    16px / 1.6 "Avenir Next",
+    Avenir,
+    system-ui,
+    sans-serif;
+}
+main {
+  width: min(100% - 36px, 860px);
+  margin: auto;
+  padding-block: 30px 72px;
+}
+nav,
+.controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+nav {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 16px;
+}
+nav a[aria-current="page"] {
+  color: var(--text);
+  font-weight: 650;
+  text-decoration: none;
+}
+a {
+  color: var(--gold);
+}
+h1,
+h2,
+h3 {
+  line-height: 1.2;
+}
+h1 {
+  font-size: clamp(2.3rem, 8vw, 4.25rem);
+  font-weight: 350;
+  letter-spacing: -0.04em;
+  margin: 32px 0 12px;
+}
+h2 {
+  font-size: clamp(1.5rem, 5vw, 2rem);
+  font-weight: 450;
+  margin: 38px 0 10px;
+}
+h3 {
+  font-size: 1.12rem;
+  font-weight: 600;
+  margin: 16px 0 6px;
+}
+p {
+  color: var(--muted);
+  max-width: 67ch;
+  margin: 8px 0 14px;
+}
+.intro {
+  font-size: 1.15rem;
+}
+figure {
+  margin: 0;
+  min-width: 0;
+}
+.hero,
+.grid,
+.controls {
+  margin: 12px 0 20px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr));
+  gap: 18px 12px;
+}
+.grid.compact {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+}
+.grid.pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+figcaption {
+  padding: 5px 0 0;
+  font-size: 0.87rem;
+  color: var(--muted);
+}
+canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  border-radius: 8px;
+  background: var(--ground, #212a20);
+}
+.hero canvas {
+  aspect-ratio: 2.3 / 1;
+}
+.body-stage canvas {
+  height: min(75vw, 470px);
+}
+#grammar-lanes {
+  height: 86px;
+}
+.stack {
+  position: relative;
+  isolation: isolate;
+}
+.stack canvas + canvas {
+  position: absolute;
+  inset: 0;
+  background: transparent;
+}
+.controls label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+button,
+select,
+input {
+  font: inherit;
+  accent-color: var(--gold);
+}
+button,
+select {
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 5px 9px;
+}
+button:hover {
+  border-color: var(--gold);
+}
+:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+output {
+  color: var(--muted);
+}
+code {
+  color: #f5dfa5;
+}
+.sat {
+  position: relative;
+}
+footer {
+  margin-top: 40px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 520px) {
+  nav {
+    gap: 6px 14px;
+  }
+  .hero canvas {
+    aspect-ratio: 4 / 3;
+  }
+}
+/* the vegetation study's frame: its views were composed at 16:9 */
+#backlight {
+  aspect-ratio: 16 / 9;
+}
+/* the study's growth workshops were square */
+#growth-grid canvas {
+  aspect-ratio: 1 / 1;
+  height: auto;
+}
+
+/* the page as one view with its controls on it (design 16): a study that is an app, not a document */
+body.app-page {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+#app {
+  position: fixed;
+  inset: 0;
+  background: #000;
+}
+#app canvas[data-view] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  border-radius: 0;
+  touch-action: none;
+}
+#app [hidden] {
+  display: none !important;
+}
+#app button {
+  font: inherit;
+  color: var(--text);
+  background: rgb(29 36 27 / 0.78);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    transform 0.08s,
+    background 0.08s,
+    color 0.08s;
+}
+#app button:active {
+  transform: scale(0.9);
+  background: var(--gold);
+  color: #1d241b;
+}
+#app button.on,
+#app button[aria-pressed="true"] {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+#app button:active svg {
+  stroke: #1d241b;
+}
+#app .top,
+#app .bar {
+  position: absolute;
+  display: flex;
+  gap: 8px;
+  z-index: 3;
+}
+#app .top {
+  top: max(10px, env(safe-area-inset-top));
+}
+#app .top.left {
+  left: max(10px, env(safe-area-inset-left));
+}
+#app .top.right {
+  right: max(10px, env(safe-area-inset-right));
+}
+#app .segment {
+  display: flex;
+  gap: 4px;
+}
+#app .bar {
+  left: 0;
+  right: 0;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  padding: 0 max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left));
+  box-sizing: border-box;
+  justify-content: space-between;
+  align-items: flex-end;
+  pointer-events: none;
+}
+#app .bar > * {
+  pointer-events: auto;
+}
+#app .panel {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(max(10px, env(safe-area-inset-bottom)) + 60px);
+  width: min(100% - 20px, 560px);
+  max-height: 62%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  background: rgb(35 43 32 / 0.92);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+#app .panel .row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#app .panel .row > strong {
+  flex: none;
+}
+#app .panel output {
+  margin-left: auto;
+  color: var(--gold);
+}
+#app .panel.text {
+  overflow-y: auto;
+}
+#app .panel.text > * {
+  flex: none;
+}
+#app .panel .about {
+  color: var(--muted);
+}
+#app .panel .about p {
+  margin: 0 0 10px;
+}
+#app .panel .done {
+  margin-left: auto;
+  color: var(--muted);
+}
+#app .panel textarea {
+  -webkit-user-select: text;
+  user-select: text;
+  flex: 1;
+  min-height: 160px;
+  background: #1a2018;
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font:
+    12px / 1.35 ui-monospace,
+    monospace;
+  white-space: pre;
+  resize: none;
+}
+#app .step {
+  flex: none;
+  width: 48px;
+  font-size: 30px;
+  line-height: 1;
+  padding: 0;
+}
+#app .choice {
+  flex: 1;
+  text-align: center;
+}
+#app .ribbon {
+  flex: 1;
+  min-width: 0;
+  height: 64px;
+  border-radius: 12px;
+  background: rgb(0 0 0 / 0.3);
+  touch-action: none;
+  cursor: grab;
+}
+#app input.range {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  margin: 0;
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+  touch-action: pan-x;
+}
+#app input.range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+}
+#app input.range::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+}
+#app input.range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 28px;
+  height: 28px;
+  margin-top: -11px;
+  border-radius: 50%;
+  background: var(--gold);
+  border: 0;
+}
+#app input.range::-moz-range-thumb {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--gold);
+  border: 0;
+}
+@media (max-width: 560px) {
+  #app .segment button span {
+    display: none;
+  }
+}
+
+/* the compass and tilt: view actions at the bar's right end */
+#app .pose {
+  flex: none;
+  display: flex;
+  gap: 8px;
+}
+#app .dock {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+  scroll-padding-inline: 12px;
+  /* a soft edge says the dock scrolls, rather than a button cut off */
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
+  padding-right: 20px;
+  margin-right: -12px;
+}
+#app .dock::-webkit-scrollbar {
+  display: none;
+}
+#app .dock > button {
+  flex: none;
+  scroll-snap-align: center;
+}
+#app input.typed {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  text-align: center;
+  font: inherit;
+  font-size: 18px;
+  color: inherit;
+  background: rgb(0 0 0 / 0.3);
+  border: 1px solid rgb(255 255 255 / 0.25);
+  border-radius: 12px;
+}
+</style>
+</head>
+<body class="app-page">
+<canvas
+  id="view"
+  role="img"
+  aria-label="The mountain ring and the plain, drawn plainly from the person's eye"
+  style="position: fixed; inset: 0; width: 100%; height: 100%; display: block;"
+></canvas>
+<script>"use strict";(()=>{var LN1000=Math.log(1e3);function hashString(str){let h1=3735928559^str.length;let h2=1103547991^str.length;for(let i=0;i<str.length;i++){const ch=str.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677)}h1=Math.imul(h1^h1>>>16,2246822507)^Math.imul(h2^h2>>>13,3266489909);h2=Math.imul(h2^h2>>>16,2246822507)^Math.imul(h1^h1>>>13,3266489909);return h1>>>0^(h2&2097151)*4294967296>>>0}function rng(seed,stream){let a=hashString(stream===void 0?String(seed):`${seed}/${stream}`)>>>0;const next=()=>{a=a+1831565813>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296};return Object.assign(next,{signed:()=>next()*2-1,normal:()=>(next()+next()+next()+next()-2)*Math.sqrt(3)})}var world=0;var overrides=new Map;function setWorld(n){world=Math.round(n)}function numberOf(part){const o=overrides.get(part);return o===void 0?rng(world,part):rng(o,part)}var TAU=Math.PI*2;var COMPRESSION_SCALE=10;var HORIZON=2e4;var COMPRESSION_RADIUS=COMPRESSION_SCALE*Math.log1p(HORIZON/COMPRESSION_SCALE);var FAR=HORIZON;var AROUND=720;var GROWTH=1.025;var FIRST=.06;var SEA=-90;function radii(){const r=[0];for(let R=FIRST;R<FAR;R*=GROWTH)r.push(R);r.push(FAR);return r}var ROWS=radii().length;function landStream(){return Math.floor(numberOf("land")()*65536)}var MATTER={snowLine:1750,rockSlope:[44,56],snowSlope:[34,48],greenTop:[300,750]};var GLSL_TERRAIN=`
+uniform float uLand;
+const float SEA = ${SEA.toFixed(1)};
+const float GROWTH = ${GROWTH.toFixed(4)};
+const float FIRST = ${FIRST.toFixed(4)};
+const float FARR = ${FAR.toFixed(1)};
+const float AROUND = ${AROUND.toFixed(1)};
+uint uhash(uvec2 q) {
+  q = q * 1664525u + 1013904223u;
+  q.x += q.y * 1664525u; q.y += q.x * 1664525u;
+  q ^= q >> 16u;
+  q.x += q.y * 1664525u; q.y += q.x * 1664525u;
+  q ^= q >> 16u;
+  return q.x ^ q.y;
+}
+vec2 grad(vec2 i, uint st) {
+  uint h = uhash(uvec2(ivec2(i)) + uvec2(st * 7919u, uint(uLand)));
+  float a = float(h >> 8u) * (6.2831853 / 16777216.0);
+  return vec2(cos(a), sin(a));
+}
+// gradient noise (-0.7..0.7) and its derivative, in cells
+vec3 gn(vec2 p, uint st) {
+  vec2 i = floor(p), f = p - i;
+  vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0), du = 30.0 * f * f * (f * (f - 2.0) + 1.0);
+  vec2 ga = grad(i, st), gb = grad(i + vec2(1, 0), st), gc = grad(i + vec2(0, 1), st), gd = grad(i + vec2(1, 1), st);
+  float va = dot(ga, f), vb = dot(gb, f - vec2(1, 0)), vc = dot(gc, f - vec2(0, 1)), vd = dot(gd, f - vec2(1, 1));
+  float k = va - vb - vc + vd;
+  float v = va + u.x * (vb - va) + u.y * (vc - va) + u.x * u.y * k;
+  vec2 d = ga + u.x * (gb - ga) + u.y * (gc - ga) + u.x * u.y * (ga - gb - gc + gd) + du * (u.yx * k + vec2(vb, vc) - va);
+  return vec3(v, d);
+}
+const mat2 TURN = mat2(0.8, 0.6, -0.6, 0.8);
+// rounded swells: octaves of gradient noise
+float swells(vec2 p, uint st, int octaves) {
+  float s = 0.0, a = 1.0;
+  for (int k = 0; k < 4; k++) {
+    if (k >= octaves) break;
+    s += a * gn(p, st + uint(k)).x;
+    p = TURN * p * 2.03 + 17.0; a *= 0.5;
+  }
+  return s;
+}
+// the land is placed forms, one per cell, chosen by the cell's number (hash of cell and land stream, like grad)
+float rnd(ivec2 c, uint st, uint k) { return float(uhash(uvec2(c) + uvec2(st * 7919u + k * 104729u, uint(uLand) + k * 31u)) >> 8u) / 16777216.0; }
+float smaxK(float a, float b, float k) {
+  float h = max(k - abs(a - b), 0.0) / k;
+  return max(a, b) + h * h * k * 0.25 * clamp(min(a, b) / (0.3 * k), 0.0, 1.0);
+}
+float coast(vec2 p);
+float knollAt(float R, float inland);
+// one peak: n planar faces, each at its own reach (0.6 to 1.6), the point bent by a slow arc so ridges curve; the sides fall in concave sweeps (power p)
+float pyr(vec2 q, float H, float r, float rot, int n, float sd) {
+  q += r * 0.22 * vec2(sin(q.y / r * 1.7 + sd), sin(q.x / r * 1.3 + sd * 1.7));
+  float f = -1e9;
+  for (int k = 0; k < 5; k++) {
+    if (k >= n) break;
+    float a = rot + 6.2831853 * float(k) / float(n);
+    float reach = 0.6 + fract(sin(sd * 12.9898 + float(k) * 78.233) * 43758.5453);
+    f = max(f, dot(q, vec2(cos(a), sin(a))) / reach);
+  }
+  return H * pow(max(1.0 - f / r, 0.0), 2.4);
+}
+// a spur: a ridge running down a face from the summit in a long arc (bend), a crease between two planes with concave fall-off,
+// its two sides unequal (asym), so one reads lit and the other shaded. a is its direction, L its length, w its half-width
+float spur(vec2 q, float H, float L, float a, float bend, float w, float asym) {
+  vec2 d = vec2(cos(a), sin(a));
+  float along = dot(q, d);
+  float t = along / L;
+  if (t <= 0.0 || t >= 1.0) return 0.0;
+  float u = dot(q, vec2(-d.y, d.x)) - bend * L * t * t;
+  float wt = w * (1.0 - 0.3 * t);
+  float k = max(1.0 - abs(u) / (u > 0.0 ? wt * asym : wt / asym), 0.0);
+  return H * pow(1.0 - t, 1.5) * k * k;
+}
+// peaks: one massif per cell, as in the guide: a dominant peak (1.0), three secondaries (0.6 to 0.75) staggered around it, and two front ridges
+// (0.35 to 0.5) toward the eye; max() of faces keeps ridgelines sharp. One band of the ring.
+float peaks(vec2 p, float cell, uint st, float r0, float r1, float h0, float hs, float eMin, inout float best, inout float top) {
+  vec2 g = p / cell; ivec2 ic = ivec2(floor(g));
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    ivec2 c = ic + ivec2(i, j);
+    vec2 ctr = (vec2(c) + 0.5 + 0.7 * (vec2(rnd(c, st, 1u), rnd(c, st, 2u)) - 0.5)) * cell;
+    float rc = length(ctr);
+    float env = smoothstep(r0, r0 + 1500.0, rc) * (1.0 - smoothstep(r1 - 1500.0, r1, rc));
+    env *= step(eMin, rnd(c, st, 9u));
+    if (env <= 0.0) continue;
+    float H = (h0 + hs * rnd(c, st, 3u)) * (0.5 + 0.5 * env);
+    float r = H * (1.7 + 0.3 * rnd(c, st, 4u));
+    vec2 q = p - ctr;
+    if (dot(q, q) > 6.0 * r * r) continue;
+    float rot = 6.2831853 * rnd(c, st, 6u);
+    float sd = 10.0 * rnd(c, st, 7u);
+    float h = pyr(q, H, r, rot, 4, sd);
+    for (int k = 0; k < 4; k++) {
+      uint kk = 60u + uint(k) * 4u;
+      float a = rot + 6.2831853 * (float(k) + 0.4 * (rnd(c, st, kk) - 0.5)) / 4.0 + 0.6;
+      h = max(h, spur(q, H * (0.8 + 0.15 * rnd(c, st, kk + 1u)), 1.8 * r, a, (rnd(c, st, kk + 2u) - 0.5) * 0.8, 0.45 * H, 1.3));
+    }
+    vec2 toEye = -ctr / rc;
+    float ae = atan(toEye.y, toEye.x);
+    for (int k = 0; k < 3; k++) {
+      uint kk = 20u + uint(k) * 4u;
+      float a = rot + 6.2831853 * (float(k) + 0.3 * rnd(c, st, kk)) / 3.0;
+      float Hs = H * (0.6 + 0.15 * rnd(c, st, kk + 1u));
+      float d = H * (0.8 + 0.4 * rnd(c, st, kk + 2u));
+      vec2 qs = q - d * vec2(cos(a), sin(a));
+      h = max(h, pyr(qs, Hs, Hs * 1.7, rot + 1.7 * float(k), 3, sd + 1.0 + float(k)));
+      for (int m = 0; m < 2; m++)
+        h = max(h, spur(qs, Hs * 0.9, 2.2 * Hs, a + (float(m) - 0.5) * 2.4 + 0.5 * rnd(c, st, kk + 3u), (rnd(c, st, kk + 3u) - 0.5) * 0.6, 0.45 * Hs, 1.3));
+    }
+    for (int k = 0; k < 2; k++) {
+      uint kk = 40u + uint(k) * 4u;
+      float a = ae + (float(k) - 0.5) * 1.1 + 0.4 * (rnd(c, st, kk) - 0.5);
+      float Hf = H * (0.35 + 0.15 * rnd(c, st, kk + 1u));
+      float d = H * (1.4 + 0.5 * rnd(c, st, kk + 2u));
+      h = max(h, pyr(q - d * vec2(cos(a), sin(a)), Hf, Hf * 2.2, rot + 0.9 * float(k), 3, sd + 5.0 + float(k)));
+    }
+    if (h > best) { best = h; top = H; }
+  }
+  return best;
+}
+float allPeaks(vec2 p, out float top) {
+  float best = 0.0; top = 1.0;
+  // three ranges in depth: the nearer lower and fewer, the farther taller; dominant peaks stand about 18 to 25 degrees up, the front ridges 6 to 9
+  peaks(p, 3600.0, 110u, 4200.0, 7500.0, 550.0, 200.0, 0.1, best, top);
+  peaks(p, 4800.0, 120u, 6500.0, 10500.0, 1100.0, 500.0, 0.08, best, top);
+  peaks(p, 6200.0, 100u, 9500.0, 14500.0, 2300.0, 800.0, 0.1, best, top);
+  return best;
+}
+// erosion gullies: per octave, scattered points each carry a sharp-crested stripe across the local slope (so crests run downhill); each octave's own
+// slope adds to the one the next sees, so the gullies branch. Returns (height, d/dx, d/dz) for one octave, height in -1..1
+vec3 gullyOct(vec2 p, vec2 slope, float wl, uint st) {
+  float len = length(slope);
+  vec2 perp = len > 1e-4 ? vec2(-slope.y, slope.x) / len : vec2(1.0, 0.0);
+  float cs = 2.0 * wl, freq = 6.2831853 / wl;
+  ivec2 ic = ivec2(floor(p / cs));
+  float sv = 0.0, sw = 0.0; vec2 sd = vec2(0.0);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    ivec2 c = ic + ivec2(i, j);
+    vec2 pt = (vec2(c) + 0.5 + 0.8 * (vec2(rnd(c, st, 1u), rnd(c, st, 2u)) - 0.5)) * cs;
+    vec2 q = p - pt;
+    float w = exp(-dot(q, q) / (0.45 * cs * cs));
+    float ph = dot(q, perp) * freq + 6.2831853 * rnd(c, st, 3u);
+    float s = sin(ph);
+    sv += w * (1.0 - 2.0 * abs(s));
+    sd += w * (-2.0 * sign(s) * cos(ph) * freq) * perp;
+    sw += w;
+  }
+  return vec3(sv, sd) / max(sw, 1e-4);
+}
+// three octaves (900, 420, 200 m), the finest dropped where the land's grid (rows 2.5% of the distance apart) could not show it
+float gullies(vec2 p, vec2 slope, float R) {
+  float h = 0.0;
+  float wl = 900.0;
+  for (int k = 0; k < 3; k++) {
+    float fade = smoothstep(R * 0.04, R * 0.08, wl);
+    float amp = 0.11 * wl * fade;
+    vec3 o = gullyOct(p, slope, wl, 200u + uint(k));
+    h += amp * o.x;
+    slope += amp * o.yz;
+    wl *= 0.47;
+  }
+  return h;
+}
+// hills: one dome per cell, stretched along a random turn, 0.12 to 0.2 of its radius high, smooth-maxed with its neighbours
+float hills(vec2 p, float cell, uint st) {
+  vec2 g = p / cell; ivec2 ic = ivec2(floor(g));
+  float acc = 0.0;
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    ivec2 c = ic + ivec2(i, j);
+    vec2 ctr = (vec2(c) + 0.5 + 0.6 * (vec2(rnd(c, st, 1u), rnd(c, st, 2u)) - 0.5)) * cell;
+    float r = cell * (0.6 + 0.4 * rnd(c, st, 3u));
+    float H = r * (0.15 + 0.1 * rnd(c, st, 4u));
+    // seen from the eye a crest lies below the horizon by an angle that shrinks with distance: near swells under the view, far ones stacking up
+    float Rc = length(ctr);
+    float room = Rc * mix(-0.02, 0.045, smoothstep(0.0, 6000.0, Rc)) - knollAt(Rc, 1.0);
+    H = min(H, max(room, 0.0)) * smoothstep(100.0, 250.0, Rc);
+    float a = 3.14159 * rnd(c, st, 5u);
+    vec2 q = p - ctr;
+    q = vec2(dot(q, vec2(cos(a), sin(a))) / 1.25, dot(q, vec2(-sin(a), cos(a))) * 1.25);
+    float d2 = dot(q, q) / (r * r);
+    if (d2 >= 1.0 || H <= 0.0) continue;
+    float t = 1.0 - d2;
+    acc = smaxK(acc, H * t * t, 0.3 * H);
+  }
+  return acc;
+}
+// how far past the shore p lies (metres, negative on land): a broad tilt (low toward the north-east, high toward the range)
+// bent by continental noise at three scales: the one coast, bays and headlands, and the sea is where this is above zero
+float coast(vec2 p) {
+  // no sea for now: the land is a plain ringed with mountains (the bay below is kept for when the sea comes back)
+  return -1e4;
+  float tilt = 0.95 * p.x - 380.0 - p.y * p.y / 3200.0;
+  return tilt + 1400.0 * gn(p / 5200.0 + 5.0, 70u).x + 420.0 * gn(p / 1700.0, 71u).x + 90.0 * gn(p / 520.0, 72u).x;
+}
+// the crown: the ground falls from the eye's spot at once, convex: grade about 2% at 10 m, 10 to 12% by 100 to 200 m, then eases to a bowl
+float knollAt(float R, float inland) {
+  inland = min(1.0, inland * 8.0);
+  float fall = 0.12 * (R - 55.0 * (1.0 - exp(-R / 55.0)));
+  return -45.0 * (1.0 - exp(-fall / 45.0)) * inland;
+}
+float rawLand(vec2 p, float R, float inland) {
+  float tame = (0.3 + 0.7 * inland) * (1.0 - 0.85 * smoothstep(0.0, 700.0, p.x));
+  float lift = 36.0 * inland - 320.0 * smoothstep(30.0, 800.0, p.x);
+  float knoll = knollAt(R, inland);
+  // hills: cells grow with distance (300 m near, 900 m, 2.2 km by the foothills), each scale fading in and out
+  float wA = 1.0 - smoothstep(500.0, 1400.0, R);
+  float wB = smoothstep(400.0, 1000.0, R) * (1.0 - smoothstep(3000.0, 6000.0, R));
+  float wC = smoothstep(2500.0, 5000.0, R);
+  float hl = 0.0;
+  if (wA > 0.0) hl += wA * hills(p, 520.0, 11u) * smoothstep(30.0, 300.0, R);
+  if (wB > 0.0) hl += wB * hills(p, 1300.0, 12u);
+  if (wC > 0.0) hl += wC * hills(p, 3000.0, 13u) * (1.0 + 0.4 * smoothstep(3000.0, 9000.0, p.y));
+  hl *= tame * min(1.0, inland * 8.0);
+  // peaks: coarse cells over the range's envelope, with a little gully detail fading toward the summit
+  float top;
+  float pk = allPeaks(p, top);
+  float range = max(pk, 0.0) * inland;
+  // gullies on the faces: the slope of the massifs, none on the flat plain, fading to clean summits
+  if (pk > 20.0) {
+    vec2 e = vec2(40.0, 0.0);
+    float tp = 1.0;
+    vec2 g = vec2(allPeaks(p + e.xy, tp) - allPeaks(p - e.xy, tp), allPeaks(p + e.yx, tp) - allPeaks(p - e.yx, tp)) / 80.0;
+    float steep = smoothstep(0.08, 0.5, length(g));
+    float clean = 1.0 - smoothstep(0.78, 0.98, pk / top);
+    range += gullies(p, g, R) * steep * clean * smoothstep(20.0, 200.0, pk) * inland;
+  }
+  // for now the plain is flat and the mountains alone stand on it (the knoll, hills and tilt above are kept, unused)
+  return range + 0.0 * (knoll + hl + lift);
+}
+float kept(float x, float f) { return 0.5 * (x + f + sqrt((x - f) * (x - f) + 100.0)); }
+float terrainHeight(vec2 p) {
+  float R = length(p);
+  float d = coast(p);
+  float inland = smoothstep(0.0, 1500.0, -d);
+  float homeIn = smoothstep(0.0, 1500.0, -coast(vec2(0.0)));
+  float home = rawLand(vec2(0.0), 0.0, homeIn);
+  float land = rawLand(p, R, inland) - home;
+  // no pools inland: the hollows are smoothly kept above the sea
+  land = kept(land, SEA + 1.0 + 7.0 * inland) - kept(0.0, SEA + 1.0 + 7.0 * homeIn);
+  float shore = smoothstep(-260.0, -8.0, d);
+  float bed = SEA + 0.8 - 60.0 * (1.0 - exp(-max(d, 0.0) / 2000.0));
+  return mix(land, bed, shore);
+}
+// matter from height and slope: (snow, rock, meadow) shares
+vec3 matterAt(float h, float ny, vec2 p) {
+  float deg = degrees(acos(clamp(ny, 0.0, 1.0)));
+  float line = ${MATTER.snowLine.toFixed(1)} + 380.0 * gn(p / 1700.0, 60u).x;
+  float high = smoothstep(line - 120.0, line + 320.0, h);
+  float snow = high * (1.0 - smoothstep(${MATTER.snowSlope[0].toFixed(1)}, ${MATTER.snowSlope[1].toFixed(1)}, deg));
+  float rock = max(smoothstep(${MATTER.rockSlope[0].toFixed(1)}, ${MATTER.rockSlope[1].toFixed(1)}, deg), smoothstep(${MATTER.greenTop[0].toFixed(1)}, ${MATTER.greenTop[1].toFixed(1)}, h)) * (1.0 - snow);
+  // for now no snow, and rock is simply what stands above the plain (the mountains' shape is worked on alone)
+  snow = 0.0; rock = smoothstep(20.0, 80.0, h);
+  return vec3(snow, rock, max(0.0, 1.0 - snow - rock));
+}
+float radiusOfRow(float i) { return i < 0.5 ? 0.0 : min(FARR, FIRST * pow(GROWTH, i - 1.0)); }
+float rowOfRadius(float R) { return R <= FIRST ? R / FIRST * 1.0 : min(1.0 + log(R / FIRST) / log(GROWTH), float(${ROWS-1})); }
+`;var FS=`#version 300 es
+precision highp float; precision highp int;
+${GLSL_TERRAIN}
+out vec4 o;
+void main() {
+  float i = floor(gl_FragCoord.y), j = floor(gl_FragCoord.x);
+  float R = radiusOfRow(i), a = j / AROUND * 6.2831853;
+  vec2 p = R * vec2(cos(a), sin(a));
+  float e = max(0.03, R * 0.0125);
+  float h = terrainHeight(p);
+  float hx = terrainHeight(p + vec2(e, 0.0)) - terrainHeight(p - vec2(e, 0.0));
+  float hz = terrainHeight(p + vec2(0.0, e)) - terrainHeight(p - vec2(0.0, e));
+  vec3 n = normalize(vec3(-hx, 2.0 * e, -hz));
+  o = vec4(h, n.x, n.z, matterAt(h, n.y, p).z);
+}`;function compile(gl2,vs,fs){const make=(type,src)=>{const s=gl2.createShader(type);gl2.shaderSource(s,src);gl2.compileShader(s);if(!gl2.getShaderParameter(s,gl2.COMPILE_STATUS))throw new Error(`terrain shader: ${gl2.getShaderInfoLog(s)}`);return s};const p=gl2.createProgram();gl2.attachShader(p,make(gl2.VERTEX_SHADER,vs));gl2.attachShader(p,make(gl2.FRAGMENT_SHADER,fs));gl2.linkProgram(p);if(!gl2.getProgramParameter(p,gl2.LINK_STATUS))throw new Error(`terrain link: ${gl2.getProgramInfoLog(p)}`);return p}var HALF=2e4;var N=1024;var hash=new URLSearchParams(location.hash.slice(1));var num=(k,d)=>hash.has(k)?Number(hash.get(k)):d;setWorld(num("world",0));var canvas=document.getElementById("view");var gl=canvas.getContext("webgl2",{antialias:true,alpha:false});if(!gl.getExtension("EXT_color_buffer_float"))throw new Error("needs float render targets");var HEAD=`#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+${GLSL_TERRAIN}
+`;var FULL="void main() { gl_Position = vec4(float((gl_VertexID << 1) & 2) * 2.0 - 1.0, float(gl_VertexID & 2) * 2.0 - 1.0, 0.0, 1.0); }";var bake=compile(gl,HEAD+FULL,`${HEAD}out vec4 o;
+void main() { vec2 g = floor(gl_FragCoord.xy); o = vec4(terrainHeight((g / ${N}.0 * 2.0 - 1.0) * ${HALF}.0 * vec2(1.0, 1.0)), 0.0, 0.0, 1.0); }`);var tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);gl.texStorage2D(gl.TEXTURE_2D,1,gl.R32F,N+1,N+1);for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST]])gl.texParameteri(gl.TEXTURE_2D,k,v);var fbo=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);gl.viewport(0,0,N+1,N+1);gl.useProgram(bake);gl.uniform1f(gl.getUniformLocation(bake,"uLand"),landStream());gl.drawArrays(gl.TRIANGLES,0,3);var px=new Float32Array((N+1)*(N+1)*4);gl.readPixels(0,0,N+1,N+1,gl.RGBA,gl.FLOAT,px);var best=-1e9;var bx=0;var bz=1;for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){const h=px[(j*(N+1)+i)*4]??0;if(h>best)[best,bx,bz]=[h,i/N*2-1,j/N*2-1]}var bearing=Math.atan2(bx,bz)*180/Math.PI;document.documentElement.dataset["tallest"]=`${best.toFixed(0)} m at ${(Math.hypot(bx,bz)*HALF).toFixed(0)} m, bearing ${bearing.toFixed(0)}`;gl.bindFramebuffer(gl.FRAMEBUFFER,null);var CAMERA=`
+uniform vec3 uF, uR, uU; uniform vec2 uView; // forward, right, up; tan(half fov) across and up
+uniform vec3 uSun;
+const vec3 HORIZON = vec3(0.64, 0.75, 0.86), ZENITH = vec3(0.22, 0.45, 0.82);
+vec3 skyAt(vec3 d) { return mix(HORIZON, ZENITH, clamp(pow(max(d.y, 0.0), 0.5) * 1.2, 0.0, 1.0)); }
+`;var sky=compile(gl,`${HEAD}${CAMERA}out vec2 q; void main() { vec2 v = vec2(float((gl_VertexID << 1) & 2) * 2.0 - 1.0, float(gl_VertexID & 2) * 2.0 - 1.0); q = v; gl_Position = vec4(v, 1.0, 1.0); }`,`${HEAD}${CAMERA}in vec2 q; out vec4 o;
+void main() { o = vec4(skyAt(normalize(uF + q.x * uView.x * uR + q.y * uView.y * uU)), 1.0); }`);var ground=compile(gl,`${HEAD}${CAMERA}
+uniform sampler2D uTex; uniform mat4 uVP;
+out vec3 w;
+void main() {
+  int q = gl_VertexID / 6, k = gl_VertexID % 6;
+  int c = k == 1 || k == 4 || k == 5 ? 1 : 0, r = k == 2 || k == 3 || k == 5 ? 1 : 0;
+  ivec2 g = ivec2(q % ${N} + c, q / ${N} + r);
+  float h = texelFetch(uTex, g, 0).x;
+  w = vec3((float(g.x) / ${N}.0 * 2.0 - 1.0) * ${HALF}.0, h, (float(g.y) / ${N}.0 * 2.0 - 1.0) * ${HALF}.0);
+  gl_Position = uVP * vec4(w, 1.0);
+}`,`${HEAD}${CAMERA}
+in vec3 w; out vec4 o;
+void main() {
+  float step_ = max(20.0, max(fwidth(w.x), fwidth(w.z)));
+  vec2 p = w.xz;
+  float hx = terrainHeight(p + vec2(step_, 0.0)) - terrainHeight(p - vec2(step_, 0.0));
+  float hz = terrainHeight(p + vec2(0.0, step_)) - terrainHeight(p - vec2(0.0, step_));
+  vec3 n = normalize(vec3(-hx, 2.0 * step_, -hz));
+  float h = terrainHeight(p);
+  vec3 albedo = mix(vec3(0.27, 0.42, 0.17), vec3(0.46, 0.44, 0.42), smoothstep(30.0, 120.0, h));
+  vec3 lit = albedo * (max(dot(n, uSun), 0.0) * vec3(1.0, 0.95, 0.85) * 0.9 + vec3(0.3) * vec3(0.8, 0.9, 1.0));
+  vec3 d = w - vec3(0.0, 1.7, 0.0);
+  float dist = length(d);
+  o = vec4(mix(lit, skyAt(normalize(vec3(d.xz, 0.0).xzy)), 1.0 - exp(-dist / 40000.0)), 1.0);
+}`);var state={turn:num("turn",bearing),tilt:num("tilt",6),fov:num("fov",35),sun:num("sun",.38)};var rad=d=>d*Math.PI/180;var loc=(p,n)=>gl.getUniformLocation(p,n);function frame(){const dpr=Math.min(devicePixelRatio||1,3);const W=Math.round(canvas.clientWidth*dpr);const H=Math.round(canvas.clientHeight*dpr);if(canvas.width!==W||canvas.height!==H)[canvas.width,canvas.height]=[W,H];const[t,p]=[rad(state.turn),rad(state.tilt)];const f=[Math.sin(t)*Math.cos(p),Math.sin(p),Math.cos(t)*Math.cos(p)];const r=[-Math.cos(t),0,Math.sin(t)];const u=[r[1]*f[2]-r[2]*f[1],r[2]*f[0]-r[0]*f[2],r[0]*f[1]-r[1]*f[0]];const ty=Math.tan(rad(state.fov)/2);const tx=ty*W/H;const a=rad(360*state.sun);const sc=Math.cos(a);const sun=[.6*sc,Math.sin(a),.8*sc];const sl=Math.hypot(...sun);const NEAR=5;const FARZ=8e4;const eye=[0,1.7,0];const dot=(a3,b3)=>a3[0]*b3[0]+a3[1]*b3[1]+a3[2]*b3[2];const row=(v,s)=>[v[0]*s,v[1]*s,v[2]*s,-dot(v,eye)*s];const A=(FARZ+NEAR)/(FARZ-NEAR);const B=-2*FARZ*NEAR/(FARZ-NEAR);const rx=row(r,1/tx);const ry=row(u,1/ty);const rf=row(f,A);rf[3]=(rf[3]??0)+B;const rw=row(f,1);const rows=[rx,ry,rf,rw];const vp=new Float32Array(16);for(let i=0;i<4;i++)for(let j=0;j<4;j++)vp[j*4+i]=rows[i]?.[j]??0;gl.viewport(0,0,W,H);gl.clearColor(0,0,0,1);gl.clearDepth(1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);for(const prog of[sky,ground]){gl.useProgram(prog);gl.uniform3fv(loc(prog,"uF"),f);gl.uniform3fv(loc(prog,"uR"),r);gl.uniform3fv(loc(prog,"uU"),u);gl.uniform2f(loc(prog,"uView"),tx,ty);gl.uniform3f(loc(prog,"uSun"),sun[0]/sl,sun[1]/sl,sun[2]/sl);gl.uniform1f(loc(prog,"uLand"),landStream())}gl.useProgram(sky);gl.drawArrays(gl.TRIANGLES,0,3);gl.useProgram(ground);gl.uniformMatrix4fv(loc(ground,"uVP"),false,vp);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(loc(ground,"uTex"),0);gl.drawArrays(gl.TRIANGLES,0,N*N*6)}var queued=false;var draw=()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;frame()})};addEventListener("resize",draw);var last=null;canvas.addEventListener("pointerdown",e=>{last=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)});canvas.addEventListener("pointermove",e=>{if(!last)return;state.turn-=(e.clientX-last[0])*.15;state.tilt=Math.max(-30,Math.min(60,state.tilt+(e.clientY-last[1])*.15));last=[e.clientX,e.clientY];draw()});canvas.addEventListener("pointerup",()=>{last=null});draw();requestAnimationFrame(()=>requestAnimationFrame(()=>{const t0=performance.now();for(let i=0;i<10;i++)frame();gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));const ms=(performance.now()-t0)/10;document.title=`frame ${ms.toFixed(1)} ms`;window.__frameMs=ms}));})();
+</script>
+</body>
+</html>

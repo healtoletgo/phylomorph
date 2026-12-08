@@ -23,7 +23,7 @@ const COMMIT = (() => {
   walk(join(ROOT, 'src'));
   return h.digest('hex').slice(0, 7);
 })();
-const APPS = new Set(['land']);
+const APPS = new Set(['land', 'mountains']);
 const MARK = '<!-- SCENE SCRIPT -->';
 const STUDIES = [
   ['ink', 'Ink'],
@@ -31,6 +31,7 @@ const STUDIES = [
   ['body', 'Body'],
   ['board', 'Light board'],
   ['land', 'Land'],
+  ['mountains', 'Mountains'],
 ] as const;
 
 /** a study that is one full-window view with its controls on it (design 16): no nav, no main, a home-screen web app */
