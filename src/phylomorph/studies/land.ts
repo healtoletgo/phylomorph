@@ -39,7 +39,7 @@ let breath = 0;
 const portrait = (): boolean => innerHeight > innerWidth;
 const TURN0 = (238 * Math.PI) / 180;
 const turnDefault = (): number => TURN0 + (portrait() ? (PORTRAIT_TURN * Math.PI) / 180 : 0);
-const tiltDefault = (): number => (portrait() ? PORTRAIT_TILT : -6);
+const tiltDefault = (): number => (portrait() ? PORTRAIT_TILT : 8); // up: the mountains fill the view while their shape is worked on
 const PORTRAIT_TURN = 6;
 const PORTRAIT_TILT = 4;
 const state: {
