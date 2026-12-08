@@ -81,46 +81,51 @@ float smaxK(float a, float b, float k) {
 }
 float coast(vec2 p);
 float knollAt(float R, float inland);
-// one pyramid (n planar faces) of height H, face slope r out, turned by rot; the base flares out as a talus (power > 1)
-float pyr(vec2 q, float H, float r, float rot, int n) {
+// one peak: n planar faces, each at its own reach (0.6 to 1.6), the point bent by a slow arc so ridges curve; the sides fall in concave sweeps (power p)
+float pyr(vec2 q, float H, float r, float rot, int n, float sd) {
+  q += r * 0.22 * vec2(sin(q.y / r * 1.7 + sd), sin(q.x / r * 1.3 + sd * 1.7));
   float f = -1e9;
   for (int k = 0; k < 5; k++) {
     if (k >= n) break;
     float a = rot + 6.2831853 * float(k) / float(n);
-    f = max(f, dot(q, vec2(cos(a), sin(a))));
+    float reach = 0.6 + fract(sin(sd * 12.9898 + float(k) * 78.233) * 43758.5453);
+    f = max(f, dot(q, vec2(cos(a), sin(a))) / reach);
   }
-  return H * pow(max(1.0 - f / r, 0.0), 1.3);
+  return H * pow(max(1.0 - f / r, 0.0), 1.9);
 }
-// peaks: one massif per cell: a main pyramid and three spurs, each ending in a lower peak on a ridge (the bisector of two faces),
-// the spurs with a smaller peak of their own; max() of planar faces keeps ridges crisp and makes saddles. One band of the ring.
+// peaks: one massif per cell, as in the guide: a dominant peak (1.0), three secondaries (0.6 to 0.75) staggered around it, and two front ridges
+// (0.35 to 0.5) toward the eye; max() of faces keeps ridgelines sharp. One band of the ring.
 float peaks(vec2 p, float cell, uint st, float r0, float r1, float h0, float hs, float eMin, inout float best, inout float top) {
   vec2 g = p / cell; ivec2 ic = ivec2(floor(g));
   for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
     ivec2 c = ic + ivec2(i, j);
     vec2 ctr = (vec2(c) + 0.5 + 0.7 * (vec2(rnd(c, st, 1u), rnd(c, st, 2u)) - 0.5)) * cell;
     float rc = length(ctr);
-    float env = smoothstep(r0, r0 + 2200.0, rc) * (1.0 - smoothstep(r1 - 1800.0, r1, rc));
+    float env = smoothstep(r0, r0 + 1500.0, rc) * (1.0 - smoothstep(r1 - 1500.0, r1, rc));
     env *= step(eMin, rnd(c, st, 9u));
     if (env <= 0.0) continue;
-    float H = (h0 + hs * pow(rnd(c, st, 3u), 0.8)) * (0.45 + 0.55 * env);
-    float r = H / tan(radians(36.0 + 14.0 * rnd(c, st, 4u)));
-    int n = 3 + int(floor(rnd(c, st, 5u) * 3.0));
-    float rot = 6.2831853 * rnd(c, st, 6u);
+    float H = (h0 + hs * rnd(c, st, 3u)) * (0.5 + 0.5 * env);
+    float r = H * (1.3 + 0.3 * rnd(c, st, 4u));
     vec2 q = p - ctr;
-    float h = pyr(q, H, r, rot, n);
+    if (dot(q, q) > 9.0 * r * r) continue;
+    float rot = 6.2831853 * rnd(c, st, 6u);
+    float sd = 10.0 * rnd(c, st, 7u);
+    float h = pyr(q, H, r, rot, 4, sd);
+    vec2 toEye = -ctr / rc;
+    float ae = atan(toEye.y, toEye.x);
     for (int k = 0; k < 3; k++) {
       uint kk = 20u + uint(k) * 4u;
-      float a = rot + 6.2831853 * (float(k) + 0.5 + 0.3 * (rnd(c, st, kk) - 0.5)) / 3.0 + 0.5 * rnd(c, st, kk + 3u);
-      float d = r * (0.4 + 0.3 * rnd(c, st, kk + 1u));
-      float Hc = H * (0.3 + 0.3 * rnd(c, st, kk + 2u));
-      vec2 qc = q - d * vec2(cos(a), sin(a));
-      float rcd = Hc / tan(radians(36.0 + 14.0 * rnd(c, st, kk + 3u)));
-      h = max(h, pyr(qc, Hc, rcd, rot + 1.7 * float(k), 4));
-      // a second, smaller peak further down the same spur
-      float d2 = d * 1.6;
-      float H2 = Hc * 0.55;
-      vec2 q2 = q - d2 * vec2(cos(a + 0.25 * (rnd(c, st, kk + 2u) - 0.5)), sin(a + 0.25 * (rnd(c, st, kk + 2u) - 0.5)));
-      h = max(h, pyr(q2, H2, H2 / tan(radians(42.0)), rot + 0.9 * float(k), 3));
+      float a = rot + 6.2831853 * (float(k) + 0.3 * rnd(c, st, kk)) / 3.0;
+      float Hs = H * (0.6 + 0.15 * rnd(c, st, kk + 1u));
+      float d = H * (0.8 + 0.4 * rnd(c, st, kk + 2u));
+      h = max(h, pyr(q - d * vec2(cos(a), sin(a)), Hs, Hs * 1.5, rot + 1.7 * float(k), 3, sd + 1.0 + float(k)));
+    }
+    for (int k = 0; k < 2; k++) {
+      uint kk = 40u + uint(k) * 4u;
+      float a = ae + (float(k) - 0.5) * 1.1 + 0.4 * (rnd(c, st, kk) - 0.5);
+      float Hf = H * (0.35 + 0.15 * rnd(c, st, kk + 1u));
+      float d = H * (1.4 + 0.5 * rnd(c, st, kk + 2u));
+      h = max(h, pyr(q - d * vec2(cos(a), sin(a)), Hf, Hf * 1.8, rot + 0.9 * float(k), 3, sd + 5.0 + float(k)));
     }
     if (h > best) { best = h; top = H; }
   }
@@ -128,10 +133,10 @@ float peaks(vec2 p, float cell, uint st, float r0, float r1, float h0, float hs,
 }
 float allPeaks(vec2 p, out float top) {
   float best = 0.0; top = 1.0;
-  // three ranges in depth: the nearer lower and fewer, the farther taller
-  peaks(p, 2200.0, 110u, 9000.0, 12500.0, 380.0, 520.0, 0.45, best, top);
-  peaks(p, 3000.0, 120u, 12000.0, 15500.0, 700.0, 800.0, 0.3, best, top);
-  peaks(p, 3800.0, 100u, 15000.0, 19800.0, 1100.0, 1200.0, 0.15, best, top);
+  // three ranges in depth: the nearer lower and fewer, the farther taller; dominant peaks stand about 4 to 12 degrees up
+  peaks(p, 3600.0, 110u, 4000.0, 7500.0, 560.0, 300.0, 0.2, best, top);
+  peaks(p, 4800.0, 120u, 6000.0, 10500.0, 1200.0, 600.0, 0.15, best, top);
+  peaks(p, 6200.0, 100u, 9000.0, 14500.0, 2000.0, 900.0, 0.2, best, top);
   return best;
 }
 // hills: one dome per cell, stretched along a random turn, 0.12 to 0.2 of its radius high, smooth-maxed with its neighbours
@@ -187,13 +192,7 @@ float rawLand(vec2 p, float R, float inland) {
   // peaks: coarse cells over the range's envelope, with a little gully detail fading toward the summit
   float top;
   float pk = allPeaks(p, top);
-  float gul = 0.0;
-  if (pk > 0.0) {
-    float u = pk / max(top, 1.0);
-    float rid = (1.0 - abs(gn(p / 650.0, 110u).x) * 1.414) * 0.6 + (1.0 - abs(gn(p / 280.0, 111u).x) * 1.414) * 0.4;
-    gul = 0.05 * top * (rid - 0.5) * smoothstep(0.95, 0.55, u) * smoothstep(0.0, 0.12, u);
-  }
-  float range = max(pk + gul, 0.0) * inland;
+  float range = max(pk, 0.0) * inland;
   // for now the plain is flat and the mountains alone stand on it (the knoll, hills and tilt above are kept, unused)
   return range + 0.0 * (knoll + hl + lift);
 }
