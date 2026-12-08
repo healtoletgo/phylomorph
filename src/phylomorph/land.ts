@@ -29,7 +29,7 @@ const smooth = (a: number, b: number, v: number): number => {
   return t * t * (3 - 2 * t);
 };
 
-const SEA = -14;
+const SEA = -90;
 /** the water's surface: the sea's own thing, flat at sea level, through the same compression as the land */
 export interface Water {
   pos: Float32Array;
@@ -41,7 +41,7 @@ export interface Water {
 }
 /** the shore at real (R, a): `beach` how much of the sand band lies here, `shallow` how much of the seabed is near the waterline */
 function shoreAt(R: number, a: number): { beach: number; shallow: number; wet: number } {
-  const h = readHeight(R, a);
+  const h = readHeight(R, a) - (SEA + 14);
   const beach = smooth(-15.5, -13.5, h) * (1 - smooth(-11, -8, h));
   return { beach, shallow: smooth(-18, -14.5, h) * (1 - smooth(-12, -9, h)), wet: 1 - smooth(-14, -11, h) };
 }

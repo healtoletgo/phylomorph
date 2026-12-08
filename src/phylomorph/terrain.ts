@@ -12,7 +12,7 @@ export const FAR = HORIZON;
 export const AROUND = 720;
 export const GROWTH = 1.025;
 export const FIRST = 0.06;
-export const SEA = -14;
+export const SEA = -90;
 
 /** the grid's radii: 0, then FIRST growing by GROWTH, ending at FAR */
 export function radii(): number[] {
@@ -97,11 +97,21 @@ float coast(vec2 p) {
   float tilt = 0.95 * p.x - 380.0 - p.y * p.y / 3200.0;
   return tilt + 1400.0 * gn(p / 5200.0 + 5.0, 70u).x + 420.0 * gn(p / 1700.0, 71u).x + 90.0 * gn(p / 520.0, 72u).x;
 }
+float knollAt(float R, float inland) { return -60.0 * smoothstep(15.0, 900.0, R) * inland; }
 float rawLand(vec2 p, float R, float inland) {
   float tame = (0.3 + 0.7 * inland) * (1.0 - 0.85 * smoothstep(0.0, 700.0, p.x));
   float lift = 36.0 * inland - 320.0 * smoothstep(30.0, 800.0, p.x);
   // the meadow: swells 300 to 1000 m across, rolling 20 to 120 m; fine cover fades with distance
   float m = 380.0 * swells(p / 1500.0, 10u, 2) * tame * smoothstep(80.0, 500.0, R);
+  // the knoll: the eye stands on flat ground that falls away, smooth, some 60 m by 900 m out, into a bowl
+  float knoll = knollAt(R, inland);
+  // dunes in the bowl: long smooth swells, height 0.12 of width, crests running as lines (stretched along y); wavelength
+  // grows with distance: near 120 m, middle 350 m, far 1100 m, each fading in and out
+  vec2 dp = vec2(p.x / 3.0, p.y) + 300.0;
+  float dn = 200.0 * gn(dp / 120.0, 20u).x * smoothstep(25.0, 90.0, R) * (1.0 - smoothstep(250.0, 700.0, R));
+  float dm = 450.0 * gn(dp / 350.0 + 5.0, 21u).x * smoothstep(100.0, 300.0, R) * (1.0 - smoothstep(1200.0, 2500.0, R));
+  float df = 700.0 * gn(dp / 1100.0 + 9.0, 22u).x * smoothstep(700.0, 1500.0, R) * (1.0 - smoothstep(4000.0, 7000.0, R));
+  float dunes = (dn + dm + df) * inland;
   // the foothills: long ridges running along the range, 300 to 900 m
   float s = p.y;
   vec2 fp = vec2(p.x / 1.8, p.y) / 2600.0;
@@ -119,7 +129,7 @@ float rawLand(vec2 p, float R, float inland) {
   // the far range: taller and farther than the first, behind it; snow comes from its height
   float farEnv = smoothstep(14500.0, 18500.0, R) * smoothstep(6000.0, 12000.0, -coast(p)) * inland;
   float farRange = 3300.0 * pow(alpine(p * 0.8 + 40000.0), 1.3) * farEnv;
-  return m + foot + range + lift + ring + roll + farRange;
+  return m + knoll + dunes + foot + range + lift + ring + roll + farRange;
 }
 float kept(float x, float f) { return 0.5 * (x + f + sqrt((x - f) * (x - f) + 100.0)); }
 float terrainHeight(vec2 p) {

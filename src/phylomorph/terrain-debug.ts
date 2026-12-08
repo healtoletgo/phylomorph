@@ -1,7 +1,7 @@
 // land.html#terrain[&world=N]: the land's form on its own, to judge it by eye: an eye's view toward the range (a ray march of the
 // height texture), the plan from above (north up, the eye in the middle), and side profiles along three bearings from the eye.
 import { setWorld } from '../ink/number.ts';
-import { AROUND, compile, FAR, GLSL_TERRAIN, ROWS, radii, terrain } from './terrain.ts';
+import { AROUND, compile, FAR, GLSL_TERRAIN, ROWS, radii, SEA, terrain } from './terrain.ts';
 
 const W = 1400;
 const H = 1000;
@@ -120,7 +120,7 @@ export function terrainDebug(): boolean {
     g.strokeStyle = colour;
     g.beginPath();
     rs.forEach((R, i) => {
-      const h = Math.max(data[(i * AROUND + j) * 4] ?? 0, -14);
+      const h = Math.max(data[(i * AROUND + j) * 4] ?? 0, SEA);
       const x = (R - from) * sx;
       const y = over.height - 8 - (h + 14) * sy;
       if (i === 0) g.moveTo(x, y);
