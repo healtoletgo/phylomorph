@@ -159,6 +159,41 @@ float allPeaks(vec2 p, out float top) {
   peaks(p, 6200.0, 100u, 9500.0, 14500.0, 2300.0, 800.0, 0.1, best, top);
   return best;
 }
+// erosion gullies: per octave, scattered points each carry a sharp-crested stripe across the local slope (so crests run downhill); each octave's own
+// slope adds to the one the next sees, so the gullies branch. Returns (height, d/dx, d/dz) for one octave, height in -1..1
+vec3 gullyOct(vec2 p, vec2 slope, float wl, uint st) {
+  float len = length(slope);
+  vec2 perp = len > 1e-4 ? vec2(-slope.y, slope.x) / len : vec2(1.0, 0.0);
+  float cs = 2.0 * wl, freq = 6.2831853 / wl;
+  ivec2 ic = ivec2(floor(p / cs));
+  float sv = 0.0, sw = 0.0; vec2 sd = vec2(0.0);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    ivec2 c = ic + ivec2(i, j);
+    vec2 pt = (vec2(c) + 0.5 + 0.8 * (vec2(rnd(c, st, 1u), rnd(c, st, 2u)) - 0.5)) * cs;
+    vec2 q = p - pt;
+    float w = exp(-dot(q, q) / (0.45 * cs * cs));
+    float ph = dot(q, perp) * freq + 6.2831853 * rnd(c, st, 3u);
+    float s = sin(ph);
+    sv += w * (1.0 - 2.0 * abs(s));
+    sd += w * (-2.0 * sign(s) * cos(ph) * freq) * perp;
+    sw += w;
+  }
+  return vec3(sv, sd) / max(sw, 1e-4);
+}
+// three octaves (900, 420, 200 m), the finest dropped where the land's grid (rows 2.5% of the distance apart) could not show it
+float gullies(vec2 p, vec2 slope, float R) {
+  float h = 0.0;
+  float wl = 900.0;
+  for (int k = 0; k < 3; k++) {
+    float fade = smoothstep(R * 0.04, R * 0.08, wl);
+    float amp = 0.11 * wl * fade;
+    vec3 o = gullyOct(p, slope, wl, 200u + uint(k));
+    h += amp * o.x;
+    slope += amp * o.yz;
+    wl *= 0.47;
+  }
+  return h;
+}
 // hills: one dome per cell, stretched along a random turn, 0.12 to 0.2 of its radius high, smooth-maxed with its neighbours
 float hills(vec2 p, float cell, uint st) {
   vec2 g = p / cell; ivec2 ic = ivec2(floor(g));
@@ -213,6 +248,15 @@ float rawLand(vec2 p, float R, float inland) {
   float top;
   float pk = allPeaks(p, top);
   float range = max(pk, 0.0) * inland;
+  // gullies on the faces: the slope of the massifs, none on the flat plain, fading to clean summits
+  if (pk > 20.0) {
+    vec2 e = vec2(40.0, 0.0);
+    float tp = 1.0;
+    vec2 g = vec2(allPeaks(p + e.xy, tp) - allPeaks(p - e.xy, tp), allPeaks(p + e.yx, tp) - allPeaks(p - e.yx, tp)) / 80.0;
+    float steep = smoothstep(0.08, 0.5, length(g));
+    float clean = 1.0 - smoothstep(0.78, 0.98, pk / top);
+    range += gullies(p, g, R) * steep * clean * smoothstep(20.0, 200.0, pk) * inland;
+  }
   // for now the plain is flat and the mountains alone stand on it (the knoll, hills and tilt above are kept, unused)
   return range + 0.0 * (knoll + hl + lift);
 }

@@ -272,7 +272,7 @@ function viewer(id: string, fromEye: boolean): void {
         // one light from the air: the key's colour and the ambient's colour and share are the air's; the amount is still today's
         ambient: study.shape && h >= 0.04 ? air.ambient.share * 0.43 : air.ambient.share,
         ambientColour: air.ambient.colour,
-        key: { direction: toCamera, strength: 1, colour: air.key.colour }, // how much light there is, the exposure and the light at the eye say
+        key: { direction: toCamera, strength: study.shape && h >= 0.04 ? 0.75 : 1, colour: air.key.colour }, // how much light there is, the exposure and the light at the eye say
       });
     }
   };
