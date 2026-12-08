@@ -7,6 +7,8 @@ import { drawTuft, partNo, record, rng, tuftGenome } from '../growth.ts';
 import { itemsOf } from './grown.ts';
 
 type V = [number, number, number];
+/** the drawn grass colour against the ground's: the ground's grass is about 1.5x the drawing's */
+const GRASS_LIFT = 1.5;
 export interface Tuft {
   at: V;
   yaw: number;
@@ -126,8 +128,10 @@ export function tuftsAt(t: Tufts, base: (tf: Tuft) => V, level: (tf: Tuft) => nu
       const z = (d.z ?? 0) * k;
       const dy = (d.y as number) * k;
       // low in a tuft the blades shade each other and the sky is hidden: its colour is dimmer at the root, by the height on the tuft
-      const dim = 0.4 + 0.6 * smooth(Math.max(0, (d.y as number) / 0.5) / 0.6);
-      const own = d.colour ?? [90, 120, 60];
+      const dim = 0.6 + 0.4 * smooth(Math.max(0, (d.y as number) / 0.5) / 0.6);
+      // a blade is the same grass as the ground it stands in: the drawing's colour is lifted to the ground's level
+      // (its own hue kept), or after the radiance pass's gamma a blade at .6 of the ground reads at .37: a silhouette
+      const own = (d.colour ?? [90, 120, 60]).map((v) => Math.min(255, v * GRASS_LIFT)) as [number, number, number];
       out.push({
         ...d,
         mass: d.mass * k * k,
