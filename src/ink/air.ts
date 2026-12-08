@@ -419,7 +419,7 @@ export function lightFromAir(sunDir: V3, moonSky?: MoonSky, eye: Eye = DEFAULT_E
 
 /** How far under the day the dark may be seen, in stops: the eye adapts to dim light until the scene sits this far down, no further.
  * The one taste number of the exposure. */
-export const NIGHT_STOPS = 3;
+export const NIGHT_STOPS = 4;
 /** the screen's level for a white surface in full sun */
 const EXPOSE = 1.6;
 /** how much of the fall of the light the eye makes up at once, before the dark floor takes over (0: none, 1: all of it) */
