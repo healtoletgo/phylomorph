@@ -42,7 +42,8 @@ function noised(x: number, y: number, seed: number): [number, number, number] {
   return [a + k1 * ux + k2 * uy + k4 * ux * uy, dx * (k1 + k4 * uy), dy * (k2 + k4 * ux)];
 }
 // eroded fBm: an octave counts for less where the sum of slopes so far is large.
-// angularity (0..1) mixes each octave toward its fold 1 - 2|n|: a crease (ridge) where n crosses 0, scoops between
+// angularity (0..1) mixes each finer octave (from the third on, so the mountains stay where they are) toward its fold
+// 1 - 2|n|: a crease where n crosses 0, scoops between; and lets those octaves count undamped on steep sides
 function terrain(x: number, y: number, seed: number, octaves: number, ang: number): number {
   let a = 0,
     b = 1,
@@ -52,127 +53,140 @@ function terrain(x: number, y: number, seed: number, octaves: number, ang: numbe
     py = y;
   for (let i = 0; i < octaves; i++) {
     const [n0, nx0, ny0] = noised(px, py, seed);
-    const n = n0 + ang * (1 - 2 * Math.abs(n0) - n0),
-      k = 1 - ang - 2 * ang * Math.sign(n0);
+    const f = i >= 2 ? ang : 0;
+    const n = n0 + f * (1 - 2 * Math.abs(n0) - n0),
+      k = 1 - f - 2 * f * Math.sign(n0);
     sx += k * nx0;
     sy += k * ny0;
-    a += (b * n) / (1 + sx * sx + sy * sy);
+    a += b * n * ((1 - f) / (1 + sx * sx + sy * sy) + f);
     b *= 0.5;
     [px, py] = [2 * (0.8 * px - 0.6 * py), 2 * (0.6 * px + 0.8 * py)];
   }
   return a;
 }
 
-const N = Math.max(32, Math.min(512, Math.round(num('grid', 256)))); // vertices per side
-const scale = num('scale', 5); // noise cells across the land: more means more, smaller mountains
-const SEED = Math.round(num('seed', 0));
-// a ranged value varies across the land between its min and max by low-frequency value noise (its own sub-stream of seed)
-const SALT: Record<string, number> = { height: 1, repose: 2, smoothing: 3, angularity: 4 };
-const field = (k: string, d: number): ((x: number, y: number) => number) => {
-  const [lo, hi] = range(k, d);
-  if (lo === hi) return () => lo;
-  const sd = SEED * 7919 + (SALT[k] ?? 9) * 104729;
-  return (x, y) => lo + (hi - lo) * Math.min(1, Math.max(0, 0.5 + 0.7 * noised(x * 2.5 + 3.7, y * 2.5 + 1.3, sd)[0]));
-};
-const heightAt = field('height', 1);
-const angAt = field('angularity', 0);
-const H = new Float32Array(N * N);
-for (let j = 0; j < N; j++)
-  for (let i = 0; i < N; i++) {
-    const x = i / (N - 1),
-      y = j / (N - 1);
-    // a little lift so the mountains stand above valley floors, not a sea of bumps
-    const t = terrain(x * scale + 11.3, y * scale + 7.1, SEED, 9, Math.min(1, Math.max(0, angAt(x, y))));
-    H[j * N + i] = 0.09 * heightAt(x, y) * (t + 0.6 * Math.max(0, t) * Math.max(0, t));
-  }
-// thermal erosion: where the drop to a neighbour exceeds tan(repose) * distance, move a fraction of the excess downhill
-const tErode0 = performance.now();
-{
-  const rep = field('repose', 35),
-    smo = field('smoothing', 0.5);
-  const cell = 1 / (N - 1);
-  const talus = new Float32Array(N * N);
-  for (let j = 0; j < N; j++)
-    for (let i = 0; i < N; i++)
-      talus[j * N + i] = Math.tan((Math.min(rep(i / (N - 1), j / (N - 1)), 89.9) * Math.PI) / 180) * cell;
-  const D = new Float32Array(N * N);
-  const off = Int32Array.of(-1, 1, -N, N, -N - 1, -N + 1, N - 1, N + 1);
-  const wt = Float32Array.of(1, 1, 1, 1, Math.SQRT2, Math.SQRT2, Math.SQRT2, Math.SQRT2);
-  for (let it = 0; it < 40; it++) {
-    D.fill(0);
-    for (let j = 1; j < N - 1; j++)
-      for (let i = 1; i < N - 1; i++) {
-        const c = j * N + i,
-          h = H[c] ?? 0,
-          T = talus[c] ?? 0;
-        let give = 0;
-        for (let q = 0; q < 8; q++) {
-          const n = c + (off[q] as number);
-          const e = h - (H[n] as number) - T * (wt[q] as number);
-          if (e > 0) {
-            give += 0.1 * e;
-            D[n] = (D[n] as number) + 0.1 * e;
-          }
-        }
-        D[c] = (D[c] as number) - give;
-      }
-    for (let c = 0; c < N * N; c++) H[c] = (H[c] ?? 0) + (D[c] ?? 0);
-  }
-  // smoothing: 0 keeps the creases, 1 rounds them (mix toward a box-blurred copy, radius 3 cells, twice)
-  const B = Float32Array.from(H),
-    S = new Float32Array(N * N);
-  for (let pass = 0; pass < 2; pass++)
-    for (const [stride, other] of [
-      [1, N],
-      [N, 1],
-    ] as const) {
-      for (let a = 0; a < N; a++)
-        for (let b = 0; b < N; b++) {
-          const base = a * other;
-          let sum = 0;
-          for (let k = -3; k <= 3; k++) sum += B[base + Math.min(N - 1, Math.max(0, b + k)) * stride] as number;
-          S[base + b * stride] = sum / 7;
-        }
-      B.set(S);
-    }
-  for (let j = 0; j < N; j++)
-    for (let i = 0; i < N; i++) {
-      const m = Math.min(1, Math.max(0, smo(i / (N - 1), j / (N - 1))));
-      H[j * N + i] = (H[j * N + i] ?? 0) * (1 - m) + (B[j * N + i] ?? 0) * m;
-    }
-}
-(window as unknown as { __erodeMs: number }).__erodeMs = performance.now() - tErode0;
+let N = 256,
+  SEED = 0,
+  H = new Float32Array(0),
+  count = 0;
 const at = (i: number, j: number): number =>
   H[Math.min(N - 1, Math.max(0, j)) * N + Math.min(N - 1, Math.max(0, i))] ?? 0;
-const verts = new Float32Array(N * N * 6);
-const step = 1 / (N - 1);
-for (let j = 0; j < N; j++)
-  for (let i = 0; i < N; i++) {
-    const k = (j * N + i) * 6;
-    const nx = at(i - 1, j) - at(i + 1, j),
-      nz = at(i, j - 1) - at(i, j + 1),
-      ny = 2 * step;
-    const l = Math.hypot(nx, ny, nz);
-    verts.set([i * step - 0.5, at(i, j), j * step - 0.5, nx / l, ny / l, nz / l], k);
-  }
-const idx = new Uint32Array((N - 1) * (N - 1) * 6);
-let q = 0;
-for (let j = 0; j < N - 1; j++)
-  for (let i = 0; i < N - 1; i++) {
-    const v = j * N + i;
-    idx.set([v, v + N, v + 1, v + 1, v + N, v + N + 1], q);
-    q += 6;
-  }
 const vao = gl.createVertexArray();
+const vbo = gl.createBuffer(),
+  ibo = gl.createBuffer();
 gl.bindVertexArray(vao);
-gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
+gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
 gl.enableVertexAttribArray(0);
 gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
 gl.enableVertexAttribArray(1);
 gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
-gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
-gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+// the land: height map, erosion, smoothing, mesh; made again whenever a land value changes
+function makeLand(): void {
+  N = Math.max(32, Math.min(512, Math.round(num('grid', 256)))); // vertices per side
+  const scale = num('scale', 5); // noise cells across the land: more means more, smaller mountains
+  SEED = Math.round(num('seed', 0));
+  // a ranged value varies across the land between its min and max by low-frequency value noise (its own sub-stream of seed)
+  const SALT: Record<string, number> = { height: 1, repose: 2, smoothing: 3, angularity: 4 };
+  const field = (k: string, d: number): ((x: number, y: number) => number) => {
+    const [lo, hi] = range(k, d);
+    if (lo === hi) return () => lo;
+    const sd = SEED * 7919 + (SALT[k] ?? 9) * 104729;
+    return (x, y) => lo + (hi - lo) * Math.min(1, Math.max(0, 0.5 + 0.7 * noised(x * 2.5 + 3.7, y * 2.5 + 1.3, sd)[0]));
+  };
+  const heightAt = field('height', 1);
+  const angAt = field('angularity', 0);
+  H = new Float32Array(N * N);
+  for (let j = 0; j < N; j++)
+    for (let i = 0; i < N; i++) {
+      const x = i / (N - 1),
+        y = j / (N - 1);
+      // a little lift so the mountains stand above valley floors, not a sea of bumps
+      const t = terrain(x * scale + 11.3, y * scale + 7.1, SEED, 9, Math.min(1, Math.max(0, angAt(x, y))));
+      H[j * N + i] = 0.09 * heightAt(x, y) * (t + 0.6 * Math.max(0, t) * Math.max(0, t));
+    }
+  // thermal erosion: where the drop to a neighbour exceeds tan(repose) * distance, move a fraction of the excess downhill
+  const tErode0 = performance.now();
+  {
+    const rep = field('repose', 35),
+      smo = field('smoothing', 0.5);
+    const cell = 1 / (N - 1);
+    const talus = new Float32Array(N * N);
+    for (let j = 0; j < N; j++)
+      for (let i = 0; i < N; i++)
+        talus[j * N + i] = Math.tan((Math.min(rep(i / (N - 1), j / (N - 1)), 89.9) * Math.PI) / 180) * cell;
+    const D = new Float32Array(N * N);
+    const off = Int32Array.of(-1, 1, -N, N, -N - 1, -N + 1, N - 1, N + 1);
+    const wt = Float32Array.of(1, 1, 1, 1, Math.SQRT2, Math.SQRT2, Math.SQRT2, Math.SQRT2);
+    for (let it = 0; it < 40; it++) {
+      D.fill(0);
+      for (let j = 1; j < N - 1; j++)
+        for (let i = 1; i < N - 1; i++) {
+          const c = j * N + i,
+            h = H[c] ?? 0,
+            T = talus[c] ?? 0;
+          let give = 0;
+          for (let q = 0; q < 8; q++) {
+            const n = c + (off[q] as number);
+            const e = h - (H[n] as number) - T * (wt[q] as number);
+            if (e > 0) {
+              give += 0.1 * e;
+              D[n] = (D[n] as number) + 0.1 * e;
+            }
+          }
+          D[c] = (D[c] as number) - give;
+        }
+      for (let c = 0; c < N * N; c++) H[c] = (H[c] ?? 0) + (D[c] ?? 0);
+    }
+    // smoothing: 0 keeps the creases, 1 rounds them (mix toward a box-blurred copy, radius 3 cells, twice)
+    const B = Float32Array.from(H),
+      S = new Float32Array(N * N);
+    for (let pass = 0; pass < 2; pass++)
+      for (const [stride, other] of [
+        [1, N],
+        [N, 1],
+      ] as const) {
+        for (let a = 0; a < N; a++)
+          for (let b = 0; b < N; b++) {
+            const base = a * other;
+            let sum = 0;
+            for (let k = -3; k <= 3; k++) sum += B[base + Math.min(N - 1, Math.max(0, b + k)) * stride] as number;
+            S[base + b * stride] = sum / 7;
+          }
+        B.set(S);
+      }
+    for (let j = 0; j < N; j++)
+      for (let i = 0; i < N; i++) {
+        const m = Math.min(1, Math.max(0, smo(i / (N - 1), j / (N - 1))));
+        H[j * N + i] = (H[j * N + i] ?? 0) * (1 - m) + (B[j * N + i] ?? 0) * m;
+      }
+  }
+  (window as unknown as { __erodeMs: number }).__erodeMs = performance.now() - tErode0;
+  const verts = new Float32Array(N * N * 6);
+  const step = 1 / (N - 1);
+  for (let j = 0; j < N; j++)
+    for (let i = 0; i < N; i++) {
+      const k = (j * N + i) * 6;
+      const nx = at(i - 1, j) - at(i + 1, j),
+        nz = at(i, j - 1) - at(i, j + 1),
+        ny = 2 * step;
+      const l = Math.hypot(nx, ny, nz);
+      verts.set([i * step - 0.5, at(i, j), j * step - 0.5, nx / l, ny / l, nz / l], k);
+    }
+  const idx = new Uint32Array((N - 1) * (N - 1) * 6);
+  let q = 0;
+  for (let j = 0; j < N - 1; j++)
+    for (let i = 0; i < N - 1; i++) {
+      const v = j * N + i;
+      idx.set([v, v + N, v + 1, v + 1, v + N, v + N + 1], q);
+      q += 6;
+    }
+  gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+  gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+  count = idx.length;
+}
 
 const VS = `#version 300 es
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor;
@@ -198,16 +212,49 @@ const prog = compile(gl, VS, FS);
 const U = (k: string): WebGLUniformLocation | null => gl.getUniformLocation(prog, k);
 
 const state = { turn: num('turn', 0), tilt: num('tilt', 6), fov: num('fov', 50) };
-addEventListener('hashchange', () => location.reload());
+// a hash change applies at once: land values make the land again, view values move the view; nothing reloads
+const LAND = ['height', 'scale', 'seed', 'grid', 'repose', 'smoothing', 'angularity'];
+let landKey = '';
+const apply = (only?: string): void => {
+  const key = LAND.map((k) => range(k, Number.NaN).join(',')).join(';');
+  if (key !== landKey) {
+    landKey = key;
+    makeLand();
+  }
+  for (const k of ['turn', 'tilt', 'fov'] as const) if (!only || only === k) state[k] = num(k, state[k]);
+  draw();
+};
+addEventListener('hashchange', () => apply());
 
 // the panel: every hash value, editable; editing writes the hash, which reloads
 {
   const panel = document.getElementById('panel');
+  // a slider writes the hash without a history entry and applies once per frame
+  let pending = '';
   const put = (k: string, v: string): void => {
     const qs = new URLSearchParams(location.hash.slice(1));
     qs.set(k, v);
-    location.hash = qs.toString();
+    history.replaceState(null, '', `#${qs.toString()}`);
+    if (pending) return;
+    pending = k;
+    requestAnimationFrame(() => {
+      const only = pending;
+      pending = '';
+      apply(only);
+    });
   };
+  const box = panel?.parentElement as HTMLDetailsElement | null;
+  const closer = document.createElement('button');
+  closer.textContent = '×';
+  closer.setAttribute('aria-label', 'Close parameters');
+  closer.style.cssText =
+    'display:block;margin-left:auto;font:20px/1 system-ui;color:#fff;background:none;border:0;padding:0 2px 4px 8px;cursor:pointer';
+  closer.addEventListener('click', () => box?.removeAttribute('open'));
+  panel?.append(closer);
+  // a press anywhere outside the panel closes it
+  document.addEventListener('pointerdown', (e) => {
+    if (box?.open && !box.contains(e.target as Node)) box.removeAttribute('open');
+  });
   const rows: [string, string, number, number, number, number, boolean][] = [
     // key, label, default, min, max, step, ranged
     ['height', 'height', 1, 0, 3, 0.05, false],
@@ -248,11 +295,12 @@ addEventListener('hashchange', () => location.reload());
       out.textContent = ranged && x !== y ? `${x},${y}` : String(x);
     };
     show();
-    a.addEventListener('input', show);
-    b.addEventListener('input', show);
-    const commit = (): void => put(k, ranged ? out.textContent || String(d) : a.value);
-    a.addEventListener('change', commit);
-    b.addEventListener('change', commit);
+    const commit = (): void => {
+      show();
+      put(k, ranged ? out.textContent || String(d) : a.value);
+    };
+    a.addEventListener('input', commit);
+    b.addEventListener('input', commit);
     if (ranged) {
       const wrap = document.createElement('span');
       wrap.style.cssText = 'position:relative;display:inline-block;width:140px;height:20px';
@@ -313,7 +361,7 @@ function frame(): void {
   gl.uniform3f(U('uSun'), Math.sin(sa) * Math.cos(se), Math.sin(se), Math.cos(sa) * Math.cos(se));
   gl.uniform1f(U('uHaze'), num('haze', 1));
   gl.bindVertexArray(vao);
-  gl.drawElements(gl.TRIANGLES, idx.length, gl.UNSIGNED_INT, 0);
+  gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0);
 }
 
 let queued = false;
@@ -326,6 +374,7 @@ const draw = (): void => {
   });
 };
 addEventListener('resize', draw);
+apply();
 let last: [number, number] | null = null;
 canvas.addEventListener('pointerdown', (e) => {
   last = [e.clientX, e.clientY];
@@ -341,7 +390,6 @@ canvas.addEventListener('pointermove', (e) => {
 canvas.addEventListener('pointerup', () => {
   last = null;
 });
-draw();
 
 requestAnimationFrame(() =>
   requestAnimationFrame(() => {
