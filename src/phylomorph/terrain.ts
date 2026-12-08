@@ -97,7 +97,12 @@ float coast(vec2 p) {
   float tilt = 0.95 * p.x - 380.0 - p.y * p.y / 3200.0;
   return tilt + 1400.0 * gn(p / 5200.0 + 5.0, 70u).x + 420.0 * gn(p / 1700.0, 71u).x + 90.0 * gn(p / 520.0, 72u).x;
 }
-float knollAt(float R, float inland) { return -60.0 * smoothstep(15.0, 900.0, R) * inland; }
+// the crown: the ground falls from the eye's spot at once, convex: grade about 2% at 10 m, 10 to 12% by 100 to 200 m, then eases to a bowl
+float knollAt(float R, float inland) {
+  inland = min(1.0, inland * 8.0);
+  float fall = 0.12 * (R - 55.0 * (1.0 - exp(-R / 55.0)));
+  return -45.0 * (1.0 - exp(-fall / 45.0)) * inland;
+}
 float rawLand(vec2 p, float R, float inland) {
   float tame = (0.3 + 0.7 * inland) * (1.0 - 0.85 * smoothstep(0.0, 700.0, p.x));
   float lift = 36.0 * inland - 320.0 * smoothstep(30.0, 800.0, p.x);
@@ -108,10 +113,10 @@ float rawLand(vec2 p, float R, float inland) {
   // dunes in the bowl: long smooth swells, height 0.12 of width, crests running as lines (stretched along y); wavelength
   // grows with distance: near 120 m, middle 350 m, far 1100 m, each fading in and out
   vec2 dp = vec2(p.x / 3.0, p.y) + 300.0;
-  float dn = 200.0 * gn(dp / 120.0, 20u).x * smoothstep(25.0, 90.0, R) * (1.0 - smoothstep(250.0, 700.0, R));
-  float dm = 450.0 * gn(dp / 350.0 + 5.0, 21u).x * smoothstep(100.0, 300.0, R) * (1.0 - smoothstep(1200.0, 2500.0, R));
-  float df = 700.0 * gn(dp / 1100.0 + 9.0, 22u).x * smoothstep(700.0, 1500.0, R) * (1.0 - smoothstep(4000.0, 7000.0, R));
-  float dunes = (dn + dm + df) * inland;
+  float dn = 30.0 * gn(dp / 120.0, 20u).x * smoothstep(25.0, 90.0, R) * (1.0 - smoothstep(250.0, 700.0, R));
+  float dm = 90.0 * gn(dp / 350.0 + 5.0, 21u).x * smoothstep(100.0, 300.0, R) * (1.0 - smoothstep(1200.0, 2500.0, R));
+  float df = 260.0 * gn(dp / 1100.0 + 9.0, 22u).x * smoothstep(700.0, 1500.0, R) * (1.0 - smoothstep(4000.0, 7000.0, R));
+  float dunes = (dn + dm + df) * min(1.0, inland * 8.0);
   // the foothills: long ridges running along the range, 300 to 900 m
   float s = p.y;
   vec2 fp = vec2(p.x / 1.8, p.y) / 2600.0;
@@ -122,9 +127,9 @@ float rawLand(vec2 p, float R, float inland) {
   float range = 4000.0 * pow(alpine(p), 1.3) * env * inland;
   // the ring: high hills and low ranges standing round to the west and north (the eye in a valley), dropping toward the sea
   float ringAt = 0.5 + 0.5 * gn(p / 7000.0 + 9.0, 50u).x * 1.4;
-  float ring = (350.0 + 900.0 * clamp(ringAt, 0.0, 1.0) + 700.0 * clamp(0.5 + swells(p / 2400.0, 52u, 3), 0.0, 1.0)) * smoothstep(2500.0, 9000.0, R) * inland * smoothstep(8000.0, 12500.0, -coast(p));
+  float ring = (250.0 + 450.0 * clamp(ringAt, 0.0, 1.0) + 350.0 * clamp(0.5 + swells(p / 4500.0, 52u, 2), 0.0, 1.0)) * smoothstep(2500.0, 9000.0, R) * inland * smoothstep(8000.0, 12500.0, -coast(p));
   // rolling hills: broad smooth rolls 700 m to 2 km, rising with distance so line after line stands over the one in front
-  float roll = (160.0 + 650.0 * smoothstep(600.0, 7000.0, R)) * swells(vec2(p.x / 2.0, p.y) / 1300.0 + 70.0, 30u, 2) * tame * smoothstep(300.0, 1800.0, R);
+  float roll = (110.0 + 300.0 * smoothstep(600.0, 7000.0, R)) * swells(vec2(p.x / 2.0, p.y) / 2000.0 + 70.0, 30u, 2) * tame * smoothstep(300.0, 1800.0, R);
   roll += 160.0 * smoothstep(1500.0, 9000.0, R) * swells(vec2(p.x, p.y * 1.4) / 1700.0 + 40.0, 34u, 1) * tame;
   // the far range: taller and farther than the first, behind it; snow comes from its height
   float farEnv = smoothstep(14500.0, 18500.0, R) * smoothstep(6000.0, 12000.0, -coast(p)) * inland;
