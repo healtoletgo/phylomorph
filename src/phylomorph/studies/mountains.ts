@@ -7,8 +7,26 @@ import { compile, GLSL_TERRAIN, landStream } from '../terrain.ts';
 
 const HALF = 20000; // the grid covers 40 km x 40 km about the eye
 const N = 1024; // quads along a side
-const hash = new URLSearchParams(location.hash.slice(1));
-const num = (k: string, d: number): number => (hash.has(k) ? Number(hash.get(k)) : d);
+const num = (k: string, d: number): number => {
+  const v = new URLSearchParams(location.hash.slice(1)).get(k);
+  return v === null || v === '' || Number.isNaN(Number(v)) ? d : Number(v);
+};
+/** the shape's tuning values, from the hash; the defaults are the land's own */
+const SHAPE = { height: 1, distance: 1, concave: 2.4, spread: 1, gullies: 1, detail: 200, spurs: 1 };
+const UNIFORM: Record<keyof typeof SHAPE, string> = {
+  height: 'uHeight',
+  distance: 'uDistance',
+  concave: 'uConcave',
+  spread: 'uSpread',
+  gullies: 'uGullies',
+  detail: 'uDetail',
+  spurs: 'uSpurs',
+};
+function shape(prog: WebGLProgram): void {
+  gl.uniform1f(gl.getUniformLocation(prog, 'uLand'), landStream());
+  for (const k of Object.keys(SHAPE) as (keyof typeof SHAPE)[])
+    gl.uniform1f(gl.getUniformLocation(prog, UNIFORM[k]), num(k, SHAPE[k]));
+}
 setWorld(num('world', 0));
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
@@ -17,6 +35,8 @@ if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('needs float ren
 
 const HEAD = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
+#define SHAPE_UNIFORMS
+#define SHAPE_UNIFORMS
 ${GLSL_TERRAIN}
 `;
 const FULL =
@@ -40,10 +60,17 @@ for (const [k, v] of [
 const fbo = gl.createFramebuffer() as WebGLFramebuffer;
 gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
 gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-gl.viewport(0, 0, N + 1, N + 1);
-gl.useProgram(bake);
-gl.uniform1f(gl.getUniformLocation(bake, 'uLand'), landStream());
-gl.drawArrays(gl.TRIANGLES, 0, 3);
+function rebake(): void {
+  setWorld(num('world', 0));
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.viewport(0, 0, N + 1, N + 1);
+  gl.useProgram(bake);
+  shape(bake);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+}
+rebake();
+gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
 // the tallest massif: its bearing (turn 0 faces +z, the way the range lies, turning toward +x)
 type V = [number, number, number];
 const px = new Float32Array((N + 1) * (N + 1) * 4);
@@ -103,7 +130,14 @@ void main() {
 }`,
 );
 
-const state = { turn: num('turn', bearing), tilt: num('tilt', 6), fov: num('fov', 35), sun: num('sun', 0.38) };
+const state = { turn: 0, tilt: 6, fov: 35, sun: 0.38 };
+const fromHash = (first: boolean): void => {
+  if (first || new URLSearchParams(location.hash.slice(1)).has('turn')) state.turn = num('turn', bearing);
+  state.tilt = num('tilt', state.tilt);
+  state.fov = num('fov', state.fov);
+  state.sun = num('sun', state.sun);
+};
+fromHash(true);
 const rad = (d: number): number => (d * Math.PI) / 180;
 const loc = (p: WebGLProgram, n: string): WebGLUniformLocation | null => gl.getUniformLocation(p, n);
 
@@ -151,7 +185,7 @@ function frame(): void {
     gl.uniform3fv(loc(prog, 'uU'), u);
     gl.uniform2f(loc(prog, 'uView'), tx, ty);
     gl.uniform3f(loc(prog, 'uSun'), sun[0] / sl, sun[1] / sl, sun[2] / sl);
-    gl.uniform1f(loc(prog, 'uLand'), landStream());
+    shape(prog);
   }
   gl.useProgram(sky);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -173,6 +207,11 @@ const draw = (): void => {
   });
 };
 addEventListener('resize', draw);
+addEventListener('hashchange', () => {
+  fromHash(false);
+  rebake();
+  draw();
+});
 let last: [number, number] | null = null;
 canvas.addEventListener('pointerdown', (e) => {
   last = [e.clientX, e.clientY];

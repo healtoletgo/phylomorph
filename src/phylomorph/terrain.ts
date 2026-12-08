@@ -33,6 +33,12 @@ export const MATTER = { snowLine: 1750, rockSlope: [44, 56], snowSlope: [34, 48]
 
 export const GLSL_TERRAIN = /* glsl */ `
 uniform float uLand;
+// the shape's tuning values: constants (1.0 = as designed; spread 1, gully detail 200 m) unless a page defines SHAPE_UNIFORMS
+#ifdef SHAPE_UNIFORMS
+uniform float uHeight, uDistance, uConcave, uSpread, uGullies, uDetail, uSpurs;
+#else
+const float uHeight = 1.0, uDistance = 1.0, uConcave = 2.4, uSpread = 1.0, uGullies = 1.0, uDetail = 200.0, uSpurs = 1.0;
+#endif
 const float SEA = ${SEA.toFixed(1)};
 const float GROWTH = ${GROWTH.toFixed(4)};
 const float FIRST = ${FIRST.toFixed(4)};
@@ -88,10 +94,10 @@ float pyr(vec2 q, float H, float r, float rot, int n, float sd) {
   for (int k = 0; k < 5; k++) {
     if (k >= n) break;
     float a = rot + 6.2831853 * float(k) / float(n);
-    float reach = 0.6 + fract(sin(sd * 12.9898 + float(k) * 78.233) * 43758.5453);
+    float reach = 0.6 + uSpread * fract(sin(sd * 12.9898 + float(k) * 78.233) * 43758.5453);
     f = max(f, dot(q, vec2(cos(a), sin(a))) / reach);
   }
-  return H * pow(max(1.0 - f / r, 0.0), 2.4);
+  return H * pow(max(1.0 - f / r, 0.0), uConcave);
 }
 // a spur: a ridge running down a face from the summit in a long arc (bend), a crease between two planes with concave fall-off,
 // its two sides unequal (asym), so one reads lit and the other shaded. a is its direction, L its length, w its half-width
@@ -103,7 +109,7 @@ float spur(vec2 q, float H, float L, float a, float bend, float w, float asym) {
   float u = dot(q, vec2(-d.y, d.x)) - bend * L * t * t;
   float wt = w * (1.0 - 0.3 * t);
   float k = max(1.0 - abs(u) / (u > 0.0 ? wt * asym : wt / asym), 0.0);
-  return H * pow(1.0 - t, 1.5) * k * k;
+  return uSpurs * H * pow(1.0 - t, 1.5) * k * k;
 }
 // peaks: one massif per cell, as in the guide: a dominant peak (1.0), three secondaries (0.6 to 0.75) staggered around it, and two front ridges
 // (0.35 to 0.5) toward the eye; max() of faces keeps ridgelines sharp. One band of the ring.
@@ -113,10 +119,10 @@ float peaks(vec2 p, float cell, uint st, float r0, float r1, float h0, float hs,
     ivec2 c = ic + ivec2(i, j);
     vec2 ctr = (vec2(c) + 0.5 + 0.7 * (vec2(rnd(c, st, 1u), rnd(c, st, 2u)) - 0.5)) * cell;
     float rc = length(ctr);
-    float env = smoothstep(r0, r0 + 1500.0, rc) * (1.0 - smoothstep(r1 - 1500.0, r1, rc));
+    float env = smoothstep(r0 * uDistance, r0 * uDistance + 1500.0, rc) * (1.0 - smoothstep(r1 * uDistance - 1500.0, r1 * uDistance, rc));
     env *= step(eMin, rnd(c, st, 9u));
     if (env <= 0.0) continue;
-    float H = (h0 + hs * rnd(c, st, 3u)) * (0.5 + 0.5 * env);
+    float H = uHeight * (h0 + hs * rnd(c, st, 3u)) * (0.5 + 0.5 * env);
     float r = H * (1.7 + 0.3 * rnd(c, st, 4u));
     vec2 q = p - ctr;
     if (dot(q, q) > 6.0 * r * r) continue;
@@ -186,11 +192,11 @@ float gullies(vec2 p, vec2 slope, float R) {
   float wl = 900.0;
   for (int k = 0; k < 3; k++) {
     float fade = smoothstep(R * 0.04, R * 0.08, wl);
-    float amp = 0.11 * wl * fade;
+    float amp = 0.11 * uGullies * wl * fade;
     vec3 o = gullyOct(p, slope, wl, 200u + uint(k));
     h += amp * o.x;
     slope += amp * o.yz;
-    wl *= 0.47;
+    wl *= sqrt(uDetail / 900.0);
   }
   return h;
 }
