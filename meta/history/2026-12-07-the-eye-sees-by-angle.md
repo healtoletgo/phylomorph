@@ -33,3 +33,14 @@ sea meshes need edges short enough on screen (they mostly are: rings). Far sea t
 - Second paths: none, provided every projection goes through `toScreen` and `toDir`. A second hand-written pinhole
   divide left anywhere is a defect.
 - Holes: opens subjective coordinates (angle now, depth later).
+
+## orin's review
+**Build with changes.**
+1. Pin the angles to the world, not the look. Azimuth about world up, elevation from the horizon, screen = scale*(az-az0, el-el0). "From the look" gives curved horizons once tilted, and a yaw is then not a shift. Roll stays 0 (camera.ts:58 already forbids it).
+2. Word: `angle` is a quantity, and the industry word is **equirectangular** (panoramas). Also `pinhole` and the view variant `perspective` (view.ts:73) are one meaning; use **rectilinear** or keep `perspective`, one word. Name collision: `Projection` (camera.ts:42) is the fitted camera, and `Projection.lens` is the Vec3. Put the choice on `Camera` as `lens: 'perspective' | 'equirectangular'`, and say so in the design.
+3. Two functions are not enough. Add the third the passes need: `pxPerRad(screen)` (or size). Equirectangular stretches x by 1/cos(el), so drops, blur/shadow kernels and screen-space offsets are anisotropic off the horizon. Drop size is `scale/dist` on the horizon only; say that is accepted.
+4. `uLens` is a full vec3 with focal 0 meaning orthographic (gl.ts:292, 601, 714, 872, 948). Add the mode as a 4th value (a vec4, as view.ts:73 already packs 4), and add it to both keys (camera.ts:66, scene.ts:331). Otherwise cached passes go stale across a switch.
+5. Things that break unless rewritten through toScreen/toDir: the depth-to-distance maths `uAP.x - zd*uAP.x/uLens.x` (gl.ts:714, 872, 886) is pinhole-only, so depth must become ray distance; the back-face ray (292); `discAngle` (955), which becomes an ellipse rule. `size()` and `project()` return null for `d<near`, which is wrong past 90 degrees, so the visibility rule becomes the azimuth wrap.
+6. Seam and poles: triangles that cross az=±pi, and elevation near ±pi/2, need dropping or splitting in `projectMesh`, with a test. Add a long-edge test for the land and sea meshes.
+7. Compression (space.ts) is safe: it acts on distance, not on the screen map. Test it with the land at the horizon.
+8. CPU twins: `project`, `size` and `viewRay` (view.ts) must share one table of test points with the GLSL pair (round trip toDir(toScreen(d))=d, in a test). Intention 4 stays open: angle becomes the screen, and depth stays its own channel, provided no pinhole depth is baked into it (see 5).
