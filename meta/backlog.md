@@ -5,7 +5,7 @@ the top. Order of values: simple >> normal >> elegant >> visually spectacular >>
 zoom, pan and animation. No gates.
 
 ## Open
-- [ ] Fast, measured 2026-12-07 late (load 5-7, so ±several ms): desktop sun 39, turn 33, zoom 25 ms; ink pass 8-10
+- [ ] Fast (see Baselines 'True frame GPU': real frame is 11-21 ms; the per-draw sums below overstate 2-3x): desktop sun 39, turn 33, zoom 25 ms; ink pass 8-10
   (occlusion and shadow rays 4.5-8, light-through 4-6), field sums 5-8, piece sums 4-6.5, sky 2-4, tone 3-4.
   Phone is about the same at 1.4x the pixels, so cost is per pass and per thing, not per pixel: fewer passes, not
   lower resolution. Measure only with no builder running.
@@ -106,6 +106,17 @@ machine busy):
 | turn | 21-34 | 9.0 | 6.9 | 5.1 | 2.0 | 3.0 | 2.9 | - | - |
 | zoom | 25-31 | 9.4 | 4.6 | 4.4 | 1.3 | 3.3 | 3.3 | - | - |
 Biggest: the per-field ink pass (about 35%), then field and piece sums (each field a fixed ~2-3 ms), then sky and tone (~3 each, near fixed). The air march is only a cost on sun change. Unmeasured idea: bake far fields (far range) once.
+
+## True frame GPU (npm run cost --quick, one timer query round the whole frame, 2026-12-07, load 5-7 from a system job, 2 runs)
+The per-pass rows above put a timer query on every draw; on this tiled GPU that splits passes and inflates the total 2-3x
+(sum 33-43 ms against a true 11-16). The cost tool now prints the true frame ("TRUE frame GPU") first; use it for the 16 ms goal.
+| Row | Desktop 1280x720 | Phone 390x844 dpr3 |
+|---|---|---|
+| sun (air rebuilt) | 16.2 / 13.9 | 15.9 / 16.2 |
+| turn | 13.0 / 11.1 | 11.0 / 12.4 |
+| zoom (p90 up to 27) | 16.0 / 16.9 | 19.4 / 21.1 |
+| overview zoom | 21.4 / 20.8 | 16.6 / 18.5 |
+56 draw calls per frame; about 5 fields. Largest left: overview zoom (ink + field sums 12-15 of the summed 31), zoom frames' tail.
 
 ## Quiet measurement at 3be27c9 (npm run cost --steps 8, nothing else running)
 | Measure | Desktop 1280x720 | Phone 390x844 dpr3 |
