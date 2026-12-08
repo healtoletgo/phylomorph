@@ -80,6 +80,7 @@ float smaxK(float a, float b, float k) {
   return max(a, b) + h * h * k * 0.25 * clamp(min(a, b) / (0.3 * k), 0.0, 1.0);
 }
 float coast(vec2 p);
+float knollAt(float R, float inland);
 // peaks: one pyramid per cell (3 to 5 planar faces, random turn), ridges straight from summit to base; max() makes saddles
 float peaks(vec2 p, float cell, uint st, float eMin, out float top) {
   vec2 g = p / cell; ivec2 ic = ivec2(floor(g));
@@ -116,11 +117,15 @@ float hills(vec2 p, float cell, uint st) {
     vec2 ctr = (vec2(c) + 0.5 + 0.6 * (vec2(rnd(c, st, 1u), rnd(c, st, 2u)) - 0.5)) * cell;
     float r = cell * (0.6 + 0.4 * rnd(c, st, 3u));
     float H = r * (0.15 + 0.1 * rnd(c, st, 4u));
+    // seen from the eye a crest lies below the horizon by an angle that shrinks with distance: near swells under the view, far ones stacking up
+    float Rc = length(ctr);
+    float room = Rc * mix(-0.02, 0.045, smoothstep(0.0, 6000.0, Rc)) - knollAt(Rc, 1.0);
+    H = min(H, max(room, 0.0)) * smoothstep(100.0, 250.0, Rc);
     float a = 3.14159 * rnd(c, st, 5u);
     vec2 q = p - ctr;
     q = vec2(dot(q, vec2(cos(a), sin(a))) / 1.25, dot(q, vec2(-sin(a), cos(a))) * 1.25);
     float d2 = dot(q, q) / (r * r);
-    if (d2 >= 1.0) continue;
+    if (d2 >= 1.0 || H <= 0.0) continue;
     float t = 1.0 - d2;
     acc = smaxK(acc, H * t * t, 0.3 * H);
   }
