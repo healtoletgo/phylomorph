@@ -1,3 +1,4 @@
+import { study } from '../../ink/gl.ts';
 import '../terrain-debug.ts';
 import { exposureFromAir, lightFromAir, phaseLevel, type SkyLight } from '../../ink/air.ts';
 import { loadMoonMap, MOON_TILT, moonSky, placeMoon, SYNODIC_DAYS } from '../../ink/bodies.ts';
@@ -116,6 +117,8 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
     drawAll();
   }, 1000 / BREATH_RATE);
 setWorld(Number(new URLSearchParams(location.hash.slice(1)).get('world') ?? 0));
+/** `shape=1` (the default for now; `shape=0` turns it off) lowers the ambient on land to about 0.35 and halves the aerial haze, so lit and shaded faces read: a study switch */
+study.shape = new URLSearchParams(location.hash.slice(1)).get('shape') === '0' ? 0 : 1;
 /** the plants (tree, grass, flowers) are drawn only when the hash says `plants=1`: off while the land's shape is worked on */
 const PLANTS = new URLSearchParams(location.hash.slice(1)).get('plants') === '1';
 /** where the person stands: the one eye of the page. A link can move it: land.html#eye=40,-25 (x east, z north, in metres; stands on the ground there) */
@@ -267,7 +270,7 @@ function viewer(id: string, fromEye: boolean): void {
       s.set({
         night: h < 0.04 || moonSky(w, moonAt(f)).sunShare < 0.05, // the sun is down, or covered by the moon
         // one light from the air: the key's colour and the ambient's colour and share are the air's; the amount is still today's
-        ambient: air.ambient.share,
+        ambient: study.shape && h >= 0.04 ? air.ambient.share * 0.43 : air.ambient.share,
         ambientColour: air.ambient.colour,
         key: { direction: toCamera, strength: 1, colour: air.key.colour }, // how much light there is, the exposure and the light at the eye say
       });

@@ -91,7 +91,19 @@ float pyr(vec2 q, float H, float r, float rot, int n, float sd) {
     float reach = 0.6 + fract(sin(sd * 12.9898 + float(k) * 78.233) * 43758.5453);
     f = max(f, dot(q, vec2(cos(a), sin(a))) / reach);
   }
-  return H * pow(max(1.0 - f / r, 0.0), 1.9);
+  return H * pow(max(1.0 - f / r, 0.0), 2.4);
+}
+// a spur: a ridge running down a face from the summit in a long arc (bend), a crease between two planes with concave fall-off,
+// its two sides unequal (asym), so one reads lit and the other shaded. a is its direction, L its length, w its half-width
+float spur(vec2 q, float H, float L, float a, float bend, float w, float asym) {
+  vec2 d = vec2(cos(a), sin(a));
+  float along = dot(q, d);
+  float t = along / L;
+  if (t <= 0.0 || t >= 1.0) return 0.0;
+  float u = dot(q, vec2(-d.y, d.x)) - bend * L * t * t;
+  float wt = w * (1.0 - 0.3 * t);
+  float k = max(1.0 - abs(u) / (u > 0.0 ? wt * asym : wt / asym), 0.0);
+  return H * pow(1.0 - t, 1.5) * k * k;
 }
 // peaks: one massif per cell, as in the guide: a dominant peak (1.0), three secondaries (0.6 to 0.75) staggered around it, and two front ridges
 // (0.35 to 0.5) toward the eye; max() of faces keeps ridgelines sharp. One band of the ring.
@@ -105,12 +117,17 @@ float peaks(vec2 p, float cell, uint st, float r0, float r1, float h0, float hs,
     env *= step(eMin, rnd(c, st, 9u));
     if (env <= 0.0) continue;
     float H = (h0 + hs * rnd(c, st, 3u)) * (0.5 + 0.5 * env);
-    float r = H * (1.3 + 0.3 * rnd(c, st, 4u));
+    float r = H * (1.7 + 0.3 * rnd(c, st, 4u));
     vec2 q = p - ctr;
-    if (dot(q, q) > 9.0 * r * r) continue;
+    if (dot(q, q) > 6.0 * r * r) continue;
     float rot = 6.2831853 * rnd(c, st, 6u);
     float sd = 10.0 * rnd(c, st, 7u);
     float h = pyr(q, H, r, rot, 4, sd);
+    for (int k = 0; k < 4; k++) {
+      uint kk = 60u + uint(k) * 4u;
+      float a = rot + 6.2831853 * (float(k) + 0.4 * (rnd(c, st, kk) - 0.5)) / 4.0 + 0.6;
+      h = max(h, spur(q, H * (0.8 + 0.15 * rnd(c, st, kk + 1u)), 1.8 * r, a, (rnd(c, st, kk + 2u) - 0.5) * 0.8, 0.45 * H, 1.3));
+    }
     vec2 toEye = -ctr / rc;
     float ae = atan(toEye.y, toEye.x);
     for (int k = 0; k < 3; k++) {
@@ -118,14 +135,17 @@ float peaks(vec2 p, float cell, uint st, float r0, float r1, float h0, float hs,
       float a = rot + 6.2831853 * (float(k) + 0.3 * rnd(c, st, kk)) / 3.0;
       float Hs = H * (0.6 + 0.15 * rnd(c, st, kk + 1u));
       float d = H * (0.8 + 0.4 * rnd(c, st, kk + 2u));
-      h = max(h, pyr(q - d * vec2(cos(a), sin(a)), Hs, Hs * 1.5, rot + 1.7 * float(k), 3, sd + 1.0 + float(k)));
+      vec2 qs = q - d * vec2(cos(a), sin(a));
+      h = max(h, pyr(qs, Hs, Hs * 1.7, rot + 1.7 * float(k), 3, sd + 1.0 + float(k)));
+      for (int m = 0; m < 2; m++)
+        h = max(h, spur(qs, Hs * 0.9, 2.2 * Hs, a + (float(m) - 0.5) * 2.4 + 0.5 * rnd(c, st, kk + 3u), (rnd(c, st, kk + 3u) - 0.5) * 0.6, 0.45 * Hs, 1.3));
     }
     for (int k = 0; k < 2; k++) {
       uint kk = 40u + uint(k) * 4u;
       float a = ae + (float(k) - 0.5) * 1.1 + 0.4 * (rnd(c, st, kk) - 0.5);
       float Hf = H * (0.35 + 0.15 * rnd(c, st, kk + 1u));
       float d = H * (1.4 + 0.5 * rnd(c, st, kk + 2u));
-      h = max(h, pyr(q - d * vec2(cos(a), sin(a)), Hf, Hf * 1.8, rot + 0.9 * float(k), 3, sd + 5.0 + float(k)));
+      h = max(h, pyr(q - d * vec2(cos(a), sin(a)), Hf, Hf * 2.2, rot + 0.9 * float(k), 3, sd + 5.0 + float(k)));
     }
     if (h > best) { best = h; top = H; }
   }
@@ -133,10 +153,10 @@ float peaks(vec2 p, float cell, uint st, float r0, float r1, float h0, float hs,
 }
 float allPeaks(vec2 p, out float top) {
   float best = 0.0; top = 1.0;
-  // three ranges in depth: the nearer lower and fewer, the farther taller; dominant peaks stand about 4 to 12 degrees up
-  peaks(p, 3600.0, 110u, 4000.0, 7500.0, 560.0, 300.0, 0.2, best, top);
-  peaks(p, 4800.0, 120u, 6000.0, 10500.0, 1200.0, 600.0, 0.15, best, top);
-  peaks(p, 6200.0, 100u, 9000.0, 14500.0, 2000.0, 900.0, 0.2, best, top);
+  // three ranges in depth: the nearer lower and fewer, the farther taller; dominant peaks stand about 18 to 25 degrees up, the front ridges 6 to 9
+  peaks(p, 3600.0, 110u, 4200.0, 7500.0, 550.0, 200.0, 0.1, best, top);
+  peaks(p, 4800.0, 120u, 6500.0, 10500.0, 1100.0, 500.0, 0.08, best, top);
+  peaks(p, 6200.0, 100u, 9500.0, 14500.0, 2300.0, 800.0, 0.1, best, top);
   return best;
 }
 // hills: one dome per cell, stretched along a random turn, 0.12 to 0.2 of its radius high, smooth-maxed with its neighbours

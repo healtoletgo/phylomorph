@@ -2029,6 +2029,7 @@ out vec4 o; void main(){ o=vec4(0.); }`;
   }
 
   // src/ink/gl.ts
+  var study = { shape: 0 };
   var LIGHTS = 8;
   var GLOW_LEVELS = 1;
   var FS_BUDGET = 1280 * 800 * 0.25;
@@ -2371,7 +2372,7 @@ ${RIDGE_GLSL}
 ${CLOUD_FIELD}
 ${cloudSky(MOON_SHARE, `${SKY_GLOW.toExponential(1)}*vec3(.5,.7,1.)`)}
 uniform float uAZ, uBeyond;
-uniform sampler2D uF0, uF1, uF2, uF3, uRel; uniform vec2 uRes, uTexel, uSpan; uniform float uDepth, uFade, uSoft, uNight, uAmb, uView;
+uniform sampler2D uF0, uF1, uF2, uF3, uRel; uniform vec2 uRes, uTexel, uSpan; uniform float uDepth, uFade, uSoft, uNight, uAmb, uView, uShape;
 uniform vec3 uHorizon, uLight, uEdgeInk, uKeyC; uniform float uLightA; uniform vec3 uAC; // uAC: the flat dome's colour (brightest channel 1)
 // sheen, (unused), the thing's number; terms: source curve at width / period axis amount toward-set / toward
 uniform vec4 uDrawn, uDrawnB; uniform vec3 uMat; uniform vec4 uBox; uniform int uPN; uniform vec4 uPatA[4], uPatB[4], uPatC[4];
@@ -2751,7 +2752,7 @@ void main(){
           float as=acos(clamp(dot(rf,uSun),-1.,1.)); vec3 gl=vis(ridgeV,0.,cloudShade(dist>0. ? uEye+w*dist : uEye,uSun))*Tr*${SUN_RADIANCE}.*vec3(1.,.9,.7)*.08*exp(-as*as/(.0016+2.*fw*fw))*.0016/(.0016+2.*fw*fw)*smoothstep(-.02,.06,uSun.y);
             float gm=max(gl.r,max(gl.g,gl.b))*uRad.y; gl*=gm>1e-6 ? 3.*(1.-exp(-gm/3.))/gm : 1.;
           rad=mix(rad, Sr+gl, Fw*mir); }
-        rad*=T; S=S0; }
+        rad*=pow(T,vec3(mix(1.,.5,uShape))); S=S0*mix(1.,.5,uShape); }
       o.rgb=o.a*min((rad+S)*uRad.y, vec3(6e4)); }
   }
   if(DBG>0 && DBG<10 && o.a>.01){ vec3 g3q=vec3(g3.w*.1, mvis, g2.w/max(g2.z,1e-4)*.1); vec3 v= DBG==1?dC : DBG==2?vec3(dA.x) : DBG==3?vec3(dA.y) : DBG==4?vec3(dB.x) : DBG==5?vec3(dA.z) : DBG==6?vec3(dB.y,dB.z,0.) : DBG==7?dD : DBG==8?g3q : vec3(uRaster, uMat.x, uHard); o=vec4(v,1.); }
@@ -3165,7 +3166,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     U["fMerge"] = gl.getUniformLocation(field, "uMerge");
     U["pMerge"] = gl.getUniformLocation(piece, "uMerge");
     U["pRelief"] = gl.getUniformLocation(piece, "uRelief");
-    for (const n of "uF0 uF1 uF2 uF3 uRel uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uView uHorizon uLight uEdgeInk uKeyC uLightA uAC uDrawn uDrawnB uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uRaster uSurface uKey uTint uLens uCam uEye uEyeUp uCr uCu uCo uSun uAP uRad uE uLP uShX uShM uAV uAVT uSK uSKT uSKS uAZ uBeyond uCN uCL uCW uCS uCT uCU".split(
+    for (const n of "uF0 uF1 uF2 uF3 uRel uRes uTexel uSpan uDepth uFade uSoft uNight uAmb uView uShape uHorizon uLight uEdgeInk uKeyC uLightA uAC uDrawn uDrawnB uMat uBox uPN uPatA uPatB uPatC uLine uN uL uLs uShadow uHard uRaster uSurface uKey uTint uLens uCam uEye uEyeUp uCr uCu uCo uSun uAP uRad uE uLP uShX uShM uAV uAVT uSK uSKT uSKS uAZ uBeyond uCN uCL uCW uCS uCT uCU".split(
       " "
     ))
       U[n] = gl.getUniformLocation(ink, n);
@@ -3770,6 +3771,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       gl.uniform1f(U["uSoft"] ?? null, f.soft);
       gl.uniform1f(U["uNight"] ?? null, night ? 1 : 0);
       gl.uniform1f(U["uAmb"] ?? null, ambient);
+      gl.uniform1f(U["uShape"] ?? null, study.shape);
       gl.uniform1f(U["uView"] ?? null, thicknessView ? 1 : 0);
       G.lens = lens2;
       gl.uniform4f(U["uLens"] ?? null, lens2[0], lens2[1], lens2[2], lens2[3]);
