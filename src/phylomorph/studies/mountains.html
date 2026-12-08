@@ -1,17 +1,15 @@
 <canvas
   id="view"
   role="img"
-  aria-label="The mountain ring and the plain, drawn plainly from the person's eye"
+  aria-label="Layered mountain ridgelines round a plain"
   style="position: fixed; inset: 0; width: 100%; height: 100%; display: block;"
 ></canvas>
 <details
   style="position: fixed; left: 8px; bottom: 8px; font: 12px / 1.4 system-ui; color: #fff; text-shadow: 0 0 3px #000; max-width: 90vw;"
 >
   <summary>Parameters</summary>
-  Add to the address after #, joined by &amp;, e.g. <code>mountains.html#height=1.5&amp;gullies=0</code>. Changing the
-  hash redraws.
-  <br>height (peak height, 1) &middot; distance (ring distance, 1) &middot; concave (face power, 2.4) &middot; spread
-  (face reach spread, 1) &middot; gullies (gully amplitude, 1) &middot; detail (finest gully scale in metres, 200)
-  &middot; spurs (spur strength, 1) &middot; sun (0 to 1, 0.38) &middot; turn, tilt, fov (degrees; 6 and 35) &middot;
-  world
+  Add to the address after #, joined by &amp;, e.g. <code>mountains.html#height=1.3&amp;layers=6</code>. Changing the
+  hash redraws. Drag to look around.
+  <br>height (1) &middot; layers (5) &middot; peaks (how many, 1) &middot; sharp (1) &middot; gullies (1) &middot; haze
+  (1) &middot; sun (0 to 1 round the horizon, 0.3) &middot; seed (0) &middot; turn, tilt, fov (degrees)
 </details>

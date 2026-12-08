@@ -1,200 +1,141 @@
-// mountains.html: the land's mountain ring and plain drawn with nothing in the way, to judge the shape code apart from the renderer.
-// A regular world-space grid (heights baked once from terrainHeight into a float texture), per-pixel normals by central differences
-// of terrainHeight, one sun (Lambert), a sky ambient, a light haze, a sky gradient. One pass, MSAA, no ink, no blur.
-// Hash: turn (degrees; default faces the tallest massif), tilt (degrees, default 6), fov (vertical degrees, default 35), sun (phase, default 0.38), world.
-import { setWorld } from '../../ink/number.ts';
-import { compile, GLSL_TERRAIN, landStream } from '../terrain.ts';
+// mountains.html: background mountains the cheap way, as layered ridgelines (the backdrop method of many games and paintings).
+// No geometry: one pass over the screen. Each pixel's direction gives an azimuth and an elevation; each layer is a ridgeline
+// round the whole horizon (ridged noise sampled on a circle, so it closes on itself), nearer layers lower and darker, farther
+// layers taller and paler with haze. A pixel belongs to the nearest layer whose crest stands above it. Its light comes from
+// the ridgeline's own slope, read a little to the side the lower it lies (so the lit and shaded faces split down diagonal
+// ridges from each summit), plus faint gully streaks. Values come from the hash and redraw at once.
+import { compile } from '../terrain.ts';
 
-const HALF = 20000; // the grid covers 40 km x 40 km about the eye
-const N = 1024; // quads along a side
 const num = (k: string, d: number): number => {
   const v = new URLSearchParams(location.hash.slice(1)).get(k);
   return v === null || v === '' || Number.isNaN(Number(v)) ? d : Number(v);
 };
-/** the shape's tuning values, from the hash; the defaults are the land's own */
-const SHAPE = { height: 1, distance: 1, concave: 2.4, spread: 1, gullies: 1, detail: 200, spurs: 1 };
-const UNIFORM: Record<keyof typeof SHAPE, string> = {
-  height: 'uHeight',
-  distance: 'uDistance',
-  concave: 'uConcave',
-  spread: 'uSpread',
-  gullies: 'uGullies',
-  detail: 'uDetail',
-  spurs: 'uSpurs',
-};
-function shape(prog: WebGLProgram): void {
-  gl.uniform1f(gl.getUniformLocation(prog, 'uLand'), landStream());
-  for (const k of Object.keys(SHAPE) as (keyof typeof SHAPE)[])
-    gl.uniform1f(gl.getUniformLocation(prog, UNIFORM[k]), num(k, SHAPE[k]));
-}
-setWorld(num('world', 0));
+/** the look's values, from the hash */
+const LOOK = { height: 1, layers: 4, peaks: 1, sharp: 1, gullies: 1, haze: 1, sun: 0.3, seed: 0 };
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
-const gl = canvas.getContext('webgl2', { antialias: true, alpha: false }) as WebGL2RenderingContext;
-if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('needs float render targets');
+const gl = canvas.getContext('webgl2', { antialias: false, alpha: false }) as WebGL2RenderingContext;
 
-const HEAD = `#version 300 es
-precision highp float; precision highp int; precision highp sampler2D;
-#define SHAPE_UNIFORMS
-#define SHAPE_UNIFORMS
-${GLSL_TERRAIN}
-`;
-const FULL =
-  'void main() { gl_Position = vec4(float((gl_VertexID << 1) & 2) * 2.0 - 1.0, float(gl_VertexID & 2) * 2.0 - 1.0, 0.0, 1.0); }';
+const VS = `#version 300 es
+void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
 
-// bake: the heights at the grid's vertices (N+1 square)
-const bake = compile(
-  gl,
-  HEAD + FULL,
-  `${HEAD}out vec4 o;
-void main() { vec2 g = floor(gl_FragCoord.xy); o = vec4(terrainHeight((g / ${N}.0 * 2.0 - 1.0) * ${HALF}.0 * vec2(1.0, 1.0)), 0.0, 0.0, 1.0); }`,
-);
-const tex = gl.createTexture() as WebGLTexture;
-gl.bindTexture(gl.TEXTURE_2D, tex);
-gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R32F, N + 1, N + 1);
-for (const [k, v] of [
-  [gl.TEXTURE_MIN_FILTER, gl.NEAREST],
-  [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
-] as const)
-  gl.texParameteri(gl.TEXTURE_2D, k, v);
-const fbo = gl.createFramebuffer() as WebGLFramebuffer;
-gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-function rebake(): void {
-  setWorld(num('world', 0));
-  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-  gl.viewport(0, 0, N + 1, N + 1);
-  gl.useProgram(bake);
-  shape(bake);
-  gl.drawArrays(gl.TRIANGLES, 0, 3);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+const FS = `#version 300 es
+precision highp float;
+uniform vec2 uSize; uniform float uTurn, uTilt, uFov;
+uniform float uHeight, uLayers, uPeaks, uSharp, uGullies, uHaze, uSun, uSeed;
+out vec4 o;
+const float TAU = 6.2831853;
+vec2 hash2(vec2 p) { p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return fract(sin(p) * 43758.5453) * 2.0 - 1.0; }
+float gnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(dot(hash2(i), f), dot(hash2(i + vec2(1, 0)), f - vec2(1, 0)), u.x),
+             mix(dot(hash2(i + vec2(0, 1)), f - vec2(0, 1)), dot(hash2(i + vec2(1, 1)), f - vec2(1, 1)), u.x), u.y);
 }
-rebake();
-gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-// the tallest massif: its bearing (turn 0 faces +z, the way the range lies, turning toward +x)
-type V = [number, number, number];
-const px = new Float32Array((N + 1) * (N + 1) * 4);
-gl.readPixels(0, 0, N + 1, N + 1, gl.RGBA, gl.FLOAT, px);
-let best = -1e9;
-let bx = 0;
-let bz = 1;
-for (let j = 0; j <= N; j++)
-  for (let i = 0; i <= N; i++) {
-    const h = px[(j * (N + 1) + i) * 4] ?? 0;
-    if (h > best) [best, bx, bz] = [h, (i / N) * 2 - 1, (j / N) * 2 - 1];
+float h1(float x) { return fract(sin(x * 12.9898 + uSeed * 78.233) * 43758.5453); }
+// a layer's crest is the highest of placed peaks: each cell round the horizon holds one main peak and one lower shoulder
+// beside it, each a cone with a concave fall and its own reach to each side. Returns the crest and, through pk, the winning
+// peak: (apex azimuth, apex height, reach, lean of the ridge that runs down its front).
+float crest(float az, float i, float n, out vec4 pk) {
+  float far = 1.0 - i / max(n - 1.0, 1.0); // 1 farthest, 0 nearest
+  float top = uHeight * (0.05 + 0.17 * far);
+  float N = max(3.0, floor((20.0 + 7.0 * i) * uPeaks));
+  float W = TAU / N;
+  float x = az / W, c = floor(x);
+  float best = 0.0; pk = vec4(az, 0.0, W, 0.0);
+  float pw = 1.15 + 0.5 * uSharp; // >1: concave slopes, steep near the top
+  for (int j = -2; j <= 2; j++) {
+    float cc = c + float(j);
+    float id = mod(cc, N) + 97.0 * i;
+    for (int k = 0; k < 2; k++) {
+      float s0 = id * 7.31 + float(k) * 3.17;
+      float H = top * (0.5 + 0.5 * h1(s0 + 0.1));
+      float ap = (cc + 0.5 + 0.6 * (h1(s0 + 0.2) - 0.5)) * W;
+      float wl = W * (0.8 + 0.7 * h1(s0 + 0.3)), wr = W * (0.8 + 0.7 * h1(s0 + 0.4));
+      if (k == 1) { // the shoulder: lower, to one side of the main peak
+        float side = h1(s0 + 0.5) < 0.5 ? -1.0 : 1.0;
+        H *= 0.55 + 0.2 * h1(s0 + 0.6);
+        ap += side * W * (0.35 + 0.25 * h1(s0 + 0.7));
+        wl *= 0.7; wr *= 0.7;
+      }
+      float d = az - ap;
+      float w = d < 0.0 ? wl : wr;
+      float v = H * pow(max(0.0, 1.0 - abs(d) / w), pw);
+      if (v > best) { best = v; pk = vec4(ap, H, w, 0.7 * (h1(s0 + 0.8) - 0.5)); }
+    }
   }
-const bearing = (Math.atan2(bx, bz) * 180) / Math.PI;
-document.documentElement.dataset['tallest'] =
-  `${best.toFixed(0)} m at ${(Math.hypot(bx, bz) * HALF).toFixed(0)} m, bearing ${bearing.toFixed(0)}`;
-gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-
-const CAMERA = `
-uniform vec3 uF, uR, uU; uniform vec2 uView; // forward, right, up; tan(half fov) across and up
-uniform vec3 uSun;
-const vec3 HORIZON = vec3(0.64, 0.75, 0.86), ZENITH = vec3(0.22, 0.45, 0.82);
-vec3 skyAt(vec3 d) { return mix(HORIZON, ZENITH, clamp(pow(max(d.y, 0.0), 0.5) * 1.2, 0.0, 1.0)); }
-`;
-const sky = compile(
-  gl,
-  `${HEAD}${CAMERA}out vec2 q; void main() { vec2 v = vec2(float((gl_VertexID << 1) & 2) * 2.0 - 1.0, float(gl_VertexID & 2) * 2.0 - 1.0); q = v; gl_Position = vec4(v, 1.0, 1.0); }`,
-  `${HEAD}${CAMERA}in vec2 q; out vec4 o;
-void main() { o = vec4(skyAt(normalize(uF + q.x * uView.x * uR + q.y * uView.y * uU)), 1.0); }`,
-);
-const ground = compile(
-  gl,
-  `${HEAD}${CAMERA}
-uniform sampler2D uTex; uniform mat4 uVP;
-out vec3 w;
+  // a little jag along the crest, less toward the valleys
+  best += top * 0.025 * gnoise(vec2(az * 90.0, i * 5.0)) * smoothstep(0.0, top * 0.5, best);
+  return best;
+}
 void main() {
-  int q = gl_VertexID / 6, k = gl_VertexID % 6;
-  int c = k == 1 || k == 4 || k == 5 ? 1 : 0, r = k == 2 || k == 3 || k == 5 ? 1 : 0;
-  ivec2 g = ivec2(q % ${N} + c, q / ${N} + r);
-  float h = texelFetch(uTex, g, 0).x;
-  w = vec3((float(g.x) / ${N}.0 * 2.0 - 1.0) * ${HALF}.0, h, (float(g.y) / ${N}.0 * 2.0 - 1.0) * ${HALF}.0);
-  gl_Position = uVP * vec4(w, 1.0);
-}`,
-  `${HEAD}${CAMERA}
-in vec3 w; out vec4 o;
-void main() {
-  float step_ = max(20.0, max(fwidth(w.x), fwidth(w.z)));
-  vec2 p = w.xz;
-  float hx = terrainHeight(p + vec2(step_, 0.0)) - terrainHeight(p - vec2(step_, 0.0));
-  float hz = terrainHeight(p + vec2(0.0, step_)) - terrainHeight(p - vec2(0.0, step_));
-  vec3 n = normalize(vec3(-hx, 2.0 * step_, -hz));
-  float h = terrainHeight(p);
-  vec3 albedo = mix(vec3(0.27, 0.42, 0.17), vec3(0.46, 0.44, 0.42), smoothstep(30.0, 120.0, h));
-  vec3 lit = albedo * (max(dot(n, uSun), 0.0) * vec3(1.0, 0.95, 0.85) * 0.9 + vec3(0.3) * vec3(0.8, 0.9, 1.0));
-  vec3 d = w - vec3(0.0, 1.7, 0.0);
-  float dist = length(d);
-  o = vec4(mix(lit, skyAt(normalize(vec3(d.xz, 0.0).xzy)), 1.0 - exp(-dist / 40000.0)), 1.0);
-}`,
-);
+  vec2 uv = (gl_FragCoord.xy / uSize) * 2.0 - 1.0;
+  float t = tan(radians(uFov) * 0.5);
+  vec3 d = normalize(vec3(uv.x * t * uSize.x / uSize.y, uv.y * t, 1.0));
+  float ct = cos(radians(uTilt)), st = sin(radians(uTilt));
+  d = vec3(d.x, d.y * ct + d.z * st, -d.y * st + d.z * ct);
+  float az = atan(d.x, d.z) + radians(uTurn), el = asin(clamp(d.y, -1.0, 1.0));
+  vec3 zen = vec3(0.24, 0.42, 0.78), hor = vec3(0.70, 0.80, 0.90);
+  vec3 sky = mix(hor, zen, pow(clamp(el / 0.9, 0.0, 1.0), 0.6));
+  float sunAz = TAU * uSun;
+  vec3 col = sky;
+  if (el < 0.0) {
+    // the plain: green, hazing toward the horizon
+    float far = exp(el * 9.0);
+    col = mix(vec3(0.33, 0.48, 0.20), hor * 0.92, far * 0.75 * uHaze);
+  } else {
+    float n = clamp(floor(uLayers + 0.5), 1.0, 8.0);
+    for (float i = n - 1.0; i >= 0.0; i -= 1.0) { // nearest first: the first crest above the pixel hides the rest
+      vec4 pk;
+      float c = crest(az, i, n, pk);
+      if (el > c) continue;
+      float far = 1.0 - i / max(n - 1.0, 1.0);
+      float depth = c - el; // radians below the crest
+      // the peak's front ridge runs down from its apex, leaning; it splits the face to its left from the face to its right
+      float drop = max(pk.y - el, 0.0) / max(pk.y, 1e-4);
+      float sd = (az - pk.x - pk.w * pk.z * drop) >= 0.0 ? 1.0 : -1.0;
+      float edge = smoothstep(0.0, 0.004, abs(az - pk.x - pk.w * pk.z * drop)); // a soft edge one pixel wide or so
+      float toward = cos(az - sunAz); // the sun behind the viewer lights both faces
+      float lit = 0.5 + 0.38 * sd * sin(sunAz - az) * edge + 0.18 * toward;
+      lit += 0.12 * (1.0 - drop); // lighter toward the summit
+      // gullies: faint streaks down the fall line of each face
+      float g = gnoise(vec2((az - pk.x) / pk.z * 14.0 + drop * 4.0 * sd, i * 7.0 + 0.5));
+      lit += uGullies * 0.07 * g * smoothstep(0.0, 0.2, drop);
+      lit = clamp(lit, 0.0, 1.0);
+      vec3 shade = vec3(0.17, 0.21, 0.30), light = vec3(0.74, 0.75, 0.77);
+      vec3 rock = mix(shade, light, smoothstep(0.1, 0.9, lit));
+      float h = uHaze * (0.04 + 0.6 * pow(far, 1.6));
+      col = mix(rock, hor, clamp(h, 0.0, 0.92));
+      // the foot of each layer fades into the haze
+      col = mix(col, hor, uHaze * 0.35 * smoothstep(0.03, 0.0, el) * (0.4 + 0.6 * far));
+      break;
+    }
+  }
+  o = vec4(pow(col, vec3(1.0 / 1.1)), 1.0);
+}`;
 
-const state = { turn: 0, tilt: 6, fov: 35, sun: 0.38 };
-const fromHash = (first: boolean): void => {
-  if (first || new URLSearchParams(location.hash.slice(1)).has('turn')) state.turn = num('turn', bearing);
+const prog = compile(gl, VS, FS);
+const U = (k: string): WebGLUniformLocation | null => gl.getUniformLocation(prog, k);
+const state = { turn: num('turn', 0), tilt: num('tilt', 6), fov: num('fov', 40) };
+const fromHash = (): void => {
+  state.turn = num('turn', state.turn);
   state.tilt = num('tilt', state.tilt);
   state.fov = num('fov', state.fov);
-  state.sun = num('sun', state.sun);
 };
-fromHash(true);
-const rad = (d: number): number => (d * Math.PI) / 180;
-const loc = (p: WebGLProgram, n: string): WebGLUniformLocation | null => gl.getUniformLocation(p, n);
 
 function frame(): void {
-  const dpr = Math.min(devicePixelRatio || 1, 3);
-  const W = Math.round(canvas.clientWidth * dpr);
-  const H = Math.round(canvas.clientHeight * dpr);
-  if (canvas.width !== W || canvas.height !== H) [canvas.width, canvas.height] = [W, H];
-  const [t, p] = [rad(state.turn), rad(state.tilt)];
-  const f: V = [Math.sin(t) * Math.cos(p), Math.sin(p), Math.cos(t) * Math.cos(p)];
-  const r: V = [-Math.cos(t), 0, Math.sin(t)]; // looking along +z the right hand is -x
-  const u: V = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
-  const ty = Math.tan(rad(state.fov) / 2);
-  const tx = (ty * W) / H;
-  const a = rad(360 * state.sun);
-  const sc = Math.cos(a);
-  const sun: V = [0.6 * sc, Math.sin(a), 0.8 * sc];
-  const sl = Math.hypot(...sun);
-  const NEAR = 5;
-  const FARZ = 80000;
-  // view-projection: columns are (right/tx, up/ty, depth, forward) by the eye at (0, 1.7, 0)
-  const eye: V = [0, 1.7, 0];
-  const dot = (a3: V, b3: V): number => a3[0] * b3[0] + a3[1] * b3[1] + a3[2] * b3[2];
-  const row = (v: V, s: number): number[] => [v[0] * s, v[1] * s, v[2] * s, -dot(v, eye) * s];
-  const A = (FARZ + NEAR) / (FARZ - NEAR);
-  const B = (-2 * FARZ * NEAR) / (FARZ - NEAR);
-  const rx = row(r, 1 / tx);
-  const ry = row(u, 1 / ty);
-  const rf = row(f, A);
-  rf[3] = (rf[3] ?? 0) + B;
-  const rw = row(f, 1);
-  const rows = [rx, ry, rf, rw];
-  const vp = new Float32Array(16);
-  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) vp[j * 4 + i] = rows[i]?.[j] ?? 0;
-  gl.viewport(0, 0, W, H);
-  gl.clearColor(0, 0, 0, 1);
-  gl.clearDepth(1);
-  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-  gl.enable(gl.DEPTH_TEST);
-  gl.depthFunc(gl.LEQUAL);
-  for (const prog of [sky, ground]) {
-    gl.useProgram(prog);
-    gl.uniform3fv(loc(prog, 'uF'), f);
-    gl.uniform3fv(loc(prog, 'uR'), r);
-    gl.uniform3fv(loc(prog, 'uU'), u);
-    gl.uniform2f(loc(prog, 'uView'), tx, ty);
-    gl.uniform3f(loc(prog, 'uSun'), sun[0] / sl, sun[1] / sl, sun[2] / sl);
-    shape(prog);
-  }
-  gl.useProgram(sky);
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  const w = Math.round(canvas.clientWidth * dpr);
+  const h = Math.round(canvas.clientHeight * dpr);
+  if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
+  gl.viewport(0, 0, w, h);
+  gl.useProgram(prog);
+  gl.uniform2f(U('uSize'), w, h);
+  gl.uniform1f(U('uTurn'), state.turn);
+  gl.uniform1f(U('uTilt'), state.tilt);
+  gl.uniform1f(U('uFov'), state.fov);
+  for (const k of Object.keys(LOOK) as (keyof typeof LOOK)[])
+    gl.uniform1f(U(`u${k.charAt(0).toUpperCase()}${k.slice(1)}`), num(k, LOOK[k]));
   gl.drawArrays(gl.TRIANGLES, 0, 3);
-  gl.useProgram(ground);
-  gl.uniformMatrix4fv(loc(ground, 'uVP'), false, vp);
-  gl.activeTexture(gl.TEXTURE0);
-  gl.bindTexture(gl.TEXTURE_2D, tex);
-  gl.uniform1i(loc(ground, 'uTex'), 0);
-  gl.drawArrays(gl.TRIANGLES, 0, N * N * 6);
 }
 
 let queued = false;
@@ -208,8 +149,7 @@ const draw = (): void => {
 };
 addEventListener('resize', draw);
 addEventListener('hashchange', () => {
-  fromHash(false);
-  rebake();
+  fromHash();
   draw();
 });
 let last: [number, number] | null = null;
@@ -219,8 +159,8 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 canvas.addEventListener('pointermove', (e) => {
   if (!last) return;
-  state.turn -= (e.clientX - last[0]) * 0.15;
-  state.tilt = Math.max(-30, Math.min(60, state.tilt + (e.clientY - last[1]) * 0.15));
+  state.turn -= (e.clientX - last[0]) * 0.12;
+  state.tilt = Math.max(-20, Math.min(60, state.tilt + (e.clientY - last[1]) * 0.12));
   last = [e.clientX, e.clientY];
   draw();
 });
@@ -229,7 +169,7 @@ canvas.addEventListener('pointerup', () => {
 });
 draw();
 
-// the frame's cost once, on the GPU's clock: ten frames, then a read to wait for them
+// the frame's cost once: ten frames, then a read to wait for them
 requestAnimationFrame(() =>
   requestAnimationFrame(() => {
     const t0 = performance.now();
