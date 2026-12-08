@@ -1,141 +1,177 @@
-// mountains.html: background mountains the cheap way, as layered ridgelines (the backdrop method of many games and paintings).
-// No geometry: one pass over the screen. Each pixel's direction gives an azimuth and an elevation; each layer is a ridgeline
-// round the whole horizon (ridged noise sampled on a circle, so it closes on itself), nearer layers lower and darker, farther
-// layers taller and paler with haze. A pixel belongs to the nearest layer whose crest stands above it. Its light comes from
-// the ridgeline's own slope, read a little to the side the lower it lies (so the lit and shaded faces split down diagonal
-// ridges from each summit), plus faint gully streaks. Values come from the hash and redraw at once.
+// mountains.html: natural mountains from a noise height map, cheaply. The height map is made once on the CPU with the
+// "eroded" fBm of Inigo Quilez's Elevated (each octave damped where the octaves below are already steep, so slopes stay
+// smooth and detail gathers on ridges and in valleys). It becomes one static mesh; each frame is one draw with plain sun,
+// sky light and distance haze. Drag to walk round the range; values come from the hash.
 import { compile } from '../terrain.ts';
 
 const num = (k: string, d: number): number => {
   const v = new URLSearchParams(location.hash.slice(1)).get(k);
   return v === null || v === '' || Number.isNaN(Number(v)) ? d : Number(v);
 };
-/** the look's values, from the hash */
-const LOOK = { height: 1, layers: 4, peaks: 1, sharp: 1, gullies: 1, haze: 1, sun: 0.3, seed: 0 };
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
-const gl = canvas.getContext('webgl2', { antialias: false, alpha: false }) as WebGL2RenderingContext;
+const gl = canvas.getContext('webgl2', { antialias: true, alpha: false }) as WebGL2RenderingContext;
+
+// value noise with its derivative, in -1..1
+function hash(ix: number, iy: number, seed: number): number {
+  let h = Math.imul(ix, 374761393) ^ Math.imul(iy, 668265263) ^ Math.imul(seed + 1, 1442695041);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 2147483647.5 - 1;
+}
+function noised(x: number, y: number, seed: number): [number, number, number] {
+  const ix = Math.floor(x),
+    iy = Math.floor(y),
+    fx = x - ix,
+    fy = y - iy;
+  const ux = fx * fx * (3 - 2 * fx),
+    uy = fy * fy * (3 - 2 * fy);
+  const dx = 6 * fx * (1 - fx),
+    dy = 6 * fy * (1 - fy);
+  const a = hash(ix, iy, seed),
+    b = hash(ix + 1, iy, seed),
+    c = hash(ix, iy + 1, seed),
+    d = hash(ix + 1, iy + 1, seed);
+  const k1 = b - a,
+    k2 = c - a,
+    k4 = a - b - c + d;
+  return [a + k1 * ux + k2 * uy + k4 * ux * uy, dx * (k1 + k4 * uy), dy * (k2 + k4 * ux)];
+}
+// eroded fBm: an octave counts for less where the sum of slopes so far is large
+function terrain(x: number, y: number, seed: number, octaves: number): number {
+  let a = 0,
+    b = 1,
+    sx = 0,
+    sy = 0,
+    px = x,
+    py = y;
+  for (let i = 0; i < octaves; i++) {
+    const [n, nx, ny] = noised(px, py, seed);
+    sx += nx;
+    sy += ny;
+    a += (b * n) / (1 + sx * sx + sy * sy);
+    b *= 0.5;
+    [px, py] = [2 * (0.8 * px - 0.6 * py), 2 * (0.6 * px + 0.8 * py)];
+  }
+  return a;
+}
+
+const N = Math.max(32, Math.min(512, Math.round(num('grid', 256)))); // vertices per side
+const scale = num('scale', 5); // noise cells across the land: more means more, smaller mountains
+const height = num('height', 1);
+const seed = Math.round(num('seed', 0));
+const H = new Float32Array(N * N);
+for (let j = 0; j < N; j++)
+  for (let i = 0; i < N; i++) {
+    const x = i / (N - 1),
+      y = j / (N - 1);
+    // a little lift so the mountains stand above valley floors, not a sea of bumps
+    const t = terrain(x * scale + 11.3, y * scale + 7.1, seed, 9);
+    H[j * N + i] = 0.09 * height * (t + 0.6 * Math.max(0, t) * Math.max(0, t));
+  }
+const at = (i: number, j: number): number => H[Math.min(N - 1, Math.max(0, j)) * N + Math.min(N - 1, Math.max(0, i))];
+const verts = new Float32Array(N * N * 6);
+const step = 1 / (N - 1);
+for (let j = 0; j < N; j++)
+  for (let i = 0; i < N; i++) {
+    const k = (j * N + i) * 6;
+    const nx = at(i - 1, j) - at(i + 1, j),
+      nz = at(i, j - 1) - at(i, j + 1),
+      ny = 2 * step;
+    const l = Math.hypot(nx, ny, nz);
+    verts.set([i * step - 0.5, at(i, j), j * step - 0.5, nx / l, ny / l, nz / l], k);
+  }
+const idx = new Uint32Array((N - 1) * (N - 1) * 6);
+let q = 0;
+for (let j = 0; j < N - 1; j++)
+  for (let i = 0; i < N - 1; i++) {
+    const v = j * N + i;
+    idx.set([v, v + N, v + 1, v + 1, v + N, v + N + 1], q);
+    q += 6;
+  }
+const vao = gl.createVertexArray();
+gl.bindVertexArray(vao);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0);
+gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+gl.enableVertexAttribArray(1);
+gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
 
 const VS = `#version 300 es
-void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
-
+layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor;
+uniform mat4 uView, uProj; out vec3 vPos, vNor;
+void main() { vPos = aPos; vNor = aNor; gl_Position = uProj * uView * vec4(aPos, 1.0); }`;
 const FS = `#version 300 es
 precision highp float;
-uniform vec2 uSize; uniform float uTurn, uTilt, uFov;
-uniform float uHeight, uLayers, uPeaks, uSharp, uGullies, uHaze, uSun, uSeed;
-out vec4 o;
-const float TAU = 6.2831853;
-vec2 hash2(vec2 p) { p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return fract(sin(p) * 43758.5453) * 2.0 - 1.0; }
-float gnoise(vec2 p) {
-  vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(dot(hash2(i), f), dot(hash2(i + vec2(1, 0)), f - vec2(1, 0)), u.x),
-             mix(dot(hash2(i + vec2(0, 1)), f - vec2(0, 1)), dot(hash2(i + vec2(1, 1)), f - vec2(1, 1)), u.x), u.y);
-}
-float h1(float x) { return fract(sin(x * 12.9898 + uSeed * 78.233) * 43758.5453); }
-// a layer's crest is the highest of placed peaks: each cell round the horizon holds one main peak and one lower shoulder
-// beside it, each a cone with a concave fall and its own reach to each side. Returns the crest and, through pk, the winning
-// peak: (apex azimuth, apex height, reach, lean of the ridge that runs down its front).
-float crest(float az, float i, float n, out vec4 pk) {
-  float far = 1.0 - i / max(n - 1.0, 1.0); // 1 farthest, 0 nearest
-  float top = uHeight * (0.05 + 0.17 * far);
-  float N = max(3.0, floor((20.0 + 7.0 * i) * uPeaks));
-  float W = TAU / N;
-  float x = az / W, c = floor(x);
-  float best = 0.0; pk = vec4(az, 0.0, W, 0.0);
-  float pw = 1.15 + 0.5 * uSharp; // >1: concave slopes, steep near the top
-  for (int j = -2; j <= 2; j++) {
-    float cc = c + float(j);
-    float id = mod(cc, N) + 97.0 * i;
-    for (int k = 0; k < 2; k++) {
-      float s0 = id * 7.31 + float(k) * 3.17;
-      float H = top * (0.5 + 0.5 * h1(s0 + 0.1));
-      float ap = (cc + 0.5 + 0.6 * (h1(s0 + 0.2) - 0.5)) * W;
-      float wl = W * (0.8 + 0.7 * h1(s0 + 0.3)), wr = W * (0.8 + 0.7 * h1(s0 + 0.4));
-      if (k == 1) { // the shoulder: lower, to one side of the main peak
-        float side = h1(s0 + 0.5) < 0.5 ? -1.0 : 1.0;
-        H *= 0.55 + 0.2 * h1(s0 + 0.6);
-        ap += side * W * (0.35 + 0.25 * h1(s0 + 0.7));
-        wl *= 0.7; wr *= 0.7;
-      }
-      float d = az - ap;
-      float w = d < 0.0 ? wl : wr;
-      float v = H * pow(max(0.0, 1.0 - abs(d) / w), pw);
-      if (v > best) { best = v; pk = vec4(ap, H, w, 0.7 * (h1(s0 + 0.8) - 0.5)); }
-    }
-  }
-  // a little jag along the crest, less toward the valleys
-  best += top * 0.025 * gnoise(vec2(az * 90.0, i * 5.0)) * smoothstep(0.0, top * 0.5, best);
-  return best;
-}
+in vec3 vPos, vNor; uniform vec3 uEye, uSun; uniform float uHaze; out vec4 o;
 void main() {
-  vec2 uv = (gl_FragCoord.xy / uSize) * 2.0 - 1.0;
-  float t = tan(radians(uFov) * 0.5);
-  vec3 d = normalize(vec3(uv.x * t * uSize.x / uSize.y, uv.y * t, 1.0));
-  float ct = cos(radians(uTilt)), st = sin(radians(uTilt));
-  d = vec3(d.x, d.y * ct + d.z * st, -d.y * st + d.z * ct);
-  float az = atan(d.x, d.z) + radians(uTurn), el = asin(clamp(d.y, -1.0, 1.0));
-  vec3 zen = vec3(0.24, 0.42, 0.78), hor = vec3(0.70, 0.80, 0.90);
-  vec3 sky = mix(hor, zen, pow(clamp(el / 0.9, 0.0, 1.0), 0.6));
-  float sunAz = TAU * uSun;
-  vec3 col = sky;
-  if (el < 0.0) {
-    // the plain: green, hazing toward the horizon
-    float far = exp(el * 9.0);
-    col = mix(vec3(0.33, 0.48, 0.20), hor * 0.92, far * 0.75 * uHaze);
-  } else {
-    float n = clamp(floor(uLayers + 0.5), 1.0, 8.0);
-    for (float i = n - 1.0; i >= 0.0; i -= 1.0) { // nearest first: the first crest above the pixel hides the rest
-      vec4 pk;
-      float c = crest(az, i, n, pk);
-      if (el > c) continue;
-      float far = 1.0 - i / max(n - 1.0, 1.0);
-      float depth = c - el; // radians below the crest
-      // the peak's front ridge runs down from its apex, leaning; it splits the face to its left from the face to its right
-      float drop = max(pk.y - el, 0.0) / max(pk.y, 1e-4);
-      float sd = (az - pk.x - pk.w * pk.z * drop) >= 0.0 ? 1.0 : -1.0;
-      float edge = smoothstep(0.0, 0.004, abs(az - pk.x - pk.w * pk.z * drop)); // a soft edge one pixel wide or so
-      float toward = cos(az - sunAz); // the sun behind the viewer lights both faces
-      float lit = 0.5 + 0.38 * sd * sin(sunAz - az) * edge + 0.18 * toward;
-      lit += 0.12 * (1.0 - drop); // lighter toward the summit
-      // gullies: faint streaks down the fall line of each face
-      float g = gnoise(vec2((az - pk.x) / pk.z * 14.0 + drop * 4.0 * sd, i * 7.0 + 0.5));
-      lit += uGullies * 0.07 * g * smoothstep(0.0, 0.2, drop);
-      lit = clamp(lit, 0.0, 1.0);
-      vec3 shade = vec3(0.17, 0.21, 0.30), light = vec3(0.74, 0.75, 0.77);
-      vec3 rock = mix(shade, light, smoothstep(0.1, 0.9, lit));
-      float h = uHaze * (0.04 + 0.6 * pow(far, 1.6));
-      col = mix(rock, hor, clamp(h, 0.0, 0.92));
-      // the foot of each layer fades into the haze
-      col = mix(col, hor, uHaze * 0.35 * smoothstep(0.03, 0.0, el) * (0.4 + 0.6 * far));
-      break;
-    }
-  }
-  o = vec4(pow(col, vec3(1.0 / 1.1)), 1.0);
+  vec3 n = normalize(vNor);
+  float steep = 1.0 - n.y;
+  vec3 rock = vec3(0.20, 0.19, 0.18), grass = vec3(0.09, 0.13, 0.05);
+  vec3 alb = mix(grass, rock, smoothstep(0.18, 0.35, steep + 0.4 * smoothstep(0.02, 0.1, vPos.y)));
+  float sun = max(dot(n, uSun), 0.0);
+  float sky = 0.5 + 0.5 * n.y;
+  vec3 col = alb * (vec3(1.0, 0.95, 0.85) * 1.5 * sun + vec3(0.35, 0.45, 0.6) * 0.55 * sky);
+  float d = length(vPos - uEye);
+  vec3 hor = vec3(0.45, 0.55, 0.70);
+  col = mix(col, hor, 1.0 - exp(-max(d - 0.15, 0.0) * 1.1 * uHaze));
+  o = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);
 }`;
-
 const prog = compile(gl, VS, FS);
 const U = (k: string): WebGLUniformLocation | null => gl.getUniformLocation(prog, k);
-const state = { turn: num('turn', 0), tilt: num('tilt', 6), fov: num('fov', 40) };
-const fromHash = (): void => {
-  state.turn = num('turn', state.turn);
-  state.tilt = num('tilt', state.tilt);
-  state.fov = num('fov', state.fov);
-};
+
+const state = { turn: num('turn', 0), tilt: num('tilt', 6), fov: num('fov', 50) };
+addEventListener('hashchange', () => location.reload());
 
 function frame(): void {
   const dpr = Math.min(devicePixelRatio || 1, 2);
-  const w = Math.round(canvas.clientWidth * dpr);
-  const h = Math.round(canvas.clientHeight * dpr);
+  const w = Math.round(canvas.clientWidth * dpr),
+    h = Math.round(canvas.clientHeight * dpr);
   if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
   gl.viewport(0, 0, w, h);
+  gl.clearColor(0.55, 0.68, 0.85, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST);
+  // the eye stands near the edge of the land, a little above the ground there, looking across it
+  const a = (state.turn * Math.PI) / 180,
+    R = 0.42;
+  const ex = Math.sin(a) * R,
+    ez = Math.cos(a) * R;
+  const ey =
+    Math.max(at(Math.round((ex + 0.5) * (N - 1)), Math.round((ez + 0.5) * (N - 1))) + 0.025, 0.07) * num('lift', 1);
+  const t = (state.tilt * Math.PI) / 180;
+  const fx = -Math.sin(a) * Math.cos(t),
+    fy = -Math.sin(t),
+    fz = -Math.cos(a) * Math.cos(t);
+  // view matrix from forward f, up y
+  const rx = -fz,
+    rz = fx,
+    rl = Math.hypot(rx, rz);
+  const r = [rx / rl, 0, rz / rl];
+  const u = [r[1] * fz - r[2] * fy, r[2] * fx - r[0] * fz, r[0] * fy - r[1] * fx];
+  const e = [ex, ey, ez],
+    f = [fx, fy, fz];
+  const dot = (p: number[], s: number[]): number => p[0] * s[0] + p[1] * s[1] + p[2] * s[2];
+  // prettier-ignore
+  const view = [r[0], u[0], -f[0], 0, r[1], u[1], -f[1], 0, r[2], u[2], -f[2], 0, -dot(r, e), -dot(u, e), dot(f, e), 1];
+  const ft = 1 / Math.tan((state.fov * Math.PI) / 360),
+    asp = w / h,
+    nr = 0.002,
+    fr = 3;
+  // prettier-ignore
+  const proj = [ft / asp, 0, 0, 0, 0, ft, 0, 0, 0, 0, (fr + nr) / (nr - fr), -1, 0, 0, (2 * fr * nr) / (nr - fr), 0];
   gl.useProgram(prog);
-  gl.uniform2f(U('uSize'), w, h);
-  gl.uniform1f(U('uTurn'), state.turn);
-  gl.uniform1f(U('uTilt'), state.tilt);
-  gl.uniform1f(U('uFov'), state.fov);
-  for (const k of Object.keys(LOOK) as (keyof typeof LOOK)[])
-    gl.uniform1f(U(`u${k.charAt(0).toUpperCase()}${k.slice(1)}`), num(k, LOOK[k]));
-  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.uniformMatrix4fv(U('uView'), false, view);
+  gl.uniformMatrix4fv(U('uProj'), false, proj);
+  gl.uniform3f(U('uEye'), ex, ey, ez);
+  const sa = num('sun', 0.3) * Math.PI * 2,
+    se = 0.45;
+  gl.uniform3f(U('uSun'), Math.sin(sa) * Math.cos(se), Math.sin(se), Math.cos(sa) * Math.cos(se));
+  gl.uniform1f(U('uHaze'), num('haze', 1));
+  gl.bindVertexArray(vao);
+  gl.drawElements(gl.TRIANGLES, idx.length, gl.UNSIGNED_INT, 0);
 }
 
 let queued = false;
@@ -148,10 +184,6 @@ const draw = (): void => {
   });
 };
 addEventListener('resize', draw);
-addEventListener('hashchange', () => {
-  fromHash();
-  draw();
-});
 let last: [number, number] | null = null;
 canvas.addEventListener('pointerdown', (e) => {
   last = [e.clientX, e.clientY];
@@ -159,8 +191,8 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 canvas.addEventListener('pointermove', (e) => {
   if (!last) return;
-  state.turn -= (e.clientX - last[0]) * 0.12;
-  state.tilt = Math.max(-20, Math.min(60, state.tilt + (e.clientY - last[1]) * 0.12));
+  state.turn -= (e.clientX - last[0]) * 0.15;
+  state.tilt = Math.max(-30, Math.min(60, state.tilt + (e.clientY - last[1]) * 0.12));
   last = [e.clientX, e.clientY];
   draw();
 });
@@ -169,7 +201,6 @@ canvas.addEventListener('pointerup', () => {
 });
 draw();
 
-// the frame's cost once: ten frames, then a read to wait for them
 requestAnimationFrame(() =>
   requestAnimationFrame(() => {
     const t0 = performance.now();
