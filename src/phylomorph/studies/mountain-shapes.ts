@@ -2,9 +2,19 @@
 // -0.25..0.35 times `height`. The land is one unit wide. Methods: elevated (Inigo Quilez's eroded fBm), ridged (Musgrave
 // ridged multifractal, lightly warped), droplets (particle hydraulic erosion), uplift (stream-power uplift and rivers).
 
-export const METHODS = ['filter', 'elevated', 'ridged', 'droplets', 'uplift'] as const;
+import { defaultParams, erosionFilter } from './erosion.ts';
+
+export const METHODS = ['range', 'filter', 'elevated', 'ridged', 'droplets', 'uplift'] as const;
 export type Method = (typeof METHODS)[number];
-export type ShapeParams = { N: number; scale: number; seed: number; height: number; detail: number; erosion: number };
+export type ShapeParams = {
+  N: number;
+  scale: number;
+  seed: number;
+  height: number;
+  detail: number;
+  erosion: number;
+  sharp?: number;
+};
 
 // ---- gradient noise with derivative, -1..1 ----
 function hashI(ix: number, iy: number, seed: number): number {
@@ -390,23 +400,79 @@ function uplift(p: ShapeParams): Float32Array {
   return out;
 }
 
+// ---- 6. range: big ridged massifs lifting elevated's eroded fBm, then the erosion filter cuts gullies into the faces ----
+function range(p: ShapeParams): Float32Array {
+  const { N } = p;
+  const sharp = p.sharp ?? 0.8,
+    soft = 1 - sharp;
+  const step = 1 / (N - 1);
+  const ox = p.seed * 17.31 + 5.3,
+    oy = p.seed * 9.77 + 2.9;
+  const base = new Float32Array(N * N);
+  const el = elevated({ ...p, detail: Math.max(p.detail, 4) });
+  const f = 1.5 * (p.scale / 3); // massifs across the land
+  for (let j = 0; j < N; j++)
+    for (let i = 0; i < N; i++) {
+      const x = i * step * f + p.seed * 7.1 + 3.3,
+        y = j * step * f + p.seed * 4.3 + 1.7;
+      // warp, then crest: 1 - |noise| makes connected main ridgelines; a second octave adds side ridges
+      const wx = 0.6 * noiseD(x * 0.7 + 5, y * 0.7 + 9, p.seed + 11)[0],
+        wy = 0.6 * noiseD(x * 0.7 + 2, y * 0.7 + 1, p.seed + 12)[0];
+      const c1 = 1 - Math.abs(noiseD(x + wx, y + wy, p.seed + 21)[0]);
+      const c2 = 1 - Math.abs(noiseD(2.1 * (x + wx) + 9, 2.1 * (y + wy) + 4, p.seed + 22)[0]);
+      const crest = c1 * c1 * (0.75 + 0.25 * c2);
+      // a broad swell so the massifs rise from one high land, with flat lower floors between
+      const sw = 0.5 + 0.5 * noiseD(x * 0.45 + 40, y * 0.45 + 40, p.seed + 31)[0];
+      // the eye stands at the middle: keep a valley floor there with the massifs standing round it
+      const r = Math.hypot(i * step - 0.5, j * step - 0.5);
+      const rim = Math.min(1, Math.max(0, (r - 0.06) / 0.4));
+      const mass = Math.min(1, Math.max(0, crest * (0.55 + 0.6 * sw) - 0.15)) ** 1.35 * (rim * rim * (3 - 2 * rim));
+      const e = (el[j * N + i] as number) + 0.35; // about 0..1.2
+      base[j * N + i] = 0.1 * Math.max(0, e) + mass * (0.35 + 0.65 * Math.max(0, e));
+    }
+  const out = new Float32Array(N * N);
+  const q = defaultParams();
+  q.scale = 0.2;
+  q.strength = 0.22 * 2 * p.erosion * 1.3;
+  q.octaves = Math.max(1, Math.min(4, Math.round(p.detail) - 1));
+  q.rounding = [0.1 + 1.6 * soft, 0.9 * soft, 0.1 + 1.2 * soft, 2];
+  q.gullyWeight = 0.3 + 0.3 * sharp;
+  q.onset = [1.25 - 0.7 * soft, 1.25 - 0.7 * soft, 2.8, 1.5];
+  q.detail = 2.5;
+  const b = (i: number, j: number): number =>
+    base[Math.min(N - 1, Math.max(0, j)) * N + Math.min(N - 1, Math.max(0, i))] as number;
+  for (let j = 0; j < N; j++)
+    for (let i = 0; i < N; i++) {
+      const h = b(i, j);
+      const dx = (b(i + 1, j) - b(i - 1, j)) / (2 * step),
+        dy = (b(i, j + 1) - b(i, j - 1)) / (2 * step);
+      const fade = Math.min(1, Math.max(-1, (h - 0.35) / 0.3));
+      const d = erosionFilter(i * step + ox, j * step + oy, [h, dx, dy], fade, q);
+      out[j * N + i] = h + d[0];
+    }
+  return out;
+}
+
 // ---- entry: heights scaled to the page's land ----
 export function shapeHeights(method: Method, p: ShapeParams): Float32Array {
   const H =
-    method === 'elevated'
-      ? elevated(p)
-      : method === 'ridged'
-        ? ridged(p)
-        : method === 'droplets'
-          ? droplets(p)
-          : uplift(p);
+    method === 'range'
+      ? range(p)
+      : method === 'elevated'
+        ? elevated(p)
+        : method === 'ridged'
+          ? ridged(p)
+          : method === 'droplets'
+            ? droplets(p)
+            : uplift(p);
   const s = Float32Array.from(H).sort();
   const lo = s[Math.floor(s.length * 0.01)] as number,
     hi = s[Math.floor(s.length * 0.995)] as number;
   const pw = method === 'elevated' ? 1.4 : 1;
+  const relief = method === 'range' ? 0.7 : 1;
   for (let k = 0; k < H.length; k++) {
     const v = Math.min(1.12, Math.max(0, ((H[k] as number) - lo) / (hi - lo)));
-    H[k] = (v ** pw - 0.35) * 0.4 * p.height;
+    H[k] = (v ** pw - 0.35) * 0.4 * p.height * relief;
   }
   return H;
 }

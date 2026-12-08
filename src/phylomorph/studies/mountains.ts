@@ -18,7 +18,7 @@ const num = (k: string, d: number): number => {
 // when the page was built, in the viewer's local time, like "Dec 8 8:42am"
 const methodName = (): Method => {
   const v = new URLSearchParams(location.hash.slice(1)).get('method') as Method | null;
-  return v && METHODS.includes(v) ? v : 'filter';
+  return v && METHODS.includes(v) ? v : 'range';
 };
 
 const builtAt = (): string => {
@@ -69,7 +69,7 @@ function makeLand(): void {
   H = new Float32Array(N * N);
   const method = methodName();
   if (method !== 'filter')
-    H = shapeHeights(method, { N, scale, seed, height, detail: q.octaves, erosion: num('erosion', 0.6) });
+    H = shapeHeights(method, { N, scale, seed, height, detail: q.octaves, erosion: num('erosion', 0.6), sharp });
   else
     for (let j = 0; j < N; j++)
       for (let i = 0; i < N; i++) {
