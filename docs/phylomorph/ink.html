@@ -1401,10 +1401,15 @@ void main(){
     else {
       if(surf){ vec3 S0,T,Ts; float G; airLook(dir,dist,S0,T,Ts,G); dD=vec3(T.g,S0.g,dist*.0001);
         // WATER LOOK: a clear mesh with a sheen (the sea) mirrors the sky above it, clouds and all, Fresnel's share, and the sun's glitter where its facets turn the sun to the eye
-        if(mir>0. && dot(n,n)>1e-6){ vec3 wn=normalize(n.x*uCr-n.y*uCu+n.z*uCo);
-          // filtered by footprint: facets finer than a pixel would flip the glint pixel to pixel as the view turns; their tilt fades toward level
-          // water and the glint's lobe widens by the variance they had (Toksvig), so the far sea is a soft band, the same wherever the view points
-          float fw=length(fwidth(wn)); wn=normalize(mix(wn,vec3(0.,1.,0.),smoothstep(.02,.12,fw))); vec3 rf=reflect(w,wn); rf.y=max(rf.y,.004); rf=normalize(rf);
+        if(mir>0. && dist>0. && dot(n,n)>1e-6){
+          // the sea's surface is a function of the world: a few wind waves summed at the pixel's own place and the time, not a mesh's tilt; each octave fades out where its wavelength is under about 2 px of footprint, and the variance it had widens the glint (Toksvig)
+          vec2 q=(uEye+w*dist).xz; float fp=length(fwidth(q)); float lost=0.;
+          vec2 wd0=uCW[0].xy; wd0=dot(wd0,wd0)>1e-6 ? normalize(wd0) : normalize(vec2(1.,.3)); vec2 sl=vec2(0.);
+          for(int k=0;k<6;k++){ float fk=float(k), L=30./pow(2.35,fk), kk=6.2832/L, vis=smoothstep(2.*fp,4.*fp,L), amp=mix(.03,.1,fk/5.);
+            for(int m=0;m<2;m++){ float ang=(m==0?1.:-1.)*(.25+.28*fk)+.4*sin(fk*3.7); vec2 d=vec2(wd0.x*cos(ang)-wd0.y*sin(ang), wd0.x*sin(ang)+wd0.y*cos(ang));
+              float ph=kk*dot(d,q)-sqrt(9.81*kk)*uCS.y+fk*2.1+float(m)*4.3;
+              sl+=d*amp*cos(ph)*vis; lost+=amp*amp*(1.-vis*vis); } }
+          vec3 wn=normalize(vec3(-sl.x,1.,-sl.y)); float fw=sqrt(lost); vec3 rf=reflect(w,wn); rf.y=max(rf.y,.004); rf=normalize(rf);
           vec3 Sr,Tr,Tsr; float Gr; airSky(rf,Sr,Tr,Tsr,Gr); Sr=cloudsOver(rf,Sr); float cz=clamp(dot(-w,wn),0.,1.), Fw=.02+.98*pow(1.-cz,5.);
           float as=acos(clamp(dot(rf,uSun),-1.,1.)); vec3 gl=vis(ridgeV,0.,cloudShade(dist>0. ? uEye+w*dist : uEye,uSun))*Tr*${SUN_RADIANCE}.*vec3(1.,.9,.7)*.08*exp(-as*as/(.0016+2.*fw*fw))*.0016/(.0016+2.*fw*fw)*smoothstep(-.02,.06,uSun.y);
             float gm=max(gl.r,max(gl.g,gl.b))*uRad.y; gl*=gm>1e-6 ? 3.*(1.-exp(-gm/3.))/gm : 1.;

@@ -427,14 +427,7 @@ function waterAt(t: number, eye: Eye): Water {
     hz.set(h, v * 2);
     const wc = waterColour(R);
     colour.set([wc[0] / 255, wc[1] / 255, wc[2] / 255], v * 3);
-    // the ripples are noise over the mesh's own rows and columns, a cell a few vertices each way: sampled in real metres, the
-    // rings (2% of R apart) were far coarser than the columns (0.4%), and the noise changed fast outward and slowly around: spokes
-    const u = i / 1.5;
-    const w = j / 6;
-    const tx = 0.3 * (noise(u + 40, w, 95) - 0.5);
-    const tz = 0.3 * (noise(u, w + 40, 96) - 0.5);
-    const l = Math.hypot(tx, 1, tz);
-    nrm.set([tx / l, 1 / l, tz / l], v * 3);
+    nrm.set([0, 1, 0], v * 3); // level: the ripples are the shader's, a function of the world
   }
   return {
     pos,
