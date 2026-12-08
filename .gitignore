@@ -13,3 +13,6 @@ docs/human-form/body.bin
 archive/2026-12-05-codex-phylomorph/docs/phylomorph-lab/
 _site/
 docs/srv.pid
+
+# experimental spikes with third-party code and licenses: local only, never committed
+spikes/
