@@ -10,6 +10,9 @@ zoom, pan and animation. No gates.
   moon key's vector, length or elevation is wrong). 356ee32 turns the deck off for the moon key, which reads well but
   is a branch over a bug. Register uMoon in the ink pass, fix the moon's cloudShade, then take the branch out. Meadow now
   brighter than the blades at night (99,144,138 vs 37,65,61).
+  Ruled out (two rounds): the moon key is unit length with a sane elevation (moonKey, air.ts:359), so the blur
+  radius is not the cause. Next suspect: the mesh's cloud uniforms at night (uCL density or count set differently from
+  the day). Read uCL in the mesh program by readPixels at night against the day. Parked: the branch reads well.
 - [ ] Ship script: its own `git stash`/pop leaves "stash entry kept" after most ships (the commit lands); the stash pile
   in the worktrees grows. Replace the stash with a patch file (git diff > p; reset; git apply p).
 - [ ] Cirrus (8467585): combed streaks, pink at sunset; still blobby, not feathered or curled; sparse at sunset.
