@@ -52,17 +52,17 @@ const piece = (G: unknown, S: number, kind: 'foxtail', f = 1): Drop[] =>
  * and the foxtail's culms alone for the pale seed heads. Index KINDS + i in a Tuft's kind; S is the height in metres */
 const BLOOMS: { draw: (E: unknown, no: number, S: number) => void; S: number; f: number }[] = [
   {
-    S: 0.8,
+    S: 1.0,
     f: 12,
     draw: (E, no, S) => drawFlower(E, no, 1e3, 0, 0, 0.9, S, { leaves: false, head: 'spike', colour: 'violet' }),
   },
   {
-    S: 0.7,
+    S: 0.9,
     f: 12,
     draw: (E, no, S) => drawFlower(E, no, 1e3, 0, 0, 0.9, S, { leaves: false, head: 'umbel', colour: 'white' }),
   },
   {
-    S: 0.5,
+    S: 0.8,
     f: 200,
     draw: (E, no, S) =>
       drawFlower(E, no, 1e3, 0, 0, 0.9, S, { leaves: false, petals: 5, petal: 'round', colour: 'gold' }),
@@ -86,6 +86,31 @@ function oneDrop(set: Drop[]): Drop[] {
       colour: c as V,
     },
   ];
+}
+
+/** the same drawing at a coarser size: drops in one cell (`cell` metres, on the flower's own scale) are gathered to one drop of
+ * their mass, mean place and mean colour, so the count follows the size the flower is seen at (a floret one drop, a stem a short row) */
+function gather(set: Drop[], cell: number): Drop[] {
+  const bins = new Map<string, Drop[]>();
+  for (const d of set) {
+    const key = [d.x, d.y as number, d.z ?? 0].map((v) => Math.floor(v / cell)).join(':');
+    const g = bins.get(key) ?? [];
+    g.push(d);
+    bins.set(key, g);
+  }
+  return [...bins.values()].map((g) => {
+    const m = g.reduce((a, d) => a + d.mass, 0);
+    const at = (f: (d: Drop) => number): number => g.reduce((a, d) => a + f(d) * d.mass, 0) / m;
+    const c = [0, 1, 2].map((i) => at((d) => ((d.colour ?? [0, 0, 0]) as unknown as number[])[i] ?? 0));
+    return {
+      ...(g[0] as Drop),
+      x: at((d) => d.x),
+      y: at((d) => d.y as number),
+      z: at((d) => d.z ?? 0),
+      mass: m,
+      colour: c as V,
+    };
+  });
 }
 
 /** low-frequency noise of the world (0..1), one lattice number per 16 m: the drifts of a kind */
@@ -124,7 +149,9 @@ export function makeTufts(
     const bn = partNo(no, `bloom:${i}`);
     const full = pieceOf((E, f) => b.draw(E, bn, b.S * f), b.f);
     const far = oneDrop(full);
-    for (const [l, lv] of pieces.entries()) lv.push(l < 2 ? full : far);
+    // by size seen: close, the florets and petals each one drop (a cell of a fiftieth of the height); full, coarser; far, a few; beyond, one
+    const coarse = [gather(full, b.S / 110), gather(full, b.S / 60), gather(full, b.S / 18), far];
+    for (const [l, lv] of pieces.entries()) lv.push(coarse[l] as Drop[]);
   });
   // clumps: one soft patch per 8 m world cell, centre and width from the cell; the ground between them is thin
   const CELL = 8;
@@ -165,14 +192,14 @@ export function makeTufts(
     eye,
     1.2,
     bloomReach,
-    (d) => 0.45 * Math.exp(-d / 7),
+    (d) => 1.6 * Math.exp(-d / 8),
     (r, x, z) => {
       const keep = r();
       const yaw = r() * Math.PI * 2;
       const size = 0.8 + 0.5 * r();
       const k = drift(wn, 'kind', x, z) * 4 + (r() - 0.5) * 0.5;
       const kind = KINDS + Math.max(0, Math.min(3, Math.floor(k)));
-      const patch = smooth((drift(wn, 'patch', x, z) - 0.4) / 0.25);
+      const patch = smooth((drift(wn, 'patch', x, z) - 0.45) / 0.2);
       return dry(x, z) && keep <= patch ? { at: [x, 0, z] as V, yaw, size, kind } : undefined;
     },
   );
