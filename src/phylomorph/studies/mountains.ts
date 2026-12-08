@@ -42,9 +42,9 @@ function noised(x: number, y: number, seed: number): [number, number, number] {
   return [a + k1 * ux + k2 * uy + k4 * ux * uy, dx * (k1 + k4 * uy), dy * (k2 + k4 * ux)];
 }
 // eroded fBm: an octave counts for less where the sum of slopes so far is large.
-// angularity (0..1) mixes each finer octave (from the third on, so the mountains stay where they are) toward its fold
+// ruggedness (0..1) mixes each finer octave (from the third on, so the mountains stay where they are) toward its fold
 // 1 - 2|n|: a crease where n crosses 0, scoops between; and lets those octaves count undamped on steep sides
-function terrain(x: number, y: number, seed: number, octaves: number, ang: number): number {
+function terrain(x: number, y: number, seed: number, octaves: number, rug: number): number {
   let a = 0,
     b = 1,
     sx = 0,
@@ -53,7 +53,7 @@ function terrain(x: number, y: number, seed: number, octaves: number, ang: numbe
     py = y;
   for (let i = 0; i < octaves; i++) {
     const [n0, nx0, ny0] = noised(px, py, seed);
-    const f = i >= 2 ? ang : 0;
+    const f = i >= 2 ? rug : 0;
     const n = n0 + f * (1 - 2 * Math.abs(n0) - n0),
       k = 1 - f - 2 * f * Math.sign(n0);
     sx += k * nx0;
@@ -67,7 +67,7 @@ function terrain(x: number, y: number, seed: number, octaves: number, ang: numbe
 
 let N = 256,
   SEED = 0,
-  H = new Float32Array(0),
+  H: Float32Array = new Float32Array(0),
   count = 0;
 const at = (i: number, j: number): number =>
   H[Math.min(N - 1, Math.max(0, j)) * N + Math.min(N - 1, Math.max(0, i))] ?? 0;
@@ -81,27 +81,151 @@ gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
 gl.enableVertexAttribArray(1);
 gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
 // the land: height map, erosion, smoothing, mesh; made again whenever a land value changes
+// a ranged value varies across the land between its min and max by low-frequency value noise (its own sub-stream of seed)
+const SALT: Record<string, number> = { height: 1, repose: 2, smoothing: 3, angularity: 4, ruggedness: 5 };
+const field = (k: string, d: number): ((x: number, y: number) => number) => {
+  const [lo, hi] = range(k, d);
+  if (lo === hi) return () => lo;
+  const sd = SEED * 7919 + (SALT[k] ?? 9) * 104729;
+  return (x, y) => lo + (hi - lo) * Math.min(1, Math.max(0, 0.5 + 0.7 * noised(x * 2.5 + 3.7, y * 2.5 + 1.3, sd)[0]));
+};
+const OFF8: [number, number, number][] = [
+  [-1, 0, 1],
+  [1, 0, 1],
+  [0, -1, 1],
+  [0, 1, 1],
+  [-1, -1, Math.SQRT2],
+  [1, -1, Math.SQRT2],
+  [-1, 1, Math.SQRT2],
+  [1, 1, Math.SQRT2],
+];
+// where much land drains (sign 1: valleys) or, the land turned upside down, where much land rises to (sign -1: ridges):
+// each cell passes what it has gathered to its steepest neighbour downhill; cells that gather at least min are the line
+function lines(h: Float32Array, n: number, sign: number, min: number): Uint8Array {
+  const order = Uint32Array.from({ length: n * n }, (_, i) => i).sort(
+    (a, b) => sign * ((h[b] as number) - (h[a] as number)),
+  );
+  const acc = new Float32Array(n * n).fill(1);
+  const out = new Uint8Array(n * n);
+  for (const c of order) {
+    const i = c % n,
+      j = (c - i) / n;
+    let best = -1,
+      drop = 0;
+    for (const [di, dj, w] of OFF8) {
+      const x = i + di,
+        y = j + dj;
+      if (x < 0 || y < 0 || x >= n || y >= n) continue;
+      const d = (sign * ((h[c] as number) - (h[y * n + x] as number))) / w;
+      if (d > drop) [best, drop] = [y * n + x, d];
+    }
+    if (best >= 0) acc[best] = (acc[best] as number) + (acc[c] as number);
+    if ((acc[c] as number) >= min) out[c] = 1;
+  }
+  return out;
+}
+// a box blur of radius k cells, rows then columns, twice
+function blur(h: Float32Array, n: number, k: number): Float32Array {
+  const b = Float32Array.from(h),
+    t = new Float32Array(n * n);
+  for (let pass = 0; pass < 2; pass++)
+    for (const [stride, other] of [
+      [1, n],
+      [n, 1],
+    ] as const) {
+      for (let a = 0; a < n; a++)
+        for (let q = 0; q < n; q++) {
+          let sum = 0;
+          for (let d = -k; d <= k; d++) sum += b[a * other + Math.min(n - 1, Math.max(0, q + d)) * stride] as number;
+          t[a * other + q * stride] = sum / (2 * k + 1);
+        }
+      b.set(t);
+    }
+  return b;
+}
+// the nearest marked cell to every cell (-1 if none): nearest-site passes forward and back, twice
+function nearest(mark: Uint8Array, n: number): Int32Array {
+  const near = new Int32Array(n * n).fill(-1);
+  for (let c = 0; c < n * n; c++) if (mark[c]) near[c] = c;
+  const d2 = (c: number, t: number): number => {
+    const dx = (c % n) - (t % n),
+      dy = Math.floor(c / n) - Math.floor(t / n);
+    return dx * dx + dy * dy;
+  };
+  const look = (c: number, x: number, y: number): void => {
+    if (x < 0 || y < 0 || x >= n || y >= n) return;
+    const t = near[y * n + x] as number,
+      m = near[c] as number;
+    if (t >= 0 && (m < 0 || d2(c, t) < d2(c, m))) near[c] = t;
+  };
+  for (let round = 0; round < 2; round++) {
+    for (let j = 0; j < n; j++)
+      for (let i = 0; i < n; i++) {
+        const c = j * n + i;
+        look(c, i - 1, j);
+        look(c, i - 1, j - 1);
+        look(c, i, j - 1);
+        look(c, i + 1, j - 1);
+      }
+    for (let j = n - 1; j >= 0; j--)
+      for (let i = n - 1; i >= 0; i--) {
+        const c = j * n + i;
+        look(c, i + 1, j);
+        look(c, i + 1, j + 1);
+        look(c, i, j + 1);
+        look(c, i - 1, j + 1);
+      }
+  }
+  return near;
+}
+// facets: every point lies on the straight line between its nearest ridge and its nearest valley, so the sides lose
+// their roundness across the slope and fold only along the land's own ridges and valleys. The heights carried from
+// them are blurred a little away from their lines, so where the nearest ridge changes the land folds, not steps.
+function facets(h: Float32Array, n: number): Float32Array {
+  const nr = nearest(lines(h, n, -1, 0.004 * n * n), n),
+    nv = nearest(lines(h, n, 1, 0.008 * n * n), n);
+  const hr = Float32Array.from(h),
+    hv = Float32Array.from(h),
+    dr = new Float32Array(n * n),
+    dv = new Float32Array(n * n);
+  const dist = (c: number, t: number): number => Math.hypot((c % n) - (t % n), Math.floor(c / n) - Math.floor(t / n));
+  for (let c = 0; c < n * n; c++) {
+    const r = nr[c] as number,
+      v = nv[c] as number;
+    if (r >= 0) [hr[c], dr[c]] = [h[r] as number, dist(c, r)];
+    if (v >= 0) [hv[c], dv[c]] = [h[v] as number, dist(c, v)];
+  }
+  const hrb = blur(hr, n, 4),
+    hvb = blur(hv, n, 4);
+  const f = Float32Array.from(h);
+  for (let c = 0; c < n * n; c++) {
+    const a = dr[c] as number,
+      b = dv[c] as number;
+    // exact heights near their own line (peaks and valley floors stay), blurred further off where lines change
+    const ur = Math.min(1, a / 6),
+      uv = Math.min(1, b / 6);
+    const top = (hr[c] as number) * (1 - ur) + (hrb[c] as number) * ur,
+      bot = (hv[c] as number) * (1 - uv) + (hvb[c] as number) * uv;
+    if (a + b > 0) f[c] = (top * b + bot * a) / (a + b);
+  }
+  return f;
+}
+// the land without and with facets; angularity mixes between them, so dragging it does not make the land again
+let H0: Float32Array = new Float32Array(0),
+  F: Float32Array = new Float32Array(0);
 function makeLand(): void {
   N = Math.max(32, Math.min(512, Math.round(num('grid', 256)))); // vertices per side
   const scale = num('scale', 5); // noise cells across the land: more means more, smaller mountains
   SEED = Math.round(num('seed', 0));
-  // a ranged value varies across the land between its min and max by low-frequency value noise (its own sub-stream of seed)
-  const SALT: Record<string, number> = { height: 1, repose: 2, smoothing: 3, angularity: 4 };
-  const field = (k: string, d: number): ((x: number, y: number) => number) => {
-    const [lo, hi] = range(k, d);
-    if (lo === hi) return () => lo;
-    const sd = SEED * 7919 + (SALT[k] ?? 9) * 104729;
-    return (x, y) => lo + (hi - lo) * Math.min(1, Math.max(0, 0.5 + 0.7 * noised(x * 2.5 + 3.7, y * 2.5 + 1.3, sd)[0]));
-  };
-  const heightAt = field('height', 1);
-  const angAt = field('angularity', 0);
+  const heightAt = field('height', 1),
+    rugAt = field('ruggedness', 0);
   H = new Float32Array(N * N);
   for (let j = 0; j < N; j++)
     for (let i = 0; i < N; i++) {
       const x = i / (N - 1),
         y = j / (N - 1);
       // a little lift so the mountains stand above valley floors, not a sea of bumps
-      const t = terrain(x * scale + 11.3, y * scale + 7.1, SEED, 9, Math.min(1, Math.max(0, angAt(x, y))));
+      const t = terrain(x * scale + 11.3, y * scale + 7.1, SEED, 9, Math.min(1, Math.max(0, rugAt(x, y))));
       H[j * N + i] = 0.09 * heightAt(x, y) * (t + 0.6 * Math.max(0, t) * Math.max(0, t));
     }
   // thermal erosion: where the drop to a neighbour exceeds tan(repose) * distance, move a fraction of the excess downhill
@@ -160,7 +284,19 @@ function makeLand(): void {
         H[j * N + i] = (H[j * N + i] ?? 0) * (1 - m) + (B[j * N + i] ?? 0) * m;
       }
   }
+  F = facets(H, N);
+  H0 = H;
+  H = Float32Array.from(H0);
   (window as unknown as { __erodeMs: number }).__erodeMs = performance.now() - tErode0;
+}
+function makeMesh(): void {
+  const angAt = field('angularity', 0);
+  for (let j = 0; j < N; j++)
+    for (let i = 0; i < N; i++) {
+      const c = j * N + i,
+        m = Math.min(1, Math.max(0, angAt(i / (N - 1), j / (N - 1))));
+      H[c] = (H0[c] as number) * (1 - m) + (F[c] as number) * m;
+    }
   const verts = new Float32Array(N * N * 6);
   const step = 1 / (N - 1);
   for (let j = 0; j < N; j++)
@@ -198,8 +334,7 @@ in vec3 vPos, vNor; uniform vec3 uEye, uSun; uniform float uHaze; out vec4 o;
 void main() {
   vec3 n = normalize(vNor);
   float steep = 1.0 - n.y;
-  vec3 rock = vec3(0.20, 0.19, 0.18), grass = vec3(0.09, 0.13, 0.05);
-  vec3 alb = mix(grass, rock, smoothstep(0.18, 0.35, steep + 0.4 * smoothstep(0.02, 0.1, vPos.y)));
+  vec3 alb = vec3(0.2); // one grey: the study is about shape
   float sun = max(dot(n, uSun), 0.0);
   float sky = 0.5 + 0.5 * n.y;
   vec3 col = alb * (vec3(1.0, 0.95, 0.85) * 1.5 * sun + vec3(0.35, 0.45, 0.6) * 0.55 * sky);
@@ -213,13 +348,19 @@ const U = (k: string): WebGLUniformLocation | null => gl.getUniformLocation(prog
 
 const state = { turn: num('turn', 0), tilt: num('tilt', 6), fov: num('fov', 50) };
 // a hash change applies at once: land values make the land again, view values move the view; nothing reloads
-const LAND = ['height', 'scale', 'seed', 'grid', 'repose', 'smoothing', 'angularity'];
-let landKey = '';
+const LAND = ['height', 'scale', 'seed', 'grid', 'ruggedness', 'repose', 'smoothing'];
+let landKey = '',
+  meshKey = '';
 const apply = (only?: string): void => {
   const key = LAND.map((k) => range(k, Number.NaN).join(',')).join(';');
   if (key !== landKey) {
     landKey = key;
     makeLand();
+  }
+  const mk = `${key};${range('angularity', Number.NaN).join(',')}`;
+  if (mk !== meshKey) {
+    meshKey = mk;
+    makeMesh();
   }
   for (const k of ['turn', 'tilt', 'fov'] as const) if (!only || only === k) state[k] = num(k, state[k]);
   draw();
@@ -269,6 +410,7 @@ addEventListener('hashchange', () => apply());
     ['fov', 'fov', 50, 20, 120, 1, false],
     ['repose', 'angle of repose (°)', 35, 5, 89, 1, true],
     ['smoothing', 'smoothing', 0.5, 0, 1, 0.01, true],
+    ['ruggedness', 'ruggedness', 0, 0, 1, 0.01, true],
     ['angularity', 'angularity', 0, 0, 1, 0.01, true],
   ];
   for (const [k, label, d, min, max, inc, ranged] of rows) {
