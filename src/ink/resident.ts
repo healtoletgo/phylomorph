@@ -58,7 +58,7 @@ void main(){
   vec4 va, vb; float ma, mb, na, nb, ba, bb;
   end(aA.xyz, aA.w, aN.x, aNa, aBa, aWa.w, va, ma, na, ba);
   end(aB.xyz, aB.w, aN.y, aNb, aBb, aWb.w, vb, mb, nb, bb);
-  if(va.w<=0. || vb.w<=0.){
+  if(va.w<=0. || vb.w<=0. || (uView[0].x>2.5 && abs(va.x-vb.x)>3.14159*uView[0].y)){ // (an equirectangular piece across the seam would span the picture)
     o0=vec4(${NOT},${NOT},${NOT},${NOT}); o1=vec4(0.,0.,1.,1.); o2=vec4(0.); o3=vec4(0.); o4=vec4(0.); o5=vec4(0.); o6=vec4(0.); o7=vec4(0.); o8=vec4(0.);
     gl_Position=vec4(0.); return;
   }
@@ -301,8 +301,12 @@ export function pageBoxOf(r: Bounds, view: View, margin = 2.2): [number, number,
   let x1 = -Infinity;
   let y1 = -Infinity;
   let size = 0;
-  for (let c = 0; c < 8; c++) {
-    const q = place(view, [r.box[c & 1 ? 3 : 0], r.box[c & 2 ? 4 : 1], r.box[c & 4 ? 5 : 2]], 0);
+  // a straight edge of the box is a curve on an equirectangular screen, so more of the box is sampled than its corners
+  const n = view.variant === 'equirectangular' ? 5 : 2;
+  for (let c = 0; c < n * n * n; c++) {
+    const [i, j, k] = [c % n, Math.floor(c / n) % n, Math.floor(c / (n * n))];
+    const at = (lo: number, hi: number, t: number): number => lo + ((hi - lo) * t) / (n - 1);
+    const q = place(view, [at(r.box[0], r.box[3], i), at(r.box[1], r.box[4], j), at(r.box[2], r.box[5], k)], 0);
     if (!q || q.size <= 0) return null;
     x0 = Math.min(x0, q.x);
     y0 = Math.min(y0, q.y);
@@ -310,6 +314,7 @@ export function pageBoxOf(r: Bounds, view: View, margin = 2.2): [number, number,
     y1 = Math.max(y1, q.y);
     size = Math.max(size, q.size);
   }
+  if (view.variant === 'equirectangular' && x1 - x0 > Math.PI * view.lens.lens[0]) return null; // across the seam
   const m = r.reach * size * margin;
   return [x0 - m, y0 - m, x1 + m, y1 + m];
 }

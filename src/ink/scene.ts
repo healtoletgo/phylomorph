@@ -5,7 +5,7 @@
 
 import { airShare, exposureFromAir, lightFromAir, moonLevel, phaseLevel } from './air.ts';
 import { moonSky } from './bodies.ts';
-import { type CameraSpec, type Projection, projection, projectMesh, type Vec3 } from './camera.ts';
+import { type CameraSpec, type Projection, projection, projectMesh, type Vec3, type Vec4 } from './camera.ts';
 import type { CloudSky } from './clouds.ts';
 import { frameTimed } from './diag.ts';
 import type { Drop } from './drops.ts';
@@ -41,7 +41,7 @@ import { boundsOf, pageBoxOf, worldToPage } from './resident.ts';
 import { cue, DEFAULT_EYE, type Eye, liftScale, NO_ZOOM, project, scaleAt, type Zoom } from './space.ts';
 import { approach, effectOf, type Interaction, REST, type States } from './states.ts';
 import { type Wind, windUniforms } from './sway.ts';
-import { type View, viewUniforms } from './view.ts';
+import { cameraView, type View, viewUniforms } from './view.ts';
 
 type OrFrame<T> = T | ((f: Frame) => T);
 /** the sun's strength in the air: a constant, tuned so noon reads the blue of the old sky (the exposure is 1 - exp(-x)) */
@@ -365,8 +365,7 @@ export function scene(
     // the camera this scene draws through, if one is named: a drop given in 3-D (it has a z) is projected by it
     const cam = inputs.camera ? value(handles.get(inputs.camera)?.spec.camera, f) : undefined;
     const view = cam ? projection(cam, f) : undefined;
-    const theView: View | null =
-      cam && view ? { variant: cam.fov > 0 ? 'perspective' : 'orthographic', camera: cam, lens: view } : null;
+    const theView: View | null = cam && view ? cameraView(cam, f) : null;
     const uni = theView ? viewUniforms(theView) : null;
     for (const th of things) {
       th.view = theView;
@@ -653,9 +652,9 @@ export function scene(
 
   const pageDpr = (): number => Math.min(o.maxDpr ?? 2, window.devicePixelRatio || 1);
   /** the lens the scene is drawn through, for the light's view of each pixel: none (orthographic) when no camera is named */
-  function lensOf(f: Frame): Vec3 {
+  function lensOf(f: Frame): Vec4 {
     const cam = inputs.camera ? value(handles.get(inputs.camera)?.spec.camera, f) : undefined;
-    return cam ? projection(cam, f).lens : [0, 0, 0];
+    return cam ? projection(cam, f).lens : [0, 0, 0, 0];
   }
   let lit:
     | { k: string; r: ReturnType<typeof exposureFromAir>; sky: ReturnType<typeof moonSky> | undefined }

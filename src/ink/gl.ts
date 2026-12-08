@@ -273,11 +273,27 @@ void main(){ vN=aNrm; vWP=aWP; vWN=aWN; vHz=aHz; vP=aPos; vC=aCol; vO=aOcclusion
   gl_Position=vec4(aPos.x/uRes.x*2.-1., 1.-aPos.y/uRes.y*2., 1.-2.*(aPos.z-uZ.x)/max(uZ.y-uZ.x,1e-3)*.98-.01, 1.); }`;
 /** Debug: #debug=N in a page's hash paints one term of a pixel as its colour. 1 albedo, 2 key x vis, 3 reach, 4 ambient, 5 open, 6 ridge and deck vis, 7 air (T, S, distance), 8 mesh coverage and key visibility, 9 raster, sheen, hard; 10 land lit with no deck shadow, 11 with no ridge shadow, 12 the mesh's key visibility, 13 its height */
 const DBG = typeof location !== 'undefined' ? +(/debug=(\d+)/.exec(location.hash)?.[1] ?? 0) : 0;
+/** The lens, as the camera's two maps and one scale (camera.ts, Projection: toScreen, toDir, pxPerRad); every pass reads the lens through these. uLens: focal (CSS px per
+ *  radian, or per unit), centre x, centre y, and the mode (0 rectilinear, 1 equirectangular). Directions are in the camera's axes (x right, y up, z toward the camera). Equirectangular
+ *  angles are pinned to the world, not the look: bearing about its up, elevation from the horizon, so a turn is a sideways shift and a tilt a vertical one. Needs uCr, uCu, uCo. */
+const LENS_GLSL = `float lensAz0(){ return atan(-uCo.x,uCo.z); }
+float lensEl0(){ return asin(clamp(-uCo.y,-1.,1.)); }
+vec3 toDir(vec2 p){
+  if(uLens.w>.5){ float az=lensAz0()+(p.x-uLens.y)/uLens.x, el=lensEl0()-(p.y-uLens.z)/uLens.x;
+    vec3 w=vec3(sin(az)*cos(el), sin(el), -cos(az)*cos(el)); return vec3(dot(w,uCr),dot(w,uCu),dot(w,uCo)); }
+  return normalize(vec3((p.x-uLens.y)/uLens.x, -(p.y-uLens.z)/uLens.x, -1.)); }
+vec2 toScreen(vec3 d){
+  if(uLens.w>.5){ vec3 w=normalize(uCr*d.x+uCu*d.y+uCo*d.z); float da=atan(w.x,-w.z)-lensAz0(); da-=6.2831853*floor(da/6.2831853+.5);
+    return vec2(uLens.y+uLens.x*da, uLens.z-uLens.x*(asin(clamp(w.y,-1.,1.))-lensEl0())); }
+  return vec2(uLens.y+uLens.x*d.x/(-d.z), uLens.z-uLens.x*d.y/(-d.z)); }
+vec2 pxPerRad(vec2 p){ return vec2(uLens.w>.5 ? uLens.x/max(cos(lensEl0()-(p.y-uLens.z)/uLens.x),1e-3) : uLens.x, uLens.x); }
+`;
 const FS_MESH = `#version 300 es
 precision highp float;
 #define DBG ${DBG}
-in vec3 vN, vC, vP, vWP, vWN; in vec2 vHz; in float vZ, vO, vT; uniform vec3 uCol, uMore, uLens, uCr, uCu, uCo, uSun, uMoonKey, uEye, uEyeUp; uniform float uWorld; uniform vec2 uClear; uniform float uOwn;
+in vec3 vN, vC, vP, vWP, vWN; in vec2 vHz; in float vZ, vO, vT; uniform vec3 uCol, uMore, uCr, uCu, uCo, uSun, uMoonKey, uEye, uEyeUp; uniform vec4 uLens; uniform float uWorld; uniform vec2 uClear; uniform float uOwn;
 ${CLOUD_FIELD}
+${LENS_GLSL}
 // uClear: a face that shows nothing (front, back) writes nothing, so it hides nothing behind it
  // uOwn: colour per vertex // uMore: its warmth, brightness and halo, as a drop writes them
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2; layout(location=3) out vec4 o3;
@@ -289,7 +305,7 @@ void main(){ float v=${MESH_F}.;
     vec3 src=uSun.y>-.026 ? uSun : uMoonKey; float el=asin(clamp(src.y,-1.,1.)), hz=(src.x*.6+src.z*.8)>0. ? vHz.x : vHz.y;
     float cs0=cloudShade(vWP,src); float rg=.05+.95*smoothstep(-.03,.10,el-hz); if(DBG==10) cs0=1.; if(DBG==11) rg=1.; kv=vis(rg,0.,cs0); // the deck takes the key (what it takes comes back as the dome's light, below)
     kv=max(kv,.03); } // g2v reads a visibility under .025 as 'this surface has no key' and lights it in full: a deep shadow must stay a shadow
-  vec3 ray=uLens.x>0. ? normalize(vec3((vP.x-uLens.y)/uLens.x, -(vP.y-uLens.z)/uLens.x, -1.)) : vec3(0.,0.,-1.); bool bk=uWorld<.5 && dot(nP,ray)>0.; // a face is a back face when the eye is behind it: by the ray to it, not by the normal's z (a camera inside a sphere sees its inside, whose outward normals face the near side too)
+  vec3 ray=uLens.x>0. ? toDir(vP.xy) : vec3(0.,0.,-1.); bool bk=uWorld<.5 && dot(nP,ray)>0.; // a face is a back face when the eye is behind it: by the ray to it, not by the normal's z (a camera inside a sphere sees its inside, whose outward normals face the near side too)
    if((bk?uClear.y:uClear.x)>.5) discard; vec3 n=normalize(nP); if(bk) n=normalize(vec3(n.xy,.02));
   o0=vec4(v, v*mix(uCol, vC, uOwn)); if(DBG==12) o0=vec4(v, v*vec3(clamp(kv,0.,1.))); if(DBG==13) o0=vec4(v, v*vec3(clamp(vWP.y/40.,0.,1.), clamp(-vWP.y/40.,0.,1.), 0.)); o1=vec4(v, v*uMore); o2=vec4(v*vO, v*vT, v, v*(float(bk)+2.*float(uWorld<.5 && nP.z<0.)+.45*kv)); o3=v*vec4(normalize(nP).xy, dist, 1.); }`;
 const VS_FULL = `#version 300 es
@@ -538,7 +554,7 @@ uniform int uN; uniform vec4 uL[${LIGHTS}]; uniform vec2 uLs[${LIGHTS}];
 uniform vec4 uShadow;
 uniform float uHard, uRaster; // uRaster: its edge is where triangles end (a solid mesh), not a field's contour
 uniform vec3 uSurface; // depth bias and reach in CSS px, followed by the height used to scale the shade
-uniform vec3 uLens; uniform vec4 uKey, uTint; // light direction and strength; transmitted colour and whether it is set
+uniform vec4 uLens, uKey, uTint; // light direction and strength; transmitted colour and whether it is set
 layout(location=0) out vec4 o; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;
 // every read of the ink buffer stays in this scene's part of it (other scenes' ink, or nothing, lies past it), as the
 // texture's own edge clamps at the other two sides
@@ -598,7 +614,10 @@ float fwd(vec3 D, vec3 W){ float lo=hg(-1.), hi=hg(1.); return 1.+${SSS_BOOST.to
 // the view ray through a pixel, in the camera's axes (x right, y up, z toward the camera): from the lens the scene is drawn through (focal length
 // and centre in CSS px, uLens). With no lens named, the frame is taken as a wide view (x, and y over 1.6, are the direction's x and y),
 // which the light board's translucency is tuned to. The light's angle to it is how far the pixel is from the light's disc.
-vec3 viewRay(vec2 p){ if(uLens.x>0.) return normalize(vec3((p.x-uLens.y)/uLens.x, -(p.y-uLens.z)/uLens.x, -1.));
+${LENS_GLSL}
+// the ray's length from the depth a drop or mesh wrote (ray distance in equirectangular; along the axis, then to the ray, in rectilinear)
+float rayDist(vec3 w, float zd){ float d=uAP.x-zd*uAP.x/uLens.x; return uLens.w>.5 ? d : d/max(-dot(w,uCo),1e-3); }
+vec3 viewRay(vec2 p){ if(uLens.x>0.) return toDir(p);
   vec2 q=vec2(2.*(p.x/uRes.x-.5), 2.*(.5-p.y/uRes.y)/1.6); return normalize(vec3(q,-sqrt(max(1.-dot(q,q),.04)))); }
 float thick(float F){ return F<=1. ? 0. : (F-1.)/(F+1.); }
 float hgt(float F){ return F<=1. ? 0. : 1.-inversesqrt(F); }
@@ -711,7 +730,7 @@ void main(){
   float deckV=1.;
   if(mvis<0. && uRad.x>.5){ // a drop is in the world: its point is the view ray to its depth, as the air march reads it; the deck reads the key there, as a mesh does
     vec3 srcD=uSun.y>${SUN_SET} ? uSun : uMoon.xyz; vec3 Pd=uEye;
-    if(g3.w>.5 && uLens.x>0.){ vec3 wd=airRay(viewRay(p)); float zd=g3.z/g3.w+uAZ; Pd=uCam+wd*((uAP.x-zd*uAP.x/uLens.x)/max(-dot(wd,uCo),1e-3)); }
+    if(g3.w>.5 && uLens.x>0.){ vec3 wd=airRay(viewRay(p)); float zd=g3.z/g3.w+uAZ; Pd=uCam+wd*rayDist(wd,zd); }
     deckV=cloudShade(Pd,srcD); ridgeV=ridgeVis(Pd,srcD,!(uSun.y>${SUN_SET})); }
   key*=vis(ridgeV,0.,deckV);
   // ambient occlusion: once a scene sets ambient or adds a light, ambient reaches less of what nearby surfaces enclose
@@ -873,7 +892,7 @@ void main(){
     vec3 w=airRay(viewRay(p)); float dist=-1.; bool surf=false; vec3 dir=w;
     if(uBeyond<.5){ vec4 da=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel));
       if(da.w>.5){ surf=true; if(g2v(uv)>=0.) dist=da.z/da.w*1000.;
-        else { float z=da.z/da.w+uAZ; float t=(uAP.x-z*uAP.x/uLens.x)/max(-dot(w,uCo),1e-3); dist=realDist(uCam+w*t,dir); } } }
+        else { float z=da.z/da.w+uAZ; float t=rayDist(w,z); dist=realDist(uCam+w*t,dir); } } }
     if(surf || (uBeyond>.5 && uAP.w<1.5)){ vec3 S,T,Ts; float G; airLook(dir,dist,S,T,Ts,G);
       vec3 rad=o.rgb/max(o.a,1e-3)*${SURF_LIGHT.toFixed(1)}*T
       *(uBeyond>.5?${STAR_LIGHT.toFixed(2)}*exp(-12.*max(S.r,max(S.g,S.b))):1.); o.rgb=o.a*(1.-exp(-(rad+S))); }
@@ -883,7 +902,7 @@ void main(){
     vec3 w=airRay(viewRay(p)); vec3 dir=w; float dist=-1.; bool surf=false;
     if(uBeyond<.5){ vec4 da=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel));
       if(da.w>.5){ surf=true; if(g2v(uv)>=0.) dist=da.z/da.w*1000.;
-        else { float z=da.z/da.w+uAZ; float t=(uAP.x-z*uAP.x/uLens.x)/max(-dot(w,uCo),1e-3); dist=realDist(uCam+w*t,dir); } } }
+        else { float z=da.z/da.w+uAZ; float t=rayDist(w,z); dist=realDist(uCam+w*t,dir); } } }
     if(uBeyond>.5){ // a star is a point: the glow round it is not star-light, so only the core (what is near full coverage) is drawn
       // added light: it leaves the buffer's coverage alone
       vec3 S0,T,Ts; float G; airLook(dir,dist,S0,T,Ts,G); float k=smoothstep(.7,.98,max(o.r,max(o.g,o.b)))*(1.-G)*(1.-smoothstep(3e-4,3e-3,max(S0.r,max(S0.g,S0.b))));
@@ -946,21 +965,23 @@ vec4 moonSphere(vec3 w){
 `;
 const FS_SKY = `#version 300 es
 precision highp float;
-in vec2 vUv; uniform vec2 uRes; uniform vec3 uLens;
+in vec2 vUv; uniform vec2 uRes; uniform vec4 uLens;
 ${SAFE}
 ${AIR_READ}
 ${CLOUD_FIELD}
 ${cloudSky(MOON_SHARE, `${SKY_GLOW.toExponential(1)}*vec3(.5,.7,1.)`)}
 ${MOON_GLSL}
 out vec4 o;
-vec3 viewRay(vec2 p){ return normalize(vec3((p.x-uLens.y)/uLens.x, -(p.y-uLens.z)/uLens.x, -1.)); }
+${LENS_GLSL}
+vec3 viewRay(vec2 p){ return toDir(p); }
 // A body's disc is a circle on the screen, not on the sphere: a rectilinear lens stretches angles toward its edges, and a disc
 // drawn by angle is an ellipse there. The angle used for a disc (and the sun's glow) is the pixel's distance from the body's
 // projected centre, as the angle that distance subtends at the view's centre: one rule for every body.
 float discAngle(vec2 p, vec3 s){
+  if(uLens.w>.5) return acos(clamp(dot(airRay(toDir(p)),s),-1.,1.)); // equirectangular: the true angle (a disc is stretched along x off the horizon, as in any panorama)
   vec3 v=vec3(dot(s,uCr), dot(s,uCu), dot(s,uCo));
   if(v.z>=-1e-4) return 3.2;
-  vec2 c=vec2(uLens.y+uLens.x*v.x/(-v.z), uLens.z-uLens.x*v.y/(-v.z));
+  vec2 c=toScreen(v);
   return atan(length(p-c)/uLens.x);
 }
 // the ray turned about the body so that its angle from it is the screen's (blended away from it, where the sky's own gradient rules)
@@ -1090,7 +1111,7 @@ const AIR_NAMES = [
 interface Gl {
   sky: WebGLProgram;
   /** the lens the scene is drawn through, for the mesh pass's back faces */
-  lens: readonly [number, number, number];
+  lens: readonly [number, number, number, number];
   /** the frame's air, for the mesh pass's world normals */
   air: AirView | null;
   gl: WebGL2RenderingContext;
@@ -1164,7 +1185,7 @@ export interface Renderer {
     key: KeyLight | null,
     ambient: number,
     thicknessView: boolean,
-    lens: readonly [number, number, number],
+    lens: readonly [number, number, number, number],
     air?: AirView | null,
     ambientColour?: Rgb | null,
   ): void;
@@ -1568,7 +1589,7 @@ function setUp(gl: WebGL2RenderingContext): Gl {
     gl.getParameter(gl.MAX_TEXTURE_SIZE) as number,
   );
   return {
-    lens: [0, 0, 0],
+    lens: [0, 0, 0, 0],
     air: null,
     gl,
     field,
@@ -1899,7 +1920,7 @@ function drawGl(
   key: KeyLight | null,
   ambient: number,
   thicknessView: boolean,
-  lens: readonly [number, number, number],
+  lens: readonly [number, number, number, number],
   air: AirView | null,
   ambientColour: Rgb | null,
 ): void {
@@ -2209,7 +2230,7 @@ function drawGl(
     gl.uniform1f(U['uAmb'] ?? null, ambient);
     gl.uniform1f(U['uView'] ?? null, thicknessView ? 1 : 0);
     G.lens = lens;
-    gl.uniform3f(U['uLens'] ?? null, lens[0], lens[1], lens[2]);
+    gl.uniform4f(U['uLens'] ?? null, lens[0], lens[1], lens[2], lens[3]);
     gl.uniform3f(U['uHorizon'] ?? null, p.ground[0] / 255, p.ground[1] / 255, p.ground[2] / 255);
     gl.uniform3f(U['uEdgeInk'] ?? null, f.ink[0] / 255, f.ink[1] / 255, f.ink[2] / 255);
     gl.uniform3f(U['uLight'] ?? null, light[0], light[1], light[2]);
@@ -2286,7 +2307,7 @@ function drawGl(
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE_MINUS_DST_ALPHA, gl.ONE);
     gl.uniform2f(G.U['sky:uRes'] ?? null, w, h);
-    gl.uniform3f(G.U['sky:uLens'] ?? null, lens[0], lens[1], lens[2]);
+    gl.uniform4f(G.U['sky:uLens'] ?? null, lens[0], lens[1], lens[2], lens[3]);
     setAir(gl, G.U, 'sky:', air, lens[0]);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
@@ -2838,7 +2859,7 @@ function drawMesh(G: Gl, m: FieldMesh, w: number, h: number): void {
   gl.uniform2f(G.U['mZ'] ?? null, z0, z1 + 1e-3);
   gl.uniform3f(G.U['mCol'] ?? null, m.rgb[0] / 255, m.rgb[1] / 255, m.rgb[2] / 255);
   gl.uniform1f(G.U['mOwn'] ?? null, m.colour ? 1 : 0);
-  gl.uniform3f(G.U['mLens'] ?? null, G.lens[0], G.lens[1], G.lens[2]);
+  gl.uniform4f(G.U['mLens'] ?? null, G.lens[0], G.lens[1], G.lens[2], G.lens[3]);
   gl.uniform2f(G.U['mClear'] ?? null, m.clear?.[0] ?? 0, m.clear?.[1] ?? 0);
   gl.uniform3f(G.U['mMore'] ?? null, m.warmth ?? 0, m.bright ?? 0, m.halo ?? 0);
   gl.bindVertexArray(G.mvao);

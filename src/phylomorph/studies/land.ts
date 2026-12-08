@@ -151,13 +151,14 @@ function outside(turn: number, f: Frame): Camera {
     centre: [0.5, 0.53],
   };
 }
-/** the camera at the person's eye, level, a 60 degree lens (across the longer side), looking where the overview camera looks away from itself (screen-up there is forward here), so the two turn together */
+/** the camera at the person's eye, level, an equirectangular lens, 60 degrees across the longer side (the picture pans: turning shifts it sideways), looking where the overview camera looks away from itself (screen-up there is forward here), so the two turn together */
 function atEye(turn: number, f: Frame): Camera {
   const p = view.tilt * DEG;
   const look: V = [-Math.sin(turn) * Math.cos(p), Math.sin(p), -Math.cos(turn) * Math.cos(p)];
   return cameraAtEye(eye, look, {
     fov: 2 * Math.atan(f.h / 2 / (Math.max(f.w, f.h) / 2 / Math.tan((view.fov * DEG) / 2))),
     near: 0.4,
+    lens: 'equirectangular',
   });
 }
 

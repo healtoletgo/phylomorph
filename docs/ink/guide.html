@@ -1982,6 +1982,8 @@ vec3 windNormal(vec3 n, vec4 b){ return uWind[2].w<.5 ? n : swayAbout(n, swayAng
     const l = Math.hypot(...a) || 1;
     return [a[0] / l, a[1] / l, a[2] / l];
   };
+  var TAU2 = Math.PI * 2;
+  var wrap2 = (a) => a - TAU2 * Math.round(a / TAU2);
   function projection(c, f) {
     const out = unit2([c.at[0] - c.to[0], c.at[1] - c.to[1], c.at[2] - c.to[2]]);
     const right = unit2(cross([0, 1, 0], out));
@@ -1991,14 +1993,51 @@ vec3 windNormal(vec3 n, vec4 b){ return uWind[2].w<.5 ? n : swayAbout(n, swayAng
     const near = c.near ?? 0.05;
     const focal = c.fov > 0 ? f.h / 2 / Math.tan(c.fov / 2) : 0;
     const scale = c.scale ?? 1;
+    const eq = c.fov > 0 && c.lens === "equirectangular";
+    const az0 = Math.atan2(-out[0], out[2]);
+    const el0 = Math.asin(Math.max(-1, Math.min(1, -out[1])));
+    const toScreen = (q) => {
+      if (eq) {
+        const r = Math.hypot(...q);
+        if (r <= 0) return null;
+        return [
+          cx + focal * wrap2(Math.atan2(q[0], -q[2]) - az0),
+          cy - focal * (Math.asin(Math.max(-1, Math.min(1, q[1] / r))) - el0)
+        ];
+      }
+      const d = -dot2(q, out);
+      if (c.fov <= 0 || d <= 0) return null;
+      return [cx + focal * dot2(q, right) / d, cy - focal * dot2(q, up) / d];
+    };
+    const toDir = (x, y) => {
+      if (eq) {
+        const az = az0 + (x - cx) / focal;
+        const el = el0 - (y - cy) / focal;
+        return [Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)];
+      }
+      if (c.fov <= 0) return [-out[0], -out[1], -out[2]];
+      const [u, v] = [(x - cx) / focal, -(y - cy) / focal];
+      return unit2([
+        right[0] * u + up[0] * v - out[0],
+        right[1] * u + up[1] * v - out[1],
+        right[2] * u + up[2] * v - out[2]
+      ]);
+    };
     return {
-      key: `${[...c.at, ...c.to, c.fov, scale, cx, cy, near, f.w, f.h].join(",")}`,
+      key: `${[...c.at, ...c.to, c.fov, scale, cx, cy, near, f.w, f.h, eq ? 1 : 0].join(",")}`,
       out,
       right,
       up,
-      lens: [focal, cx, cy],
+      lens: [focal, cx, cy, eq ? 1 : 0],
+      toScreen,
+      toDir,
+      pxPerRad: (_x, y) => eq ? [focal / Math.max(Math.cos(el0 - (y - cy) / focal), 1e-3), focal] : [focal, focal],
       size: (p) => {
         if (c.fov <= 0) return scale;
+        if (eq) {
+          const r = Math.hypot(p[0] - c.at[0], p[1] - c.at[1], p[2] - c.at[2]);
+          return r < near ? 0 : focal / r;
+        }
         const d = -((p[0] - c.at[0]) * out[0] + (p[1] - c.at[1]) * out[1] + (p[2] - c.at[2]) * out[2]);
         return d < near ? 0 : focal / d;
       },
@@ -2008,6 +2047,11 @@ vec3 windNormal(vec3 n, vec4 b){ return uWind[2].w<.5 ? n : swayAbout(n, swayAng
           return [cx + scale * dot2(q2, right), cy - scale * dot2(q2, up), scale * dot2(q2, out)];
         }
         const q = [p[0] - c.at[0], p[1] - c.at[1], p[2] - c.at[2]];
+        if (eq) {
+          const r = Math.hypot(...q);
+          const s = r < near || Math.abs(q[1]) > 0.9995 * r ? null : toScreen(q);
+          return s ? [s[0], s[1], -(r - range) * focal / range] : null;
+        }
         const d = -dot2(q, out);
         if (d < near) return null;
         return [cx + focal * dot2(q, right) / d, cy - focal * dot2(q, up) / d, -(d - range) * focal / range];
@@ -2015,6 +2059,10 @@ vec3 windNormal(vec3 n, vec4 b){ return uWind[2].w<.5 ? n : swayAbout(n, swayAng
     };
   }
   var NOWHERE = -1e6;
+  function crosses(p, a, b, d, focal) {
+    const xs = [p[a * 3] ?? 0, p[b * 3] ?? 0, p[d * 3] ?? 0];
+    return Math.max(...xs) - Math.min(...xs) > Math.PI * focal;
+  }
   function projectMesh(l, pos, nrm, tri) {
     const p = new Float32Array(pos.length);
     const n = nrm ? new Float32Array(nrm.length) : void 0;
@@ -2032,11 +2080,11 @@ vec3 windNormal(vec3 n, vec4 b){ return uWind[2].w<.5 ? n : swayAbout(n, swayAng
     }
     if (!tri) return n ? { pos: p, nrm: n } : { pos: p };
     const keep = [];
-    const all2 = ok.every((v) => v === 1);
+    const all2 = ok.every((v) => v === 1) && l.lens[3] <= 0;
     if (!all2) {
       for (let t = 0; t < tri.length; t += 3) {
         const [a, b, d] = [tri[t] ?? 0, tri[t + 1] ?? 0, tri[t + 2] ?? 0];
-        if (ok[a] && ok[b] && ok[d]) keep.push(a, b, d);
+        if (ok[a] && ok[b] && ok[d] && !(l.lens[3] > 0 && crosses(p, a, b, d, l.lens[0]))) keep.push(a, b, d);
       }
     }
     const out = all2 ? tri : new Uint32Array(keep);
@@ -2044,6 +2092,11 @@ vec3 windNormal(vec3 n, vec4 b){ return uWind[2].w<.5 ? n : swayAbout(n, swayAng
   }
 
   // src/ink/view.ts
+  var cameraView = (camera, f) => ({
+    variant: camera.fov <= 0 ? "orthographic" : camera.lens === "equirectangular" ? "equirectangular" : "perspective",
+    camera,
+    lens: projection(camera, f)
+  });
   function place(v, p, depth) {
     if (v.variant === "zoom") {
       const q2 = project(v.zoom, [p[0], p[1]], depth);
@@ -2056,7 +2109,7 @@ vec3 windNormal(vec3 n, vec4 b){ return uWind[2].w<.5 ? n : swayAbout(n, swayAng
   function facing(v, n, p) {
     if (v.variant === "zoom") return 1;
     const c = v.camera;
-    const e = v.variant === "perspective" ? [c.at[0] - p[0], c.at[1] - p[1], c.at[2] - p[2]] : [v.lens.out[0], v.lens.out[1], v.lens.out[2]];
+    const e = v.variant !== "orthographic" ? [c.at[0] - p[0], c.at[1] - p[1], c.at[2] - p[2]] : [v.lens.out[0], v.lens.out[1], v.lens.out[2]];
     const l = Math.hypot(e[0], e[1], e[2]) || 1;
     return Math.max(-1, Math.min(1, (n[0] * e[0] + n[1] * e[1] + n[2] * e[2]) / l));
   }
@@ -2071,7 +2124,10 @@ vec3 windNormal(vec3 n, vec4 b){ return uWind[2].w<.5 ? n : swayAbout(n, swayAng
     const c = v.camera;
     const l = v.lens;
     const range = Math.hypot(c.at[0] - c.to[0], c.at[1] - c.to[1], c.at[2] - c.to[2]) || 1;
-    into.set([v.variant === "perspective" ? 1 : 2, l.lens[0], l.lens[1], l.lens[2]], 0);
+    into.set(
+      [v.variant === "perspective" ? 1 : v.variant === "orthographic" ? 2 : 3, l.lens[0], l.lens[1], l.lens[2]],
+      0
+    );
     into.set([...l.right, c.scale ?? 1], 4);
     into.set([...l.up, c.near ?? 0.05], 8);
     into.set([...l.out, range], 12);
@@ -2095,14 +2151,20 @@ vec4 viewPoint(vec3 p, float depth){
     vec3 q=p-uView[5].xyz;
     return vec4(c.x+uView[1].w*dot(q,right), c.y-uView[1].w*dot(q,up), uView[1].w*dot(q,out_), uView[1].w);
   }
-  vec3 q=p-uView[4].xyz; float d=-dot(q,out_);
+  vec3 q=p-uView[4].xyz;
+  if(v==3){ // equirectangular: bearing about the world's up and elevation from the horizon (the look's own, from its out axis), each times the scale; the depth is the ray's length
+    float r=length(q); if(r<uView[2].w || abs(q.y)>.9995*r) return vec4(0., 0., 0., 0.);
+    float az0=atan(-out_.x, out_.z), el0=asin(clamp(-out_.y,-1.,1.)), da=atan(q.x,-q.z)-az0; da-=6.2831853*floor(da/6.2831853+.5);
+    return vec4(c.x+focal*da, c.y-focal*(asin(clamp(q.y/r,-1.,1.))-el0), -(r-uView[3].w)*focal/uView[3].w, focal/r);
+  }
+  float d=-dot(q,out_);
   if(d<uView[2].w) return vec4(0., 0., 0., 0.);
   return vec4(c.x+focal*dot(q,right)/d, c.y-focal*dot(q,up)/d, -(d-uView[3].w)*focal/uView[3].w, focal/d);
 }`;
   var GLSL_FACING = `float viewCos(vec3 n, vec3 p){
   int v=int(uView[0].x);
   if(v==0) return 1.;
-  vec3 e=v==1 ? uView[4].xyz-p : uView[3].xyz;
+  vec3 e=v!=2 ? uView[4].xyz-p : uView[3].xyz;
   float l=length(e); if(l<=0.) l=1.;
   return clamp(dot(n,e)/l,-1.,1.);
 }`;
@@ -2148,7 +2210,7 @@ void main(){
   vec4 va, vb; float ma, mb, na, nb, ba, bb;
   end(aA.xyz, aA.w, aN.x, aNa, aBa, aWa.w, va, ma, na, ba);
   end(aB.xyz, aB.w, aN.y, aNb, aBb, aWb.w, vb, mb, nb, bb);
-  if(va.w<=0. || vb.w<=0.){
+  if(va.w<=0. || vb.w<=0. || (uView[0].x>2.5 && abs(va.x-vb.x)>3.14159*uView[0].y)){ // (an equirectangular piece across the seam would span the picture)
     o0=vec4(${NOT},${NOT},${NOT},${NOT}); o1=vec4(0.,0.,1.,1.); o2=vec4(0.); o3=vec4(0.); o4=vec4(0.); o5=vec4(0.); o6=vec4(0.); o7=vec4(0.); o8=vec4(0.);
     gl_Position=vec4(0.); return;
   }
@@ -2357,8 +2419,11 @@ out vec4 o; void main(){ o=vec4(0.); }`;
     let x1 = -Infinity;
     let y1 = -Infinity;
     let size = 0;
-    for (let c = 0; c < 8; c++) {
-      const q = place(view, [r.box[c & 1 ? 3 : 0], r.box[c & 2 ? 4 : 1], r.box[c & 4 ? 5 : 2]], 0);
+    const n = view.variant === "equirectangular" ? 5 : 2;
+    for (let c = 0; c < n * n * n; c++) {
+      const [i, j, k] = [c % n, Math.floor(c / n) % n, Math.floor(c / (n * n))];
+      const at = (lo, hi, t) => lo + (hi - lo) * t / (n - 1);
+      const q = place(view, [at(r.box[0], r.box[3], i), at(r.box[1], r.box[4], j), at(r.box[2], r.box[5], k)], 0);
       if (!q || q.size <= 0) return null;
       x0 = Math.min(x0, q.x);
       y0 = Math.min(y0, q.y);
@@ -2366,6 +2431,7 @@ out vec4 o; void main(){ o=vec4(0.); }`;
       y1 = Math.max(y1, q.y);
       size = Math.max(size, q.size);
     }
+    if (view.variant === "equirectangular" && x1 - x0 > Math.PI * view.lens.lens[0]) return null;
     const m = r.reach * size * margin;
     return [x0 - m, y0 - m, x1 + m, y1 + m];
   }
@@ -2475,11 +2541,24 @@ out vec3 vN, vC, vP, vWP, vWN; out vec2 vHz; out float vZ, vO, vT;
 void main(){ vN=aNrm; vWP=aWP; vWN=aWN; vHz=aHz; vP=aPos; vC=aCol; vO=aOcclusion; vT=aThick; vZ=aPos.z-uZ.x;
   gl_Position=vec4(aPos.x/uRes.x*2.-1., 1.-aPos.y/uRes.y*2., 1.-2.*(aPos.z-uZ.x)/max(uZ.y-uZ.x,1e-3)*.98-.01, 1.); }`;
   var DBG = typeof location !== "undefined" ? +(/debug=(\d+)/.exec(location.hash)?.[1] ?? 0) : 0;
+  var LENS_GLSL = `float lensAz0(){ return atan(-uCo.x,uCo.z); }
+float lensEl0(){ return asin(clamp(-uCo.y,-1.,1.)); }
+vec3 toDir(vec2 p){
+  if(uLens.w>.5){ float az=lensAz0()+(p.x-uLens.y)/uLens.x, el=lensEl0()-(p.y-uLens.z)/uLens.x;
+    vec3 w=vec3(sin(az)*cos(el), sin(el), -cos(az)*cos(el)); return vec3(dot(w,uCr),dot(w,uCu),dot(w,uCo)); }
+  return normalize(vec3((p.x-uLens.y)/uLens.x, -(p.y-uLens.z)/uLens.x, -1.)); }
+vec2 toScreen(vec3 d){
+  if(uLens.w>.5){ vec3 w=normalize(uCr*d.x+uCu*d.y+uCo*d.z); float da=atan(w.x,-w.z)-lensAz0(); da-=6.2831853*floor(da/6.2831853+.5);
+    return vec2(uLens.y+uLens.x*da, uLens.z-uLens.x*(asin(clamp(w.y,-1.,1.))-lensEl0())); }
+  return vec2(uLens.y+uLens.x*d.x/(-d.z), uLens.z-uLens.x*d.y/(-d.z)); }
+vec2 pxPerRad(vec2 p){ return vec2(uLens.w>.5 ? uLens.x/max(cos(lensEl0()-(p.y-uLens.z)/uLens.x),1e-3) : uLens.x, uLens.x); }
+`;
   var FS_MESH = `#version 300 es
 precision highp float;
 #define DBG ${DBG}
-in vec3 vN, vC, vP, vWP, vWN; in vec2 vHz; in float vZ, vO, vT; uniform vec3 uCol, uMore, uLens, uCr, uCu, uCo, uSun, uMoonKey, uEye, uEyeUp; uniform float uWorld; uniform vec2 uClear; uniform float uOwn;
+in vec3 vN, vC, vP, vWP, vWN; in vec2 vHz; in float vZ, vO, vT; uniform vec3 uCol, uMore, uCr, uCu, uCo, uSun, uMoonKey, uEye, uEyeUp; uniform vec4 uLens; uniform float uWorld; uniform vec2 uClear; uniform float uOwn;
 ${CLOUD_FIELD}
+${LENS_GLSL}
 // uClear: a face that shows nothing (front, back) writes nothing, so it hides nothing behind it
  // uOwn: colour per vertex // uMore: its warmth, brightness and halo, as a drop writes them
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2; layout(location=3) out vec4 o3;
@@ -2491,7 +2570,7 @@ void main(){ float v=${MESH_F}.;
     vec3 src=uSun.y>-.026 ? uSun : uMoonKey; float el=asin(clamp(src.y,-1.,1.)), hz=(src.x*.6+src.z*.8)>0. ? vHz.x : vHz.y;
     float cs0=cloudShade(vWP,src); float rg=.05+.95*smoothstep(-.03,.10,el-hz); if(DBG==10) cs0=1.; if(DBG==11) rg=1.; kv=vis(rg,0.,cs0); // the deck takes the key (what it takes comes back as the dome's light, below)
     kv=max(kv,.03); } // g2v reads a visibility under .025 as 'this surface has no key' and lights it in full: a deep shadow must stay a shadow
-  vec3 ray=uLens.x>0. ? normalize(vec3((vP.x-uLens.y)/uLens.x, -(vP.y-uLens.z)/uLens.x, -1.)) : vec3(0.,0.,-1.); bool bk=uWorld<.5 && dot(nP,ray)>0.; // a face is a back face when the eye is behind it: by the ray to it, not by the normal's z (a camera inside a sphere sees its inside, whose outward normals face the near side too)
+  vec3 ray=uLens.x>0. ? toDir(vP.xy) : vec3(0.,0.,-1.); bool bk=uWorld<.5 && dot(nP,ray)>0.; // a face is a back face when the eye is behind it: by the ray to it, not by the normal's z (a camera inside a sphere sees its inside, whose outward normals face the near side too)
    if((bk?uClear.y:uClear.x)>.5) discard; vec3 n=normalize(nP); if(bk) n=normalize(vec3(n.xy,.02));
   o0=vec4(v, v*mix(uCol, vC, uOwn)); if(DBG==12) o0=vec4(v, v*vec3(clamp(kv,0.,1.))); if(DBG==13) o0=vec4(v, v*vec3(clamp(vWP.y/40.,0.,1.), clamp(-vWP.y/40.,0.,1.), 0.)); o1=vec4(v, v*uMore); o2=vec4(v*vO, v*vT, v, v*(float(bk)+2.*float(uWorld<.5 && nP.z<0.)+.45*kv)); o3=v*vec4(normalize(nP).xy, dist, 1.); }`;
   var VS_FULL = `#version 300 es
@@ -2708,7 +2787,7 @@ uniform int uN; uniform vec4 uL[${LIGHTS}]; uniform vec2 uLs[${LIGHTS}];
 uniform vec4 uShadow;
 uniform float uHard, uRaster; // uRaster: its edge is where triangles end (a solid mesh), not a field's contour
 uniform vec3 uSurface; // depth bias and reach in CSS px, followed by the height used to scale the shade
-uniform vec3 uLens; uniform vec4 uKey, uTint; // light direction and strength; transmitted colour and whether it is set
+uniform vec4 uLens, uKey, uTint; // light direction and strength; transmitted colour and whether it is set
 layout(location=0) out vec4 o; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;
 // every read of the ink buffer stays in this scene's part of it (other scenes' ink, or nothing, lies past it), as the
 // texture's own edge clamps at the other two sides
@@ -2768,7 +2847,10 @@ float fwd(vec3 D, vec3 W){ float lo=hg(-1.), hi=hg(1.); return 1.+${SSS_BOOST.to
 // the view ray through a pixel, in the camera's axes (x right, y up, z toward the camera): from the lens the scene is drawn through (focal length
 // and centre in CSS px, uLens). With no lens named, the frame is taken as a wide view (x, and y over 1.6, are the direction's x and y),
 // which the light board's translucency is tuned to. The light's angle to it is how far the pixel is from the light's disc.
-vec3 viewRay(vec2 p){ if(uLens.x>0.) return normalize(vec3((p.x-uLens.y)/uLens.x, -(p.y-uLens.z)/uLens.x, -1.));
+${LENS_GLSL}
+// the ray's length from the depth a drop or mesh wrote (ray distance in equirectangular; along the axis, then to the ray, in rectilinear)
+float rayDist(vec3 w, float zd){ float d=uAP.x-zd*uAP.x/uLens.x; return uLens.w>.5 ? d : d/max(-dot(w,uCo),1e-3); }
+vec3 viewRay(vec2 p){ if(uLens.x>0.) return toDir(p);
   vec2 q=vec2(2.*(p.x/uRes.x-.5), 2.*(.5-p.y/uRes.y)/1.6); return normalize(vec3(q,-sqrt(max(1.-dot(q,q),.04)))); }
 float thick(float F){ return F<=1. ? 0. : (F-1.)/(F+1.); }
 float hgt(float F){ return F<=1. ? 0. : 1.-inversesqrt(F); }
@@ -2881,7 +2963,7 @@ void main(){
   float deckV=1.;
   if(mvis<0. && uRad.x>.5){ // a drop is in the world: its point is the view ray to its depth, as the air march reads it; the deck reads the key there, as a mesh does
     vec3 srcD=uSun.y>${SUN_SET} ? uSun : uMoon.xyz; vec3 Pd=uEye;
-    if(g3.w>.5 && uLens.x>0.){ vec3 wd=airRay(viewRay(p)); float zd=g3.z/g3.w+uAZ; Pd=uCam+wd*((uAP.x-zd*uAP.x/uLens.x)/max(-dot(wd,uCo),1e-3)); }
+    if(g3.w>.5 && uLens.x>0.){ vec3 wd=airRay(viewRay(p)); float zd=g3.z/g3.w+uAZ; Pd=uCam+wd*rayDist(wd,zd); }
     deckV=cloudShade(Pd,srcD); ridgeV=ridgeVis(Pd,srcD,!(uSun.y>${SUN_SET})); }
   key*=vis(ridgeV,0.,deckV);
   // ambient occlusion: once a scene sets ambient or adds a light, ambient reaches less of what nearby surfaces enclose
@@ -3043,7 +3125,7 @@ void main(){
     vec3 w=airRay(viewRay(p)); float dist=-1.; bool surf=false; vec3 dir=w;
     if(uBeyond<.5){ vec4 da=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel));
       if(da.w>.5){ surf=true; if(g2v(uv)>=0.) dist=da.z/da.w*1000.;
-        else { float z=da.z/da.w+uAZ; float t=(uAP.x-z*uAP.x/uLens.x)/max(-dot(w,uCo),1e-3); dist=realDist(uCam+w*t,dir); } } }
+        else { float z=da.z/da.w+uAZ; float t=rayDist(w,z); dist=realDist(uCam+w*t,dir); } } }
     if(surf || (uBeyond>.5 && uAP.w<1.5)){ vec3 S,T,Ts; float G; airLook(dir,dist,S,T,Ts,G);
       vec3 rad=o.rgb/max(o.a,1e-3)*${SURF_LIGHT.toFixed(1)}*T
       *(uBeyond>.5?${STAR_LIGHT.toFixed(2)}*exp(-12.*max(S.r,max(S.g,S.b))):1.); o.rgb=o.a*(1.-exp(-(rad+S))); }
@@ -3053,7 +3135,7 @@ void main(){
     vec3 w=airRay(viewRay(p)); vec3 dir=w; float dist=-1.; bool surf=false;
     if(uBeyond<.5){ vec4 da=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel));
       if(da.w>.5){ surf=true; if(g2v(uv)>=0.) dist=da.z/da.w*1000.;
-        else { float z=da.z/da.w+uAZ; float t=(uAP.x-z*uAP.x/uLens.x)/max(-dot(w,uCo),1e-3); dist=realDist(uCam+w*t,dir); } } }
+        else { float z=da.z/da.w+uAZ; float t=rayDist(w,z); dist=realDist(uCam+w*t,dir); } } }
     if(uBeyond>.5){ // a star is a point: the glow round it is not star-light, so only the core (what is near full coverage) is drawn
       // added light: it leaves the buffer's coverage alone
       vec3 S0,T,Ts; float G; airLook(dir,dist,S0,T,Ts,G); float k=smoothstep(.7,.98,max(o.r,max(o.g,o.b)))*(1.-G)*(1.-smoothstep(3e-4,3e-3,max(S0.r,max(S0.g,S0.b))));
@@ -3109,21 +3191,23 @@ vec4 moonSphere(vec3 w){
 `;
   var FS_SKY = `#version 300 es
 precision highp float;
-in vec2 vUv; uniform vec2 uRes; uniform vec3 uLens;
+in vec2 vUv; uniform vec2 uRes; uniform vec4 uLens;
 ${SAFE}
 ${AIR_READ}
 ${CLOUD_FIELD}
 ${cloudSky(MOON_SHARE, `${SKY_GLOW.toExponential(1)}*vec3(.5,.7,1.)`)}
 ${MOON_GLSL}
 out vec4 o;
-vec3 viewRay(vec2 p){ return normalize(vec3((p.x-uLens.y)/uLens.x, -(p.y-uLens.z)/uLens.x, -1.)); }
+${LENS_GLSL}
+vec3 viewRay(vec2 p){ return toDir(p); }
 // A body's disc is a circle on the screen, not on the sphere: a rectilinear lens stretches angles toward its edges, and a disc
 // drawn by angle is an ellipse there. The angle used for a disc (and the sun's glow) is the pixel's distance from the body's
 // projected centre, as the angle that distance subtends at the view's centre: one rule for every body.
 float discAngle(vec2 p, vec3 s){
+  if(uLens.w>.5) return acos(clamp(dot(airRay(toDir(p)),s),-1.,1.)); // equirectangular: the true angle (a disc is stretched along x off the horizon, as in any panorama)
   vec3 v=vec3(dot(s,uCr), dot(s,uCu), dot(s,uCo));
   if(v.z>=-1e-4) return 3.2;
-  vec2 c=vec2(uLens.y+uLens.x*v.x/(-v.z), uLens.z-uLens.x*v.y/(-v.z));
+  vec2 c=toScreen(v);
   return atan(length(p-c)/uLens.x);
 }
 // the ray turned about the body so that its angle from it is the screen's (blended away from it, where the sky's own gradient rules)
@@ -3556,7 +3640,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       gl.getParameter(gl.MAX_TEXTURE_SIZE)
     );
     return {
-      lens: [0, 0, 0],
+      lens: [0, 0, 0, 0],
       air: null,
       gl,
       field,
@@ -4093,7 +4177,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       gl.uniform1f(U["uAmb"] ?? null, ambient);
       gl.uniform1f(U["uView"] ?? null, thicknessView ? 1 : 0);
       G.lens = lens2;
-      gl.uniform3f(U["uLens"] ?? null, lens2[0], lens2[1], lens2[2]);
+      gl.uniform4f(U["uLens"] ?? null, lens2[0], lens2[1], lens2[2], lens2[3]);
       gl.uniform3f(U["uHorizon"] ?? null, p.ground[0] / 255, p.ground[1] / 255, p.ground[2] / 255);
       gl.uniform3f(U["uEdgeInk"] ?? null, f.ink[0] / 255, f.ink[1] / 255, f.ink[2] / 255);
       gl.uniform3f(U["uLight"] ?? null, light[0], light[1], light[2]);
@@ -4161,7 +4245,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE_MINUS_DST_ALPHA, gl.ONE);
       gl.uniform2f(G.U["sky:uRes"] ?? null, w, h);
-      gl.uniform3f(G.U["sky:uLens"] ?? null, lens2[0], lens2[1], lens2[2]);
+      gl.uniform4f(G.U["sky:uLens"] ?? null, lens2[0], lens2[1], lens2[2], lens2[3]);
       setAir(gl, G.U, "sky:", air, lens2[0]);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
@@ -4633,7 +4717,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     gl.uniform2f(G.U["mZ"] ?? null, z0, z1 + 1e-3);
     gl.uniform3f(G.U["mCol"] ?? null, m.rgb[0] / 255, m.rgb[1] / 255, m.rgb[2] / 255);
     gl.uniform1f(G.U["mOwn"] ?? null, m.colour ? 1 : 0);
-    gl.uniform3f(G.U["mLens"] ?? null, G.lens[0], G.lens[1], G.lens[2]);
+    gl.uniform4f(G.U["mLens"] ?? null, G.lens[0], G.lens[1], G.lens[2], G.lens[3]);
     gl.uniform2f(G.U["mClear"] ?? null, m.clear?.[0] ?? 0, m.clear?.[1] ?? 0);
     gl.uniform3f(G.U["mMore"] ?? null, m.warmth ?? 0, m.bright ?? 0, m.halo ?? 0);
     gl.bindVertexArray(G.mvao);
@@ -5146,7 +5230,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       drawnZoom = zm;
       const cam = inputs.camera ? value(handles.get(inputs.camera)?.spec.camera, f) : void 0;
       const view = cam ? projection(cam, f) : void 0;
-      const theView = cam && view ? { variant: cam.fov > 0 ? "perspective" : "orthographic", camera: cam, lens: view } : null;
+      const theView = cam && view ? cameraView(cam, f) : null;
       const uni = theView ? viewUniforms(theView) : null;
       for (const th of things) {
         th.view = theView;
@@ -5403,7 +5487,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     const pageDpr = () => Math.min(o.maxDpr ?? 2, window.devicePixelRatio || 1);
     function lensOf(f) {
       const cam = inputs.camera ? value(handles.get(inputs.camera)?.spec.camera, f) : void 0;
-      return cam ? projection(cam, f).lens : [0, 0, 0];
+      return cam ? projection(cam, f).lens : [0, 0, 0, 0];
     }
     let lit;
     const radianceAt = (sun, moon) => {
