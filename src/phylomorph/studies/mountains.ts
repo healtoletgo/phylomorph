@@ -4,10 +4,15 @@
 // sky light and distance haze. Drag to look round from where you stand; values come from the hash.
 import { compile } from '../terrain.ts';
 
-const num = (k: string, d: number): number => {
+// any hash value is a number or a range "min,max" (a single value means min = max)
+const range = (k: string, d: number): [number, number] => {
   const v = new URLSearchParams(location.hash.slice(1)).get(k);
-  return v === null || v === '' || Number.isNaN(Number(v)) ? d : Number(v);
+  const p = (v ?? '').split(',').map((x) => (x.trim() === '' ? Number.NaN : Number(x)));
+  const a = p[0] ?? Number.NaN,
+    b = p[1] ?? a;
+  return Number.isNaN(a) || Number.isNaN(b) ? [d, d] : [Math.min(a, b), Math.max(a, b)];
 };
+const num = (k: string, d: number): number => range(k, d)[0];
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 const gl = canvas.getContext('webgl2', { antialias: true, alpha: false }) as WebGL2RenderingContext;
@@ -57,8 +62,16 @@ function terrain(x: number, y: number, seed: number, octaves: number): number {
 
 const N = Math.max(32, Math.min(512, Math.round(num('grid', 256)))); // vertices per side
 const scale = num('scale', 5); // noise cells across the land: more means more, smaller mountains
-const height = num('height', 1);
 const SEED = Math.round(num('seed', 0));
+// a ranged value varies across the land between its min and max by low-frequency value noise (its own sub-stream of seed)
+const SALT: Record<string, number> = { height: 1, repose: 2, sharpness: 3 };
+const field = (k: string, d: number): ((x: number, y: number) => number) => {
+  const [lo, hi] = range(k, d);
+  if (lo === hi) return () => lo;
+  const sd = SEED * 7919 + (SALT[k] ?? 9) * 104729;
+  return (x, y) => lo + (hi - lo) * Math.min(1, Math.max(0, 0.5 + 0.7 * noised(x * 2.5 + 3.7, y * 2.5 + 1.3, sd)[0]));
+};
+const heightAt = field('height', 1);
 const H = new Float32Array(N * N);
 for (let j = 0; j < N; j++)
   for (let i = 0; i < N; i++) {
@@ -66,8 +79,65 @@ for (let j = 0; j < N; j++)
       y = j / (N - 1);
     // a little lift so the mountains stand above valley floors, not a sea of bumps
     const t = terrain(x * scale + 11.3, y * scale + 7.1, SEED, 9);
-    H[j * N + i] = 0.09 * height * (t + 0.6 * Math.max(0, t) * Math.max(0, t));
+    H[j * N + i] = 0.09 * heightAt(x, y) * (t + 0.6 * Math.max(0, t) * Math.max(0, t));
   }
+// thermal erosion: where the drop to a neighbour exceeds tan(repose) * distance, move a fraction of the excess downhill
+const tErode0 = performance.now();
+{
+  const rep = field('repose', 35),
+    shp = field('sharpness', 0.5);
+  const cell = 1 / (N - 1);
+  const talus = new Float32Array(N * N);
+  for (let j = 0; j < N; j++)
+    for (let i = 0; i < N; i++)
+      talus[j * N + i] = Math.tan((Math.min(rep(i / (N - 1), j / (N - 1)), 89.9) * Math.PI) / 180) * cell;
+  const D = new Float32Array(N * N);
+  const off = Int32Array.of(-1, 1, -N, N, -N - 1, -N + 1, N - 1, N + 1);
+  const wt = Float32Array.of(1, 1, 1, 1, Math.SQRT2, Math.SQRT2, Math.SQRT2, Math.SQRT2);
+  for (let it = 0; it < 40; it++) {
+    D.fill(0);
+    for (let j = 1; j < N - 1; j++)
+      for (let i = 1; i < N - 1; i++) {
+        const c = j * N + i,
+          h = H[c] ?? 0,
+          T = talus[c] ?? 0;
+        let give = 0;
+        for (let q = 0; q < 8; q++) {
+          const n = c + (off[q] as number);
+          const e = h - (H[n] as number) - T * (wt[q] as number);
+          if (e > 0) {
+            give += 0.1 * e;
+            D[n] = (D[n] as number) + 0.1 * e;
+          }
+        }
+        D[c] = (D[c] as number) - give;
+      }
+    for (let c = 0; c < N * N; c++) H[c] = (H[c] ?? 0) + (D[c] ?? 0);
+  }
+  // sharpness: 1 keeps the creases, 0 rounds them (mix toward a box-blurred copy, radius 3 cells, twice)
+  const B = Float32Array.from(H),
+    S = new Float32Array(N * N);
+  for (let pass = 0; pass < 2; pass++)
+    for (const [stride, other] of [
+      [1, N],
+      [N, 1],
+    ] as const) {
+      for (let a = 0; a < N; a++)
+        for (let b = 0; b < N; b++) {
+          const base = a * other;
+          let sum = 0;
+          for (let k = -3; k <= 3; k++) sum += B[base + Math.min(N - 1, Math.max(0, b + k)) * stride] as number;
+          S[base + b * stride] = sum / 7;
+        }
+      B.set(S);
+    }
+  for (let j = 0; j < N; j++)
+    for (let i = 0; i < N; i++) {
+      const m = 1 - Math.min(1, Math.max(0, shp(i / (N - 1), j / (N - 1))));
+      H[j * N + i] = (H[j * N + i] ?? 0) * (1 - m) + (B[j * N + i] ?? 0) * m;
+    }
+}
+(window as unknown as { __erodeMs: number }).__erodeMs = performance.now() - tErode0;
 const at = (i: number, j: number): number =>
   H[Math.min(N - 1, Math.max(0, j)) * N + Math.min(N - 1, Math.max(0, i))] ?? 0;
 const verts = new Float32Array(N * N * 6);
@@ -125,6 +195,72 @@ const U = (k: string): WebGLUniformLocation | null => gl.getUniformLocation(prog
 
 const state = { turn: num('turn', 0), tilt: num('tilt', 6), fov: num('fov', 50) };
 addEventListener('hashchange', () => location.reload());
+
+// the panel: every hash value, editable; editing writes the hash, which reloads
+{
+  const panel = document.getElementById('panel');
+  const put = (k: string, v: string): void => {
+    const qs = new URLSearchParams(location.hash.slice(1));
+    qs.set(k, v);
+    location.hash = qs.toString();
+  };
+  const rows: [string, string, number, number, number, number, boolean][] = [
+    // key, label, default, min, max, step, ranged
+    ['height', 'height', 1, 0, 3, 0.05, false],
+    ['scale', 'scale', 5, 1, 20, 0.5, false],
+    ['seed', 'seed', 0, 0, 99, 1, false],
+    ['sun', 'sun', 0.3, 0, 1, 0.01, false],
+    ['haze', 'haze', 1, 0, 4, 0.05, false],
+    ['lift', 'lift', 1, 0, 4, 0.05, false],
+    ['grid', 'grid', 256, 32, 512, 32, false],
+    ['turn', 'turn', 0, -360, 360, 1, false],
+    ['tilt', 'tilt', 6, -30, 60, 1, false],
+    ['fov', 'fov', 50, 20, 120, 1, false],
+    ['repose', 'angle of repose (°)', 35, 5, 89, 1, true],
+    ['sharpness', 'sharpness', 0.5, 0, 1, 0.01, true],
+  ];
+  for (const [k, label, d, min, max, inc, ranged] of rows) {
+    const [lo, hi] = range(k, d);
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;align-items:center;gap:6px;margin:2px 0';
+    const name = document.createElement('span');
+    name.textContent = label;
+    name.style.cssText = 'width:9.5em';
+    const mk = (v: number): HTMLInputElement => {
+      const el = document.createElement('input');
+      el.type = 'range';
+      el.setAttribute('aria-label', label);
+      Object.assign(el, { min: String(min), max: String(max), step: String(inc), value: String(v) });
+      return el;
+    };
+    const a = mk(lo),
+      b = mk(hi);
+    const out = document.createElement('span');
+    out.style.cssText = 'width:5em';
+    const show = (): void => {
+      const x = Math.min(Number(a.value), Number(b.value)),
+        y = Math.max(Number(a.value), Number(b.value));
+      out.textContent = ranged && x !== y ? `${x},${y}` : String(x);
+    };
+    show();
+    a.addEventListener('input', show);
+    b.addEventListener('input', show);
+    const commit = (): void => put(k, ranged ? out.textContent || String(d) : a.value);
+    a.addEventListener('change', commit);
+    b.addEventListener('change', commit);
+    if (ranged) {
+      const wrap = document.createElement('span');
+      wrap.style.cssText = 'position:relative;display:inline-block;width:140px;height:20px';
+      for (const el of [a, b]) {
+        el.style.cssText = 'position:absolute;left:0;top:0;width:100%;margin:0;pointer-events:none;background:none';
+        el.classList.add('thumb2');
+        wrap.append(el);
+      }
+      row.append(name, wrap, out);
+    } else row.append(name, a, out);
+    panel?.append(row);
+  }
+}
 
 function frame(): void {
   const dpr = Math.min(devicePixelRatio || 1, 2);

@@ -7,8 +7,31 @@
 <details
   style="position: fixed; left: 8px; bottom: 8px; font: 12px / 1.4 system-ui; color: #fff; text-shadow: 0 0 3px #000; max-width: 90vw;"
 >
-  <summary>Parameters</summary>
-  Add to the address after #, joined by &amp;, e.g. <code>mountains.html#scale=8&amp;seed=2</code>. Drag to walk round.
-  <br>height (1) &middot; scale (noise cells across the land, 5) &middot; seed (0) &middot; sun (0 to 1, 0.3) &middot;
-  haze (1) &middot; lift (1) &middot; grid (vertices per side, 256) &middot; turn, tilt, fov (degrees)
+  <summary>
+    <svg
+      aria-label="Parameters"
+      role="img"
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="#fff"
+      stroke-width="2"
+      stroke-linecap="round"
+      style="filter: drop-shadow(0 0 2px #000); vertical-align: middle;"
+    >
+      <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
+      <circle cx="16" cy="7" r="2" />
+      <circle cx="8" cy="17" r="2" />
+    </svg>
+  </summary>
+  <style>
+  .thumb2::-webkit-slider-thumb {
+    pointer-events: auto;
+  }
+  .thumb2::-moz-range-thumb {
+    pointer-events: auto;
+  }
+  </style>
+  <div id="panel" style="background: rgba(0, 0, 0, 0.45); padding: 6px 8px; border-radius: 6px;"></div>
 </details>
