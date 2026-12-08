@@ -29,7 +29,7 @@ export function landStream(): number {
 }
 
 /** the form's constants, in one place for the shader and the readers */
-export const MATTER = { snowLine: 3500, rockSlope: [40, 52], snowSlope: [26, 38], greenTop: [1500, 2300] } as const;
+export const MATTER = { snowLine: 2900, rockSlope: [44, 56], snowSlope: [34, 48], greenTop: [800, 1500] } as const;
 
 export const GLSL_TERRAIN = /* glsl */ `
 uniform float uLand;
@@ -73,22 +73,58 @@ float swells(vec2 p, uint st, int octaves) {
   }
   return s;
 }
-// the range: broad massifs (domes about 9 km across) carrying ridged noise, whose own slope damps each octave (gullies and
-// flutes), after a domain warp. Five octaves, the finest about 600 m: no single-texel spires, sharp arêtes on broad bases.
-float alpine(vec2 p) {
-  vec2 w = p + 2200.0 * vec2(gn(p / 11000.0, 80u).x, gn(p / 11000.0 + 3.0, 81u).x);
-  float dome = clamp(0.55 + 1.2 * gn(w / 9000.0, 82u).x, 0.0, 1.0);
-  dome = dome * dome * (3.0 - 2.0 * dome);
-  vec2 q = w / 9500.0;
-  float a = 0.0, b = 1.0; vec2 d = vec2(0.0);
-  for (int k = 0; k < 3; k++) {
-    vec3 n = gn(q, 90u + uint(k));
-    float r = 1.0 - abs(n.x) * 1.414;
-    d += -sign(n.x) * n.yz * 1.414 * 0.3;
-    a += b * pow(max(r, 0.0), 1.25) / (1.0 + dot(d, d));
-    q = TURN * q * 2.07 + 31.0; b *= 0.42;
+// the land is placed forms, one per cell, chosen by the cell's number (hash of cell and land stream, like grad)
+float rnd(ivec2 c, uint st, uint k) { return float(uhash(uvec2(c) + uvec2(st * 7919u + k * 104729u, uint(uLand) + k * 31u)) >> 8u) / 16777216.0; }
+float smaxK(float a, float b, float k) {
+  float h = max(k - abs(a - b), 0.0) / k;
+  return max(a, b) + h * h * k * 0.25 * clamp(min(a, b) / (0.3 * k), 0.0, 1.0);
+}
+float coast(vec2 p);
+// peaks: one pyramid per cell (3 to 5 planar faces, random turn), ridges straight from summit to base; max() makes saddles
+float peaks(vec2 p, float cell, uint st, float eMin, out float top) {
+  vec2 g = p / cell; ivec2 ic = ivec2(floor(g));
+  float best = 0.0; top = 1.0;
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    ivec2 c = ic + ivec2(i, j);
+    vec2 ctr = (vec2(c) + 0.5 + 0.7 * (vec2(rnd(c, st, 1u), rnd(c, st, 2u)) - 0.5)) * cell;
+    float env = smoothstep(7500.0, 12500.0, ctr.y) * (1.0 - 0.6 * smoothstep(0.0, 5000.0, ctr.x));
+    float rc = length(ctr);
+    if (rc > 14000.0) env = max(env, smoothstep(14500.0, 18500.0, rc) * smoothstep(6000.0, 12000.0, -coast(ctr)));
+    env *= step(eMin, rnd(c, st, 9u));
+    if (env <= 0.0) continue;
+    float H = (1500.0 + 2500.0 * pow(rnd(c, st, 3u), 0.8)) * (0.45 + 0.55 * env);
+    float r = H / tan(radians(36.0 + 14.0 * rnd(c, st, 4u)));
+    int n = 3 + int(floor(rnd(c, st, 5u) * 3.0));
+    float rot = 6.2831853 * rnd(c, st, 6u);
+    vec2 q = p - ctr; float f = -1e9;
+    for (int k = 0; k < 5; k++) {
+      if (k >= n) break;
+      float a = rot + 6.2831853 * float(k) / float(n);
+      f = max(f, dot(q, vec2(cos(a), sin(a))));
+    }
+    float h = H * (1.0 - f / r);
+    if (h > best) { best = h; top = H; }
   }
-  return (0.3 + 0.8 * dome) * a / 1.5;
+  return best;
+}
+// hills: one dome per cell, stretched along a random turn, 0.12 to 0.2 of its radius high, smooth-maxed with its neighbours
+float hills(vec2 p, float cell, uint st) {
+  vec2 g = p / cell; ivec2 ic = ivec2(floor(g));
+  float acc = 0.0;
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    ivec2 c = ic + ivec2(i, j);
+    vec2 ctr = (vec2(c) + 0.5 + 0.6 * (vec2(rnd(c, st, 1u), rnd(c, st, 2u)) - 0.5)) * cell;
+    float r = cell * (0.6 + 0.4 * rnd(c, st, 3u));
+    float H = r * (0.15 + 0.1 * rnd(c, st, 4u));
+    float a = 3.14159 * rnd(c, st, 5u);
+    vec2 q = p - ctr;
+    q = vec2(dot(q, vec2(cos(a), sin(a))) / 1.25, dot(q, vec2(-sin(a), cos(a))) * 1.25);
+    float d2 = dot(q, q) / (r * r);
+    if (d2 >= 1.0) continue;
+    float t = 1.0 - d2;
+    acc = smaxK(acc, H * t * t, 0.3 * H);
+  }
+  return acc;
 }
 // how far past the shore p lies (metres, negative on land): a broad tilt (low toward the north-east, high toward the range)
 // bent by continental noise at three scales: the one coast, bays and headlands, and the sea is where this is above zero
@@ -106,35 +142,27 @@ float knollAt(float R, float inland) {
 float rawLand(vec2 p, float R, float inland) {
   float tame = (0.3 + 0.7 * inland) * (1.0 - 0.85 * smoothstep(0.0, 700.0, p.x));
   float lift = 36.0 * inland - 320.0 * smoothstep(30.0, 800.0, p.x);
-  // the meadow: swells 300 to 1000 m across, rolling 20 to 120 m; fine cover fades with distance
-  float m = 380.0 * swells(p / 1500.0, 10u, 2) * tame * smoothstep(80.0, 500.0, R);
-  // the knoll: the eye stands on flat ground that falls away, smooth, some 60 m by 900 m out, into a bowl
   float knoll = knollAt(R, inland);
-  // dunes in the bowl: long smooth swells, height 0.12 of width, crests running as lines (stretched along y); wavelength
-  // grows with distance: near 120 m, middle 350 m, far 1100 m, each fading in and out
-  vec2 dp = vec2(p.x / 3.0, p.y) + 300.0;
-  float dn = 30.0 * gn(dp / 120.0, 20u).x * smoothstep(25.0, 90.0, R) * (1.0 - smoothstep(250.0, 700.0, R));
-  float dm = 90.0 * gn(dp / 350.0 + 5.0, 21u).x * smoothstep(100.0, 300.0, R) * (1.0 - smoothstep(1200.0, 2500.0, R));
-  float df = 260.0 * gn(dp / 1100.0 + 9.0, 22u).x * smoothstep(700.0, 1500.0, R) * (1.0 - smoothstep(4000.0, 7000.0, R));
-  float dunes = (dn + dm + df) * min(1.0, inland * 8.0);
-  // the foothills: long ridges running along the range, 300 to 900 m
-  float s = p.y;
-  vec2 fp = vec2(p.x / 1.8, p.y) / 2600.0;
-  float foot = (0.55 + swells(fp, 40u, 2)) * (450.0 + 550.0 * smoothstep(3000.0, 10000.0, s));
-  foot *= smoothstep(1200.0, 5500.0, s) * inland * (1.0 - 0.9 * smoothstep(0.0, 1200.0, p.x));
-  // the range: peaks to 4 km standing behind the foothills, easing toward the sea
-  float env = smoothstep(8500.0, 14500.0, s) * (1.0 - 0.6 * smoothstep(0.0, 5000.0, p.x));
-  float range = 4000.0 * pow(alpine(p), 1.3) * env * inland;
-  // the ring: high hills and low ranges standing round to the west and north (the eye in a valley), dropping toward the sea
-  float ringAt = 0.5 + 0.5 * gn(p / 7000.0 + 9.0, 50u).x * 1.4;
-  float ring = (250.0 + 450.0 * clamp(ringAt, 0.0, 1.0) + 350.0 * clamp(0.5 + swells(p / 4500.0, 52u, 2), 0.0, 1.0)) * smoothstep(2500.0, 9000.0, R) * inland * smoothstep(8000.0, 12500.0, -coast(p));
-  // rolling hills: broad smooth rolls 700 m to 2 km, rising with distance so line after line stands over the one in front
-  float roll = (110.0 + 300.0 * smoothstep(600.0, 7000.0, R)) * swells(vec2(p.x / 2.0, p.y) / 2000.0 + 70.0, 30u, 2) * tame * smoothstep(300.0, 1800.0, R);
-  roll += 160.0 * smoothstep(1500.0, 9000.0, R) * swells(vec2(p.x, p.y * 1.4) / 1700.0 + 40.0, 34u, 1) * tame;
-  // the far range: taller and farther than the first, behind it; snow comes from its height
-  float farEnv = smoothstep(14500.0, 18500.0, R) * smoothstep(6000.0, 12000.0, -coast(p)) * inland;
-  float farRange = 3300.0 * pow(alpine(p * 0.8 + 40000.0), 1.3) * farEnv;
-  return m + knoll + dunes + foot + range + lift + ring + roll + farRange;
+  // hills: cells grow with distance (300 m near, 900 m, 2.2 km by the foothills), each scale fading in and out
+  float wA = 1.0 - smoothstep(500.0, 1400.0, R);
+  float wB = smoothstep(400.0, 1000.0, R) * (1.0 - smoothstep(3000.0, 6000.0, R));
+  float wC = smoothstep(2500.0, 5000.0, R);
+  float hl = 0.0;
+  if (wA > 0.0) hl += wA * hills(p, 520.0, 11u) * smoothstep(30.0, 300.0, R);
+  if (wB > 0.0) hl += wB * hills(p, 1300.0, 12u);
+  if (wC > 0.0) hl += wC * hills(p, 3000.0, 13u) * (1.0 + 0.4 * smoothstep(3000.0, 9000.0, p.y));
+  hl *= tame * min(1.0, inland * 8.0);
+  // peaks: coarse cells over the range's envelope, with a little gully detail fading toward the summit
+  float top;
+  float pk = peaks(p, 4000.0, 100u, 0.15, top);
+  float gul = 0.0;
+  if (pk > 0.0) {
+    float u = pk / 3200.0;
+    float rid = (1.0 - abs(gn(p / 650.0, 110u).x) * 1.414) * 0.6 + (1.0 - abs(gn(p / 280.0, 111u).x) * 1.414) * 0.4;
+    gul = 0.07 * 3000.0 * (rid - 0.5) * smoothstep(0.95, 0.55, u) * smoothstep(0.0, 0.12, u);
+  }
+  float range = max(pk + gul, 0.0) * inland;
+  return knoll + hl + range + lift;
 }
 float kept(float x, float f) { return 0.5 * (x + f + sqrt((x - f) * (x - f) + 100.0)); }
 float terrainHeight(vec2 p) {
