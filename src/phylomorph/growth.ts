@@ -1293,18 +1293,76 @@ function drawFlower(E, no, age, x0, y0, z, S, P) {
           rim: 0.5,
         });
     if (P.head === 'spike') {
-      for (let k = 0; k < 22; k++) {
-        const u = k / 21,
+      // a lupin: whorls of small separate florets up the stem, wide at the base, narrowing to a point; the top still in bud
+      const bud0 = [196, 214, 150];
+      for (let j = 0; j < 10; j++) {
+        const u = j / 9,
           q = at(ST, 0.5 + 0.5 * u),
-          sd = k % 2 ? 1 : -1,
-          rr = S * 0.026 * (1 - 0.55 * u);
-        fl(q.x + sd * rr * 0.7, q.y, rr, rr * 0.75, q.a + sd * 0.5, k);
+          w = S * 0.024 * (1 - 0.88 * u),
+          rr = S * 0.0095 * (1 - 0.45 * u),
+          bf = smooth(0.62, 1, u);
+        for (let m = 0; m < 3; m++) {
+          const sd = m - 1,
+            k = j * 3 + m,
+            nx = Math.cos(q.a + PI / 2),
+            ny = Math.sin(q.a + PI / 2),
+            off = sd * w * (m === 1 ? 0.5 : 1) + (j % 2) * w * 0.25;
+          dot(E, q.x + nx * off, q.y + ny * off - (m === 1 ? rr * 0.9 : 0), rr * (0.6 + 0.4 * bf), rr * (0.8 - 0.2 * bf), q.a + sd * 0.7, {
+            col: mix(mix(col, [255, 252, 245], 0.08 * (k % 3)), bud0, 0.75 * bf),
+            T: mix(T, [0.7, 0.8, 0.4], bf),
+            through: 0.35,
+            z: z + 0.01 + k * 1e-4,
+            air: [top2],
+            rim: 0.8,
+          });
+        }
       }
+      // palmate leaves low on the stem: a fan of narrow blades
+      const q0 = at(ST, 0.1);
+      if (P.leaves === false || P.palm !== false)
+        for (let b = 0; b < 5; b++) {
+          const ang = -PI / 2 + (b - 2) * 0.5,
+            bl = S * 0.15 * (b === 2 ? 0.8 : 1);
+          stroke(E, {
+            P: spine(q0.x, q0.y, bl, 6, () => ang),
+            hw: (u) => bl * 0.045 * Math.sin(PI * Math.min(1, u * 1.1)) + S * 0.0008,
+            col: C.coty,
+            T: TR.leaf,
+            through: 0.4,
+            z: z + 0.004 + b * 1e-4,
+            air: [top2],
+          });
+        }
     } else {
-      for (let k = 0; k < 19; k++) {
+      // an umbel: a flat, slightly domed plate of tiny white florets on thin rays, wider than tall
+      const R = S * 0.12,
+        N = 20;
+      for (let b = 0; b < 7; b++) {
+        const t = (b / 6 - 0.5) * 2.4;
+        stroke(E, {
+          P: spine(tip.x, tip.y, R * 0.55, 4, () => -PI / 2 + t * 0.9),
+          hw: () => S * 0.0012,
+          col: C.stem,
+          T: TR.young,
+          through: 0.3,
+          z: z + 0.005,
+          air: [top2],
+        });
+      }
+      for (let k = 0; k < N; k++) {
         const t = k * 2.4 + th0,
-          rr = S * 0.075 * Math.sqrt((k + 0.5) / 19);
-        fl(tip.x + rr * Math.cos(t), tip.y - S * 0.02 + rr * Math.sin(t) * 0.4, S * 0.02, S * 0.016, 0, k);
+          f = Math.sqrt((k + 0.5) / N),
+          rr = R * f,
+          cx = tip.x + rr * Math.cos(t),
+          cy = tip.y - S * 0.03 - R * 0.07 * (1 - f * f) + rr * Math.sin(t) * 0.09;
+        dot(E, cx, cy, S * 0.0095, S * 0.0075, 0, {
+          col: mix(col, [255, 252, 245], 0.1 * (k % 3)),
+          T,
+          through: 0.25,
+          z: z + 0.01 + (Math.sin(t) + 1) * 0.002,
+          air: [top2],
+          rim: 0.6,
+        });
       }
     }
     return;
@@ -1318,8 +1376,8 @@ function drawFlower(E, no, age, x0, y0, z, S, P) {
   const e2 = [A[1] * e1[2] - A[2] * e1[1], A[2] * e1[0] - A[0] * e1[2], A[0] * e1[1] - A[1] * e1[0]];
   const parts = [],
     n = P.petals,
-    pl = S * 0.088 * (0.3 * bud + 0.7 * sig(age, 7.2, 3.6));
-  const beta = 0.1 + 1.1 * spr((age - 8.4) / 3.4),
+    pl = S * (P.cup ? 0.1 : 0.088) * (0.3 * bud + 0.7 * sig(age, 7.2, 3.6));
+  const beta = 0.1 + (P.cup ? 0.62 : 1.1) * spr((age - 8.4) / 3.4),
     wopen = 0.32 + 0.68 * sig(age, 8.6, 3),
     twist = 1.1 * (1 - sig(age, 8.2, 3.2)),
     colT = sig(age, 5.6, 2.4);
@@ -1368,7 +1426,8 @@ function drawFlower(E, no, age, x0, y0, z, S, P) {
       hw: (s) => pl * pr * pf(s) * wopen * Math.max(0.14, pt.perp),
       col: pt.depth > 0 ? mix(pcol, [255, 252, 245], 0.12) : pcol,
       T: mix([0.8, 0.9, 0.5], PETAL_T[P.colour], colT),
-      through: 0.92,
+      through: P.cup ? 0.5 : 0.92,
+      rim: P.cup ? 1.6 : undefined,
       minLit: 0.8 * colT,
       veins: colT > 0.5 ? 'fan' : null,
       z: fz + pt.depth * 0.01,

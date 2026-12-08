@@ -64,8 +64,17 @@ const BLOOMS: { draw: (E: unknown, no: number, S: number) => void; S: number; f:
   {
     S: 0.8,
     f: 200,
-    draw: (E, no, S) =>
-      drawFlower(E, no, 1e3, 0, 0, 0.9, S, { leaves: false, petals: 5, petal: 'round', colour: 'gold' }),
+    draw: (E, no, S) => {
+      // a few cups on thin branching stems from one base
+      for (const [i, k] of [1, 0.78, 0.6].entries())
+        drawFlower(E, no + i * 7919, 1e3, (i - 1) * S * 0.17, 0, 0.9 - i * 0.01, S * k, {
+          leaves: false,
+          petals: 5,
+          petal: 'round',
+          colour: 'gold',
+          cup: true,
+        });
+    },
   },
   { S: 0.7, f: 2, draw: (E, no, S) => drawTuft(E, tuftGenome(no, 0, 3, 1), 1e3, 0, 0, 0.9, S, 'foxtail') },
 ];
