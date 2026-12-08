@@ -5,6 +5,10 @@ the top. Order of values: simple >> normal >> elegant >> visually spectacular >>
 zoom, pan and animation. No gates.
 
 ## Open
+- [ ] Ship script: its own `git stash`/pop leaves "stash entry kept" after most ships (the commit lands); the stash pile
+  in the worktrees grows. Replace the stash with a patch file (git diff > p; reset; git apply p).
+- [ ] Cirrus (8467585): combed streaks, pink at sunset; still blobby, not feathered or curled; sparse at sunset.
+- [ ] Sunset sun disc near white; the target's is gold.
 - [ ] The shore's staircase: mesh edges cut in 2-CSS-px field texels (`fieldScale` capped at 0.5 texel per CSS px,
   `FS_BUDGET`). Same at dpr 1 and 2. Fix the edge, not the budget: the field's mesh coverage should resolve to a
   sub-texel edge (interpolated), as the MSAA land edges do.
