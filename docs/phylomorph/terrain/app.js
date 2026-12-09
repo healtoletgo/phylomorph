@@ -1614,7 +1614,15 @@ function renderPanel() {
   const acts = el('div', 'acts'); acts.append(cp, x);
   const built = window.BUILT ? new Date(window.BUILT.at) : null; // when this page was built, in the viewer's own time
   const stamp = built ? built.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'local, unbuilt';
-  const title = el('div', 'dtitle'); title.append(el('h2', '', 'Edit land'), el('div', 'built', stamp));
+  const title = el('div', 'dtitle'), when = el('div', 'built', stamp); title.append(el('h2', '', 'Edit land'), when);
+  // the site lets browsers keep files ~10 minutes: ask the server for its build, and offer a reload when it is newer
+  if (built) fetch('built.js?' + Date.now(), { cache: 'no-store' }).then((r) => r.text()).then((t) => {
+    const m = t.match(/"at":"([^"]+)"/);
+    if (!m || m[1] === window.BUILT.at) return;
+    const at = new Date(m[1]).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    const go = el('button', 'newer', `newer build ${at}: reload`); go.onclick = () => location.reload();
+    when.append(' · ', go);
+  }).catch(() => {});
   hd.append(title, acts);
   const bd = el('div', 'dbody');
   for (const e of problems.errors) bd.append(el('div', 'err', 'error: ' + e));

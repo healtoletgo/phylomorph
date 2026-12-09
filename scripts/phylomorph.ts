@@ -128,6 +128,16 @@ export async function buildPhylomorph(): Promise<string[]> {
     join(DOCS, 'terrain', 'built.js'),
     `window.BUILT = ${JSON.stringify({ at: BUILT, commit: COMMIT })};\n`,
   );
+  // each build's scripts get their own URLs, so a browser holding an older build's files cannot mix them in
+  const lab = join(DOCS, 'terrain', 'index.html'),
+    v = encodeURIComponent(BUILT);
+  writeFileSync(
+    lab,
+    readFileSync(lab, 'utf8').replace(
+      /(src|from) ?(=?) ?(["'])(\.?\/?)((?:vendor\/atmosphere\/)?[a-z]+\.js)\3/g,
+      (_m, a, eq, q, dot, f) => `${a}${a === 'from' ? ' ' : eq}${q}${dot}${f}?v=${v}${q}`,
+    ),
+  );
   return output.map(({ key, path, page }) => {
     writeFileSync(path, page);
     if (APPS.has(key)) {
