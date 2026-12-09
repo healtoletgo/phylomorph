@@ -1,4 +1,4 @@
-// gullies.glsl: our own. The page's `gullies` filter. Uniforms (uV, in the op's order): scale (widest gully, land fractions), octaves, gain, depth, angle
+// gullies.glsl: our own. The page's `gullies` filter. Uniforms (uV, in the op's order): scale (widest gully, in L: the land's radius), octaves, gain, depth, slope
 // (degrees, 0 = every slope), sharpness (0 cosine .. 1 triangle crests). uSlope converts height-per-land-fraction to tan(slope), as thermal's angle does.
 // Stripes run down the fall line; each finer octave follows the slope of the land plus the octaves before it.
 uniform sampler2D uSrc; uniform float uSlope;
@@ -16,7 +16,7 @@ void main() {
   vec2 g = vec2(H(p + vec2(e, 0.0)) - H(p - vec2(e, 0.0)), H(p + vec2(0.0, e)) - H(p - vec2(0.0, e))) / (2.0 * e);
   int oct = int(uV[1]), seed = int(uSeed);
   float gain = uV[2], angle = radians(uV[4]), sharp = uV[5], br = uV[6];
-  float acc = 0.0, a = uV[3], f = 1.0 / uV[0];
+  float acc = 0.0, a = uV[3], f = 2.0 / uV[0]; // the lattice is land-centred: q0 = (p - 0.5) * f runs 1/uV[0] cells per L
   vec2 dacc = vec2(0.0);
   float mask = 1.0, prevF = clamp((h - 0.35) / 0.35, -1.0, 1.0); // the chained mask; what masked-out land falls toward (ridge up, valley down)
   float L = 0.7 * max(length(g), 0.5);                            // the fixed push length of the sign steer
@@ -29,7 +29,7 @@ void main() {
     mask *= gate;
     float gn = length(G);
     vec2 dir = gn > 1e-6 ? G / gn : vec2(1.0, 0.0), perp = vec2(-dir.y, dir.x);
-    vec2 q0 = p * f; ivec2 b = ivec2(floor(q0));
+    vec2 q0 = (p - 0.5) * f; ivec2 b = ivec2(floor(q0));
     float sv = 0.0, sdv = 0.0, sw = 0.0, sc = 0.0, ss = 0.0;
     for (int j = -1; j <= 2; j++) for (int k = -1; k <= 2; k++) {
       ivec2 c = b + ivec2(k, j);

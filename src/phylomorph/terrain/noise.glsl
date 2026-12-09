@@ -1,5 +1,5 @@
 // noise.glsl: our own. One parameterised height noise for the page's `noise` op. Uniforms (uV, in the op's order): type (0 value, 1 gradient),
-// scale (size of the first feature), octaves, gain (each octave's height relative to the one below: roughness), ridge (0 rounded .. 1 sharp
+// scale (size of the first feature, in L: the land's radius), octaves, gain (each octave's height relative to the one below: roughness), ridge (0 rounded .. 1 sharp
 // crests: a blend of the plain noise and 1-|noise|, squared), damping (Elevated's slope damping: an octave is divided by 1 + damping * |slope
 // below|^2), warp (domain warp), peaks (Musgrave's detail on peaks: an octave is weighted by the ridge below it). uSeed shifts the hash.
 uint nhash(int ix, int iy, int seed) {
@@ -57,5 +57,5 @@ float noiseLand(vec2 uv) {
   return sum;
 }
 void mainImage(out vec4 fragColor, in vec2 fragCoord) {
-  fragColor = vec4(noiseLand(fragCoord / iResolution.xy), 0.0, 0.0, 1.0);
+  fragColor = vec4(noiseLand((fragCoord / iResolution.xy / uSize - 0.5) * 2.0), 0.0, 0.0, 1.0); // land-centred, in L
 }

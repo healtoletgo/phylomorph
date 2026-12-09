@@ -1,5 +1,5 @@
 // cells.glsl: our own, from Worley's cellular noise (1996) and Quilez's smooth Voronoi article. One feature point per lattice cell, moved by `jitter`.
-// Uniforms uV (the op's order): mode (0 F1, 1 F2-F1, 2 smooth), scale (cell size, in land widths), jitter (0 a plain grid .. 1 free), sharpness (0..1). uSeed shifts the points.
+// Uniforms uV (the op's order): mode (0 F1, 1 F2-F1, 2 smooth), scale (cell size, in L: the land's radius; the grid is land-centred), jitter (0 a plain grid .. 1 free), sharpness (0..1). uSeed shifts the points.
 // F1 (distance to the nearest point) makes basins ringed by ridges; F2-F1 is 0 on the border between two cells, so its inverse gives sharp ridgelines
 // with a little height per cell; smooth blends each cell's own random height with weights exp(-k d^2), which gives flat plateaus and soft cliffs.
 vec2 chash2(vec2 c, float seed) {
@@ -11,7 +11,7 @@ vec2 chash2(vec2 c, float seed) {
 }
 void mainImage(out vec4 fragColor, in vec2 fragCoord) {
   float mode = uV[0], scale = uV[1], jit = uV[2], sharp = uV[3];
-  vec2 p = fragCoord / iResolution.xy / scale + vec2(uSeed * 13.7, uSeed * 5.3);
+  vec2 p = (fragCoord / iResolution.xy / uSize - 0.5) * 2.0 / scale + vec2(uSeed * 13.7, uSeed * 5.3);
   vec2 ip = floor(p), f = p - ip;
   float f1 = 8.0, f2 = 8.0, hc = 0.0, num = 0.0, den = 0.0;
   float k = mix(6.0, 80.0, sharp);

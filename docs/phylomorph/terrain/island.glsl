@@ -1,5 +1,6 @@
-// island.glsl: our own. A round plateau in the middle of the land that falls smoothly to 0 toward its edge. Uniforms uV: radius (fraction of the disc where it reaches 0), falloff (how much of that radius the fall takes).
+// island.glsl: our own. A round plateau that falls smoothly to 0 toward its edge. Put like a cone: `distance` (in L) from the middle at `angle` (degrees); radius is where it reaches 0
+// (in L); falloff is how much of that radius the fall takes. Uniforms uV: distance, angle, radius, falloff.
 void mainImage(out vec4 fragColor, in vec2 fragCoord) {
-  float d = length(fragCoord / iResolution.xy / uSize - 0.5) * 2.0;
-  fragColor = vec4(1.0 - smoothstep(uV[0] * (1.0 - uV[1]), uV[0], d), 0.0, 0.0, 1.0);
+  vec2 p = (fragCoord / iResolution.xy / uSize - 0.5) * 2.0, c = uV[0] * vec2(cos(radians(uV[1])), sin(radians(uV[1])));
+  fragColor = vec4(1.0 - smoothstep(uV[2] * (1.0 - uV[3]), uV[2], length(p - c)), 0.0, 0.0, 1.0);
 }

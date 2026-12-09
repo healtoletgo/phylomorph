@@ -40,62 +40,61 @@ const SRC = {
   island: { res: 1024, file: 'island.glsl', common: null },
   cells: { res: 1024, file: 'cells.glsl', common: null },
 };
-const P = (n, label, def, min, max, step) => ({ n, label, def, min, max, step });
+const P = (n, label, def, min, max, step, polar) => ({ n, label, def, min, max, step, ...(polar ? { polar } : {}) }); // polar: 'ring' (a distance range is a ring) or 'sector' (an angle range runs counter-clockwise, so [350, 10] crosses 0)
+const DISTANCE = P('distance', 'distance (from the middle, in L)', 0, 0, 1, 0.01, 'ring'), ANGLE = P('angle', 'angle (degrees, 0 along +x, toward +z)', 0, 0, 360, 1, 'sector');
 const SEL = (n, label, def, options) => ({ n, label, def, options });
 const OPS = {
   // ---- sources ----
   noise: { group: 'source', name: 'noise', src: 'noise', seeded: true, by: 'ours', link: '',
     help: 'Height noise. Value or gradient lattice; roughness is each octave\'s height; ridge sharpens crests; damping calms steep slopes (Elevated); warp bends the domain; peaks put the detail on the high ground.',
-    params: [SEL('type', 'type', 'gradient', ['value', 'gradient']), P('scale', 'scale (feature size)', 0.4, 0.1, 1.5, 0.01), P('octaves', 'octaves', 5, 1, 10, 1), P('gain', 'roughness', 0.5, 0.05, 0.9, 0.01),
+    params: [SEL('type', 'type', 'gradient', ['value', 'gradient']), P('scale', 'scale (feature size, in L)', 0.27, 0.03, 3, 0.005), P('octaves', 'octaves', 5, 1, 10, 1), P('gain', 'roughness', 0.5, 0.05, 0.9, 0.01),
       P('ridge', 'ridge', 0, 0, 1, 0.01), P('damping', 'slope damping', 0, 0, 4, 0.1), P('warp', 'warp', 0, 0, 1, 0.01), P('peaks', 'peaks', 0, 0, 1, 0.01)] },
-  cone: { group: 'source', name: 'cone', src: 'cone', by: 'ours', link: '', help: 'One cone of land. Radius, x and z are fractions of the land width (x, z from the middle).',
-    params: [P('radius', 'radius', 0.45, 0.05, 1, 0.01), P('x', 'x', 0, -0.5, 0.5, 0.01), P('z', 'z', 0, -0.5, 0.5, 0.01), P('height', 'height', 1, 0.1, 1, 0.01)] },
+  cone: { group: 'source', name: 'cone', src: 'cone', by: 'ours', link: '', help: 'One cone of land, put by its distance from the middle and its angle; the radius is in L (the land\'s radius).',
+    params: [DISTANCE, ANGLE, P('radius', 'radius (in L)', 0.9, 0.1, 2, 0.01), P('height', 'height', 1, 0.1, 1, 0.01)] },
   flat: { group: 'source', name: 'flat', src: 'flat', by: 'ours', link: '', help: 'A plain level land: a start for scatter.', params: [P('level', 'level', 0, 0, 1, 0.01)] },
-  island: { group: 'source', name: 'island', src: 'island', by: 'ours', link: '', help: 'A round plateau that falls to nothing toward its edge.',
-    params: [P('radius', 'radius', 0.8, 0.2, 1, 0.01), P('falloff', 'falloff', 0.5, 0.05, 1, 0.01)] },
+  island: { group: 'source', name: 'island', src: 'island', by: 'ours', link: '', help: 'A round plateau that falls to nothing toward its edge; put by distance and angle like a cone. Multiply a land by an island to let it fall into the sea.',
+    params: [DISTANCE, ANGLE, P('radius', 'radius (in L)', 0.8, 0.1, 2, 0.01), P('falloff', 'falloff', 0.5, 0.05, 1, 0.01)] },
   cells: { group: 'source', name: 'cells', src: 'cells', seeded: true, by: 'ours, after Worley and Quilez', link: 'https://iquilezles.org/articles/smoothvoronoi/',
     help: 'Cellular land (Worley). Basins ringed by ridges; sharp ridgelines between cells; or flat-topped mesas with soft cliffs.',
-    params: [SEL('mode', 'mode', 'F2-F1', ['F1', 'F2-F1', 'smooth', 'peak']), P('scale', 'cell size', 0.3, 0.08, 1.2, 0.01), P('jitter', 'irregularity', 1, 0, 1, 0.01), P('sharpness', 'sharpness', 0.5, 0, 1, 0.01), P('branching', 'branching', 0.5, 0, 1, 0.01)] },
+    params: [SEL('mode', 'mode', 'F2-F1', ['F1', 'F2-F1', 'smooth', 'peak']), P('scale', 'cell size (in L)', 0.2, 0.05, 2.5, 0.005), P('jitter', 'irregularity', 1, 0, 1, 0.01), P('sharpness', 'sharpness', 0.5, 0, 1, 0.01), P('branching', 'branching', 0.5, 0, 1, 0.01)] },
   dla: { group: 'source', name: 'dla', cpu: 'dla', seeded: true, by: 'ours, after Bharadwaj Raju and Josh\'s Channel', link: 'https://bharadwaj-raju.github.io/posts/angled-random-walk-mountains',
     help: 'Branching ridges grown by random walkers that stick to a tree (diffusion-limited aggregation), then blurred at several sizes: broad massifs plus sharper crests.',
     params: [P('branches', 'branches (density)', 0.4, 0.05, 1, 0.01), P('reach', 'reach (how straight)', 0.5, 0, 1, 0.01), P('sharpness', 'sharpness', 0.5, 0, 1, 0.01), P('branching', 'branching', 0.5, 0, 1, 0.01)] },
   // ---- filters ----
-  gullies: { group: 'filter', name: 'gullies', own: 'gullies', seeded: true, by: 'ours', link: '', help: 'Gullies cut down the slopes: slope-aligned stripes, finer octaves following the coarser (branching), only on faces steeper than angle.',
-    params: [P('scale', 'scale (widest gullies)', 0.15, 0.03, 0.5, 0.005), P('octaves', 'octaves', 4, 1, 8, 1), P('gain', 'roughness', 0.5, 0.2, 0.8, 0.01), P('depth', 'depth', 0.05, 0, 0.3, 0.002), P('angle', 'angle (degrees)', 0, 0, 60, 1), P('sharpness', 'sharpness', 0.5, 0, 1, 0.01), P('branching', 'branching', 0.5, 0, 1, 0.01)] },
+  gullies: { group: 'filter', name: 'gullies', own: 'gullies', seeded: true, by: 'ours', link: '', help: 'Gullies cut down the slopes: slope-aligned stripes, finer octaves following the coarser (branching), only on faces steeper than slope.',
+    params: [P('scale', 'scale (widest gullies, in L)', 0.3, 0.06, 1, 0.005), P('octaves', 'octaves', 4, 1, 8, 1), P('gain', 'roughness', 0.5, 0.2, 0.8, 0.01), P('depth', 'depth', 0.05, 0, 0.3, 0.002), P('slope', 'slope (degrees)', 0, 0, 60, 1), P('sharpness', 'sharpness', 0.5, 0, 1, 0.01), P('branching', 'branching', 0.5, 0, 1, 0.01)] },
   curve: { group: 'filter', name: 'curve', own: 'curve', by: 'ours', link: '', help: 'Bend the heights: power lifts or sinks the middle, contrast stretches around it.',
     params: [P('power', 'power', 1, 0.3, 3, 0.05), P('contrast', 'contrast', 1, 0, 2.5, 0.05)] },
   terraces: { group: 'filter', name: 'terraces', own: 'terraces', by: 'ours', link: '', help: 'Cut the land into level steps; softness rounds the risers.',
     params: [P('steps', 'steps', 6, 2, 16, 1), P('softness', 'softness', 0.3, 0, 1, 0.01)] },
-  thermal: { group: 'filter', name: 'thermal', by: 'ours', link: '', help: 'Thermal erosion: slopes steeper than the talus angle slump downhill, over a number of passes.',
-    params: [P('angle', 'angle (talus, degrees)', 25, 5, 60, 1), P('iterations', 'iterations', 80, 1, 400, 1)] },
+  thermal: { group: 'filter', name: 'thermal', by: 'ours', link: '', help: 'Thermal erosion: slopes steeper than the talus slope slump downhill, over a number of passes.',
+    params: [P('slope', 'slope (talus, degrees)', 25, 5, 60, 1), P('iterations', 'iterations', 80, 1, 400, 1)] },
   droplets: { group: 'filter', name: 'droplets', cpu: 'droplets', seeded: true, by: 'ours, after Hans Beyer and Sebastian Lague', link: 'https://github.com/SebLague/Hydraulic-Erosion',
     help: 'Particle hydraulic erosion: drops roll downhill, pick up sediment, and set it down where they slow. Cuts channels and fans.',
     params: [P('drops', 'drops', 300000, 20000, 1000000, 10000), P('strength', 'strength (erosion)', 0.3, 0.05, 1, 0.01), P('deposit', 'deposit', 0.3, 0.02, 0.6, 0.01), P('inertia', 'inertia', 0.05, 0, 0.5, 0.01)] },
-  blur: { group: 'filter', name: 'blur', by: 'ours', link: '', help: 'Smooth the land; radius is in land widths.', params: [P('radius', 'radius', 0.03, 0.002, 0.2, 0.001)] },
+  blur: { group: 'filter', name: 'blur', by: 'ours', link: '', help: 'Smooth the land; radius is in L.', params: [P('radius', 'radius (in L)', 0.02, 0.002, 0.4, 0.001)] },
   sharpen: { group: 'filter', name: 'sharpen', by: 'ours', link: '', help: 'Unsharp mask: add back what a blur of this radius takes away.',
-    params: [P('radius', 'radius', 0.02, 0.002, 0.2, 0.001), P('amount', 'amount', 1, 0, 4, 0.05)] },
+    params: [P('radius', 'radius (in L)', 0.013, 0.002, 0.4, 0.001), P('amount', 'amount', 1, 0, 4, 0.05)] },
   round: { group: 'filter', name: 'round', by: 'ours (morphological opening)', link: '', help: 'Round over peaks and crests narrower than a rolling ball; everything else stays exactly as it is.',
-    params: [P('radius', 'radius', 0.01, 0.002, 0.05, 0.001), P('amount', 'amount', 1, 0, 1, 0.01)] },
-  'island-mask': { group: 'filter', name: 'island mask', own: 'islandmask', by: 'ours', link: '', help: 'The land falls into the sea toward the rim of the disc.',
-    params: [P('radius', 'radius', 0.9, 0.2, 1, 0.01), P('falloff', 'falloff', 0.5, 0.05, 1, 0.01)] },
+    params: [P('radius', 'radius (in L)', 0.02, 0.004, 0.1, 0.001), P('amount', 'amount', 1, 0, 1, 0.01)] },
   // ---- merges (each takes `with`: another land) ----
   blend: { group: 'merge', name: 'blend', mode: 0, by: 'ours', link: '', help: 'Mix the two lands by weight.', params: [P('weight', 'weight', 0.5, 0, 1, 0.01)] },
   detail: { group: 'merge', name: 'detail', mode: 1, by: 'ours', link: '', help: "Keep this land's big shapes, add the fine detail of the other land.",
-    params: [P('cutoff', 'cutoff (size)', 0.05, 0.01, 0.2, 0.005), P('strength', 'strength', 1, 0, 3, 0.05)] },
+    params: [P('cutoff', 'cutoff (size, in L)', 0.033, 0.005, 0.4, 0.005), P('strength', 'strength', 1, 0, 3, 0.05)] },
   regions: { group: 'merge', name: 'regions', mode: 2, seeded: true, by: 'ours', link: '', help: 'Use one land in some areas and the other elsewhere, with a soft border.',
-    params: [P('cell', 'region size', 0.4, 0.1, 1, 0.01), P('balance', 'balance', 0.5, 0, 1, 0.01), P('softness', 'edge softness', 0.05, 0.005, 0.3, 0.005)] },
+    params: [P('cell', 'region size (in L)', 0.8, 0.1, 5, 0.05), P('balance', 'balance', 0.5, 0, 1, 0.01), P('softness', 'edge softness', 0.05, 0.005, 0.3, 0.005)] },
   union: { group: 'merge', multi: true, name: 'union', mode: 3, by: 'ours', link: '', help: 'Join this land with several others: the highest wins (max), the lowest wins (min), or add or average them. Softness rounds the seam of max and min.',
     params: [SEL('how', 'how', 'max', ['max', 'min', 'sum', 'mean']), P('softness', 'softness', 0.1, 0, 0.5, 0.01)] },
-  scatter: { group: 'merge', name: 'scatter', seeded: true, by: 'ours', link: '', defaultWith: [{ op: 'cone', seed: 0, radius: [0.2, 0.45], x: 0, z: 0, height: [0.4, 1] }],
-    help: "Place copies of the other land at random positions (its own x and z are ignored). Spacing (in land units) decides how many copies fit the area, so a bigger land gets more; it may be a range, so each centre draws its own. Evenness 0 is plain random and gappy, 1 fills as evenly as spacing allows. Any value of the other land may be a range, so each copy differs.",
-    params: [P('spacing', 'spacing', 0.22, 0.03, 1.5, 0.005), P('evenness', 'evenness', 0.6, 0, 1, 0.01), P('area', 'area', 0.8, 0.1, 1, 0.01),
+  scatter: { group: 'merge', name: 'scatter', seeded: true, by: 'ours', link: '', defaultWith: [{ op: 'cone', seed: 0, distance: [0, 0.8], angle: [0, 360], radius: [0.4, 0.9], height: [0.4, 1] }],
+    help: "Place copies of the other land, spread out by spacing (in L) inside the other land's own distance and angle ranges (the whole disc if it has none); a range of spacing gives each centre its own. Evenness 0 is plain random and gappy, 1 fills as evenly as spacing allows. Any other value of the other land may be a range, so each copy differs.",
+    params: [P('spacing', 'spacing (in L)', 0.15, 0.02, 3, 0.005), P('evenness', 'evenness', 0.6, 0, 1, 0.01),
       SEL('how', 'how', 'max', ['max', 'sum']), P('softness', 'softness', 0.02, 0, 0.2, 0.005)] },
   multiply: { group: 'merge', name: 'multiply', mode: 4, by: 'ours', link: '', help: "Scale this land by the other: the other's low places pull it down.", params: [P('strength', 'strength', 1, 0, 1, 0.01)] },
   mask: { group: 'merge', name: 'mask', mode: 5, by: 'ours', link: '', help: "The other land decides where this land's relief shows; elsewhere it is smoothed flat.", params: [P('strength', 'strength', 1, 0, 1, 0.01)] },
   carve: { group: 'merge', name: 'carve', mode: 7, by: 'ours, after Génevaux et al.', link: '', help: "Cut the other land's shape down into this one (canyons, riverbeds); it only ever lowers the ground.", params: [P('depth', 'depth', 0.3, 0, 1, 0.01)] },
   replace: { group: 'merge', name: 'replace', mode: 8, by: 'ours', link: '', help: "Use the other land where this land is steep, or high (threshold 0..1: slope up to 60 degrees, or height), with a soft edge.",
     params: [SEL('by', 'by', 'slope', ['slope', 'height']), P('threshold', 'threshold', 0.45, 0, 1, 0.01), P('softness', 'softness', 0.2, 0.01, 1, 0.01)] },
-  warp: { group: 'merge', name: 'warp', mode: 6, by: 'ours', link: '', help: "The other land's slopes bend this land's ground, like a flow.", params: [P('strength', 'strength', 1, 0, 3, 0.05)] },
+  warp: { group: 'merge', name: 'warp', mode: 6, by: 'ours', link: '', help: "The other land's slopes bend this land's ground, like a flow; strength is the shift in L for a slope of 1.", params: [P('strength', 'strength (in L)', 0.08, 0, 0.3, 0.005)] },
 };
 Object.entries(OPS).forEach(([k, d]) => { d.op = k; d.kind = k; });
 const GROUP_NAMES = { source: 'Sources', filter: 'Filters', merge: 'Merges' };
@@ -633,7 +632,7 @@ const CFS = {
       if (uMode == 0) r = mix(a, b, uP.x);
       else if (uMode == 1) r = texture(uBA, uv).x + (b - texture(uBB, uv).x) * uP.y;
       else if (uMode == 2) {
-        vec2 q = uv / uP.x * 3.0 + uP.w * vec2(7.13, 3.71);
+        vec2 q = uv / uP.x * 3.0 + uP.w * vec2(7.13, 3.71); // uP.x: the region size in land widths
         float n = 0.6 * vnoise(q) + 0.3 * vnoise(q * 2.1 + 7.0) + 0.1 * vnoise(q * 4.3 + 3.0);
         float t = 0.5 + (0.5 - uP.y) * 0.4;
         r = mix(a, b, smoothstep(t - uP.z, t + uP.z, n));
@@ -659,7 +658,7 @@ const CFS = {
       else if (uMode == 6) {
         vec2 e = 1.0 / uOutSize;
         vec2 g = vec2(texture(uB, uv + vec2(e.x, 0.0)).x - texture(uB, uv - vec2(e.x, 0.0)).x, texture(uB, uv + vec2(0.0, e.y)).x - texture(uB, uv - vec2(0.0, e.y)).x) / (2.0 * e);
-        r = texture(uA, uv + uP.x * 0.02 * g).x;
+        r = texture(uA, uv + uP.x * 0.25 * g).x; // strength is in L: a shift of strength * slope, and uv runs 0.5 per L
       }
       outColor = vec4(r, 0.0, 0.0, 1.0);
     }`,
@@ -695,10 +694,12 @@ function blurOf(src, sigma, res) {
 }
 
 // ---- the config: one small language ----
-// config := { land, sea: 0..1, height, size, camera }
+// config := { version: 2, land, sea: 0..1, height, size, camera }
 // land   := [ step, ... ]          the first step is a source; a land nests to any depth through `with`
 // step   := { op, seed?, ...values, with?: land }
-// camera := { mode: 'walk', spot, yaw, pitch } | { mode: 'orbit', yaw, pitch, distance }
+// camera := { mode: 'walk', spot, yaw, pitch } | { mode: 'orbit', yaw, pitch, distance }   (angles in degrees, distance in L)
+// Everything is polar, centred on the land, in one length unit: L, the land's radius (centre 0, rim 1). `size` only sets the world scale: a bigger land is the same land, bigger.
+// An older config (no `version`) is converted by migrateUnits (migrate.js) in `validate`.
 // land_1 = the source; land_k = filter(land_{k-1}), or merge(land_{k-1}, with). Sea is a fraction of the final land's range; height stretches it.
 const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const isRange = (x) => Array.isArray(x) && x.length === 2;
@@ -717,6 +718,11 @@ function validStep(st, path, first, E, N) {
   if (st.op === 'scatter' && 'count' in st) { st = { ...st }; delete st.count; N.push(`${where}: scatter no longer has count; spacing decides it`); }
   if (first && d.group !== 'source') E.push(`${where}: a land starts with a source`);
   if (!first && d.group === 'source') E.push(`${where}: a source can only be the first step`);
+  if (st.op === 'scatter' && Array.isArray(st.with) && isObj(st.with[0]) && OPS[st.with[0].op]?.params.includes(DISTANCE)) { // the copies go anywhere on the land unless the other land says where
+    const kid = { ...st.with[0] };
+    kid.distance ??= [0, 1]; kid.angle ??= [0, 360];
+    st = { ...st, with: [kid, ...st.with.slice(1)] };
+  }
   const params = d.params;
   const hasRange = params.some((q) => !q.options && isRange(st[q.n]));
   const allowed = new Set(['op', 'off', ...(d.seeded || hasRange ? ['seed'] : []), ...params.map((q) => q.n), ...(d.group === 'merge' ? [d.multi ? 'lands' : 'with'] : [])]);
@@ -733,7 +739,7 @@ function validStep(st, path, first, E, N) {
       if (!q.options.includes(v)) { E.push(`${where}: ${q.n} must be one of ${q.options.join(', ')}`); out[q.n] = q.def; } else out[q.n] = v;
     } else if (isRange(v)) { // [min, max]: resolved by the step's seed when the land is made
       const fix = (x) => { if (!isNum(x)) { E.push(`${where}: ${q.n} range ends must be numbers`); return q.def; } const c = Math.min(q.max, Math.max(q.min, x)); if (c !== x) N.push(`${where}: ${q.n} ${x} clamped to ${c}`); return q.step >= 1 ? Math.round(c) : c; };
-      out[q.n] = v.map(fix).sort((a, b) => a - b);
+      out[q.n] = q.polar === 'sector' ? v.map(fix) : v.map(fix).sort((a, b) => a - b); // an angle range keeps its order: [350, 10] runs through 0
     } else if (!isNum(v)) { E.push(`${where}: ${q.n} must be a number or a [min, max] range`); out[q.n] = q.def; }
     else {
       const c = Math.min(q.max, Math.max(q.min, v));
@@ -782,15 +788,15 @@ const rangeOf = (v, lo, hi, def, what, N) => {
   return c;
 };
 function validCamera(c, E, N) {
-  if (c === undefined) return { mode: 'walk', spot: 1, yaw: 0, pitch: 0.05 };
-  if (!isObj(c)) { E.push('camera: an object { mode, ... }'); return { mode: 'walk', spot: 1, yaw: 0, pitch: 0.05 }; }
+  if (c === undefined) return { mode: 'walk', spot: 1, yaw: 0, pitch: 3 };
+  if (!isObj(c)) { E.push('camera: an object { mode, ... }'); return { mode: 'walk', spot: 1, yaw: 0, pitch: 3 }; }
   const keys = { walk: ['mode', 'spot', 'yaw', 'pitch'], orbit: ['mode', 'yaw', 'pitch', 'distance'] }[c.mode];
-  if (!keys) { E.push(`camera: mode must be 'walk' or 'orbit'`); return { mode: 'walk', spot: 1, yaw: 0, pitch: 0.05 }; }
+  if (!keys) { E.push(`camera: mode must be 'walk' or 'orbit'`); return { mode: 'walk', spot: 1, yaw: 0, pitch: 3 }; }
   for (const k of Object.keys(c)) if (!keys.includes(k)) E.push(`camera (${c.mode}): unknown key '${k}'`);
-  const yaw = isNum(c.yaw) ? c.yaw : c.mode === 'walk' ? 0 : 0.6;
-  if (c.mode === 'walk') return { mode: 'walk', spot: Math.max(0, Math.floor(isNum(c.spot) ? c.spot : 1)), yaw, pitch: rangeOf(c.pitch, -1.4, 1.4, 0.05, 'camera pitch', N) };
-  const out = { mode: 'orbit', yaw, pitch: rangeOf(c.pitch, 0.05, 1.4, 0.55, 'camera pitch', N) };
-  if (c.distance !== undefined) out.distance = rangeOf(c.distance, 0.3, 40, 4, 'camera distance', N);
+  const yaw = isNum(c.yaw) ? c.yaw : c.mode === 'walk' ? 0 : 34;
+  if (c.mode === 'walk') return { mode: 'walk', spot: Math.max(0, Math.floor(isNum(c.spot) ? c.spot : 1)), yaw, pitch: rangeOf(c.pitch, -80, 80, 3, 'camera pitch', N) };
+  const out = { mode: 'orbit', yaw, pitch: rangeOf(c.pitch, 3, 80, 31.5, 'camera pitch', N) };
+  if (c.distance !== undefined) out.distance = rangeOf(c.distance, 0.1, 20, 2.7, 'camera distance', N);
   return out;
 }
 // the one place a config is read: fills every default, clamps values with a note, and reports every problem (nothing is dropped silently)
@@ -798,8 +804,10 @@ const WEATHERS = ['clear', 'fair', 'summer', 'dappled', 'overcast', 'fog', 'rain
 function validate(cfg) {
   const E = [], N = [];
   if (!isObj(cfg)) { E.push('config must be an object { land, sea, height, size, camera }'); cfg = {}; }
-  for (const k of Object.keys(cfg)) if (!['land', 'sea', 'height', 'haze', 'sky', 'size', 'camera'].includes(k)) E.push(`unknown key '${k}' in config`);
-  const out = { land: validLand(cfg.land, 'land', E, N) };
+  if (cfg.version === undefined) cfg = migrateUnits(cfg, N);
+  else if (cfg.version !== 2) E.push(`unknown config version ${cfg.version}`);
+  for (const k of Object.keys(cfg)) if (!['version', 'land', 'sea', 'height', 'haze', 'sky', 'size', 'camera'].includes(k)) E.push(`unknown key '${k}' in config`);
+  const out = { version: 2, land: validLand(cfg.land, 'land', E, N) };
   out.sea = rangeOf(cfg.sea, 0, 1, 0.3, 'sea', N);
   out.height = rangeOf(cfg.height, 0.2, 3, 1, 'height', N);
   out.haze = rangeOf(cfg.haze, 0, 1, 0, 'haze', N);
@@ -815,7 +823,7 @@ function validate(cfg) {
 const complete = (cfg) => validate(cfg).cfg;
 // a step with every default filled (for the editor: a new step, or a step whose op or style has just changed)
 function fillStep(raw) { const E = [], N = []; return validStep(raw, 'step', false, E, N); }
-const DEFAULT_WITH = [{ op: 'noise', type: 'gradient', scale: 0.625, octaves: 2, gain: 0.5 }, { op: 'gullies' }];
+const DEFAULT_WITH = [{ op: 'noise', type: 'gradient', scale: 0.417, octaves: 2, gain: 0.5 }, { op: 'gullies' }];
 function newStep(op, seed) {
   const raw = { op };
   if (OPS[op].multi) raw.lands = [structuredClone(DEFAULT_WITH)];
@@ -914,7 +922,7 @@ function finish(raw, pct, label, mode) {
 // thermal erosion: ping-pong passes; each cell trades height with its 8 neighbours wherever the drop is steeper than the talus slope (conserves height)
 function thermalLand(land, st, size, label) {
   const res = land.res, p = cprog('thermal'), U = (n) => gl.getUniformLocation(p, n);
-  const talus = (Math.tan((st.angle * Math.PI) / 180) * (size / res)) / (WORLD.hi - WORLD.lo); // normalised height per cell
+  const talus = (Math.tan((st.slope * Math.PI) / 180) * (size / res)) / (WORLD.hi - WORLD.lo); // normalised height per cell
   const ts = [0, 1].map(() => tex(res, res, null, gl.R32F, gl.RED, gl.FLOAT));
   const fbs = ts.map((t) => { const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return f; });
   gl.viewport(0, 0, res, res);
@@ -1056,7 +1064,7 @@ async function dropletsLand(land, st, size, label) {
 async function sourceLand(st, size, X, ctx) {
   const d = OPS[st.op];
   if (d.cpu === 'dla') return dlaLand(st, size, X);
-  if (ctx.raw && st.op === 'cone') st = { ...st, x: 0, z: 0 }; // a scatter copy is centred; the stamp places it
+  if (ctx.raw && (st.op === 'cone' || st.op === 'island')) st = { ...st, distance: 0, angle: 0 }; // a scatter copy is centred; the stamp places it
   const raw = await bake(d, { size, seed: st.seed ?? 0, p: vals(d.params, st), cap: X.cap });
   // sources whose values say how tall they are keep those heights (a cone of height 0.5 is half as tall as one of
   // height 1); sources in arbitrary units (noise, cells, dla) are scaled to 0..1
@@ -1079,7 +1087,7 @@ async function unionLand(land, st, size, X, label, ctx) {
 }
 // round: stride keeps the lattice at most 25x25; the same lattice serves both passes, so it is a true opening (never raises, idempotent)
 function roundLand(land, st, size, label) {
-  const R = Math.max(1, st.radius * land.res), stride = Math.max(1, Math.round(R / 12)), pxW = (size / land.res) / config.height; // world per texel / drawn height per unit
+  const R = Math.max(1, (st.radius * land.res) / 2), stride = Math.max(1, Math.round(R / 12)), pxW = (size / land.res) / config.height; // world per texel / drawn height per unit
   const set = (pass) => (U) => { gl.uniform1f(U('uR'), R); gl.uniform1f(U('uStride'), stride); gl.uniform1f(U('uPxW'), pxW); gl.uniform1f(U('uAmount'), st.amount); gl.uniform1i(U('uPass'), pass); };
   const e = cpass('round', { uSrc: land.tex, uOrig: land.tex }, set(0), land.res);
   const o = cpass('round', { uSrc: e.t, uOrig: land.tex }, set(1), land.res);
@@ -1102,7 +1110,7 @@ async function stepLand(land, st, size, X, label, ctx) {
     if (st.op === 'thermal') return thermalLand(land, st, size, label);
     if (d.cpu === 'droplets') return dropletsLand(land, st, size, label);
     if (st.op === 'blur' || st.op === 'sharpen') {
-      const sigma = Math.max(0.5, (st.radius * land.res) / size), b = blurFull(land.tex, sigma, land.res);
+      const sigma = Math.max(0.5, (st.radius * land.res) / 2), b = blurFull(land.tex, sigma, land.res);
       if (st.op === 'blur') return finish({ tex: b.t, res: land.res, fb: b.fb }, false, label, { keep: true });
       const r = cpass('sharpen', { uSrc: land.tex, uB: b.t }, (U) => gl.uniform1f(U('uAmount'), st.amount), land.res);
       gl.deleteFramebuffer(b.fb); gl.deleteTexture(b.t);
@@ -1116,12 +1124,12 @@ async function stepLand(land, st, size, X, label, ctx) {
   const other = await landOf(st.with, size, X, { salt: ctx.salt, raw: false });
   const res = Math.max(land.res, other.res), tmp = [];
   let bA = land.tex, bB = other.tex;
-  if (st.op === 'detail') { // cutoff is in the land's own units: same feature scale at any size
-    bA = blurOf(land.tex, (st.cutoff * land.res) / size, land.res); bB = blurOf(other.tex, (st.cutoff * other.res) / size, other.res); tmp.push(bA, bB);
+  if (st.op === 'detail') { // cutoff is in L: a blur of sigma cutoff * (texels per L)
+    bA = blurOf(land.tex, (st.cutoff * land.res) / 2, land.res); bB = blurOf(other.tex, (st.cutoff * other.res) / 2, other.res); tmp.push(bA, bB);
   } else if (st.op === 'replace') { bA = blurOf(land.tex, (0.03 * land.res) / size, land.res); tmp.push(bA);
   } else if (st.op === 'mask') { bA = blurOf(land.tex, (0.05 * land.res) / size, land.res); tmp.push(bA); }
   const P4 = {
-    blend: [st.weight, 0, 0, 0], detail: [0, st.strength, 0, 0], regions: [st.cell * size, st.balance, st.softness, st.seed ?? 0],
+    blend: [st.weight, 0, 0, 0], detail: [0, st.strength, 0, 0], regions: [st.cell / 2, st.balance, st.softness, st.seed ?? 0],
     multiply: [st.strength, 0, 0, 0], carve: [st.depth, 0, 0, 0], replace: [vals(d.params, st)[0], st.threshold, st.softness, size], mask: [st.strength, 0, 0, 0], warp: [st.strength, 0, 0, 0],
   }[st.op];
   const out = cpass('mix', { uA: land.tex, uB: other.tex, uBA: bA, uBB: bB }, (U) => { gl.uniform1i(U('uMode'), d.mode); gl.uniform4f(U('uP'), ...P4); }, res);
@@ -1129,26 +1137,34 @@ async function stepLand(land, st, size, X, label, ctx) {
   for (const t of tmp) gl.deleteTexture(t);
   return finish(raw, false, label);
 }
+// the value u (0..1) takes in a range: a distance range is a ring, so it is drawn by area; an angle range runs counter-clockwise from a to b
+function drawIn(q, a, b, u) {
+  if (q.polar === 'ring') return Math.sqrt(a * a + u * (b * b - a * a));
+  const v = q.polar === 'sector' ? (a + u * (b >= a ? b - a : b + 360 - a)) % 360 : a + u * (b - a);
+  return q.step >= 1 && !q.polar ? Math.round(v) : v;
+}
 // ranges: a [min, max] value is drawn from the step's own seed (and, inside a scatter copy, the copy's salt)
 function resolveStep(st, salt, idx) {
   const ps = stepParams(st).filter((q) => !q.options && isRange(st[q.n]) && !(st.op === 'scatter' && q.n === 'spacing')); // a scatter's spacing range is drawn per centre
   if (!ps.length) return st;
+  ps.sort((p, q) => !!p.polar - !!q.polar); // the placing values draw last, so the others draw as they always did
   const rnd = rngOf((st.seed ?? 0) * 1000003 + salt * 7919 + idx * 131 + 17), out = { ...st };
-  for (const q of ps) { const [a, b] = st[q.n], v = a + rnd() * (b - a); out[q.n] = q.step >= 1 ? Math.round(v) : v; }
+  for (const q of ps) { const [a, b] = st[q.n]; out[q.n] = drawIn(q, a, b, rnd()); }
   return out;
 }
-// scatter: as many centres as fit the area at the spacing (world units, so a bigger land holds more; a range gives each centre its own),
+// scatter: as many centres as fit the other land's distance and angle ranges at the spacing (in L; a range gives each centre its own),
 // then a copy of the `with` land (up to 8 variants, ranges drawn per variant) stamped at each, one pass per copy
 const SCATTER_CAP = 400;
 async function scatterLand(land, st, size, X, label, ctx) {
   const res = land.res, rnd = rngOf((st.seed ?? 0) * 1000003 + ctx.salt * 7919 + 99);
   const [s0, s1] = isRange(st.spacing) ? st.spacing : [st.spacing, st.spacing];
-  const R = st.area * 0.5, e = st.evenness, give = Math.round(5 + 295 * e), pts = [], sp = [];
+  const kid = st.with[0], place = (n, whole) => { const v = kid[n]; return isRange(v) ? v : typeof v === 'number' ? [v, v] : whole; }; // a number is one place; a range a region
+  const dq = DISTANCE, aq = ANGLE, [d0, d1] = place('distance', [0, 1]), [a0, a1] = place('angle', [0, 360]), e = st.evenness, give = Math.round(5 + 295 * e), pts = [], sp = [];
   const need = 0.4 + 0.6 * e; // evenness 0 lets centres crowd to 0.4 of the spacing, 1 holds the full spacing
   let fails = 0, capped = false;
   while (fails < give) {
     if (pts.length >= SCATTER_CAP) { capped = true; break; }
-    const a = rnd() * 2 * Math.PI, r = R * Math.sqrt(rnd()), p = [r * Math.cos(a), r * Math.sin(a)], w = (s0 + rnd() * (s1 - s0)) / size;
+    const a = (drawIn(aq, a0, a1, rnd()) * Math.PI) / 180, r = drawIn(dq, d0, d1, rnd()), p = [r * Math.cos(a), r * Math.sin(a)], w = s0 + rnd() * (s1 - s0);
     let ok = true;
     for (let i = 0; i < pts.length && ok; i++) { const m = need * (w + sp[i]) / 2; ok = (p[0] - pts[i][0]) ** 2 + (p[1] - pts[i][1]) ** 2 >= m * m; }
     if (ok) { pts.push(p); sp.push(w); fails = 0; } else fails++;
@@ -1160,14 +1176,14 @@ async function scatterLand(land, st, size, X, label, ctx) {
   for (const p of pts) {
     const v = vars[Math.floor(rnd() * nV)];
     const out = cpass('stamp', { uA: acc.tex, uB: v.tex }, (U) => {
-      gl.uniform2f(U('uOff'), Math.round(p[0] * v.res), Math.round(p[1] * v.res)); gl.uniform1f(U('uVRes'), v.res); gl.uniform1f(U('uBase'), v.lo);
+      gl.uniform2f(U('uOff'), Math.round((p[0] / 2) * v.res), Math.round((p[1] / 2) * v.res)); gl.uniform1f(U('uVRes'), v.res); gl.uniform1f(U('uBase'), v.lo);
       gl.uniform1i(U('uMode'), st.how === 'sum' ? 1 : 0); gl.uniform1f(U('uK'), st.softness);
     }, res);
     if (acc !== land) { gl.deleteFramebuffer(acc.fb); gl.deleteTexture(acc.tex); }
     acc = { tex: out.t, res, fb: out.fb };
   }
   const out = finish(acc, false, label);
-  if (capped) out.note = `scatter: capped at ${SCATTER_CAP} copies (raise spacing or shrink area)`;
+  if (capped) out.note = `scatter: capped at ${SCATTER_CAP} copies (raise spacing or narrow the distance)`;
   return out;
 }
 async function landOf(list, size, X, ctx = { salt: 0, raw: false }) {
@@ -1212,9 +1228,9 @@ function freeAll(X) { for (const l of X.cache.values()) dropLand(l); X.cache.cle
 
 // the view as the config keeps it
 function snapshot() {
-  const r = (x) => +x.toFixed(3);
-  const camera = pov === 'walk' ? { mode: 'walk', spot, yaw: r(view.yaw), pitch: r(view.pitch) } : { mode: 'orbit', yaw: r(orbit.yaw), pitch: r(orbit.pitch), distance: r(orbit.dist) };
-  return { land: config.land, sea: config.sea, height: config.height, haze: config.haze, sky: config.sky, size: config.size, camera };
+  const r = (x) => +x.toFixed(3), deg = (x) => +((x * 180) / Math.PI).toFixed(2), L = config.size / 2;
+  const camera = pov === 'walk' ? { mode: 'walk', spot, yaw: deg(view.yaw), pitch: deg(view.pitch) } : { mode: 'orbit', yaw: deg(orbit.yaw), pitch: deg(orbit.pitch), distance: r(orbit.dist / L) };
+  return { version: 2, land: config.land, sea: config.sea, height: config.height, haze: config.haze, sky: config.sky, size: config.size, camera };
 }
 let hashTimer = 0;
 function scheduleHash() {
@@ -1248,10 +1264,11 @@ async function build(live = false) {
   Object.assign(cur, { lo, hi, centreH, drawnLo: tw(lo) * hs, drawnHi: tw(hi) * hs });
   if (!live) {
     const cm = c.camera, w = cm.mode === 'walk';
-    pov = cm.mode; view.yaw = w ? cm.yaw : 0; view.pitch = w ? cm.pitch : 0.05;
+    const rad = (x) => (x * Math.PI) / 180;
+    pov = cm.mode; view.yaw = w ? rad(cm.yaw) : 0; view.pitch = w ? rad(cm.pitch) : 0.05;
     fit();
-    orbit.yaw = w ? 0.6 : cm.yaw; orbit.pitch = w ? 0.55 : cm.pitch;
-    if (cm.distance != null) orbit.dist = cm.distance;
+    orbit.yaw = w ? 0.6 : rad(cm.yaw); orbit.pitch = w ? 0.55 : rad(cm.pitch);
+    if (cm.distance != null) orbit.dist = cm.distance * (c.size / 2);
     povLabel(); updateBar();
   } else if (needFit) {
     const full = needFit === 'full'; needFit = false;
@@ -1413,8 +1430,8 @@ const thumbs = new Map(), thumbImgs = new Map();
 const thumbKey = (cfg) => 'mtn-tpl6-' + JSON.stringify({ ...complete(cfg), camera: undefined });
 const tplKey = (t) => thumbKey(t.config);
 // an op's thumbnail: a source alone; a filter or merge on an Elevated-style land (a merge with its default `with`)
-const ELEV_NOISE = { op: 'noise', type: 'gradient', scale: 0.4167, octaves: 7, gain: 0.5, damping: 1 };
-const opThumb = (d) => ({ land: d.group === 'source' ? [{ op: d.op }] : [ELEV_NOISE, { op: d.op, ...(d.multi ? { lands: [DEFAULT_WITH] } : d.group === 'merge' ? { with: DEFAULT_WITH } : {}) }], sea: 0.3 });
+const ELEV_NOISE = { op: 'noise', type: 'gradient', scale: 0.278, octaves: 7, gain: 0.5, damping: 1 };
+const opThumb = (d) => ({ version: 2, land: d.group === 'source' ? [{ op: d.op }] : [ELEV_NOISE, { op: d.op, ...(d.multi ? { lands: [DEFAULT_WITH] } : d.group === 'merge' ? { with: DEFAULT_WITH } : {}) }], sea: 0.3 });
 function bindThumb(im, cfg) {
   const key = thumbKey(cfg), u = thumbs.get(key);
   if (u) im.src = u; else { if (!thumbImgs.has(key)) thumbImgs.set(key, new Set()); thumbImgs.get(key).add(im); }
@@ -1963,8 +1980,8 @@ function drawNow() {
     const D = (n) => gl.getUniformLocation(dprog, n);
     gl.uniformMatrix4fv(D('uView'), false, V);
     gl.uniformMatrix4fv(D('uProj'), false, P);
-    gl.uniform3f(D('uC'), 0, cur.base ?? -0.2, 0);
-    gl.uniform1f(D('uR'), (cur.size ?? 1) * 0.5 * 1.25);
+    gl.uniform3f(D('uC'), 0, (cur.water ?? 0) * (cur.hs ?? 1), 0); // the dome rests on the land's rim at the drawn sea level
+    gl.uniform1f(D('uR'), (cur.size ?? 1) * 0.5);
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_CUBE_MAP, skyTex);
     gl.uniform1i(D('uSky'), 2);
