@@ -298,7 +298,7 @@ uniform samplerCube uSkyC; uniform float uFogSky; // walking: the sky's own colo
 vec3 fogCol(vec3 p, vec3 eye, vec3 hor) {
   if (uFogSky < 0.5) return hor;
   vec3 d = normalize(p - eye); d.y = max(d.y, 0.004); d = normalize(d); // just above the horizon: the sky's own colour at its edge (a higher clamp left the live sky's darker horizon band as a strip above the fogged land); the library's ground is not the sky
-  return pow(texture(uSkyC, vec3(d.x, d.y, -d.z)).rgb, vec3(2.2));
+  return pow(textureLod(uSkyC, vec3(d.x, d.y, -d.z), 5.0).rgb, vec3(2.2)); // a coarse mip: the haze is the sky's broad colour, not its grain (the live sky's dither and noise, refreshed face by face, streaked it)
 }`;
 // where the mesh's vertices stand: band b has rows of NA segments, row 0 and the last a skirt (the same ring hung below the surface, to close the seam with the next band), the rows between rings 0..nb
 const RING_GLSL = `uniform int uNA, uNb; uniform float uRs, uIL, uQ, uRB;
@@ -2315,6 +2315,12 @@ const SKY = {
 // how far the true horizon (the sea's edge on the curved Earth) sits below level, seen from the eye: sqrt(2h / R)
 const horizonDip = () => Math.sqrt((2 * Math.max(1, eye[1] - (cur?.water ?? 0))) / R_EARTH);
 const skyTex = gl.createTexture();
+// the cube's mip chain (the haze reads a coarse level): only when all six faces share a size, else plain filtering until they do
+function cubeMips() {
+  const f = SKY.faceSz ?? [], ok = f.length === 6 && f.every((x) => x === f[0]);
+  if (ok) gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
+  gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, ok ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+}
 let skyReady = false;
 // the sky is drawn dry: falling rain or snow is ours (particles), and greys nothing; the clouds slider sets how overcast it is, visibility how thick the air
 const wxOf = (w) => (typeof w === 'string' ? window.__atmo?.WEATHER_PRESETS?.[w] : w);
@@ -2415,8 +2421,10 @@ function skyTick(now) {
           while (n--) {
             r.render(SKY.T, S, A.CUBE_FACE_CAMERAS[SKY.faceI], SKY.anim.wind, SKY.anim.evolution);
             gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + SKY.faceI, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, SKY.canvas);
+            (SKY.faceSz ??= [])[SKY.faceI] = SKY.canvas.width;
             SKY.faceI = (SKY.faceI + 1) % 6;
           }
+          cubeMips();
           skyReady = true;
           SKY.size = '';
         }
@@ -2435,8 +2443,10 @@ function skyTick(now) {
         while (n--) {
           r.render(SKY.T, S, A.CUBE_FACE_CAMERAS[SKY.faceI], SKY.anim.wind, SKY.anim.evolution);
           gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + SKY.faceI, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, SKY.canvas);
+          (SKY.faceSz ??= [])[SKY.faceI] = SKY.canvas.width;
           SKY.faceI = (SKY.faceI + 1) % 6;
         }
+        cubeMips();
         skyReady = true;
       }
     }
