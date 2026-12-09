@@ -1,4 +1,4 @@
-// migrate.js: reads a config written in the earlier units and returns it in the current ones (version 4: every height in metres). The earliest language measured lengths in land widths
+// migrate.js: reads a config written in the earlier units and returns it in the current ones (version 5: a fixed build radius, every height in metres). The earliest language measured lengths in land widths
 // or in world units, angles in radians, placed cones by x and z, and limited a scatter by `area`; version 2 measured every length in L (the land's radius) and
 // `size` and `height` in thousands of metres; now every length is in metres, every angle in degrees, and placing is by distance and angle. Each config is converted
 // at its own size and height, with one note. Version 3 to 4 is one step (toV4): the land is no longer rescaled, so each height is multiplied by the relief the old land drew (0.18 x height). Pure: the page's config reader and the tool that re-saves the templates both use it.
@@ -115,10 +115,31 @@
     }
     return out;
   }
+  // version 4 -> 5. The land is built to a fixed radius (300 km), so `size` goes; `replace` takes a slope (degrees) and a height (m) as two values (90 degrees and 8000 m
+  // are "never") instead of one threshold whose unit depended on `by`.
+  function toV5(cfg) {
+    const land = (list) => (Array.isArray(list) ? list.map(step) : list);
+    function step(st) {
+      if (!isObj(st)) return st;
+      const o = { ...st };
+      if (st.with !== undefined) o.with = land(st.with);
+      if (st.lands !== undefined) o.lands = Array.isArray(st.lands) ? st.lands.map(land) : st.lands;
+      if (st.op === 'replace') {
+        const by = st.by ?? 'slope', thr = st.threshold ?? (by === 'slope' ? 27 : 8000);
+        delete o.by; delete o.threshold;
+        if (by === 'slope') { o.slope = thr; o.height = 8000; } else { o.slope = 90; o.height = thr; }
+      }
+      return o;
+    }
+    const out = { ...cfg, version: 5, land: land(cfg.land) };
+    delete out.size;
+    return out;
+  }
   function migrateConfig(cfg, N) {
     if (!isObj(cfg)) return cfg;
-    const out = toV4(cfg.version === 3 ? cfg : toV3(cfg, []));
-    N.push('this config was in an earlier version; converted to version 4 (every height in metres, sea a level in metres, a walk camera placed by distance and angle, the orbit camera\'s distance now range)');
+    const v = cfg.version;
+    const out = toV5(v === 4 ? cfg : toV4(v === 3 ? cfg : toV3(cfg, [])));
+    N.push('this config was in an earlier version; converted to version 5 (every height in metres, sea a level in metres, a walk camera placed by distance and angle, the orbit camera\'s distance now range, no size: the land is built to a fixed radius, replace takes a slope and a height)');
     return out;
   }
   if (typeof window !== 'undefined') { window.migrateConfig = migrateConfig; } else module.exports = { migrateConfig };

@@ -43,8 +43,10 @@ float noiseLand(vec2 uv) {
   if (warp > 0.0) p += warp * 1.2 * vec2(noiseD(p * 0.6 + 3.1, 97, true).x, noiseD(p * 0.6 - 5.7, 98, true).x);
   float sum = 0.0, amp = 1.0, wt = 1.0;
   vec2 s = vec2(0.0);
+  float perPx = 2.0 * uPix / (iResolution.x * uSize) / scale; // one pixel of this bake, in lattice units of the first octave
   for (int o = 0; o < 10; o++) {
     if (o >= oct) break;
+    if (perPx * exp2(float(o)) > 0.5) break; // an octave finer than two pixels is left out (detail by distance, not aliasing)
     vec3 n = noiseD(p, sd + o, grad);
     s += n.yz;
     float r = 1.0 - abs(n.x);
@@ -57,5 +59,5 @@ float noiseLand(vec2 uv) {
   return sum;
 }
 void mainImage(out vec4 fragColor, in vec2 fragCoord) {
-  fragColor = vec4(noiseLand((fragCoord / iResolution.xy / uSize - 0.5) * 2.0) * uV[8], 0.0, 0.0, 1.0); // metres: uV[8] is the first octave's height; // land-centred, in L
+  fragColor = vec4(noiseLand((fragCoord / iResolution.xy / uSize - 0.5) * 2.0 + uOff) * uV[8], 0.0, 0.0, 1.0); // metres: uV[8] is the first octave's height; // land-centred, in L
 }

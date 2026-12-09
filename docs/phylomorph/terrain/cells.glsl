@@ -11,7 +11,7 @@ vec2 chash2(vec2 c, float seed) {
 }
 void mainImage(out vec4 fragColor, in vec2 fragCoord) {
   float mode = uV[0], scale = uV[1], jit = uV[2], sharp = uV[3];
-  vec2 p = (fragCoord / iResolution.xy / uSize - 0.5) * 2.0 / scale + vec2(uSeed * 13.7, uSeed * 5.3);
+  vec2 p = (fragCoord / iResolution.xy / uSize - 0.5 + 0.5 * uOff) * 2.0 / scale + vec2(uSeed * 13.7, uSeed * 5.3);
   vec2 ip = floor(p), f = p - ip;
   float f1 = 8.0, f2 = 8.0, hc = 0.0, num = 0.0, den = 0.0;
   float k = mix(6.0, 80.0, sharp);

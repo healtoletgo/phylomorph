@@ -30,7 +30,7 @@ void main() {
     mask *= gate;
     float gn = length(G);
     vec2 dir = gn > 1e-6 ? G / gn : vec2(1.0, 0.0), perp = vec2(-dir.y, dir.x);
-    vec2 q0 = (p - 0.5) * f; ivec2 b = ivec2(floor(q0));
+    vec2 q0 = (p - 0.5) * f + uOff * f * 0.5; ivec2 b = ivec2(floor(q0));
     float sv = 0.0, sdv = 0.0, sw = 0.0, sc = 0.0, ss = 0.0;
     for (int j = -1; j <= 2; j++) for (int k = -1; k <= 2; k++) {
       ivec2 c = b + ivec2(k, j);

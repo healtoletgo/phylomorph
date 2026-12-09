@@ -1,7 +1,7 @@
-// Terrain lab: bakes each op's height pass into a height texture and draws one displaced grid.
-// Everything the config says is in metres (angles in degrees); the world is in metres: the land is a disc `size` m across (centre 0,0; radius size/2), drawn `height` m tall.
-// The height texture covers the square around the disc. The bake pipeline counts in DEMO (1000 m) units: the algorithms' own domain is one DEMO wide and a land is size/DEMO of them;
-// a length in metres reaches the shaders as a fraction of the land's radius (toL), so a position never moves when `size` changes.
+// Terrain lab: the land as far as you can see. Each op's height pass is baked into a height texture; the same land is baked at nested extents (levels, centred on the eye, 1 km to 600 km
+// across, 1024 texels each) and drawn on log-polar rings round the eye, every point lowered by the Earth's curve. Everything the config says is in metres (angles in degrees).
+// The bake pipeline counts in DEMO (1000 m) units: the algorithms' own domain is one DEMO wide and a level is its extent/DEMO of them; a length in metres reaches the shaders as a
+// fraction of the level's radius (toL), so a position never moves from one level to the next.
 const DEMO = 1000;
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
@@ -15,7 +15,7 @@ uniform vec3 iResolution; uniform float iTime; uniform float iTimeDelta; uniform
 uniform vec4 iMouse; uniform vec3 iChannelResolution[4];
 uniform sampler2D iChannel0; uniform sampler2D iChannel1; uniform sampler2D iChannel2; uniform sampler2D iChannel3;
 uniform float uSeed, uSeedH, uP1, uP2, uP3, uSize, uPix; uniform float uV[10];
-uniform vec2 uOutSize;
+uniform vec2 uOutSize, uOff; // uOff: the bake's centre from the world's origin, in L (the land's radius), so a land is the same land wherever it is baked
 out vec4 outColor;
 `;
 const MAIN = `
@@ -73,11 +73,11 @@ const OPS = {
     help: "Place copies of the other land, spread out by spacing (in m) inside the other land's own distance and angle ranges (the whole land if it has none; the same places at any size, a bigger land only adds more); a range of spacing gives each centre its own. Evenness 0 is plain random and gappy, 1 fills as evenly as spacing allows. Any other value of the other land may be a range, so each copy differs.",
     params: [P('spacing', 'spacing (in L)', 0.15, 0.02, 3, 0.005), P('evenness', 'evenness', 0.6, 0, 1, 0.01),
       SEL('how', 'how', 'max', ['max', 'sum']), P('softness', 'softness', 0.02, 0, 0.2, 0.005)] },
-  multiply: { group: 'merge', name: 'multiply', mode: 4, by: 'ours', link: '', help: "Scale this land by the other, which counts as a plain factor (1 m of height is 1; an island of height 1 is a mask): the other's low places pull it down.", params: [P('strength', 'strength', 1, 0, 1, 0.01)] },
-  mask: { group: 'merge', name: 'mask', mode: 5, by: 'ours', link: '', help: "The other land, as a plain factor (1 m of height is 1), decides where this land's relief shows; elsewhere it is smoothed flat.", params: [P('strength', 'strength', 1, 0, 1, 0.01)] },
+  multiply: { group: 'merge', name: 'multiply', mode: 4, by: 'ours', link: '', help: "Scale this land by the other, which counts as a plain factor (as a share of its own declared height (the height its first step gives: a plain factor 0..1, an island of height 1 is a mask): the other's low places pull it down.", params: [P('strength', 'strength', 1, 0, 1, 0.01)] },
+  mask: { group: 'merge', name: 'mask', mode: 5, by: 'ours', link: '', help: "The other land, as a plain factor (1 m of height is 1), (a share of its own declared height) decides where this land's relief shows; elsewhere it is smoothed flat.", params: [P('strength', 'strength', 1, 0, 1, 0.01)] },
   carve: { group: 'merge', name: 'carve', mode: 7, by: 'ours, after Génevaux et al.', link: '', help: "Cut the other land's shape down into this one (canyons, riverbeds); it only ever lowers the ground. Depth is the share of the other land's height cut away (1 cuts all of it).", params: [P('depth', 'depth (share of the other land)', 0.3, 0, 1, 0.01)] },
-  replace: { group: 'merge', name: 'replace', mode: 8, by: 'ours', link: '', help: "Use the other land where this land is steep, or high, with a soft edge. The threshold is in degrees of slope, or in metres of height.",
-    params: [SEL('by', 'by', 'slope', ['slope', 'height']), P('threshold', 'threshold (degrees, or m)', 27, 0, 8000, 1), P('softness', 'softness', 0.2, 0.01, 1, 0.01)] },
+  replace: { group: 'merge', name: 'replace', mode: 8, by: 'ours', link: '', help: "Use the other land where this land is steeper than slope (degrees), or higher than height (metres), with a soft edge. 90 degrees and 8000 m turn a test off.",
+    params: [P('slope', 'slope (degrees)', 27, 0, 90, 1), P('height', 'height (m)', 8000, -4000, 8000, 1), P('softness', 'softness', 0.2, 0.01, 1, 0.01)] },
   warp: { group: 'merge', name: 'warp', mode: 6, by: 'ours', link: '', help: "The other land's slopes bend this land's ground, like a flow; strength is the shift in metres for a slope of 1.", params: [P('strength', 'strength (in L)', 0.08, 0, 0.3, 0.005)] },
 };
 Object.entries(OPS).forEach(([k, d]) => { d.op = k; d.kind = k; });
@@ -128,15 +128,17 @@ const dummy = { blank: tex(4, 4, new Float32Array(64)), keys: tex(256, 3, new Ui
 const emptyVao = gl.createVertexArray();
 
 const MAXTEX = 4096;
-const bakeRes = (res, size, cap = Infinity) => Math.min(MAXTEX, cap, Math.round(res * size)); // detail per mountain kept while the GPU allows
 const EYE = 1.7; // a standing person's eyes above the ground, in metres
-const gridOf = (size) => Math.min(2048, Math.max(1024, Math.round((512 * size) / 256) * 256)); // size in DEMO units
+// the world: land is built to a fixed radius, as nested square levels of the same land centred on the eye (clipmap-like), each LRES across: 1 m a texel at the finest, ~590 m at the coarsest
+const R_BUILD = 300000, R_EARTH = 6371000, NL = 10, LRES = 1024, MAP_M = 4000;
+const LEVELS_M = [1000, 2000, 4000, 8000, 16000, 32000, 64000, 128000, 256000, 600000];
 
 // bake: runs the piece's shader at iTime 0, frame 0 over a domain `size` times the demo's own, at the same feature scale.
 // Returns { tex (raw heights, R32F), res, H }. Filters read `chainTex`, the normalised incoming land.
+let OFFV = [0, 0]; // the centre of the bake being run, in L of its own land (set by landOf)
 const progs = new Map();
 async function bake(d, v) {
-  const S = SRC[d.src], R = bakeRes(S.res, v.size, v.cap), pix = (S.res * v.size) / R;
+  const S = SRC[d.src], R = v.res, pix = (S.res * v.size) / R;
   let prog = progs.get(d.kind);
   if (!prog) {
     const common = S.common ? await text(S.common) : '';
@@ -154,6 +156,7 @@ async function bake(d, v) {
   const U = (n) => gl.getUniformLocation(prog, n);
   gl.uniform3f(U('iResolution'), S.res, S.res, 1);
   gl.uniform1f(U('uSize'), v.size);
+  gl.uniform2f(U('uOff'), ...OFFV);
   gl.uniform1f(U('uPix'), pix);
   gl.uniform1f(U('iTime'), S.time ?? 0);
   gl.uniform1f(U('iTimeDelta'), 1 / 60);
@@ -185,37 +188,36 @@ function readBack(r, res) {
   return px;
 }
 
-// ---- terrain mesh: one grid over the square around the disc, displaced by the height texture; vertices outside the disc snap to the rim ----
-const WS = 2048; // segments round the rim wall
+// ---- terrain mesh: log-polar rings centred on the eye (walk) or the target (orbit), the heights read from the nested levels, every point lowered by the Earth's curve ----
+// Rings grow with distance (1 m a ring near the centre, then 0.9% of the distance), so each cell subtends about the same angle from the centre; the vertex shader places every vertex by its
+// world position and reads the finest level that covers it (blending into the next one near the edge of a level).
+const NA = 720, I0 = Math.round(NA / (2 * Math.PI)), QR = 1 + (2 * Math.PI) / NA, NR = I0 + Math.ceil(Math.log(R_BUILD / I0) / Math.log(QR));
+const HEIGHT_GLSL = `uniform highp sampler2DArray uHA; uniform vec2 uOrg; uniform float uExt[${NL}]; uniform int uN;
+float lvl(vec2 xz, int k, float fp) { return textureLod(uHA, vec3((xz - uOrg) / uExt[k] + 0.5, float(k)), max(0.0, log2(fp * ${LRES}.0 / uExt[k]))).x; } // fp: the footprint (m) this sample stands for, so the level is filtered to it
+float Hat(vec2 xz, float fp, out int kk) { // the height (m) at a world position: the finest level that covers it, blended into the next near its edge
+  vec2 d = abs(xz - uOrg); float m = max(d.x, d.y);
+  int k = uN - 1;
+  for (int i = ${NL - 2}; i >= 0; i--) if (i < uN - 1 && m <= 0.45 * uExt[i]) k = i;
+  kk = k;
+  float h = lvl(xz, k, fp);
+  if (k < uN - 1) { float w = smoothstep(0.3 * uExt[k], 0.45 * uExt[k], m); if (w > 0.0) h = mix(h, lvl(xz, k + 1, fp), w); }
+  return h;
+}`;
+const HAZE_GLSL = `uniform float uVis; // the weather's visibility (m): the land is wholly the sky's colour by then
+float hazeAmt(float d, float amt, vec2 r) { return max(amt * clamp((d - r.x) / max(r.y - r.x, 1e-4), 0.0, 1.0), max(0.9 * (1.0 - exp(-2.5 * d / uVis)), smoothstep(0.6 * uVis, uVis, d))); } // aerial perspective from the eye, and wholly the sky's colour by the visibility`;
 const TERRAIN_VS = `#version 300 es
-precision highp float;
-uniform sampler2D uH; uniform mat4 uView, uProj; uniform int uG; uniform float uBase, uSize;
-out vec3 vPos; out vec2 vUV; out vec3 vWall;
-float H(vec2 uv) {
-  float r = texture(uH, uv).x;
-  return r;
-}
+precision highp float; precision highp int; precision highp sampler2DArray;
+${HEIGHT_GLSL}
+uniform mat4 uView, uProj; uniform vec2 uMid; uniform int uNA; uniform float uI0, uQ, uRB;
+out vec3 vPos; out vec2 vXZ;
 void main() {
-  int n = (uG + 1) * (uG + 1);
-  vWall = vec3(0.0);
-  vec2 uv;
-  float y;
-  if (gl_VertexID < n) {
-    int i = gl_VertexID % (uG + 1), j = gl_VertexID / (uG + 1);
-    uv = vec2(float(i), float(j)) / float(uG);
-    vec2 q = uv - 0.5; float l = length(q);
-    if (l > 0.5) uv = 0.5 + q * (0.5 / l);
-    y = H(uv);
-  } else {
-    // the wall: each rim point twice, at the land's height and down at the base
-    int w = gl_VertexID - n, k = w / 2;
-    float a = 6.283185307 * float(k) / ${WS}.0;
-    uv = 0.5 + 0.5 * vec2(cos(a), sin(a));
-    vWall = vec3(cos(a), 0.0, sin(a));
-    y = (w % 2 == 1) ? uBase : H(uv);
-  }
-  vPos = vec3((uv.x - 0.5) * uSize, y, (uv.y - 0.5) * uSize);
-  vUV = uv;
+  int i = gl_VertexID / uNA, j = gl_VertexID % uNA;
+  float fi = float(i), r = min(fi <= uI0 ? fi : uI0 * pow(uQ, fi - uI0), uRB);
+  float a = 6.283185307 * float(j) / float(uNA);
+  vec2 xz = uMid + r * vec2(cos(a), sin(a));
+  int k; float h = Hat(xz, max(1.0, 0.0105 * r), k); // a cell is about this wide here
+  vPos = vec3(xz.x, h - r * r / ${2 * R_EARTH}.0, xz.y); // the Earth's curve: lowered by d^2 / 2R
+  vXZ = xz;
   gl_Position = uProj * uView * vec4(vPos, 1.0);
 }`;
 // the weather on the land: fog (extinction per land unit, from the eased haze, rain and snow), and the lightning, on the library's own clock and hash so a flash lands with the sky's
@@ -223,25 +225,22 @@ const WX_GLSL = `uniform float uFogK, uT, uThunder;
 float hash11w(float n) { return fract(sin(n) * 43758.5453123); }
 float flashOf() { float c = floor(uT * 0.55), ph = fract(uT * 0.55), p1 = hash11w(c); return p1 > mix(1.05, 0.55, uThunder) ? exp(-ph * 9.0) * (0.65 + 0.35 * sin(ph * 70.0 + p1 * 30.0)) : 0.0; }`;
 const TERRAIN_FS = `#version 300 es
-precision highp float;
+precision highp float; precision highp int; precision highp sampler2DArray;
 ${WX_GLSL}
-in vec3 vPos; in vec2 vUV; in vec3 vWall; uniform sampler2D uH, uShade; uniform float uRes, uHaze, uSize; uniform vec2 uHazeR; uniform vec3 uEye, uSun, uSunCol, uSkyCol, uGndCol, uHorCol; out vec4 o;
-float H(vec2 uv) {
-  float r = texture(uH, uv).x;
-  return r;
-}
+${HEIGHT_GLSL}
+${HAZE_GLSL}
+in vec3 vPos; in vec2 vXZ; uniform sampler2DArray uSA; uniform float uHaze; uniform vec2 uHazeR, uMid; uniform vec3 uEye, uSun, uSunCol, uSkyCol, uGndCol, uHorCol; out vec4 o;
 void main() {
-  float e = 1.0 / uRes;
-  float dhdx = (H(vUV + vec2(e, 0.0)) - H(vUV - vec2(e, 0.0))) / (2.0 * e * uSize);
-  float dhdz = (H(vUV + vec2(0.0, e)) - H(vUV - vec2(0.0, e))) / (2.0 * e * uSize);
+  int k, k2; float fw = length(fwidth(vXZ));
+  Hat(vXZ, 0.0, k);
+  float e = max(uExt[k] / ${LRES}.0, fw); // the step of the slope: a texel, or a pixel's footprint when that is wider
+  float dhdx = (Hat(vXZ + vec2(e, 0.0), e, k2) - Hat(vXZ - vec2(e, 0.0), e, k2)) / (2.0 * e) - (vXZ.x - uMid.x) / ${R_EARTH}.0; // the surface as drawn: the curve tilts it away from the centre
+  float dhdz = (Hat(vXZ + vec2(0.0, e), e, k2) - Hat(vXZ - vec2(0.0, e), e, k2)) / (2.0 * e) - (vXZ.y - uMid.y) / ${R_EARTH}.0;
   vec3 n = normalize(vec3(-dhdx, 1.0, -dhdz));
   vec3 alb = vec3(0.14);
-  // the wall: darker, with faint layers like strata
-  if (dot(vWall, vWall) > 0.5) { n = vWall; alb = vec3(0.09 + 0.02 * sin((H(vUV) - vPos.y) * 220.0)); } // strata run parallel to the surface above: depth below it
   // light that shows detail: a low raking sun, cast shadows marched through the height map, and a cavity term
-  // (darker in hollows and gullies, lighter on ridges) from the height around this point
-  // the cast shadow and the cavity term are baked once per land (see SHADE_FS) and read here
-  vec2 sh = dot(vWall, vWall) < 0.5 ? texture(uShade, vUV).xy : vec2(1.0, 0.0);
+  // (darker in hollows and gullies, lighter on ridges) from the height around this point; both baked per level (see SHADE_FS)
+  vec2 sh = textureLod(uSA, vec3((vXZ - uOrg) / uExt[k] + 0.5, float(k)), max(0.0, log2(fw * ${LRES}.0 / uExt[k]))).xy;
   float sun = max(dot(n, uSun), 0.0) * sh.x, cav = sh.y;
   float sky = 0.5 + 0.5 * n.y, skyAO = 0.75 + 0.35 * cav; // the dome above and the ground below (the library's own light measure)
   // shadowed sides: more sky light, plus a soft fill from opposite the sun so their shape still reads
@@ -250,114 +249,123 @@ void main() {
   vec3 col = alb * (uSunCol * 2.4 * sun + mix(uGndCol, uSkyCol, sky) * 0.9 * skyAO + uHorCol * 0.45 * fill) * (0.85 + 0.25 * cav);
   float d = length(vPos - uEye);
   vec3 hor = uHorCol; // the sky's horizon colour (linear)
-  // haze: none on the nearest land, the slider's full amount on the farthest (distances from the eye)
-  col = mix(col, hor, uHaze * clamp((d - uHazeR.x) / max(uHazeR.y - uHazeR.x, 1e-4), 0.0, 1.0));
+  col = mix(col, hor, hazeAmt(d, uHaze, uHazeR)); // the slider's haze, and the visibility
   float fl = flashOf(); vec3 fc = vec3(0.85, 0.9, 1.1) * fl;
   col += alb * fc * 4.0 * (0.4 + 0.6 * n.y); // a flash lights the land
   col = mix(col, hor + fc * 0.35, 1.0 - exp(-uFogK * d)); // the weather's fog toward the sky's own colour
   o = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);
 }`;
 const tprog = program(TERRAIN_VS, TERRAIN_FS, 'terrain');
-// the baked light: per height-map texel, the sun's cast shadow (marched through the height map) and the cavity term; redone only when the land, height or sun change
+// the baked light: per height texel of each level, the sun's cast shadow (marched through the height map) and the cavity term; redone only when the land or sun change
 const SHADE_FS = `#version 300 es
-precision highp float;
-uniform sampler2D uH; uniform float uRes, uSize, uOut; uniform vec3 uSun; out vec4 o;
-float H(vec2 uv) {
-  float r = texture(uH, uv).x;
-  return r;
-}
+precision highp float; precision highp int; precision highp sampler2DArray;
+uniform sampler2DArray uHA; uniform float uL, uSize, uOut; uniform vec3 uSun; out vec4 o;
+float H(vec2 uv) { return textureLod(uHA, vec3(uv, uL), 0.0).x; }
 void main() {
   vec2 vUV = gl_FragCoord.xy / uOut;
-  float py = H(vUV);
+  float py = H(vUV), res = uOut;
   vec2 d2 = normalize(uSun.xz);
-  float slope = uSun.y / length(uSun.xz), vis = 1.0, t = 2.0 / uRes;
+  float slope = uSun.y / length(uSun.xz), vis = 1.0, t = 2.0 / res;
   for (int k = 0; k < 40; k++) {
     vec2 p = vUV + d2 * t;
-    if (length(p - 0.5) > 0.5) break;
+    if (max(abs(p.x - 0.5), abs(p.y - 0.5)) > 0.5) break;
     float above = py + slope * t * uSize + 2.0 - H(p);
     vis = min(vis, clamp(above / (t * uSize * 0.25) + 0.5, 0.0, 1.0));
     if (vis <= 0.0) break;
     t *= 1.12;
   }
-  float r = 6.0 / uRes, sum = 0.0;
+  float r = 6.0 / res, sum = 0.0;
   for (int k = 0; k < 8; k++) { float a = float(k) * 0.785398; sum += H(vUV + r * vec2(cos(a), sin(a))); }
   o = vec4(vis, clamp((py - sum / 8.0) / (r * uSize * 0.6), -1.0, 1.0), 0.0, 1.0);
 }`;
 const sprog = program(FULL_VS, SHADE_FS, 'shade');
-function ensureShade(b) {
-  const key = '' + SUNB.map((x) => x.toFixed(3)).join(',');
-  if (b.shade?.key === key) return;
-  const R = Math.min(b.res, 2048);
-  if (!b.shade) b.shade = { tex: tex(R, R, null, gl.RG16F, gl.RG, gl.HALF_FLOAT), R, key: null };
+// a set of levels: the heights and the light of each, as layers of two array textures, centred on `org` (world metres)
+function levelSet(depth) {
+  const mkArr = (internal) => {
+    const t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, t);
+    const mips = internal === gl.R32F ? 11 : 1; // the heights are filtered down to the footprint of a mesh cell (LRES is 2^10)
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, mips, internal, LRES, LRES, depth);
+    const f = linearFloat ? gl.LINEAR : gl.NEAREST;
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, internal !== gl.R32F ? gl.LINEAR : linearFloat ? gl.LINEAR_MIPMAP_LINEAR : gl.NEAREST_MIPMAP_NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, internal === gl.R32F ? f : gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return t;
+  };
+  return { h: mkArr(gl.R32F), sh: mkArr(gl.RG16F), n: 0, org: [0, 0], key: null };
+}
+function dropLevels(L) { gl.deleteTexture(L.h); gl.deleteTexture(L.sh); }
+// a baked land into layer k of the height array (resampled to LRES when it was baked coarser, while a slider is moving)
+function toLayer(L, k, land) {
   const fb = gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
-  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, b.shade.tex, 0);
-  gl.viewport(0, 0, R, R);
-  gl.disable(gl.DEPTH_TEST);
-  gl.useProgram(sprog);
-  const U = (n) => gl.getUniformLocation(sprog, n);
-  gl.uniform1f(U('uRes'), b.res); gl.uniform1f(U('uSize'), cur.size); gl.uniform1f(U('uOut'), R); gl.uniform3f(U('uSun'), ...SUNB);
-  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, b.tex); gl.uniform1i(U('uH'), 0);
+  gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, L.h, 0, k);
+  gl.viewport(0, 0, LRES, LRES);
+  const p = cprog('down');
+  gl.useProgram(p);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, land.tex); gl.uniform1i(gl.getUniformLocation(p, 'uSrc'), 0);
+  gl.uniform2f(gl.getUniformLocation(p, 'uOutSize'), LRES, LRES);
   gl.bindVertexArray(emptyVao);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.deleteFramebuffer(fb);
-  b.shade.key = key;
 }
-// the index buffer for a grid of G cells: cells touching the disc, then the wall; rebuilt only when G changes
-let tvao = null, gridG = 0, gridCount = 0, gridTerrain = 0;
-const grids = new Map(); // the index buffers built so far, by grid size (the coarse one serves while the view moves)
-function ensureGrid(G) {
-  if (G === gridG) return;
-  gridG = G;
-  const have = grids.get(G);
-  if (have) { ({ vao: tvao, count: gridCount, terrain: gridTerrain } = have); return; }
-  const NV = (G + 1) * (G + 1);
-  const idx = new Uint32Array(G * G * 6 + WS * 6);
+function ensureShade(L) {
+  const key = SUNB.map((x) => x.toFixed(3)).join(',') + '|' + L.n + '|' + L.org;
+  if (L.key === key) return;
+  gl.disable(gl.DEPTH_TEST);
+  gl.useProgram(sprog);
+  const U = (n) => gl.getUniformLocation(sprog, n);
+  gl.uniform1f(U('uOut'), LRES); gl.uniform3f(U('uSun'), ...SUNB);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, L.h); gl.uniform1i(U('uHA'), 0);
+  gl.bindVertexArray(emptyVao);
+  gl.viewport(0, 0, LRES, LRES);
+  const fb = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  for (let k = 0; k < L.n; k++) {
+    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, L.sh, 0, k);
+    gl.uniform1f(U('uL'), k); gl.uniform1f(U('uSize'), LEVELS_M[k]);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  gl.deleteFramebuffer(fb);
+  L.key = key;
+}
+// the mesh: NR rings of NA vertices, indexed once (the centre ring is a point repeated NA times)
+let tvao = null, meshCount = 0;
+function ensureMesh() {
+  if (tvao) return;
+  const idx = new Uint32Array(NR * NA * 6);
   let k = 0;
-  const inside = (i, j) => Math.hypot(i / G - 0.5, j / G - 0.5) < 0.5;
-  for (let j = 0; j < G; j++)
-    for (let i = 0; i < G; i++) {
-      if (!(inside(i, j) || inside(i + 1, j) || inside(i, j + 1) || inside(i + 1, j + 1))) continue;
-      const a = j * (G + 1) + i, b = a + 1, c = a + G + 1, d = c + 1;
+  for (let i = 0; i < NR; i++)
+    for (let j = 0; j < NA; j++) {
+      const j1 = (j + 1) % NA, a = i * NA + j, b = i * NA + j1, c = (i + 1) * NA + j, d = (i + 1) * NA + j1;
       idx[k++] = a; idx[k++] = c; idx[k++] = b; idx[k++] = b; idx[k++] = c; idx[k++] = d;
     }
-  const terrain = k;
-  for (let t = 0; t < WS; t++) {
-    const a = NV + 2 * t, b = a + 1, c = a + 2, d = a + 3;
-    idx[k++] = a; idx[k++] = b; idx[k++] = c; idx[k++] = c; idx[k++] = b; idx[k++] = d;
-  }
-  const vao = gl.createVertexArray(), ib = gl.createBuffer();
-  gl.bindVertexArray(vao);
+  meshCount = k;
+  tvao = gl.createVertexArray();
+  gl.bindVertexArray(tvao);
+  const ib = gl.createBuffer();
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
-  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx.subarray(0, k), gl.STATIC_DRAW);
-  grids.set(G, { vao, ib, count: k, terrain });
-  for (const [g, v] of grids) if (grids.size > 3 && g !== G) { gl.deleteVertexArray(v.vao); gl.deleteBuffer(v.ib); grids.delete(g); }
-  ({ vao: tvao, count: gridCount, terrain: gridTerrain } = grids.get(G));
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+}
+// the uniforms every program that draws on the mesh shares
+function setMesh(p, mid, L) {
+  const U = (n) => gl.getUniformLocation(p, n);
+  gl.uniform1i(U('uNA'), NA); gl.uniform1f(U('uI0'), I0); gl.uniform1f(U('uQ'), QR); gl.uniform1f(U('uRB'), R_BUILD);
+  gl.uniform2f(U('uMid'), ...mid);
+  if (L) { gl.uniform2f(U('uOrg'), ...L.org); gl.uniform1fv(U('uExt'), LEVELS_M); gl.uniform1i(U('uN'), L.n); }
 }
 
 // ---- water: a dark blue cylinder, its top at the demo's water level, its wall down to the base ----
-const WSEG = 192;
 const WATER_VS = `#version 300 es
 precision highp float;
-uniform mat4 uView, uProj; uniform float uW, uBase, uSize; out vec3 vPos; out vec3 vN;
-void main() {
-  // vertices 0..3*WSEG-1: the top as a fan; then the wall as quads
-  int id = gl_VertexID;
-  vec2 xz = vec2(0.0); float y = uW; vec3 nn = vec3(0.0, 1.0, 0.0);
-  if (id < 3 * ${WSEG}) {
-    int t = id / 3, c = id % 3;
-    if (c > 0) { float a = 6.283185307 * float(t + c - 1) / ${WSEG}.0; xz = 0.5 * uSize * vec2(cos(a), sin(a)); }
-  } else {
-    int w = id - 3 * ${WSEG}, t = w / 6, c = w % 6;
-    int corner[6] = int[6](0, 1, 2, 2, 1, 3);
-    int cc = corner[c];
-    float a = 6.283185307 * float(t + (cc >> 1)) / ${WSEG}.0;
-    xz = 0.5 * uSize * vec2(cos(a), sin(a));
-    y = (cc & 1) == 1 ? uBase : uW;
-    nn = vec3(cos(a), 0.0, sin(a));
-  }
-  vPos = vec3(xz.x, y, xz.y);
-  vN = nn;
+uniform mat4 uView, uProj; uniform vec2 uMid; uniform int uNA; uniform float uI0, uQ, uRB, uW; out vec3 vPos; out vec3 vN;
+void main() { // the same rings as the land, flat at the water level and lowered by the same curve
+  int i = gl_VertexID / uNA, j = gl_VertexID % uNA;
+  float fi = float(i), r = min(fi <= uI0 ? fi : uI0 * pow(uQ, fi - uI0), uRB), a = 6.283185307 * float(j) / float(uNA);
+  vec2 xz = uMid + r * vec2(cos(a), sin(a));
+  vPos = vec3(xz.x, uW - r * r / ${2 * R_EARTH}.0, xz.y);
+  vN = vec3(0.0, 1.0, 0.0);
   gl_Position = uProj * uView * vec4(vPos, 1.0);
 }`;
 // The water's top is shaded as the library's sea is (ported from takustaqu/atmosphere, MIT, src/shaders/sky.ts "Sea": see LICENSES.md): a mirror of the live
@@ -367,6 +375,7 @@ void main() {
 const WATER_FS = `#version 300 es
 precision highp float;
 ${WX_GLSL}
+${HAZE_GLSL}
 in vec3 vPos; in vec3 vN; uniform vec3 uEye, uSun, uSunCol, uSkyCol, uHorCol, uKey; uniform float uHaze, uWind, uRain, uDay, uSunVis, uPxAng, uHaveSky, uWalk; uniform vec2 uHazeR; uniform samplerCube uSkyC; out vec4 o;
 vec2 waveSlope(vec2 p, vec2 k, float a, float w, float t) { return a * k * cos(dot(k, p) - w * t); }
 vec3 waveSlopeHeight(vec2 p, vec2 k, float a, float w, float t) { float ph = dot(k, p) - w * t; return vec3(a * k * cos(ph), a * sin(ph)); }
@@ -441,14 +450,13 @@ void main() {
     col = lin;
   }
   float d = length(vPos - uEye);
-  col = mix(col, uHorCol, uHaze * clamp((d - uHazeR.x) / max(uHazeR.y - uHazeR.x, 1e-4), 0.0, 1.0));
+  col = mix(col, uHorCol, hazeAmt(d, uHaze, uHazeR));
   float fl = flashOf(); vec3 fc = vec3(0.85, 0.9, 1.1) * fl;
   col += uSkyCol * fc * 0.3;
   col = mix(col, uHorCol + fc * 0.35, 1.0 - exp(-uFogK * d));
   o = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);
 }`;
 const wprog = program(WATER_VS, WATER_FS, 'water');
-const wvao = gl.createVertexArray();
 
 // the middle of each body of water: cells below the level inside the disc, joined 4-ways into bodies; a body's middle is the water cell
 // farthest from any shore (so a crescent's middle stays on water). Bodies under 0.2% of the land are left out.
@@ -565,7 +573,7 @@ function applyWater(keep = spot, animate = true, at = null) {
 let eyeTo = null, gliding = false;
 function moveEye(to, animate) {
   eyeTo = to.slice();
-  if (!animate) { eye = eyeTo.slice(); return; }
+  if (!animate) { eye = eyeTo.slice(); relevel(); return; }
   if (gliding) return;
   gliding = true;
   let last = performance.now();
@@ -575,13 +583,13 @@ function moveEye(to, animate) {
     eye = eye.map((x, j) => x + (eyeTo[j] - x) * k);
     drawNow();
     if (Math.hypot(...eye.map((x, j) => x - eyeTo[j])) > 1e-4) requestAnimationFrame(step);
-    else { eye = eyeTo.slice(); gliding = false; drawNow(); }
+    else { eye = eyeTo.slice(); gliding = false; drawNow(); relevel(); }
   };
   requestAnimationFrame(step);
 }
 const SUN = (() => { const v = [0.8, 0.32, 0.5], l = Math.hypot(...v); return v.map((x) => x / l); })(); // the key light's direction (lab axes: +x east, +z south); set from the sky each frame (updateLight), this is the default before it
 // the light from the sky (library light API): key colour, and the dome's colours, linear; read from the live sky's eased state each frame (updateLight)
-const LIGHT = { sun: [1, 0.93, 0.8], sky: [0.35, 0.45, 0.6], gnd: [0.1, 0.12, 0.15], hor: [0.25, 0.62, 0.82], rain: 0, snow: 0, wind: 0, thunder: 0, fogK: 0, day: 1, sunVis: 1, sunDir: [0.8, 0.32, -0.5] };
+const LIGHT = { sun: [1, 0.93, 0.8], sky: [0.35, 0.45, 0.6], gnd: [0.1, 0.12, 0.15], hor: [0.25, 0.62, 0.82], rain: 0, snow: 0, wind: 0, thunder: 0, fogK: 0, day: 1, sunVis: 1, sunDir: [0.8, 0.32, -0.5], sunPos: [0, -1, 0], moonPos: [0, -1, 0], sunSeen: 1, moonSeen: 1, sunBody: [1, 0.95, 0.8] };
 const SUNB = SUN.slice(); // the sun the shade was last baked for (the live sky moves it, the bake follows at most 5 times a second)
 const setLightUniforms = (p, U) => {
   gl.uniform3f(U('uSunCol'), ...LIGHT.sun); gl.uniform3f(U('uSkyCol'), ...LIGHT.sky); gl.uniform3f(U('uGndCol'), ...LIGHT.gnd); gl.uniform3f(U('uHorCol'), ...LIGHT.hor);
@@ -607,19 +615,26 @@ let pov = 'walk';
 const orbit = { yaw: 0.6, pitch: 0.55, dist: 3750, ty: 50, tx: 0, tz: 0 };
 // fit the whole block in the window: aim at the middle of its bounding box, and stand back far enough that the box's
 // bounding sphere fits the narrower of the two fields of view
-// the nearest and farthest distance from the eye to the land (a disc of the land's size, at its middle height)
+// the haze slider's range: in walk from the eye outward to the visibility; from above, the nearest and farthest the cap is from the camera
 function hazeRange(e) {
-  const R = (cur?.size ?? 1000) / 2, h = Math.hypot(e[0], e[2]);
-  const y = ((cur?.top ?? 200) + (cur?.base ?? -200)) / 2, dy = e[1] - y;
-  return [Math.hypot(Math.max(0, h - R), dy), Math.hypot(h + R, dy)];
+  if (pov === 'walk') return [0, Math.max(1, visibilityM())];
+  return [Math.max(0, orbit.dist - R_BUILD), orbit.dist + R_BUILD];
+}
+// the weather's visibility in metres, as the library gives it (km: from its preset or the config's object), eased with the sky's own state (its haze runs from 20 km down); none from above
+function visibilityM() {
+  if (pov !== 'walk') return 1e12;
+  const w = config.sky.weather, pres = typeof w === 'string' ? window.__atmo?.WEATHER_PRESETS?.[w] : w;
+  let km = pres?.visibility ?? 30;
+  const hz = SKY.S?.haze ?? 0;
+  if (hz > 0.001) km = Math.min(km, 20 * (1 - hz ** (1 / 2.6)));
+  return km * 1000;
 }
 function fitTarget() {
   const top = cur.top ?? 200, base = cur.base ?? -200;
   const ty = (top + base) / 2;
-  const r = Math.hypot(cur.size / 2, (top - base) / 2); // the disc's bounding sphere
   const asp = canvas.clientWidth / canvas.clientHeight;
   const half = Math.min(FOV / 2, Math.atan(Math.tan(FOV / 2) * asp));
-  return { ty, dist: (r / Math.sin(half)) * 0.92 }; // the sphere is loose round a flat block; 0.8 fills the window better
+  return { ty, dist: (R_BUILD / Math.sin(half)) * 0.92 }; // the whole cap in the window
 }
 function fit() {
   if (!cur) return;
@@ -693,10 +708,10 @@ const CFS = {
       }
       if (uPass == 1) best = mix(texelFetch(uOrig, c, 0).x, best, uAmount);
       outColor = vec4(best, 0.0, 0.0, 1.0); }`,
-  stamp: `uniform sampler2D uA, uB; uniform vec2 uOff; uniform float uVRes, uBase, uK; uniform int uMode;
+  stamp: `uniform sampler2D uA, uB; uniform vec2 uShift; uniform float uVRes, uBase, uK; uniform int uMode;
     void main() {
       vec2 uv = gl_FragCoord.xy / uOutSize; float a = texture(uA, uv).x;
-      ivec2 q = ivec2(floor(uv * uVRes)) - ivec2(uOff); int n = int(uVRes);
+      ivec2 q = ivec2(floor(uv * uVRes)) - ivec2(uShift); int n = int(uVRes);
       float b = (q.x < 0 || q.y < 0 || q.x >= n || q.y >= n) ? uBase : texelFetch(uB, q, 0).x, r = a;
       if (uMode == 1) r = a + (b - uBase);
       else if (b > uBase) { float k = max(uK, 1e-4), h = clamp(0.5 + 0.5 * (a - b) / k, 0.0, 1.0); r = mix(b, a, h) + k * h * (1.0 - h); }
@@ -713,7 +728,7 @@ const CFS = {
       if (uMode == 0) r = mix(a, b, uP.x);
       else if (uMode == 1) r = texture(uBA, uv).x + (b - texture(uBB, uv).x) * uP.y;
       else if (uMode == 2) {
-        vec2 q = (uv - 0.5) / uP.x * 3.0 + uP.w * vec2(7.13, 3.71); // uP.x: the region size in land widths
+        vec2 q = (uv - 0.5 + 0.5 * uOff) / uP.x * 3.0 + uP.w * vec2(7.13, 3.71); // uP.x: the region size in land widths
         float n = 0.6 * vnoise(q) + 0.3 * vnoise(q * 2.1 + 7.0) + 0.1 * vnoise(q * 4.3 + 3.0);
         float t = 0.5 + (0.5 - uP.y) * 0.4;
         r = mix(a, b, smoothstep(t - uP.z, t + uP.z, n));
@@ -724,17 +739,14 @@ const CFS = {
         float k = max(uP.x, 1e-4), h = clamp(0.5 - 0.5 * (a - b) / k, 0.0, 1.0);
         r = mix(b, a, h) - k * h * (1.0 - h);
       } else if (uMode == 10) r = a * uP.x + b * uP.y;
-      else if (uMode == 4) r = a * mix(1.0, b, uP.x);
-      else if (uMode == 5) { float s = texture(uBA, uv).x; r = s + (a - s) * mix(1.0, b, uP.x); }
+      else if (uMode == 4) r = a * mix(1.0, b * uP.y, uP.x); // uP.y: 1 / the other land's declared height
+      else if (uMode == 5) { float s = texture(uBA, uv).x; r = s + (a - s) * mix(1.0, b * uP.y, uP.x); }
       else if (uMode == 7) r = a - uP.x * max(b, 0.0);
-      else if (uMode == 8) { // uBA: this land, lightly blurred, so gullies do not count as cliffs
-        vec2 e = 1.0 / uOutSize; float t;
-        if (uP.x < 0.5) {
-          vec2 g = vec2(texture(uBA, uv + vec2(e.x, 0.0)).x - texture(uBA, uv - vec2(e.x, 0.0)).x, texture(uBA, uv + vec2(0.0, e.y)).x - texture(uBA, uv - vec2(0.0, e.y)).x) / (2.0 * e);
-          float deg = degrees(atan(length(g) / uP.w)), thr = uP.y, w = 1.0 + uP.z * 30.0; // g: metres per uv; uP.w: the land's width in metres; uP.y: degrees
-          t = smoothstep(thr - w, thr + w, deg);
-        } else { float w = 1.0 + uP.z * 120.0; t = smoothstep(uP.y - w, uP.y + w, texture(uBA, uv).x); } // uP.y: metres
-        r = mix(a, b, t);
+      else if (uMode == 8) { // uBA: this land, lightly blurred, so gullies do not count as cliffs; uP: slope (degrees), height (m), softness, the land's width (m)
+        vec2 e = 1.0 / uOutSize, g = vec2(texture(uBA, uv + vec2(e.x, 0.0)).x - texture(uBA, uv - vec2(e.x, 0.0)).x, texture(uBA, uv + vec2(0.0, e.y)).x - texture(uBA, uv - vec2(0.0, e.y)).x) / (2.0 * e);
+        float deg = degrees(atan(length(g) / uP.w)), ws = 1.0 + uP.z * 30.0, wh = 1.0 + uP.z * 120.0;
+        float ts = uP.x >= 90.0 ? 0.0 : smoothstep(uP.x - ws, uP.x + ws, deg), th = uP.y >= 8000.0 ? 0.0 : smoothstep(uP.y - wh, uP.y + wh, texture(uBA, uv).x);
+        r = mix(a, b, max(ts, th)); // g: metres per uv
       }
       else if (uMode == 6) {
         vec2 e = 1.0 / uOutSize;
@@ -756,6 +768,7 @@ function cpass(k, samplers, set = () => {}, res = 1024) {
   const U = (n) => gl.getUniformLocation(p, n);
   Object.entries(samplers).forEach(([n, tx], c) => { gl.activeTexture(gl.TEXTURE0 + c); gl.bindTexture(gl.TEXTURE_2D, tx); gl.uniform1i(U(n), c); });
   gl.uniform2f(U('uOutSize'), res, res);
+  gl.uniform2f(U('uOff'), ...OFFV);
   set(U);
   gl.bindVertexArray(emptyVao);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -775,11 +788,11 @@ function blurOf(src, sigma, res) {
 }
 
 // ---- the config: one small language ----
-// config := { version: 4, land, sea, haze, sky, size, camera }
+// config := { version: 5, land, sea, haze, sky, camera }
 // land   := [ step, ... ]          the first step is a source; a land nests to any depth through `with`
 // step   := { op, seed?, ...values, with?: land }
 // camera := { mode: 'walk', distance, angle, yaw, pitch } | { mode: 'orbit', yaw, pitch, range }   (angles in degrees, lengths in metres; a walk stands `distance` from the centre at `angle`, like a cone)
-// Everything is polar, centred on the land, in metres, and a bigger `size` shows more land at the same scale. Every height is in metres; `sea` is the water level in metres.
+// Everything is polar, centred on the land, in metres; the land is built to a fixed radius (R_BUILD). Every height is in metres; `sea` is the water level in metres.
 // An older config (no `version`) is converted by migrateUnits (migrate.js) in `validate`.
 // land_1 = the source; land_k = filter(land_{k-1}), or merge(land_{k-1}, with). No step rescales the land.
 const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
@@ -878,7 +891,7 @@ function validCamera(c, E, N) {
   const yaw = isNum(c.yaw) ? c.yaw : c.mode === 'walk' ? 0 : 34;
   if (c.mode === 'walk') return { mode: 'walk', distance: rangeOf(c.distance, 0, 100000, 0, 'camera distance', N), angle: rangeOf(c.angle, 0, 360, 0, 'camera angle', N), yaw, pitch: rangeOf(c.pitch, -80, 80, 3, 'camera pitch', N) };
   const out = { mode: 'orbit', yaw, pitch: rangeOf(c.pitch, 3, 80, 31.5, 'camera pitch', N) };
-  if (c.range !== undefined) out.range = rangeOf(c.range, 50, 50000, 2000, 'camera range', N);
+  if (c.range !== undefined) out.range = rangeOf(c.range, 200, 1500000, 2000, 'camera range', N);
   return out;
 }
 // the one place a config is read: fills every default, clamps values with a note, and reports every problem (nothing is dropped silently)
@@ -899,14 +912,13 @@ function validWeather(w, E, N) {
 }
 function validate(cfg) {
   const E = [], N = [];
-  if (!isObj(cfg)) { E.push('config must be an object { land, sea, size, camera }'); cfg = {}; }
-  if (cfg.version === undefined || cfg.version === 2 || cfg.version === 3) cfg = migrateConfig(cfg, N);
-  else if (cfg.version !== 4) E.push(`unknown config version ${cfg.version}`);
-  for (const k of Object.keys(cfg)) if (!['version', 'land', 'sea', 'haze', 'sky', 'size', 'camera'].includes(k)) E.push(`unknown key '${k}' in config`);
-  const out = { version: 4, land: validLand(cfg.land, 'land', E, N) };
+  if (!isObj(cfg)) { E.push('config must be an object { land, sea, camera }'); cfg = {}; }
+  if (cfg.version === undefined || cfg.version === 2 || cfg.version === 3 || cfg.version === 4) cfg = migrateConfig(cfg, N);
+  else if (cfg.version !== 5) E.push(`unknown config version ${cfg.version}`);
+  for (const k of Object.keys(cfg)) if (!['version', 'land', 'sea', 'haze', 'sky', 'camera'].includes(k)) E.push(`unknown key '${k}' in config`);
+  const out = { version: 5, land: validLand(cfg.land, 'land', E, N) };
   out.sea = rangeOf(cfg.sea, -4000, 8000, 0, 'sea', N);
   out.haze = rangeOf(cfg.haze, 0, 1, 0, 'haze', N);
-  out.size = rangeOf(cfg.size, 1000, 5000, 1500, 'size', N);
   const sk = isObj(cfg.sky) ? cfg.sky : {};
   if (cfg.sky !== undefined && !isObj(cfg.sky)) E.push("'sky' must be an object { time, weather }");
   for (const k of Object.keys(sk)) if (!['time', 'weather'].includes(k)) E.push(`unknown key '${k}' in sky`);
@@ -981,7 +993,7 @@ function rngOf(seed) { let a = (seed * 2654435761 + 12345) >>> 0; return () => {
 async function sourceLand(st, size, X, ctx) {
   const d = OPS[st.op];
   if (ctx.raw && (st.op === 'cone' || st.op === 'island')) st = { ...st, distance: 0, angle: 0 }; // a scatter copy is centred; the stamp places it
-  const raw = await bake(d, { size, seed: st.seed ?? 0, p: vals(d.params, st), cap: X.cap });
+  const raw = await bake(d, { size, seed: st.seed ?? 0, p: vals(d.params, st), res: X.res ?? LRES });
   return finish(raw); // every source gives metres
 }
 // union: fold the members into the land so far with the two-land mix pass (max, min, a weighted sum; mean is a running mean)
@@ -1014,6 +1026,11 @@ function gulliesLand(_prog, land, st, size, label) {
   const r = cpass('gullies', { uSrc: land.tex }, (U) => { gl.uniform1fv(U('uV'), [...p, 0, 0]); gl.uniform1f(U('uSeed'), st.seed ?? 0); gl.uniform1f(U('uSlope'), 1 / (size * DEMO)); }, land.res);
   return finish({ tex: r.t, res: land.res, fb: r.fb });
 }
+// the height a land declares: its source's `height` (the largest of a range); a land without one counts as 1
+function declaredHeight(list) {
+  const h = list?.[0]?.height, v = isRange(h) ? Math.max(...h) : h;
+  return isNum(v) && v > 0 ? v : 1;
+}
 async function stepLand(land, st, size, X, label, ctx) {
   const d = OPS[st.op];
   if (d.group === 'filter') {
@@ -1040,7 +1057,7 @@ async function stepLand(land, st, size, X, label, ctx) {
   } else if (st.op === 'mask') { bA = blurOf(land.tex, (0.05 * land.res) / size, land.res); tmp.push(bA); }
   const P4 = {
     blend: [st.weight, 0, 0, 0], detail: [0, st.strength, 0, 0], regions: [st.cell / 2, st.balance, st.softness, st.seed ?? 0],
-    multiply: [st.strength, 0, 0, 0], carve: [st.depth, 0, 0, 0], replace: [vals(d.params, st)[0], st.threshold, st.softness, size * DEMO], mask: [st.strength, 0, 0, 0],
+    multiply: [st.strength, 1 / declaredHeight(st.with), 0, 0], carve: [st.depth, 0, 0, 0], replace: [st.slope, st.height, st.softness, size * DEMO], mask: [st.strength, 1 / declaredHeight(st.with), 0, 0],
     warp: [(st.strength * 0.5) / (size * DEMO), 0, 0, 0], // strength arrives as a fraction of the land's radius (toL)
   }[st.op];
   const out = cpass('mix', { uA: land.tex, uB: other.tex, uBA: bA, uBB: bB }, (U) => { gl.uniform1i(U('uMode'), d.mode); gl.uniform4f(U('uP'), ...P4); }, res);
@@ -1067,15 +1084,15 @@ function resolveStep(st, salt, idx) {
 // then a copy of the `with` land (8 variants, ranges drawn per variant) stamped at each, one pass per copy.
 // The centres are laid in the world's own square cells (as wide as the widest spacing), the nearest the middle first, each cell drawn from its own seed and accepted
 // when clear of the centres already laid; so a bigger land only adds cells beyond the ones it had, and every centre stays where it was.
-const SCATTER_CAP = 400;
+const SCATTER_CAP = 2000;
 async function scatterLand(land, st, size, X, label, ctx) {
   const res = land.res, Lm = (size * DEMO) / 2, seed = (st.seed ?? 0) * 1000003 + ctx.salt * 7919 + 99;
   const [s0, s1] = isRange(st.spacing) ? st.spacing : [st.spacing, st.spacing], cs = Math.max(s0, s1);
   const kid = st.with[0], place = (n, whole) => { const v = kid[n]; return isRange(v) ? v : typeof v === 'number' ? [v, v] : whole; }; // a number is one place; a range a region
   const rKid = isRange(kid.radius) ? Math.max(...kid.radius) : typeof kid.radius === 'number' ? kid.radius : 0; // the whole land, inset so no copy is cut by the rim
-  const [d0, d1] = place('distance', [0, Math.max(0, Lm - rKid)]).map((v) => Math.min(v, Lm)), [a0, a1] = place('angle', [0, 360]), span = a1 >= a0 ? a1 - a0 : a1 + 360 - a0, e = st.evenness, give = Math.round(5 + 295 * e);
+  const [d0, d1] = place('distance', [0, 40 * cs]), [a0, a1] = place('angle', [0, 360]), span = a1 >= a0 ? a1 - a0 : a1 + 360 - a0, e = st.evenness, give = Math.round(5 + 295 * e);
   const need = 0.4 + 0.6 * e, slack = d1 - d0 < 1e-6 ? cs / 2 : 0; // evenness 0 lets centres crowd to 0.4 of the spacing, 1 holds the full spacing
-  const reach = Math.ceil((d1 + slack) / cs) + 1, cells = [];
+  const reach = Math.min(40, Math.ceil((d1 + slack) / cs) + 1), cells = [];
   for (let j = -reach; j <= reach; j++) for (let i = -reach; i <= reach; i++) cells.push([i, j, i * i + j * j]);
   cells.sort((p, q) => p[2] - q[2] || p[1] - q[1] || p[0] - q[0]);
   const pts = [], sp = [], vsel = [];
@@ -1097,17 +1114,19 @@ async function scatterLand(land, st, size, X, label, ctx) {
   const nV = 8, vars = [];
   for (let v = 0; v < nV; v++) vars.push(await landOf(st.with, size, X, { salt: ctx.salt * 16 + v + 1, raw: true }));
   let acc = land;
+  const [ox, oz] = X.off;
   for (const [pi, p] of pts.entries()) {
+    if (Math.abs(p[0] - ox) > Lm + rKid || Math.abs(p[1] - oz) > Lm + rKid) continue; // a copy wholly outside this bake
     const v = vars[Math.floor(vsel[pi] * nV)];
     const out = cpass('stamp', { uA: acc.tex, uB: v.tex }, (U) => {
-      gl.uniform2f(U('uOff'), Math.round((p[0] / Lm / 2) * v.res), Math.round((p[1] / Lm / 2) * v.res)); gl.uniform1f(U('uVRes'), v.res); gl.uniform1f(U('uBase'), 0);
+      gl.uniform2f(U('uShift'), Math.round(((p[0] - ox) / Lm / 2) * v.res), Math.round(((p[1] - oz) / Lm / 2) * v.res)); gl.uniform1f(U('uVRes'), v.res); gl.uniform1f(U('uBase'), 0);
       gl.uniform1i(U('uMode'), st.how === 'sum' ? 1 : 0); gl.uniform1f(U('uK'), st.softness);
     }, res);
     if (acc !== land) { gl.deleteFramebuffer(acc.fb); gl.deleteTexture(acc.tex); }
     acc = { tex: out.t, res, fb: out.fb };
   }
   const out = finish(acc);
-  if (capped) out.note = `scatter: capped at ${SCATTER_CAP} copies (raise spacing or narrow the distance)`;
+  if (capped && isRange(kid.distance) && kid.distance[1] < 40 * cs) out.note = `scatter: capped at ${SCATTER_CAP} copies (raise spacing or narrow the distance)`; // on the whole plane the copies simply end where the nearest ones do
   return out;
 }
 // a step as the pipeline reads it: lengths in metres become fractions of the land's radius (size is in DEMO units); heights stay in metres
@@ -1119,7 +1138,12 @@ function toL(st, size) {
   return o;
 }
 async function landOf(list, size, X, ctx = { salt: 0, raw: false }) {
-  const keyOf = (k) => JSON.stringify([size, X.cap, ctx.salt, ctx.raw, list.slice(0, k)]);
+  const prevOff = OFFV, Lm0 = (size * DEMO) / 2;
+  OFFV = ctx.raw ? [0, 0] : [X.off[0] / Lm0, X.off[1] / Lm0]; // a scatter copy is baked centred; the stamp places it
+  try { return await landOf1(list, size, X, ctx); } finally { OFFV = prevOff; }
+}
+async function landOf1(list, size, X, ctx) {
+  const keyOf = (k) => JSON.stringify([size, X.res, X.off, ctx.salt, ctx.raw, list.slice(0, k)]);
   const get = async (k, make) => {
     const key = keyOf(k);
     let l = X.cache.get(key);
@@ -1137,8 +1161,8 @@ async function landOf(list, size, X, ctx = { salt: 0, raw: false }) {
   return land;
 }
 // the land to show: the final land, in metres
-const buildFinal = (c, X) => landOf(c.land, c.size / DEMO, X);
-const GX = { cache: new Map(), used: new Set(), cap: Infinity };
+const buildFinal = (c, X) => landOf(c.land, MAP_M / DEMO, { res: LRES, ...X, off: [0, 0] }); // the map: the land round the centre, for places
+const GX = { cache: new Map(), used: new Set(), res: LRES, off: [0, 0] };
 function trim(X, trash, cap = 8) {
   for (const [k, l] of X.cache) { if (X.cache.size <= cap) break; if (!X.used.has(k)) { X.cache.delete(k); trash.push(l); } }
 }
@@ -1149,7 +1173,7 @@ function snapshot() {
   const r = (x) => +x.toFixed(3), deg = (x) => +((x * 180) / Math.PI).toFixed(2);
   const e = eyeTo ?? eye;
   const camera = pov === 'walk' ? { mode: 'walk', distance: +Math.hypot(e[0], e[2]).toFixed(1), angle: +((((Math.atan2(e[2], e[0]) * 180) / Math.PI) + 360) % 360).toFixed(2), yaw: deg(view.yaw), pitch: deg(view.pitch) } : { mode: 'orbit', yaw: deg(orbit.yaw), pitch: deg(orbit.pitch), range: Math.round(orbit.dist) };
-  return { version: 4, land: config.land, sea: config.sea, haze: config.haze, sky: config.sky, size: config.size, camera };
+  return { version: 5, land: config.land, sea: config.sea, haze: config.haze, sky: config.sky, camera };
 }
 let hashTimer = 0;
 function scheduleHash() {
@@ -1157,15 +1181,42 @@ function scheduleHash() {
   hashTimer = setTimeout(() => { try { history.replaceState(null, '', '#c=' + encodeURIComponent(JSON.stringify(snapshot()))); } catch {} }, 300);
 }
 
+// the levels on show: the same land at nested extents, centred on `org` (the eye in walk, the target from above); the outer ones are baked from nothing each time (their lands are not kept)
+let LV = null;
+const originNow = () => (pov === 'walk' ? [(eyeTo ?? eye)[0], (eyeTo ?? eye)[2]] : [orbit.tx, orbit.tz]);
+async function bakeLevels(c, L, org, n, X0 = GX) {
+  const X = { ...X0, off: org }, t0 = performance.now();
+  for (let k = 0; k < n; k++) {
+    const Xk = k >= 4 ? { ...X, cache: new Map(), used: new Set() } : X;
+    const land = await landOf(c.land, LEVELS_M[k] / DEMO, Xk);
+    toLayer(L, k, land);
+    if (k >= 4) freeAll(Xk);
+  }
+  gl.bindTexture(gl.TEXTURE_2D_ARRAY, L.h);
+  gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+  gl.finish();
+  Object.assign(L, { n, org, key: null });
+  window.__bake = { levels: n, ms: Math.round(performance.now() - t0) };
+}
+// the eye or target has moved far from the levels' centre: bake them again round the new one
+let releveling = false;
+async function relevel() {
+  if (!cur || !LV || releveling) return;
+  const o = originNow();
+  if (building) return; // the build in progress ends with the right centre
+  if (Math.max(Math.abs(o[0] - LV.org[0]), Math.abs(o[1] - LV.org[1])) < (pov === 'walk' ? 100 : 1)) return;
+  releveling = true; building = true;
+  try { await bakeLevels(structuredClone(config), LV, o, resCap === Infinity ? NL : 4); } catch (e) { lastError = String(e); } finally { building = false; releveling = false; }
+  frame();
+}
 async function build(live = false) {
   const c = structuredClone(config);
   if (!live) { $('status').textContent = 'baking ' + nameOf(c) + '...'; await new Promise((r) => setTimeout(r, 20)); }
   const trash = [];
-  GX.used = new Set(); GX.cap = resCap; problems.built = new Set();
+  GX.used = new Set(); GX.res = Math.min(LRES, resCap); problems.built = new Set();
   const b = await buildFinal(c, GX);
-  trim(GX, trash);
   const R = b.Sres, mid = Math.floor(R / 2), centreH = b.S[mid * R + mid];
-  cur = { b, size: c.size };
+  cur = { b, size: MAP_M };
   $('status').textContent = ''; showNotes();
   const lo = b.lo, hi = b.hi;
   cur.base = Math.min(lo, c.sea) - 0.08 * Math.max(1, hi - lo);
@@ -1184,6 +1235,9 @@ async function build(live = false) {
     if (full) fit(); else glideOrbit();
   }
   applyWater(spot, live, live ? null : c.camera.mode === 'walk' ? [c.camera.distance, c.camera.angle] : [0, 0]); // a live change glides to the new place; a new config stands where its camera says (an orbit stands at the centre)
+  LV ??= levelSet(NL);
+  await bakeLevels(c, LV, originNow(), resCap === Infinity ? NL : 4);
+  trim(GX, trash);
   for (const t of trash) dropLand(t);
   window.__ready = c.land[0].op + ':' + c.land.length;
   frame();
@@ -1273,7 +1327,7 @@ const povBtns = [['orbit', 'orbit'], ['walk', 'walk']].map(([id, t]) => {
 });
 let dragged = false;
 function povLabel() { povBtns.forEach(([id, b]) => b.classList.toggle('on', id === pov)); firstGrp.classList.toggle('on', pov === 'walk'); hint.textContent = pov === 'orbit' ? 'drag to turn the land' : 'drag to look around'; }
-function setPov(id) { if (pov === id) return; pov = id; if (pov === 'orbit') fit(); povLabel(); showSpots(); draw(); scheduleHash(); }
+function setPov(id) { if (pov === id) return; pov = id; if (pov === 'orbit') fit(); povLabel(); showSpots(); draw(); scheduleHash(); relevel(); }
 const placeSel = el('select', 'sel');
 placeSel.title = 'where to stand';
 placeSel.onchange = () => { spot = +placeSel.value; moveEye(cur.spots[spot].eye, true); scheduleHash(); };
@@ -1288,8 +1342,8 @@ fitB.onclick = () => { if (pov !== 'orbit') setPov('orbit'); fit(); draw(); sche
 bar.append(tmplB, seg, fitB, editB);
 function toggleDrawer(open = !document.body.classList.contains('edit')) { document.body.classList.toggle('edit', open); editB.classList.toggle('on', open); }
 function templateName() {
-  const k = JSON.stringify({ ...config, camera: undefined, size: undefined });
-  return TEMPLATES.find((t) => JSON.stringify({ ...complete(t.config), camera: undefined, size: undefined }) === k)?.name ?? null;
+  const k = JSON.stringify({ ...config, camera: undefined });
+  return TEMPLATES.find((t) => JSON.stringify({ ...complete(t.config), camera: undefined }) === k)?.name ?? null;
 }
 function updateBar() {
   tmplB.textContent = '';
@@ -1468,21 +1522,24 @@ function openGallery() {
     const im = el('img', 'pic'); im.alt = ''; im.draggable = false; im.style.aspectRatio = '2';
     bindThumb(im, t.config);
     tile.append(im, el('div', 'nm', t.name));
-    const pick = () => { m.close(); setConfig({ ...t.config, size: config.size, haze: config.haze, sky: config.sky }); /* size, haze and sky are the viewer's, not the template's */ renderPanel(); syncWater(); rebuild(true); scheduleHash(); };
+    const pick = () => { m.close(); setConfig({ ...t.config, haze: config.haze, sky: config.sky }); /* haze and sky are the viewer's, not the template's */ renderPanel(); syncWater(); rebuild(true); scheduleHash(); };
     tile.onclick = pick; tile.onkeydown = (e) => { if (e.key === 'Enter') pick(); };
     m.grid.append(tile);
   });
 }
 
 async function renderPreview(cfg) {
-  const c = complete(cfg), trash = [], X = { cache: new Map(), used: new Set(), cap: Infinity };
+  const c = complete(cfg), trash = [], X = { cache: new Map(), used: new Set(), res: LRES };
   const b = await buildFinal(c, X);
-  const lo = b.lo, hi = b.hi;
-  const info = { b, size: c.size, lo, hi, base: Math.min(lo, c.sea) - 0.08 * Math.max(1, hi - lo), top: Math.max(hi, c.sea), water: c.sea };
-  const saved = { cur, pov, orbit: { ...orbit }, eye, vy: view.yaw, vp: view.pitch };
+  const L = levelSet(4);
+  await bakeLevels(c, L, [0, 0], 4, X);
+  const lo = b.lo, hi = b.hi, size = MAP_M;
+  const info = { b, size, lo, hi, base: Math.min(lo, c.sea) - 0.08 * Math.max(1, hi - lo), top: Math.max(hi, c.sea), water: c.sea };
+  const saved = { cur, pov, orbit: { ...orbit }, eye, vy: view.yaw, vp: view.pitch, LV };
+  LV = L;
   // a tile is two squares side by side: an overview from above (aimed at the highest peak, the sun across the view) and a first-person view
   // (a high, visible target whose face to us is lit, looked at across the sun, never into it)
-  const size = c.size, R = b.Sres, toWorld = (v) => v;
+  const R = b.Sres, toWorld = (v) => v;
   const cx = (i) => ((i + 0.5) / R - 0.5) * size;
   const inDisc = (x, z) => x * x + z * z < (size * size) / 4;
   let pk = 0;
@@ -1514,12 +1571,13 @@ async function renderPreview(cfg) {
   };
   cur = info; pov = 'orbit';
   const oy = Math.atan2(-sz * 0.94 - sx * 0.34, -(sx * 0.94 - sz * 0.34)); // looks across the sun, a little away from it
-  fit(); orbit.dist *= 0.45 * Math.min(1, 1.6 / (size / DEMO)); Object.assign(orbit, { yaw: oy, pitch: 0.6, tx: peak[0], ty: peak[1], tz: peak[2] });
+  Object.assign(orbit, { dist: 900, yaw: oy, pitch: 0.6, tx: peak[0], ty: peak[1], tz: peak[2] });
   half(0);
   pov = 'walk'; eye = ex; view.yaw = Math.atan2(tx - ex[0], -(tz - ex[2])); view.pitch = 0;
   half(1);
   const url = c2.toDataURL('image/jpeg', 0.82);
-  cur = saved.cur; pov = saved.pov; Object.assign(orbit, saved.orbit); eye = saved.eye; view.yaw = saved.vy; view.pitch = saved.vp;
+  cur = saved.cur; pov = saved.pov; Object.assign(orbit, saved.orbit); eye = saved.eye; view.yaw = saved.vy; view.pitch = saved.vp; LV = saved.LV;
+  dropLevels(L);
   draw();
   for (const t of trash) gl.deleteTexture(t);
   freeAll(X);
@@ -1558,13 +1616,12 @@ function renderPanel() {
   const bd = el('div', 'dbody');
   for (const e of problems.errors) bd.append(el('div', 'err', 'error: ' + e));
   const bn = el('div'); bn.id = 'bnotes'; bd.append(bn); showNotes();
-  // size and sea: the land's own settings; size is kept when a template is loaded
+  // sea: the land's own setting
   const lc = el('section', 'card'), lh = el('div', 'chead');
   lh.append(el('h3', '', 'Land'));
   const sea = sliderRow({ label: 'sea (m)', min: -500, max: 1500, step: 5 }, () => config.sea, (v) => { config.sea = v; if (cur) { applyWater(); draw(); } scheduleHash(); updateBar(); });
   waterSync = sea.sync;
   lc.append(lh,
-    sliderRow({ label: 'size (m)', min: 1000, max: 5000, step: 100 }, () => config.size, (v) => { config.size = v; needFit = 'full'; changed(); updateBar(); }).row,
     sea.row,
     sliderRow({ label: 'haze', min: 0, max: 1, step: 0.01 }, () => config.haze, (v) => { config.haze = v; draw(); scheduleHash(); }).row);
   bd.append(lc, ...landEditor(config.land, 0, ''));
@@ -1756,6 +1813,12 @@ canvas.addEventListener('pointermove', (e) => {
   drag = [e.clientX, e.clientY];
   frame();
 });
+canvas.addEventListener('wheel', (e) => { // from above: zoom between a few hundred metres and the whole cap
+  if (pov !== 'orbit') return;
+  e.preventDefault();
+  orbit.dist = Math.min(fitTarget().dist * 1.3, Math.max(300, orbit.dist * Math.exp(e.deltaY * 0.0012)));
+  frame(); scheduleHash();
+}, { passive: false });
 addEventListener('resize', frame);
 
 function lookAt(e, f) {
@@ -1774,7 +1837,7 @@ void main() { vDir = aDir; gl_Position = uProj * uView * vec4(uC + aDir * uR, 1.
 const DOME_FS = `#version 300 es
 precision highp float;
 in vec3 vDir; uniform samplerCube uSky; out vec4 o;
-void main() { vec3 d = normalize(vDir); o = vec4(texture(uSky, vec3(d.x, d.y, -d.z)).rgb, 1.0); }`; // the library's +Z is north, the lab's -Z
+void main() { vec3 d = normalize(vDir); d.y = max(d.y, 0.012); d = normalize(d); o = vec4(texture(uSky, vec3(d.x, d.y, -d.z)).rgb, 1.0); }`; // never below the horizon (the library's ground colour would show as a band where the land meets the dome) // the library's +Z is north, the lab's -Z
 const dprog = program(DOME_VS, DOME_FS, 'dome');
 const DLAT = 24, DLON = 64;
 const dvao = gl.createVertexArray();
@@ -1795,6 +1858,51 @@ let domeCount = 0;
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
   const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix), gl.STATIC_DRAW);
   gl.bindVertexArray(null);
+}
+// the sun and the moon from above: spheres on the dome where the library's discs are, each exactly covering its disc as seen from the dome's centre (its angular radius).
+// The sun glows; the moon is lit by the sun, so its phase shows.
+const BODY_VS = `#version 300 es
+precision highp float;
+uniform mat4 uView, uProj; uniform vec3 uC; uniform float uR; layout(location = 0) in vec3 aDir; out vec3 vN;
+void main() { vN = aDir; gl_Position = uProj * uView * vec4(uC + aDir * uR, 1.0); }`;
+const BODY_FS = `#version 300 es
+precision highp float;
+in vec3 vN; uniform vec3 uCol, uSunD; uniform int uMoon; out vec4 o;
+void main() {
+  vec3 c = uCol;
+  if (uMoon == 1) c *= 0.03 + 0.97 * smoothstep(-0.04, 0.12, dot(normalize(vN), uSunD));
+  o = vec4(pow(c, vec3(1.0 / 2.2)), 1.0);
+}`;
+const bprog = program(BODY_VS, BODY_FS, 'body');
+const bvao = gl.createVertexArray();
+let bodyCount = 0;
+{
+  const v = [], ix = [], LA = 16, LO = 32;
+  for (let i = 0; i <= LA; i++) for (let j = 0; j <= LO; j++) { const el = (i / LA - 0.5) * Math.PI, az = (j / LO) * Math.PI * 2; v.push(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)); }
+  for (let i = 0; i < LA; i++) for (let j = 0; j < LO; j++) { const a = i * (LO + 1) + j, b = a + 1, c = a + LO + 1, d = c + 1; ix.push(a, c, b, b, c, d); }
+  bodyCount = ix.length;
+  gl.bindVertexArray(bvao);
+  const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+  const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix), gl.STATIC_DRAW);
+  gl.bindVertexArray(null);
+}
+const SUN_ANG = (0.266563 * Math.PI) / 180, MOON_ANG = (0.272481 * Math.PI) / 180; // the library's angular radii (its celestial mechanics: sunRadius, moonRadius)
+function drawBodies(V, P, c) { // c: the dome's centre
+  gl.useProgram(bprog);
+  const B = (n) => gl.getUniformLocation(bprog, n);
+  gl.uniformMatrix4fv(B('uView'), false, V); gl.uniformMatrix4fv(B('uProj'), false, P);
+  gl.uniform3f(B('uC'), ...c);
+  gl.uniform3f(B('uSunD'), ...LIGHT.sunPos);
+  gl.bindVertexArray(bvao);
+  const D = R_BUILD * 0.99;
+  for (const [dir, ang, col, moon, vis] of [[LIGHT.sunPos, SUN_ANG, LIGHT.sunBody, 0, LIGHT.sunSeen], [LIGHT.moonPos, MOON_ANG, [0.8, 0.82, 0.88], 1, LIGHT.moonSeen]]) {
+    if (dir[1] <= 0 || vis < 0.05) continue; // below the cap's horizon, or hidden by the weather
+    gl.uniform3f(B('uCol'), ...col); gl.uniform1i(B('uMoon'), moon);
+    gl.uniform3f(B('uC'), c[0] + dir[0] * D, c[1] + dir[1] * D, c[2] + dir[2] * D); // the sphere's centre
+    gl.uniform1f(B('uR'), D * Math.sin(ang));
+    gl.drawElements(gl.TRIANGLES, bodyCount, gl.UNSIGNED_SHORT, 0);
+  }
 }
 // ---- the live sky: one persistent library renderer, its state eased by the library's own StateAnimator, everything we derive read from that state each frame ----
 const WRAP = 4096; // the library's clock wrap (seconds)
@@ -1836,6 +1944,8 @@ function updateLight(S, dt, now) { // the key light from the eased state (exact,
   LIGHT.sunVis = key ? key.visibility : 0;
   LIGHT.sunDir = [d[0], d[1], -d[2]];
   LIGHT.day = smooth01(-0.17, 0.14, Ls.sun.direction[1]);
+  for (const [name, b] of [['sun', Ls.sun], ['moon', Ls.moon]]) if (b) { LIGHT[name + 'Pos'] = [b.direction[0], b.direction[1], -b.direction[2]]; LIGHT[name + 'Seen'] = b.visibility; }
+  if (Ls.sun) LIGHT.sunBody = Ls.sun.color.map((x) => x / Math.max(...Ls.sun.color, 1e-4));
   const m = r.ready && now - SKY.lastProbe > 100 ? r.probe(0, S, undefined, 0, 0, { grid: [2, 2], environment: true }) : null;
   if (m?.environment) {
     SKY.lastProbe = now;
@@ -2133,8 +2243,8 @@ function drawPrecip(V, P, e, w, h) { // the resolved scene to the screen with ra
   gl.uniform3f(Q('uEye'), ...e); gl.uniform3f(Q('uS'), V[0], V[4], V[8]); gl.uniform3f(Q('uU'), V[1], V[5], V[9]); gl.uniform3f(Q('uF'), -V[2], -V[6], -V[10]);
   gl.uniform3f(Q('uK'), asp / ft, 1 / ft, P[9]);
   gl.uniform1f(Q('uP10'), P[10]); gl.uniform1f(Q('uP14'), P[14]);
-  const y0 = cur.water ?? 0, size = cur.size ?? 1;
-  gl.uniform3f(Q('uC'), 0, y0, 0); gl.uniform1f(Q('uR'), size * 0.5); gl.uniform1f(Q('uY0'), y0); gl.uniform1f(Q('uSize'), size);
+  const y0 = (cur.water ?? 0) - R_BUILD ** 2 / (2 * R_EARTH), size = 2 * R_BUILD;
+  gl.uniform3f(Q('uC'), orbit.tx, y0, orbit.tz); gl.uniform1f(Q('uR'), R_BUILD); gl.uniform1f(Q('uY0'), y0); gl.uniform1f(Q('uSize'), size);
   gl.uniform1i(Q('uOrbit'), orbitV ? 1 : 0);
   gl.uniform1f(Q('uPxAng'), FOV / h / (0.55 * SKY.scale)); // a pixel of the sky the library draws, in radians
   gl.uniform1f(Q('uT'), SKY.T); gl.uniform1f(Q('uRain'), LIGHT.rain); gl.uniform1f(Q('uSnow'), LIGHT.snow); gl.uniform1f(Q('uWind'), LIGHT.wind);
@@ -2157,9 +2267,9 @@ function frame() {
 }
 const draw = frame;
 function drawNow() {
-  if (!cur) return;
+  if (!cur || !LV || !LV.n) return;
   dirty = false;
-  ensureShade(cur.b);
+  ensureShade(LV);
   const dpr = Math.min(devicePixelRatio || 1, 1.5);
   const w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -2181,7 +2291,8 @@ function drawNow() {
     e = eye;
   }
   const V = lookAt(e, f);
-  const fov = FOV, ft = 1 / Math.tan(fov / 2), asp = w / h, nr = pov === 'orbit' ? 2 : 0.3, fr = 2000 + 2 * (cur.size ?? 1000) + (pov === 'orbit' ? orbit.dist : 0);
+  const fov = FOV, ft = 1 / Math.tan(fov / 2), asp = w / h, nr = pov === 'orbit' ? Math.max(1, orbit.dist * 0.002) : 0.5, fr = 2.2 * R_BUILD + (pov === 'orbit' ? orbit.dist : 0);
+  const mid = pov === 'orbit' ? [orbit.tx, orbit.tz] : [e[0], e[2]]; // the rings' centre and the curve's: the eye, or the target
   const P = [ft / asp, 0, 0, 0, 0, ft, 0, 0, 0, 0, (fr + nr) / (nr - fr), -1, 0, 0, (2 * fr * nr) / (nr - fr), 0];
   if (pov !== 'orbit') P[9] = ft * Math.tan(view.pitch); // shift lens: slide the picture instead of tilting
   gl.useProgram(tprog);
@@ -2191,24 +2302,17 @@ function drawNow() {
   gl.uniform3f(U('uEye'), ...e);
   gl.uniform3f(U('uSun'), ...SUN);
   setLightUniforms(tprog, U);
-  const G = drag || spin ? Math.min(1024, gridOf(cur.size / DEMO)) : gridOf(cur.size / DEMO); // a coarser grid while the view is moving
-  ensureGrid(G);
-  gl.uniform1i(U('uG'), G);
-  gl.uniform1f(U('uSize'), cur.size);
-  gl.uniform1f(U('uBase'), cur.base ?? -0.2);
+  ensureMesh();
+  setMesh(tprog, mid, LV);
   gl.uniform1f(U('uHaze'), config.haze ?? 0);
   gl.uniform2f(U('uHazeR'), ...hazeRange(e));
-  gl.uniform1f(U('uRes'), cur.b.res);
-  gl.activeTexture(gl.TEXTURE0);
-  gl.bindTexture(gl.TEXTURE_2D, cur.b.tex);
-  gl.uniform1i(U('uH'), 0);
-  gl.activeTexture(gl.TEXTURE1);
-  gl.bindTexture(gl.TEXTURE_2D, cur.b.shade.tex);
-  gl.uniform1i(U('uShade'), 1);
+  gl.uniform1f(U('uVis'), visibilityM());
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, LV.h); gl.uniform1i(U('uHA'), 0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, LV.sh); gl.uniform1i(U('uSA'), 1);
   gl.activeTexture(gl.TEXTURE0);
   gl.bindVertexArray(tvao);
-  gl.drawElements(gl.TRIANGLES, pov === 'orbit' ? gridCount : gridTerrain, gl.UNSIGNED_INT, 0);
-  // water after the land; pushed back a little in depth so the land's own sides win where they coincide
+  gl.drawElements(gl.TRIANGLES, meshCount, gl.UNSIGNED_INT, 0);
+  // water after the land (no depth offset: at a grazing angle a slope-scaled offset would push the far water behind the land)
   gl.useProgram(wprog);
   const W = (n) => gl.getUniformLocation(wprog, n);
   gl.uniformMatrix4fv(W('uView'), false, V);
@@ -2216,26 +2320,26 @@ function drawNow() {
   gl.uniform3f(W('uEye'), ...e);
   gl.uniform3f(W('uSun'), ...SUN);
   setLightUniforms(wprog, W);
-  gl.uniform1f(W('uSize'), cur.size);
+  setMesh(wprog, mid, null);
   gl.uniform1f(W('uW'), (cur.water ?? 0));
-  gl.uniform1f(W('uBase'), cur.base ?? -0.2);
+  gl.uniform1f(W('uVis'), visibilityM());
   gl.uniform3f(W('uKey'), ...LIGHT.sunDir); gl.uniform1f(W('uWind'), LIGHT.wind); gl.uniform1f(W('uRain'), LIGHT.rain); gl.uniform1f(W('uDay'), LIGHT.day);
   gl.uniform1f(W('uSunVis'), LIGHT.sunVis); gl.uniform1f(W('uPxAng'), FOV / h); gl.uniform1f(W('uHaveSky'), skyReady ? 1 : 0);
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_CUBE_MAP, skyTex); gl.uniform1i(W('uSkyC'), 2); gl.activeTexture(gl.TEXTURE0);
   gl.uniform1f(W('uHaze'), config.haze ?? 0);
   gl.uniform2f(W('uHazeR'), ...hazeRange(e));
-  gl.enable(gl.POLYGON_OFFSET_FILL);
-  gl.polygonOffset(2, 2);
-  gl.bindVertexArray(wvao);
-  gl.drawArrays(gl.TRIANGLES, 0, pov === 'orbit' ? 9 * WSEG : 3 * WSEG);
-  gl.disable(gl.POLYGON_OFFSET_FILL);
+  gl.bindVertexArray(tvao);
+  gl.drawElements(gl.TRIANGLES, meshCount, gl.UNSIGNED_INT, 0);
   if (skyReady && pov === 'orbit') { // the dome last: the land occludes it; its far inside shows behind the land; no haze
     gl.useProgram(dprog);
     const D = (n) => gl.getUniformLocation(dprog, n);
     gl.uniformMatrix4fv(D('uView'), false, V);
     gl.uniformMatrix4fv(D('uProj'), false, P);
-    gl.uniform3f(D('uC'), 0, (cur.water ?? 0), 0); // the dome rests on the land's rim at the drawn sea level
-    gl.uniform1f(D('uR'), (cur.size ?? 1) * 0.5);
+    const dc = [mid[0], (cur.water ?? 0) - R_BUILD ** 2 / (2 * R_EARTH), mid[1]]; // the dome rests on the cap's rim, at the rim's drawn sea level
+    drawBodies(V, P, dc);
+    gl.useProgram(dprog);
+    gl.uniform3f(D('uC'), ...dc);
+    gl.uniform1f(D('uR'), R_BUILD);
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_CUBE_MAP, skyTex);
     gl.uniform1i(D('uSky'), 2);
