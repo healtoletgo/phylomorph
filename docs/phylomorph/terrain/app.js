@@ -225,11 +225,11 @@ const bandRings = (B, R) => (R >= B.end ? B.nb : R <= B.r0 ? 0 : B.il > 0 ? (R <
 // (rAF intervals, so a still picture counts for nothing) and, where the browser has EXT_disjoint_timer_query_webgl2, our own GPU ms; it steps down at
 // once on a slow median, and up only after seconds of headroom, never into a tier that failed in the last 90 s.
 const TIERS = [
-  { na: 720, lres: 1024, dpr: 1.5, msaa: 4, skyRes: 1, skyFps: 30, cloud: 1, faceW: 256, faceO: 384, faceMs: 120, faceOMs: 100, part: 10000, spl: 1200 },
-  { na: 528, lres: 1024, dpr: 1.25, msaa: 4, skyRes: 0.85, skyFps: 30, cloud: 0.75, faceW: 256, faceO: 256, faceMs: 160, faceOMs: 150, part: 7000, spl: 800 },
-  { na: 384, lres: 512, dpr: 1, msaa: 2, skyRes: 0.7, skyFps: 30, cloud: 0.75, faceW: 192, faceO: 256, faceMs: 220, faceOMs: 220, part: 5000, spl: 600 },
-  { na: 288, lres: 512, dpr: 1, msaa: 0, skyRes: 0.55, skyFps: 24, cloud: 0.5, faceW: 128, faceO: 192, faceMs: 300, faceOMs: 300, part: 3000, spl: 400 },
-  { na: 192, lres: 512, dpr: 0.75, msaa: 0, skyRes: 0.45, skyFps: 20, cloud: 0.5, faceW: 128, faceO: 128, faceMs: 450, faceOMs: 450, part: 1500, spl: 200 },
+  { rays: 1, na: 720, lres: 1024, dpr: 1.5, msaa: 4, skyRes: 1, skyFps: 30, cloud: 1, faceW: 256, faceO: 384, faceMs: 120, faceOMs: 100, part: 10000, spl: 1200 },
+  { rays: 1, na: 528, lres: 1024, dpr: 1.25, msaa: 4, skyRes: 0.85, skyFps: 30, cloud: 0.75, faceW: 256, faceO: 256, faceMs: 160, faceOMs: 150, part: 7000, spl: 800 },
+  { rays: 1, na: 384, lres: 512, dpr: 1, msaa: 2, skyRes: 0.7, skyFps: 30, cloud: 0.75, faceW: 192, faceO: 256, faceMs: 220, faceOMs: 220, part: 5000, spl: 600 },
+  { rays: 0, na: 288, lres: 512, dpr: 1, msaa: 0, skyRes: 0.55, skyFps: 24, cloud: 0.5, faceW: 128, faceO: 192, faceMs: 300, faceOMs: 300, part: 3000, spl: 400 },
+  { rays: 0, na: 192, lres: 512, dpr: 0.75, msaa: 0, skyRes: 0.45, skyFps: 20, cloud: 0.5, faceW: 128, faceO: 128, faceMs: 450, faceOMs: 450, part: 1500, spl: 200 },
 ];
 const GOV = { tier: PHONE ? 2 : 0, pinned: false, ms: [], since: 0, lastBusy: 0, drawn: 0, skyDrew: false, failUntil: [], gpu: null, gpuSky: null, q: [], raf: 0, shown: '', fpsAt: 0 };
 let QT = TIERS[GOV.tier], LVRES = QT.lres; // LVRES: the texels across a level (512 at the lower tiers)
@@ -243,7 +243,7 @@ function applyTier(i) {
     rebuild(false);
   }
   PART_MAX = QT.part; SPLASH_MAX = QT.spl;
-  if (SKY.r) { SKY.size = ''; SKY.fresh = true; SKY.r.cloudScale = QT.cloud; }
+  if (SKY.r) { SKY.size = ''; SKY.fresh = true; SKY.r.cloudScale = QT.cloud; applyRays(); }
   frame();
 }
 window.__tris = () => ({ tris: TRI.last, calls: TRI.calls, frames: TRI.frames });
@@ -1138,6 +1138,23 @@ function validWeather(w, E, N) {
   }
   return o;
 }
+// the night sky and the rest of what the sky shows: one defaults table (the panel's switches write 0 or these; the config's absent keys read these)
+// meteors are a ZHR in the thousands: a ZHR counts the whole sky and a view covers a fraction of it, so a watchable rate is not a real shower's
+const CELESTIALS = ['dark-sky', 'rural', 'suburban', 'city', 'perseids', 'geminids', 'aurora']; // the library's celestial names
+const SKY_DEFAULT = { celestial: { bortle: 2, meteors: 3000, radiant: null, aurora: 0.5 }, rays: 1, contrails: 0.15 };
+const CEL_RANGE = { bortle: [1, 9], meteors: [0, 20000], aurora: [0, 1] };
+function validCelestial(c, E, N) {
+  if (c === undefined) return { ...SKY_DEFAULT.celestial };
+  if (typeof c === 'string') { if (!CELESTIALS.includes(c)) E.push(`sky celestial must be one of ${CELESTIALS.join(', ')}, or an object { bortle, meteors, radiant, aurora }`); return CELESTIALS.includes(c) ? c : { ...SKY_DEFAULT.celestial }; }
+  if (!isObj(c)) { E.push('sky celestial must be a preset name or an object'); return { ...SKY_DEFAULT.celestial }; }
+  const o = { ...SKY_DEFAULT.celestial };
+  for (const k of Object.keys(c)) {
+    if (k === 'radiant') { if (c[k] === null || (Array.isArray(c[k]) && c[k].length === 2 && c[k].every(Number.isFinite))) o[k] = c[k]; else E.push('radiant must be null or [elevation, azimuth] in radians'); }
+    else if (CEL_RANGE[k]) o[k] = rangeOf(c[k], ...CEL_RANGE[k], SKY_DEFAULT.celestial[k], 'celestial ' + k, N);
+    else E.push(`unknown key '${k}' in sky celestial`);
+  }
+  return o;
+}
 function validate(cfg) {
   const E = [], N = [];
   if (!isObj(cfg)) { E.push('config must be an object { land, sea, sky, camera }'); cfg = {}; }
@@ -1148,9 +1165,9 @@ function validate(cfg) {
   const out = { version: 6, land: validLand(cfg.land, 'land', E, N) };
   out.sea = rangeOf(cfg.sea, -4000, 8000, 0, 'sea', N);
   const sk = isObj(cfg.sky) ? cfg.sky : {};
-  if (cfg.sky !== undefined && !isObj(cfg.sky)) E.push("'sky' must be an object { weather }");
-  for (const k of Object.keys(sk)) if (k !== 'weather') E.push(`unknown key '${k}' in sky` + (k === 'time' ? ' (time is in camera)' : ''));
-  out.sky = { weather: validWeather(sk.weather, E, N) };
+  if (cfg.sky !== undefined && !isObj(cfg.sky)) E.push("'sky' must be an object { weather, celestial, rays, contrails }");
+  for (const k of Object.keys(sk)) if (!['weather', 'celestial', 'rays', 'contrails'].includes(k)) E.push(`unknown key '${k}' in sky` + (k === 'time' ? ' (time is in camera)' : ''));
+  out.sky = { weather: validWeather(sk.weather, E, N), celestial: validCelestial(sk.celestial, E, N), rays: rangeOf(sk.rays, 0, 1, SKY_DEFAULT.rays, 'sky rays', N), contrails: rangeOf(sk.contrails, 0, 1, SKY_DEFAULT.contrails, 'sky contrails', N) };
   out.camera = validCamera(cfg.camera, E, N);
   return { cfg: out, errors: E, notes: N };
 }
@@ -1533,6 +1550,11 @@ const IC = { // one icon set: 24 grid, 1.8 stroke, round
   visibility: svg('<path d="M4 7h16M2 12h14M6 17h14"/>'),
   rain: svg('<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>'),
   snow: svg('<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5"/>'),
+  aurora: svg('<path d="M4 20c1-6 1-10 4-14M9 20c1-5 2-9 6-13M15 20c0-5 2-8 5-10"/>'),
+  meteors: svg('<path d="M20 4L7 17M20 4l-6 1M20 4l-1 6M5 12l-2 2M10 19l-2 2"/>'),
+  rays: svg('<circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'),
+  contrails: svg('<path d="M3 17c6 0 9-1 13-5M16 12l5-2.5M16 12l2.5 5"/>'),
+  stars: svg('<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.7 1.8L21.5 18.5l-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z"/>'),
   orbit: svg('<path d="M3 9l9-5 9 5-9 5-9-5z"/><path d="M3 9v6l9 5 9-5V9"/>'),
   walk: svg('<path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/>'),
   fit: svg('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>'),
@@ -1656,12 +1678,37 @@ const skyParts = {}; // the sky block's controls: the time ribbon, the preset se
     for (const k of Object.keys(ctl)) { o[k] = fromPos[k] ? fromPos[k](+ctl[k].value) : +ctl[k].value; paint(ctl[k]); } shown(o); o.precipitationType = ptype;
     config.sky.weather = validWeather(o, [], []); window.__skyChanged(); scheduleHash();
   };
+  // more of the sky: aurora, meteors, rays, contrails, dark sky. A switch (the icon) writes 0 or the default from SKY_DEFAULT; a celestial preset's name reads through the library's presets
+  const nx = el('div', 'wx nx'), sctl = {}, souts = {};
+  const sfmt = { aurora: (x) => Math.round(x * 100) + '%', meteors: (x) => Math.round(x) + ' ZHR', rays: (x) => Math.round(x * 100) + '%', contrails: (x) => Math.round(x * 100) + '%', bortle: (x) => 'Bortle ' + x.toFixed(x % 1 ? 1 : 0) };
+  const srng = { aurora: [0, 1, 0.01], meteors: [0, 10000, 50], rays: [0, 1, 0.01], contrails: [0, 1, 0.01], bortle: [1, 9, 0.5] };
+  const celOf = () => { const c = config.sky.celestial, p = typeof c === 'string' ? window.__atmo?.CELESTIAL_PRESETS?.[c] : c; return { ...SKY_DEFAULT.celestial, ...p }; };
+  const getS = { aurora: () => celOf().aurora, meteors: () => celOf().meteors, bortle: () => celOf().bortle, rays: () => config.sky.rays, contrails: () => config.sky.contrails };
+  const setS = (k, v) => {
+    if (k === 'rays' || k === 'contrails') config.sky[k] = v; else config.sky.celestial = { ...celOf(), [k]: v };
+  };
+  const addS = (k, icon, word, canOff) => {
+    const [lo, hi, st] = srng[k], i = document.createElement('input'); i.type = 'range'; i.min = lo; i.max = hi; i.step = st; i.setAttribute('aria-label', word); sctl[k] = i; souts[k] = el('output', '', '');
+    let g;
+    if (canOff) {
+      const b = el('button', 'gi tog'); b.type = 'button'; b.innerHTML = icon; b.title = word + ' (tap: off, or the default)'; b.setAttribute('aria-label', word);
+      b.onclick = () => { const d = k === 'rays' || k === 'contrails' ? SKY_DEFAULT[k] : SKY_DEFAULT.celestial[k]; setS(k, getS[k]() > 0 ? 0 : d); syncMore(); window.__skyChanged(); scheduleHash(); };
+      g = grp(b, word, i, souts[k]);
+    } else g = grp(icon, word, i, souts[k]);
+    i.oninput = () => { setS(k, +i.value); syncMore(); window.__skyChanged(); scheduleHash(); };
+    nx.append(g);
+  };
+  addS('bortle', IC.stars, 'dark sky (Bortle scale: 1 darkest)', false); addS('aurora', IC.aurora, 'aurora', true); addS('meteors', IC.meteors, 'meteors (ZHR, a watchable rate, not a real shower)', true);
+  addS('rays', IC.rays, 'sunbeams through cloud', true); addS('contrails', IC.contrails, 'contrails', true);
+  const syncMore = () => { for (const k of Object.keys(sctl)) { const v = getS[k](); sctl[k].value = v; paint(sctl[k]); souts[k].textContent = sfmt[k](v); } };
+  const moreB = el('button', 'btn more'); moreB.type = 'button'; moreB.innerHTML = IC.more + '<span>more sky</span>'; moreB.setAttribute('aria-expanded', 'false');
+  nx.hidden = true; moreB.onclick = () => { nx.hidden = !nx.hidden; moreB.setAttribute('aria-expanded', String(!nx.hidden)); };
   for (const i of Object.values(ctl)) i.oninput = moved;
   tg.onclick = () => { ptype = ptype === 'rain' ? 'snow' : 'rain'; showType(); moved(); };
   w.onchange = () => { if (w.value === 'custom') return sync(); config.sky.weather = w.value; window.__skyChanged(); window.__syncSky(); scheduleHash(); };
-  window.__syncSky = sync; sync();
+  window.__syncSky = () => { sync(); syncMore(); }; sync(); syncMore();
   new ResizeObserver(drawRibbon).observe(cv);
-  Object.assign(skyParts, { ribbon: cv, preset: w, wx });
+  Object.assign(skyParts, { ribbon: cv, preset: w, wx, more: [moreB, nx] });
 }
 // ---- the panel: Land (the template, edit), Camera (walk or orbit, the place or fit, the time), Sky (the weather); a footer with the build and the frame rate ----
 const panel = el('div', 'glass'); panel.id = 'panel';
@@ -1684,7 +1731,7 @@ const ver = el('span', 'ver'), perfEl = el('span', 'perf');
 const foot = el('div', 'pfoot'); foot.append(ver, perfEl);
 const ptog = iconBtn(IC.down, 'hide the controls', 'ptog'); ptog.setAttribute('aria-expanded', 'true');
 const pbody = el('div', 'pbody');
-const skySec = el('section', 'psec'), skyHead = prow(el('h2', 'pt', 'Sky'), skyParts.preset); skyHead.classList.add('shead'); skySec.append(skyHead, skyParts.wx); // the preset sits on the section's own row
+const skySec = el('section', 'psec'), skyHead = prow(el('h2', 'pt', 'Sky'), skyParts.preset); skyHead.classList.add('shead'); skySec.append(skyHead, skyParts.wx, ...skyParts.more); // the preset sits on the section's own row
 pbody.append(psec('Land', prow(tmplB, editB)), psec('Camera', prow(seg, placeSel, fitB), skyParts.ribbon), skySec, foot);
 panel.append(ptog, pbody); document.body.append(panel);
 let collapsed = false; try { collapsed = localStorage.getItem('terrain-panel') === 'closed'; } catch {}
@@ -2642,11 +2689,22 @@ let skyReady = false;
 // the sky is drawn dry: falling rain or snow is ours (particles), and greys nothing; the clouds slider sets how overcast it is, visibility how thick the air
 const wxOf = (w) => (typeof w === 'string' ? window.__atmo?.WEATHER_PRESETS?.[w] : w);
 const dryWeather = () => { const p = wxOf(config.sky.weather); return p ? { ...p, precipitation: 0 } : config.sky.weather; };
-const skyConditions = () => ({ time: config.camera.time, weather: dryWeather(), particles: { precipitation: false }, lens: { droplets: false, flare: false, vignette: false } });
+// The rainbow adapter: the library draws a rainbow only from rain in its own state (u_rain > 0.01, full from 0.25), and we draw the sky dry. So while our rain falls
+// with the sun up, the sky is given a trace of rain: 2.5 mm/h is rain 0.25 there, the least that shows the whole bow (it adds a little haze, nothing else we read). Snow and night get none.
+const RAINBOW_TRACE = 2.5;
+function rainbowTrace(dry) {
+  const A = window.__atmo, p = wxOf(config.sky.weather);
+  if (!A || !p || p.precipitationType === 'snow' || !(p.precipitation > 0.05)) return dry;
+  const sun = A.celestialLights(A.resolveConditions({ time: config.camera.time, weather: dry }), A.DEFAULT_CAMERA, 1).sun;
+  return sun.direction[1] > 0 ? { ...dry, precipitation: RAINBOW_TRACE } : dry;
+}
+const skyConditions = () => ({ time: config.camera.time, weather: rainbowTrace(dryWeather()), celestial: config.sky.celestial, particles: { precipitation: false, contrails: config.sky.contrails }, lens: { droplets: false, flare: false, vignette: false } });
+// the rays: the sky's own setting, dropped by the governor's lower tiers (the cloudy frame's two passes are the cost)
+const applyRays = () => { if (SKY.r) SKY.r.rays = config.sky.rays * QT.rays; };
 function initSky() {
   const A = window.__atmo;
   if (SKY.r || !A || !config?.sky) return;
-  const r = new A.AtmosphereRenderer(SKY.canvas, { timing: true, cloudScale: QT.cloud, onReady: (ok) => { SKY.ok = ok; frame(); } });
+  const r = new A.AtmosphereRenderer(SKY.canvas, { timing: true, cloudScale: QT.cloud, rays: config.sky.rays * QT.rays, onReady: (ok) => { SKY.ok = ok; frame(); } });
   SKY.r = r;
   SKY.target = A.resolveConditions(skyConditions());
   SKY.anim = new A.StateAnimator(SKY.target);
@@ -2667,6 +2725,7 @@ window.__skyChanged = (scrub = false) => {
   window.__syncSky?.();
   if (!SKY.anim) return;
   SKY.target = window.__atmo.resolveConditions(skyConditions());
+  applyRays();
   SKY.wet = null; // re-read how hard it falls
   if (scrub) { // dragging the time: the sun, moon and stars go straight there (the weather still eases)
     const c = SKY.anim.current;
