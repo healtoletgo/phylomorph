@@ -16,3 +16,4 @@ docs/srv.pid
 
 # experimental spikes with third-party code and licenses: local only, never committed
 spikes/
+.claude/worktrees/

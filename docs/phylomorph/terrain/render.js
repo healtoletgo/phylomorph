@@ -2,10 +2,10 @@
 // when that is not available (app.js, `?inpage`), over a MessageChannel: the same messages either way. It never touches the page: it is told what to show and says what it did.
 //   page -> renderer: init {phone}, config {config, build, seq, ...}, camera {mode, x, z, gx, gz, yaw, pitch, fov, orbit, rev, settle}, viewport {w, h, dpr, inset, hidden}, debug {id, what, args}
 //   renderer -> page: status {phase: baking | built | view | ready | error, ...}, spots {list, index, to, animate, rev}, stats {fps, tier, pinned, t1}, lost, error {text}, debug {id, result}
-import * as A from './vendor/atmosphere/atmosphere.js?v=2026-12-09T20%3A38%3A49.311Z';
-import SRC_GLSL from './sources.js?v=2026-12-09T20%3A38%3A49.311Z';
-import { OPS, vals, isRange, isNum, stepParams, nameOf } from './language.js?v=2026-12-09T20%3A38%3A49.311Z';
-import { lookAt, R_EARTH, FOV0, FOV_ORBIT } from './view.js?v=2026-12-09T20%3A38%3A49.311Z';
+import * as A from './vendor/atmosphere/atmosphere.js?v=2026-12-09T23%3A16%3A05.109Z';
+import SRC_GLSL from './sources.js?v=2026-12-09T23%3A16%3A05.109Z';
+import { OPS, vals, isRange, isNum, stepParams, nameOf } from './language.js?v=2026-12-09T23%3A16%3A05.109Z';
+import { lookAt, R_EARTH, FOV0, FOV_ORBIT } from './view.js?v=2026-12-09T23%3A16%3A05.109Z';
 
 const DEMO = 1000;
 export function start(canvas, port) {
@@ -27,6 +27,8 @@ if (typeof window === 'undefined') { // in a worker the page cannot see these
 }
 const DBG = {}; // what the debug requests read: counts and timings kept as the work goes on
 const PH = {}; // the phases timed by ph()
+const MARKS = []; const mark = (n) => { if (MARKS.length < 80) MARKS.push([n, Math.round(performance.timeOrigin + performance.now())]); }; // the start-up timeline, absolute ms (the page subtracts its own origin)
+mark('boot');
 const VP = { w: 0, h: 0, dpr: 1, inset: 0, hidden: false }; // the page's view of the canvas, in CSS pixels
 const mkCanvas = () => (typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(1, 1) : document.createElement('canvas'));
 const ph = (n, f) => { const a = performance.now(); try { return f(); } finally { const d = performance.now() - a, o = (PH[n] ??= { n: 0, max: 0, sum: 0 }); o.n++; o.sum = +(o.sum + d).toFixed(1); o.max = +Math.max(o.max, d).toFixed(1); } };
@@ -811,8 +813,38 @@ let spot = 0; // the place list's choice (an index into cur.spots, -1 when the e
 const PL = { x: 0, z: 0, gx: 0, gz: 0 };
 let eye = [0, 100, 0], eyeTo = null;
 const cellH = (x, z) => { const { b } = cur, n = b.Sres, size = cur.size; return b.S[Math.min(n - 1, Math.max(0, Math.floor((z / size + 0.5) * n))) * n + Math.min(n - 1, Math.max(0, Math.floor((x / size + 0.5) * n)))]; };
-const eyeAt = (x, z) => (cur?.b?.S ? Math.max(cellH(x, z), cur.water ?? -1e9) + EYE : 100); // above the water, never in it
+// the ground that is drawn: the finest level's own texels (its mesh stands on them), read back in small tiles and kept until the levels are baked again;
+// the coarse map copy is point-sampled from a land baked at another scale and can miss a narrow peak by tens of metres
+const GT = { key: '', tiles: new Map() }, GTILE = 32, GFB = { fb: null };
+function levelH(x, z) {
+  const L = typeof LV === 'undefined' ? null : LV;
+  if (!L || !L.n) return null;
+  const fu = ((x - L.org[0]) / LEVELS_M[0] + 0.5) * LVRES - 0.5, fv = ((z - L.org[1]) / LEVELS_M[0] + 0.5) * LVRES - 0.5; // texel centres, as the mesh's linear filter reads them
+  const u0 = Math.floor(fu), v0 = Math.floor(fv), au = fu - u0, av = fv - v0;
+  if (u0 < 0 || v0 < 0 || u0 + 1 >= LVRES || v0 + 1 >= LVRES) return null;
+  const t = (u, v) => texel(L, u, v);
+  return (t(u0, v0) * (1 - au) + t(u0 + 1, v0) * au) * (1 - av) + (t(u0, v0 + 1) * (1 - au) + t(u0 + 1, v0 + 1) * au) * av;
+}
+function texel(L, u, v) {
+  const key = [L.id, L.ver, L.org[0], L.org[1], LVRES].join();
+  if (GT.key !== key) { GT.key = key; GT.tiles.clear(); }
+  const ti = Math.floor(u / GTILE), tj = Math.floor(v / GTILE), k = tj * 4096 + ti;
+  let t = GT.tiles.get(k);
+  if (!t) {
+    t = new Float32Array(GTILE * GTILE);
+    GFB.fb ??= gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, GFB.fb);
+    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, L.h, 0, 0);
+    gl.readPixels(ti * GTILE, tj * GTILE, GTILE, GTILE, gl.RED, gl.FLOAT, t);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    GT.tiles.set(k, t);
+  }
+  return t[(v - tj * GTILE) * GTILE + (u - ti * GTILE)];
+}
+const groundAt = (x, z) => levelH(x, z) ?? cellH(x, z);
+const eyeAt = (x, z) => (cur?.b?.S ? Math.max(groundAt(x, z), cur.water ?? -1e9) + EYE : 100); // above the water, never in it
 function setEyes() { eye = [PL.x, eyeAt(PL.x, PL.z), PL.z]; eyeTo = [PL.gx, eyeAt(PL.gx, PL.gz), PL.gz]; }
+function standOnLevels() { if (cur?.spots) cur.spots = cur.spots.map((p) => ({ ...p, eye: [p.eye[0], eyeAt(p.eye[0], p.eye[2]), p.eye[2]] })); setEyes(); } // the levels are baked: stand on what they draw
 // the water level (the config's `sea`, in metres) and the places to stand that follow from it: the centre, the nearest peak, then the middle of each
 // body of water, nearest the centre first. `placed`: the page has put the eye where the config's camera says (a new config); otherwise the eye stays where it is,
 // and a place to go to is sent when the land under it changed. The page glides there; the height follows the ground by itself.
@@ -1133,23 +1165,29 @@ function resolveStep(st, salt, idx) {
   return out;
 }
 // scatter: the centres that fit the other land's distance and angle ranges at the spacing (metres; a range gives each centre its own; no distance range: the whole land),
-// then a copy of the `with` land (8 variants, ranges drawn per variant) stamped at each, one pass per copy.
+// then a copy of the `with` land (8 variants, ranges drawn per variant) stamped at each.
 // The centres are laid in the world's own square cells (as wide as the widest spacing), the nearest the middle first, each cell drawn from its own seed and accepted
-// when clear of the centres already laid; so a bigger land only adds cells beyond the ones it had, and every centre stays where it was.
+// when clear of the centres already laid; so a bigger land only adds cells beyond the ones it had, and every centre stays where it was. They depend on nothing a level
+// changes, so they are laid once and kept (SCATTER_PTS) for every level and the map.
+// A stamp changes a texel only where its copy stands above 0 (max) or is not 0 (sum); a cone is 0 beyond its radius, so a cone's stamp is drawn over its own square
+// only and copied back into the land (two targets kept equal), not over the whole land: the same heights, bit for bit (DEBUG.levelHash).
 const SCATTER_CAP = 2000;
-async function scatterLand(land, st, size, X, label, ctx) {
-  const res = land.res, Lm = (size * DEMO) / 2, seed = (st.seed ?? 0) * 1000003 + ctx.salt * 7919 + 99;
+const SCATTER_PTS = new Map();
+async function scatterPoints(st, ctx) {
+  const seed = (st.seed ?? 0) * 1000003 + ctx.salt * 7919 + 99;
   const [s0, s1] = isRange(st.spacing) ? st.spacing : [st.spacing, st.spacing], cs = Math.max(s0, s1);
   const kid = st.with[0], place = (n, whole) => { const v = kid[n]; return isRange(v) ? v : typeof v === 'number' ? [v, v] : whole; }; // a number is one place; a range a region
-  const rKid = isRange(kid.radius) ? Math.max(...kid.radius) : typeof kid.radius === 'number' ? kid.radius : 0; // the whole land, inset so no copy is cut by the rim
   const [d0, d1] = place('distance', [0, 40 * cs]), [a0, a1] = place('angle', [0, 360]), span = a1 >= a0 ? a1 - a0 : a1 + 360 - a0, e = st.evenness, give = Math.round(5 + 295 * e);
   const need = 0.4 + 0.6 * e, slack = d1 - d0 < 1e-6 ? cs / 2 : 0; // evenness 0 lets centres crowd to 0.4 of the spacing, 1 holds the full spacing
+  const key = JSON.stringify([seed, s0, s1, e, d0, d1, a0, a1]);
+  const got = SCATTER_PTS.get(key);
+  if (got) { SCATTER_PTS.delete(key); SCATTER_PTS.set(key, got); return got; }
   const reach = Math.min(40, Math.ceil((d1 + slack) / cs) + 1), cells = [];
   for (let j = -reach; j <= reach; j++) for (let i = -reach; i <= reach; i++) cells.push([i, j, i * i + j * j]);
   cells.sort((p, q) => p[2] - q[2] || p[1] - q[1] || p[0] - q[0]);
-  const pts = [], sp = [], vsel = [];
-  let capped = false;
-  let tSlice = performance.now();
+  const pts = [], sp = [], vsel = [], grid = new Map(); // grid: the centres laid, by cell; a centre too close is never more than a cell away (need * spacing <= cs)
+  const gk = (i, j) => i * 65536 + j;
+  let capped = false, tSlice = performance.now();
   for (const [ci, cj] of cells) {
     if (performance.now() - tSlice > 8) { await yieldMain(); tSlice = performance.now(); }
     if (pts.length >= SCATTER_CAP) { capped = true; break; }
@@ -1159,28 +1197,71 @@ async function scatterLand(land, st, size, X, label, ctx) {
       const x = (ci + rnd()) * cs, z = (cj + rnd()) * cs, w = s0 + rnd() * (s1 - s0), pick = rnd(), r = Math.hypot(x, z);
       if (r < d0 - slack || r > d1 + slack) continue;
       if (span < 360 && ((((Math.atan2(z, x) * 180) / Math.PI - a0) % 360) + 360) % 360 > span) continue;
+      const gi = Math.floor(x / cs), gj = Math.floor(z / cs);
       let ok = true;
-      for (let i = 0; i < pts.length && ok; i++) { const m = need * (w + sp[i]) / 2; ok = (x - pts[i][0]) ** 2 + (z - pts[i][1]) ** 2 >= m * m; }
-      if (ok) { pts.push([x, z]); sp.push(w); vsel.push(pick); fails = 0; } else fails++;
+      for (let dj = -1; dj <= 1 && ok; dj++) for (let di = -1; di <= 1 && ok; di++) {
+        const near = grid.get(gk(gi + di, gj + dj));
+        if (near) for (let n = 0; n < near.length && ok; n++) { const i = near[n], m = need * (w + sp[i]) / 2; ok = (x - pts[i][0]) ** 2 + (z - pts[i][1]) ** 2 >= m * m; }
+      }
+      if (ok) { const g = gk(gi, gj); (grid.get(g) ?? grid.set(g, []).get(g)).push(pts.length); pts.push([x, z]); sp.push(w); vsel.push(pick); fails = 0; } else fails++;
     }
   }
+  const out = { pts, vsel, capped, cs };
+  SCATTER_PTS.set(key, out);
+  if (SCATTER_PTS.size > 16) SCATTER_PTS.delete(SCATTER_PTS.keys().next().value);
+  return out;
+}
+const fbOf = (t) => { const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return fb; };
+async function scatterLand(land, st, size, X, label, ctx) {
+  const res = land.res, Lm = (size * DEMO) / 2;
+  const kid = st.with[0];
+  const rKid = isRange(kid.radius) ? Math.max(...kid.radius) : typeof kid.radius === 'number' ? kid.radius : 0; // the whole land, inset so no copy is cut by the rim
+  const { pts, vsel, capped, cs } = await scatterPoints(st, ctx);
   DBG.scatterN = pts.length;
   const nV = 8, vars = [];
   for (let v = 0; v < nV; v++) vars.push(await landOf(st.with, size, X, { salt: ctx.salt * 16 + v + 1, raw: true }));
-  let acc = land;
+  const local = st.with.length === 1 && kid.op === 'cone' && rKid > 0; // a cone alone: 0 beyond its radius, so its stamp is its own square
+  // two targets, both the land to begin with: a stamp is drawn into the other (over its square) and copied back, so both stay equal
+  const accT = tex(res, res, null, gl.R32F, gl.RED, gl.FLOAT), tmpT = tex(res, res, null, gl.R32F, gl.RED, gl.FLOAT);
+  const accFb = fbOf(accT), tmpFb = fbOf(tmpT), srcFb = fbOf(land.tex);
+  fbCheck('scatter');
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, srcFb);
+  for (const fb of [accFb, tmpFb]) { gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, fb); gl.blitFramebuffer(0, 0, res, res, 0, 0, res, res, gl.COLOR_BUFFER_BIT, gl.NEAREST); }
+  gl.deleteFramebuffer(srcFb);
+  const p = cprog('stamp'), U = (n) => gl.getUniformLocation(p, n);
+  gl.useProgram(p); gl.bindVertexArray(emptyVao);
+  gl.uniform1i(U('uA'), 0); gl.uniform1i(U('uB'), 1);
+  gl.uniform2f(U('uOutSize'), res, res); gl.uniform2f(U('uOff'), ...OFFV);
+  gl.uniform1f(U('uBase'), 0); gl.uniform1i(U('uMode'), st.how === 'sum' ? 1 : 0); gl.uniform1f(U('uK'), st.softness);
+  gl.viewport(0, 0, res, res);
+  gl.enable(gl.SCISSOR_TEST);
   const [ox, oz] = X.off;
-  for (const [pi, p] of pts.entries()) {
-    if (Math.abs(p[0] - ox) > Lm + rKid || Math.abs(p[1] - oz) > Lm + rKid) continue; // a copy wholly outside this bake
-    const v = vars[Math.floor(vsel[pi] * nV)];
-    if (pi % 8 === 7) await fenced();
-    const out = cpass('stamp', { uA: acc.tex, uB: v.tex }, (U) => {
-      gl.uniform2f(U('uShift'), Math.round(((p[0] - ox) / Lm / 2) * v.res), Math.round(((p[1] - oz) / Lm / 2) * v.res)); gl.uniform1f(U('uVRes'), v.res); gl.uniform1f(U('uBase'), 0);
-      gl.uniform1i(U('uMode'), st.how === 'sum' ? 1 : 0); gl.uniform1f(U('uK'), st.softness);
-    }, res);
-    if (acc !== land) { gl.deleteFramebuffer(acc.fb); gl.deleteTexture(acc.tex); }
-    acc = { tex: out.t, res, fb: out.fb };
-  }
-  const out = finish(acc);
+  let tSlice = performance.now();
+  try {
+    for (const [pi, q] of pts.entries()) {
+      if (Math.abs(q[0] - ox) > Lm + rKid || Math.abs(q[1] - oz) > Lm + rKid) continue; // a copy wholly outside this bake
+      const v = vars[Math.floor(vsel[pi] * nV)];
+      const sx = Math.round(((q[0] - ox) / Lm / 2) * v.res), sz = Math.round(((q[1] - oz) / Lm / 2) * v.res);
+      let x0 = 0, y0 = 0, x1 = res, y1 = res;
+      if (local) { // the copy's texels: q = floor(uv * vres) - shift within the cone's disc (centre vres / 2, radius rKid / Lm * vres / 2), and a texel to spare
+        const k = res / v.res, rq = (rKid / Lm) * (v.res / 2) + 2, c = v.res / 2;
+        x0 = Math.max(0, Math.floor((sx + c - rq) * k) - 2); x1 = Math.min(res, Math.ceil((sx + c + rq) * k) + 2);
+        y0 = Math.max(0, Math.floor((sz + c - rq) * k) - 2); y1 = Math.min(res, Math.ceil((sz + c + rq) * k) + 2);
+        if (x1 <= x0 || y1 <= y0) continue;
+      }
+      if (performance.now() - tSlice > 8) { gl.disable(gl.SCISSOR_TEST); await fenced(); gl.enable(gl.SCISSOR_TEST); gl.useProgram(p); gl.bindVertexArray(emptyVao); gl.viewport(0, 0, res, res); tSlice = performance.now(); }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, tmpFb);
+      gl.scissor(x0, y0, x1 - x0, y1 - y0);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, accT);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, v.tex);
+      gl.uniform2f(U('uShift'), sx, sz); gl.uniform1f(U('uVRes'), v.res);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, tmpFb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, accFb);
+      gl.blitFramebuffer(x0, y0, x1, y1, x0, y0, x1, y1, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    }
+  } finally { gl.disable(gl.SCISSOR_TEST); gl.activeTexture(gl.TEXTURE0); }
+  gl.deleteFramebuffer(tmpFb); gl.deleteTexture(tmpT);
+  const out = finish({ tex: accT, res, fb: accFb });
   if (capped && isRange(kid.distance) && kid.distance[1] < 40 * cs) out.note = `scatter: capped at ${SCATTER_CAP} copies (raise spacing or narrow the distance)`; // on the whole plane the copies simply end where the nearest ones do
   return out;
 }
@@ -1237,6 +1318,7 @@ async function bakeLevels(c, L, org, n, X0 = GX, from = 0) {
     const Xk = k >= 4 ? { ...X, cache: new Map(), used: new Set() } : X;
     const land = await landOf(c.land, LEVELS_M[k] / DEMO, Xk);
     toLayer(L, k, land);
+    mark('L' + k);
     if (LAND_CAP < Infinity) trimBytes(X);
     if (k >= 4) freeAll(Xk);
     await fenced();
@@ -1250,6 +1332,7 @@ async function bakeLevels(c, L, org, n, X0 = GX, from = 0) {
   await fenced();
   Object.assign(L, { n, org, key: null, ver: L.ver + 1 });
   DBG.bake = { levels: n, from, ms: Math.round(performance.now() - t0) };
+  standOnLevels();
 }
 // the levels R needs (each reaches half its extent from the centre), and how many the next bake makes
 const levelsFor = (R) => { for (let n = 1; n < NL; n++) if (0.5 * LEVELS_M[n - 1] >= R + 200) return Math.max(n, 4); return NL; };
@@ -1283,12 +1366,12 @@ async function relevel() {
 async function build(live = false) {
   const c = structuredClone(config), seq = SEQ;
   if (!live) { post({ type: 'status', phase: 'baking', text: 'baking ' + nameOf(c) + '...' }); await new Promise((r) => setTimeout(r, 20)); }
-  for (const k of Object.keys(CFS)) cprog(k);
-  await readyAll();
+  mark('build'); for (const k of Object.keys(CFS)) cprog(k);
+  await readyAll(); mark('progs');
   const trash = [];
   GX.used = new Set(); GX.res = Math.min(LVRES, resCap); problems.built = new Set();
-  const b = await buildFinal(c, GX);
-  await b.load();
+  const b = await buildFinal(c, GX); mark('land');
+  await b.load(); mark('loaded');
   const R = b.Sres, mid = Math.floor(R / 2), centreH = b.S[mid * R + mid];
   cur = { b, size: MAP_M };
   const lo = b.lo, hi = b.hi;
@@ -1298,10 +1381,10 @@ async function build(live = false) {
   cur.water = c.sea; radiusGoal(); if (!live) rSnap = true; // a new world stands at its size; a live change eases
   const fresh = !live;
   post({ type: 'status', phase: 'built', fresh, seq, notes: [...problems.built], world: worldInfo(), rev: fresh ? ++REV : REV });
-  if (fresh) await cameraSeen(REV); // the page places the camera in the new world (a new config stands where its camera says; an orbit at the centre)
-  await applyWater(spot, live, fresh);
+  if (fresh) { await cameraSeen(REV); mark('camera'); } // the page places the camera in the new world (a new config stands where its camera says; an orbit at the centre)
+  await applyWater(spot, live, fresh); mark('water');
   LV ??= levelSet(NL);
-  await bakeLevels(c, LV, originNow(), nBake());
+  await bakeLevels(c, LV, originNow(), nBake()); mark('levels');
   trim(GX, trash);
   for (const t of trash) dropLand(t);
   glCheck('build');
@@ -1509,7 +1592,7 @@ const applyRays = () => { if (SKY.r) SKY.r.rays = config.sky.rays * QT.rays; };
 function initSky() { return ph('initSky', initSky1); }
 function initSky1() {
   if (SKY.r || !A || !config?.sky) return;
-  const r = new A.AtmosphereRenderer(SKY.canvas, { timing: true, cloudScale: QT.cloud, rays: config.sky.rays * QT.rays, onReady: (ok) => { SKY.ok = ok; post({ type: 'status', phase: 'idle', text: 'sky' }); frame(); } });
+  const r = new A.AtmosphereRenderer(SKY.canvas, { timing: true, cloudScale: QT.cloud, rays: config.sky.rays * QT.rays, onReady: (ok) => { mark('skyReady'); SKY.ok = ok; post({ type: 'status', phase: 'idle', text: 'sky' }); frame(); } });
   SKY.r = r; post({ type: 'status', phase: 'busy', text: 'sky' });
   SKY.target = A.resolveConditions(skyConditions());
   SKY.anim = new A.StateAnimator(SKY.target);
@@ -1615,7 +1698,9 @@ function drawMirror(r, S, kk) {
 let skyDrew = false;
 function skyTick(now) {
   requestAnimationFrame(skyTick);
+  const t = performance.now();
   try { ph('skyTick', () => skyTick1(now)); } catch (e) { logErr('sky', e?.stack ?? e); }
+  const d = performance.now() - t; if (d > 40) mark('skyTick ' + Math.round(d));
 }
 function skyTick1(now) {
   govTick(now);
@@ -2059,7 +2144,7 @@ function drawNow1() {
   try { drawScene(); } finally { tqEnd(tq); }
 }
 function drawScene() {
-  TRI.n = 0; TRI.calls = 0; TRI.frames++; if (DBG.t1 == null) { DBG.t1 = performance.timeOrigin + performance.now(); post({ type: 'stats', t1: DBG.t1 }); }
+  TRI.n = 0; TRI.calls = 0; TRI.frames++; if (DBG.t1 == null) { mark('first'); DBG.t1 = performance.timeOrigin + performance.now(); post({ type: 'stats', t1: DBG.t1 }); }
   if (easeRadius()) frame();
   if (Math.abs(R_VIS - rSent) > 0.0005 * R_VIS) { rSent = R_VIS; post({ type: 'status', phase: 'view', rVis: R_VIS }); }
   if (nBake() > LV.n && !building) relevel();
@@ -2209,6 +2294,21 @@ const DEBUG = {
   mem: memEstimate,
   mir: ([v]) => { for (const t of TIERS) t.mir = v; return v; }, // (a check: the planar reflection's size factor, 0 for the cube alone)
   ph: () => PH,
+  marks: () => MARKS,
+  under: () => { // the mesh's own heights at its first rings (ring 0 stands under the eye), against the eye: what the eye stands on, as drawn
+    const B = BANDS[0], a = new Float32Array(4 * B.n);
+    gl.bindBuffer(gl.ARRAY_BUFFER, B.hbuf); gl.getBufferSubData(gl.ARRAY_BUFFER, 0, a); gl.bindBuffer(gl.ARRAY_BUFFER, null);
+    const ring = (i) => { const r = a.subarray((i + 1) * B.n, (i + 2) * B.n); return [Math.min(...r), Math.max(...r)].map((x) => +x.toFixed(2)); };
+    return { eyeY: +eye[1].toFixed(2), ground: +(eye[1] - EYE).toFixed(2), ring0: ring(0), ring1: ring(1), ring2: ring(2) };
+  },
+  levelHash: () => { // a hash of every baked level's heights (bits), and the map's: to prove a change to the baking leaves the land the same
+    const fb = gl.createFramebuffer(), px = new Float32Array(LVRES * LVRES), out = [];
+    const hash = (a) => { const u = new Uint32Array(a.buffer); let h = 2166136261; for (let i = 0; i < u.length; i++) h = Math.imul(h ^ u[i], 16777619); return (h >>> 0).toString(16); };
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    for (let k = 0; k < LV.n; k++) { gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, LV.h, 0, k); gl.readPixels(0, 0, LVRES, LVRES, gl.RED, gl.FLOAT, px); out.push(hash(px)); }
+    gl.deleteFramebuffer(fb); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return out;
+  },
   radius: () => ({ R: Math.round(R_VIS), goal: Math.round(rGoal), levels: LV?.n, vis: Math.round(walkVisM()), hEye: +(eye[1] - (cur.water ?? 0)).toFixed(1), top: Math.round(cur.top - (cur.water ?? 0)) }),
   partMax: ([a, b]) => { PART_MAX = a; SPLASH_MAX = b; return [a, b]; },
   ms: ([n = 30] = []) => { const px = new Uint8Array(4), t = []; for (let i = 0; i < n; i++) { const a = performance.now(); drawNow(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); t.push(performance.now() - a); } t.sort((x, y) => x - y); return +t[t.length >> 1].toFixed(2); },

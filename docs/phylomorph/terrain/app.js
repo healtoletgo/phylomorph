@@ -2,9 +2,9 @@
 // Drawing is not here: render.js bakes and draws the land, the sky, the water and the weather on an OffscreenCanvas in a worker (worker.js), or in this page over a MessageChannel when the browser
 // cannot (`?inpage` forces it). The page sends the config, the camera as a place (x, z), a heading and a lens, and the view's size; the renderer puts the eye on the ground and says what it did
 // (see the messages at the top of render.js). Everything the config says is in metres (angles in degrees).
-import * as A from './vendor/atmosphere/atmosphere.js?v=2026-12-09T20%3A38%3A49.311Z';
-import { OPS, GROUP_NAMES, DISTANCE, ANGLE, isObj, isRange, isNum, stepParams, vals, nameOf, landName } from './language.js?v=2026-12-09T20%3A38%3A49.311Z';
-import { DEG, R_EARTH, FOV0, FOV_MIN, FOV_MAX, FOV_ORBIT, orbitView } from './view.js?v=2026-12-09T20%3A38%3A49.311Z';
+import * as A from './vendor/atmosphere/atmosphere.js?v=2026-12-09T23%3A16%3A05.109Z';
+import { OPS, GROUP_NAMES, DISTANCE, ANGLE, isObj, isRange, isNum, stepParams, vals, nameOf, landName } from './language.js?v=2026-12-09T23%3A16%3A05.109Z';
+import { DEG, R_EARTH, FOV0, FOV_MIN, FOV_MAX, FOV_ORBIT, orbitView } from './view.js?v=2026-12-09T23%3A16%3A05.109Z';
 const $ = (id) => document.getElementById(id);
 let canvas = $('c');
 const T0 = performance.now();
@@ -1385,7 +1385,7 @@ const whenReady = (seq) => new Promise((res) => waiters.push({ seq, res }));
 function showNotes() { const bn = document.getElementById('bnotes'); if (bn) bn.replaceChildren(...[...problems.notes, ...problems.built].map((n) => el('div', 'help warn', 'note: ' + n))); }
 
 // ---- hooks for checks and scripts: the renderer's own are asked over `debug` (so they answer later: await them) ----
-for (const [n, k] of Object.entries({ __tris: 'tris', __gov: 'gov', __mem: 'mem', __radius: 'radius', __skyState: 'skyState', __perf: 'perf', __ms: 'ms', __cur: 'cur', __phases: 'ph', __light: 'light' })) window[n] = (...a) => debug(k, ...a);
+for (const [n, k] of Object.entries({ __tris: 'tris', __gov: 'gov', __mem: 'mem', __radius: 'radius', __skyState: 'skyState', __perf: 'perf', __ms: 'ms', __cur: 'cur', __phases: 'ph', __marks: 'marks', __levelHash: 'levelHash', __under: 'under', __light: 'light' })) window[n] = (...a) => debug(k, ...a);
 window.__tier = (i) => debug('tier', i);
 window.__partMax = (a, b) => debug('partMax', a, b);
 window.__debug = debug;
