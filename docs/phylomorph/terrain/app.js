@@ -848,15 +848,7 @@ function hazeRange(e) {
 function visibilityM() { return pov !== 'walk' ? 1e12 : walkVisM(); }
 function walkVisM() {
   const w = config.sky.weather, pres = typeof w === 'string' ? window.__atmo?.WEATHER_PRESETS?.[w] : w;
-  let km = pres?.visibility ?? 30;
-  const hz = SKY.S?.haze ?? 0;
-  if (hz > 0.001) km = Math.min(km, 20 * (1 - hz ** (1 / 2.6)));
-  return Math.min(km, precipVisKm(pres)) * 1000;
-}
-// falling snow or rain thickens the air: heavy snow is a white-out under a kilometre, heavy rain a few km
-function precipVisKm(pres) {
-  const p = pres?.precipitation ?? 0;
-  return p > 0 ? ((pres?.precipitationType ?? 'rain') === 'snow' ? 8 / (0.3 + p ** 0.7) : 32 / (1 + p ** 0.8)) : Infinity;
+  return (pres?.visibility ?? 30) * 1000; // visibility alone sets how far one sees; precipitation only makes rain or snow
 }
 function fitTarget() {
   const rim = (cur.water ?? 0) - R_VIS ** 2 / (2 * R_EARTH), ty = rim + 0.4 * R_VIS; // the middle of the dome
@@ -2312,11 +2304,7 @@ const SKY = {
 };
 const skyTex = gl.createTexture();
 let skyReady = false;
-const skyWeather = () => { // the weather as the sky draws it: its air as thick as the falling snow or rain makes it, so the sky (and its reflection) whitens with the land
-  const w = config.sky.weather, pres = typeof w === 'string' ? window.__atmo?.WEATHER_PRESETS?.[w] : w, v = precipVisKm(pres);
-  return pres && v < (pres.visibility ?? Infinity) ? { ...pres, visibility: v } : w;
-};
-const skyConditions = () => ({ time: config.sky.time, weather: skyWeather(), particles: { precipitation: false }, lens: { droplets: false, flare: false, vignette: false } });
+const skyConditions = () => ({ time: config.sky.time, weather: config.sky.weather, particles: { precipitation: false }, lens: { droplets: false, flare: false, vignette: false } });
 function initSky() {
   const A = window.__atmo;
   if (SKY.r || !A || !config?.sky) return;
