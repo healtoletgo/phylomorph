@@ -1522,45 +1522,112 @@ for (const ev of ['pointerdown', 'pointermove', 'input', 'wheel', 'keydown']) ad
 function mk(tag, css, text) { const e = document.createElement(tag); if (css) e.style.cssText = css; if (text != null) e.textContent = text; return e; }
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 const bar = $('bar'), drawer = $('drawer'), hint = $('hint');
-{ // the sky row, bottom left: time (hours), the weather preset, and the weather in the library's own words
-  const row = el('div', 'glass'); row.id = 'skybar';
-  const tl = el('label', '', 'time'), t = document.createElement('input'), tv = el('output', '', '');
-  t.type = 'range'; t.min = 0; t.max = 24; t.step = 0.25;
-  const wl = el('label', '', 'weather'), w = document.createElement('select');
+let skyRow; // the sky panel, bottom left: time, the weather preset, the weather's four sliders, and the version line
+{
+  const row = el('div', 'glass'); row.id = 'skybar'; skyRow = row;
+  const svg = (d) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  const IC = {
+    clouds: svg('<path d="M7 18a4 4 0 0 1-.5-7.97A5.5 5.5 0 0 1 17 8.5 4.5 4.5 0 0 1 17.5 18z"/>'),
+    wind: svg('<path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h7"/>'),
+    visibility: svg('<path d="M4 7h16M2 12h14M6 17h14"/>'),
+    rain: svg('<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>'),
+    snow: svg('<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5"/>'),
+  };
+  const grp = (icon, word, ...rest) => { // an icon with its slider and value: one group, never wrapped apart
+    const g = el('div', 'g'), i = icon instanceof Node ? icon : el('span', 'gi'); if (!(icon instanceof Node)) i.innerHTML = icon;
+    i.title = word; i.setAttribute('aria-label', word); g.append(i, ...rest); return g;
+  };
+  // time: a ribbon of hours that slides under a fixed mark (the land study's sun control): drag or scroll either way, it wraps round midnight
+  const clock = (h, short) => {
+    const m = Math.round(((h % 24) + 24) % 24 * 60) % 1440;
+    if (!short && m === 0) return 'midnight'; if (!short && m === 720) return 'noon';
+    const hr = Math.floor(m / 60) % 12 || 12;
+    return `${hr}${m % 60 ? ':' + String(m % 60).padStart(2, '0') : ''} ${m < 720 ? 'am' : 'pm'}`;
+  };
+  const cv = el('canvas', 'ribbon'); cv.setAttribute('role', 'slider'); cv.setAttribute('aria-label', 'time of day'); cv.title = 'time of day: drag or scroll';
+  const tv = el('output', 'tv', '');
+  const PER = 300; // pixels to one day
+  const setTime = (h) => { config.sky.time = ((h % 24) + 24) % 24; window.__skyChanged(true); scheduleHash(); };
+  const drawRibbon = () => {
+    const dpr = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight; if (!w) return;
+    if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+    const at = config.sky.time / 24, n = 24, ink = '#f3f6f9', gold = '#f2c46d';
+    c.textAlign = 'center'; c.font = '11px system-ui, sans-serif'; c.fillStyle = ink; c.strokeStyle = ink;
+    for (let k = Math.floor((at - w / 2 / PER - 1) * n); k <= (at + w / 2 / PER + 1) * n; k++) {
+      const x = w / 2 + (k / n - at) * PER; if (x < -30 || x > w + 30) continue;
+      const major = ((k % 3) + 3) % 3 === 0;
+      c.globalAlpha = major ? 0.9 : 0.45; c.beginPath(); c.moveTo(x, h - 3); c.lineTo(x, h - (major ? 12 : 8)); c.stroke();
+      if (major) c.fillText(clock(k, true), x, h - 16);
+    }
+    c.globalCompositeOperation = 'destination-out'; // fade out toward both ends
+    const fade = c.createLinearGradient(0, 0, w, 0), edge = Math.min(0.3, 30 / w);
+    fade.addColorStop(0, 'rgba(0,0,0,1)'); fade.addColorStop(edge, 'rgba(0,0,0,0)'); fade.addColorStop(1 - edge, 'rgba(0,0,0,0)'); fade.addColorStop(1, 'rgba(0,0,0,1)');
+    c.fillStyle = fade; c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
+    c.strokeStyle = gold; c.lineWidth = 2.5; c.beginPath(); c.moveTo(w / 2, 2); c.lineTo(w / 2, h - 1); c.stroke();
+  };
+  let glide = 0, drag = null;
+  cv.addEventListener('pointerdown', (e) => { cancelAnimationFrame(glide); cv.setPointerCapture(e.pointerId); drag = { x: e.clientX, v: config.sky.time, last: e.clientX, at: performance.now(), speed: 0 }; });
+  cv.addEventListener('pointermove', (e) => {
+    if (!drag) return; const now = performance.now(), dt = Math.max(1, now - drag.at);
+    drag.speed = 0.7 * drag.speed + 0.3 * (-(e.clientX - drag.last) / PER / dt); drag.last = e.clientX; drag.at = now; // dragging right: the mark reads earlier
+    setTime(drag.v - ((e.clientX - drag.x) / PER) * 24);
+  });
+  cv.addEventListener('pointerup', () => {
+    const d = drag; drag = null; if (!d || performance.now() - d.at > 80 || Math.abs(d.speed) < 1e-5) return;
+    let speed = d.speed * 24, t = performance.now();
+    const go = (now) => { const dt = now - t; t = now; setTime(config.sky.time + speed * dt); speed *= Math.exp(-dt / 320); if (Math.abs(speed) > 5e-5) glide = requestAnimationFrame(go); };
+    glide = requestAnimationFrame(go);
+  });
+  cv.addEventListener('pointercancel', () => { drag = null; });
+  cv.addEventListener('wheel', (e) => { e.preventDefault(); setTime(config.sky.time + (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) / 60); }, { passive: false });
+  const w = document.createElement('select'); w.title = 'weather'; w.setAttribute('aria-label', 'weather');
   for (const id of [...WEATHERS, 'custom']) { const o = el('option', '', id); o.value = id; w.append(o); }
-  const wx = el('div', 'wx'), ctl = {};
-  const slider = (label, key, lo, hi, step) => { const l = el('label', '', label), i = document.createElement('input'); i.type = 'range'; i.min = lo; i.max = hi; i.step = step; ctl[key] = i; wx.append(l, i); return i; };
+  const wx = el('div', 'wx'), ctl = {}, outs = {};
+  const slider = (key, lo, hi, step) => { const i = document.createElement('input'); i.type = 'range'; i.min = lo; i.max = hi; i.step = step; ctl[key] = i; outs[key] = el('output', '', ''); return i; };
   // the precipitation slider is logarithmic: 0 at the far left, then 0.1 to 100 mm/h over the rest (config keeps mm/h)
   const mmOf = (pos) => (pos <= 0 ? 0 : 0.1 * 1000 ** ((pos - 1) / 99)), posOf = (mm) => (mm < 0.05 ? 0 : 1 + 99 * Math.log10(Math.min(mm, 100) / 0.1) / 3);
-  slider('clouds', 'cloudCover', 0, 1, 0.01); slider('precipitation', 'precipitation', 0, 100, 1);
-  const pv = el('output', '', ''); ctl.precipitation.previousSibling.append(' ', pv);
-  const shown = (mm) => { pv.textContent = (mm < 1 ? mm.toFixed(2) : mm < 10 ? mm.toFixed(1) : Math.round(mm)) + ' mm/h'; };
-  const ty = document.createElement('select'); for (const id of ['rain', 'snow']) { const o = el('option', '', id); o.value = id; ty.append(o); } wx.append(ty);
-  slider('wind m/s', 'windSpeed', 0, 30, 0.5); slider('visibility', 'visibility', 0, 100, 1);
   // the visibility slider is logarithmic too: 50 m to 300 km (config keeps km)
   const kmOf = (pos) => 0.05 * 6000 ** (pos / 100), posOfKm = (km) => (100 * Math.log10(Math.max(0.05, Math.min(km, 300)) / 0.05)) / Math.log10(6000);
-  const vv = el('output', '', ''); ctl.visibility.previousSibling.append(' ', vv);
-  const shownV = (km) => { vv.textContent = km < 1 ? Math.round(km * 1000) + ' m' : (km < 10 ? km.toFixed(1) : Math.round(km)) + ' km'; };
+  const fmt = {
+    cloudCover: (x) => Math.round(x * 100) + '%',
+    precipitation: (mm) => (mm < 1 ? mm.toFixed(2) : mm < 10 ? mm.toFixed(1) : Math.round(mm)) + ' mm/h',
+    windSpeed: (x) => x.toFixed(x % 1 ? 1 : 0) + ' m/s',
+    visibility: (km) => (km < 1 ? Math.round(km * 1000) + ' m' : (km < 10 ? km.toFixed(1) : Math.round(km)) + ' km'),
+  };
+  slider('cloudCover', 0, 1, 0.01); slider('precipitation', 0, 100, 1); slider('windSpeed', 0, 30, 0.5); slider('visibility', 0, 100, 1);
+  // rain or snow: the precipitation icon is the toggle
+  let ptype = 'rain';
+  const tg = el('button', 'gi tog'); tg.type = 'button';
+  const showType = () => { tg.innerHTML = IC[ptype]; tg.title = tg.ariaLabel = `precipitation: ${ptype} (tap for ${ptype === 'rain' ? 'snow' : 'rain'})`; };
   const toPos = { precipitation: posOf, visibility: posOfKm }, fromPos = { precipitation: (x) => +mmOf(x).toPrecision(2), visibility: (x) => +kmOf(x).toPrecision(2) };
+  wx.append(
+    grp(IC.clouds, 'clouds', ctl.cloudCover, outs.cloudCover),
+    grp(tg, 'precipitation', ctl.precipitation, outs.precipitation),
+    grp(IC.wind, 'wind', ctl.windSpeed, outs.windSpeed),
+    grp(IC.visibility, 'visibility', ctl.visibility, outs.visibility),
+  );
   const valuesOf = () => { // the weather's values: an object's own, or a preset's
     const wv = config.sky.weather, p = typeof wv === 'object' ? wv : window.__atmo?.WEATHER_PRESETS?.[wv] ?? {};
     return { cloudCover: p.cloudCover ?? 0.5, precipitation: p.precipitation ?? 0, precipitationType: p.precipitationType ?? 'rain', windSpeed: p.windSpeed ?? 2, visibility: p.visibility ?? 30, thunder: p.thunder ?? 0 };
   };
+  const shown = (v) => { for (const k of Object.keys(fmt)) outs[k].textContent = fmt[k](v[k]); };
   const sync = () => {
-    t.value = config.sky.time; tv.textContent = config.sky.time.toFixed(2).replace(/\.?0+$/, '') + ' h';
+    tv.textContent = clock(config.sky.time); drawRibbon();
     w.value = typeof config.sky.weather === 'string' ? config.sky.weather : 'custom';
-    const v = valuesOf(); for (const k of Object.keys(ctl)) ctl[k].value = toPos[k] ? toPos[k](v[k]) : v[k]; shown(v.precipitation); shownV(v.visibility); ty.value = v.precipitationType;
+    const v = valuesOf(); for (const k of Object.keys(ctl)) ctl[k].value = toPos[k] ? toPos[k](v[k]) : v[k]; shown(v); ptype = v.precipitationType; showType();
   };
   const moved = () => { // a slider moved: the weather is now an object, from every slider's value
-    const v = valuesOf(), o = { ...v, thunder: v.thunder };
-    for (const k of Object.keys(ctl)) o[k] = fromPos[k] ? fromPos[k](+ctl[k].value) : +ctl[k].value; shown(o.precipitation); shownV(o.visibility); o.precipitationType = ty.value;
+    const o = { ...valuesOf() };
+    for (const k of Object.keys(ctl)) o[k] = fromPos[k] ? fromPos[k](+ctl[k].value) : +ctl[k].value; shown(o); o.precipitationType = ptype;
     config.sky.weather = validWeather(o, [], []); window.__skyChanged(); scheduleHash();
   };
-  for (const i of Object.values(ctl)) i.oninput = moved; ty.onchange = moved;
-  t.oninput = () => { config.sky.time = +t.value; window.__skyChanged(true); scheduleHash(); };
+  for (const i of Object.values(ctl)) i.oninput = moved;
+  tg.onclick = () => { ptype = ptype === 'rain' ? 'snow' : 'rain'; showType(); moved(); };
   w.onchange = () => { if (w.value === 'custom') return sync(); config.sky.weather = w.value; window.__skyChanged(); scheduleHash(); };
   window.__syncSky = sync; sync();
-  row.append(tl, t, tv, wl, w, wx);
+  const top = el('div', 'skytop'); top.append(grp(svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'), 'time of day', cv, tv), w);
+  row.append(top, wx);
   document.body.append(row);
 }
 const tmplB = el('button', 'btn name');
@@ -1580,11 +1647,11 @@ const povBtns = [['orbit', 'orbit'], ['walk', 'walk']].map(([id, t]) => {
 });
 let dragged = false;
 function povLabel() { povBtns.forEach(([id, b]) => b.classList.toggle('on', id === pov)); firstGrp.classList.toggle('on', pov === 'walk'); hintText.textContent = pov === 'orbit' ? 'drag to turn the land' : 'drag to look around'; }
-// the version line under the hint, always there: when this page was built (the viewer's own time), a spinner while the site is
+// the version line at the foot of the sky panel, always there: when this page was built (the viewer's own time), a spinner while the site is
 // deploying a newer one (GitHub's public Actions list: 60 requests an hour without a login, so it asks sparingly), and a reload
 // link once the server has a newer build (the site lets browsers keep files ~10 minutes)
 const hintText = el('span', 'htext'), ver = el('span', 'ver'), perfEl = el('span', 'perf');
-hint.append(hintText, ver);
+hint.append(hintText); skyRow.append(ver);
 const fmtWhen = (d) => d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const BUILT_AT = window.BUILT ? new Date(window.BUILT.at) : null;
 const verState = { deploying: false, newer: null };
