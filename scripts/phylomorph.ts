@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 // Build the scene and its three studies as single-file HTML pages. The scene and Body load the adjacent baked body.
 
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
@@ -122,6 +122,8 @@ export async function buildPhylomorph(): Promise<string[]> {
       return { key, path, page };
     }),
   );
+  // the terrain lab is static files: copied as they are
+  cpSync(join(SRC, 'terrain'), join(DOCS, 'terrain'), { recursive: true });
   return output.map(({ key, path, page }) => {
     writeFileSync(path, page);
     if (APPS.has(key)) {

@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["src/**", "scripts/**", "tests/**", "*.json"]
+    "includes": ["src/**", "!src/phylomorph/terrain", "scripts/**", "tests/**", "*.json"]
   },
   "formatter": {
     "enabled": true,
