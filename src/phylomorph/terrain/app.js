@@ -1526,7 +1526,12 @@ const bar = $('bar'), drawer = $('drawer'), hint = $('hint');
   const pv = el('output', '', ''); ctl.precipitation.previousSibling.append(' ', pv);
   const shown = (mm) => { pv.textContent = (mm < 1 ? mm.toFixed(2) : mm < 10 ? mm.toFixed(1) : Math.round(mm)) + ' mm/h'; };
   const ty = document.createElement('select'); for (const id of ['rain', 'snow']) { const o = el('option', '', id); o.value = id; ty.append(o); } wx.append(ty);
-  slider('wind m/s', 'windSpeed', 0, 30, 0.5); slider('visibility km', 'visibility', 0.3, 300, 0.1);
+  slider('wind m/s', 'windSpeed', 0, 30, 0.5); slider('visibility', 'visibility', 0, 100, 1);
+  // the visibility slider is logarithmic too: 50 m to 300 km (config keeps km)
+  const kmOf = (pos) => 0.05 * 6000 ** (pos / 100), posOfKm = (km) => (100 * Math.log10(Math.max(0.05, Math.min(km, 300)) / 0.05)) / Math.log10(6000);
+  const vv = el('output', '', ''); ctl.visibility.previousSibling.append(' ', vv);
+  const shownV = (km) => { vv.textContent = km < 1 ? Math.round(km * 1000) + ' m' : (km < 10 ? km.toFixed(1) : Math.round(km)) + ' km'; };
+  const toPos = { precipitation: posOf, visibility: posOfKm }, fromPos = { precipitation: (x) => +mmOf(x).toPrecision(2), visibility: (x) => +kmOf(x).toPrecision(2) };
   const valuesOf = () => { // the weather's values: an object's own, or a preset's
     const wv = config.sky.weather, p = typeof wv === 'object' ? wv : window.__atmo?.WEATHER_PRESETS?.[wv] ?? {};
     return { cloudCover: p.cloudCover ?? 0.5, precipitation: p.precipitation ?? 0, precipitationType: p.precipitationType ?? 'rain', windSpeed: p.windSpeed ?? 2, visibility: p.visibility ?? 30, thunder: p.thunder ?? 0 };
@@ -1534,11 +1539,11 @@ const bar = $('bar'), drawer = $('drawer'), hint = $('hint');
   const sync = () => {
     t.value = config.sky.time; tv.textContent = config.sky.time.toFixed(2).replace(/\.?0+$/, '') + ' h';
     w.value = typeof config.sky.weather === 'string' ? config.sky.weather : 'custom';
-    const v = valuesOf(); for (const k of Object.keys(ctl)) ctl[k].value = k === 'precipitation' ? posOf(v[k]) : v[k]; shown(v.precipitation); ty.value = v.precipitationType;
+    const v = valuesOf(); for (const k of Object.keys(ctl)) ctl[k].value = toPos[k] ? toPos[k](v[k]) : v[k]; shown(v.precipitation); shownV(v.visibility); ty.value = v.precipitationType;
   };
   const moved = () => { // a slider moved: the weather is now an object, from every slider's value
     const v = valuesOf(), o = { ...v, thunder: v.thunder };
-    for (const k of Object.keys(ctl)) o[k] = k === 'precipitation' ? +mmOf(+ctl[k].value).toPrecision(2) : +ctl[k].value; shown(o.precipitation); o.precipitationType = ty.value;
+    for (const k of Object.keys(ctl)) o[k] = fromPos[k] ? fromPos[k](+ctl[k].value) : +ctl[k].value; shown(o.precipitation); shownV(o.visibility); o.precipitationType = ty.value;
     config.sky.weather = validWeather(o, [], []); window.__skyChanged(); scheduleHash();
   };
   for (const i of Object.values(ctl)) i.oninput = moved; ty.onchange = moved;
