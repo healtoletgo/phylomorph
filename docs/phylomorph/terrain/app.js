@@ -298,7 +298,9 @@ uniform samplerCube uSkyC; uniform samplerCube uSkyF; uniform float uFogSky; // 
 vec3 fogCol(vec3 p, vec3 eye, vec3 hor) {
   if (uFogSky < 0.5) return hor;
   vec3 d = normalize(p - eye); d.y = max(d.y, 0.014); d = normalize(d); // just above the horizon (half a 64 px texel: lower and the filtering pulls in the library's dark ground): the sky's own colour at its edge (a higher clamp left the live sky's darker horizon band as a strip above the fogged land); the library's ground is not the sky
-  return pow(texture(uSkyF, vec3(d.x, d.y, -d.z)).rgb, vec3(2.2)); // the fog cube: a tiny cube of the same sky, all six faces redrawn with every sky frame from the same eased state, so the haze is the sky's broad colour and never lags it
+  vec3 c = vec3(0.0); // averaged across 9 bearings, ±12 degrees: the sky's grain (the library's dither, varying with bearing) would streak the haze vertically
+  for (int i = -4; i <= 4; i++) { float a = float(i) * 0.052, ca = cos(a), sa = sin(a); vec3 q = vec3(d.x * ca - d.z * sa, d.y, d.x * sa + d.z * ca); c += texture(uSkyF, vec3(q.x, q.y, -q.z)).rgb; }
+  return pow(c / 9.0, vec3(2.2)); // the fog cube: a tiny cube of the same sky, all six faces redrawn with every sky frame from the same eased state, so the haze is the sky's broad colour and never lags it
 }`;
 // where the mesh's vertices stand: band b has rows of NA segments, row 0 and the last a skirt (the same ring hung below the surface, to close the seam with the next band), the rows between rings 0..nb
 const RING_GLSL = `uniform int uNA, uNb; uniform float uRs, uIL, uQ, uRB;
