@@ -294,11 +294,11 @@ float Hat(vec2 xz, float fp, out int kk) { // the height (m) at a world position
 }`;
 const HAZE_GLSL = `uniform float uVis; // the weather's visibility (m): the land is wholly the sky's colour by then
 float hazeAmt(float d) { return 1.0 - exp(-3.912 * d / uVis); } // the standard visibility law: 98% of the contrast gone at the visibility
-uniform samplerCube uSkyC; uniform float uFogSky; // walking: the sky's own colour in the view direction, so far fogged land is the sky and leaves no band against it
+uniform samplerCube uSkyC; uniform samplerCube uSkyF; uniform float uFogSky; // walking: the sky's own colour in the view direction, so far fogged land is the sky and leaves no band against it
 vec3 fogCol(vec3 p, vec3 eye, vec3 hor) {
   if (uFogSky < 0.5) return hor;
-  vec3 d = normalize(p - eye); d.y = max(d.y, 0.004); d = normalize(d); // just above the horizon: the sky's own colour at its edge (a higher clamp left the live sky's darker horizon band as a strip above the fogged land); the library's ground is not the sky
-  return pow(textureLod(uSkyC, vec3(d.x, d.y, -d.z), 5.0).rgb, vec3(2.2)); // a coarse mip: the haze is the sky's broad colour, not its grain (the live sky's dither and noise, refreshed face by face, streaked it)
+  vec3 d = normalize(p - eye); d.y = max(d.y, 0.014); d = normalize(d); // just above the horizon (half a 64 px texel: lower and the filtering pulls in the library's dark ground): the sky's own colour at its edge (a higher clamp left the live sky's darker horizon band as a strip above the fogged land); the library's ground is not the sky
+  return pow(texture(uSkyF, vec3(d.x, d.y, -d.z)).rgb, vec3(2.2)); // the fog cube: a tiny cube of the same sky, all six faces redrawn with every sky frame from the same eased state, so the haze is the sky's broad colour and never lags it
 }`;
 // where the mesh's vertices stand: band b has rows of NA segments, row 0 and the last a skirt (the same ring hung below the surface, to close the seam with the next band), the rows between rings 0..nb
 const RING_GLSL = `uniform int uNA, uNb; uniform float uRs, uIL, uQ, uRB;
@@ -822,7 +822,7 @@ const LIGHT = { sun: [1, 0.93, 0.8], sky: [0.35, 0.45, 0.6], gnd: [0.1, 0.12, 0.
 const SUNB = SUN.slice(); // the sun the shade was last baked for (the live sky moves it, the bake follows at most 5 times a second)
 const setLightUniforms = (p, U) => {
   gl.uniform3f(U('uSunCol'), ...LIGHT.sun); gl.uniform3f(U('uSkyCol'), ...LIGHT.sky); gl.uniform3f(U('uGndCol'), ...LIGHT.gnd); gl.uniform3f(U('uHorCol'), ...LIGHT.hor);
-  gl.uniform1f(U('uFogSky'), pov === 'walk' && skyReady ? 1 : 0); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_CUBE_MAP, skyTex); gl.uniform1i(U('uSkyC'), 2); gl.activeTexture(gl.TEXTURE0);
+  gl.uniform1f(U('uFogSky'), pov === 'walk' && skyReady ? 1 : 0); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_CUBE_MAP, skyTex); gl.uniform1i(U('uSkyC'), 2); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_CUBE_MAP, fogTex); gl.uniform1i(U('uSkyF'), 3); gl.activeTexture(gl.TEXTURE0);
   gl.uniform1f(U('uFogK'), 0); gl.uniform1f(U('uT'), SKY.T); gl.uniform1f(U('uThunder'), LIGHT.thunder); // the weather's fog (walk only) and the lightning's clock
 };
 const FOV = (50 * Math.PI) / 180; // vertical field of view: narrower than before, so the edges stretch less
@@ -2315,6 +2315,8 @@ const SKY = {
 // how far the true horizon (the sea's edge on the curved Earth) sits below level, seen from the eye: sqrt(2h / R)
 const horizonDip = () => Math.sqrt((2 * Math.max(1, eye[1] - (cur?.water ?? 0))) / R_EARTH);
 const skyTex = gl.createTexture();
+const fogTex = gl.createTexture(); // the haze's own small cube (FOG_PX a side), all faces every sky frame
+const FOG_PX = 64;
 // the cube's mip chain (the haze reads a coarse level): only when all six faces share a size, else plain filtering until they do
 function cubeMips() {
   const f = SKY.faceSz ?? [], ok = f.length === 6 && f.every((x) => x === f[0]);
@@ -2339,6 +2341,8 @@ function initSky() {
   gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.bindTexture(gl.TEXTURE_CUBE_MAP, fogTex);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_CUBE_MAP, k, v);
   SKY.ok = r.ready;
   requestAnimationFrame(skyTick);
 }
@@ -2412,11 +2416,22 @@ function skyTick(now) {
         if (times.length) GOV.gpuSky = times.reduce((a, b) => a + b, 0) / times.length;
         const sc = Math.min(devicePixelRatio || 1, 1.5) * 0.55 * QT.skyRes, cw = SKY.canvas.clientWidth, ch = SKY.canvas.clientHeight;
         if (times.length) { const before = SKY.gov.scale; if (SKY.gov.update(times, Math.round(cw * sc) * Math.round(ch * sc), now) !== before) SKY.scale = SKY.gov.scale; }
-        // the water mirrors the sky: one cube face at a time (all six when the view comes in), then the walk picture again
-        let n = SKY.fresh ? 6 : now - SKY.lastFace >= QT.faceMs && cur?.water != null ? 1 : 0;
+        // the haze: the fog cube, all six faces from the eased state, every sky frame
+        r.resize(FOG_PX, FOG_PX);
+        gl.bindTexture(gl.TEXTURE_CUBE_MAP, fogTex);
+        for (let i = 0; i < 6; i++) {
+          r.render(SKY.T, S, A.CUBE_FACE_CAMERAS[i], SKY.anim.wind, SKY.anim.evolution);
+          gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, SKY.canvas);
+        }
+        SKY.size = '';
+        // the water mirrors the sky: one cube face at a time when settled (all six when the view comes in or the sky has just settled); while the sky changes, all six each frame at half size
+        const chg = now - SKY.sigAt < 1500;
+        if (chg) SKY.wasChg = true; else if (SKY.wasChg) { SKY.wasChg = false; SKY.fresh = true; }
+        let n = SKY.fresh ? 6 : chg && cur?.water != null ? 6 : now - SKY.lastFace >= QT.faceMs && cur?.water != null ? 1 : 0;
         if (n) {
+          const px = chg && !SKY.fresh ? QT.faceW >> 1 : QT.faceW;
           SKY.fresh = false; SKY.lastFace = now;
-          r.resize(QT.faceW, QT.faceW);
+          r.resize(px, px);
           gl.bindTexture(gl.TEXTURE_CUBE_MAP, skyTex);
           while (n--) {
             r.render(SKY.T, S, A.CUBE_FACE_CAMERAS[SKY.faceI], SKY.anim.wind, SKY.anim.evolution);
@@ -2890,7 +2905,7 @@ function drawScene() {
   gl.uniform1f(W('uVis'), visibilityM());
   gl.uniform3f(W('uKey'), ...LIGHT.sunDir); gl.uniform1f(W('uWind'), LIGHT.wind); gl.uniform1f(W('uRain'), LIGHT.rain); gl.uniform1f(W('uDay'), LIGHT.day);
   gl.uniform1f(W('uMurk'), Math.max(1 - LIGHT.sunVis, 1 - Math.exp((-3.912 * 2000) / Math.max(1, walkVisM())))); gl.uniform1f(W('uSunVis'), LIGHT.sunVis); gl.uniform1f(W('uPxAng'), FOV / h); gl.uniform1f(W('uHaveSky'), skyReady ? 1 : 0);
-  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_CUBE_MAP, skyTex); gl.uniform1i(W('uSkyC'), 2); gl.activeTexture(gl.TEXTURE0);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_CUBE_MAP, skyTex); gl.uniform1i(W('uSkyC'), 2); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_CUBE_MAP, fogTex); gl.uniform1i(W('uSkyF'), 3); gl.activeTexture(gl.TEXTURE0);
   drawRings(wprog, seen, vis);
   if (skyReady && pov === 'orbit') { // the dome last: the land occludes it; its far inside shows behind the land; no haze
     gl.useProgram(dprog);
