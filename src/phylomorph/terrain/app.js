@@ -1997,8 +1997,8 @@ function drawNow() {
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.viewport(0, 0, w, h);
-  // outside the dome (orbit) a fixed sky blue; in walk the sky's horizon colour
-  const bg = (pov === 'orbit' ? [0.25, 0.62, 0.82] : LIGHT.hor).map((x) => x ** (1 / 2.2));
+  // outside the dome (orbit) black; in walk the sky's horizon colour
+  const bg = (pov === 'orbit' ? [0, 0, 0] : LIGHT.hor).map((x) => x ** (1 / 2.2));
   gl.clearColor(bg[0], bg[1], bg[2], 1);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST);
