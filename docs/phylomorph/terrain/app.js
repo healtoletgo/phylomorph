@@ -2280,6 +2280,7 @@ void main() {
   float dl = length(dv); vec3 rn = dv / dl;
   float distD = 1e9; // along this ray, to the land (or the dome's inside)
   if (dep < 0.99999) { float z = -uP14 / (dep * 2.0 - 1.0 + uP10); distD = -z * dl; }
+  float distC = uOrbit == 1 ? distD : max(distD, 75.0); // walking, the nearest layers always stand in front of the land: a ray steeply down meets the water or ground nearer than the first layer, and would show no flakes at all
   float t0 = 0.0, t1 = 1e9; bool live = true;
   if (uOrbit == 1) { // the stretch of the ray inside the dome (a hemisphere standing on the sea level)
     vec3 oc = uEye - uC; float b = dot(oc, rn), c = dot(oc, oc) - uR * uR, disc = b * b - c;
@@ -2301,7 +2302,7 @@ void main() {
     for (int i = 0; i < 4; i++) {
       float fi = float(i), far = fi / 3.0;
       float t = uOrbit == 1 ? mix(t0, t1, (fi + 0.5) / 4.0) : 60.0 * pow(2.4, fi);
-      float vis = 1.0 - smoothstep(distD * 0.97, distD, t); // the land in front of this layer hides it
+      float vis = 1.0 - smoothstep(distC * 0.97, distC, t); // the land in front of this layer hides it
       if (vis <= 0.0) continue;
       vec3 q = rl; float pxA = uPxAng;
       if (uOrbit == 1) { vec3 dq = uEye + rn * t - uC; float rq = length(dq); q = lib(dq / rq); pxA = uPxAng * t / rq; }
@@ -2371,7 +2372,7 @@ void main() {
       float cellPx = px * n;
       float wt = smoothstep(0.0, 0.5, at) * smoothstep(6.0, 5.5, at) * smoothstep(0.26, 0.12, cellPx) * open;
       if (uOrbit == 0) t = 45.0 * pow(1.6, at);
-      wt *= 1.0 - smoothstep(distD * 0.97, distD, t); // the land in front of this layer hides it
+      wt *= 1.0 - smoothstep(distC * 0.97, distC, t); // the land in front of this layer hides it
       if (wt > 0.0) {
         float cs = cos(kk * 1.9), sn = sin(kk * 1.9);
         vec2 g = mp * n + kk * vec2(0.37, 0.61) + vec2(airA * cs + airB * sn, 0.35 * (airB * cs - airA * sn)) * (swing * vA * n);
