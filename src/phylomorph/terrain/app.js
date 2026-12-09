@@ -1933,12 +1933,12 @@ let bodyCount = 0;
 // the discs as the library draws them, not the real bodies: the moon's disc is 0.046 rad across its radius (sky.ts), the sun's
 // blown core is DEFAULT_SUN_DISC (3.39 degrees) across and reads white to nearly twice that (README "The sun")
 const SUN_ANG = ((3.39 / 2) * 1.8 * Math.PI) / 180, MOON_ANG = 0.046;
-// "you are here" from above: a bright pin of fixed size on the screen pointing at where the first-person eye stands, and
+// "you are here" from above: a bright pin, 3 km tall in the world, over where the first-person eye stands, and
 // beside it the person at their true height (1.7 m), a fixed size in the world, so the land growing or shrinking round them reads
 let showYou = true;
 function drawYou(V, P, camW, mid) {
   const d2 = (eye[0] - mid[0]) ** 2 + (eye[2] - mid[1]) ** 2, g = [eye[0], eye[1] - EYE - d2 / (2 * R_EARTH), eye[2]]; // the ground under the eye, on the drawn curve
-  const range = Math.hypot(camW[0] - g[0], camW[1] - g[1], camW[2] - g[2]), h = range * 0.08, w = h * 0.035;
+  const h = 3000, w = h * 0.035; // a fixed height in the world, a tall mountain's, so the land changing size round it reads
   gl.useProgram(bprog);
   const B = (n) => gl.getUniformLocation(bprog, n);
   gl.uniformMatrix4fv(B('uView'), false, V); gl.uniformMatrix4fv(B('uProj'), false, P);
