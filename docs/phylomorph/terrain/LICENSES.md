@@ -32,3 +32,11 @@ SebLague/Hydraulic-Erosion (https://github.com/SebLague/Hydraulic-Erosion), whic
 ## vendor/atmosphere (the sky dome)
 
 atmosphere.js by Harada Moses Kiyohide (takustaqu), MIT; its LICENSE file is vendor/atmosphere/LICENSE.
+
+## falling rain and snow (the precipitation pass, `PRECIP_FS` in app.js)
+
+Ported from takustaqu/atmosphere (https://github.com/takustaqu/atmosphere), MIT-licensed, the same licence text as
+`vendor/atmosphere/LICENSE`: the rain's four layers of streaks and the snow's six layers of flakes (`snowFlake`, `snowLayer`),
+with their constants and blending, from `src/shaders/sky.ts`. Changed: each layer stands at a distance along the view ray and
+is cut off where our land is nearer; in the orbit view the layers stand inside the dome. The sky itself (clouds, mist, whiteout,
+lightning) is the library's, drawn by its own renderer.

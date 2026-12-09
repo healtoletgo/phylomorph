@@ -1,6 +1,7 @@
-// migrate.js: reads a config written in the earlier units and returns it in the current ones (version 2). The earlier language measured lengths in land widths
-// or in world units, angles in radians, placed cones by x and z, and limited a scatter by `area`; now every length is in L (the land's radius), every angle
-// in degrees, and placing is by distance and angle. Pure: the page's config reader and the tool that re-saves the templates both use it.
+// migrate.js: reads a config written in the earlier units and returns it in the current ones (version 3). The earliest language measured lengths in land widths
+// or in world units, angles in radians, placed cones by x and z, and limited a scatter by `area`; version 2 measured every length in L (the land's radius) and
+// `size` and `height` in thousands of metres; now every length is in metres, every angle in degrees, and placing is by distance and angle. Each config is converted
+// at its own size and height, with one note. Pure: the page's config reader and the tool that re-saves the templates both use it.
 (function () {
   const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
   const OLD = { // the earlier defaults of every value that changes unit, so an omitted value keeps its old meaning
@@ -55,8 +56,32 @@
       if (typeof c.distance === 'number') c.distance = p5(c.distance / Lw);
       out.camera = c;
     }
-    N.push('this config was in the earlier units (land widths, world lengths, radians, x and z); converted to L, degrees, distance and angle');
     return out;
   }
-  if (typeof window !== 'undefined') window.migrateUnits = migrateUnits; else module.exports = { migrateUnits };
+  const V2 = { // the version 2 defaults of every length (in L) and depth (0..1 of the relief), so an omitted value keeps its meaning
+    noise: { scale: 0.27 }, cells: { scale: 0.2 }, gullies: { scale: 0.3, depth: 0.05 }, cone: { distance: 0, radius: 0.9 }, island: { distance: 0, radius: 0.8 }, blur: { radius: 0.02 }, sharpen: { radius: 0.013 },
+    round: { radius: 0.02 }, detail: { cutoff: 0.033 }, regions: { cell: 0.8 }, warp: { strength: 0.08 }, scatter: { spacing: 0.15 }, carve: { depth: 0.3 },
+  };
+  const LEN3 = { noise: ['scale'], cells: ['scale'], gullies: ['scale'], cone: ['distance', 'radius'], island: ['distance', 'radius'], blur: ['radius'], sharpen: ['radius'], round: ['radius'], detail: ['cutoff'], regions: ['cell'], warp: ['strength'], scatter: ['spacing'] };
+  function migrateConfig(cfg, N) {
+    if (!isObj(cfg)) return cfg;
+    if (cfg.version === undefined) cfg = migrateUnits(cfg, []);
+    const size = (typeof cfg.size === 'number' ? cfg.size : 3) * 1000, height = (typeof cfg.height === 'number' ? cfg.height : 1) * 1000, Lm = size / 2, p4 = (x) => +x.toPrecision(4);
+    const each = (v, f) => (Array.isArray(v) ? v.map((x) => (typeof x === 'number' ? p4(f(x)) : x)) : typeof v === 'number' ? p4(f(v)) : v);
+    const land = (list, kid) => (Array.isArray(list) ? list.map((x, i) => step(x, kid && i === 0)) : list);
+    function step(st, kid) {
+      if (!isObj(st)) return st;
+      const o = { ...st };
+      if (st.with !== undefined) o.with = land(st.with, st.op === 'scatter');
+      if (st.lands !== undefined) o.lands = Array.isArray(st.lands) ? st.lands.map(land) : st.lands;
+      for (const key of LEN3[st.op] ?? []) { const v = st[key] ?? (kid && (key === 'distance') ? undefined : V2[st.op]?.[key]); if (v !== undefined) o[key] = each(v, (x) => x * Lm); }
+      for (const key of st.op === 'gullies' || st.op === 'carve' ? ['depth'] : []) { const v = st[key] ?? V2[st.op][key]; o[key] = each(v, (x) => x * 0.18 * height); }
+      return o;
+    }
+    const out = { ...cfg, land: land(cfg.land), version: 3, size, height };
+    if (isObj(cfg.camera) && typeof cfg.camera.distance === 'number') out.camera = { ...cfg.camera, distance: p4(cfg.camera.distance * Lm) };
+    N.push('this config was in the earlier units (L, the land\'s radius, and thousands of metres); converted to metres at its own size and height');
+    return out;
+  }
+  if (typeof window !== 'undefined') { window.migrateConfig = migrateConfig; } else module.exports = { migrateConfig };
 })();
