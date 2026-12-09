@@ -1520,7 +1520,11 @@ const bar = $('bar'), drawer = $('drawer'), hint = $('hint');
   for (const id of [...WEATHERS, 'custom']) { const o = el('option', '', id); o.value = id; w.append(o); }
   const wx = el('div', 'wx'), ctl = {};
   const slider = (label, key, lo, hi, step) => { const l = el('label', '', label), i = document.createElement('input'); i.type = 'range'; i.min = lo; i.max = hi; i.step = step; ctl[key] = i; wx.append(l, i); return i; };
-  slider('clouds', 'cloudCover', 0, 1, 0.01); slider('precipitation mm/h', 'precipitation', 0, 50, 0.5);
+  // the precipitation slider is logarithmic: 0 at the far left, then 0.1 to 100 mm/h over the rest (config keeps mm/h)
+  const mmOf = (pos) => (pos <= 0 ? 0 : 0.1 * 1000 ** ((pos - 1) / 99)), posOf = (mm) => (mm < 0.05 ? 0 : 1 + 99 * Math.log10(Math.min(mm, 100) / 0.1) / 3);
+  slider('clouds', 'cloudCover', 0, 1, 0.01); slider('precipitation', 'precipitation', 0, 100, 1);
+  const pv = el('output', '', ''); ctl.precipitation.previousSibling.append(' ', pv);
+  const shown = (mm) => { pv.textContent = (mm < 1 ? mm.toFixed(2) : mm < 10 ? mm.toFixed(1) : Math.round(mm)) + ' mm/h'; };
   const ty = document.createElement('select'); for (const id of ['rain', 'snow']) { const o = el('option', '', id); o.value = id; ty.append(o); } wx.append(ty);
   slider('wind m/s', 'windSpeed', 0, 30, 0.5); slider('visibility km', 'visibility', 0.3, 300, 0.1);
   const valuesOf = () => { // the weather's values: an object's own, or a preset's
@@ -1530,11 +1534,11 @@ const bar = $('bar'), drawer = $('drawer'), hint = $('hint');
   const sync = () => {
     t.value = config.sky.time; tv.textContent = config.sky.time.toFixed(2).replace(/\.?0+$/, '') + ' h';
     w.value = typeof config.sky.weather === 'string' ? config.sky.weather : 'custom';
-    const v = valuesOf(); for (const k of Object.keys(ctl)) ctl[k].value = v[k]; ty.value = v.precipitationType;
+    const v = valuesOf(); for (const k of Object.keys(ctl)) ctl[k].value = k === 'precipitation' ? posOf(v[k]) : v[k]; shown(v.precipitation); ty.value = v.precipitationType;
   };
   const moved = () => { // a slider moved: the weather is now an object, from every slider's value
     const v = valuesOf(), o = { ...v, thunder: v.thunder };
-    for (const k of Object.keys(ctl)) o[k] = +ctl[k].value; o.precipitationType = ty.value;
+    for (const k of Object.keys(ctl)) o[k] = k === 'precipitation' ? +mmOf(+ctl[k].value).toPrecision(2) : +ctl[k].value; shown(o.precipitation); o.precipitationType = ty.value;
     config.sky.weather = validWeather(o, [], []); window.__skyChanged(); scheduleHash();
   };
   for (const i of Object.values(ctl)) i.oninput = moved; ty.onchange = moved;
@@ -2352,7 +2356,8 @@ function updateLight(S, dt, now) { // the key light from the eased state (exact,
     LIGHT.sky = mixTo(LIGHT.sky, e.sky.linear); LIGHT.gnd = mixTo(LIGHT.gnd, e.ground.linear); LIGHT.hor = mixTo(LIGHT.hor, e.horizon.linear);
   }
   { // how hard it rains or snows: from the config's weather (the sky is drawn dry), eased like the sky's own state
-    const wet = (SKY.wet ??= window.__atmo.resolveConditions({ time: config.sky.time, weather: config.sky.weather }));
+    const wp = wxOf(config.sky.weather) ?? {}, amt = Math.log10(1 + (wp.precipitation ?? 0)) / Math.log10(101), snowy = wp.precipitationType === 'snow'; // our own amount from mm/h, changing over the whole range: 0.2 a few flakes, 2 steady, 20 heavy, 100 a blizzard
+    const wet = { rain: snowy ? 0 : amt, snow: snowy ? amt : 0 };
     const k = 0.04;
     LIGHT.rain = (LIGHT.rain ?? wet.rain) + (wet.rain - (LIGHT.rain ?? wet.rain)) * k;
     LIGHT.snow = (LIGHT.snow ?? wet.snow) + (wet.snow - (LIGHT.snow ?? wet.snow)) * k;
@@ -2612,8 +2617,8 @@ void main() {
         vec2 g = mp * n + kk * vec2(0.37, 0.61) + vec2(airA * cs + airB * sn, 0.35 * (airB * cs - airA * sn)) * (swing * vA * n);
         float shape = i < 3 ? 1.0 - smoothstep(2.0, 3.0, at) : 0.0;
         vec4 k = vec4(rad, shape, mix(0.30, 0.65, far), min(1.1 * cellPx, 0.20));
-        float on = min(fill * mix(0.45, 1.0, sqrt(far)), 1.0 + smoothstep(2.5, 3.5, at));
-        wt *= mix(0.95, 0.85, far) * mix(1.0, 0.55 + 0.90 * squall, far);
+        float on = min(fill * mix(0.8, 1.4, sqrt(far)), 1.0 + smoothstep(2.5, 3.5, at));
+        wt *= mix(1.0, 1.0, far) * mix(1.0, 0.9 + 0.9 * squall, far);
         acc += snowLayer(g, n, uSnowRun * vA * n / TAU, kk, on, k, drawn) * wt;
       }
     }
@@ -2631,7 +2636,7 @@ const pprog = program(FULL_VS, PRECIP_FS, 'precip');
 const PART_GLSL = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2DArray;
 ${HEIGHT_GLSL}
-uniform mat4 uView, uProj; uniform vec3 uEye, uR, uUp; uniform float uTm, uWater, uWind, uPx, uRainMode, uFogK;
+uniform mat4 uView, uProj; uniform vec3 uEye, uR, uUp; uniform float uTm, uWater, uWind, uPx, uRainMode, uFogK, uFar;
 vec3 h3(float n) { vec3 p3 = fract(vec3(n) * vec3(0.1031, 0.1030, 0.0973)); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.xxy + p3.yzz) * p3.zyx); }
 float lean() { return mix(0.06, 1.2, smoothstep(0.3, 1.0, uWind)); } // the library's rain lean (tan), snow leans the same way, less
 out vec3 vC; out vec2 vQ; out float vA; out float vS;
@@ -2641,6 +2646,18 @@ void main() {
   int i = gl_InstanceID; int cls = i % 10; float B = cls < 1 ? 8.0 : (cls < 4 ? 26.0 : 120.0); // 10% in the near box (close blur), 30% at 26 m, 60% at 120 m: the middle is the bulk
   vec2 c = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0; vQ = c;
   vec3 s = h3(float(i) * 1.7 + 0.3);
+  if (uFar > 0.5) { // far shells: 120 m to 3 km, distance log-uniform (a dot's screen density stays even), direction across the view's lower sky, fixed in the world
+    vec3 s2 = h3(float(i) * 2.9 + 5.1);
+    float r = 120.0 * pow(25.0, s.x), az = s2.x * 6.28318, ey = mix(-0.55, 0.35, s2.y);
+    vec3 dir = vec3(cos(az) * sqrt(1.0 - ey * ey), ey, sin(az) * sqrt(1.0 - ey * ey));
+    float fl = uRainMode > 0.5 ? 9.0 : 1.1, H = 80.0 + 0.12 * r;
+    vec3 w = uEye + dir * r; w.y += H * (0.5 - fract(s.y + fl * uTm / H)) ;
+    vA = exp(-uFogK * r); float px = uPx * r;
+    vec3 pos;
+    if (uRainMode > 0.5) { float wu = 0.8 * px, L = 7.0 * px, u = c.y * 0.5 + 0.5; pos = w - vec3(lean() * 0.3, 1.0, 0.0) * (L * u) + uR * c.x * wu; vA *= 0.5 * (1.0 - 0.7 * u); vQ = vec2(c.x, 0.0); }
+    else { pos = w + (uR * c.x + uUp * c.y) * 1.1 * px; vA *= 0.8; vS = 0.0; }
+    gl_Position = uProj * uView * vec4(pos, 1.0); return;
+  }
   float fall = uRainMode > 0.5 ? 9.0 * (0.85 + 0.3 * s.z) : 0.9 + 0.7 * s.z;
   float ln = uRainMode > 0.5 ? lean() : 1.4 * pow(clamp(uWind, 0.0, 1.0), 1.3);
   vec3 vel = vec3(-fall * ln, -fall, 0.0);
@@ -2705,18 +2722,18 @@ function drawParticles(V, P, e, h) { // rain, snow and ring splashes near the ey
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, LV.h);
   gl.bindVertexArray(emptyVao);
-  const run = (prog, n, tone, rainMode) => {
+  const run = (prog, n, tone, rainMode, far = 0) => {
     gl.useProgram(prog);
     const Q = (nm) => gl.getUniformLocation(prog, nm);
     gl.uniform1i(Q('uHA'), 0); gl.uniform2f(Q('uOrg'), ...LV.org); gl.uniform1fv(Q('uExt'), LEVELS_M); gl.uniform1i(Q('uN'), LV.n); gl.uniform1f(Q('uRes'), LVRES);
     gl.uniformMatrix4fv(Q('uView'), false, V); gl.uniformMatrix4fv(Q('uProj'), false, P);
     gl.uniform3f(Q('uEye'), ...e); gl.uniform3f(Q('uR'), V[0], V[4], V[8]); gl.uniform3f(Q('uUp'), V[1], V[5], V[9]);
     gl.uniform1f(Q('uTm'), T); gl.uniform1f(Q('uWater'), cur.water ?? 0); gl.uniform1f(Q('uWind'), LIGHT.wind); gl.uniform1f(Q('uPx'), FOV / h);
-    gl.uniform1f(Q('uRainMode'), rainMode); gl.uniform1f(Q('uFogK'), LIGHT.fogK); gl.uniform3f(Q('uTone'), ...tone);
+    gl.uniform1f(Q('uRainMode'), rainMode); gl.uniform1f(Q('uFar'), far); gl.uniform1f(Q('uFogK'), LIGHT.fogK); gl.uniform3f(Q('uTone'), ...tone);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
   };
-  if (LIGHT.snow > 0.001) run(partProg, Math.round(PART_MAX * Math.min(1, Math.sqrt(LIGHT.snow))), snowTone, 0);
-  if (LIGHT.rain > 0.001) { const q = Math.sqrt(Math.min(1, LIGHT.rain)); run(partProg, Math.round(PART_MAX * q), rainTone, 1); run(splProg, Math.round(SPLASH_MAX * q), rainTone, 1); }
+  if (LIGHT.snow > 0.001) { const q = Math.min(1, LIGHT.snow) ** 1.3; run(partProg, Math.round(PART_MAX * q), snowTone, 0); run(partProg, Math.round(PART_MAX * 0.4 * q), snowTone, 0, 1); }
+  if (LIGHT.rain > 0.001) { const q = Math.min(1, LIGHT.rain) ** 1.3; run(partProg, Math.round(PART_MAX * q), rainTone, 1); run(partProg, Math.round(PART_MAX * 0.4 * q), rainTone, 1, 1); run(splProg, Math.round(SPLASH_MAX * q), rainTone, 1); }
   gl.depthMask(true); gl.disable(gl.BLEND);
 }
 let PART_MAX = QT.part, SPLASH_MAX = QT.spl;
