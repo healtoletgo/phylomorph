@@ -1890,7 +1890,9 @@ let bodyCount = 0;
   const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix), gl.STATIC_DRAW);
   gl.bindVertexArray(null);
 }
-const SUN_ANG = (0.266563 * Math.PI) / 180, MOON_ANG = (0.272481 * Math.PI) / 180; // the library's angular radii (its celestial mechanics: sunRadius, moonRadius)
+// the discs as the library draws them, not the real bodies: the moon's disc is 0.046 rad across its radius (sky.ts), the sun's
+// blown core is DEFAULT_SUN_DISC (3.39 degrees) across and reads white to nearly twice that (README "The sun")
+const SUN_ANG = ((3.39 / 2) * 1.8 * Math.PI) / 180, MOON_ANG = 0.046;
 function drawBodies(V, P, c) { // c: the dome's centre
   gl.useProgram(bprog);
   const B = (n) => gl.getUniformLocation(bprog, n);
