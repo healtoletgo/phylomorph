@@ -2457,7 +2457,7 @@ uniform float uP10, uP14, uSize, uR, uY0, uPxAng, uT, uRain, uSnow, uWind, uSnow
 uniform int uOrbit;
 out vec4 o;
 const float TAU = 6.2831853;
-const float RAIN_FAINT = 0.30; // the library's keyframes are read back blurred over a few pixels: its streaks are wider and far fainter than a hairline drawn here
+const float RAIN_FAINT = 0.55; // the library's keyframes are read back blurred over a few pixels: its streaks are wider and far fainter than a hairline drawn here
 float h12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 vec2 hash21(float p) { vec3 p3 = fract(vec3(p) * vec3(0.1031, 0.1030, 0.0973)); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.xx + p3.yz) * p3.zy); }
 vec3 hash32(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); p3 += dot(p3, p3.yxz + 33.33); return fract((p3.xxy + p3.yzz) * p3.zyx); }
@@ -2612,7 +2612,7 @@ void main() {
         vec2 g = mp * n + kk * vec2(0.37, 0.61) + vec2(airA * cs + airB * sn, 0.35 * (airB * cs - airA * sn)) * (swing * vA * n);
         float shape = i < 3 ? 1.0 - smoothstep(2.0, 3.0, at) : 0.0;
         vec4 k = vec4(rad, shape, mix(0.30, 0.65, far), min(1.1 * cellPx, 0.20));
-        float on = min(fill * mix(0.22, 1.0, sqrt(far)), 1.0 + smoothstep(2.5, 3.5, at));
+        float on = min(fill * mix(0.45, 1.0, sqrt(far)), 1.0 + smoothstep(2.5, 3.5, at));
         wt *= mix(0.95, 0.85, far) * mix(1.0, 0.55 + 0.90 * squall, far);
         acc += snowLayer(g, n, uSnowRun * vA * n / TAU, kk, on, k, drawn) * wt;
       }
@@ -2634,11 +2634,11 @@ ${HEIGHT_GLSL}
 uniform mat4 uView, uProj; uniform vec3 uEye, uR, uUp; uniform float uTm, uWater, uWind, uPx, uRainMode, uFogK;
 vec3 h3(float n) { vec3 p3 = fract(vec3(n) * vec3(0.1031, 0.1030, 0.0973)); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.xxy + p3.yzz) * p3.zyx); }
 float lean() { return mix(0.06, 1.2, smoothstep(0.3, 1.0, uWind)); } // the library's rain lean (tan), snow leans the same way, less
-out vec3 vC; out vec2 vQ; out float vA;
+out vec3 vC; out vec2 vQ; out float vA; out float vS;
 `;
 const PART_VS = PART_GLSL + `
 void main() {
-  int i = gl_InstanceID; int cls = i % 10; float B = cls < 3 ? 8.0 : (cls < 5 ? 26.0 : 120.0); // most particles in the near boxes, a few far
+  int i = gl_InstanceID; int cls = i % 10; float B = cls < 1 ? 8.0 : (cls < 4 ? 26.0 : 120.0); // 10% in the near box (close blur), 30% at 26 m, 60% at 120 m: the middle is the bulk
   vec2 c = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0; vQ = c;
   vec3 s = h3(float(i) * 1.7 + 0.3);
   float fall = uRainMode > 0.5 ? 9.0 * (0.85 + 0.3 * s.z) : 0.9 + 0.7 * s.z;
@@ -2652,6 +2652,7 @@ void main() {
   float edge = 1.0 - smoothstep(0.38 * B, 0.5 * B, max(max(abs(rel.x), abs(rel.y)), abs(rel.z)));
   float d = length(rel);
   vA = edge;
+  float nf = 1.0 - smoothstep(3.0, 12.0, d); vS = nf; // near: out of focus, fainter
   if (w.y < max(hl, uWater) + 0.02 || d < 0.25) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float px = uPx * d;
   vec3 pos;
@@ -2659,21 +2660,21 @@ void main() {
     vec3 ax = normalize(vel), te = normalize(uEye - w), side = normalize(cross(ax, te));
     float wid = 0.005 + 0.004 * s.x, wu = max(wid, 0.9 * px), L = fall / 40.0 * (0.8 + 0.4 * s.y), al = 0.5 * (c.y * 0.5 + 0.5);
     pos = w - ax * (L * (c.y * 0.5 + 0.5)) + side * c.x * wu;
-    vA *= min(1.0, wid / wu) * (1.0 - 0.75 * (c.y * 0.5 + 0.5)) * 0.9;
+    vA *= min(1.0, wid / wu) * (1.0 - 0.75 * (c.y * 0.5 + 0.5)) * 1.3 * (1.0 - 0.7 * nf);
     vQ = vec2(c.x, 0.0);
   } else {
-    float r = 0.015 + 0.02 * s.x * s.x, ru = max(r, 1.3 * px); // a flake is 3-7 cm across; its screen size is that over its distance
+    float r = 0.015 + 0.02 * s.x * s.x, ru = max(r, 1.3 * px) * (1.0 + 1.5 * nf); // a flake is 3-7 cm across; its screen size is that over its distance
     pos = w + (uR * c.x + uUp * c.y) * ru * 1.25;
-    vA *= min(1.0, (r * r) / (ru * ru) * 1.8);
+    vA *= min(1.0, (r * r) / (ru * ru) * 4.0 * (1.0 - 0.8 * nf));
   }
   vA *= exp(-uFogK * d);
   gl_Position = uProj * uView * vec4(pos, 1.0);
 }`;
 const PART_FS = `#version 300 es
-precision highp float; uniform vec3 uTone; uniform float uRainMode; in vec2 vQ; in float vA; out vec4 o;
+precision highp float; uniform vec3 uTone; uniform float uRainMode; in vec2 vQ; in float vA; in float vS; out vec4 o;
 void main() {
   float d = length(vQ);
-  float a = uRainMode > 0.5 ? smoothstep(1.0, 0.2, abs(vQ.x)) : smoothstep(1.0, 0.35, d);
+  float a = uRainMode > 0.5 ? smoothstep(1.0, 0.2, abs(vQ.x)) : smoothstep(1.0, mix(0.35, 0.0, vS), d);
   a *= vA; o = vec4(uTone * a, a);
 }`;
 const SPL_VS = PART_GLSL + `
