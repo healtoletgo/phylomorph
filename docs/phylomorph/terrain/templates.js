@@ -1,9 +1,9 @@
 // Hard-coded starting points for the page's config language (see debug / copy for the format). No saving in the page.
-// config := { version: 5, land, sea, haze, sky, camera }; land := [ step, ... ] (the first step a source); step := { op, seed?, ...values, with?: land }
+// config := { version: 6, land, sea, haze, sky, camera }; land := [ step, ... ] (the first step a source); step := { op, seed?, ...values, with?: land }
 // Lengths and heights are in metres (sea is the water level), angles in degrees; a cone or island is put by distance and angle.
 const TEMPLATES = [
   { name: 'Shawn\'s favourite: scattered cones', config: {
-    version: 5,
+    version: 6,
     land: [
       { op: 'flat', level: 0 },
       { op: 'scatter', seed: 1, spacing: 305, evenness: 0, how: 'max', softness: 0.02, with: [{ op: 'cone', seed: 0, radius: [150, 210], height: [126.7, 396] }] },
@@ -16,7 +16,7 @@ const TEMPLATES = [
     camera: { mode: 'orbit', yaw: -324.24, pitch: 9.4538, range: 1697 },
   } },
   { name: 'Gullies, soft', config: {
-    version: 5,
+    version: 6,
     land: [
       { op: 'noise', seed: 0, type: 'gradient', scale: 625, octaves: 2, gain: 0.5, height: 72 },
       { op: 'gullies', seed: 0, scale: 300, octaves: 6, gain: 0.45, depth: 12.6, sharpness: 0.3, branching: 0, slope: 0 },
@@ -24,7 +24,7 @@ const TEMPLATES = [
     sea: -36,
   } },
   { name: 'Gullies, branching', config: {
-    version: 5,
+    version: 6,
     land: [
       { op: 'noise', seed: 0, type: 'gradient', scale: 333.3, octaves: 3, gain: 0.1, height: 72 },
       { op: 'gullies', seed: 0, scale: 300, octaves: 6, gain: 0.5, depth: 12.6, sharpness: 0.7, branching: 0.9, slope: 6 },
@@ -32,7 +32,7 @@ const TEMPLATES = [
     sea: -21.6,
   } },
   { name: 'Gullies, sharp', config: {
-    version: 5,
+    version: 6,
     land: [
       { op: 'noise', seed: 0, type: 'gradient', scale: 333.3, octaves: 3, gain: 0.1, height: 72 },
       { op: 'gullies', seed: 0, scale: 240, octaves: 6, gain: 0.5, depth: 18, sharpness: 0.8, branching: 0.7, slope: 4 },
@@ -40,7 +40,7 @@ const TEMPLATES = [
     sea: -39.6,
   } },
   { name: 'Scatter: cones', config: {
-    version: 5,
+    version: 6,
     land: [
       { op: 'flat', level: 0 },
       { op: 'scatter', seed: 1, spacing: 220, evenness: 0.6, how: 'max', softness: 0.02, with: [{ op: 'cone', seed: 0, radius: [200, 450], height: [108, 270], distance: [0, 400], angle: [0, 360] }] },
@@ -52,7 +52,7 @@ const TEMPLATES = [
     sea: 124.2,
   } },
   { name: 'Shawn: cones, blur, curve, gullies, round', config: {
-    version: 5,
+    version: 6,
     land: [
       { op: 'cone', radius: 260, height: 270, distance: 156.2, angle: 309.81 },
       { op: 'union', how: 'max', softness: 0.02, lands: [[{ op: 'cone', radius: 400, height: 202.5, distance: 291.5, angle: 210.96 }], [{ op: 'cone', radius: 400, height: 189, distance: 317.6, angle: 28.179 }], [{ op: 'cone', radius: 450, height: 175.5, distance: 223.6, angle: 116.57 }], [{ op: 'cone', radius: 300, height: 135, distance: 388.3, angle: 145.49 }], [{ op: 'cone', radius: 300, height: 148.5, distance: 390.5, angle: 320.19 }], [{ op: 'cone', radius: 250, height: 108, distance: 380, angle: 90 }]] },
@@ -65,7 +65,7 @@ const TEMPLATES = [
     sea: 124.2,
   } },
   { name: 'Ref 3A + round', config: {
-    version: 5,
+    version: 6,
     land: [
       { op: 'cone', radius: 1650, height: 270, distance: 468.6, angle: 309.81 },
       { op: 'union', how: 'max', softness: 0.02, lands: [[{ op: 'cone', radius: 1200, height: 202.5, distance: 874.6, angle: 210.96 }], [{ op: 'cone', radius: 1200, height: 189, distance: 952.9, angle: 28.179 }], [{ op: 'cone', radius: 1350, height: 175.5, distance: 670.8, angle: 116.57 }], [{ op: 'cone', radius: 900, height: 135, distance: 1165, angle: 145.49 }], [{ op: 'cone', radius: 900, height: 148.5, distance: 1172, angle: 320.19 }], [{ op: 'cone', radius: 750, height: 108, distance: 1140, angle: 90 }]] },
@@ -79,7 +79,7 @@ const TEMPLATES = [
     camera: { mode: 'orbit', yaw: 28.648, pitch: 34.377, range: 3200 },
   } },
   { name: 'Ref 3A: spurs (warp + coarse ridged), sharp gullies', config: {
-    version: 5,
+    version: 6,
     land: [
       { op: 'cone', radius: 1650, height: 270, distance: 468.6, angle: 309.81 },
       { op: 'union', how: 'max', softness: 0.02, lands: [[{ op: 'cone', radius: 1200, height: 202.5, distance: 874.6, angle: 210.96 }], [{ op: 'cone', radius: 1200, height: 189, distance: 952.9, angle: 28.179 }], [{ op: 'cone', radius: 1350, height: 175.5, distance: 670.8, angle: 116.57 }], [{ op: 'cone', radius: 900, height: 135, distance: 1165, angle: 145.49 }], [{ op: 'cone', radius: 900, height: 148.5, distance: 1172, angle: 320.19 }], [{ op: 'cone', radius: 750, height: 108, distance: 1140, angle: 90 }]] },
@@ -92,7 +92,7 @@ const TEMPLATES = [
     camera: { mode: 'orbit', yaw: 28.648, pitch: 34.377, range: 3200 },
   } },
   { name: 'Ref 3B: spurs, soft gullies', config: {
-    version: 5,
+    version: 6,
     land: [
       { op: 'cone', radius: 1650, height: 270, distance: 468.6, angle: 309.81 },
       { op: 'union', how: 'max', softness: 0.02, lands: [[{ op: 'cone', radius: 1200, height: 202.5, distance: 874.6, angle: 210.96 }], [{ op: 'cone', radius: 1200, height: 189, distance: 952.9, angle: 28.179 }], [{ op: 'cone', radius: 1350, height: 175.5, distance: 670.8, angle: 116.57 }], [{ op: 'cone', radius: 900, height: 135, distance: 1165, angle: 145.49 }], [{ op: 'cone', radius: 900, height: 148.5, distance: 1172, angle: 320.19 }], [{ op: 'cone', radius: 750, height: 108, distance: 1140, angle: 90 }]] },
@@ -105,7 +105,7 @@ const TEMPLATES = [
     camera: { mode: 'orbit', yaw: 28.648, pitch: 34.377, range: 3200 },
   } },
   { name: 'Ref 3C: spurs, gullies + fine grain', config: {
-    version: 5,
+    version: 6,
     land: [
       { op: 'cone', radius: 1650, height: 270, distance: 468.6, angle: 309.81 },
       { op: 'union', how: 'max', softness: 0.02, lands: [[{ op: 'cone', radius: 1200, height: 202.5, distance: 874.6, angle: 210.96 }], [{ op: 'cone', radius: 1200, height: 189, distance: 952.9, angle: 28.179 }], [{ op: 'cone', radius: 1350, height: 175.5, distance: 670.8, angle: 116.57 }], [{ op: 'cone', radius: 900, height: 135, distance: 1165, angle: 145.49 }], [{ op: 'cone', radius: 900, height: 148.5, distance: 1172, angle: 320.19 }], [{ op: 'cone', radius: 750, height: 108, distance: 1140, angle: 90 }]] },
@@ -118,7 +118,7 @@ const TEMPLATES = [
     camera: { mode: 'orbit', yaw: 28.648, pitch: 34.377, range: 3200 },
   } },
   { name: 'Ref: cones, ridged multiply, erosion', config: {
-    version: 5,
+    version: 6,
     land: [
       { op: 'cone', radius: 1650, height: 270, distance: 468.6, angle: 309.81 },
       { op: 'union', how: 'max', softness: 0.02, lands: [[{ op: 'cone', radius: 1200, height: 202.5, distance: 874.6, angle: 210.96 }], [{ op: 'cone', radius: 1200, height: 189, distance: 952.9, angle: 28.179 }], [{ op: 'cone', radius: 1350, height: 175.5, distance: 670.8, angle: 116.57 }], [{ op: 'cone', radius: 900, height: 135, distance: 1165, angle: 145.49 }], [{ op: 'cone', radius: 900, height: 148.5, distance: 1172, angle: 320.19 }], [{ op: 'cone', radius: 750, height: 108, distance: 1140, angle: 90 }]] },
@@ -130,7 +130,7 @@ const TEMPLATES = [
     camera: { mode: 'orbit', yaw: 28.648, pitch: 34.377, range: 3200 },
   } },
   { name: 'Ref: cells as peaks, erosion', config: {
-    version: 5,
+    version: 6,
     land: [
       { op: 'cells', seed: 4, mode: 'peak', scale: 500, jitter: 0.9, sharpness: 0.5, height: 270 },
       { op: 'curve', power: 1.3, contrast: 1, height: 270 },
@@ -141,7 +141,7 @@ const TEMPLATES = [
     camera: { mode: 'orbit', yaw: 28.648, pitch: 34.377, range: 3200 },
   } },
   { name: 'Ref: sharp cones, erosion', config: {
-    version: 5,
+    version: 6,
     land: [
       { op: 'cone', radius: 1650, height: 270, distance: 468.6, angle: 309.81 },
       { op: 'union', how: 'max', softness: 0, lands: [[{ op: 'cone', radius: 1200, height: 202.5, distance: 874.6, angle: 210.96 }], [{ op: 'cone', radius: 1200, height: 189, distance: 952.9, angle: 28.179 }], [{ op: 'cone', radius: 1350, height: 175.5, distance: 670.8, angle: 116.57 }], [{ op: 'cone', radius: 900, height: 135, distance: 1165, angle: 145.49 }], [{ op: 'cone', radius: 900, height: 148.5, distance: 1172, angle: 320.19 }], [{ op: 'cone', radius: 750, height: 108, distance: 1140, angle: 90 }]] },
@@ -153,7 +153,7 @@ const TEMPLATES = [
     camera: { mode: 'orbit', yaw: 28.648, pitch: 34.377, range: 3200 },
   } },
   { name: 'Sharp massifs (reference)', config: {
-    version: 5,
+    version: 6,
     land: [
       { op: 'noise', seed: 2, type: 'gradient', scale: 1000, octaves: 3, gain: 0.35, ridge: 1, damping: 1, peaks: 0.3, height: 129.6 },
       { op: 'curve', power: 2.2, contrast: 1.3, height: 324 },
@@ -163,14 +163,14 @@ const TEMPLATES = [
     camera: { mode: 'orbit', yaw: 28.648, pitch: 34.377, range: 3200 },
   } },
   { name: 'Elevated-style', config: {
-    version: 5,
+    version: 6,
     land: [
       { op: 'noise', seed: 0, type: 'gradient', scale: 416.7, octaves: 7, gain: 0.5, damping: 1, height: 72 },
     ],
     sea: -32.4,
   } },
   { name: 'Elevated + sharp gullies', config: {
-    version: 5,
+    version: 6,
     land: [
       { op: 'noise', seed: 0, type: 'gradient', scale: 416.7, octaves: 7, gain: 0.5, damping: 1, height: 72 },
       { op: 'gullies', seed: 0, scale: 240, octaves: 6, gain: 0.5, depth: 18, sharpness: 0.8, branching: 0.7, slope: 4 },
@@ -178,7 +178,7 @@ const TEMPLATES = [
     sea: -36,
   } },
   { name: 'Branching gullies + soft detail', config: {
-    version: 5,
+    version: 6,
     land: [
       { op: 'noise', seed: 0, type: 'gradient', scale: 333.3, octaves: 3, gain: 0.1, height: 72 },
       { op: 'gullies', seed: 0, scale: 300, octaves: 6, gain: 0.5, depth: 12.6, sharpness: 0.7, branching: 0.9, slope: 6 },
@@ -187,7 +187,7 @@ const TEMPLATES = [
     sea: -27,
   } },
   { name: 'Elevated, sharp gullies, soft detail', config: {
-    version: 5,
+    version: 6,
     land: [
       { op: 'noise', seed: 0, type: 'gradient', scale: 416.7, octaves: 7, gain: 0.5, damping: 1, height: 72 },
       { op: 'gullies', seed: 0, scale: 240, octaves: 6, gain: 0.5, depth: 18, sharpness: 0.8, branching: 0.7, slope: 4 },
@@ -196,7 +196,7 @@ const TEMPLATES = [
     sea: -36,
   } },
   { name: 'Elevated + branching gullies', config: {
-    version: 5,
+    version: 6,
     land: [
       { op: 'noise', seed: 0, type: 'gradient', scale: 416.7, octaves: 7, gain: 0.5, damping: 1, height: 72 },
       { op: 'gullies', seed: 0, scale: 300, octaves: 6, gain: 0.5, depth: 12.6, sharpness: 0.7, branching: 0.9, slope: 6 },
@@ -204,7 +204,7 @@ const TEMPLATES = [
     sea: -36,
   } },
   { name: 'Ridged + sharp gullies + curve', config: {
-    version: 5,
+    version: 6,
     land: [
       { op: 'noise', seed: 0, type: 'gradient', scale: 333.3, octaves: 6, gain: 0.5, ridge: 1, peaks: 1, warp: 0.3, height: 72 },
       { op: 'gullies', seed: 0, scale: 240, octaves: 6, gain: 0.5, depth: 18, sharpness: 0.8, branching: 0.7, slope: 4 },
@@ -213,7 +213,7 @@ const TEMPLATES = [
     sea: -36,
   } },
   { name: 'Gradient noise + soft gullies + branching detail', config: {
-    version: 5,
+    version: 6,
     land: [
       { op: 'noise', seed: 0, type: 'gradient', scale: 333.3, octaves: 3, gain: 0.1, height: 72 },
       { op: 'gullies', seed: 0, scale: 300, octaves: 6, gain: 0.45, depth: 12.6, sharpness: 0.3, branching: 0, slope: 0 },
@@ -222,7 +222,7 @@ const TEMPLATES = [
     sea: -36,
   } },
   { name: 'Cone + max, sharp gullies', config: {
-    version: 5,
+    version: 6,
     land: [
       { op: 'cone', radius: 1650, distance: 335.4, angle: 153.43, height: 180 },
       { op: 'union', how: 'max', softness: 0.12, lands: [[{ op: 'noise', seed: 2, type: 'gradient', scale: 350, octaves: 5, gain: 0.5, height: 72 }]] },
@@ -231,7 +231,7 @@ const TEMPLATES = [
     sea: 45,
   } },
   { name: 'Archipelago', config: {
-    version: 5,
+    version: 6,
     land: [
       { op: 'noise', seed: 4, type: 'gradient', scale: 300, octaves: 6, gain: 0.5, ridge: 0.2, height: 72 },
       { op: 'multiply', strength: 1, with: [{ op: 'island', radius: 1425, falloff: 0.7, distance: 0, height: 1 }] },
@@ -240,7 +240,7 @@ const TEMPLATES = [
     sea: -9,
   } },
   { name: 'Warped ridges', config: {
-    version: 5,
+    version: 6,
     land: [
       { op: 'noise', seed: 0, type: 'gradient', scale: 333.3, octaves: 6, gain: 0.5, ridge: 1, peaks: 1, warp: 0, height: 72 },
       { op: 'warp', strength: 192, with: [{ op: 'noise', seed: 1, type: 'gradient', scale: 700, octaves: 3, gain: 0.5, height: 72 }] },
@@ -249,7 +249,7 @@ const TEMPLATES = [
     sea: -36,
   } },
   { name: 'Ridges, soft gullies', config: {
-    version: 5,
+    version: 6,
     land: [
       { op: 'noise', seed: 0, type: 'gradient', scale: 333.3, octaves: 6, gain: 0.5, ridge: 1, peaks: 1, warp: 0.3, height: 72 },
       { op: 'gullies', seed: 0, scale: 300, octaves: 4, gain: 0.5, depth: 12.6, sharpness: 0.3, branching: 0.3, slope: 0 },
@@ -257,7 +257,7 @@ const TEMPLATES = [
     sea: -36,
   } },
   { name: 'Cells ridges + gullies', config: {
-    version: 5,
+    version: 6,
     land: [
       { op: 'cells', seed: 0, mode: 'F2-F1', scale: 300, jitter: 1, sharpness: 0.5, height: 180 },
       { op: 'gullies', seed: 0, scale: 300, octaves: 6, gain: 0.5, depth: 12.6, sharpness: 0.3, branching: 0.3, slope: 0 },
@@ -265,7 +265,7 @@ const TEMPLATES = [
     sea: 54,
   } },
   { name: 'Cells F2-F1 + sharp gullies', config: {
-    version: 5,
+    version: 6,
     land: [
       { op: 'cells', seed: 0, mode: 'F2-F1', scale: 300, jitter: 1, sharpness: 0.5, height: 180 },
       { op: 'gullies', seed: 0, scale: 240, octaves: 6, gain: 0.5, depth: 18, sharpness: 0.8, branching: 0.7, slope: 4 },
@@ -273,7 +273,7 @@ const TEMPLATES = [
     sea: 45,
   } },
   { name: 'Noise + carve with cells (canyons)', config: {
-    version: 5,
+    version: 6,
     land: [
       { op: 'noise', seed: 0, type: 'gradient', scale: 416.7, octaves: 7, gain: 0.5, damping: 1, height: 72 },
       { op: 'carve', depth: 0.35, with: [{ op: 'cells', seed: 1, mode: 'F2-F1', scale: 300, jitter: 1, sharpness: 0.6, height: 180 }] },
@@ -281,7 +281,7 @@ const TEMPLATES = [
     sea: -45,
   } },
   { name: 'Ridged + replace by slope with cells (mesas)', config: {
-    version: 5,
+    version: 6,
     land: [
       { op: 'noise', seed: 0, type: 'gradient', scale: 333.3, octaves: 6, gain: 0.5, ridge: 1, peaks: 1, warp: 0.3, height: 72 },
       { op: 'replace', slope: 24, height: 8000, softness: 0.3, with: [{ op: 'cells', seed: 2, mode: 'smooth', scale: 350, jitter: 0.9, sharpness: 0.6, height: 180 }] },

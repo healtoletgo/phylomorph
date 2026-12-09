@@ -827,13 +827,14 @@ const setLightUniforms = (p, U) => {
   gl.uniform1f(U('uFogSky'), pov === 'walk' && skyReady ? 1 : 0); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_CUBE_MAP, skyTex); gl.uniform1i(U('uSkyC'), 2); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_CUBE_MAP, fogTex); gl.uniform1i(U('uSkyF'), 3); gl.activeTexture(gl.TEXTURE0);
   gl.uniform1f(U('uFogK'), 0); gl.uniform1f(U('uT'), SKY.T); gl.uniform1f(U('uThunder'), LIGHT.thunder); // the weather's fog (walk only) and the lightning's clock
 };
-const FOV = (50 * Math.PI) / 180; // vertical field of view: narrower than before, so the edges stretch less
+const FOV0 = (50 * Math.PI) / 180, FOV_MIN = (24 * Math.PI) / 180, FOV_MAX = (85 * Math.PI) / 180; // vertical field of view: narrower than before, so the edges stretch less
+let FOV = FOV0; // a pinch or the wheel changes it within limits (first person)
 // from above, a long lens: a wide one stretches anything near the window's edge (a ball into an egg) by 1/cos of its angle off the middle
 const FOV_ORBIT = (20 * Math.PI) / 180;
 function showSpots() {
   placeSel.innerHTML = '';
   if (!cur?.spots) return;
-  placeSel.style.display = pov === 'walk' ? '' : 'none';
+  placeSel.hidden = pov !== 'walk';
   if (spot < 0) placeSel.append(Object.assign(el('option', '', 'here'), { value: -1 }));
   cur.spots.forEach((p, k) => placeSel.append(Object.assign(el('option', '', p.label), { value: k })));
   placeSel.value = spot;
@@ -1013,7 +1014,7 @@ function blurOf(src, sigma, res) {
 }
 
 // ---- the config: one small language ----
-// config := { version: 5, land, sea, sky, camera }
+// config := { version: 6, land, sea, sky: { weather }, camera: walk { distance, angle, yaw, pitch, time } | orbit { yaw, pitch, range, time } }
 // land   := [ step, ... ]          the first step is a source; a land nests to any depth through `with`
 // step   := { op, seed?, ...values, with?: land }
 // camera := { mode: 'walk', distance, angle, yaw, pitch } | { mode: 'orbit', yaw, pitch, range }   (angles in degrees, lengths in metres; a walk stands `distance` from the centre at `angle`, like a cone)
@@ -1106,16 +1107,18 @@ const rangeOf = (v, lo, hi, def, what, N) => {
   if (c !== v) N.push(`${what} ${v} clamped to ${c}`);
   return c;
 };
-const WALK0 = { mode: 'walk', distance: 0, angle: 0, yaw: 0, pitch: 3 };
+const TIME0 = 17.5; // the default time of day (hours)
+const WALK0 = { mode: 'walk', distance: 0, angle: 0, yaw: 0, pitch: 3, time: TIME0 };
 function validCamera(c, E, N) {
   if (c === undefined) return { ...WALK0 };
   if (!isObj(c)) { E.push('camera: an object { mode, ... }'); return { ...WALK0 }; }
-  const keys = { walk: ['mode', 'distance', 'angle', 'yaw', 'pitch'], orbit: ['mode', 'yaw', 'pitch', 'range'] }[c.mode];
+  const keys = { walk: ['mode', 'distance', 'angle', 'yaw', 'pitch', 'time'], orbit: ['mode', 'yaw', 'pitch', 'range', 'time'] }[c.mode];
   if (!keys) { E.push(`camera: mode must be 'walk' or 'orbit'`); return { ...WALK0 }; }
   for (const k of Object.keys(c)) if (!keys.includes(k)) E.push(`camera (${c.mode}): unknown key '${k}'`);
   const yaw = isNum(c.yaw) ? c.yaw : c.mode === 'walk' ? 0 : 34;
-  if (c.mode === 'walk') return { mode: 'walk', distance: rangeOf(c.distance, 0, 100000, 0, 'camera distance', N), angle: rangeOf(c.angle, 0, 360, 0, 'camera angle', N), yaw, pitch: rangeOf(c.pitch, -80, 80, 3, 'camera pitch', N) };
-  const out = { mode: 'orbit', yaw, pitch: rangeOf(c.pitch, 0, 80, 31.5, 'camera pitch', N) };
+  const time = rangeOf(c.time, 0, 24, TIME0, 'camera time', N);
+  if (c.mode === 'walk') return { mode: 'walk', distance: rangeOf(c.distance, 0, 100000, 0, 'camera distance', N), angle: rangeOf(c.angle, 0, 360, 0, 'camera angle', N), yaw, pitch: rangeOf(c.pitch, -80, 80, 3, 'camera pitch', N), time };
+  const out = { mode: 'orbit', yaw, pitch: rangeOf(c.pitch, 0, 80, 31.5, 'camera pitch', N), time };
   if (c.range !== undefined) out.range = rangeOf(c.range, 200, 5000000, 2000, 'camera range', N);
   return out;
 }
@@ -1137,17 +1140,17 @@ function validWeather(w, E, N) {
 }
 function validate(cfg) {
   const E = [], N = [];
-  if (!isObj(cfg)) { E.push('config must be an object { land, sea, camera }'); cfg = {}; }
-  if (cfg.version === undefined || cfg.version === 2 || cfg.version === 3 || cfg.version === 4) cfg = migrateConfig(cfg, N);
-  else if (cfg.version !== 5) E.push(`unknown config version ${cfg.version}`);
+  if (!isObj(cfg)) { E.push('config must be an object { land, sea, sky, camera }'); cfg = {}; }
+  if (cfg.version === undefined || cfg.version === 2 || cfg.version === 3 || cfg.version === 4 || cfg.version === 5) cfg = migrateConfig(cfg, N);
+  else if (cfg.version !== 6) E.push(`unknown config version ${cfg.version}`);
   if ('haze' in cfg) { N.push('haze is gone: visibility (in the sky) sets how far one sees'); cfg = { ...cfg }; delete cfg.haze; }
   for (const k of Object.keys(cfg)) if (!['version', 'land', 'sea', 'sky', 'camera'].includes(k)) E.push(`unknown key '${k}' in config`);
-  const out = { version: 5, land: validLand(cfg.land, 'land', E, N) };
+  const out = { version: 6, land: validLand(cfg.land, 'land', E, N) };
   out.sea = rangeOf(cfg.sea, -4000, 8000, 0, 'sea', N);
   const sk = isObj(cfg.sky) ? cfg.sky : {};
-  if (cfg.sky !== undefined && !isObj(cfg.sky)) E.push("'sky' must be an object { time, weather }");
-  for (const k of Object.keys(sk)) if (!['time', 'weather'].includes(k)) E.push(`unknown key '${k}' in sky`);
-  out.sky = { time: rangeOf(sk.time, 0, 24, 17.5, 'sky time', N), weather: validWeather(sk.weather, E, N) };
+  if (cfg.sky !== undefined && !isObj(cfg.sky)) E.push("'sky' must be an object { weather }");
+  for (const k of Object.keys(sk)) if (k !== 'weather') E.push(`unknown key '${k}' in sky` + (k === 'time' ? ' (time is in camera)' : ''));
+  out.sky = { weather: validWeather(sk.weather, E, N) };
   out.camera = validCamera(cfg.camera, E, N);
   return { cfg: out, errors: E, notes: N };
 }
@@ -1168,11 +1171,11 @@ function newStep(op, seed) {
 let problems = { errors: [], notes: [], built: new Set() }; // built: notes found while building the current config, cleared at each build
 let config;
 // loads a config the user (or a hash) gave: an invalid one shows its errors and leaves the first template on screen
-function setConfig(raw) {
+function setConfig(raw) { // (the ribbon and sliders follow, once they exist)
   const v = validate(raw);
   problems = { errors: v.errors, notes: v.notes, built: new Set() };
   config = v.errors.length ? complete(TEMPLATES[0].config) : v.cfg;
-  window.__skyChanged?.();
+  window.__skyChanged?.(); window.__syncSky?.();
   return v;
 }
 setConfig(TEMPLATES[0].config);
@@ -1398,7 +1401,7 @@ function snapshot() {
   const r = (x) => +x.toFixed(3), deg = (x) => +((x * 180) / Math.PI).toFixed(2);
   const e = eyeTo ?? eye;
   const camera = pov === 'walk' ? { mode: 'walk', distance: +Math.hypot(e[0], e[2]).toFixed(1), angle: +((((Math.atan2(e[2], e[0]) * 180) / Math.PI) + 360) % 360).toFixed(2), yaw: deg(view.yaw), pitch: deg(view.pitch) } : { mode: 'orbit', yaw: deg(orbit.yaw), pitch: deg(orbit.pitch), range: Math.round(orbit.dist) };
-  return { version: 5, land: config.land, sea: config.sea, sky: config.sky, camera };
+  return { version: 6, land: config.land, sea: config.sea, sky: config.sky, camera: { ...camera, time: +config.camera.time.toFixed(3) } };
 }
 let hashTimer = 0;
 function scheduleHash() {
@@ -1518,23 +1521,41 @@ function changed(coarse = true) {
 }
 for (const ev of ['pointerdown', 'pointermove', 'input', 'wheel', 'keydown']) addEventListener(ev, () => { lastInteract = performance.now(); }, true);
 
-// ---- the interface: a slim bar, an editor drawer, two pickers ----
+// ---- the interface: one glass panel (land, camera, sky), a compass strip, an editor drawer, a step catalogue ----
 function mk(tag, css, text) { const e = document.createElement(tag); if (css) e.style.cssText = css; if (text != null) e.textContent = text; return e; }
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-const bar = $('bar'), drawer = $('drawer'), hint = $('hint');
-let skyRow; // the sky panel, bottom left: time, the weather preset, the weather's four sliders, and the version line
+const drawer = $('drawer'), hint = $('hint');
+const DEG = Math.PI / 180, clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+const svg = (d, n = 18) => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const IC = { // one icon set: 24 grid, 1.8 stroke, round
+  clouds: svg('<path d="M7 18a4 4 0 0 1-.5-7.97A5.5 5.5 0 0 1 17 8.5 4.5 4.5 0 0 1 17.5 18z"/>'),
+  wind: svg('<path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h7"/>'),
+  visibility: svg('<path d="M4 7h16M2 12h14M6 17h14"/>'),
+  rain: svg('<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>'),
+  snow: svg('<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5"/>'),
+  orbit: svg('<path d="M3 9l9-5 9 5-9 5-9-5z"/><path d="M3 9v6l9 5 9-5V9"/>'),
+  walk: svg('<path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/>'),
+  fit: svg('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>'),
+  edit: svg('<path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/>'),
+  down: svg('<path d="M6 9l6 6 6-6"/>'),
+  panel: svg('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'),
+  grip: svg('<circle cx="9" cy="6" r="1.2"/><circle cx="15" cy="6" r="1.2"/><circle cx="9" cy="12" r="1.2"/><circle cx="15" cy="12" r="1.2"/><circle cx="9" cy="18" r="1.2"/><circle cx="15" cy="18" r="1.2"/>'),
+  more: svg('<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>'),
+  trash: svg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
+  up2: svg('<path d="M12 19V5M6 11l6-6 6 6"/>'),
+  down2: svg('<path d="M12 5v14M6 13l6 6 6-6"/>'),
+  power: svg('<path d="M12 3v8M6.4 6.6a8 8 0 1 0 11.2 0"/>'),
+  plus: svg('<path d="M12 5v14M5 12h14"/>'),
+  close: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
+  check: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+  sun: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+  copy: svg('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>'),
+};
+const iconBtn = (icon, label, cls = '') => { const b = el('button', 'ico ' + cls); b.type = 'button'; b.innerHTML = icon; b.title = label; b.setAttribute('aria-label', label); return b; };
+const skyParts = {}; // the sky block's controls: the time ribbon, the preset select, the four weather sliders
 {
-  const row = el('div', 'glass'); row.id = 'skybar'; skyRow = row;
-  const svg = (d) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
-  const IC = {
-    clouds: svg('<path d="M7 18a4 4 0 0 1-.5-7.97A5.5 5.5 0 0 1 17 8.5 4.5 4.5 0 0 1 17.5 18z"/>'),
-    wind: svg('<path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h7"/>'),
-    visibility: svg('<path d="M4 7h16M2 12h14M6 17h14"/>'),
-    rain: svg('<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>'),
-    snow: svg('<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5"/>'),
-  };
-  const grp = (icon, word, ...rest) => { // an icon with its slider and value: one group, never wrapped apart
-    const g = el('div', 'g'), i = icon instanceof Node ? icon : el('span', 'gi'); if (!(icon instanceof Node)) i.innerHTML = icon;
+  const grp = (icon, word, ...rest) => { // an icon with its slider and value: one row, never wrapped apart
+    const g = el('div', 'srow'), i = icon instanceof Node ? icon : el('span', 'gi'); if (!(icon instanceof Node)) i.innerHTML = icon;
     i.title = word; i.setAttribute('aria-label', word); g.append(i, ...rest); return g;
   };
   // time: a ribbon of hours that slides under a fixed mark (the land study's sun control): drag or scroll either way, it wraps round midnight
@@ -1545,34 +1566,41 @@ let skyRow; // the sky panel, bottom left: time, the weather preset, the weather
     return `${hr}${m % 60 ? ':' + String(m % 60).padStart(2, '0') : ''} ${m < 720 ? 'am' : 'pm'}`;
   };
   const cv = el('canvas', 'ribbon'); cv.setAttribute('role', 'slider'); cv.setAttribute('aria-label', 'time of day'); cv.title = 'time of day: drag or scroll';
-  const PER = 300; // pixels to one day
-  const setTime = (h) => { config.sky.time = ((h % 24) + 24) % 24; window.__skyChanged(true); scheduleHash(); };
+  const PER = 420, RISE = 5.5, SET = 18.5; // pixels to one day; the hours of sunrise and sunset the ribbon's light turns at
+  const setTime = (h) => { config.camera.time = ((h % 24) + 24) % 24; window.__skyChanged(true); scheduleHash(); };
   const drawRibbon = () => {
     const dpr = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight; if (!w) return;
     if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
     const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
-    const at = config.sky.time / 24, n = 24, ink = '#f3f6f9', gold = '#f2c46d';
+    const at = config.camera.time / 24, n = 24, ink = '#f3f6f9', gold = '#f2c46d', edge = (x) => Math.max(0, Math.min(1, (Math.min(x, w - x) - 18) / 30)); // a label fades out toward the ends before it can reach them
     // day white, night black, under the hours: the light at each hour along the ribbon (dawn and dusk soft, about an hour)
     for (let x = 0; x < w; x += 2) {
-      const hr = ((((at + (x - w / 2) / PER) * 24) % 24) + 24) % 24, day = Math.min(1, Math.max(0, Math.min(hr - 5.5, 18.5 - hr) / 1.2 + 0.5));
+      const hr = ((((at + (x - w / 2) / PER) * 24) % 24) + 24) % 24, day = Math.min(1, Math.max(0, Math.min(hr - RISE, SET - hr) / 1.2 + 0.5));
       const g = Math.round(14 + day * 226); c.fillStyle = `rgb(${g},${g},${g})`; c.fillRect(x, 0, 2, h);
     }
     c.globalCompositeOperation = 'difference'; // the hours stay legible on white and black alike
-    c.textAlign = 'center'; c.font = '11px system-ui, sans-serif'; c.fillStyle = ink; c.strokeStyle = ink;
+    c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.font = '12px system-ui, sans-serif'; c.fillStyle = ink; c.strokeStyle = ink; c.lineWidth = 1;
     for (let k = Math.floor((at - w / 2 / PER - 1) * n); k <= (at + w / 2 / PER + 1) * n; k++) {
       const x = w / 2 + (k / n - at) * PER; if (x < -30 || x > w + 30) continue;
-      const major = ((k % 3) + 3) % 3 === 0;
-      c.globalAlpha = major ? 0.9 : 0.45; c.beginPath(); c.moveTo(x, h - 3); c.lineTo(x, h - (major ? 12 : 8)); c.stroke();
-      if (major) c.fillText(clock(k, true), x, h - 16);
+      const major = ((k % 3) + 3) % 3 === 0, e = edge(x);
+      c.globalAlpha = (major ? 0.9 : 0.45) * (0.3 + 0.7 * e); c.beginPath(); c.moveTo(x, h - 3); c.lineTo(x, h - (major ? 11 : 7)); c.stroke();
+      const mid = clamp((Math.abs(x - w / 2) - 12) / 18, 0, 1); // and out of the mark's way
+      if (major && e * mid > 0.03) { c.globalAlpha = 0.9 * e * mid; c.fillText(clock(k, true), x, h - 15); }
     }
-    c.globalCompositeOperation = 'destination-out'; // fade out toward both ends
-    const fade = c.createLinearGradient(0, 0, w, 0), edge = Math.min(0.3, 30 / w);
-    fade.addColorStop(0, 'rgba(0,0,0,1)'); fade.addColorStop(edge, 'rgba(0,0,0,0)'); fade.addColorStop(1 - edge, 'rgba(0,0,0,0)'); fade.addColorStop(1, 'rgba(0,0,0,1)');
-    c.fillStyle = fade; c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
-    c.strokeStyle = gold; c.lineWidth = 2.5; c.beginPath(); c.moveTo(w / 2, 2); c.lineTo(w / 2, h - 1); c.stroke();
+    c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+    // sunrise and sunset: small marks at the top edge, pointing the way the sun goes
+    c.fillStyle = gold;
+    for (let d = -1; d <= 1; d++) for (const [hr, up] of [[RISE, true], [SET, false]]) {
+      const x = w / 2 + ((hr / 24 + d) - at) * PER; if (x < 8 || x > w - 8) continue;
+      c.globalAlpha = 0.95 * edge(x) ** 0.5; c.beginPath();
+      if (up) { c.moveTo(x - 4, 9); c.lineTo(x + 4, 9); c.lineTo(x, 3); } else { c.moveTo(x - 4, 3); c.lineTo(x + 4, 3); c.lineTo(x, 9); }
+      c.fill();
+    }
+    c.globalAlpha = 1;
+    c.strokeStyle = gold; c.lineWidth = 2.5; c.beginPath(); c.moveTo(w / 2, 11); c.lineTo(w / 2, h - 1); c.stroke();
   };
   let glide = 0, drag = null;
-  cv.addEventListener('pointerdown', (e) => { cancelAnimationFrame(glide); cv.setPointerCapture(e.pointerId); drag = { x: e.clientX, v: config.sky.time, last: e.clientX, at: performance.now(), speed: 0 }; });
+  cv.addEventListener('pointerdown', (e) => { cancelAnimationFrame(glide); cv.setPointerCapture(e.pointerId); drag = { x: e.clientX, v: config.camera.time, last: e.clientX, at: performance.now(), speed: 0 }; });
   cv.addEventListener('pointermove', (e) => {
     if (!drag) return; const now = performance.now(), dt = Math.max(1, now - drag.at);
     drag.speed = 0.7 * drag.speed + 0.3 * (-(e.clientX - drag.last) / PER / dt); drag.last = e.clientX; drag.at = now; // dragging right: the mark reads earlier
@@ -1581,15 +1609,16 @@ let skyRow; // the sky panel, bottom left: time, the weather preset, the weather
   cv.addEventListener('pointerup', () => {
     const d = drag; drag = null; if (!d || performance.now() - d.at > 80 || Math.abs(d.speed) < 1e-5) return;
     let speed = d.speed * 24, t = performance.now();
-    const go = (now) => { const dt = now - t; t = now; setTime(config.sky.time + speed * dt); speed *= Math.exp(-dt / 320); if (Math.abs(speed) > 5e-5) glide = requestAnimationFrame(go); };
+    const go = (now) => { const dt = now - t; t = now; setTime(config.camera.time + speed * dt); speed *= Math.exp(-dt / 320); if (Math.abs(speed) > 5e-5) glide = requestAnimationFrame(go); };
     glide = requestAnimationFrame(go);
   });
   cv.addEventListener('pointercancel', () => { drag = null; });
-  cv.addEventListener('wheel', (e) => { e.preventDefault(); setTime(config.sky.time + (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) / 60); }, { passive: false });
-  const w = document.createElement('select'); w.title = 'weather'; w.setAttribute('aria-label', 'weather');
+  cv.addEventListener('wheel', (e) => { e.preventDefault(); setTime(config.camera.time + (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) / 60); }, { passive: false });
+  const w = el('select', 'sel'); w.title = 'weather preset'; w.setAttribute('aria-label', 'weather preset');
   for (const id of [...WEATHERS, 'custom']) { const o = el('option', '', id); o.value = id; w.append(o); }
   const wx = el('div', 'wx'), ctl = {}, outs = {};
-  const slider = (key, lo, hi, step) => { const i = document.createElement('input'); i.type = 'range'; i.min = lo; i.max = hi; i.step = step; ctl[key] = i; outs[key] = el('output', '', ''); return i; };
+  const slider = (key, lo, hi, step) => { const i = document.createElement('input'); i.type = 'range'; i.min = lo; i.max = hi; i.step = step; i.setAttribute('aria-label', key); ctl[key] = i; outs[key] = el('output', '', ''); return i; };
+  const paint = (i) => i.style.setProperty('--p', ((i.value - i.min) / (i.max - i.min)) * 100 + '%');
   // the precipitation slider is logarithmic: 0 at the far left, then 0.1 to 100 mm/h over the rest (config keeps mm/h)
   const mmOf = (pos) => (pos <= 0 ? 0 : 0.1 * 1000 ** ((pos - 1) / 99)), posOf = (mm) => (mm < 0.05 ? 0 : 1 + 99 * Math.log10(Math.min(mm, 100) / 0.1) / 3);
   // the visibility slider is logarithmic too: 50 m to 300 km (config keeps km)
@@ -1604,7 +1633,7 @@ let skyRow; // the sky panel, bottom left: time, the weather preset, the weather
   // rain or snow: the precipitation icon is the toggle
   let ptype = 'rain';
   const tg = el('button', 'gi tog'); tg.type = 'button';
-  const showType = () => { tg.innerHTML = IC[ptype]; tg.title = tg.ariaLabel = `precipitation: ${ptype} (tap for ${ptype === 'rain' ? 'snow' : 'rain'})`; };
+  const showType = () => { tg.innerHTML = IC[ptype]; tg.title = `precipitation: ${ptype} (tap for ${ptype === 'rain' ? 'snow' : 'rain'})`; tg.setAttribute('aria-label', tg.title); };
   const toPos = { precipitation: posOf, visibility: posOfKm }, fromPos = { precipitation: (x) => +mmOf(x).toPrecision(2), visibility: (x) => +kmOf(x).toPrecision(2) };
   wx.append(
     grp(IC.clouds, 'clouds', ctl.cloudCover, outs.cloudCover),
@@ -1618,45 +1647,73 @@ let skyRow; // the sky panel, bottom left: time, the weather preset, the weather
   };
   const shown = (v) => { for (const k of Object.keys(fmt)) outs[k].textContent = fmt[k](v[k]); };
   const sync = () => {
-    cv.setAttribute('aria-valuetext', clock(config.sky.time)); drawRibbon();
+    cv.setAttribute('aria-valuetext', clock(config.camera.time)); drawRibbon();
     w.value = typeof config.sky.weather === 'string' ? config.sky.weather : 'custom';
-    const v = valuesOf(); for (const k of Object.keys(ctl)) ctl[k].value = toPos[k] ? toPos[k](v[k]) : v[k]; shown(v); ptype = v.precipitationType; showType();
+    const v = valuesOf(); for (const k of Object.keys(ctl)) { ctl[k].value = toPos[k] ? toPos[k](v[k]) : v[k]; paint(ctl[k]); } shown(v); ptype = v.precipitationType; showType();
   };
   const moved = () => { // a slider moved: the weather is now an object, from every slider's value
     const o = { ...valuesOf() };
-    for (const k of Object.keys(ctl)) o[k] = fromPos[k] ? fromPos[k](+ctl[k].value) : +ctl[k].value; shown(o); o.precipitationType = ptype;
+    for (const k of Object.keys(ctl)) { o[k] = fromPos[k] ? fromPos[k](+ctl[k].value) : +ctl[k].value; paint(ctl[k]); } shown(o); o.precipitationType = ptype;
     config.sky.weather = validWeather(o, [], []); window.__skyChanged(); scheduleHash();
   };
   for (const i of Object.values(ctl)) i.oninput = moved;
   tg.onclick = () => { ptype = ptype === 'rain' ? 'snow' : 'rain'; showType(); moved(); };
-  w.onchange = () => { if (w.value === 'custom') return sync(); config.sky.weather = w.value; window.__skyChanged(); scheduleHash(); };
+  w.onchange = () => { if (w.value === 'custom') return sync(); config.sky.weather = w.value; window.__skyChanged(); window.__syncSky(); scheduleHash(); };
   window.__syncSky = sync; sync();
-  const top = el('div', 'skytop'); top.append(grp(svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'), 'time of day', cv), w);
-  row.append(top, wx);
-  document.body.append(row);
+  new ResizeObserver(drawRibbon).observe(cv);
+  Object.assign(skyParts, { ribbon: cv, preset: w, wx });
 }
-const tmplB = el('button', 'btn name');
+// ---- the panel: Land (the template, edit), Camera (walk or orbit, the place or fit, the time), Sky (the weather); a footer with the build and the frame rate ----
+const panel = el('div', 'glass'); panel.id = 'panel';
+const psec = (title, ...kids) => { const s = el('section', 'psec'); s.append(el('h2', 'pt', title), ...kids); return s; };
+const prow = (...kids) => { const r = el('div', 'prow'); r.append(...kids); return r; };
+const tmplB = el('button', 'btn name'); tmplB.type = 'button';
 tmplB.onclick = () => openGallery();
-const seg = el('div', 'seg');
-// view icons: from above (a block of land seen from over it), then first person (an eye); the place menu sits
-// joined to the first-person icon and shows only in first person
-const ICONS = {
-  orbit: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 9l9-5 9 5-9 5-9-5z"/><path d="M3 9v6l9 5 9-5V9"/><path d="M8 9.5l2.5-2 2 1.5 3-2.5"/></svg>',
-  walk: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg>',
-};
-const firstGrp = el('div', 'grp'); // the eye and the place menu are one segment
-const povBtns = [['orbit', 'orbit'], ['walk', 'walk']].map(([id, t]) => {
-  const b = el('button', 'icon'); b.innerHTML = ICONS[id]; b.title = t; b.setAttribute('aria-label', t); b.onclick = () => setPov(id);
-  if (id === 'walk') { firstGrp.append(b); seg.append(firstGrp); } else seg.append(b);
+const editB = el('button', 'btn'); editB.type = 'button'; editB.innerHTML = IC.edit + '<span>Edit</span>'; editB.title = 'edit the land'; editB.setAttribute('aria-pressed', 'false');
+editB.onclick = () => toggleDrawer();
+const seg = el('div', 'seg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'camera');
+const povBtns = [['walk', 'Walk', 'stand on the land and look around'], ['orbit', 'Orbit', 'circle the land from above']].map(([id, t, tip]) => {
+  const b = el('button'); b.type = 'button'; b.innerHTML = IC[id] + `<span>${t}</span>`; b.title = tip; b.onclick = () => setPov(id); seg.append(b);
   return [id, b];
 });
+const placeSel = el('select', 'sel place'); placeSel.title = 'where to stand'; placeSel.setAttribute('aria-label', 'where to stand');
+placeSel.onchange = () => { spot = +placeSel.value; moveEye(cur.spots[spot].eye, true); scheduleHash(); };
+const fitB = el('button', 'btn fit'); fitB.type = 'button'; fitB.innerHTML = IC.fit + '<span>Fit</span>'; fitB.title = 'frame the whole land (or double-tap the view)'; fitB.setAttribute('aria-label', 'fit the land in the view');
+fitB.onclick = () => { if (pov !== 'orbit') setPov('orbit'); const t = fitTarget(); animateTo({ dist: t.dist, ty: t.ty }); };
+const ver = el('span', 'ver'), perfEl = el('span', 'perf');
+const foot = el('div', 'pfoot'); foot.append(ver, perfEl);
+const ptog = iconBtn(IC.down, 'hide the controls', 'ptog'); ptog.setAttribute('aria-expanded', 'true');
+const pbody = el('div', 'pbody');
+const skySec = el('section', 'psec'), skyHead = prow(el('h2', 'pt', 'Sky'), skyParts.preset); skyHead.classList.add('shead'); skySec.append(skyHead, skyParts.wx); // the preset sits on the section's own row
+pbody.append(psec('Land', prow(tmplB, editB)), psec('Camera', prow(seg, placeSel, fitB), skyParts.ribbon), skySec, foot);
+panel.append(ptog, pbody); document.body.append(panel);
+let collapsed = false; try { collapsed = localStorage.getItem('terrain-panel') === 'closed'; } catch {}
+function setCollapsed(c) {
+  collapsed = c; panel.classList.toggle('collapsed', c);
+  ptog.innerHTML = c ? IC.panel : IC.down; ptog.title = c ? 'show the controls' : 'hide the controls'; ptog.setAttribute('aria-label', ptog.title); ptog.setAttribute('aria-expanded', String(!c));
+  try { localStorage.setItem('terrain-panel', c ? 'closed' : 'open'); } catch {}
+}
+ptog.onclick = () => { setCollapsed(!collapsed); window.__syncSky(); };
+setCollapsed(collapsed);
+new ResizeObserver(() => document.documentElement.style.setProperty('--ph', panel.offsetHeight + 'px')).observe(panel);
+// the hint: right for the mode, shown until the first gesture (or its close button), then not again
+const hintText = el('span', 'htext'), hintX = iconBtn(IC.close, 'dismiss the hint', 'hx'); hint.append(hintText, hintX);
+const COARSE = matchMedia('(pointer: coarse)').matches;
+const HINTS = COARSE
+  ? { walk: 'drag to look · pinch to zoom · double-tap to face the sun', orbit: 'drag to rotate · pinch to zoom · double-tap to fit' }
+  : { walk: 'drag to look · scroll to zoom · double-click to face the sun', orbit: 'drag to rotate · scroll to zoom · double-click to fit' };
 let dragged = false;
-function povLabel() { povBtns.forEach(([id, b]) => b.classList.toggle('on', id === pov)); firstGrp.classList.toggle('on', pov === 'walk'); hintText.textContent = pov === 'orbit' ? 'drag to turn the land' : 'drag to look around'; }
-// the version line at the foot of the sky panel, always there: when this page was built (the viewer's own time), a spinner while the site is
-// deploying a newer one (GitHub's public Actions list: 60 requests an hour without a login, so it asks sparingly), and a reload
-// link once the server has a newer build (the site lets browsers keep files ~10 minutes)
-const hintText = el('span', 'htext'), ver = el('span', 'ver'), perfEl = el('span', 'perf');
-hint.append(hintText); skyRow.append(ver);
+try { if (localStorage.getItem('terrain-hint')) { dragged = true; hint.classList.add('gone'); } } catch {}
+function hideHint() { dragged = true; hint.classList.add('fade'); setTimeout(() => hint.classList.add('gone'), 900); try { localStorage.setItem('terrain-hint', '1'); } catch {} }
+hintX.onclick = hideHint;
+const markGesture = () => { if (!dragged) hideHint(); };
+function povLabel() {
+  povBtns.forEach(([id, b]) => { b.classList.toggle('on', id === pov); b.setAttribute('aria-pressed', String(id === pov)); });
+  placeSel.hidden = pov !== 'walk'; fitB.hidden = pov !== 'orbit';
+  hintText.textContent = HINTS[pov]; showCompass();
+}
+// the build line: when this page was built (the viewer's own time), a spinner while the site is deploying a newer one (GitHub's public Actions list:
+// 60 requests an hour without a login, so it asks sparingly), and a reload link (it lights once the server has a newer build; the site lets browsers keep files ~10 minutes)
 const fmtWhen = (d) => d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const BUILT_AT = window.BUILT ? new Date(window.BUILT.at) : null;
 const verState = { deploying: false, newer: null };
@@ -1666,10 +1723,10 @@ setInterval(() => {
   if (txt !== GOV.shown) { GOV.shown = txt; perfEl.textContent = txt; }
 }, 1000);
 function showVer() {
-  ver.innerHTML = '';
-  ver.append(BUILT_AT ? 'built ' + fmtWhen(BUILT_AT) : 'local, unbuilt', ' · ', perfEl);
-  if (verState.deploying) { const sp = el('span', 'spin'); sp.title = 'the site is deploying a newer build'; ver.append(' ', sp); }
-  if (verState.newer) { const go = el('button', 'newer', `newer build ${fmtWhen(verState.newer)}: reload`); go.onclick = () => location.reload(); ver.append(' · ', go); }
+  ver.replaceChildren(el('span', 'built', BUILT_AT ? 'Built ' + fmtWhen(BUILT_AT) : 'Local, unbuilt'));
+  if (verState.deploying) { const d = el('span', 'deploy'); d.title = 'the site is deploying a newer build'; d.append(el('span', 'spin'), 'deploying'); ver.append(d); }
+  const go = el('button', 'reload' + (verState.newer ? ' newer' : ''), verState.newer ? `Reload: newer build ${fmtWhen(verState.newer)}` : 'Reload');
+  go.type = 'button'; go.onclick = () => location.reload(); ver.append(go);
 }
 async function checkVer() {
   if (!BUILT_AT || document.hidden) return;
@@ -1692,26 +1749,58 @@ showVer();
 checkVer();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVer(); });
 function setPov(id) { if (pov === id) return; pov = id; if (pov === 'orbit') fit(); povLabel(); showSpots(); draw(); scheduleHash(); relevel(); }
-const placeSel = el('select', 'sel');
-placeSel.title = 'where to stand';
-placeSel.onchange = () => { spot = +placeSel.value; moveEye(cur.spots[spot].eye, true); scheduleHash(); };
-const editB = el('button', 'btn', 'edit');
-editB.onclick = () => toggleDrawer();
-firstGrp.append(placeSel);
-// zoom to fit: frame the whole land (from above), or stand back to the centre's view in first person
-const fitB = el('button', 'btn icon');
-fitB.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>';
-fitB.title = 'zoom to fit (or double-click the land)'; fitB.setAttribute('aria-label', 'zoom to fit');
-fitB.onclick = () => { if (pov !== 'orbit') setPov('orbit'); fit(); draw(); scheduleHash(); };
-bar.append(tmplB, seg, fitB, editB);
-function toggleDrawer(open = !document.body.classList.contains('edit')) { document.body.classList.toggle('edit', open); editB.classList.toggle('on', open); }
+// the editor drawer: a side column on a wide screen; on a phone a bottom sheet (a handle, half or full height) and the view is framed in the space above it
+const phoneMQ = matchMedia('(max-width: 699px)');
+let sheetFrac = 0.5, insetNow = 0;
+const sheetPx = () => Math.round(innerHeight * sheetFrac);
+function applyInset() {
+  drawer.style.setProperty('--sh', sheetPx() + 'px');
+  const inset = document.body.classList.contains('edit') && phoneMQ.matches ? Math.round(innerHeight * 0.5) : 0;
+  if (inset === insetNow) return;
+  insetNow = inset; document.documentElement.style.setProperty('--inset', inset + 'px');
+  void canvas.offsetHeight;
+  if (pov === 'orbit' && cur) { const t = fitTarget(); animateTo({ dist: t.dist, ty: t.ty }, 350); } // from above: the whole land in what is left
+  frame(); // first person: the horizon is the middle of what is left, so it stays in sight
+}
+function makeGrab() {
+  const g = el('div', 'grab'); g.append(el('i')); g.setAttribute('role', 'separator'); g.setAttribute('aria-label', 'drag to resize; tap to switch between half and full');
+  let y0 = 0, h0 = 0, moved = false;
+  g.onpointerdown = (e) => { g.setPointerCapture(e.pointerId); y0 = e.clientY; h0 = drawer.offsetHeight; moved = false; drawer.classList.add('dragging'); };
+  g.onpointermove = (e) => {
+    if (!g.hasPointerCapture(e.pointerId)) return;
+    if (Math.abs(e.clientY - y0) > 4) moved = true;
+    drawer.style.setProperty('--sh', Math.max(80, Math.min(innerHeight * 0.94, h0 - (e.clientY - y0))) + 'px');
+  };
+  g.onpointerup = () => {
+    const frac = (parseFloat(drawer.style.getPropertyValue('--sh')) || sheetPx()) / innerHeight; // the dragged height (read before the transition comes back)
+    drawer.classList.remove('dragging');
+    if (!moved) sheetFrac = sheetFrac > 0.7 ? 0.5 : 0.92;
+    else if (frac < 0.28) { sheetFrac = 0.5; toggleDrawer(false); } else sheetFrac = frac > 0.71 ? 0.92 : 0.5;
+    drawer.style.setProperty('--sh', sheetPx() + 'px');
+  };
+  g.onpointercancel = () => { drawer.classList.remove('dragging'); drawer.style.setProperty('--sh', sheetPx() + 'px'); };
+  return g;
+}
+function toggleDrawer(open = !document.body.classList.contains('edit')) {
+  document.body.classList.toggle('edit', open); editB.classList.toggle('on', open); editB.setAttribute('aria-pressed', String(open));
+  applyInset();
+}
+addEventListener('resize', applyInset);
+// a short message with one action (the undo of a delete)
+let toastTimer = 0;
+function toast(text, action, fn) {
+  document.getElementById('toast')?.remove(); clearTimeout(toastTimer);
+  const t = el('div', 'glass'); t.id = 'toast'; t.setAttribute('role', 'status'); t.append(el('span', '', text));
+  if (action) { const b = el('button', 'btn', action); b.type = 'button'; b.onclick = () => { t.remove(); fn(); }; t.append(b); }
+  document.body.append(t); toastTimer = setTimeout(() => t.remove(), 7000);
+}
 function templateName() {
-  const k = JSON.stringify({ ...config, camera: undefined });
-  return TEMPLATES.find((t) => JSON.stringify({ ...complete(t.config), camera: undefined }) === k)?.name ?? null;
+  const k = JSON.stringify({ ...config, camera: undefined, sky: undefined });
+  return TEMPLATES.find((t) => JSON.stringify({ ...complete(t.config), camera: undefined, sky: undefined }) === k)?.name ?? null;
 }
 function updateBar() {
   tmplB.textContent = '';
-  tmplB.append(el('span', 'nm', templateName() ?? 'custom config'), el('span', 'car', '▾'));
+  const nm = el('span', 'nm', templateName() ?? 'Custom config'), car = el('span', 'car'); car.innerHTML = IC.down; tmplB.append(nm, car);
   tmplB.title = nameOf(config);
 }
 function copyConfig(btn) {
@@ -1773,7 +1862,7 @@ function modal(title) {
 
 // thumbnails: our own render, made one at a time in the background, cached by the config's JSON; <img>s wait on them by key
 const thumbs = new Map(), thumbImgs = new Map();
-const thumbKey = (cfg) => 'mtn-tpl6-' + JSON.stringify({ ...complete(cfg), camera: undefined });
+const thumbKey = (cfg) => 'mtn-tpl7-' + JSON.stringify({ ...complete(cfg), camera: undefined, sky: undefined });
 const tplKey = (t) => thumbKey(t.config);
 // an op's thumbnail: a source alone; a filter or merge on an Elevated-style land (a merge with its default `with`)
 const ELEV_NOISE = { op: 'noise', type: 'gradient', scale: 0.278, octaves: 7, gain: 0.5, damping: 1 };
@@ -1791,12 +1880,12 @@ function openCatalog(groups, current, list, k) {
   const replacing = k !== undefined, st = replacing ? list[k] : null, saved = replacing ? structuredClone(st) : null;
   let tried = false, hi = null, timer = 0, tab = groups.includes(OPS[current]?.group) ? OPS[current].group : groups[0], query = '', shown = [];
   const root = el('div', 'cat');
-  const hd = el('div', 'dhead'), x = el('button', 'ico', '✕'); x.title = 'cancel'; x.setAttribute('aria-label', 'cancel');
+  const hd = el('div', 'dhead'), x = iconBtn(IC.close, 'cancel');
   const acts = el('div', 'acts'); acts.append(x);
   hd.append(el('h2', '', replacing ? `Change step ${k + 1}` : 'Add a step'), acts);
-  const search = el('input', 'csearch'); search.type = 'search'; search.placeholder = 'search steps'; search.setAttribute('aria-label', 'search steps');
-  const tabs = el('div', 'ctabs'), body = el('div', 'cbody'), listEl = el('div', 'clist'), det = el('div', 'cdet');
-  body.append(listEl, det); root.append(hd, search, tabs, body);
+  const search = el('input', 'csearch'); search.type = 'search'; search.placeholder = 'Search steps'; search.setAttribute('aria-label', 'search steps');
+  const tabs = el('div', 'ctabs'), listEl = el('div', 'clist');
+  root.append(hd, search, tabs, listEl);
   const undo = () => { if (!tried) return false; if (replacing) replaceStep(st, structuredClone(saved)); else list.pop(); tried = false; return true; };
   const rebuildAt = (cap) => { resCap = cap; clearTimeout(refineTimer); rebuild(false); };
   const applyTry = (op) => {
@@ -1817,21 +1906,10 @@ function openCatalog(groups, current, list, k) {
   const key = (e) => { if (e.key === 'Escape') { e.preventDefault(); end(null); } };
   addEventListener('keydown', key, true);
   x.onclick = () => end(null);
-  function detail(d) {
-    det.innerHTML = '';
-    const im = el('img', 'big'); im.alt = ''; im.style.aspectRatio = '2'; bindThumb(im, opThumb(d));
-    det.append(im, el('h3', 'dn', d.name), el('div', 'help', GROUP_NAMES[d.group].slice(0, -1) + ' · ' + d.help));
-    const vals = el('div', 'vals');
-    for (const q of d.params ?? []) vals.append(el('div', '', valueLine(q)));
-    if (d.seeded) vals.append(el('div', '', 'seed: a number that moves the random choices'));
-    det.append(el('div', 'vh', 'Values'), vals);
-    const use = el('button', 'btn use', 'use ' + d.name); use.onclick = () => end(d.op);
-    det.append(use);
-  }
+  // a mouse resting on a row tries it on the real land (the land shows beside the catalogue on a wide screen); a touch or a click adds it
   function setHi(op, now) {
     hi = op;
     for (const b of listEl.children) b.classList.toggle('hi', b.dataset.op === op);
-    detail(OPS[op]);
     clearTimeout(timer);
     if (now) applyTry(op); else timer = setTimeout(() => applyTry(op), 120);
   }
@@ -1842,24 +1920,23 @@ function openCatalog(groups, current, list, k) {
       if (d.group !== tab || !groups.includes(d.group)) continue;
       if (q && !(d.name + ' ' + d.help).toLowerCase().includes(q)) continue;
       shown.push(d.op);
-      const b = el('div', 'item' + (d.op === current ? ' cur' : '') + (d.op === hi ? ' hi' : '')); b.dataset.op = d.op; b.setAttribute('role', 'button');
+      const b = el('div', 'item' + (d.op === current ? ' cur' : '') + (d.op === hi ? ' hi' : '')); b.dataset.op = d.op; b.setAttribute('role', 'button'); b.tabIndex = -1; b.title = d.help;
       const im = el('img'); im.alt = ''; im.draggable = false; bindThumb(im, opThumb(d));
       const tx = el('div', 'tx'); tx.append(el('div', 'nm', d.name), el('div', 'one', d.help));
-      b.append(im, tx);
-      let wasHi = false;
-      b.onmouseenter = () => { if (hi !== d.op) setHi(d.op); };
-      b.onpointerdown = () => { wasHi = hi === d.op; };
-      b.onclick = (e) => { if (e.pointerType !== 'touch' || wasHi) end(d.op); else setHi(d.op, true); };
+      const add = iconBtn(replacing ? IC.check : IC.plus, `${replacing ? 'use' : 'add'} ${d.name}`, 'addb');
+      b.append(im, tx, add);
+      b.onpointerenter = (e) => { if (e.pointerType === 'mouse' && hi !== d.op) setHi(d.op); };
+      b.onclick = () => end(d.op);
       listEl.append(b);
     }
-    if (!shown.length) listEl.append(el('div', 'help', 'no step matches'));
+    if (!shown.length) listEl.append(el('div', 'help', 'No step matches'));
   }
   function move(by) {
     if (!shown.length) return;
     const i = shown.indexOf(hi), n = shown[(i < 0 ? (by > 0 ? 0 : shown.length - 1) : (i + by + shown.length) % shown.length)];
     setHi(n); listEl.querySelector('[data-op="' + n + '"]')?.scrollIntoView({ block: 'nearest' });
   }
-  search.oninput = () => { query = search.value; fill(); if (shown.length && !shown.includes(hi)) setHi(shown[0]); };
+  search.oninput = () => { query = search.value; fill(); if (shown.length && !shown.includes(hi) && !COARSE) setHi(shown[0]); };
   search.onkeydown = (e) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); move(1); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
@@ -1868,16 +1945,15 @@ function openCatalog(groups, current, list, k) {
   function drawTabs() {
     tabs.innerHTML = '';
     for (const g of groups) {
-      const b = el('button', 'tab' + (g === tab ? ' on' : ''), GROUP_NAMES[g]);
-      b.onclick = () => { tab = g; drawTabs(); fill(); if (shown.length && !shown.includes(hi)) setHi(shown[0]); search.focus(); };
+      const b = el('button', 'tab' + (g === tab ? ' on' : ''), GROUP_NAMES[g]); b.type = 'button'; b.setAttribute('aria-pressed', String(g === tab));
+      b.onclick = () => { tab = g; drawTabs(); fill(); if (shown.length && !shown.includes(hi) && !COARSE) setHi(shown[0]); search.focus(); };
       tabs.append(b);
     }
   }
   drawTabs(); fill();
   drawer.innerHTML = ''; drawer.append(root);
   document.body.classList.add('catalog');
-  detail(OPS[shown.includes(current) ? current : shown[0]]);
-  search.focus();
+  if (!COARSE) search.focus();
 }
 function openGallery() {
   const m = modal('Templates'), here = templateName();
@@ -1886,7 +1962,7 @@ function openGallery() {
     const im = el('img', 'pic'); im.alt = ''; im.draggable = false; im.style.aspectRatio = '2';
     bindThumb(im, t.config);
     tile.append(im, el('div', 'nm', t.name));
-    const pick = () => { m.close(); setConfig({ ...t.config, sky: config.sky }); /* the sky is the viewer's, not the template's */ renderPanel(); syncWater(); rebuild(true); scheduleHash(); };
+    const pick = () => { m.close(); setConfig({ ...t.config, sky: config.sky, camera: { mode: 'walk', ...t.config.camera, time: config.camera.time } }); /* the weather and the time are the viewer's, not the template's */ renderPanel(); syncWater(); rebuild(true); scheduleHash(); };
     tile.onclick = pick; tile.onkeydown = (e) => { if (e.key === 'Enter') pick(); };
     m.grid.append(tile);
   });
@@ -1966,18 +2042,16 @@ async function previewLoop() {
 }
 
 // the drawer: the whole config, live
-const ICON_COPY = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5v-.5a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5"/></svg>';
-const ICON_CHECK = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8.5l3.2 3.2L13 4.5"/></svg>';
+const ICON_COPY = IC.copy;
+const ICON_CHECK = IC.check;
 let panelScroll = 0, openKeys = new Set();
 function renderPanel() {
   const fk = document.activeElement?.dataset?.f; // refocus the same control after the rebuild
   drawer.innerHTML = '';
-  const hd = el('div', 'dhead'), x = el('button', 'ico', '✕'), cp = el('button', 'ico');
-  x.title = 'close'; x.setAttribute('aria-label', 'close'); x.onclick = () => toggleDrawer(false);
-  cp.title = 'copy config'; cp.setAttribute('aria-label', 'copy config'); cp.innerHTML = ICON_COPY; cp.onclick = () => copyConfig(cp);
+  const hd = el('div', 'dhead'), x = iconBtn(IC.close, 'close the editor'), cp = iconBtn(ICON_COPY, 'copy the config');
+  x.onclick = () => toggleDrawer(false); cp.onclick = () => copyConfig(cp);
   const acts = el('div', 'acts'); acts.append(cp, x);
-  const title = el('div', 'dtitle'); title.append(el('h2', '', 'Edit land'));
-  hd.append(title, acts);
+  hd.append(el('h2', '', 'Edit land'), acts);
   const bd = el('div', 'dbody');
   for (const e of problems.errors) bd.append(el('div', 'err', 'error: ' + e));
   const bn = el('div'); bn.id = 'bnotes'; bd.append(bn); showNotes();
@@ -1988,17 +2062,17 @@ function renderPanel() {
   waterSync = sea.sync;
   lc.append(lh, sea.row);
   bd.append(lc, ...landEditor(config.land, 0, ''));
-  drawer.append(hd, bd);
+  drawer.append(makeGrab(), hd, bd);
   bd.scrollTop = panelScroll; bd.onscroll = () => { panelScroll = bd.scrollTop; };
   if (fk) drawer.querySelector(`[data-f="${CSS.escape(fk)}"]`)?.focus({ preventScroll: true });
   updateBar();
 }
 const edit = (f) => () => { f(); config = complete(config); needFit = true; renderPanel(); changed(); };
-const ico = (t, label, fn, dis, f) => { const b = el('button', 'ico', t); if (f) b.dataset.f = f; b.title = label; b.setAttribute('aria-label', label); b.disabled = !!dis; b.onclick = fn; return b; };
+const ico = (t, label, fn, dis, f) => { const b = iconBtn(t, label); if (f) b.dataset.f = f; b.disabled = !!dis; b.onclick = fn; return b; };
 // a land: a card per step, and the "+ step" button (a source only starts a land: later steps are filters or merges)
 function landEditor(list, depth, path) {
   const out = list.map((st, k) => stepCard(list, k, path));
-  const add = el('button', 'btn add', '+ step');
+  const add = el('button', 'btn add'); add.type = 'button'; add.innerHTML = IC.plus + '<span>Add step</span>';
   add.onclick = () => openCatalog(['filter', 'merge'], null, list);
   out.push(add);
   return out;
@@ -2013,12 +2087,46 @@ function toggleOpen(key) {
 }
 const withNames = (l) => l.map((x) => OPS[x.op].name + (x.with ? `(${withNames(x.with)})` : x.lands ? `(${x.lands.map(withNames).join(' | ')})` : '')).join(', ');
 const landSum = (l) => withNames(l.slice(0, 1)).replace(/\(.*$/, '');
+// the step's menu: a small popover on its card; it closes on any press outside it
+function openMenu(box, anchor, items) {
+  closeMenus();
+  const m = el('div', 'menu glass'); m.setAttribute('role', 'menu');
+  for (const [label, icon, fn, off] of items) { const b = el('button', 'mi'); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.innerHTML = icon + `<span>${label}</span>`; b.disabled = off; b.onclick = () => { closeMenus(); fn(); }; m.append(b); }
+  box.append(m); m.querySelector('button:not(:disabled)')?.focus();
+}
+const closeMenus = () => { for (const m of document.querySelectorAll('.menu')) m.remove(); };
+addEventListener('pointerdown', (e) => { if (!e.target.closest?.('.menu, .more')) closeMenus(); }, true);
+addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenus(); });
+// drag a step by its grip to another place in its own land: the others slide aside while it moves, and it drops where it is
+function dragGrip(grip, box, k, mv) {
+  let y0 = 0, sibs = [], rects = [], to = k;
+  grip.onpointerdown = (e) => {
+    if (e.button) return;
+    e.preventDefault(); grip.setPointerCapture(e.pointerId); closeMenus();
+    sibs = [...box.parentElement.children].filter((c) => c.classList.contains('step')); rects = sibs.map((c) => c.getBoundingClientRect());
+    y0 = e.clientY; to = k; box.classList.add('lift'); document.body.classList.add('reordering');
+  };
+  grip.onpointermove = (e) => {
+    if (!grip.hasPointerCapture(e.pointerId)) return;
+    const dy = e.clientY - y0, mid = rects[k].top + rects[k].height / 2 + dy, gap = 10, H = rects[k].height + gap;
+    to = 1 + sibs.reduce((n, _, j) => n + (j !== k && j > 0 && rects[j].top + rects[j].height / 2 < mid ? 1 : 0), 0); // after every other step whose middle is above this one's (the source is always first)
+    box.style.transform = `translateY(${dy}px)`;
+    sibs.forEach((c, j) => { if (j !== k) c.style.transform = k < to && j > k && j <= to ? `translateY(${-H}px)` : k > to && j >= to && j < k ? `translateY(${H}px)` : ''; });
+  };
+  const end = (commit) => {
+    box.classList.remove('lift'); document.body.classList.remove('reordering');
+    box.style.transform = ''; sibs.forEach((c) => { c.style.transform = ''; });
+    if (commit && to !== k) mv(to)();
+  };
+  grip.onpointerup = () => end(true);
+  grip.onpointercancel = () => end(false);
+}
 function stepCard(list, k, path) {
   const st = list[k], d = OPS[st.op], key = `${path}${k + 1}`, box = el('section', 'card step');
   box.dataset.key = key; if (openKeys.has(key)) box.classList.add('open');
-  const hd = el('div', 'chead'), acts = el('div', 'acts');
+  const hd = el('div', 'chead');
   const tog = el('button', 'tog'), im = el('img'); im.alt = ''; bindThumb(im, opThumb(d));
-  tog.dataset.f = key + 'toggle'; tog.setAttribute('aria-label', `step ${key}: expand or collapse`);
+  tog.type = 'button'; tog.dataset.f = key + 'toggle'; tog.setAttribute('aria-label', `step ${key}: show or hide its values`);
   const sum = el('div', 'sumtxt'), l1 = el('div', 'l1'), l2 = el('div', 'l2');
   l1.append(el('span', 'idx', key), el('span', 'nm', d.name));
   const digest = () => {
@@ -2028,17 +2136,28 @@ function stepCard(list, k, path) {
     l2.textContent = dg.join(' · ') + (st.with ? `${dg.length ? ' · ' : ''}with: ${withNames(st.with)}` : '');
   };
   digest();
-  sum.append(l1, l2); tog.append(el('span', 'car', '▸'), im, sum);
+  sum.append(l1, l2); tog.append(im, sum);
   tog.onclick = () => toggleOpen(key);
-  hd.append(tog);
   const mv = (to) => edit(() => { const [s] = list.splice(k, 1); list.splice(to, 0, s); });
   if (st.off) box.classList.add('off');
-  acts.append(ico(st.off ? '○' : '●', st.off ? 'turn step on' : 'turn step off', edit(() => { if (st.off) delete st.off; else st.off = true; }), k === 0, key + 'dot'),
-    ico('↑', 'move up', mv(k - 1), k <= 1, key + 'up'), ico('↓', 'move down', mv(k + 1), k === 0 || k === list.length - 1, key + 'down'), ico('✕', 'remove step', edit(() => { list.splice(k, 1); }), k === 0, key + 'rm'));
-  hd.append(acts); box.append(hd);
+  // a grip to drag the row to another place, and a menu for the rest; the first step (the source) stays where it is and cannot be turned off or removed
+  const grip = iconBtn(IC.grip, k === 0 ? 'the source stays first' : 'drag to move the step', 'grip'); grip.disabled = k === 0; grip.dataset.f = key + 'grip';
+  if (k > 0) dragGrip(grip, box, k, mv);
+  hd.append(grip, tog);
+  if (k > 0) {
+    const more = iconBtn(IC.more, 'step actions', 'more'); more.dataset.f = key + 'more'; more.setAttribute('aria-haspopup', 'menu');
+    more.onclick = (e) => { e.stopPropagation(); openMenu(box, more, [
+      [st.off ? 'Turn on' : 'Turn off', IC.power, edit(() => { if (st.off) delete st.off; else st.off = true; }), false],
+      ['Move up', IC.up2, mv(k - 1), k <= 1],
+      ['Move down', IC.down2, mv(k + 1), k === list.length - 1],
+      ['Delete', IC.trash, () => { const before = structuredClone(config.land); edit(() => { list.splice(k, 1); })(); toast(`Removed ${d.name}`, 'Undo', edit(() => { config.land = before; })); }, false],
+    ]); };
+    hd.append(more);
+  } else hd.append(el('span', 'ico spacer'));
+  box.append(hd);
   const bod = el('div', 'cbod');
   const chip = el('button', 'chip'), im2 = el('img'); im2.alt = ''; bindThumb(im2, opThumb(d));
-  chip.append(im2, el('span', 'nm', d.name), el('span', 'car', 'change'));
+  chip.type = 'button'; chip.append(im2, el('span', 'nm', d.name), el('span', 'car', 'Change'));
   chip.onclick = () => openCatalog(k === 0 ? ['source'] : ['filter', 'merge'], st.op, list, k);
   bod.append(chip, el('div', 'help', d.help));
   if (d.seeded || st.seed !== undefined) {
@@ -2046,8 +2165,7 @@ function stepCard(list, k, path) {
     ni.type = 'number'; ni.min = 0; ni.step = 1; ni.value = st.seed;
     const setSeed = (v) => { st.seed = Math.max(0, Math.floor(v) || 0); digest(); changed(); updateBar(); };
     ni.oninput = () => setSeed(+ni.value);
-    const dice = el('button', 'ico', '⚄'); dice.title = 'random seed'; dice.setAttribute('aria-label', 'random seed');
-    dice.style.fontSize = '18px';
+    const dice = iconBtn(svg('<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.1"/><circle cx="15" cy="15" r="1.1"/><circle cx="15" cy="9" r="1.1"/><circle cx="9" cy="15" r="1.1"/>'), 'random seed');
     dice.onclick = () => { const v = Math.floor(Math.random() * 1000); ni.value = v; setSeed(v); };
     sb.append(ni, dice); sr.append(el('label', '', 'seed'), sb);
     bod.append(sr);
@@ -2061,11 +2179,11 @@ function stepCard(list, k, path) {
   if (st.lands) {
     st.lands.forEach((land, i) => {
       const lk = `${path}${k + 1}.${i + 1}`, sub = el('div', 'sub'), h = el('h3', 'subh', `Land ${i + 1}: ${landSum(land)}`);
-      const rm = ico('✕', 'remove land', edit(() => { st.lands.splice(i, 1); }), st.lands.length <= 1, lk + 'rm');
+      const rm = ico(IC.trash, 'remove this land', edit(() => { st.lands.splice(i, 1); }), st.lands.length <= 1, lk + 'rm'); rm.classList.add('rmland');
       sub.append(h, rm, ...landEditor(land, 0, lk + '.'));
       bod.append(sub);
     });
-    const addL = el('button', 'btn add', '+ land'); addL.dataset.f = `${path}${k + 1}.addland`;
+    const addL = el('button', 'btn add'); addL.type = 'button'; addL.innerHTML = IC.plus + '<span>Add land</span>'; addL.dataset.f = `${path}${k + 1}.addland`;
     addL.onclick = edit(() => { st.lands.push(validLand([{ op: 'cone' }], 'land', [], [])); });
     bod.append(addL);
   }
@@ -2126,6 +2244,7 @@ function openDebug() {
   document.body.append(ov);
 }
 
+// ---- looking round: drag looks (first person) or turns the land (from above); a pinch or the wheel zooms; a double tap faces the sun (or fits the land) ----
 // dragging has inertia: on release the view keeps turning with the release velocity and decays (about 0.6 s); a new press stops it
 let drag = null, spin = null, lastT = 0, vel = [0, 0];
 const rig = () => (pov === 'orbit' ? orbit : view);
@@ -2134,9 +2253,57 @@ function turn(c, dyaw, dpitch) {
   c.yaw = Math.atan2(Math.sin(c.yaw + dyaw), Math.cos(c.yaw + dyaw)); // keep the turn within one revolution
   c.pitch = pov === 'orbit' ? Math.max(0, Math.min(1.4, c.pitch + dpitch)) : Math.atan(Math.max(-3, Math.min(3, Math.tan(c.pitch + dpitch))));
 }
-canvas.addEventListener('pointerdown', (e) => { stopSpin(); vel = [0, 0]; lastT = performance.now(); drag = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); canvas.style.cursor = 'grabbing'; });
-canvas.addEventListener('pointerup', () => {
-  drag = null; canvas.style.cursor = 'grab';
+// an animated move of the view toward a goal { yaw, pitch, fov, dist, ty } (the shortest way round for yaw); any press stops it
+let animId = 0;
+function animateTo(goal, ms = 450) {
+  cancelAnimationFrame(animId);
+  const r = rig(), from = { yaw: r.yaw, pitch: r.pitch, fov: FOV, dist: orbit.dist, ty: orbit.ty }, t0 = performance.now();
+  const dyaw = goal.yaw === undefined ? 0 : Math.atan2(Math.sin(goal.yaw - r.yaw), Math.cos(goal.yaw - r.yaw));
+  const to = (k, key) => (goal[key] === undefined ? undefined : from[key] + (goal[key] - from[key]) * k);
+  const step = (now) => {
+    const t = Math.min(1, (now - t0) / ms), k = 1 - (1 - t) ** 3;
+    if (goal.yaw !== undefined) r.yaw = Math.atan2(Math.sin(from.yaw + dyaw * k), Math.cos(from.yaw + dyaw * k));
+    if (goal.pitch !== undefined) r.pitch = to(k, 'pitch');
+    if (goal.fov !== undefined) FOV = to(k, 'fov');
+    if (goal.dist !== undefined) orbit.dist = to(k, 'dist');
+    if (goal.ty !== undefined) orbit.ty = to(k, 'ty');
+    drawNow();
+    if (t < 1) animId = requestAnimationFrame(step); else scheduleHash();
+  };
+  animId = requestAnimationFrame(step);
+}
+const bearingOf = (p) => Math.atan2(p[0], -p[2]); // a direction in the lab's axes (+x east, -z north) as a compass bearing, clockwise from north
+const elevOf = (p) => Math.asin(clamp(p[1] / (Math.hypot(...p) || 1), -1, 1)) / DEG;
+// the way to face: the sun while it is up, else the moon while it is up, else the brightest part of the sky (the glow at the sun's bearing)
+function faceBearing() {
+  if (elevOf(LIGHT.sunPos) > 0) return bearingOf(LIGHT.sunPos);
+  if (LIGHT.moonPos && elevOf(LIGHT.moonPos) > 0) return bearingOf(LIGHT.moonPos);
+  return bearingOf(LIGHT.sunPos);
+}
+function resetView() {
+  if (!cur) return;
+  if (pov === 'orbit') { const t = fitTarget(); animateTo({ dist: t.dist, ty: t.ty }); return; }
+  animateTo({ yaw: faceBearing(), pitch: 0, fov: FOV0 });
+}
+const ptrs = new Map(); // the pointers down on the view (two make a pinch)
+let pinch = null, down = null, tapAt = 0, tapXY = null, tapTimer = 0;
+function onTap(x, y) { // two taps close together reset the view; one tap, with the panel hidden, only brings the compass up
+  const now = performance.now();
+  if (tapXY && now - tapAt < 320 && Math.hypot(x - tapXY[0], y - tapXY[1]) < 32) { clearTimeout(tapTimer); tapXY = null; markGesture(); resetView(); return; }
+  tapAt = now; tapXY = [x, y];
+  tapTimer = setTimeout(() => { tapXY = null; if (collapsed) { compass.classList.toggle('prom'); wake(); } }, 330);
+}
+canvas.addEventListener('pointerdown', (e) => {
+  cancelAnimationFrame(animId); stopSpin(); wake();
+  ptrs.set(e.pointerId, [e.clientX, e.clientY]); canvas.setPointerCapture(e.pointerId);
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; drag = null; down = null; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, fov: FOV, dist: orbit.dist }; return; }
+  vel = [0, 0]; lastT = performance.now(); drag = [e.clientX, e.clientY]; down = { x: e.clientX, y: e.clientY, t: lastT, moved: false }; canvas.style.cursor = 'grabbing';
+});
+canvas.addEventListener('pointerup', (e) => {
+  ptrs.delete(e.pointerId);
+  if (pinch) { if (ptrs.size < 2) { pinch = null; drag = ptrs.size ? [...[...ptrs.values()][0]] : null; vel = [0, 0]; down = null; scheduleHash(); frame(); } return; }
+  const was = down; drag = null; down = null; canvas.style.cursor = 'grab';
+  if (was && !was.moved && performance.now() - was.t < 350) { onTap(was.x, was.y); return; }
   if (performance.now() - lastT > 80 || Math.hypot(...vel) < 2e-5) { scheduleHash(); frame(); return; }
   let last = performance.now();
   const step = (now) => {
@@ -2148,9 +2315,18 @@ canvas.addEventListener('pointerup', () => {
   };
   spin = requestAnimationFrame(step);
 });
+canvas.addEventListener('pointercancel', (e) => { ptrs.delete(e.pointerId); pinch = null; drag = null; down = null; canvas.style.cursor = 'grab'; });
 canvas.addEventListener('pointermove', (e) => {
+  if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pinch && ptrs.size === 2) { // from above a pinch sets the distance; in first person the field of view (within limits)
+    const [a, b] = [...ptrs.values()], s = (Math.hypot(a[0] - b[0], a[1] - b[1]) || 1) / pinch.d;
+    if (pov === 'orbit') orbit.dist = clamp(pinch.dist / s, 300, fitTarget().dist * 1.3); else FOV = clamp(pinch.fov / s, FOV_MIN, FOV_MAX);
+    markGesture(); frame(); return;
+  }
   if (!drag) return;
-  if (!dragged) { dragged = true; hintText.classList.add('gone'); }
+  if (down && !down.moved && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) down.moved = true;
+  if (down && !down.moved) return; // a tap is not yet a drag
+  markGesture();
   const c = rig(), y0 = c.yaw, p0 = c.pitch;
   // from above the land turns with the drag (grab and spin it); in first person the view turns
   if (pov === 'orbit') {
@@ -2176,13 +2352,78 @@ canvas.addEventListener('pointermove', (e) => {
   drag = [e.clientX, e.clientY];
   frame();
 });
-canvas.addEventListener('wheel', (e) => { // from above: zoom between a few hundred metres and the whole cap
-  if (pov !== 'orbit') return;
-  e.preventDefault();
-  orbit.dist = Math.min(fitTarget().dist * 1.3, Math.max(300, orbit.dist * Math.exp(e.deltaY * 0.0012)));
+canvas.addEventListener('wheel', (e) => { // zoom: from above the distance (a few hundred metres to the whole cap), in first person the field of view
+  e.preventDefault(); markGesture(); wake();
+  const k = e.deltaY * (e.ctrlKey ? 0.01 : 0.0012); // a trackpad pinch arrives as a wheel with ctrl held
+  if (pov === 'orbit') orbit.dist = Math.min(fitTarget().dist * 1.3, Math.max(300, orbit.dist * Math.exp(k)));
+  else FOV = clamp(FOV * Math.exp(k), FOV_MIN, FOV_MAX);
   frame(); scheduleHash();
 }, { passive: false });
 addEventListener('resize', frame);
+new ResizeObserver(() => frame()).observe(canvas);
+
+// ---- the compass: a thin strip along the top of the view; the heading in the middle, ticks and N E S W either side, the sun and the moon at their bearings ----
+const compass = el('canvas'); compass.id = 'compass'; compass.setAttribute('aria-label', 'compass: drag to turn, tap the sun or the moon to face it');
+document.body.append(compass);
+let cMarks = [], cQueued = false, cIdle = 0;
+const compassFrame = () => { if (cQueued) return; cQueued = true; requestAnimationFrame(() => { cQueued = false; drawCompass(); }); };
+const showCompass = compassFrame;
+function wake(ms = 2800) { compass.classList.add('awake'); clearTimeout(cIdle); cIdle = setTimeout(() => compass.classList.remove('awake'), ms); }
+const wrapDeg = (d) => ((((d + 180) % 360) + 360) % 360) - 180; // -180 to 180
+function drawCompass() {
+  const dpr = devicePixelRatio || 1, w = compass.clientWidth, h = compass.clientHeight; if (!w) return;
+  if (compass.width !== Math.round(w * dpr) || compass.height !== Math.round(h * dpr)) { compass.width = Math.round(w * dpr); compass.height = Math.round(h * dpr); }
+  const c = compass.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+  const hd = rig().yaw / DEG, ppd = w / 180, fade = (x) => clamp((Math.min(x, w - x) - 14) / 36, 0, 1);
+  c.shadowColor = 'rgba(0,0,0,.55)'; c.shadowBlur = 3; c.lineCap = 'round'; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+  c.strokeStyle = '#fff'; c.fillStyle = '#fff'; c.lineWidth = 1.4;
+  for (let d = Math.floor((hd - 92) / 5) * 5; d <= hd + 92; d += 5) {
+    const x = w / 2 + (d - hd) * ppd, e = fade(x); if (e <= 0) continue;
+    const n = ((d % 360) + 360) % 360, card = n % 90 === 0, inter = n % 45 === 0, ten = n % 15 === 0;
+    c.globalAlpha = e * (card ? 0.95 : ten ? 0.8 : 0.45);
+    c.beginPath(); c.moveTo(x, 1); c.lineTo(x, card ? 11 : inter ? 9 : ten ? 7 : 4); c.stroke();
+    if (inter) { c.font = card ? '600 14px system-ui, sans-serif' : '12px system-ui, sans-serif'; c.globalAlpha = e * (card ? 1 : 0.75); c.fillText(['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][n / 45], x, 26); }
+  }
+  c.globalAlpha = 1; c.fillStyle = '#f2c46d'; c.beginPath(); c.moveTo(w / 2 - 4, 0); c.lineTo(w / 2 + 4, 0); c.lineTo(w / 2, 6); c.fill(); // the heading
+  cMarks = [];
+  for (const [kind, p] of [['sun', LIGHT.sunPos], ['moon', LIGHT.moonPos]]) {
+    if (!p) continue;
+    const elev = elevOf(p), a = elev >= 0 ? 1 : elev > -18 ? 0.35 : 0; // up: full; just below the horizon: dim (it is about to rise or has just set); deep below: not shown
+    if (!a) continue;
+    const b = bearingOf(p) / DEG, dx = wrapDeg(b - hd), x = clamp(w / 2 + dx * ppd, 18, w - 18), y = 35, edge = Math.abs(dx * ppd) > w / 2 - 18;
+    cMarks.push({ x, y, b });
+    c.globalAlpha = a; c.shadowBlur = kind === 'sun' ? 8 : 4; c.shadowColor = kind === 'sun' ? 'rgba(242,196,109,.9)' : 'rgba(180,200,230,.7)';
+    if (kind === 'sun') { c.fillStyle = '#f2c46d'; c.beginPath(); c.arc(x, y, 5.5, 0, 7); c.fill(); }
+    else { c.fillStyle = '#e4ebf5'; c.beginPath(); c.arc(x, y, 6, 0, 7); c.arc(x + 3, y - 1.6, 5, 0, 7, true); c.fill('evenodd'); }
+    if (edge) { c.shadowBlur = 0; c.strokeStyle = '#fff'; c.lineWidth = 1.6; c.beginPath(); const s = dx > 0 ? 1 : -1; c.moveTo(x + s * 11, y - 4); c.lineTo(x + s * 15, y); c.lineTo(x + s * 11, y + 4); c.stroke(); }
+  }
+  c.globalAlpha = 1; c.shadowBlur = 0;
+}
+{
+  let cd = null;
+  compass.addEventListener('pointerdown', (e) => { cancelAnimationFrame(animId); stopSpin(); compass.setPointerCapture(e.pointerId); wake(6000); cd = { x: e.clientX, t: performance.now(), moved: false, yaw: rig().yaw, px: e.clientX, py: e.clientY }; });
+  compass.addEventListener('pointermove', (e) => {
+    if (!cd) return;
+    const dx = e.clientX - cd.x; if (Math.abs(dx) > 5) cd.moved = true;
+    if (!cd.moved) return;
+    markGesture(); rig().yaw = Math.atan2(Math.sin(cd.yaw - (dx / (compass.clientWidth / 180)) * DEG), Math.cos(cd.yaw - (dx / (compass.clientWidth / 180)) * DEG)); // grab the strip: it follows the pointer
+    frame(); compassFrame();
+  });
+  const up = (e) => {
+    const d = cd; cd = null; if (!d) return;
+    scheduleHash();
+    if (d.moved || performance.now() - d.t > 400) return;
+    const r = compass.getBoundingClientRect(), px = e.clientX - r.left;
+    let best = null; for (const m of cMarks) if (Math.abs(m.x - px) < 24 && (!best || Math.abs(m.x - px) < Math.abs(best.x - px))) best = m;
+    if (best) { markGesture(); animateTo({ yaw: best.b * DEG }); }
+  };
+  compass.addEventListener('pointerup', up);
+  compass.addEventListener('pointercancel', () => { cd = null; });
+  compass.addEventListener('wheel', (e) => { e.preventDefault(); wake(); const r = rig(); r.yaw += (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * 0.1 * DEG; frame(); compassFrame(); scheduleHash(); }, { passive: false });
+  compass.addEventListener('pointerenter', () => wake(4000));
+  addEventListener('resize', compassFrame);
+  wake(5000);
+}
 
 function lookAt(e, f) {
   const up = [0, 1, 0];
@@ -2401,7 +2642,7 @@ let skyReady = false;
 // the sky is drawn dry: falling rain or snow is ours (particles), and greys nothing; the clouds slider sets how overcast it is, visibility how thick the air
 const wxOf = (w) => (typeof w === 'string' ? window.__atmo?.WEATHER_PRESETS?.[w] : w);
 const dryWeather = () => { const p = wxOf(config.sky.weather); return p ? { ...p, precipitation: 0 } : config.sky.weather; };
-const skyConditions = () => ({ time: config.sky.time, weather: dryWeather(), particles: { precipitation: false }, lens: { droplets: false, flare: false, vignette: false } });
+const skyConditions = () => ({ time: config.camera.time, weather: dryWeather(), particles: { precipitation: false }, lens: { droplets: false, flare: false, vignette: false } });
 function initSky() {
   const A = window.__atmo;
   if (SKY.r || !A || !config?.sky) return;
@@ -3004,9 +3245,9 @@ function drawScene() {
   if (precip && pov === 'walk') drawParticles(V, P, e, h);
   if (precip) drawPrecip(V, P, e, w, h);
   TRI.last = TRI.n;
+  compassFrame();
 }
 
-canvas.addEventListener('dblclick', () => { if (pov === 'orbit') { fit(); draw(); scheduleHash(); } });
 
 
 // headless check: builds each config, reads the debug text back as JSON

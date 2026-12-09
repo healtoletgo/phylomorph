@@ -1,4 +1,4 @@
-// migrate.js: reads a config written in the earlier units and returns it in the current ones (version 5: a fixed build radius, every height in metres). The earliest language measured lengths in land widths
+// migrate.js: reads a config written in the earlier units and returns it in the current ones (version 6: the time in the camera; version 5: a fixed build radius, every height in metres). The earliest language measured lengths in land widths
 // or in world units, angles in radians, placed cones by x and z, and limited a scatter by `area`; version 2 measured every length in L (the land's radius) and
 // `size` and `height` in thousands of metres; now every length is in metres, every angle in degrees, and placing is by distance and angle. Each config is converted
 // at its own size and height, with one note. Version 3 to 4 is one step (toV4): the land is no longer rescaled, so each height is multiplied by the relief the old land drew (0.18 x height). Pure: the page's config reader and the tool that re-saves the templates both use it.
@@ -135,11 +135,21 @@
     delete out.size;
     return out;
   }
+  // version 5 -> 6. The time of day is part of the camera (when you look), no longer of the sky (the weather): sky.time moves to camera.time.
+  function toV6(cfg) {
+    const out = { ...cfg, version: 6 };
+    const sky = isObj(cfg.sky) ? { ...cfg.sky } : cfg.sky;
+    if (isObj(sky) && 'time' in sky) {
+      out.camera = { ...(isObj(cfg.camera) ? cfg.camera : { mode: 'walk' }), time: sky.time };
+      delete sky.time; out.sky = sky;
+    }
+    return out;
+  }
   function migrateConfig(cfg, N) {
     if (!isObj(cfg)) return cfg;
     const v = cfg.version;
-    const out = toV5(v === 4 ? cfg : toV4(v === 3 ? cfg : toV3(cfg, [])));
-    N.push('this config was in an earlier version; converted to version 5 (every height in metres, sea a level in metres, a walk camera placed by distance and angle, the orbit camera\'s distance now range, no size: the land is built to a fixed radius, replace takes a slope and a height)');
+    const out = toV6(v === 5 ? cfg : toV5(v === 4 ? cfg : toV4(v === 3 ? cfg : toV3(cfg, []))));
+    N.push('this config was in an earlier version; converted to version 6 (every height in metres, sea a level in metres, a walk camera placed by distance and angle, the orbit camera\'s distance now range, no size: the land is built to a fixed radius, replace takes a slope and a height, the time of day in the camera)');
     return out;
   }
   if (typeof window !== 'undefined') { window.migrateConfig = migrateConfig; } else module.exports = { migrateConfig };
