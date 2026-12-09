@@ -293,7 +293,13 @@ float Hat(vec2 xz, float fp, out int kk) { // the height (m) at a world position
   return h;
 }`;
 const HAZE_GLSL = `uniform float uVis; // the weather's visibility (m): the land is wholly the sky's colour by then
-float hazeAmt(float d) { return 1.0 - exp(-3.912 * d / uVis); } // the standard visibility law: 98% of the contrast gone at the visibility`;
+float hazeAmt(float d) { return 1.0 - exp(-3.912 * d / uVis); } // the standard visibility law: 98% of the contrast gone at the visibility
+uniform samplerCube uSkyC; uniform float uFogSky; // walking: the sky's own colour in the view direction, so far fogged land is the sky and leaves no band against it
+vec3 fogCol(vec3 p, vec3 eye, vec3 hor) {
+  if (uFogSky < 0.5) return hor;
+  vec3 d = normalize(p - eye); d.y = max(d.y, 0.02); d = normalize(d); // not below the horizon: the library's ground is not the sky
+  return pow(texture(uSkyC, vec3(d.x, d.y, -d.z)).rgb, vec3(2.2));
+}`;
 // where the mesh's vertices stand: band b has rows of NA segments, row 0 and the last a skirt (the same ring hung below the surface, to close the seam with the next band), the rows between rings 0..nb
 const RING_GLSL = `uniform int uNA, uNb; uniform float uRs, uIL, uQ, uRB;
 vec3 ringAt(int vid, vec2 mid, out float r) { // xy: the ground position; z: how far this vertex hangs below the surface
@@ -355,7 +361,7 @@ void main() {
   float fill = max(dot(n, fillDir), 0.0);
   vec3 col = alb * (uSunCol * 2.4 * sun + mix(uGndCol, uSkyCol, sky) * 0.9 * skyAO + uHorCol * 0.45 * fill) * (0.85 + 0.25 * cav);
   float d = length(vPos - uEye);
-  vec3 hor = uHorCol; // the sky's horizon colour (linear)
+  vec3 hor = fogCol(vPos, uEye, uHorCol); // the sky's colour in this direction (linear)
   col = mix(col, hor, hazeAmt(d)); // the slider's haze, and the visibility
   float fl = flashOf(); vec3 fc = vec3(0.85, 0.9, 1.1) * fl;
   col += alb * fc * 4.0 * (0.4 + 0.6 * n.y); // a flash lights the land
@@ -597,7 +603,7 @@ const WATER_FS = `#version 300 es
 precision highp float;
 ${WX_GLSL}
 ${HAZE_GLSL}
-in vec3 vPos; in vec3 vN; uniform vec3 uEye, uSun, uSunCol, uSkyCol, uHorCol, uKey; uniform float uWind, uRain, uDay, uSunVis, uPxAng, uHaveSky, uWalk, uMurk; uniform samplerCube uSkyC; out vec4 o;
+in vec3 vPos; in vec3 vN; uniform vec3 uEye, uSun, uSunCol, uSkyCol, uHorCol, uKey; uniform float uWind, uRain, uDay, uSunVis, uPxAng, uHaveSky, uWalk, uMurk; out vec4 o;
 vec2 waveSlope(vec2 p, vec2 k, float a, float w, float t) { return a * k * cos(dot(k, p) - w * t); }
 vec3 waveSlopeHeight(vec2 p, vec2 k, float a, float w, float t) { float ph = dot(k, p) - w * t; return vec3(a * k * cos(ph), a * sin(ph)); }
 float hash21w(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -672,10 +678,11 @@ void main() {
     col = lin;
   }
   float d = length(vPos - uEye);
-  col = mix(col, uHorCol, hazeAmt(d));
+  vec3 hor = fogCol(vPos, uEye, uHorCol);
+  col = mix(col, hor, hazeAmt(d));
   float fl = flashOf(); vec3 fc = vec3(0.85, 0.9, 1.1) * fl;
   col += uSkyCol * fc * 0.3;
-  col = mix(col, uHorCol + fc * 0.35, 1.0 - exp(-uFogK * d));
+  col = mix(col, hor + fc * 0.35, 1.0 - exp(-uFogK * d));
   o = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);
 }`;
 const wprog = program(WATER_VS, WATER_FS, 'water');
@@ -815,6 +822,7 @@ const LIGHT = { sun: [1, 0.93, 0.8], sky: [0.35, 0.45, 0.6], gnd: [0.1, 0.12, 0.
 const SUNB = SUN.slice(); // the sun the shade was last baked for (the live sky moves it, the bake follows at most 5 times a second)
 const setLightUniforms = (p, U) => {
   gl.uniform3f(U('uSunCol'), ...LIGHT.sun); gl.uniform3f(U('uSkyCol'), ...LIGHT.sky); gl.uniform3f(U('uGndCol'), ...LIGHT.gnd); gl.uniform3f(U('uHorCol'), ...LIGHT.hor);
+  gl.uniform1f(U('uFogSky'), pov === 'walk' && skyReady ? 1 : 0); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_CUBE_MAP, skyTex); gl.uniform1i(U('uSkyC'), 2); gl.activeTexture(gl.TEXTURE0);
   gl.uniform1f(U('uFogK'), 0); gl.uniform1f(U('uT'), SKY.T); gl.uniform1f(U('uThunder'), LIGHT.thunder); // the weather's fog (walk only) and the lightning's clock
 };
 const FOV = (50 * Math.PI) / 180; // vertical field of view: narrower than before, so the edges stretch less
