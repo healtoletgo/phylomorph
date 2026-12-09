@@ -13,7 +13,6 @@ const TEMPLATES = [
       { op: 'round', radius: 9, amount: 1 },
     ],
     sea: 31.68,
-    haze: 0.27,
     camera: { mode: 'orbit', yaw: -324.24, pitch: 9.4538, range: 1697 },
   } },
   { name: 'Gullies, soft', config: {
@@ -51,7 +50,6 @@ const TEMPLATES = [
       { op: 'round', radius: 6, amount: 1 },
     ],
     sea: 124.2,
-    haze: 0,
   } },
   { name: 'Shawn: cones, blur, curve, gullies, round', config: {
     version: 5,
@@ -65,7 +63,6 @@ const TEMPLATES = [
       { op: 'round', radius: 6, amount: 1 },
     ],
     sea: 124.2,
-    haze: 0,
   } },
   { name: 'Ref 3A + round', config: {
     version: 5,

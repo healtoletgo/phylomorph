@@ -293,7 +293,7 @@ float Hat(vec2 xz, float fp, out int kk) { // the height (m) at a world position
   return h;
 }`;
 const HAZE_GLSL = `uniform float uVis; // the weather's visibility (m): the land is wholly the sky's colour by then
-float hazeAmt(float d, float amt, vec2 r) { return max(amt * clamp((d - r.x) / max(r.y - r.x, 1e-4), 0.0, 1.0), 1.0 - exp(-3.912 * d / uVis)); } // aerial perspective from the eye, and the standard visibility law: 98% of the contrast gone at the visibility`;
+float hazeAmt(float d) { return 1.0 - exp(-3.912 * d / uVis); } // the standard visibility law: 98% of the contrast gone at the visibility`;
 // where the mesh's vertices stand: band b has rows of NA segments, row 0 and the last a skirt (the same ring hung below the surface, to close the seam with the next band), the rows between rings 0..nb
 const RING_GLSL = `uniform int uNA, uNb; uniform float uRs, uIL, uQ, uRB;
 vec3 ringAt(int vid, vec2 mid, out float r) { // xy: the ground position; z: how far this vertex hangs below the surface
@@ -336,7 +336,7 @@ precision highp float; precision highp int; precision highp sampler2DArray;
 ${WX_GLSL}
 ${HEIGHT_GLSL}
 ${HAZE_GLSL}
-in vec3 vPos; in vec2 vXZ; uniform sampler2DArray uSA; uniform float uHaze; uniform vec2 uHazeR, uMid; uniform vec3 uEye, uSun, uSunCol, uSkyCol, uGndCol, uHorCol; out vec4 o;
+in vec3 vPos; in vec2 vXZ; uniform sampler2DArray uSA; uniform vec2 uMid; uniform vec3 uEye, uSun, uSunCol, uSkyCol, uGndCol, uHorCol; out vec4 o;
 void main() {
   int k, k2; float fw = length(fwidth(vXZ));
   Hat(vXZ, 0.0, k);
@@ -356,7 +356,7 @@ void main() {
   vec3 col = alb * (uSunCol * 2.4 * sun + mix(uGndCol, uSkyCol, sky) * 0.9 * skyAO + uHorCol * 0.45 * fill) * (0.85 + 0.25 * cav);
   float d = length(vPos - uEye);
   vec3 hor = uHorCol; // the sky's horizon colour (linear)
-  col = mix(col, hor, hazeAmt(d, uHaze, uHazeR)); // the slider's haze, and the visibility
+  col = mix(col, hor, hazeAmt(d)); // the slider's haze, and the visibility
   float fl = flashOf(); vec3 fc = vec3(0.85, 0.9, 1.1) * fl;
   col += alb * fc * 4.0 * (0.4 + 0.6 * n.y); // a flash lights the land
   col = mix(col, hor + fc * 0.35, 1.0 - exp(-uFogK * d)); // the weather's fog toward the sky's own colour
@@ -597,7 +597,7 @@ const WATER_FS = `#version 300 es
 precision highp float;
 ${WX_GLSL}
 ${HAZE_GLSL}
-in vec3 vPos; in vec3 vN; uniform vec3 uEye, uSun, uSunCol, uSkyCol, uHorCol, uKey; uniform float uHaze, uWind, uRain, uDay, uSunVis, uPxAng, uHaveSky, uWalk, uMurk; uniform vec2 uHazeR; uniform samplerCube uSkyC; out vec4 o;
+in vec3 vPos; in vec3 vN; uniform vec3 uEye, uSun, uSunCol, uSkyCol, uHorCol, uKey; uniform float uWind, uRain, uDay, uSunVis, uPxAng, uHaveSky, uWalk, uMurk; uniform samplerCube uSkyC; out vec4 o;
 vec2 waveSlope(vec2 p, vec2 k, float a, float w, float t) { return a * k * cos(dot(k, p) - w * t); }
 vec3 waveSlopeHeight(vec2 p, vec2 k, float a, float w, float t) { float ph = dot(k, p) - w * t; return vec3(a * k * cos(ph), a * sin(ph)); }
 float hash21w(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -640,7 +640,7 @@ void main() {
     if (uSunVis > 0.0) {
       float ang = acos(clamp(dot(r, uKey), -1.0, 1.0));
       float core = clamp(exp(-ang * ang * 9000.0) * 2.2, 0.0, 1.0);
-      mir += uSunCol * (core * 1.2 + exp(-ang * 4.0) * 0.05) * uSunVis * (1.0 - uMurk);
+      mir += uSunCol * (core * 1.2 + exp(-ang * 4.0) * 0.05) * uSunVis;
     }
     float cosT = clamp(dot(v, n), 0.0, 1.0);
     float f1 = 1.0 - cosT, f2 = f1 * f1;
@@ -666,13 +666,13 @@ void main() {
       float foam = mix(fleck, clamp(cov * (1.0 + 1.5 * crest), 0.0, 1.0), smoothstep(0.35, 1.4, fpx));
       vec3 foamCol = mix(vec3(0.10, 0.11, 0.13), vec3(0.90, 0.92, 0.94), uDay);
       foamCol = mix(foamCol, vec3(0.42, 0.45, 0.49) * (0.25 + 0.75 * uDay), 0.5 * uRain);
-      foamCol = mix(foamCol, vec3(dot(uHorCol, vec3(0.333))) * 1.1, uMurk); // under falling snow or rain the foam is only as bright as the grey air around it
+      foamCol = mix(foamCol, vec3(dot(uHorCol, vec3(0.333))) * 1.1, uMurk); // under a grey sky (clouds over the sun, thick air) the foam is only as bright as the grey air around it
       lin = mix(lin, foamCol, foam);
     }
     col = lin;
   }
   float d = length(vPos - uEye);
-  col = mix(col, uHorCol, hazeAmt(d, uHaze, uHazeR));
+  col = mix(col, uHorCol, hazeAmt(d));
   float fl = flashOf(); vec3 fc = vec3(0.85, 0.9, 1.1) * fl;
   col += uSkyCol * fc * 0.3;
   col = mix(col, uHorCol + fc * 0.35, 1.0 - exp(-uFogK * d));
@@ -839,11 +839,6 @@ let pov = 'walk';
 const orbit = { yaw: 0.6, pitch: 0.55, dist: 3750, ty: 50, tx: 0, tz: 0 };
 // fit the whole block in the window: aim at the middle of its bounding box, and stand back far enough that the box's
 // bounding sphere fits the narrower of the two fields of view
-// the haze slider's range: in walk from the eye outward to the visibility; from above, the nearest and farthest the cap is from the camera
-function hazeRange(e) {
-  if (pov === 'walk') return [0, Math.max(1, visibilityM())];
-  return [Math.max(0, orbit.dist - R_VIS), orbit.dist + R_VIS];
-}
 // the weather's visibility in metres, as the library gives it (km: from its preset or the config's object), eased with the sky's own state (its haze runs from 20 km down); none from above
 function visibilityM() { return pov !== 'walk' ? 1e12 : walkVisM(); }
 function walkVisM() {
@@ -1008,7 +1003,7 @@ function blurOf(src, sigma, res) {
 }
 
 // ---- the config: one small language ----
-// config := { version: 5, land, sea, haze, sky, camera }
+// config := { version: 5, land, sea, sky, camera }
 // land   := [ step, ... ]          the first step is a source; a land nests to any depth through `with`
 // step   := { op, seed?, ...values, with?: land }
 // camera := { mode: 'walk', distance, angle, yaw, pitch } | { mode: 'orbit', yaw, pitch, range }   (angles in degrees, lengths in metres; a walk stands `distance` from the centre at `angle`, like a cone)
@@ -1135,10 +1130,10 @@ function validate(cfg) {
   if (!isObj(cfg)) { E.push('config must be an object { land, sea, camera }'); cfg = {}; }
   if (cfg.version === undefined || cfg.version === 2 || cfg.version === 3 || cfg.version === 4) cfg = migrateConfig(cfg, N);
   else if (cfg.version !== 5) E.push(`unknown config version ${cfg.version}`);
-  for (const k of Object.keys(cfg)) if (!['version', 'land', 'sea', 'haze', 'sky', 'camera'].includes(k)) E.push(`unknown key '${k}' in config`);
+  if ('haze' in cfg) { N.push('haze is gone: visibility (in the sky) sets how far one sees'); cfg = { ...cfg }; delete cfg.haze; }
+  for (const k of Object.keys(cfg)) if (!['version', 'land', 'sea', 'sky', 'camera'].includes(k)) E.push(`unknown key '${k}' in config`);
   const out = { version: 5, land: validLand(cfg.land, 'land', E, N) };
   out.sea = rangeOf(cfg.sea, -4000, 8000, 0, 'sea', N);
-  out.haze = rangeOf(cfg.haze, 0, 1, 0, 'haze', N);
   const sk = isObj(cfg.sky) ? cfg.sky : {};
   if (cfg.sky !== undefined && !isObj(cfg.sky)) E.push("'sky' must be an object { time, weather }");
   for (const k of Object.keys(sk)) if (!['time', 'weather'].includes(k)) E.push(`unknown key '${k}' in sky`);
@@ -1393,7 +1388,7 @@ function snapshot() {
   const r = (x) => +x.toFixed(3), deg = (x) => +((x * 180) / Math.PI).toFixed(2);
   const e = eyeTo ?? eye;
   const camera = pov === 'walk' ? { mode: 'walk', distance: +Math.hypot(e[0], e[2]).toFixed(1), angle: +((((Math.atan2(e[2], e[0]) * 180) / Math.PI) + 360) % 360).toFixed(2), yaw: deg(view.yaw), pitch: deg(view.pitch) } : { mode: 'orbit', yaw: deg(orbit.yaw), pitch: deg(orbit.pitch), range: Math.round(orbit.dist) };
-  return { version: 5, land: config.land, sea: config.sea, haze: config.haze, sky: config.sky, camera };
+  return { version: 5, land: config.land, sea: config.sea, sky: config.sky, camera };
 }
 let hashTimer = 0;
 function scheduleHash() {
@@ -1800,7 +1795,7 @@ function openGallery() {
     const im = el('img', 'pic'); im.alt = ''; im.draggable = false; im.style.aspectRatio = '2';
     bindThumb(im, t.config);
     tile.append(im, el('div', 'nm', t.name));
-    const pick = () => { m.close(); setConfig({ ...t.config, haze: config.haze, sky: config.sky }); /* haze and sky are the viewer's, not the template's */ renderPanel(); syncWater(); rebuild(true); scheduleHash(); };
+    const pick = () => { m.close(); setConfig({ ...t.config, sky: config.sky }); /* the sky is the viewer's, not the template's */ renderPanel(); syncWater(); rebuild(true); scheduleHash(); };
     tile.onclick = pick; tile.onkeydown = (e) => { if (e.key === 'Enter') pick(); };
     m.grid.append(tile);
   });
@@ -1900,9 +1895,7 @@ function renderPanel() {
   lh.append(el('h3', '', 'Land'));
   const sea = sliderRow({ label: 'sea (m)', min: -500, max: 1500, step: 5 }, () => config.sea, (v) => { config.sea = v; if (cur) { applyWater(); draw(); } scheduleHash(); updateBar(); });
   waterSync = sea.sync;
-  lc.append(lh,
-    sea.row,
-    sliderRow({ label: 'haze', min: 0, max: 1, step: 0.01 }, () => config.haze, (v) => { config.haze = v; draw(); scheduleHash(); }).row);
+  lc.append(lh, sea.row);
   bd.append(lc, ...landEditor(config.land, 0, ''));
   drawer.append(hd, bd);
   bd.scrollTop = panelScroll; bd.onscroll = () => { panelScroll = bd.scrollTop; };
@@ -2826,8 +2819,6 @@ function drawScene() {
   gl.useProgram(tprog);
   const halfH = Math.atan(asp / ft), seen = pov === 'walk' && halfH < 1.5 ? { a: Math.atan2(f[2], f[0]), half: halfH } : null; // walk: the eye is the centre, the pitch only shifts the picture up and down
   setMesh(tprog, mid, LV);
-  gl.uniform1f(U('uHaze'), config.haze ?? 0);
-  gl.uniform2f(U('uHazeR'), ...hazeRange(e));
   gl.uniform1f(U('uVis'), visibilityM());
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, LV.h); gl.uniform1i(U('uHA'), 0);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, LV.sh); gl.uniform1i(U('uSA'), 1);
@@ -2845,10 +2836,8 @@ function drawScene() {
   gl.uniform1f(W('uW'), (cur.water ?? 0));
   gl.uniform1f(W('uVis'), visibilityM());
   gl.uniform3f(W('uKey'), ...LIGHT.sunDir); gl.uniform1f(W('uWind'), LIGHT.wind); gl.uniform1f(W('uRain'), LIGHT.rain); gl.uniform1f(W('uDay'), LIGHT.day);
-  gl.uniform1f(W('uMurk'), 1 - Math.exp(-(LIGHT.rain * 2 + LIGHT.snow * 4))); gl.uniform1f(W('uSunVis'), LIGHT.sunVis); gl.uniform1f(W('uPxAng'), FOV / h); gl.uniform1f(W('uHaveSky'), skyReady ? 1 : 0);
+  gl.uniform1f(W('uMurk'), Math.max(1 - LIGHT.sunVis, 1 - Math.exp((-3.912 * 2000) / Math.max(1, walkVisM())))); gl.uniform1f(W('uSunVis'), LIGHT.sunVis); gl.uniform1f(W('uPxAng'), FOV / h); gl.uniform1f(W('uHaveSky'), skyReady ? 1 : 0);
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_CUBE_MAP, skyTex); gl.uniform1i(W('uSkyC'), 2); gl.activeTexture(gl.TEXTURE0);
-  gl.uniform1f(W('uHaze'), config.haze ?? 0);
-  gl.uniform2f(W('uHazeR'), ...hazeRange(e));
   drawRings(wprog, seen, vis);
   if (skyReady && pov === 'orbit') { // the dome last: the land occludes it; its far inside shows behind the land; no haze
     gl.useProgram(dprog);
