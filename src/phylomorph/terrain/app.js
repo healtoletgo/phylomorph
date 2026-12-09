@@ -522,7 +522,27 @@ function waterSpots(H, R, toWorld, level, size, hs) {
     spots.push({ eye: [x, level * hs + EYE, z], area: n, r: Math.hypot(x, z) });
   }
   spots.sort((a, b) => a.r - b.r);
-  return spots.slice(0, 8).map((p, k) => ({ label: `lake ${k + 1}` + (k === 0 ? ' (nearest)' : ''), eye: p.eye }));
+  return spots.slice(0, 8).map((p, k) => ({ label: `lake ${k + 1}` + (k === 0 ? ' (nearest)' : ''), eye: p.eye, water: true }));
+}
+// the top of the peak nearest the centre: a cell higher than every cell within ~5% of the land, in the upper half of the heights above the water
+function peakSpot(H, R, toWorld, level, size, hs) {
+  const S = 256, k = R / S, h = new Float32Array(S * S), w = Math.max(2, Math.round(S * 0.05));
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) h[j * S + i] = toWorld(H[Math.floor(j * k) * R + Math.floor(i * k)]);
+  let hmax = level;
+  for (const v of h) hmax = Math.max(hmax, v);
+  const floor = level + 0.5 * (hmax - level); // a real peak: in the upper half of the land above the water
+  let best = null;
+  for (let j = w; j < S - w; j++)
+    for (let i = w; i < S - w; i++) {
+      const x = (i + 0.5) / S - 0.5, z = (j + 0.5) / S - 0.5, v = h[j * S + i];
+      if (x * x + z * z > 0.23 || v <= floor) continue;
+      const r = Math.hypot(x, z);
+      if (best && r >= best.r) continue;
+      let top = true;
+      for (let dj = -w; dj <= w && top; dj++) for (let di = -w; di <= w && top; di++) if (h[(j + dj) * S + i + di] > v) top = false;
+      if (top) best = { r, eye: [x * size, v * hs + EYE, z * size] };
+    }
+  return best ? [{ label: 'peak (nearest)', eye: best.eye }] : [];
 }
 let spot = 0;
 // the water level (a fraction of this demo's height range, from its slider) and the places to stand that follow from it:
@@ -536,12 +556,12 @@ function applyWater(keep = spot, animate = true) {
     return (t ** 1.4 - 0.35) * 0.4;
   };
   const centre = [0, Math.max(cur.centreH, cur.water) * hs + EYE, 0]; // stand above the water, never in it
-  cur.spots = [{ label: 'centre', eye: centre }, ...waterSpots(b.S, b.Sres, toWorld, cur.water, size, hs)];
+  cur.spots = [{ label: 'centre', eye: centre }, ...peakSpot(b.S, b.Sres, toWorld, cur.water, size, hs), ...waterSpots(b.S, b.Sres, toWorld, cur.water, size, hs)];
   // standing on water when something changes: if the point under us is still water, stay put (only the height follows
   // the water); if land has come up under us, go to the nearest water by the shortest way; if no water is left, go to
   // the centre. The highlighted place is the body of water whose middle is nearest. Standing at the centre stays there.
   const here = eyeTo ?? eye;
-  if (animate && keep > 0 && cur.spots.length > 1) {
+  if (animate && cur.spots[keep]?.water) {
     const R = b.Sres, cell = (x, z) => toWorld(b.S[Math.min(R - 1, Math.max(0, Math.floor((z / size + 0.5) * R))) * R + Math.min(R - 1, Math.max(0, Math.floor((x / size + 0.5) * R)))]);
     let to = [here[0], cur.water * hs + EYE, here[2]];
     if (cell(here[0], here[2]) >= cur.water) {
@@ -556,9 +576,9 @@ function applyWater(keep = spot, animate = true) {
           if (dd < bd && cell(x, z) < cur.water) { bd = dd; to = [x, cur.water * hs + EYE, z]; }
         }
     }
-    let best = 1;
-    for (let k = 2; k < cur.spots.length; k++)
-      if (Math.hypot(cur.spots[k].eye[0] - to[0], cur.spots[k].eye[2] - to[2]) < Math.hypot(cur.spots[best].eye[0] - to[0], cur.spots[best].eye[2] - to[2])) best = k;
+    let best = cur.spots.findIndex((p) => p.water);
+    for (let k = best + 1; k < cur.spots.length; k++)
+      if (cur.spots[k].water && Math.hypot(cur.spots[k].eye[0] - to[0], cur.spots[k].eye[2] - to[2]) < Math.hypot(cur.spots[best].eye[0] - to[0], cur.spots[best].eye[2] - to[2])) best = k;
     spot = best;
     moveEye(to, animate);
   } else {
