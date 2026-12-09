@@ -246,6 +246,9 @@ function applyTier(i) {
   if (SKY.r) { SKY.size = ''; SKY.fresh = true; SKY.r.cloudScale = QT.cloud; applyRays(); }
   frame();
 }
+// iOS kills a WebGL context under memory pressure: say so, and start afresh when it can be had again (every texture and buffer went with it)
+canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); window.__ctxLost = (window.__ctxLost ?? 0) + 1; const st = $('status'); if (st) st.textContent = 'graphics context lost, restoring...'; });
+canvas.addEventListener('webglcontextrestored', () => { window.__ctxRestored = true; location.reload(); });
 window.__tris = () => ({ tris: TRI.last, calls: TRI.calls, frames: TRI.frames });
 // a test stand: walk at place k looking yaw/pitch (radians), or orbit
 window.__stand = (k = 0, yaw = 0, pitch = 0.05, mode = 'walk') => { if (mode !== pov) setPov(mode); if (mode === 'walk') { spot = k; moveEye(cur.spots[k].eye, false); view.yaw = yaw; view.pitch = pitch; showSpots(); } frame(); return cur.spots.map((p) => p.label); };
@@ -1492,7 +1495,7 @@ async function build(live = false) {
     pov = cm.mode; view.yaw = w ? rad(cm.yaw) : 0; view.pitch = w ? rad(cm.pitch) : 0.05;
     fit();
     orbit.yaw = w ? 0.6 : rad(cm.yaw); orbit.pitch = w ? 0.55 : rad(cm.pitch);
-    if (cm.range != null) orbit.dist = cm.range;
+    if (cm.range != null) { orbit.dist = cm.range; orbit.ty = (lo + hi) / 2; } // a saved range frames the land itself (fit's target is the dome's middle, far above it)
     povLabel(); updateBar();
   } else if (needFit) {
     const full = needFit === 'full'; needFit = false;
@@ -1915,6 +1918,7 @@ const tplKey = (t) => thumbKey(t.config);
 const ELEV_NOISE = { op: 'noise', type: 'gradient', scale: 0.278, octaves: 7, gain: 0.5, damping: 1 };
 const opThumb = (d) => ({ version: 3, size: 3000, height: 1000, land: d.group === 'source' ? [{ op: d.op }] : [ELEV_NOISE, { op: d.op, ...(d.multi ? { lands: [DEFAULT_WITH] } : d.group === 'merge' ? { with: DEFAULT_WITH } : {}) }], sea: 0.3 });
 function bindThumb(im, cfg) {
+  startPreviews();
   const key = thumbKey(cfg), u = thumbs.get(key);
   if (u) im.src = u; else { if (!thumbImgs.has(key)) thumbImgs.set(key, new Set()); thumbImgs.get(key).add(im); }
 }
@@ -2071,6 +2075,8 @@ async function renderPreview(cfg) {
   return url;
 }
 
+let previewsOn = false;
+function startPreviews() { if (previewsOn || /[?&]test/.test(location.search)) return; previewsOn = true; setTimeout(previewLoop, 300); } // thumbnails render only once something shows one: each is a full bake and two draws on the main thread
 async function previewLoop() {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const all = [...TEMPLATES.map((t) => t.config), ...Object.values(OPS).map(opThumb)];
@@ -3346,6 +3352,5 @@ window.__test = async (cases) => {
     renderPanel(); syncWater(); povLabel();
     if (problems.errors.length) toggleDrawer(true);
     await rebuild(true);
-    if (!/[?&]test/.test(location.search)) setTimeout(previewLoop, 1500);
   } catch (e) { $('status').textContent = String(e); window.__ready = 'error: ' + e; }
 })();
