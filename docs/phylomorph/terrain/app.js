@@ -130,7 +130,9 @@ const emptyVao = gl.createVertexArray();
 const MAXTEX = 4096;
 const EYE = 1.7; // a standing person's eyes above the ground, in metres
 // the world: land is built to a fixed radius, as nested square levels of the same land centred on the eye (clipmap-like), each LRES across: 1 m a texel at the finest, ~590 m at the coarsest
-const R_BUILD = 300000, R_EARTH = 6371000, NL = 10, LRES = 1024, MAP_M = 4000;
+const R_MAX = 300000, R_EARTH = 6371000, NL = 10, LRES = 1024, MAP_M = 4000;
+// the world is only as big as can be seen from the eye: R_VIS (m), eased toward rGoal (the horizon from the eye over the land's highest point, the visibility, 300 km at most, 2 km at least)
+let R_VIS = R_MAX, rGoal = R_MAX, rSnap = true, rLast = 0, rHold = false; // rHold: a thumbnail is drawing, with its own eye and land: R_VIS stays as set
 const LEVELS_M = [1000, 2000, 4000, 8000, 16000, 32000, 64000, 128000, 256000, 600000];
 
 // bake: runs the piece's shader at iTime 0, frame 0 over a domain `size` times the demo's own, at the same feature scale.
@@ -191,7 +193,8 @@ function readBack(r, res) {
 // ---- terrain mesh: log-polar rings centred on the eye (walk) or the target (orbit), the heights read from the nested levels, every point lowered by the Earth's curve ----
 // Rings grow with distance (1 m a ring near the centre, then 0.9% of the distance), so each cell subtends about the same angle from the centre; the vertex shader places every vertex by its
 // world position and reads the finest level that covers it (blending into the next one near the edge of a level).
-const NA = 720, I0 = Math.round(NA / (2 * Math.PI)), QR = 1 + (2 * Math.PI) / NA, NR = I0 + Math.ceil(Math.log(R_BUILD / I0) / Math.log(QR));
+const NA = 720, I0 = Math.round(NA / (2 * Math.PI)), QR = 1 + (2 * Math.PI) / NA, NR = I0 + Math.ceil(Math.log(R_MAX / I0) / Math.log(QR));
+const ringsTo = (R) => Math.min(NR, I0 + Math.ceil(Math.log(Math.max(R, I0) / I0) / Math.log(QR))); // the rings that reach R
 const HEIGHT_GLSL = `uniform highp sampler2DArray uHA; uniform vec2 uOrg; uniform float uExt[${NL}]; uniform int uN;
 float lvl(vec2 xz, int k, float fp) { return textureLod(uHA, vec3((xz - uOrg) / uExt[k] + 0.5, float(k)), max(0.0, log2(fp * ${LRES}.0 / uExt[k]))).x; } // fp: the footprint (m) this sample stands for, so the level is filtered to it
 float Hat(vec2 xz, float fp, out int kk) { // the height (m) at a world position: the finest level that covers it, blended into the next near its edge
@@ -351,7 +354,7 @@ function ensureMesh() {
 // the uniforms every program that draws on the mesh shares
 function setMesh(p, mid, L) {
   const U = (n) => gl.getUniformLocation(p, n);
-  gl.uniform1i(U('uNA'), NA); gl.uniform1f(U('uI0'), I0); gl.uniform1f(U('uQ'), QR); gl.uniform1f(U('uRB'), R_BUILD);
+  gl.uniform1i(U('uNA'), NA); gl.uniform1f(U('uI0'), I0); gl.uniform1f(U('uQ'), QR); gl.uniform1f(U('uRB'), R_VIS);
   gl.uniform2f(U('uMid'), ...mid);
   if (L) { gl.uniform2f(U('uOrg'), ...L.org); gl.uniform1fv(U('uExt'), LEVELS_M); gl.uniform1i(U('uN'), L.n); }
 }
@@ -620,11 +623,11 @@ const orbit = { yaw: 0.6, pitch: 0.55, dist: 3750, ty: 50, tx: 0, tz: 0 };
 // the haze slider's range: in walk from the eye outward to the visibility; from above, the nearest and farthest the cap is from the camera
 function hazeRange(e) {
   if (pov === 'walk') return [0, Math.max(1, visibilityM())];
-  return [Math.max(0, orbit.dist - R_BUILD), orbit.dist + R_BUILD];
+  return [Math.max(0, orbit.dist - R_VIS), orbit.dist + R_VIS];
 }
 // the weather's visibility in metres, as the library gives it (km: from its preset or the config's object), eased with the sky's own state (its haze runs from 20 km down); none from above
-function visibilityM() {
-  if (pov !== 'walk') return 1e12;
+function visibilityM() { return pov !== 'walk' ? 1e12 : walkVisM(); }
+function walkVisM() {
   const w = config.sky.weather, pres = typeof w === 'string' ? window.__atmo?.WEATHER_PRESETS?.[w] : w;
   let km = pres?.visibility ?? 30;
   const hz = SKY.S?.haze ?? 0;
@@ -632,10 +635,10 @@ function visibilityM() {
   return km * 1000;
 }
 function fitTarget() {
-  const rim = (cur.water ?? 0) - R_BUILD ** 2 / (2 * R_EARTH), ty = rim + 0.4 * R_BUILD; // the middle of the dome
+  const rim = (cur.water ?? 0) - R_VIS ** 2 / (2 * R_EARTH), ty = rim + 0.4 * R_VIS; // the middle of the dome
   const asp = canvas.clientWidth / canvas.clientHeight;
   const half = Math.min(FOV_ORBIT / 2, Math.atan(Math.tan(FOV_ORBIT / 2) * asp));
-  return { ty, dist: (R_BUILD / Math.sin(half)) * 1.3 }; // the whole dome in the window, with room for its dimensions
+  return { ty, dist: (R_VIS / Math.sin(half)) * 1.3 }; // the whole dome in the window, with room for its dimensions
 }
 function fit() {
   if (!cur) return;
@@ -793,7 +796,7 @@ function blurOf(src, sigma, res) {
 // land   := [ step, ... ]          the first step is a source; a land nests to any depth through `with`
 // step   := { op, seed?, ...values, with?: land }
 // camera := { mode: 'walk', distance, angle, yaw, pitch } | { mode: 'orbit', yaw, pitch, range }   (angles in degrees, lengths in metres; a walk stands `distance` from the centre at `angle`, like a cone)
-// Everything is polar, centred on the land, in metres; the land is built to a fixed radius (R_BUILD). Every height is in metres; `sea` is the water level in metres.
+// Everything is polar, centred on the land, in metres; the land is built to a fixed radius (R_VIS). Every height is in metres; `sea` is the water level in metres.
 // An older config (no `version`) is converted by migrateUnits (migrate.js) in `validate`.
 // land_1 = the source; land_k = filter(land_{k-1}), or merge(land_{k-1}, with). No step rescales the land.
 const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
@@ -1185,9 +1188,9 @@ function scheduleHash() {
 // the levels on show: the same land at nested extents, centred on `org` (the eye in walk, the target from above); the outer ones are baked from nothing each time (their lands are not kept)
 let LV = null;
 const originNow = () => (pov === 'walk' ? [(eyeTo ?? eye)[0], (eyeTo ?? eye)[2]] : [orbit.tx, orbit.tz]);
-async function bakeLevels(c, L, org, n, X0 = GX) {
+async function bakeLevels(c, L, org, n, X0 = GX, from = 0) {
   const X = { ...X0, off: org }, t0 = performance.now();
-  for (let k = 0; k < n; k++) {
+  for (let k = from; k < n; k++) {
     const Xk = k >= 4 ? { ...X, cache: new Map(), used: new Set() } : X;
     const land = await landOf(c.land, LEVELS_M[k] / DEMO, Xk);
     toLayer(L, k, land);
@@ -1197,7 +1200,24 @@ async function bakeLevels(c, L, org, n, X0 = GX) {
   gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
   gl.finish();
   Object.assign(L, { n, org, key: null });
-  window.__bake = { levels: n, ms: Math.round(performance.now() - t0) };
+  window.__bake = { levels: n, from, ms: Math.round(performance.now() - t0) };
+}
+// the levels R needs (each reaches half its extent from the centre), and how many the next bake makes
+const levelsFor = (R) => { for (let n = 1; n < NL; n++) if (0.5 * LEVELS_M[n - 1] >= R + 200) return Math.max(n, 4); return NL; };
+const nBake = () => (resCap === Infinity ? levelsFor(rGoal) : 4);
+function radiusGoal() {
+  const sea = cur.water ?? config.sea ?? 0, hEye = Math.max(EYE, eye[1] - sea), H = Math.max(0, cur.top - sea);
+  rGoal = Math.max(2000, Math.min(R_MAX, walkVisM(), 3570 * (Math.sqrt(hEye) + Math.sqrt(H))));
+}
+// ease R_VIS toward its goal (about 0.6 s), held to what is baked; true while it is still moving
+function easeRadius() {
+  radiusGoal();
+  const now = performance.now(), dt = Math.min(100, now - rLast); rLast = now;
+  const cap = resCap !== Infinity || LV.n >= NL ? R_MAX : 0.5 * LEVELS_M[LV.n - 1] - 200, to = Math.min(rGoal, cap);
+  if (rSnap) { rSnap = false; R_VIS = to; return false; }
+  R_VIS += (to - R_VIS) * (1 - Math.exp(-dt / 200));
+  if (Math.abs(to - R_VIS) < 0.003 * to) { R_VIS = to; return false; }
+  return true;
 }
 // the eye or target has moved far from the levels' centre: bake them again round the new one
 let releveling = false;
@@ -1205,9 +1225,10 @@ async function relevel() {
   if (!cur || !LV || releveling) return;
   const o = originNow();
   if (building) return; // the build in progress ends with the right centre
-  if (Math.max(Math.abs(o[0] - LV.org[0]), Math.abs(o[1] - LV.org[1])) < (pov === 'walk' ? 100 : 1)) return;
+  const moved = Math.max(Math.abs(o[0] - LV.org[0]), Math.abs(o[1] - LV.org[1])) >= (pov === 'walk' ? 100 : 1), n = nBake(), more = n > LV.n; // moved far, or R has reached a level not yet baked
+  if (!moved && !more) return;
   releveling = true; building = true;
-  try { await bakeLevels(structuredClone(config), LV, o, resCap === Infinity ? NL : 4); } catch (e) { lastError = String(e); } finally { building = false; releveling = false; }
+  try { await bakeLevels(structuredClone(config), LV, moved ? o : LV.org, Math.max(n, moved ? 0 : LV.n), GX, moved ? 0 : LV.n); } catch (e) { lastError = String(e); } finally { building = false; releveling = false; }
   frame();
 }
 async function build(live = false) {
@@ -1223,6 +1244,7 @@ async function build(live = false) {
   cur.base = Math.min(lo, c.sea) - 0.08 * Math.max(1, hi - lo);
   cur.top = Math.max(hi, c.sea);
   Object.assign(cur, { lo, hi, centreH });
+  cur.water = c.sea; radiusGoal(); if (!live) rSnap = true; // a new world stands at its size; a live change eases
   if (!live) {
     const cm = c.camera, w = cm.mode === 'walk';
     const rad = (x) => (x * Math.PI) / 180;
@@ -1237,7 +1259,7 @@ async function build(live = false) {
   }
   applyWater(spot, live, live ? null : c.camera.mode === 'walk' ? [c.camera.distance, c.camera.angle] : [0, 0]); // a live change glides to the new place; a new config stands where its camera says (an orbit stands at the centre)
   LV ??= levelSet(NL);
-  await bakeLevels(c, LV, originNow(), resCap === Infinity ? NL : 4);
+  await bakeLevels(c, LV, originNow(), nBake());
   trim(GX, trash);
   for (const t of trash) dropLand(t);
   window.__ready = c.land[0].op + ':' + c.land.length;
@@ -1570,8 +1592,8 @@ async function renderPreview(cfg) {
   await bakeLevels(c, L, [0, 0], 4, X);
   const lo = b.lo, hi = b.hi, size = MAP_M;
   const info = { b, size, lo, hi, base: Math.min(lo, c.sea) - 0.08 * Math.max(1, hi - lo), top: Math.max(hi, c.sea), water: c.sea };
-  const saved = { cur, pov, orbit: { ...orbit }, eye, vy: view.yaw, vp: view.pitch, LV };
-  LV = L;
+  const saved = { cur, pov, orbit: { ...orbit }, eye, vy: view.yaw, vp: view.pitch, LV, R: R_VIS };
+  LV = L; R_VIS = R_MAX; rHold = true;
   // a tile is two squares side by side: an overview from above (aimed at the highest peak, the sun across the view) and a first-person view
   // (a high, visible target whose face to us is lit, looked at across the sun, never into it)
   const R = b.Sres, toWorld = (v) => v;
@@ -1611,7 +1633,7 @@ async function renderPreview(cfg) {
   pov = 'walk'; eye = ex; view.yaw = Math.atan2(tx - ex[0], -(tz - ex[2])); view.pitch = 0;
   half(1);
   const url = c2.toDataURL('image/jpeg', 0.82);
-  cur = saved.cur; pov = saved.pov; Object.assign(orbit, saved.orbit); eye = saved.eye; view.yaw = saved.vy; view.pitch = saved.vp; LV = saved.LV;
+  cur = saved.cur; pov = saved.pov; Object.assign(orbit, saved.orbit); eye = saved.eye; view.yaw = saved.vy; view.pitch = saved.vp; LV = saved.LV; R_VIS = saved.R; rHold = false;
   dropLevels(L);
   draw();
   for (const t of trash) gl.deleteTexture(t);
@@ -1951,7 +1973,7 @@ function drawBodies(V, P, c, eyeW) { // c: the dome's centre; eyeW: the camera
   for (const [dir, ang, col, moon, vis] of [[LIGHT.sunPos, SUN_ANG, [1, 1, 1], 0, LIGHT.sunSeen], [LIGHT.moonPos, MOON_ANG, [0.8, 0.82, 0.88], 1, LIGHT.moonSeen]]) {
     if (dir[1] <= 0 || vis < 0.05) continue; // below the cap's horizon, or hidden by the weather
     gl.uniform3f(B('uCol'), ...col); gl.uniform1i(B('uMoon'), moon);
-    const D = R_BUILD; // centred on the dome's surface, so the dome cuts the ball through its middle, along the disc's own circle
+    const D = R_VIS; // centred on the dome's surface, so the dome cuts the ball through its middle, along the disc's own circle
     gl.uniform3f(B('uC'), c[0] + dir[0] * D, c[1] + dir[1] * D, c[2] + dir[2] * D); // the sphere's centre
     const r = D * Math.sin(ang); gl.uniform3f(B('uR'), r, r, r);
     gl.uniform1f(B('uGlow'), 0);
@@ -1964,8 +1986,8 @@ function drawBodies(V, P, c, eyeW) { // c: the dome's centre; eyeW: the camera
     }
   }
 }
-// ---- orbit view: the ground grid in the void, and the dimensions of the cap (read R_BUILD each frame, never cached) ----
-const dc0 = (mid) => [mid[0], (cur.water ?? 0) - R_BUILD ** 2 / (2 * R_EARTH), mid[1]]; // the rim's drawn sea level, under the cap's centre
+// ---- orbit view: the ground grid in the void, and the dimensions of the cap (read R_VIS each frame, never cached) ----
+const dc0 = (mid) => [mid[0], (cur.water ?? 0) - R_VIS ** 2 / (2 * R_EARTH), mid[1]]; // the rim's drawn sea level, under the cap's centre
 const GRID_VS = `#version 300 es
 precision highp float;
 uniform mat4 uView, uProj; uniform float uY, uHalf; out vec2 vXZ;
@@ -2021,7 +2043,7 @@ function dimensions(V, P, w, h, c) {
     if (cwv <= 0) return null;
     return [(cx / cwv * 0.5 + 0.5) * cw, (0.5 - cy / cwv * 0.5) * ch];
   };
-  const R = R_BUILD, rt = [Math.cos(orbit.yaw), 0, Math.sin(orbit.yaw)];
+  const R = R_VIS, rt = [Math.cos(orbit.yaw), 0, Math.sin(orbit.yaw)];
   let fh = [Math.sin(orbit.yaw), 0, -Math.cos(orbit.yaw)];
   { const p1 = proj([c[0] + fh[0] * R, c[1], c[2] + fh[2] * R]), p2 = proj([c[0] - fh[0] * R, c[1], c[2] - fh[2] * R]); if (p1 && p2 && p1[1] > p2[1]) fh = [-fh[0], 0, -fh[2]]; } // so that -fh points at the camera: the near rim
   const at = (dx, dy, dz) => proj([c[0] + dx, c[1] + dy, c[2] + dz]);
@@ -2392,8 +2414,8 @@ function drawPrecip(V, P, e, w, h) { // the resolved scene to the screen with ra
   gl.uniform3f(Q('uEye'), ...e); gl.uniform3f(Q('uS'), V[0], V[4], V[8]); gl.uniform3f(Q('uU'), V[1], V[5], V[9]); gl.uniform3f(Q('uF'), -V[2], -V[6], -V[10]);
   gl.uniform3f(Q('uK'), asp / ft, 1 / ft, P[9]);
   gl.uniform1f(Q('uP10'), P[10]); gl.uniform1f(Q('uP14'), P[14]);
-  const y0 = (cur.water ?? 0) - R_BUILD ** 2 / (2 * R_EARTH), size = 2 * R_BUILD;
-  gl.uniform3f(Q('uC'), orbit.tx, y0, orbit.tz); gl.uniform1f(Q('uR'), R_BUILD); gl.uniform1f(Q('uY0'), y0); gl.uniform1f(Q('uSize'), size);
+  const y0 = (cur.water ?? 0) - R_VIS ** 2 / (2 * R_EARTH), size = 2 * R_VIS;
+  gl.uniform3f(Q('uC'), orbit.tx, y0, orbit.tz); gl.uniform1f(Q('uR'), R_VIS); gl.uniform1f(Q('uY0'), y0); gl.uniform1f(Q('uSize'), size);
   gl.uniform1i(Q('uOrbit'), orbitV ? 1 : 0);
   gl.uniform1f(Q('uPxAng'), FOV / h / (0.55 * SKY.scale)); // a pixel of the sky the library draws, in radians
   gl.uniform1f(Q('uT'), SKY.T); gl.uniform1f(Q('uRain'), LIGHT.rain); gl.uniform1f(Q('uSnow'), LIGHT.snow); gl.uniform1f(Q('uWind'), LIGHT.wind);
@@ -2418,6 +2440,10 @@ const draw = frame;
 function drawNow() {
   if (!cur || !LV || !LV.n) return;
   dirty = false;
+  if (!rHold) {
+    if (easeRadius()) frame();
+    if (nBake() > LV.n && !building) relevel();
+  }
   ensureShade(LV);
   const dpr = Math.min(devicePixelRatio || 1, 1.5);
   const w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
@@ -2440,7 +2466,7 @@ function drawNow() {
     e = eye;
   }
   const V = lookAt(e, f);
-  const fov = pov === 'orbit' ? FOV_ORBIT : FOV, ft = 1 / Math.tan(fov / 2), asp = w / h, nr = pov === 'orbit' ? Math.max(1, orbit.dist * 0.002) : 0.5, fr = pov === 'orbit' ? Math.max(2.2 * R_BUILD + orbit.dist, 6e6) : 2.2 * R_BUILD;
+  const fov = pov === 'orbit' ? FOV_ORBIT : FOV, ft = 1 / Math.tan(fov / 2), asp = w / h, nr = pov === 'orbit' ? Math.max(1, orbit.dist * 0.002) : 0.5, fr = pov === 'orbit' ? Math.max(2.2 * R_VIS + orbit.dist, 6e6) : 2.2 * R_VIS;
   const mid = pov === 'orbit' ? [orbit.tx, orbit.tz] : [e[0], e[2]]; // the rings' centre and the curve's: the eye, or the target
   const P = [ft / asp, 0, 0, 0, 0, ft, 0, 0, 0, 0, (fr + nr) / (nr - fr), -1, 0, 0, (2 * fr * nr) / (nr - fr), 0];
   if (pov !== 'orbit') P[9] = ft * Math.tan(view.pitch); // shift lens: slide the picture instead of tilting
@@ -2461,7 +2487,7 @@ function drawNow() {
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, LV.sh); gl.uniform1i(U('uSA'), 1);
   gl.activeTexture(gl.TEXTURE0);
   gl.bindVertexArray(tvao);
-  gl.drawElements(gl.TRIANGLES, meshCount, gl.UNSIGNED_INT, 0);
+  gl.drawElements(gl.TRIANGLES, ringsTo(R_VIS) * NA * 6, gl.UNSIGNED_INT, 0);
   // water after the land (no depth offset: at a grazing angle a slope-scaled offset would push the far water behind the land)
   gl.useProgram(wprog);
   const W = (n) => gl.getUniformLocation(wprog, n);
@@ -2479,7 +2505,7 @@ function drawNow() {
   gl.uniform1f(W('uHaze'), config.haze ?? 0);
   gl.uniform2f(W('uHazeR'), ...hazeRange(e));
   gl.bindVertexArray(tvao);
-  gl.drawElements(gl.TRIANGLES, meshCount, gl.UNSIGNED_INT, 0);
+  gl.drawElements(gl.TRIANGLES, ringsTo(R_VIS) * NA * 6, gl.UNSIGNED_INT, 0);
   if (skyReady && pov === 'orbit') { // the dome last: the land occludes it; its far inside shows behind the land; no haze
     gl.useProgram(dprog);
     const D = (n) => gl.getUniformLocation(dprog, n);
@@ -2489,7 +2515,7 @@ function drawNow() {
     drawBodies(V, P, dc, e);
     gl.useProgram(dprog);
     gl.uniform3f(D('uC'), ...dc);
-    gl.uniform1f(D('uR'), R_BUILD);
+    gl.uniform1f(D('uR'), R_VIS);
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_CUBE_MAP, skyTex);
     gl.uniform1i(D('uSky'), 2);
@@ -2509,6 +2535,7 @@ canvas.addEventListener('dblclick', () => { if (pov === 'orbit') { fit(); draw()
 // headless check: builds each config, reads the debug text back as JSON
 window.__preview = renderPreview;
 window.__cur = () => cur;
+window.__radius = () => ({ R: Math.round(R_VIS), goal: Math.round(rGoal), levels: LV?.n, vis: Math.round(walkVisM()), hEye: +(eye[1] - (cur.water ?? 0)).toFixed(1), top: Math.round(cur.top - (cur.water ?? 0)) });
 window.__test = async (cases) => {
   const out = [];
   for (const [name, cfg] of cases ?? TEMPLATES.map((t) => [t.name, t.config])) {
