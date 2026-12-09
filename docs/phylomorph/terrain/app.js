@@ -1545,7 +1545,6 @@ let skyRow; // the sky panel, bottom left: time, the weather preset, the weather
     return `${hr}${m % 60 ? ':' + String(m % 60).padStart(2, '0') : ''} ${m < 720 ? 'am' : 'pm'}`;
   };
   const cv = el('canvas', 'ribbon'); cv.setAttribute('role', 'slider'); cv.setAttribute('aria-label', 'time of day'); cv.title = 'time of day: drag or scroll';
-  const tv = el('output', 'tv', '');
   const PER = 300; // pixels to one day
   const setTime = (h) => { config.sky.time = ((h % 24) + 24) % 24; window.__skyChanged(true); scheduleHash(); };
   const drawRibbon = () => {
@@ -1553,6 +1552,12 @@ let skyRow; // the sky panel, bottom left: time, the weather preset, the weather
     if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
     const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
     const at = config.sky.time / 24, n = 24, ink = '#f3f6f9', gold = '#f2c46d';
+    // day white, night black, under the hours: the light at each hour along the ribbon (dawn and dusk soft, about an hour)
+    for (let x = 0; x < w; x += 2) {
+      const hr = ((((at + (x - w / 2) / PER) * 24) % 24) + 24) % 24, day = Math.min(1, Math.max(0, Math.min(hr - 5.5, 18.5 - hr) / 1.2 + 0.5));
+      const g = Math.round(14 + day * 226); c.fillStyle = `rgb(${g},${g},${g})`; c.fillRect(x, 0, 2, h);
+    }
+    c.globalCompositeOperation = 'difference'; // the hours stay legible on white and black alike
     c.textAlign = 'center'; c.font = '11px system-ui, sans-serif'; c.fillStyle = ink; c.strokeStyle = ink;
     for (let k = Math.floor((at - w / 2 / PER - 1) * n); k <= (at + w / 2 / PER + 1) * n; k++) {
       const x = w / 2 + (k / n - at) * PER; if (x < -30 || x > w + 30) continue;
@@ -1613,7 +1618,7 @@ let skyRow; // the sky panel, bottom left: time, the weather preset, the weather
   };
   const shown = (v) => { for (const k of Object.keys(fmt)) outs[k].textContent = fmt[k](v[k]); };
   const sync = () => {
-    tv.textContent = clock(config.sky.time); drawRibbon();
+    cv.setAttribute('aria-valuetext', clock(config.sky.time)); drawRibbon();
     w.value = typeof config.sky.weather === 'string' ? config.sky.weather : 'custom';
     const v = valuesOf(); for (const k of Object.keys(ctl)) ctl[k].value = toPos[k] ? toPos[k](v[k]) : v[k]; shown(v); ptype = v.precipitationType; showType();
   };
@@ -1626,7 +1631,7 @@ let skyRow; // the sky panel, bottom left: time, the weather preset, the weather
   tg.onclick = () => { ptype = ptype === 'rain' ? 'snow' : 'rain'; showType(); moved(); };
   w.onchange = () => { if (w.value === 'custom') return sync(); config.sky.weather = w.value; window.__skyChanged(); scheduleHash(); };
   window.__syncSky = sync; sync();
-  const top = el('div', 'skytop'); top.append(grp(svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'), 'time of day', cv, tv), w);
+  const top = el('div', 'skytop'); top.append(grp(svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'), 'time of day', cv), w);
   row.append(top, wx);
   document.body.append(row);
 }
