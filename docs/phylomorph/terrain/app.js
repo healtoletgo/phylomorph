@@ -293,7 +293,7 @@ float Hat(vec2 xz, float fp, out int kk) { // the height (m) at a world position
   return h;
 }`;
 const HAZE_GLSL = `uniform float uVis; // the weather's visibility (m): the land is wholly the sky's colour by then
-float hazeAmt(float d, float amt, vec2 r) { return max(amt * clamp((d - r.x) / max(r.y - r.x, 1e-4), 0.0, 1.0), max(0.9 * (1.0 - exp(-2.5 * d / uVis)), smoothstep(0.6 * uVis, uVis, d))); } // aerial perspective from the eye, and wholly the sky's colour by the visibility`;
+float hazeAmt(float d, float amt, vec2 r) { return max(amt * clamp((d - r.x) / max(r.y - r.x, 1e-4), 0.0, 1.0), 1.0 - exp(-3.912 * d / uVis)); } // aerial perspective from the eye, and the standard visibility law: 98% of the contrast gone at the visibility`;
 // where the mesh's vertices stand: band b has rows of NA segments, row 0 and the last a skirt (the same ring hung below the surface, to close the seam with the next band), the rows between rings 0..nb
 const RING_GLSL = `uniform int uNA, uNb; uniform float uRs, uIL, uQ, uRB;
 vec3 ringAt(int vid, vec2 mid, out float r) { // xy: the ground position; z: how far this vertex hangs below the surface
@@ -814,7 +814,7 @@ const LIGHT = { sun: [1, 0.93, 0.8], sky: [0.35, 0.45, 0.6], gnd: [0.1, 0.12, 0.
 const SUNB = SUN.slice(); // the sun the shade was last baked for (the live sky moves it, the bake follows at most 5 times a second)
 const setLightUniforms = (p, U) => {
   gl.uniform3f(U('uSunCol'), ...LIGHT.sun); gl.uniform3f(U('uSkyCol'), ...LIGHT.sky); gl.uniform3f(U('uGndCol'), ...LIGHT.gnd); gl.uniform3f(U('uHorCol'), ...LIGHT.hor);
-  gl.uniform1f(U('uFogK'), pov === 'walk' ? LIGHT.fogK : 0); gl.uniform1f(U('uT'), SKY.T); gl.uniform1f(U('uThunder'), LIGHT.thunder); // the weather's fog (walk only) and the lightning's clock
+  gl.uniform1f(U('uFogK'), 0); gl.uniform1f(U('uT'), SKY.T); gl.uniform1f(U('uThunder'), LIGHT.thunder); // the weather's fog (walk only) and the lightning's clock
 };
 const FOV = (50 * Math.PI) / 180; // vertical field of view: narrower than before, so the edges stretch less
 // from above, a long lens: a wide one stretches anything near the window's edge (a ball into an egg) by 1/cos of its angle off the middle
@@ -855,7 +855,7 @@ function walkVisM() {
 // falling snow or rain thickens the air: heavy snow is a white-out under a kilometre, heavy rain a few km
 function precipVisKm(pres) {
   const p = pres?.precipitation ?? 0;
-  return p > 0 ? ((pres?.precipitationType ?? 'rain') === 'snow' ? 8 / (0.3 + p ** 0.7) : 40 / (1 + p ** 0.8)) : Infinity;
+  return p > 0 ? ((pres?.precipitationType ?? 'rain') === 'snow' ? 8 / (0.3 + p ** 0.7) : 32 / (1 + p ** 0.8)) : Infinity;
 }
 function fitTarget() {
   const rim = (cur.water ?? 0) - R_VIS ** 2 / (2 * R_EARTH), ty = rim + 0.4 * R_VIS; // the middle of the dome
@@ -1430,7 +1430,7 @@ const levelsFor = (R) => { for (let n = 1; n < NL; n++) if (0.5 * LEVELS_M[n - 1
 const nBake = () => (resCap === Infinity ? levelsFor(rGoal) : 4);
 function radiusGoal() {
   const sea = cur.water ?? config.sea ?? 0, hEye = Math.max(EYE, eye[1] - sea), H = Math.max(0, cur.top - sea);
-  rGoal = Math.max(2000, Math.min(R_MAX, walkVisM(), 3570 * (Math.sqrt(hEye) + Math.sqrt(H))));
+  rGoal = Math.max(2000, Math.min(R_MAX, 3570 * (Math.sqrt(hEye) + Math.sqrt(H))));
 }
 // ease R_VIS toward its goal (about 0.6 s), held to what is baked; true while it is still moving
 function easeRadius() {
