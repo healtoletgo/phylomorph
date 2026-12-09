@@ -2083,6 +2083,7 @@ uniform float uP10, uP14, uSize, uR, uY0, uPxAng, uT, uRain, uSnow, uWind, uSnow
 uniform int uOrbit;
 out vec4 o;
 const float TAU = 6.2831853;
+const float RAIN_FAINT = 0.30; // the library's keyframes are read back blurred over a few pixels: its streaks are wider and far fainter than a hairline drawn here
 float h12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 vec2 hash21(float p) { vec3 p3 = fract(vec3(p) * vec3(0.1031, 0.1030, 0.0973)); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.xx + p3.yz) * p3.zy); }
 vec3 hash32(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); p3 += dot(p3, p3.yxz + 33.33); return fract((p3.xxy + p3.yzz) * p3.zyx); }
@@ -2180,12 +2181,12 @@ void main() {
       float there = step(1.0 - min((0.10 + 0.72 * uRain) * mix(0.55, 1.0, far), 0.55), hp.x);
       there *= step(fract(hc.x * 23.7 + hc.y * 5.1), cosEl);
       float colA = TAU / cols * max(cosEl, 0.3);
-      float hw = max(wide * (0.86 / 720.0), pxA) * 0.5 / colA;
+      float hw = max(wide * (0.86 / 720.0), pxA * 2.5) * 0.5 / colA;
       float x = abs(fract(gx) - 0.5 - (hp.y - 0.5) * (1.0 - 2.0 * hw));
       float line = smoothstep(hw, hw * 0.15, x);
       float l = len * (0.6 + 0.8 * fract(hp.x * 17.3));
       float streak = smoothstep(l, 0.0, drop) * smoothstep(0.0, 0.012, drop);
-      rain += vis * there * line * streak * mix(0.40, 0.80, far) * (0.35 + 1.0 * fract(hp.y * 31.7)) * mix(1.0, 0.5 + sheet, far);
+      rain += vis * there * line * streak * RAIN_FAINT * mix(0.40, 0.80, far) * (0.35 + 1.0 * fract(hp.y * 31.7)) * mix(1.0, 0.5 + sheet, far);
     }
     vec3 glint = mix(vec3(0.26, 0.29, 0.36), vec3(0.80, 0.84, 0.90), uDay);
     float over = smoothstep(-0.06, 0.06, dot(disp - glint, vec3(0.30, 0.59, 0.11)));
@@ -2283,7 +2284,7 @@ function drawPrecip(V, P, e, w, h) { // the resolved scene to the screen with ra
   const y0 = (cur.water ?? 0) * (cur.hs ?? 1), size = cur.size ?? 1;
   gl.uniform3f(Q('uC'), 0, y0, 0); gl.uniform1f(Q('uR'), size * 0.5); gl.uniform1f(Q('uY0'), y0); gl.uniform1f(Q('uSize'), size);
   gl.uniform1i(Q('uOrbit'), orbitV ? 1 : 0);
-  gl.uniform1f(Q('uPxAng'), FOV / h / (0.55 * SKY.scale)); // a pixel of the sky the library draws, in radians: the streaks are as fine as there
+  gl.uniform1f(Q('uPxAng'), FOV / h / (0.55 * SKY.scale)); // a pixel of the sky the library draws, in radians
   gl.uniform1f(Q('uT'), SKY.T); gl.uniform1f(Q('uRain'), LIGHT.rain); gl.uniform1f(Q('uSnow'), LIGHT.snow); gl.uniform1f(Q('uWind'), LIGHT.wind);
   gl.uniform1f(Q('uSnowRun'), SKY.snowRun); gl.uniform3f(Q('uSnowVel'), -3.4 * Math.min(Math.max(LIGHT.wind, 0), 1) ** 1.3, -1, 0);
   gl.uniform1f(Q('uDay'), LIGHT.day); gl.uniform1f(Q('uSunVis'), LIGHT.sunVis);
