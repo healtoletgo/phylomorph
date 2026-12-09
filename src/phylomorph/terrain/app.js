@@ -1874,13 +1874,15 @@ let domeCount = 0;
 // The sun glows; the moon is lit by the sun, so its phase shows.
 const BODY_VS = `#version 300 es
 precision highp float;
-uniform mat4 uView, uProj; uniform vec3 uC; uniform float uR; layout(location = 0) in vec3 aDir; out vec3 vN;
-void main() { vN = aDir; gl_Position = uProj * uView * vec4(uC + aDir * uR, 1.0); }`;
+uniform mat4 uView, uProj; uniform vec3 uC; uniform float uR; layout(location = 0) in vec3 aDir; out vec3 vN, vP;
+void main() { vN = aDir; vP = uC + aDir * uR; gl_Position = uProj * uView * vec4(vP, 1.0); }`;
 const BODY_FS = `#version 300 es
 precision highp float;
-in vec3 vN; uniform vec3 uCol, uSunD; uniform int uMoon; out vec4 o;
+in vec3 vN, vP; uniform vec3 uCol, uSunD, uEye; uniform int uMoon; out vec4 o;
 void main() {
   vec3 c = uCol;
+  float mu = max(dot(normalize(vN), normalize(uEye - vP)), 0.0); // towards the viewer: 1 at the middle, 0 at the limb
+  if (uMoon == 0) c *= 0.55 + 0.45 * pow(mu, 0.6); // the sun's limb darkening, so it reads as a ball
   if (uMoon == 1) c *= 0.03 + 0.97 * smoothstep(-0.04, 0.12, dot(normalize(vN), uSunD));
   o = vec4(pow(c, vec3(1.0 / 2.2)), 1.0);
 }`;
@@ -1901,17 +1903,17 @@ let bodyCount = 0;
 // the discs as the library draws them, not the real bodies: the moon's disc is 0.046 rad across its radius (sky.ts), the sun's
 // blown core is DEFAULT_SUN_DISC (3.39 degrees) across and reads white to nearly twice that (README "The sun")
 const SUN_ANG = ((3.39 / 2) * 1.8 * Math.PI) / 180, MOON_ANG = 0.046;
-function drawBodies(V, P, c) { // c: the dome's centre
+function drawBodies(V, P, c, eyeW) { // c: the dome's centre; eyeW: the camera
   gl.useProgram(bprog);
   const B = (n) => gl.getUniformLocation(bprog, n);
   gl.uniformMatrix4fv(B('uView'), false, V); gl.uniformMatrix4fv(B('uProj'), false, P);
   gl.uniform3f(B('uC'), ...c);
-  gl.uniform3f(B('uSunD'), ...LIGHT.sunPos);
+  gl.uniform3f(B('uSunD'), ...LIGHT.sunPos); gl.uniform3f(B('uEye'), ...eyeW);
   gl.bindVertexArray(bvao);
-  const D = R_BUILD * 0.99;
   for (const [dir, ang, col, moon, vis] of [[LIGHT.sunPos, SUN_ANG, LIGHT.sunBody, 0, LIGHT.sunSeen], [LIGHT.moonPos, MOON_ANG, [0.8, 0.82, 0.88], 1, LIGHT.moonSeen]]) {
     if (dir[1] <= 0 || vis < 0.05) continue; // below the cap's horizon, or hidden by the weather
     gl.uniform3f(B('uCol'), ...col); gl.uniform1i(B('uMoon'), moon);
+    const D = (R_BUILD * 0.995) / (1 + Math.sin(ang)); // the whole ball inside the dome (else the dome cuts it into an egg), still covering the disc
     gl.uniform3f(B('uC'), c[0] + dir[0] * D, c[1] + dir[1] * D, c[2] + dir[2] * D); // the sphere's centre
     gl.uniform1f(B('uR'), D * Math.sin(ang));
     gl.drawElements(gl.TRIANGLES, bodyCount, gl.UNSIGNED_SHORT, 0);
@@ -2349,7 +2351,7 @@ function drawNow() {
     gl.uniformMatrix4fv(D('uView'), false, V);
     gl.uniformMatrix4fv(D('uProj'), false, P);
     const dc = [mid[0], (cur.water ?? 0) - R_BUILD ** 2 / (2 * R_EARTH), mid[1]]; // the dome rests on the cap's rim, at the rim's drawn sea level
-    drawBodies(V, P, dc);
+    drawBodies(V, P, dc, e);
     gl.useProgram(dprog);
     gl.uniform3f(D('uC'), ...dc);
     gl.uniform1f(D('uR'), R_BUILD);
