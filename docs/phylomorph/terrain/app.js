@@ -396,7 +396,7 @@ void main() {
     vec2 wp = vPos.xz / EYEH;
     float dist = length(uEye - vPos) / EYEH; // along the view (fades the waves before they fall under a pixel)
     float t = uT;
-    vec2 wdir = normalize(vec2(1.0, -0.15)); // the wind's heading (the lab's +z is the library's -z)
+    vec2 wdir = normalize(vec2(-1.0, -0.15)); // the wind's heading: toward the west (-x), as the library's clouds and snow go; waves travel along it (phase k.p - w.t)
     vec2 wperp = vec2(-wdir.y, wdir.x);
     vec2 slope = vec2(0.0);
     float sw = 0.4 * (1.0 - smoothstep(200.0, 600.0, dist)); // swell: fixed at the library's default
