@@ -2208,6 +2208,7 @@ window.__perf = async (n = 30) => { // ms per our frame (drawNow, read back), an
   }
   return out;
 };
+window.__ms = (n = 30) => { const px = new Uint8Array(4), t = []; for (let i = 0; i < n; i++) { const a = performance.now(); drawNow(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); t.push(performance.now() - a); } t.sort((x, y) => x - y); return +t[t.length >> 1].toFixed(2); };
 window.__skyState = () => ({ ok: SKY.ok, settled: SKY.r?.isSettled(SKY.target), scale: SKY.scale, S: SKY.S && { rain: SKY.S.rain, snow: SKY.S.snow, haze: SKY.S.haze, wind: SKY.S.wind, thunder: SKY.S.thunder } });
 
 // precipitation (our canvas's picture in, rain and snow over it out): a pass over the whole picture, with the land's depth to cut each layer where the land is nearer
@@ -2280,7 +2281,7 @@ void main() {
   float dl = length(dv); vec3 rn = dv / dl;
   float distD = 1e9; // along this ray, to the land (or the dome's inside)
   if (dep < 0.99999) { float z = -uP14 / (dep * 2.0 - 1.0 + uP10); distD = -z * dl; }
-  float distC = uOrbit == 1 ? distD : max(distD, 75.0); // walking, the nearest layers always stand in front of the land: a ray steeply down meets the water or ground nearer than the first layer, and would show no flakes at all
+  float distC = distD; // the true depth: walking, the near air is the particles' (drawn into the picture), and these layers are the far part only
   float t0 = 0.0, t1 = 1e9; bool live = true;
   if (uOrbit == 1) { // the stretch of the ray inside the dome (a hemisphere standing on the sea level)
     vec3 oc = uEye - uC; float b = dot(oc, rn), c = dot(oc, oc) - uR * uR, disc = b * b - c;
@@ -2302,7 +2303,7 @@ void main() {
     for (int i = 0; i < 4; i++) {
       float fi = float(i), far = fi / 3.0;
       float t = uOrbit == 1 ? mix(t0, t1, (fi + 0.5) / 4.0) : 60.0 * pow(2.4, fi);
-      float vis = 1.0 - smoothstep(distC * 0.97, distC, t); // the land in front of this layer hides it
+      float vis = (1.0 - smoothstep(distC * 0.97, distC, t)) * (uOrbit == 1 ? 1.0 : smoothstep(20.0, 60.0, t)); // the land in front of this layer hides it; walking, nothing nearer than 60 m (those are particles)
       if (vis <= 0.0) continue;
       vec3 q = rl; float pxA = uPxAng;
       if (uOrbit == 1) { vec3 dq = uEye + rn * t - uC; float rq = length(dq); q = lib(dq / rq); pxA = uPxAng * t / rq; }
@@ -2373,6 +2374,7 @@ void main() {
       float wt = smoothstep(0.0, 0.5, at) * smoothstep(6.0, 5.5, at) * smoothstep(0.26, 0.12, cellPx) * open;
       if (uOrbit == 0) t = 45.0 * pow(1.6, at);
       wt *= 1.0 - smoothstep(distC * 0.97, distC, t); // the land in front of this layer hides it
+      if (uOrbit == 0) wt *= smoothstep(45.0, 70.0, t); // walking, the near flakes are particles
       if (wt > 0.0) {
         float cs = cos(kk * 1.9), sn = sin(kk * 1.9);
         vec2 g = mp * n + kk * vec2(0.37, 0.61) + vec2(airA * cs + airB * sn, 0.35 * (airB * cs - airA * sn)) * (swing * vA * n);
@@ -2392,6 +2394,101 @@ void main() {
   o = vec4(rgb, a);
 }`;
 const pprog = program(FULL_VS, PRECIP_FS, 'precip');
+// ---- near rain and snow in walk: real particles in boxes round the eye (a near one 28 m, a far one 120 m), each placed in the vertex shader from its seed and the clock; wrapping as the eye moves ----
+// a particle is drawn only above the land and the water; rain also makes rings on the water. Drawn into the scene's target, depth-tested against it.
+const PART_GLSL = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2DArray;
+${HEIGHT_GLSL}
+uniform mat4 uView, uProj; uniform vec3 uEye, uR, uUp; uniform float uTm, uWater, uWind, uPx, uRainMode, uFogK;
+vec3 h3(float n) { vec3 p3 = fract(vec3(n) * vec3(0.1031, 0.1030, 0.0973)); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.xxy + p3.yzz) * p3.zyx); }
+float lean() { return mix(0.06, 1.2, smoothstep(0.3, 1.0, uWind)); } // the library's rain lean (tan), snow leans the same way, less
+out vec3 vC; out vec2 vQ; out float vA;
+`;
+const PART_VS = PART_GLSL + `
+void main() {
+  int i = gl_InstanceID; bool near = (i & 1) == 0; float B = near ? 28.0 : 120.0;
+  vec2 c = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0; vQ = c;
+  vec3 s = h3(float(i) * 1.7 + 0.3);
+  float fall = uRainMode > 0.5 ? 9.0 * (0.85 + 0.3 * s.z) : 0.9 + 0.7 * s.z;
+  float ln = uRainMode > 0.5 ? lean() : 1.4 * pow(clamp(uWind, 0.0, 1.0), 1.3);
+  vec3 vel = vec3(-fall * ln, -fall, 0.0);
+  vec3 p = s * B + vel * uTm;
+  if (uRainMode < 0.5) { float ph = uTm * (0.5 + s.x) + s.y * 6.2832; p.x += 0.5 * sin(ph); p.z += 0.5 * cos(ph * 0.83 + s.z * 6.2832); p.y += 0.12 * sin(ph * 2.1); }
+  vec3 rel = mod(p - uEye, B) - 0.5 * B;
+  vec3 w = uEye + rel;
+  int k; float hl = Hat(w.xz, 1.0, k);
+  float edge = 1.0 - smoothstep(0.38 * B, 0.5 * B, max(max(abs(rel.x), abs(rel.y)), abs(rel.z)));
+  float d = length(rel);
+  vA = edge;
+  if (w.y < max(hl, uWater) + 0.02 || d < 0.8) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  float px = uPx * d;
+  vec3 pos;
+  if (uRainMode > 0.5) {
+    vec3 ax = normalize(vel), te = normalize(uEye - w), side = normalize(cross(ax, te));
+    float wid = 0.005 + 0.004 * s.x, wu = max(wid, 0.9 * px), L = fall / 40.0 * (0.8 + 0.4 * s.y), al = 0.5 * (c.y * 0.5 + 0.5);
+    pos = w - ax * (L * (c.y * 0.5 + 0.5)) + side * c.x * wu;
+    vA *= min(1.0, wid / wu) * (1.0 - 0.75 * (c.y * 0.5 + 0.5)) * 0.9;
+    vQ = vec2(c.x, 0.0);
+  } else {
+    float r = 0.012 + 0.03 * s.x * s.x, ru = max(r, 1.3 * px);
+    pos = w + (uR * c.x + uUp * c.y) * ru * 1.25;
+    vA *= min(1.0, (r * r) / (ru * ru) * 1.8);
+  }
+  vA *= exp(-uFogK * d);
+  gl_Position = uProj * uView * vec4(pos, 1.0);
+}`;
+const PART_FS = `#version 300 es
+precision highp float; uniform vec3 uTone; uniform float uRainMode; in vec2 vQ; in float vA; out vec4 o;
+void main() {
+  float d = length(vQ);
+  float a = uRainMode > 0.5 ? smoothstep(1.0, 0.2, abs(vQ.x)) : smoothstep(1.0, 0.35, d);
+  a *= vA; o = vec4(uTone * a, a);
+}`;
+const SPL_VS = PART_GLSL + `
+void main() {
+  int i = gl_InstanceID; bool near = (i & 1) == 0; float B = near ? 36.0 : 110.0;
+  vec2 c = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0; vQ = c;
+  vec3 s = h3(float(i) * 2.3 + 0.7);
+  float cyc = uTm / (0.35 + 0.5 * s.y) + s.z * 40.0, id = floor(cyc), ph = cyc - id;
+  vec3 hv = h3(float(i) * 3.1 + id * 7.7 + 1.3);
+  vec2 rel = mod(hv.xy * B - uEye.xz, B) - 0.5 * B;
+  vec2 xz = uEye.xz + rel;
+  int k; float hl = Hat(xz, 1.0, k);
+  float d = length(vec3(rel.x, uWater - uEye.y, rel.y));
+  vA = (1.0 - smoothstep(0.38 * B, 0.5 * B, max(abs(rel.x), abs(rel.y)))) * pow(1.0 - ph, 1.5) * 0.9;
+  if (hl > uWater - 0.05 || d < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  float r = (0.05 + 0.4 * ph) * (0.7 + 0.6 * hv.z);
+  vec3 pos = vec3(xz.x + c.x * r * 1.2, uWater + 0.01 + 0.0008 * d, xz.y + c.y * r * 1.2);
+  vA *= exp(-uFogK * d);
+  gl_Position = uProj * uView * vec4(pos, 1.0);
+}`;
+const SPL_FS = `#version 300 es
+precision highp float; uniform vec3 uTone; in vec2 vQ; in float vA; out vec4 o;
+void main() { float d = length(vQ) * 1.2; float a = smoothstep(0.16, 0.0, abs(d - 0.85)) * vA * 0.35; o = vec4(uTone * a, a); }`;
+const partProg = program(PART_VS, PART_FS, 'particles'), splProg = program(SPL_VS, SPL_FS, 'splashes');
+function drawParticles(V, P, e, h) { // rain, snow and ring splashes near the eye, into the target that is bound
+  const T = (performance.now() / 1000) % 20000, day = LIGHT.day;
+  const snowTone = [0.52, 0.55, 0.62].map((x, k) => x + (0.97 + [0, 0.01, 0.03][k] - x) * day), rainTone = [0.26, 0.29, 0.36].map((x, k) => x + ([0.8, 0.84, 0.9][k] - x) * day);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, LV.h);
+  gl.bindVertexArray(emptyVao);
+  const run = (prog, n, tone, rainMode) => {
+    gl.useProgram(prog);
+    const Q = (nm) => gl.getUniformLocation(prog, nm);
+    gl.uniform1i(Q('uHA'), 0); gl.uniform2f(Q('uOrg'), ...LV.org); gl.uniform1fv(Q('uExt'), LEVELS_M); gl.uniform1i(Q('uN'), LV.n);
+    gl.uniformMatrix4fv(Q('uView'), false, V); gl.uniformMatrix4fv(Q('uProj'), false, P);
+    gl.uniform3f(Q('uEye'), ...e); gl.uniform3f(Q('uR'), V[0], V[4], V[8]); gl.uniform3f(Q('uUp'), V[1], V[5], V[9]);
+    gl.uniform1f(Q('uTm'), T); gl.uniform1f(Q('uWater'), cur.water ?? 0); gl.uniform1f(Q('uWind'), LIGHT.wind); gl.uniform1f(Q('uPx'), FOV / h);
+    gl.uniform1f(Q('uRainMode'), rainMode); gl.uniform1f(Q('uFogK'), LIGHT.fogK); gl.uniform3f(Q('uTone'), ...tone);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+  };
+  if (LIGHT.snow > 0.001) run(partProg, Math.round(PART_MAX * Math.min(1, Math.sqrt(LIGHT.snow))), snowTone, 0);
+  if (LIGHT.rain > 0.001) { const q = Math.sqrt(Math.min(1, LIGHT.rain)); run(partProg, Math.round(PART_MAX * q), rainTone, 1); run(splProg, Math.round(SPLASH_MAX * q), rainTone, 1); }
+  gl.depthMask(true); gl.disable(gl.BLEND);
+}
+let PART_MAX = 6000, SPLASH_MAX = 1200;
+window.__partMax = (a, b) => { PART_MAX = a; SPLASH_MAX = b; };
+
 const PT = { w: 0, h: 0, ms: null, res: null }; // a multisampled target for the scene, and its resolve (colour and depth textures)
 function ensureTarget(w, h) {
   if (PT.w === w && PT.h === h) return;
@@ -2536,6 +2633,7 @@ function drawNow() {
     gl.disable(gl.CULL_FACE);
   }
   if (pov === 'orbit') { drawPerson(V, P, e, mid); dimensions(V, P, w, h, dc0(mid)); } else dimHide();
+  if (precip && pov === 'walk') drawParticles(V, P, e, h);
   if (precip) drawPrecip(V, P, e, w, h);
 }
 
