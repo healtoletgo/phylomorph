@@ -5,7 +5,9 @@
 const DEMO = 1000;
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
-const gl = canvas.getContext('webgl2', { antialias: true });
+// a phone: touch and a small screen. It starts a tier lower (see the governor, QUALITY) and its canvas has no multisampled back buffer
+const PHONE = (navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches) && Math.min(screen.width, screen.height) <= 820;
+const gl = canvas.getContext('webgl2', { antialias: !PHONE });
 gl.getExtension('EXT_color_buffer_float');
 const linearFloat = !!gl.getExtension('OES_texture_float_linear');
 
@@ -193,8 +195,66 @@ function readBack(r, res) {
 // ---- terrain mesh: log-polar rings centred on the eye (walk) or the target (orbit), the heights read from the nested levels, every point lowered by the Earth's curve ----
 // Rings grow with distance (1 m a ring near the centre, then 0.9% of the distance), so each cell subtends about the same angle from the centre; the vertex shader places every vertex by its
 // world position and reads the finest level that covers it (blending into the next one near the edge of a level).
-const NA = 720, I0 = Math.round(NA / (2 * Math.PI)), QR = 1 + (2 * Math.PI) / NA, NR = I0 + Math.ceil(Math.log(R_MAX / I0) / Math.log(QR));
+// the mesh density is a tier of the governor: NA segments round (a multiple of NBLK), the rings spaced so a cell is as wide as it is deep
+const NBLK = 48;
+let NA = 720, I0 = 0, QR = 0, NR = 0;
+function setDensity(na) {
+  NA = na; I0 = Math.round(NA / (2 * Math.PI)); QR = 1 + (2 * Math.PI) / NA; NR = I0 + Math.ceil(Math.log(R_MAX / I0) / Math.log(QR));
+}
+setDensity(NA);
 const ringsTo = (R) => Math.min(NR, I0 + Math.ceil(Math.log(Math.max(R, I0) / I0) / Math.log(QR))); // the rings that reach R
+
+// ---- the quality governor: the page holds ~16.7 ms a frame by stepping through TIERS (0 the best). A tier sets the mesh density (segments round), the
+// pixel ratio, the multisampling of the precipitation target, the library sky (resolution factor, cloud scale, frames a second), the cube faces the water
+// and dome mirror (size, and how often one is redrawn), and how many particles fall. Phones start at tier 2. It measures the frames that did work
+// (rAF intervals, so a still picture counts for nothing) and, where the browser has EXT_disjoint_timer_query_webgl2, our own GPU ms; it steps down at
+// once on a slow median, and up only after seconds of headroom, never into a tier that failed in the last 90 s.
+const TIERS = [
+  { na: 720, dpr: 1.5, msaa: 4, skyRes: 1, skyFps: 30, cloud: 1, faceW: 256, faceO: 384, faceMs: 120, faceOMs: 100, part: 10000, spl: 1200 },
+  { na: 528, dpr: 1.25, msaa: 4, skyRes: 0.85, skyFps: 30, cloud: 0.75, faceW: 256, faceO: 256, faceMs: 160, faceOMs: 150, part: 7000, spl: 800 },
+  { na: 384, dpr: 1, msaa: 2, skyRes: 0.7, skyFps: 30, cloud: 0.75, faceW: 192, faceO: 256, faceMs: 220, faceOMs: 220, part: 5000, spl: 600 },
+  { na: 288, dpr: 1, msaa: 0, skyRes: 0.55, skyFps: 24, cloud: 0.5, faceW: 128, faceO: 192, faceMs: 300, faceOMs: 300, part: 3000, spl: 400 },
+  { na: 192, dpr: 0.75, msaa: 0, skyRes: 0.45, skyFps: 20, cloud: 0.5, faceW: 128, faceO: 128, faceMs: 450, faceOMs: 450, part: 1500, spl: 200 },
+];
+const GOV = { tier: PHONE ? 2 : 0, pinned: false, ms: [], since: 0, lastBusy: 0, drawn: 0, skyDrew: false, failUntil: [], gpu: null, gpuSky: null, q: [], raf: 0, shown: '', fpsAt: 0 };
+let QT = TIERS[GOV.tier];
+setDensity(QT.na);
+function applyTier(i) {
+  GOV.tier = i; QT = TIERS[i];
+  setDensity(QT.na); // the mesh is rebuilt on the next draw
+  PART_MAX = QT.part; SPLASH_MAX = QT.spl;
+  if (SKY.r) { SKY.size = ''; SKY.fresh = true; SKY.r.cloudScale = QT.cloud; }
+  frame();
+}
+window.__tier = (i) => { GOV.pinned = i != null; applyTier(i ?? GOV.tier); return GOV.tier; };
+const median = (a) => a.slice().sort((x, y) => x - y)[a.length >> 1];
+function govTick(now) { // each animation frame: note how long the last one took if it did any work, and step the tier
+  const dt = now - GOV.raf; GOV.raf = now;
+  const worked = GOV.drawn > 0 || GOV.skyDrew; GOV.drawn = 0; GOV.skyDrew = false;
+  if (document.hidden || dt > 250 || dt <= 0 || !worked || building) return; // a stall (a bake, a hidden tab) is not the cost of drawing
+  GOV.lastBusy = now; GOV.ms.push(dt); if (GOV.ms.length > 40) GOV.ms.shift();
+  if (GOV.pinned || GOV.ms.length < 30 || now - GOV.since < 1500) return;
+  const med = median(GOV.ms), p90 = GOV.ms.slice().sort((a, b) => a - b)[Math.floor(GOV.ms.length * 0.9)], gpu = GOV.gpu == null ? null : GOV.gpu + (GOV.gpuSky ?? 0) * QT.skyFps / 60;
+  const slow = med > 20.5 || (gpu != null && gpu > 14);
+  if (slow && GOV.tier < TIERS.length - 1) {
+    if (now - GOV.since < 20000) GOV.failUntil[GOV.tier] = now + 90000; // a tier we only just climbed into did not hold
+    GOV.since = now; GOV.ms = []; applyTier(GOV.tier + 1);
+  } else if (!slow && GOV.tier > 0 && now - GOV.since > 6000 && med < 17.6 && p90 < 19.5 && (gpu == null || gpu < 6.5) && !(GOV.failUntil[GOV.tier - 1] > now)) {
+    GOV.since = now; GOV.ms = []; applyTier(GOV.tier - 1);
+  }
+}
+// our draw's GPU ms, where the browser lets us time it
+const TQ = { ext: gl.getExtension('EXT_disjoint_timer_query_webgl2'), open: [] };
+function tqBegin() { if (!TQ.ext || TQ.open.length > 3) return null; const q = gl.createQuery(); gl.beginQuery(TQ.ext.TIME_ELAPSED_EXT, q); return q; }
+function tqEnd(q) { if (q) { gl.endQuery(TQ.ext.TIME_ELAPSED_EXT); TQ.open.push(q); } }
+function tqPoll() {
+  while (TQ.open.length && gl.getQueryParameter(TQ.open[0], gl.QUERY_RESULT_AVAILABLE)) {
+    const q = TQ.open.shift();
+    if (!gl.getParameter(TQ.ext.GPU_DISJOINT_EXT)) { const ms = gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6; GOV.gpu = GOV.gpu == null ? ms : GOV.gpu + (ms - GOV.gpu) * 0.1; }
+    gl.deleteQuery(q);
+  }
+}
+window.__gov = () => ({ tier: GOV.tier, na: NA, gpu: GOV.gpu && +GOV.gpu.toFixed(2), gpuSky: GOV.gpuSky && +GOV.gpuSky.toFixed(2), med: GOV.ms.length ? +median(GOV.ms).toFixed(1) : null, n: GOV.ms.length, phone: PHONE });
 const HEIGHT_GLSL = `uniform highp sampler2DArray uHA; uniform vec2 uOrg; uniform float uExt[${NL}]; uniform int uN;
 float lvl(vec2 xz, int k, float fp) { return textureLod(uHA, vec3((xz - uOrg) / uExt[k] + 0.5, float(k)), max(0.0, log2(fp * ${LRES}.0 / uExt[k]))).x; } // fp: the footprint (m) this sample stands for, so the level is filtered to it
 float Hat(vec2 xz, float fp, out int kk) { // the height (m) at a world position: the finest level that covers it, blended into the next near its edge
@@ -218,7 +278,7 @@ void main() {
   float fi = float(i), r = min(fi <= uI0 ? fi : uI0 * pow(uQ, fi - uI0), uRB);
   float a = 6.283185307 * float(j) / float(uNA);
   vec2 xz = uMid + r * vec2(cos(a), sin(a));
-  int k; float h = Hat(xz, max(1.0, 0.0105 * r), k); // a cell is about this wide here
+  int k; float h = Hat(xz, max(1.0, 7.56 / float(uNA) * r), k); // a cell is about this wide here (0.0105 r at 720 segments)
   vPos = vec3(xz.x, h - r * r / ${2 * R_EARTH}.0, xz.y); // the Earth's curve: lowered by d^2 / 2R
   vXZ = xz;
   gl_Position = uProj * uView * vec4(vPos, 1.0);
@@ -335,21 +395,34 @@ function ensureShade(L) {
 }
 // the mesh: NR rings of NA vertices, indexed once (the centre ring is a point repeated NA times)
 let tvao = null, meshCount = 0;
+// indexed in NBLK blocks of angle, each ring by ring: the rings out to R_VIS are one range of a block, and a view that sees part of the circle draws only its blocks
+let meshNA = 0, meshIb = null;
 function ensureMesh() {
-  if (tvao) return;
-  const idx = new Uint32Array(NR * NA * 6);
+  if (tvao && meshNA === NA) return;
+  if (tvao) { gl.deleteVertexArray(tvao); gl.deleteBuffer(meshIb); }
+  meshNA = NA;
+  const bs = NA / NBLK, idx = new Uint32Array(NR * NA * 6);
   let k = 0;
-  for (let i = 0; i < NR; i++)
-    for (let j = 0; j < NA; j++) {
-      const j1 = (j + 1) % NA, a = i * NA + j, b = i * NA + j1, c = (i + 1) * NA + j, d = (i + 1) * NA + j1;
-      idx[k++] = a; idx[k++] = c; idx[k++] = b; idx[k++] = b; idx[k++] = c; idx[k++] = d;
-    }
+  for (let b = 0; b < NBLK; b++)
+    for (let i = 0; i < NR; i++)
+      for (let jj = 0; jj < bs; jj++) {
+        const j = b * bs + jj, j1 = (j + 1) % NA, a = i * NA + j, bb = i * NA + j1, c = (i + 1) * NA + j, d = (i + 1) * NA + j1;
+        idx[k++] = a; idx[k++] = c; idx[k++] = bb; idx[k++] = bb; idx[k++] = c; idx[k++] = d;
+      }
   meshCount = k;
   tvao = gl.createVertexArray();
   gl.bindVertexArray(tvao);
-  const ib = gl.createBuffer();
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+  meshIb = gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, meshIb);
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+}
+// draw the rings out to R_VIS; `view` (walk: the eye is the centre) is the heading and half the horizontal field in radians, so blocks wholly outside it are skipped
+function drawRings(view) {
+  const bs = NA / NBLK, per = NR * bs * 6, n = ringsTo(R_VIS) * bs * 6, hb = Math.PI / NBLK;
+  for (let b = 0; b < NBLK; b++) {
+    if (view) { const d = Math.abs(((((b + 0.5) * 2 * hb - view.a) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI); if (d > view.half + hb + 0.03) continue; }
+    gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, b * per * 4);
+  }
 }
 // the uniforms every program that draws on the mesh shares
 function setMesh(p, mid, L) {
@@ -1359,14 +1432,19 @@ function povLabel() { povBtns.forEach(([id, b]) => b.classList.toggle('on', id =
 // the version line under the hint, always there: when this page was built (the viewer's own time), a spinner while the site is
 // deploying a newer one (GitHub's public Actions list: 60 requests an hour without a login, so it asks sparingly), and a reload
 // link once the server has a newer build (the site lets browsers keep files ~10 minutes)
-const hintText = el('span', 'htext'), ver = el('span', 'ver');
+const hintText = el('span', 'htext'), ver = el('span', 'ver'), perfEl = el('span', 'perf');
 hint.append(hintText, ver);
 const fmtWhen = (d) => d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const BUILT_AT = window.BUILT ? new Date(window.BUILT.at) : null;
 const verState = { deploying: false, newer: null };
+// the frame rate of the frames that did work (a still picture draws none: 'still'), and the governor's tier, once a second
+setInterval(() => {
+  const busy = GOV.ms.length && performance.now() - GOV.lastBusy < 1500, t = busy ? Math.round(1000 / median(GOV.ms.slice(-30))) + ' fps' : 'still', txt = `${t} · tier ${GOV.tier}${GOV.pinned ? ' (held)' : ''}`;
+  if (txt !== GOV.shown) { GOV.shown = txt; perfEl.textContent = txt; }
+}, 1000);
 function showVer() {
   ver.innerHTML = '';
-  ver.append(BUILT_AT ? 'built ' + fmtWhen(BUILT_AT) : 'local, unbuilt');
+  ver.append(BUILT_AT ? 'built ' + fmtWhen(BUILT_AT) : 'local, unbuilt', ' · ', perfEl);
   if (verState.deploying) { const sp = el('span', 'spin'); sp.title = 'the site is deploying a newer build'; ver.append(' ', sp); }
   if (verState.newer) { const go = el('button', 'newer', `newer build ${fmtWhen(verState.newer)}: reload`); go.onclick = () => location.reload(); ver.append(' · ', go); }
 }
@@ -2085,7 +2163,7 @@ function dimensions(V, P, w, h, c) {
 const WRAP = 4096; // the library's clock wrap (seconds)
 const SKY = {
   r: null, anim: null, target: null, gov: null, ok: false, canvas: $('sky'), T: 0, t0: performance.now(), last: performance.now(), lastDraw: 0,
-  size: '', scale: 1, faceI: 0, lastFace: 0, fresh: true, lastProbe: -1e9, probed: false, snowRun: 0, sig: '', lastShade: 0, mode: '', S: null,
+  size: '', scale: 1, faceI: 0, lastFace: 0, fresh: true, lastProbe: -1e9, sigAt: -1e9, probed: false, snowRun: 0, sig: '', lastShade: 0, mode: '', S: null,
 };
 const skyTex = gl.createTexture();
 let skyReady = false;
@@ -2097,7 +2175,7 @@ const skyConditions = () => ({ time: config.sky.time, weather: skyWeather(), par
 function initSky() {
   const A = window.__atmo;
   if (SKY.r || !A || !config?.sky) return;
-  const r = new A.AtmosphereRenderer(SKY.canvas, { timing: true, onReady: (ok) => { SKY.ok = ok; frame(); } });
+  const r = new A.AtmosphereRenderer(SKY.canvas, { timing: true, cloudScale: QT.cloud, onReady: (ok) => { SKY.ok = ok; frame(); } });
   SKY.r = r;
   SKY.target = A.resolveConditions(skyConditions());
   SKY.anim = new A.StateAnimator(SKY.target);
@@ -2146,8 +2224,11 @@ function updateLight(S, dt, now) { // the key light from the eased state (exact,
   LIGHT.rain = S.rain; LIGHT.snow = S.snow; LIGHT.wind = S.wind; LIGHT.thunder = S.thunder;
   LIGHT.fogK = (S.haze * 8 + S.rain * 2 + S.snow * 4) / FOG_M; // the weather's haze on the land: visibility, and what the rain and snow take from the view
 }
+let skyDrew = false;
 function skyTick(now) {
   requestAnimationFrame(skyTick);
+  govTick(now);
+  skyDrew = false;
   const A = window.__atmo, r = SKY.r;
   if (!r || document.hidden) { SKY.last = now; return; } // a hidden tab: nothing drawn, no clock
   const dt = Math.min(0.2, (now - SKY.last) / 1000); SKY.last = now;
@@ -2163,16 +2244,17 @@ function skyTick(now) {
   if (mode !== SKY.mode) { SKY.mode = mode; SKY.size = ''; SKY.fresh = true; SKY.canvas.style.display = mode === 'walk' ? '' : 'none'; }
   if (r.ready) {
     if (mode === 'walk') {
-      if (now - SKY.lastDraw >= 1000 / 30 - 2) { // thirty a second, the camera ours
-        SKY.lastDraw = now;
+      if (now - SKY.lastDraw >= 1000 / QT.skyFps - 2) { // thirty a second (the tier's rate), the camera ours
+        SKY.lastDraw = now; skyDrew = true; GOV.skyDrew = true;
         const times = r.takeGpuTimes();
-        const sc = Math.min(devicePixelRatio || 1, 1.5) * 0.55, cw = SKY.canvas.clientWidth, ch = SKY.canvas.clientHeight;
+        if (times.length) GOV.gpuSky = times.reduce((a, b) => a + b, 0) / times.length;
+        const sc = Math.min(devicePixelRatio || 1, 1.5) * 0.55 * QT.skyRes, cw = SKY.canvas.clientWidth, ch = SKY.canvas.clientHeight;
         if (times.length) { const before = SKY.gov.scale; if (SKY.gov.update(times, Math.round(cw * sc) * Math.round(ch * sc), now) !== before) SKY.scale = SKY.gov.scale; }
         // the water mirrors the sky: one cube face at a time (all six when the view comes in), then the walk picture again
-        let n = SKY.fresh ? 6 : now - SKY.lastFace >= 120 && cur?.water != null ? 1 : 0;
+        let n = SKY.fresh ? 6 : now - SKY.lastFace >= QT.faceMs && cur?.water != null ? 1 : 0;
         if (n) {
           SKY.fresh = false; SKY.lastFace = now;
-          r.resize(256, 256);
+          r.resize(QT.faceW, QT.faceW);
           gl.bindTexture(gl.TEXTURE_CUBE_MAP, skyTex);
           while (n--) {
             r.render(SKY.T, S, A.CUBE_FACE_CAMERAS[SKY.faceI], SKY.anim.wind, SKY.anim.evolution);
@@ -2187,8 +2269,10 @@ function skyTick(now) {
         r.render(SKY.T, S, { yaw: view.yaw, pitch: view.pitch, fov: FOV }, SKY.anim.wind, SKY.anim.evolution);
       }
     } else {
-      if (SKY.size !== 'cube') { r.resize(384, 384); SKY.size = 'cube'; }
-      let n = SKY.fresh ? 6 : now - SKY.lastFace >= 100 ? 1 : 0; // one face per frame, ten a second; all six when the view comes in
+      // the dome shows these faces only when we draw, and in orbit we draw when the light or weather moves (or something falls or flashes): so they are redrawn for a second and a half after a change, and not while all is still
+      const moving = now - SKY.sigAt < 1500 || LIGHT.rain > 0.001 || LIGHT.snow > 0.001 || LIGHT.thunder > 0.001;
+      if (SKY.size !== 'cube') { r.resize(QT.faceO, QT.faceO); SKY.size = 'cube'; }
+      let n = SKY.fresh ? 6 : moving && now - SKY.lastFace >= QT.faceOMs ? 1 : 0; // one face per frame; all six when the view comes in
       if (n) {
         SKY.fresh = false; SKY.lastFace = now;
         gl.bindTexture(gl.TEXTURE_CUBE_MAP, skyTex);
@@ -2203,8 +2287,9 @@ function skyTick(now) {
   }
   // our picture follows the sky: a redraw when the light or weather moved, every frame while something falls or flashes, and with each sky frame in walk
   const sig = [...SUN, ...LIGHT.sun, ...LIGHT.sky, ...LIGHT.hor, S.rain, S.snow, S.haze, S.wind, S.thunder].map((x) => x.toFixed(4)).join();
+  if (sig !== SKY.sig) SKY.sigAt = now;
   if (sig !== SKY.sig || LIGHT.rain > 0.001 || LIGHT.snow > 0.001 || LIGHT.thunder > 0.001) { SKY.sig = sig; frame(); }
-  else if (pov === 'walk' && skyReady) frame(); // the water moves with the sky's clock
+  else if (pov === 'walk' && skyReady && skyDrew) frame(); // the water moves with the sky's clock: drawn with each sky frame, not between
 }
 window.__perf = async (n = 30) => { // ms per our frame (drawNow, read back), and per sky frame, median of n
   const px = new Uint8Array(4), med = (a) => a.sort((x, y) => x - y)[a.length >> 1], out = {};
@@ -2497,14 +2582,14 @@ function drawParticles(V, P, e, h) { // rain, snow and ring splashes near the ey
   if (LIGHT.rain > 0.001) { const q = Math.sqrt(Math.min(1, LIGHT.rain)); run(partProg, Math.round(PART_MAX * q), rainTone, 1); run(splProg, Math.round(SPLASH_MAX * q), rainTone, 1); }
   gl.depthMask(true); gl.disable(gl.BLEND);
 }
-let PART_MAX = 10000, SPLASH_MAX = 1200;
+let PART_MAX = QT.part, SPLASH_MAX = QT.spl;
 window.__partMax = (a, b) => { PART_MAX = a; SPLASH_MAX = b; };
 
 const PT = { w: 0, h: 0, ms: null, res: null }; // a multisampled target for the scene, and its resolve (colour and depth textures)
 function ensureTarget(w, h) {
-  if (PT.w === w && PT.h === h) return;
+  const S = Math.min(QT.msaa, gl.getParameter(gl.MAX_SAMPLES));
+  if (PT.w === w && PT.h === h && PT.s === S) return;
   if (PT.ms) { gl.deleteFramebuffer(PT.ms.fb); gl.deleteRenderbuffer(PT.ms.c); gl.deleteRenderbuffer(PT.ms.d); gl.deleteFramebuffer(PT.res.fb); gl.deleteTexture(PT.res.c); gl.deleteTexture(PT.res.d); }
-  const S = Math.min(4, gl.getParameter(gl.MAX_SAMPLES));
   const mk = (internal) => { const rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, S, internal, w, h); return rb; };
   const ms = { fb: gl.createFramebuffer(), c: mk(gl.RGBA8), d: mk(gl.DEPTH_COMPONENT24) };
   gl.bindFramebuffer(gl.FRAMEBUFFER, ms.fb);
@@ -2515,7 +2600,7 @@ function ensureTarget(w, h) {
   gl.bindFramebuffer(gl.FRAMEBUFFER, res.fb);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, res.c, 0);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, res.d, 0);
-  Object.assign(PT, { w, h, ms, res });
+  Object.assign(PT, { w, h, s: S, ms, res });
 }
 const precipOn = () => SKY.ok && (LIGHT.rain > 0.001 || LIGHT.snow > 0.001) && (pov === 'walk' || skyReady);
 function drawPrecip(V, P, e, w, h) { // the resolved scene to the screen with rain and snow over it
@@ -2535,7 +2620,7 @@ function drawPrecip(V, P, e, w, h) { // the resolved scene to the screen with ra
   const y0 = (cur.water ?? 0) - R_VIS ** 2 / (2 * R_EARTH), size = 2 * R_VIS;
   gl.uniform3f(Q('uC'), orbit.tx, y0, orbit.tz); gl.uniform1f(Q('uR'), R_VIS); gl.uniform1f(Q('uY0'), y0); gl.uniform1f(Q('uSize'), size);
   gl.uniform1i(Q('uOrbit'), orbitV ? 1 : 0);
-  gl.uniform1f(Q('uPxAng'), FOV / h / (0.55 * SKY.scale)); // a pixel of the sky the library draws, in radians
+  gl.uniform1f(Q('uPxAng'), FOV / (canvas.clientHeight * Math.min(devicePixelRatio || 1, 1.5) * 0.55 * QT.skyRes * SKY.scale)); // a pixel of the sky the library draws, in radians
   gl.uniform1f(Q('uT'), SKY.T); gl.uniform1f(Q('uRain'), LIGHT.rain); gl.uniform1f(Q('uSnow'), LIGHT.snow); gl.uniform1f(Q('uWind'), LIGHT.wind);
   gl.uniform1f(Q('uSnowRun'), SKY.snowRun); gl.uniform3f(Q('uSnowVel'), -3.4 * Math.min(Math.max(LIGHT.wind, 0), 1) ** 1.3, -1, 0);
   gl.uniform1f(Q('uDay'), LIGHT.day); gl.uniform1f(Q('uSunVis'), LIGHT.sunVis);
@@ -2557,13 +2642,18 @@ function frame() {
 const draw = frame;
 function drawNow() {
   if (!cur || !LV || !LV.n) return;
-  dirty = false;
+  dirty = false; GOV.drawn++;
+  tqPoll();
+  const tq = tqBegin();
+  try { drawScene(); } finally { tqEnd(tq); }
+}
+function drawScene() {
   if (!rHold) {
     if (easeRadius()) frame();
     if (nBake() > LV.n && !building) relevel();
   }
   ensureShade(LV);
-  const dpr = Math.min(devicePixelRatio || 1, 1.5);
+  const dpr = Math.min(devicePixelRatio || 1, QT.dpr);
   const w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   const precip = precipOn(); // with rain or snow the picture goes to a target first, then to the screen with them laid over it
@@ -2597,6 +2687,7 @@ function drawNow() {
   gl.uniform3f(U('uSun'), ...SUN);
   setLightUniforms(tprog, U);
   ensureMesh();
+  const halfH = Math.atan(asp / ft), seen = pov === 'walk' && halfH < 1.5 ? { a: Math.atan2(f[2], f[0]), half: halfH } : null; // walk: the eye is the centre, the pitch only shifts the picture up and down
   setMesh(tprog, mid, LV);
   gl.uniform1f(U('uHaze'), config.haze ?? 0);
   gl.uniform2f(U('uHazeR'), ...hazeRange(e));
@@ -2605,7 +2696,7 @@ function drawNow() {
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, LV.sh); gl.uniform1i(U('uSA'), 1);
   gl.activeTexture(gl.TEXTURE0);
   gl.bindVertexArray(tvao);
-  gl.drawElements(gl.TRIANGLES, ringsTo(R_VIS) * NA * 6, gl.UNSIGNED_INT, 0);
+  drawRings(seen);
   // water after the land (no depth offset: at a grazing angle a slope-scaled offset would push the far water behind the land)
   gl.useProgram(wprog);
   const W = (n) => gl.getUniformLocation(wprog, n);
@@ -2623,7 +2714,7 @@ function drawNow() {
   gl.uniform1f(W('uHaze'), config.haze ?? 0);
   gl.uniform2f(W('uHazeR'), ...hazeRange(e));
   gl.bindVertexArray(tvao);
-  gl.drawElements(gl.TRIANGLES, ringsTo(R_VIS) * NA * 6, gl.UNSIGNED_INT, 0);
+  drawRings(seen);
   if (skyReady && pov === 'orbit') { // the dome last: the land occludes it; its far inside shows behind the land; no haze
     gl.useProgram(dprog);
     const D = (n) => gl.getUniformLocation(dprog, n);
