@@ -632,6 +632,8 @@ function walkVisM() {
   let km = pres?.visibility ?? 30;
   const hz = SKY.S?.haze ?? 0;
   if (hz > 0.001) km = Math.min(km, 20 * (1 - hz ** (1 / 2.6)));
+  const p = pres?.precipitation ?? 0; // falling snow or rain thickens the air: heavy snow is a white-out under a kilometre, heavy rain a few km
+  if (p > 0) km = Math.min(km, (pres?.precipitationType ?? 'rain') === 'snow' ? 8 / (0.3 + p ** 0.7) : 40 / (1 + p ** 0.8));
   return km * 1000;
 }
 function fitTarget() {
@@ -1790,7 +1792,7 @@ function measureFrame() {
 function debugText() {
   const f = (x) => (+x).toFixed(4), v3 = (a) => '[' + a.map(f).join(', ') + ']';
   const lines = ['// mountain-shaders: config (paste the JSON below into templates.js as { name, config })'];
-  if (window.BUILT) lines.push('// built: ' + window.BUILT);
+  if (window.BUILT) lines.push('// built: ' + new Date(window.BUILT.at).toLocaleString());
   for (const e of problems.errors) lines.push('// ERROR: ' + e);
   for (const n of [...problems.notes, ...problems.built]) lines.push('// note: ' + n);
   lines.push(`// land height range (m): ${f(cur.lo)} .. ${f(cur.hi)}`);
@@ -2374,12 +2376,13 @@ void main() {
       float wt = smoothstep(0.0, 0.5, at) * smoothstep(6.0, 5.5, at) * smoothstep(0.26, 0.12, cellPx) * open;
       if (uOrbit == 0) t = 45.0 * pow(1.6, at);
       wt *= 1.0 - smoothstep(distC * 0.97, distC, t); // the land in front of this layer hides it
-      if (uOrbit == 0) wt = 0.0; // walking, every flake is a particle in true perspective (the library's flakes keep their own screen sizes, too big far off); its whitening stays in the sky
+      float rad = radius;
+      if (uOrbit == 0) { wt *= smoothstep(40.0, 60.0, t); rad *= min(1.0, max(0.05 / t, 1.2 * uPxAng) / (2.0 * radius * TAU / n)); } // walking, only beyond 40 m, and each flake no larger than a particle's 5 cm at that distance (or about a pixel): fine distant snow, same density
       if (wt > 0.0) {
         float cs = cos(kk * 1.9), sn = sin(kk * 1.9);
         vec2 g = mp * n + kk * vec2(0.37, 0.61) + vec2(airA * cs + airB * sn, 0.35 * (airB * cs - airA * sn)) * (swing * vA * n);
         float shape = i < 3 ? 1.0 - smoothstep(2.0, 3.0, at) : 0.0;
-        vec4 k = vec4(radius, shape, mix(0.30, 0.65, far), min(1.1 * cellPx, 0.20));
+        vec4 k = vec4(rad, shape, mix(0.30, 0.65, far), min(1.1 * cellPx, 0.20));
         float on = min(fill * mix(0.22, 1.0, sqrt(far)), 1.0 + smoothstep(2.5, 3.5, at));
         wt *= mix(0.95, 0.85, far) * mix(1.0, 0.55 + 0.90 * squall, far);
         acc += snowLayer(g, n, uSnowRun * vA * n / TAU, kk, on, k, drawn) * wt;
@@ -2406,7 +2409,7 @@ out vec3 vC; out vec2 vQ; out float vA;
 `;
 const PART_VS = PART_GLSL + `
 void main() {
-  int i = gl_InstanceID; int cls = i % 5; float B = cls < 2 ? 8.0 : (cls < 4 ? 26.0 : 120.0); // most particles in the near boxes, a few far
+  int i = gl_InstanceID; int cls = i % 10; float B = cls < 3 ? 8.0 : (cls < 5 ? 26.0 : 120.0); // most particles in the near boxes, a few far
   vec2 c = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0; vQ = c;
   vec3 s = h3(float(i) * 1.7 + 0.3);
   float fall = uRainMode > 0.5 ? 9.0 * (0.85 + 0.3 * s.z) : 0.9 + 0.7 * s.z;
@@ -2486,7 +2489,7 @@ function drawParticles(V, P, e, h) { // rain, snow and ring splashes near the ey
   if (LIGHT.rain > 0.001) { const q = Math.sqrt(Math.min(1, LIGHT.rain)); run(partProg, Math.round(PART_MAX * q), rainTone, 1); run(splProg, Math.round(SPLASH_MAX * q), rainTone, 1); }
   gl.depthMask(true); gl.disable(gl.BLEND);
 }
-let PART_MAX = 6000, SPLASH_MAX = 1200;
+let PART_MAX = 10000, SPLASH_MAX = 1200;
 window.__partMax = (a, b) => { PART_MAX = a; SPLASH_MAX = b; };
 
 const PT = { w: 0, h: 0, ms: null, res: null }; // a multisampled target for the scene, and its resolve (colour and depth textures)
