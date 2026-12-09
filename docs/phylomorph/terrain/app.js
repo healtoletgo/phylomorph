@@ -901,7 +901,7 @@ function validCamera(c, E, N) {
 // the one place a config is read: fills every default, clamps values with a note, and reports every problem (nothing is dropped silently)
 const WEATHERS = ['clear', 'fair', 'summer', 'dappled', 'overcast', 'fog', 'rain', 'thunderstorm', 'snow', 'typhoon']; // the library's weather names
 // the weather: a preset's name, or an object in the library's own words (observation units)
-const WX_RANGE = { cloudCover: [0, 1], precipitation: [0, 100], windSpeed: [0, 40], thunder: [0, 1], visibility: [0.05, 100] };
+const WX_RANGE = { cloudCover: [0, 1], precipitation: [0, 100], windSpeed: [0, 40], thunder: [0, 1], visibility: [0.05, 300] };
 function validWeather(w, E, N) {
   if (w === undefined) return 'clear';
   if (typeof w === 'string') { if (!WEATHERS.includes(w)) E.push(`sky weather must be one of ${WEATHERS.join(', ')}, or an object { ${Object.keys(WX_RANGE).join(', ')}, precipitationType }`); return WEATHERS.includes(w) ? w : 'clear'; }
@@ -1311,7 +1311,7 @@ const bar = $('bar'), drawer = $('drawer'), hint = $('hint');
   const slider = (label, key, lo, hi, step) => { const l = el('label', '', label), i = document.createElement('input'); i.type = 'range'; i.min = lo; i.max = hi; i.step = step; ctl[key] = i; wx.append(l, i); return i; };
   slider('clouds', 'cloudCover', 0, 1, 0.01); slider('precipitation mm/h', 'precipitation', 0, 50, 0.5);
   const ty = document.createElement('select'); for (const id of ['rain', 'snow']) { const o = el('option', '', id); o.value = id; ty.append(o); } wx.append(ty);
-  slider('wind m/s', 'windSpeed', 0, 30, 0.5); slider('visibility km', 'visibility', 0.3, 45, 0.1);
+  slider('wind m/s', 'windSpeed', 0, 30, 0.5); slider('visibility km', 'visibility', 0.3, 300, 0.1);
   const valuesOf = () => { // the weather's values: an object's own, or a preset's
     const wv = config.sky.weather, p = typeof wv === 'object' ? wv : window.__atmo?.WEATHER_PRESETS?.[wv] ?? {};
     return { cloudCover: p.cloudCover ?? 0.5, precipitation: p.precipitation ?? 0, precipitationType: p.precipitationType ?? 'rain', windSpeed: p.windSpeed ?? 2, visibility: p.visibility ?? 30, thunder: p.thunder ?? 0 };
