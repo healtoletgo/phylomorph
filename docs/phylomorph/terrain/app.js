@@ -2401,7 +2401,6 @@ function drawNow() {
     gl.uniformMatrix4fv(D('uProj'), false, P);
     const dc = [mid[0], (cur.water ?? 0) - R_BUILD ** 2 / (2 * R_EARTH), mid[1]]; // the dome rests on the cap's rim, at the rim's drawn sea level
     drawBodies(V, P, dc, e);
-    if (showYou) drawYou(V, P, e, mid);
     gl.useProgram(dprog);
     gl.uniform3f(D('uC'), ...dc);
     gl.uniform1f(D('uR'), R_BUILD);
@@ -2414,6 +2413,7 @@ function drawNow() {
     gl.drawElements(gl.TRIANGLES, domeCount, gl.UNSIGNED_SHORT, 0);
     gl.disable(gl.CULL_FACE);
   }
+  if (pov === 'orbit' && showYou) drawYou(V, P, e, mid); // after the dome: the pin shows in front of the sky too
   if (precip) drawPrecip(V, P, e, w, h);
 }
 
