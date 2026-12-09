@@ -1903,11 +1903,12 @@ uniform mat4 uView, uProj; uniform vec3 uC, uR; layout(location = 0) in vec3 aDi
 void main() { vN = aDir; vP = uC + aDir * uR; gl_Position = uProj * uView * vec4(vP, 1.0); }`;
 const BODY_FS = `#version 300 es
 precision highp float;
-in vec3 vN, vP; uniform vec3 uCol, uSunD, uEye; uniform int uMoon; out vec4 o;
+in vec3 vN, vP; uniform vec3 uCol, uSunD, uEye; uniform int uMoon; uniform float uGlow; out vec4 o;
 void main() {
   vec3 c = uCol;
   float mu = max(dot(normalize(vN), normalize(uEye - vP)), 0.0); // towards the viewer: 1 at the middle, 0 at the limb
-  if (uMoon == 0) c *= 0.55 + 0.45 * pow(mu, 0.6); // the sun's limb darkening, so it reads as a ball
+  if (uGlow > 0.0) { o = vec4(uCol * uGlow * pow(mu, 4.0), 1.0); return; } // a faint glow round the sun: a larger shell, added
+  if (uMoon == 0) c *= 0.82 + 0.18 * pow(mu, 0.6); // a slight limb darkening, so the white sun reads as a ball
   if (uMoon == 1) c *= 0.03 + 0.97 * smoothstep(-0.04, 0.12, dot(normalize(vN), uSunD));
   o = vec4(pow(c, vec3(1.0 / 2.2)), 1.0);
 }`;
@@ -1947,13 +1948,20 @@ function drawBodies(V, P, c, eyeW) { // c: the dome's centre; eyeW: the camera
   gl.uniform3f(B('uC'), ...c);
   gl.uniform3f(B('uSunD'), ...LIGHT.sunPos); gl.uniform3f(B('uEye'), ...eyeW);
   gl.bindVertexArray(bvao);
-  for (const [dir, ang, col, moon, vis] of [[LIGHT.sunPos, SUN_ANG, LIGHT.sunBody, 0, LIGHT.sunSeen], [LIGHT.moonPos, MOON_ANG, [0.8, 0.82, 0.88], 1, LIGHT.moonSeen]]) {
+  for (const [dir, ang, col, moon, vis] of [[LIGHT.sunPos, SUN_ANG, [1, 1, 1], 0, LIGHT.sunSeen], [LIGHT.moonPos, MOON_ANG, [0.8, 0.82, 0.88], 1, LIGHT.moonSeen]]) {
     if (dir[1] <= 0 || vis < 0.05) continue; // below the cap's horizon, or hidden by the weather
     gl.uniform3f(B('uCol'), ...col); gl.uniform1i(B('uMoon'), moon);
     const D = R_BUILD; // centred on the dome's surface, so the dome cuts the ball through its middle, along the disc's own circle
     gl.uniform3f(B('uC'), c[0] + dir[0] * D, c[1] + dir[1] * D, c[2] + dir[2] * D); // the sphere's centre
     const r = D * Math.sin(ang); gl.uniform3f(B('uR'), r, r, r);
+    gl.uniform1f(B('uGlow'), 0);
     gl.drawElements(gl.TRIANGLES, bodyCount, gl.UNSIGNED_SHORT, 0);
+    if (!moon) { // the glow: a shell a third larger, its near faces added over what is behind, brightest at the sun's edge
+      gl.uniform3f(B('uR'), r * 1.35, r * 1.35, r * 1.35); gl.uniform1f(B('uGlow'), 0.6);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
+      gl.drawElements(gl.TRIANGLES, bodyCount, gl.UNSIGNED_SHORT, 0);
+      gl.disable(gl.BLEND); gl.depthMask(true); gl.disable(gl.CULL_FACE); gl.uniform1f(B('uGlow'), 0);
+    }
   }
 }
 // ---- orbit view: the ground grid in the void, and the dimensions of the cap (read R_BUILD each frame, never cached) ----
