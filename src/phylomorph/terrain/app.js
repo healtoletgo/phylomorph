@@ -2303,7 +2303,7 @@ void main() {
     for (int i = 0; i < 4; i++) {
       float fi = float(i), far = fi / 3.0;
       float t = uOrbit == 1 ? mix(t0, t1, (fi + 0.5) / 4.0) : 60.0 * pow(2.4, fi);
-      float vis = (1.0 - smoothstep(distC * 0.97, distC, t)) * (uOrbit == 1 ? 1.0 : smoothstep(20.0, 60.0, t)); // the land in front of this layer hides it; walking, nothing nearer than 60 m (those are particles)
+      float vis = (1.0 - smoothstep(distC * 0.97, distC, t)) * (uOrbit == 1 ? 1.0 : smoothstep(100.0, 140.0, t)); // the land in front of this layer hides it; walking, only the thin far layers (those are fine); the near streaks are particles
       if (vis <= 0.0) continue;
       vec3 q = rl; float pxA = uPxAng;
       if (uOrbit == 1) { vec3 dq = uEye + rn * t - uC; float rq = length(dq); q = lib(dq / rq); pxA = uPxAng * t / rq; }
@@ -2374,7 +2374,7 @@ void main() {
       float wt = smoothstep(0.0, 0.5, at) * smoothstep(6.0, 5.5, at) * smoothstep(0.26, 0.12, cellPx) * open;
       if (uOrbit == 0) t = 45.0 * pow(1.6, at);
       wt *= 1.0 - smoothstep(distC * 0.97, distC, t); // the land in front of this layer hides it
-      if (uOrbit == 0) wt *= smoothstep(45.0, 70.0, t); // walking, the near flakes are particles
+      if (uOrbit == 0) wt = 0.0; // walking, every flake is a particle in true perspective (the library's flakes keep their own screen sizes, too big far off); its whitening stays in the sky
       if (wt > 0.0) {
         float cs = cos(kk * 1.9), sn = sin(kk * 1.9);
         vec2 g = mp * n + kk * vec2(0.37, 0.61) + vec2(airA * cs + airB * sn, 0.35 * (airB * cs - airA * sn)) * (swing * vA * n);
@@ -2406,7 +2406,7 @@ out vec3 vC; out vec2 vQ; out float vA;
 `;
 const PART_VS = PART_GLSL + `
 void main() {
-  int i = gl_InstanceID; bool near = (i & 1) == 0; float B = near ? 28.0 : 120.0;
+  int i = gl_InstanceID; int cls = i % 5; float B = cls < 2 ? 8.0 : (cls < 4 ? 26.0 : 120.0); // most particles in the near boxes, a few far
   vec2 c = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0; vQ = c;
   vec3 s = h3(float(i) * 1.7 + 0.3);
   float fall = uRainMode > 0.5 ? 9.0 * (0.85 + 0.3 * s.z) : 0.9 + 0.7 * s.z;
@@ -2420,7 +2420,7 @@ void main() {
   float edge = 1.0 - smoothstep(0.38 * B, 0.5 * B, max(max(abs(rel.x), abs(rel.y)), abs(rel.z)));
   float d = length(rel);
   vA = edge;
-  if (w.y < max(hl, uWater) + 0.02 || d < 0.8) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if (w.y < max(hl, uWater) + 0.02 || d < 0.25) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float px = uPx * d;
   vec3 pos;
   if (uRainMode > 0.5) {
@@ -2430,7 +2430,7 @@ void main() {
     vA *= min(1.0, wid / wu) * (1.0 - 0.75 * (c.y * 0.5 + 0.5)) * 0.9;
     vQ = vec2(c.x, 0.0);
   } else {
-    float r = 0.012 + 0.03 * s.x * s.x, ru = max(r, 1.3 * px);
+    float r = 0.015 + 0.02 * s.x * s.x, ru = max(r, 1.3 * px); // a flake is 3-7 cm across; its screen size is that over its distance
     pos = w + (uR * c.x + uUp * c.y) * ru * 1.25;
     vA *= min(1.0, (r * r) / (ru * ru) * 1.8);
   }
