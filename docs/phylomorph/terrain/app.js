@@ -1327,7 +1327,7 @@ const bar = $('bar'), drawer = $('drawer'), hint = $('hint');
     config.sky.weather = validWeather(o, [], []); window.__skyChanged(); scheduleHash();
   };
   for (const i of Object.values(ctl)) i.oninput = moved; ty.onchange = moved;
-  t.oninput = () => { config.sky.time = +t.value; window.__skyChanged(); scheduleHash(); };
+  t.oninput = () => { config.sky.time = +t.value; window.__skyChanged(true); scheduleHash(); };
   w.onchange = () => { if (w.value === 'custom') return sync(); config.sky.weather = w.value; window.__skyChanged(); scheduleHash(); };
   window.__syncSky = sync; sync();
   row.append(tl, t, tv, wl, w, wx);
@@ -2102,7 +2102,16 @@ function initSky() {
 }
 window.addEventListener('atmo', initSky);
 // a change of time or weather (a slider, a template, a hash): the target moves, the animator eases the state toward it
-window.__skyChanged = () => { window.__syncSky?.(); if (SKY.anim) SKY.target = window.__atmo.resolveConditions(skyConditions()); };
+window.__skyChanged = (scrub = false) => {
+  window.__syncSky?.();
+  if (!SKY.anim) return;
+  SKY.target = window.__atmo.resolveConditions(skyConditions());
+  if (scrub) { // dragging the time: the sun, moon and stars go straight there (the weather still eases)
+    const c = SKY.anim.current;
+    for (const [k, v] of Object.entries(SKY.target)) if (typeof v === 'number' && /time|sun|moon|star|night|day|twilight|lunar|solar|celestial|milky/i.test(k)) c[k] = v;
+  }
+  frame();
+};
 const smooth01 = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const FOG_M = 1500; // metres: the length the weather's fog extinction is counted over (visibility, as the library gives it, scales it)
 function updateLight(S, dt, now) { // the key light from the eased state (exact, every frame); the dome's colours from the library's probe (10 per second), eased between
