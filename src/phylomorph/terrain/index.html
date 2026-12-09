@@ -60,6 +60,8 @@
   #hint { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px; background: var(--glass); color: var(--fg); font-size: 12px; pointer-events: none; transition: opacity .8s; z-index: 4; white-space: nowrap; }
   #hint.gone { opacity: 0; }
   #skybar { position: fixed; left: 16px; bottom: 60px; z-index: 4; display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; font-size: 12px; color: var(--fg); }
+  #skybar { flex-wrap: wrap; max-width: min(600px, calc(100vw - 32px)); border-radius: 18px; } #skybar .wx { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; flex-basis: 100%; } #skybar .wx input { width: 84px; }
+  #sky { cursor: default; pointer-events: none; }
   #skybar input { width: 120px; } #skybar output { min-width: 40px; } #skybar select { background: var(--glass-hi); color: var(--fg); border: 0; border-radius: 6px; padding: 2px 4px; font: inherit; }
 
   /* the editor drawer (a bottom sheet on phones) */
@@ -181,6 +183,7 @@
     .cdet .big { display: none; }
   }
 </style>
+<canvas id="sky"></canvas>
 <canvas id="c"></canvas>
 <div id="top"><div id="bar" class="glass"></div><div id="status"></div></div>
 <div id="hint" class="glass"></div>
@@ -188,5 +191,5 @@
 <script src="sources.js"></script>
 <script src="migrate.js"></script>
 <script src="templates.js"></script>
-<script type="module">import { renderCubeFaces, resolveConditions, celestialLights, DEFAULT_CAMERA, AtmosphereRenderer } from './vendor/atmosphere/atmosphere.js'; window.__atmo = { renderCubeFaces, resolveConditions, celestialLights, DEFAULT_CAMERA, AtmosphereRenderer }; window.dispatchEvent(new Event('atmo'));</script>
+<script type="module">import * as atmosphere from './vendor/atmosphere/atmosphere.js'; window.__atmo = atmosphere; window.dispatchEvent(new Event('atmo'));</script>
 <script src="app.js"></script>

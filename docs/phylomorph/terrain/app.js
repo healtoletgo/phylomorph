@@ -232,8 +232,13 @@ void main() {
   vUV = uv;
   gl_Position = uProj * uView * vec4(vPos, 1.0);
 }`;
+// the weather on the land: fog (extinction per land unit, from the eased haze, rain and snow), and the lightning, on the library's own clock and hash so a flash lands with the sky's
+const WX_GLSL = `uniform float uFogK, uT, uThunder;
+float hash11w(float n) { return fract(sin(n) * 43758.5453123); }
+float flashOf() { float c = floor(uT * 0.55), ph = fract(uT * 0.55), p1 = hash11w(c); return p1 > mix(1.05, 0.55, uThunder) ? exp(-ph * 9.0) * (0.65 + 0.35 * sin(ph * 70.0 + p1 * 30.0)) : 0.0; }`;
 const TERRAIN_FS = `#version 300 es
 precision highp float;
+${WX_GLSL}
 in vec3 vPos; in vec2 vUV; in vec3 vWall; uniform sampler2D uH, uShade; uniform vec4 uPost; uniform float uRes, uHaze, uSize, uHs; uniform vec2 uHazeR; uniform vec3 uEye, uSun, uSunCol, uSkyCol, uGndCol, uHorCol; out vec4 o;
 float H(vec2 uv) {
   float r = texture(uH, uv).x;
@@ -262,6 +267,9 @@ void main() {
   vec3 hor = uHorCol; // the sky's horizon colour (linear)
   // haze: none on the nearest land, the slider's full amount on the farthest (distances from the eye)
   col = mix(col, hor, uHaze * clamp((d - uHazeR.x) / max(uHazeR.y - uHazeR.x, 1e-4), 0.0, 1.0));
+  float fl = flashOf(); vec3 fc = vec3(0.85, 0.9, 1.1) * fl;
+  col += alb * fc * 4.0 * (0.4 + 0.6 * n.y); // a flash lights the land
+  col = mix(col, hor + fc * 0.35, 1.0 - exp(-uFogK * d)); // the weather's fog toward the sky's own colour
   o = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);
 }`;
 const tprog = program(TERRAIN_VS, TERRAIN_FS, 'terrain');
@@ -293,7 +301,7 @@ void main() {
 }`;
 const sprog = program(FULL_VS, SHADE_FS, 'shade');
 function ensureShade(b) {
-  const key = cur.hs + '|' + cur.post.join(',') + '|' + SUN.map((x) => x.toFixed(3)).join(',');
+  const key = cur.hs + '|' + cur.post.join(',') + '|' + SUNB.map((x) => x.toFixed(3)).join(',');
   if (b.shade?.key === key) return;
   const R = Math.min(b.res, 2048);
   if (!b.shade) b.shade = { tex: tex(R, R, null, gl.RG16F, gl.RG, gl.HALF_FLOAT), R, key: null };
@@ -304,7 +312,7 @@ function ensureShade(b) {
   gl.disable(gl.DEPTH_TEST);
   gl.useProgram(sprog);
   const U = (n) => gl.getUniformLocation(sprog, n);
-  gl.uniform4fv(U('uPost'), cur.post); gl.uniform1f(U('uRes'), b.res); gl.uniform1f(U('uSize'), cur.size); gl.uniform1f(U('uHs'), cur.hs); gl.uniform1f(U('uOut'), R); gl.uniform3f(U('uSun'), ...SUN);
+  gl.uniform4fv(U('uPost'), cur.post); gl.uniform1f(U('uRes'), b.res); gl.uniform1f(U('uSize'), cur.size); gl.uniform1f(U('uHs'), cur.hs); gl.uniform1f(U('uOut'), R); gl.uniform3f(U('uSun'), ...SUNB);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, b.tex); gl.uniform1i(U('uH'), 0);
   gl.bindVertexArray(emptyVao);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -370,6 +378,7 @@ void main() {
 }`;
 const WATER_FS = `#version 300 es
 precision highp float;
+${WX_GLSL}
 in vec3 vPos; in vec3 vN; uniform vec3 uEye, uSun, uSunCol, uSkyCol, uHorCol; uniform float uHaze; uniform vec2 uHazeR; out vec4 o;
 void main() {
   vec3 v = normalize(uEye - vPos);
@@ -378,6 +387,9 @@ void main() {
   vec3 col = vec3(0.004, 0.015, 0.06) * (0.6 + 0.8 * sun * dot(uSunCol, vec3(0.33))) + uSkyCol * 0.025 * (1.0 - v.y) * vN.y + uSunCol * 0.5 * spec;
   float d = length(vPos - uEye);
   col = mix(col, uHorCol, uHaze * clamp((d - uHazeR.x) / max(uHazeR.y - uHazeR.x, 1e-4), 0.0, 1.0));
+  float fl = flashOf(); vec3 fc = vec3(0.85, 0.9, 1.1) * fl;
+  col += uSkyCol * fc * 0.3;
+  col = mix(col, uHorCol + fc * 0.35, 1.0 - exp(-uFogK * d));
   o = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);
 }`;
 const wprog = program(WATER_VS, WATER_FS, 'water');
@@ -490,28 +502,13 @@ function moveEye(to, animate) {
   };
   requestAnimationFrame(step);
 }
-const SUN = (() => { const v = [0.8, 0.32, 0.5], l = Math.hypot(...v); return v.map((x) => x / l); })(); // the key light's direction (lab axes: +x east, +z south); set from the sky by bakeSky, this is the default before it
-// the light from the sky (library light API): key colour, and the dome's colours, linear; set by bakeSky
-const LIGHT = { sun: [1, 0.93, 0.8], sky: [0.35, 0.45, 0.6], gnd: [0.1, 0.12, 0.15], hor: [0.25, 0.62, 0.82], rain: 0, snow: 0, wind: 0 };
-function setLight(A, c) {
-  const state = A.resolveConditions({ time: c.time, weather: c.weather });
-  const L = A.celestialLights(state, A.DEFAULT_CAMERA, 1), key = L.key ? L[L.key] : null;
-  const d = key ? key.direction : [0, 1, 0];
-  const v = [d[0], Math.max(d[1], 0.03), -d[2]]; // library +Z is north, the lab's -Z; kept a little above the horizon so the shadow march ends
-  const l = Math.hypot(...v);
-  SUN[0] = v[0] / l; SUN[1] = v[1] / l; SUN[2] = v[2] / l;
-  LIGHT.sun = key ? key.color.map((x) => x * key.intensity) : [0, 0, 0];
-  const r = ensureProbe(A), m = r?.probe(0, state, undefined, 0, 0, { grid: [2, 2], environment: true }), e = m?.environment;
-  if (e) { LIGHT.sky = e.sky.linear; LIGHT.gnd = e.ground.linear; LIGHT.hor = e.horizon.linear; }
-  LIGHT.rain = state.rain; LIGHT.snow = state.snow; LIGHT.wind = state.wind;
-}
-let probeR = null;
-function ensureProbe(A) { // one small renderer kept for the light measurements (the cubemap bake has its own throwaway context)
-  if (!probeR) { probeR = new A.AtmosphereRenderer(document.createElement('canvas'), { compile: 'sync' }); probeR.resize(16, 16); }
-  return probeR.available ? probeR : null;
-}
+const SUN = (() => { const v = [0.8, 0.32, 0.5], l = Math.hypot(...v); return v.map((x) => x / l); })(); // the key light's direction (lab axes: +x east, +z south); set from the sky each frame (updateLight), this is the default before it
+// the light from the sky (library light API): key colour, and the dome's colours, linear; read from the live sky's eased state each frame (updateLight)
+const LIGHT = { sun: [1, 0.93, 0.8], sky: [0.35, 0.45, 0.6], gnd: [0.1, 0.12, 0.15], hor: [0.25, 0.62, 0.82], rain: 0, snow: 0, wind: 0, thunder: 0, fogK: 0, day: 1, sunVis: 1, sunDir: [0.8, 0.32, -0.5] };
+const SUNB = SUN.slice(); // the sun the shade was last baked for (the live sky moves it, the bake follows at most 5 times a second)
 const setLightUniforms = (p, U) => {
   gl.uniform3f(U('uSunCol'), ...LIGHT.sun); gl.uniform3f(U('uSkyCol'), ...LIGHT.sky); gl.uniform3f(U('uGndCol'), ...LIGHT.gnd); gl.uniform3f(U('uHorCol'), ...LIGHT.hor);
+  gl.uniform1f(U('uFogK'), pov === 'walk' ? LIGHT.fogK : 0); gl.uniform1f(U('uT'), SKY.T); gl.uniform1f(U('uThunder'), LIGHT.thunder); // the weather's fog (walk only) and the lightning's clock
 };
 const FOV = (50 * Math.PI) / 180; // vertical field of view: narrower than before, so the edges stretch less
 function showSpots() {
@@ -823,6 +820,20 @@ function validCamera(c, E, N) {
 }
 // the one place a config is read: fills every default, clamps values with a note, and reports every problem (nothing is dropped silently)
 const WEATHERS = ['clear', 'fair', 'summer', 'dappled', 'overcast', 'fog', 'rain', 'thunderstorm', 'snow', 'typhoon']; // the library's weather names
+// the weather: a preset's name, or an object in the library's own words (observation units)
+const WX_RANGE = { cloudCover: [0, 1], precipitation: [0, 100], windSpeed: [0, 40], thunder: [0, 1], visibility: [0.05, 100] };
+function validWeather(w, E, N) {
+  if (w === undefined) return 'clear';
+  if (typeof w === 'string') { if (!WEATHERS.includes(w)) E.push(`sky weather must be one of ${WEATHERS.join(', ')}, or an object { ${Object.keys(WX_RANGE).join(', ')}, precipitationType }`); return WEATHERS.includes(w) ? w : 'clear'; }
+  if (!isObj(w)) { E.push('sky weather must be a preset name or an object'); return 'clear'; }
+  const o = {};
+  for (const k of Object.keys(w)) {
+    if (k === 'precipitationType') { if (w[k] === 'rain' || w[k] === 'snow') o[k] = w[k]; else E.push("precipitationType must be 'rain' or 'snow'"); }
+    else if (WX_RANGE[k]) o[k] = rangeOf(w[k], ...WX_RANGE[k], WX_RANGE[k][0], 'weather ' + k, N);
+    else E.push(`unknown key '${k}' in sky weather`);
+  }
+  return o;
+}
 function validate(cfg) {
   const E = [], N = [];
   if (!isObj(cfg)) { E.push('config must be an object { land, sea, height, size, camera }'); cfg = {}; }
@@ -837,8 +848,7 @@ function validate(cfg) {
   const sk = isObj(cfg.sky) ? cfg.sky : {};
   if (cfg.sky !== undefined && !isObj(cfg.sky)) E.push("'sky' must be an object { time, weather }");
   for (const k of Object.keys(sk)) if (!['time', 'weather'].includes(k)) E.push(`unknown key '${k}' in sky`);
-  if (sk.weather !== undefined && !WEATHERS.includes(sk.weather)) E.push(`sky weather must be one of ${WEATHERS.join(', ')}`);
-  out.sky = { time: rangeOf(sk.time, 0, 24, 17.5, 'sky time', N), weather: WEATHERS.includes(sk.weather) ? sk.weather : 'clear' };
+  out.sky = { time: rangeOf(sk.time, 0, 24, 17.5, 'sky time', N), weather: validWeather(sk.weather, E, N) };
   out.camera = validCamera(cfg.camera, E, N);
   return { cfg: out, errors: E, notes: N };
 }
@@ -1337,17 +1347,36 @@ for (const ev of ['pointerdown', 'pointermove', 'input', 'wheel', 'keydown']) ad
 function mk(tag, css, text) { const e = document.createElement(tag); if (css) e.style.cssText = css; if (text != null) e.textContent = text; return e; }
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 const bar = $('bar'), drawer = $('drawer'), hint = $('hint');
-{ // the sky row, bottom left: time (hours) and weather, live
+{ // the sky row, bottom left: time (hours), the weather preset, and the weather in the library's own words
   const row = el('div', 'glass'); row.id = 'skybar';
   const tl = el('label', '', 'time'), t = document.createElement('input'), tv = el('output', '', '');
   t.type = 'range'; t.min = 0; t.max = 24; t.step = 0.25;
   const wl = el('label', '', 'weather'), w = document.createElement('select');
-  for (const id of WEATHERS) { const o = el('option', '', id); o.value = id; w.append(o); }
-  const sync = () => { t.value = config.sky.time; tv.textContent = config.sky.time.toFixed(2).replace(/\.?0+$/, '') + ' h'; w.value = config.sky.weather; };
-  t.oninput = () => { config.sky.time = +t.value; sync(); scheduleSky(); scheduleHash(); };
-  w.onchange = () => { config.sky.weather = w.value; scheduleSky(); scheduleHash(); };
+  for (const id of [...WEATHERS, 'custom']) { const o = el('option', '', id); o.value = id; w.append(o); }
+  const wx = el('div', 'wx'), ctl = {};
+  const slider = (label, key, lo, hi, step) => { const l = el('label', '', label), i = document.createElement('input'); i.type = 'range'; i.min = lo; i.max = hi; i.step = step; ctl[key] = i; wx.append(l, i); return i; };
+  slider('clouds', 'cloudCover', 0, 1, 0.01); slider('precipitation mm/h', 'precipitation', 0, 50, 0.5);
+  const ty = document.createElement('select'); for (const id of ['rain', 'snow']) { const o = el('option', '', id); o.value = id; ty.append(o); } wx.append(ty);
+  slider('wind m/s', 'windSpeed', 0, 30, 0.5); slider('visibility km', 'visibility', 0.3, 45, 0.1);
+  const valuesOf = () => { // the weather's values: an object's own, or a preset's
+    const wv = config.sky.weather, p = typeof wv === 'object' ? wv : window.__atmo?.WEATHER_PRESETS?.[wv] ?? {};
+    return { cloudCover: p.cloudCover ?? 0.5, precipitation: p.precipitation ?? 0, precipitationType: p.precipitationType ?? 'rain', windSpeed: p.windSpeed ?? 2, visibility: p.visibility ?? 30, thunder: p.thunder ?? 0 };
+  };
+  const sync = () => {
+    t.value = config.sky.time; tv.textContent = config.sky.time.toFixed(2).replace(/\.?0+$/, '') + ' h';
+    w.value = typeof config.sky.weather === 'string' ? config.sky.weather : 'custom';
+    const v = valuesOf(); for (const k of Object.keys(ctl)) ctl[k].value = v[k]; ty.value = v.precipitationType;
+  };
+  const moved = () => { // a slider moved: the weather is now an object, from every slider's value
+    const v = valuesOf(), o = { ...v, thunder: v.thunder };
+    for (const k of Object.keys(ctl)) o[k] = +ctl[k].value; o.precipitationType = ty.value;
+    config.sky.weather = validWeather(o, [], []); window.__skyChanged(); scheduleHash();
+  };
+  for (const i of Object.values(ctl)) i.oninput = moved; ty.onchange = moved;
+  t.oninput = () => { config.sky.time = +t.value; window.__skyChanged(); scheduleHash(); };
+  w.onchange = () => { if (w.value === 'custom') return sync(); config.sky.weather = w.value; window.__skyChanged(); scheduleHash(); };
   window.__syncSky = sync; sync();
-  row.append(tl, t, tv, wl, w);
+  row.append(tl, t, tv, wl, w, wx);
   document.body.append(row);
 }
 const tmplB = el('button', 'btn name');
@@ -1867,7 +1896,7 @@ function lookAt(e, f) {
   const s = norm(cross(f, up)), u = cross(s, f);
   return [s[0], u[0], -f[0], 0, s[1], u[1], -f[1], 0, s[2], u[2], -f[2], 0, -dot(s, e), -dot(u, e), dot(f, e), 1];
 }
-// the sky dome: a hemisphere over the land, its inside a sky baked once (renderCubeFaces) into a cubemap; re-baked only when the sky settings change
+// the sky dome (orbit view): a hemisphere over the land, its inside the live sky's cubemap, refreshed a face at a time (see skyTick)
 const DOME_VS = `#version 300 es
 precision highp float;
 uniform mat4 uView, uProj; uniform vec3 uC; uniform float uR; layout(location = 0) in vec3 aDir; out vec3 vDir;
@@ -1897,87 +1926,339 @@ let domeCount = 0;
   const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix), gl.STATIC_DRAW);
   gl.bindVertexArray(null);
 }
+// ---- the live sky: one persistent library renderer, its state eased by the library's own StateAnimator, everything we derive read from that state each frame ----
+const WRAP = 4096; // the library's clock wrap (seconds)
+const SKY = {
+  r: null, anim: null, target: null, gov: null, ok: false, canvas: $('sky'), T: 0, t0: performance.now(), last: performance.now(), lastDraw: 0,
+  size: '', scale: 1, faceI: 0, lastFace: 0, fresh: true, lastProbe: -1e9, probed: false, snowRun: 0, sig: '', lastShade: 0, mode: '', S: null,
+};
 const skyTex = gl.createTexture();
-let skyReady = false, skyTimer = 0;
-function bakeSky() {
+let skyReady = false;
+const skyConditions = () => ({ time: config.sky.time, weather: config.sky.weather, particles: { precipitation: false }, lens: { droplets: false, flare: false, vignette: false } });
+function initSky() {
   const A = window.__atmo;
-  if (!A || !config?.sky) return;
-  const t0 = performance.now();
-  setLight(A, config.sky);
-  const t1 = performance.now();
-  const faces = A.renderCubeFaces({ time: config.sky.time, weather: config.sky.weather, lens: { droplets: false, flare: false, vignette: false } }, { size: 512 });
+  if (SKY.r || !A || !config?.sky) return;
+  const r = new A.AtmosphereRenderer(SKY.canvas, { timing: true, onReady: (ok) => { SKY.ok = ok; frame(); } });
+  SKY.r = r;
+  SKY.target = A.resolveConditions(skyConditions());
+  SKY.anim = new A.StateAnimator(SKY.target);
+  SKY.gov = new A.ResolutionGovernor({ budget: 0.75 * (1000 / 30), min: 0.5 });
   gl.bindTexture(gl.TEXTURE_CUBE_MAP, skyTex);
-  faces.forEach((f, i) => gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, f));
   gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  skyReady = true; bakedKey = skyKey();
-  window.__bakeMs = performance.now() - t0; window.__lightMs = t1 - t0;
-  frame();
+  SKY.ok = r.ready;
+  requestAnimationFrame(skyTick);
 }
-window.__skyChanged = () => { window.__syncSky?.(); if (skyKey() !== bakedKey) scheduleSky(); };
-const skyKey = () => config.sky.time + config.sky.weather;
-let bakedKey = '';
-const scheduleSky = () => { clearTimeout(skyTimer); skyTimer = setTimeout(bakeSky, 120); };
-window.addEventListener('atmo', bakeSky);
-if (window.__atmo) bakeSky();
-// precipitation (walk view only): instanced rain streaks and snow flakes in a box around the eye, falling with time, wrapped in world space so they
-// hold still against the land when the eye moves; density from the weather's rain and snow amounts (the library's own are drawn in the sky bake only)
-const PRECIP_VS = `#version 300 es
-precision highp float;
-uniform mat4 uView, uProj; uniform vec3 uEye, uTint; uniform float uT, uBox, uAmt, uSnow, uWind, uN; uniform vec2 uLean;
-out float vA;
-float h1(float n) { return fract(sin(n * 91.3458) * 47453.5453); }
-void main() {
-  float id = float(gl_InstanceID), seg = float(gl_VertexID & 1);
-  vec3 h = vec3(h1(id + 0.1), h1(id + 7.7), h1(id + 3.3));
-  float vy = uSnow > 0.5 ? 0.012 + 0.012 * h.x : 0.55 + 0.25 * h.z; // fall speed, land units per second
-  vec2 sway = uSnow > 0.5 ? 0.012 * vec2(sin(uT * (0.7 + h.z) + id), cos(uT * (0.6 + h.x) + id * 1.7)) : vec2(0.0);
-  vec2 lean = uLean * vy * (uSnow > 0.5 ? 0.6 : 1.0);
-  vec3 p;
-  p.y = (fract(h.y - uT * vy / (2.0 * uBox) - uEye.y / (2.0 * uBox)) - 0.5) * 2.0 * uBox + uEye.y;
-  float fall = (p.y - uEye.y);
-  p.xz = (fract(h.xz * 1.0 + 0.37 * h1(id + 1.9) - (uEye.xz - lean * uT) / (2.0 * uBox)) - 0.5) * 2.0 * uBox + uEye.xz + sway;
-  vec3 dir = normalize(vec3(lean.x, -vy, lean.y));
-  float len = uSnow > 0.5 ? 0.0 : 0.012 + 0.008 * h.x;
-  p -= dir * len * seg;
-  gl_Position = uProj * uView * vec4(p, 1.0);
-  gl_PointSize = 1.5 + 3.5 * h.x;
-  float edge = smoothstep(uBox, uBox * 0.6, length(p - uEye));
-  vA = (id < uN ? 1.0 : 0.0) * edge * (uSnow > 0.5 ? 0.9 : 0.3 * (1.0 - 0.6 * seg));
-}`;
+window.addEventListener('atmo', initSky);
+// a change of time or weather (a slider, a template, a hash): the target moves, the animator eases the state toward it
+window.__skyChanged = () => { window.__syncSky?.(); if (SKY.anim) SKY.target = window.__atmo.resolveConditions(skyConditions()); };
+const smooth01 = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+function updateLight(S, dt, now) { // the key light from the eased state (exact, every frame); the dome's colours from the library's probe (10 per second), eased between
+  const A = window.__atmo, r = SKY.r;
+  const Ls = A.celestialLights(S, A.DEFAULT_CAMERA, 1), key = Ls.key ? Ls[Ls.key] : null;
+  const d = key ? key.direction : [0, 1, 0];
+  const v = [d[0], Math.max(d[1], 0.03), -d[2]], l = Math.hypot(...v); // library +Z is north, the lab's -Z; kept a little above the horizon so the shadow march ends
+  SUN[0] = v[0] / l; SUN[1] = v[1] / l; SUN[2] = v[2] / l;
+  LIGHT.sun = key ? key.color.map((x) => x * key.intensity) : [0, 0, 0];
+  LIGHT.sunVis = key ? key.visibility : 0;
+  LIGHT.sunDir = [d[0], d[1], -d[2]];
+  LIGHT.day = smooth01(-0.17, 0.14, Ls.sun.direction[1]);
+  const m = r.ready && now - SKY.lastProbe > 100 ? r.probe(0, S, undefined, 0, 0, { grid: [2, 2], environment: true }) : null;
+  if (m?.environment) {
+    SKY.lastProbe = now;
+    const e = m.environment, k = SKY.probed ? 1 - Math.exp(-0.1 / 0.25) : 1; SKY.probed = true; // (eased per measurement, ~0.25 s)
+    const mixTo = (a, b) => a.map((x, i) => x + (b[i] - x) * k);
+    LIGHT.sky = mixTo(LIGHT.sky, e.sky.linear); LIGHT.gnd = mixTo(LIGHT.gnd, e.ground.linear); LIGHT.hor = mixTo(LIGHT.hor, e.horizon.linear);
+  }
+  LIGHT.rain = S.rain; LIGHT.snow = S.snow; LIGHT.wind = S.wind; LIGHT.thunder = S.thunder;
+  LIGHT.fogK = (S.haze * 8 + S.rain * 2 + S.snow * 4) / (cur?.size ?? 1); // the weather's haze on the land: visibility, and what the rain and snow take from the view
+}
+function skyTick(now) {
+  requestAnimationFrame(skyTick);
+  const A = window.__atmo, r = SKY.r;
+  if (!r || document.hidden) { SKY.last = now; return; } // a hidden tab: nothing drawn, no clock
+  const dt = Math.min(0.2, (now - SKY.last) / 1000); SKY.last = now;
+  SKY.anim.step(SKY.target, dt);
+  const S = SKY.S = SKY.anim.current;
+  SKY.T = ((now - SKY.t0) / 1000) % WRAP;
+  updateLight(S, dt, now);
+  const wind = Math.min(Math.max(S.wind, 0), 1);
+  SKY.snowRun += Math.hypot(3.4 * wind ** 1.3, 1) * dt; // how far the snow has come, along the library's snowVelocity
+  // the shade (cast shadows, cavity) is baked for the sun at most 5 times a second while it moves, and once more when it stops
+  if (now - SKY.lastShade > 200 && SUN.some((x, i) => Math.abs(x - SUNB[i]) > 1e-4)) { SKY.lastShade = now; SUNB[0] = SUN[0]; SUNB[1] = SUN[1]; SUNB[2] = SUN[2]; frame(); }
+  const mode = pov === 'walk' ? 'walk' : 'orbit';
+  if (mode !== SKY.mode) { SKY.mode = mode; SKY.size = ''; SKY.fresh = true; SKY.canvas.style.display = mode === 'walk' ? '' : 'none'; }
+  if (r.ready) {
+    if (mode === 'walk') {
+      if (now - SKY.lastDraw >= 1000 / 30 - 2) { // thirty a second, the camera ours
+        SKY.lastDraw = now;
+        const sc = Math.min(devicePixelRatio || 1, 1.5) * 0.55, cw = SKY.canvas.clientWidth, ch = SKY.canvas.clientHeight;
+        const w = Math.max(1, Math.round(cw * sc * SKY.scale)), h = Math.max(1, Math.round(ch * sc * SKY.scale));
+        if (SKY.size !== w + 'x' + h) { r.resize(w, h); SKY.size = w + 'x' + h; }
+        const times = r.takeGpuTimes();
+        if (times.length) { const before = SKY.gov.scale; if (SKY.gov.update(times, Math.round(cw * sc) * Math.round(ch * sc), now) !== before) SKY.scale = SKY.gov.scale; }
+        r.render(SKY.T, S, { yaw: view.yaw, pitch: view.pitch, fov: FOV }, SKY.anim.wind, SKY.anim.evolution);
+      }
+    } else {
+      if (SKY.size !== 'cube') { r.resize(384, 384); SKY.size = 'cube'; }
+      let n = SKY.fresh ? 6 : now - SKY.lastFace >= 100 ? 1 : 0; // one face per frame, ten a second; all six when the view comes in
+      if (n) {
+        SKY.fresh = false; SKY.lastFace = now;
+        gl.bindTexture(gl.TEXTURE_CUBE_MAP, skyTex);
+        while (n--) {
+          r.render(SKY.T, S, A.CUBE_FACE_CAMERAS[SKY.faceI], SKY.anim.wind, SKY.anim.evolution);
+          gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + SKY.faceI, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, SKY.canvas);
+          SKY.faceI = (SKY.faceI + 1) % 6;
+        }
+        skyReady = true;
+      }
+    }
+  }
+  // our picture follows the sky: a redraw when the light or weather moved, every frame while something falls or flashes, and with each sky frame in walk
+  const sig = [...SUN, ...LIGHT.sun, ...LIGHT.sky, ...LIGHT.hor, S.rain, S.snow, S.haze, S.wind, S.thunder].map((x) => x.toFixed(4)).join();
+  if (sig !== SKY.sig || LIGHT.rain > 0.001 || LIGHT.snow > 0.001 || LIGHT.thunder > 0.001) { SKY.sig = sig; frame(); }
+}
+window.__perf = async (n = 30) => { // ms per our frame (drawNow, read back), and per sky frame, median of n
+  const px = new Uint8Array(4), med = (a) => a.sort((x, y) => x - y)[a.length >> 1], out = {};
+  const t = [];
+  for (let i = 0; i < n; i++) { const a = performance.now(); drawNow(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); t.push(performance.now() - a); }
+  out.draw = +med(t).toFixed(1);
+  if (SKY.r?.ready && SKY.S) {
+    const g = SKY.canvas.getContext('webgl'), s = [], cams = pov === 'walk' ? [{ yaw: view.yaw, pitch: view.pitch, fov: FOV }] : window.__atmo.CUBE_FACE_CAMERAS;
+    for (let i = 0; i < n; i++) { const a = performance.now(); SKY.r.render(SKY.T, SKY.S, cams[i % cams.length], SKY.anim.wind, SKY.anim.evolution); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); s.push(performance.now() - a); }
+    out.sky = +med(s).toFixed(1);
+  }
+  return out;
+};
+window.__skyState = () => ({ ok: SKY.ok, settled: SKY.r?.isSettled(SKY.target), scale: SKY.scale, S: SKY.S && { rain: SKY.S.rain, snow: SKY.S.snow, haze: SKY.S.haze, wind: SKY.S.wind, thunder: SKY.S.thunder } });
+
+// precipitation (our canvas's picture in, rain and snow over it out): a pass over the whole picture, with the land's depth to cut each layer where the land is nearer
+// The falling rain and snow of takustaqu/atmosphere (MIT, https://github.com/takustaqu/atmosphere), src/shaders/sky.ts: the rain's four layers of streaks, the snow's six
+// layers of flakes (snowFlake, snowLayer), their constants and how they are laid over the picture, ported to run as a pass over ours. What differs: each layer stands at a
+// distance along the view ray and is cut off where the land is nearer; in the orbit view the layers stand between where the ray enters the dome and where it leaves it,
+// with the lattice read from the dome's centre; the greying of the sky behind the rain and the whitening behind the snow stay in the sky the library draws (the land has
+// its own: uFogK in the land shader).
 const PRECIP_FS = `#version 300 es
 precision highp float;
-in float vA; uniform vec3 uTint; uniform float uSnow; out vec4 o;
+uniform sampler2D uCol, uDep;
+uniform vec2 uRes;
+uniform vec3 uEye, uS, uU, uF, uC, uSnowVel, uSunDir, uSunCol, uHor, uZen, uK;
+uniform float uP10, uP14, uSize, uR, uY0, uPxAng, uT, uRain, uSnow, uWind, uSnowRun, uDay, uSunVis;
+uniform int uOrbit;
+out vec4 o;
+const float TAU = 6.2831853;
+float h12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+vec2 hash21(float p) { vec3 p3 = fract(vec3(p) * vec3(0.1031, 0.1030, 0.0973)); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.xx + p3.yz) * p3.zy); }
+vec3 hash32(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); p3 += dot(p3, p3.yxz + 33.33); return fract((p3.xxy + p3.yzz) * p3.zyx); }
+float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h12(i), h12(i + vec2(1, 0)), f.x), mix(h12(i + vec2(0, 1)), h12(i + vec2(1, 1)), f.x), f.y); }
+vec3 lib(vec3 v) { return vec3(v.x, v.y, -v.z); } // the library's +Z is north, the lab's -Z
+
+vec2 snowFlake(vec2 f, vec2 ch, float want, vec4 k, float drawn) {
+  vec3 hv = hash32(ch);
+  float pick = hv.z - (1.0 - want);
+  if (pick < 0.0) return vec2(0.0);
+  vec2 q = f - (0.2 + 0.6 * hv.xy);
+  float size = mix(0.50, 1.0, min(pick / want, 1.0));
+  float rad0 = min(k.x * size, 0.45 / drawn);
+  float rad = max(rad0, k.w);
+  float reach = rad * drawn * 1.13 + 0.08 * k.y;
+  if (dot(q, q) > reach * reach) return vec2(0.0);
+  vec3 hs = hash32(ch + 5.3);
+  if (k.y > 0.0) {
+    float ph = uT * (0.9 + 1.5 * hs.x) + hs.y * 6.2832;
+    q += vec2(sin(ph), 0.35 * cos(ph * 0.73 + hs.z * 6.2832)) * (0.08 * k.y);
+  }
+  float th = hs.z * 6.2832 + uT * (hs.y - 0.5) * 2.6;
+  vec2 turn = vec2(cos(th), sin(th));
+  q.y /= drawn;
+  vec2 qr = vec2(turn.x * q.x + turn.y * q.y, (turn.x * q.y - turn.y * q.x) * (1.0 + 0.5 * hs.x));
+  float d = length(qr);
+  float edge = rad * (1.0 + 0.12 * k.y * (qr.x * qr.x * qr.x - 3.0 * qr.x * qr.y * qr.y) / (d * d * d + 1e-7));
+  float a = smoothstep(edge, edge * k.z * (rad0 / rad), d);
+  a *= (rad0 * rad0) / (rad * rad) * mix(1.0, 1.0 / drawn, 0.3) * smoothstep(0.0, 0.06, pick);
+  vec2 e = min(f, 1.0 - f);
+  a *= smoothstep(0.0, 0.07, min(e.x, e.y));
+  return vec2(a, a * (0.88 + 0.26 * hs.y));
+}
+vec2 snowLayer(vec2 g, float n, float run, float kk, float on, vec4 k, float drawn) {
+  float y = g.y - run;
+  float row = floor(y);
+  float x = g.x + hash21(row * 1.37 + kk * 13.0).x * 4.0;
+  float col = floor(x);
+  vec2 f = vec2(x - col, y - row);
+  vec2 ch = vec2(mod(col, n), row) + kk * vec2(37.1, 91.7);
+  vec2 c = snowFlake(f, ch, min(on, 1.0), k, drawn);
+  if (on > 1.0) c += snowFlake(f, ch + vec2(19.7, 53.1), on - 1.0, k, drawn);
+  return c;
+}
+
 void main() {
-  float a = vA;
-  if (uSnow > 0.5) { vec2 c = gl_PointCoord - 0.5; a *= smoothstep(0.5, 0.15, length(c)); }
-  if (a <= 0.003) discard;
-  o = vec4(uTint, a);
+  ivec2 ip = ivec2(gl_FragCoord.xy);
+  vec4 sc = texelFetch(uCol, ip, 0);
+  float dep = texelFetch(uDep, ip, 0).r;
+  vec2 nd = gl_FragCoord.xy / uRes * 2.0 - 1.0;
+  vec3 dv = uF + uS * (nd.x * uK.x) + uU * ((nd.y + uK.z) * uK.y);
+  float dl = length(dv); vec3 rn = dv / dl;
+  float distD = 1e9; // along this ray, to the land (or the dome's inside)
+  if (dep < 0.99999) { float z = -uP14 / (dep * 2.0 - 1.0 + uP10); distD = -z * dl; }
+  float t0 = 0.0, t1 = 1e9; bool live = true;
+  if (uOrbit == 1) { // the stretch of the ray inside the dome (a hemisphere standing on the sea level)
+    vec3 oc = uEye - uC; float b = dot(oc, rn), c = dot(oc, oc) - uR * uR, disc = b * b - c;
+    if (disc < 0.0) live = false;
+    else {
+      float sq = sqrt(disc); t0 = max(-b - sq, 0.0); t1 = -b + sq;
+      if (rn.y > 1e-5) t0 = max(t0, (uY0 - uEye.y) / rn.y); else if (rn.y < -1e-5) t1 = min(t1, (uY0 - uEye.y) / rn.y); else if (uEye.y < uY0) live = false;
+      if (t1 <= t0) live = false;
+    }
+  }
+  if (!live) { o = sc; return; }
+  vec3 rl = lib(rn);
+  vec3 disp = sc.a > 0.5 ? sc.rgb : mix(uHor, uZen, smoothstep(0.0, 0.6, rl.y)); // what is behind: our picture, or the sky's colour where there is none
+  vec3 rgb = sc.rgb; float a = sc.a;
+
+  if (uRain > 0.001) {
+    float rain = 0.0;
+    float sheetAt = 0.0;
+    for (int i = 0; i < 4; i++) {
+      float fi = float(i), far = fi / 3.0;
+      float t = uOrbit == 1 ? mix(t0, t1, (fi + 0.5) / 4.0) : uSize * 0.04 * pow(2.4, fi);
+      float vis = 1.0 - smoothstep(distD * 0.97, distD, t); // the land in front of this layer hides it
+      if (vis <= 0.0) continue;
+      vec3 q = rl; float pxA = uPxAng;
+      if (uOrbit == 1) { vec3 dq = uEye + rn * t - uC; float rq = length(dq); q = lib(dq / rq); pxA = uPxAng * t / rq; }
+      float lean = atan(mix(0.06, 1.2, smoothstep(0.3, 1.0, uWind)));
+      vec3 from = vec3(sin(lean), cos(lean), 0.0);
+      float fromY = dot(q, from);
+      float rAz = atan(q.x * from.y - q.y * from.x, q.z);
+      float rEl = asin(clamp(fromY, -1.0, 1.0));
+      float cosEl = sqrt(max(0.0, 1.0 - fromY * fromY));
+      float sheet = vnoise(vec2(rAz * 2.6 + uT * 0.13, rEl * 0.8 + uT * 0.35));
+      float colsV = 60.0 * pow(1.9, fi), dropsV = 1.2 * pow(1.6, fi), speed = 2.6 * pow(1.28, fi), len = 0.45 * pow(0.85, fi), wide = 2.2 * pow(0.78, fi);
+      float cols = floor(TAU / 0.88 * colsV);
+      float gx = rAz / TAU * cols;
+      float colId = mod(floor(gx), cols) + fi * 57.0;
+      vec2 hc = hash21(colId * 1.37 + fi * 91.0);
+      float cyc = rEl / 0.88 * dropsV + uT * speed * (0.8 + 0.4 * hc.x) + hc.y * 13.0;
+      float drop = fract(cyc);
+      vec2 hp = hash21(colId * 2.71 + floor(cyc) * 7.31 + fi * 3.1);
+      float there = step(1.0 - min((0.10 + 0.72 * uRain) * mix(0.55, 1.0, far), 0.55), hp.x);
+      there *= step(fract(hc.x * 23.7 + hc.y * 5.1), cosEl);
+      float colA = TAU / cols * max(cosEl, 0.3);
+      float hw = max(wide * (0.86 / 720.0), pxA) * 0.5 / colA;
+      float x = abs(fract(gx) - 0.5 - (hp.y - 0.5) * (1.0 - 2.0 * hw));
+      float line = smoothstep(hw, hw * 0.15, x);
+      float l = len * (0.6 + 0.8 * fract(hp.x * 17.3));
+      float streak = smoothstep(l, 0.0, drop) * smoothstep(0.0, 0.012, drop);
+      rain += vis * there * line * streak * mix(0.40, 0.80, far) * (0.35 + 1.0 * fract(hp.y * 31.7)) * mix(1.0, 0.5 + sheet, far);
+    }
+    vec3 glint = mix(vec3(0.26, 0.29, 0.36), vec3(0.80, 0.84, 0.90), uDay);
+    float over = smoothstep(-0.06, 0.06, dot(disp - glint, vec3(0.30, 0.59, 0.11)));
+    vec3 c = mix(max(glint, disp), disp * 0.84, over);
+    float w = clamp(rain, 0.0, 1.0) * (0.28 + 0.32 * uRain) * smoothstep(0.0, 0.02, uRain);
+    rgb = rgb * (1.0 - w) + c * w; a = a + w * (1.0 - a);
+  }
+
+  if (uSnow > 0.001) {
+    vec2 sq = rl.xz / (1.0 + max(rl.y, -0.4));
+    vec2 gp = sq * 2.0 + vec2(uT * 0.45, uT * 0.12);
+    float airA = vnoise(gp) - 0.5;
+    float airB = vnoise(gp * 1.13 + vec2(31.7, 11.3)) - 0.5;
+    float squall = vnoise(sq * 1.3 + vec2(uT * 0.045 + 5.0, 2.0 - uT * 0.011));
+    float spd = length(uSnowVel);
+    vec3 vd = uSnowVel / spd;
+    vec3 tone = mix(vec3(0.52, 0.55, 0.62), vec3(0.97, 0.98, 1.0), uDay) * mix(1.0, 0.92, smoothstep(0.02, 0.80, rl.y));
+    vec2 acc = vec2(0.0);
+    float radius = 0.20 * mix(0.70, 1.0, uSnow);
+    float fill = (0.08 + 0.90 * uSnow + uSnow * uSnow * uSnow) * mix(1.30, 0.65, uSnow);
+    float swing = (0.14 + 0.08 * uWind) / TAU;
+    for (int i = 0; i < 6; i++) {
+      float fi = float(i);
+      vec3 q = rl; float pxA = uPxAng, t;
+      if (uOrbit == 1) { t = mix(t0, t1, (fi + 0.5) / 6.0); vec3 dq = uEye + rn * t - uC; float rq = length(dq); q = lib(dq / rq); pxA = uPxAng * t / rq; }
+      float along = clamp(dot(q, vd), -0.9998, 0.9998);
+      float off = sqrt(1.0 - along * along);
+      vec2 mp = vec2(atan(q.x * vd.y - q.y * vd.x, q.z), 0.5 * log((1.0 + along) / (1.0 - along))) / TAU;
+      float lod = uOrbit == 1 ? 0.5 : 0.5 - 2.4067 * log(off);
+      float lodI = min(floor(lod), 4.0), lodF = lod - lodI;
+      float across = spd * pow(off, 0.4);
+      float drawn = 1.0 + 0.20 * across + 0.90 * max(across - 1.15, 0.0);
+      float cols = 84.0 * pow(1.5152, fi - lodI);
+      float vA = 0.34 * pow(0.78, fi - lodI);
+      float px = pxA / (TAU * off);
+      float open = smoothstep(0.02, 0.05, off);
+      float kk = fi - lodI, at = fi + lodF;
+      float far = clamp((at - 0.5) * 0.2, 0.0, 1.0);
+      float n = floor(cols + 0.5);
+      float cellPx = px * n;
+      float wt = smoothstep(0.0, 0.5, at) * smoothstep(6.0, 5.5, at) * smoothstep(0.26, 0.12, cellPx) * open;
+      if (uOrbit == 0) t = uSize * 0.03 * pow(1.6, at);
+      wt *= 1.0 - smoothstep(distD * 0.97, distD, t); // the land in front of this layer hides it
+      if (wt > 0.0) {
+        float cs = cos(kk * 1.9), sn = sin(kk * 1.9);
+        vec2 g = mp * n + kk * vec2(0.37, 0.61) + vec2(airA * cs + airB * sn, 0.35 * (airB * cs - airA * sn)) * (swing * vA * n);
+        float shape = i < 3 ? 1.0 - smoothstep(2.0, 3.0, at) : 0.0;
+        vec4 k = vec4(radius, shape, mix(0.30, 0.65, far), min(1.1 * cellPx, 0.20));
+        float on = min(fill * mix(0.22, 1.0, sqrt(far)), 1.0 + smoothstep(2.5, 3.5, at));
+        wt *= mix(0.95, 0.85, far) * mix(1.0, 0.55 + 0.90 * squall, far);
+        acc += snowLayer(g, n, uSnowRun * vA * n / TAU, kk, on, k, drawn) * wt;
+      }
+    }
+    float cov = acc.x, lum = acc.y;
+    vec3 flake = tone * (lum / max(cov, 1e-4));
+    flake += uSunCol * (0.30 * uSunVis * uDay * exp(-acos(clamp(dot(rn, uSunDir), -1.0, 1.0)) * 2.5));
+    float w = clamp(cov, 0.0, 1.0) * 0.92 * smoothstep(0.0, 0.06, uSnow);
+    rgb = rgb * (1.0 - w) + flake * w; a = a + w * (1.0 - a);
+  }
+  o = vec4(rgb, a);
 }`;
-const pprog = program(PRECIP_VS, PRECIP_FS, 'precip');
-const PBOX = 0.14;
-const precipAmount = () => Math.max(LIGHT.rain, LIGHT.snow);
-function drawPrecip(V, P, e) {
-  const amt = precipAmount();
-  if (pov === 'orbit' || amt <= 0.01) return;
-  const snow = LIGHT.snow > LIGHT.rain, N = Math.round(amt * (snow ? 3000 : 5000));
+const pprog = program(FULL_VS, PRECIP_FS, 'precip');
+const PT = { w: 0, h: 0, ms: null, res: null }; // a multisampled target for the scene, and its resolve (colour and depth textures)
+function ensureTarget(w, h) {
+  if (PT.w === w && PT.h === h) return;
+  if (PT.ms) { gl.deleteFramebuffer(PT.ms.fb); gl.deleteRenderbuffer(PT.ms.c); gl.deleteRenderbuffer(PT.ms.d); gl.deleteFramebuffer(PT.res.fb); gl.deleteTexture(PT.res.c); gl.deleteTexture(PT.res.d); }
+  const S = Math.min(4, gl.getParameter(gl.MAX_SAMPLES));
+  const mk = (internal) => { const rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, S, internal, w, h); return rb; };
+  const ms = { fb: gl.createFramebuffer(), c: mk(gl.RGBA8), d: mk(gl.DEPTH_COMPONENT24) };
+  gl.bindFramebuffer(gl.FRAMEBUFFER, ms.fb);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, ms.c);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, ms.d);
+  const t2 = (internal, fmt, type) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, internal, w, h, 0, fmt, type, null); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); return t; };
+  const res = { fb: gl.createFramebuffer(), c: t2(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE), d: t2(gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT) };
+  gl.bindFramebuffer(gl.FRAMEBUFFER, res.fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, res.c, 0);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, res.d, 0);
+  Object.assign(PT, { w, h, ms, res });
+}
+const precipOn = () => SKY.ok && (LIGHT.rain > 0.001 || LIGHT.snow > 0.001) && (pov === 'walk' || skyReady);
+function drawPrecip(V, P, e, w, h) { // the resolved scene to the screen with rain and snow over it
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, PT.ms.fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, PT.res.fb);
+  gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
   gl.useProgram(pprog);
-  const Q = (n) => gl.getUniformLocation(pprog, n);
-  gl.uniformMatrix4fv(Q('uView'), false, V); gl.uniformMatrix4fv(Q('uProj'), false, P);
-  gl.uniform3f(Q('uEye'), ...e);
-  const tint = LIGHT.hor.map((x) => Math.min(1, 0.35 + x * 1.5) ** (1 / 2.2));
-  gl.uniform3f(Q('uTint'), ...tint);
-  gl.uniform1f(Q('uT'), performance.now() / 1000); gl.uniform1f(Q('uBox'), PBOX); gl.uniform1f(Q('uSnow'), snow ? 1 : 0);
-  gl.uniform1f(Q('uN'), N); gl.uniform1f(Q('uAmt'), amt);
-  const w = (LIGHT.wind * 0.5) * (snow ? 0.4 : 1);
-  gl.uniform2f(Q('uLean'), -w * 0.5, w * 0.1); gl.uniform1f(Q('uWind'), LIGHT.wind);
-  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+  const Q = (n) => gl.getUniformLocation(pprog, n), orbitV = pov === 'orbit', ft = P[5], asp = ft / P[0];
+  gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, PT.res.c); gl.uniform1i(Q('uCol'), 4);
+  gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, PT.res.d); gl.uniform1i(Q('uDep'), 5);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.uniform2f(Q('uRes'), w, h);
+  gl.uniform3f(Q('uEye'), ...e); gl.uniform3f(Q('uS'), V[0], V[4], V[8]); gl.uniform3f(Q('uU'), V[1], V[5], V[9]); gl.uniform3f(Q('uF'), -V[2], -V[6], -V[10]);
+  gl.uniform3f(Q('uK'), asp / ft, 1 / ft, P[9]);
+  gl.uniform1f(Q('uP10'), P[10]); gl.uniform1f(Q('uP14'), P[14]);
+  const y0 = (cur.water ?? 0) * (cur.hs ?? 1), size = cur.size ?? 1;
+  gl.uniform3f(Q('uC'), 0, y0, 0); gl.uniform1f(Q('uR'), size * 0.5); gl.uniform1f(Q('uY0'), y0); gl.uniform1f(Q('uSize'), size);
+  gl.uniform1i(Q('uOrbit'), orbitV ? 1 : 0);
+  gl.uniform1f(Q('uPxAng'), FOV / h / (0.55 * SKY.scale)); // a pixel of the sky the library draws, in radians: the streaks are as fine as there
+  gl.uniform1f(Q('uT'), SKY.T); gl.uniform1f(Q('uRain'), LIGHT.rain); gl.uniform1f(Q('uSnow'), LIGHT.snow); gl.uniform1f(Q('uWind'), LIGHT.wind);
+  gl.uniform1f(Q('uSnowRun'), SKY.snowRun); gl.uniform3f(Q('uSnowVel'), -3.4 * Math.min(Math.max(LIGHT.wind, 0), 1) ** 1.3, -1, 0);
+  gl.uniform1f(Q('uDay'), LIGHT.day); gl.uniform1f(Q('uSunVis'), LIGHT.sunVis);
+  gl.uniform3f(Q('uSunDir'), ...LIGHT.sunDir);
+  const sm = Math.max(...LIGHT.sun, 1e-4); gl.uniform3f(Q('uSunCol'), ...LIGHT.sun.map((x) => x / sm));
+  const disp = (c) => c.map((x) => Math.min(1, x ** (1 / 2.2)));
+  gl.uniform3f(Q('uHor'), ...disp(LIGHT.hor)); gl.uniform3f(Q('uZen'), ...disp(LIGHT.sky));
   gl.bindVertexArray(emptyVao);
-  if (snow) gl.drawArraysInstanced(gl.POINTS, 0, 1, N); else gl.drawArraysInstanced(gl.LINES, 0, 2, N);
-  gl.depthMask(true); gl.disable(gl.BLEND);
-  frame(); // falling is motion: keep drawing while it falls
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 // every redraw request goes through one requestAnimationFrame (the latest state wins); drawNow is for loops already inside a frame and for reading the canvas
 let queued = false, dirty = false;
@@ -1995,11 +2276,12 @@ function drawNow() {
   const dpr = Math.min(devicePixelRatio || 1, 1.5);
   const w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  const precip = precipOn(); // with rain or snow the picture goes to a target first, then to the screen with them laid over it
+  if (precip) { ensureTarget(w, h); gl.bindFramebuffer(gl.FRAMEBUFFER, PT.ms.fb); } else gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.viewport(0, 0, w, h);
-  // outside the dome (orbit) black; in walk the sky's horizon colour
-  const bg = (pov === 'orbit' ? [0, 0, 0] : LIGHT.hor).map((x) => x ** (1 / 2.2));
-  gl.clearColor(bg[0], bg[1], bg[2], 1);
+  // outside the dome (orbit) black; in walk nothing (the library's own sky shows behind this canvas), or the horizon's colour until it is there
+  const live = pov === 'walk' && SKY.ok, bg = (pov === 'orbit' ? [0, 0, 0] : LIGHT.hor).map((x) => x ** (1 / 2.2));
+  gl.clearColor(bg[0], bg[1], bg[2], live ? 0 : 1);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST);
   let f, e;
@@ -2059,7 +2341,7 @@ function drawNow() {
   gl.bindVertexArray(wvao);
   gl.drawArrays(gl.TRIANGLES, 0, pov === 'orbit' ? 9 * WSEG : 3 * WSEG);
   gl.disable(gl.POLYGON_OFFSET_FILL);
-  if (skyReady) { // the dome last: the land occludes it; its far inside shows behind the land; no haze
+  if (skyReady && pov === 'orbit') { // the dome last: the land occludes it; its far inside shows behind the land; no haze
     gl.useProgram(dprog);
     const D = (n) => gl.getUniformLocation(dprog, n);
     gl.uniformMatrix4fv(D('uView'), false, V);
@@ -2075,7 +2357,7 @@ function drawNow() {
     gl.drawElements(gl.TRIANGLES, domeCount, gl.UNSIGNED_SHORT, 0);
     gl.disable(gl.CULL_FACE);
   }
-  drawPrecip(V, P, e);
+  if (precip) drawPrecip(V, P, e, w, h);
 }
 
 canvas.addEventListener('dblclick', () => { if (pov === 'orbit') { fit(); draw(); scheduleHash(); } });
