@@ -6,6 +6,7 @@ const DEMO = 1000;
 const $ = (id) => document.getElementById(id);
 const canvas = $('c');
 // a phone: touch and a small screen. It starts a tier lower (see the governor, QUALITY) and its canvas has no multisampled back buffer
+const T0 = performance.now();
 const PHONE = (navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches) && Math.min(screen.width, screen.height) <= 820;
 const gl = canvas.getContext('webgl2', { antialias: !PHONE });
 gl.getExtension('EXT_color_buffer_float');
@@ -134,7 +135,7 @@ const EYE = 1.7; // a standing person's eyes above the ground, in metres
 // the world: land is built to a fixed radius, as nested square levels of the same land centred on the eye (clipmap-like), each LRES across: 1 m a texel at the finest, ~590 m at the coarsest
 const R_MAX = 300000, R_EARTH = 6371000, NL = 10, LRES = 1024, MAP_M = 4000;
 // the world is only as big as can be seen from the eye: R_VIS (m), eased toward rGoal (the horizon from the eye over the land's highest point, the visibility, 300 km at most, 2 km at least)
-let R_VIS = R_MAX, rGoal = R_MAX, rSnap = true, rLast = 0, rHold = false; // rHold: a thumbnail is drawing, with its own eye and land: R_VIS stays as set
+let R_VIS = R_MAX, rGoal = R_MAX, rSnap = true, rLast = 0;
 const LEVELS_M = [1000, 2000, 4000, 8000, 16000, 32000, 64000, 128000, 256000, 600000];
 
 // bake: runs the piece's shader at iTime 0, frame 0 over a domain `size` times the demo's own, at the same feature scale.
@@ -231,20 +232,29 @@ const TIERS = [
   { rays: 0, na: 288, lres: 512, dpr: 1, msaa: 0, skyRes: 0.55, skyFps: 24, cloud: 0.5, faceW: 128, faceO: 192, faceMs: 300, faceOMs: 300, part: 3000, spl: 400 },
   { rays: 0, na: 192, lres: 512, dpr: 0.75, msaa: 0, skyRes: 0.45, skyFps: 20, cloud: 0.5, faceW: 128, faceO: 128, faceMs: 450, faceOMs: 450, part: 1500, spl: 200 },
 ];
-const GOV = { tier: PHONE ? 2 : 0, pinned: false, ms: [], since: 0, lastBusy: 0, drawn: 0, skyDrew: false, failUntil: [], gpu: null, gpuSky: null, q: [], raf: 0, shown: '', fpsAt: 0 };
+// a phone, and every tier from the third down, is held to what a phone's memory carries: levels 512, no multisampled target, small mirror cubes, few particles, a small sky
+for (let i = 0; i < TIERS.length; i++) if (PHONE || i >= 2) { const t = TIERS[i]; t.lres = 512; t.msaa = 0; t.faceW = Math.min(t.faceW, 128); t.faceO = Math.min(t.faceO, 128); t.part = Math.min(t.part, 3000); t.skyRes = Math.min(t.skyRes, 0.5); t.skyFps = Math.min(t.skyFps, 30); }
+const GOV = { log: [], rebakeAt: 0, rebakeTimer: 0, tier: PHONE ? 2 : 0, pinned: false, ms: [], since: 0, lastBusy: 0, drawn: 0, skyDrew: false, failUntil: [], gpu: null, gpuSky: null, q: [], raf: 0, shown: '', fpsAt: 0 };
 let QT = TIERS[GOV.tier], LVRES = QT.lres; // LVRES: the texels across a level (512 at the lower tiers)
 setDensity(QT.na);
 function applyTier(i) {
   GOV.tier = i; QT = TIERS[i];
+  GOV.log.push(`${((performance.now() - T0) / 1000).toFixed(1)}s tier ${i}`); if (GOV.log.length > 40) GOV.log.shift();
   setDensity(QT.na); // the mesh is rebuilt on the next draw
-  if (QT.lres !== LVRES) { // the levels are baked again at the new size
-    LVRES = QT.lres; freeAll(GX);
-    if (LV) { dropLevels(LV); LV = null; }
-    rebuild(false);
-  }
+  settleLevels();
   PART_MAX = QT.part; SPLASH_MAX = QT.spl;
   if (SKY.r) { SKY.size = ''; SKY.fresh = true; SKY.r.cloudScale = QT.cloud; applyRays(); }
   frame();
+}
+// the levels are baked again at a new resolution only when the tier's differs from the one on show, and not more than once in 10 s (a later tier change settles it then)
+function settleLevels() {
+  if (QT.lres === LVRES) return;
+  const wait = GOV.rebakeAt + 10000 - performance.now();
+  if (wait > 0) { if (!GOV.rebakeTimer) GOV.rebakeTimer = setTimeout(() => { GOV.rebakeTimer = 0; settleLevels(); }, wait + 20); return; }
+  GOV.rebakeAt = performance.now(); GOV.log.push(`${((performance.now() - T0) / 1000).toFixed(1)}s levels ${LVRES} -> ${QT.lres}`);
+  LVRES = QT.lres; GX.res = LVRES; freeAll(GX);
+  if (LV) { dropLevels(LV); LV = null; }
+  rebuild(false);
 }
 // iOS kills a WebGL context under memory pressure: say so, and start afresh when it can be had again (every texture and buffer went with it)
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); window.__ctxLost = (window.__ctxLost ?? 0) + 1; const st = $('status'); if (st) st.textContent = 'graphics context lost, restoring...'; });
@@ -1410,7 +1420,7 @@ async function landOf1(list, size, X, ctx) {
 }
 // the land to show: the final land, in metres
 const buildFinal = (c, X) => landOf(c.land, MAP_M / DEMO, { res: LRES, ...X, off: [0, 0] }); // the map: the land round the centre, for places
-const GX = { cache: new Map(), used: new Set(), res: LRES, off: [0, 0] };
+const GX = { cache: new Map(), used: new Set(), res: LVRES, off: [0, 0] };
 function trim(X, trash, cap = 8) {
   for (const [k, l] of X.cache) { if (X.cache.size <= cap) break; if (!X.used.has(k)) { X.cache.delete(k); trash.push(l); } }
 }
@@ -1893,15 +1903,11 @@ function sliderRow(q, get, set, toggle) {
 }
 let waterSync = () => {};
 function syncWater() { waterSync(); }
-const pv = el('div'); pv.id = 'pv';
-const pvImg = el('img'), pvTxt = el('div');
-pv.append(pvImg, pvTxt);
-document.body.append(pv);
 
 function modal(title) {
   const ov = el('div', 'ov'), box = el('div', 'mbox'), h = el('div', 'mhead'), grid = el('div', 'grid');
   const x = el('button', 'ico', '✕'); x.title = 'close'; x.setAttribute('aria-label', 'close');
-  const close = () => { pv.style.display = 'none'; ov.remove(); removeEventListener('keydown', key); };
+  const close = () => { ov.remove(); removeEventListener('keydown', key); };
   const key = (e) => { if (e.key === 'Escape') close(); };
   x.onclick = close; ov.onclick = (e) => { if (e.target === ov) close(); };
   addEventListener('keydown', key);
@@ -1910,19 +1916,6 @@ function modal(title) {
   return { grid, close };
 }
 
-// thumbnails: our own render, made one at a time in the background, cached by the config's JSON; <img>s wait on them by key
-const thumbs = new Map(), thumbImgs = new Map();
-const thumbKey = (cfg) => 'mtn-tpl7-' + JSON.stringify({ ...complete(cfg), camera: undefined, sky: undefined });
-const tplKey = (t) => thumbKey(t.config);
-// an op's thumbnail: a source alone; a filter or merge on an Elevated-style land (a merge with its default `with`)
-const ELEV_NOISE = { op: 'noise', type: 'gradient', scale: 0.278, octaves: 7, gain: 0.5, damping: 1 };
-const opThumb = (d) => ({ version: 3, size: 3000, height: 1000, land: d.group === 'source' ? [{ op: d.op }] : [ELEV_NOISE, { op: d.op, ...(d.multi ? { lands: [DEFAULT_WITH] } : d.group === 'merge' ? { with: DEFAULT_WITH } : {}) }], sea: 0.3 });
-function bindThumb(im, cfg) {
-  startPreviews();
-  const key = thumbKey(cfg), u = thumbs.get(key);
-  if (u) im.src = u; else { if (!thumbImgs.has(key)) thumbImgs.set(key, new Set()); thumbImgs.get(key).add(im); }
-}
-function setThumb(key, url) { thumbs.set(key, url); for (const im of thumbImgs.get(key) ?? []) im.src = url; thumbImgs.delete(key); }
 // ---- the step catalog: lives in the drawer column; the land stays visible and highlighting a step tries it on the real land ----
 const tryTag = el('div'); tryTag.id = 'trying'; document.body.append(tryTag);
 const valueLine = (q) => q.options ? `${q.label}: ${q.options.join(' / ')} (default ${q.def})` : `${q.label}: default ${q.def}, range ${q.min} to ${q.max}`;
@@ -1972,10 +1965,9 @@ function openCatalog(groups, current, list, k) {
       if (q && !(d.name + ' ' + d.help).toLowerCase().includes(q)) continue;
       shown.push(d.op);
       const b = el('div', 'item' + (d.op === current ? ' cur' : '') + (d.op === hi ? ' hi' : '')); b.dataset.op = d.op; b.setAttribute('role', 'button'); b.tabIndex = -1; b.title = d.help;
-      const im = el('img'); im.alt = ''; im.draggable = false; bindThumb(im, opThumb(d));
       const tx = el('div', 'tx'); tx.append(el('div', 'nm', d.name), el('div', 'one', d.help));
       const add = iconBtn(replacing ? IC.check : IC.plus, `${replacing ? 'use' : 'add'} ${d.name}`, 'addb');
-      b.append(im, tx, add);
+      b.append(tx, add);
       b.onpointerenter = (e) => { if (e.pointerType === 'mouse' && hi !== d.op) setHi(d.op); };
       b.onclick = () => end(d.op);
       listEl.append(b);
@@ -2010,88 +2002,11 @@ function openGallery() {
   const m = modal('Templates'), here = templateName();
   TEMPLATES.forEach((t) => {
     const tile = el('div', 'tile' + (t.name === here ? ' on' : '')); tile.tabIndex = 0; tile.setAttribute('role', 'button');
-    const im = el('img', 'pic'); im.alt = ''; im.draggable = false; im.style.aspectRatio = '2';
-    bindThumb(im, t.config);
-    tile.append(im, el('div', 'nm', t.name));
+    tile.append(el('div', 'nm', t.name));
     const pick = () => { m.close(); setConfig({ ...t.config, sky: config.sky, camera: { mode: 'walk', ...t.config.camera, time: config.camera.time } }); /* the weather and the time are the viewer's, not the template's */ renderPanel(); syncWater(); rebuild(true); scheduleHash(); };
     tile.onclick = pick; tile.onkeydown = (e) => { if (e.key === 'Enter') pick(); };
     m.grid.append(tile);
   });
-}
-
-async function renderPreview(cfg) {
-  const c = complete(cfg), trash = [], X = { cache: new Map(), used: new Set(), res: LRES };
-  const b = await buildFinal(c, X);
-  const L = levelSet(4);
-  await bakeLevels(c, L, [0, 0], 4, X);
-  const lo = b.lo, hi = b.hi, size = MAP_M;
-  const info = { b, size, lo, hi, base: Math.min(lo, c.sea) - 0.08 * Math.max(1, hi - lo), top: Math.max(hi, c.sea), water: c.sea };
-  const saved = { cur, pov, orbit: { ...orbit }, eye, vy: view.yaw, vp: view.pitch, LV, R: R_VIS };
-  LV = L; R_VIS = R_MAX; rHold = true;
-  // a tile is two squares side by side: an overview from above (aimed at the highest peak, the sun across the view) and a first-person view
-  // (a high, visible target whose face to us is lit, looked at across the sun, never into it)
-  const R = b.Sres, toWorld = (v) => v;
-  const cx = (i) => ((i + 0.5) / R - 0.5) * size;
-  const inDisc = (x, z) => x * x + z * z < (size * size) / 4;
-  let pk = 0;
-  for (let k = 1; k < b.S.length; k++) if (b.S[k] > b.S[pk] && inDisc(cx(k % R), cx(Math.floor(k / R)))) pk = k;
-  const peak = [cx(pk % R), b.S[pk], cx(Math.floor(pk / R))];
-  const lake = waterSpots(b.S, R, info.water, size)[0];
-  const ci = Math.floor(R / 2), ch = toWorld(b.S[ci * R + ci]);
-  const ex = lake ? lake.eye : [0, Math.max(ch, info.water) + EYE, 0];
-  const sl = Math.hypot(SUN[0], SUN[2]), sx = SUN[0] / sl, sz = SUN[2] / sl; // the sun's azimuth
-  const span = Math.max(1e-6, toWorld(hi) - toWorld(lo)), cell = size / R, step = 4;
-  let bs = -1e9, tx = peak[0], tz = peak[2];
-  for (let j = step; j < R - step; j += step) for (let i = step; i < R - step; i += step) {
-    const x = cx(i), z = cx(j), dd = Math.hypot(x - ex[0], z - ex[2]);
-    if (dd < 0.02 * size || !inDisc(x, z)) continue;
-    const hN = (toWorld(b.S[j * R + i]) - toWorld(lo)) / span;
-    const gx = (toWorld(b.S[j * R + i + 1]) - toWorld(b.S[j * R + i - 1])) / (2 * cell), gz = (toWorld(b.S[(j + 1) * R + i]) - toWorld(b.S[(j - 1) * R + i])) / (2 * cell);
-    const lit = (-gx * SUN[0] + SUN[1] - gz * SUN[2]) / Math.hypot(gx, 1, gz);
-    const fx = (x - ex[0]) / dd, fz = (z - ex[2]) / dd;
-    const side = Math.abs(fx * sz - fz * sx) - 0.5 * Math.max(0, fx * sx + fz * sz); // across the sun, not into it
-    const sc = hN - (1.5 * dd) / size + 0.8 * side + 0.8 * Math.min(1, Math.max(0, (lit - 0.3) / 0.4));
-    if (sc > bs) { bs = sc; tx = x; tz = z; }
-  }
-  const c2 = mk('canvas'); c2.width = 640; c2.height = 320;
-  const g2 = c2.getContext('2d');
-  const half = (k) => { // the middle square of the page canvas
-    drawNow();
-    const w = canvas.width, h = canvas.height, sw = Math.min(w, h);
-    g2.drawImage(canvas, (w - sw) / 2, (h - sw) / 2, sw, sw, k * 320, 0, 320, 320);
-  };
-  cur = info; pov = 'orbit';
-  const oy = Math.atan2(-sz * 0.94 - sx * 0.34, -(sx * 0.94 - sz * 0.34)); // looks across the sun, a little away from it
-  Object.assign(orbit, { dist: 900, yaw: oy, pitch: 0.6, tx: peak[0], ty: peak[1], tz: peak[2] });
-  half(0);
-  pov = 'walk'; eye = ex; view.yaw = Math.atan2(tx - ex[0], -(tz - ex[2])); view.pitch = 0;
-  half(1);
-  const url = c2.toDataURL('image/jpeg', 0.82);
-  cur = saved.cur; pov = saved.pov; Object.assign(orbit, saved.orbit); eye = saved.eye; view.yaw = saved.vy; view.pitch = saved.vp; LV = saved.LV; R_VIS = saved.R; rHold = false;
-  dropLevels(L);
-  draw();
-  for (const t of trash) gl.deleteTexture(t);
-  freeAll(X);
-  return url;
-}
-
-let previewsOn = false;
-function startPreviews() { if (previewsOn || /[?&]test/.test(location.search)) return; previewsOn = true; setTimeout(previewLoop, 300); } // thumbnails render only once something shows one: each is a full bake and two draws on the main thread
-async function previewLoop() {
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const all = [...TEMPLATES.map((t) => t.config), ...Object.values(OPS).map(opThumb)];
-  for (const cfg of all) {
-    const key = thumbKey(cfg);
-    let url = null;
-    try { url = localStorage.getItem(key); } catch {}
-    if (!url) {
-      while (building || performance.now() - lastInteract < 1000) await sleep(300);
-      await sleep(400);
-      try { url = await renderPreview(cfg); } catch (e) { console.error('preview', key.slice(0, 80), e); continue; }
-      try { localStorage.setItem(key, url); } catch {}
-    }
-    setThumb(key, url);
-  }
 }
 
 // the drawer: the whole config, live
@@ -2178,7 +2093,7 @@ function stepCard(list, k, path) {
   const st = list[k], d = OPS[st.op], key = `${path}${k + 1}`, box = el('section', 'card step');
   box.dataset.key = key; if (openKeys.has(key)) box.classList.add('open');
   const hd = el('div', 'chead');
-  const tog = el('button', 'tog'), im = el('img'); im.alt = ''; bindThumb(im, opThumb(d));
+  const tog = el('button', 'tog');
   tog.type = 'button'; tog.dataset.f = key + 'toggle'; tog.setAttribute('aria-label', `step ${key}: show or hide its values`);
   const sum = el('div', 'sumtxt'), l1 = el('div', 'l1'), l2 = el('div', 'l2');
   l1.append(el('span', 'idx', key), el('span', 'nm', d.name));
@@ -2189,7 +2104,7 @@ function stepCard(list, k, path) {
     l2.textContent = dg.join(' · ') + (st.with ? `${dg.length ? ' · ' : ''}with: ${withNames(st.with)}` : '');
   };
   digest();
-  sum.append(l1, l2); tog.append(im, sum);
+  sum.append(l1, l2); tog.append(sum);
   tog.onclick = () => toggleOpen(key);
   const mv = (to) => edit(() => { const [s] = list.splice(k, 1); list.splice(to, 0, s); });
   if (st.off) box.classList.add('off');
@@ -2209,8 +2124,8 @@ function stepCard(list, k, path) {
   } else hd.append(el('span', 'ico spacer'));
   box.append(hd);
   const bod = el('div', 'cbod');
-  const chip = el('button', 'chip'), im2 = el('img'); im2.alt = ''; bindThumb(im2, opThumb(d));
-  chip.type = 'button'; chip.append(im2, el('span', 'nm', d.name), el('span', 'car', 'Change'));
+  const chip = el('button', 'chip');
+  chip.type = 'button'; chip.append(el('span', 'nm', d.name), el('span', 'car', 'Change'));
   chip.onclick = () => openCatalog(k === 0 ? ['source'] : ['filter', 'merge'], st.op, list, k);
   bod.append(chip, el('div', 'help', d.help));
   if (d.seeded || st.seed !== undefined) {
@@ -2275,6 +2190,10 @@ function debugText() {
   lines.push('// places:');
   cur.spots.forEach((p, k) => lines.push(`//   ${k}${k === spot ? '*' : ' '} ${p.label} ${v3(p.eye)}`));
   lines.push(`// frame ms: ${measureFrame()}`);
+  lines.push(`// edit sheet open: ${document.body.classList.contains('edit')}, inset ${insetNow}px, innerHeight ${innerHeight}, sky canvas ${SKY.canvas.width}x${SKY.canvas.height}`);
+  { const m = window.__mem(); lines.push(`// gpu memory (est. MB): ${m.total} (${Object.entries(m).filter(([k]) => k !== 'total').map(([k, v]) => k + ' ' + v).join(', ')})`); }
+  lines.push(`// graphics context: ${gl.isContextLost() ? 'LOST' : 'ok'}, losses ${window.__ctxLost ?? 0}, restored ${window.__ctxRestored ? 'yes' : 'no'}`);
+  lines.push(`// tier changes: ${GOV.log.join('; ') || 'none'}`);
   lines.push(`// canvas: ${canvas.width}x${canvas.height} (css ${canvas.clientWidth}x${canvas.clientHeight}, dpr ${devicePixelRatio})`);
   return lines.join('\n') + '\n' + JSON.stringify(snapshot(), null, 2);
 }
@@ -3222,11 +3141,9 @@ function drawNow() {
   try { drawScene(); } finally { tqEnd(tq); }
 }
 function drawScene() {
-  TRI.n = 0; TRI.calls = 0; TRI.frames++;
-  if (!rHold) {
-    if (easeRadius()) frame();
-    if (nBake() > LV.n && !building) relevel();
-  }
+  TRI.n = 0; TRI.calls = 0; TRI.frames++; window.__t1 ??= Math.round(performance.now());
+  if (easeRadius()) frame();
+  if (nBake() > LV.n && !building) relevel();
   ensureShade(LV);
   const dpr = Math.min(devicePixelRatio || 1, QT.dpr);
   const w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
@@ -3316,8 +3233,21 @@ function drawScene() {
 
 
 // headless check: builds each config, reads the debug text back as JSON
-window.__preview = renderPreview;
 window.__cur = () => cur;
+// an estimate of the graphics memory we hold, in MB (levels with mips, the mesh heights, the scene targets, the sky's cubes and its own canvas)
+window.__mem = () => {
+  const mb = (b) => +(b / 1048576).toFixed(1), m = {}, N = LV ? NL : 0;
+  m.levels = mb(N * LVRES * LVRES * 4 * (4 / 3) + N * LVRES * LVRES * 4);
+  m.lands = mb(GX.cache.size * GX.res * GX.res * 4);
+  m.mesh = mb(BANDS.reduce((a, B) => a + (B.nb + 3) * B.n * 4, 0));
+  m.canvas = mb(canvas.width * canvas.height * 8);
+  m.target = PT.ms ? mb(PT.w * PT.h * 8 * (PT.s + 1)) : 0;
+  const fw = (SKY.faceSz ?? []).reduce((a, x) => a + (x || 0) ** 2, 0) * 4 * (4 / 3);
+  m.skyCube = mb(fw); m.fogCube = mb(6 * FOG_PX * FOG_PX * 4 * (4 / 3));
+  m.skyCanvas = mb(SKY.canvas.width * SKY.canvas.height * 4 * 3);
+  m.total = +Object.values(m).reduce((a, b) => a + b, 0).toFixed(1);
+  return m;
+};
 window.__radius = () => ({ R: Math.round(R_VIS), goal: Math.round(rGoal), levels: LV?.n, vis: Math.round(walkVisM()), hEye: +(eye[1] - (cur.water ?? 0)).toFixed(1), top: Math.round(cur.top - (cur.water ?? 0)) });
 window.__test = async (cases) => {
   const out = [];
