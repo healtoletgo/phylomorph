@@ -2312,6 +2312,8 @@ const SKY = {
   r: null, anim: null, target: null, gov: null, ok: false, canvas: $('sky'), T: 0, t0: performance.now(), last: performance.now(), lastDraw: 0,
   size: '', scale: 1, faceI: 0, lastFace: 0, fresh: true, lastProbe: -1e9, sigAt: -1e9, probed: false, snowRun: 0, sig: '', lastShade: 0, mode: '', S: null,
 };
+// how far the true horizon (the sea's edge on the curved Earth) sits below level, seen from the eye: sqrt(2h / R)
+const horizonDip = () => Math.sqrt((2 * Math.max(1, eye[1] - (cur?.water ?? 0))) / R_EARTH);
 const skyTex = gl.createTexture();
 let skyReady = false;
 // the sky is drawn dry: falling rain or snow is ours (particles), and greys nothing; the clouds slider sets how overcast it is, visibility how thick the air
@@ -2420,7 +2422,7 @@ function skyTick(now) {
         }
         const w = Math.max(1, Math.round(cw * sc * SKY.scale)), h = Math.max(1, Math.round(ch * sc * SKY.scale));
         if (SKY.size !== w + 'x' + h) { r.resize(w, h); SKY.size = w + 'x' + h; }
-        r.render(SKY.T, S, { yaw: view.yaw, pitch: view.pitch, fov: FOV }, SKY.anim.wind, SKY.anim.evolution);
+        r.render(SKY.T, S, { yaw: view.yaw, pitch: view.pitch + horizonDip(), fov: FOV }, SKY.anim.wind, SKY.anim.evolution); // the sky's horizon lowered to the true one: from a height the sea's edge dips below level, and the library's dark ground would show in the gap
       }
     } else {
       // the dome shows these faces only when we draw, and in orbit we draw when the light or weather moves (or something falls or flashes): so they are redrawn for a second and a half after a change, and not while all is still
