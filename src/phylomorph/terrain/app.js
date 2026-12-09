@@ -632,11 +632,10 @@ function visibilityM() {
   return km * 1000;
 }
 function fitTarget() {
-  const top = cur.top ?? 200, base = cur.base ?? -200;
-  const ty = (top + base) / 2;
+  const rim = (cur.water ?? 0) - R_BUILD ** 2 / (2 * R_EARTH), ty = rim + 0.4 * R_BUILD; // the middle of the dome
   const asp = canvas.clientWidth / canvas.clientHeight;
   const half = Math.min(FOV_ORBIT / 2, Math.atan(Math.tan(FOV_ORBIT / 2) * asp));
-  return { ty, dist: (R_BUILD / Math.sin(half)) * 0.92 }; // the whole cap in the window
+  return { ty, dist: (R_BUILD / Math.sin(half)) * 1.3 }; // the whole dome in the window, with room for its dimensions
 }
 function fit() {
   if (!cur) return;
@@ -1375,11 +1374,7 @@ const fitB = el('button', 'btn icon');
 fitB.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>';
 fitB.title = 'zoom to fit (or double-click the land)'; fitB.setAttribute('aria-label', 'zoom to fit');
 fitB.onclick = () => { if (pov !== 'orbit') setPov('orbit'); fit(); draw(); scheduleHash(); };
-const youB = el('button', 'btn icon on');
-youB.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/></svg>';
-youB.title = 'you are here (from above)'; youB.setAttribute('aria-label', 'you are here'); youB.setAttribute('aria-pressed', 'true');
-youB.onclick = () => { showYou = !showYou; youB.classList.toggle('on', showYou); youB.setAttribute('aria-pressed', String(showYou)); draw(); };
-bar.append(tmplB, seg, fitB, youB, editB);
+bar.append(tmplB, seg, fitB, editB);
 function toggleDrawer(open = !document.body.classList.contains('edit')) { document.body.classList.toggle('edit', open); editB.classList.toggle('on', open); }
 function templateName() {
   const k = JSON.stringify({ ...config, camera: undefined });
@@ -1933,24 +1928,17 @@ let bodyCount = 0;
 // the discs as the library draws them, not the real bodies: the moon's disc is 0.046 rad across its radius (sky.ts), the sun's
 // blown core is DEFAULT_SUN_DISC (3.39 degrees) across and reads white to nearly twice that (README "The sun")
 const SUN_ANG = ((3.39 / 2) * 1.8 * Math.PI) / 180, MOON_ANG = 0.046;
-// "you are here" from above: a bright pin, 3 km tall in the world, over where the first-person eye stands, and
-// beside it the person at their true height (1.7 m), a fixed size in the world, so the land growing or shrinking round them reads
-let showYou = true;
-function drawYou(V, P, camW, mid) {
+// the person at their true height (1.7 m), beside the first-person spot: a fixed size in the world, depth-tested
+function drawPerson(V, P, camW, mid) {
   const d2 = (eye[0] - mid[0]) ** 2 + (eye[2] - mid[1]) ** 2, g = [eye[0], eye[1] - EYE - d2 / (2 * R_EARTH), eye[2]]; // the ground under the eye, on the drawn curve
-  const h = 3000, w = h * 0.035; // a fixed height in the world, a tall mountain's, so the land changing size round it reads
   gl.useProgram(bprog);
   const B = (n) => gl.getUniformLocation(bprog, n);
   gl.uniformMatrix4fv(B('uView'), false, V); gl.uniformMatrix4fv(B('uProj'), false, P);
-  gl.uniform3f(B('uEye'), ...camW); gl.uniform1i(B('uMoon'), 0); gl.uniform3f(B('uCol'), 1.0, 0.18, 0.55);
+  gl.uniform3f(B('uEye'), ...camW); gl.uniform1i(B('uMoon'), 0); gl.uniform3f(B('uCol'), 1.0, 0.85, 0.2);
   gl.bindVertexArray(bvao);
-  const ball = (c, r) => { gl.uniform3f(B('uC'), ...c); gl.uniform3f(B('uR'), ...r); gl.drawElements(gl.TRIANGLES, bodyCount, gl.UNSIGNED_SHORT, 0); };
-  gl.disable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); // the pin shows through the mountains, so the spot is never lost (its near faces only)
-  ball([g[0], g[1] + h / 2, g[2]], [w, h / 2, w]); // the stem
-  ball([g[0], g[1] + h, g[2]], [h * 0.12, h * 0.12, h * 0.12]); // the head
   gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
-  gl.uniform3f(B('uCol'), 1.0, 0.85, 0.2);
-  ball([g[0] + 1.2, g[1] + 0.85, g[2]], [0.25, 0.85, 0.25]); // the person, 1.7 m, true size
+  gl.uniform3f(B('uC'), g[0] + 1.2, g[1] + 0.85, g[2]); gl.uniform3f(B('uR'), 0.25, 0.85, 0.25);
+  gl.drawElements(gl.TRIANGLES, bodyCount, gl.UNSIGNED_SHORT, 0);
 }
 function drawBodies(V, P, c, eyeW) { // c: the dome's centre; eyeW: the camera
   gl.useProgram(bprog);
@@ -1967,6 +1955,95 @@ function drawBodies(V, P, c, eyeW) { // c: the dome's centre; eyeW: the camera
     const r = D * Math.sin(ang); gl.uniform3f(B('uR'), r, r, r);
     gl.drawElements(gl.TRIANGLES, bodyCount, gl.UNSIGNED_SHORT, 0);
   }
+}
+// ---- orbit view: the ground grid in the void, and the dimensions of the cap (read R_BUILD each frame, never cached) ----
+const dc0 = (mid) => [mid[0], (cur.water ?? 0) - R_BUILD ** 2 / (2 * R_EARTH), mid[1]]; // the rim's drawn sea level, under the cap's centre
+const GRID_VS = `#version 300 es
+precision highp float;
+uniform mat4 uView, uProj; uniform float uY, uHalf; out vec2 vXZ;
+void main() {
+  vec2 c = vec2(float(gl_VertexID & 1), float((gl_VertexID >> 1) & 1)) * 2.0 - 1.0; // a strip of four corners
+  vXZ = c * uHalf; gl_Position = uProj * uView * vec4(vXZ.x, uY, vXZ.y, 1.0);
+}`;
+const GRID_FS = `#version 300 es
+precision highp float;
+in vec2 vXZ; uniform float uHalf; uniform vec3 uEye; out vec4 o;
+float lines(float s, float strength) { // antialiased lines every s metres; gone when the cells are under a few pixels
+  vec2 p = vXZ / s, fw = max(fwidth(p), vec2(1e-9));
+  vec2 g = abs(fract(p - 0.5) - 0.5) / fw;
+  float line = 1.0 - min(min(g.x, g.y), 1.0);
+  float cell = 1.0 / max(fw.x, fw.y); // the cell's size in pixels
+  return line * strength * smoothstep(3.0, 14.0, cell);
+}
+void main() {
+  float v = lines(1000.0, 0.10) + lines(10000.0, 0.17) + lines(100000.0, 0.26) + lines(1000000.0, 0.36);
+  float d = length(vXZ - uEye.xz);
+  v *= 1.0 - smoothstep(0.25 * uHalf, 0.95 * uHalf, length(vXZ)); // toward the horizon
+  v *= 1.0 / (1.0 + d / 3.0e6);
+  o = vec4(vec3(min(v, 0.4)), 1.0); // the lines are drawn as the display value: subtle grey on black
+}`;
+const gprog = program(GRID_VS, GRID_FS, 'grid');
+const evao = gl.createVertexArray();
+function drawGrid(V, P, e, c) {
+  gl.useProgram(gprog);
+  const G = (n) => gl.getUniformLocation(gprog, n);
+  gl.uniformMatrix4fv(G('uView'), false, V); gl.uniformMatrix4fv(G('uProj'), false, P);
+  gl.uniform1f(G('uY'), c[1]); gl.uniform1f(G('uHalf'), 6e6); gl.uniform3f(G('uEye'), ...e);
+  gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(2, 2); // behind the land where the rim meets the plane
+  gl.bindVertexArray(evao);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  gl.disable(gl.POLYGON_OFFSET_FILL);
+}
+const NS = 'http://www.w3.org/2000/svg';
+const dimSvg = document.createElementNS(NS, 'svg');
+dimSvg.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden';
+const dimPath = document.createElementNS(NS, 'path'), dimArrows = document.createElementNS(NS, 'path');
+dimPath.setAttribute('stroke', 'rgba(225,230,240,.75)'); dimPath.setAttribute('stroke-width', '1'); dimPath.setAttribute('fill', 'none');
+dimArrows.setAttribute('fill', 'rgba(225,230,240,.85)');
+const dimLabels = [0, 1].map(() => { const t = document.createElementNS(NS, 'text'); t.setAttribute('fill', 'rgba(235,238,245,.9)'); t.setAttribute('font-size', '12'); t.setAttribute('font-family', 'system-ui, sans-serif'); t.setAttribute('paint-order', 'stroke'); t.setAttribute('stroke', '#000'); t.setAttribute('stroke-width', '3'); return t; });
+dimSvg.append(dimPath, dimArrows, ...dimLabels);
+document.body.appendChild(dimSvg);
+const dimHide = () => { dimSvg.style.display = 'none'; };
+const fmtLen = (m) => (m < 1000 ? Math.round(m) + ' m' : +(m / 1000).toPrecision(3) + ' km');
+function dimensions(V, P, w, h, c) {
+  const cw = canvas.clientWidth, ch = canvas.clientHeight;
+  const proj = (p) => { // world -> CSS pixels, or null behind the camera
+    const x = V[0] * p[0] + V[4] * p[1] + V[8] * p[2] + V[12], y = V[1] * p[0] + V[5] * p[1] + V[9] * p[2] + V[13], z = V[2] * p[0] + V[6] * p[1] + V[10] * p[2] + V[14];
+    const cx = P[0] * x, cy = P[5] * y + P[9] * z, cwv = P[11] * z; // P[9] is the lens shift (0 in orbit)
+    if (cwv <= 0) return null;
+    return [(cx / cwv * 0.5 + 0.5) * cw, (0.5 - cy / cwv * 0.5) * ch];
+  };
+  const R = R_BUILD, rt = [Math.cos(orbit.yaw), 0, Math.sin(orbit.yaw)];
+  let fh = [Math.sin(orbit.yaw), 0, -Math.cos(orbit.yaw)];
+  { const p1 = proj([c[0] + fh[0] * R, c[1], c[2] + fh[2] * R]), p2 = proj([c[0] - fh[0] * R, c[1], c[2] - fh[2] * R]); if (p1 && p2 && p1[1] > p2[1]) fh = [-fh[0], 0, -fh[2]]; } // so that -fh points at the camera: the near rim
+  const at = (dx, dy, dz) => proj([c[0] + dx, c[1] + dy, c[2] + dz]);
+  const off = 1.12 * R, v0 = 1.1 * R; // the diameter line runs in front of the near rim
+  const pts = {
+    A: at(-rt[0] * R, 0, -rt[2] * R), B: at(rt[0] * R, 0, rt[2] * R),
+    A2: at(-rt[0] * R - fh[0] * off, 0, -rt[2] * R - fh[2] * off), B2: at(rt[0] * R - fh[0] * off, 0, rt[2] * R - fh[2] * off),
+    V0: at(rt[0] * v0, 0, rt[2] * v0), V1: at(rt[0] * v0, R, rt[2] * v0), T: at(0, R, 0),
+  };
+  const inside = (p) => p && p[0] > 0 && p[0] < cw && p[1] > 0 && p[1] < ch;
+  const showD = inside(pts.A) && inside(pts.B) && inside(pts.A2) && inside(pts.B2), showH = inside(pts.V0) && inside(pts.V1) && inside(pts.T) && inside(pts.A);
+  if (!showD && !showH) { dimHide(); return; }
+  dimSvg.style.display = '';
+  let d = '', ar = '';
+  const seg = (p, q) => { d += `M${p[0].toFixed(1)} ${p[1].toFixed(1)}L${q[0].toFixed(1)} ${q[1].toFixed(1)}`; };
+  const arrow = (tip, from) => { // a small head at tip, pointing away from `from`
+    const dx = tip[0] - from[0], dy = tip[1] - from[1], l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, s = 8, wd = 2.6;
+    ar += `M${tip[0].toFixed(1)} ${tip[1].toFixed(1)}L${(tip[0] - ux * s + uy * wd).toFixed(1)} ${(tip[1] - uy * s - ux * wd).toFixed(1)}L${(tip[0] - ux * s - uy * wd).toFixed(1)} ${(tip[1] - uy * s + ux * wd).toFixed(1)}Z`;
+  };
+  const label = (t, text, x, y, anchor) => { t.textContent = text; t.setAttribute('x', x.toFixed(1)); t.setAttribute('y', y.toFixed(1)); t.setAttribute('text-anchor', anchor); t.style.display = ''; };
+  dimLabels.forEach((t) => (t.style.display = 'none'));
+  if (showD) {
+    seg(pts.A, pts.A2); seg(pts.B, pts.B2); seg(pts.A2, pts.B2); arrow(pts.A2, pts.B2); arrow(pts.B2, pts.A2);
+    label(dimLabels[0], fmtLen(2 * R), (pts.A2[0] + pts.B2[0]) / 2, (pts.A2[1] + pts.B2[1]) / 2 + 15, 'middle');
+  }
+  if (showH) {
+    seg(pts.B, pts.V0); seg(pts.T, pts.V1); seg(pts.V0, pts.V1); arrow(pts.V0, pts.V1); arrow(pts.V1, pts.V0);
+    label(dimLabels[1], fmtLen(R), pts.V0[0] + 8, (pts.V0[1] + pts.V1[1]) / 2 + 4, 'start');
+  }
+  dimPath.setAttribute('d', d); dimArrows.setAttribute('d', ar);
 }
 // ---- the live sky: one persistent library renderer, its state eased by the library's own StateAnimator, everything we derive read from that state each frame ----
 const WRAP = 4096; // the library's clock wrap (seconds)
@@ -2355,10 +2432,11 @@ function drawNow() {
     e = eye;
   }
   const V = lookAt(e, f);
-  const fov = pov === 'orbit' ? FOV_ORBIT : FOV, ft = 1 / Math.tan(fov / 2), asp = w / h, nr = pov === 'orbit' ? Math.max(1, orbit.dist * 0.002) : 0.5, fr = 2.2 * R_BUILD + (pov === 'orbit' ? orbit.dist : 0);
+  const fov = pov === 'orbit' ? FOV_ORBIT : FOV, ft = 1 / Math.tan(fov / 2), asp = w / h, nr = pov === 'orbit' ? Math.max(1, orbit.dist * 0.002) : 0.5, fr = pov === 'orbit' ? Math.max(2.2 * R_BUILD + orbit.dist, 6e6) : 2.2 * R_BUILD;
   const mid = pov === 'orbit' ? [orbit.tx, orbit.tz] : [e[0], e[2]]; // the rings' centre and the curve's: the eye, or the target
   const P = [ft / asp, 0, 0, 0, 0, ft, 0, 0, 0, 0, (fr + nr) / (nr - fr), -1, 0, 0, (2 * fr * nr) / (nr - fr), 0];
   if (pov !== 'orbit') P[9] = ft * Math.tan(view.pitch); // shift lens: slide the picture instead of tilting
+  if (pov === 'orbit') drawGrid(V, P, e, dc0(mid));
   gl.useProgram(tprog);
   const U = (n) => gl.getUniformLocation(tprog, n);
   gl.uniformMatrix4fv(U('uView'), false, V);
@@ -2399,7 +2477,7 @@ function drawNow() {
     const D = (n) => gl.getUniformLocation(dprog, n);
     gl.uniformMatrix4fv(D('uView'), false, V);
     gl.uniformMatrix4fv(D('uProj'), false, P);
-    const dc = [mid[0], (cur.water ?? 0) - R_BUILD ** 2 / (2 * R_EARTH), mid[1]]; // the dome rests on the cap's rim, at the rim's drawn sea level
+    const dc = dc0(mid); // the dome rests on the cap's rim, at the rim's drawn sea level
     drawBodies(V, P, dc, e);
     gl.useProgram(dprog);
     gl.uniform3f(D('uC'), ...dc);
@@ -2413,7 +2491,7 @@ function drawNow() {
     gl.drawElements(gl.TRIANGLES, domeCount, gl.UNSIGNED_SHORT, 0);
     gl.disable(gl.CULL_FACE);
   }
-  if (pov === 'orbit' && showYou) drawYou(V, P, e, mid); // after the dome: the pin shows in front of the sky too
+  if (pov === 'orbit') { drawPerson(V, P, e, mid); dimensions(V, P, w, h, dc0(mid)); } else dimHide();
   if (precip) drawPrecip(V, P, e, w, h);
 }
 
