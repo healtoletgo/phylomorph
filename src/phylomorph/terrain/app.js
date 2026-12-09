@@ -297,7 +297,7 @@ float hazeAmt(float d) { return 1.0 - exp(-3.912 * d / uVis); } // the standard 
 uniform samplerCube uSkyC; uniform float uFogSky; // walking: the sky's own colour in the view direction, so far fogged land is the sky and leaves no band against it
 vec3 fogCol(vec3 p, vec3 eye, vec3 hor) {
   if (uFogSky < 0.5) return hor;
-  vec3 d = normalize(p - eye); d.y = max(d.y, 0.02); d = normalize(d); // not below the horizon: the library's ground is not the sky
+  vec3 d = normalize(p - eye); d.y = max(d.y, 0.004); d = normalize(d); // just above the horizon: the sky's own colour at its edge (a higher clamp left the live sky's darker horizon band as a strip above the fogged land); the library's ground is not the sky
   return pow(texture(uSkyC, vec3(d.x, d.y, -d.z)).rgb, vec3(2.2));
 }`;
 // where the mesh's vertices stand: band b has rows of NA segments, row 0 and the last a skirt (the same ring hung below the surface, to close the seam with the next band), the rows between rings 0..nb
