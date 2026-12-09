@@ -40,3 +40,11 @@ Ported from takustaqu/atmosphere (https://github.com/takustaqu/atmosphere), MIT-
 with their constants and blending, from `src/shaders/sky.ts`. Changed: each layer stands at a distance along the view ray and
 is cut off where our land is nearer; in the orbit view the layers stand inside the dome. The sky itself (clouds, mist, whiteout,
 lightning) is the library's, drawn by its own renderer.
+
+## the water (the sea shader, `WATER_FS` in app.js)
+
+Ported from takustaqu/atmosphere (https://github.com/takustaqu/atmosphere), MIT-licensed, the same licence text as
+`vendor/atmosphere/LICENSE`: the sea's waves (`waveSlope`, `waveSlopeHeight`, the swell and chop constants), its Fresnel mix of mirror and
+deep water, and its whitecaps (Monahan's coverage, the foam field), from `src/shaders/sky.ts`. Changed: the mirror reads our live sky cubemap
+(clouds included), waves stand at world positions, rain roughens the chop, the sun/moon glitter comes from our key light; no cloud shadows,
+fog bend or polarizer.

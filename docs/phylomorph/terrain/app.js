@@ -388,15 +388,86 @@ void main() {
   vN = nn;
   gl_Position = uProj * uView * vec4(vPos, 1.0);
 }`;
+// The water's top is shaded as the library's sea is (ported from takustaqu/atmosphere, MIT, src/shaders/sky.ts "Sea": see LICENSES.md): a mirror of the live
+// sky cubemap, Fresnel against the water's own dark green-blue, the key light's path scattered by the slopes of swell and wind chop, whitecaps in high wind.
+// Changed: waves stand at world positions (metres / 1.6, the library's eye-height unit) so they do not follow the eye; the clouds are mirrored too (the
+// cubemap holds them); the mirror's own sun/moon term is the key light from LIGHT; no cloud shadows, fog bend or polarizer; the wind's heading is the lab's axes.
 const WATER_FS = `#version 300 es
 precision highp float;
 ${WX_GLSL}
-in vec3 vPos; in vec3 vN; uniform vec3 uEye, uSun, uSunCol, uSkyCol, uHorCol; uniform float uHaze; uniform vec2 uHazeR; out vec4 o;
+in vec3 vPos; in vec3 vN; uniform vec3 uEye, uSun, uSunCol, uSkyCol, uHorCol, uKey; uniform float uHaze, uWind, uRain, uDay, uSunVis, uPxAng, uHaveSky, uWalk; uniform vec2 uHazeR; uniform samplerCube uSkyC; out vec4 o;
+vec2 waveSlope(vec2 p, vec2 k, float a, float w, float t) { return a * k * cos(dot(k, p) - w * t); }
+vec3 waveSlopeHeight(vec2 p, vec2 k, float a, float w, float t) { float ph = dot(k, p) - w * t; return vec3(a * k * cos(ph), a * sin(ph)); }
+float hash21w(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash21w(i), hash21w(i + vec2(1, 0)), f.x), mix(hash21w(i + vec2(0, 1)), hash21w(i + vec2(1, 1)), f.x), f.y); }
 void main() {
   vec3 v = normalize(uEye - vPos);
-  float sun = max(dot(vN, uSun), 0.0);
-  float spec = vN.y > 0.5 ? pow(max(dot(reflect(-uSun, vN), v), 0.0), 60.0) : 0.0;
-  vec3 col = vec3(0.004, 0.015, 0.06) * (0.6 + 0.8 * sun * dot(uSunCol, vec3(0.33))) + uSkyCol * 0.025 * (1.0 - v.y) * vN.y + uSunCol * 0.5 * spec;
+  vec3 col;
+  if (vN.y <= 0.5) { // the wall (orbit): as before
+    float sun = max(dot(vN, uSun), 0.0);
+    col = vec3(0.004, 0.015, 0.06) * (0.6 + 0.8 * sun * dot(uSunCol, vec3(0.33))) + uSkyCol * 0.025 * (1.0 - v.y) * vN.y;
+  } else {
+    vec3 rd = -v;
+    const float EYEH = 1.6; // the library's unit: the eye's height in metres
+    vec2 wp = vPos.xz / EYEH;
+    float dist = length(uEye - vPos) / EYEH; // along the view (fades the waves before they fall under a pixel)
+    float t = uT;
+    vec2 wdir = normalize(vec2(1.0, -0.15)); // the wind's heading (the lab's +z is the library's -z)
+    vec2 wperp = vec2(-wdir.y, wdir.x);
+    vec2 slope = vec2(0.0);
+    float sw = 0.4 * (1.0 - smoothstep(200.0, 600.0, dist)); // swell: fixed at the library's default
+    slope += waveSlope(wp, wdir * 0.157, 0.60 * sw, 0.9802, t);
+    slope += waveSlope(wp, (wdir * 0.94 + wperp * 0.34) * 0.233, 0.30 * sw, 1.1996, t);
+    slope += waveSlope(wp, (wdir * 0.88 - wperp * 0.48) * 0.105, 0.50 * sw, 0.8008, t);
+    float chb = max(0.35 + 0.65 * uWind, 0.35 + 0.9 * uRain); // chop follows the wind; rain roughens it
+    float ch = chb * (1.0 - smoothstep(20.0, 60.0, dist));
+    float crest = 0.0;
+    if (ch > 0.001) {
+      vec3 c = waveSlopeHeight(wp, (wdir * 0.62 + wperp * 0.78) * 2.09, 0.030 * ch, 3.580, t)
+             + waveSlopeHeight(wp, (wdir * 0.71 - wperp * 0.71) * 3.14, 0.018 * ch, 4.390, t)
+             + waveSlopeHeight(wp, (wdir * 0.97 + wperp * 0.26) * 1.40, 0.045 * ch, 2.930, t);
+      slope += c.xy;
+      float front = max(-dot(c.xy, wdir) / (0.140 * ch), 0.0);
+      crest = (c.z / (0.093 * ch) + 0.5 * front) / 1.5 * (ch / chb);
+    }
+    vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
+    vec3 r = reflect(rd, n);
+    r.y = max(r.y, 0.01);
+    vec3 mir = uHaveSky > 0.5 ? pow(texture(uSkyC, vec3(r.x, r.y, -r.z)).rgb, vec3(2.2)) : uHorCol;
+    // the key light's image (sun or moon), scattered into a path by the slopes; wider than the disc, as the library draws it on the sea
+    if (uSunVis > 0.0) {
+      float ang = acos(clamp(dot(r, uKey), -1.0, 1.0));
+      float core = clamp(exp(-ang * ang * 9000.0) * 2.2, 0.0, 1.0);
+      mir += uSunCol * (core * 1.2 + exp(-ang * 4.0) * 0.05) * uSunVis;
+    }
+    float cosT = clamp(dot(v, n), 0.0, 1.0);
+    float f1 = 1.0 - cosT, f2 = f1 * f1;
+    float fres = 0.02 + 0.98 * f2 * f2 * f1;
+    vec3 deep = mix(vec3(0.010, 0.016, 0.022), vec3(0.030, 0.105, 0.145), uDay);
+    deep = mix(deep, mix(vec3(0.012, 0.014, 0.017), vec3(0.085, 0.095, 0.105), uDay), clamp(uRain * 1.2, 0.0, 0.8)); // murkier in rain
+    vec3 lin = mix(deep, mir, fres);
+    // whitecaps: the measured share of the sea (Monahan's), on the crests of the chop, torn into streaks in a gale
+    float cov = min(3.84e-6 * pow(33.0 * pow(max(uWind, 0.0), 1.25), 3.41), 0.45);
+    if (cov > 0.0005) {
+      const float FLECK = 5.0;
+      vec2 fp = wp - wdir * (t * 0.6);
+      float stretch = mix(1.6, 8.0, smoothstep(0.6, 0.95, uWind));
+      vec2 fq = vec2(dot(fp, wdir) / stretch, dot(fp, wperp)) * FLECK + 3.7;
+      float fn = vnoise(fq) * 0.62 + vnoise(fq * 2.9 + 11.3) * 0.38;
+      float body = 0.5 * crest + (fn - 0.5);
+      float th = 0.625 - 0.88 * pow(cov, 0.3);
+      float cap = smoothstep(th, th + 0.25, body) * (0.7 + 0.3 * smoothstep(th, th + 0.4, body));
+      float spread = smoothstep(0.02, 0.3, cov);
+      float strand = 1.0 - smoothstep(0.0, 0.02 + 0.06 * cov, abs(fn - 0.5));
+      float fleck = max(cap, strand * smoothstep(th - 0.1 - 0.4 * spread, th - 0.05, body) * (0.25 + 0.35 * spread));
+      float fpx = dist * uPxAng / max(-rd.y, 0.02) * EYEH * FLECK; // a fleck against a pixel's footprint on the water
+      float foam = mix(fleck, clamp(cov * (1.0 + 1.5 * crest), 0.0, 1.0), smoothstep(0.35, 1.4, fpx));
+      vec3 foamCol = mix(vec3(0.10, 0.11, 0.13), vec3(0.90, 0.92, 0.94), uDay);
+      foamCol = mix(foamCol, vec3(0.42, 0.45, 0.49) * (0.25 + 0.75 * uDay), 0.5 * uRain);
+      lin = mix(lin, foamCol, foam);
+    }
+    col = lin;
+  }
   float d = length(vPos - uEye);
   col = mix(col, uHorCol, uHaze * clamp((d - uHazeR.x) / max(uHazeR.y - uHazeR.x, 1e-4), 0.0, 1.0));
   float fl = flashOf(); vec3 fc = vec3(0.85, 0.9, 1.1) * fl;
@@ -2028,11 +2099,25 @@ function skyTick(now) {
     if (mode === 'walk') {
       if (now - SKY.lastDraw >= 1000 / 30 - 2) { // thirty a second, the camera ours
         SKY.lastDraw = now;
+        const times = r.takeGpuTimes();
         const sc = Math.min(devicePixelRatio || 1, 1.5) * 0.55, cw = SKY.canvas.clientWidth, ch = SKY.canvas.clientHeight;
+        if (times.length) { const before = SKY.gov.scale; if (SKY.gov.update(times, Math.round(cw * sc) * Math.round(ch * sc), now) !== before) SKY.scale = SKY.gov.scale; }
+        // the water mirrors the sky: one cube face at a time (all six when the view comes in), then the walk picture again
+        let n = SKY.fresh ? 6 : now - SKY.lastFace >= 120 && cur?.water != null ? 1 : 0;
+        if (n) {
+          SKY.fresh = false; SKY.lastFace = now;
+          r.resize(256, 256);
+          gl.bindTexture(gl.TEXTURE_CUBE_MAP, skyTex);
+          while (n--) {
+            r.render(SKY.T, S, A.CUBE_FACE_CAMERAS[SKY.faceI], SKY.anim.wind, SKY.anim.evolution);
+            gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + SKY.faceI, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, SKY.canvas);
+            SKY.faceI = (SKY.faceI + 1) % 6;
+          }
+          skyReady = true;
+          SKY.size = '';
+        }
         const w = Math.max(1, Math.round(cw * sc * SKY.scale)), h = Math.max(1, Math.round(ch * sc * SKY.scale));
         if (SKY.size !== w + 'x' + h) { r.resize(w, h); SKY.size = w + 'x' + h; }
-        const times = r.takeGpuTimes();
-        if (times.length) { const before = SKY.gov.scale; if (SKY.gov.update(times, Math.round(cw * sc) * Math.round(ch * sc), now) !== before) SKY.scale = SKY.gov.scale; }
         r.render(SKY.T, S, { yaw: view.yaw, pitch: view.pitch, fov: FOV }, SKY.anim.wind, SKY.anim.evolution);
       }
     } else {
@@ -2053,6 +2138,7 @@ function skyTick(now) {
   // our picture follows the sky: a redraw when the light or weather moved, every frame while something falls or flashes, and with each sky frame in walk
   const sig = [...SUN, ...LIGHT.sun, ...LIGHT.sky, ...LIGHT.hor, S.rain, S.snow, S.haze, S.wind, S.thunder].map((x) => x.toFixed(4)).join();
   if (sig !== SKY.sig || LIGHT.rain > 0.001 || LIGHT.snow > 0.001 || LIGHT.thunder > 0.001) { SKY.sig = sig; frame(); }
+  else if (pov === 'walk' && skyReady) frame(); // the water moves with the sky's clock
 }
 window.__perf = async (n = 30) => { // ms per our frame (drawNow, read back), and per sky frame, median of n
   const px = new Uint8Array(4), med = (a) => a.sort((x, y) => x - y)[a.length >> 1], out = {};
@@ -2369,6 +2455,9 @@ function drawNow() {
   gl.uniform1f(W('uSize'), cur.size);
   gl.uniform1f(W('uW'), (cur.water ?? 0) * (cur.hs ?? 1));
   gl.uniform1f(W('uBase'), cur.base ?? -0.2);
+  gl.uniform3f(W('uKey'), ...LIGHT.sunDir); gl.uniform1f(W('uWind'), LIGHT.wind); gl.uniform1f(W('uRain'), LIGHT.rain); gl.uniform1f(W('uDay'), LIGHT.day);
+  gl.uniform1f(W('uSunVis'), LIGHT.sunVis); gl.uniform1f(W('uPxAng'), FOV / h); gl.uniform1f(W('uHaveSky'), skyReady ? 1 : 0);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_CUBE_MAP, skyTex); gl.uniform1i(W('uSkyC'), 2); gl.activeTexture(gl.TEXTURE0);
   gl.uniform1f(W('uHaze'), config.haze ?? 0);
   gl.uniform2f(W('uHazeR'), ...hazeRange(e));
   gl.enable(gl.POLYGON_OFFSET_FILL);
