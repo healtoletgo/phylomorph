@@ -1328,7 +1328,41 @@ const povBtns = [['orbit', 'orbit'], ['walk', 'walk']].map(([id, t]) => {
   return [id, b];
 });
 let dragged = false;
-function povLabel() { povBtns.forEach(([id, b]) => b.classList.toggle('on', id === pov)); firstGrp.classList.toggle('on', pov === 'walk'); hint.textContent = pov === 'orbit' ? 'drag to turn the land' : 'drag to look around'; }
+function povLabel() { povBtns.forEach(([id, b]) => b.classList.toggle('on', id === pov)); firstGrp.classList.toggle('on', pov === 'walk'); hintText.textContent = pov === 'orbit' ? 'drag to turn the land' : 'drag to look around'; }
+// the version line under the hint, always there: when this page was built (the viewer's own time), a spinner while the site is
+// deploying a newer one (GitHub's public Actions list: 60 requests an hour without a login, so it asks sparingly), and a reload
+// link once the server has a newer build (the site lets browsers keep files ~10 minutes)
+const hintText = el('span', 'htext'), ver = el('span', 'ver');
+hint.append(hintText, ver);
+const fmtWhen = (d) => d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const BUILT_AT = window.BUILT ? new Date(window.BUILT.at) : null;
+const verState = { deploying: false, newer: null };
+function showVer() {
+  ver.innerHTML = '';
+  ver.append(BUILT_AT ? 'built ' + fmtWhen(BUILT_AT) : 'local, unbuilt');
+  if (verState.deploying) { const sp = el('span', 'spin'); sp.title = 'the site is deploying a newer build'; ver.append(' ', sp); }
+  if (verState.newer) { const go = el('button', 'newer', `newer build ${fmtWhen(verState.newer)}: reload`); go.onclick = () => location.reload(); ver.append(' · ', go); }
+}
+async function checkVer() {
+  if (!BUILT_AT || document.hidden) return;
+  try {
+    const t = await (await fetch('built.js?' + Date.now(), { cache: 'no-store' })).text(), m = t.match(/"at":"([^"]+)"/);
+    if (m && m[1] !== window.BUILT.at) verState.newer = new Date(m[1]);
+  } catch {}
+  try {
+    const r = await fetch('https://api.github.com/repos/healtoletgo/phylomorph/actions/runs?per_page=5', { headers: { Accept: 'application/vnd.github+json' } });
+    if (r.ok) {
+      const runs = (await r.json()).workflow_runs ?? [];
+      verState.deploying = runs.some((w) => w.status !== 'completed' && new Date(w.created_at) > BUILT_AT);
+    }
+  } catch {}
+  showVer();
+  clearTimeout(checkVer.t);
+  checkVer.t = setTimeout(checkVer, verState.deploying ? 15000 : 120000);
+}
+showVer();
+checkVer();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVer(); });
 function setPov(id) { if (pov === id) return; pov = id; if (pov === 'orbit') fit(); povLabel(); showSpots(); draw(); scheduleHash(); relevel(); }
 const placeSel = el('select', 'sel');
 placeSel.title = 'where to stand';
@@ -1618,17 +1652,7 @@ function renderPanel() {
   x.title = 'close'; x.setAttribute('aria-label', 'close'); x.onclick = () => toggleDrawer(false);
   cp.title = 'copy config'; cp.setAttribute('aria-label', 'copy config'); cp.innerHTML = ICON_COPY; cp.onclick = () => copyConfig(cp);
   const acts = el('div', 'acts'); acts.append(cp, x);
-  const built = window.BUILT ? new Date(window.BUILT.at) : null; // when this page was built, in the viewer's own time
-  const stamp = built ? built.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'local, unbuilt';
-  const title = el('div', 'dtitle'), when = el('div', 'built', stamp); title.append(el('h2', '', 'Edit land'), when);
-  // the site lets browsers keep files ~10 minutes: ask the server for its build, and offer a reload when it is newer
-  if (built) fetch('built.js?' + Date.now(), { cache: 'no-store' }).then((r) => r.text()).then((t) => {
-    const m = t.match(/"at":"([^"]+)"/);
-    if (!m || m[1] === window.BUILT.at) return;
-    const at = new Date(m[1]).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-    const go = el('button', 'newer', `newer build ${at}: reload`); go.onclick = () => location.reload();
-    when.append(' · ', go);
-  }).catch(() => {});
+  const title = el('div', 'dtitle'); title.append(el('h2', '', 'Edit land'));
   hd.append(title, acts);
   const bd = el('div', 'dbody');
   for (const e of problems.errors) bd.append(el('div', 'err', 'error: ' + e));
@@ -1804,7 +1828,7 @@ canvas.addEventListener('pointerup', () => {
 });
 canvas.addEventListener('pointermove', (e) => {
   if (!drag) return;
-  if (!dragged) { dragged = true; hint.classList.add('gone'); }
+  if (!dragged) { dragged = true; hintText.classList.add('gone'); }
   const c = rig(), y0 = c.yaw, p0 = c.pitch;
   // from above the land turns with the drag (grab and spin it); in first person the view turns
   if (pov === 'orbit') {
@@ -1921,10 +1945,10 @@ function drawYou(V, P, camW, mid) {
   gl.uniform3f(B('uEye'), ...camW); gl.uniform1i(B('uMoon'), 0); gl.uniform3f(B('uCol'), 1.0, 0.18, 0.55);
   gl.bindVertexArray(bvao);
   const ball = (c, r) => { gl.uniform3f(B('uC'), ...c); gl.uniform3f(B('uR'), ...r); gl.drawElements(gl.TRIANGLES, bodyCount, gl.UNSIGNED_SHORT, 0); };
-  gl.disable(gl.DEPTH_TEST); // the pin shows through the mountains, so the spot is never lost
+  gl.disable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); // the pin shows through the mountains, so the spot is never lost (its near faces only)
   ball([g[0], g[1] + h / 2, g[2]], [w, h / 2, w]); // the stem
   ball([g[0], g[1] + h, g[2]], [h * 0.12, h * 0.12, h * 0.12]); // the head
-  gl.enable(gl.DEPTH_TEST);
+  gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
   gl.uniform3f(B('uCol'), 1.0, 0.85, 0.2);
   ball([g[0] + 1.2, g[1] + 0.85, g[2]], [0.25, 0.85, 0.25]); // the person, 1.7 m, true size
 }
