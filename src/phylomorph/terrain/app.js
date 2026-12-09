@@ -890,7 +890,7 @@ function validCamera(c, E, N) {
   for (const k of Object.keys(c)) if (!keys.includes(k)) E.push(`camera (${c.mode}): unknown key '${k}'`);
   const yaw = isNum(c.yaw) ? c.yaw : c.mode === 'walk' ? 0 : 34;
   if (c.mode === 'walk') return { mode: 'walk', distance: rangeOf(c.distance, 0, 100000, 0, 'camera distance', N), angle: rangeOf(c.angle, 0, 360, 0, 'camera angle', N), yaw, pitch: rangeOf(c.pitch, -80, 80, 3, 'camera pitch', N) };
-  const out = { mode: 'orbit', yaw, pitch: rangeOf(c.pitch, 3, 80, 31.5, 'camera pitch', N) };
+  const out = { mode: 'orbit', yaw, pitch: rangeOf(c.pitch, 0, 80, 31.5, 'camera pitch', N) };
   if (c.range !== undefined) out.range = rangeOf(c.range, 200, 1500000, 2000, 'camera range', N);
   return out;
 }
@@ -1772,7 +1772,7 @@ const rig = () => (pov === 'orbit' ? orbit : view);
 function stopSpin() { if (spin) { cancelAnimationFrame(spin); spin = null; scheduleHash(); } }
 function turn(c, dyaw, dpitch) {
   c.yaw = Math.atan2(Math.sin(c.yaw + dyaw), Math.cos(c.yaw + dyaw)); // keep the turn within one revolution
-  c.pitch = pov === 'orbit' ? Math.max(0.05, Math.min(1.4, c.pitch + dpitch)) : Math.atan(Math.max(-3, Math.min(3, Math.tan(c.pitch + dpitch))));
+  c.pitch = pov === 'orbit' ? Math.max(0, Math.min(1.4, c.pitch + dpitch)) : Math.atan(Math.max(-3, Math.min(3, Math.tan(c.pitch + dpitch))));
 }
 canvas.addEventListener('pointerdown', (e) => { stopSpin(); vel = [0, 0]; lastT = performance.now(); drag = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); canvas.style.cursor = 'grabbing'; });
 canvas.addEventListener('pointerup', () => {
@@ -1795,7 +1795,7 @@ canvas.addEventListener('pointermove', (e) => {
   // from above the land turns with the drag (grab and spin it); in first person the view turns
   if (pov === 'orbit') {
     c.yaw += (e.clientX - drag[0]) * 0.005;
-    c.pitch = Math.max(0.05, Math.min(1.4, c.pitch + (e.clientY - drag[1]) * 0.005));
+    c.pitch = Math.max(0, Math.min(1.4, c.pitch + (e.clientY - drag[1]) * 0.005));
   } else {
     // first person: the point under the pointer stays under it (grab the view and drag it): the angle each pointer
     // position subtends from the screen's centre, through the lens's focal length in pixels
