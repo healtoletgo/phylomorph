@@ -188,5 +188,5 @@
 <script src="sources.js"></script>
 <script src="migrate.js"></script>
 <script src="templates.js"></script>
-<script type="module">import { renderCubeFaces } from './vendor/atmosphere/atmosphere.js'; window.__atmo = { renderCubeFaces }; window.dispatchEvent(new Event('atmo'));</script>
+<script type="module">import { renderCubeFaces, resolveConditions, celestialLights, DEFAULT_CAMERA, AtmosphereRenderer } from './vendor/atmosphere/atmosphere.js'; window.__atmo = { renderCubeFaces, resolveConditions, celestialLights, DEFAULT_CAMERA, AtmosphereRenderer }; window.dispatchEvent(new Event('atmo'));</script>
 <script src="app.js"></script>
