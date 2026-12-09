@@ -596,6 +596,8 @@ const setLightUniforms = (p, U) => {
   gl.uniform1f(U('uFogK'), pov === 'walk' ? LIGHT.fogK : 0); gl.uniform1f(U('uT'), SKY.T); gl.uniform1f(U('uThunder'), LIGHT.thunder); // the weather's fog (walk only) and the lightning's clock
 };
 const FOV = (50 * Math.PI) / 180; // vertical field of view: narrower than before, so the edges stretch less
+// from above, a long lens: a wide one stretches anything near the window's edge (a ball into an egg) by 1/cos of its angle off the middle
+const FOV_ORBIT = (20 * Math.PI) / 180;
 function showSpots() {
   placeSel.innerHTML = '';
   if (!cur?.spots) return;
@@ -633,7 +635,7 @@ function fitTarget() {
   const top = cur.top ?? 200, base = cur.base ?? -200;
   const ty = (top + base) / 2;
   const asp = canvas.clientWidth / canvas.clientHeight;
-  const half = Math.min(FOV / 2, Math.atan(Math.tan(FOV / 2) * asp));
+  const half = Math.min(FOV_ORBIT / 2, Math.atan(Math.tan(FOV_ORBIT / 2) * asp));
   return { ty, dist: (R_BUILD / Math.sin(half)) * 0.92 }; // the whole cap in the window
 }
 function fit() {
@@ -891,7 +893,7 @@ function validCamera(c, E, N) {
   const yaw = isNum(c.yaw) ? c.yaw : c.mode === 'walk' ? 0 : 34;
   if (c.mode === 'walk') return { mode: 'walk', distance: rangeOf(c.distance, 0, 100000, 0, 'camera distance', N), angle: rangeOf(c.angle, 0, 360, 0, 'camera angle', N), yaw, pitch: rangeOf(c.pitch, -80, 80, 3, 'camera pitch', N) };
   const out = { mode: 'orbit', yaw, pitch: rangeOf(c.pitch, 0, 80, 31.5, 'camera pitch', N) };
-  if (c.range !== undefined) out.range = rangeOf(c.range, 200, 1500000, 2000, 'camera range', N);
+  if (c.range !== undefined) out.range = rangeOf(c.range, 200, 5000000, 2000, 'camera range', N);
   return out;
 }
 // the one place a config is read: fills every default, clamps values with a note, and reports every problem (nothing is dropped silently)
@@ -2306,7 +2308,7 @@ function drawNow() {
     e = eye;
   }
   const V = lookAt(e, f);
-  const fov = FOV, ft = 1 / Math.tan(fov / 2), asp = w / h, nr = pov === 'orbit' ? Math.max(1, orbit.dist * 0.002) : 0.5, fr = 2.2 * R_BUILD + (pov === 'orbit' ? orbit.dist : 0);
+  const fov = pov === 'orbit' ? FOV_ORBIT : FOV, ft = 1 / Math.tan(fov / 2), asp = w / h, nr = pov === 'orbit' ? Math.max(1, orbit.dist * 0.002) : 0.5, fr = 2.2 * R_BUILD + (pov === 'orbit' ? orbit.dist : 0);
   const mid = pov === 'orbit' ? [orbit.tx, orbit.tz] : [e[0], e[2]]; // the rings' centre and the curve's: the eye, or the target
   const P = [ft / asp, 0, 0, 0, 0, ft, 0, 0, 0, 0, (fr + nr) / (nr - fr), -1, 0, 0, (2 * fr * nr) / (nr - fr), 0];
   if (pov !== 'orbit') P[9] = ft * Math.tan(view.pitch); // shift lens: slide the picture instead of tilting
