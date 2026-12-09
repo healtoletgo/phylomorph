@@ -33,6 +33,8 @@ SebLague/Hydraulic-Erosion (https://github.com/SebLague/Hydraulic-Erosion), whic
 
 atmosphere.js by Harada Moses Kiyohide (takustaqu), MIT; its LICENSE file is vendor/atmosphere/LICENSE.
 
+Our patch to it: the star discs (`starDisc` in the sky shader, three star layers) are never narrower than 0.7 pixel, dimmed by (r/r')^2 so the light is the same, so stars no longer blink as the view turns. Applied to the vendored bundle's text; the same patch to src/shaders/sky.ts of the upstream source.
+
 ## falling rain and snow (the precipitation pass, `PRECIP_FS` in app.js)
 
 Ported from takustaqu/atmosphere (https://github.com/takustaqu/atmosphere), MIT-licensed, the same licence text as

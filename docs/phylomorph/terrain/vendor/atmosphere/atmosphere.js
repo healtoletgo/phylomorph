@@ -2756,6 +2756,19 @@ vec2 starGrid(vec3 d) {
   return d.xy / a.z + vec2(d.z > 0.0 ? 71.0 : 97.0, 0.0);
 }
 
+// A star's disc, never narrower than 0.7 pixel: a disc under a pixel falls between
+// pixel centres and blinks as the view turns. Wider by r'/r, so dimmer by (r/r')^2:
+// the same total light. The pixel's size in cells needs no derivatives (WebGL1):
+// the view's pixel angle, times the grid's cells per radian (n, stretched by 1/major^2
+// towards a cube face's edge).
+float starDisc(float d, float r, float n, vec3 rd) {
+  vec3 a = abs(rd);
+  float m = max(a.x, max(a.y, a.z));
+  float w = max(r, 0.7 * n * PX_ANGLE(rd) / (m * m));
+  float k = r / w;
+  return smoothstep(w, 0.0, d) * k * k;
+}
+
 // azimuth, elevation \u2192 unit direction vector
 vec3 dirFromAngles(float elevation, float azimuth) {
   float ce = cos(elevation);
@@ -5875,7 +5888,7 @@ void main() {
     float m = clamp((mag0 - cutoff) / max(1.0 - cutoff, 0.07), 0.0, 1.0);
     float radius = mix(0.030, 0.20, m * m);
     float amp = mix(0.05, 1.0, m * m * m);          // cubed: the bright ones carry
-    float star = smoothstep(radius, 0.0, d) * amp * shows * (0.55 + 0.45 * darkness);
+    float star = starDisc(d, radius, 62.0, rd) * amp * shows * (0.55 + 0.45 * darkness);
     // The band's extra depth cannot come through the cutoff at a dark site \u2014
     // it is already saturated by Bortle 1 \u2014 so it arrives as amplitude, and
     // the Rift takes it back away: the dust is in front of these stars.
@@ -5947,7 +5960,7 @@ void main() {
       // and stop reading as stars at all
       float amp2 = mix(0.06, 0.42, m2 * m2) * deep
                  * (1.0 + 1.6 * clamp(mwBase - 0.08, 0.0, 1.2)) * (1.0 - 0.75 * mwRift);
-      float star2 = smoothstep(radius2, 0.0, d2) * amp2 * shows2;
+      float star2 = starDisc(d2, radius2, 158.0, rd) * amp2 * shows2;
       vec3 tint2 = L(mix(vec3(0.84, 0.89, 1.0), vec3(1.0, 0.93, 0.87), fract(sr2 * 53.0)));
       sky += tint2 * star2 * mwGate * STAR_LUM;
       wide = max(wide, star2 * mwGate * 0.5);
@@ -5973,7 +5986,7 @@ void main() {
         // cell radius falls between pixel centers and never draws at all
         // deliberately just under the eye's "one star" threshold: this layer is
         // the sand between the countable stars, not a third countable class
-        float star3 = smoothstep(mix(0.22, 0.36, m3), 0.0, d3)
+        float star3 = starDisc(d3, mix(0.22, 0.36, m3), 258.0, rd)
                     * mix(0.10, 0.25, m3 * m3) * band3 * shows3
                     * (1.0 - 0.78 * mwRift);
         vec3 tint3 = L(mix(vec3(0.86, 0.90, 1.0), vec3(1.0, 0.94, 0.88), fract(sr3 * 37.0)));
