@@ -1915,7 +1915,7 @@ function drawBodies(V, P, c, eyeW) { // c: the dome's centre; eyeW: the camera
   for (const [dir, ang, col, moon, vis] of [[LIGHT.sunPos, SUN_ANG, LIGHT.sunBody, 0, LIGHT.sunSeen], [LIGHT.moonPos, MOON_ANG, [0.8, 0.82, 0.88], 1, LIGHT.moonSeen]]) {
     if (dir[1] <= 0 || vis < 0.05) continue; // below the cap's horizon, or hidden by the weather
     gl.uniform3f(B('uCol'), ...col); gl.uniform1i(B('uMoon'), moon);
-    const D = (R_BUILD * 0.995) / (1 + Math.sin(ang)); // the whole ball inside the dome (else the dome cuts it into an egg), still covering the disc
+    const D = R_BUILD; // centred on the dome's surface, so the dome cuts the ball through its middle, along the disc's own circle
     gl.uniform3f(B('uC'), c[0] + dir[0] * D, c[1] + dir[1] * D, c[2] + dir[2] * D); // the sphere's centre
     gl.uniform1f(B('uR'), D * Math.sin(ang));
     gl.drawElements(gl.TRIANGLES, bodyCount, gl.UNSIGNED_SHORT, 0);
