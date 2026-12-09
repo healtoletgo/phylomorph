@@ -195,14 +195,29 @@ function readBack(r, res) {
 // ---- terrain mesh: log-polar rings centred on the eye (walk) or the target (orbit), the heights read from the nested levels, every point lowered by the Earth's curve ----
 // Rings grow with distance (1 m a ring near the centre, then 0.9% of the distance), so each cell subtends about the same angle from the centre; the vertex shader places every vertex by its
 // world position and reads the finest level that covers it (blending into the next one near the edge of a level).
-// the mesh density is a tier of the governor: NA segments round (a multiple of NBLK), the rings spaced so a cell is as wide as it is deep
-const NBLK = 48;
-let NA = 720, I0 = 0, QR = 0, NR = 0;
+// the mesh density is a tier of the governor: NA segments round in the first band. Going outward each band halves the segments of the one inside it (down to MIN_NA) and its rings
+// are spaced so a cell is as wide as it is deep; a band ends near the next BAND_EDGES radius (the last goes on to R_MAX), where its cells are wider than the pixel by 2x a band
+let NA = 720, BANDS = [], BLOCKS = 1;
+const BAND_EDGES = [3000, 15000, 75000], MIN_NA = 96;
 function setDensity(na) {
-  NA = na; I0 = Math.round(NA / (2 * Math.PI)); QR = 1 + (2 * Math.PI) / NA; NR = I0 + Math.ceil(Math.log(R_MAX / I0) / Math.log(QR));
+  NA = na; BANDS = [];
+  let n = na, start = 0;
+  for (let b = 0; ; b++) {
+    const q = 1 + (2 * Math.PI) / n, last = b >= BAND_EDGES.length || n % 2 !== 0 || n >> 1 < MIN_NA || (n >> 1) % 4 !== 0, edge = last ? R_MAX : BAND_EDGES[b];
+    let il = 0, rs = start, nb;
+    if (b === 0) { il = Math.round(n / (2 * Math.PI)); rs = il; nb = il + Math.ceil(Math.log(edge / il) / Math.log(q)); } else nb = Math.ceil(Math.log(edge / start) / Math.log(q));
+    const end = rs * q ** (nb - il);
+    BANDS.push({ n, q, il, rs, nb, r0: start, end });
+    if (last) break;
+    start = end; n >>= 1;
+  }
+  BLOCKS = BANDS[BANDS.length - 1].n / 4; // angular blocks, the same in every band
+  for (const B of BANDS) B.bs = B.n / BLOCKS;
 }
 setDensity(NA);
-const ringsTo = (R) => Math.min(NR, I0 + Math.ceil(Math.log(Math.max(R, I0) / I0) / Math.log(QR))); // the rings that reach R
+// the radius of ring i of a band, and how many of a band's rings reach R (0 when the band starts beyond it)
+const ringR = (B, i) => Math.min(i < B.il ? i : B.rs * B.q ** (i - B.il), R_VIS);
+const bandRings = (B, R) => (R >= B.end ? B.nb : R <= B.r0 ? 0 : B.il > 0 ? (R <= B.il ? Math.ceil(R) : B.il + Math.ceil(Math.log(R / B.il) / Math.log(B.q))) : Math.ceil(Math.log(R / B.rs) / Math.log(B.q)));
 
 // ---- the quality governor: the page holds ~16.7 ms a frame by stepping through TIERS (0 the best). A tier sets the mesh density (segments round), the
 // pixel ratio, the multisampling of the precipitation target, the library sky (resolution factor, cloud scale, frames a second), the cube faces the water
@@ -210,22 +225,30 @@ const ringsTo = (R) => Math.min(NR, I0 + Math.ceil(Math.log(Math.max(R, I0) / I0
 // (rAF intervals, so a still picture counts for nothing) and, where the browser has EXT_disjoint_timer_query_webgl2, our own GPU ms; it steps down at
 // once on a slow median, and up only after seconds of headroom, never into a tier that failed in the last 90 s.
 const TIERS = [
-  { na: 720, dpr: 1.5, msaa: 4, skyRes: 1, skyFps: 30, cloud: 1, faceW: 256, faceO: 384, faceMs: 120, faceOMs: 100, part: 10000, spl: 1200 },
-  { na: 528, dpr: 1.25, msaa: 4, skyRes: 0.85, skyFps: 30, cloud: 0.75, faceW: 256, faceO: 256, faceMs: 160, faceOMs: 150, part: 7000, spl: 800 },
-  { na: 384, dpr: 1, msaa: 2, skyRes: 0.7, skyFps: 30, cloud: 0.75, faceW: 192, faceO: 256, faceMs: 220, faceOMs: 220, part: 5000, spl: 600 },
-  { na: 288, dpr: 1, msaa: 0, skyRes: 0.55, skyFps: 24, cloud: 0.5, faceW: 128, faceO: 192, faceMs: 300, faceOMs: 300, part: 3000, spl: 400 },
-  { na: 192, dpr: 0.75, msaa: 0, skyRes: 0.45, skyFps: 20, cloud: 0.5, faceW: 128, faceO: 128, faceMs: 450, faceOMs: 450, part: 1500, spl: 200 },
+  { na: 720, lres: 1024, dpr: 1.5, msaa: 4, skyRes: 1, skyFps: 30, cloud: 1, faceW: 256, faceO: 384, faceMs: 120, faceOMs: 100, part: 10000, spl: 1200 },
+  { na: 528, lres: 1024, dpr: 1.25, msaa: 4, skyRes: 0.85, skyFps: 30, cloud: 0.75, faceW: 256, faceO: 256, faceMs: 160, faceOMs: 150, part: 7000, spl: 800 },
+  { na: 384, lres: 512, dpr: 1, msaa: 2, skyRes: 0.7, skyFps: 30, cloud: 0.75, faceW: 192, faceO: 256, faceMs: 220, faceOMs: 220, part: 5000, spl: 600 },
+  { na: 288, lres: 512, dpr: 1, msaa: 0, skyRes: 0.55, skyFps: 24, cloud: 0.5, faceW: 128, faceO: 192, faceMs: 300, faceOMs: 300, part: 3000, spl: 400 },
+  { na: 192, lres: 512, dpr: 0.75, msaa: 0, skyRes: 0.45, skyFps: 20, cloud: 0.5, faceW: 128, faceO: 128, faceMs: 450, faceOMs: 450, part: 1500, spl: 200 },
 ];
 const GOV = { tier: PHONE ? 2 : 0, pinned: false, ms: [], since: 0, lastBusy: 0, drawn: 0, skyDrew: false, failUntil: [], gpu: null, gpuSky: null, q: [], raf: 0, shown: '', fpsAt: 0 };
-let QT = TIERS[GOV.tier];
+let QT = TIERS[GOV.tier], LVRES = QT.lres; // LVRES: the texels across a level (512 at the lower tiers)
 setDensity(QT.na);
 function applyTier(i) {
   GOV.tier = i; QT = TIERS[i];
   setDensity(QT.na); // the mesh is rebuilt on the next draw
+  if (QT.lres !== LVRES) { // the levels are baked again at the new size
+    LVRES = QT.lres; freeAll(GX);
+    if (LV) { dropLevels(LV); LV = null; }
+    rebuild(false);
+  }
   PART_MAX = QT.part; SPLASH_MAX = QT.spl;
   if (SKY.r) { SKY.size = ''; SKY.fresh = true; SKY.r.cloudScale = QT.cloud; }
   frame();
 }
+window.__tris = () => ({ tris: TRI.last, calls: TRI.calls, frames: TRI.frames });
+// a test stand: walk at place k looking yaw/pitch (radians), or orbit
+window.__stand = (k = 0, yaw = 0, pitch = 0.05, mode = 'walk') => { if (mode !== pov) setPov(mode); if (mode === 'walk') { spot = k; moveEye(cur.spots[k].eye, false); view.yaw = yaw; view.pitch = pitch; showSpots(); } frame(); return cur.spots.map((p) => p.label); };
 window.__tier = (i) => { GOV.pinned = i != null; applyTier(i ?? GOV.tier); return GOV.tier; };
 const median = (a) => a.slice().sort((x, y) => x - y)[a.length >> 1];
 function govTick(now) { // each animation frame: note how long the last one took if it did any work, and step the tier
@@ -235,11 +258,14 @@ function govTick(now) { // each animation frame: note how long the last one took
   GOV.lastBusy = now; GOV.ms.push(dt); if (GOV.ms.length > 40) GOV.ms.shift();
   if (GOV.pinned || GOV.ms.length < 30 || now - GOV.since < 1500) return;
   const med = median(GOV.ms), p90 = GOV.ms.slice().sort((a, b) => a - b)[Math.floor(GOV.ms.length * 0.9)], gpu = GOV.gpu == null ? null : GOV.gpu + (GOV.gpuSky ?? 0) * QT.skyFps / 60;
-  const slow = med > 20.5 || (gpu != null && gpu > 14);
+  const p10 = GOV.ms.slice().sort((a, b) => a - b)[Math.floor(GOV.ms.length * 0.1)];
+  // iOS low-power mode caps the animation frame at 30 Hz: frames steady at ~33 ms are the cap, not overload, unless the GPU time (where we can read it) says otherwise
+  const capped = med > 31 && med < 36 && p10 > 30 && p90 < 37 && (gpu == null || gpu < 14);
+  const slow = capped ? false : med > 20.5 || (gpu != null && gpu > 14);
   if (slow && GOV.tier < TIERS.length - 1) {
     if (now - GOV.since < 20000) GOV.failUntil[GOV.tier] = now + 90000; // a tier we only just climbed into did not hold
     GOV.since = now; GOV.ms = []; applyTier(GOV.tier + 1);
-  } else if (!slow && GOV.tier > 0 && now - GOV.since > 6000 && med < 17.6 && p90 < 19.5 && (gpu == null || gpu < 6.5) && !(GOV.failUntil[GOV.tier - 1] > now)) {
+  } else if (!slow && GOV.tier > 0 && now - GOV.since > 6000 && med < 17.6 && p90 < 19.5 && !capped && (gpu == null || gpu < 6.5) && !(GOV.failUntil[GOV.tier - 1] > now)) {
     GOV.since = now; GOV.ms = []; applyTier(GOV.tier - 1);
   }
 }
@@ -255,8 +281,8 @@ function tqPoll() {
   }
 }
 window.__gov = () => ({ tier: GOV.tier, na: NA, gpu: GOV.gpu && +GOV.gpu.toFixed(2), gpuSky: GOV.gpuSky && +GOV.gpuSky.toFixed(2), med: GOV.ms.length ? +median(GOV.ms).toFixed(1) : null, n: GOV.ms.length, phone: PHONE });
-const HEIGHT_GLSL = `uniform highp sampler2DArray uHA; uniform vec2 uOrg; uniform float uExt[${NL}]; uniform int uN;
-float lvl(vec2 xz, int k, float fp) { return textureLod(uHA, vec3((xz - uOrg) / uExt[k] + 0.5, float(k)), max(0.0, log2(fp * ${LRES}.0 / uExt[k]))).x; } // fp: the footprint (m) this sample stands for, so the level is filtered to it
+const HEIGHT_GLSL = `uniform highp sampler2DArray uHA; uniform vec2 uOrg; uniform float uExt[${NL}], uRes; uniform int uN;
+float lvl(vec2 xz, int k, float fp) { return textureLod(uHA, vec3((xz - uOrg) / uExt[k] + 0.5, float(k)), max(0.0, log2(fp * uRes / uExt[k]))).x; } // fp: the footprint (m) this sample stands for, so the level is filtered to it
 float Hat(vec2 xz, float fp, out int kk) { // the height (m) at a world position: the finest level that covers it, blended into the next near its edge
   vec2 d = abs(xz - uOrg); float m = max(d.x, d.y);
   int k = uN - 1;
@@ -268,19 +294,37 @@ float Hat(vec2 xz, float fp, out int kk) { // the height (m) at a world position
 }`;
 const HAZE_GLSL = `uniform float uVis; // the weather's visibility (m): the land is wholly the sky's colour by then
 float hazeAmt(float d, float amt, vec2 r) { return max(amt * clamp((d - r.x) / max(r.y - r.x, 1e-4), 0.0, 1.0), max(0.9 * (1.0 - exp(-2.5 * d / uVis)), smoothstep(0.6 * uVis, uVis, d))); } // aerial perspective from the eye, and wholly the sky's colour by the visibility`;
-const TERRAIN_VS = `#version 300 es
+// where the mesh's vertices stand: band b has rows of NA segments, row 0 and the last a skirt (the same ring hung below the surface, to close the seam with the next band), the rows between rings 0..nb
+const RING_GLSL = `uniform int uNA, uNb; uniform float uRs, uIL, uQ, uRB;
+vec3 ringAt(int vid, vec2 mid, out float r) { // xy: the ground position; z: how far this vertex hangs below the surface
+  int ri = vid / uNA, j = vid - ri * uNA, ring = clamp(ri - 1, 0, uNb);
+  float fi = float(ring); r = min(fi < uIL ? fi : uRs * pow(uQ, fi - uIL), uRB);
+  float a = 6.283185307 * float(j) / float(uNA);
+  return vec3(mid + r * vec2(cos(a), sin(a)), (ri == 0 || ri == uNb + 2) ? 0.012 * r + 1.0 : 0.0);
+}`;
+// the heights of the mesh (the Earth's curve in), read from the levels once for each eye position and land into a buffer (transform feedback); the draw reads them as an attribute
+const BAKE_VS = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2DArray;
 ${HEIGHT_GLSL}
-uniform mat4 uView, uProj; uniform vec2 uMid; uniform int uNA; uniform float uI0, uQ, uRB;
+uniform vec2 uMid; uniform float uFp; // uFp: the footprint a vertex stands for, per metre of distance, that of the finest band in every band: a blurred far height would lift the plain above the water
+${RING_GLSL}
+out float vH;
+void main() {
+  float r; vec3 p = ringAt(gl_VertexID, uMid, r);
+  int k; float h = Hat(p.xy, max(1.0, uFp * r), k); // a cell of the finest band is about this wide (0.0105 r at 720 segments)
+  vH = h - r * r / ${2 * R_EARTH}.0; // the Earth's curve: lowered by d^2 / 2R
+  gl_Position = vec4(0.0); gl_PointSize = 1.0;
+}`;
+const TERRAIN_VS = `#version 300 es
+precision highp float; precision highp int;
+layout(location = 0) in float aH;
+uniform mat4 uView, uProj; uniform vec2 uMid;
+${RING_GLSL}
 out vec3 vPos; out vec2 vXZ;
 void main() {
-  int i = gl_VertexID / uNA, j = gl_VertexID % uNA;
-  float fi = float(i), r = min(fi <= uI0 ? fi : uI0 * pow(uQ, fi - uI0), uRB);
-  float a = 6.283185307 * float(j) / float(uNA);
-  vec2 xz = uMid + r * vec2(cos(a), sin(a));
-  int k; float h = Hat(xz, max(1.0, 7.56 / float(uNA) * r), k); // a cell is about this wide here (0.0105 r at 720 segments)
-  vPos = vec3(xz.x, h - r * r / ${2 * R_EARTH}.0, xz.y); // the Earth's curve: lowered by d^2 / 2R
-  vXZ = xz;
+  float r; vec3 p = ringAt(gl_VertexID, uMid, r);
+  vPos = vec3(p.x, aH - p.z, p.y);
+  vXZ = p.xy;
   gl_Position = uProj * uView * vec4(vPos, 1.0);
 }`;
 // the weather on the land: fog (extinction per land unit, from the eased haze, rain and snow), and the lightning, on the library's own clock and hash so a flash lands with the sky's
@@ -296,14 +340,14 @@ in vec3 vPos; in vec2 vXZ; uniform sampler2DArray uSA; uniform float uHaze; unif
 void main() {
   int k, k2; float fw = length(fwidth(vXZ));
   Hat(vXZ, 0.0, k);
-  float e = max(uExt[k] / ${LRES}.0, fw); // the step of the slope: a texel, or a pixel's footprint when that is wider
+  float e = max(uExt[k] / uRes, fw); // the step of the slope: a texel, or a pixel's footprint when that is wider
   float dhdx = (Hat(vXZ + vec2(e, 0.0), e, k2) - Hat(vXZ - vec2(e, 0.0), e, k2)) / (2.0 * e) - (vXZ.x - uMid.x) / ${R_EARTH}.0; // the surface as drawn: the curve tilts it away from the centre
   float dhdz = (Hat(vXZ + vec2(0.0, e), e, k2) - Hat(vXZ - vec2(0.0, e), e, k2)) / (2.0 * e) - (vXZ.y - uMid.y) / ${R_EARTH}.0;
   vec3 n = normalize(vec3(-dhdx, 1.0, -dhdz));
   vec3 alb = vec3(0.14);
   // light that shows detail: a low raking sun, cast shadows marched through the height map, and a cavity term
   // (darker in hollows and gullies, lighter on ridges) from the height around this point; both baked per level (see SHADE_FS)
-  vec2 sh = textureLod(uSA, vec3((vXZ - uOrg) / uExt[k] + 0.5, float(k)), max(0.0, log2(fw * ${LRES}.0 / uExt[k]))).xy;
+  vec2 sh = textureLod(uSA, vec3((vXZ - uOrg) / uExt[k] + 0.5, float(k)), max(0.0, log2(fw * uRes / uExt[k]))).xy;
   float sun = max(dot(n, uSun), 0.0) * sh.x, cav = sh.y;
   float sky = 0.5 + 0.5 * n.y, skyAO = 0.75 + 0.35 * cav; // the dome above and the ground below (the library's own light measure)
   // shadowed sides: more sky light, plus a soft fill from opposite the sun so their shape still reads
@@ -343,12 +387,13 @@ void main() {
 }`;
 const sprog = program(FULL_VS, SHADE_FS, 'shade');
 // a set of levels: the heights and the light of each, as layers of two array textures, centred on `org` (world metres)
+let LSID = 0;
 function levelSet(depth) {
   const mkArr = (internal) => {
     const t = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, t);
-    const mips = internal === gl.R32F ? 11 : 1; // the heights are filtered down to the footprint of a mesh cell (LRES is 2^10)
-    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, mips, internal, LRES, LRES, depth);
+    const mips = internal === gl.R32F ? Math.log2(LVRES) + 1 : 1; // the heights are filtered down to the footprint of a mesh cell
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, mips, internal, LVRES, LVRES, depth);
     const f = linearFloat ? gl.LINEAR : gl.NEAREST;
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, internal !== gl.R32F ? gl.LINEAR : linearFloat ? gl.LINEAR_MIPMAP_LINEAR : gl.NEAREST_MIPMAP_NEAREST);
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, internal === gl.R32F ? f : gl.LINEAR);
@@ -356,19 +401,20 @@ function levelSet(depth) {
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     return t;
   };
-  return { h: mkArr(gl.R32F), sh: mkArr(gl.RG16F), n: 0, org: [0, 0], key: null };
+  return { h: mkArr(gl.R32F), sh: mkArr(gl.RG16F), n: 0, org: [0, 0], key: null, id: ++LSID, ver: 0 };
 }
 function dropLevels(L) { gl.deleteTexture(L.h); gl.deleteTexture(L.sh); }
 // a baked land into layer k of the height array (resampled to LRES when it was baked coarser, while a slider is moving)
 function toLayer(L, k, land) {
+  L.ver++;
   const fb = gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
   gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, L.h, 0, k);
-  gl.viewport(0, 0, LRES, LRES);
+  gl.viewport(0, 0, LVRES, LVRES);
   const p = cprog('down');
   gl.useProgram(p);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, land.tex); gl.uniform1i(gl.getUniformLocation(p, 'uSrc'), 0);
-  gl.uniform2f(gl.getUniformLocation(p, 'uOutSize'), LRES, LRES);
+  gl.uniform2f(gl.getUniformLocation(p, 'uOutSize'), LVRES, LVRES);
   gl.bindVertexArray(emptyVao);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.deleteFramebuffer(fb);
@@ -379,10 +425,10 @@ function ensureShade(L) {
   gl.disable(gl.DEPTH_TEST);
   gl.useProgram(sprog);
   const U = (n) => gl.getUniformLocation(sprog, n);
-  gl.uniform1f(U('uOut'), LRES); gl.uniform3f(U('uSun'), ...SUNB);
+  gl.uniform1f(U('uOut'), LVRES); gl.uniform3f(U('uSun'), ...SUNB);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, L.h); gl.uniform1i(U('uHA'), 0);
   gl.bindVertexArray(emptyVao);
-  gl.viewport(0, 0, LRES, LRES);
+  gl.viewport(0, 0, LVRES, LVRES);
   const fb = gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
   for (let k = 0; k < L.n; k++) {
@@ -393,54 +439,152 @@ function ensureShade(L) {
   gl.deleteFramebuffer(fb);
   L.key = key;
 }
-// the mesh: NR rings of NA vertices, indexed once (the centre ring is a point repeated NA times)
-let tvao = null, meshCount = 0;
-// indexed in NBLK blocks of angle, each ring by ring: the rings out to R_VIS are one range of a block, and a view that sees part of the circle draws only its blocks
-let meshNA = 0, meshIb = null;
+// the mesh: each band is (nb + 3) rows of its n vertices (indexed once, in BLOCKS blocks of angle, each ring by ring: the rings out to R_VIS are one range of a block, and a view that sees part of the circle draws only its blocks)
+const MESH = { bands: null, ib: null, key: '', vis: null }, TRI = { n: 0, last: 0, calls: 0, frames: 0 }; // TRI: what the last frame drew (a debug count)
 function ensureMesh() {
-  if (tvao && meshNA === NA) return;
-  if (tvao) { gl.deleteVertexArray(tvao); gl.deleteBuffer(meshIb); }
-  meshNA = NA;
-  const bs = NA / NBLK, idx = new Uint32Array(NR * NA * 6);
-  let k = 0;
-  for (let b = 0; b < NBLK; b++)
-    for (let i = 0; i < NR; i++)
-      for (let jj = 0; jj < bs; jj++) {
-        const j = b * bs + jj, j1 = (j + 1) % NA, a = i * NA + j, bb = i * NA + j1, c = (i + 1) * NA + j, d = (i + 1) * NA + j1;
-        idx[k++] = a; idx[k++] = c; idx[k++] = bb; idx[k++] = bb; idx[k++] = c; idx[k++] = d;
-      }
-  meshCount = k;
-  tvao = gl.createVertexArray();
-  gl.bindVertexArray(tvao);
-  meshIb = gl.createBuffer();
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, meshIb);
-  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
-}
-// draw the rings out to R_VIS; `view` (walk: the eye is the centre) is the heading and half the horizontal field in radians, so blocks wholly outside it are skipped
-function drawRings(view) {
-  const bs = NA / NBLK, per = NR * bs * 6, n = ringsTo(R_VIS) * bs * 6, hb = Math.PI / NBLK;
-  for (let b = 0; b < NBLK; b++) {
-    if (view) { const d = Math.abs(((((b + 0.5) * 2 * hb - view.a) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI); if (d > view.half + hb + 0.03) continue; }
-    gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, b * per * 4);
+  if (MESH.bands === BANDS) return;
+  if (MESH.bands) { for (const B of MESH.bands) { gl.deleteVertexArray(B.vao); gl.deleteBuffer(B.hbuf); } gl.deleteBuffer(MESH.ib); }
+  MESH.bands = BANDS; MESH.key = ''; MESH.vis = null;
+  let total = 0;
+  for (const B of BANDS) { B.stride = (B.nb + 2) * B.bs * 6; B.ioff = total; total += B.stride * BLOCKS; }
+  const idx = new Uint32Array(total);
+  for (const B of BANDS) {
+    const n = B.n;
+    for (let blk = 0; blk < BLOCKS; blk++) {
+      let k = B.ioff + blk * B.stride;
+      for (let r = 0; r < B.nb + 2; r++)
+        for (let jj = 0; jj < B.bs; jj++) {
+          const j = blk * B.bs + jj, j1 = (j + 1) % n, a = r * n + j, bb = r * n + j1, c = (r + 1) * n + j, d = (r + 1) * n + j1;
+          idx[k++] = a; idx[k++] = c; idx[k++] = bb; idx[k++] = bb; idx[k++] = c; idx[k++] = d;
+        }
+    }
   }
+  MESH.ib = gl.createBuffer();
+  gl.bindVertexArray(null);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, MESH.ib);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+  for (const B of BANDS) {
+    B.hbuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, B.hbuf);
+    gl.bufferData(gl.ARRAY_BUFFER, (B.nb + 3) * B.n * 4, gl.STATIC_COPY);
+    B.vao = gl.createVertexArray();
+    gl.bindVertexArray(B.vao);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, MESH.ib);
+    gl.bindBuffer(gl.ARRAY_BUFFER, B.hbuf);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 1, gl.FLOAT, false, 0, 0);
+  }
+  gl.bindVertexArray(null);
 }
-// the uniforms every program that draws on the mesh shares
+const hprog = (() => { // the height bake: transform feedback of vH, nothing drawn
+  const p = gl.createProgram();
+  gl.attachShader(p, compile(gl.VERTEX_SHADER, BAKE_VS, 'bake vs'));
+  gl.attachShader(p, compile(gl.FRAGMENT_SHADER, '#version 300 es\nprecision highp float; out vec4 o; void main() { o = vec4(0.0); }', 'bake fs'));
+  gl.transformFeedbackVaryings(p, ['vH'], gl.SEPARATE_ATTRIBS);
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('bake link: ' + gl.getProgramInfoLog(p));
+  return p;
+})();
+const TFO = gl.createTransformFeedback();
+// the heights of every mesh vertex, once for each centre, extent of the land and levels (not every frame)
+function bakeMesh(mid, L) {
+  const key = [mid[0], mid[1], R_VIS, NA, L.id, L.ver, L.n, L.org[0], L.org[1], LVRES].join();
+  if (key === MESH.key) return;
+  MESH.key = key; MESH.vis = null;
+  gl.bindVertexArray(null);
+  gl.useProgram(hprog);
+  setMesh(hprog, mid, L);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, L.h); gl.uniform1i(gl.getUniformLocation(hprog, 'uHA'), 0);
+  gl.enable(gl.RASTERIZER_DISCARD);
+  gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, TFO);
+  for (const B of BANDS) {
+    setBand(hprog, B);
+    gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, B.hbuf);
+    gl.beginTransformFeedback(gl.POINTS);
+    gl.drawArrays(gl.POINTS, 0, (B.nb + 3) * B.n);
+    gl.endTransformFeedback();
+  }
+  gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
+  gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null);
+  gl.disable(gl.RASTERIZER_DISCARD);
+}
+// what the eye can see, once for each eye and land (walk): going outward ring by ring, the highest elevation (as a tangent from the eye) seen so far in each direction; a piece of mesh (a block of angle, VIS_CH rings)
+// whose own highest point is below that is behind nearer land or water, and is not drawn. The surface is the land or the water, whichever is higher. Returns, for each band and block, the ranges of rings to draw.
+const VIS_CH = 12, VIS_MARGIN = 0.003;
+function ensureVis(eyeY, water) {
+  const key = MESH.key + '|' + eyeY + '|' + water;
+  if (MESH.vis?.key === key) return MESH.vis;
+  gl.bindVertexArray(null);
+  const B0 = BANDS[0], H = new Float32Array(B0.n).fill(-1e9), bands = [];
+  for (const B of BANDS) {
+    const n = B.n, a = new Float32Array((B.nb + 3) * n), T = new Float32Array((B.nb + 1) * n), s = B0.n / n;
+    gl.bindBuffer(gl.ARRAY_BUFFER, B.hbuf);
+    gl.getBufferSubData(gl.ARRAY_BUFFER, 0, a);
+    for (let i = 0; i <= B.nb; i++) {
+      const r = ringR(B, i), wl = water - (r * r) / (2 * R_EARTH);
+      for (let j = 0; j < n; j++) T[i * n + j] = r > 0 ? (Math.max(a[(i + 1) * n + j], wl) - eyeY) / r : -1e9;
+    }
+    const blocks = Array.from({ length: BLOCKS }, () => []);
+    for (let c0 = 0; c0 < B.nb; c0 += VIS_CH) {
+      const c1 = Math.min(B.nb, c0 + VIS_CH);
+      for (let blk = 0; blk < BLOCKS; blk++) {
+        const j0 = blk * B.bs;
+        let mx = -1e9, mn = 1e9;
+        for (let i = c0; i <= c1; i++) for (let jj = 0; jj <= B.bs; jj++) mx = Math.max(mx, T[i * n + ((j0 + jj) % n)]);
+        for (let q = j0 * s; q <= (j0 + B.bs) * s; q++) mn = Math.min(mn, H[q % B0.n]);
+        if (mx < mn - VIS_MARGIN) continue;
+        const l = blocks[blk], last = l[l.length - 1];
+        if (last && last[1] === c0) last[1] = c1; else l.push([c0, c1]);
+      }
+      for (let i = c0; i < c1; i++)
+        for (let j = 0; j < n; j++) { const t = Math.min(T[i * n + j], T[i * n + ((j + 1) % n)]); for (let q = j * s; q < (j + 1) * s; q++) if (t > H[q]) H[q] = t; }
+    }
+    bands.push(blocks);
+  }
+  return (MESH.vis = { key, bands });
+}
+// draw the bands out to R_VIS (with the program's own uniforms set by setBand); `view` (walk: the eye is the centre) is the heading and half the horizontal field in radians, so blocks wholly outside it are skipped;
+// `vis` the ranges to draw from ensureVis
+function drawRings(p, view, vis) {
+  const hb = Math.PI / BLOCKS;
+  BANDS.forEach((B, bi) => {
+    const nr = bandRings(B, R_VIS);
+    if (nr <= 0) return;
+    setBand(p, B);
+    gl.bindVertexArray(B.vao);
+    const sz = B.bs * 6;
+    for (let blk = 0; blk < BLOCKS; blk++) {
+      if (view) { const d = Math.abs(((((blk + 0.5) * 2 * hb - view.a) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI); if (d > view.half + hb + 0.03) continue; }
+      for (const [c0, c1] of vis ? vis.bands[bi][blk] : [[0, B.nb]]) {
+        const e = Math.min(c1, nr);
+        if (c0 >= e) continue;
+        const from = c0 === 0 && bi > 0 ? 0 : 1 + c0, to = 1 + e + (e === B.nb ? 1 : 0); // strips: 0 the inner skirt, 1.. the rings, the last the outer skirt
+        gl.drawElements(gl.TRIANGLES, (to - from) * sz, gl.UNSIGNED_INT, (B.ioff + blk * B.stride + from * sz) * 4);
+        TRI.n += ((to - from) * sz) / 3; TRI.calls++;
+      }
+    }
+  });
+}
+// the uniforms every program that draws on the mesh shares, and those of one band
 function setMesh(p, mid, L) {
   const U = (n) => gl.getUniformLocation(p, n);
-  gl.uniform1i(U('uNA'), NA); gl.uniform1f(U('uI0'), I0); gl.uniform1f(U('uQ'), QR); gl.uniform1f(U('uRB'), R_VIS);
+  gl.uniform1f(U('uRB'), R_VIS);
   gl.uniform2f(U('uMid'), ...mid);
-  if (L) { gl.uniform2f(U('uOrg'), ...L.org); gl.uniform1fv(U('uExt'), LEVELS_M); gl.uniform1i(U('uN'), L.n); }
+  if (L) { gl.uniform2f(U('uOrg'), ...L.org); gl.uniform1fv(U('uExt'), LEVELS_M); gl.uniform1i(U('uN'), L.n); gl.uniform1f(U('uRes'), LVRES); }
+}
+function setBand(p, B) {
+  const U = (n) => gl.getUniformLocation(p, n);
+  gl.uniform1i(U('uNA'), B.n); gl.uniform1i(U('uNb'), B.nb); gl.uniform1f(U('uRs'), B.rs); gl.uniform1f(U('uIL'), B.il); gl.uniform1f(U('uQ'), B.q); gl.uniform1f(U('uFp'), 7.56 / BANDS[0].n);
 }
 
 // ---- water: a dark blue cylinder, its top at the demo's water level, its wall down to the base ----
 const WATER_VS = `#version 300 es
 precision highp float;
-uniform mat4 uView, uProj; uniform vec2 uMid; uniform int uNA; uniform float uI0, uQ, uRB, uW; out vec3 vPos; out vec3 vN;
+uniform mat4 uView, uProj; uniform vec2 uMid; uniform float uW; out vec3 vPos; out vec3 vN;
+${RING_GLSL}
 void main() { // the same rings as the land, flat at the water level and lowered by the same curve
-  int i = gl_VertexID / uNA, j = gl_VertexID % uNA;
-  float fi = float(i), r = min(fi <= uI0 ? fi : uI0 * pow(uQ, fi - uI0), uRB), a = 6.283185307 * float(j) / float(uNA);
-  vec2 xz = uMid + r * vec2(cos(a), sin(a));
-  vPos = vec3(xz.x, uW - r * r / ${2 * R_EARTH}.0, xz.y);
+  float r; vec3 p = ringAt(gl_VertexID, uMid, r);
+  vPos = vec3(p.x, uW - r * r / ${2 * R_EARTH}.0, p.y);
   vN = vec3(0.0, 1.0, 0.0);
   gl_Position = uProj * uView * vec4(vPos, 1.0);
 }`;
@@ -1278,7 +1422,7 @@ async function bakeLevels(c, L, org, n, X0 = GX, from = 0) {
   gl.bindTexture(gl.TEXTURE_2D_ARRAY, L.h);
   gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
   gl.finish();
-  Object.assign(L, { n, org, key: null });
+  Object.assign(L, { n, org, key: null, ver: L.ver + 1 });
   window.__bake = { levels: n, from, ms: Math.round(performance.now() - t0) };
 }
 // the levels R needs (each reaches half its extent from the centre), and how many the next bake makes
@@ -1314,7 +1458,7 @@ async function build(live = false) {
   const c = structuredClone(config);
   if (!live) { $('status').textContent = 'baking ' + nameOf(c) + '...'; await new Promise((r) => setTimeout(r, 20)); }
   const trash = [];
-  GX.used = new Set(); GX.res = Math.min(LRES, resCap); problems.built = new Set();
+  GX.used = new Set(); GX.res = Math.min(LVRES, resCap); problems.built = new Set();
   const b = await buildFinal(c, GX);
   const R = b.Sres, mid = Math.floor(R / 2), centreH = b.S[mid * R + mid];
   cur = { b, size: MAP_M };
@@ -2286,7 +2430,7 @@ function skyTick(now) {
     }
   }
   // our picture follows the sky: a redraw when the light or weather moved, every frame while something falls or flashes, and with each sky frame in walk
-  const sig = [...SUN, ...LIGHT.sun, ...LIGHT.sky, ...LIGHT.hor, S.rain, S.snow, S.haze, S.wind, S.thunder].map((x) => x.toFixed(4)).join();
+  const sig = [...SUN, ...LIGHT.sun, ...LIGHT.sky, ...LIGHT.hor, S.rain, S.snow, S.haze, S.wind, S.thunder].map((x) => x.toFixed(3)).join(); // to the thousandth: the 4th decimal of a slow drift is noise, and drew the idle orbit 4 to 14 times a second
   if (sig !== SKY.sig) SKY.sigAt = now;
   if (sig !== SKY.sig || LIGHT.rain > 0.001 || LIGHT.snow > 0.001 || LIGHT.thunder > 0.001) { SKY.sig = sig; frame(); }
   else if (pov === 'walk' && skyReady && skyDrew) frame(); // the water moves with the sky's clock: drawn with each sky frame, not between
@@ -2571,7 +2715,7 @@ function drawParticles(V, P, e, h) { // rain, snow and ring splashes near the ey
   const run = (prog, n, tone, rainMode) => {
     gl.useProgram(prog);
     const Q = (nm) => gl.getUniformLocation(prog, nm);
-    gl.uniform1i(Q('uHA'), 0); gl.uniform2f(Q('uOrg'), ...LV.org); gl.uniform1fv(Q('uExt'), LEVELS_M); gl.uniform1i(Q('uN'), LV.n);
+    gl.uniform1i(Q('uHA'), 0); gl.uniform2f(Q('uOrg'), ...LV.org); gl.uniform1fv(Q('uExt'), LEVELS_M); gl.uniform1i(Q('uN'), LV.n); gl.uniform1f(Q('uRes'), LVRES);
     gl.uniformMatrix4fv(Q('uView'), false, V); gl.uniformMatrix4fv(Q('uProj'), false, P);
     gl.uniform3f(Q('uEye'), ...e); gl.uniform3f(Q('uR'), V[0], V[4], V[8]); gl.uniform3f(Q('uUp'), V[1], V[5], V[9]);
     gl.uniform1f(Q('uTm'), T); gl.uniform1f(Q('uWater'), cur.water ?? 0); gl.uniform1f(Q('uWind'), LIGHT.wind); gl.uniform1f(Q('uPx'), FOV / h);
@@ -2648,6 +2792,7 @@ function drawNow() {
   try { drawScene(); } finally { tqEnd(tq); }
 }
 function drawScene() {
+  TRI.n = 0; TRI.calls = 0; TRI.frames++;
   if (!rHold) {
     if (easeRadius()) frame();
     if (nBake() > LV.n && !building) relevel();
@@ -2687,6 +2832,9 @@ function drawScene() {
   gl.uniform3f(U('uSun'), ...SUN);
   setLightUniforms(tprog, U);
   ensureMesh();
+  bakeMesh(mid, LV);
+  const vis = pov === 'walk' ? ensureVis(e[1], cur.water ?? 0) : null;
+  gl.useProgram(tprog);
   const halfH = Math.atan(asp / ft), seen = pov === 'walk' && halfH < 1.5 ? { a: Math.atan2(f[2], f[0]), half: halfH } : null; // walk: the eye is the centre, the pitch only shifts the picture up and down
   setMesh(tprog, mid, LV);
   gl.uniform1f(U('uHaze'), config.haze ?? 0);
@@ -2695,8 +2843,7 @@ function drawScene() {
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, LV.h); gl.uniform1i(U('uHA'), 0);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, LV.sh); gl.uniform1i(U('uSA'), 1);
   gl.activeTexture(gl.TEXTURE0);
-  gl.bindVertexArray(tvao);
-  drawRings(seen);
+  drawRings(tprog, seen, vis);
   // water after the land (no depth offset: at a grazing angle a slope-scaled offset would push the far water behind the land)
   gl.useProgram(wprog);
   const W = (n) => gl.getUniformLocation(wprog, n);
@@ -2713,8 +2860,7 @@ function drawScene() {
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_CUBE_MAP, skyTex); gl.uniform1i(W('uSkyC'), 2); gl.activeTexture(gl.TEXTURE0);
   gl.uniform1f(W('uHaze'), config.haze ?? 0);
   gl.uniform2f(W('uHazeR'), ...hazeRange(e));
-  gl.bindVertexArray(tvao);
-  drawRings(seen);
+  drawRings(wprog, seen, vis);
   if (skyReady && pov === 'orbit') { // the dome last: the land occludes it; its far inside shows behind the land; no haze
     gl.useProgram(dprog);
     const D = (n) => gl.getUniformLocation(dprog, n);
@@ -2737,6 +2883,7 @@ function drawScene() {
   if (pov === 'orbit') { drawPerson(V, P, e, mid); dimensions(V, P, w, h, dc0(mid)); } else dimHide();
   if (precip && pov === 'walk') drawParticles(V, P, e, h);
   if (precip) drawPrecip(V, P, e, w, h);
+  TRI.last = TRI.n;
 }
 
 canvas.addEventListener('dblclick', () => { if (pov === 'orbit') { fit(); draw(); scheduleHash(); } });
