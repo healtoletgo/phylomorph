@@ -57,5 +57,5 @@ float noiseLand(vec2 uv) {
   return sum;
 }
 void mainImage(out vec4 fragColor, in vec2 fragCoord) {
-  fragColor = vec4(noiseLand((fragCoord / iResolution.xy / uSize - 0.5) * 2.0), 0.0, 0.0, 1.0); // land-centred, in L
+  fragColor = vec4(noiseLand((fragCoord / iResolution.xy / uSize - 0.5) * 2.0) * uV[8], 0.0, 0.0, 1.0); // metres: uV[8] is the first octave's height; // land-centred, in L
 }

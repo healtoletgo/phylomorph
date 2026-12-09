@@ -1,7 +1,7 @@
-// migrate.js: reads a config written in the earlier units and returns it in the current ones (version 3). The earliest language measured lengths in land widths
+// migrate.js: reads a config written in the earlier units and returns it in the current ones (version 4: every height in metres). The earliest language measured lengths in land widths
 // or in world units, angles in radians, placed cones by x and z, and limited a scatter by `area`; version 2 measured every length in L (the land's radius) and
 // `size` and `height` in thousands of metres; now every length is in metres, every angle in degrees, and placing is by distance and angle. Each config is converted
-// at its own size and height, with one note. Pure: the page's config reader and the tool that re-saves the templates both use it.
+// at its own size and height, with one note. Version 3 to 4 is one step (toV4): the land is no longer rescaled, so each height is multiplied by the relief the old land drew (0.18 x height). Pure: the page's config reader and the tool that re-saves the templates both use it.
 (function () {
   const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
   const OLD = { // the earlier defaults of every value that changes unit, so an omitted value keeps its old meaning
@@ -63,8 +63,7 @@
     round: { radius: 0.02 }, detail: { cutoff: 0.033 }, regions: { cell: 0.8 }, warp: { strength: 0.08 }, scatter: { spacing: 0.15 }, carve: { depth: 0.3 },
   };
   const LEN3 = { noise: ['scale'], cells: ['scale'], gullies: ['scale'], cone: ['distance', 'radius'], island: ['distance', 'radius'], blur: ['radius'], sharpen: ['radius'], round: ['radius'], detail: ['cutoff'], regions: ['cell'], warp: ['strength'], scatter: ['spacing'] };
-  function migrateConfig(cfg, N) {
-    if (!isObj(cfg)) return cfg;
+  function toV3(cfg, N) {
     if (cfg.version === undefined) cfg = migrateUnits(cfg, []);
     const size = (typeof cfg.size === 'number' ? cfg.size : 3) * 1000, height = (typeof cfg.height === 'number' ? cfg.height : 1) * 1000, Lm = size / 2, p4 = (x) => +x.toPrecision(4);
     const each = (v, f) => (Array.isArray(v) ? v.map((x) => (typeof x === 'number' ? p4(f(x)) : x)) : typeof v === 'number' ? p4(f(v)) : v);
@@ -80,7 +79,46 @@
     }
     const out = { ...cfg, land: land(cfg.land), version: 3, size, height };
     if (isObj(cfg.camera) && typeof cfg.camera.distance === 'number') out.camera = { ...cfg.camera, distance: p4(cfg.camera.distance * Lm) };
-    N.push('this config was in the earlier units (L, the land\'s radius, and thousands of metres); converted to metres at its own size and height');
+    return out;
+  }
+  // version 3 -> 4. The old land was rescaled to 0..1 and drawn 0.18 x height tall (U); heights are now metres, so each is multiplied by U. A noise gives its amplitude as
+// height (a land of 0..1 spans about 2.4 x the amplitude), and a land that multiplies or masks another counts the other as a factor, so its sources get height 1.
+  function toV4(cfg) {
+    const H = typeof cfg.height === 'number' ? cfg.height : 2200, U = 0.18 * H, p4 = (x) => +x.toPrecision(4);
+    const hv = (v, k) => (Array.isArray(v) ? v.map((x) => p4(x * k)) : typeof v === 'number' ? p4(v * k) : v);
+    const land = (list, ctx) => (Array.isArray(list) ? list.map((st) => step(st, ctx)) : list);
+    function step(st, ctx) {
+      if (!isObj(st)) return st;
+      const o = { ...st };
+      if (st.with !== undefined) o.with = land(st.with, st.op === 'multiply' || st.op === 'mask' ? 'factor' : 'metres');
+      if (st.lands !== undefined) o.lands = Array.isArray(st.lands) ? st.lands.map((l) => land(l, 'metres')) : st.lands;
+      switch (st.op) {
+        case 'noise': o.height = ctx === 'factor' ? 1 : p4(0.4 * U); break;
+        case 'cells': o.height = ctx === 'factor' ? 1 : p4(U); break;
+        case 'island': o.height = ctx === 'factor' ? 1 : p4(U); break;
+        case 'cone': o.height = hv(st.height ?? 1, U); break;
+        case 'flat': o.level = hv(st.level ?? 0, U); break;
+        case 'curve': o.height = p4(U); break;
+        case 'terraces': o.height = p4(U / (st.steps ?? 6)); delete o.steps; break;
+        case 'replace': o.threshold = (st.by ?? 'slope') === 'height' ? p4((st.threshold ?? 0.45) * U) : p4((st.threshold ?? 0.45) * 60); break;
+        case 'carve': o.depth = p4((st.depth ?? 0.3 * 0.18 * 2200) / U); break;
+      }
+      return o;
+    }
+    const first = Array.isArray(cfg.land) && isObj(cfg.land[0]) ? cfg.land[0].op : '', sea = typeof cfg.sea === 'number' ? cfg.sea : 0.3;
+    const out = { ...cfg, version: 4, land: land(cfg.land, 'metres'), sea: p4(first === 'noise' ? (sea - 0.5) * U : sea * U) }; // a noise runs about 0 +- amplitude, the others from 0
+    delete out.height;
+    if (isObj(cfg.camera)) {
+      const c = cfg.camera;
+      out.camera = c.mode === 'orbit' ? { mode: 'orbit', yaw: c.yaw, pitch: c.pitch, ...(c.distance !== undefined ? { range: c.distance } : {}) } : { mode: 'walk', distance: 0, angle: 0, yaw: c.yaw, pitch: c.pitch };
+      for (const k of Object.keys(out.camera)) if (out.camera[k] === undefined) delete out.camera[k];
+    }
+    return out;
+  }
+  function migrateConfig(cfg, N) {
+    if (!isObj(cfg)) return cfg;
+    const out = toV4(cfg.version === 3 ? cfg : toV3(cfg, []));
+    N.push('this config was in an earlier version; converted to version 4 (every height in metres, sea a level in metres, a walk camera placed by distance and angle, the orbit camera\'s distance now range)');
     return out;
   }
   if (typeof window !== 'undefined') { window.migrateConfig = migrateConfig; } else module.exports = { migrateConfig };

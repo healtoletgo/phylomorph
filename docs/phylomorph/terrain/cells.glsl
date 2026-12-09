@@ -28,5 +28,5 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
   else if (mode < 1.5) { float w = mix(0.5, 0.06, sharp); r = pow(1.0 - clamp((f2 - f1) / w, 0.0, 1.0), 1.0 + sharp) + 0.3 * hc; }
   else if (mode < 2.5) r = num / max(den, 1e-6);
   else r = max(1.0 - f1 / 0.75, 0.0) * (0.3 + 0.7 * hc); // peak: one cone per cell, a random height each
-  fragColor = vec4(r, 0.0, 0.0, 1.0);
+  fragColor = vec4(r * uV[5], 0.0, 0.0, 1.0); // metres: uV[5] is height
 }

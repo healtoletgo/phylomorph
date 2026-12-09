@@ -14,18 +14,8 @@ precision highp float; precision highp int; precision highp sampler2D;
 uniform vec3 iResolution; uniform float iTime; uniform float iTimeDelta; uniform float iFrameRate; uniform int iFrame;
 uniform vec4 iMouse; uniform vec3 iChannelResolution[4];
 uniform sampler2D iChannel0; uniform sampler2D iChannel1; uniform sampler2D iChannel2; uniform sampler2D iChannel3;
-uniform float uSeed, uSeedH, uP1, uP2, uP3, uSize, uPix; uniform float uV[8];
+uniform float uSeed, uSeedH, uP1, uP2, uP3, uSize, uPix; uniform float uV[10];
 uniform vec2 uOutSize;
-uniform sampler2D uChain; uniform float uChainOn, uBaseScale;
-// A filter's input: the normalised land. Returns (b, db/dt) with b = (2*h01-1)*scale, t = 0..1 across the land.
-vec3 chainB(vec2 t) {
-  t /= uSize; // the demo's own coordinates run 0..size across the land; the land texture covers it once
-  float e = 1.5 / float(textureSize(uChain, 0).x);
-  float c = texture(uChain, t).x;
-  float dx = (texture(uChain, t + vec2(e, 0.0)).x - texture(uChain, t - vec2(e, 0.0)).x) / (2.0 * e);
-  float dy = (texture(uChain, t + vec2(0.0, e)).x - texture(uChain, t - vec2(0.0, e)).x) / (2.0 * e);
-  return vec3(c * 2.0 - 1.0, 2.0 * dx / uSize, 2.0 * dy / uSize) * uBaseScale;
-}
 out vec4 outColor;
 `;
 const MAIN = `
@@ -48,32 +38,24 @@ const SEL = (n, label, def, options) => ({ n, label, def, options });
 const OPS = {
   // ---- sources ----
   noise: { group: 'source', name: 'noise', src: 'noise', seeded: true, by: 'ours', link: '',
-    help: 'Height noise. Value or gradient lattice; roughness is each octave\'s height; ridge sharpens crests; damping calms steep slopes (Elevated); warp bends the domain; peaks put the detail on the high ground.',
+    help: 'Height noise, in metres: height is the amplitude of the first octave. Value or gradient lattice; roughness is each octave\'s height; ridge sharpens crests; damping calms steep slopes (Elevated); warp bends the domain; peaks put the detail on the high ground.',
     params: [SEL('type', 'type', 'gradient', ['value', 'gradient']), P('scale', 'scale (feature size, in L)', 0.27, 0.03, 3, 0.005), P('octaves', 'octaves', 5, 1, 10, 1), P('gain', 'roughness', 0.5, 0.05, 0.9, 0.01),
-      P('ridge', 'ridge', 0, 0, 1, 0.01), P('damping', 'slope damping', 0, 0, 4, 0.1), P('warp', 'warp', 0, 0, 1, 0.01), P('peaks', 'peaks', 0, 0, 1, 0.01)] },
+      P('ridge', 'ridge', 0, 0, 1, 0.01), P('damping', 'slope damping', 0, 0, 4, 0.1), P('warp', 'warp', 0, 0, 1, 0.01), P('peaks', 'peaks', 0, 0, 1, 0.01), P('height', 'height (m)', 250, 1, 4000, 1)] },
   cone: { group: 'source', name: 'cone', src: 'cone', by: 'ours', link: '', help: 'One cone of land, put by its distance from the middle and its angle; the radius is in metres.',
-    params: [DISTANCE, ANGLE, P('radius', 'radius (in L)', 0.9, 0.1, 2, 0.01), P('height', 'height', 1, 0.1, 1, 0.01)] },
-  flat: { group: 'source', name: 'flat', src: 'flat', by: 'ours', link: '', help: 'A plain level land: a start for scatter.', params: [P('level', 'level', 0, 0, 1, 0.01)] },
-  island: { group: 'source', name: 'island', src: 'island', by: 'ours', link: '', help: 'A round plateau that falls to nothing toward its edge; put by distance and angle like a cone. Multiply a land by an island to let it fall into the sea.',
-    params: [DISTANCE, ANGLE, P('radius', 'radius (in L)', 0.8, 0.1, 2, 0.01), P('falloff', 'falloff', 0.5, 0.05, 1, 0.01)] },
+    params: [DISTANCE, ANGLE, P('radius', 'radius (in L)', 0.9, 0.1, 2, 0.01), P('height', 'height (m)', 400, 1, 6000, 1)] },
+  flat: { group: 'source', name: 'flat', src: 'flat', by: 'ours', link: '', help: 'A plain level land: a start for scatter.', params: [P('level', 'level (m)', 0, -4000, 8000, 1)] },
+  island: { group: 'source', name: 'island', src: 'island', by: 'ours', link: '', help: 'A round plateau that falls to nothing toward its edge; put by distance and angle like a cone. Multiply a land by an island of height 1 to let it fall into the sea.',
+    params: [DISTANCE, ANGLE, P('radius', 'radius (in L)', 0.8, 0.1, 2, 0.01), P('falloff', 'falloff', 0.5, 0.05, 1, 0.01), P('height', 'height (m)', 1, 0.01, 6000, 0.01)] },
   cells: { group: 'source', name: 'cells', src: 'cells', seeded: true, by: 'ours, after Worley and Quilez', link: 'https://iquilezles.org/articles/smoothvoronoi/',
     help: 'Cellular land (Worley). Basins ringed by ridges; sharp ridgelines between cells; or flat-topped mesas with soft cliffs.',
-    params: [SEL('mode', 'mode', 'F2-F1', ['F1', 'F2-F1', 'smooth', 'peak']), P('scale', 'cell size (in L)', 0.2, 0.05, 2.5, 0.005), P('jitter', 'irregularity', 1, 0, 1, 0.01), P('sharpness', 'sharpness', 0.5, 0, 1, 0.01), P('branching', 'branching', 0.5, 0, 1, 0.01)] },
-  dla: { group: 'source', name: 'dla', cpu: 'dla', seeded: true, by: 'ours, after Bharadwaj Raju and Josh\'s Channel', link: 'https://bharadwaj-raju.github.io/posts/angled-random-walk-mountains',
-    help: 'Branching ridges grown by random walkers that stick to a tree (diffusion-limited aggregation), then blurred at several sizes: broad massifs plus sharper crests.',
-    params: [P('branches', 'branches (density)', 0.4, 0.05, 1, 0.01), P('reach', 'reach (how straight)', 0.5, 0, 1, 0.01), P('sharpness', 'sharpness', 0.5, 0, 1, 0.01), P('branching', 'branching', 0.5, 0, 1, 0.01)] },
+    params: [SEL('mode', 'mode', 'F2-F1', ['F1', 'F2-F1', 'smooth', 'peak']), P('scale', 'cell size (in L)', 0.2, 0.05, 2.5, 0.005), P('jitter', 'irregularity', 1, 0, 1, 0.01), P('sharpness', 'sharpness', 0.5, 0, 1, 0.01), P('branching', 'branching', 0.5, 0, 1, 0.01), P('height', 'height (m)', 200, 1, 4000, 1)] },
   // ---- filters ----
   gullies: { group: 'filter', name: 'gullies', own: 'gullies', seeded: true, by: 'ours', link: '', help: 'Gullies cut down the slopes: slope-aligned stripes, finer octaves following the coarser (branching), only on faces steeper than slope.',
-    params: [P('scale', 'scale (widest gullies, in L)', 0.3, 0.06, 1, 0.005), P('octaves', 'octaves', 4, 1, 8, 1), P('gain', 'roughness', 0.5, 0.2, 0.8, 0.01), P('depth', 'depth', 0.05, 0, 0.3, 0.002), P('slope', 'slope (degrees)', 0, 0, 60, 1), P('sharpness', 'sharpness', 0.5, 0, 1, 0.01), P('branching', 'branching', 0.5, 0, 1, 0.01)] },
-  curve: { group: 'filter', name: 'curve', own: 'curve', by: 'ours', link: '', help: 'Bend the heights: power lifts or sinks the middle, contrast stretches around it.',
-    params: [P('power', 'power', 1, 0.3, 3, 0.05), P('contrast', 'contrast', 1, 0, 2.5, 0.05)] },
-  terraces: { group: 'filter', name: 'terraces', own: 'terraces', by: 'ours', link: '', help: 'Cut the land into level steps; softness rounds the risers.',
-    params: [P('steps', 'steps', 6, 2, 16, 1), P('softness', 'softness', 0.3, 0, 1, 0.01)] },
-  thermal: { group: 'filter', name: 'thermal', by: 'ours', link: '', help: 'Thermal erosion: slopes steeper than the talus slope slump downhill, over a number of passes.',
-    params: [P('slope', 'slope (talus, degrees)', 25, 5, 60, 1), P('iterations', 'iterations', 80, 1, 400, 1)] },
-  droplets: { group: 'filter', name: 'droplets', cpu: 'droplets', seeded: true, by: 'ours, after Hans Beyer and Sebastian Lague', link: 'https://github.com/SebLague/Hydraulic-Erosion',
-    help: 'Particle hydraulic erosion: drops roll downhill, pick up sediment, and set it down where they slow. Cuts channels and fans.',
-    params: [P('drops', 'drops', 300000, 20000, 1000000, 10000), P('strength', 'strength (erosion)', 0.3, 0.05, 1, 0.01), P('deposit', 'deposit', 0.3, 0.02, 0.6, 0.01), P('inertia', 'inertia', 0.05, 0, 0.5, 0.01)] },
+    params: [P('scale', 'scale (widest gullies, in L)', 0.3, 0.06, 1, 0.005), P('octaves', 'octaves', 4, 1, 8, 1), P('gain', 'roughness', 0.5, 0.2, 0.8, 0.01), P('depth', 'depth (m)', 20, 0, 200, 1), P('slope', 'slope (degrees)', 0, 0, 60, 1), P('sharpness', 'sharpness', 0.5, 0, 1, 0.01), P('branching', 'branching', 0.5, 0, 1, 0.01)] },
+  curve: { group: 'filter', name: 'curve', own: 'curve', by: 'ours', link: '', help: 'Bend the heights: power lifts or sinks the middle, contrast stretches around it. Both work on heights as a fraction of height (m), the height that stays where it is.',
+    params: [P('power', 'power', 1, 0.3, 3, 0.05), P('contrast', 'contrast', 1, 0, 2.5, 0.05), P('height', 'height (m)', 400, 1, 4000, 1)] },
+  terraces: { group: 'filter', name: 'terraces', own: 'terraces', by: 'ours', link: '', help: 'Cut the land into level steps, each height (m) tall; softness rounds the risers.',
+    params: [P('height', 'step height (m)', 60, 1, 1000, 1), P('softness', 'softness', 0.3, 0, 1, 0.01)] },
   blur: { group: 'filter', name: 'blur', by: 'ours', link: '', help: 'Smooth the land; radius is in metres.', params: [P('radius', 'radius (in L)', 0.02, 0.002, 0.4, 0.001)] },
   sharpen: { group: 'filter', name: 'sharpen', by: 'ours', link: '', help: 'Unsharp mask: add back what a blur of this radius takes away.',
     params: [P('radius', 'radius (in L)', 0.013, 0.002, 0.4, 0.001), P('amount', 'amount', 1, 0, 4, 0.05)] },
@@ -91,11 +73,11 @@ const OPS = {
     help: "Place copies of the other land, spread out by spacing (in m) inside the other land's own distance and angle ranges (the whole land if it has none; the same places at any size, a bigger land only adds more); a range of spacing gives each centre its own. Evenness 0 is plain random and gappy, 1 fills as evenly as spacing allows. Any other value of the other land may be a range, so each copy differs.",
     params: [P('spacing', 'spacing (in L)', 0.15, 0.02, 3, 0.005), P('evenness', 'evenness', 0.6, 0, 1, 0.01),
       SEL('how', 'how', 'max', ['max', 'sum']), P('softness', 'softness', 0.02, 0, 0.2, 0.005)] },
-  multiply: { group: 'merge', name: 'multiply', mode: 4, by: 'ours', link: '', help: "Scale this land by the other: the other's low places pull it down.", params: [P('strength', 'strength', 1, 0, 1, 0.01)] },
-  mask: { group: 'merge', name: 'mask', mode: 5, by: 'ours', link: '', help: "The other land decides where this land's relief shows; elsewhere it is smoothed flat.", params: [P('strength', 'strength', 1, 0, 1, 0.01)] },
-  carve: { group: 'merge', name: 'carve', mode: 7, by: 'ours, after Génevaux et al.', link: '', help: "Cut the other land's shape down into this one (canyons, riverbeds); it only ever lowers the ground.", params: [P('depth', 'depth', 0.3, 0, 1, 0.01)] },
-  replace: { group: 'merge', name: 'replace', mode: 8, by: 'ours', link: '', help: "Use the other land where this land is steep, or high (threshold 0..1: slope up to 60 degrees, or height), with a soft edge.",
-    params: [SEL('by', 'by', 'slope', ['slope', 'height']), P('threshold', 'threshold', 0.45, 0, 1, 0.01), P('softness', 'softness', 0.2, 0.01, 1, 0.01)] },
+  multiply: { group: 'merge', name: 'multiply', mode: 4, by: 'ours', link: '', help: "Scale this land by the other, which counts as a plain factor (1 m of height is 1; an island of height 1 is a mask): the other's low places pull it down.", params: [P('strength', 'strength', 1, 0, 1, 0.01)] },
+  mask: { group: 'merge', name: 'mask', mode: 5, by: 'ours', link: '', help: "The other land, as a plain factor (1 m of height is 1), decides where this land's relief shows; elsewhere it is smoothed flat.", params: [P('strength', 'strength', 1, 0, 1, 0.01)] },
+  carve: { group: 'merge', name: 'carve', mode: 7, by: 'ours, after Génevaux et al.', link: '', help: "Cut the other land's shape down into this one (canyons, riverbeds); it only ever lowers the ground. Depth is the share of the other land's height cut away (1 cuts all of it).", params: [P('depth', 'depth (share of the other land)', 0.3, 0, 1, 0.01)] },
+  replace: { group: 'merge', name: 'replace', mode: 8, by: 'ours', link: '', help: "Use the other land where this land is steep, or high, with a soft edge. The threshold is in degrees of slope, or in metres of height.",
+    params: [SEL('by', 'by', 'slope', ['slope', 'height']), P('threshold', 'threshold (degrees, or m)', 27, 0, 8000, 1), P('softness', 'softness', 0.2, 0.01, 1, 0.01)] },
   warp: { group: 'merge', name: 'warp', mode: 6, by: 'ours', link: '', help: "The other land's slopes bend this land's ground, like a flow; strength is the shift in metres for a slope of 1.", params: [P('strength', 'strength (in L)', 0.08, 0, 0.3, 0.005)] },
 };
 Object.entries(OPS).forEach(([k, d]) => { d.op = k; d.kind = k; });
@@ -106,8 +88,6 @@ for (const [k, names] of Object.entries(LENGTHS)) for (const q of OPS[k].params)
   q.def = +(q.def * 750).toPrecision(4); q.min = Math.floor(q.min * 500 * 100) / 100; q.max = Math.round(q.max * 2500); q.step = Math.max(1, nice(q.step * 750)); q.label = q.label.replace(/\(in L\)/, '(m)').replace(/, in L\)/, ', m)');
   q.m = true; q.min = Math.min(q.min, q.def); q.max = Math.max(q.max, q.def);
 }
-const DEPTHS = { gullies: 'depth', carve: 'depth' }; // heights in metres (as drawn), kept in the land's own 0..1 range as depth / (0.18 * height)
-for (const [k, n] of Object.entries(DEPTHS)) for (const q of OPS[k].params) if (q.n === n) { q.def = Math.round(q.def * 0.18 * 2200); q.min = 0; q.max = Math.round(q.max * 0.18 * 3000 * 1.2); q.step = 1; q.label = 'depth (m)'; q.depth = true; }
 const GROUP_NAMES = { source: 'Sources', filter: 'Filters', merge: 'Merges' };
 
 const text = (u) => Promise.resolve(window.SRC[u]);
@@ -155,7 +135,7 @@ const gridOf = (size) => Math.min(2048, Math.max(1024, Math.round((512 * size) /
 // bake: runs the piece's shader at iTime 0, frame 0 over a domain `size` times the demo's own, at the same feature scale.
 // Returns { tex (raw heights, R32F), res, H }. Filters read `chainTex`, the normalised incoming land.
 const progs = new Map();
-async function bake(d, v, chainTex = null) {
+async function bake(d, v) {
   const S = SRC[d.src], R = bakeRes(S.res, v.size, v.cap), pix = (S.res * v.size) / R;
   let prog = progs.get(d.kind);
   if (!prog) {
@@ -184,13 +164,8 @@ async function bake(d, v, chainTex = null) {
   gl.uniform1f(U('uP1'), v.p[0] ?? 0);
   gl.uniform1f(U('uP2'), v.p[1] ?? 0);
   gl.uniform1f(U('uP3'), v.p[2] ?? 0);
-  gl.uniform1fv(U('uV'), Float32Array.from({ length: 8 }, (_, i) => v.p[i] ?? 0));
+  gl.uniform1fv(U('uV'), Float32Array.from({ length: 10 }, (_, i) => v.p[i] ?? 0));
   gl.uniform4f(U('iMouse'), 0, 0, 0, 0);
-  gl.uniform1f(U('uChainOn'), chainTex ? 1 : 0);
-  gl.uniform1f(U('uBaseScale'), v.scale ?? 1);
-  gl.activeTexture(gl.TEXTURE4);
-  gl.bindTexture(gl.TEXTURE_2D, chainTex ?? dummy.blank);
-  gl.uniform1i(U('uChain'), 4);
   gl.uniform3fv(U('iChannelResolution'), new Float32Array(12).fill(S.res));
   for (let c = 0; c < 4; c++) {
     const want = S.in?.[c];
@@ -214,11 +189,10 @@ function readBack(r, res) {
 const WS = 2048; // segments round the rim wall
 const TERRAIN_VS = `#version 300 es
 precision highp float;
-uniform sampler2D uH; uniform vec4 uPost; uniform mat4 uView, uProj; uniform int uG; uniform float uBase, uSize, uHs;
+uniform sampler2D uH; uniform mat4 uView, uProj; uniform int uG; uniform float uBase, uSize;
 out vec3 vPos; out vec2 vUV; out vec3 vWall;
 float H(vec2 uv) {
   float r = texture(uH, uv).x;
-  if (uPost.x > 0.5) { float v = clamp((r - uPost.y) / (uPost.z - uPost.y), 0.0, 1.12); return (pow(v, 1.4) - 0.35) * 0.4; }
   return r;
 }
 void main() {
@@ -231,14 +205,14 @@ void main() {
     uv = vec2(float(i), float(j)) / float(uG);
     vec2 q = uv - 0.5; float l = length(q);
     if (l > 0.5) uv = 0.5 + q * (0.5 / l);
-    y = H(uv) * uHs;
+    y = H(uv);
   } else {
     // the wall: each rim point twice, at the land's height and down at the base
     int w = gl_VertexID - n, k = w / 2;
     float a = 6.283185307 * float(k) / ${WS}.0;
     uv = 0.5 + 0.5 * vec2(cos(a), sin(a));
     vWall = vec3(cos(a), 0.0, sin(a));
-    y = (w % 2 == 1) ? uBase : H(uv) * uHs;
+    y = (w % 2 == 1) ? uBase : H(uv);
   }
   vPos = vec3((uv.x - 0.5) * uSize, y, (uv.y - 0.5) * uSize);
   vUV = uv;
@@ -251,20 +225,19 @@ float flashOf() { float c = floor(uT * 0.55), ph = fract(uT * 0.55), p1 = hash11
 const TERRAIN_FS = `#version 300 es
 precision highp float;
 ${WX_GLSL}
-in vec3 vPos; in vec2 vUV; in vec3 vWall; uniform sampler2D uH, uShade; uniform vec4 uPost; uniform float uRes, uHaze, uSize, uHs; uniform vec2 uHazeR; uniform vec3 uEye, uSun, uSunCol, uSkyCol, uGndCol, uHorCol; out vec4 o;
+in vec3 vPos; in vec2 vUV; in vec3 vWall; uniform sampler2D uH, uShade; uniform float uRes, uHaze, uSize; uniform vec2 uHazeR; uniform vec3 uEye, uSun, uSunCol, uSkyCol, uGndCol, uHorCol; out vec4 o;
 float H(vec2 uv) {
   float r = texture(uH, uv).x;
-  if (uPost.x > 0.5) { float v = clamp((r - uPost.y) / (uPost.z - uPost.y), 0.0, 1.12); return (pow(v, 1.4) - 0.35) * 0.4; }
   return r;
 }
 void main() {
   float e = 1.0 / uRes;
-  float dhdx = (H(vUV + vec2(e, 0.0)) - H(vUV - vec2(e, 0.0))) * uHs / (2.0 * e * uSize);
-  float dhdz = (H(vUV + vec2(0.0, e)) - H(vUV - vec2(0.0, e))) * uHs / (2.0 * e * uSize);
+  float dhdx = (H(vUV + vec2(e, 0.0)) - H(vUV - vec2(e, 0.0))) / (2.0 * e * uSize);
+  float dhdz = (H(vUV + vec2(0.0, e)) - H(vUV - vec2(0.0, e))) / (2.0 * e * uSize);
   vec3 n = normalize(vec3(-dhdx, 1.0, -dhdz));
   vec3 alb = vec3(0.14);
   // the wall: darker, with faint layers like strata
-  if (dot(vWall, vWall) > 0.5) { n = vWall; alb = vec3(0.09 + 0.02 * sin((H(vUV) * uHs - vPos.y) * 220.0)); } // strata run parallel to the surface above: depth below it
+  if (dot(vWall, vWall) > 0.5) { n = vWall; alb = vec3(0.09 + 0.02 * sin((H(vUV) - vPos.y) * 220.0)); } // strata run parallel to the surface above: depth below it
   // light that shows detail: a low raking sun, cast shadows marched through the height map, and a cavity term
   // (darker in hollows and gullies, lighter on ridges) from the height around this point
   // the cast shadow and the cavity term are baked once per land (see SHADE_FS) and read here
@@ -288,32 +261,31 @@ const tprog = program(TERRAIN_VS, TERRAIN_FS, 'terrain');
 // the baked light: per height-map texel, the sun's cast shadow (marched through the height map) and the cavity term; redone only when the land, height or sun change
 const SHADE_FS = `#version 300 es
 precision highp float;
-uniform sampler2D uH; uniform vec4 uPost; uniform float uRes, uSize, uHs, uOut; uniform vec3 uSun; out vec4 o;
+uniform sampler2D uH; uniform float uRes, uSize, uOut; uniform vec3 uSun; out vec4 o;
 float H(vec2 uv) {
   float r = texture(uH, uv).x;
-  if (uPost.x > 0.5) { float v = clamp((r - uPost.y) / (uPost.z - uPost.y), 0.0, 1.12); return (pow(v, 1.4) - 0.35) * 0.4; }
   return r;
 }
 void main() {
   vec2 vUV = gl_FragCoord.xy / uOut;
-  float py = H(vUV) * uHs;
+  float py = H(vUV);
   vec2 d2 = normalize(uSun.xz);
   float slope = uSun.y / length(uSun.xz), vis = 1.0, t = 2.0 / uRes;
   for (int k = 0; k < 40; k++) {
     vec2 p = vUV + d2 * t;
     if (length(p - 0.5) > 0.5) break;
-    float above = py + slope * t * uSize + 2.0 - H(p) * uHs;
+    float above = py + slope * t * uSize + 2.0 - H(p);
     vis = min(vis, clamp(above / (t * uSize * 0.25) + 0.5, 0.0, 1.0));
     if (vis <= 0.0) break;
     t *= 1.12;
   }
   float r = 6.0 / uRes, sum = 0.0;
   for (int k = 0; k < 8; k++) { float a = float(k) * 0.785398; sum += H(vUV + r * vec2(cos(a), sin(a))); }
-  o = vec4(vis, clamp((py - sum / 8.0 * uHs) / (r * uSize * 0.6), -1.0, 1.0), 0.0, 1.0);
+  o = vec4(vis, clamp((py - sum / 8.0) / (r * uSize * 0.6), -1.0, 1.0), 0.0, 1.0);
 }`;
 const sprog = program(FULL_VS, SHADE_FS, 'shade');
 function ensureShade(b) {
-  const key = cur.hs + '|' + cur.post.join(',') + '|' + SUNB.map((x) => x.toFixed(3)).join(',');
+  const key = '' + SUNB.map((x) => x.toFixed(3)).join(',');
   if (b.shade?.key === key) return;
   const R = Math.min(b.res, 2048);
   if (!b.shade) b.shade = { tex: tex(R, R, null, gl.RG16F, gl.RG, gl.HALF_FLOAT), R, key: null };
@@ -324,7 +296,7 @@ function ensureShade(b) {
   gl.disable(gl.DEPTH_TEST);
   gl.useProgram(sprog);
   const U = (n) => gl.getUniformLocation(sprog, n);
-  gl.uniform4fv(U('uPost'), cur.post); gl.uniform1f(U('uRes'), b.res); gl.uniform1f(U('uSize'), cur.size); gl.uniform1f(U('uHs'), cur.hs); gl.uniform1f(U('uOut'), R); gl.uniform3f(U('uSun'), ...SUNB);
+  gl.uniform1f(U('uRes'), b.res); gl.uniform1f(U('uSize'), cur.size); gl.uniform1f(U('uOut'), R); gl.uniform3f(U('uSun'), ...SUNB);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, b.tex); gl.uniform1i(U('uH'), 0);
   gl.bindVertexArray(emptyVao);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -480,13 +452,13 @@ const wvao = gl.createVertexArray();
 
 // the middle of each body of water: cells below the level inside the disc, joined 4-ways into bodies; a body's middle is the water cell
 // farthest from any shore (so a crescent's middle stays on water). Bodies under 0.2% of the land are left out.
-function waterSpots(H, R, toWorld, level, size, hs) {
+function waterSpots(H, R, level, size) {
   const S = 512, k = R / S;
   const wet = new Uint8Array(S * S);
   for (let j = 0; j < S; j++)
     for (let i = 0; i < S; i++) {
       const x = (i + 0.5) / S - 0.5, z = (j + 0.5) / S - 0.5;
-      wet[j * S + i] = x * x + z * z < 0.25 && toWorld(H[Math.floor(j * k) * R + Math.floor(i * k)]) < level ? 1 : 0;
+      wet[j * S + i] = x * x + z * z < 0.25 && H[Math.floor(j * k) * R + Math.floor(i * k)] < level ? 1 : 0;
     }
   // distance to shore inside the water (chamfer, forward and back)
   const D = new Float32Array(S * S);
@@ -519,15 +491,15 @@ function waterSpots(H, R, toWorld, level, size, hs) {
     if (n < 0.002 * S * S) continue;
     const bi = best % S, bj = (best - bi) / S;
     const x = ((bi + 0.5) / S - 0.5) * size, z = ((bj + 0.5) / S - 0.5) * size;
-    spots.push({ eye: [x, level * hs + EYE, z], area: n, r: Math.hypot(x, z) });
+    spots.push({ eye: [x, level + EYE, z], area: n, r: Math.hypot(x, z) });
   }
   spots.sort((a, b) => a.r - b.r);
   return spots.slice(0, 8).map((p, k) => ({ label: `lake ${k + 1}` + (k === 0 ? ' (nearest)' : ''), eye: p.eye, water: true }));
 }
 // the top of the peak nearest the centre: a cell higher than every cell within ~5% of the land, in the upper half of the heights above the water
-function peakSpot(H, R, toWorld, level, size, hs) {
+function peakSpot(H, R, level, size) {
   const S = 256, k = R / S, h = new Float32Array(S * S), w = Math.max(2, Math.round(S * 0.05));
-  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) h[j * S + i] = toWorld(H[Math.floor(j * k) * R + Math.floor(i * k)]);
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) h[j * S + i] = H[Math.floor(j * k) * R + Math.floor(i * k)];
   let hmax = level;
   for (const v of h) hmax = Math.max(hmax, v);
   const floor = level + 0.5 * (hmax - level); // a real peak: in the upper half of the land above the water
@@ -540,30 +512,32 @@ function peakSpot(H, R, toWorld, level, size, hs) {
       if (best && r >= best.r) continue;
       let top = true;
       for (let dj = -w; dj <= w && top; dj++) for (let di = -w; di <= w && top; di++) if (h[(j + dj) * S + i + di] > v) top = false;
-      if (top) best = { r, eye: [x * size, v * hs + EYE, z * size] };
+      if (top) best = { r, eye: [x * size, v + EYE, z * size] };
     }
   return best ? [{ label: 'peak (nearest)', eye: best.eye }] : [];
 }
-let spot = 0;
-// the water level (a fraction of this demo's height range, from its slider) and the places to stand that follow from it:
-// the centre, then the middle of each body of water, nearest the centre first
-function applyWater(keep = spot, animate = true) {
-  const { b, post, lo, hi } = cur, f = config.sea, size = cur.size, hs = cur.hs;
-  cur.water = post[0] ? (f ** 1.4 - 0.35) * 0.4 : lo + f * (hi - lo);
-  const toWorld = (v) => {
-    if (!post[0]) return v;
-    const t = Math.min(1.12, Math.max(0, (v - post[1]) / (post[2] - post[1])));
-    return (t ** 1.4 - 0.35) * 0.4;
-  };
-  const centre = [0, Math.max(cur.centreH, cur.water) * hs + EYE, 0]; // stand above the water, never in it
-  cur.spots = [{ label: 'centre', eye: centre }, ...peakSpot(b.S, b.Sres, toWorld, cur.water, size, hs), ...waterSpots(b.S, b.Sres, toWorld, cur.water, size, hs)];
+let spot = 0; // the place list's choice (an index into cur.spots, -1 when the eye is somewhere else): a shortcut that writes the camera's distance and angle
+// the water level (the config's `sea`, in metres) and the places to stand that follow from it: the centre, the nearest peak, then the middle of each
+// body of water, nearest the centre first. `at` ([distance, angle] from the camera) stands there (a new config); otherwise the eye stays where it is.
+function applyWater(keep = spot, animate = true, at = null) {
+  const { b } = cur, size = cur.size;
+  cur.water = config.sea;
+  const cell = (x, z) => b.S[Math.min(b.Sres - 1, Math.max(0, Math.floor((z / size + 0.5) * b.Sres))) * b.Sres + Math.min(b.Sres - 1, Math.max(0, Math.floor((x / size + 0.5) * b.Sres)))];
+  const standAt = (x, z) => [x, Math.max(cell(x, z), cur.water) + EYE, z]; // above the water, never in it
+  const centre = [0, Math.max(cur.centreH, cur.water) + EYE, 0];
+  cur.spots = [{ label: 'centre', eye: centre }, ...peakSpot(b.S, b.Sres, cur.water, size), ...waterSpots(b.S, b.Sres, cur.water, size)];
   // standing on water when something changes: if the point under us is still water, stay put (only the height follows
   // the water); if land has come up under us, go to the nearest water by the shortest way; if no water is left, go to
   // the centre. The highlighted place is the body of water whose middle is nearest. Standing at the centre stays there.
   const here = eyeTo ?? eye;
-  if (animate && cur.spots[keep]?.water) {
-    const R = b.Sres, cell = (x, z) => toWorld(b.S[Math.min(R - 1, Math.max(0, Math.floor((z / size + 0.5) * R))) * R + Math.min(R - 1, Math.max(0, Math.floor((x / size + 0.5) * R)))]);
-    let to = [here[0], cur.water * hs + EYE, here[2]];
+  if (at) {
+    const a = (at[1] * Math.PI) / 180;
+    moveEye(standAt(at[0] * Math.cos(a), at[0] * Math.sin(a)), false);
+    spot = cur.spots.findIndex((p) => Math.hypot(p.eye[0] - eye[0], p.eye[2] - eye[2]) < 1);
+  } else if (keep < 0) {
+    moveEye(standAt(here[0], here[2]), animate);
+  } else if (animate && cur.spots[keep]?.water) {
+    let to = [here[0], cur.water + EYE, here[2]];
     if (cell(here[0], here[2]) >= cur.water) {
       // land under us: the nearest water cell inside the disc, searched on a 512 grid
       const S = 512;
@@ -573,7 +547,7 @@ function applyWater(keep = spot, animate = true) {
           const x = ((i + 0.5) / S - 0.5) * size, z = ((j + 0.5) / S - 0.5) * size;
           if (x * x + z * z > size * size / 4) continue;
           const dd = (x - here[0]) ** 2 + (z - here[2]) ** 2;
-          if (dd < bd && cell(x, z) < cur.water) { bd = dd; to = [x, cur.water * hs + EYE, z]; }
+          if (dd < bd && cell(x, z) < cur.water) { bd = dd; to = [x, cur.water + EYE, z]; }
         }
     }
     let best = cur.spots.findIndex((p) => p.water);
@@ -618,6 +592,7 @@ function showSpots() {
   placeSel.innerHTML = '';
   if (!cur?.spots) return;
   placeSel.style.display = pov === 'walk' ? '' : 'none';
+  if (spot < 0) placeSel.append(Object.assign(el('option', '', 'here'), { value: -1 }));
   cur.spots.forEach((p, k) => placeSel.append(Object.assign(el('option', '', p.label), { value: k })));
   placeSel.value = spot;
   placeSel.disabled = cur.spots.length < 2;
@@ -679,8 +654,6 @@ const CFS = {
   small: `uniform sampler2D uSrc; uniform float uK; void main() { ivec2 sz = textureSize(uSrc, 0); ivec2 c = min(ivec2(floor((gl_FragCoord.xy - 0.5) * uK)), sz - 1); outColor = vec4(texelFetch(uSrc, c, 0).x, 0.0, 0.0, 1.0); }`,
   down: `uniform sampler2D uSrc; void main() { outColor = vec4(texture(uSrc, gl_FragCoord.xy / uOutSize).x, 0.0, 0.0, 1.0); }`,
   addDelta: `uniform sampler2D uSrc, uB; void main() { vec2 uv = gl_FragCoord.xy / uOutSize; outColor = vec4(texture(uSrc, uv).x + texture(uB, uv).x, 0.0, 0.0, 1.0); }`,
-  norm: `uniform sampler2D uSrc; uniform vec2 uRange; void main() { float h = texture(uSrc, gl_FragCoord.xy / uOutSize).x; outColor = vec4((h - uRange.x) / (uRange.y - uRange.x), 0.0, 0.0, 1.0); }`,
-  world: `uniform sampler2D uSrc; uniform vec2 uWorld; void main() { float h = texture(uSrc, gl_FragCoord.xy / uOutSize).x; outColor = vec4(uWorld.x + h * (uWorld.y - uWorld.x), 0.0, 0.0, 1.0); }`,
   blur: `uniform sampler2D uSrc; uniform vec2 uDir; uniform float uSigma; void main() {
     vec2 uv = gl_FragCoord.xy / uOutSize;
     float s = max(uSigma, 0.5), stride = max(1.0, s / 8.0);
@@ -692,25 +665,11 @@ const CFS = {
       sum += w * texture(uSrc, uv + uDir * x / uOutSize.x).x; wt += w;
     }
     outColor = vec4(sum / wt, 0.0, 0.0, 1.0); }`,
-  curve: `uniform sampler2D uSrc; uniform vec3 uP; void main() { float h = texture(uSrc, gl_FragCoord.xy / uOutSize).x;
-    h = pow(max(h, 0.0), uP.x); outColor = vec4(0.5 + (h - 0.5) * uP.y, 0.0, 0.0, 1.0); }`,
+  curve: `uniform sampler2D uSrc; uniform vec3 uP; void main() { float h = texture(uSrc, gl_FragCoord.xy / uOutSize).x / uP.z; // uP.z: the height (m) the curve works around
+    h = pow(max(h, 0.0), uP.x); outColor = vec4((0.5 + (h - 0.5) * uP.y) * uP.z, 0.0, 0.0, 1.0); }`,
   terraces: `uniform sampler2D uSrc; uniform vec3 uP; void main() { float h = texture(uSrc, gl_FragCoord.xy / uOutSize).x;
-    float t = max(h, 0.0) * uP.x, w = 0.02 + 0.48 * uP.y;
-    outColor = vec4((floor(t) + smoothstep(0.5 - w, 0.5 + w, fract(t))) / uP.x, 0.0, 0.0, 1.0); }`,
-  islandmask: `uniform sampler2D uSrc; uniform vec3 uP; void main() { vec2 uv = gl_FragCoord.xy / uOutSize; float h = texture(uSrc, uv).x;
-    float d = length(uv - 0.5) * 2.0, m = 1.0 - smoothstep(uP.x * (1.0 - uP.y), uP.x, d);
-    outColor = vec4(h * m, 0.0, 0.0, 1.0); }`,
-  thermal: `uniform sampler2D uSrc; uniform float uT;
-    float hh(ivec2 p) { return texelFetch(uSrc, clamp(p, ivec2(0), ivec2(uOutSize) - 1), 0).x; }
-    void main() {
-      ivec2 c = ivec2(gl_FragCoord.xy);
-      float h0 = hh(c), d = 0.0;
-      for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
-        if (i == 0 && j == 0) continue;
-        float t = uT * ((i == 0 || j == 0) ? 1.0 : 1.41421), dh = hh(c + ivec2(i, j)) - h0;
-        d += max(dh - t, 0.0) - max(-dh - t, 0.0);
-      }
-      outColor = vec4(h0 + 0.1 * d, 0.0, 0.0, 1.0); }`,
+    float t = h / uP.x, w = 0.02 + 0.48 * uP.y; // uP.x: the height of a step (m)
+    outColor = vec4((floor(t) + smoothstep(0.5 - w, 0.5 + w, fract(t))) * uP.x, 0.0, 0.0, 1.0); }`,
   up: `uniform sampler2D uSrc; // Catmull-Rom resample of a coarse grid to the output size
     vec4 cr(float t) { return vec4(-0.5 * t * t * t + t * t - 0.5 * t, 1.5 * t * t * t - 2.5 * t * t + 1.0, -1.5 * t * t * t + 2.0 * t * t + 0.5 * t, 0.5 * t * t * t - 0.5 * t * t); }
     void main() {
@@ -754,7 +713,7 @@ const CFS = {
       if (uMode == 0) r = mix(a, b, uP.x);
       else if (uMode == 1) r = texture(uBA, uv).x + (b - texture(uBB, uv).x) * uP.y;
       else if (uMode == 2) {
-        vec2 q = uv / uP.x * 3.0 + uP.w * vec2(7.13, 3.71); // uP.x: the region size in land widths
+        vec2 q = (uv - 0.5) / uP.x * 3.0 + uP.w * vec2(7.13, 3.71); // uP.x: the region size in land widths
         float n = 0.6 * vnoise(q) + 0.3 * vnoise(q * 2.1 + 7.0) + 0.1 * vnoise(q * 4.3 + 3.0);
         float t = 0.5 + (0.5 - uP.y) * 0.4;
         r = mix(a, b, smoothstep(t - uP.z, t + uP.z, n));
@@ -772,15 +731,15 @@ const CFS = {
         vec2 e = 1.0 / uOutSize; float t;
         if (uP.x < 0.5) {
           vec2 g = vec2(texture(uBA, uv + vec2(e.x, 0.0)).x - texture(uBA, uv - vec2(e.x, 0.0)).x, texture(uBA, uv + vec2(0.0, e.y)).x - texture(uBA, uv - vec2(0.0, e.y)).x) / (2.0 * e);
-          float deg = degrees(atan(length(g) * 0.18 / uP.w)), thr = uP.y * 60.0, w = 1.0 + uP.z * 30.0; // 0.18: the world height span of a normalised land
+          float deg = degrees(atan(length(g) / uP.w)), thr = uP.y, w = 1.0 + uP.z * 30.0; // g: metres per uv; uP.w: the land's width in metres; uP.y: degrees
           t = smoothstep(thr - w, thr + w, deg);
-        } else { float w = 0.005 + uP.z * 0.3; t = smoothstep(uP.y - w, uP.y + w, texture(uBA, uv).x); }
+        } else { float w = 1.0 + uP.z * 120.0; t = smoothstep(uP.y - w, uP.y + w, texture(uBA, uv).x); } // uP.y: metres
         r = mix(a, b, t);
       }
       else if (uMode == 6) {
         vec2 e = 1.0 / uOutSize;
         vec2 g = vec2(texture(uB, uv + vec2(e.x, 0.0)).x - texture(uB, uv - vec2(e.x, 0.0)).x, texture(uB, uv + vec2(0.0, e.y)).x - texture(uB, uv - vec2(0.0, e.y)).x) / (2.0 * e);
-        r = texture(uA, uv + uP.x * 0.25 * g).x; // strength is in L: a shift of strength * slope, and uv runs 0.5 per L
+        r = texture(uA, uv + uP.x * g).x; // g: metres per uv; uP.x: strength / width / width (a shift of strength metres for a slope of 1, in uv)
       }
       outColor = vec4(r, 0.0, 0.0, 1.0);
     }`,
@@ -816,13 +775,13 @@ function blurOf(src, sigma, res) {
 }
 
 // ---- the config: one small language ----
-// config := { version: 3, land, sea: 0..1, height, size, camera }
+// config := { version: 4, land, sea, haze, sky, size, camera }
 // land   := [ step, ... ]          the first step is a source; a land nests to any depth through `with`
 // step   := { op, seed?, ...values, with?: land }
-// camera := { mode: 'walk', spot, yaw, pitch } | { mode: 'orbit', yaw, pitch, distance }   (angles in degrees, lengths in metres)
-// Everything is polar, centred on the land, in metres, and a bigger `size` shows more land at the same scale. `height` (m) is the vertical scale: the land's full relief is 0.18 * height.
+// camera := { mode: 'walk', distance, angle, yaw, pitch } | { mode: 'orbit', yaw, pitch, range }   (angles in degrees, lengths in metres; a walk stands `distance` from the centre at `angle`, like a cone)
+// Everything is polar, centred on the land, in metres, and a bigger `size` shows more land at the same scale. Every height is in metres; `sea` is the water level in metres.
 // An older config (no `version`) is converted by migrateUnits (migrate.js) in `validate`.
-// land_1 = the source; land_k = filter(land_{k-1}), or merge(land_{k-1}, with). Sea is a fraction of the final land's range; height stretches it.
+// land_1 = the source; land_k = filter(land_{k-1}), or merge(land_{k-1}, with). No step rescales the land.
 const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const isRange = (x) => Array.isArray(x) && x.length === 2;
 const isNum = (x) => typeof x === 'number' && Number.isFinite(x);
@@ -909,16 +868,17 @@ const rangeOf = (v, lo, hi, def, what, N) => {
   if (c !== v) N.push(`${what} ${v} clamped to ${c}`);
   return c;
 };
+const WALK0 = { mode: 'walk', distance: 0, angle: 0, yaw: 0, pitch: 3 };
 function validCamera(c, E, N) {
-  if (c === undefined) return { mode: 'walk', spot: 1, yaw: 0, pitch: 3 };
-  if (!isObj(c)) { E.push('camera: an object { mode, ... }'); return { mode: 'walk', spot: 1, yaw: 0, pitch: 3 }; }
-  const keys = { walk: ['mode', 'spot', 'yaw', 'pitch'], orbit: ['mode', 'yaw', 'pitch', 'distance'] }[c.mode];
-  if (!keys) { E.push(`camera: mode must be 'walk' or 'orbit'`); return { mode: 'walk', spot: 1, yaw: 0, pitch: 3 }; }
+  if (c === undefined) return { ...WALK0 };
+  if (!isObj(c)) { E.push('camera: an object { mode, ... }'); return { ...WALK0 }; }
+  const keys = { walk: ['mode', 'distance', 'angle', 'yaw', 'pitch'], orbit: ['mode', 'yaw', 'pitch', 'range'] }[c.mode];
+  if (!keys) { E.push(`camera: mode must be 'walk' or 'orbit'`); return { ...WALK0 }; }
   for (const k of Object.keys(c)) if (!keys.includes(k)) E.push(`camera (${c.mode}): unknown key '${k}'`);
   const yaw = isNum(c.yaw) ? c.yaw : c.mode === 'walk' ? 0 : 34;
-  if (c.mode === 'walk') return { mode: 'walk', spot: Math.max(0, Math.floor(isNum(c.spot) ? c.spot : 1)), yaw, pitch: rangeOf(c.pitch, -80, 80, 3, 'camera pitch', N) };
+  if (c.mode === 'walk') return { mode: 'walk', distance: rangeOf(c.distance, 0, 100000, 0, 'camera distance', N), angle: rangeOf(c.angle, 0, 360, 0, 'camera angle', N), yaw, pitch: rangeOf(c.pitch, -80, 80, 3, 'camera pitch', N) };
   const out = { mode: 'orbit', yaw, pitch: rangeOf(c.pitch, 3, 80, 31.5, 'camera pitch', N) };
-  if (c.distance !== undefined) out.distance = rangeOf(c.distance, 50, 50000, 2000, 'camera distance', N);
+  if (c.range !== undefined) out.range = rangeOf(c.range, 50, 50000, 2000, 'camera range', N);
   return out;
 }
 // the one place a config is read: fills every default, clamps values with a note, and reports every problem (nothing is dropped silently)
@@ -939,13 +899,12 @@ function validWeather(w, E, N) {
 }
 function validate(cfg) {
   const E = [], N = [];
-  if (!isObj(cfg)) { E.push('config must be an object { land, sea, height, size, camera }'); cfg = {}; }
-  if (cfg.version === undefined || cfg.version === 2) cfg = migrateConfig(cfg, N);
-  else if (cfg.version !== 3) E.push(`unknown config version ${cfg.version}`);
-  for (const k of Object.keys(cfg)) if (!['version', 'land', 'sea', 'height', 'haze', 'sky', 'size', 'camera'].includes(k)) E.push(`unknown key '${k}' in config`);
-  const out = { version: 3, land: validLand(cfg.land, 'land', E, N) };
-  out.sea = rangeOf(cfg.sea, 0, 1, 0.3, 'sea', N);
-  out.height = rangeOf(cfg.height, 200, 3000, 2200, 'height', N);
+  if (!isObj(cfg)) { E.push('config must be an object { land, sea, size, camera }'); cfg = {}; }
+  if (cfg.version === undefined || cfg.version === 2 || cfg.version === 3) cfg = migrateConfig(cfg, N);
+  else if (cfg.version !== 4) E.push(`unknown config version ${cfg.version}`);
+  for (const k of Object.keys(cfg)) if (!['version', 'land', 'sea', 'haze', 'sky', 'size', 'camera'].includes(k)) E.push(`unknown key '${k}' in config`);
+  const out = { version: 4, land: validLand(cfg.land, 'land', E, N) };
+  out.sea = rangeOf(cfg.sea, -4000, 8000, 0, 'sea', N);
   out.haze = rangeOf(cfg.haze, 0, 1, 0, 'haze', N);
   out.size = rangeOf(cfg.size, 1000, 5000, 1500, 'size', N);
   const sk = isObj(cfg.sky) ? cfg.sky : {};
@@ -983,12 +942,9 @@ setConfig(TEMPLATES[0].config);
 const landName = (list) => list.map((st) => OPS[st.op].name + (st.with ? ` (${landName(st.with)})` : st.lands ? ` (${st.lands.map(landName).join(' | ')})` : '')).join(' > ');
 const nameOf = (c) => landName(c.land);
 
-// ---- the stack: each land is cached by its steps so far (and size); a land is { tex: normalised 0..1, res, H: the same on the CPU } ----
-const WORLD = { lo: 0.356, hi: 0.536 }; // medians of the five demos' own lows and spans: one common range for every land shown
-window.__stats = [];
-// raw bake -> normalised land (the 1% and 99.5% heights for damped noise as Elevated's own display does; min and max otherwise)
-// A land stays on the GPU. Its exact range comes from a block reduction; a small CPU copy (S, up to 512 across, point-sampled) is read back only when
-// something asks for it (the final land: water, places, centre).
+// ---- the stack: each land is cached by its steps so far (and size); a land is { tex: heights in metres, res }. No step rescales: a step's output is in metres. ----
+// A land stays on the GPU. Its height range (a block reduction) and a small CPU copy (S, up to 512 across, point-sampled) are read back only when
+// something asks for it (the final land: walls, water, places, centre).
 function gpuRange(src, res) {
   const B = Math.ceil(res / 16), p = cprog('range'), t = tex(B, B, null), fb = gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
@@ -1012,199 +968,21 @@ function smallOf(src, res, S, free) {
   if (free) gl.deleteTexture(src);
   return px;
 }
-function lazyLand(t, res, lo, hi) {
+function lazyLand(t, res) {
   const Sres = Math.min(res, 512);
-  let S = null;
-  return { tex: t, res, lo, hi, Sres, get S() { return (S ??= smallOf(t, res, Sres, false)); } };
+  let S = null, range = null;
+  return { tex: t, res, Sres, get S() { return (S ??= smallOf(t, res, Sres, false)); }, get lo() { return (range ??= gpuRange(t, res))[0]; }, get hi() { return (range ??= gpuRange(t, res))[1]; } };
 }
+// a step's raw bake becomes a land; nothing is rescaled
+function finish(raw) { if (raw.fb) gl.deleteFramebuffer(raw.fb); return lazyLand(raw.tex, raw.res); }
 function dropLand(l) { gl.deleteTexture(l.tex); if (l.shade) gl.deleteTexture(l.shade.tex); }
-// keep: the incoming land. Unit-preserving filters pass { keep: true } (no renormalising: the output stays in the incoming land's units);
-// a filter that makes heights in its own units passes { match: land } (its 1% and 99.5% heights are mapped onto the incoming land's).
-function pctOf(tex, res) { const s = smallOf(tex, res, Math.min(res, 1024), false); s.sort(); return [s[Math.floor(s.length * 0.01)], s[Math.floor(s.length * 0.995)]]; }
-function finish(raw, pct, label, mode) {
-  const res = raw.res, [rmin, rmax] = gpuRange(raw.tex, res);
-  let lo = rmin, hi = rmax;
-  if (mode && mode.keep) {
-    if (raw.fb) gl.deleteFramebuffer(raw.fb);
-    return lazyLand(raw.tex, res, rmin, rmax);
-  }
-  if (mode && mode.match) {
-    const [il, ih] = pctOf(mode.match.tex, mode.match.res), [ol, oh] = pctOf(raw.tex, res), k = (oh - ol) / (ih - il || 1);
-    lo = ol - il * k; hi = lo + k;
-  } else if (pct) { const s = smallOf(raw.tex, res, Math.min(res, 1024), false); s.sort(); lo = s[Math.floor(s.length * 0.01)]; hi = s[Math.floor(s.length * 0.995)]; }
-  const rs = window.__wantStats ? smallOf(raw.tex, res, Math.min(res, 512), false) : null;
-  const n = cpass('norm', { uSrc: raw.tex }, (U) => gl.uniform2f(U('uRange'), lo, hi), res);
-  if (raw.fb) gl.deleteFramebuffer(raw.fb);
-  gl.deleteFramebuffer(n.fb); gl.deleteTexture(raw.tex);
-  const k = 1 / (hi - lo || 1), land = lazyLand(n.t, res, (rmin - lo) * k, (rmax - lo) * k);
-  if (rs) { // debug stats, from the small copy
-    const nH = land.S, N = nH.length;
-    let bad = 0, zeros = 0, empty = 0;
-    for (let i = 0; i < N; i++) { if (rs[i] !== rs[i]) bad++; else if (rs[i] === 0) zeros++; }
-    const bs = Math.floor(land.Sres / 16);
-    for (let by = 0; by < 16; by++) for (let bx = 0; bx < 16; bx++) {
-      if (Math.hypot((bx + 0.5) / 16 - 0.5, (by + 0.5) / 16 - 0.5) > 0.3) continue;
-      let any = false;
-      for (let y = by * bs; y < (by + 1) * bs && !any; y++) for (let x = bx * bs; x < (bx + 1) * bs; x++) if (rs[y * land.Sres + x] !== 0) { any = true; break; }
-      if (!any) empty++;
-    }
-    const q = Array.from(nH).sort((a, b) => a - b);
-    const mean = q.reduce((a, b) => a + b, 0) / q.length, sd = Math.sqrt(q.reduce((a, b) => a + (b - mean) ** 2, 0) / q.length), at = (f) => +q[Math.floor(q.length * f)].toFixed(3);
-    window.__stats.push({ stage: label, res, lo: +lo.toFixed(4), hi: +hi.toFixed(4), nan: bad, zeroFrac: +(zeros / N).toFixed(4), emptyBlocks: empty, mean: +mean.toFixed(3), sd: +sd.toFixed(3), p10: at(0.1), p50: at(0.5), p90: at(0.9) });
-  }
-  return land;
-}
-// thermal erosion: ping-pong passes; each cell trades height with its 8 neighbours wherever the drop is steeper than the talus slope (conserves height)
-function thermalLand(land, st, size, label) {
-  const res = land.res, p = cprog('thermal'), U = (n) => gl.getUniformLocation(p, n);
-  const talus = (Math.tan((st.slope * Math.PI) / 180) * (size / res)) / (WORLD.hi - WORLD.lo); // normalised height per cell
-  const ts = [0, 1].map(() => tex(res, res, null, gl.R32F, gl.RED, gl.FLOAT));
-  const fbs = ts.map((t) => { const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return f; });
-  gl.viewport(0, 0, res, res);
-  gl.useProgram(p);
-  gl.uniform2f(U('uOutSize'), res, res);
-  gl.uniform1f(U('uT'), talus);
-  gl.uniform1i(U('uSrc'), 0);
-  gl.bindVertexArray(emptyVao);
-  let src = land.tex;
-  for (let i = 0; i < st.iterations; i++) {
-    gl.bindFramebuffer(gl.FRAMEBUFFER, fbs[i % 2]);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, src);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    src = ts[i % 2];
-  }
-  const last = (st.iterations - 1) % 2;
-  gl.deleteFramebuffer(fbs[1 - last]); gl.deleteTexture(ts[1 - last]);
-  return finish({ tex: ts[last], res, fb: fbs[last] }, false, label, { keep: true });
-}
-// a small seeded generator for the CPU ops
+// a small seeded generator
 function rngOf(seed) { let a = (seed * 2654435761 + 12345) >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-function gaussBlur(src, G, sigma) {
-  const r = Math.max(1, Math.ceil(3 * sigma)), w = new Float32Array(2 * r + 1);
-  let sum = 0;
-  for (let k = -r; k <= r; k++) { w[k + r] = Math.exp(-0.5 * (k * k) / (sigma * sigma)); sum += w[k + r]; }
-  for (let k = 0; k < w.length; k++) w[k] /= sum;
-  const tmp = new Float32Array(G * G), out = new Float32Array(G * G);
-  for (let y = 0; y < G; y++) for (let x = 0; x < G; x++) { let a = 0; for (let k = -r; k <= r; k++) a += w[k + r] * src[y * G + Math.min(G - 1, Math.max(0, x + k))]; tmp[y * G + x] = a; }
-  for (let y = 0; y < G; y++) for (let x = 0; x < G; x++) { let a = 0; for (let k = -r; k <= r; k++) a += w[k + r] * tmp[Math.min(G - 1, Math.max(0, y + k)) * G + x]; out[y * G + x] = a; }
-  return out;
-}
-// dla: diffusion-limited aggregation by angled random walks (after Bharadwaj Raju's write-up of Josh's Channel's method). A few seed pixels; walkers
-// start anywhere, set off at a random angle that wanders a little each step (less when `reach` is high), and stick where they touch the tree.
-// Each tree pixel keeps its distance along the tree from a seed; the height is the tree's value (higher near the seeds) blurred at five sizes, finer sizes weighted by sharpness.
-function dlaGrid(st, size) {
-  const G = Math.min(384, Math.round(96 * size)), rnd = rngOf(st.seed ?? 0), depth = new Int32Array(G * G).fill(-1);
-  const want = Math.round(st.branches * 0.08 * G * G), turn = 0.9 - 0.78 * st.reach;
-  for (let k = 0; k < 5; k++) depth[Math.floor((0.2 + 0.6 * rnd()) * G) * G + Math.floor((0.2 + 0.6 * rnd()) * G)] = 0;
-  let stuck = 0, steps = 0, maxDepth = 0;
-  while (stuck < want && steps < 60e6) {
-    let x = 1 + rnd() * (G - 3), y = 1 + rnd() * (G - 3), a = rnd() * 6.2831853;
-    for (let s = 0; s < 3 * G; s++) {
-      a += (rnd() - 0.5) * 2 * turn; x += Math.cos(a); y += Math.sin(a); steps++;
-      if (x < 1 || y < 1 || x >= G - 1 || y >= G - 1) break;
-      const ix = Math.round(x), iy = Math.round(y), c = iy * G + ix;
-      if (depth[c] >= 0) break;
-      let best = -1;
-      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const d = depth[c + j * G + i]; if (d >= 0 && (best < 0 || d < best)) best = d; }
-      if (best >= 0) { depth[c] = best + 1; if (best + 1 > maxDepth) maxDepth = best + 1; stuck++; break; }
-    }
-  }
-  const T = new Float32Array(G * G);
-  for (let i = 0; i < T.length; i++) if (depth[i] >= 0) T[i] = 0.25 + 0.75 * (1 - depth[i] / (maxDepth + 1));
-  const H = new Float32Array(G * G), ratio = 0.5 + 0.8 * st.sharpness;
-  for (let k = 0; k < 5; k++) {
-    const sg = G * 0.06 * 0.5 ** k, b = gaussBlur(T, G, sg), wk = sg * ratio ** k;
-    for (let i = 0; i < H.length; i++) H[i] += wk * b[i];
-  }
-  let mx = 1e-9;
-  for (let i = 0; i < H.length; i++) if (H[i] > mx) mx = H[i];
-  for (let i = 0; i < H.length; i++) H[i] = Math.sqrt(H[i] / mx); // lifts the broad flanks so the land is massifs, not spikes on a plain
-  return { G, H, stuck, want, steps };
-}
-// the two CPU ops run in a worker so the page stays live; the previous land stays on screen until the new one arrives
-let worker = null, workerJobs = new Map(), workerId = 0;
-function work(fn, args) {
-  if (!worker) {
-    const src = [rngOf, gaussBlur, dlaGrid, dropletsRun].map((f) => f.toString()).join('\n') +
-      "\nonmessage = (e) => { const { id, fn, args } = e.data; const r = fn === 'dla' ? dlaGrid(...args) : dropletsRun(...args); postMessage({ id, r }, r.H ? [r.H.buffer] : [r.buffer]); };";
-    worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
-    worker.onmessage = (e) => { workerJobs.get(e.data.id)(e.data.r); workerJobs.delete(e.data.id); };
-    worker.onerror = (e) => { for (const f of workerJobs.values()) f(null); workerJobs.clear(); console.error('worker', e.message); };
-  }
-  return new Promise((res, rej) => { const id = ++workerId; workerJobs.set(id, (r) => (r ? res(r) : rej(new Error('worker failed')))); worker.postMessage({ id, fn, args }); });
-}
-async function dlaLand(st, size, X) {
-  $('status').textContent = 'growing...';
-  const g = await work('dla', [st, size]), R = bakeRes(1024, size, X.cap), t = tex(g.G, g.G, g.H, gl.R32F, gl.RED, gl.FLOAT);
-  const r = cpass('up', { uSrc: t }, () => {}, R);
-  gl.deleteTexture(t);
-  window.__dla = { G: g.G, stuck: g.stuck, want: g.want, steps: g.steps };
-  return finish({ tex: r.t, res: R, fb: r.fb }, false, 'source dla');
-}
-// droplets: particle hydraulic erosion (after Hans Beyer's thesis and Sebastian Lague's write-up). Runs on a grid of at most 512 across; the change it
-// makes (eroded minus before) is spread back over the full-size land, so fine detail stays. Heights are scaled so a cell's slope is about 0.1..1.
-function dropletsRun(H0, E, st) {
-  const HS = E * 0.6, h = new Float32Array(E * E), rnd = rngOf(st.seed ?? 0);
-  for (let i = 0; i < h.length; i++) h[i] = H0[i] * HS;
-  const R = 3, brush = [];
-  let bw = 0;
-  for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const d = Math.hypot(i, j); if (d < R) { brush.push([i, j, R - d]); bw += R - d; } }
-  for (const b of brush) b[2] /= bw;
-  const inertia = st.inertia, erode = st.strength, dep = st.deposit, evap = 0.01, grav = 4, capF = 4, minSlope = 0.01, life = 50;
-  for (let n = 0; n < st.drops; n++) {
-    let px = R + 1 + rnd() * (E - 2 * R - 4), py = R + 1 + rnd() * (E - 2 * R - 4), dx = 0, dy = 0, speed = 1, water = 1, sed = 0;
-    for (let l = 0; l < life; l++) {
-      const ix = Math.floor(px), iy = Math.floor(py), fx = px - ix, fy = py - iy, c = iy * E + ix;
-      const a = h[c], b = h[c + 1], cc = h[c + E], d = h[c + E + 1];
-      const gx = (b - a) * (1 - fy) + (d - cc) * fy, gy = (cc - a) * (1 - fx) + (d - b) * fx, hh = a * (1 - fx) * (1 - fy) + b * fx * (1 - fy) + cc * (1 - fx) * fy + d * fx * fy;
-      dx = dx * inertia - gx * (1 - inertia); dy = dy * inertia - gy * (1 - inertia);
-      const len = Math.hypot(dx, dy);
-      if (len < 1e-9) break;
-      dx /= len; dy /= len;
-      px += dx; py += dy;
-      if (px < R + 1 || py < R + 1 || px >= E - R - 2 || py >= E - R - 2) break;
-      const jx = Math.floor(px), jy = Math.floor(py), gx2 = px - jx, gy2 = py - jy, k = jy * E + jx;
-      const nh = h[k] * (1 - gx2) * (1 - gy2) + h[k + 1] * gx2 * (1 - gy2) + h[k + E] * (1 - gx2) * gy2 + h[k + E + 1] * gx2 * gy2, dh = nh - hh;
-      const cap = Math.max(-dh, minSlope) * speed * water * capF;
-      if (sed > cap || dh > 0) {
-        const amt = dh > 0 ? Math.min(dh, sed) : (sed - cap) * dep;
-        sed -= amt;
-        h[c] += amt * (1 - fx) * (1 - fy); h[c + 1] += amt * fx * (1 - fy); h[c + E] += amt * (1 - fx) * fy; h[c + E + 1] += amt * fx * fy;
-      } else {
-        const amt = Math.min((cap - sed) * erode, -dh);
-        for (const [i, j, w] of brush) h[c + j * E + i] -= amt * w;
-        sed += amt;
-      }
-      speed = Math.sqrt(Math.max(speed * speed + dh * grav, 0)); water *= 1 - evap;
-    }
-  }
-  const delta = new Float32Array(E * E);
-  for (let i = 0; i < delta.length; i++) delta[i] = (h[i] - H0[i] * HS) / HS;
-  return delta;
-}
-async function dropletsLand(land, st, size, label) {
-  $('status').textContent = 'eroding...';
-  const res = land.res, E = Math.min(512, res), t0 = performance.now();
-  // the land at the erosion grid (bilinear, cell centres) is the only read-back; the change comes back as a small texture added on the GPU
-  const d = cpass('down', { uSrc: land.tex }, () => {}, E), H0 = readBack(d, E);
-  gl.deleteTexture(d.t);
-  const delta = await work('droplets', [H0, E, st]);
-  const dt = tex(E, E, delta, gl.R32F, gl.RED, gl.FLOAT), r = cpass('addDelta', { uSrc: land.tex, uB: dt }, () => {}, res);
-  gl.deleteTexture(dt);
-  let ds = 0; for (const v of delta) ds += v * v;
-  window.__droplets = { ms: Math.round(performance.now() - t0), E, res, rmsChange: +Math.sqrt(ds / delta.length).toFixed(4) };
-  return finish({ tex: r.t, res, fb: r.fb }, false, label, { keep: true });
-}
 async function sourceLand(st, size, X, ctx) {
   const d = OPS[st.op];
-  if (d.cpu === 'dla') return dlaLand(st, size, X);
   if (ctx.raw && (st.op === 'cone' || st.op === 'island')) st = { ...st, distance: 0, angle: 0 }; // a scatter copy is centred; the stamp places it
   const raw = await bake(d, { size, seed: st.seed ?? 0, p: vals(d.params, st), cap: X.cap });
-  // sources whose values say how tall they are keep those heights (a cone of height 0.5 is half as tall as one of
-  // height 1); sources in arbitrary units (noise, cells, dla) are scaled to 0..1
-  if (st.op === 'flat' || st.op === 'cone' || st.op === 'island') return finish(raw, false, 'source ' + st.op, { keep: true });
-  return finish(raw, st.op === 'noise' && st.damping > 0, 'source ' + st.op);
+  return finish(raw); // every source gives metres
 }
 // union: fold the members into the land so far with the two-land mix pass (max, min, a weighted sum; mean is a running mean)
 async function unionLand(land, st, size, X, label, ctx) {
@@ -1218,41 +996,38 @@ async function unionLand(land, st, size, X, label, ctx) {
     if (acc !== land) { gl.deleteFramebuffer(acc.fb); gl.deleteTexture(acc.tex); }
     acc = next;
   }
-  return finish(acc, false, label, { keep: true }); // a union keeps its members' heights: a lower cone stays lower
+  return finish(acc);
 }
 // round: stride keeps the lattice at most 25x25; the same lattice serves both passes, so it is a true opening (never raises, idempotent)
 function roundLand(land, st, size, label) {
-  const R = Math.max(1, (st.radius * land.res) / 2), stride = Math.max(1, Math.round(R / 12)), pxW = (size / land.res) / (config.height / 1000); // world per texel / drawn height per unit
+  const R = Math.max(1, (st.radius * land.res) / 2), stride = Math.max(1, Math.round(R / 12)), pxW = (size * DEMO) / land.res; // metres per texel
   const set = (pass) => (U) => { gl.uniform1f(U('uR'), R); gl.uniform1f(U('uStride'), stride); gl.uniform1f(U('uPxW'), pxW); gl.uniform1f(U('uAmount'), st.amount); gl.uniform1i(U('uPass'), pass); };
   const e = cpass('round', { uSrc: land.tex, uOrig: land.tex }, set(0), land.res);
   const o = cpass('round', { uSrc: e.t, uOrig: land.tex }, set(1), land.res);
   gl.deleteFramebuffer(e.fb); gl.deleteTexture(e.t);
-  return finish({ tex: o.t, res: land.res, fb: o.fb }, false, label, { keep: true });
+  return finish({ tex: o.t, res: land.res, fb: o.fb });
 }
-// gullies: our own filter (gullies.glsl); slopes are read as thermal does (tan of the angle = height per land fraction * range / size)
+// gullies: our own filter (gullies.glsl); uSlope converts metres per uv to tan of the slope (1 / the land's width in metres)
 async function gulliesProg() { return (cprogs.gullies ??= program(FULL_VS, PRELUDE + (await text('gullies.glsl')), 'combine gullies')); }
 function gulliesLand(_prog, land, st, size, label) {
   const p = vals(OPS.gullies.params, st);
-  const r = cpass('gullies', { uSrc: land.tex }, (U) => { gl.uniform1fv(U('uV'), [...p, 0, 0]); gl.uniform1f(U('uSeed'), st.seed ?? 0); gl.uniform1f(U('uSlope'), (WORLD.hi - WORLD.lo) / size); }, land.res);
-  return finish({ tex: r.t, res: land.res, fb: r.fb }, false, label, { keep: true });
+  const r = cpass('gullies', { uSrc: land.tex }, (U) => { gl.uniform1fv(U('uV'), [...p, 0, 0]); gl.uniform1f(U('uSeed'), st.seed ?? 0); gl.uniform1f(U('uSlope'), 1 / (size * DEMO)); }, land.res);
+  return finish({ tex: r.t, res: land.res, fb: r.fb });
 }
 async function stepLand(land, st, size, X, label, ctx) {
   const d = OPS[st.op];
   if (d.group === 'filter') {
-    if (d.src) return finish(await bake(d, { size, seed: st.seed ?? 0, p: vals(d.params, st), scale: d.scaleParam ? st[d.scaleParam] : 1, cap: X.cap }, land.tex), false, label, { match: land });
     if (d.own === 'gullies') return gulliesLand(await gulliesProg(), land, st, size, label);
     if (st.op === 'round') return roundLand(land, st, size, label);
-    if (st.op === 'thermal') return thermalLand(land, st, size, label);
-    if (d.cpu === 'droplets') return dropletsLand(land, st, size, label);
     if (st.op === 'blur' || st.op === 'sharpen') {
       const sigma = Math.max(0.5, (st.radius * land.res) / 2), b = blurFull(land.tex, sigma, land.res);
-      if (st.op === 'blur') return finish({ tex: b.t, res: land.res, fb: b.fb }, false, label, { keep: true });
+      if (st.op === 'blur') return finish({ tex: b.t, res: land.res, fb: b.fb });
       const r = cpass('sharpen', { uSrc: land.tex, uB: b.t }, (U) => gl.uniform1f(U('uAmount'), st.amount), land.res);
       gl.deleteFramebuffer(b.fb); gl.deleteTexture(b.t);
-      return finish({ tex: r.t, res: land.res, fb: r.fb }, false, label, { keep: true });
+      return finish({ tex: r.t, res: land.res, fb: r.fb });
     }
-    const p = vals(d.params, st), r = cpass(d.own, { uSrc: land.tex }, (U) => gl.uniform3f(U('uP'), p[0], p[1], 0), land.res);
-    return finish({ tex: r.t, res: land.res, fb: r.fb }, false, label, { keep: true });
+    const p = vals(d.params, st), r = cpass(d.own, { uSrc: land.tex }, (U) => gl.uniform3f(U('uP'), p[0], p[1], p[2] ?? 0), land.res);
+    return finish({ tex: r.t, res: land.res, fb: r.fb });
   }
   if (d.multi) return unionLand(land, st, size, X, label, ctx);
   if (st.op === 'scatter') return scatterLand(land, st, size, X, label, ctx);
@@ -1265,12 +1040,13 @@ async function stepLand(land, st, size, X, label, ctx) {
   } else if (st.op === 'mask') { bA = blurOf(land.tex, (0.05 * land.res) / size, land.res); tmp.push(bA); }
   const P4 = {
     blend: [st.weight, 0, 0, 0], detail: [0, st.strength, 0, 0], regions: [st.cell / 2, st.balance, st.softness, st.seed ?? 0],
-    multiply: [st.strength, 0, 0, 0], carve: [st.depth, 0, 0, 0], replace: [vals(d.params, st)[0], st.threshold, st.softness, size], mask: [st.strength, 0, 0, 0], warp: [st.strength, 0, 0, 0],
+    multiply: [st.strength, 0, 0, 0], carve: [st.depth, 0, 0, 0], replace: [vals(d.params, st)[0], st.threshold, st.softness, size * DEMO], mask: [st.strength, 0, 0, 0],
+    warp: [(st.strength * 0.5) / (size * DEMO), 0, 0, 0], // strength arrives as a fraction of the land's radius (toL)
   }[st.op];
   const out = cpass('mix', { uA: land.tex, uB: other.tex, uBA: bA, uBB: bB }, (U) => { gl.uniform1i(U('uMode'), d.mode); gl.uniform4f(U('uP'), ...P4); }, res);
   const raw = { tex: out.t, res, fb: out.fb };
   for (const t of tmp) gl.deleteTexture(t);
-  return finish(raw, false, label);
+  return finish(raw);
 }
 // the value u (0..1) takes in a range: a distance range is a ring, so it is drawn by area; an angle range runs counter-clockwise from a to b
 function drawIn(q, a, b, u) {
@@ -1324,26 +1100,26 @@ async function scatterLand(land, st, size, X, label, ctx) {
   for (const [pi, p] of pts.entries()) {
     const v = vars[Math.floor(vsel[pi] * nV)];
     const out = cpass('stamp', { uA: acc.tex, uB: v.tex }, (U) => {
-      gl.uniform2f(U('uOff'), Math.round((p[0] / Lm / 2) * v.res), Math.round((p[1] / Lm / 2) * v.res)); gl.uniform1f(U('uVRes'), v.res); gl.uniform1f(U('uBase'), v.lo);
+      gl.uniform2f(U('uOff'), Math.round((p[0] / Lm / 2) * v.res), Math.round((p[1] / Lm / 2) * v.res)); gl.uniform1f(U('uVRes'), v.res); gl.uniform1f(U('uBase'), 0);
       gl.uniform1i(U('uMode'), st.how === 'sum' ? 1 : 0); gl.uniform1f(U('uK'), st.softness);
     }, res);
     if (acc !== land) { gl.deleteFramebuffer(acc.fb); gl.deleteTexture(acc.tex); }
     acc = { tex: out.t, res, fb: out.fb };
   }
-  const out = finish(acc, false, label);
+  const out = finish(acc);
   if (capped) out.note = `scatter: capped at ${SCATTER_CAP} copies (raise spacing or narrow the distance)`;
   return out;
 }
-// a step as the pipeline reads it: lengths in metres become fractions of the land's radius (size is in DEMO units), depths a fraction of the land's relief
+// a step as the pipeline reads it: lengths in metres become fractions of the land's radius (size is in DEMO units); heights stay in metres
 function toL(st, size) {
   const d = OPS[st.op], Lm = (size * DEMO) / 2;
   if (st.op === 'scatter') return st;
   const o = { ...st };
-  for (const q of d.params) if (q.m || q.depth) { const k = q.depth ? 1 / (0.18 * config.height) : 1 / Lm; if (typeof o[q.n] === 'number' && !(q.n === 'distance' && q.polar === undefined)) o[q.n] = o[q.n] * k; }
+  for (const q of d.params) if (q.m && typeof o[q.n] === 'number' && !(q.n === 'distance' && q.polar === undefined)) o[q.n] /= Lm;
   return o;
 }
 async function landOf(list, size, X, ctx = { salt: 0, raw: false }) {
-  const keyOf = (k) => JSON.stringify([size, X.cap, list.some((s) => s.op === 'round' || s.op === 'gullies' || s.op === 'carve') ? config.height : 0, ctx.salt, ctx.raw, list.slice(0, k)]);
+  const keyOf = (k) => JSON.stringify([size, X.cap, ctx.salt, ctx.raw, list.slice(0, k)]);
   const get = async (k, make) => {
     const key = keyOf(k);
     let l = X.cache.get(key);
@@ -1360,22 +1136,8 @@ async function landOf(list, size, X, ctx = { salt: 0, raw: false }) {
   }
   return land;
 }
-// the land to show: a lone damped noise (Elevated-style) keeps its own look (its display curve in the mesh shader); every other land is mapped to the common range
-async function buildFinal(c, X) {
-  const land = await landOf(c.land, c.size / DEMO, X);
-  if (c.land.length === 1 && c.land[0].op === 'noise' && c.land[0].damping > 0) return { b: land, post: [1, 0, 1, 0] };
-  const key = 'W' + JSON.stringify([c.size, X.cap, c.land]);
-  let w = X.cache.get(key);
-  if (w) X.cache.delete(key);
-  else {
-    const r = cpass('world', { uSrc: land.tex }, (U) => gl.uniform2f(U('uWorld'), WORLD.lo, WORLD.hi), land.res);
-    gl.deleteFramebuffer(r.fb);
-    const sp = WORLD.hi - WORLD.lo, m = (v) => WORLD.lo + v * sp;
-    w = lazyLand(r.t, land.res, m(land.lo), m(land.hi));
-  }
-  X.cache.set(key, w); X.used.add(key);
-  return { b: w, post: [0, 0, 1, 0] };
-}
+// the land to show: the final land, in metres
+const buildFinal = (c, X) => landOf(c.land, c.size / DEMO, X);
 const GX = { cache: new Map(), used: new Set(), cap: Infinity };
 function trim(X, trash, cap = 8) {
   for (const [k, l] of X.cache) { if (X.cache.size <= cap) break; if (!X.used.has(k)) { X.cache.delete(k); trash.push(l); } }
@@ -1385,8 +1147,9 @@ function freeAll(X) { for (const l of X.cache.values()) dropLand(l); X.cache.cle
 // the view as the config keeps it
 function snapshot() {
   const r = (x) => +x.toFixed(3), deg = (x) => +((x * 180) / Math.PI).toFixed(2);
-  const camera = pov === 'walk' ? { mode: 'walk', spot, yaw: deg(view.yaw), pitch: deg(view.pitch) } : { mode: 'orbit', yaw: deg(orbit.yaw), pitch: deg(orbit.pitch), distance: Math.round(orbit.dist) };
-  return { version: 3, land: config.land, sea: config.sea, height: config.height, haze: config.haze, sky: config.sky, size: config.size, camera };
+  const e = eyeTo ?? eye;
+  const camera = pov === 'walk' ? { mode: 'walk', distance: +Math.hypot(e[0], e[2]).toFixed(1), angle: +((((Math.atan2(e[2], e[0]) * 180) / Math.PI) + 360) % 360).toFixed(2), yaw: deg(view.yaw), pitch: deg(view.pitch) } : { mode: 'orbit', yaw: deg(orbit.yaw), pitch: deg(orbit.pitch), range: Math.round(orbit.dist) };
+  return { version: 4, land: config.land, sea: config.sea, haze: config.haze, sky: config.sky, size: config.size, camera };
 }
 let hashTimer = 0;
 function scheduleHash() {
@@ -1396,41 +1159,31 @@ function scheduleHash() {
 
 async function build(live = false) {
   const c = structuredClone(config);
-  const keepSpot = live ? spot : c.camera.mode === 'walk' ? c.camera.spot : 1;
   if (!live) { $('status').textContent = 'baking ' + nameOf(c) + '...'; await new Promise((r) => setTimeout(r, 20)); }
   const trash = [];
   GX.used = new Set(); GX.cap = resCap; problems.built = new Set();
-  const { b, post } = await buildFinal(c, GX);
+  const b = await buildFinal(c, GX);
   trim(GX, trash);
-  const R = b.Sres, mid = Math.floor(R / 2);
-  let h = b.S[mid * R + mid];
-  if (post[0]) {
-    const v = Math.min(1.12, Math.max(0, (h - post[1]) / (post[2] - post[1])));
-    h = (v ** 1.4 - 0.35) * 0.4;
-  }
-  const centreH = h;
-  if (!live) eye = [0, h * c.height + EYE, 0];
-  const hs = c.height;
-  cur = { b, post, size: c.size, hs };
+  const R = b.Sres, mid = Math.floor(R / 2), centreH = b.S[mid * R + mid];
+  cur = { b, size: c.size };
   $('status').textContent = ''; showNotes();
   const lo = b.lo, hi = b.hi;
-  cur.base = (post[0] ? -0.18 : lo - 0.08 * (hi - lo)) * hs;
-  cur.top = (post[0] ? (1.12 ** 1.4 - 0.35) * 0.4 : hi) * hs;
-  const tw = (v) => (post[0] ? (Math.min(1.12, Math.max(0, (v - post[1]) / (post[2] - post[1]))) ** 1.4 - 0.35) * 0.4 : v);
-  Object.assign(cur, { lo, hi, centreH, drawnLo: tw(lo) * hs, drawnHi: tw(hi) * hs });
+  cur.base = Math.min(lo, c.sea) - 0.08 * Math.max(1, hi - lo);
+  cur.top = Math.max(hi, c.sea);
+  Object.assign(cur, { lo, hi, centreH });
   if (!live) {
     const cm = c.camera, w = cm.mode === 'walk';
     const rad = (x) => (x * Math.PI) / 180;
     pov = cm.mode; view.yaw = w ? rad(cm.yaw) : 0; view.pitch = w ? rad(cm.pitch) : 0.05;
     fit();
     orbit.yaw = w ? 0.6 : rad(cm.yaw); orbit.pitch = w ? 0.55 : rad(cm.pitch);
-    if (cm.distance != null) orbit.dist = cm.distance;
+    if (cm.range != null) orbit.dist = cm.range;
     povLabel(); updateBar();
   } else if (needFit) {
     const full = needFit === 'full'; needFit = false;
     if (full) fit(); else glideOrbit();
   }
-  applyWater(keepSpot, live); // a live change glides to the new place; a new config starts at its place (default: the nearest water, or the centre if none)
+  applyWater(spot, live, live ? null : c.camera.mode === 'walk' ? [c.camera.distance, c.camera.angle] : [0, 0]); // a live change glides to the new place; a new config stands where its camera says (an orbit stands at the centre)
   for (const t of trash) dropLand(t);
   window.__ready = c.land[0].op + ':' + c.land.length;
   frame();
@@ -1723,27 +1476,21 @@ function openGallery() {
 
 async function renderPreview(cfg) {
   const c = complete(cfg), trash = [], X = { cache: new Map(), used: new Set(), cap: Infinity };
-  const { b, post } = await buildFinal(c, X);
+  const b = await buildFinal(c, X);
   const lo = b.lo, hi = b.hi;
-  const hs = c.height;
-  const info = { b, post, size: c.size, hs, lo, hi, base: (post[0] ? -0.18 : lo - 0.08 * (hi - lo)) * hs, top: (post[0] ? (1.12 ** 1.4 - 0.35) * 0.4 : hi) * hs };
-  info.water = post[0] ? (c.sea ** 1.4 - 0.35) * 0.4 : lo + c.sea * (hi - lo);
+  const info = { b, size: c.size, lo, hi, base: Math.min(lo, c.sea) - 0.08 * Math.max(1, hi - lo), top: Math.max(hi, c.sea), water: c.sea };
   const saved = { cur, pov, orbit: { ...orbit }, eye, vy: view.yaw, vp: view.pitch };
   // a tile is two squares side by side: an overview from above (aimed at the highest peak, the sun across the view) and a first-person view
   // (a high, visible target whose face to us is lit, looked at across the sun, never into it)
-  const size = c.size, R = b.Sres, toWorld = (v) => {
-    if (!post[0]) return v;
-    const t = Math.min(1.12, Math.max(0, (v - post[1]) / (post[2] - post[1])));
-    return (t ** 1.4 - 0.35) * 0.4;
-  };
+  const size = c.size, R = b.Sres, toWorld = (v) => v;
   const cx = (i) => ((i + 0.5) / R - 0.5) * size;
   const inDisc = (x, z) => x * x + z * z < (size * size) / 4;
   let pk = 0;
   for (let k = 1; k < b.S.length; k++) if (b.S[k] > b.S[pk] && inDisc(cx(k % R), cx(Math.floor(k / R)))) pk = k;
-  const peak = [cx(pk % R), toWorld(b.S[pk]) * hs, cx(Math.floor(pk / R))];
-  const lake = waterSpots(b.S, R, toWorld, info.water, size, hs)[0];
+  const peak = [cx(pk % R), b.S[pk], cx(Math.floor(pk / R))];
+  const lake = waterSpots(b.S, R, info.water, size)[0];
   const ci = Math.floor(R / 2), ch = toWorld(b.S[ci * R + ci]);
-  const ex = lake ? lake.eye : [0, Math.max(ch, info.water) * hs + EYE, 0];
+  const ex = lake ? lake.eye : [0, Math.max(ch, info.water) + EYE, 0];
   const sl = Math.hypot(SUN[0], SUN[2]), sx = SUN[0] / sl, sz = SUN[2] / sl; // the sun's azimuth
   const span = Math.max(1e-6, toWorld(hi) - toWorld(lo)), cell = size / R, step = 4;
   let bs = -1e9, tx = peak[0], tz = peak[2];
@@ -1811,15 +1558,14 @@ function renderPanel() {
   const bd = el('div', 'dbody');
   for (const e of problems.errors) bd.append(el('div', 'err', 'error: ' + e));
   const bn = el('div'); bn.id = 'bnotes'; bd.append(bn); showNotes();
-  // size, sea and height: the land's own settings; size is kept when a template is loaded
+  // size and sea: the land's own settings; size is kept when a template is loaded
   const lc = el('section', 'card'), lh = el('div', 'chead');
   lh.append(el('h3', '', 'Land'));
-  const sea = sliderRow({ label: 'sea', min: 0, max: 1, step: 0.01 }, () => config.sea, (v) => { config.sea = v; if (cur) { applyWater(); draw(); } scheduleHash(); updateBar(); });
+  const sea = sliderRow({ label: 'sea (m)', min: -500, max: 1500, step: 5 }, () => config.sea, (v) => { config.sea = v; if (cur) { applyWater(); draw(); } scheduleHash(); updateBar(); });
   waterSync = sea.sync;
   lc.append(lh,
     sliderRow({ label: 'size (m)', min: 1000, max: 5000, step: 100 }, () => config.size, (v) => { config.size = v; needFit = 'full'; changed(); updateBar(); }).row,
     sea.row,
-    sliderRow({ label: 'height (m)', min: 200, max: 3000, step: 50 }, () => config.height, (v) => { config.height = v; needFit = true; changed(false); updateBar(); }).row,
     sliderRow({ label: 'haze', min: 0, max: 1, step: 0.01 }, () => config.haze, (v) => { config.haze = v; draw(); scheduleHash(); }).row);
   bd.append(lc, ...landEditor(config.land, 0, ''));
   drawer.append(hd, bd);
@@ -1932,8 +1678,8 @@ function debugText() {
   if (window.BUILT) lines.push('// built: ' + window.BUILT);
   for (const e of problems.errors) lines.push('// ERROR: ' + e);
   for (const n of [...problems.notes, ...problems.built]) lines.push('// note: ' + n);
-  lines.push(`// land height range (as drawn, height ${f(cur.hs)} applied): ${f(cur.drawnLo)} .. ${f(cur.drawnHi)}`);
-  lines.push(`// sea height (as drawn): ${f(cur.water * cur.hs)}`);
+  lines.push(`// land height range (m): ${f(cur.lo)} .. ${f(cur.hi)}`);
+  lines.push(`// sea level (m): ${f(cur.water)}`);
   lines.push(`// eye (first person): ${v3(eye)}`);
   lines.push('// places:');
   cur.spots.forEach((p, k) => lines.push(`//   ${k}${k === spot ? '*' : ' '} ${p.label} ${v3(p.eye)}`));
@@ -2387,7 +2133,7 @@ function drawPrecip(V, P, e, w, h) { // the resolved scene to the screen with ra
   gl.uniform3f(Q('uEye'), ...e); gl.uniform3f(Q('uS'), V[0], V[4], V[8]); gl.uniform3f(Q('uU'), V[1], V[5], V[9]); gl.uniform3f(Q('uF'), -V[2], -V[6], -V[10]);
   gl.uniform3f(Q('uK'), asp / ft, 1 / ft, P[9]);
   gl.uniform1f(Q('uP10'), P[10]); gl.uniform1f(Q('uP14'), P[14]);
-  const y0 = (cur.water ?? 0) * (cur.hs ?? 1), size = cur.size ?? 1;
+  const y0 = cur.water ?? 0, size = cur.size ?? 1;
   gl.uniform3f(Q('uC'), 0, y0, 0); gl.uniform1f(Q('uR'), size * 0.5); gl.uniform1f(Q('uY0'), y0); gl.uniform1f(Q('uSize'), size);
   gl.uniform1i(Q('uOrbit'), orbitV ? 1 : 0);
   gl.uniform1f(Q('uPxAng'), FOV / h / (0.55 * SKY.scale)); // a pixel of the sky the library draws, in radians
@@ -2445,13 +2191,11 @@ function drawNow() {
   gl.uniform3f(U('uEye'), ...e);
   gl.uniform3f(U('uSun'), ...SUN);
   setLightUniforms(tprog, U);
-  gl.uniform4fv(U('uPost'), cur.post);
   const G = drag || spin ? Math.min(1024, gridOf(cur.size / DEMO)) : gridOf(cur.size / DEMO); // a coarser grid while the view is moving
   ensureGrid(G);
   gl.uniform1i(U('uG'), G);
   gl.uniform1f(U('uSize'), cur.size);
   gl.uniform1f(U('uBase'), cur.base ?? -0.2);
-  gl.uniform1f(U('uHs'), cur.hs ?? 1);
   gl.uniform1f(U('uHaze'), config.haze ?? 0);
   gl.uniform2f(U('uHazeR'), ...hazeRange(e));
   gl.uniform1f(U('uRes'), cur.b.res);
@@ -2473,7 +2217,7 @@ function drawNow() {
   gl.uniform3f(W('uSun'), ...SUN);
   setLightUniforms(wprog, W);
   gl.uniform1f(W('uSize'), cur.size);
-  gl.uniform1f(W('uW'), (cur.water ?? 0) * (cur.hs ?? 1));
+  gl.uniform1f(W('uW'), (cur.water ?? 0));
   gl.uniform1f(W('uBase'), cur.base ?? -0.2);
   gl.uniform3f(W('uKey'), ...LIGHT.sunDir); gl.uniform1f(W('uWind'), LIGHT.wind); gl.uniform1f(W('uRain'), LIGHT.rain); gl.uniform1f(W('uDay'), LIGHT.day);
   gl.uniform1f(W('uSunVis'), LIGHT.sunVis); gl.uniform1f(W('uPxAng'), FOV / h); gl.uniform1f(W('uHaveSky'), skyReady ? 1 : 0);
@@ -2490,7 +2234,7 @@ function drawNow() {
     const D = (n) => gl.getUniformLocation(dprog, n);
     gl.uniformMatrix4fv(D('uView'), false, V);
     gl.uniformMatrix4fv(D('uProj'), false, P);
-    gl.uniform3f(D('uC'), 0, (cur.water ?? 0) * (cur.hs ?? 1), 0); // the dome rests on the land's rim at the drawn sea level
+    gl.uniform3f(D('uC'), 0, (cur.water ?? 0), 0); // the dome rests on the land's rim at the drawn sea level
     gl.uniform1f(D('uR'), (cur.size ?? 1) * 0.5);
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_CUBE_MAP, skyTex);
@@ -2514,7 +2258,6 @@ window.__test = async (cases) => {
   const out = [];
   for (const [name, cfg] of cases ?? TEMPLATES.map((t) => [t.name, t.config])) {
     lastError = null;
-    window.__stats = []; window.__wantStats = true;
     freeAll(GX);
     const v = setConfig(cfg);
     renderPanel(); syncWater();
@@ -2524,12 +2267,10 @@ window.__test = async (cases) => {
       let parsed = null;
       try { parsed = parseDebug(debugText()); } catch (e) { r.parseError = String(e); }
       r.roundtrip = parsed != null && JSON.stringify(parsed) === JSON.stringify(snapshot());
-      r.range = [+cur.drawnLo.toFixed(3), +cur.drawnHi.toFixed(3)];
-      r.finite = Number.isFinite(cur.drawnLo) && Number.isFinite(cur.drawnHi) && cur.drawnHi > cur.drawnLo;
-      r.eyeY = +eye[1].toFixed(3); r.seaY = +(cur.water * cur.hs).toFixed(3); r.eyeAboveSea = eye[1] >= cur.water * cur.hs;
+      r.range = [+cur.lo.toFixed(3), +cur.hi.toFixed(3)];
+      r.finite = Number.isFinite(cur.lo) && Number.isFinite(cur.hi) && cur.hi > cur.lo;
+      r.eyeY = +eye[1].toFixed(3); r.seaY = +cur.water.toFixed(3); r.eyeAboveSea = eye[1] >= cur.water;
       r.places = cur.spots.length;
-      r.stats = window.__stats;
-      r.final = window.__stats.at(-1);
     }
     out.push(r);
   }
