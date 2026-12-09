@@ -1,5 +1,5 @@
 // One picture of a built page (docs/phylomorph): serves the folder, drives headless Chrome, writes a PNG, prints its path.
-//   npm run shot -- land.html#turn=180&sun=0.3 --out /path/x.png [--el id] [--wait 3000] [--size 1400x900] [--dpr 1] [--phone (390x844, dpr 3, touch)] [--js code] [--pre code] [--timeout 60000]
+//   npm run shot -- land.html#turn=180&sun=0.3 --out /path/x.png [--el id] [--wait 3000] [--size 1400x900] [--dpr 1] [--phone (390x844, dpr 3, touch)] [--js code] [--cpu N: throttle the CPU N times] [--result file: the JSON the --js code returns] [--pre code] [--timeout 60000]
 // A hard timeout kills Chrome and exits 1 (headless Chrome can hang on WebGL pages). --el crops to the element with that id (or a
 // CSS selector); --js runs in the page before the shot, after the page has loaded and --wait has passed (its result is ignored).
 
@@ -39,6 +39,8 @@ const [W, H] = flag('size', phone ? '390x844' : '1400x900')
   .map(Number) as [number, number];
 const el = flag('el');
 const js = flag('js');
+const cpu = Number(flag('cpu', '1')); // CPU throttling (slowdown factor) for the page
+const resultFile = flag('result'); // write what --js returns (JSON) to this file
 const pre = flag('pre'); // runs before the page's own scripts (e.g. to remove WebGL extensions)
 
 const fail = (msg: string): never => {
@@ -139,7 +141,11 @@ try {
   if (phone) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   await send('Page.navigate', { url: `http://127.0.0.1:${served}/${page}` });
   await sleep(Math.min(wait, 1500));
-  if (js) await evaluate(`(async()=>{${js}\n})()`);
+  if (cpu > 1) await send('Emulation.setCPUThrottlingRate', { rate: cpu });
+  if (js) {
+    const r = await evaluate(`(async()=>{${js}\n})()`);
+    if (resultFile) writeFileSync(resultFile, JSON.stringify(r ?? null));
+  }
   await sleep(Math.max(wait - 1500, 500));
   const shot: Record<string, unknown> = { format: 'png' };
   if (el) {

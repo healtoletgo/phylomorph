@@ -16,6 +16,7 @@
     "test": "node --test \"tests/**/*.test.ts\"",
     "ink-light": "node scripts/ink-light.ts",
     "board-light": "node scripts/board-light.ts",
+    "terrain-perf": "node scripts/terrain-perf.ts",
     "shot": "node scripts/shot.ts",
     "webkit": "node scripts/shot-webkit.ts 'land.html#sun=0.54&turn=20' --el eye-view --strict --out /tmp/webkit-night.png && node scripts/shot-webkit.ts 'land.html#sun=0.75' --el eye-view --strict --out /tmp/webkit-night2.png",
     "cost": "node scripts/frame-cost.ts",

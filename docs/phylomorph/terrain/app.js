@@ -8,6 +8,11 @@ const canvas = $('c');
 // a phone: touch and a small screen. It starts a tier lower (see the governor, QUALITY) and its canvas has no multisampled back buffer
 const T0 = performance.now();
 const PHONE = (navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches) && Math.min(screen.width, screen.height) <= 820;
+// main-thread blocks (the Long Tasks API: 50 ms and over) and the phases timed by ph(), for window.__long / window.__ph (the bake must never block the page)
+window.__long = []; window.__ph = {};
+try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__long.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask', buffered: true }); } catch {}
+window.__gaps = []; { let last = performance.now(); const tick = (t) => { if (t - last > 40) window.__gaps.push([Math.round(last), Math.round(t - last)]); last = t; requestAnimationFrame(tick); }; requestAnimationFrame(tick); }
+const ph = (n, f) => { const a = performance.now(); try { return f(); } finally { const d = performance.now() - a, o = (window.__ph[n] ??= { n: 0, max: 0, sum: 0 }); o.n++; o.sum = +(o.sum + d).toFixed(1); o.max = +Math.max(o.max, d).toFixed(1); } };
 const gl = canvas.getContext('webgl2', { antialias: !PHONE });
 gl.getExtension('EXT_color_buffer_float');
 const linearFloat = !!gl.getExtension('OES_texture_float_linear');
@@ -94,25 +99,60 @@ for (const [k, names] of Object.entries(LENGTHS)) for (const q of OPS[k].params)
 const GROUP_NAMES = { source: 'Sources', filter: 'Filters', merge: 'Merges' };
 
 const text = (u) => Promise.resolve(window.SRC[u]);
+// Shader compiles never block the page: with KHR_parallel_shader_compile a program is compiled and linked off the main thread and checked only once it reports complete (ready/readyAll);
+// without it they are checked at once.
+const PAR = gl.getExtension('KHR_parallel_shader_compile');
+const PENDING = new Set();
 function compile(type, src, label) {
   const s = gl.createShader(type);
   gl.shaderSource(s, src);
   gl.compileShader(s);
-  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
-    const log = gl.getShaderInfoLog(s) || '';
-    const m = /ERROR: \d+:(\d+)/.exec(log);
-    console.error(label, log, m ? src.split('\n').slice(+m[1] - 3, +m[1] + 1).join('\n') : '');
-    throw new Error(label + ': ' + log.slice(0, 300));
-  }
+  s.src = src; s.label = label;
   return s;
 }
+function verify(p, label) {
+  for (const s of gl.getAttachedShaders(p)) {
+    if (gl.getShaderParameter(s, gl.COMPILE_STATUS)) continue;
+    const log = gl.getShaderInfoLog(s) || '';
+    const m = /ERROR: \d+:(\d+)/.exec(log);
+    console.error(s.label, log, m ? s.src.split('\n').slice(+m[1] - 3, +m[1] + 1).join('\n') : '');
+    throw new Error(s.label + ': ' + log.slice(0, 300));
+  }
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(label + ' link: ' + gl.getProgramInfoLog(p));
+}
+function link(p, label) { gl.linkProgram(p); if (PAR) { p.label = label; PENDING.add(p); } else verify(p, label); return p; }
+async function ready(p) {
+  if (!PENDING.has(p)) return;
+  while (!gl.getProgramParameter(p, PAR.COMPLETION_STATUS_KHR)) await new Promise((r) => setTimeout(r, 4));
+  PENDING.delete(p); verify(p, p.label);
+}
+const readyAll = () => Promise.all([...PENDING].map(ready));
 function program(vs, fs, label) {
   const p = gl.createProgram();
   gl.attachShader(p, compile(gl.VERTEX_SHADER, vs, label + ' vs'));
   gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs, label + ' fs'));
-  gl.linkProgram(p);
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(label + ' link: ' + gl.getProgramInfoLog(p));
-  return p;
+  return link(p, label);
+}
+// the GPU's work so far is done: polled without waiting (a fence), and always after at least one trip round the event loop, so a long bake is slices between which input and drawing run
+function fenced() {
+  const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  gl.flush();
+  return new Promise((res) => { const poll = () => { if (gl.clientWaitSync(f, 0, 0) === gl.TIMEOUT_EXPIRED) setTimeout(poll, 4); else { gl.deleteSync(f); res(); } }; setTimeout(poll, 0); });
+}
+const yieldMain = () => new Promise((r) => setTimeout(r, 0));
+// pixels from the bound framebuffer without stalling: read into a pixel buffer, fenced, then copied once the GPU is done
+async function readAsync(w, h, fmt, type, Arr, ch) {
+  const px = new Arr(w * h * ch), pbo = gl.createBuffer();
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo);
+  gl.bufferData(gl.PIXEL_PACK_BUFFER, px.byteLength, gl.STREAM_READ);
+  gl.readPixels(0, 0, w, h, fmt, type, 0);
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+  await fenced();
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo);
+  gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px);
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+  gl.deleteBuffer(pbo);
+  return px;
 }
 function tex(w, h, data, internal = gl.RGBA32F, fmt = gl.RGBA, type = gl.FLOAT) {
   const t = gl.createTexture();
@@ -150,6 +190,7 @@ async function bake(d, v) {
     prog = program(FULL_VS, PRELUDE + common + '\n' + await text(S.file) + MAIN, d.kind);
     progs.set(d.kind, prog);
   }
+  await ready(prog);
   const t = tex(R, R, null, gl.R32F, gl.RED, gl.FLOAT);
   const fb = gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
@@ -185,14 +226,6 @@ async function bake(d, v) {
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   return { tex: t, res: R, fb };
 }
-function readBack(r, res) {
-  const px = new Float32Array(res * res);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, r.fb);
-  gl.readPixels(0, 0, res, res, gl.RED, gl.FLOAT, px);
-  gl.deleteFramebuffer(r.fb);
-  return px;
-}
-
 // ---- terrain mesh: log-polar rings centred on the eye (walk) or the target (orbit), the heights read from the nested levels, every point lowered by the Earth's curve ----
 // Rings grow with distance (1 m a ring near the centre, then 0.9% of the distance), so each cell subtends about the same angle from the centre; the vertex shader places every vertex by its
 // world position and reads the finest level that covers it (blending into the next one near the edge of a level).
@@ -440,7 +473,8 @@ function toLayer(L, k, land) {
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.deleteFramebuffer(fb);
 }
-function ensureShade(L) {
+function ensureShade(L) { return ph('ensureShade', () => ensureShade1(L)); }
+function ensureShade1(L) {
   const key = SUNB.map((x) => x.toFixed(3)).join(',') + '|' + L.n + '|' + L.org;
   if (L.key === key) return;
   gl.disable(gl.DEPTH_TEST);
@@ -502,13 +536,12 @@ const hprog = (() => { // the height bake: transform feedback of vH, nothing dra
   gl.attachShader(p, compile(gl.VERTEX_SHADER, BAKE_VS, 'bake vs'));
   gl.attachShader(p, compile(gl.FRAGMENT_SHADER, '#version 300 es\nprecision highp float; out vec4 o; void main() { o = vec4(0.0); }', 'bake fs'));
   gl.transformFeedbackVaryings(p, ['vH'], gl.SEPARATE_ATTRIBS);
-  gl.linkProgram(p);
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('bake link: ' + gl.getProgramInfoLog(p));
-  return p;
+  return link(p, 'bake');
 })();
 const TFO = gl.createTransformFeedback();
 // the heights of every mesh vertex, once for each centre, extent of the land and levels (not every frame)
-function bakeMesh(mid, L) {
+function bakeMesh(mid, L) { return ph('bakeMesh', () => bakeMesh1(mid, L)); }
+function bakeMesh1(mid, L) {
   const key = [mid[0], mid[1], R_VIS, NA, L.id, L.ver, L.n, L.org[0], L.org[1], LVRES].join();
   if (key === MESH.key) return;
   MESH.key = key; MESH.vis = null;
@@ -530,20 +563,13 @@ function bakeMesh(mid, L) {
   gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null);
   gl.disable(gl.RASTERIZER_DISCARD);
 }
-// what the eye can see, once for each eye and land (walk): going outward ring by ring, the highest elevation (as a tangent from the eye) seen so far in each direction; a piece of mesh (a block of angle, VIS_CH rings)
-// whose own highest point is below that is behind nearer land or water, and is not drawn. The surface is the land or the water, whichever is higher. Returns, for each band and block, the ranges of rings to draw.
-const VIS_CH = 12, VIS_MARGIN = 0.003;
-function ensureVis(eyeY, water) {
-  const key = MESH.key + '|' + eyeY + '|' + water;
-  if (MESH.vis?.key === key) return MESH.vis;
-  gl.bindVertexArray(null);
-  const B0 = BANDS[0], H = new Float32Array(B0.n).fill(-1e9), bands = [];
-  for (const B of BANDS) {
-    const n = B.n, a = new Float32Array((B.nb + 3) * n), T = new Float32Array((B.nb + 1) * n), s = B0.n / n;
-    gl.bindBuffer(gl.ARRAY_BUFFER, B.hbuf);
-    gl.getBufferSubData(gl.ARRAY_BUFFER, 0, a);
+// (pure, so it can run in the worker) bands: [{ n, nb, bs, r: the ring radii, a: the baked heights }]
+function visCompute(bandsIn, B0n, eyeY, water, BLOCKS, VIS_CH, VIS_MARGIN, R_EARTH) {
+  const H = new Float32Array(B0n).fill(-1e9), bands = [];
+  for (const B of bandsIn) {
+    const n = B.n, a = B.a, T = new Float32Array((B.nb + 1) * n), s = B0n / n;
     for (let i = 0; i <= B.nb; i++) {
-      const r = ringR(B, i), wl = water - (r * r) / (2 * R_EARTH);
+      const r = B.r[i], wl = water - (r * r) / (2 * R_EARTH);
       for (let j = 0; j < n; j++) T[i * n + j] = r > 0 ? (Math.max(a[(i + 1) * n + j], wl) - eyeY) / r : -1e9;
     }
     const blocks = Array.from({ length: BLOCKS }, () => []);
@@ -553,7 +579,7 @@ function ensureVis(eyeY, water) {
         const j0 = blk * B.bs;
         let mx = -1e9, mn = 1e9;
         for (let i = c0; i <= c1; i++) for (let jj = 0; jj <= B.bs; jj++) mx = Math.max(mx, T[i * n + ((j0 + jj) % n)]);
-        for (let q = j0 * s; q <= (j0 + B.bs) * s; q++) mn = Math.min(mn, H[q % B0.n]);
+        for (let q = j0 * s; q <= (j0 + B.bs) * s; q++) mn = Math.min(mn, H[q % B0n]);
         if (mx < mn - VIS_MARGIN) continue;
         const l = blocks[blk], last = l[l.length - 1];
         if (last && last[1] === c0) last[1] = c1; else l.push([c0, c1]);
@@ -563,7 +589,45 @@ function ensureVis(eyeY, water) {
     }
     bands.push(blocks);
   }
-  return (MESH.vis = { key, bands });
+  return bands;
+}
+// the worker: the horizon tables and the places, off the main thread (the functions are sent as source; they are pure)
+const WK = (() => {
+  const src = `const visCompute = (${visCompute}); const waterSpots = (${waterSpots}); const peakSpot = (${peakSpot});
+onmessage = (e) => { const m = e.data; let r; try { r = m.k === 'vis' ? visCompute(...m.a) : { w: waterSpots(...m.a), p: peakSpot(...m.a) }; } catch (x) { r = { error: String(x) }; } postMessage({ id: m.id, r }); };`;
+  let w = null, id = 0; const pend = new Map();
+  try { w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' }))); w.onmessage = (e) => { pend.get(e.data.id)?.(e.data.r); pend.delete(e.data.id); }; } catch { w = null; }
+  return { run(k, a, tr = []) { return new Promise((res) => { if (!w) { res(k === 'vis' ? visCompute(...a) : { w: waterSpots(...a), p: peakSpot(...a) }); return; } const i = ++id; pend.set(i, res); w.postMessage({ id: i, k, a }, tr); }); } };
+})();
+// what the eye can see, once for each eye and land (walk): going outward ring by ring, the highest elevation (as a tangent from the eye) seen so far in each direction; a piece of mesh (a block of angle, VIS_CH rings)
+// whose own highest point is below that is behind nearer land or water, and is not drawn. The surface is the land or the water, whichever is higher. The ranges of rings to draw for each band and block are made
+// in the worker: until they arrive the last ones stand (or, after a new mesh, everything is drawn).
+const VIS_CH = 12, VIS_MARGIN = 0.003, VIS = { busy: false };
+function ensureVis(eyeY, water) {
+  const key = MESH.key + '|' + eyeY + '|' + water;
+  if (MESH.vis?.key === key) return MESH.vis;
+  if (!VIS.busy && MESH.bands) visJob(key, eyeY, water);
+  return MESH.vis;
+}
+async function visJob(key, eyeY, water) {
+  VIS.busy = true;
+  const mk = MESH.key;
+  try {
+    await fenced();
+    if (MESH.key !== mk) return;
+    gl.bindVertexArray(null);
+    const bands = [];
+    for (const B of BANDS) {
+      const a = new Float32Array((B.nb + 3) * B.n), r = new Float64Array(B.nb + 1);
+      gl.bindBuffer(gl.ARRAY_BUFFER, B.hbuf);
+      gl.getBufferSubData(gl.ARRAY_BUFFER, 0, a);
+      for (let i = 0; i <= B.nb; i++) r[i] = ringR(B, i);
+      bands.push({ n: B.n, nb: B.nb, bs: B.bs, r, a });
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, null);
+    const out = await WK.run('vis', [bands, BANDS[0].n, eyeY, water, BLOCKS, VIS_CH, VIS_MARGIN, R_EARTH], bands.map((b) => b.a.buffer));
+    if (MESH.key === mk && !out.error) { MESH.vis = { key, bands: out }; frame(); }
+  } finally { VIS.busy = false; }
 }
 // draw the bands out to R_VIS (with the program's own uniforms set by setBand); `view` (walk: the eye is the centre) is the heading and half the horizontal field in radians, so blocks wholly outside it are skipped;
 // `vis` the ranges to draw from ensureVis
@@ -704,7 +768,7 @@ const wprog = program(WATER_VS, WATER_FS, 'water');
 
 // the middle of each body of water: cells below the level inside the disc, joined 4-ways into bodies; a body's middle is the water cell
 // farthest from any shore (so a crescent's middle stays on water). Bodies under 0.2% of the land are left out.
-function waterSpots(H, R, level, size) {
+function waterSpots(H, R, level, size, EYE) {
   const S = 512, k = R / S;
   const wet = new Uint8Array(S * S);
   for (let j = 0; j < S; j++)
@@ -749,7 +813,7 @@ function waterSpots(H, R, level, size) {
   return spots.slice(0, 8).map((p, k) => ({ label: `lake ${k + 1}` + (k === 0 ? ' (nearest)' : ''), eye: p.eye, water: true }));
 }
 // the top of the peak nearest the centre: a cell higher than every cell within ~5% of the land, in the upper half of the heights above the water
-function peakSpot(H, R, level, size) {
+function peakSpot(H, R, level, size, EYE) {
   const S = 256, k = R / S, h = new Float32Array(S * S), w = Math.max(2, Math.round(S * 0.05));
   for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) h[j * S + i] = H[Math.floor(j * k) * R + Math.floor(i * k)];
   let hmax = level;
@@ -771,13 +835,16 @@ function peakSpot(H, R, level, size) {
 let spot = 0; // the place list's choice (an index into cur.spots, -1 when the eye is somewhere else): a shortcut that writes the camera's distance and angle
 // the water level (the config's `sea`, in metres) and the places to stand that follow from it: the centre, the nearest peak, then the middle of each
 // body of water, nearest the centre first. `at` ([distance, angle] from the camera) stands there (a new config); otherwise the eye stays where it is.
-function applyWater(keep = spot, animate = true, at = null) {
-  const { b } = cur, size = cur.size;
+let waterSeq = 0;
+async function applyWater(keep = spot, animate = true, at = null) {
+  const { b } = cur, size = cur.size, seq = ++waterSeq;
   cur.water = config.sea;
   const cell = (x, z) => b.S[Math.min(b.Sres - 1, Math.max(0, Math.floor((z / size + 0.5) * b.Sres))) * b.Sres + Math.min(b.Sres - 1, Math.max(0, Math.floor((x / size + 0.5) * b.Sres)))];
   const standAt = (x, z) => [x, Math.max(cell(x, z), cur.water) + EYE, z]; // above the water, never in it
   const centre = [0, Math.max(cur.centreH, cur.water) + EYE, 0];
-  cur.spots = [{ label: 'centre', eye: centre }, ...peakSpot(b.S, b.Sres, cur.water, size), ...waterSpots(b.S, b.Sres, cur.water, size)];
+  const sp = await WK.run('spots', [b.S.slice(), b.Sres, cur.water, size, EYE]); // a newer call (the slider moved on) takes over
+  if (seq !== waterSeq) return;
+  cur.spots = [{ label: 'centre', eye: centre }, ...sp.p, ...sp.w];
   // standing on water when something changes: if the point under us is still water, stay put (only the height follows
   // the water); if land has come up under us, go to the nearest water by the shortest way; if no water is left, go to
   // the centre. The highlighted place is the body of water whose middle is nearest. Standing at the centre stays there.
@@ -1215,7 +1282,7 @@ const nameOf = (c) => landName(c.land);
 // ---- the stack: each land is cached by its steps so far (and size); a land is { tex: heights in metres, res }. No step rescales: a step's output is in metres. ----
 // A land stays on the GPU. Its height range (a block reduction) and a small CPU copy (S, up to 512 across, point-sampled) are read back only when
 // something asks for it (the final land: walls, water, places, centre).
-function gpuRange(src, res) {
+async function gpuRange(src, res) {
   const B = Math.ceil(res / 16), p = cprog('range'), t = tex(B, B, null), fb = gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
@@ -1225,23 +1292,21 @@ function gpuRange(src, res) {
   gl.uniform2f(gl.getUniformLocation(p, 'uOutSize'), B, B);
   gl.bindVertexArray(emptyVao);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
-  const px = new Float32Array(B * B * 4);
-  gl.readPixels(0, 0, B, B, gl.RGBA, gl.FLOAT, px);
+  const px = await readAsync(B, B, gl.RGBA, gl.FLOAT, Float32Array, 4);
   gl.deleteFramebuffer(fb); gl.deleteTexture(t);
   let lo = Infinity, hi = -Infinity;
   for (let i = 0; i < px.length; i += 4) { if (px[i] < lo) lo = px[i]; if (px[i + 1] > hi) hi = px[i + 1]; }
   return [lo, hi];
 }
-function smallOf(src, res, S, free) {
-  const r = cpass('small', { uSrc: src }, (U) => gl.uniform1f(U('uK'), res / S), S), px = readBack(r, S);
-  gl.deleteTexture(r.t);
-  if (free) gl.deleteTexture(src);
+async function smallOf(src, res, S) {
+  const r = cpass('small', { uSrc: src }, (U) => gl.uniform1f(U('uK'), res / S), S), px = await readAsync(S, S, gl.RED, gl.FLOAT, Float32Array, 1);
+  gl.deleteFramebuffer(r.fb); gl.deleteTexture(r.t);
   return px;
 }
+// a land stays on the GPU; load() reads its small copy S and its range lo..hi back (asynchronously), once
 function lazyLand(t, res) {
   const Sres = Math.min(res, 512);
-  let S = null, range = null;
-  return { tex: t, res, Sres, get S() { return (S ??= smallOf(t, res, Sres, false)); }, get lo() { return (range ??= gpuRange(t, res))[0]; }, get hi() { return (range ??= gpuRange(t, res))[1]; } };
+  return { tex: t, res, Sres, S: null, lo: 0, hi: 0, async load() { if (this.S) return; this.S = await smallOf(t, res, Sres); [this.lo, this.hi] = await gpuRange(t, res); } };
 }
 // a step's raw bake becomes a land; nothing is rescaled
 function finish(raw) { if (raw.fb) gl.deleteFramebuffer(raw.fb); return lazyLand(raw.tex, raw.res); }
@@ -1278,7 +1343,7 @@ function roundLand(land, st, size, label) {
   return finish({ tex: o.t, res: land.res, fb: o.fb });
 }
 // gullies: our own filter (gullies.glsl); uSlope converts metres per uv to tan of the slope (1 / the land's width in metres)
-async function gulliesProg() { return (cprogs.gullies ??= program(FULL_VS, PRELUDE + (await text('gullies.glsl')), 'combine gullies')); }
+async function gulliesProg() { const p = (cprogs.gullies ??= program(FULL_VS, PRELUDE + (await text('gullies.glsl')), 'combine gullies')); await ready(p); return p; }
 function gulliesLand(_prog, land, st, size, label) {
   const p = vals(OPS.gullies.params, st);
   const r = cpass('gullies', { uSrc: land.tex }, (U) => { gl.uniform1fv(U('uV'), [...p, 0, 0]); gl.uniform1f(U('uSeed'), st.seed ?? 0); gl.uniform1f(U('uSlope'), 1 / (size * DEMO)); }, land.res);
@@ -1355,7 +1420,9 @@ async function scatterLand(land, st, size, X, label, ctx) {
   cells.sort((p, q) => p[2] - q[2] || p[1] - q[1] || p[0] - q[0]);
   const pts = [], sp = [], vsel = [];
   let capped = false;
+  let tSlice = performance.now();
   for (const [ci, cj] of cells) {
+    if (performance.now() - tSlice > 8) { await yieldMain(); tSlice = performance.now(); }
     if (pts.length >= SCATTER_CAP) { capped = true; break; }
     const rnd = rngOf(seed + ci * 73856093 + cj * 19349663);
     let fails = 0;
@@ -1376,6 +1443,7 @@ async function scatterLand(land, st, size, X, label, ctx) {
   for (const [pi, p] of pts.entries()) {
     if (Math.abs(p[0] - ox) > Lm + rKid || Math.abs(p[1] - oz) > Lm + rKid) continue; // a copy wholly outside this bake
     const v = vars[Math.floor(vsel[pi] * nV)];
+    if (pi % 8 === 7) await fenced();
     const out = cpass('stamp', { uA: acc.tex, uB: v.tex }, (U) => {
       gl.uniform2f(U('uShift'), Math.round(((p[0] - ox) / Lm / 2) * v.res), Math.round(((p[1] - oz) / Lm / 2) * v.res)); gl.uniform1f(U('uVRes'), v.res); gl.uniform1f(U('uBase'), 0);
       gl.uniform1i(U('uMode'), st.how === 'sum' ? 1 : 0); gl.uniform1f(U('uK'), st.softness);
@@ -1405,7 +1473,7 @@ async function landOf1(list, size, X, ctx) {
   const get = async (k, make) => {
     const key = keyOf(k);
     let l = X.cache.get(key);
-    if (l) X.cache.delete(key); else l = await make();
+    if (l) X.cache.delete(key); else { l = await make(); await fenced(); }
     X.cache.set(key, l); X.used.add(key);
     if (l.note) problems.built.add(l.note);
     return l;
@@ -1449,10 +1517,15 @@ async function bakeLevels(c, L, org, n, X0 = GX, from = 0) {
     const land = await landOf(c.land, LEVELS_M[k] / DEMO, Xk);
     toLayer(L, k, land);
     if (k >= 4) freeAll(Xk);
+    await fenced();
+    if (k === 3 && n > 4 && !L.n) { // the first build shows the near levels as soon as they are baked, and the rest arrive after
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, L.h); gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+      Object.assign(L, { n: 4, org, key: null, ver: L.ver + 1 }); frame();
+    }
   }
   gl.bindTexture(gl.TEXTURE_2D_ARRAY, L.h);
   gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
-  gl.finish();
+  await fenced();
   Object.assign(L, { n, org, key: null, ver: L.ver + 1 });
   window.__bake = { levels: n, from, ms: Math.round(performance.now() - t0) };
 }
@@ -1488,9 +1561,12 @@ async function relevel() {
 async function build(live = false) {
   const c = structuredClone(config);
   if (!live) { $('status').textContent = 'baking ' + nameOf(c) + '...'; await new Promise((r) => setTimeout(r, 20)); }
+  for (const k of Object.keys(CFS)) cprog(k);
+  await readyAll();
   const trash = [];
   GX.used = new Set(); GX.res = Math.min(LVRES, resCap); problems.built = new Set();
   const b = await buildFinal(c, GX);
+  await b.load();
   const R = b.Sres, mid = Math.floor(R / 2), centreH = b.S[mid * R + mid];
   cur = { b, size: MAP_M };
   $('status').textContent = ''; showNotes();
@@ -1511,7 +1587,7 @@ async function build(live = false) {
     const full = needFit === 'full'; needFit = false;
     if (full) fit(); else glideOrbit();
   }
-  applyWater(spot, live, live ? null : c.camera.mode === 'walk' ? [c.camera.distance, c.camera.angle] : [0, 0]); // a live change glides to the new place; a new config stands where its camera says (an orbit stands at the centre)
+  await applyWater(spot, live, live ? null : c.camera.mode === 'walk' ? [c.camera.distance, c.camera.angle] : [0, 0]); // a live change glides to the new place; a new config stands where its camera says (an orbit stands at the centre)
   LV ??= levelSet(NL);
   await bakeLevels(c, LV, originNow(), nBake());
   trim(GX, trash);
@@ -2026,7 +2102,7 @@ function renderPanel() {
   // sea: the land's own setting
   const lc = el('section', 'card'), lh = el('div', 'chead');
   lh.append(el('h3', '', 'Land'));
-  const sea = sliderRow({ label: 'sea (m)', min: -500, max: 1500, step: 5 }, () => config.sea, (v) => { config.sea = v; if (cur) { applyWater(); draw(); } scheduleHash(); updateBar(); });
+  const sea = sliderRow({ label: 'sea (m)', min: -500, max: 1500, step: 5 }, () => config.sea, (v) => { config.sea = v; if (cur) applyWater().then(draw); scheduleHash(); updateBar(); });
   waterSync = sea.sync;
   lc.append(lh, sea.row);
   bd.append(lc, ...landEditor(config.land, 0, ''));
@@ -2626,7 +2702,8 @@ function rainbowTrace(dry) {
 const skyConditions = () => ({ time: config.camera.time, weather: rainbowTrace(dryWeather()), celestial: config.sky.celestial, particles: { precipitation: false, contrails: config.sky.contrails }, lens: { droplets: false, flare: false, vignette: false } });
 // the rays: the sky's own setting, dropped by the governor's lower tiers (the cloudy frame's two passes are the cost)
 const applyRays = () => { if (SKY.r) SKY.r.rays = config.sky.rays * QT.rays; };
-function initSky() {
+function initSky() { return ph('initSky', initSky1); }
+function initSky1() {
   const A = window.__atmo;
   if (SKY.r || !A || !config?.sky) return;
   const r = new A.AtmosphereRenderer(SKY.canvas, { timing: true, cloudScale: QT.cloud, rays: config.sky.rays * QT.rays, onReady: (ok) => { SKY.ok = ok; frame(); } });
@@ -2692,6 +2769,9 @@ function updateLight(S, dt, now) { // the key light from the eased state (exact,
 let skyDrew = false;
 function skyTick(now) {
   requestAnimationFrame(skyTick);
+  ph('skyTick', () => skyTick1(now));
+}
+function skyTick1(now) {
   govTick(now);
   skyDrew = false;
   const A = window.__atmo, r = SKY.r;
@@ -3133,7 +3213,8 @@ function frame() {
   requestAnimationFrame(() => { queued = false; if (dirty) drawNow(); });
 }
 const draw = frame;
-function drawNow() {
+function drawNow() { ph('drawNow', drawNow1); }
+function drawNow1() {
   if (!cur || !LV || !LV.n) return;
   dirty = false; GOV.drawn++;
   tqPoll();
@@ -3284,3 +3365,4 @@ window.__test = async (cases) => {
     await rebuild(true);
   } catch (e) { $('status').textContent = String(e); window.__ready = 'error: ' + e; }
 })();
+window.__edit = (f) => { f(config); changed(); }; // (a test hook: change the config as a slider would)
