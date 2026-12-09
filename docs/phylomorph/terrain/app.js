@@ -1341,7 +1341,11 @@ const fitB = el('button', 'btn icon');
 fitB.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>';
 fitB.title = 'zoom to fit (or double-click the land)'; fitB.setAttribute('aria-label', 'zoom to fit');
 fitB.onclick = () => { if (pov !== 'orbit') setPov('orbit'); fit(); draw(); scheduleHash(); };
-bar.append(tmplB, seg, fitB, editB);
+const youB = el('button', 'btn icon on');
+youB.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/></svg>';
+youB.title = 'you are here (from above)'; youB.setAttribute('aria-label', 'you are here'); youB.setAttribute('aria-pressed', 'true');
+youB.onclick = () => { showYou = !showYou; youB.classList.toggle('on', showYou); youB.setAttribute('aria-pressed', String(showYou)); draw(); };
+bar.append(tmplB, seg, fitB, youB, editB);
 function toggleDrawer(open = !document.body.classList.contains('edit')) { document.body.classList.toggle('edit', open); editB.classList.toggle('on', open); }
 function templateName() {
   const k = JSON.stringify({ ...config, camera: undefined });
@@ -1876,7 +1880,7 @@ let domeCount = 0;
 // The sun glows; the moon is lit by the sun, so its phase shows.
 const BODY_VS = `#version 300 es
 precision highp float;
-uniform mat4 uView, uProj; uniform vec3 uC; uniform float uR; layout(location = 0) in vec3 aDir; out vec3 vN, vP;
+uniform mat4 uView, uProj; uniform vec3 uC, uR; layout(location = 0) in vec3 aDir; out vec3 vN, vP;
 void main() { vN = aDir; vP = uC + aDir * uR; gl_Position = uProj * uView * vec4(vP, 1.0); }`;
 const BODY_FS = `#version 300 es
 precision highp float;
@@ -1905,6 +1909,25 @@ let bodyCount = 0;
 // the discs as the library draws them, not the real bodies: the moon's disc is 0.046 rad across its radius (sky.ts), the sun's
 // blown core is DEFAULT_SUN_DISC (3.39 degrees) across and reads white to nearly twice that (README "The sun")
 const SUN_ANG = ((3.39 / 2) * 1.8 * Math.PI) / 180, MOON_ANG = 0.046;
+// "you are here" from above: a bright pin of fixed size on the screen pointing at where the first-person eye stands, and
+// beside it the person at their true height (1.7 m), a fixed size in the world, so the land growing or shrinking round them reads
+let showYou = true;
+function drawYou(V, P, camW, mid) {
+  const d2 = (eye[0] - mid[0]) ** 2 + (eye[2] - mid[1]) ** 2, g = [eye[0], eye[1] - EYE - d2 / (2 * R_EARTH), eye[2]]; // the ground under the eye, on the drawn curve
+  const range = Math.hypot(camW[0] - g[0], camW[1] - g[1], camW[2] - g[2]), h = range * 0.08, w = h * 0.035;
+  gl.useProgram(bprog);
+  const B = (n) => gl.getUniformLocation(bprog, n);
+  gl.uniformMatrix4fv(B('uView'), false, V); gl.uniformMatrix4fv(B('uProj'), false, P);
+  gl.uniform3f(B('uEye'), ...camW); gl.uniform1i(B('uMoon'), 0); gl.uniform3f(B('uCol'), 1.0, 0.18, 0.55);
+  gl.bindVertexArray(bvao);
+  const ball = (c, r) => { gl.uniform3f(B('uC'), ...c); gl.uniform3f(B('uR'), ...r); gl.drawElements(gl.TRIANGLES, bodyCount, gl.UNSIGNED_SHORT, 0); };
+  gl.disable(gl.DEPTH_TEST); // the pin shows through the mountains, so the spot is never lost
+  ball([g[0], g[1] + h / 2, g[2]], [w, h / 2, w]); // the stem
+  ball([g[0], g[1] + h, g[2]], [h * 0.12, h * 0.12, h * 0.12]); // the head
+  gl.enable(gl.DEPTH_TEST);
+  gl.uniform3f(B('uCol'), 1.0, 0.85, 0.2);
+  ball([g[0] + 1.2, g[1] + 0.85, g[2]], [0.25, 0.85, 0.25]); // the person, 1.7 m, true size
+}
 function drawBodies(V, P, c, eyeW) { // c: the dome's centre; eyeW: the camera
   gl.useProgram(bprog);
   const B = (n) => gl.getUniformLocation(bprog, n);
@@ -1917,7 +1940,7 @@ function drawBodies(V, P, c, eyeW) { // c: the dome's centre; eyeW: the camera
     gl.uniform3f(B('uCol'), ...col); gl.uniform1i(B('uMoon'), moon);
     const D = R_BUILD; // centred on the dome's surface, so the dome cuts the ball through its middle, along the disc's own circle
     gl.uniform3f(B('uC'), c[0] + dir[0] * D, c[1] + dir[1] * D, c[2] + dir[2] * D); // the sphere's centre
-    gl.uniform1f(B('uR'), D * Math.sin(ang));
+    const r = D * Math.sin(ang); gl.uniform3f(B('uR'), r, r, r);
     gl.drawElements(gl.TRIANGLES, bodyCount, gl.UNSIGNED_SHORT, 0);
   }
 }
@@ -2354,6 +2377,7 @@ function drawNow() {
     gl.uniformMatrix4fv(D('uProj'), false, P);
     const dc = [mid[0], (cur.water ?? 0) - R_BUILD ** 2 / (2 * R_EARTH), mid[1]]; // the dome rests on the cap's rim, at the rim's drawn sea level
     drawBodies(V, P, dc, e);
+    if (showYou) drawYou(V, P, e, mid);
     gl.useProgram(dprog);
     gl.uniform3f(D('uC'), ...dc);
     gl.uniform1f(D('uR'), R_BUILD);
