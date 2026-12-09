@@ -124,6 +124,10 @@ export async function buildPhylomorph(): Promise<string[]> {
   );
   // the terrain lab is static files: copied as they are
   cpSync(join(SRC, 'terrain'), join(DOCS, 'terrain'), { recursive: true });
+  writeFileSync(
+    join(DOCS, 'terrain', 'built.js'),
+    `window.BUILT = ${JSON.stringify({ at: BUILT, commit: COMMIT })};\n`,
+  );
   return output.map(({ key, path, page }) => {
     writeFileSync(path, page);
     if (APPS.has(key)) {

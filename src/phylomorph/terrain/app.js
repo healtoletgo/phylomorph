@@ -1612,7 +1612,10 @@ function renderPanel() {
   x.title = 'close'; x.setAttribute('aria-label', 'close'); x.onclick = () => toggleDrawer(false);
   cp.title = 'copy config'; cp.setAttribute('aria-label', 'copy config'); cp.innerHTML = ICON_COPY; cp.onclick = () => copyConfig(cp);
   const acts = el('div', 'acts'); acts.append(cp, x);
-  hd.append(el('h2', '', 'Edit land'), acts);
+  const built = window.BUILT ? new Date(window.BUILT.at) : null; // when this page was built, in the viewer's own time
+  const stamp = built ? built.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'local, unbuilt';
+  const title = el('div', 'dtitle'); title.append(el('h2', '', 'Edit land'), el('div', 'built', stamp));
+  hd.append(title, acts);
   const bd = el('div', 'dbody');
   for (const e of problems.errors) bd.append(el('div', 'err', 'error: ' + e));
   const bn = el('div'); bn.id = 'bnotes'; bd.append(bn); showNotes();
