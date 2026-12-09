@@ -379,7 +379,7 @@ const WATER_FS = `#version 300 es
 precision highp float;
 ${WX_GLSL}
 ${HAZE_GLSL}
-in vec3 vPos; in vec3 vN; uniform vec3 uEye, uSun, uSunCol, uSkyCol, uHorCol, uKey; uniform float uHaze, uWind, uRain, uDay, uSunVis, uPxAng, uHaveSky, uWalk; uniform vec2 uHazeR; uniform samplerCube uSkyC; out vec4 o;
+in vec3 vPos; in vec3 vN; uniform vec3 uEye, uSun, uSunCol, uSkyCol, uHorCol, uKey; uniform float uHaze, uWind, uRain, uDay, uSunVis, uPxAng, uHaveSky, uWalk, uMurk; uniform vec2 uHazeR; uniform samplerCube uSkyC; out vec4 o;
 vec2 waveSlope(vec2 p, vec2 k, float a, float w, float t) { return a * k * cos(dot(k, p) - w * t); }
 vec3 waveSlopeHeight(vec2 p, vec2 k, float a, float w, float t) { float ph = dot(k, p) - w * t; return vec3(a * k * cos(ph), a * sin(ph)); }
 float hash21w(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -422,7 +422,7 @@ void main() {
     if (uSunVis > 0.0) {
       float ang = acos(clamp(dot(r, uKey), -1.0, 1.0));
       float core = clamp(exp(-ang * ang * 9000.0) * 2.2, 0.0, 1.0);
-      mir += uSunCol * (core * 1.2 + exp(-ang * 4.0) * 0.05) * uSunVis;
+      mir += uSunCol * (core * 1.2 + exp(-ang * 4.0) * 0.05) * uSunVis * (1.0 - uMurk);
     }
     float cosT = clamp(dot(v, n), 0.0, 1.0);
     float f1 = 1.0 - cosT, f2 = f1 * f1;
@@ -448,6 +448,7 @@ void main() {
       float foam = mix(fleck, clamp(cov * (1.0 + 1.5 * crest), 0.0, 1.0), smoothstep(0.35, 1.4, fpx));
       vec3 foamCol = mix(vec3(0.10, 0.11, 0.13), vec3(0.90, 0.92, 0.94), uDay);
       foamCol = mix(foamCol, vec3(0.42, 0.45, 0.49) * (0.25 + 0.75 * uDay), 0.5 * uRain);
+      foamCol = mix(foamCol, vec3(dot(uHorCol, vec3(0.333))) * 1.1, uMurk); // under falling snow or rain the foam is only as bright as the grey air around it
       lin = mix(lin, foamCol, foam);
     }
     col = lin;
@@ -2617,7 +2618,7 @@ function drawNow() {
   gl.uniform1f(W('uW'), (cur.water ?? 0));
   gl.uniform1f(W('uVis'), visibilityM());
   gl.uniform3f(W('uKey'), ...LIGHT.sunDir); gl.uniform1f(W('uWind'), LIGHT.wind); gl.uniform1f(W('uRain'), LIGHT.rain); gl.uniform1f(W('uDay'), LIGHT.day);
-  gl.uniform1f(W('uSunVis'), LIGHT.sunVis); gl.uniform1f(W('uPxAng'), FOV / h); gl.uniform1f(W('uHaveSky'), skyReady ? 1 : 0);
+  gl.uniform1f(W('uMurk'), 1 - Math.exp(-(LIGHT.rain * 2 + LIGHT.snow * 4))); gl.uniform1f(W('uSunVis'), LIGHT.sunVis); gl.uniform1f(W('uPxAng'), FOV / h); gl.uniform1f(W('uHaveSky'), skyReady ? 1 : 0);
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_CUBE_MAP, skyTex); gl.uniform1i(W('uSkyC'), 2); gl.activeTexture(gl.TEXTURE0);
   gl.uniform1f(W('uHaze'), config.haze ?? 0);
   gl.uniform2f(W('uHazeR'), ...hazeRange(e));
