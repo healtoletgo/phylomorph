@@ -217,14 +217,14 @@ const bandRings = (B, R) => (R >= B.end ? B.nb : R <= B.r0 ? 0 : B.il > 0 ? (R <
 // (rAF intervals, so a still picture counts for nothing) and, where the browser has EXT_disjoint_timer_query_webgl2, our own GPU ms; it steps down at
 // once on a slow median, and up only after seconds of headroom, never into a tier that failed in the last 90 s.
 const TIERS = [
-  { rays: 1, na: 720, lres: 1024, dpr: 1.5, msaa: 4, skyRes: 1, skyFps: 30, cloud: 1, faceW: 256, faceO: 384, faceMs: 120, faceOMs: 100, part: 10000, spl: 1200 },
-  { rays: 1, na: 528, lres: 1024, dpr: 1.25, msaa: 4, skyRes: 0.85, skyFps: 30, cloud: 0.75, faceW: 256, faceO: 256, faceMs: 160, faceOMs: 150, part: 7000, spl: 800 },
-  { rays: 1, na: 384, lres: 512, dpr: 1, msaa: 2, skyRes: 0.7, skyFps: 30, cloud: 0.75, faceW: 192, faceO: 256, faceMs: 220, faceOMs: 220, part: 5000, spl: 600 },
-  { rays: 0, na: 288, lres: 512, dpr: 1, msaa: 0, skyRes: 0.55, skyFps: 24, cloud: 0.5, faceW: 128, faceO: 192, faceMs: 300, faceOMs: 300, part: 3000, spl: 400 },
-  { rays: 0, na: 192, lres: 512, dpr: 0.75, msaa: 0, skyRes: 0.45, skyFps: 20, cloud: 0.5, faceW: 128, faceO: 128, faceMs: 450, faceOMs: 450, part: 1500, spl: 200 },
+  { rays: 1, na: 720, lres: 1024, dpr: 1.5, msaa: 4, mir: 0.6, skyRes: 1, skyFps: 30, cloud: 1, faceW: 256, faceO: 384, faceMs: 120, faceOMs: 100, part: 10000, spl: 1200 },
+  { rays: 1, na: 528, lres: 1024, dpr: 1.25, msaa: 4, mir: 0.5, skyRes: 0.85, skyFps: 30, cloud: 0.75, faceW: 256, faceO: 256, faceMs: 160, faceOMs: 150, part: 7000, spl: 800 },
+  { rays: 1, na: 384, lres: 512, dpr: 1, msaa: 2, mir: 0.4, skyRes: 0.7, skyFps: 30, cloud: 0.75, faceW: 192, faceO: 256, faceMs: 220, faceOMs: 220, part: 5000, spl: 600 },
+  { rays: 0, na: 288, lres: 512, dpr: 1, msaa: 0, mir: 0, skyRes: 0.55, skyFps: 24, cloud: 0.5, faceW: 128, faceO: 192, faceMs: 300, faceOMs: 300, part: 3000, spl: 400 },
+  { rays: 0, na: 192, lres: 512, dpr: 0.75, msaa: 0, mir: 0, skyRes: 0.45, skyFps: 20, cloud: 0.5, faceW: 128, faceO: 128, faceMs: 450, faceOMs: 450, part: 1500, spl: 200 },
 ];
 // a phone, and every tier from the third down, is held to what a phone's memory carries: levels 512, no multisampled target, small mirror cubes, few particles, a small sky
-for (let i = 0; i < TIERS.length; i++) if (PHONE || i >= 2) { const t = TIERS[i]; t.lres = 512; t.msaa = 0; t.faceW = Math.min(t.faceW, 128); t.faceO = Math.min(t.faceO, 128); t.part = Math.min(t.part, 3000); t.skyRes = Math.min(t.skyRes, 0.5); t.skyFps = Math.min(t.skyFps, 30); }
+for (let i = 0; i < TIERS.length; i++) if (PHONE || i >= 2) { const t = TIERS[i]; t.lres = 512; t.msaa = 0; if (PHONE) t.mir = 0; t.faceW = Math.min(t.faceW, 128); t.faceO = Math.min(t.faceO, 128); t.part = Math.min(t.part, 3000); t.skyRes = Math.min(t.skyRes, 0.5); t.skyFps = Math.min(t.skyFps, 30); }
 const GOV = { log: [], rebakeAt: 0, rebakeTimer: 0, tier: PHONE ? 2 : 0, pinned: false, ms: [], since: 0, lastBusy: 0, drawn: 0, skyDrew: false, failUntil: [], gpu: null, gpuSky: null, q: [], raf: 0, shown: '', fpsAt: 0 };
 GOV.noClimb = false; GOV.climbed = false;
 let camMovedAt = -1e9; // when the view last moved
@@ -641,7 +641,9 @@ const WATER_FS = `#version 300 es
 precision highp float;
 ${WX_GLSL}
 ${HAZE_GLSL}
-in vec3 vPos; in vec3 vN; uniform vec3 uEye, uSun, uSunCol, uSkyCol, uHorCol, uKey; uniform float uWind, uRain, uDay, uSunVis, uPxAng, uHaveSky, uWalk, uMurk; out vec4 o;
+in vec3 vPos; in vec3 vN; uniform vec3 uEye, uSun, uSunCol, uSkyCol, uHorCol, uKey; uniform float uWind, uRain, uDay, uSunVis, uPxAng, uHaveSky, uWalk, uMurk;
+uniform sampler2D uMir; uniform vec3 uMirF, uMirR, uMirU; uniform vec2 uMirT; uniform float uMirOn; // the planar reflection: the sky drawn from the mirror camera (pitch reversed), and its basis
+out vec4 o;
 vec2 waveSlope(vec2 p, vec2 k, float a, float w, float t) { return a * k * cos(dot(k, p) - w * t); }
 vec3 waveSlopeHeight(vec2 p, vec2 k, float a, float w, float t) { float ph = dot(k, p) - w * t; return vec3(a * k * cos(ph), a * sin(ph)); }
 float hash21w(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -680,6 +682,14 @@ void main() {
     vec3 r = reflect(rd, n);
     r.y = max(r.y, 0.01);
     vec3 mir = uHaveSky > 0.5 ? pow(texture(uSkyC, vec3(r.x, r.y, -r.z)).rgb, vec3(2.2)) : uHorCol;
+    if (uMirOn > 0.5) { // where the ripple-bent reflection lands inside the mirror picture: that, crisp (stars, aurora, thin cloud); the cube beyond its edge
+      float z = dot(r, uMirF);
+      if (z > 0.05) {
+        vec2 uv = vec2(dot(r, uMirR) / (z * uMirT.x), dot(r, uMirU) / (z * uMirT.y)) * 0.5 + 0.5;
+        float m = smoothstep(0.0, 0.05, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
+        if (m > 0.0) mir = mix(mir, pow(texture(uMir, vec2(uv.x, 1.0 - uv.y)).rgb, vec3(2.2)), m);
+      }
+    }
     // the key light's image (sun or moon), scattered into a path by the slopes; wider than the disc, as the library draws it on the sea
     if (uSunVis > 0.0) {
       float ang = acos(clamp(dot(r, uKey), -1.0, 1.0));
@@ -1211,7 +1221,7 @@ const GX = { cache: new Map(), used: new Set(), res: LVRES, off: [0, 0] };
 function trim(X, trash, cap = 8) {
   for (const [k, l] of X.cache) { if (X.cache.size <= cap) break; if (!X.used.has(k)) { X.cache.delete(k); trash.push(l); } }
 }
-const LAND_CAP = PHONE ? 24 * 1048576 : Infinity; // what the cached lands may hold (bytes): a phone's memory is short
+const LAND_CAP = (PHONE ? 24 : 96) * 1048576; // what the cached lands may hold (bytes): a phone's memory is short
 function trimBytes(X, cap = LAND_CAP) {
   let tot = 0;
   for (const l of X.cache.values()) tot += l.res * l.res * 4;
@@ -1579,6 +1589,29 @@ function drawSkyBack(w, h) {
   gl.bindVertexArray(emptyVao);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
+// the planar reflection: the water is a plane, so the sky is drawn again from the mirror camera (the eye's image in the water: same yaw and lens, pitch reversed) at a fraction of the live sky's size
+const mirTex = { t: gl.createTexture(), w: 0, h: 0 };
+gl.bindTexture(gl.TEXTURE_2D, mirTex.t);
+for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+SKY.mir = { on: false };
+let skyDrewMir = false;
+function drawMirror(r, S, kk) {
+  const water = pov === 'walk' && cur?.water != null && QT.mir > 0 && view.pitch - FOV / 2 < 0.02; // only where water can show, and the tier allows it
+  skyDrewMir = false; SKY.mir.on = water;
+  if (!water) return;
+  const cw = VP.w, ch = VP.h, k = Math.max(0.35, kk * QT.mir), w = Math.max(1, Math.round(cw * k)), h = Math.max(1, Math.round(ch * k));
+  r.resize(w, h); SKY.size = '';
+  const pm = -view.pitch;
+  r.render(SKY.T, S, { yaw: view.yaw, pitch: pm, fov: FOV }, SKY.anim.wind, SKY.anim.evolution);
+  gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, mirTex.t);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, SKY.canvas);
+  gl.activeTexture(gl.TEXTURE0);
+  mirTex.w = w; mirTex.h = h; skyDrewMir = true;
+  const cy = Math.cos(view.yaw), sy = Math.sin(view.yaw), cp = Math.cos(pm), sp = Math.sin(pm);
+  const f = [sy * cp, sp, -cy * cp], rt = [cy, 0, sy], u = [rt[1] * f[2] - rt[2] * f[1], rt[2] * f[0] - rt[0] * f[2], rt[0] * f[1] - rt[1] * f[0]];
+  const ty = Math.tan(FOV / 2);
+  Object.assign(SKY.mir, { f, r: rt, u, tx: ty * (cw / ch), ty });
+}
 let skyDrew = false;
 function skyTick(now) {
   requestAnimationFrame(skyTick);
@@ -1635,7 +1668,8 @@ function skyTick1(now) {
           skyReady = true;
           SKY.size = '';
         }
-        const k = sc * SKY.scale, kk = LIGHT.day < 0.5 ? Math.max(k, 0.5) : k; // at night the sky is never drawn under half a pixel to a CSS pixel: the stars would sparkle as the view turns
+        const k = sc * SKY.scale, kk = LIGHT.day < 0.5 ? Math.max(k, 0.5) : k;
+        drawMirror(r, S, kk); // at night the sky is never drawn under half a pixel to a CSS pixel: the stars would sparkle as the view turns
         const w = Math.max(1, Math.round(cw * kk)), h = Math.max(1, Math.round(ch * kk));
         if (SKY.size !== w + 'x' + h) { r.resize(w, h); SKY.size = w + 'x' + h; }
         r.render(SKY.T, S, { yaw: view.yaw, pitch: view.pitch + horizonDip(), fov: FOV }, SKY.anim.wind, SKY.anim.evolution); uploadSkyBack(); // the sky's horizon lowered to the true one: from a height the sea's edge dips below level, and the library's dark ground would show in the gap
@@ -1959,7 +1993,8 @@ let PART_MAX = QT.part, SPLASH_MAX = QT.spl;
 
 const PT = { w: 0, h: 0, ms: null, res: null }; // a multisampled target for the scene, and its resolve (colour and depth textures)
 function ensureTarget(w, h) {
-  const S = Math.min(QT.msaa, gl.getParameter(gl.MAX_SAMPLES));
+  // each sample is 8 bytes (colour and depth), plus the resolve's 8: 4 samples cost 40 B a pixel (97 MB at 2.4 Mpx); past ~2 Mpx 2 samples hold the edges for 24 B
+  const S = Math.min(QT.msaa, w * h > 2e6 ? 2 : 4, gl.getParameter(gl.MAX_SAMPLES));
   if (PT.w === w && PT.h === h && PT.s === S) return;
   if (PT.ms) { gl.deleteFramebuffer(PT.ms.fb); gl.deleteRenderbuffer(PT.ms.c); gl.deleteRenderbuffer(PT.ms.d); gl.deleteFramebuffer(PT.res.fb); gl.deleteTexture(PT.res.c); gl.deleteTexture(PT.res.d); }
   const mk = (internal) => { const rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, S, internal, w, h); return rb; };
@@ -2088,6 +2123,7 @@ function drawScene() {
   gl.uniform1f(W('uVis'), visibilityM());
   gl.uniform3f(W('uKey'), ...LIGHT.sunDir); gl.uniform1f(W('uWind'), LIGHT.wind); gl.uniform1f(W('uRain'), LIGHT.rain); gl.uniform1f(W('uDay'), LIGHT.day);
   gl.uniform1f(W('uMurk'), Math.max(1 - LIGHT.sunVis, 1 - Math.exp((-3.912 * 2000) / Math.max(1, walkVisM())))); gl.uniform1f(W('uSunVis'), LIGHT.sunVis); gl.uniform1f(W('uPxAng'), FOV / h); gl.uniform1f(W('uHaveSky'), skyReady ? 1 : 0);
+  { const M = SKY.mir, on = pov === 'walk' && M.on && skyDrewMir ? 1 : 0; gl.uniform1f(W('uMirOn'), on); if (on) { gl.uniform3f(W('uMirF'), ...M.f); gl.uniform3f(W('uMirR'), ...M.r); gl.uniform3f(W('uMirU'), ...M.u); gl.uniform2f(W('uMirT'), M.tx, M.ty); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, mirTex.t); gl.uniform1i(W('uMir'), 7); gl.activeTexture(gl.TEXTURE0); } }
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_CUBE_MAP, skyTex); gl.uniform1i(W('uSkyC'), 2); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_CUBE_MAP, fogTex); gl.uniform1i(W('uSkyF'), 3); gl.activeTexture(gl.TEXTURE0);
   drawRings(wprog, seen, vis);
   if (skyReady && pov === 'orbit') { // the dome last: the land occludes it; its far inside shows behind the land; no haze
@@ -2161,6 +2197,7 @@ function memEstimate() {
   m.target = PT.ms ? mb(PT.w * PT.h * 8 * (PT.s + 1)) : 0;
   const fw = (SKY.faceSz ?? []).reduce((a, x) => a + (x || 0) ** 2, 0) * 4 * (4 / 3);
   m.skyCube = mb(fw); m.fogCube = mb(6 * FOG_PX * FOG_PX * 4 * (4 / 3));
+  m.mirror = mb(mirTex.w * mirTex.h * 4);
   m.skyCanvas = mb(SKY.canvas.width * SKY.canvas.height * 4 * 3) + mb(skyBack.w * skyBack.h * 4);
   m.total = +Object.values(m).reduce((a, b) => a + b, 0).toFixed(1);
   return m;
@@ -2170,6 +2207,7 @@ const DEBUG = {
   gov: () => ({ tier: GOV.tier, na: NA, gpu: GOV.gpu && +GOV.gpu.toFixed(2), gpuSky: GOV.gpuSky && +GOV.gpuSky.toFixed(2), med: GOV.ms.length ? +median(GOV.ms).toFixed(1) : null, n: GOV.ms.length, phone: PHONE }),
   tier: ([i]) => { GOV.pinned = i != null; applyTier(i ?? GOV.tier); return GOV.tier; },
   mem: memEstimate,
+  mir: ([v]) => { for (const t of TIERS) t.mir = v; return v; }, // (a check: the planar reflection's size factor, 0 for the cube alone)
   ph: () => PH,
   radius: () => ({ R: Math.round(R_VIS), goal: Math.round(rGoal), levels: LV?.n, vis: Math.round(walkVisM()), hEye: +(eye[1] - (cur.water ?? 0)).toFixed(1), top: Math.round(cur.top - (cur.water ?? 0)) }),
   partMax: ([a, b]) => { PART_MAX = a; SPLASH_MAX = b; return [a, b]; },

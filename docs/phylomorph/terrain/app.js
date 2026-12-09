@@ -2,9 +2,9 @@
 // Drawing is not here: render.js bakes and draws the land, the sky, the water and the weather on an OffscreenCanvas in a worker (worker.js), or in this page over a MessageChannel when the browser
 // cannot (`?inpage` forces it). The page sends the config, the camera as a place (x, z), a heading and a lens, and the view's size; the renderer puts the eye on the ground and says what it did
 // (see the messages at the top of render.js). Everything the config says is in metres (angles in degrees).
-import * as A from './vendor/atmosphere/atmosphere.js?v=2026-12-09T19%3A16%3A15.964Z';
-import { OPS, GROUP_NAMES, DISTANCE, ANGLE, isObj, isRange, isNum, stepParams, vals, nameOf, landName } from './language.js?v=2026-12-09T19%3A16%3A15.964Z';
-import { DEG, R_EARTH, FOV0, FOV_MIN, FOV_MAX, FOV_ORBIT, orbitView } from './view.js?v=2026-12-09T19%3A16%3A15.964Z';
+import * as A from './vendor/atmosphere/atmosphere.js?v=2026-12-09T20%3A12%3A49.700Z';
+import { OPS, GROUP_NAMES, DISTANCE, ANGLE, isObj, isRange, isNum, stepParams, vals, nameOf, landName } from './language.js?v=2026-12-09T20%3A12%3A49.700Z';
+import { DEG, R_EARTH, FOV0, FOV_MIN, FOV_MAX, FOV_ORBIT, orbitView } from './view.js?v=2026-12-09T20%3A12%3A49.700Z';
 const $ = (id) => document.getElementById(id);
 let canvas = $('c');
 const T0 = performance.now();
@@ -243,11 +243,35 @@ function scheduleHash() {
   clearTimeout(hashTimer);
   hashTimer = setTimeout(() => { try { history.replaceState(null, '', '#c=' + encodeURIComponent(JSON.stringify(snapshot()))); } catch {} }, 300);
 }
-function fitTarget() {
-  const rim = (cur.water ?? 0) - R_VIS ** 2 / (2 * R_EARTH), ty = rim + 0.4 * R_VIS; // the middle of the dome
-  const asp = canvas.clientWidth / canvas.clientHeight;
-  const half = Math.min(FOV_ORBIT / 2, Math.atan(Math.tan(FOV_ORBIT / 2) * asp));
-  return { ty, dist: (R_VIS / Math.sin(half)) * 1.3 }; // the whole dome in the window, with room for its dimensions
+function fitTarget() { // the dome fills 80% of the window's smaller side, centred with its dimensions in view
+  const R = R_VIS, rim = (cur.water ?? 0) - R ** 2 / (2 * R_EARTH), cw = canvas.clientWidth, ch = canvas.clientHeight, asp = cw / ch, m = Math.min(cw, ch);
+  const rt = [Math.cos(orbit.yaw), 0, Math.sin(orbit.yaw)], fh = [Math.sin(orbit.yaw), 0, -Math.cos(orbit.yaw)], c = [orbit.tx, rim, orbit.tz];
+  const at = (dx, dy, dz) => [c[0] + dx, c[1] + dy, c[2] + dz];
+  const dome = [at(0, R, 0)], dims = [];
+  for (let k = 0; k < 24; k++) { const a = (k / 24) * 2 * Math.PI; dome.push(at(Math.cos(a) * R, 0, Math.sin(a) * R)); }
+  for (const sg of [-1, 1]) for (const f of [1.12, -1.12]) dims.push(at(sg * rt[0] * R - fh[0] * f * R, 0, sg * rt[2] * R - fh[2] * f * R)); // the diameter line runs in front of the near rim (either side: we do not know which is near)
+  dims.push(at(rt[0] * 1.1 * R, 0, rt[2] * 1.1 * R), at(rt[0] * 1.1 * R, R, rt[2] * 1.1 * R));
+  const bbox = (pts, dist, ty) => {
+    const { V, P } = orbitView({ ...orbit, dist, ty }, asp, R);
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (const p of pts) {
+      const x = V[0] * p[0] + V[4] * p[1] + V[8] * p[2] + V[12], y = V[1] * p[0] + V[5] * p[1] + V[9] * p[2] + V[13], z = V[2] * p[0] + V[6] * p[1] + V[10] * p[2] + V[14], w = -z;
+      if (w <= 1) continue;
+      const sx = (P[0] * x / w * 0.5 + 0.5) * cw, sy = (0.5 - P[5] * y / w * 0.5) * ch;
+      x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy);
+    }
+    return { x0, x1, y0, y1 };
+  };
+  let ty = rim + 0.4 * R, dist = R * 8;
+  for (let it = 0; it < 3; it++) {
+    let lo = R * 0.5, hi = R * 400;
+    for (let k = 0; k < 40; k++) { const mid = Math.sqrt(lo * hi), b = bbox(dome, mid, ty); if (Math.max(b.x1 - b.x0, b.y1 - b.y0) > 0.8 * m) lo = mid; else hi = mid; }
+    dist = hi;
+    const b = bbox(dome.concat(dims), dist, ty), pxPerM = ch / (2 * dist * Math.tan(FOV_ORBIT / 2));
+    ty -= (((b.y0 + b.y1) / 2 - ch / 2) / pxPerM) / Math.max(0.2, Math.cos(orbit.pitch)); // lower the target when the picture sits low
+  }
+  for (let k = 0; k < 20; k++) { const b = bbox(dome.concat(dims), dist, ty); if (b.x0 > 8 && b.x1 < cw - 8 && b.y0 > 8 && b.y1 < ch - 30) break; dist *= 1.04; } // the dimensions and their labels stay in view
+  return { ty, dist };
 }
 function fit() {
   if (!cur) return;
