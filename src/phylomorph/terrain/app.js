@@ -2297,7 +2297,10 @@ const SKY = {
 };
 const skyTex = gl.createTexture();
 let skyReady = false;
-const skyConditions = () => ({ time: config.sky.time, weather: config.sky.weather, particles: { precipitation: false }, lens: { droplets: false, flare: false, vignette: false } });
+// the sky is drawn dry: falling rain or snow is ours (particles), and greys nothing; the clouds slider sets how overcast it is, visibility how thick the air
+const wxOf = (w) => (typeof w === 'string' ? window.__atmo?.WEATHER_PRESETS?.[w] : w);
+const dryWeather = () => { const p = wxOf(config.sky.weather); return p ? { ...p, precipitation: 0 } : config.sky.weather; };
+const skyConditions = () => ({ time: config.sky.time, weather: dryWeather(), particles: { precipitation: false }, lens: { droplets: false, flare: false, vignette: false } });
 function initSky() {
   const A = window.__atmo;
   if (SKY.r || !A || !config?.sky) return;
@@ -2320,6 +2323,7 @@ window.__skyChanged = (scrub = false) => {
   window.__syncSky?.();
   if (!SKY.anim) return;
   SKY.target = window.__atmo.resolveConditions(skyConditions());
+  SKY.wet = null; // re-read how hard it falls
   if (scrub) { // dragging the time: the sun, moon and stars go straight there (the weather still eases)
     const c = SKY.anim.current;
     for (const [k, v] of Object.entries(SKY.target)) if (typeof v === 'number' && /time|sun|moon|star|night|day|twilight|lunar|solar|celestial|milky/i.test(k)) c[k] = v;
@@ -2347,7 +2351,13 @@ function updateLight(S, dt, now) { // the key light from the eased state (exact,
     const mixTo = (a, b) => a.map((x, i) => x + (b[i] - x) * k);
     LIGHT.sky = mixTo(LIGHT.sky, e.sky.linear); LIGHT.gnd = mixTo(LIGHT.gnd, e.ground.linear); LIGHT.hor = mixTo(LIGHT.hor, e.horizon.linear);
   }
-  LIGHT.rain = S.rain; LIGHT.snow = S.snow; LIGHT.wind = S.wind; LIGHT.thunder = S.thunder;
+  { // how hard it rains or snows: from the config's weather (the sky is drawn dry), eased like the sky's own state
+    const wet = (SKY.wet ??= window.__atmo.resolveConditions({ time: config.sky.time, weather: config.sky.weather }));
+    const k = 0.04;
+    LIGHT.rain = (LIGHT.rain ?? wet.rain) + (wet.rain - (LIGHT.rain ?? wet.rain)) * k;
+    LIGHT.snow = (LIGHT.snow ?? wet.snow) + (wet.snow - (LIGHT.snow ?? wet.snow)) * k;
+  }
+  LIGHT.wind = S.wind; LIGHT.thunder = S.thunder;
   LIGHT.fogK = (S.haze * 8 + S.rain * 2 + S.snow * 4) / FOG_M; // the weather's haze on the land: visibility, and what the rain and snow take from the view
 }
 let skyDrew = false;
