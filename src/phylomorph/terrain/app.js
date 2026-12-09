@@ -492,6 +492,7 @@ function bakeMesh(mid, L) {
   if (key === MESH.key) return;
   MESH.key = key; MESH.vis = null;
   gl.bindVertexArray(null);
+  gl.bindBuffer(gl.ARRAY_BUFFER, null); // a buffer bound as transform feedback output cannot also be bound as ARRAY_BUFFER (the last band's was, left by ensureMesh or ensureVis: its heights were never written, so the far land stayed flat at 0 above the curved water)
   gl.useProgram(hprog);
   setMesh(hprog, mid, L);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, L.h); gl.uniform1i(gl.getUniformLocation(hprog, 'uHA'), 0);
