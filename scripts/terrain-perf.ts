@@ -25,28 +25,69 @@ await sl(300); cut('slider', a);
 out.mem = window.__mem().total; out.ph = Object.entries(window.__ph).map(([k, v]) => [k, v.max]).sort((x, y) => y[1] - x[1]).slice(0, 6);
 return out;
 `;
+type Phase = { long: number[]; gaps: number[] };
+type Result = { phases: Record<string, Phase>; ttff: number; mem: number; ready: boolean; ph?: unknown };
 const run = (name: string, extra: string[]) =>
-  new Promise<any>((res, rej) => {
+  new Promise<Result>((res, rej) => {
     const file = join(tmpdir(), `terrain-perf-${name}-${process.pid}.json`);
-    const p = spawn('node', ['scripts/shot.ts', 'terrain/index.html', '--out', file + '.png', '--wait', '100', '--timeout', '40000', '--result', file, '--js', PHASES_JS, ...extra], { stdio: ['ignore', 'ignore', 'inherit'] });
-    p.on('exit', (c) => { try { res(JSON.parse(readFileSync(file, 'utf8'))); } catch { rej(new Error(`${name}: no result (exit ${c})`)); } });
+    const p = spawn(
+      'node',
+      [
+        'scripts/shot.ts',
+        'terrain/index.html',
+        '--out',
+        `${file}.png`,
+        '--wait',
+        '100',
+        '--timeout',
+        '40000',
+        '--result',
+        file,
+        '--js',
+        PHASES_JS,
+        ...extra,
+      ],
+      { stdio: ['ignore', 'ignore', 'inherit'] },
+    );
+    p.on('exit', (c) => {
+      try {
+        res(JSON.parse(readFileSync(file, 'utf8')));
+      } catch {
+        rej(new Error(`${name}: no result (exit ${c})`));
+      }
+    });
   });
 const t = Date.now();
 const [desktop, phone] = await Promise.all([run('desktop', []), run('phone', ['--phone', '--cpu', '4'])]);
-let bad = 0;
+const fails: string[] = [];
 const rows: string[][] = [['case', 'phase', 'worst task ms', 'worst frame gap ms', 'verdict']];
-for (const [name, r] of [['desktop', desktop], ['phone x4', phone]] as const) {
-  for (const [ph, v] of Object.entries<any>(r.phases)) {
-    const lt = Math.max(0, ...v.long), gp = Math.max(0, ...v.gaps), ok = lt < 50;
-    if (!ok) bad++;
+for (const [name, r] of [
+  ['desktop', desktop],
+  ['phone x4', phone],
+] as const) {
+  for (const [ph, v] of Object.entries<Phase>(r.phases)) {
+    const lt = Math.max(0, ...v.long),
+      gp = Math.max(0, ...v.gaps),
+      ok = lt < 50;
+    if (!ok) fails.push(`${name} ${ph}`);
     rows.push([name, ph, String(lt), String(gp), ok ? 'ok' : 'FAIL']);
   }
-  const b = name === 'desktop' ? BUDGET.desktop : BUDGET.phone, ok = r.ready && r.ttff <= b.ttff && (name === 'desktop' || r.mem <= MEM_MB);
-  if (!ok) bad++;
-  rows.push([name, 'first frame ms / gpu mb', String(r.ttff), `${r.mem} mb`, ok ? 'ok' : `FAIL (ready ${r.ready}, budget ${b.ttff} ms, ${MEM_MB} mb)`]);
+  const b = name === 'desktop' ? BUDGET.desktop : BUDGET.phone,
+    ok = r.ready && r.ttff <= b.ttff && (name === 'desktop' || r.mem <= MEM_MB);
+  if (!ok) fails.push(`${name} first frame`);
+  rows.push([
+    name,
+    'first frame ms / gpu mb',
+    String(r.ttff),
+    `${r.mem} mb`,
+    ok ? 'ok' : `FAIL (ready ${r.ready}, budget ${b.ttff} ms, ${MEM_MB} mb)`,
+  ]);
 }
-const w = rows[0]!.map((_, i) => Math.max(...rows.map((r) => r[i]!.length)));
+const w = (rows[0] ?? []).map((_, i) => Math.max(...rows.map((r) => r[i]?.length ?? 0)));
 for (const r of rows) process.stdout.write(`${r.map((c, i) => c.padEnd(w[i] ?? 0)).join('  ')}\n`);
-if (bad) process.stdout.write(`slowest timed phases (ms): desktop ${JSON.stringify(desktop.ph)} phone ${JSON.stringify(phone.ph)}\n`);
-process.stdout.write(`${bad ? 'FAIL' : 'ok'} in ${((Date.now() - t) / 1000).toFixed(1)} s\n`);
-process.exit(bad ? 1 : 0);
+if (fails.length)
+  process.stdout.write(
+    `slowest timed phases (ms): desktop ${JSON.stringify(desktop.ph)} phone ${JSON.stringify(phone.ph)}\n`,
+  );
+process.stdout.write(`${fails.length ? 'FAIL' : 'ok'} in ${((Date.now() - t) / 1000).toFixed(1)} s\n`);
+process.exit(fails.length ? 1 : 0);
