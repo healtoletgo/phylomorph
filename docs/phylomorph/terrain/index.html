@@ -12,7 +12,7 @@
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font: 13px/1.35 system-ui, -apple-system, sans-serif; color: var(--fg); -webkit-font-smoothing: antialiased; }
-  canvas#c, canvas#sky { position: fixed; left: 0; top: 0; width: 100%; height: calc(100% - var(--inset)); } /* on a phone with the editor open the view is the space above it */
+  canvas#c { position: fixed; left: 0; top: 0; width: 100%; height: calc(100% - var(--inset)); } /* on a phone with the editor open the view is the space above it */
   canvas#c { cursor: grab; touch-action: none; }
   h2, h3, h4 { margin: 0; font-weight: 600; }
   button, select, input { font: inherit; color: inherit; }
@@ -38,6 +38,19 @@
   .err { color: #ff8f8f; font-size: 12px; background: rgba(255, 90, 90, .12); border: 1px solid rgba(255, 120, 120, .4); border-radius: 8px; padding: 6px 10px; }
 
   /* the panel: Land, Camera, Sky; bottom left (full width on a phone); one icon when hidden */
+  #stat { position: fixed; top: 52px; right: 12px; z-index: 5; display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 10px; border-radius: 12px; font-size: 12px; color: var(--dim); cursor: pointer; border: 1px solid var(--line); font: inherit; }
+  #stat.mid { top: 50%; right: 50%; transform: translate(50%, -50%); font-size: 13px; }
+  #stat .spin { width: 14px; height: 14px; color: var(--acc); }
+  #stat.err { color: #ffb86b; } #stat.err svg { color: #ffb86b; }
+  #log { position: fixed; top: 92px; right: 12px; width: min(440px, calc(100vw - 24px)); max-height: calc(100% - 120px); z-index: 9; border-radius: 14px; display: flex; flex-direction: column; overflow: hidden; }
+  #log .lhead { display: flex; align-items: center; gap: 4px; padding: 6px 8px 6px 14px; border-bottom: 1px solid var(--line); }
+  #log .lhead h2 { flex: 1; font-size: 13px; }
+  #log .lbody { overflow: auto; padding: 6px 14px 12px; font: 11.5px/1.4 ui-monospace, Menlo, monospace; }
+  #log h3 { font: 600 11px system-ui, sans-serif; color: var(--dim); margin: 10px 0 4px; }
+  #log .ln { padding: 2px 0; border-bottom: 1px solid rgba(255,255,255,.06); word-break: break-word; }
+  #log .ln b { font-weight: 600; margin-right: 6px; }
+  #log .k-err { color: #ff8f8f; } #log .k-warn { color: #ffb86b; } #log .k-info { color: var(--dim); }
+  @media (max-width: 699px) { #log { top: auto; right: 0; left: 0; bottom: 0; width: auto; max-height: 70dvh; border-radius: 18px 18px 0 0; } }
   #status { position: fixed; top: 56px; left: 12px; z-index: 5; padding: 3px 10px; border-radius: 10px; background: var(--glass); font-size: 12px; }
   #status:empty { display: none; }
   #panel { position: fixed; left: 12px; bottom: 12px; width: 352px; max-width: calc(100vw - 24px); max-height: calc(100% - 72px); overflow: auto; z-index: 6; border-radius: 18px; padding: 4px 12px 10px; overscroll-behavior: contain; }
@@ -209,14 +222,12 @@
     .grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; padding: 6px 10px 12px; }
     }
 </style>
-<canvas id="sky"></canvas>
 <canvas id="c"></canvas>
 <div id="status"></div>
+<button id="stat" class="glass" type="button" hidden aria-label="status and messages"></button>
 <div id="hint" class="glass"></div>
 <aside id="drawer" class="glass" aria-label="edit"></aside>
-<script src="sources.js?v=2026-12-09T18%3A48%3A22.688Z"></script>
-<script src="migrate.js?v=2026-12-09T18%3A48%3A22.688Z"></script>
-<script src="built.js?v=2026-12-09T18%3A48%3A22.688Z" onerror="void 0"></script>
-<script src="templates.js?v=2026-12-09T18%3A48%3A22.688Z"></script>
-<script type="module">import * as atmosphere from './vendor/atmosphere/atmosphere.js?v=2026-12-09T18%3A48%3A22.688Z'; window.__atmo = atmosphere; window.dispatchEvent(new Event('atmo'));</script>
-<script src="app.js?v=2026-12-09T18%3A48%3A22.688Z"></script>
+<script src="migrate.js?v=2026-12-09T19%3A16%3A15.964Z"></script>
+<script src="built.js?v=2026-12-09T19%3A16%3A15.964Z" onerror="void 0"></script>
+<script src="templates.js?v=2026-12-09T19%3A16%3A15.964Z"></script>
+<script type="module" src="app.js?v=2026-12-09T19%3A16%3A15.964Z"></script>

@@ -1,6 +1,6 @@
 // The terrain page's performance gate (ad hoc: run it when something feels slow). `npm run terrain-perf` (about 8 s).
 // One headless load per case, desktop and phone (touch, 4x CPU throttle), in parallel; each loads the page, changes the template, drags a slider.
-// Fails if the main thread is blocked 50 ms or more (Long Tasks) in any phase, the first frame is late, or the phone's GPU memory estimate (window.__mem) is over 150 MB.
+// Fails if the main thread is blocked 50 ms or more (Long Tasks) in any phase, the first frame is late, or the phone's GPU memory estimate (window.__mem, asked of the renderer) is over 150 MB.
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -22,7 +22,7 @@ await sl(200); cut('template', a);
 a = performance.now();
 for (let i = 0; i < 24; i++) { window.__edit((c) => { c.land[0].scale = 400 + i * 10; }); await sl(33); }
 await sl(300); cut('slider', a);
-out.mem = window.__mem().total; out.ph = Object.entries(window.__ph).map(([k, v]) => [k, v.max]).sort((x, y) => y[1] - x[1]).slice(0, 6);
+out.mem = (await window.__mem()).total; out.ph = Object.entries(await window.__phases()).map(([k, v]) => [k, v.max]).sort((x, y) => y[1] - x[1]).slice(0, 6);
 return out;
 `;
 type Phase = { long: number[]; gaps: number[] };
