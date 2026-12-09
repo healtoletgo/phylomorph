@@ -61,6 +61,6 @@ Build before shot. Never hand-roll Chrome or a server for a picture; use shot.
 - Every property works on every kind of thing; no feature for one kind only.
 - Plain words, ordinary industry names; do not rename public words, kinds or contracts silently. Read the design pages before renaming.
 - Port the originals' drawing code, never approximate. Judge looks across all styles x day/night; never call a look beautiful.
-- Never `git reset --hard` or discard uncommitted work; catch up with `git fetch && git rebase --autostash origin/main`. Don't commit or push unless told.
+- Never `git reset --hard` or discard uncommitted work; catch up with `git fetch && git rebase --autostash origin/main`. Once a change passes its check, commit and push to main without asking (Shawn, 2026-12-09: "yes, always"); say what went live.
 - Prototype: build and `npm run quick`, one shot you have looked at, ~15 tool calls. No tests, no full check. Production: full `npm run check`, tests, the style x day/night composite.
 - Keep loops fast: if a build or check passes its budget (build < 1 min, check < 2 min), say so and fix it first.
