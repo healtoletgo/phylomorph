@@ -9,6 +9,7 @@ import { createSheet } from './sheet.ts';
 import type { SkyConfig } from './skystate.ts';
 import { createTilt } from './tilt.ts';
 import { createTimeStrip } from './timestrip.ts';
+import { dayNumber, isoOf } from './when.ts';
 
 const marks: [string, number][] = [];
 const mark = (name: string) => marks.push([name, Math.round(performance.now())]);
@@ -76,6 +77,8 @@ const snapshot = () => {
       pitch: round(view.pitch),
       fov: round(view.fov, 1),
       time: round(config.time, 3),
+      lat: round(config.lat, 2),
+      date: config.date,
     },
   };
 };
@@ -262,7 +265,13 @@ const compass = createCompass({
     ];
   },
 });
-const strip = createTimeStrip({ time: () => config.time, set: (h) => apply({ time: h }) });
+const strip = createTimeStrip({
+  time: () => config.time,
+  set: (h) => apply({ time: h }),
+  day: () => dayNumber(config.date) ?? 0,
+  setDay: (d) => apply({ date: isoOf(d) }),
+  lat: () => config.lat,
+});
 /** the zoom that makes the view `tall` degrees high */
 const fovForTall = (tall: number) => fromTanHalf((tanHalf(tall) * ref()) / Math.max(1, canvas.clientHeight));
 const tilt = createTilt({
@@ -282,6 +291,8 @@ const sheet = createSheet({
   config: () => config,
   setSky: (sky: NonNullable<SkyConfig>) => apply({ sky }),
   setLand: (patch) => apply(patch),
+  setWhen: (patch) => apply(patch),
+  moonAge: () => r.skyNow().moonAge,
   go: (label) => {
     if (label === 'above')
       look({ pitch: -89, fov: widest() }); // straight down, the widest zoom: the whole land in view
@@ -329,6 +340,7 @@ w['__go'] = (label: string) => apply({ place: label }, true);
 w['__sheet'] = (n: number) => sheet.detent(n);
 w['__tris'] = () => r.tris;
 w['__time'] = (h: number) => apply({ time: h });
+w['__when'] = (p: { lat?: number; date?: string }) => apply(p);
 w['__shade'] = () => r.shadeMs();
 w['__perf'] = (n?: number) => r.perf(n);
 w['__mem'] = () => r.mem();

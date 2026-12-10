@@ -207,7 +207,13 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
   /** the sky for the config and the tier: the library's rays are the tier's to switch off */
   const applySky = () => {
     const c = last?.sky as Record<string, unknown> | undefined;
-    sky.set((gov.knobs.rays ? c : { ...c, rays: 0 }) as never, last?.time ?? 12, last?.seed ?? 0);
+    sky.set(
+      (gov.knobs.rays ? c : { ...c, rays: 0 }) as never,
+      last?.time ?? 12,
+      last?.seed ?? 0,
+      last?.date,
+      last?.lat,
+    );
   };
 
   /** whether anything on the page moves by itself: clouds, stars (night) or the sea; rain, snow and lightning are frame-by-frame */
@@ -227,7 +233,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
       ['sea', config.sea, last?.sea],
       ['place', config.place, last?.place],
       ['sky', config.sky, last?.sky],
-      ['time', config.time, last?.time],
+      ['time', [config.time, config.date, config.lat], last && [last.time, last.date, last.lat]],
     ];
     changed = next.filter(([, a, b]) => !last || !same(a, b)).map(([n]) => n);
     const prevSeed = last?.seed;

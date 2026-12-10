@@ -4,14 +4,13 @@
 // Units: hours of the day; elevation above the horizon in radians, bearing a compass bearing in degrees (north 0, east 90);
 // every amount 0..1 (rain and snow by terrain/'s curve of mm/h, wind of m/s, haze of the visibility).
 import { CELESTIAL_PRESETS as CELESTIAL, resolveCelestial } from './sky/celestial.ts';
-import { nominalSolarPosition } from './sky/ephemeris.ts';
 import { resolveWeather, WEATHER_PRESETS as WEATHER } from './sky/weather.ts';
+import { DEFAULT_DATE, heaven } from './when.ts';
 
 // biome-ignore lint/suspicious/noExplicitAny: the presets are the library's tables, read by name
 export const WEATHER_PRESETS: Record<string, any> = WEATHER;
 // biome-ignore lint/suspicious/noExplicitAny: as above
 export const CELESTIAL_PRESETS: Record<string, any> = CELESTIAL;
-const DEG = 180 / Math.PI;
 
 export type Genus =
   | 'cirrus'
@@ -32,6 +31,8 @@ export type SkyState = {
   moonElevation: number;
   moonBearing: number;
   moonPhase: number;
+  /** 0 new, 0.25 first quarter, 0.5 full */
+  moonAge: number;
   moonEclipse: number;
   cloudCover: number;
   clouds: Record<Genus, number>; // a mix of the cloud genera
@@ -46,14 +47,13 @@ export type SkyState = {
   contrails: number;
   /** the seed's independent streams, one per phenomenon: lightning, meteors (0 0 for seed 0: the sky as it was) */
   streams: [number, number];
+  /** the rows (east, up, north) taking a J2000 equatorial direction to the horizon: the stars' place, for the date, hour and latitude */
+  horizon: number[];
   celestial: { bortle: number; milkyWay: number; meteors: number; radiant: [number, number] | null; aurora: number };
 };
 
 export type Weather = string | Record<string, unknown> | undefined;
-/** moon: its age, 0 new, 0.25 first quarter, 0.5 full (the default), 0.75 last quarter, 1 new again */
-export type SkyConfig =
-  | { weather?: Weather; celestial?: unknown; contrails?: unknown; rays?: number; moon?: number }
-  | undefined;
+export type SkyConfig = { weather?: Weather; celestial?: unknown; contrails?: unknown; rays?: number } | undefined;
 
 const WIND_START = 41.7; // where the clouds' drift and evolution begin (arbitrary: off the origin)
 const EVO_START = 7.3;
@@ -66,10 +66,11 @@ const celestialOf = (c: unknown) =>
   c === undefined ? CELESTIAL_DEFAULT : typeof c === 'string' || c === null ? c : { ...CELESTIAL_DEFAULT, ...c };
 
 /** the sky for a config and an hour. As terrain/: the clouds are of dry weather (the sky is drawn dry), rain and snow are the weather's own */
-export function resolve(sky: SkyConfig, hours: number): SkyState {
+export function resolve(sky: SkyConfig, hours: number, date = DEFAULT_DATE, lat = 40): SkyState {
   const preset = typeof sky?.weather === 'string' ? WEATHER_PRESETS[sky.weather] : sky?.weather;
   const h = ((hours % 24) + 24) % 24;
-  const sun = nominalSolarPosition(h);
+  const sky3 = heaven(date, h, lat);
+  const sun = sky3.sun;
   // as terrain/: dry, but with the sun up and rain falling a trace of rain (the least that shows the whole bow; the sky's drawing adds it to the light too). For 7d.3
   const bow = preset && preset['precipitationType'] !== 'snow' && preset['precipitation'] > 0.05 && sun.elevation > 0;
   const dry = preset ? { ...preset, precipitation: bow ? RAINBOW_TRACE_MM : 0 } : sky?.weather;
@@ -77,19 +78,19 @@ export function resolve(sky: SkyConfig, hours: number): SkyState {
   const p = (preset ?? {}) as Partial<Record<string, number | string>>;
   const amount = Math.log10(1 + Number(p['precipitation'] ?? 0)) / Math.log10(101);
   const snowy = p['precipitationType'] === 'snow';
-  // the moon trails the sun by its age (a whole turn a month): new with the sun, first quarter highest at sunset, full opposite. Lit from
-  // where the sun is, so its phase follows from the two places; the fraction lit is for the moonlight
-  const age = (((sky?.moon ?? 0.5) % 1) + 1) % 1;
-  const moon = { ...nominalSolarPosition(h - age * 24), phase: (1 - Math.cos(2 * Math.PI * age)) / 2 };
+  // the moon is where the ephemeris puts it; lit from where the sun is, so its phase follows from the two places
+  const moon = sky3.moon;
   const c = sky?.contrails;
   return {
     hours: h,
     sunElevation: sun.elevation,
-    sunBearing: sun.azimuth * DEG,
+    sunBearing: sun.bearing,
     moonElevation: moon.elevation,
-    moonBearing: moon.azimuth * DEG,
+    moonBearing: moon.bearing,
     moonPhase: moon.phase,
-    moonEclipse: 0,
+    moonAge: moon.age,
+    moonEclipse: moon.eclipse,
+    horizon: sky3.stars,
     cloudCover: w.cloudCover,
     clouds: w.clouds,
     features: w.features,
@@ -123,8 +124,8 @@ export function createSkyState() {
 
   /** a new config or time: resolved here, once, and there at once */
   let seedNow = 0;
-  function set(sky: SkyConfig, hours: number, seed = 0) {
-    target = resolve(sky, hours);
+  function set(sky: SkyConfig, hours: number, seed = 0, date = DEFAULT_DATE, lat = 40) {
+    target = resolve(sky, hours, date, lat);
     target.streams = [stream(seed, 1), stream(seed, 2)];
     if (seed !== seedNow) {
       // the clouds: where their drift and their shapes' change begin, the seed's own stream

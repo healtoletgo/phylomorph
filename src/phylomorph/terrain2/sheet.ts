@@ -8,6 +8,7 @@ import { onProblem, problems } from './problems.ts';
 import type { SkyConfig } from './skystate.ts';
 import { CELESTIAL_PRESETS, WEATHER_PRESETS } from './skystate.ts';
 import { chip, clamp, el, lit, slider as makeSlider, row } from './ui.ts';
+import { dayNumber } from './when.ts';
 import word from './word.svg';
 
 export type Page = {
@@ -16,6 +17,10 @@ export type Page = {
   setLand: (patch: { land?: unknown; sea?: number; seed?: number }) => void;
   /** what the page has to say: errors (something failed) and notes (something was changed or done instead) */
   messages: () => { errors: string[]; notes: string[] };
+  /** the place and day of the sky */
+  setWhen: (patch: { lat?: number; date?: string }) => void;
+  /** the moon's age now, from the date (0 new, 0.5 full) */
+  moonAge: () => number;
   go: (label: string) => void;
   places: () => string[]; // the labels the world has: centre, peak, lake 1.., above
   built: string; // ISO time of this build
@@ -347,8 +352,8 @@ export function createSheet(page: Page) {
     0,
     1,
     0.005,
-    () => cfg().moon ?? 0.5,
-    (v) => page.setSky({ ...cfg(), moon: v }),
+    page.moonAge, // the date's: read-only for now
+    () => {},
     (v) => {
       drawMoon(moonPic, v);
       moonPic.title = phaseName(v);
@@ -357,6 +362,40 @@ export function createSheet(page: Page) {
     },
   );
   moonRow.querySelector('output')?.replaceWith(moonPic);
+  for (const i of moonRow.querySelectorAll('input')) i.disabled = true;
+  slider(
+    'Latitude',
+    -90,
+    90,
+    1,
+    () => page.config().lat,
+    (v) => page.setWhen({ lat: v }),
+    (v) => (Math.round(v) ? `${Math.abs(Math.round(v))}° ${v > 0 ? 'N' : 'S'}` : '0°'),
+  );
+  // the date: its day as a button that opens the platform's date picker
+  const dateBtn = el('button', 'btn chip');
+  dateBtn.type = 'button';
+  const dateIn = el('input');
+  dateIn.type = 'date';
+  dateIn.className = 'dateIn';
+  dateIn.setAttribute('aria-label', 'date');
+  dateIn.onchange = () => {
+    if (dayNumber(dateIn.value) !== null) page.setWhen({ date: dateIn.value });
+  };
+  dateBtn.onclick = () => {
+    try {
+      dateIn.showPicker();
+    } catch {
+      dateIn.focus();
+      dateIn.click();
+    }
+  };
+  const dateRow = row('Date', dateBtn, dateIn);
+  refreshers.push(() => {
+    dateBtn.textContent = page.config().date;
+    if (/^\d{4}-/.test(page.config().date)) dateIn.value = page.config().date;
+  });
+  sky.append(dateRow);
   slider(
     'Light pollution',
     1,

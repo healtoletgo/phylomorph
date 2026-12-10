@@ -1,8 +1,17 @@
 // The time strip: a ribbon of hours that slides under a fixed mark; drag or scroll either way, it wraps round midnight and glides on
 // after a flick. Under the hours, stylized sky colours: night, sunrise, day, sunset.
 import { clamp, clock, el, needle, sized } from './ui.ts';
+import { isoOf } from './when.ts';
 
-type Source = { time: () => number; set: (hours: number) => void };
+/** the strip reads and sets the hour, and the day (a day number: days since 1970-01-01), which the config keeps as a date; `lat` tells the summer's side */
+type Source = {
+  time: () => number;
+  set: (hours: number) => void;
+  day: () => number;
+  setDay: (day: number) => void;
+  lat: () => number;
+};
+const YEAR = 365.2425;
 const MIN_PER = 420; // pixels to one day, at the least: a wider strip shows one day across its width
 // the ribbon's colours by the hour: a sky, stylized; fixed colours, not the scene's
 const SKY: [number, number, number, number][] = [
@@ -34,14 +43,51 @@ export const skyAt = (hr: number) => {
 const css = ([r, g, b]: readonly number[]) => `rgb(${r},${g},${b})`;
 /** the hours' ink over the ribbon at `hr`: black or white, whichever contrasts more with the colour beneath (WCAG relative luminance;
  * the better of the two is never under 4.6 to 1) */
-const inkAt = (hr: number) => {
+const inkOf = ([r, g, b]: readonly number[]) => {
   const lin = (byte: number) => {
     const v = byte / 255;
     return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
   };
-  const [r, g, b] = skyAt(((hr % 24) + 24) % 24);
-  const l = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  const l = 0.2126 * lin(r ?? 0) + 0.7152 * lin(g ?? 0) + 0.0722 * lin(b ?? 0);
   return (l + 0.05) / 0.05 > 1.05 / (l + 0.05) ? '#000' : '#fff';
+};
+const inkAt = (hr: number) => inkOf(skyAt(((hr % 24) + 24) % 24));
+
+// the date's ribbon: a calm blue, lighter toward the summer of the chosen hemisphere (by the day's place in the year, the solstice at day 172)
+const WINTER = [24, 36, 84] as const;
+const SUMMER = [96, 148, 206] as const;
+const seasonAt = (day: number, lat: number) => {
+  const s = Math.sin((2 * Math.PI * (day - 80.5)) / YEAR); // 1 at the June solstice
+  const k = clamp(0.5 + 0.5 * (lat < 0 ? -s : s), 0, 1);
+  return [0, 1, 2].map((i) => Math.round((WINTER[i] ?? 0) + ((SUMMER[i] ?? 0) - (WINTER[i] ?? 0)) * k)) as [
+    number,
+    number,
+    number,
+  ];
+};
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** the day number of the first of month `m` (counted from year 0 January) */
+const monthStart = (m: number) => {
+  const d = new Date(0);
+  d.setUTCFullYear(Math.floor(m / 12), ((m % 12) + 12) % 12, 1);
+  return Math.round(d.getTime() / 86400000);
+};
+const monthOf = (day: number) => {
+  const d = new Date(day * 86400000);
+  return d.getUTCFullYear() * 12 + d.getUTCMonth();
+};
+/** a year as the strip writes it: '26 where it is unambiguous (1950 to 2049), else in full, and BC before year 1 */
+const yearLabel = (y: number) =>
+  y >= 1950 && y <= 2049 ? `'${String(y % 100).padStart(2, '0')}` : y < 1 ? `${1 - y} BC` : String(y);
+/** the day as a short label: Dec 8 '26 */
+const dateLabel = (day: number) => {
+  const d = new Date(Math.round(day) * 86400000);
+  return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()} ${yearLabel(d.getUTCFullYear())}`;
+};
+/** the hour alone: 12am, 5pm */
+const hourLabel = (h: number) => {
+  const k = Math.floor(((h % 24) + 24) % 24);
+  return `${k % 12 || 12}${k < 12 ? 'am' : 'pm'}`;
 };
 
 export function createTimeStrip(src: Source) {
@@ -50,22 +96,25 @@ export function createTimeStrip(src: Source) {
   const cv = el('canvas');
   cv.tabIndex = 0;
   cv.setAttribute('role', 'slider');
-  cv.setAttribute('aria-valuemin', '0');
-  cv.setAttribute('aria-valuemax', '24');
-  cv.setAttribute('aria-label', 'time of day');
-  cv.title = 'time of day: drag, scroll or use the arrows';
-  box.append(cv);
+  const modeBtn = el('button', 'modebtn');
+  modeBtn.type = 'button';
+  box.append(cv, modeBtn);
+  const left = () => (modeBtn.offsetWidth || 64) + 8; // the labels keep clear of the compact label at the left
   document.body.append(box);
 
-  const per = () => Math.max(MIN_PER, cv.clientWidth);
-  const draw = () => {
-    const s = sized(cv);
-    if (!s) return;
-    const { c, w, h } = s;
+  // one strip, two scales, never both at once: the hours of a day, or the months and years (the hour holds)
+  let mode: 'time' | 'date' = 'time';
+  let pos = src.day(); // the date's position, in fractional days (the config keeps whole ones)
+  const day = () => (Math.round(pos) === src.day() ? pos : src.day());
+  const val = () => (mode === 'time' ? src.time() : day());
+  const per = () => Math.max(MIN_PER, cv.clientWidth); // pixels to one day (time) or one year (date)
+  const pxPer = () => (mode === 'time' ? per() / 24 : per() / YEAR); // pixels to a unit: an hour, a day
+
+  const drawTime = (c: CanvasRenderingContext2D, w: number, h: number) => {
     const PER = per();
     const at = src.time() / 24;
     const n = 24;
-    const edge = (x: number) => clamp((Math.min(x, w - x) - 18) / 30, 0, 1); // a label fades out toward the ends before it can reach them
+    const edge = (x: number) => clamp((Math.min(x - left() + 18, w - x) - 18) / 30, 0, 1); // a label fades out toward the ends before it can reach them
     for (let x = 0; x < w; x += 2) {
       const hr = ((((at + (x - w / 2) / PER) * 24) % 24) + 24) % 24;
       c.fillStyle = css(skyAt(hr));
@@ -85,23 +134,92 @@ export function createTimeStrip(src: Source) {
       c.globalAlpha = e; // under the needle too: the needle lies over it
       c.fillText(clock(k, false), x, h / 2 + 1);
     }
+  };
+
+  const drawDate = (c: CanvasRenderingContext2D, w: number, h: number) => {
+    const px = pxPer();
+    const at = day();
+    const lat = src.lat();
+    const edge = (x: number) => clamp((Math.min(x - left() + 18, w - x) - 18) / 30, 0, 1);
+    for (let x = 0; x < w; x += 2) {
+      c.fillStyle = css(seasonAt(at + (x + 1 - w / 2) / px, lat));
+      c.fillRect(x, 0, 2, h);
+    }
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    const m0 = monthOf(Math.floor(at - w / 2 / px)) - 1;
+    const m1 = monthOf(Math.ceil(at + w / 2 / px)) + 1;
+    for (let m = m0; m <= m1; m++) {
+      const a = monthStart(m);
+      const x0 = w / 2 + (a - at) * px;
+      const x1 = w / 2 + (monthStart(m + 1) - at) * px;
+      c.globalAlpha = 0.28;
+      c.fillStyle = '#fff';
+      c.fillRect(Math.round(x0), 0, 1, h); // each month's first day
+      const x = (x0 + x1) / 2;
+      if (x < -30 || x > w + 30) continue;
+      const e = edge(x);
+      if (e <= 0.03) continue;
+      const jan = ((m % 12) + 12) % 12 === 0;
+      c.fillStyle = inkOf(seasonAt(a + 15, lat));
+      c.globalAlpha = e;
+      c.font = `${jan ? 'bold 11px' : '11px'} system-ui, sans-serif`;
+      c.fillText(jan ? yearLabel(Math.floor(m / 12)) : (MONTHS[((m % 12) + 12) % 12] ?? ''), x, h / 2 + 1); // the year stands at January
+    }
+  };
+
+  const draw = () => {
+    const s = sized(cv);
+    if (!s) return;
+    const { c, w, h } = s;
+    (mode === 'time' ? drawTime : drawDate)(c, w, h);
     c.shadowBlur = 0;
     c.globalAlpha = 1;
     needle(c, w, h);
   };
 
   const update = () => {
-    cv.setAttribute('aria-valuenow', src.time().toFixed(2));
-    cv.setAttribute('aria-valuetext', clock(src.time(), true));
+    // the one not spinning is a compact label at the left; tap it to swap
+    modeBtn.textContent = mode === 'time' ? dateLabel(day()) : hourLabel(src.time());
+    modeBtn.title = mode === 'time' ? 'date: tap to spin it' : 'time of day: tap to spin it';
+    modeBtn.setAttribute(
+      'aria-label',
+      mode === 'time' ? `date ${isoOf(day())}: tap to spin it` : `time ${clock(src.time(), true)}: tap to spin it`,
+    );
+    cv.setAttribute('aria-label', mode === 'time' ? 'time of day' : 'date');
+    cv.title = `${mode === 'time' ? 'time of day' : 'date'}: drag, scroll or use the arrows`;
+    if (mode === 'time') {
+      cv.setAttribute('aria-valuemin', '0');
+      cv.setAttribute('aria-valuemax', '24');
+      cv.setAttribute('aria-valuenow', src.time().toFixed(2));
+      cv.setAttribute('aria-valuetext', clock(src.time(), true));
+    } else {
+      cv.removeAttribute('aria-valuemin');
+      cv.removeAttribute('aria-valuemax');
+      cv.setAttribute('aria-valuenow', String(Math.round(day())));
+      cv.setAttribute('aria-valuetext', isoOf(day()));
+    }
     draw();
   };
+  modeBtn.onclick = () => {
+    mode = mode === 'time' ? 'date' : 'time';
+    cancelAnimationFrame(glide);
+    pos = src.day();
+    update();
+  };
 
-  const move = (h: number) => src.set(((h % 24) + 24) % 24);
+  const move = (v: number) => {
+    if (mode === 'time') src.set(((v % 24) + 24) % 24);
+    else {
+      pos = v;
+      src.setDay(Math.round(v));
+    }
+  };
   let glide = 0;
   cv.addEventListener('keydown', (e) => {
-    const by = e.shiftKey ? 1 : 0.25; // a quarter hour, an hour with shift
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') move(src.time() - by);
-    else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') move(src.time() + by);
+    const by = mode === 'time' ? (e.shiftKey ? 1 : 0.25) : e.shiftKey ? 365 : 1; // a quarter hour, an hour with shift; a day, a year
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') move(val() - by);
+    else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') move(val() + by);
     else return;
     e.preventDefault();
     e.stopPropagation();
@@ -110,29 +228,29 @@ export function createTimeStrip(src: Source) {
   cv.addEventListener('pointerdown', (e) => {
     cancelAnimationFrame(glide);
     cv.setPointerCapture(e.pointerId);
-    drag = { x: e.clientX, v: src.time(), last: e.clientX, at: performance.now(), speed: 0 };
+    drag = { x: e.clientX, v: val(), last: e.clientX, at: performance.now(), speed: 0 };
   });
   cv.addEventListener('pointermove', (e) => {
     if (!drag) return;
     const now = performance.now();
     const dt = Math.max(1, now - drag.at);
-    drag.speed = 0.7 * drag.speed + 0.3 * (-(e.clientX - drag.last) / per() / dt); // dragging right: the mark reads earlier
+    drag.speed = 0.7 * drag.speed + 0.3 * (-(e.clientX - drag.last) / pxPer() / dt); // units a ms; dragging right: the mark reads earlier
     drag.last = e.clientX;
     drag.at = now;
-    move(drag.v - ((e.clientX - drag.x) / per()) * 24);
+    move(drag.v - (e.clientX - drag.x) / pxPer());
   });
   cv.addEventListener('pointerup', () => {
     const d = drag;
     drag = null;
-    if (!d || performance.now() - d.at > 80 || Math.abs(d.speed) < 1e-5) return;
-    let speed = d.speed * 24;
+    if (!d || performance.now() - d.at > 80 || Math.abs(d.speed) < (mode === 'time' ? 2.4e-4 : 1e-3)) return;
+    let speed = d.speed * (mode === 'time' ? 1 : 8); // a flick of the date spins through years
     let t = performance.now();
     const go = (now: number) => {
       const dt = now - t;
       t = now;
-      move(src.time() + speed * dt);
-      speed *= Math.exp(-dt / 320);
-      if (Math.abs(speed) > 5e-5) glide = requestAnimationFrame(go);
+      move(val() + speed * dt);
+      speed *= Math.exp(-dt / (mode === 'time' ? 320 : 700));
+      if (Math.abs(speed) > (mode === 'time' ? 5e-5 : 2e-4)) glide = requestAnimationFrame(go);
     };
     glide = requestAnimationFrame(go);
   });
@@ -143,7 +261,8 @@ export function createTimeStrip(src: Source) {
     'wheel',
     (e) => {
       e.preventDefault();
-      move(src.time() + (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) / 60);
+      const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      move(val() + (mode === 'time' ? d / 60 : d / 4));
     },
     { passive: false },
   );

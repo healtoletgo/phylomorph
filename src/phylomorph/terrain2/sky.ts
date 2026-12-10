@@ -185,8 +185,8 @@ export function createSky(
     /** the state, as it is now: the sun's light and the water read it */
     current: state.current,
     /** a new sky or hour (call when either changed): resolved here once, and there at once */
-    set(sky: SkyConfig, hours: number, seed = 0) {
-      state.set(sky, hours, seed);
+    set(sky: SkyConfig, hours: number, seed = 0, date?: string, lat?: number) {
+      state.set(sky, hours, seed, date, lat);
       r.rays = sky?.rays ?? 0;
     },
     /** the share of the canvas the sky is drawn at (before the night floor) */
@@ -221,7 +221,7 @@ export function createSky(
       st.w = w;
       st.h = h;
       starCam = [cam.yaw, cam.pitch, cam.fov, w / h];
-      stars.draw(cam, w, h, state.current.hours, state.current.celestial.bortle);
+      stars.draw(cam, w, h, state.current.horizon, state.current.celestial.bortle);
       render(cam, w, h, band.fbo, true);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, cw, ch);

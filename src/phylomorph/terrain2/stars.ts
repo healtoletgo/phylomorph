@@ -1,14 +1,10 @@
 // The real stars: the HYG catalogue (stars.bin, made by scripts/stars.ts) drawn each frame as points into a texture the size of the sky's target,
 // additive, before the sky pass. The sky's shader reads that texture at its own pixel (sky/pass/stars.glsl) and the water at the reflected ray's
 // place on screen (water.frag.glsl), through the gates they already had. A star is a small gaussian disc never narrower than a pixel, so it does not shimmer as the view pans.
-// Stage 1 fixes the place and the day: latitude 40 N, 2026-03-21; the local sidereal time follows the hour of the time strip.
+// The matrix to the horizon (precession, sidereal time and latitude in one) comes from the sky's state (when.ts).
 import { locations, program } from './gl.ts';
 import { complete, problem } from './problems.ts';
 
-export const LATITUDE = 40; // degrees north
-const DAY = Date.UTC(2026, 2, 21, 12); // the fixed date: noon UT, March 21 2026
-const J2000 = Date.UTC(2000, 0, 1, 12);
-const RAD = Math.PI / 180;
 // limiting magnitude by Bortle class 1..9
 const LIMIT = [7.6, 7.1, 6.6, 6.1, 5.6, 5.1, 4.6, 4.1, 4.0];
 
@@ -18,37 +14,6 @@ export const limitOf = (b: number) => {
   const i = Math.min(7, Math.floor(x));
   return (LIMIT[i] as number) + ((LIMIT[i + 1] as number) - (LIMIT[i] as number)) * (x - i);
 };
-
-/** the sun's right ascension (radians) on the fixed day: the low-precision solar longitude, then to the equator */
-const sunRA = (() => {
-  const d = (DAY - J2000) / 86400000;
-  const L = (280.46 + 0.9856474 * d) * RAD;
-  const g = (357.528 + 0.9856003 * d) * RAD;
-  const lam = L + (1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * RAD;
-  return Math.atan2(Math.cos(23.439 * RAD) * Math.sin(lam), Math.cos(lam));
-})();
-
-/** local sidereal time (radians) at the hour of the day: the sun is on the meridian at noon */
-export const siderealAt = (hours: number) => sunRA + (hours - 12) * 15 * RAD;
-
-/** the three rows (east, up, north: the sky's x, y, z) taking an equatorial J2000 direction to the horizon, for the sidereal time and latitude */
-export function horizon(lst: number, lat = LATITUDE): number[] {
-  const c = Math.cos(lst);
-  const s = Math.sin(lst);
-  const cp = Math.cos(lat * RAD);
-  const sp = Math.sin(lat * RAD);
-  return [
-    -s,
-    c,
-    0, // east
-    cp * c,
-    cp * s,
-    sp, // up
-    -sp * c,
-    -sp * s,
-    cp, // north
-  ];
-}
 
 const VS = `#version 300 es
 layout(location = 0) in vec3 a_p; // light years, equatorial
@@ -136,8 +101,8 @@ export function createStars(gl: WebGL2RenderingContext, ready: () => void) {
     get count() {
       return count;
     },
-    /** draws the stars into the texture of w x h pixels for this camera, hour and sky (the Bortle class) */
-    draw(cam: { yaw: number; pitch: number; fov: number }, w: number, h: number, hours: number, bortle: number) {
+    /** draws the stars into the texture of w x h pixels for this camera, the horizon matrix and sky (the Bortle class) */
+    draw(cam: { yaw: number; pitch: number; fov: number }, w: number, h: number, horizon: number[], bortle: number) {
       if (!tex || size[0] !== w || size[1] !== h) {
         if (tex) gl.deleteTexture(tex);
         tex = gl.createTexture() as WebGLTexture;
@@ -161,7 +126,7 @@ export function createStars(gl: WebGL2RenderingContext, ready: () => void) {
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       if (!count) return;
-      const m = horizon(siderealAt(hours));
+      const m = horizon;
       gl.useProgram(prog);
       gl.uniform3f(u('uE'), m[0] as number, m[1] as number, m[2] as number);
       gl.uniform3f(u('uU'), m[3] as number, m[4] as number, m[5] as number);

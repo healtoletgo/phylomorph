@@ -195,6 +195,31 @@
       cursor: grab;
     }
 
+    #strip .modebtn {
+      position: absolute;
+      left: 3px;
+      top: 50%;
+      transform: translateY(-50%);
+      height: 22px;
+      padding: 0 7px;
+      font:
+        11px system-ui,
+        sans-serif;
+      white-space: nowrap;
+      color: #fff;
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .dateIn {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
     /* the message bar */
     #message {
       position: fixed;

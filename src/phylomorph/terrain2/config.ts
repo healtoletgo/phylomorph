@@ -1,10 +1,20 @@
 // The config at the edge: whatever comes in (an older version, the camera's names) is migrated once to the renderer's words.
 import { migrateConfig } from '../terrain/migrate.js';
+import { sane } from './when.ts';
 
 /** where the eye stands: a place by its label (centre, peak, lake, above) or a distance in metres and an angle in degrees from the middle */
 export type Where = string | { distance: number; angle: number };
 /** seed: one number for the whole land, added to every step's own seed (0: the land as written) */
-export type Config = { land: unknown; sea: number; place: Where; sky: unknown; time: number; seed: number };
+export type Config = {
+  land: unknown;
+  sea: number;
+  place: Where;
+  sky: unknown;
+  time: number;
+  seed: number;
+  lat: number;
+  date: string;
+};
 type Step = { seed?: number; with?: Step[]; lands?: Step[][]; [k: string]: unknown };
 /** the land as made: every step's seed moved on by the config's seed */
 export function seeded(land: unknown, seed: number): unknown {
@@ -37,6 +47,8 @@ type Raw = {
     pitch?: number;
     fov?: number;
     time?: number;
+    lat?: number;
+    date?: string;
     place?: Where;
   };
 };
@@ -58,6 +70,7 @@ export function toConfig(raw: Raw): {
       sky: c.sky,
       time: cam.time ?? 17.5, // terrain/'s default time of day
       seed: Math.max(0, Math.floor(Number(c.seed ?? 0)) || 0),
+      ...sane(cam.date, cam.lat),
     },
     view: { yaw: cam.yaw ?? 0, pitch: cam.pitch ?? 0, ...(cam.fov === undefined ? {} : { fov: cam.fov }) },
     notes,
