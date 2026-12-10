@@ -1,6 +1,6 @@
 // The time strip: a ribbon that slides under a fixed mark; drag or scroll either way. Three scales, one at a time: the hours of a day (wraps round midnight,
 // glides on after a flick; under the hours, stylized sky colours: night, sunrise, day, sunset), the months and years of the date (glides), and the journey,
-// the way round the loop the solar system travels (journey.ts): a flick there sets it drifting at that speed, without slowing, round and round, until a touch
+// the way round the loop the solar system travels (journey.ts): a flick there spins it on as on a bearing, slowing over minutes, until a touch
 // on the ribbon. The two scales not showing are compact labels at the ends: in the cycle date, time, journey, the one before at the left, the one after at the right.
 import { AROUND, travelled } from './journey.ts';
 import { PASSES } from './journeystars.ts';
@@ -21,9 +21,9 @@ type Mode = 'time' | 'date' | 'journey';
 const CYCLE: Mode[] = ['date', 'time', 'journey'];
 const JOURNEY_PX_PER_LY = 8; // the journey's ribbon: pixels to a light year along the loop, whatever the width
 const FLICK_MIN = 0.05; // px/ms: a slower lift than this leaves the journey where the finger put it
-const FLICK_MAX = 3; // px/ms: the hardest flick
-const SLOWEST = 3600; // seconds a loop takes at the gentlest flick, an hour
-const FASTEST = 60; // and at the hardest, a minute
+const BEARING = 120; // seconds: a flicked journey spins on as on a bearing, its speed falling by e in two minutes
+const FASTEST = 15; // seconds a loop takes at the hardest flick
+const SLOWEST = 3600; // and when it has run down so far, a loop an hour, it stops
 const YEAR = 365.2425;
 const MIN_PER = 420; // pixels to one day, at the least: a wider strip shows one day across its width
 // the ribbon's colours by the hour: a sky, stylized; fixed colours, not the scene's
@@ -97,11 +97,12 @@ const dateLabel = (day: number) => {
   const d = new Date(Math.round(day) * 86400000);
   return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()} ${yearLabel(d.getUTCFullYear())}`;
 };
-/** how far round the loop, as the compact label says it: '42 ly', or 'Sun' at home */
-const journeyLabel = (deg: number) => {
-  const ly = Math.round(travelled(deg));
-  return ly < 1 || ly >= Math.round(AROUND) ? 'Sun' : `${ly} ly`;
-};
+/** how far round the loop, in words: '42 light years along the journey' */
+const journeyLabel = (deg: number) =>
+  `${Math.round(travelled(deg)) % Math.round(AROUND)} light years along the journey`;
+/** the journey's compact label: a star with the streaks of speed behind it */
+const JOURNEY_ICON =
+  '<svg viewBox="0 0 24 16" width="24" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2 5h8M4 8h7M2 11h8" opacity=".7"/><path d="M18 2.5l1.3 4.2 4.2 1.3-4.2 1.3L18 13.5l-1.3-4.2L12.5 8l4.2-1.3z" fill="currentColor" stroke-width="1"/></svg>';
 /** the hour alone: 12am, 5pm */
 const hourLabel = (h: number) => {
   const k = Math.floor(((h % 24) + 24) % 24);
@@ -196,30 +197,42 @@ export function createTimeStrip(src: Source) {
     }
   };
 
-  // the journey's ribbon: a deep blue, a tick each 10 light years along the loop, and one row of names: 'Sun' at home and the bright
-  // stars where the loop passes them. Where two would overlap, the one nearer the needle is shown (the distance travelled is the compact label's)
+  // the journey's ribbon: a deep blue, a tick each light year along the journey (longer each 10) and a number each 10, and the bright
+  // stars' names where it passes them. Where two would overlap, a star's name wins over a number, then the one nearer the needle
   const drawJourney = (c: CanvasRenderingContext2D, w: number, h: number) => {
     const at = src.journey();
     c.fillStyle = 'rgb(12,16,38)';
     c.fillRect(0, 0, w, h);
     const x = (deg: number) => w / 2 + (((((deg - at + 540) % 360) + 360) % 360) - 180) * PX_PER_DEG; // the nearest of the loop's turns
+    const ofLy = (ly: number) => (ly / AROUND) * 360;
+    const all = Math.floor(AROUND);
     c.fillStyle = '#fff';
-    c.globalAlpha = 0.2;
-    for (let ly = 0; ly < AROUND; ly += 10) c.fillRect(Math.round(x((ly / AROUND) * 360)), h - 4, 1, 4);
+    for (let ly = 0; ly < all; ly++) {
+      c.globalAlpha = ly % 10 ? 0.18 : 0.4;
+      c.fillRect(Math.round(x(ofLy(ly))), h - (ly % 10 ? 3 : 6), 1, ly % 10 ? 3 : 6);
+    }
     c.textAlign = 'center';
     c.textBaseline = 'middle';
+    type Mark = { px: number; text: string; star: boolean; half: number };
+    const marks: Mark[] = [];
     c.font = '11px system-ui, sans-serif';
-    const marks = ([[0, 'Sun'], ...PASSES.map(([deg, name]) => [deg, name])] as [number, string][])
-      .map(([deg, text]) => ({ px: x(deg), text, half: c.measureText(text).width / 2 + 8 }))
-      .sort((a, b) => Math.abs(a.px - w / 2) - Math.abs(b.px - w / 2));
-    const shown: { px: number; half: number }[] = [];
+    for (const [deg, name] of PASSES)
+      marks.push({ px: x(deg), text: name, star: true, half: c.measureText(name).width / 2 + 8 });
+    c.font = '10px system-ui, sans-serif';
+    for (let ly = 0; ly < all - 5; ly += 10) {
+      const text = `${ly} ly`;
+      marks.push({ px: x(ofLy(ly)), text, star: false, half: c.measureText(text).width / 2 + 6 });
+    }
+    marks.sort((a, b) => (a.star === b.star ? Math.abs(a.px - w / 2) - Math.abs(b.px - w / 2) : a.star ? -1 : 1));
+    const shown: Mark[] = [];
     for (const m of marks) {
       if (shown.some((o) => Math.abs(o.px - m.px) < o.half + m.half)) continue;
       const e = edge(m.px, w);
       if (e <= 0.03) continue;
       shown.push(m);
-      c.globalAlpha = e;
-      c.fillText(m.text, m.px, h / 2 + 1);
+      c.globalAlpha = e * (m.star ? 1 : 0.6);
+      c.font = m.star ? '11px system-ui, sans-serif' : '10px system-ui, sans-serif';
+      c.fillText(m.text, m.px, h / 2);
     }
   };
 
@@ -253,19 +266,14 @@ export function createTimeStrip(src: Source) {
     // the two not spinning are compact labels: the one before in the cycle at the left, the one after at the right; tap one to swap
     box.style.setProperty('--sw', `${box.clientWidth}px`);
     const name = { time: 'time of day', date: 'date', journey: 'journey' };
-    const said = (m: Mode) =>
-      m === 'time' ? hourLabel(src.time()) : m === 'date' ? dateLabel(day()) : journeyLabel(src.journey());
     const long = (m: Mode) =>
-      m === 'time'
-        ? clock(src.time(), true)
-        : m === 'date'
-          ? isoOf(day())
-          : `${Math.round(travelled(src.journey()))} light years round the loop`;
+      m === 'time' ? clock(src.time(), true) : m === 'date' ? isoOf(day()) : journeyLabel(src.journey());
     for (const [btn, m] of [
       [leftBtn, left()],
       [rightBtn, right()],
     ] as [HTMLButtonElement, Mode][]) {
-      btn.textContent = said(m);
+      if (m === 'journey') btn.innerHTML = JOURNEY_ICON;
+      else btn.textContent = m === 'time' ? hourLabel(src.time()) : dateLabel(day());
       btn.title = `${name[m]}: tap to spin it`;
       btn.setAttribute('aria-label', `${name[m]} ${long(m)}: tap to spin it`);
     }
@@ -317,17 +325,20 @@ export function createTimeStrip(src: Source) {
     }
   };
   let glide = 0;
-  // the journey's drift, whatever the strip shows: degrees a ms, round and round, never slowing; a touch on the ribbon stops it
+  // the journey's spin, whatever the strip shows: degrees a ms, round and round, slowing as on a bearing (BEARING) until it all but stops;
+  // a touch on the ribbon stops it
   let drift = 0;
   const stopDrift = () => cancelAnimationFrame(drift);
-  const startDrift = (speed: number) => {
+  const startDrift = (start: number) => {
     stopDrift();
+    let speed = start;
     let t = performance.now();
     const go = (now: number) => {
       const dt = Math.min(100, now - t);
       t = now;
       src.setJourney((((src.journey() + speed * dt) % 360) + 360) % 360);
-      drift = requestAnimationFrame(go);
+      speed *= Math.exp(-dt / (BEARING * 1000));
+      if (Math.abs(speed) > 360 / (SLOWEST * 1000)) drift = requestAnimationFrame(go);
     };
     drift = requestAnimationFrame(go);
   };
@@ -360,12 +371,11 @@ export function createTimeStrip(src: Source) {
     const d = drag;
     drag = null;
     if (d && mode === 'journey') {
-      // the flick's speed sets the drift's: harder is faster, from a loop an hour to a loop a minute (log between), the finger's direction; lifting slowly leaves it
+      // the flick's speed is the spin's: the ribbon goes on as fast as the finger left it (to a loop in FASTEST), in its direction;
+      // lifting slowly leaves it
       const v = Math.abs(d.speed) * PX_PER_DEG; // px/ms
       if (performance.now() - d.at > 80 || v < FLICK_MIN) return;
-      const k = clamp(Math.log(v / FLICK_MIN) / Math.log(FLICK_MAX / FLICK_MIN), 0, 1);
-      const seconds = SLOWEST * (FASTEST / SLOWEST) ** k;
-      startDrift((Math.sign(d.speed) * 360) / (seconds * 1000));
+      startDrift(Math.sign(d.speed) * Math.min(Math.abs(d.speed), 360 / (FASTEST * 1000)));
       return;
     }
     if (!d || performance.now() - d.at > 80 || Math.abs(d.speed) < (mode === 'time' ? 2.4e-4 : 1e-3)) return;
