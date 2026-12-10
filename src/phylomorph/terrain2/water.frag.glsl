@@ -1,57 +1,28 @@
 // The sea's colour: terrain/'s WATER_FS (itself the library's sea): swell and chop slopes at world positions, the reflection of the sky, Fresnel against
 // the water's own dark green-blue, the key light's image, whitecaps. The reflection is a lookup of the sky cube at the ripple-bent reflected ray (no mirror camera);
-// the stars are added per pixel at that ray by `stars` below, the library's main star grid reproduced (its shader cannot be called: stars sit inside its main()).
+// the stars are added per pixel at that ray by `stars` below: the sky's one star function.
 // Changed from terrain/: no planar mirror (the cube, plus the stars), haze and lightning as the land (haze.glsl).
 in vec2 vXZ;
 in float vA;
 in vec3 vP;
 uniform vec3 uSun, uSunCol;
 uniform sampler2D uAmb;
-uniform float uPxAng, u_t, u_wind, u_rain, u_cover, u_bortle, u_starF, u_day, u_sunVis;
+uniform float uPxAng, u_t, u_wind, u_rain, u_cover, u_bortle, u_milkyWay, u_starF, u_day, u_sunVis;
 out vec4 o;
 
 vec2 waveSlope(vec2 p, vec2 k, float a, float w, float t) { return a * k * cos(dot(k, p) - w * t); }
 vec3 waveSlopeHeight(vec2 p, vec2 k, float a, float w, float t) { float ph = dot(k, p) - w * t; return vec3(a * k * cos(ph), a * sin(ph)); }
 float hash21w(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash21w(i), hash21w(i + vec2(1, 0)), f.x), mix(hash21w(i + vec2(0, 1)), hash21w(i + vec2(1, 1)), f.x), f.y); }
+float vnoiseW(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash21w(i), hash21w(i + vec2(1, 0)), f.x), mix(hash21w(i + vec2(0, 1)), hash21w(i + vec2(1, 1)), f.x), f.y); }
 
-// the library's stars (sky/atmosphere.js, the main grid): rd is the library's direction (+Z north)
-float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
-vec2 starGrid(vec3 d) {
-  vec3 a = abs(d);
-  if (a.x >= a.y && a.x >= a.z) return d.zy / a.x + vec2(d.x > 0.0 ? 11.0 : 23.0, 0.0);
-  if (a.y >= a.z)               return d.xz / a.y + vec2(d.y > 0.0 ? 37.0 : 53.0, 0.0);
-  return d.xy / a.z + vec2(d.z > 0.0 ? 71.0 : 97.0, 0.0);
-}
-float starDisc(float d, float r, float n, vec3 rd, float pxAng) {
-  vec3 a = abs(rd);
-  float m = max(a.x, max(a.y, a.z));
-  float w = max(r, 0.7 * n * pxAng / (m * m));
-  float k = r / w;
-  return smoothstep(w, 0.0, d) * k * k;
-}
+// the stars of the sea: the sky's own star function (sky/stars.glsl) at the reflected ray, so a reflection shows what the sky does (the Milky Way and the finer layers too); rd is the sky's direction (+Z north)
 vec3 stars(vec3 rd, float pxAng) {
   float gloom = clamp(max(u_rain, u_wind * 0.7), 0.0, 1.0);
   float gate = u_starF * clamp(1.0 - u_cover * 1.4, 0.0, 1.0) * (1.0 - gloom);
   if (gate <= 0.0) return vec3(0.0);
-  vec2 sg = starGrid(rd) * 62.0;
-  vec2 cell = floor(sg);
-  float sr = hash12(cell);
-  vec2 off = (vec2(hash12(cell + 7.7), hash12(cell + 3.3)) - 0.5) * 0.84;
-  float d = length(fract(sg) - 0.5 - off);
-  float darkness = (9.0 - u_bortle) / 8.0;
-  float mag0 = pow(sr, 8.0);
-  float cutoff = mix(0.002, 0.93, clamp((u_bortle - 1.0) / 8.0, 0.0, 1.0));
-  float shows = smoothstep(cutoff * 0.75, cutoff * 1.9 + 0.004, mag0);
-  float m = clamp((mag0 - cutoff) / max(1.0 - cutoff, 0.07), 0.0, 1.0);
-  float radius = mix(0.030, 0.20, m * m);
-  float amp = mix(0.05, 1.0, m * m * m);
-  float star = starDisc(d, radius, 62.0, rd, pxAng) * amp * shows * (0.55 + 0.45 * darkness);
-  float twinkle = 0.8 + 0.2 * sin(u_t * (1.0 + fract(sr * 13.0) * 2.0) + sr * 40.0);
-  vec3 tint = mix(vec3(0.8, 0.88, 1.0), vec3(1.0, 0.93, 0.85), fract(sr * 71.0));
-  tint = pow(tint, vec3(2.2)); // the library's L(): sRGB to linear
-  float horizonGate = smoothstep(0.02, 0.16, rd.y);
-  return tint * star * twinkle * horizonGate * gate * 2.5;
+  float h = clamp(asin(clamp(rd.y, -1.0, 1.0)) / (PI * 0.5), 0.0, 1.0);
+  float wide, mwGate;
+  return starLight(rd, h, gate, u_bortle, u_milkyWay, u_t, pxAng, wide, mwGate);
 }
 
 void main() {
@@ -101,7 +72,7 @@ void main() {
     vec2 fp = wp - wdir * (t * 0.6);
     float stretch = mix(1.6, 8.0, smoothstep(0.6, 0.95, u_wind));
     vec2 fq = vec2(dot(fp, wdir) / stretch, dot(fp, wperp)) * FLECK + 3.7;
-    float fn = vnoise(fq) * 0.62 + vnoise(fq * 2.9 + 11.3) * 0.38;
+    float fn = vnoiseW(fq) * 0.62 + vnoiseW(fq * 2.9 + 11.3) * 0.38;
     float body = 0.5 * crest + (fn - 0.5);
     float th = 0.625 - 0.88 * pow(cov, 0.3);
     float cap = smoothstep(th, th + 0.25, body) * (0.7 + 0.3 * smoothstep(th, th + 0.4, body));

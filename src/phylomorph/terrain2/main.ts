@@ -137,8 +137,8 @@ const compass = createCompass({
   marks: () => {
     const s = r.skyNow();
     return [
-      { kind: 'sun', bearing: s.sunAzimuth * rad, elevation: s.sunElevation * rad },
-      { kind: 'moon', bearing: s.moonAzimuth * rad, elevation: s.moonElevation * rad },
+      { kind: 'sun', bearing: s.sunBearing, elevation: s.sunElevation * rad },
+      { kind: 'moon', bearing: s.moonBearing, elevation: s.moonElevation * rad },
     ];
   },
 });

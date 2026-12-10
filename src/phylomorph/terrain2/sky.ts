@@ -1,11 +1,12 @@
-// The sky: the library's renderer (sky/atmosphere.js, ours to change) drawing into our own WebGL2 context, as the first pass of a frame.
+// The sky: the library's renderer (sky/renderer.ts, ours to change) drawing into our own WebGL2 context, as the first pass of a frame.
 // It draws into an offscreen target at scale k of the canvas (the frame's own camera and clock), and one pass lays that behind the land (linear upsample).
 // One small cube (CUBE_PX a face, mipped) is redrawn by the library from the sky's state (skystate.ts), all six faces, only when the state has moved (its dirty flag); a 3x1 float texture (sky, ground, horizon light, linear) is made from its mips on the GPU then. The land reads those, and the cube by bearing (haze, reflection).
 // State: the sky leaves its program, buffers and flags set; `draw` sets ours it needs before (no VAO, depth/blend/cull/scissor off) and
 // restores the few things it changes that other passes read without setting (UNPACK_ALIGNMENT at construction); every later pass of ours sets its own state in full.
 import { locations, program } from './gl.ts';
 import { complete } from './problems.ts';
-import * as A from './sky/atmosphere.js';
+import { CUBE_FACE_CAMERAS } from './sky/camera.ts';
+import { createSkyRenderer } from './sky/renderer.ts';
 import { createSkyState, type SkyConfig } from './skystate.ts';
 
 const CUBE_PX = 128;
@@ -40,21 +41,12 @@ const smooth01 = (a: number, b: number, x: number) => {
 };
 
 export function createSky(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, onReady: (ok: boolean) => void) {
-  const rays = 0;
   const created = performance.now();
   let compileMs = 0; // from here to the library's program linked (the first frame's wait)
-  const r = new A.AtmosphereRenderer(canvas, {
-    gl,
-    colorSpace: 'srgb',
-    cloudScale: 1,
-    rays,
-    onReady: (ok: boolean) => {
-      compileMs = Math.round(performance.now() - created);
-      onReady(ok);
-    },
+  const r = createSkyRenderer(gl, (ok: boolean) => {
+    compileMs = Math.round(performance.now() - created);
+    onReady(ok);
   });
-  const size = { width: 1, height: 1 }; // the library reads its drawing size from its canvas: it draws into targets of ours, so this is theirs
-  r.canvas = size;
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); // the library sets 1 for its noise textures
   const state = createSkyState(); // resolved once in set(); eased by the frame's clock
   let clock = 0; // the frame's own seconds, as draw is given them
@@ -113,8 +105,7 @@ export function createSky(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement,
   const render = (cam: { yaw: number; pitch: number; fov: number }, w: number, h: number, into: WebGLFramebuffer) => {
     r.target = into;
     gl.bindFramebuffer(gl.FRAMEBUFFER, into);
-    r.resize(w, h);
-    r.render(clock % CLOUD_CLOCK_WRAP, state.current, cam, state.drift.wind, state.drift.evolution);
+    r.render(w, h, clock % CLOUD_CLOCK_WRAP, state.current, cam, state.drift.wind, state.drift.evolution);
     r.target = null;
   };
 
@@ -124,7 +115,7 @@ export function createSky(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement,
     if (!ready || !state.moved()) return false;
     const t0 = performance.now();
     flat();
-    A.CUBE_FACE_CAMERAS.forEach((cam: { yaw: number; pitch: number; fov: number }, i: number) => {
+    CUBE_FACE_CAMERAS.forEach((cam: { yaw: number; pitch: number; fov: number }, i: number) => {
       render(cam, CUBE_PX, CUBE_PX, face.fbo);
       gl.bindFramebuffer(gl.FRAMEBUFFER, cubeFbo);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, cube, 0);
@@ -159,6 +150,8 @@ export function createSky(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement,
     },
     cube,
     ambient,
+    /** the sky's value-noise lattice (the water's Milky Way reads it) */
+    noise: r.noise,
     /** the state, as it is now (eased): the sun's light and the water read it */
     current: state.current,
     /** a new sky or hour (call when either changed): resolved here once; the weather eases to it, the sun, moon and stars jump */
@@ -218,6 +211,7 @@ export function createSky(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement,
         rain: s.rain,
         cover: s.cloudCover,
         bortle: s.celestial.bortle,
+        milkyWay: s.celestial.milkyWay,
         starF: 1 - smooth01(-0.22, -0.08, se),
         day: smooth01(-0.17, 0.14, se),
         sunVis: 1 - smooth01(0.55, 0.95, s.cloudCover),

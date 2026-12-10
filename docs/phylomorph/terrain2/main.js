@@ -1,4 +1,4 @@
-"use strict";(()=>{var FAR=[{op:"flat",level:1},{op:"carve",depth:1,with:[{op:"island",distance:0,angle:0,radius:2e4,falloff:1,height:1}]}];var MID=[{op:"flat",level:1},{op:"carve",depth:1,with:[{op:"island",distance:0,angle:0,radius:11e3,falloff:1,height:1}]}];var NEAR=[{op:"flat",level:1},{op:"carve",depth:1,with:[{op:"island",distance:0,angle:0,radius:2500,falloff:.5,height:1}]}];var TEMPLATES=[{name:"Hill in a ring of mountains",config:{version:6,land:[{op:"noise",seed:7,type:"gradient",scale:600,octaves:4,gain:.5,height:200},{op:"multiply",strength:1,with:NEAR},{op:"union",how:"sum",softness:0,lands:[[{op:"cone",seed:0,distance:0,angle:0,radius:150,height:70},{op:"blur",radius:8}],[{op:"noise",seed:11,type:"gradient",scale:70,octaves:5,gain:.65,height:5}],[{op:"noise",seed:5,type:"gradient",scale:1800,octaves:5,gain:.5,ridge:.4,height:450},{op:"multiply",strength:1,with:MID}],[{op:"noise",seed:3,type:"gradient",scale:5e3,octaves:6,gain:.5,ridge:.8,peaks:.3,height:2600},{op:"gullies",seed:0,scale:400,octaves:5,gain:.5,depth:90,sharpness:.7,branching:.8,slope:8},{op:"multiply",strength:1,with:FAR},{op:"multiply",strength:1,with:FAR}]]}],sea:-100,camera:{mode:"walk",yaw:0,pitch:0,time:17.5,place:"centre"}}},{name:"Shawn's favourite: scattered cones",config:{version:6,land:[{op:"flat",level:0},{op:"scatter",seed:1,spacing:305,evenness:0,how:"max",softness:.02,with:[{op:"cone",seed:0,radius:[150,210],height:[126.7,396]}]},{op:"blur",radius:12},{op:"curve",power:1.4,contrast:1.1,height:396},{op:"gullies",seed:0,scale:150,octaves:6,gain:.5,depth:15.84,sharpness:.6,branching:.6,slope:3},{op:"round",radius:9,amount:1}],sea:31.68,camera:{mode:"orbit",yaw:-324.24,pitch:9.4538,range:1697}}},{name:"Gullies, soft",config:{version:6,land:[{op:"noise",seed:0,type:"gradient",scale:625,octaves:2,gain:.5,height:72},{op:"gullies",seed:0,scale:300,octaves:6,gain:.45,depth:12.6,sharpness:.3,branching:0,slope:0}],sea:-36}},{name:"Gullies, branching",config:{version:6,land:[{op:"noise",seed:0,type:"gradient",scale:333.3,octaves:3,gain:.1,height:72},{op:"gullies",seed:0,scale:300,octaves:6,gain:.5,depth:12.6,sharpness:.7,branching:.9,slope:6}],sea:-21.6}},{name:"Gullies, sharp",config:{version:6,land:[{op:"noise",seed:0,type:"gradient",scale:333.3,octaves:3,gain:.1,height:72},{op:"gullies",seed:0,scale:240,octaves:6,gain:.5,depth:18,sharpness:.8,branching:.7,slope:4}],sea:-39.6}},{name:"Scatter: cones",config:{version:6,land:[{op:"flat",level:0},{op:"scatter",seed:1,spacing:220,evenness:.6,how:"max",softness:.02,with:[{op:"cone",seed:0,radius:[200,450],height:[108,270],distance:[0,400],angle:[0,360]}]},{op:"blur",radius:12},{op:"curve",power:1.4,contrast:1.1,height:270},{op:"gullies",seed:0,scale:80,octaves:6,gain:.5,depth:27,sharpness:.8,branching:.7,slope:4},{op:"round",radius:6,amount:1}],sea:124.2}},{name:"Shawn: cones, blur, curve, gullies, round",config:{version:6,land:[{op:"cone",radius:260,height:270,distance:156.2,angle:309.81},{op:"union",how:"max",softness:.02,lands:[[{op:"cone",radius:400,height:202.5,distance:291.5,angle:210.96}],[{op:"cone",radius:400,height:189,distance:317.6,angle:28.179}],[{op:"cone",radius:450,height:175.5,distance:223.6,angle:116.57}],[{op:"cone",radius:300,height:135,distance:388.3,angle:145.49}],[{op:"cone",radius:300,height:148.5,distance:390.5,angle:320.19}],[{op:"cone",radius:250,height:108,distance:380,angle:90}]]},{op:"blur",radius:12},{op:"curve",power:1.4,contrast:1.1,height:270},{op:"multiply",strength:.37,off:true,with:[{op:"noise",seed:3,type:"value",scale:220,octaves:2,gain:.5,ridge:1,height:1}]},{op:"gullies",seed:0,scale:80,octaves:6,gain:.5,depth:27,sharpness:.8,branching:.7,slope:4},{op:"round",radius:6,amount:1}],sea:124.2}},{name:"Ref 3A + round",config:{version:6,land:[{op:"cone",radius:1650,height:270,distance:468.6,angle:309.81},{op:"union",how:"max",softness:.02,lands:[[{op:"cone",radius:1200,height:202.5,distance:874.6,angle:210.96}],[{op:"cone",radius:1200,height:189,distance:952.9,angle:28.179}],[{op:"cone",radius:1350,height:175.5,distance:670.8,angle:116.57}],[{op:"cone",radius:900,height:135,distance:1165,angle:145.49}],[{op:"cone",radius:900,height:148.5,distance:1172,angle:320.19}],[{op:"cone",radius:750,height:108,distance:1140,angle:90}]]},{op:"warp",strength:36,with:[{op:"noise",seed:5,type:"gradient",scale:500,octaves:3,gain:.5,ridge:0,height:108}]},{op:"curve",power:1.3,contrast:1,height:270},{op:"multiply",strength:.25,with:[{op:"noise",seed:3,type:"gradient",scale:400,octaves:3,gain:.5,ridge:1,height:1}]},{op:"gullies",seed:0,scale:300,octaves:6,gain:.5,depth:18.9,sharpness:.7,branching:.9,slope:6},{op:"round",radius:30,amount:1}],sea:0,camera:{mode:"orbit",yaw:28.648,pitch:34.377,range:3200}}},{name:"Ref 3A: spurs (warp + coarse ridged), sharp gullies",config:{version:6,land:[{op:"cone",radius:1650,height:270,distance:468.6,angle:309.81},{op:"union",how:"max",softness:.02,lands:[[{op:"cone",radius:1200,height:202.5,distance:874.6,angle:210.96}],[{op:"cone",radius:1200,height:189,distance:952.9,angle:28.179}],[{op:"cone",radius:1350,height:175.5,distance:670.8,angle:116.57}],[{op:"cone",radius:900,height:135,distance:1165,angle:145.49}],[{op:"cone",radius:900,height:148.5,distance:1172,angle:320.19}],[{op:"cone",radius:750,height:108,distance:1140,angle:90}]]},{op:"warp",strength:36,with:[{op:"noise",seed:5,type:"gradient",scale:500,octaves:3,gain:.5,ridge:0,height:108}]},{op:"curve",power:1.3,contrast:1,height:270},{op:"multiply",strength:.25,with:[{op:"noise",seed:3,type:"gradient",scale:400,octaves:3,gain:.5,ridge:1,height:1}]},{op:"gullies",seed:0,scale:300,octaves:6,gain:.5,depth:18.9,sharpness:.7,branching:.9,slope:6}],sea:0,camera:{mode:"orbit",yaw:28.648,pitch:34.377,range:3200}}},{name:"Ref 3B: spurs, soft gullies",config:{version:6,land:[{op:"cone",radius:1650,height:270,distance:468.6,angle:309.81},{op:"union",how:"max",softness:.02,lands:[[{op:"cone",radius:1200,height:202.5,distance:874.6,angle:210.96}],[{op:"cone",radius:1200,height:189,distance:952.9,angle:28.179}],[{op:"cone",radius:1350,height:175.5,distance:670.8,angle:116.57}],[{op:"cone",radius:900,height:135,distance:1165,angle:145.49}],[{op:"cone",radius:900,height:148.5,distance:1172,angle:320.19}],[{op:"cone",radius:750,height:108,distance:1140,angle:90}]]},{op:"warp",strength:36,with:[{op:"noise",seed:5,type:"gradient",scale:500,octaves:3,gain:.5,ridge:0,height:108}]},{op:"curve",power:1.3,contrast:1,height:270},{op:"multiply",strength:.25,with:[{op:"noise",seed:3,type:"gradient",scale:400,octaves:3,gain:.5,ridge:1,height:1}]},{op:"gullies",seed:0,scale:300,octaves:6,gain:.5,depth:12.6,sharpness:.3,branching:.3,slope:0}],sea:0,camera:{mode:"orbit",yaw:28.648,pitch:34.377,range:3200}}},{name:"Ref 3C: spurs, gullies + fine grain",config:{version:6,land:[{op:"cone",radius:1650,height:270,distance:468.6,angle:309.81},{op:"union",how:"max",softness:.02,lands:[[{op:"cone",radius:1200,height:202.5,distance:874.6,angle:210.96}],[{op:"cone",radius:1200,height:189,distance:952.9,angle:28.179}],[{op:"cone",radius:1350,height:175.5,distance:670.8,angle:116.57}],[{op:"cone",radius:900,height:135,distance:1165,angle:145.49}],[{op:"cone",radius:900,height:148.5,distance:1172,angle:320.19}],[{op:"cone",radius:750,height:108,distance:1140,angle:90}]]},{op:"warp",strength:36,with:[{op:"noise",seed:5,type:"gradient",scale:500,octaves:3,gain:.5,ridge:0,height:108}]},{op:"curve",power:1.3,contrast:1,height:270},{op:"multiply",strength:.25,with:[{op:"noise",seed:3,type:"gradient",scale:400,octaves:3,gain:.5,ridge:1,height:1}]},{op:"gullies",seed:0,scale:240,octaves:6,gain:.5,depth:27,sharpness:.8,branching:.7,slope:4}],sea:0,camera:{mode:"orbit",yaw:28.648,pitch:34.377,range:3200}}},{name:"Ref: cones, ridged multiply, erosion",config:{version:6,land:[{op:"cone",radius:1650,height:270,distance:468.6,angle:309.81},{op:"union",how:"max",softness:.02,lands:[[{op:"cone",radius:1200,height:202.5,distance:874.6,angle:210.96}],[{op:"cone",radius:1200,height:189,distance:952.9,angle:28.179}],[{op:"cone",radius:1350,height:175.5,distance:670.8,angle:116.57}],[{op:"cone",radius:900,height:135,distance:1165,angle:145.49}],[{op:"cone",radius:900,height:148.5,distance:1172,angle:320.19}],[{op:"cone",radius:750,height:108,distance:1140,angle:90}]]},{op:"curve",power:1.3,contrast:1,height:270},{op:"multiply",strength:.25,with:[{op:"noise",seed:3,type:"gradient",scale:600,octaves:2,gain:.5,ridge:1,height:1}]},{op:"gullies",seed:0,scale:240,octaves:6,gain:.5,depth:27,sharpness:.8,branching:.7,slope:4}],sea:0,camera:{mode:"orbit",yaw:28.648,pitch:34.377,range:3200}}},{name:"Ref: cells as peaks, erosion",config:{version:6,land:[{op:"cells",seed:4,mode:"peak",scale:500,jitter:.9,sharpness:.5,height:270},{op:"curve",power:1.3,contrast:1,height:270},{op:"multiply",strength:.25,with:[{op:"noise",seed:3,type:"gradient",scale:600,octaves:2,gain:.5,ridge:1,height:1}]},{op:"gullies",seed:0,scale:240,octaves:6,gain:.5,depth:27,sharpness:.8,branching:.7,slope:4}],sea:0,camera:{mode:"orbit",yaw:28.648,pitch:34.377,range:3200}}},{name:"Ref: sharp cones, erosion",config:{version:6,land:[{op:"cone",radius:1650,height:270,distance:468.6,angle:309.81},{op:"union",how:"max",softness:0,lands:[[{op:"cone",radius:1200,height:202.5,distance:874.6,angle:210.96}],[{op:"cone",radius:1200,height:189,distance:952.9,angle:28.179}],[{op:"cone",radius:1350,height:175.5,distance:670.8,angle:116.57}],[{op:"cone",radius:900,height:135,distance:1165,angle:145.49}],[{op:"cone",radius:900,height:148.5,distance:1172,angle:320.19}],[{op:"cone",radius:750,height:108,distance:1140,angle:90}]]},{op:"curve",power:1.5,contrast:1,height:270},{op:"multiply",strength:0,with:[{op:"noise",seed:3,type:"gradient",scale:300,octaves:2,gain:.5,ridge:1,height:1}]},{op:"gullies",seed:0,scale:240,octaves:6,gain:.5,depth:27,sharpness:.8,branching:.7,slope:4}],sea:0,camera:{mode:"orbit",yaw:28.648,pitch:34.377,range:3200}}},{name:"Sharp massifs (reference)",config:{version:6,land:[{op:"noise",seed:2,type:"gradient",scale:1e3,octaves:3,gain:.35,ridge:1,damping:1,peaks:.3,height:129.6},{op:"curve",power:2.2,contrast:1.3,height:324},{op:"gullies",seed:0,scale:240,octaves:6,gain:.5,depth:32.4,sharpness:.8,branching:.7,slope:4}],sea:-162,camera:{mode:"orbit",yaw:28.648,pitch:34.377,range:3200}}},{name:"Elevated-style",config:{version:6,land:[{op:"noise",seed:0,type:"gradient",scale:416.7,octaves:7,gain:.5,damping:1,height:72}],sea:-32.4}},{name:"Elevated + sharp gullies",config:{version:6,land:[{op:"noise",seed:0,type:"gradient",scale:416.7,octaves:7,gain:.5,damping:1,height:72},{op:"gullies",seed:0,scale:240,octaves:6,gain:.5,depth:18,sharpness:.8,branching:.7,slope:4}],sea:-36}},{name:"Branching gullies + soft detail",config:{version:6,land:[{op:"noise",seed:0,type:"gradient",scale:333.3,octaves:3,gain:.1,height:72},{op:"gullies",seed:0,scale:300,octaves:6,gain:.5,depth:12.6,sharpness:.7,branching:.9,slope:6},{op:"detail",cutoff:50,strength:1,with:[{op:"noise",seed:0,type:"gradient",scale:625,octaves:2,gain:.5,height:72},{op:"gullies",seed:0,scale:300,octaves:6,gain:.45,depth:12.6,sharpness:.3,branching:0,slope:0}]}],sea:-27}},{name:"Elevated, sharp gullies, soft detail",config:{version:6,land:[{op:"noise",seed:0,type:"gradient",scale:416.7,octaves:7,gain:.5,damping:1,height:72},{op:"gullies",seed:0,scale:240,octaves:6,gain:.5,depth:18,sharpness:.8,branching:.7,slope:4},{op:"detail",cutoff:50,strength:1,with:[{op:"noise",seed:0,type:"gradient",scale:625,octaves:2,gain:.5,height:72},{op:"gullies",seed:0,scale:300,octaves:6,gain:.45,depth:12.6,sharpness:.3,branching:0,slope:0}]}],sea:-36}},{name:"Elevated + branching gullies",config:{version:6,land:[{op:"noise",seed:0,type:"gradient",scale:416.7,octaves:7,gain:.5,damping:1,height:72},{op:"gullies",seed:0,scale:300,octaves:6,gain:.5,depth:12.6,sharpness:.7,branching:.9,slope:6}],sea:-36}},{name:"Ridged + sharp gullies + curve",config:{version:6,land:[{op:"noise",seed:0,type:"gradient",scale:333.3,octaves:6,gain:.5,ridge:1,peaks:1,warp:.3,height:72},{op:"gullies",seed:0,scale:240,octaves:6,gain:.5,depth:18,sharpness:.8,branching:.7,slope:4},{op:"curve",power:1.4,contrast:1.1,height:180}],sea:-36}},{name:"Gradient noise + soft gullies + branching detail",config:{version:6,land:[{op:"noise",seed:0,type:"gradient",scale:333.3,octaves:3,gain:.1,height:72},{op:"gullies",seed:0,scale:300,octaves:6,gain:.45,depth:12.6,sharpness:.3,branching:0,slope:0},{op:"detail",cutoff:50,strength:1,with:[{op:"noise",seed:0,type:"gradient",scale:333.3,octaves:3,gain:.1,height:72},{op:"gullies",seed:0,scale:300,octaves:6,gain:.5,depth:12.6,sharpness:.7,branching:.9,slope:6}]}],sea:-36}},{name:"Cone + max, sharp gullies",config:{version:6,land:[{op:"cone",radius:1650,distance:335.4,angle:153.43,height:180},{op:"union",how:"max",softness:.12,lands:[[{op:"noise",seed:2,type:"gradient",scale:350,octaves:5,gain:.5,height:72}]]},{op:"gullies",seed:0,scale:240,octaves:6,gain:.5,depth:18,sharpness:.8,branching:.7,slope:4}],sea:45}},{name:"Archipelago",config:{version:6,land:[{op:"noise",seed:4,type:"gradient",scale:300,octaves:6,gain:.5,ridge:.2,height:72},{op:"multiply",strength:1,with:[{op:"island",radius:1425,falloff:.7,distance:0,height:1}]},{op:"gullies",seed:0,scale:300,octaves:6,gain:.45,depth:12.6,sharpness:.3,branching:0,slope:0}],sea:-9}},{name:"Warped ridges",config:{version:6,land:[{op:"noise",seed:0,type:"gradient",scale:333.3,octaves:6,gain:.5,ridge:1,peaks:1,warp:0,height:72},{op:"warp",strength:192,with:[{op:"noise",seed:1,type:"gradient",scale:700,octaves:3,gain:.5,height:72}]},{op:"gullies",seed:0,scale:240,octaves:6,gain:.5,depth:18,sharpness:.8,branching:.7,slope:4}],sea:-36}},{name:"Ridges, soft gullies",config:{version:6,land:[{op:"noise",seed:0,type:"gradient",scale:333.3,octaves:6,gain:.5,ridge:1,peaks:1,warp:.3,height:72},{op:"gullies",seed:0,scale:300,octaves:4,gain:.5,depth:12.6,sharpness:.3,branching:.3,slope:0}],sea:-36}},{name:"Cells ridges + gullies",config:{version:6,land:[{op:"cells",seed:0,mode:"F2-F1",scale:300,jitter:1,sharpness:.5,height:180},{op:"gullies",seed:0,scale:300,octaves:6,gain:.5,depth:12.6,sharpness:.3,branching:.3,slope:0}],sea:54}},{name:"Cells F2-F1 + sharp gullies",config:{version:6,land:[{op:"cells",seed:0,mode:"F2-F1",scale:300,jitter:1,sharpness:.5,height:180},{op:"gullies",seed:0,scale:240,octaves:6,gain:.5,depth:18,sharpness:.8,branching:.7,slope:4}],sea:45}},{name:"Noise + carve with cells (canyons)",config:{version:6,land:[{op:"noise",seed:0,type:"gradient",scale:416.7,octaves:7,gain:.5,damping:1,height:72},{op:"carve",depth:.35,with:[{op:"cells",seed:1,mode:"F2-F1",scale:300,jitter:1,sharpness:.6,height:180}]}],sea:-45}},{name:"Ridged + replace by slope with cells (mesas)",config:{version:6,land:[{op:"noise",seed:0,type:"gradient",scale:333.3,octaves:6,gain:.5,ridge:1,peaks:1,warp:.3,height:72},{op:"replace",slope:24,height:8e3,softness:.3,with:[{op:"cells",seed:2,mode:"smooth",scale:350,jitter:.9,sharpness:.6,height:180}]}],sea:-54}}];var clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));var sentence=s=>s.charAt(0).toUpperCase()+s.slice(1);function el(tag,cls="",text=""){const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e}function sized(cv){const dpr=window.devicePixelRatio||1;const w3=cv.clientWidth;const h=cv.clientHeight;if(!w3||!h)return null;if(cv.width!==Math.round(w3*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w3*dpr);cv.height=Math.round(h*dpr)}const c=cv.getContext("2d");if(!c)return null;c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w3,h);return{c,w:w3,h}}function clock(h,long=false){const m=Math.round((h%24+24)%24*60)%1440;if(long&&m===0)return"midnight";if(long&&m===720)return"noon";const hr=Math.floor(m/60)%12||12;return`${hr}${m%60?`:${String(m%60).padStart(2,"0")}`:""} ${m<720?"am":"pm"}`}function row(label,...ctl){const r2=el("div","row");if(label)r2.append(el("span","lab",label));const c=el("div","ctl");c.append(...ctl);r2.append(c);if(!label)r2.classList.add("bare");return r2}function chip(text,run){const b=el("button","btn chip",text);b.type="button";b.onclick=run;return b}var lit=(b,on)=>{b.classList.toggle("on",on)};function slider(o){const to=o.to??(p=>p);const from=o.from??(v=>v);const ins=(Array.isArray(o.value)?o.value:[o.value]).map(()=>{const i=el("input");i.type="range";i.min=String(o.min);i.max=String(o.max);i.step=String(o.step);i.setAttribute("aria-label",o.label);return i});const paint=()=>{for(const i of ins)i.style.setProperty("--p",`${(Number(i.value)-o.min)/(o.max-o.min)*100}%`)};const write=v=>{[v].flat().forEach((x,n)=>{const i=ins[n];if(i)i.value=String(from(x))});paint()};for(const i of ins)i.oninput=()=>{paint();o.input(ins.map(j=>to(Number(j.value))))};write(o.value);return{inputs:ins,write}}var wrap=d=>((d+180)%360+360)%360-180;function createCompass(src){const cv=el("canvas");cv.id="compass";cv.tabIndex=0;cv.setAttribute("role","slider");cv.setAttribute("aria-label","compass: arrows turn, S faces the sun, M the moon");cv.setAttribute("aria-valuemin","0");cv.setAttribute("aria-valuemax","360");document.body.append(cv);let hit=[];let lastYaw=null;let idle=0;let glide=0;const wake=(ms=2800)=>{cv.classList.add("awake");clearTimeout(idle);idle=window.setTimeout(()=>cv.classList.remove("awake"),ms)};const draw=()=>{const s=sized(cv);if(!s)return;const{c,w:w3}=s;const hd=src.yaw();const ppd=w3/180;const fade=x=>clamp((Math.min(x,w3-x)-14)/36,0,1);c.shadowColor="rgba(0,0,0,.55)";c.shadowBlur=3;c.lineCap="round";c.textAlign="center";c.textBaseline="alphabetic";c.strokeStyle="#fff";c.fillStyle="#fff";c.lineWidth=1.4;for(let d=Math.floor((hd-92)/5)*5;d<=hd+92;d+=5){const x=w3/2+(d-hd)*ppd;const e=fade(x);if(e<=0)continue;const n=(d%360+360)%360;const card=n%90===0;const inter=n%45===0;const ten=n%15===0;c.globalAlpha=e*(card?.95:ten?.8:.45);c.beginPath();c.moveTo(x,1);c.lineTo(x,card?11:inter?9:ten?7:4);c.stroke();if(inter){c.font=card?"600 14px system-ui, sans-serif":"12px system-ui, sans-serif";c.globalAlpha=e*(card?1:.75);c.fillText(["N","NE","E","SE","S","SW","W","NW"][n/45]??"",x,26)}}c.globalAlpha=1;c.fillStyle="#f2c46d";c.beginPath();c.moveTo(w3/2-4,0);c.lineTo(w3/2+4,0);c.lineTo(w3/2,6);c.fill();hit=[];for(const m of src.marks()){const a=m.elevation>=0?1:m.elevation>-18?.35:0;if(!a)continue;const dx=wrap(m.bearing-hd);const x=clamp(w3/2+dx*ppd,18,w3-18);const y=35;hit.push({x,b:hd+dx});c.globalAlpha=a;c.shadowBlur=m.kind==="sun"?8:4;c.shadowColor=m.kind==="sun"?"rgba(242,196,109,.9)":"rgba(180,200,230,.7)";c.beginPath();if(m.kind==="sun"){c.fillStyle="#f2c46d";c.arc(x,y,5.5,0,7);c.fill()}else{c.fillStyle="#e4ebf5";c.arc(x,y,6,0,7);c.arc(x+3,y-1.6,5,0,7,true);c.fill("evenodd")}if(Math.abs(dx*ppd)>w3/2-18){c.shadowBlur=0;c.strokeStyle="#fff";c.lineWidth=1.6;c.beginPath();const k=dx>0?1:-1;c.moveTo(x+k*11,y-4);c.lineTo(x+k*15,y);c.lineTo(x+k*11,y+4);c.stroke()}}c.globalAlpha=1;c.shadowBlur=0};const update=()=>{const deg=(src.yaw()%360+360)%360;cv.setAttribute("aria-valuenow",String(Math.round(deg)));cv.setAttribute("aria-valuetext",`${Math.round(deg)} degrees, ${["north","northeast","east","southeast","south","southwest","west","northwest"][Math.round(deg/45)%8]}`);if(lastYaw!==null&&Math.abs(src.yaw()-lastYaw)>.005)wake(2e3);lastYaw=src.yaw();draw()};const faceTo=deg=>{cancelAnimationFrame(glide);const from=src.yaw();const by=wrap(deg-from);const t0=performance.now();const go=now=>{const k=clamp((now-t0)/400,0,1);src.turn(from+by*(1-(1-k)**3));if(k<1)glide=requestAnimationFrame(go)};glide=requestAnimationFrame(go)};let drag=null;cv.addEventListener("pointerdown",e=>{cancelAnimationFrame(glide);cv.setPointerCapture(e.pointerId);wake(6e3);drag={x:e.clientX,yaw:src.yaw(),t:performance.now(),moved:false}});cv.addEventListener("pointermove",e=>{if(!drag)return;const dx=e.clientX-drag.x;if(Math.abs(dx)>5)drag.moved=true;if(drag.moved)src.turn(drag.yaw-dx/(cv.clientWidth/180))});cv.addEventListener("pointerup",e=>{const d=drag;drag=null;if(!d||d.moved||performance.now()-d.t>400)return;const px=e.clientX-cv.getBoundingClientRect().left;let best=null;for(const m of hit)if(Math.abs(m.x-px)<24&&(!best||Math.abs(m.x-px)<Math.abs(best.x-px)))best=m;if(best)faceTo(best.b)});cv.addEventListener("pointercancel",()=>{drag=null});cv.addEventListener("wheel",e=>{e.preventDefault();wake();src.turn(src.yaw()+(Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY)*.1)},{passive:false});cv.addEventListener("pointerenter",()=>wake(4e3));cv.addEventListener("focus",()=>wake(6e3));cv.addEventListener("keydown",e=>{const by=e.shiftKey?15:3;const kind=e.key==="s"?"sun":e.key==="m"?"moon":"";if(e.key==="ArrowLeft")src.turn(src.yaw()-by);else if(e.key==="ArrowRight")src.turn(src.yaw()+by);else if(kind){const m=src.marks().find(x=>x.kind===kind);if(m)faceTo(m.bearing)}else return;e.preventDefault();e.stopPropagation();wake(4e3)});wake(5e3);new ResizeObserver(update).observe(cv);return{update}}var migrateConfig=(function(){const isObj=x=>x!==null&&typeof x==="object"&&!Array.isArray(x);const OLD={noise:{scale:.4},cells:{scale:.3},gullies:{scale:.15},cone:{radius:.45},blur:{radius:.03},sharpen:{radius:.02},round:{radius:.01},detail:{cutoff:.05},regions:{cell:.4},warp:{strength:1},scatter:{spacing:.22}};function migrateUnits(cfg,N){const size=typeof cfg.size==="number"?cfg.size:3,Lw=size/2,p5=x=>+x.toPrecision(5);const each=(v,f2)=>Array.isArray(v)?v.map(x=>typeof x==="number"?p5(f2(x)):x):typeof v==="number"?p5(f2(v)):v;const conv=(st,o,key2,f2)=>{const v=st[key2]??OLD[st.op]?.[key2];if(v!==void 0)o[key2]=each(v,f2)};const mid=v=>Array.isArray(v)?(v[0]+v[1])/2:typeof v==="number"?v:0;const land=list=>Array.isArray(list)?list.map(step):list;function step(st){if(!isObj(st))return st;const o={...st};if(st.with!==void 0)o.with=land(st.with);if(st.lands!==void 0)o.lands=Array.isArray(st.lands)?st.lands.map(land):st.lands;switch(st.op){case"noise":case"cells":conv(st,o,"scale",v=>v/Lw);break;case"gullies":conv(st,o,"scale",v=>v*2);if("angle"in st){o.slope=st.angle;delete o.angle}break;case"thermal":if("angle"in st){o.slope=st.angle;delete o.angle}break;case"cone":{const x=mid(st.x)*2,z=mid(st.z)*2;delete o.x;delete o.z;o.distance=p5(Math.hypot(x,z));o.angle=p5((Math.atan2(z,x)*180/Math.PI+360)%360);conv(st,o,"radius",v=>v*2);break}case"blur":case"sharpen":conv(st,o,"radius",v=>v/Lw);break;case"round":conv(st,o,"radius",v=>v*2);break;case"detail":conv(st,o,"cutoff",v=>v/Lw);break;case"regions":conv(st,o,"cell",v=>v*size*2);break;case"warp":conv(st,o,"strength",v=>v*.08);break;case"island-mask":return{op:"multiply",strength:1,with:[{op:"island",radius:st.radius??.9,falloff:st.falloff??.5}],...st.off?{off:true}:{}};case"scatter":{conv(st,o,"spacing",v=>v/Lw);const area=typeof st.area==="number"?st.area:.8,kid=Array.isArray(o.with)&&isObj(o.with[0])?{...o.with[0]}:null;delete o.area;if(kid&&(kid.op==="cone"||kid.op==="island")){kid.distance=[0,area];kid.angle=[0,360];o.with=[kid,...o.with.slice(1)]}else if(area<1)N.push("scatter: its area has no place on this land, so it is dropped");break}}return o}const out={...cfg,land:land(cfg.land),version:2};if(isObj(cfg.camera)){const c={...cfg.camera},deg=v=>p5(v*180/Math.PI);if(typeof c.yaw==="number")c.yaw=deg(c.yaw);if(typeof c.pitch==="number")c.pitch=deg(c.pitch);if(typeof c.distance==="number")c.distance=p5(c.distance/Lw);out.camera=c}return out}const V2={noise:{scale:.27},cells:{scale:.2},gullies:{scale:.3,depth:.05},cone:{distance:0,radius:.9},island:{distance:0,radius:.8},blur:{radius:.02},sharpen:{radius:.013},round:{radius:.02},detail:{cutoff:.033},regions:{cell:.8},warp:{strength:.08},scatter:{spacing:.15},carve:{depth:.3}};const LEN3={noise:["scale"],cells:["scale"],gullies:["scale"],cone:["distance","radius"],island:["distance","radius"],blur:["radius"],sharpen:["radius"],round:["radius"],detail:["cutoff"],regions:["cell"],warp:["strength"],scatter:["spacing"]};function toV3(cfg,N){if(cfg.version===void 0)cfg=migrateUnits(cfg,[]);const size=(typeof cfg.size==="number"?cfg.size:3)*1e3,height=(typeof cfg.height==="number"?cfg.height:1)*1e3,Lm=size/2,p4=x=>+x.toPrecision(4);const each=(v,f2)=>Array.isArray(v)?v.map(x=>typeof x==="number"?p4(f2(x)):x):typeof v==="number"?p4(f2(v)):v;const land=(list,kid)=>Array.isArray(list)?list.map((x,i)=>step(x,kid&&i===0)):list;function step(st,kid){if(!isObj(st))return st;const o={...st};if(st.with!==void 0)o.with=land(st.with,st.op==="scatter");if(st.lands!==void 0)o.lands=Array.isArray(st.lands)?st.lands.map(land):st.lands;for(const key2 of LEN3[st.op]??[]){const v=st[key2]??(kid&&key2==="distance"?void 0:V2[st.op]?.[key2]);if(v!==void 0)o[key2]=each(v,x=>x*Lm)}for(const key2 of st.op==="gullies"||st.op==="carve"?["depth"]:[]){const v=st[key2]??V2[st.op][key2];o[key2]=each(v,x=>x*.18*height)}return o}const out={...cfg,land:land(cfg.land),version:3,size,height};if(isObj(cfg.camera)&&typeof cfg.camera.distance==="number")out.camera={...cfg.camera,distance:p4(cfg.camera.distance*Lm)};return out}function toV4(cfg){const H=typeof cfg.height==="number"?cfg.height:2200,U=.18*H,p4=x=>+x.toPrecision(4);const hv=(v,k)=>Array.isArray(v)?v.map(x=>p4(x*k)):typeof v==="number"?p4(v*k):v;const land=(list,ctx)=>Array.isArray(list)?list.map(st=>step(st,ctx)):list;function step(st,ctx){if(!isObj(st))return st;const o={...st};if(st.with!==void 0)o.with=land(st.with,st.op==="multiply"||st.op==="mask"?"factor":"metres");if(st.lands!==void 0)o.lands=Array.isArray(st.lands)?st.lands.map(l=>land(l,"metres")):st.lands;switch(st.op){case"noise":o.height=ctx==="factor"?1:p4(.4*U);break;case"cells":o.height=ctx==="factor"?1:p4(U);break;case"island":o.height=ctx==="factor"?1:p4(U);break;case"cone":o.height=hv(st.height??1,U);break;case"flat":o.level=hv(st.level??0,U);break;case"curve":o.height=p4(U);break;case"terraces":o.height=p4(U/(st.steps??6));delete o.steps;break;case"replace":o.threshold=(st.by??"slope")==="height"?p4((st.threshold??.45)*U):p4((st.threshold??.45)*60);break;case"carve":o.depth=p4((st.depth??.3*.18*2200)/U);break}return o}const first=Array.isArray(cfg.land)&&isObj(cfg.land[0])?cfg.land[0].op:"",sea=typeof cfg.sea==="number"?cfg.sea:.3;const out={...cfg,version:4,land:land(cfg.land,"metres"),sea:p4(first==="noise"?(sea-.5)*U:sea*U)};delete out.height;if(isObj(cfg.camera)){const c=cfg.camera;out.camera=c.mode==="orbit"?{mode:"orbit",yaw:c.yaw,pitch:c.pitch,...c.distance!==void 0?{range:c.distance}:{}}:{mode:"walk",distance:0,angle:0,yaw:c.yaw,pitch:c.pitch};for(const k of Object.keys(out.camera))if(out.camera[k]===void 0)delete out.camera[k]}return out}function toV5(cfg){const land=list=>Array.isArray(list)?list.map(step):list;function step(st){if(!isObj(st))return st;const o={...st};if(st.with!==void 0)o.with=land(st.with);if(st.lands!==void 0)o.lands=Array.isArray(st.lands)?st.lands.map(land):st.lands;if(st.op==="replace"){const by=st.by??"slope",thr=st.threshold??(by==="slope"?27:8e3);delete o.by;delete o.threshold;if(by==="slope"){o.slope=thr;o.height=8e3}else{o.slope=90;o.height=thr}}return o}const out={...cfg,version:5,land:land(cfg.land)};delete out.size;return out}function toV6(cfg){const out={...cfg,version:6};const sky=isObj(cfg.sky)?{...cfg.sky}:cfg.sky;if(isObj(sky)&&"time"in sky){out.camera={...isObj(cfg.camera)?cfg.camera:{mode:"walk"},time:sky.time};delete sky.time;out.sky=sky}return out}function migrateConfig2(cfg,N){if(!isObj(cfg))return cfg;const v=cfg.version;const out=toV6(v===5?cfg:toV5(v===4?cfg:toV4(v===3?cfg:toV3(cfg,[]))));N.push("this config was in an earlier version; converted to version 6 (every height in metres, sea a level in metres, a walk camera placed by distance and angle, the orbit camera's distance now range, no size: the land is built to a fixed radius, replace takes a slope and a height, the time of day in the camera)");return out}return migrateConfig2})();function toConfig(raw){const notes=[];const c=raw.version===void 0||raw.version<6?migrateConfig(raw,notes):raw;const cam=c.camera??{};return{config:{land:c.land,sea:c.sea??0,place:cam.place??{distance:cam.distance??0,angle:cam.angle??0},sky:c.sky,time:cam.time??17.5},view:{yaw:cam.yaw??0,pitch:cam.pitch??0,...cam.fov===void 0?{}:{fov:cam.fov}},notes}}var bar=null;var timer=0;function say(text,actions=[],ms=0){if(typeof document==="undefined"||!document.body)return;if(!bar){bar=el("div","glass");bar.id="message";bar.setAttribute("role","status");document.body.append(bar)}clearTimeout(timer);bar.replaceChildren(el("span","words",text));for(const[word,run]of actions){const b=el("button","btn",word);b.type="button";b.onclick=run;bar.append(b)}bar.hidden=false;if(ms)timer=window.setTimeout(clear,ms)}function clear(){clearTimeout(timer);if(bar)bar.hidden=true}var problems=[];var listeners=[];var onProblem=f2=>{listeners.push(f2)};function problem(text,fatal=false){if(problems.includes(text))return;problems.push(text);if(fatal)say(text,[["Reload",()=>location.reload()]]);for(const f2 of listeners)f2()}var limits=[];var limit=text=>{if(!limits.includes(text))limits.push(text)};addEventListener("error",e=>problem(`error: ${e.message} (${(e.filename??"").split("/").pop()}:${e.lineno})`));addEventListener("unhandledrejection",e=>problem(`error: ${e.reason instanceof Error?e.reason.message:String(e.reason)}`));function complete(gl,name){const s=gl.checkFramebufferStatus(gl.FRAMEBUFFER);if(s!==gl.FRAMEBUFFER_COMPLETE)problem(`framebuffer ${name} incomplete (0x${s.toString(16)})`)}var TIERS=[{dpr:1.5,sky:.55,fall:1,rays:true},{dpr:1.25,sky:.45,fall:.5,rays:false},{dpr:1,sky:.35,fall:.25,rays:false}];var BUDGET_MS=1e3/60;var DROP_MS=1e3;var RISE_MS=5e3;var RISE_UNDER=.6;var SLACK=1.15;var KEY="terrain2.tier";var stored=()=>{try{const s=localStorage.getItem(KEY);const v=Number(s);return s!==null&&v>=0&&v<TIERS.length?v:null}catch{return null}};function createGovernor(gl,touch4,change){const timer2=gl.getExtension("EXT_disjoint_timer_query_webgl2");let tier=stored()??(touch4?1:0);let ceiling=0;let pinned=false;let held=0;let samples=[];let lastChange=-1e9;let lastRise=-1e9;let prev=-1e9;let open=null;const waiting=[];const set=(t,now)=>{tier=Math.max(0,Math.min(TIERS.length-1,t));samples=[];lastChange=now;try{localStorage.setItem(KEY,String(tier))}catch{}change()};const median=a=>[...a].sort((x,y)=>x-y)[a.length>>1];const push=(now,ms)=>{samples.push([now,ms]);while(samples.length&&samples[0][0]<now-RISE_MS)samples.shift();if(pinned||held||now-lastChange<DROP_MS)return;const within=span=>samples.filter(s=>s[0]>now-span).map(s=>s[1]);const budget=BUDGET_MS*(timer2?1:SLACK);const d=within(DROP_MS);if(d.length>=8&&median(d)>budget&&tier<TIERS.length-1){if(now-lastRise<3e4)ceiling=Math.max(ceiling,tier+1);set(tier+1,now);return}const r2=within(RISE_MS);if(now-lastChange>=(timer2?RISE_MS:6e4)&&r2.length>=(timer2?20:120)){if(median(r2)<BUDGET_MS*RISE_UNDER&&tier>ceiling){lastRise=now;set(tier-1,now)}}};return{get tier(){return tier},get knobs(){return TIERS[tier]},get pinned(){return pinned},get timer(){return!!timer2},pin(t){pinned=t!==null;if(t!==null)set(t,performance.now());else samples=[]},hold(down){held=Math.max(0,held+(down?1:-1));if(!held)samples=[]},begin(){if(timer2&&!open&&waiting.length<8){open=gl.createQuery();gl.beginQuery(timer2.TIME_ELAPSED_EXT,open)}},end(now){if(timer2&&open){gl.endQuery(timer2.TIME_ELAPSED_EXT);waiting.push(open);open=null}else if(!timer2){if(now-prev<50)push(now,now-prev);prev=now}while(waiting.length&&gl.getQueryParameter(waiting[0],gl.QUERY_RESULT_AVAILABLE)){const q=waiting.shift();const bad=timer2?gl.getParameter(timer2.GPU_DISJOINT_EXT):false;if(!bad)push(now,gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6);gl.deleteQuery(q)}}}}function program(gl,vs,fs,name,feedback){const sh=(type,src)=>{const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const m=`${name} shader: ${(gl.getShaderInfoLog(s)??"").split("\n")[0]}`;problem(m);throw new Error(m)}return s};const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,vs));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,fs));if(feedback)gl.transformFeedbackVaryings(p,feedback,gl.INTERLEAVED_ATTRIBS);gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS)){const m=`${name} program: ${(gl.getProgramInfoLog(p)??"").split("\n")[0]}`;problem(m);throw new Error(m)}return p}function locations(gl,p){const m=new Map;return n=>{if(!m.has(n))m.set(n,gl.getUniformLocation(p,n));return m.get(n)??null}}var cells_default="// cells.glsl: our own, from Worley's cellular noise (1996) and Quilez's smooth Voronoi article. One feature point per lattice cell, moved by `jitter`.\n// Uniforms uV (the op's order): mode (0 F1, 1 F2-F1, 2 smooth), scale (cell size, in L: the land's radius; the grid is land-centred), jitter (0 a plain grid .. 1 free), sharpness (0..1). uSeed shifts the points.\n// F1 (distance to the nearest point) makes basins ringed by ridges; F2-F1 is 0 on the border between two cells, so its inverse gives sharp ridgelines\n// with a little height per cell; smooth blends each cell's own random height with weights exp(-k d^2), which gives flat plateaus and soft cliffs.\nvec2 chash2(vec2 c, float seed) {\n  uvec2 q = uvec2(ivec2(c) + 4096) * uvec2(1597334677u, 3812015801u) ^ uvec2(uint(seed * 7.0 + 3.0) * 2654435761u, 374761393u);\n  q = (q.x ^ q.y) * uvec2(1103515245u, 134775813u) ^ q.yx;\n  q = (q ^ (q >> 15)) * uvec2(2246822519u, 3266489917u);\n  q ^= q >> 13;\n  return vec2(q) / 4294967296.0;\n}\nvoid mainImage(out vec4 fragColor, in vec2 fragCoord) {\n  float mode = uV[0], scale = uV[1], jit = uV[2], sharp = uV[3];\n  vec2 p = (fragCoord / iResolution.xy / uSize - 0.5 + 0.5 * uOff) * 2.0 / scale + vec2(uSeed * 13.7, uSeed * 5.3);\n  vec2 ip = floor(p), f = p - ip;\n  float f1 = 8.0, f2 = 8.0, hc = 0.0, num = 0.0, den = 0.0;\n  float k = mix(6.0, 80.0, sharp);\n  for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) {\n    vec2 g = vec2(float(i), float(j)), h = chash2(ip + g, uSeed);\n    vec2 o = g + 0.5 + jit * (h - 0.5);\n    float d = length(o - f), cellH = chash2(ip + g + 91.0, uSeed + 3.0).x;\n    if (d < f1) { f2 = f1; f1 = d; hc = cellH; } else if (d < f2) f2 = d;\n    float w = exp(-k * d * d);\n    num += w * cellH; den += w;\n  }\n  float r;\n  if (mode < 0.5) r = pow(clamp(f1 / 0.8, 0.0, 1.5), mix(2.2, 0.6, sharp));\n  else if (mode < 1.5) { float w = mix(0.5, 0.06, sharp); r = pow(1.0 - clamp((f2 - f1) / w, 0.0, 1.0), 1.0 + sharp) + 0.3 * hc; }\n  else if (mode < 2.5) r = num / max(den, 1e-6);\n  else r = max(1.0 - f1 / 0.75, 0.0) * (0.3 + 0.7 * hc); // peak: one cone per cell, a random height each\n  fragColor = vec4(r * uV[5], 0.0, 0.0, 1.0); // metres: uV[5] is height\n}\n";var cone_default="// cone.glsl: our own. A cone of land: `height` (m) at its centre, falling straight to 0 at `radius`. The centre is `distance` from the middle of the land (0..1, in L, the land's radius) at `angle`\n// (degrees, 0 along +x, increasing toward +z); radius is in L. Uniforms uV: distance, angle, radius, height.\nvoid mainImage(out vec4 fragColor, in vec2 fragCoord) {\n  vec2 p = (fragCoord / iResolution.xy / uSize - 0.5) * 2.0 + uOff, c = uV[0] * vec2(cos(radians(uV[1])), sin(radians(uV[1])));\n  fragColor = vec4(max(1.0 - length(p - c) / uV[2], 0.0) * uV[3], 0.0, 0.0, 1.0);\n}\n";var flat_default="// flat.glsl: our own. A plain level land. Uniforms uV: level.\nvoid mainImage(out vec4 fragColor, in vec2 fragCoord) { fragColor = vec4(uV[0], 0.0, 0.0, 1.0); }\n";var island_default="// island.glsl: our own. A round plateau that falls smoothly to 0 toward its edge. Put like a cone: `distance` (in L) from the middle at `angle` (degrees); radius is where it reaches 0\n// (in L); falloff is how much of that radius the fall takes. Uniforms uV: distance, angle, radius, falloff, height (m).\nvoid mainImage(out vec4 fragColor, in vec2 fragCoord) {\n  vec2 p = (fragCoord / iResolution.xy / uSize - 0.5) * 2.0 + uOff, c = uV[0] * vec2(cos(radians(uV[1])), sin(radians(uV[1])));\n  fragColor = vec4(1.0 - smoothstep(uV[2] * (1.0 - uV[3]), uV[2], length(p - c)) * uV[4], 0.0, 0.0, 1.0);\n}\n";var P=(n,label,def,min,max,step,polar)=>({n,label,def,min,max,step,...polar?{polar}:{}});var DISTANCE=P("distance","distance (from the middle, in L)",0,0,1,.01,"ring");var ANGLE=P("angle","angle (degrees, 0 along +x, toward +z)",0,0,360,1,"sector");var SEL=(n,label,def,options)=>({n,label,def,options});var OPS={noise:{group:"source",name:"noise",src:"noise",seeded:true,by:"ours",link:"",help:"Height noise, in metres: height is the amplitude of the first octave. Value or gradient lattice; roughness is each octave's height; ridge sharpens crests; damping calms steep slopes (Elevated); warp bends the domain; peaks put the detail on the high ground.",params:[SEL("type","type","gradient",["value","gradient"]),P("scale","scale (feature size, in L)",.27,.03,3,.005),P("octaves","octaves",5,1,10,1),P("gain","roughness",.5,.05,.9,.01),P("ridge","ridge",0,0,1,.01),P("damping","slope damping",0,0,4,.1),P("warp","warp",0,0,1,.01),P("peaks","peaks",0,0,1,.01),P("height","height (m)",250,1,4e3,1)]},cone:{group:"source",name:"cone",src:"cone",by:"ours",link:"",help:"One cone of land, put by its distance from the middle and its angle; the radius is in metres.",params:[DISTANCE,ANGLE,P("radius","radius (in L)",.9,.1,2,.01),P("height","height (m)",400,1,6e3,1)]},flat:{group:"source",name:"flat",src:"flat",by:"ours",link:"",help:"A plain level land: a start for scatter.",params:[P("level","level (m)",0,-4e3,8e3,1)]},island:{group:"source",name:"island",src:"island",by:"ours",link:"",help:"A round plateau that falls to nothing toward its edge; put by distance and angle like a cone. Multiply a land by an island of height 1 to let it fall into the sea.",params:[DISTANCE,ANGLE,P("radius","radius (in L)",.8,.1,2,.01),P("falloff","falloff",.5,.05,1,.01),P("height","height (m)",1,.01,6e3,.01)]},cells:{group:"source",name:"cells",src:"cells",seeded:true,by:"ours, after Worley and Quilez",link:"https://iquilezles.org/articles/smoothvoronoi/",help:"Cellular land (Worley). Basins ringed by ridges; sharp ridgelines between cells; or flat-topped mesas with soft cliffs.",params:[SEL("mode","mode","F2-F1",["F1","F2-F1","smooth","peak"]),P("scale","cell size (in L)",.2,.05,2.5,.005),P("jitter","irregularity",1,0,1,.01),P("sharpness","sharpness",.5,0,1,.01),P("branching","branching",.5,0,1,.01),P("height","height (m)",200,1,4e3,1)]},gullies:{group:"filter",name:"gullies",own:"gullies",seeded:true,by:"ours",link:"",help:"Gullies cut down the slopes: slope-aligned stripes, finer octaves following the coarser (branching), only on faces steeper than slope.",params:[P("scale","scale (widest gullies, in L)",.3,.06,1,.005),P("octaves","octaves",4,1,8,1),P("gain","roughness",.5,.2,.8,.01),P("depth","depth (m)",20,0,200,1),P("slope","slope (degrees)",0,0,60,1),P("sharpness","sharpness",.5,0,1,.01),P("branching","branching",.5,0,1,.01)]},curve:{group:"filter",name:"curve",own:"curve",by:"ours",link:"",help:"Bend the heights: power lifts or sinks the middle, contrast stretches around it. Both work on heights as a fraction of height (m), the height that stays where it is.",params:[P("power","power",1,.3,3,.05),P("contrast","contrast",1,0,2.5,.05),P("height","height (m)",400,1,4e3,1)]},terraces:{group:"filter",name:"terraces",own:"terraces",by:"ours",link:"",help:"Cut the land into level steps, each height (m) tall; softness rounds the risers.",params:[P("height","step height (m)",60,1,1e3,1),P("softness","softness",.3,0,1,.01)]},blur:{group:"filter",name:"blur",by:"ours",link:"",help:"Smooth the land; radius is in metres.",params:[P("radius","radius (in L)",.02,.002,.4,.001)]},sharpen:{group:"filter",name:"sharpen",by:"ours",link:"",help:"Unsharp mask: add back what a blur of this radius takes away.",params:[P("radius","radius (in L)",.013,.002,.4,.001),P("amount","amount",1,0,4,.05)]},round:{group:"filter",name:"round",by:"ours (morphological opening)",link:"",help:"Round over peaks and crests narrower than a rolling ball; everything else stays exactly as it is.",params:[P("radius","radius (in L)",.02,.004,.1,.001),P("amount","amount",1,0,1,.01)]},blend:{group:"merge",name:"blend",mode:0,by:"ours",link:"",help:"Mix the two lands by weight.",params:[P("weight","weight",.5,0,1,.01)]},detail:{group:"merge",name:"detail",mode:1,by:"ours",link:"",help:"Keep this land's big shapes, add the fine detail of the other land.",params:[P("cutoff","cutoff (size, in L)",.033,.005,.4,.005),P("strength","strength",1,0,3,.05)]},regions:{group:"merge",name:"regions",mode:2,seeded:true,by:"ours",link:"",help:"Use one land in some areas and the other elsewhere, with a soft border.",params:[P("cell","region size (in L)",.8,.1,5,.05),P("balance","balance",.5,0,1,.01),P("softness","edge softness",.05,.005,.3,.005)]},union:{group:"merge",multi:true,name:"union",mode:3,by:"ours",link:"",help:"Join this land with several others: the highest wins (max), the lowest wins (min), or add or average them. Softness rounds the seam of max and min.",params:[SEL("how","how","max",["max","min","sum","mean"]),P("softness","softness",.1,0,.5,.01)]},scatter:{group:"merge",name:"scatter",seeded:true,by:"ours",link:"",defaultWith:[{op:"cone",seed:0,distance:[0,600],angle:[0,360],radius:[300,675],height:[.4,1]}],help:"Place copies of the other land, spread out by spacing (in m) inside the other land's own distance and angle ranges (the whole land if it has none; the same places at any size, a bigger land only adds more); a range of spacing gives each centre its own. Evenness 0 is plain random and gappy, 1 fills as evenly as spacing allows. Any other value of the other land may be a range, so each copy differs.",params:[P("spacing","spacing (in L)",.15,.02,3,.005),P("evenness","evenness",.6,0,1,.01),SEL("how","how","max",["max","sum"]),P("softness","softness",.02,0,.2,.005)]},multiply:{group:"merge",name:"multiply",mode:4,by:"ours",link:"",help:"Scale this land by the other, which counts as a plain factor (as a share of its own declared height (the height its first step gives: a plain factor 0..1, an island of height 1 is a mask): the other's low places pull it down.",params:[P("strength","strength",1,0,1,.01)]},mask:{group:"merge",name:"mask",mode:5,by:"ours",link:"",help:"The other land, as a plain factor (1 m of height is 1), (a share of its own declared height) decides where this land's relief shows; elsewhere it is smoothed flat.",params:[P("strength","strength",1,0,1,.01)]},carve:{group:"merge",name:"carve",mode:7,by:"ours, after G\xE9nevaux et al.",link:"",help:"Cut the other land's shape down into this one (canyons, riverbeds); it only ever lowers the ground. Depth is the share of the other land's height cut away (1 cuts all of it).",params:[P("depth","depth (share of the other land)",.3,0,1,.01)]},replace:{group:"merge",name:"replace",mode:8,by:"ours",link:"",help:"Use the other land where this land is steeper than slope (degrees), or higher than height (metres), with a soft edge. 90 degrees and 8000 m turn a test off.",params:[P("slope","slope (degrees)",27,0,90,1),P("height","height (m)",8e3,-4e3,8e3,1),P("softness","softness",.2,.01,1,.01)]},warp:{group:"merge",name:"warp",mode:6,by:"ours",link:"",help:"The other land's slopes bend this land's ground, like a flow; strength is the shift in metres for a slope of 1.",params:[P("strength","strength (in L)",.08,0,.3,.005)]}};Object.entries(OPS).forEach(([k,d])=>{d.op=k;d.kind=k});var nice=x=>{const e=10**Math.floor(Math.log10(x)),m=x/e;return(m<1.5?1:m<3.5?2:m<7.5?5:10)*e};var LENGTHS={noise:["scale"],cells:["scale"],gullies:["scale"],cone:["distance","radius"],island:["distance","radius"],blur:["radius"],sharpen:["radius"],round:["radius"],detail:["cutoff"],regions:["cell"],warp:["strength"],scatter:["spacing"]};for(const[k,names]of Object.entries(LENGTHS))for(const q of OPS[k].params)if(names.includes(q.n)&&!q.m){q.def=+(q.def*750).toPrecision(4);q.min=Math.floor(q.min*500*100)/100;q.max=Math.round(q.max*2500);q.step=Math.max(1,nice(q.step*750));q.label=q.label.replace(/\(in L\)/,"(m)").replace(/, in L\)/,", m)");q.m=true;q.min=Math.min(q.min,q.def);q.max=Math.max(q.max,q.def)}var GROUP_NAMES={source:"Sources",filter:"Filters",merge:"Merges"};var isRange=x=>Array.isArray(x)&&x.length===2;var stepParams=st=>OPS[st.op].params;var landName=list=>list.map(st=>OPS[st.op].name+(st.with?` (${landName(st.with)})`:st.lands?` (${st.lands.map(landName).join(" | ")})`:"")).join(" > ");var noise_default="// noise.glsl: our own. One parameterised height noise for the page's `noise` op. Uniforms (uV, in the op's order): type (0 value, 1 gradient),\n// scale (size of the first feature, in L: the land's radius), octaves, gain (each octave's height relative to the one below: roughness), ridge (0 rounded .. 1 sharp\n// crests: a blend of the plain noise and 1-|noise|, squared), damping (Elevated's slope damping: an octave is divided by 1 + damping * |slope\n// below|^2), warp (domain warp), peaks (Musgrave's detail on peaks: an octave is weighted by the ridge below it). uSeed shifts the hash.\nuint nhash(int ix, int iy, int seed) {\n  uint h = uint(ix) * 374761393u ^ uint(iy) * 668265263u ^ uint(seed + 1) * 1442695041u;\n  h = (h ^ (h >> 13)) * 1274126177u;\n  return h ^ (h >> 16);\n}\nvec2 ngrad(int cx, int cy, int seed) {\n  float a = float(nhash(cx, cy, seed)) / 4294967296.0 * 6.283185307;\n  return vec2(cos(a), sin(a));\n}\nfloat nval(int cx, int cy, int seed) { return float(nhash(cx, cy, seed)) / 4294967296.0 * 2.0 - 1.0; }\n// (value, d/dx, d/dy) of the noise at p; the value runs about -1..1\nvec3 noiseD(vec2 p, int seed, bool grad) {\n  vec2 ip = floor(p), f = p - ip;\n  int ix = int(ip.x), iy = int(ip.y);\n  vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);\n  vec2 d = 30.0 * f * f * (f - 1.0) * (f - 1.0);\n  if (!grad) {\n    float a = nval(ix, iy, seed), b = nval(ix + 1, iy, seed), c = nval(ix, iy + 1, seed), e = nval(ix + 1, iy + 1, seed);\n    float k = a - b - c + e;\n    return vec3(a + u.x * (b - a) + u.y * (c - a) + u.x * u.y * k, d.x * ((b - a) + k * u.y), d.y * ((c - a) + k * u.x));\n  }\n  vec2 ga = ngrad(ix, iy, seed), gb = ngrad(ix + 1, iy, seed), gc = ngrad(ix, iy + 1, seed), gd = ngrad(ix + 1, iy + 1, seed);\n  float va = dot(ga, f), vb = dot(gb, f - vec2(1, 0)), vc = dot(gc, f - vec2(0, 1)), vd = dot(gd, f - vec2(1, 1));\n  float k = va - vb - vc + vd;\n  const float S = 1.41;\n  return S * vec3(\n    va + u.x * (vb - va) + u.y * (vc - va) + u.x * u.y * k,\n    ga.x + u.x * (gb.x - ga.x) + u.y * (gc.x - ga.x) + u.x * u.y * (ga.x - gb.x - gc.x + gd.x) + d.x * (u.y * k + vb - va),\n    ga.y + u.x * (gb.y - ga.y) + u.y * (gc.y - ga.y) + u.x * u.y * (ga.y - gb.y - gc.y + gd.y) + d.y * (u.x * k + vc - va));\n}\nvec2 nrot(vec2 p) { return vec2(2.0 * (0.8 * p.x - 0.6 * p.y), 2.0 * (0.6 * p.x + 0.8 * p.y)); }\n\nfloat noiseLand(vec2 uv) {\n  bool grad = uV[0] > 0.5;\n  int oct = int(uV[2]);\n  float scale = uV[1], gain = uV[3], ridge = uV[4], damping = uV[5], warp = uV[6], peaks = uV[7];\n  int sd = int(uSeed) * 10;\n  vec2 p = uv / scale + vec2(uSeed * 17.31, uSeed * 9.17);\n  if (warp > 0.0) p += warp * 1.2 * vec2(noiseD(p * 0.6 + 3.1, 97, true).x, noiseD(p * 0.6 - 5.7, 98, true).x);\n  float sum = 0.0, amp = 1.0, wt = 1.0;\n  vec2 s = vec2(0.0);\n  float perPx = 2.0 * uPix / (iResolution.x * uSize) / scale; // one pixel of this bake, in lattice units of the first octave\n  for (int o = 0; o < 10; o++) {\n    if (o >= oct) break;\n    if (perPx * exp2(float(o)) > 0.5) break; // an octave finer than two pixels is left out (detail by distance, not aliasing)\n    vec3 n = noiseD(p, sd + o, grad);\n    s += n.yz;\n    float r = 1.0 - abs(n.x);\n    r *= r;\n    sum += mix(n.x, r, ridge) * amp * mix(1.0, wt, peaks) / (1.0 + damping * dot(s, s));\n    wt = clamp(r * 2.0, 0.0, 1.0);\n    amp *= gain;\n    p = nrot(p);\n  }\n  return sum;\n}\nvoid mainImage(out vec4 fragColor, in vec2 fragCoord) {\n  fragColor = vec4(noiseLand((fragCoord / iResolution.xy / uSize - 0.5) * 2.0 + uOff) * uV[8], 0.0, 0.0, 1.0); // metres: uV[8] is the first octave's height; // land-centred, in L\n}\n";var SCATTER_CAP=2e3;var VARIANTS=8;var COPY_W=2048;var rngOf=seed=>{let a=seed*2654435761+12345>>>0;return()=>{a=a+1831565813>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}};var pair=(v,dflt)=>isRange(v)?v:typeof v==="number"?[v,v]:[dflt,dflt];function centres(seedIn,spacing,evenness,kid,salt){const seed=seedIn*1000003+salt*7919+99;const[s0,s1]=pair(spacing,112.5);const cs=Math.max(s0,s1);const place=(n,whole)=>{const v=kid[n];return isRange(v)?v:typeof v==="number"?[v,v]:whole};const[d0,d1]=place("distance",[0,40*cs]);const[a0,a1]=place("angle",[0,360]);const span=a1>=a0?a1-a0:a1+360-a0;const give=Math.round(5+295*evenness);const need=.4+.6*evenness;const slack=d1-d0<1e-6?cs/2:0;const reach=Math.min(40,Math.ceil((d1+slack)/cs)+1);const cells=[];for(let j=-reach;j<=reach;j++)for(let i=-reach;i<=reach;i++)cells.push([i,j,i*i+j*j]);cells.sort((p,q)=>p[2]-q[2]||p[1]-q[1]||p[0]-q[0]);const pts=[];const sp=[];const vsel=[];const grid=new Map;const gk=(i,j)=>i*65536+j;let capped=false;for(const[ci,cj]of cells){if(pts.length>=SCATTER_CAP){capped=true;break}const rnd=rngOf(seed+ci*73856093+cj*19349663);let fails=0;for(let t=0;t<give*4+10&&fails<give;t++){const x=(ci+rnd())*cs;const z=(cj+rnd())*cs;const w3=s0+rnd()*(s1-s0);const pick=rnd();const r2=Math.hypot(x,z);if(r2<d0-slack||r2>d1+slack)continue;if(span<360&&((Math.atan2(z,x)*180/Math.PI-a0)%360+360)%360>span)continue;const gi=Math.floor(x/cs);const gj=Math.floor(z/cs);let ok=true;for(let dj=-1;dj<=1&&ok;dj++)for(let di=-1;di<=1&&ok;di++){const near=grid.get(gk(gi+di,gj+dj));if(near)for(let k=0;k<near.length&&ok;k++){const i=near[k];const p=pts[i];const m=need*(w3+sp[i])/2;ok=(x-p[0])**2+(z-p[1])**2>=m*m}}if(ok){const g=gk(gi,gj);const list=grid.get(g)??[];grid.set(g,list);list.push(pts.length);pts.push([x,z]);sp.push(w3);vsel.push(pick);fails=0}else fails++}}return{pts,vsel,capped}}function bin(n,pts,vsel,reach){let minx=0;let minz=0;let maxx=0;let maxz=0;if(pts.length){minx=Math.min(...pts.map(p=>p[0]));maxx=Math.max(...pts.map(p=>p[0]));minz=Math.min(...pts.map(p=>p[1]));maxz=Math.max(...pts.map(p=>p[1]))}const B=Math.max(2*reach,(Math.max(maxx-minx,maxz-minz)+1)/256,1);const gx=Math.floor((maxx-minx)/B)+1;const gz=Math.floor((maxz-minz)/B)+1;const order=pts.map((_,i)=>i);const cellOf=i=>{const p=pts[i];return Math.floor((p[1]-minz)/B)*gx+Math.floor((p[0]-minx)/B)};order.sort((p,q)=>cellOf(p)-cellOf(q)||p-q);const copies=new Float32Array(COPY_W*4);const bins=new Float32Array(gx*gz*2);order.forEach((i,k)=>{const p=pts[i];copies.set([p[0],p[1],Math.floor(vsel[i]*VARIANTS),i],k*4);const c=cellOf(i);if(bins[c*2+1]===0)bins[c*2]=k;bins[c*2+1]=bins[c*2+1]+1});return{n,copies,bins,gx,gz,geom:[minx,minz,B,reach]}}var SOURCES={cells:cells_default,cone:cone_default,flat:flat_default,island:island_default,noise:noise_default};var UNSUPPORTED=new Set;var PRELUDE=`const vec3 iResolution = vec3(1.0); const float uSize = 1.0; const vec2 uOff = vec2(0.0); uniform float uPix;
+"use strict";(()=>{var FAR=[{op:"flat",level:1},{op:"carve",depth:1,with:[{op:"island",distance:0,angle:0,radius:2e4,falloff:1,height:1}]}];var MID=[{op:"flat",level:1},{op:"carve",depth:1,with:[{op:"island",distance:0,angle:0,radius:11e3,falloff:1,height:1}]}];var NEAR=[{op:"flat",level:1},{op:"carve",depth:1,with:[{op:"island",distance:0,angle:0,radius:2500,falloff:.5,height:1}]}];var TEMPLATES=[{name:"Hill in a ring of mountains",config:{version:6,land:[{op:"noise",seed:7,type:"gradient",scale:600,octaves:4,gain:.5,height:200},{op:"multiply",strength:1,with:NEAR},{op:"union",how:"sum",softness:0,lands:[[{op:"cone",seed:0,distance:0,angle:0,radius:150,height:70},{op:"blur",radius:8}],[{op:"noise",seed:11,type:"gradient",scale:70,octaves:5,gain:.65,height:5}],[{op:"noise",seed:5,type:"gradient",scale:1800,octaves:5,gain:.5,ridge:.4,height:450},{op:"multiply",strength:1,with:MID}],[{op:"noise",seed:3,type:"gradient",scale:5e3,octaves:6,gain:.5,ridge:.8,peaks:.3,height:2600},{op:"gullies",seed:0,scale:400,octaves:5,gain:.5,depth:90,sharpness:.7,branching:.8,slope:8},{op:"multiply",strength:1,with:FAR},{op:"multiply",strength:1,with:FAR}]]}],sea:-100,camera:{mode:"walk",yaw:0,pitch:0,time:17.5,place:"centre"}}},{name:"Shawn's favourite: scattered cones",config:{version:6,land:[{op:"flat",level:0},{op:"scatter",seed:1,spacing:305,evenness:0,how:"max",softness:.02,with:[{op:"cone",seed:0,radius:[150,210],height:[126.7,396]}]},{op:"blur",radius:12},{op:"curve",power:1.4,contrast:1.1,height:396},{op:"gullies",seed:0,scale:150,octaves:6,gain:.5,depth:15.84,sharpness:.6,branching:.6,slope:3},{op:"round",radius:9,amount:1}],sea:31.68,camera:{mode:"orbit",yaw:-324.24,pitch:9.4538,range:1697}}},{name:"Gullies, soft",config:{version:6,land:[{op:"noise",seed:0,type:"gradient",scale:625,octaves:2,gain:.5,height:72},{op:"gullies",seed:0,scale:300,octaves:6,gain:.45,depth:12.6,sharpness:.3,branching:0,slope:0}],sea:-36}},{name:"Gullies, branching",config:{version:6,land:[{op:"noise",seed:0,type:"gradient",scale:333.3,octaves:3,gain:.1,height:72},{op:"gullies",seed:0,scale:300,octaves:6,gain:.5,depth:12.6,sharpness:.7,branching:.9,slope:6}],sea:-21.6}},{name:"Gullies, sharp",config:{version:6,land:[{op:"noise",seed:0,type:"gradient",scale:333.3,octaves:3,gain:.1,height:72},{op:"gullies",seed:0,scale:240,octaves:6,gain:.5,depth:18,sharpness:.8,branching:.7,slope:4}],sea:-39.6}},{name:"Scatter: cones",config:{version:6,land:[{op:"flat",level:0},{op:"scatter",seed:1,spacing:220,evenness:.6,how:"max",softness:.02,with:[{op:"cone",seed:0,radius:[200,450],height:[108,270],distance:[0,400],angle:[0,360]}]},{op:"blur",radius:12},{op:"curve",power:1.4,contrast:1.1,height:270},{op:"gullies",seed:0,scale:80,octaves:6,gain:.5,depth:27,sharpness:.8,branching:.7,slope:4},{op:"round",radius:6,amount:1}],sea:124.2}},{name:"Shawn: cones, blur, curve, gullies, round",config:{version:6,land:[{op:"cone",radius:260,height:270,distance:156.2,angle:309.81},{op:"union",how:"max",softness:.02,lands:[[{op:"cone",radius:400,height:202.5,distance:291.5,angle:210.96}],[{op:"cone",radius:400,height:189,distance:317.6,angle:28.179}],[{op:"cone",radius:450,height:175.5,distance:223.6,angle:116.57}],[{op:"cone",radius:300,height:135,distance:388.3,angle:145.49}],[{op:"cone",radius:300,height:148.5,distance:390.5,angle:320.19}],[{op:"cone",radius:250,height:108,distance:380,angle:90}]]},{op:"blur",radius:12},{op:"curve",power:1.4,contrast:1.1,height:270},{op:"multiply",strength:.37,off:true,with:[{op:"noise",seed:3,type:"value",scale:220,octaves:2,gain:.5,ridge:1,height:1}]},{op:"gullies",seed:0,scale:80,octaves:6,gain:.5,depth:27,sharpness:.8,branching:.7,slope:4},{op:"round",radius:6,amount:1}],sea:124.2}},{name:"Ref 3A + round",config:{version:6,land:[{op:"cone",radius:1650,height:270,distance:468.6,angle:309.81},{op:"union",how:"max",softness:.02,lands:[[{op:"cone",radius:1200,height:202.5,distance:874.6,angle:210.96}],[{op:"cone",radius:1200,height:189,distance:952.9,angle:28.179}],[{op:"cone",radius:1350,height:175.5,distance:670.8,angle:116.57}],[{op:"cone",radius:900,height:135,distance:1165,angle:145.49}],[{op:"cone",radius:900,height:148.5,distance:1172,angle:320.19}],[{op:"cone",radius:750,height:108,distance:1140,angle:90}]]},{op:"warp",strength:36,with:[{op:"noise",seed:5,type:"gradient",scale:500,octaves:3,gain:.5,ridge:0,height:108}]},{op:"curve",power:1.3,contrast:1,height:270},{op:"multiply",strength:.25,with:[{op:"noise",seed:3,type:"gradient",scale:400,octaves:3,gain:.5,ridge:1,height:1}]},{op:"gullies",seed:0,scale:300,octaves:6,gain:.5,depth:18.9,sharpness:.7,branching:.9,slope:6},{op:"round",radius:30,amount:1}],sea:0,camera:{mode:"orbit",yaw:28.648,pitch:34.377,range:3200}}},{name:"Ref 3A: spurs (warp + coarse ridged), sharp gullies",config:{version:6,land:[{op:"cone",radius:1650,height:270,distance:468.6,angle:309.81},{op:"union",how:"max",softness:.02,lands:[[{op:"cone",radius:1200,height:202.5,distance:874.6,angle:210.96}],[{op:"cone",radius:1200,height:189,distance:952.9,angle:28.179}],[{op:"cone",radius:1350,height:175.5,distance:670.8,angle:116.57}],[{op:"cone",radius:900,height:135,distance:1165,angle:145.49}],[{op:"cone",radius:900,height:148.5,distance:1172,angle:320.19}],[{op:"cone",radius:750,height:108,distance:1140,angle:90}]]},{op:"warp",strength:36,with:[{op:"noise",seed:5,type:"gradient",scale:500,octaves:3,gain:.5,ridge:0,height:108}]},{op:"curve",power:1.3,contrast:1,height:270},{op:"multiply",strength:.25,with:[{op:"noise",seed:3,type:"gradient",scale:400,octaves:3,gain:.5,ridge:1,height:1}]},{op:"gullies",seed:0,scale:300,octaves:6,gain:.5,depth:18.9,sharpness:.7,branching:.9,slope:6}],sea:0,camera:{mode:"orbit",yaw:28.648,pitch:34.377,range:3200}}},{name:"Ref 3B: spurs, soft gullies",config:{version:6,land:[{op:"cone",radius:1650,height:270,distance:468.6,angle:309.81},{op:"union",how:"max",softness:.02,lands:[[{op:"cone",radius:1200,height:202.5,distance:874.6,angle:210.96}],[{op:"cone",radius:1200,height:189,distance:952.9,angle:28.179}],[{op:"cone",radius:1350,height:175.5,distance:670.8,angle:116.57}],[{op:"cone",radius:900,height:135,distance:1165,angle:145.49}],[{op:"cone",radius:900,height:148.5,distance:1172,angle:320.19}],[{op:"cone",radius:750,height:108,distance:1140,angle:90}]]},{op:"warp",strength:36,with:[{op:"noise",seed:5,type:"gradient",scale:500,octaves:3,gain:.5,ridge:0,height:108}]},{op:"curve",power:1.3,contrast:1,height:270},{op:"multiply",strength:.25,with:[{op:"noise",seed:3,type:"gradient",scale:400,octaves:3,gain:.5,ridge:1,height:1}]},{op:"gullies",seed:0,scale:300,octaves:6,gain:.5,depth:12.6,sharpness:.3,branching:.3,slope:0}],sea:0,camera:{mode:"orbit",yaw:28.648,pitch:34.377,range:3200}}},{name:"Ref 3C: spurs, gullies + fine grain",config:{version:6,land:[{op:"cone",radius:1650,height:270,distance:468.6,angle:309.81},{op:"union",how:"max",softness:.02,lands:[[{op:"cone",radius:1200,height:202.5,distance:874.6,angle:210.96}],[{op:"cone",radius:1200,height:189,distance:952.9,angle:28.179}],[{op:"cone",radius:1350,height:175.5,distance:670.8,angle:116.57}],[{op:"cone",radius:900,height:135,distance:1165,angle:145.49}],[{op:"cone",radius:900,height:148.5,distance:1172,angle:320.19}],[{op:"cone",radius:750,height:108,distance:1140,angle:90}]]},{op:"warp",strength:36,with:[{op:"noise",seed:5,type:"gradient",scale:500,octaves:3,gain:.5,ridge:0,height:108}]},{op:"curve",power:1.3,contrast:1,height:270},{op:"multiply",strength:.25,with:[{op:"noise",seed:3,type:"gradient",scale:400,octaves:3,gain:.5,ridge:1,height:1}]},{op:"gullies",seed:0,scale:240,octaves:6,gain:.5,depth:27,sharpness:.8,branching:.7,slope:4}],sea:0,camera:{mode:"orbit",yaw:28.648,pitch:34.377,range:3200}}},{name:"Ref: cones, ridged multiply, erosion",config:{version:6,land:[{op:"cone",radius:1650,height:270,distance:468.6,angle:309.81},{op:"union",how:"max",softness:.02,lands:[[{op:"cone",radius:1200,height:202.5,distance:874.6,angle:210.96}],[{op:"cone",radius:1200,height:189,distance:952.9,angle:28.179}],[{op:"cone",radius:1350,height:175.5,distance:670.8,angle:116.57}],[{op:"cone",radius:900,height:135,distance:1165,angle:145.49}],[{op:"cone",radius:900,height:148.5,distance:1172,angle:320.19}],[{op:"cone",radius:750,height:108,distance:1140,angle:90}]]},{op:"curve",power:1.3,contrast:1,height:270},{op:"multiply",strength:.25,with:[{op:"noise",seed:3,type:"gradient",scale:600,octaves:2,gain:.5,ridge:1,height:1}]},{op:"gullies",seed:0,scale:240,octaves:6,gain:.5,depth:27,sharpness:.8,branching:.7,slope:4}],sea:0,camera:{mode:"orbit",yaw:28.648,pitch:34.377,range:3200}}},{name:"Ref: cells as peaks, erosion",config:{version:6,land:[{op:"cells",seed:4,mode:"peak",scale:500,jitter:.9,sharpness:.5,height:270},{op:"curve",power:1.3,contrast:1,height:270},{op:"multiply",strength:.25,with:[{op:"noise",seed:3,type:"gradient",scale:600,octaves:2,gain:.5,ridge:1,height:1}]},{op:"gullies",seed:0,scale:240,octaves:6,gain:.5,depth:27,sharpness:.8,branching:.7,slope:4}],sea:0,camera:{mode:"orbit",yaw:28.648,pitch:34.377,range:3200}}},{name:"Ref: sharp cones, erosion",config:{version:6,land:[{op:"cone",radius:1650,height:270,distance:468.6,angle:309.81},{op:"union",how:"max",softness:0,lands:[[{op:"cone",radius:1200,height:202.5,distance:874.6,angle:210.96}],[{op:"cone",radius:1200,height:189,distance:952.9,angle:28.179}],[{op:"cone",radius:1350,height:175.5,distance:670.8,angle:116.57}],[{op:"cone",radius:900,height:135,distance:1165,angle:145.49}],[{op:"cone",radius:900,height:148.5,distance:1172,angle:320.19}],[{op:"cone",radius:750,height:108,distance:1140,angle:90}]]},{op:"curve",power:1.5,contrast:1,height:270},{op:"multiply",strength:0,with:[{op:"noise",seed:3,type:"gradient",scale:300,octaves:2,gain:.5,ridge:1,height:1}]},{op:"gullies",seed:0,scale:240,octaves:6,gain:.5,depth:27,sharpness:.8,branching:.7,slope:4}],sea:0,camera:{mode:"orbit",yaw:28.648,pitch:34.377,range:3200}}},{name:"Sharp massifs (reference)",config:{version:6,land:[{op:"noise",seed:2,type:"gradient",scale:1e3,octaves:3,gain:.35,ridge:1,damping:1,peaks:.3,height:129.6},{op:"curve",power:2.2,contrast:1.3,height:324},{op:"gullies",seed:0,scale:240,octaves:6,gain:.5,depth:32.4,sharpness:.8,branching:.7,slope:4}],sea:-162,camera:{mode:"orbit",yaw:28.648,pitch:34.377,range:3200}}},{name:"Elevated-style",config:{version:6,land:[{op:"noise",seed:0,type:"gradient",scale:416.7,octaves:7,gain:.5,damping:1,height:72}],sea:-32.4}},{name:"Elevated + sharp gullies",config:{version:6,land:[{op:"noise",seed:0,type:"gradient",scale:416.7,octaves:7,gain:.5,damping:1,height:72},{op:"gullies",seed:0,scale:240,octaves:6,gain:.5,depth:18,sharpness:.8,branching:.7,slope:4}],sea:-36}},{name:"Branching gullies + soft detail",config:{version:6,land:[{op:"noise",seed:0,type:"gradient",scale:333.3,octaves:3,gain:.1,height:72},{op:"gullies",seed:0,scale:300,octaves:6,gain:.5,depth:12.6,sharpness:.7,branching:.9,slope:6},{op:"detail",cutoff:50,strength:1,with:[{op:"noise",seed:0,type:"gradient",scale:625,octaves:2,gain:.5,height:72},{op:"gullies",seed:0,scale:300,octaves:6,gain:.45,depth:12.6,sharpness:.3,branching:0,slope:0}]}],sea:-27}},{name:"Elevated, sharp gullies, soft detail",config:{version:6,land:[{op:"noise",seed:0,type:"gradient",scale:416.7,octaves:7,gain:.5,damping:1,height:72},{op:"gullies",seed:0,scale:240,octaves:6,gain:.5,depth:18,sharpness:.8,branching:.7,slope:4},{op:"detail",cutoff:50,strength:1,with:[{op:"noise",seed:0,type:"gradient",scale:625,octaves:2,gain:.5,height:72},{op:"gullies",seed:0,scale:300,octaves:6,gain:.45,depth:12.6,sharpness:.3,branching:0,slope:0}]}],sea:-36}},{name:"Elevated + branching gullies",config:{version:6,land:[{op:"noise",seed:0,type:"gradient",scale:416.7,octaves:7,gain:.5,damping:1,height:72},{op:"gullies",seed:0,scale:300,octaves:6,gain:.5,depth:12.6,sharpness:.7,branching:.9,slope:6}],sea:-36}},{name:"Ridged + sharp gullies + curve",config:{version:6,land:[{op:"noise",seed:0,type:"gradient",scale:333.3,octaves:6,gain:.5,ridge:1,peaks:1,warp:.3,height:72},{op:"gullies",seed:0,scale:240,octaves:6,gain:.5,depth:18,sharpness:.8,branching:.7,slope:4},{op:"curve",power:1.4,contrast:1.1,height:180}],sea:-36}},{name:"Gradient noise + soft gullies + branching detail",config:{version:6,land:[{op:"noise",seed:0,type:"gradient",scale:333.3,octaves:3,gain:.1,height:72},{op:"gullies",seed:0,scale:300,octaves:6,gain:.45,depth:12.6,sharpness:.3,branching:0,slope:0},{op:"detail",cutoff:50,strength:1,with:[{op:"noise",seed:0,type:"gradient",scale:333.3,octaves:3,gain:.1,height:72},{op:"gullies",seed:0,scale:300,octaves:6,gain:.5,depth:12.6,sharpness:.7,branching:.9,slope:6}]}],sea:-36}},{name:"Cone + max, sharp gullies",config:{version:6,land:[{op:"cone",radius:1650,distance:335.4,angle:153.43,height:180},{op:"union",how:"max",softness:.12,lands:[[{op:"noise",seed:2,type:"gradient",scale:350,octaves:5,gain:.5,height:72}]]},{op:"gullies",seed:0,scale:240,octaves:6,gain:.5,depth:18,sharpness:.8,branching:.7,slope:4}],sea:45}},{name:"Archipelago",config:{version:6,land:[{op:"noise",seed:4,type:"gradient",scale:300,octaves:6,gain:.5,ridge:.2,height:72},{op:"multiply",strength:1,with:[{op:"island",radius:1425,falloff:.7,distance:0,height:1}]},{op:"gullies",seed:0,scale:300,octaves:6,gain:.45,depth:12.6,sharpness:.3,branching:0,slope:0}],sea:-9}},{name:"Warped ridges",config:{version:6,land:[{op:"noise",seed:0,type:"gradient",scale:333.3,octaves:6,gain:.5,ridge:1,peaks:1,warp:0,height:72},{op:"warp",strength:192,with:[{op:"noise",seed:1,type:"gradient",scale:700,octaves:3,gain:.5,height:72}]},{op:"gullies",seed:0,scale:240,octaves:6,gain:.5,depth:18,sharpness:.8,branching:.7,slope:4}],sea:-36}},{name:"Ridges, soft gullies",config:{version:6,land:[{op:"noise",seed:0,type:"gradient",scale:333.3,octaves:6,gain:.5,ridge:1,peaks:1,warp:.3,height:72},{op:"gullies",seed:0,scale:300,octaves:4,gain:.5,depth:12.6,sharpness:.3,branching:.3,slope:0}],sea:-36}},{name:"Cells ridges + gullies",config:{version:6,land:[{op:"cells",seed:0,mode:"F2-F1",scale:300,jitter:1,sharpness:.5,height:180},{op:"gullies",seed:0,scale:300,octaves:6,gain:.5,depth:12.6,sharpness:.3,branching:.3,slope:0}],sea:54}},{name:"Cells F2-F1 + sharp gullies",config:{version:6,land:[{op:"cells",seed:0,mode:"F2-F1",scale:300,jitter:1,sharpness:.5,height:180},{op:"gullies",seed:0,scale:240,octaves:6,gain:.5,depth:18,sharpness:.8,branching:.7,slope:4}],sea:45}},{name:"Noise + carve with cells (canyons)",config:{version:6,land:[{op:"noise",seed:0,type:"gradient",scale:416.7,octaves:7,gain:.5,damping:1,height:72},{op:"carve",depth:.35,with:[{op:"cells",seed:1,mode:"F2-F1",scale:300,jitter:1,sharpness:.6,height:180}]}],sea:-45}},{name:"Ridged + replace by slope with cells (mesas)",config:{version:6,land:[{op:"noise",seed:0,type:"gradient",scale:333.3,octaves:6,gain:.5,ridge:1,peaks:1,warp:.3,height:72},{op:"replace",slope:24,height:8e3,softness:.3,with:[{op:"cells",seed:2,mode:"smooth",scale:350,jitter:.9,sharpness:.6,height:180}]}],sea:-54}}];var clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));var sentence=s=>s.charAt(0).toUpperCase()+s.slice(1);function el(tag,cls="",text=""){const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e}function sized(cv){const dpr=window.devicePixelRatio||1;const w3=cv.clientWidth;const h=cv.clientHeight;if(!w3||!h)return null;if(cv.width!==Math.round(w3*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w3*dpr);cv.height=Math.round(h*dpr)}const c=cv.getContext("2d");if(!c)return null;c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w3,h);return{c,w:w3,h}}function clock(h,long=false){const m=Math.round((h%24+24)%24*60)%1440;if(long&&m===0)return"midnight";if(long&&m===720)return"noon";const hr=Math.floor(m/60)%12||12;return`${hr}${m%60?`:${String(m%60).padStart(2,"0")}`:""} ${m<720?"am":"pm"}`}function row(label,...ctl){const r2=el("div","row");if(label)r2.append(el("span","lab",label));const c=el("div","ctl");c.append(...ctl);r2.append(c);if(!label)r2.classList.add("bare");return r2}function chip(text,run){const b=el("button","btn chip",text);b.type="button";b.onclick=run;return b}var lit=(b,on)=>{b.classList.toggle("on",on)};function slider(o){const to=o.to??(p=>p);const from=o.from??(v=>v);const ins=(Array.isArray(o.value)?o.value:[o.value]).map(()=>{const i=el("input");i.type="range";i.min=String(o.min);i.max=String(o.max);i.step=String(o.step);i.setAttribute("aria-label",o.label);return i});const paint=()=>{for(const i of ins)i.style.setProperty("--p",`${(Number(i.value)-o.min)/(o.max-o.min)*100}%`)};const write=v=>{[v].flat().forEach((x,n)=>{const i=ins[n];if(i)i.value=String(from(x))});paint()};for(const i of ins)i.oninput=()=>{paint();o.input(ins.map(j=>to(Number(j.value))))};write(o.value);return{inputs:ins,write}}var wrap=d=>((d+180)%360+360)%360-180;function createCompass(src){const cv=el("canvas");cv.id="compass";cv.tabIndex=0;cv.setAttribute("role","slider");cv.setAttribute("aria-label","compass: arrows turn, S faces the sun, M the moon");cv.setAttribute("aria-valuemin","0");cv.setAttribute("aria-valuemax","360");document.body.append(cv);let hit=[];let lastYaw=null;let idle=0;let glide=0;const wake=(ms=2800)=>{cv.classList.add("awake");clearTimeout(idle);idle=window.setTimeout(()=>cv.classList.remove("awake"),ms)};const draw=()=>{const s=sized(cv);if(!s)return;const{c,w:w3}=s;const hd=src.yaw();const ppd=w3/180;const fade=x=>clamp((Math.min(x,w3-x)-14)/36,0,1);c.shadowColor="rgba(0,0,0,.55)";c.shadowBlur=3;c.lineCap="round";c.textAlign="center";c.textBaseline="alphabetic";c.strokeStyle="#fff";c.fillStyle="#fff";c.lineWidth=1.4;for(let d=Math.floor((hd-92)/5)*5;d<=hd+92;d+=5){const x=w3/2+(d-hd)*ppd;const e=fade(x);if(e<=0)continue;const n=(d%360+360)%360;const card=n%90===0;const inter=n%45===0;const ten=n%15===0;c.globalAlpha=e*(card?.95:ten?.8:.45);c.beginPath();c.moveTo(x,1);c.lineTo(x,card?11:inter?9:ten?7:4);c.stroke();if(inter){c.font=card?"600 14px system-ui, sans-serif":"12px system-ui, sans-serif";c.globalAlpha=e*(card?1:.75);c.fillText(["N","NE","E","SE","S","SW","W","NW"][n/45]??"",x,26)}}c.globalAlpha=1;c.fillStyle="#f2c46d";c.beginPath();c.moveTo(w3/2-4,0);c.lineTo(w3/2+4,0);c.lineTo(w3/2,6);c.fill();hit=[];for(const m of src.marks()){const a=m.elevation>=0?1:m.elevation>-18?.35:0;if(!a)continue;const dx=wrap(m.bearing-hd);const x=clamp(w3/2+dx*ppd,18,w3-18);const y=35;hit.push({x,b:hd+dx});c.globalAlpha=a;c.shadowBlur=m.kind==="sun"?8:4;c.shadowColor=m.kind==="sun"?"rgba(242,196,109,.9)":"rgba(180,200,230,.7)";c.beginPath();if(m.kind==="sun"){c.fillStyle="#f2c46d";c.arc(x,y,5.5,0,7);c.fill()}else{c.fillStyle="#e4ebf5";c.arc(x,y,6,0,7);c.arc(x+3,y-1.6,5,0,7,true);c.fill("evenodd")}if(Math.abs(dx*ppd)>w3/2-18){c.shadowBlur=0;c.strokeStyle="#fff";c.lineWidth=1.6;c.beginPath();const k=dx>0?1:-1;c.moveTo(x+k*11,y-4);c.lineTo(x+k*15,y);c.lineTo(x+k*11,y+4);c.stroke()}}c.globalAlpha=1;c.shadowBlur=0};const update=()=>{const deg=(src.yaw()%360+360)%360;cv.setAttribute("aria-valuenow",String(Math.round(deg)));cv.setAttribute("aria-valuetext",`${Math.round(deg)} degrees, ${["north","northeast","east","southeast","south","southwest","west","northwest"][Math.round(deg/45)%8]}`);if(lastYaw!==null&&Math.abs(src.yaw()-lastYaw)>.005)wake(2e3);lastYaw=src.yaw();draw()};const faceTo=deg=>{cancelAnimationFrame(glide);const from=src.yaw();const by=wrap(deg-from);const t0=performance.now();const go=now=>{const k=clamp((now-t0)/400,0,1);src.turn(from+by*(1-(1-k)**3));if(k<1)glide=requestAnimationFrame(go)};glide=requestAnimationFrame(go)};let drag=null;cv.addEventListener("pointerdown",e=>{cancelAnimationFrame(glide);cv.setPointerCapture(e.pointerId);wake(6e3);drag={x:e.clientX,yaw:src.yaw(),t:performance.now(),moved:false}});cv.addEventListener("pointermove",e=>{if(!drag)return;const dx=e.clientX-drag.x;if(Math.abs(dx)>5)drag.moved=true;if(drag.moved)src.turn(drag.yaw-dx/(cv.clientWidth/180))});cv.addEventListener("pointerup",e=>{const d=drag;drag=null;if(!d||d.moved||performance.now()-d.t>400)return;const px=e.clientX-cv.getBoundingClientRect().left;let best=null;for(const m of hit)if(Math.abs(m.x-px)<24&&(!best||Math.abs(m.x-px)<Math.abs(best.x-px)))best=m;if(best)faceTo(best.b)});cv.addEventListener("pointercancel",()=>{drag=null});cv.addEventListener("wheel",e=>{e.preventDefault();wake();src.turn(src.yaw()+(Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY)*.1)},{passive:false});cv.addEventListener("pointerenter",()=>wake(4e3));cv.addEventListener("focus",()=>wake(6e3));cv.addEventListener("keydown",e=>{const by=e.shiftKey?15:3;const kind=e.key==="s"?"sun":e.key==="m"?"moon":"";if(e.key==="ArrowLeft")src.turn(src.yaw()-by);else if(e.key==="ArrowRight")src.turn(src.yaw()+by);else if(kind){const m=src.marks().find(x=>x.kind===kind);if(m)faceTo(m.bearing)}else return;e.preventDefault();e.stopPropagation();wake(4e3)});wake(5e3);new ResizeObserver(update).observe(cv);return{update}}var migrateConfig=(function(){const isObj=x=>x!==null&&typeof x==="object"&&!Array.isArray(x);const OLD={noise:{scale:.4},cells:{scale:.3},gullies:{scale:.15},cone:{radius:.45},blur:{radius:.03},sharpen:{radius:.02},round:{radius:.01},detail:{cutoff:.05},regions:{cell:.4},warp:{strength:1},scatter:{spacing:.22}};function migrateUnits(cfg,N){const size=typeof cfg.size==="number"?cfg.size:3,Lw=size/2,p5=x=>+x.toPrecision(5);const each=(v,f3)=>Array.isArray(v)?v.map(x=>typeof x==="number"?p5(f3(x)):x):typeof v==="number"?p5(f3(v)):v;const conv=(st,o,key2,f3)=>{const v=st[key2]??OLD[st.op]?.[key2];if(v!==void 0)o[key2]=each(v,f3)};const mid=v=>Array.isArray(v)?(v[0]+v[1])/2:typeof v==="number"?v:0;const land=list=>Array.isArray(list)?list.map(step):list;function step(st){if(!isObj(st))return st;const o={...st};if(st.with!==void 0)o.with=land(st.with);if(st.lands!==void 0)o.lands=Array.isArray(st.lands)?st.lands.map(land):st.lands;switch(st.op){case"noise":case"cells":conv(st,o,"scale",v=>v/Lw);break;case"gullies":conv(st,o,"scale",v=>v*2);if("angle"in st){o.slope=st.angle;delete o.angle}break;case"thermal":if("angle"in st){o.slope=st.angle;delete o.angle}break;case"cone":{const x=mid(st.x)*2,z=mid(st.z)*2;delete o.x;delete o.z;o.distance=p5(Math.hypot(x,z));o.angle=p5((Math.atan2(z,x)*180/Math.PI+360)%360);conv(st,o,"radius",v=>v*2);break}case"blur":case"sharpen":conv(st,o,"radius",v=>v/Lw);break;case"round":conv(st,o,"radius",v=>v*2);break;case"detail":conv(st,o,"cutoff",v=>v/Lw);break;case"regions":conv(st,o,"cell",v=>v*size*2);break;case"warp":conv(st,o,"strength",v=>v*.08);break;case"island-mask":return{op:"multiply",strength:1,with:[{op:"island",radius:st.radius??.9,falloff:st.falloff??.5}],...st.off?{off:true}:{}};case"scatter":{conv(st,o,"spacing",v=>v/Lw);const area=typeof st.area==="number"?st.area:.8,kid=Array.isArray(o.with)&&isObj(o.with[0])?{...o.with[0]}:null;delete o.area;if(kid&&(kid.op==="cone"||kid.op==="island")){kid.distance=[0,area];kid.angle=[0,360];o.with=[kid,...o.with.slice(1)]}else if(area<1)N.push("scatter: its area has no place on this land, so it is dropped");break}}return o}const out={...cfg,land:land(cfg.land),version:2};if(isObj(cfg.camera)){const c={...cfg.camera},deg=v=>p5(v*180/Math.PI);if(typeof c.yaw==="number")c.yaw=deg(c.yaw);if(typeof c.pitch==="number")c.pitch=deg(c.pitch);if(typeof c.distance==="number")c.distance=p5(c.distance/Lw);out.camera=c}return out}const V2={noise:{scale:.27},cells:{scale:.2},gullies:{scale:.3,depth:.05},cone:{distance:0,radius:.9},island:{distance:0,radius:.8},blur:{radius:.02},sharpen:{radius:.013},round:{radius:.02},detail:{cutoff:.033},regions:{cell:.8},warp:{strength:.08},scatter:{spacing:.15},carve:{depth:.3}};const LEN3={noise:["scale"],cells:["scale"],gullies:["scale"],cone:["distance","radius"],island:["distance","radius"],blur:["radius"],sharpen:["radius"],round:["radius"],detail:["cutoff"],regions:["cell"],warp:["strength"],scatter:["spacing"]};function toV3(cfg,N){if(cfg.version===void 0)cfg=migrateUnits(cfg,[]);const size=(typeof cfg.size==="number"?cfg.size:3)*1e3,height=(typeof cfg.height==="number"?cfg.height:1)*1e3,Lm=size/2,p4=x=>+x.toPrecision(4);const each=(v,f3)=>Array.isArray(v)?v.map(x=>typeof x==="number"?p4(f3(x)):x):typeof v==="number"?p4(f3(v)):v;const land=(list,kid)=>Array.isArray(list)?list.map((x,i)=>step(x,kid&&i===0)):list;function step(st,kid){if(!isObj(st))return st;const o={...st};if(st.with!==void 0)o.with=land(st.with,st.op==="scatter");if(st.lands!==void 0)o.lands=Array.isArray(st.lands)?st.lands.map(land):st.lands;for(const key2 of LEN3[st.op]??[]){const v=st[key2]??(kid&&key2==="distance"?void 0:V2[st.op]?.[key2]);if(v!==void 0)o[key2]=each(v,x=>x*Lm)}for(const key2 of st.op==="gullies"||st.op==="carve"?["depth"]:[]){const v=st[key2]??V2[st.op][key2];o[key2]=each(v,x=>x*.18*height)}return o}const out={...cfg,land:land(cfg.land),version:3,size,height};if(isObj(cfg.camera)&&typeof cfg.camera.distance==="number")out.camera={...cfg.camera,distance:p4(cfg.camera.distance*Lm)};return out}function toV4(cfg){const H=typeof cfg.height==="number"?cfg.height:2200,U=.18*H,p4=x=>+x.toPrecision(4);const hv=(v,k)=>Array.isArray(v)?v.map(x=>p4(x*k)):typeof v==="number"?p4(v*k):v;const land=(list,ctx)=>Array.isArray(list)?list.map(st=>step(st,ctx)):list;function step(st,ctx){if(!isObj(st))return st;const o={...st};if(st.with!==void 0)o.with=land(st.with,st.op==="multiply"||st.op==="mask"?"factor":"metres");if(st.lands!==void 0)o.lands=Array.isArray(st.lands)?st.lands.map(l=>land(l,"metres")):st.lands;switch(st.op){case"noise":o.height=ctx==="factor"?1:p4(.4*U);break;case"cells":o.height=ctx==="factor"?1:p4(U);break;case"island":o.height=ctx==="factor"?1:p4(U);break;case"cone":o.height=hv(st.height??1,U);break;case"flat":o.level=hv(st.level??0,U);break;case"curve":o.height=p4(U);break;case"terraces":o.height=p4(U/(st.steps??6));delete o.steps;break;case"replace":o.threshold=(st.by??"slope")==="height"?p4((st.threshold??.45)*U):p4((st.threshold??.45)*60);break;case"carve":o.depth=p4((st.depth??.3*.18*2200)/U);break}return o}const first=Array.isArray(cfg.land)&&isObj(cfg.land[0])?cfg.land[0].op:"",sea=typeof cfg.sea==="number"?cfg.sea:.3;const out={...cfg,version:4,land:land(cfg.land,"metres"),sea:p4(first==="noise"?(sea-.5)*U:sea*U)};delete out.height;if(isObj(cfg.camera)){const c=cfg.camera;out.camera=c.mode==="orbit"?{mode:"orbit",yaw:c.yaw,pitch:c.pitch,...c.distance!==void 0?{range:c.distance}:{}}:{mode:"walk",distance:0,angle:0,yaw:c.yaw,pitch:c.pitch};for(const k of Object.keys(out.camera))if(out.camera[k]===void 0)delete out.camera[k]}return out}function toV5(cfg){const land=list=>Array.isArray(list)?list.map(step):list;function step(st){if(!isObj(st))return st;const o={...st};if(st.with!==void 0)o.with=land(st.with);if(st.lands!==void 0)o.lands=Array.isArray(st.lands)?st.lands.map(land):st.lands;if(st.op==="replace"){const by=st.by??"slope",thr=st.threshold??(by==="slope"?27:8e3);delete o.by;delete o.threshold;if(by==="slope"){o.slope=thr;o.height=8e3}else{o.slope=90;o.height=thr}}return o}const out={...cfg,version:5,land:land(cfg.land)};delete out.size;return out}function toV6(cfg){const out={...cfg,version:6};const sky=isObj(cfg.sky)?{...cfg.sky}:cfg.sky;if(isObj(sky)&&"time"in sky){out.camera={...isObj(cfg.camera)?cfg.camera:{mode:"walk"},time:sky.time};delete sky.time;out.sky=sky}return out}function migrateConfig2(cfg,N){if(!isObj(cfg))return cfg;const v=cfg.version;const out=toV6(v===5?cfg:toV5(v===4?cfg:toV4(v===3?cfg:toV3(cfg,[]))));N.push("this config was in an earlier version; converted to version 6 (every height in metres, sea a level in metres, a walk camera placed by distance and angle, the orbit camera's distance now range, no size: the land is built to a fixed radius, replace takes a slope and a height, the time of day in the camera)");return out}return migrateConfig2})();function toConfig(raw){const notes=[];const c=raw.version===void 0||raw.version<6?migrateConfig(raw,notes):raw;const cam=c.camera??{};return{config:{land:c.land,sea:c.sea??0,place:cam.place??{distance:cam.distance??0,angle:cam.angle??0},sky:c.sky,time:cam.time??17.5},view:{yaw:cam.yaw??0,pitch:cam.pitch??0,...cam.fov===void 0?{}:{fov:cam.fov}},notes}}var bar=null;var timer=0;function say(text,actions=[],ms=0){if(typeof document==="undefined"||!document.body)return;if(!bar){bar=el("div","glass");bar.id="message";bar.setAttribute("role","status");document.body.append(bar)}clearTimeout(timer);bar.replaceChildren(el("span","words",text));for(const[word,run]of actions){const b=el("button","btn",word);b.type="button";b.onclick=run;bar.append(b)}bar.hidden=false;if(ms)timer=window.setTimeout(clear,ms)}function clear(){clearTimeout(timer);if(bar)bar.hidden=true}var problems=[];var listeners=[];var onProblem=f3=>{listeners.push(f3)};function problem(text,fatal=false){if(problems.includes(text))return;problems.push(text);if(fatal)say(text,[["Reload",()=>location.reload()]]);for(const f3 of listeners)f3()}var limits=[];var limit=text=>{if(!limits.includes(text))limits.push(text)};addEventListener("error",e=>problem(`error: ${e.message} (${(e.filename??"").split("/").pop()}:${e.lineno})`));addEventListener("unhandledrejection",e=>problem(`error: ${e.reason instanceof Error?e.reason.message:String(e.reason)}`));function complete(gl,name){const s=gl.checkFramebufferStatus(gl.FRAMEBUFFER);if(s!==gl.FRAMEBUFFER_COMPLETE)problem(`framebuffer ${name} incomplete (0x${s.toString(16)})`)}var TIERS=[{dpr:1.5,sky:.55,fall:1,rays:true},{dpr:1.25,sky:.45,fall:.5,rays:false},{dpr:1,sky:.35,fall:.25,rays:false}];var BUDGET_MS=1e3/60;var DROP_MS=1e3;var RISE_MS=5e3;var RISE_UNDER=.6;var SLACK=1.15;var KEY="terrain2.tier";var stored=()=>{try{const s=localStorage.getItem(KEY);const v=Number(s);return s!==null&&v>=0&&v<TIERS.length?v:null}catch{return null}};function createGovernor(gl,touch4,change){const timer2=gl.getExtension("EXT_disjoint_timer_query_webgl2");let tier=stored()??(touch4?1:0);let ceiling=0;let pinned=false;let held=0;let samples=[];let lastChange=-1e9;let lastRise=-1e9;let prev=-1e9;let open=null;const waiting=[];const set=(t,now)=>{tier=Math.max(0,Math.min(TIERS.length-1,t));samples=[];lastChange=now;try{localStorage.setItem(KEY,String(tier))}catch{}change()};const median=a=>[...a].sort((x,y)=>x-y)[a.length>>1];const push=(now,ms)=>{samples.push([now,ms]);while(samples.length&&samples[0][0]<now-RISE_MS)samples.shift();if(pinned||held||now-lastChange<DROP_MS)return;const within=span=>samples.filter(s=>s[0]>now-span).map(s=>s[1]);const budget=BUDGET_MS*(timer2?1:SLACK);const d=within(DROP_MS);if(d.length>=8&&median(d)>budget&&tier<TIERS.length-1){if(now-lastRise<3e4)ceiling=Math.max(ceiling,tier+1);set(tier+1,now);return}const r2=within(RISE_MS);if(now-lastChange>=(timer2?RISE_MS:6e4)&&r2.length>=(timer2?20:120)){if(median(r2)<BUDGET_MS*RISE_UNDER&&tier>ceiling){lastRise=now;set(tier-1,now)}}};return{get tier(){return tier},get knobs(){return TIERS[tier]},get pinned(){return pinned},get timer(){return!!timer2},pin(t){pinned=t!==null;if(t!==null)set(t,performance.now());else samples=[]},hold(down){held=Math.max(0,held+(down?1:-1));if(!held)samples=[]},begin(){if(timer2&&!open&&waiting.length<8){open=gl.createQuery();gl.beginQuery(timer2.TIME_ELAPSED_EXT,open)}},end(now){if(timer2&&open){gl.endQuery(timer2.TIME_ELAPSED_EXT);waiting.push(open);open=null}else if(!timer2){if(now-prev<50)push(now,now-prev);prev=now}while(waiting.length&&gl.getQueryParameter(waiting[0],gl.QUERY_RESULT_AVAILABLE)){const q=waiting.shift();const bad=timer2?gl.getParameter(timer2.GPU_DISJOINT_EXT):false;if(!bad)push(now,gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6);gl.deleteQuery(q)}}}}function program(gl,vs,fs,name,feedback){const b=build(gl,vs,fs,name,feedback);if(!linked(gl,b,true))throw new Error(`${name}: ${b.error}`);return b.prog}function build(gl,vs,fs,name,feedback){const sh=(type,src)=>{const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);return s};const b={prog:gl.createProgram(),vs:sh(gl.VERTEX_SHADER,vs),fs:sh(gl.FRAGMENT_SHADER,fs),name,error:"",state:"building"};gl.attachShader(b.prog,b.vs);gl.attachShader(b.prog,b.fs);if(feedback)gl.transformFeedbackVaryings(b.prog,feedback,gl.INTERLEAVED_ATTRIBS);gl.linkProgram(b.prog);return b}function linked(gl,b,wait=false){if(b.state!=="building")return b.state==="linked";const par=gl.getExtension("KHR_parallel_shader_compile");if(!wait&&par&&!gl.getProgramParameter(b.prog,par.COMPLETION_STATUS_KHR))return null;const line=log=>(log??"").split("\n")[0];if(gl.getProgramParameter(b.prog,gl.LINK_STATUS)){b.state="linked"}else{b.state="failed";const bad=!gl.getShaderParameter(b.vs,gl.COMPILE_STATUS)?`shader: ${line(gl.getShaderInfoLog(b.vs))}`:!gl.getShaderParameter(b.fs,gl.COMPILE_STATUS)?`shader: ${line(gl.getShaderInfoLog(b.fs))}`:`program: ${line(gl.getProgramInfoLog(b.prog))}`;b.error=`${b.name} ${bad}`;problem(b.error)}gl.deleteShader(b.vs);gl.deleteShader(b.fs);return b.state==="linked"}function locations(gl,p){const m=new Map;return n=>{if(!m.has(n))m.set(n,gl.getUniformLocation(p,n));return m.get(n)??null}}var cells_default="// cells.glsl: our own, from Worley's cellular noise (1996) and Quilez's smooth Voronoi article. One feature point per lattice cell, moved by `jitter`.\n// Uniforms uV (the op's order): mode (0 F1, 1 F2-F1, 2 smooth), scale (cell size, in L: the land's radius; the grid is land-centred), jitter (0 a plain grid .. 1 free), sharpness (0..1). uSeed shifts the points.\n// F1 (distance to the nearest point) makes basins ringed by ridges; F2-F1 is 0 on the border between two cells, so its inverse gives sharp ridgelines\n// with a little height per cell; smooth blends each cell's own random height with weights exp(-k d^2), which gives flat plateaus and soft cliffs.\nvec2 chash2(vec2 c, float seed) {\n  uvec2 q = uvec2(ivec2(c) + 4096) * uvec2(1597334677u, 3812015801u) ^ uvec2(uint(seed * 7.0 + 3.0) * 2654435761u, 374761393u);\n  q = (q.x ^ q.y) * uvec2(1103515245u, 134775813u) ^ q.yx;\n  q = (q ^ (q >> 15)) * uvec2(2246822519u, 3266489917u);\n  q ^= q >> 13;\n  return vec2(q) / 4294967296.0;\n}\nvoid mainImage(out vec4 fragColor, in vec2 fragCoord) {\n  float mode = uV[0], scale = uV[1], jit = uV[2], sharp = uV[3];\n  vec2 p = (fragCoord / iResolution.xy / uSize - 0.5 + 0.5 * uOff) * 2.0 / scale + vec2(uSeed * 13.7, uSeed * 5.3);\n  vec2 ip = floor(p), f = p - ip;\n  float f1 = 8.0, f2 = 8.0, hc = 0.0, num = 0.0, den = 0.0;\n  float k = mix(6.0, 80.0, sharp);\n  for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) {\n    vec2 g = vec2(float(i), float(j)), h = chash2(ip + g, uSeed);\n    vec2 o = g + 0.5 + jit * (h - 0.5);\n    float d = length(o - f), cellH = chash2(ip + g + 91.0, uSeed + 3.0).x;\n    if (d < f1) { f2 = f1; f1 = d; hc = cellH; } else if (d < f2) f2 = d;\n    float w = exp(-k * d * d);\n    num += w * cellH; den += w;\n  }\n  float r;\n  if (mode < 0.5) r = pow(clamp(f1 / 0.8, 0.0, 1.5), mix(2.2, 0.6, sharp));\n  else if (mode < 1.5) { float w = mix(0.5, 0.06, sharp); r = pow(1.0 - clamp((f2 - f1) / w, 0.0, 1.0), 1.0 + sharp) + 0.3 * hc; }\n  else if (mode < 2.5) r = num / max(den, 1e-6);\n  else r = max(1.0 - f1 / 0.75, 0.0) * (0.3 + 0.7 * hc); // peak: one cone per cell, a random height each\n  fragColor = vec4(r * uV[5], 0.0, 0.0, 1.0); // metres: uV[5] is height\n}\n";var cone_default="// cone.glsl: our own. A cone of land: `height` (m) at its centre, falling straight to 0 at `radius`. The centre is `distance` from the middle of the land (0..1, in L, the land's radius) at `angle`\n// (degrees, 0 along +x, increasing toward +z); radius is in L. Uniforms uV: distance, angle, radius, height.\nvoid mainImage(out vec4 fragColor, in vec2 fragCoord) {\n  vec2 p = (fragCoord / iResolution.xy / uSize - 0.5) * 2.0 + uOff, c = uV[0] * vec2(cos(radians(uV[1])), sin(radians(uV[1])));\n  fragColor = vec4(max(1.0 - length(p - c) / uV[2], 0.0) * uV[3], 0.0, 0.0, 1.0);\n}\n";var flat_default="// flat.glsl: our own. A plain level land. Uniforms uV: level.\nvoid mainImage(out vec4 fragColor, in vec2 fragCoord) { fragColor = vec4(uV[0], 0.0, 0.0, 1.0); }\n";var island_default="// island.glsl: our own. A round plateau that falls smoothly to 0 toward its edge. Put like a cone: `distance` (in L) from the middle at `angle` (degrees); radius is where it reaches 0\n// (in L); falloff is how much of that radius the fall takes. Uniforms uV: distance, angle, radius, falloff, height (m).\nvoid mainImage(out vec4 fragColor, in vec2 fragCoord) {\n  vec2 p = (fragCoord / iResolution.xy / uSize - 0.5) * 2.0 + uOff, c = uV[0] * vec2(cos(radians(uV[1])), sin(radians(uV[1])));\n  fragColor = vec4(1.0 - smoothstep(uV[2] * (1.0 - uV[3]), uV[2], length(p - c)) * uV[4], 0.0, 0.0, 1.0);\n}\n";var P=(n,label,def,min,max,step,polar)=>({n,label,def,min,max,step,...polar?{polar}:{}});var DISTANCE=P("distance","distance (from the middle, in L)",0,0,1,.01,"ring");var ANGLE=P("angle","angle (degrees, 0 along +x, toward +z)",0,0,360,1,"sector");var SEL=(n,label,def,options)=>({n,label,def,options});var OPS={noise:{group:"source",name:"noise",src:"noise",seeded:true,by:"ours",link:"",help:"Height noise, in metres: height is the amplitude of the first octave. Value or gradient lattice; roughness is each octave's height; ridge sharpens crests; damping calms steep slopes (Elevated); warp bends the domain; peaks put the detail on the high ground.",params:[SEL("type","type","gradient",["value","gradient"]),P("scale","scale (feature size, in L)",.27,.03,3,.005),P("octaves","octaves",5,1,10,1),P("gain","roughness",.5,.05,.9,.01),P("ridge","ridge",0,0,1,.01),P("damping","slope damping",0,0,4,.1),P("warp","warp",0,0,1,.01),P("peaks","peaks",0,0,1,.01),P("height","height (m)",250,1,4e3,1)]},cone:{group:"source",name:"cone",src:"cone",by:"ours",link:"",help:"One cone of land, put by its distance from the middle and its angle; the radius is in metres.",params:[DISTANCE,ANGLE,P("radius","radius (in L)",.9,.1,2,.01),P("height","height (m)",400,1,6e3,1)]},flat:{group:"source",name:"flat",src:"flat",by:"ours",link:"",help:"A plain level land: a start for scatter.",params:[P("level","level (m)",0,-4e3,8e3,1)]},island:{group:"source",name:"island",src:"island",by:"ours",link:"",help:"A round plateau that falls to nothing toward its edge; put by distance and angle like a cone. Multiply a land by an island of height 1 to let it fall into the sea.",params:[DISTANCE,ANGLE,P("radius","radius (in L)",.8,.1,2,.01),P("falloff","falloff",.5,.05,1,.01),P("height","height (m)",1,.01,6e3,.01)]},cells:{group:"source",name:"cells",src:"cells",seeded:true,by:"ours, after Worley and Quilez",link:"https://iquilezles.org/articles/smoothvoronoi/",help:"Cellular land (Worley). Basins ringed by ridges; sharp ridgelines between cells; or flat-topped mesas with soft cliffs.",params:[SEL("mode","mode","F2-F1",["F1","F2-F1","smooth","peak"]),P("scale","cell size (in L)",.2,.05,2.5,.005),P("jitter","irregularity",1,0,1,.01),P("sharpness","sharpness",.5,0,1,.01),P("branching","branching",.5,0,1,.01),P("height","height (m)",200,1,4e3,1)]},gullies:{group:"filter",name:"gullies",own:"gullies",seeded:true,by:"ours",link:"",help:"Gullies cut down the slopes: slope-aligned stripes, finer octaves following the coarser (branching), only on faces steeper than slope.",params:[P("scale","scale (widest gullies, in L)",.3,.06,1,.005),P("octaves","octaves",4,1,8,1),P("gain","roughness",.5,.2,.8,.01),P("depth","depth (m)",20,0,200,1),P("slope","slope (degrees)",0,0,60,1),P("sharpness","sharpness",.5,0,1,.01),P("branching","branching",.5,0,1,.01)]},curve:{group:"filter",name:"curve",own:"curve",by:"ours",link:"",help:"Bend the heights: power lifts or sinks the middle, contrast stretches around it. Both work on heights as a fraction of height (m), the height that stays where it is.",params:[P("power","power",1,.3,3,.05),P("contrast","contrast",1,0,2.5,.05),P("height","height (m)",400,1,4e3,1)]},terraces:{group:"filter",name:"terraces",own:"terraces",by:"ours",link:"",help:"Cut the land into level steps, each height (m) tall; softness rounds the risers.",params:[P("height","step height (m)",60,1,1e3,1),P("softness","softness",.3,0,1,.01)]},blur:{group:"filter",name:"blur",by:"ours",link:"",help:"Smooth the land; radius is in metres.",params:[P("radius","radius (in L)",.02,.002,.4,.001)]},sharpen:{group:"filter",name:"sharpen",by:"ours",link:"",help:"Unsharp mask: add back what a blur of this radius takes away.",params:[P("radius","radius (in L)",.013,.002,.4,.001),P("amount","amount",1,0,4,.05)]},round:{group:"filter",name:"round",by:"ours (morphological opening)",link:"",help:"Round over peaks and crests narrower than a rolling ball; everything else stays exactly as it is.",params:[P("radius","radius (in L)",.02,.004,.1,.001),P("amount","amount",1,0,1,.01)]},blend:{group:"merge",name:"blend",mode:0,by:"ours",link:"",help:"Mix the two lands by weight.",params:[P("weight","weight",.5,0,1,.01)]},detail:{group:"merge",name:"detail",mode:1,by:"ours",link:"",help:"Keep this land's big shapes, add the fine detail of the other land.",params:[P("cutoff","cutoff (size, in L)",.033,.005,.4,.005),P("strength","strength",1,0,3,.05)]},regions:{group:"merge",name:"regions",mode:2,seeded:true,by:"ours",link:"",help:"Use one land in some areas and the other elsewhere, with a soft border.",params:[P("cell","region size (in L)",.8,.1,5,.05),P("balance","balance",.5,0,1,.01),P("softness","edge softness",.05,.005,.3,.005)]},union:{group:"merge",multi:true,name:"union",mode:3,by:"ours",link:"",help:"Join this land with several others: the highest wins (max), the lowest wins (min), or add or average them. Softness rounds the seam of max and min.",params:[SEL("how","how","max",["max","min","sum","mean"]),P("softness","softness",.1,0,.5,.01)]},scatter:{group:"merge",name:"scatter",seeded:true,by:"ours",link:"",defaultWith:[{op:"cone",seed:0,distance:[0,600],angle:[0,360],radius:[300,675],height:[.4,1]}],help:"Place copies of the other land, spread out by spacing (in m) inside the other land's own distance and angle ranges (the whole land if it has none; the same places at any size, a bigger land only adds more); a range of spacing gives each centre its own. Evenness 0 is plain random and gappy, 1 fills as evenly as spacing allows. Any other value of the other land may be a range, so each copy differs.",params:[P("spacing","spacing (in L)",.15,.02,3,.005),P("evenness","evenness",.6,0,1,.01),SEL("how","how","max",["max","sum"]),P("softness","softness",.02,0,.2,.005)]},multiply:{group:"merge",name:"multiply",mode:4,by:"ours",link:"",help:"Scale this land by the other, which counts as a plain factor (as a share of its own declared height (the height its first step gives: a plain factor 0..1, an island of height 1 is a mask): the other's low places pull it down.",params:[P("strength","strength",1,0,1,.01)]},mask:{group:"merge",name:"mask",mode:5,by:"ours",link:"",help:"The other land, as a plain factor (1 m of height is 1), (a share of its own declared height) decides where this land's relief shows; elsewhere it is smoothed flat.",params:[P("strength","strength",1,0,1,.01)]},carve:{group:"merge",name:"carve",mode:7,by:"ours, after G\xE9nevaux et al.",link:"",help:"Cut the other land's shape down into this one (canyons, riverbeds); it only ever lowers the ground. Depth is the share of the other land's height cut away (1 cuts all of it).",params:[P("depth","depth (share of the other land)",.3,0,1,.01)]},replace:{group:"merge",name:"replace",mode:8,by:"ours",link:"",help:"Use the other land where this land is steeper than slope (degrees), or higher than height (metres), with a soft edge. 90 degrees and 8000 m turn a test off.",params:[P("slope","slope (degrees)",27,0,90,1),P("height","height (m)",8e3,-4e3,8e3,1),P("softness","softness",.2,.01,1,.01)]},warp:{group:"merge",name:"warp",mode:6,by:"ours",link:"",help:"The other land's slopes bend this land's ground, like a flow; strength is the shift in metres for a slope of 1.",params:[P("strength","strength (in L)",.08,0,.3,.005)]}};Object.entries(OPS).forEach(([k,d])=>{d.op=k;d.kind=k});var nice=x=>{const e=10**Math.floor(Math.log10(x)),m=x/e;return(m<1.5?1:m<3.5?2:m<7.5?5:10)*e};var LENGTHS={noise:["scale"],cells:["scale"],gullies:["scale"],cone:["distance","radius"],island:["distance","radius"],blur:["radius"],sharpen:["radius"],round:["radius"],detail:["cutoff"],regions:["cell"],warp:["strength"],scatter:["spacing"]};for(const[k,names]of Object.entries(LENGTHS))for(const q of OPS[k].params)if(names.includes(q.n)&&!q.m){q.def=+(q.def*750).toPrecision(4);q.min=Math.floor(q.min*500*100)/100;q.max=Math.round(q.max*2500);q.step=Math.max(1,nice(q.step*750));q.label=q.label.replace(/\(in L\)/,"(m)").replace(/, in L\)/,", m)");q.m=true;q.min=Math.min(q.min,q.def);q.max=Math.max(q.max,q.def)}var GROUP_NAMES={source:"Sources",filter:"Filters",merge:"Merges"};var isRange=x=>Array.isArray(x)&&x.length===2;var stepParams=st=>OPS[st.op].params;var landName=list=>list.map(st=>OPS[st.op].name+(st.with?` (${landName(st.with)})`:st.lands?` (${st.lands.map(landName).join(" | ")})`:"")).join(" > ");var noise_default="// noise.glsl: our own. One parameterised height noise for the page's `noise` op. Uniforms (uV, in the op's order): type (0 value, 1 gradient),\n// scale (size of the first feature, in L: the land's radius), octaves, gain (each octave's height relative to the one below: roughness), ridge (0 rounded .. 1 sharp\n// crests: a blend of the plain noise and 1-|noise|, squared), damping (Elevated's slope damping: an octave is divided by 1 + damping * |slope\n// below|^2), warp (domain warp), peaks (Musgrave's detail on peaks: an octave is weighted by the ridge below it). uSeed shifts the hash.\nuint nhash(int ix, int iy, int seed) {\n  uint h = uint(ix) * 374761393u ^ uint(iy) * 668265263u ^ uint(seed + 1) * 1442695041u;\n  h = (h ^ (h >> 13)) * 1274126177u;\n  return h ^ (h >> 16);\n}\nvec2 ngrad(int cx, int cy, int seed) {\n  float a = float(nhash(cx, cy, seed)) / 4294967296.0 * 6.283185307;\n  return vec2(cos(a), sin(a));\n}\nfloat nval(int cx, int cy, int seed) { return float(nhash(cx, cy, seed)) / 4294967296.0 * 2.0 - 1.0; }\n// (value, d/dx, d/dy) of the noise at p; the value runs about -1..1\nvec3 noiseD(vec2 p, int seed, bool grad) {\n  vec2 ip = floor(p), f = p - ip;\n  int ix = int(ip.x), iy = int(ip.y);\n  vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);\n  vec2 d = 30.0 * f * f * (f - 1.0) * (f - 1.0);\n  if (!grad) {\n    float a = nval(ix, iy, seed), b = nval(ix + 1, iy, seed), c = nval(ix, iy + 1, seed), e = nval(ix + 1, iy + 1, seed);\n    float k = a - b - c + e;\n    return vec3(a + u.x * (b - a) + u.y * (c - a) + u.x * u.y * k, d.x * ((b - a) + k * u.y), d.y * ((c - a) + k * u.x));\n  }\n  vec2 ga = ngrad(ix, iy, seed), gb = ngrad(ix + 1, iy, seed), gc = ngrad(ix, iy + 1, seed), gd = ngrad(ix + 1, iy + 1, seed);\n  float va = dot(ga, f), vb = dot(gb, f - vec2(1, 0)), vc = dot(gc, f - vec2(0, 1)), vd = dot(gd, f - vec2(1, 1));\n  float k = va - vb - vc + vd;\n  const float S = 1.41;\n  return S * vec3(\n    va + u.x * (vb - va) + u.y * (vc - va) + u.x * u.y * k,\n    ga.x + u.x * (gb.x - ga.x) + u.y * (gc.x - ga.x) + u.x * u.y * (ga.x - gb.x - gc.x + gd.x) + d.x * (u.y * k + vb - va),\n    ga.y + u.x * (gb.y - ga.y) + u.y * (gc.y - ga.y) + u.x * u.y * (ga.y - gb.y - gc.y + gd.y) + d.y * (u.x * k + vc - va));\n}\nvec2 nrot(vec2 p) { return vec2(2.0 * (0.8 * p.x - 0.6 * p.y), 2.0 * (0.6 * p.x + 0.8 * p.y)); }\n\nfloat noiseLand(vec2 uv) {\n  bool grad = uV[0] > 0.5;\n  int oct = int(uV[2]);\n  float scale = uV[1], gain = uV[3], ridge = uV[4], damping = uV[5], warp = uV[6], peaks = uV[7];\n  int sd = int(uSeed) * 10;\n  vec2 p = uv / scale + vec2(uSeed * 17.31, uSeed * 9.17);\n  if (warp > 0.0) p += warp * 1.2 * vec2(noiseD(p * 0.6 + 3.1, 97, true).x, noiseD(p * 0.6 - 5.7, 98, true).x);\n  float sum = 0.0, amp = 1.0, wt = 1.0;\n  vec2 s = vec2(0.0);\n  float perPx = 2.0 * uPix / (iResolution.x * uSize) / scale; // one pixel of this bake, in lattice units of the first octave\n  for (int o = 0; o < 10; o++) {\n    if (o >= oct) break;\n    if (perPx * exp2(float(o)) > 0.5) break; // an octave finer than two pixels is left out (detail by distance, not aliasing)\n    vec3 n = noiseD(p, sd + o, grad);\n    s += n.yz;\n    float r = 1.0 - abs(n.x);\n    r *= r;\n    sum += mix(n.x, r, ridge) * amp * mix(1.0, wt, peaks) / (1.0 + damping * dot(s, s));\n    wt = clamp(r * 2.0, 0.0, 1.0);\n    amp *= gain;\n    p = nrot(p);\n  }\n  return sum;\n}\nvoid mainImage(out vec4 fragColor, in vec2 fragCoord) {\n  fragColor = vec4(noiseLand((fragCoord / iResolution.xy / uSize - 0.5) * 2.0 + uOff) * uV[8], 0.0, 0.0, 1.0); // metres: uV[8] is the first octave's height; // land-centred, in L\n}\n";var SCATTER_CAP=2e3;var VARIANTS=8;var COPY_W=2048;var rngOf=seed=>{let a=seed*2654435761+12345>>>0;return()=>{a=a+1831565813>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}};var pair=(v,dflt)=>isRange(v)?v:typeof v==="number"?[v,v]:[dflt,dflt];function centres(seedIn,spacing,evenness,kid,salt){const seed=seedIn*1000003+salt*7919+99;const[s0,s1]=pair(spacing,112.5);const cs=Math.max(s0,s1);const place=(n,whole)=>{const v=kid[n];return isRange(v)?v:typeof v==="number"?[v,v]:whole};const[d0,d1]=place("distance",[0,40*cs]);const[a0,a1]=place("angle",[0,360]);const span=a1>=a0?a1-a0:a1+360-a0;const give=Math.round(5+295*evenness);const need=.4+.6*evenness;const slack=d1-d0<1e-6?cs/2:0;const reach=Math.min(40,Math.ceil((d1+slack)/cs)+1);const cells=[];for(let j=-reach;j<=reach;j++)for(let i=-reach;i<=reach;i++)cells.push([i,j,i*i+j*j]);cells.sort((p,q)=>p[2]-q[2]||p[1]-q[1]||p[0]-q[0]);const pts=[];const sp=[];const vsel=[];const grid=new Map;const gk=(i,j)=>i*65536+j;let capped=false;for(const[ci,cj]of cells){if(pts.length>=SCATTER_CAP){capped=true;break}const rnd=rngOf(seed+ci*73856093+cj*19349663);let fails=0;for(let t=0;t<give*4+10&&fails<give;t++){const x=(ci+rnd())*cs;const z=(cj+rnd())*cs;const w3=s0+rnd()*(s1-s0);const pick=rnd();const r2=Math.hypot(x,z);if(r2<d0-slack||r2>d1+slack)continue;if(span<360&&((Math.atan2(z,x)*180/Math.PI-a0)%360+360)%360>span)continue;const gi=Math.floor(x/cs);const gj=Math.floor(z/cs);let ok=true;for(let dj=-1;dj<=1&&ok;dj++)for(let di=-1;di<=1&&ok;di++){const near=grid.get(gk(gi+di,gj+dj));if(near)for(let k=0;k<near.length&&ok;k++){const i=near[k];const p=pts[i];const m=need*(w3+sp[i])/2;ok=(x-p[0])**2+(z-p[1])**2>=m*m}}if(ok){const g=gk(gi,gj);const list=grid.get(g)??[];grid.set(g,list);list.push(pts.length);pts.push([x,z]);sp.push(w3);vsel.push(pick);fails=0}else fails++}}return{pts,vsel,capped}}function bin(n,pts,vsel,reach){let minx=0;let minz=0;let maxx=0;let maxz=0;if(pts.length){minx=Math.min(...pts.map(p=>p[0]));maxx=Math.max(...pts.map(p=>p[0]));minz=Math.min(...pts.map(p=>p[1]));maxz=Math.max(...pts.map(p=>p[1]))}const B=Math.max(2*reach,(Math.max(maxx-minx,maxz-minz)+1)/256,1);const gx=Math.floor((maxx-minx)/B)+1;const gz=Math.floor((maxz-minz)/B)+1;const order=pts.map((_,i)=>i);const cellOf=i=>{const p=pts[i];return Math.floor((p[1]-minz)/B)*gx+Math.floor((p[0]-minx)/B)};order.sort((p,q)=>cellOf(p)-cellOf(q)||p-q);const copies=new Float32Array(COPY_W*4);const bins=new Float32Array(gx*gz*2);order.forEach((i,k)=>{const p=pts[i];copies.set([p[0],p[1],Math.floor(vsel[i]*VARIANTS),i],k*4);const c=cellOf(i);if(bins[c*2+1]===0)bins[c*2]=k;bins[c*2+1]=bins[c*2+1]+1});return{n,copies,bins,gx,gz,geom:[minx,minz,B,reach]}}var SOURCES={cells:cells_default,cone:cone_default,flat:flat_default,island:island_default,noise:noise_default};var UNSUPPORTED=new Set;var PRELUDE=`const vec3 iResolution = vec3(1.0); const float uSize = 1.0; const vec2 uOff = vec2(0.0); uniform float uPix;
 float hashM(vec2 p) { uvec2 u = uvec2(ivec2(floor(p)));
   uint a = u.y * 747796405u + 2891336453u; a = ((a >> ((a >> 28u) + 4u)) ^ a) * 277803737u; a = (a >> 22u) ^ a;
   uint v = u.x + a; uint b = v * 747796405u + 2891336453u; b = ((b >> ((b >> 28u) + 4u)) ^ b) * 277803737u; b = (b >> 22u) ^ b; return float(b) / 4294967296.0; }
@@ -6,7 +6,7 @@ float vnoiseM(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 
   return mix(mix(hashM(i), hashM(i + vec2(1, 0)), f.x), mix(hashM(i + vec2(0, 1)), hashM(i + vec2(1, 1)), f.x), f.y); }
 float softMax(float a, float b, float k) { k = max(k, 1e-4); float h = clamp(0.5 + 0.5 * (a - b) / k, 0.0, 1.0); return mix(b, a, h) + k * h * (1.0 - h); }
 float softMin(float a, float b, float k) { k = max(k, 1e-4); float h = clamp(0.5 - 0.5 * (a - b) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }
-`;var rngOf2=seed=>{let a=seed*2654435761+12345>>>0;return()=>{a=a+1831565813>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}};var drawIn=(q,a,b,u)=>{if(q.polar==="ring")return Math.sqrt(a*a+u*(b*b-a*a));const v=q.polar==="sector"?(a+u*(b>=a?b-a:b+360-a))%360:a+u*(b-a);return(q.step??0)>=1&&!q.polar?Math.round(v):v};function resolve(st,idx,salt=0){const ps=stepParams(st).filter(q=>!q.options&&isRange(st[q.n]));if(!ps.length)return st;ps.sort((p,q)=>Number(!!p.polar)-Number(!!q.polar));const rnd=rngOf2((st.seed??0)*1000003+idx*131+salt*7919+17);const out={...st};for(const q of ps){const[a,b]=st[q.n];out[q.n]=drawIn(q,a,b,rnd())}return out}var num=(x,dflt)=>{const v=isRange(x)?(x[0]??0)/2+(x[1]??0)/2:x;return typeof v==="number"&&Number.isFinite(v)?v:dflt};function instance(op2,n){const text=SOURCES[op2]??"";let out=text;const names=[...text.matchAll(/^(?:float|vec2|vec3|vec4|uint|int|bool|void)\s+(\w+)\s*\(/gm)].map(m=>m[1]);for(const f2 of names)out=out.replace(new RegExp(`\\b${f2}\\b`,"g"),`${f2}_${n}`);return`#define uV u_${n}
+`;var rngOf2=seed=>{let a=seed*2654435761+12345>>>0;return()=>{a=a+1831565813>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}};var drawIn=(q,a,b,u)=>{if(q.polar==="ring")return Math.sqrt(a*a+u*(b*b-a*a));const v=q.polar==="sector"?(a+u*(b>=a?b-a:b+360-a))%360:a+u*(b-a);return(q.step??0)>=1&&!q.polar?Math.round(v):v};function resolve(st,idx,salt=0){const ps=stepParams(st).filter(q=>!q.options&&isRange(st[q.n]));if(!ps.length)return st;ps.sort((p,q)=>Number(!!p.polar)-Number(!!q.polar));const rnd=rngOf2((st.seed??0)*1000003+idx*131+salt*7919+17);const out={...st};for(const q of ps){const[a,b]=st[q.n];out[q.n]=drawIn(q,a,b,rnd())}return out}var num=(x,dflt)=>{const v=isRange(x)?(x[0]??0)/2+(x[1]??0)/2:x;return typeof v==="number"&&Number.isFinite(v)?v:dflt};function instance(op2,n){const text=SOURCES[op2]??"";let out=text;const names=[...text.matchAll(/^(?:float|vec2|vec3|vec4|uint|int|bool|void)\s+(\w+)\s*\(/gm)].map(m=>m[1]);for(const f3 of names)out=out.replace(new RegExp(`\\b${f3}\\b`,"g"),`${f3}_${n}`);return`#define uV u_${n}
 #define uSeed u_${n}[10]
 ${out}
 #undef uV
@@ -88,21 +88,21 @@ float sc_${n}(float a, vec2 xz) {
     if (${u}[2] > 0.5) a += b; else if (b > 0.0) a = softMax(a, b, ${u}[3]);
   }
   return a; }
-`);body.push(`h = sc_${n}(h, xz);`)}}else if(st.op==="curve"){const[u]=values2(st);body.push(`{ float t = pow(max(h / ${u}[2], 0.0), ${u}[0]); h = (0.5 + (t - 0.5) * ${u}[1]) * ${u}[2]; }`)}else if(st.op==="terraces"){const[u]=values2(st);body.push(`{ float t = h / ${u}[0], w = 0.02 + 0.48 * ${u}[1]; h = (floor(t) + smoothstep(0.5 - w, 0.5 + w, fract(t))) * ${u}[0]; }`)}else if(st.op==="gullies"){const[u,n]=values2(st);const pre=close();if(!ghash)fns.push(GHASH);ghash=true;fns.push(gullies(Number(n),u,pre));body=[`float h = gu_${n}(xz);`]}else if(st.op==="blur"||st.op==="sharpen"){const[u]=values2(st);const a=baked();const m=num(st["radius"],1);const v=blurred(a,`${u}[0]`,m);body.push(st.op==="blur"?`h = ${v}(xz);`:`{ float b = ${v}(xz); h = h + ${u}[1] * (h - b); }`)}else if(st.op==="round"){const[u]=values2(st);const a=baked();const k2=fns.length;fns.push(ball(`er_${k2}`,a,false,`${u}[0]`));const e=bake(`er_${k2}`);fns.push(ball(`di_${k2}`,e,true,`${u}[0]`));body.push(`h = mix(h, di_${k2}(xz), ${u}[1]);`);reach+=2*num(st["radius"],1)}else if(st.op==="union"){const[u]=values2(st);(st.lands??[]).forEach((other,i)=>{const f2=landFn(other);const how=st["how"];body.push(how==="min"?`h = softMin(h, ${f2}(xz), ${u}[1]);`:how==="sum"?`h = h + ${f2}(xz);`:how==="mean"?`h = h * ${(i+1)/(i+2)} + ${f2}(xz) * ${1/(i+2)};`:`h = softMax(h, ${f2}(xz), ${u}[1]);`)})}else if(["blend","regions","multiply","mask"].includes(st.op)){const w0=st.with?.[0];const dh=w0?num(resolve(w0,0,salt)["height"],1):1;const f2=landFn(st.with??[]);const[u]=values2(st,[dh>0?dh:1]);if(st.op==="blend")body.push(`h = mix(h, ${f2}(xz), ${u}[0]);`);else if(st.op==="multiply")body.push(`h = h * mix(1.0, ${f2}(xz) / ${u}[11], ${u}[0]);`);else if(st.op==="mask"){const a=baked();const v=blurred(a,"50.0",50);body.push(`{ float s = ${v}(xz); h = s + (h - s) * mix(1.0, ${f2}(xz) / ${u}[11], ${u}[0]); }`)}else body.push(`{ vec2 q = xz / ${u}[0] * 3.0 + ${u}[10] * vec2(7.13, 3.71); float n = 0.6 * vnoiseM(q) + 0.3 * vnoiseM(q * 2.1 + 7.0) + 0.1 * vnoiseM(q * 4.3 + 3.0); float t = 0.5 + (0.5 - ${u}[1]) * 0.4; h = mix(h, ${f2}(xz), smoothstep(t - ${u}[2], t + ${u}[2], n)); }`)}else if(st.op==="carve"){const f2=landFn(st.with??[]);const[u]=values2(st);body.push(`h = h - ${u}[0] * max(${f2}(xz), 0.0);`)}else if(st.op==="warp"){const f2=landFn(st.with??[]);const[u]=values2(st);const pre=close();body=[`float e = uTexel; vec2 g = vec2(${f2}(xz + vec2(e, 0.0)) - ${f2}(xz - vec2(e, 0.0)), ${f2}(xz + vec2(0.0, e)) - ${f2}(xz - vec2(0.0, e))) / (2.0 * e);`,`float h = ${pre}(xz + ${u}[0] * g);`]}else if(st.op==="detail"){const f2=landFn(st.with??[]);const[u]=values2(st);const a=baked();const m=num(st["cutoff"],1);const va=blurred(a,`${u}[0]`,m);const bsrc=bake(f2);const vb=blurred(bsrc,`${u}[0]`,m);body=[`float h = ${va}(xz) + (T_${bsrc}(xz) - ${vb}(xz)) * ${u}[1];`]}else if(st.op==="replace"){const f2=landFn(st.with??[]);const[u]=values2(st);const a=baked();const v=blurred(a,"30.0",30);body.push(`{ float e = uTexel; vec2 g = vec2(${v}(xz + vec2(e, 0.0)) - ${v}(xz - vec2(e, 0.0)), ${v}(xz + vec2(0.0, e)) - ${v}(xz - vec2(0.0, e))) / (2.0 * e);`,`  float deg = degrees(atan(length(g))), ws = 1.0 + ${u}[2] * 30.0, wh = 1.0 + ${u}[2] * 120.0;`,`  float ts = ${u}[0] >= 90.0 ? 0.0 : smoothstep(${u}[0] - ws, ${u}[0] + ws, deg), th = ${u}[1] >= 8000.0 ? 0.0 : smoothstep(${u}[1] - wh, ${u}[1] + wh, ${v}(xz));`,`  h = mix(h, ${f2}(xz), max(ts, th)); }`)}});return close()};const top=landFn(Array.isArray(land)?land:[]);const last=bake(top);const passes=marks2.map((m,i)=>{const text=`${PRELUDE}uniform float uTexel; uniform vec3 uTF;
+`);body.push(`h = sc_${n}(h, xz);`)}}else if(st.op==="curve"){const[u]=values2(st);body.push(`{ float t = pow(max(h / ${u}[2], 0.0), ${u}[0]); h = (0.5 + (t - 0.5) * ${u}[1]) * ${u}[2]; }`)}else if(st.op==="terraces"){const[u]=values2(st);body.push(`{ float t = h / ${u}[0], w = 0.02 + 0.48 * ${u}[1]; h = (floor(t) + smoothstep(0.5 - w, 0.5 + w, fract(t))) * ${u}[0]; }`)}else if(st.op==="gullies"){const[u,n]=values2(st);const pre=close();if(!ghash)fns.push(GHASH);ghash=true;fns.push(gullies(Number(n),u,pre));body=[`float h = gu_${n}(xz);`]}else if(st.op==="blur"||st.op==="sharpen"){const[u]=values2(st);const a=baked();const m=num(st["radius"],1);const v=blurred(a,`${u}[0]`,m);body.push(st.op==="blur"?`h = ${v}(xz);`:`{ float b = ${v}(xz); h = h + ${u}[1] * (h - b); }`)}else if(st.op==="round"){const[u]=values2(st);const a=baked();const k2=fns.length;fns.push(ball(`er_${k2}`,a,false,`${u}[0]`));const e=bake(`er_${k2}`);fns.push(ball(`di_${k2}`,e,true,`${u}[0]`));body.push(`h = mix(h, di_${k2}(xz), ${u}[1]);`);reach+=2*num(st["radius"],1)}else if(st.op==="union"){const[u]=values2(st);(st.lands??[]).forEach((other,i)=>{const f3=landFn(other);const how=st["how"];body.push(how==="min"?`h = softMin(h, ${f3}(xz), ${u}[1]);`:how==="sum"?`h = h + ${f3}(xz);`:how==="mean"?`h = h * ${(i+1)/(i+2)} + ${f3}(xz) * ${1/(i+2)};`:`h = softMax(h, ${f3}(xz), ${u}[1]);`)})}else if(["blend","regions","multiply","mask"].includes(st.op)){const w0=st.with?.[0];const dh=w0?num(resolve(w0,0,salt)["height"],1):1;const f3=landFn(st.with??[]);const[u]=values2(st,[dh>0?dh:1]);if(st.op==="blend")body.push(`h = mix(h, ${f3}(xz), ${u}[0]);`);else if(st.op==="multiply")body.push(`h = h * mix(1.0, ${f3}(xz) / ${u}[11], ${u}[0]);`);else if(st.op==="mask"){const a=baked();const v=blurred(a,"50.0",50);body.push(`{ float s = ${v}(xz); h = s + (h - s) * mix(1.0, ${f3}(xz) / ${u}[11], ${u}[0]); }`)}else body.push(`{ vec2 q = xz / ${u}[0] * 3.0 + ${u}[10] * vec2(7.13, 3.71); float n = 0.6 * vnoiseM(q) + 0.3 * vnoiseM(q * 2.1 + 7.0) + 0.1 * vnoiseM(q * 4.3 + 3.0); float t = 0.5 + (0.5 - ${u}[1]) * 0.4; h = mix(h, ${f3}(xz), smoothstep(t - ${u}[2], t + ${u}[2], n)); }`)}else if(st.op==="carve"){const f3=landFn(st.with??[]);const[u]=values2(st);body.push(`h = h - ${u}[0] * max(${f3}(xz), 0.0);`)}else if(st.op==="warp"){const f3=landFn(st.with??[]);const[u]=values2(st);const pre=close();body=[`float e = uTexel; vec2 g = vec2(${f3}(xz + vec2(e, 0.0)) - ${f3}(xz - vec2(e, 0.0)), ${f3}(xz + vec2(0.0, e)) - ${f3}(xz - vec2(0.0, e))) / (2.0 * e);`,`float h = ${pre}(xz + ${u}[0] * g);`]}else if(st.op==="detail"){const f3=landFn(st.with??[]);const[u]=values2(st);const a=baked();const m=num(st["cutoff"],1);const va=blurred(a,`${u}[0]`,m);const bsrc=bake(f3);const vb=blurred(bsrc,`${u}[0]`,m);body=[`float h = ${va}(xz) + (T_${bsrc}(xz) - ${vb}(xz)) * ${u}[1];`]}else if(st.op==="replace"){const f3=landFn(st.with??[]);const[u]=values2(st);const a=baked();const v=blurred(a,"30.0",30);body.push(`{ float e = uTexel; vec2 g = vec2(${v}(xz + vec2(e, 0.0)) - ${v}(xz - vec2(e, 0.0)), ${v}(xz + vec2(0.0, e)) - ${v}(xz - vec2(0.0, e))) / (2.0 * e);`,`  float deg = degrees(atan(length(g))), ws = 1.0 + ${u}[2] * 30.0, wh = 1.0 + ${u}[2] * 120.0;`,`  float ts = ${u}[0] >= 90.0 ? 0.0 : smoothstep(${u}[0] - ws, ${u}[0] + ws, deg), th = ${u}[1] >= 8000.0 ? 0.0 : smoothstep(${u}[1] - wh, ${u}[1] + wh, ${v}(xz));`,`  h = mix(h, ${f3}(xz), max(ts, th)); }`)}});return close()};const top=landFn(Array.isArray(land)?land:[]);const last=bake(top);const passes=marks2.map((m,i)=>{const text=`${PRELUDE}uniform float uTexel; uniform vec3 uTF;
 ${uniforms.slice(0,m.nuni).map(([n])=>n.startsWith("U_")?`uniform float ${n}[128]; float ${n.slice(2)}[16];`:`uniform float ${n}[16];`).join("\n")}
 `;const code=`${fns.slice(0,m.nfns).join("\n")}
 float land(vec2 xz) { return ${m.entry}(xz); }
 `;const reads=[...new Set([...code.matchAll(/\bT_(\d+)\(/g)].map(x=>Number(x[1])))].filter(x=>x<i);const used=scatters.filter(x=>code.includes(`sc_${x.n}(`));const scs=used.map(x=>`uniform sampler2D sct_${x.n}, scb_${x.n}; uniform vec4 uSc_${x.n}; uniform vec2 uScG_${x.n};`);const samplers=reads.map(r2=>`uniform sampler2D t_${r2}; float T_${r2}(vec2 xz) { return texture(t_${r2}, (xz - uTF.xy) / uTF.z + 0.5).x; }`);return{glsl:`${text}${scs.join("\n")}
 ${samplers.join("\n")}
 ${code}`,reads,final:i===last,scatters:used.map(x=>x.n)}});return{passes,uniforms,notes,reach,scatters}}var LEVELS=[{ext:1e3,res:1024},{ext:2e3,res:1024},{ext:4e3,res:1024},{ext:8e3,res:1024},{ext:16e3,res:512},{ext:32e3,res:512},{ext:64e3,res:512},{ext:128e3,res:256},{ext:256e3,res:256},{ext:6e5,res:256}];var VS=`#version 300 es
-void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;function createLevels(gl,mark2){if(!gl.getExtension("EXT_color_buffer_float")){problem("this device cannot draw to float textures (EXT_color_buffer_float): the land cannot be baked");throw new Error("float render targets are not available")}gl.getExtension("EXT_color_buffer_half_float");const hasLinear=!!gl.getExtension("OES_texture_float_linear");if(!hasLinear)limit("no OES_texture_float_linear: float textures are read nearest (levels, shade)");const linear=hasLinear?gl.LINEAR:gl.NEAREST;const texs=[];const fbs=[];let org=[0,0];const vao=gl.createVertexArray();LEVELS.forEach(({res:r2})=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texStorage2D(gl.TEXTURE_2D,1,gl.R32F,r2,r2);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);const fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);complete(gl,"levels");texs.push(t);fbs.push(fb)});const build=glsl=>program(gl,VS,`#version 300 es
+void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;function createLevels(gl,mark2){if(!gl.getExtension("EXT_color_buffer_float")){problem("this device cannot draw to float textures (EXT_color_buffer_float): the land cannot be baked");throw new Error("float render targets are not available")}gl.getExtension("EXT_color_buffer_half_float");const hasLinear=!!gl.getExtension("OES_texture_float_linear");if(!hasLinear)limit("no OES_texture_float_linear: float textures are read nearest (levels, shade)");const linear=hasLinear?gl.LINEAR:gl.NEAREST;const texs=[];const fbs=[];let org=[0,0];const vao=gl.createVertexArray();LEVELS.forEach(({res:r2})=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texStorage2D(gl.TEXTURE_2D,1,gl.R32F,r2,r2);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);const fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);complete(gl,"levels");texs.push(t);fbs.push(fb)});const build2=glsl=>program(gl,VS,`#version 300 es
 precision highp float; precision highp int;
 uniform vec2 uOrg; uniform float uExt, uRes; out vec4 o;
 ${glsl}
-void main() { vec2 xz = (gl_FragCoord.xy / uRes - 0.5) * uExt + uOrg; o = vec4(land(xz), 0.0, 0.0, 1.0); }`,"land");const px=new Float32Array(4);const SURVEY=256;const stext=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,stext);gl.texStorage2D(gl.TEXTURE_2D,1,gl.R32F,SURVEY,SURVEY);const sfb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,sfb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,stext,0);complete(gl,"levels");let texts=[];let runs=[];let reach=0;let scTex=new Map;let key2="";let lastUse={notes:[],recompiled:false};const use=land=>{const k=JSON.stringify(land);if(k===key2)return{notes:lastUse.notes,recompiled:false};const c=compile(land);const next=c.passes.map(p=>p.glsl);const recompiled=next.join("\0")!==texts.join("\0");if(recompiled){runs=c.passes.map(p=>{const prog=build(p.glsl);return{prog,reads:p.reads,scatters:p.scatters,final:p.final,loc:locations(gl,prog)}});texts=next}for(const ts of scTex.values())for(const t of ts)gl.deleteTexture(t);scTex=new Map;const upload=(w3,h,data,fmt2,base)=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texStorage2D(gl.TEXTURE_2D,1,fmt2,w3,h);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,w3,h,base,gl.FLOAT,data);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);return t};for(const x of c.scatters)scTex.set(x.n,[upload(COPY_W,1,x.copies,gl.RGBA32F,gl.RGBA),upload(x.gx,x.gz,x.bins,gl.RG32F,gl.RG)]);runs.forEach(r2=>{gl.useProgram(r2.prog);for(const[n,v]of c.uniforms)gl.uniform1fv(r2.loc(n),v);r2.scatters.forEach((id,i)=>{const x=c.scatters.find(y=>y.n===id);if(!x)return;gl.uniform1i(r2.loc(`sct_${id}`),8+2*i);gl.uniform1i(r2.loc(`scb_${id}`),9+2*i);gl.uniform4f(r2.loc(`uSc_${id}`),...x.geom);gl.uniform2f(r2.loc(`uScG_${id}`),x.gx,x.gz)})});reach=c.reach;gl.bindVertexArray(vao);key2=k;lastUse={notes:c.notes,recompiled};return lastUse};const pool=new Map;const grab=(r2,used)=>{const free=pool.get(r2)??[];pool.set(r2,free);let e=free.pop();if(!e){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texStorage2D(gl.TEXTURE_2D,1,gl.R32F,r2,r2);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,linear);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,linear);const fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);complete(gl,"levels");e={t,fb}}used.push(e);return e};const pass=(fb,r2,ext,at3)=>{const texel=ext/r2;const m=Math.min(Math.ceil(reach/texel)+(reach>0?6:0),r2>>2);const rp=r2+2*m;const extp=texel*rp;const used=[];const outs=[];runs.forEach((run,i)=>{gl.useProgram(run.prog);const size=run.final?r2:rp;const e=run.final?null:grab(rp,used);outs[i]=e?e.t:null;gl.bindFramebuffer(gl.FRAMEBUFFER,run.final?fb:e.fb);gl.viewport(0,0,size,size);run.reads.forEach((rd,unit)=>{gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,outs[rd]);gl.uniform1i(run.loc(`t_${rd}`),unit)});run.scatters.forEach((id,k)=>{const[tc,tb]=scTex.get(id);gl.activeTexture(gl.TEXTURE8+2*k);gl.bindTexture(gl.TEXTURE_2D,tc);gl.activeTexture(gl.TEXTURE9+2*k);gl.bindTexture(gl.TEXTURE_2D,tb)});gl.uniform2f(run.loc("uOrg"),at3[0],at3[1]);gl.uniform1f(run.loc("uExt"),run.final?ext:extp);gl.uniform1f(run.loc("uRes"),size);gl.uniform1f(run.loc("uPix"),texel/2);gl.uniform1f(run.loc("uTexel"),texel);gl.uniform3f(run.loc("uTF"),at3[0],at3[1],extp);gl.drawArrays(gl.TRIANGLES,0,3)});for(const e of used)pool.get(rp)?.push(e)};return{survey(land,ext){const u=use(land);const a=new Float32Array(SURVEY*SURVEY*4);if(runs.length){pass(sfb,SURVEY,ext,[0,0]);gl.bindFramebuffer(gl.FRAMEBUFFER,sfb);gl.readPixels(0,0,SURVEY,SURVEY,gl.RGBA,gl.FLOAT,a)}mark2("survey");const h=new Float32Array(SURVEY*SURVEY);for(let i=0;i<h.length;i++)h[i]=a[i*4];return{notes:u.notes,h,res:SURVEY,ext}},bake(land,at3){const u=use(land);if(!runs.length)return u;org=at3;LEVELS.forEach(({ext,res},k)=>{pass(fbs[k],res,ext,at3)});gl.readPixels(0,0,1,1,gl.RGBA,gl.FLOAT,px);mark2("levels");return u},sample(points){const by=LEVELS.map(()=>[]);const out=points.map(()=>0);points.forEach(([x,z],n)=>{for(let k=0;k<LEVELS.length;k++){const{ext,res:r2}=LEVELS[k];const u=((x-org[0])/ext+.5)*r2-.5;const v=((z-org[1])/ext+.5)*r2-.5;if(u<0||v<0||u>r2-1||v>r2-1)continue;const i=Math.floor(u);const j=Math.floor(v);by[k]?.push({n,i,j,fu:u-i,fv:v-j});return}});by.forEach((qs,k)=>{if(!qs.length)return;const r2=LEVELS[k].res;gl.bindFramebuffer(gl.FRAMEBUFFER,fbs[k]);const read=(x0,y0,nw,nh)=>{const a=new Float32Array(nw*nh*4);gl.readPixels(x0,y0,nw,nh,gl.RGBA,gl.FLOAT,a);return(i,j)=>a[(Math.min(j,y0+nh-1)-y0)*nw*4+(Math.min(i,x0+nw-1)-x0)*4]};const i0=Math.min(...qs.map(q=>q.i));const j0=Math.min(...qs.map(q=>q.j));const w3=Math.min(r2-i0,Math.max(...qs.map(q=>q.i))-i0+2);const h=Math.min(r2-j0,Math.max(...qs.map(q=>q.j))-j0+2);const whole=w3*h<=65536?read(i0,j0,w3,h):null;for(const q of qs){const at3=whole??read(q.i,q.j,Math.min(2,r2-q.i),Math.min(2,r2-q.j));out[q.n]=(at3(q.i,q.j)*(1-q.fu)+at3(q.i+1,q.j)*q.fu)*(1-q.fv)+(at3(q.i,q.j+1)*(1-q.fu)+at3(q.i+1,q.j+1)*q.fu)*q.fv}});return out},org:()=>org,textures:texs,bytes:()=>LEVELS.reduce((s,l)=>s+l.res*l.res*4,0)}}var haze_default="// The weather on a surface, one function for land and water: terrain/'s visibility law (HAZE_GLSL hazeAmt), the haze colour from the sky cube's\n// coarse mip in the view direction (so far land is the sky and leaves no band at the horizon), the weather's fog (fogK), and the lightning on the library's clock and hash.\nuniform float uVis, uFogK, uT, uThunder;\nuniform samplerCube uCube; // the sky by bearing, display-encoded; mip 4 is the haze's colour\nfloat hazeAmt(float d) { return 1.0 - exp(-3.912 * d / uVis); } // the standard visibility law: 98% of the contrast gone at the visibility\nvec3 hazeAt(vec3 d) { d.y = max(d.y, 0.014); d = normalize(d); return pow(textureLod(uCube, vec3(d.x, d.y, -d.z), 4.0).rgb, vec3(2.2)); } // the land's -Z is the library's +Z; just above the horizon: the library's dark ground is not the sky\nfloat hash11w(float n) { return fract(sin(n) * 43758.5453123); }\nfloat flashOf() { float c = floor(uT * 0.55), ph = fract(uT * 0.55), p1 = hash11w(c); return p1 > mix(1.05, 0.55, uThunder) ? exp(-ph * 9.0) * (0.65 + 0.35 * sin(ph * 70.0 + p1 * 30.0)) : 0.0; }\nconst vec3 FLASH = vec3(0.85, 0.9, 1.1);\n// col: the lit surface; vP: metres from the eye; flashAdd: what a flash adds to this surface (the caller's: it lights land and water differently)\nvec3 weathered(vec3 col, vec3 vP, vec3 flashAdd) {\n  float d = length(vP);\n  vec3 hor = hazeAt(vP);\n  col = mix(col, hor, hazeAmt(d));\n  col += flashAdd;\n  return mix(col, hor + FLASH * flashOf() * 0.35, 1.0 - exp(-uFogK * d));\n}\n";var land_frag_default="// The land's colour: terrain/'s TERRAIN_FS formulas (albedo, sun, cast shadow, cavity, sky/ground/horizon light, fill), reading the baked\n// shade (normal x, z, shadow, cavity) of the finest level that covers the pixel, blended into the next near its edge. The ambient light is the sky's own (its cube's mips). Haze, fog and lightning: haze.glsl.\nin vec2 vXZ;\nin float vA;\nin vec3 vP;\nuniform vec2 uOrg;\nuniform vec3 uSun, uSunCol;\nuniform sampler2D uAmb; // the sky's light, 3x1 linear: sky, ground, horizon (from the sky cube's coarse mips)\nout vec4 o;\n\nvec4 grab(int k, vec2 xz, float fw) {\n  return lv(k, (xz - uOrg) / EXT[k] + 0.5, max(0.0, log2(fw * SRES[k] / EXT[k])));\n}\nvoid main() {\n  if (vA < 0.0) discard; // under the water's surface (lowered by the same curve): the water covers it\n  float fw = length(fwidth(vXZ));\n  vec2 d = abs(vXZ - uOrg);\n  float m = max(d.x, d.y);\n  int k = 9;\n  for (int i = 8; i >= 0; i--) if (m <= 0.45 * EXT[i]) k = i;\n  vec4 s = grab(k, vXZ, fw);\n  if (k < 9) {\n    float w = smoothstep(0.3 * EXT[k], 0.45 * EXT[k], m);\n    if (w > 0.0) s = mix(s, grab(k + 1, vXZ, fw), w);\n  }\n  vec3 n = vec3(s.x, sqrt(max(0.0, 1.0 - s.x * s.x - s.y * s.y)), s.y);\n  n = normalize(n);\n  vec3 alb = vec3(0.14);\n  float sun = max(dot(n, uSun), 0.0) * s.z, cav = s.w;\n  float sky = 0.5 + 0.5 * n.y, skyAO = 0.75 + 0.35 * cav;\n  vec3 fillDir = normalize(vec3(-uSun.x, 0.4, -uSun.z));\n  float fill = max(dot(n, fillDir), 0.0);\n  vec3 uSkyCol = texelFetch(uAmb, ivec2(0, 0), 0).rgb, uGndCol = texelFetch(uAmb, ivec2(1, 0), 0).rgb, uHorCol = texelFetch(uAmb, ivec2(2, 0), 0).rgb;\n  vec3 col = alb * (uSunCol * 2.4 * sun + mix(uGndCol, uSkyCol, sky) * 0.9 * skyAO + uHorCol * 0.45 * fill) * (0.85 + 0.25 * cav);\n  col = weathered(col, vP, alb * FLASH * flashOf() * 4.0 * (0.4 + 0.6 * n.y)); // a flash lights the land\n  o = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);\n}\n";var land_vert_default="// The land's vertices, placed from gl_VertexID (log-polar rings round the eye; the levels are centred on the eye too).\n// BAKE (once per world, into a transform feedback buffer): each vertex's height, read from the level stack by Hat. DRAW (each frame): only places and projects them.\nuniform int uN, uNb; // this band: segments round, rings\nuniform vec2 uOrg; // the levels' centre: the eye\nuniform float uIL, uRs, uQ, uRmax, uFpk; // ring radius: i below uIL, else uRs * uQ^(i-uIL); uFpk: footprint per metre of distance\n\nconst float R_EARTH = 6371000.0;\nfloat curve(float d) { return d * d / (2.0 * R_EARTH); } // how far the ground has fallen away at distance d\n\n// the vertex's ring and place: rel is metres from the eye, fp the footprint there, edge 1 on the first and last row\nvec2 place(out float r, out float fp, out float edge) {\n  int ri = gl_VertexID / uN;\n  int j = gl_VertexID - ri * uN;\n  float fi = float(clamp(ri - 1, 0, uNb));\n  r = min(fi < uIL ? fi : uRs * pow(uQ, fi - uIL), uRmax);\n  float a = 6.2831853 * float(j) / float(uN);\n  fp = max(1.0, uFpk * r);\n  edge = (ri == 0 || ri == uNb + 2) ? 1.0 : 0.0;\n  return r * vec2(cos(a), sin(a));\n}\n\n#ifdef BAKE\nout float bH; // the height\n\nfloat tap(int k, vec2 xz) { // bilinear on texel centres\n  float r = RES[k];\n  vec2 t = (xz - uOrg) / EXT[k] * r + 0.5 * r - 0.5;\n  vec2 b = floor(t), f = t - b;\n  ivec2 i = ivec2(b);\n  int m = int(r) - 1;\n  float a = texel(k, clamp(i, 0, m)), c = texel(k, clamp(i + ivec2(1, 0), 0, m));\n  float d = texel(k, clamp(i + ivec2(0, 1), 0, m)), e = texel(k, clamp(i + ivec2(1, 1), 0, m));\n  return mix(mix(a, c, f.x), mix(d, e, f.x), f.y);\n}\n// the height at a world position: the finest level that covers it and is no finer than the footprint, blended into the next near its edge\nfloat Hat(vec2 xz, float fp) {\n  vec2 d = abs(xz - uOrg);\n  float m = max(d.x, d.y);\n  int k = 9;\n  for (int i = 8; i >= 0; i--) if (m <= 0.45 * EXT[i] && EXT[i] / RES[i] >= 0.5 * fp) k = i;\n  float h = tap(k, xz);\n  if (k < 9) {\n    float w = smoothstep(0.3 * EXT[k], 0.45 * EXT[k], m);\n    if (w > 0.0) h = mix(h, tap(k + 1, xz), w);\n  }\n  return h;\n}\n\n#ifndef NOMAIN\nvoid main() {\n  float r, fp, edge;\n  vec2 rel = place(r, fp, edge);\n  vec2 xz = uOrg + rel;\n  float h = Hat(xz, fp);\n  bH = h;\n  gl_Position = vec4(0.0);\n}\n#endif\n#else\nuniform float uEyeY; // the eye's height\nuniform vec3 uRight, uUp, uFwd; // the view: the camera's axes\nuniform vec2 uScale; // 1 / (aspect tan(fov/2)), 1 / tan(fov/2)\nuniform float uFc; // log depth: 2 / log2(far + 1)\nuniform float uSea; // the sea's level\nlayout(location = 0) in float aH; // baked: the height\nout vec2 vXZ;\nout float vA; // the height above the sea: the land is not drawn where it is negative (the water covers it)\nout vec3 vP; // metres from the eye\n\nvoid main() {\n  float r, fp, edge;\n  vec2 rel = place(r, fp, edge);\n  float skirt = edge * (0.012 * r + 1.0); // the first and last row hang below the surface, closing the seam with the next band\n  vXZ = uOrg + rel;\n#ifdef WATER\n  float h = uSea; // the sea is the same rings, flat at its level and lowered by the same curve\n#else\n  float h = aH;\n#endif\n  vA = aH - uSea;\n  vec3 p = vec3(rel.x, h - curve(r) - skirt - uEyeY, rel.y);\n  vP = p;\n  float w = dot(p, uFwd); // distance along the view\n  vec2 c = vec2(dot(p, uRight) * uScale.x, dot(p, uUp) * uScale.y);\n  gl_Position = vec4(c, (log2(max(1e-6, 1.0 + w)) * uFc - 1.0) * w, w); // perspective: the divide by w makes far things small\n}\n#endif\n";var particles_frag_default="// terrain/'s PART_FS and SPL_FS: a streak (rain) or a soft disc (snow), a ring (splash), premultiplied.\nuniform vec3 uTone;\nuniform float uRainMode;\nin vec2 vQ; in float vA; in float vS;\nout vec4 o;\nvoid main() {\n#ifdef SPLASH\n  float d = length(vQ) * 1.2; float a = smoothstep(0.16, 0.0, abs(d - 0.85)) * vA * 0.35; o = vec4(uTone * a, a);\n#else\n  float d = length(vQ);\n  float a = uRainMode > 0.5 ? smoothstep(1.0, 0.2, abs(vQ.x)) : smoothstep(1.0, mix(0.35, 0.0, vS), d);\n  a *= vA; o = vec4(uTone * a, a);\n#endif\n}\n";var particles_vert_default="// Rain and snow as particles only, ported from terrain/ (PART_VS, SPL_VS): instanced billboards in boxes round the eye (near, middle, far shells), and\n// ring splashes on the water. World positions are absolute (the eye is at uOrg, uEyeY); the ground is hidden by the height stack and the land's depth.\n// Compiled with BAKE and NOMAIN: the height stack's tap and Hat come from land.vert.glsl, whose main is left out.\n#define uEye vec3(uOrg.x, uEyeY, uOrg.y)\nuniform float uEyeY, uTm, uWater, uWind, uPx, uRainMode, uFogK, uFar;\nuniform vec3 uRight, uUp, uFwd;\nuniform vec2 uScale;\nuniform float uFc;\nvec3 h3(float n) { vec3 p3 = fract(vec3(n) * vec3(0.1031, 0.1030, 0.0973)); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.xxy + p3.yzz) * p3.zyx); }\nfloat lean() { return mix(0.06, 1.2, smoothstep(0.3, 1.0, uWind)); } // the library's rain lean (tan), snow leans the same way, less\nvec4 project(vec3 w) { // the land's own projection and log depth\n  vec3 p = w - uEye;\n  float d = dot(p, uFwd);\n  return vec4(dot(p, uRight) * uScale.x, dot(p, uUp) * uScale.y, (log2(max(1e-6, 1.0 + d)) * uFc - 1.0) * d, d);\n}\nout vec2 vQ; out float vA; out float vS;\n#ifdef SPLASH\nvoid main() {\n  int i = gl_InstanceID; bool near = (i & 1) == 0; float B = near ? 36.0 : 110.0;\n  vec2 c = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0; vQ = c;\n  vec3 s = h3(float(i) * 2.3 + 0.7);\n  float cyc = uTm / (0.35 + 0.5 * s.y) + s.z * 40.0, id = floor(cyc), ph = cyc - id;\n  vec3 hv = h3(float(i) * 3.1 + id * 7.7 + 1.3);\n  vec2 rel = mod(hv.xy * B - uEye.xz, B) - 0.5 * B;\n  vec2 xz = uEye.xz + rel;\n  float hl = Hat(xz, 1.0);\n  float d = length(vec3(rel.x, uWater - uEye.y, rel.y));\n  vA = (1.0 - smoothstep(0.38 * B, 0.5 * B, max(abs(rel.x), abs(rel.y)))) * pow(1.0 - ph, 1.5) * 0.9;\n  if (hl > uWater - 0.05 || d < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }\n  float r = (0.05 + 0.4 * ph) * (0.7 + 0.6 * hv.z);\n  vec3 pos = vec3(xz.x + c.x * r * 1.2, uWater + 0.01 + 0.0008 * d, xz.y + c.y * r * 1.2);\n  vA *= exp(-uFogK * d);\n  gl_Position = project(pos);\n}\n#else\nvoid main() {\n  int i = gl_InstanceID; int cls = i % 10; float B = cls < 1 ? 8.0 : (cls < 4 ? 26.0 : 120.0); // 10% in the near box (close blur), 30% at 26 m, 60% at 120 m: the middle is the bulk\n  vec2 c = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0; vQ = c;\n  vec3 s = h3(float(i) * 1.7 + 0.3);\n  if (uFar > 0.5) { // far shells: 120 m to 3 km, distance log-uniform (a dot's screen density stays even), direction across the view's lower sky, fixed in the world\n    vec3 s2 = h3(float(i) * 2.9 + 5.1);\n    float r = 120.0 * pow(25.0, s.x), az = s2.x * 6.28318, ey = mix(-0.55, 0.35, s2.y);\n    vec3 dir = vec3(cos(az) * sqrt(1.0 - ey * ey), ey, sin(az) * sqrt(1.0 - ey * ey));\n    float fl = uRainMode > 0.5 ? 9.0 : 1.1, H = 80.0 + 0.12 * r;\n    vec3 w = uEye + dir * r; w.y += H * (0.5 - fract(s.y + fl * uTm / H)) ;\n    vA = exp(-uFogK * r); float px = uPx * r;\n    vec3 pos;\n    if (uRainMode > 0.5) { float wu = 0.8 * px, L = 7.0 * px, u = c.y * 0.5 + 0.5; pos = w - vec3(lean() * 0.3, 1.0, 0.0) * (L * u) + uRight * c.x * wu; vA *= 0.5 * (1.0 - 0.7 * u); vQ = vec2(c.x, 0.0); }\n    else { pos = w + (uRight * c.x + uUp * c.y) * 1.1 * px; vA *= 0.8; vS = 0.0; }\n    gl_Position = project(pos); return;\n  }\n  float fall = uRainMode > 0.5 ? 9.0 * (0.85 + 0.3 * s.z) : 0.9 + 0.7 * s.z;\n  float ln = uRainMode > 0.5 ? lean() : 1.4 * pow(clamp(uWind, 0.0, 1.0), 1.3);\n  vec3 vel = vec3(-fall * ln, -fall, 0.0);\n  vec3 p = s * B + vel * uTm;\n  if (uRainMode < 0.5) { float ph = uTm * (0.5 + s.x) + s.y * 6.2832; p.x += 0.5 * sin(ph); p.z += 0.5 * cos(ph * 0.83 + s.z * 6.2832); p.y += 0.12 * sin(ph * 2.1); }\n  vec3 rel = mod(p - uEye, B) - 0.5 * B;\n  vec3 w = uEye + rel;\n  float hl = Hat(w.xz, 1.0);\n  float edge = 1.0 - smoothstep(0.38 * B, 0.5 * B, max(max(abs(rel.x), abs(rel.y)), abs(rel.z)));\n  float d = length(rel);\n  vA = edge;\n  float nf = 1.0 - smoothstep(3.0, 12.0, d); vS = nf; // near: out of focus, fainter\n  if (w.y < max(hl, uWater) + 0.02 || d < 0.25) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }\n  float px = uPx * d;\n  vec3 pos;\n  if (uRainMode > 0.5) {\n    vec3 ax = normalize(vel), te = normalize(uEye - w), side = normalize(cross(ax, te));\n    float wid = 0.005 + 0.004 * s.x, wu = max(wid, 0.9 * px), L = fall / 40.0 * (0.8 + 0.4 * s.y), al = 0.5 * (c.y * 0.5 + 0.5);\n    pos = w - ax * (L * (c.y * 0.5 + 0.5)) + side * c.x * wu;\n    vA *= min(1.0, wid / wu) * (1.0 - 0.75 * (c.y * 0.5 + 0.5)) * 1.3 * (1.0 - 0.7 * nf);\n    vQ = vec2(c.x, 0.0);\n  } else {\n    float r = 0.015 + 0.02 * s.x * s.x, ru = max(r, 1.3 * px) * (1.0 + 1.5 * nf); // a flake is 3-7 cm across; its screen size is that over its distance\n    pos = w + (uRight * c.x + uUp * c.y) * ru * 1.25;\n    vA *= min(1.0, (r * r) / (ru * ru) * 4.0 * (1.0 - 0.8 * nf));\n  }\n  vA *= exp(-uFogK * d);\n  gl_Position = project(pos);\n}\n#endif\n";var touch=typeof matchMedia==="function"&&matchMedia("(pointer: coarse)").matches;var PART_MAX=touch?5e3:1e4;var SPLASH_MAX=touch?600:1200;function createParticles(gl,textures,bakeHeader){const build=(splash,name)=>{const defs=`#define NOMAIN
+void main() { vec2 xz = (gl_FragCoord.xy / uRes - 0.5) * uExt + uOrg; o = vec4(land(xz), 0.0, 0.0, 1.0); }`,"land");const px=new Float32Array(4);const SURVEY=256;const stext=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,stext);gl.texStorage2D(gl.TEXTURE_2D,1,gl.R32F,SURVEY,SURVEY);const sfb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,sfb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,stext,0);complete(gl,"levels");let texts=[];let runs=[];let reach=0;let scTex=new Map;let key2="";let lastUse={notes:[],recompiled:false};const use=land=>{const k=JSON.stringify(land);if(k===key2)return{notes:lastUse.notes,recompiled:false};const c=compile(land);const next=c.passes.map(p=>p.glsl);const recompiled=next.join("\0")!==texts.join("\0");if(recompiled){runs=c.passes.map(p=>{const prog=build2(p.glsl);return{prog,reads:p.reads,scatters:p.scatters,final:p.final,loc:locations(gl,prog)}});texts=next}for(const ts of scTex.values())for(const t of ts)gl.deleteTexture(t);scTex=new Map;const upload=(w3,h,data,fmt2,base)=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texStorage2D(gl.TEXTURE_2D,1,fmt2,w3,h);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,w3,h,base,gl.FLOAT,data);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);return t};for(const x of c.scatters)scTex.set(x.n,[upload(COPY_W,1,x.copies,gl.RGBA32F,gl.RGBA),upload(x.gx,x.gz,x.bins,gl.RG32F,gl.RG)]);runs.forEach(r2=>{gl.useProgram(r2.prog);for(const[n,v]of c.uniforms)gl.uniform1fv(r2.loc(n),v);r2.scatters.forEach((id,i)=>{const x=c.scatters.find(y=>y.n===id);if(!x)return;gl.uniform1i(r2.loc(`sct_${id}`),8+2*i);gl.uniform1i(r2.loc(`scb_${id}`),9+2*i);gl.uniform4f(r2.loc(`uSc_${id}`),...x.geom);gl.uniform2f(r2.loc(`uScG_${id}`),x.gx,x.gz)})});reach=c.reach;gl.bindVertexArray(vao);key2=k;lastUse={notes:c.notes,recompiled};return lastUse};const pool=new Map;const grab=(r2,used)=>{const free=pool.get(r2)??[];pool.set(r2,free);let e=free.pop();if(!e){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texStorage2D(gl.TEXTURE_2D,1,gl.R32F,r2,r2);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,linear);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,linear);const fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);complete(gl,"levels");e={t,fb}}used.push(e);return e};const pass=(fb,r2,ext,at3)=>{const texel=ext/r2;const m=Math.min(Math.ceil(reach/texel)+(reach>0?6:0),r2>>2);const rp=r2+2*m;const extp=texel*rp;const used=[];const outs=[];runs.forEach((run,i)=>{gl.useProgram(run.prog);const size=run.final?r2:rp;const e=run.final?null:grab(rp,used);outs[i]=e?e.t:null;gl.bindFramebuffer(gl.FRAMEBUFFER,run.final?fb:e.fb);gl.viewport(0,0,size,size);run.reads.forEach((rd,unit)=>{gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,outs[rd]);gl.uniform1i(run.loc(`t_${rd}`),unit)});run.scatters.forEach((id,k)=>{const[tc,tb]=scTex.get(id);gl.activeTexture(gl.TEXTURE8+2*k);gl.bindTexture(gl.TEXTURE_2D,tc);gl.activeTexture(gl.TEXTURE9+2*k);gl.bindTexture(gl.TEXTURE_2D,tb)});gl.uniform2f(run.loc("uOrg"),at3[0],at3[1]);gl.uniform1f(run.loc("uExt"),run.final?ext:extp);gl.uniform1f(run.loc("uRes"),size);gl.uniform1f(run.loc("uPix"),texel/2);gl.uniform1f(run.loc("uTexel"),texel);gl.uniform3f(run.loc("uTF"),at3[0],at3[1],extp);gl.drawArrays(gl.TRIANGLES,0,3)});for(const e of used)pool.get(rp)?.push(e)};return{survey(land,ext){const u=use(land);const a=new Float32Array(SURVEY*SURVEY*4);if(runs.length){pass(sfb,SURVEY,ext,[0,0]);gl.bindFramebuffer(gl.FRAMEBUFFER,sfb);gl.readPixels(0,0,SURVEY,SURVEY,gl.RGBA,gl.FLOAT,a)}mark2("survey");const h=new Float32Array(SURVEY*SURVEY);for(let i=0;i<h.length;i++)h[i]=a[i*4];return{notes:u.notes,h,res:SURVEY,ext}},bake(land,at3){const u=use(land);if(!runs.length)return u;org=at3;LEVELS.forEach(({ext,res},k)=>{pass(fbs[k],res,ext,at3)});gl.readPixels(0,0,1,1,gl.RGBA,gl.FLOAT,px);mark2("levels");return u},sample(points){const by=LEVELS.map(()=>[]);const out=points.map(()=>0);points.forEach(([x,z],n)=>{for(let k=0;k<LEVELS.length;k++){const{ext,res:r2}=LEVELS[k];const u=((x-org[0])/ext+.5)*r2-.5;const v=((z-org[1])/ext+.5)*r2-.5;if(u<0||v<0||u>r2-1||v>r2-1)continue;const i=Math.floor(u);const j=Math.floor(v);by[k]?.push({n,i,j,fu:u-i,fv:v-j});return}});by.forEach((qs,k)=>{if(!qs.length)return;const r2=LEVELS[k].res;gl.bindFramebuffer(gl.FRAMEBUFFER,fbs[k]);const read=(x0,y0,nw,nh)=>{const a=new Float32Array(nw*nh*4);gl.readPixels(x0,y0,nw,nh,gl.RGBA,gl.FLOAT,a);return(i,j)=>a[(Math.min(j,y0+nh-1)-y0)*nw*4+(Math.min(i,x0+nw-1)-x0)*4]};const i0=Math.min(...qs.map(q=>q.i));const j0=Math.min(...qs.map(q=>q.j));const w3=Math.min(r2-i0,Math.max(...qs.map(q=>q.i))-i0+2);const h=Math.min(r2-j0,Math.max(...qs.map(q=>q.j))-j0+2);const whole=w3*h<=65536?read(i0,j0,w3,h):null;for(const q of qs){const at3=whole??read(q.i,q.j,Math.min(2,r2-q.i),Math.min(2,r2-q.j));out[q.n]=(at3(q.i,q.j)*(1-q.fu)+at3(q.i+1,q.j)*q.fu)*(1-q.fv)+(at3(q.i,q.j+1)*(1-q.fu)+at3(q.i+1,q.j+1)*q.fu)*q.fv}});return out},org:()=>org,textures:texs,bytes:()=>LEVELS.reduce((s,l)=>s+l.res*l.res*4,0)}}var haze_default="// The weather on a surface, one function for land and water: terrain/'s visibility law (HAZE_GLSL hazeAmt), the haze colour from the sky cube's\n// coarse mip in the view direction (so far land is the sky and leaves no band at the horizon), the weather's fog (fogK), and the lightning on the library's clock and hash.\nuniform float uVis, uFogK, uT, uThunder;\nuniform samplerCube uCube; // the sky by bearing, display-encoded; mip 4 is the haze's colour\nfloat hazeAmt(float d) { return 1.0 - exp(-3.912 * d / uVis); } // the standard visibility law: 98% of the contrast gone at the visibility\nvec3 hazeAt(vec3 d) { d.y = max(d.y, 0.014); d = normalize(d); return pow(textureLod(uCube, vec3(d.x, d.y, -d.z), 4.0).rgb, vec3(2.2)); } // the land's -Z is the library's +Z; just above the horizon: the library's dark ground is not the sky\nfloat hash11w(float n) { return fract(sin(n) * 43758.5453123); }\nfloat flashOf() { float c = floor(uT * 0.55), ph = fract(uT * 0.55), p1 = hash11w(c); return p1 > mix(1.05, 0.55, uThunder) ? exp(-ph * 9.0) * (0.65 + 0.35 * sin(ph * 70.0 + p1 * 30.0)) : 0.0; }\nconst vec3 FLASH = vec3(0.85, 0.9, 1.1);\n// col: the lit surface; vP: metres from the eye; flashAdd: what a flash adds to this surface (the caller's: it lights land and water differently)\nvec3 weathered(vec3 col, vec3 vP, vec3 flashAdd) {\n  float d = length(vP);\n  vec3 hor = hazeAt(vP);\n  col = mix(col, hor, hazeAmt(d));\n  col += flashAdd;\n  return mix(col, hor + FLASH * flashOf() * 0.35, 1.0 - exp(-uFogK * d));\n}\n";var land_frag_default="// The land's colour: terrain/'s TERRAIN_FS formulas (albedo, sun, cast shadow, cavity, sky/ground/horizon light, fill), reading the baked\n// shade (normal x, z, shadow, cavity) of the finest level that covers the pixel, blended into the next near its edge. The ambient light is the sky's own (its cube's mips). Haze, fog and lightning: haze.glsl.\nin vec2 vXZ;\nin float vA;\nin vec3 vP;\nuniform vec2 uOrg;\nuniform vec3 uSun, uSunCol;\nuniform sampler2D uAmb; // the sky's light, 3x1 linear: sky, ground, horizon (from the sky cube's coarse mips)\nout vec4 o;\n\nvec4 grab(int k, vec2 xz, float fw) {\n  return lv(k, (xz - uOrg) / EXT[k] + 0.5, max(0.0, log2(fw * SRES[k] / EXT[k])));\n}\nvoid main() {\n  if (vA < 0.0) discard; // under the water's surface (lowered by the same curve): the water covers it\n  float fw = length(fwidth(vXZ));\n  vec2 d = abs(vXZ - uOrg);\n  float m = max(d.x, d.y);\n  int k = 9;\n  for (int i = 8; i >= 0; i--) if (m <= 0.45 * EXT[i]) k = i;\n  vec4 s = grab(k, vXZ, fw);\n  if (k < 9) {\n    float w = smoothstep(0.3 * EXT[k], 0.45 * EXT[k], m);\n    if (w > 0.0) s = mix(s, grab(k + 1, vXZ, fw), w);\n  }\n  vec3 n = vec3(s.x, sqrt(max(0.0, 1.0 - s.x * s.x - s.y * s.y)), s.y);\n  n = normalize(n);\n  vec3 alb = vec3(0.14);\n  float sun = max(dot(n, uSun), 0.0) * s.z, cav = s.w;\n  float sky = 0.5 + 0.5 * n.y, skyAO = 0.75 + 0.35 * cav;\n  vec3 fillDir = normalize(vec3(-uSun.x, 0.4, -uSun.z));\n  float fill = max(dot(n, fillDir), 0.0);\n  vec3 uSkyCol = texelFetch(uAmb, ivec2(0, 0), 0).rgb, uGndCol = texelFetch(uAmb, ivec2(1, 0), 0).rgb, uHorCol = texelFetch(uAmb, ivec2(2, 0), 0).rgb;\n  vec3 col = alb * (uSunCol * 2.4 * sun + mix(uGndCol, uSkyCol, sky) * 0.9 * skyAO + uHorCol * 0.45 * fill) * (0.85 + 0.25 * cav);\n  col = weathered(col, vP, alb * FLASH * flashOf() * 4.0 * (0.4 + 0.6 * n.y)); // a flash lights the land\n  o = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);\n}\n";var land_vert_default="// The land's vertices, placed from gl_VertexID (log-polar rings round the eye; the levels are centred on the eye too).\n// BAKE (once per world, into a transform feedback buffer): each vertex's height, read from the level stack by Hat. DRAW (each frame): only places and projects them.\nuniform int uN, uNb; // this band: segments round, rings\nuniform vec2 uOrg; // the levels' centre: the eye\nuniform float uIL, uRs, uQ, uRmax, uFpk; // ring radius: i below uIL, else uRs * uQ^(i-uIL); uFpk: footprint per metre of distance\n\nconst float R_EARTH = 6371000.0;\nfloat curve(float d) { return d * d / (2.0 * R_EARTH); } // how far the ground has fallen away at distance d\n\n// the vertex's ring and place: rel is metres from the eye, fp the footprint there, edge 1 on the first and last row\nvec2 place(out float r, out float fp, out float edge) {\n  int ri = gl_VertexID / uN;\n  int j = gl_VertexID - ri * uN;\n  float fi = float(clamp(ri - 1, 0, uNb));\n  r = min(fi < uIL ? fi : uRs * pow(uQ, fi - uIL), uRmax);\n  float a = 6.2831853 * float(j) / float(uN);\n  fp = max(1.0, uFpk * r);\n  edge = (ri == 0 || ri == uNb + 2) ? 1.0 : 0.0;\n  return r * vec2(cos(a), sin(a));\n}\n\n#ifdef BAKE\nout float bH; // the height\n\nfloat tap(int k, vec2 xz) { // bilinear on texel centres\n  float r = RES[k];\n  vec2 t = (xz - uOrg) / EXT[k] * r + 0.5 * r - 0.5;\n  vec2 b = floor(t), f = t - b;\n  ivec2 i = ivec2(b);\n  int m = int(r) - 1;\n  float a = texel(k, clamp(i, 0, m)), c = texel(k, clamp(i + ivec2(1, 0), 0, m));\n  float d = texel(k, clamp(i + ivec2(0, 1), 0, m)), e = texel(k, clamp(i + ivec2(1, 1), 0, m));\n  return mix(mix(a, c, f.x), mix(d, e, f.x), f.y);\n}\n// the height at a world position: the finest level that covers it and is no finer than the footprint, blended into the next near its edge\nfloat Hat(vec2 xz, float fp) {\n  vec2 d = abs(xz - uOrg);\n  float m = max(d.x, d.y);\n  int k = 9;\n  for (int i = 8; i >= 0; i--) if (m <= 0.45 * EXT[i] && EXT[i] / RES[i] >= 0.5 * fp) k = i;\n  float h = tap(k, xz);\n  if (k < 9) {\n    float w = smoothstep(0.3 * EXT[k], 0.45 * EXT[k], m);\n    if (w > 0.0) h = mix(h, tap(k + 1, xz), w);\n  }\n  return h;\n}\n\n#ifndef NOMAIN\nvoid main() {\n  float r, fp, edge;\n  vec2 rel = place(r, fp, edge);\n  vec2 xz = uOrg + rel;\n  float h = Hat(xz, fp);\n  bH = h;\n  gl_Position = vec4(0.0);\n}\n#endif\n#else\nuniform float uEyeY; // the eye's height\nuniform vec3 uRight, uUp, uFwd; // the view: the camera's axes\nuniform vec2 uScale; // 1 / (aspect tan(fov/2)), 1 / tan(fov/2)\nuniform float uFc; // log depth: 2 / log2(far + 1)\nuniform float uSea; // the sea's level\nlayout(location = 0) in float aH; // baked: the height\nout vec2 vXZ;\nout float vA; // the height above the sea: the land is not drawn where it is negative (the water covers it)\nout vec3 vP; // metres from the eye\n\nvoid main() {\n  float r, fp, edge;\n  vec2 rel = place(r, fp, edge);\n  float skirt = edge * (0.012 * r + 1.0); // the first and last row hang below the surface, closing the seam with the next band\n  vXZ = uOrg + rel;\n#ifdef WATER\n  float h = uSea; // the sea is the same rings, flat at its level and lowered by the same curve\n#else\n  float h = aH;\n#endif\n  vA = aH - uSea;\n  vec3 p = vec3(rel.x, h - curve(r) - skirt - uEyeY, rel.y);\n  vP = p;\n  float w = dot(p, uFwd); // distance along the view\n  vec2 c = vec2(dot(p, uRight) * uScale.x, dot(p, uUp) * uScale.y);\n  gl_Position = vec4(c, (log2(max(1e-6, 1.0 + w)) * uFc - 1.0) * w, w); // perspective: the divide by w makes far things small\n}\n#endif\n";var particles_frag_default="// terrain/'s PART_FS and SPL_FS: a streak (rain) or a soft disc (snow), a ring (splash), premultiplied.\nuniform vec3 uTone;\nuniform float uRainMode;\nin vec2 vQ; in float vA; in float vS;\nout vec4 o;\nvoid main() {\n#ifdef SPLASH\n  float d = length(vQ) * 1.2; float a = smoothstep(0.16, 0.0, abs(d - 0.85)) * vA * 0.35; o = vec4(uTone * a, a);\n#else\n  float d = length(vQ);\n  float a = uRainMode > 0.5 ? smoothstep(1.0, 0.2, abs(vQ.x)) : smoothstep(1.0, mix(0.35, 0.0, vS), d);\n  a *= vA; o = vec4(uTone * a, a);\n#endif\n}\n";var particles_vert_default="// Rain and snow as particles only, ported from terrain/ (PART_VS, SPL_VS): instanced billboards in boxes round the eye (near, middle, far shells), and\n// ring splashes on the water. World positions are absolute (the eye is at uOrg, uEyeY); the ground is hidden by the height stack and the land's depth.\n// Compiled with BAKE and NOMAIN: the height stack's tap and Hat come from land.vert.glsl, whose main is left out.\n#define uEye vec3(uOrg.x, uEyeY, uOrg.y)\nuniform float uEyeY, uTm, uWater, uWind, uPx, uRainMode, uFogK, uFar;\nuniform vec3 uRight, uUp, uFwd;\nuniform vec2 uScale;\nuniform float uFc;\nvec3 h3(float n) { vec3 p3 = fract(vec3(n) * vec3(0.1031, 0.1030, 0.0973)); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.xxy + p3.yzz) * p3.zyx); }\nfloat lean() { return mix(0.06, 1.2, smoothstep(0.3, 1.0, uWind)); } // the library's rain lean (tan), snow leans the same way, less\nvec4 project(vec3 w) { // the land's own projection and log depth\n  vec3 p = w - uEye;\n  float d = dot(p, uFwd);\n  return vec4(dot(p, uRight) * uScale.x, dot(p, uUp) * uScale.y, (log2(max(1e-6, 1.0 + d)) * uFc - 1.0) * d, d);\n}\nout vec2 vQ; out float vA; out float vS;\n#ifdef SPLASH\nvoid main() {\n  int i = gl_InstanceID; bool near = (i & 1) == 0; float B = near ? 36.0 : 110.0;\n  vec2 c = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0; vQ = c;\n  vec3 s = h3(float(i) * 2.3 + 0.7);\n  float cyc = uTm / (0.35 + 0.5 * s.y) + s.z * 40.0, id = floor(cyc), ph = cyc - id;\n  vec3 hv = h3(float(i) * 3.1 + id * 7.7 + 1.3);\n  vec2 rel = mod(hv.xy * B - uEye.xz, B) - 0.5 * B;\n  vec2 xz = uEye.xz + rel;\n  float hl = Hat(xz, 1.0);\n  float d = length(vec3(rel.x, uWater - uEye.y, rel.y));\n  vA = (1.0 - smoothstep(0.38 * B, 0.5 * B, max(abs(rel.x), abs(rel.y)))) * pow(1.0 - ph, 1.5) * 0.9;\n  if (hl > uWater - 0.05 || d < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }\n  float r = (0.05 + 0.4 * ph) * (0.7 + 0.6 * hv.z);\n  vec3 pos = vec3(xz.x + c.x * r * 1.2, uWater + 0.01 + 0.0008 * d, xz.y + c.y * r * 1.2);\n  vA *= exp(-uFogK * d);\n  gl_Position = project(pos);\n}\n#else\nvoid main() {\n  int i = gl_InstanceID; int cls = i % 10; float B = cls < 1 ? 8.0 : (cls < 4 ? 26.0 : 120.0); // 10% in the near box (close blur), 30% at 26 m, 60% at 120 m: the middle is the bulk\n  vec2 c = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0; vQ = c;\n  vec3 s = h3(float(i) * 1.7 + 0.3);\n  if (uFar > 0.5) { // far shells: 120 m to 3 km, distance log-uniform (a dot's screen density stays even), direction across the view's lower sky, fixed in the world\n    vec3 s2 = h3(float(i) * 2.9 + 5.1);\n    float r = 120.0 * pow(25.0, s.x), az = s2.x * 6.28318, ey = mix(-0.55, 0.35, s2.y);\n    vec3 dir = vec3(cos(az) * sqrt(1.0 - ey * ey), ey, sin(az) * sqrt(1.0 - ey * ey));\n    float fl = uRainMode > 0.5 ? 9.0 : 1.1, H = 80.0 + 0.12 * r;\n    vec3 w = uEye + dir * r; w.y += H * (0.5 - fract(s.y + fl * uTm / H)) ;\n    vA = exp(-uFogK * r); float px = uPx * r;\n    vec3 pos;\n    if (uRainMode > 0.5) { float wu = 0.8 * px, L = 7.0 * px, u = c.y * 0.5 + 0.5; pos = w - vec3(lean() * 0.3, 1.0, 0.0) * (L * u) + uRight * c.x * wu; vA *= 0.5 * (1.0 - 0.7 * u); vQ = vec2(c.x, 0.0); }\n    else { pos = w + (uRight * c.x + uUp * c.y) * 1.1 * px; vA *= 0.8; vS = 0.0; }\n    gl_Position = project(pos); return;\n  }\n  float fall = uRainMode > 0.5 ? 9.0 * (0.85 + 0.3 * s.z) : 0.9 + 0.7 * s.z;\n  float ln = uRainMode > 0.5 ? lean() : 1.4 * pow(clamp(uWind, 0.0, 1.0), 1.3);\n  vec3 vel = vec3(-fall * ln, -fall, 0.0);\n  vec3 p = s * B + vel * uTm;\n  if (uRainMode < 0.5) { float ph = uTm * (0.5 + s.x) + s.y * 6.2832; p.x += 0.5 * sin(ph); p.z += 0.5 * cos(ph * 0.83 + s.z * 6.2832); p.y += 0.12 * sin(ph * 2.1); }\n  vec3 rel = mod(p - uEye, B) - 0.5 * B;\n  vec3 w = uEye + rel;\n  float hl = Hat(w.xz, 1.0);\n  float edge = 1.0 - smoothstep(0.38 * B, 0.5 * B, max(max(abs(rel.x), abs(rel.y)), abs(rel.z)));\n  float d = length(rel);\n  vA = edge;\n  float nf = 1.0 - smoothstep(3.0, 12.0, d); vS = nf; // near: out of focus, fainter\n  if (w.y < max(hl, uWater) + 0.02 || d < 0.25) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }\n  float px = uPx * d;\n  vec3 pos;\n  if (uRainMode > 0.5) {\n    vec3 ax = normalize(vel), te = normalize(uEye - w), side = normalize(cross(ax, te));\n    float wid = 0.005 + 0.004 * s.x, wu = max(wid, 0.9 * px), L = fall / 40.0 * (0.8 + 0.4 * s.y), al = 0.5 * (c.y * 0.5 + 0.5);\n    pos = w - ax * (L * (c.y * 0.5 + 0.5)) + side * c.x * wu;\n    vA *= min(1.0, wid / wu) * (1.0 - 0.75 * (c.y * 0.5 + 0.5)) * 1.3 * (1.0 - 0.7 * nf);\n    vQ = vec2(c.x, 0.0);\n  } else {\n    float r = 0.015 + 0.02 * s.x * s.x, ru = max(r, 1.3 * px) * (1.0 + 1.5 * nf); // a flake is 3-7 cm across; its screen size is that over its distance\n    pos = w + (uRight * c.x + uUp * c.y) * ru * 1.25;\n    vA *= min(1.0, (r * r) / (ru * ru) * 4.0 * (1.0 - 0.8 * nf));\n  }\n  vA *= exp(-uFogK * d);\n  gl_Position = project(pos);\n}\n#endif\n";var touch=typeof matchMedia==="function"&&matchMedia("(pointer: coarse)").matches;var PART_MAX=touch?5e3:1e4;var SPLASH_MAX=touch?600:1200;function createParticles(gl,textures,bakeHeader){const build2=(splash,name)=>{const defs=`#define NOMAIN
 ${splash?"#define SPLASH\n":""}`;return program(gl,bakeHeader+defs+land_vert_default+particles_vert_default,`#version 300 es
 precision highp float;
-${splash?"#define SPLASH\n":""}${particles_frag_default}`,name)};const part=build(false,"particles");const spl=build(true,"splashes");const mix=(a,b,k)=>a.map((x,i)=>x+(b[i]-x)*k);const run=(p,f2,n,tone,rainMode,far)=>{const u=locations(gl,p);gl.useProgram(p);gl.uniform1iv(u("uL[0]"),[0,1,2,3,4,5,6,7,8,9]);gl.uniform2f(u("uOrg"),f2.org[0],f2.org[1]);gl.uniform1f(u("uEyeY"),f2.eyeY);gl.uniform3fv(u("uRight"),f2.right);gl.uniform3fv(u("uUp"),f2.up);gl.uniform3fv(u("uFwd"),f2.fwd);gl.uniform2f(u("uScale"),f2.scale[0],f2.scale[1]);gl.uniform1f(u("uFc"),f2.fc);gl.uniform1f(u("uTm"),performance.now()/1e3%2e4);gl.uniform1f(u("uWater"),f2.sea);gl.uniform1f(u("uWind"),f2.wind);gl.uniform1f(u("uPx"),f2.px);gl.uniform1f(u("uRainMode"),rainMode);gl.uniform1f(u("uFar"),far);gl.uniform1f(u("uFogK"),f2.fogK);gl.uniform3fv(u("uTone"),tone);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,n)};return{draw(f2){if(f2.rain<=.001&&f2.snow<=.001)return;const snowTone=mix([.52,.55,.62],[.97,.98,1],f2.day);const rainTone=mix([.26,.29,.36],[.8,.84,.9],f2.day);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);textures.forEach((t,k)=>{gl.activeTexture(gl.TEXTURE0+k);gl.bindTexture(gl.TEXTURE_2D,t)});gl.bindVertexArray(null);if(f2.snow>.001){const q=Math.min(1,f2.snow)**1.3;run(part,f2,Math.round(f2.density*PART_MAX*q),snowTone,0,0);run(part,f2,Math.round(f2.density*PART_MAX*.4*q),snowTone,0,1)}if(f2.rain>.001){const q=Math.min(1,f2.rain)**1.3;run(part,f2,Math.round(f2.density*PART_MAX*q),rainTone,1,0);run(part,f2,Math.round(f2.density*PART_MAX*.4*q),rainTone,1,1);run(spl,f2,Math.round(f2.density*SPLASH_MAX*q),rainTone,1,0)}gl.depthMask(true);gl.disable(gl.BLEND)}}}var R_EARTH=6371e3;var VS2=`#version 300 es
+${splash?"#define SPLASH\n":""}${particles_frag_default}`,name)};const part=build2(false,"particles");const spl=build2(true,"splashes");const mix=(a,b,k)=>a.map((x,i)=>x+(b[i]-x)*k);const run=(p,f3,n,tone,rainMode,far)=>{const u=locations(gl,p);gl.useProgram(p);gl.uniform1iv(u("uL[0]"),[0,1,2,3,4,5,6,7,8,9]);gl.uniform2f(u("uOrg"),f3.org[0],f3.org[1]);gl.uniform1f(u("uEyeY"),f3.eyeY);gl.uniform3fv(u("uRight"),f3.right);gl.uniform3fv(u("uUp"),f3.up);gl.uniform3fv(u("uFwd"),f3.fwd);gl.uniform2f(u("uScale"),f3.scale[0],f3.scale[1]);gl.uniform1f(u("uFc"),f3.fc);gl.uniform1f(u("uTm"),performance.now()/1e3%2e4);gl.uniform1f(u("uWater"),f3.sea);gl.uniform1f(u("uWind"),f3.wind);gl.uniform1f(u("uPx"),f3.px);gl.uniform1f(u("uRainMode"),rainMode);gl.uniform1f(u("uFar"),far);gl.uniform1f(u("uFogK"),f3.fogK);gl.uniform3fv(u("uTone"),tone);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,n)};return{draw(f3){if(f3.rain<=.001&&f3.snow<=.001)return;const snowTone=mix([.52,.55,.62],[.97,.98,1],f3.day);const rainTone=mix([.26,.29,.36],[.8,.84,.9],f3.day);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);textures.forEach((t,k)=>{gl.activeTexture(gl.TEXTURE0+k);gl.bindTexture(gl.TEXTURE_2D,t)});gl.bindVertexArray(null);if(f3.snow>.001){const q=Math.min(1,f3.snow)**1.3;run(part,f3,Math.round(f3.density*PART_MAX*q),snowTone,0,0);run(part,f3,Math.round(f3.density*PART_MAX*.4*q),snowTone,0,1)}if(f3.rain>.001){const q=Math.min(1,f3.rain)**1.3;run(part,f3,Math.round(f3.density*PART_MAX*q),rainTone,1,0);run(part,f3,Math.round(f3.density*PART_MAX*.4*q),rainTone,1,1);run(spl,f3,Math.round(f3.density*SPLASH_MAX*q),rainTone,1,0)}gl.depthMask(true);gl.disable(gl.BLEND)}}}var R_EARTH=6371e3;var VS2=`#version 300 es
 void main() { gl_Position = vec4(float((gl_VertexID & 1) << 2) - 1.0, float((gl_VertexID & 2) << 1) - 1.0, 0.0, 1.0); }`;var FS=`#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 uniform sampler2D uH; uniform float uSize, uRes; uniform vec3 uSun; out vec4 o;
@@ -129,95 +129,7 @@ void main() {
   float hz = (H(vUV + vec2(0.0, s)) - H(vUV - vec2(0.0, s))) / (2.0 * e) - rel.y / ${R_EARTH}.0;
   vec3 n = normalize(vec3(-hx, 1.0, -hz));
   o = vec4(n.x * 0.5 + 0.5, n.z * 0.5 + 0.5, vis, cav * 0.5 + 0.5);
-}`;var touch2=typeof matchMedia==="function"&&matchMedia("(pointer: coarse)").matches;var shadeRes=k=>LEVELS[k].res>>(touch2&&k>=1&&k<=3?1:0);function createShade(gl,heights){const prog=program(gl,VS2,FS,"shade");const u=locations(gl,prog);const linear=gl.getExtension("OES_texture_float_linear")?gl.LINEAR:gl.NEAREST;const vao=gl.createVertexArray();const textures=[];const fbs=[];let bytes=0;LEVELS.forEach((_,k)=>{const res=shadeRes(k);const mips=Math.log2(res)+1;const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texStorage2D(gl.TEXTURE_2D,mips,gl.RGBA8,res,res);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);const fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);complete(gl,"shade level");const h=heights[k];gl.bindTexture(gl.TEXTURE_2D,h);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,linear);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,linear);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);textures.push(t);fbs.push(fb);bytes+=res*res*4*(4/3)});return{textures,bytes:()=>bytes,bake(dir){gl.disable(gl.DEPTH_TEST);gl.useProgram(prog);gl.bindVertexArray(vao);gl.uniform3f(u("uSun"),dir[0],dir[1],dir[2]);gl.uniform1i(u("uH"),0);gl.activeTexture(gl.TEXTURE0);LEVELS.forEach(({ext},k)=>{const res=shadeRes(k);gl.bindTexture(gl.TEXTURE_2D,heights[k]);gl.bindFramebuffer(gl.FRAMEBUFFER,fbs[k]);gl.viewport(0,0,res,res);gl.uniform1f(u("uSize"),ext);gl.uniform1f(u("uRes"),res);gl.drawArrays(gl.TRIANGLES,0,3);gl.bindTexture(gl.TEXTURE_2D,textures[k]);gl.generateMipmap(gl.TEXTURE_2D)});gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindVertexArray(null)}}}var veil_frag_default="#version 300 es\nprecision highp float;\nuniform sampler2D uCol, uDep;\nuniform vec2 uRes;\nuniform vec3 uS, uU, uF, uSnowVel, uSunDir, uSunCol, uK;\nuniform float uFc, uPxAng, uT, uRain, uSnow, uWind, uSnowRun, uDay, uSunVis;\nout vec4 o;\nconst float TAU = 6.2831853;\nconst float RAIN_FAINT = 0.55; // the library's keyframes are read back blurred over a few pixels: its streaks are wider and far fainter than a hairline drawn here\nfloat h12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }\nvec2 hash21(float p) { vec3 p3 = fract(vec3(p) * vec3(0.1031, 0.1030, 0.0973)); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.xx + p3.yz) * p3.zy); }\nvec3 hash32(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); p3 += dot(p3, p3.yxz + 33.33); return fract((p3.xxy + p3.yzz) * p3.zyx); }\nfloat vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h12(i), h12(i + vec2(1, 0)), f.x), mix(h12(i + vec2(0, 1)), h12(i + vec2(1, 1)), f.x), f.y); }\nvec3 lib(vec3 v) { return vec3(v.x, v.y, -v.z); } // the library's +Z is north, the lab's -Z\n\nvec2 snowFlake(vec2 f, vec2 ch, float want, vec4 k, float drawn) {\n  vec3 hv = hash32(ch);\n  float pick = hv.z - (1.0 - want);\n  if (pick < 0.0) return vec2(0.0);\n  vec2 q = f - (0.2 + 0.6 * hv.xy);\n  float size = mix(0.50, 1.0, min(pick / want, 1.0));\n  float rad0 = min(k.x * size, 0.45 / drawn);\n  float rad = max(rad0, k.w);\n  float reach = rad * drawn * 1.13 + 0.08 * k.y;\n  if (dot(q, q) > reach * reach) return vec2(0.0);\n  vec3 hs = hash32(ch + 5.3);\n  if (k.y > 0.0) {\n    float ph = uT * (0.9 + 1.5 * hs.x) + hs.y * 6.2832;\n    q += vec2(sin(ph), 0.35 * cos(ph * 0.73 + hs.z * 6.2832)) * (0.08 * k.y);\n  }\n  float th = hs.z * 6.2832 + uT * (hs.y - 0.5) * 2.6;\n  vec2 turn = vec2(cos(th), sin(th));\n  q.y /= drawn;\n  vec2 qr = vec2(turn.x * q.x + turn.y * q.y, (turn.x * q.y - turn.y * q.x) * (1.0 + 0.5 * hs.x));\n  float d = length(qr);\n  float edge = rad * (1.0 + 0.12 * k.y * (qr.x * qr.x * qr.x - 3.0 * qr.x * qr.y * qr.y) / (d * d * d + 1e-7));\n  float a = smoothstep(edge, edge * k.z * (rad0 / rad), d);\n  a *= (rad0 * rad0) / (rad * rad) * mix(1.0, 1.0 / drawn, 0.3) * smoothstep(0.0, 0.06, pick);\n  vec2 e = min(f, 1.0 - f);\n  a *= smoothstep(0.0, 0.07, min(e.x, e.y));\n  return vec2(a, a * (0.88 + 0.26 * hs.y));\n}\nvec2 snowLayer(vec2 g, float n, float run, float kk, float on, vec4 k, float drawn) {\n  float y = g.y - run;\n  float row = floor(y);\n  float x = g.x + hash21(row * 1.37 + kk * 13.0).x * 4.0;\n  float col = floor(x);\n  vec2 f = vec2(x - col, y - row);\n  vec2 ch = vec2(mod(col, n), row) + kk * vec2(37.1, 91.7);\n  vec2 c = snowFlake(f, ch, min(on, 1.0), k, drawn);\n  if (on > 1.0) c += snowFlake(f, ch + vec2(19.7, 53.1), on - 1.0, k, drawn);\n  return c;\n}\n\nvoid main() {\n  ivec2 ip = ivec2(gl_FragCoord.xy);\n  vec4 sc = texelFetch(uCol, ip, 0);\n  float dep = texelFetch(uDep, ip, 0).r;\n  vec2 nd = gl_FragCoord.xy / uRes * 2.0 - 1.0;\n  vec3 dv = uF + uS * (nd.x * uK.x) + uU * (nd.y * uK.y);\n  float dl = length(dv); vec3 rn = dv / dl;\n  float distC = 1e9; // along this ray, to the land\n  if (dep < 0.99999) distC = (exp2((dep * 2.0) / uFc) - 1.0) * dl; // the log depth undone: the distance along the view, then along this ray\n  vec3 rl = lib(rn);\n  vec3 disp = sc.rgb; // what is behind: the picture, the sky's included\n  vec3 rgb = sc.rgb;\n\n  if (uRain > 0.001) {\n    float rain = 0.0;\n    float sheetAt = 0.0;\n    for (int i = 0; i < 4; i++) {\n      float fi = float(i), far = fi / 3.0;\n      float t = 60.0 * pow(2.4, fi);\n      float vis = (1.0 - smoothstep(distC * 0.97, distC, t)) * smoothstep(100.0, 140.0, t); // the land in front of this layer hides it; walking, only the thin far layers (those are fine); the near streaks are particles\n      if (vis <= 0.0) continue;\n      vec3 q = rl; float pxA = uPxAng;\n      float lean = atan(mix(0.06, 1.2, smoothstep(0.3, 1.0, uWind)));\n      vec3 from = vec3(sin(lean), cos(lean), 0.0);\n      float fromY = dot(q, from);\n      float rAz = atan(q.x * from.y - q.y * from.x, q.z);\n      float rEl = asin(clamp(fromY, -1.0, 1.0));\n      float cosEl = sqrt(max(0.0, 1.0 - fromY * fromY));\n      float sheet = vnoise(vec2(rAz * 2.6 + uT * 0.13, rEl * 0.8 + uT * 0.35));\n      float colsV = 60.0 * pow(1.9, fi), dropsV = 1.2 * pow(1.6, fi), speed = 2.6 * pow(1.28, fi), len = 0.45 * pow(0.85, fi), wide = 2.2 * pow(0.78, fi);\n      float cols = floor(TAU / 0.88 * colsV);\n      float gx = rAz / TAU * cols;\n      float colId = mod(floor(gx), cols) + fi * 57.0;\n      vec2 hc = hash21(colId * 1.37 + fi * 91.0);\n      float cyc = rEl / 0.88 * dropsV + uT * speed * (0.8 + 0.4 * hc.x) + hc.y * 13.0;\n      float drop = fract(cyc);\n      vec2 hp = hash21(colId * 2.71 + floor(cyc) * 7.31 + fi * 3.1);\n      float there = step(1.0 - min((0.10 + 0.72 * uRain) * mix(0.55, 1.0, far), 0.55), hp.x);\n      there *= step(fract(hc.x * 23.7 + hc.y * 5.1), cosEl);\n      float colA = TAU / cols * max(cosEl, 0.3);\n      float hw = max(wide * (0.86 / 720.0), pxA * 2.5) * 0.5 / colA;\n      float x = abs(fract(gx) - 0.5 - (hp.y - 0.5) * (1.0 - 2.0 * hw));\n      float line = smoothstep(hw, hw * 0.15, x);\n      float l = len * (0.6 + 0.8 * fract(hp.x * 17.3));\n      float streak = smoothstep(l, 0.0, drop) * smoothstep(0.0, 0.012, drop);\n      rain += vis * there * line * streak * RAIN_FAINT * mix(0.40, 0.80, far) * (0.35 + 1.0 * fract(hp.y * 31.7)) * mix(1.0, 0.5 + sheet, far);\n    }\n    vec3 glint = mix(vec3(0.26, 0.29, 0.36), vec3(0.80, 0.84, 0.90), uDay);\n    float over = smoothstep(-0.06, 0.06, dot(disp - glint, vec3(0.30, 0.59, 0.11)));\n    vec3 c = mix(max(glint, disp), disp * 0.84, over);\n    float w = clamp(rain, 0.0, 1.0) * (0.28 + 0.32 * uRain) * smoothstep(0.0, 0.02, uRain);\n    rgb = rgb * (1.0 - w) + c * w;\n  }\n\n  if (uSnow > 0.001) {\n    vec2 sq = rl.xz / (1.0 + max(rl.y, -0.4));\n    vec2 gp = sq * 2.0 + vec2(uT * 0.45, uT * 0.12);\n    float airA = vnoise(gp) - 0.5;\n    float airB = vnoise(gp * 1.13 + vec2(31.7, 11.3)) - 0.5;\n    float squall = vnoise(sq * 1.3 + vec2(uT * 0.045 + 5.0, 2.0 - uT * 0.011));\n    float spd = length(uSnowVel);\n    vec3 vd = uSnowVel / spd;\n    vec3 tone = mix(vec3(0.52, 0.55, 0.62), vec3(0.97, 0.98, 1.0), uDay) * mix(1.0, 0.92, smoothstep(0.02, 0.80, rl.y));\n    vec2 acc = vec2(0.0);\n    float radius = 0.20 * mix(0.70, 1.0, uSnow);\n    float fill = (0.08 + 0.90 * uSnow + uSnow * uSnow * uSnow) * mix(1.30, 0.65, uSnow);\n    float swing = (0.14 + 0.08 * uWind) / TAU;\n    for (int i = 0; i < 6; i++) {\n      float fi = float(i);\n      vec3 q = rl; float pxA = uPxAng, t;\n      float along = clamp(dot(q, vd), -0.9998, 0.9998);\n      float off = sqrt(1.0 - along * along);\n      vec2 mp = vec2(atan(q.x * vd.y - q.y * vd.x, q.z), 0.5 * log((1.0 + along) / (1.0 - along))) / TAU;\n      float lod = 0.5 - 2.4067 * log(off);\n      float lodI = min(floor(lod), 4.0), lodF = lod - lodI;\n      float across = spd * pow(off, 0.4);\n      float drawn = 1.0 + 0.20 * across + 0.90 * max(across - 1.15, 0.0);\n      float cols = 84.0 * pow(1.5152, fi - lodI);\n      float vA = 0.34 * pow(0.78, fi - lodI);\n      float px = pxA / (TAU * off);\n      float open = smoothstep(0.02, 0.05, off);\n      float kk = fi - lodI, at = fi + lodF;\n      float far = clamp((at - 0.5) * 0.2, 0.0, 1.0);\n      float n = floor(cols + 0.5);\n      float cellPx = px * n;\n      float wt = smoothstep(0.0, 0.5, at) * smoothstep(6.0, 5.5, at) * smoothstep(0.26, 0.12, cellPx) * open;\n      t = 45.0 * pow(1.6, at);\n      wt *= 1.0 - smoothstep(distC * 0.97, distC, t); // the land in front of this layer hides it\n      float rad = radius;\n      { wt *= smoothstep(40.0, 60.0, t); rad *= min(1.0, max(0.05 / t, 1.2 * uPxAng) / (2.0 * radius * TAU / n)); } // walking, only beyond 40 m, and each flake no larger than a particle's 5 cm at that distance (or about a pixel): fine distant snow, same density\n      if (wt > 0.0) {\n        float cs = cos(kk * 1.9), sn = sin(kk * 1.9);\n        vec2 g = mp * n + kk * vec2(0.37, 0.61) + vec2(airA * cs + airB * sn, 0.35 * (airB * cs - airA * sn)) * (swing * vA * n);\n        float shape = i < 3 ? 1.0 - smoothstep(2.0, 3.0, at) : 0.0;\n        vec4 k = vec4(rad, shape, mix(0.30, 0.65, far), min(1.1 * cellPx, 0.20));\n        float on = min(fill * mix(0.8, 1.4, sqrt(far)), 1.0 + smoothstep(2.5, 3.5, at));\n        wt *= mix(1.0, 1.0, far) * mix(1.0, 0.9 + 0.9 * squall, far);\n        acc += snowLayer(g, n, uSnowRun * vA * n / TAU, kk, on, k, drawn) * wt;\n      }\n    }\n    float cov = acc.x, lum = acc.y;\n    vec3 flake = tone * (lum / max(cov, 1e-4));\n    flake += uSunCol * (0.30 * uSunVis * uDay * exp(-acos(clamp(dot(rn, uSunDir), -1.0, 1.0)) * 2.5));\n    float w = clamp(cov, 0.0, 1.0) * 0.92 * smoothstep(0.0, 0.06, uSnow);\n    rgb = rgb * (1.0 - w) + flake * w;\n  }\n  o = vec4(rgb, 1.0);\n\n}\n";var VS3=`#version 300 es
-void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;function createVeil(gl){const prog=program(gl,VS3,veil_frag_default,"veil");const u=locations(gl,prog);const vao=gl.createVertexArray();const col=gl.createTexture();const dep=gl.createTexture();const fb=gl.createFramebuffer();let sw=0;let sh=0;let run=0;let before=0;const size=(w3,h)=>{if(w3===sw&&h===sh)return;sw=w3;sh=h;const tex=(t,inner,fmt2,type)=>{gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,inner,w3,h,0,fmt2,type,null);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST)};tex(col,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE);tex(dep,gl.DEPTH_COMPONENT24,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT);gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,col,0);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,dep,0)};return{bytes:()=>sw*sh*8,begin(w3,h){size(w3,h);gl.bindFramebuffer(gl.READ_FRAMEBUFFER,null);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,fb);gl.blitFramebuffer(0,0,w3,h,0,0,w3,h,gl.COLOR_BUFFER_BIT,gl.NEAREST);gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(0,0,w3,h)},end(v){const now=performance.now();run+=Math.hypot(3.4*Math.min(Math.max(v.wind,0),1)**1.3,1)*Math.min(.2,(now-before)/1e3);before=now;gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,sw,sh);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.useProgram(prog);gl.bindVertexArray(vao);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,col);gl.uniform1i(u("uCol"),0);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,dep);gl.uniform1i(u("uDep"),1);gl.activeTexture(gl.TEXTURE0);gl.uniform2f(u("uRes"),sw,sh);gl.uniform3fv(u("uS"),v.right);gl.uniform3fv(u("uU"),v.up);gl.uniform3fv(u("uF"),v.fwd);gl.uniform3f(u("uK"),v.tn*v.aspect,v.tn,0);gl.uniform1f(u("uFc"),v.fc);gl.uniform1f(u("uPxAng"),v.px/.55);gl.uniform1f(u("uT"),v.t);gl.uniform1f(u("uRain"),v.rain);gl.uniform1f(u("uSnow"),v.snow);gl.uniform1f(u("uWind"),v.wind);gl.uniform1f(u("uSnowRun"),run);gl.uniform3f(u("uSnowVel"),-3.4*Math.min(Math.max(v.wind,0),1)**1.3,-1,0);gl.uniform1f(u("uDay"),v.day);gl.uniform1f(u("uSunVis"),v.sunVis);gl.uniform3fv(u("uSunDir"),v.sunDir);const m=Math.max(...v.sunCol,1e-4);gl.uniform3f(u("uSunCol"),v.sunCol[0]/m,v.sunCol[1]/m,v.sunCol[2]/m);gl.drawArrays(gl.TRIANGLES,0,3);gl.bindVertexArray(null)}}}var water_frag_default="// The sea's colour: terrain/'s WATER_FS (itself the library's sea): swell and chop slopes at world positions, the reflection of the sky, Fresnel against\n// the water's own dark green-blue, the key light's image, whitecaps. The reflection is a lookup of the sky cube at the ripple-bent reflected ray (no mirror camera);\n// the stars are added per pixel at that ray by `stars` below, the library's main star grid reproduced (its shader cannot be called: stars sit inside its main()).\n// Changed from terrain/: no planar mirror (the cube, plus the stars), haze and lightning as the land (haze.glsl).\nin vec2 vXZ;\nin float vA;\nin vec3 vP;\nuniform vec3 uSun, uSunCol;\nuniform sampler2D uAmb;\nuniform float uPxAng, u_t, u_wind, u_rain, u_cover, u_bortle, u_starF, u_day, u_sunVis;\nout vec4 o;\n\nvec2 waveSlope(vec2 p, vec2 k, float a, float w, float t) { return a * k * cos(dot(k, p) - w * t); }\nvec3 waveSlopeHeight(vec2 p, vec2 k, float a, float w, float t) { float ph = dot(k, p) - w * t; return vec3(a * k * cos(ph), a * sin(ph)); }\nfloat hash21w(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }\nfloat vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash21w(i), hash21w(i + vec2(1, 0)), f.x), mix(hash21w(i + vec2(0, 1)), hash21w(i + vec2(1, 1)), f.x), f.y); }\n\n// the library's stars (sky/atmosphere.js, the main grid): rd is the library's direction (+Z north)\nfloat hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }\nvec2 starGrid(vec3 d) {\n  vec3 a = abs(d);\n  if (a.x >= a.y && a.x >= a.z) return d.zy / a.x + vec2(d.x > 0.0 ? 11.0 : 23.0, 0.0);\n  if (a.y >= a.z)               return d.xz / a.y + vec2(d.y > 0.0 ? 37.0 : 53.0, 0.0);\n  return d.xy / a.z + vec2(d.z > 0.0 ? 71.0 : 97.0, 0.0);\n}\nfloat starDisc(float d, float r, float n, vec3 rd, float pxAng) {\n  vec3 a = abs(rd);\n  float m = max(a.x, max(a.y, a.z));\n  float w = max(r, 0.7 * n * pxAng / (m * m));\n  float k = r / w;\n  return smoothstep(w, 0.0, d) * k * k;\n}\nvec3 stars(vec3 rd, float pxAng) {\n  float gloom = clamp(max(u_rain, u_wind * 0.7), 0.0, 1.0);\n  float gate = u_starF * clamp(1.0 - u_cover * 1.4, 0.0, 1.0) * (1.0 - gloom);\n  if (gate <= 0.0) return vec3(0.0);\n  vec2 sg = starGrid(rd) * 62.0;\n  vec2 cell = floor(sg);\n  float sr = hash12(cell);\n  vec2 off = (vec2(hash12(cell + 7.7), hash12(cell + 3.3)) - 0.5) * 0.84;\n  float d = length(fract(sg) - 0.5 - off);\n  float darkness = (9.0 - u_bortle) / 8.0;\n  float mag0 = pow(sr, 8.0);\n  float cutoff = mix(0.002, 0.93, clamp((u_bortle - 1.0) / 8.0, 0.0, 1.0));\n  float shows = smoothstep(cutoff * 0.75, cutoff * 1.9 + 0.004, mag0);\n  float m = clamp((mag0 - cutoff) / max(1.0 - cutoff, 0.07), 0.0, 1.0);\n  float radius = mix(0.030, 0.20, m * m);\n  float amp = mix(0.05, 1.0, m * m * m);\n  float star = starDisc(d, radius, 62.0, rd, pxAng) * amp * shows * (0.55 + 0.45 * darkness);\n  float twinkle = 0.8 + 0.2 * sin(u_t * (1.0 + fract(sr * 13.0) * 2.0) + sr * 40.0);\n  vec3 tint = mix(vec3(0.8, 0.88, 1.0), vec3(1.0, 0.93, 0.85), fract(sr * 71.0));\n  tint = pow(tint, vec3(2.2)); // the library's L(): sRGB to linear\n  float horizonGate = smoothstep(0.02, 0.16, rd.y);\n  return tint * star * twinkle * horizonGate * gate * 2.5;\n}\n\nvoid main() {\n  vec3 v = normalize(-vP); // toward the eye\n  vec3 rd = -v;\n  const float EYEH = 1.6; // the library's unit: the eye's height in metres\n  vec2 wp = vXZ / EYEH;\n  float dist = length(vP) / EYEH;\n  float t = u_t;\n  vec2 wdir = normalize(vec2(-1.0, -0.15));\n  vec2 wperp = vec2(-wdir.y, wdir.x);\n  vec2 slope = vec2(0.0);\n  float sw = 0.4 * (1.0 - smoothstep(200.0, 600.0, dist));\n  slope += waveSlope(wp, wdir * 0.157, 0.60 * sw, 0.9802, t);\n  slope += waveSlope(wp, (wdir * 0.94 + wperp * 0.34) * 0.233, 0.30 * sw, 1.1996, t);\n  slope += waveSlope(wp, (wdir * 0.88 - wperp * 0.48) * 0.105, 0.50 * sw, 0.8008, t);\n  float chb = max(0.35 + 0.65 * u_wind, 0.35 + 0.9 * u_rain);\n  float ch = chb * (1.0 - smoothstep(20.0, 60.0, dist));\n  float crest = 0.0;\n  if (ch > 0.001) {\n    vec3 c = waveSlopeHeight(wp, (wdir * 0.62 + wperp * 0.78) * 2.09, 0.030 * ch, 3.580, t)\n           + waveSlopeHeight(wp, (wdir * 0.71 - wperp * 0.71) * 3.14, 0.018 * ch, 4.390, t)\n           + waveSlopeHeight(wp, (wdir * 0.97 + wperp * 0.26) * 1.40, 0.045 * ch, 2.930, t);\n    slope += c.xy;\n    float front = max(-dot(c.xy, wdir) / (0.140 * ch), 0.0);\n    crest = (c.z / (0.093 * ch) + 0.5 * front) / 1.5 * (ch / chb);\n  }\n  vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));\n  vec3 r = reflect(rd, n);\n  r.y = max(r.y, 0.01);\n  vec3 rl = vec3(r.x, r.y, -r.z); // the land's -Z is the library's +Z\n  vec3 mir = pow(textureLod(uCube, rl, 0.0).rgb, vec3(2.2)) + stars(rl, uPxAng);\n  if (u_sunVis > 0.0) { // the key light's image, scattered into a path by the slopes\n    float ang = acos(clamp(dot(r, uSun), -1.0, 1.0));\n    float core = clamp(exp(-ang * ang * 9000.0) * 2.2, 0.0, 1.0);\n    mir += uSunCol * (core * 1.2 + exp(-ang * 4.0) * 0.05) * u_sunVis;\n  }\n  float cosT = clamp(dot(v, n), 0.0, 1.0);\n  float f1 = 1.0 - cosT, f2 = f1 * f1;\n  float fres = 0.02 + 0.98 * f2 * f2 * f1;\n  vec3 deep = mix(vec3(0.010, 0.016, 0.022), vec3(0.030, 0.105, 0.145), u_day);\n  deep = mix(deep, mix(vec3(0.012, 0.014, 0.017), vec3(0.085, 0.095, 0.105), u_day), clamp(u_rain * 1.2, 0.0, 0.8));\n  vec3 lin = mix(deep, mir, fres);\n  float cov = min(3.84e-6 * pow(33.0 * pow(max(u_wind, 0.0), 1.25), 3.41), 0.45);\n  if (cov > 0.0005) {\n    const float FLECK = 5.0;\n    vec2 fp = wp - wdir * (t * 0.6);\n    float stretch = mix(1.6, 8.0, smoothstep(0.6, 0.95, u_wind));\n    vec2 fq = vec2(dot(fp, wdir) / stretch, dot(fp, wperp)) * FLECK + 3.7;\n    float fn = vnoise(fq) * 0.62 + vnoise(fq * 2.9 + 11.3) * 0.38;\n    float body = 0.5 * crest + (fn - 0.5);\n    float th = 0.625 - 0.88 * pow(cov, 0.3);\n    float cap = smoothstep(th, th + 0.25, body) * (0.7 + 0.3 * smoothstep(th, th + 0.4, body));\n    float spread = smoothstep(0.02, 0.3, cov);\n    float strand = 1.0 - smoothstep(0.0, 0.02 + 0.06 * cov, abs(fn - 0.5));\n    float fleck = max(cap, strand * smoothstep(th - 0.1 - 0.4 * spread, th - 0.05, body) * (0.25 + 0.35 * spread));\n    float fpx = dist * uPxAng / max(-rd.y, 0.02) * EYEH * FLECK;\n    float foam = mix(fleck, clamp(cov * (1.0 + 1.5 * crest), 0.0, 1.0), smoothstep(0.35, 1.4, fpx));\n    vec3 foamCol = mix(vec3(0.10, 0.11, 0.13), vec3(0.90, 0.92, 0.94), u_day);\n    foamCol = mix(foamCol, vec3(0.42, 0.45, 0.49) * (0.25 + 0.75 * u_day), 0.5 * u_rain);\n    lin = mix(lin, foamCol, foam);\n  }\n  lin = weathered(lin, vP, texelFetch(uAmb, ivec2(0, 0), 0).rgb * FLASH * flashOf() * 0.3); // a flash lights the water\n  o = vec4(pow(lin, vec3(1.0 / 2.2)), 1.0);\n}\n";var R_MAX=3e5;var NA=384;var EDGES=[3e3,15e3,75e3];var header=(bake,fragment=false,water=false)=>{const f2=a=>a.map(v=>v.toFixed(1)).join(", ");const pick=(name,how)=>`${how} ${name}(int k, ${bake?"ivec2 p":"vec2 uv, float lod"}) {
-${LEVELS.map((_,k)=>`  if (k == ${k}) return ${bake?`texelFetch(uL[${k}], p, 0).x`:`textureLod(uS[${k}], uv, lod) * vec4(2.0, 2.0, 1.0, 2.0) - vec4(1.0, 1.0, 0.0, 1.0)`};`).join("\n")}
-  return ${how}(0.0);
-}
-`;const defs=`${bake?"#define BAKE\n":""}${water?"#define WATER\n":""}const float EXT[10] = float[10](${f2(LEVELS.map(l=>l.ext))});
-const float SRES[10] = float[10](${f2(LEVELS.map((_,k)=>shadeRes(k)))});
-const float RES[10] = float[10](${f2(LEVELS.map(l=>l.res))});
-uniform sampler2D ${bake?"uL":"uS"}[10];
-${bake?pick("texel","float"):fragment?pick("lv","vec4"):""}`;return`#version 300 es
-precision highp float; precision highp int; precision highp sampler2D;
-${defs}`};function createMesh(gl,textures,shade){const bands=[];const idx=[];let start2=0;for(let b=0,n=NA;;b++,n>>=1){const last=b>=EDGES.length;const edge=last?R_MAX:EDGES[b];const q=1+2*Math.PI/n;const il=b===0?Math.round(n/(2*Math.PI)):0;const rs=b===0?il:start2;const nb=il+Math.ceil(Math.log(edge/rs)/Math.log(q));const first=idx.length;for(let ri=0;ri<nb+2;ri++)for(let j=0;j<n;j++){const a=ri*n+j;const c=ri*n+(j+1)%n;idx.push(a,a+n,c,c,a+n,c+n)}bands.push({n,nb,il,rs,q,first,count:idx.length-first});start2=rs*q**(nb-il);if(last)break}const tris=idx.length/3;const prog=program(gl,header(false)+land_vert_default,header(false,true)+haze_default+land_frag_default,"land");const wprog=program(gl,header(false,false,true)+land_vert_default,header(false,true,true)+haze_default+water_frag_default,"water");const uw=locations(gl,wprog);const fall=createParticles(gl,textures,header(true));const veil=createVeil(gl);const baker=program(gl,header(true)+land_vert_default,`${header(true)}void main() {}`,"bake",["bH"]);const u=locations(gl,prog);const ub=locations(gl,baker);const verts=bands.map(b=>(b.nb+3)*b.n);const offs=verts.map((_,i)=>verts.slice(0,i).reduce((x,y)=>x+y,0)*4);const store=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,store);gl.bufferData(gl.ARRAY_BUFFER,verts.reduce((x,y)=>x+y,0)*4,gl.STATIC_COPY);const tf=gl.createTransformFeedback();const vao=gl.createVertexArray();gl.bindVertexArray(vao);const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(idx),gl.STATIC_DRAW);gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);const bandUniforms=(at3,b)=>{gl.uniform1i(at3("uN"),b.n);gl.uniform1i(at3("uNb"),b.nb);gl.uniform1f(at3("uIL"),b.il);gl.uniform1f(at3("uRs"),b.rs);gl.uniform1f(at3("uQ"),b.q);gl.uniform1f(at3("uFpk"),2*Math.PI/b.n);gl.uniform1f(at3("uRmax"),R_MAX)};const weatherUniforms=(at3,wx)=>{gl.uniform1f(at3("uVis"),wx["vis"]);gl.uniform1f(at3("uFogK"),wx["fogK"]);gl.uniform1f(at3("uT"),wx["t"]);gl.uniform1f(at3("uThunder"),wx["thunder"])};return{tris,bytes:()=>verts.reduce((x,y)=>x+y,0)*4+idx.length*4+veil.bytes(),bake(org){gl.bindVertexArray(null);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.useProgram(baker);textures.forEach((t,k)=>{gl.activeTexture(gl.TEXTURE0+k);gl.bindTexture(gl.TEXTURE_2D,t)});gl.uniform1iv(ub("uL[0]"),[0,1,2,3,4,5,6,7,8,9]);gl.uniform2f(ub("uOrg"),org[0],org[1]);gl.enable(gl.RASTERIZER_DISCARD);gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK,tf);bands.forEach((b,i)=>{bandUniforms(ub,b);gl.bindBufferRange(gl.TRANSFORM_FEEDBACK_BUFFER,0,store,offs[i],verts[i]*4);gl.beginTransformFeedback(gl.POINTS);gl.drawArrays(gl.POINTS,0,verts[i]);gl.endTransformFeedback()});gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER,0,null);gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK,null);gl.disable(gl.RASTERIZER_DISCARD)},draw(eyeY,org,light,view2,w3,hgt,skyTex,sea,wx,density=1){const yaw=view2.yaw*Math.PI/180;const pit=view2.pitch*Math.PI/180;const fwd=[Math.sin(yaw)*Math.cos(pit),Math.sin(pit),-Math.cos(yaw)*Math.cos(pit)];const right=[Math.cos(yaw),0,Math.sin(yaw)];const up=[right[1]*fwd[2]-right[2]*fwd[1],right[2]*fwd[0]-right[0]*fwd[2],right[0]*fwd[1]-right[1]*fwd[0]];const tn=Math.tan(view2.fov*Math.PI/360);const wet=wx["pRain"]>.001||wx["pSnow"]>.001;if(wet)veil.begin(w3,hgt);else{gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w3,hgt)}gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);gl.disable(gl.SCISSOR_TEST);gl.colorMask(true,true,true,true);gl.depthMask(true);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.clearDepth(1);gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(prog);gl.bindVertexArray(vao);shade.forEach((t,k)=>{gl.activeTexture(gl.TEXTURE0+k);gl.bindTexture(gl.TEXTURE_2D,t)});gl.uniform1iv(u("uS[0]"),[0,1,2,3,4,5,6,7,8,9]);gl.uniform2f(u("uOrg"),org[0],org[1]);gl.uniform3fv(u("uSun"),light.dir);gl.uniform3fv(u("uSunCol"),light.sun);gl.activeTexture(gl.TEXTURE10);gl.bindTexture(gl.TEXTURE_2D,skyTex.ambient);gl.uniform1i(u("uAmb"),10);gl.activeTexture(gl.TEXTURE11);gl.bindTexture(gl.TEXTURE_CUBE_MAP,skyTex.cube);gl.uniform1i(u("uCube"),11);gl.activeTexture(gl.TEXTURE0);weatherUniforms(u,wx);gl.uniform1f(u("uEyeY"),eyeY);gl.uniform1f(u("uSea"),sea);gl.uniform3fv(u("uRight"),right);gl.uniform3fv(u("uUp"),up);gl.uniform3fv(u("uFwd"),fwd);gl.uniform2f(u("uScale"),hgt/w3/tn,1/tn);gl.uniform1f(u("uFc"),2/Math.log2(R_MAX*1.5+1));gl.bindBuffer(gl.ARRAY_BUFFER,store);gl.enableVertexAttribArray(0);bands.forEach((b,i)=>{gl.vertexAttribPointer(0,1,gl.FLOAT,false,0,offs[i]);bandUniforms(u,b);gl.drawElements(gl.TRIANGLES,b.count,gl.UNSIGNED_INT,b.first*4)});gl.useProgram(wprog);gl.uniform3fv(uw("uSun"),light.dir);gl.uniform3fv(uw("uSunCol"),light.sun);gl.uniform2f(uw("uOrg"),org[0],org[1]);gl.uniform1i(uw("uAmb"),10);gl.uniform1i(uw("uCube"),11);weatherUniforms(uw,wx);gl.uniform1f(uw("uEyeY"),eyeY);gl.uniform1f(uw("uSea"),sea);gl.uniform3fv(uw("uRight"),right);gl.uniform3fv(uw("uUp"),up);gl.uniform3fv(uw("uFwd"),fwd);gl.uniform2f(uw("uScale"),hgt/w3/tn,1/tn);gl.uniform1f(uw("uFc"),2/Math.log2(R_MAX*1.5+1));gl.uniform1f(uw("uPxAng"),view2.fov*Math.PI/180/hgt);for(const k of["t","wind","rain","cover","bortle","starF","day","sunVis"])gl.uniform1f(uw(`u_${k}`),wx[k]??0);bands.forEach((b,i)=>{gl.vertexAttribPointer(0,1,gl.FLOAT,false,0,offs[i]);bandUniforms(uw,b);gl.drawElements(gl.TRIANGLES,b.count,gl.UNSIGNED_INT,b.first*4)});gl.bindBuffer(gl.ARRAY_BUFFER,null);gl.bindVertexArray(null);fall.draw({org,eyeY,right,up,fwd,scale:[hgt/w3/tn,1/tn],fc:2/Math.log2(R_MAX*1.5+1),px:view2.fov*Math.PI/180/hgt,sea,wind:wx["wind"],day:wx["day"],rain:wx["pRain"],snow:wx["pSnow"],fogK:wx["fogK"],density});if(wet)veil.end({right,up,fwd,tn,aspect:w3/hgt,fc:2/Math.log2(R_MAX*1.5+1),px:view2.fov*Math.PI/180/hgt,t:wx["t"],wind:wx["wind"],day:wx["day"],sunVis:wx["sunVis"],rain:wx["pRain"],snow:wx["pSnow"],sunDir:light.dir,sunCol:light.sun})}}}var at=(s,i,j)=>({x:((i+.5)/s.res-.5)*s.ext,z:((j+.5)/s.res-.5)*s.ext});function peak(s,sea){const{h,res}=s;const w3=Math.max(2,Math.round(res*.05));let hmax=sea;for(const v of h)hmax=Math.max(hmax,v);const floor=sea+.5*(hmax-sea);let best=null;for(let j=w3;j<res-w3;j++)for(let i=w3;i<res-w3;i++){const v=h[j*res+i];const x=(i+.5)/res-.5;const z=(j+.5)/res-.5;const r2=Math.hypot(x,z);if(v<=floor||r2*r2>.23||best&&r2>=best.r)continue;let top=true;for(let dj=-w3;dj<=w3&&top;dj++)for(let di=-w3;di<=w3&&top;di++)if(h[(j+dj)*res+i+di]>v)top=false;if(top)best={r:r2,i,j}}return best?{label:"peak",...at(s,best.i,best.j)}:null}function lakes(s,sea){const{h,res}=s;const n=res*res;const wet=new Uint8Array(n);for(let j=0;j<res;j++)for(let i=0;i<res;i++){const x=(i+.5)/res-.5;const z=(j+.5)/res-.5;wet[j*res+i]=x*x+z*z<.25&&h[j*res+i]<sea?1:0}const d=new Float32Array(n);for(let c=0;c<n;c++)d[c]=wet[c]?1e9:0;const sweep=fw=>{const nb=fw?[[-1,0,1],[0,-1,1],[-1,-1,Math.SQRT2],[1,-1,Math.SQRT2]]:[[1,0,1],[0,1,1],[1,1,Math.SQRT2],[-1,1,Math.SQRT2]];for(let q=0;q<n;q++){const c=fw?q:n-1-q;if(!wet[c])continue;const i=c%res;const j=(c-i)/res;if(i===0||j===0||i===res-1||j===res-1)d[c]=Math.min(d[c],1);for(const[di,dj,wt]of nb){const x=i+di;const y=j+dj;if(x>=0&&y>=0&&x<res&&y<res)d[c]=Math.min(d[c],d[y*res+x]+wt)}}};sweep(true);sweep(false);const seen=new Uint8Array(n);const found=[];for(let c0=0;c0<n;c0++){if(!wet[c0]||seen[c0])continue;let size=0;let best=c0;const stack=[c0];seen[c0]=1;for(let c=stack.pop();c!==void 0;c=stack.pop()){const i=c%res;const j=(c-i)/res;size++;if(d[c]>d[best])best=c;for(const[x,y]of[[i-1,j],[i+1,j],[i,j-1],[i,j+1]])if(x>=0&&y>=0&&x<res&&y<res&&wet[y*res+x]&&!seen[y*res+x]){seen[y*res+x]=1;stack.push(y*res+x)}}if(size<.002*n)continue;const bi=best%res;const p=at(s,bi,(best-bi)/res);found.push({r:Math.hypot(p.x,p.z),...p})}found.sort((a,b)=>a.r-b.r);return found.slice(0,8).map((f2,k)=>({label:`lake ${k+1}`,x:f2.x,z:f2.z}))}var CLOUD_GENERA={cirrus:{label:"Cirrus",alias:"Mare's tail",abbr:"Ci",level:"high",form:"filament",opacity:.15},cirrostratus:{label:"Cirrostratus",alias:"Veil cloud",abbr:"Cs",level:"high",form:"stratiform",opacity:.45},cirrocumulus:{label:"Cirrocumulus",alias:"Mackerel sky",abbr:"Cc",level:"high",form:"granular",opacity:.25},altostratus:{label:"Altostratus",alias:"Grey veil",abbr:"As",level:"mid",form:"stratiform",opacity:.9},altocumulus:{label:"Altocumulus",alias:"Sheep cloud",abbr:"Ac",level:"mid",form:"granular",opacity:.45},nimbostratus:{label:"Nimbostratus",alias:"Rain cloud",abbr:"Ns",level:"mid",form:"stratiform",opacity:1},stratus:{label:"Stratus",alias:"Fog cloud",abbr:"St",level:"low",form:"stratiform",opacity:.95},stratocumulus:{label:"Stratocumulus",alias:"Roll cloud",abbr:"Sc",level:"low",form:"granular",opacity:.75},cumulus:{label:"Cumulus",alias:"Cotton cloud",abbr:"Cu",level:"low",form:"convective",opacity:.4},cumulonimbus:{label:"Cumulonimbus",alias:"Thunderhead",abbr:"Cb",level:"low",form:"convective",opacity:.28}};var CLOUD_GENERA_IDS=Object.keys(CLOUD_GENERA);var clamp01=v=>v<0?0:v>1?1:v;function ramp(x,a,b){const t=clamp01((x-a)/(b-a));return t*t*(3-2*t)}var DEFAULT_CB_DISTANCE=.65;var DEFAULT_CB_SOFTNESS=.6;function defaultCloudFeatures(cumulonimbus){const cb=clamp01(cumulonimbus);return{anvil:ramp(cb,.68,1),velum:ramp(cb,.22,.5)*(1-ramp(cb,.68,.95)),lenticular:0,distance:DEFAULT_CB_DISTANCE,softness:DEFAULT_CB_SOFTNESS}}var NO_CLOUDS={cirrus:0,cirrostratus:0,cirrocumulus:0,altostratus:0,altocumulus:0,nimbostratus:0,stratus:0,stratocumulus:0,cumulus:0,cumulonimbus:0};function resolveClouds(input){if(input==null)return{...NO_CLOUDS};if(typeof input==="string")return{...NO_CLOUDS,[input]:1};if(Array.isArray(input)){const mix2={...NO_CLOUDS};for(const g of input)mix2[g]=1;return mix2}const mix={...NO_CLOUDS};for(const g of CLOUD_GENERA_IDS)mix[g]=clamp01(input[g]??0);return mix}var ALOFT_GONE=.02;var CUMULUS_SHOWS=.025;function defaultCloudMix(cover,precipitation,convection,haze){const c=clamp01(cover);const wet=clamp01(precipitation);const dry=1-wet;const aloft=1-ramp(c,.45,.85);const visibleAloft=aloft<ALOFT_GONE?0:aloft;const stillLumpy=1-ramp(c,.5,.85);const cumulus=ramp(c,.02,.1)*Math.min(1,.22+c*.95)*stillLumpy*dry;return{cirrus:ramp(c,.02,.45)*.7*visibleAloft,cirrostratus:ramp(c,.1,.45)*.45*visibleAloft,cirrocumulus:ramp(c,.14,.4)*.35*visibleAloft*dry,altostratus:ramp(c,.55,.9)*.85*dry,altocumulus:ramp(c,.22,.55)*.7*(1-ramp(c,.7,.95))*dry,nimbostratus:wet*ramp(c,.5,.85),stratus:ramp(c,.5,.9)*haze*.9,stratocumulus:ramp(c,.3,.75)*.85*(1-wet*.7),cumulus:cumulus<CUMULUS_SHOWS?0:cumulus,cumulonimbus:clamp01(convection)*ramp(c,.02,.25)}}function aggregateCover(mix){let clear2=1;for(const g of CLOUD_GENERA_IDS)clear2*=1-mix[g]*CLOUD_GENERA[g].opacity;return clamp01(1-clear2)}var PERSEUS=[1.05,.79];var GEMINI=[.98,1.48];var CELESTIAL_PRESETS={"dark-sky":{label:"Dark sky",bortle:2,milkyWay:1,meteors:5,radiant:null,aurora:0},rural:{label:"Rural",bortle:4,milkyWay:.45,meteors:5,radiant:null,aurora:0},suburban:{label:"Suburban",bortle:6,milkyWay:0,meteors:0,radiant:null,aurora:0},city:{label:"City",bortle:8,milkyWay:0,meteors:0,radiant:null,aurora:0},perseids:{label:"Perseids",bortle:3,milkyWay:.75,meteors:100,radiant:PERSEUS,aurora:0},geminids:{label:"Geminids",bortle:3,milkyWay:.75,meteors:150,radiant:GEMINI,aurora:0},aurora:{label:"Aurora",bortle:2,milkyWay:.55,meteors:5,radiant:null,aurora:.8}};var DEFAULT_CELESTIAL={bortle:6,milkyWay:0,meteors:0,radiant:null,aurora:0};function milkyWayFromBortle(bortle){return Math.min(1,Math.max(0,(5.5-bortle)/3.5))}function toCelestial(c){return{bortle:c.bortle,milkyWay:c.milkyWay,meteors:c.meteors,radiant:c.radiant?[c.radiant[0],c.radiant[1]]:null,aurora:c.aurora}}var clamp2=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));function resolveCelestial(input){if(input==null)return toCelestial(DEFAULT_CELESTIAL);if(typeof input==="string"){return toCelestial(CELESTIAL_PRESETS[input]??DEFAULT_CELESTIAL)}const base=input.id?CELESTIAL_PRESETS[input.id]??DEFAULT_CELESTIAL:DEFAULT_CELESTIAL;const bortle=clamp2(input.bortle??base.bortle,1,9);return toCelestial({bortle,milkyWay:clamp2(input.milkyWay??(input.id?base.milkyWay:milkyWayFromBortle(bortle)),0,1),meteors:Math.max(0,input.meteors??base.meteors),radiant:input.radiant!==void 0?input.radiant:base.radiant,aurora:clamp2(input.aurora??base.aurora,0,1)})}var CORE_FALLOFF=900;var SEA_FALLOFF=400;var CORE_GAIN=2.2;var CORONA_LIMB=.035;var DEFAULT_SUN_DISC=2*Math.sqrt(Math.log(CORE_GAIN)/CORE_FALLOFF)*180/Math.PI;function sunShape(disc){const r2=DEFAULT_SUN_DISC/disc;return[CORE_FALLOFF*r2*r2,SEA_FALLOFF*r2*r2,CORONA_LIMB/r2]}var RAD=Math.PI/180;var OBLIQUITY=23.4397*RAD;function nominalSolarPosition(timeOfDay){const phase=(timeOfDay-6)/12;return{elevation:Math.asin(Math.sin(phase*Math.PI)*.72),azimuth:Math.PI/2+phase*Math.PI}}function nominalLunarPosition(timeOfDay){return{...nominalSolarPosition(timeOfDay+12),phase:1}}var WEATHER_PRESETS={clear:{label:"Clear",cloudCover:0,windSpeed:2,visibility:45},fair:{label:"Fair",cloudCover:.22,windSpeed:3,visibility:35},summer:{label:"Summer sky",cloudCover:.38,windSpeed:3,visibility:25,convection:.7},dappled:{label:"Dappled",clouds:{altocumulus:1,altostratus:.2},features:{lenticular:.8},windSpeed:4,visibility:25},overcast:{label:"Overcast",cloudCover:.82,windSpeed:5,visibility:15},fog:{label:"Fog",cloudCover:.75,windSpeed:1,visibility:.6},rain:{label:"Rain",cloudCover:.95,windSpeed:7,visibility:8,precipitation:8,thunder:.08},thunderstorm:{label:"Thunderstorm",cloudCover:.97,windSpeed:12,visibility:5,precipitation:25,thunder:1,convection:.5},snow:{label:"Snow",cloudCover:.9,windSpeed:3,visibility:4,precipitation:3,precipitationType:"snow"},typhoon:{label:"Typhoon",cloudCover:1,windSpeed:30,visibility:6,precipitation:40,thunder:.5}};var clamp016=v=>v<0?0:v>1?1:v;function precipCurve(mmPerHour){return clamp016(Math.pow(clamp016(mmPerHour/30),.55))}function windCurve(mps){return clamp016(Math.pow(clamp016(mps/33),.8))}function snowCurve(mmPerHour){return clamp016(Math.pow(clamp016(mmPerHour/5),.6))}function hazeCurve(km){return clamp016(Math.pow(clamp016((20-km)/20),2.6))}var RAINBOW_TRACE=precipCurve(2.5);function resolveWeather(input){const w3=typeof input==="string"?WEATHER_PRESETS[input]??WEATHER_PRESETS.clear:input??{};const mm=w3.precipitation??0;const isSnow=w3.precipitationType==="snow";const rain=isSnow?0:precipCurve(mm);const snow=isSnow?snowCurve(mm):0;const haze=hazeCurve(w3.visibility??30);const convection=clamp016(w3.convection??0);let clouds;let cloudCover;if(w3.clouds!=null){clouds=resolveClouds(w3.clouds);cloudCover=aggregateCover(clouds)}else{cloudCover=clamp016(w3.cloudCover??0);clouds=defaultCloudMix(cloudCover,Math.max(rain,snow),convection,haze)}const auto=defaultCloudFeatures(clouds.cumulonimbus);return{clouds,features:{anvil:clamp016(w3.features?.anvil??auto.anvil),velum:clamp016(w3.features?.velum??auto.velum),lenticular:clamp016(w3.features?.lenticular??auto.lenticular),distance:clamp016(w3.features?.distance??auto.distance),softness:clamp016(w3.features?.softness??auto.softness)},cloudCover,rain,snow,wind:windCurve(w3.windSpeed??0),thunder:clamp016(w3.thunder??0),haze,icePlates:clamp016(w3.icePlates??0)}}var DEFAULT_CAMERA={yaw:Math.PI,pitch:.46,fov:.86};var CUBE_FACE_CAMERAS=[{yaw:Math.PI/2,pitch:0,fov:Math.PI/2},{yaw:-Math.PI/2,pitch:0,fov:Math.PI/2},{yaw:0,pitch:Math.PI/2,fov:Math.PI/2},{yaw:0,pitch:-Math.PI/2,fov:Math.PI/2},{yaw:0,pitch:0,fov:Math.PI/2},{yaw:Math.PI,pitch:0,fov:Math.PI/2}];var MOON_RELATIVE=.15;var clamp017=v=>Math.min(1,Math.max(0,v));var smoothstep=(e0,e1,x)=>{const t=clamp017((x-e0)/(e1-e0));return t*t*(3-2*t)};var decode=c=>c<=.04045?c/12.92:Math.pow((c+.055)/1.055,2.4);function dirFromAngles(elevation,azimuth){const ce=Math.cos(elevation);return[ce*Math.sin(azimuth),Math.sin(elevation),ce*Math.cos(azimuth)]}function normalizedColor(display){const lin=[decode(display[0]),decode(display[1]),decode(display[2])];const m=Math.max(lin[0],lin[1],lin[2],1e-6);return[lin[0]/m,lin[1]/m,lin[2]/m]}function toView(d,cam){const cy=Math.cos(cam.yaw),sy=Math.sin(cam.yaw);const x=d[0]*cy-d[2]*sy,z0=d[0]*sy+d[2]*cy;const cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch);return[x,d[1]*cp-z0*sp,d[1]*sp+z0*cp]}function celestial(elevation,azimuth,cam,aspect,color,visibility,scale){const direction2=dirFromAngles(elevation,azimuth);const view2=toView(direction2,cam);const t=Math.tan(cam.fov/2);const z=Math.max(view2[2],1e-4);return{direction:direction2,elevation,azimuth,view:view2,screen:{x:view2[0]/(z*t*aspect)*.5+.5,y:.5-view2[1]/(z*t)*.5,inFront:view2[2]>0},color,visibility,intensity:visibility*scale}}function celestialLights(s,camera,aspect){const sunY=Math.sin(s.sunElevation);const dayF=smoothstep(-.17,.14,sunY);const nightF=1-dayF;const sunsetF=smoothstep(.35,.02,Math.abs(sunY));const gloom=clamp017(Math.max(s.rain,Math.max(s.snow*.5,s.wind*.7)));const sunVis=smoothstep(-.06,.06,sunY)*clamp017(1-s.cloudCover*.75-gloom*.95);const sunDisplay=[1+(1.05-1)*sunsetF,.98+(.6-.98)*sunsetF,.92+(.3-.92)*sunsetF];const sun=celestial(s.sunElevation,s.sunAzimuth,camera,aspect,normalizedColor(sunDisplay),sunVis,1);const moonUp=smoothstep(-.03,.03,Math.sin(s.moonElevation));const moonVis=moonUp*clamp017(1-s.cloudCover*.9-gloom);const eclipse=clamp017(s.moonEclipse??0);const moon=celestial(s.moonElevation,s.moonAzimuth,camera,aspect,normalizedColor([1,.96-.5*eclipse,.88-.62*eclipse]),moonVis,MOON_RELATIVE*s.moonPhase*(.4+.6*nightF)*(1-.9*eclipse));const key2=sun.intensity<=0&&moon.intensity<=0?null:sun.intensity>=moon.intensity?"sun":"moon";return{sun,moon,key:key2}}function parhelionAzimuth(elevation,n=1.31){const s=Math.sin(elevation),c=Math.max(Math.cos(elevation),.001);return 2*Math.asin(Math.min(Math.sqrt(n*n-s*s)/c/2,1))-Math.PI/3}var ICE_RED=1.307;var ICE_VIOLET=1.317;function parheliaShape(elevation){const c=Math.cos(elevation),red=parhelionAzimuth(elevation,ICE_RED);const t=Math.min(Math.max((.7-Math.sin(elevation))/.35,0),1);return[red,(parhelionAzimuth(elevation,ICE_VIOLET)-red)*c+.01,(2-t)*t,c]}function plateNoise(u){const hash=i2=>{let h=Math.imul(i2|0,2654435761);h^=h>>>15;h=Math.imul(h,2246822519);h^=h>>>13;return(h>>>0)/4294967296};const i=Math.floor(u),f2=u-i,t=f2*f2*(3-2*f2);return hash(i)+(hash(i+1)-hash(i))*t}var PLATE_EVO=100;var PLATE_LO=.56;var PLATE_HI=.82;function parheliaPlates(s,evo){const c=s.clouds;const u=evo/PLATE_EVO+s.hours*.37+c.cirrus*5.3+c.cirrostratus*7.1+c.cirrocumulus*9.7;const field=plateNoise(u)*.65+plateNoise(u*2.37+19.3)*.35;const side=k=>{const t=Math.min(Math.max((field+(plateNoise(u*1.9+k)-.5)*.16-PLATE_LO)/(PLATE_HI-PLATE_LO),0),1);return Math.max(t*t*(3-2*t),Math.min(Math.max(s.icePlates,0),1))};return[side(53),side(90)]}function parheliaAmounts(s,evo){const bright=parheliaShape(s.sunElevation)[2],[a,b]=parheliaPlates(s,evo);return[bright*a,bright*b]}var FEATURE={SCENERY:1<<24,SEA:1,AURORA:2,CONTRAILS:4,RAYS:8,HALOS:16,RAINBOW:32,BOLT:64,DARKSKY:128,POLARIZER:256,SHAFTS:512,CB:1024,BACKLIT:2048,IRIDESCENCE:4096,MOONLIT:8192,CBVOL:16384,PARHELIA:32768,SNOW:524288,RAIN:1048576,CUMULUS:2097152,CLOUD_LAYERS:4194304};var CACHE_BUILD=131072;var CACHE_COMP=262144;var CACHE_BITS=CACHE_BUILD|CACHE_COMP;var NOISE_SIZE=256;var f=Math.fround;var K=f(.1031);var C=f(33.33);var fract=x=>f(x-Math.floor(x));function hash12(x,y){let a=fract(f(x*K));let b=fract(f(y*K));let c=a;const d=f(f(f(a*f(b+C))+f(b*f(c+C)))+f(c*f(a+C)));a=f(a+d);b=f(b+d);c=f(c+d);return fract(f(f(a+b)*c))}var cached=null;function noiseLattice(){if(cached)return cached;const data=new Uint8Array(NOISE_SIZE*NOISE_SIZE);for(let y=0;y<NOISE_SIZE;y++){for(let x=0;x<NOISE_SIZE;x++){data[y*NOISE_SIZE+x]=Math.round(hash12(x,y)*255)}}cached=data;return data}var cachedQuads=null;function noiseQuads(){if(cachedQuads)return cachedQuads;const l=noiseLattice();const n=NOISE_SIZE;const data=new Uint8Array(n*n*4);for(let y=0;y<n;y++){const y1=(y+1)%n;for(let x=0;x<n;x++){const x1=(x+1)%n;const o=(y*n+x)*4;data[o]=l[y*n+x];data[o+1]=l[y*n+x1];data[o+2]=l[y1*n+x];data[o+3]=l[y1*n+x1]}}cachedQuads=data;return data}var TURRET_SLOTS=512;var PROFILE_SAMPLES=1024;var PROFILE_ROW=4;var TURRET_ROWS=PROFILE_ROW+2*(PROFILE_SAMPLES/TURRET_SLOTS);var TOWER_TURRETS=40;var SKIRT_TURRETS=72;var CB_LAG=.25;function cbScale(d){return Math.exp(.8515*(Math.exp(2.585*(d-.65))-1))}function cbClock(evo){return evo*.12}var lattice=null;function vnoise(x,y){let l=lattice;if(!l){const b2=noiseLattice();l=lattice=new Float64Array(b2.length);for(let i=0;i<b2.length;i++)l[i]=b2[i]/255}const ix=Math.floor(x),iy=Math.floor(y);let fx=x-ix,fy=y-iy;fx=fx*fx*(3-2*fx);fy=fy*fy*(3-2*fy);const x0=ix&255,x1=ix+1&255;const y0=(iy&255)<<8,y1=(iy+1&255)<<8;const a=l[y0+x0],b=l[y0+x1];const c=l[y1+x0],d=l[y1+x1];const lo=a+(b-a)*fx,hi=c+(d-c)*fx;return lo+(hi-lo)*fy}function fbm4(x,y){let s=0,w3=.5;for(let o=0;o<4;o++){s+=w3*vnoise(x,y);x=x*2.03+17.3;y=y*2.03+9.1;w3*=.5}return s}function rowCenter(id,n,seed){const nI=Math.floor(n),nf=n-nI;const jit=(hash12(id,seed)-.5)*.4;return id>nI-.5?nI+nf*(.5+jit):id+.5+jit}var smoothstep2=(a,b,x)=>{const t=Math.min(Math.max((x-a)/(b-a),0),1);return t*t*(3-2*t)};function cbReach(rise){return(Math.sqrt(1+2.4*Math.max(rise-1,0))-1)/1.2}function cbShape(y,ceil){const hs=ceil*1.1;const x=y*.7;const u=1-Math.min(x/hs,1);return hs*(1-u*u)+.25*Math.max(x-hs,0)}function stormAmount(cumulonimbus,rain,snow,wind){const gloom=Math.min(Math.max(Math.max(rain,Math.max(snow*.5,wind*.7)),0),1);return Math.max(cumulonimbus,.3)*(1-gloom*.6)}function put(out,o,v){const q=Math.round(Math.min(Math.max(v,0),1)*65025);const hi=Math.floor(q/255);out[o]=hi;out[o+1]=q-hi*255}var lastLayout=null;function turretLayout(sc){if(lastLayout?.scale===sc)return lastLayout.rows;const rows=[[TOWER_TURRETS,0],[SKIRT_TURRETS,17]].map(([n0,seed])=>{const n=n0*sc,nI=Math.floor(n),nf=n-nI;const s2=Math.fround(seed+3.1),s3=Math.fround(seed+7.7),s5=Math.fround(seed+5.3);const cells=[];const count=Math.min(Math.ceil(n)+1,TURRET_SLOTS);for(let id=0;id<count;id++){const ak=rowCenter(id,n,seed)*2*Math.PI/n;const h2=hash12(id,s2),h3=hash12(id,s3),h5=hash12(id,s5);const part=id>nI-.5,jit=(hash12(id,seed)-.5)*.4;cells.push({x:Math.sin(ak)*.85*sc,y:Math.cos(ak)*.85*sc,center:part?nf*(.5+jit):.5+jit,weight:part?smoothstep2(0,.6,nf):1,rate:.7+.6*h2,phase:h3*6.2831853,breadth:Math.round(h2*255),depth:Math.round(h5*255)})}return cells});lastLayout={scale:sc,rows};return rows}function turretTable(distance,evo,amount2=.3,out=new Uint8Array(TURRET_SLOTS*TURRET_ROWS*4)){const sc=cbScale(distance);const clock2=cbClock(evo);const ox=17.3,oy=9.1;const gain=1.05+1.35*amount2,ceil=.44+.11*amount2;const skGain=.2*(.6+.4*amount2)*smoothstep2(.02,.2,amount2);const rows=turretLayout(sc);for(let row2=0;row2<rows.length;row2++){const cells=rows[row2];const live=evo*.35*(row2===0?1:1.3);for(let id=0;id<cells.length;id++){const cell=cells[id];const qx=cell.x,qy=cell.y+clock2;const x1=qx*2.03+ox,y1=qy*2.03+oy;const coarse=.5*vnoise(qx,qy)+.25*vnoise(x1,y1);let top;if(row2===0){const o2=id*4;const x2=x1*2.03+ox,y2=y1*2.03+oy;const fine=.125*vnoise(x2,y2)+.0625*vnoise(x2*2.03+ox,y2*2.03+oy);const py=qy-CB_LAG,py1=py*2.03+oy;const past=.5*vnoise(qx,py)+.25*vnoise(x1,py1);put(out,o2,coarse+fine);put(out,o2+2,past+fine);const rk=Math.pow(Math.max(coarse+fine-.42,0)*4.6,1.5)*gain+.25;top=cbShape(cbReach(rk),ceil)}else{top=smoothstep2(.35,.47,coarse+.094)*skGain}const yk=top*(.74+.26*(.5+.5*Math.sin(live*cell.rate+cell.phase)))*cell.weight;const o=((row2+1)*TURRET_SLOTS+id)*4;put(out,o,yk*.5);put(out,o+2,cell.center);const oh=(3*TURRET_SLOTS+id)*4+row2*2;out[oh]=cell.breadth;out[oh+1]=cell.depth}}stormProfile(sc,clock2,out);return out}var PROFILE_NOW=new Float64Array(PROFILE_SAMPLES);var PROFILE_DIR=new Float64Array(PROFILE_SAMPLES*2);for(let i=0;i<PROFILE_SAMPLES;i++){const a=i*2*Math.PI/PROFILE_SAMPLES;PROFILE_DIR[i*2]=Math.sin(a);PROFILE_DIR[i*2+1]=Math.cos(a)}function put01(out,o,v){const q=Math.round(v*65025);const hi=q/255|0;out[o]=hi;out[o+1]=q-hi*255}function stormProfile(sc,clock2,out){const n=PROFILE_SAMPLES,r2=.85*sc,dir=PROFILE_DIR;const m=PROFILE_NOW;for(let i=0;i<n;i++)m[i]=fbm4(dir[i*2]*r2,dir[i*2+1]*r2+clock2);const at3=(i,ds)=>{const u=i+ds;const j=Math.floor(u),f2=u-j;const j0=j&n-1;return m[j0]+(m[j0+1&n-1]-m[j0])*f2};const per=n/(2*Math.PI);const e1=.08/sc*per,e2=.13/sc*per;const rowA=PROFILE_ROW*TURRET_SLOTS,rowB=rowA+n;for(let i=0;i<n;i++){const now=m[i];let past=0;if(now>.39||m[i+n-1&n-1]>.39||m[i+1&n-1]>.39){past=fbm4(dir[i*2]*r2,dir[i*2+1]*r2+clock2-CB_LAG)}let eroded=now;if(eroded>.42){const l=at3(i,-e1);if(l<eroded)eroded=Math.min(eroded,Math.max(l,at3(i,e1)))}if(eroded>.42){const l=at3(i,-e2);if(l+.06<eroded)eroded=Math.min(eroded,Math.max(l,at3(i,e2))+.06)}put01(out,(rowA+i)*4,now);put01(out,(rowA+i)*4+2,past);put01(out,(rowB+i)*4,eroded)}}function feedsAnvil(table,distance,amount2){const n=TOWER_TURRETS*cbScale(distance);const count=Math.min(Math.ceil(n)+1,TURRET_SLOTS);const gain=1.05+1.35*amount2;const rise=v=>Math.pow(Math.max(v-.42,0)*4.6,1.5)*gain;for(let id=0;id<count;id++){const o=id*4;const now=table[o]/255+table[o+1]/65025;const past=table[o+2]/255+table[o+3]/65025;if(Math.max(rise(now),rise(past))>1.69)return true}return false}var FRAG=`
-// highp is optional for fragment shaders in WebGL1. Without this guard the
-// shader fails to compile outright on older mobile GPUs, and the sky silently
-// disappears (available === false). Banding gets worse at mediump, but a
-// degraded sky beats no sky.
-#ifdef GL_FRAGMENT_PRECISION_HIGH
-precision highp float;
-precision highp sampler2D;
-#else
-precision mediump float;
-precision mediump sampler2D;
-#endif
-
-// The sampler's precision is what carries vnoise's interpolation, not the
-// texel's: at the default lowp a filtered fetch comes back in ~1/128 steps and
-// every cloud edge terraces. The texels themselves are only 8-bit endpoints.
-uniform sampler2D u_noise;   // the baked value-noise lattice \u2014 see noise.ts
-uniform sampler2D u_noiseQ;  // the same lattice, each texel's square of four in rgba (vnoiseHQ)
-#ifdef FEAT_CB
-uniform sampler2D u_turrets; // each turret's thrust, height, center and hashes this frame, worked out on the CPU (turretThrust, rowTurret)
-#endif
-
-uniform vec4  u_frame;     // the viewport being drawn: origin xy, size zw (pixels)
-uniform float u_aspect;    // width / height of the picture this viewport stands for
-uniform float u_time;      // seconds
-uniform vec3  u_cam;       // yaw, pitch, fov (radians)
-uniform vec2  u_sun;       // sun's elevation, azimuth (radians)
-uniform vec3  u_moon;      // moon's elevation, azimuth (radians), and its light: the lit fraction of the disc, dimmed by the Earth's shadow
-uniform float u_moonEclipse; // how much of the moon's disc is in the Earth's umbra, 0..1
-uniform float u_cover;     // 0..1 total occlusion (accumulated from the cloud-genus mix)
-uniform vec3  u_high;      // amount of the ten cloud genera: cirrus Ci, cirrostratus Cs, cirrocumulus Cc
-uniform vec4  u_parhelia;       // the parhelia now (parheliaShape, parheliaAmounts): the red's azimuth off the sun, the spectrum's width, how bright each is, the side of lesser azimuth and of greater
-uniform vec3  u_mid;       //                                 altostratus As, altocumulus Ac, nimbostratus Ns
-uniform vec4  u_low;       //                                 stratus St, stratocumulus Sc, cumulus Cu, cumulonimbus Cb
-uniform float u_rain;      // 0..1 rain
-uniform float u_snow;      // 0..1 snow
-uniform float u_wind;      // 0..1 wind
-uniform float u_thunder;   // 0..1 thunder
-uniform float u_haze;      // 0..1 haze
-uniform float u_lent;      // 0..1 lenticular banks low over the horizon (features.lenticular)
-uniform vec4  u_cbFeat;    // cumulonimbus companion forms: anvil, veil; the storm's distance; its softness
-uniform float u_anvilFed;  // 1 when a turret feeds an anvil this frame, or has just let one go (feedsAnvil); 0, no plate anywhere
-#define ANVIL_AMOUNT u_cbFeat.x
-#define LENT_AMOUNT u_lent
-uniform float u_windOff;   // wind's integrated offset (speed\xD7dt accumulated on the CPU side)
-uniform float u_evo;       // shape evolution's integrated offset (same idea)
-uniform float u_headroom;  // display ceiling in multiples of SDR white. 1 = SDR
-uniform vec4  u_sky;       // celestial: bortle, milkyWay, meteors/hr, hasRadiant
-uniform vec2  u_radiant;   // meteor radiant: elevation, azimuth (radians)
-uniform float u_snowRun;   // how far the snow has come along its way, integrated on the CPU (see snowVelocity)
-uniform vec3 u_snowVel;    // and how fast it is coming now: a calm fall is 1 long
-uniform vec2  u_sunset;    // sunset: the warmth of the band on the sun's side, the glow all round
-uniform vec4  u_sunLook;   // the sun's disc and glare (sunShape): its core's falloff in the sky, and on the sea; the glare's strength; the limb the corona is measured from (radians)
-uniform float u_aurora;    // 0..1 how much aurora is in the sky
-uniform float u_contrails; // 0..1 how often a jet draws a trail
-uniform float u_rays;      // 0..1 crepuscular rays, in the split variant's composite
-#ifdef FEAT_CBVOL
-uniform float u_xfade;     // the share this draw is laid over the last at: the volumetric tower over the 2D one's inside the 'auto' crossfade, else 0 (see cbXfadeSkip)
-#endif
-uniform float u_cloudMode; // 0 = one pass, 1 = the cloud stack alone, 2 = composite it from u_clouds
-uniform sampler2D u_clouds; // the cloud stack drawn by mode 1: rgb = what it adds, a = what it lets through
-
-// How much of the sky one pixel spans, the angle every footprint-dependent
-// width in the cloud stack is taken from (the florets' octave, the folds'
-// and the outline's fades). On screen that is the view's own: its fov over
-// its height. In a sky cache's keyframe it is the texel's \u2014 its elevation
-// step, or its azimuth step across the parallel where that is the wider \u2014
-// but never finer than the view the keyframe is built for: a keyframe
-// denser than the screen would draw edges sharper than a pixel, and the
-// composite's bilinear read of them, minifying with no mip, would alias
-#define PX_ANGLE(d) (u_cam.z / u_frame.w)
-
-const float PI = 3.14159265;
-// how many radians the default framing (fov 0.86) shows top to bottom, near
-// the middle. The falling rain and snow were tuned in screen units at that
-// framing; dividing by this re-expresses those scales per radian of view
-const float FALL_REF = 0.88;
-
+}`;var touch2=typeof matchMedia==="function"&&matchMedia("(pointer: coarse)").matches;var shadeRes=k=>LEVELS[k].res>>(touch2&&k>=1&&k<=3?1:0);function createShade(gl,heights){const prog=program(gl,VS2,FS,"shade");const u=locations(gl,prog);const linear=gl.getExtension("OES_texture_float_linear")?gl.LINEAR:gl.NEAREST;const vao=gl.createVertexArray();const textures=[];const fbs=[];let bytes=0;LEVELS.forEach((_,k)=>{const res=shadeRes(k);const mips=Math.log2(res)+1;const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texStorage2D(gl.TEXTURE_2D,mips,gl.RGBA8,res,res);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);const fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);complete(gl,"shade level");const h=heights[k];gl.bindTexture(gl.TEXTURE_2D,h);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,linear);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,linear);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);textures.push(t);fbs.push(fb);bytes+=res*res*4*(4/3)});return{textures,bytes:()=>bytes,bake(dir){gl.disable(gl.DEPTH_TEST);gl.useProgram(prog);gl.bindVertexArray(vao);gl.uniform3f(u("uSun"),dir[0],dir[1],dir[2]);gl.uniform1i(u("uH"),0);gl.activeTexture(gl.TEXTURE0);LEVELS.forEach(({ext},k)=>{const res=shadeRes(k);gl.bindTexture(gl.TEXTURE_2D,heights[k]);gl.bindFramebuffer(gl.FRAMEBUFFER,fbs[k]);gl.viewport(0,0,res,res);gl.uniform1f(u("uSize"),ext);gl.uniform1f(u("uRes"),res);gl.drawArrays(gl.TRIANGLES,0,3);gl.bindTexture(gl.TEXTURE_2D,textures[k]);gl.generateMipmap(gl.TEXTURE_2D)});gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindVertexArray(null)}}}var aurora_default="// \u2500\u2500 Aurora \u2500\u2500\n// Curtains of light standing in the upper air toward the north, folding along\n// wavy lines that run east to west and shimmering in vertical rays. A curtain\n// is a vertical sheet between two altitudes, so a ray crosses it along some\n// length of the sheet \u2014 which is what makes the folds: seen edge-on the sheet\n// is a bright rib, seen face-on a faint veil. Marched in a few steps of\n// altitude; each step projects the ray onto that altitude's plane, the way the\n// cloud planes do, and asks how close it lands to the curtain's line. The\n// curtains come overhead as the activity rises.\n//\n// Linear light; the caller gates it on night and cloud and scales it.\nvec3 aurora(vec3 rd, float amt) {\n  if (amt < 0.001 || rd.y < 0.02) return vec3(0.0);\n  const int STEPS = 12;\n  const float A_LO = 1.0;     // the lower edge, ~100 km up: the bright green rim\n  const float A_HI = 2.8;     // the top, where the red has faded\n  float stand = mix(3.2, 0.3, amt);\n  float t = u_time;\n  // the march is coarse, and a coarse march through a thin sheet draws the\n  // sheet once per step, as a stack of bands. Starting each pixel's march at\n  // its own fraction of a step turns the stack into grain, which the eye\n  // reads as the curtain's own shimmer; the sheet also thickens with height\n  // (the top of a curtain is a diffuse glow, not a rib), so the upper steps\n  // overlap into one. The fraction is interleaved gradient noise rather than\n  // a hash \u2014 evenly spread over any few neighbouring pixels, so the grain\n  // stays fine instead of clumping \u2014 stepped along the golden ratio each\n  // frame so it never settles into a pattern\n  float jitter = fract(52.9829189 * fract(0.06711056 * gl_FragCoord.x + 0.00583715 * gl_FragCoord.y)\n                       + floor(t * 30.0) * 0.618034);\n  vec3 sum = vec3(0.0);\n  for (int i = 0; i < STEPS; i++) {\n    float k = (float(i) + jitter) / float(STEPS);\n    float a = mix(A_LO, A_HI, k);\n    vec2 p = rd.xz / rd.y * a;          // where the ray crosses this altitude\n    // the main curtain's line across the sky: a slow, drifting wander\n    float wander = (fbm2(vec2(p.x * 0.22 + t * 0.012, 3.1)) - 0.5) * 2.2\n                 + (fbm2(vec2(p.x * 0.9 - t * 0.02, 7.7)) - 0.5) * 0.5;\n    float d = p.y - (stand + wander);\n    // the sheet's thickness varies along its length \u2014 folds bunch and\n    // spread \u2014 and grows with height\n    float w = (0.10 + 0.16 * fbm2(vec2(p.x * 0.5 + 11.0, t * 0.01))) * (1.0 + 2.2 * k);\n    float band = exp(-d * d / (w * w));\n    // a second, fainter curtain further north\n    float d2 = p.y - (stand + 1.4 + (fbm2(vec2(p.x * 0.3 - t * 0.009, 19.0)) - 0.5) * 2.0);\n    float w2 = 0.25 * (1.0 + 2.2 * k);\n    band += 0.5 * exp(-d2 * d2 / (w2 * w2));\n    // rays: vertical striations along the curtain, shimmering, softer up top\n    float ray = vnoise(vec2(p.x * 7.0 + t * 0.35, 1.3)) * 0.6\n              + vnoise(vec2(p.x * 19.0 - t * 0.6, 5.1)) * 0.4;\n    ray = mix(ray * ray * 1.6 + 0.15, 0.75, k * 0.7);\n    // bright at the lower edge, thinning upward\n    float prof = exp(-k * 2.2);\n    // green at the foot, red up top; at high activity a purple fringe below the green\n    vec3 col = mix(vec3(0.20, 1.00, 0.45), vec3(0.95, 0.25, 0.40), smoothstep(0.25, 1.0, k));\n    col = mix(col, vec3(0.70, 0.35, 1.00), smoothstep(0.2, 0.0, k) * amt * 0.6);\n    sum += col * band * ray * prof;\n  }\n  // the path through the slab lengthens as the ray flattens toward the\n  // horizon. Brightness rises faster than the amount: a quiet night's arc is\n  // faint, a storm's curtains are not\n  return sum * (1.0 / float(STEPS)) * amt * (0.35 + 0.65 * amt)\n       * min(1.0 / max(rd.y, 0.15), 3.0) * 0.35;\n}\n";var basics_default=`const float PI = 3.14159265;
 // \u2500\u2500 Linear light \u2500\u2500
 // Every color literal below is authored as an sRGB-encoded value (that is how
 // they were hand-tuned), but compositing them in that space is wrong: mixing two
@@ -234,63 +146,6 @@ vec3 L(vec3 c) {
   c = max(c, 0.0);
   return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
 }
-vec3 encodeSrgb(vec3 c) {
-  c = max(c, 0.0);
-  return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
-}
-
-/**
- * An artistic overlay: a wash of the whole picture toward some color.
- *
- * Unlike adding light, this is not a physical process \u2014 it is a chosen
- * appearance, and every one of these was hand-tuned as a display-space blend. So
- * do the blend where it was authored and come back to linear. That keeps the
- * palette exactly as published while the additive light stays correct.
- */
-vec3 overlay(vec3 lin, vec3 dispCol, float a) {
-  return L(mix(encodeSrgb(lin), dispCol, a));
-}
-
-// How much light each source emits, in multiples of SDR white. Nowhere near
-// physically right (the sun is ~10^5 SDR white); these are set to what reads
-// correctly once the shoulder has them.
-//
-// SUN_LUM deliberately blooms wider than the pre-linear-light renderer did. That
-// is not drift to be corrected \u2014 a sun you cannot look at is what the eye
-// actually reports, and it was judged closer to perception than the old flat
-// disc. Emission is the one place this pipeline is *meant* to depart from the
-// published look; brightness that leaks in anywhere else is a bug.
-//
-// Raise u_headroom and this is the range they expand into.
-const float SUN_LUM   = 12.0;
-const float HALO_LUM  = 1.6;
-const float FLASH_LUM = 6.0;
-const float MOON_LUM  = 2.6;
-const float STAR_LUM  = 2.5;
-const float AURORA_LUM = 1.4;
-
-/**
- * Linear scene light \u2192 display.
- *
- * Scene-referred, so every stage here means what it says: the exposure is a
- * multiply, the contrast pivots on 18% grey, and the highlights desaturate the way
- * film does. None of that was expressible while compositing ran on gamma-encoded
- * values.
- *
- * The shoulder is identity below the knee (0.8), so only blown highlights are shaped.
- * The same shoulder is what expands into u_headroom when there is HDR to expand
- * into.
- */
-vec3 tonemap(vec3 c) {
-  const float KNEE = 0.8;
-  c = max(c, 0.0);
-  // x/(1+x) shoulder, rescaled to start with slope 1 at the knee and approach
-  // the headroom as x grows
-  vec3 hi = max(c - KNEE, 0.0);
-  float span = max(u_headroom - KNEE, 1e-4);
-  return min(c, KNEE) + span * (hi / (span + hi));
-}
-
 float hash11(float n) { return fract(sin(n) * 43758.5453123); }
 float hash12(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -327,521 +182,7 @@ vec3 hash32(vec2 p) {
  * and dither all want an unfiltered point hash at unbounded coordinates, and
  * measurement showed moving those to a texture bought nothing.
  */
-float vnoise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return NOISE_FETCH((i + f + 0.5) * ${(1/NOISE_SIZE).toFixed(10)}).r;
-}
-float fbm(vec2 p) {
-  float v = 0.0, a = 0.5;
-  for (int i = 0; i < 5; i++) {
-    v += a * vnoise(p);
-    p = p * 2.03 + vec2(17.3, 9.1);
-    a *= 0.5;
-  }
-  return v;
-}
-float fbm4(vec2 p) {
-  float v = 0.0, a = 0.5;
-  for (int i = 0; i < 4; i++) {
-    v += a * vnoise(p);
-    p = p * 2.03 + vec2(17.3, 9.1);
-    a *= 0.5;
-  }
-  return v;
-}
-// two octaves, for modulators that only need broad unevenness cheaply
-float fbm2(vec2 p) {
-  return vnoise(p) * 0.667 + vnoise(p * 2.03 + vec2(17.3, 9.1)) * 0.333;
-}
-// fbm (the sum itself exactly fbm's), and in b its three coarsest octaves alone,
-// the third at twice its weight, so a fold has a little relief in it
-float fbmCoarse(vec2 p, out float b) {
-  float v = 0.0, a = 0.5;
-  b = 0.0;
-  for (int i = 0; i < 5; i++) {
-    float n = vnoise(p);
-    v += a * n;
-    if (i == 1) b = v;
-    if (i == 2) b += 2.0 * a * n;
-    p = p * 2.03 + vec2(17.3, 9.1);
-    a *= 0.5;
-  }
-  return v;
-}
-// \u2500\u2500 Camera \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
-// World space is x=east, y=up, z=north. yaw=0 faces north; pitch>0 looks up.
-
-
-vec3 viewRay(vec2 ndc, float yaw, float pitch, float fov, float aspect) {
-  float t = tan(fov * 0.5);
-  vec3 d = normalize(vec3(ndc.x * aspect * t, ndc.y * t, 1.0));
-  float cp = cos(pitch), sp = sin(pitch);
-  d = vec3(d.x, d.y * cp + d.z * sp, -d.y * sp + d.z * cp);
-  float cy = cos(yaw), sy = sin(yaw);
-  return normalize(vec3(d.x * cy + d.z * sy, d.y, -d.x * sy + d.z * cy));
-}
-
-// world direction \u2192 NDC. Positive z means in front of the screen (used for the lens flare's optical axis)
-vec3 projectDir(vec3 d, float yaw, float pitch, float fov, float aspect) {
-  float cy = cos(yaw), sy = sin(yaw);
-  vec3 v = vec3(d.x * cy - d.z * sy, d.y, d.x * sy + d.z * cy);
-  float cp = cos(pitch), sp = sin(pitch);
-  v = vec3(v.x, v.y * cp - v.z * sp, v.y * sp + v.z * cp);
-  float t = tan(fov * 0.5);
-  float z = max(v.z, 1e-4);
-  return vec3(v.x / (z * t * aspect), v.y / (z * t), v.z);
-}
-
-// view direction \u2192 a 2D coordinate for placing stars (folded onto a plane per cubemap face)
-// an offset is added per face so neighboring faces don't share the same cell IDs
-vec2 starGrid(vec3 d) {
-  vec3 a = abs(d);
-  if (a.x >= a.y && a.x >= a.z) return d.zy / a.x + vec2(d.x > 0.0 ? 11.0 : 23.0, 0.0);
-  if (a.y >= a.z)               return d.xz / a.y + vec2(d.y > 0.0 ? 37.0 : 53.0, 0.0);
-  return d.xy / a.z + vec2(d.z > 0.0 ? 71.0 : 97.0, 0.0);
-}
-
-// A star's disc, never narrower than 0.7 pixel: a disc under a pixel falls between
-// pixel centres and blinks as the view turns. Wider by r'/r, so dimmer by (r/r')^2:
-// the same total light. The pixel's size in cells needs no derivatives (WebGL1):
-// the view's pixel angle, times the grid's cells per radian (n, stretched by 1/major^2
-// towards a cube face's edge).
-float starDisc(float d, float r, float n, vec3 rd) {
-  vec3 a = abs(rd);
-  float m = max(a.x, max(a.y, a.z));
-  float w = max(r, 0.7 * n * PX_ANGLE(rd) / (m * m));
-  float k = r / w;
-  return smoothstep(w, 0.0, d) * k * k;
-}
-
-// azimuth, elevation \u2192 unit direction vector
-vec3 dirFromAngles(float elevation, float azimuth) {
-  float ce = cos(elevation);
-  return vec3(ce * sin(azimuth), sin(elevation), ce * cos(azimuth));
-}
-
-/**
- * The Milky Way, as a band around a fixed galactic pole.
- *
- * The renderer has no sidereal time \u2014 the star field is pinned to the view
- * direction, not to a rotating celestial sphere \u2014 so the galactic plane is a
- * fixed great circle too. Chosen to arc overhead at an angle that reads like a
- * summer sky rather than to match any particular date.
- *
- * Returns additive light, which is only correct because the composite is linear
- * now: a faint band over a near-black sky is exactly the case where adding in
- * gamma-encoded values goes wrong.
- */
-float milkyWayBand(vec3 rd, float amt, out float bulgeOut, out float riftOut,
-                   out float glowOut, out float baseOut) {
-  bulgeOut = 0.0;
-  riftOut = 0.0;
-  glowOut = 0.0;
-  baseOut = 0.0;
-  if (amt < 0.001) return 0.0;
-  const vec3 POLE = vec3(0.4338, 0.8073, 0.4000);
-  float lat = asin(clamp(dot(rd, POLE), -1.0, 1.0));
-
-  // a coordinate running ALONG the band, so structure can be stretched the way
-  // a galaxy's is instead of being isotropic blobs
-  vec3 e1 = normalize(cross(POLE, vec3(0.0, 1.0, 0.0)));
-  vec3 e2 = cross(POLE, e1);
-  float lon = atan(dot(rd, e2), dot(rd, e1));
-
-  // The galactic-centre bulge: the band is not uniform along its length \u2014 one
-  // stretch swells wide and bright, and the rest thins away from it. Chord
-  // distance (2 sin(dl/2)) keeps the falloff periodic in lon with no seam.
-  // -2.45 sits low in the default framing's field of view (measured, not
-  // guessed), so the band reads brightest near the horizon and thins overhead.
-  float dl = 2.0 * sin(0.5 * (lon + 2.45));
-  float bulge = exp(-dl * dl * 2.2);
-  bulgeOut = bulge;
-
-  // width swells around the bulge (smaller exponent = wider profile) and the
-  // whole band brightens there
-  float w = mix(1.45, 0.70, bulge);
-  float band = exp(-lat * lat * 30.0 * w) * 0.62 + exp(-lat * lat * 6.0 * w) * 0.38;
-  band *= 0.40 + 1.05 * bulge;
-  // the SMOOTH band, before the star-cloud structure and the dust: the star
-  // grain follows this. Real star density varies gently along the band \u2014 the
-  // patchiness the eye sees is absorption, which the rift term carries \u2014 and
-  // driving the grain off the structured value instead punches holes of
-  // missing stars into every dip of the glow
-  baseOut = band * amt;
-
-  // star clouds: two octaves, stretched along the band
-  vec2 q = vec2(lon * 2.6, lat * 7.0);
-  float structure = fbm4(q) * 0.62 + fbm(q * 3.4) * 0.38;
-  band *= 0.30 + 1.25 * structure;
-
-  // Dust, three scales. All of it lives close to the plane, so skip the whole
-  // stack for the wide faint skirts of the profile.
-  if (abs(lat) < 0.45) {
-    // the Great Rift: one long dark lane running along the band past the bulge,
-    // wandering off-axis, its width and depth uneven along its length. This is
-    // deliberately a path in (lon, lat), not a threshold on isotropic noise \u2014
-    // that is what keeps it reading as a rift and not as blobs. A second,
-    // finer wobble roughens the shoulders so the edge reads torn, not drawn.
-    float riftPath = (fbm2(vec2(lon * 1.1, 2.7)) - 0.5) * 0.24
-                   + (fbm2(vec2(lon * 6.3, 4.4)) - 0.5) * 0.055;
-    float riftHalf = 0.035 + 0.060 * fbm2(vec2(lon * 1.7, 8.9));
-    float rp = (lat - riftPath) / riftHalf;
-    float riftDepth = smoothstep(0.04, 0.50, bulge)
-                    * (0.45 + 0.55 * fbm2(vec2(lon * 2.3, 15.1)));
-    // exported: the dust sits in FRONT of the star field, so the star layers
-    // multiply this in \u2014 a rift that only dims the glow floats behind the
-    // stars. Faded with amt (saturating well below full) or the rift-hidden
-    // stars would pop back the instant the Milky Way crosses zero
-    riftOut = exp(-rp * rp) * riftDepth * min(amt * 2.0, 1.0);
-    band *= 1.0 - 0.85 * riftOut;
-
-    // Several soft irregular mid-scale lanes, not one drawn line \u2014 and their
-    // latitude sheared by a longer noise so they cross the band at shifting
-    // angles instead of stacking into corduroy parallel to it
-    float laneLat = lat + (fbm2(vec2(lon * 3.1, 7.7)) - 0.5) * 0.16;
-    float dust = fbm(vec2(lon * 1.9, laneLat * 5.5) + 11.0);
-    float lanes = smoothstep(0.40, 0.66, dust) * smoothstep(0.20, 0.02, abs(laneLat));
-    band *= 1.0 - 0.42 * lanes;
-
-    // small-scale mottling, sheared against the band axis for the same reason:
-    // the patchiness that keeps the bright parts from reading as an airbrush
-    float mott = smoothstep(0.46, 0.80, fbm(vec2(lon * 4.6 + lat * 2.2, lat * 14.0) + 31.0))
-               * smoothstep(0.28, 0.05, abs(lat));
-    band *= 1.0 - 0.50 * mott;
-  }
-
-  // the bulge as light, not only as width: a broad band-shaped swelling for the
-  // glow pass to add in the core color. Rift-cut here so it cannot fill the
-  // dark lane back in
-  glowOut = bulge * bulge * exp(-lat * lat * 7.0) * (1.0 - 0.75 * riftOut) * amt;
-
-  return max(band, 0.0) * amt;
-}
-
-
-/**
- * One meteor from one independent stream. See meteorStreak for the rate maths.
- */
-vec3 meteorOne(vec3 rd, float t, float rate, float hasRadiant, vec2 radiant, float seed) {
-  const float CELL = 1.2;                       // seconds per slot
-  // Fraction of the slot the head takes to cross its nominal span. It does not
-  // stop there: BURN_IN..BURN_OUT is when it goes out, and it keeps travelling
-  // the whole time. Halting it and then dimming \u2014 which is what this did at
-  // first \u2014 reads exactly as "it stopped", because it did.
-  const float FLIGHT = 0.22;
-  const float BURN_IN = 0.72;                   // in units of the nominal flight
-  const float BURN_OUT = 1.20;
-  float slot = floor(t / CELL) + seed;
-  float p = hash11(slot * 1.37);
-  if (p > clamp(rate / 3600.0 * CELL, 0.0, 0.92)) return vec3(0.0);
-  // one in sixteen is a fireball: far brighter, wider, slower to burn out,
-  // and it leaves a train that lingers
-  float fb = step(0.94, hash11(slot * 23.7));
-
-  float ph = fract(t / CELL);
-  float travel = ph / FLIGHT;                   // 1.0 at the nominal end, keeps rising
-  if (travel > BURN_OUT) return vec3(0.0);
-
-  float a = hash11(slot * 3.11) * 6.2831;
-  float e = 0.12 + hash11(slot * 5.77) * 1.15;
-  vec3 origin = dirFromAngles(e, a);
-  vec3 dir;
-  if (hasRadiant > 0.5) {
-    vec3 rad = dirFromAngles(radiant.x, radiant.y);
-    vec3 away = normalize(origin - rad * dot(origin, rad));
-    origin = normalize(rad + away * (0.10 + hash11(slot * 7.3) * 0.35));
-    // re-derive the tangent AT the moved origin. Reusing away would leave dir
-    // non-orthogonal to origin, and the perp term below \u2014 which subtracts both
-    // components \u2014 would then never reach zero, hiding the streak completely
-    dir = normalize(origin - rad);
-    dir = normalize(dir - origin * dot(dir, origin));
-  } else {
-    vec3 up = abs(origin.y) > 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
-    vec3 rt = normalize(cross(up, origin));
-    vec3 uu = cross(origin, rt);
-    float th = hash11(slot * 9.13) * 6.2831;
-    dir = normalize(rt * cos(th) + uu * sin(th));
-  }
-
-  float along = dot(rd, dir);
-  float front = dot(rd, origin);
-  if (front < 0.45) return vec3(0.0);
-  float perp = length(rd - dir * along - origin * front);
-
-  // how far it crosses, in radians. 0.58..1.06 is 33 to 61 degrees
-  float span = 0.58 + hash11(slot * 11.7) * 0.48;
-  float head = travel * span;                   // never clamped \u2014 it never halts
-  float back = head - along;
-  if (back < 0.0) return vec3(0.0);
-
-  // the trail marks where the head has already been, so it grows out of nothing
-  // rather than existing at full length on the first frame
-  float maxTrail = span * 0.88;
-  float trailLen = min(maxTrail, head);
-  if (back > trailLen) return vec3(0.0);
-  float u = back / max(trailLen, 1e-4);
-
-  // near-constant width, about a pixel: any taper draws a wedge, and a wedge
-  // reads as a comet. Brightness carries the shape instead
-  float width = mix(0.0019, 0.0016, clamp(u, 0.0, 1.0)) * (1.0 + 1.6 * fb);
-  float core = exp(-(perp * perp) / (width * width));
-
-  float u01 = clamp(u, 0.0, 1.0);
-  float prof = smoothstep(0.0, 0.07, u01) * (1.0 - smoothstep(0.30, 1.0, u01));
-  // decay on age, not position, so the tail is left behind rather than towed
-  prof *= exp(-(back / max(span, 1e-4) * FLIGHT) * 3.2);
-
-  // It burns out over a long, smooth ramp while still moving, so there is never a
-  // frame where it is stationary and visible. Squared so the last of it goes
-  // gently rather than stepping off.
-  float burn = 1.0 - smoothstep(BURN_IN, BURN_OUT + 0.6 * fb, travel);
-  burn *= burn;
-  float life = smoothstep(0.0, 0.035, ph) * burn;
-  // the fireball's train: its wake, decaying slower than the trail does
-  prof = mix(prof, max(prof, exp(-(back / max(span, 1e-4) * FLIGHT) * 1.2) * 0.35), fb);
-
-  float hue = hash11(slot * 17.3);
-  vec3 trailCol = hue < 0.38 ? vec3(0.62, 1.00, 0.70)
-                : hue < 0.72 ? vec3(1.00, 0.88, 0.55)
-                             : vec3(0.86, 0.92, 1.00);
-  vec3 col = mix(trailCol, vec3(1.0), (1.0 - smoothstep(0.0, 0.30, u01)) * 0.7);
-
-  return col * core * prof * life * (0.55 + 0.45 * hash11(slot * 13.9)) * (1.0 + 5.0 * fb);
-}
-
-/**
- * Meteors \u2014 the same event machinery as lightning: chop the clock into slots,
- * hash each one, and fire if it clears the threshold.
- *
- * Drawn in ray space, so a meteor stays where it is in the sky while the view
- * swings rather than being glued to the frame.
- *
- * zhr is a real ZHR, and a ZHR is defined for an observer watching the *whole
- * sky*. A 49-degree frame covers under a tenth of it, so an honest ZHR 100 puts
- * roughly one meteor in shot every few minutes \u2014 correct, and useless as a
- * control. What was actually wrong was the ceiling: one meteor per slot capped
- * the whole-sky rate no matter how high the number went. Several independent
- * streams run in parallel now, each carrying its share, so the rate means
- * something across the range and more than one can be in the air at once (which
- * is what shower photographs show anyway).
- */
-vec3 meteorStreak(vec3 rd, float t, float zhr, float hasRadiant, vec2 radiant) {
-  if (zhr < 0.01) return vec3(0.0);
-  const int STREAMS = 4;
-  vec3 total = vec3(0.0);
-  for (int k = 0; k < STREAMS; k++) {
-    float fk = float(k);
-    // offset each stream's clock and its hash, or all four fire together
-    total += meteorOne(rd, t + fk * 0.31, zhr / float(STREAMS), hasRadiant, radiant, fk * 131.7);
-  }
-  return total;
-}
-
-
-
-
-// \u2500\u2500 Aurora \u2500\u2500
-// Curtains of light standing in the upper air toward the north, folding along
-// wavy lines that run east to west and shimmering in vertical rays. A curtain
-// is a vertical sheet between two altitudes, so a ray crosses it along some
-// length of the sheet \u2014 which is what makes the folds: seen edge-on the sheet
-// is a bright rib, seen face-on a faint veil. Marched in a few steps of
-// altitude; each step projects the ray onto that altitude's plane, the way the
-// cloud planes do, and asks how close it lands to the curtain's line. The
-// curtains come overhead as the activity rises.
-//
-// Linear light; the caller gates it on night and cloud and scales it.
-vec3 aurora(vec3 rd, float amt) {
-  if (amt < 0.001 || rd.y < 0.02) return vec3(0.0);
-  const int STEPS = 12;
-  const float A_LO = 1.0;     // the lower edge, ~100 km up: the bright green rim
-  const float A_HI = 2.8;     // the top, where the red has faded
-  float stand = mix(3.2, 0.3, amt);
-  float t = u_time;
-  // the march is coarse, and a coarse march through a thin sheet draws the
-  // sheet once per step, as a stack of bands. Starting each pixel's march at
-  // its own fraction of a step turns the stack into grain, which the eye
-  // reads as the curtain's own shimmer; the sheet also thickens with height
-  // (the top of a curtain is a diffuse glow, not a rib), so the upper steps
-  // overlap into one. The fraction is interleaved gradient noise rather than
-  // a hash \u2014 evenly spread over any few neighbouring pixels, so the grain
-  // stays fine instead of clumping \u2014 stepped along the golden ratio each
-  // frame so it never settles into a pattern
-  float jitter = fract(52.9829189 * fract(0.06711056 * gl_FragCoord.x + 0.00583715 * gl_FragCoord.y)
-                       + floor(t * 30.0) * 0.618034);
-  vec3 sum = vec3(0.0);
-  for (int i = 0; i < STEPS; i++) {
-    float k = (float(i) + jitter) / float(STEPS);
-    float a = mix(A_LO, A_HI, k);
-    vec2 p = rd.xz / rd.y * a;          // where the ray crosses this altitude
-    // the main curtain's line across the sky: a slow, drifting wander
-    float wander = (fbm2(vec2(p.x * 0.22 + t * 0.012, 3.1)) - 0.5) * 2.2
-                 + (fbm2(vec2(p.x * 0.9 - t * 0.02, 7.7)) - 0.5) * 0.5;
-    float d = p.y - (stand + wander);
-    // the sheet's thickness varies along its length \u2014 folds bunch and
-    // spread \u2014 and grows with height
-    float w = (0.10 + 0.16 * fbm2(vec2(p.x * 0.5 + 11.0, t * 0.01))) * (1.0 + 2.2 * k);
-    float band = exp(-d * d / (w * w));
-    // a second, fainter curtain further north
-    float d2 = p.y - (stand + 1.4 + (fbm2(vec2(p.x * 0.3 - t * 0.009, 19.0)) - 0.5) * 2.0);
-    float w2 = 0.25 * (1.0 + 2.2 * k);
-    band += 0.5 * exp(-d2 * d2 / (w2 * w2));
-    // rays: vertical striations along the curtain, shimmering, softer up top
-    float ray = vnoise(vec2(p.x * 7.0 + t * 0.35, 1.3)) * 0.6
-              + vnoise(vec2(p.x * 19.0 - t * 0.6, 5.1)) * 0.4;
-    ray = mix(ray * ray * 1.6 + 0.15, 0.75, k * 0.7);
-    // bright at the lower edge, thinning upward
-    float prof = exp(-k * 2.2);
-    // green at the foot, red up top; at high activity a purple fringe below the green
-    vec3 col = mix(vec3(0.20, 1.00, 0.45), vec3(0.95, 0.25, 0.40), smoothstep(0.25, 1.0, k));
-    col = mix(col, vec3(0.70, 0.35, 1.00), smoothstep(0.2, 0.0, k) * amt * 0.6);
-    sum += col * band * ray * prof;
-  }
-  // the path through the slab lengthens as the ray flattens toward the
-  // horizon. Brightness rises faster than the amount: a quiet night's arc is
-  // faint, a storm's curtains are not
-  return sum * (1.0 / float(STEPS)) * amt * (0.35 + 0.65 * amt)
-       * min(1.0 / max(rd.y, 0.15), 3.0) * 0.35;
-}
-
-// \u2500\u2500 Ice halos \u2500\u2500
-// What the ice crystals of a cirrostratus do with the sun and the moon: the
-// 22\xB0 halo (refraction through the crystals, red on its inner edge) and a
-// pillar of light standing on a sun at the horizon, off the flat faces of
-// falling plates; and high over a sun below 32 degrees, the circumzenithal
-// arc. The moon gets its halo too. Linear light to add; nothing without the
-// veil. (The parhelia are drawn from any ice, veil or not: see parhelia().)
-vec3 iceHalo(vec3 rd, float el, vec3 sunDir, float sunAng, float sunVis,
-             vec3 moonDir, float moonAng, float moonVis, float nightF) {
-  float ice = u_high.y;
-  if (ice < 0.001 || rd.y < 0.0) return vec3(0.0);
-  // The crystals are where the veil is. A halo drawn evenly round the sun is
-  // a drawn circle; the real one is patchy and broken where the veil thins,
-  // so everything here is weighted by the veil's own density along this ray
-  vec2 vuv = rd.xz / max(rd.y, 0.03) * (3.2 * 0.5) + vec2(u_windOff * 0.3, u_windOff * 0.045);
-  float veil = 0.35 + 0.65 * smoothstep(0.30, 0.72, fbm4(vuv + vec2(u_evo * 0.15, 0.0)));
-  vec3 add = vec3(0.0);
-  if (sunVis > 0.0) {
-    float sunEl = sunDir.y;
-    // the 22\xB0 halo: a sharp inner edge, red, and a long fade outward into a
-    // faint brightening of the sky \u2014 the refraction has a minimum deviation
-    // and no maximum. The inside of the ring is a shade darker than the sky
-    float d = sunAng - 0.379;
-    float ring = smoothstep(-0.014, 0.006, d) * exp(-max(d, 0.0) * 22.0);
-    vec3 ringCol = mix(vec3(1.0, 0.62, 0.50), vec3(1.0, 0.96, 0.90), smoothstep(0.0, 0.035, d));
-    add += L(ringCol) * ring * 0.16 * sunVis;
-    // the pillar: a column above and below a sun near the horizon
-    float lowP = smoothstep(0.20, 0.02, sunEl) * smoothstep(-0.08, 0.0, sunEl);
-    if (lowP > 0.0) {
-      vec2 hs = normalize(sunDir.xz + vec2(1e-5)), hr = normalize(rd.xz + vec2(1e-5));
-      float dAz = acos(clamp(dot(hs, hr), -1.0, 1.0)) * sqrt(max(1.0 - rd.y * rd.y, 0.0));
-      float dEl = el - u_sun.x;
-      float column = exp(-dAz * dAz / 0.0008) * exp(-abs(dEl) * 12.0) * smoothstep(0.0, 0.02, abs(dEl));
-      add += L(vec3(1.0, 0.70, 0.45)) * column * 0.25 * lowP * sunVis;
-    }
-    // the circumzenithal arc: light in through the top face of a flat plate
-    // and out through a side, a 90 degree prism. The top face keeps the
-    // horizontal part of the ray and the side face the vertical, which puts
-    // the arc on a circle round the zenith at sin(altitude) = sqrt(n^2 -
-    // cos^2(sun altitude)): 32 degrees from the zenith with the sun on the
-    // horizon, closing to nothing at the zenith as the sun reaches 32.2.
-    // Red bends least, so it is the lower edge, toward the sun, and the
-    // violet the upper. Brightest with the sun near 22, and the most
-    // saturated thing a veil does \u2014 the dispersion is not smeared out by
-    // the spread of crystal tilts the way the 22 degree ring's is
-    float czaSun = smoothstep(0.04, 0.26, sunEl) * smoothstep(0.532, 0.44, sunEl);
-    if (czaSun > 0.0) {
-      vec2 hs = normalize(sunDir.xz + vec2(1e-5)), hr = normalize(rd.xz + vec2(1e-5));
-      float dAz = acos(clamp(dot(hs, hr), -1.0, 1.0));
-      // a quarter turn of arc, its ends fading
-      float span = smoothstep(0.92, 0.55, dAz);
-      float c2 = 1.0 - sunEl * sunEl;
-      float sRed = sqrt(max(1.307 * 1.307 - c2, 0.0));
-      float sBlue = sqrt(max(1.317 * 1.317 - c2, 0.0));
-      // 0 at the red edge, 1 at the violet, measured in the sine of the
-      // altitude (the arc is only a couple of degrees wide, so that is near
-      // enough even)
-      float t = (rd.y - sRed) / max(sBlue - sRed, 1e-4);
-      float band = smoothstep(-0.45, 0.10, t) * (1.0 - smoothstep(0.80, 1.45, t));
-      vec3 czaCol = vec3(1.0, 0.25, 0.12);
-      czaCol = mix(czaCol, vec3(1.0, 0.85, 0.20), smoothstep(0.05, 0.30, t));
-      czaCol = mix(czaCol, vec3(0.30, 0.95, 0.45), smoothstep(0.30, 0.55, t));
-      czaCol = mix(czaCol, vec3(0.25, 0.45, 1.0), smoothstep(0.55, 0.80, t));
-      czaCol = mix(czaCol, vec3(0.50, 0.30, 1.0), smoothstep(0.80, 1.05, t));
-      add += L(czaCol) * band * span * czaSun * 0.85 * sunVis;
-    }
-  }
-  if (moonVis > 0.0) {
-    // A moon's halo is soft: its light is a fraction of the sun's, and what
-    // shows is less an edge than a band where the veil is a shade brighter,
-    // over a veil already glowing round the moon itself (the aureole \u2014
-    // light the crystals send on almost straight). The ring's inside is only
-    // a little darker than the ring; the glow keeps it from being a hole
-    float d = moonAng - 0.379;
-    float ring = smoothstep(-0.035, 0.012, d) * exp(-max(d, 0.0) * 11.0);
-    float aureole = exp(-moonAng / 0.045) * 0.45 + exp(-moonAng / 0.24) * 0.16;
-    // faintly colored, as the sun's is: red on the inner edge (red bends
-    // least, so it reaches the smallest angle), through yellow to white, and
-    // a trace of blue where the band fades outward
-    vec3 ringCol = mix(vec3(1.0, 0.50, 0.36), vec3(1.0, 0.86, 0.62), smoothstep(-0.025, 0.012, d));
-    ringCol = mix(ringCol, vec3(0.92, 0.95, 1.0), smoothstep(0.012, 0.05, d));
-    ringCol = mix(ringCol, vec3(0.70, 0.82, 1.0), smoothstep(0.05, 0.13, d));
-    add += (L(ringCol) * ring * 0.12 + L(vec3(0.92, 0.95, 1.0)) * aureole) * moonVis * u_moon.z * nightF;
-  }
-  return add * ice * veil;
-}
-
-// The grain of a rain shaft, seen from tens of kilometres off: x is the
-// sheets a curtain gathers into, a few degrees across, and y the streaks
-// within them. Both are noise stretched tall \u2014 most of the band high \u2014 so
-// they read as falling rain and never as cloud. Sampled on a circle round
-// the sky (the radius standing in for height, as the cumulonimbus does)
-// rather than at the raw azimuth, which would tear a seam due south where
-// atan wraps
-vec2 shaftGrain(float a, float y) {
-  vec2 d = vec2(sin(a), cos(a));
-  float sheets = vnoise(d * (12.0 + y * 1.6) + vec2(3.1, u_evo * 0.08));
-  float streaks = vnoise(d * (38.0 + y * 2.6) + vec2(0.0, u_evo * 0.20)) * 0.65
-                + vnoise(d * (83.0 + y * 4.5) + vec2(5.3, 1.7 - u_evo * 0.35)) * 0.35;
-  return vec2(sheets, streaks);
-}
-
-// One wavelength's color, 400..700 nm in seven steps, each channel scaled so
-// the seven sum to white: light spread evenly across them adds back up to
-// the sunlight it came from
-vec3 waveColor(int i) {
-  if (i == 0) return vec3(0.30, 0.00, 0.55) / vec3(2.95, 2.10, 1.95);
-  if (i == 1) return vec3(0.05, 0.10, 0.90) / vec3(2.95, 2.10, 1.95);
-  if (i == 2) return vec3(0.00, 0.60, 0.45) / vec3(2.95, 2.10, 1.95);
-  if (i == 3) return vec3(0.35, 0.90, 0.05) / vec3(2.95, 2.10, 1.95);
-  if (i == 4) return vec3(1.00, 0.45, 0.00) / vec3(2.95, 2.10, 1.95);
-  if (i == 5) return vec3(0.90, 0.05, 0.00) / vec3(2.95, 2.10, 1.95);
-  return vec3(0.35, 0.00, 0.00) / vec3(2.95, 2.10, 1.95);
-}
-// The light the raindrops send back at angle a (degrees from the point
-// opposite the sun). Each wavelength has its own bow, a little further out
-// the redder it is, and every one of them is a bright edge with a tail of
-// light toward the inside \u2014 so the colors are not bands laid side by side
-// but bows overlapping, smeared by the half degree of the sun's disc, and
-// inside the primary they add back up to a whitish glow. The secondary is the
-// same turned over: wider, fainter, red on the inside, its tail outside
-vec3 bowLight(float a) {
-  vec3 c = vec3(0.0);
-  for (int i = 0; i < 7; i++) {
-    float f = float(i) / 6.0;                     // 0 violet .. 1 red
-    float a1 = 40.4 + f * 2.0;                    // primary: 40.4\xB0 violet .. 42.4\xB0 red
-    float d1 = a - a1;
-    float p = exp(-d1 * d1 / 0.36) + (d1 < 0.0 ? 0.40 * exp(d1 / 2.5) : 0.0);
-    float a2 = 53.6 - f * 3.2;                    // secondary: 50.4\xB0 red .. 53.6\xB0 violet
-    float d2 = a - a2;
-    float q = exp(-d2 * d2 / 0.50) + (d2 > 0.0 ? 0.25 * exp(-d2 / 2.5) : 0.0);
-    c += waveColor(i) * (p + q * 0.40);
-  }
-  return c;
-}
-
-// \u2500\u2500 Clouds \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+`;var camera_default="// \u2500\u2500 Camera \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n// World space is x=east, y=up, z=north. yaw=0 faces north; pitch>0 looks up.\n\n\nvec3 viewRay(vec2 ndc, float yaw, float pitch, float fov, float aspect) {\n  float t = tan(fov * 0.5);\n  vec3 d = normalize(vec3(ndc.x * aspect * t, ndc.y * t, 1.0));\n  float cp = cos(pitch), sp = sin(pitch);\n  d = vec3(d.x, d.y * cp + d.z * sp, -d.y * sp + d.z * cp);\n  float cy = cos(yaw), sy = sin(yaw);\n  return normalize(vec3(d.x * cy + d.z * sy, d.y, -d.x * sy + d.z * cy));\n}\n\n// world direction \u2192 NDC. Positive z means in front of the screen (used for the lens flare's optical axis)\nvec3 projectDir(vec3 d, float yaw, float pitch, float fov, float aspect) {\n  float cy = cos(yaw), sy = sin(yaw);\n  vec3 v = vec3(d.x * cy - d.z * sy, d.y, d.x * sy + d.z * cy);\n  float cp = cos(pitch), sp = sin(pitch);\n  v = vec3(v.x, v.y * cp - v.z * sp, v.y * sp + v.z * cp);\n  float t = tan(fov * 0.5);\n  float z = max(v.z, 1e-4);\n  return vec3(v.x / (z * t * aspect), v.y / (z * t), v.z);\n}\n\n// view direction \u2192 a 2D coordinate for placing stars (folded onto a plane per cubemap face)\n// an offset is added per face so neighboring faces don't share the same cell IDs\nvec3 dirFromAngles(float elevation, float azimuth) {\n  float ce = cos(elevation);\n  return vec3(ce * sin(azimuth), sin(elevation), ce * cos(azimuth));\n}\n";var cloudlight_default="// \u2500\u2500 The light the clouds are lit by \u2500\u2500\n// Every cloud \u2014 the plane layers through cloudColor, and the cumulonimbus with\n// its own lobe shading \u2014 takes its palette from these, so an hour, an overcast\n// or a storm reaches them all through one door and two clouds side by side\n// can never disagree about the color of the light. (The tower used to carry a\n// hand-authored palette of its own, and read as a cream or a blue-grey mass\n// against the cotton beside it.) Display-encoded, like the palette they feed.\n//   ambient  the sky's own light on every face \u2014 all there is at night\n//   glow     the afterglow on top of it: the pink of magic hour\n//   sun      direct sunlight on top of both, already scaled by how much there is\n//   shade    what reaches a face thick enough that only sky light gets in\n//   moon     the faint silver on a night cloud\n//   leaden   where severe weather drags everything\n//   diffuse  0..1 how much of the sun the overcast has taken away\nvoid cloudLight(float dayF, float nightF, float sunsetF, vec3 cloudSun, float alt,\n                out vec3 ambient, out vec3 glow, out vec3 sun, out vec3 shade,\n                out vec3 moon, out vec3 leaden, out float diffuse) {\n  // under full overcast there's no direct sunlight, only diffuse light\n  diffuse = smoothstep(0.55, 0.95, u_cover);\n  // Whether the sun still reaches this layer: a cloud at 10 km is lit until\n  // the sun is three degrees under, one at 1 km loses it as the sun touches\n  // the horizon. That order \u2014 the low deck going grey while the high clouds\n  // still burn \u2014 is most of what a sunset's clouds look like\n  float sunEl = sin(u_sun.x);\n  float sunUp = smoothstep(-0.035 - 0.07 * alt, 0.015 - 0.015 * alt, sunEl);\n  ambient = mix(vec3(0.035, 0.045, 0.07), vec3(0.68, 0.73, 0.82), dayF);\n  // the afterglow: a pink on the clouds once their direct sun has gone\n  glow = vec3(0.30, 0.17, 0.13) * sunsetF * (1.0 - dayF) * (1.0 - sunUp * 0.7);\n  // direct sun on the lit face, strongest and reddest at the horizon\n  sun = cloudSun * max(dayF, sunsetF * 0.9) * sunUp;\n  // not a flat grey: a blue-tinted shadow color (ambient light from the sky)\n  shade = (ambient + glow) * vec3(0.50, 0.54, 0.64) + vec3(0.02, 0.03, 0.05);\n  moon = vec3(0.10, 0.12, 0.18) * nightF;\n  leaden = vec3(0.09, 0.10, 0.12) + vec3(0.10) * dayF;\n}\n\n// The moon's light carried on forward through a thin cloud in front of it,\n// and the corona that light is colored with: set per pixel in main, before\n// the cloud layers, from how far this ray is from the moon\nfloat g_moonFwd = 0.0;\nvec3 g_corona = vec3(1.0);\n// and the sun's: how much of its light a thin water cloud this far from it\n// sends on forward, the corona round it, and how far out from its limb this\n// ray is, for the iridescence the cloud's own edges pick out\nfloat g_sunFwd = 0.0;\nvec3 g_sunCorona = vec3(1.0);\nfloat g_sunLimb = 1.0;\n\n// The corona: light diffracted round the moon by a water cloud's droplets \u2014\n// a bluish-white aureole, a red-brown ring a couple of degrees out, then\n// fainter blue-green and red again, fading as it goes. Its size goes with\n// the droplets; this is a middling one. Ice clouds give a halo instead\nvec3 corona(float a) {\n  float d = a * 57.2958;\n  vec3 c = vec3(0.86, 0.92, 1.0);\n  c = mix(c, vec3(1.10, 0.55, 0.32), smoothstep(1.3, 2.2, d) * (1.0 - smoothstep(2.6, 3.4, d)));\n  c = mix(c, vec3(0.50, 0.95, 0.95), smoothstep(2.8, 3.5, d) * (1.0 - smoothstep(3.8, 4.4, d)));\n  c = mix(c, vec3(1.05, 0.50, 0.60), smoothstep(4.0, 4.6, d) * (1.0 - smoothstep(5.0, 5.8, d)));\n  return mix(vec3(1.0), c, exp(-d / 6.0));\n}\n\n// A small cloud drawn over the cumulonimbus (mask, tower and back are the\n// tower's cbMask, cbCol and cbBack). Lit as if the tower were not there, a\n// fragment over a tower dark against the sun came out a light chip pasted on\n// it. But a cloud in front of a backlit tower is in the tower's shadow, and\n// lit from behind like it: nearly the tower's own tone, a glow only at its\n// thinnest margin. In front of a lit tower it is lit by the same sun, under\n// less air, and differs from the mass behind it far less than from the sky\n//   thin  how thin the cloud is here, 1 at its margin\n//   glow  the lining's color\n#ifdef FEAT_CB\nvec3 overTower(vec3 c, float thin, float mask, vec3 tower, float back, vec3 glow) {\n  vec3 b = mix(tower * 0.92, glow, thin * thin * 0.40);\n  c = mix(c, b, mask * back);\n  return mix(c, tower, mask * (1.0 - back) * 0.35);\n}\n#endif\n\n// cloud color (lighting shared by every plane layer)\nvec3 cloudColor(float den, float lit, float thick, float dayF, float nightF, float sunsetF,\n                float flash, float gloom, float darkMul, vec3 cloudSun, float alt) {\n  vec3 ambient, glow, sun, shade, moon, leaden;\n  float diffuse;\n  cloudLight(dayF, nightF, sunsetF, cloudSun, alt, ambient, glow, sun, shade, moon, leaden, diffuse);\n  // under overcast, weaken the lit/shadow contrast, the base shadow, and the\n  // silver lining together\n  float litE = lit * (1.0 - diffuse * 0.75);\n  // the lit face\n  vec3 c = ambient + glow + sun * (0.42 + 0.45 * litE);\n  // shadow from thickness: sink smoothly into the shade as thickness increases\n  float sh = thick * (0.62 - diffuse * 0.28) * darkMul;\n  sh *= 0.75 + 0.25 * (1.0 - litE);   // the sun-facing side has a shallower shadow\n  c = mix(c, shade, clamp(sh, 0.0, 0.85));\n  // night: a faint glow from moonlight\n  c += moon * (0.3 + 0.4 * litE);\n  // and near the moon, a thin cloud lit through from behind: the moon turns\n  // the cloud in front of it into a lamp, bright at its thin edges while\n  // the thick cores stand dark against it \u2014 colored by the corona on a\n  // water cloud, plain on an ice one (alt 1)\n  // (each compiled only into the variants with a light there to carry \u2014\n  // see FEATURE.MOONLIT and FEATURE.IRIDESCENCE)\n  float through = (1.0 - clamp(thick, 0.0, 1.0) * 0.85) * (1.0 - den * 0.45);\n  c += vec3(0.80, 0.84, 0.92) * mix(g_corona, vec3(1.0), alt) * g_moonFwd * through;\n  // and near the sun, iridescence: the same diffraction by the droplets,\n  // but where the moon's corona is rings round the moon, the sun's shows as\n  // pastel pinks and greens laid along a thin cloud's edges. The droplets at\n  // a cloud's margin are small and freshly made, and smaller droplets throw\n  // the colors wider, so the band a patch shows follows how thin it is more\n  // than how far it is from the sun. Strongest on a mid-level water cloud,\n  // weaker on a low one, none on ice (alt 1), which gives a halo instead.\n  // Kept modest: what makes it vivid in a photograph is the sun hidden\n  // behind a roof, and here the sun is in the frame\n  float iriW = clamp(min(0.6 + 0.8 * alt, 2.0 - 2.0 * alt), 0.0, 1.0);\n  float sunFwd = g_sunFwd * iriW * (1.0 - gloom);\n  if (sunFwd > 0.0) {\n    // a fringe: neither the clear sky nor the cloud's thick core\n    float fringe = smoothstep(0.04, 0.30, den) * (1.0 - smoothstep(0.55, 0.95, den))\n                 * (1.0 - clamp(thick, 0.0, 1.0) * 0.6);\n    // the lookup angle swings with the density, back and forth through the\n    // corona's colored rings rather than wrapping, so no band ends in a seam\n    float phase = g_sunLimb * 1.5 + (1.0 - den) * 3.4 + thick * 0.8;\n    float dEff = 1.5 + 4.2 * abs(fract(phase) * 2.0 - 1.0);\n    vec3 iri = corona(dEff / 57.2958);\n    // right by the sun, the corona's own rings round it\n    iri = mix(g_sunCorona, iri, smoothstep(0.015, 0.05, g_sunLimb));\n    // and the cloud there is lit through from behind, as bright as the\n    // display goes: so the color goes in as a mix toward a bright pastel,\n    // not as light added on top, which only clips back to white. The\n    // corona's colors are already faded at these angles; the departure from\n    // white is drawn out again, normalized to keep the brightness\n    vec3 tint = iri / max(dot(iri, vec3(0.30, 0.59, 0.11)), 0.1);\n    tint = max(mix(vec3(1.0), tint, 2.2), 0.0);\n    float amt = clamp(sunFwd * fringe * through * 1.7, 0.0, 0.85);\n    c = mix(c, cloudSun * 0.94 * tint, amt);\n  }\n  // silver lining (the edge glows on the sun side \u2014 only with direct light)\n  float rim = den * (1.0 - den) * 4.0 * max(litE, 0.0) * (1.0 - diffuse);\n  c += cloudSun * rim * 0.35 * max(dayF, sunsetF * 0.5);\n  // severe-weather clouds: a torn, leaden grey\n  c = mix(c, leaden, gloom * 0.85);\n  // lightning flickers inside the cloud\n  c += flash * vec3(0.75, 0.8, 1.0) * (0.35 + den * 0.65);\n  return c;\n}\n";var clouds_default=`// \u2500\u2500 Clouds \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
 // cloud field density and lit-ness (x=density 0..1, y=lit-ness -1..1, z=raw density value)
 // the difference against a resample shifted slightly toward the sun becomes lit/shadowed
 //
@@ -912,7 +253,7 @@ vec3 cloudField(vec2 cuv, float churn, vec2 ldir, float edge, float ramp, float 
 float vnoiseHQ(vec2 p) {
   vec2 i = floor(p), f = fract(p);
   f = f * f * (3.0 - 2.0 * f);
-  vec4 q = NOISEQ_FETCH((i + 0.5) * ${(1/NOISE_SIZE).toFixed(10)});
+  vec4 q = NOISEQ_FETCH((i + 0.5) * NOISE_INV);
   return mix(mix(q.x, q.y, f.x), mix(q.z, q.w, f.x), f.y);
 }
 // The cumulus's own reading of the field: cloudField's, less one thing and
@@ -1335,7 +676,7 @@ vec3 budPackQ(vec2 p, float kc, vec2 up) {
   for (int j = -1; j <= 1; j++) {
     for (int i = -1; i <= 1; i++) {
       vec2 g = vec2(float(i), float(j));
-      vec3 h = NOISEQ_FETCH(((ip + g) * 2.0 + 0.5) * ${(1/NOISE_SIZE).toFixed(10)}).xyz;
+      vec3 h = NOISEQ_FETCH(((ip + g) * 2.0 + 0.5) * NOISE_INV).xyz;
       vec2 d = g + h.xy - fp;
       float R = 0.70 + 0.30 * h.z;
       float iR = 1.0 / R;
@@ -1400,1000 +741,7 @@ float lobeShadow(vec2 p, float radius, float h0, vec3 L) {
 }
 
 #endif
-
-// How much of the sky a cumulonimbus takes up, from how far off it stands
-// (0 close, 1 far on the horizon): the factor its elevations and azimuths
-// are read at, so the same towers stand larger or smaller. 1 at the middle
-// distance, 0.65, the rest of the storm was drawn at \u2014 exactly, so the
-// default sky is untouched \u2014 a half close by and 3.5 far off, through a
-// curve that takes the near half slowly and the far half fast (angular
-// size goes as one over the distance)
-float cbScale(float d) {
-  return exp(0.8515 * (exp(2.585 * (d - 0.65)) - 1.0));
-}
-
-// The storm's clock: how far its thrust's noise has drifted. A tower is
-// born where the drift raises the mass over the cut, grows as it climbs,
-// spreads its anvil while it stands at the tropopause, and decays as the
-// drift carries the mass down again \u2014 so this is the clock every tower
-// lives by, each at its own stage of the same drift. It runs at the speed
-// the storm always drifted at, so every clock lays the sky out where it
-// always stood: run at half that, with an offset that kept only the
-// opening sky in place, every other clock moved, and a tower that stood
-// square in front of a setting sun was gone from it, a low bank in its
-// place. CB_LAG is how far back a tower's past is read: what it was doing
-// a little while ago says whether it is growing or dying, how long its
-// anvil has been spreading, and whether an anvil it fed has been cut loose
-float cbClock() { return u_evo * 0.12; }
-const float CB_LAG = 0.25;
-
-// How much of the storm stands, from the amount of cumulonimbus: 1 for any
-// real amount, falling to nothing as the amount runs out. The towers' size
-// barely depended on the amount \u2014 the thrust is the noise's, the amount
-// only its gain \u2014 so as a scene with a storm eased into one without, the
-// towers stood nearly whole until the amount fell past the gate below which
-// none is drawn, and went in a frame: whatever was left of them, and the
-// skirt round their feet a little before. So the towers sink into their
-// base as this falls (and rise out of it as it climbs), and the last of them
-// thins away: nothing is left to see by an amount of 0.03, long before the
-// gate. Read straight off the amount, from a third, where a storm is a
-// storm: an eased amount leaves 0 fast and arrives at 0 slowly, so read
-// off its logarithm the storm took the seconds a falling amount spends
-// near nothing to go, and a frame or two to come
-float cbLive() {
-  return smoothstep(0.0, 0.30, u_low.w);
-}
-
-#ifdef FEAT_CB
-// How high a cumulonimbus's thrust carries it: the height y solving
-// rise \u2212 (y + 0.6y\xB2) \u2212 1 = 0, the thrust's own reach before anything shapes it
-float cbReach(float rise) {
-  return (sqrt(1.0 + 2.4 * max(rise - 1.0, 0.0)) - 1.0) / 1.2;
-}
-// ...and how high it stands on screen. The reach rises with the thrust as a
-// parabola does with its axis, so read straight off it a tower's skyline
-// across azimuth was a cone: every azimuth stood a little lower than the
-// one inside it, and the cloud tapered to a spire half again as tall as it
-// was wide \u2014 where a real cumulonimbus, seen from a few tens of kilometres,
-// is a mountain at least as wide as it is tall, its flanks standing steep
-// and bulging nearly to the top before they round over into a broad crown.
-// So the reach is bent through a curve that climbs twice as fast at the
-// foot and flattens as it nears the tropopause: low towers keep their
-// height, a big one's flanks steepen, and everything near the top is
-// gathered into one broad crown just under the ceiling (which still caps
-// it \u2014 see the tropopause in main). The towers stand lower for it, their
-// heads a quarter to a third of the way up the sky. What gets past the
-// bend climbs on slowly, so a strong tower still reaches the ceiling
-float cbShape(float y, float ceil) {
-  float hs = ceil * 1.1;
-  float x = y * 0.70;
-  float u = 1.0 - min(x / hs, 1.0);
-  return hs * (1.0 - u * u) + 0.25 * max(x - hs, 0.0);
-}
-// the inverse, for what still reasons in the bare reach (the tower's turn,
-// in the shading)
-float cbUnshape(float h, float ceil) {
-  float hs = ceil * 1.1;
-  float x = h < hs ? hs * (1.0 - sqrt(max(1.0 - h / hs, 0.0))) : hs + (h - hs) * 4.0;
-  return x / 0.70;
-}
-
-// Whether the storm can show along rd at all \u2014 false only where that is
-// certain from the gates in main, read here as they are read there (the
-// storm's scale, cbS; the tropopause, ceilN) and with a margin for the
-// rounding of reading them twice. A tower is drawn only over its base, less
-// the 0.03 the block reads down to, and no base stands under 0.12; the
-// veil hangs well above that; and the anvil's plate reaches no lower in the
-// sky than its own gate says (anvilPlate's, in main). Everything else the
-// block works out under the base \u2014 the thrust's mass and its two rings of
-// erosion, the tropopause's undulation, the skyline's turrets \u2014 is read for
-// a gate that then fails: in a framed shot the ground and the band of sky
-// over the horizon, under the towers, are a third or more of the frame
-bool cbPlateReach(vec3 rd, float cbS, float ceilN) {
-  if (ANVIL_AMOUNT <= 0.001 || rd.y <= 0.0) return false;
-  float tE = rd.y / max(length(rd.xz), 1e-4);
-  float D0 = sqrt(1.0 - ceilN * ceilN) / ceilN;
-  float elC = asin(ceilN) / cbS;
-  float pS = cos(elC) / (sin(elC) * cbS * D0);
-  float D = D0 * cbS;
-  float L = D0 * (0.50 + 0.75 * ANVIL_AMOUNT);
-  return tE * pS * (D + 0.25 * (1.5 * L + 0.3 + 0.45 * D)) > 0.80;
-}
-bool cbCanStand(vec3 rd, float cbS, float ceilN) {
-  return cbPlateReach(rd, cbS, ceilN)
-      || sin(clamp(asin(clamp(rd.y, -1.0, 1.0)) * cbS, -1.5707, 1.5707)) >= 0.085;
-}
-
-// The cells of a row of n round the sky (rowCell: laid out on the CPU, see
-// rowCenter in storm.ts, and read back by rowTurret below). Each holds a
-// turret at a jittered place in it; n need not be whole: the cells are a
-// whole cell wide but the last, which takes what is left over, and its
-// turret fades out as that runs to nothing \u2014 and back in, where it reaches
-// a whole cell, at the center and size a whole cell's would have
-
-// The skyline of a row of turrets standing side by side round the horizon,
-// the way a cumulonimbus's head is a cluster of them: how high the cloud
-// reaches at azimuth a. Each turret is a column with a domed head, sized on
-// screen so it stays a head however tall the column is, never a spire; its
-// flanks steepen as they fall but never go vertical \u2014 a vertical flank no
-// lobe can move sideways rules a straight line up the sky. The row is the
-// tallest of them at each azimuth, and where two meet the notch is rounded
-// over: a hard max leaves a V there that the lobes cut on down into a slot.
-//
-// How high a turret may go is the thrust's business, and it must be read at
-// the turret's own center: read per pixel, the height changes from one
-// column of pixels to the next and the cap is no longer round. One read per
-// turret is a constant across it, so it is read once a frame for every
-// turret, on the CPU, and looked up here (rowTurret; see storm.ts \u2014 read
-// through the texture filter here, it stepped in time with the storm's
-// clock, the whole head at once). The tower's row (row 1) raises the thrust
-// into a tower top as the thrust itself does, by the storm's gain, under the
-// tropopause cbShape gathers the crown under, a quarter higher (see the
-// turrets in main); the congestus skirt's (row 2) only needs the thrust's
-// two coarse octaves to say whether a tower is near, times the skirt's
-// height. Each grows and slumps on a clock of its own \u2014 by a quarter, not
-// more: a turret that drops to half its neighbors' height leaves the tallest
-// standing alone over the crown as a spire. All of that is the same for every
-// pixel of the turret, and comes worked out in the table.
-//   n0     turrets round the whole sky at the middle distance
-//   cosEl  how much screen a radian of azimuth spans at this elevation
-//   sc     the storm's scale (cbScale): n0\xB7sc turrets round the sky
-//
-// n0\xB7sc is rarely a whole number, so the row closes on itself through one
-// narrower cell (rowCell), its turret sized down with it \u2014 the count can
-// then change smoothly, as the storm draws nearer, without the row
-// jumping. Beside that cell one more turret is read, the one past it,
-// since it may hold next to nothing (turretStep is one turret)
-
-// Turret id's thrust as the CPU read it this frame (u_turrets, see
-// storm.ts, row 0), two bytes to a number: x its thrust, the full fbm4 at
-// its center; y the thrust as it stood CB_LAG ago (the coarse pair then,
-// the fine pair now)
-vec2 turretThrust(float id) {
-  vec4 t = TURRET_FETCH(vec2((id + 0.5) * ${(1/TURRET_SLOTS).toFixed(10)}, ${(.5/TURRET_ROWS).toFixed(10)}));
-  return vec2(t.x + t.y * (1.0 / 255.0), t.z + t.w * (1.0 / 255.0));
-}
-// The storm's thrust round the sky as the CPU read it this frame (u_turrets
-// from PROFILE_ROW, see stormProfile): the fbm4HQ round a circle that every
-// read of the thrust between the turrets used to take per pixel, on
-// PROFILE_SAMPLES azimuths, taken between the two either side of azw. Block 0
-// holds the thrust (x) and its past (y), block 1 the thrust eroded (x). The
-// bytes are mixed before they are put together, which is the same as mixing
-// the numbers
-vec4 cbProfileTexel(float i, float block) {
-  float r = floor(i * ${(1/TURRET_SLOTS).toFixed(10)});
-  float x = i - r * ${TURRET_SLOTS.toFixed(1)};
-  float row = ${PROFILE_ROW.toFixed(1)} + block * ${(PROFILE_SAMPLES/TURRET_SLOTS).toFixed(1)} + r;
-  return TURRET_FETCH(vec2((x + 0.5) * ${(1/TURRET_SLOTS).toFixed(10)}, (row + 0.5) * ${(1/TURRET_ROWS).toFixed(10)}));
-}
-vec2 cbProfile(float azw, float block) {
-  float u = fract(azw * 0.1591549431) * ${PROFILE_SAMPLES.toFixed(1)};
-  float i = min(floor(u), ${(PROFILE_SAMPLES-1).toFixed(1)});
-  vec4 t = mix(cbProfileTexel(i, block), cbProfileTexel(i < ${(PROFILE_SAMPLES-1.5).toFixed(1)} ? i + 1.0 : 0.0, block), u - i);
-  return vec2(t.x + t.y * (1.0 / 255.0), t.z + t.w * (1.0 / 255.0));
-}
-// the storm's thrust at an azimuth (with the wind's offset, azw)
-float cbMass(float azw) { return cbProfile(azw, 0.0).x; }
-// Turret k of a row of n round the sky (k a whole number, counted on from
-// cell 0 any number of times round \u2014 rowCell's count), as the CPU laid it
-// out this frame: x its id, y its center in the row's own count (on k's side
-// of the seam, so distances to it can be taken straight), z how high it
-// stands, w how broad (its hash, 0..1); and aux its two hashes, for its
-// breadth and the depth it stands at. row 1 is the tower's, 2 the skirt's.
-// (The row is m cells to a turn, the narrow one included; k's turn is read
-// half a cell on, where a whole k can never round to the wrong side of it)
-vec4 rowTurret(float k, float n, float row, out vec2 aux) {
-  float m = ceil(n);
-  float wrap = floor((k + 0.5) / m);
-  float id = k - wrap * m;
-  float u = (id + 0.5) * ${(1/TURRET_SLOTS).toFixed(10)};
-  vec4 t = TURRET_FETCH(vec2(u, (row + 0.5) * ${(1/TURRET_ROWS).toFixed(10)}));
-  vec4 h = TURRET_FETCH(vec2(u, ${(3.5/TURRET_ROWS).toFixed(10)}));
-  aux = row < 1.5 ? h.xy : h.zw;
-  return vec4(id, wrap * n + id + t.z + t.w * (1.0 / 255.0), (t.x + t.y * (1.0 / 255.0)) * 2.0, aux.x);
-}
-
-// one turret of the row (cell kk, read from c along it), laid onto the
-// skyline so far
-float turretStep(float sky, float kk, float c, float n, float row, float cell) {
-  float k = 0.6 * cell;
-  vec2 aux;
-  vec4 tr = rowTurret(kk, n, row, aux);
-  float R = (0.80 + 0.25 * tr.w) * cell;
-  float yk = tr.z;
-  float d = abs(c - tr.y) * cell;
-  // the head is a broad dome, nearly level across its middle, and the
-  // flanks steepen as they fall, down to half the turret's height at R \u2014
-  // where the body they share takes over \u2014 and past that steeply: a
-  // turret still standing where the three read move on would leave a
-  // straight slot
-  float u = d / R;
-  float t = u < 1.0 ? yk * (1.0 - 0.5 * u * u * u) : yk * 0.5 - (d - R) * 6.0;
-  float hm = clamp(0.5 + 0.5 * (t - sky) / k, 0.0, 1.0);
-  return mix(sky, t, hm) + k * hm * (1.0 - hm) * 0.5;
-}
-float turretRow(float a, float n0, float row, float cosEl, float sc) {
-  float n = n0 * sc;
-  float c = mod(a, 6.2831853) * n / 6.2831853;
-  float ic = floor(c);
-  float cell = 6.2831853 / n0 * cosEl;
-  float sky = 0.0;
-  for (int j = -1; j <= 1; j++) {
-    sky = turretStep(sky, ic + float(j), c, n, row, cell);
-  }
-  // and beside a narrow cell the one past it: in cell 0 the one two back,
-  // in the two cells before the seam the one two on. (Only while there
-  // is a narrow cell at all: at the middle distance there is none, and
-  // the row reads its three as it always did)
-  if (fract(n) > 0.0 && (c < 1.0 || c >= floor(n) - 1.0)) {
-    sky = turretStep(sky, c < 1.0 ? ic - 2.0 : ic + 2.0, c, n, row, cell);
-  }
-  return sky;
-}
-
-// One scale of lobes laid on a cumulonimbus's surface f (positive inside,
-// zero on the silhouette): n is the lobes' noise about its mean. The dents
-// may carve at full strength, but only so deep \u2014 a valley deep enough to
-// cut through leaves sky showing through the tower, or its head floating
-// over it. The swellings are kept weaker, and only close over the surface
-// they ride on, within band: a bump is the surface swelling, so it has the
-// surface under it, while a lobe the noise raised well clear of it has open
-// sky beneath wherever the noise dips between \u2014 the small grey turret
-// hanging detached over the tower. Laid scale by scale, a floret can only
-// sit on a lobe and a lobe only on the mass. lift scales the swellings
-// alone: where it is 0 the lobes only dent the surface
-float lobeLayer(float f, float n, float band, float dent, float lift) {
-  return f + max(min(n, 0.0), -dent) * (1.0 - smoothstep(0.0, 2.0 * dent, f))
-           + max(n, 0.0) * 0.60 * lift * smoothstep(-band, -0.02, f);
-}
-
-#ifdef FEAT_CBVOL
-// \u2500\u2500 The volumetric thunderhead (RendererOptions.cumulonimbus) \u2500\u2500
-//
-// The same towers the 2D field draws, standing where it puts them, but as a
-// body of cloud with depth: turrets that stand in front of and behind one
-// another, and lobes that are lumps in three dimensions shadowing one
-// another \u2014 found and lit by marching a ray into it, rather than painted
-// onto a silhouette.
-//
-// It is laid out in the storm's own sky (the one cbScale stretches the real
-// one into), in storm units \u2014 a radian of that sky: across the tower (x,
-// along the azimuth, from this pixel's column), up it (y, the sine of the
-// elevation, ty) and through it (z, away from the eye, from the ring the
-// towers stand on). The ray is marched through that depth at its own x and
-// y: a tower some tens of kilometres off is a few deep, and the outline it
-// shows is the one the 2D field gives it, so the anvil, the veil and the
-// shafts still meet it where they always did.
-//
-// The body is the 2D field's own turrets (turretRow's cells, thrusts and
-// clocks, read the same way), each now a round column standing at a depth
-// of its own with a head a little flatter than a ball, the neighbours
-// melted together as the 2D skyline's are, on the broad body the 2D tower
-// stands its turrets on, and the congestus skirt's turrets crowding its foot
-// a little nearer the eye. A distance to that surface, not a field in some
-// measure of its own: a lobe laid on it swells a steep flank as far as a
-// gentle head, and the march can step by it.
-
-// Value noise in three dimensions, two fetches of the lattice's squares of
-// four (u_noiseQ, see vnoiseHQ) a slice apart, blended here in full
-// precision: a surface found where a field crosses zero shows every step a
-// texture filter leaves in its blend, as contour lines round every lobe.
-// Slice z of the lattice is the 2D lattice shifted by z\xB7(113, 71), which
-// only comes back on itself 133 cells away
-float vnoise3(vec3 p) {
-  vec3 i = floor(p), f = p - i;
-  f = f * f * (3.0 - 2.0 * f);
-  vec2 uv = (i.xy + vec2(113.0, 71.0) * i.z + 0.5) * ${(1/NOISE_SIZE).toFixed(10)};
-  vec4 q = mix(NOISEQ_FETCH(uv), NOISEQ_FETCH(uv + vec2(113.0, 71.0) * ${(1/NOISE_SIZE).toFixed(10)}), f.z);
-  return mix(mix(q.x, q.y, f.x), mix(q.z, q.w, f.x), f.y);
-}
-// ...and the same field through the texture filter: two fetches of the
-// filtered lattice (as vnoise reads it) a slice apart. The filter blends in
-// steps of a 256th of a cell, so where the surface's own place or light is
-// read off it the steps show (see above); but a march only asking how far
-// off the surface still is, or a tap read through a smoothstep many times
-// wider than a step, cannot tell the two apart \u2014 at a fraction of the cost
-float vnoise3f(vec3 p) {
-  vec3 i = floor(p), f = p - i;
-  f = f * f * (3.0 - 2.0 * f);
-  vec2 uv = (i.xy + f.xy + vec2(113.0, 71.0) * i.z + 0.5) * ${(1/NOISE_SIZE).toFixed(10)};
-  return mix(NOISE_FETCH(uv).r, NOISE_FETCH(uv + vec2(113.0, 71.0) * ${(1/NOISE_SIZE).toFixed(10)}).r, f.z);
-}
-// ...and which way it climbs (yzw, per unit of p), from the same two
-// fetches and the slopes of the blend between them
-vec4 vnoise3d(vec3 p) {
-  vec3 i = floor(p), f = p - i;
-  vec3 u = f * f * (3.0 - 2.0 * f), du = 6.0 * f * (1.0 - f);
-  vec2 uv = (i.xy + vec2(113.0, 71.0) * i.z + 0.5) * ${(1/NOISE_SIZE).toFixed(10)};
-  vec4 a = NOISEQ_FETCH(uv), b = NOISEQ_FETCH(uv + vec2(113.0, 71.0) * ${(1/NOISE_SIZE).toFixed(10)});
-  vec4 q = mix(a, b, u.z), dq = b - a;
-  float x0 = mix(q.x, q.y, u.x), x1 = mix(q.z, q.w, u.x);
-  return vec4(mix(x0, x1, u.y),
-              vec3(mix(q.y - q.x, q.w - q.z, u.y), x1 - x0,
-                   mix(mix(dq.x, dq.y, u.x), mix(dq.z, dq.w, u.x), u.y)) * du);
-}
-
-// the coarsest lobes' size, in storm units: two or three to a turret's head
-const float CBV_L0 = 0.090;
-// how far each scale of lobes swells the surface, as a share of its size
-const float CBV_AMP = 0.80;
-// how far apart the turrets may stand in depth, and the skirt's in front
-const float CBV_ZT = 0.26;
-const float CBV_ZS = 0.10;
-// how much flatter than a ball a turret's head is, at the flattest
-const float CBV_HEAD = 1.30;
-// how fast the broad body the turrets stand on rounds off through its
-// depth (its height falls by this times the depth squared): a ridge a
-// turret or so deep. Twice as deep, its smooth front stood out before the
-// turrets' feet all along the lower tower, a grey band ruled across it
-const float CBV_BODYZ = 20.0;
-// the extinction the march's light sees: toward the sun, from the sky
-// overhead, and back along the eye's own ray
-const float CBV_SIGL = 110.0;
-const float CBV_SIGA = 9.0;
-const float CBV_SIGV = 220.0;
-
-// The cauliflower: lobes on lobes, each scale half the size of the one
-// before. Each scale is billowed value noise, |2n \u2212 1|: rounded where the
-// noise is high or low and creased sharp where it crosses the middle \u2014 a
-// dome between two folds, which a sum of smooth noise is not (it swells and
-// sags as softly as it rises, and a face of it reads as putty). Centred on
-// its mean (0.30), so the surface swells and creases about the body rather
-// than inflating past it, and each scale swells only within its own reach
-// of the surface the coarser ones left: a floret sits on a lobe and a lobe
-// on the body, and none stands clear of it with sky beneath (lobeLayer's
-// rule, in three dimensions). Where no lobe may rise (lift: the anvil's
-// flat) they only crease.
-//
-// Only the two coarse scales are the surface itself. The field climbs as
-// steeply through every scale of lobes as through the first \u2014 each swells
-// by four fifths of its own size \u2014 so the finer scales' rims were cliffs a
-// march could not find to within a pixel without stepping a pixel at a
-// time, and taken as surface they sparkled along every rim and crawled
-// along the outline as they drifted, three scales of them five times over
-// what two did. The florets past them are the 2D tower's own (budPack),
-// laid on the light alone where the ray met the body (see the light).
-//
-// Each scale is laid on only where the screen can hold it, from two pixels
-// to five (fp: storm units to a pixel), so a scale never shimmers at the
-// size of a pixel. And the lobes evolve: each scale drifts slowly up the
-// tower, as a growing tower's lobes rise and roll over, and boils in place
-// \u2014 the noise slid through the depth, so lobes swell out of the face and
-// sink back into it \u2014 the finer the faster.
-//
-// What a scale swells by and where it has got to in its evolution are the
-// same for every read of the body a pixel makes, so they are set once per
-// pixel (cbLobeSetup): g_cbA the swell of each (the lobes' weight, the fade
-// and the size folded in), and g_cbE0..1 each one's drift. The second is
-// the first taken twice as fine with its axes turned (yzx), so up, which
-// is y in the first, is x in the second, and through, z, is y
-vec2 g_cbA;
-vec3 g_cbE0, g_cbE1;
-// Each scale is read where the point it lies over on the surface below it
-// is, not at the point itself: shifted back along the surface's outward
-// turn by how far off the surface the point is (g_cbU, in the lobes' noise,
-// a storm unit of shift for a storm unit of field: see the turrets in main).
-// Read where it stood, a lobe was a lump of the noise in three dimensions,
-// and the band it may swell in a lump's own size: where the noise ran high
-// some way out from a narrow crown but crossed its middle nearer in, the
-// lump stood clear of the crown with sky under it, and where it ran high in
-// a narrow streak it stood up off the crown as a finger. Read along the
-// surface's turn, each scale is a swelling of the surface itself, as high as
-// its noise says where it stands: a dome on the face under it, never apart
-// from it. (Only across and up the sky: through the depth, along the eye's
-// ray, a lump in front of a face only ever shows as a bump on it)
-vec3 g_cbU;
-void cbLobeSetup(float fp, float lobe) {
-  vec2 lam = CBV_L0 * vec2(1.0, 0.5);
-  g_cbA = CBV_AMP * lam * smoothstep(2.0, 5.0, lam / fp) * lobe;
-  // (rising a hundredth of a storm unit for every unit of evolution,
-  // whatever the scale; boiling faster the finer it is)
-  vec2 r = u_evo * 0.010 / lam;
-  g_cbE0 = vec3(0.0, -r.x, u_evo * 0.20);
-  g_cbE1 = vec3(-r.y, u_evo * 0.30, 0.0);
-}
-// the most the lobes can move the surface by, all told (the second scale
-// alone, for a march that has read the first)
-float cbLobeRest(float from) {
-  return 0.70 * (from < 0.5 ? g_cbA.x + g_cbA.y : g_cbA.y);
-}
-// one scale laid on the surface f: q is where in its noise, a its swell
-float cbLobe(float f, vec3 q, float a, float lift) {
-  float b = abs(2.0 * vnoise3(q) - 1.0) - 0.30;
-  return f + a * (b < 0.0 ? b : b * lift * smoothstep(-a, 0.0, f));
-}
-// (through the filter: for the march and the taps, see vnoise3f)
-float cbLobeF(float f, vec3 q, float a, float lift) {
-  float b = abs(2.0 * vnoise3f(q) - 1.0) - 0.30;
-  return f + a * (b < 0.0 ? b : b * lift * smoothstep(-a, 0.0, f));
-}
-//   f     the surface so far (storm units, > 0 inside)
-//   N     where in the lobes' noise (storm units)
-//   oct   how many scales to read (taps a long way off need one)
-//   win   how near the surface the caller can still tell one value from
-//         another: a tap reads its value through a smoothstep that far
-//         either side. Once the surface so far stands further than that
-//         from zero and the scales left can no longer bring it back, they
-//         would not change what the caller sees, and are not read \u2014
-//         exactly: a tap deep in the cloud or well out in the air reads
-//         only the coarse scale, or none
-float cbLobes3(float f, vec3 N, float lift, float oct, float win) {
-  if (oct < 0.5 || abs(f) > win + 0.70 * (g_cbA.x + g_cbA.y)) return f;
-  vec3 p = N * (1.0 / CBV_L0);
-  vec3 u = g_cbU * (1.0 / CBV_L0);
-  f = cbLobeF(f, p + u * clamp(f, -g_cbA.x, g_cbA.x) + g_cbE0, g_cbA.x, lift);
-  if (oct > 1.5 && g_cbA.y > 0.0 && abs(f) < win + 0.70 * g_cbA.y) {
-    p = (p + u * clamp(f, -g_cbA.y, g_cbA.y)).yzx * 2.03 + vec3(17.3, 9.1, 5.7);
-    f = cbLobeF(f, p + g_cbE1, g_cbA.y, lift);
-  }
-  return f;
-}
-
-// One turret of a row, read as turretStep reads it (the same cell, height
-// and size, out of the table): x its center across from the pixel's place c
-// in the row (storm units), y its top, z its radius, w the hash it stands in
-// depth by
-vec4 cbTurret(float kk, float c, float n, float row, float cell) {
-  vec2 aux;
-  vec4 tr = rowTurret(kk, n, row, aux);
-  return vec4((tr.y - c) * cell, tr.z, (0.80 + 0.25 * tr.w) * cell, aux.y);
-}
-
-// a smooth max: two fields melted together over k, as two turrets' heads
-// are where they meet (a hard max leaves a crease the lobes cut into a slot)
-float smaxK(float a, float b, float k) {
-  float h = max(k - abs(a - b), 0.0) / k;
-  return max(a, b) + h * h * k * 0.25;
-}
-
-// What a pixel's march reads the body from, set once per pixel in main:
-// the turrets near its column (the tower's row, T, and the skirt's, S), and
-//   g_cbP  the broad body the turrets stand on (x), the ceiling over them
-//          (y), how far it caps them (z: only under a spreading anvil) and
-//          how many of the tower's cells to a storm unit here (w)
-//   g_cbQ  the base (x), a pixel in storm units (y), the lobes' weight (z),
-//          the pixel's own height (w)
-//   g_cbN  where the pixel's column is in the lobes' noise, and the
-//          directions across it and through it there
-vec4 g_cbT0, g_cbT1, g_cbT2, g_cbT3;
-vec4 g_cbS0, g_cbS1, g_cbS2, g_cbS3;
-// (the height the skirt's turrets reach no higher than, with room to spare:
-// over it they are not read at all \u2014 see where they are looked up, in main)
-float g_cbSkY;
-vec4 g_cbP;
-vec4 g_cbQ;
-vec3 g_cbN, g_cbTg, g_cbRad;
-
-// One turret as a body: a round column of radius T.w under a head centered
-// at height T.y and depth T.z, its field the distance inside its surface
-// (> 0 inside). p is the point across, up and through.
-//
-// Only the heads stand at depths of their own. Down the tower the columns
-// lean back in to the middle of it, to stand on the base together: kept at
-// their heads' depths all the way down, every pair of neighbours left a
-// slot between them, one in front of the other, ruled from the head to the
-// base, and in the shadow each threw on the next the tower came out a
-// bundle of organ pipes. And each widens a little toward its foot
-// (CBV_FLARE a storm unit down): plumb, its walls stood square to a high
-// sun and every lobe on them threw its shadow straight down the wall.
-//
-// The lean runs over twice the height of the head's center over the base \u2014
-// about the turret's whole height \u2014 eased in and out (where it stopped short
-// the face turned over in a line ruled across the turret, and the line
-// climbed it as the turret grew), and only the tower's own turrets lean:
-// run over the head's center alone, now the head is a tall dome, a column
-// leaning toward the eye overhung its foot as steeply as a roof, and the
-// skirt's short ones (ref > 0, see cbHead) were all overhang \u2014 a band of
-// faces turned to the ground along the whole foot of the tower, the sun's
-// light gone from them. The skirt stands in front at its own depths, plumb
-const float CBV_FLARE = 0.6;
-// (the flare starts under the head's middle, eased in over a twentieth of
-// a storm unit: begun at a stroke, the wall turned over there in a line)
-float cbFlare(float h) {
-  return h > 0.05 ? h - 0.025 : max(h, 0.0) * max(h, 0.0) * 10.0;
-}
-float cbLeanH(vec4 T) {
-  return 1.0 / max(2.0 * (T.y - g_cbQ.x), 0.10);
-}
-float cbLean(float y, vec4 T, float ref) {
-  float l = clamp((y - g_cbQ.x) * cbLeanH(T), 0.0, 1.0);
-  return ref > 0.0 ? T.z : T.z * l * l * (3.0 - 2.0 * l);
-}
-// The head is as tall as the turret stands over the body it rises from (ref
-// under its center: the horizon for the tower's row, as the 2D skyline
-// measures it, the base for the skirt's) \u2014 a dome two fifths of the turret's
-// height deep, near enough turretStep's, which falls to half at its radius:
-// taller than it is wide on a big turret. (Half, the tallest stood as
-// fingers, the lobes on their narrow crowns piled up like grapes.) Heads a little flatter than a ball on columns run
-// down to the base stood as a row of drums, their tops level with one
-// another: a mesa, and from the side a ledge ruled along it
-const float CBV_DOME = 0.40;
-float cbHead(vec4 T, float ref) {
-  return T.w / max((T.y - ref) * (CBV_DOME / (1.0 - CBV_DOME)), T.w / CBV_HEAD);
-}
-float cbColumn(vec3 p, vec4 T, float ref) {
-  float r = T.w * (1.0 + CBV_FLARE * cbFlare(T.y - p.y));
-  return r - length(vec3(p.x - T.x, max(p.y - T.y, 0.0) * cbHead(T, ref), p.z - cbLean(p.y, T, ref)));
-}
-// How far the columns sway at a height (across, through): a turret does not
-// climb plumb, and two plumb columns melted together meet in a crease ruled
-// straight up the tower. All of them sway together, by a few hundredths
-// and a little differently from one place across the tower to the next
-vec2 cbSway(float y, float x) {
-  return 0.035 * vec2(sin(y * 14.0 + x * 9.0 + 1.7), sin(y * 11.0 - x * 7.0 + 4.2));
-}
-
-
-// The body at p \u2014 across from the pixel's column, the height (ty) and the
-// depth \u2014 as a distance inside its surface, the lobes laid on at oct scales
-float cbFinish(float f, vec3 p, float oct, float win) {
-  // capped under the ceiling where an anvil spreads, met in a rounded
-  // shoulder; and there the lobes only crease the flat, never swell it
-  float ceilD = g_cbP.y - p.y;
-  f = mix(f, -smaxK(-f, -ceilD, 0.04), g_cbP.z);
-  float lift = mix(1.0, smoothstep(0.02, 0.10, ceilD), g_cbP.z);
-  vec3 N = g_cbN + g_cbTg * p.x + vec3(0.0, p.y, 0.0) + g_cbRad * p.z;
-  f = cbLobes3(f, N, lift, oct, win);
-  // and nothing under the base: a flat underside, ruled across the tower
-  return min(f, p.y - g_cbQ.x);
-}
-// How far a turret is drawn down, for cbBare, standing c of its row's
-// cells across from the pixel. The pixel looks up the four turrets nearest
-// it in a row, and as it passes from one cell to the next the farthest of
-// them, two cells off, gives way to the next one along on the other side.
-// That is nothing to the surface \u2014 no turret two cells off reaches the
-// ray \u2014 but the tower-wide tap toward the sun reads the body up to two
-// cells across, where the turret that came or went stands: the light it
-// found stepped there, a line ruled straight down the tower at every cell,
-// bright on one side and grey on the other. So the bare body read whole
-// takes no turret further off than a cell and four fifths (a cell's center
-// stands up to a fifth of a cell off its middle), drawn out of it over the
-// half cell before: looked up or not, it is already gone. (Only the two at
-// the ends of the four can stand that far off; the middle two are within a
-// cell and a fifth)
-float cbFar(float c) {
-  return 0.3 * smoothstep(1.3, 1.8, abs(c));
-}
-float cbBare(vec3 p) {
-  // the broad body, rounded off through its depth (and taken as a distance:
-  // divided by how steeply it climbs there)
-  float f = (g_cbP.x - p.y - CBV_BODYZ * p.z * p.z) / sqrt(1.0 + 4.0 * CBV_BODYZ * CBV_BODYZ * p.z * p.z);
-  vec3 q = p;
-  q.xz += cbSway(p.y, p.x);
-  // (written out turret by turret: kept in an array and read in a loop, the
-  // eight of them went through memory at every read of the body, and the
-  // march reads it some forty times a pixel)
-  f = smaxK(f, cbColumn(q, g_cbT0, 0.0) - cbFar(g_cbT0.x * g_cbP.w), 0.05);
-  f = smaxK(f, cbColumn(q, g_cbT1, 0.0), 0.05);
-  f = smaxK(f, cbColumn(q, g_cbT2, 0.0), 0.05);
-  f = smaxK(f, cbColumn(q, g_cbT3, 0.0) - cbFar(g_cbT3.x * g_cbP.w), 0.05);
-  if (p.y < g_cbSkY) {
-    // (the skirt's cells are narrower than the tower's)
-    float iS = g_cbP.w * ${(SKIRT_TURRETS/TOWER_TURRETS).toFixed(4)};
-    f = smaxK(f, cbColumn(q, g_cbS0, g_cbQ.x) - cbFar(g_cbS0.x * iS), 0.03);
-    f = smaxK(f, cbColumn(q, g_cbS1, g_cbQ.x), 0.03);
-    f = smaxK(f, cbColumn(q, g_cbS2, g_cbQ.x), 0.03);
-    f = smaxK(f, cbColumn(q, g_cbS3, g_cbQ.x) - cbFar(g_cbS3.x * iS), 0.03);
-  }
-  return f;
-}
-
-// The bare body at p before cbFinish \u2014 the broad body and the turrets
-// melted together, no cap, no lobes \u2014 and which way it climbs there (x the
-// value, yzw the gradient), worked out alongside rather than by reading it
-// again either side. The light's short taps all lie within a twentieth of
-// a storm unit of where the ray met the surface, where the bare body is as
-// good as a plane (a turret is a dozen hundredths across): each takes the
-// body from that plane and lays the cap and the lobes on it as cbBody does,
-// so the eight turrets are read once for all of them rather than once each
-// (two smooth maxima's gradient: each side weighted by how much of the
-// blend it holds)
-vec2 smaxW(float a, float b, float k) {
-  float h = max(k - abs(a - b), 0.0) / k;
-  float wa = 0.5 + 0.5 * sign(a - b) * (1.0 - h);
-  return vec2(max(a, b) + h * h * k * 0.25, wa);
-}
-vec4 cbColumnG(vec3 q, vec4 T, float ref) {
-  float hy = q.y - T.y, hd = cbHead(T, ref);
-  float inv = ref > 0.0 ? 0.0 : cbLeanH(T);
-  float l = (q.y - g_cbQ.x) * inv;
-  float lc = ref > 0.0 ? 1.0 : clamp(l, 0.0, 1.0);
-  vec3 v = vec3(q.x - T.x, max(hy, 0.0) * hd, q.z - T.z * lc * lc * (3.0 - 2.0 * lc));
-  float len = max(length(v), 1e-5);
-  float r = T.w * (1.0 + CBV_FLARE * cbFlare(-hy));
-  // d(lean)/dy, inside the stretch the lean runs over
-  float dl = 6.0 * T.z * lc * (1.0 - lc) * inv;
-  float dy = -T.w * CBV_FLARE * clamp(-hy * 20.0, 0.0, 1.0) - (v.y * (hy > 0.0 ? hd : 0.0) - v.z * dl) / len;
-  return vec4(r - len, -v.x / len, dy, -v.z / len);
-}
-vec4 cbBodyG(vec3 p) {
-  float s = sqrt(1.0 + 4.0 * CBV_BODYZ * CBV_BODYZ * p.z * p.z);
-  float nb = g_cbP.x - p.y - CBV_BODYZ * p.z * p.z;
-  vec3 gb = vec3(0.0, -1.0 / s, (-2.0 * CBV_BODYZ * p.z - nb * 4.0 * CBV_BODYZ * CBV_BODYZ * p.z / (s * s)) / s);
-  // the sway moves the point the turrets are read at: its Jacobian
-  float a1 = p.y * 14.0 + p.x * 9.0 + 1.7, a2 = p.y * 11.0 - p.x * 7.0 + 4.2;
-  vec2 sw = 0.035 * vec2(sin(a1), sin(a2));
-  vec2 cs = 0.035 * vec2(cos(a1), cos(a2));
-  vec3 q = p + vec3(sw.x, 0.0, sw.y);
-  // the value, how much of it is still the broad body's, and the turrets'
-  // share of its gradient (taken against q)
-  float f = nb / s, wB = 1.0;
-  vec3 gq = vec3(0.0);
-  vec4 c; vec2 m;
-  c = cbColumnG(q, g_cbT0, 0.0); m = smaxW(f, c.x, 0.05); f = m.x; wB *= m.y; gq = gq * m.y + c.yzw * (1.0 - m.y);
-  c = cbColumnG(q, g_cbT1, 0.0); m = smaxW(f, c.x, 0.05); f = m.x; wB *= m.y; gq = gq * m.y + c.yzw * (1.0 - m.y);
-  c = cbColumnG(q, g_cbT2, 0.0); m = smaxW(f, c.x, 0.05); f = m.x; wB *= m.y; gq = gq * m.y + c.yzw * (1.0 - m.y);
-  c = cbColumnG(q, g_cbT3, 0.0); m = smaxW(f, c.x, 0.05); f = m.x; wB *= m.y; gq = gq * m.y + c.yzw * (1.0 - m.y);
-  if (p.y < g_cbSkY) {
-    c = cbColumnG(q, g_cbS0, g_cbQ.x); m = smaxW(f, c.x, 0.03); f = m.x; wB *= m.y; gq = gq * m.y + c.yzw * (1.0 - m.y);
-    c = cbColumnG(q, g_cbS1, g_cbQ.x); m = smaxW(f, c.x, 0.03); f = m.x; wB *= m.y; gq = gq * m.y + c.yzw * (1.0 - m.y);
-    c = cbColumnG(q, g_cbS2, g_cbQ.x); m = smaxW(f, c.x, 0.03); f = m.x; wB *= m.y; gq = gq * m.y + c.yzw * (1.0 - m.y);
-    c = cbColumnG(q, g_cbS3, g_cbQ.x); m = smaxW(f, c.x, 0.03); f = m.x; wB *= m.y; gq = gq * m.y + c.yzw * (1.0 - m.y);
-  }
-  // q.x = p.x + 0.035 sin(a1), q.z = p.z + 0.035 sin(a2)
-  vec3 gp = vec3(gq.x * (1.0 + 9.0 * cs.x) - 7.0 * gq.z * cs.y,
-                 gq.y + 14.0 * gq.x * cs.x + 11.0 * gq.z * cs.y,
-                 gq.z);
-  return vec4(f, gp + wB * gb);
-}
-
-// ...and the same along the pixel's own ray, where only the depth z
-// changes. Everything about a turret there but its depth is fixed for the
-// pixel, so it is read once (g_cbR the tower's turrets, g_cbK the skirt's):
-// x the square of how far the ray passes from its axis across and up, y its
-// radius at this height (the flare), z the depth its axis stands at here
-// (the lean, less the sway through the depth). A turret is then a distance in
-// depth alone. So are the cap under the ceiling, the base and where the
-// lobes' noise is read: the march reads the body a dozen or two times a
-// pixel, and each read is the bare body and the lobes over it and nothing
-// else. (The taps that leave the ray, above, read it whole)
-vec3 g_cbR0, g_cbR1, g_cbR2, g_cbR3, g_cbK0, g_cbK1, g_cbK2, g_cbK3;
-float g_cbBody;
-// g_cbY: the ray's own (cap under the ceiling, lift, base), g_cbM where in
-// the lobes' noise the ray is at depth 0
-vec3 g_cbY, g_cbM;
-float cbRayCol(float z, vec3 R) {
-  float dz = z - R.z;
-  return R.y - sqrt(R.x + dz * dz);
-}
-// the bare body along the ray, capped as cbFinish caps it
-float cbRayBare(float z) {
-  float f = (g_cbBody - CBV_BODYZ * z * z) / sqrt(1.0 + 4.0 * CBV_BODYZ * CBV_BODYZ * z * z);
-  f = smaxK(f, cbRayCol(z, g_cbR0), 0.05);
-  f = smaxK(f, cbRayCol(z, g_cbR1), 0.05);
-  f = smaxK(f, cbRayCol(z, g_cbR2), 0.05);
-  f = smaxK(f, cbRayCol(z, g_cbR3), 0.05);
-  if (g_cbQ.w < g_cbSkY) {
-    f = smaxK(f, cbRayCol(z, g_cbK0), 0.03);
-    f = smaxK(f, cbRayCol(z, g_cbK1), 0.03);
-    f = smaxK(f, cbRayCol(z, g_cbK2), 0.03);
-    f = smaxK(f, cbRayCol(z, g_cbK3), 0.03);
-  }
-  return mix(f, -smaxK(-f, -g_cbY.x, 0.04), g_cbP.z);
-}
-// the lobes on it, through the filter: what the march reads
-float cbRayLobes(float f, float z) {
-  vec3 p = (g_cbM + g_cbRad * z) * (1.0 / CBV_L0);
-  vec3 u = g_cbU * (1.0 / CBV_L0);
-  f = cbLobeF(f, p + u * clamp(f, -g_cbA.x, g_cbA.x) + g_cbE0, g_cbA.x, g_cbY.y);
-  p = (p + u * clamp(f, -g_cbA.y, g_cbA.y)).yzx * 2.03 + vec3(17.3, 9.1, 5.7);
-  if (g_cbA.y > 0.0) f = cbLobeF(f, p + g_cbE1, g_cbA.y, g_cbY.y);
-  return f;
-}
-// the whole of it at depth z \u2014 and read exactly, not through the filter:
-// this is where the surface is put, and where the march's nearest pass is
-// taken from for the fade at the outline
-float cbRay(float z) {
-  float f = cbRayBare(z);
-  vec3 p = (g_cbM + g_cbRad * z) * (1.0 / CBV_L0);
-  vec3 u = g_cbU * (1.0 / CBV_L0);
-  f = cbLobe(f, p + u * clamp(f, -g_cbA.x, g_cbA.x) + g_cbE0, g_cbA.x, g_cbY.y);
-  if (g_cbA.y > 0.0) {
-    p = (p + u * clamp(f, -g_cbA.y, g_cbA.y)).yzx * 2.03 + vec3(17.3, 9.1, 5.7);
-    f = cbLobe(f, p + g_cbE1, g_cbA.y, g_cbY.y);
-  }
-  return f;
-}
-
-// The whole body where the ray met it, at depth z, and which way it climbs
-// there (yzw), from the bare body's own (B, cbBodyG): capped, every scale of
-// lobes laid on and the base, as cbRay, with the slopes carried through.
-// The light's nearest taps \u2014 a hundredth or two of a storm unit off \u2014 read
-// the body from the plane this gives instead of reading it again each
-// (one scale of lobes: its swell, and the swell's slope)
-//
-// The crease where a scale's noise crosses its middle turns the surface over
-// in a line no wider than the noise is fine: under a pixel, the light read
-// off this plane flipped from one side of it to the other there, and as the
-// lobes drifted the line crawled. So the slope turns over across three
-// pixels instead (lam: the scale's size, in storm units \u2014 its noise climbs
-// some three times its range across one of them)
-vec4 cbLobeG(vec4 F, vec4 n, vec3 g, float a, float lam) {
-  float s = 2.0 * n.x - 1.0;
-  float b = abs(s) - 0.30;
-  // (and on a soft cloud, features.softness, across a quarter of the
-  // noise's range however large the scale: a fold between two lobes is a
-  // rounded valley, not a crease)
-  float e = max(9.0 * g_cbQ.y / lam, 0.25 * u_cbFeat.w);
-  // (and a scale under ten pixels across turns the light with less of its
-  // slope, none under four: a floret a few pixels wide turned its pixels
-  // lit and unlit one by one as it drifted, a sparkle over the face. Its
-  // swell stays \u2014 the outline and the taps further off still see it)
-  vec3 gb = s * inversesqrt(s * s + e * e) * 2.0 * g * smoothstep(4.0, 10.0, lam / g_cbQ.y);
-  if (b < 0.0) return F + a * vec4(b, gb);
-  float t = clamp(F.x / a + 1.0, 0.0, 1.0);
-  float S = t * t * (3.0 - 2.0 * t), dS = 6.0 * t * (1.0 - t) / a;
-  float l = a * g_cbY.y;
-  return vec4(F.x + l * b * S, F.yzw + l * (S * gb + b * dS * F.yzw));
-}
-vec4 cbFieldG(float z, vec4 B) {
-  // the cap (a smooth minimum with the ceiling, which falls as y climbs)
-  vec2 c = smaxW(-B.x, -g_cbY.x, 0.04);
-  vec4 F = mix(B, vec4(-c.x, B.yzw * c.y - vec3(0.0, 1.0 - c.y, 0.0)), g_cbP.z);
-  // each scale's noise is read at p, the one before taken twice as fine
-  // with its axes turned (yzx), so its slope comes back to the noise's own
-  // axes turned the other way (zxy) for every scale it has passed through;
-  // and to the body's (across, up, through) as the noise is laid on it
-  // (each read along the surface's turn, g_cbU: the noise's slope taken
-  // on through the shift, which climbs with the field's own)
-  vec3 p = (g_cbM + g_cbRad * z) * (1.0 / CBV_L0);
-  vec3 u = g_cbU * (1.0 / CBV_L0);
-  vec3 uB = vec3(dot(g_cbU, g_cbTg), g_cbU.y, 0.0);
-  float sh = clamp(F.x, -g_cbA.x, g_cbA.x);
-  vec4 n = vnoise3d(p + u * sh + g_cbE0);
-  vec3 gN = n.yzw * (1.0 / CBV_L0);
-  vec3 gB = vec3(dot(gN, g_cbTg), gN.y, dot(gN, g_cbRad));
-  gB += dot(gB, uB) * F.yzw * step(abs(F.x), g_cbA.x);
-  F = cbLobeG(F, n, gB, g_cbA.x, CBV_L0);
-  if (g_cbA.y > 0.0) {
-    sh = clamp(F.x, -g_cbA.y, g_cbA.y);
-    p = (p + u * sh).yzx * 2.03 + vec3(17.3, 9.1, 5.7);
-    n = vnoise3d(p + g_cbE1);
-    gN = n.wyz * (2.03 / CBV_L0);
-    gB = vec3(dot(gN, g_cbTg), gN.y, dot(gN, g_cbRad));
-    gB += dot(gB, uB) * F.yzw * step(abs(F.x), g_cbA.y);
-    F = cbLobeG(F, n, gB, g_cbA.y, CBV_L0 * 0.5);
-  }
-  // and the base: flat, climbing straight up
-  return F.x < g_cbY.z ? F : vec4(g_cbY.z, 0.0, 1.0, 0.0);
-}
-
-// The light's near reading where the ray meets the body, at depth z along
-// it (or comes nearest it): the whole body and its slope there (F), the
-// bare body's (B), and how much cloud stands a floret, a lobe and a turret
-// toward the sun (x, weighted as the light sums them), a lobe up (y) and
-// back toward the eye (z), and behind the surface along the ray (w). See
-// the light, in main, for what each is.
-//
-// fr: the point is instead the edge of a turret standing in front of
-// another (cF in main), where the ray passes nearest it, just off its
-// surface. There the bare body is the two turrets melted together across
-// the seam, and stands deeper than the edge itself does: read as it is,
-// the taps toward the sun and the sky found the turret behind standing
-// over the edge, and lit it as a crease \u2014 a dark line down every seam. So
-// for the edge the bare body is taken no deeper than the surface
-vec4 cbNear(float z, vec3 Ls, float wEs, bool fr, out vec4 B, out vec4 F) {
-  vec3 P = vec3(0.0, g_cbQ.w, z);
-  B = cbBodyG(P);
-  F = cbFieldG(z, B);
-  // (a point the ray only came near \u2014 the outline, or the edge of a
-  // turret in front of another \u2014 is lit as the surface it nearly touched:
-  // the plane through it, at the slope the field has there)
-  float sh = min(F.x, 0.0);
-  F.x -= sh; B.x -= sh;
-  // (a soft surface turns with the blurred density's gradient: less of
-  // the lobes' own slope, more of the body's under them. The near taps,
-  // the face's turn and the light through it all read the blend)
-  F.yzw = mix(F.yzw, B.yzw, 0.5 * u_cbFeat.w);
-  if (fr) B.x = min(B.x, F.x);
-  float w2 = 0.012 + wEs;
-  float t0 = smoothstep(-0.002 - wEs, 0.002 + wEs, F.x + 0.005 * dot(F.yzw, Ls));
-  float t1 = smoothstep(-0.005 - wEs, 0.005 + wEs, F.x + 0.015 * dot(F.yzw, Ls));
-  float t2 = smoothstep(-w2, w2, cbFinish(B.x + 0.045 * dot(B.yzw, Ls), P + Ls * 0.045, 1.0, w2));
-  // (the sky's: up, a lobe off, and back toward the eye \u2014 a point in a
-  // crease has lobe standing over it and in front of it on the way out,
-  // where one on a bulge has open air)
-  float u1 = smoothstep(-w2, w2, cbFinish(B.x + 0.045 * B.z, P + vec3(0.0, 0.045, 0.0), 1.0, w2));
-  float u3 = smoothstep(-0.006 - wEs, 0.006 + wEs, F.x + 0.006 * F.z - 0.02 * F.w);
-  // (and the eye's own ray: little cloud behind a grazing margin)
-  float v1 = smoothstep(-0.003 - wEs, 0.003 + wEs, F.x + 0.010 * F.w);
-  return vec4(0.005 * t0 + 0.010 * t1 + 0.030 * t2, u1, u3, v1);
-}
-
-// \u2500\u2500 The crossfade's second draw \u2500\u2500
-// Inside CB_AUTO_BAND a frame is drawn twice: the 2D tower's variant, and
-// over it the volumetric one's at its share (u_xfade). The two programs are
-// the same but for the tower \u2014 its turrets, and how the anvil's plate is laid
-// over them \u2014 so wherever neither can stand the second draw only repeats the
-// first, pixel for pixel, at the whole cost of a frame. There it is dropped,
-// wherever that is certain from the storm's own gates, read as the tower's
-// block reads them and with a margin for the rounding of reading them twice:
-// no storm at all, or none that can stand here (cbCanStand), or no plate
-// within reach and the thrust's mass under the 0.20 below which no turret
-// is read and the skyline is nothing. The rest of the sky the tower's block
-// itself rules out, where its gate fails (see there). Under the towers'
-// bases and between them that is a third of a framed shot, and a frame in
-// the band, some twenty milliseconds where either tower alone is eight to
-// eleven (an M2 Max, 1080p), came out a tenth shorter for it; what it still
-// costs is the two towers' own pixels, each drawn by its own program.
-//
-// Dropped by writing nothing over it: the draw is blended by the alpha it
-// writes (the share, or 0 here) rather than by a constant, since a discard
-// anywhere in the program cost every frame the volumetric tower draws, in
-// the band or not, some 3-5% \u2014 the GPU runs a program that may discard a
-// pixel in a slower mode. So it is only the one-pass draw that drops pixels
-// (mode 0): the split's cloud stack is drawn into its own target without a
-// blend, where a pixel left alone would have to be discarded
-bool cbXfadeSkip(vec3 rd, float gloom) {
-  if (u_low.w * (1.0 - gloom * 0.6) < 0.0009) return true;
-  float cbS = cbScale(u_cbFeat.z);
-  float ceilN = 0.44 + 0.11 * max(u_low.w, 0.30) * (1.0 - gloom * 0.6);
-  if (cbPlateReach(rd, cbS, ceilN)) return false;
-  if (!cbCanStand(rd, cbS, ceilN)) return true;
-  float azw = atan(rd.x, rd.z) + u_windOff * 0.15;
-  return cbMass(azw) < 0.195;
-}
-#endif
-
-// The anvil's plate, where the view ray crosses a level plane at the
-// tropopause (X; the plane at height 1 and the eye under its middle).
-//
-// The towers are read as standing round a ring of radius D on that plane \u2014
-// the distance at which a top at height 1 sits at the elevation the
-// cylinder puts it at \u2014 one per turret (turretRow's own cells, read the
-// same way, so a plate only ever spreads from a turret that is there to
-// feed it). Every turret that reached the ceiling spreads a plate: out
-// round its head a little, and downwind of it for two or three times the
-// tower's width, widening as it goes. Which turrets can reach X is a
-// question of where the upwind line through X crosses the ring, so only
-// the few turrets either side of the crossing are read.
-//
-// The plate is laid out in the plane, so it takes the plane's perspective:
-// side-on a band drooping a little as its far end recedes, a sheet
-// reaching up over the eye from a tower upwind, its underside in view. In
-// one respect it is not: its depth along the line of sight is counted
-// four times over. Taken at its true depth a plate twice a tower's width,
-// seen from under thirty degrees, is a ceiling a quarter of the sky deep,
-// where what the eye knows from photographs (taken from much further off)
-// is a thin flat band; the cylinder the towers stand on keeps them at
-// their angular size the same way.
-//
-// What it covers and how dense it is are kept apart. Read as one, the
-// plate's far end thinned by narrowing \u2014 the cross-section's edge closing
-// in on its middle as the density fell \u2014 and every plume ended in a point:
-// a grey cigar laid across the sky, the tower that fed it often out of the
-// frame. A plume does not narrow as it runs out; it fans out and thins, a
-// veil of ice the sky shows through, so the cover keeps its width to the
-// end and only the density falls.
-//   x  how much of the plate's cross-section the ray is inside, 0..1
-//   y  how far downwind of its turret X is
-//   z  how dense the plate is there, as a share of its thickness over its
-//      tower: thinning downwind, and to nothing past its reach
-//   w  where across the band the ray is: < 0 its near edge, toward the
-//      top, > 0 its underside, below
-// fib is the fibres (anvilFibre), read once by the caller
-float anvilFibre(vec2 X) {
-  // the upper wind: the way the cirrus drift, toward \u2212x
-  vec2 up = vec2(0.9889, 0.1483);
-  float b = dot(X, up);
-  float l = dot(X, vec2(-up.y, up.x));
-  // Fibrous: the ice is drawn out into strands along the wind, so the
-  // noise runs long along it and fine across it, and it carries the
-  // leading edge out in fingers rather than a clean front
-  return vnoise(vec2(l * 11.0, b * 0.8 - u_evo * 0.04) + 5.0) * 0.62
-       + vnoise(vec2(l * 27.0, b * 1.9 - u_evo * 0.07) + 9.0) * 0.38;
-}
-vec4 anvilPlate(vec2 X, float tE, float D, float gain, float L, float th0, float fib, float sc,
-                out float orphan) {
-  vec2 up = vec2(0.9889, 0.1483);
-  float b = dot(X, up);
-  float l = dot(X, vec2(-up.y, up.x));
-  // and the plate's margins billow where they meet the sky, rather than
-  // running ruled along the wind
-  float bil = vnoise(X * 4.3 + vec2(11.0, u_evo * 0.05)) - 0.5;
-  vec4 best = vec4(0.0);
-  float orph = 0.0;
-  vec2 rh = X / max(length(X), 1e-3);
-  vec2 tg = vec2(rh.y, -rh.x);
-  // where the upwind line crosses the ring; past the ring's edge, the
-  // nearest point of it
-  float sq = sqrt(max(D * D - l * l, 0.0));
-  float N = ${TOWER_TURRETS.toFixed(1)} * sc;
-  for (int k = 0; k < 2; k++) {
-    float s0 = -b + (k == 0 ? -sq : sq);
-    if (s0 > -0.6 && s0 < L * 1.5) {
-      vec2 Q = X + s0 * up;
-      float cQ = mod(atan(Q.x, Q.y) + u_windOff * 0.15, 6.2831853) * N / 6.2831853;
-      float ic = floor(cQ);
-      for (int j = -2; j <= 2; j++) {
-        // the turret: the same cell, center and thrust turretRow reads
-        vec2 aux;
-        vec4 tr = rowTurret(ic + float(j), N, 1.0, aux);
-        float id = tr.x;
-        float h2 = aux.x;
-        float cc = tr.y;
-        // (how much of a turret its cell holds: the narrow one's is less)
-        float rcz = id > floor(N) - 0.5 ? smoothstep(0.0, 0.6, fract(N)) : 1.0;
-        float ak = cc * 6.2831853 / N;
-        // (faded out toward the ends of the window read, or where the
-        // window moves on a turret would drop out of it at a stroke and
-        // cut a seam through its plate)
-        float winC = 1.0 - smoothstep(1.4, 2.4, abs(cc - cQ));
-        // Where its plume lies, before anything says whether it feeds one:
-        // most of the turrets read lie nowhere near X, and their thrust
-        // need not be looked up at all
-        float aw = ak - u_windOff * 0.15;
-        vec2 T = vec2(sin(aw), cos(aw)) * D;
-        vec2 rel = X - T;
-        // downwind of the turret, and to the side of its plume: across
-        // the line of sight, and along it (counted four times, above)
-        float s = -dot(rel, up);
-        vec2 lat = rel + s * up;
-        float la = dot(lat, tg);
-        float lr = dot(lat, rh);
-        float sp = max(s, 0.0);
-        // as wide as the turret's head where it leaves it, and fanning
-        // out downwind
-        float wA = (0.26 + 0.08 * h2) + 0.50 * sp;
-        // thickest over the turret, and thinning from the moment it
-        // spreads: the ice that fans out is the same ice over more sky.
-        // Kept a sheet the sky does not show through most of the way
-        // out, a plate overhead was a flat grey ceiling across the frame
-        float thf = 1.0 - 0.82 * smoothstep(0.0, 0.85 * L, s);
-        // (along the line of sight it fans out less: seen side-on the
-        // fan is a band that lengthens as it goes, and if it deepened as
-        // fast it came out a grey wedge across the top of the frame)
-        float wR = (wA - 0.25 * sp) * 0.30 + 0.6 * th0 * thf / tE;
-        // the margins billow near the root and are drawn out into
-        // strands further on: never a ruled edge along the wind
-        float q = length(vec2(la / wA, lr / wR)) - bil * 0.55 * smoothstep(0.0, 0.5, sp)
-                - (fib - 0.5) * 0.50 * smoothstep(0.1 * L, 0.6 * L, sp);
-        // The plume's cover below is nothing upwind of its root, past its
-        // reach or out past its margins, however the turret lives: the
-        // root drifts only downwind when it is cut loose, the reach is
-        // longest for a plate that is not young, and a loose plate's
-        // margins move by at most |fib \u2212 0.5| \xB7 0.6
-        float reachM = L * (0.85 + 0.30 * fib) * (0.85 + 0.30 * h2);
-        if (winC * rcz > 0.0 && s > -0.10 - wA && s < reachM * 1.12
-            && q - abs(fib - 0.5) * 0.6 < 1.05) {
-          // (the turret's own thrust, as the CPU read it: see turretThrust)
-          vec2 thr = turretThrust(id);
-          float riseC = pow(max(thr.x - 0.42, 0.0) * 4.6, 1.5) * gain;
-          // \u2500\u2500 The anvil's life \u2500\u2500
-          // and where it stood a while ago (CB_LAG). A turret that reaches
-          // the tropopause feeds a plate; one that has only just got there
-          // has spread it a little way, one that has stood there a while
-          // the whole way. Once the turret sinks the plate is cut loose \u2014
-          // an orphan anvil \u2014 and drifts on downwind of where it stood, a
-          // thin fibrous sheet, until the last of it is gone with the
-          // reading from the past
-          float riseP = pow(max(thr.y - 0.42, 0.0) * 4.6, 1.5) * gain;
-          float fN = smoothstep(1.7, 2.3, riseC), fP = smoothstep(1.7, 2.3, riseP);
-          float cut = fP * (1.0 - fN);
-          float young = fN * (1.0 - fP);
-          float feedC = sqrt(max(fN, fP)) * winC * rcz;
-          if (feedC > 0.01) {
-            float reach = L * (0.85 + 0.30 * fib) * (0.85 + 0.30 * h2) * (1.0 - 0.55 * young);
-            // (cut loose, its root has drifted off downwind of the turret)
-            float cov = feedC * smoothstep(-0.10 - wA, -0.02, s - cut * 0.35 * L) * (1.0 - smoothstep(0.35, 1.05, q + cut * (fib - 0.5) * 0.6))
-                      * (1.0 - smoothstep(reach * 0.95, reach * 1.12, s));
-            float dn = thf * (1.0 - smoothstep(0.55 * reach, reach * 1.1, s)) * (1.0 - 0.6 * cut);
-            // neighbors' plates are one plate: summed, not the thickest of
-            // them, or each turret's shows as a pleat of its own
-            best += vec4(cov, cov * s, cov * dn, cov * lr / wR);
-            orph += cov * cut;
-          }
-        }
-      }
-    }
-  }
-  float sum = max(best.x, 1e-4);
-  orphan = orph / sum;
-  return vec4(min(best.x, 1.0), best.y / sum, best.z / sum, best.w / sum);
-}
-#endif
-
-// \u2500\u2500 Forms of the ten cloud genera \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+`;var cumulonimbus_default="// How much of the sky a cumulonimbus takes up, from how far off it stands\n// (0 close, 1 far on the horizon): the factor its elevations and azimuths\n// are read at, so the same towers stand larger or smaller. 1 at the middle\n// distance, 0.65, the rest of the storm was drawn at \u2014 exactly, so the\n// default sky is untouched \u2014 a half close by and 3.5 far off, through a\n// curve that takes the near half slowly and the far half fast (angular\n// size goes as one over the distance)\nfloat cbScale(float d) {\n  return exp(0.8515 * (exp(2.585 * (d - 0.65)) - 1.0));\n}\n\n// The storm's clock: how far its thrust's noise has drifted. A tower is\n// born where the drift raises the mass over the cut, grows as it climbs,\n// spreads its anvil while it stands at the tropopause, and decays as the\n// drift carries the mass down again \u2014 so this is the clock every tower\n// lives by, each at its own stage of the same drift. It runs at the speed\n// the storm always drifted at, so every clock lays the sky out where it\n// always stood: run at half that, with an offset that kept only the\n// opening sky in place, every other clock moved, and a tower that stood\n// square in front of a setting sun was gone from it, a low bank in its\n// place. CB_LAG is how far back a tower's past is read: what it was doing\n// a little while ago says whether it is growing or dying, how long its\n// anvil has been spreading, and whether an anvil it fed has been cut loose\nfloat cbClock() { return u_evo * 0.12; }\nconst float CB_LAG = 0.25;\n\n// How much of the storm stands, from the amount of cumulonimbus: 1 for any\n// real amount, falling to nothing as the amount runs out. The towers' size\n// barely depended on the amount \u2014 the thrust is the noise's, the amount\n// only its gain \u2014 so as a scene with a storm eased into one without, the\n// towers stood nearly whole until the amount fell past the gate below which\n// none is drawn, and went in a frame: whatever was left of them, and the\n// skirt round their feet a little before. So the towers sink into their\n// base as this falls (and rise out of it as it climbs), and the last of them\n// thins away: nothing is left to see by an amount of 0.03, long before the\n// gate. Read straight off the amount, from a third, where a storm is a\n// storm: an eased amount leaves 0 fast and arrives at 0 slowly, so read\n// off its logarithm the storm took the seconds a falling amount spends\n// near nothing to go, and a frame or two to come\nfloat cbLive() {\n  return smoothstep(0.0, 0.30, u_low.w);\n}\n\n#ifdef FEAT_CB\n// How high a cumulonimbus's thrust carries it: the height y solving\n// rise \u2212 (y + 0.6y\xB2) \u2212 1 = 0, the thrust's own reach before anything shapes it\nfloat cbReach(float rise) {\n  return (sqrt(1.0 + 2.4 * max(rise - 1.0, 0.0)) - 1.0) / 1.2;\n}\n// ...and how high it stands on screen. The reach rises with the thrust as a\n// parabola does with its axis, so read straight off it a tower's skyline\n// across azimuth was a cone: every azimuth stood a little lower than the\n// one inside it, and the cloud tapered to a spire half again as tall as it\n// was wide \u2014 where a real cumulonimbus, seen from a few tens of kilometres,\n// is a mountain at least as wide as it is tall, its flanks standing steep\n// and bulging nearly to the top before they round over into a broad crown.\n// So the reach is bent through a curve that climbs twice as fast at the\n// foot and flattens as it nears the tropopause: low towers keep their\n// height, a big one's flanks steepen, and everything near the top is\n// gathered into one broad crown just under the ceiling (which still caps\n// it \u2014 see the tropopause in main). The towers stand lower for it, their\n// heads a quarter to a third of the way up the sky. What gets past the\n// bend climbs on slowly, so a strong tower still reaches the ceiling\nfloat cbShape(float y, float ceil) {\n  float hs = ceil * 1.1;\n  float x = y * 0.70;\n  float u = 1.0 - min(x / hs, 1.0);\n  return hs * (1.0 - u * u) + 0.25 * max(x - hs, 0.0);\n}\n// the inverse, for what still reasons in the bare reach (the tower's turn,\n// in the shading)\nfloat cbUnshape(float h, float ceil) {\n  float hs = ceil * 1.1;\n  float x = h < hs ? hs * (1.0 - sqrt(max(1.0 - h / hs, 0.0))) : hs + (h - hs) * 4.0;\n  return x / 0.70;\n}\n\n// Whether the storm can show along rd at all \u2014 false only where that is\n// certain from the gates in main, read here as they are read there (the\n// storm's scale, cbS; the tropopause, ceilN) and with a margin for the\n// rounding of reading them twice. A tower is drawn only over its base, less\n// the 0.03 the block reads down to, and no base stands under 0.12; the\n// veil hangs well above that; and the anvil's plate reaches no lower in the\n// sky than its own gate says (anvilPlate's, in main). Everything else the\n// block works out under the base \u2014 the thrust's mass and its two rings of\n// erosion, the tropopause's undulation, the skyline's turrets \u2014 is read for\n// a gate that then fails: in a framed shot the ground and the band of sky\n// over the horizon, under the towers, are a third or more of the frame\nbool cbPlateReach(vec3 rd, float cbS, float ceilN) {\n  if (ANVIL_AMOUNT <= 0.001 || rd.y <= 0.0) return false;\n  float tE = rd.y / max(length(rd.xz), 1e-4);\n  float D0 = sqrt(1.0 - ceilN * ceilN) / ceilN;\n  float elC = asin(ceilN) / cbS;\n  float pS = cos(elC) / (sin(elC) * cbS * D0);\n  float D = D0 * cbS;\n  float L = D0 * (0.50 + 0.75 * ANVIL_AMOUNT);\n  return tE * pS * (D + 0.25 * (1.5 * L + 0.3 + 0.45 * D)) > 0.80;\n}\nbool cbCanStand(vec3 rd, float cbS, float ceilN) {\n  return cbPlateReach(rd, cbS, ceilN)\n      || sin(clamp(asin(clamp(rd.y, -1.0, 1.0)) * cbS, -1.5707, 1.5707)) >= 0.085;\n}\n\n// The cells of a row of n round the sky (rowCell: laid out on the CPU, see\n// rowCenter in storm.ts, and read back by rowTurret below). Each holds a\n// turret at a jittered place in it; n need not be whole: the cells are a\n// whole cell wide but the last, which takes what is left over, and its\n// turret fades out as that runs to nothing \u2014 and back in, where it reaches\n// a whole cell, at the center and size a whole cell's would have\n\n// The skyline of a row of turrets standing side by side round the horizon,\n// the way a cumulonimbus's head is a cluster of them: how high the cloud\n// reaches at azimuth a. Each turret is a column with a domed head, sized on\n// screen so it stays a head however tall the column is, never a spire; its\n// flanks steepen as they fall but never go vertical \u2014 a vertical flank no\n// lobe can move sideways rules a straight line up the sky. The row is the\n// tallest of them at each azimuth, and where two meet the notch is rounded\n// over: a hard max leaves a V there that the lobes cut on down into a slot.\n//\n// How high a turret may go is the thrust's business, and it must be read at\n// the turret's own center: read per pixel, the height changes from one\n// column of pixels to the next and the cap is no longer round. One read per\n// turret is a constant across it, so it is read once a frame for every\n// turret, on the CPU, and looked up here (rowTurret; see storm.ts \u2014 read\n// through the texture filter here, it stepped in time with the storm's\n// clock, the whole head at once). The tower's row (row 1) raises the thrust\n// into a tower top as the thrust itself does, by the storm's gain, under the\n// tropopause cbShape gathers the crown under, a quarter higher (see the\n// turrets in main); the congestus skirt's (row 2) only needs the thrust's\n// two coarse octaves to say whether a tower is near, times the skirt's\n// height. Each grows and slumps on a clock of its own \u2014 by a quarter, not\n// more: a turret that drops to half its neighbors' height leaves the tallest\n// standing alone over the crown as a spire. All of that is the same for every\n// pixel of the turret, and comes worked out in the table.\n//   n0     turrets round the whole sky at the middle distance\n//   cosEl  how much screen a radian of azimuth spans at this elevation\n//   sc     the storm's scale (cbScale): n0\xB7sc turrets round the sky\n//\n// n0\xB7sc is rarely a whole number, so the row closes on itself through one\n// narrower cell (rowCell), its turret sized down with it \u2014 the count can\n// then change smoothly, as the storm draws nearer, without the row\n// jumping. Beside that cell one more turret is read, the one past it,\n// since it may hold next to nothing (turretStep is one turret)\n\n// Turret id's thrust as the CPU read it this frame (u_turrets, see\n// storm.ts, row 0), two bytes to a number: x its thrust, the full fbm4 at\n// its center; y the thrust as it stood CB_LAG ago (the coarse pair then,\n// the fine pair now)\nvec2 turretThrust(float id) {\n  vec4 t = TURRET_FETCH(vec2((id + 0.5) * TURRET_SLOTS_INV, (0.5 * TURRET_ROWS_INV)));\n  return vec2(t.x + t.y * (1.0 / 255.0), t.z + t.w * (1.0 / 255.0));\n}\n// The storm's thrust round the sky as the CPU read it this frame (u_turrets\n// from PROFILE_ROW, see stormProfile): the fbm4HQ round a circle that every\n// read of the thrust between the turrets used to take per pixel, on\n// PROFILE_SAMPLES azimuths, taken between the two either side of azw. Block 0\n// holds the thrust (x) and its past (y), block 1 the thrust eroded (x). The\n// bytes are mixed before they are put together, which is the same as mixing\n// the numbers\nvec4 cbProfileTexel(float i, float block) {\n  float r = floor(i * TURRET_SLOTS_INV);\n  float x = i - r * TURRET_SLOTS;\n  float row = PROFILE_ROW + block * (PROFILE_SAMPLES / TURRET_SLOTS) + r;\n  return TURRET_FETCH(vec2((x + 0.5) * TURRET_SLOTS_INV, (row + 0.5) * TURRET_ROWS_INV));\n}\nvec2 cbProfile(float azw, float block) {\n  float u = fract(azw * 0.1591549431) * PROFILE_SAMPLES;\n  float i = min(floor(u), (PROFILE_SAMPLES - 1.0));\n  vec4 t = mix(cbProfileTexel(i, block), cbProfileTexel(i < (PROFILE_SAMPLES - 1.5) ? i + 1.0 : 0.0, block), u - i);\n  return vec2(t.x + t.y * (1.0 / 255.0), t.z + t.w * (1.0 / 255.0));\n}\n// the storm's thrust at an azimuth (with the wind's offset, azw)\nfloat cbMass(float azw) { return cbProfile(azw, 0.0).x; }\n// Turret k of a row of n round the sky (k a whole number, counted on from\n// cell 0 any number of times round \u2014 rowCell's count), as the CPU laid it\n// out this frame: x its id, y its center in the row's own count (on k's side\n// of the seam, so distances to it can be taken straight), z how high it\n// stands, w how broad (its hash, 0..1); and aux its two hashes, for its\n// breadth and the depth it stands at. row 1 is the tower's, 2 the skirt's.\n// (The row is m cells to a turn, the narrow one included; k's turn is read\n// half a cell on, where a whole k can never round to the wrong side of it)\nvec4 rowTurret(float k, float n, float row, out vec2 aux) {\n  float m = ceil(n);\n  float wrap = floor((k + 0.5) / m);\n  float id = k - wrap * m;\n  float u = (id + 0.5) * TURRET_SLOTS_INV;\n  vec4 t = TURRET_FETCH(vec2(u, (row + 0.5) * TURRET_ROWS_INV));\n  vec4 h = TURRET_FETCH(vec2(u, (3.5 * TURRET_ROWS_INV)));\n  aux = row < 1.5 ? h.xy : h.zw;\n  return vec4(id, wrap * n + id + t.z + t.w * (1.0 / 255.0), (t.x + t.y * (1.0 / 255.0)) * 2.0, aux.x);\n}\n\n// one turret of the row (cell kk, read from c along it), laid onto the\n// skyline so far\nfloat turretStep(float sky, float kk, float c, float n, float row, float cell) {\n  float k = 0.6 * cell;\n  vec2 aux;\n  vec4 tr = rowTurret(kk, n, row, aux);\n  float R = (0.80 + 0.25 * tr.w) * cell;\n  float yk = tr.z;\n  float d = abs(c - tr.y) * cell;\n  // the head is a broad dome, nearly level across its middle, and the\n  // flanks steepen as they fall, down to half the turret's height at R \u2014\n  // where the body they share takes over \u2014 and past that steeply: a\n  // turret still standing where the three read move on would leave a\n  // straight slot\n  float u = d / R;\n  float t = u < 1.0 ? yk * (1.0 - 0.5 * u * u * u) : yk * 0.5 - (d - R) * 6.0;\n  float hm = clamp(0.5 + 0.5 * (t - sky) / k, 0.0, 1.0);\n  return mix(sky, t, hm) + k * hm * (1.0 - hm) * 0.5;\n}\nfloat turretRow(float a, float n0, float row, float cosEl, float sc) {\n  float n = n0 * sc;\n  float c = mod(a, 6.2831853) * n / 6.2831853;\n  float ic = floor(c);\n  float cell = 6.2831853 / n0 * cosEl;\n  float sky = 0.0;\n  for (int j = -1; j <= 1; j++) {\n    sky = turretStep(sky, ic + float(j), c, n, row, cell);\n  }\n  // and beside a narrow cell the one past it: in cell 0 the one two back,\n  // in the two cells before the seam the one two on. (Only while there\n  // is a narrow cell at all: at the middle distance there is none, and\n  // the row reads its three as it always did)\n  if (fract(n) > 0.0 && (c < 1.0 || c >= floor(n) - 1.0)) {\n    sky = turretStep(sky, c < 1.0 ? ic - 2.0 : ic + 2.0, c, n, row, cell);\n  }\n  return sky;\n}\n\n// One scale of lobes laid on a cumulonimbus's surface f (positive inside,\n// zero on the silhouette): n is the lobes' noise about its mean. The dents\n// may carve at full strength, but only so deep \u2014 a valley deep enough to\n// cut through leaves sky showing through the tower, or its head floating\n// over it. The swellings are kept weaker, and only close over the surface\n// they ride on, within band: a bump is the surface swelling, so it has the\n// surface under it, while a lobe the noise raised well clear of it has open\n// sky beneath wherever the noise dips between \u2014 the small grey turret\n// hanging detached over the tower. Laid scale by scale, a floret can only\n// sit on a lobe and a lobe only on the mass. lift scales the swellings\n// alone: where it is 0 the lobes only dent the surface\nfloat lobeLayer(float f, float n, float band, float dent, float lift) {\n  return f + max(min(n, 0.0), -dent) * (1.0 - smoothstep(0.0, 2.0 * dent, f))\n           + max(n, 0.0) * 0.60 * lift * smoothstep(-band, -0.02, f);\n}\n\n#ifdef FEAT_CBVOL\n// \u2500\u2500 The volumetric thunderhead (RendererOptions.cumulonimbus) \u2500\u2500\n//\n// The same towers the 2D field draws, standing where it puts them, but as a\n// body of cloud with depth: turrets that stand in front of and behind one\n// another, and lobes that are lumps in three dimensions shadowing one\n// another \u2014 found and lit by marching a ray into it, rather than painted\n// onto a silhouette.\n//\n// It is laid out in the storm's own sky (the one cbScale stretches the real\n// one into), in storm units \u2014 a radian of that sky: across the tower (x,\n// along the azimuth, from this pixel's column), up it (y, the sine of the\n// elevation, ty) and through it (z, away from the eye, from the ring the\n// towers stand on). The ray is marched through that depth at its own x and\n// y: a tower some tens of kilometres off is a few deep, and the outline it\n// shows is the one the 2D field gives it, so the anvil, the veil and the\n// shafts still meet it where they always did.\n//\n// The body is the 2D field's own turrets (turretRow's cells, thrusts and\n// clocks, read the same way), each now a round column standing at a depth\n// of its own with a head a little flatter than a ball, the neighbours\n// melted together as the 2D skyline's are, on the broad body the 2D tower\n// stands its turrets on, and the congestus skirt's turrets crowding its foot\n// a little nearer the eye. A distance to that surface, not a field in some\n// measure of its own: a lobe laid on it swells a steep flank as far as a\n// gentle head, and the march can step by it.\n\n// Value noise in three dimensions, two fetches of the lattice's squares of\n// four (u_noiseQ, see vnoiseHQ) a slice apart, blended here in full\n// precision: a surface found where a field crosses zero shows every step a\n// texture filter leaves in its blend, as contour lines round every lobe.\n// Slice z of the lattice is the 2D lattice shifted by z\xB7(113, 71), which\n// only comes back on itself 133 cells away\nfloat vnoise3(vec3 p) {\n  vec3 i = floor(p), f = p - i;\n  f = f * f * (3.0 - 2.0 * f);\n  vec2 uv = (i.xy + vec2(113.0, 71.0) * i.z + 0.5) * NOISE_INV;\n  vec4 q = mix(NOISEQ_FETCH(uv), NOISEQ_FETCH(uv + vec2(113.0, 71.0) * NOISE_INV), f.z);\n  return mix(mix(q.x, q.y, f.x), mix(q.z, q.w, f.x), f.y);\n}\n// ...and the same field through the texture filter: two fetches of the\n// filtered lattice (as vnoise reads it) a slice apart. The filter blends in\n// steps of a 256th of a cell, so where the surface's own place or light is\n// read off it the steps show (see above); but a march only asking how far\n// off the surface still is, or a tap read through a smoothstep many times\n// wider than a step, cannot tell the two apart \u2014 at a fraction of the cost\nfloat vnoise3f(vec3 p) {\n  vec3 i = floor(p), f = p - i;\n  f = f * f * (3.0 - 2.0 * f);\n  vec2 uv = (i.xy + f.xy + vec2(113.0, 71.0) * i.z + 0.5) * NOISE_INV;\n  return mix(NOISE_FETCH(uv).r, NOISE_FETCH(uv + vec2(113.0, 71.0) * NOISE_INV).r, f.z);\n}\n// ...and which way it climbs (yzw, per unit of p), from the same two\n// fetches and the slopes of the blend between them\nvec4 vnoise3d(vec3 p) {\n  vec3 i = floor(p), f = p - i;\n  vec3 u = f * f * (3.0 - 2.0 * f), du = 6.0 * f * (1.0 - f);\n  vec2 uv = (i.xy + vec2(113.0, 71.0) * i.z + 0.5) * NOISE_INV;\n  vec4 a = NOISEQ_FETCH(uv), b = NOISEQ_FETCH(uv + vec2(113.0, 71.0) * NOISE_INV);\n  vec4 q = mix(a, b, u.z), dq = b - a;\n  float x0 = mix(q.x, q.y, u.x), x1 = mix(q.z, q.w, u.x);\n  return vec4(mix(x0, x1, u.y),\n              vec3(mix(q.y - q.x, q.w - q.z, u.y), x1 - x0,\n                   mix(mix(dq.x, dq.y, u.x), mix(dq.z, dq.w, u.x), u.y)) * du);\n}\n\n// the coarsest lobes' size, in storm units: two or three to a turret's head\nconst float CBV_L0 = 0.090;\n// how far each scale of lobes swells the surface, as a share of its size\nconst float CBV_AMP = 0.80;\n// how far apart the turrets may stand in depth, and the skirt's in front\nconst float CBV_ZT = 0.26;\nconst float CBV_ZS = 0.10;\n// how much flatter than a ball a turret's head is, at the flattest\nconst float CBV_HEAD = 1.30;\n// how fast the broad body the turrets stand on rounds off through its\n// depth (its height falls by this times the depth squared): a ridge a\n// turret or so deep. Twice as deep, its smooth front stood out before the\n// turrets' feet all along the lower tower, a grey band ruled across it\nconst float CBV_BODYZ = 20.0;\n// the extinction the march's light sees: toward the sun, from the sky\n// overhead, and back along the eye's own ray\nconst float CBV_SIGL = 110.0;\nconst float CBV_SIGA = 9.0;\nconst float CBV_SIGV = 220.0;\n\n// The cauliflower: lobes on lobes, each scale half the size of the one\n// before. Each scale is billowed value noise, |2n \u2212 1|: rounded where the\n// noise is high or low and creased sharp where it crosses the middle \u2014 a\n// dome between two folds, which a sum of smooth noise is not (it swells and\n// sags as softly as it rises, and a face of it reads as putty). Centred on\n// its mean (0.30), so the surface swells and creases about the body rather\n// than inflating past it, and each scale swells only within its own reach\n// of the surface the coarser ones left: a floret sits on a lobe and a lobe\n// on the body, and none stands clear of it with sky beneath (lobeLayer's\n// rule, in three dimensions). Where no lobe may rise (lift: the anvil's\n// flat) they only crease.\n//\n// Only the two coarse scales are the surface itself. The field climbs as\n// steeply through every scale of lobes as through the first \u2014 each swells\n// by four fifths of its own size \u2014 so the finer scales' rims were cliffs a\n// march could not find to within a pixel without stepping a pixel at a\n// time, and taken as surface they sparkled along every rim and crawled\n// along the outline as they drifted, three scales of them five times over\n// what two did. The florets past them are the 2D tower's own (budPack),\n// laid on the light alone where the ray met the body (see the light).\n//\n// Each scale is laid on only where the screen can hold it, from two pixels\n// to five (fp: storm units to a pixel), so a scale never shimmers at the\n// size of a pixel. And the lobes evolve: each scale drifts slowly up the\n// tower, as a growing tower's lobes rise and roll over, and boils in place\n// \u2014 the noise slid through the depth, so lobes swell out of the face and\n// sink back into it \u2014 the finer the faster.\n//\n// What a scale swells by and where it has got to in its evolution are the\n// same for every read of the body a pixel makes, so they are set once per\n// pixel (cbLobeSetup): g_cbA the swell of each (the lobes' weight, the fade\n// and the size folded in), and g_cbE0..1 each one's drift. The second is\n// the first taken twice as fine with its axes turned (yzx), so up, which\n// is y in the first, is x in the second, and through, z, is y\nvec2 g_cbA;\nvec3 g_cbE0, g_cbE1;\n// Each scale is read where the point it lies over on the surface below it\n// is, not at the point itself: shifted back along the surface's outward\n// turn by how far off the surface the point is (g_cbU, in the lobes' noise,\n// a storm unit of shift for a storm unit of field: see the turrets in main).\n// Read where it stood, a lobe was a lump of the noise in three dimensions,\n// and the band it may swell in a lump's own size: where the noise ran high\n// some way out from a narrow crown but crossed its middle nearer in, the\n// lump stood clear of the crown with sky under it, and where it ran high in\n// a narrow streak it stood up off the crown as a finger. Read along the\n// surface's turn, each scale is a swelling of the surface itself, as high as\n// its noise says where it stands: a dome on the face under it, never apart\n// from it. (Only across and up the sky: through the depth, along the eye's\n// ray, a lump in front of a face only ever shows as a bump on it)\nvec3 g_cbU;\nvoid cbLobeSetup(float fp, float lobe) {\n  vec2 lam = CBV_L0 * vec2(1.0, 0.5);\n  g_cbA = CBV_AMP * lam * smoothstep(2.0, 5.0, lam / fp) * lobe;\n  // (rising a hundredth of a storm unit for every unit of evolution,\n  // whatever the scale; boiling faster the finer it is)\n  vec2 r = u_evo * 0.010 / lam;\n  g_cbE0 = vec3(0.0, -r.x, u_evo * 0.20);\n  g_cbE1 = vec3(-r.y, u_evo * 0.30, 0.0);\n}\n// the most the lobes can move the surface by, all told (the second scale\n// alone, for a march that has read the first)\nfloat cbLobeRest(float from) {\n  return 0.70 * (from < 0.5 ? g_cbA.x + g_cbA.y : g_cbA.y);\n}\n// one scale laid on the surface f: q is where in its noise, a its swell\nfloat cbLobe(float f, vec3 q, float a, float lift) {\n  float b = abs(2.0 * vnoise3(q) - 1.0) - 0.30;\n  return f + a * (b < 0.0 ? b : b * lift * smoothstep(-a, 0.0, f));\n}\n// (through the filter: for the march and the taps, see vnoise3f)\nfloat cbLobeF(float f, vec3 q, float a, float lift) {\n  float b = abs(2.0 * vnoise3f(q) - 1.0) - 0.30;\n  return f + a * (b < 0.0 ? b : b * lift * smoothstep(-a, 0.0, f));\n}\n//   f     the surface so far (storm units, > 0 inside)\n//   N     where in the lobes' noise (storm units)\n//   oct   how many scales to read (taps a long way off need one)\n//   win   how near the surface the caller can still tell one value from\n//         another: a tap reads its value through a smoothstep that far\n//         either side. Once the surface so far stands further than that\n//         from zero and the scales left can no longer bring it back, they\n//         would not change what the caller sees, and are not read \u2014\n//         exactly: a tap deep in the cloud or well out in the air reads\n//         only the coarse scale, or none\nfloat cbLobes3(float f, vec3 N, float lift, float oct, float win) {\n  if (oct < 0.5 || abs(f) > win + 0.70 * (g_cbA.x + g_cbA.y)) return f;\n  vec3 p = N * (1.0 / CBV_L0);\n  vec3 u = g_cbU * (1.0 / CBV_L0);\n  f = cbLobeF(f, p + u * clamp(f, -g_cbA.x, g_cbA.x) + g_cbE0, g_cbA.x, lift);\n  if (oct > 1.5 && g_cbA.y > 0.0 && abs(f) < win + 0.70 * g_cbA.y) {\n    p = (p + u * clamp(f, -g_cbA.y, g_cbA.y)).yzx * 2.03 + vec3(17.3, 9.1, 5.7);\n    f = cbLobeF(f, p + g_cbE1, g_cbA.y, lift);\n  }\n  return f;\n}\n\n// One turret of a row, read as turretStep reads it (the same cell, height\n// and size, out of the table): x its center across from the pixel's place c\n// in the row (storm units), y its top, z its radius, w the hash it stands in\n// depth by\nvec4 cbTurret(float kk, float c, float n, float row, float cell) {\n  vec2 aux;\n  vec4 tr = rowTurret(kk, n, row, aux);\n  return vec4((tr.y - c) * cell, tr.z, (0.80 + 0.25 * tr.w) * cell, aux.y);\n}\n\n// a smooth max: two fields melted together over k, as two turrets' heads\n// are where they meet (a hard max leaves a crease the lobes cut into a slot)\nfloat smaxK(float a, float b, float k) {\n  float h = max(k - abs(a - b), 0.0) / k;\n  return max(a, b) + h * h * k * 0.25;\n}\n\n// What a pixel's march reads the body from, set once per pixel in main:\n// the turrets near its column (the tower's row, T, and the skirt's, S), and\n//   g_cbP  the broad body the turrets stand on (x), the ceiling over them\n//          (y), how far it caps them (z: only under a spreading anvil) and\n//          how many of the tower's cells to a storm unit here (w)\n//   g_cbQ  the base (x), a pixel in storm units (y), the lobes' weight (z),\n//          the pixel's own height (w)\n//   g_cbN  where the pixel's column is in the lobes' noise, and the\n//          directions across it and through it there\nvec4 g_cbT0, g_cbT1, g_cbT2, g_cbT3;\nvec4 g_cbS0, g_cbS1, g_cbS2, g_cbS3;\n// (the height the skirt's turrets reach no higher than, with room to spare:\n// over it they are not read at all \u2014 see where they are looked up, in main)\nfloat g_cbSkY;\nvec4 g_cbP;\nvec4 g_cbQ;\nvec3 g_cbN, g_cbTg, g_cbRad;\n\n// One turret as a body: a round column of radius T.w under a head centered\n// at height T.y and depth T.z, its field the distance inside its surface\n// (> 0 inside). p is the point across, up and through.\n//\n// Only the heads stand at depths of their own. Down the tower the columns\n// lean back in to the middle of it, to stand on the base together: kept at\n// their heads' depths all the way down, every pair of neighbours left a\n// slot between them, one in front of the other, ruled from the head to the\n// base, and in the shadow each threw on the next the tower came out a\n// bundle of organ pipes. And each widens a little toward its foot\n// (CBV_FLARE a storm unit down): plumb, its walls stood square to a high\n// sun and every lobe on them threw its shadow straight down the wall.\n//\n// The lean runs over twice the height of the head's center over the base \u2014\n// about the turret's whole height \u2014 eased in and out (where it stopped short\n// the face turned over in a line ruled across the turret, and the line\n// climbed it as the turret grew), and only the tower's own turrets lean:\n// run over the head's center alone, now the head is a tall dome, a column\n// leaning toward the eye overhung its foot as steeply as a roof, and the\n// skirt's short ones (ref > 0, see cbHead) were all overhang \u2014 a band of\n// faces turned to the ground along the whole foot of the tower, the sun's\n// light gone from them. The skirt stands in front at its own depths, plumb\nconst float CBV_FLARE = 0.6;\n// (the flare starts under the head's middle, eased in over a twentieth of\n// a storm unit: begun at a stroke, the wall turned over there in a line)\nfloat cbFlare(float h) {\n  return h > 0.05 ? h - 0.025 : max(h, 0.0) * max(h, 0.0) * 10.0;\n}\nfloat cbLeanH(vec4 T) {\n  return 1.0 / max(2.0 * (T.y - g_cbQ.x), 0.10);\n}\nfloat cbLean(float y, vec4 T, float ref) {\n  float l = clamp((y - g_cbQ.x) * cbLeanH(T), 0.0, 1.0);\n  return ref > 0.0 ? T.z : T.z * l * l * (3.0 - 2.0 * l);\n}\n// The head is as tall as the turret stands over the body it rises from (ref\n// under its center: the horizon for the tower's row, as the 2D skyline\n// measures it, the base for the skirt's) \u2014 a dome two fifths of the turret's\n// height deep, near enough turretStep's, which falls to half at its radius:\n// taller than it is wide on a big turret. (Half, the tallest stood as\n// fingers, the lobes on their narrow crowns piled up like grapes.) Heads a little flatter than a ball on columns run\n// down to the base stood as a row of drums, their tops level with one\n// another: a mesa, and from the side a ledge ruled along it\nconst float CBV_DOME = 0.40;\nfloat cbHead(vec4 T, float ref) {\n  return T.w / max((T.y - ref) * (CBV_DOME / (1.0 - CBV_DOME)), T.w / CBV_HEAD);\n}\nfloat cbColumn(vec3 p, vec4 T, float ref) {\n  float r = T.w * (1.0 + CBV_FLARE * cbFlare(T.y - p.y));\n  return r - length(vec3(p.x - T.x, max(p.y - T.y, 0.0) * cbHead(T, ref), p.z - cbLean(p.y, T, ref)));\n}\n// How far the columns sway at a height (across, through): a turret does not\n// climb plumb, and two plumb columns melted together meet in a crease ruled\n// straight up the tower. All of them sway together, by a few hundredths\n// and a little differently from one place across the tower to the next\nvec2 cbSway(float y, float x) {\n  return 0.035 * vec2(sin(y * 14.0 + x * 9.0 + 1.7), sin(y * 11.0 - x * 7.0 + 4.2));\n}\n\n\n// The body at p \u2014 across from the pixel's column, the height (ty) and the\n// depth \u2014 as a distance inside its surface, the lobes laid on at oct scales\nfloat cbFinish(float f, vec3 p, float oct, float win) {\n  // capped under the ceiling where an anvil spreads, met in a rounded\n  // shoulder; and there the lobes only crease the flat, never swell it\n  float ceilD = g_cbP.y - p.y;\n  f = mix(f, -smaxK(-f, -ceilD, 0.04), g_cbP.z);\n  float lift = mix(1.0, smoothstep(0.02, 0.10, ceilD), g_cbP.z);\n  vec3 N = g_cbN + g_cbTg * p.x + vec3(0.0, p.y, 0.0) + g_cbRad * p.z;\n  f = cbLobes3(f, N, lift, oct, win);\n  // and nothing under the base: a flat underside, ruled across the tower\n  return min(f, p.y - g_cbQ.x);\n}\n// How far a turret is drawn down, for cbBare, standing c of its row's\n// cells across from the pixel. The pixel looks up the four turrets nearest\n// it in a row, and as it passes from one cell to the next the farthest of\n// them, two cells off, gives way to the next one along on the other side.\n// That is nothing to the surface \u2014 no turret two cells off reaches the\n// ray \u2014 but the tower-wide tap toward the sun reads the body up to two\n// cells across, where the turret that came or went stands: the light it\n// found stepped there, a line ruled straight down the tower at every cell,\n// bright on one side and grey on the other. So the bare body read whole\n// takes no turret further off than a cell and four fifths (a cell's center\n// stands up to a fifth of a cell off its middle), drawn out of it over the\n// half cell before: looked up or not, it is already gone. (Only the two at\n// the ends of the four can stand that far off; the middle two are within a\n// cell and a fifth)\nfloat cbFar(float c) {\n  return 0.3 * smoothstep(1.3, 1.8, abs(c));\n}\nfloat cbBare(vec3 p) {\n  // the broad body, rounded off through its depth (and taken as a distance:\n  // divided by how steeply it climbs there)\n  float f = (g_cbP.x - p.y - CBV_BODYZ * p.z * p.z) / sqrt(1.0 + 4.0 * CBV_BODYZ * CBV_BODYZ * p.z * p.z);\n  vec3 q = p;\n  q.xz += cbSway(p.y, p.x);\n  // (written out turret by turret: kept in an array and read in a loop, the\n  // eight of them went through memory at every read of the body, and the\n  // march reads it some forty times a pixel)\n  f = smaxK(f, cbColumn(q, g_cbT0, 0.0) - cbFar(g_cbT0.x * g_cbP.w), 0.05);\n  f = smaxK(f, cbColumn(q, g_cbT1, 0.0), 0.05);\n  f = smaxK(f, cbColumn(q, g_cbT2, 0.0), 0.05);\n  f = smaxK(f, cbColumn(q, g_cbT3, 0.0) - cbFar(g_cbT3.x * g_cbP.w), 0.05);\n  if (p.y < g_cbSkY) {\n    // (the skirt's cells are narrower than the tower's)\n    float iS = g_cbP.w * (SKIRT_TURRETS / TOWER_TURRETS);\n    f = smaxK(f, cbColumn(q, g_cbS0, g_cbQ.x) - cbFar(g_cbS0.x * iS), 0.03);\n    f = smaxK(f, cbColumn(q, g_cbS1, g_cbQ.x), 0.03);\n    f = smaxK(f, cbColumn(q, g_cbS2, g_cbQ.x), 0.03);\n    f = smaxK(f, cbColumn(q, g_cbS3, g_cbQ.x) - cbFar(g_cbS3.x * iS), 0.03);\n  }\n  return f;\n}\n\n// The bare body at p before cbFinish \u2014 the broad body and the turrets\n// melted together, no cap, no lobes \u2014 and which way it climbs there (x the\n// value, yzw the gradient), worked out alongside rather than by reading it\n// again either side. The light's short taps all lie within a twentieth of\n// a storm unit of where the ray met the surface, where the bare body is as\n// good as a plane (a turret is a dozen hundredths across): each takes the\n// body from that plane and lays the cap and the lobes on it as cbBody does,\n// so the eight turrets are read once for all of them rather than once each\n// (two smooth maxima's gradient: each side weighted by how much of the\n// blend it holds)\nvec2 smaxW(float a, float b, float k) {\n  float h = max(k - abs(a - b), 0.0) / k;\n  float wa = 0.5 + 0.5 * sign(a - b) * (1.0 - h);\n  return vec2(max(a, b) + h * h * k * 0.25, wa);\n}\nvec4 cbColumnG(vec3 q, vec4 T, float ref) {\n  float hy = q.y - T.y, hd = cbHead(T, ref);\n  float inv = ref > 0.0 ? 0.0 : cbLeanH(T);\n  float l = (q.y - g_cbQ.x) * inv;\n  float lc = ref > 0.0 ? 1.0 : clamp(l, 0.0, 1.0);\n  vec3 v = vec3(q.x - T.x, max(hy, 0.0) * hd, q.z - T.z * lc * lc * (3.0 - 2.0 * lc));\n  float len = max(length(v), 1e-5);\n  float r = T.w * (1.0 + CBV_FLARE * cbFlare(-hy));\n  // d(lean)/dy, inside the stretch the lean runs over\n  float dl = 6.0 * T.z * lc * (1.0 - lc) * inv;\n  float dy = -T.w * CBV_FLARE * clamp(-hy * 20.0, 0.0, 1.0) - (v.y * (hy > 0.0 ? hd : 0.0) - v.z * dl) / len;\n  return vec4(r - len, -v.x / len, dy, -v.z / len);\n}\nvec4 cbBodyG(vec3 p) {\n  float s = sqrt(1.0 + 4.0 * CBV_BODYZ * CBV_BODYZ * p.z * p.z);\n  float nb = g_cbP.x - p.y - CBV_BODYZ * p.z * p.z;\n  vec3 gb = vec3(0.0, -1.0 / s, (-2.0 * CBV_BODYZ * p.z - nb * 4.0 * CBV_BODYZ * CBV_BODYZ * p.z / (s * s)) / s);\n  // the sway moves the point the turrets are read at: its Jacobian\n  float a1 = p.y * 14.0 + p.x * 9.0 + 1.7, a2 = p.y * 11.0 - p.x * 7.0 + 4.2;\n  vec2 sw = 0.035 * vec2(sin(a1), sin(a2));\n  vec2 cs = 0.035 * vec2(cos(a1), cos(a2));\n  vec3 q = p + vec3(sw.x, 0.0, sw.y);\n  // the value, how much of it is still the broad body's, and the turrets'\n  // share of its gradient (taken against q)\n  float f = nb / s, wB = 1.0;\n  vec3 gq = vec3(0.0);\n  vec4 c; vec2 m;\n  c = cbColumnG(q, g_cbT0, 0.0); m = smaxW(f, c.x, 0.05); f = m.x; wB *= m.y; gq = gq * m.y + c.yzw * (1.0 - m.y);\n  c = cbColumnG(q, g_cbT1, 0.0); m = smaxW(f, c.x, 0.05); f = m.x; wB *= m.y; gq = gq * m.y + c.yzw * (1.0 - m.y);\n  c = cbColumnG(q, g_cbT2, 0.0); m = smaxW(f, c.x, 0.05); f = m.x; wB *= m.y; gq = gq * m.y + c.yzw * (1.0 - m.y);\n  c = cbColumnG(q, g_cbT3, 0.0); m = smaxW(f, c.x, 0.05); f = m.x; wB *= m.y; gq = gq * m.y + c.yzw * (1.0 - m.y);\n  if (p.y < g_cbSkY) {\n    c = cbColumnG(q, g_cbS0, g_cbQ.x); m = smaxW(f, c.x, 0.03); f = m.x; wB *= m.y; gq = gq * m.y + c.yzw * (1.0 - m.y);\n    c = cbColumnG(q, g_cbS1, g_cbQ.x); m = smaxW(f, c.x, 0.03); f = m.x; wB *= m.y; gq = gq * m.y + c.yzw * (1.0 - m.y);\n    c = cbColumnG(q, g_cbS2, g_cbQ.x); m = smaxW(f, c.x, 0.03); f = m.x; wB *= m.y; gq = gq * m.y + c.yzw * (1.0 - m.y);\n    c = cbColumnG(q, g_cbS3, g_cbQ.x); m = smaxW(f, c.x, 0.03); f = m.x; wB *= m.y; gq = gq * m.y + c.yzw * (1.0 - m.y);\n  }\n  // q.x = p.x + 0.035 sin(a1), q.z = p.z + 0.035 sin(a2)\n  vec3 gp = vec3(gq.x * (1.0 + 9.0 * cs.x) - 7.0 * gq.z * cs.y,\n                 gq.y + 14.0 * gq.x * cs.x + 11.0 * gq.z * cs.y,\n                 gq.z);\n  return vec4(f, gp + wB * gb);\n}\n\n// ...and the same along the pixel's own ray, where only the depth z\n// changes. Everything about a turret there but its depth is fixed for the\n// pixel, so it is read once (g_cbR the tower's turrets, g_cbK the skirt's):\n// x the square of how far the ray passes from its axis across and up, y its\n// radius at this height (the flare), z the depth its axis stands at here\n// (the lean, less the sway through the depth). A turret is then a distance in\n// depth alone. So are the cap under the ceiling, the base and where the\n// lobes' noise is read: the march reads the body a dozen or two times a\n// pixel, and each read is the bare body and the lobes over it and nothing\n// else. (The taps that leave the ray, above, read it whole)\nvec3 g_cbR0, g_cbR1, g_cbR2, g_cbR3, g_cbK0, g_cbK1, g_cbK2, g_cbK3;\nfloat g_cbBody;\n// g_cbY: the ray's own (cap under the ceiling, lift, base), g_cbM where in\n// the lobes' noise the ray is at depth 0\nvec3 g_cbY, g_cbM;\nfloat cbRayCol(float z, vec3 R) {\n  float dz = z - R.z;\n  return R.y - sqrt(R.x + dz * dz);\n}\n// the bare body along the ray, capped as cbFinish caps it\nfloat cbRayBare(float z) {\n  float f = (g_cbBody - CBV_BODYZ * z * z) / sqrt(1.0 + 4.0 * CBV_BODYZ * CBV_BODYZ * z * z);\n  f = smaxK(f, cbRayCol(z, g_cbR0), 0.05);\n  f = smaxK(f, cbRayCol(z, g_cbR1), 0.05);\n  f = smaxK(f, cbRayCol(z, g_cbR2), 0.05);\n  f = smaxK(f, cbRayCol(z, g_cbR3), 0.05);\n  if (g_cbQ.w < g_cbSkY) {\n    f = smaxK(f, cbRayCol(z, g_cbK0), 0.03);\n    f = smaxK(f, cbRayCol(z, g_cbK1), 0.03);\n    f = smaxK(f, cbRayCol(z, g_cbK2), 0.03);\n    f = smaxK(f, cbRayCol(z, g_cbK3), 0.03);\n  }\n  return mix(f, -smaxK(-f, -g_cbY.x, 0.04), g_cbP.z);\n}\n// the lobes on it, through the filter: what the march reads\nfloat cbRayLobes(float f, float z) {\n  vec3 p = (g_cbM + g_cbRad * z) * (1.0 / CBV_L0);\n  vec3 u = g_cbU * (1.0 / CBV_L0);\n  f = cbLobeF(f, p + u * clamp(f, -g_cbA.x, g_cbA.x) + g_cbE0, g_cbA.x, g_cbY.y);\n  p = (p + u * clamp(f, -g_cbA.y, g_cbA.y)).yzx * 2.03 + vec3(17.3, 9.1, 5.7);\n  if (g_cbA.y > 0.0) f = cbLobeF(f, p + g_cbE1, g_cbA.y, g_cbY.y);\n  return f;\n}\n// the whole of it at depth z \u2014 and read exactly, not through the filter:\n// this is where the surface is put, and where the march's nearest pass is\n// taken from for the fade at the outline\nfloat cbRay(float z) {\n  float f = cbRayBare(z);\n  vec3 p = (g_cbM + g_cbRad * z) * (1.0 / CBV_L0);\n  vec3 u = g_cbU * (1.0 / CBV_L0);\n  f = cbLobe(f, p + u * clamp(f, -g_cbA.x, g_cbA.x) + g_cbE0, g_cbA.x, g_cbY.y);\n  if (g_cbA.y > 0.0) {\n    p = (p + u * clamp(f, -g_cbA.y, g_cbA.y)).yzx * 2.03 + vec3(17.3, 9.1, 5.7);\n    f = cbLobe(f, p + g_cbE1, g_cbA.y, g_cbY.y);\n  }\n  return f;\n}\n\n// The whole body where the ray met it, at depth z, and which way it climbs\n// there (yzw), from the bare body's own (B, cbBodyG): capped, every scale of\n// lobes laid on and the base, as cbRay, with the slopes carried through.\n// The light's nearest taps \u2014 a hundredth or two of a storm unit off \u2014 read\n// the body from the plane this gives instead of reading it again each\n// (one scale of lobes: its swell, and the swell's slope)\n//\n// The crease where a scale's noise crosses its middle turns the surface over\n// in a line no wider than the noise is fine: under a pixel, the light read\n// off this plane flipped from one side of it to the other there, and as the\n// lobes drifted the line crawled. So the slope turns over across three\n// pixels instead (lam: the scale's size, in storm units \u2014 its noise climbs\n// some three times its range across one of them)\nvec4 cbLobeG(vec4 F, vec4 n, vec3 g, float a, float lam) {\n  float s = 2.0 * n.x - 1.0;\n  float b = abs(s) - 0.30;\n  // (and on a soft cloud, features.softness, across a quarter of the\n  // noise's range however large the scale: a fold between two lobes is a\n  // rounded valley, not a crease)\n  float e = max(9.0 * g_cbQ.y / lam, 0.25 * u_cbFeat.w);\n  // (and a scale under ten pixels across turns the light with less of its\n  // slope, none under four: a floret a few pixels wide turned its pixels\n  // lit and unlit one by one as it drifted, a sparkle over the face. Its\n  // swell stays \u2014 the outline and the taps further off still see it)\n  vec3 gb = s * inversesqrt(s * s + e * e) * 2.0 * g * smoothstep(4.0, 10.0, lam / g_cbQ.y);\n  if (b < 0.0) return F + a * vec4(b, gb);\n  float t = clamp(F.x / a + 1.0, 0.0, 1.0);\n  float S = t * t * (3.0 - 2.0 * t), dS = 6.0 * t * (1.0 - t) / a;\n  float l = a * g_cbY.y;\n  return vec4(F.x + l * b * S, F.yzw + l * (S * gb + b * dS * F.yzw));\n}\nvec4 cbFieldG(float z, vec4 B) {\n  // the cap (a smooth minimum with the ceiling, which falls as y climbs)\n  vec2 c = smaxW(-B.x, -g_cbY.x, 0.04);\n  vec4 F = mix(B, vec4(-c.x, B.yzw * c.y - vec3(0.0, 1.0 - c.y, 0.0)), g_cbP.z);\n  // each scale's noise is read at p, the one before taken twice as fine\n  // with its axes turned (yzx), so its slope comes back to the noise's own\n  // axes turned the other way (zxy) for every scale it has passed through;\n  // and to the body's (across, up, through) as the noise is laid on it\n  // (each read along the surface's turn, g_cbU: the noise's slope taken\n  // on through the shift, which climbs with the field's own)\n  vec3 p = (g_cbM + g_cbRad * z) * (1.0 / CBV_L0);\n  vec3 u = g_cbU * (1.0 / CBV_L0);\n  vec3 uB = vec3(dot(g_cbU, g_cbTg), g_cbU.y, 0.0);\n  float sh = clamp(F.x, -g_cbA.x, g_cbA.x);\n  vec4 n = vnoise3d(p + u * sh + g_cbE0);\n  vec3 gN = n.yzw * (1.0 / CBV_L0);\n  vec3 gB = vec3(dot(gN, g_cbTg), gN.y, dot(gN, g_cbRad));\n  gB += dot(gB, uB) * F.yzw * step(abs(F.x), g_cbA.x);\n  F = cbLobeG(F, n, gB, g_cbA.x, CBV_L0);\n  if (g_cbA.y > 0.0) {\n    sh = clamp(F.x, -g_cbA.y, g_cbA.y);\n    p = (p + u * sh).yzx * 2.03 + vec3(17.3, 9.1, 5.7);\n    n = vnoise3d(p + g_cbE1);\n    gN = n.wyz * (2.03 / CBV_L0);\n    gB = vec3(dot(gN, g_cbTg), gN.y, dot(gN, g_cbRad));\n    gB += dot(gB, uB) * F.yzw * step(abs(F.x), g_cbA.y);\n    F = cbLobeG(F, n, gB, g_cbA.y, CBV_L0 * 0.5);\n  }\n  // and the base: flat, climbing straight up\n  return F.x < g_cbY.z ? F : vec4(g_cbY.z, 0.0, 1.0, 0.0);\n}\n\n// The light's near reading where the ray meets the body, at depth z along\n// it (or comes nearest it): the whole body and its slope there (F), the\n// bare body's (B), and how much cloud stands a floret, a lobe and a turret\n// toward the sun (x, weighted as the light sums them), a lobe up (y) and\n// back toward the eye (z), and behind the surface along the ray (w). See\n// the light, in main, for what each is.\n//\n// fr: the point is instead the edge of a turret standing in front of\n// another (cF in main), where the ray passes nearest it, just off its\n// surface. There the bare body is the two turrets melted together across\n// the seam, and stands deeper than the edge itself does: read as it is,\n// the taps toward the sun and the sky found the turret behind standing\n// over the edge, and lit it as a crease \u2014 a dark line down every seam. So\n// for the edge the bare body is taken no deeper than the surface\nvec4 cbNear(float z, vec3 Ls, float wEs, bool fr, out vec4 B, out vec4 F) {\n  vec3 P = vec3(0.0, g_cbQ.w, z);\n  B = cbBodyG(P);\n  F = cbFieldG(z, B);\n  // (a point the ray only came near \u2014 the outline, or the edge of a\n  // turret in front of another \u2014 is lit as the surface it nearly touched:\n  // the plane through it, at the slope the field has there)\n  float sh = min(F.x, 0.0);\n  F.x -= sh; B.x -= sh;\n  // (a soft surface turns with the blurred density's gradient: less of\n  // the lobes' own slope, more of the body's under them. The near taps,\n  // the face's turn and the light through it all read the blend)\n  F.yzw = mix(F.yzw, B.yzw, 0.5 * u_cbFeat.w);\n  if (fr) B.x = min(B.x, F.x);\n  float w2 = 0.012 + wEs;\n  float t0 = smoothstep(-0.002 - wEs, 0.002 + wEs, F.x + 0.005 * dot(F.yzw, Ls));\n  float t1 = smoothstep(-0.005 - wEs, 0.005 + wEs, F.x + 0.015 * dot(F.yzw, Ls));\n  float t2 = smoothstep(-w2, w2, cbFinish(B.x + 0.045 * dot(B.yzw, Ls), P + Ls * 0.045, 1.0, w2));\n  // (the sky's: up, a lobe off, and back toward the eye \u2014 a point in a\n  // crease has lobe standing over it and in front of it on the way out,\n  // where one on a bulge has open air)\n  float u1 = smoothstep(-w2, w2, cbFinish(B.x + 0.045 * B.z, P + vec3(0.0, 0.045, 0.0), 1.0, w2));\n  float u3 = smoothstep(-0.006 - wEs, 0.006 + wEs, F.x + 0.006 * F.z - 0.02 * F.w);\n  // (and the eye's own ray: little cloud behind a grazing margin)\n  float v1 = smoothstep(-0.003 - wEs, 0.003 + wEs, F.x + 0.010 * F.w);\n  return vec4(0.005 * t0 + 0.010 * t1 + 0.030 * t2, u1, u3, v1);\n}\n\n#endif\n\n// The anvil's plate, where the view ray crosses a level plane at the\n// tropopause (X; the plane at height 1 and the eye under its middle).\n//\n// The towers are read as standing round a ring of radius D on that plane \u2014\n// the distance at which a top at height 1 sits at the elevation the\n// cylinder puts it at \u2014 one per turret (turretRow's own cells, read the\n// same way, so a plate only ever spreads from a turret that is there to\n// feed it). Every turret that reached the ceiling spreads a plate: out\n// round its head a little, and downwind of it for two or three times the\n// tower's width, widening as it goes. Which turrets can reach X is a\n// question of where the upwind line through X crosses the ring, so only\n// the few turrets either side of the crossing are read.\n//\n// The plate is laid out in the plane, so it takes the plane's perspective:\n// side-on a band drooping a little as its far end recedes, a sheet\n// reaching up over the eye from a tower upwind, its underside in view. In\n// one respect it is not: its depth along the line of sight is counted\n// four times over. Taken at its true depth a plate twice a tower's width,\n// seen from under thirty degrees, is a ceiling a quarter of the sky deep,\n// where what the eye knows from photographs (taken from much further off)\n// is a thin flat band; the cylinder the towers stand on keeps them at\n// their angular size the same way.\n//\n// What it covers and how dense it is are kept apart. Read as one, the\n// plate's far end thinned by narrowing \u2014 the cross-section's edge closing\n// in on its middle as the density fell \u2014 and every plume ended in a point:\n// a grey cigar laid across the sky, the tower that fed it often out of the\n// frame. A plume does not narrow as it runs out; it fans out and thins, a\n// veil of ice the sky shows through, so the cover keeps its width to the\n// end and only the density falls.\n//   x  how much of the plate's cross-section the ray is inside, 0..1\n//   y  how far downwind of its turret X is\n//   z  how dense the plate is there, as a share of its thickness over its\n//      tower: thinning downwind, and to nothing past its reach\n//   w  where across the band the ray is: < 0 its near edge, toward the\n//      top, > 0 its underside, below\n// fib is the fibres (anvilFibre), read once by the caller\nfloat anvilFibre(vec2 X) {\n  // the upper wind: the way the cirrus drift, toward \u2212x\n  vec2 up = vec2(0.9889, 0.1483);\n  float b = dot(X, up);\n  float l = dot(X, vec2(-up.y, up.x));\n  // Fibrous: the ice is drawn out into strands along the wind, so the\n  // noise runs long along it and fine across it, and it carries the\n  // leading edge out in fingers rather than a clean front\n  return vnoise(vec2(l * 11.0, b * 0.8 - u_evo * 0.04) + 5.0) * 0.62\n       + vnoise(vec2(l * 27.0, b * 1.9 - u_evo * 0.07) + 9.0) * 0.38;\n}\nvec4 anvilPlate(vec2 X, float tE, float D, float gain, float L, float th0, float fib, float sc,\n                out float orphan) {\n  vec2 up = vec2(0.9889, 0.1483);\n  float b = dot(X, up);\n  float l = dot(X, vec2(-up.y, up.x));\n  // and the plate's margins billow where they meet the sky, rather than\n  // running ruled along the wind\n  float bil = vnoise(X * 4.3 + vec2(11.0, u_evo * 0.05)) - 0.5;\n  vec4 best = vec4(0.0);\n  float orph = 0.0;\n  vec2 rh = X / max(length(X), 1e-3);\n  vec2 tg = vec2(rh.y, -rh.x);\n  // where the upwind line crosses the ring; past the ring's edge, the\n  // nearest point of it\n  float sq = sqrt(max(D * D - l * l, 0.0));\n  float N = TOWER_TURRETS * sc;\n  for (int k = 0; k < 2; k++) {\n    float s0 = -b + (k == 0 ? -sq : sq);\n    if (s0 > -0.6 && s0 < L * 1.5) {\n      vec2 Q = X + s0 * up;\n      float cQ = mod(atan(Q.x, Q.y) + u_windOff * 0.15, 6.2831853) * N / 6.2831853;\n      float ic = floor(cQ);\n      for (int j = -2; j <= 2; j++) {\n        // the turret: the same cell, center and thrust turretRow reads\n        vec2 aux;\n        vec4 tr = rowTurret(ic + float(j), N, 1.0, aux);\n        float id = tr.x;\n        float h2 = aux.x;\n        float cc = tr.y;\n        // (how much of a turret its cell holds: the narrow one's is less)\n        float rcz = id > floor(N) - 0.5 ? smoothstep(0.0, 0.6, fract(N)) : 1.0;\n        float ak = cc * 6.2831853 / N;\n        // (faded out toward the ends of the window read, or where the\n        // window moves on a turret would drop out of it at a stroke and\n        // cut a seam through its plate)\n        float winC = 1.0 - smoothstep(1.4, 2.4, abs(cc - cQ));\n        // Where its plume lies, before anything says whether it feeds one:\n        // most of the turrets read lie nowhere near X, and their thrust\n        // need not be looked up at all\n        float aw = ak - u_windOff * 0.15;\n        vec2 T = vec2(sin(aw), cos(aw)) * D;\n        vec2 rel = X - T;\n        // downwind of the turret, and to the side of its plume: across\n        // the line of sight, and along it (counted four times, above)\n        float s = -dot(rel, up);\n        vec2 lat = rel + s * up;\n        float la = dot(lat, tg);\n        float lr = dot(lat, rh);\n        float sp = max(s, 0.0);\n        // as wide as the turret's head where it leaves it, and fanning\n        // out downwind\n        float wA = (0.26 + 0.08 * h2) + 0.50 * sp;\n        // thickest over the turret, and thinning from the moment it\n        // spreads: the ice that fans out is the same ice over more sky.\n        // Kept a sheet the sky does not show through most of the way\n        // out, a plate overhead was a flat grey ceiling across the frame\n        float thf = 1.0 - 0.82 * smoothstep(0.0, 0.85 * L, s);\n        // (along the line of sight it fans out less: seen side-on the\n        // fan is a band that lengthens as it goes, and if it deepened as\n        // fast it came out a grey wedge across the top of the frame)\n        float wR = (wA - 0.25 * sp) * 0.30 + 0.6 * th0 * thf / tE;\n        // the margins billow near the root and are drawn out into\n        // strands further on: never a ruled edge along the wind\n        float q = length(vec2(la / wA, lr / wR)) - bil * 0.55 * smoothstep(0.0, 0.5, sp)\n                - (fib - 0.5) * 0.50 * smoothstep(0.1 * L, 0.6 * L, sp);\n        // The plume's cover below is nothing upwind of its root, past its\n        // reach or out past its margins, however the turret lives: the\n        // root drifts only downwind when it is cut loose, the reach is\n        // longest for a plate that is not young, and a loose plate's\n        // margins move by at most |fib \u2212 0.5| \xB7 0.6\n        float reachM = L * (0.85 + 0.30 * fib) * (0.85 + 0.30 * h2);\n        if (winC * rcz > 0.0 && s > -0.10 - wA && s < reachM * 1.12\n            && q - abs(fib - 0.5) * 0.6 < 1.05) {\n          // (the turret's own thrust, as the CPU read it: see turretThrust)\n          vec2 thr = turretThrust(id);\n          float riseC = pow(max(thr.x - 0.42, 0.0) * 4.6, 1.5) * gain;\n          // \u2500\u2500 The anvil's life \u2500\u2500\n          // and where it stood a while ago (CB_LAG). A turret that reaches\n          // the tropopause feeds a plate; one that has only just got there\n          // has spread it a little way, one that has stood there a while\n          // the whole way. Once the turret sinks the plate is cut loose \u2014\n          // an orphan anvil \u2014 and drifts on downwind of where it stood, a\n          // thin fibrous sheet, until the last of it is gone with the\n          // reading from the past\n          float riseP = pow(max(thr.y - 0.42, 0.0) * 4.6, 1.5) * gain;\n          float fN = smoothstep(1.7, 2.3, riseC), fP = smoothstep(1.7, 2.3, riseP);\n          float cut = fP * (1.0 - fN);\n          float young = fN * (1.0 - fP);\n          float feedC = sqrt(max(fN, fP)) * winC * rcz;\n          if (feedC > 0.01) {\n            float reach = L * (0.85 + 0.30 * fib) * (0.85 + 0.30 * h2) * (1.0 - 0.55 * young);\n            // (cut loose, its root has drifted off downwind of the turret)\n            float cov = feedC * smoothstep(-0.10 - wA, -0.02, s - cut * 0.35 * L) * (1.0 - smoothstep(0.35, 1.05, q + cut * (fib - 0.5) * 0.6))\n                      * (1.0 - smoothstep(reach * 0.95, reach * 1.12, s));\n            float dn = thf * (1.0 - smoothstep(0.55 * reach, reach * 1.1, s)) * (1.0 - 0.6 * cut);\n            // neighbors' plates are one plate: summed, not the thickest of\n            // them, or each turret's shows as a pleat of its own\n            best += vec4(cov, cov * s, cov * dn, cov * lr / wR);\n            orph += cov * cut;\n          }\n        }\n      }\n    }\n  }\n  float sum = max(best.x, 1e-4);\n  orphan = orph / sum;\n  return vec4(min(best.x, 1.0), best.y / sum, best.z / sum, best.w / sum);\n}\n#endif\n";var genera_default=`// \u2500\u2500 Forms of the ten cloud genera \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
 // The ten genera reduce to "4 forms (filament/stratiform/granular/convective)
 // \xD7 3 altitudes". Altitude is handled by the cloud plane's projection scale;
 // per-genus differences are the parameters passed to the functions below.
@@ -2447,7 +795,7 @@ vec2 stratiform(vec2 uv, float breakup, float turb) {
 //
 // Raising pack makes grains bigger and denser, merging into a mottled
 // pattern. roll < 1 stretches them into rolls. Return value: x=coverage, y=lit-ness (-1..1)
-vec2 granular(vec2 uv, float pack, float roll, float patch, vec2 ldir) {
+vec2 granular(vec2 uv, float pack, float roll, float patchy, vec2 ldir) {
   // slowly reshuffle the arrangement of grains
   vec2 q = uv * vec2(1.0, roll)
          + 0.7 * vec2(vnoise(uv * 0.22 + u_evo * 0.20),
@@ -2470,7 +818,7 @@ vec2 granular(vec2 uv, float pack, float roll, float patch, vec2 ldir) {
   // sky the same face everywhere. Raising patch merges the flocks into one
   // mottled sheet covering the sky (stratocumulus)
   float f = fbm4(uv * 0.16 + 21.0);
-  cell *= smoothstep(mix(0.34, 0.02, patch), mix(0.68, 0.38, patch), f);
+  cell *= smoothstep(mix(0.34, 0.02, patchy), mix(0.68, 0.38, patchy), f);
   if (cell <= 0.0) return vec2(0.0);
 
   // lit-ness: the difference against density resampled shifted toward the sun (per-grain shading)
@@ -2658,8 +1006,124 @@ float filament(vec2 uv) {
   // the heads themselves: denser knots, with a little of the strand texture through them
   return min(strands + head * sparse * (0.45 + 0.35 * f), 1.0);
 }
+`;var gradient_default="// \u2500\u2500 The sky's own color, by direction \u2500\u2500\n// The gradient, the magic hour and the anti-twilight: what the sky is before\n// the polarizer, the overcast and the gloom act on it, and before any light is\n// added to it. A function of direction rather than a stretch of main() so the\n// sea can ask what it mirrors. Display-encoded (see the note at disp in\n// main); wide collects the gamut claim the way main's does.\nvec3 skyBase(vec3 rd, float el, float h, vec3 sunDir, float sunEl,\n             float dayF, float sunsetF, inout float wide) {\n  // \u2500\u2500 Base sky gradient \u2500\u2500\n  // These four and the two ramps below stay display-encoded: the gradient was\n  // hand-tuned as a straight line in that space, and a straight line in linear\n  // light is a different curve (measurably ~+28/255 brighter at the midpoint).\n  // Interpolate where it was authored, then decode once into the scene.\n  vec3 dayZen  = vec3(0.10, 0.34, 0.74);      // deep summer blue\n  vec3 dayHor  = vec3(0.66, 0.83, 0.96);\n  vec3 nightZen = vec3(0.010, 0.018, 0.048);\n  vec3 nightHor = vec3(0.045, 0.065, 0.115);\n  vec3 zen = mix(nightZen, dayZen, dayF);\n  vec3 hor = mix(nightHor, dayHor, dayF);\n  // the approach to zenith color should look like scattering: saturate it\n  // exponentially against elevation\n  // (the top of the screen isn't the zenith, so holding this in screen\n  // coordinates would make the blue shallower depending on framing)\n  vec3 disp = mix(hor, zen, 1.0 - exp(-max(el, 0.0) * 2.6));\n\n  // \u2500\u2500 Magic hour \u2500\u2500\n  // Toward the sun the horizon goes red, then orange, then yellow up into\n  // the blue: the sunlight's own color after its long path through the air,\n  // scattered back by the air near the horizon. The band climbs as the sun\n  // sinks and shrinks to a rim once the sun is well under; away from the\n  // sun the horizon stays cool \u2014 the Earth's shadow and the Belt of Venus\n  // are what is there, below. The zenith keeps its blue all along: a sunset\n  // sky is blue overhead, not mauve. (This used to be one orange laid over\n  // the whole lower sky, the far side included, with a mauve over the rest;\n  // every sunset came out the same salmon.)\n  float towardSun = clamp(dot(normalize(vec3(rd.x, 0.0, rd.z) + 1e-5),\n                              normalize(vec3(sunDir.x, 0.0, sunDir.z) + 1e-5)), -1.0, 1.0);\n  // not zero on the far side: at magic hour the whole lower air is lit by\n  // the reddened sun and takes a cast of its own, fainter and pinker than\n  // the band \u2014 the glow the hour is named for, which a far side left cold\n  // lost\n  float side = 0.22 * u_sunset.y + (1.0 - 0.22 * u_sunset.y) * smoothstep(-0.55, 0.85, towardSun);\n  // how much of the sun's warmth there is: golden hour in from 14\xB0 up, full\n  // from the horizon to 3\xB0 under, gone by 9\xB0 under\n  float warmth = smoothstep(0.25, 0.03, sunEl) * smoothstep(-0.16, -0.05, sunEl);\n  if (warmth > 0.001) {\n    // the band's height in h: climbs as the sun goes down, then collapses\n    float bandTop = 0.22 + 0.30 * smoothstep(0.10, -0.03, sunEl) - 0.34 * smoothstep(-0.05, -0.15, sunEl);\n    // a harder sunset climbs higher and goes redder\n    bandTop *= 0.75 + 0.25 * u_sunset.x;\n    float y = h / max(bandTop, 0.05);\n    vec3 red = vec3(1.0, 0.36, 0.14), orange = vec3(1.0, 0.58, 0.22), yellow = vec3(1.0, 0.86, 0.50);\n    vec3 warmCol = y < 0.35 ? mix(red, orange, y / 0.35) : mix(orange, yellow, min((y - 0.35) / 0.65, 1.0));\n    // redder the lower the sun: the light has farther to come\n    warmCol = mix(warmCol, warmCol * vec3(1.0, 0.72, 0.55), smoothstep(0.03, -0.08, sunEl) * 0.6);\n    warmCol = mix(warmCol, warmCol * vec3(1.0, 0.70, 0.55), clamp(u_sunset.x - 1.0, 0.0, 1.0) * 0.6);\n    // the far side's share is pinker: it is lit light, not the sun's own\n    warmCol = mix(mix(warmCol, vec3(0.95, 0.62, 0.62), 0.5), warmCol, smoothstep(-0.3, 0.6, towardSun));\n    float wedge = (1.0 - smoothstep(0.45, 1.0, y)) * side * warmth;\n    disp = mix(disp, warmCol, min(wedge * 0.85 * u_sunset.x, 1.0));\n    // a lavender wash where the band meets the blue: faint all round, more\n    // on the sun's side\n    vec3 mauve = vec3(0.60, 0.42, 0.62);\n    float band = smoothstep(0.6, 1.05, y) * (1.0 - smoothstep(1.3, 2.0, y)) * warmth;\n    disp = mix(disp, mauve, min(band * (0.12 * u_sunset.y + 0.18 * side), 1.0));\n    wide = max(wide, wedge * 0.5);\n  }\n\n  // \u2500\u2500 Anti-twilight: the Earth's shadow and the Belt of Venus \u2500\u2500\n  // Opposite a sun just under the horizon, the Earth's own shadow climbs the\n  // sky as a band of blue-grey, and above it the air still in sunlight sends\n  // back reddened light as a band of rose \u2014 the anti-twilight arch. The\n  // shadow's edge stands about as high as the sun is deep, arching down away\n  // from the antisolar point; the belt rides a few degrees above it. In by\n  // sundown, gone by civil dusk, and the same again before sunrise. Without\n  // it the far horizon at magic hour was only the amber's leftover, a beige\n  // where the real sky goes cool.\n  float twi = smoothstep(0.04, -0.01, sunEl) * smoothstep(-0.14, -0.06, sunEl);\n  float away = smoothstep(0.45, -0.55, towardSun);\n  float amt = twi * away;\n  if (amt > 0.001) {\n    float edge = max(-sunEl, 0.0) * max(-towardSun, 0.0);\n    // the shadow: cooler and darker than the lit air above it, and it\n    // takes back the amber the far horizon was given above\n    float shadow = smoothstep(edge + 0.035, edge - 0.025, rd.y);\n    disp *= mix(vec3(1.0), vec3(0.72, 0.78, 0.94), shadow * amt * 0.8);\n    // the belt: a soft band of rose, brightest right above the shadow's\n    // edge and fading away upward into the blue \u2014 a sharp foot, a long head\n    float c = edge + 0.04;\n    float d = (rd.y - c) / (rd.y > c ? 0.085 : 0.035);\n    float belt = exp(-d * d) * smoothstep(-0.02, 0.01, rd.y);\n    // dimmer the deeper the sun: the sky it sits in is dimming too\n    vec3 rose = mix(vec3(0.60, 0.34, 0.42), vec3(0.98, 0.62, 0.64), smoothstep(-0.08, 0.0, sunEl));\n    disp = mix(disp, rose, belt * amt * 0.36);\n    wide = max(wide, belt * amt * 0.36 * 0.5);\n  }\n  return disp;\n}\n\n// what the weather does to the sky's color, wherever it is looked at\nvec3 skyWeather(vec3 disp, float dayF, float gloom) {\n  // overcast: the sky's blue drains toward a bright grey (including the sky peeking through gaps)\n  float overcastSky = smoothstep(0.5, 0.95, u_cover);\n  disp = mix(disp, mix(vec3(0.050, 0.055, 0.070), vec3(0.70, 0.73, 0.76), dayF), overcastSky * 0.85);\n  // severe weather: darken the whole sky to a leaden grey\n  disp = mix(disp, vec3(0.16, 0.18, 0.21) * (0.25 + 0.75 * dayF), gloom * 0.75);\n  return disp;\n}\n\n\n// One layer of the cloud stack: a display-space wash, disp = mix(disp, col, a).\n//\n// The split variant (CLOUD_SPLIT, compiled only when cloudScale is asked for)\n// uses that a run of such washes composes to a single affine map\n// disp -> disp * cT + cC \u2014 cT what the stack lets through, cC what it adds \u2014\n// and accumulates the map instead, which is what lets the stack be drawn on\n// its own at a lower resolution and laid over the sky afterwards\n// (u_cloudMode). Mathematically identical to washing disp layer by layer.\n//\n// Without it, every macro below reduces to the one-pass shader as it always\n// was. That matters for more than tidiness: carrying the split's unused\n// branches and sampler cost the one pass 6-16% even with no clouds at all\n// (an M2 Max, paired GPU timer queries), a whole-program effect of their mere\n// presence.\n#define OVER(col, a) { float a_ = (a); cC = mix(cC, (col), a_); cT *= 1.0 - a_; }\n#define CLOUD_STACK (u_cloudMode < 1.5)\n#define SKY_LIGHT (u_cloudMode < 0.5 || u_cloudMode > 1.5)\n\n// A layer's wash, and how the layer moves: v, the velocity across the cloud\n// plane (rd.xz / rdY) at which a point of its pattern drifts, per unit of\n// u_windOff (it moves by -v\xB7dw). Everywhere but a sky cache's keyframe the\n// motion is dropped unread and this is OVER. In the keyframe the texel's\n// one velocity is taken from its layers, for the composite to move its\n// picture by (see cacheFetch). One picture of several layers can only move\n// one way: where layers cross, whichever is followed, the rest are moved\n// wrongly and dissolve where they belong, or worse, a faint fast layer\n// over a slow textured one drags the texture along with it and snaps it\n// back each keyframe, a shimmer in the grain. So each layer counts by the\n// square of how much of the texel it is, behind what lies in front of it\n// (mvW the sum; the whole wash, as the colour is, so a layer in front\n// scales every one behind it by (1 - a)\xB2), and by how slowly it moves: the\n// most of the texel wins, and between two alike the slower \u2014 a fast faint\n// scud over a cirrocumulus sheet dissolves as the cache always drew it\n// rather than dragging the sheet\n#define OVERM(col, a, v) OVER(col, a)\n";var halos_default="// \u2500\u2500 Ice halos \u2500\u2500\n// What the ice crystals of a cirrostratus do with the sun and the moon: the\n// 22\xB0 halo (refraction through the crystals, red on its inner edge) and a\n// pillar of light standing on a sun at the horizon, off the flat faces of\n// falling plates; and high over a sun below 32 degrees, the circumzenithal\n// arc. The moon gets its halo too. Linear light to add; nothing without the\n// veil. (The parhelia are drawn from any ice, veil or not: see parhelia().)\nvec3 iceHalo(vec3 rd, float el, vec3 sunDir, float sunAng, float sunVis,\n             vec3 moonDir, float moonAng, float moonVis, float nightF) {\n  float ice = u_high.y;\n  if (ice < 0.001 || rd.y < 0.0) return vec3(0.0);\n  // The crystals are where the veil is. A halo drawn evenly round the sun is\n  // a drawn circle; the real one is patchy and broken where the veil thins,\n  // so everything here is weighted by the veil's own density along this ray\n  vec2 vuv = rd.xz / max(rd.y, 0.03) * (3.2 * 0.5) + vec2(u_windOff * 0.3, u_windOff * 0.045);\n  float veil = 0.35 + 0.65 * smoothstep(0.30, 0.72, fbm4(vuv + vec2(u_evo * 0.15, 0.0)));\n  vec3 add = vec3(0.0);\n  if (sunVis > 0.0) {\n    float sunEl = sunDir.y;\n    // the 22\xB0 halo: a sharp inner edge, red, and a long fade outward into a\n    // faint brightening of the sky \u2014 the refraction has a minimum deviation\n    // and no maximum. The inside of the ring is a shade darker than the sky\n    float d = sunAng - 0.379;\n    float ring = smoothstep(-0.014, 0.006, d) * exp(-max(d, 0.0) * 22.0);\n    vec3 ringCol = mix(vec3(1.0, 0.62, 0.50), vec3(1.0, 0.96, 0.90), smoothstep(0.0, 0.035, d));\n    add += L(ringCol) * ring * 0.16 * sunVis;\n    // the pillar: a column above and below a sun near the horizon\n    float lowP = smoothstep(0.20, 0.02, sunEl) * smoothstep(-0.08, 0.0, sunEl);\n    if (lowP > 0.0) {\n      vec2 hs = normalize(sunDir.xz + vec2(1e-5)), hr = normalize(rd.xz + vec2(1e-5));\n      float dAz = acos(clamp(dot(hs, hr), -1.0, 1.0)) * sqrt(max(1.0 - rd.y * rd.y, 0.0));\n      float dEl = el - u_sun.x;\n      float column = exp(-dAz * dAz / 0.0008) * exp(-abs(dEl) * 12.0) * smoothstep(0.0, 0.02, abs(dEl));\n      add += L(vec3(1.0, 0.70, 0.45)) * column * 0.25 * lowP * sunVis;\n    }\n    // the circumzenithal arc: light in through the top face of a flat plate\n    // and out through a side, a 90 degree prism. The top face keeps the\n    // horizontal part of the ray and the side face the vertical, which puts\n    // the arc on a circle round the zenith at sin(altitude) = sqrt(n^2 -\n    // cos^2(sun altitude)): 32 degrees from the zenith with the sun on the\n    // horizon, closing to nothing at the zenith as the sun reaches 32.2.\n    // Red bends least, so it is the lower edge, toward the sun, and the\n    // violet the upper. Brightest with the sun near 22, and the most\n    // saturated thing a veil does \u2014 the dispersion is not smeared out by\n    // the spread of crystal tilts the way the 22 degree ring's is\n    float czaSun = smoothstep(0.04, 0.26, sunEl) * smoothstep(0.532, 0.44, sunEl);\n    if (czaSun > 0.0) {\n      vec2 hs = normalize(sunDir.xz + vec2(1e-5)), hr = normalize(rd.xz + vec2(1e-5));\n      float dAz = acos(clamp(dot(hs, hr), -1.0, 1.0));\n      // a quarter turn of arc, its ends fading\n      float span = smoothstep(0.92, 0.55, dAz);\n      float c2 = 1.0 - sunEl * sunEl;\n      float sRed = sqrt(max(1.307 * 1.307 - c2, 0.0));\n      float sBlue = sqrt(max(1.317 * 1.317 - c2, 0.0));\n      // 0 at the red edge, 1 at the violet, measured in the sine of the\n      // altitude (the arc is only a couple of degrees wide, so that is near\n      // enough even)\n      float t = (rd.y - sRed) / max(sBlue - sRed, 1e-4);\n      float band = smoothstep(-0.45, 0.10, t) * (1.0 - smoothstep(0.80, 1.45, t));\n      vec3 czaCol = vec3(1.0, 0.25, 0.12);\n      czaCol = mix(czaCol, vec3(1.0, 0.85, 0.20), smoothstep(0.05, 0.30, t));\n      czaCol = mix(czaCol, vec3(0.30, 0.95, 0.45), smoothstep(0.30, 0.55, t));\n      czaCol = mix(czaCol, vec3(0.25, 0.45, 1.0), smoothstep(0.55, 0.80, t));\n      czaCol = mix(czaCol, vec3(0.50, 0.30, 1.0), smoothstep(0.80, 1.05, t));\n      add += L(czaCol) * band * span * czaSun * 0.85 * sunVis;\n    }\n  }\n  if (moonVis > 0.0) {\n    // A moon's halo is soft: its light is a fraction of the sun's, and what\n    // shows is less an edge than a band where the veil is a shade brighter,\n    // over a veil already glowing round the moon itself (the aureole \u2014\n    // light the crystals send on almost straight). The ring's inside is only\n    // a little darker than the ring; the glow keeps it from being a hole\n    float d = moonAng - 0.379;\n    float ring = smoothstep(-0.035, 0.012, d) * exp(-max(d, 0.0) * 11.0);\n    float aureole = exp(-moonAng / 0.045) * 0.45 + exp(-moonAng / 0.24) * 0.16;\n    // faintly colored, as the sun's is: red on the inner edge (red bends\n    // least, so it reaches the smallest angle), through yellow to white, and\n    // a trace of blue where the band fades outward\n    vec3 ringCol = mix(vec3(1.0, 0.50, 0.36), vec3(1.0, 0.86, 0.62), smoothstep(-0.025, 0.012, d));\n    ringCol = mix(ringCol, vec3(0.92, 0.95, 1.0), smoothstep(0.012, 0.05, d));\n    ringCol = mix(ringCol, vec3(0.70, 0.82, 1.0), smoothstep(0.05, 0.13, d));\n    add += (L(ringCol) * ring * 0.12 + L(vec3(0.92, 0.95, 1.0)) * aureole) * moonVis * u_moon.z * nightF;\n  }\n  return add * ice * veil;\n}\n\n// The grain of a rain shaft, seen from tens of kilometres off: x is the\n// sheets a curtain gathers into, a few degrees across, and y the streaks\n// within them. Both are noise stretched tall \u2014 most of the band high \u2014 so\n// they read as falling rain and never as cloud. Sampled on a circle round\n// the sky (the radius standing in for height, as the cumulonimbus does)\n// rather than at the raw azimuth, which would tear a seam due south where\n// atan wraps\n";var header_default="// The sky shader (the library's, ours): the uniforms, and how the textures are read. Parts follow in the order of shader.ts.\n// highp is optional for fragment shaders in WebGL1. Without this guard the\n// shader fails to compile outright on older mobile GPUs, and the sky silently\n// disappears (available === false). Banding gets worse at mediump, but a\n// degraded sky beats no sky.\nprecision highp float;\nprecision highp sampler2D;\nout vec4 fragColor;\n#define NOISEQ_FETCH(uv) texture(u_noiseQ, (uv))\n#define TURRET_FETCH(uv) texture(u_turrets, (uv))\n#define CLOUD_FETCH(uv) texture(u_clouds, (uv))\n\nuniform sampler2D u_noiseQ;  // the same lattice, each texel's square of four in rgba (vnoiseHQ)\n#ifdef FEAT_CB\nuniform sampler2D u_turrets; // each turret's thrust, height, center and hashes this frame, worked out on the CPU (turretThrust, rowTurret)\n#endif\n\nuniform vec4  u_frame;     // the viewport being drawn: origin xy, size zw (pixels)\nuniform float u_aspect;    // width / height of the picture this viewport stands for\nuniform float u_time;      // seconds\nuniform vec3  u_cam;       // yaw, pitch, fov (radians)\nuniform vec2  u_sun;       // sun's elevation, azimuth (radians)\nuniform vec3  u_moon;      // moon's elevation, azimuth (radians), and its light: the lit fraction of the disc, dimmed by the Earth's shadow\nuniform float u_moonEclipse; // how much of the moon's disc is in the Earth's umbra, 0..1\nuniform float u_cover;     // 0..1 total occlusion (accumulated from the cloud-genus mix)\nuniform vec3  u_high;      // amount of the ten cloud genera: cirrus Ci, cirrostratus Cs, cirrocumulus Cc\nuniform vec4  u_parhelia;       // the parhelia now (parheliaShape, parheliaAmounts): the red's azimuth off the sun, the spectrum's width, how bright each is, the side of lesser azimuth and of greater\nuniform vec3  u_mid;       //                                 altostratus As, altocumulus Ac, nimbostratus Ns\nuniform vec4  u_low;       //                                 stratus St, stratocumulus Sc, cumulus Cu, cumulonimbus Cb\nuniform float u_rain;      // 0..1 rain\nuniform float u_bow;       // 0..1 rain, as the weather has it (the sky itself is drawn dry): the rainbow alone reads it\nuniform float u_snow;      // 0..1 snow\nuniform float u_wind;      // 0..1 wind\nuniform float u_thunder;   // 0..1 thunder\nuniform float u_haze;      // 0..1 haze\nuniform float u_lent;      // 0..1 lenticular banks low over the horizon (features.lenticular)\nuniform vec4  u_cbFeat;    // cumulonimbus companion forms: anvil, veil; the storm's distance; its softness\nuniform float u_anvilFed;  // 1 when a turret feeds an anvil this frame, or has just let one go (feedsAnvil); 0, no plate anywhere\n#define ANVIL_AMOUNT u_cbFeat.x\n#define LENT_AMOUNT u_lent\nuniform float u_windOff;   // wind's integrated offset (speed\xD7dt accumulated on the CPU side)\nuniform float u_evo;       // shape evolution's integrated offset (same idea)\nuniform float u_headroom;  // display ceiling in multiples of SDR white. 1 = SDR\nuniform vec4  u_sky;       // celestial: bortle, milkyWay, meteors/hr, hasRadiant\nuniform vec2  u_radiant;   // meteor radiant: elevation, azimuth (radians)\nuniform float u_snowRun;   // how far the snow has come along its way, integrated on the CPU (see snowVelocity)\nuniform vec3 u_snowVel;    // and how fast it is coming now: a calm fall is 1 long\nuniform vec2  u_sunset;    // sunset: the warmth of the band on the sun's side, the glow all round\nuniform vec4  u_sunLook;   // the sun's disc and glare (sunShape): its core's falloff in the sky, and on the sea; the glare's strength; the limb the corona is measured from (radians)\nuniform float u_aurora;    // 0..1 how much aurora is in the sky\nuniform float u_contrails; // 0..1 how often a jet draws a trail\nuniform float u_rays;      // 0..1 crepuscular rays, in the split variant's composite\nuniform float u_cloudMode; // 0 = one pass, 1 = the cloud stack alone, 2 = composite it from u_clouds\nuniform sampler2D u_clouds; // the cloud stack drawn by mode 1: rgb = what it adds, a = what it lets through\n\n// How much of the sky one pixel spans, the angle every footprint-dependent\n// width in the cloud stack is taken from (the florets' octave, the folds'\n// and the outline's fades). On screen that is the view's own: its fov over\n// its height. In a sky cache's keyframe it is the texel's \u2014 its elevation\n// step, or its azimuth step across the parallel where that is the wider \u2014\n// but never finer than the view the keyframe is built for: a keyframe\n// denser than the screen would draw edges sharper than a pixel, and the\n// composite's bilinear read of them, minifying with no mip, would alias\n#define PX_ANGLE(d) (u_cam.z / u_frame.w)\n\n// how many radians the default framing (fov 0.86) shows top to bottom, near\n// the middle. The falling rain and snow were tuned in screen units at that\n// framing; dividing by this re-expresses those scales per radian of view\nconst float FALL_REF = 0.88;\n";var light_default="vec3 encodeSrgb(vec3 c) {\n  c = max(c, 0.0);\n  return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));\n}\n\n/**\n * An artistic overlay: a wash of the whole picture toward some color.\n *\n * Unlike adding light, this is not a physical process \u2014 it is a chosen\n * appearance, and every one of these was hand-tuned as a display-space blend. So\n * do the blend where it was authored and come back to linear. That keeps the\n * palette exactly as published while the additive light stays correct.\n */\nvec3 overlay(vec3 lin, vec3 dispCol, float a) {\n  return L(mix(encodeSrgb(lin), dispCol, a));\n}\n\n// How much light each source emits, in multiples of SDR white. Nowhere near\n// physically right (the sun is ~10^5 SDR white); these are set to what reads\n// correctly once the shoulder has them.\n//\n// SUN_LUM deliberately blooms wider than the pre-linear-light renderer did. That\n// is not drift to be corrected \u2014 a sun you cannot look at is what the eye\n// actually reports, and it was judged closer to perception than the old flat\n// disc. Emission is the one place this pipeline is *meant* to depart from the\n// published look; brightness that leaks in anywhere else is a bug.\n//\n// Raise u_headroom and this is the range they expand into.\nconst float SUN_LUM   = 12.0;\nconst float HALO_LUM  = 1.6;\nconst float FLASH_LUM = 6.0;\nconst float MOON_LUM  = 2.6;\nconst float AURORA_LUM = 1.4;\n\n/**\n * Linear scene light \u2192 display.\n *\n * Scene-referred, so every stage here means what it says: the exposure is a\n * multiply, the contrast pivots on 18% grey, and the highlights desaturate the way\n * film does. None of that was expressible while compositing ran on gamma-encoded\n * values.\n *\n * The shoulder is identity below the knee (0.8), so only blown highlights are shaped.\n * The same shoulder is what expands into u_headroom when there is HDR to expand\n * into.\n */\nvec3 tonemap(vec3 c) {\n  const float KNEE = 0.8;\n  c = max(c, 0.0);\n  // x/(1+x) shoulder, rescaled to start with slope 1 at the knee and approach\n  // the headroom as x grows\n  vec3 hi = max(c - KNEE, 0.0);\n  float span = max(u_headroom - KNEE, 1e-4);\n  return min(c, KNEE) + span * (hi / (span + hi));\n}\n";var meteors_default=`/**
+ * One meteor from one independent stream. See meteorStreak for the rate maths.
+ */
+vec3 meteorOne(vec3 rd, float t, float rate, float hasRadiant, vec2 radiant, float seed) {
+  const float CELL = 1.2;                       // seconds per slot
+  // Fraction of the slot the head takes to cross its nominal span. It does not
+  // stop there: BURN_IN..BURN_OUT is when it goes out, and it keeps travelling
+  // the whole time. Halting it and then dimming \u2014 which is what this did at
+  // first \u2014 reads exactly as "it stopped", because it did.
+  const float FLIGHT = 0.22;
+  const float BURN_IN = 0.72;                   // in units of the nominal flight
+  const float BURN_OUT = 1.20;
+  float slot = floor(t / CELL) + seed;
+  float p = hash11(slot * 1.37);
+  if (p > clamp(rate / 3600.0 * CELL, 0.0, 0.92)) return vec3(0.0);
+  // one in sixteen is a fireball: far brighter, wider, slower to burn out,
+  // and it leaves a train that lingers
+  float fb = step(0.94, hash11(slot * 23.7));
 
-// \u2500\u2500 Parhelia \u2500\u2500
+  float ph = fract(t / CELL);
+  float travel = ph / FLIGHT;                   // 1.0 at the nominal end, keeps rising
+  if (travel > BURN_OUT) return vec3(0.0);
+
+  float a = hash11(slot * 3.11) * 6.2831;
+  float e = 0.12 + hash11(slot * 5.77) * 1.15;
+  vec3 origin = dirFromAngles(e, a);
+  vec3 dir;
+  if (hasRadiant > 0.5) {
+    vec3 rad = dirFromAngles(radiant.x, radiant.y);
+    vec3 away = normalize(origin - rad * dot(origin, rad));
+    origin = normalize(rad + away * (0.10 + hash11(slot * 7.3) * 0.35));
+    // re-derive the tangent AT the moved origin. Reusing away would leave dir
+    // non-orthogonal to origin, and the perp term below \u2014 which subtracts both
+    // components \u2014 would then never reach zero, hiding the streak completely
+    dir = normalize(origin - rad);
+    dir = normalize(dir - origin * dot(dir, origin));
+  } else {
+    vec3 up = abs(origin.y) > 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
+    vec3 rt = normalize(cross(up, origin));
+    vec3 uu = cross(origin, rt);
+    float th = hash11(slot * 9.13) * 6.2831;
+    dir = normalize(rt * cos(th) + uu * sin(th));
+  }
+
+  float along = dot(rd, dir);
+  float front = dot(rd, origin);
+  if (front < 0.45) return vec3(0.0);
+  float perp = length(rd - dir * along - origin * front);
+
+  // how far it crosses, in radians. 0.58..1.06 is 33 to 61 degrees
+  float span = 0.58 + hash11(slot * 11.7) * 0.48;
+  float head = travel * span;                   // never clamped \u2014 it never halts
+  float back = head - along;
+  if (back < 0.0) return vec3(0.0);
+
+  // the trail marks where the head has already been, so it grows out of nothing
+  // rather than existing at full length on the first frame
+  float maxTrail = span * 0.88;
+  float trailLen = min(maxTrail, head);
+  if (back > trailLen) return vec3(0.0);
+  float u = back / max(trailLen, 1e-4);
+
+  // near-constant width, about a pixel: any taper draws a wedge, and a wedge
+  // reads as a comet. Brightness carries the shape instead
+  float width = mix(0.0019, 0.0016, clamp(u, 0.0, 1.0)) * (1.0 + 1.6 * fb);
+  float core = exp(-(perp * perp) / (width * width));
+
+  float u01 = clamp(u, 0.0, 1.0);
+  float prof = smoothstep(0.0, 0.07, u01) * (1.0 - smoothstep(0.30, 1.0, u01));
+  // decay on age, not position, so the tail is left behind rather than towed
+  prof *= exp(-(back / max(span, 1e-4) * FLIGHT) * 3.2);
+
+  // It burns out over a long, smooth ramp while still moving, so there is never a
+  // frame where it is stationary and visible. Squared so the last of it goes
+  // gently rather than stepping off.
+  float burn = 1.0 - smoothstep(BURN_IN, BURN_OUT + 0.6 * fb, travel);
+  burn *= burn;
+  float life = smoothstep(0.0, 0.035, ph) * burn;
+  // the fireball's train: its wake, decaying slower than the trail does
+  prof = mix(prof, max(prof, exp(-(back / max(span, 1e-4) * FLIGHT) * 1.2) * 0.35), fb);
+
+  float hue = hash11(slot * 17.3);
+  vec3 trailCol = hue < 0.38 ? vec3(0.62, 1.00, 0.70)
+                : hue < 0.72 ? vec3(1.00, 0.88, 0.55)
+                             : vec3(0.86, 0.92, 1.00);
+  vec3 col = mix(trailCol, vec3(1.0), (1.0 - smoothstep(0.0, 0.30, u01)) * 0.7);
+
+  return col * core * prof * life * (0.55 + 0.45 * hash11(slot * 13.9)) * (1.0 + 5.0 * fb);
+}
+
+/**
+ * Meteors \u2014 the same event machinery as lightning: chop the clock into slots,
+ * hash each one, and fire if it clears the threshold.
+ *
+ * Drawn in ray space, so a meteor stays where it is in the sky while the view
+ * swings rather than being glued to the frame.
+ *
+ * zhr is a real ZHR, and a ZHR is defined for an observer watching the *whole
+ * sky*. A 49-degree frame covers under a tenth of it, so an honest ZHR 100 puts
+ * roughly one meteor in shot every few minutes \u2014 correct, and useless as a
+ * control. What was actually wrong was the ceiling: one meteor per slot capped
+ * the whole-sky rate no matter how high the number went. Several independent
+ * streams run in parallel now, each carrying its share, so the rate means
+ * something across the range and more than one can be in the air at once (which
+ * is what shower photographs show anyway).
+ */
+vec3 meteorStreak(vec3 rd, float t, float zhr, float hasRadiant, vec2 radiant) {
+  if (zhr < 0.01) return vec3(0.0);
+  const int STREAMS = 4;
+  vec3 total = vec3(0.0);
+  for (int k = 0; k < STREAMS; k++) {
+    float fk = float(k);
+    // offset each stream's clock and its hash, or all four fire together
+    total += meteorOne(rd, t + fk * 0.31, zhr / float(STREAMS), hasRadiant, radiant, fk * 131.7);
+  }
+  return total;
+}
+`;var noise_default2="// The sampler's precision is what carries vnoise's interpolation, not the\n// texel's: at the default lowp a filtered fetch comes back in ~1/128 steps and\n// every cloud edge terraces. The texels themselves are only 8-bit endpoints.\nuniform sampler2D u_noise;   // the baked value-noise lattice \u2014 see noise.ts\n#define NOISE_FETCH(uv) texture(u_noise, (uv))\nfloat vnoise(vec2 p) {\n  vec2 i = floor(p), f = fract(p);\n  f = f * f * (3.0 - 2.0 * f);\n  return NOISE_FETCH((i + f + 0.5) * NOISE_INV).r;\n}\nfloat fbm(vec2 p) {\n  float v = 0.0, a = 0.5;\n  for (int i = 0; i < 5; i++) {\n    v += a * vnoise(p);\n    p = p * 2.03 + vec2(17.3, 9.1);\n    a *= 0.5;\n  }\n  return v;\n}\nfloat fbm4(vec2 p) {\n  float v = 0.0, a = 0.5;\n  for (int i = 0; i < 4; i++) {\n    v += a * vnoise(p);\n    p = p * 2.03 + vec2(17.3, 9.1);\n    a *= 0.5;\n  }\n  return v;\n}\n// two octaves, for modulators that only need broad unevenness cheaply\nfloat fbm2(vec2 p) {\n  return vnoise(p) * 0.667 + vnoise(p * 2.03 + vec2(17.3, 9.1)) * 0.333;\n}\n// fbm (the sum itself exactly fbm's), and in b its three coarsest octaves alone,\n// the third at twice its weight, so a fold has a little relief in it\nfloat fbmCoarse(vec2 p, out float b) {\n  float v = 0.0, a = 0.5;\n  b = 0.0;\n  for (int i = 0; i < 5; i++) {\n    float n = vnoise(p);\n    v += a * n;\n    if (i == 1) b = v;\n    if (i == 2) b += 2.0 * a * n;\n    p = p * 2.03 + vec2(17.3, 9.1);\n    a *= 0.5;\n  }\n  return v;\n}\n";var NOISE_SIZE=256;var f=Math.fround;var K=f(.1031);var C=f(33.33);var fract=x=>f(x-Math.floor(x));function hash12(x,y){let a=fract(f(x*K));let b=fract(f(y*K));let c=a;const d=f(f(f(a*f(b+C))+f(b*f(c+C)))+f(c*f(a+C)));a=f(a+d);b=f(b+d);c=f(c+d);return fract(f(f(a+b)*c))}var cached=null;function noiseLattice(){if(cached)return cached;const data=new Uint8Array(NOISE_SIZE*NOISE_SIZE);for(let y=0;y<NOISE_SIZE;y++){for(let x=0;x<NOISE_SIZE;x++){data[y*NOISE_SIZE+x]=Math.round(hash12(x,y)*255)}}cached=data;return data}var cachedQuads=null;function noiseQuads(){if(cachedQuads)return cachedQuads;const l=noiseLattice();const n=NOISE_SIZE;const data=new Uint8Array(n*n*4);for(let y=0;y<n;y++){const y1=(y+1)%n;for(let x=0;x<n;x++){const x1=(x+1)%n;const o=(y*n+x)*4;data[o]=l[y*n+x];data[o+1]=l[y*n+x1];data[o+2]=l[y1*n+x];data[o+3]=l[y1*n+x1]}}cachedQuads=data;return data}var parhelia_default=`// \u2500\u2500 Parhelia \u2500\u2500
 // Plates falling flat in any thin ice cloud, on the parhelic line level with
 // the sun and either side of it: a compact spot with the spectrum drawn out
 // along the line, red toward the sun, and a pale tail trailing away. They are
@@ -2776,1118 +1240,7 @@ float ghost(vec2 p, vec2 pos, float r, float aspect) {
   float d = length((p - pos) * vec2(aspect, 1.0));
   return smoothstep(r, r * 0.4, d);
 }
-
-// \u2500\u2500 The light the clouds are lit by \u2500\u2500
-// Every cloud \u2014 the plane layers through cloudColor, and the cumulonimbus with
-// its own lobe shading \u2014 takes its palette from these, so an hour, an overcast
-// or a storm reaches them all through one door and two clouds side by side
-// can never disagree about the color of the light. (The tower used to carry a
-// hand-authored palette of its own, and read as a cream or a blue-grey mass
-// against the cotton beside it.) Display-encoded, like the palette they feed.
-//   ambient  the sky's own light on every face \u2014 all there is at night
-//   glow     the afterglow on top of it: the pink of magic hour
-//   sun      direct sunlight on top of both, already scaled by how much there is
-//   shade    what reaches a face thick enough that only sky light gets in
-//   moon     the faint silver on a night cloud
-//   leaden   where severe weather drags everything
-//   diffuse  0..1 how much of the sun the overcast has taken away
-void cloudLight(float dayF, float nightF, float sunsetF, vec3 cloudSun, float alt,
-                out vec3 ambient, out vec3 glow, out vec3 sun, out vec3 shade,
-                out vec3 moon, out vec3 leaden, out float diffuse) {
-  // under full overcast there's no direct sunlight, only diffuse light
-  diffuse = smoothstep(0.55, 0.95, u_cover);
-  // Whether the sun still reaches this layer: a cloud at 10 km is lit until
-  // the sun is three degrees under, one at 1 km loses it as the sun touches
-  // the horizon. That order \u2014 the low deck going grey while the high clouds
-  // still burn \u2014 is most of what a sunset's clouds look like
-  float sunEl = sin(u_sun.x);
-  float sunUp = smoothstep(-0.035 - 0.07 * alt, 0.015 - 0.015 * alt, sunEl);
-  ambient = mix(vec3(0.035, 0.045, 0.07), vec3(0.68, 0.73, 0.82), dayF);
-  // the afterglow: a pink on the clouds once their direct sun has gone
-  glow = vec3(0.30, 0.17, 0.13) * sunsetF * (1.0 - dayF) * (1.0 - sunUp * 0.7);
-  // direct sun on the lit face, strongest and reddest at the horizon
-  sun = cloudSun * max(dayF, sunsetF * 0.9) * sunUp;
-  // not a flat grey: a blue-tinted shadow color (ambient light from the sky)
-  shade = (ambient + glow) * vec3(0.50, 0.54, 0.64) + vec3(0.02, 0.03, 0.05);
-  moon = vec3(0.10, 0.12, 0.18) * nightF;
-  leaden = vec3(0.09, 0.10, 0.12) + vec3(0.10) * dayF;
-}
-
-// The moon's light carried on forward through a thin cloud in front of it,
-// and the corona that light is colored with: set per pixel in main, before
-// the cloud layers, from how far this ray is from the moon
-float g_moonFwd = 0.0;
-vec3 g_corona = vec3(1.0);
-// and the sun's: how much of its light a thin water cloud this far from it
-// sends on forward, the corona round it, and how far out from its limb this
-// ray is, for the iridescence the cloud's own edges pick out
-float g_sunFwd = 0.0;
-vec3 g_sunCorona = vec3(1.0);
-float g_sunLimb = 1.0;
-
-// The corona: light diffracted round the moon by a water cloud's droplets \u2014
-// a bluish-white aureole, a red-brown ring a couple of degrees out, then
-// fainter blue-green and red again, fading as it goes. Its size goes with
-// the droplets; this is a middling one. Ice clouds give a halo instead
-vec3 corona(float a) {
-  float d = a * 57.2958;
-  vec3 c = vec3(0.86, 0.92, 1.0);
-  c = mix(c, vec3(1.10, 0.55, 0.32), smoothstep(1.3, 2.2, d) * (1.0 - smoothstep(2.6, 3.4, d)));
-  c = mix(c, vec3(0.50, 0.95, 0.95), smoothstep(2.8, 3.5, d) * (1.0 - smoothstep(3.8, 4.4, d)));
-  c = mix(c, vec3(1.05, 0.50, 0.60), smoothstep(4.0, 4.6, d) * (1.0 - smoothstep(5.0, 5.8, d)));
-  return mix(vec3(1.0), c, exp(-d / 6.0));
-}
-
-// A small cloud drawn over the cumulonimbus (mask, tower and back are the
-// tower's cbMask, cbCol and cbBack). Lit as if the tower were not there, a
-// fragment over a tower dark against the sun came out a light chip pasted on
-// it. But a cloud in front of a backlit tower is in the tower's shadow, and
-// lit from behind like it: nearly the tower's own tone, a glow only at its
-// thinnest margin. In front of a lit tower it is lit by the same sun, under
-// less air, and differs from the mass behind it far less than from the sky
-//   thin  how thin the cloud is here, 1 at its margin
-//   glow  the lining's color
-#ifdef FEAT_CB
-vec3 overTower(vec3 c, float thin, float mask, vec3 tower, float back, vec3 glow) {
-  vec3 b = mix(tower * 0.92, glow, thin * thin * 0.40);
-  c = mix(c, b, mask * back);
-  return mix(c, tower, mask * (1.0 - back) * 0.35);
-}
-#endif
-
-// cloud color (lighting shared by every plane layer)
-vec3 cloudColor(float den, float lit, float thick, float dayF, float nightF, float sunsetF,
-                float flash, float gloom, float darkMul, vec3 cloudSun, float alt) {
-  vec3 ambient, glow, sun, shade, moon, leaden;
-  float diffuse;
-  cloudLight(dayF, nightF, sunsetF, cloudSun, alt, ambient, glow, sun, shade, moon, leaden, diffuse);
-  // under overcast, weaken the lit/shadow contrast, the base shadow, and the
-  // silver lining together
-  float litE = lit * (1.0 - diffuse * 0.75);
-  // the lit face
-  vec3 c = ambient + glow + sun * (0.42 + 0.45 * litE);
-  // shadow from thickness: sink smoothly into the shade as thickness increases
-  float sh = thick * (0.62 - diffuse * 0.28) * darkMul;
-  sh *= 0.75 + 0.25 * (1.0 - litE);   // the sun-facing side has a shallower shadow
-  c = mix(c, shade, clamp(sh, 0.0, 0.85));
-  // night: a faint glow from moonlight
-  c += moon * (0.3 + 0.4 * litE);
-  // and near the moon, a thin cloud lit through from behind: the moon turns
-  // the cloud in front of it into a lamp, bright at its thin edges while
-  // the thick cores stand dark against it \u2014 colored by the corona on a
-  // water cloud, plain on an ice one (alt 1)
-  // (each compiled only into the variants with a light there to carry \u2014
-  // see FEATURE.MOONLIT and FEATURE.IRIDESCENCE)
-  float through = (1.0 - clamp(thick, 0.0, 1.0) * 0.85) * (1.0 - den * 0.45);
-  c += vec3(0.80, 0.84, 0.92) * mix(g_corona, vec3(1.0), alt) * g_moonFwd * through;
-  // and near the sun, iridescence: the same diffraction by the droplets,
-  // but where the moon's corona is rings round the moon, the sun's shows as
-  // pastel pinks and greens laid along a thin cloud's edges. The droplets at
-  // a cloud's margin are small and freshly made, and smaller droplets throw
-  // the colors wider, so the band a patch shows follows how thin it is more
-  // than how far it is from the sun. Strongest on a mid-level water cloud,
-  // weaker on a low one, none on ice (alt 1), which gives a halo instead.
-  // Kept modest: what makes it vivid in a photograph is the sun hidden
-  // behind a roof, and here the sun is in the frame
-  float iriW = clamp(min(0.6 + 0.8 * alt, 2.0 - 2.0 * alt), 0.0, 1.0);
-  float sunFwd = g_sunFwd * iriW * (1.0 - gloom);
-  if (sunFwd > 0.0) {
-    // a fringe: neither the clear sky nor the cloud's thick core
-    float fringe = smoothstep(0.04, 0.30, den) * (1.0 - smoothstep(0.55, 0.95, den))
-                 * (1.0 - clamp(thick, 0.0, 1.0) * 0.6);
-    // the lookup angle swings with the density, back and forth through the
-    // corona's colored rings rather than wrapping, so no band ends in a seam
-    float phase = g_sunLimb * 1.5 + (1.0 - den) * 3.4 + thick * 0.8;
-    float dEff = 1.5 + 4.2 * abs(fract(phase) * 2.0 - 1.0);
-    vec3 iri = corona(dEff / 57.2958);
-    // right by the sun, the corona's own rings round it
-    iri = mix(g_sunCorona, iri, smoothstep(0.015, 0.05, g_sunLimb));
-    // and the cloud there is lit through from behind, as bright as the
-    // display goes: so the color goes in as a mix toward a bright pastel,
-    // not as light added on top, which only clips back to white. The
-    // corona's colors are already faded at these angles; the departure from
-    // white is drawn out again, normalized to keep the brightness
-    vec3 tint = iri / max(dot(iri, vec3(0.30, 0.59, 0.11)), 0.1);
-    tint = max(mix(vec3(1.0), tint, 2.2), 0.0);
-    float amt = clamp(sunFwd * fringe * through * 1.7, 0.0, 0.85);
-    c = mix(c, cloudSun * 0.94 * tint, amt);
-  }
-  // silver lining (the edge glows on the sun side \u2014 only with direct light)
-  float rim = den * (1.0 - den) * 4.0 * max(litE, 0.0) * (1.0 - diffuse);
-  c += cloudSun * rim * 0.35 * max(dayF, sunsetF * 0.5);
-  // severe-weather clouds: a torn, leaden grey
-  c = mix(c, leaden, gloom * 0.85);
-  // lightning flickers inside the cloud
-  c += flash * vec3(0.75, 0.8, 1.0) * (0.35 + den * 0.65);
-  return c;
-}
-
-// \u2500\u2500 The sky's own color, by direction \u2500\u2500
-// The gradient, the magic hour and the anti-twilight: what the sky is before
-// the polarizer, the overcast and the gloom act on it, and before any light is
-// added to it. A function of direction rather than a stretch of main() so the
-// sea can ask what it mirrors. Display-encoded (see the note at disp in
-// main); wide collects the gamut claim the way main's does.
-vec3 skyBase(vec3 rd, float el, float h, vec3 sunDir, float sunEl,
-             float dayF, float sunsetF, inout float wide) {
-  // \u2500\u2500 Base sky gradient \u2500\u2500
-  // These four and the two ramps below stay display-encoded: the gradient was
-  // hand-tuned as a straight line in that space, and a straight line in linear
-  // light is a different curve (measurably ~+28/255 brighter at the midpoint).
-  // Interpolate where it was authored, then decode once into the scene.
-  vec3 dayZen  = vec3(0.10, 0.34, 0.74);      // deep summer blue
-  vec3 dayHor  = vec3(0.66, 0.83, 0.96);
-  vec3 nightZen = vec3(0.010, 0.018, 0.048);
-  vec3 nightHor = vec3(0.045, 0.065, 0.115);
-  vec3 zen = mix(nightZen, dayZen, dayF);
-  vec3 hor = mix(nightHor, dayHor, dayF);
-  // the approach to zenith color should look like scattering: saturate it
-  // exponentially against elevation
-  // (the top of the screen isn't the zenith, so holding this in screen
-  // coordinates would make the blue shallower depending on framing)
-  vec3 disp = mix(hor, zen, 1.0 - exp(-max(el, 0.0) * 2.6));
-
-  // \u2500\u2500 Magic hour \u2500\u2500
-  // Toward the sun the horizon goes red, then orange, then yellow up into
-  // the blue: the sunlight's own color after its long path through the air,
-  // scattered back by the air near the horizon. The band climbs as the sun
-  // sinks and shrinks to a rim once the sun is well under; away from the
-  // sun the horizon stays cool \u2014 the Earth's shadow and the Belt of Venus
-  // are what is there, below. The zenith keeps its blue all along: a sunset
-  // sky is blue overhead, not mauve. (This used to be one orange laid over
-  // the whole lower sky, the far side included, with a mauve over the rest;
-  // every sunset came out the same salmon.)
-  float towardSun = clamp(dot(normalize(vec3(rd.x, 0.0, rd.z) + 1e-5),
-                              normalize(vec3(sunDir.x, 0.0, sunDir.z) + 1e-5)), -1.0, 1.0);
-  // not zero on the far side: at magic hour the whole lower air is lit by
-  // the reddened sun and takes a cast of its own, fainter and pinker than
-  // the band \u2014 the glow the hour is named for, which a far side left cold
-  // lost
-  float side = 0.22 * u_sunset.y + (1.0 - 0.22 * u_sunset.y) * smoothstep(-0.55, 0.85, towardSun);
-  // how much of the sun's warmth there is: golden hour in from 14\xB0 up, full
-  // from the horizon to 3\xB0 under, gone by 9\xB0 under
-  float warmth = smoothstep(0.25, 0.03, sunEl) * smoothstep(-0.16, -0.05, sunEl);
-  if (warmth > 0.001) {
-    // the band's height in h: climbs as the sun goes down, then collapses
-    float bandTop = 0.22 + 0.30 * smoothstep(0.10, -0.03, sunEl) - 0.34 * smoothstep(-0.05, -0.15, sunEl);
-    // a harder sunset climbs higher and goes redder
-    bandTop *= 0.75 + 0.25 * u_sunset.x;
-    float y = h / max(bandTop, 0.05);
-    vec3 red = vec3(1.0, 0.36, 0.14), orange = vec3(1.0, 0.58, 0.22), yellow = vec3(1.0, 0.86, 0.50);
-    vec3 warmCol = y < 0.35 ? mix(red, orange, y / 0.35) : mix(orange, yellow, min((y - 0.35) / 0.65, 1.0));
-    // redder the lower the sun: the light has farther to come
-    warmCol = mix(warmCol, warmCol * vec3(1.0, 0.72, 0.55), smoothstep(0.03, -0.08, sunEl) * 0.6);
-    warmCol = mix(warmCol, warmCol * vec3(1.0, 0.70, 0.55), clamp(u_sunset.x - 1.0, 0.0, 1.0) * 0.6);
-    // the far side's share is pinker: it is lit light, not the sun's own
-    warmCol = mix(mix(warmCol, vec3(0.95, 0.62, 0.62), 0.5), warmCol, smoothstep(-0.3, 0.6, towardSun));
-    float wedge = (1.0 - smoothstep(0.45, 1.0, y)) * side * warmth;
-    disp = mix(disp, warmCol, min(wedge * 0.85 * u_sunset.x, 1.0));
-    // a lavender wash where the band meets the blue: faint all round, more
-    // on the sun's side
-    vec3 mauve = vec3(0.60, 0.42, 0.62);
-    float band = smoothstep(0.6, 1.05, y) * (1.0 - smoothstep(1.3, 2.0, y)) * warmth;
-    disp = mix(disp, mauve, min(band * (0.12 * u_sunset.y + 0.18 * side), 1.0));
-    wide = max(wide, wedge * 0.5);
-  }
-
-  // \u2500\u2500 Anti-twilight: the Earth's shadow and the Belt of Venus \u2500\u2500
-  // Opposite a sun just under the horizon, the Earth's own shadow climbs the
-  // sky as a band of blue-grey, and above it the air still in sunlight sends
-  // back reddened light as a band of rose \u2014 the anti-twilight arch. The
-  // shadow's edge stands about as high as the sun is deep, arching down away
-  // from the antisolar point; the belt rides a few degrees above it. In by
-  // sundown, gone by civil dusk, and the same again before sunrise. Without
-  // it the far horizon at magic hour was only the amber's leftover, a beige
-  // where the real sky goes cool.
-  float twi = smoothstep(0.04, -0.01, sunEl) * smoothstep(-0.14, -0.06, sunEl);
-  float away = smoothstep(0.45, -0.55, towardSun);
-  float amt = twi * away;
-  if (amt > 0.001) {
-    float edge = max(-sunEl, 0.0) * max(-towardSun, 0.0);
-    // the shadow: cooler and darker than the lit air above it, and it
-    // takes back the amber the far horizon was given above
-    float shadow = smoothstep(edge + 0.035, edge - 0.025, rd.y);
-    disp *= mix(vec3(1.0), vec3(0.72, 0.78, 0.94), shadow * amt * 0.8);
-    // the belt: a soft band of rose, brightest right above the shadow's
-    // edge and fading away upward into the blue \u2014 a sharp foot, a long head
-    float c = edge + 0.04;
-    float d = (rd.y - c) / (rd.y > c ? 0.085 : 0.035);
-    float belt = exp(-d * d) * smoothstep(-0.02, 0.01, rd.y);
-    // dimmer the deeper the sun: the sky it sits in is dimming too
-    vec3 rose = mix(vec3(0.60, 0.34, 0.42), vec3(0.98, 0.62, 0.64), smoothstep(-0.08, 0.0, sunEl));
-    disp = mix(disp, rose, belt * amt * 0.36);
-    wide = max(wide, belt * amt * 0.36 * 0.5);
-  }
-  return disp;
-}
-
-// what the weather does to the sky's color, wherever it is looked at
-vec3 skyWeather(vec3 disp, float dayF, float gloom) {
-  // overcast: the sky's blue drains toward a bright grey (including the sky peeking through gaps)
-  float overcastSky = smoothstep(0.5, 0.95, u_cover);
-  disp = mix(disp, mix(vec3(0.050, 0.055, 0.070), vec3(0.70, 0.73, 0.76), dayF), overcastSky * 0.85);
-  // severe weather: darken the whole sky to a leaden grey
-  disp = mix(disp, vec3(0.16, 0.18, 0.21) * (0.25 + 0.75 * dayF), gloom * 0.75);
-  return disp;
-}
-
-
-// One layer of the cloud stack: a display-space wash, disp = mix(disp, col, a).
-//
-// The split variant (CLOUD_SPLIT, compiled only when cloudScale is asked for)
-// uses that a run of such washes composes to a single affine map
-// disp -> disp * cT + cC \u2014 cT what the stack lets through, cC what it adds \u2014
-// and accumulates the map instead, which is what lets the stack be drawn on
-// its own at a lower resolution and laid over the sky afterwards
-// (u_cloudMode). Mathematically identical to washing disp layer by layer.
-//
-// Without it, every macro below reduces to the one-pass shader as it always
-// was. That matters for more than tidiness: carrying the split's unused
-// branches and sampler cost the one pass 6-16% even with no clouds at all
-// (an M2 Max, paired GPU timer queries), a whole-program effect of their mere
-// presence.
-#define OVER(col, a) { float a_ = (a); cC = mix(cC, (col), a_); cT *= 1.0 - a_; }
-#define CLOUD_STACK (u_cloudMode < 1.5)
-#define SKY_LIGHT (u_cloudMode < 0.5 || u_cloudMode > 1.5)
-
-// A layer's wash, and how the layer moves: v, the velocity across the cloud
-// plane (rd.xz / rdY) at which a point of its pattern drifts, per unit of
-// u_windOff (it moves by -v\xB7dw). Everywhere but a sky cache's keyframe the
-// motion is dropped unread and this is OVER. In the keyframe the texel's
-// one velocity is taken from its layers, for the composite to move its
-// picture by (see cacheFetch). One picture of several layers can only move
-// one way: where layers cross, whichever is followed, the rest are moved
-// wrongly and dissolve where they belong, or worse, a faint fast layer
-// over a slow textured one drags the texture along with it and snaps it
-// back each keyframe, a shimmer in the grain. So each layer counts by the
-// square of how much of the texel it is, behind what lies in front of it
-// (mvW the sum; the whole wash, as the colour is, so a layer in front
-// scales every one behind it by (1 - a)\xB2), and by how slowly it moves: the
-// most of the texel wins, and between two alike the slower \u2014 a fast faint
-// scud over a cirrocumulus sheet dissolves as the cache always drew it
-// rather than dragging the sheet
-#define OVERM(col, a, v) OVER(col, a)
-
-
-
-
-void main() {
-  // Normally the viewport is the whole canvas and these reduce to the obvious.
-  // The light probe draws the same frame into a far smaller viewport \u2014 and
-  // cube faces beside it \u2014 so the picture's shape has to come from u_aspect,
-  // not from how many pixels happen to be drawing it.
-  vec2 p = (gl_FragCoord.xy - u_frame.xy) / u_frame.zw;   // 0..1 (y is up)
-  float aspect = u_aspect;
-
-  // \u2500\u2500 View ray \u2500\u2500
-  vec3 rd = viewRay(p * 2.0 - 1.0, u_cam.x, u_cam.y, u_cam.z, aspect);
-  float el = asin(clamp(rd.y, -1.0, 1.0));
-  float h = clamp(el / (PI * 0.5), 0.0, 1.0);   // horizon=0, zenith=1
-
-  // \u2500\u2500 Sun and day/night \u2500\u2500
-  vec3 sunDir = dirFromAngles(u_sun.x, u_sun.y);
-  float sunEl = sunDir.y;                      // sine of elevation, -1..1
-  // Daylight falls away slowly through twilight: at sunset it is still
-  // three fifths of noon, a fifth at civil dusk, gone by nautical. It used
-  // to be a quarter by sunset \u2014 a sunset sky that was already dim, under a
-  // wash of one warm color. Photographs expose for the sky, and that is
-  // the look this draws
-  float dayF = smoothstep(-0.17, 0.14, sunEl);
-  float nightF = 1.0 - dayF;
-  // the deep night the stars and the rest of the night sky's light keep to:
-  // in after civil dusk, full by nautical \u2014 not the twilight nightF still
-  // carries, which would put stars on a sunset
-  float starF = 1.0 - smoothstep(-0.22, -0.08, sunEl);
-  float sunsetF = smoothstep(0.35, 0.02, abs(sunEl));
-
-  // \u2500\u2500 Severity of the weather (rebuilt from rain/snow/wind instead of the old "storm") \u2500\u2500
-  float gloom = clamp(max(u_rain, max(u_snow * 0.5, u_wind * 0.7)), 0.0, 1.0);
-  float churn = clamp(u_wind * 0.9 + u_rain * 0.3, 0.0, 1.0);
-#ifdef FEAT_CBVOL
-  // (the crossfade's second draw, only where it can differ from the first \u2014
-  // see cbXfadeSkip)
-  if (u_xfade > 0.0 && u_cloudMode < 0.5 && cbXfadeSkip(rd, gloom)) { FRAG_OUT = vec4(0.0); return; }
-#endif
-
-  // How much this pixel should reach past sRGB, accumulated by the sections
-  // below (magic hour, stars, moon, sun, lightning) and spent at the very end.
-  // Only saturated light sources claim it \u2014 the clouds deliberately don't, since
-  // their sunlit edges are small and high-frequency and widening them would
-  // harden the outline.
-  //
-  // Invariant: a claim is the *fraction of the pixel that source contributes* \u2014
-  // the same weight it composites with, bleed factors included. Claim more and
-  // you widen whatever lies underneath: exp(-sunAng * 4.0) alone still reads 0.1
-  // a third of a radian out, which drags a whole quadrant of plain blue sky with
-  // the sun.
-  float wide = 0.0;
-
-  // \u2500\u2500 The sky's color in this direction: gradient, magic hour, anti-twilight \u2500\u2500
-  // Held display-encoded as disp rather than decoded straight away: every
-  // overlay() below would only re-encode it. See the note on disp at the clouds.
-  vec3 disp = skyBase(rd, el, h, sunDir, sunEl, dayF, sunsetF, wide);
-  // kept as it is here, before the polarizer: the air in front of a tower
-  // or a distant cumulus is this sky's own color (see their aerial perspective)
-  vec3 airSky = disp;
-
-  // overcast and severe weather
-  disp = skyWeather(disp, dayF, gloom);
-
-  // into linear light for the part of the sky that is added light
-  vec3 sky = L(disp);
-
-  // the cloud-stack pass (mode 1) writes only the clouds, so the night sky's
-  // light below \u2014 the dearest of it, the star grids \u2014 is not drawn there
-  bool skyLight = SKY_LIGHT;
-
-  // \u2500\u2500 Stars (night, low cloud. Determined by direction, so they stay pinned to the celestial sphere as the view swings) \u2500\u2500
-  // Every term in here is scaled by this product \u2014 the star field, all three
-  // grids and the Milky Way \u2014 so where it is zero (all day, and under heavy
-  // cloud or gloom at night) the block adds exactly nothing and is skipped.
-  // It is uniform across the frame, so the branch never diverges.
-  if (starF * clamp(1.0 - u_cover * 1.4, 0.0, 1.0) * (1.0 - gloom) > 0.0 && skyLight) {
-    // fold the view direction onto a cubemap-like 2D grid.
-    // pulling from a 3D grid leaves most lattice points off the sphere the
-    // view ray actually passes through, so almost no stars show up
-    vec2 sg = starGrid(rd) * 62.0;
-    vec2 cell = floor(sg);
-    float sr = hash12(cell);
-    // Nearly the full cell. At the old +/-0.25 every star sat in the middle of its
-    // own cell, which reads as a lattice the moment enough of them are visible \u2014
-    // and the magnitude model made a lot more of them visible.
-    vec2 off = (vec2(hash12(cell + 7.7), hash12(cell + 3.3)) - 0.5) * 0.84;
-    float d = length(fract(sg) - 0.5 - off);
-
-    float darkness = (9.0 - u_sky.x) / 8.0;
-    // The Milky Way is a star cloud, not luminous fog: it reaches deeper into the
-    // field where the band runs, and most of its brightness arrives as resolved
-    // stars. The diffuse term below is only the unresolved remainder.
-    // how far below the suburban default this site sits: gates every
-    // dark-sky-only term, so Bortle 6 and up stay exactly the sky this has
-    // always drawn
-    float deep = clamp((6.0 - u_sky.x) / 5.0, 0.0, 1.0);
-    float mwBulge; float mwRift; float mwGlow; float mwBase;
-    float mwHere = milkyWayBand(rd, u_sky.y, mwBulge, mwRift, mwGlow, mwBase);
-
-    // Intrinsic brightness, power-law distributed: a handful of bright stars, a
-    // great many faint ones. This is what carries the variation \u2014 deriving
-    // brightness from distance above the visibility limit instead (as this did at
-    // first) puts most of the visible population against the clamp at maximum
-    // size, and every star ends up the same.
-    float mag0 = pow(sr, 8.0);
-
-    // The limit decides *whether* a star shows, not how bright it is. It falls as
-    // the sky darkens, so dragging light pollution reveals fainter stars rather
-    // than switching populations on and off.
-    float cutoff = mix(0.002, 0.93, clamp((u_sky.x - 1.0) / 8.0, 0.0, 1.0));
-    // The band is a star cloud first and a glow second, so it has to reach much
-    // deeper into the field than it did \u2014 at 0.55 the density inside the band was
-    // barely distinguishable from the sky beside it and the whole thing read as a
-    // smooth smear. Squared so the dense core pulls far harder than the wings.
-    // (floored: the bulge can push the band past 1, and a negative cutoff would
-    // invert the renormalisation below)
-    cutoff *= max(1.0 - 0.93 * mwHere * (0.45 + 0.55 * mwHere), 0.02);
-    // dust extinction raises the limiting magnitude: inside the Rift the faint
-    // stars vanish outright, not just dim \u2014 that is what makes it read as a
-    // thing standing in front of the field
-    cutoff = min(cutoff * (1.0 + 2.5 * mwRift), 0.93);
-    float shows = smoothstep(cutoff * 0.75, cutoff * 1.9 + 0.004, mag0);
-
-    // renormalised across the surviving population so the full range of sizes is
-    // present at every Bortle. cutoff tops out at 0.93, so this cannot blow up
-    float m = clamp((mag0 - cutoff) / max(1.0 - cutoff, 0.07), 0.0, 1.0);
-    float radius = mix(0.030, 0.20, m * m);
-    float amp = mix(0.05, 1.0, m * m * m);          // cubed: the bright ones carry
-    float star = starDisc(d, radius, 62.0, rd) * amp * shows * (0.55 + 0.45 * darkness);
-    // The band's extra depth cannot come through the cutoff at a dark site \u2014
-    // it is already saturated by Bortle 1 \u2014 so it arrives as amplitude, and
-    // the Rift takes it back away: the dust is in front of these stars.
-    star *= (1.0 + 1.0 * mwBase) * (1.0 - 0.70 * mwRift);
-    float twinkle = 0.8 + 0.2 * sin(u_time * (1.0 + fract(sr * 13.0) * 2.0) + sr * 40.0);
-    vec3 tint = L(mix(vec3(0.8, 0.88, 1.0), vec3(1.0, 0.93, 0.85), fract(sr * 71.0)));
-    // at a dark site the top of the population splits into its two real color
-    // classes \u2014 hot blue-white and cool amber \u2014 instead of a uniform grey
-    tint = mix(tint, L(mix(vec3(0.60, 0.76, 1.00), vec3(1.00, 0.78, 0.55),
-                           step(0.5, fract(sr * 71.0)))),
-               deep * smoothstep(0.70, 0.92, m) * 0.85);
-    // atmospheric extinction: near the skyline stars redden and dim rather
-    // than switching off (the suburban horizon keeps its old hard fade)
-    tint *= mix(vec3(1.0), vec3(0.95, 0.72, 0.52), deep * smoothstep(0.30, 0.02, h));
-    // stars reach the skyline at a dark site; under light pollution the
-    // horizon dome still swallows the lowest ones (0.16 is the old suburban
-    // behavior, kept exactly)
-    // the lower edge dips below the horizon at a dark site, so the grain meets
-    // the skyline instead of stopping on a visible line just above it
-    float horizonGate = smoothstep(mix(0.02, -0.02, deep), mix(0.16, 0.05, deep), h);
-    float vis = star * twinkle * starF
-              * horizonGate
-              * clamp(1.0 - u_cover * 1.4, 0.0, 1.0) * (1.0 - gloom);
-    sky += tint * vis * STAR_LUM;
-    // a star's blue or amber is genuinely outside sRGB \u2014 the strongest claim here
-    wide = max(wide, vis * 0.9);
-
-    // the Milky Way shares the star field's occlusion exactly \u2014 same night, same
-    // cloud, same gloom \u2014 so it is gated here rather than duplicating all of it
-    float mwGate = starF * horizonGate
-                 * clamp(1.0 - u_cover * 1.4, 0.0, 1.0) * (1.0 - gloom);
-    float mw = mwHere * mwGate;
-
-    // \u2500\u2500 Second, finer star layer: the unresolved-into-resolved crowd \u2500\u2500
-    // One star per cell tops out the density the main grid can reach, and a real
-    // dark-sky band is grain, not a ceiling. A denser grid of small faint stars
-    // fills in underneath: thickest inside the band, spreading over the whole
-    // sky as the site darkens. Scaled by deep so it is *exactly* zero at Bortle
-    // 6 and up \u2014 the default sky never pays for it or shows it \u2014 and fades in
-    // continuously below.
-    if (deep > 0.0) {
-      vec2 sg2 = starGrid(rd) * 158.0;
-      vec2 cell2 = floor(sg2);
-      float sr2 = hash12(cell2 + 19.19);
-      vec2 off2 = (vec2(hash12(cell2 + 5.1), hash12(cell2 + 9.7)) - 0.5) * 0.88;
-      float d2 = length(fract(sg2) - 0.5 - off2);
-      float mag2 = pow(sr2, 6.0);
-      // how far down the population this site+direction reaches: the band shows
-      // most of it, the dark sky beside it a decent fraction
-      // in-band reach tops out near half the cells: any denser and the grains
-      // sit inside each other's contrast radius and fuse into a plateau
-      // the band term starts a little above the profile's skirt, so the deep
-      // wings do not smear the band's density gain over the whole sky
-      float reach = deep * (0.16 + 0.46 * clamp(mwBase * 1.2 - 0.10, 0.0, 1.0))
-                  * (1.0 - 0.60 * mwRift);
-      float c2 = pow(1.0 - 0.88 * reach, 6.0);
-      float shows2 = smoothstep(c2 * 0.6, c2 * 1.9 + 0.003, mag2);
-      float m2 = clamp((mag2 - c2) / max(1.0 - c2, 0.2), 0.0, 1.0);
-      // small and dim on purpose: these read as texture between the resolved
-      // stars, not as a second population of discs
-      // radius floor: cells are ~6px, so anything under ~0.12 cell radius
-      // starts skipping pixel centers and the population thins out unseen
-      float radius2 = mix(0.15, 0.26, m2);
-      // brightened inside the band \u2014 the cutoff has no depth left to give at a
-      // dark site, so the density contrast is carried by amplitude \u2014 and cut
-      // by the Rift, which stands in front of these stars too. The boost is
-      // moderate on purpose: pushed harder, the grains merge into a texture
-      // and stop reading as stars at all
-      float amp2 = mix(0.06, 0.42, m2 * m2) * deep
-                 * (1.0 + 1.6 * clamp(mwBase - 0.08, 0.0, 1.2)) * (1.0 - 0.75 * mwRift);
-      float star2 = starDisc(d2, radius2, 158.0, rd) * amp2 * shows2;
-      vec3 tint2 = L(mix(vec3(0.84, 0.89, 1.0), vec3(1.0, 0.93, 0.87), fract(sr2 * 53.0)));
-      sky += tint2 * star2 * mwGate * STAR_LUM;
-      wide = max(wide, star2 * mwGate * 0.5);
-
-      // Third grid, band-only: the near-continuous sand of the star clouds.
-      // One dim, half-resolved star per finer cell; the sky outside the band
-      // never evaluates it, and the default sky never reaches here at all
-      float band3 = deep * clamp(mwBase * 1.1 - 0.12, 0.0, 1.0) * (1.0 - 0.85 * mwRift);
-      if (band3 > 0.0) {
-        vec2 sg3 = starGrid(rd) * 258.0;
-        vec2 cell3 = floor(sg3);
-        float sr3 = hash12(cell3 + 41.7);
-        vec2 off3 = (vec2(hash12(cell3 + 13.1), hash12(cell3 + 27.9)) - 0.5) * 0.86;
-        float d3 = length(fract(sg3) - 0.5 - off3);
-        float mag3 = pow(sr3, 4.0);
-        // visible fraction is 0.30*band3 exactly (the pow4 cancels against the
-        // mag3 distribution): a third of the cells lit keeps the grains
-        // separable \u2014 at 90% they fuse into a plateau and stop reading as stars
-        float c3 = pow(1.0 - 0.40 * min(band3, 1.0), 4.0);
-        float shows3 = smoothstep(c3 * 0.6, c3 * 1.9 + 0.003, mag3);
-        float m3 = clamp((mag3 - c3) / max(1.0 - c3, 0.25), 0.0, 1.0);
-        // radius floor matters: these cells are ~3.6px, so a disc under ~0.2
-        // cell radius falls between pixel centers and never draws at all
-        // deliberately just under the eye's "one star" threshold: this layer is
-        // the sand between the countable stars, not a third countable class
-        float star3 = starDisc(d3, mix(0.22, 0.36, m3), 258.0, rd)
-                    * mix(0.10, 0.25, m3 * m3) * band3 * shows3
-                    * (1.0 - 0.78 * mwRift);
-        vec3 tint3 = L(mix(vec3(0.86, 0.90, 1.0), vec3(1.0, 0.94, 0.88), fract(sr3 * 37.0)));
-        sky += tint3 * star3 * mwGate * STAR_LUM;
-        wide = max(wide, star3 * mwGate * 0.4);
-      }
-    }
-
-    if (mw > 0.0001) {
-      // Colour follows the band's own structure: lavender through the body of
-      // the band, pink-magenta where the bulge swells (reddened by its own
-      // dust), blue out along the thin reaches \u2014 the hue map of a long-exposure
-      // photograph, carried well below photographic saturation. Light pollution
-      // then does what it does to everything \u2014 washes the colour out and pulls
-      // it toward the sky glow \u2014 so the same slider that thins the stars also
-      // drains the band.
-      vec3 core = vec3(1.00, 0.62, 0.80);        // the bulge, reddened by its own dust
-      vec3 body = vec3(0.63, 0.54, 0.94);        // the band's lavender midriff
-      vec3 edge = vec3(0.38, 0.52, 1.00);        // hot young stars out along the arms
-      float dens = clamp(mwHere / max(u_sky.y, 1e-4), 0.0, 1.0);
-      vec3 mwCol = mix(edge, body, smoothstep(0.03, 0.40, dens));
-      mwCol = mix(mwCol, core, mwBulge * smoothstep(0.20, 0.75, dens));
-      float wash = clamp((u_sky.x - 2.0) / 5.0, 0.0, 1.0);
-      mwCol = mix(mwCol, vec3(0.74, 0.75, 0.70), wash * 0.8);
-      // Only the unresolved remainder \u2014 the stars carry the rest. Kept low, and
-      // weighted toward the dense parts, so it does not flatten into fog.
-      sky += L(mwCol) * mw * (0.30 + 0.70 * dens) * 0.050;
-      // the bulge carried as luminance too, so the swelling reads as light and
-      // not only as width (rift-cut inside milkyWayBand)
-      sky += L(mix(core, vec3(0.74, 0.75, 0.70), wash * 0.8)) * mwGlow * mwGate * 0.047;
-      wide = max(wide, mw * 0.22);
-    }
-
-    // \u2500\u2500 Aurora \u2500\u2500
-    // Light in the upper air, so it shares the stars' night and cloud \u2014 and
-    // is drawn after them: the curtains hang in front of the star field
-    if (u_aurora > 0.001) {
-      vec3 au = aurora(rd, u_aurora) * mwGate * AURORA_LUM;
-      sky += au;
-      // its green and its red are both well outside sRGB
-      wide = max(wide, min(max(max(au.r, au.g), au.b), 1.0) * 0.8);
-    }
-  }
-
-  // \u2500\u2500 Moon \u2500\u2500
-  // Where the ephemeris puts it, lit by the sun from where the sun actually
-  // is: the disc is drawn as a sphere, so the terminator's curve and which
-  // limb is bright follow from the two positions \u2014 a thin crescent with its
-  // horns away from the sun, a gibbous moon, a full one. Up by day as well,
-  // where the lit face still shows against the blue and the dark face does
-  // not. Every contribution below carries vis, so a zero vis is an exact no-op
-  vec3 moonDir = dirFromAngles(u_moon.x, u_moon.y);
-  float moonUp = smoothstep(-0.03, 0.03, moonDir.y);
-  float moonVis = moonUp * clamp(1.0 - u_cover * 0.9 - gloom, 0.0, 1.0);
-  // how much moonlight there is for the clouds and the night: a full moon
-  // high up gives all of it, a crescent a sliver, a set moon none \u2014 with a
-  // floor for the starlight and airglow a night keeps regardless. u_moon.z
-  // already carries an eclipse (see bind), so a moon in the Earth's shadow
-  // leaves the night nearly as dark as a new one
-  float nightM = nightF * mix(0.3, 1.0, moonUp * u_moon.z);
-  float moonAng = acos(clamp(dot(rd, moonDir), -1.0, 1.0));
-  // for the clouds: how much of the moon's light a thin cloud this far from
-  // it carries on forward \u2014 not cut by the cover, since the cloud is the
-  // thing in front \u2014 and the corona it is colored with
-  // Measured from the limb, not the centre: the disc is drawn some ten times
-  // its real size, and a glow peaking at its centre put a hot spot inside a
-  // moon behind a cloud, with the corona's rings inside the disc
-  float moonLimb = max(moonAng - 0.046, 0.0);
-  g_moonFwd = moonUp * u_moon.z * nightF
-            * (exp(-moonLimb / 0.03) * 1.6 + exp(-moonLimb / 0.13) * 0.65 + exp(-moonLimb / 0.40) * 0.12);
-  g_corona = corona(moonLimb);
-  // the sun's, likewise from its limb (the drawn disc's flat core reaches
-  // about 0.035 rad out at the default size, u_sunLook.w as drawn) and not
-  // cut by the cover. Within ten degrees or so; past fifteen there is
-  // nothing a thin cloud makes of it
-  float sunLimb = max(acos(clamp(dot(rd, sunDir), -1.0, 1.0)) - u_sunLook.w, 0.0);
-  g_sunLimb = sunLimb;
-  g_sunFwd = dayF * smoothstep(-0.02, 0.08, sunEl)
-           * (exp(-sunLimb / 0.10) + exp(-sunLimb / 0.20) * 0.40)
-           * smoothstep(0.30, 0.18, sunLimb);
-  g_sunCorona = corona(sunLimb);
-  if (moonVis > 0.0 && skyLight) {
-    float ang = moonAng;
-    float moon = smoothstep(0.048, 0.043, ang);
-    vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), moonDir) + vec3(1e-6, 0.0, 0.0));
-    vec3 up = cross(moonDir, right);
-    float vis = moonVis;
-
-    // Moon-fixed frame: the ray projected onto the disc plane, in units of the
-    // disc radius, x toward the right of the sky and y up. The face is drawn
-    // in this frame, so it stays glued to the surface however the camera
-    // swings (and turns with the moon's position the way the real face does
-    // against the horizon).
-    vec2 muv = vec2(dot(rd, right), dot(rd, up)) / 0.048;
-    // the surface under this ray, the disc being the near face of a sphere:
-    // its normal, the cosine of the sun's incidence on it and of our view of it
-    float rr = min(dot(muv, muv), 1.0);
-    float mu = sqrt(1.0 - rr);
-    vec3 nrm = right * muv.x + up * muv.y - moonDir * mu;
-    float mu0 = dot(nrm, sunDir);
-    // Lunar regolith reflects by Lommel-Seeliger, not Lambert: 2\xB7\u03BC0/(\u03BC0+\u03BC),
-    // which is flat across a full moon (no limb darkening \u2014 the full moon is a
-    // flat disc, famously) and falls to nothing at the terminator with the
-    // slow gradient a crescent shows. The surge near full is the opposition
-    // effect, what makes a full moon so much brighter than two half moons
-    // the shape is the phase's, not the light's: take the eclipse back out
-    float phase = u_moon.z / (1.0 - 0.9 * u_moonEclipse);
-    float ls = max(mu0, 0.0) * 2.0 / max(mu0 + mu, 1e-3);
-    ls *= 1.0 + 0.5 * smoothstep(0.7, 1.0, phase);
-    float lit = moon * ls;
-
-    // \u2500\u2500 the Earth's shadow \u2500\u2500
-    // In an eclipse the umbra crosses the face as a circle near three times
-    // the moon's width, its centre the point opposite the sun \u2014 which, seen
-    // on the disc, lies the way the sun's direction leans off it, so the
-    // shadow bites in from the limb the moon is moving toward (its east) and
-    // its curved edge is the Earth's own outline. How far it reaches is
-    // set by the coverage the ephemeris gives, not by the shader's
-    // geometry: the drawn disc is ten times its real size and the sun here
-    // is a coarser sun. Inside it, sunlight bent through every sunset on
-    // the Earth's rim: dim, copper, darker toward the shadow's middle. Just
-    // outside, the penumbra takes a little off
-    float umbra = 0.0, deep = 0.0, penDim = 0.0;
-    if (u_moonEclipse > 0.0) {
-      vec2 toShadow = normalize(-vec2(dot(sunDir, right), dot(sunDir, up)) + vec2(1e-7, 0.0));
-      const float UMBRA_R = 2.7;          // in moon radii, about
-      // where the edge crosses the line to the shadow's centre, +1 at the
-      // first touch to \u22121 at the last: the inverse of the two circles'
-      // overlap, fitted to within half a percent of the disc. Pushed on past
-      // the far limb as totality comes, so the soft edge leaves no lit rim
-      float t = pow(max(1.0 - u_moonEclipse, 1e-6), 0.6667) - pow(max(u_moonEclipse, 1e-6), 0.6667);
-      float edge = -0.0633 + 0.9666 * t + 0.0601 * t * t - 0.35 * smoothstep(0.96, 1.0, u_moonEclipse);
-      float dist = length(muv - toShadow * (UMBRA_R + edge));
-      umbra = smoothstep(UMBRA_R + 0.2, UMBRA_R - 0.2, dist);
-      deep = clamp((UMBRA_R - dist) / 1.8, 0.0, 1.0);
-      penDim = smoothstep(UMBRA_R + 1.8, UMBRA_R, dist) * smoothstep(0.0, 0.05, u_moonEclipse);
-    }
-
-    // \u2500\u2500 the face \u2500\u2500
-    // The near side's maria, where they are: the large dark basins as
-    // ellipses with noise-torn edges, over a fine grain of highland. Read
-    // only through the disc, so off it none of this runs
-    float albedo = 1.0;
-    if (moon > 0.0) {
-      vec2 q = muv + (fbm4(muv * 2.6 + 3.0) - 0.5) * 0.18;   // torn edges
-      float m = 0.0;
-      #define MARE(cx, cy, rx, ry, k) { vec2 e = (q - vec2(cx, cy)) / vec2(rx, ry); m += k * smoothstep(1.25, 0.75, dot(e, e)); }
-      MARE(-0.55,  0.12, 0.34, 0.44, 0.55)   // Oceanus Procellarum
-      MARE(-0.24,  0.48, 0.30, 0.22, 0.62)   // Imbrium
-      MARE( 0.22,  0.42, 0.18, 0.17, 0.62)   // Serenitatis
-      MARE( 0.42,  0.12, 0.22, 0.20, 0.58)   // Tranquillitatis
-      MARE( 0.62, -0.22, 0.14, 0.21, 0.52)   // Fecunditatis
-      MARE( 0.45, -0.37, 0.11, 0.11, 0.50)   // Nectaris
-      MARE(-0.30, -0.32, 0.21, 0.15, 0.52)   // Nubium
-      MARE(-0.52, -0.44, 0.10, 0.10, 0.50)   // Humorum
-      MARE( 0.76,  0.30, 0.10, 0.13, 0.62)   // Crisium
-      MARE(-0.10,  0.78, 0.45, 0.07, 0.42)   // Frigoris
-      #undef MARE
-      m = min(m, 1.0);
-      // the highlands: bright, cratered \u2014 a grain, and a few bright ray craters
-      float grain = fbm4(muv * 9.0 + 17.0) - 0.5;
-      float tycho = exp(-dot(muv - vec2(-0.16, -0.72), muv - vec2(-0.16, -0.72)) / 0.0025) * 0.35
-                  + exp(-dot(muv - vec2(0.36, -0.08), muv - vec2(0.36, -0.08)) / 0.0012) * 0.2;
-      albedo = mix(1.0, 0.52, m) * (1.0 + grain * 0.22) + tycho;
-      // shadows lengthen toward the terminator and the relief comes out
-      albedo *= 1.0 + (fbm(muv * 14.0 + 41.0) - 0.5) * 0.5 * smoothstep(0.5, 0.0, mu0);
-    }
-
-    // Earthshine. The shadowed disc is rock, not glass: it occludes the stars
-    // behind it (a replace, not an add) and holds a faint blue-grey glow of
-    // sunlight bounced off the Earth, far under the lit face, strongest when
-    // the Earth is fullest from there \u2014 at a thin crescent. The occlusion
-    // saturates early so a clear-night vis of 0.9 does not leak 10% of every
-    // star through the rock, yet it still follows vis down under cloud so a
-    // heavy overcast dims the disc away instead of punching a dark hole in
-    // the cloud glow. By day the sky in front of it outshines it and the dark
-    // face is not there at all.
-    vec3 shine = L(vec3(0.62, 0.68, 0.78)) * albedo * 0.012 * (1.4 - phase) * MOON_LUM;
-    // (none on the shadowed part: the Earth turns its night side to it)
-    sky = mix(sky, shine * (1.0 - umbra), moon * smoothstep(0.0, 0.55, vis) * nightF);
-
-    // The lit face. Held just over the tone curve's knee, not blown out: a
-    // moon that saturates to paper white loses its seas and reads as a disc
-    // of paper, which is exactly what it did. By day the daylit sky in front
-    // takes the edge off it \u2014 a white about a cloud's
-    float face = 0.42 * mix(0.55, 1.0, nightF);
-    // the shadowed part in linear light, already dim: the outer umbra a
-    // lighter orange, its middle a deep brick red. Lit from all round the
-    // Earth's rim rather than from the sun's side, so not by ls. While part
-    // of the face is still in sunlight the eye is held by it and the shadow
-    // reads near black; only in totality does the copper come up
-    vec3 copper = mix(vec3(0.70, 0.17, 0.04) * 1.3, vec3(0.50, 0.07, 0.02) * 0.6, deep)
-                * 0.16 * mix(0.3, 1.0, smoothstep(0.9, 1.0, u_moonEclipse)) * moon;
-    vec3 faceCol = L(vec3(1.0, 0.97, 0.90)) * lit * (1.0 - 0.4 * penDim);
-    sky += mix(faceCol, copper, umbra) * albedo * vis * MOON_LUM * face;
-    lit *= 1.0 - umbra * 0.9;
-
-    // Bloom: a little scatter around the lit limb, warm like the light that
-    // causes it, growing with the phase. Kept small \u2014 a wide halo is what a
-    // camera sees, not an eye, and it swallowed the disc
-    vec2 litDir = normalize(vec2(dot(sunDir, right), dot(sunDir, up)) + vec2(1e-5, 0.0));
-    float sideW = 0.5 + 0.5 * dot(muv, litDir) / max(length(muv), 1e-3);
-    sideW = 0.12 + 0.88 * sideW;
-    float rim = exp(-max(ang - 0.045, 0.0) * 55.0) * (1.0 - moon) * (0.1 + 0.9 * u_moon.z)
-              * (1.0 - 0.85 * u_moonEclipse);
-    sky += L(vec3(1.0, 0.95, 0.87)) * rim * sideW * 0.10 * vis * nightF;
-    // a whisper of scattered moonlight haze just past the limb, all around
-    sky += L(vec3(0.45, 0.55, 0.75)) * exp(-max(ang - 0.045, 0.0) * 11.0)
-         * (1.0 - moon) * 0.025 * vis * u_moon.z * nightF;
-    wide = max(wide, max(lit * 0.5, rim * sideW * 0.10) * vis * 0.7);
-  }
-
-  // \u2500\u2500 Meteors \u2500\u2500
-  float meteorVis = starF * clamp(1.0 - u_cover * 1.2, 0.0, 1.0) * (1.0 - gloom);
-  if (meteorVis > 0.0 && skyLight) {
-    vec3 m = meteorStreak(rd, u_time, u_sky.z, u_sky.w, u_radiant);
-    float mi = max(max(m.r, m.g), m.b);
-    if (mi > 0.0001) {
-      float vis = meteorVis;
-      // burns hot enough to claim gamut like the other light sources
-      sky += L(m) * vis * STAR_LUM * 0.85;
-      wide = max(wide, mi * vis * 0.85);
-    }
-  }
-
-  // \u2500\u2500 Sun (an overexposed blowout. The core saturates flat, the edge falls off steeply) \u2500\u2500
-  float sunVis = smoothstep(-0.06, 0.06, sunEl)
-               * clamp(1.0 - u_cover * 0.75 - gloom * 0.95, 0.0, 1.0);
-  float sunAng = acos(clamp(dot(rd, sunDir), -1.0, 1.0));
-  if (sunVis > 0.0) {
-    vec3 sunCol = L(mix(vec3(1.0, 0.98, 0.92), vec3(1.05, 0.6, 0.3), sunsetF));
-    // gain the core and clamp \u2192 produces a flat, saturated white patch at the
-    // center. Its falloff (900 by default) sets how wide it is drawn
-    float core = clamp(exp(-sunAng * sunAng * u_sunLook.x) * 2.2, 0.0, 1.0);
-    // At the horizon the disc itself is dimmed and reddened by the air it
-    // comes through \u2014 an orange you can look at, not a white you cannot.
-    // The blowout is kept for a sun with any height
-    float low = smoothstep(0.14, -0.02, sunEl);
-    vec3 disc = mix(vec3(SUN_LUM), L(vec3(1.0, 0.42, 0.16)) * SUN_LUM * 0.12, low);
-    sky = mix(sky, disc, core * sunVis);
-    // keep the surrounding bleed subtle (a scattering halo), as strong as the glare asks
-    float halo = exp(-sunAng * 4.0) * u_sunLook.z;
-    sky += sunCol * halo * 0.22 * sunVis * HALO_LUM;
-    // no sunsetF gate: at midday sunCol is near-white and the widening is
-    // self-cancelling, so this only bites once the halo has turned orange.
-    // halo carries the same 0.22 as its bleed \u2014 see the invariant above
-    wide = max(wide, max(core, halo * 0.22) * sunVis * 0.6);
-  }
-
-  // night city lights (a warm glow along the horizon \u2014 a Tokyo-like sky)
-  // 0.4 at Bortle 6, which is what this has always drawn; nothing at Bortle 1
-  sky += L(vec3(0.26, 0.16, 0.09)) * exp(-h * 8.0) * starF
-       * (0.4 * (u_sky.x - 1.0) / 5.0) * (1.0 - gloom * 0.6);
-
-  // airglow: at a truly dark site the horizon carries a faint green-grey rim of
-  // atmospheric chemiluminescence instead of city light. A thin rim \u2014 a fat
-  // scale height reads as haze and swallows the lowest stars. Shares the second
-  // star layer's gate, so it is exactly absent at Bortle 6 and up.
-  float agDeep = clamp((6.0 - u_sky.x) / 5.0, 0.0, 1.0);
-  if (agDeep * starF > 0.0 && skyLight) {
-    // rippled around the compass \u2014 real airglow hangs in uneven waves, and a
-    // uniform rim reads as a printed strip. Seeded off the horizontal ray
-    // components, so it is seamless in azimuth and pinned as the view swings
-    float agN = fbm2(vec2(rd.x, rd.z) * 2.5 + 31.0);
-    sky += L(vec3(0.30, 0.52, 0.38)) * exp(-h * (9.0 + 7.0 * agN)) * starF
-         * (0.07 * (0.55 + 0.90 * agN) * agDeep)
-         * clamp(1.0 - u_cover * 1.2, 0.0, 1.0) * (1.0 - gloom);
-
-    // \u2500\u2500 Zodiacal light \u2500\u2500
-    // Sunlight off the dust that lies in the plane of the planets: at a dark
-    // site, once twilight has gone, a faint cone leans up from where the sun
-    // went down (and, before dawn, from where it will rise), along the
-    // ecliptic. The ecliptic is taken as the sun's own path across the sky \u2014
-    // its daily arc about the pole \u2014 which is what sets the cone's lean.
-    // Gone again once the sun is far enough down that the dust near it has set
-    float zl = smoothstep(-0.16, -0.28, sunEl) * smoothstep(-0.60, -0.40, sunEl);
-    if (zl > 0.0) {
-      const vec3 POLE = vec3(0.0, 0.695, 0.719);     // a mid-northern latitude's celestial pole
-      vec3 along = normalize(cross(sunDir, POLE) + vec3(1e-6));
-      if (along.y < 0.0) along = -along;              // the branch that rises
-      vec3 off = normalize(cross(sunDir, along));
-      float u = atan(dot(rd, along), dot(rd, sunDir));   // up the ecliptic from the sun
-      float v = dot(rd, off);                            // off the plane
-      float halfW = 0.40 * (1.0 - clamp(u, 0.0, 1.4) / 1.8);
-      float cone = exp(-max(u, 0.0) * 1.4) * exp(-v * v / (halfW * halfW)) * smoothstep(0.0, 0.15, u);
-      sky += L(vec3(0.72, 0.75, 0.86)) * cone * 0.075 * zl * agDeep * starF
-           * smoothstep(0.0, 0.03, h) * clamp(1.0 - u_cover * 1.2, 0.0, 1.0) * (1.0 - gloom);
-    }
-  }
-
-  // \u2500\u2500 Lightning (computed before the clouds so it lights them too) \u2500\u2500
-  float flash = 0.0;
-  // the slot and its phase are read again after the clouds, for the bolt
-  float ltCell = floor(u_time * 0.55);
-  float ltPh = fract(u_time * 0.55);
-  {
-    float p1 = hash11(ltCell);
-    float thresh = mix(1.05, 0.55, u_thunder);   // never fires when thunder=0
-    if (p1 > thresh) {
-      flash = exp(-ltPh * 9.0) * (0.65 + 0.35 * sin(ltPh * 70.0 + p1 * 30.0));
-    }
-  }
-
-  // \u2500\u2500 Clouds, precipitation: back to display space \u2500\u2500
-  // From here to the snow, every step is an overlay() \u2014 a wash authored as a
-  // display-space blend \u2014 save the one halo marked below. overlay() pays an
-  // encode and a decode (six pow()s) per call, per pixel, and back to back the
-  // decode of one only feeds the encode of the next. So this whole stretch
-  // stays encoded as disp and pays the pair once. That is exact, not an
-  // approximation: encodeSrgb(L(x)) is x for any x >= 0, and a mix() of
-  // non-negative colors with a weight in 0..1 cannot leave that range \u2014 every
-  // alpha below is within 0..1 and every color non-negative.
-  disp = encodeSrgb(sky);
-
-  // \u2500\u2500 Shared setup for the cloud layers (intersection of view ray \xD7 cloud plane) \u2500\u2500
-  float rdY = max(rd.y, 0.03);
-  float horizonFade = smoothstep(0.0, 0.24, rd.y);
-  float az = atan(rd.x, rd.z);
-  // the cloud plane's coordinate system is world xz; fold the sun direction onto the same plane
-  vec2 ldir = normalize(sunDir.xz + vec2(1e-4, 1e-4));
-  // display-encoded: this tints the cloud palette, which is authored there
-  vec3 cloudSun = mix(vec3(1.05, 1.0, 0.95), vec3(1.15, 0.50, 0.22), sunsetF * min(u_sunset.x, 1.0));
-  cloudSun = mix(cloudSun, cloudSun * vec3(1.0, 0.78, 0.62), sunsetF * clamp(u_sunset.x - 1.0, 0.0, 1.0) * 0.6);
-  // and redder still once the sun is under: what still reaches the high clouds has come the long way
-  cloudSun *= mix(vec3(1.0), vec3(1.0, 0.72, 0.58), smoothstep(0.02, -0.06, sunEl));
-
-  // the cloud plane's projection scale (= altitude). Higher layers are larger, so the same lump looks smaller
-  const float ALT_HIGH = 3.2;
-  const float ALT_MID = 1.8;
-  const float ALT_LOW = 0.95;
-  // The cumulus's base plane, and the size of its lumps. A plane's alt sets
-  // both how far off a lump at a given elevation is and, the field being one
-  // unit to a feature, how big it is against that distance \u2014 so read at
-  // ALT_LOW \xD7 2.5 with the field at its own size, a lump was a fifth of the
-  // base's height across and a fair sky came out a scatter of white flecks,
-  // an altocumulus. A fair-weather cumulus is about as wide as its base is
-  // high or more (a base a kilometre and a half up, lumps one to three
-  // across), so the field is read CU_L times coarser: the plane at alt / CU_L
-  // and the wind's offset with it, which leaves the lumps where they were in
-  // the world and moving across the sky at the same rate, only CU_L times
-  // larger (and the motion a sky cache reads, k / alt, unchanged)
-  const float CU_L = 2.0;
-  const float CU_ALT = ALT_LOW * 2.5 / CU_L;
-  // drawn out along the wind (x on the plane), a lump a little longer than
-  // it is broad, as the shear drags its turrets out
-  const float CU_STR = 1.15;
-  // the top of the slab over the base, as a fraction of the base's height:
-  // as deep again, a mediocris about as tall as it is wide. The climb
-  // between the planes is read at four heights (see the cumulus), and once
-  // the shift between two of them outgrows a lump the climb steps over it \u2014
-  // a crown floating clear above its base. So the depth is held to at most
-  // CU_KF field units of shift in all, a lump and a half, which takes over
-  // from some forty degrees down: the far lumps are drawn shallower than
-  // they stand, still one cloud each
-  const float CU_K = 1.0;
-  const float CU_KF = 2.0;
-  // how far the crown is carried downwind over its base, per unit of the
-  // slab's depth: the wind aloft is the stronger, so a lump leans with it
-  const float CU_LEAN = 0.35;
-  // how far under the threshold the base's density is read (its early-out
-  // set below that), for the climb and the fractus's gate
-  const float CU_M = 0.15;
-  // how the lump narrows as it climbs: at height u (of the slab) it
-  // reaches as far as the density stands CU_W u\xB2 over the threshold
-  const float CU_W = 0.06;
-  // how far from the sun a lump is lit from behind (keep backlitInView's
-  // cumulus gate at the same reach): CU_BACK under a low sun, out to
-  // CU_BACK_DAY under one well up, which models a lump's far side wherever
-  // the eye looks across the lump toward it
-  const float CU_BACK = 1.0;
-  const float CU_BACK_DAY = 1.3;
-  // the veil of fibres round a lump: how far out it reaches (in depth under
-  // the dome), how much further per unit of the lumps' fall downwind, and its
-  // alpha at its thickest
-  const float CU_FR = 0.16;
-  const float CU_FTAIL = 0.10;
-  const float CU_FV = 0.36;
-  // a cloud genus with amount 0 is skipped entirely \u2014 a clear sky costs almost nothing.
-  // So is every plane layer below the horizon: each one's alpha carries
-  // horizonFade, which is exactly zero there (half of every skybox bake)
-  bool above = horizonFade > 0.0;
-  float ramp = 0.08 + 0.14 * (1.0 - rdY);   // widen near the horizon to suppress aliasing
-
-  // In the split variant the stack accumulates as one wash (see OVER). Mode 0
-  // evaluates it here and applies it below; mode 1 evaluates it and stops
-  // there, writing it out for a later composite; mode 2 skips it and reads
-  // that composite instead \u2014 which is why every layer's gate carries stack.
-  vec3 cC = vec3(0.0);
-  float cT = 1.0;
-  bool stack = CLOUD_STACK;
-
-  // \u2500\u2500 High layer, 5000\u201313000m \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
-  // Cirrus Ci (mare's tail) \u2014 the first to blush pink at magic hour
-  if (u_high.x > 0.001 && above && stack) {
-    // the extra x-crawl rides u_windOff too (see cloudField): 0.14 matches
-    // the old u_time \xD7 0.004 at light wind, and speeds up when it blows
-    float f = filament(planeUV(rd, rdY, ALT_HIGH, u_windOff * 0.3) + vec2(u_windOff * 0.14, 0.0));
-    vec3 col = mix(vec3(1.0), vec3(1.05, 0.62, 0.55), sunsetF);
-    col = mix(vec3(0.25, 0.30, 0.45), col, max(dayF, sunsetF));
-    OVERM(col, f * u_high.x * 0.72 * horizonFade * (1.0 - gloom * 0.8), vec2(0.44, 0.045) / ALT_HIGH);
-  }
-  // \u2500\u2500 Contrails \u2500\u2500
-  // A jet's trail: a line drawn across the high sky from a point, lengthening
-  // at the plane's speed \u2014 thin and sharp just behind it, spreading into a
-  // soft band and dissolving over the minutes after, uneven along its length
-  // where the air was drier. One plane per slot of the clock, on a heading of
-  // its own, as often as the amount asks
-  if (u_contrails > 0.001 && above && stack) {
-    const float SLOT = 240.0;
-    const float SPEED = 0.06;                       // sky-plane units per second
-    // no wind in the projection: the trail is a placed thing, not a texture,
-    // and the wind's offset would carry its start off the sky
-    vec2 uv = rd.xz / rdY * (ALT_HIGH * 1.1);
-    vec3 col = mix(vec3(1.0), vec3(1.05, 0.62, 0.55), sunsetF);
-    col = mix(vec3(0.25, 0.30, 0.45), col, max(dayF, sunsetF));
-    // two planes on clocks half a slot apart, so at full there is always a
-    // trail in some state across the sky, and the sky is never bare between
-    for (int k = 0; k < 2; k++) {
-      float tk = u_time + float(k) * SLOT * 0.5;
-      float slot = floor(tk / SLOT) + float(k) * 977.0;
-      if (hash11(slot * 3.7) >= u_contrails) continue;
-      // the plane has been flying for a minute already when its slot opens,
-      // with that much trail behind it, so a first frame is not an empty sky
-      float age = fract(tk / SLOT) * SLOT + 60.0;
-      float th = hash11(slot * 5.3) * 6.2831853;
-      vec2 dir = vec2(cos(th), sin(th));
-      vec2 rel = uv - (vec2(hash11(slot * 7.9), hash11(slot * 9.1)) - 0.5) * 5.0;
-      float s = dot(rel, dir) + 2.5;                // along the trail, from where it began
-      float n = dot(rel, vec2(-dir.y, dir.x));      // across it
-      float head = age * SPEED;                     // where the plane is now
-      if (s > 0.0 && s < head) {
-        float since = (head - s) / SPEED;           // seconds since the plane was here
-        float w = 0.012 + since * 0.0004;           // the ice drifts apart
-        float body = exp(-n * n / (w * w)) * exp(-since / 150.0);
-        body *= 0.55 + 0.45 * vnoise(vec2(s * 6.0, slot));
-        OVERM(col, body * 0.75 * horizonFade * (1.0 - gloom * 0.8), vec2(0.0));
-      }
-    }
-  }
-  // Cirrostratus Cs (veil cloud) \u2014 a thin veil across the whole sky. Haloes the sun
-  if (u_high.y > 0.001 && stack) {
-    // the halo below is sky-side and still shows under the horizon; the veil does not
-    if (above) {
-      vec2 s = stratiform(planeUV(rd, rdY, ALT_HIGH * 0.5, u_windOff * 0.3), 0.35, 0.0);
-      vec3 col = mix(vec3(0.86, 0.89, 0.95), vec3(1.02, 0.80, 0.72), sunsetF);
-      // At night the veil is lit by the moon: a little everywhere, and far
-      // more toward it, where the crystals send its light on forward \u2014 the
-      // grey-blue glow a moonlit veil hangs across the whole sky. A dark veil
-      // under a moon only showed its halo as a ring round a hole
-      float moonLit = moonVis * u_moon.z * nightF;
-      vec3 nightCol = vec3(0.22, 0.26, 0.38) * (1.0 + moonLit * (0.9 + 2.4 * exp(-moonAng * 2.2)));
-      col = mix(nightCol, col, max(dayF, sunsetF * 0.8));
-      OVERM(col, s.x * u_high.y * 0.45 * (1.0 + moonLit * 0.5) * horizonFade, MV_STRAT(ALT_HIGH * 0.5, 0.3));
-    }
-    // the 22\xB0 halo (refraction through ice crystals). Added light, so it is the
-    // one term in this stretch that has to leave display space \u2014 and only on
-    // the ring itself, where there is something to add
-    vec3 halo = iceHalo(rd, el, sunDir, sunAng, sunVis, moonDir, moonAng, moonVis, nightF);
-    float haloAmt = halo.r + halo.g + halo.b;
-    // Mode 0 only: it sits between layers, so the washes so far are applied
-    // first and the stack starts over above it. Mode 1 cannot draw it (it has
-    // no sky to add to); mode 2 lays it under the whole stack instead
-    if (haloAmt > 0.0 && u_cloudMode < 0.5) {
-      disp = disp * cT + cC;
-      cC = vec3(0.0);
-      cT = 1.0;
-      disp = encodeSrgb(L(disp) + halo);
-    }
-  }
-  // Cirrocumulus Cc (mackerel sky) \u2014 fine grains packed densely up high
-  if (u_high.z > 0.001 && above && stack) {
-    vec4 g = flocks(planeUV(rd, rdY, ALT_HIGH * 5.5, u_windOff * 0.3), 3.6, 1.0, 0.16, u_high.z, 3.0, ldir, false, planeFoot(rd, rdY, ALT_HIGH * 5.5));
-    vec3 col = cloudColor(g.w, g.y, 0.12, dayF, nightM, sunsetF, flash, gloom, 0.5, cloudSun, 1.0);
-    OVERM(col, g.x * horizonFade, MV_PLANE(ALT_HIGH * 5.5, 0.3));
-  }
-  // The parhelia, once all the ice is down and with every water cloud still to
-  // come, which hide them. The composite has no such place: see below
-  if (u_cloudMode < 0.5)
-  {
-    float parheliaT;
-    vec4 parhelion = parhelia(rd, el, rdY, horizonFade, sunDir, sunVis, cloudSun, gloom, parheliaT);
-    if (parhelion.a > 0.0) {
-      disp = disp * cT + cC;
-      cC = vec3(0.0);
-      cT = 1.0;
-      disp = encodeSrgb(mix(L(disp), parhelion.rgb, parhelion.a));
-    }
-  }
-
-  // \u2500\u2500 Mid layer, 2000\u20137000m \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
-  // Altostratus As (grey veil) \u2014 a translucent sheet.
-  // Not one uniform film but "torn membranes overlapping in patches", with
-  // the sun showing through broadly, outline-less, as if through frosted
-  // glass. These two things are altostratus's face.
-  if (u_mid.x > 0.001 && above && stack) {
-    vec2 uv = planeUV(rd, rdY, ALT_MID * 0.55, u_windOff * 0.6);
-    vec2 s = stratiform(uv, 0.50, 0.35);
-    // mottling from overlapping membranes. Stretched along the flow, it lines up into bands converging on the horizon
-    float fleck = smoothstep(0.40, 0.74, fbm4(uv * vec2(2.4, 4.8) + 41.0));
-    float thick = clamp(s.y * 0.62 + fleck * 0.38, 0.0, 1.0);
-
-    vec3 shade  = mix(vec3(0.055, 0.062, 0.078), vec3(0.40, 0.43, 0.51), dayF);
-    vec3 bright = mix(vec3(0.10, 0.11, 0.14), vec3(0.90, 0.91, 0.92), dayF);
-    bright = mix(bright, bright * vec3(1.12, 0.92, 0.76), sunsetF * 0.8);
-    vec3 col = mix(bright, shade, thick);
-
-    // the sun through frosted glass: light wraps around more the closer to
-    // the sun's direction and the thinner the membrane. The sun's disc is
-    // hidden by the membrane, leaving only a broad, outline-less bloom
-    float through = exp(-sunAng * 1.7) * max(dayF, sunsetF * 0.6);
-    col += mix(vec3(1.0, 0.98, 0.92), vec3(1.05, 0.72, 0.45), sunsetF)
-         * through * (1.0 - thick * 0.75) * 0.85;
-    col += flash * vec3(0.75, 0.80, 1.0) * 0.5;
-
-    OVERM(col, s.x * u_mid.x * 0.95 * horizonFade, MV_STRAT(ALT_MID * 0.55, 0.6));
-  }
-  // Altocumulus Ac (sheep cloud) \u2014 larger than cirrocumulus, with grains shaded individually
-  // (and under a sheet of it lights the strip of clear air along the horizon:
-  // down to where the ground takes over, so no line of blue is left between)
-#define ACLOW (dayF * (1.0 - smoothstep(0.12, 0.55, sunEl)))
-#define ACSUN mix(vec3(1.0, 0.93, 0.76), cloudSun, sunsetF * 0.35)
-  if (u_mid.y > 0.72 && stack && rd.y > -0.06) {
-    float strip = (1.0 - smoothstep(0.02, 0.26, rd.y)) * mix(0.42, 1.0, exp(-sunAng * 0.75))
-                * ACLOW * smoothstep(0.72, 0.95, u_mid.y);
-    if (strip > 0.0) OVER(ACSUN, strip * 0.9);
-  }
-  if (u_mid.y > 0.001 && above && stack) {
-    vec2 acUV = planeUV(rd, rdY, ALT_MID * 2.2, u_windOff * 0.6), acFw = planeFoot(rd, rdY, ALT_MID * 2.2);
-    // (past the most a sky of its own makes of it, the layer runs together
-    // into a sheet: below that, what it always was, to the pixel)
-    float sheet = smoothstep(0.72, 0.95, u_mid.y);
-    vec3 col = vec3(0.0);
-    float acA = 0.0;
-    if (sheet < 1.0) {
-      vec4 g = flocks(acUV, 10.0, 0.85, 0.40, u_mid.y, 2.4, ldir, true, acFw);
-      col = cloudColor(g.w, g.y, 0.15 + 0.3 * g.z, dayF, nightM, sunsetF, flash, gloom, 0.9, cloudSun, 0.5);
-      acA = g.x * horizonFade;
-    }
-    if (sheet > 0.0) {
-      vec4 g = acSheet(acUV, acFw, ldir, rd.y);
-      vec3 sc = cloudColor(g.x, g.y, g.z, dayF, nightM, sunsetF, flash, gloom, 1.3, cloudSun, 0.5);
-      // a low sun comes through the thin of the layer pale
-      sc = sc * 0.93 + ACSUN * exp(-sunAng * 1.3) * (1.0 - g.w) * ACLOW * 0.26;
-      // (the mass overhead is a plain grey; the blue is the air's)
-      sc = mix(sc, vec3(dot(sc, vec3(0.3333))), 0.45 * g.w);
-      col = mix(col, sc, sheet);
-      // (it thins out before the horizon, leaving that strip)
-      acA = mix(acA, g.x * smoothstep(0.02, 0.26, rd.y), sheet);
-    }
-    OVERM(col, acA, MV_PLANE(ALT_MID * 2.2, 0.6));
-  }
-  // Lenticular banks \u2014 long smooth lenses low over the horizon, each a dark
-  // flat shape against the bright sky, sharp along the top and soft beneath.
-  // Laid out round the sky rather than on a plane, where they'd crowd into
-  // the horizon's vanishing point instead of lying along it
-  if (LENT_AMOUNT > 0.001 && above && stack && rd.y < 0.42) {
-    float lentA = 0.0;
-    vec2 ld = vec2(sin(az + u_windOff * 0.02), cos(az + u_windOff * 0.02));
-    for (int k = 0; k < 3; k++) {
-      float fk = float(k);
-      float base = 0.055 + fk * 0.052 + (vnoise(ld * 1.1 + 70.0 + fk * 9.0) - 0.5) * 0.05;
-      float n = vnoise(ld * (1.7 + fk * 0.7) + vec2(13.0 + fk * 7.0, u_evo * 0.03)) * 0.72
-              + vnoise(ld * (6.0 + fk * 1.7) + vec2(fk * 3.0, 31.0)) * 0.28;
-      float h = smoothstep(mix(0.60, 0.42, LENT_AMOUNT), 0.82, n) * (0.042 - fk * 0.008);
-      if (h <= 0.0) continue;
-      float ragged = (vnoise(ld * 42.0 + fk) - 0.5) * 0.006;
-      float y = rd.y - base + ragged;
-      float top = 1.0 - smoothstep(h * 0.62 - 0.002, h * 0.62 + 0.003, y);
-      float bot = smoothstep(-h * 0.5 - 0.009, -h * 0.5 + 0.004, y);
-      lentA = max(lentA, top * bot * smoothstep(0.0, 0.010, h));
-    }
-    if (lentA > 0.0) {
-      vec3 lc = cloudColor(lentA, 0.0, 1.0, dayF, nightM, sunsetF, flash, gloom, 1.4, cloudSun, 0.3);
-      lc = mix(lc, vec3(dot(lc, vec3(0.3333))), 0.5) * 0.92;
-      OVER(lc, lentA * smoothstep(0.0, 0.25, LENT_AMOUNT) * 0.95);
-    }
-  }
-  // Nimbostratus Ns (rain cloud) \u2014 the rain-bearing cloud. Its undulating base's thickness variation becomes the light/dark directly
-  if (u_mid.z > 0.001 && above && stack) {
-    vec2 s = stratiform(planeUV(rd, rdY, ALT_MID * 0.30, u_windOff * 0.6), 0.10, 1.0);
-    // no direct sunlight reaches it at all, so color can be one-dimensional: "thickness \u2192 shade".
-    // cloudColor's shadow blending caps at 0.85 and never sinks to the photo's charcoal
-    vec3 lit = mix(vec3(0.050, 0.055, 0.068), vec3(0.74, 0.75, 0.76), dayF);
-    lit += vec3(0.12, 0.06, 0.03) * sunsetF;
-    // real rain clouds sit between "charcoal and mid-grey", never pure black or white.
-    // the thicker the cloud, the lower the dark end sinks
-    vec3 col = lit * mix(0.74, mix(0.40, 0.20, u_mid.z), s.y);
-    col += flash * vec3(0.75, 0.80, 1.0) * 0.6;
-    OVERM(col, s.x * u_mid.z * 0.99 * horizonFade, MV_STRAT(ALT_MID * 0.30, 0.6));
-  }
-
-  // \u2500\u2500 Cumulonimbus Cb (thunderhead) \u2500\u2500
+`;var bolt_default="  // \u2500\u2500 The bolt \u2500\u2500\n  // The flash lights the clouds from inside; now and then the channel itself\n  // shows beneath the base \u2014 a crooked line down to the horizon with a fork\n  // off it, there for a few frames and gone, a white-violet core in a blue\n  // glow, flickering as the return strokes follow. Drawn in ray space at a\n  // fixed azimuth, so it stands in the sky as the view swings, and after the\n  // clouds, which it hangs below. Every other slot or so; the rest are the\n  // sheet lightning the flash alone is\n  if (flash > 0.0 && ltPh < 0.10 && hash11(ltCell * 3.3) > 0.4) {\n    float azB = hash11(ltCell * 5.9) * 6.2831853;           // where it strikes\n    float top = 0.18 + hash11(ltCell * 7.1) * 0.25;         // the base it comes out of\n    float dAz = az - azB;\n    dAz -= 6.2831853 * floor(dAz / 6.2831853 + 0.5);        // the short way round\n    // the channel wanders as it comes down: three octaves along the elevation\n    float wob = (vnoise(vec2(el * 9.0, ltCell)) - 0.5) * 0.12\n              + (vnoise(vec2(el * 31.0, ltCell + 7.0)) - 0.5) * 0.04\n              + (vnoise(vec2(el * 90.0, ltCell + 13.0)) - 0.5) * 0.015;\n    float dx = (dAz - wob) * sqrt(max(1.0 - rd.y * rd.y, 0.0));   // across it, in sky radians\n    float span = smoothstep(top + 0.02, top - 0.04, el) * smoothstep(-0.01, 0.02, el);\n    float core = exp(-dx * dx / 0.000004) * span;\n    float glow = exp(-abs(dx) * 60.0) * span;\n    // a fork leaving the channel partway down, leaning off to one side\n    float forkAt = top * (0.35 + 0.4 * hash11(ltCell * 11.3));\n    float lean = (hash11(ltCell * 2.7) - 0.5) * 2.0;\n    float fdx = dx - (forkAt - el) * lean;\n    float below = step(el, forkAt);\n    float fork = (exp(-fdx * fdx / 0.000003) * 0.8 + exp(-abs(fdx) * 90.0) * 0.5)\n               * smoothstep(forkAt - 0.14, forkAt - 0.02, el) * below * span;\n    float strobe = 0.55 + 0.45 * step(0.5, fract(ltPh * 60.0 + ltCell));\n    vec3 bolt = (L(vec3(0.95, 0.90, 1.0)) * (core + fork)\n               + L(vec3(0.55, 0.60, 1.0)) * glow * 0.25) * strobe * FLASH_LUM * 1.5;\n    sky += bolt;\n    wide = max(wide, min(core + fork, 1.0) * 0.5);\n  }\n";var clouds_default2="  // \u2500\u2500 Clouds, precipitation: back to display space \u2500\u2500\n  // From here to the snow, every step is an overlay() \u2014 a wash authored as a\n  // display-space blend \u2014 save the one halo marked below. overlay() pays an\n  // encode and a decode (six pow()s) per call, per pixel, and back to back the\n  // decode of one only feeds the encode of the next. So this whole stretch\n  // stays encoded as disp and pays the pair once. That is exact, not an\n  // approximation: encodeSrgb(L(x)) is x for any x >= 0, and a mix() of\n  // non-negative colors with a weight in 0..1 cannot leave that range \u2014 every\n  // alpha below is within 0..1 and every color non-negative.\n  disp = encodeSrgb(sky);\n\n  // \u2500\u2500 Shared setup for the cloud layers (intersection of view ray \xD7 cloud plane) \u2500\u2500\n  float rdY = max(rd.y, 0.03);\n  float horizonFade = smoothstep(0.0, 0.24, rd.y);\n  float az = atan(rd.x, rd.z);\n  // the cloud plane's coordinate system is world xz; fold the sun direction onto the same plane\n  vec2 ldir = normalize(sunDir.xz + vec2(1e-4, 1e-4));\n  // display-encoded: this tints the cloud palette, which is authored there\n  vec3 cloudSun = mix(vec3(1.05, 1.0, 0.95), vec3(1.15, 0.50, 0.22), sunsetF * min(u_sunset.x, 1.0));\n  cloudSun = mix(cloudSun, cloudSun * vec3(1.0, 0.78, 0.62), sunsetF * clamp(u_sunset.x - 1.0, 0.0, 1.0) * 0.6);\n  // and redder still once the sun is under: what still reaches the high clouds has come the long way\n  cloudSun *= mix(vec3(1.0), vec3(1.0, 0.72, 0.58), smoothstep(0.02, -0.06, sunEl));\n\n  // the cloud plane's projection scale (= altitude). Higher layers are larger, so the same lump looks smaller\n  const float ALT_HIGH = 3.2;\n  const float ALT_MID = 1.8;\n  const float ALT_LOW = 0.95;\n  // The cumulus's base plane, and the size of its lumps. A plane's alt sets\n  // both how far off a lump at a given elevation is and, the field being one\n  // unit to a feature, how big it is against that distance \u2014 so read at\n  // ALT_LOW \xD7 2.5 with the field at its own size, a lump was a fifth of the\n  // base's height across and a fair sky came out a scatter of white flecks,\n  // an altocumulus. A fair-weather cumulus is about as wide as its base is\n  // high or more (a base a kilometre and a half up, lumps one to three\n  // across), so the field is read CU_L times coarser: the plane at alt / CU_L\n  // and the wind's offset with it, which leaves the lumps where they were in\n  // the world and moving across the sky at the same rate, only CU_L times\n  // larger (and the motion a sky cache reads, k / alt, unchanged)\n  const float CU_L = 2.0;\n  const float CU_ALT = ALT_LOW * 2.5 / CU_L;\n  // drawn out along the wind (x on the plane), a lump a little longer than\n  // it is broad, as the shear drags its turrets out\n  const float CU_STR = 1.15;\n  // the top of the slab over the base, as a fraction of the base's height:\n  // as deep again, a mediocris about as tall as it is wide. The climb\n  // between the planes is read at four heights (see the cumulus), and once\n  // the shift between two of them outgrows a lump the climb steps over it \u2014\n  // a crown floating clear above its base. So the depth is held to at most\n  // CU_KF field units of shift in all, a lump and a half, which takes over\n  // from some forty degrees down: the far lumps are drawn shallower than\n  // they stand, still one cloud each\n  const float CU_K = 1.0;\n  const float CU_KF = 2.0;\n  // how far the crown is carried downwind over its base, per unit of the\n  // slab's depth: the wind aloft is the stronger, so a lump leans with it\n  const float CU_LEAN = 0.35;\n  // how far under the threshold the base's density is read (its early-out\n  // set below that), for the climb and the fractus's gate\n  const float CU_M = 0.15;\n  // how the lump narrows as it climbs: at height u (of the slab) it\n  // reaches as far as the density stands CU_W u\xB2 over the threshold\n  const float CU_W = 0.06;\n  // how far from the sun a lump is lit from behind (keep backlitInView's\n  // cumulus gate at the same reach): CU_BACK under a low sun, out to\n  // CU_BACK_DAY under one well up, which models a lump's far side wherever\n  // the eye looks across the lump toward it\n  const float CU_BACK = 1.0;\n  const float CU_BACK_DAY = 1.3;\n  // the veil of fibres round a lump: how far out it reaches (in depth under\n  // the dome), how much further per unit of the lumps' fall downwind, and its\n  // alpha at its thickest\n  const float CU_FR = 0.16;\n  const float CU_FTAIL = 0.10;\n  const float CU_FV = 0.36;\n  // a cloud genus with amount 0 is skipped entirely \u2014 a clear sky costs almost nothing.\n  // So is every plane layer below the horizon: each one's alpha carries\n  // horizonFade, which is exactly zero there (half of every skybox bake)\n  bool above = horizonFade > 0.0;\n  float ramp = 0.08 + 0.14 * (1.0 - rdY);   // widen near the horizon to suppress aliasing\n\n  // In the split variant the stack accumulates as one wash (see OVER). Mode 0\n  // evaluates it here and applies it below; mode 1 evaluates it and stops\n  // there, writing it out for a later composite; mode 2 skips it and reads\n  // that composite instead \u2014 which is why every layer's gate carries stack.\n  vec3 cC = vec3(0.0);\n  float cT = 1.0;\n  bool stack = CLOUD_STACK;\n\n  // \u2500\u2500 High layer, 5000\u201313000m \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  // Cirrus Ci (mare's tail) \u2014 the first to blush pink at magic hour\n  if (u_high.x > 0.001 && above && stack) {\n    // the extra x-crawl rides u_windOff too (see cloudField): 0.14 matches\n    // the old u_time \xD7 0.004 at light wind, and speeds up when it blows\n    float f = filament(planeUV(rd, rdY, ALT_HIGH, u_windOff * 0.3) + vec2(u_windOff * 0.14, 0.0));\n    vec3 col = mix(vec3(1.0), vec3(1.05, 0.62, 0.55), sunsetF);\n    col = mix(vec3(0.25, 0.30, 0.45), col, max(dayF, sunsetF));\n    OVERM(col, f * u_high.x * 0.72 * horizonFade * (1.0 - gloom * 0.8), vec2(0.44, 0.045) / ALT_HIGH);\n  }\n";var contrails_default="  // \u2500\u2500 Contrails \u2500\u2500\n  // A jet's trail: a line drawn across the high sky from a point, lengthening\n  // at the plane's speed \u2014 thin and sharp just behind it, spreading into a\n  // soft band and dissolving over the minutes after, uneven along its length\n  // where the air was drier. One plane per slot of the clock, on a heading of\n  // its own, as often as the amount asks\n  if (u_contrails > 0.001 && above && stack) {\n    const float SLOT = 240.0;\n    const float SPEED = 0.06;                       // sky-plane units per second\n    // no wind in the projection: the trail is a placed thing, not a texture,\n    // and the wind's offset would carry its start off the sky\n    vec2 uv = rd.xz / rdY * (ALT_HIGH * 1.1);\n    vec3 col = mix(vec3(1.0), vec3(1.05, 0.62, 0.55), sunsetF);\n    col = mix(vec3(0.25, 0.30, 0.45), col, max(dayF, sunsetF));\n    // two planes on clocks half a slot apart, so at full there is always a\n    // trail in some state across the sky, and the sky is never bare between\n    for (int k = 0; k < 2; k++) {\n      float tk = u_time + float(k) * SLOT * 0.5;\n      float slot = floor(tk / SLOT) + float(k) * 977.0;\n      if (hash11(slot * 3.7) >= u_contrails) continue;\n      // the plane has been flying for a minute already when its slot opens,\n      // with that much trail behind it, so a first frame is not an empty sky\n      float age = fract(tk / SLOT) * SLOT + 60.0;\n      float th = hash11(slot * 5.3) * 6.2831853;\n      vec2 dir = vec2(cos(th), sin(th));\n      vec2 rel = uv - (vec2(hash11(slot * 7.9), hash11(slot * 9.1)) - 0.5) * 5.0;\n      float s = dot(rel, dir) + 2.5;                // along the trail, from where it began\n      float n = dot(rel, vec2(-dir.y, dir.x));      // across it\n      float head = age * SPEED;                     // where the plane is now\n      if (s > 0.0 && s < head) {\n        float since = (head - s) / SPEED;           // seconds since the plane was here\n        float w = 0.012 + since * 0.0004;           // the ice drifts apart\n        float body = exp(-n * n / (w * w)) * exp(-since / 150.0);\n        body *= 0.55 + 0.45 * vnoise(vec2(s * 6.0, slot));\n        OVERM(col, body * 0.75 * horizonFade * (1.0 - gloom * 0.8), vec2(0.0));\n      }\n    }\n  }\n  // Cirrostratus Cs (veil cloud) \u2014 a thin veil across the whole sky. Haloes the sun\n  if (u_high.y > 0.001 && stack) {\n    // the halo below is sky-side and still shows under the horizon; the veil does not\n    if (above) {\n      vec2 s = stratiform(planeUV(rd, rdY, ALT_HIGH * 0.5, u_windOff * 0.3), 0.35, 0.0);\n      vec3 col = mix(vec3(0.86, 0.89, 0.95), vec3(1.02, 0.80, 0.72), sunsetF);\n      // At night the veil is lit by the moon: a little everywhere, and far\n      // more toward it, where the crystals send its light on forward \u2014 the\n      // grey-blue glow a moonlit veil hangs across the whole sky. A dark veil\n      // under a moon only showed its halo as a ring round a hole\n      float moonLit = moonVis * u_moon.z * nightF;\n      vec3 nightCol = vec3(0.22, 0.26, 0.38) * (1.0 + moonLit * (0.9 + 2.4 * exp(-moonAng * 2.2)));\n      col = mix(nightCol, col, max(dayF, sunsetF * 0.8));\n      OVERM(col, s.x * u_high.y * 0.45 * (1.0 + moonLit * 0.5) * horizonFade, MV_STRAT(ALT_HIGH * 0.5, 0.3));\n    }\n    // the 22\xB0 halo (refraction through ice crystals). Added light, so it is the\n    // one term in this stretch that has to leave display space \u2014 and only on\n    // the ring itself, where there is something to add\n    vec3 halo = iceHalo(rd, el, sunDir, sunAng, sunVis, moonDir, moonAng, moonVis, nightF);\n    float haloAmt = halo.r + halo.g + halo.b;\n    // Mode 0 only: it sits between layers, so the washes so far are applied\n    // first and the stack starts over above it. Mode 1 cannot draw it (it has\n    // no sky to add to); mode 2 lays it under the whole stack instead\n    if (haloAmt > 0.0 && u_cloudMode < 0.5) {\n      disp = disp * cT + cC;\n      cC = vec3(0.0);\n      cT = 1.0;\n      disp = encodeSrgb(L(disp) + halo);\n    }\n  }\n  // Cirrocumulus Cc (mackerel sky) \u2014 fine grains packed densely up high\n  if (u_high.z > 0.001 && above && stack) {\n    vec4 g = flocks(planeUV(rd, rdY, ALT_HIGH * 5.5, u_windOff * 0.3), 3.6, 1.0, 0.16, u_high.z, 3.0, ldir, false, planeFoot(rd, rdY, ALT_HIGH * 5.5));\n    vec3 col = cloudColor(g.w, g.y, 0.12, dayF, nightM, sunsetF, flash, gloom, 0.5, cloudSun, 1.0);\n    OVERM(col, g.x * horizonFade, MV_PLANE(ALT_HIGH * 5.5, 0.3));\n  }\n  // The parhelia, once all the ice is down and with every water cloud still to\n  // come, which hide them. The composite has no such place: see below\n  if (u_cloudMode < 0.5)\n  {\n    float parheliaT;\n    vec4 parhelion = parhelia(rd, el, rdY, horizonFade, sunDir, sunVis, cloudSun, gloom, parheliaT);\n    if (parhelion.a > 0.0) {\n      disp = disp * cT + cC;\n      cC = vec3(0.0);\n      cT = 1.0;\n      disp = encodeSrgb(mix(L(disp), parhelion.rgb, parhelion.a));\n    }\n  }\n";var cumulonimbus_default2=`  // \u2500\u2500 Cumulonimbus Cb (thunderhead) \u2500\u2500
   //
   // "Pick one height per azimuth, fill below it" \u2014 a 1D height profile \u2014 can
   // only ever produce a triangular hill. It can't give cauliflower-shaped
@@ -4139,8 +1492,8 @@ void main() {
       // neck: a finger poking up out of the crown. So it dies out well
       // below the heads)
       azT = azw + wob * 0.08 / (cosEl * cbS) * smoothstep(0.70, 0.40, ty / max(topV, 0.05));
-      headY = max(turretRow(azT, ${TOWER_TURRETS.toFixed(1)}, 1.0, cosEl, cbS), headY);
-      skTop = max(baseY + turretRow(azT, ${SKIRT_TURRETS.toFixed(1)}, 2.0, cosEl, cbS), skTop);
+      headY = max(turretRow(azT, TOWER_TURRETS, 1.0, cosEl, cbS), headY);
+      skTop = max(baseY + turretRow(azT, SKIRT_TURRETS, 2.0, cosEl, cbS), skTop);
     }
     // \u2500\u2500 Going, and coming \u2500\u2500
     // As the storm runs out (stand, see cbLive) its skyline sinks into the
@@ -4427,7 +1780,392 @@ void main() {
     }
 
 #ifdef FEAT_CBVOL
-    // \u2500\u2500 The volumetric tower \u2500\u2500
+`;var fall_default="  // \u2500\u2500 Rain \u2500\u2500\n  // Rain is seen as depth more than as drops: a few long faint streaks close\n  // by, coming down fast; shorter, finer, slower ones behind them, more and\n  // more of them; and past those the rain that cannot be made out, which is\n  // a greying of the view, deeper the lower one looks and where a heavier\n  // curtain of it is passing.\n  //\n  // Laid out along the view ray, not the screen: columns stand at fixed\n  // azimuths and the drops run down in elevation, so turning the camera\n  // carries the rain with the sky instead of leaving it pasted on the glass.\n  // A column of constant azimuth is exactly how a vertical line projects, so\n  // looking up, the streaks converge on the zenith the way real rain does.\n  // In a wind the drops still fall along parallel lines, only leaning ones,\n  // and those converge on the point upwind that the rain comes from: so the\n  // azimuths and elevations are taken about that point instead of the zenith.\n  //\n  // The scales are per radian of view \u2014 the default framing shows about\n  // FALL_REF radians top to bottom \u2014 so zooming in magnifies the rain with the sky.\n\n  // \u2500\u2500 Snow \u2500\u2500\n  // What reads as snow to the eye is not white discs coming down at an even\n  // pace. It is flakes of every size at once, each a little different in\n  // shape and in how light it is, swaying as they fall and swung about\n  // together by the air; and behind them the snow that is too far off to\n  // make out, which is only a whitening of the view, deeper the lower one\n  // looks and where a thicker fall is passing.\n  //\n  // So the whitening goes on first and the flakes over it: laid on after\n  // them, as it was, it took half their contrast with it.\n  //\n  // The flakes are in layers by distance, and a flake once there stays: it\n  // comes down the sky from the point the snow comes from to the point it is\n  // going to and is in view all the way. They used to live in a thin shell\n  // of a lattice round the eye, which a flake moving along the ray left: off\n  // the middle of the frame the small ones were there for a tenth of a\n  // second, and the fall flickered.\n  //\n  // Seen from inside, snow that all moves one way comes out of one point of\n  // the sky and goes into the point opposite, along the great circles\n  // between (straight lines in the frame). So each layer is a lattice in the\n  // longitude round that axis and the Mercator latitude along it, which\n  // keeps its cells square everywhere, smaller toward the two points as the\n  // snow there is further off. A flake moves down its column and nowhere\n  // else; u_snowRun is how far, integrated on the CPU (snowVelocity).\n\n  // back to linear light for the flash, which adds\n  sky = L(disp);\n\n  // lightning's glow reflected across the whole sky\n  sky += flash * L(vec3(0.85, 0.9, 1.1)) * (0.18 + 0.3 * (1.0 - h)) * FLASH_LUM;\n  // the blue-white of a flash already runs past 1.0 and gets clipped; in P3 more\n  // of it survives. Claimed at the glow's own weight, so it covers the whole sky\n  // during a flash and nothing between flashes\n  wide = max(wide, clamp(flash * (0.18 + 0.3 * (1.0 - h)), 0.0, 1.0) * 0.7);\n";var gradient_default2="  // \u2500\u2500 The sky's color in this direction: gradient, magic hour, anti-twilight \u2500\u2500\n  // Held display-encoded as disp rather than decoded straight away: every\n  // overlay() below would only re-encode it. See the note on disp at the clouds.\n  vec3 disp = skyBase(rd, el, h, sunDir, sunEl, dayF, sunsetF, wide);\n  // kept as it is here, before the polarizer: the air in front of a tower\n  // or a distant cumulus is this sky's own color (see their aerial perspective)\n  vec3 airSky = disp;\n\n  // overcast and severe weather\n  disp = skyWeather(disp, dayF, gloom);\n\n  // into linear light for the part of the sky that is added light\n  vec3 sky = L(disp);\n\n  // the cloud-stack pass (mode 1) writes only the clouds, so the night sky's\n  // light below \u2014 the dearest of it, the star grids \u2014 is not drawn there\n  bool skyLight = SKY_LIGHT;\n";var haze_default2="  // \u2500\u2500 Haze/mist (the shorter the visibility, the further out \u2014 toward the horizon \u2014 it crushes white) \u2500\u2500\n  if (u_haze > 0.001) {\n    vec3 hazeCol = mix(vec3(0.10, 0.11, 0.13), vec3(0.78, 0.80, 0.83), dayF);\n    hazeCol = mix(hazeCol, hazeCol * vec3(1.10, 0.98, 0.90), sunsetF * 0.7);\n    hazeCol = mix(hazeCol, hazeCol * vec3(0.38, 0.40, 0.45), gloom);\n    // thin haze only crushes the horizon; the thicker it gets, the higher it climbs toward the zenith, covering the whole sky\n    float reach = mix(0.22, 1.0, u_haze * u_haze);\n    // measured from the horizon either way: the ground and the water close\n    // below the eye sit behind as little air as the sky high above it\n    float hh = clamp(abs(el) / (PI * 0.5), 0.0, 1.0);\n    float hz = u_haze * mix(1.0, reach, smoothstep(0.0, 0.45, hh));\n    // cutting haze is half the reason to carry the filter \u2014 by as much as\n    // the filter actually took from this pixel's sky, so a ring turned to\n    // brighten the band leaves the haze alone\n    sky = overlay(sky, hazeCol, clamp(hz, 0.0, 0.96));\n  }\n";var horizon_default="  // \u2500\u2500 Below the horizon \u2500\u2500\n  // Out of frame with the default framing; there when looking down and for the\n  // skybox's lower hemisphere. A plate of ground, or \u2014 u_sea \u2014 open water.\n  {\n    vec3 ground = mix(vec3(0.020, 0.022, 0.028), vec3(0.17, 0.165, 0.150), dayF);\n    ground = mix(ground, ground * 0.6, gloom * 0.5);\n    ground += vec3(0.06, 0.03, 0.015) * sunsetF * 0.5;\n    disp = mix(disp, ground, smoothstep(0.0, -0.05, rd.y) * 1.0);\n  }\n";var lightning_default="  // \u2500\u2500 Lightning (computed before the clouds so it lights them too) \u2500\u2500\n  float flash = 0.0;\n  // the slot and its phase are read again after the clouds, for the bolt\n  float ltCell = floor(u_time * 0.55);\n  float ltPh = fract(u_time * 0.55);\n  {\n    float p1 = hash11(ltCell);\n    float thresh = mix(1.05, 0.55, u_thunder);   // never fires when thunder=0\n    if (p1 > thresh) {\n      flash = exp(-ltPh * 9.0) * (0.65 + 0.35 * sin(ltPh * 70.0 + p1 * 30.0));\n    }\n  }\n";var low_default="  // \u2500\u2500 Low layer, under 2000m \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  // Stratocumulus Sc (roll cloud) \u2014 large mottled masses, arranged as rolls\n  if (u_low.y > 0.001 && above && stack) {\n    vec2 g = granular(planeUV(rd, rdY, ALT_LOW * 1.9, u_windOff * 1.2), 1.22, 0.5, 0.78, ldir);\n    vec3 col = cloudColor(g.x, g.y, 0.48, dayF, nightM, sunsetF, flash, gloom, 1.05, cloudSun, 0.0);\n    float scA = g.x * u_low.y * 0.95 * horizonFade;\n    // Over a tower, as the cumulus's fringes (below): only what is nearly\n    // opaque crosses it, in the tower's own tone. Here it is the amount\n    // that makes a grain translucent, not its edge \u2014 a trace of the layer\n    // is a few percent of cloud in every grain \u2014 and toward the horizon,\n    // where the towers stand, its rolls are drawn out flat: laid across the\n    // tower as they were, a sky with a trace of it in had the mass ruled\n    // with faint pale and grey streaks, a smear across the cauliflower\n    // (the volumetric tower's smooth shaded faces showed it most)\n#ifdef FEAT_CB\n    if (cbMask > 0.001) {\n      scA *= 1.0 - cbMask * (1.0 - smoothstep(0.60, 0.97, scA)) * 0.92;\n      col = overTower(col, 1.0 - g.x, cbMask, cbCol, cbBack, mix(cloudSun, vec3(1.0, 0.86, 0.58), 0.35 * sunsetF));\n    }\n#endif\n    OVERM(col, scA, MV_PLANE(ALT_LOW * 1.9, 1.2));\n  }\n  // Cumulus Cu (cotton cloud) \u2014 dome-shaped billowing lumps. The heaviest layer, so skip it at tiny amounts\n  if (u_low.z > 0.02 && above && stack) {\n    // \u2500\u2500 Cumulus as a slab: a base and the climb above it \u2500\u2500\n    // A cumulus is a column standing on a flat base, all its lumps on the\n    // one level (where the rising air reaches its dew point), and seen from\n    // below it is two things: a flat underside in its own shade, and a\n    // sunlit body that shows past it. So the field is read on two planes \u2014\n    // the base's, and one the slab's depth over it \u2014 and a ray is followed\n    // up through the slab between them (see the climb, below). Where it is\n    // already inside a lump at the base it sees the underside; where it\n    // passed in front of the lump at the base and gets in further up, the\n    // flank and the crown. The base's lower edge is the far rim of its\n    // footprint, and a footprint on a level plane, seen ever more edge-on\n    // with distance, draws a ruler-flat line \u2014 the flat bottoms a\n    // photograph's cumulus stack up toward the horizon in.\n    //\n    // The two do not take one light. The base is the underside: a smooth\n    // blue-grey with nothing of its own to model. The flank turns from that\n    // grey to white by how high up it the ray gets in: just over the base's\n    // near edge, at the lump's foot, in the shade of the body above it; a\n    // little higher, where the sun is on it. So the line between grey and\n    // white follows each lump's own form, a fairly sudden turn rather than a\n    // shading laid over the whole layer. (Shaded instead by the field's own\n    // light, the slab came out a uniform grey-white with grey blotches\n    // scattered through it at random, a camouflage print.) Against the sun\n    // a lump is lit from behind instead: its core dark, its margin glowing.\n    //\n    // during high wind the whole sky wobbles slightly.\n    // driven by u_windOff (which only advances in wind) so the phase is\n    // continuous across u_time's wrap; at full gust its rate matches the\n    // old u_time * 2.3 / 1.7 frequencies\n    vec2 wob = u_wind * 0.01 * vec2(\n      sin(u_windOff * 10.0 + rd.y * 8.0),\n      cos(u_windOff * 7.4 + rd.x * 6.0)\n    );\n    // the smaller the amount, the higher the threshold \u2014 sparse clouds only sprout here and there\n    float edge = 0.88 - u_low.z * 0.52;\n    // and fewer of them round a thunderstorm: the air a towering cloud lifts\n    // comes down again around it, warmed as it sinks, and the small cumulus\n    // in that ring are suppressed \u2014 the clear sky a tower stands in, rather\n    // than a field of lumps laid over its foot\n    edge += 0.12 * smoothstep(0.10, 0.60, u_low.w);\n    // The amount sets how much of the sky the lumps cover (the threshold\n    // above), not how solid each one is: scaled by it as well, a fair sky's\n    // grey bases came out at 60% and the blue showed through them in muddy\n    // patches. A lump is opaque; only a trace of cumulus fades in\n    float solid = smoothstep(0.02, 0.30, u_low.z);\n    // A cumulus edge is soft: the ramp the other layers use cut each lump out\n    // of the blue like paper overhead, where it is narrowest. Widened about\n    // the same threshold, so the lumps keep their size and lose the outline.\n    // (Taken back by four tenths for the field read CU_L times coarser: a\n    // ramp in density spans that many times the pixels, and at the full\n    // width the margins smeared out into a blur)\n    float cuRamp = (ramp + 0.14) * 0.6;\n    float cuSoft = 0.07;\n    // Locality: a real sky's clouds gather \u2014 a flock here, a bare stretch\n    // there, a street downwind \u2014 where a noise field cut at one threshold\n    // is evenly peppered everywhere. A much coarser field moves the\n    // threshold around the sky, denser in some quarters and sparser in\n    // others; it fades out as the cover closes, since a full deck is a deck\n    {\n      vec2 puv = planeUV(rd, rdY, ALT_LOW * 2.5, u_windOff * 0.7);\n      float patchy = fbm2(puv * 0.045 + 61.0) - 0.5;\n      edge += patchy * 0.34 * (1.0 - smoothstep(0.55, 0.9, u_low.z));\n    }\n\n    // the tower's lining color, for a lump in front of it (overTower)\n#ifdef FEAT_CB\n    vec3 cbGlow = mix(cloudSun, vec3(1.0, 0.86, 0.58), 0.35 * sunsetF);\n#endif\n    // \u2500\u2500 The base and the top of the slab \u2500\u2500\n    vec2 cuStr = vec2(1.0 / CU_STR, 1.0);\n    // the slab's depth as the top plane is set over the base's, held to\n    // CU_KF of shift where the base is crossed further off than that allows\n    // (see CU_K): xb is how far off, in field units\n    float xb = length(rd.xz) / rdY * CU_ALT;\n    float cuK = min(CU_K, CU_KF / max(xb, 1e-3));\n    vec2 cuv = (planeUV(rd, rdY, CU_ALT, u_windOff / CU_L) + wob) * cuStr;\n    vec2 tuv = (planeUV(rd, rdY, CU_ALT * (1.0 + cuK), u_windOff / CU_L) + wob\n              + vec2(CU_LEAN * cuK * CU_ALT, 0.0)) * cuStr;\n    // The base is read down to CU_M under the threshold (the fractus's gate\n    // reads it there), the crown only to the lumps' soft margin and a little\n    // more: past what the early-out spares, the climb below takes the field\n    // at its estimate (w) and the lumps as they are\n    vec2 q0, q1;\n    float formT, formB;\n    vec4 dl = cuField(cuv, churn, ldir, edge, edge - CU_M - 0.01, false, q0, formB);\n    vec4 tl = cuField(tuv, churn, ldir, edge, edge - cuSoft - 0.05, true, q1, formT);\n    float dlz = max(dl.x, edge - CU_M);\n    // \u2500\u2500 One lump, not two pictures \u2500\u2500\n    // Cut each plane at the threshold and lay one over the other, and a\n    // lump was two soft copies of itself shifted along the line of sight:\n    // seen from thirty degrees up and more, a streak pointing at the\n    // horizon's vanishing point rather than a cumulus. So the slab is read\n    // as the density along the ray as it climbs through it, u 0 at the base\n    // and 1 at the crown's plane, and the lump as a dome on its base: at\n    // height u it reaches only as far as the density stands CU_W u\xB2 over\n    // the threshold, wide and flat at the foot, narrowing to its crown. One\n    // question then decides the pixel: does the ray, anywhere on its climb,\n    // get inside the dome? Its deepest reach, hmax, sets the alpha \u2014\n    // one outline, one soft margin \u2014 and where it first gets in, uHit, sets\n    // the light. The flat base is the dome's foot: below its far rim the ray\n    // passes under the lump.\n    // The climb is read at four heights. Its two ends are the planes' full\n    // readings; between them the field is taken straight across (the warp's\n    // place on the plane too) and only the lumps \u2014 one texel each \u2014 read\n    // afresh: with the ends alone, a ray that passed in front of a lump at\n    // the base and over it at the crown never met its side, and a lump seen\n    // low in the sky split into a crown floating over its base\n    float f0 = dl.w, f1 = tl.w;\n    float h0 = dlz - edge;\n    float hmax = h0, lm = 0.0, lt = 0.0; // (lm: the lumps at a third of the climb, for the margin's fibres; lt: at its top)\n    for (int k = 1; k < 4; k++) {\n      float u = float(k) / 3.0;\n      float lk = cuLump(mix(q0, q1, u));\n      if (k == 1) lm = lk;\n      lt = lk;\n      float hk = mix(mix(f0, f1, u), lk, CU_ENV) - edge - CU_W * u * u;\n      hmax = max(hmax, hk);\n    }\n    // How high up the lump the ray gets in, as a share of its way from the\n    // foot to where it reaches deepest: 0 at the foot, 1 for a ray that only\n    // grazes the dome. Taken off the climb's straight line rather than found\n    // as where it first crosses \u2014 among four heights the first crossing\n    // jumps from one to the next as an earlier bump comes up, and the light\n    // jumped with it, a flicker along lines through the lumps\n    float uHit = clamp(-h0 / max(hmax - h0, 0.02), 0.0, 1.0);\n    // Against the sun a lump is lit from behind, like the tower: a thick\n    // core shows the eye its shadowed face and goes a blue-grey (violet at\n    // dusk), while a thin lump and every lump's margin glow with the light\n    // coming through them. The thin ones carry the day here \u2014 a fair sky's\n    // small cotton round the sun stays bright, only real cores darken.\n    // Reaching out to CU_BACK from the sun, not the tower's thirty-five\n    // degrees: a lump fifty degrees off a high sun still shows the eye its\n    // far, shaded side (the sunward cumulus of a photograph, dark-cored with\n    // a bright fringe, stand well out from the sun), and with the reach that\n    // short they came out flat white cut-outs. backlitInView's gate for the\n    // cumulus reads the same reach. (Read only near a lump: the fibres, the\n    // lump and the fractus are all within CU_FR and a little of its margin)\n    float cuDayW = smoothstep(0.30, 0.50, sunEl), cuBack = 0.0, cuBackD = 0.0;\n    vec3 cuShade = vec3(0.0), cuRim = vec3(0.0);\n    if (hmax > -CU_FR - 0.05) {\n      float cuApart = sunApart(rd, sunDir, mix(0.5, 1.0, smoothstep(0.15, 0.60, sunEl)));\n      float cuGate = backGate(sunDir);\n      cuBack = (1.0 - smoothstep(0.30, mix(CU_BACK, CU_BACK_DAY, cuDayW), cuApart)) * cuGate;\n      cuBackD = (1.0 - smoothstep(0.70, mix(CU_BACK, CU_BACK_DAY, cuDayW), cuApart)) * cuGate;\n    }\n    if (cuBack > 0.0) {\n      vec3 ambient, glow, sunL, shade, moon, leaden;\n      float diffuse;\n      cloudLight(dayF, nightM, sunsetF, cloudSun, 0.0, ambient, glow, sunL, shade, moon, leaden, diffuse);\n      // lighter than the tower's: a lump is a few hundred metres through, not kilometres\n      cuShade = mix(shade, ambient + glow, 0.40) + moon * 0.3;\n      cuRim = mix(cloudSun, vec3(1.0, 0.86, 0.58), 0.35 * sunsetF) * (1.45 + 0.6 * exp(-sunAng * 5.0));\n      // a lump hanging in front of a tower that hides the sun is in the\n      // tower's shadow: nothing comes through it to glow\n      cuRim = mix(cuRim, cuShade, cbMask);\n    }\n    float den = smoothstep(-cuSoft - 0.01, cuRamp - cuSoft, hmax);\n    // \u2500\u2500 The margin comes apart \u2500\u2500\n    // Past the soft ramp above a lump's margin thins out into fibres combed\n    // along the wind (cuFibre), fading to nothing. Nothing is cut here: a level\n    // cut through noise draws shards and brush strokes, each with an outline,\n    // so the alpha only ever follows the fibres smoothly, and the haze the\n    // ramp gave stays under them. Two parts. The ramp's own margin is thinned\n    // along the fibres, the more the thinner it is, nothing at all in the body.\n    // And past the ramp a thin veil (env, off the same depth into the dome)\n    // trails out: its haze, some fifth of it, and the rest the fibres, only\n    // their crests far out, with the ripple running through them the thinner\n    // it gets. It reaches further on a lump's downwind side, where the lumps'\n    // coarse octave falls away downwind (lDown: higher a little upwind of here\n    // than here), and frays less on its upwind side, and on some stretches of\n    // any side not at all. Lit as the ramp's thin margin is, white through and\n    // glowing toward the sun, so it is brightest there and its brightness is\n    // the fibres' own, and a pale haze away from the sun; a little thicker\n    // toward the sun, a little thinner off it. (Read only in the band it can\n    // show in; the\n    // lumps at a third of the climb are the climb's own reading, lm)\n    if (hmax > -CU_FR - 0.05 && den < 0.97 && gloom < 1.0) {\n      vec2 fp = mix(cuv, tuv, 1.0 / 3.0);\n      float bend = cuFrayBend(fp);\n      float fray = cuFray(bend);\n      if (fray > 0.0) {\n        float lDown = cuLump(mix(q0, q1, 1.0 / 3.0) - vec2(0.40, 0.06)) - lm;\n        float env = smoothstep(-CU_FR, 0.02, hmax + CU_FTAIL * max(lDown, 0.0));\n        if (env > 0.14) {\n          vec3 fb = cuFibre(fp, planeFoot(rd, rdY, CU_ALT * (1.0 + cuK / 3.0)), bend, env < 0.7);\n          float rp = 0.70 * (1.0 - smoothstep(0.25, 0.70, env));\n          float tex = fb.x * mix(1.0, 0.72 + 0.56 * fb.z, rp);\n          float hold = fb.y * fray * mix(0.55, 1.0, smoothstep(-0.20, 0.12, lDown));\n          float thin = max(0.97 - den, 0.0) * (1.0 - smoothstep(0.0, 0.16, hmax));\n          float lo = 0.56 - 0.50 * env;\n          float veil = max(env * sqrt(env) - 0.05, 0.0) * (0.18 + 0.82 * smoothstep(lo, lo + 0.48, tex))\n                     * CU_FV * mix(0.8, 1.2, cuBack) * hold * (1.0 - gloom);\n          den = 1.0 - (1.0 - den * mix(1.0, 0.12 + 0.88 * smoothstep(0.08, 0.92, tex), thin * hold)) * (1.0 - veil);\n        }\n      }\n    }\n    // the air between: a distant lump takes on the horizon's color and its\n    // shading goes flat with it, and only the last degrees fade it out \u2014\n    // where horizonFade had every lump turning translucent from fourteen\n    // degrees down, and the rows of flat bottoms receding to the horizon\n    // dissolved into the blue before they could form. (Under three degrees\n    // the plane's crossing is held at rdY's floor and its picture smears\n    // into vertical streaks: there it must go)\n    float cuAir = 0.0, cuFadeH = 0.0;\n    vec3 airCu = vec3(0.0);\n    if (hmax > -CU_FR - 0.05) {\n      cuAir = 1.0 - exp(-(0.35 + 0.40 * u_haze) * 0.05 / rdY);\n      airCu = skyWeather(airSky, dayF, gloom);\n      cuFadeH = smoothstep(0.03, 0.12, rd.y);\n    }\n    if (den > 0.0) {\n      // Which flank the eye sees. With the sun off to the side a lump has a\n      // lit flank and a shaded one, so the lit-ness swing is widest there;\n      // with the sun behind the eye every face in view is lit, and toward the\n      // sun every face in view is the far one. Only a lump seen side-on \u2014\n      // low in the sky, under a sun low enough to light it from the side \u2014\n      // shows its flanks at all; overhead it is all crown and base\n      float cuAz = dot(normalize(rd.xz + vec2(1e-5)), ldir);\n      float cuSide = (1.0 - smoothstep(0.35, 0.85, sunEl)) * (1.0 - smoothstep(0.15, 0.65, rd.y));\n      // how far the flank swings the lit-ness, and which way the whole lump leans\n      float cuFlank = 1.6 * (1.0 - cuAz * cuAz) * cuSide;\n      float cuBias = -cuAz * 0.30 * cuSide;\n      float alpha = den * solid * cuFadeH;\n      alpha *= 1.0 - cbMask * (1.0 - smoothstep(0.60, 0.97, den)) * 0.92;\n      // and over a tower, the lumps low in the sky go: there they are far\n      // off, flattened into plates by the distance, and laid across the\n      // tower's foot each was a grey disc with a lit rim, a clutter over the\n      // mass. (They faded out there before, with every lump near the\n      // horizon; a tower's own skirt of cumulus is its own)\n      alpha *= 1.0 - cbMask * (1.0 - smoothstep(0.08, 0.30, rd.y)) * 0.9;\n      // the underside, eased in over the last few hundredths of density so\n      // its flat grey and the flank's light meet without a drawn line\n      // (under a sun well up the two meet over the whole width the base's\n      // reading has: a sharp turn there is the line along the near edge of a\n      // flat grey base, in the old look that a lump eases into away from the sun)\n      float undW = cuDayW * backGate(sunDir);\n      float undF = smoothstep(-0.02 - 0.13 * undW, 0.04 + 0.10 * undW, h0);\n      // how much of a lump this is: its deepest reach into the dome\n      float thick = smoothstep(0.0, 0.40, hmax);\n      // \u2500\u2500 against the sun \u2500\u2500\n      // Seen toward the sun a lump shows its shaded side, and what light\n      // reaches the eye has come through it: a thick core lets almost none\n      // through and goes a dark blue-grey, while a thin margin, a tuft, a\n      // fragment \u2014 an optical depth about one \u2014 sends the sun's light on\n      // forward and glows, a silver lining hugging the outline, the\n      // brighter the nearer the sun. The depth is the dome's: how far the\n      // ray gets into it. The glow is the light scattered once forward,\n      // tau\xB7e^-tau of it, by a Henyey\u2013Greenstein phase (g 0.6) toward the\n      // sun \u2014 strong only within some tens of degrees of it \u2014 so as the\n      // view turns from side-lit to backlit the glow grows out of the lit\n      // flank continuously, and the darkening of the core rides cuBack\n      // (zero away from the sun) the same way\n      // (its florets show in it, as the thicker and thinner parts of a core\n      // a backlit lump is all but black and grey through)\n      float tau = (14.0 * max(hmax + cuSoft, 0.0) + 0.2) * (1.0 + (tl.z - 0.47) * 1.6 * thick);\n      float cosS = cos(sunAng);\n      float hg = 0.64 / pow(1.36 - 1.2 * cosS, 1.5);\n      float fwd = tau * exp(-tau) * hg * backGate(sunDir) * (1.0 - gloom);\n      float deep = 1.0 - exp(-tau / 2.6);\n      // (how much of the light from behind: under a sun well up, a plateau\n      // some forty degrees out from it, then easing out to the reach)\n      float wBack = mix(cuBack * cuBack * mix(0.7, 1.0, deep), cuBackD, cuDayW);\n      // \u2500\u2500 its light, side- and front-lit \u2500\u2500\n      // The flank turns from the base's grey to white by how high up it the\n      // ray gets in: low on it, in the shade of the body above; higher, in\n      // the sun. A fairly sudden turn, following each lump's own form \u2014 the\n      // line between the lit crown and the shaded foot. A thin margin is lit\n      // through, a white over the blue, never a translucent grey. The crown\n      // carries its florets: the field's lit-ness toward the sun, and soft\n      // soft grey folds where the detail octaves run low\n      float opq = smoothstep(0.25, 0.85, den);\n      float rel = uHit;\n      // (with the sun behind the eye the flank in view faces it, lit to its\n      // foot, and only the underside is left in shade)\n      float shadeF = (1.0 - smoothstep(0.12, 0.55, rel)) * mix(0.20, 0.90, thick) * opq\n                   * (1.0 - 0.6 * max(-cuAz, 0.0) * smoothstep(0.05, 0.25, sunEl));\n      // (the florets soft grey where the detail sits low: a fold between them)\n      float crease = (1.0 - smoothstep(0.30, 0.50, tl.z)) * smoothstep(0.4, 0.8, rel) * thick;\n      float tgrad = clamp(tl.y * 3.0, -1.0, 1.0);\n      float wlit = (tl.y * 1.0 + tgrad * cuFlank * 0.5) * smoothstep(edge - cuSoft - 0.05, edge - cuSoft + 0.02, tl.x) + cuBias + 0.30 - crease * 0.45;\n      wlit = mix(wlit, -0.35, shadeF);\n      // the underside: a smooth blue-grey, darker only under a big lump,\n      // with nothing of its own to shade; a sun low enough gets under it\n      float thickB = smoothstep(0.10, 0.55, h0) * mix(0.50, 0.90, smoothstep(0.35, 0.75, u_low.z));\n      float under = smoothstep(0.30, 0.02, sunEl);\n      float blit = mix(0.30, mix(-0.35, 0.45, under), opq);\n      float bsh = mix(0.15, 1.0, thickB) * (1.0 - 0.8 * under) * opq;\n      vec3 c = cloudColor(den, mix(wlit, blit, undF),\n                          mix(shadeF * 0.95 + thick * 0.12 + crease * 0.25, bsh, undF),\n                          dayF, nightM, sunsetF, flash, gloom, 1.0, cloudSun, 0.0);\n      if (cuBack > 0.0) {\n        // \u2500\u2500 against a sun well up \u2500\u2500\n        // From some twenty degrees up the sun stands above and beyond the\n        // lump and the face the eye sees is not one shade: it is the dark\n        // core and bright fringe below only at a sunset, whose look is left\n        // as it is (cuDayW is exactly 0 there). The tone (T) is laid out from\n        // smooth things only, so that grey comes as broad shading:\n        //   The belly: where the lumps stand higher a third of the way up the\n        //   climb than at its top (lm against lt), the ray enters low on the\n        //   dome. Those are one octave of noise each, so near flank and underside\n        //   turn into the crown across a wide soft band, with no line at the\n        //   base's near rim, darkest under the lump's own middle (lm), and lighten\n        //   toward the thin far rim as the depth gives out (hmax, its slope kept\n        //   gentle: taken steeply, its level sets were dark tongues of their own).\n        //   The crown: bright, a little less so the deeper the lump (thick), so\n        //   its top and margins are its brightest, with broad folds across it\n        //   (form, see cuField). Those also move the belly's edge about, so a\n        //   dark mass runs up into the crown; on the crown's own upper part a\n        //   fold darkens half as far, so grey there stays a soft shading.\n        // Nothing finer goes into the tone. It once took the detail's fine\n        // octaves and the field's sunward difference through a steep curve, on a\n        // crown whose depth alone sat near the dark end, so the noise decided\n        // what was white and level sets of it came out as dark stains and\n        // specks, at their worst on the lumps high in a wide view; a relief of the\n        // finest octaves on top of that crumpled the lumps near the sun.\n        // The tone works out as a share of each light, two numbers, not as\n        // colors. Weigh any addition here against a timing: with one more number\n        // kept alive past the climb's reads this program has been measured to go\n        // some 17% over (an M2 Max, a fair sky), a step and not a slope, as if it\n        // sat just under some limit of what the GPU holds at once\n        float dA = 0.0, dB = 0.0;\n        float dayW = cuDayW;\n        if (dayW * cuBackD > 0.0) {\n          // (the crown's reading is good as far as it was read)\n          float tW = smoothstep(edge - cuSoft - 0.05, edge - cuSoft + 0.02, tl.x);\n          // (the air flattens a far lump's darks)\n          float cuNear = smoothstep(0.10, 0.40, rdY);\n          float form = formT * tW;\n          float low = smoothstep(-0.6, 0.1, lm - lt + form * 0.25);\n          float foot = low * smoothstep(-0.02, 0.50, hmax + form * 0.06);\n          float Tc = 0.83 + 0.45 * max(form, form * mix(0.5, 1.0, low)) - 0.14 * thick;\n          float Tb = mix(0.42, 0.08, smoothstep(0.45, 1.1, lm));\n          float T = clamp(mix(Tc, Tb, foot * mix(0.55, 1.0, cuNear)), 0.0, 1.0);\n          float M = mix(0.86, 1.0, T) * deep;\n          // (the thin margin stays the rim's, as below)\n          dA = 0.62 * (1.0 - deep) + 0.60 * T * M;\n          dB = mix(mix(1.0, 0.70, cuNear), 0.52, T) * M;\n        }\n        vec3 bc = mix(cuRim * 0.62, cuShade * mix(1.05, 0.88, thick), deep);\n        bc = mix(bc, cuRim * dA + cuShade * dB, dayW);\n        // (strongest against the sun itself, easing in from the reach)\n        c = mix(c, bc, wBack);\n      }\n      c += mix(cloudSun, cuRim, cuBack * 0.5) * fwd * 0.22 * max(dayF, sunsetF) * (1.0 - cbMask);\n#ifdef FEAT_CB\n      if (cbMask > 0.001) c = overTower(c, 1.0 - thick, cbMask, cbCol, cbBack, cbGlow);\n#endif\n      c = mix(c, airCu, cuAir);\n      float hAlt = CU_ALT * (1.0 + uHit * 0.5 * cuK);\n      OVERM(c, alpha * 0.97, MV_PLANE(hAlt, 1.0 / CU_L) + MV_WOB(hAlt));\n    }\n    // \u2500\u2500 Fractus: the ragged fragments round the lumps \u2500\u2500\n    // A growing cumulus sheds small ragged pieces about its margin and a\n    // dying one leaves them behind: tufts at its own base, drifting with it.\n    // So they are read on the base's plane, at a finer scale than the lumps,\n    // and only near a lump \u2014 within a band of the base's density under its\n    // threshold \u2014 and none out in the open blue, where a fair sky's flecks\n    // read as a second, smaller cloud layer. (The band's low end is where\n    // the base's early-out leaves its density unread, so the gate is exact,\n    // and it skips the fragments' own field wherever no lump is near)\n    float fgate = smoothstep(edge - CU_M, edge - 0.07, dlz) * (1.0 - smoothstep(edge - 0.01, edge + 0.08, dlz));\n    if (fgate > 0.0) {\n      vec2 fuv = cuv * 2.4 + 51.7;\n      float fedge = 0.80 - u_low.z * 0.20;\n      vec3 fl = cloudField(fuv, churn * 1.2, ldir, fedge - cuSoft, cuRamp, fedge - cuSoft - 0.01);\n      float falpha = fl.x * fgate * solid * cuFadeH * (1.0 - cbMask * 0.6);\n      if (falpha > 0.0) {\n        // thin: lit through, a soft white with only a little grey\n        vec3 fc = cloudColor(fl.x, fl.y * 0.6 + 0.2, smoothstep(fedge, fedge + 0.35, fl.z) * 0.4, dayF, nightM, sunsetF, flash, gloom, 1.0, cloudSun, 0.0);\n        if (cuBack > 0.0) fc = mix(fc, cuRim * mix(1.0, 0.85, fl.x), cuBack);\n#ifdef FEAT_CB\n        if (cbMask > 0.001) fc = overTower(fc, 1.0 - smoothstep(fedge, fedge + 0.30, fl.z), cbMask, cbCol, cbBack, cbGlow);\n#endif\n        fc = mix(fc, airCu, cuAir);\n        OVERM(fc, falpha * 0.9, MV_PLANE(CU_ALT, 1.0 / CU_L) + MV_WOB(CU_ALT));\n      }\n    }\n  }\n  // Stratus St (fog cloud) \u2014 hangs low. Denser toward the horizon\n  if (u_low.x > 0.001 && above && stack) {\n    vec2 s = stratiform(planeUV(rd, rdY, ALT_LOW * 0.5, u_windOff * 1.2), 0.45, 0.45);\n    vec3 col = cloudColor(0.95, -0.25, 0.60,\n                          dayF, nightM, sunsetF, flash, gloom, 1.2, cloudSun, 0.0) * 0.86;\n    float lowBias = mix(1.0, 0.40, smoothstep(0.05, 0.55, rd.y));\n    OVERM(col, s.x * u_low.x * lowBias * 0.95 * horizonFade, MV_STRAT(ALT_LOW * 0.5, 1.2));\n  }\n";var meteors_default2="  // \u2500\u2500 Meteors \u2500\u2500\n  float meteorVis = starF * clamp(1.0 - u_cover * 1.2, 0.0, 1.0) * (1.0 - gloom);\n  if (meteorVis > 0.0 && skyLight) {\n    vec3 m = meteorStreak(rd, u_time, u_sky.z, u_sky.w, u_radiant);\n    float mi = max(max(m.r, m.g), m.b);\n    if (mi > 0.0001) {\n      float vis = meteorVis;\n      // burns hot enough to claim gamut like the other light sources\n      sky += L(m) * vis * STAR_LUM * 0.85;\n      wide = max(wide, mi * vis * 0.85);\n    }\n  }\n";var mid_default=`  // \u2500\u2500 Mid layer, 2000\u20137000m \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+  // Altostratus As (grey veil) \u2014 a translucent sheet.
+  // Not one uniform film but "torn membranes overlapping in patches", with
+  // the sun showing through broadly, outline-less, as if through frosted
+  // glass. These two things are altostratus's face.
+  if (u_mid.x > 0.001 && above && stack) {
+    vec2 uv = planeUV(rd, rdY, ALT_MID * 0.55, u_windOff * 0.6);
+    vec2 s = stratiform(uv, 0.50, 0.35);
+    // mottling from overlapping membranes. Stretched along the flow, it lines up into bands converging on the horizon
+    float fleck = smoothstep(0.40, 0.74, fbm4(uv * vec2(2.4, 4.8) + 41.0));
+    float thick = clamp(s.y * 0.62 + fleck * 0.38, 0.0, 1.0);
+
+    vec3 shade  = mix(vec3(0.055, 0.062, 0.078), vec3(0.40, 0.43, 0.51), dayF);
+    vec3 bright = mix(vec3(0.10, 0.11, 0.14), vec3(0.90, 0.91, 0.92), dayF);
+    bright = mix(bright, bright * vec3(1.12, 0.92, 0.76), sunsetF * 0.8);
+    vec3 col = mix(bright, shade, thick);
+
+    // the sun through frosted glass: light wraps around more the closer to
+    // the sun's direction and the thinner the membrane. The sun's disc is
+    // hidden by the membrane, leaving only a broad, outline-less bloom
+    float through = exp(-sunAng * 1.7) * max(dayF, sunsetF * 0.6);
+    col += mix(vec3(1.0, 0.98, 0.92), vec3(1.05, 0.72, 0.45), sunsetF)
+         * through * (1.0 - thick * 0.75) * 0.85;
+    col += flash * vec3(0.75, 0.80, 1.0) * 0.5;
+
+    OVERM(col, s.x * u_mid.x * 0.95 * horizonFade, MV_STRAT(ALT_MID * 0.55, 0.6));
+  }
+  // Altocumulus Ac (sheep cloud) \u2014 larger than cirrocumulus, with grains shaded individually
+  // (and under a sheet of it lights the strip of clear air along the horizon:
+  // down to where the ground takes over, so no line of blue is left between)
+#define ACLOW (dayF * (1.0 - smoothstep(0.12, 0.55, sunEl)))
+#define ACSUN mix(vec3(1.0, 0.93, 0.76), cloudSun, sunsetF * 0.35)
+  if (u_mid.y > 0.72 && stack && rd.y > -0.06) {
+    float strip = (1.0 - smoothstep(0.02, 0.26, rd.y)) * mix(0.42, 1.0, exp(-sunAng * 0.75))
+                * ACLOW * smoothstep(0.72, 0.95, u_mid.y);
+    if (strip > 0.0) OVER(ACSUN, strip * 0.9);
+  }
+  if (u_mid.y > 0.001 && above && stack) {
+    vec2 acUV = planeUV(rd, rdY, ALT_MID * 2.2, u_windOff * 0.6), acFw = planeFoot(rd, rdY, ALT_MID * 2.2);
+    // (past the most a sky of its own makes of it, the layer runs together
+    // into a sheet: below that, what it always was, to the pixel)
+    float sheet = smoothstep(0.72, 0.95, u_mid.y);
+    vec3 col = vec3(0.0);
+    float acA = 0.0;
+    if (sheet < 1.0) {
+      vec4 g = flocks(acUV, 10.0, 0.85, 0.40, u_mid.y, 2.4, ldir, true, acFw);
+      col = cloudColor(g.w, g.y, 0.15 + 0.3 * g.z, dayF, nightM, sunsetF, flash, gloom, 0.9, cloudSun, 0.5);
+      acA = g.x * horizonFade;
+    }
+    if (sheet > 0.0) {
+      vec4 g = acSheet(acUV, acFw, ldir, rd.y);
+      vec3 sc = cloudColor(g.x, g.y, g.z, dayF, nightM, sunsetF, flash, gloom, 1.3, cloudSun, 0.5);
+      // a low sun comes through the thin of the layer pale
+      sc = sc * 0.93 + ACSUN * exp(-sunAng * 1.3) * (1.0 - g.w) * ACLOW * 0.26;
+      // (the mass overhead is a plain grey; the blue is the air's)
+      sc = mix(sc, vec3(dot(sc, vec3(0.3333))), 0.45 * g.w);
+      col = mix(col, sc, sheet);
+      // (it thins out before the horizon, leaving that strip)
+      acA = mix(acA, g.x * smoothstep(0.02, 0.26, rd.y), sheet);
+    }
+    OVERM(col, acA, MV_PLANE(ALT_MID * 2.2, 0.6));
+  }
+  // Lenticular banks \u2014 long smooth lenses low over the horizon, each a dark
+  // flat shape against the bright sky, sharp along the top and soft beneath.
+  // Laid out round the sky rather than on a plane, where they'd crowd into
+  // the horizon's vanishing point instead of lying along it
+  if (LENT_AMOUNT > 0.001 && above && stack && rd.y < 0.42) {
+    float lentA = 0.0;
+    vec2 ld = vec2(sin(az + u_windOff * 0.02), cos(az + u_windOff * 0.02));
+    for (int k = 0; k < 3; k++) {
+      float fk = float(k);
+      float base = 0.055 + fk * 0.052 + (vnoise(ld * 1.1 + 70.0 + fk * 9.0) - 0.5) * 0.05;
+      float n = vnoise(ld * (1.7 + fk * 0.7) + vec2(13.0 + fk * 7.0, u_evo * 0.03)) * 0.72
+              + vnoise(ld * (6.0 + fk * 1.7) + vec2(fk * 3.0, 31.0)) * 0.28;
+      float h = smoothstep(mix(0.60, 0.42, LENT_AMOUNT), 0.82, n) * (0.042 - fk * 0.008);
+      if (h <= 0.0) continue;
+      float ragged = (vnoise(ld * 42.0 + fk) - 0.5) * 0.006;
+      float y = rd.y - base + ragged;
+      float top = 1.0 - smoothstep(h * 0.62 - 0.002, h * 0.62 + 0.003, y);
+      float bot = smoothstep(-h * 0.5 - 0.009, -h * 0.5 + 0.004, y);
+      lentA = max(lentA, top * bot * smoothstep(0.0, 0.010, h));
+    }
+    if (lentA > 0.0) {
+      vec3 lc = cloudColor(lentA, 0.0, 1.0, dayF, nightM, sunsetF, flash, gloom, 1.4, cloudSun, 0.3);
+      lc = mix(lc, vec3(dot(lc, vec3(0.3333))), 0.5) * 0.92;
+      OVER(lc, lentA * smoothstep(0.0, 0.25, LENT_AMOUNT) * 0.95);
+    }
+  }
+  // Nimbostratus Ns (rain cloud) \u2014 the rain-bearing cloud. Its undulating base's thickness variation becomes the light/dark directly
+  if (u_mid.z > 0.001 && above && stack) {
+    vec2 s = stratiform(planeUV(rd, rdY, ALT_MID * 0.30, u_windOff * 0.6), 0.10, 1.0);
+    // no direct sunlight reaches it at all, so color can be one-dimensional: "thickness \u2192 shade".
+    // cloudColor's shadow blending caps at 0.85 and never sinks to the photo's charcoal
+    vec3 lit = mix(vec3(0.050, 0.055, 0.068), vec3(0.74, 0.75, 0.76), dayF);
+    lit += vec3(0.12, 0.06, 0.03) * sunsetF;
+    // real rain clouds sit between "charcoal and mid-grey", never pure black or white.
+    // the thicker the cloud, the lower the dark end sinks
+    vec3 col = lit * mix(0.74, mix(0.40, 0.20, u_mid.z), s.y);
+    col += flash * vec3(0.75, 0.80, 1.0) * 0.6;
+    OVERM(col, s.x * u_mid.z * 0.99 * horizonFade, MV_STRAT(ALT_MID * 0.30, 0.6));
+  }
+`;var moon_default="  // \u2500\u2500 Moon \u2500\u2500\n  // Where the ephemeris puts it, lit by the sun from where the sun actually\n  // is: the disc is drawn as a sphere, so the terminator's curve and which\n  // limb is bright follow from the two positions \u2014 a thin crescent with its\n  // horns away from the sun, a gibbous moon, a full one. Up by day as well,\n  // where the lit face still shows against the blue and the dark face does\n  // not. Every contribution below carries vis, so a zero vis is an exact no-op\n  vec3 moonDir = dirFromAngles(u_moon.x, u_moon.y);\n  float moonUp = smoothstep(-0.03, 0.03, moonDir.y);\n  float moonVis = moonUp * clamp(1.0 - u_cover * 0.9 - gloom, 0.0, 1.0);\n  // how much moonlight there is for the clouds and the night: a full moon\n  // high up gives all of it, a crescent a sliver, a set moon none \u2014 with a\n  // floor for the starlight and airglow a night keeps regardless. u_moon.z\n  // already carries an eclipse (see bind), so a moon in the Earth's shadow\n  // leaves the night nearly as dark as a new one\n  float nightM = nightF * mix(0.3, 1.0, moonUp * u_moon.z);\n  float moonAng = acos(clamp(dot(rd, moonDir), -1.0, 1.0));\n  // for the clouds: how much of the moon's light a thin cloud this far from\n  // it carries on forward \u2014 not cut by the cover, since the cloud is the\n  // thing in front \u2014 and the corona it is colored with\n  // Measured from the limb, not the centre: the disc is drawn some ten times\n  // its real size, and a glow peaking at its centre put a hot spot inside a\n  // moon behind a cloud, with the corona's rings inside the disc\n  float moonLimb = max(moonAng - 0.046, 0.0);\n  g_moonFwd = moonUp * u_moon.z * nightF\n            * (exp(-moonLimb / 0.03) * 1.6 + exp(-moonLimb / 0.13) * 0.65 + exp(-moonLimb / 0.40) * 0.12);\n  g_corona = corona(moonLimb);\n  // the sun's, likewise from its limb (the drawn disc's flat core reaches\n  // about 0.035 rad out at the default size, u_sunLook.w as drawn) and not\n  // cut by the cover. Within ten degrees or so; past fifteen there is\n  // nothing a thin cloud makes of it\n  float sunLimb = max(acos(clamp(dot(rd, sunDir), -1.0, 1.0)) - u_sunLook.w, 0.0);\n  g_sunLimb = sunLimb;\n  g_sunFwd = dayF * smoothstep(-0.02, 0.08, sunEl)\n           * (exp(-sunLimb / 0.10) + exp(-sunLimb / 0.20) * 0.40)\n           * smoothstep(0.30, 0.18, sunLimb);\n  g_sunCorona = corona(sunLimb);\n  if (moonVis > 0.0 && skyLight) {\n    float ang = moonAng;\n    float moon = smoothstep(0.048, 0.043, ang);\n    vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), moonDir) + vec3(1e-6, 0.0, 0.0));\n    vec3 up = cross(moonDir, right);\n    float vis = moonVis;\n\n    // Moon-fixed frame: the ray projected onto the disc plane, in units of the\n    // disc radius, x toward the right of the sky and y up. The face is drawn\n    // in this frame, so it stays glued to the surface however the camera\n    // swings (and turns with the moon's position the way the real face does\n    // against the horizon).\n    vec2 muv = vec2(dot(rd, right), dot(rd, up)) / 0.048;\n    // the surface under this ray, the disc being the near face of a sphere:\n    // its normal, the cosine of the sun's incidence on it and of our view of it\n    float rr = min(dot(muv, muv), 1.0);\n    float mu = sqrt(1.0 - rr);\n    vec3 nrm = right * muv.x + up * muv.y - moonDir * mu;\n    float mu0 = dot(nrm, sunDir);\n    // Lunar regolith reflects by Lommel-Seeliger, not Lambert: 2\xB7\u03BC0/(\u03BC0+\u03BC),\n    // which is flat across a full moon (no limb darkening \u2014 the full moon is a\n    // flat disc, famously) and falls to nothing at the terminator with the\n    // slow gradient a crescent shows. The surge near full is the opposition\n    // effect, what makes a full moon so much brighter than two half moons\n    // the shape is the phase's, not the light's: take the eclipse back out\n    float phase = u_moon.z / (1.0 - 0.9 * u_moonEclipse);\n    float ls = max(mu0, 0.0) * 2.0 / max(mu0 + mu, 1e-3);\n    ls *= 1.0 + 0.5 * smoothstep(0.7, 1.0, phase);\n    float lit = moon * ls;\n\n    // \u2500\u2500 the Earth's shadow \u2500\u2500\n    // In an eclipse the umbra crosses the face as a circle near three times\n    // the moon's width, its centre the point opposite the sun \u2014 which, seen\n    // on the disc, lies the way the sun's direction leans off it, so the\n    // shadow bites in from the limb the moon is moving toward (its east) and\n    // its curved edge is the Earth's own outline. How far it reaches is\n    // set by the coverage the ephemeris gives, not by the shader's\n    // geometry: the drawn disc is ten times its real size and the sun here\n    // is a coarser sun. Inside it, sunlight bent through every sunset on\n    // the Earth's rim: dim, copper, darker toward the shadow's middle. Just\n    // outside, the penumbra takes a little off\n    float umbra = 0.0, deep = 0.0, penDim = 0.0;\n    if (u_moonEclipse > 0.0) {\n      vec2 toShadow = normalize(-vec2(dot(sunDir, right), dot(sunDir, up)) + vec2(1e-7, 0.0));\n      const float UMBRA_R = 2.7;          // in moon radii, about\n      // where the edge crosses the line to the shadow's centre, +1 at the\n      // first touch to \u22121 at the last: the inverse of the two circles'\n      // overlap, fitted to within half a percent of the disc. Pushed on past\n      // the far limb as totality comes, so the soft edge leaves no lit rim\n      float t = pow(max(1.0 - u_moonEclipse, 1e-6), 0.6667) - pow(max(u_moonEclipse, 1e-6), 0.6667);\n      float edge = -0.0633 + 0.9666 * t + 0.0601 * t * t - 0.35 * smoothstep(0.96, 1.0, u_moonEclipse);\n      float dist = length(muv - toShadow * (UMBRA_R + edge));\n      umbra = smoothstep(UMBRA_R + 0.2, UMBRA_R - 0.2, dist);\n      deep = clamp((UMBRA_R - dist) / 1.8, 0.0, 1.0);\n      penDim = smoothstep(UMBRA_R + 1.8, UMBRA_R, dist) * smoothstep(0.0, 0.05, u_moonEclipse);\n    }\n\n    // \u2500\u2500 the face \u2500\u2500\n    // The near side's maria, where they are: the large dark basins as\n    // ellipses with noise-torn edges, over a fine grain of highland. Read\n    // only through the disc, so off it none of this runs\n    float albedo = 1.0;\n    if (moon > 0.0) {\n      vec2 q = muv + (fbm4(muv * 2.6 + 3.0) - 0.5) * 0.18;   // torn edges\n      float m = 0.0;\n      #define MARE(cx, cy, rx, ry, k) { vec2 e = (q - vec2(cx, cy)) / vec2(rx, ry); m += k * smoothstep(1.25, 0.75, dot(e, e)); }\n      MARE(-0.55,  0.12, 0.34, 0.44, 0.55)   // Oceanus Procellarum\n      MARE(-0.24,  0.48, 0.30, 0.22, 0.62)   // Imbrium\n      MARE( 0.22,  0.42, 0.18, 0.17, 0.62)   // Serenitatis\n      MARE( 0.42,  0.12, 0.22, 0.20, 0.58)   // Tranquillitatis\n      MARE( 0.62, -0.22, 0.14, 0.21, 0.52)   // Fecunditatis\n      MARE( 0.45, -0.37, 0.11, 0.11, 0.50)   // Nectaris\n      MARE(-0.30, -0.32, 0.21, 0.15, 0.52)   // Nubium\n      MARE(-0.52, -0.44, 0.10, 0.10, 0.50)   // Humorum\n      MARE( 0.76,  0.30, 0.10, 0.13, 0.62)   // Crisium\n      MARE(-0.10,  0.78, 0.45, 0.07, 0.42)   // Frigoris\n      #undef MARE\n      m = min(m, 1.0);\n      // the highlands: bright, cratered \u2014 a grain, and a few bright ray craters\n      float grain = fbm4(muv * 9.0 + 17.0) - 0.5;\n      float tycho = exp(-dot(muv - vec2(-0.16, -0.72), muv - vec2(-0.16, -0.72)) / 0.0025) * 0.35\n                  + exp(-dot(muv - vec2(0.36, -0.08), muv - vec2(0.36, -0.08)) / 0.0012) * 0.2;\n      albedo = mix(1.0, 0.52, m) * (1.0 + grain * 0.22) + tycho;\n      // shadows lengthen toward the terminator and the relief comes out\n      albedo *= 1.0 + (fbm(muv * 14.0 + 41.0) - 0.5) * 0.5 * smoothstep(0.5, 0.0, mu0);\n    }\n\n    // Earthshine. The shadowed disc is rock, not glass: it occludes the stars\n    // behind it (a replace, not an add) and holds a faint blue-grey glow of\n    // sunlight bounced off the Earth, far under the lit face, strongest when\n    // the Earth is fullest from there \u2014 at a thin crescent. The occlusion\n    // saturates early so a clear-night vis of 0.9 does not leak 10% of every\n    // star through the rock, yet it still follows vis down under cloud so a\n    // heavy overcast dims the disc away instead of punching a dark hole in\n    // the cloud glow. By day the sky in front of it outshines it and the dark\n    // face is not there at all.\n    vec3 shine = L(vec3(0.62, 0.68, 0.78)) * albedo * 0.012 * (1.4 - phase) * MOON_LUM;\n    // (none on the shadowed part: the Earth turns its night side to it)\n    sky = mix(sky, shine * (1.0 - umbra), moon * smoothstep(0.0, 0.55, vis) * nightF);\n\n    // The lit face. Held just over the tone curve's knee, not blown out: a\n    // moon that saturates to paper white loses its seas and reads as a disc\n    // of paper, which is exactly what it did. By day the daylit sky in front\n    // takes the edge off it \u2014 a white about a cloud's\n    float face = 0.42 * mix(0.55, 1.0, nightF);\n    // the shadowed part in linear light, already dim: the outer umbra a\n    // lighter orange, its middle a deep brick red. Lit from all round the\n    // Earth's rim rather than from the sun's side, so not by ls. While part\n    // of the face is still in sunlight the eye is held by it and the shadow\n    // reads near black; only in totality does the copper come up\n    vec3 copper = mix(vec3(0.70, 0.17, 0.04) * 1.3, vec3(0.50, 0.07, 0.02) * 0.6, deep)\n                * 0.16 * mix(0.3, 1.0, smoothstep(0.9, 1.0, u_moonEclipse)) * moon;\n    vec3 faceCol = L(vec3(1.0, 0.97, 0.90)) * lit * (1.0 - 0.4 * penDim);\n    sky += mix(faceCol, copper, umbra) * albedo * vis * MOON_LUM * face;\n    lit *= 1.0 - umbra * 0.9;\n\n    // Bloom: a little scatter around the lit limb, warm like the light that\n    // causes it, growing with the phase. Kept small \u2014 a wide halo is what a\n    // camera sees, not an eye, and it swallowed the disc\n    vec2 litDir = normalize(vec2(dot(sunDir, right), dot(sunDir, up)) + vec2(1e-5, 0.0));\n    float sideW = 0.5 + 0.5 * dot(muv, litDir) / max(length(muv), 1e-3);\n    sideW = 0.12 + 0.88 * sideW;\n    float rim = exp(-max(ang - 0.045, 0.0) * 55.0) * (1.0 - moon) * (0.1 + 0.9 * u_moon.z)\n              * (1.0 - 0.85 * u_moonEclipse);\n    sky += L(vec3(1.0, 0.95, 0.87)) * rim * sideW * 0.10 * vis * nightF;\n    // a whisper of scattered moonlight haze just past the limb, all around\n    sky += L(vec3(0.45, 0.55, 0.75)) * exp(-max(ang - 0.045, 0.0) * 11.0)\n         * (1.0 - moon) * 0.025 * vis * u_moon.z * nightF;\n    wide = max(wide, max(lit * 0.5, rim * sideW * 0.10) * vis * 0.7);\n  }\n";var output_default="  // \u2500\u2500 Linear light \u2192 display \u2500\u2500\n  // Everything above this line is linear scene light and may run far past 1.0\n  // (the sun's core, a lightning flash). Everything below is display-referred:\n  // the film grade, the gamut conversion and the dither all keep their original\n  // meaning only in encoded values, so they stay on this side of the encode.\n  sky = encodeSrgb(tonemap(max(sky, 0.0)));\n\n  // dither (to prevent banding). Last, so it lands in whatever space the 8-bit\n  // drawing buffer actually quantizes\n  sky += (hash12(gl_FragCoord.xy + fract(u_time)) - 0.5) * (2.0 / 255.0);\n  fragColor = vec4(sky, 1.0);\n}\n";var precipitation_default=`  // \u2500\u2500 Light leaking in under the cloud base \u2500\u2500
+  // Even under a thick deck covering the whole sky, right along the horizon
+  // distant light having passed beneath the clouds breaks through and
+  // brightens things. This single band is usually what sells a rain-cloud sky.
+  float deck = max(u_mid.z, max(u_mid.x, u_low.x));
+  if (deck > 0.01 && stack) {
+    vec3 leak = mix(vec3(0.055, 0.058, 0.066), vec3(0.70, 0.70, 0.63), dayF);
+    leak = mix(leak, vec3(0.86, 0.60, 0.40), sunsetF * 0.7);
+    float band = smoothstep(0.22, 0.005, rd.y) * smoothstep(-0.02, 0.02, rd.y);
+    OVERM(leak, band * deck * 0.88, vec2(0.0));
+  }
+
+  // \u2500\u2500 Rain shafts (praecipitatio, and virga where it never lands) \u2500\u2500
+  // A grey curtain hanging from a distant cloud base toward the ground: the
+  // one sign that says it is raining over there. They hang in the band
+  // between the horizon and the base, under whichever of two things is
+  // raining \u2014 a cumulonimbus tower, or a cell of heavier rain in the
+  // nimbostratus deck. A thunderstorm's tower rains whether or not it is
+  // raining here, so thunder alone is enough to give it shafts.
+  //
+  // Laid after the light leaking in under the base, not before it: a
+  // curtain stands in front of that bright distance and darkens it, and
+  // under it the leak's band washed the shafts out to nothing. Before the
+  // scud, though, which races by far nearer than any of this
+  float shaftRain = max(u_rain, step(0.001, u_thunder) * step(0.05, u_low.w) * 0.5);
+  // the tower's scale, as there: a nearer storm's base stands higher, and
+  // its curtains hang from it
+  float cbSS = cbScale(u_cbFeat.z);
+  float shTop = max(0.20, sin(min(0.2025 / cbSS, 1.5)));
+  if (shaftRain > 0.01 && stack && rd.y > -0.01 && rd.y < shTop) {
+    // tilted with the wind: the air the rain falls through moves slower than
+    // the cloud that drops it, so the curtain trails behind its cloud the
+    // lower it hangs \u2014 sampled at the azimuth the rain left the base from
+    float lean = 0.10 + 0.40 * u_wind;
+    float azw = az + u_windOff * 0.15;
+    // the tower's own thrust, read off the same field the cumulonimbus is cut
+    // from (see that block), so the curtain hangs only where a tower stands.
+    // Unrelated noise here would rain out of an empty sky. (Read as the
+    // tower reads it, through vnoiseHQ: it rides the storm's clock, and the
+    // curtain stepped with it, column by column)
+    float cbP = 0.0, cbBase = 0.12;
+#ifdef FEAT_CB
+    if (u_low.w > 0.001) {
+      float cbAmtS = max(u_low.w, 0.30) * (1.0 - gloom * 0.6);
+      float azT = azw - lean * max(sin(0.1304 / cbSS) - rd.y, 0.0);
+      float massS = cbMass(azT);
+      float riseS = pow(max(massS - 0.42, 0.0) * 4.6, 1.5) * (1.05 + 1.35 * cbAmtS);
+      // only a grown tower rains, and only from its core: the flanks of the
+      // footprint, where the mass is thin, stay dry
+      cbP = smoothstep(0.60, 1.40, riseS) * smoothstep(0.05, 0.30, u_low.w);
+      // a bigger tower's base spreads wider and lower over the ground, so it
+      // stands a little higher on screen (the tower's baseY, taken back
+      // from the storm's own sky to the real one)
+      cbBase = sin(asin(0.12 + 0.06 * smoothstep(0.6, 2.0, riseS)) / cbSS);
+    }
+#endif
+    // the deck: rain falls from all of it, but heavier in cells, and only
+    // the cells show as shafts against the lighter rain round them. The more
+    // it rains the more of the deck is a cell
+    float dkP = 0.0;
+    if (u_mid.z > 0.02 && u_rain > 0.01) {
+      float azD = azw - lean * max(0.18 - rd.y, 0.0);
+      float cell = fbm2(vec2(sin(azD), cos(azD)) * 1.45 + vec2(13.0, u_evo * 0.05));
+      float cut = 0.62 - 0.20 * u_rain;
+      dkP = smoothstep(cut, cut + 0.18, cell) * smoothstep(0.05, 0.5, u_mid.z)
+          * smoothstep(0.01, 0.30, u_rain);
+    }
+    float pres = max(cbP, dkP);
+    if (pres > 0.002) {
+      // where the curtain starts: just under the base it hangs from (the
+      // deck's base is where the plane layers fade into the horizon)
+      float base = (cbP * cbBase + dkP * 0.18) / (cbP + dkP);
+      float t = rd.y / base;   // 0 at the horizon, 1 at the base
+      // the grain, sheared by the same lean as the presence above
+      float aS = azw - lean * max(base - rd.y, 0.0);
+      vec2 gr = shaftGrain(aS, rd.y);
+      float sheet = smoothstep(0.20, 0.80, gr.x);
+      // how far down the rain gets before it evaporates. Heavy rain reaches
+      // the ground; a light shower is virga, gone by mid-height. Not at one
+      // height across the curtain, either \u2014 each sheet runs out at its own
+      float reach = mix(0.45, 1.25, smoothstep(0.10, 0.65, shaftRain));
+      reach *= 0.70 + 0.35 * sheet + 0.20 * gr.y;
+      float fall = smoothstep(1.0 - reach, 1.0 - reach + 0.50, t);
+      // densest just under the base, thinning as it falls; and soft into the
+      // base itself, never a hard top edge
+      float hang = fall * smoothstep(1.12, 0.70, t) * mix(0.65, 1.0, t);
+      // the sheets and streaks modulate the curtain, they are not the
+      // curtain: cut to lines it reads as a barcode
+      float a = pres * hang * (0.50 + 0.50 * sheet) * (0.70 + 0.30 * smoothstep(0.25, 0.75, gr.y));
+      // below the horizon is the ground; let the curtain meet it, not cross it
+      a *= smoothstep(-0.01, 0.006, rd.y);
+      // the air in front of a shaft kilometres off washes it toward the
+      // horizon, as it does the tower's foot \u2014 but a heavy curtain still
+      // shows down to the ground
+      float air = 1.0 - exp(-(0.35 + 0.40 * u_haze) * 0.05 * mix(1.0, pow(cbSS, 0.6), cbP / (cbP + dkP)) / max(rd.y, 0.02));
+      a *= 1.0 - air * 0.55;
+      a *= 0.70 + 0.30 * smoothstep(0.05, 0.6, shaftRain);
+      if (a > 0.002) {
+        // a curtain of drops is lit like a thin cloud: mostly by the sky, so
+        // the cloud palette's shade \u2014 greyer than the shade, though, since
+        // what is above falling rain is the cloud, not blue sky. Left blue,
+        // a typhoon's curtains came out a steel blue on a grey horizon
+        vec3 ambient, glow, sunL, shade, moon, leaden;
+        float diffuse;
+        cloudLight(dayF, nightM, sunsetF, cloudSun, 0.0, ambient, glow, sunL, shade, moon, leaden, diffuse);
+        vec3 col = mix(shade, ambient + glow, 0.15);
+        col = mix(col, vec3(dot(col, vec3(0.30, 0.59, 0.11))), 0.40);
+        // and from the side by a sun that is not behind the deck: drops
+        // scatter forward, so the curtain is brightest toward the sun, but a
+        // low sun across it still lights it \u2014 the orange curtains of an
+        // evening shower. Toward the sunlit color, not added over the shade:
+        // a lit curtain is the light it scatters, and the blue of the shade
+        // under it turns an orange curtain a muddy pink
+        vec2 hs = normalize(sunDir.xz + vec2(1e-5)), hr = normalize(rd.xz + vec2(1e-5));
+        float fwd = 0.5 + 0.5 * dot(hs, hr);
+        float side = (1.0 - diffuse) * (0.40 + 0.60 * fwd * fwd) * (0.80 + 0.40 * gr.y);
+        col = mix(col, sunL * 1.15 + ambient * 0.10, clamp(side * 1.05, 0.0, 1.0));
+        col = mix(col, leaden, gloom * 0.80 * (1.0 - side * 0.6));
+        // and a lit curtain shows more than a shaded one: the drops scatter
+        // the sun toward us against the shadow of the storm behind them
+        a *= 1.0 + 0.60 * side * sunsetF;
+        col += moon * 0.2;
+        col += flash * vec3(0.75, 0.80, 1.0) * 0.40;
+        OVERM(col, clamp(a, 0.0, 1.0), MV_AZ(0.15));
+      }
+    }
+  }
+
+  // \u2500\u2500 Pannus (ragged scud beneath rain clouds) \u2500\u2500
+  // Dark fragments racing fast beneath the cloud base. Layering dark shapes
+  // over the bright leaking horizon reads as "there's another layer beneath
+  // the thick deck", adding depth.
+  // Near the horizon the cloud plane's projection diverges and high
+  // frequency breaks down, so squeeze this into a band and stretch the
+  // threshold's ramp wide to dissolve it into an outline-less haze instead.
+  float fband = smoothstep(0.015, 0.075, rd.y) * smoothstep(0.42, 0.10, rd.y);
+  if (u_mid.z > 0.02 && fband > 0.001 && stack) {
+    vec2 fuv = planeUV(rd, rdY, ALT_LOW * 0.42, u_windOff * 2.4) + 77.0;
+    float pedge = 0.90 - u_mid.z * 0.22;
+    vec3 fr = cloudField(fuv, churn + 0.45, ldir, pedge, ramp * 2.2, pedge - 0.01);
+    vec3 fcol = mix(vec3(0.030, 0.033, 0.040), vec3(0.26, 0.27, 0.29), dayF);
+    OVERM(fcol, fr.x * u_mid.z * fband * 0.80, MV_PLANE(ALT_LOW * 0.42, 2.4));
+  }
+`;var rainbow_default="  // \u2500\u2500 Rainbow \u2500\u2500\n  // Sunlight sent back by the raindrops: a ring 42\xB0 from the point opposite\n  // the sun, red on the outside, and a fainter second ring outside it with\n  // the colors reversed; between the two the air sends back less and the\n  // sky is a shade darker \u2014 Alexander's band. Needs the rain and the sun at\n  // once, so a downpour under a full deck shows none; a shower with the sun\n  // out behind the camera is the sky it was made for. Drawn after the\n  // clouds: the rain falls beneath them\n  if (u_bow > 0.01 && sunVis > 0.0) {\n    float ang = acos(clamp(-dot(rd, sunDir), -1.0, 1.0));\n    // a light shower is bow enough; what the gloom took from the sun's disc\n    // it takes from the bow only in part \u2014 a bow stands against dark rain\n    float amt = smoothstep(0.03, 0.25, u_bow) * sqrt(sunVis) * smoothstep(-0.02, 0.06, rd.y);\n    float deg = ang * 57.2958;\n    if (deg > 25.0 && deg < 64.0) {\n      // A bow is only where there are drops in the sunlight, and a shower is\n      // never an even curtain: it comes and goes along the arc, and is most\n      // often strongest low down, in front of the rain, fading as the arc\n      // climbs into the drier air above\n      float along = fbm2(rd.xz * 2.2 + vec2(rd.y * 3.1, 7.3) + u_evo * 0.04);\n      amt *= smoothstep(0.25, 0.65, along) * mix(1.0, 0.35, smoothstep(0.05, 0.65, rd.y));\n      vec3 bows = bowLight(deg);\n      // the colors are light added to the sky, and never pure: the drops\n      // span sizes, and the sun is half a degree across\n      float lum = dot(bows, vec3(0.2126, 0.7152, 0.0722));\n      bows = mix(vec3(lum), bows, 0.72);\n      float dark = smoothstep(0.73, 0.76, ang) * smoothstep(0.90, 0.87, ang);\n      sky *= 1.0 - dark * amt * 0.12;\n      // already linear: the colors are mixed as light, not as paint\n      sky += bows * amt * 0.8;\n      // how far the light strays from white is what needs the wide gamut\n      float chroma = max(bows.r, max(bows.g, bows.b)) - min(bows.r, min(bows.g, bows.b));\n      wide = max(wide, min(chroma * 3.0, 1.0) * amt * 0.6);\n    }\n  }\n";var rays_default="  // \u2500\u2500 Crepuscular rays \u2500\u2500\n  // Sunlight through the gaps in a cloud deck lights the air it crosses, and\n  // the lit air between the shadows reads as shafts fanning out from the\n  // sun. The cloud stack's alpha is the deck's transmittance, pixel by pixel,\n  // so a march along the line toward the sun's place on screen, summing what\n  // gets through, is how much sunlit air stands between this pixel and the\n  // sun \u2014 the shadow-volume integral in screen space. Only here, in the\n  // composite, where that stack exists to be read; jittered per pixel so the\n  // march's steps do not band\n  if (u_cloudMode > 1.5 && u_rays > 0.001 && sunVis > 0.0) {\n    vec3 proj = projectDir(sunDir, u_cam.x, u_cam.y, u_cam.z, aspect);\n    float near = proj.z > 0.0 ? smoothstep(2.4, 1.2, max(abs(proj.x), abs(proj.y))) : 0.0;\n    if (near > 0.0) {\n      vec2 sunPos = proj.xy * 0.5 + 0.5;\n      vec2 dp = sunPos - p;\n      const int N = 24;\n      float jitter = fract(52.9829189 * fract(0.06711056 * gl_FragCoord.x + 0.00583715 * gl_FragCoord.y));\n      float lit = 0.0, wsum = 0.0;\n      for (int i = 0; i < N; i++) {\n        float f = (float(i) + jitter) / float(N);\n        vec2 q = clamp(p + dp * f, 0.0, 1.0);\n        float wgt = 1.0 - f * 0.5;\n        lit += CLOUD_FETCH(q).a * wgt;\n        wsum += wgt;\n      }\n      // squared: a line half in cloud is a shadow, not half a shaft\n      float shaft = lit / wsum;\n      shaft *= shaft;\n      // the shafts show against the sky near the sun, and most when the sun\n      // is low and the air it crosses is long\n      float glow = exp(-sunAng * 1.5) * near * sunVis * u_rays\n                 * (0.35 + 0.65 * smoothstep(0.6, 0.05, sunDir.y));\n      vec3 shaftCol = L(mix(vec3(1.0, 0.95, 0.85), vec3(1.05, 0.62, 0.35), sunsetF));\n      disp = encodeSrgb(L(disp) + shaftCol * shaft * glow * 1.2);\n    }\n  }\n";var setup_default=`void main() {
+  // Normally the viewport is the whole canvas and these reduce to the obvious.
+  // The light probe draws the same frame into a far smaller viewport \u2014 and
+  // cube faces beside it \u2014 so the picture's shape has to come from u_aspect,
+  // not from how many pixels happen to be drawing it.
+  vec2 p = (gl_FragCoord.xy - u_frame.xy) / u_frame.zw;   // 0..1 (y is up)
+  float aspect = u_aspect;
+
+  // \u2500\u2500 View ray \u2500\u2500
+  vec3 rd = viewRay(p * 2.0 - 1.0, u_cam.x, u_cam.y, u_cam.z, aspect);
+  float el = asin(clamp(rd.y, -1.0, 1.0));
+  float h = clamp(el / (PI * 0.5), 0.0, 1.0);   // horizon=0, zenith=1
+
+  // \u2500\u2500 Sun and day/night \u2500\u2500
+  vec3 sunDir = dirFromAngles(u_sun.x, u_sun.y);
+  float sunEl = sunDir.y;                      // sine of elevation, -1..1
+  // Daylight falls away slowly through twilight: at sunset it is still
+  // three fifths of noon, a fifth at civil dusk, gone by nautical. It used
+  // to be a quarter by sunset \u2014 a sunset sky that was already dim, under a
+  // wash of one warm color. Photographs expose for the sky, and that is
+  // the look this draws
+  float dayF = smoothstep(-0.17, 0.14, sunEl);
+  float nightF = 1.0 - dayF;
+  // the deep night the stars and the rest of the night sky's light keep to:
+  // in after civil dusk, full by nautical \u2014 not the twilight nightF still
+  // carries, which would put stars on a sunset
+  float starF = 1.0 - smoothstep(-0.22, -0.08, sunEl);
+  float sunsetF = smoothstep(0.35, 0.02, abs(sunEl));
+
+  // \u2500\u2500 Severity of the weather (rebuilt from rain/snow/wind instead of the old "storm") \u2500\u2500
+  float gloom = clamp(max(u_rain, max(u_snow * 0.5, u_wind * 0.7)), 0.0, 1.0);
+  float churn = clamp(u_wind * 0.9 + u_rain * 0.3, 0.0, 1.0);
+
+  // How much this pixel should reach past sRGB, accumulated by the sections
+  // below (magic hour, stars, moon, sun, lightning) and spent at the very end.
+  // Only saturated light sources claim it \u2014 the clouds deliberately don't, since
+  // their sunlit edges are small and high-frequency and widening them would
+  // harden the outline.
+  //
+  // Invariant: a claim is the *fraction of the pixel that source contributes* \u2014
+  // the same weight it composites with, bleed factors included. Claim more and
+  // you widen whatever lies underneath: exp(-sunAng * 4.0) alone still reads 0.1
+  // a third of a radian out, which drags a whole quadrant of plain blue sky with
+  // the sun.
+  float wide = 0.0;
+`;var stack_default="  // \u2500\u2500 Applying the stack (the split variant) \u2500\u2500\n  if (u_cloudMode > 1.5) {\n    // Composite: the stack was drawn at its own resolution in mode 1. The 22\xB0\n    // halo goes beneath all of it here rather than between the cirrostratus\n    // and the layers above \u2014 the one place the split departs from one pass\n    vec3 halo = iceHalo(rd, el, sunDir, sunAng, sunVis, moonDir, moonAng, moonVis, nightF);\n    if (halo.r + halo.g + halo.b > 0.0) disp = encodeSrgb(L(disp) + halo);\n    // sampled where this pixel's ray was cast \u2014 after any lens droplet bent\n    // it \u2014 since mode 1 drew the stack for the undistorted rays over the same\n    // 0..1 frame\n    vec4 ct = CLOUD_FETCH(p);\n    cC = ct.rgb;\n    cT = ct.a;\n  } else if (u_cloudMode > 0.5) {\n    fragColor = vec4(cC, cT);\n    return;\n  }\n  disp = disp * cT + cC;\n  // The stack here is all its layers as one, and the ice that makes the parhelion is\n  // in it: laid under, as the halo is, the parhelion would go dim just where its\n  // cloud is thick. So it goes over, through what lies in front of it, which is\n  // what the stack lets through less what the ice takes\n  if (u_cloudMode > 1.5) {\n    float parheliaT;\n    vec4 parhelion = parhelia(rd, el, rdY, horizonFade, sunDir, sunVis, cloudSun, gloom, parheliaT);\n    if (parhelion.a > 0.0) {\n      disp = encodeSrgb(mix(L(disp), parhelion.rgb, parhelion.a * min(cT / max(parheliaT, 0.01), 1.0)));\n    }\n  }\n";var stars_default="  // \u2500\u2500 Stars (night, low cloud. Determined by direction, so they stay pinned to the celestial sphere as the view swings) \u2500\u2500\n  // gate: where it is zero (all day, and under heavy cloud or gloom at night) the stars add nothing and are skipped. It is uniform across the frame.\n  float starGate = starF * clamp(1.0 - u_cover * 1.4, 0.0, 1.0) * (1.0 - gloom);\n  if (starGate > 0.0 && skyLight) {\n    float starWide;\n    float mwGate;\n    sky += starLight(rd, h, starGate, u_sky.x, u_sky.y, u_time, PX_ANGLE(rd), starWide, mwGate);\n    wide = max(wide, starWide);\n\n    // \u2500\u2500 Aurora \u2500\u2500\n    // Light in the upper air, so it shares the stars' night and cloud \u2014 and\n    // is drawn after them: the curtains hang in front of the star field\n    if (u_aurora > 0.001) {\n      vec3 au = aurora(rd, u_aurora) * mwGate * AURORA_LUM;\n      sky += au;\n      // its green and its red are both well outside sRGB\n      wide = max(wide, min(max(max(au.r, au.g), au.b), 1.0) * 0.8);\n    }\n  }\n";var sun_default="  // \u2500\u2500 Sun (an overexposed blowout. The core saturates flat, the edge falls off steeply) \u2500\u2500\n  float sunVis = smoothstep(-0.06, 0.06, sunEl)\n               * clamp(1.0 - u_cover * 0.75 - gloom * 0.95, 0.0, 1.0);\n  float sunAng = acos(clamp(dot(rd, sunDir), -1.0, 1.0));\n  if (sunVis > 0.0) {\n    vec3 sunCol = L(mix(vec3(1.0, 0.98, 0.92), vec3(1.05, 0.6, 0.3), sunsetF));\n    // gain the core and clamp \u2192 produces a flat, saturated white patch at the\n    // center. Its falloff (900 by default) sets how wide it is drawn\n    float core = clamp(exp(-sunAng * sunAng * u_sunLook.x) * 2.2, 0.0, 1.0);\n    // At the horizon the disc itself is dimmed and reddened by the air it\n    // comes through \u2014 an orange you can look at, not a white you cannot.\n    // The blowout is kept for a sun with any height\n    float low = smoothstep(0.14, -0.02, sunEl);\n    vec3 disc = mix(vec3(SUN_LUM), L(vec3(1.0, 0.42, 0.16)) * SUN_LUM * 0.12, low);\n    sky = mix(sky, disc, core * sunVis);\n    // keep the surrounding bleed subtle (a scattering halo), as strong as the glare asks\n    float halo = exp(-sunAng * 4.0) * u_sunLook.z;\n    sky += sunCol * halo * 0.22 * sunVis * HALO_LUM;\n    // no sunsetF gate: at midday sunCol is near-white and the widening is\n    // self-cancelling, so this only bites once the halo has turned orange.\n    // halo carries the same 0.22 as its bleed \u2014 see the invariant above\n    wide = max(wide, max(core, halo * 0.22) * sunVis * 0.6);\n  }\n\n  // night city lights (a warm glow along the horizon \u2014 a Tokyo-like sky)\n  // 0.4 at Bortle 6, which is what this has always drawn; nothing at Bortle 1\n  sky += L(vec3(0.26, 0.16, 0.09)) * exp(-h * 8.0) * starF\n       * (0.4 * (u_sky.x - 1.0) / 5.0) * (1.0 - gloom * 0.6);\n\n  // airglow: at a truly dark site the horizon carries a faint green-grey rim of\n  // atmospheric chemiluminescence instead of city light. A thin rim \u2014 a fat\n  // scale height reads as haze and swallows the lowest stars. Shares the second\n  // star layer's gate, so it is exactly absent at Bortle 6 and up.\n  float agDeep = clamp((6.0 - u_sky.x) / 5.0, 0.0, 1.0);\n  if (agDeep * starF > 0.0 && skyLight) {\n    // rippled around the compass \u2014 real airglow hangs in uneven waves, and a\n    // uniform rim reads as a printed strip. Seeded off the horizontal ray\n    // components, so it is seamless in azimuth and pinned as the view swings\n    float agN = fbm2(vec2(rd.x, rd.z) * 2.5 + 31.0);\n    sky += L(vec3(0.30, 0.52, 0.38)) * exp(-h * (9.0 + 7.0 * agN)) * starF\n         * (0.07 * (0.55 + 0.90 * agN) * agDeep)\n         * clamp(1.0 - u_cover * 1.2, 0.0, 1.0) * (1.0 - gloom);\n\n    // \u2500\u2500 Zodiacal light \u2500\u2500\n    // Sunlight off the dust that lies in the plane of the planets: at a dark\n    // site, once twilight has gone, a faint cone leans up from where the sun\n    // went down (and, before dawn, from where it will rise), along the\n    // ecliptic. The ecliptic is taken as the sun's own path across the sky \u2014\n    // its daily arc about the pole \u2014 which is what sets the cone's lean.\n    // Gone again once the sun is far enough down that the dust near it has set\n    float zl = smoothstep(-0.16, -0.28, sunEl) * smoothstep(-0.60, -0.40, sunEl);\n    if (zl > 0.0) {\n      const vec3 POLE = vec3(0.0, 0.695, 0.719);     // a mid-northern latitude's celestial pole\n      vec3 along = normalize(cross(sunDir, POLE) + vec3(1e-6));\n      if (along.y < 0.0) along = -along;              // the branch that rises\n      vec3 off = normalize(cross(sunDir, along));\n      float u = atan(dot(rd, along), dot(rd, sunDir));   // up the ecliptic from the sun\n      float v = dot(rd, off);                            // off the plane\n      float halfW = 0.40 * (1.0 - clamp(u, 0.0, 1.4) / 1.8);\n      float cone = exp(-max(u, 0.0) * 1.4) * exp(-v * v / (halfW * halfW)) * smoothstep(0.0, 0.15, u);\n      sky += L(vec3(0.72, 0.75, 0.86)) * cone * 0.075 * zl * agDeep * starF\n           * smoothstep(0.0, 0.03, h) * clamp(1.0 - u_cover * 1.2, 0.0, 1.0) * (1.0 - gloom);\n    }\n  }\n";var velum_default=`    // \u2500\u2500 Veil cloud (velum) \u2500\u2500
+    // A thin, flat cap draped like white cloth over the tower's head.
+    //
+    // Building this from an elevation band like "|rd.y - constant| < width"
+    // makes it structurally a line no matter how frayed the edge gets \u2014 it
+    // can never have thickness or skin. Use the same sphere field as the
+    // tower, but heavily flattened vertically per cylindrical coordinate.
+    // Round lobes stretch horizontally and overlap into a "flat mass",
+    // giving it thickness variation and skin naturally.
+    // (and only where the mass stands past the spread's cut below: anywhere
+    // else it spreads nothing, and the veil's height need not be read)
+    if (u_cbFeat.y > 0.001 && massE > 0.50) {
+      // veil forms as a horizontal sheet at a stable layer, so its height
+      // stays roughly constant regardless of azimuth. Scaling it with tower
+      // height turns the veil into a zigzag tracing the ridgeline.
+      // **what ties it to the tower is presence, not height** \u2014 only show it
+      // around a tower that actually reaches that high
+      float velumY = cbShape(0.30 + 0.18 * cbAmt, ceilN) + (fbm4(dirc * (2.2 * cbS) + 29.0) - 0.47) * 0.05;
+      // the reach gate must stay strict: relaxed, the veil stretches into
+      // long horizontal streaks across azimuths that hold no real tower
+      float reach = smoothstep(velumY * 0.85, velumY * 1.25, towerTop);
+      float spread = clamp(max(massE - 0.50, 0.0) * 6.0, 0.0, 1.0) * reach;
+      if (spread > 0.02) {
+        float dY = ty - velumY;
+        // cylindrical coordinates flattened vertically by 26\xD7. This multiplier decides how thin the cap is
+        vec2 vcyl = dirc * (2.4 * cbS) + vec2(0.0, dY * 26.0);
+        float vb = blobs(vcyl * 0.9 + 61.0, 0.86);
+        // the sphere field gives thickness variation; a vertical falloff keeps it from spilling outside the cap
+        float vfield = (vb - 0.58) * 1.4 + (spread - 0.42) * 1.7 - abs(dY) * 21.0;
+        // a thin veil, so the edge dissolves broadly into the sky
+        // (a cap over a rising head: a dying tower loses it)
+        // And it thins away with the spread itself, to nothing at the gate
+        // above. The spread only lowers the field, and the blobs it lowers
+        // overlap \u2014 up to twice the height of one where two meet \u2014 so a
+        // big one still came through at the smallest spread the gate let
+        // past, as solid as any: over a tower whose head stops short of
+        // the veil's height (reach a few hundredths), a sliver of cap a few
+        // degrees wide, cut off down its sides by the gate's own azimuths
+        // and along its top and bottom by the cap's falloff \u2014 a grey-white
+        // box hung in open sky beside the tower, or over the cumulus in
+        // front of it. Faded in over the first third of the spread, the
+        // azimuths where a head barely reaches the layer leave at most a
+        // faint wisp, and a full cap's ends taper rather than stop. (A
+        // straight ramp, last in the product: a smoothstep, or the ramp
+        // anywhere earlier, compiled the storm's frames 2\u20135% slower)
+        float v = smoothstep(-0.16, 0.40, vfield) * u_cbFeat.y * (1.0 - decay) * stand
+                * clamp((spread - 0.02) * 3.6, 0.0, 1.0);
+        if (v > 0.001) {
+          // lean the same slightly-blue white as the tower's daytime hi \u2014
+          // a neutral-warm white here reads as cream against the other layers
+          vec3 vcol = mix(vec3(0.11, 0.12, 0.15), vec3(0.935, 0.950, 0.970), dayF);
+          vcol = mix(vcol, vcol * vec3(1.10, 0.88, 0.72), sunsetF * 0.8);
+          vcol = mix(vcol, vec3(0.21, 0.22, 0.25) * (0.25 + 0.75 * dayF), gloom * 0.85);
+          // the underside sinks into shadow, the top face catches the sun
+          vcol *= mix(0.80, 1.05, smoothstep(-0.030, 0.024, dY));
+          // skin. Multiplicative so it adds texture without changing overall brightness
+          float vFray = vnoise(vcyl * 4.2 + 3.0) * 0.6 + vnoise(vcyl * 9.5 + 11.0) * 0.4 - 0.5;
+          vcol *= 1.0 + vFray * 0.22;
+          // against the sun the cap does what the tower's rim does: where it
+          // hangs in open sky, thin, it glows with the light coming through
+          // it; where it lies across the tower, in the tower's shadow, it is
+          // as dark as the mass behind it. (As far round as the plate's,
+          // backI: lit as if the sun were behind the eye, a cap laid over a
+          // tower gone dark round to the side of a low sun was a pale band
+          // drawn across it)
+          if (backI > 0.0) {
+            vec3 ambient, glow, sunL, shade, moon, leaden;
+            float diffuse;
+            cloudLight(dayF, nightM, sunsetF, cloudSun, 0.3, ambient, glow, sunL, shade, moon, leaden, diffuse);
+            vec3 vdark = shade * 0.75 * mix(1.0, 0.82, dayF);
+            vec3 vback = mix(rimC * mix(1.25, 0.80, side), vdark, max(cbMask, smoothstep(0.20, 0.70, v)));
+            vcol = mix(vcol, vback * (1.0 + vFray * 0.22), backI);
+          }
+#ifdef FEAT_CBVOL
+          // Across the volumetric tower the cap is a sheet the turrets have
+          // risen through, wrapped round them: what of it lies in front of
+          // a turret lies against its face, a few hundred metres of cloud
+          // on kilometres, lit as the face is \u2014 by the sun from above when
+          // the face is, in its shade when it is not. So there it takes the
+          // tower's own light, and shows as the cap only where it stands
+          // out past the flanks, a collar in open sky. Its colour above is
+          // authored for the 2D tower, a flat white or, against the sun,
+          // that tower's shade: laid on the march's turrets \u2014 lit from
+          // above under a high sun however far round it stands, and taking
+          // a low sun's rose \u2014 it was a grey band (green at dusk) across
+          // white or pink turrets half way up, drawn out in streaks by its
+          // skin, and its top edge cut each one flat. (A little of its own
+          // is kept, the collar's smoothness over the florets)
+          vcol = mix(vcol, cbCol, cbMask * 0.85);
+#endif
+          OVERM(vcol, v * 0.70 * horizonFade, MV_AZ(0.15));
+        }
+      }
+    }
+  }
+#endif
+`;var volume_default=`    // \u2500\u2500 The volumetric tower \u2500\u2500
     // (RendererOptions.cumulonimbus; the body is laid out by vnoise3 and
     // on.) The same gate as the 2D tower's: nothing stands under the base,
     // where no turret rises over it, or well over the turrets and the skirt
@@ -4474,15 +2212,15 @@ void main() {
       cbLobeSetup(fp, lobe);
       g_cbQ = vec4(baseY, fp, lobe, ty);
       float A = cbLobeRest(0.0);
-      float nT = ${TOWER_TURRETS.toFixed(1)} * cbS, nS = ${SKIRT_TURRETS.toFixed(1)} * cbS;
+      float nT = TOWER_TURRETS * cbS, nS = SKIRT_TURRETS * cbS;
       float aT = mod(azT, 6.2831853) / 6.2831853;
       // (cTw: in the split variant OVER composites into the cloud stack's
       // own cT, and a local of that name here took the tower's cover off what
       // the stack lets through \u2014 the sky came through the tower whole, and
       // the tower was laid over it as light, near white)
       float cTw = aT * nT, cS = aT * nS;
-      float cellT = 6.2831853 / ${TOWER_TURRETS.toFixed(1)} * cosEl;
-      float cellS = 6.2831853 / ${SKIRT_TURRETS.toFixed(1)} * cosEl;
+      float cellT = 6.2831853 / TOWER_TURRETS * cosEl;
+      float cellS = 6.2831853 / SKIRT_TURRETS * cosEl;
       float hb = min(topV * 0.5, mix(baseY, topV * 0.5, stand));
       float hs = baseY + skirt * skGain * 0.3 * stand;
       float bodyD = hb - ty;
@@ -5146,11 +2884,6 @@ void main() {
         cbBack = backT;
       }
     }
-    // The crossfade's second draw (cbXfadeSkip): where neither tower's gate
-    // above lets it stand \u2014 the same gate, read off the same skyline \u2014 and no
-    // plate was laid on, everything from here on is the 2D variant's own
-    // picture, which the first draw has already put there
-    else if (u_xfade > 0.0 && u_cloudMode < 0.5 && anvSeen <= 0.0) { FRAG_OUT = vec4(0.0); return; }
 #else
     // Where neither row stands above the base, and under the base itself,
     // there is nothing to draw \u2014 the envelope tops out at the base, and the
@@ -5224,7 +2957,7 @@ void main() {
       // on the flank comes loose. Over a level head the push barely changes
       // the height, so it lifts no scraps off it
       if (flank) {
-        float headB = turretRow(azT + (bMid - 0.60) * 0.06 / (cosEl * cbS), ${TOWER_TURRETS.toFixed(1)}, 1.0, cosEl, cbS);
+        float headB = turretRow(azT + (bMid - 0.60) * 0.06 / (cosEl * cbS), TOWER_TURRETS, 1.0, cosEl, cbS);
         headY = max(headY, mix(headY, min(headB, mix(baseY, headB, stand)), near));
       }
       // Nor does a turret run on far past the tropopause. Under an anvil
@@ -5935,904 +3668,340 @@ void main() {
       cbBack = max(cbBack, backI);
       cbMask = max(cbMask, anvA * anvNear);
     }
-
-    // \u2500\u2500 Veil cloud (velum) \u2500\u2500
-    // A thin, flat cap draped like white cloth over the tower's head.
-    //
-    // Building this from an elevation band like "|rd.y - constant| < width"
-    // makes it structurally a line no matter how frayed the edge gets \u2014 it
-    // can never have thickness or skin. Use the same sphere field as the
-    // tower, but heavily flattened vertically per cylindrical coordinate.
-    // Round lobes stretch horizontally and overlap into a "flat mass",
-    // giving it thickness variation and skin naturally.
-    // (and only where the mass stands past the spread's cut below: anywhere
-    // else it spreads nothing, and the veil's height need not be read)
-    if (u_cbFeat.y > 0.001 && massE > 0.50) {
-      // veil forms as a horizontal sheet at a stable layer, so its height
-      // stays roughly constant regardless of azimuth. Scaling it with tower
-      // height turns the veil into a zigzag tracing the ridgeline.
-      // **what ties it to the tower is presence, not height** \u2014 only show it
-      // around a tower that actually reaches that high
-      float velumY = cbShape(0.30 + 0.18 * cbAmt, ceilN) + (fbm4(dirc * (2.2 * cbS) + 29.0) - 0.47) * 0.05;
-      // the reach gate must stay strict: relaxed, the veil stretches into
-      // long horizontal streaks across azimuths that hold no real tower
-      float reach = smoothstep(velumY * 0.85, velumY * 1.25, towerTop);
-      float spread = clamp(max(massE - 0.50, 0.0) * 6.0, 0.0, 1.0) * reach;
-      if (spread > 0.02) {
-        float dY = ty - velumY;
-        // cylindrical coordinates flattened vertically by 26\xD7. This multiplier decides how thin the cap is
-        vec2 vcyl = dirc * (2.4 * cbS) + vec2(0.0, dY * 26.0);
-        float vb = blobs(vcyl * 0.9 + 61.0, 0.86);
-        // the sphere field gives thickness variation; a vertical falloff keeps it from spilling outside the cap
-        float vfield = (vb - 0.58) * 1.4 + (spread - 0.42) * 1.7 - abs(dY) * 21.0;
-        // a thin veil, so the edge dissolves broadly into the sky
-        // (a cap over a rising head: a dying tower loses it)
-        // And it thins away with the spread itself, to nothing at the gate
-        // above. The spread only lowers the field, and the blobs it lowers
-        // overlap \u2014 up to twice the height of one where two meet \u2014 so a
-        // big one still came through at the smallest spread the gate let
-        // past, as solid as any: over a tower whose head stops short of
-        // the veil's height (reach a few hundredths), a sliver of cap a few
-        // degrees wide, cut off down its sides by the gate's own azimuths
-        // and along its top and bottom by the cap's falloff \u2014 a grey-white
-        // box hung in open sky beside the tower, or over the cumulus in
-        // front of it. Faded in over the first third of the spread, the
-        // azimuths where a head barely reaches the layer leave at most a
-        // faint wisp, and a full cap's ends taper rather than stop. (A
-        // straight ramp, last in the product: a smoothstep, or the ramp
-        // anywhere earlier, compiled the storm's frames 2\u20135% slower)
-        float v = smoothstep(-0.16, 0.40, vfield) * u_cbFeat.y * (1.0 - decay) * stand
-                * clamp((spread - 0.02) * 3.6, 0.0, 1.0);
-        if (v > 0.001) {
-          // lean the same slightly-blue white as the tower's daytime hi \u2014
-          // a neutral-warm white here reads as cream against the other layers
-          vec3 vcol = mix(vec3(0.11, 0.12, 0.15), vec3(0.935, 0.950, 0.970), dayF);
-          vcol = mix(vcol, vcol * vec3(1.10, 0.88, 0.72), sunsetF * 0.8);
-          vcol = mix(vcol, vec3(0.21, 0.22, 0.25) * (0.25 + 0.75 * dayF), gloom * 0.85);
-          // the underside sinks into shadow, the top face catches the sun
-          vcol *= mix(0.80, 1.05, smoothstep(-0.030, 0.024, dY));
-          // skin. Multiplicative so it adds texture without changing overall brightness
-          float vFray = vnoise(vcyl * 4.2 + 3.0) * 0.6 + vnoise(vcyl * 9.5 + 11.0) * 0.4 - 0.5;
-          vcol *= 1.0 + vFray * 0.22;
-          // against the sun the cap does what the tower's rim does: where it
-          // hangs in open sky, thin, it glows with the light coming through
-          // it; where it lies across the tower, in the tower's shadow, it is
-          // as dark as the mass behind it. (As far round as the plate's,
-          // backI: lit as if the sun were behind the eye, a cap laid over a
-          // tower gone dark round to the side of a low sun was a pale band
-          // drawn across it)
-          if (backI > 0.0) {
-            vec3 ambient, glow, sunL, shade, moon, leaden;
-            float diffuse;
-            cloudLight(dayF, nightM, sunsetF, cloudSun, 0.3, ambient, glow, sunL, shade, moon, leaden, diffuse);
-            vec3 vdark = shade * 0.75 * mix(1.0, 0.82, dayF);
-            vec3 vback = mix(rimC * mix(1.25, 0.80, side), vdark, max(cbMask, smoothstep(0.20, 0.70, v)));
-            vcol = mix(vcol, vback * (1.0 + vFray * 0.22), backI);
-          }
-#ifdef FEAT_CBVOL
-          // Across the volumetric tower the cap is a sheet the turrets have
-          // risen through, wrapped round them: what of it lies in front of
-          // a turret lies against its face, a few hundred metres of cloud
-          // on kilometres, lit as the face is \u2014 by the sun from above when
-          // the face is, in its shade when it is not. So there it takes the
-          // tower's own light, and shows as the cap only where it stands
-          // out past the flanks, a collar in open sky. Its colour above is
-          // authored for the 2D tower, a flat white or, against the sun,
-          // that tower's shade: laid on the march's turrets \u2014 lit from
-          // above under a high sun however far round it stands, and taking
-          // a low sun's rose \u2014 it was a grey band (green at dusk) across
-          // white or pink turrets half way up, drawn out in streaks by its
-          // skin, and its top edge cut each one flat. (A little of its own
-          // is kept, the collar's smoothness over the florets)
-          vcol = mix(vcol, cbCol, cbMask * 0.85);
-#endif
-          OVERM(vcol, v * 0.70 * horizonFade, MV_AZ(0.15));
-        }
-      }
-    }
-  }
-#endif
-
-  // \u2500\u2500 Low layer, under 2000m \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
-  // Stratocumulus Sc (roll cloud) \u2014 large mottled masses, arranged as rolls
-  if (u_low.y > 0.001 && above && stack) {
-    vec2 g = granular(planeUV(rd, rdY, ALT_LOW * 1.9, u_windOff * 1.2), 1.22, 0.5, 0.78, ldir);
-    vec3 col = cloudColor(g.x, g.y, 0.48, dayF, nightM, sunsetF, flash, gloom, 1.05, cloudSun, 0.0);
-    float scA = g.x * u_low.y * 0.95 * horizonFade;
-    // Over a tower, as the cumulus's fringes (below): only what is nearly
-    // opaque crosses it, in the tower's own tone. Here it is the amount
-    // that makes a grain translucent, not its edge \u2014 a trace of the layer
-    // is a few percent of cloud in every grain \u2014 and toward the horizon,
-    // where the towers stand, its rolls are drawn out flat: laid across the
-    // tower as they were, a sky with a trace of it in had the mass ruled
-    // with faint pale and grey streaks, a smear across the cauliflower
-    // (the volumetric tower's smooth shaded faces showed it most)
-#ifdef FEAT_CB
-    if (cbMask > 0.001) {
-      scA *= 1.0 - cbMask * (1.0 - smoothstep(0.60, 0.97, scA)) * 0.92;
-      col = overTower(col, 1.0 - g.x, cbMask, cbCol, cbBack, mix(cloudSun, vec3(1.0, 0.86, 0.58), 0.35 * sunsetF));
-    }
-#endif
-    OVERM(col, scA, MV_PLANE(ALT_LOW * 1.9, 1.2));
-  }
-  // Cumulus Cu (cotton cloud) \u2014 dome-shaped billowing lumps. The heaviest layer, so skip it at tiny amounts
-  if (u_low.z > 0.02 && above && stack) {
-    // \u2500\u2500 Cumulus as a slab: a base and the climb above it \u2500\u2500
-    // A cumulus is a column standing on a flat base, all its lumps on the
-    // one level (where the rising air reaches its dew point), and seen from
-    // below it is two things: a flat underside in its own shade, and a
-    // sunlit body that shows past it. So the field is read on two planes \u2014
-    // the base's, and one the slab's depth over it \u2014 and a ray is followed
-    // up through the slab between them (see the climb, below). Where it is
-    // already inside a lump at the base it sees the underside; where it
-    // passed in front of the lump at the base and gets in further up, the
-    // flank and the crown. The base's lower edge is the far rim of its
-    // footprint, and a footprint on a level plane, seen ever more edge-on
-    // with distance, draws a ruler-flat line \u2014 the flat bottoms a
-    // photograph's cumulus stack up toward the horizon in.
-    //
-    // The two do not take one light. The base is the underside: a smooth
-    // blue-grey with nothing of its own to model. The flank turns from that
-    // grey to white by how high up it the ray gets in: just over the base's
-    // near edge, at the lump's foot, in the shade of the body above it; a
-    // little higher, where the sun is on it. So the line between grey and
-    // white follows each lump's own form, a fairly sudden turn rather than a
-    // shading laid over the whole layer. (Shaded instead by the field's own
-    // light, the slab came out a uniform grey-white with grey blotches
-    // scattered through it at random, a camouflage print.) Against the sun
-    // a lump is lit from behind instead: its core dark, its margin glowing.
-    //
-    // during high wind the whole sky wobbles slightly.
-    // driven by u_windOff (which only advances in wind) so the phase is
-    // continuous across u_time's wrap; at full gust its rate matches the
-    // old u_time * 2.3 / 1.7 frequencies
-    vec2 wob = u_wind * 0.01 * vec2(
-      sin(u_windOff * 10.0 + rd.y * 8.0),
-      cos(u_windOff * 7.4 + rd.x * 6.0)
-    );
-    // the smaller the amount, the higher the threshold \u2014 sparse clouds only sprout here and there
-    float edge = 0.88 - u_low.z * 0.52;
-    // and fewer of them round a thunderstorm: the air a towering cloud lifts
-    // comes down again around it, warmed as it sinks, and the small cumulus
-    // in that ring are suppressed \u2014 the clear sky a tower stands in, rather
-    // than a field of lumps laid over its foot
-    edge += 0.12 * smoothstep(0.10, 0.60, u_low.w);
-    // The amount sets how much of the sky the lumps cover (the threshold
-    // above), not how solid each one is: scaled by it as well, a fair sky's
-    // grey bases came out at 60% and the blue showed through them in muddy
-    // patches. A lump is opaque; only a trace of cumulus fades in
-    float solid = smoothstep(0.02, 0.30, u_low.z);
-    // A cumulus edge is soft: the ramp the other layers use cut each lump out
-    // of the blue like paper overhead, where it is narrowest. Widened about
-    // the same threshold, so the lumps keep their size and lose the outline.
-    // (Taken back by four tenths for the field read CU_L times coarser: a
-    // ramp in density spans that many times the pixels, and at the full
-    // width the margins smeared out into a blur)
-    float cuRamp = (ramp + 0.14) * 0.6;
-    float cuSoft = 0.07;
-    // Locality: a real sky's clouds gather \u2014 a flock here, a bare stretch
-    // there, a street downwind \u2014 where a noise field cut at one threshold
-    // is evenly peppered everywhere. A much coarser field moves the
-    // threshold around the sky, denser in some quarters and sparser in
-    // others; it fades out as the cover closes, since a full deck is a deck
-    {
-      vec2 puv = planeUV(rd, rdY, ALT_LOW * 2.5, u_windOff * 0.7);
-      float patch = fbm2(puv * 0.045 + 61.0) - 0.5;
-      edge += patch * 0.34 * (1.0 - smoothstep(0.55, 0.9, u_low.z));
-    }
-
-    // the tower's lining color, for a lump in front of it (overTower)
-#ifdef FEAT_CB
-    vec3 cbGlow = mix(cloudSun, vec3(1.0, 0.86, 0.58), 0.35 * sunsetF);
-#endif
-    // \u2500\u2500 The base and the top of the slab \u2500\u2500
-    vec2 cuStr = vec2(1.0 / CU_STR, 1.0);
-    // the slab's depth as the top plane is set over the base's, held to
-    // CU_KF of shift where the base is crossed further off than that allows
-    // (see CU_K): xb is how far off, in field units
-    float xb = length(rd.xz) / rdY * CU_ALT;
-    float cuK = min(CU_K, CU_KF / max(xb, 1e-3));
-    vec2 cuv = (planeUV(rd, rdY, CU_ALT, u_windOff / CU_L) + wob) * cuStr;
-    vec2 tuv = (planeUV(rd, rdY, CU_ALT * (1.0 + cuK), u_windOff / CU_L) + wob
-              + vec2(CU_LEAN * cuK * CU_ALT, 0.0)) * cuStr;
-    // The base is read down to CU_M under the threshold (the fractus's gate
-    // reads it there), the crown only to the lumps' soft margin and a little
-    // more: past what the early-out spares, the climb below takes the field
-    // at its estimate (w) and the lumps as they are
-    vec2 q0, q1;
-    float formT, formB;
-    vec4 dl = cuField(cuv, churn, ldir, edge, edge - CU_M - 0.01, false, q0, formB);
-    vec4 tl = cuField(tuv, churn, ldir, edge, edge - cuSoft - 0.05, true, q1, formT);
-    float dlz = max(dl.x, edge - CU_M);
-    // \u2500\u2500 One lump, not two pictures \u2500\u2500
-    // Cut each plane at the threshold and lay one over the other, and a
-    // lump was two soft copies of itself shifted along the line of sight:
-    // seen from thirty degrees up and more, a streak pointing at the
-    // horizon's vanishing point rather than a cumulus. So the slab is read
-    // as the density along the ray as it climbs through it, u 0 at the base
-    // and 1 at the crown's plane, and the lump as a dome on its base: at
-    // height u it reaches only as far as the density stands CU_W u\xB2 over
-    // the threshold, wide and flat at the foot, narrowing to its crown. One
-    // question then decides the pixel: does the ray, anywhere on its climb,
-    // get inside the dome? Its deepest reach, hmax, sets the alpha \u2014
-    // one outline, one soft margin \u2014 and where it first gets in, uHit, sets
-    // the light. The flat base is the dome's foot: below its far rim the ray
-    // passes under the lump.
-    // The climb is read at four heights. Its two ends are the planes' full
-    // readings; between them the field is taken straight across (the warp's
-    // place on the plane too) and only the lumps \u2014 one texel each \u2014 read
-    // afresh: with the ends alone, a ray that passed in front of a lump at
-    // the base and over it at the crown never met its side, and a lump seen
-    // low in the sky split into a crown floating over its base
-    float f0 = dl.w, f1 = tl.w;
-    float h0 = dlz - edge;
-    float hmax = h0, lm = 0.0, lt = 0.0; // (lm: the lumps at a third of the climb, for the margin's fibres; lt: at its top)
-    for (int k = 1; k < 4; k++) {
-      float u = float(k) / 3.0;
-      float lk = cuLump(mix(q0, q1, u));
-      if (k == 1) lm = lk;
-      lt = lk;
-      float hk = mix(mix(f0, f1, u), lk, CU_ENV) - edge - CU_W * u * u;
-      hmax = max(hmax, hk);
-    }
-    // How high up the lump the ray gets in, as a share of its way from the
-    // foot to where it reaches deepest: 0 at the foot, 1 for a ray that only
-    // grazes the dome. Taken off the climb's straight line rather than found
-    // as where it first crosses \u2014 among four heights the first crossing
-    // jumps from one to the next as an earlier bump comes up, and the light
-    // jumped with it, a flicker along lines through the lumps
-    float uHit = clamp(-h0 / max(hmax - h0, 0.02), 0.0, 1.0);
-    // Against the sun a lump is lit from behind, like the tower: a thick
-    // core shows the eye its shadowed face and goes a blue-grey (violet at
-    // dusk), while a thin lump and every lump's margin glow with the light
-    // coming through them. The thin ones carry the day here \u2014 a fair sky's
-    // small cotton round the sun stays bright, only real cores darken.
-    // Reaching out to CU_BACK from the sun, not the tower's thirty-five
-    // degrees: a lump fifty degrees off a high sun still shows the eye its
-    // far, shaded side (the sunward cumulus of a photograph, dark-cored with
-    // a bright fringe, stand well out from the sun), and with the reach that
-    // short they came out flat white cut-outs. backlitInView's gate for the
-    // cumulus reads the same reach. (Read only near a lump: the fibres, the
-    // lump and the fractus are all within CU_FR and a little of its margin)
-    float cuDayW = smoothstep(0.30, 0.50, sunEl), cuBack = 0.0, cuBackD = 0.0;
-    vec3 cuShade = vec3(0.0), cuRim = vec3(0.0);
-    if (hmax > -CU_FR - 0.05) {
-      float cuApart = sunApart(rd, sunDir, mix(0.5, 1.0, smoothstep(0.15, 0.60, sunEl)));
-      float cuGate = backGate(sunDir);
-      cuBack = (1.0 - smoothstep(0.30, mix(CU_BACK, CU_BACK_DAY, cuDayW), cuApart)) * cuGate;
-      cuBackD = (1.0 - smoothstep(0.70, mix(CU_BACK, CU_BACK_DAY, cuDayW), cuApart)) * cuGate;
-    }
-    if (cuBack > 0.0) {
-      vec3 ambient, glow, sunL, shade, moon, leaden;
-      float diffuse;
-      cloudLight(dayF, nightM, sunsetF, cloudSun, 0.0, ambient, glow, sunL, shade, moon, leaden, diffuse);
-      // lighter than the tower's: a lump is a few hundred metres through, not kilometres
-      cuShade = mix(shade, ambient + glow, 0.40) + moon * 0.3;
-      cuRim = mix(cloudSun, vec3(1.0, 0.86, 0.58), 0.35 * sunsetF) * (1.45 + 0.6 * exp(-sunAng * 5.0));
-      // a lump hanging in front of a tower that hides the sun is in the
-      // tower's shadow: nothing comes through it to glow
-      cuRim = mix(cuRim, cuShade, cbMask);
-    }
-    float den = smoothstep(-cuSoft - 0.01, cuRamp - cuSoft, hmax);
-    // \u2500\u2500 The margin comes apart \u2500\u2500
-    // Past the soft ramp above a lump's margin thins out into fibres combed
-    // along the wind (cuFibre), fading to nothing. Nothing is cut here: a level
-    // cut through noise draws shards and brush strokes, each with an outline,
-    // so the alpha only ever follows the fibres smoothly, and the haze the
-    // ramp gave stays under them. Two parts. The ramp's own margin is thinned
-    // along the fibres, the more the thinner it is, nothing at all in the body.
-    // And past the ramp a thin veil (env, off the same depth into the dome)
-    // trails out: its haze, some fifth of it, and the rest the fibres, only
-    // their crests far out, with the ripple running through them the thinner
-    // it gets. It reaches further on a lump's downwind side, where the lumps'
-    // coarse octave falls away downwind (lDown: higher a little upwind of here
-    // than here), and frays less on its upwind side, and on some stretches of
-    // any side not at all. Lit as the ramp's thin margin is, white through and
-    // glowing toward the sun, so it is brightest there and its brightness is
-    // the fibres' own, and a pale haze away from the sun; a little thicker
-    // toward the sun, a little thinner off it. (Read only in the band it can
-    // show in; the
-    // lumps at a third of the climb are the climb's own reading, lm)
-    if (hmax > -CU_FR - 0.05 && den < 0.97 && gloom < 1.0) {
-      vec2 fp = mix(cuv, tuv, 1.0 / 3.0);
-      float bend = cuFrayBend(fp);
-      float fray = cuFray(bend);
-      if (fray > 0.0) {
-        float lDown = cuLump(mix(q0, q1, 1.0 / 3.0) - vec2(0.40, 0.06)) - lm;
-        float env = smoothstep(-CU_FR, 0.02, hmax + CU_FTAIL * max(lDown, 0.0));
-        if (env > 0.14) {
-          vec3 fb = cuFibre(fp, planeFoot(rd, rdY, CU_ALT * (1.0 + cuK / 3.0)), bend, env < 0.7);
-          float rp = 0.70 * (1.0 - smoothstep(0.25, 0.70, env));
-          float tex = fb.x * mix(1.0, 0.72 + 0.56 * fb.z, rp);
-          float hold = fb.y * fray * mix(0.55, 1.0, smoothstep(-0.20, 0.12, lDown));
-          float thin = max(0.97 - den, 0.0) * (1.0 - smoothstep(0.0, 0.16, hmax));
-          float lo = 0.56 - 0.50 * env;
-          float veil = max(env * sqrt(env) - 0.05, 0.0) * (0.18 + 0.82 * smoothstep(lo, lo + 0.48, tex))
-                     * CU_FV * mix(0.8, 1.2, cuBack) * hold * (1.0 - gloom);
-          den = 1.0 - (1.0 - den * mix(1.0, 0.12 + 0.88 * smoothstep(0.08, 0.92, tex), thin * hold)) * (1.0 - veil);
-        }
-      }
-    }
-    // the air between: a distant lump takes on the horizon's color and its
-    // shading goes flat with it, and only the last degrees fade it out \u2014
-    // where horizonFade had every lump turning translucent from fourteen
-    // degrees down, and the rows of flat bottoms receding to the horizon
-    // dissolved into the blue before they could form. (Under three degrees
-    // the plane's crossing is held at rdY's floor and its picture smears
-    // into vertical streaks: there it must go)
-    float cuAir = 0.0, cuFadeH = 0.0;
-    vec3 airCu = vec3(0.0);
-    if (hmax > -CU_FR - 0.05) {
-      cuAir = 1.0 - exp(-(0.35 + 0.40 * u_haze) * 0.05 / rdY);
-      airCu = skyWeather(airSky, dayF, gloom);
-      cuFadeH = smoothstep(0.03, 0.12, rd.y);
-    }
-    if (den > 0.0) {
-      // Which flank the eye sees. With the sun off to the side a lump has a
-      // lit flank and a shaded one, so the lit-ness swing is widest there;
-      // with the sun behind the eye every face in view is lit, and toward the
-      // sun every face in view is the far one. Only a lump seen side-on \u2014
-      // low in the sky, under a sun low enough to light it from the side \u2014
-      // shows its flanks at all; overhead it is all crown and base
-      float cuAz = dot(normalize(rd.xz + vec2(1e-5)), ldir);
-      float cuSide = (1.0 - smoothstep(0.35, 0.85, sunEl)) * (1.0 - smoothstep(0.15, 0.65, rd.y));
-      // how far the flank swings the lit-ness, and which way the whole lump leans
-      float cuFlank = 1.6 * (1.0 - cuAz * cuAz) * cuSide;
-      float cuBias = -cuAz * 0.30 * cuSide;
-      float alpha = den * solid * cuFadeH;
-      alpha *= 1.0 - cbMask * (1.0 - smoothstep(0.60, 0.97, den)) * 0.92;
-      // and over a tower, the lumps low in the sky go: there they are far
-      // off, flattened into plates by the distance, and laid across the
-      // tower's foot each was a grey disc with a lit rim, a clutter over the
-      // mass. (They faded out there before, with every lump near the
-      // horizon; a tower's own skirt of cumulus is its own)
-      alpha *= 1.0 - cbMask * (1.0 - smoothstep(0.08, 0.30, rd.y)) * 0.9;
-      // the underside, eased in over the last few hundredths of density so
-      // its flat grey and the flank's light meet without a drawn line
-      // (under a sun well up the two meet over the whole width the base's
-      // reading has: a sharp turn there is the line along the near edge of a
-      // flat grey base, in the old look that a lump eases into away from the sun)
-      float undW = cuDayW * backGate(sunDir);
-      float undF = smoothstep(-0.02 - 0.13 * undW, 0.04 + 0.10 * undW, h0);
-      // how much of a lump this is: its deepest reach into the dome
-      float thick = smoothstep(0.0, 0.40, hmax);
-      // \u2500\u2500 against the sun \u2500\u2500
-      // Seen toward the sun a lump shows its shaded side, and what light
-      // reaches the eye has come through it: a thick core lets almost none
-      // through and goes a dark blue-grey, while a thin margin, a tuft, a
-      // fragment \u2014 an optical depth about one \u2014 sends the sun's light on
-      // forward and glows, a silver lining hugging the outline, the
-      // brighter the nearer the sun. The depth is the dome's: how far the
-      // ray gets into it. The glow is the light scattered once forward,
-      // tau\xB7e^-tau of it, by a Henyey\u2013Greenstein phase (g 0.6) toward the
-      // sun \u2014 strong only within some tens of degrees of it \u2014 so as the
-      // view turns from side-lit to backlit the glow grows out of the lit
-      // flank continuously, and the darkening of the core rides cuBack
-      // (zero away from the sun) the same way
-      // (its florets show in it, as the thicker and thinner parts of a core
-      // a backlit lump is all but black and grey through)
-      float tau = (14.0 * max(hmax + cuSoft, 0.0) + 0.2) * (1.0 + (tl.z - 0.47) * 1.6 * thick);
-      float cosS = cos(sunAng);
-      float hg = 0.64 / pow(1.36 - 1.2 * cosS, 1.5);
-      float fwd = tau * exp(-tau) * hg * backGate(sunDir) * (1.0 - gloom);
-      float deep = 1.0 - exp(-tau / 2.6);
-      // (how much of the light from behind: under a sun well up, a plateau
-      // some forty degrees out from it, then easing out to the reach)
-      float wBack = mix(cuBack * cuBack * mix(0.7, 1.0, deep), cuBackD, cuDayW);
-      // \u2500\u2500 its light, side- and front-lit \u2500\u2500
-      // The flank turns from the base's grey to white by how high up it the
-      // ray gets in: low on it, in the shade of the body above; higher, in
-      // the sun. A fairly sudden turn, following each lump's own form \u2014 the
-      // line between the lit crown and the shaded foot. A thin margin is lit
-      // through, a white over the blue, never a translucent grey. The crown
-      // carries its florets: the field's lit-ness toward the sun, and soft
-      // soft grey folds where the detail octaves run low
-      float opq = smoothstep(0.25, 0.85, den);
-      float rel = uHit;
-      // (with the sun behind the eye the flank in view faces it, lit to its
-      // foot, and only the underside is left in shade)
-      float shadeF = (1.0 - smoothstep(0.12, 0.55, rel)) * mix(0.20, 0.90, thick) * opq
-                   * (1.0 - 0.6 * max(-cuAz, 0.0) * smoothstep(0.05, 0.25, sunEl));
-      // (the florets soft grey where the detail sits low: a fold between them)
-      float crease = (1.0 - smoothstep(0.30, 0.50, tl.z)) * smoothstep(0.4, 0.8, rel) * thick;
-      float tgrad = clamp(tl.y * 3.0, -1.0, 1.0);
-      float wlit = (tl.y * 1.0 + tgrad * cuFlank * 0.5) * smoothstep(edge - cuSoft - 0.05, edge - cuSoft + 0.02, tl.x) + cuBias + 0.30 - crease * 0.45;
-      wlit = mix(wlit, -0.35, shadeF);
-      // the underside: a smooth blue-grey, darker only under a big lump,
-      // with nothing of its own to shade; a sun low enough gets under it
-      float thickB = smoothstep(0.10, 0.55, h0) * mix(0.50, 0.90, smoothstep(0.35, 0.75, u_low.z));
-      float under = smoothstep(0.30, 0.02, sunEl);
-      float blit = mix(0.30, mix(-0.35, 0.45, under), opq);
-      float bsh = mix(0.15, 1.0, thickB) * (1.0 - 0.8 * under) * opq;
-      vec3 c = cloudColor(den, mix(wlit, blit, undF),
-                          mix(shadeF * 0.95 + thick * 0.12 + crease * 0.25, bsh, undF),
-                          dayF, nightM, sunsetF, flash, gloom, 1.0, cloudSun, 0.0);
-      if (cuBack > 0.0) {
-        // \u2500\u2500 against a sun well up \u2500\u2500
-        // From some twenty degrees up the sun stands above and beyond the
-        // lump and the face the eye sees is not one shade: it is the dark
-        // core and bright fringe below only at a sunset, whose look is left
-        // as it is (cuDayW is exactly 0 there). The tone (T) is laid out from
-        // smooth things only, so that grey comes as broad shading:
-        //   The belly: where the lumps stand higher a third of the way up the
-        //   climb than at its top (lm against lt), the ray enters low on the
-        //   dome. Those are one octave of noise each, so near flank and underside
-        //   turn into the crown across a wide soft band, with no line at the
-        //   base's near rim, darkest under the lump's own middle (lm), and lighten
-        //   toward the thin far rim as the depth gives out (hmax, its slope kept
-        //   gentle: taken steeply, its level sets were dark tongues of their own).
-        //   The crown: bright, a little less so the deeper the lump (thick), so
-        //   its top and margins are its brightest, with broad folds across it
-        //   (form, see cuField). Those also move the belly's edge about, so a
-        //   dark mass runs up into the crown; on the crown's own upper part a
-        //   fold darkens half as far, so grey there stays a soft shading.
-        // Nothing finer goes into the tone. It once took the detail's fine
-        // octaves and the field's sunward difference through a steep curve, on a
-        // crown whose depth alone sat near the dark end, so the noise decided
-        // what was white and level sets of it came out as dark stains and
-        // specks, at their worst on the lumps high in a wide view; a relief of the
-        // finest octaves on top of that crumpled the lumps near the sun.
-        // The tone works out as a share of each light, two numbers, not as
-        // colors. Weigh any addition here against a timing: with one more number
-        // kept alive past the climb's reads this program has been measured to go
-        // some 17% over (an M2 Max, a fair sky), a step and not a slope, as if it
-        // sat just under some limit of what the GPU holds at once
-        float dA = 0.0, dB = 0.0;
-        float dayW = cuDayW;
-        if (dayW * cuBackD > 0.0) {
-          // (the crown's reading is good as far as it was read)
-          float tW = smoothstep(edge - cuSoft - 0.05, edge - cuSoft + 0.02, tl.x);
-          // (the air flattens a far lump's darks)
-          float cuNear = smoothstep(0.10, 0.40, rdY);
-          float form = formT * tW;
-          float low = smoothstep(-0.6, 0.1, lm - lt + form * 0.25);
-          float foot = low * smoothstep(-0.02, 0.50, hmax + form * 0.06);
-          float Tc = 0.83 + 0.45 * max(form, form * mix(0.5, 1.0, low)) - 0.14 * thick;
-          float Tb = mix(0.42, 0.08, smoothstep(0.45, 1.1, lm));
-          float T = clamp(mix(Tc, Tb, foot * mix(0.55, 1.0, cuNear)), 0.0, 1.0);
-          float M = mix(0.86, 1.0, T) * deep;
-          // (the thin margin stays the rim's, as below)
-          dA = 0.62 * (1.0 - deep) + 0.60 * T * M;
-          dB = mix(mix(1.0, 0.70, cuNear), 0.52, T) * M;
-        }
-        vec3 bc = mix(cuRim * 0.62, cuShade * mix(1.05, 0.88, thick), deep);
-        bc = mix(bc, cuRim * dA + cuShade * dB, dayW);
-        // (strongest against the sun itself, easing in from the reach)
-        c = mix(c, bc, wBack);
-      }
-      c += mix(cloudSun, cuRim, cuBack * 0.5) * fwd * 0.22 * max(dayF, sunsetF) * (1.0 - cbMask);
-#ifdef FEAT_CB
-      if (cbMask > 0.001) c = overTower(c, 1.0 - thick, cbMask, cbCol, cbBack, cbGlow);
-#endif
-      c = mix(c, airCu, cuAir);
-      float hAlt = CU_ALT * (1.0 + uHit * 0.5 * cuK);
-      OVERM(c, alpha * 0.97, MV_PLANE(hAlt, 1.0 / CU_L) + MV_WOB(hAlt));
-    }
-    // \u2500\u2500 Fractus: the ragged fragments round the lumps \u2500\u2500
-    // A growing cumulus sheds small ragged pieces about its margin and a
-    // dying one leaves them behind: tufts at its own base, drifting with it.
-    // So they are read on the base's plane, at a finer scale than the lumps,
-    // and only near a lump \u2014 within a band of the base's density under its
-    // threshold \u2014 and none out in the open blue, where a fair sky's flecks
-    // read as a second, smaller cloud layer. (The band's low end is where
-    // the base's early-out leaves its density unread, so the gate is exact,
-    // and it skips the fragments' own field wherever no lump is near)
-    float fgate = smoothstep(edge - CU_M, edge - 0.07, dlz) * (1.0 - smoothstep(edge - 0.01, edge + 0.08, dlz));
-    if (fgate > 0.0) {
-      vec2 fuv = cuv * 2.4 + 51.7;
-      float fedge = 0.80 - u_low.z * 0.20;
-      vec3 fl = cloudField(fuv, churn * 1.2, ldir, fedge - cuSoft, cuRamp, fedge - cuSoft - 0.01);
-      float falpha = fl.x * fgate * solid * cuFadeH * (1.0 - cbMask * 0.6);
-      if (falpha > 0.0) {
-        // thin: lit through, a soft white with only a little grey
-        vec3 fc = cloudColor(fl.x, fl.y * 0.6 + 0.2, smoothstep(fedge, fedge + 0.35, fl.z) * 0.4, dayF, nightM, sunsetF, flash, gloom, 1.0, cloudSun, 0.0);
-        if (cuBack > 0.0) fc = mix(fc, cuRim * mix(1.0, 0.85, fl.x), cuBack);
-#ifdef FEAT_CB
-        if (cbMask > 0.001) fc = overTower(fc, 1.0 - smoothstep(fedge, fedge + 0.30, fl.z), cbMask, cbCol, cbBack, cbGlow);
-#endif
-        fc = mix(fc, airCu, cuAir);
-        OVERM(fc, falpha * 0.9, MV_PLANE(CU_ALT, 1.0 / CU_L) + MV_WOB(CU_ALT));
-      }
-    }
-  }
-  // Stratus St (fog cloud) \u2014 hangs low. Denser toward the horizon
-  if (u_low.x > 0.001 && above && stack) {
-    vec2 s = stratiform(planeUV(rd, rdY, ALT_LOW * 0.5, u_windOff * 1.2), 0.45, 0.45);
-    vec3 col = cloudColor(0.95, -0.25, 0.60,
-                          dayF, nightM, sunsetF, flash, gloom, 1.2, cloudSun, 0.0) * 0.86;
-    float lowBias = mix(1.0, 0.40, smoothstep(0.05, 0.55, rd.y));
-    OVERM(col, s.x * u_low.x * lowBias * 0.95 * horizonFade, MV_STRAT(ALT_LOW * 0.5, 1.2));
-  }
-
-  // \u2500\u2500 Light leaking in under the cloud base \u2500\u2500
-  // Even under a thick deck covering the whole sky, right along the horizon
-  // distant light having passed beneath the clouds breaks through and
-  // brightens things. This single band is usually what sells a rain-cloud sky.
-  float deck = max(u_mid.z, max(u_mid.x, u_low.x));
-  if (deck > 0.01 && stack) {
-    vec3 leak = mix(vec3(0.055, 0.058, 0.066), vec3(0.70, 0.70, 0.63), dayF);
-    leak = mix(leak, vec3(0.86, 0.60, 0.40), sunsetF * 0.7);
-    float band = smoothstep(0.22, 0.005, rd.y) * smoothstep(-0.02, 0.02, rd.y);
-    OVERM(leak, band * deck * 0.88, vec2(0.0));
-  }
-
-  // \u2500\u2500 Rain shafts (praecipitatio, and virga where it never lands) \u2500\u2500
-  // A grey curtain hanging from a distant cloud base toward the ground: the
-  // one sign that says it is raining over there. They hang in the band
-  // between the horizon and the base, under whichever of two things is
-  // raining \u2014 a cumulonimbus tower, or a cell of heavier rain in the
-  // nimbostratus deck. A thunderstorm's tower rains whether or not it is
-  // raining here, so thunder alone is enough to give it shafts.
-  //
-  // Laid after the light leaking in under the base, not before it: a
-  // curtain stands in front of that bright distance and darkens it, and
-  // under it the leak's band washed the shafts out to nothing. Before the
-  // scud, though, which races by far nearer than any of this
-  float shaftRain = max(u_rain, step(0.001, u_thunder) * step(0.05, u_low.w) * 0.5);
-  // the tower's scale, as there: a nearer storm's base stands higher, and
-  // its curtains hang from it
-  float cbSS = cbScale(u_cbFeat.z);
-  float shTop = max(0.20, sin(min(0.2025 / cbSS, 1.5)));
-  if (shaftRain > 0.01 && stack && rd.y > -0.01 && rd.y < shTop) {
-    // tilted with the wind: the air the rain falls through moves slower than
-    // the cloud that drops it, so the curtain trails behind its cloud the
-    // lower it hangs \u2014 sampled at the azimuth the rain left the base from
-    float lean = 0.10 + 0.40 * u_wind;
-    float azw = az + u_windOff * 0.15;
-    // the tower's own thrust, read off the same field the cumulonimbus is cut
-    // from (see that block), so the curtain hangs only where a tower stands.
-    // Unrelated noise here would rain out of an empty sky. (Read as the
-    // tower reads it, through vnoiseHQ: it rides the storm's clock, and the
-    // curtain stepped with it, column by column)
-    float cbP = 0.0, cbBase = 0.12;
-#ifdef FEAT_CB
-    if (u_low.w > 0.001) {
-      float cbAmtS = max(u_low.w, 0.30) * (1.0 - gloom * 0.6);
-      float azT = azw - lean * max(sin(0.1304 / cbSS) - rd.y, 0.0);
-      float massS = cbMass(azT);
-      float riseS = pow(max(massS - 0.42, 0.0) * 4.6, 1.5) * (1.05 + 1.35 * cbAmtS);
-      // only a grown tower rains, and only from its core: the flanks of the
-      // footprint, where the mass is thin, stay dry
-      cbP = smoothstep(0.60, 1.40, riseS) * smoothstep(0.05, 0.30, u_low.w);
-      // a bigger tower's base spreads wider and lower over the ground, so it
-      // stands a little higher on screen (the tower's baseY, taken back
-      // from the storm's own sky to the real one)
-      cbBase = sin(asin(0.12 + 0.06 * smoothstep(0.6, 2.0, riseS)) / cbSS);
-    }
-#endif
-    // the deck: rain falls from all of it, but heavier in cells, and only
-    // the cells show as shafts against the lighter rain round them. The more
-    // it rains the more of the deck is a cell
-    float dkP = 0.0;
-    if (u_mid.z > 0.02 && u_rain > 0.01) {
-      float azD = azw - lean * max(0.18 - rd.y, 0.0);
-      float cell = fbm2(vec2(sin(azD), cos(azD)) * 1.45 + vec2(13.0, u_evo * 0.05));
-      float cut = 0.62 - 0.20 * u_rain;
-      dkP = smoothstep(cut, cut + 0.18, cell) * smoothstep(0.05, 0.5, u_mid.z)
-          * smoothstep(0.01, 0.30, u_rain);
-    }
-    float pres = max(cbP, dkP);
-    if (pres > 0.002) {
-      // where the curtain starts: just under the base it hangs from (the
-      // deck's base is where the plane layers fade into the horizon)
-      float base = (cbP * cbBase + dkP * 0.18) / (cbP + dkP);
-      float t = rd.y / base;   // 0 at the horizon, 1 at the base
-      // the grain, sheared by the same lean as the presence above
-      float aS = azw - lean * max(base - rd.y, 0.0);
-      vec2 gr = shaftGrain(aS, rd.y);
-      float sheet = smoothstep(0.20, 0.80, gr.x);
-      // how far down the rain gets before it evaporates. Heavy rain reaches
-      // the ground; a light shower is virga, gone by mid-height. Not at one
-      // height across the curtain, either \u2014 each sheet runs out at its own
-      float reach = mix(0.45, 1.25, smoothstep(0.10, 0.65, shaftRain));
-      reach *= 0.70 + 0.35 * sheet + 0.20 * gr.y;
-      float fall = smoothstep(1.0 - reach, 1.0 - reach + 0.50, t);
-      // densest just under the base, thinning as it falls; and soft into the
-      // base itself, never a hard top edge
-      float hang = fall * smoothstep(1.12, 0.70, t) * mix(0.65, 1.0, t);
-      // the sheets and streaks modulate the curtain, they are not the
-      // curtain: cut to lines it reads as a barcode
-      float a = pres * hang * (0.50 + 0.50 * sheet) * (0.70 + 0.30 * smoothstep(0.25, 0.75, gr.y));
-      // below the horizon is the ground; let the curtain meet it, not cross it
-      a *= smoothstep(-0.01, 0.006, rd.y);
-      // the air in front of a shaft kilometres off washes it toward the
-      // horizon, as it does the tower's foot \u2014 but a heavy curtain still
-      // shows down to the ground
-      float air = 1.0 - exp(-(0.35 + 0.40 * u_haze) * 0.05 * mix(1.0, pow(cbSS, 0.6), cbP / (cbP + dkP)) / max(rd.y, 0.02));
-      a *= 1.0 - air * 0.55;
-      a *= 0.70 + 0.30 * smoothstep(0.05, 0.6, shaftRain);
-      if (a > 0.002) {
-        // a curtain of drops is lit like a thin cloud: mostly by the sky, so
-        // the cloud palette's shade \u2014 greyer than the shade, though, since
-        // what is above falling rain is the cloud, not blue sky. Left blue,
-        // a typhoon's curtains came out a steel blue on a grey horizon
-        vec3 ambient, glow, sunL, shade, moon, leaden;
-        float diffuse;
-        cloudLight(dayF, nightM, sunsetF, cloudSun, 0.0, ambient, glow, sunL, shade, moon, leaden, diffuse);
-        vec3 col = mix(shade, ambient + glow, 0.15);
-        col = mix(col, vec3(dot(col, vec3(0.30, 0.59, 0.11))), 0.40);
-        // and from the side by a sun that is not behind the deck: drops
-        // scatter forward, so the curtain is brightest toward the sun, but a
-        // low sun across it still lights it \u2014 the orange curtains of an
-        // evening shower. Toward the sunlit color, not added over the shade:
-        // a lit curtain is the light it scatters, and the blue of the shade
-        // under it turns an orange curtain a muddy pink
-        vec2 hs = normalize(sunDir.xz + vec2(1e-5)), hr = normalize(rd.xz + vec2(1e-5));
-        float fwd = 0.5 + 0.5 * dot(hs, hr);
-        float side = (1.0 - diffuse) * (0.40 + 0.60 * fwd * fwd) * (0.80 + 0.40 * gr.y);
-        col = mix(col, sunL * 1.15 + ambient * 0.10, clamp(side * 1.05, 0.0, 1.0));
-        col = mix(col, leaden, gloom * 0.80 * (1.0 - side * 0.6));
-        // and a lit curtain shows more than a shaded one: the drops scatter
-        // the sun toward us against the shadow of the storm behind them
-        a *= 1.0 + 0.60 * side * sunsetF;
-        col += moon * 0.2;
-        col += flash * vec3(0.75, 0.80, 1.0) * 0.40;
-        OVERM(col, clamp(a, 0.0, 1.0), MV_AZ(0.15));
-      }
-    }
-  }
-
-  // \u2500\u2500 Pannus (ragged scud beneath rain clouds) \u2500\u2500
-  // Dark fragments racing fast beneath the cloud base. Layering dark shapes
-  // over the bright leaking horizon reads as "there's another layer beneath
-  // the thick deck", adding depth.
-  // Near the horizon the cloud plane's projection diverges and high
-  // frequency breaks down, so squeeze this into a band and stretch the
-  // threshold's ramp wide to dissolve it into an outline-less haze instead.
-  float fband = smoothstep(0.015, 0.075, rd.y) * smoothstep(0.42, 0.10, rd.y);
-  if (u_mid.z > 0.02 && fband > 0.001 && stack) {
-    vec2 fuv = planeUV(rd, rdY, ALT_LOW * 0.42, u_windOff * 2.4) + 77.0;
-    float pedge = 0.90 - u_mid.z * 0.22;
-    vec3 fr = cloudField(fuv, churn + 0.45, ldir, pedge, ramp * 2.2, pedge - 0.01);
-    vec3 fcol = mix(vec3(0.030, 0.033, 0.040), vec3(0.26, 0.27, 0.29), dayF);
-    OVERM(fcol, fr.x * u_mid.z * fband * 0.80, MV_PLANE(ALT_LOW * 0.42, 2.4));
-  }
-
-  // \u2500\u2500 Applying the stack (the split variant) \u2500\u2500
-  if (u_cloudMode > 1.5) {
-    // Composite: the stack was drawn at its own resolution in mode 1. The 22\xB0
-    // halo goes beneath all of it here rather than between the cirrostratus
-    // and the layers above \u2014 the one place the split departs from one pass
-    vec3 halo = iceHalo(rd, el, sunDir, sunAng, sunVis, moonDir, moonAng, moonVis, nightF);
-    if (halo.r + halo.g + halo.b > 0.0) disp = encodeSrgb(L(disp) + halo);
-    // sampled where this pixel's ray was cast \u2014 after any lens droplet bent
-    // it \u2014 since mode 1 drew the stack for the undistorted rays over the same
-    // 0..1 frame
-    vec4 ct = CLOUD_FETCH(p);
-    cC = ct.rgb;
-    cT = ct.a;
-  } else if (u_cloudMode > 0.5) {
-    FRAG_OUT = vec4(cC, cT);
-    return;
-  }
-  disp = disp * cT + cC;
-  // The stack here is all its layers as one, and the ice that makes the parhelion is
-  // in it: laid under, as the halo is, the parhelion would go dim just where its
-  // cloud is thick. So it goes over, through what lies in front of it, which is
-  // what the stack lets through less what the ice takes
-  if (u_cloudMode > 1.5) {
-    float parheliaT;
-    vec4 parhelion = parhelia(rd, el, rdY, horizonFade, sunDir, sunVis, cloudSun, gloom, parheliaT);
-    if (parhelion.a > 0.0) {
-      disp = encodeSrgb(mix(L(disp), parhelion.rgb, parhelion.a * min(cT / max(parheliaT, 0.01), 1.0)));
-    }
-  }
-
-  // \u2500\u2500 Crepuscular rays \u2500\u2500
-  // Sunlight through the gaps in a cloud deck lights the air it crosses, and
-  // the lit air between the shadows reads as shafts fanning out from the
-  // sun. The cloud stack's alpha is the deck's transmittance, pixel by pixel,
-  // so a march along the line toward the sun's place on screen, summing what
-  // gets through, is how much sunlit air stands between this pixel and the
-  // sun \u2014 the shadow-volume integral in screen space. Only here, in the
-  // composite, where that stack exists to be read; jittered per pixel so the
-  // march's steps do not band
-  if (u_cloudMode > 1.5 && u_rays > 0.001 && sunVis > 0.0) {
-    vec3 proj = projectDir(sunDir, u_cam.x, u_cam.y, u_cam.z, aspect);
-    float near = proj.z > 0.0 ? smoothstep(2.4, 1.2, max(abs(proj.x), abs(proj.y))) : 0.0;
-    if (near > 0.0) {
-      vec2 sunPos = proj.xy * 0.5 + 0.5;
-      vec2 dp = sunPos - p;
-      const int N = 24;
-      float jitter = fract(52.9829189 * fract(0.06711056 * gl_FragCoord.x + 0.00583715 * gl_FragCoord.y));
-      float lit = 0.0, wsum = 0.0;
-      for (int i = 0; i < N; i++) {
-        float f = (float(i) + jitter) / float(N);
-        vec2 q = clamp(p + dp * f, 0.0, 1.0);
-        float wgt = 1.0 - f * 0.5;
-        lit += CLOUD_FETCH(q).a * wgt;
-        wsum += wgt;
-      }
-      // squared: a line half in cloud is a shadow, not half a shaft
-      float shaft = lit / wsum;
-      shaft *= shaft;
-      // the shafts show against the sky near the sun, and most when the sun
-      // is low and the air it crosses is long
-      float glow = exp(-sunAng * 1.5) * near * sunVis * u_rays
-                 * (0.35 + 0.65 * smoothstep(0.6, 0.05, sunDir.y));
-      vec3 shaftCol = L(mix(vec3(1.0, 0.95, 0.85), vec3(1.05, 0.62, 0.35), sunsetF));
-      disp = encodeSrgb(L(disp) + shaftCol * shaft * glow * 1.2);
-    }
-  }
-
-
-  // \u2500\u2500 Below the horizon \u2500\u2500
-  // Out of frame with the default framing; there when looking down and for the
-  // skybox's lower hemisphere. A plate of ground, or \u2014 u_sea \u2014 open water.
-  {
-    vec3 ground = mix(vec3(0.020, 0.022, 0.028), vec3(0.17, 0.165, 0.150), dayF);
-    ground = mix(ground, ground * 0.6, gloom * 0.5);
-    ground += vec3(0.06, 0.03, 0.015) * sunsetF * 0.5;
-    disp = mix(disp, ground, smoothstep(0.0, -0.05, rd.y) * 1.0);
-  }
-
-
-
-  // \u2500\u2500 Rain \u2500\u2500
-  // Rain is seen as depth more than as drops: a few long faint streaks close
-  // by, coming down fast; shorter, finer, slower ones behind them, more and
-  // more of them; and past those the rain that cannot be made out, which is
-  // a greying of the view, deeper the lower one looks and where a heavier
-  // curtain of it is passing.
-  //
-  // Laid out along the view ray, not the screen: columns stand at fixed
-  // azimuths and the drops run down in elevation, so turning the camera
-  // carries the rain with the sky instead of leaving it pasted on the glass.
-  // A column of constant azimuth is exactly how a vertical line projects, so
-  // looking up, the streaks converge on the zenith the way real rain does.
-  // In a wind the drops still fall along parallel lines, only leaning ones,
-  // and those converge on the point upwind that the rain comes from: so the
-  // azimuths and elevations are taken about that point instead of the zenith.
-  //
-  // The scales are per radian of view \u2014 the default framing shows about
-  // FALL_REF radians top to bottom \u2014 so zooming in magnifies the rain with the sky.
-
-  // \u2500\u2500 Snow \u2500\u2500
-  // What reads as snow to the eye is not white discs coming down at an even
-  // pace. It is flakes of every size at once, each a little different in
-  // shape and in how light it is, swaying as they fall and swung about
-  // together by the air; and behind them the snow that is too far off to
-  // make out, which is only a whitening of the view, deeper the lower one
-  // looks and where a thicker fall is passing.
-  //
-  // So the whitening goes on first and the flakes over it: laid on after
-  // them, as it was, it took half their contrast with it.
-  //
-  // The flakes are in layers by distance, and a flake once there stays: it
-  // comes down the sky from the point the snow comes from to the point it is
-  // going to and is in view all the way. They used to live in a thin shell
-  // of a lattice round the eye, which a flake moving along the ray left: off
-  // the middle of the frame the small ones were there for a tenth of a
-  // second, and the fall flickered.
-  //
-  // Seen from inside, snow that all moves one way comes out of one point of
-  // the sky and goes into the point opposite, along the great circles
-  // between (straight lines in the frame). So each layer is a lattice in the
-  // longitude round that axis and the Mercator latitude along it, which
-  // keeps its cells square everywhere, smaller toward the two points as the
-  // snow there is further off. A flake moves down its column and nowhere
-  // else; u_snowRun is how far, integrated on the CPU (snowVelocity).
-
-  // back to linear light for the flash, which adds
-  sky = L(disp);
-
-  // lightning's glow reflected across the whole sky
-  sky += flash * L(vec3(0.85, 0.9, 1.1)) * (0.18 + 0.3 * (1.0 - h)) * FLASH_LUM;
-  // the blue-white of a flash already runs past 1.0 and gets clipped; in P3 more
-  // of it survives. Claimed at the glow's own weight, so it covers the whole sky
-  // during a flash and nothing between flashes
-  wide = max(wide, clamp(flash * (0.18 + 0.3 * (1.0 - h)), 0.0, 1.0) * 0.7);
-
-  // \u2500\u2500 The bolt \u2500\u2500
-  // The flash lights the clouds from inside; now and then the channel itself
-  // shows beneath the base \u2014 a crooked line down to the horizon with a fork
-  // off it, there for a few frames and gone, a white-violet core in a blue
-  // glow, flickering as the return strokes follow. Drawn in ray space at a
-  // fixed azimuth, so it stands in the sky as the view swings, and after the
-  // clouds, which it hangs below. Every other slot or so; the rest are the
-  // sheet lightning the flash alone is
-  if (flash > 0.0 && ltPh < 0.10 && hash11(ltCell * 3.3) > 0.4) {
-    float azB = hash11(ltCell * 5.9) * 6.2831853;           // where it strikes
-    float top = 0.18 + hash11(ltCell * 7.1) * 0.25;         // the base it comes out of
-    float dAz = az - azB;
-    dAz -= 6.2831853 * floor(dAz / 6.2831853 + 0.5);        // the short way round
-    // the channel wanders as it comes down: three octaves along the elevation
-    float wob = (vnoise(vec2(el * 9.0, ltCell)) - 0.5) * 0.12
-              + (vnoise(vec2(el * 31.0, ltCell + 7.0)) - 0.5) * 0.04
-              + (vnoise(vec2(el * 90.0, ltCell + 13.0)) - 0.5) * 0.015;
-    float dx = (dAz - wob) * sqrt(max(1.0 - rd.y * rd.y, 0.0));   // across it, in sky radians
-    float span = smoothstep(top + 0.02, top - 0.04, el) * smoothstep(-0.01, 0.02, el);
-    float core = exp(-dx * dx / 0.000004) * span;
-    float glow = exp(-abs(dx) * 60.0) * span;
-    // a fork leaving the channel partway down, leaning off to one side
-    float forkAt = top * (0.35 + 0.4 * hash11(ltCell * 11.3));
-    float lean = (hash11(ltCell * 2.7) - 0.5) * 2.0;
-    float fdx = dx - (forkAt - el) * lean;
-    float below = step(el, forkAt);
-    float fork = (exp(-fdx * fdx / 0.000003) * 0.8 + exp(-abs(fdx) * 90.0) * 0.5)
-               * smoothstep(forkAt - 0.14, forkAt - 0.02, el) * below * span;
-    float strobe = 0.55 + 0.45 * step(0.5, fract(ltPh * 60.0 + ltCell));
-    vec3 bolt = (L(vec3(0.95, 0.90, 1.0)) * (core + fork)
-               + L(vec3(0.55, 0.60, 1.0)) * glow * 0.25) * strobe * FLASH_LUM * 1.5;
-    sky += bolt;
-    wide = max(wide, min(core + fork, 1.0) * 0.5);
-  }
-
-  // \u2500\u2500 Rainbow \u2500\u2500
-  // Sunlight sent back by the raindrops: a ring 42\xB0 from the point opposite
-  // the sun, red on the outside, and a fainter second ring outside it with
-  // the colors reversed; between the two the air sends back less and the
-  // sky is a shade darker \u2014 Alexander's band. Needs the rain and the sun at
-  // once, so a downpour under a full deck shows none; a shower with the sun
-  // out behind the camera is the sky it was made for. Drawn after the
-  // clouds: the rain falls beneath them
-  if (u_rain > 0.01 && sunVis > 0.0) {
-    float ang = acos(clamp(-dot(rd, sunDir), -1.0, 1.0));
-    // a light shower is bow enough; what the gloom took from the sun's disc
-    // it takes from the bow only in part \u2014 a bow stands against dark rain
-    float amt = smoothstep(0.03, 0.25, u_rain) * sqrt(sunVis) * smoothstep(-0.02, 0.06, rd.y);
-    float deg = ang * 57.2958;
-    if (deg > 25.0 && deg < 64.0) {
-      // A bow is only where there are drops in the sunlight, and a shower is
-      // never an even curtain: it comes and goes along the arc, and is most
-      // often strongest low down, in front of the rain, fading as the arc
-      // climbs into the drier air above
-      float along = fbm2(rd.xz * 2.2 + vec2(rd.y * 3.1, 7.3) + u_evo * 0.04);
-      amt *= smoothstep(0.25, 0.65, along) * mix(1.0, 0.35, smoothstep(0.05, 0.65, rd.y));
-      vec3 bows = bowLight(deg);
-      // the colors are light added to the sky, and never pure: the drops
-      // span sizes, and the sun is half a degree across
-      float lum = dot(bows, vec3(0.2126, 0.7152, 0.0722));
-      bows = mix(vec3(lum), bows, 0.72);
-      float dark = smoothstep(0.73, 0.76, ang) * smoothstep(0.90, 0.87, ang);
-      sky *= 1.0 - dark * amt * 0.12;
-      // already linear: the colors are mixed as light, not as paint
-      sky += bows * amt * 0.8;
-      // how far the light strays from white is what needs the wide gamut
-      float chroma = max(bows.r, max(bows.g, bows.b)) - min(bows.r, min(bows.g, bows.b));
-      wide = max(wide, min(chroma * 3.0, 1.0) * amt * 0.6);
-    }
-  }
-
-  // \u2500\u2500 Haze/mist (the shorter the visibility, the further out \u2014 toward the horizon \u2014 it crushes white) \u2500\u2500
-  if (u_haze > 0.001) {
-    vec3 hazeCol = mix(vec3(0.10, 0.11, 0.13), vec3(0.78, 0.80, 0.83), dayF);
-    hazeCol = mix(hazeCol, hazeCol * vec3(1.10, 0.98, 0.90), sunsetF * 0.7);
-    hazeCol = mix(hazeCol, hazeCol * vec3(0.38, 0.40, 0.45), gloom);
-    // thin haze only crushes the horizon; the thicker it gets, the higher it climbs toward the zenith, covering the whole sky
-    float reach = mix(0.22, 1.0, u_haze * u_haze);
-    // measured from the horizon either way: the ground and the water close
-    // below the eye sit behind as little air as the sky high above it
-    float hh = clamp(abs(el) / (PI * 0.5), 0.0, 1.0);
-    float hz = u_haze * mix(1.0, reach, smoothstep(0.0, 0.45, hh));
-    // cutting haze is half the reason to carry the filter \u2014 by as much as
-    // the filter actually took from this pixel's sky, so a ring turned to
-    // brighten the band leaves the haze alone
-    sky = overlay(sky, hazeCol, clamp(hz, 0.0, 0.96));
-  }
-
-  // \u2500\u2500 Linear light \u2192 display \u2500\u2500
-  // Everything above this line is linear scene light and may run far past 1.0
-  // (the sun's core, a lightning flash). Everything below is display-referred:
-  // the film grade, the gamut conversion and the dither all keep their original
-  // meaning only in encoded values, so they stay on this side of the encode.
-  sky = encodeSrgb(tonemap(max(sky, 0.0)));
-
-  // dither (to prevent banding). Last, so it lands in whatever space the 8-bit
-  // drawing buffer actually quantizes
-  sky += (hash12(gl_FragCoord.xy + fract(u_time)) - 0.5) * (2.0 / 255.0);
-
-#ifdef FEAT_CBVOL
-  // (laid over the last draw at its share, inside the crossfade: see blendOver)
-  FRAG_OUT = vec4(sky, 1.0);
-#else
-  FRAG_OUT = vec4(sky, 1.0);
-#endif
+`;var rainbow_default2="vec2 shaftGrain(float a, float y) {\n  vec2 d = vec2(sin(a), cos(a));\n  float sheets = vnoise(d * (12.0 + y * 1.6) + vec2(3.1, u_evo * 0.08));\n  float streaks = vnoise(d * (38.0 + y * 2.6) + vec2(0.0, u_evo * 0.20)) * 0.65\n                + vnoise(d * (83.0 + y * 4.5) + vec2(5.3, 1.7 - u_evo * 0.35)) * 0.35;\n  return vec2(sheets, streaks);\n}\n\n// One wavelength's color, 400..700 nm in seven steps, each channel scaled so\n// the seven sum to white: light spread evenly across them adds back up to\n// the sunlight it came from\nvec3 waveColor(int i) {\n  if (i == 0) return vec3(0.30, 0.00, 0.55) / vec3(2.95, 2.10, 1.95);\n  if (i == 1) return vec3(0.05, 0.10, 0.90) / vec3(2.95, 2.10, 1.95);\n  if (i == 2) return vec3(0.00, 0.60, 0.45) / vec3(2.95, 2.10, 1.95);\n  if (i == 3) return vec3(0.35, 0.90, 0.05) / vec3(2.95, 2.10, 1.95);\n  if (i == 4) return vec3(1.00, 0.45, 0.00) / vec3(2.95, 2.10, 1.95);\n  if (i == 5) return vec3(0.90, 0.05, 0.00) / vec3(2.95, 2.10, 1.95);\n  return vec3(0.35, 0.00, 0.00) / vec3(2.95, 2.10, 1.95);\n}\n// The light the raindrops send back at angle a (degrees from the point\n// opposite the sun). Each wavelength has its own bow, a little further out\n// the redder it is, and every one of them is a bright edge with a tail of\n// light toward the inside \u2014 so the colors are not bands laid side by side\n// but bows overlapping, smeared by the half degree of the sun's disc, and\n// inside the primary they add back up to a whitish glow. The secondary is the\n// same turned over: wider, fainter, red on the inside, its tail outside\nvec3 bowLight(float a) {\n  vec3 c = vec3(0.0);\n  for (int i = 0; i < 7; i++) {\n    float f = float(i) / 6.0;                     // 0 violet .. 1 red\n    float a1 = 40.4 + f * 2.0;                    // primary: 40.4\xB0 violet .. 42.4\xB0 red\n    float d1 = a - a1;\n    float p = exp(-d1 * d1 / 0.36) + (d1 < 0.0 ? 0.40 * exp(d1 / 2.5) : 0.0);\n    float a2 = 53.6 - f * 3.2;                    // secondary: 50.4\xB0 red .. 53.6\xB0 violet\n    float d2 = a - a2;\n    float q = exp(-d2 * d2 / 0.50) + (d2 > 0.0 ? 0.25 * exp(-d2 / 2.5) : 0.0);\n    c += waveColor(i) * (p + q * 0.40);\n  }\n  return c;\n}\n";var stars_default2=`const float STAR_LUM = 2.5; // how much the display's headroom the stars' light is lifted by
+vec2 starGrid(vec3 d) {
+  vec3 a = abs(d);
+  if (a.x >= a.y && a.x >= a.z) return d.zy / a.x + vec2(d.x > 0.0 ? 11.0 : 23.0, 0.0);
+  if (a.y >= a.z)               return d.xz / a.y + vec2(d.y > 0.0 ? 37.0 : 53.0, 0.0);
+  return d.xy / a.z + vec2(d.z > 0.0 ? 71.0 : 97.0, 0.0);
 }
-`;var FRAG_PRELUDE="#define NOISE_FETCH(uv) texture2D(u_noise, (uv))\n#define NOISEQ_FETCH(uv) texture2D(u_noiseQ, (uv))\n#define TURRET_FETCH(uv) texture2D(u_turrets, (uv))\n#define CLOUD_FETCH(uv) texture2D(u_clouds, (uv))\n#define FRAG_OUT gl_FragColor\n";var VERT=`
-attribute vec2 a_pos;
-void main() { gl_Position = vec4(a_pos, 0.0, 1.0); }
-`;var TIER_UNIFORMS=[["u_high","vec3",3],["u_mid","vec3",3],["u_low","vec4",4]];function uniformSlot(location2){return location2===null?null:{location:location2}}function uniform1f(gl,u,x){if(!u||Object.is(u.x,x))return;gl.uniform1f(u.location,x);u.x=x}function uniform2f(gl,u,x,y){if(!u||Object.is(u.x,x)&&Object.is(u.y,y))return;gl.uniform2f(u.location,x,y);u.x=x;u.y=y}function uniform3f(gl,u,x,y,z){if(!u||Object.is(u.x,x)&&Object.is(u.y,y)&&Object.is(u.z,z))return;gl.uniform3f(u.location,x,y,z);u.x=x;u.y=y;u.z=z}function uniform4f(gl,u,x,y,z,w3){if(!u||Object.is(u.x,x)&&Object.is(u.y,y)&&Object.is(u.z,z)&&Object.is(u.w,w3))return;gl.uniform4f(u.location,x,y,z,w3);u.x=x;u.y=y;u.z=z;u.w=w3}var TIME_WRAP_SEC=4096;function hasCloudStack(c){for(const g of CLOUD_GENERA_IDS)if(c[g]>.001)return true;return false}var AtmosphereRenderer=class{canvas;opts;gl=null;full=[null,null];variants=new Map;vao=null;parallel=null;program=null;u={};linked=false;reported=false;buffer=null;noise=null;noiseQ=null;turrets=null;turretData=new Uint8Array(TURRET_SLOTS*TURRET_ROWS*4);anvilFed=true;turretKey="";raysWanted;evoNow=0;cloudSupport=null;cloudFbo=null;cloudTex=null;cloudSize=[0,0];target=null;lost=false;poll=0;constructor(canvas2,options={}){this.canvas=canvas2;this.opts=options;this.raysWanted=options.rays??0;this.init()}get ready(){return this.linked}get rays(){return this.raysWanted}set rays(v){this.raysWanted=Math.min(Math.max(v,0),1)}init(){const gl=this.opts.gl;this.gl=gl;this.gl2=true;this.noise=this.createNoise(gl);this.noiseQ=this.createNoiseQuads(gl);this.turrets=this.createTurrets(gl);this.buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,this.buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);this.vao=gl.createVertexArray();gl.bindVertexArray(this.vao);gl.bindBuffer(gl.ARRAY_BUFFER,this.buffer);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);gl.bindVertexArray(null);this.parallel=gl.getExtension("KHR_parallel_shader_compile");[0,1].forEach(storm=>{this.full[storm]=this.build(null,storm,ok=>{if(!storm){this.linked=ok;this.opts.onReady?.(ok)}})})}build(mask,storm,done){const gl=this.gl;let src=FRAG;if(mask){let i=0;for(const[name,type,n]of TIER_UNIFORMS){const bits=[...mask.slice(i,i+n)];i+=n;const re=new RegExp("uniform "+type+" +"+name+";[^\\n]*");const parts=bits.map((b,k)=>b==="1"?name+"_."+"xyzw"[k]:"0.0");const live=bits.includes("1");src=src.replace(re,(live?"uniform "+type+" "+name+"_;\n":"")+"#define "+name+" "+type+"("+parts.join(",")+")")}for(const name of["u_contrails","u_aurora"]){const on=mask[i++]==="1";src=src.replace(new RegExp("uniform float +"+name+";[^\\n]*"),on?"uniform float "+name+";":"#define "+name+" 0.0")}}const compile2=(type,text)=>{const sh=gl.createShader(type);gl.shaderSource(sh,text);gl.compileShader(sh);return sh};const vs=compile2(gl.VERTEX_SHADER,VERT);const fs=compile2(gl.FRAGMENT_SHADER,(storm?"#define FEAT_CB\n#define FEAT_CBVOL\n":"")+FRAG_PRELUDE+src);const prog=gl.createProgram();gl.attachShader(prog,vs);gl.attachShader(prog,fs);gl.bindAttribLocation(prog,0,"a_pos");gl.linkProgram(prog);const e={prog,u:{},linked:false,failed:false,poll:null};e.poll=()=>{if(e.linked||e.failed)return;if(this.parallel&&!gl.getProgramParameter(prog,this.parallel.COMPLETION_STATUS_KHR))return;if(!gl.getProgramParameter(prog,gl.LINK_STATUS)){console.error("atmosphere shader:",gl.getShaderInfoLog(fs),gl.getProgramInfoLog(prog));e.failed=true;done?.(false);return}gl.deleteShader(vs);gl.deleteShader(fs);gl.useProgram(prog);const n=gl.getProgramParameter(prog,gl.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const name=gl.getActiveUniform(prog,i).name;e.u[name.replace(/_$/,"")]=uniformSlot(gl.getUniformLocation(prog,name))}gl.uniform1i(e.u.u_noise?.location??null,0);gl.uniform1i(e.u.u_clouds?.location??null,1);gl.uniform1i(e.u.u_noiseQ?.location??null,2);gl.uniform1i(e.u.u_turrets?.location??null,3);e.linked=true;done?.(true)};const tick=()=>{e.poll();if(!e.linked&&!e.failed)setTimeout(tick,16)};tick();return e}pick(s){const c=s.clouds;const on=x=>x>.001?"1":"0";const mask=on(c.cirrus)+on(c.cirrostratus)+on(c.cirrocumulus)+on(c.altostratus)+on(c.altocumulus)+on(c.nimbostratus)+on(c.stratus)+on(c.stratocumulus)+on(c.cumulus)+on(c.cumulonimbus)+on(s.contrails)+on(s.celestial.aurora);const storm=this.full[1].linked&&c.cumulonimbus>.001?1:0;let e=this.variants.get(mask);if(!e){e=this.build(mask,mask[9]==="1"?1:0);this.variants.set(mask,e)}e.poll();if(e.linked)return e;this.full[1].poll();return storm?this.full[1]:this.full[0]}resize(width,height){if(this.canvas.width!==width)this.canvas.width=width;if(this.canvas.height!==height)this.canvas.height=height;this.gl.viewport(0,0,width,height)}render(timeSec,s,camera=DEFAULT_CAMERA,windOff=0,evo=0){if(!this.linked)return;const gl=this.gl;const w3=this.canvas.width,h=this.canvas.height;this.evoNow=evo;const pick=this.pick(s);this.program=pick.prog;this.u=pick.u;gl.bindVertexArray(this.vao);this.bind(timeSec,s,windOff,evo);const u=this.u;uniform1f(gl,u.u_aspect,w3/Math.max(1,h));uniform3f(gl,u.u_cam,camera.yaw,camera.pitch,camera.fov);let mode=0;if(this.rays>0&&hasCloudStack(s.clouds)&&this.cloudTarget(gl,w3,h)){gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);gl.bindFramebuffer(gl.FRAMEBUFFER,this.cloudFbo);gl.viewport(0,0,w3,h);uniform4f(gl,u.u_frame,0,0,w3,h);uniform1f(gl,u.u_cloudMode,1);gl.drawArrays(gl.TRIANGLES,0,3);gl.bindFramebuffer(gl.FRAMEBUFFER,this.target);gl.viewport(0,0,w3,h);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.cloudTex);gl.activeTexture(gl.TEXTURE0);mode=2}uniform4f(gl,u.u_frame,0,0,w3,h);uniform1f(gl,u.u_cloudMode,mode);gl.drawArrays(gl.TRIANGLES,0,3);gl.bindVertexArray(null)}createNoise(gl){const tex=gl.createTexture();if(!tex)return null;gl.bindTexture(gl.TEXTURE_2D,tex);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,NOISE_SIZE,NOISE_SIZE,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,noiseLattice());gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);return tex}createNoiseQuads(gl){const tex=gl.createTexture();if(!tex)return null;gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,tex);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,NOISE_SIZE,NOISE_SIZE,0,gl.RGBA,gl.UNSIGNED_BYTE,noiseQuads());gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.activeTexture(gl.TEXTURE0);return tex}createTurrets(gl){const tex=gl.createTexture();if(!tex)return null;gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,tex);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,TURRET_SLOTS,TURRET_ROWS,0,gl.RGBA,gl.UNSIGNED_BYTE,this.turretData);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.activeTexture(gl.TEXTURE0);this.turretKey="";return tex}updateTurrets(gl,s,evo){gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,this.turrets);if(!this.turrets||!(s.clouds.cumulonimbus>0))return;const amount2=stormAmount(s.clouds.cumulonimbus,s.rain,s.snow,s.wind);const key2=s.features.distance+" "+evo+" "+amount2;if(key2===this.turretKey)return;this.turretKey=key2;turretTable(s.features.distance,evo,amount2,this.turretData);this.anvilFed=feedsAnvil(this.turretData,s.features.distance,amount2);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,TURRET_SLOTS,TURRET_ROWS,gl.RGBA,gl.UNSIGNED_BYTE,this.turretData)}cloudTarget(gl,w3,h){if(this.cloudSupport===false)return false;if(this.cloudFbo&&this.cloudSize[0]===w3&&this.cloudSize[1]===h)return true;const hf=this.gl2?{HALF_FLOAT_OES:gl.HALF_FLOAT}:gl.getExtension("OES_texture_half_float");const hfLinear=this.gl2?!!(gl.getExtension("EXT_color_buffer_float")||gl.getExtension("EXT_color_buffer_half_float")):gl.getExtension("OES_texture_half_float_linear");if(!this.gl2)gl.getExtension("EXT_color_buffer_half_float");if(!hf||!hfLinear){this.cloudSupport=false;return false}this.freeClouds(gl);const tex=gl.createTexture();const fbo=gl.createFramebuffer();if(!tex||!fbo){this.cloudSupport=false;return false}gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,this.gl2?gl.RGBA16F:gl.RGBA,w3,h,0,gl.RGBA,hf.HALF_FLOAT_OES,null);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);const ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;gl.bindFramebuffer(gl.FRAMEBUFFER,this.target);this.cloudTex=tex;this.cloudFbo=fbo;if(!ok){this.freeClouds(gl);this.cloudSupport=false;return false}this.cloudSupport=true;this.cloudSize=[w3,h];return true}freeClouds(gl){if(this.cloudFbo)gl.deleteFramebuffer(this.cloudFbo);if(this.cloudTex)gl.deleteTexture(this.cloudTex);this.cloudFbo=null;this.cloudTex=null;this.cloudSize=[0,0]}bind(timeSec,s,windOff,evo){const gl=this.gl;gl.useProgram(this.program);const u=this.u;if(u.u_turrets)this.updateTurrets(gl,s,evo);if(u.u_noiseQ){gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,this.noiseQ)}gl.activeTexture(gl.TEXTURE0);if(u.u_noise)gl.bindTexture(gl.TEXTURE_2D,this.noise);uniform1f(gl,u.u_time,timeSec%TIME_WRAP_SEC);uniform2f(gl,u.u_sun,s.sunElevation,s.sunAzimuth);const eclipse=Math.min(Math.max(s.moonEclipse??0,0),1);uniform3f(gl,u.u_moon,s.moonElevation,s.moonAzimuth,s.moonPhase*(1-.9*eclipse));uniform1f(gl,u.u_moonEclipse,eclipse);const c=s.clouds;uniform1f(gl,u.u_cover,s.cloudCover);uniform3f(gl,u.u_high,c.cirrus,c.cirrostratus,c.cirrocumulus);if(u.u_parhelia){const[red,width]=parheliaShape(s.sunElevation),[lesser,greater]=parheliaAmounts(s,evo);uniform4f(gl,u.u_parhelia,red,width,lesser,greater)}uniform3f(gl,u.u_mid,c.altostratus,c.altocumulus,c.nimbostratus);uniform4f(gl,u.u_low,c.stratus,c.stratocumulus,c.cumulus,c.cumulonimbus);uniform1f(gl,u.u_rain,s.rain>.05&&s.snow===0&&s.sunElevation>0?RAINBOW_TRACE:0);uniform1f(gl,u.u_snow,0);uniform2f(gl,u.u_sunset,1,1);{const[sky,sea,limb]=sunShape(DEFAULT_SUN_DISC);uniform4f(gl,u.u_sunLook,sky,sea,1,limb)}uniform1f(gl,u.u_wind,s.wind);uniform1f(gl,u.u_thunder,s.thunder);uniform1f(gl,u.u_haze,s.haze);uniform1f(gl,u.u_lent,s.features.lenticular);uniform4f(gl,u.u_cbFeat,s.features.anvil,s.features.velum,s.features.distance,s.features.softness);uniform1f(gl,u.u_anvilFed,this.anvilFed?1:0);uniform1f(gl,u.u_windOff,windOff);uniform1f(gl,u.u_evo,evo);uniform1f(gl,u.u_headroom,1);const ce=s.celestial;uniform4f(gl,u.u_sky,ce.bortle,ce.milkyWay,ce.meteors,ce.radiant?1:0);uniform2f(gl,u.u_radiant,ce.radiant?.[0]??0,ce.radiant?.[1]??0);uniform1f(gl,u.u_aurora,ce.aurora);uniform1f(gl,u.u_contrails,s.contrails);uniform1f(gl,u.u_rays,this.rays)}};var TAU=2.2;var FALL_STOP=.25;var SETTLED=5e-4;var WIND_START=41.7;var EVO_START=7.3;var RAINBOW_TRACE_MM=2.5;var clamp012=x=>Math.min(1,Math.max(0,x));function resolve2(sky,hours){const preset=typeof sky?.weather==="string"?WEATHER_PRESETS[sky.weather]:sky?.weather;const h=(hours%24+24)%24;const sun=nominalSolarPosition(h);const bow=preset&&preset["precipitationType"]!=="snow"&&preset["precipitation"]>.05&&sun.elevation>0;const dry=preset?{...preset,precipitation:bow?RAINBOW_TRACE_MM:0}:sky?.weather;const w3=resolveWeather(dry??"clear");const p=preset??{};const amount=Math.log10(1+Number(p["precipitation"]??0))/Math.log10(101);const snowy=p["precipitationType"]==="snow";const moon=nominalLunarPosition(h);const c=sky?.contrails;return{hours:h,sunElevation:sun.elevation,sunAzimuth:sun.azimuth,moonElevation:moon.elevation,moonAzimuth:moon.azimuth,moonPhase:moon.phase,moonEclipse:0,cloudCover:w3.cloudCover,clouds:w3.clouds,features:w3.features,rain:snowy?0:amount,snow:snowy?amount:0,visibility:Number(p["visibility"]??30)*1e3,wind:w3.wind,thunder:w3.thunder,haze:w3.haze,icePlates:w3.icePlates,contrails:typeof c==="number"?clamp012(c):c?1:0,celestial:resolveCelestial(sky?.celestial)}}var turn=(d,period)=>((d+period/2)%period+period)%period-period/2;function createSkyState(){let target=resolve2(void 0,12);const current=structuredClone(target);let first=true;let wind=WIND_START;let evolution=EVO_START;let dirty=true;function set(sky,hours){target=resolve2(sky,hours);const hoursMoved=Math.abs(turn(target.hours-current.hours,24));if(first){Object.assign(current,structuredClone(target));first=false}else{wind+=hoursMoved*.25;evolution+=hoursMoved*.06;const{hours:h,sunElevation,sunAzimuth,moonElevation,moonAzimuth,moonPhase,moonEclipse,celestial:celestial3}=structuredClone(target);Object.assign(current,{hours:h,sunElevation,sunAzimuth,moonElevation,moonAzimuth,moonPhase,moonEclipse,celestial:celestial3})}dirty=true}function step(dt){const k=1-Math.exp(-dt/TAU);const kStop=1-Math.exp(-dt/(TAU*FALL_STOP));const to=(a,b,rate)=>{const d=b-a;if(d===0)return a;dirty=true;return Math.abs(d)<SETTLED?b:a+d*rate};for(const key2 of["cloudCover","visibility","wind","thunder","haze","icePlates","contrails"])current[key2]=to(current[key2],target[key2],k);current.rain=to(current.rain,target.rain,target.rain<current.rain?kStop:k);current.snow=to(current.snow,target.snow,target.snow<current.snow?kStop:k);for(const g of CLOUD_GENERA_IDS)current.clouds[g]=to(current.clouds[g]??0,target.clouds[g]??0,k);for(const f2 of Object.keys(current.features))current.features[f2]=to(current.features[f2],target.features[f2],k);wind+=(.006+current.wind*.22)*dt;evolution+=(.07+current.wind*.09)*dt}return{current,set,step,get drift(){return{wind,evolution}},moved(){const d=dirty;dirty=false;return d},touch(){dirty=true}}}var CUBE_PX=128;var R_EARTH2=6371e3;var CLOUD_CLOCK_WRAP=4096;var TRI=`#version 300 es
+
+// A star's disc, never narrower than 0.7 pixel: a disc under a pixel falls between
+// pixel centres and blinks as the view turns. Wider by r'/r, so dimmer by (r/r')^2:
+// the same total light. The pixel's size in cells needs no derivatives (WebGL1):
+// the view's pixel angle, times the grid's cells per radian (n, stretched by 1/major^2
+// towards a cube face's edge).
+float starDisc(float d, float r, float n, vec3 rd, float pxAngle) {
+  vec3 a = abs(rd);
+  float m = max(a.x, max(a.y, a.z));
+  float w = max(r, 0.7 * n * pxAngle / (m * m));
+  float k = r / w;
+  return smoothstep(w, 0.0, d) * k * k;
+}
+
+
+/**
+ * The Milky Way, as a band around a fixed galactic pole.
+ *
+ * The renderer has no sidereal time \u2014 the star field is pinned to the view
+ * direction, not to a rotating celestial sphere \u2014 so the galactic plane is a
+ * fixed great circle too. Chosen to arc overhead at an angle that reads like a
+ * summer sky rather than to match any particular date.
+ *
+ * Returns additive light, which is only correct because the composite is linear
+ * now: a faint band over a near-black sky is exactly the case where adding in
+ * gamma-encoded values goes wrong.
+ */
+float milkyWayBand(vec3 rd, float amt, out float bulgeOut, out float riftOut,
+                   out float glowOut, out float baseOut) {
+  bulgeOut = 0.0;
+  riftOut = 0.0;
+  glowOut = 0.0;
+  baseOut = 0.0;
+  if (amt < 0.001) return 0.0;
+  const vec3 POLE = vec3(0.4338, 0.8073, 0.4000);
+  float lat = asin(clamp(dot(rd, POLE), -1.0, 1.0));
+
+  // a coordinate running ALONG the band, so structure can be stretched the way
+  // a galaxy's is instead of being isotropic blobs
+  vec3 e1 = normalize(cross(POLE, vec3(0.0, 1.0, 0.0)));
+  vec3 e2 = cross(POLE, e1);
+  float lon = atan(dot(rd, e2), dot(rd, e1));
+
+  // The galactic-centre bulge: the band is not uniform along its length \u2014 one
+  // stretch swells wide and bright, and the rest thins away from it. Chord
+  // distance (2 sin(dl/2)) keeps the falloff periodic in lon with no seam.
+  // -2.45 sits low in the default framing's field of view (measured, not
+  // guessed), so the band reads brightest near the horizon and thins overhead.
+  float dl = 2.0 * sin(0.5 * (lon + 2.45));
+  float bulge = exp(-dl * dl * 2.2);
+  bulgeOut = bulge;
+
+  // width swells around the bulge (smaller exponent = wider profile) and the
+  // whole band brightens there
+  float w = mix(1.45, 0.70, bulge);
+  float band = exp(-lat * lat * 30.0 * w) * 0.62 + exp(-lat * lat * 6.0 * w) * 0.38;
+  band *= 0.40 + 1.05 * bulge;
+  // the SMOOTH band, before the star-cloud structure and the dust: the star
+  // grain follows this. Real star density varies gently along the band \u2014 the
+  // patchiness the eye sees is absorption, which the rift term carries \u2014 and
+  // driving the grain off the structured value instead punches holes of
+  // missing stars into every dip of the glow
+  baseOut = band * amt;
+
+  // star clouds: two octaves, stretched along the band
+  vec2 q = vec2(lon * 2.6, lat * 7.0);
+  float structure = fbm4(q) * 0.62 + fbm(q * 3.4) * 0.38;
+  band *= 0.30 + 1.25 * structure;
+
+  // Dust, three scales. All of it lives close to the plane, so skip the whole
+  // stack for the wide faint skirts of the profile.
+  if (abs(lat) < 0.45) {
+    // the Great Rift: one long dark lane running along the band past the bulge,
+    // wandering off-axis, its width and depth uneven along its length. This is
+    // deliberately a path in (lon, lat), not a threshold on isotropic noise \u2014
+    // that is what keeps it reading as a rift and not as blobs. A second,
+    // finer wobble roughens the shoulders so the edge reads torn, not drawn.
+    float riftPath = (fbm2(vec2(lon * 1.1, 2.7)) - 0.5) * 0.24
+                   + (fbm2(vec2(lon * 6.3, 4.4)) - 0.5) * 0.055;
+    float riftHalf = 0.035 + 0.060 * fbm2(vec2(lon * 1.7, 8.9));
+    float rp = (lat - riftPath) / riftHalf;
+    float riftDepth = smoothstep(0.04, 0.50, bulge)
+                    * (0.45 + 0.55 * fbm2(vec2(lon * 2.3, 15.1)));
+    // exported: the dust sits in FRONT of the star field, so the star layers
+    // multiply this in \u2014 a rift that only dims the glow floats behind the
+    // stars. Faded with amt (saturating well below full) or the rift-hidden
+    // stars would pop back the instant the Milky Way crosses zero
+    riftOut = exp(-rp * rp) * riftDepth * min(amt * 2.0, 1.0);
+    band *= 1.0 - 0.85 * riftOut;
+
+    // Several soft irregular mid-scale lanes, not one drawn line \u2014 and their
+    // latitude sheared by a longer noise so they cross the band at shifting
+    // angles instead of stacking into corduroy parallel to it
+    float laneLat = lat + (fbm2(vec2(lon * 3.1, 7.7)) - 0.5) * 0.16;
+    float dust = fbm(vec2(lon * 1.9, laneLat * 5.5) + 11.0);
+    float lanes = smoothstep(0.40, 0.66, dust) * smoothstep(0.20, 0.02, abs(laneLat));
+    band *= 1.0 - 0.42 * lanes;
+
+    // small-scale mottling, sheared against the band axis for the same reason:
+    // the patchiness that keeps the bright parts from reading as an airbrush
+    float mott = smoothstep(0.46, 0.80, fbm(vec2(lon * 4.6 + lat * 2.2, lat * 14.0) + 31.0))
+               * smoothstep(0.28, 0.05, abs(lat));
+    band *= 1.0 - 0.50 * mott;
+  }
+
+  // the bulge as light, not only as width: a broad band-shaped swelling for the
+  // glow pass to add in the core color. Rift-cut here so it cannot fill the
+  // dark lane back in
+  glowOut = bulge * bulge * exp(-lat * lat * 7.0) * (1.0 - 0.75 * riftOut) * amt;
+
+  return max(band, 0.0) * amt;
+}
+
+
+
+// THE star function: the sky draws it and the water reflects it (water.frag.glsl), so a reflection shows every star, the finer layers and the Milky Way.
+// rd: the direction (x east, y up, z north); h: its elevation over the quarter turn (0 horizon, 1 zenith); gate: the night, cloud and gloom
+// that let stars through (0 none); bortle and milkyWay: the site's sky and the band's strength; time: seconds; pxAngle: radians a pixel spans.
+// Returns linear light; wide is how far it reaches past sRGB, mwGate the gate the Milky Way and the aurora share.
+vec3 starLight(vec3 rd, float h, float gate, float bortle, float milkyWay, float time, float pxAngle, out float wide, out float mwGate) {
+  vec3 light = vec3(0.0);
+  wide = 0.0;
+  // pulling from a 3D grid leaves most lattice points off the sphere the
+  // view ray actually passes through, so almost no stars show up
+  vec2 sg = starGrid(rd) * 62.0;
+  vec2 cell = floor(sg);
+  float sr = hash12(cell);
+  // Nearly the full cell. At the old +/-0.25 every star sat in the middle of its
+  // own cell, which reads as a lattice the moment enough of them are visible \u2014
+  // and the magnitude model made a lot more of them visible.
+  vec2 off = (vec2(hash12(cell + 7.7), hash12(cell + 3.3)) - 0.5) * 0.84;
+  float d = length(fract(sg) - 0.5 - off);
+
+  float darkness = (9.0 - bortle) / 8.0;
+  // The Milky Way is a star cloud, not luminous fog: it reaches deeper into the
+  // field where the band runs, and most of its brightness arrives as resolved
+  // stars. The diffuse term below is only the unresolved remainder.
+  // how far below the suburban default this site sits: gates every
+  // dark-sky-only term, so Bortle 6 and up stay exactly the sky this has
+  // always drawn
+  float deep = clamp((6.0 - bortle) / 5.0, 0.0, 1.0);
+  float mwBulge; float mwRift; float mwGlow; float mwBase;
+  float mwHere = milkyWayBand(rd, milkyWay, mwBulge, mwRift, mwGlow, mwBase);
+
+  // Intrinsic brightness, power-law distributed: a handful of bright stars, a
+  // great many faint ones. This is what carries the variation \u2014 deriving
+  // brightness from distance above the visibility limit instead (as this did at
+  // first) puts most of the visible population against the clamp at maximum
+  // size, and every star ends up the same.
+  float mag0 = pow(sr, 8.0);
+
+  // The limit decides *whether* a star shows, not how bright it is. It falls as
+  // the sky darkens, so dragging light pollution reveals fainter stars rather
+  // than switching populations on and off.
+  float cutoff = mix(0.002, 0.93, clamp((bortle - 1.0) / 8.0, 0.0, 1.0));
+  // The band is a star cloud first and a glow second, so it has to reach much
+  // deeper into the field than it did \u2014 at 0.55 the density inside the band was
+  // barely distinguishable from the sky beside it and the whole thing read as a
+  // smooth smear. Squared so the dense core pulls far harder than the wings.
+  // (floored: the bulge can push the band past 1, and a negative cutoff would
+  // invert the renormalisation below)
+  cutoff *= max(1.0 - 0.93 * mwHere * (0.45 + 0.55 * mwHere), 0.02);
+  // dust extinction raises the limiting magnitude: inside the Rift the faint
+  // stars vanish outright, not just dim \u2014 that is what makes it read as a
+  // thing standing in front of the field
+  cutoff = min(cutoff * (1.0 + 2.5 * mwRift), 0.93);
+  float shows = smoothstep(cutoff * 0.75, cutoff * 1.9 + 0.004, mag0);
+
+  // renormalised across the surviving population so the full range of sizes is
+  // present at every Bortle. cutoff tops out at 0.93, so this cannot blow up
+  float m = clamp((mag0 - cutoff) / max(1.0 - cutoff, 0.07), 0.0, 1.0);
+  float radius = mix(0.030, 0.20, m * m);
+  float amp = mix(0.05, 1.0, m * m * m);          // cubed: the bright ones carry
+  float star = starDisc(d, radius, 62.0, rd, pxAngle) * amp * shows * (0.55 + 0.45 * darkness);
+  // The band's extra depth cannot come through the cutoff at a dark site \u2014
+  // it is already saturated by Bortle 1 \u2014 so it arrives as amplitude, and
+  // the Rift takes it back away: the dust is in front of these stars.
+  star *= (1.0 + 1.0 * mwBase) * (1.0 - 0.70 * mwRift);
+  float twinkle = 0.8 + 0.2 * sin(time * (1.0 + fract(sr * 13.0) * 2.0) + sr * 40.0);
+  vec3 tint = L(mix(vec3(0.8, 0.88, 1.0), vec3(1.0, 0.93, 0.85), fract(sr * 71.0)));
+  // at a dark site the top of the population splits into its two real color
+  // classes \u2014 hot blue-white and cool amber \u2014 instead of a uniform grey
+  tint = mix(tint, L(mix(vec3(0.60, 0.76, 1.00), vec3(1.00, 0.78, 0.55),
+                         step(0.5, fract(sr * 71.0)))),
+             deep * smoothstep(0.70, 0.92, m) * 0.85);
+  // atmospheric extinction: near the skyline stars redden and dim rather
+  // than switching off (the suburban horizon keeps its old hard fade)
+  tint *= mix(vec3(1.0), vec3(0.95, 0.72, 0.52), deep * smoothstep(0.30, 0.02, h));
+  // stars reach the skyline at a dark site; under light pollution the
+  // horizon dome still swallows the lowest ones (0.16 is the old suburban
+  // behavior, kept exactly)
+  // the lower edge dips below the horizon at a dark site, so the grain meets
+  // the skyline instead of stopping on a visible line just above it
+  float horizonGate = smoothstep(mix(0.02, -0.02, deep), mix(0.16, 0.05, deep), h);
+  float vis = star * twinkle * gate * horizonGate;
+  light += tint * vis * STAR_LUM;
+  // a star's blue or amber is genuinely outside sRGB \u2014 the strongest claim here
+  wide = max(wide, vis * 0.9);
+
+  // the Milky Way shares the star field's occlusion exactly \u2014 same night, same
+  // cloud, same gloom \u2014 so it is gated here rather than duplicating all of it
+  mwGate = gate * horizonGate;
+  float mw = mwHere * mwGate;
+
+  // \u2500\u2500 Second, finer star layer: the unresolved-into-resolved crowd \u2500\u2500
+  // One star per cell tops out the density the main grid can reach, and a real
+  // dark-sky band is grain, not a ceiling. A denser grid of small faint stars
+  // fills in underneath: thickest inside the band, spreading over the whole
+  // sky as the site darkens. Scaled by deep so it is *exactly* zero at Bortle
+  // 6 and up \u2014 the default sky never pays for it or shows it \u2014 and fades in
+  // continuously below.
+  if (deep > 0.0) {
+    vec2 sg2 = starGrid(rd) * 158.0;
+    vec2 cell2 = floor(sg2);
+    float sr2 = hash12(cell2 + 19.19);
+    vec2 off2 = (vec2(hash12(cell2 + 5.1), hash12(cell2 + 9.7)) - 0.5) * 0.88;
+    float d2 = length(fract(sg2) - 0.5 - off2);
+    float mag2 = pow(sr2, 6.0);
+    // how far down the population this site+direction reaches: the band shows
+    // most of it, the dark sky beside it a decent fraction
+    // in-band reach tops out near half the cells: any denser and the grains
+    // sit inside each other's contrast radius and fuse into a plateau
+    // the band term starts a little above the profile's skirt, so the deep
+    // wings do not smear the band's density gain over the whole sky
+    float reach = deep * (0.16 + 0.46 * clamp(mwBase * 1.2 - 0.10, 0.0, 1.0))
+                * (1.0 - 0.60 * mwRift);
+    float c2 = pow(1.0 - 0.88 * reach, 6.0);
+    float shows2 = smoothstep(c2 * 0.6, c2 * 1.9 + 0.003, mag2);
+    float m2 = clamp((mag2 - c2) / max(1.0 - c2, 0.2), 0.0, 1.0);
+    // small and dim on purpose: these read as texture between the resolved
+    // stars, not as a second population of discs
+    // radius floor: cells are ~6px, so anything under ~0.12 cell radius
+    // starts skipping pixel centers and the population thins out unseen
+    float radius2 = mix(0.15, 0.26, m2);
+    // brightened inside the band \u2014 the cutoff has no depth left to give at a
+    // dark site, so the density contrast is carried by amplitude \u2014 and cut
+    // by the Rift, which stands in front of these stars too. The boost is
+    // moderate on purpose: pushed harder, the grains merge into a texture
+    // and stop reading as stars at all
+    float amp2 = mix(0.06, 0.42, m2 * m2) * deep
+               * (1.0 + 1.6 * clamp(mwBase - 0.08, 0.0, 1.2)) * (1.0 - 0.75 * mwRift);
+    float star2 = starDisc(d2, radius2, 158.0, rd, pxAngle) * amp2 * shows2;
+    vec3 tint2 = L(mix(vec3(0.84, 0.89, 1.0), vec3(1.0, 0.93, 0.87), fract(sr2 * 53.0)));
+    light += tint2 * star2 * mwGate * STAR_LUM;
+    wide = max(wide, star2 * mwGate * 0.5);
+
+    // Third grid, band-only: the near-continuous sand of the star clouds.
+    // One dim, half-resolved star per finer cell; the sky outside the band
+    // never evaluates it, and the default sky never reaches here at all
+    float band3 = deep * clamp(mwBase * 1.1 - 0.12, 0.0, 1.0) * (1.0 - 0.85 * mwRift);
+    if (band3 > 0.0) {
+      vec2 sg3 = starGrid(rd) * 258.0;
+      vec2 cell3 = floor(sg3);
+      float sr3 = hash12(cell3 + 41.7);
+      vec2 off3 = (vec2(hash12(cell3 + 13.1), hash12(cell3 + 27.9)) - 0.5) * 0.86;
+      float d3 = length(fract(sg3) - 0.5 - off3);
+      float mag3 = pow(sr3, 4.0);
+      // visible fraction is 0.30*band3 exactly (the pow4 cancels against the
+      // mag3 distribution): a third of the cells lit keeps the grains
+      // separable \u2014 at 90% they fuse into a plateau and stop reading as stars
+      float c3 = pow(1.0 - 0.40 * min(band3, 1.0), 4.0);
+      float shows3 = smoothstep(c3 * 0.6, c3 * 1.9 + 0.003, mag3);
+      float m3 = clamp((mag3 - c3) / max(1.0 - c3, 0.25), 0.0, 1.0);
+      // radius floor matters: these cells are ~3.6px, so a disc under ~0.2
+      // cell radius falls between pixel centers and never draws at all
+      // deliberately just under the eye's "one star" threshold: this layer is
+      // the sand between the countable stars, not a third countable class
+      float star3 = starDisc(d3, mix(0.22, 0.36, m3), 258.0, rd, pxAngle)
+                  * mix(0.10, 0.25, m3 * m3) * band3 * shows3
+                  * (1.0 - 0.78 * mwRift);
+      vec3 tint3 = L(mix(vec3(0.86, 0.90, 1.0), vec3(1.0, 0.94, 0.88), fract(sr3 * 37.0)));
+      light += tint3 * star3 * mwGate * STAR_LUM;
+      wide = max(wide, star3 * mwGate * 0.4);
+    }
+  }
+
+  if (mw > 0.0001) {
+    // Colour follows the band's own structure: lavender through the body of
+    // the band, pink-magenta where the bulge swells (reddened by its own
+    // dust), blue out along the thin reaches \u2014 the hue map of a long-exposure
+    // photograph, carried well below photographic saturation. Light pollution
+    // then does what it does to everything \u2014 washes the colour out and pulls
+    // it toward the sky glow \u2014 so the same slider that thins the stars also
+    // drains the band.
+    vec3 core = vec3(1.00, 0.62, 0.80);        // the bulge, reddened by its own dust
+    vec3 body = vec3(0.63, 0.54, 0.94);        // the band's lavender midriff
+    vec3 edge = vec3(0.38, 0.52, 1.00);        // hot young stars out along the arms
+    float dens = clamp(mwHere / max(milkyWay, 1e-4), 0.0, 1.0);
+    vec3 mwCol = mix(edge, body, smoothstep(0.03, 0.40, dens));
+    mwCol = mix(mwCol, core, mwBulge * smoothstep(0.20, 0.75, dens));
+    float wash = clamp((bortle - 2.0) / 5.0, 0.0, 1.0);
+    mwCol = mix(mwCol, vec3(0.74, 0.75, 0.70), wash * 0.8);
+    // Only the unresolved remainder \u2014 the stars carry the rest. Kept low, and
+    // weighted toward the dense parts, so it does not flatten into fog.
+    light += L(mwCol) * mw * (0.30 + 0.70 * dens) * 0.050;
+    // the bulge carried as luminance too, so the swelling reads as light and
+    // not only as width (rift-cut inside milkyWayBand)
+    light += L(mix(core, vec3(0.74, 0.75, 0.70), wash * 0.8)) * mwGlow * mwGate * 0.047;
+    wide = max(wide, mw * 0.22);
+  }
+  return light;
+}
+`;var TURRET_SLOTS=512;var PROFILE_SAMPLES=1024;var PROFILE_ROW=4;var TURRET_ROWS=PROFILE_ROW+2*(PROFILE_SAMPLES/TURRET_SLOTS);var TOWER_TURRETS=40;var SKIRT_TURRETS=72;var CB_LAG=.25;function cbScale(d){return Math.exp(.8515*(Math.exp(2.585*(d-.65))-1))}function cbClock(evo){return evo*.12}var lattice=null;function vnoise(x,y){let l=lattice;if(!l){const b2=noiseLattice();l=lattice=new Float64Array(b2.length);for(let i=0;i<b2.length;i++)l[i]=b2[i]/255}const ix=Math.floor(x),iy=Math.floor(y);let fx=x-ix,fy=y-iy;fx=fx*fx*(3-2*fx);fy=fy*fy*(3-2*fy);const x0=ix&255,x1=ix+1&255;const y0=(iy&255)<<8,y1=(iy+1&255)<<8;const a=l[y0+x0],b=l[y0+x1];const c=l[y1+x0],d=l[y1+x1];const lo=a+(b-a)*fx,hi=c+(d-c)*fx;return lo+(hi-lo)*fy}function fbm4(x,y){let s=0,w3=.5;for(let o=0;o<4;o++){s+=w3*vnoise(x,y);x=x*2.03+17.3;y=y*2.03+9.1;w3*=.5}return s}function rowCenter(id,n,seed){const nI=Math.floor(n),nf=n-nI;const jit=(hash12(id,seed)-.5)*.4;return id>nI-.5?nI+nf*(.5+jit):id+.5+jit}var smoothstep2=(a,b,x)=>{const t=Math.min(Math.max((x-a)/(b-a),0),1);return t*t*(3-2*t)};function cbReach(rise){return(Math.sqrt(1+2.4*Math.max(rise-1,0))-1)/1.2}function cbShape(y,ceil){const hs=ceil*1.1;const x=y*.7;const u=1-Math.min(x/hs,1);return hs*(1-u*u)+.25*Math.max(x-hs,0)}function stormAmount(cumulonimbus,rain,snow,wind){const gloom=Math.min(Math.max(Math.max(rain,Math.max(snow*.5,wind*.7)),0),1);return Math.max(cumulonimbus,.3)*(1-gloom*.6)}function put(out,o,v){const q=Math.round(Math.min(Math.max(v,0),1)*65025);const hi=Math.floor(q/255);out[o]=hi;out[o+1]=q-hi*255}var lastLayout=null;function turretLayout(sc){if(lastLayout?.scale===sc)return lastLayout.rows;const rows=[[TOWER_TURRETS,0],[SKIRT_TURRETS,17]].map(([n0,seed])=>{const n=n0*sc,nI=Math.floor(n),nf=n-nI;const s2=Math.fround(seed+3.1),s3=Math.fround(seed+7.7),s5=Math.fround(seed+5.3);const cells=[];const count=Math.min(Math.ceil(n)+1,TURRET_SLOTS);for(let id=0;id<count;id++){const ak=rowCenter(id,n,seed)*2*Math.PI/n;const h2=hash12(id,s2),h3=hash12(id,s3),h5=hash12(id,s5);const part=id>nI-.5,jit=(hash12(id,seed)-.5)*.4;cells.push({x:Math.sin(ak)*.85*sc,y:Math.cos(ak)*.85*sc,center:part?nf*(.5+jit):.5+jit,weight:part?smoothstep2(0,.6,nf):1,rate:.7+.6*h2,phase:h3*6.2831853,breadth:Math.round(h2*255),depth:Math.round(h5*255)})}return cells});lastLayout={scale:sc,rows};return rows}function turretTable(distance,evo,amount2=.3,out=new Uint8Array(TURRET_SLOTS*TURRET_ROWS*4)){const sc=cbScale(distance);const clock2=cbClock(evo);const ox=17.3,oy=9.1;const gain=1.05+1.35*amount2,ceil=.44+.11*amount2;const skGain=.2*(.6+.4*amount2)*smoothstep2(.02,.2,amount2);const rows=turretLayout(sc);for(let row2=0;row2<rows.length;row2++){const cells=rows[row2];const live=evo*.35*(row2===0?1:1.3);for(let id=0;id<cells.length;id++){const cell=cells[id];const qx=cell.x,qy=cell.y+clock2;const x1=qx*2.03+ox,y1=qy*2.03+oy;const coarse=.5*vnoise(qx,qy)+.25*vnoise(x1,y1);let top;if(row2===0){const o2=id*4;const x2=x1*2.03+ox,y2=y1*2.03+oy;const fine=.125*vnoise(x2,y2)+.0625*vnoise(x2*2.03+ox,y2*2.03+oy);const py=qy-CB_LAG,py1=py*2.03+oy;const past=.5*vnoise(qx,py)+.25*vnoise(x1,py1);put(out,o2,coarse+fine);put(out,o2+2,past+fine);const rk=Math.pow(Math.max(coarse+fine-.42,0)*4.6,1.5)*gain+.25;top=cbShape(cbReach(rk),ceil)}else{top=smoothstep2(.35,.47,coarse+.094)*skGain}const yk=top*(.74+.26*(.5+.5*Math.sin(live*cell.rate+cell.phase)))*cell.weight;const o=((row2+1)*TURRET_SLOTS+id)*4;put(out,o,yk*.5);put(out,o+2,cell.center);const oh=(3*TURRET_SLOTS+id)*4+row2*2;out[oh]=cell.breadth;out[oh+1]=cell.depth}}stormProfile(sc,clock2,out);return out}var PROFILE_NOW=new Float64Array(PROFILE_SAMPLES);var PROFILE_DIR=new Float64Array(PROFILE_SAMPLES*2);for(let i=0;i<PROFILE_SAMPLES;i++){const a=i*2*Math.PI/PROFILE_SAMPLES;PROFILE_DIR[i*2]=Math.sin(a);PROFILE_DIR[i*2+1]=Math.cos(a)}function put01(out,o,v){const q=Math.round(v*65025);const hi=q/255|0;out[o]=hi;out[o+1]=q-hi*255}function stormProfile(sc,clock2,out){const n=PROFILE_SAMPLES,r2=.85*sc,dir=PROFILE_DIR;const m=PROFILE_NOW;for(let i=0;i<n;i++)m[i]=fbm4(dir[i*2]*r2,dir[i*2+1]*r2+clock2);const at3=(i,ds)=>{const u=i+ds;const j=Math.floor(u),f22=u-j;const j0=j&n-1;return m[j0]+(m[j0+1&n-1]-m[j0])*f22};const per=n/(2*Math.PI);const e1=.08/sc*per,e2=.13/sc*per;const rowA=PROFILE_ROW*TURRET_SLOTS,rowB=rowA+n;for(let i=0;i<n;i++){const now=m[i];let past=0;if(now>.39||m[i+n-1&n-1]>.39||m[i+1&n-1]>.39){past=fbm4(dir[i*2]*r2,dir[i*2+1]*r2+clock2-CB_LAG)}let eroded=now;if(eroded>.42){const l=at3(i,-e1);if(l<eroded)eroded=Math.min(eroded,Math.max(l,at3(i,e1)))}if(eroded>.42){const l=at3(i,-e2);if(l+.06<eroded)eroded=Math.min(eroded,Math.max(l,at3(i,e2))+.06)}put01(out,(rowA+i)*4,now);put01(out,(rowA+i)*4+2,past);put01(out,(rowB+i)*4,eroded)}}function feedsAnvil(table,distance,amount2){const n=TOWER_TURRETS*cbScale(distance);const count=Math.min(Math.ceil(n)+1,TURRET_SLOTS);const gain=1.05+1.35*amount2;const rise=v=>Math.pow(Math.max(v-.42,0)*4.6,1.5)*gain;for(let id=0;id<count;id++){const o=id*4;const now=table[o]/255+table[o+1]/65025;const past=table[o+2]/255+table[o+3]/65025;if(Math.max(rise(now),rise(past))>1.69)return true}return false}var noise=`#define NOISE_INV ${(1/NOISE_SIZE).toFixed(10)}
+${noise_default2}`;var VERT=`#version 300 es
+void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;var TIERS2=[["u_high","vec3",3],["u_mid","vec3",3],["u_low","vec4",4]];var f2=(x,n=10)=>x.toFixed(n);var TABLES=`#define TURRET_SLOTS ${f2(TURRET_SLOTS,1)}
+#define TURRET_SLOTS_INV ${f2(1/TURRET_SLOTS)}
+#define TURRET_ROWS_INV ${f2(1/TURRET_ROWS)}
+#define PROFILE_ROW ${f2(PROFILE_ROW,1)}
+#define PROFILE_SAMPLES ${f2(PROFILE_SAMPLES,1)}
+#define TOWER_TURRETS ${f2(TOWER_TURRETS,1)}
+#define SKIRT_TURRETS ${f2(SKIRT_TURRETS,1)}
+`;var BODY=[header_default,basics_default,light_default,noise,camera_default,stars_default2,meteors_default,aurora_default,halos_default,rainbow_default2,clouds_default,cumulonimbus_default,genera_default,parhelia_default,cloudlight_default,gradient_default,setup_default,gradient_default2,stars_default,moon_default,meteors_default2,sun_default,lightning_default,clouds_default2,contrails_default,mid_default,cumulonimbus_default2,volume_default,velum_default,low_default,precipitation_default,stack_default,rays_default,horizon_default,fall_default,bolt_default,rainbow_default,haze_default2,output_default].join("\n");function fragment(mask,storm){let src=BODY;if(mask){let i=0;for(const[name,type,n]of TIERS2){const bits=[...mask.slice(i,i+n)];i+=n;const parts=bits.map((b,k)=>b==="1"?`${name}_.${"xyzw"[k]}`:"0.0");const live=bits.includes("1")?`uniform ${type} ${name}_;
+`:"";src=src.replace(new RegExp(`uniform ${type} +${name};[^
+]*`),`${live}#define ${name} ${type}(${parts.join(",")})`)}for(const name of["u_contrails","u_aurora"]){const on=mask[i++]==="1";src=src.replace(new RegExp(`uniform float +${name};[^
+]*`),on?`uniform float ${name};`:`#define ${name} 0.0`)}}return`#version 300 es
+${storm?"#define FEAT_CB\n#define FEAT_CBVOL\n":""}${TABLES}${src}`}var veil_frag_default="#version 300 es\nprecision highp float;\nuniform sampler2D uCol, uDep;\nuniform vec2 uRes;\nuniform vec3 uS, uU, uF, uSnowVel, uSunDir, uSunCol, uK;\nuniform float uFc, uPxAng, uT, uRain, uSnow, uWind, uSnowRun, uDay, uSunVis;\nout vec4 o;\nconst float TAU = 6.2831853;\nconst float RAIN_FAINT = 0.55; // the library's keyframes are read back blurred over a few pixels: its streaks are wider and far fainter than a hairline drawn here\nfloat h12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }\nvec2 hash21(float p) { vec3 p3 = fract(vec3(p) * vec3(0.1031, 0.1030, 0.0973)); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.xx + p3.yz) * p3.zy); }\nvec3 hash32(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); p3 += dot(p3, p3.yxz + 33.33); return fract((p3.xxy + p3.yzz) * p3.zyx); }\nfloat vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h12(i), h12(i + vec2(1, 0)), f.x), mix(h12(i + vec2(0, 1)), h12(i + vec2(1, 1)), f.x), f.y); }\nvec3 lib(vec3 v) { return vec3(v.x, v.y, -v.z); } // the library's +Z is north, the lab's -Z\n\nvec2 snowFlake(vec2 f, vec2 ch, float want, vec4 k, float drawn) {\n  vec3 hv = hash32(ch);\n  float pick = hv.z - (1.0 - want);\n  if (pick < 0.0) return vec2(0.0);\n  vec2 q = f - (0.2 + 0.6 * hv.xy);\n  float size = mix(0.50, 1.0, min(pick / want, 1.0));\n  float rad0 = min(k.x * size, 0.45 / drawn);\n  float rad = max(rad0, k.w);\n  float reach = rad * drawn * 1.13 + 0.08 * k.y;\n  if (dot(q, q) > reach * reach) return vec2(0.0);\n  vec3 hs = hash32(ch + 5.3);\n  if (k.y > 0.0) {\n    float ph = uT * (0.9 + 1.5 * hs.x) + hs.y * 6.2832;\n    q += vec2(sin(ph), 0.35 * cos(ph * 0.73 + hs.z * 6.2832)) * (0.08 * k.y);\n  }\n  float th = hs.z * 6.2832 + uT * (hs.y - 0.5) * 2.6;\n  vec2 turn = vec2(cos(th), sin(th));\n  q.y /= drawn;\n  vec2 qr = vec2(turn.x * q.x + turn.y * q.y, (turn.x * q.y - turn.y * q.x) * (1.0 + 0.5 * hs.x));\n  float d = length(qr);\n  float edge = rad * (1.0 + 0.12 * k.y * (qr.x * qr.x * qr.x - 3.0 * qr.x * qr.y * qr.y) / (d * d * d + 1e-7));\n  float a = smoothstep(edge, edge * k.z * (rad0 / rad), d);\n  a *= (rad0 * rad0) / (rad * rad) * mix(1.0, 1.0 / drawn, 0.3) * smoothstep(0.0, 0.06, pick);\n  vec2 e = min(f, 1.0 - f);\n  a *= smoothstep(0.0, 0.07, min(e.x, e.y));\n  return vec2(a, a * (0.88 + 0.26 * hs.y));\n}\nvec2 snowLayer(vec2 g, float n, float run, float kk, float on, vec4 k, float drawn) {\n  float y = g.y - run;\n  float row = floor(y);\n  float x = g.x + hash21(row * 1.37 + kk * 13.0).x * 4.0;\n  float col = floor(x);\n  vec2 f = vec2(x - col, y - row);\n  vec2 ch = vec2(mod(col, n), row) + kk * vec2(37.1, 91.7);\n  vec2 c = snowFlake(f, ch, min(on, 1.0), k, drawn);\n  if (on > 1.0) c += snowFlake(f, ch + vec2(19.7, 53.1), on - 1.0, k, drawn);\n  return c;\n}\n\nvoid main() {\n  ivec2 ip = ivec2(gl_FragCoord.xy);\n  vec4 sc = texelFetch(uCol, ip, 0);\n  float dep = texelFetch(uDep, ip, 0).r;\n  vec2 nd = gl_FragCoord.xy / uRes * 2.0 - 1.0;\n  vec3 dv = uF + uS * (nd.x * uK.x) + uU * (nd.y * uK.y);\n  float dl = length(dv); vec3 rn = dv / dl;\n  float distC = 1e9; // along this ray, to the land\n  if (dep < 0.99999) distC = (exp2((dep * 2.0) / uFc) - 1.0) * dl; // the log depth undone: the distance along the view, then along this ray\n  vec3 rl = lib(rn);\n  vec3 disp = sc.rgb; // what is behind: the picture, the sky's included\n  vec3 rgb = sc.rgb;\n\n  if (uRain > 0.001) {\n    float rain = 0.0;\n    float sheetAt = 0.0;\n    for (int i = 0; i < 4; i++) {\n      float fi = float(i), far = fi / 3.0;\n      float t = 60.0 * pow(2.4, fi);\n      float vis = (1.0 - smoothstep(distC * 0.97, distC, t)) * smoothstep(100.0, 140.0, t); // the land in front of this layer hides it; walking, only the thin far layers (those are fine); the near streaks are particles\n      if (vis <= 0.0) continue;\n      vec3 q = rl; float pxA = uPxAng;\n      float lean = atan(mix(0.06, 1.2, smoothstep(0.3, 1.0, uWind)));\n      vec3 from = vec3(sin(lean), cos(lean), 0.0);\n      float fromY = dot(q, from);\n      float rAz = atan(q.x * from.y - q.y * from.x, q.z);\n      float rEl = asin(clamp(fromY, -1.0, 1.0));\n      float cosEl = sqrt(max(0.0, 1.0 - fromY * fromY));\n      float sheet = vnoise(vec2(rAz * 2.6 + uT * 0.13, rEl * 0.8 + uT * 0.35));\n      float colsV = 60.0 * pow(1.9, fi), dropsV = 1.2 * pow(1.6, fi), speed = 2.6 * pow(1.28, fi), len = 0.45 * pow(0.85, fi), wide = 2.2 * pow(0.78, fi);\n      float cols = floor(TAU / 0.88 * colsV);\n      float gx = rAz / TAU * cols;\n      float colId = mod(floor(gx), cols) + fi * 57.0;\n      vec2 hc = hash21(colId * 1.37 + fi * 91.0);\n      float cyc = rEl / 0.88 * dropsV + uT * speed * (0.8 + 0.4 * hc.x) + hc.y * 13.0;\n      float drop = fract(cyc);\n      vec2 hp = hash21(colId * 2.71 + floor(cyc) * 7.31 + fi * 3.1);\n      float there = step(1.0 - min((0.10 + 0.72 * uRain) * mix(0.55, 1.0, far), 0.55), hp.x);\n      there *= step(fract(hc.x * 23.7 + hc.y * 5.1), cosEl);\n      float colA = TAU / cols * max(cosEl, 0.3);\n      float hw = max(wide * (0.86 / 720.0), pxA * 2.5) * 0.5 / colA;\n      float x = abs(fract(gx) - 0.5 - (hp.y - 0.5) * (1.0 - 2.0 * hw));\n      float line = smoothstep(hw, hw * 0.15, x);\n      float l = len * (0.6 + 0.8 * fract(hp.x * 17.3));\n      float streak = smoothstep(l, 0.0, drop) * smoothstep(0.0, 0.012, drop);\n      rain += vis * there * line * streak * RAIN_FAINT * mix(0.40, 0.80, far) * (0.35 + 1.0 * fract(hp.y * 31.7)) * mix(1.0, 0.5 + sheet, far);\n    }\n    vec3 glint = mix(vec3(0.26, 0.29, 0.36), vec3(0.80, 0.84, 0.90), uDay);\n    float over = smoothstep(-0.06, 0.06, dot(disp - glint, vec3(0.30, 0.59, 0.11)));\n    vec3 c = mix(max(glint, disp), disp * 0.84, over);\n    float w = clamp(rain, 0.0, 1.0) * (0.28 + 0.32 * uRain) * smoothstep(0.0, 0.02, uRain);\n    rgb = rgb * (1.0 - w) + c * w;\n  }\n\n  if (uSnow > 0.001) {\n    vec2 sq = rl.xz / (1.0 + max(rl.y, -0.4));\n    vec2 gp = sq * 2.0 + vec2(uT * 0.45, uT * 0.12);\n    float airA = vnoise(gp) - 0.5;\n    float airB = vnoise(gp * 1.13 + vec2(31.7, 11.3)) - 0.5;\n    float squall = vnoise(sq * 1.3 + vec2(uT * 0.045 + 5.0, 2.0 - uT * 0.011));\n    float spd = length(uSnowVel);\n    vec3 vd = uSnowVel / spd;\n    vec3 tone = mix(vec3(0.52, 0.55, 0.62), vec3(0.97, 0.98, 1.0), uDay) * mix(1.0, 0.92, smoothstep(0.02, 0.80, rl.y));\n    vec2 acc = vec2(0.0);\n    float radius = 0.20 * mix(0.70, 1.0, uSnow);\n    float fill = (0.08 + 0.90 * uSnow + uSnow * uSnow * uSnow) * mix(1.30, 0.65, uSnow);\n    float swing = (0.14 + 0.08 * uWind) / TAU;\n    for (int i = 0; i < 6; i++) {\n      float fi = float(i);\n      vec3 q = rl; float pxA = uPxAng, t;\n      float along = clamp(dot(q, vd), -0.9998, 0.9998);\n      float off = sqrt(1.0 - along * along);\n      vec2 mp = vec2(atan(q.x * vd.y - q.y * vd.x, q.z), 0.5 * log((1.0 + along) / (1.0 - along))) / TAU;\n      float lod = 0.5 - 2.4067 * log(off);\n      float lodI = min(floor(lod), 4.0), lodF = lod - lodI;\n      float across = spd * pow(off, 0.4);\n      float drawn = 1.0 + 0.20 * across + 0.90 * max(across - 1.15, 0.0);\n      float cols = 84.0 * pow(1.5152, fi - lodI);\n      float vA = 0.34 * pow(0.78, fi - lodI);\n      float px = pxA / (TAU * off);\n      float open = smoothstep(0.02, 0.05, off);\n      float kk = fi - lodI, at = fi + lodF;\n      float far = clamp((at - 0.5) * 0.2, 0.0, 1.0);\n      float n = floor(cols + 0.5);\n      float cellPx = px * n;\n      float wt = smoothstep(0.0, 0.5, at) * smoothstep(6.0, 5.5, at) * smoothstep(0.26, 0.12, cellPx) * open;\n      t = 45.0 * pow(1.6, at);\n      wt *= 1.0 - smoothstep(distC * 0.97, distC, t); // the land in front of this layer hides it\n      float rad = radius;\n      { wt *= smoothstep(40.0, 60.0, t); rad *= min(1.0, max(0.05 / t, 1.2 * uPxAng) / (2.0 * radius * TAU / n)); } // walking, only beyond 40 m, and each flake no larger than a particle's 5 cm at that distance (or about a pixel): fine distant snow, same density\n      if (wt > 0.0) {\n        float cs = cos(kk * 1.9), sn = sin(kk * 1.9);\n        vec2 g = mp * n + kk * vec2(0.37, 0.61) + vec2(airA * cs + airB * sn, 0.35 * (airB * cs - airA * sn)) * (swing * vA * n);\n        float shape = i < 3 ? 1.0 - smoothstep(2.0, 3.0, at) : 0.0;\n        vec4 k = vec4(rad, shape, mix(0.30, 0.65, far), min(1.1 * cellPx, 0.20));\n        float on = min(fill * mix(0.8, 1.4, sqrt(far)), 1.0 + smoothstep(2.5, 3.5, at));\n        wt *= mix(1.0, 1.0, far) * mix(1.0, 0.9 + 0.9 * squall, far);\n        acc += snowLayer(g, n, uSnowRun * vA * n / TAU, kk, on, k, drawn) * wt;\n      }\n    }\n    float cov = acc.x, lum = acc.y;\n    vec3 flake = tone * (lum / max(cov, 1e-4));\n    flake += uSunCol * (0.30 * uSunVis * uDay * exp(-acos(clamp(dot(rn, uSunDir), -1.0, 1.0)) * 2.5));\n    float w = clamp(cov, 0.0, 1.0) * 0.92 * smoothstep(0.0, 0.06, uSnow);\n    rgb = rgb * (1.0 - w) + flake * w;\n  }\n  o = vec4(rgb, 1.0);\n\n}\n";var VS3=`#version 300 es
+void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;function createVeil(gl){const prog=program(gl,VS3,veil_frag_default,"veil");const u=locations(gl,prog);const vao=gl.createVertexArray();const col=gl.createTexture();const dep=gl.createTexture();const fb=gl.createFramebuffer();let sw=0;let sh=0;let run=0;let before=0;const size=(w3,h)=>{if(w3===sw&&h===sh)return;sw=w3;sh=h;const tex=(t,inner,fmt2,type)=>{gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,inner,w3,h,0,fmt2,type,null);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST)};tex(col,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE);tex(dep,gl.DEPTH_COMPONENT24,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT);gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,col,0);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,dep,0)};return{bytes:()=>sw*sh*8,begin(w3,h){size(w3,h);gl.bindFramebuffer(gl.READ_FRAMEBUFFER,null);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,fb);gl.blitFramebuffer(0,0,w3,h,0,0,w3,h,gl.COLOR_BUFFER_BIT,gl.NEAREST);gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(0,0,w3,h)},end(v){const now=performance.now();run+=Math.hypot(3.4*Math.min(Math.max(v.wind,0),1)**1.3,1)*Math.min(.2,(now-before)/1e3);before=now;gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,sw,sh);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.useProgram(prog);gl.bindVertexArray(vao);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,col);gl.uniform1i(u("uCol"),0);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,dep);gl.uniform1i(u("uDep"),1);gl.activeTexture(gl.TEXTURE0);gl.uniform2f(u("uRes"),sw,sh);gl.uniform3fv(u("uS"),v.right);gl.uniform3fv(u("uU"),v.up);gl.uniform3fv(u("uF"),v.fwd);gl.uniform3f(u("uK"),v.tn*v.aspect,v.tn,0);gl.uniform1f(u("uFc"),v.fc);gl.uniform1f(u("uPxAng"),v.px/.55);gl.uniform1f(u("uT"),v.t);gl.uniform1f(u("uRain"),v.rain);gl.uniform1f(u("uSnow"),v.snow);gl.uniform1f(u("uWind"),v.wind);gl.uniform1f(u("uSnowRun"),run);gl.uniform3f(u("uSnowVel"),-3.4*Math.min(Math.max(v.wind,0),1)**1.3,-1,0);gl.uniform1f(u("uDay"),v.day);gl.uniform1f(u("uSunVis"),v.sunVis);gl.uniform3fv(u("uSunDir"),v.sunDir);const m=Math.max(...v.sunCol,1e-4);gl.uniform3f(u("uSunCol"),v.sunCol[0]/m,v.sunCol[1]/m,v.sunCol[2]/m);gl.drawArrays(gl.TRIANGLES,0,3);gl.bindVertexArray(null)}}}var water_frag_default="// The sea's colour: terrain/'s WATER_FS (itself the library's sea): swell and chop slopes at world positions, the reflection of the sky, Fresnel against\n// the water's own dark green-blue, the key light's image, whitecaps. The reflection is a lookup of the sky cube at the ripple-bent reflected ray (no mirror camera);\n// the stars are added per pixel at that ray by `stars` below: the sky's one star function.\n// Changed from terrain/: no planar mirror (the cube, plus the stars), haze and lightning as the land (haze.glsl).\nin vec2 vXZ;\nin float vA;\nin vec3 vP;\nuniform vec3 uSun, uSunCol;\nuniform sampler2D uAmb;\nuniform float uPxAng, u_t, u_wind, u_rain, u_cover, u_bortle, u_milkyWay, u_starF, u_day, u_sunVis;\nout vec4 o;\n\nvec2 waveSlope(vec2 p, vec2 k, float a, float w, float t) { return a * k * cos(dot(k, p) - w * t); }\nvec3 waveSlopeHeight(vec2 p, vec2 k, float a, float w, float t) { float ph = dot(k, p) - w * t; return vec3(a * k * cos(ph), a * sin(ph)); }\nfloat hash21w(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }\nfloat vnoiseW(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash21w(i), hash21w(i + vec2(1, 0)), f.x), mix(hash21w(i + vec2(0, 1)), hash21w(i + vec2(1, 1)), f.x), f.y); }\n\n// the stars of the sea: the sky's own star function (sky/stars.glsl) at the reflected ray, so a reflection shows what the sky does (the Milky Way and the finer layers too); rd is the sky's direction (+Z north)\nvec3 stars(vec3 rd, float pxAng) {\n  float gloom = clamp(max(u_rain, u_wind * 0.7), 0.0, 1.0);\n  float gate = u_starF * clamp(1.0 - u_cover * 1.4, 0.0, 1.0) * (1.0 - gloom);\n  if (gate <= 0.0) return vec3(0.0);\n  float h = clamp(asin(clamp(rd.y, -1.0, 1.0)) / (PI * 0.5), 0.0, 1.0);\n  float wide, mwGate;\n  return starLight(rd, h, gate, u_bortle, u_milkyWay, u_t, pxAng, wide, mwGate);\n}\n\nvoid main() {\n  vec3 v = normalize(-vP); // toward the eye\n  vec3 rd = -v;\n  const float EYEH = 1.6; // the library's unit: the eye's height in metres\n  vec2 wp = vXZ / EYEH;\n  float dist = length(vP) / EYEH;\n  float t = u_t;\n  vec2 wdir = normalize(vec2(-1.0, -0.15));\n  vec2 wperp = vec2(-wdir.y, wdir.x);\n  vec2 slope = vec2(0.0);\n  float sw = 0.4 * (1.0 - smoothstep(200.0, 600.0, dist));\n  slope += waveSlope(wp, wdir * 0.157, 0.60 * sw, 0.9802, t);\n  slope += waveSlope(wp, (wdir * 0.94 + wperp * 0.34) * 0.233, 0.30 * sw, 1.1996, t);\n  slope += waveSlope(wp, (wdir * 0.88 - wperp * 0.48) * 0.105, 0.50 * sw, 0.8008, t);\n  float chb = max(0.35 + 0.65 * u_wind, 0.35 + 0.9 * u_rain);\n  float ch = chb * (1.0 - smoothstep(20.0, 60.0, dist));\n  float crest = 0.0;\n  if (ch > 0.001) {\n    vec3 c = waveSlopeHeight(wp, (wdir * 0.62 + wperp * 0.78) * 2.09, 0.030 * ch, 3.580, t)\n           + waveSlopeHeight(wp, (wdir * 0.71 - wperp * 0.71) * 3.14, 0.018 * ch, 4.390, t)\n           + waveSlopeHeight(wp, (wdir * 0.97 + wperp * 0.26) * 1.40, 0.045 * ch, 2.930, t);\n    slope += c.xy;\n    float front = max(-dot(c.xy, wdir) / (0.140 * ch), 0.0);\n    crest = (c.z / (0.093 * ch) + 0.5 * front) / 1.5 * (ch / chb);\n  }\n  vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));\n  vec3 r = reflect(rd, n);\n  r.y = max(r.y, 0.01);\n  vec3 rl = vec3(r.x, r.y, -r.z); // the land's -Z is the library's +Z\n  vec3 mir = pow(textureLod(uCube, rl, 0.0).rgb, vec3(2.2)) + stars(rl, uPxAng);\n  if (u_sunVis > 0.0) { // the key light's image, scattered into a path by the slopes\n    float ang = acos(clamp(dot(r, uSun), -1.0, 1.0));\n    float core = clamp(exp(-ang * ang * 9000.0) * 2.2, 0.0, 1.0);\n    mir += uSunCol * (core * 1.2 + exp(-ang * 4.0) * 0.05) * u_sunVis;\n  }\n  float cosT = clamp(dot(v, n), 0.0, 1.0);\n  float f1 = 1.0 - cosT, f2 = f1 * f1;\n  float fres = 0.02 + 0.98 * f2 * f2 * f1;\n  vec3 deep = mix(vec3(0.010, 0.016, 0.022), vec3(0.030, 0.105, 0.145), u_day);\n  deep = mix(deep, mix(vec3(0.012, 0.014, 0.017), vec3(0.085, 0.095, 0.105), u_day), clamp(u_rain * 1.2, 0.0, 0.8));\n  vec3 lin = mix(deep, mir, fres);\n  float cov = min(3.84e-6 * pow(33.0 * pow(max(u_wind, 0.0), 1.25), 3.41), 0.45);\n  if (cov > 0.0005) {\n    const float FLECK = 5.0;\n    vec2 fp = wp - wdir * (t * 0.6);\n    float stretch = mix(1.6, 8.0, smoothstep(0.6, 0.95, u_wind));\n    vec2 fq = vec2(dot(fp, wdir) / stretch, dot(fp, wperp)) * FLECK + 3.7;\n    float fn = vnoiseW(fq) * 0.62 + vnoiseW(fq * 2.9 + 11.3) * 0.38;\n    float body = 0.5 * crest + (fn - 0.5);\n    float th = 0.625 - 0.88 * pow(cov, 0.3);\n    float cap = smoothstep(th, th + 0.25, body) * (0.7 + 0.3 * smoothstep(th, th + 0.4, body));\n    float spread = smoothstep(0.02, 0.3, cov);\n    float strand = 1.0 - smoothstep(0.0, 0.02 + 0.06 * cov, abs(fn - 0.5));\n    float fleck = max(cap, strand * smoothstep(th - 0.1 - 0.4 * spread, th - 0.05, body) * (0.25 + 0.35 * spread));\n    float fpx = dist * uPxAng / max(-rd.y, 0.02) * EYEH * FLECK;\n    float foam = mix(fleck, clamp(cov * (1.0 + 1.5 * crest), 0.0, 1.0), smoothstep(0.35, 1.4, fpx));\n    vec3 foamCol = mix(vec3(0.10, 0.11, 0.13), vec3(0.90, 0.92, 0.94), u_day);\n    foamCol = mix(foamCol, vec3(0.42, 0.45, 0.49) * (0.25 + 0.75 * u_day), 0.5 * u_rain);\n    lin = mix(lin, foamCol, foam);\n  }\n  lin = weathered(lin, vP, texelFetch(uAmb, ivec2(0, 0), 0).rgb * FLASH * flashOf() * 0.3); // a flash lights the water\n  o = vec4(pow(lin, vec3(1.0 / 2.2)), 1.0);\n}\n";var R_MAX=3e5;var NA=384;var EDGES=[3e3,15e3,75e3];var header=(bake,fragment2=false,water=false)=>{const f3=a=>a.map(v=>v.toFixed(1)).join(", ");const pick=(name,how)=>`${how} ${name}(int k, ${bake?"ivec2 p":"vec2 uv, float lod"}) {
+${LEVELS.map((_,k)=>`  if (k == ${k}) return ${bake?`texelFetch(uL[${k}], p, 0).x`:`textureLod(uS[${k}], uv, lod) * vec4(2.0, 2.0, 1.0, 2.0) - vec4(1.0, 1.0, 0.0, 1.0)`};`).join("\n")}
+  return ${how}(0.0);
+}
+`;const defs=`${bake?"#define BAKE\n":""}${water?"#define WATER\n":""}const float EXT[10] = float[10](${f3(LEVELS.map(l=>l.ext))});
+const float SRES[10] = float[10](${f3(LEVELS.map((_,k)=>shadeRes(k)))});
+const float RES[10] = float[10](${f3(LEVELS.map(l=>l.res))});
+uniform sampler2D ${bake?"uL":"uS"}[10];
+${bake?pick("texel","float"):fragment2?pick("lv","vec4"):""}`;return`#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+${defs}`};function createMesh(gl,textures,shade){const bands=[];const idx=[];let start2=0;for(let b=0,n=NA;;b++,n>>=1){const last=b>=EDGES.length;const edge=last?R_MAX:EDGES[b];const q=1+2*Math.PI/n;const il=b===0?Math.round(n/(2*Math.PI)):0;const rs=b===0?il:start2;const nb=il+Math.ceil(Math.log(edge/rs)/Math.log(q));const first=idx.length;for(let ri=0;ri<nb+2;ri++)for(let j=0;j<n;j++){const a=ri*n+j;const c=ri*n+(j+1)%n;idx.push(a,a+n,c,c,a+n,c+n)}bands.push({n,nb,il,rs,q,first,count:idx.length-first});start2=rs*q**(nb-il);if(last)break}const tris=idx.length/3;const prog=program(gl,header(false)+land_vert_default,header(false,true)+haze_default+land_frag_default,"land");const wprog=program(gl,header(false,false,true)+land_vert_default,header(false,true,true)+haze_default+basics_default+noise+stars_default2+water_frag_default,"water");const uw=locations(gl,wprog);const fall=createParticles(gl,textures,header(true));const veil=createVeil(gl);const baker=program(gl,header(true)+land_vert_default,`${header(true)}void main() {}`,"bake",["bH"]);const u=locations(gl,prog);const ub=locations(gl,baker);const verts=bands.map(b=>(b.nb+3)*b.n);const offs=verts.map((_,i)=>verts.slice(0,i).reduce((x,y)=>x+y,0)*4);const store=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,store);gl.bufferData(gl.ARRAY_BUFFER,verts.reduce((x,y)=>x+y,0)*4,gl.STATIC_COPY);const tf=gl.createTransformFeedback();const vao=gl.createVertexArray();gl.bindVertexArray(vao);const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(idx),gl.STATIC_DRAW);gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);const bandUniforms=(at3,b)=>{gl.uniform1i(at3("uN"),b.n);gl.uniform1i(at3("uNb"),b.nb);gl.uniform1f(at3("uIL"),b.il);gl.uniform1f(at3("uRs"),b.rs);gl.uniform1f(at3("uQ"),b.q);gl.uniform1f(at3("uFpk"),2*Math.PI/b.n);gl.uniform1f(at3("uRmax"),R_MAX)};const weatherUniforms=(at3,wx)=>{gl.uniform1f(at3("uVis"),wx["vis"]);gl.uniform1f(at3("uFogK"),wx["fogK"]);gl.uniform1f(at3("uT"),wx["t"]);gl.uniform1f(at3("uThunder"),wx["thunder"])};return{tris,bytes:()=>verts.reduce((x,y)=>x+y,0)*4+idx.length*4+veil.bytes(),bake(org){gl.bindVertexArray(null);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.useProgram(baker);textures.forEach((t,k)=>{gl.activeTexture(gl.TEXTURE0+k);gl.bindTexture(gl.TEXTURE_2D,t)});gl.uniform1iv(ub("uL[0]"),[0,1,2,3,4,5,6,7,8,9]);gl.uniform2f(ub("uOrg"),org[0],org[1]);gl.enable(gl.RASTERIZER_DISCARD);gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK,tf);bands.forEach((b,i)=>{bandUniforms(ub,b);gl.bindBufferRange(gl.TRANSFORM_FEEDBACK_BUFFER,0,store,offs[i],verts[i]*4);gl.beginTransformFeedback(gl.POINTS);gl.drawArrays(gl.POINTS,0,verts[i]);gl.endTransformFeedback()});gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER,0,null);gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK,null);gl.disable(gl.RASTERIZER_DISCARD)},draw(eyeY,org,light,view2,w3,hgt,skyTex,sea,wx,density=1){const yaw=view2.yaw*Math.PI/180;const pit=view2.pitch*Math.PI/180;const fwd=[Math.sin(yaw)*Math.cos(pit),Math.sin(pit),-Math.cos(yaw)*Math.cos(pit)];const right=[Math.cos(yaw),0,Math.sin(yaw)];const up=[right[1]*fwd[2]-right[2]*fwd[1],right[2]*fwd[0]-right[0]*fwd[2],right[0]*fwd[1]-right[1]*fwd[0]];const tn=Math.tan(view2.fov*Math.PI/360);const wet=wx["pRain"]>.001||wx["pSnow"]>.001;if(wet)veil.begin(w3,hgt);else{gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w3,hgt)}gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);gl.disable(gl.SCISSOR_TEST);gl.colorMask(true,true,true,true);gl.depthMask(true);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.clearDepth(1);gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(prog);gl.bindVertexArray(vao);shade.forEach((t,k)=>{gl.activeTexture(gl.TEXTURE0+k);gl.bindTexture(gl.TEXTURE_2D,t)});gl.uniform1iv(u("uS[0]"),[0,1,2,3,4,5,6,7,8,9]);gl.uniform2f(u("uOrg"),org[0],org[1]);gl.uniform3fv(u("uSun"),light.dir);gl.uniform3fv(u("uSunCol"),light.sun);gl.activeTexture(gl.TEXTURE10);gl.bindTexture(gl.TEXTURE_2D,skyTex.ambient);gl.uniform1i(u("uAmb"),10);gl.activeTexture(gl.TEXTURE11);gl.bindTexture(gl.TEXTURE_CUBE_MAP,skyTex.cube);gl.uniform1i(u("uCube"),11);gl.activeTexture(gl.TEXTURE0);weatherUniforms(u,wx);gl.uniform1f(u("uEyeY"),eyeY);gl.uniform1f(u("uSea"),sea);gl.uniform3fv(u("uRight"),right);gl.uniform3fv(u("uUp"),up);gl.uniform3fv(u("uFwd"),fwd);gl.uniform2f(u("uScale"),hgt/w3/tn,1/tn);gl.uniform1f(u("uFc"),2/Math.log2(R_MAX*1.5+1));gl.bindBuffer(gl.ARRAY_BUFFER,store);gl.enableVertexAttribArray(0);bands.forEach((b,i)=>{gl.vertexAttribPointer(0,1,gl.FLOAT,false,0,offs[i]);bandUniforms(u,b);gl.drawElements(gl.TRIANGLES,b.count,gl.UNSIGNED_INT,b.first*4)});gl.useProgram(wprog);gl.uniform3fv(uw("uSun"),light.dir);gl.uniform3fv(uw("uSunCol"),light.sun);gl.uniform2f(uw("uOrg"),org[0],org[1]);gl.uniform1i(uw("uAmb"),10);gl.uniform1i(uw("uCube"),11);gl.activeTexture(gl.TEXTURE12);gl.bindTexture(gl.TEXTURE_2D,skyTex.noise);gl.uniform1i(uw("u_noise"),12);gl.activeTexture(gl.TEXTURE0);weatherUniforms(uw,wx);gl.uniform1f(uw("uEyeY"),eyeY);gl.uniform1f(uw("uSea"),sea);gl.uniform3fv(uw("uRight"),right);gl.uniform3fv(uw("uUp"),up);gl.uniform3fv(uw("uFwd"),fwd);gl.uniform2f(uw("uScale"),hgt/w3/tn,1/tn);gl.uniform1f(uw("uFc"),2/Math.log2(R_MAX*1.5+1));gl.uniform1f(uw("uPxAng"),view2.fov*Math.PI/180/hgt);for(const k of["t","wind","rain","cover","bortle","milkyWay","starF","day","sunVis"])gl.uniform1f(uw(`u_${k}`),wx[k]??0);bands.forEach((b,i)=>{gl.vertexAttribPointer(0,1,gl.FLOAT,false,0,offs[i]);bandUniforms(uw,b);gl.drawElements(gl.TRIANGLES,b.count,gl.UNSIGNED_INT,b.first*4)});gl.bindBuffer(gl.ARRAY_BUFFER,null);gl.bindVertexArray(null);fall.draw({org,eyeY,right,up,fwd,scale:[hgt/w3/tn,1/tn],fc:2/Math.log2(R_MAX*1.5+1),px:view2.fov*Math.PI/180/hgt,sea,wind:wx["wind"],day:wx["day"],rain:wx["pRain"],snow:wx["pSnow"],fogK:wx["fogK"],density});if(wet)veil.end({right,up,fwd,tn,aspect:w3/hgt,fc:2/Math.log2(R_MAX*1.5+1),px:view2.fov*Math.PI/180/hgt,t:wx["t"],wind:wx["wind"],day:wx["day"],sunVis:wx["sunVis"],rain:wx["pRain"],snow:wx["pSnow"],sunDir:light.dir,sunCol:light.sun})}}}var at=(s,i,j)=>({x:((i+.5)/s.res-.5)*s.ext,z:((j+.5)/s.res-.5)*s.ext});function peak(s,sea){const{h,res}=s;const w3=Math.max(2,Math.round(res*.05));let hmax=sea;for(const v of h)hmax=Math.max(hmax,v);const floor=sea+.5*(hmax-sea);let best=null;for(let j=w3;j<res-w3;j++)for(let i=w3;i<res-w3;i++){const v=h[j*res+i];const x=(i+.5)/res-.5;const z=(j+.5)/res-.5;const r2=Math.hypot(x,z);if(v<=floor||r2*r2>.23||best&&r2>=best.r)continue;let top=true;for(let dj=-w3;dj<=w3&&top;dj++)for(let di=-w3;di<=w3&&top;di++)if(h[(j+dj)*res+i+di]>v)top=false;if(top)best={r:r2,i,j}}return best?{label:"peak",...at(s,best.i,best.j)}:null}function lakes(s,sea){const{h,res}=s;const n=res*res;const wet=new Uint8Array(n);for(let j=0;j<res;j++)for(let i=0;i<res;i++){const x=(i+.5)/res-.5;const z=(j+.5)/res-.5;wet[j*res+i]=x*x+z*z<.25&&h[j*res+i]<sea?1:0}const d=new Float32Array(n);for(let c=0;c<n;c++)d[c]=wet[c]?1e9:0;const sweep=fw=>{const nb=fw?[[-1,0,1],[0,-1,1],[-1,-1,Math.SQRT2],[1,-1,Math.SQRT2]]:[[1,0,1],[0,1,1],[1,1,Math.SQRT2],[-1,1,Math.SQRT2]];for(let q=0;q<n;q++){const c=fw?q:n-1-q;if(!wet[c])continue;const i=c%res;const j=(c-i)/res;if(i===0||j===0||i===res-1||j===res-1)d[c]=Math.min(d[c],1);for(const[di,dj,wt]of nb){const x=i+di;const y=j+dj;if(x>=0&&y>=0&&x<res&&y<res)d[c]=Math.min(d[c],d[y*res+x]+wt)}}};sweep(true);sweep(false);const seen=new Uint8Array(n);const found=[];for(let c0=0;c0<n;c0++){if(!wet[c0]||seen[c0])continue;let size=0;let best=c0;const stack=[c0];seen[c0]=1;for(let c=stack.pop();c!==void 0;c=stack.pop()){const i=c%res;const j=(c-i)/res;size++;if(d[c]>d[best])best=c;for(const[x,y]of[[i-1,j],[i+1,j],[i,j-1],[i,j+1]])if(x>=0&&y>=0&&x<res&&y<res&&wet[y*res+x]&&!seen[y*res+x]){seen[y*res+x]=1;stack.push(y*res+x)}}if(size<.002*n)continue;const bi=best%res;const p=at(s,bi,(best-bi)/res);found.push({r:Math.hypot(p.x,p.z),...p})}found.sort((a,b)=>a.r-b.r);return found.slice(0,8).map((f3,k)=>({label:`lake ${k+1}`,x:f3.x,z:f3.z}))}var DEFAULT_CAMERA={yaw:Math.PI,pitch:.46,fov:.86};var CUBE_FACE_CAMERAS=[{yaw:Math.PI/2,pitch:0,fov:Math.PI/2},{yaw:-Math.PI/2,pitch:0,fov:Math.PI/2},{yaw:0,pitch:Math.PI/2,fov:Math.PI/2},{yaw:0,pitch:-Math.PI/2,fov:Math.PI/2},{yaw:0,pitch:0,fov:Math.PI/2},{yaw:Math.PI,pitch:0,fov:Math.PI/2}];var PERSEUS=[1.05,.79];var GEMINI=[.98,1.48];var CELESTIAL_PRESETS={"dark-sky":{label:"Dark sky",bortle:2,milkyWay:1,meteors:5,radiant:null,aurora:0},rural:{label:"Rural",bortle:4,milkyWay:.45,meteors:5,radiant:null,aurora:0},suburban:{label:"Suburban",bortle:6,milkyWay:0,meteors:0,radiant:null,aurora:0},city:{label:"City",bortle:8,milkyWay:0,meteors:0,radiant:null,aurora:0},perseids:{label:"Perseids",bortle:3,milkyWay:.75,meteors:100,radiant:PERSEUS,aurora:0},geminids:{label:"Geminids",bortle:3,milkyWay:.75,meteors:150,radiant:GEMINI,aurora:0},aurora:{label:"Aurora",bortle:2,milkyWay:.55,meteors:5,radiant:null,aurora:.8}};var DEFAULT_CELESTIAL={bortle:6,milkyWay:0,meteors:0,radiant:null,aurora:0};function milkyWayFromBortle(bortle){return Math.min(1,Math.max(0,(5.5-bortle)/3.5))}function toCelestial(c){return{bortle:c.bortle,milkyWay:c.milkyWay,meteors:c.meteors,radiant:c.radiant?[c.radiant[0],c.radiant[1]]:null,aurora:c.aurora}}var clamp2=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));function resolveCelestial(input){if(input==null)return toCelestial(DEFAULT_CELESTIAL);if(typeof input==="string"){return toCelestial(CELESTIAL_PRESETS[input]??DEFAULT_CELESTIAL)}const base=input.id?CELESTIAL_PRESETS[input.id]??DEFAULT_CELESTIAL:DEFAULT_CELESTIAL;const bortle=clamp2(input.bortle??base.bortle,1,9);return toCelestial({bortle,milkyWay:clamp2(input.milkyWay??(input.id?base.milkyWay:milkyWayFromBortle(bortle)),0,1),meteors:Math.max(0,input.meteors??base.meteors),radiant:input.radiant!==void 0?input.radiant:base.radiant,aurora:clamp2(input.aurora??base.aurora,0,1)})}var CORE_FALLOFF=900;var SEA_FALLOFF=400;var CORE_GAIN=2.2;var CORONA_LIMB=.035;var DEFAULT_SUN_DISC=2*Math.sqrt(Math.log(CORE_GAIN)/CORE_FALLOFF)*180/Math.PI;function sunShape(disc){const r2=DEFAULT_SUN_DISC/disc;return[CORE_FALLOFF*r2*r2,SEA_FALLOFF*r2*r2,CORONA_LIMB/r2]}var CLOUD_GENERA={cirrus:{label:"Cirrus",alias:"Mare's tail",abbr:"Ci",level:"high",form:"filament",opacity:.15},cirrostratus:{label:"Cirrostratus",alias:"Veil cloud",abbr:"Cs",level:"high",form:"stratiform",opacity:.45},cirrocumulus:{label:"Cirrocumulus",alias:"Mackerel sky",abbr:"Cc",level:"high",form:"granular",opacity:.25},altostratus:{label:"Altostratus",alias:"Grey veil",abbr:"As",level:"mid",form:"stratiform",opacity:.9},altocumulus:{label:"Altocumulus",alias:"Sheep cloud",abbr:"Ac",level:"mid",form:"granular",opacity:.45},nimbostratus:{label:"Nimbostratus",alias:"Rain cloud",abbr:"Ns",level:"mid",form:"stratiform",opacity:1},stratus:{label:"Stratus",alias:"Fog cloud",abbr:"St",level:"low",form:"stratiform",opacity:.95},stratocumulus:{label:"Stratocumulus",alias:"Roll cloud",abbr:"Sc",level:"low",form:"granular",opacity:.75},cumulus:{label:"Cumulus",alias:"Cotton cloud",abbr:"Cu",level:"low",form:"convective",opacity:.4},cumulonimbus:{label:"Cumulonimbus",alias:"Thunderhead",abbr:"Cb",level:"low",form:"convective",opacity:.28}};var CLOUD_GENERA_IDS=Object.keys(CLOUD_GENERA);var clamp01=v=>v<0?0:v>1?1:v;function ramp(x,a,b){const t=clamp01((x-a)/(b-a));return t*t*(3-2*t)}var DEFAULT_CB_DISTANCE=.65;var DEFAULT_CB_SOFTNESS=.6;function defaultCloudFeatures(cumulonimbus){const cb=clamp01(cumulonimbus);return{anvil:ramp(cb,.68,1),velum:ramp(cb,.22,.5)*(1-ramp(cb,.68,.95)),lenticular:0,distance:DEFAULT_CB_DISTANCE,softness:DEFAULT_CB_SOFTNESS}}var NO_CLOUDS={cirrus:0,cirrostratus:0,cirrocumulus:0,altostratus:0,altocumulus:0,nimbostratus:0,stratus:0,stratocumulus:0,cumulus:0,cumulonimbus:0};function resolveClouds(input){if(input==null)return{...NO_CLOUDS};if(typeof input==="string")return{...NO_CLOUDS,[input]:1};if(Array.isArray(input)){const mix2={...NO_CLOUDS};for(const g of input)mix2[g]=1;return mix2}const mix={...NO_CLOUDS};for(const g of CLOUD_GENERA_IDS)mix[g]=clamp01(input[g]??0);return mix}var ALOFT_GONE=.02;var CUMULUS_SHOWS=.025;function defaultCloudMix(cover,precipitation,convection,haze){const c=clamp01(cover);const wet=clamp01(precipitation);const dry=1-wet;const aloft=1-ramp(c,.45,.85);const visibleAloft=aloft<ALOFT_GONE?0:aloft;const stillLumpy=1-ramp(c,.5,.85);const cumulus=ramp(c,.02,.1)*Math.min(1,.22+c*.95)*stillLumpy*dry;return{cirrus:ramp(c,.02,.45)*.7*visibleAloft,cirrostratus:ramp(c,.1,.45)*.45*visibleAloft,cirrocumulus:ramp(c,.14,.4)*.35*visibleAloft*dry,altostratus:ramp(c,.55,.9)*.85*dry,altocumulus:ramp(c,.22,.55)*.7*(1-ramp(c,.7,.95))*dry,nimbostratus:wet*ramp(c,.5,.85),stratus:ramp(c,.5,.9)*haze*.9,stratocumulus:ramp(c,.3,.75)*.85*(1-wet*.7),cumulus:cumulus<CUMULUS_SHOWS?0:cumulus,cumulonimbus:clamp01(convection)*ramp(c,.02,.25)}}function aggregateCover(mix){let clear2=1;for(const g of CLOUD_GENERA_IDS)clear2*=1-mix[g]*CLOUD_GENERA[g].opacity;return clamp01(1-clear2)}function parhelionAzimuth(elevation,n=1.31){const s=Math.sin(elevation),c=Math.max(Math.cos(elevation),.001);return 2*Math.asin(Math.min(Math.sqrt(n*n-s*s)/c/2,1))-Math.PI/3}var ICE_RED=1.307;var ICE_VIOLET=1.317;function parheliaShape(elevation){const c=Math.cos(elevation),red=parhelionAzimuth(elevation,ICE_RED);const t=Math.min(Math.max((.7-Math.sin(elevation))/.35,0),1);return[red,(parhelionAzimuth(elevation,ICE_VIOLET)-red)*c+.01,(2-t)*t,c]}function plateNoise(u){const hash=i2=>{let h=Math.imul(i2|0,2654435761);h^=h>>>15;h=Math.imul(h,2246822519);h^=h>>>13;return(h>>>0)/4294967296};const i=Math.floor(u),f22=u-i,t=f22*f22*(3-2*f22);return hash(i)+(hash(i+1)-hash(i))*t}var PLATE_EVO=100;var PLATE_LO=.56;var PLATE_HI=.82;function parheliaPlates(s,evo){const c=s.clouds;const u=evo/PLATE_EVO+s.hours*.37+c.cirrus*5.3+c.cirrostratus*7.1+c.cirrocumulus*9.7;const field=plateNoise(u)*.65+plateNoise(u*2.37+19.3)*.35;const side=k=>{const t=Math.min(Math.max((field+(plateNoise(u*1.9+k)-.5)*.16-PLATE_LO)/(PLATE_HI-PLATE_LO),0),1);return Math.max(t*t*(3-2*t),Math.min(Math.max(s.icePlates,0),1))};return[side(53),side(90)]}function parheliaAmounts(s,evo){const bright=parheliaShape(s.sunElevation)[2],[a,b]=parheliaPlates(s,evo);return[bright*a,bright*b]}var TIME_WRAP_SEC=4096;var RAD=Math.PI/180;var tiers=["cirrus","cirrostratus","cirrocumulus","altostratus","altocumulus","nimbostratus","stratus","stratocumulus","cumulus","cumulonimbus"];var hasCloudStack=c=>CLOUD_GENERA_IDS.some(g=>c[g]>.001);function createSkyRenderer(gl,onReady){let rays=0;let ready=false;let target=null;const variants=new Map;const[sky,sea,limb]=sunShape(DEFAULT_SUN_DISC);const table=(unit,internal,format,w3,h,data,filter,wrapT)=>{const tex=gl.createTexture();gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,tex);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.texImage2D(gl.TEXTURE_2D,0,internal,w3,h,0,format,gl.UNSIGNED_BYTE,data);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,wrapT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,filter);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,filter);gl.activeTexture(gl.TEXTURE0);return tex};const noise2=table(0,gl.LUMINANCE,gl.LUMINANCE,NOISE_SIZE,NOISE_SIZE,noiseLattice(),gl.LINEAR,gl.REPEAT);const noiseQ=table(2,gl.RGBA,gl.RGBA,NOISE_SIZE,NOISE_SIZE,noiseQuads(),gl.NEAREST,gl.REPEAT);const turretData=new Uint8Array(TURRET_SLOTS*TURRET_ROWS*4);const turrets=table(3,gl.RGBA,gl.RGBA,TURRET_SLOTS,TURRET_ROWS,turretData,gl.NEAREST,gl.CLAMP_TO_EDGE);let turretKey="";let anvilFed=true;const parallel=gl.getExtension("KHR_parallel_shader_compile");void parallel;const make=(mask,storm,done=null)=>{const b=build(gl,VERT,fragment(mask,storm),`sky ${mask??"full"}${storm?" storm":""}`);const p={b,u:()=>null,ready:false,done};return p};const poll=p=>{if(p.ready)return true;if(p.b.state==="failed")return false;const ok=linked(gl,p.b);if(ok===null)return false;if(ok){const loc=locations(gl,p.b.prog);p.u=n=>loc(n)??loc(`${n}_`);gl.useProgram(p.b.prog);gl.uniform1i(p.u("u_noise"),0);gl.uniform1i(p.u("u_clouds"),1);gl.uniform1i(p.u("u_noiseQ"),2);gl.uniform1i(p.u("u_turrets"),3);p.ready=true}p.done?.(ok);return ok};const full=[make(null,false,ok=>{ready=ok;onReady(ok)}),make(null,true)];const waitFull=()=>{const tick=()=>{poll(full[0]);poll(full[1]);if(!full[0].ready||!full[1].ready){if(full[0].b.state!=="failed")setTimeout(tick,16)}};tick()};waitFull();const pick=s=>{const c=s.clouds;const on=x=>x>.001?"1":"0";const mask=[...tiers,s.contrails,s.celestial.aurora].map(g=>on(typeof g==="string"?c[g]:g)).join("");let e=variants.get(mask);if(!e){e=make(mask,mask[9]==="1");variants.set(mask,e)}if(poll(e))return e;poll(full[1]);return full[1].ready&&c.cumulonimbus>.001?full[1]:full[0]};let cloudSupport=null;let cloudFbo=null;let cloudTex=null;let cloudSize=[0,0];const freeClouds=()=>{if(cloudFbo)gl.deleteFramebuffer(cloudFbo);if(cloudTex)gl.deleteTexture(cloudTex);cloudFbo=null;cloudTex=null;cloudSize=[0,0]};const cloudTarget=(w3,h)=>{if(cloudSupport===false)return false;if(cloudFbo&&cloudSize[0]===w3&&cloudSize[1]===h)return true;if(!gl.getExtension("EXT_color_buffer_float")&&!gl.getExtension("EXT_color_buffer_half_float")){limit("no half-float render target: no crepuscular rays");cloudSupport=false;return false}freeClouds();cloudTex=gl.createTexture();cloudFbo=gl.createFramebuffer();gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,cloudTex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,w3,h,0,gl.RGBA,gl.HALF_FLOAT,null);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);gl.bindFramebuffer(gl.FRAMEBUFFER,cloudFbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,cloudTex,0);const ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;gl.bindFramebuffer(gl.FRAMEBUFFER,target);if(!ok){freeClouds();limit("cloud target incomplete: no crepuscular rays");cloudSupport=false;return false}cloudSupport=true;cloudSize=[w3,h];return true};const updateTurrets=(s,evo)=>{gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,turrets);if(!(s.clouds.cumulonimbus>0))return;const amount=stormAmount(s.clouds.cumulonimbus,s.rain,s.snow,s.wind);const key2=`${s.features.distance} ${evo} ${amount}`;if(key2===turretKey)return;turretKey=key2;turretTable(s.features.distance,evo,amount,turretData);anvilFed=feedsAnvil(turretData,s.features.distance,amount);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,TURRET_SLOTS,TURRET_ROWS,gl.RGBA,gl.UNSIGNED_BYTE,turretData)};const bind=(p,t,s,windOff,evo)=>{const u=p.u;gl.useProgram(p.b.prog);if(u("u_turrets"))updateTurrets(s,evo);if(u("u_noiseQ")){gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,noiseQ)}gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,noise2);gl.uniform1f(u("u_time"),t%TIME_WRAP_SEC);gl.uniform2f(u("u_sun"),s.sunElevation,s.sunBearing*RAD);const eclipse=Math.min(Math.max(s.moonEclipse,0),1);gl.uniform3f(u("u_moon"),s.moonElevation,s.moonBearing*RAD,s.moonPhase*(1-.9*eclipse));gl.uniform1f(u("u_moonEclipse"),eclipse);const c=s.clouds;gl.uniform1f(u("u_cover"),s.cloudCover);gl.uniform3f(u("u_high"),c.cirrus,c.cirrostratus,c.cirrocumulus);if(u("u_parhelia")){const[red,width]=parheliaShape(s.sunElevation);const[lesser,greater]=parheliaAmounts(s,evo);gl.uniform4f(u("u_parhelia"),red,width,lesser,greater)}gl.uniform3f(u("u_mid"),c.altostratus,c.altocumulus,c.nimbostratus);gl.uniform4f(u("u_low"),c.stratus,c.stratocumulus,c.cumulus,c.cumulonimbus);gl.uniform1f(u("u_rain"),0);gl.uniform1f(u("u_bow"),s.snow===0&&s.sunElevation>0?s.rain:0);gl.uniform1f(u("u_snow"),0);gl.uniform2f(u("u_sunset"),1,1);gl.uniform4f(u("u_sunLook"),sky,sea,1,limb);gl.uniform1f(u("u_wind"),s.wind);gl.uniform1f(u("u_thunder"),s.thunder);gl.uniform1f(u("u_haze"),s.haze);gl.uniform1f(u("u_lent"),s.features.lenticular);gl.uniform4f(u("u_cbFeat"),s.features.anvil,s.features.velum,s.features.distance,s.features.softness);gl.uniform1f(u("u_anvilFed"),anvilFed?1:0);gl.uniform1f(u("u_windOff"),windOff);gl.uniform1f(u("u_evo"),evo);gl.uniform1f(u("u_headroom"),1);const ce=s.celestial;gl.uniform4f(u("u_sky"),ce.bortle,ce.milkyWay,ce.meteors,ce.radiant?1:0);gl.uniform2f(u("u_radiant"),ce.radiant?.[0]??0,ce.radiant?.[1]??0);gl.uniform1f(u("u_aurora"),ce.aurora);gl.uniform1f(u("u_contrails"),s.contrails);gl.uniform1f(u("u_rays"),rays)};return{noise:noise2,get ready(){return ready},get rays(){return rays},set rays(v){rays=Math.min(Math.max(v,0),1)},set target(f3){target=f3},render(w3,h,t,s,camera=DEFAULT_CAMERA,windOff=0,evo=0){if(!ready)return;gl.viewport(0,0,w3,h);const p=pick(s);bind(p,t,s,windOff,evo);const u=p.u;gl.uniform1f(u("u_aspect"),w3/Math.max(1,h));gl.uniform3f(u("u_cam"),camera.yaw,camera.pitch,camera.fov);let mode=0;if(rays>0&&hasCloudStack(s.clouds)&&cloudTarget(w3,h)){gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);gl.bindFramebuffer(gl.FRAMEBUFFER,cloudFbo);gl.viewport(0,0,w3,h);gl.uniform4f(u("u_frame"),0,0,w3,h);gl.uniform1f(u("u_cloudMode"),1);gl.drawArrays(gl.TRIANGLES,0,3);gl.bindFramebuffer(gl.FRAMEBUFFER,target);gl.viewport(0,0,w3,h);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,cloudTex);gl.activeTexture(gl.TEXTURE0);mode=2}gl.uniform4f(u("u_frame"),0,0,w3,h);gl.uniform1f(u("u_cloudMode"),mode);gl.drawArrays(gl.TRIANGLES,0,3)}}}var RAD2=Math.PI/180;var OBLIQUITY=23.4397*RAD2;function nominalSolarPosition(timeOfDay){const phase=(timeOfDay-6)/12;return{elevation:Math.asin(Math.sin(phase*Math.PI)*.72),azimuth:Math.PI/2+phase*Math.PI}}function nominalLunarPosition(timeOfDay){return{...nominalSolarPosition(timeOfDay+12),phase:1}}var WEATHER_PRESETS={clear:{label:"Clear",cloudCover:0,windSpeed:2,visibility:45},fair:{label:"Fair",cloudCover:.22,windSpeed:3,visibility:35},summer:{label:"Summer sky",cloudCover:.38,windSpeed:3,visibility:25,convection:.7},dappled:{label:"Dappled",clouds:{altocumulus:1,altostratus:.2},features:{lenticular:.8},windSpeed:4,visibility:25},overcast:{label:"Overcast",cloudCover:.82,windSpeed:5,visibility:15},fog:{label:"Fog",cloudCover:.75,windSpeed:1,visibility:.6},rain:{label:"Rain",cloudCover:.95,windSpeed:7,visibility:8,precipitation:8,thunder:.08},thunderstorm:{label:"Thunderstorm",cloudCover:.97,windSpeed:12,visibility:5,precipitation:25,thunder:1,convection:.5},snow:{label:"Snow",cloudCover:.9,windSpeed:3,visibility:4,precipitation:3,precipitationType:"snow"},typhoon:{label:"Typhoon",cloudCover:1,windSpeed:30,visibility:6,precipitation:40,thunder:.5}};var clamp016=v=>v<0?0:v>1?1:v;function precipCurve(mmPerHour){return clamp016(Math.pow(clamp016(mmPerHour/30),.55))}function windCurve(mps){return clamp016(Math.pow(clamp016(mps/33),.8))}function snowCurve(mmPerHour){return clamp016(Math.pow(clamp016(mmPerHour/5),.6))}function hazeCurve(km){return clamp016(Math.pow(clamp016((20-km)/20),2.6))}function resolveWeather(input){const w3=typeof input==="string"?WEATHER_PRESETS[input]??WEATHER_PRESETS.clear:input??{};const mm=w3.precipitation??0;const isSnow=w3.precipitationType==="snow";const rain=isSnow?0:precipCurve(mm);const snow=isSnow?snowCurve(mm):0;const haze=hazeCurve(w3.visibility??30);const convection=clamp016(w3.convection??0);let clouds;let cloudCover;if(w3.clouds!=null){clouds=resolveClouds(w3.clouds);cloudCover=aggregateCover(clouds)}else{cloudCover=clamp016(w3.cloudCover??0);clouds=defaultCloudMix(cloudCover,Math.max(rain,snow),convection,haze)}const auto=defaultCloudFeatures(clouds.cumulonimbus);return{clouds,features:{anvil:clamp016(w3.features?.anvil??auto.anvil),velum:clamp016(w3.features?.velum??auto.velum),lenticular:clamp016(w3.features?.lenticular??auto.lenticular),distance:clamp016(w3.features?.distance??auto.distance),softness:clamp016(w3.features?.softness??auto.softness)},cloudCover,rain,snow,wind:windCurve(w3.windSpeed??0),thunder:clamp016(w3.thunder??0),haze,icePlates:clamp016(w3.icePlates??0)}}var WEATHER_PRESETS2=WEATHER_PRESETS;var CELESTIAL_PRESETS2=CELESTIAL_PRESETS;var DEG=180/Math.PI;var TAU=2.2;var FALL_STOP=.25;var SETTLED=5e-4;var WIND_START=41.7;var EVO_START=7.3;var RAINBOW_TRACE_MM=2.5;var clamp012=x=>Math.min(1,Math.max(0,x));function resolve2(sky,hours){const preset=typeof sky?.weather==="string"?WEATHER_PRESETS2[sky.weather]:sky?.weather;const h=(hours%24+24)%24;const sun=nominalSolarPosition(h);const bow=preset&&preset["precipitationType"]!=="snow"&&preset["precipitation"]>.05&&sun.elevation>0;const dry=preset?{...preset,precipitation:bow?RAINBOW_TRACE_MM:0}:sky?.weather;const w3=resolveWeather(dry??"clear");const p=preset??{};const amount=Math.log10(1+Number(p["precipitation"]??0))/Math.log10(101);const snowy=p["precipitationType"]==="snow";const moon=nominalLunarPosition(h);const c=sky?.contrails;return{hours:h,sunElevation:sun.elevation,sunBearing:sun.azimuth*DEG,moonElevation:moon.elevation,moonBearing:moon.azimuth*DEG,moonPhase:moon.phase,moonEclipse:0,cloudCover:w3.cloudCover,clouds:w3.clouds,features:w3.features,rain:snowy?0:amount,snow:snowy?amount:0,visibility:Number(p["visibility"]??30)*1e3,wind:w3.wind,thunder:w3.thunder,haze:w3.haze,icePlates:w3.icePlates,contrails:typeof c==="number"?clamp012(c):c?1:0,celestial:resolveCelestial(sky?.celestial)}}var turn=(d,period)=>((d+period/2)%period+period)%period-period/2;function createSkyState(){let target=resolve2(void 0,12);const current=structuredClone(target);let first=true;let wind=WIND_START;let evolution=EVO_START;let dirty=true;function set(sky,hours){target=resolve2(sky,hours);const hoursMoved=Math.abs(turn(target.hours-current.hours,24));if(first){Object.assign(current,structuredClone(target));first=false}else{wind+=hoursMoved*.25;evolution+=hoursMoved*.06;const{hours:h,sunElevation,sunBearing,moonElevation,moonBearing,moonPhase,moonEclipse,celestial:celestial3}=structuredClone(target);Object.assign(current,{hours:h,sunElevation,sunBearing,moonElevation,moonBearing,moonPhase,moonEclipse,celestial:celestial3})}dirty=true}function step(dt){const k=1-Math.exp(-dt/TAU);const kStop=1-Math.exp(-dt/(TAU*FALL_STOP));const to=(a,b,rate)=>{const d=b-a;if(d===0)return a;dirty=true;return Math.abs(d)<SETTLED?b:a+d*rate};for(const key2 of["cloudCover","visibility","wind","thunder","haze","icePlates","contrails"])current[key2]=to(current[key2],target[key2],k);current.rain=to(current.rain,target.rain,target.rain<current.rain?kStop:k);current.snow=to(current.snow,target.snow,target.snow<current.snow?kStop:k);for(const g of CLOUD_GENERA_IDS)current.clouds[g]=to(current.clouds[g]??0,target.clouds[g]??0,k);for(const f3 of Object.keys(current.features))current.features[f3]=to(current.features[f3],target.features[f3],k);wind+=(.006+current.wind*.22)*dt;evolution+=(.07+current.wind*.09)*dt}return{current,set,step,get drift(){return{wind,evolution}},moved(){const d=dirty;dirty=false;return d},touch(){dirty=true}}}var CUBE_PX=128;var R_EARTH2=6371e3;var CLOUD_CLOCK_WRAP=4096;var TRI=`#version 300 es
 uniform float uFlip; out vec2 v;
 void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); v = vec2(p.x, mix(p.y, 1.0 - p.y, uFlip)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;var BLIT=`#version 300 es
 precision highp float; uniform sampler2D uT; in vec2 v; out vec4 o;
@@ -6848,4 +4017,4 @@ void main() {
     for (int k = 0; k < 8; k++) { float a = float(k) * 0.7853982; c += lin(textureLod(uC, vec3(cos(a), 0.14, sin(a)), 4.0).rgb); }
     o = vec4(c / 8.0, 1.0);
   }
-}`;var smooth01=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};function createSky(gl,canvas2,onReady){const rays=0;const created=performance.now();let compileMs=0;const r2=new AtmosphereRenderer(canvas2,{gl,colorSpace:"srgb",cloudScale:1,rays,onReady:ok=>{compileMs=Math.round(performance.now()-created);onReady(ok)}});const size={width:1,height:1};r2.canvas=size;gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);const state=createSkyState();let clock2=0;const blit=program(gl,TRI,BLIT,"sky blit");const blitU=locations(gl,blit);const amb=program(gl,TRI,AMB,"ambient");const ambU=locations(gl,amb);const target2d=(w3,h)=>{const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,w3,h);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);const fbo=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);complete(gl,"sky target");return{tex,fbo,w:w3,h}};let band=target2d(1,1);const face=target2d(CUBE_PX,CUBE_PX);const cube=gl.createTexture();gl.bindTexture(gl.TEXTURE_CUBE_MAP,cube);gl.texStorage2D(gl.TEXTURE_CUBE_MAP,Math.log2(CUBE_PX)+1,gl.RGBA8,CUBE_PX,CUBE_PX);gl.texParameteri(gl.TEXTURE_CUBE_MAP,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_CUBE_MAP,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_CUBE_MAP,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_CUBE_MAP,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);const cubeFbo=gl.createFramebuffer();const ambient=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,ambient);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA16F,3,1);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);const ambFbo=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,ambFbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,ambient,0);complete(gl,"sky ambient");let scale=1;const st={k:1,w:0,h:0,cubeDraws:0,cubeMs:0,cubeAt:[]};const flat=()=>{gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);gl.disable(gl.SCISSOR_TEST);gl.depthMask(false);gl.colorMask(true,true,true,true);gl.bindVertexArray(null)};const render=(cam,w3,h,into)=>{r2.target=into;gl.bindFramebuffer(gl.FRAMEBUFFER,into);r2.resize(w3,h);r2.render(clock2%CLOUD_CLOCK_WRAP,state.current,cam,state.drift.wind,state.drift.evolution);r2.target=null};const cubeFrom=()=>{const ready=r2.ready;if(!ready||!state.moved())return false;const t0=performance.now();flat();CUBE_FACE_CAMERAS.forEach((cam,i)=>{render(cam,CUBE_PX,CUBE_PX,face.fbo);gl.bindFramebuffer(gl.FRAMEBUFFER,cubeFbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_CUBE_MAP_POSITIVE_X+i,cube,0);if(i===0&&!st.cubeDraws)complete(gl,"sky cube");gl.viewport(0,0,CUBE_PX,CUBE_PX);gl.useProgram(blit);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,face.tex);gl.uniform1i(blitU("uT"),0);gl.uniform1f(blitU("uFlip"),1);gl.drawArrays(gl.TRIANGLES,0,3)});gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_CUBE_MAP,cube);gl.generateMipmap(gl.TEXTURE_CUBE_MAP);gl.bindFramebuffer(gl.FRAMEBUFFER,ambFbo);gl.viewport(0,0,3,1);gl.useProgram(amb);gl.uniform1i(ambU("uC"),0);gl.drawArrays(gl.TRIANGLES,0,3);gl.bindFramebuffer(gl.FRAMEBUFFER,null);st.cubeDraws++;st.cubeAt.push(performance.now());if(st.cubeAt.length>64)st.cubeAt.shift();st.cubeMs=performance.now()-t0;return true};return{get ready(){return r2.ready},cube,ambient,current:state.current,set(sky,hours){state.set(sky,hours);r2.rays=sky?.rays??0},get scale(){return scale},set scale(k){scale=k},draw(view2,eyeAbove,t=clock2){state.step(Math.min(.1,Math.max(0,t-clock2)));clock2=t;const rad2=Math.PI/180;const dip=Math.sqrt(2*Math.max(1,eyeAbove)/R_EARTH2);const cam={yaw:view2.yaw*rad2,pitch:view2.pitch*rad2+dip,fov:view2.fov*rad2};const cw=canvas2.width;const ch=canvas2.height;flat();cubeFrom();const night=state.current.sunElevation<-6*Math.PI/180;const k=Math.min(1,night?Math.max(scale,.5):scale);const w3=Math.max(1,Math.round(cw*k));const h=Math.max(1,Math.round(ch*k));if(band.w!==w3||band.h!==h){gl.deleteTexture(band.tex);gl.deleteFramebuffer(band.fbo);band=target2d(w3,h)}st.k=k;st.w=w3;st.h=h;render(cam,w3,h,band.fbo);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cw,ch);gl.useProgram(blit);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,band.tex);gl.uniform1i(blitU("uT"),0);gl.uniform1f(blitU("uFlip"),0);gl.drawArrays(gl.TRIANGLES,0,3);gl.depthMask(true)},water(){const s=state.current;const se=Math.sin(s.sunElevation);return{t:performance.now()/1e3%4096,wind:s.wind,rain:s.rain,cover:s.cloudCover,bortle:s.celestial.bortle,starF:1-smooth01(-.22,-.08,se),day:smooth01(-.17,.14,se),sunVis:1-smooth01(.55,.95,s.cloudCover)}},day:()=>smooth01(-.17,.14,Math.sin(state.current.sunElevation)),state(){const t=st.cubeAt;const span=t.length>1?(t[t.length-1]-t[0])/1e3:0;return{compileMs,k:Number(st.k.toFixed(3)),size:[st.w,st.h],cubeDraws:st.cubeDraws,cubePerSecond:span>0?Number(((t.length-1)/span).toFixed(2)):0}},cubeCost(){const px=new Uint8Array(4);state.touch();const a=performance.now();cubeFrom();gl.bindFramebuffer(gl.FRAMEBUFFER,ambFbo);gl.readPixels(0,0,1,1,gl.RGBA,gl.HALF_FLOAT,new Uint16Array(4));gl.bindFramebuffer(gl.FRAMEBUFFER,null);void px;return Number((performance.now()-a).toFixed(1))},ambientColours(){const out=new Float32Array(12);gl.bindFramebuffer(gl.FRAMEBUFFER,ambFbo);gl.readPixels(0,0,3,1,gl.RGBA,gl.FLOAT,out);gl.bindFramebuffer(gl.FRAMEBUFFER,null);return[0,1,2].map(i=>[...out.slice(i*4,i*4+3)].map(x=>Number(x.toFixed(3))))}}}var direction=(elevation,azimuth)=>{const c=Math.cos(elevation);return[c*Math.sin(azimuth),Math.sin(elevation),-c*Math.cos(azimuth)]};function lightAt(s){const ls=celestialLights(s,{yaw:0,pitch:0,fov:1},1);const key2=ls.key?ls[ls.key]:null;const d=key2?direction(key2.elevation,key2.azimuth):[0,1,0];const v=[d[0],Math.max(d[1],.03),d[2]];const l=Math.hypot(v[0],v[1],v[2]);return{dir:[v[0]/l,v[1]/l,v[2]/l],sun:key2?key2.color.map(x=>x*key2.intensity):[0,0,0]}}var FOG_M=1500;function weatherOf(s){return{vis:s.visibility,fogK:(s.haze*8+s.rain*2+s.snow*4)/FOG_M,thunder:s.thunder,rain:s.rain,snow:s.snow}}var EYE=1.7;var MAP_M=4e3;var DRIFT_FPS=15;var touch3=typeof matchMedia==="function"&&matchMedia("(pointer: coarse)").matches;var same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);var resolve3=(w3,found)=>{if(typeof w3==="string"){const p=found.find(q=>q.label===w3);return{x:p?.x??0,z:p?.z??0,name:w3}}const a=w3.angle*Math.PI/180;return{x:w3.distance*Math.cos(a),z:w3.distance*Math.sin(a)}};function createRenderer(canvas2,mark2=()=>{}){const gl=canvas2.getContext("webgl2",{antialias:false});if(!gl){problem("WebGL2 is not available",true);throw new Error("WebGL2 is not available")}canvas2.addEventListener("webglcontextlost",e=>{e.preventDefault();problem("the graphics context was lost",true)});let last=null;let changed=[];let view2={yaw:0,pitch:0,fov:60};const notes=[];const levels=createLevels(gl,mark2);const shade=createShade(gl,levels.textures);const mesh=createMesh(gl,levels.textures,shade.textures);const gov=createGovernor(gl,touch3,()=>{applySky();dirty=true});const sky=createSky(gl,canvas2,ok=>{if(!ok)problem("the sky could not be compiled on this device");draw()});let light=lightAt(sky.current);let baked="";let lastBake=-1e9;let timer2=0;let eye=[0,0,0];let places=[];let easeUntil=0;let dirty=true;let frames=0;let busyMs=0;let lastAt=-1e9;let seaShows=true;let svKey="";let sv=null;const relight=(force=false)=>{const key2=`${light.dir.map(x=>x.toFixed(4))}`;if(!force&&key2===baked)return;const wait=lastBake+200-performance.now();if(!force&&wait>0){if(!timer2)timer2=window.setTimeout(()=>{timer2=0;relight();draw()},wait);return}shade.bake(light.dir);baked=key2;lastBake=performance.now()};const world=config2=>{const sea=config2.sea;const k=JSON.stringify(config2.land);if(!sv||k!==svKey){sv=levels.survey(config2.land,MAP_M);svKey=k}let low=Infinity;for(const v of sv.h)if(v<low)low=v;seaShows=sea>low;const found=[peak(sv,sea),...lakes(sv,sea)].filter(p=>p!==null);const at3=resolve3(config2.place,found);notes.length=0;notes.push(...sv.notes,...levels.bake(config2.land,[at3.x,at3.z]).notes);if(at3.name==="peak"){const pts=[];for(let dx=-30;dx<=30;dx++)for(let dz=-30;dz<=30;dz++)pts.push([at3.x+dx,at3.z+dz]);const hs=levels.sample(pts);let j=0;hs.forEach((v,i)=>{if(v>hs[j])j=i});[at3.x,at3.z]=pts[j];const top=found.find(p=>p.label==="peak");if(top)[top.x,top.z]=[at3.x,at3.z];levels.bake(config2.land,[at3.x,at3.z])}const spots=[{label:"centre",x:0,z:0},...found,{label:"above",x:0,z:0}];const ground=levels.sample([...spots.map(p=>[p.x,p.z]),[at3.x,at3.z]]);const stand=i=>Math.max(ground[i],sea)+EYE;const lake=p=>p.label.startsWith("lake");places=spots.map((p,i)=>({...p,y:p.label==="above"?Math.max(ground[0],sea)+2*MAP_M:lake(p)?sea+EYE:stand(i)}));const named=places.find(p=>p.label===at3.name);eye=[at3.x,named?named.y:stand(spots.length),at3.z];mesh.bake([at3.x,at3.z]);light=lightAt(sky.current);relight(true)};let clock2=0;const draw=(t=clock2)=>{clock2=t;const a=performance.now();gov.begin();dirty=false;frames++;const dpr=Math.min(window.devicePixelRatio||1,gov.knobs.dpr);const w3=Math.max(1,Math.round(canvas2.clientWidth*dpr));const h=Math.max(1,Math.round(canvas2.clientHeight*dpr));if(canvas2.width!==w3||canvas2.height!==h){canvas2.width=w3;canvas2.height=h}sky.scale=gov.knobs.sky;sky.draw(view2,eye[1]-Math.max(0,last?.sea??0),t);light=lightAt(sky.current);const weather=weatherOf(sky.current);const wx={...sky.water(),t:t%4096,vis:weather.vis,fogK:weather.fogK,thunder:weather.thunder,pRain:weather.rain,pSnow:weather.snow};mesh.draw(eye[1],[eye[0],eye[2]],light,view2,w3,h,sky,last?.sea??0,wx,gov.knobs.fall);gov.end(a);busyMs+=performance.now()-a};const applySky=()=>{const c=last?.sky;sky.set(gov.knobs.rays?c:{...c,rays:0},last?.time??12);easeUntil=performance.now()+1e4};const drifting=()=>{const w3=sky.water();return seaShows||w3["cover"]>.01||w3["starF"]>.01};const falling=()=>{const wx=weatherOf(sky.current);return wx.rain>.001||wx.snow>.001||wx.thunder>.001||performance.now()<easeUntil};const setConfig=config2=>{const next=[["land",config2.land,last?.land],["sea",config2.sea,last?.sea],["place",config2.place,last?.place],["sky",config2.sky,last?.sky],["time",config2.time,last?.time]];changed=next.filter(([,a,b])=>!last||!same(a,b)).map(([n])=>n);last=config2;if(changed.includes("sky")||changed.includes("time"))applySky();if(changed.includes("land")||changed.includes("place"))world(config2);else if(changed.includes("time")){light=lightAt(sky.current);relight()}dirty=true;draw();return changed};return{setConfig,setView(v){view2=v;dirty=true},invalidate(){dirty=true},tick(ms){if(dirty||falling()||ms-lastAt>=1e3/DRIFT_FPS-2&&drifting()){lastAt=ms;draw(ms/1e3)}},tier(pin){if(pin!==void 0)gov.pin(pin);return gov.tier},hold(down){gov.hold(down)},tris:mesh.tris,sample(points){return levels.sample(points)},shadeMs(){const px=new Uint8Array(4);const a=performance.now();shade.bake(light.dir);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);return Number((performance.now()-a).toFixed(1))},state(){return{phase:"ready",eye:[eye[0],eye[1],eye[2]],places,notes:[...notes,...limits,...problems],sky:sky.state(),tier:{n:gov.tier,pinned:gov.pinned,timer:gov.timer,...gov.knobs},frames,busyMs:Number(busyMs.toFixed(1))}},skyNow:()=>sky.current,changed:()=>changed,view:()=>view2,draw,perf(n=30){const px=new Uint8Array(4);const med=f2=>{const t=[];for(let i=0;i<n;i++){const a=performance.now();f2();gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);t.push(performance.now()-a)}t.sort((x,y)=>x-y);return Number((t[t.length>>1]??0).toFixed(1))};const all=med(draw);const only=med(()=>{sky.scale=gov.knobs.sky;sky.draw(view2,eye[1]-Math.max(0,last?.sea??0))});return{draw:all,sky:only,cube:sky.cubeCost()}},mem(){const mb=b=>Number((b/1048576).toFixed(2));const[sw,sh]=sky.state().size;const cube=128*128*4*(6*(4/3)+1);const parts={canvas:mb(canvas2.width*canvas2.height*8),levels:mb(levels.bytes()),shade:mb(shade.bytes()),mesh:mb(mesh.bytes()),sky:mb(sw*sh*4),cube:mb(cube),particles:0};return{total:Number(Object.values(parts).reduce((x,y)=>x+y,0).toFixed(1)),...parts,survey:mb(sv?.h.byteLength??0)}}}}var shut=null;var pickerOpen=()=>shut!==null;function openPicker(p){shut?.();const root=el("div","glass picker");root.setAttribute("role","dialog");root.setAttribute("aria-label",p.title);const head=el("div","dhead");const x=el("button","ico","\xD7");x.type="button";x.setAttribute("aria-label","close");head.append(el("h2","",p.title),x);const search=el("input","search");search.type="search";search.placeholder="Search";search.setAttribute("aria-label","search");const tabs=el("div","tabs");const list=el("div","plist");root.append(head,search,tabs,list);const start2=p.tabs.findIndex(([,items2])=>items2.some(i=>i.id===p.current));let tab=Math.max(0,start2);let query="";let seen=null;let timer2=0;const preview=it=>{if(seen?.id===it.id)return;seen=it;p.preview(it.id);for(const b of list.children)b.classList.toggle("hi",b.dataset["id"]===it.id);say(`Previewing ${it.name}`,[["Keep",()=>end(true)],["Cancel",()=>end(false)]])};const end=keep=>{clearTimeout(timer2);shut=null;root.remove();removeEventListener("keydown",key2,true);clear();if(keep&&seen)p.keep(seen.id);else if(seen)p.restore();p.done?.()};const key2=e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();end(false)}};addEventListener("keydown",key2,true);shut=()=>end(false);x.onclick=()=>end(false);const fill2=()=>{list.replaceChildren();const q=query.trim().toLowerCase();const items2=(p.tabs[tab]?.[1]??[]).filter(i=>!q||`${i.name} ${i.help}`.toLowerCase().includes(q));for(const it of items2){const b=el("button","item");b.type="button";b.dataset["id"]=it.id;if(it.id===p.current)b.classList.add("cur");if(it.id===seen?.id)b.classList.add("hi");b.append(el("span","nm",it.name),el("span","one",it.help));b.onclick=()=>{clearTimeout(timer2);preview(it)};b.onpointerenter=e=>{if(e.pointerType!=="mouse")return;clearTimeout(timer2);timer2=window.setTimeout(()=>preview(it),140)};list.append(b)}if(!items2.length)list.append(el("div","none","Nothing matches"))};const drawTabs=()=>{tabs.replaceChildren();p.tabs.forEach(([name],i)=>{const b=el("button","btn chip",name);b.type="button";b.classList.toggle("on",i===tab);b.onclick=()=>{tab=i;drawTabs();fill2()};tabs.append(b)});tabs.hidden=p.tabs.length<2};search.oninput=()=>{query=search.value;fill2()};drawTabs();fill2();document.body.append(root);search.focus({preventScroll:true});list.querySelector(".cur")?.scrollIntoView({block:"nearest"})}function presetRow(open){const btn=el("button","btn name");btn.type="button";btn.onclick=open;return{row:row("Preset",btn),show:name=>{btn.textContent=name}}}var SOURCES2=["source"];var STEPS=["filter","merge"];var at2=(root,loc)=>loc.reduce((cur,t)=>cur[t],root);var op=st=>OPS[st.op];var short=label=>sentence(label.replace(/\s*\(.*$/,""));var nameOf=d=>sentence(d.name);var decimals=q=>(String(q.step??1).split(".")[1]??"").length;var fmt=(q,v)=>{const f2=x=>String(+x.toFixed(decimals(q)));return isRange(v)?`${f2(v[0]??0)}\u2013${f2(v[1]??0)}`:typeof v==="number"?f2(v):String(v)};var DEFAULT_WITH=[{op:"noise",type:"gradient",scale:313,octaves:2,gain:.5},{op:"gullies"}];function fill(raw){const d=op(raw);const out={op:raw.op};if(d.seeded||raw.seed!==void 0)out.seed=raw.seed??0;for(const q of d.params)out[q.n]=raw[q.n]??q.def;if(d.multi)out.lands=(raw.lands??[DEFAULT_WITH]).map(l=>l.map(fill));else if(d.group==="merge")out.with=(raw.with??d.defaultWith??DEFAULT_WITH).map(fill);return out}var newStep=(id,seed)=>fill({op:id,...seed===void 0?{}:{seed}});var items=groups=>groups.map(g=>[GROUP_NAMES[g]??g,Object.values(OPS).filter(d=>d.group===g).map(d=>({id:d.op,name:nameOf(d),help:d.help}))]);var presets=TEMPLATES.map(t=>{const c=toConfig(t.config).config;return{name:t.name,land:c.land,sea:c.sea}});var key=(land,sea)=>JSON.stringify({land,sea});var presetKeys=presets.map(p=>key(p.land,p.sea));function createLand(host,page){const open=new Set;const body=el("div","landrows");host.append(body);let sea=null;let seaWrite=()=>{};const preset=presetRow(()=>choosePreset());const land=()=>page.config().land;const edit=(f2,then=true)=>{const root=structuredClone(land());f2(root);page.setLand({land:root});if(then)render()};let pending=null;const later=f2=>{if(!pending)requestAnimationFrame(()=>{const g=pending;pending=null;g?.()});pending=f2};const undo=(text,was)=>say(text,[["Undo",()=>{page.setLand(was);clear();render();sync()}]],9e3);const snap=()=>({land:structuredClone(land()),sea:page.config().sea});const choosePreset=()=>{const was=snap();const custom=!presetKeys.includes(key(was.land,was.sea));openPicker({title:"Preset",tabs:[["Preset list",presets.map(p=>({id:p.name,name:p.name,help:landName(p.land)}))]],current:presets[presetKeys.indexOf(key(was.land,was.sea))]?.name,preview:id=>{const p=presets.find(x=>x.name===id);if(p)page.setLand({land:structuredClone(p.land),sea:p.sea})},restore:()=>page.setLand(was),keep:id=>{if(custom)undo(`Preset ${id}`,was)},done:()=>{render();sync()}})};const chooseStep=(loc,k)=>{const was=snap();const first=k===0;const current=k===void 0?void 0:at2(was.land,loc)[k]?.op;openPicker({title:k===void 0?"Add step":"Change step",tabs:items(first?SOURCES2:STEPS),...current?{current}:{},preview:id=>edit(root=>{const l=at2(root,loc);const st=newStep(id,k===void 0?void 0:l[k]?.seed);if(k===void 0)l.push(st);else l[k]=st},false),restore:()=>page.setLand(was),keep:()=>{},done:render})};const stepSlider=(st,q,set,toggle)=>{const r2=el("div","srow");const v0=st[q.n]??q.def;const out=el("button","val");out.type="button";const rng=isRange(v0);out.title=rng?"One value instead of a range":"A range instead of one value";out.setAttribute("aria-label",`${short(q.label)}: ${rng?"range, make it one value":"one value, make it a range"}`);out.onclick=toggle;const box=el("div",rng?"dual":"one");const s=slider({label:short(q.label),min:q.min??0,max:q.max??1,step:q.step??1,value:v0,input:vs=>{const v=rng?q.polar==="sector"?vs:vs.sort((a,b)=>a-b):vs[0];st[q.n]=v;out.textContent=fmt(q,v);later(()=>set(v))}});out.textContent=fmt(q,v0);box.append(...s.inputs);r2.append(el("span","lab",short(q.label)),out,box);return r2};const control=(loc,k,st,q,digest)=>{if(q.options){const r2=row(short(q.label),...q.options.map(o=>{const b=chip(sentence(o),()=>{edit(root=>{at2(root,loc)[k][q.n]=o})});lit(b,(st[q.n]??q.def)===o);return b}));r2.classList.add("wrap");return r2}const set=v=>edit(root=>{at2(root,loc)[k][q.n]=v},false);const toggle=()=>edit(root=>{const s=at2(root,loc)[k];const v=s[q.n]??q.def;if(isRange(v))s[q.n]=v.reduce((a,b)=>a+b,0)/2;else{const w3=((q.max??1)-(q.min??0))*.1;const m=v;s[q.n]=[Math.max(q.min??m,m-w3),Math.min(q.max??m,m+w3)];s.seed??=0}});return stepSlider(st,q,v=>{set(v);digest()},toggle)};const landRows=(loc,depth,union)=>{const box=el("div",depth?"land sub":"land");const list=at2(land(),loc);for(const[k,st]of list.entries())box.append(stepRow(loc,k,st,depth,k===0?union:void 0));const add=el("button","row addrow","Add step");add.type="button";add.onclick=()=>chooseStep(loc);box.append(add);return box};const stepRow=(loc,k,shared,depth,union)=>{const st={...shared};const d=op(st);const id=`${loc.join(".")}#${k}`;const wrap2=el("div","step");wrap2.dataset["k"]=String(k);const head=el("div","row srowh");const grip=el("button","ico grip","\u2807");grip.type="button";grip.setAttribute("aria-label","Move step");grip.setAttribute("aria-keyshortcuts","Alt+ArrowUp Alt+ArrowDown");grip.dataset["at"]=id;grip.disabled=k===0;const text=el("button","stext");text.type="button";text.setAttribute("aria-expanded",String(open.has(id)));const name=el("span","nm",nameOf(d));const dg=el("span","dg");const digest=()=>{const bits=d.params.slice(0,4).map(q=>`${short(q.label)} ${fmt(q,st[q.n]??q.def)}`);dg.textContent=d.multi?`${st.lands?.length??0} lands, ${st["how"]}`:bits.join(" \xB7 ")};digest();text.append(name,dg);text.onclick=()=>{if(open.has(id))open.delete(id);else open.add(id);render()};head.append(grip,text);if(k>0){const sw=el("button","switch");sw.type="button";sw.setAttribute("role","switch");sw.setAttribute("aria-label",`${nameOf(d)} on or off`);sw.setAttribute("aria-checked",String(!st.off));sw.onclick=()=>edit(root=>{const s=at2(root,loc)[k];if(s.off)delete s.off;else s.off=true});head.append(sw)}if(st.off)wrap2.classList.add("off");drag(grip,wrap2,loc,k);grip.onkeydown=e=>{if(!e.altKey||e.key!=="ArrowUp"&&e.key!=="ArrowDown")return;e.preventDefault();const to=clamp(k+(e.key==="ArrowUp"?-1:1),1,at2(land(),loc).length-1);if(to===k)return;moveStep(loc,k,to);body.querySelector(`.grip[data-at="${loc.join(".")}#${to}"]`)?.focus()};wrap2.append(head);if(open.has(id)){const more=el("div","sbody");for(const q of d.params)more.append(control(loc,k,st,q,digest));if(d.seeded||st.seed!==void 0){const n=el("input","num");n.type="number";n.min="0";n.step="1";n.value=String(st.seed??0);n.setAttribute("aria-label","seed");const setSeed=v=>later(()=>edit(root=>{at2(root,loc)[k].seed=Math.max(0,Math.floor(v)||0)},false));n.oninput=()=>setSeed(Number(n.value));more.append(row("Seed",n,chip("Shuffle",()=>{const v=Math.floor(Math.random()*1e3);n.value=String(v);setSeed(v)})))}const help=el("p","help",d.help);if(d.by&&d.by!=="ours"){help.append(" ");if(d.link){const a=el("a","",d.by);a.href=d.link;a.target="_blank";a.rel="noopener";help.append(a)}else help.append(`(${d.by})`)}more.append(help);const acts=row("",chip("Change",()=>chooseStep(loc,k)));acts.classList.add("acts");if(union&&union.count>1&&k===0){acts.querySelector(".ctl")?.append(chip("Delete land",()=>removeLand(union.at,union.k,union.i,nameOf(d))))}else if(k>0)acts.querySelector(".ctl")?.append(chip("Delete",()=>removeStep(loc,k,nameOf(d))));more.append(acts);if(st.with)more.append(landRows([...loc,k,"with"],depth+1));if(st.lands){for(const i of st.lands.keys())more.append(landRows([...loc,k,"lands",i],depth+1,{i,count:st.lands.length,at:loc,k}));const add=el("button","row addrow","Add land");add.type="button";add.onclick=()=>edit(root=>{at2(root,loc)[k].lands.push([newStep("cone")])});more.append(add)}wrap2.append(more)}return wrap2};const removeStep=(loc,k,name)=>{const was=snap();edit(root=>{at2(root,loc).splice(k,1)});undo(`Deleted ${name}`,was)};const removeLand=(loc,k,i,name)=>{const was=snap();edit(root=>{at2(root,loc)[k].lands.splice(i,1)});undo(`Deleted land ${name}`,was)};const drag=(grip,wrap2,loc,k)=>{grip.onpointerdown=e=>{if(e.button||k===0)return;e.preventDefault();const sibs=[...wrap2.parentElement?.children??[]].filter(c=>c.classList.contains("step"));const rects=sibs.map(c=>c.getBoundingClientRect());const y0=e.clientY;let to=k;wrap2.classList.add("lift");const move=m=>{const dy=m.clientY-y0;const mid=(rects[k]?.top??0)+(rects[k]?.height??0)/2+dy;to=clamp(sibs.reduce((n,_,j)=>n+(j!==k&&j>0&&(rects[j]?.top??0)+(rects[j]?.height??0)/2<mid?1:0),0)+1,1,sibs.length-1);wrap2.style.transform=`translateY(${dy}px)`};const up=u=>{removeEventListener("pointermove",move);removeEventListener("pointerup",up);removeEventListener("pointercancel",up);wrap2.classList.remove("lift");wrap2.style.transform="";if(u.type==="pointerup"&&to!==k)moveStep(loc,k,to)};addEventListener("pointermove",move);addEventListener("pointerup",up);addEventListener("pointercancel",up)}};const moveStep=(loc,k,to)=>edit(root=>{const l=at2(root,loc);const[s]=l.splice(k,1);if(s)l.splice(to,0,s)});const seaValue=el("output");const sync=()=>{const c=page.config();const here=presetKeys.indexOf(key(c.land,c.sea));preset.show(presets[here]?.name??"Custom");if(sea&&document.activeElement!==sea)seaWrite(c.sea);seaValue.textContent=`${Math.round(c.sea)} m`};function render(){if(pickerOpen())return;const top=body.parentElement?.closest(".dbody")?.scrollTop??0;const ss=slider({label:"Sea level",min:-500,max:1500,step:5,value:0,input:([v])=>{later(()=>page.setLand({sea:v??0}));sync()}});sea=ss.inputs[0]??null;seaWrite=ss.write;const seaRow=row("Sea level",...ss.inputs,seaValue);seaRow.classList.add("slide");body.replaceChildren(preset.row,seaRow,landRows([],0));sync();const sc=body.parentElement?.closest(".dbody");if(sc)sc.scrollTop=top}w()["__land"]={render,edit,choosePreset,chooseStep,moveStep,open,snap};return{render,sync}}var w=()=>window;var DETENTS=[.5,.88];var when=iso=>new Date(iso).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});var PRESETS=WEATHER_PRESETS;var values=w3=>{const p=(typeof w3==="string"?PRESETS[w3]:w3)??PRESETS["clear"]??{};return{cloudCover:p.cloudCover??0,precipitation:p.precipitation??0,precipitationType:p.precipitationType??"rain",windSpeed:p.windSpeed??0,visibility:p.visibility??30,thunder:p.thunder??0}};var celestial2=c=>{const p=(typeof c==="string"?CELESTIAL_PRESETS[c]:c)??{};return{...p,bortle:p.bortle??6,meteors:p.meteors??0,aurora:p.aurora??0}};var matching=w3=>Object.keys(PRESETS).find(id=>{const p=values(id);return["cloudCover","precipitation","precipitationType","windSpeed","visibility"].every(k=>p[k]===w3[k]||k==="precipitationType"&&!p.precipitation&&!w3.precipitation)});var mmOf=pos=>pos<=0?0:.1*1e3**((pos-1)/99);var posOfMm=mm=>mm<.05?0:1+99*Math.log10(Math.min(mm,100)/.1)/3;var kmOf=pos=>.05*6e3**(pos/100);var posOfKm=km=>100*Math.log10(clamp(km,.05,300)/.05)/Math.log10(6e3);var pct=x=>`${Math.round(x*100)}%`;function createSheet(page){const sheet2=el("div","glass");sheet2.id="sheet";sheet2.setAttribute("role","dialog");sheet2.setAttribute("aria-label","settings");const head=el("div","dhead");const grab=el("div","grab");const close=el("button","ico","\xD7");close.type="button";close.setAttribute("aria-label","close");head.append(grab,close);const body=el("div","dbody");sheet2.append(head,body);const refreshers=[];const section=title=>{const s=el("section","psec");const h=el("h3","pt",title);h.id=`sec-${title.toLowerCase()}`;s.setAttribute("aria-labelledby",h.id);s.append(h);body.append(s);return s};const place=section("Place");const placeRow=row("");place.append(placeRow);refreshers.push(()=>{const here=page.config().place;const labels=page.places();const lakes2=labels.filter(l=>l.startsWith("lake"));placeRow.querySelector(".ctl")?.replaceChildren(...labels.map(l=>{const name=l.startsWith("lake")?lakes2.length>1?`Lake ${l.slice(5)}`:"Lake":l[0]?.toUpperCase()+l.slice(1);const b=chip(name,()=>page.go(l));lit(b,typeof here==="string"?here===l:l==="centre"&&here.distance===0);return b}))});const sky=section("Sky");const cfg=()=>page.config().sky??{};const setWeather=o=>page.setSky({...cfg(),weather:{...values(cfg().weather),...o}});const setCel=o=>{const{label:_l,id:_i,milkyWay:_m,...rest}=celestial2(cfg().celestial);page.setSky({...cfg(),celestial:{...rest,...o}})};const describe=id=>{const p=values(id);return`${pct(p.cloudCover)} cloud${p.precipitation?`, ${p.precipitationType}`:""}${p.thunder>.5?", thunder":""}`};const preset=presetRow(()=>{const was=cfg().weather;openPicker({title:"Preset",tabs:[["Preset list",Object.keys(PRESETS).map(id=>({id,name:PRESETS[id].label??id,help:describe(id)}))]],current:matching(values(was)),preview:id=>page.setSky({...cfg(),weather:id}),restore:()=>page.setSky({...cfg(),weather:was}),keep:()=>{},done:()=>{for(const f2 of refreshers)f2()}})});sky.append(preset.row);refreshers.push(()=>{const hit=matching(values(cfg().weather));preset.show(hit?PRESETS[hit].label??hit:"Custom")});const slider2=(label,lo,hi,step,get,set,show,to,from)=>{const out=el("output");const s=slider({label,min:lo,max:hi,step,value:0,input:([v])=>{out.textContent=show(v??0);set(v??0)},...to?{to}:{},...from?{from}:{}});const r2=row(label,...s.inputs,out);r2.classList.add("slide");refreshers.push(()=>{s.write(get());out.textContent=show(get())});sky.append(r2);return r2};const mm=x=>`${x<1?x.toFixed(2):x<10?x.toFixed(1):Math.round(x)} mm/h`;slider2("Cloud cover",0,1,.01,()=>values(cfg().weather).cloudCover,v=>setWeather({cloudCover:v}),pct);const pr=slider2("Precipitation",0,100,1,()=>values(cfg().weather).precipitation,v=>setWeather({precipitation:v}),v=>v?mm(v):"off",p=>+mmOf(p).toPrecision(2),posOfMm);const kinds=["rain","snow"].map(k=>[k,chip(k==="rain"?"Rain":"Snow",()=>setWeather({precipitationType:k}))]);const kindRow=el("div","kinds");kindRow.append(...kinds.map(([,b])=>b));pr.querySelector(".ctl")?.append(kindRow);refreshers.push(()=>{for(const[k,b]of kinds)lit(b,values(cfg().weather).precipitationType===k)});slider2("Wind",0,30,.5,()=>values(cfg().weather).windSpeed,v=>setWeather({windSpeed:v}),v=>v?`${v.toFixed(v%1?1:0)} m/s`:"off");slider2("Visibility",0,100,1,()=>values(cfg().weather).visibility,v=>setWeather({visibility:v}),km=>km<1?`${Math.round(km*1e3)} m`:`${km<10?km.toFixed(1):Math.round(km)} km`,p=>+kmOf(p).toPrecision(2),posOfKm);slider2("Thunder",0,1,.01,()=>values(cfg().weather).thunder,v=>setWeather({thunder:v}),v=>v?pct(v):"off");slider2("Light pollution",1,9,1,()=>celestial2(cfg().celestial).bortle,v=>setCel({bortle:v}),v=>String(Math.round(v)));slider2("Aurora",0,1,.01,()=>celestial2(cfg().celestial).aurora,v=>setCel({aurora:v}),v=>v?pct(v):"off");slider2("Meteors",0,1e4,50,()=>celestial2(cfg().celestial).meteors,v=>setCel({meteors:v}),v=>v?`${Math.round(v)}/h`:"off");slider2("Sunbeams",0,1,.01,()=>cfg().rays??0,v=>page.setSky({...cfg(),rays:v}),v=>v?pct(v):"off");slider2("Contrails",0,1,.01,()=>Number(cfg().contrails??0),v=>page.setSky({...cfg(),contrails:v}),v=>v?pct(v):"off");const land=section("Land");const editor=createLand(land,page);refreshers.push(editor.sync);const renderLand=editor.render;const about=section("About");const reload=chip("Reload",()=>location.reload());about.append(row(`Built ${when(page.built)}`,reload));const copyRow=row("");const report=el("textarea","report");report.readOnly=true;report.hidden=true;report.setAttribute("aria-label","report");const copy=chip("Copy report",async()=>{const text=JSON.stringify(page.report(),null,1);try{await navigator.clipboard.writeText(text);copy.textContent="Copied";setTimeout(()=>{copy.textContent="Copy report"},1800)}catch{report.value=text;report.hidden=false;report.select()}});copyRow.querySelector(".ctl")?.append(copy);about.append(copyRow,report);let newer=false;const checkNewer=async()=>{if(document.hidden)return;try{const t=await(await fetch(`built.txt?${Date.now()}`,{cache:"no-store"})).text();if(/^\d{4}-/.test(t)&&t.trim()!==page.built)newer=true}catch{}reload.textContent=newer?"Newer build":"Reload";lit(reload,newer)};const button=el("button","btn glass");button.id="sheetbtn";button.type="button";button.setAttribute("aria-label","settings");button.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>';const badge=el("span","badge");button.append(badge);const showBadge=()=>{badge.hidden=problems.length===0;badge.textContent=String(problems.length);button.title=problems.length?`${problems.length} problem${problems.length>1?"s":""}`:"settings"};onProblem(showBadge);showBadge();document.body.append(sheet2,button);const phone=matchMedia("(max-width: 699px)");let isOpen=false;let frac=DETENTS[0]??.5;const px=()=>Math.round(innerHeight*frac);const apply2=()=>{document.body.classList.toggle("sheet-open",isOpen);const s=document.documentElement.style;s.setProperty("--col",!phone.matches&&isOpen?"360px":"0px");s.setProperty("--inset",phone.matches&&isOpen?`${px()}px`:"0px");sheet2.style.height=phone.matches?`${px()}px`:""};const open=()=>{isOpen=true;for(const f2 of refreshers)f2();renderLand();apply2();void checkNewer();close.focus({preventScroll:true})};const shut2=()=>{const inside=sheet2.contains(document.activeElement);isOpen=false;apply2();if(inside)button.focus({preventScroll:true})};addEventListener("keydown",e=>{if(e.key==="Escape"&&isOpen&&!e.defaultPrevented)shut2()});button.onclick=open;close.onclick=shut2;phone.onchange=apply2;addEventListener("resize",apply2);let g=null;grab.addEventListener("pointerdown",e=>{grab.setPointerCapture(e.pointerId);g={y:e.clientY,h:px()};sheet2.classList.add("drag")});grab.addEventListener("pointermove",e=>{if(!g)return;frac=clamp((g.h-(e.clientY-g.y))/innerHeight,.05,.92);apply2()});const release=()=>{if(!g)return;g=null;sheet2.classList.remove("drag");const all=[0,...DETENTS];const near=all.reduce((a,b)=>Math.abs(b-frac)<Math.abs(a-frac)?b:a);if(near===0){frac=DETENTS[0]??.5;shut2()}else{frac=near;apply2()}};grab.addEventListener("pointerup",release);grab.addEventListener("pointercancel",release);apply2();setInterval(checkNewer,12e4);return{refresh(){if(isOpen)for(const f2 of refreshers)f2()},open,close:shut2,detent(n){if(n===0)return shut2();frac=DETENTS[n-1]??.5;open()}}}var PER=420;var RISE=5.5;var SET=18.5;function createTimeStrip(src){const box=el("div","glass");box.id="strip";const cv=el("canvas");cv.tabIndex=0;cv.setAttribute("role","slider");cv.setAttribute("aria-valuemin","0");cv.setAttribute("aria-valuemax","24");cv.setAttribute("aria-label","time of day");cv.title="time of day: drag, scroll or use the arrows";box.append(cv);document.body.append(box);const draw=()=>{const s=sized(cv);if(!s)return;const{c,w:w3,h}=s;const at3=src.time()/24;const n=24;const ink="#f3f6f9";const gold="#f2c46d";const edge=x=>clamp((Math.min(x,w3-x)-18)/30,0,1);for(let x=0;x<w3;x+=2){const hr=((at3+(x-w3/2)/PER)*24%24+24)%24;const day=clamp(Math.min(hr-RISE,SET-hr)/1.2+.5,0,1);const g=Math.round(14+day*226);c.fillStyle=`rgb(${g},${g},${g})`;c.fillRect(x,0,2,h)}c.globalCompositeOperation="difference";c.textAlign="center";c.textBaseline="alphabetic";c.font="12px system-ui, sans-serif";c.fillStyle=ink;c.strokeStyle=ink;c.lineWidth=1;for(let k=Math.floor((at3-w3/2/PER-1)*n);k<=(at3+w3/2/PER+1)*n;k++){const x=w3/2+(k/n-at3)*PER;if(x<-30||x>w3+30)continue;const major=(k%3+3)%3===0;const e=edge(x);c.globalAlpha=(major?.9:.45)*(.3+.7*e);c.beginPath();c.moveTo(x,h-3);c.lineTo(x,h-(major?11:7));c.stroke();const mid=clamp((Math.abs(x-w3/2)-12)/18,0,1);if(major&&e*mid>.03){c.globalAlpha=.9*e*mid;c.fillText(clock(k,false),x,h-15)}}c.globalAlpha=1;c.globalCompositeOperation="source-over";c.fillStyle=gold;for(let d=-1;d<=1;d++)for(const[hr,up]of[[RISE,true],[SET,false]]){const x=w3/2+(hr/24+d-at3)*PER;if(x<8||x>w3-8)continue;c.globalAlpha=.95*edge(x)**.5;c.beginPath();if(up){c.moveTo(x-4,9);c.lineTo(x+4,9);c.lineTo(x,3)}else{c.moveTo(x-4,3);c.lineTo(x+4,3);c.lineTo(x,9)}c.fill()}c.globalAlpha=1;c.strokeStyle=gold;c.lineWidth=2.5;c.beginPath();c.moveTo(w3/2,11);c.lineTo(w3/2,h-1);c.stroke()};const update=()=>{cv.setAttribute("aria-valuenow",src.time().toFixed(2));cv.setAttribute("aria-valuetext",clock(src.time(),true));draw()};const move=h=>src.set((h%24+24)%24);let glide=0;cv.addEventListener("keydown",e=>{const by=e.shiftKey?1:.25;if(e.key==="ArrowLeft"||e.key==="ArrowDown")move(src.time()-by);else if(e.key==="ArrowRight"||e.key==="ArrowUp")move(src.time()+by);else return;e.preventDefault();e.stopPropagation()});let drag=null;cv.addEventListener("pointerdown",e=>{cancelAnimationFrame(glide);cv.setPointerCapture(e.pointerId);drag={x:e.clientX,v:src.time(),last:e.clientX,at:performance.now(),speed:0}});cv.addEventListener("pointermove",e=>{if(!drag)return;const now=performance.now();const dt=Math.max(1,now-drag.at);drag.speed=.7*drag.speed+.3*(-(e.clientX-drag.last)/PER/dt);drag.last=e.clientX;drag.at=now;move(drag.v-(e.clientX-drag.x)/PER*24)});cv.addEventListener("pointerup",()=>{const d=drag;drag=null;if(!d||performance.now()-d.at>80||Math.abs(d.speed)<1e-5)return;let speed=d.speed*24;let t=performance.now();const go=now=>{const dt=now-t;t=now;move(src.time()+speed*dt);speed*=Math.exp(-dt/320);if(Math.abs(speed)>5e-5)glide=requestAnimationFrame(go)};glide=requestAnimationFrame(go)});cv.addEventListener("pointercancel",()=>{drag=null});cv.addEventListener("wheel",e=>{e.preventDefault();move(src.time()+(Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY)/60)},{passive:false});new ResizeObserver(update).observe(cv);return{update,box}}var marks=[];var mark=name=>marks.push([name,Math.round(performance.now())]);mark("start");var w2=window;var readConfig=()=>{const m=/^#c=(.*)$/.exec(location.hash);let c=null;if(m?.[1]){try{c=JSON.parse(decodeURIComponent(m[1]))}catch{}}if(c&&(c["base"]||c["steps"]))c=null;return toConfig(c??{...TEMPLATES[0]?.config,camera:{mode:"walk",yaw:0,pitch:3}})};var canvas=document.getElementById("c");var r=createRenderer(canvas,mark);var start=readConfig();var config=start.config;r.setConfig(config);var apply=(patch,building=false)=>{config={...config,...patch};const run=()=>{r.setConfig(config);sheet.refresh();chrome();save();if(building)clear()};if(!building)return run();say("Building...");requestAnimationFrame(()=>setTimeout(run,30))};var view={fov:50,...start.view};var chrome=()=>{};var saved=0;var save=()=>{clearTimeout(saved);saved=window.setTimeout(()=>{try{history.replaceState(null,"",`#c=${encodeURIComponent(JSON.stringify(snapshot()))}`)}catch{}},300)};var round=(x,n=2)=>+x.toFixed(n);var snapshot=()=>{const p=config.place;return{version:6,land:config.land,sea:config.sea,sky:config.sky,camera:{...typeof p==="string"?{place:p}:{distance:round(p.distance,1),angle:round(p.angle)},yaw:round(view.yaw),pitch:round(view.pitch),fov:round(view.fov,1),time:round(config.time,3)}}};var look=v=>{view={...view,...v};view.pitch=Math.min(89,Math.max(-89,view.pitch));view.fov=Math.min(100,Math.max(15,view.fov));r.setView(view);chrome();save();return view};look({});var perRad=()=>view.fov/canvas.clientHeight;var touches=new Map;canvas.addEventListener("pointerdown",e=>{canvas.setPointerCapture(e.pointerId);touches.set(e.pointerId,[e.clientX,e.clientY]);r.hold(true)});canvas.addEventListener("pointermove",e=>{const a=touches.get(e.pointerId);if(!a)return;const was=[...touches.values()];touches.set(e.pointerId,[e.clientX,e.clientY]);const now=[...touches.values()];if(now.length===2){const d=p=>Math.hypot((p[0]?.[0]??0)-(p[1]?.[0]??0),(p[0]?.[1]??0)-(p[1]?.[1]??0));if(d(now)>0)look({fov:view.fov*d(was)/d(now)})}else look({yaw:view.yaw-(e.clientX-a[0])*perRad(),pitch:view.pitch+(e.clientY-a[1])*perRad()})});for(const t of["pointerup","pointercancel"])canvas.addEventListener(t,e=>{if(touches.delete(e.pointerId))r.hold(false)});canvas.addEventListener("wheel",e=>{e.preventDefault();look({fov:view.fov*Math.exp(e.deltaY*(e.ctrlKey?.01:.001))})},{passive:false});addEventListener("keydown",e=>{const t=e.target;if(t!==document.body&&t!==canvas)return;const k=e.key;if(k==="ArrowLeft")look({yaw:view.yaw-3});else if(k==="ArrowRight")look({yaw:view.yaw+3});else if(k==="ArrowUp")look({pitch:view.pitch+3});else if(k==="ArrowDown")look({pitch:view.pitch-3});else if(k==="+"||k==="=")look({fov:view.fov/1.1});else if(k==="-")look({fov:view.fov*1.1})});addEventListener("resize",()=>r.invalidate());var rad=180/Math.PI;var compass=createCompass({yaw:()=>view.yaw,turn:deg=>look({yaw:deg}),marks:()=>{const s=r.skyNow();return[{kind:"sun",bearing:s.sunAzimuth*rad,elevation:s.sunElevation*rad},{kind:"moon",bearing:s.moonAzimuth*rad,elevation:s.moonElevation*rad}]}});var strip=createTimeStrip({time:()=>config.time,set:h=>apply({time:h})});chrome=()=>{compass.update();strip.update()};chrome();var sheet=createSheet({config:()=>config,setSky:sky=>apply({sky}),setLand:patch=>apply(patch),go:label=>apply({place:label},true),places:()=>r.state().places.map(p=>p.label),built:"2026-12-10T05:12:20.000Z",report:()=>({built:"2026-12-10T05:12:20.000Z",config,view,state:r.state(),problems,limits,perf:r.perf(10),userAgent:navigator.userAgent,window:[innerWidth,innerHeight,devicePixelRatio]})});var frame=ms=>{r.tick(ms);requestAnimationFrame(frame)};requestAnimationFrame(frame);mark("first frame");try{if(!localStorage.getItem("terrain2.hint")){localStorage.setItem("terrain2.hint","1");say("Drag to look, pinch or scroll to zoom. Settings: the button at the corner.",[["OK",clear]],12e3)}}catch{}w2["__state"]=()=>r.state();w2["__sample"]=points=>r.sample(points);w2["__view"]=v=>look(v??{});w2["__go"]=label=>apply({place:label},true);w2["__sheet"]=n=>sheet.detent(n);w2["__tris"]=()=>r.tris;w2["__time"]=h=>apply({time:h});w2["__shade"]=()=>r.shadeMs();w2["__perf"]=n=>r.perf(n);w2["__mem"]=()=>r.mem();w2["__tier"]=n=>r.tier(n);w2["__marks"]=()=>marks;w2["__t1"]=marks[marks.length-1]?.[1];w2["__ready"]="ready";})();
+}`;var smooth01=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};function createSky(gl,canvas2,onReady){const created=performance.now();let compileMs=0;const r2=createSkyRenderer(gl,ok=>{compileMs=Math.round(performance.now()-created);onReady(ok)});gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);const state=createSkyState();let clock2=0;const blit=program(gl,TRI,BLIT,"sky blit");const blitU=locations(gl,blit);const amb=program(gl,TRI,AMB,"ambient");const ambU=locations(gl,amb);const target2d=(w3,h)=>{const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,w3,h);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);const fbo=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);complete(gl,"sky target");return{tex,fbo,w:w3,h}};let band=target2d(1,1);const face=target2d(CUBE_PX,CUBE_PX);const cube=gl.createTexture();gl.bindTexture(gl.TEXTURE_CUBE_MAP,cube);gl.texStorage2D(gl.TEXTURE_CUBE_MAP,Math.log2(CUBE_PX)+1,gl.RGBA8,CUBE_PX,CUBE_PX);gl.texParameteri(gl.TEXTURE_CUBE_MAP,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_CUBE_MAP,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_CUBE_MAP,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_CUBE_MAP,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);const cubeFbo=gl.createFramebuffer();const ambient=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,ambient);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA16F,3,1);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);const ambFbo=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,ambFbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,ambient,0);complete(gl,"sky ambient");let scale=1;const st={k:1,w:0,h:0,cubeDraws:0,cubeMs:0,cubeAt:[]};const flat=()=>{gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);gl.disable(gl.SCISSOR_TEST);gl.depthMask(false);gl.colorMask(true,true,true,true);gl.bindVertexArray(null)};const render=(cam,w3,h,into)=>{r2.target=into;gl.bindFramebuffer(gl.FRAMEBUFFER,into);r2.render(w3,h,clock2%CLOUD_CLOCK_WRAP,state.current,cam,state.drift.wind,state.drift.evolution);r2.target=null};const cubeFrom=()=>{const ready=r2.ready;if(!ready||!state.moved())return false;const t0=performance.now();flat();CUBE_FACE_CAMERAS.forEach((cam,i)=>{render(cam,CUBE_PX,CUBE_PX,face.fbo);gl.bindFramebuffer(gl.FRAMEBUFFER,cubeFbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_CUBE_MAP_POSITIVE_X+i,cube,0);if(i===0&&!st.cubeDraws)complete(gl,"sky cube");gl.viewport(0,0,CUBE_PX,CUBE_PX);gl.useProgram(blit);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,face.tex);gl.uniform1i(blitU("uT"),0);gl.uniform1f(blitU("uFlip"),1);gl.drawArrays(gl.TRIANGLES,0,3)});gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_CUBE_MAP,cube);gl.generateMipmap(gl.TEXTURE_CUBE_MAP);gl.bindFramebuffer(gl.FRAMEBUFFER,ambFbo);gl.viewport(0,0,3,1);gl.useProgram(amb);gl.uniform1i(ambU("uC"),0);gl.drawArrays(gl.TRIANGLES,0,3);gl.bindFramebuffer(gl.FRAMEBUFFER,null);st.cubeDraws++;st.cubeAt.push(performance.now());if(st.cubeAt.length>64)st.cubeAt.shift();st.cubeMs=performance.now()-t0;return true};return{get ready(){return r2.ready},cube,ambient,noise:r2.noise,current:state.current,set(sky,hours){state.set(sky,hours);r2.rays=sky?.rays??0},get scale(){return scale},set scale(k){scale=k},draw(view2,eyeAbove,t=clock2){state.step(Math.min(.1,Math.max(0,t-clock2)));clock2=t;const rad2=Math.PI/180;const dip=Math.sqrt(2*Math.max(1,eyeAbove)/R_EARTH2);const cam={yaw:view2.yaw*rad2,pitch:view2.pitch*rad2+dip,fov:view2.fov*rad2};const cw=canvas2.width;const ch=canvas2.height;flat();cubeFrom();const night=state.current.sunElevation<-6*Math.PI/180;const k=Math.min(1,night?Math.max(scale,.5):scale);const w3=Math.max(1,Math.round(cw*k));const h=Math.max(1,Math.round(ch*k));if(band.w!==w3||band.h!==h){gl.deleteTexture(band.tex);gl.deleteFramebuffer(band.fbo);band=target2d(w3,h)}st.k=k;st.w=w3;st.h=h;render(cam,w3,h,band.fbo);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cw,ch);gl.useProgram(blit);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,band.tex);gl.uniform1i(blitU("uT"),0);gl.uniform1f(blitU("uFlip"),0);gl.drawArrays(gl.TRIANGLES,0,3);gl.depthMask(true)},water(){const s=state.current;const se=Math.sin(s.sunElevation);return{t:performance.now()/1e3%4096,wind:s.wind,rain:s.rain,cover:s.cloudCover,bortle:s.celestial.bortle,milkyWay:s.celestial.milkyWay,starF:1-smooth01(-.22,-.08,se),day:smooth01(-.17,.14,se),sunVis:1-smooth01(.55,.95,s.cloudCover)}},day:()=>smooth01(-.17,.14,Math.sin(state.current.sunElevation)),state(){const t=st.cubeAt;const span=t.length>1?(t[t.length-1]-t[0])/1e3:0;return{compileMs,k:Number(st.k.toFixed(3)),size:[st.w,st.h],cubeDraws:st.cubeDraws,cubePerSecond:span>0?Number(((t.length-1)/span).toFixed(2)):0}},cubeCost(){const px=new Uint8Array(4);state.touch();const a=performance.now();cubeFrom();gl.bindFramebuffer(gl.FRAMEBUFFER,ambFbo);gl.readPixels(0,0,1,1,gl.RGBA,gl.HALF_FLOAT,new Uint16Array(4));gl.bindFramebuffer(gl.FRAMEBUFFER,null);void px;return Number((performance.now()-a).toFixed(1))},ambientColours(){const out=new Float32Array(12);gl.bindFramebuffer(gl.FRAMEBUFFER,ambFbo);gl.readPixels(0,0,3,1,gl.RGBA,gl.FLOAT,out);gl.bindFramebuffer(gl.FRAMEBUFFER,null);return[0,1,2].map(i=>[...out.slice(i*4,i*4+3)].map(x=>Number(x.toFixed(3))))}}}var MOON_RELATIVE=.15;var clamp017=v=>Math.min(1,Math.max(0,v));var smoothstep=(e0,e1,x)=>{const t=clamp017((x-e0)/(e1-e0));return t*t*(3-2*t)};var decode=c=>c<=.04045?c/12.92:Math.pow((c+.055)/1.055,2.4);function dirFromAngles(elevation,azimuth){const ce=Math.cos(elevation);return[ce*Math.sin(azimuth),Math.sin(elevation),ce*Math.cos(azimuth)]}function normalizedColor(display){const lin=[decode(display[0]),decode(display[1]),decode(display[2])];const m=Math.max(lin[0],lin[1],lin[2],1e-6);return[lin[0]/m,lin[1]/m,lin[2]/m]}function toView(d,cam){const cy=Math.cos(cam.yaw),sy=Math.sin(cam.yaw);const x=d[0]*cy-d[2]*sy,z0=d[0]*sy+d[2]*cy;const cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch);return[x,d[1]*cp-z0*sp,d[1]*sp+z0*cp]}function celestial(elevation,azimuth,cam,aspect,color,visibility,scale){const direction2=dirFromAngles(elevation,azimuth);const view2=toView(direction2,cam);const t=Math.tan(cam.fov/2);const z=Math.max(view2[2],1e-4);return{direction:direction2,elevation,azimuth,view:view2,screen:{x:view2[0]/(z*t*aspect)*.5+.5,y:.5-view2[1]/(z*t)*.5,inFront:view2[2]>0},color,visibility,intensity:visibility*scale}}function celestialLights(s,camera,aspect){const sunY=Math.sin(s.sunElevation);const dayF=smoothstep(-.17,.14,sunY);const nightF=1-dayF;const sunsetF=smoothstep(.35,.02,Math.abs(sunY));const gloom=clamp017(Math.max(s.rain,Math.max(s.snow*.5,s.wind*.7)));const sunVis=smoothstep(-.06,.06,sunY)*clamp017(1-s.cloudCover*.75-gloom*.95);const sunDisplay=[1+(1.05-1)*sunsetF,.98+(.6-.98)*sunsetF,.92+(.3-.92)*sunsetF];const sun=celestial(s.sunElevation,s.sunAzimuth,camera,aspect,normalizedColor(sunDisplay),sunVis,1);const moonUp=smoothstep(-.03,.03,Math.sin(s.moonElevation));const moonVis=moonUp*clamp017(1-s.cloudCover*.9-gloom);const eclipse=clamp017(s.moonEclipse??0);const moon=celestial(s.moonElevation,s.moonAzimuth,camera,aspect,normalizedColor([1,.96-.5*eclipse,.88-.62*eclipse]),moonVis,MOON_RELATIVE*s.moonPhase*(.4+.6*nightF)*(1-.9*eclipse));const key2=sun.intensity<=0&&moon.intensity<=0?null:sun.intensity>=moon.intensity?"sun":"moon";return{sun,moon,key:key2}}var RAD3=Math.PI/180;var direction=(elevation,azimuth)=>{const c=Math.cos(elevation);return[c*Math.sin(azimuth),Math.sin(elevation),-c*Math.cos(azimuth)]};function lightAt(s){const ls=celestialLights({...s,sunAzimuth:s.sunBearing*RAD3,moonAzimuth:s.moonBearing*RAD3},{yaw:0,pitch:0,fov:1},1);const key2=ls.key?ls[ls.key]:null;const d=key2?direction(key2.elevation,key2.azimuth):[0,1,0];const v=[d[0],Math.max(d[1],.03),d[2]];const l=Math.hypot(v[0],v[1],v[2]);return{dir:[v[0]/l,v[1]/l,v[2]/l],sun:key2?key2.color.map(x=>x*key2.intensity):[0,0,0]}}var FOG_M=1500;function weatherOf(s){return{vis:s.visibility,fogK:(s.haze*8+s.rain*2+s.snow*4)/FOG_M,thunder:s.thunder,rain:s.rain,snow:s.snow}}var EYE=1.7;var MAP_M=4e3;var DRIFT_FPS=15;var touch3=typeof matchMedia==="function"&&matchMedia("(pointer: coarse)").matches;var same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);var resolve3=(w3,found)=>{if(typeof w3==="string"){const p=found.find(q=>q.label===w3);return{x:p?.x??0,z:p?.z??0,name:w3}}const a=w3.angle*Math.PI/180;return{x:w3.distance*Math.cos(a),z:w3.distance*Math.sin(a)}};function createRenderer(canvas2,mark2=()=>{}){const gl=canvas2.getContext("webgl2",{antialias:false});if(!gl){problem("WebGL2 is not available",true);throw new Error("WebGL2 is not available")}canvas2.addEventListener("webglcontextlost",e=>{e.preventDefault();problem("the graphics context was lost",true)});let last=null;let changed=[];let view2={yaw:0,pitch:0,fov:60};const notes=[];const levels=createLevels(gl,mark2);const shade=createShade(gl,levels.textures);const mesh=createMesh(gl,levels.textures,shade.textures);const gov=createGovernor(gl,touch3,()=>{applySky();dirty=true});const sky=createSky(gl,canvas2,ok=>{if(!ok)problem("the sky could not be compiled on this device");draw()});let light=lightAt(sky.current);let baked="";let lastBake=-1e9;let timer2=0;let eye=[0,0,0];let places=[];let easeUntil=0;let dirty=true;let frames=0;let busyMs=0;let lastAt=-1e9;let seaShows=true;let svKey="";let sv=null;const relight=(force=false)=>{const key2=`${light.dir.map(x=>x.toFixed(4))}`;if(!force&&key2===baked)return;const wait=lastBake+200-performance.now();if(!force&&wait>0){if(!timer2)timer2=window.setTimeout(()=>{timer2=0;relight();draw()},wait);return}shade.bake(light.dir);baked=key2;lastBake=performance.now()};const world=config2=>{const sea=config2.sea;const k=JSON.stringify(config2.land);if(!sv||k!==svKey){sv=levels.survey(config2.land,MAP_M);svKey=k}let low=Infinity;for(const v of sv.h)if(v<low)low=v;seaShows=sea>low;const found=[peak(sv,sea),...lakes(sv,sea)].filter(p=>p!==null);const at3=resolve3(config2.place,found);notes.length=0;notes.push(...sv.notes,...levels.bake(config2.land,[at3.x,at3.z]).notes);if(at3.name==="peak"){const pts=[];for(let dx=-30;dx<=30;dx++)for(let dz=-30;dz<=30;dz++)pts.push([at3.x+dx,at3.z+dz]);const hs=levels.sample(pts);let j=0;hs.forEach((v,i)=>{if(v>hs[j])j=i});[at3.x,at3.z]=pts[j];const top=found.find(p=>p.label==="peak");if(top)[top.x,top.z]=[at3.x,at3.z];levels.bake(config2.land,[at3.x,at3.z])}const spots=[{label:"centre",x:0,z:0},...found,{label:"above",x:0,z:0}];const ground=levels.sample([...spots.map(p=>[p.x,p.z]),[at3.x,at3.z]]);const stand=i=>Math.max(ground[i],sea)+EYE;const lake=p=>p.label.startsWith("lake");places=spots.map((p,i)=>({...p,y:p.label==="above"?Math.max(ground[0],sea)+2*MAP_M:lake(p)?sea+EYE:stand(i)}));const named=places.find(p=>p.label===at3.name);eye=[at3.x,named?named.y:stand(spots.length),at3.z];mesh.bake([at3.x,at3.z]);light=lightAt(sky.current);relight(true)};let clock2=0;const draw=(t=clock2)=>{clock2=t;const a=performance.now();gov.begin();dirty=false;frames++;const dpr=Math.min(window.devicePixelRatio||1,gov.knobs.dpr);const w3=Math.max(1,Math.round(canvas2.clientWidth*dpr));const h=Math.max(1,Math.round(canvas2.clientHeight*dpr));if(canvas2.width!==w3||canvas2.height!==h){canvas2.width=w3;canvas2.height=h}sky.scale=gov.knobs.sky;sky.draw(view2,eye[1]-Math.max(0,last?.sea??0),t);light=lightAt(sky.current);const weather=weatherOf(sky.current);const wx={...sky.water(),t:t%4096,vis:weather.vis,fogK:weather.fogK,thunder:weather.thunder,pRain:weather.rain,pSnow:weather.snow};mesh.draw(eye[1],[eye[0],eye[2]],light,view2,w3,h,sky,last?.sea??0,wx,gov.knobs.fall);gov.end(a);busyMs+=performance.now()-a};const applySky=()=>{const c=last?.sky;sky.set(gov.knobs.rays?c:{...c,rays:0},last?.time??12);easeUntil=performance.now()+1e4};const drifting=()=>{const w3=sky.water();return seaShows||w3["cover"]>.01||w3["starF"]>.01};const falling=()=>{const wx=weatherOf(sky.current);return wx.rain>.001||wx.snow>.001||wx.thunder>.001||performance.now()<easeUntil};const setConfig=config2=>{const next=[["land",config2.land,last?.land],["sea",config2.sea,last?.sea],["place",config2.place,last?.place],["sky",config2.sky,last?.sky],["time",config2.time,last?.time]];changed=next.filter(([,a,b])=>!last||!same(a,b)).map(([n])=>n);last=config2;if(changed.includes("sky")||changed.includes("time"))applySky();if(changed.includes("land")||changed.includes("place"))world(config2);else if(changed.includes("time")){light=lightAt(sky.current);relight()}dirty=true;draw();return changed};return{setConfig,setView(v){view2=v;dirty=true},invalidate(){dirty=true},tick(ms){if(dirty||falling()||ms-lastAt>=1e3/DRIFT_FPS-2&&drifting()){lastAt=ms;draw(ms/1e3)}},tier(pin){if(pin!==void 0)gov.pin(pin);return gov.tier},hold(down){gov.hold(down)},tris:mesh.tris,sample(points){return levels.sample(points)},shadeMs(){const px=new Uint8Array(4);const a=performance.now();shade.bake(light.dir);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);return Number((performance.now()-a).toFixed(1))},state(){return{phase:"ready",eye:[eye[0],eye[1],eye[2]],places,notes:[...notes,...limits,...problems],sky:sky.state(),tier:{n:gov.tier,pinned:gov.pinned,timer:gov.timer,...gov.knobs},frames,busyMs:Number(busyMs.toFixed(1))}},skyNow:()=>sky.current,changed:()=>changed,view:()=>view2,draw,perf(n=30){const px=new Uint8Array(4);const med=f3=>{const t=[];for(let i=0;i<n;i++){const a=performance.now();f3();gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);t.push(performance.now()-a)}t.sort((x,y)=>x-y);return Number((t[t.length>>1]??0).toFixed(1))};const all=med(draw);const only=med(()=>{sky.scale=gov.knobs.sky;sky.draw(view2,eye[1]-Math.max(0,last?.sea??0))});return{draw:all,sky:only,cube:sky.cubeCost()}},mem(){const mb=b=>Number((b/1048576).toFixed(2));const[sw,sh]=sky.state().size;const cube=128*128*4*(6*(4/3)+1);const parts={canvas:mb(canvas2.width*canvas2.height*8),levels:mb(levels.bytes()),shade:mb(shade.bytes()),mesh:mb(mesh.bytes()),sky:mb(sw*sh*4),cube:mb(cube),particles:0};return{total:Number(Object.values(parts).reduce((x,y)=>x+y,0).toFixed(1)),...parts,survey:mb(sv?.h.byteLength??0)}}}}var shut=null;var pickerOpen=()=>shut!==null;function openPicker(p){shut?.();const root=el("div","glass picker");root.setAttribute("role","dialog");root.setAttribute("aria-label",p.title);const head=el("div","dhead");const x=el("button","ico","\xD7");x.type="button";x.setAttribute("aria-label","close");head.append(el("h2","",p.title),x);const search=el("input","search");search.type="search";search.placeholder="Search";search.setAttribute("aria-label","search");const tabs=el("div","tabs");const list=el("div","plist");root.append(head,search,tabs,list);const start2=p.tabs.findIndex(([,items2])=>items2.some(i=>i.id===p.current));let tab=Math.max(0,start2);let query="";let seen=null;let timer2=0;const preview=it=>{if(seen?.id===it.id)return;seen=it;p.preview(it.id);for(const b of list.children)b.classList.toggle("hi",b.dataset["id"]===it.id);say(`Previewing ${it.name}`,[["Keep",()=>end(true)],["Cancel",()=>end(false)]])};const end=keep=>{clearTimeout(timer2);shut=null;root.remove();removeEventListener("keydown",key2,true);clear();if(keep&&seen)p.keep(seen.id);else if(seen)p.restore();p.done?.()};const key2=e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();end(false)}};addEventListener("keydown",key2,true);shut=()=>end(false);x.onclick=()=>end(false);const fill2=()=>{list.replaceChildren();const q=query.trim().toLowerCase();const items2=(p.tabs[tab]?.[1]??[]).filter(i=>!q||`${i.name} ${i.help}`.toLowerCase().includes(q));for(const it of items2){const b=el("button","item");b.type="button";b.dataset["id"]=it.id;if(it.id===p.current)b.classList.add("cur");if(it.id===seen?.id)b.classList.add("hi");b.append(el("span","nm",it.name),el("span","one",it.help));b.onclick=()=>{clearTimeout(timer2);preview(it)};b.onpointerenter=e=>{if(e.pointerType!=="mouse")return;clearTimeout(timer2);timer2=window.setTimeout(()=>preview(it),140)};list.append(b)}if(!items2.length)list.append(el("div","none","Nothing matches"))};const drawTabs=()=>{tabs.replaceChildren();p.tabs.forEach(([name],i)=>{const b=el("button","btn chip",name);b.type="button";b.classList.toggle("on",i===tab);b.onclick=()=>{tab=i;drawTabs();fill2()};tabs.append(b)});tabs.hidden=p.tabs.length<2};search.oninput=()=>{query=search.value;fill2()};drawTabs();fill2();document.body.append(root);search.focus({preventScroll:true});list.querySelector(".cur")?.scrollIntoView({block:"nearest"})}function presetRow(open){const btn=el("button","btn name");btn.type="button";btn.onclick=open;return{row:row("Preset",btn),show:name=>{btn.textContent=name}}}var SOURCES2=["source"];var STEPS=["filter","merge"];var at2=(root,loc)=>loc.reduce((cur,t)=>cur[t],root);var op=st=>OPS[st.op];var short=label=>sentence(label.replace(/\s*\(.*$/,""));var nameOf=d=>sentence(d.name);var decimals=q=>(String(q.step??1).split(".")[1]??"").length;var fmt=(q,v)=>{const f3=x=>String(+x.toFixed(decimals(q)));return isRange(v)?`${f3(v[0]??0)}\u2013${f3(v[1]??0)}`:typeof v==="number"?f3(v):String(v)};var DEFAULT_WITH=[{op:"noise",type:"gradient",scale:313,octaves:2,gain:.5},{op:"gullies"}];function fill(raw){const d=op(raw);const out={op:raw.op};if(d.seeded||raw.seed!==void 0)out.seed=raw.seed??0;for(const q of d.params)out[q.n]=raw[q.n]??q.def;if(d.multi)out.lands=(raw.lands??[DEFAULT_WITH]).map(l=>l.map(fill));else if(d.group==="merge")out.with=(raw.with??d.defaultWith??DEFAULT_WITH).map(fill);return out}var newStep=(id,seed)=>fill({op:id,...seed===void 0?{}:{seed}});var items=groups=>groups.map(g=>[GROUP_NAMES[g]??g,Object.values(OPS).filter(d=>d.group===g).map(d=>({id:d.op,name:nameOf(d),help:d.help}))]);var presets=TEMPLATES.map(t=>{const c=toConfig(t.config).config;return{name:t.name,land:c.land,sea:c.sea}});var key=(land,sea)=>JSON.stringify({land,sea});var presetKeys=presets.map(p=>key(p.land,p.sea));function createLand(host,page){const open=new Set;const body=el("div","landrows");host.append(body);let sea=null;let seaWrite=()=>{};const preset=presetRow(()=>choosePreset());const land=()=>page.config().land;const edit=(f3,then=true)=>{const root=structuredClone(land());f3(root);page.setLand({land:root});if(then)render()};let pending=null;const later=f3=>{if(!pending)requestAnimationFrame(()=>{const g=pending;pending=null;g?.()});pending=f3};const undo=(text,was)=>say(text,[["Undo",()=>{page.setLand(was);clear();render();sync()}]],9e3);const snap=()=>({land:structuredClone(land()),sea:page.config().sea});const choosePreset=()=>{const was=snap();const custom=!presetKeys.includes(key(was.land,was.sea));openPicker({title:"Preset",tabs:[["Preset list",presets.map(p=>({id:p.name,name:p.name,help:landName(p.land)}))]],current:presets[presetKeys.indexOf(key(was.land,was.sea))]?.name,preview:id=>{const p=presets.find(x=>x.name===id);if(p)page.setLand({land:structuredClone(p.land),sea:p.sea})},restore:()=>page.setLand(was),keep:id=>{if(custom)undo(`Preset ${id}`,was)},done:()=>{render();sync()}})};const chooseStep=(loc,k)=>{const was=snap();const first=k===0;const current=k===void 0?void 0:at2(was.land,loc)[k]?.op;openPicker({title:k===void 0?"Add step":"Change step",tabs:items(first?SOURCES2:STEPS),...current?{current}:{},preview:id=>edit(root=>{const l=at2(root,loc);const st=newStep(id,k===void 0?void 0:l[k]?.seed);if(k===void 0)l.push(st);else l[k]=st},false),restore:()=>page.setLand(was),keep:()=>{},done:render})};const stepSlider=(st,q,set,toggle)=>{const r2=el("div","srow");const v0=st[q.n]??q.def;const out=el("button","val");out.type="button";const rng=isRange(v0);out.title=rng?"One value instead of a range":"A range instead of one value";out.setAttribute("aria-label",`${short(q.label)}: ${rng?"range, make it one value":"one value, make it a range"}`);out.onclick=toggle;const box=el("div",rng?"dual":"one");const s=slider({label:short(q.label),min:q.min??0,max:q.max??1,step:q.step??1,value:v0,input:vs=>{const v=rng?q.polar==="sector"?vs:vs.sort((a,b)=>a-b):vs[0];st[q.n]=v;out.textContent=fmt(q,v);later(()=>set(v))}});out.textContent=fmt(q,v0);box.append(...s.inputs);r2.append(el("span","lab",short(q.label)),out,box);return r2};const control=(loc,k,st,q,digest)=>{if(q.options){const r2=row(short(q.label),...q.options.map(o=>{const b=chip(sentence(o),()=>{edit(root=>{at2(root,loc)[k][q.n]=o})});lit(b,(st[q.n]??q.def)===o);return b}));r2.classList.add("wrap");return r2}const set=v=>edit(root=>{at2(root,loc)[k][q.n]=v},false);const toggle=()=>edit(root=>{const s=at2(root,loc)[k];const v=s[q.n]??q.def;if(isRange(v))s[q.n]=v.reduce((a,b)=>a+b,0)/2;else{const w3=((q.max??1)-(q.min??0))*.1;const m=v;s[q.n]=[Math.max(q.min??m,m-w3),Math.min(q.max??m,m+w3)];s.seed??=0}});return stepSlider(st,q,v=>{set(v);digest()},toggle)};const landRows=(loc,depth,union)=>{const box=el("div",depth?"land sub":"land");const list=at2(land(),loc);for(const[k,st]of list.entries())box.append(stepRow(loc,k,st,depth,k===0?union:void 0));const add=el("button","row addrow","Add step");add.type="button";add.onclick=()=>chooseStep(loc);box.append(add);return box};const stepRow=(loc,k,shared,depth,union)=>{const st={...shared};const d=op(st);const id=`${loc.join(".")}#${k}`;const wrap2=el("div","step");wrap2.dataset["k"]=String(k);const head=el("div","row srowh");const grip=el("button","ico grip","\u2807");grip.type="button";grip.setAttribute("aria-label","Move step");grip.setAttribute("aria-keyshortcuts","Alt+ArrowUp Alt+ArrowDown");grip.dataset["at"]=id;grip.disabled=k===0;const text=el("button","stext");text.type="button";text.setAttribute("aria-expanded",String(open.has(id)));const name=el("span","nm",nameOf(d));const dg=el("span","dg");const digest=()=>{const bits=d.params.slice(0,4).map(q=>`${short(q.label)} ${fmt(q,st[q.n]??q.def)}`);dg.textContent=d.multi?`${st.lands?.length??0} lands, ${st["how"]}`:bits.join(" \xB7 ")};digest();text.append(name,dg);text.onclick=()=>{if(open.has(id))open.delete(id);else open.add(id);render()};head.append(grip,text);if(k>0){const sw=el("button","switch");sw.type="button";sw.setAttribute("role","switch");sw.setAttribute("aria-label",`${nameOf(d)} on or off`);sw.setAttribute("aria-checked",String(!st.off));sw.onclick=()=>edit(root=>{const s=at2(root,loc)[k];if(s.off)delete s.off;else s.off=true});head.append(sw)}if(st.off)wrap2.classList.add("off");drag(grip,wrap2,loc,k);grip.onkeydown=e=>{if(!e.altKey||e.key!=="ArrowUp"&&e.key!=="ArrowDown")return;e.preventDefault();const to=clamp(k+(e.key==="ArrowUp"?-1:1),1,at2(land(),loc).length-1);if(to===k)return;moveStep(loc,k,to);body.querySelector(`.grip[data-at="${loc.join(".")}#${to}"]`)?.focus()};wrap2.append(head);if(open.has(id)){const more=el("div","sbody");for(const q of d.params)more.append(control(loc,k,st,q,digest));if(d.seeded||st.seed!==void 0){const n=el("input","num");n.type="number";n.min="0";n.step="1";n.value=String(st.seed??0);n.setAttribute("aria-label","seed");const setSeed=v=>later(()=>edit(root=>{at2(root,loc)[k].seed=Math.max(0,Math.floor(v)||0)},false));n.oninput=()=>setSeed(Number(n.value));more.append(row("Seed",n,chip("Shuffle",()=>{const v=Math.floor(Math.random()*1e3);n.value=String(v);setSeed(v)})))}const help=el("p","help",d.help);if(d.by&&d.by!=="ours"){help.append(" ");if(d.link){const a=el("a","",d.by);a.href=d.link;a.target="_blank";a.rel="noopener";help.append(a)}else help.append(`(${d.by})`)}more.append(help);const acts=row("",chip("Change",()=>chooseStep(loc,k)));acts.classList.add("acts");if(union&&union.count>1&&k===0){acts.querySelector(".ctl")?.append(chip("Delete land",()=>removeLand(union.at,union.k,union.i,nameOf(d))))}else if(k>0)acts.querySelector(".ctl")?.append(chip("Delete",()=>removeStep(loc,k,nameOf(d))));more.append(acts);if(st.with)more.append(landRows([...loc,k,"with"],depth+1));if(st.lands){for(const i of st.lands.keys())more.append(landRows([...loc,k,"lands",i],depth+1,{i,count:st.lands.length,at:loc,k}));const add=el("button","row addrow","Add land");add.type="button";add.onclick=()=>edit(root=>{at2(root,loc)[k].lands.push([newStep("cone")])});more.append(add)}wrap2.append(more)}return wrap2};const removeStep=(loc,k,name)=>{const was=snap();edit(root=>{at2(root,loc).splice(k,1)});undo(`Deleted ${name}`,was)};const removeLand=(loc,k,i,name)=>{const was=snap();edit(root=>{at2(root,loc)[k].lands.splice(i,1)});undo(`Deleted land ${name}`,was)};const drag=(grip,wrap2,loc,k)=>{grip.onpointerdown=e=>{if(e.button||k===0)return;e.preventDefault();const sibs=[...wrap2.parentElement?.children??[]].filter(c=>c.classList.contains("step"));const rects=sibs.map(c=>c.getBoundingClientRect());const y0=e.clientY;let to=k;wrap2.classList.add("lift");const move=m=>{const dy=m.clientY-y0;const mid=(rects[k]?.top??0)+(rects[k]?.height??0)/2+dy;to=clamp(sibs.reduce((n,_,j)=>n+(j!==k&&j>0&&(rects[j]?.top??0)+(rects[j]?.height??0)/2<mid?1:0),0)+1,1,sibs.length-1);wrap2.style.transform=`translateY(${dy}px)`};const up=u=>{removeEventListener("pointermove",move);removeEventListener("pointerup",up);removeEventListener("pointercancel",up);wrap2.classList.remove("lift");wrap2.style.transform="";if(u.type==="pointerup"&&to!==k)moveStep(loc,k,to)};addEventListener("pointermove",move);addEventListener("pointerup",up);addEventListener("pointercancel",up)}};const moveStep=(loc,k,to)=>edit(root=>{const l=at2(root,loc);const[s]=l.splice(k,1);if(s)l.splice(to,0,s)});const seaValue=el("output");const sync=()=>{const c=page.config();const here=presetKeys.indexOf(key(c.land,c.sea));preset.show(presets[here]?.name??"Custom");if(sea&&document.activeElement!==sea)seaWrite(c.sea);seaValue.textContent=`${Math.round(c.sea)} m`};function render(){if(pickerOpen())return;const top=body.parentElement?.closest(".dbody")?.scrollTop??0;const ss=slider({label:"Sea level",min:-500,max:1500,step:5,value:0,input:([v])=>{later(()=>page.setLand({sea:v??0}));sync()}});sea=ss.inputs[0]??null;seaWrite=ss.write;const seaRow=row("Sea level",...ss.inputs,seaValue);seaRow.classList.add("slide");body.replaceChildren(preset.row,seaRow,landRows([],0));sync();const sc=body.parentElement?.closest(".dbody");if(sc)sc.scrollTop=top}w()["__land"]={render,edit,choosePreset,chooseStep,moveStep,open,snap};return{render,sync}}var w=()=>window;var DETENTS=[.5,.88];var when=iso=>new Date(iso).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});var PRESETS=WEATHER_PRESETS2;var values=w3=>{const p=(typeof w3==="string"?PRESETS[w3]:w3)??PRESETS["clear"]??{};return{cloudCover:p.cloudCover??0,precipitation:p.precipitation??0,precipitationType:p.precipitationType??"rain",windSpeed:p.windSpeed??0,visibility:p.visibility??30,thunder:p.thunder??0}};var celestial2=c=>{const p=(typeof c==="string"?CELESTIAL_PRESETS2[c]:c)??{};return{...p,bortle:p.bortle??6,meteors:p.meteors??0,aurora:p.aurora??0}};var matching=w3=>Object.keys(PRESETS).find(id=>{const p=values(id);return["cloudCover","precipitation","precipitationType","windSpeed","visibility"].every(k=>p[k]===w3[k]||k==="precipitationType"&&!p.precipitation&&!w3.precipitation)});var mmOf=pos=>pos<=0?0:.1*1e3**((pos-1)/99);var posOfMm=mm=>mm<.05?0:1+99*Math.log10(Math.min(mm,100)/.1)/3;var kmOf=pos=>.05*6e3**(pos/100);var posOfKm=km=>100*Math.log10(clamp(km,.05,300)/.05)/Math.log10(6e3);var pct=x=>`${Math.round(x*100)}%`;function createSheet(page){const sheet2=el("div","glass");sheet2.id="sheet";sheet2.setAttribute("role","dialog");sheet2.setAttribute("aria-label","settings");const head=el("div","dhead");const grab=el("div","grab");const close=el("button","ico","\xD7");close.type="button";close.setAttribute("aria-label","close");head.append(grab,close);const body=el("div","dbody");sheet2.append(head,body);const refreshers=[];const section=title=>{const s=el("section","psec");const h=el("h3","pt",title);h.id=`sec-${title.toLowerCase()}`;s.setAttribute("aria-labelledby",h.id);s.append(h);body.append(s);return s};const place=section("Place");const placeRow=row("");place.append(placeRow);refreshers.push(()=>{const here=page.config().place;const labels=page.places();const lakes2=labels.filter(l=>l.startsWith("lake"));placeRow.querySelector(".ctl")?.replaceChildren(...labels.map(l=>{const name=l.startsWith("lake")?lakes2.length>1?`Lake ${l.slice(5)}`:"Lake":l[0]?.toUpperCase()+l.slice(1);const b=chip(name,()=>page.go(l));lit(b,typeof here==="string"?here===l:l==="centre"&&here.distance===0);return b}))});const sky=section("Sky");const cfg=()=>page.config().sky??{};const setWeather=o=>page.setSky({...cfg(),weather:{...values(cfg().weather),...o}});const setCel=o=>{const{label:_l,id:_i,milkyWay:_m,...rest}=celestial2(cfg().celestial);page.setSky({...cfg(),celestial:{...rest,...o}})};const describe=id=>{const p=values(id);return`${pct(p.cloudCover)} cloud${p.precipitation?`, ${p.precipitationType}`:""}${p.thunder>.5?", thunder":""}`};const preset=presetRow(()=>{const was=cfg().weather;openPicker({title:"Preset",tabs:[["Preset list",Object.keys(PRESETS).map(id=>({id,name:PRESETS[id].label??id,help:describe(id)}))]],current:matching(values(was)),preview:id=>page.setSky({...cfg(),weather:id}),restore:()=>page.setSky({...cfg(),weather:was}),keep:()=>{},done:()=>{for(const f3 of refreshers)f3()}})});sky.append(preset.row);refreshers.push(()=>{const hit=matching(values(cfg().weather));preset.show(hit?PRESETS[hit].label??hit:"Custom")});const slider2=(label,lo,hi,step,get,set,show,to,from)=>{const out=el("output");const s=slider({label,min:lo,max:hi,step,value:0,input:([v])=>{out.textContent=show(v??0);set(v??0)},...to?{to}:{},...from?{from}:{}});const r2=row(label,...s.inputs,out);r2.classList.add("slide");refreshers.push(()=>{s.write(get());out.textContent=show(get())});sky.append(r2);return r2};const mm=x=>`${x<1?x.toFixed(2):x<10?x.toFixed(1):Math.round(x)} mm/h`;slider2("Cloud cover",0,1,.01,()=>values(cfg().weather).cloudCover,v=>setWeather({cloudCover:v}),pct);const pr=slider2("Precipitation",0,100,1,()=>values(cfg().weather).precipitation,v=>setWeather({precipitation:v}),v=>v?mm(v):"off",p=>+mmOf(p).toPrecision(2),posOfMm);const kinds=["rain","snow"].map(k=>[k,chip(k==="rain"?"Rain":"Snow",()=>setWeather({precipitationType:k}))]);const kindRow=el("div","kinds");kindRow.append(...kinds.map(([,b])=>b));pr.querySelector(".ctl")?.append(kindRow);refreshers.push(()=>{for(const[k,b]of kinds)lit(b,values(cfg().weather).precipitationType===k)});slider2("Wind",0,30,.5,()=>values(cfg().weather).windSpeed,v=>setWeather({windSpeed:v}),v=>v?`${v.toFixed(v%1?1:0)} m/s`:"off");slider2("Visibility",0,100,1,()=>values(cfg().weather).visibility,v=>setWeather({visibility:v}),km=>km<1?`${Math.round(km*1e3)} m`:`${km<10?km.toFixed(1):Math.round(km)} km`,p=>+kmOf(p).toPrecision(2),posOfKm);slider2("Thunder",0,1,.01,()=>values(cfg().weather).thunder,v=>setWeather({thunder:v}),v=>v?pct(v):"off");slider2("Light pollution",1,9,1,()=>celestial2(cfg().celestial).bortle,v=>setCel({bortle:v}),v=>String(Math.round(v)));slider2("Aurora",0,1,.01,()=>celestial2(cfg().celestial).aurora,v=>setCel({aurora:v}),v=>v?pct(v):"off");slider2("Meteors",0,1e4,50,()=>celestial2(cfg().celestial).meteors,v=>setCel({meteors:v}),v=>v?`${Math.round(v)}/h`:"off");slider2("Sunbeams",0,1,.01,()=>cfg().rays??0,v=>page.setSky({...cfg(),rays:v}),v=>v?pct(v):"off");slider2("Contrails",0,1,.01,()=>Number(cfg().contrails??0),v=>page.setSky({...cfg(),contrails:v}),v=>v?pct(v):"off");const land=section("Land");const editor=createLand(land,page);refreshers.push(editor.sync);const renderLand=editor.render;const about=section("About");const reload=chip("Reload",()=>location.reload());about.append(row(`Built ${when(page.built)}`,reload));const copyRow=row("");const report=el("textarea","report");report.readOnly=true;report.hidden=true;report.setAttribute("aria-label","report");const copy=chip("Copy report",async()=>{const text=JSON.stringify(page.report(),null,1);try{await navigator.clipboard.writeText(text);copy.textContent="Copied";setTimeout(()=>{copy.textContent="Copy report"},1800)}catch{report.value=text;report.hidden=false;report.select()}});copyRow.querySelector(".ctl")?.append(copy);about.append(copyRow,report);let newer=false;const checkNewer=async()=>{if(document.hidden)return;try{const t=await(await fetch(`built.txt?${Date.now()}`,{cache:"no-store"})).text();if(/^\d{4}-/.test(t)&&t.trim()!==page.built)newer=true}catch{}reload.textContent=newer?"Newer build":"Reload";lit(reload,newer)};const button=el("button","btn glass");button.id="sheetbtn";button.type="button";button.setAttribute("aria-label","settings");button.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>';const badge=el("span","badge");button.append(badge);const showBadge=()=>{badge.hidden=problems.length===0;badge.textContent=String(problems.length);button.title=problems.length?`${problems.length} problem${problems.length>1?"s":""}`:"settings"};onProblem(showBadge);showBadge();document.body.append(sheet2,button);const phone=matchMedia("(max-width: 699px)");let isOpen=false;let frac=DETENTS[0]??.5;const px=()=>Math.round(innerHeight*frac);const apply2=()=>{document.body.classList.toggle("sheet-open",isOpen);const s=document.documentElement.style;s.setProperty("--col",!phone.matches&&isOpen?"360px":"0px");s.setProperty("--inset",phone.matches&&isOpen?`${px()}px`:"0px");sheet2.style.height=phone.matches?`${px()}px`:""};const open=()=>{isOpen=true;for(const f3 of refreshers)f3();renderLand();apply2();void checkNewer();close.focus({preventScroll:true})};const shut2=()=>{const inside=sheet2.contains(document.activeElement);isOpen=false;apply2();if(inside)button.focus({preventScroll:true})};addEventListener("keydown",e=>{if(e.key==="Escape"&&isOpen&&!e.defaultPrevented)shut2()});button.onclick=open;close.onclick=shut2;phone.onchange=apply2;addEventListener("resize",apply2);let g=null;grab.addEventListener("pointerdown",e=>{grab.setPointerCapture(e.pointerId);g={y:e.clientY,h:px()};sheet2.classList.add("drag")});grab.addEventListener("pointermove",e=>{if(!g)return;frac=clamp((g.h-(e.clientY-g.y))/innerHeight,.05,.92);apply2()});const release=()=>{if(!g)return;g=null;sheet2.classList.remove("drag");const all=[0,...DETENTS];const near=all.reduce((a,b)=>Math.abs(b-frac)<Math.abs(a-frac)?b:a);if(near===0){frac=DETENTS[0]??.5;shut2()}else{frac=near;apply2()}};grab.addEventListener("pointerup",release);grab.addEventListener("pointercancel",release);apply2();setInterval(checkNewer,12e4);return{refresh(){if(isOpen)for(const f3 of refreshers)f3()},open,close:shut2,detent(n){if(n===0)return shut2();frac=DETENTS[n-1]??.5;open()}}}var PER=420;var RISE=5.5;var SET=18.5;function createTimeStrip(src){const box=el("div","glass");box.id="strip";const cv=el("canvas");cv.tabIndex=0;cv.setAttribute("role","slider");cv.setAttribute("aria-valuemin","0");cv.setAttribute("aria-valuemax","24");cv.setAttribute("aria-label","time of day");cv.title="time of day: drag, scroll or use the arrows";box.append(cv);document.body.append(box);const draw=()=>{const s=sized(cv);if(!s)return;const{c,w:w3,h}=s;const at3=src.time()/24;const n=24;const ink="#f3f6f9";const gold="#f2c46d";const edge=x=>clamp((Math.min(x,w3-x)-18)/30,0,1);for(let x=0;x<w3;x+=2){const hr=((at3+(x-w3/2)/PER)*24%24+24)%24;const day=clamp(Math.min(hr-RISE,SET-hr)/1.2+.5,0,1);const g=Math.round(14+day*226);c.fillStyle=`rgb(${g},${g},${g})`;c.fillRect(x,0,2,h)}c.globalCompositeOperation="difference";c.textAlign="center";c.textBaseline="alphabetic";c.font="12px system-ui, sans-serif";c.fillStyle=ink;c.strokeStyle=ink;c.lineWidth=1;for(let k=Math.floor((at3-w3/2/PER-1)*n);k<=(at3+w3/2/PER+1)*n;k++){const x=w3/2+(k/n-at3)*PER;if(x<-30||x>w3+30)continue;const major=(k%3+3)%3===0;const e=edge(x);c.globalAlpha=(major?.9:.45)*(.3+.7*e);c.beginPath();c.moveTo(x,h-3);c.lineTo(x,h-(major?11:7));c.stroke();const mid=clamp((Math.abs(x-w3/2)-12)/18,0,1);if(major&&e*mid>.03){c.globalAlpha=.9*e*mid;c.fillText(clock(k,false),x,h-15)}}c.globalAlpha=1;c.globalCompositeOperation="source-over";c.fillStyle=gold;for(let d=-1;d<=1;d++)for(const[hr,up]of[[RISE,true],[SET,false]]){const x=w3/2+(hr/24+d-at3)*PER;if(x<8||x>w3-8)continue;c.globalAlpha=.95*edge(x)**.5;c.beginPath();if(up){c.moveTo(x-4,9);c.lineTo(x+4,9);c.lineTo(x,3)}else{c.moveTo(x-4,3);c.lineTo(x+4,3);c.lineTo(x,9)}c.fill()}c.globalAlpha=1;c.strokeStyle=gold;c.lineWidth=2.5;c.beginPath();c.moveTo(w3/2,11);c.lineTo(w3/2,h-1);c.stroke()};const update=()=>{cv.setAttribute("aria-valuenow",src.time().toFixed(2));cv.setAttribute("aria-valuetext",clock(src.time(),true));draw()};const move=h=>src.set((h%24+24)%24);let glide=0;cv.addEventListener("keydown",e=>{const by=e.shiftKey?1:.25;if(e.key==="ArrowLeft"||e.key==="ArrowDown")move(src.time()-by);else if(e.key==="ArrowRight"||e.key==="ArrowUp")move(src.time()+by);else return;e.preventDefault();e.stopPropagation()});let drag=null;cv.addEventListener("pointerdown",e=>{cancelAnimationFrame(glide);cv.setPointerCapture(e.pointerId);drag={x:e.clientX,v:src.time(),last:e.clientX,at:performance.now(),speed:0}});cv.addEventListener("pointermove",e=>{if(!drag)return;const now=performance.now();const dt=Math.max(1,now-drag.at);drag.speed=.7*drag.speed+.3*(-(e.clientX-drag.last)/PER/dt);drag.last=e.clientX;drag.at=now;move(drag.v-(e.clientX-drag.x)/PER*24)});cv.addEventListener("pointerup",()=>{const d=drag;drag=null;if(!d||performance.now()-d.at>80||Math.abs(d.speed)<1e-5)return;let speed=d.speed*24;let t=performance.now();const go=now=>{const dt=now-t;t=now;move(src.time()+speed*dt);speed*=Math.exp(-dt/320);if(Math.abs(speed)>5e-5)glide=requestAnimationFrame(go)};glide=requestAnimationFrame(go)});cv.addEventListener("pointercancel",()=>{drag=null});cv.addEventListener("wheel",e=>{e.preventDefault();move(src.time()+(Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY)/60)},{passive:false});new ResizeObserver(update).observe(cv);return{update,box}}var marks=[];var mark=name=>marks.push([name,Math.round(performance.now())]);mark("start");var w2=window;var readConfig=()=>{const m=/^#c=(.*)$/.exec(location.hash);let c=null;if(m?.[1]){try{c=JSON.parse(decodeURIComponent(m[1]))}catch{}}if(c&&(c["base"]||c["steps"]))c=null;return toConfig(c??{...TEMPLATES[0]?.config,camera:{mode:"walk",yaw:0,pitch:3}})};var canvas=document.getElementById("c");var r=createRenderer(canvas,mark);var start=readConfig();var config=start.config;r.setConfig(config);var apply=(patch,building=false)=>{config={...config,...patch};const run=()=>{r.setConfig(config);sheet.refresh();chrome();save();if(building)clear()};if(!building)return run();say("Building...");requestAnimationFrame(()=>setTimeout(run,30))};var view={fov:50,...start.view};var chrome=()=>{};var saved=0;var save=()=>{clearTimeout(saved);saved=window.setTimeout(()=>{try{history.replaceState(null,"",`#c=${encodeURIComponent(JSON.stringify(snapshot()))}`)}catch{}},300)};var round=(x,n=2)=>+x.toFixed(n);var snapshot=()=>{const p=config.place;return{version:6,land:config.land,sea:config.sea,sky:config.sky,camera:{...typeof p==="string"?{place:p}:{distance:round(p.distance,1),angle:round(p.angle)},yaw:round(view.yaw),pitch:round(view.pitch),fov:round(view.fov,1),time:round(config.time,3)}}};var look=v=>{view={...view,...v};view.pitch=Math.min(89,Math.max(-89,view.pitch));view.fov=Math.min(100,Math.max(15,view.fov));r.setView(view);chrome();save();return view};look({});var perRad=()=>view.fov/canvas.clientHeight;var touches=new Map;canvas.addEventListener("pointerdown",e=>{canvas.setPointerCapture(e.pointerId);touches.set(e.pointerId,[e.clientX,e.clientY]);r.hold(true)});canvas.addEventListener("pointermove",e=>{const a=touches.get(e.pointerId);if(!a)return;const was=[...touches.values()];touches.set(e.pointerId,[e.clientX,e.clientY]);const now=[...touches.values()];if(now.length===2){const d=p=>Math.hypot((p[0]?.[0]??0)-(p[1]?.[0]??0),(p[0]?.[1]??0)-(p[1]?.[1]??0));if(d(now)>0)look({fov:view.fov*d(was)/d(now)})}else look({yaw:view.yaw-(e.clientX-a[0])*perRad(),pitch:view.pitch+(e.clientY-a[1])*perRad()})});for(const t of["pointerup","pointercancel"])canvas.addEventListener(t,e=>{if(touches.delete(e.pointerId))r.hold(false)});canvas.addEventListener("wheel",e=>{e.preventDefault();look({fov:view.fov*Math.exp(e.deltaY*(e.ctrlKey?.01:.001))})},{passive:false});addEventListener("keydown",e=>{const t=e.target;if(t!==document.body&&t!==canvas)return;const k=e.key;if(k==="ArrowLeft")look({yaw:view.yaw-3});else if(k==="ArrowRight")look({yaw:view.yaw+3});else if(k==="ArrowUp")look({pitch:view.pitch+3});else if(k==="ArrowDown")look({pitch:view.pitch-3});else if(k==="+"||k==="=")look({fov:view.fov/1.1});else if(k==="-")look({fov:view.fov*1.1})});addEventListener("resize",()=>r.invalidate());var rad=180/Math.PI;var compass=createCompass({yaw:()=>view.yaw,turn:deg=>look({yaw:deg}),marks:()=>{const s=r.skyNow();return[{kind:"sun",bearing:s.sunBearing,elevation:s.sunElevation*rad},{kind:"moon",bearing:s.moonBearing,elevation:s.moonElevation*rad}]}});var strip=createTimeStrip({time:()=>config.time,set:h=>apply({time:h})});chrome=()=>{compass.update();strip.update()};chrome();var sheet=createSheet({config:()=>config,setSky:sky=>apply({sky}),setLand:patch=>apply(patch),go:label=>apply({place:label},true),places:()=>r.state().places.map(p=>p.label),built:"2026-12-10T05:20:24.629Z",report:()=>({built:"2026-12-10T05:20:24.629Z",config,view,state:r.state(),problems,limits,perf:r.perf(10),userAgent:navigator.userAgent,window:[innerWidth,innerHeight,devicePixelRatio]})});var frame=ms=>{r.tick(ms);requestAnimationFrame(frame)};requestAnimationFrame(frame);mark("first frame");try{if(!localStorage.getItem("terrain2.hint")){localStorage.setItem("terrain2.hint","1");say("Drag to look, pinch or scroll to zoom. Settings: the button at the corner.",[["OK",clear]],12e3)}}catch{}w2["__state"]=()=>r.state();w2["__sample"]=points=>r.sample(points);w2["__view"]=v=>look(v??{});w2["__go"]=label=>apply({place:label},true);w2["__sheet"]=n=>sheet.detent(n);w2["__tris"]=()=>r.tris;w2["__time"]=h=>apply({time:h});w2["__shade"]=()=>r.shadeMs();w2["__perf"]=n=>r.perf(n);w2["__mem"]=()=>r.mem();w2["__tier"]=n=>r.tier(n);w2["__marks"]=()=>marks;w2["__t1"]=marks[marks.length-1]?.[1];w2["__ready"]="ready";})();

@@ -1,7 +1,9 @@
 // The light of the sky's state: the sun's (or moon's) direction and colour, from the same resolved state the sky draws (skystate.ts),
 // weather included (cloud, rain, snow and wind dim it, as they dim the sky's own sun). The ambient light (sky, ground, horizon) is the sky's own (sky.ts).
-import * as A from './sky/atmosphere.js';
+import { celestialLights } from './sky/lights.ts';
 import type { SkyState } from './skystate.ts';
+
+const RAD = Math.PI / 180;
 
 export type Light = {
   dir: [number, number, number];
@@ -16,8 +18,13 @@ const direction = (elevation: number, azimuth: number): [number, number, number]
 
 /** the light of the state: direction toward the key light, a little above the horizon so the shadow march ends; colour linear */
 export function lightAt(s: SkyState): Light {
-  const ls = A.celestialLights(s, { yaw: 0, pitch: 0, fov: 1 }, 1);
-  const key = ls.key ? ls[ls.key] : null;
+  const ls = celestialLights(
+    { ...s, sunAzimuth: s.sunBearing * RAD, moonAzimuth: s.moonBearing * RAD },
+    { yaw: 0, pitch: 0, fov: 1 },
+    1,
+  );
+  // biome-ignore lint/suspicious/noExplicitAny: the library's light table, read by its own key
+  const key = ls.key ? (ls as Record<string, any>)[ls.key] : null;
   const d = key ? direction(key.elevation, key.azimuth) : [0, 1, 0];
   const v = [d[0] as number, Math.max(d[1] as number, 0.03), d[2] as number];
   const l = Math.hypot(v[0] as number, v[1] as number, v[2] as number);

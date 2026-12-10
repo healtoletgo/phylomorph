@@ -4,8 +4,8 @@ import type { Config } from './config.ts';
 import { createLand } from './landrows.ts';
 import { openPicker, presetRow } from './picker.ts';
 import { onProblem, problems } from './problems.ts';
-import * as A from './sky/atmosphere.js';
 import type { SkyConfig } from './skystate.ts';
+import { CELESTIAL_PRESETS, WEATHER_PRESETS } from './skystate.ts';
 import { chip, clamp, el, lit, slider as makeSlider, row } from './ui.ts';
 
 export type Page = {
@@ -31,7 +31,7 @@ type W = {
   thunder: number;
 };
 type Cel = { bortle: number; meteors: number; aurora: number } & Record<string, unknown>;
-const PRESETS = A.WEATHER_PRESETS;
+const PRESETS = WEATHER_PRESETS;
 
 /** the weather's five values, from a preset's name or an object (a preset gives the ones it states) */
 const values = (w: unknown): W => {
@@ -46,7 +46,7 @@ const values = (w: unknown): W => {
   };
 };
 const celestial = (c: unknown): Cel => {
-  const p = (typeof c === 'string' ? A.CELESTIAL_PRESETS[c] : c) ?? {};
+  const p = (typeof c === 'string' ? CELESTIAL_PRESETS[c] : c) ?? {};
   return { ...p, bortle: p.bortle ?? 6, meteors: p.meteors ?? 0, aurora: p.aurora ?? 0 };
 };
 /** the preset whose five values these are, if any */

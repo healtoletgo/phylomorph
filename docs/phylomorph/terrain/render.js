@@ -2,10 +2,10 @@
 // when that is not available (app.js, `?inpage`), over a MessageChannel: the same messages either way. It never touches the page: it is told what to show and says what it did.
 //   page -> renderer: init {phone}, config {config, build, seq, ...}, camera {mode, x, z, gx, gz, yaw, pitch, fov, orbit, rev, settle}, viewport {w, h, dpr, inset, hidden}, debug {id, what, args}
 //   renderer -> page: status {phase: baking | built | view | ready | error, ...}, spots {list, index, to, animate, rev}, stats {fps, tier, pinned, t1}, lost, error {text}, debug {id, result}
-import * as A from './vendor/atmosphere/atmosphere.js?v=2026-12-10T05%3A12%3A20.000Z';
-import SRC_GLSL from './sources.js?v=2026-12-10T05%3A12%3A20.000Z';
-import { OPS, vals, isRange, isNum, stepParams, nameOf } from './language.js?v=2026-12-10T05%3A12%3A20.000Z';
-import { lookAt, R_EARTH, FOV0, FOV_ORBIT } from './view.js?v=2026-12-10T05%3A12%3A20.000Z';
+import * as A from './vendor/atmosphere/atmosphere.js?v=2026-12-10T05%3A20%3A24.629Z';
+import SRC_GLSL from './sources.js?v=2026-12-10T05%3A20%3A24.629Z';
+import { OPS, vals, isRange, isNum, stepParams, nameOf } from './language.js?v=2026-12-10T05%3A20%3A24.629Z';
+import { lookAt, R_EARTH, FOV0, FOV_ORBIT } from './view.js?v=2026-12-10T05%3A20%3A24.629Z';
 
 const DEMO = 1000;
 export function start(canvas, port) {

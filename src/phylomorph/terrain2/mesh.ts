@@ -8,6 +8,7 @@ import vert from './land.vert.glsl';
 import { LEVELS } from './levels.ts';
 import { createParticles } from './particles.ts';
 import { shadeRes } from './shade.ts';
+import { basics, noise, stars } from './sky/shader.ts';
 import type { Light } from './sun.ts';
 import { createVeil } from './veil.ts';
 import waterFrag from './water.frag.glsl';
@@ -58,7 +59,12 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
   }
   const tris = idx.length / 3;
   const prog = program(gl, header(false) + vert, header(false, true) + haze + frag, 'land');
-  const wprog = program(gl, header(false, false, true) + vert, header(false, true, true) + haze + waterFrag, 'water');
+  const wprog = program(
+    gl,
+    header(false, false, true) + vert,
+    header(false, true, true) + haze + basics + noise + stars + waterFrag,
+    'water',
+  );
   const uw = locations(gl, wprog);
   const fall = createParticles(gl, textures, header(true));
   const veil = createVeil(gl);
@@ -132,7 +138,7 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
       view: { yaw: number; pitch: number; fov: number },
       w: number,
       hgt: number,
-      skyTex: { ambient: WebGLTexture; cube: WebGLTexture },
+      skyTex: { ambient: WebGLTexture; cube: WebGLTexture; noise: WebGLTexture },
       sea: number,
       wx: Wx,
       density = 1,
@@ -201,6 +207,10 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
       gl.uniform2f(uw('uOrg'), org[0], org[1]);
       gl.uniform1i(uw('uAmb'), 10);
       gl.uniform1i(uw('uCube'), 11);
+      gl.activeTexture(gl.TEXTURE12);
+      gl.bindTexture(gl.TEXTURE_2D, skyTex.noise);
+      gl.uniform1i(uw('u_noise'), 12);
+      gl.activeTexture(gl.TEXTURE0);
       weatherUniforms(uw, wx);
       gl.uniform1f(uw('uEyeY'), eyeY);
       gl.uniform1f(uw('uSea'), sea);
@@ -210,7 +220,7 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
       gl.uniform2f(uw('uScale'), hgt / w / tn, 1 / tn);
       gl.uniform1f(uw('uFc'), 2 / Math.log2(R_MAX * 1.5 + 1));
       gl.uniform1f(uw('uPxAng'), (view.fov * Math.PI) / 180 / hgt);
-      for (const k of ['t', 'wind', 'rain', 'cover', 'bortle', 'starF', 'day', 'sunVis'] as const)
+      for (const k of ['t', 'wind', 'rain', 'cover', 'bortle', 'milkyWay', 'starF', 'day', 'sunVis'] as const)
         gl.uniform1f(uw(`u_${k}`), wx[k] ?? 0);
       bands.forEach((b, i) => {
         gl.vertexAttribPointer(0, 1, gl.FLOAT, false, 0, offs[i] as number);
