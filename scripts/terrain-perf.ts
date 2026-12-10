@@ -202,6 +202,35 @@ async function compare(): Promise<void> {
     angle,
   });
   const pointwise: [string, unknown[]][] = [
+    ...(templates.length
+      ? ([
+          [
+            'scatter T1',
+            ((templates[0] as { config: Record<string, unknown> }).config['land'] as unknown[]).slice(0, 2),
+          ],
+          [
+            'scatter T5',
+            ((templates[4] as { config: Record<string, unknown> }).config['land'] as unknown[]).slice(0, 2),
+          ],
+          [
+            'scatter sum',
+            [
+              { op: 'flat', level: 0 },
+              {
+                op: 'scatter',
+                seed: 3,
+                spacing: [250, 400],
+                evenness: 0.3,
+                how: 'sum',
+                softness: 0.02,
+                with: [
+                  { op: 'cone', seed: 0, radius: [100, 300], height: [50, 200], distance: [0, 900], angle: [0, 360] },
+                ],
+              },
+            ],
+          ],
+        ] as [string, unknown[]][])
+      : []),
     [
       'ranges',
       [

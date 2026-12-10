@@ -8,14 +8,21 @@ import flat from '../terrain/flat.glsl';
 import island from '../terrain/island.glsl';
 import { isRange, OPS, stepParams } from '../terrain/language.js';
 import noise from '../terrain/noise.glsl';
+import { bin, centres, SCATTER_CAP, type Scatter, VARIANTS } from './scatter.ts';
 
 type Step = { op: string; seed?: number; off?: boolean; with?: Step[]; lands?: Step[][]; [k: string]: unknown };
-export type Pass = { glsl: string; reads: number[]; final: boolean };
+export type Pass = { glsl: string; reads: number[]; final: boolean; scatters: number[] };
 /** a land as passes in order (the last is the land itself; the others bake a texture the later ones read); reach: metres a neighbourhood step looks to the side */
-export type Compiled = { passes: Pass[]; uniforms: [string, number[]][]; notes: string[]; reach: number };
+export type Compiled = {
+  passes: Pass[];
+  uniforms: [string, number[]][];
+  notes: string[];
+  reach: number;
+  scatters: Scatter[];
+};
 
 const SOURCES: Record<string, string> = { cells, cone, flat, island, noise };
-const UNSUPPORTED = new Set(['scatter']);
+const UNSUPPORTED = new Set<string>();
 // what the shared pieces of a step file read (the page's own prelude, as constants: a bake is over metres, one texel is uPix * 2 of them)
 export const PRELUDE = `const vec3 iResolution = vec3(1.0); const float uSize = 1.0; const vec2 uOff = vec2(0.0); uniform float uPix;
 float hashM(vec2 p) { uvec2 u = uvec2(ivec2(floor(p)));
@@ -46,11 +53,11 @@ const drawIn = (q: Param, a: number, b: number, u: number): number => {
   return (q.step ?? 0) >= 1 && !q.polar ? Math.round(v) : v;
 };
 // ranged values are drawn from the step's own seed and its place (index) in its list; the placing values (polar) draw last
-function resolve(st: Step, idx: number): Step {
+function resolve(st: Step, idx: number, salt = 0): Step {
   const ps = (stepParams(st) as Param[]).filter((q) => !q.options && isRange(st[q.n]));
   if (!ps.length) return st;
   ps.sort((p, q) => Number(!!p.polar) - Number(!!q.polar));
-  const rnd = rngOf(((st.seed as number | undefined) ?? 0) * 1000003 + idx * 131 + 17);
+  const rnd = rngOf(((st.seed as number | undefined) ?? 0) * 1000003 + idx * 131 + salt * 7919 + 17);
   const out = { ...st };
   for (const q of ps) {
     const [a, b] = st[q.n] as [number, number];
@@ -148,6 +155,9 @@ export function compile(land: unknown): Compiled {
   let count = 0;
   let reach = 0;
   let ghash = false;
+  let salt = 0; // the land's own, inside a scatter's copy: which variant
+  let raw = false; // the next land's first step is a copy: centred
+  const scatters: Scatter[] = [];
   const note = (s: string) => {
     if (!notes.includes(s)) notes.push(s);
   };
@@ -177,6 +187,8 @@ export function compile(land: unknown): Compiled {
   };
   const landFn = (list: Step[]): string => {
     let body: string[] = ['float h = 0.0;'];
+    const centred = raw;
+    raw = false;
     const close = (): string => {
       const name = `f_${fns.length}`;
       fns.push(`float ${name}(vec2 xz) {\n  ${body.join('\n  ')}\n  return h;\n}\n`);
@@ -190,7 +202,8 @@ export function compile(land: unknown): Compiled {
       return id;
     };
     list.forEach((st0, k) => {
-      const st = resolve(st0, k);
+      let st = resolve(st0, k, salt);
+      if (centred && k === 0 && (st.op === 'cone' || st.op === 'island')) st = { ...st, distance: 0, angle: 0 };
       const def = OPS[st.op];
       if (!def) {
         note(`unknown step ${st.op}: passed through`);
@@ -204,7 +217,72 @@ export function compile(land: unknown): Compiled {
         body.push(`h = src_${n}(xz);`);
       } else if (g === 'source') note(`${st.op} after the first step is not a step: passed through`);
       else if (UNSUPPORTED.has(st.op)) note(`${st.op}: not supported yet, passed through`);
-      else if (st.op === 'curve') {
+      else if (st.op === 'scatter') {
+        const [u, n] = values(st);
+        const kids = st.with ?? [];
+        const kid = (kids[0] ?? {}) as Step;
+        const kr = kid['radius'];
+        const rKid = isRange(kr) ? Math.max(...(kr as number[])) : typeof kr === 'number' ? kr : 0;
+        const lone = kids.length === 1 && (kid.op === 'cone' || kid.op === 'island') && rKid > 0;
+        const spacing = isRange(st0['spacing']) ? st0['spacing'] : num(st['spacing'], 112.5);
+        const widest = isRange(spacing) ? Math.max(...(spacing as number[])) : (spacing as number);
+        const reachC = lone ? rKid : Math.min(5000, 4 * widest);
+        if (!kids.length || salt !== 0)
+          note('scatter: needs a land to copy, and not inside another scatter: passed through');
+        else {
+          if (!lone) note(`scatter: copies of this land reach ${Math.round(reachC)} m`);
+          const c = centres(num(st.seed, 0), spacing, num(st['evenness'], 0.6), kid, salt);
+          if (c.capped) note(`scatter: capped at ${SCATTER_CAP} copies`);
+          scatters.push(bin(Number(n), c.pts, c.vsel, reachC));
+          // the copy's land, once per variant: the structure is the same, only the values differ (drawn with the variant's salt)
+          const c0 = count;
+          const ub = uniforms.length;
+          const m0 = marks.length;
+          raw = true;
+          salt = 1;
+          const wl = landFn(kids);
+          const f1 = fns.length;
+          const first = uniforms.splice(ub);
+          const all: number[][] = first.map(([, v]) => [...v]);
+          for (let v = 1; v < VARIANTS; v++) {
+            count = c0;
+            raw = true;
+            salt = v + 1;
+            landFn(kids);
+            fns.length = f1;
+            uniforms.splice(ub).forEach(([, vals], i) => {
+              all[i]?.push(...vals);
+            });
+          }
+          salt = 0;
+          if (marks.length !== m0) note('scatter: a copy that needs a neighbourhood step is not supported');
+          const names = first.map(([nm]) => nm);
+          names.forEach((nm, i) => {
+            uniforms.push([`U_${nm}`, all[i] as number[]]);
+          });
+          fns.push(
+            `void setv_${n}(int v) {${names.map((nm) => ` for (int i = 0; i < 16; i++) ${nm}[i] = U_${nm}[v * 16 + i];`).join('')} }\n` +
+              `float sc_${n}(float a, vec2 xz) {
+  float reach = uSc_${n}.w, B = uSc_${n}.z; ivec2 lo = ivec2(floor((xz - reach - uSc_${n}.xy) / B));
+  int s[4], e[4];
+  for (int k = 0; k < 4; k++) { ivec2 b = lo + ivec2(k & 1, k >> 1); s[k] = 0; e[k] = 0;
+    if (b.x >= 0 && b.y >= 0 && b.x < int(uScG_${n}.x) && b.y < int(uScG_${n}.y)) { vec2 t = texelFetch(scb_${n}, b, 0).xy; s[k] = int(t.x); e[k] = s[k] + int(t.y); } }
+  for (int it = 0; it < 4096; it++) {
+    int best = -1; float bi = 1e9;
+    for (int k = 0; k < 4; k++) if (s[k] < e[k]) { float id = texelFetch(sct_${n}, ivec2(s[k], 0), 0).w; if (id < bi) { bi = id; best = k; } }
+    if (best < 0) break;
+    vec4 c = texelFetch(sct_${n}, ivec2(s[best], 0), 0); s[best]++;
+    vec2 d = xz - c.xy; if (dot(d, d) > reach * reach) continue;
+    setv_${n}(int(c.z));
+    float b = ${wl}(d);
+    if (${u}[2] > 0.5) a += b; else if (b > 0.0) a = softMax(a, b, ${u}[3]);
+  }
+  return a; }
+`,
+          );
+          body.push(`h = sc_${n}(h, xz);`);
+        }
+      } else if (st.op === 'curve') {
         const [u] = values(st);
         body.push(`{ float t = pow(max(h / ${u}[2], 0.0), ${u}[0]); h = (0.5 + (t - 0.5) * ${u}[1]) * ${u}[2]; }`);
       } else if (st.op === 'terraces') {
@@ -251,7 +329,7 @@ export function compile(land: unknown): Compiled {
         });
       } else if (['blend', 'regions', 'multiply', 'mask'].includes(st.op)) {
         const w0 = st.with?.[0];
-        const dh = w0 ? num(resolve(w0, 0)['height'], 1) : 1;
+        const dh = w0 ? num(resolve(w0, 0, salt)['height'], 1) : 1;
         const f = landFn(st.with ?? []);
         const [u] = values(st, [dh > 0 ? dh : 1]);
         if (st.op === 'blend') body.push(`h = mix(h, ${f}(xz), ${u}[0]);`);
@@ -307,15 +385,26 @@ export function compile(land: unknown): Compiled {
   const passes: Pass[] = marks.map((m, i) => {
     const text = `${PRELUDE}uniform float uTexel; uniform vec3 uTF;\n${uniforms
       .slice(0, m.nuni)
-      .map(([n]) => `uniform float ${n}[16];`)
+      .map(([n]) =>
+        n.startsWith('U_') ? `uniform float ${n}[128]; float ${n.slice(2)}[16];` : `uniform float ${n}[16];`,
+      )
       .join('\n')}\n`;
     const code = `${fns.slice(0, m.nfns).join('\n')}\nfloat land(vec2 xz) { return ${m.entry}(xz); }\n`;
     const reads = [...new Set([...code.matchAll(/\bT_(\d+)\(/g)].map((x) => Number(x[1])))].filter((x) => x < i);
+    const used = scatters.filter((x) => code.includes(`sc_${x.n}(`));
+    const scs = used.map(
+      (x) => `uniform sampler2D sct_${x.n}, scb_${x.n}; uniform vec4 uSc_${x.n}; uniform vec2 uScG_${x.n};`,
+    );
     const samplers = reads.map(
       (r) =>
         `uniform sampler2D t_${r}; float T_${r}(vec2 xz) { return texture(t_${r}, (xz - uTF.xy) / uTF.z + 0.5).x; }`,
     );
-    return { glsl: `${text}${samplers.join('\n')}\n${code}`, reads, final: i === last };
+    return {
+      glsl: `${text}${scs.join('\n')}\n${samplers.join('\n')}\n${code}`,
+      reads,
+      final: i === last,
+      scatters: used.map((x) => x.n),
+    };
   });
-  return { passes, uniforms, notes, reach };
+  return { passes, uniforms, notes, reach, scatters };
 }

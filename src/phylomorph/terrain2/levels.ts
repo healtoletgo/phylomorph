@@ -1,6 +1,7 @@
 // The levels: the land baked round the eye, one pass per level into an R32F texture, each level wider than the last (metres, centred on the eye).
 import { locations, program } from './gl.ts';
 import { compile } from './land.ts';
+import { COPY_W } from './scatter.ts';
 
 /** the stack: each level `ext` metres wide (centred on the eye) at `res` texels a side */
 export const LEVELS = [
@@ -53,10 +54,17 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
   const sfb = gl.createFramebuffer() as WebGLFramebuffer;
   gl.bindFramebuffer(gl.FRAMEBUFFER, sfb);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, stext, 0);
-  type Run = { prog: WebGLProgram; reads: number[]; final: boolean; loc: (n: string) => WebGLUniformLocation | null };
+  type Run = {
+    prog: WebGLProgram;
+    reads: number[];
+    scatters: number[];
+    final: boolean;
+    loc: (n: string) => WebGLUniformLocation | null;
+  };
   let texts: string[] = [];
   let runs: Run[] = [];
   let reach = 0;
+  let scTex = new Map<number, WebGLTexture[]>(); // a scatter's textures: its copies, its bins
   let key = '';
   let lastUse: { notes: string[]; recompiled: boolean } = { notes: [], recompiled: false };
   /** the compiled land as programs, one per pass (recompiled only when a pass's text changed; the same land twice is compiled once); uniform values are set here */
@@ -69,13 +77,34 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
     if (recompiled) {
       runs = c.passes.map((p) => {
         const prog = build(p.glsl);
-        return { prog, reads: p.reads, final: p.final, loc: locations(gl, prog) };
+        return { prog, reads: p.reads, scatters: p.scatters, final: p.final, loc: locations(gl, prog) };
       });
       texts = next;
     }
+    for (const ts of scTex.values()) for (const t of ts) gl.deleteTexture(t);
+    scTex = new Map();
+    const upload = (w: number, h: number, data: Float32Array, fmt: number, base: number) => {
+      const t = gl.createTexture() as WebGLTexture;
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, fmt, w, h);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, base, gl.FLOAT, data);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      return t;
+    };
+    for (const x of c.scatters)
+      scTex.set(x.n, [upload(COPY_W, 1, x.copies, gl.RGBA32F, gl.RGBA), upload(x.gx, x.gz, x.bins, gl.RG32F, gl.RG)]);
     runs.forEach((r) => {
       gl.useProgram(r.prog);
       for (const [n, v] of c.uniforms) gl.uniform1fv(r.loc(n), v);
+      r.scatters.forEach((id, i) => {
+        const x = c.scatters.find((y) => y.n === id);
+        if (!x) return;
+        gl.uniform1i(r.loc(`sct_${id}`), 8 + 2 * i);
+        gl.uniform1i(r.loc(`scb_${id}`), 9 + 2 * i);
+        gl.uniform4f(r.loc(`uSc_${id}`), ...x.geom);
+        gl.uniform2f(r.loc(`uScG_${id}`), x.gx, x.gz);
+      });
     });
     reach = c.reach;
     gl.bindVertexArray(vao);
@@ -122,6 +151,13 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
         gl.activeTexture(gl.TEXTURE0 + unit);
         gl.bindTexture(gl.TEXTURE_2D, outs[rd] as WebGLTexture);
         gl.uniform1i(run.loc(`t_${rd}`), unit);
+      });
+      run.scatters.forEach((id, k) => {
+        const [tc, tb] = scTex.get(id) as WebGLTexture[];
+        gl.activeTexture(gl.TEXTURE8 + 2 * k);
+        gl.bindTexture(gl.TEXTURE_2D, tc as WebGLTexture);
+        gl.activeTexture(gl.TEXTURE9 + 2 * k);
+        gl.bindTexture(gl.TEXTURE_2D, tb as WebGLTexture);
       });
       gl.uniform2f(run.loc('uOrg'), at[0], at[1]);
       gl.uniform1f(run.loc('uExt'), run.final ? ext : extp);
