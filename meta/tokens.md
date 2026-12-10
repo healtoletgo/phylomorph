@@ -100,3 +100,4 @@
 | 2026-12-10 | builder | stage 5 materials and colour; texture-unit bug for 9+ pass lands | 166,728 | 68 calls |
 | 2026-12-10 | builder | aurora: no hatch or crawl at low tiers; march steps a tier knob (3 rounds) | 104,688 | 78 calls |
 | 2026-12-10 | builder | snow by area (snowline 118 m, ~20% of the ring) | 57,199 | 21 calls |
+| 2026-12-10 | builder | zoom points 1x and Life size on the band | 89,341 | 48 calls |
