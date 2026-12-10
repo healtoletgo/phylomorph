@@ -3,7 +3,7 @@
 // Lengths and heights are in metres (sea is the water level), angles in degrees; a cone or island is put by distance and angle.
 const FAR = [{ op: 'flat', level: 1 }, { op: 'carve', depth: 1, with: [{ op: 'island', distance: 0, angle: 0, radius: 20000, falloff: 1, height: 1 }] }]; // 0 at the middle, 1 from 20 km out
 const MID = [{ op: 'flat', level: 1 }, { op: 'carve', depth: 1, with: [{ op: 'island', distance: 0, angle: 0, radius: 11000, falloff: 1, height: 1 }] }]; // 0 at the middle, 1 from 11 km out
-const NEAR = [{ op: 'flat', level: 1 }, { op: 'carve', depth: 1, with: [{ op: 'island', distance: 0, angle: 0, radius: 2500, falloff: 1, height: 1 }] }]; // 0 at the middle, 1 from 2.5 km out
+const NEAR = [{ op: 'flat', level: 1 }, { op: 'carve', depth: 1, with: [{ op: 'island', distance: 0, angle: 0, radius: 2500, falloff: 0.5, height: 1 }] }]; // 0 at the middle, rising from about 0.4 km to 1 from 2.5 km out
 const TEMPLATES = [
   { name: 'Hill in a ring of mountains', config: {
     version: 6,
@@ -11,7 +11,8 @@ const TEMPLATES = [
       { op: 'noise', seed: 7, type: 'gradient', scale: 600, octaves: 4, gain: 0.5, height: 200 },
       { op: 'multiply', strength: 1, with: NEAR },
       { op: 'union', how: 'sum', softness: 0, lands: [
-        [{ op: 'flat', level: 80 }, { op: 'multiply', strength: 1, with: [{ op: 'island', distance: 0, angle: 0, radius: 420, falloff: 1, height: 1 }] }],
+        [{ op: 'cone', seed: 0, distance: 0, angle: 0, radius: 150, height: 70 }, { op: 'blur', radius: 8 }], // the knoll: a round top, flanks of about 20 degrees
+        [{ op: 'noise', seed: 11, type: 'gradient', scale: 60, octaves: 3, gain: 0.5, height: 5 }], // fine relief everywhere
         [
           { op: 'noise', seed: 5, type: 'gradient', scale: 1800, octaves: 5, gain: 0.5, ridge: 0.4, height: 450 },
           { op: 'multiply', strength: 1, with: MID },
