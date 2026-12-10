@@ -1,6 +1,8 @@
 // The levels: the land baked round the eye, one pass per level into an R32F texture, each level wider than the last (metres, centred on the eye).
+
 import { locations, program } from './gl.ts';
 import { compile } from './land.ts';
+import { complete, limit, problem } from './problems.ts';
 import { COPY_W } from './scatter.ts';
 
 /** the stack: each level `ext` metres wide (centred on the eye) at `res` texels a side */
@@ -21,8 +23,14 @@ void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2
 
 export type Levels = ReturnType<typeof createLevels>;
 export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) => void) {
-  if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('float render targets are not available');
-  const linear = gl.getExtension('OES_texture_float_linear') ? gl.LINEAR : gl.NEAREST; // a filter reading a baked step wants to blend texels
+  if (!gl.getExtension('EXT_color_buffer_float')) {
+    problem('this device cannot draw to float textures (EXT_color_buffer_float): the land cannot be baked');
+    throw new Error('float render targets are not available');
+  }
+  gl.getExtension('EXT_color_buffer_half_float');
+  const hasLinear = !!gl.getExtension('OES_texture_float_linear');
+  if (!hasLinear) limit('no OES_texture_float_linear: float textures are read nearest (levels, shade)');
+  const linear = hasLinear ? gl.LINEAR : gl.NEAREST; // a filter reading a baked step wants to blend texels
   const texs: WebGLTexture[] = [];
   const fbs: WebGLFramebuffer[] = [];
   let org: [number, number] = [0, 0];
@@ -36,6 +44,7 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
     const fb = gl.createFramebuffer() as WebGLFramebuffer;
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+    complete(gl, 'levels');
     texs.push(t);
     fbs.push(fb);
   });
@@ -54,6 +63,7 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
   const sfb = gl.createFramebuffer() as WebGLFramebuffer;
   gl.bindFramebuffer(gl.FRAMEBUFFER, sfb);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, stext, 0);
+  complete(gl, 'levels');
   type Run = {
     prog: WebGLProgram;
     reads: number[];
@@ -127,6 +137,7 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
       const fb = gl.createFramebuffer() as WebGLFramebuffer;
       gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      complete(gl, 'levels');
       e = { t, fb };
     }
     used.push(e);

@@ -1,7 +1,9 @@
 // The shade: per level, the sun's cast shadow, the cavity and the surface normal (x, z) baked in one pass that reads the level's heights,
 // into one RGBA16F texture with mips (r, g: normal x, z; b: shadow; a: cavity). Redone when the world or the sun changes.
+
 import { locations, program } from './gl.ts';
 import { LEVELS } from './levels.ts';
+import { complete } from './problems.ts';
 
 const R_EARTH = 6371000;
 const VS = `#version 300 es
@@ -55,6 +57,7 @@ export function createShade(gl: WebGL2RenderingContext, heights: WebGLTexture[])
     const fb = gl.createFramebuffer() as WebGLFramebuffer;
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+    complete(gl, 'shade level');
     const h = heights[k] as WebGLTexture; // read by the pass with clamped edges and, where the card allows, bilinear
     gl.bindTexture(gl.TEXTURE_2D, h);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, linear);

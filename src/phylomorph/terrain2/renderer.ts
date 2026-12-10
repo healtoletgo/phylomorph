@@ -6,18 +6,25 @@ export type State = {
   phase: string;
   eye: [number, number, number];
   places: { label: string; x: number; y: number; z: number }[];
+  sky: { k: number; size: number[]; cubeDraws: number; cubePerSecond: number };
   notes: string[];
 };
 
 import { createLevels } from './levels.ts';
 import { createMesh } from './mesh.ts';
 import { lakes, type Place, peak } from './places.ts';
+import { limits, problem, problems } from './problems.ts';
 import { createShade } from './shade.ts';
 import { createSky } from './sky.ts';
 import { type Light, lightAt } from './sun.ts';
 
 const EYE = 1.7; // a standing person's eyes above the ground, metres
 const MAP_M = 4000; // the survey's width: the land round the middle
+
+/** the share of the canvas the sky is drawn at, as terrain/ (its canvas ratio is capped at 1.5; the governor will own this, stage 10) */
+const skyScale = () => 0.55;
+/** the canvas's pixel ratio: never above 1.5, as terrain/ (a phone at 3 draws 4 times the pixels for little to see) */
+const pixelRatio = () => Math.min(window.devicePixelRatio || 1, 1.5);
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -32,7 +39,14 @@ const resolve = (w: Config['place'], found: Place[]): { x: number; z: number; na
 
 export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) => void = () => {}) {
   const gl = canvas.getContext('webgl2', { antialias: false });
-  if (!gl) throw new Error('WebGL2 is not available');
+  if (!gl) {
+    problem('WebGL2 is not available');
+    throw new Error('WebGL2 is not available');
+  }
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    problem('the graphics context was lost');
+  });
   let last = null as Config | null;
   let changed: Part[] = [];
   let view: View = { yaw: 0, pitch: 0, fov: 60 };
@@ -40,7 +54,10 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
   const levels = createLevels(gl, mark);
   const shade = createShade(gl, levels.textures);
   const mesh = createMesh(gl, levels.textures, shade.textures);
-  const sky = createSky(gl, canvas, () => draw());
+  const sky = createSky(gl, canvas, (ok) => {
+    if (!ok) problem('the sky could not be compiled on this device');
+    draw();
+  });
   let light: Light = lightAt(0);
   let baked = ''; // the sun the shade was last baked for
   let lastBake = -1e9;
@@ -80,11 +97,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     const found = [peak(sv, sea), ...lakes(sv, sea)].filter((p) => p !== null);
     const at = resolve(config.place, found);
     notes.length = 0;
-    notes.push(
-      'ambient light is a fixed neutral until stage 7b',
-      ...sv.notes,
-      ...levels.bake(config.land, [at.x, at.z]).notes,
-    );
+    notes.push(...sv.notes, ...levels.bake(config.land, [at.x, at.z]).notes);
     if (at.name === 'peak') {
       // the drawn summit: the highest texel of the finest level within ~30 m, now that the levels are baked round the peak
       const pts: [number, number][] = [];
@@ -115,16 +128,17 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
   };
 
   const draw = () => {
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = pixelRatio();
     const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
     const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
       canvas.height = h;
     }
+    sky.scale = skyScale();
     sky.set(last?.sky as never, last?.time ?? 12);
     sky.draw(view, eye[1] - Math.max(0, last?.sea ?? 0));
-    mesh.draw(eye[1], [eye[0], eye[2]], light, view, w, h);
+    mesh.draw(eye[1], [eye[0], eye[2]], light, view, w, h, sky);
   };
 
   /** keeps the last config and records what changed against it */
@@ -173,13 +187,19 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
       return Number((performance.now() - a).toFixed(1));
     },
     state(): State {
-      return { phase: 'ready', eye: [eye[0], eye[1], eye[2]], places, notes };
+      return {
+        phase: 'ready',
+        eye: [eye[0], eye[1], eye[2]],
+        places,
+        notes: [...notes, ...limits, ...problems],
+        sky: sky.state(),
+      };
     },
     changed: () => changed,
     view: () => view,
     draw,
     /** ms per frame, median of n, each read back so the GPU has finished */
-    perf(n = 30): { draw: number; sky: number } {
+    perf(n = 30): { draw: number; sky: number; cube: number } {
       const px = new Uint8Array(4);
       const med = (f: () => void) => {
         const t: number[] = [];
@@ -195,10 +215,11 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
       const all = med(draw);
       // the sky pass alone: the same frame with only the sky drawn
       const only = med(() => {
+        sky.scale = skyScale();
         sky.set(last?.sky as never, last?.time ?? 12);
         sky.draw(view, eye[1] - Math.max(0, last?.sea ?? 0));
       });
-      return { draw: all, sky: only };
+      return { draw: all, sky: only, cube: sky.cubeCost() };
     },
     /** estimate of GPU memory (MB): the canvas's colour buffer for now */
     mem(): { total: number } {

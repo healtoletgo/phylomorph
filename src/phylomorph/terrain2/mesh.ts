@@ -112,6 +112,7 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
       view: { yaw: number; pitch: number; fov: number },
       w: number,
       hgt: number,
+      skyTex: { ambient: WebGLTexture; cube: WebGLTexture },
     ) {
       const yaw = (view.yaw * Math.PI) / 180;
       const pit = (view.pitch * Math.PI) / 180;
@@ -144,9 +145,13 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
       gl.uniform2f(u('uOrg'), org[0], org[1]);
       gl.uniform3fv(u('uSun'), light.dir);
       gl.uniform3fv(u('uSunCol'), light.sun);
-      gl.uniform3fv(u('uSkyCol'), light.sky);
-      gl.uniform3fv(u('uGndCol'), light.gnd);
-      gl.uniform3fv(u('uHorCol'), light.hor);
+      gl.activeTexture(gl.TEXTURE10);
+      gl.bindTexture(gl.TEXTURE_2D, skyTex.ambient);
+      gl.uniform1i(u('uAmb'), 10);
+      gl.activeTexture(gl.TEXTURE11);
+      gl.bindTexture(gl.TEXTURE_CUBE_MAP, skyTex.cube);
+      gl.uniform1i(u('uCube'), 11);
+      gl.activeTexture(gl.TEXTURE0);
       gl.uniform1f(u('uEyeY'), eyeY);
       gl.uniform3fv(u('uRight'), right);
       gl.uniform3fv(u('uUp'), up);

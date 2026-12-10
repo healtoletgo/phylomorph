@@ -25,7 +25,7 @@ export function toConfig(raw: Raw): { config: Config; view: Pick<View, 'yaw' | '
       sea: c.sea ?? 0,
       place: cam.place ?? { distance: cam.distance ?? 0, angle: cam.angle ?? 0 },
       sky: c.sky,
-      time: cam.time ?? 0,
+      time: cam.time ?? 17.5, // terrain/'s default time of day
     },
     view: { yaw: cam.yaw ?? 0, pitch: cam.pitch ?? 0 },
     notes,

@@ -1,5 +1,7 @@
 // The one shader builder and the uniform-location cache.
 
+import { problem } from './problems.ts';
+
 /** compiles and links a program; `feedback` names the varyings a transform feedback captures (interleaved) */
 export function program(
   gl: WebGL2RenderingContext,
@@ -12,7 +14,11 @@ export function program(
     const s = gl.createShader(type) as WebGLShader;
     gl.shaderSource(s, src);
     gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(`${name} shader: ${gl.getShaderInfoLog(s)}`);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+      const m = `${name} shader: ${(gl.getShaderInfoLog(s) ?? '').split('\n')[0]}`;
+      problem(m);
+      throw new Error(m);
+    }
     return s;
   };
   const p = gl.createProgram() as WebGLProgram;
@@ -20,7 +26,11 @@ export function program(
   gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
   if (feedback) gl.transformFeedbackVaryings(p, feedback, gl.INTERLEAVED_ATTRIBS);
   gl.linkProgram(p);
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`${name} program: ${gl.getProgramInfoLog(p)}`);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+    const m = `${name} program: ${(gl.getProgramInfoLog(p) ?? '').split('\n')[0]}`;
+    problem(m);
+    throw new Error(m);
+  }
   return p;
 }
 

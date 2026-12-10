@@ -10394,6 +10394,8 @@ var AtmosphereRenderer = class {
   morphLink = null;
   morphFailed = false;
   skySize = [0, 0];
+  // terrain2: the framebuffer a render draws into (null: the default one)
+  target = null;
   skySupport = null;
   skyKeys = [];
   skyReason = "off";
@@ -11276,7 +11278,7 @@ var AtmosphereRenderer = class {
     uniform1f(gl, u.u_p3, 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.disable(gl.SCISSOR_TEST);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.target);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
   }
   /**
@@ -11339,7 +11341,7 @@ var AtmosphereRenderer = class {
       gl.activeTexture(gl.TEXTURE0);
     }
     gl.disable(gl.SCISSOR_TEST);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.target);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
   }
   /** MORPH_FRAG's program; null where it will not compile, and while it does, not waited for (a keyframe's morph is then left clear) */
@@ -11453,7 +11455,7 @@ var AtmosphereRenderer = class {
           }
         }
       }
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.target);
     }
     if (!ok || gl.getError() === gl.OUT_OF_MEMORY) {
       this.freeSky(gl);
@@ -11569,7 +11571,7 @@ var AtmosphereRenderer = class {
         uniform1f(gl, u.u_lensDrops, 0);
         uniform1f(gl, u.u_p3, 0);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.target);
         gl.viewport(0, 0, w, h);
         gl.activeTexture(gl.TEXTURE1);
         gl.bindTexture(gl.TEXTURE_2D, this.cloudTex);
@@ -11675,7 +11677,7 @@ var AtmosphereRenderer = class {
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
     const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.target);
     this.cloudTex = tex;
     this.cloudFbo = fbo;
     if (!ok) {
