@@ -494,14 +494,14 @@ export function createSheet(page: Page) {
   const msgEl = (e: Entry) => {
     // its time small above it, a repeat's count a badge at the right of that line, then the words
     const p = el('div', e.lv === 'err' ? 'msg bad' : 'msg');
-    const top = el('div', 'mh');
-    top.append(el('span', 'at', span(e)));
+    const line = el('div', 'mh');
+    line.append(el('span', 'at', span(e)));
     if (e.n > 1) {
       const n = el('span', 'n', e.n > 999 ? '999+' : String(e.n));
       n.title = `said ${e.n} times`;
-      top.append(n);
+      line.append(n);
     }
-    p.append(top, el('div', 'mt', e.msg));
+    p.append(line, el('div', 'mt', e.msg));
     return p;
   };
   /** the line between this session and the last: a hairline either side of its name */
