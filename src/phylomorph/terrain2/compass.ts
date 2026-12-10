@@ -17,7 +17,7 @@ export function createCompass(src: Source) {
   cv.setAttribute('aria-valuemax', '360');
   document.body.append(cv);
   let hit: { x: number; b: number }[] = [];
-  let sig = '';
+  let lastYaw: number | null = null;
   let idle = 0;
   let glide = 0;
 
@@ -107,18 +107,16 @@ export function createCompass(src: Source) {
     c.shadowBlur = 0;
   };
 
-  /** called every frame: draws only when what it shows has moved */
+  /** the page calls this when the yaw, the sun or the moon moved (and the box calls it when it resizes) */
   const update = () => {
-    const k = `${src.yaw().toFixed(2)}|${src.marks().map((m) => `${m.bearing.toFixed(1)},${m.elevation.toFixed(0)}`)}|${cv.clientWidth}`;
-    if (k === sig) return;
     const deg = ((src.yaw() % 360) + 360) % 360;
     cv.setAttribute('aria-valuenow', String(Math.round(deg)));
     cv.setAttribute(
       'aria-valuetext',
       `${Math.round(deg)} degrees, ${['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'][Math.round(deg / 45) % 8]}`,
     );
-    if (sig && src.yaw().toFixed(2) !== sig.split('|')[0]) wake(2000);
-    sig = k;
+    if (lastYaw !== null && Math.abs(src.yaw() - lastYaw) > 0.005) wake(2000);
+    lastYaw = src.yaw();
     draw();
   };
 
@@ -185,5 +183,6 @@ export function createCompass(src: Source) {
     wake(4000);
   });
   wake(5000);
+  new ResizeObserver(update).observe(cv);
   return { update };
 }

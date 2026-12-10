@@ -19,7 +19,6 @@ export function createTimeStrip(src: Source) {
   cv.title = 'time of day: drag, scroll or use the arrows';
   box.append(cv);
   document.body.append(box);
-  let sig = '';
 
   const draw = () => {
     const s = sized(cv);
@@ -93,9 +92,6 @@ export function createTimeStrip(src: Source) {
   };
 
   const update = () => {
-    const k = `${src.time().toFixed(4)}|${cv.clientWidth}`;
-    if (k === sig) return;
-    sig = k;
     cv.setAttribute('aria-valuenow', src.time().toFixed(2));
     cv.setAttribute('aria-valuetext', clock(src.time(), true));
     draw();
@@ -152,5 +148,6 @@ export function createTimeStrip(src: Source) {
     },
     { passive: false },
   );
+  new ResizeObserver(update).observe(cv);
   return { update, box };
 }

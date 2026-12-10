@@ -1,7 +1,7 @@
 // The picker: one half-height sheet with search and tabs, for choosing a preset (for the land) or a step (to add or to replace one).
 // A tap on a row previews it live (the message bar asks Keep or Cancel); a mouse resting on a row previews it too.
 import { clear, say } from './message.ts';
-import { el } from './ui.ts';
+import { el, row } from './ui.ts';
 
 export type Item = { id: string; name: string; help: string };
 export type Pick = {
@@ -124,4 +124,17 @@ export function openPicker(p: Pick): void {
   document.body.append(root);
   search.focus({ preventScroll: true });
   list.querySelector('.cur')?.scrollIntoView({ block: 'nearest' });
+}
+
+/** the preset row, for the land and the sky alike: a label, the current preset's name (or Custom) as a button that opens the picker */
+export function presetRow(open: () => void) {
+  const btn = el('button', 'btn name');
+  btn.type = 'button';
+  btn.onclick = open;
+  return {
+    row: row('Preset', btn),
+    show: (name: string) => {
+      btn.textContent = name;
+    },
+  };
 }

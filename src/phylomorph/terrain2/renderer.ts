@@ -241,16 +241,9 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     hold(down: boolean) {
       gov.hold(down);
     },
-    /** a place by its label is a new world: the same config with that place */
-    go(label: string) {
-      if (last) setConfig({ ...last, place: label });
-    },
     tris: mesh.tris,
     sample(points: [number, number][]): number[] {
       return levels.sample(points);
-    },
-    setTime(hours: number) {
-      if (last) setConfig({ ...last, time: hours });
     },
     /** ms to bake every level's shade, the GPU finished */
     shadeMs(): number {

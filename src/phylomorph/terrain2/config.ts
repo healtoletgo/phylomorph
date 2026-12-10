@@ -11,11 +11,23 @@ type Raw = {
   land?: unknown;
   sea?: number;
   sky?: unknown;
-  camera?: { distance?: number; angle?: number; yaw?: number; pitch?: number; time?: number; place?: Where };
+  camera?: {
+    distance?: number;
+    angle?: number;
+    yaw?: number;
+    pitch?: number;
+    fov?: number;
+    time?: number;
+    place?: Where;
+  };
 };
 
 /** the renderer's config, and the view the config asked for */
-export function toConfig(raw: Raw): { config: Config; view: Pick<View, 'yaw' | 'pitch'>; notes: string[] } {
+export function toConfig(raw: Raw): {
+  config: Config;
+  view: Pick<View, 'yaw' | 'pitch'> & Partial<Pick<View, 'fov'>>;
+  notes: string[];
+} {
   const notes: string[] = [];
   const c = raw.version === undefined || raw.version < 6 ? (migrateConfig(raw, notes) as Raw) : raw;
   const cam = c.camera ?? {};
@@ -27,7 +39,7 @@ export function toConfig(raw: Raw): { config: Config; view: Pick<View, 'yaw' | '
       sky: c.sky,
       time: cam.time ?? 17.5, // terrain/'s default time of day
     },
-    view: { yaw: cam.yaw ?? 0, pitch: cam.pitch ?? 0 },
+    view: { yaw: cam.yaw ?? 0, pitch: cam.pitch ?? 0, ...(cam.fov === undefined ? {} : { fov: cam.fov }) },
     notes,
   };
 }

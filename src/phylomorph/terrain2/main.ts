@@ -40,19 +40,51 @@ const apply = (patch: Partial<Config>, building = false) => {
   const run = () => {
     r.setConfig(config);
     sheet.refresh();
+    chrome();
+    save();
     if (building) clear();
   };
   if (!building) return run();
   say('Building...');
   requestAnimationFrame(() => setTimeout(run, 30));
 };
-let view = { ...start.view, fov: 50 };
+let view = { fov: 50, ...start.view };
+/** the address holds the config and the view, ~300 ms after the last change: a reload keeps them and the address is a link */
+let chrome = () => {}; // the compass and the strip draw when the page tells them (set below)
+let saved = 0;
+const save = () => {
+  clearTimeout(saved);
+  saved = window.setTimeout(() => {
+    try {
+      history.replaceState(null, '', `#c=${encodeURIComponent(JSON.stringify(snapshot()))}`);
+    } catch {}
+  }, 300);
+};
+const round = (x: number, n = 2) => +x.toFixed(n);
+const snapshot = () => {
+  const p = config.place;
+  return {
+    version: 6,
+    land: config.land,
+    sea: config.sea,
+    sky: config.sky,
+    camera: {
+      ...(typeof p === 'string' ? { place: p } : { distance: round(p.distance, 1), angle: round(p.angle) }),
+      yaw: round(view.yaw),
+      pitch: round(view.pitch),
+      fov: round(view.fov, 1),
+      time: round(config.time, 3),
+    },
+  };
+};
 /** the page owns the view: every change is clamped here and sent whole */
 const look = (v: Partial<typeof view>) => {
   view = { ...view, ...v };
   view.pitch = Math.min(89, Math.max(-89, view.pitch));
   view.fov = Math.min(100, Math.max(15, view.fov));
   r.setView(view);
+  chrome();
+  save();
   return view;
 };
 look({});
@@ -111,6 +143,11 @@ const compass = createCompass({
   },
 });
 const strip = createTimeStrip({ time: () => config.time, set: (h) => apply({ time: h }) });
+chrome = () => {
+  compass.update();
+  strip.update();
+};
+chrome();
 const sheet = createSheet({
   config: () => config,
   setSky: (sky: NonNullable<SkyConfig>) => apply({ sky }),
@@ -131,8 +168,6 @@ const sheet = createSheet({
   }),
 });
 const frame = (ms: number) => {
-  compass.update();
-  strip.update();
   r.tick(ms);
   requestAnimationFrame(frame);
 };

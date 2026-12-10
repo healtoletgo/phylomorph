@@ -61,3 +61,50 @@ export function chip(text: string, run: () => void): HTMLButtonElement {
 export const lit = (b: HTMLElement, on: boolean): void => {
   b.classList.toggle('on', on);
 };
+
+export type SliderOpts = {
+  label: string;
+  min: number;
+  max: number;
+  step: number;
+  /** one number, or two for a range */
+  value: number | number[];
+  /** a drag: the values as the thumbs read, mapped by `to` */
+  input: (v: number[]) => void;
+  /** a slider laid out on positions (log): `to` takes a position to a value, `from` a value to a position */
+  to?: (p: number) => number;
+  from?: (v: number) => number;
+};
+
+/** the one slider: one thumb or two (a range), straight or log; the caller lays its inputs out and reads its values through `input` */
+export function slider(o: SliderOpts) {
+  const to = o.to ?? ((p: number) => p);
+  const from = o.from ?? ((v: number) => v);
+  const ins = (Array.isArray(o.value) ? o.value : [o.value]).map(() => {
+    const i = el('input');
+    i.type = 'range';
+    i.min = String(o.min);
+    i.max = String(o.max);
+    i.step = String(o.step);
+    i.setAttribute('aria-label', o.label);
+    return i;
+  });
+  const paint = () => {
+    for (const i of ins) i.style.setProperty('--p', `${((Number(i.value) - o.min) / (o.max - o.min)) * 100}%`);
+  };
+  /** put the thumbs at these values */
+  const write = (v: number | number[]) => {
+    [v].flat().forEach((x, n) => {
+      const i = ins[n];
+      if (i) i.value = String(from(x));
+    });
+    paint();
+  };
+  for (const i of ins)
+    i.oninput = () => {
+      paint();
+      o.input(ins.map((j) => to(Number(j.value))));
+    };
+  write(o.value);
+  return { inputs: ins, write };
+}

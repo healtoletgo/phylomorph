@@ -6,8 +6,8 @@ import { GROUP_NAMES, isRange, landName, OPS, type Op, type Param } from '../ter
 import { TEMPLATES } from '../terrain/templates.js';
 import { toConfig } from './config.ts';
 import { clear, say } from './message.ts';
-import { type Item, openPicker, pickerOpen } from './picker.ts';
-import { chip, clamp, el, lit, row, sentence } from './ui.ts';
+import { type Item, openPicker, pickerOpen, presetRow } from './picker.ts';
+import { chip, clamp, el, lit, row, sentence, slider } from './ui.ts';
 
 type Step = { op: string; seed?: number; off?: boolean; with?: Step[]; lands?: Step[][]; [k: string]: unknown };
 type Loc = (string | number)[]; // from the root land to a land: [3, 'with'] or [3, 'lands', 1]
@@ -67,8 +67,8 @@ export function createLand(host: HTMLElement, page: LandPage) {
   const body = el('div', 'landrows');
   host.append(body);
   let sea: HTMLInputElement | null = null;
-  const presetBtn = el('button', 'btn name');
-  presetBtn.type = 'button';
+  let seaWrite: (v: number) => void = () => {};
+  const preset = presetRow(() => choosePreset());
 
   const land = () => page.config().land as Step[];
   /** changes a clone of the land and sends it: one way in for every edit */
@@ -152,7 +152,7 @@ export function createLand(host: HTMLElement, page: LandPage) {
   };
 
   // ---- the controls of an open step ----
-  const slider = (st: Step, q: Param, set: (v: unknown) => void, toggle: () => void) => {
+  const stepSlider = (st: Step, q: Param, set: (v: unknown) => void, toggle: () => void) => {
     const r = el('div', 'srow');
     const v0 = st[q.n] ?? q.def;
     const out = el('button', 'val');
@@ -164,39 +164,23 @@ export function createLand(host: HTMLElement, page: LandPage) {
       `${short(q.label)}: ${rng ? 'range, make it one value' : 'one value, make it a range'}`,
     );
     out.onclick = toggle;
-    const mk = () => {
-      const i = el('input');
-      i.type = 'range';
-      i.min = String(q.min);
-      i.max = String(q.max);
-      i.step = String(q.step);
-      i.setAttribute('aria-label', short(q.label));
-      return i;
-    };
-    const p = (x: number) => `${((x - (q.min ?? 0)) / ((q.max ?? 1) - (q.min ?? 0))) * 100}%`;
     const box = el('div', rng ? 'dual' : 'one');
-    const ins = rng ? [mk(), mk()] : [mk()];
-    const read = (): unknown => {
-      const v = ins.map((i) => Number(i.value));
-      return rng ? (q.polar === 'sector' ? v : v.sort((a, b) => a - b)) : v[0];
-    };
-    const paint = () => {
-      const v = st[q.n] ?? q.def;
-      out.textContent = fmt(q, v);
-      for (const i of ins) i.style.setProperty('--p', p(Number(i.value)));
-    };
-    ins.forEach((i, n) => {
-      i.value = String(rng ? (v0 as number[])[n] : v0);
-      i.oninput = () => {
-        const v = read();
+    const s = slider({
+      label: short(q.label),
+      min: q.min ?? 0,
+      max: q.max ?? 1,
+      step: q.step ?? 1,
+      value: v0 as number | number[],
+      input: (vs) => {
+        const v = rng ? (q.polar === 'sector' ? vs : vs.sort((a, b) => a - b)) : vs[0];
         st[q.n] = v;
-        paint();
+        out.textContent = fmt(q, v);
         later(() => set(v));
-      };
+      },
     });
-    box.append(...ins);
+    out.textContent = fmt(q, v0);
+    box.append(...s.inputs);
     r.append(el('span', 'lab', short(q.label)), out, box);
-    paint();
     return r;
   };
 
@@ -233,7 +217,7 @@ export function createLand(host: HTMLElement, page: LandPage) {
           s.seed ??= 0;
         }
       });
-    return slider(
+    return stepSlider(
       st,
       q,
       (v) => {
@@ -453,29 +437,29 @@ export function createLand(host: HTMLElement, page: LandPage) {
   const sync = () => {
     const c = page.config();
     const here = presetKeys.indexOf(key(c.land, c.sea));
-    presetBtn.textContent = presets[here]?.name ?? 'Custom';
-    if (sea && document.activeElement !== sea) sea.value = String(c.sea);
+    preset.show(presets[here]?.name ?? 'Custom');
+    if (sea && document.activeElement !== sea) seaWrite(c.sea);
     seaValue.textContent = `${Math.round(c.sea)} m`;
-    sea?.style.setProperty('--p', `${((c.sea + 500) / 2000) * 100}%`);
   };
   function render() {
     if (pickerOpen()) return;
     const top = body.parentElement?.closest('.dbody')?.scrollTop ?? 0;
-    sea = el('input');
-    sea.type = 'range';
-    sea.min = '-500';
-    sea.max = '1500';
-    sea.step = '5';
-    sea.setAttribute('aria-label', 'Sea level');
-    sea.oninput = () => {
-      const v = Number(sea?.value);
-      later(() => page.setLand({ sea: v }));
-      sync();
-    };
-    presetBtn.onclick = choosePreset;
-    const seaRow = row('Sea level', sea, seaValue);
+    const ss = slider({
+      label: 'Sea level',
+      min: -500,
+      max: 1500,
+      step: 5,
+      value: 0,
+      input: ([v]) => {
+        later(() => page.setLand({ sea: v ?? 0 }));
+        sync();
+      },
+    });
+    sea = ss.inputs[0] ?? null;
+    seaWrite = ss.write;
+    const seaRow = row('Sea level', ...ss.inputs, seaValue);
     seaRow.classList.add('slide');
-    body.replaceChildren(row('Preset', presetBtn), seaRow, landRows([], 0));
+    body.replaceChildren(preset.row, seaRow, landRows([], 0));
     sync();
     const sc = body.parentElement?.closest('.dbody');
     if (sc) sc.scrollTop = top;

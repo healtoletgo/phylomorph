@@ -2,10 +2,11 @@
 // Desktop: a closable column on the right. Phone: a bottom sheet with closed, half and full detents, the scene framed above it.
 import type { Config } from './config.ts';
 import { createLand } from './landrows.ts';
+import { openPicker, presetRow } from './picker.ts';
 import { onProblem, problems } from './problems.ts';
 import * as A from './sky/atmosphere.js';
 import type { SkyConfig } from './skystate.ts';
-import { chip, clamp, el, lit, row } from './ui.ts';
+import { chip, clamp, el, lit, slider as makeSlider, row } from './ui.ts';
 
 export type Page = {
   config: () => Config;
@@ -118,18 +119,30 @@ export function createSheet(page: Page) {
     const { label: _l, id: _i, milkyWay: _m, ...rest } = celestial(cfg().celestial) as Cel & Record<string, unknown>;
     page.setSky({ ...cfg(), celestial: { ...rest, ...o } });
   };
-  const presetRow = row('');
-  presetRow.classList.add('wrap');
-  const presetChips = Object.keys(PRESETS).map(
-    (id) => [id, chip(PRESETS[id].label ?? id, () => page.setSky({ ...cfg(), weather: id }))] as const,
-  );
-  const custom = chip('Custom', () => {});
-  presetRow.querySelector('.ctl')?.append(...presetChips.map(([, b]) => b), custom);
-  sky.append(presetRow);
+  const describe = (id: string) => {
+    const p = values(id);
+    return `${pct(p.cloudCover)} cloud${p.precipitation ? `, ${p.precipitationType}` : ''}${p.thunder > 0.5 ? ', thunder' : ''}`;
+  };
+  const preset = presetRow(() => {
+    const was = cfg().weather;
+    openPicker({
+      title: 'Preset',
+      tabs: [
+        ['Preset list', Object.keys(PRESETS).map((id) => ({ id, name: PRESETS[id].label ?? id, help: describe(id) }))],
+      ],
+      current: matching(values(was)),
+      preview: (id) => page.setSky({ ...cfg(), weather: id }),
+      restore: () => page.setSky({ ...cfg(), weather: was }),
+      keep: () => {},
+      done: () => {
+        for (const f of refreshers) f();
+      },
+    });
+  });
+  sky.append(preset.row);
   refreshers.push(() => {
     const hit = matching(values(cfg().weather));
-    for (const [id, b] of presetChips) lit(b, id === hit);
-    lit(custom, !hit);
+    preset.show(hit ? (PRESETS[hit].label ?? hit) : 'Custom');
   });
   const slider = (
     label: string,
@@ -139,29 +152,28 @@ export function createSheet(page: Page) {
     get: () => number,
     set: (v: number) => void,
     show: (v: number) => string,
-    to = (p: number) => p,
-    from = (v: number) => v,
+    to?: (p: number) => number,
+    from?: (v: number) => number,
   ) => {
-    const i = el('input');
-    i.type = 'range';
-    i.min = String(lo);
-    i.max = String(hi);
-    i.step = String(step);
-    i.setAttribute('aria-label', label);
     const out = el('output');
-    const r = row(label, i, out);
+    const s = makeSlider({
+      label,
+      min: lo,
+      max: hi,
+      step,
+      value: 0,
+      input: ([v]) => {
+        out.textContent = show(v ?? 0);
+        set(v ?? 0);
+      },
+      ...(to ? { to } : {}),
+      ...(from ? { from } : {}),
+    });
+    const r = row(label, ...s.inputs, out);
     r.classList.add('slide');
-    const paint = () => i.style.setProperty('--p', `${((Number(i.value) - lo) / (hi - lo)) * 100}%`);
-    i.oninput = () => {
-      const v = to(Number(i.value));
-      out.textContent = show(v);
-      paint();
-      set(v);
-    };
     refreshers.push(() => {
-      i.value = String(from(get()));
+      s.write(get());
       out.textContent = show(get());
-      paint();
     });
     sky.append(r);
     return r;
@@ -215,6 +227,15 @@ export function createSheet(page: Page) {
     (km) => (km < 1 ? `${Math.round(km * 1000)} m` : `${km < 10 ? km.toFixed(1) : Math.round(km)} km`),
     (p) => +kmOf(p).toPrecision(2),
     posOfKm,
+  );
+  slider(
+    'Thunder',
+    0,
+    1,
+    0.01,
+    () => values(cfg().weather).thunder,
+    (v) => setWeather({ thunder: v }),
+    (v) => (v ? pct(v) : 'off'),
   );
   slider(
     'Light pollution',
@@ -297,9 +318,8 @@ export function createSheet(page: Page) {
   const checkNewer = async () => {
     if (document.hidden) return;
     try {
-      const t = await (await fetch(`main.js?${Date.now()}`, { cache: 'no-store' })).text();
-      const m = /built:"(\d{4}-[^"]+)"/.exec(t); // the bundle's own stamp: main.ts hands it over as `built`;
-      if (m?.[1] && m[1] !== page.built) newer = true;
+      const t = await (await fetch(`built.txt?${Date.now()}`, { cache: 'no-store' })).text(); // the build's stamp, a few bytes
+      if (/^\d{4}-/.test(t) && t.trim() !== page.built) newer = true;
     } catch {}
     reload.textContent = newer ? 'Newer build' : 'Reload';
     lit(reload, newer);
