@@ -94,8 +94,26 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
     gl.uniform1f(at('uRs'), b.rs);
     gl.uniform1f(at('uQ'), b.q);
     gl.uniform1f(at('uFpk'), (2 * Math.PI) / b.n);
-    gl.uniform1f(at('uRmax'), R_MAX);
   };
+  // what never changes after the link is set once: the sampler units, the ring radius and the log depth's constant
+  const FC = 2 / Math.log2(FAR + 1);
+  const UNITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+  gl.useProgram(baker);
+  gl.uniform1iv(ub('uL[0]'), UNITS);
+  gl.uniform1f(ub('uRmax'), R_MAX);
+  gl.useProgram(prog);
+  gl.uniform1iv(u('uS[0]'), UNITS);
+  gl.uniform1i(u('uAmb'), 10);
+  gl.uniform1i(u('uCube'), 11);
+  gl.uniform1f(u('uRmax'), R_MAX);
+  gl.uniform1f(u('uFc'), FC);
+  gl.useProgram(wprog);
+  gl.uniform1i(uw('uAmb'), 10);
+  gl.uniform1i(uw('uCube'), 11);
+  gl.uniform1i(uw('u_noise'), 12);
+  gl.uniform1i(uw('uStars'), 13);
+  gl.uniform1f(uw('uRmax'), R_MAX);
+  gl.uniform1f(uw('uFc'), FC);
 
   const weatherUniforms = (at: (n: string) => WebGLUniformLocation | null, wx: Wx) => {
     gl.uniform1f(at('uVis'), wx['vis']);
@@ -120,7 +138,6 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
         gl.activeTexture(gl.TEXTURE0 + k);
         gl.bindTexture(gl.TEXTURE_2D, t);
       });
-      gl.uniform1iv(ub('uL[0]'), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
       gl.uniform2f(ub('uOrg'), org[0], org[1]);
       gl.enable(gl.RASTERIZER_DISCARD);
       gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, tf);
@@ -186,17 +203,14 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
         gl.activeTexture(gl.TEXTURE0 + k);
         gl.bindTexture(gl.TEXTURE_2D, t);
       });
-      gl.uniform1iv(u('uS[0]'), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
       gl.uniform2f(u('uOrg'), centre[0], centre[1]);
       gl.uniform2f(u('uEyeXZ'), org[0], org[1]);
       gl.uniform3fv(u('uSun'), light.dir);
       gl.uniform3fv(u('uSunCol'), light.sun);
       gl.activeTexture(gl.TEXTURE10);
       gl.bindTexture(gl.TEXTURE_2D, skyTex.ambient);
-      gl.uniform1i(u('uAmb'), 10);
       gl.activeTexture(gl.TEXTURE11);
       gl.bindTexture(gl.TEXTURE_CUBE_MAP, skyTex.cube);
-      gl.uniform1i(u('uCube'), 11);
       gl.activeTexture(gl.TEXTURE0);
       weatherUniforms(u, wx);
       gl.uniform1f(u('uEyeY'), eyeY);
@@ -205,7 +219,6 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
       gl.uniform3fv(u('uUp'), up);
       gl.uniform3fv(u('uFwd'), fwd);
       gl.uniform2f(u('uScale'), hgt / w / tn, 1 / tn);
-      gl.uniform1f(u('uFc'), 2 / Math.log2(FAR + 1));
       gl.bindBuffer(gl.ARRAY_BUFFER, store);
       gl.enableVertexAttribArray(0);
       bands.forEach((b, i) => {
@@ -219,14 +232,10 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
       gl.uniform3fv(uw('uSunCol'), light.sun);
       gl.uniform2f(uw('uOrg'), centre[0], centre[1]);
       gl.uniform2f(uw('uEyeXZ'), org[0], org[1]);
-      gl.uniform1i(uw('uAmb'), 10);
-      gl.uniform1i(uw('uCube'), 11);
       gl.activeTexture(gl.TEXTURE12);
       gl.bindTexture(gl.TEXTURE_2D, skyTex.noise);
-      gl.uniform1i(uw('u_noise'), 12);
       gl.activeTexture(gl.TEXTURE13);
       gl.bindTexture(gl.TEXTURE_2D, skyTex.stars);
-      gl.uniform1i(uw('uStars'), 13);
       gl.uniform4fv(uw('uStarCam'), skyTex.starCam);
       gl.uniformMatrix3fv(uw('u_toEq'), false, skyTex.horizon); // the sky's turn: the water's stars and band in the celestial frame
       gl.activeTexture(gl.TEXTURE0);
@@ -237,7 +246,6 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
       gl.uniform3fv(uw('uUp'), up);
       gl.uniform3fv(uw('uFwd'), fwd);
       gl.uniform2f(uw('uScale'), hgt / w / tn, 1 / tn);
-      gl.uniform1f(uw('uFc'), 2 / Math.log2(FAR + 1));
       gl.uniform1f(uw('uPxAng'), (view.fov * Math.PI) / 180 / hgt);
       for (const k of ['t', 'wind', 'cover', 'bortle', 'milkyWay', 'starF', 'day', 'sunVis'] as const)
         gl.uniform1f(uw(`u_${k}`), wx[k]);

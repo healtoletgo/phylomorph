@@ -31,22 +31,25 @@ const PART_MAX = TOUCH ? 5000 : 10000;
 const SPLASH_MAX = TOUCH ? 600 : 1200;
 
 export function createParticles(gl: WebGL2RenderingContext, textures: WebGLTexture[], bakeHeader: string) {
+  const UNITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
   const build = (splash: boolean, name: string) => {
     const defs = `#define NOMAIN\n${splash ? '#define SPLASH\n' : ''}`;
-    return program(
+    const p = program(
       gl,
       bakeHeader + defs + landVert + vert,
       `#version 300 es\nprecision highp float;\n${splash ? '#define SPLASH\n' : ''}${frag}`,
       name,
     );
+    const u = locations(gl, p); // each location is asked of the driver once, and the level units are set once: they never change
+    gl.useProgram(p);
+    gl.uniform1iv(u('uL[0]'), UNITS);
+    return { p, u };
   };
   const part = build(false, 'particles');
   const spl = build(true, 'splashes');
   const mix = (a: number[], b: number[], k: number) => a.map((x, i) => x + ((b[i] as number) - x) * k);
-  const run = (p: WebGLProgram, f: Fall, n: number, tone: number[], rainMode: number, far: number) => {
-    const u = locations(gl, p);
+  const run = ({ p, u }: typeof part, f: Fall, n: number, tone: number[], rainMode: number, far: number) => {
     gl.useProgram(p);
-    gl.uniform1iv(u('uL[0]'), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
     gl.uniform2f(u('uOrg'), f.org[0], f.org[1]);
     gl.uniform1f(u('uEyeY'), f.eyeY);
     gl.uniform3fv(u('uRight'), f.right);
