@@ -113,6 +113,7 @@ export function createLand(host: HTMLElement, page: LandPage) {
     const custom = !presetKeys.includes(key(was.land, was.sea));
     openPicker({
       title: 'Preset',
+      instant: true,
       tabs: [['Preset list', presets.map((p) => ({ id: p.name, name: p.name, help: landName(p.land) }))]],
       current: presets[presetKeys.indexOf(key(was.land, was.sea))]?.name,
       preview: (id) => {

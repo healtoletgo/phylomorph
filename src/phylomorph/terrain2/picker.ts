@@ -1,5 +1,6 @@
 // The picker: one half-height sheet with tabs, for choosing a preset (for the land or the sky) or a step (to add or to replace one); the step list, being long, has a search.
-// A tap on a row previews it live (the message bar asks Keep or Cancel); a mouse resting on a row previews it too.
+// A preset list (`instant`): a tap on a row switches to it and closes the picker. A step list: a tap previews it live (the message bar
+// asks Keep or Cancel), and a mouse resting on a row previews it too.
 import { clear, say } from './message.ts';
 import { el, row } from './ui.ts';
 
@@ -9,6 +10,8 @@ export type Pick = {
   tabs: [string, Item[]][];
   /** a search box above the list: for long lists only */
   search?: boolean;
+  /** a tap switches and closes: no preview, no Keep or Cancel */
+  instant?: boolean;
   current?: string | undefined;
   /** shows the item in the world (the picker's owner puts the world back on cancel) */
   preview: (id: string) => void;
@@ -91,10 +94,15 @@ export function openPicker(p: Pick): void {
       b.append(el('span', 'nm', it.name), el('span', 'one', it.help));
       b.onclick = () => {
         clearTimeout(timer);
-        preview(it);
+        if (!p.instant) return preview(it);
+        if (it.id !== p.current) {
+          p.preview(it.id);
+          seen = it;
+        }
+        end(true);
       };
       b.onpointerenter = (e) => {
-        if (e.pointerType !== 'mouse') return;
+        if (e.pointerType !== 'mouse' || p.instant) return;
         clearTimeout(timer);
         timer = window.setTimeout(() => preview(it), 140);
       };

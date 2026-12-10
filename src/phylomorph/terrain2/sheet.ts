@@ -192,6 +192,7 @@ export function createSheet(page: Page) {
     const was = cfg().weather;
     openPicker({
       title: 'Preset',
+      instant: true,
       tabs: [
         ['Preset list', Object.keys(PRESETS).map((id) => ({ id, name: PRESETS[id].label ?? id, help: describe(id) }))],
       ],
