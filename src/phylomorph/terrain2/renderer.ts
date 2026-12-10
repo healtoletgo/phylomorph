@@ -1,5 +1,5 @@
 // The renderer as plain calls in the page (no worker). One vocabulary: eye, view, level, place; metres; -Z north.
-import type { Config, View } from './config.ts';
+import { type Config, type View, widestFov } from './config.ts';
 
 export type Part = 'land' | 'sea' | 'place' | 'sky' | 'time';
 export type State = {
@@ -15,7 +15,7 @@ export type State = {
 
 import { createGovernor } from './governor.ts';
 import { createLevels } from './levels.ts';
-import { createMesh } from './mesh.ts';
+import { createMesh, R_MAX } from './mesh.ts';
 import { lakes, type Place, peak } from './places.ts';
 import { limits, problem, problems } from './problems.ts';
 import { createShade } from './shade.ts';
@@ -141,13 +141,20 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     const lake = (p: Place) => p.label.startsWith('lake');
     places = spots.map((p, i) => ({
       ...p,
-      y: p.label === 'above' ? Math.max(ground[0] as number, sea) + 0.3 * MAP_M : lake(p) ? sea + EYE : stand(i),
+      y: p.label === 'above' ? Math.max(ground[0] as number, sea) + aboveHeight() : lake(p) ? sea + EYE : stand(i),
     }));
     const named = places.find((p) => p.label === at.name);
     eye = [at.x, named ? named.y : stand(spots.length), at.z];
     mesh.bake([at.x, at.z]);
     light = lightAt(sky.current);
     relight(true);
+  };
+
+  const aboveHeight = () => {
+    // Above: straight over the middle, high enough that the whole disc fits the narrower side of the widest view, looking down
+    const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
+    const t = Math.tan((widestFov(aspect) * Math.PI) / 360);
+    return R_MAX / (t * Math.min(1, aspect));
   };
 
   let clock = 0; // seconds: the loop's, the sky's and the land's one clock

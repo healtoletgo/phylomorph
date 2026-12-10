@@ -1,7 +1,7 @@
 // terrain2: the page. The sky is black until the sky stage; the config comes from the address as terrain/ reads it.
 import { TEMPLATES } from '../terrain/templates.js';
 import { createCompass } from './compass.ts';
-import { type Config, toConfig } from './config.ts';
+import { type Config, toConfig, widestFov } from './config.ts';
 import { clear, say } from './message.ts';
 import { limits, problems } from './problems.ts';
 import { createRenderer } from './renderer.ts';
@@ -77,11 +77,12 @@ const snapshot = () => {
     },
   };
 };
+const widest = () => widestFov(canvas.clientWidth / Math.max(1, canvas.clientHeight));
 /** the page owns the view: every change is clamped here and sent whole */
 const look = (v: Partial<typeof view>) => {
   view = { ...view, ...v };
   view.pitch = Math.min(89, Math.max(-89, view.pitch));
-  view.fov = Math.min(100, Math.max(15, view.fov));
+  view.fov = Math.min(widest(), Math.max(8, view.fov));
   r.setView(view);
   chrome();
   save();
@@ -132,7 +133,7 @@ canvas.addEventListener('pointerup', (e) => {
 function home() {
   const s = r.skyNow();
   const up = s.sunElevation > 0 ? s.sunBearing : s.moonElevation > 0 ? s.moonBearing : view.yaw;
-  const fov = 100; // the widest the view allows
+  const fov = widest();
   const pitch = Math.atan(Math.tan((fov / 2) * (Math.PI / 180)) / 3) * rad;
   const from = { ...view };
   const by = ((((up - from.yaw + 180) % 360) + 360) % 360) - 180;
@@ -168,7 +169,10 @@ addEventListener('keydown', (e) => {
   else if (k === '+' || k === '=') look({ fov: view.fov / 1.1 });
   else if (k === '-') look({ fov: view.fov * 1.1 });
 });
-addEventListener('resize', () => r.invalidate());
+addEventListener('resize', () => {
+  look({}); // a turned phone: the widest view changes
+  r.invalidate();
+});
 const compass = createCompass({
   yaw: () => view.yaw,
   turn: (deg) => look({ yaw: deg }),
@@ -192,7 +196,7 @@ const sheet = createSheet({
   setLand: (patch) => apply(patch),
   go: (label) => {
     if (label === 'above')
-      look({ pitch: -35 }); // an eye high over the land looks down to take it in
+      look({ pitch: -89, fov: widest() }); // straight down, the widest zoom: the whole land in view
     else if (view.pitch < -20) look({ pitch: 3 });
     apply({ place: label }, true);
   },

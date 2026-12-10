@@ -5,6 +5,11 @@ import { migrateConfig } from '../terrain/migrate.js';
 export type Where = string | { distance: number; angle: number };
 export type Config = { land: unknown; sea: number; place: Where; sky: unknown; time: number };
 export type View = { yaw: number; pitch: number; fov: number };
+/** the widest the screen's wider side may span, degrees: past it a flat picture of a round world stretches at the edges (the fish eye) */
+export const WIDEST = 70;
+/** the widest view a screen of this `aspect` (width over height) allows, as the view's fov (its height, degrees) */
+export const widestFov = (aspect: number) =>
+  aspect <= 1 ? WIDEST : (2 * Math.atan(Math.tan((WIDEST * Math.PI) / 360) / aspect) * 180) / Math.PI;
 
 type Raw = {
   version?: number;

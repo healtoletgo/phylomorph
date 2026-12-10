@@ -15,6 +15,8 @@ import waterFrag from './water.frag.glsl';
 import type { Wx } from './weather.ts';
 
 export const R_MAX = 300000; // the visible radius, metres: fixed
+/** the farthest a depth reaches: the disc's edge seen from Above (some 900 km up on a tall narrow screen) */
+export const FAR = R_MAX * 4;
 const NA = 384; // segments round in the first band
 const EDGES = [3000, 15000, 75000]; // where a band hands over to the next (half the segments)
 
@@ -192,7 +194,7 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
       gl.uniform3fv(u('uUp'), up);
       gl.uniform3fv(u('uFwd'), fwd);
       gl.uniform2f(u('uScale'), hgt / w / tn, 1 / tn);
-      gl.uniform1f(u('uFc'), 2 / Math.log2(R_MAX * 1.5 + 1));
+      gl.uniform1f(u('uFc'), 2 / Math.log2(FAR + 1));
       gl.bindBuffer(gl.ARRAY_BUFFER, store);
       gl.enableVertexAttribArray(0);
       bands.forEach((b, i) => {
@@ -218,7 +220,7 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
       gl.uniform3fv(uw('uUp'), up);
       gl.uniform3fv(uw('uFwd'), fwd);
       gl.uniform2f(uw('uScale'), hgt / w / tn, 1 / tn);
-      gl.uniform1f(uw('uFc'), 2 / Math.log2(R_MAX * 1.5 + 1));
+      gl.uniform1f(uw('uFc'), 2 / Math.log2(FAR + 1));
       gl.uniform1f(uw('uPxAng'), (view.fov * Math.PI) / 180 / hgt);
       for (const k of ['t', 'wind', 'rain', 'cover', 'bortle', 'milkyWay', 'starF', 'day', 'sunVis'] as const)
         gl.uniform1f(uw(`u_${k}`), wx[k] ?? 0);
@@ -236,7 +238,7 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
         up,
         fwd,
         scale: [hgt / w / tn, 1 / tn],
-        fc: 2 / Math.log2(R_MAX * 1.5 + 1),
+        fc: 2 / Math.log2(FAR + 1),
         px: (view.fov * Math.PI) / 180 / hgt,
         sea,
         wind: wx['wind'],
@@ -253,7 +255,7 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
           fwd,
           tn,
           aspect: w / hgt,
-          fc: 2 / Math.log2(R_MAX * 1.5 + 1),
+          fc: 2 / Math.log2(FAR + 1),
           px: (view.fov * Math.PI) / 180 / hgt,
           t: wx['t'],
           wind: wx['wind'],
