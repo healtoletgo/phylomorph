@@ -72,3 +72,4 @@
 | 2026-12-10 | builder | eight silent fallbacks; ?bench; identity waits for the page | 142,169 | 70 calls |
 | 2026-12-10 | builder | Debug page: bench button, results in Messages, copy on every notice | 93,423 | 36 calls |
 | 2026-12-10 | builder | detail stage 1: footprint, resolved (water part dropped) | 143,991 | 71 calls |
+| 2026-12-10 | builder | one toast of many lines: handles, longest timeout, pinning, scroll | 90,699 | 33 calls |
