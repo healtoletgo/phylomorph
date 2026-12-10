@@ -387,6 +387,8 @@ w['__sample'] = (points: [number, number][]) => r.sample(points);
 w['__view'] = (v?: Partial<typeof view>) => look(v ?? {});
 w['__go'] = (label: string) => apply({ place: label }, true);
 w['__sheet'] = (n: number) => sheet.detent(n);
+w['__sky'] = (sky: Config['sky']) => apply({ sky });
+w['__ambient'] = () => r.ambient();
 w['__tris'] = () => r.tris;
 w['__time'] = (h: number) => apply({ time: h });
 w['__when'] = (p: { lat?: number; date?: string }) => apply(p);

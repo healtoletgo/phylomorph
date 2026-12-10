@@ -42,6 +42,7 @@ export function createSkyRenderer(gl: WebGL2RenderingContext, onReady: (ok: bool
   let rays = 0; // how much of the sky's light is drawn as rays: the clouds are drawn apart first, then the rays and the rest over them
   let ready = false;
   let target: WebGLFramebuffer | null = null;
+  let probe = false; // drawing the light cube, not the eye's view
   const variants = new Map<string, Program>();
   const [sky, sea, limb] = sunShape(DEFAULT_SUN_DISC) as [number, number, number];
 
@@ -257,6 +258,7 @@ export function createSkyRenderer(gl: WebGL2RenderingContext, onReady: (ok: bool
     gl.uniform3f(u('u_seed'), s.streams[0], s.streams[1], 0);
     gl.uniform1f(u('u_contrails'), s.contrails);
     gl.uniform1f(u('u_rays'), rays);
+    gl.uniform1f(u('u_probe'), probe ? 1 : 0);
   };
 
   return {
@@ -271,6 +273,9 @@ export function createSkyRenderer(gl: WebGL2RenderingContext, onReady: (ok: bool
       rays = Math.min(Math.max(v, 0), 1);
     },
     /** the framebuffer a draw lands in (null: the default one) */
+    set probe(v: boolean) {
+      probe = v;
+    },
     set target(f: WebGLFramebuffer | null) {
       target = f;
     },

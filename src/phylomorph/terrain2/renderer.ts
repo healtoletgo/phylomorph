@@ -349,6 +349,8 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     },
     /** the sky's state now (the sun's and moon's bearings and heights) */
     skyNow: () => sky.current,
+    /** the land's three ambient colours, linear: sky, ground, horizon (a read for checks only) */
+    ambient: () => sky.ambientColours(),
     changed: () => changed,
     view: () => view,
     draw,

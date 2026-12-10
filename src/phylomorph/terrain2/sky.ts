@@ -132,6 +132,7 @@ export function createSky(
     if (!ready || !state.moved()) return false;
     const t0 = performance.now();
     flat();
+    r.probe = true;
     CUBE_FACE_CAMERAS.forEach((cam: { yaw: number; pitch: number; fov: number }, i: number) => {
       render(cam, CUBE_PX, CUBE_PX, face.fbo);
       gl.bindFramebuffer(gl.FRAMEBUFFER, cubeFbo);
@@ -145,6 +146,7 @@ export function createSky(
       gl.uniform1f(blitU('uFlip'), 1);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     });
+    r.probe = false;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.bindTexture(gl.TEXTURE_CUBE_MAP, cube);
     gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
