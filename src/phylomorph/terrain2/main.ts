@@ -66,6 +66,11 @@ addEventListener('keydown', (e) => {
   else if (k === '-') look({ fov: view.fov * 1.1 });
 });
 addEventListener('resize', () => r.draw());
+const frame = (ms: number) => {
+  r.draw(ms / 1000);
+  requestAnimationFrame(frame);
+};
+requestAnimationFrame(frame);
 mark('first frame');
 
 w['__state'] = () => r.state();

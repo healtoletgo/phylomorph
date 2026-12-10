@@ -78,8 +78,10 @@ export function createSky(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement,
   const size = { width: 1, height: 1 }; // the library reads its drawing size from its canvas: it draws into targets of ours, so this is theirs
   r.canvas = size;
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); // the library sets 1 for its noise textures
-  let anim = new A.StateAnimator(conditions(undefined, 12));
   let key = '';
+  let target = conditions(undefined, 12); // the state the animator eases to
+  let anim = new A.StateAnimator(target);
+  let clock = 0; // the frame's own seconds, as draw is given them
   const blit = program(gl, TRI, BLIT, 'sky blit');
   const blitU = locations(gl, blit);
   const amb = program(gl, TRI, AMB, 'ambient');
@@ -137,7 +139,7 @@ export function createSky(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement,
     r.target = into;
     gl.bindFramebuffer(gl.FRAMEBUFFER, into);
     r.resize(w, h);
-    r.render((performance.now() / 1000) % 4096, anim.current, cam, anim.wind, anim.evolution);
+    r.render(clock % 4096, anim.current, cam, anim.wind, anim.evolution);
     r.target = null;
   };
 
@@ -203,7 +205,8 @@ export function createSky(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement,
       const k = JSON.stringify([sky, hours]);
       if (k === key) return;
       key = k;
-      anim = new A.StateAnimator(conditions(sky, hours));
+      target = conditions(sky, hours);
+      anim = new A.StateAnimator(target);
       r.rays = (sky?.rays ?? 0) as number;
     },
     /** the share of the canvas the sky is drawn at (before the night floor) */
@@ -213,8 +216,10 @@ export function createSky(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement,
     set scale(k: number) {
       scale = k;
     },
-    /** draws the sky at its scale into its target (the eye's view, degrees; the horizon is lowered to the true one at height `eyeAbove`), then the target behind everything into the default framebuffer, the whole of it */
-    draw(view: { yaw: number; pitch: number; fov: number }, eyeAbove: number) {
+    /** draws the sky (at the frame's time `t`, seconds) at its scale into its target (the eye's view, degrees; the horizon is lowered to the true one at height `eyeAbove`), then the target behind everything into the default framebuffer, the whole of it */
+    draw(view: { yaw: number; pitch: number; fov: number }, eyeAbove: number, t = clock) {
+      anim.step(target, Math.min(0.1, Math.max(0, t - clock))); // the clouds drift and evolve by the frame's clock
+      clock = t;
       const rad = Math.PI / 180;
       const dip = Math.sqrt((2 * Math.max(1, eyeAbove)) / R_EARTH);
       const cam = { yaw: view.yaw * rad, pitch: view.pitch * rad + dip, fov: view.fov * rad };

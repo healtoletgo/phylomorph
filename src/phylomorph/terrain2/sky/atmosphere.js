@@ -8089,6 +8089,7 @@ void main() { gl_Position = vec4(a_pos, 0.0, 1.0); }
 `;
 
 // ../../../../../../private/tmp/claude-501/s/331944597911/scratchpad/atmo/atmosphere/src/uniforms.ts
+var TIER_UNIFORMS = [["u_high", "vec3", 3], ["u_mid", "vec3", 3], ["u_low", "vec4", 4]];
 function uniformSlot(location) {
   return location === null ? null : { location };
 }
@@ -8135,9 +8136,10 @@ var AtmosphereRenderer = class {
   opts;
   gl = null;
   /** the two programs (0: every look but the storm's tower; 1: that too, the largest block of the shader, for a sky that has a cumulonimbus), compiled once each */
-  programs = [null, null];
-  us = [{}, {}];
-  linkedPrograms = [false, false];
+  full = [null, null];
+  variants = new Map();
+  vao = null;
+  parallel = null;
   program = null;
   u = {};
   linked = false;
@@ -8179,61 +8181,113 @@ var AtmosphereRenderer = class {
     // terrain2: the caller's own WebGL2 context draws the sky; the canvas is the caller's
     const gl = this.opts.gl;
     this.gl = gl;
+    this.gl2 = true;
     this.noise = this.createNoise(gl);
     this.noiseQ = this.createNoiseQuads(gl);
     this.turrets = this.createTurrets(gl);
     this.buffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    this.vao = gl.createVertexArray();
+    gl.bindVertexArray(this.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    const compile = (type, src) => {
+    gl.bindVertexArray(null);
+    this.parallel = gl.getExtension("KHR_parallel_shader_compile");
+    // the two full programs (every tier live, as a uniform): compiled at once, drawn with until a sky's own has linked
+    [0, 1].forEach((storm) => {
+      this.full[storm] = this.build(null, storm, (ok) => {
+        if (!storm) {
+          this.linked = ok;
+          this.opts.onReady?.(ok);
+        }
+      });
+    });
+  }
+  /**
+   * A program for a weather class: `mask` is one character per cloud tier and effect (high ci cs cc, mid as ac ns, low st sc cu cb, contrails, aurora),
+   * 1 live and 0 absent. An absent tier is a constant 0 in the source, so the compiler drops what only it draws; the cumulonimbus
+   * is a define (FEAT_CB, FEAT_CBVOL). null: every tier a uniform.
+   */
+  build(mask, storm, done) {
+    const gl = this.gl;
+    let src = FRAG;
+    if (mask) {
+      let i = 0;
+      for (const [name, type, n] of TIER_UNIFORMS) {
+        const bits = [...mask.slice(i, i + n)];
+        i += n;
+        const re = new RegExp("uniform " + type + " +" + name + ";[^\\n]*");
+        const parts = bits.map((b, k) => (b === "1" ? name + "_." + "xyzw"[k] : "0.0"));
+        const live = bits.includes("1");
+        src = src.replace(re, (live ? "uniform " + type + " " + name + "_;\n" : "") + "#define " + name + " " + type + "(" + parts.join(",") + ")");
+      }
+      for (const name of ["u_contrails", "u_aurora"]) {
+        const on = mask[i++] === "1";
+        src = src.replace(new RegExp("uniform float +" + name + ";[^\\n]*"), on ? "uniform float " + name + ";" : "#define " + name + " 0.0");
+      }
+    }
+    const compile = (type, text) => {
       const sh = gl.createShader(type);
-      gl.shaderSource(sh, src);
+      gl.shaderSource(sh, text);
       gl.compileShader(sh);
       return sh;
     };
-    const parallel = gl.getExtension("KHR_parallel_shader_compile");
-    [0, 1].forEach((storm) => {
-      const vs = compile(gl.VERTEX_SHADER, VERT);
-      const fs = compile(gl.FRAGMENT_SHADER, (storm ? "#define FEAT_CB\n#define FEAT_CBVOL\n" : "") + FRAG_PRELUDE + FRAG);
-      const prog = gl.createProgram();
-      gl.attachShader(prog, vs);
-      gl.attachShader(prog, fs);
-      gl.bindAttribLocation(prog, 0, "a_pos");
-      gl.linkProgram(prog);
-      this.programs[storm] = prog;
-      const finish = () => {
-        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-          console.error("atmosphere shader:", gl.getShaderInfoLog(fs), gl.getProgramInfoLog(prog));
-          if (!storm) this.opts.onReady?.(false);
-          return;
-        }
-        gl.deleteShader(vs);
-        gl.deleteShader(fs);
-        gl.useProgram(prog);
-        const u = this.us[storm];
-        const n = gl.getProgramParameter(prog, gl.ACTIVE_UNIFORMS);
-        for (let i = 0; i < n; i++) {
-          const name = gl.getActiveUniform(prog, i).name;
-          u[name] = uniformSlot(gl.getUniformLocation(prog, name));
-        }
-        gl.uniform1i(u.u_noise?.location ?? null, 0);
-        gl.uniform1i(u.u_clouds?.location ?? null, 1);
-        gl.uniform1i(u.u_noiseQ?.location ?? null, 2);
-        gl.uniform1i(u.u_turrets?.location ?? null, 3);
-        this.linkedPrograms[storm] = true;
-        if (!storm) {
-          this.linked = true;
-          this.opts.onReady?.(true);
-        }
-      };
-      const wait = () => {
-        if (parallel && !gl.getProgramParameter(prog, parallel.COMPLETION_STATUS_KHR)) setTimeout(wait, 16);
-        else finish();
-      };
-      wait();
-    });
+    const vs = compile(gl.VERTEX_SHADER, VERT);
+    const fs = compile(gl.FRAGMENT_SHADER, (storm ? "#define FEAT_CB\n#define FEAT_CBVOL\n" : "") + FRAG_PRELUDE + src);
+    const prog = gl.createProgram();
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.bindAttribLocation(prog, 0, "a_pos");
+    gl.linkProgram(prog);
+    const e = { prog, u: {}, linked: false, failed: false, poll: null };
+    e.poll = () => {
+      if (e.linked || e.failed) return;
+      if (this.parallel && !gl.getProgramParameter(prog, this.parallel.COMPLETION_STATUS_KHR)) return;
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+        console.error("atmosphere shader:", gl.getShaderInfoLog(fs), gl.getProgramInfoLog(prog));
+        e.failed = true;
+        done?.(false);
+        return;
+      }
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+      gl.useProgram(prog);
+      const n = gl.getProgramParameter(prog, gl.ACTIVE_UNIFORMS);
+      for (let i = 0; i < n; i++) {
+        const name = gl.getActiveUniform(prog, i).name;
+        e.u[name.replace(/_$/, "")] = uniformSlot(gl.getUniformLocation(prog, name));
+      }
+      gl.uniform1i(e.u.u_noise?.location ?? null, 0);
+      gl.uniform1i(e.u.u_clouds?.location ?? null, 1);
+      gl.uniform1i(e.u.u_noiseQ?.location ?? null, 2);
+      gl.uniform1i(e.u.u_turrets?.location ?? null, 3);
+      e.linked = true;
+      done?.(true);
+    };
+    const tick = () => {
+      e.poll();
+      if (!e.linked && !e.failed) setTimeout(tick, 16);
+    };
+    tick();
+    return e;
+  }
+  /** the program for this state's weather class: its own once linked (asked for, compiled in parallel, kept), else the full one */
+  pick(s) {
+    const c = s.clouds;
+    const on = (x) => (x > 1e-3 ? "1" : "0");
+    const mask = on(c.cirrus) + on(c.cirrostratus) + on(c.cirrocumulus) + on(c.altostratus) + on(c.altocumulus) + on(c.nimbostratus) + on(c.stratus) + on(c.stratocumulus) + on(c.cumulus) + on(c.cumulonimbus) + on(s.particles.contrails) + on(s.celestial.aurora);
+    const storm = this.full[1].linked && c.cumulonimbus > 1e-3 ? 1 : 0;
+    let e = this.variants.get(mask);
+    if (!e) {
+      e = this.build(mask, mask[9] === "1" ? 1 : 0);
+      this.variants.set(mask, e);
+    }
+    e.poll();
+    if (e.linked) return e;
+    this.full[1].poll();
+    return storm ? this.full[1] : this.full[0];
   }
   resize(width, height) {
     if (this.canvas.width !== width) this.canvas.width = width;
@@ -8254,9 +8308,10 @@ var AtmosphereRenderer = class {
     const gl = this.gl;
     const w = this.canvas.width, h = this.canvas.height;
     this.evoNow = evo;
-    const storm = this.linkedPrograms[1] && s.clouds.cumulonimbus > 1e-3 ? 1 : 0;
-    this.program = this.programs[storm];
-    this.u = this.us[storm];
+    const pick = this.pick(s);
+    this.program = pick.prog;
+    this.u = pick.u;
+    gl.bindVertexArray(this.vao);
     this.bind(timeSec, s, windOff, evo);
     const u = this.u;
     uniform1f(gl, u.u_aspect, w / Math.max(1, h));
@@ -8282,6 +8337,7 @@ var AtmosphereRenderer = class {
     uniform4f(gl, u.u_frame, 0, 0, w, h);
     uniform1f(gl, u.u_cloudMode, mode);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindVertexArray(null);
   }
 
   /** the baked value-noise lattice, tiling and bilinear-filtered — see noise.ts */

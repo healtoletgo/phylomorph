@@ -127,7 +127,9 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     relight(true);
   };
 
-  const draw = () => {
+  let clock = 0; // seconds: the loop's, the sky's and the land's one clock
+  const draw = (t = clock) => {
+    clock = t;
     const dpr = pixelRatio();
     const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
     const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
@@ -137,7 +139,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     }
     sky.scale = skyScale();
     sky.set(last?.sky as never, last?.time ?? 12);
-    sky.draw(view, eye[1] - Math.max(0, last?.sea ?? 0));
+    sky.draw(view, eye[1] - Math.max(0, last?.sea ?? 0), t);
     mesh.draw(eye[1], [eye[0], eye[2]], light, view, w, h, sky, last?.sea ?? 0, sky.water());
   };
 
