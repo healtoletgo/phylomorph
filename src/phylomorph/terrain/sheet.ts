@@ -9,6 +9,7 @@ import { onCopy } from './notice.ts';
 import { openPresets, presetRow } from './picker.ts';
 import { type Entry, note, onProblem, problems, span } from './problems.ts';
 import type { Part } from './renderer.ts';
+import { DEFAULT_MOON_MAGNIFICATION, DEFAULT_SUN_MAGNIFICATION } from './sky/celestial.ts';
 import type { SkyConfig } from './skystate.ts';
 import {
   CELESTIAL_DEFAULT,
@@ -92,6 +93,7 @@ const posOfMm = (mm: number) => (mm < 0.05 ? 0 : 1 + (99 * Math.log10(Math.min(m
 const kmOf = (pos: number) => 0.05 * (MAX_VISIBILITY_KM / 0.05) ** (pos / 100);
 const posOfKm = (km: number) =>
   (100 * Math.log10(clamp(km, 0.05, MAX_VISIBILITY_KM) / 0.05)) / Math.log10(MAX_VISIBILITY_KM / 0.05);
+const MAGNIFY_MAX = 20;
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 export function createSheet(page: Page) {
@@ -396,6 +398,24 @@ export function createSheet(page: Page) {
       page.setWhen({ date: isoOf(now + by) });
     });
   }
+  // how many times its true size each is drawn: 1 to 20, a log track
+  const sizeOf = (pos: number) => +(MAGNIFY_MAX ** (pos / 100)).toPrecision(2);
+  const posOfSize = (x: number) => (100 * Math.log(clamp(x, 1, MAGNIFY_MAX))) / Math.log(MAGNIFY_MAX);
+  for (const [label, k, dflt] of [
+    ['Sun size', 'sun', DEFAULT_SUN_MAGNIFICATION],
+    ['Moon size', 'moon', DEFAULT_MOON_MAGNIFICATION],
+  ] as const)
+    slider(
+      label,
+      0,
+      100,
+      1,
+      () => cfg().magnification?.[k] ?? dflt,
+      (v) => page.setSky({ ...cfg(), magnification: { ...cfg().magnification, [k]: v } }),
+      (v) => (v <= 1 ? 'Realistic' : v >= MAGNIFY_MAX ? 'Magnified' : `${+v.toPrecision(2)}×`),
+      sizeOf,
+      posOfSize,
+    );
   slider(
     'Latitude',
     -90,

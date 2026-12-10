@@ -47,7 +47,24 @@ export function toConfig(raw: unknown): {
   const land = Array.isArray(c.land) ? (c.land as Land) : [];
   if (c.sky !== undefined && (c.sky === null || typeof c.sky !== 'object' || Array.isArray(c.sky)))
     notes.push(`the sky (${JSON.stringify(c.sky)}) is not an object of weather and celestial: the sky is the default`);
-  const sky = c.sky !== null && typeof c.sky === 'object' && !Array.isArray(c.sky) ? (c.sky as SkyConfig) : undefined;
+  let sky = c.sky !== null && typeof c.sky === 'object' && !Array.isArray(c.sky) ? (c.sky as SkyConfig) : undefined;
+  if (sky?.magnification !== undefined) {
+    // how many times its true size the sun and the moon are drawn: a number from 1; the default stands for what is not
+    const m = sky.magnification as unknown;
+    const own = m !== null && typeof m === 'object' && !Array.isArray(m) ? (m as Record<string, unknown>) : {};
+    if (own !== m)
+      notes.push(
+        `the sky's magnification (${JSON.stringify(m)}) is not an object of sun and moon: both are the default`,
+      );
+    const kept: { sun?: number; moon?: number } = {};
+    for (const k of ['sun', 'moon'] as const) {
+      const v = own[k];
+      if (v === undefined) continue;
+      if (typeof v === 'number' && Number.isFinite(v) && v >= 1) kept[k] = v;
+      else notes.push(`the sky's ${k} magnification (${JSON.stringify(v)}) is not a number from 1: the default`);
+    }
+    sky = { ...sky, magnification: kept };
+  }
   const journey = Number(c.journey);
   if (c.journey !== undefined && !Number.isFinite(journey))
     notes.push(`the journey (${JSON.stringify(c.journey)}) is not a number: back home (0)`);

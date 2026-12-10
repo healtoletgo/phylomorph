@@ -72,3 +72,17 @@ test('json that is not a config (null, a number, odd fields): reads, and says wh
   assert.deepEqual(odd.config.land, []);
   assert.equal(odd.config.sky, undefined);
 });
+
+test('the sky magnification: missing is the default, a number from 1 is kept, anything else is noted and the default', () => {
+  const sky = (magnification: unknown) => read(q({ ...fallback, sky: { magnification } }));
+  const mag = (r: ReturnType<typeof read>) =>
+    (r.config.sky as { magnification?: Record<string, number> } | undefined)?.magnification;
+  assert.equal(mag(read('')), undefined);
+  const ok = sky({ sun: 1, moon: 20.5 });
+  assert.deepEqual(mag(ok), { sun: 1, moon: 20.5 });
+  assert.ok(!ok.notes.some((n) => /magnification/.test(n)));
+  const bad = sky({ sun: 0.5, moon: 'big' });
+  assert.deepEqual(mag(bad), {});
+  assert.equal(bad.notes.filter((n) => /magnification/.test(n)).length, 2);
+  assert.ok(sky(3).notes.some((n) => /magnification/.test(n)));
+});

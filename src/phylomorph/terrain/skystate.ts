@@ -4,7 +4,12 @@
 // Units: hours of the day; elevation above the horizon in radians, bearing a compass bearing in degrees (north 0, east 90);
 // every amount 0..1 (rain and snow by the first terrain page's curve of mm/h, wind of m/s, haze of the visibility).
 import { wrapBy } from './math.ts';
-import { CELESTIAL_PRESETS as CELESTIAL, resolveCelestial } from './sky/celestial.ts';
+import {
+  CELESTIAL_PRESETS as CELESTIAL,
+  DEFAULT_MOON_MAGNIFICATION,
+  DEFAULT_SUN_MAGNIFICATION,
+  resolveCelestial,
+} from './sky/celestial.ts';
 import { resolveWeather, WEATHER_PRESETS as WEATHER } from './sky/weather.ts';
 import { DEFAULT_DATE, heaven } from './when.ts';
 
@@ -45,6 +50,8 @@ export type SkyState = {
   /** its angular radius (radians) and the direction of its north pole (east, up, north) */
   moonRadius: number;
   moonPole: [number, number, number];
+  /** the sun's drawn size, in times its true size */
+  sunMagnification: number;
   cloudCover: number;
   clouds: Record<Genus, number>; // a mix of the cloud genera
   features: { anvil: number; velum: number; lenticular: number; distance: number; softness: number };
@@ -64,7 +71,15 @@ export type SkyState = {
 };
 
 export type Weather = string | Record<string, unknown> | undefined;
-export type SkyConfig = { weather?: Weather; celestial?: unknown; contrails?: unknown; rays?: number } | undefined;
+export type SkyConfig =
+  | {
+      weather?: Weather;
+      celestial?: unknown;
+      contrails?: unknown;
+      rays?: number;
+      magnification?: { sun?: number; moon?: number };
+    }
+  | undefined;
 
 const WIND_START = 41.7; // where the clouds' drift and evolution begin (arbitrary: off the origin)
 const EVO_START = 7.3;
@@ -102,7 +117,8 @@ export function skyStateOf(sky: SkyConfig, hours: number, date = DEFAULT_DATE, l
     moonPhase: moon.phase,
     moonAge: moon.age,
     moonEclipse: moon.eclipse,
-    moonRadius: moon.radius,
+    moonRadius: moon.radius * (sky?.magnification?.moon ?? DEFAULT_MOON_MAGNIFICATION),
+    sunMagnification: sky?.magnification?.sun ?? DEFAULT_SUN_MAGNIFICATION,
     moonPole: moon.pole,
     horizon: sky3.stars,
     cloudCover: w.cloudCover,

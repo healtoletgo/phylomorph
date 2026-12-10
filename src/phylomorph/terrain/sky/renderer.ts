@@ -5,7 +5,7 @@ import { type Building, build, linked, locations } from '../gl.ts';
 import { limit } from '../problems.ts';
 import type { Genus, SkyState } from '../skystate.ts';
 import { DEFAULT_CAMERA } from './camera.ts';
-import { DEFAULT_SUN_DISC, PERSEUS, sunShape } from './celestial.ts';
+import { PERSEUS, sunShape, TRUE_SUN_DISC } from './celestial.ts';
 import { CLOUD_GENERA_IDS } from './clouds.ts';
 import { NOISE_SIZE, noiseLattice, noiseQuads } from './noise.ts';
 import { parheliaAmounts, parheliaShape } from './parhelia.ts';
@@ -46,7 +46,6 @@ export function createSkyRenderer(
   let rays = 0; // how much of the sky's light is drawn as rays: the clouds are drawn apart first, then the rays and the rest over them
   let ready = false;
   const variants = new Map<string, Program>();
-  const [sky, sea, limb] = sunShape(DEFAULT_SUN_DISC) as [number, number, number];
 
   /** a texture of the lattice, quads or turrets, on its unit */
   const table = (
@@ -241,6 +240,7 @@ export function createSkyRenderer(
     gl.uniform1f(u('u_bow'), s.snow === 0 && s.sunElevation > 0 ? s.rain : 0);
     gl.uniform1f(u('u_snow'), 0);
     gl.uniform2f(u('u_sunset'), 1, 1);
+    const [sky, sea, limb] = sunShape(TRUE_SUN_DISC * s.sunMagnification) as [number, number, number];
     gl.uniform4f(u('u_sunLook'), sky, sea, 1, limb);
     gl.uniform1f(u('u_wind'), s.wind);
     gl.uniform1f(u('u_thunder'), s.thunder);
