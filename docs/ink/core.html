@@ -3018,7 +3018,7 @@ ${CLOUD_FIELD}
 ${cloudSky(MOON_SHARE, `${SKY_GLOW.toExponential(1)}*vec3(.5,.7,1.)`)}
 uniform float uAZ, uBeyond;
 uniform sampler2D uF0, uF1, uF2, uF3, uRel; uniform vec2 uRes, uTexel, uSpan; uniform float uDepth, uFade, uSoft, uNight, uAmb, uView, uShape;
-uniform vec3 uHorizon, uLight, uEdgeInk, uKeyC; uniform float uLightA; uniform vec3 uAC; // uAC: the flat dome's colour (brightest channel 1)
+uniform vec3 uHorizon, uLight, uEdgeInk, uKeyC; uniform float uLightA; uniform vec4 uAC; // uAC: the flat dome's colour (brightest channel 1) and whether the page set one of its own
 // sheen, (unused), the thing's number; terms: source curve at width / period axis amount toward-set / toward
 uniform vec4 uDrawn, uDrawnB; uniform vec3 uMat; uniform vec4 uBox; uniform int uPN; uniform vec4 uPatA[4], uPatB[4], uPatC[4];
 uniform vec2 uLine; // opacity, translucency, glow, coloured (a contrast colour is never lit); outline, coloured
@@ -3110,7 +3110,7 @@ ${ADD}
 // the light from the whole sky, by the normal N (page space), as the colour that, lit as the key is, reads as the dome's radiance. A page with no sky has a flat dome: its colour
 // (uAC) and amount (uAmb), the same in every direction.
 vec3 ambient(vec3 N, bool sky){
-  if(!sky) return uAC*uAmb;
+  if(!sky) return uAC.rgb*uAmb;
   vec3 wn=normalize(N.x*uCr+N.y*uCu+N.z*uCo); vec3 Sz,Tz,Tsz,Sh,Th,Tsh; float Gz,Gh; airSky(uEyeUp,Sz,Tz,Tsz,Gz); airSky(normalize(vec3(uSun.x,.25,uSun.z)),Sh,Th,Tsh,Gh);
   // csk is the direct share of the key; a deck scatters a quarter of what it takes through as grey dome light (the rest it absorbs)
   float csk=cloudShade(uEye,uSun.y>${SUN_SET} ? uSun : uMoon.xyz); vec3 dome=(.5*Sz+.5*Sh)*(1.+.25*(1.-csk)*min((1.-uAmb)/max(uAmb,.05),4.)); dome=mix(dome,vec3(dot(dome,vec3(.3,.59,.11))),.85*(1.-csk));
@@ -3315,6 +3315,8 @@ void main(){
     vec3 cm=col*${EXPOSURE.toFixed(2)}*cmE;
     if(uLine.y<.5) cm=mix(cm, uHorizon, .25);
     c=mix(c, cm*mix(1.,keep/max(ambS,.05),.35), key);
+    if(uAC.w<.5){ float kI=max(uKeyC.r,max(uKeyC.g,uKeyC.b)); // no ambient colour of the page's own: the light's dimness lowers the matter it reaches, by how it faces the light
+      c*=mix(1.,kI,key*mix(smoothstep(-.05,.55,lam), smoothstep(-.1,.9,.5*lam+.5), dr.y)); }
     // sheen: the light's mirror image, where the normal halves the way to the light and the viewer; the light's own colour
     vec3 nk=vec3(n.x,-n.y,n.z), hk=normalize(normalize(uKey.xyz)-viewRay(p)); float lk=key*kS*vis(1.,clamp(.5*ksh,0.,1.),1.);
     reflT+=lk*max(dot(nk,uKey.xyz),0.); glossT+=lk*pow(max(dot(nk,hk),0.),${GLOSS.toFixed(0)}.);
@@ -4425,7 +4427,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
       gl.uniform3f(U["uLight"] ?? null, light[0], light[1], light[2]);
       gl.uniform3f(U["uKeyC"] ?? null, kc[0], kc[1], kc[2]);
       const dome = ambientColour ?? [kc[0] / kmax, kc[1] / kmax, kc[2] / kmax];
-      gl.uniform3f(U["uAC"] ?? null, dome[0], dome[1], dome[2]);
+      gl.uniform4f(U["uAC"] ?? null, dome[0], dome[1], dome[2], ambientColour ? 1 : 0);
       gl.uniform1f(U["uLightA"] ?? null, p.lightA);
       gl.uniform4f(U["uDrawn"] ?? null, f.drawn.opacity, f.drawn.translucency, f.drawn.glow, f.coloured ? 1 : 0);
       const bd = f.back ?? f.drawn;
