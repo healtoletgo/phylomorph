@@ -111,7 +111,7 @@ export function createSheet(page: Page) {
     return h;
   };
   // two pages that slide, each whole: the top (place, the presets, about) and one detail (Sky or Land, every control)
-  const back = el('button', 'ico back', '‹');
+  const back = el('button', 'ico back dot', '‹');
   back.type = 'button';
   back.setAttribute('aria-label', 'back');
   const title = el('h2', '', '');
@@ -615,7 +615,7 @@ export function createSheet(page: Page) {
   };
 
   // ---- the button, the badge ----
-  const button = el('button', 'btn glass');
+  const button = el('button', 'btn glass dot');
   button.id = 'sheetbtn';
   button.type = 'button';
   button.setAttribute('aria-label', 'settings');
@@ -624,8 +624,11 @@ export function createSheet(page: Page) {
   // the button's one dot: red for errors not yet seen in Messages, else gold for a new version
   function showBadge() {
     const fresh = problems.length > seenErrors;
-    button.classList.toggle('bad', fresh);
-    button.classList.toggle('newer', newer && !fresh);
+    // the button and the back arrow carry the same dot: what each leads to (the top page: Messages, the reload) wants a look
+    for (const d of [button, back]) {
+      d.classList.toggle('bad', fresh);
+      d.classList.toggle('newer', newer && !fresh);
+    }
     button.title = fresh ? 'new errors: see Messages' : newer ? 'a new version: reload in the sheet' : 'settings';
   }
   onProblem(fillMessages);

@@ -255,7 +255,7 @@
       padding-right: 16px;
     }
 
-    /* the button, and its badge for a problem */
+    /* the settings button (its dot: .dot) */
     #sheetbtn {
       position: fixed;
       z-index: 6;
@@ -270,29 +270,35 @@
     body.sheet-open #sheetbtn {
       display: none;
     }
-    #sheetbtn.bad::after,
-    #sheetbtn.newer::after {
-      /* a newer build: a gold dot at the button's top left (a problem's badge is at its top right) */
+    /* the one dot: gold for a new version, red for errors not yet seen; on the settings button and on a page's back arrow
+       (each says where it sits with --dot-at) */
+    .dot {
+      position: relative;
+    }
+    .dot.bad::after,
+    .dot.newer::after {
       content: "";
       position: absolute;
-      top: -4px;
-      left: -4px;
+      top: var(--dot-at, -4px);
+      left: var(--dot-at, -4px);
       width: 10px;
       height: 10px;
       border-radius: 50%;
       background: var(--acc);
       box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.45);
     }
-    #sheetbtn.bad::after {
+    .dot.bad::after {
       background: #ff6b5b;
+    }
+    .dhead .back {
+      --dot-at: 6px;
     }
     /* Messages: errors red, notes plain */
     .bad {
       color: #ff8a7a;
     }
     .msg {
-      padding: 9px 2px 10px;
-      border-bottom: 1px solid var(--line);
+      padding: 8px 2px;
       font-size: 13px;
       line-height: 1.4;
       user-select: text;
@@ -361,21 +367,6 @@
       flex: none;
       color: #fff;
       font-size: 26px;
-    }
-    #sheetbtn .badge {
-      position: absolute;
-      top: -6px;
-      right: -6px;
-      min-width: 18px;
-      height: 18px;
-      padding: 0 5px;
-      border-radius: 9px;
-      background: #ff8f6b;
-      color: #2a0d05;
-      font-size: 11px;
-      font-weight: 700;
-      line-height: 18px;
-      text-align: center;
     }
 
     /* the sheet: a column on the right; on a phone a bottom sheet */
