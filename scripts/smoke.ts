@@ -411,11 +411,11 @@ async function tour(
     const open = `[...document.querySelectorAll('.row')].find((r)=>r.querySelector('.lab')?.textContent==='${label}')?.querySelector('button.name')`;
     const count = async () => {
       await evaluate(`(()=>{const b=${open};if(!b)throw new Error('no ${label} row');b.click()})()`);
-      return evaluate(`document.querySelectorAll('.picker .item').length`) as Promise<number>;
+      return evaluate(`document.querySelectorAll('.picker:not(.going) .item').length`) as Promise<number>;
     };
     const n = await count();
     if (!n) throw new Error(`the ${label} picker lists nothing`);
-    await evaluate(`document.querySelector('.picker button[aria-label=close]').click()`);
+    await evaluate(`document.querySelector('.picker:not(.going) button[aria-label=close]').click()`);
     // a picker may list hundreds (Place: 700+): each run takes a slice of it, from where the last run stopped, so that every step runs
     // every time and the presets are covered over runs
     const from = all ? (state.resume[label] ?? 0) % n : 0;
@@ -430,7 +430,7 @@ async function tour(
         return;
       }
       // open, pick: one round trip (the page's work blocks the next one, so no waiting between)
-      await evaluate(`(()=>{${open}.click();document.querySelectorAll('.picker .item')[${i}].click()})()`);
+      await evaluate(`(()=>{${open}.click();document.querySelectorAll('.picker:not(.going) .item')[${i}].click()})()`);
       if (i === n - 1 || label === 'Place') await settle(60);
       await messages();
     }
