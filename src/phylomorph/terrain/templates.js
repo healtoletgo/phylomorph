@@ -11,7 +11,7 @@ const TEMPLATES = [
       { op: 'noise', seed: 7, type: 'gradient', scale: 600, octaves: 4, gain: 0.5, height: 200 },
       { op: 'multiply', strength: 1, with: NEAR },
       { op: 'union', how: 'sum', softness: 0, lands: [
-        [{ op: 'cone', seed: 0, distance: 0, angle: 0, radius: 150, height: 70 }, { op: 'blur', radius: 8 }], // the knoll: a round top, flanks of about 20 degrees
+        [{ op: 'cone', distance: 0, angle: 0, radius: 150, height: 70 }, { op: 'blur', radius: 8 }], // the knoll: a round top, flanks of about 20 degrees
         [{ op: 'noise', seed: 11, type: 'gradient', scale: 70, octaves: 5, gain: 0.65, height: 5 }], // fine relief everywhere
         [
           { op: 'noise', seed: 5, type: 'gradient', scale: 1800, octaves: 5, gain: 0.5, ridge: 0.4, height: 450 },

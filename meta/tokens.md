@@ -30,3 +30,14 @@
 | 2026-12-09 | builder | terrain2 stage 7d.2 one sky state (prototype) | 167,037 | 75 calls |
 | 2026-12-09 | orin | terrain2 interface words | 49,396 | 8 calls |
 | 2026-12-09 | builder | terrain2 stage 11a sheet, compass, time (prototype) | 131,069 | 38 calls |
+| 2026-12-09 | builder | terrain2 stage 10 governor, on demand (prototype) | 124,096 | 76 calls |
+| 2026-12-09 | builder | terrain2 stage 11b Land editing (prototype) | 125,339 | 41 calls |
+| 2026-12-09 | builder | terrain2 stage 10b phone memory (prototype) | 66,939 | 40 calls |
+| 2026-12-09 | builder | terrain2 stage 11c polish, access (prototype) | 102,270 | 32 calls |
+| 2026-12-10 | orin | terrain2 review after stage 11 | 51,351 | 10 calls |
+| 2026-12-10 | builder | terrain2 centre hill (fix, partial: foreground bug found) | 67,035 | 35 calls |
+| 2026-12-10 | builder | terrain2 stage 11d Orin UI fixes (prototype) | 91,794 | 46 calls |
+| 2026-12-10 | builder | terrain2 near-land diagnosis (fix) | 67,607 | 24 calls |
+| 2026-12-10 | builder | terrain2 knoll preset (fix) | 10,460 | 15 calls |
+| 2026-12-10 | builder | terrain2 knoll relief (fix) | 56,386 | 21 calls |
+| 2026-12-10 | builder | terrain2 stage 7d.3 sky split, one star function (prototype) | 219,155 | 100 calls |
