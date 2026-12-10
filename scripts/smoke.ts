@@ -423,7 +423,8 @@ async function tour(
     delete state.resume[label];
     for (let k = 0; k < (all ? n : 1); k++) {
       const i = (from + k) % n;
-      if (since() > until) {
+      if (k > 0 && since() > until) {
+        // at least one each run, however late: a step that starts past the deadline still moves forward
         state.resume[label] = i;
         if (since() > deadline) left.add(current);
         partial.push(`${label} ${k} of ${n}`);
@@ -431,7 +432,7 @@ async function tour(
       }
       // open, pick: one round trip (the page's work blocks the next one, so no waiting between)
       await evaluate(`(()=>{${open}.click();document.querySelectorAll('.picker:not(.going) .item')[${i}].click()})()`);
-      if (i === n - 1 || label === 'Place') await settle(60);
+      if (i === n - 1 || label === 'Change place') await settle(60);
       await messages();
     }
   };
@@ -473,7 +474,13 @@ async function tour(
   });
   step('every sky preset', () => pickAll('Sky'));
   step('every land preset', () => pickAll('Land'));
-  step('every place, Above included', () => pickAll('Place'));
+  step('every place, Above included', async () => {
+    // Change place is a debug function, in About's Debug block: open About, go through the places, come back
+    await evaluate(`document.querySelector('button[aria-label="About details"]').click()`);
+    await settle(320);
+    await pickAll('Change place');
+    await evaluate(`document.querySelector('.page.detail .back').click()`);
+  });
   step('scrub the time strip', async () => {
     const s = await rect('#strip canvas');
     await drag(s.x + s.w / 2, s.y + s.h / 2, -220, 0);

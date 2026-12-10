@@ -1,4 +1,4 @@
-// The sheet: a top page (Place, Sky and Land as rows that open their lists, Sky and Land with an arrow to their details; About) and a detail page.
+// The sheet: a top page (Sky and Land as rows that open their lists, with an arrow to their details; Messages; About) and a detail page.
 // Desktop: a closable column on the right. Phone: a bottom sheet with closed, half and full detents, the scene framed above it.
 import type { Config } from './config.ts';
 import { createLand } from './landrows.ts';
@@ -109,7 +109,7 @@ export function createSheet(page: Page) {
     h.append(...lead, copy, close);
     return h;
   };
-  // two pages that slide, each whole: the top (place, the presets, about) and one detail (Sky or Land, every control)
+  // two pages that slide, each whole: the top (the presets, messages, about) and one detail (Sky, Land, Messages or About)
   const back = el('button', 'ico back dot', '‹');
   back.type = 'button';
   back.setAttribute('aria-label', 'back');
@@ -174,7 +174,7 @@ export function createSheet(page: Page) {
     s.setAttribute('aria-label', name);
     return s;
   };
-  const presets = pane('Place, sky and land'); // a row each: its current choice as a button that opens the list; sky and land an arrow to their details
+  const presets = pane('Sky and land'); // a row each: its current choice as a button that opens the list, and an arrow to its details
   top.append(presets);
 
   // ---- Place ----
@@ -198,11 +198,7 @@ export function createSheet(page: Page) {
       keep: () => {},
       done: refreshAll,
     });
-  }, 'Place');
-  const gap = el('span', 'ico'); // where Sky and Land have their arrow: the three buttons line up
-  gap.style.visibility = 'hidden';
-  placeRow.row.querySelector('.ctl')?.append(gap);
-  presets.append(placeRow.row);
+  }, 'Change place'); // a debug function (Shawn, 2026-12-10): the eye is at the centre; the row sits in About's Debug block
   refresher(['land', 'sea', 'place'], () => {
     const labels = page.places();
     const now = placeNow();
@@ -628,6 +624,10 @@ export function createSheet(page: Page) {
   copyBtn.type = 'button';
   const debugBlock = block(
     'Debug',
+    placeRow.row,
+    para(
+      'Moves the eye to another place in this land: a peak, a lake, or Above. The page itself is always seen from the centre.',
+    ),
     row('Bench', benchBtn),
     para(
       "Tours six views on this device, about a minute: each pass's GPU ms, the frame time and the bakes. One message per view in Messages; leave the page alone while it runs.",
