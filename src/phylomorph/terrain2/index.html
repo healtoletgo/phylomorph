@@ -33,6 +33,8 @@
       --tap: 40px;
       --col: 0px;
       --inset: 0px;
+      --band-top: 44px; /* the compass's band, above the scene */
+      --band-bottom: var(--tap); /* the time strip's band, below it */
     }
     @media (pointer: coarse), (max-width: 699px) {
       :root {
@@ -56,9 +58,9 @@
     canvas#c {
       inset: auto;
       left: 0;
-      top: 0;
+      top: var(--band-top);
       width: calc(100% - var(--col));
-      height: calc(100% - var(--inset));
+      height: calc(100% - var(--inset) - var(--band-top) - var(--band-bottom));
       cursor: grab;
     }
     h2,
@@ -131,41 +133,39 @@
       color: var(--fg);
     }
 
-    /* the compass: along the top, quiet when idle, full on touch or hover */
+    /* the compass: a band of its own along the top, edge to edge; the scene starts below it */
     #compass {
       position: fixed;
       left: 0;
       top: 0;
       width: calc(100% - var(--col));
-      height: 46px;
+      height: var(--band-top);
       z-index: 3;
-      opacity: 0.4;
-      transition: opacity 0.5s;
+      background: #0e1620;
+      border-bottom: 1px solid var(--line);
       touch-action: none;
-      cursor: ew-resize;
-    }
-    #compass:hover,
-    #compass.awake {
-      opacity: 1;
-      transition-duration: 0.15s;
+      cursor: grab;
     }
 
-    /* the time strip: along the bottom of the scene, outside the sheet */
+    /* the time strip: a band of its own along the bottom, edge to edge; the scene ends above it */
     #strip {
       position: fixed;
       z-index: 4;
-      bottom: calc(var(--inset) + 14px);
-      left: calc((100% - var(--col)) / 2);
-      transform: translateX(-50%);
-      width: min(560px, calc(100% - var(--col) - 150px));
-      border-radius: 12px;
+      bottom: var(--inset);
+      left: 0;
+      width: calc(100% - var(--col));
       padding: 0;
       overflow: hidden;
+      background: #000;
+      border-width: 1px 0 0;
+      box-shadow: none;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
     }
     #strip canvas {
       display: block;
       width: 100%;
-      height: var(--tap);
+      height: var(--band-bottom);
       touch-action: none;
       cursor: grab;
     }
@@ -174,7 +174,7 @@
     #message {
       position: fixed;
       z-index: 40;
-      top: 56px;
+      top: calc(var(--band-top) + 10px);
       left: calc((100% - var(--col)) / 2);
       transform: translateX(-50%);
       display: flex;
@@ -199,7 +199,7 @@
       position: fixed;
       z-index: 6;
       right: 12px;
-      bottom: 14px;
+      bottom: calc(var(--inset) + var(--band-bottom) + 12px); /* just above the time strip */
       width: var(--tap);
       height: var(--tap);
       padding: 0;
@@ -706,18 +706,6 @@
       }
       .dhead {
         padding-top: 14px;
-      }
-      #strip {
-        left: 12px;
-        right: 68px;
-        width: auto;
-        transform: none;
-      }
-      body.sheet-open #strip {
-        right: 12px;
-      }
-      #message {
-        top: 52px;
       }
     }
     @media (pointer: coarse), (max-width: 699px) {

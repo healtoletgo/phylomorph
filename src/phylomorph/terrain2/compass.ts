@@ -1,5 +1,5 @@
-// The compass: a thin strip along the top; the heading in the middle, ticks and letters either side, the sun and the moon at their
-// bearings. Drag to turn; tap a mark to face it. Drawn as terrain/'s compass is.
+// The compass: a band along the top, edge to edge; the heading in the middle, ticks and letters either side, the sun and the moon at
+// their bearings. Drag to turn (it glides on after a flick, as the time strip does); tap a mark to face it.
 import { clamp, el, sized } from './ui.ts';
 
 export type Mark = { kind: 'sun' | 'moon'; bearing: number; elevation: number }; // degrees
@@ -17,15 +17,7 @@ export function createCompass(src: Source) {
   cv.setAttribute('aria-valuemax', '360');
   document.body.append(cv);
   let hit: { x: number; b: number }[] = [];
-  let lastYaw: number | null = null;
-  let idle = 0;
   let glide = 0;
-
-  const wake = (ms = 2800) => {
-    cv.classList.add('awake');
-    clearTimeout(idle);
-    idle = window.setTimeout(() => cv.classList.remove('awake'), ms);
-  };
 
   const draw = () => {
     const s = sized(cv);
@@ -34,8 +26,6 @@ export function createCompass(src: Source) {
     const hd = src.yaw();
     const ppd = w / 180;
     const fade = (x: number) => clamp((Math.min(x, w - x) - 14) / 36, 0, 1);
-    c.shadowColor = 'rgba(0,0,0,.55)';
-    c.shadowBlur = 3;
     c.lineCap = 'round';
     c.textAlign = 'center';
     c.textBaseline = 'alphabetic';
@@ -115,8 +105,6 @@ export function createCompass(src: Source) {
       'aria-valuetext',
       `${Math.round(deg)} degrees, ${['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'][Math.round(deg / 45) % 8]}`,
     );
-    if (lastYaw !== null && Math.abs(src.yaw() - lastYaw) > 0.005) wake(2000);
-    lastYaw = src.yaw();
     draw();
   };
 
@@ -133,23 +121,44 @@ export function createCompass(src: Source) {
     glide = requestAnimationFrame(go);
   };
 
-  let drag: { x: number; yaw: number; t: number; moved: boolean } | null = null;
+  type Drag = { x: number; yaw: number; t: number; moved: boolean; last: number; at: number; speed: number };
+  let drag: Drag | null = null;
+  const ppd = () => cv.clientWidth / 180; // pixels to a degree
   cv.addEventListener('pointerdown', (e) => {
     cancelAnimationFrame(glide);
     cv.setPointerCapture(e.pointerId);
-    wake(6000);
-    drag = { x: e.clientX, yaw: src.yaw(), t: performance.now(), moved: false };
+    const now = performance.now();
+    drag = { x: e.clientX, yaw: src.yaw(), t: now, moved: false, last: e.clientX, at: now, speed: 0 };
   });
   cv.addEventListener('pointermove', (e) => {
     if (!drag) return;
     const dx = e.clientX - drag.x;
     if (Math.abs(dx) > 5) drag.moved = true;
-    if (drag.moved) src.turn(drag.yaw - dx / (cv.clientWidth / 180)); // grab the strip: it follows the pointer
+    const now = performance.now();
+    drag.speed = 0.7 * drag.speed + 0.3 * (-(e.clientX - drag.last) / ppd() / Math.max(1, now - drag.at)); // degrees a ms
+    drag.last = e.clientX;
+    drag.at = now;
+    if (drag.moved) src.turn(drag.yaw - dx / ppd()); // grab the band: it follows the pointer
   });
   cv.addEventListener('pointerup', (e) => {
     const d = drag;
     drag = null;
-    if (!d || d.moved || performance.now() - d.t > 400) return;
+    if (d?.moved) {
+      // a flick: glide on, slowing as the time strip does
+      if (performance.now() - d.at > 80 || Math.abs(d.speed) < 1e-3) return;
+      let speed = d.speed;
+      let t = performance.now();
+      const go = (now: number) => {
+        const dt = now - t;
+        t = now;
+        src.turn(src.yaw() + speed * dt);
+        speed *= Math.exp(-dt / 320);
+        if (Math.abs(speed) > 2e-3) glide = requestAnimationFrame(go);
+      };
+      glide = requestAnimationFrame(go);
+      return;
+    }
+    if (!d || performance.now() - d.t > 400) return;
     const px = e.clientX - cv.getBoundingClientRect().left;
     let best: { x: number; b: number } | null = null;
     for (const m of hit) if (Math.abs(m.x - px) < 24 && (!best || Math.abs(m.x - px) < Math.abs(best.x - px))) best = m;
@@ -162,13 +171,10 @@ export function createCompass(src: Source) {
     'wheel',
     (e) => {
       e.preventDefault();
-      wake();
       src.turn(src.yaw() + (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * 0.1);
     },
     { passive: false },
   );
-  cv.addEventListener('pointerenter', () => wake(4000));
-  cv.addEventListener('focus', () => wake(6000));
   cv.addEventListener('keydown', (e) => {
     const by = e.shiftKey ? 15 : 3;
     const kind = e.key === 's' ? 'sun' : e.key === 'm' ? 'moon' : '';
@@ -180,9 +186,7 @@ export function createCompass(src: Source) {
     } else return;
     e.preventDefault();
     e.stopPropagation();
-    wake(4000);
   });
-  wake(5000);
   new ResizeObserver(update).observe(cv);
   return { update };
 }

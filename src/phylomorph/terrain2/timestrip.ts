@@ -3,7 +3,7 @@
 import { clamp, clock, el, sized } from './ui.ts';
 
 type Source = { time: () => number; set: (hours: number) => void };
-const PER = 420; // pixels to one day
+const MIN_PER = 420; // pixels to one day, at the least: a wider strip shows one day across its width
 const RISE = 5.5; // the hours the ribbon's light turns at
 const SET = 18.5;
 
@@ -20,10 +20,12 @@ export function createTimeStrip(src: Source) {
   box.append(cv);
   document.body.append(box);
 
+  const per = () => Math.max(MIN_PER, cv.clientWidth);
   const draw = () => {
     const s = sized(cv);
     if (!s) return;
     const { c, w, h } = s;
+    const PER = per();
     const at = src.time() / 24;
     const n = 24;
     const ink = '#f3f6f9';
@@ -116,10 +118,10 @@ export function createTimeStrip(src: Source) {
     if (!drag) return;
     const now = performance.now();
     const dt = Math.max(1, now - drag.at);
-    drag.speed = 0.7 * drag.speed + 0.3 * (-(e.clientX - drag.last) / PER / dt); // dragging right: the mark reads earlier
+    drag.speed = 0.7 * drag.speed + 0.3 * (-(e.clientX - drag.last) / per() / dt); // dragging right: the mark reads earlier
     drag.last = e.clientX;
     drag.at = now;
-    move(drag.v - ((e.clientX - drag.x) / PER) * 24);
+    move(drag.v - ((e.clientX - drag.x) / per()) * 24);
   });
   cv.addEventListener('pointerup', () => {
     const d = drag;
