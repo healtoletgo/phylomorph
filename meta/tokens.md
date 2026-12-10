@@ -59,3 +59,4 @@
 | 2026-12-10 | builder | unminified builds, source maps, stacks to .ts, docs out of git | 82,361 | 35 calls |
 | 2026-12-10 | builder | moonless night: starlight and city glow reach the land's light cube | 101,481 | 38 calls |
 | 2026-12-10 | builder | Journey as a loop: strip mode, drift, near.bin | 135,979 | 54 calls |
+| 2026-12-10 | builder | city light lights cloud undersides, one term for eye and cube | 69,285 | 27 calls |
