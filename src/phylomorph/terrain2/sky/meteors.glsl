@@ -21,7 +21,8 @@ vec3 meteorOne(vec3 rd, float t, float rate, float hasRadiant, vec2 radiant, flo
   float e = asin(mix(0.08, 1.0, hash11(slot * 5.77)));   // even over the sky's area
   vec3 origin = dirFromAngles(e, a);
   // its radiant: the shower's, or a sporadic's own (above the horizon; denser high up, as the rate goes with its elevation's sine)
-  vec3 rad = hasRadiant > 0.5
+  // hasRadiant: the share of meteors that are the shower's, this one's by its hash
+  vec3 rad = hash11(slot * 29.3) < hasRadiant
     ? dirFromAngles(radiant.x, radiant.y)
     : dirFromAngles(asin(sqrt(hash11(slot * 7.3))), hash11(slot * 9.13) * 6.2831);
   float cosD = clamp(dot(origin, rad), -0.999, 0.999);

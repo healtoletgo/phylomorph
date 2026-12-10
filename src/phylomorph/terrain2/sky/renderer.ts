@@ -5,7 +5,7 @@ import { type Building, build, linked, locations } from '../gl.ts';
 import { limit } from '../problems.ts';
 import type { Genus, SkyState } from '../skystate.ts';
 import { DEFAULT_CAMERA } from './camera.ts';
-import { DEFAULT_SUN_DISC, sunShape } from './celestial.ts';
+import { DEFAULT_SUN_DISC, PERSEUS, sunShape } from './celestial.ts';
 import { CLOUD_GENERA_IDS } from './clouds.ts';
 import { NOISE_SIZE, noiseLattice, noiseQuads } from './noise.ts';
 import { parheliaAmounts, parheliaShape } from './parhelia.ts';
@@ -239,8 +239,12 @@ export function createSkyRenderer(gl: WebGL2RenderingContext, onReady: (ok: bool
     gl.uniform1f(u('u_evo'), evo);
     gl.uniform1f(u('u_headroom'), 1);
     const ce = s.celestial;
-    gl.uniform4f(u('u_sky'), ce.bortle, ce.milkyWay, ce.meteors, ce.radiant ? 1 : 0);
-    gl.uniform2f(u('u_radiant'), ce.radiant?.[0] ?? 0, ce.radiant?.[1] ?? 0);
+    // how many of the meteors are a shower's, fanning out from its radiant: a night keeps some 15 an hour of lone (sporadic) ones, and
+    // every rate past that is a shower's, as only a shower brings one (its preset's radiant, or the Perseids' when none was chosen)
+    const shower = ce.meteors / (ce.meteors + 15);
+    const radiant = ce.radiant ?? PERSEUS;
+    gl.uniform4f(u('u_sky'), ce.bortle, ce.milkyWay, ce.meteors, shower);
+    gl.uniform2f(u('u_radiant'), radiant[0] ?? 0, radiant[1] ?? 0);
     gl.uniform1f(u('u_aurora'), ce.aurora);
     gl.uniform1f(u('u_contrails'), s.contrails);
     gl.uniform1f(u('u_rays'), rays);
