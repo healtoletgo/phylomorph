@@ -17,7 +17,8 @@ const DOCS = join(ROOT, 'docs/phylomorph');
 const BUILT = (() => {
   const git = (a: string) => execFileSync('git', a.split(' '), { cwd: ROOT }).toString().trim();
   try {
-    if (!git('status --porcelain -- src scripts package.json')) return new Date(git('log -1 --format=%cI -- src scripts package.json')).toISOString();
+    if (!git('status --porcelain -- src scripts package.json'))
+      return new Date(git('log -1 --format=%cI -- src scripts package.json')).toISOString();
   } catch {}
   return new Date().toISOString();
 })();
