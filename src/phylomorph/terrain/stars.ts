@@ -25,6 +25,10 @@ export const limitOf = (b: number) => {
   return (LIMIT[i] as number) + ((LIMIT[i + 1] as number) - (LIMIT[i] as number)) * (x - i);
 };
 
+const ENCODE_SRGB = `vec3 encodeSrgb(vec3 c) {
+  c = clamp(c, 0.0, 1.0);
+  return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+}`;
 const VS = `#version 300 es
 layout(location = 0) in vec3 a_p; // light years, equatorial (the Sun: the origin)
 layout(location = 1) in vec2 a_mc; // apparent magnitude from the Sun, B-V
@@ -87,10 +91,7 @@ in vec3 vCol; in vec3 vHalo; in vec3 vS; out vec4 o;
 uniform float uCrisp;
 uniform sampler2D uGate; // the sky's target: alpha is what of a star's light gets through
 uniform vec2 uSize; // the canvas's size
-vec3 encodeSrgb(vec3 c) {
-  c = clamp(c, 0.0, 1.0);
-  return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
-}
+${ENCODE_SRGB}
 void main() {
   vec2 p = (gl_PointCoord - 0.5) * vS.y;
   float r2 = dot(p, p);
@@ -118,10 +119,7 @@ ${basics}
 ${noise}
 ${camera}
 ${starsGlsl}
-vec3 encodeSrgb(vec3 c) {
-  c = clamp(c, 0.0, 1.0);
-  return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
-}
+${ENCODE_SRGB}
 void main() {
   o = vec4(0.0, 0.0, 0.0, 1.0);
   float keep = texture(uGate, vUv).a;

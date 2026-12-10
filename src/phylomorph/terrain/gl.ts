@@ -1,6 +1,17 @@
 // The one shader builder and the uniform-location cache.
 
-import { problem } from './problems.ts';
+import { limit, problem } from './problems.ts';
+
+/** the vertex shader of a full-screen triangle (no buffers: draw 3 vertices) */
+export const FULLSCREEN = `#version 300 es
+void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
+
+/** the filter a float texture is read with (a baked step wants to blend texels): linear where the device can, else nearest, said once */
+export function floatLinear(gl: WebGL2RenderingContext): number {
+  if (gl.getExtension('OES_texture_float_linear')) return gl.LINEAR;
+  limit('no OES_texture_float_linear: float textures are read nearest (levels, shade)');
+  return gl.NEAREST;
+}
 
 /** each program's name, for the notes about it */
 const names = new WeakMap<WebGLProgram, string>();

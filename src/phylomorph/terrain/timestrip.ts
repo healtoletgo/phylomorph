@@ -4,6 +4,7 @@
 // on the ribbon. The two scales not showing are compact labels at the ends: in the cycle date, time, journey, the one before at the left, the one after at the right.
 import { AROUND, travelled } from './journey.ts';
 import { PASSES } from './journeystars.ts';
+import { easeInOut, wrapDeg } from './math.ts';
 import { clamp, clock, el, needle, sized } from './ui.ts';
 import { isoOf } from './when.ts';
 
@@ -204,7 +205,7 @@ export function createTimeStrip(src: Source) {
     const at = src.journey();
     c.fillStyle = 'rgb(12,16,38)';
     c.fillRect(0, 0, w, h);
-    const x = (deg: number) => w / 2 + (((((deg - at + 540) % 360) + 360) % 360) - 180) * PX_PER_DEG; // the nearest of the loop's turns
+    const x = (deg: number) => w / 2 + wrapDeg(deg - at) * PX_PER_DEG; // the nearest of the loop's turns
     const ofLy = (ly: number) => (ly / AROUND) * 360;
     const all = Math.floor(AROUND);
     c.fillStyle = '#fff';
@@ -274,7 +275,7 @@ export function createTimeStrip(src: Source) {
     const { c, w, h } = s;
     if (slide) {
       const t = Math.min(1, (performance.now() - slide.t0) / SLIDE);
-      const k = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2; // ease in and out
+      const k = easeInOut(t); // ease in and out
       c.save();
       c.translate(slide.dir * w * (k - 1), 0);
       content(c, w, h);
@@ -396,12 +397,12 @@ export function createTimeStrip(src: Source) {
   const goHome = () => {
     stopDrift();
     const from = src.journey();
-    const by = ((((0 - from + 540) % 360) + 360) % 360) - 180;
+    const by = wrapDeg(0 - from);
     const t0 = performance.now();
     const ms = 600 + 8 * Math.abs(by); // longer the farther
     const go = (now: number) => {
       const t = Math.min(1, (now - t0) / ms);
-      const k = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+      const k = easeInOut(t);
       src.setJourney((((from + by * k) % 360) + 360) % 360);
       if (t < 1) drift = requestAnimationFrame(go);
     };

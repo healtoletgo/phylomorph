@@ -1,7 +1,7 @@
 // The veil: the first terrain page's full-screen precipitation layer (far streaks and flakes across the sky and in front of distant land), one pass after the land.
 // With rain or snow the land is drawn into a target (colour, copied from the sky already in the canvas, and a depth texture), and this pass reads both
 // and writes the finished picture to the canvas. Without precipitation nothing here runs.
-import { locations, program } from './gl.ts';
+import { FULLSCREEN, locations, program } from './gl.ts';
 import frag from './veil.frag.glsl';
 
 type V3 = [number, number, number];
@@ -23,11 +23,8 @@ export type Veil = {
   sunCol: V3;
 };
 
-const VS = `#version 300 es
-void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
-
 export function createVeil(gl: WebGL2RenderingContext) {
-  const prog = program(gl, VS, frag, 'veil');
+  const prog = program(gl, FULLSCREEN, frag, 'veil');
   const u = locations(gl, prog);
   const vao = gl.createVertexArray();
   const col = gl.createTexture();

@@ -2,6 +2,7 @@
 // The centres go in the world's own square cells (as wide as the widest spacing), the nearest the middle first, each cell drawn from its own seed and accepted
 // when clear of the centres already laid. They depend on nothing a level changes, so every level reads the one set.
 import { isRange } from './language.js';
+import { rngOf } from './math.ts';
 
 export const SCATTER_CAP = 2000;
 export const VARIANTS = 8;
@@ -17,17 +18,6 @@ export type Scatter = {
   gx: number;
   gz: number;
   geom: [number, number, number, number]; // ox, oz, B, reach
-};
-
-const rngOf = (seed: number) => {
-  let a = (seed * 2654435761 + 12345) >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
 };
 
 const pair = (v: unknown, dflt: number): [number, number] =>

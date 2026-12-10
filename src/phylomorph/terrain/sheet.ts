@@ -3,6 +3,7 @@
 import type { Config } from './config.ts';
 import { createLand } from './landrows.ts';
 import mark from './mark.svg';
+import { stamp } from './math.ts';
 import { openPicker, presetRow } from './picker.ts';
 import { type Entry, note, onProblem, problems, span } from './problems.ts';
 import type { SkyConfig } from './skystate.ts';
@@ -30,12 +31,7 @@ export type Page = {
 
 const DETENTS = [0.5, 0.88]; // the phone sheet's heights, as a share of the window
 /** a build's time, short: Dec 10 4:23am */
-const when = (iso: string) => {
-  const d = new Date(iso);
-  const h = d.getHours();
-  const month = d.toLocaleString('en-US', { month: 'short' });
-  return `${month} ${d.getDate()} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}${h < 12 ? 'am' : 'pm'}`;
-};
+const when = (iso: string) => stamp(new Date(iso).getTime());
 
 type W = {
   cloudCover: number;

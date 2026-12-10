@@ -3,6 +3,7 @@
 // clouds by the frame's clock. The sun's light (sun.ts) and the sky's drawing (sky.ts) both read `current`.
 // Units: hours of the day; elevation above the horizon in radians, bearing a compass bearing in degrees (north 0, east 90);
 // every amount 0..1 (rain and snow by the first terrain page's curve of mm/h, wind of m/s, haze of the visibility).
+import { wrapBy } from './math.ts';
 import { CELESTIAL_PRESETS as CELESTIAL, resolveCelestial } from './sky/celestial.ts';
 import { resolveWeather, WEATHER_PRESETS as WEATHER } from './sky/weather.ts';
 import { DEFAULT_DATE, heaven } from './when.ts';
@@ -107,9 +108,6 @@ export function resolve(sky: SkyConfig, hours: number, date = DEFAULT_DATE, lat 
   };
 }
 
-/** the shorter way round a turn of `period` */
-const turn = (d: number, period: number) => ((((d + period / 2) % period) + period) % period) - period / 2;
-
 /** stream `k` of `seed`: a number 0..9999 of its own, so the phenomena never move together (0 for seed 0) */
 export const stream = (seed: number, k: number) =>
   seed ? (Math.imul(seed ^ Math.imul(k, 0x9e3779b1), 0x85ebca6b) >>> 0) % 9973 : 0;
@@ -133,7 +131,7 @@ export function createSkyState() {
       evolution += (stream(seed, 5) - stream(seedNow, 5)) * 0.11;
       seedNow = seed;
     }
-    const hoursMoved = turn(target.hours - current.hours, 24); // signed: back in time, the clouds go back
+    const hoursMoved = wrapBy(target.hours - current.hours, 24); // signed: back in time, the clouds go back
     if (!first) {
       wind += hoursMoved * 0.25; // a scrubbed hour moves the clouds along, and back as the hour goes back
       evolution += hoursMoved * 0.06;

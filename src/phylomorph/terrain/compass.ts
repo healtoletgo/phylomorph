@@ -1,11 +1,10 @@
 // The compass: a band along the top, edge to edge; the heading in the middle, ticks and letters either side, the sun and the moon at
 // their bearings. Drag to turn (it glides on after a flick, as the time strip does); tap a mark to face it.
+import { easeOutCubic, wrapDeg } from './math.ts';
 import { clamp, el, needle, sized } from './ui.ts';
 
 export type Mark = { kind: 'sun' | 'moon'; bearing: number; elevation: number }; // degrees
 type Source = { yaw: () => number; turn: (deg: number) => void; marks: () => Mark[] };
-
-const wrap = (d: number) => ((((d + 180) % 360) + 360) % 360) - 180;
 
 export function createCompass(src: Source) {
   const cv = el('canvas');
@@ -49,7 +48,7 @@ export function createCompass(src: Source) {
       // up: full; just below the horizon: dim (about to rise or just set); deep below: not shown
       const a = m.elevation >= 0 ? 1 : m.elevation > -18 ? 0.35 : 0;
       if (!a) continue;
-      const dx = wrap(m.bearing - hd);
+      const dx = wrapDeg(m.bearing - hd);
       const x = clamp(w / 2 + dx * ppd, 18, w - 18);
       const y = s.h / 2 + 1; // stamped over the letters, outlined in the band's colour so both read
       hit.push({ x, b: hd + dx });
@@ -105,11 +104,11 @@ export function createCompass(src: Source) {
   const faceTo = (deg: number) => {
     cancelAnimationFrame(glide);
     const from = src.yaw();
-    const by = wrap(deg - from);
+    const by = wrapDeg(deg - from);
     const t0 = performance.now();
     const go = (now: number) => {
       const k = clamp((now - t0) / 400, 0, 1);
-      src.turn(from + by * (1 - (1 - k) ** 3));
+      src.turn(from + by * easeOutCubic(k));
       if (k < 1) glide = requestAnimationFrame(go);
     };
     glide = requestAnimationFrame(go);

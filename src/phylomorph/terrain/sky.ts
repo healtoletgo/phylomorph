@@ -4,6 +4,7 @@
 // State: the sky leaves its program, buffers and flags set; `draw` sets ours it needs before (no VAO, depth/blend/cull/scissor off) and
 // restores the few things it changes that other passes read without setting (UNPACK_ALIGNMENT at construction); every later pass of ours sets its own state in full.
 import { locations, program } from './gl.ts';
+import { R_EARTH, smooth01 } from './math.ts';
 import { complete } from './problems.ts';
 import { CUBE_FACE_CAMERAS } from './sky/camera.ts';
 import { createSkyRenderer } from './sky/renderer.ts';
@@ -11,7 +12,6 @@ import { createSkyState, type SkyConfig } from './skystate.ts';
 import { createStars } from './stars.ts';
 
 const CUBE_PX = 128;
-const R_EARTH = 6371000;
 
 const CLOUD_CLOCK_WRAP = 4096;
 
@@ -43,11 +43,6 @@ void main() {
     o = vec4(c / 24.0, 1.0);
   }
 }`;
-
-const smooth01 = (a: number, b: number, x: number) => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
 
 export function createSky(
   gl: WebGL2RenderingContext,

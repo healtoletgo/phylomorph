@@ -1,8 +1,8 @@
 // The levels: the land baked round the eye, one pass per level into an R32F texture, each level wider than the last (metres, centred on the eye).
 
-import { locations, program } from './gl.ts';
+import { FULLSCREEN, floatLinear, locations, program } from './gl.ts';
 import { compile } from './land.ts';
-import { complete, limit, problem } from './problems.ts';
+import { complete, problem } from './problems.ts';
 import { COPY_W } from './scatter.ts';
 
 /** the stack: each level `ext` metres wide (centred on the eye) at `res` texels a side */
@@ -18,8 +18,6 @@ export const LEVELS = [
   { ext: 256000, res: 256 },
   { ext: 600000, res: 256 },
 ];
-const VS = `#version 300 es
-void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
 
 export type Levels = ReturnType<typeof createLevels>;
 export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) => void) {
@@ -28,9 +26,7 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
     throw new Error('float render targets are not available');
   }
   gl.getExtension('EXT_color_buffer_half_float');
-  const hasLinear = !!gl.getExtension('OES_texture_float_linear');
-  if (!hasLinear) limit('no OES_texture_float_linear: float textures are read nearest (levels, shade)');
-  const linear = hasLinear ? gl.LINEAR : gl.NEAREST; // a filter reading a baked step wants to blend texels
+  const linear = floatLinear(gl);
   const texs: WebGLTexture[] = [];
   const fbs: WebGLFramebuffer[] = [];
   let org: [number, number] = [0, 0];
@@ -51,7 +47,7 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
   const build = (glsl: string): WebGLProgram =>
     program(
       gl,
-      VS,
+      FULLSCREEN,
       `#version 300 es\nprecision highp float; precision highp int;\nuniform vec2 uOrg; uniform float uExt, uRes; out vec4 o;\n${glsl}\nvoid main() { vec2 xz = (gl_FragCoord.xy / uRes - 0.5) * uExt + uOrg; o = vec4(land(xz), 0.0, 0.0, 1.0); }`,
       'land',
     );
@@ -86,6 +82,7 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
     const next = c.passes.map((p) => p.glsl);
     const recompiled = next.join('\u0000') !== texts.join('\u0000');
     if (recompiled) {
+      for (const r of runs) gl.deleteProgram(r.prog); // the replaced programs go
       runs = c.passes.map((p) => {
         const prog = build(p.glsl);
         return {

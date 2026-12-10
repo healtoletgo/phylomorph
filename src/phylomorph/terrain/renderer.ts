@@ -15,6 +15,7 @@ export type State = {
 
 import { createGovernor } from './governor.ts';
 import { createLevels } from './levels.ts';
+import { TOUCH } from './math.ts';
 import { createMesh, R_MAX } from './mesh.ts';
 import { lakes, type Place, peak } from './places.ts';
 import { bad, limits, note, problem, problems } from './problems.ts';
@@ -28,7 +29,6 @@ const MAP_M = 4000; // the survey's width: the land round the middle
 
 /** while only clouds (or the sea) drift and nothing else moves, a frame is drawn this often: a cloud crosses a pixel in seconds, so 15 a second reads as smooth drift at a quarter of 60 fps's cost */
 const DRIFT_FPS = 15;
-const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -84,7 +84,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
   const levels = createLevels(gl, mark);
   const shade = createShade(gl, levels.textures);
   const mesh = createMesh(gl, levels.textures, shade.textures);
-  const gov = createGovernor(gl, touch, () => {
+  const gov = createGovernor(gl, TOUCH, () => {
     applySky();
     dirty = true;
   });

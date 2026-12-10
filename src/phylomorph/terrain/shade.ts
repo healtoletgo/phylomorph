@@ -1,13 +1,11 @@
 // The shade: per level, the sun's cast shadow, the cavity and the surface normal (x, z) baked in one pass that reads the level's heights,
 // into one RGBA8 texture with mips (r, g: normal x, z; b: shadow; a: cavity; the signed ones as v * 0.5 + 0.5, undone where it is read: mesh.ts). Redone when the world or the sun changes.
 
-import { locations, program } from './gl.ts';
+import { FULLSCREEN, floatLinear, locations, program } from './gl.ts';
 import { LEVELS } from './levels.ts';
+import { R_EARTH, TOUCH } from './math.ts';
 import { complete } from './problems.ts';
 
-const R_EARTH = 6371000;
-const VS = `#version 300 es
-void main() { gl_Position = vec4(float((gl_VertexID & 1) << 2) - 1.0, float((gl_VertexID & 2) << 1) - 1.0, 0.0, 1.0); }`;
 // shadow and cavity are the first terrain page's SHADE_FS as written; the normal is the land's slope over a texel, tilted by the Earth's curve
 const FS = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
@@ -37,15 +35,14 @@ void main() {
   o = vec4(n.x * 0.5 + 0.5, n.z * 0.5 + 0.5, vis, cav * 0.5 + 0.5);
 }`;
 
-const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 /** a level's shade resolution, chosen once at load: the level's own, but on a touch device (memory) half of it for levels 1-3, whose texels are 2-16 m */
 export const shadeRes = (k: number): number =>
-  (LEVELS[k] as { res: number }).res >> (touch && k >= 1 && k <= 3 ? 1 : 0);
+  (LEVELS[k] as { res: number }).res >> (TOUCH && k >= 1 && k <= 3 ? 1 : 0);
 
 export function createShade(gl: WebGL2RenderingContext, heights: WebGLTexture[]) {
-  const prog = program(gl, VS, FS, 'shade');
+  const prog = program(gl, FULLSCREEN, FS, 'shade');
   const u = locations(gl, prog);
-  const linear = gl.getExtension('OES_texture_float_linear') ? gl.LINEAR : gl.NEAREST;
+  const linear = floatLinear(gl);
   const vao = gl.createVertexArray();
   const textures: WebGLTexture[] = [];
   const fbs: WebGLFramebuffer[] = [];

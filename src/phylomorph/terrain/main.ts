@@ -3,6 +3,7 @@
 import { createCompass } from './compass.ts';
 import { type Config, toConfig, WIDEST } from './config.ts';
 import { LANDS } from './lands.ts';
+import { easeOutCubic, R_EARTH, wrapDeg } from './math.ts';
 import { clear, say } from './message.ts';
 import { bad, limits, line, log, note, previous, problem, problems } from './problems.ts';
 import { createRenderer } from './renderer.ts';
@@ -141,7 +142,7 @@ const gaze = (): [number, number, number] | null => {
     x = e[0] + Math.sin(yaw) * fh * t;
     z = e[2] - Math.cos(yaw) * fh * t;
     const s = fh * t;
-    const g = (r.sample([[x, z]])[0] ?? 0) - (s * s) / (2 * 6371000);
+    const g = (r.sample([[x, z]])[0] ?? 0) - (s * s) / (2 * R_EARTH);
     t = (e[1] - g) / -fy;
   }
   return [x, z, t];
@@ -232,7 +233,7 @@ function tiltLand(pitch: number, tall: number) {
   const s = dist * Math.cos(p); // across
   const eye: [number, number, number] = [g[0] - Math.sin(yaw) * s, h + dist * Math.sin(-p), g[1] + Math.cos(yaw) * s];
   // that ground as the moved eye sees it, fallen away with the Earth's curve: the view looks straight at it
-  const drop = (s * s) / (2 * 6371000);
+  const drop = (s * s) / (2 * R_EARTH);
   const seen = -Math.atan2(eye[1] - (h - drop), s) * rad;
   r.move(eye);
   look({ pitch: seen, fov: fovForTall(tall) });
@@ -243,11 +244,11 @@ function home() {
   const fov = widest();
   const pitch = Math.atan(tanHalf(tallAt(fov)) / 3) * rad;
   const from = { ...view };
-  const by = ((((up - from.yaw + 180) % 360) + 360) % 360) - 180;
+  const by = wrapDeg(up - from.yaw);
   const t0 = performance.now();
   const go = (now: number) => {
     const k = Math.min(1, (now - t0) / 600);
-    const e = 1 - (1 - k) ** 3;
+    const e = easeOutCubic(k);
     look({
       yaw: from.yaw + by * e,
       pitch: from.pitch + (pitch - from.pitch) * e,

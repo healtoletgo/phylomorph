@@ -1,6 +1,7 @@
 // Messages: one log of errors and notes, kept on the device. A repeat is the same entry, counted. The log is capped (100 entries,
 // 64 KB): when full the oldest go, notes before errors. It is saved as it changes, so after a crash or a reload the last session's
 // messages are still there (`previous`). A fatal error (no graphics) is also said in the message bar; any other new error in a toast.
+import { stamp } from './math.ts';
 import { say } from './message.ts';
 import { toast } from './toast.ts';
 
@@ -93,13 +94,6 @@ export const limit = (text: string): void => {
   note(text);
 };
 
-const two = (n: number) => String(n).padStart(2, '0');
-/** "Dec 10 4:23pm" */
-export const stamp = (ms: number): string => {
-  const d = new Date(ms);
-  const h = d.getHours();
-  return `${d.toLocaleString('en-US', { month: 'short' })} ${d.getDate()} ${h % 12 || 12}:${two(d.getMinutes())}${h < 12 ? 'am' : 'pm'}`;
-};
 /** when an entry was seen: "Dec 10 4:23pm", or for a repeat its first and last, "Dec 10 4:23–4:31pm" (the last in full on another day) */
 export const span = (e: Entry): string => {
   const a = stamp(e.t);

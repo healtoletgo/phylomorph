@@ -2,6 +2,7 @@
 // The amounts are the first terrain page's (0..1 from mm/h; counts as q^1.3 of the tier's maximum); the tones are the first terrain page's, by day.
 import { locations, program } from './gl.ts';
 import landVert from './land.vert.glsl';
+import { TOUCH } from './math.ts';
 import frag from './particles.frag.glsl';
 import vert from './particles.vert.glsl';
 
@@ -26,9 +27,8 @@ export type Fall = {
 };
 
 /** the tier's maxima as the first terrain page's top tier (10000 and 1200); a touch device its middle (5000 and 600) */
-const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-const PART_MAX = touch ? 5000 : 10000;
-const SPLASH_MAX = touch ? 600 : 1200;
+const PART_MAX = TOUCH ? 5000 : 10000;
+const SPLASH_MAX = TOUCH ? 600 : 1200;
 
 export function createParticles(gl: WebGL2RenderingContext, textures: WebGLTexture[], bakeHeader: string) {
   const build = (splash: boolean, name: string) => {

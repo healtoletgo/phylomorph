@@ -7,6 +7,7 @@ import cone from './cone.glsl';
 import flat from './flat.glsl';
 import island from './island.glsl';
 import { isRange, OPS, stepParams } from './language.js';
+import { rngOf } from './math.ts';
 import noise from './noise.glsl';
 import { bin, centres, SCATTER_CAP, type Scatter, VARIANTS } from './scatter.ts';
 
@@ -34,17 +35,6 @@ float softMax(float a, float b, float k) { k = max(k, 1e-4); float h = clamp(0.5
 float softMin(float a, float b, float k) { k = max(k, 1e-4); float h = clamp(0.5 - 0.5 * (a - b) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }
 `;
 
-// a small seeded generator (the same numbers the first terrain page drew from, so a ranged land is the same land)
-const rngOf = (seed: number) => {
-  let a = (seed * 2654435761 + 12345) >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-};
 type Param = { n: string; step?: number; polar?: string; options?: string[]; def: number };
 // where u (0..1) falls in a range: a distance range is a ring (drawn by area), an angle range runs counter-clockwise from a to b
 const drawIn = (q: Param, a: number, b: number, u: number): number => {
