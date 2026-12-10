@@ -457,3 +457,14 @@ Each batch leaves the page pixel-identical and passing `npm run quick` and `npm 
 | `npm run quick` | 7.4 s (limit 10 s) | |
 
 The night numbers vary between runs (2.4 and 3.9 ms total in two runs), so use medians of three runs before claiming a night speed-up.
+
+## Decisions (2026-12-10)
+Shawn:
+- Sky defaults: what is drawn now (Bortle 2, aurora 0.5, meteors on as drawn, 30 km); one source, and the sheet shows it.
+- The Moon slider: build the coupled one (dragging moves the date to the nearest day with that phase, within about half a lunar month).
+- Notices: the message bar and the toast become one notice kind (error: red, stays until closed; hint: fades; question: carries its buttons).
+Designer (no visible change, or verified by measurement first):
+- Address format v8 (`with` for every merge, `zoom`, `view`/`when` out of `camera`), old versions migrated.
+- A still, clear scene stops redrawing; tested against the identity check and the drift, clouds and twinkle.
+- The sea's blurred stars drawn only when water is in view; measured first.
+Order: batches 0, 1 and 3 (running), then 2, 4, 5, then 6 with the decisions above.
