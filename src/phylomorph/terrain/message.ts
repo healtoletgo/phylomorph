@@ -3,10 +3,18 @@ import { el } from './ui.ts';
 
 let bar: HTMLDivElement | null = null;
 let timer = 0;
+let waiting: [string, [string, () => void][], number] | null = null; // the last said before the page had a body: shown when it has
 
 /** shows `text` with its answers (each a word and what it does); `ms` makes it go by itself */
 export function say(text: string, actions: [string, () => void][] = [], ms = 0): void {
-  if (typeof document === 'undefined' || !document.body) return;
+  if (typeof document === 'undefined') return;
+  if (!document.body) {
+    // said before the body exists (a fatal error in a script in the head): kept, and shown as soon as there is a body
+    if (!waiting) addEventListener('DOMContentLoaded', () => waiting && say(...waiting), { once: true });
+    waiting = [text, actions, ms];
+    return;
+  }
+  waiting = null;
   if (!bar) {
     bar = el('div', 'glass');
     bar.id = 'message';
