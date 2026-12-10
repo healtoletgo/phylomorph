@@ -12,8 +12,8 @@ type Source = {
   /** a new tilt and height (the page clamps the tilt) */
   set: (pitch: number, tall: number) => void;
 };
-const BAR = 6; // the bar's width, css pixels; its reach for a finger is the whole element
-const BAR_WIDE = 12;
+const BAR = 12; // the bar's width, css pixels; its reach for a finger is the whole element
+const BAR_WIDE = 18;
 
 export function createTilt(src: Source) {
   const box = el('div');
