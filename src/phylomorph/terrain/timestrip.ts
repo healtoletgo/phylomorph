@@ -7,7 +7,7 @@ import { dragSpeed, glide, onKeys, onWheel, repainted, sliderCanvas, tween, whee
 import { AROUND, travelled } from './journey.ts';
 import { PASSES } from './journeystars.ts';
 import { easeInOut, wrapDeg } from './math.ts';
-import { clamp, clock, el, needle, sized } from './ui.ts';
+import { clamp, clock, clockWords, el, needle, sized } from './ui.ts';
 import { isoOf } from './when.ts';
 
 /** the strip reads and sets the hour, and the day (a day number: days since 1970-01-01), which the config keeps as a date; `lat` tells the summer's side */
@@ -163,7 +163,7 @@ export function createTimeStrip(src: Source) {
       if (e <= 0.03) continue;
       c.fillStyle = inkAt(k);
       c.globalAlpha = e; // under the needle too: the needle lies over it
-      c.fillText(clock(k, false), x, h / 2 + 1);
+      c.fillText(clock(k), x, h / 2 + 1);
     }
   };
 
@@ -292,7 +292,7 @@ export function createTimeStrip(src: Source) {
     box.style.setProperty('--sw', `${box.clientWidth}px`);
     const name = { time: 'time of day', date: 'date', journey: 'journey' };
     const long = (m: Mode) =>
-      m === 'time' ? clock(src.time(), true) : m === 'date' ? isoOf(day()) : journeyLabel(src.journey());
+      m === 'time' ? clockWords(src.time()) : m === 'date' ? isoOf(day()) : journeyLabel(src.journey());
     for (const [btn, m] of [
       [leftBtn, left()],
       [rightBtn, right()],
@@ -308,7 +308,7 @@ export function createTimeStrip(src: Source) {
       cv.setAttribute('aria-valuemin', '0');
       cv.setAttribute('aria-valuemax', '24');
       cv.setAttribute('aria-valuenow', src.time().toFixed(2));
-      cv.setAttribute('aria-valuetext', clock(src.time(), true));
+      cv.setAttribute('aria-valuetext', clockWords(src.time()));
     } else if (mode === 'journey') {
       cv.setAttribute('aria-valuemin', '0');
       cv.setAttribute('aria-valuemax', '360');

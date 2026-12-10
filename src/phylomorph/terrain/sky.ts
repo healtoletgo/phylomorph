@@ -188,10 +188,17 @@ export function createSky(
     /** the state, as it is now: the sun's light and the water read it */
     current: state.current,
     /** a new sky or hour (call when either changed): resolved here once, and there at once */
-    set(sky: SkyConfig, hours: number, seed = 0, date?: string, lat?: number, journey = 0) {
-      state.set(sky, hours, seed, date, lat);
-      travelled = journey;
-      r.rays = sky?.rays ?? 0;
+    set(w: {
+      sky: SkyConfig;
+      hours: number;
+      seed?: number;
+      date?: string | undefined;
+      lat?: number | undefined;
+      journey?: number | undefined;
+    }) {
+      state.set(w.sky, w.hours, w.seed ?? 0, w.date, w.lat);
+      travelled = w.journey ?? 0;
+      r.rays = w.sky?.rays ?? 0;
     },
     /** the journey alone moved (it drifts every frame): only the stars' eye changes, nothing is resolved again */
     setJourney(journey: number) {

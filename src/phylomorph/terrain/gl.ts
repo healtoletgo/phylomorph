@@ -31,7 +31,7 @@ export function program(
   feedback?: string[],
 ): WebGLProgram {
   const b = build(gl, vs, fs, name, feedback);
-  if (!linked(gl, b, true)) throw new Error(`${name}: ${b.error}`);
+  if (!linkedAfterWait(gl, b)) throw new Error(`${name}: ${b.error}`);
   return b.prog;
 }
 
@@ -70,11 +70,21 @@ export function build(gl: WebGL2RenderingContext, vs: string, fs: string, name: 
   return b;
 }
 
-/** true once linked, false once failed (the problem is recorded, once), null while the compiler works (never, with `wait`) */
-export function linked(gl: WebGL2RenderingContext, b: Building, wait = false): boolean | null {
+/** true once linked, false once failed (the problem is recorded, once), null while the compiler works */
+export function linked(gl: WebGL2RenderingContext, b: Building): boolean | null {
   if (b.state !== 'building') return b.state === 'linked';
   const par = gl.getExtension('KHR_parallel_shader_compile');
-  if (!wait && par && !gl.getProgramParameter(b.prog, par.COMPLETION_STATUS_KHR)) return null;
+  if (par && !gl.getProgramParameter(b.prog, par.COMPLETION_STATUS_KHR)) return null;
+  return finish(gl, b);
+}
+
+/** `linked`, waiting for the compiler: true or false, never null */
+export function linkedAfterWait(gl: WebGL2RenderingContext, b: Building): boolean {
+  return b.state === 'building' ? finish(gl, b) : b.state === 'linked';
+}
+
+/** the compiler is done: the program's state, and the problem recorded if it failed */
+function finish(gl: WebGL2RenderingContext, b: Building): boolean {
   const line = (log: string | null) => (log ?? '').split('\n')[0];
   if (gl.getProgramParameter(b.prog, gl.LINK_STATUS)) {
     b.state = 'linked';

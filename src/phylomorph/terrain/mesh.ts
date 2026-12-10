@@ -37,8 +37,10 @@ const ringR = (b: Band, ri: number) => {
 };
 const curveAt = (d: number) => (d * d) / (2 * 6371000);
 
-/** the head of every program that reads the level stack (or, baking, writes it): `bake` the vertex bake, `fragment` the surface's, `water` its sea variant */
-export const header = (bake: boolean, fragment = false, water = false) => {
+/** the head of every program that reads the level stack (or, baking, writes it): the `stage` it is for (the vertex bake, the surface's vertex or fragment shader), and the sea variant when `water` */
+export const header = ({ stage, water = false }: { stage: 'bake' | 'vertex' | 'fragment'; water?: boolean }) => {
+  const bake = stage === 'bake';
+  const fragment = stage === 'fragment';
   const f = (a: number[]) => a.map((v) => v.toFixed(1)).join(', ');
   const pick = (name: string, how: string) =>
     `${how} ${name}(int k, ${bake ? 'ivec2 p' : 'vec2 uv, float lod'}) {\n${LEVELS.map((_, k) => `  if (k == ${k}) return ${bake ? `texelFetch(uL[${k}], p, 0).x` : `textureLod(uS[${k}], uv, lod) * vec4(2.0, 2.0, 1.0, 2.0) - vec4(1.0, 1.0, 0.0, 1.0)`};`).join('\n')}\n  return ${how}(0.0);\n}\n`;
@@ -89,17 +91,19 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
   });
   const tris = idx.length / 3;
   let drawn = tris; // the triangles of the last land draw
-  const prog = program(gl, header(false) + vert, header(false, true) + haze + frag, 'land');
+  const prog = program(gl, header({ stage: 'vertex' }) + vert, header({ stage: 'fragment' }) + haze + frag, 'land');
   const wprog = program(
     gl,
-    header(false, false, true) + vert,
-    header(false, true, true) + haze + basics + noise + stars + waterFrag,
+    header({ stage: 'vertex', water: true }) + vert,
+    header({ stage: 'fragment', water: true }) + haze + basics + noise + stars + waterFrag,
     'water',
   );
   const uw = locations(gl, wprog);
   frameBlock(gl).attach(prog, 'land');
   frameBlock(gl).attach(wprog, 'water');
-  const baker = program(gl, header(true) + vert, `${header(true)}void main() {}`, 'bake', ['bH']);
+  const baker = program(gl, header({ stage: 'bake' }) + vert, `${header({ stage: 'bake' })}void main() {}`, 'bake', [
+    'bH',
+  ]);
   const u = locations(gl, prog);
   const ub = locations(gl, baker);
   const verts = bands.map((b) => (b.nb + 3) * b.n);

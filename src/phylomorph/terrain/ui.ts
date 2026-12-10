@@ -44,13 +44,17 @@ export function sized(cv: HTMLCanvasElement): { c: CanvasRenderingContext2D; w: 
   return { c, w, h };
 }
 
-/** a clock reading of an hour: "6:30 am", "noon" and "midnight" when `long` */
-export function clock(h: number, long = false): string {
+/** a clock reading of an hour: "6:30 am" */
+export function clock(h: number): string {
   const m = Math.round((((h % 24) + 24) % 24) * 60) % 1440;
-  if (long && m === 0) return 'midnight';
-  if (long && m === 720) return 'noon';
   const hr = Math.floor(m / 60) % 12 || 12;
   return `${hr}${m % 60 ? `:${String(m % 60).padStart(2, '0')}` : ''} ${m < 720 ? 'am' : 'pm'}`;
+}
+
+/** the clock reading of an hour in words: "noon" and "midnight", else as `clock` */
+export function clockWords(h: number): string {
+  const m = Math.round((((h % 24) + 24) % 24) * 60) % 1440;
+  return m === 0 ? 'midnight' : m === 720 ? 'noon' : clock(h);
 }
 
 /** a row: a label left, its control right */

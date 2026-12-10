@@ -1,5 +1,5 @@
 // The picker: one half-height sheet with tabs, for choosing a preset (for the land or the sky) or a step (to add or to replace one); the step list, being long, has a search.
-// A preset list (`instant`): a tap on a row switches to it and closes the picker. A step list: a tap previews it live (the message bar
+// A preset list (`openChoice`): a tap on a row switches to it and closes the picker. A step list (`openPicker`): a tap previews it live (the message bar
 // asks Keep or Cancel), and a mouse resting on a row previews it too.
 import { type Handle, notice, withdraw } from './notice.ts';
 import { el, row } from './ui.ts';
@@ -10,8 +10,6 @@ export type Pick = {
   tabs: [string, Item[]][];
   /** a search box above the list: for long lists only */
   search?: boolean;
-  /** a tap switches and closes: no preview, no Keep or Cancel */
-  instant?: boolean;
   current?: string | undefined;
   /** shows the item in the world (the picker's owner puts the world back on cancel) */
   preview: (id: string) => void;
@@ -27,7 +25,12 @@ const SLIDE = 240; // ms: the picker slides up from the bottom edge as it opens,
 let shut: (() => void) | null = null;
 export const pickerOpen = () => shut !== null;
 
-export function openPicker(p: Pick): void {
+/** a step list: a tap previews the item, and Keep or Cancel settles it */
+export const openPicker = (p: Pick): void => show(p, false);
+/** a preset list: a tap switches to the item and closes the picker */
+export const openChoice = (p: Pick): void => show(p, true);
+
+function show(p: Pick, instant: boolean): void {
   shut?.();
   const root = el('div', 'glass picker');
   root.setAttribute('role', 'dialog');
@@ -103,7 +106,7 @@ export function openPicker(p: Pick): void {
       b.append(el('span', 'nm', it.name), el('span', 'one', it.help));
       b.onclick = () => {
         clearTimeout(timer);
-        if (!p.instant) return preview(it);
+        if (!instant) return preview(it);
         if (it.id !== p.current) {
           p.preview(it.id);
           seen = it;
@@ -111,7 +114,7 @@ export function openPicker(p: Pick): void {
         end(true);
       };
       b.onpointerenter = (e) => {
-        if (e.pointerType !== 'mouse' || p.instant) return;
+        if (e.pointerType !== 'mouse' || instant) return;
         clearTimeout(timer);
         timer = window.setTimeout(() => preview(it), 140);
       };

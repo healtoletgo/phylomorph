@@ -21,7 +21,7 @@ import { createMesh, header } from './mesh.ts';
 import { createParticles } from './particles.ts';
 import { createPasses } from './passes.ts';
 import { lakes, type Place, peak } from './places.ts';
-import { bad, limits, note, problem, problems } from './problems.ts';
+import { bad, fatal, limits, note, problem, problems } from './problems.ts';
 import { createShade } from './shade.ts';
 import { createSky } from './sky.ts';
 import { WEATHER_PRESETS } from './skystate.ts';
@@ -66,18 +66,15 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
   });
   const gl = canvas.getContext('webgl2', { antialias: false });
   if (!gl) {
-    problem(`WebGL2 is not available${why ? `: ${why}` : ''}`, true);
+    fatal(`WebGL2 is not available${why ? `: ${why}` : ''}`);
     throw new Error('WebGL2 is not available');
   }
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
-    problem('the graphics context was lost', true);
+    fatal('the graphics context was lost');
   });
   canvas.addEventListener('webglcontextrestored', () => {
-    problem(
-      'the graphics context was restored, but the land and sky are not rebuilt: reload if the picture is wrong',
-      true,
-    );
+    fatal('the graphics context was restored, but the land and sky are not rebuilt: reload if the picture is wrong');
   });
   let errorAt = 0;
   const GL_ERRORS: Record<number, string> = {
@@ -106,7 +103,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
   const levels = createLevels(gl, mark);
   const shade = createShade(gl, levels.textures);
   const mesh = createMesh(gl, levels.textures, shade.textures);
-  const fall = createParticles(gl, levels.textures, header(true));
+  const fall = createParticles(gl, levels.textures, header({ stage: 'bake' }));
   const veil = createVeil(gl);
   const passes = createPasses(gl);
   const gov = createGovernor(gl, TOUCH, () => {
@@ -140,12 +137,19 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
   let svKey = '';
   let sv: ReturnType<typeof levels.survey> | null = null;
 
+  const sunKey = () => `${frame.light.dir.map((x) => x.toFixed(4))}`;
+  /** the shade for the current sun, baked now */
+  const rebake = () => {
+    shade.bake(frame.light.dir);
+    baked = sunKey();
+    lastBake = performance.now();
+  };
   /** the shade for the current sun, if it is not the one baked; a moving sun bakes at most 5 times a second, and once more when it stops */
-  const relight = (force = false) => {
-    const key = `${frame.light.dir.map((x) => x.toFixed(4))}`;
-    if (!force && key === baked) return;
+  const relight = () => {
+    const key = sunKey();
+    if (key === baked) return;
     const wait = lastBake + 200 - performance.now();
-    if (!force && wait > 0) {
+    if (wait > 0) {
       if (!timer)
         timer = window.setTimeout(() => {
           timer = 0;
@@ -154,9 +158,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
         }, wait);
       return;
     }
-    shade.bake(frame.light.dir);
-    baked = key;
-    lastBake = performance.now();
+    rebake();
   };
 
   /** a new world: survey, then the eye, then the stack (levels round the eye, the mesh baked from them); a place is a world, so moving is a new one */
@@ -205,7 +207,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     const named = places.find((p) => p.label === at.name);
     eye = [at.x, named ? named.y : stand(spots.length), at.z];
     mesh.bake([at.x, at.z]);
-    relight(true);
+    rebake();
   };
 
   const aboveHeight = () => {
@@ -265,14 +267,14 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     const name = c?.weather;
     if (typeof name === 'string' && !Object.hasOwn(WEATHER_PRESETS, name))
       note(`there is no weather called "${name}": the sky is drawn as clear`);
-    sky.set(
-      gov.knobs.rays ? c : { ...c, rays: 0 },
-      last?.time ?? 12,
-      last?.seed ?? 0,
-      last?.date,
-      last?.lat,
-      last?.journey,
-    );
+    sky.set({
+      sky: gov.knobs.rays ? c : { ...c, rays: 0 },
+      hours: last?.time ?? 12,
+      seed: last?.seed ?? 0,
+      date: last?.date,
+      lat: last?.lat,
+      journey: last?.journey,
+    });
     // what the frame reads of the sky changes only here: worked out once
     breathe(frame, lightAt(sky.current), airOf(sky.current));
     const s = sky.current;
@@ -338,7 +340,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
       if (!last) return;
       levels.bake(seeded(last.land, last.seed), [x, z]);
       mesh.bake([x, z]);
-      relight(true);
+      rebake();
       dirty = true;
     },
     /** the passes' timer, for the bench: while it runs the governor's whole-frame query stands aside */

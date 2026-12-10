@@ -6,7 +6,7 @@ import type { Land } from './language.ts';
 import mark from './mark.svg';
 import { stamp } from './math.ts';
 import { onCopy } from './notice.ts';
-import { openPicker, presetRow } from './picker.ts';
+import { openChoice, presetRow } from './picker.ts';
 import { type Entry, note, onProblem, problems, span } from './problems.ts';
 import type { Part } from './renderer.ts';
 import type { SkyConfig } from './skystate.ts';
@@ -195,9 +195,8 @@ export function createSheet(page: Page) {
     const labels = page.places();
     const lakes = labels.filter((l) => l.startsWith('lake'));
     const was = placeNow();
-    openPicker({
+    openChoice({
       title: 'Place',
-      instant: true,
       tabs: [['Places', labels.map((l) => ({ id: l, name: placeName(l, lakes), help: '' }))]],
       current: was,
       preview: (l) => page.go(l),
@@ -233,9 +232,8 @@ export function createSheet(page: Page) {
   };
   const preset = presetRow(() => {
     const was = cfg().weather;
-    openPicker({
+    openChoice({
       title: 'Preset',
-      instant: true,
       tabs: [
         ['Preset list', Object.keys(PRESETS).map((id) => ({ id, name: PRESETS[id].label ?? id, help: describe(id) }))],
       ],

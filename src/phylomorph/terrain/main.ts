@@ -7,7 +7,7 @@ import { tween } from './instrument.ts';
 import { LANDS } from './lands.ts';
 import { easeOutCubic, R_EARTH, wrapDeg } from './math.ts';
 import { notice, withdraw } from './notice.ts';
-import { bad, install, limits, line, log, note, previous, problem, problems } from './problems.ts';
+import { bad, fatal, install, limits, line, log, note, previous, problem, problems } from './problems.ts';
 import { createRenderer } from './renderer.ts';
 import { createSheet } from './sheet.ts';
 import type { SkyConfig } from './skystate.ts';
@@ -61,23 +61,33 @@ const r = createRenderer(canvas, mark);
 const start = readConfig();
 let config: Config = start.config;
 r.setConfig(config);
-/** the page owns the config: a change is made whole and sent; a new world says "Building..." first (a frame is painted before the work starts) */
-const apply = (patch: Partial<Config>, building = false) => {
+/** the page owns the config: the renderer, the sheet, the instruments and the address read it */
+const send = () => {
+  const changed = r.setConfig(config);
+  sheet.refresh(changed);
+  instruments();
+  save();
+};
+/** a change is made whole and sent */
+const apply = (patch: Partial<Config>) => {
   if (bad(patch, 'the config')) return;
   config = { ...config, ...patch };
-  const saying = building ? notice('hint', 'Building...', { ms: 60000 }) : null;
-  const run = () => {
-    try {
-      const changed = r.setConfig(config);
-      sheet.refresh(changed);
-      instruments();
-      save();
-    } finally {
-      if (saying) withdraw(saying); // the process ended, well or not (a failure is thrown to the page's error handler)
-    }
-  };
-  if (!building) return run();
-  requestAnimationFrame(() => setTimeout(run, 30));
+  send();
+};
+/** a new world: says "Building..." first (a frame is painted before the work starts) */
+const build = (patch: Partial<Config>) => {
+  if (bad(patch, 'the config')) return;
+  config = { ...config, ...patch };
+  const saying = notice('hint', 'Building...', { ms: 60000 });
+  requestAnimationFrame(() =>
+    setTimeout(() => {
+      try {
+        send();
+      } finally {
+        withdraw(saying); // the process ended, well or not (a failure is thrown to the page's error handler)
+      }
+    }, 30),
+  );
 };
 let view = { zoom: 50, ...start.view };
 /** the address holds the config and the view, ~300 ms after the last change: a reload keeps them and the address is a link */
@@ -316,7 +326,7 @@ const go = (label: string) => {
     look({ pitch: -89, zoom: widest() }); // straight down, the widest zoom: the whole land in view
   else if (view.pitch < -20) look({ pitch: 3 });
   focusAt = [0, 0]; // a new world: its detail round its own place
-  apply({ place: label }, true);
+  build({ place: label });
   look({ zoom: view.zoom }); // off Above, the ground's closest zoom again
 };
 const sheet = createSheet({
@@ -370,7 +380,7 @@ const frame = (ms: number) => {
   } catch (e) {
     failed++;
     problem(`a frame failed: ${e instanceof Error ? `${e.message}\n${e.stack ?? ''}`.slice(0, 280) : String(e)}`);
-    if (failed === FATAL_FRAMES) problem(`${FATAL_FRAMES} frames in a row failed: drawing has stopped working`, true);
+    if (failed === FATAL_FRAMES) fatal(`${FATAL_FRAMES} frames in a row failed: drawing has stopped working`);
   }
 };
 requestAnimationFrame(frame);
@@ -391,7 +401,7 @@ w['__withdraw'] = withdraw;
 w['__state'] = () => r.state();
 w['__sample'] = (points: [number, number][]) => r.sample(points);
 w['__view'] = (v?: Partial<typeof view>) => look(v ?? {});
-w['__go'] = (label: string) => apply({ place: label }, true);
+w['__go'] = (label: string) => build({ place: label });
 w['__sheet'] = (n: number) => sheet.detent(n);
 w['__sky'] = (sky: Config['sky']) => apply({ sky });
 w['__ambient'] = () => r.ambient();
@@ -421,7 +431,7 @@ const bench = async () => {
   const set = (patch: Partial<Config>, v: Partial<typeof view> = {}) => {
     look({ ...fresh.view, ...v });
     focusAt = [0, 0];
-    apply({ ...fresh.config, ...patch }, true);
+    build({ ...fresh.config, ...patch });
   };
   const tour: Stop[] = [
     { name: 'day', set: () => set({ time: 13 }) },
@@ -438,7 +448,7 @@ const bench = async () => {
     problem(`the bench failed: ${e instanceof Error ? e.message : String(e)}`);
   } finally {
     withdraw(running);
-    apply({ ...was.config }, true);
+    build({ ...was.config });
     look(was.view);
   }
 };

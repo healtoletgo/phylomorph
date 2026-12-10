@@ -28,8 +28,9 @@ export const onProblem = (f: () => void): void => {
   listeners.push(f);
 };
 
-/** adds a message, or counts a repeat; true if it is new. `count` false: a repeat is not counted (a note read again from state) */
-function record(lv: Entry['lv'], text: string, count = true, stack?: string): boolean {
+/** adds a message, or counts a repeat; true if it is new. A repeat of an error is counted; of a note (read again from state) it is not */
+function record(lv: Entry['lv'], text: string, stack?: string): boolean {
+  const count = lv === 'err';
   const msg = text.slice(0, 300);
   const now = Date.now();
   const same = log.find((e) => e.lv === lv && e.msg === msg);
@@ -75,12 +76,12 @@ save(); // this session starts empty; the last is in `previous`
 /** records an error; true if it is new (a repeat is only counted). Called by `notice`: say an error with `problem` */
 export function recordError(text: string, stack?: string): boolean {
   if (!problems.includes(text)) problems.push(text);
-  return record('err', text, true, stack);
+  return record('err', text, stack);
 }
 
 /** records a note, once (a repeat is not counted) */
 export const note = (text: string): void => {
-  record('note', text, false);
+  record('note', text);
 };
 
 /** a limit that is not a failure (a filter or an extension the device lacks, and what is done instead): a note */

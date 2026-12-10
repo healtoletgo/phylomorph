@@ -7,9 +7,14 @@ import { notice } from './notice.ts';
 export type { Entry } from './log.ts';
 export { limit, limits, line, log, note, onProblem, previous, problems, span };
 
-/** an error: recorded, and said as a notice (a fatal one carries Reload, its way out) */
-export function problem(text: string, fatal = false, stack?: string): void {
-  notice('error', text, { stack, buttons: fatal ? [['Reload', () => location.reload()]] : [] });
+/** an error: recorded, and said as a notice */
+export function problem(text: string, stack?: string): void {
+  notice('error', text, { stack, buttons: [] });
+}
+
+/** an error the page cannot go on after: `problem`, with Reload as its way out */
+export function fatal(text: string): void {
+  notice('error', text, { buttons: [['Reload', () => location.reload()]] });
 }
 
 /** reports a framebuffer that is not complete (named by what it draws) */
@@ -25,14 +30,12 @@ export function install(): void {
   addEventListener('error', (e) =>
     problem(
       `${e.message.replace(/^Uncaught (Error: )?/, '')} (${(e.filename ?? '').split('/').pop()}:${e.lineno})`,
-      false,
       e.error instanceof Error ? e.error.stack : undefined,
     ),
   );
   addEventListener('unhandledrejection', (e) =>
     problem(
       e.reason instanceof Error ? e.reason.message : String(e.reason),
-      false,
       e.reason instanceof Error ? e.reason.stack : undefined,
     ),
   );
@@ -48,7 +51,7 @@ export function install(): void {
       inConsole = true;
       try {
         const text = a.map((x) => (x instanceof Error ? x.message : String(x))).join(' ');
-        if (k === 'error') problem(`console: ${text}`, false, a.find((x): x is Error => x instanceof Error)?.stack);
+        if (k === 'error') problem(`console: ${text}`, a.find((x): x is Error => x instanceof Error)?.stack);
         else note(`console warning: ${text}`);
       } finally {
         inConsole = false;
