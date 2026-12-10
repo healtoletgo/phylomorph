@@ -252,6 +252,10 @@ export function createStars(gl: WebGL2RenderingContext, noiseTex: WebGLTexture, 
       gl.clear(gl.COLOR_BUFFER_BIT);
       if (!count) return;
       common(cam, w / h, horizon, bortle, journey, false);
+      // this pass reads no gate, but the sampler still names a unit: point it at an empty one, or it can name this very target (a feedback loop)
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      gl.uniform1i(u('uGate'), 0);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE);
       gl.bindVertexArray(vao);
