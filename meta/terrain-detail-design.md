@@ -340,5 +340,10 @@ The open questions (section 24), for this code:
 2. Fine detail comes from the land's own last steps, found by the compiler and named in a note; no second land.
 3. and 5 (budget): levels 1-3 at 512 while touching (about 48 MB); the land's frame cost on a phone held under 3 ms by the governor, the fragment octaves dropped first.
 7. Stage 0: Shawn runs the bench on his phone when it is live.
-Open: 4 (rock: name, values, look, at stage 3); 5's relief shading (at stage 4); 6 (colour's source, before stage 5).
+Decided later the same day (Shawn, 2026-12-10, "go ahead with all of these", on the designer's recommendations):
+4. **Rock:** the op is `rock` (Orin reviews the word first). Look: weathered blocks (granite or gneiss): flat faces, rounded edges, cracks between, built through `cells` octaves, not more noise (noise reads as miniature mountains). Values to start: blocks about 1 m, 4 octaves to about 10 cm, about 0.3 m high. Where: the land's own slope through the existing `mask` (steep flanks and ridges, over about 30°); soil on the flats.
+5. **Relief shades as sun and shadow,** not a fixed cavity darkening: it responds to the light like the bumps it stands for (dappled and darker on the lit side under a low sun, flat under overcast or a high sun). Light never changes shape; relief must not be a texture painted on.
+6. **Colour comes from what the ground is, through the scene's palette.** Ops say what they make (rock makes rock; above a snowline, snow; else ground); the scene's palette maps materials to colours; air tints by distance as now. No colour words in the land language, no palette per preset. Start with three: rock, ground, snow. Orin reviews before building.
+- **City glow:** the dome glow on clear city nights, scaled by the Bortle class (near invisible at the default 2), and it lights the land a little: one light model.
+Order: city glow (now); rock (after Orin); relief (after rock); colour (after Orin).
 - Stage 1's water part dropped (designer, 2026-12-10): fading each wave by resolved(wavelength, footprint), with the footprint along the view and two pixels per wave, makes the far water read as fan streaks (chop that is truly resolved at 100-300 m) and the swell fade early; no cost saved (draw 0.6 ms either way). The water keeps its hand-set distance fades. footprint and resolved are in (d55da09).
