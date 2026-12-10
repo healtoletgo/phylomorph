@@ -65,12 +65,12 @@ for (const [sig, code] of [
     process.exit(code);
   });
 
-export function launchChrome(path: string, args: string[], opts: Parameters<typeof spawn>[2] = {}): ChildProcess {
+export function launchChrome(path: string, args: string[], opts: Parameters<typeof spawn>[2] = {}): ChildProcess & { profile: string } {
   const profile = mkdtempSync(join(tmpdir(), 'phylomorph-chrome-'));
   const own = args.filter((a) => !a.startsWith('--user-data-dir='));
   const at = own.findIndex((a) => !a.startsWith('--'));
   own.splice(at < 0 ? own.length : at, 0, MARKER, `--user-data-dir=${profile}`);
   const proc = spawn(path, own, opts);
   live.add({ proc, profile });
-  return proc;
+  return Object.assign(proc, { profile }); // the profile's directory holds DevToolsActivePort when the port is 0
 }

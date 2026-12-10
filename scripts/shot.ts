@@ -68,7 +68,7 @@ const server = createServer((req, res) => {
 });
 await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
 const served = (server.address() as { port: number }).port;
-const port = 9900 + Math.floor(Math.random() * 90);
+// port 0: Chrome picks a free one and writes it to DevToolsActivePort in the profile (a random port in a small range collided between shots running at once, and a shot then drove another shot's Chrome)
 const dir = mkdtempSync(join(tmpdir(), 'shot-'));
 const chrome = launchChrome(
   CHROME as string,
@@ -79,12 +79,13 @@ const chrome = launchChrome(
     ...(process.env['SHOT_FLAGS'] ?? '').split(' ').filter(Boolean),
     '--hide-scrollbars',
     `--window-size=${W},${H}`,
-    `--remote-debugging-port=${port}`,
+    '--remote-debugging-port=0',
     `--user-data-dir=${join(dir, 'profile')}`,
     'about:blank',
   ],
   { stdio: 'ignore' },
 );
+const portFile = join(chrome.profile, 'DevToolsActivePort');
 const done = (code: number): never => {
   chrome.kill('SIGKILL');
   server.close();
@@ -101,6 +102,7 @@ try {
   let lastErr: unknown;
   for (let i = 0; i < 200 && !url; i++) {
     try {
+      const port = readFileSync(portFile, 'utf8').split('\n')[0];
       const tabs = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()) as {
         type: string;
         webSocketDebuggerUrl: string;
