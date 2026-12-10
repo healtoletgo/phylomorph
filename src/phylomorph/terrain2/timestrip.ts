@@ -1,11 +1,38 @@
 // The time strip: a ribbon of hours that slides under a fixed mark; drag or scroll either way, it wraps round midnight and glides on
 // after a flick. Day white, night black under the hours; sunrise and sunset marked in gold. Drawn as terrain/'s ribbon is.
-import { clamp, clock, el, sized } from './ui.ts';
+import { clamp, clock, el, needle, sized } from './ui.ts';
 
 type Source = { time: () => number; set: (hours: number) => void };
 const MIN_PER = 420; // pixels to one day, at the least: a wider strip shows one day across its width
 const RISE = 5.5; // the hours the ribbon's light turns at
 const SET = 18.5;
+// the ribbon's colours by the hour: a sky, stylized; fixed colours, not the scene's
+const SKY: [number, number, number, number][] = [
+  [0, 10, 20, 52],
+  [4, 18, 28, 74],
+  [5, 46, 44, 110],
+  [5.6, 168, 88, 128],
+  [6.1, 236, 140, 96],
+  [6.8, 242, 190, 136],
+  [8, 108, 170, 222],
+  [12, 78, 150, 216],
+  [16.5, 96, 164, 220],
+  [17.6, 238, 168, 104],
+  [18.4, 226, 112, 76],
+  [19, 164, 74, 120],
+  [19.7, 60, 48, 112],
+  [20.7, 22, 32, 80],
+  [24, 10, 20, 52],
+];
+const skyAt = (hr: number) => {
+  let i = 1;
+  while (i < SKY.length - 1 && (SKY[i]?.[0] ?? 24) < hr) i++;
+  const [h0, r0, g0, b0] = SKY[i - 1] ?? [0, 0, 0, 0];
+  const [h1, r1, g1, b1] = SKY[i] ?? [24, 0, 0, 0];
+  const k = clamp((hr - h0) / (h1 - h0), 0, 1);
+  const m = (a: number, b: number) => Math.round(a + (b - a) * k);
+  return `rgb(${m(r0, r1)},${m(g0, g1)},${m(b0, b1)})`;
+};
 
 export function createTimeStrip(src: Source) {
   const box = el('div', 'glass');
@@ -33,12 +60,11 @@ export function createTimeStrip(src: Source) {
     const edge = (x: number) => clamp((Math.min(x, w - x) - 18) / 30, 0, 1); // a label fades out toward the ends before it can reach them
     for (let x = 0; x < w; x += 2) {
       const hr = ((((at + (x - w / 2) / PER) * 24) % 24) + 24) % 24;
-      const day = clamp(Math.min(hr - RISE, SET - hr) / 1.2 + 0.5, 0, 1);
-      const g = Math.round(14 + day * 226);
-      c.fillStyle = `rgb(${g},${g},${g})`;
+      c.fillStyle = skyAt(hr);
       c.fillRect(x, 0, 2, h);
     }
-    c.globalCompositeOperation = 'difference'; // the hours stay legible on white and black alike
+    c.shadowColor = 'rgba(0,0,0,.35)'; // white hours, legible on every colour of the ribbon
+    c.shadowBlur = 2;
     c.textAlign = 'center';
     c.textBaseline = 'alphabetic';
     c.font = '12px system-ui, sans-serif';
@@ -62,6 +88,7 @@ export function createTimeStrip(src: Source) {
     }
     c.globalAlpha = 1;
     c.globalCompositeOperation = 'source-over';
+    c.shadowBlur = 0;
     c.fillStyle = gold; // sunrise and sunset: small marks at the top edge, pointing the way the sun goes
     for (let d = -1; d <= 1; d++)
       for (const [hr, up] of [
@@ -84,12 +111,7 @@ export function createTimeStrip(src: Source) {
         c.fill();
       }
     c.globalAlpha = 1;
-    c.strokeStyle = gold;
-    c.lineWidth = 2.5;
-    c.beginPath();
-    c.moveTo(w / 2, 11);
-    c.lineTo(w / 2, h - 1);
-    c.stroke();
+    needle(c, w, h);
   };
 
   const update = () => {

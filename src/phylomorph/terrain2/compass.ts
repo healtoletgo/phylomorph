@@ -1,6 +1,6 @@
 // The compass: a band along the top, edge to edge; the heading in the middle, ticks and letters either side, the sun and the moon at
 // their bearings. Drag to turn (it glides on after a flick, as the time strip does); tap a mark to face it.
-import { clamp, el, sized } from './ui.ts';
+import { clamp, el, needle, sized } from './ui.ts';
 
 export type Mark = { kind: 'sun' | 'moon'; bearing: number; elevation: number }; // degrees
 type Source = { yaw: () => number; turn: (deg: number) => void; marks: () => Mark[] };
@@ -52,12 +52,6 @@ export function createCompass(src: Source) {
       }
     }
     c.globalAlpha = 1;
-    c.fillStyle = '#f2c46d';
-    c.beginPath();
-    c.moveTo(w / 2 - 4, 0);
-    c.lineTo(w / 2 + 4, 0);
-    c.lineTo(w / 2, 6);
-    c.fill();
     hit = [];
     for (const m of src.marks()) {
       // up: full; just below the horizon: dim (about to rise or just set); deep below: not shown
@@ -95,6 +89,7 @@ export function createCompass(src: Source) {
     }
     c.globalAlpha = 1;
     c.shadowBlur = 0;
+    needle(c, w, s.h);
   };
 
   /** the page calls this when the yaw, the sun or the moon moved (and the box calls it when it resizes) */

@@ -108,3 +108,21 @@ export function slider(o: SliderOpts) {
   write(o.value);
   return { inputs: ins, write };
 }
+
+/** the needle, the same on the compass and the time strip: a gold point at the top and a line down the band's height */
+export function needle(c: CanvasRenderingContext2D, w: number, h: number): void {
+  const x = w / 2;
+  c.save();
+  c.globalAlpha = 1;
+  c.globalCompositeOperation = 'source-over';
+  c.shadowColor = 'rgba(0,0,0,.45)';
+  c.shadowBlur = 2;
+  c.fillStyle = '#f2c46d';
+  c.fillRect(x - 1, 0, 2, h);
+  c.beginPath();
+  c.moveTo(x - 5, 0);
+  c.lineTo(x + 5, 0);
+  c.lineTo(x, 7);
+  c.fill();
+  c.restore();
+}
