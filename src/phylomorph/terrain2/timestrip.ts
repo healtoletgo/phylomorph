@@ -53,9 +53,8 @@ export function createTimeStrip(src: Source) {
       c.moveTo(x, h - 3);
       c.lineTo(x, h - (major ? 11 : 7));
       c.stroke();
-      const mid = clamp((Math.abs(x - w / 2) - 12) / 18, 0, 1); // and out of the mark's way
-      if (major && e * mid > 0.03) {
-        c.globalAlpha = 0.9 * e * mid;
+      if (major && e > 0.03) {
+        c.globalAlpha = 0.9 * e; // under the mark too: the mark lies over it
         c.fillText(clock(k, false), x, h - 15);
       }
     }
