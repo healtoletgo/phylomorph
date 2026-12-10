@@ -34,7 +34,9 @@ const MAP_M = 4000; // the survey's width: the land round the middle
 /** while only clouds (or the sea) drift and nothing else moves, a frame is drawn this often: a cloud crosses a pixel in seconds, so 15 a second reads as smooth drift at a quarter of 60 fps's cost */
 const DRIFT_FPS = 15;
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** the same place: a name, or a distance and angle (a new world is a cost; a new object of the same place is not one) */
+const samePlace = (a: Config['place'], b: Config['place'] | undefined) =>
+  typeof a === 'string' || typeof b !== 'object' ? a === b : a.distance === b.distance && a.angle === b.angle;
 
 /** the seeded land and its text, made once for a land and seed (a config edit that leaves them alone costs no more) */
 let landFor: { land: Config['land']; seed: number; seeded: Config['land']; key: string } | null = null;
@@ -283,19 +285,25 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
 
   /** keeps the last config and records what changed against it */
   const setConfig = (config: Config): Part[] => {
-    const next: [Part, unknown, unknown][] = [
-      ['land', landOf(config).key, landKey],
-      ['sea', config.sea, last?.sea],
-      ['seed', config.seed, last?.seed],
-      ['place', config.place, last?.place],
-      ['sky', config.sky, last?.sky],
-      ['time', [config.time, config.date, config.lat], last && [last.time, last.date, last.lat]],
-      ['journey', config.journey, last?.journey], // alone: it drifts every frame, and only the stars' eye moves
-    ];
-    changed = next.filter(([, a, b]) => !last || !same(a, b)).map(([n]) => n);
+    // parts differ by reference or by value (the page makes a new object only for what it changes), never by text
+    const l = last;
+    const key = landOf(config).key;
+    changed = (
+      [
+        ['land', key !== landKey],
+        ['sea', config.sea !== l?.sea],
+        ['seed', config.seed !== l?.seed],
+        ['place', !samePlace(config.place, l?.place)],
+        ['sky', config.sky !== l?.sky],
+        ['time', config.time !== l?.time || config.date !== l?.date || config.lat !== l?.lat],
+        ['journey', config.journey !== l?.journey], // alone: it drifts every frame, and only the stars' eye moves
+      ] as [Part, boolean][]
+    )
+      .filter(([, differs]) => !l || differs)
+      .map(([n]) => n);
     const prevSeed = last?.seed;
     last = config;
-    landKey = landOf(config).key;
+    landKey = key;
     if (changed.includes('sky') || changed.includes('time') || last.seed !== prevSeed) applySky(); // the seed's sky streams too
     if (changed.includes('journey') && !changed.includes('sky') && !changed.includes('time'))
       sky.setJourney(config.journey);
