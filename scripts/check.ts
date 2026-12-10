@@ -10,7 +10,6 @@ const fast: Step[] = [
   { name: 'build', cmd: npm('build') },
   { name: 'typecheck', cmd: npm('typecheck') },
   { name: 'lint', cmd: npm('lint') },
-  { name: 'shaders', cmd: npm('shaders') },
   { name: 'test', cmd: npm('test'), after: ['build'] },
   { name: 'smoke', cmd: 'node scripts/smoke.ts --budget 60000', after: ['build'] },
 ];

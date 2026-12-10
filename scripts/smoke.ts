@@ -21,6 +21,18 @@ const CHROME = [
   '/usr/bin/google-chrome',
   '/usr/bin/chromium',
 ].find((p) => p && existsSync(p));
+// what the last tour left undone: the next run does it first, so that over runs the tour covers everything (gitignored)
+const STATE = new URL('../.smoke-state', import.meta.url).pathname;
+type TourState = { skipped: string[]; resume: Record<string, number> };
+function readState(): TourState {
+  if (!existsSync(STATE)) return { skipped: [], resume: {} };
+  try {
+    return JSON.parse(readFileSync(STATE, 'utf8')) as TourState;
+  } catch (e) {
+    process.stderr.write(`smoke: ${STATE} is unreadable (${e}); the tour starts from the top\n`);
+    return { skipped: [], resume: {} };
+  }
+}
 const DOCS = new URL('../docs/phylomorph/', import.meta.url).pathname;
 const TYPES: Record<string, string> = {
   html: 'text/html',
@@ -91,6 +103,7 @@ const chrome = launchChrome(
   ],
   { stdio: 'ignore' },
 );
+const shaderLib = import('./shader-test.ts'); // bundles gl.ts while Chrome starts
 const finish = (code: number): never => {
   chrome.kill('SIGKILL');
   server.close();
@@ -334,16 +347,9 @@ async function smokePage(name: string): Promise<Result> {
   await evaluate(`document.getElementById('smoke-only-canvases')?.remove()`);
   if (process.env['SMOKE_VERBOSE']) process.stdout.write(`  ${name} canvases done at ${since()} ms\n`);
   if (isT2 && !args.includes('--no-tour')) {
-    steps = await tour(
-      send,
-      evaluate,
-      fail,
-      messages,
-      (s) => {
-        step = s;
-      },
-      notes,
-    );
+    steps = await tour(send, evaluate, fail, messages, (s) => {
+      step = s;
+    });
   }
   handlers.delete(sid);
   await call('Target.closeTarget', { targetId }).catch((e) => notes.push(`could not close the tab: ${e}`));
@@ -358,27 +364,16 @@ async function tour(
   fail: (s: string) => void,
   messages: () => Promise<void>,
   setStep: (s: string) => void,
-  notes: string[],
 ): Promise<string> {
+  const SLICE_MS = 700; // the most one picker's presets take of a run
   const deadline = budget - 1500;
-  let ran = 0;
-  let skipped = 0 as number; // changed inside the step closure
-  const step = async (name: string, f: () => Promise<void>) => {
-    if (since() > deadline) {
-      skipped++;
-      notes.push(`tour: skipped "${name}" (out of time)`);
-      return;
-    }
-    setStep(`tour: ${name}`);
-    const t = since();
-    try {
-      await f();
-      if (process.env['SMOKE_VERBOSE']) process.stdout.write(`    tour ${name}: ${since() - t} ms\n`);
-      await messages();
-      ran++;
-    } catch (e) {
-      fail(`the step failed: ${e instanceof Error ? e.message : e}`);
-    }
+  const state = readState();
+  const left = new Set<string>(); // steps not run, or run only in part, this time
+  const partial: string[] = [];
+  let current = '';
+  const plan: [string, () => Promise<void>][] = [];
+  const step = (name: string, f: () => Promise<void>) => {
+    plan.push([name, f]);
   };
   const mouse = (type: string, x: number, y: number, clickCount = 0) =>
     send('Input.dispatchMouseEvent', {
@@ -418,9 +413,17 @@ async function tour(
     const n = await count();
     if (!n) throw new Error(`the ${label} picker lists nothing`);
     await evaluate(`document.querySelector('.picker button[aria-label=close]').click()`);
-    for (let i = 0; i < (all ? n : 1); i++) {
-      if (since() > deadline) {
-        notes.push(`tour: ${label} stopped at ${i} of ${n} (out of time)`);
+    // a picker may list hundreds (Place: 700+): each run takes a slice of it, from where the last run stopped, so that every step runs
+    // every time and the presets are covered over runs
+    const from = all ? (state.resume[label] ?? 0) % n : 0;
+    const until = Math.min(deadline, since() + SLICE_MS);
+    delete state.resume[label];
+    for (let k = 0; k < (all ? n : 1); k++) {
+      const i = (from + k) % n;
+      if (since() > until) {
+        state.resume[label] = i;
+        if (since() > deadline) left.add(current);
+        partial.push(`${label} ${k} of ${n}`);
         return;
       }
       // open, pick: one round trip (the page's work blocks the next one, so no waiting between)
@@ -430,21 +433,21 @@ async function tour(
     }
   };
 
-  await step('open the sheet', async () => {
+  step('open the sheet', async () => {
     await tap('#sheetbtn');
     await settle(120);
   });
-  await step('every sky preset', () => pickAll('Sky'));
-  await step('every land preset', () => pickAll('Land'));
-  await step('every place, Above included', () => pickAll('Place'));
-  await step('scrub the time strip', async () => {
+  step('every sky preset', () => pickAll('Sky'));
+  step('every land preset', () => pickAll('Land'));
+  step('every place, Above included', () => pickAll('Place'));
+  step('scrub the time strip', async () => {
     const s = await rect('#strip canvas');
     await drag(s.x + s.w / 2, s.y + s.h / 2, -220, 0);
     await drag(s.x + s.w / 2, s.y + s.h / 2, 300, 0);
     await evaluate('window.__time(0); window.__time(24); window.__time(12.5)');
     await settle();
   });
-  await step('strip in date mode and back', async () => {
+  step('strip in date mode and back', async () => {
     await tap('#strip .modebtn');
     const s = await rect('#strip canvas');
     await drag(s.x + s.w / 2, s.y + s.h / 2, -260, 0);
@@ -452,14 +455,14 @@ async function tour(
     await tap('#strip .modebtn');
     await settle();
   });
-  await step('zoom and tilt with the band', async () => {
+  step('zoom and tilt with the band', async () => {
     const t = await rect('#tilt canvas');
     await drag(t.x + 6, t.y + t.h / 2, 0, -70);
     await drag(t.x + 6, t.y + t.h * 0.3, 0, 50);
     await drag(t.x + 6, t.y + t.h * 0.8, 0, -90);
     await settle();
   });
-  await step('look about: drag, wheel, keys', async () => {
+  step('look about: drag, wheel, keys', async () => {
     await drag(300, 300, 120, 40);
     await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 300, y: 300, deltaX: 0, deltaY: -300 });
     await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 300, y: 300, deltaX: 0, deltaY: 900 });
@@ -471,14 +474,14 @@ async function tour(
       });
     await settle();
   });
-  await step('double-tap to go home', async () => {
+  step('double-tap to go home', async () => {
     await mouse('mousePressed', 300, 300, 1);
     await mouse('mouseReleased', 300, 300, 1);
     await mouse('mousePressed', 300, 300, 2);
     await mouse('mouseReleased', 300, 300, 2);
     await settle(250); // the glide home goes on into the next step; an error in it is found there
   });
-  await step('extreme latitude and a date far in the past', async () => {
+  step('extreme latitude and a date far in the past', async () => {
     for (const p of [
       { lat: 90 },
       { lat: -90 },
@@ -495,13 +498,58 @@ async function tour(
     );
     await settle();
   });
-  return `${ran} steps${skipped ? `, ${skipped} skipped` : ''}`;
+  // the steps the last run left come first (the sheet always first: the pickers need it open)
+  const [first, ...others] = plan;
+  const order = [
+    ...(first ? [first] : []),
+    ...others.filter(([n]) => state.skipped.includes(n)),
+    ...others.filter(([n]) => !state.skipped.includes(n)),
+  ];
+  let ran = 0;
+  for (const [name, f] of order) {
+    if (since() > deadline) {
+      left.add(name);
+      continue;
+    }
+    current = name;
+    setStep(`tour: ${name}`);
+    const t = since();
+    try {
+      await f();
+      if (process.env['SMOKE_VERBOSE']) process.stdout.write(`    tour ${name}: ${since() - t} ms\n`);
+      await messages();
+      if (!left.has(name)) ran++;
+    } catch (e) {
+      fail(`the step failed: ${e instanceof Error ? e.message : e}`);
+    }
+  }
+  state.skipped = [...left];
+  writeFileSync(STATE, JSON.stringify(state));
+  const todo = state.skipped.length ? `; first next run: ${state.skipped.map((n) => `"${n}"`).join(', ')}` : '';
+  const part = partial.length ? `; part only: ${partial.join(', ')}` : '';
+  return `${ran} of ${plan.length} steps${part}${todo}`;
+}
+
+// ---- the shaders: compiled and linked in a tab of this Chrome (no second browser for it) ----
+async function shaderPage(): Promise<Result> {
+  const start = since();
+  const fails: string[] = [];
+  const notes: string[] = [];
+  const { targetId } = await call('Target.createTarget', { url: 'about:blank' });
+  const { sessionId } = await call('Target.attachToTarget', { targetId, flatten: true });
+  const { shaderTest, shaderVerdict } = await shaderLib;
+  const r = await call('Runtime.evaluate', { expression: shaderTest, returnByValue: true }, sessionId as string);
+  const v = shaderVerdict(r['result']?.value ?? r['exceptionDetails']?.text);
+  if (v.ok) notes.push(v.text);
+  else fails.push(v.text);
+  await call('Target.closeTarget', { targetId }).catch((e) => notes.push(`could not close the tab: ${e}`));
+  return { page: 'shaders', fails, notes, ms: since() - start, steps: '' };
 }
 
 // ---- run ----
 const results = await Promise.all(
-  pages.map((p) =>
-    smokePage(p).catch(
+  [...(only ? [] : ['shaders']), ...pages].map((p) =>
+    (p === 'shaders' ? shaderPage() : smokePage(p)).catch(
       (e): Result => ({
         page: p,
         fails: [`the smoke test itself failed: ${e instanceof Error ? (e.stack ?? e.message) : e}`],
@@ -514,11 +562,12 @@ const results = await Promise.all(
 );
 let bad = 0 as number;
 for (const r of results.sort((a, b) => a.page.localeCompare(b.page))) {
-  process.stdout.write(`  ${r.fails.length ? 'FAIL' : 'ok  '} ${r.page} ${r.ms} ms${r.steps ? ` (${r.steps})` : ''}\n`);
+  process.stdout.write(`  ${r.fails.length ? 'FAIL' : 'ok  '} ${r.page} ${r.ms} ms\n`);
+  if (r.steps) process.stdout.write(`smoke: tour ran ${r.steps}\n`); // always said, so that a short tour is seen
   for (const f of r.fails.slice(0, 6)) process.stdout.write(`       ${f}\n`);
   if (r.fails.length > 6) process.stdout.write(`       ... and ${r.fails.length - 6} more\n`);
   for (const n of r.notes.slice(0, 5)) process.stdout.write(`       note: ${n.slice(0, 200)}\n`);
   if (r.fails.length) bad++;
 }
-process.stdout.write(`smoke: ${pages.length - bad}/${pages.length} pages clean in ${since()} ms\n`);
+process.stdout.write(`smoke: ${results.length - bad}/${results.length} pages clean in ${since()} ms\n`);
 finish(bad ? 1 : 0);
