@@ -1,11 +1,9 @@
 // The time strip: a ribbon of hours that slides under a fixed mark; drag or scroll either way, it wraps round midnight and glides on
-// after a flick. Day white, night black under the hours; sunrise and sunset marked in gold. Drawn as terrain/'s ribbon is.
+// after a flick. Under the hours, stylized sky colours: night, sunrise, day, sunset.
 import { clamp, clock, el, needle, sized } from './ui.ts';
 
 type Source = { time: () => number; set: (hours: number) => void };
 const MIN_PER = 420; // pixels to one day, at the least: a wider strip shows one day across its width
-const RISE = 5.5; // the hours the ribbon's light turns at
-const SET = 18.5;
 // the ribbon's colours by the hour: a sky, stylized; fixed colours, not the scene's
 const SKY: [number, number, number, number][] = [
   [0, 10, 20, 52],
@@ -31,7 +29,13 @@ const skyAt = (hr: number) => {
   const [h1, r1, g1, b1] = SKY[i] ?? [24, 0, 0, 0];
   const k = clamp((hr - h0) / (h1 - h0), 0, 1);
   const m = (a: number, b: number) => Math.round(a + (b - a) * k);
-  return `rgb(${m(r0, r1)},${m(g0, g1)},${m(b0, b1)})`;
+  return [m(r0, r1), m(g0, g1), m(b0, b1)] as const;
+};
+const css = ([r, g, b]: readonly number[]) => `rgb(${r},${g},${b})`;
+/** the hours' ink over the ribbon at `hr`: dark over the light colours of the day, white over the night's */
+const inkAt = (hr: number) => {
+  const [r, g, b] = skyAt(((hr % 24) + 24) % 24);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 120 ? '#0e1620' : '#f3f6f9';
 };
 
 export function createTimeStrip(src: Source) {
@@ -55,61 +59,35 @@ export function createTimeStrip(src: Source) {
     const PER = per();
     const at = src.time() / 24;
     const n = 24;
-    const ink = '#f3f6f9';
-    const gold = '#f2c46d';
     const edge = (x: number) => clamp((Math.min(x, w - x) - 18) / 30, 0, 1); // a label fades out toward the ends before it can reach them
     for (let x = 0; x < w; x += 2) {
       const hr = ((((at + (x - w / 2) / PER) * 24) % 24) + 24) % 24;
-      c.fillStyle = skyAt(hr);
+      c.fillStyle = css(skyAt(hr));
       c.fillRect(x, 0, 2, h);
     }
-    c.shadowColor = 'rgba(0,0,0,.35)'; // white hours, legible on every colour of the ribbon
-    c.shadowBlur = 2;
     c.textAlign = 'center';
     c.textBaseline = 'alphabetic';
-    c.font = '12px system-ui, sans-serif';
-    c.fillStyle = ink;
-    c.strokeStyle = ink;
+    c.font = '11px system-ui, sans-serif';
     c.lineWidth = 1;
     for (let k = Math.floor((at - w / 2 / PER - 1) * n); k <= (at + w / 2 / PER + 1) * n; k++) {
       const x = w / 2 + (k / n - at) * PER;
       if (x < -30 || x > w + 30) continue;
       const major = ((k % 3) + 3) % 3 === 0;
       const e = edge(x);
+      const ink = inkAt(k);
+      c.fillStyle = ink;
+      c.strokeStyle = ink;
       c.globalAlpha = (major ? 0.9 : 0.45) * (0.3 + 0.7 * e);
       c.beginPath();
-      c.moveTo(x, h - 3);
-      c.lineTo(x, h - (major ? 11 : 7));
+      c.moveTo(x, h);
+      c.lineTo(x, h - (major ? 4 : 2.5));
       c.stroke();
       if (major && e > 0.03) {
         c.globalAlpha = 0.9 * e; // under the mark too: the mark lies over it
-        c.fillText(clock(k, false), x, h - 15);
+        c.fillText(clock(k, false), x, h - 8);
       }
     }
-    c.globalAlpha = 1;
-    c.globalCompositeOperation = 'source-over';
     c.shadowBlur = 0;
-    c.fillStyle = gold; // sunrise and sunset: small marks at the top edge, pointing the way the sun goes
-    for (let d = -1; d <= 1; d++)
-      for (const [hr, up] of [
-        [RISE, true],
-        [SET, false],
-      ] as [number, boolean][]) {
-        const x = w / 2 + (hr / 24 + d - at) * PER;
-        if (x < 8 || x > w - 8) continue;
-        c.globalAlpha = 0.95 * edge(x) ** 0.5;
-        c.beginPath();
-        if (up) {
-          c.moveTo(x - 4, 9);
-          c.lineTo(x + 4, 9);
-          c.lineTo(x, 3);
-        } else {
-          c.moveTo(x - 4, 3);
-          c.lineTo(x + 4, 3);
-          c.lineTo(x, 9);
-        }
-        c.fill();
-      }
     c.globalAlpha = 1;
     needle(c, w, h);
   };

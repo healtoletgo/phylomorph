@@ -42,13 +42,13 @@ export function createCompass(src: Source) {
       const ten = n % 15 === 0;
       c.globalAlpha = e * (card ? 0.95 : ten ? 0.8 : 0.45);
       c.beginPath();
-      c.moveTo(x, 1);
-      c.lineTo(x, card ? 11 : inter ? 9 : ten ? 7 : 4);
+      c.moveTo(x, 0);
+      c.lineTo(x, card ? 7 : inter ? 6 : ten ? 4 : 2.5);
       c.stroke();
       if (inter) {
-        c.font = card ? '600 14px system-ui, sans-serif' : '12px system-ui, sans-serif';
+        c.font = card ? '600 13px system-ui, sans-serif' : '11px system-ui, sans-serif';
         c.globalAlpha = e * (card ? 1 : 0.75);
-        c.fillText(['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][n / 45] ?? '', x, 26);
+        c.fillText(['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][n / 45] ?? '', x, s.h - 5);
       }
     }
     c.globalAlpha = 1;
@@ -59,21 +59,28 @@ export function createCompass(src: Source) {
       if (!a) continue;
       const dx = wrap(m.bearing - hd);
       const x = clamp(w / 2 + dx * ppd, 18, w - 18);
-      const y = 35;
+      const y = s.h / 2 + 1; // stamped over the letters, outlined in the band's colour so both read
       hit.push({ x, b: hd + dx });
       c.globalAlpha = a;
-      c.shadowBlur = m.kind === 'sun' ? 8 : 4;
-      c.shadowColor = m.kind === 'sun' ? 'rgba(242,196,109,.9)' : 'rgba(180,200,230,.7)';
+      c.lineWidth = 2.5;
+      c.strokeStyle = '#0e1620';
       c.beginPath();
       if (m.kind === 'sun') {
         c.fillStyle = '#f2c46d';
-        c.arc(x, y, 5.5, 0, 7);
+        c.arc(x, y, 5, 0, 7);
+        c.stroke();
         c.fill();
       } else {
-        c.fillStyle = '#e4ebf5';
-        c.arc(x, y, 6, 0, 7);
-        c.arc(x + 3, y - 1.6, 5, 0, 7, true);
-        c.fill('evenodd');
+        // a crescent: the lit disc less a disc a little to one side; its outline the same shape a little larger, in the band's colour
+        const crescent = (grow: number, fill: string) => {
+          c.beginPath();
+          c.fillStyle = fill;
+          c.arc(x, y, 5.5 + grow, 0, 7);
+          c.arc(x + 2.8, y - 1.6, 4.6 - grow, 0, 7, true);
+          c.fill('evenodd');
+        };
+        crescent(1.3, '#0e1620');
+        crescent(0, '#e4ebf5');
       }
       if (Math.abs(dx * ppd) > w / 2 - 18) {
         c.shadowBlur = 0;
