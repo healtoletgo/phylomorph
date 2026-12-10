@@ -1,6 +1,7 @@
 // Problems: anything that would leave the page black and silent is kept (for the badge, the report and __state().notes). A fatal one
 // (no graphics) also shows in the message bar.
 import { say } from './message.ts';
+import { toast } from './toast.ts';
 
 export const problems: string[] = [];
 const listeners: (() => void)[] = [];
@@ -15,6 +16,7 @@ export function problem(text: string, fatal = false): void {
   if (problems.includes(text)) return;
   problems.push(text);
   if (fatal) say(text, [['Reload', () => location.reload()]]);
+  else toast(text); // an error is said for a moment; all of them stay in Messages
   for (const f of listeners) f();
 }
 

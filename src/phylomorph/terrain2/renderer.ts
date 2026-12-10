@@ -1,5 +1,5 @@
 // The renderer as plain calls in the page (no worker). One vocabulary: eye, view, level, place; metres; -Z north.
-import { type Config, type View, widestFov } from './config.ts';
+import { type Config, seeded, type View, widestFov } from './config.ts';
 
 export type Part = 'land' | 'sea' | 'place' | 'sky' | 'time';
 export type State = {
@@ -102,9 +102,10 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
   /** a new world: survey, then the eye, then the stack (levels round the eye, the mesh baked from them); a place is a world, so moving is a new one */
   const world = (config: Config) => {
     const sea = config.sea;
-    const k = JSON.stringify(config.land);
+    const land = seeded(config.land, config.seed);
+    const k = JSON.stringify(land);
     if (!sv || k !== svKey) {
-      sv = levels.survey(config.land, MAP_M);
+      sv = levels.survey(land, MAP_M);
       svKey = k;
     }
     let low = Infinity;
@@ -113,7 +114,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     const found = [peak(sv, sea), ...lakes(sv, sea)].filter((p) => p !== null);
     const at = resolve(config.place, found);
     notes.length = 0;
-    notes.push(...sv.notes, ...levels.bake(config.land, [at.x, at.z]).notes);
+    notes.push(...sv.notes, ...levels.bake(land, [at.x, at.z]).notes);
     if (at.name === 'peak') {
       // the drawn summit: the highest texel of the finest level within ~30 m, now that the levels are baked round the peak
       const pts: [number, number][] = [];
@@ -126,7 +127,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
       [at.x, at.z] = pts[j] as [number, number];
       const top = found.find((p) => p.label === 'peak');
       if (top) [top.x, top.z] = [at.x, at.z];
-      levels.bake(config.land, [at.x, at.z]);
+      levels.bake(land, [at.x, at.z]);
     }
     const spots = [{ label: 'centre', x: 0, z: 0 }, ...found, { label: 'above', x: 0, z: 0 }];
     // the ground the eye clears: the highest point within 12 m of it (on a steep slope the rising ground ahead would otherwise pass the eye)
@@ -199,7 +200,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
   /** the sky for the config and the tier: the library's rays are the tier's to switch off */
   const applySky = () => {
     const c = last?.sky as Record<string, unknown> | undefined;
-    sky.set((gov.knobs.rays ? c : { ...c, rays: 0 }) as never, last?.time ?? 12);
+    sky.set((gov.knobs.rays ? c : { ...c, rays: 0 }) as never, last?.time ?? 12, last?.seed ?? 0);
   };
 
   /** whether anything on the page moves by itself: clouds, stars (night) or the sea; rain, snow and lightning are frame-by-frame */
@@ -215,15 +216,16 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
   /** keeps the last config and records what changed against it */
   const setConfig = (config: Config): Part[] => {
     const next: [Part, unknown, unknown][] = [
-      ['land', config.land, last?.land],
+      ['land', seeded(config.land, config.seed), last && seeded(last.land, last.seed)],
       ['sea', config.sea, last?.sea],
       ['place', config.place, last?.place],
       ['sky', config.sky, last?.sky],
       ['time', config.time, last?.time],
     ];
     changed = next.filter(([, a, b]) => !last || !same(a, b)).map(([n]) => n);
+    const prevSeed = last?.seed;
     last = config;
-    if (changed.includes('sky') || changed.includes('time')) applySky();
+    if (changed.includes('sky') || changed.includes('time') || last.seed !== prevSeed) applySky(); // the seed's sky streams too
     if (changed.includes('land') || changed.includes('place')) world(config);
     else if (changed.includes('time')) {
       light = lightAt(sky.current);
@@ -249,7 +251,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     /** from Above: the levels and the rings again, centred where the view looks (`x`, `z` metres); the eye stays */
     focus(x: number, z: number) {
       if (!last) return;
-      levels.bake(last.land, [x, z]);
+      levels.bake(seeded(last.land, last.seed), [x, z]);
       mesh.bake([x, z]);
       relight(true);
       dirty = true;

@@ -24,7 +24,7 @@ export function weatherOf(s: SkyState): Weather {
   };
 }
 
-/** what a frame reads of the sky and the weather: the sky's own (clock, wind, rain, cover, bortle, milkyWay, starF, day, sunVis) and the weather's (visibility, fog, thunder, rain and snow amounts) */
+/** what a frame reads of the sky and the weather: the sky's own (clock, wind, rain, cover, bortle, milkyWay, starF, day, sunVis, the seed's lightning and star streams) and the weather's (visibility, fog, thunder, rain and snow amounts) */
 export type Wx = Record<
   | 't'
   | 'wind'
@@ -39,6 +39,8 @@ export type Wx = Record<
   | 'fogK'
   | 'thunder'
   | 'pRain'
-  | 'pSnow',
+  | 'pSnow'
+  | 'seedLight' // the seed's lightning and star streams, as the sky's
+  | 'seedStars',
   number
 >;

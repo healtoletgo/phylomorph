@@ -102,6 +102,7 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
     gl.uniform1f(at('uFogK'), wx['fogK']);
     gl.uniform1f(at('uT'), wx['t']);
     gl.uniform1f(at('uThunder'), wx['thunder']);
+    gl.uniform1f(at('uSeedL'), wx['seedLight']);
   };
 
   let centre: [number, number] = [0, 0]; // the rings' and the levels' centre: under the eye, or from Above where it looks
@@ -226,6 +227,7 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
       gl.uniform2f(uw('uScale'), hgt / w / tn, 1 / tn);
       gl.uniform1f(uw('uFc'), 2 / Math.log2(FAR + 1));
       gl.uniform1f(uw('uPxAng'), (view.fov * Math.PI) / 180 / hgt);
+      gl.uniform1f(uw('u_starSeed'), wx['seedStars']);
       for (const k of ['t', 'wind', 'rain', 'cover', 'bortle', 'milkyWay', 'starF', 'day', 'sunVis'] as const)
         gl.uniform1f(uw(`u_${k}`), wx[k] ?? 0);
       bands.forEach((b, i) => {

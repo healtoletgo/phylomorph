@@ -1,3 +1,4 @@
+uniform float u_starSeed; // the seed's star stream: a field of its own (0: the sky as it was); the sky and the water both set it
 const float STAR_LUM = 2.5; // how much the display's headroom the stars' light is lifted by
 vec2 starGrid(vec3 d) {
   vec3 a = abs(d);
@@ -132,11 +133,11 @@ vec3 starLight(vec3 rd, float h, float gate, float bortle, float milkyWay, float
   // view ray actually passes through, so almost no stars show up
   vec2 sg = starGrid(rd) * 62.0;
   vec2 cell = floor(sg);
-  float sr = hash12(cell);
+  float sr = hash12(cell + u_starSeed);
   // Nearly the full cell. At the old +/-0.25 every star sat in the middle of its
   // own cell, which reads as a lattice the moment enough of them are visible —
   // and the magnitude model made a lot more of them visible.
-  vec2 off = (vec2(hash12(cell + 7.7), hash12(cell + 3.3)) - 0.5) * 0.84;
+  vec2 off = (vec2(hash12(cell + 7.7 + u_starSeed), hash12(cell + 3.3 + u_starSeed)) - 0.5) * 0.84;
   float d = length(fract(sg) - 0.5 - off);
 
   float darkness = (9.0 - bortle) / 8.0;
@@ -220,8 +221,8 @@ vec3 starLight(vec3 rd, float h, float gate, float bortle, float milkyWay, float
   if (deep > 0.0) {
     vec2 sg2 = starGrid(rd) * 158.0;
     vec2 cell2 = floor(sg2);
-    float sr2 = hash12(cell2 + 19.19);
-    vec2 off2 = (vec2(hash12(cell2 + 5.1), hash12(cell2 + 9.7)) - 0.5) * 0.88;
+    float sr2 = hash12(cell2 + 19.19 + u_starSeed);
+    vec2 off2 = (vec2(hash12(cell2 + 5.1 + u_starSeed), hash12(cell2 + 9.7 + u_starSeed)) - 0.5) * 0.88;
     float d2 = length(fract(sg2) - 0.5 - off2);
     float mag2 = pow(sr2, 6.0);
     // how far down the population this site+direction reaches: the band shows
@@ -259,8 +260,8 @@ vec3 starLight(vec3 rd, float h, float gate, float bortle, float milkyWay, float
     if (band3 > 0.0) {
       vec2 sg3 = starGrid(rd) * 258.0;
       vec2 cell3 = floor(sg3);
-      float sr3 = hash12(cell3 + 41.7);
-      vec2 off3 = (vec2(hash12(cell3 + 13.1), hash12(cell3 + 27.9)) - 0.5) * 0.86;
+      float sr3 = hash12(cell3 + 41.7 + u_starSeed);
+      vec2 off3 = (vec2(hash12(cell3 + 13.1 + u_starSeed), hash12(cell3 + 27.9 + u_starSeed)) - 0.5) * 0.86;
       float d3 = length(fract(sg3) - 0.5 - off3);
       float mag3 = pow(sr3, 4.0);
       // visible fraction is 0.30*band3 exactly (the pow4 cancels against the

@@ -68,6 +68,7 @@ const snapshot = () => {
     version: 6,
     land: config.land,
     sea: config.sea,
+    ...(config.seed ? { seed: config.seed } : {}),
     sky: config.sky,
     camera: {
       ...(typeof p === 'string' ? { place: p } : { distance: round(p.distance, 1), angle: round(p.angle) }),
@@ -291,6 +292,10 @@ const sheet = createSheet({
   },
   places: () => r.state().places.map((p) => p.label),
   built: __BUILT__,
+  messages: () => ({
+    errors: [...problems],
+    notes: [...start.notes, ...r.state().notes.filter((n) => !problems.includes(n))],
+  }),
   report: () => ({
     built: __BUILT__,
     config,

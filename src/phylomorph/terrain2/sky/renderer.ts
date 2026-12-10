@@ -246,6 +246,8 @@ export function createSkyRenderer(gl: WebGL2RenderingContext, onReady: (ok: bool
     gl.uniform4f(u('u_sky'), ce.bortle, ce.milkyWay, ce.meteors, shower);
     gl.uniform2f(u('u_radiant'), radiant[0] ?? 0, radiant[1] ?? 0);
     gl.uniform1f(u('u_aurora'), ce.aurora);
+    gl.uniform3f(u('u_seed'), s.streams[0], s.streams[1], s.streams[2]);
+    gl.uniform1f(u('u_starSeed'), s.streams[2]);
     gl.uniform1f(u('u_contrails'), s.contrails);
     gl.uniform1f(u('u_rays'), rays);
   };

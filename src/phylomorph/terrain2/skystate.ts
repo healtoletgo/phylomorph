@@ -44,6 +44,8 @@ export type SkyState = {
   haze: number;
   icePlates: number;
   contrails: number;
+  /** the seed's independent streams, one per phenomenon: lightning, meteors, stars (0 0 0 for seed 0: the sky as it was) */
+  streams: [number, number, number];
   celestial: { bortle: number; milkyWay: number; meteors: number; radiant: [number, number] | null; aurora: number };
 };
 
@@ -99,12 +101,17 @@ export function resolve(sky: SkyConfig, hours: number): SkyState {
     haze: w.haze,
     icePlates: w.icePlates,
     contrails: typeof c === 'number' ? clamp01(c) : c ? 1 : 0,
+    streams: [0, 0, 0],
     celestial: resolveCelestial(celestialOf(sky?.celestial)) as SkyState['celestial'],
   };
 }
 
 /** the shorter way round a turn of `period` */
 const turn = (d: number, period: number) => ((((d + period / 2) % period) + period) % period) - period / 2;
+
+/** stream `k` of `seed`: a number 0..9999 of its own, so the phenomena never move together (0 for seed 0) */
+export const stream = (seed: number, k: number) =>
+  seed ? (Math.imul(seed ^ Math.imul(k, 0x9e3779b1), 0x85ebca6b) >>> 0) % 9973 : 0;
 
 export function createSkyState() {
   let target = resolve(undefined, 12);
@@ -115,8 +122,16 @@ export function createSkyState() {
   let dirty = true; // the state has moved since the cube was drawn
 
   /** a new config or time: resolved here, once, and there at once */
-  function set(sky: SkyConfig, hours: number) {
+  let seedNow = 0;
+  function set(sky: SkyConfig, hours: number, seed = 0) {
     target = resolve(sky, hours);
+    target.streams = [stream(seed, 1), stream(seed, 2), stream(seed, 3)];
+    if (seed !== seedNow) {
+      // the clouds: where their drift and their shapes' change begin, the seed's own stream
+      wind += (stream(seed, 4) - stream(seedNow, 4)) * 0.37;
+      evolution += (stream(seed, 5) - stream(seedNow, 5)) * 0.11;
+      seedNow = seed;
+    }
     const hoursMoved = turn(target.hours - current.hours, 24); // signed: back in time, the clouds go back
     if (!first) {
       wind += hoursMoved * 0.25; // a scrubbed hour moves the clouds along, and back as the hour goes back

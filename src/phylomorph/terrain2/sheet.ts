@@ -13,7 +13,9 @@ import word from './word.svg';
 export type Page = {
   config: () => Config;
   setSky: (sky: NonNullable<SkyConfig>) => void;
-  setLand: (patch: { land?: unknown; sea?: number }) => void;
+  setLand: (patch: { land?: unknown; sea?: number; seed?: number }) => void;
+  /** what the page has to say: errors (something failed) and notes (something was changed or done instead) */
+  messages: () => { errors: string[]; notes: string[] };
   go: (label: string) => void;
   places: () => string[]; // the labels the world has: centre, peak, lake 1.., above
   built: string; // ISO time of this build
@@ -405,6 +407,60 @@ export function createSheet(page: Page) {
   const land = pane('Land');
   const editor = createLand(land, page);
   presets.append(more('Land', land, editor.preset));
+
+  // ---- Seed: one number for the whole land; type one, or the dice for a new one ----
+  const seedIn = el('input', 'seed');
+  seedIn.type = 'number';
+  seedIn.min = '0';
+  seedIn.step = '1';
+  seedIn.inputMode = 'numeric';
+  seedIn.setAttribute('aria-label', 'seed');
+  seedIn.onchange = () => page.setLand({ seed: Math.max(0, Math.floor(Number(seedIn.value)) || 0) });
+  const dice = el('button', 'ico');
+  dice.type = 'button';
+  dice.setAttribute('aria-label', 'a new seed');
+  dice.title = 'A new seed';
+  dice.innerHTML =
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3.5"/><circle cx="9" cy="9" r="1.3" fill="currentColor"/><circle cx="15" cy="15" r="1.3" fill="currentColor"/><circle cx="15" cy="9" r="1.3" fill="currentColor"/><circle cx="9" cy="15" r="1.3" fill="currentColor"/></svg>';
+  dice.onclick = () => {
+    page.setLand({ seed: 1 + Math.floor(Math.random() * 99999) });
+    for (const f of refreshers) f();
+  };
+  presets.append(row('Seed', seedIn, dice));
+  refreshers.push(() => {
+    if (document.activeElement !== seedIn) seedIn.value = String(page.config().seed);
+  });
+
+  // ---- Messages: a summary, and a page of them ----
+  const msgs = pane('Messages');
+  const msgSum = el('span', 'built');
+  let newer = false; // a new version is out (checkNewer)
+  let seenErrors = 0; // how many errors the Messages page has shown: past that, the button's dot is red
+  const fillMessages = () => {
+    const { errors, notes } = page.messages();
+    msgSum.textContent =
+      [
+        errors.length && `${errors.length} error${errors.length > 1 ? 's' : ''}`,
+        notes.length && `${notes.length} note${notes.length > 1 ? 's' : ''}`,
+      ]
+        .filter(Boolean)
+        .join(' · ') || 'None';
+    msgSum.classList.toggle('bad', errors.length > 0);
+    msgs.replaceChildren(
+      ...(errors.length + notes.length
+        ? [...errors.map((t) => el('p', 'msg bad', t)), ...notes.map((t) => el('p', 'msg', t))]
+        : [el('p', 'msg', 'Nothing to say.')]),
+    );
+    if (body.classList.contains('deep') && title.textContent === 'Messages') seenErrors = errors.length;
+    showBadge();
+  };
+  const msgRow = more('Messages', msgs, row('Messages', msgSum));
+  msgRow.querySelector('.ico')?.addEventListener('click', () => {
+    seenErrors = page.messages().errors.length;
+    fillMessages();
+  });
+  presets.append(msgRow);
+  refreshers.push(fillMessages);
   refreshers.push(editor.sync);
   const renderLand = editor.render;
 
@@ -442,7 +498,6 @@ export function createSheet(page: Page) {
     }
   };
   about.append(report);
-  let newer = false;
   const checkNewer = async () => {
     if (document.hidden) return;
     try {
@@ -452,8 +507,7 @@ export function createSheet(page: Page) {
     reload.classList.toggle('newer', newer);
     reload.title = newer ? 'New version: reload' : 'Reload';
     reload.setAttribute('aria-label', newer ? 'new version: reload' : 'reload');
-    button.classList.toggle('newer', newer); // a dot on the button while the sheet is shut
-    if (newer) button.title = 'a new version: reload in the sheet';
+    showBadge();
   };
 
   // ---- the button, the badge ----
@@ -463,14 +517,14 @@ export function createSheet(page: Page) {
   button.setAttribute('aria-label', 'settings');
   button.innerHTML =
     '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>';
-  const badge = el('span', 'badge');
-  button.append(badge);
-  const showBadge = () => {
-    badge.hidden = problems.length === 0;
-    badge.textContent = String(problems.length);
-    button.title = problems.length ? `${problems.length} problem${problems.length > 1 ? 's' : ''}` : 'settings';
-  };
-  onProblem(showBadge);
+  // the button's one dot: red for errors not yet seen in Messages, else gold for a new version
+  function showBadge() {
+    const fresh = problems.length > seenErrors;
+    button.classList.toggle('bad', fresh);
+    button.classList.toggle('newer', newer && !fresh);
+    button.title = fresh ? 'new errors: see Messages' : newer ? 'a new version: reload in the sheet' : 'settings';
+  }
+  onProblem(fillMessages);
   showBadge();
   document.body.append(sheet, button);
 

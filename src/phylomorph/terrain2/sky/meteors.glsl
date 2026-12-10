@@ -103,7 +103,7 @@ vec3 meteorStreak(vec3 rd, float t, float zhr, float hasRadiant, vec2 radiant) {
   for (int k = 0; k < STREAMS; k++) {
     float fk = float(k);
     // offset each stream's clock and its hash, or all four fire together
-    total += meteorOne(rd, t + fk * 0.31, zhr / float(STREAMS), hasRadiant, radiant, fk * 131.7);
+    total += meteorOne(rd, t + fk * 0.31, zhr / float(STREAMS), hasRadiant, radiant, fk * 131.7 + u_seed.y);
   }
   return total;
 }

@@ -163,8 +163,8 @@ export function createSky(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement,
     /** the state, as it is now: the sun's light and the water read it */
     current: state.current,
     /** a new sky or hour (call when either changed): resolved here once, and there at once */
-    set(sky: SkyConfig, hours: number) {
-      state.set(sky, hours);
+    set(sky: SkyConfig, hours: number, seed = 0) {
+      state.set(sky, hours, seed);
       r.rays = sky?.rays ?? 0;
     },
     /** the share of the canvas the sky is drawn at (before the night floor) */
@@ -215,6 +215,8 @@ export function createSky(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement,
       const se = Math.sin(s.sunElevation);
       return {
         t: (performance.now() / 1000) % 4096,
+        seedLight: s.streams[0],
+        seedStars: s.streams[2],
         wind: s.wind,
         rain: s.rain,
         cover: s.cloudCover,
