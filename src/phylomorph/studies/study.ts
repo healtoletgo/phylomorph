@@ -1,3 +1,4 @@
+import { errors } from '../../ink/diag.ts';
 import { coloursOf, type Frame, type Point, type Scene, scene } from '../../ink/index.ts';
 
 type Options = NonNullable<Parameters<typeof scene>[1]> & { night?: boolean; ambient?: number };
@@ -360,7 +361,10 @@ export function page(o: {
     full.addEventListener('click', () => {
       void (
         document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
-      ).catch(() => undefined);
+      ).catch((e: unknown) => {
+        const why = `full screen refused (${e}); the page stays as it was`;
+        errors.push(why);
+      });
     });
     document.addEventListener('fullscreenchange', flip);
   }

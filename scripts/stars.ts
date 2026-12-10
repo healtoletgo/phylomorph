@@ -26,7 +26,9 @@ const fields = (line: string): string[] => {
   return out;
 };
 
-const text = await (await fetch(URL)).text();
+const res = await fetch(URL);
+if (!res.ok) throw new Error(`${URL}: HTTP ${res.status}`);
+const text = await res.text();
 const lines = text.split('\n').filter((l) => l.length);
 const head = fields(lines[0] as string);
 const col = (n: string) => head.indexOf(n);

@@ -2,10 +2,10 @@
 // when that is not available (app.js, `?inpage`), over a MessageChannel: the same messages either way. It never touches the page: it is told what to show and says what it did.
 //   page -> renderer: init {phone}, config {config, build, seq, ...}, camera {mode, x, z, gx, gz, yaw, pitch, fov, orbit, rev, settle}, viewport {w, h, dpr, inset, hidden}, debug {id, what, args}
 //   renderer -> page: status {phase: baking | built | view | ready | error, ...}, spots {list, index, to, animate, rev}, stats {fps, tier, pinned, t1}, lost, error {text}, debug {id, result}
-import * as A from './vendor/atmosphere/atmosphere.js?v=2026-12-10T13%3A29%3A54.310Z';
-import SRC_GLSL from './sources.js?v=2026-12-10T13%3A29%3A54.310Z';
-import { OPS, vals, isRange, isNum, stepParams, nameOf } from './language.js?v=2026-12-10T13%3A29%3A54.310Z';
-import { lookAt, R_EARTH, FOV0, FOV_ORBIT } from './view.js?v=2026-12-10T13%3A29%3A54.310Z';
+import * as A from './vendor/atmosphere/atmosphere.js?v=2026-12-10T13%3A33%3A32.229Z';
+import SRC_GLSL from './sources.js?v=2026-12-10T13%3A33%3A32.229Z';
+import { OPS, vals, isRange, isNum, stepParams, nameOf } from './language.js?v=2026-12-10T13%3A33%3A32.229Z';
+import { lookAt, R_EARTH, FOV0, FOV_ORBIT } from './view.js?v=2026-12-10T13%3A33%3A32.229Z';
 
 const DEMO = 1000;
 export function start(canvas, port) {
@@ -557,7 +557,7 @@ const WK = (() => {
   const src = `const visCompute = (${visCompute}); const waterSpots = (${waterSpots}); const peakSpot = (${peakSpot});
 onmessage = (e) => { const m = e.data; let r; try { r = m.k === 'vis' ? visCompute(...m.a) : { w: waterSpots(...m.a), p: peakSpot(...m.a) }; } catch (x) { r = { error: String(x) }; } postMessage({ id: m.id, r }); };`;
   let w = null, id = 0; const pend = new Map();
-  try { w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' }))); w.onmessage = (e) => { pend.get(e.data.id)?.(e.data.r); pend.delete(e.data.id); }; } catch { w = null; }
+  try { w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' }))); w.onmessage = (e) => { pend.get(e.data.id)?.(e.data.r); pend.delete(e.data.id); }; } catch (e) { w = null; self.reportError?.(new Error(`terrain worker could not start (${e}); the tables are computed on the main thread`)); }
   return { run(k, a, tr = []) { return new Promise((res) => { if (!w) { res(k === 'vis' ? visCompute(...a) : { w: waterSpots(...a), p: peakSpot(...a) }); return; } const i = ++id; pend.set(i, res); w.postMessage({ id: i, k, a }, tr); }); } };
 })();
 // what the eye can see, once for each eye and land (walk): going outward ring by ring, the highest elevation (as a tangent from the eye) seen so far in each direction; a piece of mesh (a block of angle, VIS_CH rings)

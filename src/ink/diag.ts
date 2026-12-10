@@ -141,13 +141,15 @@ export async function copyText(text: string, field?: HTMLTextAreaElement): Promi
   try {
     await navigator.clipboard.writeText(text);
     return true;
-  } catch {
+  } catch (e) {
+    errors.push(`clipboard write refused (${e}); ${field ? 'trying the selected-text copy' : 'nothing copied'}`);
     if (!field) return false;
     field.focus();
     field.select();
     try {
       return document.execCommand('copy');
-    } catch {
+    } catch (e2) {
+      errors.push(`copy command failed (${e2}); nothing copied`);
       return false;
     }
   }

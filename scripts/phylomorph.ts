@@ -19,7 +19,9 @@ const BUILT = (() => {
   try {
     if (!git('status --porcelain -- src scripts package.json'))
       return new Date(git('log -1 --format=%cI -- src scripts package.json')).toISOString();
-  } catch {}
+  } catch (e) {
+    process.stderr.write(`phylomorph: git could not give the commit time (${e}); the build time is now\n`);
+  }
   return new Date().toISOString();
 })();
 const COMMIT = (() => {

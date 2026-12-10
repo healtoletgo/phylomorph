@@ -162,7 +162,8 @@ const server = createServer((req, res) => {
   try {
     res.writeHead(200, { 'content-type': types[name.split('.').pop() ?? ''] ?? 'application/octet-stream' });
     res.end(readFileSync(join(DOCS, name)));
-  } catch {
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') process.stderr.write(`serve ${name}: ${e}; answered 404\n`); // a missing file is the answer; anything else is reported
     res.writeHead(404).end();
   }
 });
@@ -206,6 +207,7 @@ type R = {
 };
 try {
   let url = '';
+  let lastErr: unknown;
   for (let i = 0; i < 200 && !url; i++) {
     try {
       const tabs = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()) as {
@@ -213,9 +215,12 @@ try {
         webSocketDebuggerUrl: string;
       }[];
       url = tabs.find((t) => t.type === 'page')?.webSocketDebuggerUrl ?? '';
-    } catch {}
+    } catch (e) {
+      lastErr = e; // kept: the next try may succeed; the last one is reported if none does
+    }
     if (!url) await sleep(100);
   }
+  if (!url) throw new Error('Chrome did not start: no page listed at /json', { cause: lastErr });
   const ws = new WebSocket(url);
   await new Promise((r) => ws.addEventListener('open', r));
   let id = 0;

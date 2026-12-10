@@ -53,7 +53,8 @@ const server = createServer((req, res) => {
   try {
     res.writeHead(200, { 'content-type': TYPES[name.split('.').pop() ?? ''] ?? 'application/octet-stream' });
     res.end(readFileSync(join(DOCS, name)));
-  } catch {
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') process.stderr.write(`serve ${name}: ${e}; answered 404\n`); // a missing file is the answer; anything else is reported
     res.writeHead(404).end();
   }
 });

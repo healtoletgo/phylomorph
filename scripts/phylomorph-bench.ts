@@ -48,7 +48,8 @@ const run = (address: string): Promise<{ frame: Timing } | null> =>
       try {
         if (name.endsWith('.html')) res.setHeader('content-type', 'text/html');
         res.end(readFileSync(join(DOCS, name)));
-      } catch {
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== 'ENOENT') process.stderr.write(`serve ${name}: ${e}; answered 404\n`); // a missing file is the answer; anything else is reported
         res.statusCode = 404;
         res.end();
       }

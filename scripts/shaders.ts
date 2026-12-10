@@ -75,6 +75,7 @@ setTimeout(() => {
   done(1);
 }, 20000).unref();
 let url = '';
+let lastErr: unknown;
 for (let i = 0; i < 300 && !url; i++) {
   try {
     const tabs = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()) as {
@@ -82,9 +83,12 @@ for (let i = 0; i < 300 && !url; i++) {
       webSocketDebuggerUrl: string;
     }[];
     url = tabs.find((t) => t.type === 'page')?.webSocketDebuggerUrl ?? '';
-  } catch {}
+  } catch (e) {
+    lastErr = e; // kept: the next try may succeed; the last one is reported if none does
+  }
   if (!url) await new Promise((r) => setTimeout(r, 30));
 }
+if (!url) throw new Error('Chrome did not start: no page listed at /json', { cause: lastErr });
 const ws = new WebSocket(url);
 await new Promise((r) => ws.addEventListener('open', r));
 ws.addEventListener('message', (m) => {
@@ -94,7 +98,9 @@ ws.addEventListener('message', (m) => {
   let r: { bad: string[]; logs: Record<string, string> } | null = null;
   try {
     r = JSON.parse(v);
-  } catch {}
+  } catch (e) {
+    process.stderr.write(`shaders: the page's answer is not JSON (${e})\n`);
+  }
   if (r && r.bad.length === 0) {
     process.stdout.write(`shaders: ${Object.keys(SHADERS).length} compile, ${PAIRS.length} programs link\n`);
     done(0);

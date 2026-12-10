@@ -1,5 +1,6 @@
 // The home page's hand column: the body study's own hand (studies/body.ts, the 'hand' detail), drawn by the library.
 
+import { errors } from '../ink/diag.ts';
 import { released, sampleMesh } from '../ink/divide.ts';
 import type { FieldMesh } from '../ink/gl.ts';
 import {
@@ -314,7 +315,7 @@ const dominantOf = (m: { skinI: Uint8Array; skinW: Uint8Array }, i: number): num
 const dominant = (m: { skinI: Uint8Array; skinW: Uint8Array }) => (i: number) => dominantOf(m, i);
 
 fetch('body.bin')
-  .then((r) => r.arrayBuffer())
+  .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`body.bin: ${r.status}`))))
   .then(async (buf) => {
     const b = readBody(buf);
     skinMask = handOf(b, dominant(b.skin));
@@ -330,4 +331,7 @@ fetch('body.bin')
     seenAt = NaN;
     for (const s of hands) s.draw();
   })
-  .catch(() => undefined);
+  .catch((e: unknown) => {
+    const why = `the hand's bones or skin failed to load (${e}); the hand stays as it was drawn`;
+    errors.push(why);
+  });

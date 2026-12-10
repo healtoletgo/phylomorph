@@ -3,6 +3,7 @@
 // breath moves the person's ribs, the air (and so every stem) and the ensō the heart lays; any part of the scene can
 // divide into drops and gather back.
 
+import { errors } from '../ink/diag.ts';
 import { released, sampleMesh } from '../ink/divide.ts';
 import {
   breath,
@@ -587,8 +588,10 @@ const restyle = (): void => {
         if (cache) delete cache.ink.bones;
         s.draw();
       })
-      .catch(() => {
+      .catch((e: unknown) => {
         // Keep the rig strokes available if the fitted asset could not load.
+        const why = `fitted bones failed to load (${e}); the rig strokes are drawn instead`;
+        errors.push(why);
       });
   }
   s.draw();

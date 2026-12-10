@@ -9,6 +9,11 @@ import { join } from 'node:path';
 export const MARKER = '--phylomorph-shot';
 const live = new Set<{ proc: ChildProcess; profile: string }>();
 
+// cleanup is best-effort: a failure here must not stop the work, but it is said on stderr
+function warn(what: string, e: unknown): void {
+  process.stderr.write(`browser: ${what}: ${e}\n`);
+}
+
 function sweep(): void {
   try {
     const rows = execFileSync('ps', ['-axo', 'pid=,ppid=,command='], { encoding: 'utf8' }).split('\n');
@@ -17,23 +22,33 @@ function sweep(): void {
       if (m?.[2] === '1' && m[3]?.includes(MARKER) && m[3].includes('--headless')) {
         try {
           process.kill(Number(m[1]), 'SIGKILL');
-        } catch {}
+        } catch (e) {
+          warn(`sweep: kill ${m[1]} failed (already gone?)`, e);
+        }
       }
     }
-  } catch {}
+  } catch (e) {
+    warn('sweep: could not list processes; stray Chrome not swept', e);
+  }
 }
 
 function killAll(): void {
   for (const l of live) {
     try {
       l.proc.kill('SIGKILL');
-    } catch {}
+    } catch (e) {
+      warn('kill Chrome failed', e);
+    }
     try {
       execFileSync('pkill', ['-9', '-f', l.profile]); // its helper processes carry the profile path too
-    } catch {}
+    } catch (e) {
+      if ((e as { status?: number }).status !== 1) warn('pkill of helpers failed', e); // exit 1 is only: no process matched
+    }
     try {
       rmSync(l.profile, { recursive: true, force: true });
-    } catch {}
+    } catch (e) {
+      warn(`could not remove profile ${l.profile}`, e);
+    }
   }
   live.clear();
 }

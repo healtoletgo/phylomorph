@@ -212,6 +212,7 @@ async function chrome(): Promise<Cdp> {
   );
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
   let url = '';
+  let lastErr: unknown;
   for (let i = 0; i < 100 && !url; i++) {
     try {
       const tabs = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()) as {
@@ -219,10 +220,12 @@ async function chrome(): Promise<Cdp> {
         webSocketDebuggerUrl: string;
       }[];
       url = tabs.find((t) => t.type === 'page')?.webSocketDebuggerUrl ?? '';
-    } catch {}
+    } catch (e) {
+      lastErr = e; // kept: the next try may succeed; the last one is reported if none does
+    }
     if (!url) await sleep(100);
   }
-  if (!url) throw new Error('Chrome did not start');
+  if (!url) throw new Error('Chrome did not start: no page listed at /json', { cause: lastErr });
   const ws = new WebSocket(url);
   await new Promise((r) => ws.addEventListener('open', r));
   let id = 0;

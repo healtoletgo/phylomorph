@@ -557,7 +557,7 @@ const WK = (() => {
   const src = `const visCompute = (${visCompute}); const waterSpots = (${waterSpots}); const peakSpot = (${peakSpot});
 onmessage = (e) => { const m = e.data; let r; try { r = m.k === 'vis' ? visCompute(...m.a) : { w: waterSpots(...m.a), p: peakSpot(...m.a) }; } catch (x) { r = { error: String(x) }; } postMessage({ id: m.id, r }); };`;
   let w = null, id = 0; const pend = new Map();
-  try { w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' }))); w.onmessage = (e) => { pend.get(e.data.id)?.(e.data.r); pend.delete(e.data.id); }; } catch { w = null; }
+  try { w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' }))); w.onmessage = (e) => { pend.get(e.data.id)?.(e.data.r); pend.delete(e.data.id); }; } catch (e) { w = null; self.reportError?.(new Error(`terrain worker could not start (${e}); the tables are computed on the main thread`)); }
   return { run(k, a, tr = []) { return new Promise((res) => { if (!w) { res(k === 'vis' ? visCompute(...a) : { w: waterSpots(...a), p: peakSpot(...a) }); return; } const i = ++id; pend.set(i, res); w.postMessage({ id: i, k, a }, tr); }); } };
 })();
 // what the eye can see, once for each eye and land (walk): going outward ring by ring, the highest elevation (as a tangent from the eye) seen so far in each direction; a piece of mesh (a block of angle, VIS_CH rings)

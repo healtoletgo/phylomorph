@@ -12,13 +12,15 @@ const T0 = performance.now();
 const PHONE = (navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches) && Math.min(screen.width, screen.height) <= 820;
 // main-thread blocks (the Long Tasks API: 50 ms and over) and frame gaps, for window.__long / window.__gaps: nothing here may block the page
 window.__long = [];
-try { new PerformanceObserver((l) => { for (const e of l.getEntries()) { window.__long.push([Math.round(e.startTime), Math.round(e.duration)]); if (e.duration >= 100) logMsg('long task', `${Math.round(e.duration)} ms at ${(e.startTime / 1000).toFixed(1)} s`); } }).observe({ type: 'longtask', buffered: true }); } catch {}
 // ---- one message log: errors and warnings from the page and the renderer, and the main events, a ring of the last 50 kept in localStorage (a crash or a reload keeps them: shown as the previous session) ----
 const LOGKEY = 'terrain-log';
 let prevLog = [];
-try { prevLog = JSON.parse(localStorage.getItem(LOGKEY) || '[]'); } catch {}
+let prevLogErr = null;
+try { prevLog = JSON.parse(localStorage.getItem(LOGKEY) || '[]'); } catch (e) { prevLogErr = e; }
 const msgLog = []; let unseen = 0, renderStat = () => {};
 const kindOf = (k) => (/^(info|tier|status|context)$/.test(k) ? 'info' : /warn/.test(k) ? 'warn' : 'err');
+let storeNoted = false; // the first refusal is logged; later ones would only repeat it
+function storeRefused(what, e) { if (storeNoted) return; storeNoted = true; logMsg('info', `storage refused: could not ${what} (${e}); it is kept for this session only`); }
 function logMsg(kind, msg, stack) {
   const lv = kindOf(kind), t = +((performance.now()) / 1000).toFixed(1), st = stack ? String(stack).split('\n').slice(0, 3).join(' | ').slice(0, 240) : '', m = String(msg).slice(0, 300);
   const same = msgLog.find((e) => e.kind === kind && e.msg === m && e.stack.split(' | ')[0] === st.split(' | ')[0]); // identical entries are one, counted
@@ -29,11 +31,13 @@ function logMsg(kind, msg, stack) {
     const i = ['info', 'warn', 'err'].map((l) => msgLog.findIndex((e) => e.lv === l)).find((k) => k >= 0);
     bytes -= JSON.stringify(msgLog[i]).length; msgLog.splice(i, 1);
   }
-  try { localStorage.setItem(LOGKEY, JSON.stringify(msgLog)); } catch {}
+  try { localStorage.setItem(LOGKEY, JSON.stringify(msgLog)); } catch (e) { storeRefused('save the message log', e); }
   if (lv !== 'info') unseen++;
   renderStat();
 }
-try { localStorage.setItem(LOGKEY, '[]'); } catch {}
+try { localStorage.setItem(LOGKEY, '[]'); } catch (e) { storeRefused('clear the saved log', e); }
+if (prevLogErr) logMsg('warn', `the saved message log is unreadable (${prevLogErr}); the previous session is not shown`);
+try { new PerformanceObserver((l) => { for (const e of l.getEntries()) { window.__long.push([Math.round(e.startTime), Math.round(e.duration)]); if (e.duration >= 100) logMsg('long task', `${Math.round(e.duration)} ms at ${(e.startTime / 1000).toFixed(1)} s`); } }).observe({ type: 'longtask', buffered: true }); } catch (e) { logMsg('warn', `long-task observer unavailable (${e}); no long tasks are counted`); }
 addEventListener('error', (e) => logMsg('page error', `${e.message} (${e.filename}:${e.lineno})`, e.error?.stack));
 addEventListener('unhandledrejection', (e) => logMsg('page rejection', e.reason?.message ?? e.reason, e.reason?.stack));
 for (const lv of ['error', 'warn']) { const o = console[lv]; console[lv] = (...a) => { o.apply(console, a); logMsg('console.' + lv, a.map((x) => (x instanceof Error ? x.message : typeof x === 'object' ? JSON.stringify(x) : String(x))).join(' ')); }; }
@@ -241,7 +245,7 @@ function snapshot() {
 let hashTimer = 0;
 function scheduleHash() {
   clearTimeout(hashTimer);
-  hashTimer = setTimeout(() => { try { history.replaceState(null, '', '#c=' + encodeURIComponent(JSON.stringify(snapshot()))); } catch {} }, 300);
+  hashTimer = setTimeout(() => { try { history.replaceState(null, '', '#c=' + encodeURIComponent(JSON.stringify(snapshot()))); } catch (e) { logMsg('warn', `could not write the view into the address (${e}); the address no longer follows the view`); } }, 300);
 }
 function fitTarget() { // the dome fills 80% of the window's smaller side, centred with its dimensions in view
   const R = R_VIS, rim = (cur.water ?? 0) - R ** 2 / (2 * R_EARTH), cw = canvas.clientWidth, ch = canvas.clientHeight, asp = cw / ch, m = Math.min(cw, ch);
@@ -495,11 +499,11 @@ const pbody = el('div', 'pbody');
 const skySec = el('section', 'psec'), skyHead = prow(el('h2', 'pt', 'Sky'), skyParts.preset); skyHead.classList.add('shead'); skySec.append(skyHead, skyParts.wx, ...skyParts.more); // the preset sits on the section's own row
 pbody.append(psec('Land', prow(tmplB, editB)), psec('Camera', prow(seg, placeSel, fitB), skyParts.ribbon), skySec, foot);
 panel.append(ptog, pbody); document.body.append(panel);
-let collapsed = false; try { collapsed = localStorage.getItem('terrain-panel') === 'closed'; } catch {}
+let collapsed = false; try { collapsed = localStorage.getItem('terrain-panel') === 'closed'; } catch (e) { storeRefused('read the panel state', e); }
 function setCollapsed(c) {
   collapsed = c; panel.classList.toggle('collapsed', c);
   ptog.innerHTML = c ? IC.panel : IC.down; ptog.title = c ? 'show the controls' : 'hide the controls'; ptog.setAttribute('aria-label', ptog.title); ptog.setAttribute('aria-expanded', String(!c));
-  try { localStorage.setItem('terrain-panel', c ? 'closed' : 'open'); } catch {}
+  try { localStorage.setItem('terrain-panel', c ? 'closed' : 'open'); } catch (e) { storeRefused('save the panel state', e); }
 }
 ptog.onclick = () => { setCollapsed(!collapsed); window.__syncSky(); };
 setCollapsed(collapsed);
@@ -511,8 +515,8 @@ const HINTS = COARSE
   ? { walk: 'drag to look · pinch to zoom · double-tap to face the sun', orbit: 'drag to rotate · pinch to zoom · double-tap to fit' }
   : { walk: 'drag to look · scroll to zoom · double-click to face the sun', orbit: 'drag to rotate · scroll to zoom · double-click to fit' };
 let dragged = false;
-try { if (localStorage.getItem('terrain-hint')) { dragged = true; hint.classList.add('gone'); } } catch {}
-function hideHint() { dragged = true; hint.classList.add('fade'); setTimeout(() => hint.classList.add('gone'), 900); try { localStorage.setItem('terrain-hint', '1'); } catch {} }
+try { if (localStorage.getItem('terrain-hint')) { dragged = true; hint.classList.add('gone'); } } catch (e) { storeRefused('read the hint state', e); }
+function hideHint() { dragged = true; hint.classList.add('fade'); setTimeout(() => hint.classList.add('gone'), 900); try { localStorage.setItem('terrain-hint', '1'); } catch (e) { storeRefused('save the hint state', e); } }
 hintX.onclick = hideHint;
 const markGesture = () => { if (!dragged) hideHint(); };
 function povLabel() {
@@ -534,16 +538,18 @@ function showVer() {
 async function checkVer() {
   if (!BUILT_AT || document.hidden) return;
   try {
-    const t = await (await fetch('built.js?' + Date.now(), { cache: 'no-store' })).text(), m = t.match(/"at":"([^"]+)"/);
+    const b = await fetch('built.js?' + Date.now(), { cache: 'no-store' });
+    if (!b.ok) throw new Error(`built.js: HTTP ${b.status}`);
+    const t = await b.text(), m = t.match(/"at":"([^"]+)"/);
     if (m && m[1] !== window.BUILT.at) verState.newer = new Date(m[1]);
-  } catch {}
+  } catch (e) { logMsg('warn', `version check failed (${e}); the page may be out of date`); }
   try {
     const r = await fetch('https://api.github.com/repos/healtoletgo/phylomorph/actions/runs?per_page=5', { headers: { Accept: 'application/vnd.github+json' } });
     if (r.ok) {
       const runs = (await r.json()).workflow_runs ?? [];
       verState.deploying = runs.some((w) => w.status !== 'completed' && new Date(w.created_at) > BUILT_AT);
-    }
-  } catch {}
+    } else logMsg('info', `deploy check: GitHub answered HTTP ${r.status}; not shown`);
+  } catch (e) { logMsg('info', `deploy check failed (${e}); not shown`); }
   showVer();
   clearTimeout(checkVer.t);
   checkVer.t = setTimeout(checkVer, verState.deploying ? 15000 : 120000);
@@ -944,7 +950,7 @@ async function openDebug() {
   const bar = mk('div', 'display:flex;gap:8px;margin-top:6px');
   const cp = mk('button', '', 'copy'), cl = mk('button', '', 'close'), msg = mk('span', 'align-self:center');
   cp.onclick = () => {
-    const fallback = () => { ta.select(); try { document.execCommand('copy'); msg.textContent = 'copied'; } catch { msg.textContent = 'select and copy by hand'; } };
+    const fallback = () => { ta.select(); try { document.execCommand('copy'); msg.textContent = 'copied'; } catch (e) { logMsg('warn', `copy command failed (${e}); asked the user to copy by hand`); msg.textContent = 'select and copy by hand'; } };
     if (navigator.clipboard?.writeText) navigator.clipboard.writeText(ta.value).then(() => { msg.textContent = 'copied'; }, fallback); else fallback();
   };
   cl.onclick = () => ov.remove();
@@ -1204,7 +1210,7 @@ const post = (m) => { if (R) R.post(m); else outbox.push(m); };
 const debug = (what, ...args) => new Promise((res) => { const id = ++debugId; pending.set(id, res); post({ type: 'debug', id, what, args }); });
 function canOffscreen(c) {
   if (INPAGE || typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || !('transferControlToOffscreen' in c)) return false;
-  try { const g = new OffscreenCanvas(1, 1).getContext('webgl2'); g?.getExtension('WEBGL_lose_context')?.loseContext(); return !!g; } catch { return false; }
+  try { const g = new OffscreenCanvas(1, 1).getContext('webgl2'); g?.getExtension('WEBGL_lose_context')?.loseContext(); return !!g; } catch (e) { logMsg('info', `offscreen WebGL2 probe failed (${e}); drawing in the page instead`); return false; }
 }
 function takeCanvas() { // a canvas given to a worker cannot be had back (nor can one whose context was lost): each start gets a new one
   if (firstCanvas) { firstCanvas = false; return canvas; }
@@ -1265,7 +1271,7 @@ function openLog() {
   const paint = () => { body.replaceChildren(); section('This session', msgLog); section('Previous session', prevLog); };
   paint();
   x.onclick = () => box.remove();
-  clr.onclick = () => { msgLog.length = 0; prevLog = []; try { localStorage.setItem(LOGKEY, '[]'); } catch {} paint(); };
+  clr.onclick = () => { msgLog.length = 0; prevLog = []; try { localStorage.setItem(LOGKEY, '[]'); } catch (e) { storeRefused('clear the saved log', e); } paint(); };
   copy.onclick = () => copyConfig(copy);
   box.append(hd, body); document.body.append(box);
 }
@@ -1421,7 +1427,7 @@ window.__edit = (f) => { f(config); changed(); }; // (a test hook: change the co
   try {
     const m = /^#c=(.*)$/.exec(location.hash);
     let c = null;
-    if (m) { try { c = JSON.parse(decodeURIComponent(m[1])); } catch {} }
+    if (m) { try { c = JSON.parse(decodeURIComponent(m[1])); } catch (e) { logMsg('warn', `the address's #c= view is unreadable (${e}); starting from the default view`); } }
     if (c && (c.base || c.steps)) c = null; // an old hash (the earlier language) is ignored
     if (c) setConfig(c);
     else { setConfig({ ...TEMPLATES[0].config, camera: { mode: 'walk', yaw: 0, pitch: 3 } }); startAtPeak = true; } // no config in the address: walk at the nearest peak
