@@ -730,6 +730,74 @@
       height: calc(var(--tap) - 6px);
       padding: 0 12px;
     }
+    /* the About page: a title block (mark over word), then blocks of words, Debug set apart at the foot */
+    .about {
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+      padding: 4px 2px 24px;
+    }
+    .aboutbrand {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      padding: 18px 0 8px;
+      text-decoration: none;
+    }
+    .aboutbrand svg:first-child {
+      height: 88px;
+      width: auto;
+    }
+    .aboutbrand svg:last-child {
+      height: auto;
+      width: min(78%, 280px);
+    }
+    .ablock {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .ablock h3 {
+      margin: 0;
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--dim);
+    }
+    .apara {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.5;
+    }
+    .alink {
+      color: var(--acc);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      text-decoration-color: rgba(242, 196, 109, 0.45);
+    }
+    .ablock .apara + .row,
+    .ablock .row + .apara {
+      margin-top: 2px;
+    }
+    .ablock .apara:has(+ .row) {
+      font-size: 13px;
+      color: var(--dim);
+    }
+    .ablock .row + .apara {
+      font-size: 13px;
+      color: var(--dim);
+    }
+    .adebug {
+      margin-top: 10px;
+      padding: 12px;
+      border: 1px dashed var(--line);
+      border-radius: 12px;
+    }
+    .about .row .ctl {
+      justify-content: flex-end;
+    }
     .report {
       width: 100%;
       height: 120px;

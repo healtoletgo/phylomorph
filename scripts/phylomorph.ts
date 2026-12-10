@@ -36,6 +36,19 @@ const COMMIT = (() => {
   walk(join(ROOT, 'src'));
   return h.digest('hex').slice(0, 7);
 })();
+// the commit the sources last changed in (as BUILT is the time of it): the About page links to it; DIRTY when the sources have edits since
+const GIT = (() => {
+  const git = (a: string) => execFileSync('git', a.split(' '), { cwd: ROOT }).toString().trim();
+  try {
+    return {
+      hash: git('log -1 --format=%H -- src scripts package.json'),
+      dirty: !!git('status --porcelain -- src scripts package.json'),
+    };
+  } catch (e) {
+    process.stderr.write(`phylomorph: git could not give the commit (${e}); the About page will show none\n`);
+    return { hash: '', dirty: false };
+  }
+})();
 const APPS = new Set(['land', 'mountains']);
 const MARK = '<!-- SCENE SCRIPT -->';
 const STUDIES = [
@@ -160,7 +173,11 @@ export async function buildPhylomorph(): Promise<string[]> {
     legalComments: 'none',
     sourcemap: 'linked', // main.js.map beside it, with the sources
     loader: { '.glsl': 'text', '.svg': 'text' },
-    define: { __BUILT__: JSON.stringify(BUILT) },
+    define: {
+      __BUILT__: JSON.stringify(BUILT),
+      __COMMIT__: JSON.stringify(GIT.hash),
+      __DIRTY__: JSON.stringify(GIT.dirty),
+    },
   });
   const terrainHtml = readFileSync(join(SRC, 'terrain/index.html'), 'utf8');
   const terrainScript = '<script src="main.js"></script>';

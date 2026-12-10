@@ -21,7 +21,7 @@
     "lineWidth": 120
   },
   "javascript": {
-    "globals": ["__BUILT__", "__COMMIT__"],
+    "globals": ["__BUILT__", "__COMMIT__", "__DIRTY__"],
     "formatter": {
       "quoteStyle": "single",
       "trailingCommas": "all",

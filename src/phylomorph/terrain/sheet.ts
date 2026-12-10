@@ -1,4 +1,4 @@
-// The sheet: a top page (Place, Sky and Land as rows that open their lists, Sky and Land with an arrow to their details; Version) and a detail page.
+// The sheet: a top page (Place, Sky and Land as rows that open their lists, Sky and Land with an arrow to their details; About) and a detail page.
 // Desktop: a closable column on the right. Phone: a bottom sheet with closed, half and full detents, the scene framed above it.
 import type { Config } from './config.ts';
 import { createLand } from './landrows.ts';
@@ -12,7 +12,7 @@ import type { Part } from './renderer.ts';
 import type { SkyConfig } from './skystate.ts';
 import { CELESTIAL_DEFAULT, CELESTIAL_PRESETS, DEFAULT_VISIBILITY_KM, WEATHER_PRESETS } from './skystate.ts';
 import { resolveStacks } from './sourcemap.ts';
-import { COPY_ICON, chip, clamp, copyButton, DONE_ICON, el, lit, slider as makeSlider, row } from './ui.ts';
+import { chip, clamp, copyButton, DONE_ICON, el, lit, slider as makeSlider, row } from './ui.ts';
 import { dayNumber, isoOf } from './when.ts';
 import word from './word.svg';
 
@@ -572,8 +572,49 @@ export function createSheet(page: Page) {
   refresher(['land', 'sea'], editor.sync);
   const renderLand = editor.render;
 
-  // ---- Debug: the bench ----
-  const debug = pane('Debug');
+  // ---- About: one row (when this build was made, the reload, an arrow into the page) and the page ----
+  const about = pane('About');
+  top.append(about);
+  // reload: an icon where the other rows have their arrow; gold when a new version is out. One function makes it; the row and the page each hold one, checkNewer lights both
+  const reloads: HTMLButtonElement[] = [];
+  const makeReload = () => {
+    const b = el('button', 'ico reload');
+    b.type = 'button';
+    b.setAttribute('aria-label', 'reload');
+    b.title = 'Reload';
+    b.innerHTML =
+      '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4.5h-4.5"/></svg>';
+    b.onclick = () => location.reload();
+    reloads.push(b);
+    return b;
+  };
+  const aboutPage = el('div', 'about');
+  const aboutBrand = el('a', 'aboutbrand');
+  aboutBrand.href = '../index.html';
+  aboutBrand.setAttribute('aria-label', 'Phylomorph home');
+  aboutBrand.innerHTML = mark + word;
+  /** a titled block of the About page */
+  const block = (name: string, ...content: HTMLElement[]) => {
+    const s = el('section', 'ablock');
+    s.append(el('h3', '', name), ...content);
+    return s;
+  };
+  const link = (text: string, href: string) => {
+    const a = el('a', 'alink', text);
+    a.href = href;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    return a;
+  };
+  const para = (...parts: (string | HTMLElement)[]) => {
+    const p = el('p', 'apara');
+    p.append(...parts);
+    return p;
+  };
+  const REPO = 'https://github.com/healtoletgo/phylomorph';
+  const commit = __COMMIT__
+    ? link(__COMMIT__.slice(0, 7), `${REPO}/commit/${__COMMIT__}`)
+    : el('span', 'built', 'unknown');
   const benchBtn = el('button', 'btn', 'Run bench');
   benchBtn.type = 'button';
   benchBtn.onclick = () => {
@@ -583,28 +624,48 @@ export function createSheet(page: Page) {
       benchBtn.disabled = false;
     });
   };
-  debug.append(
+  const copyBtn = el('button', 'btn', 'Copy report');
+  copyBtn.type = 'button';
+  const debugBlock = block(
+    'Debug',
     row('Bench', benchBtn),
-    el(
-      'p',
-      'msg',
+    para(
       "Tours six views on this device, about a minute: each pass's GPU ms, the frame time and the bakes. One message per view in Messages; leave the page alone while it runs.",
     ),
+    row('Report', copyBtn),
+    para('Copies the build, the device, the config and its messages to the clipboard.'),
   );
-  presets.append(more('Debug', debug, row('Debug', el('span', 'built', 'Bench'))));
-
-  // ---- Version: one row, when this build was made and a button to load the page again (New version when there is one) ----
-  const about = pane('Version');
-  top.append(about);
-  // reload: an icon where the other rows have their arrow; gold when a new version is out
-  const reload = el('button', 'ico reload');
-  reload.type = 'button';
-  reload.setAttribute('aria-label', 'reload');
-  reload.title = 'Reload';
-  reload.innerHTML =
-    '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4.5h-4.5"/></svg>';
-  reload.onclick = () => location.reload();
-  about.append(row('Version', el('span', 'built', when(page.built)), reload));
+  debugBlock.classList.add('adebug');
+  aboutPage.append(
+    aboutBrand,
+    block(
+      'Phylomorph',
+      para(
+        'Phylomorph is a representation of consciousness, within which worlds, bodies, thoughts and other forms arise, transform and dissolve.',
+      ),
+      para('This page is its landscape.'),
+    ),
+    block(
+      'Version',
+      row('Built', el('span', 'built', when(page.built)), makeReload()),
+      row('Commit', commit, ...(__DIRTY__ ? [el('span', 'built', 'and edits since')] : [])),
+    ),
+    block(
+      'Licence',
+      para('Phylomorph is offered under the ', link('Peer Production License', `${REPO}/blob/main/LICENSE`), '.'),
+      para(
+        'The sky is built on ',
+        link('atmosphere', 'https://github.com/takustaqu/atmosphere'),
+        ' by Harada Moses Kiyohide, MIT. The stars are from the ',
+        link('HYG database', 'https://github.com/astronexus/HYG-Database'),
+        ' (Hipparcos, Yale Bright Star and Gliese catalogues, compiled by David Nash), ',
+        link('CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'),
+        '.',
+      ),
+    ),
+    debugBlock,
+  );
+  about.append(more('About', aboutPage, row('About', el('span', 'built', when(page.built)), makeReload())));
   const report = el('textarea', 'report');
   report.readOnly = true;
   report.hidden = true;
@@ -616,10 +677,11 @@ export function createSheet(page: Page) {
       text = await resolveStacks(text);
       if (head) text = `notice: ${head}\n${text}`;
       await navigator.clipboard.writeText(text);
-      copy.innerHTML = DONE_ICON;
+      const was = copy.innerHTML; // an icon button shows a tick, a text button the word Copied
+      copy.innerHTML = copy.classList.contains('btn') ? 'Copied' : DONE_ICON;
       copy.setAttribute('aria-label', 'copied');
       setTimeout(() => {
-        copy.innerHTML = COPY_ICON;
+        copy.innerHTML = was;
         copy.setAttribute('aria-label', 'copy report');
       }, 1800);
     } catch (e) {
@@ -630,10 +692,10 @@ export function createSheet(page: Page) {
       report.select();
     }
   };
-  for (const c of copies) c.onclick = () => void copyReport(c);
+  for (const c of [...copies, copyBtn]) c.onclick = () => void copyReport(c);
   onCopy(copyReport); // every notice's copy button runs this same function
 
-  about.append(report);
+  aboutPage.append(report);
   const checkNewer = async () => {
     if (document.hidden) return;
     try {
@@ -645,9 +707,11 @@ export function createSheet(page: Page) {
     } catch (e) {
       note(`whether a new version is out could not be checked: ${e}`); // offline, say: noted once, tried again later
     }
-    reload.classList.toggle('newer', newer);
-    reload.title = newer ? 'New version: reload' : 'Reload';
-    reload.setAttribute('aria-label', newer ? 'new version: reload' : 'reload');
+    for (const r of reloads) {
+      r.classList.toggle('newer', newer);
+      r.title = newer ? 'New version: reload' : 'Reload';
+      r.setAttribute('aria-label', newer ? 'new version: reload' : 'reload');
+    }
     showBadge();
   };
 
