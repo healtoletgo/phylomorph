@@ -11,7 +11,8 @@ import noise from '../terrain/noise.glsl';
 import { bin, centres, SCATTER_CAP, type Scatter, VARIANTS } from './scatter.ts';
 
 type Step = { op: string; seed?: number; off?: boolean; with?: Step[]; lands?: Step[][]; [k: string]: unknown };
-export type Pass = { glsl: string; reads: number[]; final: boolean; scatters: number[] };
+/** uniforms: how many of the land's uniforms (from the first) this pass declares, and so is given */
+export type Pass = { glsl: string; reads: number[]; final: boolean; scatters: number[]; uniforms: number };
 /** a land as passes in order (the last is the land itself; the others bake a texture the later ones read); reach: metres a neighbourhood step looks to the side */
 export type Compiled = {
   passes: Pass[];
@@ -404,6 +405,7 @@ export function compile(land: unknown): Compiled {
       reads,
       final: i === last,
       scatters: used.map((x) => x.n),
+      uniforms: m.nuni,
     };
   });
   return { passes, uniforms, notes, reach, scatters };

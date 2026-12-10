@@ -67,6 +67,7 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
   type Run = {
     prog: WebGLProgram;
     reads: number[];
+    uniforms: number;
     scatters: number[];
     final: boolean;
     loc: (n: string) => WebGLUniformLocation | null;
@@ -87,7 +88,14 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
     if (recompiled) {
       runs = c.passes.map((p) => {
         const prog = build(p.glsl);
-        return { prog, reads: p.reads, scatters: p.scatters, final: p.final, loc: locations(gl, prog) };
+        return {
+          prog,
+          reads: p.reads,
+          scatters: p.scatters,
+          final: p.final,
+          uniforms: p.uniforms,
+          loc: locations(gl, prog),
+        };
       });
       texts = next;
     }
@@ -106,7 +114,7 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
       scTex.set(x.n, [upload(COPY_W, 1, x.copies, gl.RGBA32F, gl.RGBA), upload(x.gx, x.gz, x.bins, gl.RG32F, gl.RG)]);
     runs.forEach((r) => {
       gl.useProgram(r.prog);
-      for (const [n, v] of c.uniforms) gl.uniform1fv(r.loc(n), v);
+      for (const [n, v] of c.uniforms.slice(0, r.uniforms)) gl.uniform1fv(r.loc(n), v); // only those it declares
       r.scatters.forEach((id, i) => {
         const x = c.scatters.find((y) => y.n === id);
         if (!x) return;

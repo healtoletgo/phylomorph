@@ -350,6 +350,9 @@ const FATAL_FRAMES = 60;
 let failed = 0;
 let before = 0;
 let gapNoted = false;
+addEventListener('visibilitychange', () => {
+  before = 0; // a hidden page is not drawn: the time away is no stall
+});
 const frame = (ms: number) => {
   requestAnimationFrame(frame);
   if (before && ms - before > 250 && !document.hidden && !gapNoted) {

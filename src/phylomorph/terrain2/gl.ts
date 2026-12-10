@@ -1,6 +1,6 @@
 // The one shader builder and the uniform-location cache.
 
-import { note, problem } from './problems.ts';
+import { problem } from './problems.ts';
 
 /** each program's name, for the notes about it */
 const names = new WeakMap<WebGLProgram, string>();
@@ -76,15 +76,25 @@ export function linked(gl: WebGL2RenderingContext, b: Building, wait = false): b
   return b.state === 'linked';
 }
 
-/** a program's uniform locations, each asked of the driver once; a name the program lacks is noted once (the compiler removes a uniform nothing reads, so a note, not an error) */
+/** a program's uniform locations, each asked of the driver once. `n` or else any of `or` (a uniform a variant may rename, as the sky's
+ * tiers). None there is no fault when the source mentions one of the names (the compiler removed it as unused, or a variant made it a
+ * constant); when the source mentions none, the name is misspelt and sets nothing: an error. */
 export function locations(gl: WebGL2RenderingContext, p: WebGLProgram) {
   const m = new Map<string, WebGLUniformLocation | null>();
-  return (n: string) => {
-    if (!m.has(n)) {
-      const at = gl.getUniformLocation(p, n);
-      m.set(n, at);
-      if (!at) note(`program ${names.get(p) ?? '?'}: no uniform ${n} (removed by the compiler, or misspelt)`);
+  let src: string | null = null; // the program's source, read once, on the first name it lacks
+  const mentions = (n: string) => {
+    src ??= (gl.getAttachedShaders(p) ?? []).map((s) => gl.getShaderSource(s) ?? '').join('\n');
+    return new RegExp(`\\b${n.replace(/\[.*$/, '').replace(/[.$]/g, '\\$&')}\\b`).test(src);
+  };
+  return (n: string, ...or: string[]) => {
+    const key = or.length ? [n, ...or].join('|') : n;
+    if (!m.has(key)) {
+      let at: WebGLUniformLocation | null = null;
+      for (const x of [n, ...or]) at ??= gl.getUniformLocation(p, x);
+      m.set(key, at);
+      if (!at && ![n, ...or].some(mentions))
+        problem(`program ${names.get(p) ?? '?'}: no uniform ${n} in its source (a misspelt name: it sets nothing)`);
     }
-    return m.get(n) ?? null;
+    return m.get(key) ?? null;
   };
 }

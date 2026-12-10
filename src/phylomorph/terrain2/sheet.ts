@@ -4,7 +4,7 @@ import type { Config } from './config.ts';
 import { createLand } from './landrows.ts';
 import mark from './mark.svg';
 import { openPicker, presetRow } from './picker.ts';
-import { type Entry, note, onProblem, problems, stamp } from './problems.ts';
+import { type Entry, note, onProblem, problems, span } from './problems.ts';
 import type { SkyConfig } from './skystate.ts';
 import { CELESTIAL_PRESETS, WEATHER_PRESETS } from './skystate.ts';
 import { chip, clamp, el, lit, slider as makeSlider, row } from './ui.ts';
@@ -492,7 +492,7 @@ export function createSheet(page: Page) {
   /** one message: its time small, the text, a repeat's count at the end */
   const msgEl = (e: Entry) => {
     const p = el('p', e.lv === 'err' ? 'msg bad' : 'msg');
-    p.append(el('span', 'at', stamp(e.last)), document.createTextNode(e.msg));
+    p.append(el('span', 'at', span(e)), document.createTextNode(e.msg));
     if (e.n > 1) p.append(el('span', 'times', `×${e.n}`));
     return p;
   };

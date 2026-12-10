@@ -100,9 +100,18 @@ export const stamp = (ms: number): string => {
   const h = d.getHours();
   return `${d.toLocaleString('en-US', { month: 'short' })} ${d.getDate()} ${h % 12 || 12}:${two(d.getMinutes())}${h < 12 ? 'am' : 'pm'}`;
 };
-/** one entry as a line of text: "Dec 10 4:23pm error: … ×20" */
+/** when an entry was seen: "Dec 10 4:23pm", or for a repeat its first and last, "Dec 10 4:23–4:31pm" (the last in full on another day) */
+export const span = (e: Entry): string => {
+  const a = stamp(e.t);
+  if (e.n < 2) return a;
+  const b = stamp(e.last);
+  const [am, ad] = a.split(' ');
+  const [bm, bd, bt] = b.split(' ');
+  return am === bm && ad === bd ? `${a}–${bt}` : `${a} – ${b}`;
+};
+/** one entry as a line of text: "Dec 10 4:23–4:31pm error: … ×20" */
 export const line = (e: Entry): string =>
-  `${stamp(e.t)}${e.n > 1 ? `–${stamp(e.last).split(' ')[2]}` : ''} ${e.lv === 'err' ? 'error' : 'note'}: ${e.msg}${e.n > 1 ? ` ×${e.n}` : ''}`;
+  `${span(e)} ${e.lv === 'err' ? 'error' : 'note'}: ${e.msg}${e.n > 1 ? ` ×${e.n}` : ''}`;
 
 addEventListener('error', (e) =>
   problem(`${e.message.replace(/^Uncaught (Error: )?/, '')} (${(e.filename ?? '').split('/').pop()}:${e.lineno})`),

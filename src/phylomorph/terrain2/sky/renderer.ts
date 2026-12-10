@@ -90,7 +90,7 @@ export function createSkyRenderer(gl: WebGL2RenderingContext, onReady: (ok: bool
     if (ok === null) return false;
     if (ok) {
       const loc = locations(gl, p.b.prog);
-      p.u = (n) => loc(n) ?? loc(`${n}_`); // a tier a class keeps is `u_high_`, behind the define
+      p.u = (n) => loc(n, `${n}_`); // a tier a class keeps is `u_high_`, behind the define
       gl.useProgram(p.b.prog);
       gl.uniform1i(p.u('u_noise'), 0);
       gl.uniform1i(p.u('u_clouds'), 1);
