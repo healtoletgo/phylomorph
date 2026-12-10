@@ -1,5 +1,5 @@
 // worker.js: the renderer's home when the browser can draw to an OffscreenCanvas in a worker. The page sends `init` with the canvas; everything after goes through render.js.
-import { start } from './render.js?v=2026-12-10T14%3A23%3A17.191Z';
+import { start } from './render.js?v=2026-12-10T14%3A24%3A17.684Z';
 self.onmessage = (e) => {
   if (e.data.type !== 'init') return;
   start(e.data.canvas, self); // takes over self.onmessage
