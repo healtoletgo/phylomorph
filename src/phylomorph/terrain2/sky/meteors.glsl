@@ -1,91 +1,82 @@
 /**
  * One meteor from one independent stream. See meteorStreak for the rate maths.
+ *
+ * As real meteors go: each comes from a radiant (the shower's, or for a sporadic its own, somewhere above the horizon and more often high
+ * than low) and runs along a great circle away from it. It lights some 110 km up and is gone by 80 km, so its trail is short near the
+ * radiant and longest about 90 degrees from it (length by the sine of that angle): typically 5 to 30 degrees, most about 10 to 15. It
+ * lasts 0.15 to 0.7 s. Near the horizon it is farther off: shorter, slower and dimmer. One in sixteen is a fireball: longer, slower,
+ * brighter, with a train that lingers.
  */
 vec3 meteorOne(vec3 rd, float t, float rate, float hasRadiant, vec2 radiant, float seed) {
-  const float CELL = 1.2;                       // seconds per slot
-  // Fraction of the slot the head takes to cross its nominal span. It does not
-  // stop there: BURN_IN..BURN_OUT is when it goes out, and it keeps travelling
-  // the whole time. Halting it and then dimming — which is what this did at
-  // first — reads exactly as "it stopped", because it did.
-  const float FLIGHT = 0.22;
-  const float BURN_IN = 0.72;                   // in units of the nominal flight
+  const float CELL = 1.6;                       // seconds per slot
+  const float BURN_IN = 0.72;                   // the head keeps moving as it goes out: from here, in units of its flight
   const float BURN_OUT = 1.20;
   float slot = floor(t / CELL) + seed;
   float p = hash11(slot * 1.37);
   if (p > clamp(rate / 3600.0 * CELL, 0.0, 0.92)) return vec3(0.0);
-  // one in sixteen is a fireball: far brighter, wider, slower to burn out,
-  // and it leaves a train that lingers
   float fb = step(0.94, hash11(slot * 23.7));
 
-  float ph = fract(t / CELL);
-  float travel = ph / FLIGHT;                   // 1.0 at the nominal end, keeps rising
-  if (travel > BURN_OUT) return vec3(0.0);
-
+  // where in the sky it is: anywhere above the horizon (a little up, so it is not lost behind the land)
   float a = hash11(slot * 3.11) * 6.2831;
-  float e = 0.12 + hash11(slot * 5.77) * 1.15;
+  float e = asin(mix(0.08, 1.0, hash11(slot * 5.77)));   // even over the sky's area
   vec3 origin = dirFromAngles(e, a);
-  vec3 dir;
-  if (hasRadiant > 0.5) {
-    vec3 rad = dirFromAngles(radiant.x, radiant.y);
-    vec3 away = normalize(origin - rad * dot(origin, rad));
-    origin = normalize(rad + away * (0.10 + hash11(slot * 7.3) * 0.35));
-    // re-derive the tangent AT the moved origin. Reusing away would leave dir
-    // non-orthogonal to origin, and the perp term below — which subtracts both
-    // components — would then never reach zero, hiding the streak completely
-    dir = normalize(origin - rad);
-    dir = normalize(dir - origin * dot(dir, origin));
-  } else {
-    vec3 up = abs(origin.y) > 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
-    vec3 rt = normalize(cross(up, origin));
-    vec3 uu = cross(origin, rt);
-    float th = hash11(slot * 9.13) * 6.2831;
-    dir = normalize(rt * cos(th) + uu * sin(th));
-  }
+  // its radiant: the shower's, or a sporadic's own (above the horizon; denser high up, as the rate goes with its elevation's sine)
+  vec3 rad = hasRadiant > 0.5
+    ? dirFromAngles(radiant.x, radiant.y)
+    : dirFromAngles(asin(sqrt(hash11(slot * 7.3))), hash11(slot * 9.13) * 6.2831);
+  float cosD = clamp(dot(origin, rad), -0.999, 0.999);
+  float sinD = sqrt(1.0 - cosD * cosD);          // the sine of its distance from the radiant
+  if (sinD < 0.02) return vec3(0.0);             // at the radiant itself: a point, not a streak
+  vec3 dir = normalize(origin * cosD - rad);     // along the great circle, away from the radiant
+  dir = normalize(dir - origin * dot(dir, origin));
+
+  // how far off it is: at the zenith about 100 km, toward the horizon several times that
+  float near = mix(0.35, 1.0, sin(e));
+  // its length on the sky, radians: 5 to 30 degrees, most short, by the sine of its distance from the radiant and its nearness
+  float u = hash11(slot * 11.7);
+  float span = radians(6.0 + 26.0 * u * u) * (0.3 + 0.7 * sinD) * near * (1.0 + 0.6 * fb);
+  float dur = (0.15 + 0.45 * hash11(slot * 19.1)) * (1.0 + 0.5 * fb) / mix(0.7, 1.0, near); // seconds
+  dur = min(dur, CELL * 0.98 / (BURN_OUT + 0.6 * fb));
+
+  float ph = fract(t / CELL);
+  float travel = ph * CELL / dur;                // 1.0 at the nominal end, keeps rising
+  if (travel > BURN_OUT + 0.6 * fb) return vec3(0.0);
 
   float along = dot(rd, dir);
   float front = dot(rd, origin);
-  if (front < 0.45) return vec3(0.0);
+  if (front < cos(span + 0.05)) return vec3(0.0);
   float perp = length(rd - dir * along - origin * front);
 
-  // how far it crosses, in radians. 0.58..1.06 is 33 to 61 degrees
-  float span = 0.58 + hash11(slot * 11.7) * 0.48;
-  float head = travel * span;                   // never clamped — it never halts
+  float head = travel * span;                    // never clamped: it never halts
   float back = head - along;
   if (back < 0.0) return vec3(0.0);
-
-  // the trail marks where the head has already been, so it grows out of nothing
-  // rather than existing at full length on the first frame
-  float maxTrail = span * 0.88;
-  float trailLen = min(maxTrail, head);
+  // the trail marks where the head has been, so it grows out of nothing
+  float trailLen = min(span * 0.88, head);
   if (back > trailLen) return vec3(0.0);
-  float u = back / max(trailLen, 1e-4);
+  float w01 = clamp(back / max(trailLen, 1e-4), 0.0, 1.0);
 
-  // near-constant width, about a pixel: any taper draws a wedge, and a wedge
-  // reads as a comet. Brightness carries the shape instead
-  float width = mix(0.0019, 0.0016, clamp(u, 0.0, 1.0)) * (1.0 + 1.6 * fb);
+  // near-constant width, about a pixel: a taper reads as a comet. Brightness carries the shape
+  float width = mix(0.0019, 0.0016, w01) * (1.0 + 0.8 * fb);
   float core = exp(-(perp * perp) / (width * width));
-
-  float u01 = clamp(u, 0.0, 1.0);
-  float prof = smoothstep(0.0, 0.07, u01) * (1.0 - smoothstep(0.30, 1.0, u01));
-  // decay on age, not position, so the tail is left behind rather than towed
-  prof *= exp(-(back / max(span, 1e-4) * FLIGHT) * 3.2);
-
-  // It burns out over a long, smooth ramp while still moving, so there is never a
-  // frame where it is stationary and visible. Squared so the last of it goes
-  // gently rather than stepping off.
+  float prof = smoothstep(0.0, 0.07, w01) * (1.0 - smoothstep(0.30, 1.0, w01));
+  float age = back / max(span, 1e-4);            // in flights: the tail is left behind, not towed
+  prof *= exp(-age * 3.2);
+  prof = mix(prof, max(prof, exp(-age * 1.2) * 0.35), fb); // the fireball's train
+  // it brightens as it goes deeper, then burns out over a smooth ramp while still moving
   float burn = 1.0 - smoothstep(BURN_IN, BURN_OUT + 0.6 * fb, travel);
   burn *= burn;
-  float life = smoothstep(0.0, 0.035, ph) * burn;
-  // the fireball's train: its wake, decaying slower than the trail does
-  prof = mix(prof, max(prof, exp(-(back / max(span, 1e-4) * FLIGHT) * 1.2) * 0.35), fb);
+  float life = smoothstep(0.0, 0.035 * CELL / dur, ph) * burn * mix(0.6, 1.0, smoothstep(0.0, 0.7, travel));
 
+  // most are white to pale yellow; some green (magnesium), a few orange (sodium)
   float hue = hash11(slot * 17.3);
-  vec3 trailCol = hue < 0.38 ? vec3(0.62, 1.00, 0.70)
-                : hue < 0.72 ? vec3(1.00, 0.88, 0.55)
-                             : vec3(0.86, 0.92, 1.00);
-  vec3 col = mix(trailCol, vec3(1.0), (1.0 - smoothstep(0.0, 0.30, u01)) * 0.7);
-
-  return col * core * prof * life * (0.55 + 0.45 * hash11(slot * 13.9)) * (1.0 + 5.0 * fb);
+  vec3 trailCol = hue < 0.55 ? vec3(1.00, 0.97, 0.88)
+                : hue < 0.80 ? vec3(1.00, 0.88, 0.55)
+                : hue < 0.93 ? vec3(0.66, 1.00, 0.72)
+                             : vec3(1.00, 0.72, 0.45);
+  vec3 col = mix(trailCol, vec3(1.0), (1.0 - smoothstep(0.0, 0.30, w01)) * 0.7);
+  // dimmer toward the horizon: farther, through more air
+  float bright = (0.55 + 0.45 * hash11(slot * 13.9)) * near * near * (1.0 + 5.0 * fb);
+  return col * core * prof * life * bright;
 }
 
 /**
