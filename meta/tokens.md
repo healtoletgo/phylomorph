@@ -50,3 +50,4 @@
 | 2026-12-10 | builder | terrain2 real stars stage 2 (prototype) | 109,489 | 31 calls |
 | 2026-12-10 | builder | no swallowed errors outside terrain2 (41 sites) | 73,950 | 34 calls |
 | 2026-12-10 | builder | ink-light: 5 of 6 failures were the check (scale, seam measure, stale baseline) | 99,047 | 101 calls |
+| 2026-12-10 | builder | 10 s gate (quick + smoke + tour), terrain2 loudness | 179,650 | 91 calls |
