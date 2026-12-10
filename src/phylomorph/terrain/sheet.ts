@@ -2,6 +2,7 @@
 // Desktop: a closable column on the right. Phone: a bottom sheet with closed, half and full detents, the scene framed above it.
 import type { Config } from './config.ts';
 import { createLand } from './landrows.ts';
+import { SCENES } from './lands.ts';
 import type { Land } from './language.ts';
 import mark from './mark.svg';
 import { stamp } from './math.ts';
@@ -669,6 +670,11 @@ export function createSheet(page: Page) {
         'Phylomorph is a representation of consciousness, within which worlds, bodies, thoughts and other forms arise, transform and dissolve.',
       ),
       para('This page is its landscape.'),
+    ),
+    block(
+      'Scenes',
+      para('Whole scenes: a land with its sky, time and view. Each opens in a new tab.'),
+      ...SCENES.map((sc) => para(link(sc.name, `#c=${encodeURIComponent(JSON.stringify(sc.config))}`))),
     ),
     block(
       'Version',

@@ -161,8 +161,15 @@ const FINE: Step = {
 };
 const hillOn = (ground: Step[]): Step[] => [...ground, { op: 'union', how: 'sum', softness: 0, lands: HILL }];
 
-// Meadow below the peaks, full-scene address (append to terrain/index.html): #c= encodeURIComponent of the preset config plus
-//   sky {weather:{clouds:{cumulus:0.12}, windSpeed:3, visibility:300}}, when {time:11.44, date:"2026-06-21", lat:-30} (sun bearing 10 deg, elevation 36 deg, yaw 0), view {yaw:0, pitch:12}, zoom default.
+/** the meadow: a reference alpine scene rebuilt from its measured angles (Shawn, 2026-12-10) */
+const MEADOW_PRESET: Preset = {
+  name: 'Meadow below the peaks',
+  config: {
+    version: 6,
+    land: [...FIELD, { op: 'union', how: 'max', softness: 0.05, lands: [RIDGE, RANGE] }, FINE, ROCK, HIGH_SNOW],
+    sea: -100,
+  },
+};
 export const LANDS: Preset[] = [
   {
     name: 'Hill in the middle of mountains',
@@ -181,12 +188,18 @@ export const LANDS: Preset[] = [
       sea: -100,
     },
   },
+  MEADOW_PRESET,
+];
+
+/** whole scenes: a preset land with its sky, time and view, linked from About. The meadow: sun 10 degrees right of ahead at 36 degrees up, a few cumulus, 300 km visibility, the view tilted up 12 degrees */
+export const SCENES: { name: string; config: Record<string, unknown> }[] = [
   {
-    name: 'Meadow below the peaks',
+    name: MEADOW_PRESET.name,
     config: {
-      version: 6,
-      land: [...FIELD, { op: 'union', how: 'max', softness: 0.05, lands: [RIDGE, RANGE] }, FINE, ROCK, HIGH_SNOW],
-      sea: -100,
+      ...MEADOW_PRESET.config,
+      sky: { weather: { clouds: { cumulus: 0.12 }, windSpeed: 3, visibility: 300 } },
+      when: { time: 11.44, date: '2026-06-21', lat: -30 },
+      view: { yaw: 0, pitch: 12 },
     },
   },
 ];
