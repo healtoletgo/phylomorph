@@ -1,7 +1,7 @@
 // The picker: one half-height sheet with tabs, for choosing a preset (for the land or the sky) or a step (to add or to replace one); the step list, being long, has a search.
 // A preset list (`instant`): a tap on a row switches to it and closes the picker. A step list: a tap previews it live (the message bar
 // asks Keep or Cancel), and a mouse resting on a row previews it too.
-import { dismiss, notice } from './notice.ts';
+import { type Handle, notice, withdraw } from './notice.ts';
 import { el, row } from './ui.ts';
 
 export type Item = { id: string; name: string; help: string };
@@ -50,18 +50,21 @@ export function openPicker(p: Pick): void {
   let query = '';
   let seen: Item | null = null; // the item on show in the world
   let timer = 0;
+  let asking: Handle | null = null; // the line that asks Keep or Cancel
 
   const preview = (it: Item) => {
     if (seen?.id === it.id) return;
     seen = it;
     p.preview(it.id);
     for (const b of list.children) b.classList.toggle('hi', (b as HTMLElement).dataset['id'] === it.id);
-    notice('question', `Previewing ${it.name}`, {
+    const prior = asking;
+    asking = notice('question', `Previewing ${it.name}`, {
       buttons: [
         ['Keep', () => end(true)],
         ['Cancel', () => end(false)],
       ],
     });
+    if (prior) withdraw(prior);
   };
   const end = (keep: boolean) => {
     clearTimeout(timer);
@@ -71,7 +74,7 @@ export function openPicker(p: Pick): void {
     root.classList.add('going');
     setTimeout(() => root.remove(), SLIDE);
     removeEventListener('keydown', key, true);
-    dismiss('question');
+    if (asking) withdraw(asking);
     if (keep && seen) p.keep(seen.id);
     else if (seen) p.restore();
     p.done?.();

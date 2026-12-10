@@ -436,6 +436,37 @@ async function tour(
     }
   };
 
+  step('the toast keeps its lines, and its timeout resets', async () => {
+    // a hint (400 ms), 200 ms later another: the first must stay (the toast's end moves to 400 ms after the latest), then both go
+    // together; a line with no timeout pins the toast and goes only by its handle; one x closes all
+    const r = (await evaluate(`(async()=>{
+      const n = window.__notice, w = window.__withdraw, sleep = (m) => new Promise((ok) => setTimeout(ok, m));
+      const count = () => document.querySelectorAll('#notices .notice').length;
+      document.querySelector('#notices [aria-label=dismiss]')?.click(); // the page's own lines (Building, the first hint) go first
+      const seen = [];
+      n('hint', 'smoke first', { ms: 400 });
+      await sleep(200);
+      n('hint', 'smoke second', { ms: 400 });
+      seen.push(count());
+      await sleep(250);
+      seen.push(count());
+      await sleep(300);
+      seen.push(count());
+      const run = n('hint', 'smoke process', { ms: 0 });
+      n('hint', 'smoke other', { ms: 200 });
+      n('hint', 'smoke other', { ms: 200 });
+      seen.push(count());
+      await sleep(300);
+      seen.push(count());
+      w(run);
+      seen.push(count());
+      document.querySelector('#notices [aria-label=dismiss]').click();
+      seen.push(count());
+      return seen;
+    })()`)) as number[];
+    if (r.join() !== '2,2,0,2,2,1,0') fail(`the toast's line counts were ${r.join()}, not 2,2,0,2,2,1,0`);
+  });
+
   step('open the sheet', async () => {
     await tap('#sheetbtn');
     await settle(120);

@@ -6,7 +6,7 @@ import { type Config, toConfig, WIDEST } from './config.ts';
 import { tween } from './instrument.ts';
 import { LANDS } from './lands.ts';
 import { easeOutCubic, R_EARTH, wrapDeg } from './math.ts';
-import { dismiss, notice } from './notice.ts';
+import { notice, withdraw } from './notice.ts';
 import { bad, install, limits, line, log, note, previous, problem, problems } from './problems.ts';
 import { createRenderer } from './renderer.ts';
 import { createSheet } from './sheet.ts';
@@ -65,15 +65,18 @@ r.setConfig(config);
 const apply = (patch: Partial<Config>, building = false) => {
   if (bad(patch, 'the config')) return;
   config = { ...config, ...patch };
+  const saying = building ? notice('hint', 'Building...', { ms: 60000 }) : null;
   const run = () => {
-    const changed = r.setConfig(config);
-    sheet.refresh(changed);
-    instruments();
-    save();
-    if (building) dismiss('hint');
+    try {
+      const changed = r.setConfig(config);
+      sheet.refresh(changed);
+      instruments();
+      save();
+    } finally {
+      if (saying) withdraw(saying); // the process ended, well or not (a failure is thrown to the page's error handler)
+    }
   };
   if (!building) return run();
-  notice('hint', 'Building...', { ms: 60000 });
   requestAnimationFrame(() => setTimeout(run, 30));
 };
 let view = { zoom: 50, ...start.view };
@@ -384,6 +387,7 @@ try {
 
 w['__messages'] = log; // the smoke test reads what the page reported
 w['__notice'] = notice; // the picture and the smoke test say each variant
+w['__withdraw'] = withdraw;
 w['__state'] = () => r.state();
 w['__sample'] = (points: [number, number][]) => r.sample(points);
 w['__view'] = (v?: Partial<typeof view>) => look(v ?? {});
@@ -433,7 +437,7 @@ const bench = async () => {
       },
     },
   ];
-  notice('hint', 'Running the bench: about a minute. Please leave the page alone.', { ms: 120000 });
+  const running = notice('hint', 'Running the bench: about a minute. Please leave the page alone.', { ms: 120000 });
   try {
     benchResult = await runBench(r, canvas, tour, () => marks);
     for (const l of lines(benchResult)) note(l);
@@ -441,6 +445,7 @@ const bench = async () => {
   } catch (e) {
     problem(`the bench failed: ${e instanceof Error ? e.message : String(e)}`);
   } finally {
+    withdraw(running);
     apply({ ...was.config }, true);
     look(was.view);
   }

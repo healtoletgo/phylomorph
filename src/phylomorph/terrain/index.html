@@ -231,7 +231,7 @@
       pointer-events: none;
     }
 
-    /* notices: one stack near the top, one look (error: red, until its × is pressed; hint and question: calm glass) */
+    /* notices: one toast near the top holding every open line (error: red; hint and question: calm glass), with one copy and one close at its top; it scrolls when long */
     #notices {
       position: fixed;
       z-index: 41;
@@ -241,11 +241,43 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 8px;
       max-width: calc(100% - 24px);
       pointer-events: none;
     }
+    .toast {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 6px;
+      max-width: 100%;
+    }
+    .toasthead {
+      pointer-events: auto;
+      align-self: flex-end;
+      display: flex;
+      border-radius: 14px;
+      padding: 2px;
+    }
+    .toasthead .ico {
+      color: var(--dim);
+    }
+    .toasthead .ico:hover {
+      color: var(--fg);
+    }
+    .lines {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      max-height: 40dvh;
+      padding: 6px 28px 32px; /* room for the error line's shadow inside the scroll box */
+      margin: -6px -28px -32px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      pointer-events: auto;
+    }
     .notice {
+      flex: none;
       pointer-events: auto;
       display: flex;
       align-items: center;

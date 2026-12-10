@@ -22,7 +22,7 @@ import {
   valueAt,
   valueIn,
 } from './language.ts';
-import { dismiss, notice } from './notice.ts';
+import { notice } from './notice.ts';
 import { type Item, openPicker, pickerOpen, presetRow } from './picker.ts';
 import { chip, clamp, el, lit, row, sentence, slider } from './ui.ts';
 
@@ -125,7 +125,6 @@ export function createLand(host: HTMLElement, page: LandPage) {
           'Undo',
           () => {
             page.setLand(was);
-            dismiss('question');
             render();
             sync();
           },
