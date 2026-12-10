@@ -35,7 +35,7 @@
       --inset: 0px;
       --band-top: 26px; /* the compass's band, above the scene */
       --band-bottom: 26px; /* the time strip's band, below it */
-      --band-right: 28px; /* the tilt and zoom band, right of it */
+      --band-left: 28px; /* the tilt and zoom band, left of it */
     }
     @media (pointer: coarse), (max-width: 699px) {
       :root {
@@ -58,9 +58,9 @@
     }
     canvas#c {
       inset: auto;
-      left: 0;
+      left: var(--band-left);
       top: var(--band-top);
-      width: calc(100% - var(--col) - var(--band-right));
+      width: calc(100% - var(--col) - var(--band-left));
       height: calc(100% - var(--inset) - var(--band-top) - var(--band-bottom));
       cursor: grab;
     }
@@ -148,15 +148,15 @@
       cursor: grab;
     }
 
-    /* the tilt and zoom band: a band of its own down the right of the scene, between the compass and the time strip */
+    /* the tilt and zoom band: a band of its own down the left of the scene, between the compass and the time strip */
     #tilt {
       position: fixed;
       z-index: 3;
       top: var(--band-top);
       bottom: calc(var(--inset) + var(--band-bottom));
-      right: var(--col);
-      width: var(--band-right);
-      border-left: 1px solid var(--line);
+      left: 0;
+      width: var(--band-left);
+      border-right: 1px solid var(--line);
     }
     #tilt canvas {
       display: block;
@@ -217,8 +217,8 @@
     #sheetbtn {
       position: fixed;
       z-index: 6;
-      right: calc(var(--band-right) + 12px);
-      bottom: calc(var(--inset) + var(--band-bottom) + 12px); /* just above the time strip, left of the tilt band */
+      right: 12px;
+      bottom: calc(var(--inset) + var(--band-bottom) + 12px); /* just above the time strip */
       width: var(--tap);
       height: var(--tap);
       padding: 0;
