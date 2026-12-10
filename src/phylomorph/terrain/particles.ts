@@ -29,43 +29,50 @@ export function createParticles(gl: WebGL2RenderingContext, textures: WebGLTextu
   };
   const part = build(false, 'particles');
   const spl = build(true, 'splashes');
-  const mix = (a: number[], b: number[], k: number) => a.map((x, i) => x + ((b[i] as number) - x) * k);
+  /** `into` = a mixed with b by k, in place: a frame allocates nothing */
+  const mix = (into: Float32Array, a: number[], b: number[], k: number) => {
+    for (let i = 0; i < 3; i++) into[i] = (a[i] as number) + ((b[i] as number) - (a[i] as number)) * k;
+    return into;
+  };
+  const SNOW_NIGHT = [0.52, 0.55, 0.62];
+  const SNOW_DAY = [0.97, 0.98, 1.0];
+  const RAIN_NIGHT = [0.26, 0.29, 0.36];
+  const RAIN_DAY = [0.8, 0.84, 0.9];
+  const snowTone = new Float32Array(3);
+  const rainTone = new Float32Array(3);
   /** a run of `n` drops of one kind: `rain` streaks (else flakes), `far` the distant shells (else the near field), in `tone` */
-  type Run = { n: number; tone: number[]; rain: boolean; far: boolean };
-  const run = ({ p, u }: typeof part, f: Frame, r: Run) => {
+  const run = ({ p, u }: typeof part, f: Frame, tone: Float32Array, rain: boolean, far: boolean, n: number) => {
     gl.useProgram(p);
     gl.uniform2f(u('uOrg'), f.eye[0], f.eye[2]);
-    gl.uniform1f(u('uRainMode'), r.rain ? 1 : 0);
-    gl.uniform1f(u('uFar'), r.far ? 1 : 0);
-    gl.uniform3fv(u('uTone'), r.tone);
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, r.n);
+    gl.uniform1f(u('uRainMode'), rain ? 1 : 0);
+    gl.uniform1f(u('uFar'), far ? 1 : 0);
+    gl.uniform3fv(u('uTone'), tone);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
   };
   return {
     /** rain, snow and splashes into the frame that is bound, over its depth */
     draw(f: Frame) {
       if (f.rain <= 0.001 && f.snow <= 0.001) return;
-      const snowTone = mix([0.52, 0.55, 0.62], [0.97, 0.98, 1.0], f.day);
-      const rainTone = mix([0.26, 0.29, 0.36], [0.8, 0.84, 0.9], f.day);
+      mix(snowTone, SNOW_NIGHT, SNOW_DAY, f.day);
+      mix(rainTone, RAIN_NIGHT, RAIN_DAY, f.day);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.depthMask(false);
-      textures.forEach((t, k) => {
+      for (let k = 0; k < textures.length; k++) {
         gl.activeTexture(gl.TEXTURE0 + k);
-        gl.bindTexture(gl.TEXTURE_2D, t);
-      });
+        gl.bindTexture(gl.TEXTURE_2D, textures[k] as WebGLTexture);
+      }
       gl.bindVertexArray(null);
       if (f.snow > 0.001) {
         const q = Math.min(1, f.snow) ** 1.3;
-        const flake = { tone: snowTone, rain: false };
-        run(part, f, { ...flake, n: Math.round(f.density * PART_MAX * q), far: false });
-        run(part, f, { ...flake, n: Math.round(f.density * PART_MAX * 0.4 * q), far: true });
+        run(part, f, snowTone, false, false, Math.round(f.density * PART_MAX * q));
+        run(part, f, snowTone, false, true, Math.round(f.density * PART_MAX * 0.4 * q));
       }
       if (f.rain > 0.001) {
         const q = Math.min(1, f.rain) ** 1.3;
-        const drop = { tone: rainTone, rain: true };
-        run(part, f, { ...drop, n: Math.round(f.density * PART_MAX * q), far: false });
-        run(part, f, { ...drop, n: Math.round(f.density * PART_MAX * 0.4 * q), far: true });
-        run(spl, f, { ...drop, n: Math.round(f.density * SPLASH_MAX * q), far: false });
+        run(part, f, rainTone, true, false, Math.round(f.density * PART_MAX * q));
+        run(part, f, rainTone, true, true, Math.round(f.density * PART_MAX * 0.4 * q));
+        run(spl, f, rainTone, true, false, Math.round(f.density * SPLASH_MAX * q));
       }
       gl.depthMask(true);
       gl.disable(gl.BLEND);

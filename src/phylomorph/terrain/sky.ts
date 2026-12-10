@@ -64,7 +64,7 @@ export function createSky(
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); // the library sets 1 for its noise textures
   const state = createSkyState(); // resolved once in set()
   const stars = createStars(gl, onStars, part);
-  let starCam = [0, 0, 1, 1]; // yaw, pitch, fov, aspect of the last frame's sky target: the water projects the reflected ray with it
+  const starCam = [0, 0, 1, 1]; // yaw, pitch, fov, aspect of the last frame's sky target: the water projects the reflected ray with it
   let travelled = 0; // the journey, degrees round the loop: where the stars are seen from
   let clock = 0; // the frame's own seconds, as draw is given them
   const blit = program(gl, TRI, BLIT, 'sky blit');
@@ -235,7 +235,10 @@ export function createSky(
       st.k = k;
       st.w = w;
       st.h = h;
-      starCam = [cam.yaw, cam.pitch, cam.fov, w / h];
+      starCam[0] = cam.yaw;
+      starCam[1] = cam.pitch;
+      starCam[2] = cam.fov;
+      starCam[3] = w / h;
       const ce = state.current.celestial;
       if (night) part('sky.reflect', () => stars.draw(cam, w, h, state.current.horizon, ce.bortle, travelled)); // the sea's reflection reads this one (blurred)
       if (!show) {
