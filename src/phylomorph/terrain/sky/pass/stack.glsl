@@ -22,7 +22,10 @@
   if (cityK > 0.0 && starF > 0.0 && skyLight) {
     float cot = sqrt(max(1.0 - rd.y * rd.y, 0.0)) / max(rd.y, 0.03);
     float cityCloud = 0.18 * cityK * (1.0 - cT) * exp(-0.25 * cot) * smoothstep(-0.02, 0.02, rd.y) * starF * (1.0 - gloom * 0.5);
-    disp = encodeSrgb(L(disp) + L(vec3(1.0, 0.62, 0.30)) * cityCloud);
+    // The dome: the same light on the clear air, a grey-orange skyglow brightest at the horizon and falling with altitude (e-fold ~16 degrees), through whatever cloud lies
+    // in front (cT). The config names no city direction, so it is all round the horizon. The probe reads this pass too, so the land and the sea are lit by it as well
+    float dome = 0.07 * cityK * cT * exp(-3.5 * max(el, 0.0)) * smoothstep(-0.02, 0.02, rd.y) * starF * (1.0 - gloom * 0.5);
+    disp = encodeSrgb(L(disp) + L(vec3(1.0, 0.62, 0.30)) * cityCloud + L(vec3(0.85, 0.62, 0.45)) * dome);
   }
   starKeepA *= cT;
   // The stack here is all its layers as one, and the ice that makes the parhelion is
