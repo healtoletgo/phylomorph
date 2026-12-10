@@ -231,28 +231,75 @@
       pointer-events: none;
     }
 
-    /* the message bar */
-    #message {
+    /* notices: one stack near the top, one look (error: red, until its × is pressed; hint and question: calm glass) */
+    #notices {
       position: fixed;
-      z-index: 40;
+      z-index: 41;
       top: calc(var(--band-top) + 10px);
       left: calc((100% - var(--col)) / 2);
       transform: translateX(-50%);
       display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      max-width: calc(100% - 24px);
+      pointer-events: none;
+    }
+    .notice {
+      pointer-events: auto;
+      display: flex;
       align-items: center;
       gap: 10px;
-      padding: 4px 4px 4px 16px;
-      min-height: 36px;
+      width: max-content;
+      max-width: 100%;
       border-radius: 14px;
       font-size: 13px;
-      width: max-content;
-      max-width: calc(100% - 24px);
     }
-    #message .btn {
+    .notice .row {
+      display: flex;
+      gap: 6px;
+    }
+    .notice .row:empty,
+    .notice .more:empty {
+      display: none;
+    }
+    .notice:not(.error) {
+      padding: 4px 16px;
+      min-height: 36px;
+    }
+    .notice:not(.error):has(.btn) {
+      padding-right: 4px;
+    }
+    .notice .btn {
       height: 32px;
     }
-    #message:not(:has(.btn)) {
-      padding-right: 16px;
+    .notice.error {
+      padding: 6px 6px 6px 12px;
+      border-radius: 12px;
+      background: #b3261e;
+      border: 1px solid #ff8a7a;
+      color: #fff;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+    }
+    .notice .warn {
+      display: flex;
+      flex: none;
+    }
+    .notice.error .tx {
+      font-size: 14px;
+      line-height: 1.35;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .notice .more {
+      flex: none;
+      font-size: 12px;
+      opacity: 0.85;
+    }
+    .notice .ico {
+      flex: none;
+      color: #fff;
+      font-size: 26px;
     }
 
     /* the settings button (its dot: .dot) */
@@ -326,49 +373,6 @@
       user-select: text;
       -webkit-user-select: text;
     }
-    /* the toast: a new error, in an error's colours, until its × is pressed */
-    .toast {
-      position: fixed;
-      z-index: 41;
-      top: calc(var(--band-top) + 10px);
-      left: 50%;
-      transform: translateX(-50%);
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 6px 6px 6px 12px;
-      border-radius: 12px;
-      width: max-content;
-      max-width: calc(100% - 24px);
-      background: #b3261e;
-      border: 1px solid #ff8a7a;
-      color: #fff;
-      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
-    }
-    .toast .warn {
-      display: flex;
-      flex: none;
-    }
-    .toast .tx {
-      font-size: 14px;
-      line-height: 1.35;
-      user-select: text;
-      -webkit-user-select: text;
-    }
-    .toast .more {
-      flex: none;
-      font-size: 12px;
-      opacity: 0.85;
-    }
-    .toast .more:empty {
-      display: none;
-    }
-    .toast .ico {
-      flex: none;
-      color: #fff;
-      font-size: 26px;
-    }
-
     /* the sheet: a column on the right; on a phone a bottom sheet */
     #sheet {
       position: fixed;

@@ -4,7 +4,7 @@ import { createCompass } from './compass.ts';
 import { type Config, toConfig, WIDEST } from './config.ts';
 import { LANDS } from './lands.ts';
 import { easeOutCubic, R_EARTH, wrapDeg } from './math.ts';
-import { clear, say } from './message.ts';
+import { dismiss, notice } from './notice.ts';
 import { bad, limits, line, log, note, previous, problem, problems } from './problems.ts';
 import { createRenderer } from './renderer.ts';
 import { createSheet } from './sheet.ts';
@@ -67,10 +67,10 @@ const apply = (patch: Partial<Config>, building = false) => {
     sheet.refresh();
     chrome();
     save();
-    if (building) clear();
+    if (building) dismiss();
   };
   if (!building) return run();
-  say('Building...');
+  notice('hint', 'Building...', { ms: 60000 });
   requestAnimationFrame(() => setTimeout(run, 30));
 };
 let view = { fov: 50, ...start.view };
@@ -381,7 +381,7 @@ mark('first frame');
 try {
   if (!localStorage.getItem('terrain.hint')) {
     localStorage.setItem('terrain.hint', '1');
-    say('Drag to look, pinch or scroll to zoom. Settings: the button at the corner.', [['OK', clear]], 12000);
+    notice('hint', 'Drag to look, pinch or scroll to zoom. Settings: the button at the corner.', { ms: 12000 });
   }
 } catch (e) {
   note(`whether the hint was shown could not be kept on this device: ${e}`);

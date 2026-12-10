@@ -1,111 +1,16 @@
-// Messages: one log of errors and notes, kept on the device. A repeat is the same entry, counted. The log is capped (100 entries,
-// 64 KB): when full the oldest go, notes before errors. It is saved as it changes, so after a crash or a reload the last session's
-// messages are still there (`previous`). A fatal error (no graphics) is also said in the message bar; any other new error in a toast.
-import { stamp } from './math.ts';
-import { say } from './message.ts';
-import { toast } from './toast.ts';
+// Where errors come in: `problem` says one as a notice (notice.ts, which records it in the log, log.ts); the browser's own errors,
+// the console, failed loads and bad numbers are taken here and said the same way.
 
-export type Entry = { t: number; last: number; n: number; lv: 'err' | 'note'; msg: string; stack?: string };
+import { limit, limits, line, log, note, onProblem, previous, problems, span } from './log.ts';
+import { notice } from './notice.ts';
 
-const KEY = 'terrain-log';
-const MAX = 100;
-const BYTES = 65536;
+export type { Entry } from './log.ts';
+export { limit, limits, line, log, note, onProblem, previous, problems, span };
 
-/** this session's messages, oldest first */
-export const log: Entry[] = [];
-/** the last session's messages, as it left them */
-export let previous: Entry[] = [];
-try {
-  previous = JSON.parse(localStorage.getItem(KEY) ?? '[]');
-} catch (e) {
-  const now = Date.now();
-  log.push({ t: now, last: now, n: 1, lv: 'note', msg: `the last session's messages could not be read: ${e}` });
-}
-/** this session's errors, each once (the button's red dot counts them) */
-export const problems: string[] = [];
-const listeners: (() => void)[] = [];
-
-/** calls `f` whenever the log changes */
-export const onProblem = (f: () => void): void => {
-  listeners.push(f);
-};
-
-/** adds a message, or counts a repeat; true if it is new. `count` false: a repeat is not counted (a note read again from state) */
-function record(lv: Entry['lv'], text: string, count = true, stack?: string): boolean {
-  const msg = text.slice(0, 300);
-  const now = Date.now();
-  const same = log.find((e) => e.lv === lv && e.msg === msg);
-  if (same) {
-    if (!count) return false;
-    same.n++;
-    same.last = now;
-    log.splice(log.indexOf(same), 1);
-    log.push(same);
-  } else log.push({ t: now, last: now, n: 1, lv, msg, ...(stack ? { stack: stack.slice(0, 1500) } : {}) });
-  let bytes = JSON.stringify(log).length;
-  while (log.length > MAX || bytes > BYTES) {
-    const i = Math.max(
-      0,
-      log.findIndex((e) => e.lv === 'note'),
-    );
-    bytes -= JSON.stringify(log[i]).length;
-    log.splice(i, 1);
-  }
-  save();
-  for (const f of listeners) f();
-  return !same;
-}
-let unsaved = false; // the device refused to keep the log: said once, in the log itself (saving it again would only fail again)
-function save(): void {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(log));
-  } catch (e) {
-    if (unsaved) return;
-    unsaved = true;
-    const now = Date.now();
-    log.push({
-      t: now,
-      last: now,
-      n: 1,
-      lv: 'note',
-      msg: `messages cannot be kept on this device past a reload: ${e}`,
-    });
-  }
-}
-save(); // this session starts empty; the last is in `previous`
-
-/** records an error; a new one is said: a fatal one in the message bar, with its way out, any other in a toast */
+/** an error: recorded, and said as a notice (a fatal one carries Reload, its way out) */
 export function problem(text: string, fatal = false, stack?: string): void {
-  if (!problems.includes(text)) problems.push(text);
-  if (!record('err', text, true, stack)) return;
-  if (fatal) say(text, [['Reload', () => location.reload()]]);
-  else toast(text);
+  notice('error', text, { stack, buttons: fatal ? [['Reload', () => location.reload()]] : [] });
 }
-
-/** records a note, once (a repeat is not counted) */
-export const note = (text: string): void => {
-  record('note', text, false);
-};
-
-/** a limit that is not a failure (a filter or an extension the device lacks, and what is done instead): a note */
-export const limits: string[] = [];
-export const limit = (text: string): void => {
-  if (!limits.includes(text)) limits.push(text);
-  note(text);
-};
-
-/** when an entry was seen: "Dec 10 4:23pm", or for a repeat its first and last, "Dec 10 4:23–4:31pm" (the last in full on another day) */
-export const span = (e: Entry): string => {
-  const a = stamp(e.t);
-  if (e.n < 2) return a;
-  const b = stamp(e.last);
-  const [am, ad] = a.split(' ');
-  const [bm, bd, bt] = b.split(' ');
-  return am === bm && ad === bd ? `${a}–${bt}` : `${a} – ${b}`;
-};
-/** one entry as a line of text: "Dec 10 4:23–4:31pm error: … ×20" */
-export const line = (e: Entry): string =>
-  `${span(e)} ${e.lv === 'err' ? 'error' : 'note'}: ${e.msg}${e.n > 1 ? ` ×${e.n}` : ''}${e.stack ? `\n${e.stack}` : ''}`;
 
 // the browser names the bundle's line in an error event and uses the source map only in DevTools, so the stack is kept too:
 // the copied report resolves its frames to src/…ts:line through main.js.map (sourcemap.ts)

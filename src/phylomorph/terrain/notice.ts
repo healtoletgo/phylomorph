@@ -1,0 +1,103 @@
+// The notice: the one way the page speaks to a person, in one place near the top, in one look. Three variants:
+//   error    red, a warning sign; stays until its × is pressed; a later error takes its place and a count says how many came since
+//   hint     calm; goes by itself after `ms`
+//   question calm; carries its buttons (Keep or Cancel, Undo, Reload) and stays until answered or `dismiss`ed
+// Every notice shown is also recorded in Messages (log.ts): an error as an error, a hint or question as a note.
+import { note, recordError } from './log.ts';
+import { el } from './ui.ts';
+
+export type Variant = 'error' | 'hint' | 'question';
+export type Buttons = [string, () => void][];
+export type Options = { buttons?: Buttons; ms?: number; stack?: string | undefined };
+
+const WARN =
+  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg>';
+const HINT_MS = 8000;
+
+type Err = { box: HTMLElement; tx: HTMLElement; more: HTMLElement; row: HTMLElement; n: number };
+let stack: HTMLElement | null = null;
+let err: Err | null = null; // the open error
+let calm: HTMLElement | null = null; // the open hint or question (one at a time)
+let timer = 0;
+let waiting: [Variant, string, Options] | null = null; // said before the page had a body: shown when it has
+
+function buttons(into: HTMLElement, list: Buttons): void {
+  into.replaceChildren();
+  for (const [word, run] of list) {
+    const b = el('button', 'btn', word);
+    b.type = 'button';
+    b.onclick = run;
+    into.append(b);
+  }
+}
+
+/** says `text` as a `variant`, and records it. Only a hint goes by itself (after `ms`, default 8 s); say an error with `problem` in problems.ts */
+export function notice(variant: Variant, text: string, o: Options = {}): void {
+  // an error is said once, when new; a repeat is only counted in the log
+  if (variant !== 'error') note(text);
+  else if (!recordError(text, o.stack)) return;
+  if (typeof document === 'undefined') return;
+  if (!document.body) {
+    if (!waiting) addEventListener('DOMContentLoaded', () => waiting && show(...waiting), { once: true });
+    waiting = [variant, text, o];
+    return;
+  }
+  show(variant, text, o);
+}
+
+function show(variant: Variant, text: string, o: Options): void {
+  waiting = null;
+  if (!stack) {
+    stack = el('div');
+    stack.id = 'notices';
+    document.body.append(stack);
+  }
+  const list = o.buttons ?? [];
+  if (variant === 'error') {
+    if (err) {
+      err.n++;
+      err.tx.textContent = text;
+      err.more.textContent = `+${err.n - 1}`;
+      err.more.title = `${err.n - 1} more: see Messages`;
+      buttons(err.row, list);
+      return;
+    }
+    const box = el('div', 'notice error');
+    box.setAttribute('role', 'alert');
+    const icon = el('span', 'warn');
+    icon.innerHTML = WARN;
+    const tx = el('span', 'tx', text);
+    const more = el('span', 'more');
+    const row = el('span', 'row');
+    buttons(row, list);
+    const x = el('button', 'ico', '×');
+    x.type = 'button';
+    x.setAttribute('aria-label', 'dismiss');
+    x.onclick = () => {
+      box.remove();
+      err = null;
+    };
+    box.append(icon, tx, more, row, x);
+    stack.prepend(box);
+    err = { box, tx, more, row, n: 1 };
+    return;
+  }
+  dismiss();
+  const box = el('div', `notice ${variant} glass`);
+  box.setAttribute('role', 'status');
+  box.append(el('span', 'tx', text));
+  const row = el('span', 'row');
+  buttons(row, list);
+  box.append(row);
+  stack.append(box);
+  calm = box;
+  const ms = o.ms ?? (variant === 'hint' ? HINT_MS : 0);
+  if (ms) timer = window.setTimeout(dismiss, ms);
+}
+
+/** takes away the open hint or question (an error stays until its ×) */
+export function dismiss(): void {
+  clearTimeout(timer);
+  calm?.remove();
+  calm = null;
+}

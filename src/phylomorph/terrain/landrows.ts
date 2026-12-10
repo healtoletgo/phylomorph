@@ -22,7 +22,7 @@ import {
   valueAt,
   valueIn,
 } from './language.ts';
-import { clear, say } from './message.ts';
+import { dismiss, notice } from './notice.ts';
 import { type Item, openPicker, pickerOpen, presetRow } from './picker.ts';
 import { chip, clamp, el, lit, row, sentence, slider } from './ui.ts';
 
@@ -120,21 +120,20 @@ export function createLand(host: HTMLElement, page: LandPage) {
     pending = f;
   };
   const undo = (text: string, was: { land: Land; sea: number }) =>
-    say(
-      text,
-      [
+    notice('question', text, {
+      buttons: [
         [
           'Undo',
           () => {
             page.setLand(was);
-            clear();
+            dismiss();
             render();
             sync();
           },
         ],
       ],
-      9000,
-    );
+      ms: 9000,
+    });
   const snap = () => ({ land: structuredClone(land()), sea: page.config().sea });
 
   // ---- pickers ----
