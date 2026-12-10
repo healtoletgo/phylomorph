@@ -44,8 +44,10 @@ const STEP = 6;
 const GLOW_SPREAD = 8;
 /** how much a small scene's left and right edges may differ, out of 255 (its pixels and texels do not line up the same) */
 const EDGE_SLACK = 12;
-/** the matte sphere's luminance at six points, from the version before depth-based translucency (translucency 0 must not change) */
-const MATTE: number[] = [215, 175, 215, 175, 217, 164];
+/** the matte sphere's luminance at six points (translucency 0 must not change from this). Re-recorded at 774ff59, "the sharp
+ * curve returns for opaque surfaces": an opaque sphere's far side, past the terminator, now takes only the ambient (128), where the
+ * wrapped curve gave 175, 175 and 164; the lit side is within 2 of what it was (215, 215, 217). */
+const MATTE: number[] = [217, 128, 217, 128, 217, 128];
 /** how much brighter a backlit sphere is near its light than on its far side */
 const FORWARD = 1.3;
 /** how far a night mean may be from the references' (translucent white, Night), as a share */
@@ -482,9 +484,13 @@ async function main(): Promise<number> {
       const d = JSON.parse(String(m.data));
       if (d.id) pend.get(d.id)?.(d);
       else if (d.method === 'Runtime.exceptionThrown')
-        process.stderr.write(`page exception: ${JSON.stringify(d.params?.exceptionDetails?.exception?.description ?? d.params)}\n`);
+        process.stderr.write(
+          `page exception: ${JSON.stringify(d.params?.exceptionDetails?.exception?.description ?? d.params)}\n`,
+        );
       else if (d.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(d.params?.type))
-        process.stderr.write(`page ${d.params.type}: ${(d.params.args ?? []).map((a: { value?: unknown; description?: string }) => a.value ?? a.description).join(' ')}\n`);
+        process.stderr.write(
+          `page ${d.params.type}: ${(d.params.args ?? []).map((a: { value?: unknown; description?: string }) => a.value ?? a.description).join(' ')}\n`,
+        );
     });
     const send = (method: string, params = {}) =>
       new Promise<{ result?: { result?: { value?: unknown }; exceptionDetails?: unknown } }>((r) => {
