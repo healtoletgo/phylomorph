@@ -90,7 +90,7 @@ const round = (x: number, n = 2) => +x.toFixed(n);
 const snapshot = () => {
   const p = config.place;
   return {
-    version: 6,
+    version: 7,
     land: config.land,
     sea: config.sea,
     ...(config.seed ? { seed: config.seed } : {}),
@@ -297,6 +297,8 @@ const strip = createTimeStrip({
   day: () => dayNumber(config.date) ?? 0,
   setDay: (d) => apply({ date: isoOf(d) }),
   lat: () => config.lat,
+  journey: () => config.journey,
+  setJourney: (deg) => apply({ journey: deg }),
 });
 /** the zoom that makes the view `tall` degrees high */
 const fovForTall = (tall: number) => fromTanHalf((tanHalf(tall) * ref()) / Math.max(1, canvas.clientHeight));
@@ -392,7 +394,7 @@ w['__sky'] = (sky: Config['sky']) => apply({ sky });
 w['__ambient'] = () => r.ambient();
 w['__tris'] = () => r.tris;
 w['__time'] = (h: number) => apply({ time: h });
-w['__when'] = (p: { lat?: number; date?: string }) => apply(p);
+w['__when'] = (p: { lat?: number; date?: string; journey?: number }) => apply(p);
 w['__shade'] = () => r.shadeMs();
 w['__perf'] = (n?: number) => r.perf(n);
 w['__mem'] = () => r.mem();

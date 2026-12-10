@@ -1,7 +1,7 @@
 // The renderer as plain calls in the page (no worker). One vocabulary: eye, view, level, place; metres; -Z north.
 import { type Config, seeded, type View, widestFov } from './config.ts';
 
-export type Part = 'land' | 'sea' | 'place' | 'sky' | 'time';
+export type Part = 'land' | 'sea' | 'place' | 'sky' | 'time' | 'journey';
 export type State = {
   phase: string;
   eye: [number, number, number];
@@ -260,16 +260,15 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
       ['sea', config.sea, last?.sea],
       ['place', config.place, last?.place],
       ['sky', config.sky, last?.sky],
-      [
-        'time',
-        [config.time, config.date, config.lat, config.journey],
-        last && [last.time, last.date, last.lat, last.journey],
-      ],
+      ['time', [config.time, config.date, config.lat], last && [last.time, last.date, last.lat]],
+      ['journey', config.journey, last?.journey], // alone: it drifts every frame, and only the stars' eye moves
     ];
     changed = next.filter(([, a, b]) => !last || !same(a, b)).map(([n]) => n);
     const prevSeed = last?.seed;
     last = config;
     if (changed.includes('sky') || changed.includes('time') || last.seed !== prevSeed) applySky(); // the seed's sky streams too
+    if (changed.includes('journey') && !changed.includes('sky') && !changed.includes('time'))
+      sky.setJourney(config.journey);
     if (changed.includes('land') || changed.includes('place')) world(config);
     else if (changed.includes('time')) {
       light = lightAt(sky.current);

@@ -217,11 +217,11 @@
       border: 1px solid rgba(255, 255, 255, 0.35);
       border-radius: 6px;
       cursor: pointer;
-      transition: transform 320ms ease-in-out;
     }
-    /* spinning the date, the time's label rides to the right end */
-    #strip.dating .modebtn {
-      transform: translate(calc(var(--sw) - 100% - 6px), -50%);
+    /* the two scales not showing: one label at each end */
+    #strip .modebtn.right {
+      left: auto;
+      right: 3px;
     }
     .dateIn {
       position: absolute;

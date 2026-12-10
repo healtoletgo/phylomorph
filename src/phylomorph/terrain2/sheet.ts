@@ -19,7 +19,7 @@ export type Page = {
   /** what the page has to say: errors (something failed) and notes (something was changed or done instead) */
   messages: () => { log: Entry[]; previous: Entry[] };
   /** the place and day of the sky */
-  setWhen: (patch: { lat?: number; date?: string; journey?: number }) => void;
+  setWhen: (patch: { lat?: number; date?: string }) => void;
   /** the moon's age now, from the date (0 new, 0.5 full) */
   moonAge: () => number;
   go: (label: string) => void;
@@ -378,18 +378,6 @@ export function createSheet(page: Page) {
     () => page.config().lat,
     (v) => page.setWhen({ lat: v }),
     (v) => (Math.round(v) ? `${Math.abs(Math.round(v))}° ${v > 0 ? 'N' : 'S'}` : '0°'),
-  );
-  // the journey: how far from the Sun the stars are seen, light years, log with 0 (the stars only: the land, the sun's light and the sky stay)
-  slider(
-    'Journey',
-    0,
-    100,
-    1,
-    () => page.config().journey,
-    (v) => page.setWhen({ journey: v }),
-    (v) => (v ? `${v < 1 ? v.toFixed(2) : v < 10 ? v.toFixed(1) : Math.round(v)} light years` : 'at the Sun'),
-    (p) => (p <= 0 ? 0 : +(0.1 * 1000 ** ((p - 1) / 99)).toPrecision(3)),
-    (v) => (v < 0.05 ? 0 : 1 + (99 * Math.log10(Math.min(v, 100) / 0.1)) / 3),
   );
   // the date: its day as a button that opens the platform's date picker
   const dateBtn = el('button', 'btn chip');

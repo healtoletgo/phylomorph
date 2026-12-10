@@ -65,7 +65,7 @@ export function createSky(
   const state = createSkyState(); // resolved once in set()
   const stars = createStars(gl, r.noise, onStars);
   let starCam = [0, 0, 1, 1]; // yaw, pitch, fov, aspect of the last frame's sky target: the water projects the reflected ray with it
-  let travelled = 0; // the journey, light years: where the stars are seen from
+  let travelled = 0; // the journey, degrees round the loop: where the stars are seen from
   let clock = 0; // the frame's own seconds, as draw is given them
   const blit = program(gl, TRI, BLIT, 'sky blit');
   const blitU = locations(gl, blit);
@@ -189,6 +189,10 @@ export function createSky(
       state.set(sky, hours, seed, date, lat);
       travelled = journey;
       r.rays = sky?.rays ?? 0;
+    },
+    /** the journey alone moved (it drifts every frame): only the stars' eye changes, nothing is resolved again */
+    setJourney(journey: number) {
+      travelled = journey;
     },
     /** the share of the canvas the sky is drawn at (before the night floor) */
     get scale() {

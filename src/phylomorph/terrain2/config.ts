@@ -14,7 +14,7 @@ export type Config = {
   seed: number;
   lat: number;
   date: string;
-  /** how far the eye has travelled from the Sun, light years (0 to 100) along the one fixed way (stars.ts `JOURNEY_TOWARD`): only the stars move */
+  /** where the solar system is on its loop, degrees (0 to 360, 0 the Sun's own place; journey.ts): only the stars beyond move */
   journey: number;
 };
 type Step = { seed?: number; with?: Step[]; lands?: Step[][]; [k: string]: unknown };
@@ -65,6 +65,8 @@ export function toConfig(raw: Raw): {
   const notes: string[] = [];
   const c = raw.version === undefined || raw.version < 6 ? (migrateConfig(raw, notes) as Raw) : raw;
   const cam = c.camera ?? {};
+  // before version 7 the journey was light years along one straight way; it is degrees round a loop now, and an old distance means nothing there: home
+  const journey = raw.version === undefined || raw.version < 7 ? 0 : Number(cam.journey);
   return {
     config: {
       land: c.land,
@@ -74,7 +76,7 @@ export function toConfig(raw: Raw): {
       time: cam.time ?? 17.5, // terrain/'s default time of day
       seed: Math.max(0, Math.floor(Number(c.seed ?? 0)) || 0),
       ...sane(cam.date, cam.lat),
-      journey: Math.min(100, Math.max(0, Number.isFinite(Number(cam.journey)) ? Number(cam.journey) : 0)),
+      journey: Number.isFinite(journey) ? ((journey % 360) + 360) % 360 : 0,
     },
     view: { yaw: cam.yaw ?? 0, pitch: cam.pitch ?? 0, ...(cam.fov === undefined ? {} : { fov: cam.fov }) },
     notes,
