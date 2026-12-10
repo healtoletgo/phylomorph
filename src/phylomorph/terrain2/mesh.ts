@@ -125,10 +125,15 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
       const tn = Math.tan((view.fov * Math.PI) / 360);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, w, hgt);
+      gl.disable(gl.BLEND); // the pass sets its own state in full: the sky before it leaves none of ours
+      gl.disable(gl.CULL_FACE);
+      gl.disable(gl.SCISSOR_TEST);
+      gl.colorMask(true, true, true, true);
+      gl.depthMask(true);
       gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LEQUAL);
       gl.clearDepth(1);
-      gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
+      gl.clear(gl.DEPTH_BUFFER_BIT); // the colour is the sky's
       gl.useProgram(prog);
       gl.bindVertexArray(vao);
       shade.forEach((t, k) => {

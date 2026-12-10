@@ -1,6 +1,6 @@
 // The light of a time of day: the sun's (or moon's) direction and colour from the sky library's own functions, without its renderer.
 // Ambient (sky, ground, horizon) is a fixed neutral until the sky stage, dimmed by how far the sun is below the horizon.
-import * as A from '../terrain/vendor/atmosphere/atmosphere.js';
+import * as A from './sky/atmosphere.js';
 
 export type Light = {
   dir: [number, number, number];

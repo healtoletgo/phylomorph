@@ -6,7 +6,14 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["src/**", "!src/phylomorph/terrain", "scripts/**", "tests/**", "*.json"]
+    "includes": [
+      "src/**",
+      "!src/phylomorph/terrain",
+      "!src/phylomorph/terrain2/sky/atmosphere.js",
+      "scripts/**",
+      "tests/**",
+      "*.json"
+    ]
   },
   "formatter": {
     "enabled": true,

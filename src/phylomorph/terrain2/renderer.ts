@@ -13,6 +13,7 @@ import { createLevels } from './levels.ts';
 import { createMesh } from './mesh.ts';
 import { lakes, type Place, peak } from './places.ts';
 import { createShade } from './shade.ts';
+import { createSky } from './sky.ts';
 import { type Light, lightAt } from './sun.ts';
 
 const EYE = 1.7; // a standing person's eyes above the ground, metres
@@ -39,6 +40,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
   const levels = createLevels(gl, mark);
   const shade = createShade(gl, levels.textures);
   const mesh = createMesh(gl, levels.textures, shade.textures);
+  const sky = createSky(gl, canvas, () => draw());
   let light: Light = lightAt(0);
   let baked = ''; // the sun the shade was last baked for
   let lastBake = -1e9;
@@ -79,7 +81,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     const at = resolve(config.place, found);
     notes.length = 0;
     notes.push(
-      'ambient light is a fixed neutral until the sky stage (stage 7)',
+      'ambient light is a fixed neutral until stage 7b',
       ...sv.notes,
       ...levels.bake(config.land, [at.x, at.z]).notes,
     );
@@ -120,7 +122,8 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
       canvas.width = w;
       canvas.height = h;
     }
-    gl.clearColor(0, 0, 0, 1); // black until the sky stage
+    sky.set(last?.sky as never, last?.time ?? 12);
+    sky.draw(view, eye[1] - Math.max(0, last?.sea ?? 0));
     mesh.draw(eye[1], [eye[0], eye[2]], light, view, w, h);
   };
 
@@ -176,17 +179,26 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     view: () => view,
     draw,
     /** ms per frame, median of n, each read back so the GPU has finished */
-    perf(n = 30): { draw: number } {
+    perf(n = 30): { draw: number; sky: number } {
       const px = new Uint8Array(4);
-      const t: number[] = [];
-      for (let i = 0; i < n; i++) {
-        const a = performance.now();
-        draw();
-        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-        t.push(performance.now() - a);
-      }
-      t.sort((x, y) => x - y);
-      return { draw: Number((t[t.length >> 1] ?? 0).toFixed(1)) };
+      const med = (f: () => void) => {
+        const t: number[] = [];
+        for (let i = 0; i < n; i++) {
+          const a = performance.now();
+          f();
+          gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+          t.push(performance.now() - a);
+        }
+        t.sort((x, y) => x - y);
+        return Number((t[t.length >> 1] ?? 0).toFixed(1));
+      };
+      const all = med(draw);
+      // the sky pass alone: the same frame with only the sky drawn
+      const only = med(() => {
+        sky.set(last?.sky as never, last?.time ?? 12);
+        sky.draw(view, eye[1] - Math.max(0, last?.sea ?? 0));
+      });
+      return { draw: all, sky: only };
     },
     /** estimate of GPU memory (MB): the canvas's colour buffer for now */
     mem(): { total: number } {

@@ -9,4 +9,10 @@ declare module '*/atmosphere.js' {
   // biome-ignore lint/suspicious/noExplicitAny: as above
   export const celestialLights: (s: any, cam: any, n: number) => any;
   export const DEFAULT_CAMERA: unknown;
+  // biome-ignore lint/suspicious/noExplicitAny: as above
+  export const WEATHER_PRESETS: Record<string, any>;
+  // biome-ignore lint/suspicious/noExplicitAny: as above
+  export const AtmosphereRenderer: any;
+  // biome-ignore lint/suspicious/noExplicitAny: as above
+  export const StateAnimator: any;
 }
