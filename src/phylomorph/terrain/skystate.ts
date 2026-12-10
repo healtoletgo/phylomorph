@@ -8,8 +8,15 @@ import { CELESTIAL_PRESETS as CELESTIAL, resolveCelestial } from './sky/celestia
 import { resolveWeather, WEATHER_PRESETS as WEATHER } from './sky/weather.ts';
 import { DEFAULT_DATE, heaven } from './when.ts';
 
-// biome-ignore lint/suspicious/noExplicitAny: the presets are the library's tables, read by name
-export const WEATHER_PRESETS: Record<string, any> = WEATHER;
+/** the haze's greatest visibility (km), the sheet's slider's end: Clear's (Shawn, 2026-12-10: clear is the most one can see) */
+export const MAX_VISIBILITY_KM = 300;
+/** the weather a sky gets when it names none: Clear */
+export const DEFAULT_WEATHER = 'clear';
+// biome-ignore lint/suspicious/noExplicitAny: the presets are the library's tables, read by name (Clear at the greatest visibility; the library's own says 45 km)
+export const WEATHER_PRESETS: Record<string, any> = {
+  ...WEATHER,
+  clear: { ...WEATHER.clear, visibility: MAX_VISIBILITY_KM },
+};
 // biome-ignore lint/suspicious/noExplicitAny: as above
 export const CELESTIAL_PRESETS: Record<string, any> = CELESTIAL;
 
@@ -63,21 +70,20 @@ const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
 /** the first terrain page's SKY_DEFAULT.celestial: a dark site with a little aurora and meteors; a config's own values lay over it */
 export const CELESTIAL_DEFAULT = { bortle: 2, meteors: 3000, radiant: null, aurora: 0.5 };
-/** the haze's visibility (km) when a sky names no weather's own: the one number the sky draws and the sheet shows */
-export const DEFAULT_VISIBILITY_KM = 30;
 const celestialOf = (c: unknown) =>
   c === undefined ? CELESTIAL_DEFAULT : typeof c === 'string' || c === null ? c : { ...CELESTIAL_DEFAULT, ...c };
 
 /** the sky for a config and an hour. As the first terrain page: the clouds are of dry weather (the sky is drawn dry), rain and snow are the weather's own */
 export function skyStateOf(sky: SkyConfig, hours: number, date = DEFAULT_DATE, lat = 40): SkyState {
-  const preset = typeof sky?.weather === 'string' ? WEATHER_PRESETS[sky.weather] : sky?.weather;
+  const named = sky?.weather ?? DEFAULT_WEATHER;
+  const preset = typeof named === 'string' ? WEATHER_PRESETS[named] : named;
   const h = ((hours % 24) + 24) % 24;
   const sky3 = heaven(date, h, lat);
   const sun = sky3.sun;
   // as the first terrain page: dry, but with the sun up and rain falling a trace of rain (the least that shows the whole bow; the sky's drawing adds it to the light too). For 7d.3
   const bow = preset && preset['precipitationType'] !== 'snow' && preset['precipitation'] > 0.05 && sun.elevation > 0;
-  const dry = preset ? { ...preset, precipitation: bow ? RAINBOW_TRACE_MM : 0 } : sky?.weather;
-  const w = resolveWeather(dry ?? 'clear');
+  const dry = preset ? { ...preset, precipitation: bow ? RAINBOW_TRACE_MM : 0 } : named;
+  const w = resolveWeather(dry);
   const p = (preset ?? {}) as Partial<Record<string, number | string>>;
   const amount = Math.log10(1 + Number(p['precipitation'] ?? 0)) / Math.log10(101);
   const snowy = p['precipitationType'] === 'snow';
@@ -99,7 +105,7 @@ export function skyStateOf(sky: SkyConfig, hours: number, date = DEFAULT_DATE, l
     features: w.features,
     rain: snowy ? 0 : amount,
     snow: snowy ? amount : 0,
-    visibility: Number(p['visibility'] ?? DEFAULT_VISIBILITY_KM) * 1000,
+    visibility: Number(p['visibility'] ?? MAX_VISIBILITY_KM) * 1000,
     wind: w.wind,
     thunder: w.thunder,
     haze: w.haze,

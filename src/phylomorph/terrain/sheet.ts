@@ -10,7 +10,13 @@ import { openPicker, presetRow } from './picker.ts';
 import { type Entry, note, onProblem, problems, span } from './problems.ts';
 import type { Part } from './renderer.ts';
 import type { SkyConfig } from './skystate.ts';
-import { CELESTIAL_DEFAULT, CELESTIAL_PRESETS, DEFAULT_VISIBILITY_KM, WEATHER_PRESETS } from './skystate.ts';
+import {
+  CELESTIAL_DEFAULT,
+  CELESTIAL_PRESETS,
+  DEFAULT_WEATHER,
+  MAX_VISIBILITY_KM,
+  WEATHER_PRESETS,
+} from './skystate.ts';
 import { resolveStacks } from './sourcemap.ts';
 import { chip, clamp, copyButton, DONE_ICON, el, lit, slider as makeSlider, row } from './ui.ts';
 import { dayNumber, isoOf } from './when.ts';
@@ -51,14 +57,14 @@ const PRESETS = WEATHER_PRESETS;
 
 /** the weather's five values, from a preset's name or an object (a preset gives the ones it states) */
 const values = (w: unknown): W => {
-  // no weather named is the sky's own default: the clear preset's air, at the visibility the haze is drawn with
-  const p = (typeof w === 'string' ? PRESETS[w] : w) ?? { ...PRESETS['clear'], visibility: DEFAULT_VISIBILITY_KM };
+  // no weather named is Clear
+  const p = (typeof w === 'string' ? PRESETS[w] : w) ?? PRESETS[DEFAULT_WEATHER];
   return {
     cloudCover: p.cloudCover ?? 0,
     precipitation: p.precipitation ?? 0,
     precipitationType: p.precipitationType ?? 'rain',
     windSpeed: p.windSpeed ?? 0,
-    visibility: p.visibility ?? DEFAULT_VISIBILITY_KM,
+    visibility: p.visibility ?? MAX_VISIBILITY_KM,
     thunder: p.thunder ?? 0,
   };
 };
@@ -83,8 +89,9 @@ const matching = (w: W): string | undefined =>
 // logarithmic sliders (a position 0..100): precipitation 0 then 0.1 to 100 mm/h; visibility 50 m to 300 km
 const mmOf = (pos: number) => (pos <= 0 ? 0 : 0.1 * 1000 ** ((pos - 1) / 99));
 const posOfMm = (mm: number) => (mm < 0.05 ? 0 : 1 + (99 * Math.log10(Math.min(mm, 100) / 0.1)) / 3);
-const kmOf = (pos: number) => 0.05 * 6000 ** (pos / 100);
-const posOfKm = (km: number) => (100 * Math.log10(clamp(km, 0.05, 300) / 0.05)) / Math.log10(6000);
+const kmOf = (pos: number) => 0.05 * (MAX_VISIBILITY_KM / 0.05) ** (pos / 100);
+const posOfKm = (km: number) =>
+  (100 * Math.log10(clamp(km, 0.05, MAX_VISIBILITY_KM) / 0.05)) / Math.log10(MAX_VISIBILITY_KM / 0.05);
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 export function createSheet(page: Page) {
