@@ -138,7 +138,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     sky.scale = skyScale();
     sky.set(last?.sky as never, last?.time ?? 12);
     sky.draw(view, eye[1] - Math.max(0, last?.sea ?? 0));
-    mesh.draw(eye[1], [eye[0], eye[2]], light, view, w, h, sky);
+    mesh.draw(eye[1], [eye[0], eye[2]], light, view, w, h, sky, last?.sea ?? 0, sky.water());
   };
 
   /** keeps the last config and records what changed against it */

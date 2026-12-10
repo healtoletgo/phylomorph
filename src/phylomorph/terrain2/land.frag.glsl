@@ -1,6 +1,8 @@
 // The land's colour: terrain/'s TERRAIN_FS formulas (albedo, sun, cast shadow, cavity, sky/ground/horizon light, fill), reading the baked
 // shade (normal x, z, shadow, cavity) of the finest level that covers the pixel, blended into the next near its edge. The ambient light is the sky's own (its cube's mips). No haze or weather yet.
 in vec2 vXZ;
+in float vA;
+in vec3 vP;
 uniform vec2 uOrg;
 uniform vec3 uSun, uSunCol;
 uniform sampler2D uAmb; // the sky's light, 3x1 linear: sky, ground, horizon (from the sky cube's coarse mips)
@@ -12,6 +14,7 @@ vec4 grab(int k, vec2 xz, float fw) {
   return lv(k, (xz - uOrg) / EXT[k] + 0.5, max(0.0, log2(fw * RES[k] / EXT[k])));
 }
 void main() {
+  if (vA < 0.0) discard; // under the water's surface (lowered by the same curve): the water covers it
   float fw = length(fwidth(vXZ));
   vec2 d = abs(vXZ - uOrg);
   float m = max(d.x, d.y);

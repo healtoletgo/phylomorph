@@ -59,15 +59,25 @@ uniform float uEyeY; // the eye's height
 uniform vec3 uRight, uUp, uFwd; // the view: the camera's axes
 uniform vec2 uScale; // 1 / (aspect tan(fov/2)), 1 / tan(fov/2)
 uniform float uFc; // log depth: 2 / log2(far + 1)
+uniform float uSea; // the sea's level
 layout(location = 0) in float aH; // baked: the height
 out vec2 vXZ;
+out float vA; // the height above the sea: the land is not drawn where it is negative (the water covers it)
+out vec3 vP; // metres from the eye
 
 void main() {
   float r, fp, edge;
   vec2 rel = place(r, fp, edge);
   float skirt = edge * (0.012 * r + 1.0); // the first and last row hang below the surface, closing the seam with the next band
   vXZ = uOrg + rel;
-  vec3 p = vec3(rel.x, aH - curve(r) - skirt - uEyeY, rel.y);
+#ifdef WATER
+  float h = uSea; // the sea is the same rings, flat at its level and lowered by the same curve
+#else
+  float h = aH;
+#endif
+  vA = aH - uSea;
+  vec3 p = vec3(rel.x, h - curve(r) - skirt - uEyeY, rel.y);
+  vP = p;
   float w = dot(p, uFwd); // distance along the view
   vec2 c = vec2(dot(p, uRight) * uScale.x, dot(p, uUp) * uScale.y);
   gl_Position = vec4(c, (log2(max(1e-6, 1.0 + w)) * uFc - 1.0) * w, w); // perspective: the divide by w makes far things small

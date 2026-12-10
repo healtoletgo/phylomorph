@@ -6,6 +6,7 @@ import frag from './land.frag.glsl';
 import vert from './land.vert.glsl';
 import { LEVELS } from './levels.ts';
 import type { Light } from './sun.ts';
+import waterFrag from './water.frag.glsl';
 
 export const R_MAX = 300000; // the visible radius, metres: fixed
 const NA = 384; // segments round in the first band
@@ -14,11 +15,11 @@ const EDGES = [3000, 15000, 75000]; // where a band hands over to the next (half
 type V3 = [number, number, number];
 type Band = { n: number; nb: number; il: number; rs: number; q: number; first: number; count: number };
 
-const header = (bake: boolean, fragment = false) => {
+const header = (bake: boolean, fragment = false, water = false) => {
   const f = (a: number[]) => a.map((v) => v.toFixed(1)).join(', ');
   const pick = (name: string, how: string) =>
     `${how} ${name}(int k, ${bake ? 'ivec2 p' : 'vec2 uv, float lod'}) {\n${LEVELS.map((_, k) => `  if (k == ${k}) return ${bake ? `texelFetch(uL[${k}], p, 0).x` : `textureLod(uS[${k}], uv, lod)`};`).join('\n')}\n  return ${how}(0.0);\n}\n`;
-  const defs = `${bake ? '#define BAKE\n' : ''}const float EXT[10] = float[10](${f(LEVELS.map((l) => l.ext))});
+  const defs = `${bake ? '#define BAKE\n' : ''}${water ? '#define WATER\n' : ''}const float EXT[10] = float[10](${f(LEVELS.map((l) => l.ext))});
 const float RES[10] = float[10](${f(LEVELS.map((l) => l.res))});
 uniform sampler2D ${bake ? 'uL' : 'uS'}[10];
 ${bake ? pick('texel', 'float') : fragment ? pick('lv', 'vec4') : ''}`;
@@ -51,6 +52,8 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
   }
   const tris = idx.length / 3;
   const prog = program(gl, header(false) + vert, header(false, true) + frag, 'land');
+  const wprog = program(gl, header(false, false, true) + vert, header(false, true, true) + waterFrag, 'water');
+  const uw = locations(gl, wprog);
   const baker = program(gl, header(true) + vert, `${header(true)}void main() {}`, 'bake', ['bH']);
   const u = locations(gl, prog);
   const ub = locations(gl, baker);
@@ -113,6 +116,8 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
       w: number,
       hgt: number,
       skyTex: { ambient: WebGLTexture; cube: WebGLTexture },
+      sea: number,
+      wx: Record<string, number>,
     ) {
       const yaw = (view.yaw * Math.PI) / 180;
       const pit = (view.pitch * Math.PI) / 180;
@@ -153,6 +158,7 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
       gl.uniform1i(u('uCube'), 11);
       gl.activeTexture(gl.TEXTURE0);
       gl.uniform1f(u('uEyeY'), eyeY);
+      gl.uniform1f(u('uSea'), sea);
       gl.uniform3fv(u('uRight'), right);
       gl.uniform3fv(u('uUp'), up);
       gl.uniform3fv(u('uFwd'), fwd);
@@ -163,6 +169,28 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
       bands.forEach((b, i) => {
         gl.vertexAttribPointer(0, 1, gl.FLOAT, false, 0, offs[i] as number);
         bandUniforms(u, b);
+        gl.drawElements(gl.TRIANGLES, b.count, gl.UNSIGNED_INT, b.first * 4);
+      });
+      // the sea after the land, the same rings flat at its level (no depth offset: at a grazing angle it would push the far water behind the land)
+      gl.useProgram(wprog);
+      gl.uniform3fv(uw('uSun'), light.dir);
+      gl.uniform3fv(uw('uSunCol'), light.sun);
+      gl.uniform2f(uw('uOrg'), org[0], org[1]);
+      gl.uniform1i(uw('uAmb'), 10);
+      gl.uniform1i(uw('uCube'), 11);
+      gl.uniform1f(uw('uEyeY'), eyeY);
+      gl.uniform1f(uw('uSea'), sea);
+      gl.uniform3fv(uw('uRight'), right);
+      gl.uniform3fv(uw('uUp'), up);
+      gl.uniform3fv(uw('uFwd'), fwd);
+      gl.uniform2f(uw('uScale'), hgt / w / tn, 1 / tn);
+      gl.uniform1f(uw('uFc'), 2 / Math.log2(R_MAX * 1.5 + 1));
+      gl.uniform1f(uw('uPxAng'), (view.fov * Math.PI) / 180 / hgt);
+      for (const k of ['t', 'wind', 'rain', 'cover', 'bortle', 'starF', 'day', 'sunVis'] as const)
+        gl.uniform1f(uw(`u_${k}`), wx[k] ?? 0);
+      bands.forEach((b, i) => {
+        gl.vertexAttribPointer(0, 1, gl.FLOAT, false, 0, offs[i] as number);
+        bandUniforms(uw, b);
         gl.drawElements(gl.TRIANGLES, b.count, gl.UNSIGNED_INT, b.first * 4);
       });
       gl.bindBuffer(gl.ARRAY_BUFFER, null);

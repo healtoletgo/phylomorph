@@ -246,6 +246,21 @@ export function createSky(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement,
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.depthMask(true);
     },
+    /** what the sea reads of the sky: the clock, wind, rain, cloud cover, the star field's gate (deep night) and the sun's visibility */
+    water(): Record<string, number> {
+      const s = anim.current;
+      const se = Math.sin(s.sunElevation);
+      return {
+        t: (performance.now() / 1000) % 4096,
+        wind: s.wind,
+        rain: s.rain,
+        cover: s.cloudCover,
+        bortle: s.celestial?.bortle ?? 6,
+        starF: 1 - smooth01(-0.22, -0.08, se),
+        day: smooth01(-0.17, 0.14, se),
+        sunVis: 1 - smooth01(0.55, 0.95, s.cloudCover),
+      };
+    },
     /** the sky's day (0 night, 1 day), as the land's colours use it */
     day: () => smooth01(-0.17, 0.14, Math.sin(anim.current.sunElevation)),
     state() {
