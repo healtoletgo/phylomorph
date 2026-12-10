@@ -28,28 +28,20 @@ export function createCompass(src: Source) {
     const fade = (x: number) => clamp((Math.min(x, w - x) - 14) / 36, 0, 1);
     c.lineCap = 'round';
     c.textAlign = 'center';
-    c.textBaseline = 'alphabetic';
+    c.textBaseline = 'middle';
     c.strokeStyle = '#fff';
     c.fillStyle = '#fff';
     c.lineWidth = 1.4;
-    for (let d = Math.floor((hd - 92) / 5) * 5; d <= hd + 92; d += 5) {
+    for (let d = Math.floor((hd - 135) / 45) * 45; d <= hd + 135; d += 45) {
+      // the eight directions, no ticks
       const x = w / 2 + (d - hd) * ppd;
       const e = fade(x);
       if (e <= 0) continue;
       const n = ((d % 360) + 360) % 360;
       const card = n % 90 === 0;
-      const inter = n % 45 === 0;
-      const ten = n % 15 === 0;
-      c.globalAlpha = e * (card ? 0.95 : ten ? 0.8 : 0.45);
-      c.beginPath();
-      c.moveTo(x, 0);
-      c.lineTo(x, card ? 7 : inter ? 6 : ten ? 4 : 2.5);
-      c.stroke();
-      if (inter) {
-        c.font = card ? '600 13px system-ui, sans-serif' : '11px system-ui, sans-serif';
-        c.globalAlpha = e * (card ? 1 : 0.75);
-        c.fillText(['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][n / 45] ?? '', x, s.h - 5);
-      }
+      c.font = card ? '600 13px system-ui, sans-serif' : '11px system-ui, sans-serif';
+      c.globalAlpha = e * (card ? 1 : 0.75);
+      c.fillText(['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][n / 45] ?? '', x, s.h / 2 + 1);
     }
     c.globalAlpha = 1;
     hit = [];

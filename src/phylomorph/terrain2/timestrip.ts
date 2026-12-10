@@ -32,10 +32,16 @@ const skyAt = (hr: number) => {
   return [m(r0, r1), m(g0, g1), m(b0, b1)] as const;
 };
 const css = ([r, g, b]: readonly number[]) => `rgb(${r},${g},${b})`;
-/** the hours' ink over the ribbon at `hr`: dark over the light colours of the day, white over the night's */
+/** the hours' ink over the ribbon at `hr`: black or white, whichever contrasts more with the colour beneath (WCAG relative luminance;
+ * the better of the two is never under 4.6 to 1) */
 const inkAt = (hr: number) => {
+  const lin = (byte: number) => {
+    const v = byte / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
   const [r, g, b] = skyAt(((hr % 24) + 24) % 24);
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 120 ? '#0e1620' : '#f3f6f9';
+  const l = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  return (l + 0.05) / 0.05 > 1.05 / (l + 0.05) ? '#000' : '#fff';
 };
 
 export function createTimeStrip(src: Source) {
@@ -66,26 +72,18 @@ export function createTimeStrip(src: Source) {
       c.fillRect(x, 0, 2, h);
     }
     c.textAlign = 'center';
-    c.textBaseline = 'alphabetic';
+    c.textBaseline = 'middle';
     c.font = '11px system-ui, sans-serif';
     c.lineWidth = 1;
     for (let k = Math.floor((at - w / 2 / PER - 1) * n); k <= (at + w / 2 / PER + 1) * n; k++) {
       const x = w / 2 + (k / n - at) * PER;
       if (x < -30 || x > w + 30) continue;
-      const major = ((k % 3) + 3) % 3 === 0;
+      if (((k % 3) + 3) % 3 !== 0) continue; // every third hour, labelled; no ticks
       const e = edge(x);
-      const ink = inkAt(k);
-      c.fillStyle = ink;
-      c.strokeStyle = ink;
-      c.globalAlpha = (major ? 0.9 : 0.45) * (0.3 + 0.7 * e);
-      c.beginPath();
-      c.moveTo(x, h);
-      c.lineTo(x, h - (major ? 4 : 2.5));
-      c.stroke();
-      if (major && e > 0.03) {
-        c.globalAlpha = 0.9 * e; // under the mark too: the mark lies over it
-        c.fillText(clock(k, false), x, h - 8);
-      }
+      if (e <= 0.03) continue;
+      c.fillStyle = inkAt(k);
+      c.globalAlpha = e; // under the needle too: the needle lies over it
+      c.fillText(clock(k, false), x, h / 2 + 1);
     }
     c.shadowBlur = 0;
     c.globalAlpha = 1;
