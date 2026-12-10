@@ -23,6 +23,7 @@ export type Pick = {
   done?: () => void;
 };
 
+const SLIDE = 240; // ms: the picker slides up from the bottom edge as it opens, and back down as it closes (index.html .picker)
 let shut: (() => void) | null = null;
 export const pickerOpen = () => shut !== null;
 
@@ -63,7 +64,10 @@ export function openPicker(p: Pick): void {
   const end = (keep: boolean) => {
     clearTimeout(timer);
     shut = null;
-    root.remove();
+    // it slides back down, then goes; inert at once, so a tap during the slide reaches what is behind it
+    root.inert = true;
+    root.classList.add('going');
+    setTimeout(() => root.remove(), SLIDE);
     removeEventListener('keydown', key, true);
     clear();
     if (keep && seen) p.keep(seen.id);
