@@ -28,6 +28,10 @@ const stored = (): number | null => {
   }
 };
 
+/** the governor's own moves, kept for the bench's report: `at` is seconds since the page opened, `ms` the median frame time (GPU's with a timer, else the frame interval) over the window `n` samples wide */
+export type Move = { at: number; from: number; to: number; why: 'start' | 'slow' | 'fast'; ms: number; n: number };
+export type Moves = { where: string; timer: boolean; moves: Move[] };
+
 type Timer = { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number };
 
 export function createGovernor(gl: WebGL2RenderingContext, touch: boolean, change: () => void) {
@@ -41,10 +45,20 @@ export function createGovernor(gl: WebGL2RenderingContext, touch: boolean, chang
   let lastChange = -1e9;
   let lastRise = -1e9;
   let prev = -1e9;
+  const moves: Move[] = [{ at: 0, from: tier, to: tier, why: 'start', ms: 0, n: 0 }];
   let open: WebGLQuery | null = null;
   const waiting: WebGLQuery[] = [];
 
-  const set = (t: number, now: number) => {
+  const set = (t: number, now: number, why?: Move['why'], ms = 0, n = 0) => {
+    if (why)
+      moves.push({
+        at: Number((now / 1000).toFixed(1)),
+        from: tier,
+        to: Math.max(0, Math.min(TIERS.length - 1, t)),
+        why,
+        ms: Number(ms.toFixed(1)),
+        n,
+      });
     tier = Math.max(0, Math.min(TIERS.length - 1, t));
     samples = [];
     lastChange = now;
@@ -65,7 +79,7 @@ export function createGovernor(gl: WebGL2RenderingContext, touch: boolean, chang
     const d = within(DROP_MS);
     if (d.length >= 8 && median(d) > budget && tier < TIERS.length - 1) {
       if (now - lastRise < 30000) ceiling = Math.max(ceiling, tier + 1);
-      set(tier + 1, now);
+      set(tier + 1, now, 'slow', median(d), d.length);
       return;
     }
     // without a timer the interval cannot show headroom (a display holds it at the budget): rises there wait a minute
@@ -73,7 +87,7 @@ export function createGovernor(gl: WebGL2RenderingContext, touch: boolean, chang
     if (now - lastChange >= (timer ? RISE_MS : 60000) && r.length >= (timer ? 20 : 120)) {
       if (median(r) < BUDGET_MS * RISE_UNDER && tier > ceiling) {
         lastRise = now;
-        set(tier - 1, now);
+        set(tier - 1, now, 'fast', median(r), r.length);
       }
     }
   };
@@ -84,6 +98,10 @@ export function createGovernor(gl: WebGL2RenderingContext, touch: boolean, chang
     },
     get knobs(): Knobs {
       return TIERS[tier] as Knobs;
+    },
+    /** the moves so far (the page's start tier first) */
+    get history(): Moves {
+      return { where: 'governor.ts push(), run from gov.end() after every frame drawn', timer: !!timer, moves };
     },
     get pinned() {
       return pinned;

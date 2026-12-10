@@ -7,6 +7,8 @@ export type Spread = { p50: number; p90: number; n: number };
 export type PassTimes = {
   timer: boolean;
   passes: Record<string, Spread>;
+  /** each pass and the whole frame ('frame') timed on the CPU clock around a sync fence: an estimate, with no GPU timer needed */
+  sync: Record<string, Spread>;
   frame: Spread;
   disjoint: number;
   unread: number;
@@ -25,6 +27,28 @@ export function createPasses(gl: WebGL2RenderingContext) {
   let disjoint = 0;
   let waiting: { name: string; q: WebGLQuery; draw: number }[] = [];
   let by = new Map<string, number[]>();
+  let syncBy = new Map<string, number[]>();
+  let frameAt = 0;
+  const px = new Uint8Array(16);
+  const px32 = new Float32Array(4);
+  const px16 = new Uint16Array(4);
+  /** waits for the GPU to finish what is queued: gl.finish, and a 1-pixel read of what is bound (WebKit may treat finish as a flush only) */
+  const fence = () => {
+    gl.finish();
+    if (gl.checkFramebufferStatus(gl.READ_FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) return;
+    const bound = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING);
+    const f = bound ? (gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) as number) : gl.RGBA;
+    const t = bound ? (gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) as number) : gl.UNSIGNED_BYTE;
+    if (f !== gl.RGBA) return;
+    if (t === gl.UNSIGNED_BYTE) gl.readPixels(0, 0, 1, 1, f, t, px);
+    else if (t === gl.FLOAT) gl.readPixels(0, 0, 1, 1, f, t, px32);
+    else if (t === gl.HALF_FLOAT) gl.readPixels(0, 0, 1, 1, f, t, px16);
+  };
+  const addSync = (name: string, ms: number) => {
+    const l = syncBy.get(name) ?? [];
+    l.push(ms);
+    syncBy.set(name, l);
+  };
   let whole = new Map<number, number>(); // a frame's passes summed
   /** the queries the GPU has finished (a disjoint one is thrown away) */
   const poll = () => {
@@ -51,16 +75,40 @@ export function createPasses(gl: WebGL2RenderingContext) {
     /** a frame begins: its passes are summed together */
     frame() {
       draw++;
+      if (on) {
+        fence();
+        frameAt = performance.now();
+      }
+    },
+    /** the frame's draw calls are done: its synchronous total */
+    done() {
+      if (!on) return;
+      fence();
+      addSync('frame', performance.now() - frameAt);
     },
     /** runs `f`, timed as `name` while on */
     time<T>(name: string, f: () => T): T {
-      if (!on || !ext) return f();
+      if (!on) return f();
+      if (!ext) {
+        fence();
+        const t0 = performance.now();
+        try {
+          return f();
+        } finally {
+          fence();
+          addSync(name, performance.now() - t0);
+        }
+      }
+      fence();
+      const t0 = performance.now();
       const q = gl.createQuery() as WebGLQuery;
       gl.beginQuery(ext.TIME_ELAPSED_EXT, q);
       try {
         return f();
       } finally {
         gl.endQuery(ext.TIME_ELAPSED_EXT);
+        fence();
+        addSync(name, performance.now() - t0);
         waiting.push({ name, q, draw });
         poll();
       }
@@ -69,6 +117,7 @@ export function createPasses(gl: WebGL2RenderingContext) {
       on = true;
       waiting = [];
       by = new Map();
+      syncBy = new Map();
       whole = new Map();
       disjoint = 0;
     },
@@ -85,7 +134,9 @@ export function createPasses(gl: WebGL2RenderingContext) {
       for (const w of waiting) gl.deleteQuery(w.q);
       const passes: Record<string, Spread> = {};
       for (const [k, v] of by) passes[k] = spread(v);
-      return { timer: !!ext, passes, frame: spread([...whole.values()]), disjoint, unread };
+      const sync: Record<string, Spread> = {};
+      for (const [k, v] of syncBy) sync[k] = spread(v);
+      return { timer: !!ext, passes, sync, frame: spread([...whole.values()]), disjoint, unread };
     },
   };
 }

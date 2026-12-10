@@ -14,7 +14,7 @@ export type State = {
 };
 
 import { aim, breathe, createFrame, R_MAX } from './frame.ts';
-import { createGovernor } from './governor.ts';
+import { createGovernor, type Moves } from './governor.ts';
 import { createLevels } from './levels.ts';
 import { TOUCH } from './math.ts';
 import { createMesh, header } from './mesh.ts';
@@ -252,6 +252,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     passes.time('land', () => mesh.draw(frame, sky));
     passes.time('fall', () => fall.draw(frame));
     if (wet) passes.time('veil', () => veil.end(frame));
+    passes.done();
     gov.end(a);
     busyMs += performance.now() - a;
   };
@@ -372,6 +373,10 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
         lastAt = ms;
         draw(ms / 1000);
       }
+    },
+    /** every tier the governor chose on its own this session: when, from which to which, and the frame times behind it */
+    governor(): Moves {
+      return gov.history;
     },
     /** the tier: read, or pin one (null lets the governor run again) */
     tier(pin?: number | null) {

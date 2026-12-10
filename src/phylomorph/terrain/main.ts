@@ -426,18 +426,10 @@ const bench = async () => {
   const tour: Stop[] = [
     { name: 'day', set: () => set({ time: 13 }) },
     { name: 'night', set: () => set({ time: 23 }) },
-    { name: 'rain', set: () => set({ time: 13, sky: { weather: 'rain' } }) },
     { name: 'peak, looking down', set: () => set({ time: 13, place: 'peak' }, { pitch: -35 }) },
     { name: 'above', set: () => set({ time: 13, place: 'above' }, { pitch: -89, zoom: widest() }) },
-    {
-      name: 'journey',
-      set: () => set({ time: 23 }),
-      each: (i, n) => {
-        if (i >= 0) apply({ journey: (360 * i) / n });
-      },
-    },
   ];
-  const running = notice('hint', 'Running the bench: about a minute. Please leave the page alone.', { ms: 120000 });
+  const running = notice('hint', 'Running the bench: about 40 s. Please leave the page alone.', { ms: 120000 });
   try {
     benchResult = await runBench(r, canvas, tour, () => marks);
     for (const l of lines(benchResult)) note(l);
@@ -450,4 +442,7 @@ const bench = async () => {
     look(was.view);
   }
 };
-w['__bench'] = bench;
+w['__bench'] = async () => {
+  await bench();
+  return { result: benchResult, messages: log.map(line) };
+};
