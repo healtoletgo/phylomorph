@@ -1,7 +1,32 @@
 // Hard-coded starting points for the page's config language (see debug / copy for the format). No saving in the page.
 // config := { version: 6, land, sea, haze, sky, camera }; land := [ step, ... ] (the first step a source); step := { op, seed?, ...values, with?: land }
 // Lengths and heights are in metres (sea is the water level), angles in degrees; a cone or island is put by distance and angle.
+const FAR = [{ op: 'flat', level: 1 }, { op: 'carve', depth: 1, with: [{ op: 'island', distance: 0, angle: 0, radius: 20000, falloff: 1, height: 1 }] }]; // 0 at the middle, 1 from 20 km out
+const MID = [{ op: 'flat', level: 1 }, { op: 'carve', depth: 1, with: [{ op: 'island', distance: 0, angle: 0, radius: 11000, falloff: 1, height: 1 }] }]; // 0 at the middle, 1 from 11 km out
+const NEAR = [{ op: 'flat', level: 1 }, { op: 'carve', depth: 1, with: [{ op: 'island', distance: 0, angle: 0, radius: 2500, falloff: 1, height: 1 }] }]; // 0 at the middle, 1 from 2.5 km out
 const TEMPLATES = [
+  { name: 'Hill in a ring of mountains', config: {
+    version: 6,
+    land: [
+      { op: 'noise', seed: 7, type: 'gradient', scale: 600, octaves: 4, gain: 0.5, height: 200 },
+      { op: 'multiply', strength: 1, with: NEAR },
+      { op: 'union', how: 'sum', softness: 0, lands: [
+        [{ op: 'flat', level: 80 }, { op: 'multiply', strength: 1, with: [{ op: 'island', distance: 0, angle: 0, radius: 420, falloff: 1, height: 1 }] }],
+        [
+          { op: 'noise', seed: 5, type: 'gradient', scale: 1800, octaves: 5, gain: 0.5, ridge: 0.4, height: 450 },
+          { op: 'multiply', strength: 1, with: MID },
+        ],
+        [
+          { op: 'noise', seed: 3, type: 'gradient', scale: 5000, octaves: 6, gain: 0.5, ridge: 0.8, peaks: 0.3, height: 2600 },
+          { op: 'gullies', seed: 0, scale: 400, octaves: 5, gain: 0.5, depth: 90, sharpness: 0.7, branching: 0.8, slope: 8 },
+          { op: 'multiply', strength: 1, with: FAR },
+          { op: 'multiply', strength: 1, with: FAR },
+        ],
+      ] },
+    ],
+    sea: -100,
+    camera: { mode: 'walk', yaw: 0, pitch: 0, time: 17.5, place: 'centre' },
+  } },
   { name: 'Shawn\'s favourite: scattered cones', config: {
     version: 6,
     land: [
