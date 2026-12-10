@@ -1,35 +1,97 @@
-// Problems: anything that would leave the page black and silent is kept (for the badge, the report and __state().notes). A fatal one
-// (no graphics) also shows in the message bar.
+// Messages: one log of errors and notes, kept on the device. A repeat is the same entry, counted. The log is capped (100 entries,
+// 64 KB): when full the oldest go, notes before errors. It is saved as it changes, so after a crash or a reload the last session's
+// messages are still there (`previous`). A fatal error (no graphics) is also said in the message bar; any other new error in a toast.
 import { say } from './message.ts';
 import { toast } from './toast.ts';
 
+export type Entry = { t: number; last: number; n: number; lv: 'err' | 'note'; msg: string };
+
+const KEY = 'terrain2-log';
+const MAX = 100;
+const BYTES = 65536;
+
+/** the last session's messages, as it left them */
+export let previous: Entry[] = [];
+try {
+  previous = JSON.parse(localStorage.getItem(KEY) ?? '[]');
+} catch {}
+/** this session's messages, oldest first */
+export const log: Entry[] = [];
+/** this session's errors, each once (the button's red dot counts them) */
 export const problems: string[] = [];
 const listeners: (() => void)[] = [];
 
-/** calls `f` whenever a problem is recorded */
+/** calls `f` whenever the log changes */
 export const onProblem = (f: () => void): void => {
   listeners.push(f);
 };
 
-/** records a problem; a fatal one is also said in the message bar, with its way out */
-export function problem(text: string, fatal = false): void {
-  if (problems.includes(text)) return;
-  problems.push(text);
-  if (fatal) say(text, [['Reload', () => location.reload()]]);
-  else toast(text); // an error is said for a moment; all of them stay in Messages
+/** adds a message, or counts a repeat; true if it is new. `count` false: a repeat is not counted (a note read again from state) */
+function record(lv: Entry['lv'], text: string, count = true): boolean {
+  const msg = text.slice(0, 300);
+  const now = Date.now();
+  const same = log.find((e) => e.lv === lv && e.msg === msg);
+  if (same) {
+    if (!count) return false;
+    same.n++;
+    same.last = now;
+    log.splice(log.indexOf(same), 1);
+    log.push(same);
+  } else log.push({ t: now, last: now, n: 1, lv, msg });
+  let bytes = JSON.stringify(log).length;
+  while (log.length > MAX || bytes > BYTES) {
+    const i = Math.max(
+      0,
+      log.findIndex((e) => e.lv === 'note'),
+    );
+    bytes -= JSON.stringify(log[i]).length;
+    log.splice(i, 1);
+  }
+  try {
+    localStorage.setItem(KEY, JSON.stringify(log));
+  } catch {}
   for (const f of listeners) f();
+  return !same;
+}
+try {
+  localStorage.setItem(KEY, '[]'); // this session starts empty; the last is in `previous`
+} catch {}
+
+/** records an error; a new one is said: a fatal one in the message bar, with its way out, any other in a toast */
+export function problem(text: string, fatal = false): void {
+  if (!problems.includes(text)) problems.push(text);
+  if (!record('err', text)) return;
+  if (fatal) say(text, [['Reload', () => location.reload()]]);
+  else toast(text);
 }
 
-/** a limit that is not a failure (a filter or an extension the device lacks, and what is done instead): kept in the notes only */
+/** records a note, once (a repeat is not counted) */
+export const note = (text: string): void => {
+  record('note', text, false);
+};
+
+/** a limit that is not a failure (a filter or an extension the device lacks, and what is done instead): a note */
 export const limits: string[] = [];
 export const limit = (text: string): void => {
   if (!limits.includes(text)) limits.push(text);
+  note(text);
 };
 
-addEventListener('error', (e) => problem(`error: ${e.message} (${(e.filename ?? '').split('/').pop()}:${e.lineno})`));
-addEventListener('unhandledrejection', (e) =>
-  problem(`error: ${e.reason instanceof Error ? e.reason.message : String(e.reason)}`),
+const two = (n: number) => String(n).padStart(2, '0');
+/** "Dec 10 4:23pm" */
+export const stamp = (ms: number): string => {
+  const d = new Date(ms);
+  const h = d.getHours();
+  return `${d.toLocaleString('en-US', { month: 'short' })} ${d.getDate()} ${h % 12 || 12}:${two(d.getMinutes())}${h < 12 ? 'am' : 'pm'}`;
+};
+/** one entry as a line of text: "Dec 10 4:23pm error: … ×20" */
+export const line = (e: Entry): string =>
+  `${stamp(e.t)}${e.n > 1 ? `–${stamp(e.last).split(' ')[2]}` : ''} ${e.lv === 'err' ? 'error' : 'note'}: ${e.msg}${e.n > 1 ? ` ×${e.n}` : ''}`;
+
+addEventListener('error', (e) =>
+  problem(`${e.message.replace(/^Uncaught (Error: )?/, '')} (${(e.filename ?? '').split('/').pop()}:${e.lineno})`),
 );
+addEventListener('unhandledrejection', (e) => problem(e.reason instanceof Error ? e.reason.message : String(e.reason)));
 
 /** reports a framebuffer that is not complete (named by what it draws) */
 export function complete(gl: WebGL2RenderingContext, name: string): void {

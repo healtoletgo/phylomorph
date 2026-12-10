@@ -510,6 +510,54 @@
       font-size: 32px;
       padding-bottom: 3px;
     }
+    /* the Messages row: the lead message on one line, the count small before the arrow; the whole row opens the page */
+    .msgrow {
+      cursor: pointer;
+    }
+    .msgrow .ctl {
+      flex-wrap: nowrap;
+    }
+    .msgrow .built {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .msgrow .count {
+      margin-left: auto;
+      min-width: 18px;
+      padding: 1px 5px;
+      border-radius: 9px;
+      background: var(--line);
+      color: var(--dim);
+      font-size: 11px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+    .msgrow .count:empty {
+      display: none;
+    }
+    .page.top .msgrow .ctl > .ico {
+      margin-left: 0;
+    }
+    .msg .at {
+      margin-right: 6px;
+      color: var(--dim);
+      font-size: 10.5px;
+      font-variant-numeric: tabular-nums;
+    }
+    .msg .times {
+      margin-left: 6px;
+      color: var(--dim);
+      font-size: 11px;
+    }
+    .msghead {
+      margin: 14px 0 2px;
+      color: var(--dim);
+      font-size: 12px;
+      font-weight: 500;
+    }
     .ico.reload.newer {
       color: var(--acc);
     }

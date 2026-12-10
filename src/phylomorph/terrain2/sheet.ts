@@ -4,7 +4,7 @@ import type { Config } from './config.ts';
 import { createLand } from './landrows.ts';
 import mark from './mark.svg';
 import { openPicker, presetRow } from './picker.ts';
-import { onProblem, problems } from './problems.ts';
+import { type Entry, onProblem, problems, stamp } from './problems.ts';
 import type { SkyConfig } from './skystate.ts';
 import { CELESTIAL_PRESETS, WEATHER_PRESETS } from './skystate.ts';
 import { chip, clamp, el, lit, slider as makeSlider, row } from './ui.ts';
@@ -16,7 +16,7 @@ export type Page = {
   setSky: (sky: NonNullable<SkyConfig>) => void;
   setLand: (patch: { land?: unknown; sea?: number; seed?: number }) => void;
   /** what the page has to say: errors (something failed) and notes (something was changed or done instead) */
-  messages: () => { errors: string[]; notes: string[] };
+  messages: () => { log: Entry[]; previous: Entry[] };
   /** the place and day of the sky */
   setWhen: (patch: { lat?: number; date?: string }) => void;
   /** the moon's age now, from the date (0 new, 0.5 full) */
@@ -475,28 +475,41 @@ export function createSheet(page: Page) {
   const msgSum = el('span', 'built');
   let newer = false; // a new version is out (checkNewer)
   let seenErrors = 0; // how many errors the Messages page has shown: past that, the button's dot is red
+  const RECENT = 10 * 60e3; // an error this recent is the summary, over any later note
+  /** one message: its time small, the text, a repeat's count at the end */
+  const msgEl = (e: Entry) => {
+    const p = el('p', e.lv === 'err' ? 'msg bad' : 'msg');
+    p.append(el('span', 'at', stamp(e.last)), document.createTextNode(e.msg));
+    if (e.n > 1) p.append(el('span', 'times', `×${e.n}`));
+    return p;
+  };
+  const msgCount = el('span', 'count');
   const fillMessages = () => {
-    const { errors, notes } = page.messages();
-    msgSum.textContent =
-      [
-        errors.length && `${errors.length} error${errors.length > 1 ? 's' : ''}`,
-        notes.length && `${notes.length} note${notes.length > 1 ? 's' : ''}`,
-      ]
-        .filter(Boolean)
-        .join(' · ') || 'None';
-    msgSum.classList.toggle('bad', errors.length > 0);
+    const { log, previous } = page.messages();
+    const err = log.findLast((e) => e.lv === 'err');
+    const lead = err && Date.now() - err.last < RECENT ? err : log.at(-1);
+    msgSum.textContent = lead ? lead.msg : 'None';
+    msgSum.classList.toggle('bad', lead?.lv === 'err');
+    msgCount.textContent = log.length ? (log.length > 99 ? '99+' : String(log.length)) : '';
+    const newest = (l: Entry[]) => l.slice().reverse().map(msgEl);
     msgs.replaceChildren(
-      ...(errors.length + notes.length
-        ? [...errors.map((t) => el('p', 'msg bad', t)), ...notes.map((t) => el('p', 'msg', t))]
-        : [el('p', 'msg', 'Nothing to say.')]),
+      ...(log.length ? newest(log) : [el('p', 'msg', 'Nothing to say.')]),
+      ...(previous.length ? [el('h3', 'msghead', 'Previous session'), ...newest(previous)] : []),
     );
-    if (body.classList.contains('deep') && title.textContent === 'Messages') seenErrors = errors.length;
+    if (body.classList.contains('deep') && title.textContent === 'Messages') seenErrors = problems.length;
     showBadge();
   };
   const msgRow = more('Messages', msgs, row('Messages', msgSum));
-  msgRow.querySelector('.ico')?.addEventListener('click', () => {
-    seenErrors = page.messages().errors.length;
+  msgRow.classList.add('msgrow');
+  const msgMore = msgRow.querySelector<HTMLButtonElement>('.ico.more');
+  msgMore?.before(msgCount);
+  msgMore?.addEventListener('click', () => {
+    seenErrors = problems.length;
     fillMessages();
+  });
+  // the whole row opens the page, not only its arrow
+  msgRow.addEventListener('click', (e) => {
+    if (e.target !== msgMore) msgMore?.click();
   });
   presets.append(msgRow);
   refreshers.push(fillMessages);

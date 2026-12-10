@@ -3,7 +3,7 @@ import { TEMPLATES } from '../terrain/templates.js';
 import { createCompass } from './compass.ts';
 import { type Config, toConfig, WIDEST } from './config.ts';
 import { clear, say } from './message.ts';
-import { limits, problems } from './problems.ts';
+import { limits, line, log, note, previous, problems } from './problems.ts';
 import { createRenderer } from './renderer.ts';
 import { createSheet } from './sheet.ts';
 import type { SkyConfig } from './skystate.ts';
@@ -303,17 +303,18 @@ const sheet = createSheet({
   },
   places: () => r.state().places.map((p) => p.label),
   built: __BUILT__,
-  messages: () => ({
-    errors: [...problems],
-    notes: [...start.notes, ...r.state().notes.filter((n) => !problems.includes(n))],
-  }),
+  messages: () => {
+    // the config's and the renderer's notes join the log when first seen
+    for (const n of [...start.notes, ...r.state().notes]) if (!problems.includes(n) && !limits.includes(n)) note(n);
+    return { log, previous };
+  },
   report: () => ({
     built: __BUILT__,
     config,
     view,
     state: r.state(),
-    problems,
-    limits,
+    messages: log.map(line),
+    previous: previous.map(line),
     perf: r.perf(10),
     userAgent: navigator.userAgent,
     window: [innerWidth, innerHeight, devicePixelRatio],
