@@ -117,9 +117,9 @@ export function createSkyState() {
   /** a new config or time: resolved here, once, and there at once */
   function set(sky: SkyConfig, hours: number) {
     target = resolve(sky, hours);
-    const hoursMoved = Math.abs(turn(target.hours - current.hours, 24));
+    const hoursMoved = turn(target.hours - current.hours, 24); // signed: back in time, the clouds go back
     if (!first) {
-      wind += hoursMoved * 0.25; // a scrubbed hour moves the clouds along, as the library's easer did
+      wind += hoursMoved * 0.25; // a scrubbed hour moves the clouds along, and back as the hour goes back
       evolution += hoursMoved * 0.06;
     }
     first = false;
