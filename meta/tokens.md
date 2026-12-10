@@ -56,3 +56,4 @@
 | 2026-12-10 | builder | gate headroom (shaders in smoke Chrome, sliced tour, rotation) | 86,923 | 32 calls |
 | 2026-12-10 | builder | Milky Way, grain and radiants turn with the sky (stage 4) | 113,381 | 32 calls |
 | 2026-12-10 | builder | texel cap lifted: mip level 1 read by plain texture() was the cause | 145,023 | 84 calls |
+| 2026-12-10 | builder | unminified builds, source maps, stacks to .ts, docs out of git | 82,361 | 35 calls |
