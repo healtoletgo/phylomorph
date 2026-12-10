@@ -6,7 +6,7 @@ export type State = {
   phase: string;
   eye: [number, number, number];
   places: { label: string; x: number; y: number; z: number }[];
-  sky: { k: number; size: number[]; cubeDraws: number; cubePerSecond: number };
+  sky: { compileMs: number; k: number; size: number[]; cubeDraws: number; cubePerSecond: number };
   notes: string[];
 };
 

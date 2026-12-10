@@ -63,7 +63,18 @@ const smooth01 = (a: number, b: number, x: number) => {
 
 export function createSky(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, onReady: (ok: boolean) => void) {
   const rays = 0;
-  const r = new A.AtmosphereRenderer(canvas, { gl, colorSpace: 'srgb', cloudScale: 1, rays, onReady });
+  const created = performance.now();
+  let compileMs = 0; // from here to the library's program linked (the first frame's wait)
+  const r = new A.AtmosphereRenderer(canvas, {
+    gl,
+    colorSpace: 'srgb',
+    cloudScale: 1,
+    rays,
+    onReady: (ok: boolean) => {
+      compileMs = Math.round(performance.now() - created);
+      onReady(ok);
+    },
+  });
   const size = { width: 1, height: 1 }; // the library reads its drawing size from its canvas: it draws into targets of ours, so this is theirs
   r.canvas = size;
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); // the library sets 1 for its noise textures
@@ -241,6 +252,7 @@ export function createSky(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement,
       const t = st.cubeAt;
       const span = t.length > 1 ? ((t[t.length - 1] as number) - (t[0] as number)) / 1000 : 0;
       return {
+        compileMs,
         k: Number(st.k.toFixed(3)),
         size: [st.w, st.h],
         cubeDraws: st.cubeDraws,
