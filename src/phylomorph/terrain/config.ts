@@ -48,6 +48,20 @@ export function toConfig(raw: unknown): {
   const land = Array.isArray(c.land) ? (c.land as Land) : [];
   // before version 7 the journey was light years along one straight way; it is degrees round a loop now, and an old distance means nothing there: home
   const journey = (c.version ?? 0) < 7 ? 0 : Number(cam.journey);
+  if ((c.version ?? 0) < 7 && cam.journey !== undefined && Number(cam.journey) !== 0)
+    notes.push(
+      `the journey (${JSON.stringify(cam.journey)}) was a distance before version 7 and means nothing now: back home (0)`,
+    );
+  else if (cam.journey !== undefined && !Number.isFinite(journey))
+    notes.push(`the journey (${JSON.stringify(cam.journey)}) is not a number: back home (0)`);
+  const seed = Math.max(0, Math.floor(Number(c.seed ?? 0)) || 0);
+  if (c.seed !== undefined && seed !== c.seed)
+    notes.push(`the seed (${JSON.stringify(c.seed)}) is not a whole number from 0: used ${seed}`);
+  const where = sane(cam.date, cam.lat);
+  if (cam.date !== undefined && where.date !== cam.date)
+    notes.push(`the date (${JSON.stringify(cam.date)}) is not a date (YYYY-MM-DD): used ${where.date}`);
+  if (cam.lat !== undefined && where.lat !== Number(cam.lat))
+    notes.push(`the latitude (${JSON.stringify(cam.lat)}) is not a number from -90 to 90: used ${where.lat}`);
   return {
     config: {
       land,
@@ -55,8 +69,8 @@ export function toConfig(raw: unknown): {
       place: cam.place ?? { distance: cam.distance ?? 0, angle: cam.angle ?? 0 },
       sky: c.sky,
       time: cam.time ?? 17.5, // the first terrain page's default time of day
-      seed: Math.max(0, Math.floor(Number(c.seed ?? 0)) || 0),
-      ...sane(cam.date, cam.lat),
+      seed,
+      ...where,
       journey: Number.isFinite(journey) ? ((journey % 360) + 360) % 360 : 0,
     },
     view: { yaw: cam.yaw ?? 0, pitch: cam.pitch ?? 0, ...(cam.fov === undefined ? {} : { fov: cam.fov }) },

@@ -672,7 +672,7 @@
       "yaw": 0,
       "pitch": 0
     },
-    "notes": [],
+    "notes": ["the journey (500) was a distance before version 7 and means nothing now: back home (0)"],
     "compile": {
       "notes": [],
       "reach": 0,

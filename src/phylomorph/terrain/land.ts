@@ -155,7 +155,16 @@ export function compile(land: Land): Compiled {
     const v: number[] = new Array(16).fill(0);
     stepParams(st).forEach((q, i) => {
       const x = valueIn(st, q);
-      v[i] = q.kind === 'choice' ? Math.max(0, q.options.indexOf(String(x))) : num(x, q.def);
+      if (q.kind === 'choice') {
+        const at = q.options.indexOf(String(x));
+        if (x !== undefined && at < 0)
+          note(`${st.op}: ${q.n} is "${String(x)}", not one of ${q.options.join(', ')}: used ${q.options[0]}`);
+        v[i] = Math.max(0, at);
+      } else {
+        v[i] = num(x, q.def);
+        if (x !== undefined && !isRange(x) && !(typeof x === 'number' && Number.isFinite(x)))
+          note(`${st.op}: ${q.n} is ${JSON.stringify(x)}, not a number: used ${q.def}`);
+      }
     });
     if (op?.seeded || st.seed !== undefined) v[10] = num(st.seed, 0);
     extra.forEach((e, i) => {

@@ -3,7 +3,7 @@
 import { FULLSCREEN, floatLinear, locations, program } from './gl.ts';
 import { compile } from './land.ts';
 import type { Land } from './language.ts';
-import { complete, problem } from './problems.ts';
+import { complete, note, problem } from './problems.ts';
 import { COPY_W } from './scatter.ts';
 
 /** the stack: each level `ext` metres wide (centred on the eye) at `res` texels a side */
@@ -218,7 +218,7 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
       type Q = { n: number; i: number; j: number; fu: number; fv: number };
       const by: Q[][] = LEVELS.map(() => []);
       const out = points.map(() => 0);
-      points.forEach(([x, z], n) => {
+      each: for (const [n, [x, z]] of points.entries()) {
         for (let k = 0; k < LEVELS.length; k++) {
           const { ext, res: r } = LEVELS[k] as (typeof LEVELS)[number];
           const u = ((x - org[0]) / ext + 0.5) * r - 0.5;
@@ -227,9 +227,11 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
           const i = Math.floor(u);
           const j = Math.floor(v);
           by[k]?.push({ n, i, j, fu: u - i, fv: v - j });
-          return;
+          continue each;
         }
-      });
+      }
+      const outside = points.length - by.reduce((s, qs) => s + qs.length, 0);
+      if (outside > 0) note(`${outside} of ${points.length} points lie outside every level: their height is read as 0`);
       by.forEach((qs, k) => {
         if (!qs.length) return;
         const r = (LEVELS[k] as (typeof LEVELS)[number]).res;

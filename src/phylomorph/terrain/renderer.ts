@@ -21,6 +21,7 @@ import { lakes, type Place, peak } from './places.ts';
 import { bad, limits, note, problem, problems } from './problems.ts';
 import { createShade } from './shade.ts';
 import { createSky } from './sky.ts';
+import { WEATHER_PRESETS } from './skystate.ts';
 import { type Light, lightAt } from './sun.ts';
 import { type Wx, weatherOf } from './weather.ts';
 
@@ -35,6 +36,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const resolve = (w: Config['place'], found: Place[]): { x: number; z: number; name?: string } => {
   if (typeof w === 'string') {
     const p = found.find((q) => q.label === w);
+    if (!p && w !== 'centre' && w !== 'above') note(`there is no "${w}" on this land: the eye stays at the centre`);
     return { x: p?.x ?? 0, z: p?.z ?? 0, name: w };
   }
   const a = (w.angle * Math.PI) / 180;
@@ -56,7 +58,10 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     problem('the graphics context was lost', true);
   });
   canvas.addEventListener('webglcontextrestored', () => {
-    note('the graphics context was restored (the land and sky are not rebuilt: reload if the picture is wrong)');
+    problem(
+      'the graphics context was restored, but the land and sky are not rebuilt: reload if the picture is wrong',
+      true,
+    );
   });
   let errorAt = 0;
   const GL_ERRORS: Record<number, string> = {
@@ -233,6 +238,9 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
   /** the sky for the config and the tier: the library's rays are the tier's to switch off */
   const applySky = () => {
     const c = last?.sky as Record<string, unknown> | undefined;
+    const name = c?.['weather'];
+    if (typeof name === 'string' && !Object.hasOwn(WEATHER_PRESETS, name))
+      note(`there is no weather called "${name}": the sky is drawn as clear`);
     sky.set(
       (gov.knobs.rays ? c : { ...c, rays: 0 }) as never,
       last?.time ?? 12,
