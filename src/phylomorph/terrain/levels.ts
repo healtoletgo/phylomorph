@@ -140,9 +140,7 @@ ${glsl}
 float prevAt(vec2 xz) {
   vec2 t = (xz - uOrg) / uPExt * uPRes + 0.5 * uPRes - 0.5;
   vec2 b = floor(t), f = t - b;
-  vec2 f2 = f * f, f3 = f2 * f;
-  vec4 wx = vec4(-0.5 * f3.x + f2.x - 0.5 * f.x, 1.5 * f3.x - 2.5 * f2.x + 1.0, -1.5 * f3.x + 2.0 * f2.x + 0.5 * f.x, 0.5 * f3.x - 0.5 * f2.x);
-  vec4 wy = vec4(-0.5 * f3.y + f2.y - 0.5 * f.y, 1.5 * f3.y - 2.5 * f2.y + 1.0, -1.5 * f3.y + 2.0 * f2.y + 0.5 * f.y, 0.5 * f3.y - 0.5 * f2.y);
+  vec4 wx = crWeights(f.x), wy = crWeights(f.y);
   ivec2 i0 = ivec2(b) - 1; int m = int(uPRes) - 1; float sum = 0.0;
   for (int j = 0; j < 4; j++) { float row = 0.0;
     for (int k = 0; k < 4; k++) row += wx[k] * texelFetch(uPrev, clamp(i0 + ivec2(k, j), 0, m), 0).x;
@@ -150,7 +148,7 @@ float prevAt(vec2 xz) {
   return sum;
 }
 void main() {
-  vec2 xz = (gl_FragCoord.xy / uRes - 0.5) * uExt + uOrg; gXZ = xz; gRelief = 0.0;
+  vec2 xz = (gl_FragCoord.xy / uRes - 0.5) * uExt + uOrg; gXZ = xz; gRelief = 0.0; gUp = vec4(uOrg, uPExt, uPRes);
   float h = prevAt(xz) + land(xz);
   float s = textureLod(uMat, vec3((xz - uOrg) / uPExt + 0.5, uAbove), 0.0).x; // the level above's relief (its fourth root), less what the tail's octaves added here made shape
   float v = max(4.0 * s * s * s * s + gRelief, 0.0);

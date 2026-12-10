@@ -60,9 +60,23 @@ float cellsOctaves(vec2 uv, float fine, float coarse) {
     if (o >= oct) break;
     float size = scale / exp2(float(o));
     if (resolved(size, fine) < 1.0) break;
+    vec2 sh = vec2(uSeed * 13.7, uSeed * 5.3) + float(o) * vec2(31.7, 17.3);
     if ((coarse <= 0.0 || resolved(size, coarse) < 1.0) && gMax > 0) {
       gMax--;
-      sum += amp * cellsOne(uv / size + vec2(uSeed * 13.7, uSeed * 5.3) + float(o) * vec2(31.7, 17.3), mode, jit, sharp);
+      sum += amp * cellsOne(uv / size + sh, mode, jit, sharp);
+    } else if (mode > 3.5 && coarse > 0.0 && gUp.z > 0.0 && size < 64.0 * coarse && gMax > 0) {
+      // blocks have edges and grooves far finer than the cell, and the level above holds this octave smoothed by its interpolation: add the exact function less that interpolation
+      // (the exact function at the level above's texel centres round the sample, blended by the weights that level is read with), so this level carries the edges it can show
+      gMax--;
+      vec2 t = (uv - gUp.xy) / gUp.z * gUp.w + 0.5 * gUp.w - 0.5, b = floor(t);
+      vec4 wx = crWeights(t.x - b.x), wy = crWeights(t.y - b.y);
+      float interp = 0.0;
+      for (int j = 0; j < 4; j++) for (int k = 0; k < 4; k++) {
+        vec2 c = clamp(b + vec2(float(k - 1), float(j - 1)), 0.0, gUp.w - 1.0);
+        vec2 at = gUp.xy + (c + 0.5 - 0.5 * gUp.w) * (gUp.z / gUp.w);
+        interp += wx[k] * wy[j] * cellsOne(at / size + sh, mode, jit, sharp);
+      }
+      sum += amp * (cellsOne(uv / size + sh, mode, jit, sharp) - interp);
     }
     amp *= gain;
   }

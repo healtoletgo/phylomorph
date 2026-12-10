@@ -36,6 +36,9 @@ export const PRELUDE = `${resolved}// relief: the slope variance (m/m squared) t
 // a source sets gR for its own evaluation; gMax is how many octaves of a band a fragment may add (the governor's)
 const float RELIEF_K = 1.5;
 float gRelief = 0.0, gR = 0.0; vec2 gXZ = vec2(1e30); int gMax = 1000000;
+// the level above's grid in a fine level (origin x, z; extent; texels a side), as that level is read (Catmull-Rom, weights crWeights); z 0 where there is none
+vec4 gUp = vec4(0.0);
+vec4 crWeights(float f) { float f2 = f * f, f3 = f2 * f; return vec4(-0.5 * f3 + f2 - 0.5 * f, 1.5 * f3 - 2.5 * f2 + 1.0, -1.5 * f3 + 2.0 * f2 + 0.5 * f, 0.5 * f3 - 0.5 * f2); }
 const vec3 iResolution = vec3(1.0); const float uSize = 1.0; const vec2 uOff = vec2(0.0);
 float hashM(vec2 p) { uvec2 u = uvec2(ivec2(floor(p)));
   uint a = u.y * 747796405u + 2891336453u; a = ((a >> ((a >> 28u) + 4u)) ^ a) * 277803737u; a = (a >> 22u) ^ a;
