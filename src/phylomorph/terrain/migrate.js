@@ -2,7 +2,7 @@
 // or in world units, angles in radians, placed cones by x and z, and limited a scatter by `area`; version 2 measured every length in L (the land's radius) and
 // `size` and `height` in thousands of metres; now every length is in metres, every angle in degrees, and placing is by distance and angle. Each config is converted
 // at its own size and height, with one note. Version 3 to 4 is one step (toV4): the land is no longer rescaled, so each height is multiplied by the relief the old land drew (0.18 x height). Pure: the page's config reader and the tool that re-saves the templates both use it.
-(() => {
+export const migrateConfig = (() => {
   const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
   const OLD = {
     // the earlier defaults of every value that changes unit, so an omitted value keeps its old meaning
@@ -275,7 +275,7 @@
     }
     return out;
   }
-  function migrateConfig(cfg, N) {
+  function migrate(cfg, N) {
     if (!isObj(cfg)) return cfg;
     const v = cfg.version;
     const out = toV6(v === 5 ? cfg : toV5(v === 4 ? cfg : toV4(v === 3 ? cfg : toV3(cfg))));
@@ -284,7 +284,5 @@
     );
     return out;
   }
-  if (typeof window !== 'undefined') {
-    window.migrateConfig = migrateConfig;
-  } else module.exports = { migrateConfig };
+  return migrate;
 })();

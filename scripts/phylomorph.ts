@@ -148,7 +148,7 @@ export async function buildPhylomorph(): Promise<string[]> {
       return { key, path, page };
     }),
   );
-  // Terrain is bundled: GLSL by the text loader; the language's migrate.js (a classic script) gets its export here
+  // Terrain is bundled: GLSL and SVG by the text loader
   const t2 = join(DOCS, 'terrain');
   mkdirSync(t2, { recursive: true });
   await build({
@@ -161,19 +161,6 @@ export async function buildPhylomorph(): Promise<string[]> {
     sourcemap: 'linked', // main.js.map beside it, with the sources
     loader: { '.glsl': 'text', '.svg': 'text' },
     define: { __BUILT__: JSON.stringify(BUILT) },
-    plugins: [
-      {
-        name: 'terrain-scripts',
-        setup(b) {
-          b.onLoad({ filter: /terrain[\\/]migrate\.js$/ }, (a) => ({
-            contents: readFileSync(a.path, 'utf8')
-              .replace(/^\(function \(\) \{/m, 'export const migrateConfig = (function () {')
-              .replace(/^ {2}if \(typeof window .*$/m, '  return migrateConfig;'),
-            loader: 'js',
-          }));
-        },
-      },
-    ],
   });
   cpSync(join(SRC, 'terrain/index.html'), join(t2, 'index.html'));
   cpSync(join(SRC, 'terrain/stars.bin'), join(t2, 'stars.bin')); // the star catalogue: 830 KB, fetched by the page, not in the bundle
