@@ -137,6 +137,7 @@ export function createLand(host: HTMLElement, page: LandPage) {
     openPicker({
       title: k === undefined ? 'Add step' : 'Change step',
       tabs: items(first ? SOURCES : STEPS),
+      search: true,
       ...(current ? { current } : {}),
       preview: (id) =>
         edit((root) => {

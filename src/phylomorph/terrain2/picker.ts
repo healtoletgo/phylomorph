@@ -1,4 +1,4 @@
-// The picker: one half-height sheet with search and tabs, for choosing a preset (for the land) or a step (to add or to replace one).
+// The picker: one half-height sheet with tabs, for choosing a preset (for the land or the sky) or a step (to add or to replace one); the step list, being long, has a search.
 // A tap on a row previews it live (the message bar asks Keep or Cancel); a mouse resting on a row previews it too.
 import { clear, say } from './message.ts';
 import { el, row } from './ui.ts';
@@ -7,6 +7,8 @@ export type Item = { id: string; name: string; help: string };
 export type Pick = {
   title: string;
   tabs: [string, Item[]][];
+  /** a search box above the list: for long lists only */
+  search?: boolean;
   current?: string | undefined;
   /** shows the item in the world (the picker's owner puts the world back on cancel) */
   preview: (id: string) => void;
@@ -37,7 +39,7 @@ export function openPicker(p: Pick): void {
   search.setAttribute('aria-label', 'search');
   const tabs = el('div', 'tabs');
   const list = el('div', 'plist');
-  root.append(head, search, tabs, list);
+  root.append(head, ...(p.search ? [search] : []), tabs, list);
 
   const start = p.tabs.findIndex(([, items]) => items.some((i) => i.id === p.current));
   let tab = Math.max(0, start);
@@ -122,7 +124,7 @@ export function openPicker(p: Pick): void {
   drawTabs();
   fill();
   document.body.append(root);
-  search.focus({ preventScroll: true });
+  if (p.search) search.focus({ preventScroll: true });
   list.querySelector('.cur')?.scrollIntoView({ block: 'nearest' });
 }
 

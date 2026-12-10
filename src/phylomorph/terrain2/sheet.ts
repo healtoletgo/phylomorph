@@ -75,7 +75,17 @@ export function createSheet(page: Page) {
   const close = el('button', 'ico', '×');
   close.type = 'button';
   close.setAttribute('aria-label', 'close');
-  head.append(grab, close);
+  // copy the report (the build, the device, the config and its problems) to the clipboard
+  const copy = el('button', 'ico');
+  copy.type = 'button';
+  copy.setAttribute('aria-label', 'copy report');
+  copy.title = 'Copy report';
+  const COPY_ICON =
+    '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>';
+  const DONE_ICON =
+    '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  copy.innerHTML = COPY_ICON;
+  head.append(grab, copy, close);
   const body = el('div', 'dbody');
   sheet.append(head, body);
 
@@ -293,27 +303,28 @@ export function createSheet(page: Page) {
   const about = section('About');
   const reload = chip('Reload', () => location.reload());
   about.append(row(`Built ${when(page.built)}`, reload));
-  const copyRow = row('');
   const report = el('textarea', 'report');
   report.readOnly = true;
   report.hidden = true;
   report.setAttribute('aria-label', 'report');
-  const copy = chip('Copy report', async () => {
+  copy.onclick = async () => {
     const text = JSON.stringify(page.report(), null, 1);
     try {
       await navigator.clipboard.writeText(text);
-      copy.textContent = 'Copied';
+      copy.innerHTML = DONE_ICON;
+      copy.setAttribute('aria-label', 'copied');
       setTimeout(() => {
-        copy.textContent = 'Copy report';
+        copy.innerHTML = COPY_ICON;
+        copy.setAttribute('aria-label', 'copy report');
       }, 1800);
     } catch {
       report.value = text; // no clipboard: the text itself, to copy by hand
       report.hidden = false;
+      report.scrollIntoView({ block: 'nearest' });
       report.select();
     }
-  });
-  copyRow.querySelector('.ctl')?.append(copy);
-  about.append(copyRow, report);
+  };
+  about.append(report);
   let newer = false;
   const checkNewer = async () => {
     if (document.hidden) return;
