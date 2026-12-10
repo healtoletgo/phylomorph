@@ -1,7 +1,7 @@
 // The shade: per level, the sun's cast shadow, the cavity and the surface normal (x, z) baked in one pass that reads the level's heights,
 // into one RGBA8 texture with mips (r, g: normal x, z; b: shadow; a: cavity; the signed ones as v * 0.5 + 0.5, undone where it is read: mesh.ts). Redone when the world or the sun changes.
 
-import { FULLSCREEN, floatLinear, locations, program } from './gl.ts';
+import { FULLSCREEN, locations, program } from './gl.ts';
 import { LEVELS } from './levels.ts';
 import { R_EARTH, TOUCH } from './math.ts';
 import { complete } from './problems.ts';
@@ -42,7 +42,6 @@ export const shadeRes = (k: number): number =>
 export function createShade(gl: WebGL2RenderingContext, heights: WebGLTexture[]) {
   const prog = program(gl, FULLSCREEN, FS, 'shade');
   const u = locations(gl, prog);
-  const linear = floatLinear(gl);
   const vao = gl.createVertexArray();
   const textures: WebGLTexture[] = [];
   const fbs: WebGLFramebuffer[] = [];
@@ -61,12 +60,6 @@ export function createShade(gl: WebGL2RenderingContext, heights: WebGLTexture[])
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
     complete(gl, 'shade level');
-    const h = heights[k] as WebGLTexture; // read by the pass with clamped edges and, where the card allows, bilinear
-    gl.bindTexture(gl.TEXTURE_2D, h);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, linear);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, linear);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     textures.push(t);
     fbs.push(fb);
     bytes += res * res * 4 * (4 / 3);
