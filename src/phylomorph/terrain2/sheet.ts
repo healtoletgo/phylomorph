@@ -141,7 +141,7 @@ export function createSheet(page: Page) {
   back.onclick = up;
   /** the arrow at the end of a top-page row: opens its detail */
   const more = (name: string, content: HTMLElement, r: HTMLElement) => {
-    const b = el('button', 'ico', '›');
+    const b = el('button', 'ico more', '›');
     b.type = 'button';
     b.setAttribute('aria-label', `${name} details`);
     b.onclick = () => drill(name, content, b);
@@ -411,7 +411,14 @@ export function createSheet(page: Page) {
   // ---- Version: one row, when this build was made and a button to load the page again (New version when there is one) ----
   const about = pane('Version');
   top.append(about);
-  const reload = chip('Reload', () => location.reload());
+  // reload: an icon where the other rows have their arrow; gold when a new version is out
+  const reload = el('button', 'ico reload');
+  reload.type = 'button';
+  reload.setAttribute('aria-label', 'reload');
+  reload.title = 'Reload';
+  reload.innerHTML =
+    '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4.5h-4.5"/></svg>';
+  reload.onclick = () => location.reload();
   about.append(row('Version', el('span', 'built', when(page.built)), reload));
   const report = el('textarea', 'report');
   report.readOnly = true;
@@ -442,8 +449,9 @@ export function createSheet(page: Page) {
       const t = await (await fetch(`built.txt?${Date.now()}`, { cache: 'no-store' })).text(); // the build's stamp, a few bytes
       if (/^\d{4}-/.test(t) && t.trim() !== page.built) newer = true;
     } catch {}
-    reload.textContent = newer ? 'New version' : 'Reload';
-    lit(reload, newer);
+    reload.classList.toggle('newer', newer);
+    reload.title = newer ? 'New version: reload' : 'Reload';
+    reload.setAttribute('aria-label', newer ? 'new version: reload' : 'reload');
     button.classList.toggle('newer', newer); // a dot on the button while the sheet is shut
     if (newer) button.title = 'a new version: reload in the sheet';
   };

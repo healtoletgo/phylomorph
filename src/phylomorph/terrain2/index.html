@@ -379,6 +379,30 @@
     .row.bare {
       grid-template-columns: 1fr;
     }
+    /* the top page: short labels in a narrow column, a little larger; every value left, its arrow or icon at the right */
+    .page.top .row {
+      grid-template-columns: 64px 1fr;
+    }
+    .page.top .row .lab {
+      font-size: 15px;
+    }
+    .page.top .ctl {
+      justify-content: flex-start;
+    }
+    .page.top .ctl > .ico {
+      margin-left: auto;
+    }
+    .page.top .built {
+      font-size: 14px;
+      font-variant-numeric: tabular-nums;
+    }
+    .ico.more {
+      font-size: 32px;
+      padding-bottom: 3px;
+    }
+    .ico.reload.newer {
+      color: var(--acc);
+    }
     .row.soon {
       color: var(--dim);
     }
