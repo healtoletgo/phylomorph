@@ -1,6 +1,6 @@
 // Terrain: the page. The sky is black until the sky stage; the config comes from the address as the first page read it.
 
-import { type BenchResult, runBench, type Stop } from './bench.ts';
+import { type BenchResult, lines, runBench, type Stop } from './bench.ts';
 import { createCompass } from './compass.ts';
 import { type Config, toConfig, WIDEST } from './config.ts';
 import { tween } from './instrument.ts';
@@ -325,6 +325,7 @@ const sheet = createSheet({
   go,
   places: () => r.state().places.map((p) => p.label),
   built: __BUILT__,
+  bench: () => bench(),
   messages: () => {
     // the config's and the renderer's notes join the log when first seen
     for (const n of [...start.notes, ...r.state().notes]) if (!problems.includes(n) && !limits.includes(n)) note(n);
@@ -407,7 +408,7 @@ w['__clock'] = (s: number) => {
 };
 w['__ready'] = 'ready';
 
-// The bench (`?bench` in the address): a fixed tour on this device, its numbers in the copied report
+// The bench (the sheet's Debug page): a fixed tour on this device, one message per stop, the numbers also in the copied report
 let benchResult: BenchResult | null = null;
 const bench = async () => {
   const fresh = toConfig({ ...LANDS[0]?.config, camera: { mode: 'walk', yaw: 0, pitch: 3 } });
@@ -435,16 +436,13 @@ const bench = async () => {
   notice('hint', 'Running the bench: about a minute. Please leave the page alone.', { ms: 120000 });
   try {
     benchResult = await runBench(r, canvas, tour, () => marks);
-    notice('hint', 'The bench is done. Tap the copy icon (top of the settings sheet) and paste the report to me.', {
-      ms: 120000,
-    });
+    for (const l of lines(benchResult)) note(l);
+    notice('hint', 'Bench done: open Messages or copy', { ms: 0 }); // a hint that stays until its ×: not an error, so not red
   } catch (e) {
     problem(`the bench failed: ${e instanceof Error ? e.message : String(e)}`);
   } finally {
     apply({ ...was.config }, true);
     look(was.view);
   }
-  return benchResult;
 };
 w['__bench'] = bench;
-if (/[?&]bench\b/.test(location.search)) void bench();

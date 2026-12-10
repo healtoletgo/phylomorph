@@ -1,5 +1,5 @@
-// The bench: a fixed tour of views, run on the device it is opened on (`?bench` in the address), recording what each costs. Per stop: each pass's GPU ms where the device
-// has a timer query, the frame interval always (a display holds it near 16.7 ms, so it shows a miss, not headroom), and the bake times. The result goes into the copied report.
+// The bench: a fixed tour of views, run on the device it is opened on (Debug, in the settings sheet), recording what each costs. Per stop: each pass's GPU ms where the device
+// has a timer query, the frame interval always (a display holds it near 16.7 ms, so it shows a miss, not headroom), and the bake times. The result goes into Messages (`lines`) and the copied report.
 
 import { type PassTimes, type Spread, spread } from './passes.ts';
 import { note } from './problems.ts';
@@ -54,6 +54,24 @@ const until = async (waiting: () => string[], what: string) => {
     await new Promise((r) => setTimeout(r, 50));
   }
 };
+
+/** one line for Messages: the device, once, and per stop the GPU ms by pass (median), the frame interval (median and p90) and the bakes */
+export function lines(b: BenchResult): string[] {
+  const ms = (x: number) => String(Number(x.toFixed(1)));
+  const head = `bench: tier ${b.tier}, ${b.canvas[0]}x${b.canvas[1]} at ${b.dpr}x, ${b.timer ? 'GPU timer' : 'no GPU timer'}, ${b.seconds} s`;
+  return [
+    head,
+    ...b.stops.map((s) => {
+      const gpu = s.timer
+        ? `gpu ${ms(s.frame.p50)} (${Object.entries(s.passes)
+            .map(([k, v]) => `${k} ${ms(v.p50)}`)
+            .join(', ')})`
+        : 'no gpu times';
+      const bakes = s.bakes.length ? `, bakes ${s.bakes.map(([n, t]) => `${n} ${t}`).join(', ')}` : '';
+      return `bench ${s.name}: ${gpu}; frame ${ms(s.interval.p50)}/${ms(s.interval.p90)} ms; shade ${ms(s.shadeMs)}${bakes}`;
+    }),
+  ];
+}
 
 /** runs the tour at the tier the page is on (pinned for its length); `marks` is the page's list of named moments, read for the bake times */
 export async function runBench(

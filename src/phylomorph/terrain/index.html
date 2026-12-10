@@ -264,11 +264,14 @@
       display: none;
     }
     .notice:not(.error) {
-      padding: 4px 16px;
+      padding: 4px 4px 4px 16px;
       min-height: 36px;
     }
-    .notice:not(.error):has(.btn) {
-      padding-right: 4px;
+    .notice:not(.error) .ico {
+      color: var(--dim);
+    }
+    .notice:not(.error) .ico:hover {
+      color: var(--fg);
     }
     .notice .btn {
       height: 32px;
@@ -298,7 +301,7 @@
     }
     .notice .ico {
       flex: none;
-      color: #fff;
+      color: #fff; /* the calm notices set their own, above */
       font-size: 26px;
     }
 

@@ -5,13 +5,14 @@ import { createLand } from './landrows.ts';
 import type { Land } from './language.ts';
 import mark from './mark.svg';
 import { stamp } from './math.ts';
+import { onCopy } from './notice.ts';
 import { openPicker, presetRow } from './picker.ts';
 import { type Entry, note, onProblem, problems, span } from './problems.ts';
 import type { Part } from './renderer.ts';
 import type { SkyConfig } from './skystate.ts';
 import { CELESTIAL_DEFAULT, CELESTIAL_PRESETS, DEFAULT_VISIBILITY_KM, WEATHER_PRESETS } from './skystate.ts';
 import { resolveStacks } from './sourcemap.ts';
-import { chip, clamp, el, lit, slider as makeSlider, row } from './ui.ts';
+import { COPY_ICON, chip, clamp, copyButton, DONE_ICON, el, lit, slider as makeSlider, row } from './ui.ts';
 import { dayNumber, isoOf } from './when.ts';
 import word from './word.svg';
 
@@ -29,6 +30,8 @@ export type Page = {
   places: () => string[]; // the labels the world has: centre, peak, lake 1.., above
   built: string; // ISO time of this build
   report: () => unknown;
+  /** runs the bench: a fixed tour on this device, its numbers into Messages */
+  bench: () => Promise<void>;
 };
 
 const DETENTS = [0.5, 0.88]; // the phone sheet's heights, as a share of the window
@@ -91,21 +94,13 @@ export function createSheet(page: Page) {
   sheet.setAttribute('aria-label', 'settings');
   // the grab handle is the sheet's own (it drags the sheet); everything else, header too, belongs to a page and slides with it
   const grab = el('div', 'grab');
-  const COPY_ICON =
-    '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>';
-  const DONE_ICON =
-    '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   const copies: HTMLButtonElement[] = [];
   const closes: HTMLButtonElement[] = [];
   /** a page's header: what leads it (the brand, or back and a title), then copy the report and close, as on every page */
   const header = (...lead: HTMLElement[]) => {
     const h = el('div', 'dhead');
     // copy the report (the build, the device, the config and its messages) to the clipboard
-    const copy = el('button', 'ico push');
-    copy.type = 'button';
-    copy.setAttribute('aria-label', 'copy report');
-    copy.title = 'Copy report';
-    copy.innerHTML = COPY_ICON;
+    const copy = copyButton('ico push');
     const close = el('button', 'ico', '×');
     close.type = 'button';
     close.setAttribute('aria-label', 'close');
@@ -577,6 +572,27 @@ export function createSheet(page: Page) {
   refresher(['land', 'sea'], editor.sync);
   const renderLand = editor.render;
 
+  // ---- Debug: the bench ----
+  const debug = pane('Debug');
+  const benchBtn = el('button', 'btn', 'Run bench');
+  benchBtn.type = 'button';
+  benchBtn.onclick = () => {
+    benchBtn.disabled = true;
+    shut(); // the sheet frames the scene on a phone: closed, the bench sees the whole view
+    void page.bench().finally(() => {
+      benchBtn.disabled = false;
+    });
+  };
+  debug.append(
+    row('Bench', benchBtn),
+    el(
+      'p',
+      'msg',
+      "Tours six views on this device, about a minute: each pass's GPU ms, the frame time and the bakes. One message per view in Messages; leave the page alone while it runs.",
+    ),
+  );
+  presets.append(more('Debug', debug, row('Debug', el('span', 'built', 'Bench'))));
+
   // ---- Version: one row, when this build was made and a button to load the page again (New version when there is one) ----
   const about = pane('Version');
   top.append(about);
@@ -593,10 +609,12 @@ export function createSheet(page: Page) {
   report.readOnly = true;
   report.hidden = true;
   report.setAttribute('aria-label', 'report');
-  const copyReport = async (copy: HTMLButtonElement) => {
+  /** copies the report (the one builder, page.report); `head`, a notice's words, goes first as "notice: ..." */
+  const copyReport = async (copy: HTMLButtonElement, head = '') => {
     let text = JSON.stringify(page.report(), null, 1);
     try {
       text = await resolveStacks(text);
+      if (head) text = `notice: ${head}\n${text}`;
       await navigator.clipboard.writeText(text);
       copy.innerHTML = DONE_ICON;
       copy.setAttribute('aria-label', 'copied');
@@ -613,6 +631,7 @@ export function createSheet(page: Page) {
     }
   };
   for (const c of copies) c.onclick = () => void copyReport(c);
+  onCopy(copyReport); // every notice's copy button runs this same function
 
   about.append(report);
   const checkNewer = async () => {
