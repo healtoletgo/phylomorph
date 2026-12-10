@@ -438,6 +438,8 @@ export function createSheet(page: Page) {
     } catch {}
     reload.textContent = newer ? 'Newer build' : 'Reload';
     lit(reload, newer);
+    button.classList.toggle('newer', newer); // a dot on the button while the sheet is shut
+    if (newer) button.title = 'a newer build: reload in the sheet';
   };
 
   // ---- the button, the badge ----
@@ -522,6 +524,8 @@ export function createSheet(page: Page) {
   grab.addEventListener('pointercancel', release);
   apply();
   setInterval(checkNewer, 120000);
+  document.addEventListener('visibilitychange', () => void checkNewer()); // back to the page: often when a phone would notice
+  void checkNewer();
 
   return {
     /** the config or the world changed: the rows read it again */

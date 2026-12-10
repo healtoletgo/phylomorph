@@ -227,6 +227,18 @@
     body.sheet-open #sheetbtn {
       display: none;
     }
+    #sheetbtn.newer::after {
+      /* a newer build: a gold dot at the button's top left (a problem's badge is at its top right) */
+      content: "";
+      position: absolute;
+      top: -4px;
+      left: -4px;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--acc);
+      box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.45);
+    }
     #sheetbtn .badge {
       position: absolute;
       top: -6px;
