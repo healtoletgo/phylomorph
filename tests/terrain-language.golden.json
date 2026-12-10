@@ -449,8 +449,17 @@
                       "op": "cone",
                       "distance": 3000,
                       "angle": 234,
-                      "radius": 1100,
-                      "height": 768
+                      "radius": 900,
+                      "height": 749
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 240,
+                      "radius": 1050,
+                      "height": 809
                     }
                   ],
                   [
@@ -458,8 +467,17 @@
                       "op": "cone",
                       "distance": 3000,
                       "angle": 246,
-                      "radius": 1100,
-                      "height": 768
+                      "radius": 1200,
+                      "height": 769
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 252,
+                      "radius": 900,
+                      "height": 839
                     }
                   ],
                   [
@@ -467,8 +485,17 @@
                       "op": "cone",
                       "distance": 3000,
                       "angle": 258,
-                      "radius": 1100,
-                      "height": 768
+                      "radius": 1050,
+                      "height": 779
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 264,
+                      "radius": 1200,
+                      "height": 859
                     }
                   ],
                   [
@@ -476,8 +503,17 @@
                       "op": "cone",
                       "distance": 3000,
                       "angle": 270,
-                      "radius": 1100,
-                      "height": 768
+                      "radius": 900,
+                      "height": 799
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 276,
+                      "radius": 1050,
+                      "height": 829
                     }
                   ],
                   [
@@ -485,8 +521,17 @@
                       "op": "cone",
                       "distance": 3000,
                       "angle": 282,
-                      "radius": 1100,
-                      "height": 768
+                      "radius": 1200,
+                      "height": 759
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 288,
+                      "radius": 900,
+                      "height": 819
                     }
                   ],
                   [
@@ -494,8 +539,17 @@
                       "op": "cone",
                       "distance": 3000,
                       "angle": 294,
-                      "radius": 1100,
-                      "height": 768
+                      "radius": 1050,
+                      "height": 779
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 300,
+                      "radius": 1200,
+                      "height": 809
                     }
                   ],
                   [
@@ -503,15 +557,26 @@
                       "op": "cone",
                       "distance": 3000,
                       "angle": 306,
-                      "radius": 1100,
-                      "height": 768
+                      "radius": 900,
+                      "height": 739
                     }
                   ]
                 ]
               },
               {
                 "op": "blur",
-                "radius": 150
+                "radius": 100
+              },
+              {
+                "op": "gullies",
+                "seed": 3,
+                "scale": 600,
+                "octaves": 4,
+                "gain": 0.45,
+                "depth": 40,
+                "sharpness": 0.5,
+                "branching": 0.6,
+                "slope": 0
               }
             ],
             [
@@ -612,10 +677,10 @@
                 "op": "noise",
                 "seed": 11,
                 "type": "gradient",
-                "scale": 70,
-                "octaves": 10,
-                "gain": 0.65,
-                "height": 3
+                "scale": 120,
+                "octaves": 5,
+                "gain": 0.55,
+                "height": 1.2
               },
               {
                 "op": "multiply",
@@ -694,12 +759,12 @@
     "notes": [],
     "compile": {
       "notes": [
-        "tail: the noise of seed 11 (70 m down to 0.137 m) is the land's last step summed under a mask: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m)",
+        "tail: the noise of seed 11 (120 m down to 7.5 m) is the land's last step summed under a mask: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m)",
         "tail: the cells of seed 3 (1.5 m down to 0.75 m) is summed where the land is steep or high: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m), where the level above is steep or high"
       ],
-      "reach": 1022,
+      "reach": 872,
       "passes": 13,
-      "hash": "76be5baf993491f6082a79eb68003b1c60306c68"
+      "hash": "93c91a42fe121b9d981cac3b7ce2f87d9e6becdc"
     }
   },
   "OLD0": {

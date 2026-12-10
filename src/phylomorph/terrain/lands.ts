@@ -151,7 +151,11 @@ const FINE: Step = {
   lands: [
     [
       { op: 'noise', seed: 11, type: 'gradient', scale: 120, octaves: 5, gain: 0.55, height: 1.2 },
-      { op: 'multiply', strength: 1, with: [{ op: 'island', distance: 0, angle: 0, radius: 1300, falloff: 1, height: 1 }] },
+      {
+        op: 'multiply',
+        strength: 1,
+        with: [{ op: 'island', distance: 0, angle: 0, radius: 1300, falloff: 1, height: 1 }],
+      },
     ],
   ],
 };
