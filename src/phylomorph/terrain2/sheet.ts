@@ -492,6 +492,10 @@ export function createSheet(page: Page) {
     msgSum.textContent = lead ? lead.msg : 'None';
     msgSum.classList.toggle('bad', lead?.lv === 'err');
     msgCount.textContent = log.length ? (log.length > 99 ? '99+' : String(log.length)) : '';
+    msgCount.classList.toggle(
+      'bad',
+      log.some((e) => e.lv === 'err'),
+    );
     const newest = (l: Entry[]) => l.slice().reverse().map(msgEl);
     msgs.replaceChildren(
       ...(log.length ? newest(log) : [el('p', 'msg', 'Nothing to say.')]),
@@ -503,14 +507,14 @@ export function createSheet(page: Page) {
   const msgRow = more('Messages', msgs, row('Messages', msgSum));
   msgRow.classList.add('msgrow');
   const msgMore = msgRow.querySelector<HTMLButtonElement>('.ico.more');
-  msgMore?.before(msgCount);
+  msgMore?.append(msgCount); // the count sits on the arrow, as a badge on its corner
   msgMore?.addEventListener('click', () => {
     seenErrors = problems.length;
     fillMessages();
   });
   // the whole row opens the page, not only its arrow
   msgRow.addEventListener('click', (e) => {
-    if (e.target !== msgMore) msgMore?.click();
+    if (!msgMore?.contains(e.target as Node)) msgMore?.click();
   });
   presets.append(msgRow);
   refreshers.push(fillMessages);
