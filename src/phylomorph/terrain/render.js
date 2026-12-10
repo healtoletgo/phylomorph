@@ -1681,9 +1681,24 @@ function updateLight(S, dt, now) { // the key light from the eased state (exact,
 const skyBack = { t: gl.createTexture(), ok: false, w: 0, h: 0 };
 gl.bindTexture(gl.TEXTURE_2D, skyBack.t);
 for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+// a camera's basis as the library draws it (forward, right, up, and the half-widths of the view at distance 1): to carry a sky picture over to where the camera is now
+function camBasis(yaw, pitch, fov, aspect) {
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const f = [sy * cp, sp, -cy * cp], r = [cy, 0, sy], u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
+  const ty = Math.tan(fov / 2);
+  return { f, r, u, tx: ty * aspect, ty };
+}
+// the sky picture is drawn at the sky's own rate, the land every frame: each pixel's ray, from the camera now, is looked up where the picture's camera saw it,
+// so a quick turn never opens a gap between the sky and the land (the sky is directions only: the carry is exact, but past the picture's edge, which holds)
 const skyProg = program(FULL_VS, `#version 300 es
-precision highp float; uniform sampler2D uS; uniform vec2 uRes; out vec4 o;
-void main() { vec2 uv = gl_FragCoord.xy / uRes; o = vec4(texture(uS, vec2(uv.x, 1.0 - uv.y)).rgb, 1.0); }`, 'skyback');
+precision highp float; uniform sampler2D uS; uniform vec2 uRes; uniform vec3 uF, uR, uU, uF0, uR0, uU0; uniform vec2 uT, uT0; out vec4 o;
+void main() {
+  vec2 q = gl_FragCoord.xy / uRes * 2.0 - 1.0;
+  vec3 d = uF + q.x * uT.x * uR + q.y * uT.y * uU;
+  float z = max(dot(d, uF0), 1e-4);
+  vec2 uv = clamp(vec2(dot(d, uR0) / (z * uT0.x), dot(d, uU0) / (z * uT0.y)) * 0.5 + 0.5, 0.0, 1.0);
+  o = vec4(texture(uS, vec2(uv.x, 1.0 - uv.y)).rgb, 1.0); }`, 'skyback');
+SKY.backCam = null;
 function uploadSkyBack() {
   gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, skyBack.t);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, SKY.canvas);
@@ -1694,7 +1709,10 @@ function drawSkyBack(w, h) {
   gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
   gl.useProgram(skyProg);
   gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, skyBack.t);
-  gl.uniform1i(gl.getUniformLocation(skyProg, 'uS'), 6); gl.uniform2f(gl.getUniformLocation(skyProg, 'uRes'), w, h);
+  const L = (n) => gl.getUniformLocation(skyProg, n), now = camBasis(view.yaw, view.pitch + horizonDip(), FOV, w / h), then = (!DBG.noCarry && SKY.backCam) || now;
+  gl.uniform1i(L('uS'), 6); gl.uniform2f(L('uRes'), w, h);
+  gl.uniform3f(L('uF'), ...now.f); gl.uniform3f(L('uR'), ...now.r); gl.uniform3f(L('uU'), ...now.u); gl.uniform2f(L('uT'), now.tx, now.ty);
+  gl.uniform3f(L('uF0'), ...then.f); gl.uniform3f(L('uR0'), ...then.r); gl.uniform3f(L('uU0'), ...then.u); gl.uniform2f(L('uT0'), then.tx, then.ty);
   gl.activeTexture(gl.TEXTURE0);
   gl.bindVertexArray(emptyVao);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -1747,7 +1765,7 @@ function skyTick1(now) {
   if (mode !== SKY.mode) { SKY.mode = mode; SKY.size = ''; SKY.fresh = true; }
   if (r.ready) {
     if (mode === 'walk') {
-      if (now - SKY.lastDraw >= 1000 / QT.skyFps - 2) { // thirty a second (the tier's rate), the camera ours
+      if (!DBG.skyHold && now - SKY.lastDraw >= 1000 / QT.skyFps - 2) { // thirty a second (the tier's rate), the camera ours
         SKY.lastDraw = now; skyDrew = true; GOV.skyDrew = true;
         const times = r.takeGpuTimes();
         if (times.length) GOV.gpuSky = times.reduce((a, b) => a + b, 0) / times.length;
@@ -1784,7 +1802,8 @@ function skyTick1(now) {
         drawMirror(r, S, kk); // at night the sky is never drawn under half a pixel to a CSS pixel: the stars would sparkle as the view turns
         const w = Math.max(1, Math.round(cw * kk)), h = Math.max(1, Math.round(ch * kk));
         if (SKY.size !== w + 'x' + h) { r.resize(w, h); SKY.size = w + 'x' + h; }
-        r.render(SKY.T, S, { yaw: view.yaw, pitch: view.pitch + horizonDip(), fov: FOV }, SKY.anim.wind, SKY.anim.evolution); uploadSkyBack(); // the sky's horizon lowered to the true one: from a height the sea's edge dips below level, and the library's dark ground would show in the gap
+        const skyCam = { yaw: view.yaw, pitch: view.pitch + horizonDip(), fov: FOV };
+        r.render(SKY.T, S, skyCam, SKY.anim.wind, SKY.anim.evolution); uploadSkyBack(); SKY.backCam = camBasis(skyCam.yaw, skyCam.pitch, FOV, cw / ch); // the sky's horizon lowered to the true one: from a height the sea's edge dips below level, and the library's dark ground would show in the gap
       }
     } else {
       // the dome shows these faces only when we draw, and in orbit we draw when the light or weather moves (or something falls or flashes): so they are redrawn for a second and a half after a change, and not while all is still
@@ -2322,6 +2341,7 @@ const DEBUG = {
   mir: ([v]) => { for (const t of TIERS) t.mir = v; return v; }, // (a check: the planar reflection's size factor, 0 for the cube alone)
   ph: () => PH,
   marks: () => MARKS,
+  skyHold: ([hold = true, noCarry = false] = []) => { DBG.skyHold = hold; DBG.noCarry = noCarry; frame(); return [hold, noCarry]; }, // (a check: the sky picture held still, as in a turn quicker than the sky's rate; noCarry draws it where it was made)
   under: () => { // the mesh's own heights at its first rings (ring 0 stands under the eye), against the eye: what the eye stands on, as drawn
     const B = BANDS[0], a = new Float32Array(4 * B.n);
     gl.bindBuffer(gl.ARRAY_BUFFER, B.hbuf); gl.getBufferSubData(gl.ARRAY_BUFFER, 0, a); gl.bindBuffer(gl.ARRAY_BUFFER, null);

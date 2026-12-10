@@ -1385,7 +1385,7 @@ const whenReady = (seq) => new Promise((res) => waiters.push({ seq, res }));
 function showNotes() { const bn = document.getElementById('bnotes'); if (bn) bn.replaceChildren(...[...problems.notes, ...problems.built].map((n) => el('div', 'help warn', 'note: ' + n))); }
 
 // ---- hooks for checks and scripts: the renderer's own are asked over `debug` (so they answer later: await them) ----
-for (const [n, k] of Object.entries({ __tris: 'tris', __gov: 'gov', __mem: 'mem', __radius: 'radius', __skyState: 'skyState', __perf: 'perf', __ms: 'ms', __cur: 'cur', __phases: 'ph', __marks: 'marks', __levelHash: 'levelHash', __under: 'under', __light: 'light' })) window[n] = (...a) => debug(k, ...a);
+for (const [n, k] of Object.entries({ __tris: 'tris', __gov: 'gov', __mem: 'mem', __radius: 'radius', __skyState: 'skyState', __perf: 'perf', __ms: 'ms', __cur: 'cur', __phases: 'ph', __marks: 'marks', __levelHash: 'levelHash', __under: 'under', __skyHold: 'skyHold', __light: 'light' })) window[n] = (...a) => debug(k, ...a);
 window.__tier = (i) => debug('tier', i);
 window.__partMax = (a, b) => debug('partMax', a, b);
 window.__debug = debug;
