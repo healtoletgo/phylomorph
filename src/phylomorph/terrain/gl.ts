@@ -2,6 +2,12 @@
 
 import { limit, problem } from './problems.ts';
 
+/** a GL object, or an error naming what could not be made (the `create` calls give null when the context is lost) */
+export function made<T>(x: T | null, what: string): T {
+  if (x === null) throw new Error(`could not make a ${what}: the graphics context may be lost`);
+  return x;
+}
+
 /** the vertex shader of a full-screen triangle (no buffers: draw 3 vertices) */
 export const FULLSCREEN = `#version 300 es
 void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
@@ -42,12 +48,12 @@ export type Building = {
 /** starts a program's compile and link and returns at once; ask `linked` until it says */
 export function build(gl: WebGL2RenderingContext, vs: string, fs: string, name: string, feedback?: string[]): Building {
   const sh = (type: number, src: string) => {
-    const s = gl.createShader(type) as WebGLShader;
+    const s = made(gl.createShader(type), 'shader');
     gl.shaderSource(s, src);
     gl.compileShader(s);
     return s;
   };
-  const prog = gl.createProgram() as WebGLProgram;
+  const prog = made(gl.createProgram(), 'program');
   names.set(prog, name);
   const b: Building = {
     prog,

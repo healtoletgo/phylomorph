@@ -1,6 +1,7 @@
 // The config at the edge: whatever comes in (an older version) is migrated once to the renderer's words (version 8: land, sea, seed, sky, place, view, when, journey).
 import type { Land, Step } from './language.ts';
 import { migrateConfig, type Where } from './migrate.ts';
+import type { SkyConfig } from './skystate.ts';
 import { sane } from './when.ts';
 
 /** seed: one number for the whole land, added to every step's own seed (0: the land as written) */
@@ -8,7 +9,7 @@ export type Config = {
   land: Land;
   sea: number;
   place: Where;
-  sky: unknown;
+  sky: SkyConfig;
   time: number;
   seed: number;
   lat: number;
@@ -44,6 +45,9 @@ export function toConfig(raw: unknown): {
   // the steps themselves are not checked here: an op that is no op is noted by compile and passed through (the audit's 3.4 makes this boundary the one validator)
   if (!Array.isArray(c.land)) notes.push('the config has no land (a list of steps), so the land is flat');
   const land = Array.isArray(c.land) ? (c.land as Land) : [];
+  if (c.sky !== undefined && (c.sky === null || typeof c.sky !== 'object' || Array.isArray(c.sky)))
+    notes.push(`the sky (${JSON.stringify(c.sky)}) is not an object of weather and celestial: the sky is the default`);
+  const sky = c.sky !== null && typeof c.sky === 'object' && !Array.isArray(c.sky) ? (c.sky as SkyConfig) : undefined;
   const journey = Number(c.journey);
   if (c.journey !== undefined && !Number.isFinite(journey))
     notes.push(`the journey (${JSON.stringify(c.journey)}) is not a number: back home (0)`);
@@ -62,7 +66,7 @@ export function toConfig(raw: unknown): {
       land,
       sea: c.sea ?? 0,
       place: c.place ?? { distance: 0, angle: 0 },
-      sky: c.sky,
+      sky,
       time: w.time ?? 17.5, // the first terrain page's default time of day
       seed,
       ...where,

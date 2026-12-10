@@ -1,7 +1,7 @@
 // The shade: per level, the sun's cast shadow, the cavity and the surface normal (x, z) baked in one pass that reads the level's heights,
 // into one RGBA8 texture with mips (r, g: normal x, z; b: shadow; a: cavity; the signed ones as v * 0.5 + 0.5, undone where it is read: mesh.ts). Redone when the world or the sun changes.
 
-import { FULLSCREEN, locations, program } from './gl.ts';
+import { FULLSCREEN, locations, made, program } from './gl.ts';
 import { LEVELS } from './levels.ts';
 import { R_EARTH, TOUCH } from './math.ts';
 import { complete } from './problems.ts';
@@ -49,14 +49,14 @@ export function createShade(gl: WebGL2RenderingContext, heights: WebGLTexture[])
   LEVELS.forEach((_, k) => {
     const res = shadeRes(k);
     const mips = Math.log2(res) + 1;
-    const t = gl.createTexture() as WebGLTexture;
+    const t = made(gl.createTexture(), 'texture');
     gl.bindTexture(gl.TEXTURE_2D, t);
     gl.texStorage2D(gl.TEXTURE_2D, mips, gl.RGBA8, res, res);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    const fb = gl.createFramebuffer() as WebGLFramebuffer;
+    const fb = made(gl.createFramebuffer(), 'framebuffer');
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
     complete(gl, 'shade level');

@@ -9,7 +9,7 @@
 // The eye is at `journey` degrees round the loop (journey.ts): each star is seen from there (its place and its brightness by distance). The solar system travels as one:
 // the Sun is never drawn as a star. The faint stars near the Sun (near.bin) are fetched when the eye first leaves it.
 // The matrix to the horizon (precession, sidereal time and latitude in one) comes from the sky's state (when.ts).
-import { locations, program } from './gl.ts';
+import { locations, made, program } from './gl.ts';
 import { eyeAt } from './journey.ts';
 import { complete, problem } from './problems.ts';
 import camera from './sky/camera.glsl';
@@ -144,7 +144,7 @@ export function createStars(gl: WebGL2RenderingContext, noiseTex: WebGLTexture, 
   const u = locations(gl, prog);
   const grain = program(gl, TRI, GRAIN, 'star grain');
   const ug = locations(gl, grain);
-  const fbo = gl.createFramebuffer() as WebGLFramebuffer;
+  const fbo = made(gl.createFramebuffer(), 'framebuffer');
   let tex: WebGLTexture | null = null;
   let size = [0, 0];
   // the catalogue is in sets, each its own buffer: the stars from Earth (stars.bin) and the faint ones near the Sun (near.bin, fetched at the first journey)
@@ -152,8 +152,8 @@ export function createStars(gl: WebGL2RenderingContext, noiseTex: WebGLTexture, 
   const fetchSet = (file: string) =>
     load(file).then(
       (data) => {
-        const vao = gl.createVertexArray() as WebGLVertexArrayObject;
-        const buf = gl.createBuffer() as WebGLBuffer;
+        const vao = made(gl.createVertexArray(), 'vertex array');
+        const buf = made(gl.createBuffer(), 'buffer');
         gl.bindVertexArray(vao);
         gl.bindBuffer(gl.ARRAY_BUFFER, buf);
         gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
@@ -193,11 +193,10 @@ export function createStars(gl: WebGL2RenderingContext, noiseTex: WebGLTexture, 
     journey: number,
     crisp: boolean,
   ) => {
-    const m = horizon;
     gl.useProgram(prog);
-    gl.uniform3f(u('uE'), m[0] as number, m[1] as number, m[2] as number);
-    gl.uniform3f(u('uU'), m[3] as number, m[4] as number, m[5] as number);
-    gl.uniform3f(u('uN'), m[6] as number, m[7] as number, m[8] as number);
+    gl.uniform3fv(u('uE'), horizon, 0, 3); // the matrix's rows: east, up, north
+    gl.uniform3fv(u('uU'), horizon, 3, 3);
+    gl.uniform3fv(u('uN'), horizon, 6, 3);
     const eye = eyeAt(journey);
     wantNear(journey);
     gl.uniform3f(u('uEye'), eye[0], eye[1], eye[2]);
@@ -223,7 +222,7 @@ export function createStars(gl: WebGL2RenderingContext, noiseTex: WebGLTexture, 
     ) {
       if (!tex || size[0] !== w || size[1] !== h) {
         if (tex) gl.deleteTexture(tex);
-        tex = gl.createTexture() as WebGLTexture;
+        tex = made(gl.createTexture(), 'texture');
         gl.bindTexture(gl.TEXTURE_2D, tex);
         gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, w, h);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);

@@ -3,7 +3,7 @@
 // One small cube (CUBE_PX a face, mipped) is redrawn by the library from the sky's state (skystate.ts), all six faces, only when the state has moved (its dirty flag); a 3x1 float texture (sky, ground, horizon light, linear) is made from its mips on the GPU then. The land reads those, and the cube by bearing (haze, reflection).
 // State: the sky leaves its program, buffers and flags set; `draw` sets ours it needs before (no VAO, depth/blend/cull/scissor off) and
 // restores the few things it changes that other passes read without setting (UNPACK_ALIGNMENT at construction); every later pass of ours sets its own state in full.
-import { locations, program } from './gl.ts';
+import { locations, made, program } from './gl.ts';
 import { R_EARTH } from './math.ts';
 import { complete } from './problems.ts';
 import { CUBE_FACE_CAMERAS } from './sky/camera.ts';
@@ -84,20 +84,20 @@ export function createSky(
   let target = target2d(1, 1);
   const face = target2d(CUBE_PX, CUBE_PX); // a face is drawn here, then flipped into the cube (the cube's rows run from the top)
 
-  const cube = gl.createTexture() as WebGLTexture;
+  const cube = made(gl.createTexture(), 'texture');
   gl.bindTexture(gl.TEXTURE_CUBE_MAP, cube);
   gl.texStorage2D(gl.TEXTURE_CUBE_MAP, Math.log2(CUBE_PX) + 1, gl.RGBA8, CUBE_PX, CUBE_PX);
   gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  const cubeFbo = gl.createFramebuffer() as WebGLFramebuffer;
-  const ambient = gl.createTexture() as WebGLTexture; // 3x1: sky, ground, horizon (linear)
+  const cubeFbo = made(gl.createFramebuffer(), 'framebuffer');
+  const ambient = made(gl.createTexture(), 'texture'); // 3x1: sky, ground, horizon (linear)
   gl.bindTexture(gl.TEXTURE_2D, ambient);
   gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, 3, 1);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-  const ambFbo = gl.createFramebuffer() as WebGLFramebuffer;
+  const ambFbo = made(gl.createFramebuffer(), 'framebuffer');
   gl.bindFramebuffer(gl.FRAMEBUFFER, ambFbo);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, ambient, 0);
   complete(gl, 'sky ambient');

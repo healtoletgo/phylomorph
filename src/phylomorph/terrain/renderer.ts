@@ -253,12 +253,12 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
 
   /** the sky for the config and the tier: the library's rays are the tier's to switch off */
   const applySky = () => {
-    const c = last?.sky as Record<string, unknown> | undefined;
-    const name = c?.['weather'];
+    const c = last?.sky;
+    const name = c?.weather;
     if (typeof name === 'string' && !Object.hasOwn(WEATHER_PRESETS, name))
       note(`there is no weather called "${name}": the sky is drawn as clear`);
     sky.set(
-      (gov.knobs.rays ? c : { ...c, rays: 0 }) as never,
+      gov.knobs.rays ? c : { ...c, rays: 0 },
       last?.time ?? 12,
       last?.seed ?? 0,
       last?.date,

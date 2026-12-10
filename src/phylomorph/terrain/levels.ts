@@ -1,6 +1,6 @@
 // The levels: the land baked round the eye, one pass per level into an R32F texture, each level wider than the last (metres, centred on the eye).
 
-import { FULLSCREEN, floatLinear, locations, program } from './gl.ts';
+import { FULLSCREEN, floatLinear, locations, made, program } from './gl.ts';
 import { compile } from './land.ts';
 import type { Land } from './language.ts';
 import { complete, note, problem } from './problems.ts';
@@ -33,7 +33,7 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
   let org: [number, number] = [0, 0];
   const vao = gl.createVertexArray();
   LEVELS.forEach(({ res: r }) => {
-    const t = gl.createTexture() as WebGLTexture;
+    const t = made(gl.createTexture(), 'texture');
     gl.bindTexture(gl.TEXTURE_2D, t);
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R32F, r, r);
     // read with texelFetch by the bake, and by the shade with clamped edges and, where the card allows, bilinear (`linear`)
@@ -41,7 +41,7 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, linear);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    const fb = gl.createFramebuffer() as WebGLFramebuffer;
+    const fb = made(gl.createFramebuffer(), 'framebuffer');
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
     complete(gl, 'levels');
@@ -57,10 +57,10 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
     );
   const px = new Float32Array(4);
   const SURVEY = 256;
-  const stext = gl.createTexture() as WebGLTexture;
+  const stext = made(gl.createTexture(), 'texture');
   gl.bindTexture(gl.TEXTURE_2D, stext);
   gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R32F, SURVEY, SURVEY);
-  const sfb = gl.createFramebuffer() as WebGLFramebuffer;
+  const sfb = made(gl.createFramebuffer(), 'framebuffer');
   gl.bindFramebuffer(gl.FRAMEBUFFER, sfb);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, stext, 0);
   complete(gl, 'levels');
@@ -103,7 +103,7 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
     for (const ts of scTex.values()) for (const t of ts) gl.deleteTexture(t);
     scTex = new Map();
     const upload = (w: number, h: number, data: Float32Array, fmt: number, base: number) => {
-      const t = gl.createTexture() as WebGLTexture;
+      const t = made(gl.createTexture(), 'texture');
       gl.bindTexture(gl.TEXTURE_2D, t);
       gl.texStorage2D(gl.TEXTURE_2D, 1, fmt, w, h);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, base, gl.FLOAT, data);
@@ -138,12 +138,12 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
     pool.set(r, free);
     let e = free.pop();
     if (!e) {
-      const t = gl.createTexture() as WebGLTexture;
+      const t = made(gl.createTexture(), 'texture');
       gl.bindTexture(gl.TEXTURE_2D, t);
       gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R32F, r, r);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, linear);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, linear);
-      const fb = gl.createFramebuffer() as WebGLFramebuffer;
+      const fb = made(gl.createFramebuffer(), 'framebuffer');
       gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
       complete(gl, 'levels');
@@ -159,17 +159,17 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
     const rp = r + 2 * m;
     const extp = texel * rp;
     const used: { t: WebGLTexture; fb: WebGLFramebuffer }[] = [];
-    const outs: WebGLTexture[] = [];
+    const outs: (WebGLTexture | null)[] = []; // each run's output (the last goes to `fb`, to nobody's read)
     runs.forEach((run, i) => {
       gl.useProgram(run.prog);
       const size = run.final ? r : rp;
       const e = run.final ? null : grab(rp, used);
-      outs[i] = e ? e.t : (null as unknown as WebGLTexture);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, run.final ? fb : (e as { fb: WebGLFramebuffer }).fb);
+      outs[i] = e ? e.t : null;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, e ? e.fb : fb);
       gl.viewport(0, 0, size, size);
       run.reads.forEach((rd, unit) => {
         gl.activeTexture(gl.TEXTURE0 + unit);
-        gl.bindTexture(gl.TEXTURE_2D, outs[rd] as WebGLTexture);
+        gl.bindTexture(gl.TEXTURE_2D, outs[rd] ?? null);
         gl.uniform1i(run.loc(`t_${rd}`), unit);
       });
       run.scatters.forEach((id, k) => {
