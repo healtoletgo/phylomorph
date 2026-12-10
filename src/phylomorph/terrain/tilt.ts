@@ -1,6 +1,8 @@
 // The tilt and zoom band: a vertical band along the left of the scene, the horizon across its middle, straight up and straight down
 // toward its ends (which reach half the widest view past them, so the window is always whole) (the sky's colour for the hour above it, the land's below). A window on it is what the view shows: drag the window to tilt, drag
 // its top or bottom edge to zoom (the other edge stays, until the zoom reaches its limit: then it comes along, and the drag tilts).
+// A tick and a label mark each named zoom point (1x, Life size) as the window would be at it: dragging an edge near one snaps to it, a tap
+// on a label glides to it.
 import { onKeys, onWheel, repainted, sliderCanvas } from './instrument.ts';
 import { skyAt } from './timestrip.ts';
 import { clamp, el, GOLD, sized } from './ui.ts';
@@ -12,6 +14,10 @@ type Source = {
   hour: () => number;
   /** a new tilt and height (the page clamps the tilt) */
   set: (pitch: number, fov: number) => void;
+  /** the named zoom points (1x, Life size) as view heights, degrees; none where the view has no such zoom (Above) */
+  points: () => { label: string; fov: number }[];
+  /** glide to a view height (the instruments' glide, not a jump) */
+  glideTo: (fov: number) => void;
 };
 const BAR = 12; // the bar's width, css pixels; its reach for a finger is the whole element
 const BAR_WIDE = 18;
@@ -27,6 +33,9 @@ export function createTilt(src: Source) {
   const yOf = (deg: number, h: number) => ((end() - deg) / (2 * end())) * h; // a tilt to the band's pixels
   const degOf = (y: number, h: number) => end() - (y / h) * 2 * end();
 
+  type Label = { fov: number; x0: number; x1: number; y0: number; y1: number };
+  let labels: Label[] = [];
+  const DETENT = 6; // css pixels of drag within which an edge sticks to a zoom point
   let wide = false; // a mouse near: the bar widens a little, easier to see what it grabs
   const draw = () => {
     const s = sized(cv);
@@ -58,6 +67,34 @@ export function createTilt(src: Source) {
     if (y0 > 0) c.fillRect(0, y0 - 1, bw, 2);
     if (y1 < h) c.fillRect(0, y1 - 1, bw, 2);
     c.restore();
+    // the zoom points: a tick at each edge the window would have there, the label beside one of them (the lower if the upper is at the end
+    // of the band or on the last label)
+    labels = [];
+    c.font = '600 10px system-ui, sans-serif';
+    c.textBaseline = 'middle';
+    let lastY = -99;
+    for (const pt of src.points()) {
+      const a = yOf(p + pt.fov / 2, h);
+      const b = yOf(p - pt.fov / 2, h);
+      c.strokeStyle = 'rgba(255,255,255,.9)';
+      c.lineWidth = 1;
+      c.shadowColor = 'rgba(0,0,0,.6)';
+      c.shadowBlur = 2;
+      for (const y of [a, b]) {
+        if (y < 0 || y > h) continue;
+        c.beginPath();
+        c.moveTo(0, y);
+        c.lineTo(bw + 4, y);
+        c.stroke();
+      }
+      const at = [a, b].find((y) => y > 8 && y < h - 8 && Math.abs(y - lastY) > 14);
+      if (at === undefined) continue;
+      lastY = at;
+      c.fillStyle = '#fff';
+      c.fillText(pt.label, bw + 6, at);
+      labels.push({ fov: pt.fov, x0: 0, x1: cv.clientWidth, y0: at - 9, y1: at + 9 });
+    }
+    c.shadowBlur = 0;
   };
 
   const paint = () => {
@@ -66,14 +103,25 @@ export function createTilt(src: Source) {
     draw();
   };
   /** the page calls this whenever it may have changed: the picture is made again only if the tilt, the height, its limits or the hour moved */
-  const update = repainted(cv, () => `${src.pitch()}|${src.fov()}|${src.range()}|${src.hour()}`, paint);
+  const update = repainted(
+    cv,
+    () => `${src.pitch()}|${src.fov()}|${src.range()}|${src.hour()}|${src.points().map((p) => p.fov)}`,
+    paint,
+  );
 
   type Drag = { part: 'move' | 'top' | 'bottom'; y: number; pitch: number; top: number; bottom: number };
   let drag: Drag | null = null;
+  let tap: { fov: number; x: number; y: number } | null = null; // a label touched: a tap goes to its point
   cv.addEventListener('pointerdown', (e) => {
     cv.setPointerCapture(e.pointerId);
     const h = cv.clientHeight;
     const y = e.clientY - cv.getBoundingClientRect().top;
+    const x = e.clientX - cv.getBoundingClientRect().left;
+    const hit = labels.find((l) => x >= l.x0 + BAR && x <= l.x1 && y >= l.y0 && y <= l.y1);
+    if (hit) {
+      tap = { fov: hit.fov, x: e.clientX, y: e.clientY };
+      return;
+    }
     const p = src.pitch();
     const t = src.fov();
     const top = p + t / 2;
@@ -94,6 +142,10 @@ export function createTilt(src: Source) {
     if (!drag) return;
     const h = cv.clientHeight;
     const y = e.clientY - cv.getBoundingClientRect().top;
+    const detent = (t: number) => {
+      const near = src.points().find((p) => Math.abs(t - p.fov) < (DETENT / h) * 2 * end());
+      return near ? near.fov : t;
+    };
     const by = ((drag.y - y) / h) * 2 * end(); // degrees the pointer moved, up positive
     if (drag.part === 'move') return src.set(drag.pitch + by, src.fov());
     const [lo, hi] = src.range();
@@ -101,17 +153,21 @@ export function createTilt(src: Source) {
     let bottom = drag.bottom;
     if (drag.part === 'top') {
       top += by;
+      top = bottom + detent(top - bottom);
       const t = clamp(top - bottom, lo, hi);
       bottom = top - t; // past the limit, the other edge comes along
     } else {
       bottom += by;
+      bottom = top - detent(top - bottom);
       const t = clamp(top - bottom, lo, hi);
       top = bottom + t;
     }
     src.set((top + bottom) / 2, top - bottom);
   });
   for (const t of ['pointerup', 'pointercancel'] as const)
-    cv.addEventListener(t, () => {
+    cv.addEventListener(t, (e) => {
+      if (t === 'pointerup' && tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 8) src.glideTo(tap.fov);
+      tap = null;
       drag = null;
     });
   onWheel(cv, (e) => src.set(src.pitch() - e.deltaY * 0.1, src.fov()));
@@ -121,7 +177,11 @@ export function createTilt(src: Source) {
     else if (k === 'ArrowDown') src.set(src.pitch() - 3, src.fov());
     else if (k === '+' || k === '=') src.set(src.pitch(), src.fov() / 1.1);
     else if (k === '-') src.set(src.pitch(), src.fov() * 1.1);
-    else return false;
+    else if (k === '1' || k === 'l' || k === 'L') {
+      const pt = src.points()[k === '1' ? 0 : 1];
+      if (!pt) return false;
+      src.glideTo(pt.fov);
+    } else return false;
     return true;
   });
   cv.addEventListener('pointerenter', (e) => {

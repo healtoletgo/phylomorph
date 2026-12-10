@@ -20,7 +20,7 @@ export type Raw = {
   seed?: Json;
   sky?: Json;
   place?: Place;
-  view?: { yaw?: number; pitch?: number; zoom?: number };
+  view?: { yaw?: number; pitch?: number; zoom?: number | 'life' };
   when?: { date?: Json; time?: number; lat?: Json };
   journey?: Json;
 };
@@ -430,10 +430,16 @@ export function migrateConfig(cfg: unknown, notes: Notes): Raw {
     if (!isObj(view)) notes.push('the config has a view that is not an object, so it is left out');
     else {
       const o: NonNullable<Raw['view']> = {};
-      for (const k of ['yaw', 'pitch', 'zoom'] as const) {
+      for (const k of ['yaw', 'pitch'] as const) {
         const n = number(view, k, 'view.', notes);
         if (n !== undefined) o[k] = n;
       }
+      const z = view['zoom'];
+      if (z === 'life')
+        o.zoom = 'life'; // life size, worked out on the device that reads it
+      else if (typeof z === 'number') o.zoom = z;
+      else if (z !== undefined)
+        notes.push(`view.zoom is ${JSON.stringify(z)}, not a number or "life", so the default zoom is used`);
       out.view = o;
     }
   }

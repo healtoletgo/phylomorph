@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { readAddress } from '../src/phylomorph/terrain/address.ts';
 import { LANDS } from '../src/phylomorph/terrain/lands.ts';
+import { deviceKind, lifeSize } from '../src/phylomorph/terrain/zoom.ts';
 
 const fallback = { ...LANDS[0]?.config, camera: { mode: 'walk', yaw: 0, pitch: 3 } };
 const read = (hash: string) => readAddress(hash, fallback);
@@ -85,4 +86,27 @@ test('the sky magnification: missing is the default, a number from 1 is kept, an
   assert.deepEqual(mag(bad), {});
   assert.equal(bad.notes.filter((n) => /magnification/.test(n)).length, 2);
   assert.ok(sky(3).notes.some((n) => /magnification/.test(n)));
+});
+
+test('view.zoom: a number, the word "life", or neither; another word is a note and the default', () => {
+  const zoomOf = (zoom: unknown) => read(q({ version: 8, land: [], view: { yaw: 1, pitch: 2, zoom } }));
+  assert.equal(zoomOf(41.5).view.zoom, 41.5);
+  assert.equal(zoomOf('life').view.zoom, 'life');
+  assert.deepEqual(zoomOf('life').notes, []);
+  const bad = zoomOf('huge');
+  assert.equal(bad.view.zoom, undefined);
+  assert.ok(
+    bad.notes.some((n) => n.includes('view.zoom')),
+    JSON.stringify(bad.notes),
+  );
+  assert.equal(read(q({ version: 8, land: [] })).view.zoom, undefined); // 1x is left out of the address
+});
+
+test('life size: the window subtends the angle its real length makes at the guessed distance', () => {
+  const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 0.05, `${a} vs ${b}`);
+  near(lifeSize(390, 'phone'), 11.8);
+  near(lifeSize(900, 'desktop'), 22.4);
+  assert.equal(deviceKind(true, 390), 'phone');
+  assert.equal(deviceKind(true, 820), 'tablet');
+  assert.equal(deviceKind(false, 1080), 'desktop');
 });

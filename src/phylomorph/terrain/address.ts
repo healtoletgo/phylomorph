@@ -7,7 +7,7 @@ import { type Config, toConfig, type View } from './config.ts';
 export function readAddress(
   hash: string,
   fallback: unknown,
-): { config: Config; view: Pick<View, 'yaw' | 'pitch'> & { zoom?: number }; notes: string[] } {
+): { config: Config; view: Pick<View, 'yaw' | 'pitch'> & { zoom?: number | 'life' }; notes: string[] } {
   const early: string[] = [];
   const m = /^#c=(.*)$/.exec(hash);
   let c: Record<string, unknown> | null = null;

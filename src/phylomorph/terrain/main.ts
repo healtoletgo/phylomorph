@@ -15,6 +15,7 @@ import type { SkyConfig } from './skystate.ts';
 import { createTilt } from './tilt.ts';
 import { createTimeStrip } from './timestrip.ts';
 import { dayNumber, heaven, isoOf } from './when.ts';
+import { lifeSize, ONE, thisDevice, zoomReport } from './zoom.ts';
 
 install(); // the log takes the browser's errors and the console from here on
 const marks: [string, number][] = [];
@@ -74,7 +75,10 @@ const build = (patch: Partial<Config>) => {
     }, 30),
   );
 };
-let view = { zoom: 50, ...start.view };
+let view = { zoom: ONE, yaw: start.view.yaw, pitch: start.view.pitch };
+/** the zoom is on Life size (the address then holds the word, not the number, which is this device's own) */
+let lifeSnap = start.view.zoom === 'life';
+if (typeof start.view.zoom === 'number') view.zoom = start.view.zoom;
 /** the address holds the config and the view, ~300 ms after the last change: a reload keeps them and the address is a link */
 let saved = 0;
 const save = () => {
@@ -97,7 +101,11 @@ const snapshot = () => {
     ...(config.seed ? { seed: config.seed } : {}),
     sky: config.sky,
     place: typeof p === 'string' ? p : { distance: round(p.distance, 1), angle: round(p.angle) },
-    view: { yaw: round(view.yaw), pitch: round(view.pitch), zoom: round(view.zoom, 1) },
+    view: {
+      yaw: round(view.yaw),
+      pitch: round(view.pitch),
+      ...(lifeSnap ? { zoom: 'life' } : Math.abs(view.zoom - ONE) < 0.05 ? {} : { zoom: round(view.zoom, 1) }),
+    },
     when: { date: config.date, time: round(config.time, 3), lat: round(config.lat, 2) },
     journey: round(config.journey, 2),
   };
@@ -113,6 +121,9 @@ const widest = () => fromTanHalf((tanHalf(WIDEST) * ref()) / Math.max(1, canvas.
 /** the view's height in degrees at zoom `f` */
 const fovAt = (f: number) => fromTanHalf((tanHalf(Math.min(f, widest())) * canvas.clientHeight) / ref());
 const fovNow = () => fovAt(view.zoom);
+/** the zoom of Life size in this window */
+const life = () => lifeSize(ref(), thisDevice());
+if (lifeSnap) view.zoom = life();
 /** the page owns the view: every change is clamped here and sent whole */
 const above = () => config.place === 'above';
 /** the closest zoom: from Above, a few metres of land across the screen; on the ground, a telephoto */
@@ -154,7 +165,10 @@ const look = (v: Partial<typeof view>) => {
   if (bad(v, 'the view')) return view;
   view = { ...view, ...v };
   view.pitch = Math.min(89, Math.max(-89, view.pitch));
-  if (v.zoom !== undefined) view.zoom = Math.min(widest(), Math.max(closest(), view.zoom));
+  if (v.zoom !== undefined) {
+    view.zoom = Math.min(widest(), Math.max(closest(), view.zoom));
+    lifeSnap = Math.abs(view.zoom - life()) < 0.01;
+  }
   r.setView({ yaw: view.yaw, pitch: view.pitch, fov: fovNow() });
   instruments();
   save();
@@ -266,7 +280,7 @@ addEventListener('keydown', (e) => {
   else if (k === '-') look({ zoom: Math.min(view.zoom, widest()) * 1.1 });
 });
 addEventListener('resize', () => {
-  look({}); // a turned phone: the zoom stays, the screen's height in degrees changes
+  look(lifeSnap ? { zoom: life() } : {}); // a turned phone: the zoom stays, the screen's height in degrees changes
   r.invalidate();
 });
 const compass = createCompass({
@@ -297,6 +311,19 @@ const tilt = createTilt({
   range: () => [fovAt(closest()), fovAt(widest())],
   hour: () => config.time,
   set: (pitch, fov) => (above() ? tiltLand(pitch, fov) : look({ pitch, zoom: zoomFor(fov) })),
+  points: () =>
+    above()
+      ? []
+      : [
+          { label: '1\u00d7', fov: fovAt(ONE) },
+          { label: 'Life', fov: fovAt(life()) },
+        ],
+  glideTo: (fov) => {
+    stopHoming();
+    const from = view.zoom;
+    const to = zoomFor(fov);
+    stopHoming = tween(400, easeOutCubic, (e) => look({ zoom: e === 1 ? to : from + (to - from) * e }));
+  },
 });
 /** the compass, the strip and the tilt draw when the page tells them */
 const instruments = () => {
@@ -333,6 +360,7 @@ const sheet = createSheet({
     built: __BUILT__,
     config,
     view,
+    zoom: zoomReport(ref()),
     state: r.state(),
     messages: log.map(line),
     previous: previous.map(line),
@@ -414,7 +442,13 @@ const bench = async () => {
   const was = { config, view };
   /** a view of the home land: the camera as `v` says, the config as the patch says (a new world) */
   const set = (patch: Partial<Config>, v: Partial<typeof view> = {}) => {
-    look({ ...fresh.view, ...v });
+    const z = fresh.view.zoom;
+    look({
+      yaw: fresh.view.yaw,
+      pitch: fresh.view.pitch,
+      ...(z === undefined ? {} : { zoom: z === 'life' ? life() : z }),
+      ...v,
+    });
     focusAt = [0, 0];
     build({ ...fresh.config, ...patch });
   };

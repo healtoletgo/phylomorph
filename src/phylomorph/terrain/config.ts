@@ -37,7 +37,7 @@ export const widestFov = (aspect: number) =>
 /** the renderer's config, and the view the config asked for */
 export function toConfig(raw: unknown): {
   config: Config;
-  view: Pick<View, 'yaw' | 'pitch'> & { zoom?: number };
+  view: Pick<View, 'yaw' | 'pitch'> & { zoom?: number | 'life' };
   notes: string[];
 } {
   const notes: string[] = [];
