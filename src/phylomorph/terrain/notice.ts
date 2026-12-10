@@ -78,8 +78,8 @@ function schedule(): void {
 }
 
 function build(stack: HTMLElement): void {
-  toast = el('div', 'toast');
-  const head = el('div', 'toasthead glass');
+  toast = el('div', 'toast glass'); // one panel: its copy and × at the top, its lines below
+  const head = el('div', 'toasthead');
   const copy = copyButton('ico');
   copy.onclick = () => {
     const words = lines.map((l) => `${l.variant}: ${l.text}${l.n > 1 ? ` (+${l.n - 1})` : ''}`).join('\n');
@@ -140,7 +140,7 @@ function show(line: Line, o: Options): void {
     schedule();
     return;
   }
-  const box = el('div', line.variant === 'error' ? 'notice error' : `notice ${line.variant} glass`);
+  const box = el('div', line.variant === 'error' ? 'notice error' : `notice ${line.variant}`);
   box.setAttribute('role', line.variant === 'error' ? 'alert' : 'status');
   const more = el('span', 'more');
   const row = el('span', 'row');
