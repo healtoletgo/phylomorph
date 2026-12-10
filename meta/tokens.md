@@ -97,3 +97,4 @@
 | 2026-12-10 | builder | sharp realistic moon (NASA LROC albedo, lunar shading, earthshine, orientation) | 145,919 | 52 calls |
 | 2026-12-10 | orin | sun and moon magnification word | 58,297 | 8 calls |
 | 2026-12-10 | builder | sun and moon magnification sliders | 81,110 | 38 calls |
+| 2026-12-10 | builder | stage 5 materials and colour; texture-unit bug for 9+ pass lands | 166,728 | 68 calls |
