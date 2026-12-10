@@ -11,9 +11,12 @@ export function createTimeStrip(src: Source) {
   const box = el('div', 'glass');
   box.id = 'strip';
   const cv = el('canvas');
+  cv.tabIndex = 0;
   cv.setAttribute('role', 'slider');
+  cv.setAttribute('aria-valuemin', '0');
+  cv.setAttribute('aria-valuemax', '24');
   cv.setAttribute('aria-label', 'time of day');
-  cv.title = 'time of day: drag or scroll';
+  cv.title = 'time of day: drag, scroll or use the arrows';
   box.append(cv);
   document.body.append(box);
   let sig = '';
@@ -93,12 +96,21 @@ export function createTimeStrip(src: Source) {
     const k = `${src.time().toFixed(4)}|${cv.clientWidth}`;
     if (k === sig) return;
     sig = k;
+    cv.setAttribute('aria-valuenow', src.time().toFixed(2));
     cv.setAttribute('aria-valuetext', clock(src.time(), true));
     draw();
   };
 
   const move = (h: number) => src.set(((h % 24) + 24) % 24);
   let glide = 0;
+  cv.addEventListener('keydown', (e) => {
+    const by = e.shiftKey ? 1 : 0.25; // a quarter hour, an hour with shift
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') move(src.time() - by);
+    else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') move(src.time() + by);
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  });
   let drag: { x: number; v: number; last: number; at: number; speed: number } | null = null;
   cv.addEventListener('pointerdown', (e) => {
     cancelAnimationFrame(glide);

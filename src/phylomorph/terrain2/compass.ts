@@ -10,7 +10,11 @@ const wrap = (d: number) => ((((d + 180) % 360) + 360) % 360) - 180;
 export function createCompass(src: Source) {
   const cv = el('canvas');
   cv.id = 'compass';
-  cv.setAttribute('aria-label', 'compass: drag to turn, tap the sun or the moon to face it');
+  cv.tabIndex = 0;
+  cv.setAttribute('role', 'slider');
+  cv.setAttribute('aria-label', 'compass: arrows turn, S faces the sun, M the moon');
+  cv.setAttribute('aria-valuemin', '0');
+  cv.setAttribute('aria-valuemax', '360');
   document.body.append(cv);
   let hit: { x: number; b: number }[] = [];
   let sig = '';
@@ -107,6 +111,12 @@ export function createCompass(src: Source) {
   const update = () => {
     const k = `${src.yaw().toFixed(2)}|${src.marks().map((m) => `${m.bearing.toFixed(1)},${m.elevation.toFixed(0)}`)}|${cv.clientWidth}`;
     if (k === sig) return;
+    const deg = ((src.yaw() % 360) + 360) % 360;
+    cv.setAttribute('aria-valuenow', String(Math.round(deg)));
+    cv.setAttribute(
+      'aria-valuetext',
+      `${Math.round(deg)} degrees, ${['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'][Math.round(deg / 45) % 8]}`,
+    );
     if (sig && src.yaw().toFixed(2) !== sig.split('|')[0]) wake(2000);
     sig = k;
     draw();
@@ -160,6 +170,20 @@ export function createCompass(src: Source) {
     { passive: false },
   );
   cv.addEventListener('pointerenter', () => wake(4000));
+  cv.addEventListener('focus', () => wake(6000));
+  cv.addEventListener('keydown', (e) => {
+    const by = e.shiftKey ? 15 : 3;
+    const kind = e.key === 's' ? 'sun' : e.key === 'm' ? 'moon' : '';
+    if (e.key === 'ArrowLeft') src.turn(src.yaw() - by);
+    else if (e.key === 'ArrowRight') src.turn(src.yaw() + by);
+    else if (kind) {
+      const m = src.marks().find((x) => x.kind === kind);
+      if (m) faceTo(m.bearing);
+    } else return;
+    e.preventDefault();
+    e.stopPropagation();
+    wake(4000);
+  });
   wake(5000);
   return { update };
 }

@@ -7,7 +7,7 @@ import { TEMPLATES } from '../terrain/templates.js';
 import { toConfig } from './config.ts';
 import { clear, say } from './message.ts';
 import { type Item, openPicker, pickerOpen } from './picker.ts';
-import { chip, clamp, el, lit, row } from './ui.ts';
+import { chip, clamp, el, lit, row, sentence } from './ui.ts';
 
 type Step = { op: string; seed?: number; off?: boolean; with?: Step[]; lands?: Step[][]; [k: string]: unknown };
 type Loc = (string | number)[]; // from the root land to a land: [3, 'with'] or [3, 'lands', 1]
@@ -21,7 +21,8 @@ const STEPS = ['filter', 'merge'];
 const at = (root: Step[], loc: Loc): Step[] =>
   loc.reduce<unknown>((cur, t) => (cur as Record<string | number, unknown>)[t], root) as Step[];
 const op = (st: Step): Op => OPS[st.op] as Op;
-const short = (label: string) => label.replace(/\s*\(.*$/, '');
+const short = (label: string) => sentence(label.replace(/\s*\(.*$/, ''));
+const nameOf = (d: Op) => sentence(d.name);
 const decimals = (q: Param) => (String(q.step ?? 1).split('.')[1] ?? '').length;
 const fmt = (q: Param, v: unknown) => {
   const f = (x: number) => String(+x.toFixed(decimals(q)));
@@ -51,7 +52,7 @@ const items = (groups: string[]): [string, Item[]][] =>
     GROUP_NAMES[g] ?? g,
     Object.values(OPS)
       .filter((d) => d.group === g)
-      .map((d) => ({ id: d.op, name: d.name, help: d.help })),
+      .map((d) => ({ id: d.op, name: nameOf(d), help: d.help })),
   ]);
 
 const presets = TEMPLATES.map((t) => {
@@ -154,8 +155,15 @@ export function createLand(host: HTMLElement, page: LandPage) {
   const slider = (st: Step, q: Param, set: (v: unknown) => void, toggle: () => void) => {
     const r = el('div', 'srow');
     const v0 = st[q.n] ?? q.def;
-    const out = el('output');
+    const out = el('button', 'val');
+    out.type = 'button';
     const rng = isRange(v0);
+    out.title = rng ? 'One value instead of a range' : 'A range instead of one value';
+    out.setAttribute(
+      'aria-label',
+      `${short(q.label)}: ${rng ? 'range, make it one value' : 'one value, make it a range'}`,
+    );
+    out.onclick = toggle;
     const mk = () => {
       const i = el('input');
       i.type = 'range';
@@ -187,10 +195,7 @@ export function createLand(host: HTMLElement, page: LandPage) {
       };
     });
     box.append(...ins);
-    const sw = chip('Range', toggle);
-    lit(sw, rng);
-    sw.setAttribute('aria-pressed', String(rng));
-    r.append(el('span', 'lab', short(q.label)), out, box, sw);
+    r.append(el('span', 'lab', short(q.label)), out, box);
     paint();
     return r;
   };
@@ -200,7 +205,7 @@ export function createLand(host: HTMLElement, page: LandPage) {
       const r = row(
         short(q.label),
         ...q.options.map((o) => {
-          const b = chip(o, () => {
+          const b = chip(sentence(o), () => {
             edit((root) => {
               (at(root, loc)[k] as Step)[q.n] = o;
             });
@@ -266,12 +271,14 @@ export function createLand(host: HTMLElement, page: LandPage) {
     const head = el('div', 'row srowh');
     const grip = el('button', 'ico grip', '⠇');
     grip.type = 'button';
-    grip.setAttribute('aria-label', 'move');
+    grip.setAttribute('aria-label', 'Move step');
+    grip.setAttribute('aria-keyshortcuts', 'Alt+ArrowUp Alt+ArrowDown');
+    grip.dataset['at'] = id;
     grip.disabled = k === 0;
     const text = el('button', 'stext');
     text.type = 'button';
     text.setAttribute('aria-expanded', String(open.has(id)));
-    const name = el('span', 'nm', d.name);
+    const name = el('span', 'nm', nameOf(d));
     const dg = el('span', 'dg');
     const digest = () => {
       const bits = d.params.slice(0, 4).map((q) => `${short(q.label)} ${fmt(q, st[q.n] ?? q.def)}`);
@@ -289,7 +296,7 @@ export function createLand(host: HTMLElement, page: LandPage) {
       const sw = el('button', 'switch');
       sw.type = 'button';
       sw.setAttribute('role', 'switch');
-      sw.setAttribute('aria-label', `${d.name} on or off`);
+      sw.setAttribute('aria-label', `${nameOf(d)} on or off`);
       sw.setAttribute('aria-checked', String(!st.off));
       sw.onclick = () =>
         edit((root) => {
@@ -301,6 +308,14 @@ export function createLand(host: HTMLElement, page: LandPage) {
     }
     if (st.off) wrap.classList.add('off');
     drag(grip, wrap, loc, k);
+    grip.onkeydown = (e) => {
+      if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+      e.preventDefault();
+      const to = clamp(k + (e.key === 'ArrowUp' ? -1 : 1), 1, at(land(), loc).length - 1);
+      if (to === k) return;
+      moveStep(loc, k, to);
+      (body.querySelector(`.grip[data-at="${loc.join('.')}#${to}"]`) as HTMLElement | null)?.focus();
+    };
     wrap.append(head);
 
     if (open.has(id)) {
@@ -350,8 +365,10 @@ export function createLand(host: HTMLElement, page: LandPage) {
       );
       acts.classList.add('acts');
       if (union && union.count > 1 && k === 0) {
-        acts.querySelector('.ctl')?.append(chip('Delete', () => removeLand(union.at, union.k, union.i, d.name)));
-      } else if (k > 0) acts.querySelector('.ctl')?.append(chip('Delete', () => removeStep(loc, k, d.name)));
+        acts
+          .querySelector('.ctl')
+          ?.append(chip('Delete land', () => removeLand(union.at, union.k, union.i, nameOf(d))));
+      } else if (k > 0) acts.querySelector('.ctl')?.append(chip('Delete', () => removeStep(loc, k, nameOf(d))));
       more.append(acts);
       // a merge's other lands
       if (st.with) more.append(landRows([...loc, k, 'with'], depth + 1));

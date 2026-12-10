@@ -1,6 +1,9 @@
 // Small helpers shared by the interface's parts.
 export const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 
+/** sentence case: the first letter up, the rest as it is (every row label, name and tab reads so) */
+export const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
 /** an element with a class and a text */
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);

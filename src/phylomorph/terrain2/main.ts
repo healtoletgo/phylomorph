@@ -78,8 +78,17 @@ for (const t of ['pointerup', 'pointercancel'] as const)
   canvas.addEventListener(t, (e) => {
     if (touches.delete(e.pointerId)) r.hold(false);
   });
-canvas.addEventListener('wheel', (e) => look({ fov: view.fov * Math.exp(e.deltaY * 0.001) }), { passive: true });
+canvas.addEventListener(
+  'wheel',
+  (e) => {
+    e.preventDefault(); // also a trackpad pinch (ctrl + wheel): the scene zooms, the page does not
+    look({ fov: view.fov * Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.001)) });
+  },
+  { passive: false },
+);
 addEventListener('keydown', (e) => {
+  const t = e.target as HTMLElement;
+  if (t !== document.body && t !== canvas) return; // a control in focus keeps its own keys
   const k = e.key;
   if (k === 'ArrowLeft') look({ yaw: view.yaw - 3 });
   else if (k === 'ArrowRight') look({ yaw: view.yaw + 3 });
@@ -129,6 +138,13 @@ const frame = (ms: number) => {
 };
 requestAnimationFrame(frame);
 mark('first frame');
+// the first time on this device: one hint, once
+try {
+  if (!localStorage.getItem('terrain2.hint')) {
+    localStorage.setItem('terrain2.hint', '1');
+    say('Drag to look, pinch or scroll to zoom. Settings: the button at the corner.', [['OK', clear]], 12000);
+  }
+} catch {}
 
 w['__state'] = () => r.state();
 w['__sample'] = (points: [number, number][]) => r.sample(points);

@@ -67,19 +67,24 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
 export function createSheet(page: Page) {
   const sheet = el('div', 'glass');
   sheet.id = 'sheet';
+  sheet.setAttribute('role', 'dialog');
+  sheet.setAttribute('aria-label', 'settings');
   const head = el('div', 'dhead');
   const grab = el('div', 'grab');
   const close = el('button', 'ico', '×');
   close.type = 'button';
   close.setAttribute('aria-label', 'close');
-  head.append(grab, el('h2', '', 'Terrain'), close);
+  head.append(grab, close);
   const body = el('div', 'dbody');
   sheet.append(head, body);
 
   const refreshers: (() => void)[] = [];
   const section = (title: string) => {
     const s = el('section', 'psec');
-    s.append(el('h3', 'pt', title));
+    const h = el('h3', 'pt', title);
+    h.id = `sec-${title.toLowerCase()}`;
+    s.setAttribute('aria-labelledby', h.id);
+    s.append(h);
     body.append(s);
     return s;
   };
@@ -271,6 +276,7 @@ export function createSheet(page: Page) {
   const report = el('textarea', 'report');
   report.readOnly = true;
   report.hidden = true;
+  report.setAttribute('aria-label', 'report');
   const copy = chip('Copy report', async () => {
     const text = JSON.stringify(page.report(), null, 1);
     try {
@@ -335,11 +341,17 @@ export function createSheet(page: Page) {
     renderLand();
     apply();
     void checkNewer();
+    close.focus({ preventScroll: true });
   };
   const shut = () => {
+    const inside = sheet.contains(document.activeElement);
     isOpen = false;
     apply();
+    if (inside) button.focus({ preventScroll: true });
   };
+  addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && isOpen && !e.defaultPrevented) shut();
+  });
   button.onclick = open;
   close.onclick = shut;
   phone.onchange = apply;

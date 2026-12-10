@@ -24,6 +24,8 @@ export const pickerOpen = () => shut !== null;
 export function openPicker(p: Pick): void {
   shut?.();
   const root = el('div', 'glass picker');
+  root.setAttribute('role', 'dialog');
+  root.setAttribute('aria-label', p.title);
   const head = el('div', 'dhead');
   const x = el('button', 'ico', '×');
   x.type = 'button';
@@ -66,6 +68,7 @@ export function openPicker(p: Pick): void {
   const key = (e: KeyboardEvent) => {
     if (e.key === 'Escape') {
       e.preventDefault();
+      e.stopPropagation(); // the picker closes first; the sheet stays
       end(false);
     }
   };
@@ -119,5 +122,6 @@ export function openPicker(p: Pick): void {
   drawTabs();
   fill();
   document.body.append(root);
+  search.focus({ preventScroll: true });
   list.querySelector('.cur')?.scrollIntoView({ block: 'nearest' });
 }
