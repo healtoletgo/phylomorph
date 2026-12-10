@@ -403,3 +403,6 @@ Verdict: the direction (rock from cell octaves, colour from what the ground is, 
 2. Bare earth is `soil`.
 3. The scene's table is `materials` (name -> Material); `palette` keeps its one meaning.
 4. Snow: only the mountain ring of the default preset, on its highest fifth; the ocean and plain presets stay bare.
+
+### Found at stage 3 (designer, 2026-12-10): an octave with edges does not obey "resolved at two footprints"
+The rock's blocks read as soft lumps even at 6 cm texels. The shape is right (a plane per cell, a step at the border); the levels smear it. An octave of 1.5 m blocks counts as resolved at the 0.49 m level, is baked there about three texels across, and the finer levels interpolate it and add only the octaves finer still. The two-footprint rule holds for band-limited noise; blocks have edges and grooves far finer than the cell. Fix (after stage 4, in the tail): a fine level adds, for an octave with edges, the exact function minus what the level above's interpolation gives (the coarse value at the four coarse texel centres, bilinear in the shader), so each level carries the edges it can show. The plane-per-cell shape is parked on branch worktree-agent-a166e60d6016666ff (4b96b28).
