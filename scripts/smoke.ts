@@ -25,16 +25,21 @@ const CHROME = [
 // where the tour goes on: a cursor into its steps (random with no state), moved past the steps this run reached, so that over runs
 // the tour covers every step whatever time it gets (gitignored)
 const STATE = new URL('../.smoke-state', import.meta.url).pathname;
-type TourState = { cursor?: number; resume?: Record<string, number> };
-type Tour = { cursor?: number; resume: Record<string, number> };
+// ms: how long each step took when it last ran, so that a step starts only if it fits before the deadline (a late heavy step ran past the kill)
+type TourState = { cursor?: number; resume?: Record<string, number>; ms?: Record<string, number> };
+type Tour = { cursor?: number; resume: Record<string, number>; ms: Record<string, number> };
 function readState(): Tour {
-  if (!existsSync(STATE)) return { resume: {} };
+  if (!existsSync(STATE)) return { resume: {}, ms: {} };
   try {
     const s = JSON.parse(readFileSync(STATE, 'utf8')) as TourState;
-    return { ...(Number.isInteger(s.cursor) ? { cursor: s.cursor as number } : {}), resume: s.resume ?? {} };
+    return {
+      ...(Number.isInteger(s.cursor) ? { cursor: s.cursor as number } : {}),
+      resume: s.resume ?? {},
+      ms: s.ms ?? {},
+    };
   } catch (e) {
     process.stderr.write(`smoke: ${STATE} is unreadable (${e}); the tour starts from a random step\n`);
-    return { resume: {} };
+    return { resume: {}, ms: {} };
   }
 }
 const DOCS = new URL('../docs/phylomorph/', import.meta.url).pathname;
@@ -509,10 +514,16 @@ async function tour(
     await settle();
   });
   step('double-tap to go home', async () => {
-    await mouse('mousePressed', 300, 300, 1);
-    await mouse('mouseReleased', 300, 300, 1);
-    await mouse('mousePressed', 300, 300, 2);
-    await mouse('mouseReleased', 300, 300, 2);
+    // on the land itself: the sheet is open (setup), and a tap on it could follow one of its links away from the page
+    const at = (await evaluate(
+      `(()=>{for(let y=0.3;y<0.95;y+=0.05)for(let x=0.05;x<0.95;x+=0.05){const e=document.elementFromPoint(x*innerWidth,y*innerHeight);if(e&&e.tagName==='CANVAS')return [Math.round(x*innerWidth),Math.round(y*innerHeight)]}return null})()`,
+    )) as [number, number] | null;
+    if (!at) throw new Error('no point on the page where the land canvas is on top');
+    const [x, y] = at;
+    await mouse('mousePressed', x, y, 1);
+    await mouse('mouseReleased', x, y, 1);
+    await mouse('mousePressed', x, y, 2);
+    await mouse('mouseReleased', x, y, 2);
     await settle(250); // the glide home goes on into the next step; an error in it is found there
   });
   step('extreme latitude and a date far in the past', async () => {
@@ -547,12 +558,14 @@ async function tour(
     }
   }
   for (const [name, f] of order) {
-    if (since() > deadline) break;
+    // the first step always runs (so the cursor moves); a later one only if its last time fits before the deadline
+    if (reached > 0 && since() + (state.ms[name] ?? 0) > deadline) break;
     reached++;
     setStep(`tour: ${name}`);
     const t = since();
     try {
       await f();
+      state.ms[name] = since() - t;
       if (process.env['SMOKE_VERBOSE']) process.stdout.write(`    tour ${name}: ${since() - t} ms\n`);
       await messages();
       ran++;
