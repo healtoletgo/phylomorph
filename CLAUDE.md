@@ -55,6 +55,7 @@ Build before shot. Never hand-roll Chrome or a server for a picture; use shot.
 - src/phylomorph/scene.ts (849): settings 60-135, forms/places 136-260, sky/sun/mist 229-400, body/playback 397-580, branch/clumps 613-692, enso 692-780, relight/page 780-849.
 
 ## Standing rules
+- Errors: nothing swallowed, nothing hidden (global CLAUDE.md, "Errors"). In a page the boundary is its messages log (terrain2: `problem()` for a failure, `note()` for a fallback, both in problems.ts); in a script, stderr and a non-zero exit. No empty catch anywhere.
 - No crossfades, no alpha soaks: transitions happen in the ink (its drops move, neck, merge, part).
 - Ink does the least work: dividing and gathering go to the nearest place that keeps masses right, straight, no crossing (divide.ts, verbs).
 - One number per procedural thing, a sub-stream per part; light, air and time never change shape.
