@@ -10,13 +10,16 @@ const KEY = 'terrain2-log';
 const MAX = 100;
 const BYTES = 65536;
 
+/** this session's messages, oldest first */
+export const log: Entry[] = [];
 /** the last session's messages, as it left them */
 export let previous: Entry[] = [];
 try {
   previous = JSON.parse(localStorage.getItem(KEY) ?? '[]');
-} catch {}
-/** this session's messages, oldest first */
-export const log: Entry[] = [];
+} catch (e) {
+  const now = Date.now();
+  log.push({ t: now, last: now, n: 1, lv: 'note', msg: `the last session's messages could not be read: ${e}` });
+}
 /** this session's errors, each once (the button's red dot counts them) */
 export const problems: string[] = [];
 const listeners: (() => void)[] = [];
@@ -47,15 +50,28 @@ function record(lv: Entry['lv'], text: string, count = true): boolean {
     bytes -= JSON.stringify(log[i]).length;
     log.splice(i, 1);
   }
-  try {
-    localStorage.setItem(KEY, JSON.stringify(log));
-  } catch {}
+  save();
   for (const f of listeners) f();
   return !same;
 }
-try {
-  localStorage.setItem(KEY, '[]'); // this session starts empty; the last is in `previous`
-} catch {}
+let unsaved = false; // the device refused to keep the log: said once, in the log itself (saving it again would only fail again)
+function save(): void {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(log));
+  } catch (e) {
+    if (unsaved) return;
+    unsaved = true;
+    const now = Date.now();
+    log.push({
+      t: now,
+      last: now,
+      n: 1,
+      lv: 'note',
+      msg: `messages cannot be kept on this device past a reload: ${e}`,
+    });
+  }
+}
+save(); // this session starts empty; the last is in `previous`
 
 /** records an error; a new one is said: a fatal one in the message bar, with its way out, any other in a toast */
 export function problem(text: string, fatal = false): void {

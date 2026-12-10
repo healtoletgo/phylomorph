@@ -1,6 +1,7 @@
 // The governor: three tiers, each a set of the page's few knobs. A tier drops when the median frame time over ~1 s is over the budget and rises when
 // it has been well under for ~5 s; never while a finger or the mouse is down (the picture must not change under a drag); the last tier is kept per device.
 // Frame time is the GPU's (a timer query, where the device has one) or else the interval between frames drawn back to back.
+import { note } from './problems.ts';
 
 export type Tier = { dpr: number; sky: number; fall: number; rays: boolean };
 /** the knobs terrain2 has: the canvas pixel ratio cap, the sky's share of the canvas, the share of the rain and snow particles, the sky's light rays */
@@ -21,7 +22,8 @@ const stored = (): number | null => {
     const s = localStorage.getItem(KEY);
     const v = Number(s);
     return s !== null && v >= 0 && v < TIERS.length ? v : null;
-  } catch {
+  } catch (e) {
+    note(`the saved quality tier could not be read: ${e}`);
     return null;
   }
 };
@@ -47,7 +49,9 @@ export function createGovernor(gl: WebGL2RenderingContext, touch: boolean, chang
     lastChange = now;
     try {
       localStorage.setItem(KEY, String(tier));
-    } catch {}
+    } catch (e) {
+      note(`the quality tier could not be saved: ${e}`);
+    }
     change();
   };
   const median = (a: number[]) => [...a].sort((x, y) => x - y)[a.length >> 1] as number;

@@ -3,7 +3,7 @@ import { TEMPLATES } from '../terrain/templates.js';
 import { createCompass } from './compass.ts';
 import { type Config, toConfig, WIDEST } from './config.ts';
 import { clear, say } from './message.ts';
-import { limits, line, log, note, previous, problems } from './problems.ts';
+import { limits, line, log, note, previous, problem, problems } from './problems.ts';
 import { createRenderer } from './renderer.ts';
 import { createSheet } from './sheet.ts';
 import type { SkyConfig } from './skystate.ts';
@@ -23,9 +23,14 @@ const readConfig = () => {
   if (m?.[1]) {
     try {
       c = JSON.parse(decodeURIComponent(m[1]));
-    } catch {}
+    } catch (e) {
+      note(`the address's config could not be read, so the page starts from the default: ${e}`);
+    }
   }
-  if (c && (c['base'] || c['steps'])) c = null; // an old hash (the earlier language) is ignored
+  if (c && (c['base'] || c['steps'])) {
+    note('the address holds a config in the earlier language, which this page cannot read: it starts from the default');
+    c = null;
+  }
   return toConfig(
     (c ?? { ...TEMPLATES[0]?.config, camera: { mode: 'walk', yaw: 0, pitch: 3 } }) as Parameters<typeof toConfig>[0],
   );
@@ -59,7 +64,9 @@ const save = () => {
   saved = window.setTimeout(() => {
     try {
       history.replaceState(null, '', `#c=${encodeURIComponent(JSON.stringify(snapshot()))}`);
-    } catch {}
+    } catch (e) {
+      problem(`the address could not be updated, so a reload or a link will not keep this view: ${e}`);
+    }
   }, 300);
 };
 const round = (x: number, n = 2) => +x.toFixed(n);
@@ -332,7 +339,9 @@ try {
     localStorage.setItem('terrain2.hint', '1');
     say('Drag to look, pinch or scroll to zoom. Settings: the button at the corner.', [['OK', clear]], 12000);
   }
-} catch {}
+} catch (e) {
+  note(`whether the hint was shown could not be kept on this device: ${e}`);
+}
 
 w['__state'] = () => r.state();
 w['__sample'] = (points: [number, number][]) => r.sample(points);

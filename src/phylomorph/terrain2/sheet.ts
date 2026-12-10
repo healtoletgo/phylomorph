@@ -4,7 +4,7 @@ import type { Config } from './config.ts';
 import { createLand } from './landrows.ts';
 import mark from './mark.svg';
 import { openPicker, presetRow } from './picker.ts';
-import { type Entry, onProblem, problems, stamp } from './problems.ts';
+import { type Entry, note, onProblem, problems, stamp } from './problems.ts';
 import type { SkyConfig } from './skystate.ts';
 import { CELESTIAL_PRESETS, WEATHER_PRESETS } from './skystate.ts';
 import { chip, clamp, el, lit, slider as makeSlider, row } from './ui.ts';
@@ -385,7 +385,8 @@ export function createSheet(page: Page) {
   dateBtn.onclick = () => {
     try {
       dateIn.showPicker();
-    } catch {
+    } catch (e) {
+      note(`no date picker from the browser, so the date field is opened instead: ${e}`);
       dateIn.focus();
       dateIn.click();
     }
@@ -542,7 +543,8 @@ export function createSheet(page: Page) {
         copy.innerHTML = COPY_ICON;
         copy.setAttribute('aria-label', 'copy report');
       }, 1800);
-    } catch {
+    } catch (e) {
+      note(`the clipboard refused the report, so it is shown to copy by hand: ${e}`);
       report.value = text; // no clipboard: the text itself, to copy by hand
       report.hidden = false;
       report.scrollIntoView({ block: 'nearest' });
@@ -553,9 +555,14 @@ export function createSheet(page: Page) {
   const checkNewer = async () => {
     if (document.hidden) return;
     try {
-      const t = await (await fetch(`built.txt?${Date.now()}`, { cache: 'no-store' })).text(); // the build's stamp, a few bytes
-      if (/^\d{4}-/.test(t) && t.trim() !== page.built) newer = true;
-    } catch {}
+      const res = await fetch(`built.txt?${Date.now()}`, { cache: 'no-store' }); // the build's stamp, a few bytes
+      if (!res.ok) throw new Error(`built.txt: ${res.status}`);
+      const t = (await res.text()).trim();
+      if (!/^\d{4}-/.test(t)) throw new Error(`built.txt is not a build stamp: ${t.slice(0, 40)}`);
+      if (t !== page.built) newer = true;
+    } catch (e) {
+      note(`whether a new version is out could not be checked: ${e}`); // offline, say: noted once, tried again later
+    }
     reload.classList.toggle('newer', newer);
     reload.title = newer ? 'New version: reload' : 'Reload';
     reload.setAttribute('aria-label', newer ? 'new version: reload' : 'reload');
