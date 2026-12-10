@@ -190,15 +190,23 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
     /** the compiled land baked at 256 squared over `ext` metres centred on the origin, read back: heights, row by row */
     survey(land: Land, ext: number): { notes: string[]; h: Float32Array; res: number; ext: number } {
       const u = use(land);
-      const a = new Float32Array(SURVEY * SURVEY * 4);
+      const h = new Float32Array(SURVEY * SURVEY);
       if (runs.length) {
         pass(sfb, SURVEY, ext, [0, 0]);
         gl.bindFramebuffer(gl.FRAMEBUFFER, sfb);
-        gl.readPixels(0, 0, SURVEY, SURVEY, gl.RGBA, gl.FLOAT, a);
+        // only the red is the height: read it alone (a quarter of the bytes) where the device offers RED/FLOAT for this target, else all four
+        if (
+          gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) === gl.RED &&
+          gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) === gl.FLOAT
+        )
+          gl.readPixels(0, 0, SURVEY, SURVEY, gl.RED, gl.FLOAT, h);
+        else {
+          const a = new Float32Array(SURVEY * SURVEY * 4);
+          gl.readPixels(0, 0, SURVEY, SURVEY, gl.RGBA, gl.FLOAT, a);
+          for (let i = 0; i < h.length; i++) h[i] = a[i * 4] as number;
+        }
       }
       mark('survey');
-      const h = new Float32Array(SURVEY * SURVEY);
-      for (let i = 0; i < h.length; i++) h[i] = a[i * 4] as number;
       return { notes: u.notes, h, res: SURVEY, ext };
     },
     /** bakes every level for this land round `at` (the eye); recompiles only when the land's structure changed. One wait at the end, so the mark is the whole stack's true time. */
