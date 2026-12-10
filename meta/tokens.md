@@ -85,3 +85,4 @@
 | 2026-12-10 | builder | terrain per-frame allocations (P9); P3/P7/P8 already gone; no measurable JS change | 60,608 | 23 calls |
 | 2026-12-10 | builder | smoke tour random start + round-robin; address cases to node tests; tour page first | 74,784 | 33 calls |
 | 2026-12-10 | builder | terrain leftover internal words (W4, W5, W8, W14) | 64,236 | 13 calls |
+| 2026-12-10 | builder | city dome glow by Bortle, lights land via the probe | 59,942 | 12 calls |
