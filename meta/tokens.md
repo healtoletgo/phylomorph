@@ -71,3 +71,4 @@
 | 2026-12-10 | orin (fable) | terrain detail design | 191,591 | 29 calls |
 | 2026-12-10 | builder | eight silent fallbacks; ?bench; identity waits for the page | 142,169 | 70 calls |
 | 2026-12-10 | builder | Debug page: bench button, results in Messages, copy on every notice | 93,423 | 36 calls |
+| 2026-12-10 | builder | detail stage 1: footprint, resolved (water part dropped) | 132,905+ | 61+ calls |

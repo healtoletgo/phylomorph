@@ -341,3 +341,4 @@ The open questions (section 24), for this code:
 3. and 5 (budget): levels 1-3 at 512 while touching (about 48 MB); the land's frame cost on a phone held under 3 ms by the governor, the fragment octaves dropped first.
 7. Stage 0: Shawn runs the bench on his phone when it is live.
 Open: 4 (rock: name, values, look, at stage 3); 5's relief shading (at stage 4); 6 (colour's source, before stage 5).
+- Stage 1's water part dropped (designer, 2026-12-10): fading each wave by resolved(wavelength, footprint), with the footprint along the view and two pixels per wave, makes the far water read as fan streaks (chop that is truly resolved at 100-300 m) and the swell fade early; no cost saved (draw 0.6 ms either way). The water keeps its hand-set distance fades. footprint and resolved are in (d55da09).
