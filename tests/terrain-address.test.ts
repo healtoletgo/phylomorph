@@ -1,0 +1,74 @@
+// The address reader: every odd or old address of Terrain (they were once loaded as pages by the smoke) must read to a config
+// and say, in notes, what it did not understand.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { readAddress } from '../src/phylomorph/terrain/address.ts';
+import { LANDS } from '../src/phylomorph/terrain/lands.ts';
+
+const fallback = { ...LANDS[0]?.config, camera: { mode: 'walk', yaw: 0, pitch: 3 } };
+const read = (hash: string) => readAddress(hash, fallback);
+const q = (v: unknown) => `#c=${encodeURIComponent(JSON.stringify(v))}`;
+const dflt = read('').config;
+const firstTemplates = new Function(
+  `${readFileSync(new URL('../archive/terrain-v1/templates.js', import.meta.url), 'utf8')}; return TEMPLATES;`,
+)() as { config: unknown }[];
+
+test('no config in the address: the default, and no notes', () => {
+  const r = read('');
+  assert.deepEqual(r.notes, []);
+  assert.ok(Array.isArray(r.config.land) && r.config.land.length > 0);
+  assert.deepEqual(read('#orbit=1&t=9'), r); // a hash that is not #c= is not a config
+});
+
+test('a config in the address is kept', () => {
+  const r = read(q({ version: 8, land: [], sea: 3, seed: 5 }));
+  assert.deepEqual(r.notes, []);
+  assert.equal(r.config.sea, 3);
+  assert.equal(r.config.seed, 5);
+});
+
+test('a config in the earlier language (steps, base): the default, with a note', () => {
+  for (const c of [{ version: 6, steps: [{ op: 'noise' }] }, { base: 'x' }]) {
+    const r = read(q(c));
+    assert.ok(
+      r.notes.some((n) => n.includes('earlier language')),
+      JSON.stringify(r.notes),
+    );
+    assert.deepEqual(r.config, dflt);
+  }
+});
+
+test("the first page's template config reads as it is: its land kept, no notes", () => {
+  const t = firstTemplates[0]?.config as { land: unknown[] };
+  const r = read(q(t));
+  assert.deepEqual(r.notes, []);
+  assert.equal(r.config.land.length, t.land.length);
+});
+
+test('unreadable json or escapes: the default, with the parse error in a note', () => {
+  for (const h of ['#c=%7Bnot-json', '#c=%E0%A4%A']) {
+    const r = read(h);
+    assert.equal(r.notes.length, 1, h);
+    assert.match(r.notes[0] as string, /could not be read, so the page starts from the default: /);
+    assert.deepEqual(r.config, dflt);
+  }
+});
+
+test('json that is not a config (null, a number, odd fields): reads, and says what it replaced', () => {
+  assert.deepEqual(read('#c=null').config, dflt);
+  assert.deepEqual(read('#c=null').notes, []);
+  const n = read('#c=5');
+  assert.ok(Array.isArray(n.config.land), 'a number: a land that is a list');
+  const odd = read(q({ land: 'x', sea: 'y', camera: 7, sky: [] }));
+  assert.ok(
+    odd.notes.some((m) => m.includes('no land')),
+    JSON.stringify(odd.notes),
+  );
+  assert.ok(
+    odd.notes.some((m) => m.includes('the sky')),
+    JSON.stringify(odd.notes),
+  );
+  assert.deepEqual(odd.config.land, []);
+  assert.equal(odd.config.sky, undefined);
+});

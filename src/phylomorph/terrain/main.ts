@@ -1,5 +1,6 @@
 // Terrain: the page. The sky is black until the sky stage; the config comes from the address as the first page read it.
 
+import { readAddress } from './address.ts';
 import { type BenchResult, lines, runBench, type Stop } from './bench.ts';
 import { createCompass } from './compass.ts';
 import { type Config, toConfig, WIDEST } from './config.ts';
@@ -37,24 +38,8 @@ addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && ['+', '=', '-', '_', '0'].includes(e.key)) e.preventDefault();
 });
 
-const readConfig = () => {
-  const m = /^#c=(.*)$/.exec(location.hash);
-  let c: Record<string, unknown> | null = null;
-  if (m?.[1]) {
-    try {
-      c = JSON.parse(decodeURIComponent(m[1]));
-    } catch (e) {
-      note(`the address's config could not be read, so the page starts from the default: ${e}`);
-    }
-  }
-  if (c && (c['base'] || c['steps'])) {
-    note('the address holds a config in the earlier language, which this page cannot read: it starts from the default');
-    c = null;
-  }
-  return toConfig(
-    (c ?? { ...LANDS[0]?.config, camera: { mode: 'walk', yaw: 0, pitch: 3 } }) as Parameters<typeof toConfig>[0],
-  );
-};
+const readConfig = () =>
+  readAddress(location.hash, { ...LANDS[0]?.config, camera: { mode: 'walk', yaw: 0, pitch: 3 } });
 
 const canvas = document.getElementById('c') as HTMLCanvasElement;
 const r = createRenderer(canvas, mark);

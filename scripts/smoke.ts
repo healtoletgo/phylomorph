@@ -22,16 +22,19 @@ const CHROME = [
   '/usr/bin/google-chrome',
   '/usr/bin/chromium',
 ].find((p) => p && existsSync(p));
-// what the last tour left undone: the next run does it first, so that over runs the tour covers everything (gitignored)
+// where the tour goes on: a cursor into its steps (random with no state), moved past the steps this run reached, so that over runs
+// the tour covers every step whatever time it gets (gitignored)
 const STATE = new URL('../.smoke-state', import.meta.url).pathname;
-type TourState = { skipped: string[]; resume: Record<string, number> };
-function readState(): TourState {
-  if (!existsSync(STATE)) return { skipped: [], resume: {} };
+type TourState = { cursor?: number; resume?: Record<string, number> };
+type Tour = { cursor?: number; resume: Record<string, number> };
+function readState(): Tour {
+  if (!existsSync(STATE)) return { resume: {} };
   try {
-    return JSON.parse(readFileSync(STATE, 'utf8')) as TourState;
+    const s = JSON.parse(readFileSync(STATE, 'utf8')) as TourState;
+    return { ...(Number.isInteger(s.cursor) ? { cursor: s.cursor as number } : {}), resume: s.resume ?? {} };
   } catch (e) {
-    process.stderr.write(`smoke: ${STATE} is unreadable (${e}); the tour starts from the top\n`);
-    return { skipped: [], resume: {} };
+    process.stderr.write(`smoke: ${STATE} is unreadable (${e}); the tour starts from a random step\n`);
+    return { resume: {} };
   }
 }
 const DOCS = new URL('../docs/phylomorph/', import.meta.url).pathname;
@@ -177,26 +180,14 @@ const pages = [
     .filter((d) => d.isDirectory() && d.name !== 'terrain2' && existsSync(join(DOCS, d.name, 'index.html')))
     .map((d) => `${d.name}/index.html`),
 ].filter((p) => !only || p.includes(only));
-// the old addresses of Terrain, each loaded as a page of its own: [label, address]
-const firstTemplates = new Function(
-  `${readFileSync(new URL('../archive/terrain-v1/templates.js', import.meta.url), 'utf8')}; return TEMPLATES;`,
-)() as { config: unknown }[];
+// the old addresses of Terrain: how the page reads them is tested without a browser (tests/terrain-address.test.ts); the redirect is a page's work
 const q = (v: unknown) => `#c=${encodeURIComponent(JSON.stringify(v))}`;
-const OLD_ALL: [string, string][] = [
-  ['terrain2 redirect', `terrain2/index.html?x=1${q({ version: 7, land: [] })}`],
-  ['terrain old ?inpage', 'terrain/index.html?inpage'],
-  ['terrain old template', `terrain/index.html?inpage${q(firstTemplates[0]?.config)}`],
-  ['terrain old steps', `terrain/index.html${q({ version: 6, steps: [{ op: 'noise' }] })}`],
-  ['terrain hash bad json', 'terrain/index.html#c=%7Bnot-json'],
-  ['terrain hash bad escape', 'terrain/index.html#c=%E0%A4%A'],
-  ['terrain hash null', 'terrain/index.html#c=null'],
-  ['terrain hash number', 'terrain/index.html#c=5'],
-  ['terrain hash odd land', `terrain/index.html?a=b${q({ land: 'x', sea: 'y', camera: 7, sky: [] })}`],
-  ['terrain hash other', 'terrain/index.html#orbit=1&t=9'],
-];
+const OLD_ALL: [string, string][] = [['terrain2 redirect', `terrain2/index.html?x=1${q({ version: 7, land: [] })}`]];
 const OLD_LINKS = OLD_ALL.filter(([label, url]) => !only || label.includes(only) || url.includes(only));
 const labels = new Map(OLD_LINKS.map(([label, url]) => [url, label]));
 pages.push(...OLD_LINKS.map(([, url]) => url));
+// the tour page goes first: it is the one that runs on to the budget, so it gets the machine before the others
+pages.sort((a, b) => Number(b === 'terrain/index.html') - Number(a === 'terrain/index.html'));
 if (!pages.length) die(`no page matches "${only}" in ${DOCS}`);
 
 // ---- one page ----
@@ -372,10 +363,9 @@ async function tour(
   const SLICE_MS = 700; // the most one picker's presets take of a run
   const deadline = budget - 1500;
   const state = readState();
-  const left = new Set<string>(); // steps not run, or run only in part, this time
   const partial: string[] = [];
-  let current = '';
   const plan: [string, () => Promise<void>][] = [];
+  const setup: [string, () => Promise<void>][] = []; // what the steps stand on: always run, first, and not counted
   const step = (name: string, f: () => Promise<void>) => {
     plan.push([name, f]);
   };
@@ -427,7 +417,6 @@ async function tour(
       if (k > 0 && since() > until) {
         // at least one each run, however late: a step that starts past the deadline still moves forward
         state.resume[label] = i;
-        if (since() > deadline) left.add(current);
         partial.push(`${label} ${k} of ${n}`);
         return;
       }
@@ -469,10 +458,13 @@ async function tour(
     if (r.join() !== '2,2,0,2,2,1,0') fail(`the toast's line counts were ${r.join()}, not 2,2,0,2,2,1,0`);
   });
 
-  step('open the sheet', async () => {
-    await tap('#sheetbtn');
-    await settle(120);
-  });
+  setup.push([
+    'open the sheet',
+    async () => {
+      await tap('#sheetbtn');
+      await settle(120);
+    },
+  ]);
   step('every sky preset', () => pickAll('Sky'));
   step('every land preset', () => pickAll('Land'));
   step('every place, Above included', async () => {
@@ -540,36 +532,40 @@ async function tour(
     );
     await settle();
   });
-  // the steps the last run left come first (the sheet always first: the pickers need it open)
-  const [first, ...others] = plan;
-  const order = [
-    ...(first ? [first] : []),
-    ...others.filter(([n]) => state.skipped.includes(n)),
-    ...others.filter(([n]) => !state.skipped.includes(n)),
-  ];
+  // the sheet is opened first (the pickers need it open); then the steps from the cursor, round and round
+  const count = plan.length;
+  const start = (state.cursor ?? Math.floor(Math.random() * count)) % count;
+  const order = [...plan.slice(start), ...plan.slice(0, start)];
   let ran = 0;
-  for (const [name, f] of order) {
-    if (since() > deadline) {
-      left.add(name);
-      continue;
+  let reached = 0;
+  for (const [name, f] of setup) {
+    setStep(`tour: ${name}`);
+    try {
+      await f();
+    } catch (e) {
+      fail(`the step failed: ${e instanceof Error ? e.message : e}`);
     }
-    current = name;
+  }
+  for (const [name, f] of order) {
+    if (since() > deadline) break;
+    reached++;
     setStep(`tour: ${name}`);
     const t = since();
     try {
       await f();
       if (process.env['SMOKE_VERBOSE']) process.stdout.write(`    tour ${name}: ${since() - t} ms\n`);
       await messages();
-      if (!left.has(name)) ran++;
+      ran++;
     } catch (e) {
       fail(`the step failed: ${e instanceof Error ? e.message : e}`);
     }
   }
-  state.skipped = [...left];
+  // the next run starts at the first step this one did not reach (when all were run, one on, so that the start still moves)
+  state.cursor = (start + (reached < count ? reached : 1)) % count;
   writeFileSync(STATE, JSON.stringify(state));
-  const todo = state.skipped.length ? `; first next run: ${state.skipped.map((n) => `"${n}"`).join(', ')}` : '';
   const part = partial.length ? `; part only: ${partial.join(', ')}` : '';
-  return `${ran} of ${plan.length} steps${part}${todo}`;
+  const next = reached < count ? `; next run starts at "${plan[state.cursor]?.[0]}"` : '';
+  return `${ran} of ${count} steps, from #${start} "${plan[start]?.[0]}"${part}${next}`;
 }
 
 // ---- the shaders: compiled and linked in a tab of this Chrome (no second browser for it) ----
