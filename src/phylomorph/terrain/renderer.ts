@@ -1,7 +1,7 @@
 // The renderer as plain calls in the page (no worker). One vocabulary: eye, view, level, place; metres; -Z north.
 import { type Config, seeded, type View, widestFov } from './config.ts';
 
-export type Part = 'land' | 'sea' | 'place' | 'sky' | 'time' | 'journey';
+export type Part = 'land' | 'sea' | 'seed' | 'place' | 'sky' | 'time' | 'journey';
 export type State = {
   phase: string;
   eye: [number, number, number];
@@ -286,6 +286,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     const next: [Part, unknown, unknown][] = [
       ['land', landOf(config).key, landKey],
       ['sea', config.sea, last?.sea],
+      ['seed', config.seed, last?.seed],
       ['place', config.place, last?.place],
       ['sky', config.sky, last?.sky],
       ['time', [config.time, config.date, config.lat], last && [last.time, last.date, last.lat]],

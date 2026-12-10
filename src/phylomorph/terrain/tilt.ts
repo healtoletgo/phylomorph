@@ -1,6 +1,7 @@
 // The tilt and zoom band: a vertical band along the left of the scene, the horizon across its middle, straight up and straight down
 // toward its ends (which reach half the widest view past them, so the window is always whole) (the sky's colour for the hour above it, the land's below). A window on it is what the view shows: drag the window to tilt, drag
 // its top or bottom edge to zoom (the other edge stays, until the zoom reaches its limit: then it comes along, and the drag tilts).
+import { onKeys, onWheel, repainted, sliderCanvas } from './instrument.ts';
 import { skyAt } from './timestrip.ts';
 import { clamp, el, GOLD, sized } from './ui.ts';
 
@@ -18,12 +19,7 @@ const BAR_WIDE = 18;
 export function createTilt(src: Source) {
   const box = el('div');
   box.id = 'tilt';
-  const cv = el('canvas');
-  cv.tabIndex = 0;
-  cv.setAttribute('role', 'slider');
-  cv.setAttribute('aria-label', 'tilt and zoom: drag the window to tilt, its top or bottom edge to zoom');
-  cv.setAttribute('aria-valuemin', '-90');
-  cv.setAttribute('aria-valuemax', '90');
+  const cv = sliderCanvas('tilt and zoom: drag the window to tilt, its top or bottom edge to zoom', -90, 90);
   box.append(cv);
   document.body.append(box);
 
@@ -64,11 +60,13 @@ export function createTilt(src: Source) {
     c.restore();
   };
 
-  const update = () => {
+  const paint = () => {
     cv.setAttribute('aria-valuenow', String(Math.round(src.pitch())));
     cv.setAttribute('aria-valuetext', `tilt ${Math.round(src.pitch())} degrees, ${Math.round(src.fov())} degrees fov`);
     draw();
   };
+  /** the page calls this whenever it may have changed: the picture is made again only if the tilt, the height, its limits or the hour moved */
+  const update = repainted(cv, () => `${src.pitch()}|${src.fov()}|${src.range()}|${src.hour()}`, paint);
 
   type Drag = { part: 'move' | 'top' | 'bottom'; y: number; pitch: number; top: number; bottom: number };
   let drag: Drag | null = null;
@@ -116,23 +114,15 @@ export function createTilt(src: Source) {
     cv.addEventListener(t, () => {
       drag = null;
     });
-  cv.addEventListener(
-    'wheel',
-    (e) => {
-      e.preventDefault();
-      src.set(src.pitch() - e.deltaY * 0.1, src.fov());
-    },
-    { passive: false },
-  );
-  cv.addEventListener('keydown', (e) => {
+  onWheel(cv, (e) => src.set(src.pitch() - e.deltaY * 0.1, src.fov()));
+  onKeys(cv, (e) => {
     const k = e.key;
     if (k === 'ArrowUp') src.set(src.pitch() + 3, src.fov());
     else if (k === 'ArrowDown') src.set(src.pitch() - 3, src.fov());
     else if (k === '+' || k === '=') src.set(src.pitch(), src.fov() / 1.1);
     else if (k === '-') src.set(src.pitch(), src.fov() * 1.1);
-    else return;
-    e.preventDefault();
-    e.stopPropagation();
+    else return false;
+    return true;
   });
   cv.addEventListener('pointerenter', (e) => {
     if (e.pointerType !== 'mouse') return;
@@ -144,6 +134,5 @@ export function createTilt(src: Source) {
     wide = false;
     draw();
   });
-  new ResizeObserver(update).observe(cv);
   return { update };
 }

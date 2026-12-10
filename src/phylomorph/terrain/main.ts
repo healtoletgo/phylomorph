@@ -2,6 +2,7 @@
 
 import { createCompass } from './compass.ts';
 import { type Config, toConfig, WIDEST } from './config.ts';
+import { tween } from './instrument.ts';
 import { LANDS } from './lands.ts';
 import { easeOutCubic, R_EARTH, wrapDeg } from './math.ts';
 import { dismiss, notice } from './notice.ts';
@@ -64,8 +65,8 @@ const apply = (patch: Partial<Config>, building = false) => {
   if (bad(patch, 'the config')) return;
   config = { ...config, ...patch };
   const run = () => {
-    r.setConfig(config);
-    sheet.refresh();
+    const changed = r.setConfig(config);
+    sheet.refresh(changed);
     instruments();
     save();
     if (building) dismiss('hint');
@@ -189,9 +190,9 @@ for (const t of ['pointerup', 'pointercancel'] as const)
 // so the horizon lies on the line a third up from the bottom: the land in the lowest third, the sky above
 let down: { x: number; y: number; t: number } | null = null;
 let tap: { x: number; y: number; t: number } | null = null;
-let homing = 0;
+let stopHoming = () => {};
 canvas.addEventListener('pointerdown', (e) => {
-  cancelAnimationFrame(homing);
+  stopHoming();
   down = touches.size === 1 ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;
 });
 canvas.addEventListener('pointerup', (e) => {
@@ -238,18 +239,13 @@ function home() {
   const pitch = Math.atan(tanHalf(fovAt(zoom)) / 3) * rad;
   const from = { ...view };
   const by = wrapDeg(up - from.yaw);
-  const t0 = performance.now();
-  const go = (now: number) => {
-    const k = Math.min(1, (now - t0) / 600);
-    const e = easeOutCubic(k);
+  stopHoming = tween(600, easeOutCubic, (e) =>
     look({
       yaw: from.yaw + by * e,
       pitch: from.pitch + (pitch - from.pitch) * e,
       zoom: from.zoom + (zoom - from.zoom) * e,
-    });
-    if (k < 1) homing = requestAnimationFrame(go);
-  };
-  homing = requestAnimationFrame(go);
+    }),
+  );
 }
 canvas.addEventListener(
   'wheel',

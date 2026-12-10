@@ -7,6 +7,7 @@ import mark from './mark.svg';
 import { stamp } from './math.ts';
 import { openPicker, presetRow } from './picker.ts';
 import { type Entry, note, onProblem, problems, span } from './problems.ts';
+import type { Part } from './renderer.ts';
 import type { SkyConfig } from './skystate.ts';
 import { CELESTIAL_DEFAULT, CELESTIAL_PRESETS, DEFAULT_VISIBILITY_KM, WEATHER_PRESETS } from './skystate.ts';
 import { resolveStacks } from './sourcemap.ts';
@@ -166,7 +167,12 @@ export function createSheet(page: Page) {
     return r;
   };
 
-  const refreshers: (() => void)[] = [];
+  /** what each row shows is read again when a part it reads has changed (`null`: whenever the sheet is told, or opens) */
+  const refreshers: { parts: readonly Part[] | null; run: () => void }[] = [];
+  const refresher = (parts: readonly Part[] | null, run: () => void) => refreshers.push({ parts, run });
+  const refreshAll = () => {
+    for (const r of refreshers) r.run();
+  };
   /** a detail page's content: one section, its name in the header */
   const pane = (name: string) => {
     const s = el('section', 'psec');
@@ -195,16 +201,14 @@ export function createSheet(page: Page) {
       preview: (l) => page.go(l),
       restore: () => {},
       keep: () => {},
-      done: () => {
-        for (const f of refreshers) f();
-      },
+      done: refreshAll,
     });
   }, 'Place');
   const gap = el('span', 'ico'); // where Sky and Land have their arrow: the three buttons line up
   gap.style.visibility = 'hidden';
   placeRow.row.querySelector('.ctl')?.append(gap);
   presets.append(placeRow.row);
-  refreshers.push(() => {
+  refresher(['land', 'sea', 'place'], () => {
     const labels = page.places();
     const now = placeNow();
     placeRow.show(
@@ -241,13 +245,11 @@ export function createSheet(page: Page) {
       preview: (id) => page.setSky({ ...cfg(), weather: id }),
       restore: () => page.setSky({ ...cfg(), weather: was }),
       keep: () => {},
-      done: () => {
-        for (const f of refreshers) f();
-      },
+      done: refreshAll,
     });
   }, 'Sky');
   presets.append(more('Sky', sky, preset.row));
-  refreshers.push(() => {
+  refresher(['sky'], () => {
     const hit = matching(values(cfg().weather));
     preset.show(hit ? (PRESETS[hit].label ?? hit) : 'Custom');
   });
@@ -278,7 +280,7 @@ export function createSheet(page: Page) {
     });
     const r = row(label, ...s.inputs, out);
     r.classList.add('slide');
-    refreshers.push(() => {
+    refresher(['sky', 'time'], () => {
       s.write(get());
       out.textContent = show(get());
     });
@@ -312,7 +314,7 @@ export function createSheet(page: Page) {
   const kindRow = el('div', 'kinds');
   kindRow.append(...kinds.map(([, b]) => b));
   pr.querySelector('.ctl')?.append(kindRow);
-  refreshers.push(() => {
+  refresher(['sky'], () => {
     for (const [k, b] of kinds) lit(b, values(cfg().weather).precipitationType === k);
   });
   slider(
@@ -427,7 +429,7 @@ export function createSheet(page: Page) {
     }
   };
   const dateRow = row('Date', dateBtn, dateIn);
-  refreshers.push(() => {
+  refresher(['time'], () => {
     dateBtn.textContent = page.config().date;
     if (/^\d{4}-/.test(page.config().date)) dateIn.value = page.config().date;
   });
@@ -499,10 +501,10 @@ export function createSheet(page: Page) {
     '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3.5"/><circle cx="9" cy="9" r="1.3" fill="currentColor"/><circle cx="15" cy="15" r="1.3" fill="currentColor"/><circle cx="15" cy="9" r="1.3" fill="currentColor"/><circle cx="9" cy="15" r="1.3" fill="currentColor"/></svg>';
   dice.onclick = () => {
     page.setLand({ seed: 1 + Math.floor(Math.random() * 99999) });
-    for (const f of refreshers) f();
+    refreshAll();
   };
   presets.append(row('Seed', seedIn, dice));
-  refreshers.push(() => {
+  refresher(['seed'], () => {
     if (document.activeElement !== seedIn) seedIn.value = String(page.config().seed);
   });
 
@@ -571,8 +573,8 @@ export function createSheet(page: Page) {
     if (!msgMore?.contains(e.target as Node)) msgMore?.click();
   });
   presets.append(msgRow);
-  refreshers.push(fillMessages);
-  refreshers.push(editor.sync);
+  refresher(['land', 'place'], fillMessages); // a new world brings the renderer's notes; the log itself calls fillMessages as problems come
+  refresher(['land', 'sea'], editor.sync);
   const renderLand = editor.render;
 
   // ---- Version: one row, when this build was made and a button to load the page again (New version when there is one) ----
@@ -665,7 +667,7 @@ export function createSheet(page: Page) {
   };
   const open = () => {
     isOpen = true;
-    for (const f of refreshers) f();
+    refreshAll();
     renderLand();
     apply();
     void checkNewer();
@@ -727,8 +729,9 @@ export function createSheet(page: Page) {
 
   return {
     /** the config or the world changed: the rows read it again */
-    refresh() {
-      if (isOpen) for (const f of refreshers) f();
+    refresh(changed: readonly Part[]) {
+      if (!isOpen) return;
+      for (const r of refreshers) if (!r.parts || r.parts.some((p) => changed.includes(p))) r.run();
     },
     /** the phone sheet at a detent (0 closed, 1 half, 2 full) */
     detent(n: number) {

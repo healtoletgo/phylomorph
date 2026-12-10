@@ -2,6 +2,8 @@
 // glides on after a flick; under the hours, stylized sky colours: night, sunrise, day, sunset), the months and years of the date (glides), and the journey,
 // the way round the loop the solar system travels (journey.ts): a flick there spins it on as on a bearing, slowing over minutes, until a touch
 // on the ribbon. The two scales not showing are compact labels at the ends: in the cycle date, time, journey, the one before at the left, the one after at the right.
+
+import { dragSpeed, glide, onKeys, onWheel, repainted, sliderCanvas, tween, wheelBy } from './instrument.ts';
 import { AROUND, travelled } from './journey.ts';
 import { PASSES } from './journeystars.ts';
 import { easeInOut, wrapDeg } from './math.ts';
@@ -113,9 +115,7 @@ const hourLabel = (h: number) => {
 export function createTimeStrip(src: Source) {
   const box = el('div', 'glass');
   box.id = 'strip';
-  const cv = el('canvas');
-  cv.tabIndex = 0;
-  cv.setAttribute('role', 'slider');
+  const cv = sliderCanvas('time of day', 0, 24); // its label and range follow the scale showing (paint)
   const leftBtn = el('button', 'modebtn');
   const rightBtn = el('button', 'modebtn right');
   leftBtn.type = 'button';
@@ -287,7 +287,7 @@ export function createTimeStrip(src: Source) {
     needle(c, w, h);
   };
 
-  const update = () => {
+  const paint = () => {
     // the two not spinning are compact labels: the one before in the cycle at the left, the one after at the right; tap one to swap
     box.style.setProperty('--sw', `${box.clientWidth}px`);
     const name = { time: 'time of day', date: 'date', journey: 'journey' };
@@ -322,6 +322,12 @@ export function createTimeStrip(src: Source) {
     }
     draw();
   };
+  /** the page calls this whenever it may have changed: the strip is made again only if the scale showing, the hour, the day, the latitude, the journey or the box moved */
+  const update = repainted(
+    cv,
+    () => `${mode}|${src.time()}|${day()}|${src.lat()}|${src.journey()}|${box.clientWidth}`,
+    paint,
+  );
   const swapTo = (target: Mode, dir: number) => {
     // the picture as it was, without the needle, to slide away
     const sz = sized(cv);
@@ -334,7 +340,7 @@ export function createTimeStrip(src: Source) {
       slide = { from, dir, t0: performance.now() };
     }
     mode = target;
-    cancelAnimationFrame(glide);
+    stopGlide();
     pos = src.day();
     update();
   };
@@ -349,37 +355,32 @@ export function createTimeStrip(src: Source) {
       src.setDay(Math.round(v));
     }
   };
-  let glide = 0;
+  let stopGlide = () => {};
   // the journey's spin, whatever the strip shows: degrees a ms, round and round, slowing as on a bearing (BEARING) until it all but stops;
   // a touch on the ribbon stops it
-  let drift = 0;
-  const stopDrift = () => cancelAnimationFrame(drift);
+  let stopDrift = () => {};
   const startDrift = (start: number) => {
     stopDrift();
-    let speed = start;
-    let t = performance.now();
-    const go = (now: number) => {
-      const dt = Math.min(100, now - t);
-      t = now;
-      src.setJourney((((src.journey() + speed * dt) % 360) + 360) % 360);
-      speed *= Math.exp(-dt / (BEARING * 1000));
-      if (Math.abs(speed) > 360 / (SLOWEST * 1000)) drift = requestAnimationFrame(go);
-    };
-    drift = requestAnimationFrame(go);
+    stopDrift = glide(
+      start,
+      BEARING * 1000,
+      360 / (SLOWEST * 1000),
+      (by) => src.setJourney((((src.journey() + by) % 360) + 360) % 360),
+      100,
+    );
   };
-  cv.addEventListener('keydown', (e) => {
+  onKeys(cv, (e) => {
     const by =
       mode === 'time' ? (e.shiftKey ? 1 : 0.25) : mode === 'date' ? (e.shiftKey ? 365 : 1) : e.shiftKey ? 10 : 1; // a quarter hour, an hour with shift; a day, a year; a degree, ten
     if (mode === 'journey' && (e.key === 'Home' || e.key === 'h')) goHome();
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') move(val() - by);
     else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') move(val() + by);
-    else return;
-    e.preventDefault();
-    e.stopPropagation();
+    else return false;
+    return true;
   });
   let drag: { x: number; v: number; last: number; at: number; speed: number } | null = null;
   cv.addEventListener('pointerdown', (e) => {
-    cancelAnimationFrame(glide);
+    stopGlide();
     stopDrift();
     cv.setPointerCapture(e.pointerId);
     drag = { x: e.clientX, v: val(), last: e.clientX, at: performance.now(), speed: 0 };
@@ -387,8 +388,7 @@ export function createTimeStrip(src: Source) {
   cv.addEventListener('pointermove', (e) => {
     if (!drag) return;
     const now = performance.now();
-    const dt = Math.max(1, now - drag.at);
-    drag.speed = 0.7 * drag.speed + 0.3 * (-(e.clientX - drag.last) / pxPer() / dt); // units a ms; dragging right: the mark reads earlier
+    drag.speed = dragSpeed(drag.speed, e.clientX - drag.last, pxPer(), now - drag.at); // units a ms; dragging right: the mark reads earlier
     drag.last = e.clientX;
     drag.at = now;
     move(drag.v - (e.clientX - drag.x) / pxPer());
@@ -398,15 +398,8 @@ export function createTimeStrip(src: Source) {
     stopDrift();
     const from = src.journey();
     const by = wrapDeg(0 - from);
-    const t0 = performance.now();
     const ms = 600 + 8 * Math.abs(by); // longer the farther
-    const go = (now: number) => {
-      const t = Math.min(1, (now - t0) / ms);
-      const k = easeInOut(t);
-      src.setJourney((((from + by * k) % 360) + 360) % 360);
-      if (t < 1) drift = requestAnimationFrame(go);
-    };
-    drift = requestAnimationFrame(go);
+    stopDrift = tween(ms, easeInOut, (k) => src.setJourney((((from + by * k) % 360) + 360) % 360));
   };
   cv.addEventListener('pointerup', (e) => {
     const d = drag;
@@ -428,29 +421,20 @@ export function createTimeStrip(src: Source) {
       return;
     }
     if (!d || performance.now() - d.at > 80 || Math.abs(d.speed) < (mode === 'time' ? 2.4e-4 : 1e-3)) return;
-    let speed = d.speed * (mode === 'time' ? 1 : 8); // a flick of the date spins through years
-    let t = performance.now();
-    const go = (now: number) => {
-      const dt = now - t;
-      t = now;
-      move(val() + speed * dt);
-      speed *= Math.exp(-dt / (mode === 'time' ? 320 : 700));
-      if (Math.abs(speed) > (mode === 'time' ? 5e-5 : 2e-4)) glide = requestAnimationFrame(go);
-    };
-    glide = requestAnimationFrame(go);
+    // a flick of the date spins through years
+    stopGlide = glide(
+      d.speed * (mode === 'time' ? 1 : 8),
+      mode === 'time' ? 320 : 700,
+      mode === 'time' ? 5e-5 : 2e-4,
+      (by) => move(val() + by),
+    );
   });
   cv.addEventListener('pointercancel', () => {
     drag = null;
   });
-  cv.addEventListener(
-    'wheel',
-    (e) => {
-      e.preventDefault();
-      const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-      move(val() + (mode === 'time' ? d / 60 : mode === 'date' ? d / 4 : d / PX_PER_DEG));
-    },
-    { passive: false },
-  );
-  new ResizeObserver(update).observe(cv);
+  onWheel(cv, (e) => {
+    const d = wheelBy(e);
+    move(val() + (mode === 'time' ? d / 60 : mode === 'date' ? d / 4 : d / PX_PER_DEG));
+  });
   return { update, box };
 }

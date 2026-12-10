@@ -1,22 +1,17 @@
 // The compass: a band along the top, edge to edge; the heading in the middle, ticks and letters either side, the sun and the moon at
 // their bearings. Drag to turn (it glides on after a flick, as the time strip does); tap a mark to face it.
+import { dragSpeed, glide, onKeys, onWheel, repainted, sliderCanvas, tween, wheelBy } from './instrument.ts';
 import { easeOutCubic, wrapDeg } from './math.ts';
-import { clamp, el, needle, sized } from './ui.ts';
+import { clamp, needle, sized } from './ui.ts';
 
 export type Mark = { kind: 'sun' | 'moon'; bearing: number; elevation: number }; // degrees
 type Source = { yaw: () => number; turn: (deg: number) => void; marks: () => Mark[] };
 
 export function createCompass(src: Source) {
-  const cv = el('canvas');
-  cv.id = 'compass';
-  cv.tabIndex = 0;
-  cv.setAttribute('role', 'slider');
-  cv.setAttribute('aria-label', 'compass: arrows turn, S faces the sun, M the moon');
-  cv.setAttribute('aria-valuemin', '0');
-  cv.setAttribute('aria-valuemax', '360');
+  const cv = sliderCanvas('compass: arrows turn, S faces the sun, M the moon', 0, 360, 'compass');
   document.body.append(cv);
   let hit: { x: number; b: number }[] = [];
-  let glide = 0;
+  let stop = () => {}; // what ends the move or glide under way
 
   const draw = () => {
     const s = sized(cv);
@@ -90,8 +85,7 @@ export function createCompass(src: Source) {
     needle(c, w, s.h);
   };
 
-  /** the page calls this when the yaw, the sun or the moon moved (and the box calls it when it resizes) */
-  const update = () => {
+  const paint = () => {
     const deg = ((src.yaw() % 360) + 360) % 360;
     cv.setAttribute('aria-valuenow', String(Math.round(deg)));
     cv.setAttribute(
@@ -100,25 +94,25 @@ export function createCompass(src: Source) {
     );
     draw();
   };
+  /** the page calls this whenever it may have changed: the picture is made again only if the yaw, the sun or the moon moved (or the box resized) */
+  const update = repainted(
+    cv,
+    () => `${src.yaw()}|${src.marks().map((m) => `${m.kind},${m.bearing},${m.elevation}`)}`,
+    paint,
+  );
 
   const faceTo = (deg: number) => {
-    cancelAnimationFrame(glide);
+    stop();
     const from = src.yaw();
     const by = wrapDeg(deg - from);
-    const t0 = performance.now();
-    const go = (now: number) => {
-      const k = clamp((now - t0) / 400, 0, 1);
-      src.turn(from + by * easeOutCubic(k));
-      if (k < 1) glide = requestAnimationFrame(go);
-    };
-    glide = requestAnimationFrame(go);
+    stop = tween(400, easeOutCubic, (k) => src.turn(from + by * k));
   };
 
   type Drag = { x: number; yaw: number; t: number; moved: boolean; last: number; at: number; speed: number };
   let drag: Drag | null = null;
   const ppd = () => cv.clientWidth / 180; // pixels to a degree
   cv.addEventListener('pointerdown', (e) => {
-    cancelAnimationFrame(glide);
+    stop();
     cv.setPointerCapture(e.pointerId);
     const now = performance.now();
     drag = { x: e.clientX, yaw: src.yaw(), t: now, moved: false, last: e.clientX, at: now, speed: 0 };
@@ -128,7 +122,7 @@ export function createCompass(src: Source) {
     const dx = e.clientX - drag.x;
     if (Math.abs(dx) > 5) drag.moved = true;
     const now = performance.now();
-    drag.speed = 0.7 * drag.speed + 0.3 * (-(e.clientX - drag.last) / ppd() / Math.max(1, now - drag.at)); // degrees a ms
+    drag.speed = dragSpeed(drag.speed, e.clientX - drag.last, ppd(), now - drag.at); // degrees a ms
     drag.last = e.clientX;
     drag.at = now;
     if (drag.moved) src.turn(drag.yaw - dx / ppd()); // grab the band: it follows the pointer
@@ -139,16 +133,7 @@ export function createCompass(src: Source) {
     if (d?.moved) {
       // a flick: glide on, slowing as the time strip does
       if (performance.now() - d.at > 80 || Math.abs(d.speed) < 1e-3) return;
-      let speed = d.speed;
-      let t = performance.now();
-      const go = (now: number) => {
-        const dt = now - t;
-        t = now;
-        src.turn(src.yaw() + speed * dt);
-        speed *= Math.exp(-dt / 320);
-        if (Math.abs(speed) > 2e-3) glide = requestAnimationFrame(go);
-      };
-      glide = requestAnimationFrame(go);
+      stop = glide(d.speed, 320, 2e-3, (by) => src.turn(src.yaw() + by));
       return;
     }
     if (!d || performance.now() - d.t > 400) return;
@@ -160,15 +145,8 @@ export function createCompass(src: Source) {
   cv.addEventListener('pointercancel', () => {
     drag = null;
   });
-  cv.addEventListener(
-    'wheel',
-    (e) => {
-      e.preventDefault();
-      src.turn(src.yaw() + (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * 0.1);
-    },
-    { passive: false },
-  );
-  cv.addEventListener('keydown', (e) => {
+  onWheel(cv, (e) => src.turn(src.yaw() + wheelBy(e) * 0.1));
+  onKeys(cv, (e) => {
     const by = e.shiftKey ? 15 : 3;
     const kind = e.key === 's' ? 'sun' : e.key === 'm' ? 'moon' : '';
     if (e.key === 'ArrowLeft') src.turn(src.yaw() - by);
@@ -176,10 +154,8 @@ export function createCompass(src: Source) {
     else if (kind) {
       const m = src.marks().find((x) => x.kind === kind);
       if (m) faceTo(m.bearing);
-    } else return;
-    e.preventDefault();
-    e.stopPropagation();
+    } else return false;
+    return true;
   });
-  new ResizeObserver(update).observe(cv);
   return { update };
 }
