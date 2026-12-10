@@ -1,7 +1,6 @@
 // The weather on a surface, one function for land and water: the first terrain page's visibility law (HAZE_GLSL hazeAmt), the haze colour from the sky cube's
 // coarse mip in the view direction (so far land is the sky and leaves no band at the horizon), the weather's fog (fogK), and the lightning on the library's clock and hash.
-uniform float uVis, uFogK, uT, uThunder, uSeedL; // uSeedL: the seed's lightning stream, as the sky's
-uniform float uEyeY; // the eye's height, metres
+// the frame block (uT, uVis, uFogK, uThunder, uSeedL, uEyeY ...) is declared at the shader's head
 // the haze lives low: even up to HAZE_TOP metres, thinning above it with a scale height of HAZE_SCALE. A path wholly below HAZE_TOP (every walking
 // view) is hazed by its length, as before; a path down from high above (Above) only by the air it crosses.
 const float HAZE_TOP = 3000.0, HAZE_SCALE = 1500.0;

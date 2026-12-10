@@ -13,7 +13,7 @@ export type State = {
   notes: string[];
 };
 
-import { aim, breathe, createFrame, R_MAX } from './frame.ts';
+import { aim, breathe, createFrame, frameBlock, R_MAX } from './frame.ts';
 import { createGovernor, type Moves } from './governor.ts';
 import { createLevels } from './levels.ts';
 import { TOUCH } from './math.ts';
@@ -243,6 +243,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     }
     const sea = last?.sea ?? 0;
     aim(frame, view, eye, w, h, t, sea, gov.knobs.fall);
+    frameBlock(gl).upload(frame); // the one block land, water, fall and veil read
     // with rain or snow the land goes to a target first, then to the canvas with the veil over it
     const wet = frame.rain > 0.001 || frame.snow > 0.001;
     if (wet) veil.begin(w, h);

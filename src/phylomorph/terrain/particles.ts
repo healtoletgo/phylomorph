@@ -1,6 +1,6 @@
 // Rain and snow: the first terrain page's instanced particles (near, middle and far shells; ring splashes on water), drawn over the land with its depth.
 // The amounts are the first terrain page's (0..1 from mm/h; counts as q^1.3 of the tier's maximum); the tones are the first terrain page's, by day.
-import { FC, type Frame } from './frame.ts';
+import { type Frame, frameBlock } from './frame.ts';
 import { locations, program } from './gl.ts';
 import landVert from './land.vert.glsl';
 import { TOUCH } from './math.ts';
@@ -22,6 +22,7 @@ export function createParticles(gl: WebGL2RenderingContext, textures: WebGLTextu
       name,
     );
     const u = locations(gl, p); // each location is asked of the driver once, and the level units are set once: they never change
+    frameBlock(gl).attach(p, name);
     gl.useProgram(p);
     gl.uniform1iv(u('uL[0]'), UNITS);
     return { p, u };
@@ -32,19 +33,8 @@ export function createParticles(gl: WebGL2RenderingContext, textures: WebGLTextu
   const run = ({ p, u }: typeof part, f: Frame, n: number, tone: number[], rainMode: number, far: number) => {
     gl.useProgram(p);
     gl.uniform2f(u('uOrg'), f.eye[0], f.eye[2]);
-    gl.uniform1f(u('uEyeY'), f.eye[1]);
-    gl.uniform3fv(u('uRight'), f.right);
-    gl.uniform3fv(u('uUp'), f.up);
-    gl.uniform3fv(u('uFwd'), f.fwd);
-    gl.uniform2f(u('uScale'), f.scale[0], f.scale[1]);
-    gl.uniform1f(u('uFc'), FC);
-    gl.uniform1f(u('uTm'), f.t % 4096);
-    gl.uniform1f(u('uWater'), f.sea);
-    gl.uniform1f(u('uWind'), f.wind);
-    gl.uniform1f(u('uPx'), f.px);
     gl.uniform1f(u('uRainMode'), rainMode);
     gl.uniform1f(u('uFar'), far);
-    gl.uniform1f(u('uFogK'), f.fogK);
     gl.uniform3fv(u('uTone'), tone);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
   };

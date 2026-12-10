@@ -1,12 +1,13 @@
 // The veil: the first terrain page's full-screen precipitation layer (far streaks and flakes across the sky and in front of distant land), one pass after the land.
 // With rain or snow the land is drawn into a target (colour, copied from the sky already in the canvas, and a depth texture), and this pass reads both
 // and writes the finished picture to the canvas. Without precipitation nothing here runs.
-import { FC, type Frame } from './frame.ts';
+import { type Frame, frameBlock, withFrame } from './frame.ts';
 import { FULLSCREEN, locations, program } from './gl.ts';
 import frag from './veil.frag.glsl';
 
 export function createVeil(gl: WebGL2RenderingContext) {
-  const prog = program(gl, FULLSCREEN, frag, 'veil');
+  const prog = program(gl, FULLSCREEN, withFrame(frag, 'veil'), 'veil');
+  frameBlock(gl).attach(prog, 'veil');
   const u = locations(gl, prog);
   const vao = gl.createVertexArray();
   const col = gl.createTexture();
@@ -62,23 +63,12 @@ export function createVeil(gl: WebGL2RenderingContext) {
       gl.uniform1i(u('uDep'), 1);
       gl.activeTexture(gl.TEXTURE0);
       gl.uniform2f(u('uRes'), sw, sh);
-      gl.uniform3fv(u('uS'), v.right);
-      gl.uniform3fv(u('uU'), v.up);
-      gl.uniform3fv(u('uF'), v.fwd);
       gl.uniform3f(u('uK'), v.tn * v.aspect, v.tn, 0);
-      gl.uniform1f(u('uFc'), FC);
       gl.uniform1f(u('uPxAng'), v.px / 0.55); // a pixel of the sky the library draws, in radians
-      gl.uniform1f(u('uT'), v.t);
-      gl.uniform1f(u('uRain'), v.rain);
-      gl.uniform1f(u('uSnow'), v.snow);
-      gl.uniform1f(u('uWind'), v.wind);
       gl.uniform1f(u('uSnowRun'), run);
       gl.uniform3f(u('uSnowVel'), -3.4 * Math.min(Math.max(v.wind, 0), 1) ** 1.3, -1, 0);
-      gl.uniform1f(u('uDay'), v.day);
-      gl.uniform1f(u('uSunVis'), v.sunVis);
-      gl.uniform3fv(u('uSunDir'), v.light.dir);
       const m = Math.max(...v.light.sun, 1e-4);
-      gl.uniform3f(u('uSunCol'), v.light.sun[0] / m, v.light.sun[1] / m, v.light.sun[2] / m);
+      gl.uniform3f(u('uSunTone'), v.light.sun[0] / m, v.light.sun[1] / m, v.light.sun[2] / m);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.bindVertexArray(null);
     },

@@ -57,12 +57,7 @@ void main() {
 }
 #endif
 #else
-uniform float uEyeY; // the eye's height
-uniform vec2 uEyeXZ; // where the eye is over the land: the rings and levels are centred on uOrg, which is under the eye but from Above
-uniform vec3 uRight, uUp, uFwd; // the view: the camera's axes
-uniform vec2 uScale; // 1 / (aspect tan(fov/2)), 1 / tan(fov/2)
-uniform float uFc; // log depth: 2 / log2(far + 1)
-uniform float uSea; // the sea's level
+// the view (uRight, uUp, uFwd, uScale, uFc, uEyeY, uSea, uEyeXZ) is the frame block; the rings and levels are centred on uOrg, which is under the eye but from Above
 layout(location = 0) in float aH; // baked: the height
 out vec2 vXZ;
 out float vA; // the height above the sea: the land is not drawn where it is negative (the water covers it)

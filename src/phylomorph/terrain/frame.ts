@@ -1,5 +1,7 @@
 // The frame: the one record a frame reads, made in place (no allocation a frame). The camera part is written once a frame (`aim`), the air part
 // when the sky changes (`breathe`): the land, the water, the falling rain and snow and the veil all read this and nothing else.
+import { made } from './gl.ts';
+import { problem } from './problems.ts';
 import type { Light } from './sun.ts';
 import type { Air } from './weather.ts';
 
@@ -94,3 +96,92 @@ export const breathe = (f: Frame, light: Light, air: Air) => {
   Object.assign(f, air);
   f.light = light;
 };
+
+/** the frame as the shaders read it: one std140 block, the same text in every program that reads it (land, water, falling rain and snow, veil), so each member is declared once */
+export const FRAME_GLSL = `layout(std140) uniform Frame {
+  vec3 uRight; float uEyeY; // the camera's axes; the eye's height
+  vec3 uUp; float uSea; // the sea's level
+  vec3 uFwd; float uT; // the one clock
+  vec3 uSun; float uVis; // the key light's direction; the visibility
+  vec3 uSunCol; float uFogK; // its colour; the fog's extinction
+  vec2 uScale; float uFc; float uPx; // the projection's scale; the log depth's constant; radians a pixel
+  vec2 uEyeXZ; float uThunder; float uSeedL; // where the eye is over the land
+  float uWind, uCover, uBortle, uMilkyWay;
+  float uStarF, uDay, uSunVis, uRain;
+  float uSnow;
+};
+`;
+
+/** a shader's source with the block put where its `//#frame` line is */
+export function withFrame(src: string, name: string): string {
+  if (!src.includes('//#frame')) throw new Error(`${name}: no //#frame line for the frame block`);
+  return src.replace('//#frame', FRAME_GLSL);
+}
+
+const FLOATS = 40; // 10 vec4s, std140
+const BINDING = 0;
+
+type FrameBlock = { upload: (f: Frame) => void; attach: (p: WebGLProgram, name: string) => void };
+const blocks = new WeakMap<WebGL2RenderingContext, FrameBlock>();
+
+/** the buffer behind the block: one a context, written once a frame, bound for every program that names the block */
+export function frameBlock(gl: WebGL2RenderingContext): FrameBlock {
+  const b = blocks.get(gl);
+  if (b) return b;
+  const buf = made(gl.createBuffer(), 'buffer');
+  const data = new Float32Array(FLOATS);
+  gl.bindBuffer(gl.UNIFORM_BUFFER, buf);
+  gl.bufferData(gl.UNIFORM_BUFFER, data.byteLength, gl.DYNAMIC_DRAW);
+  gl.bindBufferBase(gl.UNIFORM_BUFFER, BINDING, buf);
+  const made1: FrameBlock = {
+    /** the frame into the buffer (once a frame, after `aim` and `breathe`) */
+    upload(f: Frame) {
+      const d = data;
+      d.set(f.right, 0);
+      d[3] = f.eye[1];
+      d.set(f.up, 4);
+      d[7] = f.sea;
+      d.set(f.fwd, 8);
+      d[11] = f.t;
+      d.set(f.light.dir, 12);
+      d[15] = f.vis;
+      d.set(f.light.sun, 16);
+      d[19] = f.fogK;
+      d[20] = f.scale[0];
+      d[21] = f.scale[1];
+      d[22] = FC;
+      d[23] = f.px;
+      d[24] = f.eye[0];
+      d[25] = f.eye[2];
+      d[26] = f.thunder;
+      d[27] = f.seedLight;
+      d[28] = f.wind;
+      d[29] = f.cover;
+      d[30] = f.bortle;
+      d[31] = f.milkyWay;
+      d[32] = f.starF;
+      d[33] = f.day;
+      d[34] = f.sunVis;
+      d[35] = f.rain;
+      d[36] = f.snow;
+      gl.bindBuffer(gl.UNIFORM_BUFFER, buf);
+      gl.bufferSubData(gl.UNIFORM_BUFFER, 0, d);
+    },
+    /** a program that declares the block reads this buffer; one that does not is a fault, said */
+    attach(p: WebGLProgram, name: string) {
+      const i = gl.getUniformBlockIndex(p, 'Frame');
+      if (i === gl.INVALID_INDEX) {
+        problem(
+          `program ${name}: no uniform block Frame (it reads none of the frame: nothing of the camera, clock or weather reaches it)`,
+        );
+        return;
+      }
+      const need = gl.getActiveUniformBlockParameter(p, i, gl.UNIFORM_BLOCK_DATA_SIZE) as number;
+      if (need > data.byteLength)
+        problem(`program ${name}: its Frame block is ${need} bytes, the buffer holds ${data.byteLength}`);
+      gl.uniformBlockBinding(p, i, BINDING);
+    },
+  };
+  blocks.set(gl, made1);
+  return made1;
+}

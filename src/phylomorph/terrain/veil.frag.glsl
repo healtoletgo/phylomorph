@@ -2,8 +2,9 @@
 precision highp float;
 uniform sampler2D uCol, uDep;
 uniform vec2 uRes;
-uniform vec3 uS, uU, uF, uSnowVel, uSunDir, uSunCol, uK;
-uniform float uFc, uPxAng, uT, uRain, uSnow, uWind, uSnowRun, uDay, uSunVis;
+//#frame
+uniform vec3 uSnowVel, uSunTone, uK; // the sun's colour as a tone (its strongest channel 1); uK: the view's half-extents
+uniform float uPxAng, uSnowRun; // uPxAng: a pixel of the sky the library draws
 out vec4 o;
 const float TAU = 6.2831853;
 const float RAIN_FAINT = 0.55; // the library's keyframes are read back blurred over a few pixels: its streaks are wider and far fainter than a hairline drawn here
@@ -57,7 +58,7 @@ void main() {
   vec4 sc = texelFetch(uCol, ip, 0);
   float dep = texelFetch(uDep, ip, 0).r;
   vec2 nd = gl_FragCoord.xy / uRes * 2.0 - 1.0;
-  vec3 dv = uF + uS * (nd.x * uK.x) + uU * (nd.y * uK.y);
+  vec3 dv = uFwd + uRight * (nd.x * uK.x) + uUp * (nd.y * uK.y);
   float dl = length(dv); vec3 rn = dv / dl;
   float distC = 1e9; // along this ray, to the land
   if (dep < 0.99999) distC = (exp2((dep * 2.0) / uFc) - 1.0) * dl; // the log depth undone: the distance along the view, then along this ray
@@ -154,7 +155,7 @@ void main() {
     }
     float cov = acc.x, lum = acc.y;
     vec3 flake = tone * (lum / max(cov, 1e-4));
-    flake += uSunCol * (0.30 * uSunVis * uDay * exp(-acos(clamp(dot(rn, uSunDir), -1.0, 1.0)) * 2.5));
+    flake += uSunTone * (0.30 * uSunVis * uDay * exp(-acos(clamp(dot(rn, uSun), -1.0, 1.0)) * 2.5));
     float w = clamp(cov, 0.0, 1.0) * 0.92 * smoothstep(0.0, 0.06, uSnow);
     rgb = rgb * (1.0 - w) + flake * w;
   }
