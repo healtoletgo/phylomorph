@@ -56,7 +56,7 @@ type Cel = { bortle: number; meteors: number; aurora: number } & Record<string, 
 const PRESETS = WEATHER_PRESETS;
 
 /** the weather's five values, from a preset's name or an object (a preset gives the ones it states) */
-const values = (w: unknown): W => {
+const weatherOf = (w: unknown): W => {
   // no weather named is Clear
   const p = (typeof w === 'string' ? PRESETS[w] : w) ?? PRESETS[DEFAULT_WEATHER];
   return {
@@ -80,7 +80,7 @@ const celestial = (c: unknown): Cel => {
 /** the preset whose five values these are, if any */
 const matching = (w: W): string | undefined =>
   Object.keys(PRESETS).find((id) => {
-    const p = values(id);
+    const p = weatherOf(id);
     return (['cloudCover', 'precipitation', 'precipitationType', 'windSpeed', 'visibility'] as const).every(
       (k) => p[k] === w[k] || (k === 'precipitationType' && !p.precipitation && !w.precipitation),
     );
@@ -221,13 +221,13 @@ export function createSheet(page: Page) {
   // ---- Sky ----
   const sky = pane('Sky');
   const cfg = () => (page.config().sky ?? {}) as NonNullable<SkyConfig> & { rays?: number; contrails?: number };
-  const setWeather = (o: Partial<W>) => page.setSky({ ...cfg(), weather: { ...values(cfg().weather), ...o } });
+  const setWeather = (o: Partial<W>) => page.setSky({ ...cfg(), weather: { ...weatherOf(cfg().weather), ...o } });
   const setCel = (o: Partial<Cel>) => {
     const { label: _l, id: _i, milkyWay: _m, ...rest } = celestial(cfg().celestial) as Cel & Record<string, unknown>;
     page.setSky({ ...cfg(), celestial: { ...rest, ...o } });
   };
   const describe = (id: string) => {
-    const p = values(id);
+    const p = weatherOf(id);
     return `${pct(p.cloudCover)} cloud${p.precipitation ? `, ${p.precipitationType}` : ''}${p.thunder > 0.5 ? ', thunder' : ''}`;
   };
   const preset = presetRow(() => {
@@ -237,7 +237,7 @@ export function createSheet(page: Page) {
       tabs: [
         ['Preset list', Object.keys(PRESETS).map((id) => ({ id, name: PRESETS[id].label ?? id, help: describe(id) }))],
       ],
-      current: matching(values(was)),
+      current: matching(weatherOf(was)),
       preview: (id) => page.setSky({ ...cfg(), weather: id }),
       restore: () => page.setSky({ ...cfg(), weather: was }),
       keep: () => {},
@@ -246,7 +246,7 @@ export function createSheet(page: Page) {
   }, 'Sky');
   presets.append(more('Sky', sky, preset.row));
   refresher(['sky'], () => {
-    const hit = matching(values(cfg().weather));
+    const hit = matching(weatherOf(cfg().weather));
     preset.show(hit ? (PRESETS[hit].label ?? hit) : 'Custom');
   });
   const slider = (
@@ -289,7 +289,7 @@ export function createSheet(page: Page) {
     0,
     1,
     0.01,
-    () => values(cfg().weather).cloudCover,
+    () => weatherOf(cfg().weather).cloudCover,
     (v) => setWeather({ cloudCover: v }),
     pct,
   );
@@ -298,7 +298,7 @@ export function createSheet(page: Page) {
     0,
     100,
     1,
-    () => values(cfg().weather).precipitation,
+    () => weatherOf(cfg().weather).precipitation,
     (v) => setWeather({ precipitation: v }),
     (v) => (v ? mm(v) : 'off'),
     (p) => +mmOf(p).toPrecision(2),
@@ -311,14 +311,14 @@ export function createSheet(page: Page) {
   kindRow.append(...kinds.map(([, b]) => b));
   pr.querySelector('.ctl')?.append(kindRow);
   refresher(['sky'], () => {
-    for (const [k, b] of kinds) lit(b, values(cfg().weather).precipitationType === k);
+    for (const [k, b] of kinds) lit(b, weatherOf(cfg().weather).precipitationType === k);
   });
   slider(
     'Wind',
     0,
     30,
     0.5,
-    () => values(cfg().weather).windSpeed,
+    () => weatherOf(cfg().weather).windSpeed,
     (v) => setWeather({ windSpeed: v }),
     (v) => (v ? `${v.toFixed(v % 1 ? 1 : 0)} m/s` : 'off'),
   );
@@ -327,7 +327,7 @@ export function createSheet(page: Page) {
     0,
     100,
     1,
-    () => values(cfg().weather).visibility,
+    () => weatherOf(cfg().weather).visibility,
     (v) => setWeather({ visibility: v }),
     (km) => (km < 1 ? `${Math.round(km * 1000)} m` : `${km < 10 ? km.toFixed(1) : Math.round(km)} km`),
     (p) => +kmOf(p).toPrecision(2),
@@ -338,7 +338,7 @@ export function createSheet(page: Page) {
     0,
     1,
     0.01,
-    () => values(cfg().weather).thunder,
+    () => weatherOf(cfg().weather).thunder,
     (v) => setWeather({ thunder: v }),
     (v) => (v ? pct(v) : 'off'),
   );

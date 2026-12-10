@@ -11,7 +11,7 @@ type Obj = { [k: string]: Json };
 type Notes = string[];
 
 /** where the eye stands: a place by its label (centre, peak, lake, above) or a distance in metres and an angle in degrees from the middle */
-export type Where = string | { distance: number; angle: number };
+export type Place = string | { distance: number; angle: number };
 /** the config as the page reads it (version 8), each field checked; `land`, `sky`, `seed`, `journey` and the date and latitude are read where they are used */
 export type Raw = {
   version?: number;
@@ -19,7 +19,7 @@ export type Raw = {
   sea?: number;
   seed?: Json;
   sky?: Json;
-  place?: Where;
+  place?: Place;
   view?: { yaw?: number; pitch?: number; zoom?: number };
   when?: { date?: Json; time?: number; lat?: Json };
   journey?: Json;
@@ -393,7 +393,7 @@ function number(o: Obj, key: string, where: string, notes: Notes): number | unde
 }
 
 /** the place: a label, or a distance and an angle; anything else is dropped, with a note */
-function place(v: Json | undefined, notes: Notes): Where | undefined {
+function place(v: Json | undefined, notes: Notes): Place | undefined {
   if (v === undefined) return undefined;
   if (typeof v === 'string') return v;
   if (isObj(v) && typeof v['distance'] === 'number' && typeof v['angle'] === 'number')

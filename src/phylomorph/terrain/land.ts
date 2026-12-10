@@ -173,7 +173,7 @@ export function compile(land: Land, texel = 1000 / 1024): Compiled {
     if (x !== undefined) note(`${what} is ${JSON.stringify(x)}, not a number: used ${dflt}`);
     return dflt;
   };
-  const values = (st: Step, extra: number[] = []): [string, string] => {
+  const uniformsOf = (st: Step, extra: number[] = []): [string, string] => {
     const n = count++;
     const op = opOf(st.op);
     const v: number[] = new Array(16).fill(0);
@@ -240,7 +240,7 @@ export function compile(land: Land, texel = 1000 / 1024): Compiled {
         (st.with?.[0] ?? []).length > 0 && (st.with?.[0] ?? []).every((w) => ['cone', 'island', 'flat'].includes(w.op));
       if (k > 0 && !(st.op === 'multiply' && mask)) bandOk = false;
       if (g === 'source' && k === 0) {
-        const [u, n] = values(st);
+        const [u, n] = uniformsOf(st);
         fns.push(instance(st.op, Number(n)));
         body.push(`h = src_${n}(xz);`);
         if (st.op === 'noise') {
@@ -255,7 +255,7 @@ export function compile(land: Land, texel = 1000 / 1024): Compiled {
         }
       } else if (g === 'source') note(`${st.op} after the first step is not a step: passed through`);
       else if (st.op === 'scatter') {
-        const [u, n] = values(st);
+        const [u, n] = uniformsOf(st);
         const kids = st.with?.[0] ?? [];
         const kid = kids[0];
         const kr = kid && valueAt(kid, 'radius');
@@ -343,29 +343,29 @@ export function compile(land: Land, texel = 1000 / 1024): Compiled {
           body.push(`h = sc_${n}(h, xz);`);
         }
       } else if (st.op === 'curve') {
-        const [u] = values(st);
+        const [u] = uniformsOf(st);
         body.push(`{ float t = pow(max(h / ${u}[2], 0.0), ${u}[0]); h = (0.5 + (t - 0.5) * ${u}[1]) * ${u}[2]; }`);
       } else if (st.op === 'terraces') {
-        const [u] = values(st);
+        const [u] = uniformsOf(st);
         body.push(
           `{ float t = h / ${u}[0], w = 0.02 + 0.48 * ${u}[1]; h = (floor(t) + smoothstep(0.5 - w, 0.5 + w, fract(t))) * ${u}[0]; }`,
         );
       } else if (st.op === 'gullies') {
-        const [u, n] = values(st);
+        const [u, n] = uniformsOf(st);
         const pre = close();
         if (!ghash) fns.push(GHASH);
         ghash = true;
         fns.push(gullies(Number(n), u, pre));
         body = [`float h = gu_${n}(xz);`];
       } else if (st.op === 'blur' || st.op === 'sharpen') {
-        const [u] = values(st);
+        const [u] = uniformsOf(st);
         const a = baked();
         const m = num(st.radius, 1, `${st.op}: radius`);
         scales.push({ op: st.op, m });
         const v = blurred(a, `${u}[0]`, m);
         body.push(st.op === 'blur' ? `h = ${v}(xz);` : `{ float b = ${v}(xz); h = h + ${u}[1] * (h - b); }`);
       } else if (st.op === 'round') {
-        const [u] = values(st);
+        const [u] = uniformsOf(st);
         const a = baked();
         const rm = num(st.radius, 1, 'round: radius');
         const k2 = fns.length;
@@ -376,7 +376,7 @@ export function compile(land: Land, texel = 1000 / 1024): Compiled {
         reach += 2 * rm;
         scales.push({ op: 'round', m: rm });
       } else if (st.op === 'union') {
-        const [u] = values(st);
+        const [u] = uniformsOf(st);
         (st.with ?? []).forEach((other, i) => {
           const f = landFn(other);
           const how = st.how;
@@ -395,7 +395,7 @@ export function compile(land: Land, texel = 1000 / 1024): Compiled {
         const w0 = st.with?.[0]?.[0];
         const dh = w0 ? num(valueAt(drawRanges(w0, 0, salt), 'height'), 1, 'height') : 1;
         const f = landFn(st.with?.[0] ?? []);
-        const [u] = values(st, [dh > 0 ? dh : 1]);
+        const [u] = uniformsOf(st, [dh > 0 ? dh : 1]);
         if (st.op === 'blend') body.push(`h = mix(h, ${f}(xz), ${u}[0]);`);
         else if (st.op === 'multiply') body.push(`h = h * mix(1.0, ${f}(xz) / ${u}[11], ${u}[0]);`);
         else if (st.op === 'mask') {
@@ -409,12 +409,12 @@ export function compile(land: Land, texel = 1000 / 1024): Compiled {
           );
       } else if (st.op === 'carve') {
         const f = landFn(st.with?.[0] ?? []);
-        const [u] = values(st);
+        const [u] = uniformsOf(st);
         body.push(`h = h - ${u}[0] * max(${f}(xz), 0.0);`);
       } else if (st.op === 'warp') {
         // taps: the other land's slope is four evaluations, the land so far one, at the shifted place
         const f = landFn(st.with?.[0] ?? []);
-        const [u] = values(st);
+        const [u] = uniformsOf(st);
         const pre = close();
         body = [
           `float e = footprint; vec2 g = vec2(${f}(xz + vec2(e, 0.0)) - ${f}(xz - vec2(e, 0.0)), ${f}(xz + vec2(0.0, e)) - ${f}(xz - vec2(0.0, e))) / (2.0 * e);`,
@@ -422,7 +422,7 @@ export function compile(land: Land, texel = 1000 / 1024): Compiled {
         ];
       } else if (st.op === 'detail') {
         const f = landFn(st.with?.[0] ?? []);
-        const [u] = values(st);
+        const [u] = uniformsOf(st);
         const a = baked();
         const m = num(st.cutoff, 1, `${st.op}: cutoff`);
         const va = blurred(a, `${u}[0]`, m);
@@ -431,7 +431,7 @@ export function compile(land: Land, texel = 1000 / 1024): Compiled {
         body = [`float h = ${va}(xz) + (T_${bsrc}(xz) - ${vb}(xz)) * ${u}[1];`];
       } else if (st.op === 'replace') {
         const f = landFn(st.with?.[0] ?? []);
-        const [u] = values(st);
+        const [u] = uniformsOf(st);
         const a = baked();
         const v = blurred(a, '30.0', 30);
         body.push(

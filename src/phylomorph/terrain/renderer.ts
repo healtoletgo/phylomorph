@@ -3,7 +3,6 @@ import { type Config, seeded, type View, widestFov } from './config.ts';
 
 export type Part = 'land' | 'sea' | 'seed' | 'place' | 'sky' | 'time' | 'journey';
 export type State = {
-  phase: string;
   eye: [number, number, number];
   places: { label: string; x: number; y: number; z: number }[];
   tier: { n: number; pinned: boolean; timer: boolean; dpr: number; sky: number; fall: number; rays: boolean };
@@ -20,7 +19,7 @@ import { TOUCH } from './math.ts';
 import { createMesh, header } from './mesh.ts';
 import { createParticles } from './particles.ts';
 import { createPasses } from './passes.ts';
-import { lakes, type Place, peak } from './places.ts';
+import { lakes, peak, type Spot } from './places.ts';
 import { bad, fatal, limits, note, problem, problems } from './problems.ts';
 import { createShade } from './shade.ts';
 import { createSky } from './sky.ts';
@@ -49,9 +48,9 @@ const landOf = (c: Config) => {
   return landFor;
 };
 
-const placeOf = (w: Config['place'], found: Place[]): { x: number; z: number; name?: string } => {
+const placeOf = (w: Config['place'], landmarks: Spot[]): { x: number; z: number; name?: string } => {
   if (typeof w === 'string') {
-    const p = found.find((q) => q.label === w);
+    const p = landmarks.find((q) => q.label === w);
     if (!p && w !== 'centre' && w !== 'above') note(`there is no "${w}" on this land: the eye stays at the centre`);
     return { x: p?.x ?? 0, z: p?.z ?? 0, name: w };
   }
@@ -172,8 +171,8 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     let low = Infinity;
     for (const v of sv.h) if (v < low) low = v;
     seaShows = sea > low;
-    const found = [peak(sv, sea), ...lakes(sv, sea)].filter((p) => p !== null);
-    const at = placeOf(config.place, found);
+    const landmarks = [peak(sv, sea), ...lakes(sv, sea)].filter((p) => p !== null);
+    const at = placeOf(config.place, landmarks);
     notes.length = 0;
     notes.push(...levels.bake(land, [at.x, at.z]).notes); // the bake's notes are the survey's, and the levels' own
     if (at.name === 'peak') {
@@ -186,26 +185,26 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
         if (v > (hs[j] as number)) j = i;
       });
       [at.x, at.z] = pts[j] as [number, number];
-      const top = found.find((p) => p.label === 'peak');
+      const top = landmarks.find((p) => p.label === 'peak');
       if (top) [top.x, top.z] = [at.x, at.z];
       levels.bake(land, [at.x, at.z]);
     }
-    const spots = [{ label: 'centre', x: 0, z: 0 }, ...found, { label: 'above', x: 0, z: 0 }];
+    const stops = [{ label: 'centre', x: 0, z: 0 }, ...landmarks, { label: 'above', x: 0, z: 0 }];
     // the ground the eye clears: the highest point within 12 m of it (on a steep slope the rising ground ahead would otherwise pass the eye)
     const ring: [number, number][] = [[0, 0]];
     for (const r of [6, 12])
       for (let a = 0; a < 8; a++) ring.push([r * Math.cos(a * 0.785398), r * Math.sin(a * 0.785398)]);
-    const around = [...spots.map((p) => [p.x, p.z] as [number, number]), [at.x, at.z] as [number, number]];
+    const around = [...stops.map((p) => [p.x, p.z] as [number, number]), [at.x, at.z] as [number, number]];
     const hs = levels.sample(around.flatMap(([x, z]) => ring.map(([dx, dz]) => [x + dx, z + dz] as [number, number])));
     const ground = around.map((_, i) => Math.max(...hs.slice(i * ring.length, (i + 1) * ring.length)));
     const stand = (i: number) => Math.max(ground[i] as number, sea) + EYE;
-    const lake = (p: Place) => p.label.startsWith('lake');
-    places = spots.map((p, i) => ({
+    const lake = (p: Spot) => p.label.startsWith('lake');
+    places = stops.map((p, i) => ({
       ...p,
       y: p.label === 'above' ? Math.max(ground[0] as number, sea) + aboveHeight() : lake(p) ? sea + EYE : stand(i),
     }));
     const named = places.find((p) => p.label === at.name);
-    eye = [at.x, named ? named.y : stand(spots.length), at.z];
+    eye = [at.x, named ? named.y : stand(stops.length), at.z];
     mesh.bake([at.x, at.z]);
     rebake();
   };
@@ -424,7 +423,6 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     },
     state(): State {
       return {
-        phase: 'ready',
         eye: [eye[0], eye[1], eye[2]],
         places,
         notes: [...notes, ...limits, ...problems],

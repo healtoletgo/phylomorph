@@ -215,8 +215,8 @@ export function createTimeStrip(src: Source) {
     }
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    type Mark = { px: number; text: string; star: boolean; half: number };
-    const marks: Mark[] = [];
+    type Tick = { px: number; text: string; star: boolean; half: number };
+    const marks: Tick[] = [];
     c.font = '11px system-ui, sans-serif';
     for (const [deg, name] of PASSES)
       marks.push({ px: x(deg), text: name, star: true, half: c.measureText(name).width / 2 + 8 });
@@ -248,7 +248,7 @@ export function createTimeStrip(src: Source) {
     c.restore();
     marks.push({ px: homeX, text: '', star: true, half: 12 }); // the icon's room: no label over it
     marks.sort((a, b) => (a.star === b.star ? Math.abs(a.px - w / 2) - Math.abs(b.px - w / 2) : a.star ? -1 : 1));
-    const shown: Mark[] = [];
+    const shown: Tick[] = [];
     for (const m of marks) {
       if (shown.some((o) => Math.abs(o.px - m.px) < o.half + m.half)) continue;
       const e = edge(m.px, w);

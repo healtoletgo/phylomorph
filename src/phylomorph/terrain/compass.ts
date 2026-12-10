@@ -4,8 +4,8 @@ import { dragSpeed, glide, onKeys, onWheel, repainted, sliderCanvas, tween, whee
 import { easeOutCubic, wrapDeg } from './math.ts';
 import { clamp, needle, sized } from './ui.ts';
 
-export type Mark = { kind: 'sun' | 'moon'; bearing: number; elevation: number }; // degrees
-type Source = { yaw: () => number; turn: (deg: number) => void; marks: () => Mark[] };
+export type Luminary = { kind: 'sun' | 'moon'; bearing: number; elevation: number }; // degrees
+type Source = { yaw: () => number; turn: (deg: number) => void; marks: () => Luminary[] };
 
 export function createCompass(src: Source) {
   const cv = sliderCanvas('compass: arrows turn, S faces the sun, M the moon', 0, 360, 'compass');

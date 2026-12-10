@@ -1,6 +1,6 @@
 // The config at the edge: whatever comes in (an older version) is migrated once to the renderer's words (version 8: land, sea, seed, sky, place, view, when, journey).
 import type { Land, Step } from './language.ts';
-import { migrateConfig, type Where } from './migrate.ts';
+import { migrateConfig, type Place } from './migrate.ts';
 import type { SkyConfig } from './skystate.ts';
 import { sane } from './when.ts';
 
@@ -8,7 +8,7 @@ import { sane } from './when.ts';
 export type Config = {
   land: Land;
   sea: number;
-  place: Where;
+  place: Place;
   sky: SkyConfig;
   time: number;
   seed: number;
