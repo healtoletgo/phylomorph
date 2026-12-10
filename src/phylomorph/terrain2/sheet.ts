@@ -492,10 +492,29 @@ export function createSheet(page: Page) {
   const RECENT = 10 * 60e3; // an error this recent is the summary, over any later note
   /** one message: its time small, the text, a repeat's count at the end */
   const msgEl = (e: Entry) => {
-    const p = el('p', e.lv === 'err' ? 'msg bad' : 'msg');
-    p.append(el('span', 'at', span(e)), document.createTextNode(e.msg));
-    if (e.n > 1) p.append(el('span', 'times', `×${e.n}`));
+    // its time small above it, a repeat's count a badge at the right of that line, then the words
+    const p = el('div', e.lv === 'err' ? 'msg bad' : 'msg');
+    const top = el('div', 'mh');
+    top.append(el('span', 'at', span(e)));
+    if (e.n > 1) {
+      const n = el('span', 'n', e.n > 999 ? '999+' : String(e.n));
+      n.title = `said ${e.n} times`;
+      top.append(n);
+    }
+    p.append(top, el('div', 'mt', e.msg));
     return p;
+  };
+  /** the line between this session and the last: a hairline either side of its name */
+  const sessionBreak = () => {
+    const d = el('div', 'msgbreak');
+    d.setAttribute('role', 'separator');
+    d.append(el('span', '', 'Previous session'));
+    return d;
+  };
+  const pastOf = (rows: HTMLElement[]) => {
+    const d = el('div', 'msgs past');
+    d.append(...rows);
+    return d;
   };
   const msgCount = el('span', 'count');
   const fillMessages = () => {
@@ -512,7 +531,7 @@ export function createSheet(page: Page) {
     const newest = (l: Entry[]) => l.slice().reverse().map(msgEl);
     msgs.replaceChildren(
       ...(log.length ? newest(log) : [el('p', 'msg', 'Nothing to say.')]),
-      ...(previous.length ? [el('h3', 'msghead', 'Previous session'), ...newest(previous)] : []),
+      ...(previous.length ? [sessionBreak(), pastOf(newest(previous))] : []),
     );
     if (body.classList.contains('deep') && title.textContent === 'Messages') seenErrors = problems.length;
     showBadge();
