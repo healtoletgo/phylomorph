@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 // Build the scene and its three studies as single-file HTML pages. The scene and Body load the adjacent baked body.
 
@@ -12,7 +13,14 @@ const DOCS = join(ROOT, 'docs/phylomorph');
 // the source's own fingerprint, not HEAD's: a page stamped with HEAD is stale the moment it is committed, so every build
 // after a commit changed the page and every ship saw a dirty docs/ (a build of the same source must give the same page)
 // when the pages were built, as an ISO instant; a page shows it in the viewer's own time zone
-const BUILT = new Date().toISOString();
+// (the last commit to the sources, so the same source builds the same page; now, when the sources have uncommitted edits)
+const BUILT = (() => {
+  const git = (a: string) => execFileSync('git', a.split(' '), { cwd: ROOT }).toString().trim();
+  try {
+    if (!git('status --porcelain -- src scripts package.json')) return new Date(git('log -1 --format=%cI -- src scripts package.json')).toISOString();
+  } catch {}
+  return new Date().toISOString();
+})();
 const COMMIT = (() => {
   const h = createHash('sha1');
   const walk = (d: string): void => {
