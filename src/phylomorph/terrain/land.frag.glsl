@@ -10,6 +10,32 @@ out vec4 o;
 vec4 grab(int k, vec2 xz, float footprint) {
   return lv(k, (xz - uOrg) / EXT[k] + 0.5, max(0.0, log2(footprint * SRES[k] / EXT[k])));
 }
+// relief: the slope variance of the bumps the level could not show (the material's R, a fourth root; mips average it), blended between levels as the shade is
+float reliefAt(int k, vec2 xz, float footprint, float m) {
+  float r = textureLod(uM, vec3((xz - uOrg) / EXT[k] + 0.5, float(k)), max(0.0, log2(footprint * MAT_RES / EXT[k]))).x;
+  if (k < NL - 1) {
+    float w = smoothstep(0.3 * EXT[k], 0.45 * EXT[k], m);
+    if (w > 0.0) r = mix(r, textureLod(uM, vec3((xz - uOrg) / EXT[k + 1] + 0.5, float(k + 1)), max(0.0, log2(footprint * MAT_RES / EXT[k + 1]))).x, w);
+  }
+  return 4.0 * r * r * r * r;
+}
+// the sun on ground whose bumps (slope variance `var`) are too small to draw: Oren-Nayar's diffuse (the bumps flatten the light: darker on the lit side of a low sun, brighter where the view looks
+// back toward it) and the bumps' own shadow on each other, which grows as the sun nears the ground's plane. With no variance it is Lambert's max(n.l, 0), as before; the sun and the sky decide how much of it shows.
+float lit(vec3 n, vec3 l, vec3 v, float var) {
+  float ci = dot(n, l), cr = max(dot(n, v), 0.01);
+  if (ci <= 0.0) return 0.0;
+  if (var <= 1e-6) return ci;
+  var = 0.4 * (1.0 - exp(-var / 0.4)); // soft ceiling: slopes past about 30 degrees (rms) are faces the geometry shows, and the model is for bumps
+  float A = 1.0 - 0.5 * var / (var + 0.33), B = 0.45 * var / (var + 0.09);
+  float si = sqrt(max(0.0, 1.0 - ci * ci)), sr = sqrt(max(0.0, 1.0 - cr * cr));
+  float sinA = ci < cr ? si : sr, tanB = ci < cr ? sr / cr : si / max(ci, 0.01);
+  vec3 lp = l - n * ci, vp = v - n * cr;
+  float cosPhi = dot(lp, vp) / max(length(lp) * length(vp), 1e-4);
+  float diff = ci * (A + B * max(cosPhi, 0.0) * sinA * tanB);
+  float te = ci / max(si, 1e-3); // tan of the sun's height over the mean surface, against the bumps' slope
+  float shadow = 0.4 * exp(-te * te / (var + 1e-3));
+  return diff * (1.0 - shadow);
+}
 void main() {
   if (vA < 0.0) discard; // under the water's surface (lowered by the same curve): the water covers it
   float footprint = length(fwidth(vXZ));
@@ -25,7 +51,8 @@ void main() {
   vec3 n = vec3(s.x, sqrt(max(0.0, 1.0 - s.x * s.x - s.y * s.y)), s.y);
   n = normalize(n);
   vec3 alb = vec3(0.14);
-  float sun = max(dot(n, uSun), 0.0) * s.z, cav = s.w;
+  float rel = reliefAt(k, vXZ, footprint, m);
+  float sun = lit(n, uSun, normalize(-vP), rel) * s.z, cav = s.w;
   float sky = 0.5 + 0.5 * n.y, skyAO = 0.75 + 0.35 * cav;
   vec3 fillDir = normalize(vec3(-uSun.x, 0.4, -uSun.z));
   float fill = max(dot(n, fillDir), 0.0);

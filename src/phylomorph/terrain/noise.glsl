@@ -34,6 +34,19 @@ vec3 noiseD(vec2 p, int seed, bool grad) {
 }
 vec2 nrot(vec2 p) { return vec2(2.0 * (0.8 * p.x - 0.6 * p.y), 2.0 * (0.6 * p.x + 0.8 * p.y)); }
 
+// relief: the slope variance of the octaves a sample `fine` metres wide leaves out (those not whole at it), in closed form: octave o is a wave of height amp * gain^o every scale / 2^o metres,
+// so its slope is about RELIEF_K * height / size, and the variances add (the loop stops being noise: a few multiply-adds)
+float noiseRelief(float fine) {
+  int oct = int(uV[2]);
+  float v = 0.0, a = uV[8];
+  for (int o = 0; o < 10; o++) {
+    if (o >= oct) break;
+    float size = uV[1] / exp2(float(o));
+    if (resolved(size, fine) < 1.0) { float s = RELIEF_K * a / size; v += s * s; }
+    a *= uV[3];
+  }
+  return v;
+}
 // The octaves of the noise a sample `fine` metres wide shows (whole: at least two footprints across) and a sample `coarse` metres wide did not; coarse <= 0: every octave the fine one shows
 // (that is the land at a level: noiseLand). The octaves below the band are stepped over, and evaluated only where the next octave reads their slope or ridge (damping, peaks).
 float noiseOctaves(vec2 uv, float fine, float coarse) {
@@ -50,6 +63,7 @@ float noiseOctaves(vec2 uv, float fine, float coarse) {
     float size = scale / exp2(float(o));
     if (resolved(size, fine) < 1.0) break; // an octave not whole at this footprint (finer than two of them) is left out, not aliased
     bool shown = coarse <= 0.0 || resolved(size, coarse) < 1.0;
+    if (shown) { if (gMax <= 0) shown = false; else gMax--; } // a fragment adds at most gMax octaves
     if (shown || damping > 0.0 || peaks > 0.0) {
       vec3 n = noiseD(p, sd + o, grad);
       s += n.yz;
@@ -61,6 +75,7 @@ float noiseOctaves(vec2 uv, float fine, float coarse) {
     amp *= gain;
     p = nrot(p);
   }
+  gR = noiseRelief(fine);
   return sum;
 }
 float noiseLand(vec2 uv) { return noiseOctaves(uv, footprint, 0.0); }

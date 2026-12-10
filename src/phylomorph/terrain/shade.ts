@@ -3,6 +3,10 @@
 
 import { FULLSCREEN, locations, made, program } from './gl.ts';
 import { LEVELS } from './levels.ts';
+
+/** the far levels (from here to the last, all 256 squared) are read through one texture array, one texture unit for the three: a copy of each level's own shade, made after the bake (the bake reads the level above's, which cannot be a layer of the texture it draws into) */
+export const FAR_FROM = LEVELS.length - 3;
+
 import { R_EARTH } from './math.ts';
 import { complete } from './problems.ts';
 
@@ -47,6 +51,18 @@ export function createShade(gl: WebGL2RenderingContext, heights: WebGLTexture[])
   const textures: WebGLTexture[] = [];
   const fbs: WebGLFramebuffer[] = [];
   let bytes = 0;
+  const far = made(gl.createTexture(), 'texture');
+  const farRes = shadeRes(FAR_FROM);
+  for (let k = FAR_FROM; k < LEVELS.length; k++)
+    if (shadeRes(k) !== farRes)
+      throw new Error(`shade: level ${k} is ${shadeRes(k)} squared, not the far levels' ${farRes}`);
+  gl.bindTexture(gl.TEXTURE_2D_ARRAY, far);
+  gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.log2(farRes) + 1, gl.RGBA8, farRes, farRes, LEVELS.length - FAR_FROM);
+  gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  bytes += farRes * farRes * 4 * (4 / 3) * (LEVELS.length - FAR_FROM);
   LEVELS.forEach((_, k) => {
     const res = shadeRes(k);
     const mips = Math.log2(res) + 1;
@@ -67,6 +83,7 @@ export function createShade(gl: WebGL2RenderingContext, heights: WebGLTexture[])
   });
   return {
     textures,
+    far,
     bytes: () => bytes,
     /** every level's shade for the sun `dir` (toward the sun, the land's axes), from the heights as they are now */
     bake(dir: [number, number, number]) {
@@ -95,6 +112,12 @@ export function createShade(gl: WebGL2RenderingContext, heights: WebGLTexture[])
         gl.bindTexture(gl.TEXTURE_2D, textures[k] as WebGLTexture);
         gl.generateMipmap(gl.TEXTURE_2D);
       }
+      for (let k = FAR_FROM; k < LEVELS.length; k++) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fbs[k] as WebGLFramebuffer);
+        gl.bindTexture(gl.TEXTURE_2D_ARRAY, far);
+        gl.copyTexSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, k - FAR_FROM, 0, 0, farRes, farRes);
+      }
+      gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.bindVertexArray(null);
     },

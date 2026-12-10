@@ -101,7 +101,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
   const notes: string[] = [];
   const levels = createLevels(gl, mark);
   const shade = createShade(gl, levels.textures);
-  const mesh = createMesh(gl, levels.textures, shade.textures);
+  const mesh = createMesh(gl, levels.textures, shade.textures, shade.far, levels.material);
   const fall = createParticles(gl, levels.textures, header({ stage: 'bake' }));
   const veil = createVeil(gl);
   const passes = createPasses(gl);
@@ -467,6 +467,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
         canvas: mb(canvas.width * canvas.height * 8),
         levels: mb(levels.bytes()),
         shade: mb(shade.bytes()),
+        material: mb(levels.materialBytes()),
         mesh: mb(mesh.bytes() + veil.bytes()),
         sky: mb(sw * sh * 4),
         cube: mb(cube),

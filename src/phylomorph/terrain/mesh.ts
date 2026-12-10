@@ -6,8 +6,8 @@ import { locations, program } from './gl.ts';
 import haze from './haze.glsl';
 import frag from './land.frag.glsl';
 import vert from './land.vert.glsl';
-import { LEVELS } from './levels.ts';
-import { shadeRes } from './shade.ts';
+import { LEVELS, MAT } from './levels.ts';
+import { FAR_FROM, shadeRes } from './shade.ts';
 import { basics, noise, stars } from './sky/shader.ts';
 import waterFrag from './water.frag.glsl';
 
@@ -24,6 +24,10 @@ const NL = LEVELS.length;
 /** the sky's light and cube: the two units after the levels' (16 are guaranteed) */
 const AMB = NL;
 const CUBE = NL + 1;
+/** the levels read as sampler2D (one unit each); the far ones share one array (shade.ts), and the material is one more array: units NS and NS + 1 */
+const NS = FAR_FROM;
+const FAR = NS;
+const MATERIAL = NS + 1;
 
 /** a band is cut into SECTORS wedges of columns, each its own run of the index buffer with a box (set at each bake from the baked heights): a wedge wholly outside the view is not drawn */
 const SECTORS = 24; // divides every band's n
@@ -43,15 +47,16 @@ export const header = ({ stage, water = false }: { stage: 'bake' | 'vertex' | 'f
   const fragment = stage === 'fragment';
   const f = (a: number[]) => a.map((v) => v.toFixed(1)).join(', ');
   const pick = (name: string, how: string) =>
-    `${how} ${name}(int k, ${bake ? 'ivec2 p' : 'vec2 uv, float lod'}) {\n${LEVELS.map((_, k) => `  if (k == ${k}) return ${bake ? `texelFetch(uL[${k}], p, 0).x` : `textureLod(uS[${k}], uv, lod) * vec4(2.0, 2.0, 1.0, 2.0) - vec4(1.0, 1.0, 0.0, 1.0)`};`).join('\n')}\n  return ${how}(0.0);\n}\n`;
+    `${how} ${name}(int k, ${bake ? 'ivec2 p' : 'vec2 uv, float lod'}) {\n${LEVELS.map((_, k) => `  if (k == ${k}) return ${bake ? `texelFetch(uL[${k}], p, 0).x` : `textureLod(${k < NS ? `uS[${k}], uv` : `uF, vec3(uv, ${k - NS}.0)`}, lod) * vec4(2.0, 2.0, 1.0, 2.0) - vec4(1.0, 1.0, 0.0, 1.0)`};`).join('\n')}\n  return ${how}(0.0);\n}\n`;
   const defs = `${bake ? '#define BAKE\n' : ''}${water ? '#define WATER\n' : ''}#define NL ${NL}
+#define MAT_RES ${MAT}.0
 const float EXT[NL] = float[NL](${f(LEVELS.map((l) => l.ext))});
 const float SRES[NL] = float[NL](${f(LEVELS.map((_, k) => shadeRes(k)))});
 const float RES[NL] = float[NL](${f(LEVELS.map((l) => l.res))});
-uniform sampler2D ${bake ? 'uL' : 'uS'}[NL];
+${bake ? 'uniform sampler2D uL[NL];' : `uniform sampler2D uS[${NS}]; uniform highp sampler2DArray uF, uM; // the far levels' shade, the material (R: relief, the fourth root of the slope variance)`}
 ${bake ? pick('texel', 'float') : fragment ? pick('lv', 'vec4') : ''}`;
   return `#version 300 es
-precision highp float; precision highp int; precision highp sampler2D;
+precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DArray;
 ${FRAME_GLSL}${defs}`;
 };
 
@@ -65,7 +70,13 @@ export type SkyTextures = {
   horizon: number[];
 };
 
-export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[], shade: WebGLTexture[]) {
+export function createMesh(
+  gl: WebGL2RenderingContext,
+  textures: WebGLTexture[],
+  shade: WebGLTexture[],
+  far: WebGLTexture,
+  material: WebGLTexture,
+) {
   const bands: Band[] = [];
   const idx: number[] = [];
   let start = 0;
@@ -220,7 +231,9 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
   gl.uniform1iv(ub('uL[0]'), UNITS);
   gl.uniform1f(ub('uRmax'), R_MAX);
   gl.useProgram(prog);
-  gl.uniform1iv(u('uS[0]'), UNITS);
+  gl.uniform1iv(u('uS[0]'), UNITS.slice(0, NS));
+  gl.uniform1i(u('uF'), FAR);
+  gl.uniform1i(u('uM'), MATERIAL);
   gl.uniform1i(u('uAmb'), AMB);
   gl.uniform1i(u('uCube'), CUBE);
   gl.uniform1f(u('uRmax'), R_MAX);
@@ -278,10 +291,14 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
       gl.clear(gl.DEPTH_BUFFER_BIT); // the colour is the sky's
       gl.useProgram(prog);
       gl.bindVertexArray(vao);
-      shade.forEach((t, k) => {
+      shade.slice(0, NS).forEach((t, k) => {
         gl.activeTexture(gl.TEXTURE0 + k);
         gl.bindTexture(gl.TEXTURE_2D, t);
       });
+      gl.activeTexture(gl.TEXTURE0 + FAR);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, far);
+      gl.activeTexture(gl.TEXTURE0 + MATERIAL);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, material);
       gl.uniform2f(u('uOrg'), centre[0], centre[1]);
       gl.activeTexture(gl.TEXTURE0 + AMB);
       gl.bindTexture(gl.TEXTURE_2D, skyTex.ambient);

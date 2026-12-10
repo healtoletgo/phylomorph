@@ -172,7 +172,7 @@
       ],
       "reach": 168,
       "passes": 9,
-      "hash": "77d14e2251ecddb0c1361dce371ac36edc6010a1"
+      "hash": "e748182a84711b5f45ab54ddeeefc77329f341fe"
     }
   },
   "preset: Hill in the middle of an ocean": {
@@ -252,7 +252,7 @@
       ],
       "reach": 24,
       "passes": 3,
-      "hash": "6fda59284c9b839009a4abf2e626f4648cba6f4f"
+      "hash": "414da12431ee25317b2fd284c79ddeb22a6daada"
     }
   },
   "preset: Hill in the middle of a plain": {
@@ -337,7 +337,7 @@
       ],
       "reach": 24,
       "passes": 3,
-      "hash": "86080259865f5539d866d320b858ef8b3c629519"
+      "hash": "8e4c049c09e21beeb98aec1109443b2aec0c1af6"
     }
   },
   "OLD0": {
@@ -566,7 +566,7 @@
       ],
       "reach": 870,
       "passes": 17,
-      "hash": "90c03e733c8b9f6d0cd150665ec8bb2764ba69ac"
+      "hash": "fb8154c945a41e8e554d2fcb43a8490ec411723e"
     }
   },
   "OLD3": {
@@ -624,7 +624,7 @@
       "notes": [],
       "reach": 90,
       "passes": 3,
-      "hash": "5af60707d9d09c3510b3c2cb157aa58396a2b7cc"
+      "hash": "88b0cbf2d634ccc54c11826edf3f35e1d526de2b"
     }
   },
   "OLD4": {
@@ -665,7 +665,7 @@
       "notes": [],
       "reach": 90,
       "passes": 3,
-      "hash": "b100306167e4e0ea6aa31a639fa8b0dcf471e821"
+      "hash": "80182f3a055652a99e3798f7ac40b817ce419b3d"
     }
   },
   "OLD5": {
@@ -706,7 +706,7 @@
       "notes": ["noise after the first step is not a step: passed through"],
       "reach": 0,
       "passes": 1,
-      "hash": "c19465176c9c169c92a51725480d5e231f5ff1e8"
+      "hash": "d40ed9ca16057df2c3b31daf5f37e7a11c0d44ec"
     }
   },
   "OLD6": {
@@ -737,7 +737,7 @@
       "notes": [],
       "reach": 0,
       "passes": 1,
-      "hash": "c19465176c9c169c92a51725480d5e231f5ff1e8"
+      "hash": "d40ed9ca16057df2c3b31daf5f37e7a11c0d44ec"
     }
   },
   "OLD0T": {
@@ -862,7 +862,7 @@
       "notes": ["scatter: capped at 2000 copies"],
       "reach": 24,
       "passes": 3,
-      "hash": "617c0394515a20b2ed9723d497f3f15af6e8df2e"
+      "hash": "cf98435073b520ef81b3c70fd5e6d76881035a9b"
     }
   },
   "OLD7D": {
@@ -894,7 +894,7 @@
       "notes": [],
       "reach": 0,
       "passes": 1,
-      "hash": "a5211d346d25784b5791bb0f92a9c7f1789375ff"
+      "hash": "b505e49adc72a5d78bf57e35546bcdab05e7c708"
     }
   },
   "V8": {
@@ -981,7 +981,7 @@
       "notes": ["scatter: capped at 2000 copies"],
       "reach": 24,
       "passes": 3,
-      "hash": "617c0394515a20b2ed9723d497f3f15af6e8df2e"
+      "hash": "cf98435073b520ef81b3c70fd5e6d76881035a9b"
     }
   },
   "V8ROCK": {
@@ -1060,7 +1060,7 @@
       ],
       "reach": 180,
       "passes": 5,
-      "hash": "d770d07e8cce3a5d40efb03baa5dbbb34e5faadc"
+      "hash": "974feff9ffaae8471157008ff4a567279a826058"
     }
   }
 }

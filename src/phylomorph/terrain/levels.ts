@@ -29,6 +29,8 @@ const WIDE = [
   { ext: 600000, res: 256 },
 ];
 export const LEVELS = [...NEAR.reverse(), ...WIDE];
+/** the material: one RGBA8 texture array, a layer a level, MAT squared each with mips (R: relief, the slope variance over 4 as a fourth root, so 8 bits reach both a smooth and a rough ground; G rock, B snow, A spare: stage 5 fills them). One size for every layer so that one texture unit holds them all */
+export const MAT = 256;
 
 export type Levels = ReturnType<typeof createLevels>;
 export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) => void) {
@@ -38,6 +40,34 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
   }
   gl.getExtension('EXT_color_buffer_half_float');
   const linear = floatLinear(gl);
+  if ((gl.getParameter(gl.MAX_DRAW_BUFFERS) as number) < 2) {
+    problem(
+      "this device draws to one target at a time (MAX_DRAW_BUFFERS < 2): the land's relief cannot be baked beside its heights",
+    );
+    throw new Error('multiple render targets are not available');
+  }
+  // relief, a level's own: the land's bake writes it as its second output, here (R8, the level's size, shared by the levels of a size: each is read before the next is baked)
+  const reliefs = new Map<number, WebGLTexture>();
+  const reliefOf = (r: number): WebGLTexture => {
+    let t = reliefs.get(r);
+    if (!t) {
+      t = made(gl.createTexture(), 'texture');
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R8, r, r);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      reliefs.set(r, t);
+    }
+    return t;
+  };
+  const mat = made(gl.createTexture(), 'texture');
+  gl.bindTexture(gl.TEXTURE_2D_ARRAY, mat);
+  gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.log2(MAT) + 1, gl.RGBA8, MAT, MAT, LEVELS.length);
+  gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const matFbs: WebGLFramebuffer[] = [];
   const texs: WebGLTexture[] = [];
   const fbs: WebGLFramebuffer[] = [];
   let org: [number, number] = [0, 0];
@@ -54,15 +84,47 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
     const fb = made(gl.createFramebuffer(), 'framebuffer');
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, reliefOf(r), 0);
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
     complete(gl, 'levels');
     texs.push(t);
     fbs.push(fb);
+    // the material's layer for this level, drawn into by the downsample below
+    const mf = made(gl.createFramebuffer(), 'framebuffer');
+    gl.bindFramebuffer(gl.FRAMEBUFFER, mf);
+    gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, mat, 0, matFbs.length);
+    complete(gl, 'material layer');
+    matFbs.push(mf);
   });
+  const down = program(
+    gl,
+    FULLSCREEN,
+    `#version 300 es
+precision highp float; precision highp int; uniform sampler2D uSrc; uniform int uN; out vec4 o;
+void main() { ivec2 b = ivec2(gl_FragCoord.xy) * uN; float s = 0.0;
+  for (int j = 0; j < 8; j++) { if (j >= uN) break; for (int i = 0; i < 8; i++) { if (i >= uN) break; s += texelFetch(uSrc, b + ivec2(i, j), 0).x; } }
+  o = vec4(s / float(uN * uN), 0.0, 0.0, 0.0); }`,
+    'material',
+  );
+  const downLoc = locations(gl, down);
+  /** the level's relief, at its own size, averaged down to the material's layer */
+  const toMaterial = (k: number) => {
+    const r = (LEVELS[k] as { res: number }).res;
+    gl.useProgram(down);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, matFbs[k] as WebGLFramebuffer);
+    gl.viewport(0, 0, MAT, MAT);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, reliefOf(r));
+    gl.uniform1i(downLoc('uSrc'), 0);
+    gl.uniform1i(downLoc('uN'), Math.max(1, r / MAT));
+    gl.bindVertexArray(vao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
   const build = (glsl: string): WebGLProgram =>
     program(
       gl,
       FULLSCREEN,
-      `#version 300 es\nprecision highp float; precision highp int;\nuniform vec2 uOrg; uniform float uExt, uRes; out vec4 o;\n${glsl}\nvoid main() { vec2 xz = (gl_FragCoord.xy / uRes - 0.5) * uExt + uOrg; o = vec4(land(xz), 0.0, 0.0, 1.0); }`,
+      `#version 300 es\nprecision highp float; precision highp int;\nuniform vec2 uOrg; uniform float uExt, uRes; layout(location = 0) out vec4 o; layout(location = 1) out vec4 o1;\n${glsl}\nvoid main() { vec2 xz = (gl_FragCoord.xy / uRes - 0.5) * uExt + uOrg; gXZ = xz; gRelief = 0.0; float h = land(xz); o = vec4(h, gRelief, 0.0, 1.0); o1 = vec4(sqrt(sqrt(clamp(gRelief, 0.0, 4.0) / 4.0)), 0.0, 0.0, 1.0); }`,
       'land',
     );
   /** a fine level's program: the level above read by a bicubic (Catmull-Rom: no crease where its texels meet), plus the land's tail, the octaves this level can show and the one above could not */
@@ -72,7 +134,8 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
       FULLSCREEN,
       `#version 300 es
 precision highp float; precision highp int;
-uniform vec2 uOrg; uniform float uExt, uRes; uniform sampler2D uPrev; uniform float uPExt, uPRes; out vec4 o;
+uniform vec2 uOrg; uniform float uExt, uRes; uniform sampler2D uPrev; uniform float uPExt, uPRes; layout(location = 0) out vec4 o; layout(location = 1) out vec4 o1;
+uniform highp sampler2DArray uMat; uniform float uAbove;
 ${glsl}
 float prevAt(vec2 xz) {
   vec2 t = (xz - uOrg) / uPExt * uPRes + 0.5 * uPRes - 0.5;
@@ -86,7 +149,13 @@ float prevAt(vec2 xz) {
     sum += wy[j] * row; }
   return sum;
 }
-void main() { vec2 xz = (gl_FragCoord.xy / uRes - 0.5) * uExt + uOrg; o = vec4(prevAt(xz) + land(xz), 0.0, 0.0, 1.0); }`,
+void main() {
+  vec2 xz = (gl_FragCoord.xy / uRes - 0.5) * uExt + uOrg; gXZ = xz; gRelief = 0.0;
+  float h = prevAt(xz) + land(xz);
+  float s = textureLod(uMat, vec3((xz - uOrg) / uPExt + 0.5, uAbove), 0.0).x; // the level above's relief (its fourth root), less what the tail's octaves added here made shape
+  float v = max(4.0 * s * s * s * s + gRelief, 0.0);
+  o = vec4(h, v, 0.0, 1.0); o1 = vec4(sqrt(sqrt(clamp(v, 0.0, 4.0) / 4.0)), 0.0, 0.0, 1.0);
+}`,
       'land fine',
     );
   const px = new Float32Array(4);
@@ -193,7 +262,7 @@ void main() { vec2 xz = (gl_FragCoord.xy / uRes - 0.5) * uExt + uOrg; o = vec4(p
     if (!e) {
       const t = made(gl.createTexture(), 'texture');
       gl.bindTexture(gl.TEXTURE_2D, t);
-      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R32F, r, r);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG32F, r, r); // R the height, G its relief (the slope variance)
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, linear);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, linear);
       const fb = made(gl.createFramebuffer(), 'framebuffer');
@@ -261,6 +330,10 @@ void main() { vec2 xz = (gl_FragCoord.xy / uRes - 0.5) * uExt + uOrg; o = vec4(p
     gl.uniform1f(fine.loc('uPRes'), up.res);
     gl.uniform1f(fine.loc('footprint'), ext / res);
     gl.uniform1f(fine.loc('footprintAbove'), up.ext / up.res);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, mat);
+    gl.uniform1i(fine.loc('uMat'), 1);
+    gl.uniform1f(fine.loc('uAbove'), k + 1);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
   /** what the levels did to this land that its steps did not say: a margin cut short, a blur or ball narrower than a level's texel */
@@ -307,7 +380,11 @@ void main() { vec2 xz = (gl_FragCoord.xy / uRes - 0.5) * uExt + uOrg; o = vec4(p
         if (k < FINE)
           finePass(k, at); // coarse to fine: each fine level reads the one above it
         else pass(fbs[k] as WebGLFramebuffer, res, ext, at);
+        toMaterial(k); // each level's relief goes to the material before the next finer reads it
       }
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, mat);
+      gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbs[0] as WebGLFramebuffer); // the wait: a read of the last level's heights
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, px);
       mark('levels');
       return { notes: [...u.notes, ...levelNotes()], recompiled: u.recompiled };
@@ -356,6 +433,9 @@ void main() { vec2 xz = (gl_FragCoord.xy / uRes - 0.5) * uExt + uOrg; o = vec4(p
       return out;
     },
     textures: texs,
+    material: mat,
     bytes: () => LEVELS.reduce((s, l) => s + l.res * l.res * 4, 0),
+    /** the material array's bytes (layers with mips), and the shared relief targets */
+    materialBytes: () => MAT * MAT * 4 * (4 / 3) * LEVELS.length + [...reliefs.keys()].reduce((s, r) => s + r * r, 0),
   };
 }

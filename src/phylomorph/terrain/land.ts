@@ -32,7 +32,11 @@ const MAX_COPIES_READ = 4096;
 
 const SOURCES: Record<string, string> = { cells, cone, flat, island, noise };
 // what the shared pieces of a step file read (the page's own prelude, as constants: a bake is over metres, its footprint is one texel of them)
-export const PRELUDE = `${resolved}const vec3 iResolution = vec3(1.0); const float uSize = 1.0; const vec2 uOff = vec2(0.0);
+export const PRELUDE = `${resolved}// relief: the slope variance (m/m squared) the octaves a sample leaves out stand for. gRelief gathers it over one place (gXZ, the place being baked: a tap at another place adds none);
+// a source sets gR for its own evaluation; gMax is how many octaves of a band a fragment may add (the governor's)
+const float RELIEF_K = 1.5;
+float gRelief = 0.0, gR = 0.0; vec2 gXZ = vec2(1e30); int gMax = 1000000;
+const vec3 iResolution = vec3(1.0); const float uSize = 1.0; const vec2 uOff = vec2(0.0);
 float hashM(vec2 p) { uvec2 u = uvec2(ivec2(floor(p)));
   uint a = u.y * 747796405u + 2891336453u; a = ((a >> ((a >> 28u) + 4u)) ^ a) * 277803737u; a = (a >> 22u) ^ a;
   uint v = u.x + a; uint b = v * 747796405u + 2891336453u; b = ((b >> ((b >> 28u) + 4u)) ^ b) * 277803737u; b = (b >> 22u) ^ b; return float(b) / 4294967296.0; }
@@ -70,7 +74,7 @@ function instance(op: string, n: number): string {
     (m) => m[1] as string,
   );
   for (const f of names) out = out.replace(new RegExp(`\\b${f}\\b`, 'g'), `${f}_${n}`);
-  return `#define uV u_${n}\n#define uSeed u_${n}[10]\n${out}\n#undef uV\n#undef uSeed\nfloat src_${n}(vec2 xz) { vec4 c = vec4(0.0); mainImage_${n}(c, xz * 0.5 + 0.5); return c.x; }\n`;
+  return `#define uV u_${n}\n#define uSeed u_${n}[10]\n${out}\n#undef uV\n#undef uSeed\nfloat src_${n}(vec2 xz) { vec4 c = vec4(0.0); gR = 0.0; mainImage_${n}(c, xz * 0.5 + 0.5); if (xz == gXZ) gRelief += gR; return c.x; }\n`;
 }
 
 const GHASH = `vec2 ghash(ivec2 c, int seed, int i) {
@@ -93,6 +97,12 @@ const gullies = (n: number, u: string, pre: string) => `float gu_${n}(vec2 xz) {
   float mask = 1.0, prevF = clamp((h - 0.35) / 0.35, -1.0, 1.0), L = 0.7 * max(length(g), 0.5);
   for (int i = 0; i < 8; i++) {
     if (i >= oct) break;
+    if (resolved(1.0 / f, footprint) < 1.0) { // this octave and the finer are not whole at this footprint: they are relief (the slope of a wave a metres high every 1/f)
+      float va = 0.0;
+      for (int j = 0; j < 8; j++) { if (j >= oct - i) break; float sl = RELIEF_K * a * U0 * f * exp2(float(j)) * pow(gain, float(j)); va += sl * sl; }
+      if (xz == gXZ) gRelief += va;
+      break;
+    }
     vec2 G = g + dacc * (1.0 + 2.0 * br);
     float gl = length(g + dacc), sa = atan(gl * U0 / R0);
     float gate = ${u}[4] <= 0.0 ? 1.0 : smoothstep(angle - radians(8.0), angle + radians(8.0), sa);
@@ -124,20 +134,20 @@ const gullies = (n: number, u: string, pre: string) => `float gu_${n}(vec2 xz) {
 // a Gaussian blur of the texture of pass `src` along `dir`, sigma in metres (an expression)
 const blur1 = (name: string, src: number, dir: string, sigma: string) => `float ${name}(vec2 xz) {
   float s = (${sigma}) / footprint;
-  if (s < 0.5) return T_${src}(xz); // narrower than half a footprint: nothing at this level for it to remove, the identity
+  if (s < 0.5) return TH_${src}(xz); // narrower than half a footprint: nothing at this level for it to remove, the identity
   float stride = max(1.0, s / 8.0);
   int n = int(ceil(3.0 * s / stride)); float sum = 0.0, wt = 0.0;
-  for (int k = -64; k <= 64; k++) { if (abs(k) > n) continue; float x = float(k) * stride, w = exp(-0.5 * x * x / (s * s)); sum += w * T_${src}(xz + ${dir} * x * footprint); wt += w; }
+  for (int k = -64; k <= 64; k++) { if (abs(k) > n) continue; float x = float(k) * stride, w = exp(-0.5 * x * x / (s * s)); sum += w * TH_${src}(xz + ${dir} * x * footprint); wt += w; }
   return sum / wt; }
 `;
 // the rolling ball: pass 0 erodes (min of h - ball), pass 1 dilates (max of h + ball); r in metres
 const ball = (name: string, src: number, up: boolean, r: string) => `float ${name}(vec2 xz) {
   float R = ${r} / footprint;
-  if (R < 0.5) return T_${src}(xz); // narrower than half a footprint: the identity
+  if (R < 0.5) return TH_${src}(xz); // narrower than half a footprint: the identity
   R = max(R, 1.0); float stride = max(1.0, floor(R / 12.0 + 0.5)); float best = ${up ? '-1e9' : '1e9'};
   for (int j = -12; j <= 12; j++) for (int i = -12; i <= 12; i++) {
     vec2 d = vec2(i, j) * stride; float r2 = dot(d, d); if (r2 > R * R) continue;
-    float g = r2 == 0.0 ? 0.0 : (sqrt(R * R - r2) - R) * footprint, h = T_${src}(xz + d * footprint);
+    float g = r2 == 0.0 ? 0.0 : (sqrt(R * R - r2) - R) * footprint, h = TH_${src}(xz + d * footprint);
     best = ${up ? 'max(best, h + g)' : 'min(best, h - g)'}; }
   return best; }
 `;
@@ -373,7 +383,9 @@ export function compile(land: Land, texel = 1000 / 1024): Compiled {
         const m = num(st.radius, 1, `${st.op}: radius`);
         scales.push({ op: st.op, m });
         const v = blurred(a, `${u}[0]`, m);
-        body.push(st.op === 'blur' ? `h = ${v}(xz);` : `{ float b = ${v}(xz); h = h + ${u}[1] * (h - b); }`);
+        body.push(
+          st.op === 'blur' ? `h = ${v}(xz); gRelief = 0.0;` : `{ float b = ${v}(xz); h = h + ${u}[1] * (h - b); }`,
+        );
       } else if (st.op === 'round') {
         const [u] = uniformsOf(st);
         const a = baked();
@@ -450,8 +462,8 @@ export function compile(land: Land, texel = 1000 / 1024): Compiled {
           `  float deg = degrees(atan(length(g))), ws = 1.0 + ${u}[2] * 30.0, wh = 1.0 + ${u}[2] * 120.0;`,
           `  float ts = ${u}[0] >= 90.0 ? 0.0 : smoothstep(${u}[0] - ws, ${u}[0] + ws, deg), th = ${u}[1] >= 8000.0 ? 0.0 : smoothstep(${u}[1] - wh, ${u}[1] + wh, ${v}(xz));`,
           st.how === 'sum'
-            ? `  float w = max(ts, th); if (w > 0.0) h += w * ${f}(xz); }`
-            : `  h = mix(h, ${f}(xz), max(ts, th)); }`,
+            ? `  float w = max(ts, th); if (w > 0.0) { float r0 = gRelief; gRelief = 0.0; h += w * ${f}(xz); gRelief = r0 + w * gRelief; } }`
+            : `  float w = max(ts, th); float r0 = gRelief; gRelief = 0.0; h = mix(h, ${f}(xz), w); gRelief = mix(r0, gRelief, w); }`,
         );
       }
     });
@@ -501,9 +513,14 @@ export function compile(land: Land, texel = 1000 / 1024): Compiled {
         }
       });
     for (const t of seeds) take(t);
+    // relief: the piece's octaves finer than the level above's texel and coarser than this one's become shape, so the relief they were drops by their share (the level above's relief is read, in levels.ts)
+    const dr = (t: { n: number }, w: string) =>
+      `if (xz == gXZ) gRelief += ${w} * (${opOfN(t.n)}Relief_${t.n}(footprint) - ${opOfN(t.n)}Relief_${t.n}(footprintAbove));`;
     const sum = tail
       .map((t) =>
-        t.test ? `{ float w = rw_${t.test}(xz); if (w > 0.0) h += w * ${t.f}_b(xz); }` : `h += ${t.f}_b(xz);`,
+        t.test
+          ? `{ float w = rw_${t.test}(xz); if (w > 0.0) { h += w * ${t.f}_b(xz); ${dr(t, 'w')} } }`
+          : `{ h += ${t.f}_b(xz); ${dr(t, '1.0')} }`,
       )
       .join(' ');
     const code = `${fns.filter((_, i) => chosen.has(i)).join('\n')}\n${seeds.join('\n')}\nfloat land(vec2 xz) { float h = 0.0; ${sum} return h; }\n`;
@@ -537,14 +554,15 @@ export function compile(land: Land, texel = 1000 / 1024): Compiled {
       )
       .join('\n')}\n`;
     const code = `${fns.slice(0, m.nfns).join('\n')}\nfloat land(vec2 xz) { return ${m.entry}(xz); }\n`;
-    const reads = [...new Set([...code.matchAll(/\bT_(\d+)\(/g)].map((x) => Number(x[1])))].filter((x) => x < i);
+    const reads = [...new Set([...code.matchAll(/\bTH?_(\d+)\(/g)].map((x) => Number(x[1])))].filter((x) => x < i);
     const used = scatters.filter((x) => code.includes(`sc_${x.n}(`));
     const scs = used.map(
       (x) => `uniform sampler2D sct_${x.n}, scb_${x.n}; uniform vec4 uSc_${x.n}; uniform vec2 uScG_${x.n};`,
     );
     const samplers = reads.map(
       (r) =>
-        `uniform sampler2D t_${r}; float T_${r}(vec2 xz) { return texture(t_${r}, (xz - uTF.xy) / uTF.z + 0.5).x; }`,
+        `uniform sampler2D t_${r}; float TH_${r}(vec2 xz) { return texture(t_${r}, (xz - uTF.xy) / uTF.z + 0.5).x; }
+float T_${r}(vec2 xz) { vec2 t = texture(t_${r}, (xz - uTF.xy) / uTF.z + 0.5).xy; if (xz == gXZ) gRelief += t.y; return t.x; }`,
     );
     return {
       glsl: `${text}${scs.join('\n')}\n${samplers.join('\n')}\n${code}`,
