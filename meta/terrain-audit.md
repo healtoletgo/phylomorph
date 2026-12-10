@@ -462,7 +462,7 @@ The night numbers vary between runs (2.4 and 3.9 ms total in two runs), so use m
 Shawn:
 - Sky defaults: what is drawn now (Bortle 2, aurora 0.5, meteors on as drawn, 30 km); one source, and the sheet shows it.
 - The Moon slider: build the coupled one (dragging moves the date to the nearest day with that phase, within about half a lunar month).
-- Notices: the message bar and the toast become one notice kind (error: red, stays until closed; hint: fades; question: carries its buttons).
+- Notices: the message bar and the toast become one notice kind (error: red, stays until closed; hint: fades; question: carries its buttons), and every notice shown is also recorded in the Messages log (Shawn: "add all messages to message log as well").
 Designer (no visible change, or verified by measurement first):
 - Address format v8 (`with` for every merge, `zoom`, `view`/`when` out of `camera`), old versions migrated.
 - A still, clear scene stops redrawing; tested against the identity check and the drift, clouds and twinkle.
