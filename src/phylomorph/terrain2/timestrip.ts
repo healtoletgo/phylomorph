@@ -22,7 +22,7 @@ const CYCLE: Mode[] = ['date', 'time', 'journey'];
 const JOURNEY_PX_PER_LY = 8; // the journey's ribbon: pixels to a light year along the loop, whatever the width
 const FLICK_MIN = 0.05; // px/ms: a slower lift than this leaves the journey where the finger put it
 const BEARING = 120; // seconds: a flicked journey spins on as on a bearing, its speed falling by e in two minutes
-const FASTEST = 15; // seconds a loop takes at the hardest flick
+const FASTEST = 1.5; // seconds a loop takes at the hardest flick: a harder flick is faster, up to this
 const SLOWEST = 3600; // and when it has run down so far, a loop an hour, it stops
 const YEAR = 365.2425;
 const MIN_PER = 420; // pixels to one day, at the least: a wider strip shows one day across its width
@@ -199,6 +199,7 @@ export function createTimeStrip(src: Source) {
 
   // the journey's ribbon: a deep blue, a tick each light year along the journey (longer each 10) and a number each 10, and the bright
   // stars' names where it passes them. Where two would overlap, a star's name wins over a number, then the one nearer the needle
+  let homeX = Number.NaN; // where home was drawn on the ribbon, for a tap
   const drawJourney = (c: CanvasRenderingContext2D, w: number, h: number) => {
     const at = src.journey();
     c.fillStyle = 'rgb(12,16,38)';
@@ -223,6 +224,28 @@ export function createTimeStrip(src: Source) {
       const text = `${ly} ly`;
       marks.push({ px: x(ofLy(ly)), text, star: false, half: c.measureText(text).width / 2 + 6 });
     }
+    // home: the solar system's place, a house outlined as the compass's sun and moon are; a tap on it goes home
+    homeX = x(0);
+    c.save();
+    c.globalAlpha = edge(homeX, w);
+    c.lineWidth = 2.5;
+    c.strokeStyle = '#0e1620';
+    c.fillStyle = '#fff';
+    c.beginPath();
+    const hx = homeX;
+    const hy = h / 2;
+    c.moveTo(hx, hy - 7);
+    c.lineTo(hx + 7, hy - 1);
+    c.lineTo(hx + 5, hy - 1);
+    c.lineTo(hx + 5, hy + 6);
+    c.lineTo(hx - 5, hy + 6);
+    c.lineTo(hx - 5, hy - 1);
+    c.lineTo(hx - 7, hy - 1);
+    c.closePath();
+    c.stroke();
+    c.fill();
+    c.restore();
+    marks.push({ px: homeX, text: '', star: true, half: 12 }); // the icon's room: no label over it
     marks.sort((a, b) => (a.star === b.star ? Math.abs(a.px - w / 2) - Math.abs(b.px - w / 2) : a.star ? -1 : 1));
     const shown: Mark[] = [];
     for (const m of marks) {
@@ -230,6 +253,7 @@ export function createTimeStrip(src: Source) {
       const e = edge(m.px, w);
       if (e <= 0.03) continue;
       shown.push(m);
+      if (!m.text) continue;
       c.globalAlpha = e * (m.star ? 1 : 0.6);
       c.font = m.star ? '11px system-ui, sans-serif' : '10px system-ui, sans-serif';
       c.fillText(m.text, m.px, h / 2);
@@ -345,7 +369,8 @@ export function createTimeStrip(src: Source) {
   cv.addEventListener('keydown', (e) => {
     const by =
       mode === 'time' ? (e.shiftKey ? 1 : 0.25) : mode === 'date' ? (e.shiftKey ? 365 : 1) : e.shiftKey ? 10 : 1; // a quarter hour, an hour with shift; a day, a year; a degree, ten
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') move(val() - by);
+    if (mode === 'journey' && (e.key === 'Home' || e.key === 'h')) goHome();
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') move(val() - by);
     else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') move(val() + by);
     else return;
     e.preventDefault();
@@ -367,9 +392,32 @@ export function createTimeStrip(src: Source) {
     drag.at = now;
     move(drag.v - (e.clientX - drag.x) / pxPer());
   });
-  cv.addEventListener('pointerup', () => {
+  /** glides home the shorter way round, easing in and out */
+  const goHome = () => {
+    stopDrift();
+    const from = src.journey();
+    const by = ((((0 - from + 540) % 360) + 360) % 360) - 180;
+    const t0 = performance.now();
+    const ms = 600 + 8 * Math.abs(by); // longer the farther
+    const go = (now: number) => {
+      const t = Math.min(1, (now - t0) / ms);
+      const k = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+      src.setJourney((((from + by * k) % 360) + 360) % 360);
+      if (t < 1) drift = requestAnimationFrame(go);
+    };
+    drift = requestAnimationFrame(go);
+  };
+  cv.addEventListener('pointerup', (e) => {
     const d = drag;
     drag = null;
+    // a tap (not a drag) on home goes home, as a tap on the compass's sun faces it
+    if (d && mode === 'journey' && Math.abs(e.clientX - d.x) < 6) {
+      const px = e.clientX - cv.getBoundingClientRect().left;
+      if (Math.abs(px - homeX) < 24) {
+        goHome();
+        return;
+      }
+    }
     if (d && mode === 'journey') {
       // the flick's speed is the spin's: the ribbon goes on as fast as the finger left it (to a loop in FASTEST), in its direction;
       // lifting slowly leaves it
