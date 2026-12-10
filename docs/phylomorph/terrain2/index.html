@@ -301,7 +301,7 @@
       user-select: text;
       -webkit-user-select: text;
     }
-    /* the toast: a new error for a moment, under the compass; its × ringed by the time left */
+    /* the toast: a new error, in an error's colours, until its × is pressed */
     .toast {
       position: fixed;
       z-index: 41;
@@ -310,30 +310,38 @@
       transform: translateX(-50%);
       display: flex;
       align-items: center;
-      gap: 8px;
-      padding: 4px 4px 4px 14px;
-      border-radius: 14px;
+      gap: 10px;
+      padding: 6px 6px 6px 12px;
+      border-radius: 12px;
+      width: max-content;
       max-width: calc(100% - 24px);
-      border-color: rgba(255, 107, 91, 0.6);
+      background: #b3261e;
+      border: 1px solid #ff8a7a;
+      color: #fff;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+    }
+    .toast .warn {
+      display: flex;
+      flex: none;
     }
     .toast .tx {
-      font-size: 13px;
-      color: #ffd1ca;
+      font-size: 14px;
+      line-height: 1.35;
+      user-select: text;
+      -webkit-user-select: text;
     }
-    .toast .ring {
-      fill: none;
-      stroke: #ff6b5b;
-      stroke-width: 2;
-      stroke-dasharray: 81.7;
-      stroke-dashoffset: 0;
-      transform: rotate(-90deg);
-      transform-origin: 16px 16px;
-      animation: runout linear forwards;
+    .toast .more {
+      flex: none;
+      font-size: 12px;
+      opacity: 0.85;
     }
-    @keyframes runout {
-      to {
-        stroke-dashoffset: 81.7;
-      }
+    .toast .more:empty {
+      display: none;
+    }
+    .toast .ico {
+      flex: none;
+      color: #fff;
+      font-size: 26px;
     }
     #sheetbtn .badge {
       position: absolute;
