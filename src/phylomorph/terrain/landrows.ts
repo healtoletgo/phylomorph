@@ -23,7 +23,7 @@ import {
   valueIn,
 } from './language.ts';
 import { notice } from './notice.ts';
-import { type Item, openPresets, openPicker, pickerOpen, presetRow } from './picker.ts';
+import { type Item, openPicker, openPresets, pickerOpen, presetRow } from './picker.ts';
 import { chip, clamp, el, lit, row, sentence, slider } from './ui.ts';
 
 type Loc = (string | number)[]; // from the root land to a land: [3, 'with', 0] is the first land of step 3's `with`
