@@ -29,8 +29,8 @@ const WIDE = [
   { ext: 600000, res: 256 },
 ];
 export const LEVELS = [...NEAR.reverse(), ...WIDE];
-/** the material: one RGBA8 texture array, a layer a level, MAT squared each with mips (R: relief, the slope variance over 4 as a fourth root, so 8 bits reach both a smooth and a rough ground; G rock, B snow, A spare: stage 5 fills them). One size for every layer so that one texture unit holds them all */
-export const MAT = 256;
+/** the material: one RGBA8 texture array, a layer a level, MAT squared each (128: half the smallest level; a texel averages its relief as variance) with mips (R: relief, the slope variance over 4 as a fourth root, so 8 bits reach both a smooth and a rough ground; G rock, B snow, A spare: stage 5 fills them). One size for every layer so that one texture unit holds them all */
+export const MAT = 128;
 
 export type Levels = ReturnType<typeof createLevels>;
 export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) => void) {
@@ -102,8 +102,8 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
     `#version 300 es
 precision highp float; precision highp int; uniform sampler2D uSrc; uniform int uN; out vec4 o;
 void main() { ivec2 b = ivec2(gl_FragCoord.xy) * uN; float s = 0.0;
-  for (int j = 0; j < 8; j++) { if (j >= uN) break; for (int i = 0; i < 8; i++) { if (i >= uN) break; s += texelFetch(uSrc, b + ivec2(i, j), 0).x; } }
-  o = vec4(s / float(uN * uN), 0.0, 0.0, 0.0); }`,
+  for (int j = 0; j < 8; j++) { if (j >= uN) break; for (int i = 0; i < 8; i++) { if (i >= uN) break; float q = texelFetch(uSrc, b + ivec2(i, j), 0).x; q *= q; s += q * q; } }
+  o = vec4(sqrt(sqrt(s / float(uN * uN))), 0.0, 0.0, 0.0); }`,
     'material',
   );
   const downLoc = locations(gl, down);
