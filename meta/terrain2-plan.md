@@ -102,6 +102,18 @@ stages to remove and for speed missed.
 - Land colour by day: a pale uniform grey on both pages (terrain/'s formula): a better-than-terrain/ chance.
 - Relief in shade: a shaded slope reads smooth (terrain/'s formula ported); a better-than-terrain/ chance.
 
+## Real stars (Shawn, 2026-12-10)
+
+Decided:
+- Real stars from the HYG database (Hipparcos-based; CC BY-SA 4.0, credited on the page): position, magnitude, colour (B-V), distance; to magnitude 8 (~40k stars, ~400 KB, loaded once). Drawn as points (a pixel's floor), which also ends the shimmer. Light pollution sets the limiting magnitude. The seed does not touch the stars.
+- The sky turns: latitude (a free slider) and a real date (the platform's date picker for now) with the time of day give the sidereal rotation about the pole (north or south).
+- The date drives the sun (real seasons, day length; the sky's Meeus ephemeris) and the moon (position and phase).
+- The Moon slider stays, coupled: dragging it moves the date to the nearest day with that phase (within about half a lunar month).
+- The Milky Way keeps its look but turns with the stars, along the real galactic plane; meteor radiants are real and turn too.
+- Journey: a slider 0 to 100 light years (log), one fixed direction; real parallax from the stars' 3D positions, brightness by distance.
+
+Stages (each published): 1 catalogue and star points; 2 latitude, date, rotation, sun and moon by date; 3 coupled Moon slider; 4 Milky Way and radiants with the sky; 5 journey.
+
 ## Log
 (one line per published step: date, stage, commit, compare numbers)
 - 2026-12-09, stage 0, skeleton: terrain2 bundled, flat sky colour, hooks, `terrain-perf --compare` (8 cases in ~31 s; old ttff 420-1370 ms, 145-209 MB; new ~50 ms, 9.6 MB, heights 0).
