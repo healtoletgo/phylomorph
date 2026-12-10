@@ -240,6 +240,12 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
       view = v;
       dirty = true;
     },
+    /** from Above only: the eye moved, round the ground it looks at (the land seems to tilt); null puts it back over the middle */
+    move(to: [number, number, number] | null) {
+      const home = places.find((p) => p.label === 'above');
+      eye = to ? [to[0], to[1], to[2]] : home ? [home.x, home.y, home.z] : eye;
+      dirty = true;
+    },
     /** from Above: the levels and the rings again, centred where the view looks (`x`, `z` metres); the eye stays */
     focus(x: number, z: number) {
       if (!last) return;

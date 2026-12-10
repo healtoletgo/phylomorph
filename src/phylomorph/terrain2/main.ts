@@ -177,8 +177,36 @@ canvas.addEventListener('pointerup', (e) => {
   if (!d || now - d.t > 300 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8) return;
   const second = tap && now - tap.t < 350 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 30;
   tap = second ? null : { x: e.clientX, y: e.clientY, t: now };
-  if (second) home();
+  if (!second) return;
+  if (above()) wholeLand();
+  else home();
 });
+/** from Above: the whole land in view, straight down over its middle */
+function wholeLand() {
+  r.move(null);
+  focusAt = [0, 0];
+  r.focus(0, 0);
+  look({ pitch: -89, fov: widest() });
+}
+/** from Above, the bar tilts the land: the eye swings round the ground it looks at, at the same distance, and looks at it still */
+function tiltLand(pitch: number, tall: number) {
+  const g = gaze();
+  if (!g) {
+    look({ fov: fovForTall(tall) });
+    return;
+  }
+  const p = (Math.max(-89.5, Math.min(-10, pitch)) * Math.PI) / 180;
+  const yaw = (view.yaw * Math.PI) / 180;
+  const dist = g[2]; // the eye's distance from that ground, along the view
+  const h = r.sample([[g[0], g[1]]])[0] ?? 0;
+  const s = dist * Math.cos(p); // across
+  const eye: [number, number, number] = [g[0] - Math.sin(yaw) * s, h + dist * Math.sin(-p), g[1] + Math.cos(yaw) * s];
+  // that ground as the moved eye sees it, fallen away with the Earth's curve: the view looks straight at it
+  const drop = (s * s) / (2 * 6371000);
+  const seen = -Math.atan2(eye[1] - (h - drop), s) * rad;
+  r.move(eye);
+  look({ pitch: seen, fov: fovForTall(tall) });
+}
 function home() {
   const s = r.skyNow();
   const up = s.sunElevation > 0 ? s.sunBearing : s.moonElevation > 0 ? s.moonBearing : view.yaw;
@@ -241,7 +269,7 @@ const tilt = createTilt({
   tall: drawnFov,
   range: () => [tallAt(closest()), tallAt(widest())],
   hour: () => config.time,
-  set: (pitch, tall) => look({ pitch, fov: fovForTall(tall) }),
+  set: (pitch, tall) => (above() ? tiltLand(pitch, tall) : look({ pitch, fov: fovForTall(tall) })),
 });
 chrome = () => {
   compass.update();
