@@ -49,34 +49,65 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
     return p;
   };
   const px = new Float32Array(4);
-  return {
-    /** bakes every level for this land round `at`; recompiles only when the land's structure changed. Returns the notes. */
-    bake(land: unknown, at: [number, number]): { notes: string[]; recompiled: boolean } {
-      const c = compile(land);
-      const recompiled = c.glsl !== text;
-      if (recompiled) {
-        prog = build(c.glsl);
-        text = c.glsl;
-      }
-      if (!prog) return { notes: c.notes, recompiled };
-      org = at;
-      cpu = [];
+  const SURVEY = 256;
+  const stext = gl.createTexture() as WebGLTexture;
+  gl.bindTexture(gl.TEXTURE_2D, stext);
+  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R32F, SURVEY, SURVEY);
+  const sfb = gl.createFramebuffer() as WebGLFramebuffer;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, sfb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, stext, 0);
+  /** the compiled land, ready to draw (recompiled only when its structure changed) */
+  const use = (land: unknown): { notes: string[]; recompiled: boolean } => {
+    const c = compile(land);
+    const recompiled = c.glsl !== text;
+    if (recompiled) {
+      prog = build(c.glsl);
+      text = c.glsl;
+    }
+    if (prog) {
       gl.useProgram(prog);
       for (const [n, v] of c.uniforms) gl.uniform1fv(gl.getUniformLocation(prog, n), v);
       gl.bindVertexArray(vao);
+    }
+    return { notes: c.notes, recompiled };
+  };
+  const pass = (fb: WebGLFramebuffer, r: number, ext: number, at: [number, number]) => {
+    const p = prog as WebGLProgram;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.viewport(0, 0, r, r);
+    gl.uniform2f(gl.getUniformLocation(p, 'uOrg'), at[0], at[1]);
+    gl.uniform1f(gl.getUniformLocation(p, 'uExt'), ext);
+    gl.uniform1f(gl.getUniformLocation(p, 'uRes'), r);
+    gl.uniform1f(gl.getUniformLocation(p, 'uPix'), ext / r / 2);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
+  return {
+    /** the compiled land baked at 256 squared over `ext` metres centred on the origin, read back: heights, row by row */
+    survey(land: unknown, ext: number): { notes: string[]; h: Float32Array; res: number; ext: number } {
+      const u = use(land);
+      const a = new Float32Array(SURVEY * SURVEY * 4);
+      if (prog) {
+        pass(sfb, SURVEY, ext, [0, 0]);
+        gl.readPixels(0, 0, SURVEY, SURVEY, gl.RGBA, gl.FLOAT, a);
+      }
+      mark('survey');
+      const h = new Float32Array(SURVEY * SURVEY);
+      for (let i = 0; i < h.length; i++) h[i] = a[i * 4] as number;
+      return { notes: u.notes, h, res: SURVEY, ext };
+    },
+    /** bakes every level for this land round `at`; recompiles only when the land's structure changed. Returns the notes. */
+    bake(land: unknown, at: [number, number]): { notes: string[]; recompiled: boolean } {
+      const u = use(land);
+      if (!prog) return u;
+      org = at;
+      cpu = [];
       LEVELS.forEach((ext, k) => {
-        const r = RES[k] ?? 256;
-        gl.bindFramebuffer(gl.FRAMEBUFFER, fbs[k] as WebGLFramebuffer);
-        gl.viewport(0, 0, r, r);
-        gl.uniform2f(gl.getUniformLocation(prog as WebGLProgram, 'uOrg'), at[0], at[1]);
-        gl.uniform1f(gl.getUniformLocation(prog as WebGLProgram, 'uExt'), ext);
-        gl.uniform1f(gl.getUniformLocation(prog as WebGLProgram, 'uRes'), r);
-        gl.uniform1f(gl.getUniformLocation(prog as WebGLProgram, 'uPix'), ext / r / 2);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        const r = RES[k] as number;
+        pass(fbs[k] as WebGLFramebuffer, r, ext, at);
         gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, px); // waits for the pass, so the mark is its true time
         mark(`level ${k}`);
       });
-      return { notes: c.notes, recompiled };
+      return u;
     },
     /** the finest level covering each point, bilinear on texel centres (a level is read back once, when first asked) */
     sample(points: [number, number][]): number[] {

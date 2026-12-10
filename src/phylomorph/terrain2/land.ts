@@ -36,6 +36,38 @@ float softMax(float a, float b, float k) { k = max(k, 1e-4); float h = clamp(0.5
 float softMin(float a, float b, float k) { k = max(k, 1e-4); float h = clamp(0.5 - 0.5 * (a - b) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }
 `;
 
+// a small seeded generator (the same numbers terrain/ draws from, so a ranged land is the same land)
+const rngOf = (seed: number) => {
+  let a = (seed * 2654435761 + 12345) >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+};
+type Param = { n: string; step?: number; polar?: string; options?: string[]; def: number };
+// where u (0..1) falls in a range: a distance range is a ring (drawn by area), an angle range runs counter-clockwise from a to b
+const drawIn = (q: Param, a: number, b: number, u: number): number => {
+  if (q.polar === 'ring') return Math.sqrt(a * a + u * (b * b - a * a));
+  const v = q.polar === 'sector' ? (a + u * (b >= a ? b - a : b + 360 - a)) % 360 : a + u * (b - a);
+  return (q.step ?? 0) >= 1 && !q.polar ? Math.round(v) : v;
+};
+// ranged values are drawn from the step's own seed and its place (index) in its list; the placing values (polar) draw last
+function resolve(st: Step, idx: number): Step {
+  const ps = (stepParams(st) as Param[]).filter((q) => !q.options && isRange(st[q.n]));
+  if (!ps.length) return st;
+  ps.sort((p, q) => Number(!!p.polar) - Number(!!q.polar));
+  const rnd = rngOf(((st.seed as number | undefined) ?? 0) * 1000003 + idx * 131 + 17);
+  const out = { ...st };
+  for (const q of ps) {
+    const [a, b] = st[q.n] as [number, number];
+    out[q.n] = drawIn(q, a, b, rnd());
+  }
+  return out;
+}
+
 const num = (x: unknown, dflt: number): number => {
   const v = isRange(x) ? ((x as number[])[0] ?? 0) / 2 + ((x as number[])[1] ?? 0) / 2 : x;
   return typeof v === 'number' && Number.isFinite(v) ? v : dflt;
@@ -71,7 +103,6 @@ export function compile(land: unknown): Compiled {
     extra.forEach((e, i) => {
       v[11 + i] = e;
     });
-    if (Object.values(st).some((x) => isRange(x))) note('ranges: the middle of each range is used');
     uniforms.push([`u_${n}`, v]);
     return [`u_${n}`, String(n)];
   };
@@ -80,7 +111,8 @@ export function compile(land: unknown): Compiled {
     const slot = fns.length;
     fns.push('');
     const body: string[] = ['float h = 0.0;'];
-    list.forEach((st, k) => {
+    list.forEach((st0, k) => {
+      const st = resolve(st0, k);
       const def = OPS[st.op];
       if (!def) {
         note(`unknown step ${st.op}: passed through`);
@@ -119,7 +151,8 @@ export function compile(land: unknown): Compiled {
         });
       } else if (['blend', 'regions', 'multiply'].includes(st.op)) {
         const f = landFn(st.with ?? []);
-        const dh = num((st.with?.[0] as Step | undefined)?.['height'], 1);
+        const w0 = st.with?.[0];
+        const dh = w0 ? num(resolve(w0, 0)['height'], 1) : 1;
         const [u] = values(st, [dh > 0 ? dh : 1]);
         if (st.op === 'blend') body.push(`h = mix(h, ${f}(xz), ${u}[0]);`);
         else if (st.op === 'multiply') body.push(`h = h * mix(1.0, ${f}(xz) / ${u}[11], ${u}[0]);`);

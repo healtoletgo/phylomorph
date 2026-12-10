@@ -2,9 +2,9 @@
 // Drawing is not here: render.js bakes and draws the land, the sky, the water and the weather on an OffscreenCanvas in a worker (worker.js), or in this page over a MessageChannel when the browser
 // cannot (`?inpage` forces it). The page sends the config, the camera as a place (x, z), a heading and a lens, and the view's size; the renderer puts the eye on the ground and says what it did
 // (see the messages at the top of render.js). Everything the config says is in metres (angles in degrees).
-import * as A from './vendor/atmosphere/atmosphere.js?v=2026-12-10T02%3A28%3A17.176Z';
-import { OPS, GROUP_NAMES, DISTANCE, ANGLE, isObj, isRange, isNum, stepParams, vals, nameOf, landName } from './language.js?v=2026-12-10T02%3A28%3A17.176Z';
-import { DEG, R_EARTH, FOV0, FOV_MIN, FOV_MAX, FOV_ORBIT, orbitView } from './view.js?v=2026-12-10T02%3A28%3A17.176Z';
+import * as A from './vendor/atmosphere/atmosphere.js?v=2026-12-10T02%3A37%3A13.349Z';
+import { OPS, GROUP_NAMES, DISTANCE, ANGLE, isObj, isRange, isNum, stepParams, vals, nameOf, landName } from './language.js?v=2026-12-10T02%3A37%3A13.349Z';
+import { DEG, R_EARTH, FOV0, FOV_MIN, FOV_MAX, FOV_ORBIT, orbitView } from './view.js?v=2026-12-10T02%3A37%3A13.349Z';
 const $ = (id) => document.getElementById(id);
 let canvas = $('c');
 const T0 = performance.now();
@@ -1387,7 +1387,7 @@ function showNotes() { const bn = document.getElementById('bnotes'); if (bn) bn.
 // ---- hooks for checks and scripts: the renderer's own are asked over `debug` (so they answer later: await them) ----
 for (const [n, k] of Object.entries({ __tris: 'tris', __gov: 'gov', __mem: 'mem', __radius: 'radius', __skyState: 'skyState', __perf: 'perf', __ms: 'ms', __cur: 'cur', __phases: 'ph', __marks: 'marks', __levelHash: 'levelHash', __under: 'under', __skyHold: 'skyHold', __light: 'light' })) window[n] = (...a) => debug(k, ...a);
 window.__sample = (points) => debug('sample', points);
-window.__state = async () => { const c = await debug('cur'); return { phase: window.__ready, eye: c?.eye ?? null, places: (c?.spots ?? []).map((p) => ({ label: p.label, x: p.eye[0], z: p.eye[2] })), notes: [...problems.notes, ...problems.built] }; };
+window.__state = async () => { const c = await debug('cur'); return { phase: window.__ready, eye: c?.eye ?? null, places: (c?.spots ?? []).map((p) => ({ label: p.label, x: p.eye[0], y: p.eye[1], z: p.eye[2] })), notes: [...problems.notes, ...problems.built] }; };
 window.__tier = (i) => debug('tier', i);
 window.__partMax = (a, b) => debug('partMax', a, b);
 window.__debug = debug;

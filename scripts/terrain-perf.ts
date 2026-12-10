@@ -141,7 +141,15 @@ out.perf = (await window.__perf(30)).draw; out.mem = (await window.__mem()).tota
 out.state = await window.__state();
 return out;
 `;
-type Side = { ready: string; ttff: number; heights: number[]; perf: number; mem: number; marks: [string, number][] };
+type Side = {
+  state: { eye: number[] | null; places: { label: string; x: number; y?: number; z: number }[] };
+  ready: string;
+  ttff: number;
+  heights: number[];
+  perf: number;
+  mem: number;
+  marks: [string, number][];
+};
 // ms to bake every level: terrain/ from its 'water' mark to 'levels', terrain2 from 'start' to its last level
 const bakeMs = (m: [string, number][], old: boolean) => {
   const at = (n: string) => m.find((x) => x[0] === n)?.[1] ?? Number.NaN;
@@ -178,6 +186,18 @@ async function compare(): Promise<void> {
     angle,
   });
   const pointwise: [string, unknown[]][] = [
+    [
+      'ranges',
+      [
+        { op: 'noise', seed: 7, type: 'gradient', scale: [300, 700], octaves: 4, gain: 0.5, height: [100, 200] },
+        {
+          op: 'union',
+          how: 'max',
+          softness: 0.05,
+          lands: [[{ ...cone(0, 0, [200, 500], [150, 300]), distance: [200, 900], angle: [300, 40], seed: 3 }]],
+        },
+      ],
+    ],
     ['noise', [{ op: 'noise', seed: 2, type: 'gradient', scale: 500, octaves: 5, gain: 0.5, ridge: 0.3, height: 200 }]],
     [
       'cones union',
@@ -255,6 +275,7 @@ async function compare(): Promise<void> {
   const rows: string[][] = [
     ['case', 'dh near m', 'dh far m', 'pix mean', 'pix p99', 'bake old/new ms', 'ttff old/new ms', 'MB old/new'],
   ];
+  const marks: string[] = [];
   const queue = [...cases];
   const worker = async () => {
     for (let c = queue.shift(); c; c = queue.shift()) {
@@ -293,6 +314,10 @@ async function compare(): Promise<void> {
           sbs.set(ib.px.subarray(y * ib.w * 4, (y + 1) * ib.w * 4), y * ia.w * 8 + ia.w * 4);
       }
       writeFileSync(`${base}-side.png`, encodePng({ w: ia.w * 2, h: ia.h, px: sbs }));
+      const pk = (x: Side) => x.state.places.find((p) => p.label.startsWith('peak'));
+      const f = (v: number | undefined) => (v === undefined ? '?' : v.toFixed(1));
+      const pp = (x: Side) => `(${f(pk(x)?.x)},${f(pk(x)?.z)}) ${f(pk(x)?.y)}`;
+      marks.push(`${c.name}: eye y ${f(a.state.eye?.[1])} / ${f(b.state.eye?.[1])}; peak x,z h ${pp(a)} / ${pp(b)}`);
       rows.push([
         c.name,
         dh.toFixed(3),
@@ -309,6 +334,7 @@ async function compare(): Promise<void> {
   rows.splice(1, rows.length, ...rows.slice(1).sort((x, y) => (x[0] ?? '').localeCompare(y[0] ?? '')));
   const cw = (rows[0] ?? []).map((_, i) => Math.max(...rows.map((r) => r[i]?.length ?? 0)));
   for (const r of rows) process.stdout.write(`${r.map((c, i) => c.padEnd(cw[i] ?? 0)).join('  ')}\n`);
+  for (const l of marks) process.stdout.write(`${l}\n`);
   process.stdout.write(`pictures: ${dir}\ncompare in ${((Date.now() - t0) / 1000).toFixed(1)} s\n`);
 }
 if (process.argv.includes('--compare')) {
