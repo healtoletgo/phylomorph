@@ -68,7 +68,7 @@ export function createLand(host: HTMLElement, page: LandPage) {
   host.append(body);
   let sea: HTMLInputElement | null = null;
   let seaWrite: (v: number) => void = () => {};
-  const preset = presetRow(() => choosePreset());
+  const preset = presetRow(() => choosePreset(), 'Land'); // shown on the sheet's top page, not in the rows
 
   const land = () => page.config().land as Step[];
   /** changes a clone of the land and sends it: one way in for every edit */
@@ -444,7 +444,7 @@ export function createLand(host: HTMLElement, page: LandPage) {
   };
   function render() {
     if (pickerOpen()) return;
-    const top = body.parentElement?.closest('.dbody')?.scrollTop ?? 0;
+    const top = body.closest('.page')?.scrollTop ?? 0;
     const ss = slider({
       label: 'Sea level',
       min: -500,
@@ -460,12 +460,12 @@ export function createLand(host: HTMLElement, page: LandPage) {
     seaWrite = ss.write;
     const seaRow = row('Sea level', ...ss.inputs, seaValue);
     seaRow.classList.add('slide');
-    body.replaceChildren(preset.row, seaRow, landRows([], 0));
+    body.replaceChildren(seaRow, landRows([], 0));
     sync();
-    const sc = body.parentElement?.closest('.dbody');
+    const sc = body.closest('.page');
     if (sc) sc.scrollTop = top;
   }
   w()['__land'] = { render, edit, choosePreset, chooseStep, moveStep, open, snap };
-  return { render, sync };
+  return { render, sync, preset: preset.row };
 }
 const w = () => window as unknown as Record<string, unknown>;

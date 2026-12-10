@@ -129,12 +129,12 @@ export function openPicker(p: Pick): void {
 }
 
 /** the preset row, for the land and the sky alike: a label, the current preset's name (or Custom) as a button that opens the picker */
-export function presetRow(open: () => void) {
+export function presetRow(open: () => void, label = 'Preset') {
   const btn = el('button', 'btn name');
   btn.type = 'button';
   btn.onclick = open;
   return {
-    row: row('Preset', btn),
+    row: row(label, btn),
     show: (name: string) => {
       btn.textContent = name;
     },

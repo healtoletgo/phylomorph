@@ -269,14 +269,45 @@
       display: none;
     }
     .dbody {
-      overflow: auto;
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
       border-top: 1px solid var(--line);
+    }
+    /* the two pages: the detail slides in from the right as the top page slides out to the left */
+    .page {
+      position: absolute;
+      inset: 0;
+      overflow: auto;
       scroll-padding-top: 8px;
       padding: 6px 14px 24px;
       display: flex;
       flex-direction: column;
       gap: 6px;
       overscroll-behavior: contain;
+      transition: transform 0.28s ease;
+    }
+    .page.detail {
+      transform: translateX(100%);
+    }
+    .deep .page.top {
+      transform: translateX(-100%);
+    }
+    .deep .page.detail {
+      transform: none;
+    }
+    .dhead .push {
+      margin-left: auto;
+    }
+    .dhead .back {
+      font-size: 28px;
+      margin-left: -10px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .page {
+        transition: none;
+      }
     }
     .psec {
       display: flex;
@@ -414,10 +445,15 @@
 
     /* Land: the preset, the sea, the step rows */
     .btn.name {
-      width: 100%;
+      flex: 1;
+      min-width: 0;
       justify-content: flex-start;
       overflow: hidden;
+      white-space: nowrap;
       text-overflow: ellipsis;
+    }
+    .ctl:has(> .btn.name) {
+      flex-wrap: nowrap;
     }
     .step {
       border-top: 1px solid var(--line);

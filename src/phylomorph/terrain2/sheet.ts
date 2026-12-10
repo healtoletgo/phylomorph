@@ -85,18 +85,70 @@ export function createSheet(page: Page) {
   const DONE_ICON =
     '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   copy.innerHTML = COPY_ICON;
-  head.append(grab, copy, close);
+  // two pages that slide: the top (place, the presets, about) and one detail (Sky or Land, every control)
+  const back = el('button', 'ico back', '‹');
+  back.type = 'button';
+  back.setAttribute('aria-label', 'back');
+  back.hidden = true;
+  const title = el('h2', '', '');
+  copy.classList.add('push');
+  head.append(grab, back, title, copy, close);
   const body = el('div', 'dbody');
+  const top = el('div', 'page top');
+  const detail = el('div', 'page detail');
+  detail.inert = true;
+  body.append(top, detail);
   sheet.append(head, body);
+  let deep: { name: string; from: HTMLElement } | null = null;
+  /** slides to a detail page: `content` is what it shows, `from` the button that opened it */
+  const drill = (name: string, content: HTMLElement, from: HTMLElement) => {
+    deep = { name, from };
+    detail.replaceChildren(content);
+    detail.scrollTop = 0;
+    title.textContent = name;
+    back.hidden = false;
+    body.classList.add('deep');
+    top.inert = true;
+    detail.inert = false;
+    if (name === 'Land') renderLand();
+    back.focus({ preventScroll: true });
+  };
+  const up = () => {
+    if (!deep) return;
+    const from = deep.from;
+    deep = null;
+    title.textContent = '';
+    back.hidden = true;
+    body.classList.remove('deep');
+    top.inert = false;
+    detail.inert = true;
+    from.focus({ preventScroll: true });
+  };
+  back.onclick = up;
+  /** the arrow at the end of a top-page row: opens its detail */
+  const more = (name: string, content: HTMLElement, r: HTMLElement) => {
+    const b = el('button', 'ico', '›');
+    b.type = 'button';
+    b.setAttribute('aria-label', `${name} details`);
+    b.onclick = () => drill(name, content, b);
+    r.querySelector('.ctl')?.append(b);
+    return r;
+  };
 
   const refreshers: (() => void)[] = [];
-  const section = (title: string) => {
+  const section = (name: string) => {
     const s = el('section', 'psec');
-    const h = el('h3', 'pt', title);
-    h.id = `sec-${title.toLowerCase()}`;
+    const h = el('h3', 'pt', name);
+    h.id = `sec-${name.toLowerCase()}`;
     s.setAttribute('aria-labelledby', h.id);
     s.append(h);
-    body.append(s);
+    top.append(s);
+    return s;
+  };
+  /** a detail page's content: one section, its name in the header */
+  const pane = (name: string) => {
+    const s = el('section', 'psec');
+    s.setAttribute('aria-label', name);
     return s;
   };
   // ---- Place ----
@@ -121,8 +173,11 @@ export function createSheet(page: Page) {
     );
   });
 
+  const presets = pane('Sky and land'); // the two presets, each with its arrow to its details: no heading of their own
+  top.append(presets);
+
   // ---- Sky ----
-  const sky = section('Sky');
+  const sky = pane('Sky');
   const cfg = () => (page.config().sky ?? {}) as NonNullable<SkyConfig> & { rays?: number; contrails?: number };
   const setWeather = (o: Partial<W>) => page.setSky({ ...cfg(), weather: { ...values(cfg().weather), ...o } });
   const setCel = (o: Partial<Cel>) => {
@@ -148,8 +203,8 @@ export function createSheet(page: Page) {
         for (const f of refreshers) f();
       },
     });
-  });
-  sky.append(preset.row);
+  }, 'Sky');
+  presets.append(more('Sky', sky, preset.row));
   refreshers.push(() => {
     const hit = matching(values(cfg().weather));
     preset.show(hit ? (PRESETS[hit].label ?? hit) : 'Custom');
@@ -294,8 +349,9 @@ export function createSheet(page: Page) {
   );
 
   // ---- Land ----
-  const land = section('Land');
+  const land = pane('Land');
   const editor = createLand(land, page);
+  presets.append(more('Land', land, editor.preset));
   refreshers.push(editor.sync);
   const renderLand = editor.render;
 
@@ -381,7 +437,9 @@ export function createSheet(page: Page) {
     if (inside) button.focus({ preventScroll: true });
   };
   addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && isOpen && !e.defaultPrevented) shut();
+    if (e.key !== 'Escape' || !isOpen || e.defaultPrevented) return;
+    if (deep) up();
+    else shut();
   });
   button.onclick = open;
   close.onclick = shut;
