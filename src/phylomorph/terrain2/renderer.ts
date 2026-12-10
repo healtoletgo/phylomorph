@@ -62,10 +62,17 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     applySky();
     dirty = true;
   });
-  const sky = createSky(gl, canvas, (ok) => {
-    if (!ok) problem('the sky could not be compiled on this device');
-    draw();
-  });
+  const sky = createSky(
+    gl,
+    canvas,
+    (ok) => {
+      if (!ok) problem('the sky could not be compiled on this device');
+      draw();
+    },
+    () => {
+      dirty = true; // the catalogue has arrived
+    },
+  );
   let light: Light = lightAt(sky.current);
   let baked = ''; // the sun the shade was last baked for
   let lastBake = -1e9;

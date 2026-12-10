@@ -143,7 +143,13 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
       view: { yaw: number; pitch: number; fov: number },
       w: number,
       hgt: number,
-      skyTex: { ambient: WebGLTexture; cube: WebGLTexture; noise: WebGLTexture },
+      skyTex: {
+        ambient: WebGLTexture;
+        cube: WebGLTexture;
+        noise: WebGLTexture;
+        stars: WebGLTexture | null;
+        starCam: number[];
+      },
       sea: number,
       wx: Wx,
       density = 1,
@@ -217,6 +223,10 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
       gl.activeTexture(gl.TEXTURE12);
       gl.bindTexture(gl.TEXTURE_2D, skyTex.noise);
       gl.uniform1i(uw('u_noise'), 12);
+      gl.activeTexture(gl.TEXTURE13);
+      gl.bindTexture(gl.TEXTURE_2D, skyTex.stars);
+      gl.uniform1i(uw('uStars'), 13);
+      gl.uniform4fv(uw('uStarCam'), skyTex.starCam);
       gl.activeTexture(gl.TEXTURE0);
       weatherUniforms(uw, wx);
       gl.uniform1f(uw('uEyeY'), eyeY);
@@ -227,7 +237,6 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
       gl.uniform2f(uw('uScale'), hgt / w / tn, 1 / tn);
       gl.uniform1f(uw('uFc'), 2 / Math.log2(FAR + 1));
       gl.uniform1f(uw('uPxAng'), (view.fov * Math.PI) / 180 / hgt);
-      gl.uniform1f(uw('u_starSeed'), wx['seedStars']);
       for (const k of ['t', 'wind', 'rain', 'cover', 'bortle', 'milkyWay', 'starF', 'day', 'sunVis'] as const)
         gl.uniform1f(uw(`u_${k}`), wx[k] ?? 0);
       bands.forEach((b, i) => {

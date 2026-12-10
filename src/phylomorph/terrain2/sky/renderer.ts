@@ -42,6 +42,7 @@ export function createSkyRenderer(gl: WebGL2RenderingContext, onReady: (ok: bool
   let rays = 0; // how much of the sky's light is drawn as rays: the clouds are drawn apart first, then the rays and the rest over them
   let ready = false;
   let target: WebGLFramebuffer | null = null;
+  let stars: WebGLTexture | null = null; // the catalogue's stars at this picture's pixels (null: none, as the cube's faces)
   const variants = new Map<string, Program>();
   const [sky, sea, limb] = sunShape(DEFAULT_SUN_DISC) as [number, number, number];
 
@@ -246,8 +247,14 @@ export function createSkyRenderer(gl: WebGL2RenderingContext, onReady: (ok: bool
     gl.uniform4f(u('u_sky'), ce.bortle, ce.milkyWay, ce.meteors, shower);
     gl.uniform2f(u('u_radiant'), radiant[0] ?? 0, radiant[1] ?? 0);
     gl.uniform1f(u('u_aurora'), ce.aurora);
-    gl.uniform3f(u('u_seed'), s.streams[0], s.streams[1], s.streams[2]);
-    gl.uniform1f(u('u_starSeed'), s.streams[2]);
+    gl.uniform3f(u('u_seed'), s.streams[0], s.streams[1], 0);
+    if (stars) {
+      gl.activeTexture(gl.TEXTURE4);
+      gl.bindTexture(gl.TEXTURE_2D, stars);
+      gl.activeTexture(gl.TEXTURE0);
+    }
+    gl.uniform1i(u('u_starTex'), 4);
+    gl.uniform1f(u('u_starOn'), stars ? 1 : 0);
     gl.uniform1f(u('u_contrails'), s.contrails);
     gl.uniform1f(u('u_rays'), rays);
   };
@@ -262,6 +269,10 @@ export function createSkyRenderer(gl: WebGL2RenderingContext, onReady: (ok: bool
     },
     set rays(v: number) {
       rays = Math.min(Math.max(v, 0), 1);
+    },
+    /** the star texture the next draw reads at its own pixels (null: none) */
+    set stars(t: WebGLTexture | null) {
+      stars = t;
     },
     /** the framebuffer a draw lands in (null: the default one) */
     set target(f: WebGLFramebuffer | null) {

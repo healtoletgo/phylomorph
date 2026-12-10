@@ -4,7 +4,8 @@
   if (starGate > 0.0 && skyLight) {
     float starWide;
     float mwGate;
-    sky += starLight(rd, h, starGate, u_sky.x, u_sky.y, u_time, PX_ANGLE(rd), starWide, mwGate);
+    vec3 real = u_starOn > 0.5 ? texelFetch(u_starTex, ivec2(gl_FragCoord.xy), 0).rgb : vec3(0.0);
+    sky += starLight(rd, real, h, starGate, u_sky.x, u_sky.y, u_time, PX_ANGLE(rd), starWide, mwGate);
     wide = max(wide, starWide);
 
     // ── Aurora ──

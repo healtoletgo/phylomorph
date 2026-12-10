@@ -1,4 +1,3 @@
-uniform float u_starSeed; // the seed's star stream: a field of its own (0: the sky as it was); the sky and the water both set it
 const float STAR_LUM = 2.5; // how much the display's headroom the stars' light is lifted by
 vec2 starGrid(vec3 d) {
   vec3 a = abs(d);
@@ -122,25 +121,14 @@ float milkyWayBand(vec3 rd, float amt, out float bulgeOut, out float riftOut,
 
 
 
+// real: the catalogue's stars at this pixel (stars.ts draws them into a texture each frame; linear light, tinted by B-V, before the gates)
 // THE star function: the sky draws it and the water reflects it (water.frag.glsl), so a reflection shows every star, the finer layers and the Milky Way.
 // rd: the direction (x east, y up, z north); h: its elevation over the quarter turn (0 horizon, 1 zenith); gate: the night, cloud and gloom
 // that let stars through (0 none); bortle and milkyWay: the site's sky and the band's strength; time: seconds; pxAngle: radians a pixel spans.
 // Returns linear light; wide is how far it reaches past sRGB, mwGate the gate the Milky Way and the aurora share.
-vec3 starLight(vec3 rd, float h, float gate, float bortle, float milkyWay, float time, float pxAngle, out float wide, out float mwGate) {
+vec3 starLight(vec3 rd, vec3 real, float h, float gate, float bortle, float milkyWay, float time, float pxAngle, out float wide, out float mwGate) {
   vec3 light = vec3(0.0);
   wide = 0.0;
-  // pulling from a 3D grid leaves most lattice points off the sphere the
-  // view ray actually passes through, so almost no stars show up
-  vec2 sg = starGrid(rd) * 62.0;
-  vec2 cell = floor(sg);
-  float sr = hash12(cell + u_starSeed);
-  // Nearly the full cell. At the old +/-0.25 every star sat in the middle of its
-  // own cell, which reads as a lattice the moment enough of them are visible —
-  // and the magnitude model made a lot more of them visible.
-  vec2 off = (vec2(hash12(cell + 7.7 + u_starSeed), hash12(cell + 3.3 + u_starSeed)) - 0.5) * 0.84;
-  float d = length(fract(sg) - 0.5 - off);
-
-  float darkness = (9.0 - bortle) / 8.0;
   // The Milky Way is a star cloud, not luminous fog: it reaches deeper into the
   // field where the band runs, and most of its brightness arrives as resolved
   // stars. The diffuse term below is only the unresolved remainder.
@@ -151,60 +139,19 @@ vec3 starLight(vec3 rd, float h, float gate, float bortle, float milkyWay, float
   float mwBulge; float mwRift; float mwGlow; float mwBase;
   float mwHere = milkyWayBand(rd, milkyWay, mwBulge, mwRift, mwGlow, mwBase);
 
-  // Intrinsic brightness, power-law distributed: a handful of bright stars, a
-  // great many faint ones. This is what carries the variation — deriving
-  // brightness from distance above the visibility limit instead (as this did at
-  // first) puts most of the visible population against the clamp at maximum
-  // size, and every star ends up the same.
-  float mag0 = pow(sr, 8.0);
-
-  // The limit decides *whether* a star shows, not how bright it is. It falls as
-  // the sky darkens, so dragging light pollution reveals fainter stars rather
-  // than switching populations on and off.
-  float cutoff = mix(0.002, 0.93, clamp((bortle - 1.0) / 8.0, 0.0, 1.0));
-  // The band is a star cloud first and a glow second, so it has to reach much
-  // deeper into the field than it did — at 0.55 the density inside the band was
-  // barely distinguishable from the sky beside it and the whole thing read as a
-  // smooth smear. Squared so the dense core pulls far harder than the wings.
-  // (floored: the bulge can push the band past 1, and a negative cutoff would
-  // invert the renormalisation below)
-  cutoff *= max(1.0 - 0.93 * mwHere * (0.45 + 0.55 * mwHere), 0.02);
-  // dust extinction raises the limiting magnitude: inside the Rift the faint
-  // stars vanish outright, not just dim — that is what makes it read as a
-  // thing standing in front of the field
-  cutoff = min(cutoff * (1.0 + 2.5 * mwRift), 0.93);
-  float shows = smoothstep(cutoff * 0.75, cutoff * 1.9 + 0.004, mag0);
-
-  // renormalised across the surviving population so the full range of sizes is
-  // present at every Bortle. cutoff tops out at 0.93, so this cannot blow up
-  float m = clamp((mag0 - cutoff) / max(1.0 - cutoff, 0.07), 0.0, 1.0);
-  float radius = mix(0.030, 0.20, m * m);
-  float amp = mix(0.05, 1.0, m * m * m);          // cubed: the bright ones carry
-  float star = starDisc(d, radius, 62.0, rd, pxAngle) * amp * shows * (0.55 + 0.45 * darkness);
-  // The band's extra depth cannot come through the cutoff at a dark site —
-  // it is already saturated by Bortle 1 — so it arrives as amplitude, and
-  // the Rift takes it back away: the dust is in front of these stars.
-  star *= (1.0 + 1.0 * mwBase) * (1.0 - 0.70 * mwRift);
-  float twinkle = 0.8 + 0.2 * sin(time * (1.0 + fract(sr * 13.0) * 2.0) + sr * 40.0);
-  vec3 tint = L(mix(vec3(0.8, 0.88, 1.0), vec3(1.0, 0.93, 0.85), fract(sr * 71.0)));
-  // at a dark site the top of the population splits into its two real color
-  // classes — hot blue-white and cool amber — instead of a uniform grey
-  tint = mix(tint, L(mix(vec3(0.60, 0.76, 1.00), vec3(1.00, 0.78, 0.55),
-                         step(0.5, fract(sr * 71.0)))),
-             deep * smoothstep(0.70, 0.92, m) * 0.85);
   // atmospheric extinction: near the skyline stars redden and dim rather
   // than switching off (the suburban horizon keeps its old hard fade)
-  tint *= mix(vec3(1.0), vec3(0.95, 0.72, 0.52), deep * smoothstep(0.30, 0.02, h));
+  vec3 tint = mix(vec3(1.0), vec3(0.95, 0.72, 0.52), deep * smoothstep(0.30, 0.02, h));
   // stars reach the skyline at a dark site; under light pollution the
   // horizon dome still swallows the lowest ones (0.16 is the old suburban
   // behavior, kept exactly)
   // the lower edge dips below the horizon at a dark site, so the grain meets
   // the skyline instead of stopping on a visible line just above it
   float horizonGate = smoothstep(mix(0.02, -0.02, deep), mix(0.16, 0.05, deep), h);
-  float vis = star * twinkle * gate * horizonGate;
-  light += tint * vis * STAR_LUM;
+  vec3 seen = real * tint * gate * horizonGate;
+  light += seen * STAR_LUM;
   // a star's blue or amber is genuinely outside sRGB — the strongest claim here
-  wide = max(wide, vis * 0.9);
+  wide = max(wide, min(max(seen.r, max(seen.g, seen.b)), 1.0) * 0.9);
 
   // the Milky Way shares the star field's occlusion exactly — same night, same
   // cloud, same gloom — so it is gated here rather than duplicating all of it
@@ -221,8 +168,8 @@ vec3 starLight(vec3 rd, float h, float gate, float bortle, float milkyWay, float
   if (deep > 0.0) {
     vec2 sg2 = starGrid(rd) * 158.0;
     vec2 cell2 = floor(sg2);
-    float sr2 = hash12(cell2 + 19.19 + u_starSeed);
-    vec2 off2 = (vec2(hash12(cell2 + 5.1 + u_starSeed), hash12(cell2 + 9.7 + u_starSeed)) - 0.5) * 0.88;
+    float sr2 = hash12(cell2 + 19.19);
+    vec2 off2 = (vec2(hash12(cell2 + 5.1), hash12(cell2 + 9.7)) - 0.5) * 0.88;
     float d2 = length(fract(sg2) - 0.5 - off2);
     float mag2 = pow(sr2, 6.0);
     // how far down the population this site+direction reaches: the band shows
@@ -247,7 +194,8 @@ vec3 starLight(vec3 rd, float h, float gate, float bortle, float milkyWay, float
     // moderate on purpose: pushed harder, the grains merge into a texture
     // and stop reading as stars at all
     float amp2 = mix(0.06, 0.42, m2 * m2) * deep
-               * (1.0 + 1.6 * clamp(mwBase - 0.08, 0.0, 1.2)) * (1.0 - 0.75 * mwRift);
+               * (1.0 + 1.6 * clamp(mwBase - 0.08, 0.0, 1.2)) * (1.0 - 0.75 * mwRift)
+               * smoothstep(0.02, 0.2, mwBase); // the band's own grain only: no invented stars elsewhere
     float star2 = starDisc(d2, radius2, 158.0, rd, pxAngle) * amp2 * shows2;
     vec3 tint2 = L(mix(vec3(0.84, 0.89, 1.0), vec3(1.0, 0.93, 0.87), fract(sr2 * 53.0)));
     light += tint2 * star2 * mwGate * STAR_LUM;
@@ -260,8 +208,8 @@ vec3 starLight(vec3 rd, float h, float gate, float bortle, float milkyWay, float
     if (band3 > 0.0) {
       vec2 sg3 = starGrid(rd) * 258.0;
       vec2 cell3 = floor(sg3);
-      float sr3 = hash12(cell3 + 41.7 + u_starSeed);
-      vec2 off3 = (vec2(hash12(cell3 + 13.1 + u_starSeed), hash12(cell3 + 27.9 + u_starSeed)) - 0.5) * 0.86;
+      float sr3 = hash12(cell3 + 41.7);
+      vec2 off3 = (vec2(hash12(cell3 + 13.1), hash12(cell3 + 27.9)) - 0.5) * 0.86;
       float d3 = length(fract(sg3) - 0.5 - off3);
       float mag3 = pow(sr3, 4.0);
       // visible fraction is 0.30*band3 exactly (the pow4 cancels against the

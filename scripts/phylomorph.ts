@@ -161,6 +161,7 @@ export async function buildPhylomorph(): Promise<string[]> {
     ],
   });
   cpSync(join(SRC, 'terrain2/index.html'), join(t2, 'index.html'));
+  cpSync(join(SRC, 'terrain2/stars.bin'), join(t2, 'stars.bin')); // the star catalogue: 830 KB, fetched by the page, not in the bundle
   writeFileSync(join(t2, 'built.txt'), BUILT); // the page reads this tiny stamp to tell whether a newer build is up
   // the terrain lab is static files: copied as they are
   cpSync(join(SRC, 'terrain'), join(DOCS, 'terrain'), { recursive: true });

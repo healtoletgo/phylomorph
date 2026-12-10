@@ -7,6 +7,8 @@ in float vA;
 in vec3 vP;
 uniform vec3 uSun, uSunCol;
 uniform sampler2D uAmb;
+uniform sampler2D uStars; // the sky's stars as drawn this frame, at its target's pixels
+uniform vec4 uStarCam; // that target's camera: yaw, pitch, fov, aspect
 uniform float uPxAng, u_t, u_wind, u_rain, u_cover, u_bortle, u_milkyWay, u_starF, u_day, u_sunVis;
 out vec4 o;
 
@@ -21,8 +23,16 @@ vec3 stars(vec3 rd, float pxAng) {
   float gate = u_starF * clamp(1.0 - u_cover * 1.4, 0.0, 1.0) * (1.0 - gloom);
   if (gate <= 0.0) return vec3(0.0);
   float h = clamp(asin(clamp(rd.y, -1.0, 1.0)) / (PI * 0.5), 0.0, 1.0);
+  // the stars at the reflected ray's place on the screen (nothing where that is off it)
+  float cy = cos(uStarCam.x), sy = sin(uStarCam.x);
+  vec3 q = vec3(rd.x * cy - rd.z * sy, rd.y, rd.x * sy + rd.z * cy);
+  float cp = cos(uStarCam.y), sp = sin(uStarCam.y);
+  q = vec3(q.x, q.y * cp - q.z * sp, q.y * sp + q.z * cp);
+  float tn = tan(uStarCam.z * 0.5);
+  vec2 uv = q.z > 1e-3 ? vec2(q.x / (q.z * tn * uStarCam.w), q.y / (q.z * tn)) * 0.5 + 0.5 : vec2(-1.0);
+  vec3 real = all(greaterThanEqual(uv, vec2(0.0))) && all(lessThanEqual(uv, vec2(1.0))) ? textureLod(uStars, uv, 0.0).rgb : vec3(0.0);
   float wide, mwGate;
-  return starLight(rd, h, gate, u_bortle, u_milkyWay, u_t, pxAng, wide, mwGate);
+  return starLight(rd, real, h, gate, u_bortle, u_milkyWay, u_t, pxAng, wide, mwGate);
 }
 
 void main() {

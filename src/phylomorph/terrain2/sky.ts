@@ -8,6 +8,7 @@ import { complete } from './problems.ts';
 import { CUBE_FACE_CAMERAS } from './sky/camera.ts';
 import { createSkyRenderer } from './sky/renderer.ts';
 import { createSkyState, type SkyConfig } from './skystate.ts';
+import { createStars } from './stars.ts';
 
 const CUBE_PX = 128;
 const R_EARTH = 6371000;
@@ -48,7 +49,12 @@ const smooth01 = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-export function createSky(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, onReady: (ok: boolean) => void) {
+export function createSky(
+  gl: WebGL2RenderingContext,
+  canvas: HTMLCanvasElement,
+  onReady: (ok: boolean) => void,
+  onStars: () => void = () => {},
+) {
   const created = performance.now();
   let compileMs = 0; // from here to the library's program linked (the first frame's wait)
   const r = createSkyRenderer(gl, (ok: boolean) => {
@@ -57,6 +63,8 @@ export function createSky(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement,
   });
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); // the library sets 1 for its noise textures
   const state = createSkyState(); // resolved once in set()
+  const stars = createStars(gl, onStars);
+  let starCam = [0, 0, 1, 1]; // yaw, pitch, fov, aspect of the last frame's sky target: the water projects the reflected ray with it
   let clock = 0; // the frame's own seconds, as draw is given them
   const blit = program(gl, TRI, BLIT, 'sky blit');
   const blitU = locations(gl, blit);
@@ -110,8 +118,15 @@ export function createSky(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement,
     gl.colorMask(true, true, true, true);
     gl.bindVertexArray(null);
   };
-  const render = (cam: { yaw: number; pitch: number; fov: number }, w: number, h: number, into: WebGLFramebuffer) => {
+  const render = (
+    cam: { yaw: number; pitch: number; fov: number },
+    w: number,
+    h: number,
+    into: WebGLFramebuffer,
+    withStars = false,
+  ) => {
     r.target = into;
+    r.stars = withStars ? stars.texture : null;
     gl.bindFramebuffer(gl.FRAMEBUFFER, into);
     r.render(w, h, clock % CLOUD_CLOCK_WRAP, state.current, cam, state.drift.wind, state.drift.evolution);
     r.target = null;
@@ -160,6 +175,13 @@ export function createSky(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement,
     ambient,
     /** the sky's value-noise lattice (the water's Milky Way reads it) */
     noise: r.noise,
+    /** the stars as drawn in the last frame, in the sky target's pixels, and the camera they were drawn for (yaw, pitch, fov, aspect): the water reads both */
+    get stars(): WebGLTexture | null {
+      return stars.texture;
+    },
+    get starCam(): number[] {
+      return starCam;
+    },
     /** the state, as it is now: the sun's light and the water read it */
     current: state.current,
     /** a new sky or hour (call when either changed): resolved here once, and there at once */
@@ -198,7 +220,9 @@ export function createSky(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement,
       st.k = k;
       st.w = w;
       st.h = h;
-      render(cam, w, h, band.fbo);
+      starCam = [cam.yaw, cam.pitch, cam.fov, w / h];
+      stars.draw(cam, w, h, state.current.hours, state.current.celestial.bortle);
+      render(cam, w, h, band.fbo, true);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, cw, ch);
       gl.useProgram(blit);
@@ -216,7 +240,6 @@ export function createSky(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement,
       return {
         t: (performance.now() / 1000) % 4096,
         seedLight: s.streams[0],
-        seedStars: s.streams[2],
         wind: s.wind,
         rain: s.rain,
         cover: s.cloudCover,

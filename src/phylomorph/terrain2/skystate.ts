@@ -44,8 +44,8 @@ export type SkyState = {
   haze: number;
   icePlates: number;
   contrails: number;
-  /** the seed's independent streams, one per phenomenon: lightning, meteors, stars (0 0 0 for seed 0: the sky as it was) */
-  streams: [number, number, number];
+  /** the seed's independent streams, one per phenomenon: lightning, meteors (0 0 for seed 0: the sky as it was) */
+  streams: [number, number];
   celestial: { bortle: number; milkyWay: number; meteors: number; radiant: [number, number] | null; aurora: number };
 };
 
@@ -101,7 +101,7 @@ export function resolve(sky: SkyConfig, hours: number): SkyState {
     haze: w.haze,
     icePlates: w.icePlates,
     contrails: typeof c === 'number' ? clamp01(c) : c ? 1 : 0,
-    streams: [0, 0, 0],
+    streams: [0, 0],
     celestial: resolveCelestial(celestialOf(sky?.celestial)) as SkyState['celestial'],
   };
 }
@@ -125,7 +125,7 @@ export function createSkyState() {
   let seedNow = 0;
   function set(sky: SkyConfig, hours: number, seed = 0) {
     target = resolve(sky, hours);
-    target.streams = [stream(seed, 1), stream(seed, 2), stream(seed, 3)];
+    target.streams = [stream(seed, 1), stream(seed, 2)];
     if (seed !== seedNow) {
       // the clouds: where their drift and their shapes' change begin, the seed's own stream
       wind += (stream(seed, 4) - stream(seedNow, 4)) * 0.37;
