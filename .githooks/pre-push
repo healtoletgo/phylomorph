@@ -1,3 +1,5 @@
 #!/bin/sh
 # Refuse a push that the Pages deploy would refuse: the same check (npm run deploy-check, ~4 s).
-npm run --silent deploy-check >/tmp/phylomorph-deploy-check.log 2>&1 || { tail -30 /tmp/phylomorph-deploy-check.log; echo "pre-push: deploy-check failed (the Pages deploy would fail); fix it, then push"; exit 1; }
+log=$(mktemp -t deploy-check) || exit 1
+if ! npm run --silent deploy-check >"$log" 2>&1; then tail -30 "$log"; echo "pre-push: deploy-check failed (the Pages deploy would fail); log: $log"; exit 1; fi
+rm -f "$log"
