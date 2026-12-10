@@ -242,9 +242,17 @@ export function createSkyRenderer(gl: WebGL2RenderingContext, onReady: (ok: bool
     // how many of the meteors are a shower's, fanning out from its radiant: a night keeps some 15 an hour of lone (sporadic) ones, and
     // every rate past that is a shower's, as only a shower brings one (its preset's radiant, or the Perseids' when none was chosen)
     const shower = ce.meteors / (ce.meteors + 15);
-    const radiant = ce.radiant ?? PERSEUS;
+    const radiant = ce.radiant ?? PERSEUS; // right ascension, declination (radians): a place among the stars
     gl.uniform4f(u('u_sky'), ce.bortle, ce.milkyWay, ce.meteors, shower);
-    gl.uniform2f(u('u_radiant'), radiant[0] ?? 0, radiant[1] ?? 0);
+    // the radiant's direction in the celestial frame, taken to the horizon by the sky's matrix (rows east, up, north): it turns with the sky
+    const ra = radiant[0] ?? 0;
+    const dec = radiant[1] ?? 0;
+    const q = [Math.cos(dec) * Math.cos(ra), Math.cos(dec) * Math.sin(ra), Math.sin(dec)];
+    const H = s.horizon;
+    const row = (i: number) =>
+      (H[3 * i] ?? 0) * (q[0] ?? 0) + (H[3 * i + 1] ?? 0) * (q[1] ?? 0) + (H[3 * i + 2] ?? 0) * (q[2] ?? 0);
+    gl.uniform2f(u('u_radiant'), Math.asin(Math.min(1, Math.max(-1, row(1)))), Math.atan2(row(0), row(2)));
+    gl.uniformMatrix3fv(u('u_toEq'), false, H); // horizon -> equatorial: the columns are the rows' east, up, north
     gl.uniform1f(u('u_aurora'), ce.aurora);
     gl.uniform3f(u('u_seed'), s.streams[0], s.streams[1], 0);
     gl.uniform1f(u('u_contrails'), s.contrails);

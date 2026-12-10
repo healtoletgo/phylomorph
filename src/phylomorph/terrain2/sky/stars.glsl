@@ -1,3 +1,7 @@
+// the celestial frame: the sky's turn. u_toEq takes a horizon direction (x east, y up, z north) to the J2000 equatorial one (x toward RA 0, y RA 90, z the
+// celestial pole): the transpose of the stars' horizon matrix (when.ts: precession, sidereal time and latitude in one). Every procedural layer (the Milky Way,
+// the grain) is read in that frame, so it turns with the catalogue's stars. Each program that includes this sets it.
+uniform mat3 u_toEq;
 const float STAR_LUM = 2.5; // how much the display's headroom the stars' light is lifted by
 vec2 starGrid(vec3 d) {
   vec3 a = abs(d);
@@ -22,12 +26,10 @@ float starDisc(float d, float r, float n, vec3 rd, float pxAngle) {
 
 
 /**
- * The Milky Way, as a band around a fixed galactic pole.
+ * The Milky Way, as a band along the real galactic plane, in the celestial frame (u_toEq), so it turns with the stars.
  *
- * The renderer has no sidereal time — the star field is pinned to the view
- * direction, not to a rotating celestial sphere — so the galactic plane is a
- * fixed great circle too. Chosen to arc overhead at an angle that reads like a
- * summer sky rather than to match any particular date.
+ * The galactic pole is the North Galactic Pole (J2000 RA 192.859 deg, Dec +27.128), and the longitude runs from the Galactic Centre (RA 266.405 deg,
+ * Dec -28.936, in Sagittarius): the bulge swells there. The profile, structure, rift and glow are the look this band always had.
  *
  * Returns additive light, which is only correct because the composite is linear
  * now: a faint band over a near-black sky is exactly the case where adding in
@@ -40,21 +42,22 @@ float milkyWayBand(vec3 rd, float amt, out float bulgeOut, out float riftOut,
   glowOut = 0.0;
   baseOut = 0.0;
   if (amt < 0.001) return 0.0;
-  const vec3 POLE = vec3(0.4338, 0.8073, 0.4000);
-  float lat = asin(clamp(dot(rd, POLE), -1.0, 1.0));
+  vec3 eq = u_toEq * rd;
+  // galactic axes in J2000 equatorial coordinates: the pole, the Galactic Centre's direction, and the one a quarter turn on (longitude 90)
+  const vec3 POLE = vec3(-0.867670, -0.198070, 0.455980);
+  const vec3 e1 = vec3(-0.054878, -0.873439, -0.483831);
+  const vec3 e2 = vec3(0.494103, -0.444829, 0.746987);
+  float lat = asin(clamp(dot(eq, POLE), -1.0, 1.0));
 
-  // a coordinate running ALONG the band, so structure can be stretched the way
+  // a coordinate running ALONG the band (galactic longitude), so structure can be stretched the way
   // a galaxy's is instead of being isotropic blobs
-  vec3 e1 = normalize(cross(POLE, vec3(0.0, 1.0, 0.0)));
-  vec3 e2 = cross(POLE, e1);
-  float lon = atan(dot(rd, e2), dot(rd, e1));
+  float lon = atan(dot(eq, e2), dot(eq, e1));
 
   // The galactic-centre bulge: the band is not uniform along its length — one
   // stretch swells wide and bright, and the rest thins away from it. Chord
   // distance (2 sin(dl/2)) keeps the falloff periodic in lon with no seam.
-  // -2.45 sits low in the default framing's field of view (measured, not
-  // guessed), so the band reads brightest near the horizon and thins overhead.
-  float dl = 2.0 * sin(0.5 * (lon + 2.45));
+  // the bulge is at galactic longitude 0: the Galactic Centre.
+  float dl = 2.0 * sin(0.5 * lon);
   float bulge = exp(-dl * dl * 2.2);
   bulgeOut = bulge;
 
@@ -131,6 +134,7 @@ float milkyWayBand(vec3 rd, float amt, out float bulgeOut, out float riftOut,
 vec3 starGrain(vec3 rd, float deep, float mwBase, float mwRift, float pxAngle) {
   vec3 light = vec3(0.0);
   if (deep <= 0.0) return light;
+  rd = u_toEq * rd; // the celestial frame: the grain turns with the sky
   vec2 sg2 = starGrid(rd) * 158.0;
   vec2 cell2 = floor(sg2);
   float sr2 = hash12(cell2 + 19.19);

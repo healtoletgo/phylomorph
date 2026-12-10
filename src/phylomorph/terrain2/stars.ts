@@ -291,6 +291,7 @@ export function createStars(gl: WebGL2RenderingContext, noiseTex: WebGLTexture, 
         gl.uniform4f(ug('uCam'), cam.yaw, cam.pitch, cam.fov, cw / ch);
         gl.uniform2f(ug('uSize'), cw, ch);
         gl.uniform2f(ug('uSky'), bortle, milkyWay);
+        gl.uniformMatrix3fv(ug('u_toEq'), false, horizon); // the rows east, up, north are the columns of horizon -> equatorial
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       }
       if (count) {

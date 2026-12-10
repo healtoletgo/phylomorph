@@ -2,9 +2,9 @@
 // Drawing is not here: render.js bakes and draws the land, the sky, the water and the weather on an OffscreenCanvas in a worker (worker.js), or in this page over a MessageChannel when the browser
 // cannot (`?inpage` forces it). The page sends the config, the camera as a place (x, z), a heading and a lens, and the view's size; the renderer puts the eye on the ground and says what it did
 // (see the messages at the top of render.js). Everything the config says is in metres (angles in degrees).
-import * as A from './vendor/atmosphere/atmosphere.js?v=2026-12-10T14%3A24%3A17.684Z';
-import { OPS, GROUP_NAMES, DISTANCE, ANGLE, isObj, isRange, isNum, stepParams, vals, nameOf, landName } from './language.js?v=2026-12-10T14%3A24%3A17.684Z';
-import { DEG, R_EARTH, FOV0, FOV_MIN, FOV_MAX, FOV_ORBIT, orbitView } from './view.js?v=2026-12-10T14%3A24%3A17.684Z';
+import * as A from './vendor/atmosphere/atmosphere.js?v=2026-12-10T14%3A28%3A52.889Z';
+import { OPS, GROUP_NAMES, DISTANCE, ANGLE, isObj, isRange, isNum, stepParams, vals, nameOf, landName } from './language.js?v=2026-12-10T14%3A28%3A52.889Z';
+import { DEG, R_EARTH, FOV0, FOV_MIN, FOV_MAX, FOV_ORBIT, orbitView } from './view.js?v=2026-12-10T14%3A28%3A52.889Z';
 const $ = (id) => document.getElementById(id);
 let canvas = $('c');
 const T0 = performance.now();

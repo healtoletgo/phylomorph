@@ -173,6 +173,10 @@ export function createSky(
     get stars(): WebGLTexture | null {
       return stars.texture;
     },
+    /** the stars' horizon matrix (rows east, up, north) as of the state now: the water turns its band with it */
+    get horizon(): number[] {
+      return state.current.horizon;
+    },
     get starCam(): number[] {
       return starCam;
     },

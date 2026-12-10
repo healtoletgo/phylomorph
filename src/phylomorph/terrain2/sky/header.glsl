@@ -43,7 +43,7 @@ uniform float u_evo;       // shape evolution's integrated offset (same idea)
 uniform float u_headroom;  // display ceiling in multiples of SDR white. 1 = SDR
 uniform vec4  u_sky;       // celestial: bortle, milkyWay, meteors/hr, the share of them a shower's (fanning from u_radiant)
 uniform vec3  u_seed;      // the seed's streams: lightning, meteors
-uniform vec2  u_radiant;   // meteor radiant: elevation, azimuth (radians)
+uniform vec2  u_radiant;   // meteor radiant in the horizon frame: elevation, azimuth (radians), from its place among the stars (renderer.ts)
 uniform float u_snowRun;   // how far the snow has come along its way, integrated on the CPU (see snowVelocity)
 uniform vec3 u_snowVel;    // and how fast it is coming now: a calm fall is 1 long
 uniform vec2  u_sunset;    // sunset: the warmth of the band on the sun's side, the glow all round

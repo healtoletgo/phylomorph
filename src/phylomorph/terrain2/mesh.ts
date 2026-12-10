@@ -149,6 +149,7 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
         noise: WebGLTexture;
         stars: WebGLTexture | null;
         starCam: number[];
+        horizon: number[];
       },
       sea: number,
       wx: Wx,
@@ -227,6 +228,7 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
       gl.bindTexture(gl.TEXTURE_2D, skyTex.stars);
       gl.uniform1i(uw('uStars'), 13);
       gl.uniform4fv(uw('uStarCam'), skyTex.starCam);
+      gl.uniformMatrix3fv(uw('u_toEq'), false, skyTex.horizon); // the sky's turn: the water's stars and band in the celestial frame
       gl.activeTexture(gl.TEXTURE0);
       weatherUniforms(uw, wx);
       gl.uniform1f(uw('uEyeY'), eyeY);

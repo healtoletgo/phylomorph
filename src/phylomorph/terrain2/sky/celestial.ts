@@ -3,8 +3,8 @@
 // @ts-nocheck
 
 
-export var PERSEUS = [1.05, 0.79];
-export var GEMINI = [0.98, 1.48];
+export var PERSEUS = [48 * Math.PI / 180, 58 * Math.PI / 180]; // radiant: right ascension, declination (radians, J2000)
+export var GEMINI = [112 * Math.PI / 180, 33 * Math.PI / 180];
 export var CELESTIAL_PRESETS = {
   "dark-sky": { label: "Dark sky", bortle: 2, milkyWay: 1, meteors: 5, radiant: null, aurora: 0 },
   rural: { label: "Rural", bortle: 4, milkyWay: 0.45, meteors: 5, radiant: null, aurora: 0 },
