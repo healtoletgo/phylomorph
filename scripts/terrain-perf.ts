@@ -163,7 +163,21 @@ const runSide = (page: string, cfg: object, out: string, tag: string) =>
     const url = `${page}${page.startsWith('terrain/') ? '?inpage' : ''}#c=${encodeURIComponent(JSON.stringify(cfg))}`;
     const p = spawn(
       'node',
-      ['scripts/shot.ts', url, '--out', out, '--wait', '1500', '--timeout', '60000', '--result', file, '--js', GRID_JS, ...PHONE],
+      [
+        'scripts/shot.ts',
+        url,
+        '--out',
+        out,
+        '--wait',
+        '1500',
+        '--timeout',
+        '60000',
+        '--result',
+        file,
+        '--js',
+        GRID_JS,
+        ...PHONE,
+      ],
       { stdio: ['ignore', 'ignore', 'inherit'] },
     );
     p.on('exit', (c) => {
@@ -277,7 +291,18 @@ async function compare(): Promise<void> {
       .map((tpl, i) => ({ name: `t${i + 1} (unsupported steps)`, config: { ...tpl.config, camera: cam } })),
   ];
   const rows: string[][] = [
-    ['case', 'dh near m', 'dh far m', 'pix mean', 'pix p99', 'bake old/new ms', 'ttff old/new ms', 'MB old/new', 'frame ms old/new', 'tris new'],
+    [
+      'case',
+      'dh near m',
+      'dh far m',
+      'pix mean',
+      'pix p99',
+      'bake old/new ms',
+      'ttff old/new ms',
+      'MB old/new',
+      'frame ms old/new',
+      'tris new',
+    ],
   ];
   const marks: string[] = [];
   const queue = [...cases];
