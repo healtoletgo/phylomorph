@@ -54,8 +54,6 @@ export function createTilt(src: Source) {
     c.strokeStyle = GOLD;
     c.lineWidth = 2;
     c.strokeRect(2, y0 + 1, w - 4, y1 - y0 - 2);
-    c.fillStyle = GOLD; // grips on the edges: they zoom
-    for (const y of [y0 + 1, y1 - 1]) c.fillRect(w / 2 - 6, y - 1.5, 12, 3);
   };
 
   const update = () => {
@@ -79,11 +77,14 @@ export function createTilt(src: Source) {
     const bottom = p - t / 2;
     const y0 = yOf(top, h);
     const y1 = yOf(bottom, h);
-    const grip = Math.min(14, (y1 - y0) / 3);
+    // what a finger takes: the window's middle always moves it; a band inside each edge (up to a quarter of the window) and a finger's
+    // width outside it zoom; farther off, the window comes to the finger and follows it
+    const inside = Math.min(16, (y1 - y0) / 4);
+    const FINGER = 44;
     let part: Drag['part'] = 'move';
-    if (Math.abs(y - y0) < grip) part = 'top';
-    else if (Math.abs(y - y1) < grip) part = 'bottom';
-    else if (y < y0 || y > y1) src.set(degOf(y, h), t); // outside the window: it comes to the pointer, then follows it
+    if (y < y0 - FINGER || y > y1 + FINGER) src.set(degOf(y, h), t);
+    else if (y < y0 + inside) part = 'top';
+    else if (y > y1 - inside) part = 'bottom';
     drag = { part, y, pitch: src.pitch(), top, bottom };
   });
   cv.addEventListener('pointermove', (e) => {
