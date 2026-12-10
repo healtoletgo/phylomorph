@@ -141,7 +141,7 @@ export async function buildPhylomorph(): Promise<string[]> {
     format: 'iife',
     target: 'es2022',
     legalComments: 'none',
-    loader: { '.glsl': 'text' },
+    loader: { '.glsl': 'text', '.svg': 'text' },
     define: { __BUILT__: JSON.stringify(BUILT) },
     minifyWhitespace: true,
     plugins: [

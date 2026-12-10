@@ -2,11 +2,13 @@
 // Desktop: a closable column on the right. Phone: a bottom sheet with closed, half and full detents, the scene framed above it.
 import type { Config } from './config.ts';
 import { createLand } from './landrows.ts';
+import mark from './mark.svg';
 import { openPicker, presetRow } from './picker.ts';
 import { onProblem, problems } from './problems.ts';
 import type { SkyConfig } from './skystate.ts';
 import { CELESTIAL_PRESETS, WEATHER_PRESETS } from './skystate.ts';
 import { chip, clamp, el, lit, slider as makeSlider, row } from './ui.ts';
+import word from './word.svg';
 
 export type Page = {
   config: () => Config;
@@ -97,7 +99,12 @@ export function createSheet(page: Page) {
   back.hidden = true;
   const title = el('h2', '', '');
   copy.classList.add('push');
-  head.append(grab, back, title, copy, close);
+  // on the top page, the mark and the name: they go home
+  const brand = el('a', 'brand');
+  brand.href = '../index.html';
+  brand.setAttribute('aria-label', 'Phylomorph home');
+  brand.innerHTML = mark + word;
+  head.append(grab, back, brand, title, copy, close);
   const body = el('div', 'dbody');
   const top = el('div', 'page top');
   const detail = el('div', 'page detail');
@@ -112,6 +119,7 @@ export function createSheet(page: Page) {
     detail.scrollTop = 0;
     title.textContent = name;
     back.hidden = false;
+    brand.hidden = true;
     body.classList.add('deep');
     top.inert = true;
     detail.inert = false;
@@ -124,6 +132,7 @@ export function createSheet(page: Page) {
     deep = null;
     title.textContent = '';
     back.hidden = true;
+    brand.hidden = false;
     body.classList.remove('deep');
     top.inert = false;
     detail.inert = true;
