@@ -19,3 +19,18 @@ spikes/
 .claude/worktrees/
 .check-status
 .smoke-state
+
+# written by npm run build (scripts/phylomorph.ts), never committed: the site gets them from the Pages workflow's build.
+# Not here: design.html, kernel.html (hand-written), body.bin (scripts/phylomorph-body.ts), img/, and the ink core blocks in the other design pages.
+docs/phylomorph/board.*
+docs/phylomorph/body.html
+docs/phylomorph/body.js*
+docs/phylomorph/index.html
+docs/phylomorph/index.js*
+docs/phylomorph/ink.*
+docs/phylomorph/land.*
+docs/phylomorph/mountains.*
+docs/phylomorph/plant.*
+docs/phylomorph/scene.*
+docs/phylomorph/terrain/
+docs/phylomorph/terrain2/

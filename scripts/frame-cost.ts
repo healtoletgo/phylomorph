@@ -40,6 +40,8 @@ const fail = (m: string): never => {
   process.exit(1);
 };
 if (!CHROME) fail('no Chrome (set CHROME to its path)');
+if (!existsSync(join(DOCS, 'terrain2/main.js')))
+  fail('the pages are not built (docs/phylomorph/*.html are generated): run npm run build first');
 
 // runs in the page before anything else
 const EDIT = flag('edit', '').split('=>');
@@ -152,6 +154,7 @@ const types: Record<string, string> = {
   html: 'text/html',
   js: 'text/javascript',
   json: 'application/json',
+  map: 'application/json',
   png: 'image/png',
 };
 const server = createServer((req, res) => {

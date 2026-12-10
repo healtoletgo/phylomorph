@@ -38,6 +38,7 @@ const TYPES: Record<string, string> = {
   html: 'text/html',
   js: 'text/javascript',
   json: 'application/json',
+  map: 'application/json',
   png: 'image/png',
   ico: 'image/x-icon',
   svg: 'image/svg+xml',
@@ -64,6 +65,8 @@ const die = (msg: string): never => {
   process.exit(1);
 };
 if (!CHROME) die('no Chrome (set CHROME to its path)');
+if (!args.includes('--build') && !existsSync(join(DOCS, 'terrain2/main.js')))
+  die('the pages are not built (docs/phylomorph/*.html are generated): run npm run build, or pass --build');
 
 // ---- the server: the folder, nothing else ----
 const server = createServer((req, res) => {

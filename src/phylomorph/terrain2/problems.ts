@@ -4,7 +4,7 @@
 import { say } from './message.ts';
 import { toast } from './toast.ts';
 
-export type Entry = { t: number; last: number; n: number; lv: 'err' | 'note'; msg: string };
+export type Entry = { t: number; last: number; n: number; lv: 'err' | 'note'; msg: string; stack?: string };
 
 const KEY = 'terrain2-log';
 const MAX = 100;
@@ -30,7 +30,7 @@ export const onProblem = (f: () => void): void => {
 };
 
 /** adds a message, or counts a repeat; true if it is new. `count` false: a repeat is not counted (a note read again from state) */
-function record(lv: Entry['lv'], text: string, count = true): boolean {
+function record(lv: Entry['lv'], text: string, count = true, stack?: string): boolean {
   const msg = text.slice(0, 300);
   const now = Date.now();
   const same = log.find((e) => e.lv === lv && e.msg === msg);
@@ -40,7 +40,7 @@ function record(lv: Entry['lv'], text: string, count = true): boolean {
     same.last = now;
     log.splice(log.indexOf(same), 1);
     log.push(same);
-  } else log.push({ t: now, last: now, n: 1, lv, msg });
+  } else log.push({ t: now, last: now, n: 1, lv, msg, ...(stack ? { stack: stack.slice(0, 1500) } : {}) });
   let bytes = JSON.stringify(log).length;
   while (log.length > MAX || bytes > BYTES) {
     const i = Math.max(
@@ -74,9 +74,9 @@ function save(): void {
 save(); // this session starts empty; the last is in `previous`
 
 /** records an error; a new one is said: a fatal one in the message bar, with its way out, any other in a toast */
-export function problem(text: string, fatal = false): void {
+export function problem(text: string, fatal = false, stack?: string): void {
   if (!problems.includes(text)) problems.push(text);
-  if (!record('err', text)) return;
+  if (!record('err', text, true, stack)) return;
   if (fatal) say(text, [['Reload', () => location.reload()]]);
   else toast(text);
 }
@@ -111,12 +111,24 @@ export const span = (e: Entry): string => {
 };
 /** one entry as a line of text: "Dec 10 4:23–4:31pm error: … ×20" */
 export const line = (e: Entry): string =>
-  `${span(e)} ${e.lv === 'err' ? 'error' : 'note'}: ${e.msg}${e.n > 1 ? ` ×${e.n}` : ''}`;
+  `${span(e)} ${e.lv === 'err' ? 'error' : 'note'}: ${e.msg}${e.n > 1 ? ` ×${e.n}` : ''}${e.stack ? `\n${e.stack}` : ''}`;
 
+// the browser names the bundle's line in an error event and uses the source map only in DevTools, so the stack is kept too:
+// the copied report resolves its frames to src/…ts:line through main.js.map (sourcemap.ts)
 addEventListener('error', (e) =>
-  problem(`${e.message.replace(/^Uncaught (Error: )?/, '')} (${(e.filename ?? '').split('/').pop()}:${e.lineno})`),
+  problem(
+    `${e.message.replace(/^Uncaught (Error: )?/, '')} (${(e.filename ?? '').split('/').pop()}:${e.lineno})`,
+    false,
+    e.error instanceof Error ? e.error.stack : undefined,
+  ),
 );
-addEventListener('unhandledrejection', (e) => problem(e.reason instanceof Error ? e.reason.message : String(e.reason)));
+addEventListener('unhandledrejection', (e) =>
+  problem(
+    e.reason instanceof Error ? e.reason.message : String(e.reason),
+    false,
+    e.reason instanceof Error ? e.reason.stack : undefined,
+  ),
+);
 
 /** reports a framebuffer that is not complete (named by what it draws) */
 export function complete(gl: WebGL2RenderingContext, name: string): void {
@@ -135,7 +147,7 @@ for (const k of ['error', 'warn'] as const) {
     inConsole = true;
     try {
       const text = a.map((x) => (x instanceof Error ? x.message : String(x))).join(' ');
-      if (k === 'error') problem(`console: ${text}`);
+      if (k === 'error') problem(`console: ${text}`, false, a.find((x): x is Error => x instanceof Error)?.stack);
       else note(`console warning: ${text}`);
     } finally {
       inConsole = false;

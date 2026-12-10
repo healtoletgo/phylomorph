@@ -118,18 +118,17 @@ export async function buildPhylomorph(): Promise<string[]> {
       const result = await build({
         entryPoints: [join(SRC, entry)],
         bundle: true,
-        write: false,
+        outfile: join(DOCS, `${key}.js`),
+        sourcemap: 'linked', // key.js.map beside it, with the sources: a stack names src/…ts:line
         format: 'iife',
         target: 'es2022',
         legalComments: 'none',
         charset: 'utf8',
-        minifyWhitespace: true,
         define: { __COMMIT__: JSON.stringify(COMMIT), __BUILT__: JSON.stringify(BUILT) },
       });
-      const js = result.outputFiles[0]?.text;
-      if (!js || !html.includes(MARK)) throw new Error(`Missing script or script marker for ${key}`);
+      if (result.errors.length || !html.includes(MARK)) throw new Error(`Missing script or script marker for ${key}`);
       const path = join(DOCS, `${key}.html`);
-      const page = html.replace(MARK, () => `<script>${js.replaceAll('</script', '<\\/script')}</script>`);
+      const page = html.replace(MARK, () => `<script src="${key}.js?v=${encodeURIComponent(BUILT)}"></script>`);
       return { key, path, page };
     }),
   );
@@ -143,9 +142,9 @@ export async function buildPhylomorph(): Promise<string[]> {
     format: 'iife',
     target: 'es2022',
     legalComments: 'none',
+    sourcemap: 'linked', // main.js.map beside it, with the sources
     loader: { '.glsl': 'text', '.svg': 'text' },
     define: { __BUILT__: JSON.stringify(BUILT) },
-    minifyWhitespace: true,
     plugins: [
       {
         name: 'terrain-scripts',
@@ -198,7 +197,8 @@ export async function buildPhylomorph(): Promise<string[]> {
       };
       writeFileSync(join(DOCS, `${key}.webmanifest`), JSON.stringify(manifest, null, 2));
     }
-    return `docs/phylomorph/${key}.html (${(Buffer.byteLength(page) / 1024).toFixed(0)} KB)`;
+    const kb = (f: string) => (statSync(join(DOCS, f)).size / 1024).toFixed(0);
+    return `docs/phylomorph/${key}.html (${kb(`${key}.html`)} KB + ${key}.js ${kb(`${key}.js`)} KB)`;
   });
 }
 

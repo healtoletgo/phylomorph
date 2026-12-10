@@ -7,6 +7,7 @@ import { openPicker, presetRow } from './picker.ts';
 import { type Entry, note, onProblem, problems, span } from './problems.ts';
 import type { SkyConfig } from './skystate.ts';
 import { CELESTIAL_PRESETS, WEATHER_PRESETS } from './skystate.ts';
+import { resolveStacks } from './sourcemap.ts';
 import { chip, clamp, el, lit, slider as makeSlider, row } from './ui.ts';
 import { dayNumber } from './when.ts';
 import word from './word.svg';
@@ -550,8 +551,9 @@ export function createSheet(page: Page) {
   report.hidden = true;
   report.setAttribute('aria-label', 'report');
   copy.onclick = async () => {
-    const text = JSON.stringify(page.report(), null, 1);
+    let text = JSON.stringify(page.report(), null, 1);
     try {
+      text = await resolveStacks(text);
       await navigator.clipboard.writeText(text);
       copy.innerHTML = DONE_ICON;
       copy.setAttribute('aria-label', 'copied');

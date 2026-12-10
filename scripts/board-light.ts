@@ -19,7 +19,13 @@ const CHROME = [
   '/usr/bin/chromium',
 ].find((p) => p && existsSync(p));
 const DOCS = new URL('../docs/phylomorph/', import.meta.url).pathname;
-const TYPES: Record<string, string> = { html: 'text/html', bin: 'application/octet-stream', ico: 'image/x-icon' };
+const TYPES: Record<string, string> = {
+  html: 'text/html',
+  js: 'text/javascript',
+  map: 'application/json',
+  bin: 'application/octet-stream',
+  ico: 'image/x-icon',
+};
 
 /** run in the page: set the board's choosers, wait, and return each cell's luma (rows 0 sphere, 1 hand, 2 leaf; columns 0 behind, 1 in front) */
 const READ = `(async (matter, background) => {
@@ -111,6 +117,12 @@ async function main(): Promise<number> {
   if (!CHROME) {
     process.stdout.write('board light: skipped (no Chrome; set CHROME to its path)\n');
     return 0;
+  }
+  if (!existsSync(join(DOCS, 'board.js'))) {
+    process.stderr.write(
+      'board light: the pages are not built (docs/phylomorph/*.html are generated): run npm run build first\n',
+    );
+    return 1;
   }
   const dir = mkdtempSync(join(tmpdir(), 'board-light-'));
   // the hand's data is fetched, which a file page cannot do: serve the folder
