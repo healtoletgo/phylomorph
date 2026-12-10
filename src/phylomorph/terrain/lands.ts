@@ -110,16 +110,18 @@ const RANGE: Step[] = [
   { op: 'gullies', seed: 0, scale: 700, octaves: 6, gain: 0.5, depth: 300, sharpness: 0.9, branching: 0.6, slope: 3 },
   { op: 'round', radius: 40, amount: 1 },
 ];
-/** the forested ridge (bare here: trees cannot be drawn), 3 km ahead, crest +750, seven cones along an arc from -36 to +36 degrees */
+/** the forested ridge (bare here: trees cannot be drawn), 3 km ahead: cones along an arc from -39 to +39 degrees every 6, heights varied so the crest rises and falls (+650 to +800 after the blur), gullied down its face */
+const RIDGE_TOPS = [740, 800, 760, 830, 770, 850, 790, 820, 750, 810, 770, 800, 730];
 const RIDGE: Step[] = [
   { op: 'flat', level: MEADOW },
   {
     op: 'union',
     how: 'max',
     softness: 0,
-    lands: [-36, -24, -12, 0, 12, 24, 36].map((az) => at(3000, az, 1100, 759 - MEADOW)),
+    lands: RIDGE_TOPS.map((h, i) => at(3000, -36 + 6 * i, 900 + 150 * (i % 3), h - MEADOW)),
   },
-  { op: 'blur', radius: 150 },
+  { op: 'blur', radius: 100 },
+  { op: 'gullies', seed: 3, scale: 600, octaves: 4, gain: 0.45, depth: 40, sharpness: 0.5, branching: 0.6, slope: 0 },
 ];
 /** the meadow: the knoll under the camera, two hillocks, the central hill and two rear hills; the whole rounded */
 const FIELD: Step[] = [
@@ -141,8 +143,18 @@ const FIELD: Step[] = [
 ];
 /** snow on the peaks from 2300 m up: snowfields, not a cap */
 const HIGH_SNOW: Step = { ...SNOW, height: 2300, softness: 0.5 };
-/** the meadow's near relief: the hill recipe's fine noise (3 m at 70 m), fading out by 1.3 km */
-const FINE: Step = { op: 'union', how: 'sum', softness: 0, lands: [HILL[1] as Step[]] };
+/** the meadow's near relief: smooth swell, noise of 1 m at 220 m over four octaves, fading out by 1.3 km */
+const FINE: Step = {
+  op: 'union',
+  how: 'sum',
+  softness: 0,
+  lands: [
+    [
+      { op: 'noise', seed: 11, type: 'gradient', scale: 120, octaves: 5, gain: 0.55, height: 1.2 },
+      { op: 'multiply', strength: 1, with: [{ op: 'island', distance: 0, angle: 0, radius: 1300, falloff: 1, height: 1 }] },
+    ],
+  ],
+};
 const hillOn = (ground: Step[]): Step[] => [...ground, { op: 'union', how: 'sum', softness: 0, lands: HILL }];
 
 // Meadow below the peaks, full-scene address (append to terrain/index.html): #c= encodeURIComponent of the preset config plus
