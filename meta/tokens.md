@@ -41,3 +41,7 @@
 | 2026-12-10 | builder | terrain2 knoll preset (fix) | 10,460 | 15 calls |
 | 2026-12-10 | builder | terrain2 knoll relief (fix) | 56,386 | 21 calls |
 | 2026-12-10 | builder | terrain2 stage 7d.3 sky split, one star function (prototype) | 219,155 | 100 calls |
+| 2026-12-10 | runner | terrain2 parity: features | 90,509 | 19 calls |
+| 2026-12-10 | critic | terrain2 parity: look | 96,387 | 39 calls |
+| 2026-12-10 | builder | terrain2 12b places and tools (fix) | 89,629 | 59 calls |
+| 2026-12-10 | builder | terrain2 12a night sky, evening light (fix) | 80,692 | 44 calls |

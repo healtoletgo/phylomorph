@@ -96,6 +96,12 @@ Each line is one step and one publish. The numbers to beat come from the current
 Orin reviews: done on the plan (2026-12-09: ACCRETING; its changes taken); next after 3, 7 and 11. Each looks for words, kinds and
 stages to remove and for speed missed.
 
+## Open after parity
+- Where the eye stands on a slope too steep to stand on: 12b lifts it clear of the highest ground within 12 m (on a 70 degree cone,
+  ~30 m in the air). Decide a rule: the nearest standable spot (slope under ~35 degrees) instead.
+- Land colour by day: a pale uniform grey on both pages (terrain/'s formula): a better-than-terrain/ chance.
+- Relief in shade: a shaded slope reads smooth (terrain/'s formula ported); a better-than-terrain/ chance.
+
 ## Log
 (one line per published step: date, stage, commit, compare numbers)
 - 2026-12-09, stage 0, skeleton: terrain2 bundled, flat sky colour, hooks, `terrain-perf --compare` (8 cases in ~31 s; old ttff 420-1370 ms, 145-209 MB; new ~50 ms, 9.6 MB, heights 0).
