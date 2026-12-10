@@ -30,8 +30,10 @@ float cellsOne(vec2 p, float mode, float jit, float sharp) {
   else if (mode < 2.5) r = num / max(den, 1e-6);
   else if (mode < 3.5) r = max(1.0 - f1 / 0.75, 0.0) * (0.3 + 0.7 * hc); // peak: one cone per cell, a random height each
   else {
-    float e = smoothstep(0.0, mix(0.3, 0.02, sharp), f2 - f1); // 0 on the crack, 1 on the face
-    r = (hc - 0.5) + dot((tc - 0.5) * 0.8, f - oc) - 0.5 * (1.0 - e);
+    // a plane per cell; the edge rounds only in a band near the border (F2-F1 small), the band narrower as sharpness grows; one even groove (0.08 cell wide, 0.12 of the height deep) along every border
+    float d = f2 - f1, band = mix(0.35, 0.06, sharp);
+    float round_ = 1.0 - smoothstep(0.0, band, d), groove = 1.0 - smoothstep(0.0, 0.08, d);
+    r = (hc - 0.5) + dot((tc - 0.5) * 0.8, f - oc) - 0.1 * round_ * round_ - 0.12 * groove;
   }
   return r;
 }
