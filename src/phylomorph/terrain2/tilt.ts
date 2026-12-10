@@ -2,7 +2,7 @@
 // toward its ends (which reach half the widest view past them, so the window is always whole) (the sky's colour for the hour above it, the land's below). A window on it is what the view shows: drag the window to tilt, drag
 // its top or bottom edge to zoom (the other edge stays, until the zoom reaches its limit: then it comes along, and the drag tilts).
 import { skyAt } from './timestrip.ts';
-import { clamp, el, sized } from './ui.ts';
+import { clamp, el, GOLD, sized } from './ui.ts';
 
 type Source = {
   pitch: () => number; // degrees, up positive
@@ -54,6 +54,14 @@ export function createTilt(src: Source) {
     c.fillStyle = 'rgba(0,0,0,.6)';
     c.fillRect(0, 0, bw, y0);
     c.fillRect(0, y1, bw, h - y1);
+    // its top and bottom edges in the needle's gold, as the compass and the strip mark where the view is
+    c.save();
+    c.shadowColor = 'rgba(0,0,0,.45)';
+    c.shadowBlur = 2;
+    c.fillStyle = GOLD;
+    if (y0 > 0) c.fillRect(0, y0 - 1, bw, 2);
+    if (y1 < h) c.fillRect(0, y1 - 1, bw, 2);
+    c.restore();
   };
 
   const update = () => {

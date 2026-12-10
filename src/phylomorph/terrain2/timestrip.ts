@@ -196,8 +196,8 @@ export function createTimeStrip(src: Source) {
     }
   };
 
-  // the journey's ribbon: a deep blue, a tick each 10 light years along the loop, 'Sun' at home and the bright stars' names where the loop passes them
-  // (their distance round it); neighbours stand on alternate rows
+  // the journey's ribbon: a deep blue, a tick each 10 light years along the loop, and one row of names: 'Sun' at home and the bright
+  // stars where the loop passes them. Where two would overlap, the one nearer the needle is shown (the distance travelled is the compact label's)
   const drawJourney = (c: CanvasRenderingContext2D, w: number, h: number) => {
     const at = src.journey();
     c.fillStyle = 'rgb(12,16,38)';
@@ -205,23 +205,22 @@ export function createTimeStrip(src: Source) {
     const x = (deg: number) => w / 2 + (((((deg - at + 540) % 360) + 360) % 360) - 180) * PX_PER_DEG; // the nearest of the loop's turns
     c.fillStyle = '#fff';
     c.globalAlpha = 0.2;
-    for (let ly = 0; ly < AROUND; ly += 10) c.fillRect(Math.round(x((ly / AROUND) * 360)), h - 5, 1, 5);
+    for (let ly = 0; ly < AROUND; ly += 10) c.fillRect(Math.round(x((ly / AROUND) * 360)), h - 4, 1, 4);
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.font = '10px system-ui, sans-serif';
-    c.fillStyle = '#fff';
-    const marks: [number, string][] = [
-      [0, 'Sun'],
-      ...PASSES.map(([deg, name]) => [deg, `${name} · ${Math.round(travelled(deg))} ly`] as [number, string]),
-    ];
-    marks.sort((a, b) => a[0] - b[0]);
-    marks.forEach(([deg, text], i) => {
-      const px = x(deg);
-      const e = edge(px, w);
-      if (e <= 0.03) return;
+    c.font = '11px system-ui, sans-serif';
+    const marks = ([[0, 'Sun'], ...PASSES.map(([deg, name]) => [deg, name])] as [number, string][])
+      .map(([deg, text]) => ({ px: x(deg), text, half: c.measureText(text).width / 2 + 8 }))
+      .sort((a, b) => Math.abs(a.px - w / 2) - Math.abs(b.px - w / 2));
+    const shown: { px: number; half: number }[] = [];
+    for (const m of marks) {
+      if (shown.some((o) => Math.abs(o.px - m.px) < o.half + m.half)) continue;
+      const e = edge(m.px, w);
+      if (e <= 0.03) continue;
+      shown.push(m);
       c.globalAlpha = e;
-      c.fillText(text, px, i % 2 ? h - 7 : 8);
-    });
+      c.fillText(m.text, m.px, h / 2 + 1);
+    }
   };
 
   // a swap slides: the date comes in from the left as the time goes out to the right, and back; the needle holds still over both
