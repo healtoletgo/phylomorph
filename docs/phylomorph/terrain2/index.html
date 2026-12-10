@@ -234,6 +234,7 @@
     body.sheet-open #sheetbtn {
       display: none;
     }
+    #sheetbtn.bad::after,
     #sheetbtn.newer::after {
       /* a newer build: a gold dot at the button's top left (a problem's badge is at its top right) */
       content: "";
@@ -245,6 +246,69 @@
       border-radius: 50%;
       background: var(--acc);
       box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.45);
+    }
+    #sheetbtn.bad::after {
+      background: #ff6b5b;
+    }
+    /* Messages: errors red, notes plain */
+    .bad {
+      color: #ff8a7a;
+    }
+    .msg {
+      margin: 0;
+      padding: 6px 0;
+      border-bottom: 1px solid var(--line);
+      font-size: 13px;
+      line-height: 1.4;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    input.seed {
+      width: 96px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: rgba(0, 0, 0, 0.25);
+      color: inherit;
+      padding: 0 8px;
+      font: inherit;
+      font-variant-numeric: tabular-nums;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    /* the toast: a new error for a moment, under the compass; its × ringed by the time left */
+    .toast {
+      position: fixed;
+      z-index: 41;
+      top: calc(var(--band-top) + 10px);
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 4px 4px 14px;
+      border-radius: 14px;
+      max-width: calc(100% - 24px);
+      border-color: rgba(255, 107, 91, 0.6);
+    }
+    .toast .tx {
+      font-size: 13px;
+      color: #ffd1ca;
+    }
+    .toast .ring {
+      fill: none;
+      stroke: #ff6b5b;
+      stroke-width: 2;
+      stroke-dasharray: 81.7;
+      stroke-dashoffset: 0;
+      transform: rotate(-90deg);
+      transform-origin: 16px 16px;
+      animation: runout linear forwards;
+    }
+    @keyframes runout {
+      to {
+        stroke-dashoffset: 81.7;
+      }
     }
     #sheetbtn .badge {
       position: absolute;
@@ -402,7 +466,7 @@
     }
     /* the top page: short labels in a narrow column, a little larger; every value left, its arrow or icon at the right */
     .page.top .row {
-      grid-template-columns: 64px 1fr;
+      grid-template-columns: 84px 1fr;
     }
     .page.top .row .lab {
       font-size: 15px;
