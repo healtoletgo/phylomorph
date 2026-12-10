@@ -86,6 +86,18 @@ export function createPasses(gl: WebGL2RenderingContext) {
       fence();
       addSync('frame', performance.now() - frameAt);
     },
+    /** the median of `n` runs of `f`, each between fences (the CPU clock; with no timer needed), whether or not the passes are on */
+    median(f: () => void, n: number): number {
+      const out: number[] = [];
+      for (let i = -1; i < n; i++) {
+        fence();
+        const t0 = performance.now();
+        f();
+        fence();
+        if (i >= 0) out.push(performance.now() - t0); // the first run is a warm-up
+      }
+      return spread(out).p50;
+    },
     /** runs `f`, timed as `name` while on */
     time<T>(name: string, f: () => T): T {
       if (!on) return f();

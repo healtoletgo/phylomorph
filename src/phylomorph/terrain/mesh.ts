@@ -25,7 +25,17 @@ const NL = LEVELS.length;
 const AMB = NL;
 const CUBE = NL + 1;
 
-type Band = { n: number; nb: number; il: number; rs: number; q: number; first: number; count: number };
+/** a band is cut into SECTORS wedges of columns, each its own run of the index buffer with a box (set at each bake from the baked heights): a wedge wholly outside the view is not drawn */
+const SECTORS = 24; // divides every band's n
+type Sector = { first: number; count: number; box: Box | null };
+/** the wedge's box over the eye's own point: x, z the extent in metres, h the lowest and highest height, drop the most the curve and the skirt lower it */
+type Box = { x0: number; x1: number; z0: number; z1: number; lo: number; hi: number; drop: number };
+type Band = { n: number; nb: number; il: number; rs: number; q: number; sectors: Sector[] };
+const ringR = (b: Band, ri: number) => {
+  const fi = Math.min(Math.max(ri - 1, 0), b.nb);
+  return Math.min(fi < b.il ? fi : b.rs * b.q ** (fi - b.il), R_MAX);
+};
+const curveAt = (d: number) => (d * d) / (2 * 6371000);
 
 /** the head of every program that reads the level stack (or, baking, writes it): `bake` the vertex bake, `fragment` the surface's, `water` its sea variant */
 export const header = (bake: boolean, fragment = false, water = false) => {
@@ -62,17 +72,23 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
     const il = b === 0 ? 1 : 0; // the first band's first ring is the eye's own point
     const rs = b === 0 ? INNER : start;
     const nb = il + Math.ceil(Math.log(edge / rs) / Math.log(q));
-    const first = idx.length;
-    for (let ri = 0; ri < nb + 2; ri++)
-      for (let j = 0; j < n; j++) {
-        const a = ri * n + j;
-        const c = ri * n + ((j + 1) % n);
-        idx.push(a, a + n, c, c, a + n, c + n);
-      }
-    bands.push({ n, nb, il, rs, q, first, count: idx.length - first });
+    const sectors: Sector[] = [];
+    const cols = n / SECTORS;
+    for (let k = 0; k < SECTORS; k++) {
+      const first = idx.length;
+      for (let ri = 0; ri < nb + 2; ri++)
+        for (let j = k * cols; j < (k + 1) * cols; j++) {
+          const a = ri * n + j;
+          const c = ri * n + ((j + 1) % n);
+          idx.push(a, a + n, c, c, a + n, c + n);
+        }
+      sectors.push({ first, count: idx.length - first, box: null });
+    }
+    bands.push({ n, nb, il, rs, q, sectors });
     start = rs * q ** (nb - il);
   });
   const tris = idx.length / 3;
+  let drawn = tris; // the triangles of the last land draw
   const prog = program(gl, header(false) + vert, header(false, true) + haze + frag, 'land');
   const wprog = program(
     gl,
@@ -97,6 +113,92 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(idx), gl.STATIC_DRAW);
   gl.bindVertexArray(null);
   gl.bindBuffer(gl.ARRAY_BUFFER, null);
+
+  /** every wedge's box from the baked heights (read back once per bake) */
+  const boxes = () => {
+    const hs = new Float32Array(verts.reduce((x, y) => x + y, 0));
+    gl.bindBuffer(gl.ARRAY_BUFFER, store);
+    gl.getBufferSubData(gl.ARRAY_BUFFER, 0, hs);
+    gl.bindBuffer(gl.ARRAY_BUFFER, null);
+    bands.forEach((b, bi) => {
+      const base = (offs[bi] as number) / 4;
+      const cols = b.n / SECTORS;
+      const r0 = ringR(b, 0);
+      const r1 = ringR(b, b.nb + 2);
+      b.sectors.forEach((sec, k) => {
+        let lo = Infinity;
+        let hi = -Infinity;
+        for (let ri = 0; ri < b.nb + 3; ri++)
+          for (let j = k * cols; j <= (k + 1) * cols; j++) {
+            const h = hs[base + ri * b.n + (j % b.n)] as number;
+            if (h < lo) lo = h;
+            if (h > hi) hi = h;
+          }
+        const a0 = (2 * Math.PI * k * cols) / b.n;
+        const a1 = (2 * Math.PI * (k + 1) * cols) / b.n;
+        const angles = [a0, a1];
+        for (let m = Math.ceil(a0 / (Math.PI / 2)); m * (Math.PI / 2) < a1; m++) angles.push(m * (Math.PI / 2));
+        let x0 = Infinity;
+        let x1 = -Infinity;
+        let z0 = Infinity;
+        let z1 = -Infinity;
+        for (const r of [r0, r1])
+          for (const a of angles) {
+            const x = r * Math.cos(a);
+            const z = r * Math.sin(a);
+            x0 = Math.min(x0, x);
+            x1 = Math.max(x1, x);
+            z0 = Math.min(z0, z);
+            z1 = Math.max(z1, z);
+          }
+        sec.box = { x0, x1, z0, z1, lo, hi, drop: curveAt(r1) + 0.012 * r1 + 1 };
+      });
+    });
+  };
+
+  /** per band, the runs of the index buffer (first index, count) whose wedges can reach the view: a wedge's box against the four side planes of the frustum, a little wider than the view (the same for the land and the sea) */
+  const visible = (f: Frame): [number, number][][] => {
+    const [ex, ey, ez] = f.eye;
+    const sx = f.scale[0] * 0.97;
+    const sy = f.scale[1] * 0.97;
+    const planes = [
+      [f.fwd[0] - sx * f.right[0], f.fwd[1] - sx * f.right[1], f.fwd[2] - sx * f.right[2]],
+      [f.fwd[0] + sx * f.right[0], f.fwd[1] + sx * f.right[1], f.fwd[2] + sx * f.right[2]],
+      [f.fwd[0] - sy * f.up[0], f.fwd[1] - sy * f.up[1], f.fwd[2] - sy * f.up[2]],
+      [f.fwd[0] + sy * f.up[0], f.fwd[1] + sy * f.up[1], f.fwd[2] + sy * f.up[2]],
+    ] as [number, number, number][];
+    const dx = centre[0] - ex;
+    const dz = centre[1] - ez;
+    return bands.map((b) => {
+      const out: [number, number][] = [];
+      let open: [number, number] | null = null;
+      for (const sec of b.sectors) {
+        const bx = sec.box;
+        let seen = true;
+        if (bx) {
+          const x0 = bx.x0 + dx;
+          const x1 = bx.x1 + dx;
+          const z0 = bx.z0 + dz;
+          const z1 = bx.z1 + dz;
+          const y0 = Math.min(bx.lo, f.sea) - bx.drop - ey;
+          const y1 = Math.max(bx.hi, f.sea) - ey;
+          for (const [nx, ny, nz] of planes) {
+            if (Math.max(nx * x0, nx * x1) + Math.max(ny * y0, ny * y1) + Math.max(nz * z0, nz * z1) < 0) {
+              seen = false;
+              break;
+            }
+          }
+        }
+        if (!seen) open = null;
+        else if (open && open[0] + open[1] === sec.first) open[1] += sec.count;
+        else {
+          open = [sec.first, sec.count];
+          out.push(open);
+        }
+      }
+      return out;
+    });
+  };
 
   const bandUniforms = (at: (n: string) => WebGLUniformLocation | null, b: Band) => {
     gl.uniform1i(at('uN'), b.n);
@@ -136,6 +238,10 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
   let centre: [number, number] = [0, 0]; // the rings' and the levels' centre: under the eye, or from Above where it looks
   return {
     tris,
+    /** the triangles the last land draw sent (the wedges in view of the whole mesh's `tris`) */
+    get drawn() {
+      return drawn;
+    },
     /** the vertex store and the index buffer, in bytes */
     bytes: () => verts.reduce((x, y) => x + y, 0) * 4 + idx.length * 4,
     /** once per world, and from Above again where the view looks: every vertex's height from the level stack (centred on `org`) into a buffer */
@@ -161,6 +267,7 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
       gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
       gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null);
       gl.disable(gl.RASTERIZER_DISCARD);
+      boxes();
     },
     /** draws the baked land and the sea after it into the bound target, as the frame sees them: the caller picks the target and lays rain and veil after */
     draw(f: Frame, skyTex: SkyTextures) {
@@ -200,10 +307,15 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
       gl.uniform2f(u('uScale'), f.scale[0], f.scale[1]);
       gl.bindBuffer(gl.ARRAY_BUFFER, store);
       gl.enableVertexAttribArray(0);
+      const runs = visible(f);
+      drawn = 0;
       bands.forEach((b, i) => {
         gl.vertexAttribPointer(0, 1, gl.FLOAT, false, 0, offs[i] as number);
         bandUniforms(u, b);
-        gl.drawElements(gl.TRIANGLES, b.count, gl.UNSIGNED_INT, b.first * 4);
+        for (const [first, count] of runs[i] as [number, number][]) {
+          gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, first * 4);
+          drawn += count / 3;
+        }
       });
       // the sea after the land, the same rings flat at its level (no depth offset: at a grazing angle it would push the far water behind the land)
       gl.useProgram(wprog);
@@ -238,7 +350,8 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
       bands.forEach((b, i) => {
         gl.vertexAttribPointer(0, 1, gl.FLOAT, false, 0, offs[i] as number);
         bandUniforms(uw, b);
-        gl.drawElements(gl.TRIANGLES, b.count, gl.UNSIGNED_INT, b.first * 4);
+        for (const [first, count] of runs[i] as [number, number][])
+          gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, first * 4);
       });
       gl.bindBuffer(gl.ARRAY_BUFFER, null);
       gl.bindVertexArray(null);

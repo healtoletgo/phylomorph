@@ -1,7 +1,7 @@
 // The bench: a fixed tour of views, run on the device it is opened on (Debug, in the settings sheet), recording what each costs. Per stop: each pass's GPU ms where the device
 // has a timer query, the frame interval always (a display holds it near 16.7 ms, so it shows a miss, not headroom), and the bake times. The result goes into Messages (`lines`) and the copied report.
 
-import { BUDGET_MS, type Knobs, type Moves, TIERS } from './governor.ts';
+import { BUDGET_MS, type Knobs, type Moves, REFERENCE_TIER, TIERS } from './governor.ts';
 import { type PassTimes, type Spread, spread } from './passes.ts';
 import { note } from './problems.ts';
 
@@ -20,6 +20,8 @@ export type Bench = {
   waiting: () => string[];
   invalidate: () => void;
   shadeMs: () => number;
+  fenceMs: () => number;
+  landMs: () => { vertex: number; full: number; tris: number };
   mem: () => Record<string, number>;
 };
 export type StopResult = PassTimes & {
@@ -27,10 +29,22 @@ export type StopResult = PassTimes & {
   tier: number;
   interval: Spread;
   shadeMs: number;
+  /** the land and sea alone, between fences: drawn into a 1x1 viewport (vertex work) and in full */
+  land: { vertex: number; full: number; tris: number };
   bakes: [string, number][];
 };
 /** what a tier costs over the whole tour: its worst stop's synchronous frame (median) against the 60 fps budget */
-export type TierResult = Knobs & { tier: number; worstMs: number; worst: string; holds60: boolean };
+export type TierResult = Knobs & {
+  tier: number;
+  /** the canvas ratio the tier gives on this device */
+  effectiveDpr: number;
+  worstMs: number;
+  worst: string;
+  holds60: boolean;
+  /** the worst of the tour's stops' vertex-only land ms, and the full land draw there */
+  landVertexMs: number;
+  landFullMs: number;
+};
 export type BenchResult = {
   at: string;
   /** the tier the page was on when the bench began (the bench pins each tier in turn, then restores this one) */
@@ -43,6 +57,8 @@ export type BenchResult = {
   gpuMB: Record<string, number>;
   seconds: number;
   budgetMs: number;
+  /** ms one fence costs alone: each pass estimate carries it once, the whole frame once more */
+  fenceMs: number;
   tiers: TierResult[];
   governor: Moves;
   stops: StopResult[];
@@ -74,7 +90,7 @@ const until = async (waiting: () => string[], what: string) => {
 /** the lines for Messages: the device, then per stop and tier the synchronous ms by pass (median; estimates, a fence around each pass), the GPU's where the device has a timer, the frame interval, the bakes; then per tier whether it holds 60 fps, and the governor's moves */
 export function lines(b: BenchResult): string[] {
   const ms = (x: number) => String(Number(x.toFixed(1)));
-  const head = `bench: was tier ${b.tier}, ${b.canvas[0]}x${b.canvas[1]} at ${b.dpr}x, ${b.timer ? 'GPU timer' : 'no GPU timer'}, ${b.seconds} s. ms are synchronous estimates (fence per pass), median of ${FRAMES} frames`;
+  const head = `bench: was tier ${b.tier}, ${b.canvas[0]}x${b.canvas[1]} at ${b.dpr}x, ${b.timer ? 'GPU timer' : 'no GPU timer'}, ${b.seconds} s. ms are synchronous estimates (fence per pass), median of ${FRAMES} frames; a fence alone costs ${ms(b.fenceMs)} ms, in every pass and in the frame`;
   const g = b.governor;
   return [
     head,
@@ -86,11 +102,11 @@ export function lines(b: BenchResult): string[] {
       const gpu = s.timer ? ` gpu ${ms(s.frame.p50)}` : '';
       const bakes = s.bakes.length ? `; bakes ${s.bakes.map(([n, t]) => `${n} ${t}`).join(' ')}` : '';
       const shade = s.shadeMs && s.tier === 0 ? `; shade ${ms(s.shadeMs)}` : '';
-      return `bench ${s.name} t${s.tier}: ${ms(wholeMs(s))} (${parts})${gpu}; int ${ms(s.interval.p50)}/${ms(s.interval.p90)}${shade}${bakes}`;
+      return `bench ${s.name} t${s.tier}: ${ms(wholeMs(s))} (${parts})${gpu}; land vertex-only ${ms(s.land.vertex)} of ${ms(s.land.full)} (${Math.round(s.land.tris / 1000)}k tris); int ${ms(s.interval.p50)}/${ms(s.interval.p90)}${shade}${bakes}`;
     }),
     ...b.tiers.map(
       (t) =>
-        `bench tier ${t.tier} (dpr ${t.dpr}, sky ${t.sky}, fall ${t.fall}, ${t.rays ? 'rays' : 'no rays'}): worst ${ms(t.worstMs)} ms at ${t.worst}; ${t.holds60 ? 'holds' : 'misses'} 60 fps (${ms(b.budgetMs)} ms)`,
+        `bench tier ${t.tier} (dpr ${t.effectiveDpr}, sky ${t.sky}, fall ${t.fall}, ${t.rays ? 'rays' : 'no rays'}): worst ${ms(t.worstMs)} ms at ${t.worst}; ${t.holds60 ? 'holds' : 'misses'} 60 fps (${ms(b.budgetMs)} ms); land alone worst ${ms(t.landFullMs)} ms, of it vertex-only ${ms(t.landVertexMs)}`,
     ),
     `bench governor (${g.where}; ${g.timer ? 'GPU' : 'interval'} times): ${g.moves
       .map((m) =>
@@ -116,7 +132,7 @@ export async function runBench(
     for (const s of tour) {
       const m0 = marks().length;
       const began = performance.now();
-      r.tier(0);
+      r.tier(REFERENCE_TIER);
       s.set();
       await new Promise((ok) => setTimeout(ok, 150)); // a new world is made after a frame is painted (apply)
       await until(r.waiting, s.name);
@@ -139,12 +155,14 @@ export async function runBench(
           prev = ms;
         });
         const times = await r.passes.stop();
+        const land = r.landMs();
         stops.push({
           name: s.name,
           tier: t,
           ...times,
           interval: spread(gaps),
           shadeMs: first ? r.shadeMs() : 0,
+          land,
           bakes: first
             ? marks()
                 .slice(m0)
@@ -166,7 +184,19 @@ export async function runBench(
     let worst = mine[0];
     for (const s of mine) if (wholeMs(s) > (worst ? wholeMs(worst) : 0)) worst = s;
     const worstMs = worst ? wholeMs(worst) : 0;
-    return { ...k, tier: t, worstMs, worst: worst?.name ?? '', holds60: worstMs <= BUDGET_MS };
+    const vertex = Math.max(0, ...mine.map((x) => x.land.vertex));
+    const full = Math.max(0, ...mine.map((x) => x.land.full));
+    return {
+      ...k,
+      dpr: Math.min(k.dpr, window.devicePixelRatio),
+      effectiveDpr: Math.min(k.dpr, window.devicePixelRatio),
+      tier: t,
+      worstMs,
+      worst: worst?.name ?? '',
+      holds60: worstMs <= BUDGET_MS,
+      landVertexMs: vertex,
+      landFullMs: full,
+    };
   });
   return {
     at: new Date().toISOString(),
@@ -179,6 +209,7 @@ export async function runBench(
     gpuMB: r.mem(),
     seconds: Number(((performance.now() - t0) / 1000).toFixed(1)),
     budgetMs: Number(BUDGET_MS.toFixed(2)),
+    fenceMs: Number(r.fenceMs().toFixed(2)),
     tiers,
     governor: governed,
     stops,

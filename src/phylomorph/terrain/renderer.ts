@@ -362,6 +362,25 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
       if (sky.pending) out.push('the sky is still compiling or loading');
       return out;
     },
+    /** ms of one draw of the land and sea into a 1x1 viewport (their vertex work: nearly every fragment is outside it) and in full, ten between fences, median of `n`; the canvas is left as it was drawn */
+    landMs(n = 7): { vertex: number; full: number; tris: number } {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      const w = canvas.width;
+      const h = canvas.height;
+      const REPEAT = 10; // the fence costs about a millisecond alone: ten draws between fences, divided
+      const run = () => {
+        for (let i = 0; i < REPEAT; i++) mesh.draw(frame, sky);
+      };
+      gl.viewport(0, 0, 1, 1);
+      const vertex = passes.median(run, n) / REPEAT;
+      gl.viewport(0, 0, w, h);
+      const full = passes.median(run, n) / REPEAT;
+      return { vertex, full, tris: mesh.drawn };
+    },
+    /** ms a fence alone costs on this device (every synchronous pass estimate carries it once) */
+    fenceMs(): number {
+      return passes.median(() => {}, 15);
+    },
     /** something changed that the renderer cannot see (a resize): the next tick draws */
     invalidate() {
       dirty = true;
