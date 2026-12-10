@@ -99,7 +99,6 @@ export function createTimeStrip(src: Source) {
   const modeBtn = el('button', 'modebtn');
   modeBtn.type = 'button';
   box.append(cv, modeBtn);
-  const left = () => (modeBtn.offsetWidth || 64) + 8; // the labels keep clear of the compact label at the left
   document.body.append(box);
 
   // one strip, two scales, never both at once: the hours of a day, or the months and years (the hour holds)
@@ -109,12 +108,17 @@ export function createTimeStrip(src: Source) {
   const val = () => (mode === 'time' ? src.time() : day());
   const per = () => Math.max(MIN_PER, cv.clientWidth); // pixels to one day (time) or one year (date)
   const pxPer = () => (mode === 'time' ? per() / 24 : per() / YEAR); // pixels to a unit: an hour, a day
+  // the compact label of the one not spinning: the date at the left end, the time at the right; the labels fade out before they reach it or the end
+  const edge = (x: number, w: number) => {
+    const clear = (modeBtn.offsetWidth || 64) + 8;
+    const room = mode === 'time' ? Math.min(x - clear + 18, w - x) : Math.min(x, w - clear - x + 18);
+    return clamp((room - 18) / 30, 0, 1);
+  };
 
   const drawTime = (c: CanvasRenderingContext2D, w: number, h: number) => {
     const PER = per();
     const at = src.time() / 24;
     const n = 24;
-    const edge = (x: number) => clamp((Math.min(x - left() + 18, w - x) - 18) / 30, 0, 1); // a label fades out toward the ends before it can reach them
     for (let x = 0; x < w; x += 2) {
       const hr = ((((at + (x - w / 2) / PER) * 24) % 24) + 24) % 24;
       c.fillStyle = css(skyAt(hr));
@@ -128,7 +132,7 @@ export function createTimeStrip(src: Source) {
       const x = w / 2 + (k / n - at) * PER;
       if (x < -30 || x > w + 30) continue;
       if (((k % 3) + 3) % 3 !== 0) continue; // every third hour, labelled; no ticks
-      const e = edge(x);
+      const e = edge(x, w);
       if (e <= 0.03) continue;
       c.fillStyle = inkAt(k);
       c.globalAlpha = e; // under the needle too: the needle lies over it
@@ -140,7 +144,6 @@ export function createTimeStrip(src: Source) {
     const px = pxPer();
     const at = day();
     const lat = src.lat();
-    const edge = (x: number) => clamp((Math.min(x - left() + 18, w - x) - 18) / 30, 0, 1);
     for (let x = 0; x < w; x += 2) {
       c.fillStyle = css(seasonAt(at + (x + 1 - w / 2) / px, lat));
       c.fillRect(x, 0, 2, h);
@@ -158,7 +161,7 @@ export function createTimeStrip(src: Source) {
       c.fillRect(Math.round(x0), 0, 1, h); // each month's first day
       const x = (x0 + x1) / 2;
       if (x < -30 || x > w + 30) continue;
-      const e = edge(x);
+      const e = edge(x, w);
       if (e <= 0.03) continue;
       const jan = ((m % 12) + 12) % 12 === 0;
       c.fillStyle = inkOf(seasonAt(a + 15, lat));
@@ -168,18 +171,35 @@ export function createTimeStrip(src: Source) {
     }
   };
 
+  // a swap slides: the date comes in from the left as the time goes out to the right, and back; the needle holds still over both
+  const SLIDE = 320; // ms
+  let slide: { from: HTMLCanvasElement; dir: number; t0: number } | null = null;
+  const content = (c: CanvasRenderingContext2D, w: number, h: number) => {
+    (mode === 'time' ? drawTime : drawDate)(c, w, h);
+    c.shadowBlur = 0;
+    c.globalAlpha = 1;
+  };
   const draw = () => {
     const s = sized(cv);
     if (!s) return;
     const { c, w, h } = s;
-    (mode === 'time' ? drawTime : drawDate)(c, w, h);
-    c.shadowBlur = 0;
-    c.globalAlpha = 1;
+    if (slide) {
+      const t = Math.min(1, (performance.now() - slide.t0) / SLIDE);
+      const k = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2; // ease in and out
+      c.save();
+      c.translate(slide.dir * w * (k - 1), 0);
+      content(c, w, h);
+      c.restore();
+      c.drawImage(slide.from, slide.dir * w * k, 0, w, h);
+      if (t < 1) requestAnimationFrame(draw);
+      else slide = null;
+    } else content(c, w, h);
     needle(c, w, h);
   };
 
   const update = () => {
-    // the one not spinning is a compact label at the left; tap it to swap
+    // the one not spinning is a compact label: the date at the left, the time at the right; tap it to swap
+    box.style.setProperty('--sw', `${box.clientWidth}px`);
     modeBtn.textContent = mode === 'time' ? dateLabel(day()) : hourLabel(src.time());
     modeBtn.title = mode === 'time' ? 'date: tap to spin it' : 'time of day: tap to spin it';
     modeBtn.setAttribute(
@@ -202,7 +222,18 @@ export function createTimeStrip(src: Source) {
     draw();
   };
   modeBtn.onclick = () => {
+    // the picture as it was, without the needle, to slide away
+    const s = sized(cv);
+    if (s) {
+      content(s.c, s.w, s.h);
+      const from = document.createElement('canvas');
+      from.width = cv.width;
+      from.height = cv.height;
+      from.getContext('2d')?.drawImage(cv, 0, 0);
+      slide = { from, dir: mode === 'time' ? 1 : -1, t0: performance.now() };
+    }
     mode = mode === 'time' ? 'date' : 'time';
+    box.classList.toggle('dating', mode === 'date');
     cancelAnimationFrame(glide);
     pos = src.day();
     update();
