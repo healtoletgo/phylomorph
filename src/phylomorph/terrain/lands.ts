@@ -80,35 +80,35 @@ const at = (m: number, az: number, radius: number, height: number): Step[] => [
 const MEADOW = -9;
 const PEAKS: Step[][] = [
   at(8000, -1, 3500, 3480), // central peak +3310 (rounded by the blur and round)
-  at(10000, -14, 3500, 3420), // flank +3250
-  at(10000, 14, 3400, 3230), // flank +3060
+  at(10000, -14, 3000, 3420), // flank +3250
+  at(10000, 14, 3000, 3230), // flank +3060
 ];
-/** the jagged range: Shawn's mountains scaled up 8x in spacing and height, scattered 6.5 to 11.5 km out across 52 degrees, with the three named peaks in it */
+/** the jagged range: Shawn's mountains scaled up 8x in spacing and height, scattered 7 to 12 km out across 68 degrees (heights +2300 to +3500: the ridge at 3 km hides all below 14 degrees), with the three named peaks in it */
 const RANGE: Step[] = [
   { op: 'flat', level: 0 },
   {
     op: 'scatter',
     seed: 1,
-    spacing: 2440,
-    evenness: 0,
+    spacing: 1300,
+    evenness: 0.3,
     how: 'max',
     softness: 0.02,
     with: [
       {
         op: 'cone',
         seed: 0,
-        distance: [6500, 11500],
-        angle: [244, 296],
-        radius: [1200, 1700],
-        height: [900, 2900],
+        distance: [7000, 12000],
+        angle: [236, 304],
+        radius: [1500, 2300],
+        height: [2300, 3500],
       },
     ],
   },
   { op: 'union', how: 'max', softness: 0, lands: PEAKS },
   { op: 'blur', radius: 96 },
-  { op: 'curve', power: 1.4, contrast: 1.1, height: 3300 },
-  { op: 'gullies', seed: 0, scale: 1200, octaves: 6, gain: 0.5, depth: 320, sharpness: 0.8, branching: 0.6, slope: 3 },
-  { op: 'round', radius: 72, amount: 1 },
+  { op: 'curve', power: 1.1, contrast: 1.1, height: 3500 },
+  { op: 'gullies', seed: 0, scale: 700, octaves: 6, gain: 0.5, depth: 300, sharpness: 0.9, branching: 0.6, slope: 3 },
+  { op: 'round', radius: 40, amount: 1 },
 ];
 /** the forested ridge (bare here: trees cannot be drawn), 3 km ahead, crest +750, seven cones along an arc from -36 to +36 degrees */
 const RIDGE: Step[] = [
@@ -141,10 +141,12 @@ const FIELD: Step[] = [
 ];
 /** snow on the peaks from 2300 m up: snowfields, not a cap */
 const HIGH_SNOW: Step = { ...SNOW, height: 2300, softness: 0.5 };
+/** the meadow's near relief: the hill recipe's fine noise (3 m at 70 m), fading out by 1.3 km */
+const FINE: Step = { op: 'union', how: 'sum', softness: 0, lands: [HILL[1] as Step[]] };
 const hillOn = (ground: Step[]): Step[] => [...ground, { op: 'union', how: 'sum', softness: 0, lands: HILL }];
 
 // Meadow below the peaks, full-scene address (append to terrain/index.html): #c= encodeURIComponent of the preset config plus
-//   sky {weather:"fair"}, when {time:11.44, date:"2026-06-21", lat:-30} (sun bearing 10 deg, elevation 36 deg, yaw 0), view {yaw:0, pitch:12}, zoom default.
+//   sky {weather:{clouds:{cumulus:0.12}, windSpeed:3, visibility:300}}, when {time:11.44, date:"2026-06-21", lat:-30} (sun bearing 10 deg, elevation 36 deg, yaw 0), view {yaw:0, pitch:12}, zoom default.
 export const LANDS: Preset[] = [
   {
     name: 'Hill in the middle of mountains',
@@ -167,7 +169,7 @@ export const LANDS: Preset[] = [
     name: 'Meadow below the peaks',
     config: {
       version: 6,
-      land: [...FIELD, { op: 'union', how: 'max', softness: 0.05, lands: [RIDGE, RANGE] }, ROCK, HIGH_SNOW],
+      land: [...FIELD, { op: 'union', how: 'max', softness: 0.05, lands: [RIDGE, RANGE] }, FINE, ROCK, HIGH_SNOW],
       sea: -100,
     },
   },

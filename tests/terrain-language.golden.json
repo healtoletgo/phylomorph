@@ -522,8 +522,8 @@
               {
                 "op": "scatter",
                 "seed": 1,
-                "spacing": 2440,
-                "evenness": 0,
+                "spacing": 1300,
+                "evenness": 0.3,
                 "how": "max",
                 "softness": 0.02,
                 "with": [
@@ -531,10 +531,10 @@
                     {
                       "op": "cone",
                       "seed": 0,
-                      "distance": [6500, 11500],
-                      "angle": [244, 296],
-                      "radius": [1200, 1700],
-                      "height": [900, 2900]
+                      "distance": [7000, 12000],
+                      "angle": [236, 304],
+                      "radius": [1500, 2300],
+                      "height": [2300, 3500]
                     }
                   ]
                 ]
@@ -558,7 +558,7 @@
                       "op": "cone",
                       "distance": 10000,
                       "angle": 256,
-                      "radius": 3500,
+                      "radius": 3000,
                       "height": 3420
                     }
                   ],
@@ -567,7 +567,7 @@
                       "op": "cone",
                       "distance": 10000,
                       "angle": 284,
-                      "radius": 3400,
+                      "radius": 3000,
                       "height": 3230
                     }
                   ]
@@ -579,25 +579,59 @@
               },
               {
                 "op": "curve",
-                "power": 1.4,
+                "power": 1.1,
                 "contrast": 1.1,
-                "height": 3300
+                "height": 3500
               },
               {
                 "op": "gullies",
                 "seed": 0,
-                "scale": 1200,
+                "scale": 700,
                 "octaves": 6,
                 "gain": 0.5,
-                "depth": 320,
-                "sharpness": 0.8,
+                "depth": 300,
+                "sharpness": 0.9,
                 "branching": 0.6,
                 "slope": 3
               },
               {
                 "op": "round",
-                "radius": 72,
+                "radius": 40,
                 "amount": 1
+              }
+            ]
+          ]
+        },
+        {
+          "op": "union",
+          "how": "sum",
+          "softness": 0,
+          "with": [
+            [
+              {
+                "op": "noise",
+                "seed": 11,
+                "type": "gradient",
+                "scale": 70,
+                "octaves": 10,
+                "gain": 0.65,
+                "height": 3
+              },
+              {
+                "op": "multiply",
+                "strength": 1,
+                "with": [
+                  [
+                    {
+                      "op": "island",
+                      "distance": 0,
+                      "angle": 0,
+                      "radius": 1300,
+                      "falloff": 1,
+                      "height": 1
+                    }
+                  ]
+                ]
               }
             ]
           ]
@@ -660,11 +694,12 @@
     "notes": [],
     "compile": {
       "notes": [
+        "tail: the noise of seed 11 (70 m down to 0.137 m) is the land's last step summed under a mask: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m)",
         "tail: the cells of seed 3 (1.5 m down to 0.75 m) is summed where the land is steep or high: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m), where the level above is steep or high"
       ],
-      "reach": 1086,
+      "reach": 1022,
       "passes": 13,
-      "hash": "2a9fb50d710546bd14e6b970da61256639d6de95"
+      "hash": "76be5baf993491f6082a79eb68003b1c60306c68"
     }
   },
   "OLD0": {
