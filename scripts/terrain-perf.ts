@@ -134,14 +134,19 @@ const encodePng = ({ w, h, px }: Img): Buffer => {
 const GRID_JS = `
 const sl = (ms) => new Promise((r) => setTimeout(r, ms));
 for (let i = 0; i < 300 && !(window.__ready && window.__t1 != null); i++) await sl(50);
-const pts = []; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) pts.push([(i / 7 - 0.5) * 3500, (j / 7 - 0.5) * 3500]);
-const out = { ready: window.__ready, ttff: window.__t1, heights: await window.__sample(pts) };
+const pts = []; for (const w of [800, 3500]) for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) pts.push([(i / 7 - 0.5) * w, (j / 7 - 0.5) * w]);
+const out = { ready: window.__ready, ttff: window.__t1, heights: await window.__sample(pts), marks: await window.__marks() };
 await sl(300);
 out.perf = (await window.__perf(30)).draw; out.mem = (await window.__mem()).total;
 out.state = await window.__state();
 return out;
 `;
-type Side = { ready: string; ttff: number; heights: number[]; perf: number; mem: number };
+type Side = { ready: string; ttff: number; heights: number[]; perf: number; mem: number; marks: [string, number][] };
+// ms to bake every level: terrain/ from its 'water' mark to 'levels', terrain2 from 'start' to its last level
+const bakeMs = (m: [string, number][], old: boolean) => {
+  const at = (n: string) => m.find((x) => x[0] === n)?.[1] ?? Number.NaN;
+  return old ? at('levels') - at('water') : at('level 9') - at('start');
+};
 const runSide = (page: string, cfg: object, out: string, tag: string) =>
   new Promise<Side>((res, rej) => {
     const file = `${out}.json`;
@@ -164,17 +169,91 @@ async function compare(): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), 'terrain-compare-'));
   const src = readFileSync('src/phylomorph/terrain/templates.js', 'utf8');
   const templates = new Function(`${src}; return TEMPLATES;`)() as { name: string; config: Record<string, unknown> }[];
-  const cases = templates.slice(0, 4).flatMap((tpl, i) =>
+  const cam = { mode: 'walk', yaw: 0, pitch: 0, time: 13.2 };
+  const cone = (distance: number, angle: number, radius: number, height: number) => ({
+    op: 'cone',
+    radius,
+    height,
+    distance,
+    angle,
+  });
+  const pointwise: [string, unknown[]][] = [
+    ['noise', [{ op: 'noise', seed: 2, type: 'gradient', scale: 500, octaves: 5, gain: 0.5, ridge: 0.3, height: 200 }]],
     [
-      ['day', 13.2],
-      ['night', 22.8],
-    ].map(([when, time]) => ({
-      name: `t${i + 1} ${when}`,
-      config: { ...tpl.config, camera: { mode: 'walk', yaw: 0, pitch: 0, time } },
-    })),
-  );
+      'cones union',
+      [
+        cone(100, 30, 300, 200),
+        { op: 'union', how: 'max', softness: 0.05, lands: [[cone(300, 200, 400, 150)], [cone(500, 300, 600, 250)]] },
+      ],
+    ],
+    [
+      'cells+curve',
+      [
+        { op: 'cells', seed: 3, mode: 'F2-F1', scale: 300, jitter: 1, sharpness: 0.5, branching: 0.5, height: 150 },
+        { op: 'curve', power: 1.4, contrast: 1.1, height: 150 },
+      ],
+    ],
+    [
+      'island*noise',
+      [
+        { op: 'noise', seed: 1, type: 'value', scale: 400, octaves: 4, gain: 0.5, height: 120 },
+        {
+          op: 'multiply',
+          strength: 1,
+          with: [{ op: 'island', distance: 0, angle: 0, radius: 900, falloff: 0.5, height: 1 }],
+        },
+        { op: 'terraces', height: 30, softness: 0.3 },
+      ],
+    ],
+    [
+      'regions+blend',
+      [
+        { op: 'noise', seed: 4, type: 'gradient', scale: 600, octaves: 3, gain: 0.5, height: 100 },
+        {
+          op: 'regions',
+          seed: 2,
+          cell: 500,
+          balance: 0.5,
+          softness: 0.05,
+          with: [{ op: 'cone', radius: 700, height: 300, distance: 0, angle: 0 }],
+        },
+        { op: 'blend', weight: 0.4, with: [{ op: 'flat', level: 20 }] },
+      ],
+    ],
+    [
+      'flat+cells smooth',
+      [
+        { op: 'flat', level: 10 },
+        {
+          op: 'union',
+          how: 'sum',
+          softness: 0,
+          lands: [
+            [
+              {
+                op: 'cells',
+                seed: 1,
+                mode: 'smooth',
+                scale: 250,
+                jitter: 1,
+                sharpness: 0.5,
+                branching: 0.5,
+                height: 80,
+              },
+            ],
+          ],
+        },
+      ],
+    ],
+  ];
+  const cases = [
+    ...pointwise.map(([name, land]) => ({ name, config: { version: 6, land, sea: 0, camera: cam } })),
+    ...templates
+      .slice(0, 4)
+      .map((tpl, i) => ({ name: `t${i + 1} (unsupported steps)`, config: { ...tpl.config, camera: cam } })),
+  ];
   const rows: string[][] = [
-    ['case', 'dh max m', 'pix mean', 'pix p99', 'ttff old/new ms', 'frame old/new ms', 'MB old/new'],
+    ['case', 'dh near m', 'dh far m', 'pix mean', 'pix p99', 'bake old/new ms', 'ttff old/new ms', 'MB old/new'],
   ];
   const queue = [...cases];
   const worker = async () => {
@@ -204,7 +283,9 @@ async function compare(): Promise<void> {
       d.sort((x, y) => x - y);
       const mean = d.length ? d.reduce((x, y) => x + y, 0) / d.length : Number.NaN;
       const p99 = d[Math.floor(d.length * 0.99)] ?? Number.NaN;
-      const dh = Math.max(...a.heights.map((h, i) => Math.abs(h - (b.heights[i] ?? 0))));
+      const dd = a.heights.map((h, i) => Math.abs(h - (b.heights[i] ?? 0)));
+      const dh = Math.max(...dd.slice(0, 64));
+      const dfar = Math.max(...dd.slice(64));
       const sbs = new Uint8Array(ia.w * 2 * ia.h * 4);
       for (let y = 0; y < ia.h; y++) {
         sbs.set(ia.px.subarray(y * ia.w * 4, (y + 1) * ia.w * 4), y * ia.w * 8);
@@ -214,11 +295,12 @@ async function compare(): Promise<void> {
       writeFileSync(`${base}-side.png`, encodePng({ w: ia.w * 2, h: ia.h, px: sbs }));
       rows.push([
         c.name,
-        dh.toFixed(1),
+        dh.toFixed(3),
+        dfar.toFixed(1),
         mean.toFixed(1),
         p99.toFixed(0),
+        `${bakeMs(a.marks, true)} / ${bakeMs(b.marks, false)}`,
         `${a.ttff} / ${b.ttff}`,
-        `${a.perf} / ${b.perf}`,
         `${a.mem} / ${b.mem}`,
       ]);
     }

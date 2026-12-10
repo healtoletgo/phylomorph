@@ -1,4 +1,4 @@
-// terrain2: the page. Stage 0 draws a flat sky colour; the config comes from the address as terrain/ reads it.
+// terrain2: the page. The frame is black until the sky stage; the config comes from the address as terrain/ reads it.
 import '../terrain/migrate.js';
 import { TEMPLATES } from '../terrain/templates.js';
 import { type Config, createRenderer } from './renderer.ts';
@@ -24,7 +24,7 @@ const readConfig = (): Config => {
 };
 
 const canvas = document.getElementById('c') as HTMLCanvasElement;
-const r = createRenderer(canvas);
+const r = createRenderer(canvas, mark);
 r.setConfig(readConfig());
 const cam = readConfig().camera ?? {};
 r.setView({ yaw: cam.yaw ?? 0, pitch: cam.pitch ?? 0, fov: 60 });
