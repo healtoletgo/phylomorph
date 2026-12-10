@@ -81,3 +81,4 @@
 | 2026-12-10 | builder | night sky cheap at high dpr: grain into the sky target (merged); crisp early-out tried, no gain | 119,481 | 59 calls |
 | 2026-12-10 | builder | terrain pure-core tests (when, journey, places, scatter) | 56,983 | 6 calls |
 | 2026-12-10 | builder | terrain one Frame uniform block (std140), pixel-identical | 96,910 | 25 calls |
+| 2026-12-10 | builder | terrain modeful functions M1-M12 split, pixel-identical | 86,249 | 34 calls |
