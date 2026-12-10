@@ -151,7 +151,7 @@
         {
           "op": "replace",
           "slope": 90,
-          "height": 317,
+          "height": 118,
           "softness": 0.2,
           "how": "sum",
           "with": [
@@ -189,7 +189,7 @@
       ],
       "reach": 258,
       "passes": 11,
-      "hash": "534c1ce81439b6a2d7c504960c5a5cbf2e94aa0c"
+      "hash": "808ddcd2458bb9ea41486b0bba84aafd522c7a84"
     }
   },
   "preset: Hill in the middle of an ocean": {
