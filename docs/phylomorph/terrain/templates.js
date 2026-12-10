@@ -12,7 +12,10 @@ const TEMPLATES = [
       { op: 'multiply', strength: 1, with: NEAR },
       { op: 'union', how: 'sum', softness: 0, lands: [
         [{ op: 'cone', distance: 0, angle: 0, radius: 150, height: 70 }, { op: 'blur', radius: 8 }], // the knoll: a round top, flanks of about 20 degrees
-        [{ op: 'noise', seed: 11, type: 'gradient', scale: 70, octaves: 5, gain: 0.65, height: 5 }], // fine relief everywhere
+        [
+          { op: 'noise', seed: 11, type: 'gradient', scale: 70, octaves: 5, gain: 0.65, height: 3 },
+          { op: 'multiply', strength: 1, with: [{ op: 'island', distance: 0, angle: 0, radius: 1300, falloff: 1, height: 1 }] }, // 1 at the middle, 0 from 1.3 km out
+        ], // fine relief near the eye only
         [
           { op: 'noise', seed: 5, type: 'gradient', scale: 1800, octaves: 5, gain: 0.5, ridge: 0.4, height: 450 },
           { op: 'multiply', strength: 1, with: MID },
@@ -26,6 +29,7 @@ const TEMPLATES = [
       ] },
     ],
     sea: -100,
+    sky: { weather: { cloudCover: 0, windSpeed: 2, visibility: 100 } },
     camera: { mode: 'walk', yaw: 0, pitch: 0, time: 17.5, place: 'centre' },
   } },
   { name: 'Shawn\'s favourite: scattered cones', config: {
