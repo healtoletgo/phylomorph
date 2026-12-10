@@ -6,15 +6,16 @@ vec2 starGrid(vec3 d) {
   return d.xy / a.z + vec2(d.z > 0.0 ? 71.0 : 97.0, 0.0);
 }
 
-// A star's disc, never narrower than 0.7 pixel: a disc under a pixel falls between
-// pixel centres and blinks as the view turns. Wider by r'/r, so dimmer by (r/r')^2:
+// A star's disc, never narrower than a pixel of the sky's target (drawn at a scale, then
+// stretched to the screen): a disc under a pixel falls between pixel centres and blinks
+// as the view turns (0.7 was not enough at the widest zoom). Wider by r'/r, so dimmer by (r/r')^2:
 // the same total light. The pixel's size in cells needs no derivatives (WebGL1):
 // the view's pixel angle, times the grid's cells per radian (n, stretched by 1/major^2
 // towards a cube face's edge).
 float starDisc(float d, float r, float n, vec3 rd, float pxAngle) {
   vec3 a = abs(rd);
   float m = max(a.x, max(a.y, a.z));
-  float w = max(r, 0.7 * n * pxAngle / (m * m));
+  float w = max(r, 1.0 * n * pxAngle / (m * m));
   float k = r / w;
   return smoothstep(w, 0.0, d) * k * k;
 }
