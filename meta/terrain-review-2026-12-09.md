@@ -47,7 +47,7 @@ depends only on direction a lookup.
 ### The design in five stages
 1. **World**: the config (migrated at the edge only): land steps, sea, place (distance, angle, or Above), sky, time. Nothing else is
    state. A change of land or place starts a new world; time, weather and the view do not.
-2. **Stack**: the nested levels centred on the eye, each baked by running the land steps over its footprint (today's `bakeLevels`,
+2. **Survey, then Stack** (order matters: the eye is known only after the survey): the nested levels centred on the eye, each baked by running the land steps over its footprint (today's `bakeLevels`,
    kept), at a per-level resolution. The ONLY source of heights: `Hat` in shaders, and one GPU `sample(points)` for every CPU question.
 3. **Survey**, once per land and sea: places (centre, peak, lakes, Above) found on a small land-centred bake; the eye's height and the
    peak's summit then come from the stack.
@@ -93,16 +93,53 @@ eye-centred); baked shade per level; the haze law; rendering in a worker with th
 never mid-drag); our precipitation; the library's physical models (ephemeris, moon phase, scattering, stars, aurora, meteors, cloud
 layers, rays, contrails, rainbow geometry); the live coarse preview of land edits.
 
-### Order of work (each measured before and after with `npm run cost` and terrain-perf)
-1. Haze from a mip of the existing sky cube instead of the six-face fog cube: removes 6 of ~8 sky renders per tick (S).
-2. Ambient light from the sky cube instead of `probe()` (S).
-3. Orbit out, Above in; a placement is a new world; real tilt; the protocol one way (L: one change, since they share the camera).
-4. One height source with the survey bake (M).
-5. Merge the library into our context; one program; delete its unused parts (M-L).
-6. The sky texture with per-pixel stars, moon, sun, meteors, lightning; delete the sky picture, the carry, the mirror camera (L).
-7. The horizon-table test; fixed radius; per-level resolution (with its side-by-side); governor to 3 tiers; the vocabulary.
-Estimated end state: render.js + app.js about 40% shorter, the library about a third shorter, desktop memory ~90 MB, the sky's share of
-a frame about a sixth of today's, no state shared between the page and the renderer but the config and the view.
+### Second opinion (Fable, 2026-12-09), judged
+A focused pass for what the review missed (full text kept in the session; measured in headless Chrome at load average 6, so timings
+are indicative). Its main point holds: **the review optimised the sky and the camera and left the land bake alone, and once a
+placement rebuilds the world, the bake is the cost of every placement.** The default land bakes ~150 ms a level (1.5 s a world);
+a 10-octave noise land 11 ms, flat 12 ms: the time is passes and fence waits, not arithmetic. Taken:
+
+| # | Change | Gain (est. unless measured) | Lines | Look risk | Cost |
+|---|---|---|---|---|---|
+| F1 | **Compile the land to one shader per level** (fusion): the steps become one generated GLSL function `h(xz)`; values stay uniforms so a slider never recompiles; a texture only at a true neighbourhood filter (blur, sharpen, round, detail, replace, mask: 16 of ~170 step uses in the templates); gullies reads the prefix's slope analytically | a world 1.5 s to ~50-100 ms; first frame ~1.05 s to ~0.5 s; the 96 MB step cache to ~0 | ~300 out (the prefix cache, preview resolution, the first-four-levels path, the rebuild queue, most fences), ~200 in | low; gullies on analytic slopes differ slightly: compare levelHash and pictures; measure phone compile | L |
+| F2 | **Scatter as one pass**: centres binned by world cell, each texel loops over its neighbouring cells' copies in laying order (so the soft max keeps today's order); a lone cone analytic | default land ~150 to ~20 ms a level, before F1 | ~0 net | none if the order is kept | M |
+| F3 | **Survey, then eye, then stack** (the review had Stack before Survey: circular for the peak) | the default load bakes the world twice today (L0-L8 by 1.97 s, all again to 3.4 s, measured): ~1.4 s of GPU work saved | small | none | S |
+| F4 | **Draw the sky in our frame after the merge**; the sky texture only if a phone needs it | a view-sized sky render measures 0.4-1.0 ms against a 6.5 ms sky tick: the waste is the other seven renders and the copies, which the merge plus one small cube (haze, reflection, ambient) removes. Same frame gain as the sky texture at cost M not L, no look risk, no split of the library's shader | the sky picture, carry, `skyHold`, the sky's own rate | none | M |
+| F5 | **Normals baked with the shade** (RGBA16F: shadow, cavity, normal x, z), so a land pixel reads ~3 textures, not ~16-20 | land fill cost down est. 3-5x on phones (fill-bound at dpr 3); not timed | small | low-medium: filtered normals soften far ridges a little; pictures | S-M |
+| F6 | **Decide the worker again after the merge**, by measurement: our frame is ~0.2 ms CPU; the perf check fails on main-thread tasks at load with the worker in place | without it the protocol is function calls and there is one path, not `?inpage` and another | ~100-150 | none | S |
+| F7 | **Test drawing rain and snow as particles only** (today also a full-screen layer that forces a multisampled target, a resolve and a second sky order) | if the particles and the weather's fog carry the look: ~230 lines and a frame path | ~230 | medium-high (distant veils): a test, not a decision | S to test |
+| F8 | **Small**: GLSL through esbuild's text loader (embed.py and sources.js go); uniform locations cached per program; check float-linear filtering on a real phone | | | | S |
+
+Rejected by the second opinion, and agreed: the land as a panorama or impostor (a 24-degree lens on a phone needs a ~38,000 px
+panorama), ray marching the levels, WebGPU (a second backend for older phones), R16F heights (2-4 m steps at 4 km), caching worlds by
+config hash (needless once a world costs under 100 ms).
+
+Corrections it made, accepted:
+- The decision "a placement is a new world" is only right if a world is cheap: at 1.5 s, Peak then Lakes is slower than today's
+  glide. F1 or F2 lands with or before the placement change.
+- The sky texture is no longer change 1: it was aimed at a cost nobody measured. F4 first; the texture only for a tier that needs it.
+- The perf check fails today on load (main-thread tasks of 86 ms desktop, 131 ms phone in its run; my idle runs earlier passed three
+  times). Trace the task before trusting either.
+- Its "storm sky stays clear" finding is the test hook, checked: `__edit` sends a land change ('live'), which never re-reads the
+  weather; the panel's weather goes through the sky's own message and works. The design point stands: the renderer should diff each
+  config against the last and act on what changed, so no change can be missed by the kind of message that carried it.
+- No phone or storm-sky cost has been measured by anyone. Measure both before the sky work.
+
+### Order of work (revised with the second opinion; each measured before and after with `npm run cost` and terrain-perf)
+1. Measure: a storm, overcast and clear sky with `__perf` (through the sky's own message), and one run on a real phone; trace the
+   load-time main-thread task.
+2. F3: survey, then eye, then stack (S): the double bake at load goes.
+3. F2: scatter as one pass (M).
+4. Haze from a mip of the sky cube; ambient light from the cube instead of `probe()` (S each).
+5. F1: fusion (L), before or with step 6, so a placement costs what the decision assumes.
+6. Orbit out, Above in; a placement is a new world; real tilt; the protocol one way, the renderer diffing configs (L).
+7. One height source with the survey bake (M).
+8. Merge the library into our context; one program; delete its unused parts (M-L); then F4, the sky in the frame (M); then decide the
+   worker (F6) and the sky texture by measurement.
+9. F5 normals with the shade; the F7 rain test; fixed radius; per-level resolution (with its side-by-side); governor to 3 tiers; the
+   vocabulary; F8.
+Estimated end state: a world in ~100 ms (so a placement is nearly instant), render.js + app.js about 40% shorter, the library about a
+third shorter, desktop memory ~90 MB, the sky one pass in the frame.
 
 ## Review 2: the interface
 
