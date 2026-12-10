@@ -1,5 +1,7 @@
 // The sky's shader, assembled: GLSL 300 es parts in the order the library's one shader had them (functions, then main's body), with the
 // constants the tables and the shader share, and the weather class's #defines (a tier absent from the sky is a constant 0).
+
+import resolved from '../resolved.glsl';
 import aurora from './aurora.glsl';
 import basics from './basics.glsl';
 import camera from './camera.glsl';
@@ -74,6 +76,7 @@ const BODY = [
   camera,
   stars,
   meteors,
+  resolved,
   aurora,
   halos,
   rainbow,

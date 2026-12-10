@@ -49,6 +49,7 @@ uniform float u_snowRun;   // how far the snow has come along its way, integrate
 uniform vec3 u_snowVel;    // and how fast it is coming now: a calm fall is 1 long
 uniform vec2  u_sunset;    // sunset: the warmth of the band on the sun's side, the glow all round
 uniform vec4  u_sunLook;   // the sun's disc and glare (sunShape): its core's falloff in the sky, and on the sea; the glare's strength; the limb the corona is measured from (radians)
+uniform float u_auroraSteps; // how many altitude steps the aurora is marched in
 uniform float u_aurora;    // 0..1 how much aurora is in the sky
 uniform float u_contrails; // 0..1 how often a jet draws a trail
 uniform float u_probe;     // 1 when this draws the light cube the land is lit by (the night's integrated starlight is added), 0 for the eye's view

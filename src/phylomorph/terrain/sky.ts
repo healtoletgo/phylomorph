@@ -197,10 +197,12 @@ export function createSky(
       date?: string | undefined;
       lat?: number | undefined;
       journey?: number | undefined;
+      auroraSteps?: number | undefined;
     }) {
       state.set(w.sky, w.hours, w.seed ?? 0, w.date, w.lat);
       travelled = w.journey ?? 0;
       r.rays = w.sky?.rays ?? 0;
+      r.auroraSteps = w.auroraSteps ?? 12;
     },
     /** the journey alone moved (it drifts every frame): only the stars' eye changes, nothing is resolved again */
     setJourney(journey: number) {

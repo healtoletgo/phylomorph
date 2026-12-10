@@ -43,6 +43,7 @@ export function createSkyRenderer(
   onReady: (ok: boolean) => void,
   onVariant: () => void = () => {}, // a weather class's own program has linked: the next frame draws with it
 ) {
+  let auroraSteps = 12; // how many altitude steps the aurora is marched in: the tier's
   let rays = 0; // how much of the sky's light is drawn as rays: the clouds are drawn apart first, then the rays and the rest over them
   let ready = false;
   const variants = new Map<string, Program>();
@@ -267,6 +268,7 @@ export function createSkyRenderer(
     gl.uniform2f(u('u_radiant'), Math.asin(Math.min(1, Math.max(-1, row(1)))), Math.atan2(row(0), row(2)));
     gl.uniformMatrix3fv(u('u_toEq'), false, H); // horizon -> equatorial: the columns are the rows' east, up, north
     gl.uniform1f(u('u_aurora'), ce.aurora);
+    gl.uniform1f(u('u_auroraSteps'), auroraSteps);
     gl.uniform3f(u('u_seed'), s.streams[0], s.streams[1], 0);
     gl.uniform1f(u('u_contrails'), s.contrails);
     gl.uniform1f(u('u_rays'), rays);
@@ -281,6 +283,9 @@ export function createSkyRenderer(
     /** some program is still compiling (a picture taken now may be drawn with the full program, not the sky's own) */
     get pending(): boolean {
       return [...full, ...variants.values()].some((p) => !p.ready && p.b.state !== 'failed');
+    },
+    set auroraSteps(v: number) {
+      auroraSteps = Math.max(4, Math.round(v));
     },
     get rays() {
       return rays;

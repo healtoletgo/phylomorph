@@ -268,6 +268,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
       note(`there is no weather called "${name}": the sky is drawn as clear`);
     sky.set({
       sky: gov.knobs.rays ? c : { ...c, rays: 0 },
+      auroraSteps: gov.knobs.aurora,
       hours: last?.time ?? 12,
       seed: last?.seed ?? 0,
       date: last?.date,
