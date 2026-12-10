@@ -7,7 +7,7 @@
     starKeepA = starKeep(h, starGate, u_sky.x);
     float starWide;
     float mwGate;
-    sky += starLight(rd, vec3(0.0), h, starGate, u_sky.x, u_sky.y, u_time, PX_ANGLE(rd), false, starWide, mwGate);
+    sky += starLight(rd, vec3(0.0), h, starGate, u_sky.x, u_sky.y, u_time, PX_ANGLE(rd), true, starWide, mwGate);
     wide = max(wide, starWide);
 
     // ── Aurora ──

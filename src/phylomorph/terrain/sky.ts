@@ -49,6 +49,7 @@ export function createSky(
   canvas: HTMLCanvasElement,
   onReady: (ok: boolean) => void,
   onStars: () => void = () => {},
+  part: <T>(name: string, f: () => T) => T = (_, f) => f(), // the bench's timing of the night sky's parts
 ) {
   const created = performance.now();
   let compileMs = 0; // from here to the library's program linked (the first frame's wait)
@@ -62,7 +63,7 @@ export function createSky(
   );
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); // the library sets 1 for its noise textures
   const state = createSkyState(); // resolved once in set()
-  const stars = createStars(gl, r.noise, onStars);
+  const stars = createStars(gl, onStars, part);
   let starCam = [0, 0, 1, 1]; // yaw, pitch, fov, aspect of the last frame's sky target: the water projects the reflected ray with it
   let travelled = 0; // the journey, degrees round the loop: where the stars are seen from
   let clock = 0; // the frame's own seconds, as draw is given them
@@ -229,23 +230,25 @@ export function createSky(
       st.h = h;
       starCam = [cam.yaw, cam.pitch, cam.fov, w / h];
       const ce = state.current.celestial;
-      if (night) stars.draw(cam, w, h, state.current.horizon, ce.bortle, travelled); // the sea's reflection reads this one (blurred)
+      if (night) part('sky.reflect', () => stars.draw(cam, w, h, state.current.horizon, ce.bortle, travelled)); // the sea's reflection reads this one (blurred)
       if (!show) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.depthMask(true);
         return;
       }
-      render(cam, w, h, target.fbo);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      gl.viewport(0, 0, cw, ch);
-      gl.useProgram(blit);
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, target.tex);
-      gl.uniform1i(blitU('uT'), 0);
-      gl.uniform1f(blitU('uFlip'), 0);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      part('sky.target', () => render(cam, w, h, target.fbo));
+      part('sky.blit', () => {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.viewport(0, 0, cw, ch);
+        gl.useProgram(blit);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, target.tex);
+        gl.uniform1i(blitU('uT'), 0);
+        gl.uniform1f(blitU('uFlip'), 0);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      });
       // the crisp stars at the canvas's pixels, each as much as the sky's alpha lets through
-      if (night) stars.drawCrisp(cam, cw, ch, state.current.horizon, ce.bortle, ce.milkyWay, travelled, target.tex);
+      if (night) stars.drawCrisp(cam, cw, ch, state.current.horizon, ce.bortle, travelled, target.tex);
       gl.depthMask(true);
     },
     state() {

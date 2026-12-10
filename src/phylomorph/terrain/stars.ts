@@ -3,7 +3,7 @@
 //    shimmer as the view pans: its total light stays steady while its peak moves between pixels); brightness is the intensity, not the size; only the very
 //    brightest (magnitude under 0) have a slight glow. The sky pass decides how much starlight gets through at each pixel (night, cloud, haze, the skyline: its target's alpha,
 //    sky/stars.glsl `starKeep`); each fragment multiplies by that, sampled smoothly, so a star stays crisp while a cloud still hides it. The fine grain of the Milky Way
-//    (sky/stars.glsl `starGrain`) is drawn the same way in a full-screen pass at the canvas's pixels.
+//    (sky/stars.glsl `starGrain`) is not here: it is faint texture, drawn in the sky's own target (a full-screen pass at the canvas's pixels cost 1 to 2 ms on a phone).
 //  - blurred: into a texture the size of the sky's target, linear light, for the sea's reflection (water.frag.glsl reads it at the reflected ray's place on screen,
 //    through its own gates): a ripple blurs it anyway.
 // The eye is at `journey` degrees round the loop (journey.ts): each star is seen from there (its place and its brightness by distance). The solar system travels as one:
@@ -12,8 +12,6 @@
 import { locations, made, program } from './gl.ts';
 import { eyeAt } from './journey.ts';
 import { complete, problem } from './problems.ts';
-import camera from './sky/camera.glsl';
-import { basics, noise, stars as starsGlsl } from './sky/shader.ts';
 
 // limiting magnitude by Bortle class 1..9
 const LIMIT = [7.6, 7.1, 6.6, 6.1, 5.6, 5.1, 4.6, 4.1, 4.0];
@@ -104,34 +102,6 @@ void main() {
   o = vec4(c, 1.0);
 }`;
 
-// the fine grain, full screen at the canvas's pixels: the sky's own star grain functions on the same rays, gated by the sky target's alpha
-const TRI = `#version 300 es
-out vec2 vUv;
-void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); vUv = p; gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
-const GRAIN = `#version 300 es
-precision highp float; precision highp sampler2D;
-in vec2 vUv; out vec4 o;
-uniform sampler2D uGate;
-uniform vec4 uCam; // yaw, pitch, fov (radians), aspect
-uniform vec2 uSize; // the canvas's size
-uniform vec2 uSky; // bortle, milky way
-${basics}
-${noise}
-${camera}
-${starsGlsl}
-${ENCODE_SRGB}
-void main() {
-  o = vec4(0.0, 0.0, 0.0, 1.0);
-  float keep = texture(uGate, vUv).a;
-  float deep = clamp((6.0 - uSky.x) / 5.0, 0.0, 1.0);
-  if (keep <= 0.0 || deep <= 0.0 || uSky.y < 0.001) return;
-  vec3 rd = viewRay(vUv * 2.0 - 1.0, uCam.x, uCam.y, uCam.z, uCam.w);
-  float bulge, rift, glow, base;
-  milkyWayBand(rd, uSky.y, bulge, rift, glow, base, true);
-  if (base < 0.02) return;
-  o = vec4(encodeSrgb(starGrain(rd, deep, base, rift, uCam.z / uSize.y) * keep), 1.0);
-}`;
-
 /** a catalogue file (stars.bin 830 KB, too big for the bundle; near.bin 73 KB), fetched once */
 async function load(file: string): Promise<Float32Array> {
   const res = await fetch(file); // beside the page, as built.txt
@@ -139,11 +109,13 @@ async function load(file: string): Promise<Float32Array> {
   return new Float32Array(await res.arrayBuffer());
 }
 
-export function createStars(gl: WebGL2RenderingContext, noiseTex: WebGLTexture, ready: () => void) {
+export function createStars(
+  gl: WebGL2RenderingContext,
+  ready: () => void,
+  part: <T>(name: string, f: () => T) => T = (_, f) => f(),
+) {
   const prog = program(gl, VS, FS, 'stars');
   const u = locations(gl, prog);
-  const grain = program(gl, TRI, GRAIN, 'star grain');
-  const ug = locations(gl, grain);
   const fbo = made(gl.createFramebuffer(), 'framebuffer');
   let tex: WebGLTexture | null = null;
   let size = [0, 0];
@@ -265,8 +237,8 @@ export function createStars(gl: WebGL2RenderingContext, noiseTex: WebGLTexture, 
       gl.disable(gl.BLEND);
     },
     /**
-     * adds the crisp stars and the fine grain to the framebuffer bound now (the canvas, cw x ch pixels, the sky just laid in it), each light multiplied by the
-     * alpha of `gate` (the sky's target) at its pixel: the camera, horizon matrix, sky (Bortle class, Milky Way) and journey as the sky was drawn with
+     * adds the crisp stars to the framebuffer bound now (the canvas, cw x ch pixels, the sky just laid in it), each light multiplied by the
+     * alpha of `gate` (the sky's target) at its pixel: the camera, horizon matrix, sky (Bortle class) and journey as the sky was drawn with
      */
     drawCrisp(
       cam: { yaw: number; pitch: number; fov: number },
@@ -274,7 +246,6 @@ export function createStars(gl: WebGL2RenderingContext, noiseTex: WebGLTexture, 
       ch: number,
       horizon: number[],
       bortle: number,
-      milkyWay: number,
       journey: number,
       gate: WebGLTexture,
     ) {
@@ -282,24 +253,11 @@ export function createStars(gl: WebGL2RenderingContext, noiseTex: WebGLTexture, 
       gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, gate);
-      if (bortle < 6 && milkyWay > 0.001) {
-        gl.useProgram(grain);
-        gl.uniform1i(ug('uGate'), 0);
-        gl.uniform1i(ug('u_noise'), 1);
-        gl.activeTexture(gl.TEXTURE1);
-        gl.bindTexture(gl.TEXTURE_2D, noiseTex);
-        gl.activeTexture(gl.TEXTURE0);
-        gl.uniform4f(ug('uCam'), cam.yaw, cam.pitch, cam.fov, cw / ch);
-        gl.uniform2f(ug('uSize'), cw, ch);
-        gl.uniform2f(ug('uSky'), bortle, milkyWay);
-        gl.uniformMatrix3fv(ug('u_toEq'), false, horizon); // the rows east, up, north are the columns of horizon -> equatorial
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
-      }
       if (sets.length) {
         common(cam, cw / ch, horizon, bortle, journey, true);
         gl.uniform1i(u('uGate'), 0);
         gl.uniform2f(u('uSize'), cw, ch);
-        drawSets();
+        part('sky.points', drawSets);
       }
       gl.disable(gl.BLEND);
     },

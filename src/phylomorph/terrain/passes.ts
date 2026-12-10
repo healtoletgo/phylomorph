@@ -125,6 +125,18 @@ export function createPasses(gl: WebGL2RenderingContext) {
         poll();
       }
     },
+    /** runs `f`, timed as `name` between fences while on, on the CPU clock only (a part of a pass that is itself timed: queries do not nest) */
+    part<T>(name: string, f: () => T): T {
+      if (!on) return f();
+      fence();
+      const t0 = performance.now();
+      try {
+        return f();
+      } finally {
+        fence();
+        addSync(name, performance.now() - t0);
+      }
+    },
     start() {
       on = true;
       waiting = [];

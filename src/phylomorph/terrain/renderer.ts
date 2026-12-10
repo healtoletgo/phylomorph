@@ -123,6 +123,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     () => {
       dirty = true; // the catalogue has arrived
     },
+    passes.part,
   );
   const frame = createFrame(lightAt(sky.current), airOf(sky.current)); // what a frame reads: the camera each frame, the light and air when the sky is set (applySky)
   let skyMoves = false; // the sky moves by itself

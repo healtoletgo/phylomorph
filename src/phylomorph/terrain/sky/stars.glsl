@@ -130,10 +130,10 @@ float milkyWayBand(vec3 rd, float amt, out float bulgeOut, out float riftOut,
 
 // The fine star grain (the second and third grids: the resolved crowd and the sand of the star clouds), ungated, linear: the band's own
 // grain only. deep (0..1) is how dark the site is, mwBase and mwRift the band's smooth profile and its rift (milkyWayBand). The water's
-// reflection takes it through starLight; the sky takes it from the crisp pass at the canvas's pixels (stars.ts), not from the sky's target.
+// reflection takes it through starLight; the sky takes it in its own target, at that target's pixels (the points of the catalogue are the crisp ones, stars.ts).
 vec3 starGrain(vec3 rd, float deep, float mwBase, float mwRift, float pxAngle) {
   vec3 light = vec3(0.0);
-  if (deep <= 0.0) return light;
+  if (deep <= 0.0 || mwBase < 0.02) return light; // out of the band there is none (both layers' amplitudes are zero below 0.02)
   rd = u_toEq * rd; // the celestial frame: the grain turns with the sky
   vec2 sg2 = starGrid(rd) * 158.0;
   vec2 cell2 = floor(sg2);
