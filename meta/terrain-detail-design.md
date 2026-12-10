@@ -334,3 +334,10 @@ The open questions (section 24), for this code:
 5. Stage 4: how relief shades, the ceiling for the land's frame cost on a phone (proposed 3 ms), and the memory (about 60 MB against 42 today, or about 48 with item 3).
 6. Stage 5: where colour comes from, before anything is built.
 7. Stage 0 needs his phone for two minutes.
+
+## Decided (Shawn, 2026-12-10)
+1. The words: footprint, scales, octave, resolved; and **relief** (the ink core's word), not roughness.
+2. Fine detail comes from the land's own last steps, found by the compiler and named in a note; no second land.
+3. and 5 (budget): levels 1-3 at 512 while touching (about 48 MB); the land's frame cost on a phone held under 3 ms by the governor, the fragment octaves dropped first.
+7. Stage 0: Shawn runs the bench on his phone when it is live.
+Open: 4 (rock: name, values, look, at stage 3); 5's relief shading (at stage 4); 6 (colour's source, before stage 5).

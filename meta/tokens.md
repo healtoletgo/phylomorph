@@ -68,3 +68,4 @@
 | 2026-12-10 | builder | audit batches 2 and 4: errors said, frame cheaper, still scene idles | 155,354 | 88 calls |
 | 2026-12-10 | builder | one notice kind (logged); address format v8 | 133,889 | 52 calls |
 | 2026-12-10 | builder | audit batch 5: structure (frame.ts, instrument.ts, renderer lays passes) | 232,446 | 119 calls |
+| 2026-12-10 | orin (fable) | terrain detail design | 191,591 | 29 calls |
