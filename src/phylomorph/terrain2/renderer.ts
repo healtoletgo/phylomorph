@@ -1,22 +1,6 @@
 // The renderer as plain calls in the page (no worker). One vocabulary: eye, view, level, place; metres; -Z north.
-export type Config = {
-  version?: number;
-  land?: unknown;
-  sea?: number;
-  sky?: unknown;
-  camera?: {
-    mode?: string;
-    distance?: number;
-    angle?: number;
-    x?: number;
-    z?: number;
-    yaw?: number;
-    pitch?: number;
-    time?: number;
-  };
-  [k: string]: unknown;
-};
-export type View = { yaw: number; pitch: number; fov: number };
+import type { Config, View } from './config.ts';
+
 export type Part = 'land' | 'sea' | 'place' | 'sky' | 'time';
 export type State = {
   phase: string;
@@ -27,12 +11,21 @@ export type State = {
 
 import { createLevels } from './levels.ts';
 import { createMesh } from './mesh.ts';
-import { lakes, peak } from './places.ts';
+import { lakes, type Place, peak } from './places.ts';
 
 const EYE = 1.7; // a standing person's eyes above the ground, metres
 const MAP_M = 4000; // the survey's width: the land round the middle
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+const resolve = (w: Config['place'], found: Place[]): { x: number; z: number; name?: string } => {
+  if (typeof w === 'string') {
+    const p = found.find((q) => q.label === w);
+    return { x: p?.x ?? 0, z: p?.z ?? 0, name: w };
+  }
+  const a = (w.angle * Math.PI) / 180;
+  return { x: w.distance * Math.cos(a), z: w.distance * Math.sin(a) };
+};
 
 export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) => void = () => {}) {
   const gl = canvas.getContext('webgl2', { antialias: false });
@@ -45,39 +38,46 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
   const mesh = createMesh(gl, levels.textures);
   let eye: [number, number, number] = [0, 0, 0];
   let places: State['places'] = [];
+  let svKey = '';
+  let sv: ReturnType<typeof levels.survey> | null = null;
 
-  /** a new world: survey, then the eye, then the stack (levels round the eye); the eye and the places stand on the finest ground */
+  /** a new world: survey, then the eye, then the stack (levels round the eye, the mesh baked from them); a place is a world, so moving is a new one */
   const world = (config: Config) => {
-    const c = config.camera ?? {};
-    const sea = config.sea ?? 0;
-    const sv = levels.survey(config.land, MAP_M);
-    const found = [peak(sv, sea), ...lakes(sv, sea)].filter((p) => p !== null);
-    const a = ((c.angle ?? 0) * Math.PI) / 180;
-    const ex = (c.distance ?? 0) * Math.cos(a);
-    const ez = (c.distance ?? 0) * Math.sin(a);
-    notes.length = 0;
-    notes.push(...sv.notes, ...levels.bake(config.land, [ex, ez]).notes);
-    const stand = (x: number, z: number) => Math.max(levels.sample([[x, z]])[0] as number, sea) + EYE;
-    const top = found.find((p) => p.label === 'peak');
-    if (top) {
-      // the drawn summit: the highest texel of the finest level within ~30 m
-      const pts: [number, number][] = [];
-      for (let dx = -30; dx <= 30; dx++) for (let dz = -30; dz <= 30; dz++) pts.push([top.x + dx, top.z + dz]);
-      const hs = levels.sample(pts);
-      let k = 0;
-      hs.forEach((v, i) => {
-        if (v > (hs[k] as number)) k = i;
-      });
-      [top.x, top.z] = pts[k] as [number, number];
+    const sea = config.sea;
+    const k = JSON.stringify(config.land);
+    if (!sv || k !== svKey) {
+      sv = levels.survey(config.land, MAP_M);
+      svKey = k;
     }
-    const at = (label: string, x: number, z: number, y = stand(x, z)) => ({ label, x, z, y });
-    const ground = levels.sample([[0, 0]])[0] as number;
-    places = [
-      at('centre', 0, 0),
-      ...found.map((p) => (p.label === 'peak' ? at(p.label, p.x, p.z) : at(p.label, p.x, p.z, sea + EYE))),
-      at('above', 0, 0, Math.max(ground, sea) + 2 * MAP_M),
-    ];
-    eye = [ex, stand(ex, ez), ez];
+    const found = [peak(sv, sea), ...lakes(sv, sea)].filter((p) => p !== null);
+    const at = resolve(config.place, found);
+    notes.length = 0;
+    notes.push(...sv.notes, ...levels.bake(config.land, [at.x, at.z]).notes);
+    if (at.name === 'peak') {
+      // the drawn summit: the highest texel of the finest level within ~30 m, now that the levels are baked round the peak
+      const pts: [number, number][] = [];
+      for (let dx = -30; dx <= 30; dx++) for (let dz = -30; dz <= 30; dz++) pts.push([at.x + dx, at.z + dz]);
+      const hs = levels.sample(pts);
+      let j = 0;
+      hs.forEach((v, i) => {
+        if (v > (hs[j] as number)) j = i;
+      });
+      [at.x, at.z] = pts[j] as [number, number];
+      const top = found.find((p) => p.label === 'peak');
+      if (top) [top.x, top.z] = [at.x, at.z];
+      levels.bake(config.land, [at.x, at.z]);
+    }
+    const spots = [{ label: 'centre', x: 0, z: 0 }, ...found, { label: 'above', x: 0, z: 0 }];
+    const ground = levels.sample([...spots.map((p) => [p.x, p.z] as [number, number]), [at.x, at.z]]);
+    const stand = (i: number) => Math.max(ground[i] as number, sea) + EYE;
+    const lake = (p: Place) => p.label.startsWith('lake');
+    places = spots.map((p, i) => ({
+      ...p,
+      y: p.label === 'above' ? Math.max(ground[0] as number, sea) + 2 * MAP_M : lake(p) ? sea + EYE : stand(i),
+    }));
+    const named = places.find((p) => p.label === at.name);
+    eye = [at.x, named ? named.y : stand(spots.length), at.z];
+    mesh.bake([at.x, at.z]);
   };
 
   const draw = () => {
@@ -89,36 +89,34 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
       canvas.height = h;
     }
     gl.clearColor(0, 0, 0, 1); // black until the sky stage
-    mesh.draw(eye, view, levels.org(), w, h);
+    mesh.draw(eye[1], view, w, h);
+  };
+
+  /** keeps the last config and records what changed against it */
+  const setConfig = (config: Config): Part[] => {
+    const next: [Part, unknown, unknown][] = [
+      ['land', config.land, last?.land],
+      ['sea', config.sea, last?.sea],
+      ['place', config.place, last?.place],
+      ['sky', config.sky, last?.sky],
+      ['time', config.time, last?.time],
+    ];
+    changed = next.filter(([, a, b]) => !last || !same(a, b)).map(([n]) => n);
+    last = config;
+    if (changed.includes('land') || changed.includes('place')) world(config);
+    draw();
+    return changed;
   };
 
   return {
-    /** keeps the last config and records what changed against it */
-    setConfig(config: Config): Part[] {
-      const c = config.camera ?? {};
-      const p = last?.camera ?? {};
-      const next: [Part, unknown, unknown][] = [
-        ['land', config.land, last?.land],
-        ['sea', config.sea, last?.sea],
-        ['place', [c.mode, c.distance, c.angle], [p.mode, p.distance, p.angle]],
-        ['sky', config.sky, last?.sky],
-        ['time', c.time, p.time],
-      ];
-      changed = next.filter(([, a, b]) => !last || !same(a, b)).map(([k]) => k);
-      last = config;
-      if (changed.includes('land') || changed.includes('place')) world(config);
-      draw();
-      return changed;
-    },
+    setConfig,
     setView(v: View) {
       view = v;
       draw();
     },
-    /** moves the eye to a place by its label (the levels stay where they were baked) */
+    /** a place by its label is a new world: the same config with that place */
     go(label: string) {
-      const p = places.find((q) => q.label === label);
-      if (p) eye = [p.x, p.y, p.z];
-      draw();
+      if (last) setConfig({ ...last, place: label });
     },
     tris: mesh.tris,
     sample(points: [number, number][]): number[] {

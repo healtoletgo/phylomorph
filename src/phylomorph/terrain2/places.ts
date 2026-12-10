@@ -1,6 +1,6 @@
 // Places found in a survey (the land baked land-centred): the peak nearest the middle and the bodies of water, nearest first.
 export type Survey = { h: Float32Array; res: number; ext: number };
-export type Spot = { label: string; x: number; z: number };
+export type Place = { label: string; x: number; z: number };
 
 const at = (s: Survey, i: number, j: number) => ({
   x: ((i + 0.5) / s.res - 0.5) * s.ext,
@@ -8,7 +8,7 @@ const at = (s: Survey, i: number, j: number) => ({
 });
 
 /** the nearest top: a texel higher than all within 5% of the span, in the upper half of the heights above the sea, inside the disc */
-export function peak(s: Survey, sea: number): Spot | null {
+export function peak(s: Survey, sea: number): Place | null {
   const { h, res } = s;
   const w = Math.max(2, Math.round(res * 0.05));
   let hmax = sea;
@@ -31,7 +31,7 @@ export function peak(s: Survey, sea: number): Spot | null {
 }
 
 /** each lake (cells under the sea inside the disc, joined four ways; over 0.2% of the survey), its middle the wettest cell farthest from shore, nearest first */
-export function lakes(s: Survey, sea: number): Spot[] {
+export function lakes(s: Survey, sea: number): Place[] {
   const { h, res } = s;
   const n = res * res;
   const wet = new Uint8Array(n);

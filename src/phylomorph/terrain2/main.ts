@@ -1,33 +1,33 @@
 // terrain2: the page. The sky is black until the sky stage; the config comes from the address as terrain/ reads it.
-import '../terrain/migrate.js';
 import { TEMPLATES } from '../terrain/templates.js';
-import { type Config, createRenderer } from './renderer.ts';
+import { toConfig } from './config.ts';
+import { createRenderer } from './renderer.ts';
 
 const marks: [string, number][] = [];
 const mark = (name: string) => marks.push([name, Math.round(performance.now())]);
 mark('start');
 
-type Win = Window & Record<string, unknown> & { migrateConfig?: (c: Config, notes: string[]) => Config };
-const w = window as unknown as Win;
+const w = window as unknown as Window & Record<string, unknown>;
 
-const readConfig = (): Config => {
+const readConfig = () => {
   const m = /^#c=(.*)$/.exec(location.hash);
-  let c: Config | null = null;
+  let c: Record<string, unknown> | null = null;
   if (m?.[1]) {
     try {
       c = JSON.parse(decodeURIComponent(m[1]));
     } catch {}
   }
   if (c && (c['base'] || c['steps'])) c = null; // an old hash (the earlier language) is ignored
-  if (c && (c.version === undefined || c.version < 6)) c = w.migrateConfig?.(c, []) ?? c;
-  return c ?? { ...(TEMPLATES[0]?.config as unknown as Config), camera: { mode: 'walk', yaw: 0, pitch: 3 } };
+  return toConfig(
+    (c ?? { ...TEMPLATES[0]?.config, camera: { mode: 'walk', yaw: 0, pitch: 3 } }) as Parameters<typeof toConfig>[0],
+  );
 };
 
 const canvas = document.getElementById('c') as HTMLCanvasElement;
 const r = createRenderer(canvas, mark);
-r.setConfig(readConfig());
-const cam = readConfig().camera ?? {};
-let view = { yaw: cam.yaw ?? 0, pitch: cam.pitch ?? 0, fov: 50 };
+const start = readConfig();
+r.setConfig(start.config);
+let view = { ...start.view, fov: 50 };
 /** the page owns the view: every change is clamped here and sent whole */
 const look = (v: Partial<typeof view>) => {
   view = { ...view, ...v };

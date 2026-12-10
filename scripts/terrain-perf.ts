@@ -154,7 +154,7 @@ type Side = {
 // ms to bake every level: terrain/ from its 'water' mark to 'levels', terrain2 from 'start' to its last level
 const bakeMs = (m: [string, number][], old: boolean) => {
   const at = (n: string) => m.find((x) => x[0] === n)?.[1] ?? Number.NaN;
-  return old ? at('levels') - at('water') : at('level 9') - at('start');
+  return old ? at('levels') - at('water') : at('levels') - at('start');
 };
 const PHONE = process.argv.includes('--phone') ? ['--phone', '--cpu', '4'] : [];
 const runSide = (page: string, cfg: object, out: string, tag: string) =>

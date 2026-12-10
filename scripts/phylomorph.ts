@@ -122,7 +122,7 @@ export async function buildPhylomorph(): Promise<string[]> {
       return { key, path, page };
     }),
   );
-  // terrain2 is bundled: GLSL by the text loader; the old terrain's two script files get an export (templates) or are run for effect (migrate)
+  // terrain2 is bundled: GLSL by the text loader; the old terrain's two script files (classic scripts there) get their export here
   const t2 = join(DOCS, 'terrain2');
   mkdirSync(t2, { recursive: true });
   await build({
@@ -133,20 +133,20 @@ export async function buildPhylomorph(): Promise<string[]> {
     target: 'es2022',
     legalComments: 'none',
     loader: { '.glsl': 'text' },
-    define: { __BUILT__: JSON.stringify(new Date().toISOString()) },
+    define: { __BUILT__: JSON.stringify(BUILT) },
     minifyWhitespace: true,
     plugins: [
       {
-        name: 'templates',
+        name: 'terrain-scripts',
         setup(b) {
-          b.onLoad({ filter: /terrain[\\/]migrate\.js$/ }, (a) => ({
-            contents: readFileSync(a.path, 'utf8').replace('else module.exports = { migrateConfig };', ''),
-            loader: 'js',
-          }));
-          b.onLoad({ filter: /terrain[\\/]templates\.js$/ }, (a) => ({
-            contents: `${readFileSync(a.path, 'utf8')}\nexport { TEMPLATES };`,
-            loader: 'js',
-          }));
+          const adapt = (filter: RegExp, to: (src: string) => string) =>
+            b.onLoad({ filter }, (a) => ({ contents: to(readFileSync(a.path, 'utf8')), loader: 'js' }));
+          adapt(/terrain[\\/]templates\.js$/, (s) => `${s}\nexport { TEMPLATES };`);
+          adapt(/terrain[\\/]migrate\.js$/, (s) =>
+            s
+              .replace(/^\(function \(\) \{/m, 'export const migrateConfig = (function () {')
+              .replace(/^ {2}if \(typeof window .*$/m, '  return migrateConfig;'),
+          );
         },
       },
     ],
