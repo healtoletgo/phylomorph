@@ -3,9 +3,9 @@
 // Frame time is the GPU's (a timer query, where the device has one) or else the interval between frames drawn back to back.
 import { note } from './problems.ts';
 
-export type Tier = { dpr: number; sky: number; fall: number; rays: boolean };
+export type Knobs = { dpr: number; sky: number; fall: number; rays: boolean };
 /** the knobs terrain has: the canvas pixel ratio cap, the sky's share of the canvas, the share of the rain and snow particles, the sky's light rays */
-export const TIERS: Tier[] = [
+export const TIERS: Knobs[] = [
   { dpr: 1.5, sky: 0.55, fall: 1, rays: true },
   { dpr: 1.25, sky: 0.45, fall: 0.5, rays: false },
   { dpr: 1, sky: 0.35, fall: 0.25, rays: false },
@@ -81,8 +81,8 @@ export function createGovernor(gl: WebGL2RenderingContext, touch: boolean, chang
     get tier() {
       return tier;
     },
-    get knobs(): Tier {
-      return TIERS[tier] as Tier;
+    get knobs(): Knobs {
+      return TIERS[tier] as Knobs;
     },
     get pinned() {
       return pinned;

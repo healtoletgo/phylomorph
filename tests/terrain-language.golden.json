@@ -825,7 +825,7 @@
     "view": {
       "yaw": 12.5,
       "pitch": 3,
-      "fov": 41.5
+      "zoom": 41.5
     },
     "notes": [],
     "compile": {
@@ -857,7 +857,7 @@
     "view": {
       "yaw": 1,
       "pitch": -5,
-      "fov": 60
+      "zoom": 60
     },
     "notes": [],
     "compile": {
@@ -944,7 +944,7 @@
     "view": {
       "yaw": 12.5,
       "pitch": 3,
-      "fov": 41.5
+      "zoom": 41.5
     },
     "notes": [],
     "compile": {

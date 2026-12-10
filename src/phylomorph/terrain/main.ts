@@ -65,7 +65,7 @@ const apply = (patch: Partial<Config>, building = false) => {
   const run = () => {
     r.setConfig(config);
     sheet.refresh();
-    chrome();
+    instruments();
     save();
     if (building) dismiss('hint');
   };
@@ -73,9 +73,8 @@ const apply = (patch: Partial<Config>, building = false) => {
   notice('hint', 'Building...', { ms: 60000 });
   requestAnimationFrame(() => setTimeout(run, 30));
 };
-let view = { fov: 50, ...start.view };
+let view = { zoom: 50, ...start.view };
 /** the address holds the config and the view, ~300 ms after the last change: a reload keeps them and the address is a link */
-let chrome = () => {}; // the compass and the strip draw when the page tells them (set below)
 let saved = 0;
 const save = () => {
   clearTimeout(saved);
@@ -97,12 +96,12 @@ const snapshot = () => {
     ...(config.seed ? { seed: config.seed } : {}),
     sky: config.sky,
     place: typeof p === 'string' ? p : { distance: round(p.distance, 1), angle: round(p.angle) },
-    view: { yaw: round(view.yaw), pitch: round(view.pitch), zoom: round(view.fov, 1) },
+    view: { yaw: round(view.yaw), pitch: round(view.pitch), zoom: round(view.zoom, 1) },
     when: { date: config.date, time: round(config.time, 3), lat: round(config.lat, 2) },
     journey: round(config.journey, 2),
   };
 };
-// The zoom (view.fov) is the degrees across the shorter side of the window: one scale (pixels to a degree at the middle) whatever the view's
+// The zoom (view.zoom) is the degrees across the shorter side of the window: one scale (pixels to a degree at the middle) whatever the view's
 // shape, so turning a phone, opening the sheet or resizing shows more or less at the sides and nothing changes size. The widest the view's
 // wider side may span (WIDEST, no fish eye) limits what is drawn, and a zoom by the user; never the zoom itself on a turn.
 const tanHalf = (deg: number) => Math.tan((deg * Math.PI) / 360);
@@ -111,8 +110,8 @@ const ref = () => Math.max(1, Math.min(innerWidth, innerHeight));
 /** the widest zoom this view allows */
 const widest = () => fromTanHalf((tanHalf(WIDEST) * ref()) / Math.max(1, canvas.clientWidth, canvas.clientHeight));
 /** the view's height in degrees at zoom `f` */
-const tallAt = (f: number) => fromTanHalf((tanHalf(Math.min(f, widest())) * canvas.clientHeight) / ref());
-const drawnFov = () => tallAt(view.fov);
+const fovAt = (f: number) => fromTanHalf((tanHalf(Math.min(f, widest())) * canvas.clientHeight) / ref());
+const fovNow = () => fovAt(view.zoom);
 /** the page owns the view: every change is clamped here and sent whole */
 const above = () => config.place === 'above';
 /** the closest zoom: from Above, a few metres of land across the screen; on the ground, a telephoto */
@@ -145,7 +144,7 @@ const refocus = () => {
   if (!above()) return;
   const g = gaze();
   if (!g) return;
-  const across = 2 * g[2] * tanHalf(drawnFov());
+  const across = 2 * g[2] * tanHalf(fovNow());
   if (Math.hypot(g[0] - focusAt[0], g[1] - focusAt[1]) < 0.15 * across + 1) return;
   focusAt = [g[0], g[1]];
   r.focus(g[0], g[1]);
@@ -154,17 +153,16 @@ const look = (v: Partial<typeof view>) => {
   if (bad(v, 'the view')) return view;
   view = { ...view, ...v };
   view.pitch = Math.min(89, Math.max(-89, view.pitch));
-  if (v.fov !== undefined) view.fov = Math.min(widest(), Math.max(closest(), view.fov));
-  r.setView({ ...view, fov: drawnFov() });
-  chrome();
+  if (v.zoom !== undefined) view.zoom = Math.min(widest(), Math.max(closest(), view.zoom));
+  r.setView({ yaw: view.yaw, pitch: view.pitch, fov: fovNow() });
+  instruments();
   save();
   clearTimeout(focusTimer);
   if (above()) focusTimer = window.setTimeout(refocus, 250);
   return view;
 };
-look({});
 const rad = 180 / Math.PI;
-const perRad = () => drawnFov() / canvas.clientHeight; // degrees a pixel of drag turns the view: the land follows the finger
+const perRad = () => fovNow() / canvas.clientHeight; // degrees a pixel of drag turns the view: the land follows the finger
 const touches = new Map<number, [number, number]>();
 canvas.addEventListener('pointerdown', (e) => {
   canvas.setPointerCapture(e.pointerId);
@@ -179,7 +177,7 @@ canvas.addEventListener('pointermove', (e) => {
   const now = [...touches.values()];
   if (now.length === 2) {
     const d = (p: typeof was) => Math.hypot((p[0]?.[0] ?? 0) - (p[1]?.[0] ?? 0), (p[0]?.[1] ?? 0) - (p[1]?.[1] ?? 0));
-    if (d(now) > 0) look({ fov: (Math.min(view.fov, widest()) * d(was)) / d(now) });
+    if (d(now) > 0) look({ zoom: (Math.min(view.zoom, widest()) * d(was)) / d(now) });
   } else look({ yaw: view.yaw - (e.clientX - a[0]) * perRad(), pitch: view.pitch + (e.clientY - a[1]) * perRad() });
 });
 for (const t of ['pointerup', 'pointercancel'] as const)
@@ -211,13 +209,13 @@ function wholeLand() {
   r.move(null);
   focusAt = [0, 0];
   r.focus(0, 0);
-  look({ pitch: -89, fov: widest() });
+  look({ pitch: -89, zoom: widest() });
 }
 /** from Above, the bar tilts the land: the eye swings round the ground it looks at, at the same distance, and looks at it still */
-function tiltLand(pitch: number, tall: number) {
+function tiltLand(pitch: number, fov: number) {
   const g = gaze();
   if (!g) {
-    look({ fov: fovForTall(tall) });
+    look({ zoom: zoomFor(fov) });
     return;
   }
   const p = (Math.max(-89.5, Math.min(-10, pitch)) * Math.PI) / 180;
@@ -230,13 +228,13 @@ function tiltLand(pitch: number, tall: number) {
   const drop = (s * s) / (2 * R_EARTH);
   const seen = -Math.atan2(eye[1] - (h - drop), s) * rad;
   r.move(eye);
-  look({ pitch: seen, fov: fovForTall(tall) });
+  look({ pitch: seen, zoom: zoomFor(fov) });
 }
 function home() {
   const s = r.skyNow();
   const up = s.sunElevation > 0 ? s.sunBearing : s.moonElevation > 0 ? s.moonBearing : view.yaw;
-  const fov = widest();
-  const pitch = Math.atan(tanHalf(tallAt(fov)) / 3) * rad;
+  const zoom = widest();
+  const pitch = Math.atan(tanHalf(fovAt(zoom)) / 3) * rad;
   const from = { ...view };
   const by = wrapDeg(up - from.yaw);
   const t0 = performance.now();
@@ -246,7 +244,7 @@ function home() {
     look({
       yaw: from.yaw + by * e,
       pitch: from.pitch + (pitch - from.pitch) * e,
-      fov: from.fov + (fov - from.fov) * e,
+      zoom: from.zoom + (zoom - from.zoom) * e,
     });
     if (k < 1) homing = requestAnimationFrame(go);
   };
@@ -256,7 +254,7 @@ canvas.addEventListener(
   'wheel',
   (e) => {
     e.preventDefault(); // also a trackpad pinch (ctrl + wheel): the scene zooms, the page does not
-    look({ fov: Math.min(view.fov, widest()) * Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.001)) });
+    look({ zoom: Math.min(view.zoom, widest()) * Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.001)) });
   },
   { passive: false },
 );
@@ -268,8 +266,8 @@ addEventListener('keydown', (e) => {
   else if (k === 'ArrowRight') look({ yaw: view.yaw + 3 });
   else if (k === 'ArrowUp') look({ pitch: view.pitch + 3 });
   else if (k === 'ArrowDown') look({ pitch: view.pitch - 3 });
-  else if (k === '+' || k === '=') look({ fov: Math.min(view.fov, widest()) / 1.1 });
-  else if (k === '-') look({ fov: Math.min(view.fov, widest()) * 1.1 });
+  else if (k === '+' || k === '=') look({ zoom: Math.min(view.zoom, widest()) / 1.1 });
+  else if (k === '-') look({ zoom: Math.min(view.zoom, widest()) * 1.1 });
 });
 addEventListener('resize', () => {
   look({}); // a turned phone: the zoom stays, the screen's height in degrees changes
@@ -295,21 +293,22 @@ const strip = createTimeStrip({
   journey: () => config.journey,
   setJourney: (deg) => apply({ journey: deg }),
 });
-/** the zoom that makes the view `tall` degrees high */
-const fovForTall = (tall: number) => fromTanHalf((tanHalf(tall) * ref()) / Math.max(1, canvas.clientHeight));
+/** the zoom that makes the view `fov` degrees high */
+const zoomFor = (fov: number) => fromTanHalf((tanHalf(fov) * ref()) / Math.max(1, canvas.clientHeight));
 const tilt = createTilt({
   pitch: () => view.pitch,
-  tall: drawnFov,
-  range: () => [tallAt(closest()), tallAt(widest())],
+  fov: fovNow,
+  range: () => [fovAt(closest()), fovAt(widest())],
   hour: () => config.time,
-  set: (pitch, tall) => (above() ? tiltLand(pitch, tall) : look({ pitch, fov: fovForTall(tall) })),
+  set: (pitch, fov) => (above() ? tiltLand(pitch, fov) : look({ pitch, zoom: zoomFor(fov) })),
 });
-chrome = () => {
+/** the compass, the strip and the tilt draw when the page tells them */
+const instruments = () => {
   compass.update();
   strip.update();
   tilt.update();
 };
-chrome();
+look({});
 const sheet = createSheet({
   config: () => config,
   setSky: (sky: NonNullable<SkyConfig>) => apply({ sky }),
@@ -318,11 +317,11 @@ const sheet = createSheet({
   moonAgeOn: (date) => heaven(date, config.time, config.lat).moon.age,
   go: (label) => {
     if (label === 'above')
-      look({ pitch: -89, fov: widest() }); // straight down, the widest zoom: the whole land in view
+      look({ pitch: -89, zoom: widest() }); // straight down, the widest zoom: the whole land in view
     else if (view.pitch < -20) look({ pitch: 3 });
     focusAt = [0, 0]; // a new world: its detail round its own place
     apply({ place: label }, true);
-    look({ fov: view.fov }); // off Above, the ground's closest zoom again
+    look({ zoom: view.zoom }); // off Above, the ground's closest zoom again
   },
   places: () => r.state().places.map((p) => p.label),
   built: __BUILT__,

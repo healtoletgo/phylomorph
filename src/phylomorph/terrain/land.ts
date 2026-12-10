@@ -41,7 +41,7 @@ const drawIn = (q: Num, a: number, b: number, u: number): number => {
   return q.step >= 1 && !q.polar ? Math.round(v) : v;
 };
 // ranged values are drawn from the step's own seed and its place (index) in its list; the placing values (polar) draw last
-function resolve(st: Step, idx: number, salt = 0): Step {
+function drawRanges(st: Step, idx: number, salt = 0): Step {
   const ps = stepParams(st).filter((q): q is Num => q.kind === 'num' && isRange(valueIn(st, q)));
   if (!ps.length) return st;
   ps.sort((p, q) => Number(!!p.polar) - Number(!!q.polar));
@@ -200,7 +200,7 @@ export function compile(land: Land): Compiled {
       return id;
     };
     list.forEach((st0, k) => {
-      let st = resolve(st0, k, salt);
+      let st = drawRanges(st0, k, salt);
       if (centred && k === 0 && (st.op === 'cone' || st.op === 'island')) st = { ...st, distance: 0, angle: 0 };
       const def = opOf(st.op);
       if (!def) {
@@ -327,7 +327,7 @@ export function compile(land: Land): Compiled {
         });
       } else if (['blend', 'regions', 'multiply', 'mask'].includes(st.op)) {
         const w0 = st.with?.[0]?.[0];
-        const dh = w0 ? num(valueAt(resolve(w0, 0, salt), 'height'), 1) : 1;
+        const dh = w0 ? num(valueAt(drawRanges(w0, 0, salt), 'height'), 1) : 1;
         const f = landFn(st.with?.[0] ?? []);
         const [u] = values(st, [dh > 0 ? dh : 1]);
         if (st.op === 'blend') body.push(`h = mix(h, ${f}(xz), ${u}[0]);`);

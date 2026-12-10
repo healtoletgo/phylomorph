@@ -43,7 +43,7 @@ const landOf = (c: Config) => {
   return landFor;
 };
 
-const resolve = (w: Config['place'], found: Place[]): { x: number; z: number; name?: string } => {
+const placeOf = (w: Config['place'], found: Place[]): { x: number; z: number; name?: string } => {
   if (typeof w === 'string') {
     const p = found.find((q) => q.label === w);
     if (!p && w !== 'centre' && w !== 'above') note(`there is no "${w}" on this land: the eye stays at the centre`);
@@ -163,7 +163,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     for (const v of sv.h) if (v < low) low = v;
     seaShows = sea > low;
     const found = [peak(sv, sea), ...lakes(sv, sea)].filter((p) => p !== null);
-    const at = resolve(config.place, found);
+    const at = placeOf(config.place, found);
     notes.length = 0;
     notes.push(...sv.notes, ...levels.bake(land, [at.x, at.z]).notes);
     if (at.name === 'peak') {

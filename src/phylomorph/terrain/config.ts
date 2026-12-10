@@ -36,7 +36,7 @@ export const widestFov = (aspect: number) =>
 /** the renderer's config, and the view the config asked for */
 export function toConfig(raw: unknown): {
   config: Config;
-  view: Pick<View, 'yaw' | 'pitch'> & Partial<Pick<View, 'fov'>>;
+  view: Pick<View, 'yaw' | 'pitch'> & { zoom?: number };
   notes: string[];
 } {
   const notes: string[] = [];
@@ -68,7 +68,7 @@ export function toConfig(raw: unknown): {
       ...where,
       journey: Number.isFinite(journey) ? ((journey % 360) + 360) % 360 : 0,
     },
-    view: { yaw: v.yaw ?? 0, pitch: v.pitch ?? 0, ...(v.zoom === undefined ? {} : { fov: v.zoom }) },
+    view: { yaw: v.yaw ?? 0, pitch: v.pitch ?? 0, ...(v.zoom === undefined ? {} : { zoom: v.zoom }) },
     notes,
   };
 }

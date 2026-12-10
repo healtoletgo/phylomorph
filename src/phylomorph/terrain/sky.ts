@@ -81,7 +81,7 @@ export function createSky(
     complete(gl, 'sky target');
     return { tex: tex as WebGLTexture, fbo: fbo as WebGLFramebuffer, w, h };
   };
-  let band = target2d(1, 1);
+  let target = target2d(1, 1);
   const face = target2d(CUBE_PX, CUBE_PX); // a face is drawn here, then flipped into the cube (the cube's rows run from the top)
 
   const cube = gl.createTexture() as WebGLTexture;
@@ -209,10 +209,10 @@ export function createSky(
       const k = Math.min(1, scale);
       const w = Math.max(1, Math.round(cw * k));
       const h = Math.max(1, Math.round(ch * k));
-      if (band.w !== w || band.h !== h) {
-        gl.deleteTexture(band.tex);
-        gl.deleteFramebuffer(band.fbo);
-        band = target2d(w, h);
+      if (target.w !== w || target.h !== h) {
+        gl.deleteTexture(target.tex);
+        gl.deleteFramebuffer(target.fbo);
+        target = target2d(w, h);
       }
       st.k = k;
       st.w = w;
@@ -225,17 +225,17 @@ export function createSky(
         gl.depthMask(true);
         return;
       }
-      render(cam, w, h, band.fbo);
+      render(cam, w, h, target.fbo);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, cw, ch);
       gl.useProgram(blit);
       gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, band.tex);
+      gl.bindTexture(gl.TEXTURE_2D, target.tex);
       gl.uniform1i(blitU('uT'), 0);
       gl.uniform1f(blitU('uFlip'), 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       // the crisp stars at the canvas's pixels, each as much as the sky's alpha lets through
-      if (night) stars.drawCrisp(cam, cw, ch, state.current.horizon, ce.bortle, ce.milkyWay, travelled, band.tex);
+      if (night) stars.drawCrisp(cam, cw, ch, state.current.horizon, ce.bortle, ce.milkyWay, travelled, target.tex);
       gl.depthMask(true);
     },
     /** what the sea reads of the sky: the clock, wind, rain, cloud cover, the star field's gate (deep night) and the sun's visibility */

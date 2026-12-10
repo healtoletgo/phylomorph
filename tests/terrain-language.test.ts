@@ -229,7 +229,7 @@ test('version 7 and its version 8 form read the same', () => {
   assert.deepEqual(a.config, b.config);
   assert.deepEqual(a.view, b.view);
   assert.deepEqual(a.notes, b.notes);
-  assert.deepEqual(a.view, { yaw: 12.5, pitch: 3, fov: 41.5 });
+  assert.deepEqual(a.view, { yaw: 12.5, pitch: 3, zoom: 41.5 });
   assert.ok(Math.abs(a.config.journey - 123.4) < 1e-9);
   assert.equal(a.config.time, 21.25);
   assert.equal(sha(m.compile(a.config.land).passes), sha(m.compile(b.config.land).passes));

@@ -6,11 +6,11 @@ import { clamp, el, GOLD, sized } from './ui.ts';
 
 type Source = {
   pitch: () => number; // degrees, up positive
-  tall: () => number; // the view's height, degrees
+  fov: () => number; // the view's height, degrees
   range: () => [number, number]; // the least and the most the view's height may be, degrees
   hour: () => number;
   /** a new tilt and height (the page clamps the tilt) */
-  set: (pitch: number, tall: number) => void;
+  set: (pitch: number, fov: number) => void;
 };
 const BAR = 12; // the bar's width, css pixels; its reach for a finger is the whole element
 const BAR_WIDE = 18;
@@ -48,7 +48,7 @@ export function createTilt(src: Source) {
     c.fillRect(0, hy, bw, h - hy);
     // the window, what the view shows, at full colour; the rest dimmed
     const p = src.pitch();
-    const t = src.tall();
+    const t = src.fov();
     const y0 = Math.max(0, yOf(p + t / 2, h));
     const y1 = Math.min(h, yOf(p - t / 2, h));
     c.fillStyle = 'rgba(0,0,0,.6)';
@@ -66,10 +66,7 @@ export function createTilt(src: Source) {
 
   const update = () => {
     cv.setAttribute('aria-valuenow', String(Math.round(src.pitch())));
-    cv.setAttribute(
-      'aria-valuetext',
-      `tilt ${Math.round(src.pitch())} degrees, ${Math.round(src.tall())} degrees tall`,
-    );
+    cv.setAttribute('aria-valuetext', `tilt ${Math.round(src.pitch())} degrees, ${Math.round(src.fov())} degrees fov`);
     draw();
   };
 
@@ -80,7 +77,7 @@ export function createTilt(src: Source) {
     const h = cv.clientHeight;
     const y = e.clientY - cv.getBoundingClientRect().top;
     const p = src.pitch();
-    const t = src.tall();
+    const t = src.fov();
     const top = p + t / 2;
     const bottom = p - t / 2;
     const y0 = yOf(top, h);
@@ -100,7 +97,7 @@ export function createTilt(src: Source) {
     const h = cv.clientHeight;
     const y = e.clientY - cv.getBoundingClientRect().top;
     const by = ((drag.y - y) / h) * 2 * end(); // degrees the pointer moved, up positive
-    if (drag.part === 'move') return src.set(drag.pitch + by, src.tall());
+    if (drag.part === 'move') return src.set(drag.pitch + by, src.fov());
     const [lo, hi] = src.range();
     let top = drag.top;
     let bottom = drag.bottom;
@@ -123,16 +120,16 @@ export function createTilt(src: Source) {
     'wheel',
     (e) => {
       e.preventDefault();
-      src.set(src.pitch() - e.deltaY * 0.1, src.tall());
+      src.set(src.pitch() - e.deltaY * 0.1, src.fov());
     },
     { passive: false },
   );
   cv.addEventListener('keydown', (e) => {
     const k = e.key;
-    if (k === 'ArrowUp') src.set(src.pitch() + 3, src.tall());
-    else if (k === 'ArrowDown') src.set(src.pitch() - 3, src.tall());
-    else if (k === '+' || k === '=') src.set(src.pitch(), src.tall() / 1.1);
-    else if (k === '-') src.set(src.pitch(), src.tall() * 1.1);
+    if (k === 'ArrowUp') src.set(src.pitch() + 3, src.fov());
+    else if (k === 'ArrowDown') src.set(src.pitch() - 3, src.fov());
+    else if (k === '+' || k === '=') src.set(src.pitch(), src.fov() / 1.1);
+    else if (k === '-') src.set(src.pitch(), src.fov() * 1.1);
     else return;
     e.preventDefault();
     e.stopPropagation();

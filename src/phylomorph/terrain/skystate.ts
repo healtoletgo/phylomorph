@@ -69,7 +69,7 @@ const celestialOf = (c: unknown) =>
   c === undefined ? CELESTIAL_DEFAULT : typeof c === 'string' || c === null ? c : { ...CELESTIAL_DEFAULT, ...c };
 
 /** the sky for a config and an hour. As the first terrain page: the clouds are of dry weather (the sky is drawn dry), rain and snow are the weather's own */
-export function resolve(sky: SkyConfig, hours: number, date = DEFAULT_DATE, lat = 40): SkyState {
+export function skyStateOf(sky: SkyConfig, hours: number, date = DEFAULT_DATE, lat = 40): SkyState {
   const preset = typeof sky?.weather === 'string' ? WEATHER_PRESETS[sky.weather] : sky?.weather;
   const h = ((hours % 24) + 24) % 24;
   const sky3 = heaven(date, h, lat);
@@ -115,7 +115,7 @@ export const stream = (seed: number, k: number) =>
   seed ? (Math.imul(seed ^ Math.imul(k, 0x9e3779b1), 0x85ebca6b) >>> 0) % 9973 : 0;
 
 export function createSkyState() {
-  let target = resolve(undefined, 12);
+  let target = skyStateOf(undefined, 12);
   const current: SkyState = structuredClone(target);
   let first = true;
   let wind = WIND_START; // integrated, so the clouds never jump when the weather changes
@@ -125,7 +125,7 @@ export function createSkyState() {
   /** a new config or time: resolved here, once, and there at once */
   let seedNow = 0;
   function set(sky: SkyConfig, hours: number, seed = 0, date = DEFAULT_DATE, lat = 40) {
-    target = resolve(sky, hours, date, lat);
+    target = skyStateOf(sky, hours, date, lat);
     target.streams = [stream(seed, 1), stream(seed, 2)];
     if (seed !== seedNow) {
       // the clouds: where their drift and their shapes' change begin, the seed's own stream
