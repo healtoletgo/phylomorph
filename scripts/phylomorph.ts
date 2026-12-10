@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 // Build the scene and its three studies as single-file HTML pages. The scene and Body load the adjacent baked body.
 
-import { cpSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
@@ -122,6 +122,35 @@ export async function buildPhylomorph(): Promise<string[]> {
       return { key, path, page };
     }),
   );
+  // terrain2 is bundled: GLSL by the text loader; the old terrain's two script files get an export (templates) or are run for effect (migrate)
+  const t2 = join(DOCS, 'terrain2');
+  mkdirSync(t2, { recursive: true });
+  await build({
+    entryPoints: [join(SRC, 'terrain2/main.ts')],
+    bundle: true,
+    outfile: join(t2, 'main.js'),
+    format: 'iife',
+    target: 'es2022',
+    legalComments: 'none',
+    loader: { '.glsl': 'text' },
+    minifyWhitespace: true,
+    plugins: [
+      {
+        name: 'templates',
+        setup(b) {
+          b.onLoad({ filter: /terrain[\\/]migrate\.js$/ }, (a) => ({
+            contents: readFileSync(a.path, 'utf8').replace('else module.exports = { migrateConfig };', ''),
+            loader: 'js',
+          }));
+          b.onLoad({ filter: /terrain[\\/]templates\.js$/ }, (a) => ({
+            contents: `${readFileSync(a.path, 'utf8')}\nexport { TEMPLATES };`,
+            loader: 'js',
+          }));
+        },
+      },
+    ],
+  });
+  cpSync(join(SRC, 'terrain2/index.html'), join(t2, 'index.html'));
   // the terrain lab is static files: copied as they are
   cpSync(join(SRC, 'terrain'), join(DOCS, 'terrain'), { recursive: true });
   writeFileSync(

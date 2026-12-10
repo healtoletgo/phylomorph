@@ -2341,6 +2341,7 @@ const DEBUG = {
   mir: ([v]) => { for (const t of TIERS) t.mir = v; return v; }, // (a check: the planar reflection's size factor, 0 for the cube alone)
   ph: () => PH,
   marks: () => MARKS,
+  sample: ([pts] = []) => (pts ?? []).map(([x, z]) => groundAt(x, z)), // (a check: the ground's height, metres, at world points)
   skyHold: ([hold = true, noCarry = false] = []) => { DBG.skyHold = hold; DBG.noCarry = noCarry; frame(); return [hold, noCarry]; }, // (a check: the sky picture held still, as in a turn quicker than the sky's rate; noCarry draws it where it was made)
   under: () => { // the mesh's own heights at its first rings (ring 0 stands under the eye), against the eye: what the eye stands on, as drawn
     const B = BANDS[0], a = new Float32Array(4 * B.n);

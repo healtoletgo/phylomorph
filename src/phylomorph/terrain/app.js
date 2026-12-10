@@ -1386,6 +1386,8 @@ function showNotes() { const bn = document.getElementById('bnotes'); if (bn) bn.
 
 // ---- hooks for checks and scripts: the renderer's own are asked over `debug` (so they answer later: await them) ----
 for (const [n, k] of Object.entries({ __tris: 'tris', __gov: 'gov', __mem: 'mem', __radius: 'radius', __skyState: 'skyState', __perf: 'perf', __ms: 'ms', __cur: 'cur', __phases: 'ph', __marks: 'marks', __levelHash: 'levelHash', __under: 'under', __skyHold: 'skyHold', __light: 'light' })) window[n] = (...a) => debug(k, ...a);
+window.__sample = (points) => debug('sample', points);
+window.__state = async () => { const c = await debug('cur'); return { phase: window.__ready, eye: c?.eye ?? null, places: (c?.spots ?? []).map((p) => ({ label: p.label, x: p.eye[0], z: p.eye[2] })), notes: [...problems.notes, ...problems.built] }; };
 window.__tier = (i) => debug('tier', i);
 window.__partMax = (a, b) => debug('partMax', a, b);
 window.__debug = debug;

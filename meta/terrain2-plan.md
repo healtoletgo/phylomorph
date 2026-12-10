@@ -52,3 +52,4 @@ stages to remove and for speed missed.
 
 ## Log
 (one line per published step: date, stage, commit, compare numbers)
+- 2026-12-09, stage 0, skeleton: terrain2 bundled, flat sky colour, hooks, `terrain-perf --compare` (8 cases in ~31 s; old ttff 420-1370 ms, 145-209 MB; new ~50 ms, 9.6 MB, heights 0).

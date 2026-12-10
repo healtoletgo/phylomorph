@@ -2,9 +2,10 @@
 // One headless load per case, desktop and phone (touch, 4x CPU throttle), in parallel; each loads the page, changes the template, drags a slider.
 // Fails if the main thread is blocked 50 ms or more (Long Tasks) in any phase, the first frame is late, or the phone's GPU memory estimate (window.__mem, asked of the renderer) is over 150 MB.
 import { spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { crc32, deflateSync, inflateSync } from 'node:zlib';
 
 const BUDGET = { desktop: { ttff: 4000 }, phone: { ttff: 12000 } };
 const MEM_MB = 150;
@@ -57,6 +58,181 @@ const run = (name: string, extra: string[]) =>
       }
     });
   });
+// ---- --compare: terrain/ and terrain2/ on the same configs (4 templates x day/night, walk view, pitch 0, yaw 0) ----
+type Img = { w: number; h: number; px: Uint8Array };
+const decodePng = (buf: Buffer): Img => {
+  const w = buf.readUInt32BE(16);
+  const h = buf.readUInt32BE(20);
+  const ch = buf[25] === 6 ? 4 : 3;
+  const parts: Buffer[] = [];
+  for (let o = 8; o < buf.length; ) {
+    const n = buf.readUInt32BE(o);
+    if (buf.toString('latin1', o + 4, o + 8) === 'IDAT') parts.push(buf.subarray(o + 8, o + 8 + n));
+    o += 12 + n;
+  }
+  const raw = inflateSync(Buffer.concat(parts));
+  const px = new Uint8Array(w * h * 4);
+  const stride = w * ch;
+  const row = new Uint8Array(stride);
+  let prev = new Uint8Array(stride);
+  for (let y = 0; y < h; y++) {
+    const f = raw[y * (stride + 1)] ?? 0;
+    for (let i = 0; i < stride; i++) {
+      const x = raw[y * (stride + 1) + 1 + i] ?? 0;
+      const a = i >= ch ? (row[i - ch] ?? 0) : 0;
+      const b = prev[i] ?? 0;
+      const c = i >= ch ? (prev[i - ch] ?? 0) : 0;
+      const pa = Math.abs(b - c);
+      const pb = Math.abs(a - c);
+      const pc = Math.abs(a + b - 2 * c);
+      row[i] =
+        (x +
+          (f === 0
+            ? 0
+            : f === 1
+              ? a
+              : f === 2
+                ? b
+                : f === 3
+                  ? (a + b) >> 1
+                  : pa <= pb && pa <= pc
+                    ? a
+                    : pb <= pc
+                      ? b
+                      : c)) &
+        255;
+    }
+    for (let x = 0; x < w; x++)
+      for (let k = 0; k < 4; k++) px[(y * w + x) * 4 + k] = k < ch ? (row[x * ch + k] ?? 0) : 255;
+    prev = Uint8Array.from(row);
+  }
+  return { w, h, px };
+};
+const encodePng = ({ w, h, px }: Img): Buffer => {
+  const raw = Buffer.alloc((w * 4 + 1) * h);
+  for (let y = 0; y < h; y++) Buffer.from(px.buffer, y * w * 4, w * 4).copy(raw, y * (w * 4 + 1) + 1);
+  const chunk = (type: string, data: Buffer) => {
+    const b = Buffer.alloc(12 + data.length);
+    b.writeUInt32BE(data.length, 0);
+    b.write(type, 4, 'latin1');
+    data.copy(b, 8);
+    b.writeUInt32BE(crc32(b.subarray(4, 8 + data.length)), 8 + data.length);
+    return b;
+  };
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(w, 0);
+  head.writeUInt32BE(h, 4);
+  head[8] = 8;
+  head[9] = 6;
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk('IHDR', head),
+    chunk('IDAT', deflateSync(raw)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+};
+const GRID_JS = `
+const sl = (ms) => new Promise((r) => setTimeout(r, ms));
+for (let i = 0; i < 300 && !(window.__ready && window.__t1 != null); i++) await sl(50);
+const pts = []; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) pts.push([(i / 7 - 0.5) * 3500, (j / 7 - 0.5) * 3500]);
+const out = { ready: window.__ready, ttff: window.__t1, heights: await window.__sample(pts) };
+await sl(300);
+out.perf = (await window.__perf(30)).draw; out.mem = (await window.__mem()).total;
+out.state = await window.__state();
+return out;
+`;
+type Side = { ready: string; ttff: number; heights: number[]; perf: number; mem: number };
+const runSide = (page: string, cfg: object, out: string, tag: string) =>
+  new Promise<Side>((res, rej) => {
+    const file = `${out}.json`;
+    const url = `${page}${page.startsWith('terrain/') ? '?inpage' : ''}#c=${encodeURIComponent(JSON.stringify(cfg))}`;
+    const p = spawn(
+      'node',
+      ['scripts/shot.ts', url, '--out', out, '--wait', '1500', '--timeout', '60000', '--result', file, '--js', GRID_JS],
+      { stdio: ['ignore', 'ignore', 'inherit'] },
+    );
+    p.on('exit', (c) => {
+      try {
+        res(JSON.parse(readFileSync(file, 'utf8')));
+      } catch {
+        rej(new Error(`${tag}: no result (exit ${c})`));
+      }
+    });
+  });
+async function compare(): Promise<void> {
+  const t0 = Date.now();
+  const dir = mkdtempSync(join(tmpdir(), 'terrain-compare-'));
+  const src = readFileSync('src/phylomorph/terrain/templates.js', 'utf8');
+  const templates = new Function(`${src}; return TEMPLATES;`)() as { name: string; config: Record<string, unknown> }[];
+  const cases = templates.slice(0, 4).flatMap((tpl, i) =>
+    [
+      ['day', 13.2],
+      ['night', 22.8],
+    ].map(([when, time]) => ({
+      name: `t${i + 1} ${when}`,
+      config: { ...tpl.config, camera: { mode: 'walk', yaw: 0, pitch: 0, time } },
+    })),
+  );
+  const rows: string[][] = [
+    ['case', 'dh max m', 'pix mean', 'pix p99', 'ttff old/new ms', 'frame old/new ms', 'MB old/new'],
+  ];
+  const queue = [...cases];
+  const worker = async () => {
+    for (let c = queue.shift(); c; c = queue.shift()) {
+      const base = join(dir, c.name.replace(' ', '-'));
+      let a: Side;
+      let b: Side;
+      try {
+        a = await runSide('terrain/index.html', c.config, `${base}-old.png`, `${c.name} old`);
+        b = await runSide('terrain2/index.html', c.config, `${base}-new.png`, `${c.name} new`);
+      } catch (e) {
+        rows.push([c.name, String(e)]);
+        continue;
+      }
+      const ia = decodePng(readFileSync(`${base}-old.png`));
+      const ib = decodePng(readFileSync(`${base}-new.png`));
+      const same = ia.w === ib.w && ia.h === ib.h;
+      const d: number[] = [];
+      if (same)
+        for (let i = 0; i < ia.px.length; i += 4)
+          d.push(
+            (Math.abs((ia.px[i] ?? 0) - (ib.px[i] ?? 0)) +
+              Math.abs((ia.px[i + 1] ?? 0) - (ib.px[i + 1] ?? 0)) +
+              Math.abs((ia.px[i + 2] ?? 0) - (ib.px[i + 2] ?? 0))) /
+              3,
+          );
+      d.sort((x, y) => x - y);
+      const mean = d.length ? d.reduce((x, y) => x + y, 0) / d.length : Number.NaN;
+      const p99 = d[Math.floor(d.length * 0.99)] ?? Number.NaN;
+      const dh = Math.max(...a.heights.map((h, i) => Math.abs(h - (b.heights[i] ?? 0))));
+      const sbs = new Uint8Array(ia.w * 2 * ia.h * 4);
+      for (let y = 0; y < ia.h; y++) {
+        sbs.set(ia.px.subarray(y * ia.w * 4, (y + 1) * ia.w * 4), y * ia.w * 8);
+        if (ib.h > y && ib.w === ia.w)
+          sbs.set(ib.px.subarray(y * ib.w * 4, (y + 1) * ib.w * 4), y * ia.w * 8 + ia.w * 4);
+      }
+      writeFileSync(`${base}-side.png`, encodePng({ w: ia.w * 2, h: ia.h, px: sbs }));
+      rows.push([
+        c.name,
+        dh.toFixed(1),
+        mean.toFixed(1),
+        p99.toFixed(0),
+        `${a.ttff} / ${b.ttff}`,
+        `${a.perf} / ${b.perf}`,
+        `${a.mem} / ${b.mem}`,
+      ]);
+    }
+  };
+  await Promise.all([worker(), worker()]); // at most two at a time
+  rows.splice(1, rows.length, ...rows.slice(1).sort((x, y) => (x[0] ?? '').localeCompare(y[0] ?? '')));
+  const cw = (rows[0] ?? []).map((_, i) => Math.max(...rows.map((r) => r[i]?.length ?? 0)));
+  for (const r of rows) process.stdout.write(`${r.map((c, i) => c.padEnd(cw[i] ?? 0)).join('  ')}\n`);
+  process.stdout.write(`pictures: ${dir}\ncompare in ${((Date.now() - t0) / 1000).toFixed(1)} s\n`);
+}
+if (process.argv.includes('--compare')) {
+  await compare();
+  process.exit(0);
+}
 const t = Date.now();
 const [desktop, phone] = await Promise.all([run('desktop', []), run('phone', ['--phone', '--cpu', '4'])]);
 const fails: string[] = [];
@@ -83,8 +259,8 @@ for (const [name, r] of [
     ok ? 'ok' : `FAIL (ready ${r.ready}, budget ${b.ttff} ms, ${MEM_MB} mb)`,
   ]);
 }
-const w = (rows[0] ?? []).map((_, i) => Math.max(...rows.map((r) => r[i]?.length ?? 0)));
-for (const r of rows) process.stdout.write(`${r.map((c, i) => c.padEnd(w[i] ?? 0)).join('  ')}\n`);
+const widths = (rows[0] ?? []).map((_, i) => Math.max(...rows.map((r) => r[i]?.length ?? 0)));
+for (const r of rows) process.stdout.write(`${r.map((c, i) => c.padEnd(widths[i] ?? 0)).join('  ')}\n`);
 if (fails.length)
   process.stdout.write(
     `slowest timed phases (ms): desktop ${JSON.stringify(desktop.ph)} phone ${JSON.stringify(phone.ph)}\n`,
