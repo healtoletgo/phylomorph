@@ -1,5 +1,5 @@
 // The picker: one half-height sheet with tabs, for choosing a preset (for the land or the sky) or a step (to add or to replace one); the step list, being long, has a search.
-// A preset list (`openChoice`): a tap on a row switches to it and closes the picker. A step list (`openPicker`): a tap previews it live (the message bar
+// A preset list (`openPresets`): a tap on a row switches to it and closes the picker. A step list (`openPicker`): a tap previews it live (the message bar
 // asks Keep or Cancel), and a mouse resting on a row previews it too.
 import { type Handle, notice, withdraw } from './notice.ts';
 import { el, row } from './ui.ts';
@@ -28,7 +28,7 @@ export const pickerOpen = () => shut !== null;
 /** a step list: a tap previews the item, and Keep or Cancel settles it */
 export const openPicker = (p: Pick): void => show(p, false);
 /** a preset list: a tap switches to the item and closes the picker */
-export const openChoice = (p: Pick): void => show(p, true);
+export const openPresets = (p: Pick): void => show(p, true);
 
 function show(p: Pick, instant: boolean): void {
   shut?.();

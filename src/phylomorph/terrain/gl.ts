@@ -31,7 +31,7 @@ export function program(
   feedback?: string[],
 ): WebGLProgram {
   const b = build(gl, vs, fs, name, feedback);
-  if (!linkedAfterWait(gl, b)) throw new Error(`${name}: ${b.error}`);
+  if (!waitLinked(gl, b)) throw new Error(`${name}: ${b.error}`);
   return b.prog;
 }
 
@@ -79,7 +79,7 @@ export function linked(gl: WebGL2RenderingContext, b: Building): boolean | null 
 }
 
 /** `linked`, waiting for the compiler: true or false, never null */
-export function linkedAfterWait(gl: WebGL2RenderingContext, b: Building): boolean {
+export function waitLinked(gl: WebGL2RenderingContext, b: Building): boolean {
   return b.state === 'building' ? finish(gl, b) : b.state === 'linked';
 }
 

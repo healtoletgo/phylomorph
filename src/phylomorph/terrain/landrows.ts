@@ -23,7 +23,7 @@ import {
   valueIn,
 } from './language.ts';
 import { notice } from './notice.ts';
-import { type Item, openChoice, openPicker, pickerOpen, presetRow } from './picker.ts';
+import { type Item, openPresets, openPicker, pickerOpen, presetRow } from './picker.ts';
 import { chip, clamp, el, lit, row, sentence, slider } from './ui.ts';
 
 type Loc = (string | number)[]; // from the root land to a land: [3, 'with', 0] is the first land of step 3's `with`
@@ -100,15 +100,15 @@ export function createLand(host: HTMLElement, page: LandPage) {
   const preset = presetRow(() => choosePreset(), 'Land'); // shown on the sheet's top page, not in the rows
 
   const land = () => page.config().land;
-  /** changes a clone of the land and sends it: one way in for every edit */
-  const editLand = (f: (root: Land) => void) => {
+  /** changes a clone of the land and sends it, the rows left as they are: one way in for every edit */
+  const change = (f: (root: Land) => void) => {
     const root = structuredClone(land());
     f(root);
     page.setLand({ land: root });
   };
   /** a change to the land, and the rows drawn again */
   const edit = (f: (root: Land) => void) => {
-    editLand(f);
+    change(f);
     render();
   };
   /** a slider drag: at most one world per frame */
@@ -142,7 +142,7 @@ export function createLand(host: HTMLElement, page: LandPage) {
   const choosePreset = () => {
     const was = snap();
     const custom = !presetKeys.includes(key(was.land, was.sea));
-    openChoice({
+    openPresets({
       title: 'Preset',
       tabs: [['Preset list', presets.map((p) => ({ id: p.name, name: p.name, help: landName(p.land) }))]],
       current: presets[presetKeys.indexOf(key(was.land, was.sea))]?.name,
@@ -171,7 +171,7 @@ export function createLand(host: HTMLElement, page: LandPage) {
       search: true,
       ...(current ? { current } : {}),
       preview: (id) =>
-        editLand((root) => {
+        change((root) => {
           if (!isOp(id)) throw new Error(`land row: the picker gave ${id}, which is no op`);
           const l = at(root, loc);
           const st = newStep(id, k === undefined ? undefined : l[k]?.seed);
@@ -234,7 +234,7 @@ export function createLand(host: HTMLElement, page: LandPage) {
       r.classList.add('wrap');
       return r;
     }
-    const set = (v: number | Range) => editLand((root) => setValue(stepAt(root, loc, k), q, v));
+    const set = (v: number | Range) => change((root) => setValue(stepAt(root, loc, k), q, v));
     const toggle = () =>
       edit((root) => {
         const s = stepAt(root, loc, k);
@@ -343,7 +343,7 @@ export function createLand(host: HTMLElement, page: LandPage) {
         n.setAttribute('aria-label', 'seed');
         const setSeed = (v: number) =>
           later(() =>
-            editLand((root) => {
+            change((root) => {
               stepAt(root, loc, k).seed = Math.max(0, Math.floor(v) || 0);
             }),
           );
