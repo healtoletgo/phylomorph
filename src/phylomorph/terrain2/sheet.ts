@@ -85,40 +85,51 @@ export function createSheet(page: Page) {
   sheet.id = 'sheet';
   sheet.setAttribute('role', 'dialog');
   sheet.setAttribute('aria-label', 'settings');
-  const head = el('div', 'dhead');
+  // the grab handle is the sheet's own (it drags the sheet); everything else, header too, belongs to a page and slides with it
   const grab = el('div', 'grab');
-  const close = el('button', 'ico', '×');
-  close.type = 'button';
-  close.setAttribute('aria-label', 'close');
-  // copy the report (the build, the device, the config and its problems) to the clipboard
-  const copy = el('button', 'ico');
-  copy.type = 'button';
-  copy.setAttribute('aria-label', 'copy report');
-  copy.title = 'Copy report';
   const COPY_ICON =
     '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>';
   const DONE_ICON =
     '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-  copy.innerHTML = COPY_ICON;
-  // two pages that slide: the top (place, the presets, about) and one detail (Sky or Land, every control)
+  const copies: HTMLButtonElement[] = [];
+  const closes: HTMLButtonElement[] = [];
+  /** a page's header: what leads it (the brand, or back and a title), then copy the report and close, as on every page */
+  const header = (...lead: HTMLElement[]) => {
+    const h = el('div', 'dhead');
+    // copy the report (the build, the device, the config and its messages) to the clipboard
+    const copy = el('button', 'ico push');
+    copy.type = 'button';
+    copy.setAttribute('aria-label', 'copy report');
+    copy.title = 'Copy report';
+    copy.innerHTML = COPY_ICON;
+    const close = el('button', 'ico', '×');
+    close.type = 'button';
+    close.setAttribute('aria-label', 'close');
+    copies.push(copy);
+    closes.push(close);
+    h.append(...lead, copy, close);
+    return h;
+  };
+  // two pages that slide, each whole: the top (place, the presets, about) and one detail (Sky or Land, every control)
   const back = el('button', 'ico back', '‹');
   back.type = 'button';
   back.setAttribute('aria-label', 'back');
-  back.hidden = true;
   const title = el('h2', '', '');
-  copy.classList.add('push');
   // on the top page, the mark and the name: they go home
   const brand = el('a', 'brand');
   brand.href = '../index.html';
   brand.setAttribute('aria-label', 'Phylomorph home');
   brand.innerHTML = mark + word;
-  head.append(grab, back, brand, title, copy, close);
   const body = el('div', 'dbody');
-  const top = el('div', 'page top');
-  const detail = el('div', 'page detail');
-  detail.inert = true;
-  body.append(top, detail);
-  sheet.append(head, body);
+  const topPage = el('div', 'page top');
+  const detailPage = el('div', 'page detail');
+  const top = el('div', 'pscroll'); // the top page's content
+  const detail = el('div', 'pscroll'); // the detail page's content
+  topPage.append(header(brand), top);
+  detailPage.append(header(back, title), detail);
+  detailPage.inert = true;
+  body.append(topPage, detailPage);
+  sheet.append(grab, body);
   let deep: { name: string; from: HTMLElement } | null = null;
   /** slides to a detail page: `content` is what it shows, `from` the button that opened it */
   const drill = (name: string, content: HTMLElement, from: HTMLElement) => {
@@ -126,24 +137,19 @@ export function createSheet(page: Page) {
     detail.replaceChildren(content);
     detail.scrollTop = 0;
     title.textContent = name;
-    back.hidden = false;
-    brand.hidden = true;
     body.classList.add('deep');
-    top.inert = true;
-    detail.inert = false;
+    topPage.inert = true;
+    detailPage.inert = false;
     if (name === 'Land') renderLand();
     back.focus({ preventScroll: true });
   };
   const up = () => {
     if (!deep) return;
     const from = deep.from;
-    deep = null;
-    title.textContent = '';
-    back.hidden = true;
-    brand.hidden = false;
+    deep = null; // the title stays as it slides away
     body.classList.remove('deep');
-    top.inert = false;
-    detail.inert = true;
+    topPage.inert = false;
+    detailPage.inert = true;
     from.focus({ preventScroll: true });
   };
   back.onclick = up;
@@ -569,7 +575,7 @@ export function createSheet(page: Page) {
   report.readOnly = true;
   report.hidden = true;
   report.setAttribute('aria-label', 'report');
-  copy.onclick = async () => {
+  const copyReport = async (copy: HTMLButtonElement) => {
     let text = JSON.stringify(page.report(), null, 1);
     try {
       text = await resolveStacks(text);
@@ -588,6 +594,8 @@ export function createSheet(page: Page) {
       report.select();
     }
   };
+  for (const c of copies) c.onclick = () => void copyReport(c);
+
   about.append(report);
   const checkNewer = async () => {
     if (document.hidden) return;
@@ -642,7 +650,14 @@ export function createSheet(page: Page) {
     renderLand();
     apply();
     void checkNewer();
-    close.focus({ preventScroll: true });
+    // it opens at the top page, wherever it was left: back at once, with no slide
+    if (deep) {
+      body.classList.add('instant');
+      up();
+      void body.offsetWidth; // the jump is laid out before the slide comes back
+      body.classList.remove('instant');
+    }
+    closes[0]?.focus({ preventScroll: true });
   };
   const shut = () => {
     const inside = sheet.contains(document.activeElement);
@@ -656,7 +671,7 @@ export function createSheet(page: Page) {
     else shut();
   });
   button.onclick = open;
-  close.onclick = shut;
+  for (const c of closes) c.onclick = shut;
   phone.onchange = apply;
   addEventListener('resize', apply);
   let g: { y: number; h: number } | null = null;

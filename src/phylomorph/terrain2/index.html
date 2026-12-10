@@ -448,12 +448,22 @@
       flex: 1;
       min-height: 0;
       overflow: hidden;
-      border-top: 1px solid var(--line);
     }
-    /* the two pages: the detail slides in from the right as the top page slides out to the left */
+    /* the two pages, each whole (its header and its content): the detail slides in from the right as the top page slides out to the left */
     .page {
       position: absolute;
       inset: 0;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.28s ease;
+    }
+    .page > .dhead {
+      flex: none;
+      border-bottom: 1px solid var(--line);
+    }
+    .pscroll {
+      flex: 1;
+      min-height: 0;
       overflow: auto;
       scroll-padding-top: 8px;
       padding: 6px 14px 24px;
@@ -461,7 +471,9 @@
       flex-direction: column;
       gap: 6px;
       overscroll-behavior: contain;
-      transition: transform 0.28s ease;
+    }
+    .instant .page {
+      transition: none;
     }
     .page.detail {
       transform: translateX(100%);
@@ -1006,6 +1018,7 @@
         height: 28px;
         touch-action: none;
         cursor: grab;
+        z-index: 2; /* over the pages, which slide beneath it */
       }
       .grab::after {
         content: "";
