@@ -80,3 +80,17 @@ test("a saved tier is a start, and the tiers go from the device's own dpr down",
   assert.equal(TIERS[0]?.dpr, Infinity);
   assert.ok(TIERS.every((k, i) => i === 0 || k.dpr <= (TIERS[i - 1] as { dpr: number }).dpr));
 });
+
+test('on a 120 Hz display, a steady 60 fps is not a miss', () => {
+  store.clear();
+  const g = createGovernor(gl, true, () => {});
+  const start = g.tier;
+  // the display runs at 120 Hz: some frames come at its 8.3 ms, most at 60 fps
+  let now = 1000;
+  for (let i = 0; i < 3000; i++) {
+    now += i % 4 === 0 ? 1000 / 120 : 1000 / 60;
+    g.end(now);
+  }
+  assert.ok(g.tier <= start, `dropped to tier ${g.tier}: ${JSON.stringify(g.history.moves)}`);
+  assert.ok(!g.history.moves.some((m) => m.why === 'slow'), 'no move for being slow');
+});

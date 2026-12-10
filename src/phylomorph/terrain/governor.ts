@@ -96,7 +96,8 @@ export function createGovernor(gl: WebGL2RenderingContext, _touch: boolean, chan
     samples.push([now, ms]);
     while (samples.length && (samples[0] as [number, number])[0] < now - HOLD_MS) samples.shift();
     if (pinned || held || now - lastChange < DROP_MS) return;
-    const miss = timer ? BUDGET_MS : frame() * SLACK;
+    // never asked to be faster than 60 frames a second: on a 120 Hz display (an iPhone) the display's own frame is 8.3 ms, and steady 60 fps read as misses walked the page down to the lowest tier
+    const miss = timer ? BUDGET_MS : Math.max(frame(), BUDGET_MS) * SLACK;
     const d = samples.filter((s) => s[0] > now - DROP_MS).map((s) => s[1]);
     const misses = d.filter((v) => v > miss).length;
     const probing = now - lastRise < PROBE_MS;
