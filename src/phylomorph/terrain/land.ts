@@ -9,6 +9,7 @@ import island from './island.glsl';
 import { isRange, type Land, type Num, opOf, type Step, setValue, stepParams, valueAt, valueIn } from './language.ts';
 import { rngOf } from './math.ts';
 import noise from './noise.glsl';
+import resolved from './resolved.glsl';
 import { bin, centres, SCATTER_CAP, type Scatter, VARIANTS } from './scatter.ts';
 
 /** uniforms: how many of the land's uniforms (from the first) this pass declares, and so is given */
@@ -28,8 +29,8 @@ export type Scale = { op: string; m: number };
 const MAX_COPIES_READ = 4096;
 
 const SOURCES: Record<string, string> = { cells, cone, flat, island, noise };
-// what the shared pieces of a step file read (the page's own prelude, as constants: a bake is over metres, one texel is uPix * 2 of them)
-export const PRELUDE = `const vec3 iResolution = vec3(1.0); const float uSize = 1.0; const vec2 uOff = vec2(0.0); uniform float uPix;
+// what the shared pieces of a step file read (the page's own prelude, as constants: a bake is over metres, its footprint is one texel of them)
+export const PRELUDE = `${resolved}const vec3 iResolution = vec3(1.0); const float uSize = 1.0; const vec2 uOff = vec2(0.0);
 float hashM(vec2 p) { uvec2 u = uvec2(ivec2(floor(p)));
   uint a = u.y * 747796405u + 2891336453u; a = ((a >> ((a >> 28u) + 4u)) ^ a) * 277803737u; a = (a >> 22u) ^ a;
   uint v = u.x + a; uint b = v * 747796405u + 2891336453u; b = ((b >> ((b >> 28u) + 4u)) ^ b) * 277803737u; b = (b >> 22u) ^ b; return float(b) / 4294967296.0; }
@@ -80,7 +81,7 @@ const GHASH = `vec2 ghash(ivec2 c, int seed, int i) {
 // gullies from taps: the slope is four more evaluations of `pre` (the land so far), metres throughout; R0 is the width the shaping was tuned at
 const gullies = (n: number, u: string, pre: string) => `float gu_${n}(vec2 xz) {
   const float U0 = 396.0, R0 = 1500.0;
-  float e = 1.5 * uTexel;
+  float e = 1.5 * footprint;
   vec2 g = vec2(${pre}(xz + vec2(e, 0.0)) - ${pre}(xz - vec2(e, 0.0)), ${pre}(xz + vec2(0.0, e)) - ${pre}(xz - vec2(0.0, e))) / (2.0 * e) * (R0 / U0);
   float h = ${pre}(xz) / U0;
   int oct = int(${u}[1]), seed = int(${u}[10]);
@@ -120,17 +121,17 @@ const gullies = (n: number, u: string, pre: string) => `float gu_${n}(vec2 xz) {
 
 // a Gaussian blur of the texture of pass `src` along `dir`, sigma in metres (an expression)
 const blur1 = (name: string, src: number, dir: string, sigma: string) => `float ${name}(vec2 xz) {
-  float s = max((${sigma}) / uTexel, 0.5), stride = max(1.0, s / 8.0);
+  float s = max((${sigma}) / footprint, 0.5), stride = max(1.0, s / 8.0);
   int n = int(ceil(3.0 * s / stride)); float sum = 0.0, wt = 0.0;
-  for (int k = -64; k <= 64; k++) { if (abs(k) > n) continue; float x = float(k) * stride, w = exp(-0.5 * x * x / (s * s)); sum += w * T_${src}(xz + ${dir} * x * uTexel); wt += w; }
+  for (int k = -64; k <= 64; k++) { if (abs(k) > n) continue; float x = float(k) * stride, w = exp(-0.5 * x * x / (s * s)); sum += w * T_${src}(xz + ${dir} * x * footprint); wt += w; }
   return sum / wt; }
 `;
 // the rolling ball: pass 0 erodes (min of h - ball), pass 1 dilates (max of h + ball); r in metres
 const ball = (name: string, src: number, up: boolean, r: string) => `float ${name}(vec2 xz) {
-  float R = max(1.0, ${r} / uTexel), stride = max(1.0, floor(R / 12.0 + 0.5)); float best = ${up ? '-1e9' : '1e9'};
+  float R = max(1.0, ${r} / footprint), stride = max(1.0, floor(R / 12.0 + 0.5)); float best = ${up ? '-1e9' : '1e9'};
   for (int j = -12; j <= 12; j++) for (int i = -12; i <= 12; i++) {
     vec2 d = vec2(i, j) * stride; float r2 = dot(d, d); if (r2 > R * R) continue;
-    float g = r2 == 0.0 ? 0.0 : (sqrt(R * R - r2) - R) * uTexel, h = T_${src}(xz + d * uTexel);
+    float g = r2 == 0.0 ? 0.0 : (sqrt(R * R - r2) - R) * footprint, h = T_${src}(xz + d * footprint);
     best = ${up ? 'max(best, h + g)' : 'min(best, h - g)'}; }
   return best; }
 `;
@@ -382,7 +383,7 @@ export function compile(land: Land): Compiled {
         const [u] = values(st);
         const pre = close();
         body = [
-          `float e = uTexel; vec2 g = vec2(${f}(xz + vec2(e, 0.0)) - ${f}(xz - vec2(e, 0.0)), ${f}(xz + vec2(0.0, e)) - ${f}(xz - vec2(0.0, e))) / (2.0 * e);`,
+          `float e = footprint; vec2 g = vec2(${f}(xz + vec2(e, 0.0)) - ${f}(xz - vec2(e, 0.0)), ${f}(xz + vec2(0.0, e)) - ${f}(xz - vec2(0.0, e))) / (2.0 * e);`,
           `float h = ${pre}(xz + ${u}[0] * g);`,
         ];
       } else if (st.op === 'detail') {
@@ -400,7 +401,7 @@ export function compile(land: Land): Compiled {
         const a = baked();
         const v = blurred(a, '30.0', 30);
         body.push(
-          `{ float e = uTexel; vec2 g = vec2(${v}(xz + vec2(e, 0.0)) - ${v}(xz - vec2(e, 0.0)), ${v}(xz + vec2(0.0, e)) - ${v}(xz - vec2(0.0, e))) / (2.0 * e);`,
+          `{ float e = footprint; vec2 g = vec2(${v}(xz + vec2(e, 0.0)) - ${v}(xz - vec2(e, 0.0)), ${v}(xz + vec2(0.0, e)) - ${v}(xz - vec2(0.0, e))) / (2.0 * e);`,
           `  float deg = degrees(atan(length(g))), ws = 1.0 + ${u}[2] * 30.0, wh = 1.0 + ${u}[2] * 120.0;`,
           `  float ts = ${u}[0] >= 90.0 ? 0.0 : smoothstep(${u}[0] - ws, ${u}[0] + ws, deg), th = ${u}[1] >= 8000.0 ? 0.0 : smoothstep(${u}[1] - wh, ${u}[1] + wh, ${v}(xz));`,
           `  h = mix(h, ${f}(xz), max(ts, th)); }`,
@@ -412,7 +413,7 @@ export function compile(land: Land): Compiled {
   const top = landFn(land);
   const last = bake(top);
   const passes: Pass[] = marks.map((m, i) => {
-    const text = `${PRELUDE}uniform float uTexel; uniform vec3 uTF;\n${uniforms
+    const text = `${PRELUDE}uniform float footprint; uniform vec3 uTF;\n${uniforms
       .slice(0, m.nuni)
       .map(([n]) =>
         n.startsWith('U_') ? `uniform float ${n}[128]; float ${n.slice(2)}[16];` : `uniform float ${n}[16];`,

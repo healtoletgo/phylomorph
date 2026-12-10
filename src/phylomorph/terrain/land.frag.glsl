@@ -8,20 +8,20 @@ uniform vec3 uSun, uSunCol;
 uniform sampler2D uAmb; // the sky's light, 3x1 linear: sky, ground, horizon (from the sky cube's coarse mips)
 out vec4 o;
 
-vec4 grab(int k, vec2 xz, float fw) {
-  return lv(k, (xz - uOrg) / EXT[k] + 0.5, max(0.0, log2(fw * SRES[k] / EXT[k])));
+vec4 grab(int k, vec2 xz, float footprint) {
+  return lv(k, (xz - uOrg) / EXT[k] + 0.5, max(0.0, log2(footprint * SRES[k] / EXT[k])));
 }
 void main() {
   if (vA < 0.0) discard; // under the water's surface (lowered by the same curve): the water covers it
-  float fw = length(fwidth(vXZ));
+  float footprint = length(fwidth(vXZ));
   vec2 d = abs(vXZ - uOrg);
   float m = max(d.x, d.y);
   int k = 9;
   for (int i = 8; i >= 0; i--) if (m <= 0.45 * EXT[i]) k = i;
-  vec4 s = grab(k, vXZ, fw);
+  vec4 s = grab(k, vXZ, footprint);
   if (k < 9) {
     float w = smoothstep(0.3 * EXT[k], 0.45 * EXT[k], m);
-    if (w > 0.0) s = mix(s, grab(k + 1, vXZ, fw), w);
+    if (w > 0.0) s = mix(s, grab(k + 1, vXZ, footprint), w);
   }
   vec3 n = vec3(s.x, sqrt(max(0.0, 1.0 - s.x * s.x - s.y * s.y)), s.y);
   n = normalize(n);

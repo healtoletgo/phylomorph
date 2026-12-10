@@ -188,8 +188,7 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
       gl.uniform2f(run.loc('uOrg'), at[0], at[1]);
       gl.uniform1f(run.loc('uExt'), run.final ? ext : extp);
       gl.uniform1f(run.loc('uRes'), size);
-      gl.uniform1f(run.loc('uPix'), texel / 2);
-      gl.uniform1f(run.loc('uTexel'), texel);
+      gl.uniform1f(run.loc('footprint'), texel);
       gl.uniform3f(run.loc('uTF'), at[0], at[1], extp);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     });

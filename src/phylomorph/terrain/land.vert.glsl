@@ -7,14 +7,14 @@ uniform float uIL, uRs, uQ, uRmax, uFpk; // ring radius: i below uIL, else uRs *
 const float R_EARTH = 6371000.0;
 float curve(float d) { return d * d / (2.0 * R_EARTH); } // how far the ground has fallen away at distance d
 
-// the vertex's ring and place: rel is metres from the eye, fp the footprint there, edge 1 on the first and last row
-vec2 place(out float r, out float fp, out float edge) {
+// the vertex's ring and place: rel is metres from the eye, footprint the footprint there, edge 1 on the first and last row
+vec2 place(out float r, out float footprint, out float edge) {
   int ri = gl_VertexID / uN;
   int j = gl_VertexID - ri * uN;
   float fi = float(clamp(ri - 1, 0, uNb));
   r = min(fi < uIL ? fi : uRs * pow(uQ, fi - uIL), uRmax);
   float a = 6.2831853 * float(j) / float(uN);
-  fp = max(1.0, uFpk * r);
+  footprint = max(1.0, uFpk * r);
   edge = (ri == 0 || ri == uNb + 2) ? 1.0 : 0.0;
   return r * vec2(cos(a), sin(a));
 }
@@ -33,11 +33,11 @@ float tap(int k, vec2 xz) { // bilinear on texel centres
   return mix(mix(a, c, f.x), mix(d, e, f.x), f.y);
 }
 // the height at a world position: the finest level that covers it and is no finer than the footprint, blended into the next near its edge
-float Hat(vec2 xz, float fp) {
+float Hat(vec2 xz, float footprint) {
   vec2 d = abs(xz - uOrg);
   float m = max(d.x, d.y);
   int k = 9;
-  for (int i = 8; i >= 0; i--) if (m <= 0.45 * EXT[i] && EXT[i] / RES[i] >= 0.5 * fp) k = i;
+  for (int i = 8; i >= 0; i--) if (m <= 0.45 * EXT[i] && EXT[i] / RES[i] >= 0.5 * footprint) k = i;
   float h = tap(k, xz);
   if (k < 9) {
     float w = smoothstep(0.3 * EXT[k], 0.45 * EXT[k], m);
@@ -48,10 +48,10 @@ float Hat(vec2 xz, float fp) {
 
 #ifndef NOMAIN
 void main() {
-  float r, fp, edge;
-  vec2 rel = place(r, fp, edge);
+  float r, footprint, edge;
+  vec2 rel = place(r, footprint, edge);
   vec2 xz = uOrg + rel;
-  float h = Hat(xz, fp);
+  float h = Hat(xz, footprint);
   bH = h;
   gl_Position = vec4(0.0);
 }
@@ -69,8 +69,8 @@ out float vA; // the height above the sea: the land is not drawn where it is neg
 out vec3 vP; // metres from the eye
 
 void main() {
-  float r, fp, edge;
-  vec2 rel = place(r, fp, edge);
+  float r, footprint, edge;
+  vec2 rel = place(r, footprint, edge);
   float skirt = edge * (0.012 * r + 1.0); // the first and last row hang below the surface, closing the seam with the next band
   vXZ = uOrg + rel;
 #ifdef WATER

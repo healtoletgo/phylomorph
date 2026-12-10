@@ -40,3 +40,9 @@ export const stamp = (ms: number): string => {
   const h = d.getHours();
   return `${d.toLocaleString('en-US', { month: 'short' })} ${d.getDate()} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}${h < 12 ? 'am' : 'pm'}`;
 };
+
+/** the share (0 to 1) of a feature of `size` metres that a sample `footprint` metres wide shows: whole while the feature is two footprints across, none at one, smooth between (the twin of resolved.glsl) */
+export const resolved = (size: number, footprint: number) => {
+  const t = Math.min(1, Math.max(0, (footprint / size - 0.5) / 0.5));
+  return 1 - t * t * (3 - 2 * t);
+};
