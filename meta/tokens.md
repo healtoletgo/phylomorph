@@ -13,3 +13,15 @@
 | 2026-12-09 | builder | terrain2 stage 2 (prototype) | 82,030 | 23 calls |
 | 2026-12-09 | builder | terrain2 stage 3 (prototype, partial: projection bug) | 103,000 | 32 calls |
 | 2026-12-09 | builder | terrain2 stage 3 finish (prototype) | 60,114 | 19 calls |
+| 2026-12-09 | orin | terrain2 review after stage 3 | 66,008 | 7 calls |
+| 2026-12-09 | builder | terrain2 stage 4 (prototype) | 116,703 | 22 calls |
+| 2026-12-09 | builder | terrain2 stage 4b Orin fixes (prototype) | 120,468 | 39 calls |
+| 2026-12-09 | builder | terrain2 stage 5 scatter (prototype) | 112,432 | 37 calls |
+| 2026-12-09 | builder | terrain2 stage 6 shade (prototype) | 100,635 | 26 calls |
+| 2026-12-09 | builder | terrain2 stage 7a sky in our context (prototype) | 108,007 | 38 calls |
+| 2026-12-09 | builder | terrain2 stage 7b sky scale, cube, errors on page (prototype) | 116,116 | 44 calls |
+| 2026-12-09 | builder | terrain2 default land: hill in a ring of mountains (prototype) | 82,578 | 38 calls |
+| 2026-12-09 | builder | terrain2 stage 7c sky trim (prototype) | 155,980 | 56 calls |
+| 2026-12-09 | orin | terrain2 review after stage 7 (sky) | 66,201 | 11 calls |
+| 2026-12-09 | builder | terrain2 stage 8 water (prototype) | 122,629 | 54 calls |
+| 2026-12-09 | builder | terrain2 stage 7d.1 sky speed, rays, VAO, drift (prototype) | 102,542 | 53 calls |
