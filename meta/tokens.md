@@ -88,3 +88,5 @@
 | 2026-12-10 | builder | city dome glow by Bortle, lights land via the probe | 59,942 | 12 calls |
 | 2026-12-10 | orin | rock and material words review | 66,613 | 12 calls |
 | 2026-12-10 | builder | stage 3 rock: cells octaves/blocks, replace how sum, tail rule; 3 rounds of look | 165,899 | 80 calls |
+| 2026-12-10 | builder | stage 4 relief (Oren-Nayar + grazing shadow, material array); fragment octaves not built | 183,952 | 59 calls |
+| 2026-12-10 | builder | rock blocks plane shape (parked; smeared by level interpolation) | 58,343 | 27 calls |
