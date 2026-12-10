@@ -1,5 +1,5 @@
-// The tilt and zoom band: a vertical band along the right of the scene, straight up at its top, straight down at its bottom, the horizon
-// between (the sky's colour for the hour above it, the land's below). A window on it is what the view shows: drag the window to tilt, drag
+// The tilt and zoom band: a vertical band along the left of the scene, the horizon across its middle, straight up and straight down
+// toward its ends (which reach half the widest view past them, so the window is always whole) (the sky's colour for the hour above it, the land's below). A window on it is what the view shows: drag the window to tilt, drag
 // its top or bottom edge to zoom (the other edge stays, until the zoom reaches its limit: then it comes along, and the drag tilts).
 import { skyAt } from './timestrip.ts';
 import { clamp, el, sized } from './ui.ts';
@@ -12,7 +12,6 @@ type Source = {
   /** a new tilt and height (the page clamps the tilt) */
   set: (pitch: number, tall: number) => void;
 };
-const TOP = 90; // the band's ends, degrees of tilt
 const GOLD = '#f2c46d';
 
 export function createTilt(src: Source) {
@@ -27,8 +26,9 @@ export function createTilt(src: Source) {
   box.append(cv);
   document.body.append(box);
 
-  const yOf = (deg: number, h: number) => ((TOP - deg) / (2 * TOP)) * h; // a tilt to the band's pixels
-  const degOf = (y: number, h: number) => TOP - (y / h) * 2 * TOP;
+  const end = () => 90 + src.range()[1] / 2; // the band's ends, degrees of tilt: straight up or down, and half the widest view beyond
+  const yOf = (deg: number, h: number) => ((end() - deg) / (2 * end())) * h; // a tilt to the band's pixels
+  const degOf = (y: number, h: number) => end() - (y / h) * 2 * end();
 
   const draw = () => {
     const s = sized(cv);
@@ -90,7 +90,7 @@ export function createTilt(src: Source) {
     if (!drag) return;
     const h = cv.clientHeight;
     const y = e.clientY - cv.getBoundingClientRect().top;
-    const by = ((drag.y - y) / h) * 2 * TOP; // degrees the pointer moved, up positive
+    const by = ((drag.y - y) / h) * 2 * end(); // degrees the pointer moved, up positive
     if (drag.part === 'move') return src.set(drag.pitch + by, src.tall());
     const [lo, hi] = src.range();
     let top = drag.top;
