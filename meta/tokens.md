@@ -25,3 +25,6 @@
 | 2026-12-09 | orin | terrain2 review after stage 7 (sky) | 66,201 | 11 calls |
 | 2026-12-09 | builder | terrain2 stage 8 water (prototype) | 122,629 | 54 calls |
 | 2026-12-09 | builder | terrain2 stage 7d.1 sky speed, rays, VAO, drift (prototype) | 102,542 | 53 calls |
+| 2026-12-09 | builder | terrain2 stage 9b rain/snow veil (prototype) | 104,041 | 41 calls |
+| 2026-12-09 | builder | terrain2 stage 9 haze, weather, particles (prototype) | 158,070 | 88 calls |
+| 2026-12-09 | builder | terrain2 stage 7d.2 one sky state (prototype) | 167,037 | 75 calls |
