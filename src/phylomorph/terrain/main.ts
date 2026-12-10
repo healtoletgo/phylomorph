@@ -5,7 +5,7 @@ import { type Config, toConfig, WIDEST } from './config.ts';
 import { LANDS } from './lands.ts';
 import { easeOutCubic, R_EARTH, wrapDeg } from './math.ts';
 import { dismiss, notice } from './notice.ts';
-import { bad, limits, line, log, note, previous, problem, problems } from './problems.ts';
+import { bad, install, limits, line, log, note, previous, problem, problems } from './problems.ts';
 import { createRenderer } from './renderer.ts';
 import { createSheet } from './sheet.ts';
 import type { SkyConfig } from './skystate.ts';
@@ -13,6 +13,7 @@ import { createTilt } from './tilt.ts';
 import { createTimeStrip } from './timestrip.ts';
 import { dayNumber, heaven, isoOf } from './when.ts';
 
+install(); // the log takes the browser's errors and the console from here on
 const marks: [string, number][] = [];
 const mark = (name: string) => marks.push([name, Math.round(performance.now())]);
 mark('start');
