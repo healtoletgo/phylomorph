@@ -397,3 +397,9 @@ Verdict: the direction (rock from cell octaves, colour from what the ground is, 
 2. `soil`, not `ground`, for bare earth, because `ground` is already the palette's page ground and the sky's ground light.
 3. The scene's table is called `materials` (name -> Material), not `palette`, because the core's palette is the day and night set. Agree, or should the core's palette grow land materials?
 4. Snow: in which presets, and at what height? The mountains top out near 400 m, so a snowline there is a look, not a climate.
+
+### Decided on Orin's questions (Shawn, 2026-12-10)
+1. No `rock` op: rock is `cells` (mode `blocks`, with `octaves` and `gain`) added on steep ground by `replace` with `how: 'sum'`; `rock` is a material.
+2. Bare earth is `soil`.
+3. The scene's table is `materials` (name -> Material); `palette` keeps its one meaning.
+4. Snow: only the mountain ring of the default preset, on its highest fifth; the ocean and plain presets stay bare.
