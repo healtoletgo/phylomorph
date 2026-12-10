@@ -65,3 +65,4 @@
 | 2026-12-10 | builder | audit batch 3: language and migrate to TypeScript | 156,919 | 52 calls |
 | 2026-12-10 | orin | terrain audit | 304,098 | 54 calls |
 | 2026-12-10 | builder | one sky default source; Moon slider moves the date | 77,466 | 31 calls |
+| 2026-12-10 | builder | audit batches 2 and 4: errors said, frame cheaper, still scene idles | 155,354 | 88 calls |
