@@ -7,6 +7,7 @@ import frag from './land.frag.glsl';
 import vert from './land.vert.glsl';
 import { LEVELS } from './levels.ts';
 import { createParticles } from './particles.ts';
+import { shadeRes } from './shade.ts';
 import type { Light } from './sun.ts';
 import { createVeil } from './veil.ts';
 import waterFrag from './water.frag.glsl';
@@ -22,8 +23,9 @@ type Band = { n: number; nb: number; il: number; rs: number; q: number; first: n
 const header = (bake: boolean, fragment = false, water = false) => {
   const f = (a: number[]) => a.map((v) => v.toFixed(1)).join(', ');
   const pick = (name: string, how: string) =>
-    `${how} ${name}(int k, ${bake ? 'ivec2 p' : 'vec2 uv, float lod'}) {\n${LEVELS.map((_, k) => `  if (k == ${k}) return ${bake ? `texelFetch(uL[${k}], p, 0).x` : `textureLod(uS[${k}], uv, lod)`};`).join('\n')}\n  return ${how}(0.0);\n}\n`;
+    `${how} ${name}(int k, ${bake ? 'ivec2 p' : 'vec2 uv, float lod'}) {\n${LEVELS.map((_, k) => `  if (k == ${k}) return ${bake ? `texelFetch(uL[${k}], p, 0).x` : `textureLod(uS[${k}], uv, lod) * vec4(2.0, 2.0, 1.0, 2.0) - vec4(1.0, 1.0, 0.0, 1.0)`};`).join('\n')}\n  return ${how}(0.0);\n}\n`;
   const defs = `${bake ? '#define BAKE\n' : ''}${water ? '#define WATER\n' : ''}const float EXT[10] = float[10](${f(LEVELS.map((l) => l.ext))});
+const float SRES[10] = float[10](${f(LEVELS.map((_, k) => shadeRes(k)))});
 const float RES[10] = float[10](${f(LEVELS.map((l) => l.res))});
 uniform sampler2D ${bake ? 'uL' : 'uS'}[10];
 ${bake ? pick('texel', 'float') : fragment ? pick('lv', 'vec4') : ''}`;

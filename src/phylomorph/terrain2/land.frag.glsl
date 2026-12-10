@@ -9,7 +9,7 @@ uniform sampler2D uAmb; // the sky's light, 3x1 linear: sky, ground, horizon (fr
 out vec4 o;
 
 vec4 grab(int k, vec2 xz, float fw) {
-  return lv(k, (xz - uOrg) / EXT[k] + 0.5, max(0.0, log2(fw * RES[k] / EXT[k])));
+  return lv(k, (xz - uOrg) / EXT[k] + 0.5, max(0.0, log2(fw * SRES[k] / EXT[k])));
 }
 void main() {
   if (vA < 0.0) discard; // under the water's surface (lowered by the same curve): the water covers it
