@@ -19,7 +19,10 @@ const header = () => {
 precision highp float; precision highp int; precision highp sampler2D;
 const float EXT[10] = float[10](${f(LEVELS)});
 const float RES[10] = float[10](${f(RES)});
-`.concat('#ifdef VERTEX\n', `uniform sampler2D uL[10];\nfloat texel(int k, ivec2 p) {\n${texel}\n  return 0.0;\n}\n#endif\n`);
+`.concat(
+    '#ifdef VERTEX\n',
+    `uniform sampler2D uL[10];\nfloat texel(int k, ivec2 p) {\n${texel}\n  return 0.0;\n}\n#endif\n`,
+  );
 };
 
 export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[]) {
