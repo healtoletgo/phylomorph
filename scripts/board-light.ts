@@ -176,6 +176,8 @@ async function main(): Promise<number> {
         ws.send(JSON.stringify({ id: i, method, params }));
       });
     await send('Page.enable');
+    // the render scale (half size while the view moves) is off: this check reads full-size pixels (ink-light does the same)
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: 'globalThis.phyScale = 1;' });
     await send('Emulation.setDeviceMetricsOverride', { width: 1500, height: 900, deviceScaleFactor: 1, mobile: false });
     await send('Page.navigate', { url: `http://127.0.0.1:${served}/board.html` });
     await sleep(1500);
