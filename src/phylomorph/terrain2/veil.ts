@@ -54,6 +54,8 @@ export function createVeil(gl: WebGL2RenderingContext) {
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, dep, 0);
   };
   return {
+    /** the target size in bytes (colour and depth, 4 each a pixel) */
+    bytes: () => sw * sh * 8,
     /** binds the target, holding the picture so far (the sky) as its colour; the land is drawn into it next */
     begin(w: number, h: number) {
       size(w, h);

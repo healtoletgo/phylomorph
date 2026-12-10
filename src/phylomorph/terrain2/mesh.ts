@@ -96,6 +96,8 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
 
   return {
     tris,
+    /** the vertex store, the index buffer and the veil target, in bytes */
+    bytes: () => verts.reduce((x, y) => x + y, 0) * 4 + idx.length * 4 + veil.bytes(),
     /** once per world: every vertex's height from the level stack (centred on `org`, the eye) into a buffer */
     bake(org: [number, number]) {
       gl.bindVertexArray(null); // the store is a feedback target here: no attribute may read it
@@ -131,6 +133,7 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
       skyTex: { ambient: WebGLTexture; cube: WebGLTexture },
       sea: number,
       wx: Wx,
+      density = 1,
     ) {
       const yaw = (view.yaw * Math.PI) / 180;
       const pit = (view.pitch * Math.PI) / 180;
@@ -229,6 +232,7 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
         rain: wx['pRain'],
         snow: wx['pSnow'],
         fogK: wx['fogK'],
+        density,
       });
       if (wet)
         veil.end({

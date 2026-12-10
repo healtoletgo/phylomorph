@@ -61,6 +61,7 @@ const touches = new Map<number, [number, number]>();
 canvas.addEventListener('pointerdown', (e) => {
   canvas.setPointerCapture(e.pointerId);
   touches.set(e.pointerId, [e.clientX, e.clientY]);
+  r.hold(true);
 });
 canvas.addEventListener('pointermove', (e) => {
   const a = touches.get(e.pointerId);
@@ -73,7 +74,10 @@ canvas.addEventListener('pointermove', (e) => {
     if (d(now) > 0) look({ fov: (view.fov * d(was)) / d(now) });
   } else look({ yaw: view.yaw - (e.clientX - a[0]) * perRad(), pitch: view.pitch + (e.clientY - a[1]) * perRad() });
 });
-for (const t of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(t, (e) => touches.delete(e.pointerId));
+for (const t of ['pointerup', 'pointercancel'] as const)
+  canvas.addEventListener(t, (e) => {
+    if (touches.delete(e.pointerId)) r.hold(false);
+  });
 canvas.addEventListener('wheel', (e) => look({ fov: view.fov * Math.exp(e.deltaY * 0.001) }), { passive: true });
 addEventListener('keydown', (e) => {
   const k = e.key;
@@ -84,7 +88,7 @@ addEventListener('keydown', (e) => {
   else if (k === '+' || k === '=') look({ fov: view.fov / 1.1 });
   else if (k === '-') look({ fov: view.fov * 1.1 });
 });
-addEventListener('resize', () => r.draw());
+addEventListener('resize', () => r.invalidate());
 const rad = 180 / Math.PI;
 const compass = createCompass({
   yaw: () => view.yaw,
@@ -119,7 +123,7 @@ const sheet = createSheet({
 const frame = (ms: number) => {
   compass.update();
   strip.update();
-  r.draw(ms / 1000);
+  r.tick(ms);
   requestAnimationFrame(frame);
 };
 requestAnimationFrame(frame);
@@ -135,6 +139,7 @@ w['__time'] = (h: number) => apply({ time: h });
 w['__shade'] = () => r.shadeMs();
 w['__perf'] = (n?: number) => r.perf(n);
 w['__mem'] = () => r.mem();
+w['__tier'] = (n?: number | null) => r.tier(n);
 w['__marks'] = () => marks;
 w['__t1'] = marks[marks.length - 1]?.[1];
 w['__ready'] = 'ready';

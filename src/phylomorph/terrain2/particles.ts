@@ -21,6 +21,7 @@ export type Fall = {
   rain: number;
   snow: number;
   fogK: number;
+  density: number; // the governor share of the maxima, 0..1
 };
 
 /** the tier's maxima as terrain/'s top tier (10000 and 1200); a touch device its middle (5000 and 600) */
@@ -78,14 +79,14 @@ export function createParticles(gl: WebGL2RenderingContext, textures: WebGLTextu
       gl.bindVertexArray(null);
       if (f.snow > 0.001) {
         const q = Math.min(1, f.snow) ** 1.3;
-        run(part, f, Math.round(PART_MAX * q), snowTone, 0, 0);
-        run(part, f, Math.round(PART_MAX * 0.4 * q), snowTone, 0, 1);
+        run(part, f, Math.round(f.density * PART_MAX * q), snowTone, 0, 0);
+        run(part, f, Math.round(f.density * PART_MAX * 0.4 * q), snowTone, 0, 1);
       }
       if (f.rain > 0.001) {
         const q = Math.min(1, f.rain) ** 1.3;
-        run(part, f, Math.round(PART_MAX * q), rainTone, 1, 0);
-        run(part, f, Math.round(PART_MAX * 0.4 * q), rainTone, 1, 1);
-        run(spl, f, Math.round(SPLASH_MAX * q), rainTone, 1, 0);
+        run(part, f, Math.round(f.density * PART_MAX * q), rainTone, 1, 0);
+        run(part, f, Math.round(f.density * PART_MAX * 0.4 * q), rainTone, 1, 1);
+        run(spl, f, Math.round(f.density * SPLASH_MAX * q), rainTone, 1, 0);
       }
       gl.depthMask(true);
       gl.disable(gl.BLEND);

@@ -6,10 +6,14 @@ export type State = {
   phase: string;
   eye: [number, number, number];
   places: { label: string; x: number; y: number; z: number }[];
+  tier: { n: number; pinned: boolean; timer: boolean; dpr: number; sky: number; fall: number; rays: boolean };
+  frames: number;
+  busyMs: number;
   sky: { compileMs: number; k: number; size: number[]; cubeDraws: number; cubePerSecond: number };
   notes: string[];
 };
 
+import { createGovernor } from './governor.ts';
 import { createLevels } from './levels.ts';
 import { createMesh } from './mesh.ts';
 import { lakes, type Place, peak } from './places.ts';
@@ -22,10 +26,9 @@ import { type Wx, weatherOf } from './weather.ts';
 const EYE = 1.7; // a standing person's eyes above the ground, metres
 const MAP_M = 4000; // the survey's width: the land round the middle
 
-/** the share of the canvas the sky is drawn at, as terrain/ (its canvas ratio is capped at 1.5; the governor will own this, stage 10) */
-const skyScale = () => 0.55;
-/** the canvas's pixel ratio: never above 1.5, as terrain/ (a phone at 3 draws 4 times the pixels for little to see) */
-const pixelRatio = () => Math.min(window.devicePixelRatio || 1, 1.5);
+/** while only clouds (or the sea) drift and nothing else moves, a frame is drawn this often: a cloud crosses a pixel in seconds, so 15 a second reads as smooth drift at a quarter of 60 fps's cost */
+const DRIFT_FPS = 15;
+const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -55,6 +58,10 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
   const levels = createLevels(gl, mark);
   const shade = createShade(gl, levels.textures);
   const mesh = createMesh(gl, levels.textures, shade.textures);
+  const gov = createGovernor(gl, touch, () => {
+    applySky();
+    dirty = true;
+  });
   const sky = createSky(gl, canvas, (ok) => {
     if (!ok) problem('the sky could not be compiled on this device');
     draw();
@@ -65,6 +72,12 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
   let timer = 0;
   let eye: [number, number, number] = [0, 0, 0];
   let places: State['places'] = [];
+  let easeUntil = 0; // ms: the weather is still easing until then
+  let dirty = true; // something changed since the last frame
+  let frames = 0; // frames drawn
+  let busyMs = 0; // JS time spent in draw
+  let lastAt = -1e9; // the loop's time of the last frame, ms
+  let seaShows = true; // the water is above some of the land: it ripples
   let svKey = '';
   let sv: ReturnType<typeof levels.survey> | null = null;
 
@@ -95,6 +108,9 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
       sv = levels.survey(config.land, MAP_M);
       svKey = k;
     }
+    let low = Infinity;
+    for (const v of sv.h) if (v < low) low = v;
+    seaShows = sea > low;
     const found = [peak(sv, sea), ...lakes(sv, sea)].filter((p) => p !== null);
     const at = resolve(config.place, found);
     notes.length = 0;
@@ -131,14 +147,18 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
   let clock = 0; // seconds: the loop's, the sky's and the land's one clock
   const draw = (t = clock) => {
     clock = t;
-    const dpr = pixelRatio();
+    const a = performance.now();
+    gov.begin();
+    dirty = false;
+    frames++;
+    const dpr = Math.min(window.devicePixelRatio || 1, gov.knobs.dpr);
     const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
     const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
       canvas.height = h;
     }
-    sky.scale = skyScale();
+    sky.scale = gov.knobs.sky;
     sky.draw(view, eye[1] - Math.max(0, last?.sea ?? 0), t);
     light = lightAt(sky.current); // the weather dims the sun as it eases
     const weather = weatherOf(sky.current);
@@ -151,7 +171,26 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
       pRain: weather.rain,
       pSnow: weather.snow,
     } as Wx;
-    mesh.draw(eye[1], [eye[0], eye[2]], light, view, w, h, sky, last?.sea ?? 0, wx);
+    mesh.draw(eye[1], [eye[0], eye[2]], light, view, w, h, sky, last?.sea ?? 0, wx, gov.knobs.fall);
+    gov.end(a);
+    busyMs += performance.now() - a;
+  };
+
+  /** the sky for the config and the tier: the library's rays are the tier's to switch off */
+  const applySky = () => {
+    const c = last?.sky as Record<string, unknown> | undefined;
+    sky.set((gov.knobs.rays ? c : { ...c, rays: 0 }) as never, last?.time ?? 12);
+    easeUntil = performance.now() + 10000; // the weather eases (time constant 2.2 s) to the new sky: every frame until it has settled
+  };
+
+  /** whether anything on the page moves by itself: clouds, stars (night) or the sea; rain, snow and lightning are frame-by-frame */
+  const drifting = () => {
+    const w = sky.water();
+    return seaShows || (w['cover'] as number) > 0.01 || (w['starF'] as number) > 0.01;
+  };
+  const falling = () => {
+    const wx = weatherOf(sky.current);
+    return wx.rain > 0.001 || wx.snow > 0.001 || wx.thunder > 0.001 || performance.now() < easeUntil;
   };
 
   /** keeps the last config and records what changed against it */
@@ -165,12 +204,13 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     ];
     changed = next.filter(([, a, b]) => !last || !same(a, b)).map(([n]) => n);
     last = config;
-    if (changed.includes('sky') || changed.includes('time')) sky.set(config.sky as never, config.time);
+    if (changed.includes('sky') || changed.includes('time')) applySky();
     if (changed.includes('land') || changed.includes('place')) world(config);
     else if (changed.includes('time')) {
       light = lightAt(sky.current);
       relight();
     }
+    dirty = true;
     draw();
     return changed;
   };
@@ -179,7 +219,27 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     setConfig,
     setView(v: View) {
       view = v;
-      draw();
+      dirty = true;
+    },
+    /** something changed that the renderer cannot see (a resize): the next tick draws */
+    invalidate() {
+      dirty = true;
+    },
+    /** the page loop, every animation frame (ms): draws only when something changed, every frame while rain, snow, lightning or an easing weather last, else at the drift rate */
+    tick(ms: number) {
+      if (dirty || falling() || (ms - lastAt >= 1000 / DRIFT_FPS - 2 && drifting())) {
+        lastAt = ms;
+        draw(ms / 1000);
+      }
+    },
+    /** the tier: read, or pin one (null lets the governor run again) */
+    tier(pin?: number | null) {
+      if (pin !== undefined) gov.pin(pin);
+      return gov.tier;
+    },
+    /** a drag starts or ends: the tier does not change while one is down */
+    hold(down: boolean) {
+      gov.hold(down);
     },
     /** a place by its label is a new world: the same config with that place */
     go(label: string) {
@@ -207,6 +267,9 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
         places,
         notes: [...notes, ...limits, ...problems],
         sky: sky.state(),
+        tier: { n: gov.tier, pinned: gov.pinned, timer: gov.timer, ...gov.knobs },
+        frames,
+        busyMs: Number(busyMs.toFixed(1)),
       };
     },
     /** the sky's state now (the sun's and moon's bearings and heights) */
@@ -231,15 +294,33 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
       const all = med(draw);
       // the sky pass alone: the same frame with only the sky drawn
       const only = med(() => {
-        sky.scale = skyScale();
+        sky.scale = gov.knobs.sky;
         sky.draw(view, eye[1] - Math.max(0, last?.sea ?? 0));
       });
       return { draw: all, sky: only, cube: sky.cubeCost() };
     },
-    /** estimate of GPU memory (MB): the canvas's colour buffer for now */
-    mem(): { total: number } {
+    /** GPU memory in MB by part (what we allocate: the default framebuffer's colour and depth, the levels, the shade, the mesh's vertex and index buffers and the veil's target, the sky's target and cube); the survey is CPU memory; particles are drawn from instance ids and hold none */
+    mem(): Record<string, number> {
+      const mb = (b: number) => Number((b / 1048576).toFixed(2));
+      const [sw, sh] = sky.state().size as [number, number];
+      const cube = 128 * 128 * 4 * (6 * (4 / 3) + 1); // the cube with its mips and the face it is drawn on
+      const parts = {
+        canvas: mb(canvas.width * canvas.height * 8),
+        levels: mb(levels.bytes()),
+        shade: mb(shade.bytes()),
+        mesh: mb(mesh.bytes()),
+        sky: mb(sw * sh * 4),
+        cube: mb(cube),
+        particles: 0,
+      };
       return {
-        total: Number(((canvas.width * canvas.height * 4 * 2 + levels.bytes() + shade.bytes()) / 1048576).toFixed(1)),
+        total: Number(
+          Object.values(parts)
+            .reduce((x, y) => x + y, 0)
+            .toFixed(1),
+        ),
+        ...parts,
+        survey: mb(sv?.h.byteLength ?? 0),
       };
     },
   };
