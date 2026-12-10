@@ -1,4 +1,4 @@
-// The sheet: one column of sections (Place, Sky, Land, About), each a list of rows (a label left, its value or control right).
+// The sheet: a top page (Place, Sky and Land as rows that open their lists, Sky and Land with an arrow to their details; About) and a detail page.
 // Desktop: a closable column on the right. Phone: a bottom sheet with closed, half and full detents, the scene framed above it.
 import type { Config } from './config.ts';
 import { createLand } from './landrows.ts';
@@ -151,30 +151,49 @@ export function createSheet(page: Page) {
     s.setAttribute('aria-label', name);
     return s;
   };
+  const presets = pane('Place, sky and land'); // a row each: its current choice as a button that opens the list; sky and land an arrow to their details
+  top.append(presets);
+
   // ---- Place ----
-  const place = section('Place');
-  const placeRow = row('');
-  place.append(placeRow);
-  refreshers.push(() => {
+  const placeName = (l: string, lakes: string[]) =>
+    l.startsWith('lake') ? (lakes.length > 1 ? `Lake ${l.slice(5)}` : 'Lake') : l[0]?.toUpperCase() + l.slice(1);
+  const placeNow = () => {
     const here = page.config().place;
+    return typeof here === 'string' ? here : here.distance === 0 ? 'centre' : '';
+  };
+  const placeRow = presetRow(() => {
     const labels = page.places();
     const lakes = labels.filter((l) => l.startsWith('lake'));
-    placeRow.querySelector('.ctl')?.replaceChildren(
-      ...labels.map((l) => {
-        const name = l.startsWith('lake')
-          ? lakes.length > 1
-            ? `Lake ${l.slice(5)}`
-            : 'Lake'
-          : l[0]?.toUpperCase() + l.slice(1);
-        const b = chip(name, () => page.go(l));
-        lit(b, typeof here === 'string' ? here === l : l === 'centre' && here.distance === 0);
-        return b;
-      }),
+    const was = placeNow();
+    openPicker({
+      title: 'Place',
+      instant: true,
+      tabs: [['Places', labels.map((l) => ({ id: l, name: placeName(l, lakes), help: '' }))]],
+      current: was,
+      preview: (l) => page.go(l),
+      restore: () => {},
+      keep: () => {},
+      done: () => {
+        for (const f of refreshers) f();
+      },
+    });
+  }, 'Place');
+  const gap = el('span', 'ico'); // where Sky and Land have their arrow: the three buttons line up
+  gap.style.visibility = 'hidden';
+  placeRow.row.querySelector('.ctl')?.append(gap);
+  presets.append(placeRow.row);
+  refreshers.push(() => {
+    const labels = page.places();
+    const now = placeNow();
+    placeRow.show(
+      now
+        ? placeName(
+            now,
+            labels.filter((l) => l.startsWith('lake')),
+          )
+        : 'Custom',
     );
   });
-
-  const presets = pane('Sky and land'); // the two presets, each with its arrow to its details: no heading of their own
-  top.append(presets);
 
   // ---- Sky ----
   const sky = pane('Sky');
