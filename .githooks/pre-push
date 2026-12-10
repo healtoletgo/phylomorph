@@ -1,5 +1,16 @@
 #!/bin/sh
-# Refuse a push that the Pages deploy would refuse: the same check (npm run deploy-check, ~4 s).
-log=$(mktemp -t deploy-check) || exit 1
-if ! npm run --silent deploy-check >"$log" 2>&1; then tail -30 "$log"; echo "pre-push: deploy-check failed (the Pages deploy would fail); log: $log"; exit 1; fi
+# Refuse a push whose quick gate fails (npm run quick: a HARD 10 s: types, lint, shaders, build, tests, the browser smoke of every page).
+# Then, never blocking, say loudly if the last full check (npm run check) failed or is old: its result is in .check-status.
+log=$(mktemp -t quick) || exit 1
+if ! npm run --silent quick >"$log" 2>&1; then tail -60 "$log"; echo "pre-push: quick failed; log: $log"; exit 1; fi
 rm -f "$log"
+status="$(git rev-parse --show-toplevel)/.check-status"
+if [ ! -f "$status" ]; then
+  echo "pre-push: WARNING: the full check has never been run here (npm run check); pushing anyway" >&2
+else
+  failing=$(node -e 'const s=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));if(!s.ok)process.stdout.write(s.failing.join(", "))' "$status") || echo "pre-push: WARNING: could not read $status" >&2
+  [ -n "$failing" ] && echo "pre-push: WARNING: the last full check FAILED: $failing (npm run check); pushing anyway" >&2
+  age=$(node -e 'const s=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));process.stdout.write(String(Math.floor((Date.now()-Date.parse(s.time))/864e5)))' "$status") || echo "pre-push: WARNING: could not read the age of $status" >&2
+  [ -n "$age" ] && [ "$age" -ge 2 ] && echo "pre-push: WARNING: the last full check is $age days old (npm run check); pushing anyway" >&2
+fi
+exit 0

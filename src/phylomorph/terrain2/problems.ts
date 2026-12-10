@@ -114,3 +114,57 @@ export function complete(gl: WebGL2RenderingContext, name: string): void {
   const s = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
   if (s !== gl.FRAMEBUFFER_COMPLETE) problem(`framebuffer ${name} incomplete (0x${s.toString(16)})`);
 }
+
+// Everything else the browser says goes into the log too, so the page's one place for trouble is complete.
+let inConsole = false; // a message about a message must not loop
+for (const k of ['error', 'warn'] as const) {
+  // biome-ignore lint/suspicious/noConsole: this is where the console is taken over, to report what it is given
+  const was = console[k].bind(console);
+  console[k] = (...a: unknown[]) => {
+    was(...a);
+    if (inConsole) return;
+    inConsole = true;
+    try {
+      const text = a.map((x) => (x instanceof Error ? x.message : String(x))).join(' ');
+      if (k === 'error') problem(`console: ${text}`);
+      else note(`console warning: ${text}`);
+    } finally {
+      inConsole = false;
+    }
+  };
+}
+// a script, style, image or stream that failed to load does not bubble: only the capture phase sees it
+addEventListener(
+  'error',
+  (e) => {
+    const t = e.target;
+    if (t instanceof Element)
+      problem(`could not load <${t.localName}> ${t.getAttribute('src') ?? t.getAttribute('href') ?? ''}`);
+  },
+  true,
+);
+// slowness is a note, never an error
+try {
+  new PerformanceObserver((list) => {
+    for (const e of list.getEntries())
+      if (e.duration > 100) note(`a task blocked the page for over 100 ms (first seen: ${Math.round(e.duration)} ms)`);
+  }).observe({ entryTypes: ['longtask'] });
+} catch (e) {
+  note(`long tasks cannot be watched in this browser: ${e}`);
+}
+
+/** records a number that is not finite (NaN or infinite) anywhere in `v`, named `what`; true if there was one: the caller must not use `v` */
+export function bad(v: unknown, what: string): boolean {
+  const at = (x: unknown, path: string, depth: number): string | null => {
+    if (typeof x === 'number') return Number.isFinite(x) ? null : `${path} is ${x}`;
+    if (x && typeof x === 'object' && depth < 5)
+      for (const [k, y] of Object.entries(x)) {
+        const r = at(y, `${path}.${k}`, depth + 1);
+        if (r) return r;
+      }
+    return null;
+  };
+  const r = at(v, what, 0);
+  if (r) problem(`${r}: not used`);
+  return r !== null;
+}

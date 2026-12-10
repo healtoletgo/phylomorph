@@ -3,7 +3,7 @@ import { TEMPLATES } from '../terrain/templates.js';
 import { createCompass } from './compass.ts';
 import { type Config, toConfig, WIDEST } from './config.ts';
 import { clear, say } from './message.ts';
-import { limits, line, log, note, previous, problem, problems } from './problems.ts';
+import { bad, limits, line, log, note, previous, problem, problems } from './problems.ts';
 import { createRenderer } from './renderer.ts';
 import { createSheet } from './sheet.ts';
 import type { SkyConfig } from './skystate.ts';
@@ -58,6 +58,7 @@ let config: Config = start.config;
 r.setConfig(config);
 /** the page owns the config: a change is made whole and sent; a new world says "Building..." first (a frame is painted before the work starts) */
 const apply = (patch: Partial<Config>, building = false) => {
+  if (bad(patch, 'the config')) return;
   config = { ...config, ...patch };
   const run = () => {
     r.setConfig(config);
@@ -153,6 +154,7 @@ const refocus = () => {
   r.focus(g[0], g[1]);
 };
 const look = (v: Partial<typeof view>) => {
+  if (bad(v, 'the view')) return view;
   view = { ...view, ...v };
   view.pitch = Math.min(89, Math.max(-89, view.pitch));
   if (v.fov !== undefined) view.fov = Math.min(widest(), Math.max(closest(), view.fov));
@@ -342,9 +344,26 @@ const sheet = createSheet({
     window: [innerWidth, innerHeight, devicePixelRatio],
   }),
 });
+// A frame that throws is recorded and the loop goes on drawing; many in a row is fatal, with a way out.
+const FATAL_FRAMES = 60;
+let failed = 0;
+let before = 0;
+let gapNoted = false;
 const frame = (ms: number) => {
-  r.tick(ms);
   requestAnimationFrame(frame);
+  if (before && ms - before > 250 && !document.hidden && !gapNoted) {
+    gapNoted = true;
+    note(`the page stopped drawing for over 250 ms (first seen: ${Math.round(ms - before)} ms)`);
+  }
+  before = ms;
+  try {
+    r.tick(ms);
+    failed = 0;
+  } catch (e) {
+    failed++;
+    problem(`a frame failed: ${e instanceof Error ? `${e.message}\n${e.stack ?? ''}`.slice(0, 280) : String(e)}`);
+    if (failed === FATAL_FRAMES) problem(`${FATAL_FRAMES} frames in a row failed: drawing has stopped working`, true);
+  }
 };
 requestAnimationFrame(frame);
 mark('first frame');
@@ -358,6 +377,7 @@ try {
   note(`whether the hint was shown could not be kept on this device: ${e}`);
 }
 
+w['__messages'] = log; // the smoke test reads what the page reported
 w['__state'] = () => r.state();
 w['__sample'] = (points: [number, number][]) => r.sample(points);
 w['__view'] = (v?: Partial<typeof view>) => look(v ?? {});

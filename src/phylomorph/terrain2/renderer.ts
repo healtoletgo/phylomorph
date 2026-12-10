@@ -17,7 +17,7 @@ import { createGovernor } from './governor.ts';
 import { createLevels } from './levels.ts';
 import { createMesh, R_MAX } from './mesh.ts';
 import { lakes, type Place, peak } from './places.ts';
-import { limits, problem, problems } from './problems.ts';
+import { bad, limits, note, problem, problems } from './problems.ts';
 import { createShade } from './shade.ts';
 import { createSky } from './sky.ts';
 import { type Light, lightAt } from './sun.ts';
@@ -42,15 +42,41 @@ const resolve = (w: Config['place'], found: Place[]): { x: number; z: number; na
 };
 
 export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) => void = () => {}) {
+  let why = '';
+  canvas.addEventListener('webglcontextcreationerror', (e) => {
+    why = (e as WebGLContextEvent).statusMessage;
+  });
   const gl = canvas.getContext('webgl2', { antialias: false });
   if (!gl) {
-    problem('WebGL2 is not available', true);
+    problem(`WebGL2 is not available${why ? `: ${why}` : ''}`, true);
     throw new Error('WebGL2 is not available');
   }
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
     problem('the graphics context was lost', true);
   });
+  canvas.addEventListener('webglcontextrestored', () => {
+    note('the graphics context was restored (the land and sky are not rebuilt: reload if the picture is wrong)');
+  });
+  let errorAt = 0;
+  const GL_ERRORS: Record<number, string> = {
+    1280: 'INVALID_ENUM',
+    1281: 'INVALID_VALUE',
+    1282: 'INVALID_OPERATION',
+    1285: 'OUT_OF_MEMORY',
+    1286: 'INVALID_FRAMEBUFFER_OPERATION',
+    37442: 'CONTEXT_LOST_WEBGL',
+  };
+  /** about once a second: the GL errors raised since the last look, each named, with the frame */
+  const glErrors = (ms: number) => {
+    if (ms - errorAt < 1000) return;
+    errorAt = ms;
+    for (let i = 0; i < 8; i++) {
+      const e = gl.getError();
+      if (e === gl.NO_ERROR) break;
+      problem(`GL error ${GL_ERRORS[e] ?? `0x${e.toString(16)}`} (frame ${frames})`);
+    }
+  };
   let last = null as Config | null;
   let changed: Part[] = [];
   let view: View = { yaw: 0, pitch: 0, fov: 60 };
@@ -252,11 +278,13 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
   return {
     setConfig,
     setView(v: View) {
+      if (bad(v, 'the view')) return;
       view = v;
       dirty = true;
     },
     /** from Above only: the eye moved, round the ground it looks at (the land seems to tilt); null puts it back over the middle */
     move(to: [number, number, number] | null) {
+      if (to && bad(to, 'the eye')) return;
       const home = places.find((p) => p.label === 'above');
       eye = to ? [to[0], to[1], to[2]] : home ? [home.x, home.y, home.z] : eye;
       dirty = true;
@@ -275,6 +303,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     },
     /** the page loop, every animation frame (ms): draws only when something changed, every frame while rain, snow, lightning or an easing weather last, else at the drift rate */
     tick(ms: number) {
+      glErrors(ms);
       if (dirty || falling() || (ms - lastAt >= 1000 / DRIFT_FPS - 2 && drifting())) {
         lastAt = ms;
         draw(ms / 1000);

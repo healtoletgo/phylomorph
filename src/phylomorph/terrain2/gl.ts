@@ -1,6 +1,9 @@
 // The one shader builder and the uniform-location cache.
 
-import { problem } from './problems.ts';
+import { note, problem } from './problems.ts';
+
+/** each program's name, for the notes about it */
+const names = new WeakMap<WebGLProgram, string>();
 
 /** compiles and links a program; `feedback` names the varyings a transform feedback captures (interleaved) */
 export function program(
@@ -33,8 +36,10 @@ export function build(gl: WebGL2RenderingContext, vs: string, fs: string, name: 
     gl.compileShader(s);
     return s;
   };
+  const prog = gl.createProgram() as WebGLProgram;
+  names.set(prog, name);
   const b: Building = {
-    prog: gl.createProgram() as WebGLProgram,
+    prog,
     vs: sh(gl.VERTEX_SHADER, vs),
     fs: sh(gl.FRAGMENT_SHADER, fs),
     name,
@@ -71,11 +76,15 @@ export function linked(gl: WebGL2RenderingContext, b: Building, wait = false): b
   return b.state === 'linked';
 }
 
-/** a program's uniform locations, each asked of the driver once */
+/** a program's uniform locations, each asked of the driver once; a name the program lacks is noted once (the compiler removes a uniform nothing reads, so a note, not an error) */
 export function locations(gl: WebGL2RenderingContext, p: WebGLProgram) {
   const m = new Map<string, WebGLUniformLocation | null>();
   return (n: string) => {
-    if (!m.has(n)) m.set(n, gl.getUniformLocation(p, n));
+    if (!m.has(n)) {
+      const at = gl.getUniformLocation(p, n);
+      m.set(n, at);
+      if (!at) note(`program ${names.get(p) ?? '?'}: no uniform ${n} (removed by the compiler, or misspelt)`);
+    }
     return m.get(n) ?? null;
   };
 }

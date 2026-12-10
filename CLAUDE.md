@@ -14,9 +14,10 @@ design against meta/intention.md: the intentions, what is established, what is o
 | `npm run typecheck` | `tsc --noEmit` | ~1 s |
 | `npm run lint` / `npm run format` | biome check / check --write (`--error-on-warnings`) | ~1 s |
 | `npm test` | node --test tests/ | ~1 s |
-| `npm run quick` | typecheck and lint: the prototype check, run by the ship script | ~1.5 s |
+| `npm run quick` | the gate, run on every publish (pre-push): a HARD 10 s, killed at the limit. In parallel: typecheck, lint, shaders, test, and the smoke (builds, then every built page in one headless Chrome: exceptions, console, Chrome log, failed requests, blank canvases, terrain2's own messages, and a terrain2 tour). Prints each step's time | <10 s |
+| `npm run smoke [-- --only terrain2 --no-tour]` | the smoke alone, on the last build (add `--build` to build first); `SMOKE_VERBOSE=1` times the tour | ~7 s |
 | `npm run cost [-- --quick] [--shaders]` | GPU ms per frame (median, p10-p90) and by part, desktop and phone; --quick totals only; --shaders adds shader-edit rows | ~15 s (quick ~8 s) |
-| `npm run check` | typecheck, lint, build, test, ink-light, board-light (Chrome look checks): production only | ~25 s |
+| `npm run check` | the full check: quick's steps without the limit, plus ink-light, board-light, webkit; runs every step, writes `.check-status` (pre-push warns when it failed or is 2 days old); never blocks a publish | ~40 s |
 | `npm run shot -- land.html#turn=180 --out /abs/x.png [--el id] [--wait 3000] [--size 1400x900] [--dpr N] [--phone: 390x844, dpr 3, touch] [--js code] [--timeout 60000]` | picture of a built page; prints the path; kills Chrome at the timeout | ~4 s |
 Build before shot. Never hand-roll Chrome or a server for a picture; use shot.
 
