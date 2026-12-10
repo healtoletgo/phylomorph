@@ -189,7 +189,23 @@ const V8 = {
   when: { date: '2026-06-01', time: 21.25, lat: 47.5 },
   journey: 123.4,
 };
-const OLD: Record<string, unknown> = { OLD0, OLD3, OLD4, OLD5, OLD6, OLD0T, OLD7, OLD7D, V8 };
+// version 8 with the stage 3 words: cells with octaves, gain and the mode blocks, replace with how sum (a tail), a wrong word for how
+const V8ROCK = {
+  version: 8,
+  land: [
+    { op: 'cells', scale: 80, height: 60 },
+    { op: 'cells', mode: 'blocks', seed: 3, scale: 0.5, octaves: 6, gain: 0.4, height: 0.02, off: true },
+    {
+      op: 'replace',
+      slope: 30,
+      how: 'sum',
+      with: [[{ op: 'cells', mode: 'blocks', seed: 3, scale: 1, sharpness: 0.6, octaves: 4, gain: 0.55, height: 0.3 }]],
+    },
+    { op: 'replace', slope: 20, how: 'plus', with: [[{ op: 'cells', scale: 0.1, height: 0.01 }]] },
+  ],
+  sea: -100,
+};
+const OLD: Record<string, unknown> = { OLD0, OLD3, OLD4, OLD5, OLD6, OLD0T, OLD7, OLD7D, V8, V8ROCK };
 
 const sha = (x: unknown) => createHash('sha1').update(JSON.stringify(x)).digest('hex');
 

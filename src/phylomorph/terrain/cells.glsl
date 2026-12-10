@@ -1,5 +1,5 @@
 // cells.glsl: our own, from Worley's cellular noise (1996) and Quilez's smooth Voronoi article. One feature point per lattice cell, moved by `jitter`.
-// Uniforms uV (the op's order): mode (0 F1, 1 F2-F1, 2 smooth), scale (cell size, in L: the land's radius; the grid is land-centred), jitter (0 a plain grid .. 1 free), sharpness (0..1). uSeed shifts the points.
+// Uniforms uV (the op's order): mode (0 F1, 1 F2-F1, 2 smooth, 3 peak, 4 blocks), scale (cell size, m; the grid is land-centred), jitter (0 a plain grid .. 1 free), sharpness (0..1), branching (not read), height (m), octaves, gain (each octave's height relative to the one below). uSeed shifts the points.
 // F1 (distance to the nearest point) makes basins ringed by ridges; F2-F1 is 0 on the border between two cells, so its inverse gives sharp ridgelines
 // with a little height per cell; smooth blends each cell's own random height with weights exp(-k d^2), which gives flat plateaus and soft cliffs.
 vec2 chash2(vec2 c, float seed) {
@@ -9,17 +9,18 @@ vec2 chash2(vec2 c, float seed) {
   q ^= q >> 13;
   return vec2(q) / 4294967296.0;
 }
-void mainImage(out vec4 fragColor, in vec2 fragCoord) {
-  float mode = uV[0], scale = uV[1], jit = uV[2], sharp = uV[3];
-  vec2 p = (fragCoord / iResolution.xy / uSize - 0.5 + 0.5 * uOff) * 2.0 / scale + vec2(uSeed * 13.7, uSeed * 5.3);
+// blocks: each cell a flat face with its own height and tilt; sharpness rounds the edge (0 wide and soft, 1 sharp); a crack where F2-F1 is near 0 (granite and gneiss, weathered blocks).
+// One octave, in cell units (p already holds the seed's and the octave's shift); the result is about -1..1 of the height.
+float cellsOne(vec2 p, float mode, float jit, float sharp) {
   vec2 ip = floor(p), f = p - ip;
   float f1 = 8.0, f2 = 8.0, hc = 0.0, num = 0.0, den = 0.0;
+  vec2 oc = vec2(0.0), tc = vec2(0.5);
   float k = mix(6.0, 80.0, sharp);
   for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) {
     vec2 g = vec2(float(i), float(j)), h = chash2(ip + g, uSeed);
     vec2 o = g + 0.5 + jit * (h - 0.5);
     float d = length(o - f), cellH = chash2(ip + g + 91.0, uSeed + 3.0).x;
-    if (d < f1) { f2 = f1; f1 = d; hc = cellH; } else if (d < f2) f2 = d;
+    if (d < f1) { f2 = f1; f1 = d; hc = cellH; oc = o; if (mode > 3.5) tc = chash2(ip + g + 53.0, uSeed + 7.0); } else if (d < f2) f2 = d;
     float w = exp(-k * d * d);
     num += w * cellH; den += w;
   }
@@ -27,6 +28,30 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
   if (mode < 0.5) r = pow(clamp(f1 / 0.8, 0.0, 1.5), mix(2.2, 0.6, sharp));
   else if (mode < 1.5) { float w = mix(0.5, 0.06, sharp); r = pow(1.0 - clamp((f2 - f1) / w, 0.0, 1.0), 1.0 + sharp) + 0.3 * hc; }
   else if (mode < 2.5) r = num / max(den, 1e-6);
-  else r = max(1.0 - f1 / 0.75, 0.0) * (0.3 + 0.7 * hc); // peak: one cone per cell, a random height each
-  fragColor = vec4(r * uV[5], 0.0, 0.0, 1.0); // metres: uV[5] is height
+  else if (mode < 3.5) r = max(1.0 - f1 / 0.75, 0.0) * (0.3 + 0.7 * hc); // peak: one cone per cell, a random height each
+  else {
+    float e = smoothstep(0.0, mix(0.3, 0.02, sharp), f2 - f1); // 0 on the crack, 1 on the face
+    r = (hc - 0.5) + dot((tc - 0.5) * 0.8, f - oc) - 0.5 * (1.0 - e);
+  }
+  return r;
+}
+// The octaves a sample `fine` metres wide shows (an octave whole: at least two footprints across) and one `coarse` metres wide did not; coarse <= 0: every octave the fine one shows.
+// The first octave is the plain land (one octave: what cells always was). Octaves left out for being finer go nowhere yet.
+// TODO stage 4 (meta/terrain-detail-design.md): the left-out octaves' slope variance goes to the relief channel, as noise's will.
+float cellsOctaves(vec2 uv, float fine, float coarse) {
+  float mode = uV[0], scale = uV[1], jit = uV[2], sharp = uV[3], gain = uV[7];
+  int oct = int(uV[6]);
+  float sum = 0.0, amp = 1.0;
+  for (int o = 0; o < 8; o++) {
+    if (o >= oct) break;
+    float size = scale / exp2(float(o));
+    if (resolved(size, fine) < 1.0) break;
+    if (coarse <= 0.0 || resolved(size, coarse) < 1.0)
+      sum += amp * cellsOne(uv / size + vec2(uSeed * 13.7, uSeed * 5.3) + float(o) * vec2(31.7, 17.3), mode, jit, sharp);
+    amp *= gain;
+  }
+  return sum * uV[5]; // metres: uV[5] is height
+}
+void mainImage(out vec4 fragColor, in vec2 fragCoord) {
+  fragColor = vec4(cellsOctaves((fragCoord / iResolution.xy / uSize - 0.5 + 0.5 * uOff) * 2.0, footprint, 0.0), 0.0, 0.0, 1.0);
 }

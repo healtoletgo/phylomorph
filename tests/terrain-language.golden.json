@@ -124,6 +124,28 @@
               }
             ]
           ]
+        },
+        {
+          "op": "replace",
+          "slope": 30,
+          "height": 8000,
+          "softness": 0.2,
+          "how": "sum",
+          "with": [
+            [
+              {
+                "op": "cells",
+                "mode": "blocks",
+                "seed": 3,
+                "scale": 1.5,
+                "jitter": 1,
+                "sharpness": 0.9,
+                "octaves": 2,
+                "gain": 0.25,
+                "height": 0.8
+              }
+            ]
+          ]
         }
       ],
       "sea": -100,
@@ -145,11 +167,12 @@
     "compile": {
       "notes": [
         "scatter: capped at 2000 copies",
-        "tail: the noise of seed 11 (70 m down to 0.137 m) is the land's last step summed under a mask: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m)"
+        "tail: the noise of seed 11 (70 m down to 0.137 m) is the land's last step summed under a mask: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m)",
+        "tail: the cells of seed 3 (1.5 m down to 0.75 m) is summed where the land is steep or high: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m), where the level above is steep or high"
       ],
-      "reach": 78,
-      "passes": 7,
-      "hash": "f5612b785c25c560e23448f174d986fcc4c720cf"
+      "reach": 168,
+      "passes": 9,
+      "hash": "77d14e2251ecddb0c1361dce371ac36edc6010a1"
     }
   },
   "preset: Hill in the middle of an ocean": {
@@ -959,6 +982,85 @@
       "reach": 24,
       "passes": 3,
       "hash": "617c0394515a20b2ed9723d497f3f15af6e8df2e"
+    }
+  },
+  "V8ROCK": {
+    "config": {
+      "land": [
+        {
+          "op": "cells",
+          "scale": 80,
+          "height": 60
+        },
+        {
+          "op": "cells",
+          "mode": "blocks",
+          "seed": 3,
+          "scale": 0.5,
+          "octaves": 6,
+          "gain": 0.4,
+          "height": 0.02,
+          "off": true
+        },
+        {
+          "op": "replace",
+          "slope": 30,
+          "how": "sum",
+          "with": [
+            [
+              {
+                "op": "cells",
+                "mode": "blocks",
+                "seed": 3,
+                "scale": 1,
+                "sharpness": 0.6,
+                "octaves": 4,
+                "gain": 0.55,
+                "height": 0.3
+              }
+            ]
+          ]
+        },
+        {
+          "op": "replace",
+          "slope": 20,
+          "how": "plus",
+          "with": [
+            [
+              {
+                "op": "cells",
+                "scale": 0.1,
+                "height": 0.01
+              }
+            ]
+          ]
+        }
+      ],
+      "sea": -100,
+      "place": {
+        "distance": 0,
+        "angle": 0
+      },
+      "time": 17.5,
+      "seed": 0,
+      "date": "2026-03-21",
+      "lat": 40,
+      "journey": 0
+    },
+    "view": {
+      "yaw": 0,
+      "pitch": 0
+    },
+    "notes": [],
+    "compile": {
+      "notes": [
+        "replace: how is \"plus\", not one of mix, sum: used mix",
+        "the cells of seed 3 makes sizes down to 0.125 m, but it is not in the land's tail (a sum of cells under a mask or a test as the last steps): below 1.95 m it is not drawn",
+        "the cells of seed 0 makes sizes down to 0.1 m, but it is not in the land's tail (a sum of cells under a mask or a test as the last steps): below 1.95 m it is not drawn"
+      ],
+      "reach": 180,
+      "passes": 5,
+      "hash": "d770d07e8cce3a5d40efb03baa5dbbb34e5faadc"
     }
   }
 }

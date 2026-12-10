@@ -159,8 +159,9 @@ export function compile(land: Land, texel = 1000 / 1024): Compiled {
   let raw = false; // the next land's first step is a copy: centred
   let depth = 0; // how deep in lands within lands: 1 is the land itself
   const bandable = new Map<string, number>(); // a land that is one noise under masks: its function, and the noise's number (the tail's pieces)
-  const tailFns: string[] = []; // the lands the land's last step sums in
-  const noises: { n: number; scale: number; finest: number; seed: number }[] = []; // every noise source made
+  /** the lands the land's last steps sum in: a union's sum adds its land whole; a replace's sum adds it by the slope and height test (`test`: the step's uniforms), which the fine levels read from the level above */
+  const tailPieces: { f: string; test?: string }[] = [];
+  const noises: { n: number; op: string; scale: number; finest: number; seed: number }[] = []; // every noise or cells source made
   const scatters: Scatter[] = [];
   const note = (s: string) => {
     if (!notes.includes(s)) notes.push(s);
@@ -208,9 +209,16 @@ export function compile(land: Land, texel = 1000 / 1024): Compiled {
   const landFn = (list: Step[]): string => {
     depth++;
     let body: string[] = ['float h = 0.0;'];
-    let bandNoise = -1; // this land is one noise under masks (its tail): the noise's number
+    let bandNoise = -1; // this land is one noise or cells under masks (its tail): the source's number
     let bandOk = true;
-    const lastLive = list.reduce((a, x, i) => (!x.off && opOf(x.op) ? i : a), -1);
+    // the land's tail (the top land only): its last live steps that add a land by sum (a union's, or a replace's by its test); the fine levels compute these alone
+    let tailFrom = list.length;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const x = list[i] as Step;
+      if (x.off || !opOf(x.op)) continue;
+      if ((x.op === 'union' || x.op === 'replace') && x.how === 'sum') tailFrom = i;
+      else break;
+    }
     const centred = raw;
     raw = false;
     const close = (): string => {
@@ -243,13 +251,15 @@ export function compile(land: Land, texel = 1000 / 1024): Compiled {
         const [u, n] = uniformsOf(st);
         fns.push(instance(st.op, Number(n)));
         body.push(`h = src_${n}(xz);`);
-        if (st.op === 'noise') {
+        if (st.op === 'noise' || st.op === 'cells') {
           bandNoise = Number(n);
           const q = uniforms.find(([nm]) => nm === u)?.[1] ?? [];
+          const octaves = q[stepParams(st).findIndex((p) => p.n === 'octaves')] ?? 1;
           noises.push({
             n: bandNoise,
+            op: st.op,
             scale: q[1] ?? 0,
-            finest: (q[1] ?? 0) / 2 ** Math.max(0, (q[2] ?? 1) - 1),
+            finest: (q[1] ?? 0) / 2 ** Math.max(0, octaves - 1),
             seed: q[10] ?? 0,
           });
         }
@@ -380,7 +390,7 @@ export function compile(land: Land, texel = 1000 / 1024): Compiled {
         (st.with ?? []).forEach((other, i) => {
           const f = landFn(other);
           const how = st.how;
-          if (depth === 1 && k === lastLive && how === 'sum') tailFns.push(f);
+          if (depth === 1 && k >= tailFrom && how === 'sum') tailPieces.push({ f });
           body.push(
             how === 'min'
               ? `h = softMin(h, ${f}(xz), ${u}[1]);`
@@ -432,13 +442,16 @@ export function compile(land: Land, texel = 1000 / 1024): Compiled {
       } else if (st.op === 'replace') {
         const f = landFn(st.with?.[0] ?? []);
         const [u] = uniformsOf(st);
+        if (depth === 1 && k >= tailFrom && st.how === 'sum') tailPieces.push({ f, test: u });
         const a = baked();
         const v = blurred(a, '30.0', 30);
         body.push(
           `{ float e = footprint; vec2 g = vec2(${v}(xz + vec2(e, 0.0)) - ${v}(xz - vec2(e, 0.0)), ${v}(xz + vec2(0.0, e)) - ${v}(xz - vec2(0.0, e))) / (2.0 * e);`,
           `  float deg = degrees(atan(length(g))), ws = 1.0 + ${u}[2] * 30.0, wh = 1.0 + ${u}[2] * 120.0;`,
           `  float ts = ${u}[0] >= 90.0 ? 0.0 : smoothstep(${u}[0] - ws, ${u}[0] + ws, deg), th = ${u}[1] >= 8000.0 ? 0.0 : smoothstep(${u}[1] - wh, ${u}[1] + wh, ${v}(xz));`,
-          `  h = mix(h, ${f}(xz), max(ts, th)); }`,
+          st.how === 'sum'
+            ? `  float w = max(ts, th); if (w > 0.0) h += w * ${f}(xz); }`
+            : `  h = mix(h, ${f}(xz), max(ts, th)); }`,
         );
       }
     });
@@ -449,16 +462,28 @@ export function compile(land: Land, texel = 1000 / 1024): Compiled {
   };
   const top = landFn(land);
   const last = bake(top);
-  /** the fine levels' program: the tail's pieces (each a noise under masks) with the noise's octaves chosen by the footprint and the one above, and only the functions they reach */
+  /** the fine levels' program: the tail's pieces (each a noise or cells under masks) with the source's octaves chosen by the footprint and the one above, and only the functions they reach */
   const finePass = (): { glsl: string; names: string[] } => {
-    const tail = tailFns
-      .map((f) => ({ f, n: bandable.get(f) }))
-      .filter((t): t is { f: string; n: number } => t.n !== undefined);
+    const tail = tailPieces
+      .map((t) => ({ ...t, n: bandable.get(t.f) }))
+      .filter((t): t is { f: string; test?: string; n: number } => t.n !== undefined);
     const own = new Set(tail.map((t) => t.n));
+    const opOfN = (n: number) => noises.find((y) => y.n === n)?.op;
     const bandOf = (n: number) =>
-      `float srcb_${n}(vec2 xz) { return noiseOctaves_${n}(xz, footprint, footprintAbove) * u_${n}[8]; }`;
+      opOfN(n) === 'cells'
+        ? `float srcb_${n}(vec2 xz) { return cellsOctaves_${n}(xz, footprint, footprintAbove); }`
+        : `float srcb_${n}(vec2 xz) { return noiseOctaves_${n}(xz, footprint, footprintAbove) * u_${n}[8]; }`;
+    // a replace's test (slope in degrees, height in metres, softness) read from the level above, as the shadow reads it: the slope over a stretch of eight of its texels, which is
+    // wide enough that the tail's own blocks, already in that level at the coarser octaves, do not move it
+    const testOf = (u: string) => `float rw_${u}(vec2 xz) {
+  float e = 8.0 * footprintAbove; vec2 g = vec2(prevAt(xz + vec2(e, 0.0)) - prevAt(xz - vec2(e, 0.0)), prevAt(xz + vec2(0.0, e)) - prevAt(xz - vec2(0.0, e))) / (2.0 * e);
+  float deg = degrees(atan(length(g))), ws = 1.0 + ${u}[2] * 30.0, wh = 1.0 + ${u}[2] * 120.0;
+  float ts = ${u}[0] >= 90.0 ? 0.0 : smoothstep(${u}[0] - ws, ${u}[0] + ws, deg), th = ${u}[1] >= 8000.0 ? 0.0 : smoothstep(${u}[1] - wh, ${u}[1] + wh, prevAt(xz));
+  return max(ts, th); }`;
+    const tests = [...new Set(tail.map((t) => t.test).filter((x): x is string => x !== undefined))];
     const seeds = [
       ...[...own].map(bandOf), // before the pieces that call them
+      ...tests.map(testOf),
       ...tail.map((t) => {
         const text = fns.find((x) => new RegExp(`^float ${t.f}\\(`, 'm').test(x)) ?? '';
         return text
@@ -476,24 +501,31 @@ export function compile(land: Land, texel = 1000 / 1024): Compiled {
         }
       });
     for (const t of seeds) take(t);
-    const code = `${fns.filter((_, i) => chosen.has(i)).join('\n')}\n${seeds.join('\n')}\nfloat land(vec2 xz) { return ${tail.map((t) => `${t.f}_b(xz)`).join(' + ') || '0.0'}; }\n`;
+    const sum = tail
+      .map((t) =>
+        t.test ? `{ float w = rw_${t.test}(xz); if (w > 0.0) h += w * ${t.f}_b(xz); }` : `h += ${t.f}_b(xz);`,
+      )
+      .join(' ');
+    const code = `${fns.filter((_, i) => chosen.has(i)).join('\n')}\n${seeds.join('\n')}\nfloat land(vec2 xz) { float h = 0.0; ${sum} return h; }\n`;
     const used = [...new Set([...code.matchAll(/\bu_(\d+)\b/g)].map((x) => x[1]))];
     const decl = used.map((n) => `uniform float u_${n}[16];`).join('\n');
+    const m = (v: number) => Number(v.toPrecision(3));
     for (const t of tail) {
       const x = noises.find((y) => y.n === t.n);
-      const m = (v: number) => Number(v.toPrecision(3));
       if (x)
         note(
-          `tail: the noise of seed ${x.seed} (${m(x.scale)} m down to ${m(x.finest)} m) is the land's last step summed under a mask: the levels finer than ${m(texel)} m add the octaves the level above could not show (sizes under ${m(2 * texel)} m)`,
+          t.test
+            ? `tail: the ${x.op} of seed ${x.seed} (${m(x.scale)} m down to ${m(x.finest)} m) is summed where the land is steep or high: the levels finer than ${m(texel)} m add the octaves the level above could not show (sizes under ${m(2 * texel)} m), where the level above is steep or high`
+            : `tail: the ${x.op} of seed ${x.seed} (${m(x.scale)} m down to ${m(x.finest)} m) is the land's last step summed under a mask: the levels finer than ${m(texel)} m add the octaves the level above could not show (sizes under ${m(2 * texel)} m)`,
         );
     }
     for (const x of noises)
       if (!own.has(x.n) && x.finest < 2 * texel)
         note(
-          `the noise of seed ${x.seed} makes sizes down to ${Number(x.finest.toPrecision(3))} m, but it is not in the land's tail (a sum of noise under a mask as the last step): below ${Number((2 * texel).toPrecision(3))} m it is not drawn`,
+          `the ${x.op} of seed ${x.seed} makes sizes down to ${Number(x.finest.toPrecision(3))} m, but it is not in the land's tail (a sum of ${x.op} under a mask or a test as the last steps): below ${Number((2 * texel).toPrecision(3))} m it is not drawn`,
         );
     return {
-      glsl: `${PRELUDE}uniform float footprint, footprintAbove;\n${decl}\n${code}`,
+      glsl: `${PRELUDE}uniform float footprint, footprintAbove;\n${tests.length ? 'float prevAt(vec2 xz);\n' : ''}${decl}\n${code}`,
       names: used.map((n) => `u_${n}`),
     };
   };

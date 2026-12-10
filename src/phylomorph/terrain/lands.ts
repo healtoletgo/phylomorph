@@ -41,12 +41,37 @@ const RING: Step[] = [
   { op: 'flat', level: 1 },
   { op: 'carve', depth: 1, with: [{ op: 'island', distance: 0, angle: 0, radius: 2500, falloff: 0.5, height: 1 }] },
 ];
+/** rock on the steep ground: weathered blocks of a metre and a half, one octave of roughness, 0.8 m tall, summed in where the mountains are steeper than 30 degrees (the land's tail: they appear only near the eye) */
+const ROCK: Step = {
+  op: 'replace',
+  slope: 30,
+  height: 8000,
+  softness: 0.2,
+  how: 'sum',
+  with: [
+    {
+      op: 'cells',
+      mode: 'blocks',
+      seed: 3,
+      scale: 1.5,
+      jitter: 1,
+      sharpness: 0.9,
+      octaves: 2,
+      gain: 0.25,
+      height: 0.8,
+    },
+  ],
+};
 const hillOn = (ground: Step[]): Step[] => [...ground, { op: 'union', how: 'sum', softness: 0, lands: HILL }];
 
 export const LANDS: Preset[] = [
   {
     name: 'Hill in the middle of mountains',
-    config: { version: 6, land: hillOn([...MOUNTAINS, { op: 'multiply', strength: 1, with: RING }]), sea: -100 },
+    config: {
+      version: 6,
+      land: [...hillOn([...MOUNTAINS, { op: 'multiply', strength: 1, with: RING }]), ROCK],
+      sea: -100,
+    },
   },
   { name: 'Hill in the middle of an ocean', config: { version: 6, land: hillOn([{ op: 'flat', level: 0 }]), sea: 25 } },
   {
