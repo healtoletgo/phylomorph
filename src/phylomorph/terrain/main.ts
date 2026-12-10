@@ -67,7 +67,7 @@ const apply = (patch: Partial<Config>, building = false) => {
     sheet.refresh();
     chrome();
     save();
-    if (building) dismiss();
+    if (building) dismiss('hint');
   };
   if (!building) return run();
   notice('hint', 'Building...', { ms: 60000 });
@@ -382,6 +382,7 @@ try {
 }
 
 w['__messages'] = log; // the smoke test reads what the page reported
+w['__notice'] = notice; // the picture and the smoke test say each variant
 w['__state'] = () => r.state();
 w['__sample'] = (points: [number, number][]) => r.sample(points);
 w['__view'] = (v?: Partial<typeof view>) => look(v ?? {});

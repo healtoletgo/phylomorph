@@ -71,7 +71,7 @@ export function openPicker(p: Pick): void {
     root.classList.add('going');
     setTimeout(() => root.remove(), SLIDE);
     removeEventListener('keydown', key, true);
-    dismiss();
+    dismiss('question');
     if (keep && seen) p.keep(seen.id);
     else if (seen) p.restore();
     p.done?.();

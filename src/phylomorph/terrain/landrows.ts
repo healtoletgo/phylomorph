@@ -125,7 +125,7 @@ export function createLand(host: HTMLElement, page: LandPage) {
           'Undo',
           () => {
             page.setLand(was);
-            dismiss();
+            dismiss('question');
             render();
             sync();
           },

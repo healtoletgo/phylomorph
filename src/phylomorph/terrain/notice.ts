@@ -17,8 +17,7 @@ const HINT_MS = 8000;
 type Err = { box: HTMLElement; tx: HTMLElement; more: HTMLElement; row: HTMLElement; n: number };
 let stack: HTMLElement | null = null;
 let err: Err | null = null; // the open error
-let calm: HTMLElement | null = null; // the open hint or question (one at a time)
-let timer = 0;
+const calm: Record<'hint' | 'question', { box: HTMLElement; timer: number } | null> = { hint: null, question: null }; // the open hint and the open question (one of each)
 let waiting: [Variant, string, Options] | null = null; // said before the page had a body: shown when it has
 
 function buttons(into: HTMLElement, list: Buttons): void {
@@ -82,22 +81,24 @@ function show(variant: Variant, text: string, o: Options): void {
     err = { box, tx, more, row, n: 1 };
     return;
   }
-  dismiss();
+  dismiss(variant);
   const box = el('div', `notice ${variant} glass`);
   box.setAttribute('role', 'status');
   box.append(el('span', 'tx', text));
   const row = el('span', 'row');
   buttons(row, list);
   box.append(row);
-  stack.append(box);
-  calm = box;
+  if (variant === 'hint') stack.append(box);
+  else stack.insertBefore(box, calm.hint?.box ?? null);
   const ms = o.ms ?? (variant === 'hint' ? HINT_MS : 0);
-  if (ms) timer = window.setTimeout(dismiss, ms);
+  calm[variant] = { box, timer: ms ? window.setTimeout(() => dismiss(variant), ms) : 0 };
 }
 
-/** takes away the open hint or question (an error stays until its ×) */
-export function dismiss(): void {
-  clearTimeout(timer);
-  calm?.remove();
-  calm = null;
+/** takes away the open hint or the open question (an error stays until its ×) */
+export function dismiss(variant: 'hint' | 'question'): void {
+  const open = calm[variant];
+  if (!open) return;
+  clearTimeout(open.timer);
+  open.box.remove();
+  calm[variant] = null;
 }
