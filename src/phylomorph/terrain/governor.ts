@@ -122,7 +122,8 @@ export function createGovernor(gl: WebGL2RenderingContext, _touch: boolean, chan
       now - (samples[0]?.[0] ?? now) >= HOLD_MS * 0.9 &&
       now - lastChange >= HOLD_MS * 0.9 &&
       r.length >= (timer ? 20 : 100) &&
-      !r.some((v) => v > miss)
+      // the odd hiccup (a collection, a touch: one frame in a hundred or so) is not a reason to stay low; a quarter of misses drops a tier
+      r.filter((v) => v > miss).length <= r.length * 0.02
     ) {
       if (now < (failed.get(tier - 1)?.until ?? 0)) return;
       lastRise = now;

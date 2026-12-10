@@ -94,3 +94,17 @@ test('on a 120 Hz display, a steady 60 fps is not a miss', () => {
   assert.ok(g.tier <= start, `dropped to tier ${g.tier}: ${JSON.stringify(g.history.moves)}`);
   assert.ok(!g.history.moves.some((m) => m.why === 'slow'), 'no move for being slow');
 });
+
+test('a phone with an odd hiccup still climbs from a saved low tier', () => {
+  store.clear();
+  store.set('terrain.tiers', String(TIERS.length - 1));
+  const g = createGovernor(gl, true, () => {});
+  assert.equal(g.tier, TIERS.length - 1);
+  // 60 fps, and one frame in 150 takes two display frames (a collection, a touch): about one every 2.5 s
+  let now = 1000;
+  for (let i = 0; i < 60 * 60; i++) {
+    now += i % 150 === 75 ? 2000 / 60 : 1000 / 60;
+    g.end(now);
+  }
+  assert.ok(g.tier <= 2, `stuck at tier ${g.tier}: ${JSON.stringify(g.history.moves)}`);
+});
