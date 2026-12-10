@@ -2372,6 +2372,8 @@ ${RIDGE_GLSL}
 ${CLOUD_FIELD}
 ${cloudSky(MOON_SHARE, `${SKY_GLOW.toExponential(1)}*vec3(.5,.7,1.)`)}
 uniform float uAZ, uBeyond;
+// the ink buffer's glow levels (mip 1) are filled only for a glowing field: a plain read must stay on level 0, or a texel density near 1 a px blends in the empty level
+vec4 tex0(sampler2D s, vec2 q){ return textureLod(s, q, 0.); }
 uniform sampler2D uF0, uF1, uF2, uF3, uRel; uniform vec2 uRes, uTexel, uSpan; uniform float uDepth, uFade, uSoft, uNight, uAmb, uView, uShape;
 uniform vec3 uHorizon, uLight, uEdgeInk, uKeyC; uniform float uLightA; uniform vec4 uAC; // uAC: the flat dome's colour (brightest channel 1) and whether the page set one of its own
 // sheen, (unused), the thing's number; terms: source curve at width / period axis amount toward-set / toward
@@ -2385,7 +2387,7 @@ uniform vec4 uLens, uKey, uTint; // light direction and strength; transmitted co
 layout(location=0) out vec4 o; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;
 // every read of the ink buffer stays in this scene's part of it (other scenes' ink, or nothing, lies past it), as the
 // texture's own edge clamps at the other two sides
-vec4 f0(vec2 q){ return texture(uF0, clamp(q, .5*uTexel, uSpan-.5*uTexel)); }
+vec4 f0(vec2 q){ return tex0(uF0, clamp(q, .5*uTexel, uSpan-.5*uTexel)); }
 float lum(vec3 c){ return dot(c, vec3(${LUMA.join(",")})); }
 vec3 tint(vec3 c){ return mix(c/max(max(c.r,max(c.g,c.b)),1e-3), vec3(1.), .25); }
 float vh(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
@@ -2393,12 +2395,12 @@ float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
   return mix(mix(vh(i),vh(i+vec2(1.,0.)),f.x), mix(vh(i+vec2(0.,1.)),vh(i+vec2(1.,1.)),f.x), f.y); }
 // one pattern term's value, 0..1, at a place of the surface
 // the share of a pixel's mesh samples whose page normal leans from the camera (o3's weight carries it: 1 each, 2 where flagged)
-float g2w(vec2 uq){ vec2 c=clamp(uq,.5*uTexel,uSpan-.5*uTexel); return clamp(texture(uF3,c).w/max(texture(uF2,c).z,1e-4)-1.,0.,1.); }
-float g2f(vec2 uq){ vec4 g=texture(uF2,clamp(uq,.5*uTexel,uSpan-.5*uTexel)); float w=g2w(uq); return floor(g.w/max(g.z,1e-4)-4.*w+.5)+4.*step(.5,w); } // the mesh's face flags: 1 back, 2 its outward normal faces away, 4 a place in the world whose page normal leans from the camera
+float g2w(vec2 uq){ vec2 c=clamp(uq,.5*uTexel,uSpan-.5*uTexel); return clamp(tex0(uF3,c).w/max(tex0(uF2,c).z,1e-4)-1.,0.,1.); }
+float g2f(vec2 uq){ vec4 g=tex0(uF2,clamp(uq,.5*uTexel,uSpan-.5*uTexel)); float w=g2w(uq); return floor(g.w/max(g.z,1e-4)-4.*w+.5)+4.*step(.5,w); } // the mesh's face flags: 1 back, 2 its outward normal faces away, 4 a place in the world whose page normal leans from the camera
 float g2b(vec2 uq){ return mod(g2f(uq),2.); }
 // a world mesh's visibility of its key (only a mesh writes one: the mean of drops' and pieces' flags where they overlap is not), or -1 for a surface that has none
-float g2v(vec2 uq){ vec4 g=texture(uF2,clamp(uq,.5*uTexel,uSpan-.5*uTexel)); float r=g.w/max(g.z,1e-4)-4.*g2w(uq); float fr=(r-floor(r+.5))/.45;
-  return (fr>.025 && texture(uF3,clamp(uq,.5*uTexel,uSpan-.5*uTexel)).w>.35) ? clamp((fr-.05)/.95,0.,1.) : -1.; }
+float g2v(vec2 uq){ vec4 g=tex0(uF2,clamp(uq,.5*uTexel,uSpan-.5*uTexel)); float r=g.w/max(g.z,1e-4)-4.*g2w(uq); float fr=(r-floor(r+.5))/.45;
+  return (fr>.025 && tex0(uF3,clamp(uq,.5*uTexel,uSpan-.5*uTexel)).w>.35) ? clamp((fr-.05)/.95,0.,1.) : -1.; }
 float patV(int k, vec2 uq){
   vec2 pp=vec2(uq.x/uSpan.x, 1.-uq.y/uSpan.y)*uRes, rest=(pp-uBox.xy)/max(uBox.zw,vec2(1.));
   float sc=uPatA[k].x, per=uPatB[k].x, src;
@@ -2406,12 +2408,12 @@ float patV(int k, vec2 uq){
     vec2 q=per>0. ? rest/per+uMat.z*37. : (uq/uSpan)*uRes*.5+uMat.z*37.;
     src=(vnoise(q)+.6*vnoise(q*2.3+11.))/1.6;
   } else {
-    vec4 g=texture(uF2,clamp(uq,.5*uTexel,uSpan-.5*uTexel));
+    vec4 g=tex0(uF2,clamp(uq,.5*uTexel,uSpan-.5*uTexel));
     if(sc<1.5) src=g.x/max(g.z,1e-4);
     else if(sc<2.5) src=g.z>0. ? clamp(g.y/max(g.z,1e-4),0.,1.) : clamp(inversesqrt(max(f0(uq).x,1.)),0.,1.);
     else if(sc<3.5) src=rest.x;
     else { // up: how much the surface faces up in the world, (1+cos)/2 of the angle between its outward normal and world up
-      vec4 g3=texture(uF3,clamp(uq,.5*uTexel,uSpan-.5*uTexel)); vec2 nx=g3.xy/max(g3.w,1e-4); float nz=sqrt(max(0.,1.-dot(nx,nx)))*(g2f(uq)>1.5?-1.:1.);
+      vec4 g3=tex0(uF3,clamp(uq,.5*uTexel,uSpan-.5*uTexel)); vec2 nx=g3.xy/max(g3.w,1e-4); float nz=sqrt(max(0.,1.-dot(nx,nx)))*(g2f(uq)>1.5?-1.:1.);
       src=.5+.5*dot(vec3(nx.x,-nx.y,nz),vec3(dot(uEyeUp,uCr),dot(uEyeUp,uCu),dot(uEyeUp,uCo))); }
     if(per>0.) src=mod(src,per);
   }
@@ -2452,7 +2454,7 @@ float thick(float F){ return F<=1. ? 0. : (F-1.)/(F+1.); }
 float hgt(float F){ return F<=1. ? 0. : 1.-inversesqrt(F); }
 // Front depth in CSS pixels and whether there is a surface here. A triangle writes its own depth; the field has height.
 vec2 surfaceAt(vec2 uv){
-  vec4 data=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel));
+  vec4 data=tex0(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel));
   if(data.w>.5) return vec2(data.z/data.w,1.);
   float field=f0(uv).x;
   return vec2(hgt(field)*${SLOPE.toFixed(1)}, step(1.,field));
@@ -2473,7 +2475,7 @@ vec3 ambient(vec3 N, bool sky){
 void main(){
   // the scene's part of the ink buffer is its lower-left uSpan; its top row is the page's top
   vec2 uv=vUv*uSpan, p=vec2(vUv.x, 1.-vUv.y)*uRes, tp=uTexel*uRes/uSpan; // tp: CSS px a texel
-  vec4 a=f0(uv), b=texture(uF1,clamp(uv,.5*uTexel,uSpan-.5*uTexel));
+  vec4 a=f0(uv), b=tex0(uF1,clamp(uv,.5*uTexel,uSpan-.5*uTexel));
   float F=a.x; vec3 dA=vec3(0.), dB=vec3(0.), dC=vec3(0.), dD=vec3(0.);
   // where its surface faces away from the eye, its back face's axes show (a mesh and a turned-over stroke alike)
   vec4 dr=mix(uDrawn,uDrawnB,g2b(uv));
@@ -2525,7 +2527,7 @@ void main(){
     // a folded stroke (a leaf): a slight valley down the midrib, each half arching up and out, the margin turning down
     float lf=.95*pow(off,1.6)-.3*(1.-smoothstep(0.,.4,off));
     vec2 lhf=-gv/max(length(gv),1e-4)*lf;
-    float sec=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel)).z/max(F,1e-4); // this stroke's cross-section: 1 folded, -1 grooved
+    float sec=tex0(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel)).z/max(F,1e-4); // this stroke's cross-section: 1 folded, -1 grooved
     lh=mix(mix(lh, lhf, clamp(sec,0.,1.)), -.8*lh, clamp(-sec,0.,1.));
     vec3 nh=vec3(lh, sqrt(max(0.,1.-dot(lh,lh))));
     n=mix(n, nh, uHard); }
@@ -2547,7 +2549,7 @@ void main(){
   float vein=0.; // how far a raised stroke (a vein) is here: it stands darker against light from behind
   { vec2 rc=clamp(uv,.5*uTexel,uSpan-.5*uTexel); float r0=texture(uRel,rc).x; vein=r0<${RELIEF_REACH.toFixed(1)} ? .5+.5*cos(PI*min(r0,1.)) : 0.; }
   // a surface that knows its normal (a mesh) gives it here (x right, y up); the field's own slope is for drops and strokes
-  vec4 g3=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel));
+  vec4 g3=tex0(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel));
   float meshed=smoothstep(.35,1.6,g3.w);
   float mound=(1.-uHard)*(1.-meshed); // how much of this is a mound of ink: it takes light and shade more fully
   vec2 nxy=g3.xy/max(g3.w,1e-4); vec3 Nm=vec3(nxy, sqrt(max(0.,1.-dot(nxy,nxy)))*(g2f(uv)>3.5?-1.:1.)); /* a place in the world keeps the sign of its page z: a slope leaning from the camera is not the one leaning toward it, and a turn changes which is which */ if(g2b(uv)>.5) Nm=normalize(vec3(nxy,.02)); // a back face shades as edge-on
@@ -2601,14 +2603,14 @@ void main(){
       ksh*=1.-step(0.,mvis); // a thing with its own horizon shadow (a mesh) takes that one; the ink's ray shadow would double it
     }
   }
-  vec4 g2=texture(uF2,clamp(uv,.5*uTexel,uSpan-.5*uTexel)); float sAl=g2.x/max(g2.z,1e-4), back=g2.w/max(g2.z,1e-4), eAc=clamp(g2.y/max(g2.z,1e-4),0.,1.);
+  vec4 g2=tex0(uF2,clamp(uv,.5*uTexel,uSpan-.5*uTexel)); float sAl=g2.x/max(g2.z,1e-4), back=g2.w/max(g2.z,1e-4), eAc=clamp(g2.y/max(g2.z,1e-4),0.,1.);
   if(meshed>0.) { n=normalize(mix(n, vec3(Nm.x,-Nm.y,Nm.z), meshed)); t=mix(t,eAc,meshed); eAc=mix(eAc,0.,meshed); } // a mesh carries its own thickness where a drop's edge-share goes
   float lit=0., spec=0., reflT=0., glossT=0.; vec3 scat=vec3(0.), scatBack=vec3(0.); // reflT, glossT: the light each light mirrors off the surface (Fresnel's reflection, its tight highlight)
   float mir=clamp(uMat.x/.9,0.,1.)*smoothstep(0.,.15,1.-dr.x); // the mirror's share: sheen, and how clear the matter is (continuous in both)
   col*=1.-mir*(.02+.98*pow(1.-clamp(n.z,0.,1.),5.)); // a glossy surface's diffuse keeps what Fresnel's reflection leaves (the mirrored sky takes F)
   vec3 Tk=uTint.w>.5 ? uTint.rgb : tint(col);
   // thickness: the record's (a drop's from its field, a mesh's own); a folded cross-section (a leaf, a petal) is a thin sheet, its veins thicker
-  float sheet=clamp(texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel)).z/max(F,1e-4),0.,1.)*(1.-meshed);
+  float sheet=clamp(tex0(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel)).z/max(F,1e-4),0.,1.)*(1.-meshed);
   float size=max(uSurface.z,1.), H0=${SSS_THICK.toFixed(2)}*size*(${SSS_FLOOR.toFixed(2)}+mix(KNEE(clamp(t,0.,1.)), .12+.34*vein, .9*sheet));
   // the march starts at a different fraction of a step at each pixel (interleaved gradient noise): a fixed start made every pixel cross the
   // body's edge in the same step, so the path read as bands the width of a step, parallel to the silhouette; now they are fine, even grain
@@ -2721,7 +2723,7 @@ void main(){
   o=vec4(min(c*cov+g.rgb+shine, vec3(alpha)), alpha);
   if(uRad.x<.5 && uAP.w>.5 && uLens.x>0.){
     vec3 w=airRay(viewRay(p)); float dist=-1.; bool surf=false; vec3 dir=w;
-    if(uBeyond<.5){ vec4 da=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel));
+    if(uBeyond<.5){ vec4 da=tex0(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel));
       if(da.w>.5){ surf=true; if(g2v(uv)>=0.) dist=da.z/da.w*1000.;
         else { float z=da.z/da.w+uAZ; float t=rayDist(w,z); dist=realDist(uCam+w*t,dir); } } }
     if(surf || (uBeyond>.5 && uAP.w<1.5)){ vec3 S,T,Ts; float G; airLook(dir,dist,S,T,Ts,G);
@@ -2731,7 +2733,7 @@ void main(){
   if(uRad.x>.5){ // the radiance buffer: the ink's colour is its albedo, lit by the light at the eye, through the air, exposed
     vec3 c0=max(o.rgb/max(o.a,1e-3),vec3(0.)); vec3 rad=pow(c0,vec3(2.2))*uE/PI; vec3 S=vec3(0.);
     vec3 w=airRay(viewRay(p)); vec3 dir=w; float dist=-1.; bool surf=false;
-    if(uBeyond<.5){ vec4 da=texture(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel));
+    if(uBeyond<.5){ vec4 da=tex0(uF3,clamp(uv,.5*uTexel,uSpan-.5*uTexel));
       if(da.w>.5){ surf=true; if(g2v(uv)>=0.) dist=da.z/da.w*1000.;
         else { float z=da.z/da.w+uAZ; float t=rayDist(w,z); dist=realDist(uCam+w*t,dir); } } }
     if(uBeyond>.5){ // a star is a point: the glow round it is not star-light, so only the core (what is near full coverage) is drawn
@@ -3281,7 +3283,7 @@ void main(){ float a=vWarm*fall(length(vP-vDrop.xy)/(sqrt(vDrop.z)*${CUT.toFixed
     };
   }
   function fieldSize(G, w, h, dpr = 1) {
-    const fs = Math.min(0.5, fieldScale(w, h, dpr), G.most / w, G.most / h);
+    const fs = Math.min(fieldScale(w, h, dpr), G.most / w, G.most / h);
     const need = [Math.max(1, Math.ceil(w * fs)), Math.max(1, Math.ceil(h * fs))];
     const fw = grown(G.fw, need[0]);
     const fh = grown(G.fh, need[1]);
