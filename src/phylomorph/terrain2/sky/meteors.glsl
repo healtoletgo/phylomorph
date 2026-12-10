@@ -75,7 +75,7 @@ vec3 meteorOne(vec3 rd, float t, float rate, float hasRadiant, vec2 radiant, flo
                              : vec3(1.00, 0.72, 0.45);
   vec3 col = mix(trailCol, vec3(1.0), (1.0 - smoothstep(0.0, 0.30, w01)) * 0.7);
   // dimmer toward the horizon: farther, through more air
-  float bright = (0.55 + 0.45 * hash11(slot * 13.9)) * near * near * (1.0 + 5.0 * fb);
+  float bright = (0.7 + 0.5 * hash11(slot * 13.9)) * near * (1.0 + 5.0 * fb);
   return col * core * prof * life * bright;
 }
 
@@ -97,7 +97,7 @@ vec3 meteorOne(vec3 rd, float t, float rate, float hasRadiant, vec2 radiant, flo
  */
 vec3 meteorStreak(vec3 rd, float t, float zhr, float hasRadiant, vec2 radiant) {
   if (zhr < 0.01) return vec3(0.0);
-  const int STREAMS = 4;
+  const int STREAMS = 24; // enough that the slider's top (some 14 a second over the whole sky) is met, not capped
   vec3 total = vec3(0.0);
   for (int k = 0; k < STREAMS; k++) {
     float fk = float(k);

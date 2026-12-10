@@ -55,6 +55,13 @@
         sans-serif;
       color: var(--fg);
       -webkit-font-smoothing: antialiased;
+      user-select: none; /* an interface, not a document: no text to select (the report's text box is the one exception) */
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    textarea {
+      user-select: text;
+      -webkit-user-select: text;
     }
     canvas#c {
       inset: auto;

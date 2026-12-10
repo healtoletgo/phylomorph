@@ -376,8 +376,8 @@ export function createSheet(page: Page) {
   slider(
     'Meteors',
     0,
-    10000,
-    50,
+    50000,
+    100,
     () => celestial(cfg().celestial).meteors,
     (v) => setCel({ meteors: v }),
     (v) => (v ? `${Math.round(v)}/h` : 'off'),
