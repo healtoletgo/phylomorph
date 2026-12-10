@@ -16,6 +16,14 @@
     return;
   }
   disp = disp * cT + cC;
+  // The city's light on the cloud's underside, which the land below is lit by as well as the eye: the cloud the stack drew (1 - cT) sends the Bortle class's
+  // sodium/LED orange back down, less where the cloud is far from the city (a base ~1.5 km up, seen at elevation el, lies 1.5 km / tan(el) off; the glow's reach ~6 km)
+  float cityK = pow(clamp((u_sky.x - 2.0) / 6.0, 0.0, 1.0), 1.5);
+  if (cityK > 0.0 && starF > 0.0 && skyLight) {
+    float cot = sqrt(max(1.0 - rd.y * rd.y, 0.0)) / max(rd.y, 0.03);
+    float cityCloud = 0.18 * cityK * (1.0 - cT) * exp(-0.25 * cot) * smoothstep(-0.02, 0.02, rd.y) * starF * (1.0 - gloom * 0.5);
+    disp = encodeSrgb(L(disp) + L(vec3(1.0, 0.62, 0.30)) * cityCloud);
+  }
   starKeepA *= cT;
   // The stack here is all its layers as one, and the ice that makes the parhelion is
   // in it: laid under, as the halo is, the parhelion would go dim just where its

@@ -50,7 +50,7 @@ uniform vec2  u_sunset;    // sunset: the warmth of the band on the sun's side, 
 uniform vec4  u_sunLook;   // the sun's disc and glare (sunShape): its core's falloff in the sky, and on the sea; the glare's strength; the limb the corona is measured from (radians)
 uniform float u_aurora;    // 0..1 how much aurora is in the sky
 uniform float u_contrails; // 0..1 how often a jet draws a trail
-uniform float u_probe;     // 1 when this draws the light cube the land is lit by (the night's starlight and city glow are added), 0 for the eye's view
+uniform float u_probe;     // 1 when this draws the light cube the land is lit by (the night's integrated starlight is added), 0 for the eye's view
 uniform float u_rays;      // 0..1 crepuscular rays, in the split variant's composite
 uniform float u_cloudMode; // 0 = one pass, 1 = the cloud stack alone, 2 = composite it from u_clouds
 uniform sampler2D u_clouds; // the cloud stack drawn by mode 1: rgb = what it adds, a = what it lets through
