@@ -17,5 +17,7 @@ declare module '*/atmosphere.js' {
   // biome-ignore lint/suspicious/noExplicitAny: as above
   export const WEATHER_PRESETS: Record<string, any>;
   // biome-ignore lint/suspicious/noExplicitAny: as above
+  export const CELESTIAL_PRESETS: Record<string, any>;
+  // biome-ignore lint/suspicious/noExplicitAny: as above
   export const AtmosphereRenderer: any;
 }

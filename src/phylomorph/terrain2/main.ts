@@ -1,7 +1,13 @@
 // terrain2: the page. The sky is black until the sky stage; the config comes from the address as terrain/ reads it.
 import { TEMPLATES } from '../terrain/templates.js';
-import { toConfig } from './config.ts';
+import { createCompass } from './compass.ts';
+import { type Config, toConfig } from './config.ts';
+import { clear, say } from './message.ts';
+import { limits, problems } from './problems.ts';
 import { createRenderer } from './renderer.ts';
+import { createSheet } from './sheet.ts';
+import type { SkyConfig } from './skystate.ts';
+import { createTimeStrip } from './timestrip.ts';
 
 const marks: [string, number][] = [];
 const mark = (name: string) => marks.push([name, Math.round(performance.now())]);
@@ -26,7 +32,20 @@ const readConfig = () => {
 const canvas = document.getElementById('c') as HTMLCanvasElement;
 const r = createRenderer(canvas, mark);
 const start = readConfig();
-r.setConfig(start.config);
+let config: Config = start.config;
+r.setConfig(config);
+/** the page owns the config: a change is made whole and sent; a new world says "Building..." first (a frame is painted before the work starts) */
+const apply = (patch: Partial<Config>, building = false) => {
+  config = { ...config, ...patch };
+  const run = () => {
+    r.setConfig(config);
+    sheet.refresh();
+    if (building) clear();
+  };
+  if (!building) return run();
+  say('Building...');
+  requestAnimationFrame(() => setTimeout(run, 30));
+};
 let view = { ...start.view, fov: 50 };
 /** the page owns the view: every change is clamped here and sent whole */
 const look = (v: Partial<typeof view>) => {
@@ -66,7 +85,40 @@ addEventListener('keydown', (e) => {
   else if (k === '-') look({ fov: view.fov * 1.1 });
 });
 addEventListener('resize', () => r.draw());
+const rad = 180 / Math.PI;
+const compass = createCompass({
+  yaw: () => view.yaw,
+  turn: (deg) => look({ yaw: deg }),
+  marks: () => {
+    const s = r.skyNow();
+    return [
+      { kind: 'sun', bearing: s.sunAzimuth * rad, elevation: s.sunElevation * rad },
+      { kind: 'moon', bearing: s.moonAzimuth * rad, elevation: s.moonElevation * rad },
+    ];
+  },
+});
+const strip = createTimeStrip({ time: () => config.time, set: (h) => apply({ time: h }) });
+const sheet = createSheet({
+  config: () => config,
+  setSky: (sky: NonNullable<SkyConfig>) => apply({ sky }),
+  go: (label) => apply({ place: label }, true),
+  places: () => r.state().places.map((p) => p.label),
+  built: __BUILT__,
+  report: () => ({
+    built: __BUILT__,
+    config,
+    view,
+    state: r.state(),
+    problems,
+    limits,
+    perf: r.perf(10),
+    userAgent: navigator.userAgent,
+    window: [innerWidth, innerHeight, devicePixelRatio],
+  }),
+});
 const frame = (ms: number) => {
+  compass.update();
+  strip.update();
   r.draw(ms / 1000);
   requestAnimationFrame(frame);
 };
@@ -76,18 +128,13 @@ mark('first frame');
 w['__state'] = () => r.state();
 w['__sample'] = (points: [number, number][]) => r.sample(points);
 w['__view'] = (v?: Partial<typeof view>) => look(v ?? {});
-w['__go'] = (label: string) => r.go(label);
+w['__go'] = (label: string) => apply({ place: label }, true);
+w['__sheet'] = (n: number) => sheet.detent(n);
 w['__tris'] = () => r.tris;
-w['__time'] = (h: number) => r.setTime(h);
+w['__time'] = (h: number) => apply({ time: h });
 w['__shade'] = () => r.shadeMs();
 w['__perf'] = (n?: number) => r.perf(n);
 w['__mem'] = () => r.mem();
 w['__marks'] = () => marks;
 w['__t1'] = marks[marks.length - 1]?.[1];
 w['__ready'] = 'ready';
-
-const stamp = document.createElement('div');
-stamp.textContent = `built ${new Date(__BUILT__).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`;
-stamp.style.cssText =
-  'position:fixed;right:8px;bottom:6px;font:11px system-ui,sans-serif;color:rgba(255,255,255,.35);pointer-events:none';
-document.body.append(stamp);

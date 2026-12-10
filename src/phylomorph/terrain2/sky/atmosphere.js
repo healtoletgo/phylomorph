@@ -8084,6 +8084,7 @@ var AtmosphereRenderer = class {
 
 export {
   AtmosphereRenderer,
+  CELESTIAL_PRESETS,
   CLOUD_GENERA_IDS,
   CUBE_FACE_CAMERAS,
   WEATHER_PRESETS,

@@ -1,0 +1,405 @@
+// The sheet: one column of sections (Place, Sky, Land, About), each a list of rows (a label left, its value or control right).
+// Desktop: a closable column on the right. Phone: a bottom sheet with closed, half and full detents, the scene framed above it.
+import type { Config } from './config.ts';
+import { onProblem, problems } from './problems.ts';
+import * as A from './sky/atmosphere.js';
+import type { SkyConfig } from './skystate.ts';
+import { clamp, el } from './ui.ts';
+
+export type Page = {
+  config: () => Config;
+  setSky: (sky: NonNullable<SkyConfig>) => void;
+  go: (label: string) => void;
+  places: () => string[]; // the labels the world has: centre, peak, lake 1.., above
+  built: string; // ISO time of this build
+  report: () => unknown;
+};
+
+const DETENTS = [0.5, 0.88]; // the phone sheet's heights, as a share of the window
+const when = (iso: string) =>
+  new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+type W = {
+  cloudCover: number;
+  precipitation: number;
+  precipitationType: string;
+  windSpeed: number;
+  visibility: number;
+  thunder: number;
+};
+type Cel = { bortle: number; meteors: number; aurora: number } & Record<string, unknown>;
+const PRESETS = A.WEATHER_PRESETS;
+
+/** the weather's five values, from a preset's name or an object (a preset gives the ones it states) */
+const values = (w: unknown): W => {
+  const p = (typeof w === 'string' ? PRESETS[w] : w) ?? PRESETS['clear'] ?? {};
+  return {
+    cloudCover: p.cloudCover ?? 0,
+    precipitation: p.precipitation ?? 0,
+    precipitationType: p.precipitationType ?? 'rain',
+    windSpeed: p.windSpeed ?? 0,
+    visibility: p.visibility ?? 30,
+    thunder: p.thunder ?? 0,
+  };
+};
+const celestial = (c: unknown): Cel => {
+  const p = (typeof c === 'string' ? A.CELESTIAL_PRESETS[c] : c) ?? {};
+  return { ...p, bortle: p.bortle ?? 6, meteors: p.meteors ?? 0, aurora: p.aurora ?? 0 };
+};
+/** the preset whose five values these are, if any */
+const matching = (w: W): string | undefined =>
+  Object.keys(PRESETS).find((id) => {
+    const p = values(id);
+    return (['cloudCover', 'precipitation', 'precipitationType', 'windSpeed', 'visibility'] as const).every(
+      (k) => p[k] === w[k] || (k === 'precipitationType' && !p.precipitation && !w.precipitation),
+    );
+  });
+
+// logarithmic sliders (a position 0..100): precipitation 0 then 0.1 to 100 mm/h; visibility 50 m to 300 km
+const mmOf = (pos: number) => (pos <= 0 ? 0 : 0.1 * 1000 ** ((pos - 1) / 99));
+const posOfMm = (mm: number) => (mm < 0.05 ? 0 : 1 + (99 * Math.log10(Math.min(mm, 100) / 0.1)) / 3);
+const kmOf = (pos: number) => 0.05 * 6000 ** (pos / 100);
+const posOfKm = (km: number) => (100 * Math.log10(clamp(km, 0.05, 300) / 0.05)) / Math.log10(6000);
+const pct = (x: number) => `${Math.round(x * 100)}%`;
+
+export function createSheet(page: Page) {
+  const sheet = el('div', 'glass');
+  sheet.id = 'sheet';
+  const head = el('div', 'dhead');
+  const grab = el('div', 'grab');
+  const close = el('button', 'ico', '×');
+  close.type = 'button';
+  close.setAttribute('aria-label', 'close');
+  head.append(grab, el('h2', '', 'Terrain'), close);
+  const body = el('div', 'dbody');
+  sheet.append(head, body);
+
+  const refreshers: (() => void)[] = [];
+  const section = (title: string) => {
+    const s = el('section', 'psec');
+    s.append(el('h3', 'pt', title));
+    body.append(s);
+    return s;
+  };
+  const row = (label: string, ...ctl: HTMLElement[]) => {
+    const r = el('div', 'row');
+    if (label) r.append(el('span', 'lab', label));
+    const c = el('div', 'ctl');
+    c.append(...ctl);
+    r.append(c);
+    if (!label) r.classList.add('bare');
+    return r;
+  };
+  const chip = (text: string, run: () => void) => {
+    const b = el('button', 'btn chip', text);
+    b.type = 'button';
+    b.onclick = run;
+    return b;
+  };
+  const lit = (b: HTMLElement, on: boolean) => b.classList.toggle('on', on);
+
+  // ---- Place ----
+  const place = section('Place');
+  const placeRow = row('');
+  place.append(placeRow);
+  refreshers.push(() => {
+    const here = page.config().place;
+    const labels = page.places();
+    const lakes = labels.filter((l) => l.startsWith('lake'));
+    placeRow.querySelector('.ctl')?.replaceChildren(
+      ...labels.map((l) => {
+        const name = l.startsWith('lake')
+          ? lakes.length > 1
+            ? `Lake ${l.slice(5)}`
+            : 'Lake'
+          : l[0]?.toUpperCase() + l.slice(1);
+        const b = chip(name, () => page.go(l));
+        lit(b, typeof here === 'string' ? here === l : l === 'centre' && here.distance === 0);
+        return b;
+      }),
+    );
+  });
+
+  // ---- Sky ----
+  const sky = section('Sky');
+  const cfg = () => (page.config().sky ?? {}) as NonNullable<SkyConfig> & { rays?: number; contrails?: number };
+  const setWeather = (o: Partial<W>) => page.setSky({ ...cfg(), weather: { ...values(cfg().weather), ...o } });
+  const setCel = (o: Partial<Cel>) => {
+    const { label: _l, id: _i, milkyWay: _m, ...rest } = celestial(cfg().celestial) as Cel & Record<string, unknown>;
+    page.setSky({ ...cfg(), celestial: { ...rest, ...o } });
+  };
+  const presetRow = row('');
+  presetRow.classList.add('wrap');
+  const presetChips = Object.keys(PRESETS).map(
+    (id) => [id, chip(PRESETS[id].label ?? id, () => page.setSky({ ...cfg(), weather: id }))] as const,
+  );
+  const custom = chip('Custom', () => {});
+  presetRow.querySelector('.ctl')?.append(...presetChips.map(([, b]) => b), custom);
+  sky.append(presetRow);
+  refreshers.push(() => {
+    const hit = matching(values(cfg().weather));
+    for (const [id, b] of presetChips) lit(b, id === hit);
+    lit(custom, !hit);
+  });
+  const slider = (
+    label: string,
+    lo: number,
+    hi: number,
+    step: number,
+    get: () => number,
+    set: (v: number) => void,
+    show: (v: number) => string,
+    to = (p: number) => p,
+    from = (v: number) => v,
+  ) => {
+    const i = el('input');
+    i.type = 'range';
+    i.min = String(lo);
+    i.max = String(hi);
+    i.step = String(step);
+    i.setAttribute('aria-label', label);
+    const out = el('output');
+    const r = row(label, i, out);
+    r.classList.add('slide');
+    const paint = () => i.style.setProperty('--p', `${((Number(i.value) - lo) / (hi - lo)) * 100}%`);
+    i.oninput = () => {
+      const v = to(Number(i.value));
+      out.textContent = show(v);
+      paint();
+      set(v);
+    };
+    refreshers.push(() => {
+      i.value = String(from(get()));
+      out.textContent = show(get());
+      paint();
+    });
+    sky.append(r);
+    return r;
+  };
+  const mm = (x: number) => `${x < 1 ? x.toFixed(2) : x < 10 ? x.toFixed(1) : Math.round(x)} mm/h`;
+  slider(
+    'Cloud cover',
+    0,
+    1,
+    0.01,
+    () => values(cfg().weather).cloudCover,
+    (v) => setWeather({ cloudCover: v }),
+    pct,
+  );
+  const pr = slider(
+    'Precipitation',
+    0,
+    100,
+    1,
+    () => values(cfg().weather).precipitation,
+    (v) => setWeather({ precipitation: v }),
+    (v) => (v ? mm(v) : 'off'),
+    (p) => +mmOf(p).toPrecision(2),
+    posOfMm,
+  );
+  const kinds = ['rain', 'snow'].map(
+    (k) => [k, chip(k === 'rain' ? 'Rain' : 'Snow', () => setWeather({ precipitationType: k }))] as const,
+  );
+  const kindRow = el('div', 'kinds');
+  kindRow.append(...kinds.map(([, b]) => b));
+  pr.querySelector('.ctl')?.append(kindRow);
+  refreshers.push(() => {
+    for (const [k, b] of kinds) lit(b, values(cfg().weather).precipitationType === k);
+  });
+  slider(
+    'Wind',
+    0,
+    30,
+    0.5,
+    () => values(cfg().weather).windSpeed,
+    (v) => setWeather({ windSpeed: v }),
+    (v) => (v ? `${v.toFixed(v % 1 ? 1 : 0)} m/s` : 'off'),
+  );
+  slider(
+    'Visibility',
+    0,
+    100,
+    1,
+    () => values(cfg().weather).visibility,
+    (v) => setWeather({ visibility: v }),
+    (km) => (km < 1 ? `${Math.round(km * 1000)} m` : `${km < 10 ? km.toFixed(1) : Math.round(km)} km`),
+    (p) => +kmOf(p).toPrecision(2),
+    posOfKm,
+  );
+  slider(
+    'Light pollution',
+    1,
+    9,
+    1,
+    () => celestial(cfg().celestial).bortle,
+    (v) => setCel({ bortle: v }),
+    (v) => String(Math.round(v)),
+  );
+  slider(
+    'Aurora',
+    0,
+    1,
+    0.01,
+    () => celestial(cfg().celestial).aurora,
+    (v) => setCel({ aurora: v }),
+    (v) => (v ? pct(v) : 'off'),
+  );
+  slider(
+    'Meteors',
+    0,
+    10000,
+    50,
+    () => celestial(cfg().celestial).meteors,
+    (v) => setCel({ meteors: v }),
+    (v) => (v ? `${Math.round(v)}/h` : 'off'),
+  );
+  slider(
+    'Sunbeams',
+    0,
+    1,
+    0.01,
+    () => cfg().rays ?? 0,
+    (v) => page.setSky({ ...cfg(), rays: v }),
+    (v) => (v ? pct(v) : 'off'),
+  );
+  slider(
+    'Contrails',
+    0,
+    1,
+    0.01,
+    () => Number(cfg().contrails ?? 0),
+    (v) => page.setSky({ ...cfg(), contrails: v }),
+    (v) => (v ? pct(v) : 'off'),
+  );
+
+  // ---- Land ----
+  const land = section('Land');
+  const soon = row('Land editing comes next');
+  soon.classList.add('bare', 'soon');
+  land.append(soon);
+
+  // ---- About ----
+  const about = section('About');
+  const reload = chip('Reload', () => location.reload());
+  about.append(row(`Built ${when(page.built)}`, reload));
+  const copyRow = row('');
+  const report = el('textarea', 'report');
+  report.readOnly = true;
+  report.hidden = true;
+  const copy = chip('Copy report', async () => {
+    const text = JSON.stringify(page.report(), null, 1);
+    try {
+      await navigator.clipboard.writeText(text);
+      copy.textContent = 'Copied';
+      setTimeout(() => {
+        copy.textContent = 'Copy report';
+      }, 1800);
+    } catch {
+      report.value = text; // no clipboard: the text itself, to copy by hand
+      report.hidden = false;
+      report.select();
+    }
+  });
+  copyRow.querySelector('.ctl')?.append(copy);
+  about.append(copyRow, report);
+  let newer = false;
+  const checkNewer = async () => {
+    if (document.hidden) return;
+    try {
+      const t = await (await fetch(`main.js?${Date.now()}`, { cache: 'no-store' })).text();
+      const m = /built:"(\d{4}-[^"]+)"/.exec(t); // the bundle's own stamp: main.ts hands it over as `built`;
+      if (m?.[1] && m[1] !== page.built) newer = true;
+    } catch {}
+    reload.textContent = newer ? 'Newer build' : 'Reload';
+    lit(reload, newer);
+  };
+
+  // ---- the button, the badge ----
+  const button = el('button', 'btn glass');
+  button.id = 'sheetbtn';
+  button.type = 'button';
+  button.setAttribute('aria-label', 'settings');
+  button.innerHTML =
+    '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>';
+  const badge = el('span', 'badge');
+  button.append(badge);
+  const showBadge = () => {
+    badge.hidden = problems.length === 0;
+    badge.textContent = String(problems.length);
+    button.title = problems.length ? `${problems.length} problem${problems.length > 1 ? 's' : ''}` : 'settings';
+  };
+  onProblem(showBadge);
+  showBadge();
+  document.body.append(sheet, button);
+
+  // ---- open, closed, the detents ----
+  const phone = matchMedia('(max-width: 699px)');
+  let isOpen = false;
+  let frac = DETENTS[0] ?? 0.5;
+  const px = () => Math.round(innerHeight * frac);
+  const apply = () => {
+    document.body.classList.toggle('sheet-open', isOpen);
+    const s = document.documentElement.style;
+    s.setProperty('--col', !phone.matches && isOpen ? '360px' : '0px');
+    s.setProperty('--inset', phone.matches && isOpen ? `${px()}px` : '0px');
+    sheet.style.height = phone.matches ? `${px()}px` : '';
+  };
+  const open = () => {
+    isOpen = true;
+    for (const f of refreshers) f();
+    apply();
+    void checkNewer();
+  };
+  const shut = () => {
+    isOpen = false;
+    apply();
+  };
+  button.onclick = open;
+  close.onclick = shut;
+  phone.onchange = apply;
+  addEventListener('resize', apply);
+  let g: { y: number; h: number } | null = null;
+  grab.addEventListener('pointerdown', (e) => {
+    grab.setPointerCapture(e.pointerId);
+    g = { y: e.clientY, h: px() };
+    sheet.classList.add('drag');
+  });
+  grab.addEventListener('pointermove', (e) => {
+    if (!g) return;
+    frac = clamp((g.h - (e.clientY - g.y)) / innerHeight, 0.05, 0.92);
+    apply();
+  });
+  const release = () => {
+    if (!g) return;
+    g = null;
+    sheet.classList.remove('drag');
+    const all = [0, ...DETENTS];
+    const near = all.reduce((a, b) => (Math.abs(b - frac) < Math.abs(a - frac) ? b : a));
+    if (near === 0) {
+      frac = DETENTS[0] ?? 0.5;
+      shut();
+    } else {
+      frac = near;
+      apply();
+    }
+  };
+  grab.addEventListener('pointerup', release);
+  grab.addEventListener('pointercancel', release);
+  apply();
+  setInterval(checkNewer, 120000);
+
+  return {
+    /** the config or the world changed: the rows read it again */
+    refresh() {
+      if (isOpen) for (const f of refreshers) f();
+    },
+    open,
+    close: shut,
+    /** the phone sheet at a detent (0 closed, 1 half, 2 full) */
+    detent(n: number) {
+      if (n === 0) return shut();
+      frac = DETENTS[n - 1] ?? 0.5;
+      open();
+    },
+  };
+}

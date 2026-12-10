@@ -41,12 +41,12 @@ const resolve = (w: Config['place'], found: Place[]): { x: number; z: number; na
 export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) => void = () => {}) {
   const gl = canvas.getContext('webgl2', { antialias: false });
   if (!gl) {
-    problem('WebGL2 is not available');
+    problem('WebGL2 is not available', true);
     throw new Error('WebGL2 is not available');
   }
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
-    problem('the graphics context was lost');
+    problem('the graphics context was lost', true);
   });
   let last = null as Config | null;
   let changed: Part[] = [];
@@ -209,6 +209,8 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
         sky: sky.state(),
       };
     },
+    /** the sky's state now (the sun's and moon's bearings and heights) */
+    skyNow: () => sky.current,
     changed: () => changed,
     view: () => view,
     draw,

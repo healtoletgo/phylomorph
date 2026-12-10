@@ -1,18 +1,21 @@
-// Problems: anything that would leave the page black and silent is shown as a line of text (top-left) and kept for __state().notes.
-export const problems: string[] = [];
-let box: HTMLDivElement | null = null;
+// Problems: anything that would leave the page black and silent is kept (for the badge, the report and __state().notes). A fatal one
+// (no graphics) also shows in the message bar.
+import { say } from './message.ts';
 
-/** records a problem and shows it on the page */
-export function problem(text: string): void {
+export const problems: string[] = [];
+const listeners: (() => void)[] = [];
+
+/** calls `f` whenever a problem is recorded */
+export const onProblem = (f: () => void): void => {
+  listeners.push(f);
+};
+
+/** records a problem; a fatal one is also said in the message bar, with its way out */
+export function problem(text: string, fatal = false): void {
   if (problems.includes(text)) return;
   problems.push(text);
-  if (!box && typeof document !== 'undefined' && document.body) {
-    box = document.createElement('div');
-    box.style.cssText =
-      'position:fixed;left:8px;top:6px;right:8px;font:12px system-ui,sans-serif;color:#ffb4a8;text-shadow:0 0 3px #000;pointer-events:none;white-space:pre-wrap;z-index:9';
-    document.body.append(box);
-  }
-  if (box) box.textContent = problems.join('\n');
+  if (fatal) say(text, [['Reload', () => location.reload()]]);
+  for (const f of listeners) f();
 }
 
 /** a limit that is not a failure (a filter or an extension the device lacks, and what is done instead): kept in the notes only */
