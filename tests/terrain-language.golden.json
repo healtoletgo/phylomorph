@@ -357,6 +357,316 @@
       "hash": "14ef45402dc15f4e4cff7c9cd68496d47154d8c8"
     }
   },
+  "preset: Meadow below the peaks": {
+    "config": {
+      "land": [
+        {
+          "op": "flat",
+          "level": -9
+        },
+        {
+          "op": "union",
+          "how": "max",
+          "softness": 0,
+          "with": [
+            [
+              {
+                "op": "cone",
+                "distance": 0,
+                "angle": 270,
+                "radius": 40,
+                "height": 9
+              }
+            ],
+            [
+              {
+                "op": "cone",
+                "distance": 90,
+                "angle": 253,
+                "radius": 40,
+                "height": 3.5
+              }
+            ],
+            [
+              {
+                "op": "cone",
+                "distance": 65,
+                "angle": 286,
+                "radius": 35,
+                "height": 1.7
+              }
+            ],
+            [
+              {
+                "op": "cone",
+                "distance": 600,
+                "angle": 270,
+                "radius": 400,
+                "height": 83
+              }
+            ],
+            [
+              {
+                "op": "cone",
+                "distance": 1000,
+                "angle": 253,
+                "radius": 350,
+                "height": 97
+              }
+            ],
+            [
+              {
+                "op": "cone",
+                "distance": 1000,
+                "angle": 286,
+                "radius": 350,
+                "height": 105
+              }
+            ]
+          ]
+        },
+        {
+          "op": "blur",
+          "radius": 8
+        },
+        {
+          "op": "union",
+          "how": "max",
+          "softness": 0.05,
+          "with": [
+            [
+              {
+                "op": "flat",
+                "level": -9
+              },
+              {
+                "op": "union",
+                "how": "max",
+                "softness": 0,
+                "with": [
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 234,
+                      "radius": 1100,
+                      "height": 768
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 246,
+                      "radius": 1100,
+                      "height": 768
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 258,
+                      "radius": 1100,
+                      "height": 768
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 270,
+                      "radius": 1100,
+                      "height": 768
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 282,
+                      "radius": 1100,
+                      "height": 768
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 294,
+                      "radius": 1100,
+                      "height": 768
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 306,
+                      "radius": 1100,
+                      "height": 768
+                    }
+                  ]
+                ]
+              },
+              {
+                "op": "blur",
+                "radius": 150
+              }
+            ],
+            [
+              {
+                "op": "flat",
+                "level": 0
+              },
+              {
+                "op": "scatter",
+                "seed": 1,
+                "spacing": 2440,
+                "evenness": 0,
+                "how": "max",
+                "softness": 0.02,
+                "with": [
+                  [
+                    {
+                      "op": "cone",
+                      "seed": 0,
+                      "distance": [6500, 11500],
+                      "angle": [244, 296],
+                      "radius": [1200, 1700],
+                      "height": [900, 2900]
+                    }
+                  ]
+                ]
+              },
+              {
+                "op": "union",
+                "how": "max",
+                "softness": 0,
+                "with": [
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 8000,
+                      "angle": 269,
+                      "radius": 3500,
+                      "height": 3480
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 10000,
+                      "angle": 256,
+                      "radius": 3500,
+                      "height": 3420
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 10000,
+                      "angle": 284,
+                      "radius": 3400,
+                      "height": 3230
+                    }
+                  ]
+                ]
+              },
+              {
+                "op": "blur",
+                "radius": 96
+              },
+              {
+                "op": "curve",
+                "power": 1.4,
+                "contrast": 1.1,
+                "height": 3300
+              },
+              {
+                "op": "gullies",
+                "seed": 0,
+                "scale": 1200,
+                "octaves": 6,
+                "gain": 0.5,
+                "depth": 320,
+                "sharpness": 0.8,
+                "branching": 0.6,
+                "slope": 3
+              },
+              {
+                "op": "round",
+                "radius": 72,
+                "amount": 1
+              }
+            ]
+          ]
+        },
+        {
+          "op": "replace",
+          "slope": 30,
+          "height": 8000,
+          "softness": 0.2,
+          "how": "sum",
+          "with": [
+            [
+              {
+                "op": "cells",
+                "mode": "blocks",
+                "seed": 3,
+                "scale": 1.5,
+                "jitter": 1,
+                "sharpness": 0.9,
+                "octaves": 2,
+                "gain": 0.25,
+                "height": 0.8,
+                "material": "rock"
+              }
+            ]
+          ]
+        },
+        {
+          "op": "replace",
+          "slope": 90,
+          "height": 2300,
+          "softness": 0.5,
+          "how": "sum",
+          "with": [
+            [
+              {
+                "op": "flat",
+                "level": 0,
+                "material": "snow"
+              }
+            ]
+          ]
+        }
+      ],
+      "sea": -100,
+      "place": {
+        "distance": 0,
+        "angle": 0
+      },
+      "time": 17.5,
+      "seed": 0,
+      "date": "2026-03-21",
+      "lat": 40,
+      "journey": 0
+    },
+    "view": {
+      "yaw": 0,
+      "pitch": 0
+    },
+    "notes": [],
+    "compile": {
+      "notes": [
+        "tail: the cells of seed 3 (1.5 m down to 0.75 m) is summed where the land is steep or high: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m), where the level above is steep or high"
+      ],
+      "reach": 1086,
+      "passes": 13,
+      "hash": "2a9fb50d710546bd14e6b970da61256639d6de95"
+    }
+  },
   "OLD0": {
     "config": {
       "land": [

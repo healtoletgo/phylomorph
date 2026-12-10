@@ -1,5 +1,5 @@
 // The preset lands: the page's own. Each is a config in the land language
-// (land, sea in metres; see config.ts); the first is the default. Shawn, 2026-12-10: these three only.
+// (land, sea in metres; see config.ts); the first is the default. Shawn, 2026-12-10: these three, and the fourth (Meadow, 2026-12-10).
 
 type Step = Record<string, unknown>;
 export type Preset = { name: string; config: { version: number; land: Step[]; sea: number } };
@@ -72,8 +72,79 @@ const SNOW: Step = {
   how: 'sum',
   with: [{ op: 'flat', level: 0, material: 'snow' }],
 };
+/** a cone put by its compass-like place: the camera is at the middle facing yaw 0, which is -z; a cone's angle is 0 along +x toward +z, so ahead is 270 and azimuth az (+ to the right) is 270 + az */
+const at = (m: number, az: number, radius: number, height: number): Step[] => [
+  { op: 'cone', distance: m, angle: 270 + az, radius, height },
+];
+/** heights below are metres above the camera's ground; the meadow lies 9 m below it (the camera stands on a rise of 9 m, radius 40) */
+const MEADOW = -9;
+const PEAKS: Step[][] = [
+  at(8000, -1, 3500, 3480), // central peak +3310 (rounded by the blur and round)
+  at(10000, -14, 3500, 3420), // flank +3250
+  at(10000, 14, 3400, 3230), // flank +3060
+];
+/** the jagged range: Shawn's mountains scaled up 8x in spacing and height, scattered 6.5 to 11.5 km out across 52 degrees, with the three named peaks in it */
+const RANGE: Step[] = [
+  { op: 'flat', level: 0 },
+  {
+    op: 'scatter',
+    seed: 1,
+    spacing: 2440,
+    evenness: 0,
+    how: 'max',
+    softness: 0.02,
+    with: [
+      {
+        op: 'cone',
+        seed: 0,
+        distance: [6500, 11500],
+        angle: [244, 296],
+        radius: [1200, 1700],
+        height: [900, 2900],
+      },
+    ],
+  },
+  { op: 'union', how: 'max', softness: 0, lands: PEAKS },
+  { op: 'blur', radius: 96 },
+  { op: 'curve', power: 1.4, contrast: 1.1, height: 3300 },
+  { op: 'gullies', seed: 0, scale: 1200, octaves: 6, gain: 0.5, depth: 320, sharpness: 0.8, branching: 0.6, slope: 3 },
+  { op: 'round', radius: 72, amount: 1 },
+];
+/** the forested ridge (bare here: trees cannot be drawn), 3 km ahead, crest +750, seven cones along an arc from -36 to +36 degrees */
+const RIDGE: Step[] = [
+  { op: 'flat', level: MEADOW },
+  {
+    op: 'union',
+    how: 'max',
+    softness: 0,
+    lands: [-36, -24, -12, 0, 12, 24, 36].map((az) => at(3000, az, 1100, 759 - MEADOW)),
+  },
+  { op: 'blur', radius: 150 },
+];
+/** the meadow: the knoll under the camera, two hillocks, the central hill and two rear hills; the whole rounded */
+const FIELD: Step[] = [
+  { op: 'flat', level: MEADOW },
+  {
+    op: 'union',
+    how: 'max',
+    softness: 0,
+    lands: [
+      at(0, 0, 40, 9), // the rise: 0 m at the camera, 2.8 m lower 12 m ahead
+      at(90, -17, 40, 3.5),
+      at(65, 16, 35, 1.7),
+      at(600, 0, 400, 83),
+      at(1000, -17, 350, 97),
+      at(1000, 16, 350, 105),
+    ],
+  },
+  { op: 'blur', radius: 8 },
+];
+/** snow on the peaks from 2300 m up: snowfields, not a cap */
+const HIGH_SNOW: Step = { ...SNOW, height: 2300, softness: 0.5 };
 const hillOn = (ground: Step[]): Step[] => [...ground, { op: 'union', how: 'sum', softness: 0, lands: HILL }];
 
+// Meadow below the peaks, full-scene address (append to terrain/index.html): #c= encodeURIComponent of the preset config plus
+//   sky {weather:"fair"}, when {time:11.44, date:"2026-06-21", lat:-30} (sun bearing 10 deg, elevation 36 deg, yaw 0), view {yaw:0, pitch:12}, zoom default.
 export const LANDS: Preset[] = [
   {
     name: 'Hill in the middle of mountains',
@@ -89,6 +160,14 @@ export const LANDS: Preset[] = [
     config: {
       version: 6,
       land: hillOn([{ op: 'noise', seed: 7, type: 'gradient', scale: 2000, octaves: 4, gain: 0.5, height: 12 }]), // a plain: a few metres of swell
+      sea: -100,
+    },
+  },
+  {
+    name: 'Meadow below the peaks',
+    config: {
+      version: 6,
+      land: [...FIELD, { op: 'union', how: 'max', softness: 0.05, lands: [RIDGE, RANGE] }, ROCK, HIGH_SNOW],
       sea: -100,
     },
   },
