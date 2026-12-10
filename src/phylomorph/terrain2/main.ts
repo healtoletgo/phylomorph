@@ -73,6 +73,8 @@ w['__sample'] = (points: [number, number][]) => r.sample(points);
 w['__view'] = (v?: Partial<typeof view>) => look(v ?? {});
 w['__go'] = (label: string) => r.go(label);
 w['__tris'] = () => r.tris;
+w['__time'] = (h: number) => r.setTime(h);
+w['__shade'] = () => r.shadeMs();
 w['__perf'] = (n?: number) => r.perf(n);
 w['__mem'] = () => r.mem();
 w['__marks'] = () => marks;

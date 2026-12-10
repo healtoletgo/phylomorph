@@ -12,6 +12,8 @@ export type State = {
 import { createLevels } from './levels.ts';
 import { createMesh } from './mesh.ts';
 import { lakes, type Place, peak } from './places.ts';
+import { createShade } from './shade.ts';
+import { type Light, lightAt } from './sun.ts';
 
 const EYE = 1.7; // a standing person's eyes above the ground, metres
 const MAP_M = 4000; // the survey's width: the land round the middle
@@ -35,11 +37,35 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
   let view: View = { yaw: 0, pitch: 0, fov: 60 };
   const notes: string[] = [];
   const levels = createLevels(gl, mark);
-  const mesh = createMesh(gl, levels.textures);
+  const shade = createShade(gl, levels.textures);
+  const mesh = createMesh(gl, levels.textures, shade.textures);
+  let light: Light = lightAt(0);
+  let baked = ''; // the sun the shade was last baked for
+  let lastBake = -1e9;
+  let timer = 0;
   let eye: [number, number, number] = [0, 0, 0];
   let places: State['places'] = [];
   let svKey = '';
   let sv: ReturnType<typeof levels.survey> | null = null;
+
+  /** the shade for the current sun, if it is not the one baked; a moving sun bakes at most 5 times a second, and once more when it stops */
+  const relight = (force = false) => {
+    const key = `${light.dir.map((x) => x.toFixed(4))}`;
+    if (!force && key === baked) return;
+    const wait = lastBake + 200 - performance.now();
+    if (!force && wait > 0) {
+      if (!timer)
+        timer = window.setTimeout(() => {
+          timer = 0;
+          relight();
+          draw();
+        }, wait);
+      return;
+    }
+    shade.bake(light.dir);
+    baked = key;
+    lastBake = performance.now();
+  };
 
   /** a new world: survey, then the eye, then the stack (levels round the eye, the mesh baked from them); a place is a world, so moving is a new one */
   const world = (config: Config) => {
@@ -52,7 +78,11 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     const found = [peak(sv, sea), ...lakes(sv, sea)].filter((p) => p !== null);
     const at = resolve(config.place, found);
     notes.length = 0;
-    notes.push(...sv.notes, ...levels.bake(config.land, [at.x, at.z]).notes);
+    notes.push(
+      'ambient light is a fixed neutral until the sky stage (stage 7)',
+      ...sv.notes,
+      ...levels.bake(config.land, [at.x, at.z]).notes,
+    );
     if (at.name === 'peak') {
       // the drawn summit: the highest texel of the finest level within ~30 m, now that the levels are baked round the peak
       const pts: [number, number][] = [];
@@ -78,6 +108,8 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     const named = places.find((p) => p.label === at.name);
     eye = [at.x, named ? named.y : stand(spots.length), at.z];
     mesh.bake([at.x, at.z]);
+    light = lightAt(config.time);
+    relight(true);
   };
 
   const draw = () => {
@@ -89,7 +121,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
       canvas.height = h;
     }
     gl.clearColor(0, 0, 0, 1); // black until the sky stage
-    mesh.draw(eye[1], view, w, h);
+    mesh.draw(eye[1], [eye[0], eye[2]], light, view, w, h);
   };
 
   /** keeps the last config and records what changed against it */
@@ -104,6 +136,10 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     changed = next.filter(([, a, b]) => !last || !same(a, b)).map(([n]) => n);
     last = config;
     if (changed.includes('land') || changed.includes('place')) world(config);
+    else if (changed.includes('time')) {
+      light = lightAt(config.time);
+      relight();
+    }
     draw();
     return changed;
   };
@@ -121,6 +157,17 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     tris: mesh.tris,
     sample(points: [number, number][]): number[] {
       return levels.sample(points);
+    },
+    setTime(hours: number) {
+      if (last) setConfig({ ...last, time: hours });
+    },
+    /** ms to bake every level's shade, the GPU finished */
+    shadeMs(): number {
+      const px = new Uint8Array(4);
+      const a = performance.now();
+      shade.bake(light.dir);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      return Number((performance.now() - a).toFixed(1));
     },
     state(): State {
       return { phase: 'ready', eye: [eye[0], eye[1], eye[2]], places, notes };
@@ -143,7 +190,9 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     },
     /** estimate of GPU memory (MB): the canvas's colour buffer for now */
     mem(): { total: number } {
-      return { total: Number(((canvas.width * canvas.height * 4 * 2 + levels.bytes()) / 1048576).toFixed(1)) };
+      return {
+        total: Number(((canvas.width * canvas.height * 4 * 2 + levels.bytes() + shade.bytes()) / 1048576).toFixed(1)),
+      };
     },
   };
 }

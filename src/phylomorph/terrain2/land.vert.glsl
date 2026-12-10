@@ -1,6 +1,7 @@
 // The land's vertices, placed from gl_VertexID (log-polar rings round the eye; the levels are centred on the eye too).
-// BAKE (once per world, into a transform feedback buffer): each vertex's height and normal, read from the level stack by Hat. DRAW (each frame): only places and projects them.
+// BAKE (once per world, into a transform feedback buffer): each vertex's height, read from the level stack by Hat. DRAW (each frame): only places and projects them.
 uniform int uN, uNb; // this band: segments round, rings
+uniform vec2 uOrg; // the levels' centre: the eye
 uniform float uIL, uRs, uQ, uRmax, uFpk; // ring radius: i below uIL, else uRs * uQ^(i-uIL); uFpk: footprint per metre of distance
 
 const float R_EARTH = 6371000.0;
@@ -19,8 +20,7 @@ vec2 place(out float r, out float fp, out float edge) {
 }
 
 #ifdef BAKE
-uniform vec2 uOrg; // the levels' centre: the eye
-out vec4 bHN; // the normal and the height
+out float bH; // the height
 
 float tap(int k, vec2 xz) { // bilinear on texel centres
   float r = RES[k];
@@ -51,9 +51,7 @@ void main() {
   vec2 rel = place(r, fp, edge);
   vec2 xz = uOrg + rel;
   float h = Hat(xz, fp);
-  float hx = (Hat(xz + vec2(fp, 0.0), fp) - Hat(xz - vec2(fp, 0.0), fp)) / (2.0 * fp) - rel.x / R_EARTH; // the surface as drawn: the curve tilts it away from the eye
-  float hz = (Hat(xz + vec2(0.0, fp), fp) - Hat(xz - vec2(0.0, fp), fp)) / (2.0 * fp) - rel.y / R_EARTH;
-  bHN = vec4(normalize(vec3(-hx, 1.0, -hz)), h);
+  bH = h;
   gl_Position = vec4(0.0);
 }
 #else
@@ -61,17 +59,15 @@ uniform float uEyeY; // the eye's height
 uniform vec3 uRight, uUp, uFwd; // the view: the camera's axes
 uniform vec2 uScale; // 1 / (aspect tan(fov/2)), 1 / tan(fov/2)
 uniform float uFc; // log depth: 2 / log2(far + 1)
-layout(location = 0) in vec4 aHN; // baked: the normal and the height
-out vec3 vN;
-out float vH;
+layout(location = 0) in float aH; // baked: the height
+out vec2 vXZ;
 
 void main() {
   float r, fp, edge;
   vec2 rel = place(r, fp, edge);
   float skirt = edge * (0.012 * r + 1.0); // the first and last row hang below the surface, closing the seam with the next band
-  vN = aHN.xyz;
-  vH = aHN.w;
-  vec3 p = vec3(rel.x, aHN.w - curve(r) - skirt - uEyeY, rel.y);
+  vXZ = uOrg + rel;
+  vec3 p = vec3(rel.x, aH - curve(r) - skirt - uEyeY, rel.y);
   float w = dot(p, uFwd); // distance along the view
   vec2 c = vec2(dot(p, uRight) * uScale.x, dot(p, uUp) * uScale.y);
   gl_Position = vec4(c, (log2(max(1e-6, 1.0 + w)) * uFc - 1.0) * w, w); // perspective: the divide by w makes far things small

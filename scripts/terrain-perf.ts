@@ -193,7 +193,8 @@ async function compare(): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), 'terrain-compare-'));
   const src = readFileSync('src/phylomorph/terrain/templates.js', 'utf8');
   const templates = new Function(`${src}; return TEMPLATES;`)() as { name: string; config: Record<string, unknown> }[];
-  const cam = { mode: 'walk', yaw: 0, pitch: 0, time: 13.2 };
+  const at = process.argv.indexOf('--time');
+  const cam = { mode: 'walk', yaw: 0, pitch: 0, time: at > 0 ? Number(process.argv[at + 1]) : 13.2 };
   const cone = (distance: number, angle: number, radius: number, height: number) => ({
     op: 'cone',
     radius,

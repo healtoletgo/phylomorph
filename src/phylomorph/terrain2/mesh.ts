@@ -5,6 +5,7 @@ import { locations, program } from './gl.ts';
 import frag from './land.frag.glsl';
 import vert from './land.vert.glsl';
 import { LEVELS } from './levels.ts';
+import type { Light } from './sun.ts';
 
 export const R_MAX = 300000; // the visible radius, metres: fixed
 const NA = 384; // segments round in the first band
@@ -13,24 +14,20 @@ const EDGES = [3000, 15000, 75000]; // where a band hands over to the next (half
 type V3 = [number, number, number];
 type Band = { n: number; nb: number; il: number; rs: number; q: number; first: number; count: number };
 
-const header = (bake: boolean) => {
+const header = (bake: boolean, fragment = false) => {
   const f = (a: number[]) => a.map((v) => v.toFixed(1)).join(', ');
-  const texel = LEVELS.map((_, k) => `  if (k == ${k}) return texelFetch(uL[${k}], p, 0).x;`).join('\n');
-  const defs = `#define BAKE
-const float EXT[10] = float[10](${f(LEVELS.map((l) => l.ext))});
+  const pick = (name: string, how: string) =>
+    `${how} ${name}(int k, ${bake ? 'ivec2 p' : 'vec2 uv, float lod'}) {\n${LEVELS.map((_, k) => `  if (k == ${k}) return ${bake ? `texelFetch(uL[${k}], p, 0).x` : `textureLod(uS[${k}], uv, lod)`};`).join('\n')}\n  return ${how}(0.0);\n}\n`;
+  const defs = `${bake ? '#define BAKE\n' : ''}const float EXT[10] = float[10](${f(LEVELS.map((l) => l.ext))});
 const float RES[10] = float[10](${f(LEVELS.map((l) => l.res))});
-uniform sampler2D uL[10];
-float texel(int k, ivec2 p) {
-${texel}
-  return 0.0;
-}
-`;
+uniform sampler2D ${bake ? 'uL' : 'uS'}[10];
+${bake ? pick('texel', 'float') : fragment ? pick('lv', 'vec4') : ''}`;
   return `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
-${bake ? defs : ''}`;
+${defs}`;
 };
 
-export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[]) {
+export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[], shade: WebGLTexture[]) {
   const bands: Band[] = [];
   const idx: number[] = [];
   let start = 0;
@@ -53,16 +50,15 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[])
     if (last) break;
   }
   const tris = idx.length / 3;
-  const fragOf = (bake: boolean) => header(bake) + (bake ? 'void main() {}' : frag);
-  const prog = program(gl, header(false) + vert, fragOf(false), 'land');
-  const baker = program(gl, header(true) + vert, fragOf(true), 'bake', ['bHN']);
+  const prog = program(gl, header(false) + vert, header(false, true) + frag, 'land');
+  const baker = program(gl, header(true) + vert, `${header(true)}void main() {}`, 'bake', ['bH']);
   const u = locations(gl, prog);
   const ub = locations(gl, baker);
   const verts = bands.map((b) => (b.nb + 3) * b.n);
-  const offs = verts.map((_, i) => verts.slice(0, i).reduce((x, y) => x + y, 0) * 16); // bytes
+  const offs = verts.map((_, i) => verts.slice(0, i).reduce((x, y) => x + y, 0) * 4); // bytes
   const store = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, store);
-  gl.bufferData(gl.ARRAY_BUFFER, verts.reduce((x, y) => x + y, 0) * 16, gl.STATIC_COPY);
+  gl.bufferData(gl.ARRAY_BUFFER, verts.reduce((x, y) => x + y, 0) * 4, gl.STATIC_COPY);
   const tf = gl.createTransformFeedback();
   const vao = gl.createVertexArray();
   gl.bindVertexArray(vao);
@@ -84,7 +80,7 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[])
 
   return {
     tris,
-    /** once per world: every vertex's height and normal from the level stack (centred on `org`, the eye) into a buffer */
+    /** once per world: every vertex's height from the level stack (centred on `org`, the eye) into a buffer */
     bake(org: [number, number]) {
       gl.bindVertexArray(null); // the store is a feedback target here: no attribute may read it
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); // no level is a render target while the stack is read
@@ -99,7 +95,7 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[])
       gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, tf);
       bands.forEach((b, i) => {
         bandUniforms(ub, b);
-        gl.bindBufferRange(gl.TRANSFORM_FEEDBACK_BUFFER, 0, store, offs[i] as number, (verts[i] as number) * 16);
+        gl.bindBufferRange(gl.TRANSFORM_FEEDBACK_BUFFER, 0, store, offs[i] as number, (verts[i] as number) * 4);
         gl.beginTransformFeedback(gl.POINTS);
         gl.drawArrays(gl.POINTS, 0, verts[i] as number);
         gl.endTransformFeedback();
@@ -109,7 +105,14 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[])
       gl.disable(gl.RASTERIZER_DISCARD);
     },
     /** draws the baked land from the eye's height `eyeY` looking by `view` (degrees) */
-    draw(eyeY: number, view: { yaw: number; pitch: number; fov: number }, w: number, hgt: number) {
+    draw(
+      eyeY: number,
+      org: [number, number],
+      light: Light,
+      view: { yaw: number; pitch: number; fov: number },
+      w: number,
+      hgt: number,
+    ) {
       const yaw = (view.yaw * Math.PI) / 180;
       const pit = (view.pitch * Math.PI) / 180;
       const fwd: V3 = [Math.sin(yaw) * Math.cos(pit), Math.sin(pit), -Math.cos(yaw) * Math.cos(pit)];
@@ -128,6 +131,17 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[])
       gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
       gl.useProgram(prog);
       gl.bindVertexArray(vao);
+      shade.forEach((t, k) => {
+        gl.activeTexture(gl.TEXTURE0 + k);
+        gl.bindTexture(gl.TEXTURE_2D, t);
+      });
+      gl.uniform1iv(u('uS[0]'), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+      gl.uniform2f(u('uOrg'), org[0], org[1]);
+      gl.uniform3fv(u('uSun'), light.dir);
+      gl.uniform3fv(u('uSunCol'), light.sun);
+      gl.uniform3fv(u('uSkyCol'), light.sky);
+      gl.uniform3fv(u('uGndCol'), light.gnd);
+      gl.uniform3fv(u('uHorCol'), light.hor);
       gl.uniform1f(u('uEyeY'), eyeY);
       gl.uniform3fv(u('uRight'), right);
       gl.uniform3fv(u('uUp'), up);
@@ -137,7 +151,7 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[])
       gl.bindBuffer(gl.ARRAY_BUFFER, store);
       gl.enableVertexAttribArray(0);
       bands.forEach((b, i) => {
-        gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, offs[i] as number);
+        gl.vertexAttribPointer(0, 1, gl.FLOAT, false, 0, offs[i] as number);
         bandUniforms(u, b);
         gl.drawElements(gl.TRIANGLES, b.count, gl.UNSIGNED_INT, b.first * 4);
       });
