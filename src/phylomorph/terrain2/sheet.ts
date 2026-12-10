@@ -1,4 +1,4 @@
-// The sheet: a top page (Place, Sky and Land as rows that open their lists, Sky and Land with an arrow to their details; About) and a detail page.
+// The sheet: a top page (Place, Sky and Land as rows that open their lists, Sky and Land with an arrow to their details; Version) and a detail page.
 // Desktop: a closable column on the right. Phone: a bottom sheet with closed, half and full detents, the scene framed above it.
 import type { Config } from './config.ts';
 import { createLand } from './landrows.ts';
@@ -19,8 +19,13 @@ export type Page = {
 };
 
 const DETENTS = [0.5, 0.88]; // the phone sheet's heights, as a share of the window
-const when = (iso: string) =>
-  new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+/** a build's time, short: Dec 10 4:23am */
+const when = (iso: string) => {
+  const d = new Date(iso);
+  const h = d.getHours();
+  const month = d.toLocaleString('en-US', { month: 'short' });
+  return `${month} ${d.getDate()} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}${h < 12 ? 'am' : 'pm'}`;
+};
 
 type W = {
   cloudCover: number;
@@ -136,15 +141,6 @@ export function createSheet(page: Page) {
   };
 
   const refreshers: (() => void)[] = [];
-  const section = (name: string) => {
-    const s = el('section', 'psec');
-    const h = el('h3', 'pt', name);
-    h.id = `sec-${name.toLowerCase()}`;
-    s.setAttribute('aria-labelledby', h.id);
-    s.append(h);
-    top.append(s);
-    return s;
-  };
   /** a detail page's content: one section, its name in the header */
   const pane = (name: string) => {
     const s = el('section', 'psec');
@@ -403,10 +399,11 @@ export function createSheet(page: Page) {
   refreshers.push(editor.sync);
   const renderLand = editor.render;
 
-  // ---- About ----
-  const about = section('About');
+  // ---- Version: one row, when this build was made and a button to load the page again (New version when there is one) ----
+  const about = pane('Version');
+  top.append(about);
   const reload = chip('Reload', () => location.reload());
-  about.append(row(`Built ${when(page.built)}`, reload));
+  about.append(row('Version', el('span', 'built', when(page.built)), reload));
   const report = el('textarea', 'report');
   report.readOnly = true;
   report.hidden = true;
@@ -436,10 +433,10 @@ export function createSheet(page: Page) {
       const t = await (await fetch(`built.txt?${Date.now()}`, { cache: 'no-store' })).text(); // the build's stamp, a few bytes
       if (/^\d{4}-/.test(t) && t.trim() !== page.built) newer = true;
     } catch {}
-    reload.textContent = newer ? 'Newer build' : 'Reload';
+    reload.textContent = newer ? 'New version' : 'Reload';
     lit(reload, newer);
     button.classList.toggle('newer', newer); // a dot on the button while the sheet is shut
-    if (newer) button.title = 'a newer build: reload in the sheet';
+    if (newer) button.title = 'a new version: reload in the sheet';
   };
 
   // ---- the button, the badge ----
