@@ -350,9 +350,6 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     skyNow: () => sky.current,
     /** the land's three ambient colours, linear: sky, ground, horizon (a read for checks only) */
     ambient: () => sky.ambientColours(),
-    changed: () => changed,
-    view: () => view,
-    draw,
     /** ms per frame, median of n, each read back so the GPU has finished */
     perf(n = 30): { draw: number; sky: number; cube: number } {
       const px = new Uint8Array(4);

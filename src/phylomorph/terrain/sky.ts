@@ -164,9 +164,6 @@ export function createSky(
   };
 
   return {
-    get ready(): boolean {
-      return r.ready;
-    },
     cube,
     ambient,
     /** the sky's value-noise lattice (the water's Milky Way reads it) */
@@ -248,7 +245,6 @@ export function createSky(
       return {
         seedLight: s.streams[0],
         wind: s.wind,
-        rain: s.rain,
         cover: s.cloudCover,
         bortle: s.celestial.bortle,
         milkyWay: s.celestial.milkyWay,
@@ -257,8 +253,6 @@ export function createSky(
         sunVis: 1 - smooth01(0.55, 0.95, s.cloudCover),
       };
     },
-    /** the sky's day (0 night, 1 day), as the land's colours use it */
-    day: () => smooth01(-0.17, 0.14, Math.sin(state.current.sunElevation)),
     state() {
       const t = st.cubeAt;
       const span = t.length > 1 ? ((t[t.length - 1] as number) - (t[0] as number)) / 1000 : 0;

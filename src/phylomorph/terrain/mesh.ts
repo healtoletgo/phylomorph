@@ -239,8 +239,9 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
       gl.uniform2f(uw('uScale'), hgt / w / tn, 1 / tn);
       gl.uniform1f(uw('uFc'), 2 / Math.log2(FAR + 1));
       gl.uniform1f(uw('uPxAng'), (view.fov * Math.PI) / 180 / hgt);
-      for (const k of ['t', 'wind', 'rain', 'cover', 'bortle', 'milkyWay', 'starF', 'day', 'sunVis'] as const)
-        gl.uniform1f(uw(`u_${k}`), wx[k] ?? 0);
+      for (const k of ['t', 'wind', 'cover', 'bortle', 'milkyWay', 'starF', 'day', 'sunVis'] as const)
+        gl.uniform1f(uw(`u_${k}`), wx[k]);
+      gl.uniform1f(uw('u_rain'), wx['pRain']);
       bands.forEach((b, i) => {
         gl.vertexAttribPointer(0, 1, gl.FLOAT, false, 0, offs[i] as number);
         bandUniforms(uw, b);

@@ -702,8 +702,6 @@ export function createSheet(page: Page) {
     refresh() {
       if (isOpen) for (const f of refreshers) f();
     },
-    open,
-    close: shut,
     /** the phone sheet at a detent (0 closed, 1 half, 2 full) */
     detent(n: number) {
       if (n === 0) return shut();

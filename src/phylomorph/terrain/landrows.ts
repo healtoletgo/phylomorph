@@ -466,7 +466,5 @@ export function createLand(host: HTMLElement, page: LandPage) {
     const sc = body.closest('.page');
     if (sc) sc.scrollTop = top;
   }
-  w()['__land'] = { render, edit, choosePreset, chooseStep, moveStep, open, snap };
   return { render, sync, preset: preset.row };
 }
-const w = () => window as unknown as Record<string, unknown>;

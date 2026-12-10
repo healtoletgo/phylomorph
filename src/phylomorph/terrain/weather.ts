@@ -28,7 +28,6 @@ export function weatherOf(s: SkyState): Weather {
 export type Wx = Record<
   | 't'
   | 'wind'
-  | 'rain'
   | 'cover'
   | 'bortle'
   | 'milkyWay'

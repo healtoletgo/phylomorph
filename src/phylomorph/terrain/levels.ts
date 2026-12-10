@@ -256,7 +256,6 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
       });
       return out;
     },
-    org: () => org,
     textures: texs,
     bytes: () => LEVELS.reduce((s, l) => s + l.res * l.res * 4, 0),
   };

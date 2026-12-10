@@ -23,7 +23,6 @@ export type Compiled = {
 };
 
 const SOURCES: Record<string, string> = { cells, cone, flat, island, noise };
-const UNSUPPORTED = new Set<string>();
 // what the shared pieces of a step file read (the page's own prelude, as constants: a bake is over metres, one texel is uPix * 2 of them)
 export const PRELUDE = `const vec3 iResolution = vec3(1.0); const float uSize = 1.0; const vec2 uOff = vec2(0.0); uniform float uPix;
 float hashM(vec2 p) { uvec2 u = uvec2(ivec2(floor(p)));
@@ -217,7 +216,6 @@ export function compile(land: unknown): Compiled {
         fns.push(instance(st.op, Number(n)));
         body.push(`h = src_${n}(xz);`);
       } else if (g === 'source') note(`${st.op} after the first step is not a step: passed through`);
-      else if (UNSUPPORTED.has(st.op)) note(`${st.op}: not supported yet, passed through`);
       else if (st.op === 'scatter') {
         const [u, n] = values(st);
         const kids = st.with ?? [];

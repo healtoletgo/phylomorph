@@ -214,9 +214,6 @@ export function createStars(gl: WebGL2RenderingContext, noiseTex: WebGLTexture, 
     get texture(): WebGLTexture | null {
       return tex;
     },
-    get count() {
-      return sets.reduce((n, s) => n + s.count, 0);
-    },
     /** draws the stars into the texture of w x h pixels for this camera, the horizon matrix, sky (the Bortle class) and journey (degrees round the loop) */
     draw(
       cam: { yaw: number; pitch: number; fov: number },
