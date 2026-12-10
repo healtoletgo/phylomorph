@@ -356,6 +356,8 @@ let gapNoted = false;
 addEventListener('visibilitychange', () => {
   before = 0; // a hidden page is not drawn: the time away is no stall
 });
+// the checks' hook: a page that begins with window.__pin set (a number of ms) draws at that clock and no other, so frames repeat exactly
+let pinned: number | null = typeof w['__pin'] === 'number' ? w['__pin'] : null;
 const frame = (ms: number) => {
   requestAnimationFrame(frame);
   if (before && ms - before > 250 && !document.hidden && !gapNoted) {
@@ -364,7 +366,7 @@ const frame = (ms: number) => {
   }
   before = ms;
   try {
-    r.tick(ms);
+    r.tick(pinned ?? ms);
     failed = 0;
   } catch (e) {
     failed++;
@@ -401,4 +403,9 @@ w['__mem'] = () => r.mem();
 w['__tier'] = (n?: number | null) => r.tier(n);
 w['__marks'] = () => marks;
 w['__t1'] = marks[marks.length - 1]?.[1];
+/** pins the frame clock at `s` seconds (the clouds step by at most 0.1 s to reach it, once); draws */
+w['__clock'] = (s: number) => {
+  pinned = s * 1000;
+  r.invalidate();
+};
 w['__ready'] = 'ready';

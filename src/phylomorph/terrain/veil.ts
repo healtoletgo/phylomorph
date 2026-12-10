@@ -67,9 +67,8 @@ export function createVeil(gl: WebGL2RenderingContext) {
     },
     /** the target laid over with the veil, to the canvas */
     end(v: Veil) {
-      const now = performance.now();
-      run += Math.hypot(3.4 * Math.min(Math.max(v.wind, 0), 1) ** 1.3, 1) * Math.min(0.2, (now - before) / 1000);
-      before = now;
+      run += Math.hypot(3.4 * Math.min(Math.max(v.wind, 0), 1) ** 1.3, 1) * Math.min(0.2, Math.max(0, v.t - before));
+      before = v.t; // the frame's clock
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, sw, sh);
       gl.disable(gl.DEPTH_TEST);

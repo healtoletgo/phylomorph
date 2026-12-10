@@ -18,6 +18,7 @@ const slow: Step[] = [
   { name: 'ink-light', cmd: npm('ink-light') },
   { name: 'board-light', cmd: npm('board-light'), after: ['ink-light'] },
   { name: 'webkit', cmd: npm('webkit'), after: ['board-light'] },
+  { name: 'terrain-same', cmd: npm('terrain-same'), after: ['webkit'] },
 ];
 // "after" passes only when the step before it passed; a look check that failed must not hide the next, so each runs on its own
 const a = await runSteps(fast, null);

@@ -21,6 +21,7 @@ export type Fall = {
   rain: number;
   snow: number;
   fogK: number;
+  t: number; // the frame's clock, seconds
   density: number; // the governor share of the maxima, 0..1
 };
 
@@ -53,7 +54,7 @@ export function createParticles(gl: WebGL2RenderingContext, textures: WebGLTextu
     gl.uniform3fv(u('uFwd'), f.fwd);
     gl.uniform2f(u('uScale'), f.scale[0], f.scale[1]);
     gl.uniform1f(u('uFc'), f.fc);
-    gl.uniform1f(u('uTm'), (performance.now() / 1000) % 20000);
+    gl.uniform1f(u('uTm'), f.t % 4096);
     gl.uniform1f(u('uWater'), f.sea);
     gl.uniform1f(u('uWind'), f.wind);
     gl.uniform1f(u('uPx'), f.px);

@@ -246,7 +246,6 @@ export function createSky(
       const s = state.current;
       const se = Math.sin(s.sunElevation);
       return {
-        t: (performance.now() / 1000) % 4096,
         seedLight: s.streams[0],
         wind: s.wind,
         rain: s.rain,
