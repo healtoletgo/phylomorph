@@ -78,3 +78,4 @@
 | 2026-12-10 | builder | About page: brand, words, commit, licence and credits, debug | 97,588 | 32 calls |
 | 2026-12-10 | builder | governor climbs; five tiers to device dpr; off-view wedges culled | 115,532 | 37 calls |
 | 2026-12-10 | builder | terrain-same flake: Chrome port collision | 72,043 | 27 calls |
+| 2026-12-10 | builder | night sky cheap at high dpr: grain into the sky target (merged); crisp early-out tried, no gain | 119,481 | 59 calls |
