@@ -1,0 +1,628 @@
+{
+ "noise": {
+  "group": "source",
+  "name": "noise",
+  "params": [
+   {
+    "n": "type",
+    "label": "type",
+    "def": "gradient",
+    "options": [
+     "value",
+     "gradient"
+    ]
+   },
+   {
+    "n": "scale",
+    "label": "scale (feature size, m)",
+    "def": 202.5,
+    "min": 15,
+    "max": 7500,
+    "step": 5
+   },
+   {
+    "n": "octaves",
+    "label": "octaves",
+    "def": 5,
+    "min": 1,
+    "max": 10,
+    "step": 1
+   },
+   {
+    "n": "gain",
+    "label": "roughness",
+    "def": 0.5,
+    "min": 0.05,
+    "max": 0.9,
+    "step": 0.01
+   },
+   {
+    "n": "ridge",
+    "label": "ridge",
+    "def": 0,
+    "min": 0,
+    "max": 1,
+    "step": 0.01
+   },
+   {
+    "n": "damping",
+    "label": "slope damping",
+    "def": 0,
+    "min": 0,
+    "max": 4,
+    "step": 0.1
+   },
+   {
+    "n": "warp",
+    "label": "warp",
+    "def": 0,
+    "min": 0,
+    "max": 1,
+    "step": 0.01
+   },
+   {
+    "n": "peaks",
+    "label": "peaks",
+    "def": 0,
+    "min": 0,
+    "max": 1,
+    "step": 0.01
+   },
+   {
+    "n": "height",
+    "label": "height (m)",
+    "def": 250,
+    "min": 1,
+    "max": 4000,
+    "step": 1
+   }
+  ]
+ },
+ "cone": {
+  "group": "source",
+  "name": "cone",
+  "params": [
+   {
+    "n": "distance",
+    "label": "distance (from the middle, m)",
+    "def": 0,
+    "min": 0,
+    "max": 2500,
+    "step": 10,
+    "polar": "ring"
+   },
+   {
+    "n": "angle",
+    "label": "angle (degrees, 0 along +x, toward +z)",
+    "def": 0,
+    "min": 0,
+    "max": 360,
+    "step": 1,
+    "polar": "sector"
+   },
+   {
+    "n": "radius",
+    "label": "radius (m)",
+    "def": 675,
+    "min": 50,
+    "max": 5000,
+    "step": 10
+   },
+   {
+    "n": "height",
+    "label": "height (m)",
+    "def": 400,
+    "min": 1,
+    "max": 6000,
+    "step": 1
+   }
+  ]
+ },
+ "flat": {
+  "group": "source",
+  "name": "flat",
+  "params": [
+   {
+    "n": "level",
+    "label": "level (m)",
+    "def": 0,
+    "min": -4000,
+    "max": 8000,
+    "step": 1
+   }
+  ]
+ },
+ "island": {
+  "group": "source",
+  "name": "island",
+  "params": [
+   {
+    "n": "distance",
+    "label": "distance (from the middle, m)",
+    "def": 0,
+    "min": 0,
+    "max": 2500,
+    "step": 10,
+    "polar": "ring"
+   },
+   {
+    "n": "angle",
+    "label": "angle (degrees, 0 along +x, toward +z)",
+    "def": 0,
+    "min": 0,
+    "max": 360,
+    "step": 1,
+    "polar": "sector"
+   },
+   {
+    "n": "radius",
+    "label": "radius (m)",
+    "def": 600,
+    "min": 50,
+    "max": 5000,
+    "step": 10
+   },
+   {
+    "n": "falloff",
+    "label": "falloff",
+    "def": 0.5,
+    "min": 0.05,
+    "max": 1,
+    "step": 0.01
+   },
+   {
+    "n": "height",
+    "label": "height (m)",
+    "def": 1,
+    "min": 0.01,
+    "max": 6000,
+    "step": 0.01
+   }
+  ]
+ },
+ "cells": {
+  "group": "source",
+  "name": "cells",
+  "params": [
+   {
+    "n": "mode",
+    "label": "mode",
+    "def": "F2-F1",
+    "options": [
+     "F1",
+     "F2-F1",
+     "smooth",
+     "peak"
+    ]
+   },
+   {
+    "n": "scale",
+    "label": "cell size (m)",
+    "def": 150,
+    "min": 25,
+    "max": 6250,
+    "step": 5
+   },
+   {
+    "n": "jitter",
+    "label": "irregularity",
+    "def": 1,
+    "min": 0,
+    "max": 1,
+    "step": 0.01
+   },
+   {
+    "n": "sharpness",
+    "label": "sharpness",
+    "def": 0.5,
+    "min": 0,
+    "max": 1,
+    "step": 0.01
+   },
+   {
+    "n": "branching",
+    "label": "branching",
+    "def": 0.5,
+    "min": 0,
+    "max": 1,
+    "step": 0.01
+   },
+   {
+    "n": "height",
+    "label": "height (m)",
+    "def": 200,
+    "min": 1,
+    "max": 4000,
+    "step": 1
+   }
+  ]
+ },
+ "gullies": {
+  "group": "filter",
+  "name": "gullies",
+  "params": [
+   {
+    "n": "scale",
+    "label": "scale (widest gullies, m)",
+    "def": 225,
+    "min": 30,
+    "max": 2500,
+    "step": 5
+   },
+   {
+    "n": "octaves",
+    "label": "octaves",
+    "def": 4,
+    "min": 1,
+    "max": 8,
+    "step": 1
+   },
+   {
+    "n": "gain",
+    "label": "roughness",
+    "def": 0.5,
+    "min": 0.2,
+    "max": 0.8,
+    "step": 0.01
+   },
+   {
+    "n": "depth",
+    "label": "depth (m)",
+    "def": 20,
+    "min": 0,
+    "max": 200,
+    "step": 1
+   },
+   {
+    "n": "slope",
+    "label": "slope (degrees)",
+    "def": 0,
+    "min": 0,
+    "max": 60,
+    "step": 1
+   },
+   {
+    "n": "sharpness",
+    "label": "sharpness",
+    "def": 0.5,
+    "min": 0,
+    "max": 1,
+    "step": 0.01
+   },
+   {
+    "n": "branching",
+    "label": "branching",
+    "def": 0.5,
+    "min": 0,
+    "max": 1,
+    "step": 0.01
+   }
+  ]
+ },
+ "curve": {
+  "group": "filter",
+  "name": "curve",
+  "params": [
+   {
+    "n": "power",
+    "label": "power",
+    "def": 1,
+    "min": 0.3,
+    "max": 3,
+    "step": 0.05
+   },
+   {
+    "n": "contrast",
+    "label": "contrast",
+    "def": 1,
+    "min": 0,
+    "max": 2.5,
+    "step": 0.05
+   },
+   {
+    "n": "height",
+    "label": "height (m)",
+    "def": 400,
+    "min": 1,
+    "max": 4000,
+    "step": 1
+   }
+  ]
+ },
+ "terraces": {
+  "group": "filter",
+  "name": "terraces",
+  "params": [
+   {
+    "n": "height",
+    "label": "step height (m)",
+    "def": 60,
+    "min": 1,
+    "max": 1000,
+    "step": 1
+   },
+   {
+    "n": "softness",
+    "label": "softness",
+    "def": 0.3,
+    "min": 0,
+    "max": 1,
+    "step": 0.01
+   }
+  ]
+ },
+ "blur": {
+  "group": "filter",
+  "name": "blur",
+  "params": [
+   {
+    "n": "radius",
+    "label": "radius (m)",
+    "def": 15,
+    "min": 1,
+    "max": 1000,
+    "step": 1
+   }
+  ]
+ },
+ "sharpen": {
+  "group": "filter",
+  "name": "sharpen",
+  "params": [
+   {
+    "n": "radius",
+    "label": "radius (m)",
+    "def": 9.75,
+    "min": 1,
+    "max": 1000,
+    "step": 1
+   },
+   {
+    "n": "amount",
+    "label": "amount",
+    "def": 1,
+    "min": 0,
+    "max": 4,
+    "step": 0.05
+   }
+  ]
+ },
+ "round": {
+  "group": "filter",
+  "name": "round",
+  "params": [
+   {
+    "n": "radius",
+    "label": "radius (m)",
+    "def": 15,
+    "min": 2,
+    "max": 250,
+    "step": 1
+   },
+   {
+    "n": "amount",
+    "label": "amount",
+    "def": 1,
+    "min": 0,
+    "max": 1,
+    "step": 0.01
+   }
+  ]
+ },
+ "blend": {
+  "group": "merge",
+  "name": "blend",
+  "params": [
+   {
+    "n": "weight",
+    "label": "weight",
+    "def": 0.5,
+    "min": 0,
+    "max": 1,
+    "step": 0.01
+   }
+  ]
+ },
+ "detail": {
+  "group": "merge",
+  "name": "detail",
+  "params": [
+   {
+    "n": "cutoff",
+    "label": "cutoff (size, m)",
+    "def": 24.75,
+    "min": 2.5,
+    "max": 1000,
+    "step": 5
+   },
+   {
+    "n": "strength",
+    "label": "strength",
+    "def": 1,
+    "min": 0,
+    "max": 3,
+    "step": 0.05
+   }
+  ]
+ },
+ "regions": {
+  "group": "merge",
+  "name": "regions",
+  "params": [
+   {
+    "n": "cell",
+    "label": "region size (m)",
+    "def": 600,
+    "min": 50,
+    "max": 12500,
+    "step": 50
+   },
+   {
+    "n": "balance",
+    "label": "balance",
+    "def": 0.5,
+    "min": 0,
+    "max": 1,
+    "step": 0.01
+   },
+   {
+    "n": "softness",
+    "label": "edge softness",
+    "def": 0.05,
+    "min": 0.005,
+    "max": 0.3,
+    "step": 0.005
+   }
+  ]
+ },
+ "union": {
+  "group": "merge",
+  "name": "union",
+  "params": [
+   {
+    "n": "how",
+    "label": "how",
+    "def": "max",
+    "options": [
+     "max",
+     "min",
+     "sum",
+     "mean"
+    ]
+   },
+   {
+    "n": "softness",
+    "label": "softness",
+    "def": 0.1,
+    "min": 0,
+    "max": 0.5,
+    "step": 0.01
+   }
+  ]
+ },
+ "scatter": {
+  "group": "merge",
+  "name": "scatter",
+  "params": [
+   {
+    "n": "spacing",
+    "label": "spacing (m)",
+    "def": 112.5,
+    "min": 10,
+    "max": 7500,
+    "step": 5
+   },
+   {
+    "n": "evenness",
+    "label": "evenness",
+    "def": 0.6,
+    "min": 0,
+    "max": 1,
+    "step": 0.01
+   },
+   {
+    "n": "how",
+    "label": "how",
+    "def": "max",
+    "options": [
+     "max",
+     "sum"
+    ]
+   },
+   {
+    "n": "softness",
+    "label": "softness",
+    "def": 0.02,
+    "min": 0,
+    "max": 0.2,
+    "step": 0.005
+   }
+  ]
+ },
+ "multiply": {
+  "group": "merge",
+  "name": "multiply",
+  "params": [
+   {
+    "n": "strength",
+    "label": "strength",
+    "def": 1,
+    "min": 0,
+    "max": 1,
+    "step": 0.01
+   }
+  ]
+ },
+ "mask": {
+  "group": "merge",
+  "name": "mask",
+  "params": [
+   {
+    "n": "strength",
+    "label": "strength",
+    "def": 1,
+    "min": 0,
+    "max": 1,
+    "step": 0.01
+   }
+  ]
+ },
+ "carve": {
+  "group": "merge",
+  "name": "carve",
+  "params": [
+   {
+    "n": "depth",
+    "label": "depth (share of the other land)",
+    "def": 0.3,
+    "min": 0,
+    "max": 1,
+    "step": 0.01
+   }
+  ]
+ },
+ "replace": {
+  "group": "merge",
+  "name": "replace",
+  "params": [
+   {
+    "n": "slope",
+    "label": "slope (degrees)",
+    "def": 27,
+    "min": 0,
+    "max": 90,
+    "step": 1
+   },
+   {
+    "n": "height",
+    "label": "height (m)",
+    "def": 8000,
+    "min": -4000,
+    "max": 8000,
+    "step": 1
+   },
+   {
+    "n": "softness",
+    "label": "softness",
+    "def": 0.2,
+    "min": 0.01,
+    "max": 1,
+    "step": 0.01
+   }
+  ]
+ },
+ "warp": {
+  "group": "merge",
+  "name": "warp",
+  "params": [
+   {
+    "n": "strength",
+    "label": "strength (m)",
+    "def": 60,
+    "min": 0,
+    "max": 750,
+    "step": 5
+   }
+  ]
+ }
+}

@@ -1,0 +1,739 @@
+{
+ "preset: Hill in the middle of mountains": {
+  "config": {
+   "land": [
+    {
+     "op": "flat",
+     "level": 0
+    },
+    {
+     "op": "scatter",
+     "seed": 1,
+     "spacing": 305,
+     "evenness": 0,
+     "how": "max",
+     "softness": 0.02,
+     "with": [
+      {
+       "op": "cone",
+       "seed": 0,
+       "radius": [
+        150,
+        210
+       ],
+       "height": [
+        126.7,
+        396
+       ]
+      }
+     ]
+    },
+    {
+     "op": "blur",
+     "radius": 12
+    },
+    {
+     "op": "curve",
+     "power": 1.4,
+     "contrast": 1.1,
+     "height": 396
+    },
+    {
+     "op": "gullies",
+     "seed": 0,
+     "scale": 150,
+     "octaves": 6,
+     "gain": 0.5,
+     "depth": 15.84,
+     "sharpness": 0.6,
+     "branching": 0.6,
+     "slope": 3
+    },
+    {
+     "op": "round",
+     "radius": 9,
+     "amount": 1
+    },
+    {
+     "op": "multiply",
+     "strength": 1,
+     "with": [
+      {
+       "op": "flat",
+       "level": 1
+      },
+      {
+       "op": "carve",
+       "depth": 1,
+       "with": [
+        {
+         "op": "island",
+         "distance": 0,
+         "angle": 0,
+         "radius": 2500,
+         "falloff": 0.5,
+         "height": 1
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "op": "union",
+     "how": "sum",
+     "softness": 0,
+     "lands": [
+      [
+       {
+        "op": "cone",
+        "distance": 0,
+        "angle": 0,
+        "radius": 150,
+        "height": 70
+       },
+       {
+        "op": "blur",
+        "radius": 8
+       }
+      ],
+      [
+       {
+        "op": "noise",
+        "seed": 11,
+        "type": "gradient",
+        "scale": 70,
+        "octaves": 5,
+        "gain": 0.65,
+        "height": 3
+       },
+       {
+        "op": "multiply",
+        "strength": 1,
+        "with": [
+         {
+          "op": "island",
+          "distance": 0,
+          "angle": 0,
+          "radius": 1300,
+          "falloff": 1,
+          "height": 1
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ],
+   "sea": -100,
+   "place": {
+    "distance": 0,
+    "angle": 0
+   },
+   "time": 17.5,
+   "seed": 0,
+   "date": "2026-03-21",
+   "lat": 40,
+   "journey": 0
+  },
+  "view": {
+   "yaw": 0,
+   "pitch": 0
+  },
+  "notes": [],
+  "compile": {
+   "notes": [
+    "scatter: capped at 2000 copies"
+   ],
+   "reach": 78,
+   "passes": 7,
+   "hash": "d3ff34c30e3b2d74f71dbe91687e06f3dd39e5b5"
+  }
+ },
+ "preset: Hill in the middle of an ocean": {
+  "config": {
+   "land": [
+    {
+     "op": "flat",
+     "level": 0
+    },
+    {
+     "op": "union",
+     "how": "sum",
+     "softness": 0,
+     "lands": [
+      [
+       {
+        "op": "cone",
+        "distance": 0,
+        "angle": 0,
+        "radius": 150,
+        "height": 70
+       },
+       {
+        "op": "blur",
+        "radius": 8
+       }
+      ],
+      [
+       {
+        "op": "noise",
+        "seed": 11,
+        "type": "gradient",
+        "scale": 70,
+        "octaves": 5,
+        "gain": 0.65,
+        "height": 3
+       },
+       {
+        "op": "multiply",
+        "strength": 1,
+        "with": [
+         {
+          "op": "island",
+          "distance": 0,
+          "angle": 0,
+          "radius": 1300,
+          "falloff": 1,
+          "height": 1
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ],
+   "sea": 25,
+   "place": {
+    "distance": 0,
+    "angle": 0
+   },
+   "time": 17.5,
+   "seed": 0,
+   "date": "2026-03-21",
+   "lat": 40,
+   "journey": 0
+  },
+  "view": {
+   "yaw": 0,
+   "pitch": 0
+  },
+  "notes": [],
+  "compile": {
+   "notes": [],
+   "reach": 24,
+   "passes": 3,
+   "hash": "4edb86f624661a96d2d31642397a6f239eba5667"
+  }
+ },
+ "preset: Hill in the middle of a plain": {
+  "config": {
+   "land": [
+    {
+     "op": "noise",
+     "seed": 7,
+     "type": "gradient",
+     "scale": 2000,
+     "octaves": 4,
+     "gain": 0.5,
+     "height": 12
+    },
+    {
+     "op": "union",
+     "how": "sum",
+     "softness": 0,
+     "lands": [
+      [
+       {
+        "op": "cone",
+        "distance": 0,
+        "angle": 0,
+        "radius": 150,
+        "height": 70
+       },
+       {
+        "op": "blur",
+        "radius": 8
+       }
+      ],
+      [
+       {
+        "op": "noise",
+        "seed": 11,
+        "type": "gradient",
+        "scale": 70,
+        "octaves": 5,
+        "gain": 0.65,
+        "height": 3
+       },
+       {
+        "op": "multiply",
+        "strength": 1,
+        "with": [
+         {
+          "op": "island",
+          "distance": 0,
+          "angle": 0,
+          "radius": 1300,
+          "falloff": 1,
+          "height": 1
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   ],
+   "sea": -100,
+   "place": {
+    "distance": 0,
+    "angle": 0
+   },
+   "time": 17.5,
+   "seed": 0,
+   "date": "2026-03-21",
+   "lat": 40,
+   "journey": 0
+  },
+  "view": {
+   "yaw": 0,
+   "pitch": 0
+  },
+  "notes": [],
+  "compile": {
+   "notes": [],
+   "reach": 24,
+   "passes": 3,
+   "hash": "31e0045e5dfe454ab91a9d19a9cc24399d1629d0"
+  }
+ },
+ "OLD0": {
+  "config": {
+   "land": [
+    {
+     "op": "noise",
+     "seed": 2,
+     "type": "gradient",
+     "height": 72,
+     "scale": 400
+    },
+    {
+     "op": "cells",
+     "scale": 500,
+     "height": 180
+    },
+    {
+     "op": "gullies",
+     "depth": 18,
+     "scale": 450,
+     "slope": 20
+    },
+    {
+     "op": "cone",
+     "radius": [
+      900,
+      1500
+     ],
+     "height": 126,
+     "distance": 1273,
+     "angle": 315
+    },
+    {
+     "op": "blur",
+     "radius": 30
+    },
+    {
+     "op": "sharpen",
+     "radius": 50
+    },
+    {
+     "op": "round",
+     "radius": 30
+    },
+    {
+     "op": "multiply",
+     "strength": 1,
+     "with": [
+      {
+       "op": "island",
+       "radius": 1050,
+       "falloff": 0.5,
+       "distance": 0,
+       "height": 1
+      }
+     ],
+     "off": true
+    },
+    {
+     "op": "terraces",
+     "height": 45
+    },
+    {
+     "op": "curve",
+     "power": 1.5,
+     "height": 180
+    },
+    {
+     "op": "replace",
+     "slope": 90,
+     "height": 90
+    },
+    {
+     "op": "replace",
+     "slope": 27,
+     "height": 8000
+    },
+    {
+     "op": "carve",
+     "with": [
+      {
+       "op": "flat",
+       "level": 36
+      }
+     ],
+     "depth": 0.3
+    },
+    {
+     "op": "multiply",
+     "with": [
+      {
+       "op": "noise",
+       "scale": 400,
+       "height": 1
+      }
+     ]
+    },
+    {
+     "op": "detail",
+     "with": [
+      {
+       "op": "noise",
+       "scale": 100,
+       "height": 72
+      }
+     ],
+     "cutoff": 50
+    },
+    {
+     "op": "regions",
+     "cell": 2700,
+     "with": [
+      {
+       "op": "cone",
+       "distance": 0,
+       "angle": 0,
+       "radius": 1350,
+       "height": 180
+      }
+     ]
+    },
+    {
+     "op": "warp",
+     "with": [
+      {
+       "op": "noise",
+       "scale": 400,
+       "height": 72
+      }
+     ],
+     "strength": 120
+    },
+    {
+     "op": "scatter",
+     "spacing": 300,
+     "with": [
+      {
+       "op": "cone",
+       "radius": 600,
+       "height": 90,
+       "distance": [
+        0,
+        750
+       ],
+       "angle": [
+        0,
+        360
+       ]
+      }
+     ]
+    },
+    {
+     "op": "scatter",
+     "with": [
+      {
+       "op": "noise",
+       "scale": 400,
+       "height": 72
+      }
+     ],
+     "spacing": 220
+    },
+    {
+     "op": "union",
+     "how": "max",
+     "lands": [
+      [
+       {
+        "op": "noise",
+        "scale": 400,
+        "height": 72
+       },
+       {
+        "op": "blur",
+        "radius": 30
+       }
+      ],
+      [
+       {
+        "op": "cone",
+        "distance": 424.3,
+        "angle": 45,
+        "radius": 1350,
+        "height": 180
+       }
+      ]
+     ]
+    }
+   ],
+   "sea": -36,
+   "place": {
+    "distance": 0,
+    "angle": 0
+   },
+   "sky": {
+    "cloud": 0.4
+   },
+   "time": 12,
+   "seed": 0,
+   "date": "2026-03-21",
+   "lat": 40,
+   "journey": 0
+  },
+  "view": {
+   "yaw": 57.296,
+   "pitch": 28.648
+  },
+  "notes": [
+   "this config was in an earlier version; converted to version 6 (every height in metres, sea a level in metres, a walk camera placed by distance and angle, the orbit camera's distance now range, no size: the land is built to a fixed radius, replace takes a slope and a height, the time of day in the camera)"
+  ],
+  "compile": {
+   "notes": [
+    "cells after the first step is not a step: passed through",
+    "cone after the first step is not a step: passed through",
+    "scatter: copies of this land reach 880 m",
+    "scatter: capped at 2000 copies"
+   ],
+   "reach": 870,
+   "passes": 17,
+   "hash": "0675b98e17d1d3ab30fb68fd5f03aff427f3f349"
+  }
+ },
+ "OLD3": {
+  "config": {
+   "land": [
+    {
+     "op": "noise",
+     "height": 144
+    },
+    {
+     "op": "gullies",
+     "depth": 0.1
+    },
+    {
+     "op": "terraces",
+     "height": 72
+    },
+    {
+     "op": "multiply",
+     "with": [
+      {
+       "op": "island",
+       "radius": 800,
+       "height": 1
+      }
+     ]
+    },
+    {
+     "op": "replace",
+     "slope": 1200,
+     "height": 8000
+    }
+   ],
+   "sea": -36,
+   "place": {
+    "distance": 0,
+    "angle": 0
+   },
+   "time": 17.5,
+   "seed": 0,
+   "date": "2026-03-21",
+   "lat": 40,
+   "journey": 0
+  },
+  "view": {
+   "yaw": 10,
+   "pitch": 2
+  },
+  "notes": [
+   "this config was in an earlier version; converted to version 6 (every height in metres, sea a level in metres, a walk camera placed by distance and angle, the orbit camera's distance now range, no size: the land is built to a fixed radius, replace takes a slope and a height, the time of day in the camera)"
+  ],
+  "compile": {
+   "notes": [],
+   "reach": 90,
+   "passes": 3,
+   "hash": "6f9144dc76d1a27bc6b3d1f6f5f361a3b452289a"
+  }
+ },
+ "OLD4": {
+  "config": {
+   "land": [
+    {
+     "op": "cone",
+     "distance": 0,
+     "angle": 0,
+     "radius": 300,
+     "height": 200
+    },
+    {
+     "op": "replace",
+     "slope": 90,
+     "height": 150
+    }
+   ],
+   "sea": 12,
+   "place": {
+    "distance": 900,
+    "angle": 0
+   },
+   "time": 17.5,
+   "seed": 0,
+   "date": "2026-03-21",
+   "lat": 40,
+   "journey": 0
+  },
+  "view": {
+   "yaw": 5,
+   "pitch": 20
+  },
+  "notes": [
+   "this config was in an earlier version; converted to version 6 (every height in metres, sea a level in metres, a walk camera placed by distance and angle, the orbit camera's distance now range, no size: the land is built to a fixed radius, replace takes a slope and a height, the time of day in the camera)"
+  ],
+  "compile": {
+   "notes": [],
+   "reach": 90,
+   "passes": 3,
+   "hash": "e0c7d0ecc60c52d0120a905eec7c62f976eb393f"
+  }
+ },
+ "OLD5": {
+  "config": {
+   "land": [
+    {
+     "op": "flat",
+     "level": 3
+    },
+    {
+     "op": "noise",
+     "scale": 400,
+     "height": 50
+    }
+   ],
+   "sea": 5,
+   "place": {
+    "distance": 0,
+    "angle": 0
+   },
+   "sky": {
+    "cloud": 0.2
+   },
+   "time": 9,
+   "seed": 0,
+   "date": "2026-03-21",
+   "lat": 40,
+   "journey": 0
+  },
+  "view": {
+   "yaw": 0,
+   "pitch": 0
+  },
+  "notes": [
+   "this config was in an earlier version; converted to version 6 (every height in metres, sea a level in metres, a walk camera placed by distance and angle, the orbit camera's distance now range, no size: the land is built to a fixed radius, replace takes a slope and a height, the time of day in the camera)"
+  ],
+  "compile": {
+   "notes": [
+    "noise after the first step is not a step: passed through"
+   ],
+   "reach": 0,
+   "passes": 1,
+   "hash": "227bcf946f587aa48129b99999ad3efd95ee3470"
+  }
+ },
+ "OLD6": {
+  "config": {
+   "land": [
+    {
+     "op": "flat",
+     "level": 3
+    }
+   ],
+   "sea": 1,
+   "place": {
+    "distance": 0,
+    "angle": 0
+   },
+   "time": 7,
+   "seed": 0,
+   "date": "2026-03-21",
+   "lat": 40,
+   "journey": 0
+  },
+  "view": {
+   "yaw": 0,
+   "pitch": 0
+  },
+  "notes": [],
+  "compile": {
+   "notes": [],
+   "reach": 0,
+   "passes": 1,
+   "hash": "227bcf946f587aa48129b99999ad3efd95ee3470"
+  }
+ },
+ "OLD0T": {
+  "config": {
+   "land": [
+    {
+     "op": "noise",
+     "scale": 400,
+     "height": 72
+    },
+    {
+     "op": "thermal",
+     "slope": 30
+    }
+   ],
+   "sea": -36,
+   "place": {
+    "distance": 0,
+    "angle": 0
+   },
+   "time": 17.5,
+   "seed": 0,
+   "date": "2026-03-21",
+   "lat": 40,
+   "journey": 0
+  },
+  "view": {
+   "yaw": 0,
+   "pitch": 0
+  },
+  "notes": [
+   "this config was in an earlier version; converted to version 6 (every height in metres, sea a level in metres, a walk camera placed by distance and angle, the orbit camera's distance now range, no size: the land is built to a fixed radius, replace takes a slope and a height, the time of day in the camera)"
+  ],
+  "compile": {
+   "notes": [],
+   "reach": 0,
+   "passes": 0,
+   "hash": "097cc295cf77a429aa7ba4d037fe273ac1314f1c"
+  }
+ }
+}
