@@ -653,10 +653,16 @@ export function createSheet(page: Page) {
     block(
       'Licence',
       para('Phylomorph is offered under the ', link('Peer Production License', `${REPO}/blob/main/LICENSE`), '.'),
+      // each third party its own paragraph, its licence linked where the party keeps it
       para(
         'The sky is built on ',
         link('atmosphere', 'https://github.com/takustaqu/atmosphere'),
-        ' by Harada Moses Kiyohide, MIT. The stars are from the ',
+        ' by Harada Moses Kiyohide, ',
+        link('MIT', 'https://github.com/takustaqu/atmosphere/blob/main/LICENSE'),
+        '.',
+      ),
+      para(
+        'The stars are from the ',
         link('HYG database', 'https://github.com/astronexus/HYG-Database'),
         ' (Hipparcos, Yale Bright Star and Gliese catalogues, compiled by David Nash), ',
         link('CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'),
