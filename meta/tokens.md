@@ -76,3 +76,4 @@
 | 2026-12-10 | builder | detail stage 2: four fine levels, inner band, shadow across levels | 210,515 | 76 calls |
 | 2026-12-10 | builder | bench v2: fenced per-pass ms at each tier, governor history | 81,272 | 40 calls |
 | 2026-12-10 | builder | About page: brand, words, commit, licence and credits, debug | 97,588 | 32 calls |
+| 2026-12-10 | builder | governor climbs; five tiers to device dpr; off-view wedges culled | 115,532 | 37 calls |
