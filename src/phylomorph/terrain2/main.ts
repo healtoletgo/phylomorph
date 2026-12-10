@@ -1,7 +1,8 @@
 // terrain2: the page. The sky is black until the sky stage; the config comes from the address as terrain/ reads it.
-import { TEMPLATES } from '../terrain/templates.js';
+
 import { createCompass } from './compass.ts';
 import { type Config, toConfig, WIDEST } from './config.ts';
+import { LANDS } from './lands.ts';
 import { clear, say } from './message.ts';
 import { bad, limits, line, log, note, previous, problem, problems } from './problems.ts';
 import { createRenderer } from './renderer.ts';
@@ -47,7 +48,7 @@ const readConfig = () => {
     c = null;
   }
   return toConfig(
-    (c ?? { ...TEMPLATES[0]?.config, camera: { mode: 'walk', yaw: 0, pitch: 3 } }) as Parameters<typeof toConfig>[0],
+    (c ?? { ...LANDS[0]?.config, camera: { mode: 'walk', yaw: 0, pitch: 3 } }) as Parameters<typeof toConfig>[0],
   );
 };
 

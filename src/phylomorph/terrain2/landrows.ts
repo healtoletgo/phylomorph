@@ -3,8 +3,8 @@
 // Every edit clones the land, changes the clone and sends it whole (`page.setLand`), so the world diffs it like any other config.
 
 import { GROUP_NAMES, isRange, landName, OPS, type Op, type Param } from '../terrain/language.js';
-import { TEMPLATES } from '../terrain/templates.js';
 import { toConfig } from './config.ts';
+import { LANDS } from './lands.ts';
 import { clear, say } from './message.ts';
 import { type Item, openPicker, pickerOpen, presetRow } from './picker.ts';
 import { chip, clamp, el, lit, row, sentence, slider } from './ui.ts';
@@ -55,7 +55,7 @@ const items = (groups: string[]): [string, Item[]][] =>
       .map((d) => ({ id: d.op, name: nameOf(d), help: d.help })),
   ]);
 
-const presets = TEMPLATES.map((t) => {
+const presets = LANDS.map((t) => {
   const c = toConfig(t.config as never).config;
   return { name: t.name, land: c.land as Step[], sea: c.sea };
 });
