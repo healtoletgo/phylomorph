@@ -241,9 +241,12 @@ window.strip = (night) => {
   const L = (x, yy) => { const X = x * k - 0.5, Y = yy * k - 0.5, i = Math.floor(X), j = Math.floor(Y), fx = X - i, fy = Y - j;
     const p = (a, b) => { const o = (b * r.width + a) * 4; return 0.3 * r.data[o] + 0.59 * r.data[o + 1] + 0.11 * r.data[o + 2]; };
     return (p(i, j) * (1 - fx) + p(i + 1, j) * fx) * (1 - fy) + (p(i, j + 1) * (1 - fx) + p(i + 1, j + 1) * fx) * fy; };
+  // the light's own grain is a checkerboard of occlusion rays (a pixel and its neighbour differ on purpose): a seam is a step that
+  // stays, so read the mean of a 2x2 block of pixels, in which the two sets of rays are one each way
+  const Lb = (x, yy) => (L(x, yy) + L(x + 1 / k, yy) + L(x, yy + 1 / k) + L(x + 1 / k, yy + 1 / k)) / 4;
   let worst = 0;
   for (const off of [0, 3]) { let prev = NaN;
-    for (let x = 40; x <= 320; x += 0.5) { const v = L(x, y(x) + off); if (!Number.isNaN(prev)) worst = Math.max(worst, Math.abs(v - prev)); prev = v; } }
+    for (let x = 40; x <= 320; x += 0.5) { const v = Lb(x, y(x) + off); if (!Number.isNaN(prev)) worst = Math.max(worst, Math.abs(v - prev)); prev = v; } }
   return worst;
 };
 // forward scattering: a sphere of translucent white with a distant light behind it, off to one side, is brightest near where the
