@@ -193,8 +193,8 @@ export function createSky(
     set scale(k: number) {
       scale = k;
     },
-    /** draws the sky (at the frame's time `t`, seconds) at its scale into its target (the eye's view, degrees; the horizon is lowered to the true one at height `eyeAbove`), then the target behind everything into the default framebuffer, the whole of it */
-    draw(view: { yaw: number; pitch: number; fov: number }, eyeAbove: number, t = clock) {
+    /** `show` false: only the sky's light is made (the cube) and the stars the water reads; nothing is drawn to the canvas. Draws the sky (at the frame's time `t`, seconds) at its scale into its target (the eye's view, degrees; the horizon is lowered to the true one at height `eyeAbove`), then the target behind everything into the default framebuffer, the whole of it */
+    draw(view: { yaw: number; pitch: number; fov: number }, eyeAbove: number, t = clock, show = true) {
       state.step(Math.min(0.1, Math.max(0, t - clock))); // the clouds drift by the frame's clock
       clock = t;
       const rad = Math.PI / 180;
@@ -220,6 +220,11 @@ export function createSky(
       starCam = [cam.yaw, cam.pitch, cam.fov, w / h];
       const ce = state.current.celestial;
       if (night) stars.draw(cam, w, h, state.current.horizon, ce.bortle, travelled); // the sea's reflection reads this one (blurred)
+      if (!show) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.depthMask(true);
+        return;
+      }
       render(cam, w, h, band.fbo);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, cw, ch);
@@ -261,14 +266,12 @@ export function createSky(
     },
     /** ms to redraw the cube (all six faces, mips, light), the GPU finished */
     cubeCost(): number {
-      const px = new Uint8Array(4);
       state.touch();
       const a = performance.now();
       cubeFrom();
       gl.bindFramebuffer(gl.FRAMEBUFFER, ambFbo);
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.HALF_FLOAT, new Uint16Array(4));
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      void px;
       return Number((performance.now() - a).toFixed(1));
     },
     /** the three ambient colours, linear (a read for checks only) */

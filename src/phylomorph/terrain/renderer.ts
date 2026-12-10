@@ -105,6 +105,9 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     },
   );
   let light: Light = lightAt(sky.current);
+  let weather = weatherOf(sky.current); // the light and weather of the sky's state: set when it is (applySky)
+  const wx = {} as Wx; // what the frame reads of the sky and weather, one record
+  let skyMoves = false; // the sky moves by itself
   let baked = ''; // the sun the shade was last baked for
   let lastBake = -1e9;
   let timer = 0;
@@ -184,7 +187,6 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     const named = places.find((p) => p.label === at.name);
     eye = [at.x, named ? named.y : stand(spots.length), at.z];
     mesh.bake([at.x, at.z]);
-    light = lightAt(sky.current);
     relight(true);
   };
 
@@ -210,26 +212,17 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
       canvas.height = h;
     }
     sky.scale = gov.knobs.sky;
-    sky.draw(view, eye[1] - Math.max(0, last?.sea ?? 0), t);
-    if (last?.place === 'above') {
-      // from Above, black behind the land, as from space: the sky still lights it (its cube is made all the same)
+    const above = last?.place === 'above';
+    // from Above the sky is black behind the land, as from space: only its light is made (the cube), and the stars the water reads
+    sky.draw(view, eye[1] - Math.max(0, last?.sea ?? 0), t, !above);
+    if (above) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, w, h);
       gl.disable(gl.SCISSOR_TEST);
       gl.clearColor(0, 0, 0, 1);
       gl.clear(gl.COLOR_BUFFER_BIT);
     }
-    light = lightAt(sky.current); // the weather dims the sun
-    const weather = weatherOf(sky.current);
-    const wx = {
-      ...sky.water(),
-      t: t % 4096, // the library's clock, so a flash on the land is the sky's
-      vis: weather.vis,
-      fogK: weather.fogK,
-      thunder: weather.thunder,
-      pRain: weather.rain,
-      pSnow: weather.snow,
-    } as Wx;
+    wx['t'] = t % 4096; // the library's clock, so a flash on the land is the sky's
     mesh.draw(eye[1], [eye[0], eye[2]], light, view, w, h, sky, last?.sea ?? 0, wx, gov.knobs.fall);
     gov.end(a);
     busyMs += performance.now() - a;
@@ -249,17 +242,29 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
       last?.lat,
       last?.journey,
     );
+    // what the frame reads of the sky changes only here: worked out once
+    light = lightAt(sky.current);
+    weather = weatherOf(sky.current);
+    Object.assign(wx, sky.water(), {
+      vis: weather.vis,
+      fogK: weather.fogK,
+      thunder: weather.thunder,
+      pRain: weather.rain,
+      pSnow: weather.snow,
+    });
+    const s = sky.current;
+    const night = wx['starF'] > 0.01;
+    skyMoves =
+      s.cloudCover > 0.01 ||
+      s.contrails > 0.001 ||
+      Object.values(s.clouds).some((v) => v > 0.001) ||
+      (['anvil', 'velum', 'lenticular'] as const).some((k) => s.features[k] > 0.001) ||
+      (night && (s.celestial.aurora > 0.001 || s.celestial.meteors > 0));
   };
 
-  /** whether anything on the page moves by itself: clouds, stars (night) or the sea; rain, snow and lightning are frame-by-frame */
-  const drifting = () => {
-    const w = sky.water();
-    return seaShows || (w['cover'] as number) > 0.01 || (w['starF'] as number) > 0.01;
-  };
-  const falling = () => {
-    const wx = weatherOf(sky.current);
-    return wx.rain > 0.001 || wx.snow > 0.001 || wx.thunder > 0.001;
-  };
+  /** whether anything on the page moves by itself: the sea, or a sky with clouds, contrails, and at night meteors or aurora (stars are fixed points); rain, snow and lightning are frame-by-frame */
+  const drifting = () => seaShows || skyMoves;
+  const falling = () => weather.rain > 0.001 || weather.snow > 0.001 || weather.thunder > 0.001;
 
   /** keeps the last config and records what changed against it */
   const setConfig = (config: Config): Part[] => {
@@ -278,12 +283,8 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     if (changed.includes('journey') && !changed.includes('sky') && !changed.includes('time'))
       sky.setJourney(config.journey);
     if (changed.includes('land') || changed.includes('place')) world(config);
-    else if (changed.includes('time')) {
-      light = lightAt(sky.current);
-      relight();
-    }
-    dirty = true;
-    draw();
+    else if (changed.includes('time')) relight();
+    dirty = true; // the page loop draws it, once, in its next frame
     return changed;
   };
 
