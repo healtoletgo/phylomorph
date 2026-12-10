@@ -4,6 +4,13 @@ uniform sampler2D uCol, uDep;
 uniform vec2 uRes;
 //#frame
 uniform vec3 uSnowVel, uSunTone, uK; // the sun's colour as a tone (its strongest channel 1); uK: the view's half-extents
+#define uT vT
+#define uRain vRain
+#define uSnow vSnow
+#define uWind vWind
+#define uDay vDay
+#define uSunVis vSunVis
+uniform float vT, vRain, vSnow, vWind, vDay, vSunVis; // the clock and the weather stay loose here: read from the block they move 29 pixels of the rain by one level (another compile of the same sums)
 uniform float uPxAng, uSnowRun; // uPxAng: a pixel of the sky the library draws
 out vec4 o;
 const float TAU = 6.2831853;

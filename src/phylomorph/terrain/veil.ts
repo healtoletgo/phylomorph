@@ -69,6 +69,12 @@ export function createVeil(gl: WebGL2RenderingContext) {
       gl.uniform3f(u('uSnowVel'), -3.4 * Math.min(Math.max(v.wind, 0), 1) ** 1.3, -1, 0);
       const m = Math.max(...v.light.sun, 1e-4);
       gl.uniform3f(u('uSunTone'), v.light.sun[0] / m, v.light.sun[1] / m, v.light.sun[2] / m);
+      gl.uniform1f(u('vT'), v.t);
+      gl.uniform1f(u('vRain'), v.rain);
+      gl.uniform1f(u('vSnow'), v.snow);
+      gl.uniform1f(u('vWind'), v.wind);
+      gl.uniform1f(u('vDay'), v.day);
+      gl.uniform1f(u('vSunVis'), v.sunVis);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.bindVertexArray(null);
     },
