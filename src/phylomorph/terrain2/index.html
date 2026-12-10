@@ -35,7 +35,7 @@
       --inset: 0px;
       --band-top: 26px; /* the compass's band, above the scene */
       --band-bottom: 26px; /* the time strip's band, below it */
-      --band-left: 28px; /* the tilt and zoom band, left of it */
+      --band-left: 6px; /* the tilt and zoom bar, left of it (its reach for a finger is wider, over the scene) */
     }
     @media (pointer: coarse), (max-width: 699px) {
       :root {
@@ -155,8 +155,7 @@
       top: var(--band-top);
       bottom: calc(var(--inset) + var(--band-bottom));
       left: 0;
-      width: var(--band-left);
-      border-right: 1px solid var(--line);
+      width: 36px;
     }
     #tilt canvas {
       display: block;

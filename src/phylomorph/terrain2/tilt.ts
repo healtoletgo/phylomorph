@@ -12,7 +12,8 @@ type Source = {
   /** a new tilt and height (the page clamps the tilt) */
   set: (pitch: number, tall: number) => void;
 };
-const GOLD = '#f2c46d';
+const BAR = 6; // the bar's width, css pixels; its reach for a finger is the whole element
+const BAR_WIDE = 12;
 
 export function createTilt(src: Source) {
   const box = el('div');
@@ -30,30 +31,29 @@ export function createTilt(src: Source) {
   const yOf = (deg: number, h: number) => ((end() - deg) / (2 * end())) * h; // a tilt to the band's pixels
   const degOf = (y: number, h: number) => end() - (y / h) * 2 * end();
 
+  let wide = false; // a mouse near: the bar widens a little, easier to see what it grabs
   const draw = () => {
     const s = sized(cv);
     if (!s) return;
     const { c, w, h } = s;
+    c.clearRect(0, 0, w, h); // past the bar: the scene, and the bar's wider reach for a finger
+    const bw = wide ? BAR_WIDE : BAR;
     const sky = skyAt(((src.hour() % 24) + 24) % 24);
     const day = (0.2126 * sky[0] + 0.7152 * sky[1] + 0.0722 * sky[2]) / 255; // how light the hour's sky is
     const mix = (a: number, b: number) => Math.round(a + (b - a) * clamp(day * 1.6, 0, 1));
     const hy = yOf(0, h);
     c.fillStyle = `rgb(${sky[0]},${sky[1]},${sky[2]})`;
-    c.fillRect(0, 0, w, hy);
+    c.fillRect(0, 0, bw, hy);
     c.fillStyle = `rgb(${mix(34, 122)},${mix(28, 98)},${mix(24, 74)})`; // the land: dark by night, earth by day
-    c.fillRect(0, hy, w, h - hy);
-    c.fillStyle = 'rgba(255,255,255,.7)'; // the horizon
-    c.fillRect(0, hy - 0.5, w, 1);
-    // the window: what the view shows
+    c.fillRect(0, hy, bw, h - hy);
+    // the window, what the view shows, at full colour; the rest dimmed
     const p = src.pitch();
     const t = src.tall();
-    const y0 = yOf(p + t / 2, h);
-    const y1 = yOf(p - t / 2, h);
-    c.fillStyle = 'rgba(255,255,255,.14)';
-    c.fillRect(1, y0, w - 2, y1 - y0);
-    c.strokeStyle = GOLD;
-    c.lineWidth = 2;
-    c.strokeRect(2, y0 + 1, w - 4, y1 - y0 - 2);
+    const y0 = Math.max(0, yOf(p + t / 2, h));
+    const y1 = Math.min(h, yOf(p - t / 2, h));
+    c.fillStyle = 'rgba(0,0,0,.6)';
+    c.fillRect(0, 0, bw, y0);
+    c.fillRect(0, y1, bw, h - y1);
   };
 
   const update = () => {
@@ -128,6 +128,16 @@ export function createTilt(src: Source) {
     else return;
     e.preventDefault();
     e.stopPropagation();
+  });
+  cv.addEventListener('pointerenter', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    wide = true;
+    draw();
+  });
+  cv.addEventListener('pointerleave', () => {
+    if (drag) return;
+    wide = false;
+    draw();
   });
   new ResizeObserver(update).observe(cv);
   return { update };
