@@ -20,18 +20,26 @@ void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2
 const BLIT = `#version 300 es
 precision highp float; uniform sampler2D uT; in vec2 v; out vec4 o;
 void main() { o = vec4(texture(uT, v).rgb, 1.0); }`;
-// sky, ground, horizon light (linear) from the cube's coarse mips: the top and bottom faces' averages, and the ring just above the horizon
+// sky, ground, horizon light (linear) from the cube's coarse mips, as terrain/'s probe measured them: the sky is the whole upper hemisphere's average (equal-area taps, so the sunset glow counts, not the zenith alone), the ground the lower's, the horizon the band 0 to 15 degrees up
 const AMB = `#version 300 es
 precision highp float; uniform samplerCube uC; out vec4 o;
 vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
 void main() {
   int i = int(gl_FragCoord.x);
-  if (i == 0) o = vec4(lin(textureLod(uC, vec3(0.0, 1.0, 0.0), 7.0).rgb), 1.0);
-  else if (i == 1) o = vec4(lin(textureLod(uC, vec3(0.0, -1.0, 0.0), 7.0).rgb), 1.0);
-  else {
-    vec3 c = vec3(0.0);
-    for (int k = 0; k < 8; k++) { float a = float(k) * 0.7853982; c += lin(textureLod(uC, vec3(cos(a), 0.14, sin(a)), 4.0).rgb); }
-    o = vec4(c / 8.0, 1.0);
+  vec3 c = vec3(0.0);
+  if (i < 2) {
+    float sg = i == 0 ? 1.0 : -1.0; // 6 bands of equal height (equal area) by 8 bearings
+    for (int j = 0; j < 6; j++) for (int k = 0; k < 8; k++) {
+      float y = (float(j) + 0.5) / 6.0, r = sqrt(1.0 - y * y), a = (float(k) + 0.5 * float(j & 1)) * 0.7853982;
+      c += lin(textureLod(uC, vec3(r * cos(a), sg * y, r * sin(a)), 3.0).rgb);
+    }
+    o = vec4(c / 48.0, 1.0);
+  } else {
+    for (int j = 0; j < 3; j++) for (int k = 0; k < 8; k++) {
+      float e = (float(j) + 0.5) * 0.0872665, a = (float(k) + 0.5 * float(j & 1)) * 0.7853982; // 2.5, 7.5, 12.5 degrees up
+      c += lin(textureLod(uC, vec3(cos(e) * cos(a), sin(e), cos(e) * sin(a)), 4.0).rgb);
+    }
+    o = vec4(c / 24.0, 1.0);
   }
 }`;
 

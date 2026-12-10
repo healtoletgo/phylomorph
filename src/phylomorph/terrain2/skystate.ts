@@ -59,6 +59,11 @@ const EVO_START = 7.3;
 const RAINBOW_TRACE_MM = 2.5;
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
+/** terrain/'s SKY_DEFAULT.celestial: a dark site with a little aurora and meteors; a config's own values lay over it */
+const CELESTIAL_DEFAULT = { bortle: 2, meteors: 3000, radiant: null, aurora: 0.5 };
+const celestialOf = (c: unknown) =>
+  c === undefined ? CELESTIAL_DEFAULT : typeof c === 'string' || c === null ? c : { ...CELESTIAL_DEFAULT, ...c };
+
 /** the sky for a config and an hour. As terrain/: the clouds are of dry weather (the sky is drawn dry), rain and snow are the weather's own */
 export function resolve(sky: SkyConfig, hours: number): SkyState {
   const preset = typeof sky?.weather === 'string' ? WEATHER_PRESETS[sky.weather] : sky?.weather;
@@ -92,7 +97,7 @@ export function resolve(sky: SkyConfig, hours: number): SkyState {
     haze: w.haze,
     icePlates: w.icePlates,
     contrails: typeof c === 'number' ? clamp01(c) : c ? 1 : 0,
-    celestial: resolveCelestial(sky?.celestial) as SkyState['celestial'],
+    celestial: resolveCelestial(celestialOf(sky?.celestial)) as SkyState['celestial'],
   };
 }
 
