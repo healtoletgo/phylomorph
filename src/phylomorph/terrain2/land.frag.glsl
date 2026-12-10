@@ -1,13 +1,11 @@
 // The land's colour: terrain/'s TERRAIN_FS formulas (albedo, sun, cast shadow, cavity, sky/ground/horizon light, fill), reading the baked
-// shade (normal x, z, shadow, cavity) of the finest level that covers the pixel, blended into the next near its edge. The ambient light is the sky's own (its cube's mips). No haze or weather yet.
+// shade (normal x, z, shadow, cavity) of the finest level that covers the pixel, blended into the next near its edge. The ambient light is the sky's own (its cube's mips). Haze, fog and lightning: haze.glsl.
 in vec2 vXZ;
 in float vA;
 in vec3 vP;
 uniform vec2 uOrg;
 uniform vec3 uSun, uSunCol;
 uniform sampler2D uAmb; // the sky's light, 3x1 linear: sky, ground, horizon (from the sky cube's coarse mips)
-uniform samplerCube uCube; // the sky by bearing, display-encoded; mip 4 is the haze's colour
-vec3 hazeAt(vec3 d) { return pow(textureLod(uCube, vec3(d.x, max(d.y, 0.0), -d.z), 4.0).rgb, vec3(2.2)); } // the land's -Z is the library's +Z (stage 9)
 out vec4 o;
 
 vec4 grab(int k, vec2 xz, float fw) {
@@ -34,5 +32,6 @@ void main() {
   float fill = max(dot(n, fillDir), 0.0);
   vec3 uSkyCol = texelFetch(uAmb, ivec2(0, 0), 0).rgb, uGndCol = texelFetch(uAmb, ivec2(1, 0), 0).rgb, uHorCol = texelFetch(uAmb, ivec2(2, 0), 0).rgb;
   vec3 col = alb * (uSunCol * 2.4 * sun + mix(uGndCol, uSkyCol, sky) * 0.9 * skyAO + uHorCol * 0.45 * fill) * (0.85 + 0.25 * cav);
+  col = weathered(col, vP, alb * FLASH * flashOf() * 4.0 * (0.4 + 0.6 * n.y)); // a flash lights the land
   o = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);
 }

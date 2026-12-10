@@ -1,13 +1,12 @@
 // The sea's colour: terrain/'s WATER_FS (itself the library's sea): swell and chop slopes at world positions, the reflection of the sky, Fresnel against
 // the water's own dark green-blue, the key light's image, whitecaps. The reflection is a lookup of the sky cube at the ripple-bent reflected ray (no mirror camera);
 // the stars are added per pixel at that ray by `stars` below, the library's main star grid reproduced (its shader cannot be called: stars sit inside its main()).
-// Changed from terrain/: no planar mirror (the cube, plus the stars), no haze or lightning yet (stage 9).
+// Changed from terrain/: no planar mirror (the cube, plus the stars), haze and lightning as the land (haze.glsl).
 in vec2 vXZ;
 in float vA;
 in vec3 vP;
 uniform vec3 uSun, uSunCol;
 uniform sampler2D uAmb;
-uniform samplerCube uCube;
 uniform float uPxAng, u_t, u_wind, u_rain, u_cover, u_bortle, u_starF, u_day, u_sunVis;
 out vec4 o;
 
@@ -115,5 +114,6 @@ void main() {
     foamCol = mix(foamCol, vec3(0.42, 0.45, 0.49) * (0.25 + 0.75 * u_day), 0.5 * u_rain);
     lin = mix(lin, foamCol, foam);
   }
+  lin = weathered(lin, vP, texelFetch(uAmb, ivec2(0, 0), 0).rgb * FLASH * flashOf() * 0.3); // a flash lights the water
   o = vec4(pow(lin, vec3(1.0 / 2.2)), 1.0);
 }

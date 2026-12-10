@@ -46,6 +46,7 @@ float Hat(vec2 xz, float fp) {
   return h;
 }
 
+#ifndef NOMAIN
 void main() {
   float r, fp, edge;
   vec2 rel = place(r, fp, edge);
@@ -54,6 +55,7 @@ void main() {
   bH = h;
   gl_Position = vec4(0.0);
 }
+#endif
 #else
 uniform float uEyeY; // the eye's height
 uniform vec3 uRight, uUp, uFwd; // the view: the camera's axes

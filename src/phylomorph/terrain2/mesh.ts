@@ -2,11 +2,14 @@
 // Nothing is stored per vertex: the vertex shader places each from its index and reads its height from the level stack.
 
 import { locations, program } from './gl.ts';
+import haze from './haze.glsl';
 import frag from './land.frag.glsl';
 import vert from './land.vert.glsl';
 import { LEVELS } from './levels.ts';
+import { createParticles } from './particles.ts';
 import type { Light } from './sun.ts';
 import waterFrag from './water.frag.glsl';
+import type { Wx } from './weather.ts';
 
 export const R_MAX = 300000; // the visible radius, metres: fixed
 const NA = 384; // segments round in the first band
@@ -51,9 +54,10 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
     if (last) break;
   }
   const tris = idx.length / 3;
-  const prog = program(gl, header(false) + vert, header(false, true) + frag, 'land');
-  const wprog = program(gl, header(false, false, true) + vert, header(false, true, true) + waterFrag, 'water');
+  const prog = program(gl, header(false) + vert, header(false, true) + haze + frag, 'land');
+  const wprog = program(gl, header(false, false, true) + vert, header(false, true, true) + haze + waterFrag, 'water');
   const uw = locations(gl, wprog);
+  const fall = createParticles(gl, textures, header(true));
   const baker = program(gl, header(true) + vert, `${header(true)}void main() {}`, 'bake', ['bH']);
   const u = locations(gl, prog);
   const ub = locations(gl, baker);
@@ -79,6 +83,13 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
     gl.uniform1f(at('uQ'), b.q);
     gl.uniform1f(at('uFpk'), (2 * Math.PI) / b.n);
     gl.uniform1f(at('uRmax'), R_MAX);
+  };
+
+  const weatherUniforms = (at: (n: string) => WebGLUniformLocation | null, wx: Wx) => {
+    gl.uniform1f(at('uVis'), wx['vis']);
+    gl.uniform1f(at('uFogK'), wx['fogK']);
+    gl.uniform1f(at('uT'), wx['t']);
+    gl.uniform1f(at('uThunder'), wx['thunder']);
   };
 
   return {
@@ -117,7 +128,7 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
       hgt: number,
       skyTex: { ambient: WebGLTexture; cube: WebGLTexture },
       sea: number,
-      wx: Record<string, number>,
+      wx: Wx,
     ) {
       const yaw = (view.yaw * Math.PI) / 180;
       const pit = (view.pitch * Math.PI) / 180;
@@ -157,6 +168,7 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
       gl.bindTexture(gl.TEXTURE_CUBE_MAP, skyTex.cube);
       gl.uniform1i(u('uCube'), 11);
       gl.activeTexture(gl.TEXTURE0);
+      weatherUniforms(u, wx);
       gl.uniform1f(u('uEyeY'), eyeY);
       gl.uniform1f(u('uSea'), sea);
       gl.uniform3fv(u('uRight'), right);
@@ -178,6 +190,7 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
       gl.uniform2f(uw('uOrg'), org[0], org[1]);
       gl.uniform1i(uw('uAmb'), 10);
       gl.uniform1i(uw('uCube'), 11);
+      weatherUniforms(uw, wx);
       gl.uniform1f(uw('uEyeY'), eyeY);
       gl.uniform1f(uw('uSea'), sea);
       gl.uniform3fv(uw('uRight'), right);
@@ -195,6 +208,22 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
       });
       gl.bindBuffer(gl.ARRAY_BUFFER, null);
       gl.bindVertexArray(null);
+      fall.draw({
+        org,
+        eyeY,
+        right,
+        up,
+        fwd,
+        scale: [hgt / w / tn, 1 / tn],
+        fc: 2 / Math.log2(R_MAX * 1.5 + 1),
+        px: (view.fov * Math.PI) / 180 / hgt,
+        sea,
+        wind: wx['wind'],
+        day: wx['day'],
+        rain: wx['pRain'],
+        snow: wx['pSnow'],
+        fogK: wx['fogK'],
+      });
     },
   };
 }
