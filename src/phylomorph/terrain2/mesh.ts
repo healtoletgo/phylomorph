@@ -104,12 +104,14 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
     gl.uniform1f(at('uThunder'), wx['thunder']);
   };
 
+  let centre: [number, number] = [0, 0]; // the rings' and the levels' centre: under the eye, or from Above where it looks
   return {
     tris,
     /** the vertex store, the index buffer and the veil target, in bytes */
     bytes: () => verts.reduce((x, y) => x + y, 0) * 4 + idx.length * 4 + veil.bytes(),
-    /** once per world: every vertex's height from the level stack (centred on `org`, the eye) into a buffer */
+    /** once per world, and from Above again where the view looks: every vertex's height from the level stack (centred on `org`) into a buffer */
     bake(org: [number, number]) {
+      centre = [org[0], org[1]];
       gl.bindVertexArray(null); // the store is a feedback target here: no attribute may read it
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); // no level is a render target while the stack is read
       gl.useProgram(baker);
@@ -177,7 +179,8 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
         gl.bindTexture(gl.TEXTURE_2D, t);
       });
       gl.uniform1iv(u('uS[0]'), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
-      gl.uniform2f(u('uOrg'), org[0], org[1]);
+      gl.uniform2f(u('uOrg'), centre[0], centre[1]);
+      gl.uniform2f(u('uEyeXZ'), org[0], org[1]);
       gl.uniform3fv(u('uSun'), light.dir);
       gl.uniform3fv(u('uSunCol'), light.sun);
       gl.activeTexture(gl.TEXTURE10);
@@ -206,7 +209,8 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
       gl.useProgram(wprog);
       gl.uniform3fv(uw('uSun'), light.dir);
       gl.uniform3fv(uw('uSunCol'), light.sun);
-      gl.uniform2f(uw('uOrg'), org[0], org[1]);
+      gl.uniform2f(uw('uOrg'), centre[0], centre[1]);
+      gl.uniform2f(uw('uEyeXZ'), org[0], org[1]);
       gl.uniform1i(uw('uAmb'), 10);
       gl.uniform1i(uw('uCube'), 11);
       gl.activeTexture(gl.TEXTURE12);

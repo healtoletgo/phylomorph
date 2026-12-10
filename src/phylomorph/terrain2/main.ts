@@ -90,13 +90,51 @@ const widest = () => fromTanHalf((tanHalf(WIDEST) * ref()) / Math.max(1, canvas.
 const tallAt = (f: number) => fromTanHalf((tanHalf(Math.min(f, widest())) * canvas.clientHeight) / ref());
 const drawnFov = () => tallAt(view.fov);
 /** the page owns the view: every change is clamped here and sent whole */
+const above = () => config.place === 'above';
+/** the closest zoom: from Above, a few metres of land across the screen; on the ground, a telephoto */
+const closest = () => (above() ? 0.0005 : 8);
+// From Above the eye stays put, and the land's detail follows the view: when the view settles, the levels and rings are made again round the
+// ground it looks at (once it has moved off their centre by a part of what the view shows)
+let focusAt: [number, number] = [0, 0];
+let focusTimer = 0;
+const gaze = (): [number, number, number] | null => {
+  const e = r.state().eye;
+  const yaw = (view.yaw * Math.PI) / 180;
+  const pit = (view.pitch * Math.PI) / 180;
+  const fy = Math.sin(pit);
+  const fh = Math.cos(pit);
+  if (fy > -0.05) return null;
+  let t = e[1] / -fy;
+  let x = e[0];
+  let z = e[2];
+  for (let i = 0; i < 4; i++) {
+    // the ground there, fallen away with the Earth's curve: the ray meets it
+    x = e[0] + Math.sin(yaw) * fh * t;
+    z = e[2] - Math.cos(yaw) * fh * t;
+    const s = fh * t;
+    const g = (r.sample([[x, z]])[0] ?? 0) - (s * s) / (2 * 6371000);
+    t = (e[1] - g) / -fy;
+  }
+  return [x, z, t];
+};
+const refocus = () => {
+  if (!above()) return;
+  const g = gaze();
+  if (!g) return;
+  const across = 2 * g[2] * tanHalf(drawnFov());
+  if (Math.hypot(g[0] - focusAt[0], g[1] - focusAt[1]) < 0.15 * across + 1) return;
+  focusAt = [g[0], g[1]];
+  r.focus(g[0], g[1]);
+};
 const look = (v: Partial<typeof view>) => {
   view = { ...view, ...v };
   view.pitch = Math.min(89, Math.max(-89, view.pitch));
-  if (v.fov !== undefined) view.fov = Math.min(widest(), Math.max(8, view.fov));
+  if (v.fov !== undefined) view.fov = Math.min(widest(), Math.max(closest(), view.fov));
   r.setView({ ...view, fov: drawnFov() });
   chrome();
   save();
+  clearTimeout(focusTimer);
+  if (above()) focusTimer = window.setTimeout(refocus, 250);
   return view;
 };
 look({});
@@ -201,7 +239,7 @@ const fovForTall = (tall: number) => fromTanHalf((tanHalf(tall) * ref()) / Math.
 const tilt = createTilt({
   pitch: () => view.pitch,
   tall: drawnFov,
-  range: () => [tallAt(8), tallAt(widest())],
+  range: () => [tallAt(closest()), tallAt(widest())],
   hour: () => config.time,
   set: (pitch, tall) => look({ pitch, fov: fovForTall(tall) }),
 });
@@ -219,7 +257,9 @@ const sheet = createSheet({
     if (label === 'above')
       look({ pitch: -89, fov: widest() }); // straight down, the widest zoom: the whole land in view
     else if (view.pitch < -20) look({ pitch: 3 });
+    focusAt = [0, 0]; // a new world: its detail round its own place
     apply({ place: label }, true);
+    look({ fov: view.fov }); // off Above, the ground's closest zoom again
   },
   places: () => r.state().places.map((p) => p.label),
   built: __BUILT__,

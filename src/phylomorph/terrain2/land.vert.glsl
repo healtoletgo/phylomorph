@@ -58,6 +58,7 @@ void main() {
 #endif
 #else
 uniform float uEyeY; // the eye's height
+uniform vec2 uEyeXZ; // where the eye is over the land: the rings and levels are centred on uOrg, which is under the eye but from Above
 uniform vec3 uRight, uUp, uFwd; // the view: the camera's axes
 uniform vec2 uScale; // 1 / (aspect tan(fov/2)), 1 / tan(fov/2)
 uniform float uFc; // log depth: 2 / log2(far + 1)
@@ -78,7 +79,8 @@ void main() {
   float h = aH;
 #endif
   vA = aH - uSea;
-  vec3 p = vec3(rel.x, h - curve(r) - skirt - uEyeY, rel.y);
+  vec2 q = rel + (uOrg - uEyeXZ); // metres from the eye, across
+  vec3 p = vec3(q.x, h - curve(length(q)) - skirt - uEyeY, q.y);
   vP = p;
   float w = dot(p, uFwd); // distance along the view
   vec2 c = vec2(dot(p, uRight) * uScale.x, dot(p, uUp) * uScale.y);

@@ -172,6 +172,14 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     }
     sky.scale = gov.knobs.sky;
     sky.draw(view, eye[1] - Math.max(0, last?.sea ?? 0), t);
+    if (last?.place === 'above') {
+      // from Above, black behind the land, as from space: the sky still lights it (its cube is made all the same)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, w, h);
+      gl.disable(gl.SCISSOR_TEST);
+      gl.clearColor(0, 0, 0, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+    }
     light = lightAt(sky.current); // the weather dims the sun
     const weather = weatherOf(sky.current);
     const wx = {
@@ -230,6 +238,14 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     setConfig,
     setView(v: View) {
       view = v;
+      dirty = true;
+    },
+    /** from Above: the levels and the rings again, centred where the view looks (`x`, `z` metres); the eye stays */
+    focus(x: number, z: number) {
+      if (!last) return;
+      levels.bake(last.land, [x, z]);
+      mesh.bake([x, z]);
+      relight(true);
       dirty = true;
     },
     /** something changed that the renderer cannot see (a resize): the next tick draws */
