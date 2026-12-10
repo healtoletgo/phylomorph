@@ -105,6 +105,7 @@ const strip = createTimeStrip({ time: () => config.time, set: (h) => apply({ tim
 const sheet = createSheet({
   config: () => config,
   setSky: (sky: NonNullable<SkyConfig>) => apply({ sky }),
+  setLand: (patch) => apply(patch),
   go: (label) => apply({ place: label }, true),
   places: () => r.state().places.map((p) => p.label),
   built: __BUILT__,

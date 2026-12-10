@@ -34,3 +34,27 @@ export function clock(h: number, long = false): string {
   const hr = Math.floor(m / 60) % 12 || 12;
   return `${hr}${m % 60 ? `:${String(m % 60).padStart(2, '0')}` : ''} ${m < 720 ? 'am' : 'pm'}`;
 }
+
+/** a row: a label left, its control right */
+export function row(label: string, ...ctl: HTMLElement[]): HTMLDivElement {
+  const r = el('div', 'row');
+  if (label) r.append(el('span', 'lab', label));
+  const c = el('div', 'ctl');
+  c.append(...ctl);
+  r.append(c);
+  if (!label) r.classList.add('bare');
+  return r;
+}
+
+/** a chip: a small button */
+export function chip(text: string, run: () => void): HTMLButtonElement {
+  const b = el('button', 'btn chip', text);
+  b.type = 'button';
+  b.onclick = run;
+  return b;
+}
+
+/** lit: the chip or button is the one in use */
+export const lit = (b: HTMLElement, on: boolean): void => {
+  b.classList.toggle('on', on);
+};

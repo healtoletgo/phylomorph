@@ -1,14 +1,16 @@
 // The sheet: one column of sections (Place, Sky, Land, About), each a list of rows (a label left, its value or control right).
 // Desktop: a closable column on the right. Phone: a bottom sheet with closed, half and full detents, the scene framed above it.
 import type { Config } from './config.ts';
+import { createLand } from './landrows.ts';
 import { onProblem, problems } from './problems.ts';
 import * as A from './sky/atmosphere.js';
 import type { SkyConfig } from './skystate.ts';
-import { clamp, el } from './ui.ts';
+import { chip, clamp, el, lit, row } from './ui.ts';
 
 export type Page = {
   config: () => Config;
   setSky: (sky: NonNullable<SkyConfig>) => void;
+  setLand: (patch: { land?: unknown; sea?: number }) => void;
   go: (label: string) => void;
   places: () => string[]; // the labels the world has: centre, peak, lake 1.., above
   built: string; // ISO time of this build
@@ -81,23 +83,6 @@ export function createSheet(page: Page) {
     body.append(s);
     return s;
   };
-  const row = (label: string, ...ctl: HTMLElement[]) => {
-    const r = el('div', 'row');
-    if (label) r.append(el('span', 'lab', label));
-    const c = el('div', 'ctl');
-    c.append(...ctl);
-    r.append(c);
-    if (!label) r.classList.add('bare');
-    return r;
-  };
-  const chip = (text: string, run: () => void) => {
-    const b = el('button', 'btn chip', text);
-    b.type = 'button';
-    b.onclick = run;
-    return b;
-  };
-  const lit = (b: HTMLElement, on: boolean) => b.classList.toggle('on', on);
-
   // ---- Place ----
   const place = section('Place');
   const placeRow = row('');
@@ -274,9 +259,9 @@ export function createSheet(page: Page) {
 
   // ---- Land ----
   const land = section('Land');
-  const soon = row('Land editing comes next');
-  soon.classList.add('bare', 'soon');
-  land.append(soon);
+  const editor = createLand(land, page);
+  refreshers.push(editor.sync);
+  const renderLand = editor.render;
 
   // ---- About ----
   const about = section('About');
@@ -347,6 +332,7 @@ export function createSheet(page: Page) {
   const open = () => {
     isOpen = true;
     for (const f of refreshers) f();
+    renderLand();
     apply();
     void checkNewer();
   };

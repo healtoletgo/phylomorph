@@ -1,0 +1,123 @@
+// The picker: one half-height sheet with search and tabs, for choosing a preset (for the land) or a step (to add or to replace one).
+// A tap on a row previews it live (the message bar asks Keep or Cancel); a mouse resting on a row previews it too.
+import { clear, say } from './message.ts';
+import { el } from './ui.ts';
+
+export type Item = { id: string; name: string; help: string };
+export type Pick = {
+  title: string;
+  tabs: [string, Item[]][];
+  current?: string | undefined;
+  /** shows the item in the world (the picker's owner puts the world back on cancel) */
+  preview: (id: string) => void;
+  /** the world as it was before the picker opened */
+  restore: () => void;
+  /** the item stays: called after it was previewed */
+  keep: (id: string) => void;
+  /** the picker has gone (kept or not) */
+  done?: () => void;
+};
+
+let shut: (() => void) | null = null;
+export const pickerOpen = () => shut !== null;
+
+export function openPicker(p: Pick): void {
+  shut?.();
+  const root = el('div', 'glass picker');
+  const head = el('div', 'dhead');
+  const x = el('button', 'ico', '×');
+  x.type = 'button';
+  x.setAttribute('aria-label', 'close');
+  head.append(el('h2', '', p.title), x);
+  const search = el('input', 'search');
+  search.type = 'search';
+  search.placeholder = 'Search';
+  search.setAttribute('aria-label', 'search');
+  const tabs = el('div', 'tabs');
+  const list = el('div', 'plist');
+  root.append(head, search, tabs, list);
+
+  const start = p.tabs.findIndex(([, items]) => items.some((i) => i.id === p.current));
+  let tab = Math.max(0, start);
+  let query = '';
+  let seen: Item | null = null; // the item on show in the world
+  let timer = 0;
+
+  const preview = (it: Item) => {
+    if (seen?.id === it.id) return;
+    seen = it;
+    p.preview(it.id);
+    for (const b of list.children) b.classList.toggle('hi', (b as HTMLElement).dataset['id'] === it.id);
+    say(`Previewing ${it.name}`, [
+      ['Keep', () => end(true)],
+      ['Cancel', () => end(false)],
+    ]);
+  };
+  const end = (keep: boolean) => {
+    clearTimeout(timer);
+    shut = null;
+    root.remove();
+    removeEventListener('keydown', key, true);
+    clear();
+    if (keep && seen) p.keep(seen.id);
+    else if (seen) p.restore();
+    p.done?.();
+  };
+  const key = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      end(false);
+    }
+  };
+  addEventListener('keydown', key, true);
+  shut = () => end(false);
+  x.onclick = () => end(false);
+
+  const fill = () => {
+    list.replaceChildren();
+    const q = query.trim().toLowerCase();
+    const items = (p.tabs[tab]?.[1] ?? []).filter((i) => !q || `${i.name} ${i.help}`.toLowerCase().includes(q));
+    for (const it of items) {
+      const b = el('button', 'item');
+      b.type = 'button';
+      b.dataset['id'] = it.id;
+      if (it.id === p.current) b.classList.add('cur');
+      if (it.id === seen?.id) b.classList.add('hi');
+      b.append(el('span', 'nm', it.name), el('span', 'one', it.help));
+      b.onclick = () => {
+        clearTimeout(timer);
+        preview(it);
+      };
+      b.onpointerenter = (e) => {
+        if (e.pointerType !== 'mouse') return;
+        clearTimeout(timer);
+        timer = window.setTimeout(() => preview(it), 140);
+      };
+      list.append(b);
+    }
+    if (!items.length) list.append(el('div', 'none', 'Nothing matches'));
+  };
+  const drawTabs = () => {
+    tabs.replaceChildren();
+    p.tabs.forEach(([name], i) => {
+      const b = el('button', 'btn chip', name);
+      b.type = 'button';
+      b.classList.toggle('on', i === tab);
+      b.onclick = () => {
+        tab = i;
+        drawTabs();
+        fill();
+      };
+      tabs.append(b);
+    });
+    tabs.hidden = p.tabs.length < 2;
+  };
+  search.oninput = () => {
+    query = search.value;
+    fill();
+  };
+  drawTabs();
+  fill();
+  document.body.append(root);
+  list.querySelector('.cur')?.scrollIntoView({ block: 'nearest' });
+}
