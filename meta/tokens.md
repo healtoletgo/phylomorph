@@ -74,3 +74,4 @@
 | 2026-12-10 | builder | detail stage 1: footprint, resolved (water part dropped) | 143,991 | 71 calls |
 | 2026-12-10 | builder | one toast of many lines: handles, longest timeout, pinning, scroll | 90,699 | 33 calls |
 | 2026-12-10 | builder | detail stage 2: four fine levels, inner band, shadow across levels | 210,515 | 76 calls |
+| 2026-12-10 | builder | bench v2: fenced per-pass ms at each tier, governor history | 81,272 | 40 calls |
