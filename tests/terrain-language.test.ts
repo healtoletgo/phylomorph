@@ -1,5 +1,5 @@
 // The land language and its migration, pinned: every preset land and a set of old-version configs go through toConfig (migrate) and the compiler, and the result must equal the
-// golden file made from the code before language.js and migrate.js became TypeScript. Regenerate on purpose with UPDATE_GOLDEN=1.
+// golden file made from the code before language.ts and migrate.js became TypeScript. Regenerate on purpose with UPDATE_GOLDEN=1.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -16,7 +16,7 @@ const entry = `
 export { toConfig } from ${JSON.stringify(new URL('src/phylomorph/terrain/config.ts', root).pathname)};
 export { compile } from ${JSON.stringify(new URL('src/phylomorph/terrain/land.ts', root).pathname)};
 export { LANDS } from ${JSON.stringify(new URL('src/phylomorph/terrain/lands.ts', root).pathname)};
-export * as language from ${JSON.stringify(new URL('src/phylomorph/terrain/language.js', root).pathname)};
+export * as language from ${JSON.stringify(new URL('src/phylomorph/terrain/language.ts', root).pathname)};
 `;
 const built = await build({
   stdin: { contents: entry, resolveDir: new URL('.', root).pathname, loader: 'ts' },
@@ -89,7 +89,10 @@ const OLD4 = {
 const OLD5 = {
   version: 5,
   sea: 5,
-  land: [{ op: 'flat', level: 3 }, { op: 'noise', scale: 400, height: 50 }],
+  land: [
+    { op: 'flat', level: 3 },
+    { op: 'noise', scale: 400, height: 50 },
+  ],
   sky: { time: 9, cloud: 0.2 },
 };
 // the step the language never had (thermal): migrate renames its angle, and the compiler does not meet it
@@ -103,12 +106,18 @@ function snapshot() {
   const out: Record<string, unknown> = {};
   const one = (name: string, config: unknown) => {
     const t = m.toConfig(structuredClone(config));
-    const c = name === 'OLD0T' ? { notes: [], reach: 0, passes: [], uniforms: [], scatters: [] } : m.compile(t.config.land);
+    const c =
+      name === 'OLD0T' ? { notes: [], reach: 0, passes: [], uniforms: [], scatters: [] } : m.compile(t.config.land);
     out[name] = {
       config: t.config,
       view: t.view,
       notes: t.notes,
-      compile: { notes: c.notes, reach: c.reach, passes: c.passes.length, hash: sha([c.passes, c.uniforms, c.scatters]) },
+      compile: {
+        notes: c.notes,
+        reach: c.reach,
+        passes: c.passes.length,
+        hash: sha([c.passes, c.uniforms, c.scatters]),
+      },
     };
   };
   for (const p of m.LANDS) one(`preset: ${p.name}`, p.config);
@@ -124,11 +133,33 @@ test('the preset lands and the old-version configs give the same configs and com
 
 // the table's values in metres, params in the uniform order the shaders read (uV[i]): the conversion to metres is written out in the table now, and must give today's numbers
 test('the language table: every op, its group and its params in uniform order, with the values in metres', () => {
-  type Q = { n: string; label: string; def: number | string; min?: number; max?: number; step?: number; options?: string[]; polar?: string };
+  type Q = {
+    n: string;
+    label: string;
+    def: number | string;
+    min?: number;
+    max?: number;
+    step?: number;
+    options?: string[];
+    polar?: string;
+  };
   const table = Object.fromEntries(
     Object.entries(m.language.OPS as Record<string, { group: string; name: string; params: Q[] }>).map(([k, d]) => [
       k,
-      { group: d.group, name: d.name, params: d.params.map(({ n, label, def, min, max, step, options, polar }) => ({ n, label, def, min, max, step, options, polar })) },
+      {
+        group: d.group,
+        name: d.name,
+        params: d.params.map(({ n, label, def, min, max, step, options, polar }) => ({
+          n,
+          label,
+          def,
+          min,
+          max,
+          step,
+          options,
+          polar,
+        })),
+      },
     ]),
   );
   const now = JSON.parse(JSON.stringify(table));

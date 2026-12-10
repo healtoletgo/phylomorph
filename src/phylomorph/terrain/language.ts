@@ -1,0 +1,353 @@
+// language.ts: the land language, as the page and the renderer share it: every op (its group, its values with their ranges, the piece that bakes it), and a few helpers. The page validates and
+// edits with it; the renderer bakes from it. The values are metres (angles in degrees): the table is written in them (a length first written in L, the land's radius, was converted once at 750 m, and its range
+// at 500 and 2500 m; the numbers here are what that gave).
+// ---- the language: land = [ step, ... ]; a step is { op, seed?, ...values, with? }. Sources start a land from nothing, filters turn the land so far into
+// another, merges take a second land (`with`) and combine the two. Values are flat on the step. ----
+// Each piece is our own GLSL, reading our values as uniforms (uV, in params order): the order of `params` is the uniform order.
+
+/** a range: a value that may be drawn from between two (a distance range is a ring, an angle range runs counter-clockwise: polar) */
+export type Range = readonly [number, number];
+/** a number of the language; `length` marks a length (metres), which an older config measured in other units (migrate.ts); polar: 'ring' (a distance range is a ring) or 'sector' (an angle range runs counter-clockwise, so [350, 10] crosses 0) */
+export type Num<N extends string = string> = {
+  kind: 'num';
+  n: N;
+  label: string;
+  def: number;
+  min: number;
+  max: number;
+  step: number;
+  polar?: 'ring' | 'sector';
+  length?: true;
+};
+/** one of a few words; the piece reads its index in `options` */
+export type Choice<N extends string = string, O extends string = string> = {
+  kind: 'choice';
+  n: N;
+  label: string;
+  def: O;
+  options: readonly O[];
+};
+export type Param = Num | Choice;
+
+const num = <N extends string>(
+  n: N,
+  label: string,
+  def: number,
+  min: number,
+  max: number,
+  step: number,
+  polar?: 'ring' | 'sector',
+): Num<N> => ({ kind: 'num', n, label, def, min, max, step, ...(polar ? { polar } : {}) });
+const metres = <N extends string>(
+  n: N,
+  label: string,
+  def: number,
+  min: number,
+  max: number,
+  step: number,
+  polar?: 'ring' | 'sector',
+): Num<N> => ({ ...num(n, label, def, min, max, step, polar), length: true });
+const choice = <N extends string, const O extends string>(
+  n: N,
+  label: string,
+  def: O,
+  options: readonly O[],
+): Choice<N, O> => ({ kind: 'choice', n, label, def, options });
+
+export type OpDef = {
+  group: 'source' | 'filter' | 'merge';
+  name: string;
+  help: string;
+  by: string;
+  link: string;
+  seeded?: true;
+  /** a merge of several lands (`lands`), not of one (`with`) */
+  multi?: true;
+  params: readonly Param[];
+};
+
+export const OPS = {
+  // ---- sources ----
+  noise: {
+    group: 'source',
+    name: 'noise',
+    seeded: true,
+    by: 'ours',
+    link: '',
+    help: "Height noise, in metres: height is the amplitude of the first octave. Value or gradient lattice; roughness is each octave's height; ridge sharpens crests; damping calms steep slopes (Elevated); warp bends the domain; peaks put the detail on the high ground.",
+    params: [
+      choice('type', 'type', 'gradient', ['value', 'gradient']),
+      metres('scale', 'scale (feature size, m)', 202.5, 15, 7500, 5),
+      num('octaves', 'octaves', 5, 1, 10, 1),
+      num('gain', 'roughness', 0.5, 0.05, 0.9, 0.01),
+      num('ridge', 'ridge', 0, 0, 1, 0.01),
+      num('damping', 'slope damping', 0, 0, 4, 0.1),
+      num('warp', 'warp', 0, 0, 1, 0.01),
+      num('peaks', 'peaks', 0, 0, 1, 0.01),
+      num('height', 'height (m)', 250, 1, 4000, 1),
+    ],
+  },
+  cone: {
+    group: 'source',
+    name: 'cone',
+    by: 'ours',
+    link: '',
+    help: 'One cone of land, put by its distance from the middle and its angle; the radius is in metres.',
+    params: [
+      metres('distance', 'distance (from the middle, m)', 0, 0, 2500, 10, 'ring'),
+      num('angle', 'angle (degrees, 0 along +x, toward +z)', 0, 0, 360, 1, 'sector'),
+      metres('radius', 'radius (m)', 675, 50, 5000, 10),
+      num('height', 'height (m)', 400, 1, 6000, 1),
+    ],
+  },
+  flat: {
+    group: 'source',
+    name: 'flat',
+    by: 'ours',
+    link: '',
+    help: 'A plain level land: a start for scatter.',
+    params: [num('level', 'level (m)', 0, -4000, 8000, 1)],
+  },
+  island: {
+    group: 'source',
+    name: 'island',
+    by: 'ours',
+    link: '',
+    help: 'A round plateau that falls to nothing toward its edge; put by distance and angle like a cone. Multiply a land by an island of height 1 to let it fall into the sea.',
+    params: [
+      metres('distance', 'distance (from the middle, m)', 0, 0, 2500, 10, 'ring'),
+      num('angle', 'angle (degrees, 0 along +x, toward +z)', 0, 0, 360, 1, 'sector'),
+      metres('radius', 'radius (m)', 600, 50, 5000, 10),
+      num('falloff', 'falloff', 0.5, 0.05, 1, 0.01),
+      num('height', 'height (m)', 1, 0.01, 6000, 0.01),
+    ],
+  },
+  cells: {
+    group: 'source',
+    name: 'cells',
+    seeded: true,
+    by: 'ours, after Worley and Quilez',
+    link: 'https://iquilezles.org/articles/smoothvoronoi/',
+    help: 'Cellular land (Worley). Basins ringed by ridges; sharp ridgelines between cells; or flat-topped mesas with soft cliffs.',
+    params: [
+      choice('mode', 'mode', 'F2-F1', ['F1', 'F2-F1', 'smooth', 'peak']),
+      metres('scale', 'cell size (m)', 150, 25, 6250, 5),
+      num('jitter', 'irregularity', 1, 0, 1, 0.01),
+      num('sharpness', 'sharpness', 0.5, 0, 1, 0.01),
+      num('branching', 'branching', 0.5, 0, 1, 0.01),
+      num('height', 'height (m)', 200, 1, 4000, 1),
+    ],
+  },
+  // ---- filters ----
+  gullies: {
+    group: 'filter',
+    name: 'gullies',
+    seeded: true,
+    by: 'ours',
+    link: '',
+    help: 'Gullies cut down the slopes: slope-aligned stripes, finer octaves following the coarser (branching), only on faces steeper than slope.',
+    params: [
+      metres('scale', 'scale (widest gullies, m)', 225, 30, 2500, 5),
+      num('octaves', 'octaves', 4, 1, 8, 1),
+      num('gain', 'roughness', 0.5, 0.2, 0.8, 0.01),
+      num('depth', 'depth (m)', 20, 0, 200, 1),
+      num('slope', 'slope (degrees)', 0, 0, 60, 1),
+      num('sharpness', 'sharpness', 0.5, 0, 1, 0.01),
+      num('branching', 'branching', 0.5, 0, 1, 0.01),
+    ],
+  },
+  curve: {
+    group: 'filter',
+    name: 'curve',
+    by: 'ours',
+    link: '',
+    help: 'Bend the heights: power lifts or sinks the middle, contrast stretches around it. Both work on heights as a fraction of height (m), the height that stays where it is.',
+    params: [
+      num('power', 'power', 1, 0.3, 3, 0.05),
+      num('contrast', 'contrast', 1, 0, 2.5, 0.05),
+      num('height', 'height (m)', 400, 1, 4000, 1),
+    ],
+  },
+  terraces: {
+    group: 'filter',
+    name: 'terraces',
+    by: 'ours',
+    link: '',
+    help: 'Cut the land into level steps, each height (m) tall; softness rounds the risers.',
+    params: [num('height', 'step height (m)', 60, 1, 1000, 1), num('softness', 'softness', 0.3, 0, 1, 0.01)],
+  },
+  blur: {
+    group: 'filter',
+    name: 'blur',
+    by: 'ours',
+    link: '',
+    help: 'Smooth the land; radius is in metres.',
+    params: [metres('radius', 'radius (m)', 15, 1, 1000, 1)],
+  },
+  sharpen: {
+    group: 'filter',
+    name: 'sharpen',
+    by: 'ours',
+    link: '',
+    help: 'Unsharp mask: add back what a blur of this radius takes away.',
+    params: [metres('radius', 'radius (m)', 9.75, 1, 1000, 1), num('amount', 'amount', 1, 0, 4, 0.05)],
+  },
+  round: {
+    group: 'filter',
+    name: 'round',
+    by: 'ours (morphological opening)',
+    link: '',
+    help: 'Round over peaks and crests narrower than a rolling ball; everything else stays exactly as it is.',
+    params: [metres('radius', 'radius (m)', 15, 2, 250, 1), num('amount', 'amount', 1, 0, 1, 0.01)],
+  },
+  // ---- merges ----
+  blend: {
+    group: 'merge',
+    name: 'blend',
+    by: 'ours',
+    link: '',
+    help: 'Mix the two lands by weight.',
+    params: [num('weight', 'weight', 0.5, 0, 1, 0.01)],
+  },
+  detail: {
+    group: 'merge',
+    name: 'detail',
+    by: 'ours',
+    link: '',
+    help: "Keep this land's big shapes, add the fine detail of the other land.",
+    params: [metres('cutoff', 'cutoff (size, m)', 24.75, 2.5, 1000, 5), num('strength', 'strength', 1, 0, 3, 0.05)],
+  },
+  regions: {
+    group: 'merge',
+    name: 'regions',
+    seeded: true,
+    by: 'ours',
+    link: '',
+    help: 'Use one land in some areas and the other elsewhere, with a soft border.',
+    params: [
+      metres('cell', 'region size (m)', 600, 50, 12500, 50),
+      num('balance', 'balance', 0.5, 0, 1, 0.01),
+      num('softness', 'edge softness', 0.05, 0.005, 0.3, 0.005),
+    ],
+  },
+  union: {
+    group: 'merge',
+    name: 'union',
+    multi: true,
+    by: 'ours',
+    link: '',
+    help: 'Join this land with several others: the highest wins (max), the lowest wins (min), or add or average them. Softness rounds the seam of max and min.',
+    params: [
+      choice('how', 'how', 'max', ['max', 'min', 'sum', 'mean']),
+      num('softness', 'softness', 0.1, 0, 0.5, 0.01),
+    ],
+  },
+  scatter: {
+    group: 'merge',
+    name: 'scatter',
+    seeded: true,
+    by: 'ours',
+    link: '',
+    help: "Place copies of the other land, spread out by spacing (in m) inside the other land's own distance and angle ranges (the whole land if it has none; the same places at any size, a bigger land only adds more); a range of spacing gives each centre its own. Evenness 0 is plain random and gappy, 1 fills as evenly as spacing allows. Any other value of the other land may be a range, so each copy differs.",
+    params: [
+      metres('spacing', 'spacing (m)', 112.5, 10, 7500, 5),
+      num('evenness', 'evenness', 0.6, 0, 1, 0.01),
+      choice('how', 'how', 'max', ['max', 'sum']),
+      num('softness', 'softness', 0.02, 0, 0.2, 0.005),
+    ],
+  },
+  multiply: {
+    group: 'merge',
+    name: 'multiply',
+    by: 'ours',
+    link: '',
+    help: "Scale this land by the other, which counts as a plain factor (as a share of its own declared height (the height its first step gives: a plain factor 0..1, an island of height 1 is a mask): the other's low places pull it down.",
+    params: [num('strength', 'strength', 1, 0, 1, 0.01)],
+  },
+  mask: {
+    group: 'merge',
+    name: 'mask',
+    by: 'ours',
+    link: '',
+    help: "The other land, as a plain factor (1 m of height is 1), (a share of its own declared height) decides where this land's relief shows; elsewhere it is smoothed flat.",
+    params: [num('strength', 'strength', 1, 0, 1, 0.01)],
+  },
+  carve: {
+    group: 'merge',
+    name: 'carve',
+    by: 'ours, after Génevaux et al.',
+    link: '',
+    help: "Cut the other land's shape down into this one (canyons, riverbeds); it only ever lowers the ground. Depth is the share of the other land's height cut away (1 cuts all of it).",
+    params: [num('depth', 'depth (share of the other land)', 0.3, 0, 1, 0.01)],
+  },
+  replace: {
+    group: 'merge',
+    name: 'replace',
+    by: 'ours',
+    link: '',
+    help: 'Use the other land where this land is steeper than slope (degrees), or higher than height (metres), with a soft edge. 90 degrees and 8000 m turn a test off.',
+    params: [
+      num('slope', 'slope (degrees)', 27, 0, 90, 1),
+      num('height', 'height (m)', 8000, -4000, 8000, 1),
+      num('softness', 'softness', 0.2, 0.01, 1, 0.01),
+    ],
+  },
+  warp: {
+    group: 'merge',
+    name: 'warp',
+    by: 'ours',
+    link: '',
+    help: "The other land's slopes bend this land's ground, like a flow; strength is the shift in metres for a slope of 1.",
+    params: [metres('strength', 'strength (m)', 60, 0, 750, 5)],
+  },
+} as const satisfies Record<string, OpDef>;
+
+export type Op = keyof typeof OPS;
+type ParamOf<K extends Op> = (typeof OPS)[K]['params'][number];
+type ValueOf<P> = P extends Choice<string, infer O> ? O : P extends Num ? number | Range : never;
+/** a step of op K: its values are flat on it, each by its name; a merge takes `with` (a land), a union `lands` */
+type StepOf<K extends Op> = {
+  op: K;
+  seed?: number;
+  off?: boolean;
+  with?: Land;
+  lands?: Land[];
+} & { [P in ParamOf<K> as P['n']]?: ValueOf<P> };
+/** a step: one shape for each op, told apart by its `op` */
+export type Step = { [K in Op]: StepOf<K> }[Op];
+export type Land = Step[];
+export type Value = number | Range | string;
+
+/** what a scatter copies when it is given nothing to copy */
+export const DEFAULT_WITH_OF: Partial<Record<Op, Land>> = {
+  scatter: [{ op: 'cone', seed: 0, distance: [0, 600], angle: [0, 360], radius: [300, 675], height: [0.4, 1] }],
+};
+
+export const GROUP_NAMES: Record<OpDef['group'], string> = { source: 'Sources', filter: 'Filters', merge: 'Merges' };
+/** the op's definition, or undefined for a word that is no op (a config from outside may hold any) */
+export const opOf = (op: string): OpDef | undefined => (OPS as Record<string, OpDef>)[op];
+/** a word that is an op */
+export const isOp = (x: string): x is Op => Object.hasOwn(OPS, x);
+export const isRange = (x: unknown): x is Range => Array.isArray(x) && x.length === 2;
+/** the step's params, in uniform order (none for a word that is no op) */
+export const stepParams = (st: { op: string }): readonly Param[] => opOf(st.op)?.params ?? [];
+/** the step's value by its name (what it holds, or nothing: the default is the param's); the name is read at run time, so the type is the language's own, not a step's field */
+export const valueAt = (st: Step, name: string): Value | undefined => Reflect.get(st, name);
+export function valueIn(st: Step, q: Num): number | Range | undefined;
+export function valueIn(st: Step, q: Choice): string | undefined;
+export function valueIn(st: Step, q: Param): Value | undefined;
+export function valueIn(st: Step, q: Param): Value | undefined {
+  return valueAt(st, q.n);
+}
+/** a step of this op with nothing else on it: the values are set by name, after, from the op's params (a union is built from a key at run time, so this is the one place the type is asserted) */
+export const blank = (op: Op): Step => ({ op }) as Step;
+export const setValue = (st: Step, q: Param, v: Value): void => {
+  Reflect.set(st, q.n, v);
+};
+export const landName = (list: Land): string =>
+  list
+    .map(
+      (st) =>
+        st.op + (st.with ? ` (${landName(st.with)})` : st.lands ? ` (${st.lands.map(landName).join(' | ')})` : ''),
+    )
+    .join(' > ');

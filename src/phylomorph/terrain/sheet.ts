@@ -2,6 +2,7 @@
 // Desktop: a closable column on the right. Phone: a bottom sheet with closed, half and full detents, the scene framed above it.
 import type { Config } from './config.ts';
 import { createLand } from './landrows.ts';
+import type { Land } from './language.ts';
 import mark from './mark.svg';
 import { stamp } from './math.ts';
 import { openPicker, presetRow } from './picker.ts';
@@ -16,7 +17,7 @@ import word from './word.svg';
 export type Page = {
   config: () => Config;
   setSky: (sky: NonNullable<SkyConfig>) => void;
-  setLand: (patch: { land?: unknown; sea?: number; seed?: number }) => void;
+  setLand: (patch: { land?: Land; sea?: number; seed?: number }) => void;
   /** what the page has to say: errors (something failed) and notes (something was changed or done instead) */
   messages: () => { log: Entry[]; previous: Entry[] };
   /** the place and day of the sky */

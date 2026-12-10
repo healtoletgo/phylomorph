@@ -4,62 +4,92 @@
 
 import { toConfig } from './config.ts';
 import { LANDS } from './lands.ts';
-import { GROUP_NAMES, isRange, landName, OPS, type Op, type Param } from './language.js';
+import {
+  blank,
+  DEFAULT_WITH_OF,
+  GROUP_NAMES,
+  isOp,
+  isRange,
+  type Land,
+  landName,
+  type Num,
+  OPS,
+  type OpDef,
+  type Param,
+  type Range,
+  type Step,
+  setValue,
+  valueAt,
+  valueIn,
+} from './language.ts';
 import { clear, say } from './message.ts';
 import { type Item, openPicker, pickerOpen, presetRow } from './picker.ts';
 import { chip, clamp, el, lit, row, sentence, slider } from './ui.ts';
 
-type Step = { op: string; seed?: number; off?: boolean; with?: Step[]; lands?: Step[][]; [k: string]: unknown };
 type Loc = (string | number)[]; // from the root land to a land: [3, 'with'] or [3, 'lands', 1]
 export type LandPage = {
-  config: () => { land: unknown; sea: number };
-  setLand: (patch: { land?: unknown; sea?: number }) => void;
+  config: () => { land: Land; sea: number };
+  setLand: (patch: { land?: Land; sea?: number }) => void;
 };
 
-const SOURCES = ['source'];
-const STEPS = ['filter', 'merge'];
-const at = (root: Step[], loc: Loc): Step[] =>
-  loc.reduce<unknown>((cur, t) => (cur as Record<string | number, unknown>)[t], root) as Step[];
-const op = (st: Step): Op => OPS[st.op] as Op;
+const SOURCES = ['source'] as const;
+const STEPS = ['filter', 'merge'] as const;
+/** the land at a place: [] is the root, [3, 'with'] the `with` of step 3, [3, 'lands', 1] the second of its lands */
+const at = (root: Land, loc: Loc): Land => {
+  let list = root;
+  for (let i = 0; i < loc.length; ) {
+    const st = list[Number(loc[i])];
+    const kind = loc[i + 1];
+    const next = kind === 'with' ? st?.with : kind === 'lands' ? st?.lands?.[Number(loc[i + 2])] : undefined;
+    if (!next) throw new Error(`land row: no land at ${JSON.stringify(loc)} (stopped at ${i})`);
+    list = next;
+    i += kind === 'lands' ? 3 : 2;
+  }
+  return list;
+};
+/** the step at k in the land at `loc` */
+const stepAt = (root: Land, loc: Loc, k: number): Step => {
+  const st = at(root, loc)[k];
+  if (!st) throw new Error(`land row: no step ${k} at ${JSON.stringify(loc)}`);
+  return st;
+};
+const op = (st: Step): OpDef => OPS[st.op];
 const short = (label: string) => sentence(label.replace(/\s*\(.*$/, ''));
-const nameOf = (d: Op) => sentence(d.name);
-const decimals = (q: Param) => (String(q.step ?? 1).split('.')[1] ?? '').length;
-const fmt = (q: Param, v: unknown) => {
+const nameOf = (d: OpDef) => sentence(d.name);
+const decimals = (q: Num) => (String(q.step).split('.')[1] ?? '').length;
+const fmt = (q: Param, v: number | Range | string) => {
+  if (q.kind === 'choice') return String(v);
   const f = (x: number) => String(+x.toFixed(decimals(q)));
-  return isRange(v)
-    ? `${f((v as number[])[0] ?? 0)}–${f((v as number[])[1] ?? 0)}`
-    : typeof v === 'number'
-      ? f(v)
-      : String(v);
+  return isRange(v) ? `${f(v[0])}–${f(v[1])}` : typeof v === 'number' ? f(v) : String(v);
 };
 
 // ---- a step with every default filled (a new step, or the step a Change makes) ----
-const DEFAULT_WITH: Step[] = [{ op: 'noise', type: 'gradient', scale: 313, octaves: 2, gain: 0.5 }, { op: 'gullies' }];
+const DEFAULT_WITH: Land = [{ op: 'noise', type: 'gradient', scale: 313, octaves: 2, gain: 0.5 }, { op: 'gullies' }];
 function fill(raw: Step): Step {
   const d = op(raw);
-  const out: Step = { op: raw.op };
+  const out = blank(raw.op);
   if (d.seeded || raw.seed !== undefined) out.seed = raw.seed ?? 0;
-  for (const q of d.params) out[q.n] = raw[q.n] ?? q.def;
+  for (const q of d.params) setValue(out, q, valueIn(raw, q) ?? q.def);
   if (d.multi) out.lands = (raw.lands ?? [DEFAULT_WITH]).map((l) => l.map(fill));
-  else if (d.group === 'merge')
-    out.with = (raw.with ?? (d.defaultWith as Step[] | undefined) ?? DEFAULT_WITH).map(fill);
+  else if (d.group === 'merge') out.with = (raw.with ?? DEFAULT_WITH_OF[raw.op] ?? DEFAULT_WITH).map(fill);
   return out;
 }
-const newStep = (id: string, seed?: number): Step => fill({ op: id, ...(seed === undefined ? {} : { seed }) });
+const newStep = (id: Step['op'], seed?: number): Step =>
+  fill({ ...blank(id), ...(seed === undefined ? {} : { seed }) });
 
-const items = (groups: string[]): [string, Item[]][] =>
+const items = (groups: readonly (keyof typeof GROUP_NAMES)[]): [string, Item[]][] =>
   groups.map((g) => [
-    GROUP_NAMES[g] ?? g,
-    Object.values(OPS)
-      .filter((d) => d.group === g)
-      .map((d) => ({ id: d.op, name: nameOf(d), help: d.help })),
+    GROUP_NAMES[g],
+    Object.entries(OPS)
+      .filter(([, d]) => d.group === g)
+      .map(([id, d]) => ({ id, name: nameOf(d), help: d.help })),
   ]);
 
 const presets = LANDS.map((t) => {
-  const c = toConfig(t.config as never).config;
-  return { name: t.name, land: c.land as Step[], sea: c.sea };
+  const c = toConfig(t.config).config;
+  return { name: t.name, land: c.land, sea: c.sea };
 });
-const key = (land: unknown, sea: number) => JSON.stringify({ land, sea });
+const key = (land: Land, sea: number) => JSON.stringify({ land, sea });
 const presetKeys = presets.map((p) => key(p.land, p.sea));
 
 export function createLand(host: HTMLElement, page: LandPage) {
@@ -70,9 +100,9 @@ export function createLand(host: HTMLElement, page: LandPage) {
   let seaWrite: (v: number) => void = () => {};
   const preset = presetRow(() => choosePreset(), 'Land'); // shown on the sheet's top page, not in the rows
 
-  const land = () => page.config().land as Step[];
+  const land = () => page.config().land;
   /** changes a clone of the land and sends it: one way in for every edit */
-  const edit = (f: (root: Step[]) => void, then = true) => {
+  const edit = (f: (root: Land) => void, then = true) => {
     const root = structuredClone(land());
     f(root);
     page.setLand({ land: root });
@@ -89,7 +119,7 @@ export function createLand(host: HTMLElement, page: LandPage) {
       });
     pending = f;
   };
-  const undo = (text: string, was: { land: unknown; sea: number }) =>
+  const undo = (text: string, was: { land: Land; sea: number }) =>
     say(
       text,
       [
@@ -134,7 +164,7 @@ export function createLand(host: HTMLElement, page: LandPage) {
   const chooseStep = (loc: Loc, k?: number) => {
     const was = snap();
     const first = k === 0;
-    const current = k === undefined ? undefined : at(was.land as Step[], loc)[k]?.op;
+    const current = k === undefined ? undefined : at(was.land, loc)[k]?.op;
     openPicker({
       title: k === undefined ? 'Add step' : 'Change step',
       tabs: items(first ? SOURCES : STEPS),
@@ -142,6 +172,7 @@ export function createLand(host: HTMLElement, page: LandPage) {
       ...(current ? { current } : {}),
       preview: (id) =>
         edit((root) => {
+          if (!isOp(id)) throw new Error(`land row: the picker gave ${id}, which is no op`);
           const l = at(root, loc);
           const st = newStep(id, k === undefined ? undefined : l[k]?.seed);
           if (k === undefined) l.push(st);
@@ -154,9 +185,9 @@ export function createLand(host: HTMLElement, page: LandPage) {
   };
 
   // ---- the controls of an open step ----
-  const stepSlider = (st: Step, q: Param, set: (v: unknown) => void, toggle: () => void) => {
+  const stepSlider = (st: Step, q: Num, set: (v: number | Range) => void, toggle: () => void) => {
     const r = el('div', 'srow');
-    const v0 = st[q.n] ?? q.def;
+    const v0 = valueIn(st, q) ?? q.def;
     const out = el('button', 'val');
     out.type = 'button';
     const rng = isRange(v0);
@@ -169,13 +200,15 @@ export function createLand(host: HTMLElement, page: LandPage) {
     const box = el('div', rng ? 'dual' : 'one');
     const s = slider({
       label: short(q.label),
-      min: q.min ?? 0,
-      max: q.max ?? 1,
-      step: q.step ?? 1,
-      value: v0 as number | number[],
+      min: q.min,
+      max: q.max,
+      step: q.step,
+      value: isRange(v0) ? [v0[0], v0[1]] : v0,
       input: (vs) => {
-        const v = rng ? (q.polar === 'sector' ? vs : vs.sort((a, b) => a - b)) : vs[0];
-        st[q.n] = v;
+        const pair: Range = [vs[0] ?? 0, vs[1] ?? 0];
+        const ordered: Range = pair[0] <= pair[1] ? pair : [pair[1], pair[0]];
+        const v: number | Range = rng ? (q.polar === 'sector' ? pair : ordered) : (vs[0] ?? 0);
+        setValue(st, q, v);
         out.textContent = fmt(q, v);
         later(() => set(v));
       },
@@ -187,35 +220,29 @@ export function createLand(host: HTMLElement, page: LandPage) {
   };
 
   const control = (loc: Loc, k: number, st: Step, q: Param, digest: () => void) => {
-    if (q.options) {
+    if (q.kind === 'choice') {
       const r = row(
         short(q.label),
         ...q.options.map((o) => {
           const b = chip(sentence(o), () => {
-            edit((root) => {
-              (at(root, loc)[k] as Step)[q.n] = o;
-            });
+            edit((root) => setValue(stepAt(root, loc, k), q, o));
           });
-          lit(b, (st[q.n] ?? q.def) === o);
+          lit(b, (valueIn(st, q) ?? q.def) === o);
           return b;
         }),
       );
       r.classList.add('wrap');
       return r;
     }
-    const set = (v: unknown) =>
-      edit((root) => {
-        (at(root, loc)[k] as Step)[q.n] = v;
-      }, false);
+    const set = (v: number | Range) => edit((root) => setValue(stepAt(root, loc, k), q, v), false);
     const toggle = () =>
       edit((root) => {
-        const s = at(root, loc)[k] as Step;
-        const v = s[q.n] ?? q.def;
-        if (isRange(v)) s[q.n] = (v as number[]).reduce((a, b) => a + b, 0) / 2;
+        const s = stepAt(root, loc, k);
+        const v = valueIn(s, q) ?? q.def;
+        if (isRange(v)) setValue(s, q, (v[0] + v[1]) / 2);
         else {
-          const w = ((q.max ?? 1) - (q.min ?? 0)) * 0.1;
-          const m = v as number;
-          s[q.n] = [Math.max(q.min ?? m, m - w), Math.min(q.max ?? m, m + w)];
+          const w = (q.max - q.min) * 0.1;
+          setValue(s, q, [Math.max(q.min, v - w), Math.min(q.max, v + w)]);
           s.seed ??= 0;
         }
       });
@@ -267,8 +294,8 @@ export function createLand(host: HTMLElement, page: LandPage) {
     const name = el('span', 'nm', nameOf(d));
     const dg = el('span', 'dg');
     const digest = () => {
-      const bits = d.params.slice(0, 4).map((q) => `${short(q.label)} ${fmt(q, st[q.n] ?? q.def)}`);
-      dg.textContent = d.multi ? `${st.lands?.length ?? 0} lands, ${st['how']}` : bits.join(' · ');
+      const bits = d.params.slice(0, 4).map((q) => `${short(q.label)} ${fmt(q, valueIn(st, q) ?? q.def)}`);
+      dg.textContent = d.multi ? `${st.lands?.length ?? 0} lands, ${valueAt(st, 'how')}` : bits.join(' · ');
     };
     digest();
     text.append(name, dg);
@@ -286,7 +313,7 @@ export function createLand(host: HTMLElement, page: LandPage) {
       sw.setAttribute('aria-checked', String(!st.off));
       sw.onclick = () =>
         edit((root) => {
-          const s = at(root, loc)[k] as Step;
+          const s = stepAt(root, loc, k);
           if (s.off) delete s.off;
           else s.off = true;
         });
@@ -317,7 +344,7 @@ export function createLand(host: HTMLElement, page: LandPage) {
         const setSeed = (v: number) =>
           later(() =>
             edit((root) => {
-              (at(root, loc)[k] as Step).seed = Math.max(0, Math.floor(v) || 0);
+              stepAt(root, loc, k).seed = Math.max(0, Math.floor(v) || 0);
             }, false),
           );
         n.oninput = () => setSeed(Number(n.value));
@@ -365,7 +392,7 @@ export function createLand(host: HTMLElement, page: LandPage) {
         add.type = 'button';
         add.onclick = () =>
           edit((root) => {
-            ((at(root, loc)[k] as Step).lands as Step[][]).push([newStep('cone')]);
+            stepAt(root, loc, k).lands?.push([newStep('cone')]);
           });
         more.append(add);
       }
@@ -384,7 +411,7 @@ export function createLand(host: HTMLElement, page: LandPage) {
   const removeLand = (loc: Loc, k: number, i: number, name: string) => {
     const was = snap();
     edit((root) => {
-      ((at(root, loc)[k] as Step).lands as Step[][]).splice(i, 1);
+      stepAt(root, loc, k).lands?.splice(i, 1);
     });
     undo(`Deleted land ${name}`, was);
   };

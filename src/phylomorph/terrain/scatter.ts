@@ -1,14 +1,13 @@
 // Scatter, the centres: laid once per land on the CPU, the same way the first terrain page laid them (same rng, same order, so the same centres), then binned for the shader.
 // The centres go in the world's own square cells (as wide as the widest spacing), the nearest the middle first, each cell drawn from its own seed and accepted
 // when clear of the centres already laid. They depend on nothing a level changes, so every level reads the one set.
-import { isRange } from './language.js';
+import { isRange, type Step, valueAt } from './language.ts';
 import { rngOf } from './math.ts';
 
 export const SCATTER_CAP = 2000;
 export const VARIANTS = 8;
 export const COPY_W = 2048; // the copies texture is one row
 
-type Kid = Record<string, unknown>;
 export type Scatter = {
   n: number;
   /** per copy x, z, variant, laying index (RGBA32F, one row), sorted by bin and, inside a bin, by laying index */
@@ -21,22 +20,22 @@ export type Scatter = {
 };
 
 const pair = (v: unknown, dflt: number): [number, number] =>
-  isRange(v) ? (v as [number, number]) : typeof v === 'number' ? [v, v] : [dflt, dflt];
+  isRange(v) ? [v[0], v[1]] : typeof v === 'number' ? [v, v] : [dflt, dflt];
 
 /** the centres: spacing (metres, or a range: each centre its own), evenness 0..1, the copy's own distance and angle ranges; `salt` is the land's own */
 export function centres(
   seedIn: number,
   spacing: unknown,
   evenness: number,
-  kid: Kid,
+  kid: Step | undefined,
   salt: number,
 ): { pts: [number, number][]; vsel: number[]; capped: boolean } {
   const seed = seedIn * 1000003 + salt * 7919 + 99;
   const [s0, s1] = pair(spacing, 112.5);
   const cs = Math.max(s0, s1);
   const place = (n: string, whole: [number, number]): [number, number] => {
-    const v = kid[n];
-    return isRange(v) ? (v as [number, number]) : typeof v === 'number' ? [v, v] : whole;
+    const v = kid && valueAt(kid, n);
+    return isRange(v) ? [v[0], v[1]] : typeof v === 'number' ? [v, v] : whole;
   };
   const [d0, d1] = place('distance', [0, 40 * cs]);
   const [a0, a1] = place('angle', [0, 360]);

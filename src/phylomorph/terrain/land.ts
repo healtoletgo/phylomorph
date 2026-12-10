@@ -6,12 +6,11 @@ import cells from './cells.glsl';
 import cone from './cone.glsl';
 import flat from './flat.glsl';
 import island from './island.glsl';
-import { isRange, OPS, stepParams } from './language.js';
+import { isRange, type Land, type Num, opOf, type Step, setValue, stepParams, valueAt, valueIn } from './language.ts';
 import { rngOf } from './math.ts';
 import noise from './noise.glsl';
 import { bin, centres, SCATTER_CAP, type Scatter, VARIANTS } from './scatter.ts';
 
-type Step = { op: string; seed?: number; off?: boolean; with?: Step[]; lands?: Step[][]; [k: string]: unknown };
 /** uniforms: how many of the land's uniforms (from the first) this pass declares, and so is given */
 export type Pass = { glsl: string; reads: number[]; final: boolean; scatters: number[]; uniforms: number };
 /** a land as passes in order (the last is the land itself; the others bake a texture the later ones read); reach: metres a neighbourhood step looks to the side */
@@ -35,29 +34,28 @@ float softMax(float a, float b, float k) { k = max(k, 1e-4); float h = clamp(0.5
 float softMin(float a, float b, float k) { k = max(k, 1e-4); float h = clamp(0.5 - 0.5 * (a - b) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }
 `;
 
-type Param = { n: string; step?: number; polar?: string; options?: string[]; def: number };
 // where u (0..1) falls in a range: a distance range is a ring (drawn by area), an angle range runs counter-clockwise from a to b
-const drawIn = (q: Param, a: number, b: number, u: number): number => {
+const drawIn = (q: Num, a: number, b: number, u: number): number => {
   if (q.polar === 'ring') return Math.sqrt(a * a + u * (b * b - a * a));
   const v = q.polar === 'sector' ? (a + u * (b >= a ? b - a : b + 360 - a)) % 360 : a + u * (b - a);
-  return (q.step ?? 0) >= 1 && !q.polar ? Math.round(v) : v;
+  return q.step >= 1 && !q.polar ? Math.round(v) : v;
 };
 // ranged values are drawn from the step's own seed and its place (index) in its list; the placing values (polar) draw last
 function resolve(st: Step, idx: number, salt = 0): Step {
-  const ps = (stepParams(st) as Param[]).filter((q) => !q.options && isRange(st[q.n]));
+  const ps = stepParams(st).filter((q): q is Num => q.kind === 'num' && isRange(valueIn(st, q)));
   if (!ps.length) return st;
   ps.sort((p, q) => Number(!!p.polar) - Number(!!q.polar));
-  const rnd = rngOf(((st.seed as number | undefined) ?? 0) * 1000003 + idx * 131 + salt * 7919 + 17);
+  const rnd = rngOf((st.seed ?? 0) * 1000003 + idx * 131 + salt * 7919 + 17);
   const out = { ...st };
   for (const q of ps) {
-    const [a, b] = st[q.n] as [number, number];
-    out[q.n] = drawIn(q, a, b, rnd());
+    const r = valueIn(st, q);
+    if (isRange(r)) setValue(out, q, drawIn(q, r[0], r[1], rnd()));
   }
   return out;
 }
 
 const num = (x: unknown, dflt: number): number => {
-  const v = isRange(x) ? ((x as number[])[0] ?? 0) / 2 + ((x as number[])[1] ?? 0) / 2 : x;
+  const v = isRange(x) ? x[0] / 2 + x[1] / 2 : x;
   return typeof v === 'number' && Number.isFinite(v) ? v : dflt;
 };
 
@@ -137,7 +135,7 @@ const ball = (name: string, src: number, up: boolean, r: string) => `float ${nam
   return best; }
 `;
 
-export function compile(land: unknown): Compiled {
+export function compile(land: Land): Compiled {
   const fns: string[] = [];
   const uniforms: [string, number[]][] = [];
   const notes: string[] = [];
@@ -153,10 +151,11 @@ export function compile(land: unknown): Compiled {
   };
   const values = (st: Step, extra: number[] = []): [string, string] => {
     const n = count++;
-    const op = OPS[st.op];
+    const op = opOf(st.op);
     const v: number[] = new Array(16).fill(0);
-    stepParams(st).forEach((q: { n: string; def: number; options?: string[] }, i: number) => {
-      v[i] = q.options ? Math.max(0, q.options.indexOf(st[q.n] as string)) : num(st[q.n], q.def);
+    stepParams(st).forEach((q, i) => {
+      const x = valueIn(st, q);
+      v[i] = q.kind === 'choice' ? Math.max(0, q.options.indexOf(String(x))) : num(x, q.def);
     });
     if (op?.seeded || st.seed !== undefined) v[10] = num(st.seed, 0);
     extra.forEach((e, i) => {
@@ -194,7 +193,7 @@ export function compile(land: unknown): Compiled {
     list.forEach((st0, k) => {
       let st = resolve(st0, k, salt);
       if (centred && k === 0 && (st.op === 'cone' || st.op === 'island')) st = { ...st, distance: 0, angle: 0 };
-      const def = OPS[st.op];
+      const def = opOf(st.op);
       if (!def) {
         note(`unknown step ${st.op}: passed through`);
         return;
@@ -209,18 +208,19 @@ export function compile(land: unknown): Compiled {
       else if (st.op === 'scatter') {
         const [u, n] = values(st);
         const kids = st.with ?? [];
-        const kid = (kids[0] ?? {}) as Step;
-        const kr = kid['radius'];
-        const rKid = isRange(kr) ? Math.max(...(kr as number[])) : typeof kr === 'number' ? kr : 0;
-        const lone = kids.length === 1 && (kid.op === 'cone' || kid.op === 'island') && rKid > 0;
-        const spacing = isRange(st0['spacing']) ? st0['spacing'] : num(st['spacing'], 112.5);
-        const widest = isRange(spacing) ? Math.max(...(spacing as number[])) : (spacing as number);
+        const kid = kids[0];
+        const kr = kid && valueAt(kid, 'radius');
+        const rKid = isRange(kr) ? Math.max(...kr) : typeof kr === 'number' ? kr : 0;
+        const lone = kids.length === 1 && (kid?.op === 'cone' || kid?.op === 'island') && rKid > 0;
+        const own = valueAt(st0, 'spacing');
+        const spacing = isRange(own) ? own : num(st.spacing, 112.5);
+        const widest = isRange(spacing) ? Math.max(...spacing) : spacing;
         const reachC = lone ? rKid : Math.min(5000, 4 * widest);
         if (!kids.length || salt !== 0)
           note('scatter: needs a land to copy, and not inside another scatter: passed through');
         else {
           if (!lone) note(`scatter: copies of this land reach ${Math.round(reachC)} m`);
-          const c = centres(num(st.seed, 0), spacing, num(st['evenness'], 0.6), kid, salt);
+          const c = centres(num(st.seed, 0), spacing, num(st.evenness, 0.6), kid, salt);
           if (c.capped) note(`scatter: capped at ${SCATTER_CAP} copies`);
           scatters.push(bin(Number(n), c.pts, c.vsel, reachC));
           // the copy's land, once per variant: the structure is the same, only the values differ (drawn with the variant's salt)
@@ -289,7 +289,7 @@ export function compile(land: unknown): Compiled {
       } else if (st.op === 'blur' || st.op === 'sharpen') {
         const [u] = values(st);
         const a = baked();
-        const m = num(st['radius'], 1);
+        const m = num(st.radius, 1);
         const v = blurred(a, `${u}[0]`, m);
         body.push(st.op === 'blur' ? `h = ${v}(xz);` : `{ float b = ${v}(xz); h = h + ${u}[1] * (h - b); }`);
       } else if (st.op === 'round') {
@@ -300,12 +300,12 @@ export function compile(land: unknown): Compiled {
         const e = bake(`er_${k2}`);
         fns.push(ball(`di_${k2}`, e, true, `${u}[0]`));
         body.push(`h = mix(h, di_${k2}(xz), ${u}[1]);`);
-        reach += 2 * num(st['radius'], 1);
+        reach += 2 * num(st.radius, 1);
       } else if (st.op === 'union') {
         const [u] = values(st);
         (st.lands ?? []).forEach((other, i) => {
           const f = landFn(other);
-          const how = st['how'] as string;
+          const how = st.how;
           body.push(
             how === 'min'
               ? `h = softMin(h, ${f}(xz), ${u}[1]);`
@@ -318,7 +318,7 @@ export function compile(land: unknown): Compiled {
         });
       } else if (['blend', 'regions', 'multiply', 'mask'].includes(st.op)) {
         const w0 = st.with?.[0];
-        const dh = w0 ? num(resolve(w0, 0, salt)['height'], 1) : 1;
+        const dh = w0 ? num(valueAt(resolve(w0, 0, salt), 'height'), 1) : 1;
         const f = landFn(st.with ?? []);
         const [u] = values(st, [dh > 0 ? dh : 1]);
         if (st.op === 'blend') body.push(`h = mix(h, ${f}(xz), ${u}[0]);`);
@@ -349,7 +349,7 @@ export function compile(land: unknown): Compiled {
         const f = landFn(st.with ?? []);
         const [u] = values(st);
         const a = baked();
-        const m = num(st['cutoff'], 1);
+        const m = num(st.cutoff, 1);
         const va = blurred(a, `${u}[0]`, m);
         const bsrc = bake(f);
         const vb = blurred(bsrc, `${u}[0]`, m);
@@ -369,7 +369,7 @@ export function compile(land: unknown): Compiled {
     });
     return close();
   };
-  const top = landFn(Array.isArray(land) ? (land as Step[]) : []);
+  const top = landFn(land);
   const last = bake(top);
   const passes: Pass[] = marks.map((m, i) => {
     const text = `${PRELUDE}uniform float uTexel; uniform vec3 uTF;\n${uniforms

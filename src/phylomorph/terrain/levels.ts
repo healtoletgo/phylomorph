@@ -2,6 +2,7 @@
 
 import { FULLSCREEN, floatLinear, locations, program } from './gl.ts';
 import { compile } from './land.ts';
+import type { Land } from './language.ts';
 import { complete, problem } from './problems.ts';
 import { COPY_W } from './scatter.ts';
 
@@ -75,7 +76,7 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
   let key = '';
   let lastUse: { notes: string[]; recompiled: boolean } = { notes: [], recompiled: false };
   /** the compiled land as programs, one per pass (recompiled only when a pass's text changed; the same land twice is compiled once); uniform values are set here */
-  const use = (land: unknown): { notes: string[]; recompiled: boolean } => {
+  const use = (land: Land): { notes: string[]; recompiled: boolean } => {
     const k = JSON.stringify(land);
     if (k === key) return { notes: lastUse.notes, recompiled: false };
     const c = compile(land);
@@ -187,7 +188,7 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
   };
   return {
     /** the compiled land baked at 256 squared over `ext` metres centred on the origin, read back: heights, row by row */
-    survey(land: unknown, ext: number): { notes: string[]; h: Float32Array; res: number; ext: number } {
+    survey(land: Land, ext: number): { notes: string[]; h: Float32Array; res: number; ext: number } {
       const u = use(land);
       const a = new Float32Array(SURVEY * SURVEY * 4);
       if (runs.length) {
@@ -201,7 +202,7 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
       return { notes: u.notes, h, res: SURVEY, ext };
     },
     /** bakes every level for this land round `at` (the eye); recompiles only when the land's structure changed. One wait at the end, so the mark is the whole stack's true time. */
-    bake(land: unknown, at: [number, number]): { notes: string[]; recompiled: boolean } {
+    bake(land: Land, at: [number, number]): { notes: string[]; recompiled: boolean } {
       const u = use(land);
       if (!runs.length) return u;
       org = at;
