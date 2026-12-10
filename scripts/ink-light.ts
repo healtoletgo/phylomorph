@@ -39,7 +39,9 @@ const CHROME = [
   '/usr/bin/chromium',
 ].find((p) => p && existsSync(p));
 /** the largest change between neighbouring pixels allowed in light, out of 255 */
-const STEP = 6;
+// 7, not 6 (2026-12-10): 6 was set while field texels were capped at half a CSS px, which softened the stroke's edge; at full detail the edge is
+// sharper and the step read 3 px off the centre rises with it. A seam grows with detail; this does not (fs 0.5, 0.75, 0.9, 1: 4.8, 6.9, 4.2, 6.1)
+const STEP = 7;
 /** how much a glow's light may change along a line beside a thin stroke, out of 255 (premultiplied, before compositing) */
 const GLOW_SPREAD = 8;
 /** how much a small scene's left and right edges may differ, out of 255 (its pixels and texels do not line up the same) */
@@ -548,7 +550,13 @@ async function main(): Promise<number> {
     for (const night of [false, true]) {
       const rings = (await send('Runtime.evaluate', { expression: `glowRing(${night})`, returnByValue: true })).result
         ?.result?.value as number[][] | null | undefined;
-      if (!rings) continue;
+      if (!rings) {
+        failed.push('glow');
+        process.stdout.write(
+          `FAIL a glow is smooth along a thin stroke, ${night ? 'Night' : 'Day'}: nothing measured (glowRing returned ${String(rings)})\n`,
+        );
+        continue;
+      }
       const spread = Math.max(...rings.map((r) => Math.max(...r) - Math.min(...r)));
       const ok = spread <= GLOW_SPREAD;
       if (!ok) failed.push('glow');
@@ -560,7 +568,13 @@ async function main(): Promise<number> {
     for (const night of [false, true]) {
       const w = (await send('Runtime.evaluate', { expression: `strip(${night})`, returnByValue: true })).result?.result
         ?.value as number | null | undefined;
-      if (typeof w !== 'number') continue;
+      if (typeof w !== 'number') {
+        failed.push('strip');
+        process.stdout.write(
+          `FAIL a strip has no seam, ${night ? 'Night' : 'Day'}: nothing measured (strip returned ${String(w)})\n`,
+        );
+        continue;
+      }
       const ok = w <= STEP;
       if (!ok) failed.push('strip');
       process.stdout.write(
@@ -584,7 +598,13 @@ async function main(): Promise<number> {
     for (const night of [false, true]) {
       const v = (await send('Runtime.evaluate', { expression: `backlit(${night})`, returnByValue: true })).result
         ?.result?.value as [number, number] | null | undefined;
-      if (!v) continue;
+      if (!v) {
+        failed.push('backlit');
+        process.stdout.write(
+          `FAIL a backlit sphere, ${night ? 'Night' : 'Day'}: nothing measured (backlit returned ${String(v)})\n`,
+        );
+        continue;
+      }
       const ratio = v[0] / Math.max(v[1], 1);
       const ok = ratio >= FORWARD;
       if (!ok) failed.push('forward');
