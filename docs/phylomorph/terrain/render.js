@@ -2,10 +2,10 @@
 // when that is not available (app.js, `?inpage`), over a MessageChannel: the same messages either way. It never touches the page: it is told what to show and says what it did.
 //   page -> renderer: init {phone}, config {config, build, seq, ...}, camera {mode, x, z, gx, gz, yaw, pitch, fov, orbit, rev, settle}, viewport {w, h, dpr, inset, hidden}, debug {id, what, args}
 //   renderer -> page: status {phase: baking | built | view | ready | error, ...}, spots {list, index, to, animate, rev}, stats {fps, tier, pinned, t1}, lost, error {text}, debug {id, result}
-import * as A from './vendor/atmosphere/atmosphere.js?v=2026-12-09T23%3A16%3A05.109Z';
-import SRC_GLSL from './sources.js?v=2026-12-09T23%3A16%3A05.109Z';
-import { OPS, vals, isRange, isNum, stepParams, nameOf } from './language.js?v=2026-12-09T23%3A16%3A05.109Z';
-import { lookAt, R_EARTH, FOV0, FOV_ORBIT } from './view.js?v=2026-12-09T23%3A16%3A05.109Z';
+import * as A from './vendor/atmosphere/atmosphere.js?v=2026-12-10T00%3A12%3A17.426Z';
+import SRC_GLSL from './sources.js?v=2026-12-10T00%3A12%3A17.426Z';
+import { OPS, vals, isRange, isNum, stepParams, nameOf } from './language.js?v=2026-12-10T00%3A12%3A17.426Z';
+import { lookAt, R_EARTH, FOV0, FOV_ORBIT } from './view.js?v=2026-12-10T00%3A12%3A17.426Z';
 
 const DEMO = 1000;
 export function start(canvas, port) {
@@ -844,7 +844,33 @@ function texel(L, u, v) {
 const groundAt = (x, z) => levelH(x, z) ?? cellH(x, z);
 const eyeAt = (x, z) => (cur?.b?.S ? Math.max(groundAt(x, z), cur.water ?? -1e9) + EYE : 100); // above the water, never in it
 function setEyes() { eye = [PL.x, eyeAt(PL.x, PL.z), PL.z]; eyeTo = [PL.gx, eyeAt(PL.gx, PL.gz), PL.gz]; }
-function standOnLevels() { if (cur?.spots) cur.spots = cur.spots.map((p) => ({ ...p, eye: [p.eye[0], eyeAt(p.eye[0], p.eye[2]), p.eye[2]] })); setEyes(); } // the levels are baked: stand on what they draw
+// a peak found on the coarse map stands a few metres down the drawn land's flank: climb the drawn ground, a texel at a time, to its top (higher than all 8 around it)
+function climb(x, z) {
+  const d = LEVELS_M[0] / LVRES;
+  let h = levelH(x, z);
+  if (h == null) return [x, z];
+  x = (Math.floor(((x - LV.org[0]) / LEVELS_M[0] + 0.5) * LVRES) + 0.5) * d + LV.org[0] - LEVELS_M[0] / 2; // to a texel centre, where the ground is the texel's own
+  z = (Math.floor(((z - LV.org[1]) / LEVELS_M[0] + 0.5) * LVRES) + 0.5) * d + LV.org[1] - LEVELS_M[0] / 2;
+  h = levelH(x, z) ?? h;
+  for (let n = 0; n < 4000; n++) {
+    let bx = x, bz = z, bh = h;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const v = levelH(x + i * d, z + j * d); if (v != null && v > bh) { bh = v; bx = x + i * d; bz = z + j * d; } }
+    if (bh === h) break;
+    x = bx; z = bz; h = bh;
+  }
+  return [x, z];
+}
+function standOnLevels() { // the levels are baked: stand on what they draw, the peak on its very top
+  if (!cur?.spots) { setEyes(); return; }
+  let moved = false, onIt = false;
+  cur.spots = cur.spots.map((p, i) => {
+    let [x, z] = [p.eye[0], p.eye[2]];
+    if (p.label.startsWith('peak')) { const [cx, cz] = climb(x, z); if (Math.hypot(cx - x, cz - z) > 0.01) { moved = true; onIt ||= spot === i && Math.hypot(PL.x - x, PL.z - z) < 1; x = cx; z = cz; } }
+    return { ...p, eye: [x, eyeAt(x, z), z] };
+  });
+  setEyes();
+  if (moved) post({ type: 'spots', list: cur.spots.map((p) => ({ label: p.label, x: p.eye[0], z: p.eye[2], water: !!p.water })), index: spot, to: onIt ? [cur.spots[spot].eye[0], cur.spots[spot].eye[2]] : null, animate: false, rev: ++REV }); // the eye on the peak goes onto its top with it
+}
 // the water level (the config's `sea`, in metres) and the places to stand that follow from it: the centre, the nearest peak, then the middle of each
 // body of water, nearest the centre first. `placed`: the page has put the eye where the config's camera says (a new config); otherwise the eye stays where it is,
 // and a place to go to is sent when the land under it changed. The page glides there; the height follows the ground by itself.
@@ -1324,7 +1350,7 @@ async function bakeLevels(c, L, org, n, X0 = GX, from = 0) {
     await fenced();
     if (k === 3 && n > 4 && !L.n) { // the first build shows the near levels as soon as they are baked, and the rest arrive after
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, L.h); gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
-      Object.assign(L, { n: 4, org, key: null, ver: L.ver + 1 }); frame();
+      Object.assign(L, { n: 4, org, key: null, ver: L.ver + 1 }); standOnLevels(); frame();
     }
   }
   gl.bindTexture(gl.TEXTURE_2D_ARRAY, L.h);
@@ -1361,6 +1387,7 @@ async function relevel() {
   if (!moved && !more) return;
   releveling = true; building = true; post({ type: 'status', phase: 'busy', text: 'distant land' });
   try { await bakeLevels(structuredClone(config), LV, moved ? o : LV.org, Math.max(n, moved ? 0 : LV.n), GX, moved ? 0 : LV.n); } catch (e) { lastError = String(e); } finally { building = false; releveling = false; post({ type: 'status', phase: 'idle', text: 'distant land' }); }
+  if (again) { const f = againFresh; again = false; againFresh = false; rebuild(f); return; } // a config that came while the levels were baking: build it now (it was only noted)
   frame();
 }
 async function build(live = false) {
