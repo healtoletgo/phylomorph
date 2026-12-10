@@ -33,6 +33,16 @@ const DRIFT_FPS = 15;
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+/** the seeded land and its text, made once for a land and seed (a config edit that leaves them alone costs no more) */
+let landFor: { land: Config['land']; seed: number; seeded: Config['land']; key: string } | null = null;
+const landOf = (c: Config) => {
+  if (!landFor || landFor.land !== c.land || landFor.seed !== c.seed) {
+    const sd = seeded(c.land, c.seed);
+    landFor = { land: c.land, seed: c.seed, seeded: sd, key: JSON.stringify(sd) };
+  }
+  return landFor;
+};
+
 const resolve = (w: Config['place'], found: Place[]): { x: number; z: number; name?: string } => {
   if (typeof w === 'string') {
     const p = found.find((q) => q.label === w);
@@ -83,6 +93,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     }
   };
   let last = null as Config | null;
+  let landKey = ''; // the last config's seeded land, as text
   let changed: Part[] = [];
   let view: View = { yaw: 0, pitch: 0, fov: 60 };
   const notes: string[] = [];
@@ -143,8 +154,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
   /** a new world: survey, then the eye, then the stack (levels round the eye, the mesh baked from them); a place is a world, so moving is a new one */
   const world = (config: Config) => {
     const sea = config.sea;
-    const land = seeded(config.land, config.seed);
-    const k = JSON.stringify(land);
+    const { seeded: land, key: k } = landOf(config);
     if (!sv || k !== svKey) {
       sv = levels.survey(land, MAP_M);
       svKey = k;
@@ -269,7 +279,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
   /** keeps the last config and records what changed against it */
   const setConfig = (config: Config): Part[] => {
     const next: [Part, unknown, unknown][] = [
-      ['land', seeded(config.land, config.seed), last && seeded(last.land, last.seed)],
+      ['land', landOf(config).key, landKey],
       ['sea', config.sea, last?.sea],
       ['place', config.place, last?.place],
       ['sky', config.sky, last?.sky],
@@ -279,6 +289,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     changed = next.filter(([, a, b]) => !last || !same(a, b)).map(([n]) => n);
     const prevSeed = last?.seed;
     last = config;
+    landKey = landOf(config).key;
     if (changed.includes('sky') || changed.includes('time') || last.seed !== prevSeed) applySky(); // the seed's sky streams too
     if (changed.includes('journey') && !changed.includes('sky') && !changed.includes('time'))
       sky.setJourney(config.journey);
