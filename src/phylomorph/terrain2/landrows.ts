@@ -292,8 +292,8 @@ export function createLand(host: HTMLElement, page: LandPage) {
     }
     if (st.off) wrap.classList.add('off');
     drag(grip, wrap, loc, k);
-    grip.onkeydown = (e) => {
-      if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    head.onkeydown = (e) => {
+      if (k === 0 || !e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
       e.preventDefault();
       const to = clamp(k + (e.key === 'ArrowUp' ? -1 : 1), 1, at(land(), loc).length - 1);
       if (to === k) return;

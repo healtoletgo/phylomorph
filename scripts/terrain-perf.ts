@@ -182,7 +182,9 @@ const runSide = (page: string, cfg: object, out: string, tag: string) =>
     );
     p.on('exit', (c) => {
       try {
-        res(JSON.parse(readFileSync(file, 'utf8')));
+        const r = JSON.parse(readFileSync(file, 'utf8')) as Side | null;
+        if (!r || !Array.isArray(r.heights)) throw new Error('no answer');
+        res(r);
       } catch {
         rej(new Error(`${tag}: no result (exit ${c})`));
       }

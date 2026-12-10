@@ -130,12 +130,18 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
       levels.bake(config.land, [at.x, at.z]);
     }
     const spots = [{ label: 'centre', x: 0, z: 0 }, ...found, { label: 'above', x: 0, z: 0 }];
-    const ground = levels.sample([...spots.map((p) => [p.x, p.z] as [number, number]), [at.x, at.z]]);
+    // the ground the eye clears: the highest point within 12 m of it (on a steep slope the rising ground ahead would otherwise pass the eye)
+    const ring: [number, number][] = [[0, 0]];
+    for (const r of [6, 12])
+      for (let a = 0; a < 8; a++) ring.push([r * Math.cos(a * 0.785398), r * Math.sin(a * 0.785398)]);
+    const around = [...spots.map((p) => [p.x, p.z] as [number, number]), [at.x, at.z] as [number, number]];
+    const hs = levels.sample(around.flatMap(([x, z]) => ring.map(([dx, dz]) => [x + dx, z + dz] as [number, number])));
+    const ground = around.map((_, i) => Math.max(...hs.slice(i * ring.length, (i + 1) * ring.length)));
     const stand = (i: number) => Math.max(ground[i] as number, sea) + EYE;
     const lake = (p: Place) => p.label.startsWith('lake');
     places = spots.map((p, i) => ({
       ...p,
-      y: p.label === 'above' ? Math.max(ground[0] as number, sea) + 2 * MAP_M : lake(p) ? sea + EYE : stand(i),
+      y: p.label === 'above' ? Math.max(ground[0] as number, sea) + 0.3 * MAP_M : lake(p) ? sea + EYE : stand(i),
     }));
     const named = places.find((p) => p.label === at.name);
     eye = [at.x, named ? named.y : stand(spots.length), at.z];
