@@ -101,3 +101,4 @@
 | 2026-12-10 | builder | aurora: no hatch or crawl at low tiers; march steps a tier knob (3 rounds) | 104,688 | 78 calls |
 | 2026-12-10 | builder | snow by area (snowline 118 m, ~20% of the ring) | 57,199 | 21 calls |
 | 2026-12-10 | builder | zoom points 1x and Life size on the band | 89,341 | 48 calls |
+| 2026-12-10 | builder | preset Meadow below the peaks, round 1 | 74,900 | 21 calls |
