@@ -7,6 +7,7 @@ import haze from './haze.glsl';
 import frag from './land.frag.glsl';
 import vert from './land.vert.glsl';
 import { LEVELS, MAT } from './levels.ts';
+import { materialColours } from './materials.ts';
 import { FAR_FROM, shadeRes } from './shade.ts';
 import { basics, noise, stars } from './sky/shader.ts';
 import waterFrag from './water.frag.glsl';
@@ -300,6 +301,7 @@ export function createMesh(
       gl.activeTexture(gl.TEXTURE0 + MATERIAL);
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, material);
       gl.uniform2f(u('uOrg'), centre[0], centre[1]);
+      gl.uniform3fv(u('uMats[0]'), materialColours());
       gl.activeTexture(gl.TEXTURE0 + AMB);
       gl.bindTexture(gl.TEXTURE_2D, skyTex.ambient);
       gl.activeTexture(gl.TEXTURE0 + CUBE);

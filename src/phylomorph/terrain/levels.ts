@@ -29,7 +29,7 @@ const WIDE = [
   { ext: 600000, res: 256 },
 ];
 export const LEVELS = [...NEAR.reverse(), ...WIDE];
-/** the material: one RGBA8 texture array, a layer a level, MAT squared each (128: half the smallest level; a texel averages its relief as variance) with mips (R: relief, the slope variance over 4 as a fourth root, so 8 bits reach both a smooth and a rough ground; G rock, B snow, A spare: stage 5 fills them). One size for every layer so that one texture unit holds them all */
+/** the material: one RGBA8 texture array, a layer a level, MAT squared each (128: half the smallest level; a texel averages its relief as variance) with mips (R: relief, the slope variance over 4 as a fourth root, so 8 bits reach both a smooth and a rough ground; G rock, B snow: coverage, soil the rest, each a mean over its texels; A spare). One size for every layer so that one texture unit holds them all */
 export const MAT = 128;
 
 export type Levels = ReturnType<typeof createLevels>;
@@ -46,14 +46,14 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
     );
     throw new Error('multiple render targets are not available');
   }
-  // relief, a level's own: the land's bake writes it as its second output, here (R8, the level's size, shared by the levels of a size: each is read before the next is baked)
+  // relief and coverage, a level's own: the land's bake writes them as its second output, here (RGBA8: R the relief's fourth root, G rock, B snow; the level's size, shared by the levels of a size: each is read before the next is baked)
   const reliefs = new Map<number, WebGLTexture>();
   const reliefOf = (r: number): WebGLTexture => {
     let t = reliefs.get(r);
     if (!t) {
       t = made(gl.createTexture(), 'texture');
       gl.bindTexture(gl.TEXTURE_2D, t);
-      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R8, r, r);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, r, r);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
       reliefs.set(r, t);
@@ -102,8 +102,10 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
     `#version 300 es
 precision highp float; precision highp int; uniform sampler2D uSrc; uniform int uN; out vec4 o;
 void main() { ivec2 b = ivec2(gl_FragCoord.xy) * uN; float s = 0.0;
-  for (int j = 0; j < 8; j++) { if (j >= uN) break; for (int i = 0; i < 8; i++) { if (i >= uN) break; float q = texelFetch(uSrc, b + ivec2(i, j), 0).x; q *= q; s += q * q; } }
-  o = vec4(sqrt(sqrt(s / float(uN * uN))), 0.0, 0.0, 0.0); }`,
+  vec2 c = vec2(0.0);
+  for (int j = 0; j < 8; j++) { if (j >= uN) break; for (int i = 0; i < 8; i++) { if (i >= uN) break; vec3 t = texelFetch(uSrc, b + ivec2(i, j), 0).xyz; float q = t.x * t.x; s += q * q; c += t.yz; } }
+  float n = float(uN * uN);
+  o = vec4(sqrt(sqrt(s / n)), c / n, 0.0); }`,
     'material',
   );
   const downLoc = locations(gl, down);
@@ -120,11 +122,11 @@ void main() { ivec2 b = ivec2(gl_FragCoord.xy) * uN; float s = 0.0;
     gl.bindVertexArray(vao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
-  const build = (glsl: string): WebGLProgram =>
+  const build = (glsl: string, named: boolean): WebGLProgram =>
     program(
       gl,
       FULLSCREEN,
-      `#version 300 es\nprecision highp float; precision highp int;\nuniform vec2 uOrg; uniform float uExt, uRes; layout(location = 0) out vec4 o; layout(location = 1) out vec4 o1;\n${glsl}\nvoid main() { vec2 xz = (gl_FragCoord.xy / uRes - 0.5) * uExt + uOrg; gXZ = xz; gRelief = 0.0; float h = land(xz); o = vec4(h, gRelief, 0.0, 1.0); o1 = vec4(sqrt(sqrt(clamp(gRelief, 0.0, 4.0) / 4.0)), 0.0, 0.0, 1.0); }`,
+      `#version 300 es\nprecision highp float; precision highp int;\nuniform vec2 uOrg; uniform float uExt, uRes; layout(location = 0) out vec4 o; layout(location = 1) out vec4 o1;\n${glsl}\nvoid main() { vec2 xz = (gl_FragCoord.xy / uRes - 0.5) * uExt + uOrg; gXZ = xz; gRelief = 0.0;${named ? ' gMP = xz; gMat = vec2(0.0);' : ''} float h = land(xz);${named ? ' vec2 m = clamp(gMat, 0.0, 1.0);' : ' vec2 m = vec2(0.0);'} o = vec4(h, gRelief, m); o1 = vec4(sqrt(sqrt(clamp(gRelief, 0.0, 4.0) / 4.0)), m, 1.0); }`,
       'land',
     );
   /** a fine level's program: the level above read by a bicubic (Catmull-Rom: no crease where its texels meet), plus the land's tail, the octaves this level can show and the one above could not */
@@ -150,9 +152,10 @@ float prevAt(vec2 xz) {
 void main() {
   vec2 xz = (gl_FragCoord.xy / uRes - 0.5) * uExt + uOrg; gXZ = xz; gRelief = 0.0; gUp = vec4(uOrg, uPExt, uPRes);
   float h = prevAt(xz) + land(xz);
-  float s = textureLod(uMat, vec3((xz - uOrg) / uPExt + 0.5, uAbove), 0.0).x; // the level above's relief (its fourth root), less what the tail's octaves added here made shape
+  vec3 a = textureLod(uMat, vec3((xz - uOrg) / uPExt + 0.5, uAbove), 0.0).xyz; // the level above's relief (its fourth root), less what the tail's octaves added here made shape; and its coverage, which is this level's (the tail's rock is placed by a test that is smooth over metres)
+  float s = a.x;
   float v = max(4.0 * s * s * s * s + gRelief, 0.0);
-  o = vec4(h, v, 0.0, 1.0); o1 = vec4(sqrt(sqrt(clamp(v, 0.0, 4.0) / 4.0)), 0.0, 0.0, 1.0);
+  o = vec4(h, v, a.yz); o1 = vec4(sqrt(sqrt(clamp(v, 0.0, 4.0) / 4.0)), a.yz, 1.0);
 }`,
       'land fine',
     );
@@ -184,6 +187,7 @@ void main() {
   let reach = 0;
   let scTex = new Map<number, WebGLTexture[]>(); // a scatter's textures: its copies, its bins
   let key = '';
+  let material = false; // the land names a material: its temporary textures carry the coverage too
   let scales: Scale[] = [];
   let lastUse: { notes: string[]; recompiled: boolean } = { notes: [], recompiled: false };
   const cut = new Set<number>(); // the levels whose margin was cut, for this land
@@ -195,11 +199,27 @@ void main() {
     scales = c.scales;
     cut.clear();
     const next = c.passes.map((p) => p.glsl);
+    if (c.material !== material) {
+      // the temporary textures are another format: free them, the next pass makes new ones
+      for (const es of pool.values())
+        for (const e of es) {
+          gl.deleteTexture(e.t);
+          gl.deleteFramebuffer(e.fb);
+        }
+      pool.clear();
+    }
+    material = c.material;
     const recompiled = next.join('\u0000') !== texts.join('\u0000');
     if (recompiled) {
       for (const r of runs) gl.deleteProgram(r.prog); // the replaced programs go
+      const units = gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS) as number;
       runs = c.passes.map((p) => {
-        const prog = build(p.glsl);
+        if (p.reads.length + 2 * p.scatters.length > units) {
+          const text = `the land is too deep for this device: a pass reads ${p.reads.length} earlier passes and ${p.scatters.length} scatters (${p.reads.length + 2 * p.scatters.length} textures; the device has ${units} units)`;
+          problem(text);
+          throw new Error(text);
+        }
+        const prog = build(p.glsl, c.material);
         return {
           prog,
           reads: p.reads,
@@ -239,8 +259,8 @@ void main() {
       r.scatters.forEach((id, i) => {
         const x = c.scatters.find((y) => y.n === id);
         if (!x) throw new Error(`levels: a pass reads scatter ${id}, which the compiler did not make`);
-        gl.uniform1i(r.loc(`sct_${id}`), 8 + 2 * i);
-        gl.uniform1i(r.loc(`scb_${id}`), 9 + 2 * i);
+        gl.uniform1i(r.loc(`sct_${id}`), r.reads.length + 2 * i); // after the textures of the earlier passes it reads
+        gl.uniform1i(r.loc(`scb_${id}`), r.reads.length + 1 + 2 * i);
         gl.uniform4f(r.loc(`uSc_${id}`), ...x.geom);
         gl.uniform2f(r.loc(`uScG_${id}`), x.gx, x.gz);
       });
@@ -252,7 +272,7 @@ void main() {
     return lastUse;
   };
   // temporary textures for the passes that are not the last, by size, reused
-  const pool = new Map<number, { t: WebGLTexture; fb: WebGLFramebuffer }[]>();
+  const pool = new Map<number, { t: WebGLTexture; fb: WebGLFramebuffer }[]>(); // by size; cleared when the land starts or stops naming a material
   const grab = (r: number, used: { t: WebGLTexture; fb: WebGLFramebuffer }[]) => {
     const free = pool.get(r) ?? [];
     pool.set(r, free);
@@ -260,7 +280,7 @@ void main() {
     if (!e) {
       const t = made(gl.createTexture(), 'texture');
       gl.bindTexture(gl.TEXTURE_2D, t);
-      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG32F, r, r); // R the height, G its relief (the slope variance)
+      gl.texStorage2D(gl.TEXTURE_2D, 1, material ? gl.RGBA32F : gl.RG32F, r, r); // R the height, G its relief (the slope variance); with a material, B rock and A snow
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, linear);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, linear);
       const fb = made(gl.createFramebuffer(), 'framebuffer');
@@ -296,9 +316,9 @@ void main() {
       });
       run.scatters.forEach((id, k) => {
         const [tc, tb] = scTex.get(id) as WebGLTexture[];
-        gl.activeTexture(gl.TEXTURE8 + 2 * k);
+        gl.activeTexture(gl.TEXTURE0 + run.reads.length + 2 * k);
         gl.bindTexture(gl.TEXTURE_2D, tc as WebGLTexture);
-        gl.activeTexture(gl.TEXTURE9 + 2 * k);
+        gl.activeTexture(gl.TEXTURE0 + run.reads.length + 1 + 2 * k);
         gl.bindTexture(gl.TEXTURE_2D, tb as WebGLTexture);
       });
       gl.uniform2f(run.loc('uOrg'), at[0], at[1]);
@@ -434,6 +454,7 @@ void main() {
     material: mat,
     bytes: () => LEVELS.reduce((s, l) => s + l.res * l.res * 4, 0),
     /** the material array's bytes (layers with mips), and the shared relief targets */
-    materialBytes: () => MAT * MAT * 4 * (4 / 3) * LEVELS.length + [...reliefs.keys()].reduce((s, r) => s + r * r, 0),
+    materialBytes: () =>
+      MAT * MAT * 4 * (4 / 3) * LEVELS.length + [...reliefs.keys()].reduce((s, r) => s + r * r * 4, 0),
   };
 }

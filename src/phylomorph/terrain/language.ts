@@ -305,6 +305,11 @@ export const OPS = {
   },
 } as const satisfies Record<string, OpDef>;
 
+/** what the ground is: a step's `material` is one of these words (an empty land is soil); the scene's `materials` table (materials.ts) gives each its colour */
+export const MATERIALS = ['soil', 'rock', 'snow'] as const;
+export type MaterialName = (typeof MATERIALS)[number];
+export const isMaterial = (x: unknown): x is MaterialName => MATERIALS.includes(x as MaterialName);
+
 export type Op = keyof typeof OPS;
 type ParamOf<K extends Op> = (typeof OPS)[K]['params'][number];
 type ValueOf<P> = P extends Choice<string, infer O> ? O : P extends Num ? number | Range : never;
@@ -313,6 +318,8 @@ type StepOf<K extends Op> = {
   op: K;
   seed?: number;
   off?: boolean;
+  /** what the step's result is made of (any op): see MATERIALS */
+  material?: MaterialName;
   with?: Land[];
 } & { [P in ParamOf<K> as P['n']]?: ValueOf<P> };
 /** a step: one shape for each op, told apart by its `op` */

@@ -6,7 +6,19 @@ import cells from './cells.glsl';
 import cone from './cone.glsl';
 import flat from './flat.glsl';
 import island from './island.glsl';
-import { isRange, type Land, type Num, opOf, type Step, setValue, stepParams, valueAt, valueIn } from './language.ts';
+import {
+  isMaterial,
+  isRange,
+  type Land,
+  MATERIALS,
+  type Num,
+  opOf,
+  type Step,
+  setValue,
+  stepParams,
+  valueAt,
+  valueIn,
+} from './language.ts';
 import { rngOf } from './math.ts';
 import noise from './noise.glsl';
 import resolved from './resolved.glsl';
@@ -25,10 +37,18 @@ export type Compiled = {
   scales: Scale[];
   /** the fine levels' program: `land(xz)` is the land's tail, its octaves a sample `footprint` wide shows and one `footprintAbove` wide did not; `names` the land's uniforms it declares */
   fine: { glsl: string; names: string[] };
+  /** the land says a material somewhere: its passes carry the coverage (a rock and a snow share, in zw of each baked texture) and the final pass writes it */
+  material: boolean;
 };
 export type Scale = { op: string; m: number };
 /** how many copies the scatter's shader reads for one point (its loop's end) */
 const MAX_COPIES_READ = 4096;
+
+/** the material's side of the prelude, only for a land that names a material (the others compile to exactly what they did): gMat is the coverage (rock, snow) of the land being evaluated at gMP; every write is where xz == gMP, as the relief's are where xz == gXZ */
+export const MAT_PRELUDE = `vec2 gMat = vec2(0.0); vec2 gMP = vec2(1e30);
+`;
+const usesMaterial = (land: Land): boolean =>
+  land.some((st) => !st.off && (st.material !== undefined || (st.with ?? []).some(usesMaterial)));
 
 const SOURCES: Record<string, string> = { cells, cone, flat, island, noise };
 // what the shared pieces of a step file read (the page's own prelude, as constants: a bake is over metres, its footprint is one texel of them)
@@ -179,6 +199,10 @@ export function compile(land: Land, texel = 1000 / 1024): Compiled {
   const note = (s: string) => {
     if (!notes.includes(s)) notes.push(s);
   };
+  const mat = usesMaterial(land);
+  const prelude = mat ? PRELUDE + MAT_PRELUDE : PRELUDE;
+  /** a statement that evaluates another land (which leaves its own material in gMat) keeps this land's material */
+  const keep = (code: string): string => (mat ? `{ vec2 m0 = gMat; ${code} gMat = m0; }` : code);
   const scales: Scale[] = []; // the blurs and balls: their metres, for the levels to say where a texel is wider
   /** a number (a range's middle); an absent one is the default, a present one that is not a number is said, with `what` */
   const num = (x: unknown, dflt: number, what: string): number => {
@@ -221,7 +245,7 @@ export function compile(land: Land, texel = 1000 / 1024): Compiled {
   };
   const landFn = (list: Step[]): string => {
     depth++;
-    let body: string[] = ['float h = 0.0;'];
+    let body: string[] = ['float h = 0.0;', ...(mat ? ['if (xz == gMP) gMat = vec2(0.0);'] : [])]; // an empty land is soil
     let bandNoise = -1; // this land is one noise or cells under masks (its tail): the source's number
     let bandOk = true;
     // the land's tail (the top land only): its last live steps that add a land by sum (a union's, or a replace's by its test); the fine levels compute these alone
@@ -243,7 +267,7 @@ export function compile(land: Land, texel = 1000 / 1024): Compiled {
     // the land so far, baked: later steps read it as T_id
     const baked = (): number => {
       const id = bake(close());
-      body = [`float h = T_${id}(xz);`];
+      body = [`float h = T_${id}(xz);`, ...(mat ? [`if (xz == gMP) gMat = TM_${id}(xz);`] : [])];
       return id;
     };
     list.forEach((st0, k) => {
@@ -356,9 +380,17 @@ export function compile(land: Land, texel = 1000 / 1024): Compiled {
     if (best < 0) break;
     vec4 c = texelFetch(sct_${n}, ivec2(s[best], 0), 0); s[best]++;
     vec2 d = xz - c.xy; if (dot(d, d) > reach * reach) continue;
-    setv_${n}(int(c.z));
+    setv_${n}(int(c.z));${
+      mat
+        ? `
+    vec2 cur = gMat, sp = gMP; if (xz == gMP) gMP = d;
     float b = ${wl}(d);
-    if (${u}[2] > 0.5) a += b; else if (b > 0.0) a = softMax(a, b, ${u}[3]);
+    vec2 cm = gMat; gMP = sp; gMat = cur;
+    if (${u}[2] > 0.5) a += b; else if (b > 0.0) { if (xz == gMP) gMat = mix(gMat, cm, 1.0 - clamp(0.5 + 0.5 * (a - b) / max(${u}[3], 1e-4), 0.0, 1.0)); a = softMax(a, b, ${u}[3]); }`
+        : `
+    float b = ${wl}(d);
+    if (${u}[2] > 0.5) a += b; else if (b > 0.0) a = softMax(a, b, ${u}[3]);`
+    }
   }
   return a; }
 `,
@@ -406,44 +438,66 @@ export function compile(land: Land, texel = 1000 / 1024): Compiled {
           const f = landFn(other);
           const how = st.how;
           if (depth === 1 && k >= tailFrom && how === 'sum') tailPieces.push({ f });
-          body.push(
-            how === 'min'
-              ? `h = softMin(h, ${f}(xz), ${u}[1]);`
-              : how === 'sum'
-                ? `h = h + ${f}(xz);`
-                : how === 'mean'
-                  ? `h = h * ${(i + 1) / (i + 2)} + ${f}(xz) * ${1 / (i + 2)};`
-                  : `h = softMax(h, ${f}(xz), ${u}[1]);`,
-          );
+          const chooses = how === 'min' || how === 'max' || how === undefined; // the soft winner's share of the other land is the weight of its material
+          if (mat && chooses) {
+            const sign = how === 'min' ? '-' : '+';
+            body.push(
+              `{ vec2 m0 = gMat; float ho = ${f}(xz); float s = clamp(0.5 ${sign} 0.5 * (h - ho) / max(${u}[1], 1e-4), 0.0, 1.0); gMat = mix(gMat, m0, s); h = ${how === 'min' ? 'softMin' : 'softMax'}(h, ho, ${u}[1]); }`,
+            );
+          } else
+            body.push(
+              keep(
+                how === 'min'
+                  ? `h = softMin(h, ${f}(xz), ${u}[1]);`
+                  : how === 'sum'
+                    ? `h = h + ${f}(xz);`
+                    : how === 'mean'
+                      ? `h = h * ${(i + 1) / (i + 2)} + ${f}(xz) * ${1 / (i + 2)};`
+                      : `h = softMax(h, ${f}(xz), ${u}[1]);`,
+              ),
+            );
         });
       } else if (['blend', 'regions', 'multiply', 'mask'].includes(st.op)) {
         const w0 = st.with?.[0]?.[0];
         const dh = w0 ? num(valueAt(drawRanges(w0, 0, salt), 'height'), 1, 'height') : 1;
         const f = landFn(st.with?.[0] ?? []);
         const [u] = uniformsOf(st, [dh > 0 ? dh : 1]);
-        if (st.op === 'blend') body.push(`h = mix(h, ${f}(xz), ${u}[0]);`);
-        else if (st.op === 'multiply') body.push(`h = h * mix(1.0, ${f}(xz) / ${u}[11], ${u}[0]);`);
+        if (st.op === 'blend')
+          body.push(
+            mat
+              ? `{ vec2 m0 = gMat; float ho = ${f}(xz); gMat = mix(m0, gMat, ${u}[0]); h = mix(h, ho, ${u}[0]); }`
+              : `h = mix(h, ${f}(xz), ${u}[0]);`,
+          );
+        else if (st.op === 'multiply') body.push(keep(`h = h * mix(1.0, ${f}(xz) / ${u}[11], ${u}[0]);`));
         else if (st.op === 'mask') {
           const a = baked();
           const v = blurred(a, '50.0', 50);
-          body.push(`{ float s = ${v}(xz); h = s + (h - s) * mix(1.0, ${f}(xz) / ${u}[11], ${u}[0]); }`);
+          body.push(keep(`{ float s = ${v}(xz); h = s + (h - s) * mix(1.0, ${f}(xz) / ${u}[11], ${u}[0]); }`));
         } else
           body.push(
             `{ vec2 q = xz / ${u}[0] * 3.0 + ${u}[10] * vec2(7.13, 3.71); float n = 0.6 * vnoiseM(q) + 0.3 * vnoiseM(q * 2.1 + 7.0) + 0.1 * vnoiseM(q * 4.3 + 3.0);` +
-              ` float t = 0.5 + (0.5 - ${u}[1]) * 0.4; h = mix(h, ${f}(xz), smoothstep(t - ${u}[2], t + ${u}[2], n)); }`,
+              ` float t = 0.5 + (0.5 - ${u}[1]) * 0.4;` +
+              (mat
+                ? ` float w = smoothstep(t - ${u}[2], t + ${u}[2], n); vec2 m0 = gMat; float ho = ${f}(xz); gMat = mix(m0, gMat, w); h = mix(h, ho, w); }`
+                : ` h = mix(h, ${f}(xz), smoothstep(t - ${u}[2], t + ${u}[2], n)); }`),
           );
       } else if (st.op === 'carve') {
         const f = landFn(st.with?.[0] ?? []);
         const [u] = uniformsOf(st);
-        body.push(`h = h - ${u}[0] * max(${f}(xz), 0.0);`);
+        body.push(keep(`h = h - ${u}[0] * max(${f}(xz), 0.0);`));
       } else if (st.op === 'warp') {
         // taps: the other land's slope is four evaluations, the land so far one, at the shifted place
         const f = landFn(st.with?.[0] ?? []);
         const [u] = uniformsOf(st);
-        const pre = close();
+        const preFn = close();
         body = [
           `float e = footprint; vec2 g = vec2(${f}(xz + vec2(e, 0.0)) - ${f}(xz - vec2(e, 0.0)), ${f}(xz + vec2(0.0, e)) - ${f}(xz - vec2(0.0, e))) / (2.0 * e);`,
-          `float h = ${pre}(xz + ${u}[0] * g);`,
+          ...(mat
+            ? [
+                `vec2 sp = xz + ${u}[0] * g, mp = gMP; if (xz == gMP) gMP = sp;`, // the land so far is read at the shifted place: its material is there
+                `float h = ${preFn}(sp); gMP = mp;`,
+              ]
+            : [`float h = ${preFn}(xz + ${u}[0] * g);`]),
         ];
       } else if (st.op === 'detail') {
         const f = landFn(st.with?.[0] ?? []);
@@ -453,7 +507,10 @@ export function compile(land: Land, texel = 1000 / 1024): Compiled {
         const va = blurred(a, `${u}[0]`, m);
         const bsrc = bake(f);
         const vb = blurred(bsrc, `${u}[0]`, m);
-        body = [`float h = ${va}(xz) + (T_${bsrc}(xz) - ${vb}(xz)) * ${u}[1];`];
+        body = [
+          `float h = ${va}(xz) + (T_${bsrc}(xz) - ${vb}(xz)) * ${u}[1];`,
+          ...(mat ? [`if (xz == gMP) gMat = TM_${a}(xz);`] : []), // this land's material
+        ];
       } else if (st.op === 'replace') {
         const f = landFn(st.with?.[0] ?? []);
         const [u] = uniformsOf(st);
@@ -465,9 +522,16 @@ export function compile(land: Land, texel = 1000 / 1024): Compiled {
           `  float deg = degrees(atan(length(g))), ws = 1.0 + ${u}[2] * 30.0, wh = 1.0 + ${u}[2] * 120.0;`,
           `  float ts = ${u}[0] >= 90.0 ? 0.0 : smoothstep(${u}[0] - ws, ${u}[0] + ws, deg), th = ${u}[1] >= 8000.0 ? 0.0 : smoothstep(${u}[1] - wh, ${u}[1] + wh, ${v}(xz));`,
           st.how === 'sum'
-            ? `  float w = max(ts, th); if (w > 0.0) { float r0 = gRelief; gRelief = 0.0; h += w * ${f}(xz); gRelief = r0 + w * gRelief; } }`
-            : `  float w = max(ts, th); float r0 = gRelief; gRelief = 0.0; h = mix(h, ${f}(xz), w); gRelief = mix(r0, gRelief, w); }`,
+            ? `  float w = max(ts, th); if (w > 0.0) { float r0 = gRelief; gRelief = 0.0; ${mat ? 'vec2 m0 = gMat; ' : ''}h += w * ${f}(xz); gRelief = r0 + w * gRelief;${mat ? ' gMat = mix(m0, gMat, w);' : ''} } }`
+            : `  float w = max(ts, th); float r0 = gRelief; gRelief = 0.0; ${mat ? `vec2 m0 = gMat; float ho = ${f}(xz); gMat = mix(m0, gMat, w); h = mix(h, ho, w);` : `h = mix(h, ${f}(xz), w);`} gRelief = mix(r0, gRelief, w); }`,
         );
+      }
+      // what the step makes: its result is that material (written last, over whatever a merge mixed in)
+      if (st.material !== undefined) {
+        const word = isMaterial(st.material) ? st.material : 'soil';
+        if (word !== st.material)
+          note(`${st.op}: material '${String(st.material)}' is not one of ${MATERIALS.join(', ')}: used soil`);
+        body.push(`if (xz == gMP) gMat = vec2(${word === 'rock' ? 1 : 0}.0, ${word === 'snow' ? 1 : 0}.0);`);
       }
     });
     const name = close();
@@ -545,12 +609,12 @@ export function compile(land: Land, texel = 1000 / 1024): Compiled {
           `the ${x.op} of seed ${x.seed} makes sizes down to ${Number(x.finest.toPrecision(3))} m, but it is not in the land's tail (a sum of ${x.op} under a mask or a test as the last steps): below ${Number((2 * texel).toPrecision(3))} m it is not drawn`,
         );
     return {
-      glsl: `${PRELUDE}uniform float footprint, footprintAbove;\n${tests.length ? 'float prevAt(vec2 xz);\n' : ''}${decl}\n${code}`,
+      glsl: `${prelude}uniform float footprint, footprintAbove;\n${tests.length ? 'float prevAt(vec2 xz);\n' : ''}${decl}\n${code}`,
       names: used.map((n) => `u_${n}`),
     };
   };
   const passes: Pass[] = marks.map((m, i) => {
-    const text = `${PRELUDE}uniform float footprint; uniform vec3 uTF;\n${uniforms
+    const text = `${prelude}uniform float footprint; uniform vec3 uTF;\n${uniforms
       .slice(0, m.nuni)
       .map(([n]) =>
         n.startsWith('U_') ? `uniform float ${n}[128]; float ${n.slice(2)}[16];` : `uniform float ${n}[16];`,
@@ -565,7 +629,9 @@ export function compile(land: Land, texel = 1000 / 1024): Compiled {
     const samplers = reads.map(
       (r) =>
         `uniform sampler2D t_${r}; float TH_${r}(vec2 xz) { return texture(t_${r}, (xz - uTF.xy) / uTF.z + 0.5).x; }
-float T_${r}(vec2 xz) { vec2 t = texture(t_${r}, (xz - uTF.xy) / uTF.z + 0.5).xy; if (xz == gXZ) gRelief += t.y; return t.x; }`,
+float T_${r}(vec2 xz) { vec2 t = texture(t_${r}, (xz - uTF.xy) / uTF.z + 0.5).xy; if (xz == gXZ) gRelief += t.y; return t.x; }${
+          mat ? `\nvec2 TM_${r}(vec2 xz) { return texture(t_${r}, (xz - uTF.xy) / uTF.z + 0.5).zw; }` : ''
+        }`,
     );
     return {
       glsl: `${text}${scs.join('\n')}\n${samplers.join('\n')}\n${code}`,
@@ -575,5 +641,5 @@ float T_${r}(vec2 xz) { vec2 t = texture(t_${r}, (xz - uTF.xy) / uTF.z + 0.5).xy
       uniforms: m.nuni,
     };
   });
-  return { passes, uniforms, notes, reach, scatters, scales, fine: finePass() };
+  return { passes, uniforms, notes, reach, scatters, scales, fine: finePass(), material: mat };
 }

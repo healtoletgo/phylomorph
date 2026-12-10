@@ -5,19 +5,21 @@ in float vA;
 in vec3 vP;
 uniform vec2 uOrg;
 uniform sampler2D uAmb; // the sky's light, 3x1 linear: sky, ground, horizon (from the sky cube's coarse mips)
+uniform vec3 uMats[3]; // the scene's materials as linear albedo: soil, rock, snow (materials.ts)
 out vec4 o;
 
 vec4 grab(int k, vec2 xz, float footprint) {
   return lv(k, (xz - uOrg) / EXT[k] + 0.5, max(0.0, log2(footprint * SRES[k] / EXT[k])));
 }
-// relief: the slope variance of the bumps the level could not show (the material's R, a fourth root; mips average it), blended between levels as the shade is
-float reliefAt(int k, vec2 xz, float footprint, float m) {
-  float r = textureLod(uM, vec3((xz - uOrg) / EXT[k] + 0.5, float(k)), max(0.0, log2(footprint * MAT_RES / EXT[k]))).x;
+// the material texture: x the relief (the slope variance of the bumps the level could not show, a fourth root), y the rock's coverage, z the snow's (soil the rest); mips average them.
+// Blended between levels as the shade is
+vec3 materialAt(int k, vec2 xz, float footprint, float m) {
+  vec3 r = textureLod(uM, vec3((xz - uOrg) / EXT[k] + 0.5, float(k)), max(0.0, log2(footprint * MAT_RES / EXT[k]))).xyz;
   if (k < NL - 1) {
     float w = smoothstep(0.3 * EXT[k], 0.45 * EXT[k], m);
-    if (w > 0.0) r = mix(r, textureLod(uM, vec3((xz - uOrg) / EXT[k + 1] + 0.5, float(k + 1)), max(0.0, log2(footprint * MAT_RES / EXT[k + 1]))).x, w);
+    if (w > 0.0) r = mix(r, textureLod(uM, vec3((xz - uOrg) / EXT[k + 1] + 0.5, float(k + 1)), max(0.0, log2(footprint * MAT_RES / EXT[k + 1]))).xyz, w);
   }
-  return 4.0 * r * r * r * r;
+  return r;
 }
 // the sun on ground whose bumps (slope variance `var`) are too small to draw: Oren-Nayar's diffuse (the bumps flatten the light: darker on the lit side of a low sun, brighter where the view looks
 // back toward it) and the bumps' own shadow on each other, which grows as the sun nears the ground's plane. With no variance it is Lambert's max(n.l, 0), as before; the sun and the sky decide how much of it shows.
@@ -50,8 +52,10 @@ void main() {
   }
   vec3 n = vec3(s.x, sqrt(max(0.0, 1.0 - s.x * s.x - s.y * s.y)), s.y);
   n = normalize(n);
-  vec3 alb = vec3(0.14);
-  float rel = reliefAt(k, vXZ, footprint, m);
+  vec3 mt = materialAt(k, vXZ, footprint, m);
+  float rel = 4.0 * mt.x * mt.x * mt.x * mt.x;
+  vec2 cov = clamp(mt.yz, 0.0, 1.0); cov /= max(1.0, cov.x + cov.y);
+  vec3 alb = uMats[0] * (1.0 - cov.x - cov.y) + uMats[1] * cov.x + uMats[2] * cov.y; // what the ground is: coverage times the scene's colours
   float sun = lit(n, uSun, normalize(-vP), rel) * s.z, cav = s.w;
   float sky = 0.5 + 0.5 * n.y, skyAO = 0.75 + 0.35 * cav;
   vec3 fillDir = normalize(vec3(-uSun.x, 0.4, -uSun.z));

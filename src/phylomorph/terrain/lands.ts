@@ -59,8 +59,18 @@ const ROCK: Step = {
       octaves: 2,
       gain: 0.25,
       height: 0.8,
+      material: 'rock',
     },
   ],
+};
+/** snow on the highest fifth of the ring's mountains: their peaks stand at most 396 m (the curve's height), so from 317 m up, with a soft edge of 25 m; the hill at the middle is 73 m. A land of snow at height 0 summed in by the height test (`replace`), written after the rock: the snow covers it */
+const SNOW: Step = {
+  op: 'replace',
+  slope: 90,
+  height: 317,
+  softness: 0.2,
+  how: 'sum',
+  with: [{ op: 'flat', level: 0, material: 'snow' }],
 };
 const hillOn = (ground: Step[]): Step[] => [...ground, { op: 'union', how: 'sum', softness: 0, lands: HILL }];
 
@@ -69,7 +79,7 @@ export const LANDS: Preset[] = [
     name: 'Hill in the middle of mountains',
     config: {
       version: 6,
-      land: [...hillOn([...MOUNTAINS, { op: 'multiply', strength: 1, with: RING }]), ROCK],
+      land: [...hillOn([...MOUNTAINS, { op: 'multiply', strength: 1, with: RING }]), ROCK, SNOW],
       sea: -100,
     },
   },

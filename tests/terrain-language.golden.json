@@ -142,7 +142,24 @@
                 "sharpness": 0.9,
                 "octaves": 2,
                 "gain": 0.25,
-                "height": 0.8
+                "height": 0.8,
+                "material": "rock"
+              }
+            ]
+          ]
+        },
+        {
+          "op": "replace",
+          "slope": 90,
+          "height": 317,
+          "softness": 0.2,
+          "how": "sum",
+          "with": [
+            [
+              {
+                "op": "flat",
+                "level": 0,
+                "material": "snow"
               }
             ]
           ]
@@ -170,9 +187,9 @@
         "tail: the noise of seed 11 (70 m down to 0.137 m) is the land's last step summed under a mask: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m)",
         "tail: the cells of seed 3 (1.5 m down to 0.75 m) is summed where the land is steep or high: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m), where the level above is steep or high"
       ],
-      "reach": 168,
-      "passes": 9,
-      "hash": "1ee30ccfd272b107f6364e2f2a1af0406c48a1ec"
+      "reach": 258,
+      "passes": 11,
+      "hash": "534c1ce81439b6a2d7c504960c5a5cbf2e94aa0c"
     }
   },
   "preset: Hill in the middle of an ocean": {

@@ -68,6 +68,7 @@ function fill(raw: Step): Step {
   const d = op(raw);
   const out = blank(raw.op);
   if (d.seeded || raw.seed !== undefined) out.seed = raw.seed ?? 0;
+  if (raw.material !== undefined) out.material = raw.material;
   for (const q of d.params) setValue(out, q, valueIn(raw, q) ?? q.def);
   if (d.multi) out.with = (raw.with ?? [DEFAULT_WITH]).map((l) => l.map(fill));
   else if (d.group === 'merge') out.with = [(raw.with?.[0] ?? DEFAULT_WITH_OF[raw.op] ?? DEFAULT_WITH).map(fill)];
