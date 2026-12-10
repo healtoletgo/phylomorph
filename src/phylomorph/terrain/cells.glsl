@@ -11,16 +11,18 @@ vec2 chash2(vec2 c, float seed) {
 }
 // blocks: each cell a flat face with its own height and tilt; sharpness rounds the edge (0 wide and soft, 1 sharp); a crack where F2-F1 is near 0 (granite and gneiss, weathered blocks).
 // One octave, in cell units (p already holds the seed's and the octave's shift); the result is about -1..1 of the height.
-float cellsOne(vec2 p, float mode, float jit, float sharp) {
+float cellsOne(vec2 p, float mode, float jit, float sharp, float fp) {
   vec2 ip = floor(p), f = p - ip;
   float f1 = 8.0, f2 = 8.0, hc = 0.0, num = 0.0, den = 0.0;
-  vec2 oc = vec2(0.0), tc = vec2(0.5);
+  vec2 oc = vec2(0.0), tc = vec2(0.5), oc2 = vec2(0.0), tc2 = vec2(0.5), ot = vec2(0.5);
+  float hc2 = 0.0;
   float k = mix(6.0, 80.0, sharp);
   for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) {
     vec2 g = vec2(float(i), float(j)), h = chash2(ip + g, uSeed);
     vec2 o = g + 0.5 + jit * (h - 0.5);
     float d = length(o - f), cellH = chash2(ip + g + 91.0, uSeed + 3.0).x;
-    if (d < f1) { f2 = f1; f1 = d; hc = cellH; oc = o; if (mode > 3.5) tc = chash2(ip + g + 53.0, uSeed + 7.0); } else if (d < f2) f2 = d;
+    if (mode > 3.5) ot = chash2(ip + g + 53.0, uSeed + 7.0);
+    if (d < f1) { f2 = f1; hc2 = hc; oc2 = oc; tc2 = tc; f1 = d; hc = cellH; oc = o; tc = ot; } else if (d < f2) { f2 = d; hc2 = cellH; oc2 = o; tc2 = ot; }
     float w = exp(-k * d * d);
     num += w * cellH; den += w;
   }
@@ -30,10 +32,12 @@ float cellsOne(vec2 p, float mode, float jit, float sharp) {
   else if (mode < 2.5) r = num / max(den, 1e-6);
   else if (mode < 3.5) r = max(1.0 - f1 / 0.75, 0.0) * (0.3 + 0.7 * hc); // peak: one cone per cell, a random height each
   else {
-    // a plane per cell; the edge rounds only in a band near the border (F2-F1 small), the band narrower as sharpness grows; one even groove (0.08 cell wide, 0.12 of the height deep) along every border
-    float d = f2 - f1, band = mix(0.35, 0.06, sharp);
-    float round_ = 1.0 - smoothstep(0.0, band, d), groove = 1.0 - smoothstep(0.0, 0.08, d);
-    r = (hc - 0.5) + dot((tc - 0.5) * 0.8, f - oc) - 0.1 * round_ * round_ - 0.12 * groove;
+    // a plane per cell; across a border the two planes meet at their midpoint, over at least two footprints (fp, in cell units), so the step is resolved, not aliased on the sample grid
+    // the edge rounds only in a band near the border (F2-F1 small), the band narrower as sharpness grows; one even groove (0.08 cell wide, 0.12 of the height deep, neither under two footprints) along every border
+    float d = f2 - f1, band = mix(0.35, 0.06, sharp), w = max(band, 2.0 * fp), gw = max(0.08, 2.0 * fp);
+    float p1 = (hc - 0.5) + dot((tc - 0.5) * 0.8, f - oc), p2 = (hc2 - 0.5) + dot((tc2 - 0.5) * 0.8, f - oc2);
+    float round_ = 1.0 - smoothstep(0.0, band, d), groove = 1.0 - smoothstep(0.0, gw, d);
+    r = mix(p2, p1, 0.5 + 0.5 * smoothstep(0.0, w, d)) - 0.1 * round_ * round_ - 0.12 * groove;
   }
   return r;
 }
@@ -63,7 +67,7 @@ float cellsOctaves(vec2 uv, float fine, float coarse) {
     vec2 sh = vec2(uSeed * 13.7, uSeed * 5.3) + float(o) * vec2(31.7, 17.3);
     if ((coarse <= 0.0 || resolved(size, coarse) < 1.0) && gMax > 0) {
       gMax--;
-      sum += amp * cellsOne(uv / size + sh, mode, jit, sharp);
+      sum += amp * cellsOne(uv / size + sh, mode, jit, sharp, fine / size);
     } else if (mode > 3.5 && coarse > 0.0 && gUp.z > 0.0 && size < 64.0 * coarse && gMax > 0) {
       // blocks have edges and grooves far finer than the cell, and the level above holds this octave smoothed by its interpolation: add the exact function less that interpolation
       // (the exact function at the level above's texel centres round the sample, blended by the weights that level is read with), so this level carries the edges it can show
@@ -74,9 +78,9 @@ float cellsOctaves(vec2 uv, float fine, float coarse) {
       for (int j = 0; j < 4; j++) for (int k = 0; k < 4; k++) {
         vec2 c = clamp(b + vec2(float(k - 1), float(j - 1)), 0.0, gUp.w - 1.0);
         vec2 at = gUp.xy + (c + 0.5 - 0.5 * gUp.w) * (gUp.z / gUp.w);
-        interp += wx[k] * wy[j] * cellsOne(at / size + sh, mode, jit, sharp);
+        interp += wx[k] * wy[j] * cellsOne(at / size + sh, mode, jit, sharp, fine / size);
       }
-      sum += amp * (cellsOne(uv / size + sh, mode, jit, sharp) - interp);
+      sum += amp * (cellsOne(uv / size + sh, mode, jit, sharp, fine / size) - interp);
     }
     amp *= gain;
   }

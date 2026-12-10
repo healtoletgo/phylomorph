@@ -172,7 +172,7 @@
       ],
       "reach": 168,
       "passes": 9,
-      "hash": "9236822b31443ca2750836d9acb008dc320bcc67"
+      "hash": "1ee30ccfd272b107f6364e2f2a1af0406c48a1ec"
     }
   },
   "preset: Hill in the middle of an ocean": {
@@ -1060,7 +1060,7 @@
       ],
       "reach": 180,
       "passes": 5,
-      "hash": "52a5ec8608538c14f77397eeac8752ccebc67814"
+      "hash": "1ceca4d7a4555f7a94ddf180f885e54b7e32ca40"
     }
   }
 }
