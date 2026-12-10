@@ -194,7 +194,9 @@ async function compare(): Promise<void> {
           op: 'union',
           how: 'max',
           softness: 0.05,
-          lands: [[{ ...cone(0, 0, [200, 500], [150, 300]), distance: [200, 900], angle: [300, 40], seed: 3 }]],
+          lands: [
+            [{ op: 'cone', radius: [200, 500], height: [150, 300], distance: [200, 900], angle: [300, 40], seed: 3 }],
+          ],
         },
       ],
     ],
