@@ -27,7 +27,7 @@ jobs:
       - run: npm ci
       # the light check needs a local Chrome; it runs in npm run check before each push
       - name: Check (types, lint, build, tests)
-        run: npm run typecheck && npm run lint && npm run build && npm test
+        run: npm run deploy-check # the same check the pre-push hook runs (.githooks/pre-push)
       - name: Assemble the site
         run: |
           mkdir _site

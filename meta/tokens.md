@@ -12,3 +12,4 @@
 | 2026-12-09 | builder | terrain2 stage 1 (prototype) | 108,047 | 30 calls |
 | 2026-12-09 | builder | terrain2 stage 2 (prototype) | 82,030 | 23 calls |
 | 2026-12-09 | builder | terrain2 stage 3 (prototype, partial: projection bug) | 103,000 | 32 calls |
+| 2026-12-09 | builder | terrain2 stage 3 finish (prototype) | 60,114 | 19 calls |

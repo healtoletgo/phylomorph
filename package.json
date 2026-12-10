@@ -21,6 +21,7 @@
     "webkit": "node scripts/shot-webkit.ts 'land.html#sun=0.54&turn=20' --el eye-view --strict --out /tmp/webkit-night.png && node scripts/shot-webkit.ts 'land.html#sun=0.75' --el eye-view --strict --out /tmp/webkit-night2.png",
     "cost": "node scripts/frame-cost.ts",
     "shaders": "node scripts/shaders.ts",
+    "deploy-check": "npm run typecheck && npm run lint && npm run build && npm test",
     "quick": "npm run typecheck && npm run lint && npm run shaders && npm run webkit",
     "check": "npm run typecheck && npm run lint && npm run build && npm test && npm run ink-light && npm run board-light"
   },
