@@ -1,7 +1,7 @@
 // terrain2: the page. The sky is black until the sky stage; the config comes from the address as terrain/ reads it.
 import { TEMPLATES } from '../terrain/templates.js';
 import { createCompass } from './compass.ts';
-import { type Config, toConfig, widestFov } from './config.ts';
+import { type Config, toConfig, WIDEST } from './config.ts';
 import { clear, say } from './message.ts';
 import { limits, problems } from './problems.ts';
 import { createRenderer } from './renderer.ts';
@@ -77,20 +77,30 @@ const snapshot = () => {
     },
   };
 };
-const widest = () => widestFov(canvas.clientWidth / Math.max(1, canvas.clientHeight));
+// The zoom (view.fov) is the degrees across the shorter side of the window: one scale (pixels to a degree at the middle) whatever the view's
+// shape, so turning a phone, opening the sheet or resizing shows more or less at the sides and nothing changes size. The widest the view's
+// wider side may span (WIDEST, no fish eye) limits what is drawn, and a zoom by the user; never the zoom itself on a turn.
+const tanHalf = (deg: number) => Math.tan((deg * Math.PI) / 360);
+const fromTanHalf = (t: number) => (2 * Math.atan(t) * 180) / Math.PI;
+const ref = () => Math.max(1, Math.min(innerWidth, innerHeight));
+/** the widest zoom this view allows */
+const widest = () => fromTanHalf((tanHalf(WIDEST) * ref()) / Math.max(1, canvas.clientWidth, canvas.clientHeight));
+/** the view's height in degrees at zoom `f` */
+const tallAt = (f: number) => fromTanHalf((tanHalf(Math.min(f, widest())) * canvas.clientHeight) / ref());
+const drawnFov = () => tallAt(view.fov);
 /** the page owns the view: every change is clamped here and sent whole */
 const look = (v: Partial<typeof view>) => {
   view = { ...view, ...v };
   view.pitch = Math.min(89, Math.max(-89, view.pitch));
-  view.fov = Math.min(widest(), Math.max(8, view.fov));
-  r.setView(view);
+  if (v.fov !== undefined) view.fov = Math.min(widest(), Math.max(8, view.fov));
+  r.setView({ ...view, fov: drawnFov() });
   chrome();
   save();
   return view;
 };
 look({});
 const rad = 180 / Math.PI;
-const perRad = () => view.fov / canvas.clientHeight; // degrees a pixel of drag turns the view: the land follows the finger
+const perRad = () => drawnFov() / canvas.clientHeight; // degrees a pixel of drag turns the view: the land follows the finger
 const touches = new Map<number, [number, number]>();
 canvas.addEventListener('pointerdown', (e) => {
   canvas.setPointerCapture(e.pointerId);
@@ -105,7 +115,7 @@ canvas.addEventListener('pointermove', (e) => {
   const now = [...touches.values()];
   if (now.length === 2) {
     const d = (p: typeof was) => Math.hypot((p[0]?.[0] ?? 0) - (p[1]?.[0] ?? 0), (p[0]?.[1] ?? 0) - (p[1]?.[1] ?? 0));
-    if (d(now) > 0) look({ fov: (view.fov * d(was)) / d(now) });
+    if (d(now) > 0) look({ fov: (Math.min(view.fov, widest()) * d(was)) / d(now) });
   } else look({ yaw: view.yaw - (e.clientX - a[0]) * perRad(), pitch: view.pitch + (e.clientY - a[1]) * perRad() });
 });
 for (const t of ['pointerup', 'pointercancel'] as const)
@@ -134,7 +144,7 @@ function home() {
   const s = r.skyNow();
   const up = s.sunElevation > 0 ? s.sunBearing : s.moonElevation > 0 ? s.moonBearing : view.yaw;
   const fov = widest();
-  const pitch = Math.atan(Math.tan((fov / 2) * (Math.PI / 180)) / 3) * rad;
+  const pitch = Math.atan(tanHalf(tallAt(fov)) / 3) * rad;
   const from = { ...view };
   const by = ((((up - from.yaw + 180) % 360) + 360) % 360) - 180;
   const t0 = performance.now();
@@ -154,7 +164,7 @@ canvas.addEventListener(
   'wheel',
   (e) => {
     e.preventDefault(); // also a trackpad pinch (ctrl + wheel): the scene zooms, the page does not
-    look({ fov: view.fov * Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.001)) });
+    look({ fov: Math.min(view.fov, widest()) * Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.001)) });
   },
   { passive: false },
 );
@@ -166,11 +176,11 @@ addEventListener('keydown', (e) => {
   else if (k === 'ArrowRight') look({ yaw: view.yaw + 3 });
   else if (k === 'ArrowUp') look({ pitch: view.pitch + 3 });
   else if (k === 'ArrowDown') look({ pitch: view.pitch - 3 });
-  else if (k === '+' || k === '=') look({ fov: view.fov / 1.1 });
-  else if (k === '-') look({ fov: view.fov * 1.1 });
+  else if (k === '+' || k === '=') look({ fov: Math.min(view.fov, widest()) / 1.1 });
+  else if (k === '-') look({ fov: Math.min(view.fov, widest()) * 1.1 });
 });
 addEventListener('resize', () => {
-  look({}); // a turned phone: the widest view changes
+  look({}); // a turned phone: the zoom stays, the screen's height in degrees changes
   r.invalidate();
 });
 const compass = createCompass({
