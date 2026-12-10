@@ -2,7 +2,7 @@
 // dir, and always dies with the script (exit, SIGINT, SIGTERM, any process.exit, timeouts). At import, a sweep kills the
 // marked headless Chromes left behind by a script that was itself killed hard (parent is launchd, ppid 1).
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -65,7 +65,16 @@ for (const [sig, code] of [
     process.exit(code);
   });
 
-export function launchChrome(path: string, args: string[], opts: Parameters<typeof spawn>[2] = {}): ChildProcess & { profile: string } {
+/** the debugging port a Chrome started with --remote-debugging-port=0 chose, from its profile (throws until Chrome has written it: call it in the retry loop).
+ * Port 0 and not a random one: a random port in a small range collided between Chromes started at once, and one script then drove another's */
+export const portOf = (chrome: { profile: string }): string =>
+  (readFileSync(join(chrome.profile, 'DevToolsActivePort'), 'utf8').split('\n')[0] ?? '').trim();
+
+export function launchChrome(
+  path: string,
+  args: string[],
+  opts: Parameters<typeof spawn>[2] = {},
+): ChildProcess & { profile: string } {
   const profile = mkdtempSync(join(tmpdir(), 'phylomorph-chrome-'));
   const own = args.filter((a) => !a.startsWith('--user-data-dir='));
   const at = own.findIndex((a) => !a.startsWith('--'));

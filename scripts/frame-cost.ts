@@ -13,7 +13,7 @@ import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { launchChrome } from './browser.ts';
+import { launchChrome, portOf } from './browser.ts';
 
 const CHROME = [
   process.env['CHROME'],
@@ -172,7 +172,6 @@ const server = createServer((req, res) => {
 });
 await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
 const served = (server.address() as { port: number }).port;
-const port = 9800 + Math.floor(Math.random() * 90);
 const dir = mkdtempSync(join(tmpdir(), 'cost-'));
 const chrome = launchChrome(
   CHROME as string,
@@ -182,7 +181,7 @@ const chrome = launchChrome(
     '--hide-scrollbars',
     ...(process.env['CHROME_FLAGS'] ? [process.env['CHROME_FLAGS']] : []),
     '--ignore-gpu-blocklist',
-    `--remote-debugging-port=${port}`,
+    '--remote-debugging-port=0',
     `--user-data-dir=${join(dir, 'profile')}`,
     'about:blank',
   ],
@@ -213,7 +212,7 @@ try {
   let lastErr: unknown;
   for (let i = 0; i < 200 && !url; i++) {
     try {
-      const tabs = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()) as {
+      const tabs = (await (await fetch(`http://127.0.0.1:${portOf(chrome)}/json`)).json()) as {
         type: string;
         webSocketDebuggerUrl: string;
       }[];

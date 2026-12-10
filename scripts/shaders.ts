@@ -4,7 +4,7 @@
 import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { launchChrome } from './browser.ts';
+import { launchChrome, portOf } from './browser.ts';
 import { shaderVerdict, shaderTest as test } from './shader-test.ts';
 
 const CHROME = [
@@ -17,14 +17,13 @@ if (!CHROME) {
   process.stderr.write('shaders: no Chrome (set CHROME to its path)\n');
   process.exit(1);
 }
-const port = 9700 + Math.floor(Math.random() * 90);
 const chrome = launchChrome(
   CHROME,
   [
     '--headless=new',
     '--mute-audio',
     '--ignore-gpu-blocklist',
-    `--remote-debugging-port=${port}`,
+    '--remote-debugging-port=0',
     `--user-data-dir=${join(mkdtempSync(join(tmpdir(), 'shaders-')), 'profile')}`,
     'about:blank',
   ],
@@ -42,7 +41,7 @@ let url = '';
 let lastErr: unknown;
 for (let i = 0; i < 300 && !url; i++) {
   try {
-    const tabs = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()) as {
+    const tabs = (await (await fetch(`http://127.0.0.1:${portOf(chrome)}/json`)).json()) as {
       type: string;
       webSocketDebuggerUrl: string;
     }[];

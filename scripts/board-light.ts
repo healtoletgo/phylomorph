@@ -10,7 +10,7 @@ import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { launchChrome } from './browser.ts';
+import { launchChrome, portOf } from './browser.ts';
 
 const CHROME = [
   process.env['CHROME'],
@@ -139,7 +139,6 @@ async function main(): Promise<number> {
   });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   const served = (server.address() as { port: number }).port;
-  const port = 9950 + Math.floor(Math.random() * 40);
   const chrome = launchChrome(
     CHROME,
     [
@@ -147,7 +146,7 @@ async function main(): Promise<number> {
       '--mute-audio',
       '--enable-unsafe-swiftshader',
       '--window-size=1500,900',
-      `--remote-debugging-port=${port}`,
+      '--remote-debugging-port=0',
       `--user-data-dir=${join(dir, 'profile')}`,
       'about:blank',
     ],
@@ -159,7 +158,7 @@ async function main(): Promise<number> {
     let lastErr: unknown;
     for (let i = 0; i < 100 && !url; i++) {
       try {
-        const tabs = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()) as {
+        const tabs = (await (await fetch(`http://127.0.0.1:${portOf(chrome)}/json`)).json()) as {
           type: string;
           webSocketDebuggerUrl: string;
         }[];

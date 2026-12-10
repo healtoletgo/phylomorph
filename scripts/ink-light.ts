@@ -29,7 +29,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { directionOf, moonlight, referenceOf } from '../src/phylomorph/lighting.ts';
-import { launchChrome } from './browser.ts';
+import { launchChrome, portOf } from './browser.ts';
 import { inkBundle } from './ink-pages.ts';
 
 const CHROME = [
@@ -445,14 +445,13 @@ async function main(): Promise<number> {
   writeFileSync(join(dir, 'gl.html'), page(core, false));
   writeFileSync(join(dir, 'canvas.html'), page(core, true));
   writeFileSync(join(dir, 'views.html'), views(core));
-  const port = 9800 + Math.floor(Math.random() * 150);
   const chrome = launchChrome(
     CHROME,
     [
       '--headless=new',
       '--mute-audio',
       '--enable-unsafe-swiftshader',
-      `--remote-debugging-port=${port}`,
+      '--remote-debugging-port=0',
       `--user-data-dir=${join(dir, 'profile')}`,
       'about:blank',
     ],
@@ -464,7 +463,7 @@ async function main(): Promise<number> {
     let lastErr: unknown;
     for (let i = 0; i < 100 && !url; i++) {
       try {
-        const tabs = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()) as {
+        const tabs = (await (await fetch(`http://127.0.0.1:${portOf(chrome)}/json`)).json()) as {
           type: string;
           webSocketDebuggerUrl: string;
         }[];

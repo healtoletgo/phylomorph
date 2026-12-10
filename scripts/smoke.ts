@@ -11,7 +11,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
-import { launchChrome } from './browser.ts';
+import { launchChrome, portOf } from './browser.ts';
 import { setInk } from './ink-pages.ts';
 import { buildPhylomorph } from './phylomorph.ts';
 import { decodePng } from './png.ts';
@@ -91,7 +91,6 @@ await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
 const served = (server.address() as { port: number }).port;
 
 // ---- Chrome ----
-const port = 9100 + Math.floor(Math.random() * 800);
 const chrome = launchChrome(
   CHROME as string,
   [
@@ -102,7 +101,7 @@ const chrome = launchChrome(
     '--disable-background-timer-throttling',
     '--disable-renderer-backgrounding',
     '--disable-backgrounding-occluded-windows',
-    `--remote-debugging-port=${port}`,
+    '--remote-debugging-port=0',
     'about:blank',
   ],
   { stdio: 'ignore' },
@@ -122,7 +121,9 @@ let ws: WebSocket | null = null;
 let lastErr: unknown;
 for (let i = 0; i < 100 && !ws; i++) {
   try {
-    const v = (await (await fetch(`http://127.0.0.1:${port}/json/version`)).json()) as { webSocketDebuggerUrl: string };
+    const v = (await (await fetch(`http://127.0.0.1:${portOf(chrome)}/json/version`)).json()) as {
+      webSocketDebuggerUrl: string;
+    };
     ws = new WebSocket(v.webSocketDebuggerUrl);
   } catch (e) {
     lastErr = e; // Chrome is not up yet: tried again; the last error is reported if it never comes

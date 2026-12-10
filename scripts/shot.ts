@@ -7,7 +7,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { launchChrome } from './browser.ts';
+import { launchChrome, portOf } from './browser.ts';
 
 const CHROME = [
   process.env['CHROME'],
@@ -85,7 +85,6 @@ const chrome = launchChrome(
   ],
   { stdio: 'ignore' },
 );
-const portFile = join(chrome.profile, 'DevToolsActivePort');
 const done = (code: number): never => {
   chrome.kill('SIGKILL');
   server.close();
@@ -102,7 +101,7 @@ try {
   let lastErr: unknown;
   for (let i = 0; i < 200 && !url; i++) {
     try {
-      const port = readFileSync(portFile, 'utf8').split('\n')[0];
+      const port = portOf(chrome);
       const tabs = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()) as {
         type: string;
         webSocketDebuggerUrl: string;
