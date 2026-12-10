@@ -8,6 +8,7 @@ import vert from './land.vert.glsl';
 import { LEVELS } from './levels.ts';
 import { createParticles } from './particles.ts';
 import type { Light } from './sun.ts';
+import { createVeil } from './veil.ts';
 import waterFrag from './water.frag.glsl';
 import type { Wx } from './weather.ts';
 
@@ -58,6 +59,7 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
   const wprog = program(gl, header(false, false, true) + vert, header(false, true, true) + haze + waterFrag, 'water');
   const uw = locations(gl, wprog);
   const fall = createParticles(gl, textures, header(true));
+  const veil = createVeil(gl);
   const baker = program(gl, header(true) + vert, `${header(true)}void main() {}`, 'bake', ['bH']);
   const u = locations(gl, prog);
   const ub = locations(gl, baker);
@@ -140,8 +142,12 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
         right[0] * fwd[1] - right[1] * fwd[0],
       ];
       const tn = Math.tan((view.fov * Math.PI) / 360);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      gl.viewport(0, 0, w, hgt);
+      const wet = wx['pRain'] > 0.001 || wx['pSnow'] > 0.001; // with rain or snow the land goes to a target first, then to the canvas with the veil over it
+      if (wet) veil.begin(w, hgt);
+      else {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.viewport(0, 0, w, hgt);
+      }
       gl.disable(gl.BLEND); // the pass sets its own state in full: the sky before it leaves none of ours
       gl.disable(gl.CULL_FACE);
       gl.disable(gl.SCISSOR_TEST);
@@ -224,6 +230,24 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
         snow: wx['pSnow'],
         fogK: wx['fogK'],
       });
+      if (wet)
+        veil.end({
+          right,
+          up,
+          fwd,
+          tn,
+          aspect: w / hgt,
+          fc: 2 / Math.log2(R_MAX * 1.5 + 1),
+          px: (view.fov * Math.PI) / 180 / hgt,
+          t: wx['t'],
+          wind: wx['wind'],
+          day: wx['day'],
+          sunVis: wx['sunVis'],
+          rain: wx['pRain'],
+          snow: wx['pSnow'],
+          sunDir: light.dir,
+          sunCol: light.sun,
+        });
     },
   };
 }
