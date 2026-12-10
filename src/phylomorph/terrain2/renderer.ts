@@ -72,7 +72,6 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
   let timer = 0;
   let eye: [number, number, number] = [0, 0, 0];
   let places: State['places'] = [];
-  let easeUntil = 0; // ms: the weather is still easing until then
   let dirty = true; // something changed since the last frame
   let frames = 0; // frames drawn
   let busyMs = 0; // JS time spent in draw
@@ -173,7 +172,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     }
     sky.scale = gov.knobs.sky;
     sky.draw(view, eye[1] - Math.max(0, last?.sea ?? 0), t);
-    light = lightAt(sky.current); // the weather dims the sun as it eases
+    light = lightAt(sky.current); // the weather dims the sun
     const weather = weatherOf(sky.current);
     const wx = {
       ...sky.water(),
@@ -193,7 +192,6 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
   const applySky = () => {
     const c = last?.sky as Record<string, unknown> | undefined;
     sky.set((gov.knobs.rays ? c : { ...c, rays: 0 }) as never, last?.time ?? 12);
-    easeUntil = performance.now() + 10000; // the weather eases (time constant 2.2 s) to the new sky: every frame until it has settled
   };
 
   /** whether anything on the page moves by itself: clouds, stars (night) or the sea; rain, snow and lightning are frame-by-frame */
@@ -203,7 +201,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
   };
   const falling = () => {
     const wx = weatherOf(sky.current);
-    return wx.rain > 0.001 || wx.snow > 0.001 || wx.thunder > 0.001 || performance.now() < easeUntil;
+    return wx.rain > 0.001 || wx.snow > 0.001 || wx.thunder > 0.001;
   };
 
   /** keeps the last config and records what changed against it */

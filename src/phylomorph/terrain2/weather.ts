@@ -13,7 +13,7 @@ export type Weather = {
   snow: number;
 };
 
-/** what the land and water read of the sky's state (the eased one: fog comes and goes with the weather) */
+/** what the land and water read of the sky's state (fog comes and goes with the weather) */
 export function weatherOf(s: SkyState): Weather {
   return {
     vis: s.visibility,

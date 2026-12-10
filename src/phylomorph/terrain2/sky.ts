@@ -56,7 +56,7 @@ export function createSky(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement,
     onReady(ok);
   });
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); // the library sets 1 for its noise textures
-  const state = createSkyState(); // resolved once in set(); eased by the frame's clock
+  const state = createSkyState(); // resolved once in set()
   let clock = 0; // the frame's own seconds, as draw is given them
   const blit = program(gl, TRI, BLIT, 'sky blit');
   const blitU = locations(gl, blit);
@@ -160,9 +160,9 @@ export function createSky(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement,
     ambient,
     /** the sky's value-noise lattice (the water's Milky Way reads it) */
     noise: r.noise,
-    /** the state, as it is now (eased): the sun's light and the water read it */
+    /** the state, as it is now: the sun's light and the water read it */
     current: state.current,
-    /** a new sky or hour (call when either changed): resolved here once; the weather eases to it, the sun, moon and stars jump */
+    /** a new sky or hour (call when either changed): resolved here once, and there at once */
     set(sky: SkyConfig, hours: number) {
       state.set(sky, hours);
       r.rays = sky?.rays ?? 0;
@@ -176,7 +176,7 @@ export function createSky(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement,
     },
     /** draws the sky (at the frame's time `t`, seconds) at its scale into its target (the eye's view, degrees; the horizon is lowered to the true one at height `eyeAbove`), then the target behind everything into the default framebuffer, the whole of it */
     draw(view: { yaw: number; pitch: number; fov: number }, eyeAbove: number, t = clock) {
-      state.step(Math.min(0.1, Math.max(0, t - clock))); // the weather eases and the clouds drift by the frame's clock
+      state.step(Math.min(0.1, Math.max(0, t - clock))); // the clouds drift by the frame's clock
       clock = t;
       const rad = Math.PI / 180;
       const dip = Math.sqrt((2 * Math.max(1, eyeAbove)) / R_EARTH);
