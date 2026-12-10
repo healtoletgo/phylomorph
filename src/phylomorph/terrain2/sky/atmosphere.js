@@ -1,61 +1,3 @@
-// ../../../../../../private/tmp/claude-501/s/331944597911/scratchpad/atmo/atmosphere/src/scenery.ts
-function bounded(value, fallback, min, max) {
-  return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
-}
-function placement(p, elevation, radius, maxRadius) {
-  return {
-    azimuth: Number.isFinite(p?.azimuth) ? p.azimuth % (2 * Math.PI) : 0,
-    elevation: bounded(p?.elevation, elevation, 0, Math.PI / 2),
-    radius: bounded(p?.radius, radius, 1e-3, maxRadius),
-    strength: p ? bounded(p.strength, 1, 0, 1) : 0
-  };
-}
-function makeScenery(input) {
-  return {
-    lighthouse: placement(input.lighthouse, 0.075, 5e-3, 0.04),
-    lights: [0, 1].map((i) => placement(input.lights?.[i], 0.025, 8e-3, 0.1)),
-    clouds: [0, 1].map((i) => placement(input.clouds?.[i], 0.25, 0.16, 1))
-  };
-}
-function hasVisibleScenery(s) {
-  if (!s) return false;
-  if (s.lighthouse.strength > 0) return true;
-  for (let i = 0; i < 2; i++) {
-    if (s.lights[i]?.strength > 0 || s.clouds[i]?.strength > 0) return true;
-  }
-  return false;
-}
-function resolveScenery(input) {
-  if (!input) return void 0;
-  const s = makeScenery(input);
-  return hasVisibleScenery(s) ? s : void 0;
-}
-function follow(p, target, k) {
-  if (target && target.strength > 0) {
-    if (p.strength === 0) {
-      Object.assign(p, target, { strength: 0 });
-    } else {
-      const delta = target.azimuth - p.azimuth;
-      p.azimuth += Math.atan2(Math.sin(delta), Math.cos(delta)) * k;
-      p.elevation += (target.elevation - p.elevation) * k;
-      p.radius += (target.radius - p.radius) * k;
-    }
-  }
-  p.strength += ((target?.strength ?? 0) - p.strength) * k;
-  if (!target?.strength && p.strength < 1e-3) p.strength = 0;
-  return p.strength > 0;
-}
-function followScenery(current, target, k) {
-  if (!current && !hasVisibleScenery(target)) return void 0;
-  const s = current ?? makeScenery({});
-  let visible = follow(s.lighthouse, target?.lighthouse, k);
-  for (let i = 0; i < 2; i++) {
-    visible = follow(s.lights[i], target?.lights[i], k) || visible;
-    visible = follow(s.clouds[i], target?.clouds[i], k) || visible;
-  }
-  return visible ? s : void 0;
-}
-
 // ../../../../../../private/tmp/claude-501/s/331944597911/scratchpad/atmo/atmosphere/src/clouds.ts
 var CLOUD_GENERA = {
   cirrus: { label: "Cirrus", alias: "Mare's tail", abbr: "Ci", level: "high", form: "filament", opacity: 0.15 },
@@ -145,138 +87,6 @@ function aggregateCover(mix) {
   return clamp01(1 - clear);
 }
 
-// ../../../../../../private/tmp/claude-501/s/331944597911/scratchpad/atmo/atmosphere/src/animator.ts
-var DEFAULTS = {
-  tau: 2.2,
-  // keep translation subtle; let shape change in place (evo) carry the motion
-  windBase: 6e-3,
-  windGust: 0.22,
-  evoBase: 0.07,
-  evoGust: 0.09,
-  windPerHour: 0.25,
-  evoPerHour: 0.06
-};
-var TAU_2PI = Math.PI * 2;
-var FALL_STOP = 0.25;
-function copyNested(s) {
-  return {
-    filter: { ...s.filter, tint: [s.filter.tint[0], s.filter.tint[1], s.filter.tint[2]] },
-    tone: { ...s.tone },
-    polarizer: { ...s.polarizer },
-    celestial: { ...s.celestial, radiant: s.celestial.radiant ? [s.celestial.radiant[0], s.celestial.radiant[1]] : null },
-    lens: { ...s.lens },
-    particles: { ...s.particles },
-    ground: { ...s.ground },
-    scenery: resolveScenery(s.scenery),
-    sunset: { ...s.sunset },
-    sun: { ...s.sun },
-    clouds: { ...s.clouds },
-    features: { ...s.features }
-  };
-}
-function lerpWrapped(from, to, k, period) {
-  const half = period / 2;
-  const d = (to - from + period * 1.5) % period - half;
-  return (from + d * k + period) % period;
-}
-var StateAnimator = class {
-  /** the current (interpolated) state. Pass this to renderer.render every frame */
-  current;
-  /**
-   * Wind and shape evolution advance by integrating "speed × dt".
-   * That keeps the integrated offset continuous even when the weather
-   * changes and the speed changes with it, so the clouds never jump.
-   */
-  windOff = 41.7;
-  // arbitrary seed, just to avoid starting at the origin
-  evoOff = 7.3;
-  opts;
-  constructor(initial, options = {}) {
-    this.current = { ...initial, ...copyNested(initial) };
-    this.opts = { ...DEFAULTS, ...options };
-  }
-  get wind() {
-    return this.windOff;
-  }
-  get evolution() {
-    return this.evoOff;
-  }
-  /** Jump straight to the target, with no transition */
-  jump(target) {
-    Object.assign(this.current, target, copyNested(target));
-  }
-  /** Advance one frame. `dt` is in seconds */
-  step(target, dt) {
-    const o = this.opts;
-    const c = this.current;
-    const k = 1 - Math.exp(-dt / o.tau);
-    const beforeTod = c.timeOfDay;
-    c.timeOfDay = lerpWrapped(c.timeOfDay, target.timeOfDay, k, 24);
-    const todStep = (c.timeOfDay - beforeTod + 36) % 24 - 12;
-    c.sunElevation += (target.sunElevation - c.sunElevation) * k;
-    c.sunAzimuth = lerpWrapped(c.sunAzimuth, target.sunAzimuth, k, TAU_2PI);
-    c.moonElevation += (target.moonElevation - c.moonElevation) * k;
-    c.moonAzimuth = lerpWrapped(c.moonAzimuth, target.moonAzimuth, k, TAU_2PI);
-    c.moonPhase += (target.moonPhase - c.moonPhase) * k;
-    c.moonEclipse += (target.moonEclipse - c.moonEclipse) * k;
-    c.cloudCover += (target.cloudCover - c.cloudCover) * k;
-    for (const g of CLOUD_GENERA_IDS) {
-      c.clouds[g] += (target.clouds[g] - c.clouds[g]) * k;
-    }
-    c.features.anvil += (target.features.anvil - c.features.anvil) * k;
-    c.features.velum += (target.features.velum - c.features.velum) * k;
-    c.features.lenticular += (target.features.lenticular - c.features.lenticular) * k;
-    c.features.distance += (target.features.distance - c.features.distance) * k;
-    c.features.softness += (target.features.softness - c.features.softness) * k;
-    const kStop = 1 - Math.exp(-dt / (o.tau * FALL_STOP));
-    c.rain += (target.rain - c.rain) * (target.rain < c.rain ? kStop : k);
-    c.snow += (target.snow - c.snow) * (target.snow < c.snow ? kStop : k);
-    c.wind += (target.wind - c.wind) * k;
-    c.thunder += (target.thunder - c.thunder) * k;
-    c.haze += (target.haze - c.haze) * k;
-    c.icePlates += (target.icePlates - c.icePlates) * k;
-    const f2 = c.filter, tf = target.filter;
-    f2.amount += (tf.amount - f2.amount) * k;
-    f2.saturation += (tf.saturation - f2.saturation) * k;
-    f2.lift += (tf.lift - f2.lift) * k;
-    f2.tint = [
-      f2.tint[0] + (tf.tint[0] - f2.tint[0]) * k,
-      f2.tint[1] + (tf.tint[1] - f2.tint[1]) * k,
-      f2.tint[2] + (tf.tint[2] - f2.tint[2]) * k
-    ];
-    const tn = c.tone, tt = target.tone;
-    tn.exposure += (tt.exposure - tn.exposure) * k;
-    tn.contrast += (tt.contrast - tn.contrast) * k;
-    tn.knee += (tt.knee - tn.knee) * k;
-    tn.bleach += (tt.bleach - tn.bleach) * k;
-    const pz = c.polarizer, pt = target.polarizer;
-    pz.strength += (pt.strength - pz.strength) * k;
-    pz.saturation += (pt.saturation - pz.saturation) * k;
-    pz.stopLoss += (pt.stopLoss - pz.stopLoss) * k;
-    pz.angle = lerpWrapped(pz.angle, pt.angle, k, Math.PI);
-    const ce = c.celestial, ct = target.celestial;
-    ce.bortle += (ct.bortle - ce.bortle) * k;
-    ce.milkyWay += (ct.milkyWay - ce.milkyWay) * k;
-    ce.meteors += (ct.meteors - ce.meteors) * k;
-    ce.aurora += (ct.aurora - ce.aurora) * k;
-    ce.radiant = ct.radiant ? [ct.radiant[0], ct.radiant[1]] : null;
-    c.lens.droplets += (target.lens.droplets - c.lens.droplets) * k;
-    c.lens.flare += (target.lens.flare - c.lens.flare) * k;
-    c.lens.vignette += (target.lens.vignette - c.lens.vignette) * k;
-    c.particles.precipitation += (target.particles.precipitation - c.particles.precipitation) * k;
-    c.particles.contrails += (target.particles.contrails - c.particles.contrails) * k;
-    c.scenery = followScenery(c.scenery, target.scenery, k);
-    c.ground.sea += (target.ground.sea - c.ground.sea) * k;
-    c.ground.swell += (target.ground.swell - c.ground.swell) * k;
-    c.sunset.warmth += (target.sunset.warmth - c.sunset.warmth) * k;
-    c.sunset.glow += (target.sunset.glow - c.sunset.glow) * k;
-    c.sun.disc += (target.sun.disc - c.sun.disc) * k;
-    c.sun.glare += (target.sun.glare - c.sun.glare) * k;
-    this.windOff += (o.windBase + c.wind * o.windGust) * dt + Math.abs(todStep) * o.windPerHour;
-    this.evoOff += (o.evoBase + c.wind * o.evoGust) * dt + Math.abs(todStep) * o.evoPerHour;
-  }
-};
-
 // ../../../../../../private/tmp/claude-501/s/331944597911/scratchpad/atmo/atmosphere/src/celestial.ts
 var PERSEUS = [1.05, 0.79];
 var GEMINI = [0.98, 1.48];
@@ -332,140 +142,14 @@ function resolveCelestial(input) {
   });
 }
 
-// ../../../../../../private/tmp/claude-501/s/331944597911/scratchpad/atmo/atmosphere/src/filter.ts
-var FILTER_PRESETS = {
-  none: { label: "None", amount: 0, tint: [1, 1, 1], saturation: 1, lift: 0 },
-  sepia: { label: "Sepia", amount: 1, tint: [1.07, 0.93, 0.72], saturation: 0.1, lift: 0.02 },
-  mono: { label: "Monochrome", amount: 1, tint: [1, 1, 1], saturation: 0, lift: 0 },
-  faded: { label: "Faded", amount: 1, tint: [1.02, 0.99, 0.94], saturation: 0.35, lift: 0.06 },
-  cyanotype: { label: "Cyanotype", amount: 1, tint: [0.72, 0.9, 1.12], saturation: 0.08, lift: 0.03 },
-  gold: { label: "Gold", amount: 1, tint: [1.15, 0.95, 0.6], saturation: 0.45, lift: 0.02 },
-  ash: { label: "Ash", amount: 1, tint: [0.92, 0.95, 1], saturation: 0.2, lift: 0.04 }
-};
-var NO_FILTER = FILTER_PRESETS.none;
-function toFilter(f2) {
-  return {
-    amount: f2.amount,
-    tint: [f2.tint[0], f2.tint[1], f2.tint[2]],
-    saturation: f2.saturation,
-    lift: f2.lift
-  };
-}
-function resolveFilter(input) {
-  if (input == null || input === false) return toFilter(NO_FILTER);
-  if (input === true) return toFilter(FILTER_PRESETS.sepia);
-  if (typeof input === "string") {
-    return toFilter(FILTER_PRESETS[input] ?? NO_FILTER);
-  }
-  const base = input.id ? FILTER_PRESETS[input.id] ?? NO_FILTER : { amount: 1, tint: [1, 1, 1], saturation: 0, lift: 0 };
-  return toFilter({
-    amount: input.amount ?? base.amount,
-    tint: input.tint ?? base.tint,
-    saturation: input.saturation ?? base.saturation,
-    lift: input.lift ?? base.lift
-  });
-}
-
-// ../../../../../../private/tmp/claude-501/s/331944597911/scratchpad/atmo/atmosphere/src/ground.ts
-var GROUND_PRESETS = {
-  land: { label: "Land", sea: 0, swell: 0.4 },
-  sea: { label: "Sea", sea: 1, swell: 0.4 }
-};
-var DEFAULT_GROUND = { sea: 0, swell: 0.4 };
-var clamp012 = (v) => Math.min(1, Math.max(0, v));
-function resolveGround(input) {
-  if (input == null) return { ...DEFAULT_GROUND };
-  if (typeof input === "string") {
-    const p = GROUND_PRESETS[input] ?? GROUND_PRESETS.land;
-    return { sea: p.sea, swell: p.swell };
-  }
-  return {
-    // asking for ground settings at all is asking for the sea: the plain
-    // ground has nothing to set
-    sea: clamp012(input.sea ?? 1),
-    swell: clamp012(input.swell ?? DEFAULT_GROUND.swell)
-  };
-}
-
-// ../../../../../../private/tmp/claude-501/s/331944597911/scratchpad/atmo/atmosphere/src/lens.ts
-var DEFAULT_LENS = { droplets: 1, flare: 1, vignette: 1 };
-var clamp013 = (v) => Math.min(1, Math.max(0, v));
-var amount = (v, fallback) => v == null ? fallback : typeof v === "boolean" ? v ? 1 : 0 : clamp013(v);
-function resolveLens(input) {
-  return {
-    droplets: amount(input?.droplets, DEFAULT_LENS.droplets),
-    flare: amount(input?.flare, DEFAULT_LENS.flare),
-    vignette: amount(input?.vignette, DEFAULT_LENS.vignette)
-  };
-}
-
 var CORE_FALLOFF = 900;
 var SEA_FALLOFF = 400;
 var CORE_GAIN = 2.2;
 var CORONA_LIMB = 0.035;
 var DEFAULT_SUN_DISC = 2 * Math.sqrt(Math.log(CORE_GAIN) / CORE_FALLOFF) * 180 / Math.PI;
-var DEFAULT_SUN = { disc: DEFAULT_SUN_DISC, glare: 1 };
-var clamp2 = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-function resolveSun(input) {
-  return {
-    disc: clamp2(input?.disc ?? DEFAULT_SUN.disc, 0.1, 10),
-    glare: clamp2(input?.glare ?? DEFAULT_SUN.glare, 0, 1)
-  };
-}
 function sunShape(disc) {
   const r = DEFAULT_SUN_DISC / disc;
   return [CORE_FALLOFF * r * r, SEA_FALLOFF * r * r, CORONA_LIMB / r];
-}
-
-// ../../../../../../private/tmp/claude-501/s/331944597911/scratchpad/atmo/atmosphere/src/sunset.ts
-var DEFAULT_SUNSET = { warmth: 1, glow: 1 };
-var clamp3 = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-function resolveSunset(input) {
-  return {
-    warmth: clamp3(input?.warmth ?? DEFAULT_SUNSET.warmth, 0, 2),
-    glow: clamp3(input?.glow ?? DEFAULT_SUNSET.glow, 0, 2)
-  };
-}
-
-// ../../../../../../private/tmp/claude-501/s/331944597911/scratchpad/atmo/atmosphere/src/particles.ts
-var DEFAULT_PARTICLES = { precipitation: 1, contrails: 0 };
-var clamp014 = (v) => Math.min(1, Math.max(0, v));
-function resolveParticles(input) {
-  const p = input?.precipitation;
-  const c = input?.contrails;
-  return {
-    precipitation: p == null ? DEFAULT_PARTICLES.precipitation : typeof p === "boolean" ? p ? 1 : 0 : clamp014(p),
-    contrails: c == null ? DEFAULT_PARTICLES.contrails : typeof c === "boolean" ? c ? 1 : 0 : clamp014(c)
-  };
-}
-
-// ../../../../../../private/tmp/claude-501/s/331944597911/scratchpad/atmo/atmosphere/src/polarizer.ts
-var POLARIZER_PRESETS = {
-  none: { label: "None", strength: 0, angle: 0, saturation: 0, stopLoss: 0 },
-  light: { label: "Light CPL", strength: 0.45, angle: 0, saturation: 0.2, stopLoss: 0 },
-  strong: { label: "Strong CPL", strength: 0.85, angle: 0, saturation: 0.4, stopLoss: 0 },
-  // rotated off the darkening axis: the 90°-from-sun band brightens instead.
-  // Mostly useful for seeing what the filter is actually keyed to
-  crossed: { label: "Crossed CPL", strength: 0.85, angle: Math.PI / 2, saturation: 0.1, stopLoss: 0 }
-};
-var NO_POLARIZER = POLARIZER_PRESETS.none;
-function toPolarizer(p) {
-  return { strength: p.strength, angle: p.angle, saturation: p.saturation, stopLoss: p.stopLoss };
-}
-var clamp015 = (v) => Math.min(1, Math.max(0, v));
-function resolvePolarizer(input) {
-  if (input == null || input === false) return toPolarizer(NO_POLARIZER);
-  if (input === true) return toPolarizer(POLARIZER_PRESETS.light);
-  if (typeof input === "string") return toPolarizer(POLARIZER_PRESETS[input] ?? NO_POLARIZER);
-  const base = input.id ? POLARIZER_PRESETS[input.id] ?? NO_POLARIZER : NO_POLARIZER;
-  return toPolarizer({
-    strength: clamp015(input.strength ?? base.strength),
-    // left unwrapped: the animator interpolates it along the shorter arc over π
-    // (a polarizer is symmetric every 180°), and wrapping here would fight that
-    angle: input.angle ?? base.angle,
-    saturation: clamp015(input.saturation ?? base.saturation),
-    stopLoss: clamp015(input.stopLoss ?? base.stopLoss)
-  });
 }
 
 // ../../../../../../private/tmp/claude-501/s/331944597911/scratchpad/atmo/atmosphere/src/sun.ts
@@ -717,31 +401,6 @@ function toTimeOfDay(t) {
   }
   return 12;
 }
-// ../../../../../../private/tmp/claude-501/s/331944597911/scratchpad/atmo/atmosphere/src/tone.ts
-var TONE_PRESETS = {
-  neutral: { label: "Neutral", exposure: 0, contrast: 1, knee: 0.8, bleach: 0 },
-  flat: { label: "Flat", exposure: 0.15, contrast: 0.82, knee: 0.55, bleach: 0.25 },
-  punch: { label: "Punch", exposure: -0.2, contrast: 1.22, knee: 0.85, bleach: 0.1 },
-  filmic: { label: "Filmic", exposure: 0.1, contrast: 1.08, knee: 0.42, bleach: 0.55 },
-  blown: { label: "Blown", exposure: 0.85, contrast: 0.95, knee: 0.7, bleach: 0.4 }
-};
-var NEUTRAL_TONE = TONE_PRESETS.neutral;
-function toTone(t) {
-  return { exposure: t.exposure, contrast: t.contrast, knee: t.knee, bleach: t.bleach };
-}
-function resolveTone(input) {
-  if (input == null) return toTone(NEUTRAL_TONE);
-  if (typeof input === "string") return toTone(TONE_PRESETS[input] ?? NEUTRAL_TONE);
-  const base = input.id ? TONE_PRESETS[input.id] ?? NEUTRAL_TONE : NEUTRAL_TONE;
-  return toTone({
-    exposure: input.exposure ?? base.exposure,
-    contrast: input.contrast ?? base.contrast,
-    // a knee at 0 would put the shoulder on black; keep it off the floor
-    knee: Math.min(0.99, Math.max(0.02, input.knee ?? base.knee)),
-    bleach: Math.min(1, Math.max(0, input.bleach ?? base.bleach))
-  });
-}
-
 // ../../../../../../private/tmp/claude-501/s/331944597911/scratchpad/atmo/atmosphere/src/weather.ts
 var WEATHER_PRESETS = {
   clear: { label: "Clear", cloudCover: 0, windSpeed: 2, visibility: 45 },
@@ -768,6 +427,7 @@ function snowCurve(mmPerHour) {
 function hazeCurve(km) {
   return clamp016(Math.pow(clamp016((20 - km) / 20), 2.6));
 }
+var RAINBOW_TRACE = precipCurve(2.5);
 function resolveWeather(input) {
   const w = typeof input === "string" ? WEATHER_PRESETS[input] ?? WEATHER_PRESETS.clear : input ?? {};
   const mm = w.precipitation ?? 0;
@@ -825,38 +485,6 @@ var CUBE_FACE_CAMERAS = [
   { yaw: Math.PI, pitch: 0, fov: Math.PI / 2 }
   // -Z south
 ];
-var DEFAULT_CONDITIONS = {
-  time: 12,
-  weather: "clear"
-};
-function resolveConditions(c) {
-  const time = c.time ?? DEFAULT_CONDITIONS.time;
-  const timeOfDay = toTimeOfDay(time);
-  const date = toDate(time);
-  const sun = c.location && date ? solarPosition(date, c.location) : nominalSolarPosition(timeOfDay);
-  const moon = c.location && date ? lunarPosition(date, c.location) : nominalLunarPosition(timeOfDay);
-  const moonEclipse = c.location && date ? lunarEclipse(date).umbra : 0;
-  return {
-    timeOfDay,
-    sunElevation: sun.elevation,
-    sunAzimuth: sun.azimuth,
-    moonElevation: moon.elevation,
-    moonAzimuth: moon.azimuth,
-    moonPhase: moon.phase,
-    moonEclipse,
-    ...resolveWeather(c.weather ?? DEFAULT_CONDITIONS.weather),
-    filter: resolveFilter(c.filter),
-    tone: resolveTone(c.tone),
-    polarizer: resolvePolarizer(c.polarizer),
-    celestial: resolveCelestial(c.celestial),
-    lens: resolveLens(c.lens),
-    particles: resolveParticles(c.particles),
-    ground: resolveGround(c.ground),
-    scenery: resolveScenery(c.scenery),
-    sunset: resolveSunset(c.sunset),
-    sun: resolveSun(c.sun)
-  };
-}
 // ../../../../../../private/tmp/claude-501/s/331944597911/scratchpad/atmo/atmosphere/src/light.ts
 var MOON_RELATIVE = 0.15;
 var clamp017 = (v) => Math.min(1, Math.max(0, v));
@@ -972,7 +600,7 @@ var PLATE_LO = 0.56;
 var PLATE_HI = 0.82;
 function parheliaPlates(s, evo) {
   const c = s.clouds;
-  const u = evo / PLATE_EVO + s.timeOfDay * 0.37 + c.cirrus * 5.3 + c.cirrostratus * 7.1 + c.cirrocumulus * 9.7;
+  const u = evo / PLATE_EVO + s.hours * 0.37 + c.cirrus * 5.3 + c.cirrostratus * 7.1 + c.cirrocumulus * 9.7;
   const field = plateNoise(u) * 0.65 + plateNoise(u * 2.37 + 19.3) * 0.35;
   const side = (k) => {
     const t = Math.min(Math.max((field + (plateNoise(u * 1.9 + k) - 0.5) * 0.16 - PLATE_LO) / (PLATE_HI - PLATE_LO), 0), 1);
@@ -1045,75 +673,6 @@ var FEATURE = {
   /** the other plane layers and lenticular banks, grouped to bound variants */
   CLOUD_LAYERS: 4194304
 };
-var CB_AUTO_BAND = [0.42, 0.52];
-function backlitInView(s, camera, aspect) {
-  const rays = viewRays(s, camera, aspect);
-  const grid = lastGrid;
-  const cached2 = grid.backlit;
-  if (cached2 && cached2.elevation === s.sunElevation && cached2.azimuth === s.sunAzimuth) return cached2.value;
-  const smooth = (a, b, x) => {
-    const t = Math.min(Math.max((x - a) / (b - a), 0), 1);
-    return t * t * (3 - 2 * t);
-  };
-  const sun = sunDirection(s);
-  const sunY = sun[1];
-  const lowS = 1 - smooth(0.2, 0.55, sunY);
-  const lift = smooth(0.15, 0.6, sunY);
-  const gates = [[0.35 + 0.65 * lift, 0.6 + 1.05 * lowS], [0.5 + 0.5 * lift, 1 + 0.3 * smooth(0.3, 0.5, sunY)]];
-  const value = gates.some(([q, reach]) => leastAngle(rays, sun, q) < reach + 0.02);
-  grid.backlit = { elevation: s.sunElevation, azimuth: s.sunAzimuth, value };
-  return value;
-}
-function sunDirection(s) {
-  const ce = Math.cos(s.sunElevation);
-  return [ce * Math.sin(s.sunAzimuth), Math.sin(s.sunElevation), ce * Math.cos(s.sunAzimuth)];
-}
-var NX = 24;
-var NY = 16;
-var lastGrid = null;
-function viewRays(s, camera, aspect) {
-  const drops = s.rain > 0.05 && s.lens.droplets > 1e-3;
-  const span = drops ? 1.6 : 1;
-  const g = lastGrid;
-  if (g && g.yaw === camera.yaw && g.pitch === camera.pitch && g.fov === camera.fov && g.aspect === aspect && g.span === span) return g.rays;
-  const t = Math.tan(camera.fov * 0.5);
-  const cp = Math.cos(camera.pitch), sp = Math.sin(camera.pitch);
-  const cy = Math.cos(camera.yaw), sy = Math.sin(camera.yaw);
-  const rays = [];
-  for (let j = 0; j <= NY; j++) {
-    for (let i = 0; i <= NX; i++) {
-      const x = (i / NX * 2 - 1) * span * aspect * t, y = (j / NY * 2 - 1) * span * t;
-      const l = Math.hypot(x, y, 1);
-      const dx = x / l, dy0 = y / l, dz0 = 1 / l;
-      const dy = dy0 * cp + dz0 * sp, dz = -dy0 * sp + dz0 * cp;
-      rays.push([dx * cy + dz * sy, dy, -dx * sy + dz * cy]);
-    }
-  }
-  lastGrid = { yaw: camera.yaw, pitch: camera.pitch, fov: camera.fov, aspect, span, rays, cell: -1 };
-  return rays;
-}
-var angle = (a, b) => Math.acos(Math.min(Math.max(a[0] * b[0] + a[1] * b[1] + a[2] * b[2], -1), 1));
-function cellSpan(r) {
-  let cell = 0;
-  for (let j = 0; j < NY; j++) {
-    for (let i = 0; i < NX; i++) {
-      const k = j * (NX + 1) + i;
-      cell = Math.max(cell, angle(r[k], r[k + NX + 2]), angle(r[k + 1], r[k + NX + 1]));
-    }
-  }
-  return cell;
-}
-function leastAngle(rays, to, q) {
-  const squash = (v) => {
-    const l = Math.hypot(v[0], v[1] * q, v[2]);
-    return [v[0] / l, v[1] * q / l, v[2] / l];
-  };
-  const b = squash(to);
-  const r = rays.map(squash);
-  let least = Infinity;
-  for (const v of r) least = Math.min(least, angle(v, b));
-  return least - cellSpan(r);
-}
 var SPLIT_KEY = 65536;
 var CACHE_BUILD = 131072;
 var CACHE_COMP = 262144;
@@ -1414,7 +973,6 @@ uniform float u_anvilFed;  // 1 when a turret feeds an anvil this frame, or has 
 uniform float u_windOff;   // wind's integrated offset (speed\xD7dt accumulated on the CPU side)
 uniform float u_evo;       // shape evolution's integrated offset (same idea)
 uniform float u_headroom;  // display ceiling in multiples of SDR white. 1 = SDR
-uniform vec4  u_tone;      // tone curve: exposure (stops), contrast, knee, bleach
 uniform vec4  u_sky;       // celestial: bortle, milkyWay, meteors/hr, hasRadiant
 uniform vec2  u_radiant;   // meteor radiant: elevation, azimuth (radians)
 uniform float u_snowRun;   // how far the snow has come along its way, integrated on the CPU (see snowVelocity)
@@ -1505,37 +1063,18 @@ const float AURORA_LUM = 1.4;
  * film does. None of that was expressible while compositing ran on gamma-encoded
  * values.
  *
- * The shoulder is identity below u_tone.z, so at the default knee of 0.8 only
- * blown highlights are shaped and the published look is untouched. Bring the knee
- * down to put the curve through the midtones \u2014 that is where it becomes a look.
+ * The shoulder is identity below the knee (0.8), so only blown highlights are shaped.
  * The same shoulder is what expands into u_headroom when there is HDR to expand
- * into, so a curve dialled in today stays the curve later.
+ * into.
  */
 vec3 tonemap(vec3 c) {
-  const float PIVOT = 0.18;   // 18% grey, the photographic anchor
-
-  c = max(c, 0.0) * exp2(u_tone.x);
-
-  if (abs(u_tone.y - 1.0) > 0.001) {
-    c = PIVOT * pow(max(c / PIVOT, 1e-5), vec3(u_tone.y));
-  }
-
-  float knee = u_tone.z;
-
-  // bleach: as a pixel climbs toward the ceiling, pull it toward its own peak
-  // channel. Keeps brightness, drops hue \u2014 so a blown sky goes white instead of
-  // clipping into a muddy cast
-  if (u_tone.w > 0.001) {
-    float peak = max(max(c.r, c.g), c.b);
-    float t = clamp((peak - knee) / max(1.0 - knee, 1e-4), 0.0, 1.0);
-    c = mix(c, vec3(peak), t * u_tone.w);
-  }
-
+  const float KNEE = 0.8;
+  c = max(c, 0.0);
   // x/(1+x) shoulder, rescaled to start with slope 1 at the knee and approach
   // the headroom as x grows
-  vec3 hi = max(c - knee, 0.0);
-  float span = max(u_headroom - knee, 1e-4);
-  return min(c, knee) + span * (hi / (span + hi));
+  vec3 hi = max(c - KNEE, 0.0);
+  float span = max(u_headroom - KNEE, 1e-4);
+  return min(c, KNEE) + span * (hi / (span + hi));
 }
 
 float hash11(float n) { return fract(sin(n) * 43758.5453123); }
@@ -8277,7 +7816,7 @@ var AtmosphereRenderer = class {
   pick(s) {
     const c = s.clouds;
     const on = (x) => (x > 1e-3 ? "1" : "0");
-    const mask = on(c.cirrus) + on(c.cirrostratus) + on(c.cirrocumulus) + on(c.altostratus) + on(c.altocumulus) + on(c.nimbostratus) + on(c.stratus) + on(c.stratocumulus) + on(c.cumulus) + on(c.cumulonimbus) + on(s.particles.contrails) + on(s.celestial.aurora);
+    const mask = on(c.cirrus) + on(c.cirrostratus) + on(c.cirrocumulus) + on(c.altostratus) + on(c.altocumulus) + on(c.nimbostratus) + on(c.stratus) + on(c.stratocumulus) + on(c.cumulus) + on(c.cumulonimbus) + on(s.contrails) + on(s.celestial.aurora);
     const storm = this.full[1].linked && c.cumulonimbus > 1e-3 ? 1 : 0;
     let e = this.variants.get(mask);
     if (!e) {
@@ -8517,12 +8056,13 @@ var AtmosphereRenderer = class {
     }
     uniform3f(gl, u.u_mid, c.altostratus, c.altocumulus, c.nimbostratus);
     uniform4f(gl, u.u_low, c.stratus, c.stratocumulus, c.cumulus, c.cumulonimbus);
-    uniform1f(gl, u.u_rain, s.rain);
-    uniform1f(gl, u.u_snow, s.snow);
-    uniform2f(gl, u.u_sunset, s.sunset.warmth, s.sunset.glow);
+    // the sky is drawn dry (as terrain/), but with the sun up and rain falling it is given a trace of rain (2.5 mm/h), the least that shows the whole bow
+    uniform1f(gl, u.u_rain, s.rain > 0.05 && s.snow === 0 && s.sunElevation > 0 ? RAINBOW_TRACE : 0);
+    uniform1f(gl, u.u_snow, 0);
+    uniform2f(gl, u.u_sunset, 1, 1);
     {
-      const [sky, sea, limb] = sunShape(s.sun.disc);
-      uniform4f(gl, u.u_sunLook, sky, sea, s.sun.glare, limb);
+      const [sky, sea, limb] = sunShape(DEFAULT_SUN_DISC);
+      uniform4f(gl, u.u_sunLook, sky, sea, 1, limb);
     }
     uniform1f(gl, u.u_wind, s.wind);
     uniform1f(gl, u.u_thunder, s.thunder);
@@ -8533,24 +8073,23 @@ var AtmosphereRenderer = class {
     uniform1f(gl, u.u_windOff, windOff);
     uniform1f(gl, u.u_evo, evo);
     uniform1f(gl, u.u_headroom, 1);
-    const t = s.tone;
-    uniform4f(gl, u.u_tone, t.exposure, t.contrast, t.knee, t.bleach);
     const ce = s.celestial;
     uniform4f(gl, u.u_sky, ce.bortle, ce.milkyWay, ce.meteors, ce.radiant ? 1 : 0);
     uniform2f(gl, u.u_radiant, ce.radiant?.[0] ?? 0, ce.radiant?.[1] ?? 0);
     uniform1f(gl, u.u_aurora, ce.aurora);
-    uniform1f(gl, u.u_contrails, s.particles.contrails);
+    uniform1f(gl, u.u_contrails, s.contrails);
     uniform1f(gl, u.u_rays, this.rays);
   }
 };
 
 export {
   AtmosphereRenderer,
+  CLOUD_GENERA_IDS,
   CUBE_FACE_CAMERAS,
-  DEFAULT_CAMERA,
-  StateAnimator,
   WEATHER_PRESETS,
   celestialLights,
-  resolveConditions
+  nominalLunarPosition,
+  nominalSolarPosition,
+  resolveCelestial,
+  resolveWeather
 };
-

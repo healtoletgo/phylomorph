@@ -17,7 +17,7 @@ import { limits, problem, problems } from './problems.ts';
 import { createShade } from './shade.ts';
 import { createSky } from './sky.ts';
 import { type Light, lightAt } from './sun.ts';
-import { type Weather, type Wx, weatherOf } from './weather.ts';
+import { type Wx, weatherOf } from './weather.ts';
 
 const EYE = 1.7; // a standing person's eyes above the ground, metres
 const MAP_M = 4000; // the survey's width: the land round the middle
@@ -59,8 +59,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     if (!ok) problem('the sky could not be compiled on this device');
     draw();
   });
-  let light: Light = lightAt(0);
-  let weather: Weather = weatherOf(undefined, 12);
+  let light: Light = lightAt(sky.current);
   let baked = ''; // the sun the shade was last baked for
   let lastBake = -1e9;
   let timer = 0;
@@ -125,7 +124,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     const named = places.find((p) => p.label === at.name);
     eye = [at.x, named ? named.y : stand(spots.length), at.z];
     mesh.bake([at.x, at.z]);
-    light = lightAt(config.time, config.sky as never);
+    light = lightAt(sky.current);
     relight(true);
   };
 
@@ -140,8 +139,9 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
       canvas.height = h;
     }
     sky.scale = skyScale();
-    sky.set(last?.sky as never, last?.time ?? 12);
     sky.draw(view, eye[1] - Math.max(0, last?.sea ?? 0), t);
+    light = lightAt(sky.current); // the weather dims the sun as it eases
+    const weather = weatherOf(sky.current);
     const wx = {
       ...sky.water(),
       t: t % 4096, // the library's clock, so a flash on the land is the sky's
@@ -165,10 +165,10 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     ];
     changed = next.filter(([, a, b]) => !last || !same(a, b)).map(([n]) => n);
     last = config;
-    if (changed.includes('sky') || changed.includes('time')) weather = weatherOf(config.sky as never, config.time);
+    if (changed.includes('sky') || changed.includes('time')) sky.set(config.sky as never, config.time);
     if (changed.includes('land') || changed.includes('place')) world(config);
-    else if (changed.includes('time') || changed.includes('sky')) {
-      light = lightAt(config.time, config.sky as never);
+    else if (changed.includes('time')) {
+      light = lightAt(sky.current);
       relight();
     }
     draw();
@@ -230,7 +230,6 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
       // the sky pass alone: the same frame with only the sky drawn
       const only = med(() => {
         sky.scale = skyScale();
-        sky.set(last?.sky as never, last?.time ?? 12);
         sky.draw(view, eye[1] - Math.max(0, last?.sea ?? 0));
       });
       return { draw: all, sky: only, cube: sky.cubeCost() };

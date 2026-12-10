@@ -1,39 +1,17 @@
 // The sky: the library's renderer (sky/atmosphere.js, ours to change) drawing into our own WebGL2 context, as the first pass of a frame.
 // It draws into an offscreen target at scale k of the canvas (the frame's own camera and clock), and one pass lays that behind the land (linear upsample).
-// One small cube (CUBE_PX a face, mipped) is redrawn by the library from the eased sky state, all six faces, only when the state has moved (a signature to the
-// thousandth); a 3x1 float texture (sky, ground, horizon light, linear) is made from its mips on the GPU then. The land reads those, and the cube by bearing (haze, reflection).
+// One small cube (CUBE_PX a face, mipped) is redrawn by the library from the sky's state (skystate.ts), all six faces, only when the state has moved (its dirty flag); a 3x1 float texture (sky, ground, horizon light, linear) is made from its mips on the GPU then. The land reads those, and the cube by bearing (haze, reflection).
 // State: the sky leaves its program, buffers and flags set; `draw` sets ours it needs before (no VAO, depth/blend/cull/scissor off) and
 // restores the few things it changes that other passes read without setting (UNPACK_ALIGNMENT at construction); every later pass of ours sets its own state in full.
 import { locations, program } from './gl.ts';
 import { complete } from './problems.ts';
 import * as A from './sky/atmosphere.js';
+import { createSkyState, type SkyConfig } from './skystate.ts';
 
 const CUBE_PX = 128;
 const R_EARTH = 6371000;
-const RAINBOW_TRACE = 2.5; // as terrain/: the sky is drawn dry, but with the sun up and rain falling it is given a trace of rain, the least that shows the whole bow
 
-type Weather = string | Record<string, unknown> | undefined;
-type SkyConfig = { weather?: Weather; celestial?: unknown; contrails?: unknown; rays?: number } | undefined;
-
-const wx = (w: Weather) => (typeof w === 'string' ? A.WEATHER_PRESETS[w] : w);
-
-/** the library's conditions for a config and an hour: terrain/'s skyConditions, with its dry weather and rainbow trace */
-function conditions(sky: SkyConfig, hours: number) {
-  const p = wx(sky?.weather);
-  const dry = p ? { ...p, precipitation: 0 } : sky?.weather;
-  let weather = dry;
-  if (p && p.precipitationType !== 'snow' && p.precipitation > 0.05) {
-    const sun = A.celestialLights(A.resolveConditions({ time: hours, weather: dry }), A.DEFAULT_CAMERA, 1).sun;
-    if (sun.direction[1] > 0) weather = { ...dry, precipitation: RAINBOW_TRACE };
-  }
-  return A.resolveConditions({
-    time: hours,
-    weather,
-    celestial: sky?.celestial,
-    particles: { precipitation: false, contrails: sky?.contrails },
-    lens: { droplets: false, flare: false, vignette: false },
-  });
-}
+const CLOUD_CLOCK_WRAP = 4096;
 
 const TRI = `#version 300 es
 uniform float uFlip; out vec2 v;
@@ -78,9 +56,7 @@ export function createSky(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement,
   const size = { width: 1, height: 1 }; // the library reads its drawing size from its canvas: it draws into targets of ours, so this is theirs
   r.canvas = size;
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); // the library sets 1 for its noise textures
-  let key = '';
-  let target = conditions(undefined, 12); // the state the animator eases to
-  let anim = new A.StateAnimator(target);
+  const state = createSkyState(); // resolved once in set(); eased by the frame's clock
   let clock = 0; // the frame's own seconds, as draw is given them
   const blit = program(gl, TRI, BLIT, 'sky blit');
   const blitU = locations(gl, blit);
@@ -122,7 +98,6 @@ export function createSky(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement,
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, ambient, 0);
   complete(gl, 'sky ambient');
 
-  let sig = '';
   let scale = 1; // the share of the canvas the sky is drawn at, before the night floor; the governor's to set
   const st = { k: 1, w: 0, h: 0, cubeDraws: 0, cubeMs: 0, cubeAt: [] as number[] };
 
@@ -139,30 +114,14 @@ export function createSky(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement,
     r.target = into;
     gl.bindFramebuffer(gl.FRAMEBUFFER, into);
     r.resize(w, h);
-    r.render(clock % 4096, anim.current, cam, anim.wind, anim.evolution);
+    r.render(clock % CLOUD_CLOCK_WRAP, state.current, cam, state.drift.wind, state.drift.evolution);
     r.target = null;
   };
 
-  /** the cube from the eased state, only if the state has moved (to the thousandth); true if drawn */
+  /** the cube from the state, only if the state has moved; true if drawn */
   const cubeFrom = (): boolean => {
-    const s = anim.current;
-    const sg = [
-      s.sunElevation,
-      s.sunAzimuth,
-      s.moonElevation,
-      s.moonAzimuth,
-      s.moonPhase,
-      s.cloudCover,
-      s.rain,
-      s.snow,
-      s.haze,
-      s.wind,
-      s.thunder,
-    ]
-      .map((x: number) => x.toFixed(3))
-      .join();
-    if (sg === sig || !r.ready) return false;
-    sig = sg;
+    const ready: boolean = r.ready;
+    if (!ready || !state.moved()) return false;
     const t0 = performance.now();
     flat();
     A.CUBE_FACE_CAMERAS.forEach((cam: { yaw: number; pitch: number; fov: number }, i: number) => {
@@ -200,14 +159,12 @@ export function createSky(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement,
     },
     cube,
     ambient,
-    /** the sky for a config and an hour: a new state is the animator's from the start (no easing yet) */
+    /** the state, as it is now (eased): the sun's light and the water read it */
+    current: state.current,
+    /** a new sky or hour (call when either changed): resolved here once; the weather eases to it, the sun, moon and stars jump */
     set(sky: SkyConfig, hours: number) {
-      const k = JSON.stringify([sky, hours]);
-      if (k === key) return;
-      key = k;
-      target = conditions(sky, hours);
-      anim = new A.StateAnimator(target);
-      r.rays = (sky?.rays ?? 0) as number;
+      state.set(sky, hours);
+      r.rays = sky?.rays ?? 0;
     },
     /** the share of the canvas the sky is drawn at (before the night floor) */
     get scale() {
@@ -218,7 +175,7 @@ export function createSky(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement,
     },
     /** draws the sky (at the frame's time `t`, seconds) at its scale into its target (the eye's view, degrees; the horizon is lowered to the true one at height `eyeAbove`), then the target behind everything into the default framebuffer, the whole of it */
     draw(view: { yaw: number; pitch: number; fov: number }, eyeAbove: number, t = clock) {
-      anim.step(target, Math.min(0.1, Math.max(0, t - clock))); // the clouds drift and evolve by the frame's clock
+      state.step(Math.min(0.1, Math.max(0, t - clock))); // the weather eases and the clouds drift by the frame's clock
       clock = t;
       const rad = Math.PI / 180;
       const dip = Math.sqrt((2 * Math.max(1, eyeAbove)) / R_EARTH);
@@ -228,7 +185,7 @@ export function createSky(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement,
       flat();
       cubeFrom();
       // at night never under half a pixel to a CSS pixel: the stars would sparkle as the view turns
-      const night = anim.current.sunElevation < (-6 * Math.PI) / 180;
+      const night = state.current.sunElevation < (-6 * Math.PI) / 180;
       const k = Math.min(1, night ? Math.max(scale, 0.5) : scale);
       const w = Math.max(1, Math.round(cw * k));
       const h = Math.max(1, Math.round(ch * k));
@@ -253,21 +210,21 @@ export function createSky(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement,
     },
     /** what the sea reads of the sky: the clock, wind, rain, cloud cover, the star field's gate (deep night) and the sun's visibility */
     water(): Record<string, number> {
-      const s = anim.current;
+      const s = state.current;
       const se = Math.sin(s.sunElevation);
       return {
         t: (performance.now() / 1000) % 4096,
         wind: s.wind,
         rain: s.rain,
         cover: s.cloudCover,
-        bortle: s.celestial?.bortle ?? 6,
+        bortle: s.celestial.bortle,
         starF: 1 - smooth01(-0.22, -0.08, se),
         day: smooth01(-0.17, 0.14, se),
         sunVis: 1 - smooth01(0.55, 0.95, s.cloudCover),
       };
     },
     /** the sky's day (0 night, 1 day), as the land's colours use it */
-    day: () => smooth01(-0.17, 0.14, Math.sin(anim.current.sunElevation)),
+    day: () => smooth01(-0.17, 0.14, Math.sin(state.current.sunElevation)),
     state() {
       const t = st.cubeAt;
       const span = t.length > 1 ? ((t[t.length - 1] as number) - (t[0] as number)) / 1000 : 0;
@@ -282,7 +239,7 @@ export function createSky(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement,
     /** ms to redraw the cube (all six faces, mips, light), the GPU finished */
     cubeCost(): number {
       const px = new Uint8Array(4);
-      sig = '';
+      state.touch();
       const a = performance.now();
       cubeFrom();
       gl.bindFramebuffer(gl.FRAMEBUFFER, ambFbo);
