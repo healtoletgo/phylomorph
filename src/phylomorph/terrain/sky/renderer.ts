@@ -41,8 +41,6 @@ const hasCloudStack = (c: SkyState['clouds']) => (CLOUD_GENERA_IDS as Genus[]).s
 export function createSkyRenderer(gl: WebGL2RenderingContext, onReady: (ok: boolean) => void) {
   let rays = 0; // how much of the sky's light is drawn as rays: the clouds are drawn apart first, then the rays and the rest over them
   let ready = false;
-  let target: WebGLFramebuffer | null = null;
-  let probe = false; // drawing the light cube, not the eye's view
   const variants = new Map<string, Program>();
   const [sky, sea, limb] = sunShape(DEFAULT_SUN_DISC) as [number, number, number];
 
@@ -149,7 +147,7 @@ export function createSkyRenderer(gl: WebGL2RenderingContext, onReady: (ok: bool
     cloudTex = null;
     cloudSize = [0, 0];
   };
-  const cloudTarget = (w: number, h: number): boolean => {
+  const cloudTarget = (w: number, h: number, into: WebGLFramebuffer | null): boolean => {
     if (cloudSupport === false) return false;
     if (cloudFbo && cloudSize[0] === w && cloudSize[1] === h) return true;
     if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) {
@@ -172,7 +170,7 @@ export function createSkyRenderer(gl: WebGL2RenderingContext, onReady: (ok: bool
     gl.bindFramebuffer(gl.FRAMEBUFFER, cloudFbo);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, cloudTex, 0);
     const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, into);
     if (!ok) {
       freeClouds();
       limit('cloud target incomplete: no crepuscular rays');
@@ -199,7 +197,7 @@ export function createSkyRenderer(gl: WebGL2RenderingContext, onReady: (ok: bool
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TURRET_SLOTS, TURRET_ROWS, gl.RGBA, gl.UNSIGNED_BYTE, turretData);
   };
 
-  const bind = (p: Program, t: number, s: SkyState, windOff: number, evo: number) => {
+  const bind = (p: Program, t: number, s: SkyState, windOff: number, evo: number, probe: boolean) => {
     const u = p.u;
     gl.useProgram(p.b.prog);
     if (u('u_turrets')) updateTurrets(s, evo);
@@ -272,24 +270,27 @@ export function createSkyRenderer(gl: WebGL2RenderingContext, onReady: (ok: bool
     set rays(v: number) {
       rays = Math.min(Math.max(v, 0), 1);
     },
-    /** the framebuffer a draw lands in (null: the default one) */
-    set probe(v: boolean) {
-      probe = v;
-    },
-    set target(f: WebGLFramebuffer | null) {
-      target = f;
-    },
-    /** one frame of `s` seen from `camera`, w by h pixels, at `t` seconds; `windOff` and `evo` are the integrated wind and shape evolution */
-    render(w: number, h: number, t: number, s: SkyState, camera: View = DEFAULT_CAMERA, windOff = 0, evo = 0) {
+    /** one frame of `s` seen from `camera`, w by h pixels, at `t` seconds; `windOff` and `evo` are the integrated wind and shape evolution; `into` is the framebuffer the draw lands in (null: the default one), `probe` a draw of the light cube, not the eye's view */
+    render(
+      w: number,
+      h: number,
+      t: number,
+      s: SkyState,
+      camera: View = DEFAULT_CAMERA,
+      windOff = 0,
+      evo = 0,
+      into: WebGLFramebuffer | null = null,
+      probe = false,
+    ) {
       if (!ready) return;
       gl.viewport(0, 0, w, h);
       const p = pick(s);
-      bind(p, t, s, windOff, evo);
+      bind(p, t, s, windOff, evo, probe);
       const u = p.u;
       gl.uniform1f(u('u_aspect'), w / Math.max(1, h));
       gl.uniform3f(u('u_cam'), camera.yaw, camera.pitch, camera.fov);
       let mode = 0;
-      if (rays > 0 && hasCloudStack(s.clouds) && cloudTarget(w, h)) {
+      if (rays > 0 && hasCloudStack(s.clouds) && cloudTarget(w, h, into)) {
         // the clouds first (mode 1), then the sky over them with the rays through them (mode 2)
         gl.activeTexture(gl.TEXTURE1);
         gl.bindTexture(gl.TEXTURE_2D, null);
@@ -299,7 +300,7 @@ export function createSkyRenderer(gl: WebGL2RenderingContext, onReady: (ok: bool
         gl.uniform4f(u('u_frame'), 0, 0, w, h);
         gl.uniform1f(u('u_cloudMode'), 1);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, into);
         gl.viewport(0, 0, w, h);
         gl.activeTexture(gl.TEXTURE1);
         gl.bindTexture(gl.TEXTURE_2D, cloudTex);

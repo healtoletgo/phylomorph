@@ -114,11 +114,15 @@ export function createSky(
     gl.colorMask(true, true, true, true);
     gl.bindVertexArray(null);
   };
-  const render = (cam: { yaw: number; pitch: number; fov: number }, w: number, h: number, into: WebGLFramebuffer) => {
-    r.target = into;
+  const render = (
+    cam: { yaw: number; pitch: number; fov: number },
+    w: number,
+    h: number,
+    into: WebGLFramebuffer,
+    probe = false,
+  ) => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, into);
-    r.render(w, h, clock % CLOUD_CLOCK_WRAP, state.current, cam, state.drift.wind, state.drift.evolution);
-    r.target = null;
+    r.render(w, h, clock % CLOUD_CLOCK_WRAP, state.current, cam, state.drift.wind, state.drift.evolution, into, probe);
   };
 
   /** the cube from the state, only if the state has moved; true if drawn */
@@ -127,9 +131,8 @@ export function createSky(
     if (!ready || !state.moved()) return false;
     const t0 = performance.now();
     flat();
-    r.probe = true;
     CUBE_FACE_CAMERAS.forEach((cam: { yaw: number; pitch: number; fov: number }, i: number) => {
-      render(cam, CUBE_PX, CUBE_PX, face.fbo);
+      render(cam, CUBE_PX, CUBE_PX, face.fbo, true);
       gl.bindFramebuffer(gl.FRAMEBUFFER, cubeFbo);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, cube, 0);
       if (i === 0 && !st.cubeDraws) complete(gl, 'sky cube');
@@ -141,7 +144,6 @@ export function createSky(
       gl.uniform1f(blitU('uFlip'), 1);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     });
-    r.probe = false;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.bindTexture(gl.TEXTURE_CUBE_MAP, cube);
     gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
