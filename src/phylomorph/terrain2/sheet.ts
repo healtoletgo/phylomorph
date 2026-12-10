@@ -376,11 +376,11 @@ export function createSheet(page: Page) {
   slider(
     'Meteors',
     0,
-    50000,
-    100,
+    60000,
+    6, // the config keeps them per hour (a shower's rate); shown per minute, in tenths
     () => celestial(cfg().celestial).meteors,
     (v) => setCel({ meteors: v }),
-    (v) => (v ? `${Math.round(v)}/h` : 'off'),
+    (v) => (v ? `${v < 600 ? (v / 60).toFixed(1) : Math.round(v / 60)}/min` : 'off'),
   );
   slider(
     'Sunbeams',
