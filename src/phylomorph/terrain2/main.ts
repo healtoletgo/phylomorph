@@ -38,3 +38,9 @@ w['__mem'] = () => r.mem();
 w['__marks'] = () => marks;
 w['__t1'] = marks[marks.length - 1]?.[1];
 w['__ready'] = 'ready';
+
+const stamp = document.createElement('div');
+stamp.textContent = `built ${new Date(__BUILT__).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`;
+stamp.style.cssText =
+  'position:fixed;right:8px;bottom:6px;font:11px system-ui,sans-serif;color:rgba(255,255,255,.35);pointer-events:none';
+document.body.append(stamp);

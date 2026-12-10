@@ -133,6 +133,7 @@ export async function buildPhylomorph(): Promise<string[]> {
     target: 'es2022',
     legalComments: 'none',
     loader: { '.glsl': 'text' },
+    define: { __BUILT__: JSON.stringify(new Date().toISOString()) },
     minifyWhitespace: true,
     plugins: [
       {
