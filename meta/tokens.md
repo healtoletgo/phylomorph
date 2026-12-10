@@ -61,3 +61,6 @@
 | 2026-12-10 | builder | Journey as a loop: strip mode, drift, near.bin | 135,979 | 54 calls |
 | 2026-12-10 | builder | city light lights cloud undersides, one term for eye and cube | 69,285 | 27 calls |
 | 2026-12-10 | builder | terrain2 becomes terrain; redirect; old page archived | 106,191 | 55 calls |
+| 2026-12-10 | builder | audit batches 0-1 (clock, identity check, hygiene) | 132,238 | 64 calls |
+| 2026-12-10 | builder | audit batch 3: language and migrate to TypeScript | 156,919 | 52 calls |
+| 2026-12-10 | orin | terrain audit | 304,098 | 54 calls |
