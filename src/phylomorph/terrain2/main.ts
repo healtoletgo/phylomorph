@@ -88,6 +88,7 @@ const look = (v: Partial<typeof view>) => {
   return view;
 };
 look({});
+const rad = 180 / Math.PI;
 const perRad = () => view.fov / canvas.clientHeight; // degrees a pixel of drag turns the view: the land follows the finger
 const touches = new Map<number, [number, number]>();
 canvas.addEventListener('pointerdown', (e) => {
@@ -110,6 +111,44 @@ for (const t of ['pointerup', 'pointercancel'] as const)
   canvas.addEventListener(t, (e) => {
     if (touches.delete(e.pointerId)) r.hold(false);
   });
+// a double tap (or double click) on the scene: zoom all the way out, face the sun (the moon when the sun is down, else stay), and tilt
+// so the horizon lies on the line a third up from the bottom: the land in the lowest third, the sky above
+let down: { x: number; y: number; t: number } | null = null;
+let tap: { x: number; y: number; t: number } | null = null;
+let homing = 0;
+canvas.addEventListener('pointerdown', (e) => {
+  cancelAnimationFrame(homing);
+  down = touches.size === 1 ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;
+});
+canvas.addEventListener('pointerup', (e) => {
+  const d = down;
+  down = null;
+  const now = performance.now();
+  if (!d || now - d.t > 300 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8) return;
+  const second = tap && now - tap.t < 350 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 30;
+  tap = second ? null : { x: e.clientX, y: e.clientY, t: now };
+  if (second) home();
+});
+function home() {
+  const s = r.skyNow();
+  const up = s.sunElevation > 0 ? s.sunBearing : s.moonElevation > 0 ? s.moonBearing : view.yaw;
+  const fov = 100; // the widest the view allows
+  const pitch = Math.atan(Math.tan((fov / 2) * (Math.PI / 180)) / 3) * rad;
+  const from = { ...view };
+  const by = ((((up - from.yaw + 180) % 360) + 360) % 360) - 180;
+  const t0 = performance.now();
+  const go = (now: number) => {
+    const k = Math.min(1, (now - t0) / 600);
+    const e = 1 - (1 - k) ** 3;
+    look({
+      yaw: from.yaw + by * e,
+      pitch: from.pitch + (pitch - from.pitch) * e,
+      fov: from.fov + (fov - from.fov) * e,
+    });
+    if (k < 1) homing = requestAnimationFrame(go);
+  };
+  homing = requestAnimationFrame(go);
+}
 canvas.addEventListener(
   'wheel',
   (e) => {
@@ -130,7 +169,6 @@ addEventListener('keydown', (e) => {
   else if (k === '-') look({ fov: view.fov * 1.1 });
 });
 addEventListener('resize', () => r.invalidate());
-const rad = 180 / Math.PI;
 const compass = createCompass({
   yaw: () => view.yaw,
   turn: (deg) => look({ yaw: deg }),
