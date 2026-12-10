@@ -20,7 +20,12 @@ export type Compiled = {
   notes: string[];
   reach: number;
   scatters: Scatter[];
+  /** each blur and ball (the step, its metres): a level whose texel is wider widens it to the texel */
+  scales: Scale[];
 };
+export type Scale = { op: string; m: number };
+/** how many copies the scatter's shader reads for one point (its loop's end) */
+const MAX_COPIES_READ = 4096;
 
 const SOURCES: Record<string, string> = { cells, cone, flat, island, noise };
 // what the shared pieces of a step file read (the page's own prelude, as constants: a bake is over metres, one texel is uPix * 2 of them)
@@ -53,11 +58,6 @@ function drawRanges(st: Step, idx: number, salt = 0): Step {
   }
   return out;
 }
-
-const num = (x: unknown, dflt: number): number => {
-  const v = isRange(x) ? x[0] / 2 + x[1] / 2 : x;
-  return typeof v === 'number' && Number.isFinite(v) ? v : dflt;
-};
 
 // one copy of a source file: functions and uniforms renamed with the instance's number
 function instance(op: string, n: number): string {
@@ -149,6 +149,14 @@ export function compile(land: Land): Compiled {
   const note = (s: string) => {
     if (!notes.includes(s)) notes.push(s);
   };
+  const scales: Scale[] = []; // the blurs and balls: their metres, for the levels to say where a texel is wider
+  /** a number (a range's middle); an absent one is the default, a present one that is not a number is said, with `what` */
+  const num = (x: unknown, dflt: number, what: string): number => {
+    const v = isRange(x) ? x[0] / 2 + x[1] / 2 : x;
+    if (typeof v === 'number' && Number.isFinite(v)) return v;
+    if (x !== undefined) note(`${what} is ${JSON.stringify(x)}, not a number: used ${dflt}`);
+    return dflt;
+  };
   const values = (st: Step, extra: number[] = []): [string, string] => {
     const n = count++;
     const op = opOf(st.op);
@@ -161,12 +169,10 @@ export function compile(land: Land): Compiled {
           note(`${st.op}: ${q.n} is "${String(x)}", not one of ${q.options.join(', ')}: used ${q.options[0]}`);
         v[i] = Math.max(0, at);
       } else {
-        v[i] = num(x, q.def);
-        if (x !== undefined && !isRange(x) && !(typeof x === 'number' && Number.isFinite(x)))
-          note(`${st.op}: ${q.n} is ${JSON.stringify(x)}, not a number: used ${q.def}`);
+        v[i] = num(x, q.def, `${st.op}: ${q.n}`);
       }
     });
-    if (op?.seeded || st.seed !== undefined) v[10] = num(st.seed, 0);
+    if (op?.seeded || st.seed !== undefined) v[10] = num(st.seed, 0, `${st.op}: seed`);
     extra.forEach((e, i) => {
       v[11 + i] = e;
     });
@@ -222,16 +228,38 @@ export function compile(land: Land): Compiled {
         const rKid = isRange(kr) ? Math.max(...kr) : typeof kr === 'number' ? kr : 0;
         const lone = kids.length === 1 && (kid?.op === 'cone' || kid?.op === 'island') && rKid > 0;
         const own = valueAt(st0, 'spacing');
-        const spacing = isRange(own) ? own : num(st.spacing, 112.5);
+        const spacing = isRange(own) ? own : num(st.spacing, 112.5, 'scatter: spacing');
         const widest = isRange(spacing) ? Math.max(...spacing) : spacing;
         const reachC = lone ? rKid : Math.min(5000, 4 * widest);
         if (!kids.length || salt !== 0)
           note('scatter: needs a land to copy, and not inside another scatter: passed through');
         else {
           if (!lone) note(`scatter: copies of this land reach ${Math.round(reachC)} m`);
-          const c = centres(num(st.seed, 0), spacing, num(st.evenness, 0.6), kid, salt);
+          const c = centres(
+            num(st.seed, 0, `${st.op}: seed`),
+            spacing,
+            num(st.evenness, 0.6, 'scatter: evenness'),
+            kid,
+            salt,
+          );
           if (c.capped) note(`scatter: capped at ${SCATTER_CAP} copies`);
-          scatters.push(bin(Number(n), c.pts, c.vsel, reachC));
+          const bn = bin(Number(n), c.pts, c.vsel, reachC);
+          scatters.push(bn);
+          let crowd = 0; // the most copies in any 2 by 2 bins: the shader's loop reads at most MAX_COPIES_READ
+          for (let by = 0; by < Math.max(1, bn.gz - 1); by++)
+            for (let bx = 0; bx < Math.max(1, bn.gx - 1); bx++) {
+              let sum = 0;
+              for (let q = 0; q < 4; q++) {
+                const cx = bx + (q & 1);
+                const cy = by + (q >> 1);
+                if (cx < bn.gx && cy < bn.gz) sum += bn.bins[(cy * bn.gx + cx) * 2 + 1] as number;
+              }
+              crowd = Math.max(crowd, sum);
+            }
+          if (crowd > MAX_COPIES_READ)
+            note(
+              `scatter: up to ${crowd} copies lie within reach of one point; only the first ${MAX_COPIES_READ} are drawn`,
+            );
           // the copy's land, once per variant: the structure is the same, only the values differ (drawn with the variant's salt)
           const c0 = count;
           const ub = uniforms.length;
@@ -265,7 +293,7 @@ export function compile(land: Land): Compiled {
   int s[4], e[4];
   for (int k = 0; k < 4; k++) { ivec2 b = lo + ivec2(k & 1, k >> 1); s[k] = 0; e[k] = 0;
     if (b.x >= 0 && b.y >= 0 && b.x < int(uScG_${n}.x) && b.y < int(uScG_${n}.y)) { vec2 t = texelFetch(scb_${n}, b, 0).xy; s[k] = int(t.x); e[k] = s[k] + int(t.y); } }
-  for (int it = 0; it < 4096; it++) {
+  for (int it = 0; it < ${MAX_COPIES_READ}; it++) {
     int best = -1; float bi = 1e9;
     for (int k = 0; k < 4; k++) if (s[k] < e[k]) { float id = texelFetch(sct_${n}, ivec2(s[k], 0), 0).w; if (id < bi) { bi = id; best = k; } }
     if (best < 0) break;
@@ -298,18 +326,21 @@ export function compile(land: Land): Compiled {
       } else if (st.op === 'blur' || st.op === 'sharpen') {
         const [u] = values(st);
         const a = baked();
-        const m = num(st.radius, 1);
+        const m = num(st.radius, 1, `${st.op}: radius`);
+        scales.push({ op: st.op, m });
         const v = blurred(a, `${u}[0]`, m);
         body.push(st.op === 'blur' ? `h = ${v}(xz);` : `{ float b = ${v}(xz); h = h + ${u}[1] * (h - b); }`);
       } else if (st.op === 'round') {
         const [u] = values(st);
         const a = baked();
+        const rm = num(st.radius, 1, 'round: radius');
         const k2 = fns.length;
         fns.push(ball(`er_${k2}`, a, false, `${u}[0]`));
         const e = bake(`er_${k2}`);
         fns.push(ball(`di_${k2}`, e, true, `${u}[0]`));
         body.push(`h = mix(h, di_${k2}(xz), ${u}[1]);`);
-        reach += 2 * num(st.radius, 1);
+        reach += 2 * rm;
+        scales.push({ op: 'round', m: rm });
       } else if (st.op === 'union') {
         const [u] = values(st);
         (st.with ?? []).forEach((other, i) => {
@@ -327,7 +358,7 @@ export function compile(land: Land): Compiled {
         });
       } else if (['blend', 'regions', 'multiply', 'mask'].includes(st.op)) {
         const w0 = st.with?.[0]?.[0];
-        const dh = w0 ? num(valueAt(drawRanges(w0, 0, salt), 'height'), 1) : 1;
+        const dh = w0 ? num(valueAt(drawRanges(w0, 0, salt), 'height'), 1, 'height') : 1;
         const f = landFn(st.with?.[0] ?? []);
         const [u] = values(st, [dh > 0 ? dh : 1]);
         if (st.op === 'blend') body.push(`h = mix(h, ${f}(xz), ${u}[0]);`);
@@ -358,7 +389,7 @@ export function compile(land: Land): Compiled {
         const f = landFn(st.with?.[0] ?? []);
         const [u] = values(st);
         const a = baked();
-        const m = num(st.cutoff, 1);
+        const m = num(st.cutoff, 1, `${st.op}: cutoff`);
         const va = blurred(a, `${u}[0]`, m);
         const bsrc = bake(f);
         const vb = blurred(bsrc, `${u}[0]`, m);
@@ -405,5 +436,5 @@ export function compile(land: Land): Compiled {
       uniforms: m.nuni,
     };
   });
-  return { passes, uniforms, notes, reach, scatters };
+  return { passes, uniforms, notes, reach, scatters, scales };
 }

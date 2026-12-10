@@ -170,7 +170,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     const found = [peak(sv, sea), ...lakes(sv, sea)].filter((p) => p !== null);
     const at = placeOf(config.place, found);
     notes.length = 0;
-    notes.push(...sv.notes, ...levels.bake(land, [at.x, at.z]).notes);
+    notes.push(...levels.bake(land, [at.x, at.z]).notes); // the bake's notes are the survey's, and the levels' own
     if (at.name === 'peak') {
       // the drawn summit: the highest texel of the finest level within ~30 m, now that the levels are baked round the peak
       const pts: [number, number][] = [];

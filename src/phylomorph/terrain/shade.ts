@@ -4,7 +4,7 @@
 import { FULLSCREEN, locations, made, program } from './gl.ts';
 import { LEVELS } from './levels.ts';
 import { R_EARTH, TOUCH } from './math.ts';
-import { complete } from './problems.ts';
+import { complete, note } from './problems.ts';
 
 // shadow and cavity are the first terrain page's SHADE_FS as written; the normal is the land's slope over a texel, tilted by the Earth's curve
 const FS = `#version 300 es
@@ -40,6 +40,8 @@ export const shadeRes = (k: number): number =>
   (LEVELS[k] as { res: number }).res >> (TOUCH && k >= 1 && k <= 3 ? 1 : 0);
 
 export function createShade(gl: WebGL2RenderingContext, heights: WebGLTexture[]) {
+  // known gap (terrain-detail-design stage 2: start the ray from the level above): the shader reads a shadow ray that leaves its level as lit
+  note("shade: a shadow ray that leaves its level is read as lit, so a shadow does not cross a level's edge");
   const prog = program(gl, FULLSCREEN, FS, 'shade');
   const u = locations(gl, prog);
   const vao = gl.createVertexArray();

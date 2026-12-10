@@ -1,7 +1,7 @@
 // The levels: the land baked round the eye, one pass per level into an R32F texture, each level wider than the last (metres, centred on the eye).
 
 import { FULLSCREEN, floatLinear, locations, made, program } from './gl.ts';
-import { compile } from './land.ts';
+import { compile, type Scale } from './land.ts';
 import type { Land } from './language.ts';
 import { complete, note, problem } from './problems.ts';
 import { COPY_W } from './scatter.ts';
@@ -77,12 +77,16 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
   let reach = 0;
   let scTex = new Map<number, WebGLTexture[]>(); // a scatter's textures: its copies, its bins
   let key = '';
+  let scales: Scale[] = [];
   let lastUse: { notes: string[]; recompiled: boolean } = { notes: [], recompiled: false };
+  const cut = new Set<number>(); // the levels whose margin was cut, for this land
   /** the compiled land as programs, one per pass (recompiled only when a pass's text changed; the same land twice is compiled once); uniform values are set here */
   const use = (land: Land): { notes: string[]; recompiled: boolean } => {
     const k = JSON.stringify(land);
     if (k === key) return { notes: lastUse.notes, recompiled: false };
     const c = compile(land);
+    scales = c.scales;
+    cut.clear();
     const next = c.passes.map((p) => p.glsl);
     const recompiled = next.join('\u0000') !== texts.join('\u0000');
     if (recompiled) {
@@ -118,7 +122,7 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
       for (const [n, v] of c.uniforms.slice(0, r.uniforms)) gl.uniform1fv(r.loc(n), v); // only those it declares
       r.scatters.forEach((id, i) => {
         const x = c.scatters.find((y) => y.n === id);
-        if (!x) return;
+        if (!x) throw new Error(`levels: a pass reads scatter ${id}, which the compiler did not make`);
         gl.uniform1i(r.loc(`sct_${id}`), 8 + 2 * i);
         gl.uniform1i(r.loc(`scb_${id}`), 9 + 2 * i);
         gl.uniform4f(r.loc(`uSc_${id}`), ...x.geom);
@@ -155,7 +159,9 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
   /** the whole land over `ext` metres at `r` squared centred on `at`, into `fb`: the passes in order, each over the frame widened by what the filters look aside (a margin of real land) */
   const pass = (fb: WebGLFramebuffer, r: number, ext: number, at: [number, number]) => {
     const texel = ext / r;
-    const m = Math.min(Math.ceil(reach / texel) + (reach > 0 ? 6 : 0), r >> 2);
+    const want = Math.ceil(reach / texel) + (reach > 0 ? 6 : 0);
+    const m = Math.min(want, r >> 2);
+    if (m < want) cut.add(ext);
     const rp = r + 2 * m;
     const extp = texel * rp;
     const used: { t: WebGLTexture; fb: WebGLFramebuffer }[] = [];
@@ -189,6 +195,24 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
     });
     for (const e of used) pool.get(rp)?.push(e);
   };
+  /** what the levels did to this land that its steps did not say: a margin cut short, a blur or ball narrower than a level's texel */
+  const levelNotes = (): string[] => {
+    const out: string[] = [];
+    if (cut.size) {
+      const ops = [...new Set(scales.map((s) => s.op))].join(', ');
+      out.push(
+        `levels: the margin for the neighbourhood steps (${ops}) is cut to a quarter of the level at ${[...cut].map((e) => `${e / 1000} km`).join(', ')}: their edges there are not exact`,
+      );
+    }
+    for (const s of scales) {
+      const wide = LEVELS.filter((l) => s.m < l.ext / l.res);
+      if (wide.length)
+        out.push(
+          `${s.op} of ${s.m} m is narrower than a texel at ${wide.length} of ${LEVELS.length} levels (from ${wide[0]?.ext} m wide): widened to the texel there`,
+        );
+    }
+    return out;
+  };
   return {
     /** the compiled land baked at 256 squared over `ext` metres centred on the origin, read back: heights, row by row */
     survey(land: Land, ext: number): { notes: string[]; h: Float32Array; res: number; ext: number } {
@@ -210,7 +234,7 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
         }
       }
       mark('survey');
-      return { notes: u.notes, h, res: SURVEY, ext };
+      return { notes: [...u.notes, ...levelNotes()], h, res: SURVEY, ext };
     },
     /** bakes every level for this land round `at` (the eye); recompiles only when the land's structure changed. One wait at the end, so the mark is the whole stack's true time. */
     bake(land: Land, at: [number, number]): { notes: string[]; recompiled: boolean } {
@@ -222,7 +246,7 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
       });
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, px);
       mark('levels');
-      return u;
+      return { notes: [...u.notes, ...levelNotes()], recompiled: u.recompiled };
     },
     /** the finest level covering each point, bilinear on texel centres; reads back only the texels asked for (one rectangle per level when the points are close, else 2 by 2 each) */
     sample(points: [number, number][]): number[] {
