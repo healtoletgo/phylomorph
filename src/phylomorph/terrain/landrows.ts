@@ -2,8 +2,7 @@
 // opens it in place (its sliders, choices, seed, help, Change, Delete). A merge's other lands are indented rows inside it.
 // Every edit clones the land, changes the clone and sends it whole (`page.setLand`), so the world diffs it like any other config.
 
-import { toConfig } from './config.ts';
-import { LANDS } from './lands.ts';
+import { presetOf } from './lands.ts';
 import {
   blank,
   DEFAULT_WITH_OF,
@@ -11,7 +10,6 @@ import {
   isOp,
   isRange,
   type Land,
-  landName,
   type Num,
   OPS,
   type OpDef,
@@ -23,7 +21,7 @@ import {
   valueIn,
 } from './language.ts';
 import { notice } from './notice.ts';
-import { type Item, openPicker, openPresets, pickerOpen, presetRow } from './picker.ts';
+import { type Item, openPicker, pickerOpen, presetRow } from './picker.ts';
 import { chip, clamp, el, lit, row, sentence, slider } from './ui.ts';
 
 type Loc = (string | number)[]; // from the root land to a land: [3, 'with', 0] is the first land of step 3's `with`
@@ -85,20 +83,13 @@ const items = (groups: readonly (keyof typeof GROUP_NAMES)[]): [string, Item[]][
       .map(([id, d]) => ({ id, name: nameOf(d), help: d.help })),
   ]);
 
-const presets = LANDS.map((t) => {
-  const c = toConfig(t.config).config;
-  return { name: t.name, land: c.land, sea: c.sea };
-});
-const key = (land: Land, sea: number) => JSON.stringify({ land, sea });
-const presetKeys = presets.map((p) => key(p.land, p.sea));
-
-export function createLand(host: HTMLElement, page: LandPage) {
+export function createLand(host: HTMLElement, page: LandPage, openDetails: () => void) {
   const open = new Set<string>(); // the rows that are open, by their place
   const body = el('div', 'landrows');
   host.append(body);
   let sea: HTMLInputElement | null = null;
   let seaWrite: (v: number) => void = () => {};
-  const preset = presetRow(() => choosePreset(), 'Land'); // shown on the sheet's top page, not in the rows
+  const preset = presetRow(openDetails, 'Land'); // shown on the sheet's top page, not in the rows
 
   const land = () => page.config().land;
   /** changes a clone of the land and sends it, the rows left as they are: one way in for every edit */
@@ -140,27 +131,6 @@ export function createLand(host: HTMLElement, page: LandPage) {
   const snap = () => ({ land: structuredClone(land()), sea: page.config().sea });
 
   // ---- pickers ----
-  const choosePreset = () => {
-    const was = snap();
-    const custom = !presetKeys.includes(key(was.land, was.sea));
-    openPresets({
-      title: 'Preset',
-      tabs: [['Preset list', presets.map((p) => ({ id: p.name, name: p.name, help: landName(p.land) }))]],
-      current: presets[presetKeys.indexOf(key(was.land, was.sea))]?.name,
-      preview: (id) => {
-        const p = presets.find((x) => x.name === id);
-        if (p) page.setLand({ land: structuredClone(p.land), sea: p.sea });
-      },
-      restore: () => page.setLand(was),
-      keep: (id) => {
-        if (custom) undo(`Preset ${id}`, was);
-      },
-      done: () => {
-        render();
-        sync();
-      },
-    });
-  };
   /** a step to add to `loc`'s land, or to put in place of the one at `k` */
   const chooseStep = (loc: Loc, k?: number) => {
     const was = snap();
@@ -466,8 +436,7 @@ export function createLand(host: HTMLElement, page: LandPage) {
   const seaValue = el('output');
   const sync = () => {
     const c = page.config();
-    const here = presetKeys.indexOf(key(c.land, c.sea));
-    preset.show(presets[here]?.name ?? 'Custom');
+    preset.show(presetOf(c.land, c.sea)?.name ?? 'Custom');
     if (sea && document.activeElement !== sea) seaWrite(c.sea);
     seaValue.textContent = `${Math.round(c.sea)} m`;
   };

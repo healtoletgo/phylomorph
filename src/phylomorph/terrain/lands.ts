@@ -1,8 +1,14 @@
 // The preset lands: the page's own. Each is a config in the land language
 // (land, sea in metres; see config.ts); the first is the default. Shawn, 2026-12-10: these three, and the fourth (Meadow, 2026-12-10).
 
+import { toConfig } from './config.ts';
+
 type Step = Record<string, unknown>;
-export type Preset = { name: string; config: { version: number; land: Step[]; sea: number } };
+/** a preset: a name and a partial config, any of land, sea, sky, when, view (config.ts); picking it sets the parts it holds */
+export type Preset = {
+  name: string;
+  config: { version: number; land?: Step[]; sea?: number; sky?: unknown; when?: unknown; view?: unknown };
+};
 
 /** the hill at the middle: a knoll with a round top and flanks of about 20 degrees, and fine relief near the eye only */
 const HILL: Step[][] = [
@@ -168,6 +174,10 @@ const MEADOW_PRESET: Preset = {
     version: 6,
     land: [...FIELD, { op: 'union', how: 'max', softness: 0.05, lands: [RIDGE, RANGE] }, FINE, ROCK, HIGH_SNOW],
     sea: -100,
+    // sun 10 degrees right of ahead at 36 degrees up, a few cumulus, 300 km visibility, the view tilted up 12 degrees
+    sky: { weather: { clouds: { cumulus: 0.12 }, windSpeed: 3, visibility: 300 } },
+    when: { time: 11.44, date: '2026-06-21', lat: -30 },
+    view: { yaw: 0, pitch: 12 },
   },
 };
 export const LANDS: Preset[] = [
@@ -191,15 +201,11 @@ export const LANDS: Preset[] = [
   MEADOW_PRESET,
 ];
 
-/** whole scenes: a preset land with its sky, time and view, linked from About. The meadow: sun 10 degrees right of ahead at 36 degrees up, a few cumulus, 300 km visibility, the view tilted up 12 degrees */
-export const SCENES: { name: string; config: Record<string, unknown> }[] = [
-  {
-    name: MEADOW_PRESET.name,
-    config: {
-      ...MEADOW_PRESET.config,
-      sky: { weather: { clouds: { cumulus: 0.12 }, windSpeed: 3, visibility: 300 } },
-      when: { time: 11.44, date: '2026-06-21', lat: -30 },
-      view: { yaw: 0, pitch: 12 },
-    },
-  },
-];
+/** the preset now current: the one whose land and sea (the parts a preset holds that stay put; not when or view, which drift) the config has */
+export const presetOf = (land: unknown, sea: number): Preset | undefined => {
+  const here = JSON.stringify({ land, sea });
+  return LANDS.find((p) => {
+    const c = toConfig(p.config).config;
+    return here === JSON.stringify({ land: 'land' in p.config ? c.land : land, sea: 'sea' in p.config ? c.sea : sea });
+  });
+};

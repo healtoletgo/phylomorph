@@ -471,7 +471,7 @@ async function tour(
     },
   ]);
   step('every sky preset', () => pickAll('Sky'));
-  step('every land preset', () => pickAll('Land'));
+  step('every scene preset', () => pickAll('Scene'));
   step('every place, Above included', async () => {
     // Change place is a debug function, in About's Debug block: open About, go through the places, come back
     await evaluate(`document.querySelector('button[aria-label="About details"]').click()`);

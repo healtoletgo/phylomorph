@@ -1,12 +1,12 @@
 // The sheet: a top page (Sky and Land as rows that open their lists, with an arrow to their details; Messages; About) and a detail page.
 // Desktop: a closable column on the right. Phone: a bottom sheet with closed, half and full detents, the scene framed above it.
-import type { Config } from './config.ts';
+import { type Config, toConfig } from './config.ts';
 import { createLand } from './landrows.ts';
-import { SCENES } from './lands.ts';
-import type { Land } from './language.ts';
+import { LANDS, presetOf } from './lands.ts';
+import { type Land, landName } from './language.ts';
 import mark from './mark.svg';
 import { stamp } from './math.ts';
-import { onCopy } from './notice.ts';
+import { notice, onCopy } from './notice.ts';
 import { openPresets, presetRow } from './picker.ts';
 import { type Entry, note, onProblem, problems, span } from './problems.ts';
 import type { Part } from './renderer.ts';
@@ -26,6 +26,10 @@ import word from './word.svg';
 
 export type Page = {
   config: () => Config;
+  /** everything a preset can change, as a config (to go back to) */
+  scene: () => Record<string, unknown>;
+  /** sets the parts of a config it holds (land, sea, sky, when, view), leaves the rest */
+  setScene: (raw: Record<string, unknown>) => void;
   setSky: (sky: NonNullable<SkyConfig>) => void;
   setLand: (patch: { land?: Land; sea?: number; seed?: number }) => void;
   /** what the page has to say: errors (something failed) and notes (something was changed or done instead) */
@@ -184,8 +188,52 @@ export function createSheet(page: Page) {
     s.setAttribute('aria-label', name);
     return s;
   };
-  const presets = pane('Sky and land'); // a row each: its current choice as a button that opens the list, and an arrow to its details
+  const presets = pane('Scene, sky and land'); // a row each: its current choice as a button that opens the list, and an arrow to its details
   top.append(presets);
+
+  // ---- Scene: the presets, each a whole or partial config ----
+  const sceneRow = presetRow(() => {
+    const was = page.scene();
+    const c = page.config();
+    const current = presetOf(c.land, c.sea);
+    openPresets({
+      title: 'Scene',
+      tabs: [
+        [
+          'Scene list',
+          LANDS.map((p) => ({ id: p.name, name: p.name, help: landName(toConfig(p.config).config.land) })),
+        ],
+      ],
+      ...(current ? { current: current.name } : {}),
+      preview: (id) => {
+        const p = LANDS.find((x) => x.name === id);
+        if (p) page.setScene(p.config);
+      },
+      restore: () => page.setScene(was),
+      keep: (id) => {
+        if (!current) undoNotice(`Scene ${id}`, was);
+      },
+      done: refreshAll,
+    });
+  }, 'Scene');
+  presets.append(sceneRow.row);
+  refresher(['land', 'sea'], () => {
+    const c = page.config();
+    sceneRow.show(presetOf(c.land, c.sea)?.name ?? 'Custom');
+  });
+  const undoNotice = (text: string, was: Record<string, unknown>) =>
+    notice('question', text, {
+      buttons: [
+        [
+          'Undo',
+          () => {
+            page.setScene(was);
+            refreshAll();
+          },
+        ],
+      ],
+      ms: 9000,
+    });
 
   // ---- Place ----
   const placeName = (l: string, lakes: string[]) =>
@@ -499,8 +547,9 @@ export function createSheet(page: Page) {
 
   // ---- Land ----
   const land = pane('Land');
-  const editor = createLand(land, page);
-  presets.append(more('Land', land, editor.preset));
+  const editor = createLand(land, page, () => landMore?.click()); // the Land row's name opens the details, as the Sky row's does
+  const landMore = more('Land', land, editor.preset).querySelector<HTMLElement>('.more');
+  presets.append(editor.preset);
 
   // ---- Seed: one number for the whole land; type one, or the dice for a new one ----
   const seedIn = el('input', 'seed');
@@ -670,11 +719,6 @@ export function createSheet(page: Page) {
         'Phylomorph is a representation of consciousness, within which worlds, bodies, thoughts and other forms arise, transform and dissolve.',
       ),
       para('This page is its landscape.'),
-    ),
-    block(
-      'Scenes',
-      para('Whole scenes: a land with its sky, time and view. Each opens in a new tab.'),
-      ...SCENES.map((sc) => para(link(sc.name, `#c=${encodeURIComponent(JSON.stringify(sc.config))}`))),
     ),
     block(
       'Version',

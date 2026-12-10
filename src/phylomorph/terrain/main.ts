@@ -3,7 +3,7 @@
 import { readAddress } from './address.ts';
 import { type BenchResult, lines, runBench, type Stop } from './bench.ts';
 import { createCompass } from './compass.ts';
-import { type Config, toConfig, WIDEST } from './config.ts';
+import { type Config, scenePatch, toConfig, WIDEST } from './config.ts';
 import { tween } from './instrument.ts';
 import { LANDS } from './lands.ts';
 import { easeOutCubic, R_EARTH, wrapDeg } from './math.ts';
@@ -341,8 +341,17 @@ const go = (label: string) => {
   build({ place: label });
   look({ zoom: view.zoom }); // off Above, the ground's closest zoom again
 };
+/** a whole or partial config (a preset, or a snapshot to restore): the parts it holds are set, the rest left; what toConfig says goes to the log */
+const setScene = (raw: Record<string, unknown>) => {
+  const { patch, view: v, notes } = scenePatch(raw);
+  for (const n of notes) note(n);
+  if (v) look(v);
+  apply(patch);
+};
 const sheet = createSheet({
   config: () => config,
+  scene: () => snapshot(),
+  setScene,
   setSky: (sky: NonNullable<SkyConfig>) => apply({ sky }),
   setLand: (patch) => apply(patch),
   setWhen: (patch) => apply(patch),

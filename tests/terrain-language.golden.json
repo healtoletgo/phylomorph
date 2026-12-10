@@ -746,15 +746,24 @@
         "distance": 0,
         "angle": 0
       },
-      "time": 17.5,
+      "sky": {
+        "weather": {
+          "clouds": {
+            "cumulus": 0.12
+          },
+          "windSpeed": 3,
+          "visibility": 300
+        }
+      },
+      "time": 11.44,
       "seed": 0,
-      "date": "2026-03-21",
-      "lat": 40,
+      "date": "2026-06-21",
+      "lat": -30,
       "journey": 0
     },
     "view": {
       "yaw": 0,
-      "pitch": 0
+      "pitch": 12
     },
     "notes": [],
     "compile": {

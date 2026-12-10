@@ -93,3 +93,22 @@ export function toConfig(raw: unknown): {
     notes,
   };
 }
+
+/** what a preset (or a snapshot) holds, as the page applies it: only the parts it states (land, sea, sky, when, view), the rest left as they are */
+export function scenePatch(raw: Record<string, unknown>): {
+  patch: Partial<Config>;
+  view?: Pick<View, 'yaw' | 'pitch'>;
+  notes: string[];
+} {
+  // toConfig fills what is missing; a scene without a land is not a flat land, so it is given an empty one to read, and the land is taken only when held
+  const { config: c, view, notes } = toConfig({ land: [], ...raw });
+  const patch: Partial<Config> = {};
+  if ('land' in raw) patch.land = c.land;
+  if ('sea' in raw) patch.sea = c.sea;
+  if ('sky' in raw) patch.sky = c.sky;
+  const when = raw['when'] !== null && typeof raw['when'] === 'object' ? (raw['when'] as Record<string, unknown>) : {};
+  if ('time' in when) patch.time = c.time;
+  if ('date' in when) patch.date = c.date;
+  if ('lat' in when) patch.lat = c.lat;
+  return { patch, ...('view' in raw ? { view: { yaw: view.yaw, pitch: view.pitch } } : {}), notes };
+}
