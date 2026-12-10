@@ -34,7 +34,9 @@ vec3 noiseD(vec2 p, int seed, bool grad) {
 }
 vec2 nrot(vec2 p) { return vec2(2.0 * (0.8 * p.x - 0.6 * p.y), 2.0 * (0.6 * p.x + 0.8 * p.y)); }
 
-float noiseLand(vec2 uv) {
+// The octaves of the noise a sample `fine` metres wide shows (whole: at least two footprints across) and a sample `coarse` metres wide did not; coarse <= 0: every octave the fine one shows
+// (that is the land at a level: noiseLand). The octaves below the band are stepped over, and evaluated only where the next octave reads their slope or ridge (damping, peaks).
+float noiseOctaves(vec2 uv, float fine, float coarse) {
   bool grad = uV[0] > 0.5;
   int oct = int(uV[2]);
   float scale = uV[1], gain = uV[3], ridge = uV[4], damping = uV[5], warp = uV[6], peaks = uV[7];
@@ -45,18 +47,23 @@ float noiseLand(vec2 uv) {
   vec2 s = vec2(0.0);
   for (int o = 0; o < 10; o++) {
     if (o >= oct) break;
-    if (resolved(scale / exp2(float(o)), footprint) < 1.0) break; // an octave not whole at this footprint (finer than two of them) is left out, not aliased
-    vec3 n = noiseD(p, sd + o, grad);
-    s += n.yz;
-    float r = 1.0 - abs(n.x);
-    r *= r;
-    sum += mix(n.x, r, ridge) * amp * mix(1.0, wt, peaks) / (1.0 + damping * dot(s, s));
-    wt = clamp(r * 2.0, 0.0, 1.0);
+    float size = scale / exp2(float(o));
+    if (resolved(size, fine) < 1.0) break; // an octave not whole at this footprint (finer than two of them) is left out, not aliased
+    bool shown = coarse <= 0.0 || resolved(size, coarse) < 1.0;
+    if (shown || damping > 0.0 || peaks > 0.0) {
+      vec3 n = noiseD(p, sd + o, grad);
+      s += n.yz;
+      float r = 1.0 - abs(n.x);
+      r *= r;
+      if (shown) sum += mix(n.x, r, ridge) * amp * mix(1.0, wt, peaks) / (1.0 + damping * dot(s, s));
+      wt = clamp(r * 2.0, 0.0, 1.0);
+    }
     amp *= gain;
     p = nrot(p);
   }
   return sum;
 }
+float noiseLand(vec2 uv) { return noiseOctaves(uv, footprint, 0.0); }
 void mainImage(out vec4 fragColor, in vec2 fragCoord) {
   fragColor = vec4(noiseLand((fragCoord / iResolution.xy / uSize - 0.5) * 2.0 + uOff) * uV[8], 0.0, 0.0, 1.0); // metres: uV[8] is the first octave's height; // land-centred, in L
 }

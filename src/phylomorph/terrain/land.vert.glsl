@@ -14,7 +14,7 @@ vec2 place(out float r, out float footprint, out float edge) {
   float fi = float(clamp(ri - 1, 0, uNb));
   r = min(fi < uIL ? fi : uRs * pow(uQ, fi - uIL), uRmax);
   float a = 6.2831853 * float(j) / float(uN);
-  footprint = max(1.0, uFpk * r);
+  footprint = uFpk * r;
   edge = (ri == 0 || ri == uNb + 2) ? 1.0 : 0.0;
   return r * vec2(cos(a), sin(a));
 }
@@ -36,10 +36,10 @@ float tap(int k, vec2 xz) { // bilinear on texel centres
 float Hat(vec2 xz, float footprint) {
   vec2 d = abs(xz - uOrg);
   float m = max(d.x, d.y);
-  int k = 9;
-  for (int i = 8; i >= 0; i--) if (m <= 0.45 * EXT[i] && EXT[i] / RES[i] >= 0.5 * footprint) k = i;
+  int k = NL - 1;
+  for (int i = NL - 2; i >= 0; i--) if (m <= 0.45 * EXT[i] && EXT[i] / RES[i] >= 0.5 * footprint) k = i;
   float h = tap(k, xz);
-  if (k < 9) {
+  if (k < NL - 1) {
     float w = smoothstep(0.3 * EXT[k], 0.45 * EXT[k], m);
     if (w > 0.0) h = mix(h, tap(k + 1, xz), w);
   }

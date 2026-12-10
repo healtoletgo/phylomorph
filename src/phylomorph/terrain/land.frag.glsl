@@ -16,10 +16,10 @@ void main() {
   float footprint = length(fwidth(vXZ));
   vec2 d = abs(vXZ - uOrg);
   float m = max(d.x, d.y);
-  int k = 9;
-  for (int i = 8; i >= 0; i--) if (m <= 0.45 * EXT[i]) k = i;
+  int k = NL - 1;
+  for (int i = NL - 2; i >= 0; i--) if (m <= 0.45 * EXT[i]) k = i;
   vec4 s = grab(k, vXZ, footprint);
-  if (k < 9) {
+  if (k < NL - 1) {
     float w = smoothstep(0.3 * EXT[k], 0.45 * EXT[k], m);
     if (w > 0.0) s = mix(s, grab(k + 1, vXZ, footprint), w);
   }

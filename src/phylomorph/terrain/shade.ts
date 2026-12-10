@@ -3,23 +3,25 @@
 
 import { FULLSCREEN, locations, made, program } from './gl.ts';
 import { LEVELS } from './levels.ts';
-import { R_EARTH, TOUCH } from './math.ts';
-import { complete, note } from './problems.ts';
+import { R_EARTH } from './math.ts';
+import { complete } from './problems.ts';
 
 // shadow and cavity are the first terrain page's SHADE_FS as written; the normal is the land's slope over a texel, tilted by the Earth's curve
 const FS = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
-uniform sampler2D uH; uniform float uSize, uRes; uniform vec3 uSun; out vec4 o;
+uniform sampler2D uH, uSA; uniform float uSize, uRes, uSizeA, uBias; uniform vec3 uSun; out vec4 o;
 float H(vec2 uv) { return textureLod(uH, uv, 0.0).x; }
 void main() {
   vec2 vUV = gl_FragCoord.xy / uRes;
   float py = H(vUV), res = uRes;
   vec2 d2 = normalize(uSun.xz);
-  float slope = uSun.y / length(uSun.xz), vis = 1.0, t = 2.0 / res;
+  float slope = uSun.y / length(uSun.xz), t = 2.0 / res;
+  // the shadow comes from the level above where this level's march ends at its own edge: it starts from the above's shadow at this place (none above the last level: lit)
+  float vis = uSizeA > 0.0 ? textureLod(uSA, (vUV - 0.5) * (uSize / uSizeA) + 0.5, 0.0).z : 1.0;
   for (int k = 0; k < 40; k++) {
     vec2 p = vUV + d2 * t;
     if (max(abs(p.x - 0.5), abs(p.y - 0.5)) > 0.5) break;
-    float above = py + slope * t * uSize + 2.0 - H(p);
+    float above = py + slope * t * uSize + uBias - H(p);
     vis = min(vis, clamp(above / (t * uSize * 0.25) + 0.5, 0.0, 1.0));
     if (vis <= 0.0) break;
     t *= 1.12;
@@ -35,13 +37,10 @@ void main() {
   o = vec4(n.x * 0.5 + 0.5, n.z * 0.5 + 0.5, vis, cav * 0.5 + 0.5);
 }`;
 
-/** a level's shade resolution, chosen once at load: the level's own, but on a touch device (memory) half of it for levels 1-3, whose texels are 2-16 m */
-export const shadeRes = (k: number): number =>
-  (LEVELS[k] as { res: number }).res >> (TOUCH && k >= 1 && k <= 3 ? 1 : 0);
+/** a level's shade resolution: the level's own */
+export const shadeRes = (k: number): number => (LEVELS[k] as { res: number }).res;
 
 export function createShade(gl: WebGL2RenderingContext, heights: WebGLTexture[]) {
-  // known gap (terrain-detail-design stage 2: start the ray from the level above): the shader reads a shadow ray that leaves its level as lit
-  note("shade: a shadow ray that leaves its level is read as lit, so a shadow does not cross a level's edge");
   const prog = program(gl, FULLSCREEN, FS, 'shade');
   const u = locations(gl, prog);
   const vao = gl.createVertexArray();
@@ -76,9 +75,17 @@ export function createShade(gl: WebGL2RenderingContext, heights: WebGLTexture[])
       gl.bindVertexArray(vao);
       gl.uniform3f(u('uSun'), dir[0], dir[1], dir[2]);
       gl.uniform1i(u('uH'), 0);
-      gl.activeTexture(gl.TEXTURE0);
-      LEVELS.forEach(({ ext }, k) => {
+      gl.uniform1i(u('uSA'), 1);
+      // coarse to fine: a level's shadow starts from the shadow of the level above, baked just before
+      for (let k = LEVELS.length - 1; k >= 0; k--) {
+        const { ext } = LEVELS[k] as (typeof LEVELS)[number];
         const res = shadeRes(k);
+        const up = LEVELS[k + 1];
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, (up ? textures[k + 1] : heights[k]) as WebGLTexture); // (the last level has none above: any texture but its own target, unread: uSizeA is 0)
+        gl.uniform1f(u('uSizeA'), up ? up.ext : 0);
+        gl.uniform1f(u('uBias'), Math.min(2, (2 * ext) / res)); // two texels, up to 2 m: a 6 cm texel can throw a 6 cm shadow
+        gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, heights[k] as WebGLTexture);
         gl.bindFramebuffer(gl.FRAMEBUFFER, fbs[k] as WebGLFramebuffer);
         gl.viewport(0, 0, res, res);
@@ -87,7 +94,7 @@ export function createShade(gl: WebGL2RenderingContext, heights: WebGLTexture[])
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         gl.bindTexture(gl.TEXTURE_2D, textures[k] as WebGLTexture);
         gl.generateMipmap(gl.TEXTURE_2D);
-      });
+      }
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.bindVertexArray(null);
     },

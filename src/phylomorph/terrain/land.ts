@@ -23,6 +23,8 @@ export type Compiled = {
   scatters: Scatter[];
   /** each blur and ball (the step, its metres): a level whose texel is wider widens it to the texel */
   scales: Scale[];
+  /** the fine levels' program: `land(xz)` is the land's tail, its octaves a sample `footprint` wide shows and one `footprintAbove` wide did not; `names` the land's uniforms it declares */
+  fine: { glsl: string; names: string[] };
 };
 export type Scale = { op: string; m: number };
 /** how many copies the scatter's shader reads for one point (its loop's end) */
@@ -121,14 +123,18 @@ const gullies = (n: number, u: string, pre: string) => `float gu_${n}(vec2 xz) {
 
 // a Gaussian blur of the texture of pass `src` along `dir`, sigma in metres (an expression)
 const blur1 = (name: string, src: number, dir: string, sigma: string) => `float ${name}(vec2 xz) {
-  float s = max((${sigma}) / footprint, 0.5), stride = max(1.0, s / 8.0);
+  float s = (${sigma}) / footprint;
+  if (s < 0.5) return T_${src}(xz); // narrower than half a footprint: nothing at this level for it to remove, the identity
+  float stride = max(1.0, s / 8.0);
   int n = int(ceil(3.0 * s / stride)); float sum = 0.0, wt = 0.0;
   for (int k = -64; k <= 64; k++) { if (abs(k) > n) continue; float x = float(k) * stride, w = exp(-0.5 * x * x / (s * s)); sum += w * T_${src}(xz + ${dir} * x * footprint); wt += w; }
   return sum / wt; }
 `;
 // the rolling ball: pass 0 erodes (min of h - ball), pass 1 dilates (max of h + ball); r in metres
 const ball = (name: string, src: number, up: boolean, r: string) => `float ${name}(vec2 xz) {
-  float R = max(1.0, ${r} / footprint), stride = max(1.0, floor(R / 12.0 + 0.5)); float best = ${up ? '-1e9' : '1e9'};
+  float R = ${r} / footprint;
+  if (R < 0.5) return T_${src}(xz); // narrower than half a footprint: the identity
+  R = max(R, 1.0); float stride = max(1.0, floor(R / 12.0 + 0.5)); float best = ${up ? '-1e9' : '1e9'};
   for (int j = -12; j <= 12; j++) for (int i = -12; i <= 12; i++) {
     vec2 d = vec2(i, j) * stride; float r2 = dot(d, d); if (r2 > R * R) continue;
     float g = r2 == 0.0 ? 0.0 : (sqrt(R * R - r2) - R) * footprint, h = T_${src}(xz + d * footprint);
@@ -136,7 +142,12 @@ const ball = (name: string, src: number, up: boolean, r: string) => `float ${nam
   return best; }
 `;
 
-export function compile(land: Land): Compiled {
+/** the functions a piece of GLSL defines at the left margin */
+const definedIn = (text: string): string[] =>
+  [...text.matchAll(/^(?:float|vec2|vec3|vec4|uint|int|bool|void)\s+(\w+)\s*\(/gm)].map((m) => m[1] as string);
+
+/** `texel`: the texel of the finest level that bakes the whole land; the levels finer than it add only the land's tail */
+export function compile(land: Land, texel = 1000 / 1024): Compiled {
   const fns: string[] = [];
   const uniforms: [string, number[]][] = [];
   const notes: string[] = [];
@@ -146,6 +157,10 @@ export function compile(land: Land): Compiled {
   let ghash = false;
   let salt = 0; // the land's own, inside a scatter's copy: which variant
   let raw = false; // the next land's first step is a copy: centred
+  let depth = 0; // how deep in lands within lands: 1 is the land itself
+  const bandable = new Map<string, number>(); // a land that is one noise under masks: its function, and the noise's number (the tail's pieces)
+  const tailFns: string[] = []; // the lands the land's last step sums in
+  const noises: { n: number; scale: number; finest: number; seed: number }[] = []; // every noise source made
   const scatters: Scatter[] = [];
   const note = (s: string) => {
     if (!notes.includes(s)) notes.push(s);
@@ -191,7 +206,11 @@ export function compile(land: Land): Compiled {
     return `bv_${k}`;
   };
   const landFn = (list: Step[]): string => {
+    depth++;
     let body: string[] = ['float h = 0.0;'];
+    let bandNoise = -1; // this land is one noise under masks (its tail): the noise's number
+    let bandOk = true;
+    const lastLive = list.reduce((a, x, i) => (!x.off && opOf(x.op) ? i : a), -1);
     const centred = raw;
     raw = false;
     const close = (): string => {
@@ -216,10 +235,24 @@ export function compile(land: Land): Compiled {
       }
       if (st.off) return;
       const g = def.group;
+      // a step after the source that is not a product with a plain shape makes this land not a tail: its octaves are not a sum
+      const mask =
+        (st.with?.[0] ?? []).length > 0 && (st.with?.[0] ?? []).every((w) => ['cone', 'island', 'flat'].includes(w.op));
+      if (k > 0 && !(st.op === 'multiply' && mask)) bandOk = false;
       if (g === 'source' && k === 0) {
-        const [, n] = values(st);
+        const [u, n] = values(st);
         fns.push(instance(st.op, Number(n)));
         body.push(`h = src_${n}(xz);`);
+        if (st.op === 'noise') {
+          bandNoise = Number(n);
+          const q = uniforms.find(([nm]) => nm === u)?.[1] ?? [];
+          noises.push({
+            n: bandNoise,
+            scale: q[1] ?? 0,
+            finest: (q[1] ?? 0) / 2 ** Math.max(0, (q[2] ?? 1) - 1),
+            seed: q[10] ?? 0,
+          });
+        }
       } else if (g === 'source') note(`${st.op} after the first step is not a step: passed through`);
       else if (st.op === 'scatter') {
         const [u, n] = values(st);
@@ -347,6 +380,7 @@ export function compile(land: Land): Compiled {
         (st.with ?? []).forEach((other, i) => {
           const f = landFn(other);
           const how = st.how;
+          if (depth === 1 && k === lastLive && how === 'sum') tailFns.push(f);
           body.push(
             how === 'min'
               ? `h = softMin(h, ${f}(xz), ${u}[1]);`
@@ -408,10 +442,61 @@ export function compile(land: Land): Compiled {
         );
       }
     });
-    return close();
+    const name = close();
+    if (bandNoise >= 0 && bandOk) bandable.set(name, bandNoise);
+    depth--;
+    return name;
   };
   const top = landFn(land);
   const last = bake(top);
+  /** the fine levels' program: the tail's pieces (each a noise under masks) with the noise's octaves chosen by the footprint and the one above, and only the functions they reach */
+  const finePass = (): { glsl: string; names: string[] } => {
+    const tail = tailFns
+      .map((f) => ({ f, n: bandable.get(f) }))
+      .filter((t): t is { f: string; n: number } => t.n !== undefined);
+    const own = new Set(tail.map((t) => t.n));
+    const bandOf = (n: number) =>
+      `float srcb_${n}(vec2 xz) { return noiseOctaves_${n}(xz, footprint, footprintAbove) * u_${n}[8]; }`;
+    const seeds = [
+      ...[...own].map(bandOf), // before the pieces that call them
+      ...tail.map((t) => {
+        const text = fns.find((x) => new RegExp(`^float ${t.f}\\(`, 'm').test(x)) ?? '';
+        return text
+          .replace(`float ${t.f}(`, `float ${t.f}_b(`)
+          .replace(new RegExp(`\\bsrc_${t.n}\\(`, 'g'), `srcb_${t.n}(`);
+      }),
+    ];
+    const defs = fns.map(definedIn);
+    const chosen = new Set<number>();
+    const take = (text: string) =>
+      defs.forEach((names, i) => {
+        if (!chosen.has(i) && names.some((nm) => new RegExp(`\\b${nm}\\b`).test(text))) {
+          chosen.add(i);
+          take(fns[i] as string);
+        }
+      });
+    for (const t of seeds) take(t);
+    const code = `${fns.filter((_, i) => chosen.has(i)).join('\n')}\n${seeds.join('\n')}\nfloat land(vec2 xz) { return ${tail.map((t) => `${t.f}_b(xz)`).join(' + ') || '0.0'}; }\n`;
+    const used = [...new Set([...code.matchAll(/\bu_(\d+)\b/g)].map((x) => x[1]))];
+    const decl = used.map((n) => `uniform float u_${n}[16];`).join('\n');
+    for (const t of tail) {
+      const x = noises.find((y) => y.n === t.n);
+      const m = (v: number) => Number(v.toPrecision(3));
+      if (x)
+        note(
+          `tail: the noise of seed ${x.seed} (${m(x.scale)} m down to ${m(x.finest)} m) is the land's last step summed under a mask: the levels finer than ${m(texel)} m add the octaves the level above could not show (sizes under ${m(2 * texel)} m)`,
+        );
+    }
+    for (const x of noises)
+      if (!own.has(x.n) && x.finest < 2 * texel)
+        note(
+          `the noise of seed ${x.seed} makes sizes down to ${Number(x.finest.toPrecision(3))} m, but it is not in the land's tail (a sum of noise under a mask as the last step): below ${Number((2 * texel).toPrecision(3))} m it is not drawn`,
+        );
+    return {
+      glsl: `${PRELUDE}uniform float footprint, footprintAbove;\n${decl}\n${code}`,
+      names: used.map((n) => `u_${n}`),
+    };
+  };
   const passes: Pass[] = marks.map((m, i) => {
     const text = `${PRELUDE}uniform float footprint; uniform vec3 uTF;\n${uniforms
       .slice(0, m.nuni)
@@ -437,5 +522,5 @@ export function compile(land: Land): Compiled {
       uniforms: m.nuni,
     };
   });
-  return { passes, uniforms, notes, reach, scatters, scales };
+  return { passes, uniforms, notes, reach, scatters, scales, fine: finePass() };
 }

@@ -3,15 +3,24 @@
 import { FULLSCREEN, floatLinear, locations, made, program } from './gl.ts';
 import { compile, type Scale } from './land.ts';
 import type { Land } from './language.ts';
+import { TOUCH } from './math.ts';
 import { complete, note, problem } from './problems.ts';
 import { COPY_W } from './scatter.ts';
 
-/** the stack: each level `ext` metres wide (centred on the eye) at `res` texels a side */
-export const LEVELS = [
+/** the stack, finest first: each level `ext` metres wide (centred on the eye) at `res` texels a side. The first FINE are the near ground: the level above plus the octaves it could not show (texels 0.49 to 0.06 m); the rest bake the whole land.
+ * On a touch device the levels 2-8 km wide are 512 (their texels are 4-16 m): memory. */
+const NEAR = [
+  { ext: 250, res: 512 },
+  { ext: 125, res: 512 },
+  { ext: 62.5, res: 512 },
+  { ext: 31.25, res: 512 },
+];
+export const FINE = NEAR.length;
+const WIDE = [
   { ext: 1000, res: 1024 },
-  { ext: 2000, res: 1024 },
-  { ext: 4000, res: 1024 },
-  { ext: 8000, res: 1024 },
+  { ext: 2000, res: TOUCH ? 512 : 1024 },
+  { ext: 4000, res: TOUCH ? 512 : 1024 },
+  { ext: 8000, res: TOUCH ? 512 : 1024 },
   { ext: 16000, res: 512 },
   { ext: 32000, res: 512 },
   { ext: 64000, res: 512 },
@@ -19,6 +28,7 @@ export const LEVELS = [
   { ext: 256000, res: 256 },
   { ext: 600000, res: 256 },
 ];
+export const LEVELS = [...NEAR.reverse(), ...WIDE];
 
 export type Levels = ReturnType<typeof createLevels>;
 export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) => void) {
@@ -55,6 +65,30 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
       `#version 300 es\nprecision highp float; precision highp int;\nuniform vec2 uOrg; uniform float uExt, uRes; out vec4 o;\n${glsl}\nvoid main() { vec2 xz = (gl_FragCoord.xy / uRes - 0.5) * uExt + uOrg; o = vec4(land(xz), 0.0, 0.0, 1.0); }`,
       'land',
     );
+  /** a fine level's program: the level above read by a bicubic (Catmull-Rom: no crease where its texels meet), plus the land's tail, the octaves this level can show and the one above could not */
+  const buildFine = (glsl: string): WebGLProgram =>
+    program(
+      gl,
+      FULLSCREEN,
+      `#version 300 es
+precision highp float; precision highp int;
+uniform vec2 uOrg; uniform float uExt, uRes; uniform sampler2D uPrev; uniform float uPExt, uPRes; out vec4 o;
+${glsl}
+float prevAt(vec2 xz) {
+  vec2 t = (xz - uOrg) / uPExt * uPRes + 0.5 * uPRes - 0.5;
+  vec2 b = floor(t), f = t - b;
+  vec2 f2 = f * f, f3 = f2 * f;
+  vec4 wx = vec4(-0.5 * f3.x + f2.x - 0.5 * f.x, 1.5 * f3.x - 2.5 * f2.x + 1.0, -1.5 * f3.x + 2.0 * f2.x + 0.5 * f.x, 0.5 * f3.x - 0.5 * f2.x);
+  vec4 wy = vec4(-0.5 * f3.y + f2.y - 0.5 * f.y, 1.5 * f3.y - 2.5 * f2.y + 1.0, -1.5 * f3.y + 2.0 * f2.y + 0.5 * f.y, 0.5 * f3.y - 0.5 * f2.y);
+  ivec2 i0 = ivec2(b) - 1; int m = int(uPRes) - 1; float sum = 0.0;
+  for (int j = 0; j < 4; j++) { float row = 0.0;
+    for (int k = 0; k < 4; k++) row += wx[k] * texelFetch(uPrev, clamp(i0 + ivec2(k, j), 0, m), 0).x;
+    sum += wy[j] * row; }
+  return sum;
+}
+void main() { vec2 xz = (gl_FragCoord.xy / uRes - 0.5) * uExt + uOrg; o = vec4(prevAt(xz) + land(xz), 0.0, 0.0, 1.0); }`,
+      'land fine',
+    );
   const px = new Float32Array(4);
   const SURVEY = 256;
   const stext = made(gl.createTexture(), 'texture');
@@ -74,6 +108,12 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
   };
   let texts: string[] = [];
   let runs: Run[] = [];
+  let fine: {
+    prog: WebGLProgram;
+    text: string;
+    names: string[];
+    loc: (n: string) => WebGLUniformLocation | null;
+  } | null = null;
   let reach = 0;
   let scTex = new Map<number, WebGLTexture[]>(); // a scatter's textures: its copies, its bins
   let key = '';
@@ -84,7 +124,7 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
   const use = (land: Land): { notes: string[]; recompiled: boolean } => {
     const k = JSON.stringify(land);
     if (k === key) return { notes: lastUse.notes, recompiled: false };
-    const c = compile(land);
+    const c = compile(land, (LEVELS[FINE] as { ext: number; res: number }).ext / (LEVELS[FINE] as { res: number }).res);
     scales = c.scales;
     cut.clear();
     const next = c.passes.map((p) => p.glsl);
@@ -104,6 +144,13 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
       });
       texts = next;
     }
+    if (!fine || fine.text !== c.fine.glsl) {
+      if (fine) gl.deleteProgram(fine.prog);
+      const prog = buildFine(c.fine.glsl);
+      fine = { prog, text: c.fine.glsl, names: c.fine.names, loc: locations(gl, prog) };
+    }
+    const fp = fine;
+    fp.names = c.fine.names;
     for (const ts of scTex.values()) for (const t of ts) gl.deleteTexture(t);
     scTex = new Map();
     const upload = (w: number, h: number, data: Float32Array, fmt: number, base: number) => {
@@ -117,6 +164,8 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
     };
     for (const x of c.scatters)
       scTex.set(x.n, [upload(COPY_W, 1, x.copies, gl.RGBA32F, gl.RGBA), upload(x.gx, x.gz, x.bins, gl.RG32F, gl.RG)]);
+    gl.useProgram(fp.prog);
+    for (const [n, v] of c.uniforms) if (fp.names.includes(n)) gl.uniform1fv(fp.loc(n), v);
     runs.forEach((r) => {
       gl.useProgram(r.prog);
       for (const [n, v] of c.uniforms.slice(0, r.uniforms)) gl.uniform1fv(r.loc(n), v); // only those it declares
@@ -194,6 +243,26 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
     });
     for (const e of used) pool.get(rp)?.push(e);
   };
+  /** a fine level (index < FINE): the level above, read at this level's texels, plus the tail's octaves that this footprint shows and the one above did not; the level above is baked already */
+  const finePass = (k: number, at: [number, number]) => {
+    const { ext, res } = LEVELS[k] as (typeof LEVELS)[number];
+    const up = LEVELS[k + 1] as (typeof LEVELS)[number];
+    if (!fine) throw new Error('levels: a fine level is baked before the land is compiled');
+    gl.useProgram(fine.prog);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbs[k] as WebGLFramebuffer);
+    gl.viewport(0, 0, res, res);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, texs[k + 1] as WebGLTexture);
+    gl.uniform1i(fine.loc('uPrev'), 0);
+    gl.uniform2f(fine.loc('uOrg'), at[0], at[1]);
+    gl.uniform1f(fine.loc('uExt'), ext);
+    gl.uniform1f(fine.loc('uRes'), res);
+    gl.uniform1f(fine.loc('uPExt'), up.ext);
+    gl.uniform1f(fine.loc('uPRes'), up.res);
+    gl.uniform1f(fine.loc('footprint'), ext / res);
+    gl.uniform1f(fine.loc('footprintAbove'), up.ext / up.res);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
   /** what the levels did to this land that its steps did not say: a margin cut short, a blur or ball narrower than a level's texel */
   const levelNotes = (): string[] => {
     const out: string[] = [];
@@ -202,13 +271,6 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
       out.push(
         `levels: the margin for the neighbourhood steps (${ops}) is cut to a quarter of the level at ${[...cut].map((e) => `${e / 1000} km`).join(', ')}: their edges there are not exact`,
       );
-    }
-    for (const s of scales) {
-      const wide = LEVELS.filter((l) => s.m < l.ext / l.res);
-      if (wide.length)
-        out.push(
-          `${s.op} of ${s.m} m is narrower than a texel at ${wide.length} of ${LEVELS.length} levels (from ${wide[0]?.ext} m wide): widened to the texel there`,
-        );
     }
     return out;
   };
@@ -240,9 +302,12 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
       const u = use(land);
       if (!runs.length) return u;
       org = at;
-      LEVELS.forEach(({ ext, res }, k) => {
-        pass(fbs[k] as WebGLFramebuffer, res, ext, at);
-      });
+      for (let k = LEVELS.length - 1; k >= 0; k--) {
+        const { ext, res } = LEVELS[k] as (typeof LEVELS)[number];
+        if (k < FINE)
+          finePass(k, at); // coarse to fine: each fine level reads the one above it
+        else pass(fbs[k] as WebGLFramebuffer, res, ext, at);
+      }
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, px);
       mark('levels');
       return { notes: [...u.notes, ...levelNotes()], recompiled: u.recompiled };

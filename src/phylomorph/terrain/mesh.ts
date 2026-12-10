@@ -11,8 +11,19 @@ import { shadeRes } from './shade.ts';
 import { basics, noise, stars } from './sky/shader.ts';
 import waterFrag from './water.frag.glsl';
 
-const NA = 384; // segments round in the first band
-const EDGES = [3000, 15000, 75000]; // where a band hands over to the next (half the segments)
+/** the bands: segments round, and the radius where it hands over to the next. The cell is a fixed share of its distance (2 pi / n) from INNER out; the first band is thin and starts at the eye */
+const BANDS = [
+  { n: 192, edge: 61 },
+  { n: 384, edge: 3000 },
+  { n: 192, edge: 15000 },
+  { n: 96, edge: 75000 },
+  { n: 48, edge: R_MAX },
+];
+const INNER = 0.25; // metres: the first ring from the eye's own point
+const NL = LEVELS.length;
+/** the sky's light and cube: the two units after the levels' (16 are guaranteed) */
+const AMB = NL;
+const CUBE = NL + 1;
 
 type Band = { n: number; nb: number; il: number; rs: number; q: number; first: number; count: number };
 
@@ -21,10 +32,11 @@ export const header = (bake: boolean, fragment = false, water = false) => {
   const f = (a: number[]) => a.map((v) => v.toFixed(1)).join(', ');
   const pick = (name: string, how: string) =>
     `${how} ${name}(int k, ${bake ? 'ivec2 p' : 'vec2 uv, float lod'}) {\n${LEVELS.map((_, k) => `  if (k == ${k}) return ${bake ? `texelFetch(uL[${k}], p, 0).x` : `textureLod(uS[${k}], uv, lod) * vec4(2.0, 2.0, 1.0, 2.0) - vec4(1.0, 1.0, 0.0, 1.0)`};`).join('\n')}\n  return ${how}(0.0);\n}\n`;
-  const defs = `${bake ? '#define BAKE\n' : ''}${water ? '#define WATER\n' : ''}const float EXT[10] = float[10](${f(LEVELS.map((l) => l.ext))});
-const float SRES[10] = float[10](${f(LEVELS.map((_, k) => shadeRes(k)))});
-const float RES[10] = float[10](${f(LEVELS.map((l) => l.res))});
-uniform sampler2D ${bake ? 'uL' : 'uS'}[10];
+  const defs = `${bake ? '#define BAKE\n' : ''}${water ? '#define WATER\n' : ''}#define NL ${NL}
+const float EXT[NL] = float[NL](${f(LEVELS.map((l) => l.ext))});
+const float SRES[NL] = float[NL](${f(LEVELS.map((_, k) => shadeRes(k)))});
+const float RES[NL] = float[NL](${f(LEVELS.map((l) => l.res))});
+uniform sampler2D ${bake ? 'uL' : 'uS'}[NL];
 ${bake ? pick('texel', 'float') : fragment ? pick('lv', 'vec4') : ''}`;
   return `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
@@ -45,12 +57,10 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
   const bands: Band[] = [];
   const idx: number[] = [];
   let start = 0;
-  for (let b = 0, n = NA; ; b++, n >>= 1) {
-    const last = b >= EDGES.length;
-    const edge = last ? R_MAX : (EDGES[b] as number);
+  BANDS.forEach(({ n, edge }, b) => {
     const q = 1 + (2 * Math.PI) / n;
-    const il = b === 0 ? Math.round(n / (2 * Math.PI)) : 0;
-    const rs = b === 0 ? il : start;
+    const il = b === 0 ? 1 : 0; // the first band's first ring is the eye's own point
+    const rs = b === 0 ? INNER : start;
     const nb = il + Math.ceil(Math.log(edge / rs) / Math.log(q));
     const first = idx.length;
     for (let ri = 0; ri < nb + 2; ri++)
@@ -61,8 +71,7 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
       }
     bands.push({ n, nb, il, rs, q, first, count: idx.length - first });
     start = rs * q ** (nb - il);
-    if (last) break;
-  }
+  });
   const tris = idx.length / 3;
   const prog = program(gl, header(false) + vert, header(false, true) + haze + frag, 'land');
   const wprog = program(
@@ -98,19 +107,19 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
     gl.uniform1f(at('uFpk'), (2 * Math.PI) / b.n);
   };
   // what never changes after the link is set once: the sampler units, the ring radius and the log depth's constant
-  const UNITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+  const UNITS = LEVELS.map((_, k) => k);
   gl.useProgram(baker);
   gl.uniform1iv(ub('uL[0]'), UNITS);
   gl.uniform1f(ub('uRmax'), R_MAX);
   gl.useProgram(prog);
   gl.uniform1iv(u('uS[0]'), UNITS);
-  gl.uniform1i(u('uAmb'), 10);
-  gl.uniform1i(u('uCube'), 11);
+  gl.uniform1i(u('uAmb'), AMB);
+  gl.uniform1i(u('uCube'), CUBE);
   gl.uniform1f(u('uRmax'), R_MAX);
   gl.uniform1f(u('uFc'), FC);
   gl.useProgram(wprog);
-  gl.uniform1i(uw('uAmb'), 10);
-  gl.uniform1i(uw('uCube'), 11);
+  gl.uniform1i(uw('uAmb'), AMB);
+  gl.uniform1i(uw('uCube'), CUBE);
   gl.uniform1i(uw('u_noise'), 12);
   gl.uniform1i(uw('uStars'), 13);
   gl.uniform1f(uw('uRmax'), R_MAX);
@@ -177,9 +186,9 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
       gl.uniform2f(u('uEyeXZ'), org[0], org[2]);
       gl.uniform3fv(u('uSun'), light.dir);
       gl.uniform3fv(u('uSunCol'), light.sun);
-      gl.activeTexture(gl.TEXTURE10);
+      gl.activeTexture(gl.TEXTURE0 + AMB);
       gl.bindTexture(gl.TEXTURE_2D, skyTex.ambient);
-      gl.activeTexture(gl.TEXTURE11);
+      gl.activeTexture(gl.TEXTURE0 + CUBE);
       gl.bindTexture(gl.TEXTURE_CUBE_MAP, skyTex.cube);
       gl.activeTexture(gl.TEXTURE0);
       airUniforms(u, f);

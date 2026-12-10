@@ -11,7 +11,7 @@ const HILL: Step[][] = [
     { op: 'blur', radius: 8 },
   ],
   [
-    { op: 'noise', seed: 11, type: 'gradient', scale: 70, octaves: 5, gain: 0.65, height: 3 },
+    { op: 'noise', seed: 11, type: 'gradient', scale: 70, octaves: 10, gain: 0.65, height: 3 },
     {
       op: 'multiply',
       strength: 1,

@@ -12,7 +12,7 @@ const PART_MAX = TOUCH ? 5000 : 10000;
 const SPLASH_MAX = TOUCH ? 600 : 1200;
 
 export function createParticles(gl: WebGL2RenderingContext, textures: WebGLTexture[], bakeHeader: string) {
-  const UNITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+  const UNITS = textures.map((_, k) => k);
   const build = (splash: boolean, name: string) => {
     const defs = `#define NOMAIN\n${splash ? '#define SPLASH\n' : ''}`;
     const p = program(

@@ -102,7 +102,7 @@
                 "seed": 11,
                 "type": "gradient",
                 "scale": 70,
-                "octaves": 5,
+                "octaves": 10,
                 "gain": 0.65,
                 "height": 3
               },
@@ -143,10 +143,13 @@
     },
     "notes": [],
     "compile": {
-      "notes": ["scatter: capped at 2000 copies"],
+      "notes": [
+        "scatter: capped at 2000 copies",
+        "tail: the noise of seed 11 (70 m down to 0.137 m) is the land's last step summed under a mask: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m)"
+      ],
       "reach": 78,
       "passes": 7,
-      "hash": "a47201168570dfec0ec588433ff9a3ef6e46d851"
+      "hash": "f5612b785c25c560e23448f174d986fcc4c720cf"
     }
   },
   "preset: Hill in the middle of an ocean": {
@@ -180,7 +183,7 @@
                 "seed": 11,
                 "type": "gradient",
                 "scale": 70,
-                "octaves": 5,
+                "octaves": 10,
                 "gain": 0.65,
                 "height": 3
               },
@@ -221,10 +224,12 @@
     },
     "notes": [],
     "compile": {
-      "notes": [],
+      "notes": [
+        "tail: the noise of seed 11 (70 m down to 0.137 m) is the land's last step summed under a mask: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m)"
+      ],
       "reach": 24,
       "passes": 3,
-      "hash": "bface9cd9e9b662dc128975296642a4ab172bdc8"
+      "hash": "6fda59284c9b839009a4abf2e626f4648cba6f4f"
     }
   },
   "preset: Hill in the middle of a plain": {
@@ -263,7 +268,7 @@
                 "seed": 11,
                 "type": "gradient",
                 "scale": 70,
-                "octaves": 5,
+                "octaves": 10,
                 "gain": 0.65,
                 "height": 3
               },
@@ -304,10 +309,12 @@
     },
     "notes": [],
     "compile": {
-      "notes": [],
+      "notes": [
+        "tail: the noise of seed 11 (70 m down to 0.137 m) is the land's last step summed under a mask: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m)"
+      ],
       "reach": 24,
       "passes": 3,
-      "hash": "04509dc98bc27e60086c44a5ae6411838e98d4f7"
+      "hash": "86080259865f5539d866d320b858ef8b3c629519"
     }
   },
   "OLD0": {
@@ -536,7 +543,7 @@
       ],
       "reach": 870,
       "passes": 17,
-      "hash": "37ba6804f3ab7083d9db0ff169ea5dc085fdda2a"
+      "hash": "90c03e733c8b9f6d0cd150665ec8bb2764ba69ac"
     }
   },
   "OLD3": {
@@ -594,7 +601,7 @@
       "notes": [],
       "reach": 90,
       "passes": 3,
-      "hash": "5c38b48dda34dcb93be6b08c49877b657493ea6a"
+      "hash": "5af60707d9d09c3510b3c2cb157aa58396a2b7cc"
     }
   },
   "OLD4": {
@@ -635,7 +642,7 @@
       "notes": [],
       "reach": 90,
       "passes": 3,
-      "hash": "73e9cf2f06a219bd48a711044c92ad28e734d2c8"
+      "hash": "b100306167e4e0ea6aa31a639fa8b0dcf471e821"
     }
   },
   "OLD5": {
@@ -832,7 +839,7 @@
       "notes": ["scatter: capped at 2000 copies"],
       "reach": 24,
       "passes": 3,
-      "hash": "d40d71660c3f6f4e2ff41066235a6cc8798e67f1"
+      "hash": "617c0394515a20b2ed9723d497f3f15af6e8df2e"
     }
   },
   "OLD7D": {
@@ -951,7 +958,7 @@
       "notes": ["scatter: capped at 2000 copies"],
       "reach": 24,
       "passes": 3,
-      "hash": "d40d71660c3f6f4e2ff41066235a6cc8798e67f1"
+      "hash": "617c0394515a20b2ed9723d497f3f15af6e8df2e"
     }
   }
 }
