@@ -347,3 +347,53 @@ Decided later the same day (Shawn, 2026-12-10, "go ahead with all of these", on 
 - **City glow:** the dome glow on clear city nights, scaled by the Bortle class (near invisible at the default 2), and it lights the land a little: one light model.
 Order: city glow (now); rock (after Orin); relief (after rock); colour (after Orin).
 - Stage 1's water part dropped (designer, 2026-12-10): fading each wave by resolved(wavelength, footprint), with the footprint along the view and two pixels per wave, makes the far water read as fan streaks (chop that is truly resolved at 100-300 m) and the swell fade early; no cost saved (draw 0.6 ms either way). The water keeps its hand-set distance fades. footprint and resolved are in (d55da09).
+
+## Orin: rock and material words (2026-12-10)
+
+Verdict: the direction (rock from cell octaves, colour from what the ground is, no colour words in the land) holds. Two of its claims do not: rock as an op, and "placed by the existing `mask`". Language verdict for the change as proposed: ACCRETING. With the forms below: KERNEL. It adds no op, one mode, one choice value and one step field.
+
+### Claims tested
+
+| claim | verdict |
+|---|---|
+| rock is placed by slope "through the existing `mask`" | false. `mask` (`land.ts:401`) scales this land's relief by *another land's height*. Nothing reads this land's slope except `replace` (`land.ts:432`, slope and height, with softness) and `gullies` (its own `slope`). And `replace` swaps lands, it does not add one |
+| `rock` is one word for one job | no. Stage 3 also gives `cells` octaves and gain through the same sum, so `rock` would be `cells` with octaves under another name: two words for one meaning. Once material is a step's value (below), `rock` also names an op *and* a material, and `{ op: 'rock', material: 'snow' }` becomes legal nonsense |
+| the land material is called `ground` | no. `ground` already has two jobs: the core palette's page ground (`material.ts:7`) and the sky's ground light (`land.frag.glsl`, `uGndCol`). Shawn's own word in decision 4 is "soil" |
+| "the scene's palette maps materials to colours" | the right owner, the wrong word. In the core, a palette is the scene's day and night set (ground, ink, gold, light, lost, shade), and a colour belongs to a *Material* (`material.ts:36`, `colour`, the same by day and by night). A table from material names to Materials is the scene's `materials`. If it were called `palette`, that word would have two jobs |
+| `seed` in the new values | no new word: `seed` is the terrain language's word already. The ink core's word is `number` (decided in the old design pages). That split predates this change and the change does not widen it |
+
+### Decided forms
+
+1. **No `rock` op. Rock is `cells` with octaves, in mode `blocks`, added on steep ground by `replace`.**
+   - `cells` gains `octaves` (1 to 8, default **1**, so every v8 cells step keeps its meaning) and `gain` (label "roughness", default 0.5, 0.05 to 0.9). These are noise's words, ranges and labels, which closes the hole the op table already shows (two of three seeded sources had octaves).
+   - `cells` gains the mode `blocks`: each cell is a flat face with its own height and tilt, `sharpness` rounds its edge, and a crack runs where F2-F1 is near 0. Reason: a mode value, not a `tilt` number, because tilt would mean nothing in F1 (an orthogonality hole). `blocks` is an ordinary word, and it is the look Shawn decided.
+   - The ranges widen to reach rock: `scale` from 0.1 m (today 25), `height` from 0.01 m (today 1). The footprint and `resolved` make small scales safe at far levels.
+   - `replace` gains `how: 'mix' | 'sum'`, default **`mix`** (today's meaning: the other land in place of this one, by the test's weight). With `sum`, the other land is added to this one, by the same weight. Reason: placement needs "add where this land is steep". `replace` already holds the one slope and height test. `how` is already the merge's word for its combine (union, scatter), `sum` is union's value, and `mix` is blend's verb ("Mix the two lands by weight"). A new filter with its own slope test would make a third copy of that test (gullies, replace, rock).
+   - Rock in a land's tail:
+     `{ op: 'replace', slope: 30, height: 8000, softness: 0.2, how: 'sum', with: [[{ op: 'cells', mode: 'blocks', seed: 3, scale: 1, jitter: 1, sharpness: 0.6, octaves: 4, gain: 0.55, height: 0.3, material: 'rock' }]] }`
+   - The compiler: the tail rule (`land.ts:211-241`, the note at `:487`) learns that "a cells or noise octave under `replace` (sum) or `mask`" is a tail. The test's slope comes from the level above, as the shadow does.
+
+2. **Material is a step's value, `material`, on every op, like `seed` and `off`.** It holds one word from one list, `MATERIALS = ['soil', 'rock', 'snow']`, kept in `language.ts`. It is not a colour.
+   - The rule, which is all of it: an empty land is `soil`. A step with `material` makes its result that material. A merge mixes in its other land's material by the weight with which it *chooses* that land: `blend` by its weight, `regions` by its edge, `replace` by its test (with either `how`), union max/min and scatter max by the soft winner's share. Merges that add or reshape (union sum/mean, scatter sum, detail, multiply, mask, carve, warp) keep this land's material. Filters keep it.
+   - Reason: the standing rule that every property works on every kind of thing. Cells mesas can be rock and a blended land can be snow, and no op owns a material. "Ops say what they make" holds as "steps say what they make".
+   - Snowline: **no new word.** It is `replace` by height, in sum, of a zero-height land of snow: `{ op: 'replace', slope: 90, height: 1800, softness: 0.2, how: 'sum', with: [[{ op: 'flat', level: 0, material: 'snow' }]] }`. A `flat` at level 0 is the identity of sum. Give it `level: 0.5` and the snow has a thickness. Step order is paint order: snow written after rock covers the rock above the line, and rock written after snow keeps steep faces bare.
+   - Wrong input is the user's mistake: a word not in the list is noted at the step ("material 'granite' is not one of soil, rock, snow: used soil"). The checker types the scene's table as `Record<Material, ...>`, so the list and the table cannot drift apart.
+
+3. **The scene owns `materials`:** material name -> the core's `Material` (its `colour` now; `relief` or `sheen` later, words the core already has). Air tints by distance, as it does now. There is no palette per preset. `soil` starts at today's albedo (0.14 grey), so the default picture does not change until the colours are set.
+
+4. **Aggregation uses the same words.** The material texture stores *coverage*, never colour: R relief, G rock, B snow (soil = 1 - G - B), A spare. Mips average coverage, which is "colour, its mean by coverage" with no colour baked in. The fragment shades Σ coverage × the scene's colour, so a change of colours needs no rebake, and light and air never change shape. Relief stays one channel, the slope variance of the left-out octaves, whatever the material. Limit, stated because it is the hardware's and not the language's: RGBA8 holds a fourth material in A. A fifth needs a second texture.
+
+5. **No migration and no v9.** Every addition has a default that keeps today's meaning: cells `octaves: 1`, replace `how: 'mix'`, no `material` = soil. A v8 document means what it meant. The reader must accept `material` as a step field beside `seed`, `off` and `with`, and check its word.
+
+### Findings on the way
+
+- `cells` declares `branching` (`language.ts`, its fifth param), but `cells.glsl` never reads `uV[4]`: the control does nothing. Delete it (and migrate by dropping it, with a note) or make it act.
+- `blend`, `regions` and `replace` are one combine (mix) with three sources of weight (a number, a noise edge, a slope and height test). `union` sum is the same combine without a weight. The kernel would be one merge: a combine (`mix`, `sum`, `max`, `min`) × a weight (a number, regions, a test). Do not do it now. It is recorded so the next merge word is measured against it. Cost: three ops into one, migrated in v9.
+- `design.html` lists "snow on a hill" as a *pattern* (a property varying across a surface). The terrain's coverage is that pattern for the land. If the core and the land meet, coverage maps onto a pattern term, and the two sit side by side as forms.
+
+### Questions for Shawn
+
+1. Rock has no op of its own: `cells` (mode `blocks`, with octaves) added by `replace` on slopes. `rock` stays a word, as a material. Agree?
+2. `soil`, not `ground`, for bare earth, because `ground` is already the palette's page ground and the sky's ground light.
+3. The scene's table is called `materials` (name -> Material), not `palette`, because the core's palette is the day and night set. Agree, or should the core's palette grow land materials?
+4. Snow: in which presets, and at what height? The mountains top out near 400 m, so a snowline there is a look, not a climate.
