@@ -186,6 +186,7 @@ export async function buildPhylomorph(): Promise<string[]> {
     join(t2, 'index.html'),
     terrainHtml.replace(terrainScript, () => `<script src="main.js?v=${encodeURIComponent(BUILT)}"></script>`),
   ); // stamped like the other pages: a cached bundle never runs under a new page
+  cpSync(join(SRC, 'terrain/moon.bin'), join(t2, 'moon.bin')); // the moon's albedo map, 128 KB, fetched by the page
   cpSync(join(SRC, 'terrain/stars.bin'), join(t2, 'stars.bin')); // the star catalogue: 830 KB, fetched by the page, not in the bundle
   cpSync(join(SRC, 'terrain/near.bin'), join(t2, 'near.bin')); // the faint stars near the Sun: 73 KB, fetched when the journey first leaves home
   writeFileSync(join(t2, 'built.txt'), BUILT); // the page reads this tiny stamp to tell whether a newer build is up

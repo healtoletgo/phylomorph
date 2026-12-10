@@ -42,6 +42,9 @@ export type SkyState = {
   /** 0 new, 0.25 first quarter, 0.5 full */
   moonAge: number;
   moonEclipse: number;
+  /** its angular radius (radians) and the direction of its north pole (east, up, north) */
+  moonRadius: number;
+  moonPole: [number, number, number];
   cloudCover: number;
   clouds: Record<Genus, number>; // a mix of the cloud genera
   features: { anvil: number; velum: number; lenticular: number; distance: number; softness: number };
@@ -99,6 +102,8 @@ export function skyStateOf(sky: SkyConfig, hours: number, date = DEFAULT_DATE, l
     moonPhase: moon.phase,
     moonAge: moon.age,
     moonEclipse: moon.eclipse,
+    moonRadius: moon.radius,
+    moonPole: moon.pole,
     horizon: sky3.stars,
     cloudCover: w.cloudCover,
     clouds: w.clouds,

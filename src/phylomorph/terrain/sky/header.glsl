@@ -21,6 +21,7 @@ uniform float u_time;      // seconds
 uniform vec3  u_cam;       // yaw, pitch, fov (radians)
 uniform vec2  u_sun;       // sun's elevation, azimuth (radians)
 uniform vec3  u_moon;      // moon's elevation, azimuth (radians), and its light: the lit fraction of the disc, dimmed by the Earth's shadow
+uniform float u_moonRad;  // the moon's angular radius, radians (from its distance)
 uniform float u_moonEclipse; // how much of the moon's disc is in the Earth's umbra, 0..1
 uniform float u_cover;     // 0..1 total occlusion (accumulated from the cloud-genus mix)
 uniform vec3  u_high;      // amount of the ten cloud genera: cirrus Ci, cirrostratus Cs, cirrocumulus Cc

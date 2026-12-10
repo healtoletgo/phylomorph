@@ -14,4 +14,5 @@
     // brighten the band leaves the haze alone
     sky = overlay(sky, hazeCol, clamp(hz, 0.0, 0.96));
     starKeepA *= 1.0 - clamp(hz, 0.0, 0.96);
+    moonKeepA *= 1.0 - clamp(hz, 0.0, 0.96);
   }

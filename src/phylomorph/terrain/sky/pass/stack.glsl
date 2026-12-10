@@ -28,6 +28,7 @@
     disp = encodeSrgb(L(disp) + L(vec3(1.0, 0.62, 0.30)) * cityCloud + L(vec3(0.85, 0.62, 0.45)) * dome);
   }
   starKeepA *= cT;
+  moonKeepA *= cT;
   // The stack here is all its layers as one, and the ice that makes the parhelion is
   // in it: laid under, as the halo is, the parhelion would go dim just where its
   // cloud is thick. So it goes over, through what lies in front of it, which is

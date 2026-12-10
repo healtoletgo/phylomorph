@@ -673,6 +673,11 @@ export function createSheet(page: Page) {
         link('CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'),
         '.',
       ),
+      para(
+        'The moon\u2019s face is from the ',
+        link('CGI Moon Kit', 'https://svs.gsfc.nasa.gov/4720/'),
+        ' of NASA\u2019s Scientific Visualization Studio, made from the Lunar Reconnaissance Orbiter Camera\u2019s mosaic; NASA imagery is public domain.',
+      ),
     ),
     debugBlock,
   );

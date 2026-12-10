@@ -225,6 +225,7 @@ export function createSkyRenderer(
     const eclipse = Math.min(Math.max(s.moonEclipse, 0), 1);
     gl.uniform3f(u('u_moon'), s.moonElevation, s.moonBearing * RAD, s.moonPhase * (1 - 0.9 * eclipse));
     gl.uniform1f(u('u_moonEclipse'), eclipse);
+    gl.uniform1f(u('u_moonRad'), s.moonRadius);
     const c = s.clouds;
     gl.uniform1f(u('u_cover'), s.cloudCover);
     gl.uniform3f(u('u_high'), c.cirrus, c.cirrostratus, c.cirrocumulus);

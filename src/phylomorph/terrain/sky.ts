@@ -5,6 +5,7 @@
 // restores the few things it changes that other passes read without setting (UNPACK_ALIGNMENT at construction); every later pass of ours sets its own state in full.
 import { locations, made, program } from './gl.ts';
 import { R_EARTH } from './math.ts';
+import { createMoon } from './moon.ts';
 import { complete } from './problems.ts';
 import { CUBE_FACE_CAMERAS } from './sky/camera.ts';
 import { createSkyRenderer } from './sky/renderer.ts';
@@ -64,6 +65,7 @@ export function createSky(
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); // the library sets 1 for its noise textures
   const state = createSkyState(); // resolved once in set()
   const stars = createStars(gl, onStars, part);
+  const moon = createMoon(gl, onStars); // its map arriving asks for a frame as a catalogue does
   const starCam = [0, 0, 1, 1]; // yaw, pitch, fov, aspect of the last frame's sky target: the water projects the reflected ray with it
   let travelled = 0; // the journey, degrees round the loop: where the stars are seen from
   let clock = 0; // the frame's own seconds, as draw is given them
@@ -173,7 +175,7 @@ export function createSky(
     /** the stars as drawn in the last frame, in the sky target's pixels, and the camera they were drawn for (yaw, pitch, fov, aspect): the water reads both */
     /** something the sky draws with is still arriving (a program compiling, a star catalogue loading): a picture taken now would differ from one a moment later */
     get pending(): boolean {
-      return r.pending || stars.pending;
+      return r.pending || stars.pending || moon.pending;
     },
     get stars(): WebGLTexture | null {
       return stars.texture;
@@ -259,6 +261,7 @@ export function createSky(
       });
       // the crisp stars at the canvas's pixels, each as much as the sky's alpha lets through
       if (night) stars.drawCrisp(cam, cw, ch, state.current.horizon, ce.bortle, travelled, target.tex);
+      part('sky.moon', () => moon.draw(cam, cw, ch, state.current, target.tex));
       gl.depthMask(true);
     },
     state() {

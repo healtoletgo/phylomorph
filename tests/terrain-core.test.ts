@@ -213,3 +213,14 @@ test('bin: every copy lands in its bin, sorted by bin then laying index; geometr
   assert.equal(total, pts.length);
   assert.equal(bin(0, [], [], 5).gx, 1);
 });
+
+test('heaven: the moon is about half a degree across, and its north pole is a unit vector that differs by latitude', () => {
+  const north = heaven('2026-12-24', 3.5, 40).moon;
+  const south = heaven('2026-12-24', 3.5, -40).moon;
+  for (const m of [north, south]) {
+    const width = (2 * m.radius * 180) / Math.PI;
+    assert.ok(width > 0.48 && width < 0.58, `the moon is ${width} degrees across`);
+    assert.ok(Math.abs(Math.hypot(...m.pole) - 1) < 1e-9);
+  }
+  assert.ok(Math.abs(north.pole[1] - south.pole[1]) > 0.1, 'the pole stands differently over the two latitudes');
+});

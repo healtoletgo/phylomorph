@@ -24,6 +24,10 @@ deep water, and its whitecaps (Monahan's coverage, the foam field), from `src/sh
 (clouds included), waves stand at world positions, rain roughens the chop, the sun/moon glitter comes from our key light; no cloud shadows,
 fog bend or polarizer.
 
+## the moon's face (moon.bin)
+
+Albedo (colour) map of the Moon from NASA's Scientific Visualization Studio, "CGI Moon Kit" (https://svs.gsfc.nasa.gov/4720/), `lroc_color_poles_2k.tif`, made from the Lunar Reconnaissance Orbiter Camera (LROC) mosaic. NASA imagery is public domain; credit to NASA's Scientific Visualization Studio and LRO. We made it grey and scaled it to 512 x 256 bytes (`magick lroc_color_poles_2k.tif -colorspace Gray -resize 512x256 -depth 8 gray:moon.bin`); it is fetched by the page beside it, never in a build. Credited on the page's About screen.
+
 ## the stars (stars.bin)
 
 HYG database v4.1 (Hipparcos, Yale Bright Star and Gliese catalogues, compiled by David Nash), CC BY-SA 4.0: https://github.com/astronexus/HYG-Database. Credited on the page's About screen; see `sky/LICENSES.md`.

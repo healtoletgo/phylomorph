@@ -76,9 +76,21 @@ const mul = (a: number[], b: number[]) =>
     ),
   );
 
+const MOON_RADIUS_KM = 1737.4; // the mean radius (IAU)
+
 export type Heaven = {
   sun: { elevation: number; bearing: number };
-  moon: { elevation: number; bearing: number; phase: number; age: number; eclipse: number };
+  moon: {
+    elevation: number;
+    bearing: number;
+    phase: number;
+    age: number;
+    eclipse: number;
+    /** its angular radius, radians, from its distance */
+    radius: number;
+    /** the direction (east, up, north) of the moon's north pole, the way the ecliptic's pole lies: the face turns with it as the sky does */
+    pole: [number, number, number];
+  };
   /** the rows (east, up, north) taking a J2000 equatorial direction to the horizon: precession and the sidereal turn in one */
   stars: number[];
 };
@@ -104,11 +116,13 @@ export function heaven(date: string, hours: number, lat: number): Heaven {
   };
   const sl = solarEcliptic(when).longitude;
   const sun = place(Math.atan2(Math.cos(eps) * Math.sin(sl), Math.cos(sl)), Math.asin(Math.sin(eps) * Math.sin(sl)));
-  const { longitude: ml, latitude: mb } = lunarEcliptic(when);
+  const { longitude: ml, latitude: mb, distance: md } = lunarEcliptic(when);
   const moon = place(
     Math.atan2(Math.sin(ml) * Math.cos(eps) - Math.tan(mb) * Math.sin(eps), Math.cos(ml)),
     Math.asin(Math.sin(mb) * Math.cos(eps) + Math.cos(mb) * Math.sin(eps) * Math.sin(ml)),
   );
+  // the moon's axis stands within 1.5 degrees of the ecliptic's pole (right ascension 270, declination 90 less the obliquity)
+  const pole = place(-Math.PI / 2, Math.PI / 2 - eps).v;
   const cosE = sun.v[0] * moon.v[0] + sun.v[1] * moon.v[1] + sun.v[2] * moon.v[2];
   return {
     sun,
@@ -118,6 +132,8 @@ export function heaven(date: string, hours: number, lat: number): Heaven {
       phase: (1 - cosE) / 2,
       age: ((((ml - sl) / (2 * Math.PI)) % 1) + 1) % 1, // 0 new, 0.25 first quarter, 0.5 full
       eclipse: lunarEclipse(when).umbra,
+      radius: Math.asin(MOON_RADIUS_KM / md),
+      pole,
     },
     stars: mul(H, precession(T)),
   };

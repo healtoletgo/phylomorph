@@ -16,5 +16,5 @@
   // dither (to prevent banding). Last, so it lands in whatever space the 8-bit
   // drawing buffer actually quantizes
   sky += (hash12(gl_FragCoord.xy + fract(u_time)) - 0.5) * (2.0 / 255.0);
-  fragColor = vec4(sky, starKeepA);
+  fragColor = vec4(sky, max(starKeepA, moonKeepA));
 }
