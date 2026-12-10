@@ -283,12 +283,55 @@ async function compare(): Promise<void> {
         },
       ],
     ],
+    [
+      'blur+sharpen+round',
+      [
+        { op: 'noise', seed: 5, type: 'gradient', scale: 400, octaves: 5, gain: 0.5, height: 150 },
+        { op: 'blur', radius: 12 },
+        { op: 'sharpen', radius: 8, amount: 1 },
+        { op: 'round', radius: 10, amount: 1 },
+      ],
+    ],
+    [
+      'detail',
+      [
+        { op: 'noise', seed: 5, type: 'gradient', scale: 400, octaves: 5, gain: 0.5, height: 150 },
+        {
+          op: 'detail',
+          cutoff: 40,
+          strength: 1,
+          with: [{ op: 'noise', seed: 9, type: 'value', scale: 60, octaves: 3, gain: 0.5, height: 20 }],
+        },
+      ],
+    ],
+    [
+      'replace+mask',
+      [
+        { op: 'noise', seed: 5, type: 'gradient', scale: 400, octaves: 5, gain: 0.5, height: 150 },
+        { op: 'replace', slope: 15, height: 8000, softness: 0.2, with: [{ op: 'flat', level: 60 }] },
+        { op: 'mask', strength: 1, with: [{ op: 'cone', radius: 500, height: 1, distance: 0, angle: 0 }] },
+      ],
+    ],
+    [
+      'warp+carve',
+      [
+        { op: 'noise', seed: 5, type: 'gradient', scale: 400, octaves: 5, gain: 0.5, height: 150 },
+        {
+          op: 'warp',
+          strength: 60,
+          with: [{ op: 'noise', seed: 8, type: 'gradient', scale: 300, octaves: 3, gain: 0.5, height: 100 }],
+        },
+        {
+          op: 'carve',
+          depth: 0.3,
+          with: [{ op: 'noise', seed: 6, type: 'gradient', scale: 200, octaves: 3, gain: 0.5, height: 40 }],
+        },
+      ],
+    ],
   ];
   const cases = [
     ...pointwise.map(([name, land]) => ({ name, config: { version: 6, land, sea: 0, camera: cam } })),
-    ...templates
-      .slice(0, 4)
-      .map((tpl, i) => ({ name: `t${i + 1} (unsupported steps)`, config: { ...tpl.config, camera: cam } })),
+    ...templates.slice(0, 4).map((tpl, i) => ({ name: `t${i + 1}`, config: { ...tpl.config, camera: cam } })),
   ];
   const rows: string[][] = [
     [
