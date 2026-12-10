@@ -95,3 +95,4 @@
 | 2026-12-10 | builder | material textures halved (6.2 -> 2.5 MB); dashes are the mesh vertex spacing | 66,571 | 24 calls |
 | 2026-12-10 | builder | dashed grooves investigation: not the mesh, fine-level bake sawtooth (parked) | 67,338 | 24 calls |
 | 2026-12-10 | builder | sharp realistic moon (NASA LROC albedo, lunar shading, earthshine, orientation) | 145,919 | 52 calls |
+| 2026-12-10 | orin | sun and moon magnification word | 58,297 | 8 calls |
