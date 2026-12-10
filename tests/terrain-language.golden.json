@@ -14,12 +14,14 @@
           "how": "max",
           "softness": 0.02,
           "with": [
-            {
-              "op": "cone",
-              "seed": 0,
-              "radius": [150, 210],
-              "height": [126.7, 396]
-            }
+            [
+              {
+                "op": "cone",
+                "seed": 0,
+                "radius": [150, 210],
+                "height": [126.7, 396]
+              }
+            ]
           ]
         },
         {
@@ -52,31 +54,35 @@
           "op": "multiply",
           "strength": 1,
           "with": [
-            {
-              "op": "flat",
-              "level": 1
-            },
-            {
-              "op": "carve",
-              "depth": 1,
-              "with": [
-                {
-                  "op": "island",
-                  "distance": 0,
-                  "angle": 0,
-                  "radius": 2500,
-                  "falloff": 0.5,
-                  "height": 1
-                }
-              ]
-            }
+            [
+              {
+                "op": "flat",
+                "level": 1
+              },
+              {
+                "op": "carve",
+                "depth": 1,
+                "with": [
+                  [
+                    {
+                      "op": "island",
+                      "distance": 0,
+                      "angle": 0,
+                      "radius": 2500,
+                      "falloff": 0.5,
+                      "height": 1
+                    }
+                  ]
+                ]
+              }
+            ]
           ]
         },
         {
           "op": "union",
           "how": "sum",
           "softness": 0,
-          "lands": [
+          "with": [
             [
               {
                 "op": "cone",
@@ -104,14 +110,16 @@
                 "op": "multiply",
                 "strength": 1,
                 "with": [
-                  {
-                    "op": "island",
-                    "distance": 0,
-                    "angle": 0,
-                    "radius": 1300,
-                    "falloff": 1,
-                    "height": 1
-                  }
+                  [
+                    {
+                      "op": "island",
+                      "distance": 0,
+                      "angle": 0,
+                      "radius": 1300,
+                      "falloff": 1,
+                      "height": 1
+                    }
+                  ]
                 ]
               }
             ]
@@ -152,7 +160,7 @@
           "op": "union",
           "how": "sum",
           "softness": 0,
-          "lands": [
+          "with": [
             [
               {
                 "op": "cone",
@@ -180,14 +188,16 @@
                 "op": "multiply",
                 "strength": 1,
                 "with": [
-                  {
-                    "op": "island",
-                    "distance": 0,
-                    "angle": 0,
-                    "radius": 1300,
-                    "falloff": 1,
-                    "height": 1
-                  }
+                  [
+                    {
+                      "op": "island",
+                      "distance": 0,
+                      "angle": 0,
+                      "radius": 1300,
+                      "falloff": 1,
+                      "height": 1
+                    }
+                  ]
                 ]
               }
             ]
@@ -233,7 +243,7 @@
           "op": "union",
           "how": "sum",
           "softness": 0,
-          "lands": [
+          "with": [
             [
               {
                 "op": "cone",
@@ -261,14 +271,16 @@
                 "op": "multiply",
                 "strength": 1,
                 "with": [
-                  {
-                    "op": "island",
-                    "distance": 0,
-                    "angle": 0,
-                    "radius": 1300,
-                    "falloff": 1,
-                    "height": 1
-                  }
+                  [
+                    {
+                      "op": "island",
+                      "distance": 0,
+                      "angle": 0,
+                      "radius": 1300,
+                      "falloff": 1,
+                      "height": 1
+                    }
+                  ]
                 ]
               }
             ]
@@ -342,13 +354,15 @@
           "op": "multiply",
           "strength": 1,
           "with": [
-            {
-              "op": "island",
-              "radius": 1050,
-              "falloff": 0.5,
-              "distance": 0,
-              "height": 1
-            }
+            [
+              {
+                "op": "island",
+                "radius": 1050,
+                "falloff": 0.5,
+                "distance": 0,
+                "height": 1
+              }
+            ]
           ],
           "off": true
         },
@@ -374,31 +388,37 @@
         {
           "op": "carve",
           "with": [
-            {
-              "op": "flat",
-              "level": 36
-            }
+            [
+              {
+                "op": "flat",
+                "level": 36
+              }
+            ]
           ],
           "depth": 0.3
         },
         {
           "op": "multiply",
           "with": [
-            {
-              "op": "noise",
-              "scale": 400,
-              "height": 1
-            }
+            [
+              {
+                "op": "noise",
+                "scale": 400,
+                "height": 1
+              }
+            ]
           ]
         },
         {
           "op": "detail",
           "with": [
-            {
-              "op": "noise",
-              "scale": 100,
-              "height": 72
-            }
+            [
+              {
+                "op": "noise",
+                "scale": 100,
+                "height": 72
+              }
+            ]
           ],
           "cutoff": 50
         },
@@ -406,23 +426,27 @@
           "op": "regions",
           "cell": 2700,
           "with": [
-            {
-              "op": "cone",
-              "distance": 0,
-              "angle": 0,
-              "radius": 1350,
-              "height": 180
-            }
+            [
+              {
+                "op": "cone",
+                "distance": 0,
+                "angle": 0,
+                "radius": 1350,
+                "height": 180
+              }
+            ]
           ]
         },
         {
           "op": "warp",
           "with": [
-            {
-              "op": "noise",
-              "scale": 400,
-              "height": 72
-            }
+            [
+              {
+                "op": "noise",
+                "scale": 400,
+                "height": 72
+              }
+            ]
           ],
           "strength": 120
         },
@@ -430,30 +454,34 @@
           "op": "scatter",
           "spacing": 300,
           "with": [
-            {
-              "op": "cone",
-              "radius": 600,
-              "height": 90,
-              "distance": [0, 750],
-              "angle": [0, 360]
-            }
+            [
+              {
+                "op": "cone",
+                "radius": 600,
+                "height": 90,
+                "distance": [0, 750],
+                "angle": [0, 360]
+              }
+            ]
           ]
         },
         {
           "op": "scatter",
           "with": [
-            {
-              "op": "noise",
-              "scale": 400,
-              "height": 72
-            }
+            [
+              {
+                "op": "noise",
+                "scale": 400,
+                "height": 72
+              }
+            ]
           ],
           "spacing": 220
         },
         {
           "op": "union",
           "how": "max",
-          "lands": [
+          "with": [
             [
               {
                 "op": "noise",
@@ -529,11 +557,13 @@
         {
           "op": "multiply",
           "with": [
-            {
-              "op": "island",
-              "radius": 800,
-              "height": 1
-            }
+            [
+              {
+                "op": "island",
+                "radius": 800,
+                "height": 1
+              }
+            ]
           ]
         },
         {
@@ -716,6 +746,212 @@
       "reach": 0,
       "passes": 0,
       "hash": "097cc295cf77a429aa7ba4d037fe273ac1314f1c"
+    }
+  },
+  "OLD7": {
+    "config": {
+      "land": [
+        {
+          "op": "flat",
+          "level": 0
+        },
+        {
+          "op": "scatter",
+          "seed": 2,
+          "spacing": 300,
+          "with": [
+            [
+              {
+                "op": "cone",
+                "seed": 0,
+                "radius": [150, 210],
+                "height": [126.7, 396]
+              }
+            ]
+          ]
+        },
+        {
+          "op": "multiply",
+          "strength": 1,
+          "with": [
+            [
+              {
+                "op": "island",
+                "distance": 0,
+                "angle": 0,
+                "radius": 1300,
+                "falloff": 1,
+                "height": 1
+              }
+            ]
+          ]
+        },
+        {
+          "op": "union",
+          "how": "max",
+          "softness": 0.1,
+          "with": [
+            [
+              {
+                "op": "noise",
+                "seed": 3
+              },
+              {
+                "op": "blur",
+                "radius": 8
+              }
+            ],
+            [
+              {
+                "op": "cone",
+                "seed": 1
+              }
+            ]
+          ]
+        }
+      ],
+      "sea": -100,
+      "place": "lake 2",
+      "sky": {
+        "weather": "Clear",
+        "celestial": "Earth"
+      },
+      "time": 21.25,
+      "seed": 4,
+      "date": "2026-06-01",
+      "lat": 47.5,
+      "journey": 123.39999999999998
+    },
+    "view": {
+      "yaw": 12.5,
+      "pitch": 3,
+      "fov": 41.5
+    },
+    "notes": [],
+    "compile": {
+      "notes": ["scatter: capped at 2000 copies"],
+      "reach": 24,
+      "passes": 3,
+      "hash": "1a27bf0281fa164968df6e32a696c5cc3b4fe024"
+    }
+  },
+  "OLD7D": {
+    "config": {
+      "land": [
+        {
+          "op": "flat",
+          "level": 2
+        }
+      ],
+      "sea": 0,
+      "place": {
+        "distance": 850.5,
+        "angle": 33
+      },
+      "time": 5,
+      "seed": 0,
+      "date": "2026-12-21",
+      "lat": -33.9,
+      "journey": 0
+    },
+    "view": {
+      "yaw": 1,
+      "pitch": -5,
+      "fov": 60
+    },
+    "notes": [],
+    "compile": {
+      "notes": [],
+      "reach": 0,
+      "passes": 1,
+      "hash": "1c29cb68f857d153c548edefd0c235fb4afadba8"
+    }
+  },
+  "V8": {
+    "config": {
+      "land": [
+        {
+          "op": "flat",
+          "level": 0
+        },
+        {
+          "op": "scatter",
+          "seed": 2,
+          "spacing": 300,
+          "with": [
+            [
+              {
+                "op": "cone",
+                "seed": 0,
+                "radius": [150, 210],
+                "height": [126.7, 396]
+              }
+            ]
+          ]
+        },
+        {
+          "op": "multiply",
+          "strength": 1,
+          "with": [
+            [
+              {
+                "op": "island",
+                "distance": 0,
+                "angle": 0,
+                "radius": 1300,
+                "falloff": 1,
+                "height": 1
+              }
+            ]
+          ]
+        },
+        {
+          "op": "union",
+          "how": "max",
+          "softness": 0.1,
+          "with": [
+            [
+              {
+                "op": "noise",
+                "seed": 3
+              },
+              {
+                "op": "blur",
+                "radius": 8
+              }
+            ],
+            [
+              {
+                "op": "cone",
+                "seed": 1
+              }
+            ]
+          ]
+        }
+      ],
+      "sea": -100,
+      "place": "lake 2",
+      "sky": {
+        "weather": "Clear",
+        "celestial": "Earth"
+      },
+      "time": 21.25,
+      "seed": 4,
+      "date": "2026-06-01",
+      "lat": 47.5,
+      "journey": 123.39999999999998
+    },
+    "view": {
+      "yaw": 12.5,
+      "pitch": 3,
+      "fov": 41.5
+    },
+    "notes": [],
+    "compile": {
+      "notes": ["scatter: capped at 2000 copies"],
+      "reach": 24,
+      "passes": 3,
+      "hash": "1a27bf0281fa164968df6e32a696c5cc3b4fe024"
     }
   }
 }

@@ -12,25 +12,17 @@ type Notes = string[];
 
 /** where the eye stands: a place by its label (centre, peak, lake, above) or a distance in metres and an angle in degrees from the middle */
 export type Where = string | { distance: number; angle: number };
-/** the config as the page reads it (version 6 on), each field checked; `land`, `sky`, `seed` and the camera's `journey`, `lat` and `date` are read where they are used */
+/** the config as the page reads it (version 8), each field checked; `land`, `sky`, `seed`, `journey` and the date and latitude are read where they are used */
 export type Raw = {
   version?: number;
   land?: Json;
   sea?: number;
   seed?: Json;
   sky?: Json;
-  camera?: {
-    distance?: number;
-    angle?: number;
-    yaw?: number;
-    pitch?: number;
-    fov?: number;
-    time?: number;
-    lat?: Json;
-    date?: Json;
-    journey?: Json;
-    place?: Where;
-  };
+  place?: Where;
+  view?: { yaw?: number; pitch?: number; zoom?: number };
+  when?: { date?: Json; time?: number; lat?: Json };
+  journey?: Json;
 };
 
 const isObj = (x: unknown): x is Obj => x !== null && typeof x === 'object' && !Array.isArray(x);
@@ -348,6 +340,49 @@ function toVersion6(cfg: Obj, notes: Notes): Obj {
   return out;
 }
 
+// version 6 -> 7. The journey was light years along one straight way; it is degrees round a loop now, and an old distance means nothing there: home.
+function toV7(cfg: Obj, notes: Notes): Obj {
+  const cam = cfg['camera'];
+  if (!isObj(cam) || cam['journey'] === undefined) return { ...cfg, version: 7 };
+  if (typeof cam['journey'] !== 'number' || cam['journey'] !== 0)
+    notes.push(
+      `the journey (${JSON.stringify(cam['journey'])}) was a distance before version 7 and means nothing now: back home (0)`,
+    );
+  return { ...cfg, version: 7, camera: { ...cam, journey: 0 } };
+}
+
+// version 7 -> 8. Every merge takes `with`, a list of lands (a union's `lands` is its `with`, and another merge's one land is a list of one); `camera` is gone: `place`,
+// `view` (yaw, pitch, and `zoom`, which was `fov`), `when` (date, time, latitude) and `journey` are the config's own parts.
+function toV8(cfg: Obj, notes: Notes): Obj {
+  const merge = (_st: Obj, o: Obj): Json => {
+    const lands = o['lands'];
+    if (lands !== undefined) {
+      o['with'] = lands;
+      delete o['lands'];
+    } else if (Array.isArray(o['with'])) o['with'] = [o['with']];
+    return o;
+  };
+  const out: Obj = { ...cfg, version: 8 };
+  const land = walkLand(cfg['land'], undefined, same, merge);
+  if (land !== undefined) out['land'] = land;
+  delete out['camera'];
+  const cam = cfg['camera'];
+  if (cam === undefined) return out;
+  if (!isObj(cam)) {
+    notes.push('the config has a camera that is not an object, so it is left out');
+    return out;
+  }
+  if (cam['place'] !== undefined) out['place'] = cam['place'];
+  else if (cam['distance'] !== undefined || cam['angle'] !== undefined)
+    out['place'] = { distance: cam['distance'] ?? 0, angle: cam['angle'] ?? 0 };
+  const view = defined({ yaw: cam['yaw'], pitch: cam['pitch'], zoom: cam['fov'] });
+  if (Object.keys(view).length) out['view'] = view;
+  const when = defined({ date: cam['date'], time: cam['time'], lat: cam['lat'] });
+  if (Object.keys(when).length) out['when'] = when;
+  if (cam['journey'] !== undefined) out['journey'] = cam['journey'];
+  return out;
+}
+
 /** a number field of the config: dropped, with a note, if it is not a number */
 function number(o: Obj, key: string, where: string, notes: Notes): number | undefined {
   const v = o[key];
@@ -357,13 +392,13 @@ function number(o: Obj, key: string, where: string, notes: Notes): number | unde
   return undefined;
 }
 
-/** the camera's place: a label, or a distance and an angle; anything else is dropped, with a note */
+/** the place: a label, or a distance and an angle; anything else is dropped, with a note */
 function place(v: Json | undefined, notes: Notes): Where | undefined {
   if (v === undefined) return undefined;
   if (typeof v === 'string') return v;
   if (isObj(v) && typeof v['distance'] === 'number' && typeof v['angle'] === 'number')
     return { distance: v['distance'], angle: v['angle'] };
-  notes.push('camera.place is neither a place nor a distance and an angle, so it is left out');
+  notes.push('place is neither a place nor a distance and an angle, so it is left out');
   return undefined;
 }
 
@@ -373,8 +408,12 @@ export function migrateConfig(cfg: unknown, notes: Notes): Raw {
     notes.push('the config is not an object, so the page starts from the default');
     return {};
   }
+  let c = cfg;
   const v = cfg['version'];
-  const c = v === undefined || (typeof v === 'number' && v < 6) ? toVersion6(cfg, notes) : cfg;
+  if (v === undefined || (typeof v === 'number' && v < 6)) c = toVersion6(c, notes);
+  const now = typeof c['version'] === 'number' ? c['version'] : 7; // a version that is no number is read as the last that had a camera
+  if (now < 7) c = toV7(c, notes);
+  if (now < 8) c = toV8(c, notes);
   const out: Raw = {};
   const version = number(c, 'version', '', notes);
   if (version !== undefined) out.version = version;
@@ -383,19 +422,30 @@ export function migrateConfig(cfg: unknown, notes: Notes): Raw {
   if (c['land'] !== undefined) out.land = c['land'];
   if (c['seed'] !== undefined) out.seed = c['seed'];
   if (c['sky'] !== undefined) out.sky = c['sky'];
-  const cam = c['camera'];
-  if (cam !== undefined) {
-    if (!isObj(cam)) notes.push('the config has a camera that is not an object, so it is left out');
+  if (c['journey'] !== undefined) out.journey = c['journey'];
+  const at = place(c['place'], notes);
+  if (at !== undefined) out.place = at;
+  const view = c['view'];
+  if (view !== undefined) {
+    if (!isObj(view)) notes.push('the config has a view that is not an object, so it is left out');
     else {
-      const camera: NonNullable<Raw['camera']> = {};
-      for (const k of ['distance', 'angle', 'yaw', 'pitch', 'fov', 'time'] as const) {
-        const n = number(cam, k, 'camera.', notes);
-        if (n !== undefined) camera[k] = n;
+      const o: NonNullable<Raw['view']> = {};
+      for (const k of ['yaw', 'pitch', 'zoom'] as const) {
+        const n = number(view, k, 'view.', notes);
+        if (n !== undefined) o[k] = n;
       }
-      for (const k of ['lat', 'date', 'journey'] as const) if (cam[k] !== undefined) camera[k] = cam[k];
-      const at = place(cam['place'], notes);
-      if (at !== undefined) camera.place = at;
-      out.camera = camera;
+      out.view = o;
+    }
+  }
+  const when = c['when'];
+  if (when !== undefined) {
+    if (!isObj(when)) notes.push('the config has a when that is not an object, so it is left out');
+    else {
+      const o: NonNullable<Raw['when']> = {};
+      const time = number(when, 'time', 'when.', notes);
+      if (time !== undefined) o.time = time;
+      for (const k of ['lat', 'date'] as const) if (when[k] !== undefined) o[k] = when[k];
+      out.when = o;
     }
   }
   return out;

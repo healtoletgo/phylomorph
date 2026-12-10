@@ -26,7 +26,7 @@ import { dismiss, notice } from './notice.ts';
 import { type Item, openPicker, pickerOpen, presetRow } from './picker.ts';
 import { chip, clamp, el, lit, row, sentence, slider } from './ui.ts';
 
-type Loc = (string | number)[]; // from the root land to a land: [3, 'with'] or [3, 'lands', 1]
+type Loc = (string | number)[]; // from the root land to a land: [3, 'with', 0] is the first land of step 3's `with`
 export type LandPage = {
   config: () => { land: Land; sea: number };
   setLand: (patch: { land?: Land; sea?: number }) => void;
@@ -34,16 +34,15 @@ export type LandPage = {
 
 const SOURCES = ['source'] as const;
 const STEPS = ['filter', 'merge'] as const;
-/** the land at a place: [] is the root, [3, 'with'] the `with` of step 3, [3, 'lands', 1] the second of its lands */
+/** the land at a place: [] is the root, [3, 'with', 1] the second land of step 3's `with` */
 const at = (root: Land, loc: Loc): Land => {
   let list = root;
   for (let i = 0; i < loc.length; ) {
     const st = list[Number(loc[i])];
-    const kind = loc[i + 1];
-    const next = kind === 'with' ? st?.with : kind === 'lands' ? st?.lands?.[Number(loc[i + 2])] : undefined;
+    const next = loc[i + 1] === 'with' ? st?.with?.[Number(loc[i + 2])] : undefined;
     if (!next) throw new Error(`land row: no land at ${JSON.stringify(loc)} (stopped at ${i})`);
     list = next;
-    i += kind === 'lands' ? 3 : 2;
+    i += 3;
   }
   return list;
 };
@@ -70,8 +69,8 @@ function fill(raw: Step): Step {
   const out = blank(raw.op);
   if (d.seeded || raw.seed !== undefined) out.seed = raw.seed ?? 0;
   for (const q of d.params) setValue(out, q, valueIn(raw, q) ?? q.def);
-  if (d.multi) out.lands = (raw.lands ?? [DEFAULT_WITH]).map((l) => l.map(fill));
-  else if (d.group === 'merge') out.with = (raw.with ?? DEFAULT_WITH_OF[raw.op] ?? DEFAULT_WITH).map(fill);
+  if (d.multi) out.with = (raw.with ?? [DEFAULT_WITH]).map((l) => l.map(fill));
+  else if (d.group === 'merge') out.with = [(raw.with?.[0] ?? DEFAULT_WITH_OF[raw.op] ?? DEFAULT_WITH).map(fill)];
   return out;
 }
 const newStep = (id: Step['op'], seed?: number): Step =>
@@ -294,7 +293,7 @@ export function createLand(host: HTMLElement, page: LandPage) {
     const dg = el('span', 'dg');
     const digest = () => {
       const bits = d.params.slice(0, 4).map((q) => `${short(q.label)} ${fmt(q, valueIn(st, q) ?? q.def)}`);
-      dg.textContent = d.multi ? `${st.lands?.length ?? 0} lands, ${valueAt(st, 'how')}` : bits.join(' · ');
+      dg.textContent = d.multi ? `${st.with?.length ?? 0} lands, ${valueAt(st, 'how')}` : bits.join(' · ');
     };
     digest();
     text.append(name, dg);
@@ -383,15 +382,15 @@ export function createLand(host: HTMLElement, page: LandPage) {
       } else if (k > 0) acts.querySelector('.ctl')?.append(chip('Delete', () => removeStep(loc, k, nameOf(d))));
       more.append(acts);
       // a merge's other lands
-      if (st.with) more.append(landRows([...loc, k, 'with'], depth + 1));
-      if (st.lands) {
-        for (const i of st.lands.keys())
-          more.append(landRows([...loc, k, 'lands', i], depth + 1, { i, count: st.lands.length, at: loc, k }));
+      if (st.with && !d.multi) more.append(landRows([...loc, k, 'with', 0], depth + 1));
+      if (st.with && d.multi) {
+        for (const i of st.with.keys())
+          more.append(landRows([...loc, k, 'with', i], depth + 1, { i, count: st.with.length, at: loc, k }));
         const add = el('button', 'row addrow', 'Add land');
         add.type = 'button';
         add.onclick = () =>
           edit((root) => {
-            stepAt(root, loc, k).lands?.push([newStep('cone')]);
+            stepAt(root, loc, k).with?.push([newStep('cone')]);
           });
         more.append(add);
       }
@@ -410,7 +409,7 @@ export function createLand(host: HTMLElement, page: LandPage) {
   const removeLand = (loc: Loc, k: number, i: number, name: string) => {
     const was = snap();
     edit((root) => {
-      stepAt(root, loc, k).lands?.splice(i, 1);
+      stepAt(root, loc, k).with?.splice(i, 1);
     });
     undo(`Deleted land ${name}`, was);
   };

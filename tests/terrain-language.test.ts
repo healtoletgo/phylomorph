@@ -98,7 +98,98 @@ const OLD5 = {
 // the step the language never had (thermal): migrate renames its angle, and the compiler does not meet it
 const OLD0T = { size: 2, land: [{ op: 'noise' }, { op: 'thermal', angle: 30 }] };
 const OLD6 = { version: 6, land: [{ op: 'flat', level: 3 }], sea: 1, camera: { mode: 'walk', time: 7, journey: 500 } };
-const OLD: Record<string, unknown> = { OLD0, OLD3, OLD4, OLD5, OLD6, OLD0T };
+// version 7, the address as written until v8: the camera holds the place, the view, the time and the journey, `with` one land and `lands` several
+const OLD7 = {
+  version: 7,
+  land: [
+    { op: 'flat', level: 0 },
+    { op: 'scatter', seed: 2, spacing: 300, with: [{ op: 'cone', seed: 0, radius: [150, 210], height: [126.7, 396] }] },
+    {
+      op: 'multiply',
+      strength: 1,
+      with: [{ op: 'island', distance: 0, angle: 0, radius: 1300, falloff: 1, height: 1 }],
+    },
+    {
+      op: 'union',
+      how: 'max',
+      softness: 0.1,
+      lands: [
+        [
+          { op: 'noise', seed: 3 },
+          { op: 'blur', radius: 8 },
+        ],
+        [{ op: 'cone', seed: 1 }],
+      ],
+    },
+  ],
+  sea: -100,
+  seed: 4,
+  sky: { weather: 'Clear', celestial: 'Earth' },
+  camera: {
+    place: 'lake 2',
+    yaw: 12.5,
+    pitch: 3,
+    fov: 41.5,
+    time: 21.25,
+    lat: 47.5,
+    journey: 123.4,
+    date: '2026-06-01',
+  },
+};
+const OLD7D = {
+  version: 7,
+  land: [{ op: 'flat', level: 2 }],
+  sea: 0,
+  camera: {
+    distance: 850.5,
+    angle: 33,
+    yaw: 1,
+    pitch: -5,
+    fov: 60,
+    time: 5,
+    lat: -33.9,
+    journey: 0,
+    date: '2026-12-21',
+  },
+};
+// version 8: the same as OLD7 in the new words (`with` a list of lands for every merge, `place`, `view` with `zoom`, `when`, `journey`)
+const V8 = {
+  version: 8,
+  land: [
+    { op: 'flat', level: 0 },
+    {
+      op: 'scatter',
+      seed: 2,
+      spacing: 300,
+      with: [[{ op: 'cone', seed: 0, radius: [150, 210], height: [126.7, 396] }]],
+    },
+    {
+      op: 'multiply',
+      strength: 1,
+      with: [[{ op: 'island', distance: 0, angle: 0, radius: 1300, falloff: 1, height: 1 }]],
+    },
+    {
+      op: 'union',
+      how: 'max',
+      softness: 0.1,
+      with: [
+        [
+          { op: 'noise', seed: 3 },
+          { op: 'blur', radius: 8 },
+        ],
+        [{ op: 'cone', seed: 1 }],
+      ],
+    },
+  ],
+  sea: -100,
+  seed: 4,
+  sky: { weather: 'Clear', celestial: 'Earth' },
+  place: 'lake 2',
+  view: { yaw: 12.5, pitch: 3, zoom: 41.5 },
+  when: { date: '2026-06-01', time: 21.25, lat: 47.5 },
+  journey: 123.4,
+};
+const OLD: Record<string, unknown> = { OLD0, OLD3, OLD4, OLD5, OLD6, OLD0T, OLD7, OLD7D, V8 };
 
 const sha = (x: unknown) => createHash('sha1').update(JSON.stringify(x)).digest('hex');
 
@@ -129,6 +220,26 @@ test('the preset lands and the old-version configs give the same configs and com
   const now = JSON.parse(JSON.stringify(snapshot()));
   if (process.env['UPDATE_GOLDEN']) writeFileSync(GOLDEN, `${JSON.stringify(now, null, 1)}\n`);
   assert.deepEqual(now, JSON.parse(readFileSync(GOLDEN, 'utf8')));
+});
+
+// a link made before version 8 loads to the same view: the same config, view and compiled land as its version 8 form
+test('version 7 and its version 8 form read the same', () => {
+  const a = m.toConfig(structuredClone(OLD7));
+  const b = m.toConfig(structuredClone(V8));
+  assert.deepEqual(a.config, b.config);
+  assert.deepEqual(a.view, b.view);
+  assert.deepEqual(a.notes, b.notes);
+  assert.deepEqual(a.view, { yaw: 12.5, pitch: 3, fov: 41.5 });
+  assert.ok(Math.abs(a.config.journey - 123.4) < 1e-9);
+  assert.equal(a.config.time, 21.25);
+  assert.equal(sha(m.compile(a.config.land).passes), sha(m.compile(b.config.land).passes));
+});
+// a v7 link written with a distance and angle, and the journey of an old config, migrate to the same words
+test('a version 7 walk place and a version 6 journey migrate', () => {
+  assert.deepEqual(m.toConfig(structuredClone(OLD7D)).config.place, { distance: 850.5, angle: 33 });
+  const six = m.toConfig(structuredClone(OLD6));
+  assert.equal(six.config.journey, 0);
+  assert.ok(six.notes.some((n: string) => n.includes('journey')));
 });
 
 // the table's values in metres, params in the uniform order the shaders read (uV[i]): the conversion to metres is written out in the table now, and must give today's numbers

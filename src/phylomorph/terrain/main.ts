@@ -91,21 +91,15 @@ const round = (x: number, n = 2) => +x.toFixed(n);
 const snapshot = () => {
   const p = config.place;
   return {
-    version: 7,
+    version: 8,
     land: config.land,
     sea: config.sea,
     ...(config.seed ? { seed: config.seed } : {}),
     sky: config.sky,
-    camera: {
-      ...(typeof p === 'string' ? { place: p } : { distance: round(p.distance, 1), angle: round(p.angle) }),
-      yaw: round(view.yaw),
-      pitch: round(view.pitch),
-      fov: round(view.fov, 1),
-      time: round(config.time, 3),
-      lat: round(config.lat, 2),
-      journey: round(config.journey, 2),
-      date: config.date,
-    },
+    place: typeof p === 'string' ? p : { distance: round(p.distance, 1), angle: round(p.angle) },
+    view: { yaw: round(view.yaw), pitch: round(view.pitch), zoom: round(view.fov, 1) },
+    when: { date: config.date, time: round(config.time, 3), lat: round(config.lat, 2) },
+    journey: round(config.journey, 2),
   };
 };
 // The zoom (view.fov) is the degrees across the shorter side of the window: one scale (pixels to a degree at the middle) whatever the view's

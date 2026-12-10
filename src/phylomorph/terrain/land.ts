@@ -216,7 +216,7 @@ export function compile(land: Land): Compiled {
       } else if (g === 'source') note(`${st.op} after the first step is not a step: passed through`);
       else if (st.op === 'scatter') {
         const [u, n] = values(st);
-        const kids = st.with ?? [];
+        const kids = st.with?.[0] ?? [];
         const kid = kids[0];
         const kr = kid && valueAt(kid, 'radius');
         const rKid = isRange(kr) ? Math.max(...kr) : typeof kr === 'number' ? kr : 0;
@@ -312,7 +312,7 @@ export function compile(land: Land): Compiled {
         reach += 2 * num(st.radius, 1);
       } else if (st.op === 'union') {
         const [u] = values(st);
-        (st.lands ?? []).forEach((other, i) => {
+        (st.with ?? []).forEach((other, i) => {
           const f = landFn(other);
           const how = st.how;
           body.push(
@@ -326,9 +326,9 @@ export function compile(land: Land): Compiled {
           );
         });
       } else if (['blend', 'regions', 'multiply', 'mask'].includes(st.op)) {
-        const w0 = st.with?.[0];
+        const w0 = st.with?.[0]?.[0];
         const dh = w0 ? num(valueAt(resolve(w0, 0, salt), 'height'), 1) : 1;
-        const f = landFn(st.with ?? []);
+        const f = landFn(st.with?.[0] ?? []);
         const [u] = values(st, [dh > 0 ? dh : 1]);
         if (st.op === 'blend') body.push(`h = mix(h, ${f}(xz), ${u}[0]);`);
         else if (st.op === 'multiply') body.push(`h = h * mix(1.0, ${f}(xz) / ${u}[11], ${u}[0]);`);
@@ -342,12 +342,12 @@ export function compile(land: Land): Compiled {
               ` float t = 0.5 + (0.5 - ${u}[1]) * 0.4; h = mix(h, ${f}(xz), smoothstep(t - ${u}[2], t + ${u}[2], n)); }`,
           );
       } else if (st.op === 'carve') {
-        const f = landFn(st.with ?? []);
+        const f = landFn(st.with?.[0] ?? []);
         const [u] = values(st);
         body.push(`h = h - ${u}[0] * max(${f}(xz), 0.0);`);
       } else if (st.op === 'warp') {
         // taps: the other land's slope is four evaluations, the land so far one, at the shifted place
-        const f = landFn(st.with ?? []);
+        const f = landFn(st.with?.[0] ?? []);
         const [u] = values(st);
         const pre = close();
         body = [
@@ -355,7 +355,7 @@ export function compile(land: Land): Compiled {
           `float h = ${pre}(xz + ${u}[0] * g);`,
         ];
       } else if (st.op === 'detail') {
-        const f = landFn(st.with ?? []);
+        const f = landFn(st.with?.[0] ?? []);
         const [u] = values(st);
         const a = baked();
         const m = num(st.cutoff, 1);
@@ -364,7 +364,7 @@ export function compile(land: Land): Compiled {
         const vb = blurred(bsrc, `${u}[0]`, m);
         body = [`float h = ${va}(xz) + (T_${bsrc}(xz) - ${vb}(xz)) * ${u}[1];`];
       } else if (st.op === 'replace') {
-        const f = landFn(st.with ?? []);
+        const f = landFn(st.with?.[0] ?? []);
         const [u] = values(st);
         const a = baked();
         const v = blurred(a, '30.0', 30);

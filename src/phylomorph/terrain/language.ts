@@ -61,7 +61,7 @@ export type OpDef = {
   by: string;
   link: string;
   seeded?: true;
-  /** a merge of several lands (`lands`), not of one (`with`) */
+  /** a merge of several lands (a union), not of one: its `with` is a list of lands that may grow */
   multi?: true;
   params: readonly Param[];
 };
@@ -305,13 +305,12 @@ export const OPS = {
 export type Op = keyof typeof OPS;
 type ParamOf<K extends Op> = (typeof OPS)[K]['params'][number];
 type ValueOf<P> = P extends Choice<string, infer O> ? O : P extends Num ? number | Range : never;
-/** a step of op K: its values are flat on it, each by its name; a merge takes `with` (a land), a union `lands` */
+/** a step of op K: its values are flat on it, each by its name; a merge takes `with`, a list of lands (one for most, several for a union) */
 type StepOf<K extends Op> = {
   op: K;
   seed?: number;
   off?: boolean;
-  with?: Land;
-  lands?: Land[];
+  with?: Land[];
 } & { [P in ParamOf<K> as P['n']]?: ValueOf<P> };
 /** a step: one shape for each op, told apart by its `op` */
 export type Step = { [K in Op]: StepOf<K> }[Op];
@@ -345,9 +344,4 @@ export const setValue = (st: Step, q: Param, v: Value): void => {
   Reflect.set(st, q.n, v);
 };
 export const landName = (list: Land): string =>
-  list
-    .map(
-      (st) =>
-        st.op + (st.with ? ` (${landName(st.with)})` : st.lands ? ` (${st.lands.map(landName).join(' | ')})` : ''),
-    )
-    .join(' > ');
+  list.map((st) => st.op + (st.with ? ` (${st.with.map(landName).join(' | ')})` : '')).join(' > ');
