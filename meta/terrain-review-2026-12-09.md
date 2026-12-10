@@ -47,15 +47,17 @@ depends only on direction a lookup.
 ### The design in five stages
 1. **World**: the config (migrated at the edge only): land steps, sea, place (distance, angle, or Above), sky, time. Nothing else is
    state. A change of land or place starts a new world; time, weather and the view do not.
-2. **Survey, then Stack** (order matters: the eye is known only after the survey): the nested levels centred on the eye, each baked by running the land steps over its footprint (today's `bakeLevels`,
-   kept), at a per-level resolution. The ONLY source of heights: `Hat` in shaders, and one GPU `sample(points)` for every CPU question.
-3. **Survey**, once per land and sea: places (centre, peak, lakes, Above) found on a small land-centred bake; the eye's height and the
-   peak's summit then come from the stack.
+2. **Survey**, once per land and sea, FIRST (the eye at a place is known only after it): places (centre, peak, lakes, Above) found
+   on a small land-centred bake. This fixes where the eye stands; its height and the peak's summit then come from the stack.
+3. **Stack**: the nested levels centred on that eye, each baked from the land steps compiled to one shader (F1 below), at a per-level
+   resolution. The ONLY source of heights: `Hat` in shaders, and one GPU `sample(points)` for every CPU question.
 4. **Mesh**, once per world: the log-polar bands with heights from the stack (kept as is), the horizon table if it pays (to test).
-5. **Frame**: one camera value {yaw, pitch, fov} read once and passed to every pass; pitch a real rotation. The sky is one direction
-   texture (below); land, water, sun, moon, rain and snow read the same camera.
+5. **Frame**: one camera value {yaw, pitch, fov} read once and passed to every pass; pitch a real rotation. The sky is drawn in the
+   frame by the merged library (F4 below), with one small cube for haze, reflection and ambient; land, water, sun, moon, rain and snow
+   read the same camera.
 
-The sky, merged into our WebGL2 context:
+The sky texture below was the first design; the second opinion measured that a view-sized sky render costs 0.4-1.0 ms, so it is now
+the fallback for a tier that needs it, not the plan (F4). Kept for that case:
 - **One sky texture** (cube or panorama, 1024 desktop, 512 phone, half float) holds everything slow: the atmosphere, clouds, rays,
   contrails, rainbow and halos, aurora, Milky Way, haze. It is redrawn a slice per frame only while time or weather moves; a still
   sky costs nothing.
