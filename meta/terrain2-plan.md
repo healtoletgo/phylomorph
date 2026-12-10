@@ -112,7 +112,7 @@ Decided:
 - The Milky Way keeps its look but turns with the stars, along the real galactic plane; meteor radiants are real and turn too.
 - Journey: a slider 0 to 100 light years (log), one fixed direction; real parallax from the stars' 3D positions, brightness by distance.
 
-- The date: a button showing the selected date (the platform's picker for an exact day) and a date strip, a spinner like the time strip: labelled by months and years (centuries when far), continuous, flicks glide, so years can be spun through and the year's sky watched turning. Reaching thousands of years shows precession (the pole moving from Polaris toward Vega in ~12,000 years). Where the strip lives (an on-screen band or the Sky page) is open: asked 2026-12-10.
+- The date: a button showing the selected date (the platform's picker for an exact day) and a date strip, a spinner like the time strip: labelled by months and years (centuries when far), continuous, flicks glide, so years can be spun through and the year's sky watched turning. Reaching thousands of years shows precession (the pole moving from Polaris toward Vega in ~12,000 years). Where it lives (Shawn, 2026-12-10): the bottom strip itself, toggled between time and date by an icon at its far left; never both at once. In date mode the time of day holds and days, months and years spin by.
 
 Stages (each published): 1 catalogue and star points; 2 latitude, date, rotation, sun and moon by date; 3 coupled Moon slider; 4 Milky Way and radiants with the sky; 5 journey.
 
