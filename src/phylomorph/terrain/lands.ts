@@ -63,11 +63,11 @@ const ROCK: Step = {
     },
   ],
 };
-/** snow on the highest fifth of the ring's mountains: their peaks stand at most 396 m (the curve's height), so from 317 m up, with a soft edge of 25 m; the hill at the middle is 73 m. A land of snow at height 0 summed in by the height test (`replace`), written after the rock: the snow covers it */
+/** snow on the highest fifth of the ring by area: measured on the baked land (the ring 3 to 6 km out, sampled every 60 m), 20% of its surface stands above 118 m (the peaks reach 396 m, the hill at the middle is 73 m), so from 118 m up, with a soft edge. A land of snow at height 0 summed in by the height test (`replace`), written after the rock: the snow covers it */
 const SNOW: Step = {
   op: 'replace',
   slope: 90,
-  height: 317,
+  height: 118,
   softness: 0.2,
   how: 'sum',
   with: [{ op: 'flat', level: 0, material: 'snow' }],

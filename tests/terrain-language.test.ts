@@ -333,7 +333,7 @@ test('the reader keeps a step material, and the default preset has rock on its s
   const t2 = m.toConfig(structuredClone(land));
   const text = JSON.stringify(t2.config.land);
   assert.match(text, /"material":"rock"/);
-  assert.match(text, /"height":317,"softness":0\.2,"how":"sum".*"material":"snow"/s);
+  assert.match(text, /"height":118,"softness":0\.2,"how":"sum".*"material":"snow"/s);
   assert.ok(!JSON.stringify(m.LANDS[1].config).includes('material'));
   assert.ok(!JSON.stringify(m.LANDS[2].config).includes('material'));
   assert.deepEqual(
