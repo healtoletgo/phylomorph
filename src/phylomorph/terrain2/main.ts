@@ -17,6 +17,21 @@ mark('start');
 
 const w = window as unknown as Window & Record<string, unknown>;
 
+// the page never zooms, as an app does not: the viewport says so, and these hold where the browser does not listen to it
+// (Safari's pinch is a gesture event; a trackpad pinch and Ctrl+scroll are a wheel with ctrlKey, which the view takes as its own zoom; Ctrl +, - and 0)
+for (const g of ['gesturestart', 'gesturechange', 'gestureend'])
+  document.addEventListener(g, (e) => e.preventDefault());
+addEventListener(
+  'wheel',
+  (e) => {
+    if (e.ctrlKey) e.preventDefault();
+  },
+  { passive: false },
+);
+addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && ['+', '=', '-', '_', '0'].includes(e.key)) e.preventDefault();
+});
+
 const readConfig = () => {
   const m = /^#c=(.*)$/.exec(location.hash);
   let c: Record<string, unknown> | null = null;

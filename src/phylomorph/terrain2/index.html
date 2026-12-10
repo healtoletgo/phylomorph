@@ -14,6 +14,12 @@
       height: 100%;
       background: #000;
       overflow: hidden;
+      overscroll-behavior: none; /* no pull to refresh, no bounce: the page is an app */
+      -webkit-text-size-adjust: 100%;
+    }
+    * {
+      touch-action: manipulation; /* no double-tap zoom anywhere; the elements that take gestures say none or pan-y */
+      -webkit-tap-highlight-color: transparent;
     }
     canvas#c {
       position: fixed;
