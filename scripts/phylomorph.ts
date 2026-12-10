@@ -162,7 +162,13 @@ export async function buildPhylomorph(): Promise<string[]> {
     loader: { '.glsl': 'text', '.svg': 'text' },
     define: { __BUILT__: JSON.stringify(BUILT) },
   });
-  cpSync(join(SRC, 'terrain/index.html'), join(t2, 'index.html'));
+  const terrainHtml = readFileSync(join(SRC, 'terrain/index.html'), 'utf8');
+  const terrainScript = '<script src="main.js"></script>';
+  if (!terrainHtml.includes(terrainScript)) throw new Error('terrain/index.html has no main.js script tag to stamp');
+  writeFileSync(
+    join(t2, 'index.html'),
+    terrainHtml.replace(terrainScript, () => `<script src="main.js?v=${encodeURIComponent(BUILT)}"></script>`),
+  ); // stamped like the other pages: a cached bundle never runs under a new page
   cpSync(join(SRC, 'terrain/stars.bin'), join(t2, 'stars.bin')); // the star catalogue: 830 KB, fetched by the page, not in the bundle
   cpSync(join(SRC, 'terrain/near.bin'), join(t2, 'near.bin')); // the faint stars near the Sun: 73 KB, fetched when the journey first leaves home
   writeFileSync(join(t2, 'built.txt'), BUILT); // the page reads this tiny stamp to tell whether a newer build is up
