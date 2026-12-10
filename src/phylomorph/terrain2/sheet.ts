@@ -322,6 +322,34 @@ export function createSheet(page: Page) {
     (v) => setWeather({ thunder: v }),
     (v) => (v ? pct(v) : 'off'),
   );
+  // the moon's age: its value a small picture of the phase, drawn as it moves
+  const moonPic = el('canvas', 'moonpic');
+  const phaseName = (a: number) =>
+    [
+      'New moon',
+      'Waxing crescent',
+      'First quarter',
+      'Waxing gibbous',
+      'Full moon',
+      'Waning gibbous',
+      'Last quarter',
+      'Waning crescent',
+    ][Math.round(a * 8) % 8] ?? '';
+  const moonRow = slider(
+    'Moon',
+    0,
+    1,
+    0.005,
+    () => cfg().moon ?? 0.5,
+    (v) => page.setSky({ ...cfg(), moon: v }),
+    (v) => {
+      drawMoon(moonPic, v);
+      moonPic.title = phaseName(v);
+      moonPic.setAttribute('aria-label', phaseName(v));
+      return phaseName(v);
+    },
+  );
+  moonRow.querySelector('output')?.replaceWith(moonPic);
   slider(
     'Light pollution',
     1,
@@ -509,4 +537,37 @@ export function createSheet(page: Page) {
       open();
     },
   };
+}
+
+/** a small black and white picture of the moon at `age` (0 new, 0.5 full): the near face of a sphere lit from the side the age puts the sun */
+function drawMoon(cv: HTMLCanvasElement, age: number) {
+  const dpr = window.devicePixelRatio || 1;
+  const n = Math.round(22 * dpr);
+  if (cv.width !== n) {
+    cv.width = n;
+    cv.height = n;
+  }
+  const c = cv.getContext('2d');
+  if (!c) return;
+  const img = c.createImageData(n, n);
+  const e = 2 * Math.PI * age;
+  const sx = Math.sin(e); // the sun's direction seen from here: behind the moon when new, behind us when full, to the right as it waxes
+  const sz = -Math.cos(e);
+  const r = n / 2 - 1;
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const u = (x + 0.5 - n / 2) / r;
+      const v = (y + 0.5 - n / 2) / r;
+      const d = u * u + v * v;
+      const edge = Math.min(1, Math.max(0, (1 - Math.sqrt(d)) * r)); // a soft rim, a pixel wide
+      if (edge <= 0) continue;
+      const light = Math.min(1, Math.max(0, (u * sx + Math.sqrt(Math.max(0, 1 - d)) * sz) * r * 0.6 + 0.5));
+      const g = Math.round(40 + 215 * light);
+      const i = (y * n + x) * 4;
+      img.data[i] = g;
+      img.data[i + 1] = g;
+      img.data[i + 2] = g;
+      img.data[i + 3] = Math.round(255 * edge);
+    }
+  c.putImageData(img, 0, 0);
 }

@@ -4,7 +4,7 @@
 // Units: hours of the day; elevation above the horizon in radians, bearing a compass bearing in degrees (north 0, east 90);
 // every amount 0..1 (rain and snow by terrain/'s curve of mm/h, wind of m/s, haze of the visibility).
 import { CELESTIAL_PRESETS as CELESTIAL, resolveCelestial } from './sky/celestial.ts';
-import { nominalLunarPosition, nominalSolarPosition } from './sky/ephemeris.ts';
+import { nominalSolarPosition } from './sky/ephemeris.ts';
 import { resolveWeather, WEATHER_PRESETS as WEATHER } from './sky/weather.ts';
 
 // biome-ignore lint/suspicious/noExplicitAny: the presets are the library's tables, read by name
@@ -48,7 +48,10 @@ export type SkyState = {
 };
 
 export type Weather = string | Record<string, unknown> | undefined;
-export type SkyConfig = { weather?: Weather; celestial?: unknown; contrails?: unknown; rays?: number } | undefined;
+/** moon: its age, 0 new, 0.25 first quarter, 0.5 full (the default), 0.75 last quarter, 1 new again */
+export type SkyConfig =
+  | { weather?: Weather; celestial?: unknown; contrails?: unknown; rays?: number; moon?: number }
+  | undefined;
 
 const WIND_START = 41.7; // where the clouds' drift and evolution begin (arbitrary: off the origin)
 const EVO_START = 7.3;
@@ -72,7 +75,10 @@ export function resolve(sky: SkyConfig, hours: number): SkyState {
   const p = (preset ?? {}) as Partial<Record<string, number | string>>;
   const amount = Math.log10(1 + Number(p['precipitation'] ?? 0)) / Math.log10(101);
   const snowy = p['precipitationType'] === 'snow';
-  const moon = nominalLunarPosition(h);
+  // the moon trails the sun by its age (a whole turn a month): new with the sun, first quarter highest at sunset, full opposite. Lit from
+  // where the sun is, so its phase follows from the two places; the fraction lit is for the moonlight
+  const age = (((sky?.moon ?? 0.5) % 1) + 1) % 1;
+  const moon = { ...nominalSolarPosition(h - age * 24), phase: (1 - Math.cos(2 * Math.PI * age)) / 2 };
   const c = sky?.contrails;
   return {
     hours: h,
