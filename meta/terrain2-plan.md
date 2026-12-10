@@ -151,3 +151,4 @@ Replaces the 0-100 ly slider: "neat, but not impressive enough... something that
 - The control: a third mode of the bottom strip (time, date, journey), the others compact labels to tap, as time and date now. The strip spins the angle round the loop.
 - Motion: a flick sets it drifting at that speed without slowing, round and round; a touch stops it. (Time and date glide and slow; journey alone keeps going: the one difference, on purpose.)
 - The Journey slider in the Sky sheet goes.
+- The whole solar system travels (Shawn): the Sun, Moon, day and night stay as they are; only the stars beyond shift. The Sun is never a background star.
