@@ -53,3 +53,4 @@
 | 2026-12-10 | builder | 10 s gate (quick + smoke + tour), terrain2 loudness | 179,650 | 91 calls |
 | 2026-12-10 | builder | crisp stars (full-res points, gate in sky alpha), Journey | 179,539 | 75 calls |
 | 2026-12-10 | builder | ink night dim-key restored; board-light causes found | 115,980 | 78 calls |
+| 2026-12-10 | builder | gate headroom (shaders in smoke Chrome, sliced tour, rotation) | 86,923 | 32 calls |
