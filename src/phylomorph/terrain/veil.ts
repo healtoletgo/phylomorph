@@ -1,27 +1,9 @@
 // The veil: the first terrain page's full-screen precipitation layer (far streaks and flakes across the sky and in front of distant land), one pass after the land.
 // With rain or snow the land is drawn into a target (colour, copied from the sky already in the canvas, and a depth texture), and this pass reads both
 // and writes the finished picture to the canvas. Without precipitation nothing here runs.
+import { FC, type Frame } from './frame.ts';
 import { FULLSCREEN, locations, program } from './gl.ts';
 import frag from './veil.frag.glsl';
-
-type V3 = [number, number, number];
-export type Veil = {
-  right: V3;
-  up: V3;
-  fwd: V3;
-  tn: number; // tan(fov/2)
-  aspect: number; // width / height
-  fc: number; // the log depth's constant
-  px: number; // radians per pixel of the picture; the library's sky is drawn at 0.55 of it
-  t: number; // the weather's clock, seconds
-  wind: number;
-  day: number;
-  sunVis: number;
-  rain: number;
-  snow: number;
-  sunDir: V3;
-  sunCol: V3;
-};
 
 export function createVeil(gl: WebGL2RenderingContext) {
   const prog = program(gl, FULLSCREEN, frag, 'veil');
@@ -63,7 +45,7 @@ export function createVeil(gl: WebGL2RenderingContext) {
       gl.viewport(0, 0, w, h);
     },
     /** the target laid over with the veil, to the canvas */
-    end(v: Veil) {
+    end(v: Frame) {
       run += Math.hypot(3.4 * Math.min(Math.max(v.wind, 0), 1) ** 1.3, 1) * Math.min(0.2, Math.max(0, v.t - before));
       before = v.t; // the frame's clock
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -84,7 +66,7 @@ export function createVeil(gl: WebGL2RenderingContext) {
       gl.uniform3fv(u('uU'), v.up);
       gl.uniform3fv(u('uF'), v.fwd);
       gl.uniform3f(u('uK'), v.tn * v.aspect, v.tn, 0);
-      gl.uniform1f(u('uFc'), v.fc);
+      gl.uniform1f(u('uFc'), FC);
       gl.uniform1f(u('uPxAng'), v.px / 0.55); // a pixel of the sky the library draws, in radians
       gl.uniform1f(u('uT'), v.t);
       gl.uniform1f(u('uRain'), v.rain);
@@ -94,9 +76,9 @@ export function createVeil(gl: WebGL2RenderingContext) {
       gl.uniform3f(u('uSnowVel'), -3.4 * Math.min(Math.max(v.wind, 0), 1) ** 1.3, -1, 0);
       gl.uniform1f(u('uDay'), v.day);
       gl.uniform1f(u('uSunVis'), v.sunVis);
-      gl.uniform3fv(u('uSunDir'), v.sunDir);
-      const m = Math.max(...v.sunCol, 1e-4);
-      gl.uniform3f(u('uSunCol'), v.sunCol[0] / m, v.sunCol[1] / m, v.sunCol[2] / m);
+      gl.uniform3fv(u('uSunDir'), v.light.dir);
+      const m = Math.max(...v.light.sun, 1e-4);
+      gl.uniform3f(u('uSunCol'), v.light.sun[0] / m, v.light.sun[1] / m, v.light.sun[2] / m);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.bindVertexArray(null);
     },

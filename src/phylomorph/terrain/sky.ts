@@ -4,7 +4,7 @@
 // State: the sky leaves its program, buffers and flags set; `draw` sets ours it needs before (no VAO, depth/blend/cull/scissor off) and
 // restores the few things it changes that other passes read without setting (UNPACK_ALIGNMENT at construction); every later pass of ours sets its own state in full.
 import { locations, program } from './gl.ts';
-import { R_EARTH, smooth01 } from './math.ts';
+import { R_EARTH } from './math.ts';
 import { complete } from './problems.ts';
 import { CUBE_FACE_CAMERAS } from './sky/camera.ts';
 import { createSkyRenderer } from './sky/renderer.ts';
@@ -237,21 +237,6 @@ export function createSky(
       // the crisp stars at the canvas's pixels, each as much as the sky's alpha lets through
       if (night) stars.drawCrisp(cam, cw, ch, state.current.horizon, ce.bortle, ce.milkyWay, travelled, target.tex);
       gl.depthMask(true);
-    },
-    /** what the sea reads of the sky: the clock, wind, rain, cloud cover, the star field's gate (deep night) and the sun's visibility */
-    water(): Record<string, number> {
-      const s = state.current;
-      const se = Math.sin(s.sunElevation);
-      return {
-        seedLight: s.streams[0],
-        wind: s.wind,
-        cover: s.cloudCover,
-        bortle: s.celestial.bortle,
-        milkyWay: s.celestial.milkyWay,
-        starF: 1 - smooth01(-0.22, -0.08, se),
-        day: smooth01(-0.17, 0.14, se),
-        sunVis: 1 - smooth01(0.55, 0.95, s.cloudCover),
-      };
     },
     state() {
       const t = st.cubeAt;

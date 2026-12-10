@@ -1,29 +1,23 @@
 // The land's mesh: log-polar rings round the eye out to a fixed radius, the angular density halving in bands as the rings widen.
 // Nothing is stored per vertex: the vertex shader places each from its index and reads its height from the level stack.
 
+import { FC, type Frame, R_MAX } from './frame.ts';
 import { locations, program } from './gl.ts';
 import haze from './haze.glsl';
 import frag from './land.frag.glsl';
 import vert from './land.vert.glsl';
 import { LEVELS } from './levels.ts';
-import { createParticles } from './particles.ts';
 import { shadeRes } from './shade.ts';
 import { basics, noise, stars } from './sky/shader.ts';
-import type { Light } from './sun.ts';
-import { createVeil } from './veil.ts';
 import waterFrag from './water.frag.glsl';
-import type { Wx } from './weather.ts';
 
-export const R_MAX = 300000; // the visible radius, metres: fixed
-/** the farthest a depth reaches: the disc's edge seen from Above (some 900 km up on a tall narrow screen) */
-export const FAR = R_MAX * 4;
 const NA = 384; // segments round in the first band
 const EDGES = [3000, 15000, 75000]; // where a band hands over to the next (half the segments)
 
-type V3 = [number, number, number];
 type Band = { n: number; nb: number; il: number; rs: number; q: number; first: number; count: number };
 
-const header = (bake: boolean, fragment = false, water = false) => {
+/** the head of every program that reads the level stack (or, baking, writes it): `bake` the vertex bake, `fragment` the surface's, `water` its sea variant */
+export const header = (bake: boolean, fragment = false, water = false) => {
   const f = (a: number[]) => a.map((v) => v.toFixed(1)).join(', ');
   const pick = (name: string, how: string) =>
     `${how} ${name}(int k, ${bake ? 'ivec2 p' : 'vec2 uv, float lod'}) {\n${LEVELS.map((_, k) => `  if (k == ${k}) return ${bake ? `texelFetch(uL[${k}], p, 0).x` : `textureLod(uS[${k}], uv, lod) * vec4(2.0, 2.0, 1.0, 2.0) - vec4(1.0, 1.0, 0.0, 1.0)`};`).join('\n')}\n  return ${how}(0.0);\n}\n`;
@@ -35,6 +29,16 @@ ${bake ? pick('texel', 'float') : fragment ? pick('lv', 'vec4') : ''}`;
   return `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 ${defs}`;
+};
+
+/** what the land and sea read of the sky's textures */
+export type SkyTextures = {
+  ambient: WebGLTexture;
+  cube: WebGLTexture;
+  noise: WebGLTexture;
+  stars: WebGLTexture | null;
+  starCam: number[];
+  horizon: number[];
 };
 
 export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[], shade: WebGLTexture[]) {
@@ -68,8 +72,6 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
     'water',
   );
   const uw = locations(gl, wprog);
-  const fall = createParticles(gl, textures, header(true));
-  const veil = createVeil(gl);
   const baker = program(gl, header(true) + vert, `${header(true)}void main() {}`, 'bake', ['bH']);
   const u = locations(gl, prog);
   const ub = locations(gl, baker);
@@ -96,7 +98,6 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
     gl.uniform1f(at('uFpk'), (2 * Math.PI) / b.n);
   };
   // what never changes after the link is set once: the sampler units, the ring radius and the log depth's constant
-  const FC = 2 / Math.log2(FAR + 1);
   const UNITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
   gl.useProgram(baker);
   gl.uniform1iv(ub('uL[0]'), UNITS);
@@ -115,19 +116,19 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
   gl.uniform1f(uw('uRmax'), R_MAX);
   gl.uniform1f(uw('uFc'), FC);
 
-  const weatherUniforms = (at: (n: string) => WebGLUniformLocation | null, wx: Wx) => {
-    gl.uniform1f(at('uVis'), wx['vis']);
-    gl.uniform1f(at('uFogK'), wx['fogK']);
-    gl.uniform1f(at('uT'), wx['t']);
-    gl.uniform1f(at('uThunder'), wx['thunder']);
-    gl.uniform1f(at('uSeedL'), wx['seedLight']);
+  const airUniforms = (at: (n: string) => WebGLUniformLocation | null, f: Frame) => {
+    gl.uniform1f(at('uVis'), f.vis);
+    gl.uniform1f(at('uFogK'), f.fogK);
+    gl.uniform1f(at('uT'), f.t);
+    gl.uniform1f(at('uThunder'), f.thunder);
+    gl.uniform1f(at('uSeedL'), f.seedLight);
   };
 
   let centre: [number, number] = [0, 0]; // the rings' and the levels' centre: under the eye, or from Above where it looks
   return {
     tris,
-    /** the vertex store, the index buffer and the veil target, in bytes */
-    bytes: () => verts.reduce((x, y) => x + y, 0) * 4 + idx.length * 4 + veil.bytes(),
+    /** the vertex store and the index buffer, in bytes */
+    bytes: () => verts.reduce((x, y) => x + y, 0) * 4 + idx.length * 4,
     /** once per world, and from Above again where the view looks: every vertex's height from the level stack (centred on `org`) into a buffer */
     bake(org: [number, number]) {
       centre = [org[0], org[1]];
@@ -152,42 +153,11 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
       gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null);
       gl.disable(gl.RASTERIZER_DISCARD);
     },
-    /** draws the baked land from the eye's height `eyeY` looking by `view` (degrees) */
-    draw(
-      eyeY: number,
-      org: [number, number],
-      light: Light,
-      view: { yaw: number; pitch: number; fov: number },
-      w: number,
-      hgt: number,
-      skyTex: {
-        ambient: WebGLTexture;
-        cube: WebGLTexture;
-        noise: WebGLTexture;
-        stars: WebGLTexture | null;
-        starCam: number[];
-        horizon: number[];
-      },
-      sea: number,
-      wx: Wx,
-      density = 1,
-    ) {
-      const yaw = (view.yaw * Math.PI) / 180;
-      const pit = (view.pitch * Math.PI) / 180;
-      const fwd: V3 = [Math.sin(yaw) * Math.cos(pit), Math.sin(pit), -Math.cos(yaw) * Math.cos(pit)];
-      const right: V3 = [Math.cos(yaw), 0, Math.sin(yaw)];
-      const up: V3 = [
-        right[1] * fwd[2] - right[2] * fwd[1],
-        right[2] * fwd[0] - right[0] * fwd[2],
-        right[0] * fwd[1] - right[1] * fwd[0],
-      ];
-      const tn = Math.tan((view.fov * Math.PI) / 360);
-      const wet = wx['pRain'] > 0.001 || wx['pSnow'] > 0.001; // with rain or snow the land goes to a target first, then to the canvas with the veil over it
-      if (wet) veil.begin(w, hgt);
-      else {
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-        gl.viewport(0, 0, w, hgt);
-      }
+    /** draws the baked land and the sea after it into the bound target, as the frame sees them: the caller picks the target and lays rain and veil after */
+    draw(f: Frame, skyTex: SkyTextures) {
+      const { right, up, fwd, light } = f;
+      const eyeY = f.eye[1];
+      const org = f.eye; // x and z are read below
       gl.disable(gl.BLEND); // the pass sets its own state in full: the sky before it leaves none of ours
       gl.disable(gl.CULL_FACE);
       gl.disable(gl.SCISSOR_TEST);
@@ -204,7 +174,7 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
         gl.bindTexture(gl.TEXTURE_2D, t);
       });
       gl.uniform2f(u('uOrg'), centre[0], centre[1]);
-      gl.uniform2f(u('uEyeXZ'), org[0], org[1]);
+      gl.uniform2f(u('uEyeXZ'), org[0], org[2]);
       gl.uniform3fv(u('uSun'), light.dir);
       gl.uniform3fv(u('uSunCol'), light.sun);
       gl.activeTexture(gl.TEXTURE10);
@@ -212,13 +182,13 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
       gl.activeTexture(gl.TEXTURE11);
       gl.bindTexture(gl.TEXTURE_CUBE_MAP, skyTex.cube);
       gl.activeTexture(gl.TEXTURE0);
-      weatherUniforms(u, wx);
+      airUniforms(u, f);
       gl.uniform1f(u('uEyeY'), eyeY);
-      gl.uniform1f(u('uSea'), sea);
+      gl.uniform1f(u('uSea'), f.sea);
       gl.uniform3fv(u('uRight'), right);
       gl.uniform3fv(u('uUp'), up);
       gl.uniform3fv(u('uFwd'), fwd);
-      gl.uniform2f(u('uScale'), hgt / w / tn, 1 / tn);
+      gl.uniform2f(u('uScale'), f.scale[0], f.scale[1]);
       gl.bindBuffer(gl.ARRAY_BUFFER, store);
       gl.enableVertexAttribArray(0);
       bands.forEach((b, i) => {
@@ -231,7 +201,7 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
       gl.uniform3fv(uw('uSun'), light.dir);
       gl.uniform3fv(uw('uSunCol'), light.sun);
       gl.uniform2f(uw('uOrg'), centre[0], centre[1]);
-      gl.uniform2f(uw('uEyeXZ'), org[0], org[1]);
+      gl.uniform2f(uw('uEyeXZ'), org[0], org[2]);
       gl.activeTexture(gl.TEXTURE12);
       gl.bindTexture(gl.TEXTURE_2D, skyTex.noise);
       gl.activeTexture(gl.TEXTURE13);
@@ -239,17 +209,23 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
       gl.uniform4fv(uw('uStarCam'), skyTex.starCam);
       gl.uniformMatrix3fv(uw('u_toEq'), false, skyTex.horizon); // the sky's turn: the water's stars and band in the celestial frame
       gl.activeTexture(gl.TEXTURE0);
-      weatherUniforms(uw, wx);
+      airUniforms(uw, f);
       gl.uniform1f(uw('uEyeY'), eyeY);
-      gl.uniform1f(uw('uSea'), sea);
+      gl.uniform1f(uw('uSea'), f.sea);
       gl.uniform3fv(uw('uRight'), right);
       gl.uniform3fv(uw('uUp'), up);
       gl.uniform3fv(uw('uFwd'), fwd);
-      gl.uniform2f(uw('uScale'), hgt / w / tn, 1 / tn);
-      gl.uniform1f(uw('uPxAng'), (view.fov * Math.PI) / 180 / hgt);
-      for (const k of ['t', 'wind', 'cover', 'bortle', 'milkyWay', 'starF', 'day', 'sunVis'] as const)
-        gl.uniform1f(uw(`u_${k}`), wx[k]);
-      gl.uniform1f(uw('u_rain'), wx['pRain']);
+      gl.uniform2f(uw('uScale'), f.scale[0], f.scale[1]);
+      gl.uniform1f(uw('uPxAng'), f.px);
+      gl.uniform1f(uw('u_t'), f.t);
+      gl.uniform1f(uw('u_wind'), f.wind);
+      gl.uniform1f(uw('u_cover'), f.cover);
+      gl.uniform1f(uw('u_bortle'), f.bortle);
+      gl.uniform1f(uw('u_milkyWay'), f.milkyWay);
+      gl.uniform1f(uw('u_starF'), f.starF);
+      gl.uniform1f(uw('u_day'), f.day);
+      gl.uniform1f(uw('u_sunVis'), f.sunVis);
+      gl.uniform1f(uw('u_rain'), f.rain);
       bands.forEach((b, i) => {
         gl.vertexAttribPointer(0, 1, gl.FLOAT, false, 0, offs[i] as number);
         bandUniforms(uw, b);
@@ -257,42 +233,6 @@ export function createMesh(gl: WebGL2RenderingContext, textures: WebGLTexture[],
       });
       gl.bindBuffer(gl.ARRAY_BUFFER, null);
       gl.bindVertexArray(null);
-      fall.draw({
-        org,
-        eyeY,
-        right,
-        up,
-        fwd,
-        scale: [hgt / w / tn, 1 / tn],
-        fc: 2 / Math.log2(FAR + 1),
-        px: (view.fov * Math.PI) / 180 / hgt,
-        sea,
-        t: wx['t'],
-        wind: wx['wind'],
-        day: wx['day'],
-        rain: wx['pRain'],
-        snow: wx['pSnow'],
-        fogK: wx['fogK'],
-        density,
-      });
-      if (wet)
-        veil.end({
-          right,
-          up,
-          fwd,
-          tn,
-          aspect: w / hgt,
-          fc: 2 / Math.log2(FAR + 1),
-          px: (view.fov * Math.PI) / 180 / hgt,
-          t: wx['t'],
-          wind: wx['wind'],
-          day: wx['day'],
-          sunVis: wx['sunVis'],
-          rain: wx['pRain'],
-          snow: wx['pSnow'],
-          sunDir: light.dir,
-          sunCol: light.sun,
-        });
     },
   };
 }

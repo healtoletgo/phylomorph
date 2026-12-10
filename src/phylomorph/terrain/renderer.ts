@@ -13,17 +13,20 @@ export type State = {
   notes: string[];
 };
 
+import { aim, breathe, createFrame, R_MAX } from './frame.ts';
 import { createGovernor } from './governor.ts';
 import { createLevels } from './levels.ts';
 import { TOUCH } from './math.ts';
-import { createMesh, R_MAX } from './mesh.ts';
+import { createMesh, header } from './mesh.ts';
+import { createParticles } from './particles.ts';
 import { lakes, type Place, peak } from './places.ts';
 import { bad, limits, note, problem, problems } from './problems.ts';
 import { createShade } from './shade.ts';
 import { createSky } from './sky.ts';
 import { WEATHER_PRESETS } from './skystate.ts';
-import { type Light, lightAt } from './sun.ts';
-import { type Wx, weatherOf } from './weather.ts';
+import { lightAt } from './sun.ts';
+import { createVeil } from './veil.ts';
+import { airOf } from './weather.ts';
 
 const EYE = 1.7; // a standing person's eyes above the ground, metres
 const MAP_M = 4000; // the survey's width: the land round the middle
@@ -100,6 +103,8 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
   const levels = createLevels(gl, mark);
   const shade = createShade(gl, levels.textures);
   const mesh = createMesh(gl, levels.textures, shade.textures);
+  const fall = createParticles(gl, levels.textures, header(true));
+  const veil = createVeil(gl);
   const gov = createGovernor(gl, TOUCH, () => {
     applySky();
     dirty = true;
@@ -115,9 +120,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
       dirty = true; // the catalogue has arrived
     },
   );
-  let light: Light = lightAt(sky.current);
-  let weather = weatherOf(sky.current); // the light and weather of the sky's state: set when it is (applySky)
-  const wx = {} as Wx; // what the frame reads of the sky and weather, one record
+  const frame = createFrame(lightAt(sky.current), airOf(sky.current)); // what a frame reads: the camera each frame, the light and air when the sky is set (applySky)
   let skyMoves = false; // the sky moves by itself
   let baked = ''; // the sun the shade was last baked for
   let lastBake = -1e9;
@@ -134,7 +137,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
 
   /** the shade for the current sun, if it is not the one baked; a moving sun bakes at most 5 times a second, and once more when it stops */
   const relight = (force = false) => {
-    const key = `${light.dir.map((x) => x.toFixed(4))}`;
+    const key = `${frame.light.dir.map((x) => x.toFixed(4))}`;
     if (!force && key === baked) return;
     const wait = lastBake + 200 - performance.now();
     if (!force && wait > 0) {
@@ -146,7 +149,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
         }, wait);
       return;
     }
-    shade.bake(light.dir);
+    shade.bake(frame.light.dir);
     baked = key;
     lastBake = performance.now();
   };
@@ -232,8 +235,18 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
       gl.clearColor(0, 0, 0, 1);
       gl.clear(gl.COLOR_BUFFER_BIT);
     }
-    wx['t'] = t % 4096; // the library's clock, so a flash on the land is the sky's
-    mesh.draw(eye[1], [eye[0], eye[2]], light, view, w, h, sky, last?.sea ?? 0, wx, gov.knobs.fall);
+    const sea = last?.sea ?? 0;
+    aim(frame, view, eye, w, h, t, sea, gov.knobs.fall);
+    // with rain or snow the land goes to a target first, then to the canvas with the veil over it
+    const wet = frame.rain > 0.001 || frame.snow > 0.001;
+    if (wet) veil.begin(w, h);
+    else {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, w, h);
+    }
+    mesh.draw(frame, sky);
+    fall.draw(frame);
+    if (wet) veil.end(frame);
     gov.end(a);
     busyMs += performance.now() - a;
   };
@@ -253,17 +266,9 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
       last?.journey,
     );
     // what the frame reads of the sky changes only here: worked out once
-    light = lightAt(sky.current);
-    weather = weatherOf(sky.current);
-    Object.assign(wx, sky.water(), {
-      vis: weather.vis,
-      fogK: weather.fogK,
-      thunder: weather.thunder,
-      pRain: weather.rain,
-      pSnow: weather.snow,
-    });
+    breathe(frame, lightAt(sky.current), airOf(sky.current));
     const s = sky.current;
-    const night = wx['starF'] > 0.01;
+    const night = frame.starF > 0.01;
     skyMoves =
       s.cloudCover > 0.01 ||
       s.contrails > 0.001 ||
@@ -274,7 +279,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
 
   /** whether anything on the page moves by itself: the sea, or a sky with clouds, contrails, and at night meteors or aurora (stars are fixed points); rain, snow and lightning are frame-by-frame */
   const drifting = () => seaShows || skyMoves;
-  const falling = () => weather.rain > 0.001 || weather.snow > 0.001 || weather.thunder > 0.001;
+  const falling = () => frame.rain > 0.001 || frame.snow > 0.001 || frame.thunder > 0.001;
 
   /** keeps the last config and records what changed against it */
   const setConfig = (config: Config): Part[] => {
@@ -350,7 +355,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     shadeMs(): number {
       const px = new Uint8Array(4);
       const a = performance.now();
-      shade.bake(light.dir);
+      shade.bake(frame.light.dir);
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
       return Number((performance.now() - a).toFixed(1));
     },
@@ -401,7 +406,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
         canvas: mb(canvas.width * canvas.height * 8),
         levels: mb(levels.bytes()),
         shade: mb(shade.bytes()),
-        mesh: mb(mesh.bytes()),
+        mesh: mb(mesh.bytes() + veil.bytes()),
         sky: mb(sw * sh * 4),
         cube: mb(cube),
         particles: 0,
