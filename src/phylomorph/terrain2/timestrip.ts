@@ -22,7 +22,7 @@ const SKY: [number, number, number, number][] = [
   [20.7, 22, 32, 80],
   [24, 10, 20, 52],
 ];
-const skyAt = (hr: number) => {
+export const skyAt = (hr: number) => {
   let i = 1;
   while (i < SKY.length - 1 && (SKY[i]?.[0] ?? 24) < hr) i++;
   const [h0, r0, g0, b0] = SKY[i - 1] ?? [0, 0, 0, 0];

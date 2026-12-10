@@ -7,6 +7,7 @@ import { limits, problems } from './problems.ts';
 import { createRenderer } from './renderer.ts';
 import { createSheet } from './sheet.ts';
 import type { SkyConfig } from './skystate.ts';
+import { createTilt } from './tilt.ts';
 import { createTimeStrip } from './timestrip.ts';
 
 const marks: [string, number][] = [];
@@ -195,9 +196,19 @@ const compass = createCompass({
   },
 });
 const strip = createTimeStrip({ time: () => config.time, set: (h) => apply({ time: h }) });
+/** the zoom that makes the view `tall` degrees high */
+const fovForTall = (tall: number) => fromTanHalf((tanHalf(tall) * ref()) / Math.max(1, canvas.clientHeight));
+const tilt = createTilt({
+  pitch: () => view.pitch,
+  tall: drawnFov,
+  range: () => [tallAt(8), tallAt(widest())],
+  hour: () => config.time,
+  set: (pitch, tall) => look({ pitch, fov: fovForTall(tall) }),
+});
 chrome = () => {
   compass.update();
   strip.update();
+  tilt.update();
 };
 chrome();
 const sheet = createSheet({

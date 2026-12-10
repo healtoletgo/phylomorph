@@ -1,0 +1,133 @@
+// The tilt and zoom band: a vertical band along the right of the scene, straight up at its top, straight down at its bottom, the horizon
+// between (the sky's colour for the hour above it, the land's below). A window on it is what the view shows: drag the window to tilt, drag
+// its top or bottom edge to zoom (the other edge stays, until the zoom reaches its limit: then it comes along, and the drag tilts).
+import { skyAt } from './timestrip.ts';
+import { clamp, el, sized } from './ui.ts';
+
+type Source = {
+  pitch: () => number; // degrees, up positive
+  tall: () => number; // the view's height, degrees
+  range: () => [number, number]; // the least and the most the view's height may be, degrees
+  hour: () => number;
+  /** a new tilt and height (the page clamps the tilt) */
+  set: (pitch: number, tall: number) => void;
+};
+const TOP = 90; // the band's ends, degrees of tilt
+const GOLD = '#f2c46d';
+
+export function createTilt(src: Source) {
+  const box = el('div');
+  box.id = 'tilt';
+  const cv = el('canvas');
+  cv.tabIndex = 0;
+  cv.setAttribute('role', 'slider');
+  cv.setAttribute('aria-label', 'tilt and zoom: drag the window to tilt, its top or bottom edge to zoom');
+  cv.setAttribute('aria-valuemin', '-90');
+  cv.setAttribute('aria-valuemax', '90');
+  box.append(cv);
+  document.body.append(box);
+
+  const yOf = (deg: number, h: number) => ((TOP - deg) / (2 * TOP)) * h; // a tilt to the band's pixels
+  const degOf = (y: number, h: number) => TOP - (y / h) * 2 * TOP;
+
+  const draw = () => {
+    const s = sized(cv);
+    if (!s) return;
+    const { c, w, h } = s;
+    const sky = skyAt(((src.hour() % 24) + 24) % 24);
+    const day = (0.2126 * sky[0] + 0.7152 * sky[1] + 0.0722 * sky[2]) / 255; // how light the hour's sky is
+    const mix = (a: number, b: number) => Math.round(a + (b - a) * clamp(day * 1.6, 0, 1));
+    const hy = yOf(0, h);
+    c.fillStyle = `rgb(${sky[0]},${sky[1]},${sky[2]})`;
+    c.fillRect(0, 0, w, hy);
+    c.fillStyle = `rgb(${mix(34, 122)},${mix(28, 98)},${mix(24, 74)})`; // the land: dark by night, earth by day
+    c.fillRect(0, hy, w, h - hy);
+    c.fillStyle = 'rgba(255,255,255,.7)'; // the horizon
+    c.fillRect(0, hy - 0.5, w, 1);
+    // the window: what the view shows
+    const p = src.pitch();
+    const t = src.tall();
+    const y0 = yOf(p + t / 2, h);
+    const y1 = yOf(p - t / 2, h);
+    c.fillStyle = 'rgba(255,255,255,.14)';
+    c.fillRect(1, y0, w - 2, y1 - y0);
+    c.strokeStyle = GOLD;
+    c.lineWidth = 2;
+    c.strokeRect(2, y0 + 1, w - 4, y1 - y0 - 2);
+    c.fillStyle = GOLD; // grips on the edges: they zoom
+    for (const y of [y0 + 1, y1 - 1]) c.fillRect(w / 2 - 6, y - 1.5, 12, 3);
+  };
+
+  const update = () => {
+    cv.setAttribute('aria-valuenow', String(Math.round(src.pitch())));
+    cv.setAttribute(
+      'aria-valuetext',
+      `tilt ${Math.round(src.pitch())} degrees, ${Math.round(src.tall())} degrees tall`,
+    );
+    draw();
+  };
+
+  type Drag = { part: 'move' | 'top' | 'bottom'; y: number; pitch: number; top: number; bottom: number };
+  let drag: Drag | null = null;
+  cv.addEventListener('pointerdown', (e) => {
+    cv.setPointerCapture(e.pointerId);
+    const h = cv.clientHeight;
+    const y = e.clientY - cv.getBoundingClientRect().top;
+    const p = src.pitch();
+    const t = src.tall();
+    const top = p + t / 2;
+    const bottom = p - t / 2;
+    const y0 = yOf(top, h);
+    const y1 = yOf(bottom, h);
+    const grip = Math.min(14, (y1 - y0) / 3);
+    let part: Drag['part'] = 'move';
+    if (Math.abs(y - y0) < grip) part = 'top';
+    else if (Math.abs(y - y1) < grip) part = 'bottom';
+    else if (y < y0 || y > y1) src.set(degOf(y, h), t); // outside the window: it comes to the pointer, then follows it
+    drag = { part, y, pitch: src.pitch(), top, bottom };
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const h = cv.clientHeight;
+    const y = e.clientY - cv.getBoundingClientRect().top;
+    const by = ((drag.y - y) / h) * 2 * TOP; // degrees the pointer moved, up positive
+    if (drag.part === 'move') return src.set(drag.pitch + by, src.tall());
+    const [lo, hi] = src.range();
+    let top = drag.top;
+    let bottom = drag.bottom;
+    if (drag.part === 'top') {
+      top += by;
+      const t = clamp(top - bottom, lo, hi);
+      bottom = top - t; // past the limit, the other edge comes along
+    } else {
+      bottom += by;
+      const t = clamp(top - bottom, lo, hi);
+      top = bottom + t;
+    }
+    src.set((top + bottom) / 2, top - bottom);
+  });
+  for (const t of ['pointerup', 'pointercancel'] as const)
+    cv.addEventListener(t, () => {
+      drag = null;
+    });
+  cv.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      src.set(src.pitch() - e.deltaY * 0.1, src.tall());
+    },
+    { passive: false },
+  );
+  cv.addEventListener('keydown', (e) => {
+    const k = e.key;
+    if (k === 'ArrowUp') src.set(src.pitch() + 3, src.tall());
+    else if (k === 'ArrowDown') src.set(src.pitch() - 3, src.tall());
+    else if (k === '+' || k === '=') src.set(src.pitch(), src.tall() / 1.1);
+    else if (k === '-') src.set(src.pitch(), src.tall() * 1.1);
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  });
+  new ResizeObserver(update).observe(cv);
+  return { update };
+}
