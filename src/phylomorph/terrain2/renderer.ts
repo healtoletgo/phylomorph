@@ -26,6 +26,7 @@ export type State = {
 };
 
 import { createLevels } from './levels.ts';
+import { createMesh } from './mesh.ts';
 import { lakes, peak } from './places.ts';
 
 const EYE = 1.7; // a standing person's eyes above the ground, metres
@@ -41,6 +42,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
   let view: View = { yaw: 0, pitch: 0, fov: 60 };
   const notes: string[] = [];
   const levels = createLevels(gl, mark);
+  const mesh = createMesh(gl, levels.textures);
   let eye: [number, number, number] = [0, 0, 0];
   let places: State['places'] = [];
 
@@ -86,9 +88,8 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
       canvas.width = w;
       canvas.height = h;
     }
-    gl.viewport(0, 0, w, h);
     gl.clearColor(0, 0, 0, 1); // black until the sky stage
-    gl.clear(gl.COLOR_BUFFER_BIT);
+    mesh.draw(eye, view, levels.org(), w, h);
   };
 
   return {
@@ -113,6 +114,13 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
       view = v;
       draw();
     },
+    /** moves the eye to a place by its label (the levels stay where they were baked) */
+    go(label: string) {
+      const p = places.find((q) => q.label === label);
+      if (p) eye = [p.x, p.y, p.z];
+      draw();
+    },
+    tris: mesh.tris,
     sample(points: [number, number][]): number[] {
       return levels.sample(points);
     },

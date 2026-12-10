@@ -138,7 +138,7 @@ const pts = []; for (const w of [800, 3500]) for (let i = 0; i < 8; i++) for (le
 const out = { ready: window.__ready, ttff: window.__t1, heights: await window.__sample(pts), marks: await window.__marks() };
 await sl(300);
 out.perf = (await window.__perf(30)).draw; out.mem = (await window.__mem()).total;
-out.state = await window.__state();
+out.state = await window.__state(); out.tris = window.__tris ? window.__tris() : null;
 return out;
 `;
 type Side = {
@@ -147,6 +147,7 @@ type Side = {
   ttff: number;
   heights: number[];
   perf: number;
+  tris: number | null;
   mem: number;
   marks: [string, number][];
 };
@@ -155,13 +156,14 @@ const bakeMs = (m: [string, number][], old: boolean) => {
   const at = (n: string) => m.find((x) => x[0] === n)?.[1] ?? Number.NaN;
   return old ? at('levels') - at('water') : at('level 9') - at('start');
 };
+const PHONE = process.argv.includes('--phone') ? ['--phone', '--cpu', '4'] : [];
 const runSide = (page: string, cfg: object, out: string, tag: string) =>
   new Promise<Side>((res, rej) => {
     const file = `${out}.json`;
     const url = `${page}${page.startsWith('terrain/') ? '?inpage' : ''}#c=${encodeURIComponent(JSON.stringify(cfg))}`;
     const p = spawn(
       'node',
-      ['scripts/shot.ts', url, '--out', out, '--wait', '1500', '--timeout', '60000', '--result', file, '--js', GRID_JS],
+      ['scripts/shot.ts', url, '--out', out, '--wait', '1500', '--timeout', '60000', '--result', file, '--js', GRID_JS, ...PHONE],
       { stdio: ['ignore', 'ignore', 'inherit'] },
     );
     p.on('exit', (c) => {
@@ -275,7 +277,7 @@ async function compare(): Promise<void> {
       .map((tpl, i) => ({ name: `t${i + 1} (unsupported steps)`, config: { ...tpl.config, camera: cam } })),
   ];
   const rows: string[][] = [
-    ['case', 'dh near m', 'dh far m', 'pix mean', 'pix p99', 'bake old/new ms', 'ttff old/new ms', 'MB old/new'],
+    ['case', 'dh near m', 'dh far m', 'pix mean', 'pix p99', 'bake old/new ms', 'ttff old/new ms', 'MB old/new', 'frame ms old/new', 'tris new'],
   ];
   const marks: string[] = [];
   const queue = [...cases];
@@ -329,6 +331,8 @@ async function compare(): Promise<void> {
         `${bakeMs(a.marks, true)} / ${bakeMs(b.marks, false)}`,
         `${a.ttff} / ${b.ttff}`,
         `${a.mem} / ${b.mem}`,
+        `${a.perf} / ${b.perf}`,
+        String(b.tris ?? '?'),
       ]);
     }
   };

@@ -21,6 +21,8 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
     gl.bindTexture(gl.TEXTURE_2D, t);
     const r = RES[k] ?? 256;
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R32F, r, r);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); // read with texelFetch
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     const fb = gl.createFramebuffer() as WebGLFramebuffer;
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
@@ -139,6 +141,7 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
       });
     },
     org: () => org,
+    textures: texs,
     bytes: () => RES.reduce((s, r) => s + r * r * 4, 0),
   };
 }

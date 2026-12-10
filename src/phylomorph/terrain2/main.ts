@@ -1,4 +1,4 @@
-// terrain2: the page. The frame is black until the sky stage; the config comes from the address as terrain/ reads it.
+// terrain2: the page. The sky is black until the sky stage; the config comes from the address as terrain/ reads it.
 import '../terrain/migrate.js';
 import { TEMPLATES } from '../terrain/templates.js';
 import { type Config, createRenderer } from './renderer.ts';
@@ -27,12 +27,52 @@ const canvas = document.getElementById('c') as HTMLCanvasElement;
 const r = createRenderer(canvas, mark);
 r.setConfig(readConfig());
 const cam = readConfig().camera ?? {};
-r.setView({ yaw: cam.yaw ?? 0, pitch: cam.pitch ?? 0, fov: 60 });
+let view = { yaw: cam.yaw ?? 0, pitch: cam.pitch ?? 0, fov: 50 };
+/** the page owns the view: every change is clamped here and sent whole */
+const look = (v: Partial<typeof view>) => {
+  view = { ...view, ...v };
+  view.pitch = Math.min(89, Math.max(-89, view.pitch));
+  view.fov = Math.min(100, Math.max(15, view.fov));
+  r.setView(view);
+  return view;
+};
+look({});
+const perRad = () => view.fov / canvas.clientHeight; // degrees a pixel of drag turns the view: the land follows the finger
+const touches = new Map<number, [number, number]>();
+canvas.addEventListener('pointerdown', (e) => {
+  canvas.setPointerCapture(e.pointerId);
+  touches.set(e.pointerId, [e.clientX, e.clientY]);
+});
+canvas.addEventListener('pointermove', (e) => {
+  const a = touches.get(e.pointerId);
+  if (!a) return;
+  const was = [...touches.values()];
+  touches.set(e.pointerId, [e.clientX, e.clientY]);
+  const now = [...touches.values()];
+  if (now.length === 2) {
+    const d = (p: typeof was) => Math.hypot((p[0]?.[0] ?? 0) - (p[1]?.[0] ?? 0), (p[0]?.[1] ?? 0) - (p[1]?.[1] ?? 0));
+    if (d(now) > 0) look({ fov: (view.fov * d(was)) / d(now) });
+  } else look({ yaw: view.yaw - (e.clientX - a[0]) * perRad(), pitch: view.pitch + (e.clientY - a[1]) * perRad() });
+});
+for (const t of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(t, (e) => touches.delete(e.pointerId));
+canvas.addEventListener('wheel', (e) => look({ fov: view.fov * Math.exp(e.deltaY * 0.001) }), { passive: true });
+addEventListener('keydown', (e) => {
+  const k = e.key;
+  if (k === 'ArrowLeft') look({ yaw: view.yaw - 3 });
+  else if (k === 'ArrowRight') look({ yaw: view.yaw + 3 });
+  else if (k === 'ArrowUp') look({ pitch: view.pitch + 3 });
+  else if (k === 'ArrowDown') look({ pitch: view.pitch - 3 });
+  else if (k === '+' || k === '=') look({ fov: view.fov / 1.1 });
+  else if (k === '-') look({ fov: view.fov * 1.1 });
+});
 addEventListener('resize', () => r.draw());
 mark('first frame');
 
 w['__state'] = () => r.state();
 w['__sample'] = (points: [number, number][]) => r.sample(points);
+w['__view'] = (v?: Partial<typeof view>) => look(v ?? {});
+w['__go'] = (label: string) => r.go(label);
+w['__tris'] = () => r.tris;
 w['__perf'] = (n?: number) => r.perf(n);
 w['__mem'] = () => r.mem();
 w['__marks'] = () => marks;
