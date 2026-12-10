@@ -83,3 +83,4 @@
 | 2026-12-10 | builder | terrain one Frame uniform block (std140), pixel-identical | 96,910 | 25 calls |
 | 2026-12-10 | builder | terrain modeful functions M1-M12 split, pixel-identical | 86,249 | 34 calls |
 | 2026-12-10 | builder | terrain per-frame allocations (P9); P3/P7/P8 already gone; no measurable JS change | 60,608 | 23 calls |
+| 2026-12-10 | builder | smoke tour random start + round-robin; address cases to node tests; tour page first | 74,784 | 33 calls |
