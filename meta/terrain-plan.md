@@ -1,4 +1,6 @@
-# terrain2: the clean-room rewrite, staged
+# Terrain: the clean-room rewrite, staged
+
+Done 2026-12-10: the rewrite replaced the first page. It is now src/phylomorph/terrain/ and /terrain/ (/terrain2/ redirects to it; the first page is in archive/terrain-v1/, its `terrain-perf` too). The log below keeps the words of its day: "terrain2" is this page, "terrain/" the first one.
 
 Shawn, 2026-12-09: "rewrite an entirely new clean room implementation, tested against the current implementation; publish the new page
 at a new URL on the website; a staged rollout with many small steps, publishing between each step; token efficient; Orin reviews
@@ -10,8 +12,7 @@ Design: meta/terrain-review-2026-12-09.md (decisions, stages, second opinion). T
 - **Clean room**: a new architecture written from the review, not a refactor: no code is copied from render.js or app.js. Reused as
   they are: the land step formulas (src/phylomorph/terrain/*.glsl and language.js's step table: they define the language, so the same
   config must give the same land), the config format and its migrate.js, the templates, and the sky library (MIT).
-- **Page**: src/phylomorph/terrain2/, built to docs/phylomorph/terrain2/, live at https://phylomorph.healtoletgo.com/terrain2/.
-  terrain/ stays untouched until terrain2 replaces it.
+- **Page**: src/phylomorph/terrain/, built to docs/phylomorph/terrain/, live at https://phylomorph.healtoletgo.com/terrain/.
 - **Check**: `npm run terrain-perf` grows a `--compare` mode (one measuring tool, not a third): both pages with the same config and
   view, printing per case the height difference at fixed world points (max, m), a picture difference at pitch 0 (mean and 99th
   percentile per pixel, plus a side-by-side PNG; real tilt differs elsewhere by design), first frame ms, frame ms, GPU memory, and the

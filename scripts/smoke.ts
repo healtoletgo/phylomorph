@@ -1,9 +1,10 @@
 // The browser smoke test: every built page of docs/phylomorph loaded in one headless Chrome, in parallel tabs, and judged on what the
 // browser and the page say. A page FAILS on: an uncaught exception or unhandled rejection; console.error or console.warn; any
 // Chrome log entry of level error or warning (WebGL warnings are only there); a failed request or an HTTP status >= 400; a canvas
-// that is blank (one colour); an error in the page's own messages log (terrain2: window.__messages; notes are printed, not failed).
-// terrain2 also gets a scripted tour (the sheet, every sky, land and place, the time strip in both modes, the tilt bar, a double tap,
-// extreme latitude and dates), and fails on any new error during it.
+// that is blank (one colour); an error in the page's own messages log (Terrain: window.__messages; notes are printed, not failed).
+// Terrain also gets a scripted tour (the sheet, every sky, land and place, the time strip in both modes, the tilt bar, a double tap,
+// extreme latitude and dates), and fails on any new error during it. Its old addresses are loaded too: /terrain2/ (the redirect: it must land
+// on /terrain/ with the hash and without the query) and the first page's links (?inpage, a hash in the first page's language, malformed hashes).
 //   node scripts/smoke.ts [--only name] [--budget 9000] [--no-tour]
 // Exits 1 on any failure, printing each. Part of `npm run quick`, which kills it at its own limit; Chrome dies with this script.
 
@@ -65,15 +66,15 @@ const die = (msg: string): never => {
   process.exit(1);
 };
 if (!CHROME) die('no Chrome (set CHROME to its path)');
-if (!args.includes('--build') && !existsSync(join(DOCS, 'terrain2/main.js')))
+if (!args.includes('--build') && !existsSync(join(DOCS, 'terrain/main.js')))
   die('the pages are not built (docs/phylomorph/*.html are generated): run npm run build, or pass --build');
 
 // ---- the server: the folder, nothing else ----
 const server = createServer((req, res) => {
-  const name =
-    decodeURIComponent((req.url ?? '/').split(/[?#]/)[0] ?? '')
-      .replace(/^\/+/, '')
-      .replace(/\.\.+/g, '') || 'index.html';
+  const name = decodeURIComponent((req.url ?? '/').split(/[?#]/)[0] ?? '')
+    .replace(/^\/+/, '')
+    .replace(/\.\.+/g, '')
+    .replace(/(^|\/)$/, '$1index.html');
   try {
     // the site is docs/phylomorph at the root with the other design folders beside it (.github/workflows/pages.yml)
     const sibling = /^(ink|vegetation|human-form|explorers|landscape)\//.test(name) && !existsSync(join(DOCS, name));
@@ -171,9 +172,30 @@ const pages = [
     .filter((f) => f.endsWith('.html'))
     .sort(),
   ...readdirSync(DOCS, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && existsSync(join(DOCS, d.name, 'index.html')))
+    // (terrain2 is the redirect: loaded below, with an address to keep)
+    .filter((d) => d.isDirectory() && d.name !== 'terrain2' && existsSync(join(DOCS, d.name, 'index.html')))
     .map((d) => `${d.name}/index.html`),
 ].filter((p) => !only || p.includes(only));
+// the old addresses of Terrain, each loaded as a page of its own: [label, address]
+const firstTemplates = new Function(
+  `${readFileSync(new URL('../archive/terrain-v1/templates.js', import.meta.url), 'utf8')}; return TEMPLATES;`,
+)() as { config: unknown }[];
+const q = (v: unknown) => `#c=${encodeURIComponent(JSON.stringify(v))}`;
+const OLD_ALL: [string, string][] = [
+  ['terrain2 redirect', `terrain2/index.html?x=1${q({ version: 7, land: [] })}`],
+  ['terrain old ?inpage', 'terrain/index.html?inpage'],
+  ['terrain old template', `terrain/index.html?inpage${q(firstTemplates[0]?.config)}`],
+  ['terrain old steps', `terrain/index.html${q({ version: 6, steps: [{ op: 'noise' }] })}`],
+  ['terrain hash bad json', 'terrain/index.html#c=%7Bnot-json'],
+  ['terrain hash bad escape', 'terrain/index.html#c=%E0%A4%A'],
+  ['terrain hash null', 'terrain/index.html#c=null'],
+  ['terrain hash number', 'terrain/index.html#c=5'],
+  ['terrain hash odd land', `terrain/index.html?a=b${q({ land: 'x', sea: 'y', camera: 7, sky: [] })}`],
+  ['terrain hash other', 'terrain/index.html#orbit=1&t=9'],
+];
+const OLD_LINKS = OLD_ALL.filter(([label, url]) => !only || label.includes(only) || url.includes(only));
+const labels = new Map(OLD_LINKS.map(([label, url]) => [url, label]));
+pages.push(...OLD_LINKS.map(([, url]) => url));
 if (!pages.length) die(`no page matches "${only}" in ${DOCS}`);
 
 // ---- one page ----
@@ -221,6 +243,8 @@ function decodePng(buf: Buffer): { w: number; h: number; px: Uint8Array } {
 }
 
 async function smokePage(name: string): Promise<Result> {
+  const base = name.split(/[?#]/)[0] ?? name; // the file; `name` is the address
+  const label = labels.get(name) ?? name;
   const start = since();
   const fails: string[] = [];
   const notes: string[] = [];
@@ -233,8 +257,8 @@ async function smokePage(name: string): Promise<Result> {
       fails.push(msg);
     }
   };
-  // small windows: the software renderer's cost goes with the pixels; terrain2's is a phone-width one (the sheet is then a bottom sheet)
-  const [vw, vh] = name.startsWith('terrain2/') ? [640, 400] : [480, 640];
+  // small windows: the software renderer's cost goes with the pixels; Terrain's is a phone-width one (the sheet is then a bottom sheet)
+  const [vw, vh] = base.startsWith('terrain') ? [640, 400] : [480, 640];
   const { targetId } = await call('Target.createTarget', { url: 'about:blank' });
   const { sessionId } = await call('Target.attachToTarget', { targetId, flatten: true });
   const sid = sessionId as string;
@@ -290,16 +314,33 @@ async function smokePage(name: string): Promise<Result> {
       throw new Error(`in the page: ${r['exceptionDetails'].exception?.description ?? r['exceptionDetails'].text}`);
     return r['result']?.value;
   };
-  const isT2 = name.startsWith('terrain2/');
+  const isT2 = base.startsWith('terrain');
   let steps = '';
+  if (base.startsWith('terrain2/')) {
+    // the redirect: the page it replaces itself with is the one judged, at the address it must reach (the page then writes its own
+    // config into the hash, so what is kept is seen in the config: the one asked for had an empty land)
+    let got = '';
+    let last: unknown;
+    for (let i = 0; i < 100 && !got.startsWith('/terrain/'); i++) {
+      await sleep(50);
+      try {
+        got = (await evaluate('location.pathname + location.search + location.hash')) as string;
+      } catch (e) {
+        last = e; // the document is changing: tried again; reported if it never settles
+      }
+    }
+    if (!got.startsWith('/terrain/')) fail(`the redirect did not reach /terrain/ (at "${got}"; ${last})`);
+    else if (got.includes('?') || !got.includes('%22land%22%3A%5B%5D'))
+      fail(`the redirect kept the query or lost the hash: ${got.slice(0, 120)}`);
+  }
   if (isT2) {
     await evaluate(
-      `new Promise((ok,no)=>{const t0=performance.now();(function w(){if(window.__ready==='ready')ok();else if(performance.now()-t0>5000)no(new Error('terrain2 not ready after 5 s'));else setTimeout(w,30)})()})`,
+      `new Promise((ok,no)=>{const t0=performance.now();(function w(){if(window.__ready==='ready')ok();else if(performance.now()-t0>5000)no(new Error('Terrain not ready after 5 s'));else setTimeout(w,30)})()})`,
     ).catch((e) => fail(String(e)));
     await sleep(300);
   } else await sleep(500);
 
-  // what the page itself reported (terrain2): errors fail, notes are printed
+  // what the page itself reported (Terrain): errors fail, notes are printed
   let reported = 0;
   const messages = async () => {
     if (!isT2) return;
@@ -349,17 +390,17 @@ async function smokePage(name: string): Promise<Result> {
 
   await evaluate(`document.getElementById('smoke-only-canvases')?.remove()`);
   if (process.env['SMOKE_VERBOSE']) process.stdout.write(`  ${name} canvases done at ${since()} ms\n`);
-  if (isT2 && !args.includes('--no-tour')) {
+  if (name === 'terrain/index.html' && !args.includes('--no-tour')) {
     steps = await tour(send, evaluate, fail, messages, (s) => {
       step = s;
     });
   }
   handlers.delete(sid);
   await call('Target.closeTarget', { targetId }).catch((e) => notes.push(`could not close the tab: ${e}`));
-  return { page: name, fails, notes, ms: since() - start, steps };
+  return { page: label, fails, notes, ms: since() - start, steps };
 }
 
-// ---- the terrain2 tour ----
+// ---- the Terrain tour ----
 type Send = (method: string, params?: Record<string, unknown>) => Promise<Record<string, Any>>;
 async function tour(
   send: Send,

@@ -1,7 +1,7 @@
-// Scatter, the centres: laid once per land on the CPU, the same way terrain/ lays them (same rng, same order, so the same centres), then binned for the shader.
+// Scatter, the centres: laid once per land on the CPU, the same way the first terrain page laid them (same rng, same order, so the same centres), then binned for the shader.
 // The centres go in the world's own square cells (as wide as the widest spacing), the nearest the middle first, each cell drawn from its own seed and accepted
 // when clear of the centres already laid. They depend on nothing a level changes, so every level reads the one set.
-import { isRange } from '../terrain/language.js';
+import { isRange } from './language.js';
 
 export const SCATTER_CAP = 2000;
 export const VARIANTS = 8;

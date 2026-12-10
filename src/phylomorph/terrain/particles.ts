@@ -1,5 +1,5 @@
-// Rain and snow: terrain/'s instanced particles (near, middle and far shells; ring splashes on water), drawn over the land with its depth.
-// The amounts are terrain/'s (0..1 from mm/h; counts as q^1.3 of the tier's maximum); the tones are terrain/'s, by day.
+// Rain and snow: the first terrain page's instanced particles (near, middle and far shells; ring splashes on water), drawn over the land with its depth.
+// The amounts are the first terrain page's (0..1 from mm/h; counts as q^1.3 of the tier's maximum); the tones are the first terrain page's, by day.
 import { locations, program } from './gl.ts';
 import landVert from './land.vert.glsl';
 import frag from './particles.frag.glsl';
@@ -24,7 +24,7 @@ export type Fall = {
   density: number; // the governor share of the maxima, 0..1
 };
 
-/** the tier's maxima as terrain/'s top tier (10000 and 1200); a touch device its middle (5000 and 600) */
+/** the tier's maxima as the first terrain page's top tier (10000 and 1200); a touch device its middle (5000 and 600) */
 const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const PART_MAX = touch ? 5000 : 10000;
 const SPLASH_MAX = touch ? 600 : 1200;

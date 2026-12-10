@@ -1,6 +1,6 @@
 # Licences
 
-The terrain lab is Phylomorph's own work (the page, its ops, its GLSL), apart from the two items below.
+The Terrain page is Phylomorph's own work (the page, its ops, its GLSL), apart from the two items below.
 
 ## droplets (the `droplets` op, in app.js)
 

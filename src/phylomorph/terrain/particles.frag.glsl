@@ -1,4 +1,4 @@
-// terrain/'s PART_FS and SPL_FS: a streak (rain) or a soft disc (snow), a ring (splash), premultiplied.
+// the first terrain page's PART_FS and SPL_FS: a streak (rain) or a soft disc (snow), a ring (splash), premultiplied.
 uniform vec3 uTone;
 uniform float uRainMode;
 in vec2 vQ; in float vA; in float vS;

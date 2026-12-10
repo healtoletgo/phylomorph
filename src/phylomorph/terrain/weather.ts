@@ -1,4 +1,4 @@
-// The weather as the land and water read it: terrain/'s numbers from the config's weather (the sky itself is drawn dry).
+// The weather as the land and water read it: the first terrain page's numbers from the config's weather (the sky itself is drawn dry).
 // visibility (m) for the haze law; fogK per metre (haze, rain, snow over FOG_M); thunder for the flashes; rain and snow as an amount 0..1 from mm/h
 // (log curve: 0.2 a few flakes, 2 steady, 20 heavy, 100 a blizzard). All of it the sky's one state (skystate.ts).
 import type { SkyState } from './skystate.ts';

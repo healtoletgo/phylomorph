@@ -1,7 +1,7 @@
-// The sea's colour: terrain/'s WATER_FS (itself the library's sea): swell and chop slopes at world positions, the reflection of the sky, Fresnel against
+// The sea's colour: the first terrain page's WATER_FS (itself the library's sea): swell and chop slopes at world positions, the reflection of the sky, Fresnel against
 // the water's own dark green-blue, the key light's image, whitecaps. The reflection is a lookup of the sky cube at the ripple-bent reflected ray (no mirror camera);
 // the stars are added per pixel at that ray by `stars` below: the sky's one star function.
-// Changed from terrain/: no planar mirror (the cube, plus the stars), haze and lightning as the land (haze.glsl).
+// Changed from the first terrain page: no planar mirror (the cube, plus the stars), haze and lightning as the land (haze.glsl).
 in vec2 vXZ;
 in float vA;
 in vec3 vP;

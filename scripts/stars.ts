@@ -1,19 +1,19 @@
-// The star catalogue for terrain2, made once by hand (not part of the build: no network there):
+// The star catalogue for Terrain, made once by hand (not part of the build: no network there):
 //   node scripts/stars.ts
 // Downloads the HYG database (v4.1, from Hipparcos, Yale Bright Star and Gliese; CC BY-SA 4.0: https://github.com/astronexus/HYG-Database),
-// keeps stars to apparent magnitude 8 (not the Sun) and writes src/phylomorph/terrain2/stars.bin: little-endian Float32 per star
+// keeps stars to apparent magnitude 8 (not the Sun) and writes src/phylomorph/terrain/stars.bin: little-endian Float32 per star
 // [x, y, z, mag, ci]: equatorial J2000 position in light years (x to the vernal equinox, z to the north pole), apparent magnitude, B-V (0.65 when missing).
 // Every fainter star within NEAR_LY of the Sun goes to near.bin (the same layout), fetched only when the journey leaves the Sun: seen from far round the loop,
 // the stars near it are missing from the first file. Also writes journeystars.ts: the named bright stars the loop passes (journey.ts), for the strip's ribbon.
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { eyeAt, travelled } from '../src/phylomorph/terrain2/journey.ts';
+import { eyeAt, travelled } from '../src/phylomorph/terrain/journey.ts';
 
 const URL = 'https://raw.githubusercontent.com/astronexus/HYG-Database/main/hyg/CURRENT/hygdata_v41.csv';
-const OUT = join(import.meta.dirname, '../src/phylomorph/terrain2/stars.bin');
+const OUT = join(import.meta.dirname, '../src/phylomorph/terrain/stars.bin');
 const LY_PER_PC = 3.26156;
-const NEAR_OUT = join(import.meta.dirname, '../src/phylomorph/terrain2/near.bin');
-const PASSES_OUT = join(import.meta.dirname, '../src/phylomorph/terrain2/journeystars.ts');
+const NEAR_OUT = join(import.meta.dirname, '../src/phylomorph/terrain/near.bin');
+const PASSES_OUT = join(import.meta.dirname, '../src/phylomorph/terrain/journeystars.ts');
 const MAG_LIMIT = 8;
 const NEAR_LY = 120;
 const PASS_LY = 8; // a named star is on the ribbon when the loop passes within this

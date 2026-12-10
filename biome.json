@@ -9,7 +9,7 @@
     "includes": [
       "src/**",
       "!src/phylomorph/terrain",
-      "!src/phylomorph/terrain2/sky/{clouds,celestial,ephemeris,weather,camera,lights,parhelia,noise,turrets}.ts",
+      "!src/phylomorph/terrain/sky/{clouds,celestial,ephemeris,weather,camera,lights,parhelia,noise,turrets}.ts",
       "scripts/**",
       "tests/**",
       "*.json"

@@ -1,4 +1,4 @@
-// The preset lands: terrain2's own (the old terrain page keeps its templates.js). Each is a config in the land language
+// The preset lands: the page's own. Each is a config in the land language
 // (land, sea in metres; see config.ts); the first is the default. Shawn, 2026-12-10: these three only.
 
 type Step = Record<string, unknown>;

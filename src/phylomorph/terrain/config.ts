@@ -1,5 +1,5 @@
 // The config at the edge: whatever comes in (an older version, the camera's names) is migrated once to the renderer's words.
-import { migrateConfig } from '../terrain/migrate.js';
+import { migrateConfig } from './migrate.js';
 import { sane } from './when.ts';
 
 /** where the eye stands: a place by its label (centre, peak, lake, above) or a distance in metres and an angle in degrees from the middle */
@@ -73,7 +73,7 @@ export function toConfig(raw: Raw): {
       sea: c.sea ?? 0,
       place: cam.place ?? { distance: cam.distance ?? 0, angle: cam.angle ?? 0 },
       sky: c.sky,
-      time: cam.time ?? 17.5, // terrain/'s default time of day
+      time: cam.time ?? 17.5, // the first terrain page's default time of day
       seed: Math.max(0, Math.floor(Number(c.seed ?? 0)) || 0),
       ...sane(cam.date, cam.lat),
       journey: Number.isFinite(journey) ? ((journey % 360) + 360) % 360 : 0,

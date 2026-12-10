@@ -1,13 +1,13 @@
 // The land compiler: config.land (pointwise steps) -> one GLSL function `float land(vec2 xz)`, in metres (-Z north, xz in metres from the origin).
 // Structure makes the text; values are uniforms (u_N[16] per step instance: the step's values in params order, the seed at 10, extras at 11+), so a slider
-// re-uploads and never recompiles. The sources are terrain/'s own step files, each copy renamed per instance (functions, uniforms) by this file.
+// re-uploads and never recompiles. The sources are the first terrain page's own step files, each copy renamed per instance (functions, uniforms) by this file.
 
-import cells from '../terrain/cells.glsl';
-import cone from '../terrain/cone.glsl';
-import flat from '../terrain/flat.glsl';
-import island from '../terrain/island.glsl';
-import { isRange, OPS, stepParams } from '../terrain/language.js';
-import noise from '../terrain/noise.glsl';
+import cells from './cells.glsl';
+import cone from './cone.glsl';
+import flat from './flat.glsl';
+import island from './island.glsl';
+import { isRange, OPS, stepParams } from './language.js';
+import noise from './noise.glsl';
 import { bin, centres, SCATTER_CAP, type Scatter, VARIANTS } from './scatter.ts';
 
 type Step = { op: string; seed?: number; off?: boolean; with?: Step[]; lands?: Step[][]; [k: string]: unknown };
@@ -35,7 +35,7 @@ float softMax(float a, float b, float k) { k = max(k, 1e-4); float h = clamp(0.5
 float softMin(float a, float b, float k) { k = max(k, 1e-4); float h = clamp(0.5 - 0.5 * (a - b) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }
 `;
 
-// a small seeded generator (the same numbers terrain/ draws from, so a ranged land is the same land)
+// a small seeded generator (the same numbers the first terrain page drew from, so a ranged land is the same land)
 const rngOf = (seed: number) => {
   let a = (seed * 2654435761 + 12345) >>> 0;
   return () => {

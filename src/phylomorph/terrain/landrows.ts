@@ -2,7 +2,7 @@
 // opens it in place (its sliders, choices, seed, help, Change, Delete). A merge's other lands are indented rows inside it.
 // Every edit clones the land, changes the clone and sends it whole (`page.setLand`), so the world diffs it like any other config.
 
-import { GROUP_NAMES, isRange, landName, OPS, type Op, type Param } from '../terrain/language.js';
+import { GROUP_NAMES, isRange, landName, OPS, type Op, type Param } from './language.js';
 import { toConfig } from './config.ts';
 import { LANDS } from './lands.ts';
 import { clear, say } from './message.ts';

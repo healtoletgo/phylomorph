@@ -21,7 +21,7 @@ void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2
 const BLIT = `#version 300 es
 precision highp float; uniform sampler2D uT; in vec2 v; out vec4 o;
 void main() { o = vec4(texture(uT, v).rgb, 1.0); }`;
-// sky, ground, horizon light (linear) from the cube's coarse mips, as terrain/'s probe measured them: the sky is the whole upper hemisphere's average (equal-area taps, so the sunset glow counts, not the zenith alone), the ground the lower's, the horizon the band 0 to 15 degrees up
+// sky, ground, horizon light (linear) from the cube's coarse mips, as the first terrain page's probe measured them: the sky is the whole upper hemisphere's average (equal-area taps, so the sunset glow counts, not the zenith alone), the ground the lower's, the horizon the band 0 to 15 degrees up
 const AMB = `#version 300 es
 precision highp float; uniform samplerCube uC; out vec4 o;
 vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }

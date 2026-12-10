@@ -8,7 +8,7 @@ import { complete } from './problems.ts';
 const R_EARTH = 6371000;
 const VS = `#version 300 es
 void main() { gl_Position = vec4(float((gl_VertexID & 1) << 2) - 1.0, float((gl_VertexID & 2) << 1) - 1.0, 0.0, 1.0); }`;
-// shadow and cavity are terrain/'s SHADE_FS as written; the normal is the land's slope over a texel, tilted by the Earth's curve
+// shadow and cavity are the first terrain page's SHADE_FS as written; the normal is the land's slope over a texel, tilted by the Earth's curve
 const FS = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 uniform sampler2D uH; uniform float uSize, uRes; uniform vec3 uSun; out vec4 o;

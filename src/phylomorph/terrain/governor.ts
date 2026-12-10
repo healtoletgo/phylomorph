@@ -4,7 +4,7 @@
 import { note } from './problems.ts';
 
 export type Tier = { dpr: number; sky: number; fall: number; rays: boolean };
-/** the knobs terrain2 has: the canvas pixel ratio cap, the sky's share of the canvas, the share of the rain and snow particles, the sky's light rays */
+/** the knobs terrain has: the canvas pixel ratio cap, the sky's share of the canvas, the share of the rain and snow particles, the sky's light rays */
 export const TIERS: Tier[] = [
   { dpr: 1.5, sky: 0.55, fall: 1, rays: true },
   { dpr: 1.25, sky: 0.45, fall: 0.5, rays: false },
@@ -15,7 +15,7 @@ const DROP_MS = 1000; // the window the median is taken over to drop
 const RISE_MS = 5000; // and to rise
 const RISE_UNDER = 0.6; // of the budget
 const SLACK = 1.15; // the frame interval of a display at 60 Hz is the budget itself: only a clear miss counts
-const KEY = 'terrain2.tier';
+const KEY = 'terrain.tier';
 
 const stored = (): number | null => {
   try {

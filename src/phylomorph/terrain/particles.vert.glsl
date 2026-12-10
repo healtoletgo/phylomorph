@@ -1,4 +1,4 @@
-// Rain and snow as particles only, ported from terrain/ (PART_VS, SPL_VS): instanced billboards in boxes round the eye (near, middle, far shells), and
+// Rain and snow as particles only, ported from the first terrain page (PART_VS, SPL_VS): instanced billboards in boxes round the eye (near, middle, far shells), and
 // ring splashes on the water. World positions are absolute (the eye is at uOrg, uEyeY); the ground is hidden by the height stack and the land's depth.
 // Compiled with BAKE and NOMAIN: the height stack's tap and Hat come from land.vert.glsl, whose main is left out.
 #define uEye vec3(uOrg.x, uEyeY, uOrg.y)

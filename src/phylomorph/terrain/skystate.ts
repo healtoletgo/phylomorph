@@ -2,7 +2,7 @@
 // Resolved ONCE when the config's sky or time changes (`set`), and there at once (a slider moves the sky as it moves); `step` drifts the
 // clouds by the frame's clock. The sun's light (sun.ts) and the sky's drawing (sky.ts) both read `current`.
 // Units: hours of the day; elevation above the horizon in radians, bearing a compass bearing in degrees (north 0, east 90);
-// every amount 0..1 (rain and snow by terrain/'s curve of mm/h, wind of m/s, haze of the visibility).
+// every amount 0..1 (rain and snow by the first terrain page's curve of mm/h, wind of m/s, haze of the visibility).
 import { CELESTIAL_PRESETS as CELESTIAL, resolveCelestial } from './sky/celestial.ts';
 import { resolveWeather, WEATHER_PRESETS as WEATHER } from './sky/weather.ts';
 import { DEFAULT_DATE, heaven } from './when.ts';
@@ -60,18 +60,18 @@ const EVO_START = 7.3;
 const RAINBOW_TRACE_MM = 2.5;
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
-/** terrain/'s SKY_DEFAULT.celestial: a dark site with a little aurora and meteors; a config's own values lay over it */
+/** the first terrain page's SKY_DEFAULT.celestial: a dark site with a little aurora and meteors; a config's own values lay over it */
 const CELESTIAL_DEFAULT = { bortle: 2, meteors: 3000, radiant: null, aurora: 0.5 };
 const celestialOf = (c: unknown) =>
   c === undefined ? CELESTIAL_DEFAULT : typeof c === 'string' || c === null ? c : { ...CELESTIAL_DEFAULT, ...c };
 
-/** the sky for a config and an hour. As terrain/: the clouds are of dry weather (the sky is drawn dry), rain and snow are the weather's own */
+/** the sky for a config and an hour. As the first terrain page: the clouds are of dry weather (the sky is drawn dry), rain and snow are the weather's own */
 export function resolve(sky: SkyConfig, hours: number, date = DEFAULT_DATE, lat = 40): SkyState {
   const preset = typeof sky?.weather === 'string' ? WEATHER_PRESETS[sky.weather] : sky?.weather;
   const h = ((hours % 24) + 24) % 24;
   const sky3 = heaven(date, h, lat);
   const sun = sky3.sun;
-  // as terrain/: dry, but with the sun up and rain falling a trace of rain (the least that shows the whole bow; the sky's drawing adds it to the light too). For 7d.3
+  // as the first terrain page: dry, but with the sun up and rain falling a trace of rain (the least that shows the whole bow; the sky's drawing adds it to the light too). For 7d.3
   const bow = preset && preset['precipitationType'] !== 'snow' && preset['precipitation'] > 0.05 && sun.elevation > 0;
   const dry = preset ? { ...preset, precipitation: bow ? RAINBOW_TRACE_MM : 0 } : sky?.weather;
   const w = resolveWeather(dry ?? 'clear');

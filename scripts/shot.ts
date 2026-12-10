@@ -49,7 +49,7 @@ const fail = (msg: string): never => {
   process.exit(1);
 };
 if (!CHROME) fail('no Chrome (set CHROME to its path)');
-if (!existsSync(join(DOCS, 'terrain2/main.js')))
+if (!existsSync(join(DOCS, 'terrain/main.js')))
   fail('the pages are not built (docs/phylomorph/*.html are generated): run npm run build first');
 
 const server = createServer((req, res) => {

@@ -1,4 +1,4 @@
-// terrain2: the page. The sky is black until the sky stage; the config comes from the address as terrain/ reads it.
+// Terrain: the page. The sky is black until the sky stage; the config comes from the address as the first page read it.
 
 import { createCompass } from './compass.ts';
 import { type Config, toConfig, WIDEST } from './config.ts';
@@ -376,8 +376,8 @@ requestAnimationFrame(frame);
 mark('first frame');
 // the first time on this device: one hint, once
 try {
-  if (!localStorage.getItem('terrain2.hint')) {
-    localStorage.setItem('terrain2.hint', '1');
+  if (!localStorage.getItem('terrain.hint')) {
+    localStorage.setItem('terrain.hint', '1');
     say('Drag to look, pinch or scroll to zoom. Settings: the button at the corner.', [['OK', clear]], 12000);
   }
 } catch (e) {

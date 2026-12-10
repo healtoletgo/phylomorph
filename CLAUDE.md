@@ -14,8 +14,8 @@ design against meta/intention.md: the intentions, what is established, what is o
 | `npm run typecheck` | `tsc --noEmit` | ~1 s |
 | `npm run lint` / `npm run format` | biome check / check --write (`--error-on-warnings`) | ~1 s |
 | `npm test` | node --test tests/ | ~1 s |
-| `npm run quick` | the gate, run on every publish (pre-push): a HARD 10 s, killed at the limit. In parallel: typecheck, lint, shaders, test, and the smoke (builds, then every built page in one headless Chrome: exceptions, console, Chrome log, failed requests, blank canvases, terrain2's own messages, and a terrain2 tour). Prints each step's time | <10 s |
-| `npm run smoke [-- --only terrain2 --no-tour]` | the smoke alone, on the last build (add `--build` to build first); `SMOKE_VERBOSE=1` times the tour | ~7 s |
+| `npm run quick` | the gate, run on every publish (pre-push): a HARD 10 s, killed at the limit. In parallel: typecheck, lint, shaders, test, and the smoke (builds, then every built page in one headless Chrome: exceptions, console, Chrome log, failed requests, blank canvases, Terrain's own messages, a Terrain tour, and the old addresses: /terrain2/ redirect, the first page's links). Prints each step's time | <10 s |
+| `npm run smoke [-- --only terrain --no-tour]` | the smoke alone, on the last build (add `--build` to build first); `SMOKE_VERBOSE=1` times the tour | ~7 s |
 | `npm run cost [-- --quick] [--shaders]` | GPU ms per frame (median, p10-p90) and by part, desktop and phone; --quick totals only; --shaders adds shader-edit rows | ~15 s (quick ~8 s) |
 | `npm run check` | the full check: quick's steps without the limit, plus ink-light, board-light, webkit; runs every step, writes `.check-status` (pre-push warns when it failed or is 2 days old); never blocks a publish | ~40 s |
 | `npm run shot -- land.html#turn=180 --out /abs/x.png [--el id] [--wait 3000] [--size 1400x900] [--dpr N] [--phone: 390x844, dpr 3, touch] [--js code] [--timeout 60000]` | picture of a built page; prints the path; kills Chrome at the timeout | ~4 s |
@@ -27,7 +27,7 @@ Build before shot. Never hand-roll Chrome or a server for a picture; use shot.
 - `src/phylomorph/studies/`: one page each (board, body, ink, land, plant) plus study.ts, studies.css.
 - `src/engine`, `src/studio`: shared math/types, sky.
 - `scripts/`: build.ts, shot.ts, ink-light.ts, board-light.ts (Chrome checks), ink-pages.ts, phylomorph*.ts.
-- `docs/`: GitHub Pages. everything `npm run build` writes under docs/phylomorph (board, body, index, ink, land, mountains, plant, scene as .html, .js and .js.map; the webmanifests; terrain/; terrain2/) is GENERATED and gitignored, never hand-edited; the Pages workflow builds it. shot, smoke and the light checks need `npm run build` first (they say so when it is missing). Hand-written there: design.html, kernel.html, body.bin, img/. Other docs/ folders are other projects' pages; leave them.
+- `docs/`: GitHub Pages. everything `npm run build` writes under docs/phylomorph (board, body, index, ink, land, mountains, plant, scene as .html, .js and .js.map; the webmanifests; terrain/; terrain2/ the redirect to it) is GENERATED and gitignored, never hand-edited; the Pages workflow builds it. shot, smoke and the light checks need `npm run build` first (they say so when it is missing). Hand-written there: design.html, kernel.html, body.bin, img/. Other docs/ folders are other projects' pages; leave them.
 - `tests/`, `meta/history/` (handoffs), `archive/`.
 
 ## Big files: read by range (line numbers drift; grep the name)
@@ -56,7 +56,7 @@ Build before shot. Never hand-roll Chrome or a server for a picture; use shot.
 - src/phylomorph/scene.ts (849): settings 60-135, forms/places 136-260, sky/sun/mist 229-400, body/playback 397-580, branch/clumps 613-692, enso 692-780, relight/page 780-849.
 
 ## Standing rules
-- Errors: nothing swallowed, nothing hidden (global CLAUDE.md, "Errors"). In a page the boundary is its messages log (terrain2: `problem()` for a failure, `note()` for a fallback, both in problems.ts); in a script, stderr and a non-zero exit. No empty catch anywhere.
+- Errors: nothing swallowed, nothing hidden (global CLAUDE.md, "Errors"). In a page the boundary is its messages log (Terrain: `problem()` for a failure, `note()` for a fallback, both in problems.ts); in a script, stderr and a non-zero exit. No empty catch anywhere.
 - No crossfades, no alpha soaks: transitions happen in the ink (its drops move, neck, merge, part).
 - Ink does the least work: dividing and gathering go to the nearest place that keeps masses right, straight, no crossing (divide.ts, verbs).
 - One number per procedural thing, a sub-stream per part; light, air and time never change shape.

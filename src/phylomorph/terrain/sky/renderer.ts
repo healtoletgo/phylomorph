@@ -224,7 +224,7 @@ export function createSkyRenderer(gl: WebGL2RenderingContext, onReady: (ok: bool
     }
     gl.uniform3f(u('u_mid'), c.altostratus, c.altocumulus, c.nimbostratus);
     gl.uniform4f(u('u_low'), c.stratus, c.stratocumulus, c.cumulus, c.cumulonimbus);
-    // the sky is drawn dry (as terrain/); the rainbow reads the rain the weather has, with the sun up
+    // the sky is drawn dry (as the first terrain page); the rainbow reads the rain the weather has, with the sun up
     gl.uniform1f(u('u_rain'), 0);
     gl.uniform1f(u('u_bow'), s.snow === 0 && s.sunElevation > 0 ? s.rain : 0);
     gl.uniform1f(u('u_snow'), 0);

@@ -1,4 +1,4 @@
-// The veil: terrain/'s full-screen precipitation layer (far streaks and flakes across the sky and in front of distant land), one pass after the land.
+// The veil: the first terrain page's full-screen precipitation layer (far streaks and flakes across the sky and in front of distant land), one pass after the land.
 // With rain or snow the land is drawn into a target (colour, copied from the sky already in the canvas, and a depth texture), and this pass reads both
 // and writes the finished picture to the canvas. Without precipitation nothing here runs.
 import { locations, program } from './gl.ts';

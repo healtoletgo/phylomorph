@@ -1,4 +1,4 @@
-// The weather on a surface, one function for land and water: terrain/'s visibility law (HAZE_GLSL hazeAmt), the haze colour from the sky cube's
+// The weather on a surface, one function for land and water: the first terrain page's visibility law (HAZE_GLSL hazeAmt), the haze colour from the sky cube's
 // coarse mip in the view direction (so far land is the sky and leaves no band at the horizon), the weather's fog (fogK), and the lightning on the library's clock and hash.
 uniform float uVis, uFogK, uT, uThunder, uSeedL; // uSeedL: the seed's lightning stream, as the sky's
 uniform float uEyeY; // the eye's height, metres

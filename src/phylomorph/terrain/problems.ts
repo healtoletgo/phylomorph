@@ -6,7 +6,7 @@ import { toast } from './toast.ts';
 
 export type Entry = { t: number; last: number; n: number; lv: 'err' | 'note'; msg: string; stack?: string };
 
-const KEY = 'terrain2-log';
+const KEY = 'terrain-log';
 const MAX = 100;
 const BYTES = 65536;
 

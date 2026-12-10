@@ -100,6 +100,22 @@ ${MARK}
 `;
 }
 
+// /terrain2/ was the page's address while the first Terrain page lived at /terrain/: a static redirect, keeping #hash and dropping ?query
+const REDIRECT = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terrain · Phylomorph</title>
+<meta http-equiv="refresh" content="1; url=../terrain/">
+<script>location.replace('../terrain/' + location.hash);</script>
+</head>
+<body>
+<p><a href="../terrain/">Terrain</a></p>
+</body>
+</html>
+`;
+
 export async function buildPhylomorph(): Promise<string[]> {
   const css = readFileSync(join(SRC, 'studies/studies.css'), 'utf8');
   const pages = [
@@ -132,11 +148,11 @@ export async function buildPhylomorph(): Promise<string[]> {
       return { key, path, page };
     }),
   );
-  // terrain2 is bundled: GLSL by the text loader; the old terrain's two script files (classic scripts there) get their export here
-  const t2 = join(DOCS, 'terrain2');
+  // Terrain is bundled: GLSL by the text loader; the language's migrate.js (a classic script) gets its export here
+  const t2 = join(DOCS, 'terrain');
   mkdirSync(t2, { recursive: true });
   await build({
-    entryPoints: [join(SRC, 'terrain2/main.ts')],
+    entryPoints: [join(SRC, 'terrain/main.ts')],
     bundle: true,
     outfile: join(t2, 'main.js'),
     format: 'iife',
@@ -149,40 +165,24 @@ export async function buildPhylomorph(): Promise<string[]> {
       {
         name: 'terrain-scripts',
         setup(b) {
-          const adapt = (filter: RegExp, to: (src: string) => string) =>
-            b.onLoad({ filter }, (a) => ({ contents: to(readFileSync(a.path, 'utf8')), loader: 'js' }));
-          adapt(/terrain[\\/]templates\.js$/, (s) => `${s}\nexport { TEMPLATES };`);
-          adapt(/terrain[\\/]migrate\.js$/, (s) =>
-            s
+          b.onLoad({ filter: /terrain[\\/]migrate\.js$/ }, (a) => ({
+            contents: readFileSync(a.path, 'utf8')
               .replace(/^\(function \(\) \{/m, 'export const migrateConfig = (function () {')
               .replace(/^ {2}if \(typeof window .*$/m, '  return migrateConfig;'),
-          );
+            loader: 'js',
+          }));
         },
       },
     ],
   });
-  cpSync(join(SRC, 'terrain2/index.html'), join(t2, 'index.html'));
-  cpSync(join(SRC, 'terrain2/stars.bin'), join(t2, 'stars.bin')); // the star catalogue: 830 KB, fetched by the page, not in the bundle
-  cpSync(join(SRC, 'terrain2/near.bin'), join(t2, 'near.bin')); // the faint stars near the Sun: 73 KB, fetched when the journey first leaves home
+  cpSync(join(SRC, 'terrain/index.html'), join(t2, 'index.html'));
+  cpSync(join(SRC, 'terrain/stars.bin'), join(t2, 'stars.bin')); // the star catalogue: 830 KB, fetched by the page, not in the bundle
+  cpSync(join(SRC, 'terrain/near.bin'), join(t2, 'near.bin')); // the faint stars near the Sun: 73 KB, fetched when the journey first leaves home
   writeFileSync(join(t2, 'built.txt'), BUILT); // the page reads this tiny stamp to tell whether a newer build is up
-  // the terrain lab is static files: copied as they are
-  cpSync(join(SRC, 'terrain'), join(DOCS, 'terrain'), { recursive: true });
-  writeFileSync(
-    join(DOCS, 'terrain', 'built.js'),
-    `window.BUILT = ${JSON.stringify({ at: BUILT, commit: COMMIT })};\n`,
-  );
-  // each build's scripts get their own URLs, so a browser holding an older build's files cannot mix them in
-  const v = encodeURIComponent(BUILT);
-  for (const f of ['index.html', 'app.js', 'render.js', 'worker.js', 'language.js', 'view.js']) {
-    const file = join(DOCS, 'terrain', f);
-    writeFileSync(
-      file,
-      readFileSync(file, 'utf8').replace(
-        /(src|from) ?(=?) ?(["'])(\.?\/?)((?:vendor\/atmosphere\/)?[a-z]+\.js)\3/g,
-        (_m, a, eq, q, dot, name) => `${a}${a === 'from' ? ' ' : eq}${q}${dot}${name}?v=${v}${q}`,
-      ),
-    );
-  }
+  // the old address, /terrain2/: a redirect to /terrain/ with the hash (the one file the build writes there)
+  const old = join(DOCS, 'terrain2');
+  mkdirSync(old, { recursive: true });
+  writeFileSync(join(old, 'index.html'), REDIRECT);
   return output.map(({ key, path, page }) => {
     writeFileSync(path, page);
     if (APPS.has(key)) {
