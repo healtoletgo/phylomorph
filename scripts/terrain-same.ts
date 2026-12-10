@@ -36,7 +36,7 @@ const until = `const until=async(what)=>{const t0=performance.now();while(window
 const shoot = (name: string, set: string, extra: string[], out: string) =>
   new Promise<void>((done, fail) => {
     const result = `${out}.json`;
-    const js = `return (async()=>{try{${until}for(let i=0;i<300&&window.__ready!=='ready';i++)${sleep}100));if(window.__ready!=='ready')throw new Error('the page was not ready in 30 s');window.__tier(0);${set}await until('the view');window.__clock(5);await until('the clock');${sleep}100));return 'ok';}catch(e){return String(e);}})()`;
+    const js = `return (async()=>{try{${until}for(let i=0;i<300&&window.__ready!=='ready';i++)${sleep}100));if(window.__ready!=='ready')throw new Error('the page was not ready in 30 s');window.__tier(2);${set}await until('the view');window.__clock(5);await until('the clock');${sleep}100));return 'ok';}catch(e){return String(e);}})()`;
     execFile(
       process.execPath,
       [
