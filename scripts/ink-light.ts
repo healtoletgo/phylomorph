@@ -67,6 +67,7 @@ const page = (core: string, noGl: boolean): string => `<!doctype html><meta char
 <style>html,body{margin:0;background:#000}canvas{display:block;width:400px;height:300px}</style>
 <canvas id="c"></canvas>
 <script>${noGl ? "{const g=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(k,...a){return k==='webgl2'?null:g.call(this,k,...a)};}" : ''}</script>
+<script>globalThis.phyScale = 1; // the render scale (half size while the view moves) is off: a check reads full-size pixels</script>
 <script>${core}</script>
 <script>
 const cv = document.getElementById('c');
@@ -334,6 +335,7 @@ window.glass = () => {
 const views = (core: string): string => `<!doctype html><meta charset="utf-8">
 <style>html,body{margin:0;background:#f1ead8}#g{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;width:960px}canvas{display:block;width:100%;aspect-ratio:3/2}</style>
 <div id="g"></div>
+<script>globalThis.phyScale = 1; // the render scale (half size while the view moves) is off: a check reads full-size pixels</script>
 <script>${core}</script>
 <script>
 const g = document.getElementById('g'), STY = Object.keys(Ink.styles), scenes = [];
@@ -476,6 +478,10 @@ async function main(): Promise<number> {
     ws.addEventListener('message', (m) => {
       const d = JSON.parse(String(m.data));
       if (d.id) pend.get(d.id)?.(d);
+      else if (d.method === 'Runtime.exceptionThrown')
+        process.stderr.write(`page exception: ${JSON.stringify(d.params?.exceptionDetails?.exception?.description ?? d.params)}\n`);
+      else if (d.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(d.params?.type))
+        process.stderr.write(`page ${d.params.type}: ${(d.params.args ?? []).map((a: { value?: unknown; description?: string }) => a.value ?? a.description).join(' ')}\n`);
     });
     const send = (method: string, params = {}) =>
       new Promise<{ result?: { result?: { value?: unknown }; exceptionDetails?: unknown } }>((r) => {
@@ -484,6 +490,7 @@ async function main(): Promise<number> {
         ws.send(JSON.stringify({ id: i, method, params }));
       });
     await send('Page.enable');
+    await send('Runtime.enable');
     const failed: string[] = [];
     for (const [file, dpr] of [
       ['gl.html', 1],
