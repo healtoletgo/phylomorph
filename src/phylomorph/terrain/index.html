@@ -244,19 +244,22 @@
       max-width: calc(100% - 24px);
       pointer-events: none;
     }
-    /* the toast: one panel holding every line said, newest first; one copy and one × for all of them */
+    /* the toast: one panel holding every line said, newest first; its copy and × at the top right, beside the newest line
+       (one line is one row); as wide as its words need, up to a limit */
     .toast {
       pointer-events: auto;
       display: flex;
-      flex-direction: column;
-      align-items: stretch;
-      width: min(440px, calc(100vw - 24px));
-      padding: 2px 4px 6px;
+      align-items: flex-start;
+      gap: 2px;
+      width: max-content;
+      max-width: min(440px, calc(100vw - 24px));
+      padding: 4px;
       border-radius: 16px;
     }
     .toasthead {
+      order: 2;
+      flex: none;
       display: flex;
-      justify-content: flex-end;
     }
     .toasthead .ico {
       color: var(--dim);
@@ -265,12 +268,14 @@
       color: var(--fg);
     }
     .lines {
+      order: 1;
+      flex: 1;
+      min-width: 0;
       display: flex;
       flex-direction: column;
       align-items: stretch;
       gap: 4px;
       max-height: 40dvh;
-      padding: 0 4px;
       overflow-y: auto;
       overscroll-behavior: contain;
     }
@@ -292,8 +297,8 @@
       display: none;
     }
     .notice:not(.error) {
-      padding: 4px 4px 4px 10px;
-      min-height: 32px;
+      padding: 0 4px 0 12px;
+      min-height: var(--tap); /* level with the copy and × beside the newest line */
     }
     .notice:not(.error) .ico {
       color: var(--dim);
