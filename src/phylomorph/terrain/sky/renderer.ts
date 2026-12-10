@@ -38,7 +38,11 @@ type Program = {
 
 const hasCloudStack = (c: SkyState['clouds']) => (CLOUD_GENERA_IDS as Genus[]).some((g) => c[g] > 1e-3);
 
-export function createSkyRenderer(gl: WebGL2RenderingContext, onReady: (ok: boolean) => void) {
+export function createSkyRenderer(
+  gl: WebGL2RenderingContext,
+  onReady: (ok: boolean) => void,
+  onVariant: () => void = () => {}, // a weather class's own program has linked: the next frame draws with it
+) {
   let rays = 0; // how much of the sky's light is drawn as rays: the clouds are drawn apart first, then the rays and the rest over them
   let ready = false;
   const variants = new Map<string, Program>();
@@ -119,6 +123,14 @@ export function createSkyRenderer(gl: WebGL2RenderingContext, onReady: (ok: bool
     tick();
   };
   waitFull();
+  /** a variant is polled until it links even when no frame comes, and then the page draws again (a still page would keep the full program's picture) */
+  const watch = (p: Program) => {
+    const tick = () => {
+      if (poll(p)) onVariant();
+      else if (p.b.state !== 'failed') setTimeout(tick, 16);
+    };
+    setTimeout(tick, 16);
+  };
 
   /** the program for this state's weather class: its own once linked (asked for, compiled in parallel, kept), else the full one */
   const pick = (s: SkyState): Program => {
@@ -129,6 +141,7 @@ export function createSkyRenderer(gl: WebGL2RenderingContext, onReady: (ok: bool
     if (!e) {
       e = make(mask, mask[9] === '1');
       variants.set(mask, e);
+      watch(e);
     }
     if (poll(e)) return e;
     poll(full[1] as Program);
@@ -263,6 +276,10 @@ export function createSkyRenderer(gl: WebGL2RenderingContext, onReady: (ok: bool
     noise,
     get ready() {
       return ready;
+    },
+    /** some program is still compiling (a picture taken now may be drawn with the full program, not the sky's own) */
+    get pending(): boolean {
+      return [...full, ...variants.values()].some((p) => !p.ready && p.b.state !== 'failed');
     },
     get rays() {
       return rays;

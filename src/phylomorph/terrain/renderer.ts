@@ -19,6 +19,7 @@ import { createLevels } from './levels.ts';
 import { TOUCH } from './math.ts';
 import { createMesh, header } from './mesh.ts';
 import { createParticles } from './particles.ts';
+import { createPasses } from './passes.ts';
 import { lakes, type Place, peak } from './places.ts';
 import { bad, limits, note, problem, problems } from './problems.ts';
 import { createShade } from './shade.ts';
@@ -107,6 +108,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
   const mesh = createMesh(gl, levels.textures, shade.textures);
   const fall = createParticles(gl, levels.textures, header(true));
   const veil = createVeil(gl);
+  const passes = createPasses(gl);
   const gov = createGovernor(gl, TOUCH, () => {
     applySky();
     dirty = true;
@@ -229,7 +231,8 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     sky.scale = gov.knobs.sky;
     const above = last?.place === 'above';
     // from Above the sky is black behind the land, as from space: only its light is made (the cube), and the stars the water reads
-    sky.draw(view, eye[1] - Math.max(0, last?.sea ?? 0), t, !above);
+    passes.frame();
+    passes.time('sky', () => sky.draw(view, eye[1] - Math.max(0, last?.sea ?? 0), t, !above));
     if (above) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, w, h);
@@ -246,9 +249,9 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, w, h);
     }
-    mesh.draw(frame, sky);
-    fall.draw(frame);
-    if (wet) veil.end(frame);
+    passes.time('land', () => mesh.draw(frame, sky));
+    passes.time('fall', () => fall.draw(frame));
+    if (wet) passes.time('veil', () => veil.end(frame));
     gov.end(a);
     busyMs += performance.now() - a;
   };
@@ -334,6 +337,29 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
       mesh.bake([x, z]);
       relight(true);
       dirty = true;
+    },
+    /** the passes' timer, for the bench: while it runs the governor's whole-frame query stands aside */
+    passes: {
+      start() {
+        gov.quiet(true);
+        passes.start();
+      },
+      async stop() {
+        const out = await passes.stop();
+        gov.quiet(false);
+        return out;
+      },
+      get timer() {
+        return passes.timer;
+      },
+    },
+    /** what a picture taken now would still be missing: a frame to draw, the shade's bake, a program or catalogue arriving. Empty: it is the final picture for this view (the checks wait for that, not for a time) */
+    waiting(): string[] {
+      const out: string[] = [];
+      if (dirty) out.push('a frame to draw');
+      if (timer) out.push('the shade waits to be baked');
+      if (sky.pending) out.push('the sky is still compiling or loading');
+      return out;
     },
     /** something changed that the renderer cannot see (a resize): the next tick draws */
     invalidate() {

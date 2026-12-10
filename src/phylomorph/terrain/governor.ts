@@ -36,6 +36,7 @@ export function createGovernor(gl: WebGL2RenderingContext, touch: boolean, chang
   let ceiling = 0; // the best tier a rise may reach: it moves down after a rise is dropped again within 30 s
   let pinned = false;
   let held = 0;
+  let quiet = false; // the bench times the passes itself: a timer query cannot open inside another
   let samples: [number, number][] = []; // [at, ms]
   let lastChange = -1e9;
   let lastRise = -1e9;
@@ -96,6 +97,10 @@ export function createGovernor(gl: WebGL2RenderingContext, touch: boolean, chang
       if (t !== null) set(t, performance.now());
       else samples = [];
     },
+    /** the bench has the timer: no whole-frame query while it does */
+    quiet(on: boolean) {
+      quiet = on;
+    },
     /** a drag begins or ends: the tier does not change between */
     hold(down: boolean) {
       held = Math.max(0, held + (down ? 1 : -1));
@@ -103,7 +108,7 @@ export function createGovernor(gl: WebGL2RenderingContext, touch: boolean, chang
     },
     /** before a frame's draw calls */
     begin() {
-      if (timer && !open && waiting.length < 8) {
+      if (timer && !quiet && !open && waiting.length < 8) {
         open = gl.createQuery();
         gl.beginQuery(timer.TIME_ELAPSED_EXT, open as WebGLQuery);
       }

@@ -1,5 +1,6 @@
 // Terrain: the page. The sky is black until the sky stage; the config comes from the address as the first page read it.
 
+import { type BenchResult, runBench, type Stop } from './bench.ts';
 import { createCompass } from './compass.ts';
 import { type Config, toConfig, WIDEST } from './config.ts';
 import { tween } from './instrument.ts';
@@ -306,20 +307,22 @@ const instruments = () => {
   tilt.update();
 };
 look({});
+/** to a place: a new world (Above is the straight-down widest view; off it, the ground's own pitch and closest zoom again) */
+const go = (label: string) => {
+  if (label === 'above')
+    look({ pitch: -89, zoom: widest() }); // straight down, the widest zoom: the whole land in view
+  else if (view.pitch < -20) look({ pitch: 3 });
+  focusAt = [0, 0]; // a new world: its detail round its own place
+  apply({ place: label }, true);
+  look({ zoom: view.zoom }); // off Above, the ground's closest zoom again
+};
 const sheet = createSheet({
   config: () => config,
   setSky: (sky: NonNullable<SkyConfig>) => apply({ sky }),
   setLand: (patch) => apply(patch),
   setWhen: (patch) => apply(patch),
   moonAgeOn: (date) => heaven(date, config.time, config.lat).moon.age,
-  go: (label) => {
-    if (label === 'above')
-      look({ pitch: -89, zoom: widest() }); // straight down, the widest zoom: the whole land in view
-    else if (view.pitch < -20) look({ pitch: 3 });
-    focusAt = [0, 0]; // a new world: its detail round its own place
-    apply({ place: label }, true);
-    look({ zoom: view.zoom }); // off Above, the ground's closest zoom again
-  },
+  go,
   places: () => r.state().places.map((p) => p.label),
   built: __BUILT__,
   messages: () => {
@@ -335,6 +338,7 @@ const sheet = createSheet({
     messages: log.map(line),
     previous: previous.map(line),
     perf: r.perf(10),
+    bench: benchResult,
     userAgent: navigator.userAgent,
     window: [innerWidth, innerHeight, devicePixelRatio],
   }),
@@ -392,6 +396,7 @@ w['__when'] = (p: { lat?: number; date?: string; journey?: number }) => apply(p)
 w['__shade'] = () => r.shadeMs();
 w['__perf'] = (n?: number) => r.perf(n);
 w['__mem'] = () => r.mem();
+w['__waiting'] = () => r.waiting(); // the checks' wait: empty once nothing is loading or waiting to be drawn
 w['__tier'] = (n?: number | null) => r.tier(n);
 w['__marks'] = () => marks;
 w['__t1'] = marks[marks.length - 1]?.[1];
@@ -401,3 +406,45 @@ w['__clock'] = (s: number) => {
   r.invalidate();
 };
 w['__ready'] = 'ready';
+
+// The bench (`?bench` in the address): a fixed tour on this device, its numbers in the copied report
+let benchResult: BenchResult | null = null;
+const bench = async () => {
+  const fresh = toConfig({ ...LANDS[0]?.config, camera: { mode: 'walk', yaw: 0, pitch: 3 } });
+  const was = { config, view };
+  /** a view of the home land: the camera as `v` says, the config as the patch says (a new world) */
+  const set = (patch: Partial<Config>, v: Partial<typeof view> = {}) => {
+    look({ ...fresh.view, ...v });
+    focusAt = [0, 0];
+    apply({ ...fresh.config, ...patch }, true);
+  };
+  const tour: Stop[] = [
+    { name: 'day', set: () => set({ time: 13 }) },
+    { name: 'night', set: () => set({ time: 23 }) },
+    { name: 'rain', set: () => set({ time: 13, sky: { weather: 'rain' } }) },
+    { name: 'peak, looking down', set: () => set({ time: 13, place: 'peak' }, { pitch: -35 }) },
+    { name: 'above', set: () => set({ time: 13, place: 'above' }, { pitch: -89, zoom: widest() }) },
+    {
+      name: 'journey',
+      set: () => set({ time: 23 }),
+      each: (i, n) => {
+        if (i >= 0) apply({ journey: (360 * i) / n });
+      },
+    },
+  ];
+  notice('hint', 'Running the bench: about a minute. Please leave the page alone.', { ms: 120000 });
+  try {
+    benchResult = await runBench(r, canvas, tour, () => marks);
+    notice('hint', 'The bench is done. Tap the copy icon (top of the settings sheet) and paste the report to me.', {
+      ms: 120000,
+    });
+  } catch (e) {
+    problem(`the bench failed: ${e instanceof Error ? e.message : String(e)}`);
+  } finally {
+    apply({ ...was.config }, true);
+    look(was.view);
+  }
+  return benchResult;
+};
+w['__bench'] = bench;
+if (/[?&]bench\b/.test(location.search)) void bench();

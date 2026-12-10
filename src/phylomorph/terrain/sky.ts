@@ -52,10 +52,14 @@ export function createSky(
 ) {
   const created = performance.now();
   let compileMs = 0; // from here to the library's program linked (the first frame's wait)
-  const r = createSkyRenderer(gl, (ok: boolean) => {
-    compileMs = Math.round(performance.now() - created);
-    onReady(ok);
-  });
+  const r = createSkyRenderer(
+    gl,
+    (ok: boolean) => {
+      compileMs = Math.round(performance.now() - created);
+      onReady(ok);
+    },
+    () => onStars(), // a weather class's own program linked: draw again with it
+  );
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); // the library sets 1 for its noise textures
   const state = createSkyState(); // resolved once in set()
   const stars = createStars(gl, r.noise, onStars);
@@ -166,6 +170,10 @@ export function createSky(
     /** the sky's value-noise lattice (the water's Milky Way reads it) */
     noise: r.noise,
     /** the stars as drawn in the last frame, in the sky target's pixels, and the camera they were drawn for (yaw, pitch, fov, aspect): the water reads both */
+    /** something the sky draws with is still arriving (a program compiling, a star catalogue loading): a picture taken now would differ from one a moment later */
+    get pending(): boolean {
+      return r.pending || stars.pending;
+    },
     get stars(): WebGLTexture | null {
       return stars.texture;
     },

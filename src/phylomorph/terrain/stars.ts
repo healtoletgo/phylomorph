@@ -149,9 +149,12 @@ export function createStars(gl: WebGL2RenderingContext, noiseTex: WebGLTexture, 
   let size = [0, 0];
   // the catalogue is in sets, each its own buffer: the stars from Earth (stars.bin) and the faint ones near the Sun (near.bin, fetched at the first journey)
   const sets: { vao: WebGLVertexArrayObject; count: number }[] = [];
-  const fetchSet = (file: string) =>
-    load(file).then(
+  let loading = 0; // sets asked for and not yet arrived
+  const fetchSet = (file: string) => {
+    loading++;
+    return load(file).then(
       (data) => {
+        loading--;
         const vao = made(gl.createVertexArray(), 'vertex array');
         const buf = made(gl.createBuffer(), 'buffer');
         gl.bindVertexArray(vao);
@@ -166,8 +169,12 @@ export function createStars(gl: WebGL2RenderingContext, noiseTex: WebGLTexture, 
         sets.push({ vao, count: data.length / 5 });
         ready();
       },
-      (e) => problem(`the star catalogue ${file} did not load: ${e}`),
+      (e) => {
+        loading--;
+        problem(`the star catalogue ${file} did not load: ${e}`);
+      },
     );
+  };
   void fetchSet('stars.bin'); // it reports its own failure
   let nearAsked = false;
   /** the faint stars near the Sun are fetched the first time the eye is off it (once; a failure is reported, not retried every frame) */
@@ -207,6 +214,10 @@ export function createStars(gl: WebGL2RenderingContext, noiseTex: WebGLTexture, 
   };
 
   return {
+    /** a catalogue set is still on its way */
+    get pending(): boolean {
+      return loading > 0;
+    },
     /** the blurred star texture (as of the last draw), for the sea */
     get texture(): WebGLTexture | null {
       return tex;

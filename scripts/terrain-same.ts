@@ -29,10 +29,14 @@ const devices: [string, string[]][] = [
 const record = process.argv.includes('--record');
 const sleep = 'await new Promise(r=>setTimeout(r,';
 
-/** a picture of one view: the page pinned, the tier fixed, the view set, the clock moved once to a fixed second */
+/** the page's own wait, not a time: true once nothing is loading, compiling or waiting to be drawn (window.__waiting, main.ts); a view not settled in 60 s is a failure, said */
+const until = `const until=async(what)=>{const t0=performance.now();while(window.__waiting().length){if(performance.now()-t0>60000)throw new Error(what+' did not settle in 60 s, still waiting for: '+window.__waiting().join(', '));${sleep}50));}};`;
+
+/** a picture of one view: the page pinned, the tier fixed, the view set and settled, the clock moved once to a fixed second and settled */
 const shoot = (name: string, set: string, extra: string[], out: string) =>
   new Promise<void>((done, fail) => {
-    const js = `for(let i=0;i<100&&window.__ready!=='ready';i++)${sleep}100));window.__tier(0);${set}${sleep}2500));window.__clock(5);${sleep}800));`;
+    const result = `${out}.json`;
+    const js = `return (async()=>{try{${until}for(let i=0;i<300&&window.__ready!=='ready';i++)${sleep}100));if(window.__ready!=='ready')throw new Error('the page was not ready in 30 s');window.__tier(0);${set}await until('the view');window.__clock(5);await until('the clock');${sleep}100));return 'ok';}catch(e){return String(e);}})()`;
     execFile(
       process.execPath,
       [
@@ -46,10 +50,19 @@ const shoot = (name: string, set: string, extra: string[], out: string) =>
         "window.__pin=0;localStorage.setItem('terrain.hint','1');",
         '--js',
         js,
+        '--timeout',
+        '120000',
+        '--result',
+        result,
         ...extra,
       ],
-      { timeout: 90_000 },
-      (e, _o, err) => (e ? fail(new Error(`${name}: ${e.message}\n${err}`)) : done()),
+      { timeout: 130_000 },
+      (e, _o, err) => {
+        if (e) return fail(new Error(`${name}: ${e.message}\n${err}`));
+        const said = existsSync(result) ? readFileSync(result, 'utf8') : '(no result)';
+        if (JSON.parse(said) !== 'ok') return fail(new Error(`${name}: ${said}`));
+        done();
+      },
     );
   });
 
