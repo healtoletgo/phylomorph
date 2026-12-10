@@ -8,10 +8,10 @@ import { stamp } from './math.ts';
 import { openPicker, presetRow } from './picker.ts';
 import { type Entry, note, onProblem, problems, span } from './problems.ts';
 import type { SkyConfig } from './skystate.ts';
-import { CELESTIAL_PRESETS, WEATHER_PRESETS } from './skystate.ts';
+import { CELESTIAL_DEFAULT, CELESTIAL_PRESETS, DEFAULT_VISIBILITY_KM, WEATHER_PRESETS } from './skystate.ts';
 import { resolveStacks } from './sourcemap.ts';
 import { chip, clamp, el, lit, slider as makeSlider, row } from './ui.ts';
-import { dayNumber } from './when.ts';
+import { dayNumber, isoOf } from './when.ts';
 import word from './word.svg';
 
 export type Page = {
@@ -22,8 +22,8 @@ export type Page = {
   messages: () => { log: Entry[]; previous: Entry[] };
   /** the place and day of the sky */
   setWhen: (patch: { lat?: number; date?: string }) => void;
-  /** the moon's age now, from the date (0 new, 0.5 full) */
-  moonAge: () => number;
+  /** the moon's age on a date, at the hour and latitude now (0 new, 0.5 full) */
+  moonAgeOn: (date: string) => number;
   go: (label: string) => void;
   places: () => string[]; // the labels the world has: centre, peak, lake 1.., above
   built: string; // ISO time of this build
@@ -47,19 +47,25 @@ const PRESETS = WEATHER_PRESETS;
 
 /** the weather's five values, from a preset's name or an object (a preset gives the ones it states) */
 const values = (w: unknown): W => {
-  const p = (typeof w === 'string' ? PRESETS[w] : w) ?? PRESETS['clear'] ?? {};
+  // no weather named is the sky's own default: the clear preset's air, at the visibility the haze is drawn with
+  const p = (typeof w === 'string' ? PRESETS[w] : w) ?? { ...PRESETS['clear'], visibility: DEFAULT_VISIBILITY_KM };
   return {
     cloudCover: p.cloudCover ?? 0,
     precipitation: p.precipitation ?? 0,
     precipitationType: p.precipitationType ?? 'rain',
     windSpeed: p.windSpeed ?? 0,
-    visibility: p.visibility ?? 30,
+    visibility: p.visibility ?? DEFAULT_VISIBILITY_KM,
     thunder: p.thunder ?? 0,
   };
 };
 const celestial = (c: unknown): Cel => {
-  const p = (typeof c === 'string' ? CELESTIAL_PRESETS[c] : c) ?? {};
-  return { ...p, bortle: p.bortle ?? 6, meteors: p.meteors ?? 0, aurora: p.aurora ?? 0 };
+  const p = (typeof c === 'string' ? CELESTIAL_PRESETS[c] : c) ?? CELESTIAL_DEFAULT;
+  return {
+    ...p,
+    bortle: p.bortle ?? CELESTIAL_DEFAULT.bortle,
+    meteors: p.meteors ?? CELESTIAL_DEFAULT.meteors,
+    aurora: p.aurora ?? CELESTIAL_DEFAULT.aurora,
+  };
 };
 /** the preset whose five values these are, if any */
 const matching = (w: W): string | undefined =>
@@ -351,13 +357,26 @@ export function createSheet(page: Page) {
       'Last quarter',
       'Waning crescent',
     ][Math.round(a * 8) % 8] ?? '';
+  // dragging the phase moves the date to the day, within half a lunar month of where the drag began, whose phase is nearest
+  let moonFrom: number | null = null;
+  const HALF_MONTH = 15;
+  const off = (a: number, b: number) => Math.abs(((a - b + 1.5) % 1) - 0.5); // the distance round the cycle: new moon is both ends
+  const dragMoon = (v: number) => {
+    const now = dayNumber(page.config().date);
+    if (now === null) return;
+    moonFrom ??= now;
+    let best = moonFrom;
+    for (let d = moonFrom - HALF_MONTH; d <= moonFrom + HALF_MONTH; d++)
+      if (off(page.moonAgeOn(isoOf(d)), v) < off(page.moonAgeOn(isoOf(best)), v)) best = d;
+    if (best !== now) page.setWhen({ date: isoOf(best) });
+  };
   const moonRow = slider(
     'Moon',
     0,
     1,
     0.005,
-    page.moonAge, // the date's: read-only for now
-    () => {},
+    () => page.moonAgeOn(page.config().date), // always the date's phase
+    (v) => dragMoon(v),
     (v) => {
       drawMoon(moonPic, v);
       moonPic.title = phaseName(v);
@@ -366,7 +385,19 @@ export function createSheet(page: Page) {
     },
   );
   moonRow.querySelector('output')?.replaceWith(moonPic);
-  for (const i of moonRow.querySelectorAll('input')) i.disabled = true;
+  for (const i of moonRow.querySelectorAll('input')) {
+    i.addEventListener('change', () => {
+      moonFrom = null; // released: the date stays, and the next drag measures from it
+    });
+    // an arrow steps one day of phase: the date's own step
+    i.addEventListener('keydown', (e) => {
+      const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+      const now = dayNumber(page.config().date);
+      if (by === undefined || now === null) return;
+      e.preventDefault();
+      page.setWhen({ date: isoOf(now + by) });
+    });
+  }
   slider(
     'Latitude',
     -90,

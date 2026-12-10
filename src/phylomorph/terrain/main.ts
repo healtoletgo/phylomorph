@@ -11,7 +11,7 @@ import { createSheet } from './sheet.ts';
 import type { SkyConfig } from './skystate.ts';
 import { createTilt } from './tilt.ts';
 import { createTimeStrip } from './timestrip.ts';
-import { dayNumber, isoOf } from './when.ts';
+import { dayNumber, heaven, isoOf } from './when.ts';
 
 const marks: [string, number][] = [];
 const mark = (name: string) => marks.push([name, Math.round(performance.now())]);
@@ -321,7 +321,7 @@ const sheet = createSheet({
   setSky: (sky: NonNullable<SkyConfig>) => apply({ sky }),
   setLand: (patch) => apply(patch),
   setWhen: (patch) => apply(patch),
-  moonAge: () => r.skyNow().moonAge,
+  moonAgeOn: (date) => heaven(date, config.time, config.lat).moon.age,
   go: (label) => {
     if (label === 'above')
       look({ pitch: -89, fov: widest() }); // straight down, the widest zoom: the whole land in view

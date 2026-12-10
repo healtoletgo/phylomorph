@@ -62,7 +62,9 @@ const RAINBOW_TRACE_MM = 2.5;
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
 /** the first terrain page's SKY_DEFAULT.celestial: a dark site with a little aurora and meteors; a config's own values lay over it */
-const CELESTIAL_DEFAULT = { bortle: 2, meteors: 3000, radiant: null, aurora: 0.5 };
+export const CELESTIAL_DEFAULT = { bortle: 2, meteors: 3000, radiant: null, aurora: 0.5 };
+/** the haze's visibility (km) when a sky names no weather's own: the one number the sky draws and the sheet shows */
+export const DEFAULT_VISIBILITY_KM = 30;
 const celestialOf = (c: unknown) =>
   c === undefined ? CELESTIAL_DEFAULT : typeof c === 'string' || c === null ? c : { ...CELESTIAL_DEFAULT, ...c };
 
@@ -97,7 +99,7 @@ export function resolve(sky: SkyConfig, hours: number, date = DEFAULT_DATE, lat 
     features: w.features,
     rain: snowy ? 0 : amount,
     snow: snowy ? amount : 0,
-    visibility: Number(p['visibility'] ?? 30) * 1000,
+    visibility: Number(p['visibility'] ?? DEFAULT_VISIBILITY_KM) * 1000,
     wind: w.wind,
     thunder: w.thunder,
     haze: w.haze,
