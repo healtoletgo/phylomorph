@@ -73,3 +73,4 @@
 | 2026-12-10 | builder | Debug page: bench button, results in Messages, copy on every notice | 93,423 | 36 calls |
 | 2026-12-10 | builder | detail stage 1: footprint, resolved (water part dropped) | 143,991 | 71 calls |
 | 2026-12-10 | builder | one toast of many lines: handles, longest timeout, pinning, scroll | 90,699 | 33 calls |
+| 2026-12-10 | builder | detail stage 2: four fine levels, inner band, shadow across levels | 210,515 | 76 calls |
