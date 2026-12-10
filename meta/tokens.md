@@ -45,3 +45,4 @@
 | 2026-12-10 | critic | terrain2 parity: look | 96,387 | 39 calls |
 | 2026-12-10 | builder | terrain2 12b places and tools (fix) | 89,629 | 59 calls |
 | 2026-12-10 | builder | terrain2 12a night sky, evening light (fix) | 80,692 | 44 calls |
+| 2026-12-10 | builder | terrain2 default preset by day (fix) | 47,068 | 10 calls |
