@@ -34,7 +34,7 @@ float starDisc(float d, float r, float n, vec3 rd, float pxAngle) {
  * gamma-encoded values goes wrong.
  */
 float milkyWayBand(vec3 rd, float amt, out float bulgeOut, out float riftOut,
-                   out float glowOut, out float baseOut) {
+                   out float glowOut, out float baseOut, bool grainOnly) {
   bulgeOut = 0.0;
   riftOut = 0.0;
   glowOut = 0.0;
@@ -69,11 +69,14 @@ float milkyWayBand(vec3 rd, float amt, out float bulgeOut, out float riftOut,
   // driving the grain off the structured value instead punches holes of
   // missing stars into every dip of the glow
   baseOut = band * amt;
+  if (grainOnly && baseOut < 0.02) return 0.0; // the grain is nothing out here: skip the clouds and the dust
 
   // star clouds: two octaves, stretched along the band
   vec2 q = vec2(lon * 2.6, lat * 7.0);
-  float structure = fbm4(q) * 0.62 + fbm(q * 3.4) * 0.38;
-  band *= 0.30 + 1.25 * structure;
+  if (!grainOnly) {
+    float structure = fbm4(q) * 0.62 + fbm(q * 3.4) * 0.38;
+    band *= 0.30 + 1.25 * structure;
+  }
 
   // Dust, three scales. All of it lives close to the plane, so skip the whole
   // stack for the wide faint skirts of the profile.
@@ -95,6 +98,7 @@ float milkyWayBand(vec3 rd, float amt, out float bulgeOut, out float riftOut,
     // stars would pop back the instant the Milky Way crosses zero
     riftOut = exp(-rp * rp) * riftDepth * min(amt * 2.0, 1.0);
     band *= 1.0 - 0.85 * riftOut;
+    if (grainOnly) return 0.0; // the grain wants the smooth profile and the rift, nothing else
 
     // Several soft irregular mid-scale lanes, not one drawn line — and their
     // latitude sheared by a longer noise so they cross the band at shifting
@@ -121,12 +125,89 @@ float milkyWayBand(vec3 rd, float amt, out float bulgeOut, out float riftOut,
 
 
 
+// The fine star grain (the second and third grids: the resolved crowd and the sand of the star clouds), ungated, linear: the band's own
+// grain only. deep (0..1) is how dark the site is, mwBase and mwRift the band's smooth profile and its rift (milkyWayBand). The water's
+// reflection takes it through starLight; the sky takes it from the crisp pass at the canvas's pixels (stars.ts), not from the sky's target.
+vec3 starGrain(vec3 rd, float deep, float mwBase, float mwRift, float pxAngle) {
+  vec3 light = vec3(0.0);
+  if (deep <= 0.0) return light;
+  vec2 sg2 = starGrid(rd) * 158.0;
+  vec2 cell2 = floor(sg2);
+  float sr2 = hash12(cell2 + 19.19);
+  vec2 off2 = (vec2(hash12(cell2 + 5.1), hash12(cell2 + 9.7)) - 0.5) * 0.88;
+  float d2 = length(fract(sg2) - 0.5 - off2);
+  float mag2 = pow(sr2, 6.0);
+  // how far down the population this site+direction reaches: the band shows
+  // most of it, the dark sky beside it a decent fraction
+  // in-band reach tops out near half the cells: any denser and the grains
+  // sit inside each other's contrast radius and fuse into a plateau
+  // the band term starts a little above the profile's skirt, so the deep
+  // wings do not smear the band's density gain over the whole sky
+  float reach = deep * (0.16 + 0.46 * clamp(mwBase * 1.2 - 0.10, 0.0, 1.0))
+              * (1.0 - 0.60 * mwRift);
+  float c2 = pow(1.0 - 0.88 * reach, 6.0);
+  float shows2 = smoothstep(c2 * 0.6, c2 * 1.9 + 0.003, mag2);
+  float m2 = clamp((mag2 - c2) / max(1.0 - c2, 0.2), 0.0, 1.0);
+  // small and dim on purpose: these read as texture between the resolved
+  // stars, not as a second population of discs
+  // radius floor: cells are ~6px, so anything under ~0.12 cell radius
+  // starts skipping pixel centers and the population thins out unseen
+  float radius2 = mix(0.15, 0.26, m2);
+  // brightened inside the band — the cutoff has no depth left to give at a
+  // dark site, so the density contrast is carried by amplitude — and cut
+  // by the Rift, which stands in front of these stars too. The boost is
+  // moderate on purpose: pushed harder, the grains merge into a texture
+  // and stop reading as stars at all
+  float amp2 = mix(0.06, 0.42, m2 * m2) * deep
+             * (1.0 + 1.6 * clamp(mwBase - 0.08, 0.0, 1.2)) * (1.0 - 0.75 * mwRift)
+             * smoothstep(0.02, 0.2, mwBase); // the band's own grain only: no invented stars elsewhere
+  float star2 = starDisc(d2, radius2, 158.0, rd, pxAngle) * amp2 * shows2;
+  vec3 tint2 = L(mix(vec3(0.84, 0.89, 1.0), vec3(1.0, 0.93, 0.87), fract(sr2 * 53.0)));
+  light += tint2 * star2 * STAR_LUM;
+
+  // Third grid, band-only: the near-continuous sand of the star clouds.
+  // One dim, half-resolved star per finer cell; the sky outside the band
+  // never evaluates it, and the default sky never reaches here at all
+  float band3 = deep * clamp(mwBase * 1.1 - 0.12, 0.0, 1.0) * (1.0 - 0.85 * mwRift);
+  if (band3 > 0.0) {
+    vec2 sg3 = starGrid(rd) * 258.0;
+    vec2 cell3 = floor(sg3);
+    float sr3 = hash12(cell3 + 41.7);
+    vec2 off3 = (vec2(hash12(cell3 + 13.1), hash12(cell3 + 27.9)) - 0.5) * 0.86;
+    float d3 = length(fract(sg3) - 0.5 - off3);
+    float mag3 = pow(sr3, 4.0);
+    // visible fraction is 0.30*band3 exactly (the pow4 cancels against the
+    // mag3 distribution): a third of the cells lit keeps the grains
+    // separable — at 90% they fuse into a plateau and stop reading as stars
+    float c3 = pow(1.0 - 0.40 * min(band3, 1.0), 4.0);
+    float shows3 = smoothstep(c3 * 0.6, c3 * 1.9 + 0.003, mag3);
+    float m3 = clamp((mag3 - c3) / max(1.0 - c3, 0.25), 0.0, 1.0);
+    // radius floor matters: these cells are ~3.6px, so a disc under ~0.2
+    // cell radius falls between pixel centers and never draws at all
+    // deliberately just under the eye's "one star" threshold: this layer is
+    // the sand between the countable stars, not a third countable class
+    float star3 = starDisc(d3, mix(0.22, 0.36, m3), 258.0, rd, pxAngle)
+                * mix(0.10, 0.25, m3 * m3) * band3 * shows3
+                * (1.0 - 0.78 * mwRift);
+    vec3 tint3 = L(mix(vec3(0.86, 0.90, 1.0), vec3(1.0, 0.94, 0.88), fract(sr3 * 37.0)));
+    light += tint3 * star3 * STAR_LUM;
+  }
+  return light;
+}
+
+// How much of a star's light gets through at a pixel of elevation h (0 horizon, 1 zenith), as the sky lets it: the night, cloud and gloom
+// (gate) and the skyline's swallowing of the lowest ones. The sky writes it into its target's alpha; the crisp star pass multiplies by it.
+float starKeep(float h, float gate, float bortle) {
+  float deep = clamp((6.0 - bortle) / 5.0, 0.0, 1.0);
+  return gate * smoothstep(mix(0.02, -0.02, deep), mix(0.16, 0.05, deep), h);
+}
+
 // real: the catalogue's stars at this pixel (stars.ts draws them into a texture each frame; linear light, tinted by B-V, before the gates)
 // THE star function: the sky draws it and the water reflects it (water.frag.glsl), so a reflection shows every star, the finer layers and the Milky Way.
 // rd: the direction (x east, y up, z north); h: its elevation over the quarter turn (0 horizon, 1 zenith); gate: the night, cloud and gloom
 // that let stars through (0 none); bortle and milkyWay: the site's sky and the band's strength; time: seconds; pxAngle: radians a pixel spans.
 // Returns linear light; wide is how far it reaches past sRGB, mwGate the gate the Milky Way and the aurora share.
-vec3 starLight(vec3 rd, vec3 real, float h, float gate, float bortle, float milkyWay, float time, float pxAngle, out float wide, out float mwGate) {
+vec3 starLight(vec3 rd, vec3 real, float h, float gate, float bortle, float milkyWay, float time, float pxAngle, bool grain, out float wide, out float mwGate) {
   vec3 light = vec3(0.0);
   wide = 0.0;
   // The Milky Way is a star cloud, not luminous fog: it reaches deeper into the
@@ -137,7 +218,7 @@ vec3 starLight(vec3 rd, vec3 real, float h, float gate, float bortle, float milk
   // always drawn
   float deep = clamp((6.0 - bortle) / 5.0, 0.0, 1.0);
   float mwBulge; float mwRift; float mwGlow; float mwBase;
-  float mwHere = milkyWayBand(rd, milkyWay, mwBulge, mwRift, mwGlow, mwBase);
+  float mwHere = milkyWayBand(rd, milkyWay, mwBulge, mwRift, mwGlow, mwBase, false);
 
   // atmospheric extinction: near the skyline stars redden and dim rather
   // than switching off (the suburban horizon keeps its old hard fade)
@@ -165,71 +246,7 @@ vec3 starLight(vec3 rd, vec3 real, float h, float gate, float bortle, float milk
   // sky as the site darkens. Scaled by deep so it is *exactly* zero at Bortle
   // 6 and up — the default sky never pays for it or shows it — and fades in
   // continuously below.
-  if (deep > 0.0) {
-    vec2 sg2 = starGrid(rd) * 158.0;
-    vec2 cell2 = floor(sg2);
-    float sr2 = hash12(cell2 + 19.19);
-    vec2 off2 = (vec2(hash12(cell2 + 5.1), hash12(cell2 + 9.7)) - 0.5) * 0.88;
-    float d2 = length(fract(sg2) - 0.5 - off2);
-    float mag2 = pow(sr2, 6.0);
-    // how far down the population this site+direction reaches: the band shows
-    // most of it, the dark sky beside it a decent fraction
-    // in-band reach tops out near half the cells: any denser and the grains
-    // sit inside each other's contrast radius and fuse into a plateau
-    // the band term starts a little above the profile's skirt, so the deep
-    // wings do not smear the band's density gain over the whole sky
-    float reach = deep * (0.16 + 0.46 * clamp(mwBase * 1.2 - 0.10, 0.0, 1.0))
-                * (1.0 - 0.60 * mwRift);
-    float c2 = pow(1.0 - 0.88 * reach, 6.0);
-    float shows2 = smoothstep(c2 * 0.6, c2 * 1.9 + 0.003, mag2);
-    float m2 = clamp((mag2 - c2) / max(1.0 - c2, 0.2), 0.0, 1.0);
-    // small and dim on purpose: these read as texture between the resolved
-    // stars, not as a second population of discs
-    // radius floor: cells are ~6px, so anything under ~0.12 cell radius
-    // starts skipping pixel centers and the population thins out unseen
-    float radius2 = mix(0.15, 0.26, m2);
-    // brightened inside the band — the cutoff has no depth left to give at a
-    // dark site, so the density contrast is carried by amplitude — and cut
-    // by the Rift, which stands in front of these stars too. The boost is
-    // moderate on purpose: pushed harder, the grains merge into a texture
-    // and stop reading as stars at all
-    float amp2 = mix(0.06, 0.42, m2 * m2) * deep
-               * (1.0 + 1.6 * clamp(mwBase - 0.08, 0.0, 1.2)) * (1.0 - 0.75 * mwRift)
-               * smoothstep(0.02, 0.2, mwBase); // the band's own grain only: no invented stars elsewhere
-    float star2 = starDisc(d2, radius2, 158.0, rd, pxAngle) * amp2 * shows2;
-    vec3 tint2 = L(mix(vec3(0.84, 0.89, 1.0), vec3(1.0, 0.93, 0.87), fract(sr2 * 53.0)));
-    light += tint2 * star2 * mwGate * STAR_LUM;
-    wide = max(wide, star2 * mwGate * 0.5);
-
-    // Third grid, band-only: the near-continuous sand of the star clouds.
-    // One dim, half-resolved star per finer cell; the sky outside the band
-    // never evaluates it, and the default sky never reaches here at all
-    float band3 = deep * clamp(mwBase * 1.1 - 0.12, 0.0, 1.0) * (1.0 - 0.85 * mwRift);
-    if (band3 > 0.0) {
-      vec2 sg3 = starGrid(rd) * 258.0;
-      vec2 cell3 = floor(sg3);
-      float sr3 = hash12(cell3 + 41.7);
-      vec2 off3 = (vec2(hash12(cell3 + 13.1), hash12(cell3 + 27.9)) - 0.5) * 0.86;
-      float d3 = length(fract(sg3) - 0.5 - off3);
-      float mag3 = pow(sr3, 4.0);
-      // visible fraction is 0.30*band3 exactly (the pow4 cancels against the
-      // mag3 distribution): a third of the cells lit keeps the grains
-      // separable — at 90% they fuse into a plateau and stop reading as stars
-      float c3 = pow(1.0 - 0.40 * min(band3, 1.0), 4.0);
-      float shows3 = smoothstep(c3 * 0.6, c3 * 1.9 + 0.003, mag3);
-      float m3 = clamp((mag3 - c3) / max(1.0 - c3, 0.25), 0.0, 1.0);
-      // radius floor matters: these cells are ~3.6px, so a disc under ~0.2
-      // cell radius falls between pixel centers and never draws at all
-      // deliberately just under the eye's "one star" threshold: this layer is
-      // the sand between the countable stars, not a third countable class
-      float star3 = starDisc(d3, mix(0.22, 0.36, m3), 258.0, rd, pxAngle)
-                  * mix(0.10, 0.25, m3 * m3) * band3 * shows3
-                  * (1.0 - 0.78 * mwRift);
-      vec3 tint3 = L(mix(vec3(0.86, 0.90, 1.0), vec3(1.0, 0.94, 0.88), fract(sr3 * 37.0)));
-      light += tint3 * star3 * mwGate * STAR_LUM;
-      wide = max(wide, star3 * mwGate * 0.4);
-    }
-  }
+  if (grain) light += starGrain(rd, deep, mwBase, mwRift, pxAngle) * mwGate;
 
   if (mw > 0.0001) {
     // Colour follows the band's own structure: lavender through the body of

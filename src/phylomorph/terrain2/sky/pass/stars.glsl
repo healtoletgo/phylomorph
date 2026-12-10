@@ -1,11 +1,13 @@
   // ── Stars (night, low cloud. Determined by direction, so they stay pinned to the celestial sphere as the view swings) ──
   // gate: where it is zero (all day, and under heavy cloud or gloom at night) the stars add nothing and are skipped. It is uniform across the frame.
   float starGate = starF * clamp(1.0 - u_cover * 1.4, 0.0, 1.0) * (1.0 - gloom);
+  // what of a star's light this pixel lets through, for the crisp star pass (stars.ts) to multiply by: written to the alpha, thinned below by the clouds and the haze
+  float starKeepA = 0.0;
   if (starGate > 0.0 && skyLight) {
+    starKeepA = starKeep(h, starGate, u_sky.x);
     float starWide;
     float mwGate;
-    vec3 real = u_starOn > 0.5 ? texelFetch(u_starTex, ivec2(gl_FragCoord.xy), 0).rgb : vec3(0.0);
-    sky += starLight(rd, real, h, starGate, u_sky.x, u_sky.y, u_time, PX_ANGLE(rd), starWide, mwGate);
+    sky += starLight(rd, vec3(0.0), h, starGate, u_sky.x, u_sky.y, u_time, PX_ANGLE(rd), false, starWide, mwGate);
     wide = max(wide, starWide);
 
     // ── Aurora ──

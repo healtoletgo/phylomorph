@@ -239,6 +239,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
       last?.seed ?? 0,
       last?.date,
       last?.lat,
+      last?.journey,
     );
   };
 
@@ -259,7 +260,11 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
       ['sea', config.sea, last?.sea],
       ['place', config.place, last?.place],
       ['sky', config.sky, last?.sky],
-      ['time', [config.time, config.date, config.lat], last && [last.time, last.date, last.lat]],
+      [
+        'time',
+        [config.time, config.date, config.lat, config.journey],
+        last && [last.time, last.date, last.lat, last.journey],
+      ],
     ];
     changed = next.filter(([, a, b]) => !last || !same(a, b)).map(([n]) => n);
     const prevSeed = last?.seed;

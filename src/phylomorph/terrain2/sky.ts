@@ -63,8 +63,9 @@ export function createSky(
   });
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); // the library sets 1 for its noise textures
   const state = createSkyState(); // resolved once in set()
-  const stars = createStars(gl, onStars);
+  const stars = createStars(gl, r.noise, onStars);
   let starCam = [0, 0, 1, 1]; // yaw, pitch, fov, aspect of the last frame's sky target: the water projects the reflected ray with it
+  let travelled = 0; // the journey, light years: where the stars are seen from
   let clock = 0; // the frame's own seconds, as draw is given them
   const blit = program(gl, TRI, BLIT, 'sky blit');
   const blitU = locations(gl, blit);
@@ -118,15 +119,8 @@ export function createSky(
     gl.colorMask(true, true, true, true);
     gl.bindVertexArray(null);
   };
-  const render = (
-    cam: { yaw: number; pitch: number; fov: number },
-    w: number,
-    h: number,
-    into: WebGLFramebuffer,
-    withStars = false,
-  ) => {
+  const render = (cam: { yaw: number; pitch: number; fov: number }, w: number, h: number, into: WebGLFramebuffer) => {
     r.target = into;
-    r.stars = withStars ? stars.texture : null;
     gl.bindFramebuffer(gl.FRAMEBUFFER, into);
     r.render(w, h, clock % CLOUD_CLOCK_WRAP, state.current, cam, state.drift.wind, state.drift.evolution);
     r.target = null;
@@ -185,8 +179,9 @@ export function createSky(
     /** the state, as it is now: the sun's light and the water read it */
     current: state.current,
     /** a new sky or hour (call when either changed): resolved here once, and there at once */
-    set(sky: SkyConfig, hours: number, seed = 0, date?: string, lat?: number) {
+    set(sky: SkyConfig, hours: number, seed = 0, date?: string, lat?: number, journey = 0) {
       state.set(sky, hours, seed, date, lat);
+      travelled = journey;
       r.rays = sky?.rays ?? 0;
     },
     /** the share of the canvas the sky is drawn at (before the night floor) */
@@ -207,9 +202,9 @@ export function createSky(
       const ch = canvas.height;
       flat();
       cubeFrom();
-      // at night never under half a pixel to a CSS pixel: the stars would sparkle as the view turns
-      const night = state.current.sunElevation < (-6 * Math.PI) / 180;
-      const k = Math.min(1, night ? Math.max(scale, 0.5) : scale);
+      // the stars are deep-night light: from the sun's sine under -0.08 (the sky's own starF turns on there)
+      const night = Math.sin(state.current.sunElevation) < -0.08;
+      const k = Math.min(1, scale);
       const w = Math.max(1, Math.round(cw * k));
       const h = Math.max(1, Math.round(ch * k));
       if (band.w !== w || band.h !== h) {
@@ -221,8 +216,9 @@ export function createSky(
       st.w = w;
       st.h = h;
       starCam = [cam.yaw, cam.pitch, cam.fov, w / h];
-      stars.draw(cam, w, h, state.current.horizon, state.current.celestial.bortle);
-      render(cam, w, h, band.fbo, true);
+      const ce = state.current.celestial;
+      if (night) stars.draw(cam, w, h, state.current.horizon, ce.bortle, travelled); // the sea's reflection reads this one (blurred)
+      render(cam, w, h, band.fbo);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, cw, ch);
       gl.useProgram(blit);
@@ -231,6 +227,8 @@ export function createSky(
       gl.uniform1i(blitU('uT'), 0);
       gl.uniform1f(blitU('uFlip'), 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      // the crisp stars at the canvas's pixels, each as much as the sky's alpha lets through
+      if (night) stars.drawCrisp(cam, cw, ch, state.current.horizon, ce.bortle, ce.milkyWay, travelled, band.tex);
       gl.depthMask(true);
     },
     /** what the sea reads of the sky: the clock, wind, rain, cloud cover, the star field's gate (deep night) and the sun's visibility */

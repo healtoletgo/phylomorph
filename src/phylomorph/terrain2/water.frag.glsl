@@ -32,7 +32,7 @@ vec3 stars(vec3 rd, float pxAng) {
   vec2 uv = q.z > 1e-3 ? vec2(q.x / (q.z * tn * uStarCam.w), q.y / (q.z * tn)) * 0.5 + 0.5 : vec2(-1.0);
   vec3 real = all(greaterThanEqual(uv, vec2(0.0))) && all(lessThanEqual(uv, vec2(1.0))) ? textureLod(uStars, uv, 0.0).rgb : vec3(0.0);
   float wide, mwGate;
-  return starLight(rd, real, h, gate, u_bortle, u_milkyWay, u_t, pxAng, wide, mwGate);
+  return starLight(rd, real, h, gate, u_bortle, u_milkyWay, u_t, pxAng, true, wide, mwGate);
 }
 
 void main() {

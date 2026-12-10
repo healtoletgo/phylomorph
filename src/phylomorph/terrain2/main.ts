@@ -101,6 +101,7 @@ const snapshot = () => {
       fov: round(view.fov, 1),
       time: round(config.time, 3),
       lat: round(config.lat, 2),
+      journey: round(config.journey, 2),
       date: config.date,
     },
   };

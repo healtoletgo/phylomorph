@@ -14,6 +14,8 @@ export type Config = {
   seed: number;
   lat: number;
   date: string;
+  /** how far the eye has travelled from the Sun, light years (0 to 100) along the one fixed way (stars.ts `JOURNEY_TOWARD`): only the stars move */
+  journey: number;
 };
 type Step = { seed?: number; with?: Step[]; lands?: Step[][]; [k: string]: unknown };
 /** the land as made: every step's seed moved on by the config's seed */
@@ -49,6 +51,7 @@ type Raw = {
     time?: number;
     lat?: number;
     date?: string;
+    journey?: number;
     place?: Where;
   };
 };
@@ -71,6 +74,7 @@ export function toConfig(raw: Raw): {
       time: cam.time ?? 17.5, // terrain/'s default time of day
       seed: Math.max(0, Math.floor(Number(c.seed ?? 0)) || 0),
       ...sane(cam.date, cam.lat),
+      journey: Math.min(100, Math.max(0, Number.isFinite(Number(cam.journey)) ? Number(cam.journey) : 0)),
     },
     view: { yaw: cam.yaw ?? 0, pitch: cam.pitch ?? 0, ...(cam.fov === undefined ? {} : { fov: cam.fov }) },
     notes,

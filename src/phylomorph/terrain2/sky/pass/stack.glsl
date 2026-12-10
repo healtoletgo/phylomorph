@@ -16,6 +16,7 @@
     return;
   }
   disp = disp * cT + cC;
+  starKeepA *= cT;
   // The stack here is all its layers as one, and the ice that makes the parhelion is
   // in it: laid under, as the halo is, the parhelion would go dim just where its
   // cloud is thick. So it goes over, through what lies in front of it, which is
