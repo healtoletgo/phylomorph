@@ -265,6 +265,7 @@ export function createMesh(
 
   let centre: [number, number] = [0, 0]; // the rings' and the levels' centre: under the eye, or from Above where it looks
   let grassS = 0;
+  let waterS = 1; // the governor's knob for the water (waves.glsl uWater)
   let current = 0; // the water's speed along the courses, m/s
   const course = new Float32Array(3 * MAX_COURSE_POINTS); // x, z and 1 where a course begins, for the water
   let courseN = 0;
@@ -333,6 +334,9 @@ export function createMesh(
       if (used === 0)
         note('the current is set, but the land has no followed path for the water to run along: still water');
     },
+    setWater(s: number) {
+      waterS = s;
+    },
     setGrass(s: number) {
       grassS = s;
     },
@@ -391,6 +395,7 @@ export function createMesh(
       gl.activeTexture(gl.TEXTURE13);
       gl.bindTexture(gl.TEXTURE_2D, skyTex.stars);
       gl.uniform4fv(uw('uStarCam'), skyTex.starCam);
+      gl.uniform1f(uw('uWater'), waterS);
       gl.uniform1f(uw('uCurrent'), courseN > 0 ? current : 0);
       gl.uniform1i(uw('uCourseN'), courseN);
       if (courseN > 0 && current > 0) gl.uniform3fv(uw('uCourse[0]'), course);

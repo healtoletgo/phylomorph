@@ -98,6 +98,12 @@ void main() {
     trans = 0.5 * pow(max(dot(-vv, uSun), 0.0), 3.0) * (1.0 - nv) * cov.z * open; // the sun through the blades, toward the eye, as the blades have it
   }
   vec3 alb = uMats[0] * (1.0 - cov.x - cov.y - cov.z) + uMats[1] * cov.x + uMats[2] * cov.y + mix(floorCol, grassTone, open) * cov.z; // what the ground is: coverage times the scene's colours
+  // the wet bank: the soil just above the water line is dark and a little browner with the water in it, to a height that wanders along the bank (a few to thirty centimetres, higher where the water laps)
+  if (vA < 0.5) {
+    float wetH = 0.06 + 0.26 * windN(vXZ * 1.7 + 5.5) + 0.06 * windN(vXZ * 6.3);
+    float wet = 1.0 - smoothstep(0.0, wetH, vA);
+    alb *= mix(vec3(1.0), vec3(0.50, 0.46, 0.42), wet);
+  }
   float sunGround = lit(n, uSun, vv, rel);
   if (cov.z > 0.0) sunGround = mix(sunGround, meadowSun(n, uSun, vv, bend) * 1.25, cov.z); // the grass is the blades, lit as the blades are, averaged over their azimuths
   float sun = (sunGround * s.z + trans * s.z) * cloudSun(vec3(vXZ.x, uEyeY + vP.y, vXZ.y)), cav = s.w; // and the sun the clouds let through
