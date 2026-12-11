@@ -453,6 +453,69 @@
                 "sharpness": 0.5,
                 "branching": 0.6,
                 "slope": 0
+              },
+              {
+                "op": "carve",
+                "depth": 1,
+                "with": [
+                  [
+                    {
+                      "op": "path",
+                      "seed": 5,
+                      "points": [
+                        {
+                          "distance": 9000,
+                          "angle": 157.5
+                        },
+                        {
+                          "distance": 4500,
+                          "angle": 160
+                        },
+                        {
+                          "distance": 1800,
+                          "angle": 175
+                        },
+                        {
+                          "distance": 190,
+                          "angle": 200
+                        },
+                        {
+                          "distance": 190,
+                          "angle": 245
+                        },
+                        {
+                          "distance": 190,
+                          "angle": 290
+                        },
+                        {
+                          "distance": 1800,
+                          "angle": 330
+                        },
+                        {
+                          "distance": 9000,
+                          "angle": 337.5
+                        }
+                      ],
+                      "scale": 1300,
+                      "amplitude": 230,
+                      "radius": 1500,
+                      "height": 4000
+                    }
+                  ]
+                ]
+              },
+              {
+                "op": "union",
+                "how": "max",
+                "softness": 0,
+                "with": [
+                  [
+                    {
+                      "op": "flat",
+                      "level": -9
+                    }
+                  ]
+                ]
               }
             ],
             [
@@ -505,6 +568,69 @@
                 "op": "round",
                 "radius": 40,
                 "amount": 1
+              },
+              {
+                "op": "carve",
+                "depth": 1,
+                "with": [
+                  [
+                    {
+                      "op": "path",
+                      "seed": 5,
+                      "points": [
+                        {
+                          "distance": 9000,
+                          "angle": 157.5
+                        },
+                        {
+                          "distance": 4500,
+                          "angle": 160
+                        },
+                        {
+                          "distance": 1800,
+                          "angle": 175
+                        },
+                        {
+                          "distance": 190,
+                          "angle": 200
+                        },
+                        {
+                          "distance": 190,
+                          "angle": 245
+                        },
+                        {
+                          "distance": 190,
+                          "angle": 290
+                        },
+                        {
+                          "distance": 1800,
+                          "angle": 330
+                        },
+                        {
+                          "distance": 9000,
+                          "angle": 337.5
+                        }
+                      ],
+                      "scale": 1300,
+                      "amplitude": 230,
+                      "radius": 1500,
+                      "height": 4000
+                    }
+                  ]
+                ]
+              },
+              {
+                "op": "union",
+                "how": "max",
+                "softness": 0,
+                "with": [
+                  [
+                    {
+                      "op": "flat",
+                      "level": -9
+                    }
+                  ]
+                ]
               }
             ]
           ]
@@ -572,6 +698,56 @@
           ]
         },
         {
+          "op": "carve",
+          "depth": 1,
+          "with": [
+            [
+              {
+                "op": "path",
+                "seed": 5,
+                "points": [
+                  {
+                    "distance": 9000,
+                    "angle": 157.5
+                  },
+                  {
+                    "distance": 4500,
+                    "angle": 160
+                  },
+                  {
+                    "distance": 1800,
+                    "angle": 175
+                  },
+                  {
+                    "distance": 190,
+                    "angle": 200
+                  },
+                  {
+                    "distance": 190,
+                    "angle": 245
+                  },
+                  {
+                    "distance": 190,
+                    "angle": 290
+                  },
+                  {
+                    "distance": 1800,
+                    "angle": 330
+                  },
+                  {
+                    "distance": 9000,
+                    "angle": 337.5
+                  }
+                ],
+                "scale": 1300,
+                "amplitude": 230,
+                "radius": 90,
+                "height": 16
+              }
+            ]
+          ]
+        },
+        {
           "op": "replace",
           "slope": 90,
           "height": -4000,
@@ -627,7 +803,7 @@
           ]
         }
       ],
-      "sea": -100,
+      "sea": -2.2,
       "place": {
         "distance": 0,
         "angle": 0
@@ -654,13 +830,12 @@
     "notes": [],
     "compile": {
       "notes": [
-        "tail: the noise of seed 11 (120 m down to 7.5 m) is the land's last step summed under a mask: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m)",
-        "tail: the noise of seed 23 (3 m down to 1.5 m) is the land's last step summed under a mask: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m)",
-        "tail: the cells of seed 3 (1.5 m down to 0.75 m) is summed where the land is steep or high: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m), where the level above is steep or high"
+        "tail: the cells of seed 3 (1.5 m down to 0.75 m) is summed where the land is steep or high: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m), where the level above is steep or high",
+        "the noise of seed 23 makes sizes down to 1.5 m, but it is not in the land's tail (a sum of noise under a mask or a test as the last steps): below 1.95 m it is not drawn"
       ],
       "reach": 962,
       "passes": 15,
-      "hash": "a797ab9b84cf783e97c3102addea564402180c03"
+      "hash": "527ccf7a98e904dc4a6beed3311c3cf6a82137c4"
     }
   },
   "preset: Hill in the middle of mountains": {

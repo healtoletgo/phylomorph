@@ -177,6 +177,58 @@
       }
     ]
   },
+  "path": {
+    "group": "source",
+    "name": "path",
+    "params": [
+      {
+        "n": "points",
+        "label": "points (2 to 8)",
+        "def": [
+          {
+            "distance": 0,
+            "angle": 0
+          },
+          {
+            "distance": 500,
+            "angle": 0
+          }
+        ]
+      },
+      {
+        "n": "radius",
+        "label": "radius (m)",
+        "def": 100,
+        "min": 5,
+        "max": 5000,
+        "step": 5
+      },
+      {
+        "n": "scale",
+        "label": "scale (length of a bend, m)",
+        "def": 600,
+        "min": 10,
+        "max": 5000,
+        "step": 10
+      },
+      {
+        "n": "amplitude",
+        "label": "amplitude (sideways wander, m)",
+        "def": 0,
+        "min": 0,
+        "max": 1000,
+        "step": 5
+      },
+      {
+        "n": "height",
+        "label": "height (m)",
+        "def": 1,
+        "min": 0.01,
+        "max": 6000,
+        "step": 0.01
+      }
+    ]
+  },
   "cells": {
     "group": "source",
     "name": "cells",

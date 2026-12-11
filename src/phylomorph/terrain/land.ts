@@ -13,6 +13,7 @@ import {
   MATERIALS,
   type Num,
   opOf,
+  type Point,
   type Step,
   setValue,
   stepParams,
@@ -21,6 +22,7 @@ import {
 } from './language.ts';
 import { rngOf } from './math.ts';
 import noise from './noise.glsl';
+import path from './path.glsl';
 import resolved from './resolved.glsl';
 import { bin, centres, SCATTER_CAP, type Scatter, VARIANTS } from './scatter.ts';
 
@@ -43,6 +45,8 @@ export type Compiled = {
 export type Scale = { op: string; m: number };
 /** how many copies the scatter's shader reads for one point (its loop's end) */
 const MAX_COPIES_READ = 4096;
+/** the most places a path holds (its uniform array is 2 x this + 16 long) */
+const MAX_POINTS = 8;
 
 /** the material's side of the prelude, only for a land that names a material (the others compile to exactly what they did): gMat is the coverage (rock, snow, grass) of the land being evaluated at gMP; every write is where xz == gMP, as the relief's are where xz == gXZ */
 export const MAT_PRELUDE = `vec3 gMat = vec3(0.0); vec2 gMP = vec2(1e30);
@@ -50,7 +54,7 @@ export const MAT_PRELUDE = `vec3 gMat = vec3(0.0); vec2 gMP = vec2(1e30);
 const usesMaterial = (land: Land): boolean =>
   land.some((st) => !st.off && (st.material !== undefined || (st.with ?? []).some(usesMaterial)));
 
-const SOURCES: Record<string, string> = { cells, cone, flat, island, noise };
+const SOURCES: Record<string, string> = { cells, cone, flat, island, noise, path };
 // what the shared pieces of a step file read (the page's own prelude, as constants: a bake is over metres, its footprint is one texel of them)
 export const PRELUDE = `${resolved}// relief: the slope variance (m/m squared) the octaves a sample leaves out stand for. gRelief gathers it over one place (gXZ, the place being baked: a tap at another place adds none);
 // a source sets gR for its own evaluation; gMax is how many octaves of a band a fragment may add (the governor's)
@@ -214,9 +218,32 @@ export function compile(land: Land, texel = 1000 / 1024): Compiled {
   const uniformsOf = (st: Step, extra: number[] = []): [string, string] => {
     const n = count++;
     const op = opOf(st.op);
-    const v: number[] = new Array(16).fill(0);
+    const v: number[] = new Array(op?.group === 'source' && st.op === 'path' ? 2 * MAX_POINTS + 16 : 16).fill(0);
     stepParams(st).forEach((q, i) => {
       const x = valueIn(st, q);
+      if (q.kind === 'points') {
+        // the list's places, as metres x, z from 16 on, two each; v[i] is how many
+        const given = Array.isArray(x) && !isRange(x) ? (x as readonly Point[]) : [];
+        if (!Array.isArray(x)) note(`${st.op}: ${q.n} is ${JSON.stringify(x)}, not a list of places: used the default`);
+        const list = Array.isArray(x) ? given : q.def;
+        if (list.length > q.count[1])
+          note(
+            `${st.op}: ${q.n} holds ${list.length} places, at most ${q.count[1]} are allowed: only the first ${q.count[1]} are used`,
+          );
+        if (list.length < q.count[0])
+          note(
+            `${st.op}: ${q.n} holds ${list.length} place${list.length === 1 ? '' : 's'}, at least ${q.count[0]} are needed: used the default`,
+          );
+        const use = (list.length < q.count[0] ? q.def : list).slice(0, q.count[1]);
+        use.forEach((pt, k) => {
+          const d = num(pt?.distance, 0, `${st.op}: ${q.n} ${k + 1} distance`);
+          const a = (num(pt?.angle, 0, `${st.op}: ${q.n} ${k + 1} angle`) * Math.PI) / 180;
+          v[16 + 2 * k] = d * Math.cos(a);
+          v[17 + 2 * k] = d * Math.sin(a);
+        });
+        v[i] = use.length;
+        return;
+      }
       if (q.kind === 'choice') {
         const at = q.options.indexOf(String(x));
         if (x !== undefined && at < 0)
@@ -594,7 +621,9 @@ export function compile(land: Land, texel = 1000 / 1024): Compiled {
       .join(' ');
     const code = `${fns.filter((_, i) => chosen.has(i)).join('\n')}\n${seeds.join('\n')}\nfloat land(vec2 xz) { float h = 0.0; ${sum} return h; }\n`;
     const used = [...new Set([...code.matchAll(/\bu_(\d+)\b/g)].map((x) => x[1]))];
-    const decl = used.map((n) => `uniform float u_${n}[16];`).join('\n');
+    const decl = used
+      .map((n) => `uniform float u_${n}[${uniforms.find(([nm]) => nm === `u_${n}`)?.[1].length ?? 16}];`)
+      .join('\n');
     const m = (v: number) => Number(v.toPrecision(3));
     for (const t of tail) {
       const x = noises.find((y) => y.n === t.n);
@@ -618,8 +647,8 @@ export function compile(land: Land, texel = 1000 / 1024): Compiled {
   const passes: Pass[] = marks.map((m, i) => {
     const text = `${prelude}uniform float footprint; uniform vec3 uTF;\n${uniforms
       .slice(0, m.nuni)
-      .map(([n]) =>
-        n.startsWith('U_') ? `uniform float ${n}[128]; float ${n.slice(2)}[16];` : `uniform float ${n}[16];`,
+      .map(([n, v]) =>
+        n.startsWith('U_') ? `uniform float ${n}[128]; float ${n.slice(2)}[16];` : `uniform float ${n}[${v.length}];`,
       )
       .join('\n')}\n`;
     const code = `${fns.slice(0, m.nfns).join('\n')}\nfloat land(vec2 xz) { return ${m.entry}(xz); }\n`;

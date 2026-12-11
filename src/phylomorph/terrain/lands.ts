@@ -193,6 +193,32 @@ const FINE: Step = {
 };
 const hillOn = (ground: Step[]): Step[] => [...ground, { op: 'union', how: 'sum', softness: 0, lands: HILL }];
 
+/** the river's course: in from the far end through a pass (157.5 degrees, 9 km out), across the meadow, round the front of the hill the view stands on at 190 m (outside the foot of the hill and the hillocks), and out through the pass at the other end (337.5 degrees); it wanders 230 m either side of a smooth curve through these, in bends of 1300 m, and not at all at a point */
+const RIVER: Step = {
+  op: 'path',
+  seed: 5,
+  points: [
+    { distance: 9000, angle: 157.5 },
+    { distance: 4500, angle: 160 },
+    { distance: 1800, angle: 175 },
+    { distance: 190, angle: 200 },
+    { distance: 190, angle: 245 },
+    { distance: 190, angle: 290 },
+    { distance: 1800, angle: 330 },
+    { distance: 9000, angle: 337.5 },
+  ],
+  scale: 1300,
+  amplitude: 230,
+};
+/** the passes: the ridge and the range cut away along the river's course (a valley 1.5 km either side at its widest), down to the meadow's level, which the ground never goes below */
+const passed = (land: Step[]): Step[] => [
+  ...land,
+  { op: 'carve', depth: 1, with: [{ ...RIVER, radius: 1500, height: 4000 }] },
+  { op: 'union', how: 'max', softness: 0, lands: [[{ op: 'flat', level: MEADOW }]] },
+];
+/** the channel: a trench 16 m deep, some 140 m across at the sea's level, along the course; the sea, 2.2 m below the meadow, fills it */
+const CHANNEL: Step = { op: 'carve', depth: 1, with: [{ ...RIVER, radius: 90, height: 16 }] };
+
 /** the meadow: a reference alpine scene rebuilt from its measured angles (Shawn, 2026-12-10) */
 const MEADOW_PRESET: Preset = {
   name: 'Meadow below the peaks',
@@ -200,13 +226,14 @@ const MEADOW_PRESET: Preset = {
     version: 6,
     land: [
       ...FIELD,
-      { op: 'union', how: 'max', softness: 0.05, lands: [RIDGE, RANGE] },
+      { op: 'union', how: 'max', softness: 0.05, lands: [passed(RIDGE), passed(RANGE)] },
       FINE,
+      CHANNEL,
       GRASS,
       MEADOW_ROCK,
       HIGH_SNOW,
     ],
-    sea: -100,
+    sea: -2.2, // 2.2 m below the meadow (which stands at 0 once the grass is summed in): only the river's trench reaches it
     // sun 10 degrees right of ahead at 36 degrees up, a few cumulus, 300 km visibility, the view tilted up 12 degrees
     sky: { weather: { clouds: { cumulus: 0.12 }, windSpeed: 3, visibility: 300 } },
     when: { time: 11.44, date: '2026-06-21', lat: -30 },

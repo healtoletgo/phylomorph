@@ -18,6 +18,7 @@ import {
   OPS,
   type OpDef,
   type Param,
+  type Point,
   type Range,
   type Step,
   say,
@@ -72,8 +73,9 @@ const css = (m: MaterialName): string => {
 const short = (label: string) => sentence(label.replace(/\s*\(.*$/, ''));
 const nameOf = (d: OpDef) => sentence(d.name);
 const decimals = (q: Num) => (String(q.step).split('.')[1] ?? '').length;
-const fmt = (q: Param, v: number | Range | string) => {
+const fmt = (q: Param, v: number | Range | string | readonly Point[]) => {
   if (q.kind === 'choice') return String(v);
+  if (q.kind === 'points') return `${Array.isArray(v) ? v.length : 0} points`;
   if (q.off !== undefined && v === q.off) return 'Off';
   const f = (x: number) => String(+x.toFixed(decimals(q)));
   return isRange(v) ? `${f(v[0])}–${f(v[1])}` : typeof v === 'number' ? f(v) : String(v);
@@ -279,6 +281,8 @@ export function createLand(host: HTMLElement, page: LandPage, done: () => void) 
       sel.onchange = () => pick(sel.value);
       return row(short(q.label), sel);
     }
+    // a list of places is read here, not edited (it is written in the land's text)
+    if (q.kind === 'points') return row(short(q.label), el('span', 'val', fmt(q, valueIn(st, q) ?? q.def)));
     const set = (v: number | Range) => change((root) => setValue(stepAt(root, loc, k), q, v));
     const toggle = () =>
       edit((root) => {

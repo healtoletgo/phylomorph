@@ -29,7 +29,16 @@ export type Choice<N extends string = string, O extends string = string> = {
   def: O;
   options: readonly O[];
 };
-export type Param = Num | Choice;
+/** a list of places, each `{ distance, angle }` as a cone puts itself (checked against cone's own distance and angle); `count` is how many it may hold: [fewest, most] */
+export type Points<N extends string = string> = {
+  kind: 'points';
+  n: N;
+  label: string;
+  count: readonly [number, number];
+  def: readonly Point[];
+};
+export type Point = { distance: number; angle: number };
+export type Param = Num | Choice | Points;
 
 const num = <N extends string>(
   n: N,
@@ -49,6 +58,13 @@ const metres = <N extends string>(
   step: number,
   polar?: 'ring' | 'sector',
 ): Num<N> => ({ ...num(n, label, def, min, max, step, polar), length: true });
+const points = <N extends string>(n: N, label: string, min: number, max: number, def: readonly Point[]): Points<N> => ({
+  kind: 'points',
+  n,
+  label,
+  count: [min, max],
+  def,
+});
 const choice = <N extends string, const O extends string>(
   n: N,
   label: string,
@@ -121,6 +137,24 @@ export const OPS = {
       num('angle', 'angle (degrees, 0 along +x, toward +z)', 0, 0, 360, 1, 'sector'),
       metres('radius', 'radius (m)', 600, 50, 5000, 10),
       num('falloff', 'falloff', 0.5, 0.05, 1, 0.01),
+      num('height', 'height (m)', 1, 0.01, 6000, 0.01),
+    ],
+  },
+  path: {
+    group: 'source',
+    name: 'path',
+    seeded: true,
+    by: 'ours, after Catmull and Rom',
+    link: '',
+    help: "A smooth curve through the places you give (2 to 8, each by distance and angle like a cone), height (m) along it and falling to 0 at radius (m) from it: a river's course, or the pass it runs through. Between the places it wanders sideways by amplitude (m), in bends scale (m) long, and not at all at a place: the places pin the course. Carve it to cut a valley.",
+    params: [
+      points('points', 'points (2 to 8)', 2, 8, [
+        { distance: 0, angle: 0 },
+        { distance: 500, angle: 0 },
+      ]),
+      metres('radius', 'radius (m)', 100, 5, 5000, 5),
+      metres('scale', 'scale (length of a bend, m)', 600, 10, 5000, 10),
+      metres('amplitude', 'amplitude (sideways wander, m)', 0, 0, 1000, 5),
       num('height', 'height (m)', 1, 0.01, 6000, 0.01),
     ],
   },
@@ -314,7 +348,8 @@ export const isMaterial = (x: unknown): x is MaterialName => MATERIALS.includes(
 
 export type Op = keyof typeof OPS;
 type ParamOf<K extends Op> = (typeof OPS)[K]['params'][number];
-type ValueOf<P> = P extends Choice<string, infer O> ? O : P extends Num ? number | Range : never;
+type ValueOf<P> =
+  P extends Choice<string, infer O> ? O : P extends Points ? readonly Point[] : P extends Num ? number | Range : never;
 /** a step of op K: its values are flat on it, each by its name; a merge takes `with`, a list of lands (one for most, several for a union) */
 type StepOf<K extends Op> = {
   op: K;
@@ -327,7 +362,7 @@ type StepOf<K extends Op> = {
 /** a step: one shape for each op, told apart by its `op` */
 export type Step = { [K in Op]: StepOf<K> }[Op];
 export type Land = Step[];
-export type Value = number | Range | string;
+export type Value = number | Range | string | readonly Point[];
 
 /** what a scatter copies when it is given nothing to copy */
 export const DEFAULT_WITH_OF: Partial<Record<Op, Land>> = {
@@ -367,6 +402,10 @@ const numQ = (op: Op, n: string): Num => {
   if (q?.kind !== 'num') throw new Error(`language: ${op} has no number ${n}`);
   return q;
 };
+const pointsOf = (st: Step, q: Points): readonly Point[] => {
+  const v = valueIn(st, q);
+  return typeof v === 'object' && !isRange(v) ? v : [];
+};
 const choiceQ = (op: Op, n: string): Choice => {
   const q = OPS[op].params.find((p) => p.n === n);
   if (q?.kind !== 'choice') throw new Error(`language: ${op} has no choice ${n}`);
@@ -398,6 +437,10 @@ export function say(st: Step): string {
       return `Flat at ${n('level')}`;
     case 'island':
       return `Island ${n('radius')} radius, ${n('height')} high, falloff ${n('falloff')}, ${out()}`;
+    case 'path': {
+      const k = pointsOf(st, OPS.path.params[0]).length;
+      return `Path through ${k} point${k === 1 ? '' : 's'}, ${n('radius')} radius, ${n('height')} high, wandering ${n('amplitude')} in bends of ${n('scale')}`;
+    }
     case 'cells':
       return `Cells (${w('mode')}) ${n('scale')} across, ${n('height')} high${val('octaves') > 1 ? `, ${n('octaves')} octaves` : ''}`;
     case 'gullies':
