@@ -11,16 +11,19 @@ import {
   isRange,
   type Land,
   MATERIALS,
+  type MaterialName,
   type Num,
   OPS,
   type OpDef,
   type Param,
   type Range,
   type Step,
+  say,
+  sayLands,
   setValue,
-  valueAt,
   valueIn,
 } from './language.ts';
+import { materials } from './materials.ts';
 import { notice } from './notice.ts';
 import { type Item, openPicker, pickerOpen, presetRow } from './picker.ts';
 import { chip, clamp, el, lit, row, sentence, slider } from './ui.ts';
@@ -53,14 +56,23 @@ const stepAt = (root: Land, loc: Loc, k: number): Step => {
 };
 const op = (st: Step): OpDef => OPS[st.op];
 /** the materials a step names, its own and those of the lands it holds, each once: what its summary shows */
-const materialsOf = (st: Step): string[] => [
+const materialsOf = (st: Step): MaterialName[] => [
   ...new Set([...(st.material ? [st.material] : []), ...(st.with ?? []).flat().flatMap(materialsOf)]),
 ];
+/** a material's colour as CSS: the scene's linear albedo to sRGB */
+const css = (m: MaterialName): string => {
+  const c = materials[m].colour.map((x) => {
+    const y = x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055;
+    return Math.round(Math.min(1, Math.max(0, y)) * 255);
+  });
+  return `rgb(${c.join(' ')})`;
+};
 const short = (label: string) => sentence(label.replace(/\s*\(.*$/, ''));
 const nameOf = (d: OpDef) => sentence(d.name);
 const decimals = (q: Num) => (String(q.step).split('.')[1] ?? '').length;
 const fmt = (q: Param, v: number | Range | string) => {
   if (q.kind === 'choice') return String(v);
+  if (q.off !== undefined && v === q.off) return 'Off';
   const f = (x: number) => String(+x.toFixed(decimals(q)));
   return isRange(v) ? `${f(v[0])}–${f(v[1])}` : typeof v === 'number' ? f(v) : String(v);
 };
@@ -90,6 +102,7 @@ const items = (groups: readonly (keyof typeof GROUP_NAMES)[]): [string, Item[]][
 
 export function createLand(host: HTMLElement, page: LandPage, openDetails: () => void) {
   const open = new Set<string>(); // the rows that are open, by their place
+  const helped = new Set<string>(); // of those, the ones that show their help
   const body = el('div', 'landrows');
   host.append(body);
   let sea: HTMLInputElement | null = null;
@@ -160,7 +173,15 @@ export function createLand(host: HTMLElement, page: LandPage, openDetails: () =>
     });
   };
 
-  // ---- the controls of an open step ----
+  // ---- the controls of an open step: one line each, a label, the control, the value ----
+  const track = (q: Num, v: Range) => {
+    const pc = (x: number) => `${((x - q.min) / (q.max - q.min)) * 100}%`;
+    const base = 'color-mix(in srgb, var(--fg) 25%, transparent)';
+    const [a, b] = [pc(v[0]), pc(v[1])];
+    return v[0] <= v[1]
+      ? `linear-gradient(to right, ${base} ${a}, var(--acc) ${a} ${b}, ${base} ${b})`
+      : `linear-gradient(to right, var(--acc) ${b}, ${base} ${b} ${a}, var(--acc) ${a})`; // a sector that crosses 0
+  };
   const stepSlider = (st: Step, q: Num, set: (v: number | Range) => void, toggle: () => void) => {
     const r = el('div', 'srow');
     const v0 = valueIn(st, q) ?? q.def;
@@ -174,6 +195,7 @@ export function createLand(host: HTMLElement, page: LandPage, openDetails: () =>
     );
     out.onclick = toggle;
     const box = el('div', rng ? 'dual' : 'one');
+    if (isRange(v0)) box.style.setProperty('--trk', track(q, v0));
     const s = slider({
       label: short(q.label),
       min: q.min,
@@ -186,29 +208,44 @@ export function createLand(host: HTMLElement, page: LandPage, openDetails: () =>
         const v: number | Range = rng ? (q.polar === 'sector' ? pair : ordered) : (vs[0] ?? 0);
         setValue(st, q, v);
         out.textContent = fmt(q, v);
+        if (isRange(v)) box.style.setProperty('--trk', track(q, v));
         later(() => set(v));
       },
     });
     out.textContent = fmt(q, v0);
     box.append(...s.inputs);
-    r.append(el('span', 'lab', short(q.label)), out, box);
+    r.append(el('span', 'lab', short(q.label)), box, out);
     return r;
   };
 
+  /** a choice: up to three words a segmented control, more a menu */
   const control = (loc: Loc, k: number, st: Step, q: Param, digest: () => void) => {
     if (q.kind === 'choice') {
-      const r = row(
-        short(q.label),
-        ...q.options.map((o) => {
-          const b = chip(sentence(o), () => {
-            edit((root) => setValue(stepAt(root, loc, k), q, o));
-          });
-          lit(b, (valueIn(st, q) ?? q.def) === o);
-          return b;
-        }),
-      );
-      r.classList.add('wrap');
-      return r;
+      const now = valueIn(st, q) ?? q.def;
+      const pick = (o: string) => edit((root) => setValue(stepAt(root, loc, k), q, o));
+      if (q.options.length <= 3) {
+        const seg = el('div', 'seg');
+        seg.setAttribute('role', 'radiogroup');
+        seg.setAttribute('aria-label', short(q.label));
+        for (const o of q.options) {
+          const b = chip(sentence(o), () => pick(o));
+          b.setAttribute('role', 'radio');
+          b.setAttribute('aria-checked', String(o === now));
+          lit(b, o === now);
+          seg.append(b);
+        }
+        return row(short(q.label), seg);
+      }
+      const sel = el('select', 'btn pick');
+      sel.setAttribute('aria-label', short(q.label));
+      for (const o of q.options) {
+        const opt = el('option', '', sentence(o));
+        opt.value = o;
+        opt.selected = o === now;
+        sel.append(opt);
+      }
+      sel.onchange = () => pick(sel.value);
+      return row(short(q.label), sel);
     }
     const set = (v: number | Range) => change((root) => setValue(stepAt(root, loc, k), q, v));
     const toggle = () =>
@@ -233,16 +270,60 @@ export function createLand(host: HTMLElement, page: LandPage, openDetails: () =>
     );
   };
 
-  // ---- a land: its step rows, then Add step ----
+  /** a material's colour dot */
+  const dot = (m: MaterialName | undefined) => {
+    const d = el('i', m ? 'swatch' : 'swatch keep');
+    if (m) d.style.background = css(m);
+    return d;
+  };
+
+  // ---- a land: its step rows, then Add step (a land that is only one step shows no Add step until a row of it is open) ----
   const landRows = (loc: Loc, depth: number, union?: { i: number; count: number; at: Loc; k: number }): HTMLElement => {
     const box = el('div', depth ? 'land sub' : 'land');
     const list = at(land(), loc);
     for (const [k, st] of list.entries()) box.append(stepRow(loc, k, st, depth, k === 0 ? union : undefined));
-    const add = el('button', 'row addrow', 'Add step');
-    add.type = 'button';
-    add.onclick = () => chooseStep(loc);
-    box.append(add);
+    if (!depth || list.some((_, k) => open.has(`${loc.join('.')}#${k}`))) {
+      const add = el('button', 'row addrow', 'Add step');
+      add.type = 'button';
+      add.onclick = () => chooseStep(loc);
+      box.append(add);
+    }
     return box;
+  };
+
+  // ---- the menu on a step's grip: Change, Delete, Help ----
+  const menuOf = (anchor: HTMLElement, entries: [string, () => void][]) => {
+    const m = el('div', 'menu');
+    m.setAttribute('role', 'menu');
+    const close = () => {
+      m.remove();
+      removeEventListener('pointerdown', away, true);
+      removeEventListener('keydown', esc, true);
+    };
+    const away = (e: Event) => {
+      if (!m.contains(e.target as Node)) close();
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        close();
+        anchor.focus();
+      }
+    };
+    for (const [text, run] of entries) {
+      const b = el('button', 'btn', text);
+      b.type = 'button';
+      b.setAttribute('role', 'menuitem');
+      b.onclick = () => {
+        close();
+        run();
+      };
+      m.append(b);
+    }
+    anchor.after(m);
+    addEventListener('pointerdown', away, true);
+    addEventListener('keydown', esc, true);
+    (m.firstElementChild as HTMLElement | null)?.focus();
   };
 
   const stepRow = (
@@ -257,24 +338,27 @@ export function createLand(host: HTMLElement, page: LandPage, openDetails: () =>
     const id = `${loc.join('.')}#${k}`;
     const wrap = el('div', 'step');
     wrap.dataset['k'] = String(k);
+    const first = materialsOf(st)[0]; // its own material, else the first its lands hold
+    if (first) wrap.style.setProperty('--mat', css(first));
     const head = el('div', 'row srowh');
     const grip = el('button', 'ico grip', '⠇');
     grip.type = 'button';
-    grip.setAttribute('aria-label', 'Move step');
+    grip.setAttribute('aria-label', 'Step menu: tap for Change, Delete, Help; drag to move');
+    grip.setAttribute('aria-haspopup', 'menu');
     grip.setAttribute('aria-keyshortcuts', 'Alt+ArrowUp Alt+ArrowDown');
     grip.dataset['at'] = id;
-    grip.disabled = k === 0;
     const text = el('button', 'stext');
     text.type = 'button';
     text.setAttribute('aria-expanded', String(open.has(id)));
     const name = el('span', 'nm', nameOf(d));
     const dg = el('span', 'dg');
     const digest = () => {
-      const bits = d.params.slice(0, 4).map((q) => `${short(q.label)} ${fmt(q, valueIn(st, q) ?? q.def)}`);
-      const mats = materialsOf(st); // first: a long line is cut at its end
-      dg.textContent = [...mats, ...(d.multi ? [`${st.with?.length ?? 0} lands, ${valueAt(st, 'how')}`] : bits)].join(
-        ' · ',
-      );
+      dg.replaceChildren();
+      for (const m of materialsOf(st)) dg.append(dot(m), `${sentence(m)} `);
+      const said = say(st);
+      const nm = nameOf(d);
+      dg.append(said.startsWith(nm) ? said.slice(nm.length).trimStart() : said); // every phrase begins with the name, which is bold beside it
+      text.title = said;
     };
     digest();
     text.append(name, dg);
@@ -284,6 +368,23 @@ export function createLand(host: HTMLElement, page: LandPage, openDetails: () =>
       render();
     };
     head.append(grip, text);
+    const showHelp = () => {
+      open.add(id);
+      helped.add(id);
+      render();
+    };
+    if (open.has(id)) {
+      const qm = el('button', 'ico qm', '?');
+      qm.type = 'button';
+      qm.setAttribute('aria-label', `About ${nameOf(d)}`);
+      qm.setAttribute('aria-pressed', String(helped.has(id)));
+      qm.onclick = () => {
+        if (helped.has(id)) helped.delete(id);
+        else helped.add(id);
+        render();
+      };
+      head.append(qm);
+    }
     if (k > 0) {
       const sw = el('button', 'switch');
       sw.type = 'button';
@@ -299,7 +400,17 @@ export function createLand(host: HTMLElement, page: LandPage, openDetails: () =>
       head.append(sw);
     }
     if (st.off) wrap.classList.add('off');
-    drag(grip, wrap, loc, k);
+    const dragged = drag(grip, wrap, loc, k);
+    // a tap on the grip (or Enter) opens the menu; a drag moves the step
+    grip.onclick = () => {
+      if (dragged()) return;
+      const entries: [string, () => void][] = [['Change', () => chooseStep(loc, k)]];
+      if (union && union.count > 1 && k === 0)
+        entries.push(['Delete', () => removeLand(union.at, union.k, union.i, nameOf(d))]);
+      else if (k > 0) entries.push(['Delete', () => removeStep(loc, k, nameOf(d))]);
+      entries.push(['Help', showHelp]);
+      menuOf(grip, entries);
+    };
     head.onkeydown = (e) => {
       if (k === 0 || !e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
       e.preventDefault();
@@ -312,28 +423,46 @@ export function createLand(host: HTMLElement, page: LandPage, openDetails: () =>
 
     if (open.has(id)) {
       const more = el('div', 'sbody');
+      if (helped.has(id)) {
+        const help = el('p', 'help', d.help);
+        if (d.by && d.by !== 'ours') {
+          help.append(' ');
+          if (d.link) {
+            const a = el('a', '', d.by);
+            a.href = d.link;
+            a.target = '_blank';
+            a.rel = 'noopener';
+            help.append(a);
+          } else help.append(`(${d.by})`);
+        }
+        more.append(help);
+      }
+      if (st.with && d.multi) more.append(el('p', 'sum', sayLands(st.with)));
       for (const q of d.params) more.append(control(loc, k, st, q, digest));
       // what the step's result is made of; unset, it keeps the material of the land so far (a land that names none is soil)
-      const mats = row(
-        'Material',
-        chip('As before', () =>
+      const dots = el('div', 'dots');
+      const mv = el('span', 'mv', st.material ? sentence(st.material) : 'Keep');
+      for (const m of [undefined, ...MATERIALS]) {
+        const b = el('button', 'btn mdot');
+        b.type = 'button';
+        b.setAttribute('role', 'radio');
+        b.setAttribute('aria-checked', String(st.material === m));
+        b.setAttribute('aria-label', m ? sentence(m) : 'Keep the material of the land so far');
+        b.title = m ? sentence(m) : 'Keep the material of the land so far';
+        b.append(dot(m));
+        lit(b, st.material === m);
+        b.onclick = () =>
           edit((root) => {
-            delete stepAt(root, loc, k).material;
-          }),
-        ),
-        ...MATERIALS.map((m) => {
-          const b = chip(sentence(m), () =>
-            edit((root) => {
-              stepAt(root, loc, k).material = m;
-            }),
-          );
-          lit(b, st.material === m);
-          return b;
-        }),
-      );
-      mats.classList.add('wrap');
-      lit(mats.querySelector('.chip') as HTMLElement, st.material === undefined);
-      more.append(mats);
+            const s = stepAt(root, loc, k);
+            if (m) s.material = m;
+            else delete s.material;
+          });
+        dots.append(b);
+      }
+      dots.append(mv);
+      dots.setAttribute('role', 'radiogroup');
+      dots.setAttribute('aria-label', 'Material');
+      more.append(row('Material', dots));
       if (d.seeded || st.seed !== undefined) {
         const n = el('input', 'num');
         n.type = 'number';
@@ -360,29 +489,6 @@ export function createLand(host: HTMLElement, page: LandPage, openDetails: () =>
           ),
         );
       }
-      const help = el('p', 'help', d.help);
-      if (d.by && d.by !== 'ours') {
-        help.append(' ');
-        if (d.link) {
-          const a = el('a', '', d.by);
-          a.href = d.link;
-          a.target = '_blank';
-          a.rel = 'noopener';
-          help.append(a);
-        } else help.append(`(${d.by})`);
-      }
-      more.append(help);
-      const acts = row(
-        '',
-        chip('Change', () => chooseStep(loc, k)),
-      );
-      acts.classList.add('acts');
-      if (union && union.count > 1 && k === 0) {
-        acts
-          .querySelector('.ctl')
-          ?.append(chip('Delete land', () => removeLand(union.at, union.k, union.i, nameOf(d))));
-      } else if (k > 0) acts.querySelector('.ctl')?.append(chip('Delete', () => removeStep(loc, k, nameOf(d))));
-      more.append(acts);
       // a merge's other lands
       if (st.with && !d.multi) more.append(landRows([...loc, k, 'with', 0], depth + 1));
       if (st.with && d.multi) {
@@ -418,7 +524,9 @@ export function createLand(host: HTMLElement, page: LandPage, openDetails: () =>
 
   // ---- the grip: drag a step to another place in its own land (the source stays first) ----
   const drag = (grip: HTMLElement, wrap: HTMLElement, loc: Loc, k: number) => {
+    let moved = false; // the last press was a drag, so its click is no tap
     grip.onpointerdown = (e) => {
+      moved = false;
       if (e.button || k === 0) return;
       e.preventDefault();
       const sibs = [...(wrap.parentElement?.children ?? [])].filter((c) =>
@@ -430,6 +538,7 @@ export function createLand(host: HTMLElement, page: LandPage, openDetails: () =>
       wrap.classList.add('lift');
       const move = (m: PointerEvent) => {
         const dy = m.clientY - y0;
+        if (Math.abs(dy) > 4) moved = true;
         const mid = (rects[k]?.top ?? 0) + (rects[k]?.height ?? 0) / 2 + dy;
         to = clamp(
           sibs.reduce(
@@ -453,6 +562,7 @@ export function createLand(host: HTMLElement, page: LandPage, openDetails: () =>
       addEventListener('pointerup', up);
       addEventListener('pointercancel', up);
     };
+    return () => moved;
   };
   const moveStep = (loc: Loc, k: number, to: number) =>
     edit((root) => {

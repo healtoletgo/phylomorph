@@ -950,44 +950,109 @@
       transition: none;
       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
     }
+    .step {
+      border-left: 3px solid var(--mat, transparent); /* the step's material, through all that is inside it */
+    }
+    .landrows {
+      --rowh: 32px; /* one line of the editor */
+    }
+    @media (pointer: coarse) {
+      .landrows {
+        --rowh: 44px;
+      }
+    }
     .step.off .stext {
       opacity: 0.5;
     }
     .row.srowh {
-      grid-template-columns: var(--tap) 1fr auto;
+      grid-template-columns: var(--rowh) 1fr auto auto;
       column-gap: 2px;
+      min-height: var(--rowh);
+      position: relative;
+    }
+    .row.srowh .ico {
+      width: var(--rowh);
+      height: var(--rowh);
     }
     .grip {
       font-size: 20px;
       touch-action: none;
       cursor: grab;
     }
-    .grip:disabled {
-      opacity: 0.25;
-      cursor: default;
+    .qm {
+      font-size: 14px;
+      color: var(--dim);
+    }
+    .qm[aria-pressed="true"] {
+      color: var(--acc);
     }
     .stext {
       display: flex;
-      flex-direction: column;
-      align-items: flex-start;
+      align-items: baseline;
+      gap: 8px;
       min-width: 0;
-      min-height: var(--tap);
-      justify-content: center;
+      min-height: var(--rowh);
+      align-self: stretch;
       border: 0;
       background: transparent;
       text-align: left;
       padding: 0 4px;
+      color: inherit;
     }
     .stext .nm {
       font-size: 14px;
+      font-weight: 600;
+      flex: none;
+      align-self: center;
     }
     .stext .dg {
-      font-size: 11px;
+      font-size: 12px;
       color: var(--dim);
-      max-width: 100%;
+      min-width: 0;
+      flex: 1;
+      align-self: center;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+    .swatch {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 4px;
+      vertical-align: -1px;
+      box-shadow: inset 0 0 0 1px var(--line);
+    }
+    .swatch.keep {
+      background: transparent;
+      border: 1.5px solid var(--dim);
+      box-shadow: none;
+    }
+    .menu {
+      position: absolute;
+      z-index: 5;
+      left: var(--rowh);
+      top: 100%;
+      display: flex;
+      flex-direction: column;
+      min-width: 120px;
+      padding: 4px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      /* the glass three deep: a blur does not reach through the sheet's own, so the layers make it solid */
+      background:
+        linear-gradient(var(--glass), var(--glass)), linear-gradient(var(--glass), var(--glass)), var(--glass);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    }
+    .menu .btn {
+      justify-content: flex-start;
+      height: var(--rowh);
+      border: 0;
+      background: transparent;
+    }
+    .menu .btn:hover {
+      background: var(--glass-hi);
     }
     .switch {
       width: 40px;
@@ -1022,37 +1087,128 @@
       transform: translateX(16px);
     }
     .sbody {
-      padding: 0 0 8px var(--tap);
+      padding: 0 0 6px var(--rowh);
       display: flex;
       flex-direction: column;
-      gap: 2px;
     }
-    .srow {
-      display: grid;
-      grid-template-columns: 1fr auto auto;
-      column-gap: 8px;
-      align-items: center;
+    .sbody .row:not(.srowh) {
+      grid-template-columns: 88px 1fr;
+      min-height: var(--rowh);
     }
+    .sbody .row .lab,
     .srow .lab {
       font-size: 13px;
     }
-    .srow output {
-      font-variant-numeric: tabular-nums;
+    .sbody .row .ctl {
+      justify-content: flex-start;
+    }
+    .srow {
+      display: grid;
+      grid-template-columns: 88px 1fr auto;
+      column-gap: 8px;
+      align-items: center;
+      min-height: var(--rowh);
+    }
+    .srow .val {
+      height: var(--rowh);
+      padding: 0;
+      min-width: 48px;
+      text-align: right;
+      border: 0;
+      background: transparent;
       color: var(--dim);
+      font: inherit;
       font-size: 12px;
+      font-variant-numeric: tabular-nums;
     }
-    .srow .one,
+    .sbody input[type="range"] {
+      height: var(--rowh);
+    }
     .srow .dual {
-      grid-column: 1 / -1;
-      grid-row: 2;
+      position: relative;
+      height: var(--rowh);
     }
-    .srow .dual input + input {
-      margin-top: -10px;
+    .srow .dual::before {
+      content: "";
+      position: absolute;
+      left: 9px;
+      right: 9px;
+      top: 50%;
+      height: 3px;
+      margin-top: -1.5px;
+      border-radius: 2px;
+      background: var(--trk);
+    }
+    .srow .dual input {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    .srow .dual input::-webkit-slider-runnable-track {
+      background: transparent;
+    }
+    .srow .dual input::-moz-range-track,
+    .srow .dual input::-moz-range-progress {
+      background: transparent;
+    }
+    .srow .dual input::-webkit-slider-thumb {
+      pointer-events: auto;
+    }
+    .srow .dual input::-moz-range-thumb {
+      pointer-events: auto;
+    }
+    .seg {
+      display: flex;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .seg .btn {
+      border: 0;
+      border-radius: 0;
+      height: calc(var(--rowh) - 4px);
+      padding: 0 12px;
+    }
+    .sbody .pick {
+      height: calc(var(--rowh) - 4px);
+      padding: 0 8px;
+    }
+    .dots {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+    }
+    .dots .mdot {
+      width: calc(var(--rowh) - 4px);
+      height: calc(var(--rowh) - 4px);
+      padding: 0;
+      justify-content: center;
+      border-radius: 50%;
+      background: transparent;
+    }
+    .dots .mdot.on {
+      box-shadow: 0 0 0 2px var(--acc) inset;
+    }
+    .dots .mdot .swatch {
+      width: 16px;
+      height: 16px;
+      margin: 0;
+    }
+    .dots .mv {
+      margin-left: 6px;
+      font-size: 12px;
+      color: var(--dim);
+    }
+    .sbody .sum {
+      margin: 0;
+      font-size: 12px;
+      color: var(--dim);
     }
     .sbody .help {
       font-size: 12px;
       color: var(--dim);
-      margin: 2px 0;
+      margin: 2px 0 4px;
     }
     .sbody .help a {
       color: var(--fg);

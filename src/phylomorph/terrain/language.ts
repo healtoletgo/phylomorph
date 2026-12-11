@@ -18,6 +18,8 @@ export type Num<N extends string = string> = {
   step: number;
   polar?: 'ring' | 'sector';
   length?: true;
+  /** the value at which the test this number sets is off (a replace's 90 degrees and 8000 m): the page says "Off" there and the phrase leaves the test out */
+  off?: number;
 };
 /** one of a few words; the piece reads its index in `options` */
 export type Choice<N extends string = string, O extends string = string> = {
@@ -289,8 +291,8 @@ export const OPS = {
     link: '',
     help: 'Use the other land where this land is steeper than slope (degrees), or higher than height (metres), with a soft edge (how mix), or add the other land there (how sum). 90 degrees and 8000 m turn a test off.',
     params: [
-      num('slope', 'slope (degrees)', 27, 0, 90, 1),
-      num('height', 'height (m)', 8000, -4000, 8000, 1),
+      { ...num('slope', 'slope (degrees)', 27, 0, 90, 1), off: 90 },
+      { ...num('height', 'height (m)', 8000, -4000, 8000, 1), off: 8000 },
       num('softness', 'softness', 0.2, 0.01, 1, 0.01),
       choice('how', 'how', 'mix', ['mix', 'sum']),
     ],
@@ -355,3 +357,107 @@ export const setValue = (st: Step, q: Param, v: Value): void => {
 };
 export const landName = (list: Land): string =>
   list.map((st) => st.op + (st.with ? ` (${st.with.map(landName).join(' | ')})` : '')).join(' > ');
+
+// ---- saying a land in plain words (the sheet's rows; pure) ----
+const unitOf = (q: Param): string => (/\bm\)/.test(q.label) ? ' m' : /degrees/.test(q.label) ? '°' : '');
+const digits = (q: Num) => (String(q.step).split('.')[1] ?? '').length;
+const minus = (x: number, q: Num) => String(+x.toFixed(Math.max(2, digits(q)))).replace('-', '−');
+const numQ = (op: Op, n: string): Num => {
+  const q = OPS[op].params.find((p) => p.n === n);
+  if (q?.kind !== 'num') throw new Error(`language: ${op} has no number ${n}`);
+  return q;
+};
+const choiceQ = (op: Op, n: string): Choice => {
+  const q = OPS[op].params.find((p) => p.n === n);
+  if (q?.kind !== 'choice') throw new Error(`language: ${op} has no choice ${n}`);
+  return q;
+};
+/** a number of a step with its unit, the param's default when the step holds none: "150–210 m", "30°", "0.5" */
+const sayNum = (st: Step, q: Num): string => {
+  const v = valueIn(st, q) ?? q.def;
+  return (isRange(v) ? `${minus(v[0], q)}–${minus(v[1], q)}` : minus(v, q)) + unitOf(q);
+};
+const HOW: Record<string, string> = { max: 'highest wins', min: 'lowest wins', sum: 'added', mean: 'averaged' };
+
+/** one plain phrase for a step, its values in words: one template per op; a test that is off is left out; the step's material is shown beside it by the row */
+export function say(st: Step): string {
+  const q = (k: string) => numQ(st.op, k);
+  const n = (k: string) => sayNum(st, q(k));
+  const w = (k: string) => valueIn(st, choiceQ(st.op, k)) ?? choiceQ(st.op, k).def;
+  const how = () => HOW[w('how')] ?? w('how');
+  const out = () => `${n('distance')} out at ${n('angle')}`;
+  const val = (k: string) => Number(valueIn(st, q(k)) ?? q(k).def);
+  switch (st.op) {
+    case 'noise': {
+      const extra = ['ridge', 'damping', 'warp', 'peaks'].filter((k) => val(k) > 0).map((k) => `, ${k} ${n(k)}`);
+      return `Noise ${n('height')} high, ${n('scale')} features, ${n('octaves')} octaves, ${w('type')}${extra.join('')}`;
+    }
+    case 'cone':
+      return `Cone ${n('radius')} radius, ${n('height')} high, ${out()}`;
+    case 'flat':
+      return `Flat at ${n('level')}`;
+    case 'island':
+      return `Island ${n('radius')} radius, ${n('height')} high, falloff ${n('falloff')}, ${out()}`;
+    case 'cells':
+      return `Cells (${w('mode')}) ${n('scale')} across, ${n('height')} high${val('octaves') > 1 ? `, ${n('octaves')} octaves` : ''}`;
+    case 'gullies':
+      return `Gullies ${n('depth')} deep, widest ${n('scale')}${val('slope') > 0 ? `, on slopes over ${n('slope')}` : ''}`;
+    case 'curve':
+      return `Curve: power ${n('power')}, contrast ${n('contrast')}, about ${n('height')}`;
+    case 'terraces':
+      return `Terraces ${n('height')} tall, softness ${n('softness')}`;
+    case 'blur':
+      return `Blur ${n('radius')}`;
+    case 'sharpen':
+      return `Sharpen ${n('radius')}, amount ${n('amount')}`;
+    case 'round':
+      return `Round off peaks narrower than ${n('radius')}, amount ${n('amount')}`;
+    case 'blend':
+      return `Blend with the other land, weight ${n('weight')}`;
+    case 'detail':
+      return `Detail from the other land, finer than ${n('cutoff')}, strength ${n('strength')}`;
+    case 'regions':
+      return `Regions of ${n('cell')}, balance ${n('balance')}, edge softness ${n('softness')}`;
+    case 'union':
+      return `Union of ${st.with?.length ?? 0} lands, ${how()}`;
+    case 'scatter':
+      return `Scatter copies of the other land ${n('spacing')} apart, evenness ${n('evenness')}, ${how()}`;
+    case 'multiply':
+      return `Multiply by the other land, strength ${n('strength')}`;
+    case 'mask':
+      return `Mask by the other land, strength ${n('strength')}`;
+    case 'carve':
+      return `Carve in the other land, depth ${n('depth')}`;
+    case 'replace': {
+      const tests = [
+        ...(val('slope') === q('slope').off ? [] : [`steeper than ${n('slope')}`]),
+        ...(val('height') === q('height').off ? [] : [`above ${n('height')}`]),
+      ];
+      return tests.length
+        ? `Replace where ${tests.join(' or ')}${w('how') === 'sum' ? ', added' : ''}`
+        : 'Replace nowhere (both tests off)';
+    }
+    case 'warp':
+      return `Warp by the other land's slopes, ${n('strength')}`;
+  }
+}
+
+/** a summary of several lands (a union's or a scatter's): "15 lands: cones, 0–1000 m out, 1.7–105 m high" */
+export function sayLands(lands: readonly Land[]): string {
+  const firsts = lands.map((l) => l[0]).filter((s): s is Step => !!s);
+  const ops = [...new Set(firsts.map((s) => s.op))];
+  const head = `${lands.length} land${lands.length === 1 ? '' : 's'}`;
+  const op = ops[0];
+  if (ops.length !== 1 || (op !== 'cone' && op !== 'island')) return `${head}: ${ops.join(', ')}`;
+  const span = (k: string): string => {
+    const q = numQ(op, k);
+    const xs = firsts.flatMap((s) => {
+      const v = valueIn(s, q) ?? q.def;
+      return isRange(v) ? [...v] : [v];
+    });
+    const lo = Math.min(...xs);
+    const hi = Math.max(...xs);
+    return (lo === hi ? minus(lo, q) : `${minus(lo, q)}–${minus(hi, q)}`) + unitOf(q);
+  };
+  return `${head}: ${op}s, ${span('distance')} out, ${span('height')} high`;
+}
