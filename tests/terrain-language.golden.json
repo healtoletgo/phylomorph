@@ -1,362 +1,4 @@
 {
-  "preset: Hill in the middle of mountains": {
-    "config": {
-      "land": [
-        {
-          "op": "flat",
-          "level": 0
-        },
-        {
-          "op": "scatter",
-          "seed": 1,
-          "spacing": 305,
-          "evenness": 0,
-          "how": "max",
-          "softness": 0.02,
-          "with": [
-            [
-              {
-                "op": "cone",
-                "seed": 0,
-                "radius": [150, 210],
-                "height": [126.7, 396]
-              }
-            ]
-          ]
-        },
-        {
-          "op": "blur",
-          "radius": 12
-        },
-        {
-          "op": "curve",
-          "power": 1.4,
-          "contrast": 1.1,
-          "height": 396
-        },
-        {
-          "op": "gullies",
-          "seed": 0,
-          "scale": 150,
-          "octaves": 6,
-          "gain": 0.5,
-          "depth": 15.84,
-          "sharpness": 0.6,
-          "branching": 0.6,
-          "slope": 3
-        },
-        {
-          "op": "round",
-          "radius": 9,
-          "amount": 1
-        },
-        {
-          "op": "multiply",
-          "strength": 1,
-          "with": [
-            [
-              {
-                "op": "flat",
-                "level": 1
-              },
-              {
-                "op": "carve",
-                "depth": 1,
-                "with": [
-                  [
-                    {
-                      "op": "island",
-                      "distance": 0,
-                      "angle": 0,
-                      "radius": 2500,
-                      "falloff": 0.5,
-                      "height": 1
-                    }
-                  ]
-                ]
-              }
-            ]
-          ]
-        },
-        {
-          "op": "union",
-          "how": "sum",
-          "softness": 0,
-          "with": [
-            [
-              {
-                "op": "cone",
-                "distance": 0,
-                "angle": 0,
-                "radius": 150,
-                "height": 70
-              },
-              {
-                "op": "blur",
-                "radius": 8
-              }
-            ],
-            [
-              {
-                "op": "noise",
-                "seed": 11,
-                "type": "gradient",
-                "scale": 70,
-                "octaves": 10,
-                "gain": 0.65,
-                "height": 3
-              },
-              {
-                "op": "multiply",
-                "strength": 1,
-                "with": [
-                  [
-                    {
-                      "op": "island",
-                      "distance": 0,
-                      "angle": 0,
-                      "radius": 1300,
-                      "falloff": 1,
-                      "height": 1
-                    }
-                  ]
-                ]
-              }
-            ]
-          ]
-        },
-        {
-          "op": "replace",
-          "slope": 30,
-          "height": 8000,
-          "softness": 0.2,
-          "how": "sum",
-          "with": [
-            [
-              {
-                "op": "cells",
-                "mode": "blocks",
-                "seed": 3,
-                "scale": 1.5,
-                "jitter": 1,
-                "sharpness": 0.9,
-                "octaves": 2,
-                "gain": 0.25,
-                "height": 0.8,
-                "material": "rock"
-              }
-            ]
-          ]
-        },
-        {
-          "op": "replace",
-          "slope": 90,
-          "height": 118,
-          "softness": 0.2,
-          "how": "sum",
-          "with": [
-            [
-              {
-                "op": "flat",
-                "level": 0,
-                "material": "snow"
-              }
-            ]
-          ]
-        }
-      ],
-      "sea": -100,
-      "place": {
-        "distance": 0,
-        "angle": 0
-      },
-      "time": 17.5,
-      "seed": 0,
-      "date": "2026-03-21",
-      "lat": 40,
-      "journey": 0
-    },
-    "view": {
-      "yaw": 0,
-      "pitch": 0
-    },
-    "notes": [],
-    "compile": {
-      "notes": [
-        "scatter: capped at 2000 copies",
-        "tail: the noise of seed 11 (70 m down to 0.137 m) is the land's last step summed under a mask: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m)",
-        "tail: the cells of seed 3 (1.5 m down to 0.75 m) is summed where the land is steep or high: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m), where the level above is steep or high"
-      ],
-      "reach": 258,
-      "passes": 11,
-      "hash": "6bc8fdd91e9386512913bb4b450b83adebeba099"
-    }
-  },
-  "preset: Hill in the middle of an ocean": {
-    "config": {
-      "land": [
-        {
-          "op": "flat",
-          "level": 0
-        },
-        {
-          "op": "union",
-          "how": "sum",
-          "softness": 0,
-          "with": [
-            [
-              {
-                "op": "cone",
-                "distance": 0,
-                "angle": 0,
-                "radius": 150,
-                "height": 70
-              },
-              {
-                "op": "blur",
-                "radius": 8
-              }
-            ],
-            [
-              {
-                "op": "noise",
-                "seed": 11,
-                "type": "gradient",
-                "scale": 70,
-                "octaves": 10,
-                "gain": 0.65,
-                "height": 3
-              },
-              {
-                "op": "multiply",
-                "strength": 1,
-                "with": [
-                  [
-                    {
-                      "op": "island",
-                      "distance": 0,
-                      "angle": 0,
-                      "radius": 1300,
-                      "falloff": 1,
-                      "height": 1
-                    }
-                  ]
-                ]
-              }
-            ]
-          ]
-        }
-      ],
-      "sea": 25,
-      "place": {
-        "distance": 0,
-        "angle": 0
-      },
-      "time": 17.5,
-      "seed": 0,
-      "date": "2026-03-21",
-      "lat": 40,
-      "journey": 0
-    },
-    "view": {
-      "yaw": 0,
-      "pitch": 0
-    },
-    "notes": [],
-    "compile": {
-      "notes": [
-        "tail: the noise of seed 11 (70 m down to 0.137 m) is the land's last step summed under a mask: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m)"
-      ],
-      "reach": 24,
-      "passes": 3,
-      "hash": "fd33e1acf1897f4fe7b24b2d8b72da2f808e56a4"
-    }
-  },
-  "preset: Hill in the middle of a plain": {
-    "config": {
-      "land": [
-        {
-          "op": "noise",
-          "seed": 7,
-          "type": "gradient",
-          "scale": 2000,
-          "octaves": 4,
-          "gain": 0.5,
-          "height": 12
-        },
-        {
-          "op": "union",
-          "how": "sum",
-          "softness": 0,
-          "with": [
-            [
-              {
-                "op": "cone",
-                "distance": 0,
-                "angle": 0,
-                "radius": 150,
-                "height": 70
-              },
-              {
-                "op": "blur",
-                "radius": 8
-              }
-            ],
-            [
-              {
-                "op": "noise",
-                "seed": 11,
-                "type": "gradient",
-                "scale": 70,
-                "octaves": 10,
-                "gain": 0.65,
-                "height": 3
-              },
-              {
-                "op": "multiply",
-                "strength": 1,
-                "with": [
-                  [
-                    {
-                      "op": "island",
-                      "distance": 0,
-                      "angle": 0,
-                      "radius": 1300,
-                      "falloff": 1,
-                      "height": 1
-                    }
-                  ]
-                ]
-              }
-            ]
-          ]
-        }
-      ],
-      "sea": -100,
-      "place": {
-        "distance": 0,
-        "angle": 0
-      },
-      "time": 17.5,
-      "seed": 0,
-      "date": "2026-03-21",
-      "lat": 40,
-      "journey": 0
-    },
-    "view": {
-      "yaw": 0,
-      "pitch": 0
-    },
-    "notes": [],
-    "compile": {
-      "notes": [
-        "tail: the noise of seed 11 (70 m down to 0.137 m) is the land's last step summed under a mask: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m)"
-      ],
-      "reach": 24,
-      "passes": 3,
-      "hash": "14ef45402dc15f4e4cff7c9cd68496d47154d8c8"
-    }
-  },
   "preset: Meadow below the peaks": {
     "config": {
       "land": [
@@ -898,6 +540,33 @@
                   ]
                 ]
               }
+            ],
+            [
+              {
+                "op": "noise",
+                "seed": 23,
+                "type": "gradient",
+                "scale": 10,
+                "octaves": 3,
+                "gain": 0.5,
+                "height": 1
+              },
+              {
+                "op": "multiply",
+                "strength": 1,
+                "with": [
+                  [
+                    {
+                      "op": "island",
+                      "distance": 0,
+                      "angle": 0,
+                      "radius": 800,
+                      "falloff": 1,
+                      "height": 1
+                    }
+                  ]
+                ]
+              }
             ]
           ]
         },
@@ -985,11 +654,370 @@
     "compile": {
       "notes": [
         "tail: the noise of seed 11 (120 m down to 7.5 m) is the land's last step summed under a mask: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m)",
+        "tail: the noise of seed 23 (10 m down to 2.5 m) is the land's last step summed under a mask: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m)",
         "tail: the cells of seed 3 (1.5 m down to 0.75 m) is summed where the land is steep or high: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m), where the level above is steep or high"
       ],
       "reach": 962,
       "passes": 15,
-      "hash": "1830078d2bdf93e0700e6f9e46b0a8edcaa0f9fb"
+      "hash": "c70bbe3bd299e4d5488978fa16302bb73b5d7403"
+    }
+  },
+  "preset: Hill in the middle of mountains": {
+    "config": {
+      "land": [
+        {
+          "op": "flat",
+          "level": 0
+        },
+        {
+          "op": "scatter",
+          "seed": 1,
+          "spacing": 305,
+          "evenness": 0,
+          "how": "max",
+          "softness": 0.02,
+          "with": [
+            [
+              {
+                "op": "cone",
+                "seed": 0,
+                "radius": [150, 210],
+                "height": [126.7, 396]
+              }
+            ]
+          ]
+        },
+        {
+          "op": "blur",
+          "radius": 12
+        },
+        {
+          "op": "curve",
+          "power": 1.4,
+          "contrast": 1.1,
+          "height": 396
+        },
+        {
+          "op": "gullies",
+          "seed": 0,
+          "scale": 150,
+          "octaves": 6,
+          "gain": 0.5,
+          "depth": 15.84,
+          "sharpness": 0.6,
+          "branching": 0.6,
+          "slope": 3
+        },
+        {
+          "op": "round",
+          "radius": 9,
+          "amount": 1
+        },
+        {
+          "op": "multiply",
+          "strength": 1,
+          "with": [
+            [
+              {
+                "op": "flat",
+                "level": 1
+              },
+              {
+                "op": "carve",
+                "depth": 1,
+                "with": [
+                  [
+                    {
+                      "op": "island",
+                      "distance": 0,
+                      "angle": 0,
+                      "radius": 2500,
+                      "falloff": 0.5,
+                      "height": 1
+                    }
+                  ]
+                ]
+              }
+            ]
+          ]
+        },
+        {
+          "op": "union",
+          "how": "sum",
+          "softness": 0,
+          "with": [
+            [
+              {
+                "op": "cone",
+                "distance": 0,
+                "angle": 0,
+                "radius": 150,
+                "height": 70
+              },
+              {
+                "op": "blur",
+                "radius": 8
+              }
+            ],
+            [
+              {
+                "op": "noise",
+                "seed": 11,
+                "type": "gradient",
+                "scale": 70,
+                "octaves": 10,
+                "gain": 0.65,
+                "height": 3
+              },
+              {
+                "op": "multiply",
+                "strength": 1,
+                "with": [
+                  [
+                    {
+                      "op": "island",
+                      "distance": 0,
+                      "angle": 0,
+                      "radius": 1300,
+                      "falloff": 1,
+                      "height": 1
+                    }
+                  ]
+                ]
+              }
+            ]
+          ]
+        },
+        {
+          "op": "replace",
+          "slope": 30,
+          "height": 8000,
+          "softness": 0.2,
+          "how": "sum",
+          "with": [
+            [
+              {
+                "op": "cells",
+                "mode": "blocks",
+                "seed": 3,
+                "scale": 1.5,
+                "jitter": 1,
+                "sharpness": 0.9,
+                "octaves": 2,
+                "gain": 0.25,
+                "height": 0.8,
+                "material": "rock"
+              }
+            ]
+          ]
+        },
+        {
+          "op": "replace",
+          "slope": 90,
+          "height": 118,
+          "softness": 0.2,
+          "how": "sum",
+          "with": [
+            [
+              {
+                "op": "flat",
+                "level": 0,
+                "material": "snow"
+              }
+            ]
+          ]
+        }
+      ],
+      "sea": -100,
+      "place": {
+        "distance": 0,
+        "angle": 0
+      },
+      "time": 17.5,
+      "seed": 0,
+      "date": "2026-03-21",
+      "lat": 40,
+      "journey": 0
+    },
+    "view": {
+      "yaw": 0,
+      "pitch": 0
+    },
+    "notes": [],
+    "compile": {
+      "notes": [
+        "scatter: capped at 2000 copies",
+        "tail: the noise of seed 11 (70 m down to 0.137 m) is the land's last step summed under a mask: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m)",
+        "tail: the cells of seed 3 (1.5 m down to 0.75 m) is summed where the land is steep or high: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m), where the level above is steep or high"
+      ],
+      "reach": 258,
+      "passes": 11,
+      "hash": "6bc8fdd91e9386512913bb4b450b83adebeba099"
+    }
+  },
+  "preset: Hill in the middle of an ocean": {
+    "config": {
+      "land": [
+        {
+          "op": "flat",
+          "level": 0
+        },
+        {
+          "op": "union",
+          "how": "sum",
+          "softness": 0,
+          "with": [
+            [
+              {
+                "op": "cone",
+                "distance": 0,
+                "angle": 0,
+                "radius": 150,
+                "height": 70
+              },
+              {
+                "op": "blur",
+                "radius": 8
+              }
+            ],
+            [
+              {
+                "op": "noise",
+                "seed": 11,
+                "type": "gradient",
+                "scale": 70,
+                "octaves": 10,
+                "gain": 0.65,
+                "height": 3
+              },
+              {
+                "op": "multiply",
+                "strength": 1,
+                "with": [
+                  [
+                    {
+                      "op": "island",
+                      "distance": 0,
+                      "angle": 0,
+                      "radius": 1300,
+                      "falloff": 1,
+                      "height": 1
+                    }
+                  ]
+                ]
+              }
+            ]
+          ]
+        }
+      ],
+      "sea": 25,
+      "place": {
+        "distance": 0,
+        "angle": 0
+      },
+      "time": 17.5,
+      "seed": 0,
+      "date": "2026-03-21",
+      "lat": 40,
+      "journey": 0
+    },
+    "view": {
+      "yaw": 0,
+      "pitch": 0
+    },
+    "notes": [],
+    "compile": {
+      "notes": [
+        "tail: the noise of seed 11 (70 m down to 0.137 m) is the land's last step summed under a mask: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m)"
+      ],
+      "reach": 24,
+      "passes": 3,
+      "hash": "fd33e1acf1897f4fe7b24b2d8b72da2f808e56a4"
+    }
+  },
+  "preset: Hill in the middle of a plain": {
+    "config": {
+      "land": [
+        {
+          "op": "noise",
+          "seed": 7,
+          "type": "gradient",
+          "scale": 2000,
+          "octaves": 4,
+          "gain": 0.5,
+          "height": 12
+        },
+        {
+          "op": "union",
+          "how": "sum",
+          "softness": 0,
+          "with": [
+            [
+              {
+                "op": "cone",
+                "distance": 0,
+                "angle": 0,
+                "radius": 150,
+                "height": 70
+              },
+              {
+                "op": "blur",
+                "radius": 8
+              }
+            ],
+            [
+              {
+                "op": "noise",
+                "seed": 11,
+                "type": "gradient",
+                "scale": 70,
+                "octaves": 10,
+                "gain": 0.65,
+                "height": 3
+              },
+              {
+                "op": "multiply",
+                "strength": 1,
+                "with": [
+                  [
+                    {
+                      "op": "island",
+                      "distance": 0,
+                      "angle": 0,
+                      "radius": 1300,
+                      "falloff": 1,
+                      "height": 1
+                    }
+                  ]
+                ]
+              }
+            ]
+          ]
+        }
+      ],
+      "sea": -100,
+      "place": {
+        "distance": 0,
+        "angle": 0
+      },
+      "time": 17.5,
+      "seed": 0,
+      "date": "2026-03-21",
+      "lat": 40,
+      "journey": 0
+    },
+    "view": {
+      "yaw": 0,
+      "pitch": 0
+    },
+    "notes": [],
+    "compile": {
+      "notes": [
+        "tail: the noise of seed 11 (70 m down to 0.137 m) is the land's last step summed under a mask: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m)"
+      ],
+      "reach": 24,
+      "passes": 3,
+      "hash": "14ef45402dc15f4e4cff7c9cd68496d47154d8c8"
     }
   },
   "OLD0": {

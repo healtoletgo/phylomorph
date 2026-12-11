@@ -180,6 +180,15 @@ const FINE: Step = {
         with: [{ op: 'island', distance: 0, angle: 0, radius: 1300, falloff: 1, height: 1 }],
       },
     ],
+    // hummocks and tussocks: 1 m at 10 m over three octaves (to 2.5 m), in the grass's reach (fading out by 800 m; finer than a level shows, they are the relief)
+    [
+      { op: 'noise', seed: 23, type: 'gradient', scale: 10, octaves: 3, gain: 0.5, height: 1 },
+      {
+        op: 'multiply',
+        strength: 1,
+        with: [{ op: 'island', distance: 0, angle: 0, radius: 800, falloff: 1, height: 1 }],
+      },
+    ],
   ],
 };
 const hillOn = (ground: Step[]): Step[] => [...ground, { op: 'union', how: 'sum', softness: 0, lands: HILL }];

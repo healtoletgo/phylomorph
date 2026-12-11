@@ -39,8 +39,7 @@ addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && ['+', '=', '-', '_', '0'].includes(e.key)) e.preventDefault();
 });
 
-const readConfig = () =>
-  readAddress(location.hash, { ...LANDS[0]?.config, camera: { mode: 'walk', yaw: 0, pitch: 3 } });
+const readConfig = () => readAddress(location.hash, LANDS[0]?.config);
 
 const canvas = document.getElementById('c') as HTMLCanvasElement;
 const r = createRenderer(canvas, mark);
@@ -447,7 +446,7 @@ w['__ready'] = 'ready';
 // The bench (the sheet's Debug page): a fixed tour on this device, one message per stop, the numbers also in the copied report
 let benchResult: BenchResult | null = null;
 const bench = async () => {
-  const fresh = toConfig({ ...LANDS[0]?.config, camera: { mode: 'walk', yaw: 0, pitch: 3 } });
+  const fresh = toConfig(LANDS[0]?.config);
   const was = { config, view };
   /** a view of the home land: the camera as `v` says, the config as the patch says (a new world) */
   const set = (patch: Partial<Config>, v: Partial<typeof view> = {}) => {
