@@ -480,8 +480,8 @@
                           "angle": 200
                         },
                         {
-                          "distance": 190,
-                          "angle": 245
+                          "distance": 110,
+                          "angle": 265
                         },
                         {
                           "distance": 190,
@@ -749,8 +749,8 @@
                           "angle": 200
                         },
                         {
-                          "distance": 190,
-                          "angle": 245
+                          "distance": 110,
+                          "angle": 265
                         },
                         {
                           "distance": 190,
@@ -1041,8 +1041,8 @@
                           "angle": 200
                         },
                         {
-                          "distance": 190,
-                          "angle": 245
+                          "distance": 110,
+                          "angle": 265
                         },
                         {
                           "distance": 190,
@@ -1256,8 +1256,8 @@
                                 "angle": 200
                               },
                               {
-                                "distance": 190,
-                                "angle": 245
+                                "distance": 110,
+                                "angle": 265
                               },
                               {
                                 "distance": 190,
@@ -1530,7 +1530,7 @@
       ],
       "reach": 962,
       "passes": 15,
-      "hash": "f365c3fc3ca51404b02a6b19d7908db2e37b0f45"
+      "hash": "5f1f1cd0dbc8dd8c862d8942543a09a81b8cd2be"
     }
   },
   "preset: Hill in the middle of mountains": {
