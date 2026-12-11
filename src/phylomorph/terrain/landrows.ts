@@ -52,6 +52,10 @@ const stepAt = (root: Land, loc: Loc, k: number): Step => {
   return st;
 };
 const op = (st: Step): OpDef => OPS[st.op];
+/** the materials a step names, its own and those of the lands it holds, each once: what its summary shows */
+const materialsOf = (st: Step): string[] => [
+  ...new Set([...(st.material ? [st.material] : []), ...(st.with ?? []).flat().flatMap(materialsOf)]),
+];
 const short = (label: string) => sentence(label.replace(/\s*\(.*$/, ''));
 const nameOf = (d: OpDef) => sentence(d.name);
 const decimals = (q: Num) => (String(q.step).split('.')[1] ?? '').length;
@@ -267,10 +271,10 @@ export function createLand(host: HTMLElement, page: LandPage, openDetails: () =>
     const dg = el('span', 'dg');
     const digest = () => {
       const bits = d.params.slice(0, 4).map((q) => `${short(q.label)} ${fmt(q, valueIn(st, q) ?? q.def)}`);
-      if (st.material !== undefined) bits.push(st.material);
-      dg.textContent = d.multi
-        ? `${st.with?.length ?? 0} lands, ${valueAt(st, 'how')}${st.material ? ` · ${st.material}` : ''}`
-        : bits.join(' · ');
+      const mats = materialsOf(st); // first: a long line is cut at its end
+      dg.textContent = [...mats, ...(d.multi ? [`${st.with?.length ?? 0} lands, ${valueAt(st, 'how')}`] : bits)].join(
+        ' · ',
+      );
     };
     digest();
     text.append(name, dg);
