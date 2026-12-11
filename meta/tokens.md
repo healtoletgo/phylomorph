@@ -106,3 +106,4 @@
 | 2026-12-10 | builder | preset Meadow below the peaks, round 3 (ridge relief, smoother meadow; heights measured) | 66,503 | 25 calls |
 | 2026-12-10 | orin | review: presets carry sky, when, view (Scene row) | 25,370 | 3 calls |
 | 2026-12-10 | builder | Scene row: presets are partial configs; meadow carries its sky, when, view | 81,833 | 28 calls |
+| 2026-12-10 | builder | meadow preset as rings (hillocks, hills, ridge, range all round) | 64,203 | 18 calls |
