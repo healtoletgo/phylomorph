@@ -139,3 +139,4 @@
 | 2026-12-11 | builder | river water: wind ripples, bank waves, current (config m/s, flow along found courses), bed through the shallows | 165,650 | 84 calls |
 | 2026-12-11 | general-purpose | water research (web) | 88,189 | 34 calls |
 | 2026-12-11 | runner | water research into docs/phylomorph/water.html | 78,146 | 7 calls |
+| 2026-12-11 | builder | water round A: filtered wave normals, Beer-Lambert depth colour, 8 wind waves, displaced water line | 169,309 | 82 calls |
