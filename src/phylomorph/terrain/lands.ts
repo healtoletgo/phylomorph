@@ -218,7 +218,7 @@ const passed = (land: Step[]): Step[] => [
   { op: 'union', how: 'max', softness: 0, lands: [[{ op: 'flat', level: MEADOW }]] },
 ];
 /** the channel: a trench cut into the meadow along the course, not laid on it, to a level bed (a river's water is level, so its trench is cut to a level, not to a depth under the ground).
- * The land is the lowest of itself and a channel land: a level bed 4 m below the meadow's 0 out to 42 m either side of the course, walls rising from it over 14 m to 4 m (about 47 degrees
+ * The land is the lowest of itself and a channel land: a level bed 4 m below the meadow's 0 out to 42 m either side of the course, walls rising from it over 14 m to 4 m (about 50 degrees (radius 50.4 m, falloff 0.167)
  * at the water, 51 where they meet the meadow: bare, the meadow's rock takes slopes over 30), and outside the corridor a land rising to 8 km (inside it 10 m down, under the bed), so nothing but
  * the channel is cut; softly (1 m), for a rounded lip. The sea, 2.2 m below the meadow, stands in it some 92 m wide (Shawn: wider again), under banks about 2 m high */
 const CHANNEL: Step = {
@@ -228,7 +228,7 @@ const CHANNEL: Step = {
   lands: [
     [
       { op: 'flat', level: 4 },
-      { op: 'carve', depth: 1, with: [{ ...RIVER, radius: 56, falloff: 0.25, height: 8 }] },
+      { op: 'carve', depth: 1, with: [{ ...RIVER, radius: 50.4, falloff: 0.167, height: 8 }] },
       {
         op: 'union',
         how: 'max',

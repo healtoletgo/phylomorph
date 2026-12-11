@@ -1213,8 +1213,8 @@
                           }
                         ]
                       ],
-                      "radius": 56,
-                      "falloff": 0.25,
+                      "radius": 50.4,
+                      "falloff": 0.167,
                       "height": 8
                     }
                   ]
@@ -1528,9 +1528,9 @@
         "tail: the cells of seed 3 (1.5 m down to 0.75 m) is summed where the land is steep or high: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m), where the level above is steep or high",
         "the noise of seed 23 makes sizes down to 1.5 m, but it is not in the land's tail (a sum of noise under a mask or a test as the last steps): below 1.95 m it is not drawn"
       ],
-      "reach": 962,
+      "reach": 710,
       "passes": 15,
-      "hash": "03e71c80ffd4d27dd88590162e7fb04a8f06b696"
+      "hash": "9608cf0dfa6c21dc848149f45d1ebef63b7ccd42"
     }
   },
   "preset: Hill in the middle of mountains": {
@@ -1721,9 +1721,9 @@
         "tail: the noise of seed 11 (70 m down to 0.137 m) is the land's last step summed under a mask: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m)",
         "tail: the cells of seed 3 (1.5 m down to 0.75 m) is summed where the land is steep or high: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m), where the level above is steep or high"
       ],
-      "reach": 258,
+      "reach": 90,
       "passes": 11,
-      "hash": "6bc8fdd91e9386512913bb4b450b83adebeba099"
+      "hash": "620ce7d444371c30028c04d566c3e7e5467b7a82"
     }
   },
   "preset: Hill in the middle of an ocean": {
@@ -2115,9 +2115,9 @@
         "scatter: copies of this land reach 880 m",
         "scatter: capped at 2000 copies"
       ],
-      "reach": 870,
+      "reach": 702,
       "passes": 17,
-      "hash": "b89e2e75970fe758b4ade2f8927774da561b2c57"
+      "hash": "965913d9ba9bd93908f970fdf27d9492991acc36"
     }
   },
   "OLD3": {
@@ -2173,9 +2173,9 @@
     ],
     "compile": {
       "notes": [],
-      "reach": 90,
+      "reach": 6,
       "passes": 3,
-      "hash": "4d17a2cd102b8dbf6f670723a99ec5d665f93015"
+      "hash": "3b1759dbb25f7cd4036cbb9beaebb63cba58b87e"
     }
   },
   "OLD4": {
@@ -2214,9 +2214,9 @@
     ],
     "compile": {
       "notes": [],
-      "reach": 90,
+      "reach": 6,
       "passes": 3,
-      "hash": "a694338668e76a4323c3804e400df6dc322a4c43"
+      "hash": "dc92940fe3330b953f1476e9284f724333984d24"
     }
   },
   "OLD5": {
@@ -2609,9 +2609,9 @@
         "the cells of seed 3 makes sizes down to 0.125 m, but it is not in the land's tail (a sum of cells under a mask or a test as the last steps): below 1.95 m it is not drawn",
         "the cells of seed 0 makes sizes down to 0.1 m, but it is not in the land's tail (a sum of cells under a mask or a test as the last steps): below 1.95 m it is not drawn"
       ],
-      "reach": 180,
+      "reach": 12,
       "passes": 5,
-      "hash": "1ceca4d7a4555f7a94ddf180f885e54b7e32ca40"
+      "hash": "34024e17d45550770e7b309d11f68c0041f12c3d"
     }
   }
 }

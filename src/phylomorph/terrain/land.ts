@@ -560,7 +560,7 @@ export function compile(land: Land, texel = 1000 / 1024): Compiled {
         const [u] = uniformsOf(st);
         if (depth === 1 && k >= tailFrom && st.how === 'sum') tailPieces.push({ f, test: u });
         const a = baked();
-        const v = blurred(a, '30.0', 30);
+        const v = blurred(a, '2.0', 2); // the slope is judged over 2 m (a bank of 5 m is steep; a blur of 30 m flattened it under the test)
         body.push(
           `{ float e = footprint; vec2 g = vec2(${v}(xz + vec2(e, 0.0)) - ${v}(xz - vec2(e, 0.0)), ${v}(xz + vec2(0.0, e)) - ${v}(xz - vec2(0.0, e))) / (2.0 * e);`,
           `  float deg = degrees(atan(length(g))), ws = 1.0 + ${u}[2] * 30.0, wh = 1.0 + ${u}[2] * 120.0;`,
