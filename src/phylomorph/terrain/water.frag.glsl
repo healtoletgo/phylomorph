@@ -8,12 +8,8 @@ in vec3 vP;
 uniform sampler2D uStars; // the sky's stars as drawn this frame, at its target's pixels
 uniform vec4 uStarCam; // that target's camera: yaw, pitch, fov, aspect
 out vec4 o;
-uniform float uCurrent; // the water's speed along the courses, m/s (0: still)
-uniform int uCourseN; // the points of the courses (mesh.ts setCurrent): x, z, and z = 1 where a course begins
-uniform vec3 uCourse[100];
 
 vec2 waveSlope(vec2 p, vec2 k, float a, float w, float t) { return a * k * cos(dot(k, p) - w * t); }
-vec3 waveSlopeHeight(vec2 p, vec2 k, float a, float w, float t) { float ph = dot(k, p) - w * t; return vec3(a * k * cos(ph), a * sin(ph)); }
 float hash21w(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vnoiseW(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash21w(i), hash21w(i + vec2(1, 0)), f.x), mix(hash21w(i + vec2(0, 1)), hash21w(i + vec2(1, 1)), f.x), f.y); }
 
@@ -35,23 +31,10 @@ vec3 stars(vec3 rd, float pxAng) {
   return starLight(rd, real, h, gate, uBortle, uMilkyWay, uT, pxAng, true, wide, mwGate);
 }
 
-// The water's velocity at p (m/s): along the nearest course, first point to last, at the scene's current; fading out beyond a couple of hundred metres of any course
-vec2 flowAt(vec2 p) {
-  float best = 1e9;
-  vec2 tg = vec2(1.0, 0.0);
-  for (int i = 1; i < 100; i++) {
-    if (i >= uCourseN) break;
-    if (uCourse[i].z > 0.5) continue;
-    vec2 a = uCourse[i - 1].xy, d = uCourse[i].xy - a, q = p - a;
-    float l = length(q - d * clamp(dot(q, d) / max(dot(d, d), 1e-6), 0.0, 1.0));
-    if (l < best) { best = l; tg = d; }
-  }
-  return normalize(tg) * uCurrent * (1.0 - smoothstep(120.0, 250.0, best));
-}
-
 // Capillary ripples: two octaves of value noise stretched across the wind, drifting downwind; the slope by differences. Each octave is shown only as far as the pixel's footprint (metres) resolves it
-vec2 ripples(vec2 p, float t, vec2 wdir, vec2 wperp, float fpm, float amp) {
+vec2 ripples(vec2 p, float t, vec2 wdir, vec2 wperp, float fpm, float amp, out float lost) {
   vec2 s = vec2(0.0);
+  lost = 0.0;
   for (int o = 0; o < 2; o++) {
     float size = o == 0 ? 0.9 : 0.4, sp = 0.25 + 0.5 * uWind;
     vec2 st = vec2(size * 1.8, size);
@@ -59,13 +42,17 @@ vec2 ripples(vec2 p, float t, vec2 wdir, vec2 wperp, float fpm, float amp) {
     const float e = 0.3;
     float ga = (vnoiseW(q + vec2(e, 0)) - vnoiseW(q - vec2(e, 0))) / (2.0 * e * st.x);
     float gc = (vnoiseW(q + vec2(0, e)) - vnoiseW(q - vec2(0, e))) / (2.0 * e * st.y);
-    s += (wdir * ga + wperp * gc) * size * (1.0 - smoothstep(0.3, 0.9, fpm / size)) * (o == 0 ? 1.0 : 0.7);
+    float shown = 1.0 - smoothstep(0.3, 0.9, fpm / size), w = o == 0 ? 1.0 : 0.7;
+    s += (wdir * ga + wperp * gc) * size * shown * w;
+    lost += 0.12 * w * w * (1.0 - shown * shown); // about the octave's slope variance (its rms slope is about 0.35 of its amplitude), less what the pixel resolves
   }
+  lost *= amp * amp;
   return s * amp;
 }
 
-// the surface's slope at world place p (m): the swell and chop of the wind (as before, in the library's unit), and the ripples at `pr`; `crest` is the chop's foam signal
-vec2 surf(vec2 p, vec2 pr, float t, float dist, float fpm, float gk, float chb, vec2 wdir, vec2 wperp, float rippleAmp, out float crest) {
+// the surface's slope at world place p (m): the swell, the wind's waves (waves.glsl: 5 cm to a few metres, as far as the pixel resolves them) and the ripples at `pr`; `crest` is the waves' foam signal,
+// `lost` the slope variance the pixel cannot resolve (it roughens the reflection)
+vec2 surf(vec2 p, vec2 pr, float t, float dist, float fpm, float U, float rippleAmp, vec2 wdir, vec2 wperp, out float crest, out float lost) {
   const float EYEH = 1.6;
   vec2 wp = p / EYEH, slope = vec2(0.0);
   float calm = smoothstep(0.0, 0.12, uWind); // the swell is the wind's: still air, a mirror (rain's drops roughen it below)
@@ -73,17 +60,12 @@ vec2 surf(vec2 p, vec2 pr, float t, float dist, float fpm, float gk, float chb, 
   slope += waveSlope(wp, wdir * 0.157, 0.60 * sw, 0.9802, t);
   slope += waveSlope(wp, (wdir * 0.94 + wperp * 0.34) * 0.233, 0.30 * sw, 1.1996, t);
   slope += waveSlope(wp, (wdir * 0.88 - wperp * 0.48) * 0.105, 0.50 * sw, 0.8008, t);
-  float ch = chb * gk * (1.0 - smoothstep(20.0, 60.0, dist));
-  crest = 0.0;
-  if (ch > 0.001) {
-    vec3 c = waveSlopeHeight(wp, (wdir * 0.62 + wperp * 0.78) * 2.09, 0.030 * ch, 3.580, t)
-           + waveSlopeHeight(wp, (wdir * 0.71 - wperp * 0.71) * 3.14, 0.018 * ch, 4.390, t)
-           + waveSlopeHeight(wp, (wdir * 0.97 + wperp * 0.26) * 1.40, 0.045 * ch, 2.930, t);
-    slope += c.xy;
-    float front = max(-dot(c.xy, wdir) / (0.140 * ch), 0.0);
-    crest = (c.z / (0.093 * ch) + 0.5 * front) / 1.5 * (ch / chb);
+  slope += windWaves(p, t, U, fpm, lost, crest).xy;
+  if (rippleAmp > 0.0) {
+    float rl;
+    slope += ripples(pr, t, wdir, wperp, fpm, rippleAmp, rl) * (1.0 - smoothstep(60.0, 160.0, dist));
+    lost += rl;
   }
-  if (rippleAmp > 0.0) slope += ripples(pr, t, wdir, wperp, fpm, rippleAmp) * (1.0 - smoothstep(60.0, 160.0, dist));
   return slope;
 }
 
@@ -119,7 +101,7 @@ void main() {
 
   // the wind's roughness and the current
   float windy = smoothstep(0.0, 0.25, uWind);
-  float chb = max((0.35 + 0.65 * uWind) * smoothstep(0.0, 0.1, uWind), 0.35 * step(0.001, uRain) + 0.9 * uRain);
+  float U = seaSpeed(gust); // the wind's speed here, m/s: the waves' spectrum (waves.glsl)
   float catspaw = 0.15 + 0.85 * smoothstep(0.3, 0.75, gust); // the gusts' patches are rough, the lulls between them nearly smooth
   float rippleAmp = 0.22 * max(windy * catspaw, 0.5 * uRain);
   vec2 fv = uCurrent > 0.0 ? flowAt(vXZ) : vec2(0.0);
@@ -130,7 +112,7 @@ void main() {
   rippleAmp *= 1.0 + 1.5 * shed + 2.0 * shed * into;
   rippleAmp = max(rippleAmp, 0.03 * smoothstep(0.0, 0.5, fl)); // a current alone ruffles the water a little
 
-  float crest = 0.0, crestB = 0.0;
+  float crest = 0.0, crestB = 0.0, lost = 0.0, lostB = 0.0;
   vec2 slope;
   float wA = 1.0, wB = 0.0; // the two phases of the flow map (a pattern carried by a field that changes with place stretches, so it is carried a short way, twice, half a period apart, and faded across the reset)
   const float PERIOD = 3.0;
@@ -143,13 +125,14 @@ void main() {
     wB = 1.0 - wA;
     offA = fv * PERIOD * ph0;
     offB = fv * PERIOD * ph1;
-    slope = surf(vXZ - offA, vXZ - offA + boil, t, dist, fpm, gk, chb, wdir, wperp, rippleAmp, crest);
-    vec2 slopeB = surf(vXZ - offB, vXZ - offB + boil, t, dist, fpm, gk, chb, wdir, wperp, rippleAmp, crestB);
+    slope = surf(vXZ - offA, vXZ - offA + boil, t, dist, fpm, U, rippleAmp, wdir, wperp, crest, lost);
+    vec2 slopeB = surf(vXZ - offB, vXZ - offB + boil, t, dist, fpm, U, rippleAmp, wdir, wperp, crestB, lostB);
     float norm = inversesqrt(wA * wA + wB * wB); // two unrelated patterns blended: restore the contrast the blend takes
     slope = (slope * wA + slopeB * wB) * norm;
     crest = (crest * wA + crestB * wB) * norm;
+    lost = (lost * wA * wA + lostB * wB * wB) * norm * norm; // variances of unrelated patterns blended add
   } else {
-    slope = surf(vXZ, vXZ + boil, t, dist, fpm, gk, chb, wdir, wperp, rippleAmp, crest);
+    slope = surf(vXZ, vXZ + boil, t, dist, fpm, U, rippleAmp, wdir, wperp, crest, lost);
   }
 
   // waves reflected from the bank: standing ripples along it (waves running onto it come back, and the two cross), the stronger the more the wind blows onto the bank
@@ -164,32 +147,49 @@ void main() {
   vec3 r = reflect(rd, n);
   r.y = max(r.y, 0.01);
   vec3 rl = vec3(r.x, r.y, -r.z); // the land's -Z is the library's +Z
-  vec3 mir = pow(textureLod(uCube, rl, 0.0).rgb, vec3(2.2)) + stars(rl, uPx);
+  // what the pixel cannot see of the waves (`lost`, a slope variance) spreads its reflection: the reflected ray's angular spread (about twice the slope's, less at a grazing view),
+  // read as the sky cube's mip (a texel of the 128 px face is 0.0123 rad) and as the width of the sun's lobe; far water goes to a soft sheen, not a shimmer
+  float angSd = 2.0 * sqrt(lost) * (0.35 + 0.65 * v.y);
+  float lod = clamp(log2(max(angSd * 2.0 / 0.01227, 1.0)), 0.0, 5.0);
+  vec3 mir = pow(textureLod(uCube, rl, lod).rgb, vec3(2.2)) + stars(rl, max(uPx, angSd));
   float cs = cloudSun(vec3(vXZ.x, uEyeY + vP.y, vXZ.y)); // the sun the clouds let through here
-  if (uSunVis > 0.0) { // the key light's image, scattered into a path by the slopes
+  if (uSunVis > 0.0) { // the key light's image: a lobe as wide as the sun's disc and the roughness together, scattered into a path by the slopes
     float ang = acos(clamp(dot(r, uSun), -1.0, 1.0));
-    float core = clamp(exp(-ang * ang * 9000.0) * 2.2, 0.0, 1.0);
+    const float S0 = 1.0 / 18000.0; // the disc's own lobe: exp(-ang^2 9000)
+    float ss = S0 + angSd * angSd;
+    float core = clamp(2.2 * (S0 / ss) * exp(-ang * ang / (2.0 * ss)), 0.0, 1.0);
     mir += uSunCol * (core * 1.2 + exp(-ang * 4.0) * 0.05) * uSunVis * cs;
   }
   float cosT = clamp(dot(v, n), 0.0, 1.0);
   float f1 = 1.0 - cosT, f2 = f1 * f1;
-  float fres = 0.02 + 0.98 * f2 * f2 * f1;
-  vec3 deep = mix(vec3(0.010, 0.016, 0.022), vec3(0.030, 0.105, 0.145), uDay);
-  deep = mix(deep, mix(vec3(0.012, 0.014, 0.017), vec3(0.085, 0.095, 0.105), uDay), clamp(uRain * 1.2, 0.0, 0.8));
-  // below the surface: the bed (soil and stones, seen through the ripples), lit by the sky and the sun the clouds let through, dimmed by the water along the light's path (red first),
-  // and the water's own colour scattered over it, growing with depth: shallow water shows the bed, deep water is its colour
-  vec3 below = deep;
+  float fres = 0.02 + (0.98 - 0.4 * clamp(3.0 * angSd, 0.0, 1.0)) * f2 * f2 * f1; // rougher water reflects a little less at the grazing angle (shadowing)
+  // The water's light: Beer-Lambert per channel. a (1/m) at red, green and blue (about 630, 550, 460 nm): pure water's absorption (Pope and Fry 1997: 0.30, 0.0565, 0.0105; 600 nm 0.222, 650 nm 0.340)
+  // plus the dissolved and suspended matter of a clear meadow river (0.02, 0.03, 0.05, taking the blue first), and bb (1/m) the backscatter of its sediment, which gives the green-turquoise body.
+  // Seen from above, an optically deep water returns R = 0.33 bb / (a + bb) of the light (Gordon), here as a reflectance of the light that falls on it (the sun the clouds let through, and the sky).
+  vec3 skyAmb = texelFetch(uAmb, ivec2(0, 0), 0).rgb;
+  vec3 wa = vec3(0.32, 0.085, 0.060) + 0.35 * clamp(uRain * 1.2, 0.0, 0.8); // rain stirs the river up
+  vec3 bb = vec3(0.010, 0.017, 0.012);
+  vec3 rinf = 0.33 * bb / (wa + bb);
+  rinf = mix(rinf, vec3(0.040, 0.045, 0.042), clamp(uRain * 1.2, 0.0, 0.8));
+  vec3 eSun = uSunCol * 2.4 * max(uSun.y, 0.0) * cs * 0.7;
+  vec3 eAll = eSun + skyAmb * 0.9;
+  // looking toward the sun through a wave's crest the light comes through it: the scatter brightens and turns green (the crests facing the light)
+  float lit = clamp(crest, 0.0, 1.0) * pow(max(dot(rd, uSun), 0.0), 3.0) * uSunVis * cs;
+  vec3 deepCol = rinf * (eAll + eSun * 2.5 * lit * vec3(0.5, 1.3, 1.0));
+  // below the surface: the bed (soil and stones, seen through the ripples), dimmed by the water along the light's path, and the water's own scatter over it, growing with depth:
+  // shallow water is clear and shows the bed, deep water is its colour
+  vec3 below = deepCol;
   if (depth < 12.0) {
-    vec2 bp = vXZ + slope * depth * 0.7 - v.xz / max(v.y, 0.15) * depth * 0.75; // where the bed is seen: through a surface bent by the ripples, along the slant of the view
+    vec2 bent = slope * depth * 0.4;
+    bent *= min(1.0, 0.08 * depth / max(length(bent), 1e-4)); // never a long way: the bed's texture is cells, and a steep ripple would tear it
+    vec2 bp = vXZ + bent - v.xz / max(v.y, 0.15) * depth * 0.75; // where the bed is seen: through a surface bent by the ripples, along the slant of the view
     float stones = vnoiseW(bp * 1.7) * 0.6 + vnoiseW(bp * 6.0 + 4.1) * 0.4;
     vec3 alb = mix(vec3(0.11, 0.085, 0.060), vec3(0.30, 0.26, 0.22), smoothstep(0.35, 0.7, stones));
     float caustic = 0.55 + 1.1 * pow(vnoiseW(bp * 2.6 + vec2(t * 0.35, -t * 0.2)) * vnoiseW(bp * 3.9 - vec2(t * 0.25, t * 0.3)) * 2.0, 2.0);
-    vec3 skyAmb = texelFetch(uAmb, ivec2(0, 0), 0).rgb;
-    vec3 bedLit = alb * (uSunCol * 2.4 * max(uSun.y, 0.0) * cs * 0.7 * caustic + skyAmb * 0.9);
+    vec3 bedLit = alb * (eSun * caustic + skyAmb * 0.9);
     float cr = sqrt(max(1.0 - (1.0 - cosT * cosT) / 1.78, 0.05)); // the refracted ray's cosine (water's index 1.33)
     float path = depth * (1.0 / cr + 1.0); // down to the bed and back up
-    vec3 trans = bedLit * exp(-vec3(0.55, 0.20, 0.14) * path);
-    below = trans + deep * (1.0 - exp(-0.3 * depth / cr));
+    below = bedLit * exp(-wa * path) + deepCol * (1.0 - exp(-(wa + bb) * path));
   }
   vec3 lin = mix(below, mir, fres);
   float cov = min(3.84e-6 * pow(33.0 * pow(max(uWind, 0.0), 1.25), 3.41) * gk, 0.45);

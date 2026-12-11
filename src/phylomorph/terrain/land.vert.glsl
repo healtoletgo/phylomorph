@@ -69,7 +69,8 @@ void main() {
   float skirt = edge * (0.012 * r + 1.0); // the first and last row hang below the surface, closing the seam with the next band
   vXZ = uOrg + rel;
 #ifdef WATER
-  float h = uSea; // the sea is the same rings, flat at its level and lowered by the same curve
+  // the sea is the same rings at its level, lowered by the same curve and raised by the long waves near the eye (waves.glsl): the water line moves
+  float h = uSea + waterRise(vXZ, 0.035 * r, uSea - aH);
 #else
   float h = aH;
 #endif

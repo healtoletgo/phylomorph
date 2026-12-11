@@ -17,6 +17,7 @@ import { FAR_FROM, shadeRes } from './shade.ts';
 import { basics, noise, stars } from './sky/shader.ts';
 import { SHADOW_UNIT } from './sky/shadow.ts';
 import waterFrag from './water.frag.glsl';
+import waves from './waves.glsl';
 import wind from './wind.glsl';
 
 /** the bands: segments round, and the radius where it hands over to the next. The cell is a fixed share of its distance (2 pi / n) from INNER out; the first band is thin and starts at the eye */
@@ -121,8 +122,8 @@ export function createMesh(
   );
   const wprog = program(
     gl,
-    header({ stage: 'vertex', water: true }) + vert,
-    header({ stage: 'fragment', water: true }) + haze + basics + noise + stars + wind + waterFrag,
+    header({ stage: 'vertex', water: true }) + wind + waves + vert,
+    header({ stage: 'fragment', water: true }) + haze + basics + noise + stars + wind + waves + waterFrag,
     'water',
   );
   const uw = locations(gl, wprog);
@@ -335,7 +336,9 @@ export function createMesh(
     setGrass(s: number) {
       grassS = s;
     },
-    draw(f: Frame, skyTex: SkyTextures) {
+    /** false: the sea is not drawn (the perf read times the water as a frame with it minus a frame without) */
+    water: true,
+    draw(this: { water: boolean }, f: Frame, skyTex: SkyTextures) {
       gl.disable(gl.BLEND); // the pass sets its own state in full: the sky before it leaves none of ours
       gl.disable(gl.CULL_FACE);
       gl.disable(gl.SCISSOR_TEST);
@@ -375,6 +378,11 @@ export function createMesh(
           drawn += count / 3;
         }
       });
+      if (!this.water) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, null);
+        gl.bindVertexArray(null);
+        return;
+      }
       // the sea after the land, the same rings flat at its level (no depth offset: at a grazing angle it would push the far water behind the land)
       gl.useProgram(wprog);
       gl.uniform2f(uw('uOrg'), centre[0], centre[1]);

@@ -471,7 +471,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     /** the land's three ambient colours, linear: sky, ground, horizon (a read for checks only) */
     ambient: () => sky.ambientColours(),
     /** ms per frame, median of n, each read back so the GPU has finished */
-    perf(n = 30): { draw: number; sky: number; cube: number; shadow: number; grassVertices: number } {
+    perf(n = 30): { draw: number; sky: number; water: number; cube: number; shadow: number; grassVertices: number } {
       const px = new Uint8Array(4);
       const med = (f: () => void) => {
         const t: number[] = [];
@@ -485,6 +485,10 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
         return Number((t[t.length >> 1] ?? 0).toFixed(1));
       };
       const all = med(draw);
+      // the water alone: the frame minus the same frame with the sea not drawn (each median of n, read back)
+      mesh.water = false;
+      const dry = med(draw);
+      mesh.water = true;
       // the sky pass alone: the same frame with only the sky drawn
       const only = med(() => {
         sky.scale = gov.knobs.sky;
@@ -492,6 +496,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
       });
       return {
         draw: all,
+        water: Number((all - dry).toFixed(2)),
         sky: only,
         cube: sky.cubeCost(),
         shadow: sky.shadowCost(eye, eye[1] - Math.max(0, last?.sea ?? 0)),
