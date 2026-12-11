@@ -314,6 +314,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
   /** whether anything on the page moves by itself: the sea, or a sky with clouds, contrails, and at night meteors or aurora (stars are fixed points); rain, snow and lightning are frame-by-frame */
   const drifting = () => seaShows || skyMoves;
   const falling = () => frame.rain > 0.001 || frame.snow > 0.001 || frame.thunder > 0.001;
+  const swaying = () => grassOn && grass.invocations > 0; // the last frame drew blades: they move in the wind every frame (at the drift rate they would stutter)
 
   /** keeps the last config and records what changed against it */
   const setConfig = (config: Config): Part[] => {
@@ -413,10 +414,10 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     invalidate() {
       dirty = true;
     },
-    /** the page loop, every animation frame (ms): draws only when something changed, every frame while rain, snow, lightning or an easing weather last, else at the drift rate */
+    /** the page loop, every animation frame (ms): draws only when something changed, every frame while rain, snow, lightning or an easing weather last or blades are in view, else at the drift rate */
     tick(ms: number) {
       glErrors(ms);
-      if (dirty || falling() || (ms - lastAt >= 1000 / DRIFT_FPS - 2 && drifting())) {
+      if (dirty || falling() || swaying() || (ms - lastAt >= 1000 / DRIFT_FPS - 2 && drifting())) {
         lastAt = ms;
         draw(ms / 1000);
       }
