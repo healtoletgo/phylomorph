@@ -61,6 +61,24 @@ void main() {
   float gl = vtone(vXZ * 0.031), gd = vtone(vXZ * 0.0113 + 7.3), gf = mix(vtone(vXZ * 0.35), 0.5, smoothstep(0.5, 3.0, footprint));
   vec3 gGreen = mix(uMats[3] * vec3(1.0, 1.05, 0.85), uMats[3] * vec3(0.8, 1.25, 0.75), smoothstep(0.3, 0.7, gl));
   vec3 grassTone = mix(gGreen, uMats[3] * vec3(2.0, 1.15, 1.7), 0.6 * smoothstep(0.62, 0.85, gd)) * (0.8 + 0.4 * gf) * (0.75 + 0.25 * clamp(s.w, 0.0, 1.0));
+  // the grass's fine detail, each octave (4 cm to 1.5 m) shown only as far as the footprint resolves it: grain along the lean of the blades, dark gaps between them, lit tips; it averages out with distance
+  float gr = 0.0;
+  if (cov.z > 0.0) {
+    // world-fixed, in the frame of the lean (one fixed direction: a frame that turned with place would swirl the noise): cells longer along the lean than across; each octave, 12 cm to 4 m, whole only where the footprint shows it
+    vec2 wdir = vec2(0.825, 0.565), across = vec2(-wdir.y, wdir.x);
+    vec2 q = vec2(dot(vXZ, across), dot(vXZ, wdir));
+    vec2 gx = dFdx(vXZ), gy = dFdy(vXZ);
+    float fa = abs(dot(gx, across)) + abs(dot(gy, across)), fw = abs(dot(gx, wdir)) + abs(dot(gy, wdir)); // the pixel's reach across and along the lean (anisotropic: a far meadow is still resolved across the view)
+    for (int i = 0; i < 6; i++) {
+      float size = 0.12 * pow(2.4, float(i));
+      float rs = resolved(size, fa) * resolved(size * 2.5, fw);
+      gr += (vtone(q / vec2(size, size * 2.5) + float(i) * 17.0) - 0.5) * rs * (0.5 + 0.2 * float(i));
+    }
+    gr /= 2.4;
+    n = normalize(n + vec3(across.x, 0.0, across.y) * gr * 0.5 * cov.z);
+  }
+  grassTone *= (1.0 + 1.8 * gr) * vec3(0.9, 0.96, 1.08); // and the blades' aggregate, a little less red and gold than the colour alone // light and dark
+  grassTone = mix(grassTone, grassTone * vec3(1.5, 1.4, 0.9), smoothstep(0.1, 0.35, gr) * 0.6); // lit tips
   vec3 alb = uMats[0] * (1.0 - cov.x - cov.y - cov.z) + uMats[1] * cov.x + uMats[2] * cov.y + grassTone * cov.z; // what the ground is: coverage times the scene's colours
   float sun = lit(n, uSun, normalize(-vP), rel) * s.z, cav = s.w;
   float sky = 0.5 + 0.5 * n.y, skyAO = 0.75 + 0.35 * cav;

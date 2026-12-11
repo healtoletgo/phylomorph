@@ -8,6 +8,7 @@ import frag from './land.frag.glsl';
 import vert from './land.vert.glsl';
 import { LEVELS, MAT } from './levels.ts';
 import { materialColours } from './materials.ts';
+import resolved from './resolved.glsl';
 import { FAR_FROM, shadeRes } from './shade.ts';
 import { basics, noise, stars } from './sky/shader.ts';
 import waterFrag from './water.frag.glsl';
@@ -103,7 +104,12 @@ export function createMesh(
   });
   const tris = idx.length / 3;
   let drawn = tris; // the triangles of the last land draw
-  const prog = program(gl, header({ stage: 'vertex' }) + vert, header({ stage: 'fragment' }) + haze + frag, 'land');
+  const prog = program(
+    gl,
+    header({ stage: 'vertex' }) + vert,
+    header({ stage: 'fragment' }) + haze + resolved + frag,
+    'land',
+  );
   const wprog = program(
     gl,
     header({ stage: 'vertex', water: true }) + vert,
