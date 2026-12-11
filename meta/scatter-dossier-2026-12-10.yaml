@@ -1,0 +1,1351 @@
+---
+metadata:
+  title: 'Phylomorph Scatter: Complete Architectural Brainstorm and Research Dossier'
+  date: '2026-12-10'
+  project: Phylomorph
+  intended_audience: 'A coding or architectural LLM with access to the real Phylomorph repository'
+  purpose: >-
+    Preserve the ideas, reasoning, competing architectures, research leads, numerical thought
+    experiments, visual intentions, qualifications, and provisional conclusions of the conversation
+    about procedural natural-object placement and progressive representation. Provide rich background
+    from which another model can construct an implementation plan adapted to the actual code.
+  status: exploratory_non_normative
+  scope: >-
+    A comprehensive thematic reconstruction of the scatter conversation, including its original
+    proposal, adversarial reviews, concrete meadow experiment, literature survey and subsequent
+    placement discussion. Repeated arguments are consolidated; interactive illustrations are
+    preserved through their underlying models and numerical examples rather than their UI source.
+    This is not a verbatim transcript or a final design specification.
+  evidence_labels:
+    user_context: 'User-stated project direction or objective, not necessarily an implemented fact.'
+    established_technique: 'A technique with identifiable published precedent.'
+    proposal: 'An architectural or implementation suggestion, open to revision.'
+    hypothesis: 'An untested claim about visual quality, performance, or suitability.'
+    illustrative: 'A made-up example or analytical estimate, not a measurement or requirement.'
+    open_question: 'An unresolved issue requiring design work or experiments.'
+  constraints_on_interpretation:
+    - 'Nothing in this document is cast in stone. Even the latest recommendation may be wrong.'
+    - 'Do not interpret example APIs, YAML schemas, densities, distances, tile sizes, budgets, or sequences as requirements.'
+    - 'The repository and its actual composition types, coordinate transforms, shaders, GPU backend, and existing spatial structures have not been inspected for this dossier.'
+    - 'Prior research links are preserved; selected bibliographic details were cross-checked when assembling this dossier. Not every paper, URL, codebase, license, or algorithm was independently audited.'
+    - 'No runtime benchmarks, implementation results, or visual error measurements have been obtained.'
+    - 'Favor adapting existing infrastructure rather than adding a second architecture alongside it.'
+    - 'Keep distinctions between observed research results, mathematical examples, and extrapolation to Phylomorph.'
+    - 'The user wants a later implementation plan from another LLM, not a commitment to implementing the speculative design exactly.'
+
+project_context:
+  status: user_context
+  visual_goal: >-
+    A coherent natural landscape of hills, mountains, rocks, grass blades, weeds, flowers and trees,
+    with detailed things within reach and progressively less information toward the visible horizon.
+    The effect should be continuous and beautiful, not separate near, middle and distant worlds.
+  prior_work:
+    - 'The user generated a symbolic phone-screen landscape and a corresponding photographic scene; then derived plausible distances, heights and angular relationships.'
+    - 'Claude constructed a preset from those dimensions, producing a scene the user reported looked remarkably similar to the target image.'
+    - 'Scatter already exists as a scene concept; the question is how to express and evaluate it, not necessarily how to invent a new scene type.'
+    - 'The user is separately developing a progressive level-of-detail architecture and wants scatter itself to feed that architecture.'
+  subjective_space:
+    - 'Observer approximately stationary at the center of an observer-relative landscape; can rotate without walking across the world.'
+    - 'Existing or intended log-polar spatial information representation, with high detail nearby and progressively lower detail with distance.'
+    - 'The horizon is part of the visible subjective environment. Underlying physical terrain may be a useful authoring fiction rather than a compulsory physical world.'
+    - 'Potential nonlinear radial compression, dynamic morphing, time-of-day changes and wind; possible small eye/head/body motion and eventual multiple observers must be considered separately from the fixed-center case.'
+    - 'Terrain is not necessarily just a Cartesian heightmap; angular or feature-relative authoring may be legitimate.'
+  explicit_user_request: >-
+    Describe scattering anything from one or two carefully highlighted objects to vast populations,
+    including virtually every blade of grass all the way to the horizon, without necessarily
+    representing everything scattered as a thing. The same specification should yield color,
+    patterns, normals, tiny shapes or full geometry depending on perceptual scale. Placement should
+    respond to slopes, transitions between slopes, bases of features, edges and relationships.
+  objectives:
+    simplicity: 'Minimize total implementation and conceptual complexity, not just the number of public types.'
+    normality: 'Use established graphics and programming techniques where the project does not require novelty.'
+    elegance: 'Orthogonal concepts that compose naturally; avoid hidden special-case complexity.'
+    expressiveness: 'Author sparse, dense, nested, environmental and artistic distributions without a proliferating vocabulary of scene entities.'
+    performance: 'Avoid computation altogether where it contributes no perceptible information; optimize remaining work.'
+  guiding_insights:
+    - 'Scatter describes multiplicity; composition describes form; context determines detail.'
+    - 'Composition describes structure; scatter describes multiplicity; context determines resolution; evaluation produces only required information.'
+    - 'Describe everything. Expand almost nothing. Evaluate only what matters.'
+    - 'The fixed observer is a structural optimization, not merely a restriction.'
+    - 'A reduced representation can be a lighting model rather than simplified geometry.'
+    - 'The authored composition hierarchy need not survive into the runtime execution pipeline.'
+    - 'A texture and a procedural function may be alternative implementations of spatial information.'
+    - 'Generate directly at the scale of experience rather than first building a complete virtual world and then simplifying it.'
+
+architecture_evolution:
+  original_proposal:
+    model: 'Scatter as a first-class multiresolution procedural population.'
+    components:
+      habitat: 'Where a population may exist and how suitable a location is.'
+      population: 'Density, count, distribution, clustering, spacing and seed.'
+      phenotype: 'Size, shape, orientation, material, flexibility, color, variation and internal structure.'
+      relationships: 'Attraction, exclusion, adjacency, attachment and population interactions.'
+    progression: [aggregate_material, spatial_pattern, surface_microstructure, procedural_primitives, full_geometry]
+    proposed_queries:
+      evaluate: 'Location to local density, suitability and phenotype parameters.'
+      summarize: 'Region and resolution to expected count, coverage, material, normal and height statistics.'
+      enumerate: 'Region and criteria to deterministic individuals.'
+    strengths: [clear_separation_of_definition_and_rendering, dense_population_support, natural_environment_authoring]
+    weaknesses: >-
+      Overly broad habitat and phenotype concepts; mandatory population hierarchies; conflation of
+      continuous statistics and realized populations; overambitious general-purpose progressive
+      interpreter; inadequate treatment of coordinates and costs of collective evaluation.
+    original_implementation_order: [general_spatial_fields, material_only_scatter, deterministic_individuals, progressive_interpretation, hierarchical_populations, relationships]
+  first_adversarial_review:
+    thesis: 'Scatter should specialize in distribution; general composition should own objects and representations.'
+    important_corrections:
+      - 'Expected statistics and the statistics of a particular realized population are different.'
+      - 'Natural composition hierarchy, spatial evaluation hierarchy and representation hierarchy are independent.'
+      - 'Domain resolution, spatial representation resolution and projected image resolution are distinct.'
+      - 'Coordinate domains and metrics matter; physical space is not automatically authoritative.'
+      - 'Replace habitat with separate eligibility, intensity, distribution, phenotype and pose parameters consuming spatial functions.'
+      - 'Density, minimum spacing, count and clustering can conflict mathematically.'
+      - 'Use parameterized compositions instead of scatter-specific phenotype objects.'
+      - 'Arbitrary compositions cannot be automatically summarized cheaply.'
+      - 'Environmental measurements need a source, frame, metric and scale.'
+      - 'Acyclic dependencies do not guarantee inexpensive evaluation.'
+      - 'Important relationships must query the realized features independently of their current rendering.'
+      - 'Domain measure differs for curves, surfaces, volumes, anchors and parents.'
+      - 'No universal material-to-geometry progression works for every phenomenon.'
+      - 'Averages of normals, colors or densities cannot generally conserve lighting response.'
+      - 'Resolved and unresolved contributions must not double-count the same population.'
+      - 'Stable identity requires canonical ownership and deterministic refinement, not just a seed.'
+    proposed_model:
+      Scatter: [domain, distribution, composition, parameterBindings, seed]
+      Composition: [bounds, evaluate, summarize, representations]
+      RepresentationRequest: [spatialFootprint, projectedFootprint, viewDirection, requiredChannels, errorTolerance, resourceBudget]
+    revised_implementation_order: [deterministic_grass, statistical_grass, progressive_grass, sparse_rocks, grass_rock_relationship, recursive_composition, extract_shared_abstractions]
+  response_to_first_review:
+    - 'Progressive realization may be useful at different scales: explicit meadow edges, deterministic patches, implicit tufts, statistical blades and purely statistical microstructure.'
+    - 'Conditional refinement could generate detail constrained by coarse coverage or structure.'
+    - 'Important qualification: refinement should not become observation-order dependent unless deliberately desired; later review favors deterministic order-independent refinement.'
+    - 'Coordinate inheritance with explicit overrides is preferable to bureaucratic declarations for every property.'
+    - 'Universal representation contracts with specialized implementations are preferable to one universal representation algorithm.'
+  second_architectural_review:
+    thesis: 'Scatter is a spatially queryable lazy map over procedural placements.'
+    minimal_model:
+      Scatter: [placements, child]
+      PlacementSource: ['query(region)']
+      Placement: [identity, transform, parameters]
+      Composition: ['evaluate(context)']
+      EvaluationContext: [region, footprint, transform, view]
+    observations:
+      - 'Domain, distribution and seed can live in placement source; parameter binding can be ordinary composition.'
+      - 'Group, Transform, Repeat, Deform, Morph and Scatter are ordinary composition operators.'
+      - 'A meadow can scatter patches, patches can scatter tufts, and tufts can scatter blades with no special population hierarchy.'
+      - 'Functions should initially express environmental fields, with textures and caches as implementation choices.'
+      - 'Spend novelty only on subjective space, progressive composition and morphing; use normal hashing, instancing, sampling, filtering and spatial partitioning elsewhere.'
+      - 'Use addressable random values per stable identity, not a sequential RNG.'
+      - 'A fixed jittered grid with candidate rejection is a pragmatic initial sampler.'
+      - 'Filtering by spatial frequency is more fundamental than fixed LOD ladders.'
+      - 'Surface, geometry and volume are useful broad renderer contribution categories.'
+      - 'Analytical reduction, sampled reduction and explicit reduced representations are all legitimate.'
+      - 'Preserve important low-frequency structure; approximate unresolved high-frequency variation.'
+      - 'Lazy recursion alone is insufficient: a nested scatter must terminate before visiting enormous descendant sets.'
+      - 'Do not promise every arbitrary composition can render cheaply.'
+  third_architectural_review:
+    thesis: 'A lazy map is not enough; collective evaluation of distribution and child is the hard problem.'
+    concerns:
+      - 'Complexity can return through specialized reduction, even if the public scatter description is minimal.'
+      - 'A blade knows one blade; a placement source knows multiplicity; a renderer knows rendering; none alone knows collective grass appearance.'
+      - 'Map, reduce, count, filter and sample are useful conceptual operations, with shortcuts for aggregate queries.'
+      - 'Restore conservative bounds to capture contributions from children whose anchors lie outside the query region.'
+      - 'Arbitrary functions are opaque; a small expression tree or specialized filtered function can expose useful structure without building a new language.'
+      - 'Texture can be a native field source, not merely a cache.'
+      - 'Measurement scale is not rendering footprint: filter the result of the original habitat rule.'
+      - 'Candidate grid maximum must not change with requested density if identity is meant to persist.'
+      - 'Local LOD decisions do not enforce a global work budget.'
+      - 'Directly contributing to renderer fields may eliminate intermediate renderable objects.'
+      - 'Transform, Repeat and Scatter might share one internal placement-evaluation mechanism; keep single-transform overhead minimal.'
+    proposed_model:
+      Composition: ['bounds()', 'evaluate(context)']
+      PlacementSource: ['query(region)', 'optional aggregate queries as needed']
+      Placement: [identity, transform, parameters]
+      Scatter: [source, child, optional_collective_evaluation]
+      Context: [region, footprint, transform, view, work_budget]
+    recommendation: 'Implement lazy instancing plus collective reduction; allow direct multiresolution spatial contributions to emerge.'
+  response_to_third_review:
+    thesis: 'Collective reduction may belong to ordinary parent composition, rather than to scatter itself.'
+    alternative_examples:
+      meadow: 'Detailed Scatter(placements, GrassBlade) versus reduced GrassSurface(placements, GrassBlade).'
+      tree: 'Detailed trunk + branches + leaves versus reduced trunk + canopy.'
+      mountain: 'Detailed terrain + surface features versus reduced terrain silhouette.'
+    core_distinction: 'Expansion produces constituents; direct evaluation can bypass expansion and produce the needed information.'
+    minimal_model:
+      Composition: ['bounds()', 'evaluate(context)']
+      Scatter: [placements, child]
+      PlacementSource: ['query(region)']
+      Placement: [identity, transform, parameters]
+    additional_insights:
+      - 'Collective appearance is often an integration or filtering problem, with direct, numerical, analytical, prefiltered or cached approaches.'
+      - 'Population measure and appearance contribution are distinct; tiny bright flowers can matter more than many blades.'
+      - 'Shared budgets must avoid first-come-first-served spatial artifacts; consider per-region or per-channel allocations.'
+      - 'Use existing renderer composition rules for materials, depth, occlusion and transparency, not a universal additive contribution algebra.'
+  concrete_walkthrough_and_research:
+    discoveries:
+      - 'The fixed observer lets us prepare the entire 360-degree near-field population once.'
+      - 'Start with only two render paths, aggregate surface plus geometry, rather than five mandatory levels.'
+      - 'A directional canopy approximation can be a very inexpensive grass appearance model.'
+      - 'Projected width and height resolve at very different distances; anisotropic footprints matter.'
+      - 'Stable geometry thinning plus unresolved population compensation is worth testing.'
+      - 'Persistent GPU resources can decouple authored composition recursion from per-frame work.'
+      - 'Research confirms strong precedents in vegetation, ocean BRDF filtering, procedural textures and statistical geometry.'
+  latest_placement_discussion:
+    direction: 'One common placement mechanism, population-specific density and parameters, specialized appearance evaluators.'
+    new_hypotheses:
+      - 'Stable log-polar tiles may be usable as canonical placement tiles if invariant under representation changes.'
+      - 'Progressive point sequences may provide direct access to sparse representative samples without enumerating rejected candidates.'
+      - 'A sample can carry statistical weight representing omitted population, rather than becoming an arbitrarily enlarged object.'
+      - 'Try sparse, increasingly simple grass-like primitives all the way to the horizon where their visual contribution justifies it.'
+      - 'Significant trees and boulders may be cheap enough to retain individually even at very large distance.'
+    unresolved: 'Whether canonical Cartesian placement or stable polar placement, and fixed-grid or progressive-sequence sampling, best fits the existing architecture.'
+
+conceptual_model:
+  status: proposal
+  core_separation:
+    definition: 'Rules and authoring intent, including spatial placement and object parameters.'
+    realization: 'A particular deterministic instance of those rules, possibly implicit.'
+    representation: 'An exact or approximate evaluation of the realization at a requested footprint.'
+    expected_statistics: 'Properties of the probability distribution; not guaranteed to match one realized region.'
+    realized_statistics: 'Properties of the actual seeded instance, which can be evaluated or approximated.'
+    representation_channels: 'The renderer-specific information produced by evaluation.'
+  options_for_authority:
+    statistical_population:
+      authority: 'Continuous distribution or aggregate field.'
+      pros: [cheap, compact, suitable_for_microscopic_details]
+      cons: [no_necessary_individual_identity, potential_discontinuities_on_refinement]
+    implicit_realized_population:
+      authority: 'Stable deterministic point generator and parameter functions.'
+      pros: [consistent_individuals, meaningful_exact_relationships, reproducible_queries]
+      cons: [exact_collective_statistics_can_be_expensive, generator_constraints]
+    hybrid:
+      description: 'Deterministic significant structures; statistical approximation of unresolved individuals.'
+      preferred_for: 'Grass and other dense populations, while sparse trees and prominent rocks retain strong identity.'
+      caution: 'Expected aggregate and realized sample must not be described as mathematically identical.'
+    conditional_refinement:
+      description: 'Coarse structure constrains subsequently generated detail.'
+      possible_benefit: 'Preserve established patches and aggregate coverage.'
+      risk: 'Observation order, cache state or different observers must not accidentally change realization.'
+  illustrative_interfaces:
+    minimal: |
+      Composition { bounds(); evaluate(context); }
+      Scatter { placements; child; }
+      PlacementSource { query(region); }
+      Placement { identity; transform; parameters; }
+    possible_population_queries: |
+      count(region)          // specify expected vs realized count
+      sample(region, index)  // specify actual individual vs representative quadrature sample
+      enumerate(region)     // exact where needed and affordable
+      summarize(region, tolerance)
+    evaluation_context_candidates: [region, spatialFootprint, projectedFootprint, transform, view, viewDirection, requiredChannels, budget, errorTolerance]
+    optional_bounds: 'Use conservative maximum child extent under parameter variation, transforms, wind and nested scatters.'
+    optional_collective_evaluation_locations:
+      child: 'Knows individual shape and materials, but not collective distribution.'
+      scatter: 'Knows multiplicity, but not arbitrary child appearance.'
+      renderer: 'Knows representation channels but not semantic appearance of grass, trees, etc.'
+      scatter_expression_specialization: 'Function of source, child and context; simple optional override, but risks scatter-specific escape hatches.'
+      parent_composition_direct_evaluation: 'A meadow, forest or other composition reduces itself without visiting children; generalizes beyond scatter.'
+      preferred_direction: 'Compare expression-level specialization and ordinary parent direct evaluation against existing code before choosing.'
+  expression_operators:
+    Group: 'Combine different compositions.'
+    Transform: 'Evaluate one child in a transformed context.'
+    Repeat: 'Evaluate one child at regular placements.'
+    Scatter: 'Evaluate one child over arbitrary procedural placements.'
+    Deform: 'Modify composition shape.'
+    Morph: 'Transform between compositions.'
+    shared_implementation_opportunity: 'Transform = one placement, Repeat = regular placements, Scatter = arbitrary placements; retain efficient special cases.'
+  three_independent_hierarchies:
+    natural: 'Meadow, patch, tuft, blade; or tree, branch, leaf.'
+    spatial: 'Canonical cells, bins, tiles or acceleration structures.'
+    representation: 'Surface, marks, ribbons, geometry, envelope, volume, etc.'
+    qualification: 'No requirement that these hierarchies align. A tuft can straddle tiles and a tree crown can be geometric while leaves are statistical.'
+  representation_channels:
+    surface: [color, coverage, roughness, normals, material_response, height_relief]
+    geometry: [position, shape, depth, silhouettes, occlusion, shadows]
+    volume: [density, opacity, transmission, volumetric_scattering]
+    rules: 'Reuse renderer semantics; nonadditive and ordered contributions cannot be naively summed.'
+  expression_examples:
+    meadow: |
+      Meadow = Scatter(TerrainPlacements(density = grassDensity, seed = 42), GrassBlade())
+    forest: |
+      Forest = Scatter(JitteredGrid(treeDensity), Tree())
+    boulders: |
+      Boulders = Scatter(ExplicitPlacements([...]), Rock(radius = random(0.3, 0.8)))
+    recursive: |
+      Meadow = Scatter(PatchPlacements, Patch(
+          Scatter(TuftPlacements, Tuft(
+              Scatter(BladePlacements, Blade())))))
+    flowers: |
+      FloweringMeadow = Group(GrassMeadow, Scatter(TerrainPlacements(flowerDensity), Flower()))
+    scree: |
+      Scree = Scatter(TerrainPlacements(concavityResponse * slopeTransition * rockNoise),
+                      Stone(size = random(0.01, 0.25), rotation = randomRotation()))
+
+alternatives:
+  architecture_options:
+    explicit_object_population:
+      pros: [straightforward, exact_positions, easy_interaction, conventional_LOD, mature_rendering]
+      cons: [memory_scales_with_population, unnecessary_generation, poor_for_dense_microfeatures]
+      fit: 'Sparse individually significant objects.'
+    pure_continuous_fields:
+      pros: [extremely_scalable, shader_friendly, compatible_with_filtering_and_log_polar_grid]
+      cons: [identity_and_exact_count_difficult, overlap_constraints, awkward_prominent_objects]
+      fit: 'Unresolved dense populations.'
+    implicit_deterministic_populations:
+      pros: [random_access, stable_positions, no_global_instance_storage, sparse_or_dense]
+      cons: [boundary_handling, neighbor_constraints, aggregate_consistency]
+      fit: 'General placement foundation.'
+    hierarchical_populations:
+      pros: [natural_clustering, early_termination, meaningful_intermediate_aggregates]
+      cons: [authoring_complexity, visible_artificial_patterns, not_all_phenomena_fit]
+      fit: 'Optional recursive composition; do not require a hierarchy subsystem.'
+    ecological_simulation:
+      pros: [natural_growth_and_competition, ecological_relationships]
+      cons: [expense, state, difficult_art_direction, separate_problem]
+      fit: 'Optional upstream generator of distributions, not the scatter core.'
+    lazy_instancing_only:
+      pros: [simple, normal, easy_to_implement, strong_for_sparse_objects]
+      cons: [insufficient_for_massive_unresolved_populations]
+    lazy_instancing_with_collective_reduction:
+      pros: [small_core, broad_expressiveness, high_performance_potential, no_universal_summarization]
+      cons: [specialized_reduction_needed, arbitrary_compositions_not_automatically_efficient]
+      historical_preference: 'Pragmatic option B in reviews two and three.'
+    direct_multiresolution_spatial_contribution:
+      pros: [avoids_intermediate_objects, fits_fixed_observer_and_log_polar_grid, potential_radical_acceleration]
+      cons: [combination_rules, nonlocal_occlusion_and_lighting, needs_renderer_integration]
+      fit: 'Explore via narrow vertical slices rather than redesigning the whole renderer.'
+    universal_representation_negotiation_engine:
+      pros: [global_coordination, explicit_capabilities_and_error_bounds, potential_power]
+      cons: [speculative_complexity, difficult_error_estimation, optimizer_overhead, risk_of_framework_before_visual_results]
+      fit: 'Defer until demonstrated necessity.'
+  authoring_space_options:
+    physical_then_compress: 'Intrinsic quantities establish proportions; map to subjective space.'
+    direct_subjective: 'Specify appearance and population directly in observer-relative coordinates; no obligation to create a physical world.'
+    hybrid: 'Use intrinsic quantities for believable proportions and subjective footprints for work; allow artistic overrides.'
+  population_generator_options:
+    explicit:
+      pros: [precise_authoring, stable, trivial_for_three_boulders]
+      cons: [storage, preprocessing_for_huge_populations]
+    uniform_poisson:
+      pros: [simple_statistics, local_sampling, flexible]
+      cons: [unwanted_clumping, no_minimum_spacing]
+    fixed_jittered_grid:
+      pros: [simple_GPU_hashing, bounded_local_queries, deterministic, no_storage, stable_density_thinning]
+      cons: [grid_artifacts, fixed_maximum_density, inefficient_sparse_queries, no_strict_neighbor_guarantees]
+    blue_noise_or_poisson_disk:
+      pros: [natural_spacing, useful_for_trees_and_large_rocks]
+      cons: [neighbor_dependencies, density_and_spacing_conflicts, expensive_naive_global_sampling]
+    progressive_point_sequence:
+      pros: [stable_prefix, direct_random_access_to_requested_sample_count, low_discrepancy, possible_blue_noise_variants]
+      cons: [density_mapping_and_boundary_handling, finite_table_periodicity, arbitrary_region_consistency_not_automatic]
+    recursive_wang_tiles:
+      pros: [huge_domains, local_determinism, progressive_density, good_spacing, small_library]
+      cons: [implementation_complexity, tile_library_generation, check_boundary_and_scale_semantics]
+    cluster_process:
+      pros: [natural_groves_and_colonies, correlated_variation]
+      cons: [more_complex_statistics, parent_extent_and_neighbor_queries]
+    regular_grid:
+      pros: [cheap, predictable]
+      cons: [unnatural_pattern_without_jitter, orientation_artifacts]
+  reduction_strategies:
+    analytical: 'Compute coverage or response from distribution and child statistics without enumeration; fast but restricted assumptions.'
+    sampled: 'Evaluate a bounded representative subset; flexible but noise and possible bias.'
+    explicit_reduced_composition: 'Supply authored or procedural alternate canopy, envelope, material or silhouette; powerful but requires consistency work.'
+    prefiltered: 'Bake or cache an appearance field at relevant scales; efficient runtime, costs preparation and invalidation.'
+    conventional_geometry: 'Fallback to ordinary instances and mesh LOD; not necessarily scalable for dense unresolved populations.'
+  field_implementation_options:
+    native_functions: 'Very simple and expressive, opaque to optimizer and GPU portability.'
+    small_expression_tree: 'Serializable, analyzable, possible shader compilation; avoid full language initially.'
+    specialized_fields: 'Can provide analytical filtering, bounds or GPU implementations.'
+    painted_or_generated_textures: 'First-class field source or cache; ordinary sampling and filtering.'
+    comprehensive_field_language: 'High theoretical optimization potential but substantial premature complexity.'
+
+spatial_environment_and_authoring:
+  domain_semantics:
+    curve: 'Density per unit length; shoreline, path.'
+    surface: 'Density per actual area or horizontal projected area, as declared.'
+    volume: 'Density per unit volume; particles and dust.'
+    boundary: 'Explicit curve or surface, or a band around a field boundary.'
+    explicit_anchors: 'Individuals per anchor.'
+    other_population: 'Individuals per parent; leaves under trees or moss attached to rock.'
+    coordinate_domains: [intrinsic_physical, subjective_compressed, angular, feature_relative, normalized]
+    possible_domain_functions: [sample, measure, position, local_frame, stable_parameterization]
+    caveats:
+      - 'An arbitrary field is not necessarily a usable sampling domain.'
+      - 'Implicit zero crossings can branch, disappear, be discontinuous or be expensive to find.'
+      - 'A tree may combine intrinsic height, subjectively authored placement and angular prominence.'
+      - 'Inherit parent coordinate frame normally; explicit override when meaningful.'
+  environmental_functions:
+    elevation: 'Absolute height; treeline.'
+    relative_elevation: 'Depressions and ridges.'
+    slope: 'Steepness over declared measurement scale.'
+    aspect: 'Orientation of slope, sun-facing direction.'
+    normal: 'Surface orientation at declared scale.'
+    curvature: 'Convex ridges or concave deposition areas; sign convention must be defined.'
+    roughness: 'Local irregularity and exposed rock.'
+    upslope_steepness: 'Nearby uphill steep rock; scree at cliff bases.'
+    slope_transition: 'Change in slope or transition from steep to gentle ground.'
+    material: 'Soil, bedrock, water, sand, etc.'
+    water_proximity: 'Reeds or flowers around shorelines; suppress submerged terrestrial plants.'
+    boundary_distance: 'Flowers at forest or meadow edges.'
+    occupancy: 'Ground exclusion, occupied volume, or canopy coverage; distinguish them.'
+    exposure: 'Wind, sunlight, exposed ridges.'
+    moisture: 'Color, height, density, species variation.'
+    noise: 'Patchiness, clusters, multiscale irregularity.'
+    authored_mask: 'Direct artistic control of areas and patterns.'
+  ordinary_field_operators: [constant, noise, height, slope, aspect, curvature, distanceTo, distanceToBoundary, neighborhood, remap, multiply, min, max, clamp, smoothstep, edgeBand]
+  example_field: |
+    grassDensity(p) = 2500 * slopeResponse(terrain.slope(p, 0.2))
+                          * terrain.soil(p) * rockClearance(p) * patchNoise(p)
+  field_contracts:
+    minimal: 'field(position), optionally field.filtered(position, footprint)'
+    measurement: 'Source, domain, metric, measurement radius, gravity/up direction and whether before/after displacement must be clear.'
+    optimization: 'Optional known bounds, analytical integral, finite neighborhood, direct GPU implementation, texture or cache.'
+    semantic_types_option: 'Density, probability, distance, vector, categorical material and occupancy may merit types if actual errors justify them.'
+    caution: 'Opaque functions hide frequency, dependencies, bounds and integrability. A default sampled filter has no general exactness or speed guarantee.'
+  parameter_independence:
+    eligibility: 'Boolean permitted region, e.g. no terrestrial plants underwater or in solid rock.'
+    intensity: 'Expected density in permitted region.'
+    distribution: 'Spacing, clustering, directionality.'
+    appearance: 'Size, color, species, shape and variability.'
+    pose: 'Orientation, gravity, surface normal, embedding, lean.'
+    example: 'Slope can independently thin grass, shorten it, alter its color and affect lean.'
+  relationships:
+    examples:
+      - 'Grass suppressed at large rock footprints.'
+      - 'Flowers near grass patch edges, forest edges, shorelines or rock boundaries.'
+      - 'Moss on rock or shaded tree trunks.'
+      - 'Scree accumulating below steep faces.'
+      - 'Weeds at exposed boundaries; reeds near water.'
+      - 'Trees avoid excessive overlap; fallen leaves beneath trees.'
+      - 'Canopy shade affects vegetation underneath without enumerating leaves.'
+    example_expressions:
+      - 'grassDensity = baseDensity * (1 - rockOccupancy)'
+      - 'flowerDensity = baseDensity * shorelineProximity'
+      - 'moss = Scatter(rockSurfacePlacements, Moss)'
+      - 'edgeBand(distance, innerRadius, outerRadius)'
+    initial_order: [terrain_and_water, large_rocks_and_trees, small_stones_and_weeds, grass]
+    caveats:
+      - 'Prefer ordinary spatial functions and explicit acyclic dependencies over a relationship language.'
+      - 'Acyclicity prevents cycles, not expensive chains of geometry queries.'
+      - 'Three rocks can use three distance tests; many rocks may need an index or rasterized footprint texture.'
+      - 'Ground exclusion, bounding extent, occupied volume, shadow and canopy coverage are distinct.'
+      - 'An overhanging rock may allow grass underneath; buried rock exposed footprint differs from its extent.'
+      - 'Important relationships must not change when the related object switches representation.'
+      - 'Vegetation below a rock should not appear merely because the rock is rendered as an aggregate.'
+
+placement_mechanics:
+  status: proposal
+  fixed_candidate_grid:
+    algorithm: |
+      candidateId = hash(scatterId, canonicalCellX, canonicalCellY, candidateIndex)
+      position = cellOrigin + random2(candidateId, "position") * cellSize
+      exists = random(candidateId, "acceptance") < density(position) / maximumDensity
+      height = random(candidateId, "height")
+      color = random(candidateId, "color")
+      rotation = random(candidateId, "rotation")
+    example: '32 cells per meter in each direction, one candidate each, 1024 candidates per horizontal square meter; accept at probability density/1024.'
+    identity_rules:
+      - 'Canonical cells must not change when query region, camera rotation, resolution or density changes.'
+      - 'Use independent named hash streams; adding a random color parameter must not shift positions.'
+      - 'Derive nested identities from parent identity plus local child identity.'
+      - 'Assign unique canonical ownership and include halo queries for overlapping extents.'
+      - 'Changing density by acceptance threshold adds/removes candidates without relocating survivors.'
+      - 'If the maximum changes, changing grid spacing can invalidate identity; explicitly version such edits or use progressive extension.'
+      - 'Choose CPU/GPU hashing and numeric conventions that are reproducible where needed.'
+    limitations: 'Grid artifacts, maximum density, wasted work for sparse areas, fixed scale and neighbor conflicts.'
+  progressive_sequences:
+    rationale: 'Request N useful samples directly rather than generate a huge maximum candidate set and discard most of it.'
+    algorithm: |
+      seed = hash(populationId, canonicalTileId)
+      uv = progressivePoint(seed, index)
+      candidateId = hash(populationId, canonicalTileId, index)
+      position = mapTileDomain(uv)
+      parameters = evaluateParameters(position, candidateId)
+    example_illustration:
+      sample_counts: [4, 16, 64, 256]
+      low_discrepancy_example: 'u = fract(0.5 + (i+1)*0.7548776662466927); v = fract(0.5 + (i+1)*0.5698402909980532)'
+      caution: 'Illustrative additive sequence, not PMJ or guaranteed blue noise.'
+    implementation_options:
+      - 'Small precomputed PMJ or blue-noise progressive table with deterministic scrambling, rotation or permutation.'
+      - 'Recursive Wang tile library for large, consistent progressive distributions.'
+      - 'Simple analytic low-discrepancy sequence to start, checking visible correlations.'
+    critical_distinctions:
+      actual_population_prefix: 'A prefix of one canonical sequence can be the actual realized population for a homogeneous tile if its count and rules are fixed.'
+      quadrature_samples: 'Representative positions may instead approximate a distribution; they need not correspond to actual individuals.'
+      stable_density: 'Changing a prefix count adds/removes points, but changing density shape or tile definition can invalidate that guarantee.'
+      arbitrary_query: 'Independent seeds for arbitrary requested regions would generate incompatible overlapping populations; use canonical cells or a region-consistent point process.'
+      variable_density: 'Average tile density plus uniform samples is wrong when eligibility or intensity is heterogeneous. Subdivide, reject with a bound, or importance-sample a density map.'
+      sparse_counts: 'Expected counts below one are not fractional trees; realize count stochastically or use deterministic count rules.'
+      count_constraints: 'Specify expected vs exact count and priority when count, spacing and eligibility conflict.'
+      weighting: 'A sample weight N/k is a statistical multiplicity, not a physical size multiplier or automatic opacity rule.'
+  spacing:
+    grass: 'Initially accept jittered or progressive points; strict spacing often unnecessary.'
+    trees: 'Use spacing-aware or blue-noise placements within broad density/forest masks; minimum spacing conflicts with high density.'
+    rocks: 'Size-aware spacing or approximate exclusion for significant boulders; small stones can overlap or be clustered if visually intended.'
+    weeds: 'Clustered or density-modulated placement, edge bands and optionally minimum separation.'
+    conflict_options: [reduce_count, relax_spacing, change_eligible_area, reject_invalid_definition]
+    recommendation: 'A distribution implementation declares what it guarantees; avoid one generator with every optional knob.'
+  conservative_bounds:
+    reason: 'A tree canopy or rock can affect a region even if its anchor lies outside it.'
+    queries: 'Expand by conservative child extent or query an index of child bounds; account for transforms and variation.'
+    further_contributions: 'Shadows and volume transmittance may need separate influence bounds or renderer-level treatment.'
+  polar_sampling:
+    status: hypothesis
+    canonical_tile_conditions: 'Only use log-polar cells as population ownership if stable under camera rotation, resolution and compression edits; otherwise use independent canonical placement tiles.'
+    formulas:
+      area_exact: 'A = 0.5 * (r1^2 - r0^2) * (theta1 - theta0)'
+      area_local: 'A(r) approximately r^2 * delta(log r) * delta(theta) for small increments and natural logarithm.'
+      sample_radius: 'r = sqrt(r0^2 + u * (r1^2 - r0^2))'
+      sample_angle: 'theta = theta0 + v * (theta1 - theta0)'
+      cartesian: 'x = r*cos(theta); y = r*sin(theta)'
+    reason_for_square_root: 'Uniform radius biases density toward inner edge; the area Jacobian is r.'
+    pose_attachment: 'Map to stable terrain for environmental measurements, then attach visible root to represented terrain and apply declared pose.'
+    caveats:
+      - 'Handle angular wraparound, center singularity and numerical precision.'
+      - 'A Cartesian near patch plus polar rings is a possible implementation, but must avoid seams and duplicate ownership.'
+      - 'Actual surface-area or compressed-space density requires appropriate measure/Jacobian, not just horizontal-area sampling.'
+      - 'If horizon corresponds to infinite intrinsic radius, expected count may diverge; use a finite authored support or a well-defined aggregate limit.'
+  virtual_population_and_sampling:
+    conceptual_queries: ['expectedCount(region)', 'sampleCanonical(tile, index)', 'enumerate(region)', 'aggregate(region, footprint)']
+    example: 'A tile with 1000 virtual blades may need 1000, 100, 10, 1 or 0 evaluated individuals or representative samples.'
+    cap_model: 'evaluatedSamples = min(expectedCount, sampleCap) is only an illustrative budget curve; actual counts are integers and selection depends on visual relevance.'
+    choose_sample_count_inputs: [expected_count, projected_footprint, spatial_footprint, object_dimensions, contrast, silhouette, visibility, budget]
+    warning: 'Do not lose nine clearly visible trees merely because a tile cap is low. Treat significant features differently.'
+    residual: 'Either disjoint population partition or a calibrated estimator with known weighting; never count a weighted representative and its full residual twice.'
+
+population_specifications:
+  shared_authoring_shape:
+    status: proposal
+    fields: [surface_or_domain, density_function, child_composition, parameter_bindings, seed]
+    optional_fields: [distribution_algorithm, explicit_anchors, spacing_rule, eligibility, coordinate_metric]
+    example: |
+      Scatter(surface, density, child, parameters, seed)
+    original_yaml_example: |
+      scatter:
+        name: meadow-grass
+        seed: 4281
+        domain: {type: surface, target: terrain}
+        habitat:
+          combine: multiply
+          factors:
+            - material: soil
+            - slope: {full: [0, 20], fade: [20, 55]}
+            - distanceFromWater: {fadeIn: [0, 0.5]}
+            - noise: {scale: 2.0, range: [0.2, 1.0]}
+            - outside: {population: large-rocks}
+        population:
+          density: 2500
+          densityUnit: perSquareMeter
+          distribution: clustered
+          hierarchy: [patch, tuft, blade]
+        phenotype:
+          generator: grass-blade
+          height: [0.04, 0.18]
+          width: [0.002, 0.008]
+          orientation: gravity
+          colorVariation: 0.15
+          flexibility: 0.8
+    revised_yaml_example: |
+      type: scatter
+      seed: 4281
+      domain: {surface: terrain, metric: intrinsic-surface-area}
+      distribution:
+        type: clustered
+        intensity:
+          multiply:
+            - constant: 2500
+            - field: terrain.soilEligibility
+            - remap:
+                field: terrain.slope
+                measurementScale: 0.2
+                curve: [[0, 1], [20, 1], [55, 0]]
+            - field: rocks.unoccupiedFraction
+      composition: {reference: grass-blade}
+      bindings:
+        height: {random: [0.04, 0.18]}
+        width: {random: [0.002, 0.008]}
+        orientation: {reference: gravity}
+        color: {field: terrain.moisture}
+        flexibility: {constant: 0.8}
+    note: 'Examples show the evolution of the model, not a final serialization format.'
+  grass:
+    illustrative_parameters:
+      nominal_density_per_m2: 500
+      alternative_earlier_density_per_m2: 2500
+      blade_height_m: [0.06, 0.18]
+      mean_height_m: 0.12
+      blade_width_m: [0.002, 0.006]
+      mean_width_m: 0.004
+      earlier_ranges_m: {height: [0.04, 0.18], width: [0.002, 0.008]}
+      color: 'Moisture response plus seeded variation.'
+      pose: 'Gravity-oriented or surface-influenced, random azimuth, bend and wind.'
+      flexibility_example: 0.8
+    density: 'baseDensity * soilEligibility * slopeResponse * moistureResponse * patchNoise * rockClearance'
+    slope_response: 'Illustrative full density up to 20 degrees, smoothly thinning to zero at 55 degrees. Different parameters may use different curves.'
+    distribution: 'Dense progressive or jittered points with broad, deterministic patch structure; tufts optional via ordinary nested composition.'
+    tuft_tradeoff: 'Tufts provide correlated blade orientation and common roots but add nested work; simple patch noise may suffice.'
+    primitive: 'Root, height, width, azimuth, bend; tapered quadratic Bezier ribbon with a small vertex count, shader deformation.'
+    representations:
+      near: 'Curved segmented ribbons, true silhouettes, individual orientation, wind and geometry.'
+      middle: 'Fewer and simpler ribbons, weighted strokes or tufts; procedural directional microstructure if required.'
+      far: 'Filtered patch distribution, view-dependent coverage, approximate surface response; rare silhouette geometry if needed.'
+      horizon: 'Perceptually sufficient color, opacity or subpixel contribution, with representative geometry only where useful.'
+    major_question: 'Can a single procedural primitive family plus surface evaluator span all scales without intermediate authored assets?'
+  rocks:
+    phenomena:
+      bedrock: 'Exposed terrain material or integrated terrain structure, not necessarily scatter.'
+      scree: 'Moderately sloped deposition region below nearby steep faces; uphill sampling as cheap approximation.'
+      boulders: 'Sparse individually significant placements, potentially explicitly authored.'
+    illustrative_size_classes_diameter_m:
+      gravel: [0.01, 0.05]
+      stones: [0.05, 0.25]
+      large_rocks: [0.25, 1.0]
+      boulders: [1.0, 3.0]
+    distribution: 'Different abundance and density functions by size; possible power law or size-frequency curve instead of discrete bands.'
+    rationale: 'Uniform random size from 1 cm to 3 m produces unnatural abundance and makes bounds and generation difficult.'
+    density_examples:
+      scree: 'nearbyUpslopeSteepness(p) * depositionSuitability(p) * patchNoise(p)'
+      earlier: 'concavityResponse * slopeTransition * rockNoise'
+    parameters: [diameter, shape_seed, random_rotation, material, embedding_or_burial_depth]
+    pose: 'Settled into terrain, not touching at one mathematical point; orient in physically or artistically plausible way.'
+    outputs: [material_and_roughness_for_gravel, spots_height_normals_for_small_stones, simple_faceted_geometry, full_boulder_meshes]
+    relationships: 'Cheap ground footprint for vegetation exclusion; distinct from shadow, volume and bounds.'
+    test: 'Use three explicit rocks with radii 0.3 to 0.8 m to test consistent footprint-based grass exclusion; simple distance functions before spatial indexing.'
+  weeds_and_flowers:
+    illustrative_parameters:
+      density_per_m2: 2
+      height_m: [0.1, 0.5]
+      species: 'Weighted selection among procedural plant compositions.'
+    density: 'soilEligibility * patchNoise * edgePreference * slopeResponse'
+    placement: 'Clustered, patchy, edge-loving; broad leaves, tall weeds, flowers or reeds as ordinary compositions.'
+    edge_examples: [rock_boundaries, water_banks, forest_edges, meadow_boundaries, exposed_soil_transitions]
+    pose: 'Gravity-oriented with seeded parameter variation.'
+    outputs: [full_stems_leaves_petals, simplified_plant_silhouettes, isolated_color_marks, filtered_colony_color]
+    nuance: 'Flower color may remain perceptually important after stems and leaves are unresolved; do not reduce solely by nominal object size.'
+  trees:
+    illustrative_parameters:
+      density_per_m2: 0.015
+      height_m: [4, 14]
+      crown_width_fraction_of_height: [0.3, 0.7]
+      species: 'Weighted selection of compositions.'
+    density: 'forestMask * slopeResponse * elevationResponse * waterClearance'
+    distribution: 'Broad groves, clearings, isolated trees and edges plus spacing-aware or blue-noise local placements.'
+    identity: 'Retain significant individual tree positions, even very far away if feasible. Reduce tree internals before reducing tree identity.'
+    outputs: [full_tree_composition, trunk_and_simplified_crown, crown_silhouette_or_impostor, canopy_height_opacity_and_directional_appearance]
+    relationships: 'Trunk excludes ground plants; canopy affects light and plant appearance; canopy extent matters outside root tile.'
+  other_applications: [leaves, stars, pebbles, grains_of_sand, water_ripples, cloud_particles, insects, snowflakes, dust, moss, lichen]
+
+representation_and_filtering:
+  core: 'Begin with the cheapest representation and add information where it fails, rather than generating complete geometry and successively removing it.'
+  initial_render_paths:
+    surface: 'Existing terrain shader consuming aggregate density, material, directional coverage and optional height/normal statistics.'
+    geometry: 'Relevant cached or procedurally generated instances, with GPU wind animation for vegetation.'
+    intermediate: 'Add only after comparison against reference exposes missing information.'
+  possible_appearance_progressions:
+    grass: [green_coverage, directional_pattern, surface_normal_distribution, simple_ribbons, curved_tapered_blades]
+    rocks: [gray_mottling, bump_and_faceted_normals, silhouettes, meshes]
+    flowers: [colored_colonies, petal_marks, stems_leaves_petals]
+    trees: [canopy_coverage, crown_silhouettes, trunk_and_branches_and_leaves]
+    moss: [material_tint, fuzzy_microstructure, tendrils]
+    particles: [volume_density, opacity_and_scattering, individual_points_and_shapes]
+    qualification: 'These are illustrative phenomenon-specific progressions, not universal mandatory levels.'
+  resolution_inputs:
+    domain_resolution: 'Available detail of environmental definition.'
+    spatial_resolution: 'Available information capacity of observer-relative representation, e.g. log-polar footprint.'
+    projected_resolution: 'Final image visibility after transform and projection.'
+    other: [contrast, luminance, visual_importance, projected_extent_in_each_direction, depth, silhouette, occlusion, lighting, resource_budget]
+    note: 'A distant mountain and nearby grain may occupy the same pixel count; distance is not sufficient.'
+  filtering_principles:
+    measurement_vs_filter: 'Measure slope at a fixed physical or declared scale, e.g. 20 cm. Filter the resulting eligibility/density over the representation footprint, not slope first unless approximation is justified.'
+    nonlinear: 'E[f(x)] generally differs from f(E[x]).'
+    normal_statistics: 'Opposing normals do not shade like their average flat normal; retain distributions or moments where necessary.'
+    example_black_white: 'A grey average of black and white geometry does not necessarily reproduce angular reflectance, shadowing, occlusion or transmission.'
+    directional_response: 'Grass viewed overhead exposes more ground than the same population seen at grazing angle.'
+    sampling_alternative: 'Evaluate a few representative samples of final nonlinear shading and accumulate, potentially exploiting temporal accumulation; investigate stochastic filtering.'
+    limitations: 'Temporal sampling can introduce noise, ghosting and problems during motion or morphing.'
+  population_count_and_coverage:
+    expected_count: 'N = integral_A rho(x) dA'
+    independent_poisson_coverage: 'C = 1 - exp(-rho * a)'
+    assumptions: 'Homogeneous Poisson placement, independent footprints, idealized planar coverage away from boundaries; not universal for jittered grids, clustering or hard spacing.'
+    example:
+      density_per_m2: 500
+      footprint_cm2: 20
+      footprint_m2: 0.002
+      ideal_nonoverlap_upper_bound_percent: 100
+      poisson_coverage_percent: 63.212
+      clustered_into_half_area_percent: 43.233
+      derivation_clustered: '0.5*(1-exp(-2*rho*a)), assuming independent Poisson in half the area and no boundary effects.'
+      insight: 'Same count and mean footprint can produce different coverage; distribution matters.'
+  directional_canopy_model:
+    status: hypothesis
+    optical_depth: 'tau approximately rho * E[H*W] * (2/pi) * cot(alpha)'
+    coverage: 'C = 1 - exp(-tau)'
+    variables: {rho: 'blade density per horizontal area', H: 'height', W: 'width', alpha: 'view elevation above locally flat ground'}
+    assumptions: 'Ideal upright rectangular blades, uniform random azimuth, homogeneous independent positions on extensive flat ground, ignoring taper, finite patch boundaries and detailed scattering.'
+    correction: 'The original demonstration used the product of mean height and mean width. In general E[H*W] is required; taper changes effective area.'
+    relation_to_research: 'Beer-Lambert/canopy gap probability inspiration, not a validated model for Phylomorph or exact coverage of its jittered population.'
+    numerical_example:
+      density_per_m2: 500
+      height_m: 0.12
+      width_m: 0.004
+      viewing_elevation_deg_to_coverage_approx_percent: {'45': 14.2, '10': 58.0, '2': 98.7}
+      half_dense_half_bare_at_10_deg:
+        evaluate_then_average_percent: 29.0
+        average_density_then_evaluate_percent: 35.2
+      insight: 'Direction and nonlinear coverage matter more than just blending soil and grass by density.'
+    cheap_aggregate_channel: 'L = rho * E[H*W] may encode much of the needed optical depth in one scalar.'
+    limits:
+      - 'No protruding silhouettes or parallax from a ground-only shader.'
+      - 'At grazing angles a finite ray crosses multiple patches; local homogeneous approximation can become wrong or singular.'
+      - 'Slope, blade lean, taper, clumping, orientation, occlusion, shadows, transmission and light direction alter response.'
+      - 'Optical depth is not a complete BRDF or radiance model; use calibrated color and lighting.'
+      - 'Averaging optical depth is not equivalent to averaging transmittance.'
+    initial_plan: 'Try one density/leaf-area channel and simple directional shader, then add angular response channels or statistics only for observed errors.'
+  progressive_partition:
+    formulas: ['rho_geometry = q*rho', 'rho_unresolved = (1-q)*rho']
+    selection: |
+      exists = random(id, "acceptance") < density / maximumDensity
+      renderGeometry = exists && random(id, "representation") < q
+    strengths: 'Stable random thinning, complementary portions of population, no nominal double counting.'
+    limits:
+      - 'Conserving count is not conserving opacity, depth, brightness, silhouette or lighting.'
+      - 'Ground-level residual and above-ground geometry occlude differently.'
+      - 'Geometry appearance can pop as q changes; use stable ranks and appropriate gradual transition or temporal methods.'
+      - 'If geometry is widened to represent omitted blades, residual must be reduced by represented weight, not simply actual geometry count.'
+    geometry_compensation:
+      example: 'If 50 out of 100 blades remain, double their width as a first approximation to preserving total blade area; width scaling 100/k for k remaining.'
+      pros: 'Can extend useful geometry range without additional asset types.'
+      cons: 'Eventually creates unnatural wide blades, changes silhouette and overdraw; area conservation is only approximate appearance conservation.'
+    references: [amd_grass_2024, ocean_geometry_brdf_2010, surface_splatting_2001]
+  visual_failure_to_cheapest_fix:
+    too_smooth: 'Directional procedural pattern or spot noise.'
+    missing_height: 'Raised canopy surface or relief.'
+    missing_wind: 'Animated orientation or shading pattern.'
+    missing_silhouettes: 'Sparse ribbons, crowns or envelope geometry near ridges.'
+    missing_shading: 'Normal or directional reflectance statistics.'
+    missing_glints: 'Filtered specular distribution or stochastic microfacets.'
+  direct_contributions:
+    examples:
+      forest: 'Canopy height, directional opacity and aggregate light response, plus retained significant trees.'
+      grass: 'Surface material, normal statistics and optional ribbons.'
+      rocks: 'Height relief, roughness, color and explicit protruding geometry.'
+      clouds: 'Volume density and optical scattering.'
+    caution: 'Do not introduce one universal contribution algebra. Surface layering, occlusion, transparency and depth require different combination semantics.'
+  integration_analogy:
+    expression: 'R(A) approximately integral_A F(x) dx'
+    approaches: [direct_evaluation, numerical_sampling, analytical_integration, prefiltering, cached_integration]
+    caveat: 'Visibility, occlusion, multiple scattering and nonlinear lighting do not reduce to simple independent integrals.'
+
+numerical_thought_experiments:
+  scope: 'Illustrative calculations with conventional projection and horizontal area, not actual Phylomorph metrics or benchmarks.'
+  meadow_baseline:
+    disk_radius_m: 200
+    disk_diameter_m: 400
+    density_per_m2: 500
+    max_candidates_per_m2: 1024
+    blade_mean_height_m: 0.12
+    blade_mean_width_m: 0.004
+    horizontal_fov_deg: 90
+    screen_width_px: 1920
+    approximate_focal_length_px: 960
+    observer_eye_height_m: 1.6
+    nominal_full_disk_blades: 62831853
+    nominal_90_degree_sector_blades: 15707963
+    qualifications: 'Before exclusions, slope rules or bare patches. Assumes horizontal area and no occlusion culling.'
+  slope_area:
+    formula: 'actual surface area = horizontal area / cos(slope) for locally planar terrain.'
+    area_per_horizontal_m2: {'0_deg': 1.0, '30_deg': 1.155, '45_deg': 1.414, '60_deg': 2.0}
+  blade_projected_dimensions:
+    formula: 'heightPx = 115.2/depth; widthPx = 3.84/depth; favorably oriented blade, depth in meters.'
+    table:
+      - {distance_m: 1, height_px: 115.2, width_px: 3.84}
+      - {distance_m: 4, height_px: 28.8, width_px: 0.96}
+      - {distance_m: 8, height_px: 14.4, width_px: 0.48}
+      - {distance_m: 20, height_px: 5.76, width_px: 0.192}
+      - {distance_m: 60, height_px: 1.92, width_px: 0.064}
+      - {distance_m: 200, height_px: 0.576, width_px: 0.0192}
+    insight: 'At 20 m a blade can still be about 6 pixels tall and one-fifth pixel wide; height, width, shading and texture become unresolved at different rates.'
+  population_by_sector_band:
+    formula: 'N = (pi/4)*(rOuter^2-rInner^2)*rho for 90-degree sector.'
+    table:
+      - {band_m: [0, 4], expected_blades: 6283.19, fraction_percent: 0.04}
+      - {band_m: [4, 20], expected_blades: 150796.45, fraction_percent: 0.96}
+      - {band_m: [20, 60], expected_blades: 1256637.06, fraction_percent: 8.0}
+      - {band_m: [60, 200], expected_blades: 14294246.57, fraction_percent: 91.0}
+    conclusion: 'Only 0.04% is within 4 m; 1% within 20 m. Most virtual individuals should never be enumerated.'
+  foreground_cache:
+    radius_m: 4
+    full_360_expected_candidates: 51472
+    full_360_expected_accepted_blades: 25133
+    instance_bytes: 16
+    total_approx_KiB: 393
+    typical_sector_expected_blades: 6283
+    insight: 'Potentially cache entire immediate environment once, with view-sector submission and GPU wind.'
+  geometry_fade_example:
+    q: '1 within radius 4 m; linear falloff (8-r)/4 between 4 and 8 m; zero beyond 8 m.'
+    expected_visible_sector_blades: 14661
+    candidates_considered_to_8m_in_sector: 51472
+    vertices_per_blade_assumed: 6
+    submitted_vertices_approx: 87966
+    qualifications: 'Maximum density, sector only, no exclusions; vertex count not triangle count or GPU time.'
+    validation_question: 'Is grass represented only as aggregate after 8 m visually convincing? A blade is still about 14 pixels tall at that point.'
+  ground_pixel_footprint:
+    approximation: 'For flat terrain near image center, lateral scale ~ depth/f; radial scale ~ depth^2/(f*eyeHeight), with projection and slope qualifications.'
+    table:
+      - {distance_m: 4, lateral_m: 0.00417, radial_m: 0.0104}
+      - {distance_m: 20, lateral_m: 0.0208, radial_m: 0.2604}
+      - {distance_m: 60, lateral_m: 0.0625, radial_m: 2.34375}
+      - {distance_m: 200, lateral_m: 0.2083, radial_m: 26.04}
+    insight: 'A distant pixel can cover thousands of roots and its ground footprint is strongly elongated. Use anisotropic filtering and actual post-transform projection derivatives.'
+  terrain_texture_storage:
+    square_extent_m: [400, 400]
+    format: 'One 16-bit channel, decimal MB, mipmaps excluded.'
+    table:
+      - {resolution_m: 1, dimensions: [400, 400], MB: 0.32}
+      - {resolution_m: 0.25, dimensions: [1600, 1600], MB: 5.12}
+      - {resolution_m: 0.1, dimensions: [4000, 4000], MB: 32}
+      - {resolution_m: 0.03125, dimensions: [12800, 12800], MB: 327.68}
+    conventional_full_mip_overhead: 'Approximately one-third additional storage for a large power-of-two 2D texture.'
+    insight: 'No reason to store blade-scale data globally. Cache broad fields at coarse resolution and procedurally derive near detail.'
+  illustrative_log_polar_tiles:
+    delta_log_radius: 0.025
+    delta_theta_rad: 0.025
+    min_radius_m: 1
+    max_radius_m: 1000
+    formula: 'A ~= 0.000625*r^2'
+    densities_per_m2: {grass: 500, weeds: 2, trees: 0.015}
+    table:
+      - {radius_m: 1, area_m2: 0.000625, grass: 0.3125, weeds: 0.00125, trees: 0.000009375}
+      - {radius_m: 10, area_m2: 0.0625, grass: 31.25, weeds: 0.125, trees: 0.0009375}
+      - {radius_m: 100, area_m2: 6.25, grass: 3125, weeds: 12.5, trees: 0.09375}
+      - {radius_m: 1000, area_m2: 625, grass: 312500, weeds: 1250, trees: 9.375}
+    bands_approx: 277
+    angular_divisions_approx: 252
+    cells_approx: 69804
+    four_16bit_channels_bytes: 558432
+    storage_approx_KiB: 545.34
+    additional_bands_for_1km_to_10km: 92
+    qualification: 'These are example work tiles, not final screen cells or terrain resolution; exact band closure and angular division require adjustment.'
+    scaling_insight: 'With fixed angular and log radial increments, storage grows logarithmically with outer radius, not quadratically with physical area.'
+  cost_scaling:
+    experiment: 'Increase unresolved population from 10k through 10m or 100m at fixed visible footprint, screen resolution and evaluator complexity.'
+    explicit_expansion: 'Work O(N) for enumeration.'
+    ideal_aggregate: 'Approximate constant cost with respect to N, conditional on cheap aggregate inputs.'
+    caveat: 'Scene preparation, cache size, distribution complexity, spatial frequencies and GPU overdraw may still scale. Do not claim measured constant runtime.'
+  filtering_habitat_example:
+    hard_threshold_slope_deg: 35
+    illustrative_equal_area_patch_eligibility_percent: 60
+    average_slope_deg: 33.4
+    evaluate_average_slope_eligibility_percent: 100
+    qualification: 'Conceptual patch example from third review; underlying patch slopes were not enumerated.'
+  nested_population_explosion:
+    expression: '1000 trees * 1000 branches/tree * 1000 leaves/branch = 1 billion leaves'
+    insight: 'Lazy iteration alone is insufficient if rendering eventually expands all descendants; reduce at forest or tree level before expansion.'
+
+runtime_and_acceleration:
+  status: proposal
+  fixed_observer_opportunities:
+    - 'Prepare the entire 360-degree near field once; rotate/view-select instead of regenerate.'
+    - 'Avoid moving chunks, continuous terrain streaming, moving generation grids and per-frame CPU population management where not required.'
+    - 'Partition persistent instances into simple angular sectors or spatial bins; use conservative culling, including nearby objects whose bounds cross sector boundaries.'
+    - 'Keep population identity stable when the world rotates around the observer.'
+    - 'Fixed center permits stable spatial resolution bands and persistent sampling choices, subject to changes in projected view and screen resolution.'
+    - 'Direct observer-relative spatial contributions may obviate a conventional complete physical world; this is not necessarily a baked panorama, because lighting, wind and morphing remain dynamic.'
+  preparation_vs_frame:
+    on_scene_change:
+      - 'Analyze terrain at meaningful environmental measurement scales.'
+      - 'Evaluate broad density/eligibility fields and dependency footprints.'
+      - 'Generate/calculate significant rock and tree placements, nearby grass and weed data as useful.'
+      - 'Build or update compact GPU buffers and filtered spatial fields; invalidate only affected dependencies if justified.'
+      - 'Derive execution plan from authored composition, avoiding runtime recursive scene expansion where possible.'
+    on_frame:
+      - 'Draw terrain with aggregate vegetation, rock and material contributions.'
+      - 'Submit relevant cached or procedural instances; apply wind and shape in shaders.'
+      - 'Evaluate current lighting, shadowing and view-dependent response.'
+      - 'Select view-relevant sectors and representation detail using actual footprints.'
+    invalidation_examples:
+      population_seed: 'Regenerate affected realization.'
+      terrain_change: 'Reevaluate environmental functions, roots and aggregate fields in affected regions.'
+      rock_motion: 'Update footprint/exclusion and any dependent fields.'
+      density_edit: 'Stable acceptance or rank updates if compatible; avoid full population reshuffle.'
+      material_edit: 'Update appearance parameters, not positions.'
+      camera_rotation: 'Visibility/projection changes; not population regeneration.'
+      wind: 'GPU animation, no position re-generation.'
+      sunlight: 'Dynamic lighting, not population placement.'
+      compression_or_morph: 'Update transforms, footprints and attachments; determine whether authored domain itself changes.'
+  gpu_geometry_strategies:
+    direct_procedural_instancing:
+      method: 'instanceIndex -> canonical cell -> hash -> root -> shape -> wind -> vertices'
+      pros: [no_per_instance_matrix, minimal_memory, simple_pipeline]
+      cons: [repeated_calculation, rejected_candidates, duplicated_vertex_work_possible]
+    compact_cached_instances:
+      method: 'Prepare accepted near instances and draw repeatedly; pack IDs/positions/parameters, not full matrices if unnecessary.'
+      pros: [efficient_repeated_rendering, easy_to_benchmark, stationary_camera_fit]
+      cons: [memory, invalidation_on_scene_edits]
+    gpu_compute_and_indirect_draw:
+      method: 'Generate, compact and cull candidates in GPU compute; submit indirect instance draws.'
+      pros: [scalable, avoids_CPU_readback, handles_dynamic_large_workloads]
+      cons: [additional_pipeline_complexity, synchronization, buffer_capacity, backend_support]
+    mesh_shader:
+      method: 'Generate blade patches on GPU in workgroups, as in AMD example.'
+      pros: [direct_geometry_generation, patch_level_parallelism]
+      cons: [feature_availability, platform_portability, not_necessarily_faster_for_small_fixed_workloads]
+    recommendation: 'Benchmark direct procedural instancing and compact cached data first; add compute, compaction or mesh shaders only when necessary.'
+  spatial_resource_options:
+    fields: [terrain_height, slope, soil_eligibility, grass_density_or_leaf_area, weed_density, rock_coverage, tree_canopy]
+    storage: 'Logical channels; not one compulsory texture each. Pack compatible channels, use native texture sources, evaluate cheap functions directly.'
+    tradeoff: 'Arithmetic versus memory bandwidth; simple response curve may be cheaper than texture fetch, expensive terrain analysis may benefit from cache.'
+    filtering: 'Use actual footprint and anisotropy, existing log-polar grid or ordinary mipmaps where appropriate; nonlinear material responses may need special filtering.'
+    caution: 'Do not blindly copy all authoring parameters into every GPU field. Store what consumers actually need.'
+  coordinate_and_attachment:
+    rules:
+      - 'Population existence and suitability use stable authored terrain with fixed measurement scale.'
+      - 'Visible root attachment may use represented terrain surface to prevent floating or sinking plants.'
+      - 'Pose is a separate rule (gravity, local normal, embedding, lean).'
+      - 'Use actual compressed/projected extent for rendering decisions.'
+      - 'Apply nonlinear transformations consistently to position, size, orientation and normals, with local Jacobian or direct endpoint evaluation where useful.'
+    caveats:
+      - 'If stable terrain and displayed terrain differ too much, attachment correction cannot conceal inadequate terrain resolution.'
+      - 'Uniform intrinsic density changes apparent density under compression; determine intended measure before applying area correction.'
+      - 'Log-polar coordinates alone do not solve projected visibility or shading.'
+      - 'Projected footprints may vary with camera orientation even with fixed position.'
+      - 'Occluded terrain and features may cast visible shadows or affect other visible objects.'
+  work_budget:
+    separation: 'Composition understands which details matter; renderer/scheduler enforces total resource and primitive budgets.'
+    minimal_options: [primitive_count_cap, buffer_capacity, subdivision_depth_limit, per_region_budget, per_channel_budget]
+    caution: 'A first-come-first-served global counter can produce spatial inconsistency or rotation-dependent artifacts.'
+    recommendation: 'Start with stable budgets or fixed bands per population, deterministic priority and fallback; avoid elaborate global optimizer.'
+  avoid_accidental_expansion:
+    - 'Bounds reject irrelevant groups before visiting children.'
+    - 'Direct collective evaluation bypasses descendants entirely.'
+    - 'Do not evaluate high-frequency procedural functions that cannot contribute to representation.'
+    - 'Bound environmental queries and cache expensive shared dependencies.'
+    - 'Use local spatial query, not global enumeration.'
+    - 'Laziness alone does not prevent a billion-leaf expansion.'
+
+research_catalogue:
+  scope: >-
+    Public research and implementation references discussed in the conversation. Descriptions are
+    original summaries, with Phylomorph-specific applications and cautions distinguished from the
+    published work. Primary pages and bibliographic records were selectively rechecked; follow the
+    links for full papers, code and demonstrations. Some supplementary or historical URLs may move.
+  entries:
+    - id: proland
+      title: 'Proland: Rendering of Very Large and Detailed 3D Natural Scenes'
+      type: research_project_and_code
+      organization: INRIA
+      links:
+        github_mirror: 'https://github.com/davidljung/proland'
+        historical_project: 'http://proland.inrialpes.fr/'
+        original_researcher_page: 'https://evasion.inrialpes.fr/~Eric.Bruneton/'
+        alternate_researcher_page: 'https://anato-data.inrialpes.fr/Membres/Eric.Bruneton/index.en.html'
+      license: 'Mirror describes BSD 3-Clause; independently check source provenance and component/asset licenses before reuse.'
+      implementation: 'C++ / OpenGL, separate terrain, ocean, river, forest and atmosphere modules; designed for freely navigable multiscale environments.'
+      relevant_techniques:
+        - 'Pseudorandom candidate vegetation positions generated on demand rather than globally stored.'
+        - 'Land-cover map acceptance and procedural noise refinement of coarse maps.'
+        - 'GPU candidate selection and compact/instanced rendering approaches.'
+        - 'Multiresolution terrain and continuous landscape rendering, with vegetation and atmosphere.'
+      relevance: 'Closest complete landscape architecture, especially its forest module.'
+      tradeoffs: 'Older graphics backend, complex freely navigable world, not necessarily reusable as-is; fixed observer may allow much simpler implementation.'
+      priority: very_high
+    - id: forest_rendering_2012
+      title: 'Real-time Realistic Rendering and Lighting of Forests'
+      authors: [Eric Bruneton, Fabrice Neyret]
+      year: 2012
+      links:
+        publication: 'https://diglib.eg.org/items/9de7c594-877a-4d97-a2e0-bcab5acb10bf'
+        doi: 'https://doi.org/10.1111/j.1467-8659.2012.03016.x'
+      established: 'Multiscale real-time forest appearance with view/light-dependent representations and transitions across scales.'
+      borrow: 'Keep individual trees when significant; transition to aggregate directional forest appearance without generating all trees or leaves.'
+      tradeoffs: 'Forest-specific optical model and precomputation; arbitrary scatter does not automatically reduce this way.'
+      priority: very_high
+    - id: ocean_geometry_brdf_2010
+      title: 'Real-time Realistic Ocean Lighting using Seamless Transitions from Geometry to BRDF'
+      authors: [Eric Bruneton, Fabrice Neyret, Nicolas Holzschuch]
+      year: 2010
+      links:
+        project: 'https://evasion.inrialpes.fr/Publications/2010/BNH10/'
+        alternate_project: 'https://morpho.inrialpes.fr/Publications/2010/BNH10/'
+        publication: 'https://diglib.eg.org/items/fb727c69-2be2-4edd-833e-f7a9baea9b63'
+        doi: 'https://doi.org/10.1111/j.1467-8659.2009.01618.x'
+      established: 'Wave information moves among surface geometry, normal perturbation and statistical reflectance according to scale.'
+      borrow: 'Conserve perceptually relevant detail by changing the channel in which it is represented, not merely deleting it.'
+      tradeoffs: 'Wave spectrum has mathematically explicit frequencies; arbitrary scattered geometry has harder occlusion and aggregation.'
+      priority: very_high
+    - id: procedural_object_distribution_2005
+      title: 'A Procedural Object Distribution Function'
+      authors: [Ares Lagae, Philip Dutre]
+      year: 2005
+      links:
+        original_conversation: 'https://graphics1.cs.kuleuven.be/publications/LD05PODF/index.html'
+        primary: 'https://graphics.cs.kuleuven.be/publications/LD05PODF/index.html'
+      established: 'Local procedural distribution of textured objects using Poisson-disk tiles and stochastic Wang tiling; supports varying object properties.'
+      borrow: 'Treat placement as a spatially evaluable function rather than a global object list; consider surface marks and rock/leaf patterns.'
+      tradeoffs: 'Tiling and spacing assumptions; extent, variable density, arbitrary query consistency and rendering aggregation require attention.'
+      priority: very_high
+    - id: recursive_wang_tiles_2006
+      title: 'Recursive Wang Tiles for Real-Time Blue Noise'
+      authors: [Johannes Kopf, Daniel Cohen-Or, Oliver Deussen, Dani Lischinski]
+      year: 2006
+      links:
+        project: 'https://graphics.uni-konstanz.de/publikationen/Kopf2006RecursiveWangTiles/index.html'
+        researcher: 'https://johanneskopf.de/publications/blue_noise/'
+      established: 'Tile-based, progressive blue-noise point sets over large domains with varying density.'
+      borrow: 'Possible alternative to fixed candidate grid for scalable deterministic placement, especially trees and spaced rocks.'
+      tradeoffs: 'More setup and boundary reasoning than jittered grid; assess sample hierarchy and canonical ownership.'
+      priority: high
+    - id: progressive_multi_jittered_2018
+      title: 'Progressive Multi-Jittered Sample Sequences'
+      authors: [Per Christensen, Andrew Kensler, Charlie Kilpatrick]
+      year: 2018
+      links:
+        original_project: 'https://graphics.pixar.com/library/ProgressiveMultiJitteredSampling/'
+        doi: 'https://doi.org/10.1111/cgf.13472'
+        author_page: 'https://seanet.com/~myandper/abstract/egsr18.htm'
+        reference_implementation: 'https://renderman.pixar.com/resources/rman26/RixRNGProgressive_8h_source.html'
+        additional_cpp_lead: 'https://github.com/Andrew-Helmer/pmj-cpp'
+      established: 'Progressive stratified sequences, including variants with blue-noise characteristics; useful sample prefixes.'
+      borrow: 'Directly request first N samples and preserve earlier points as budget grows. Consider a small scrambled table.'
+      tradeoffs: 'Originally sampling/integration research, not automatically a globally consistent variable-density object point process; check tile boundaries, periodicity and density mapping.'
+      priority: very_high
+    - id: realtime_grass_2015
+      title: 'Real-Time Grass (and Other Procedural Objects) on Terrain'
+      author: Dimitris Papavasiliou
+      year: 2015
+      links: {open_access: 'https://jcgt.org/published/0004/01/02/'}
+      established: 'Real-time procedural vegetation and other terrain objects, with terrain-dependent distribution and multiscale appearance.'
+      borrow: 'Common placement and GPU procedural rendering for multiple populations.'
+      tradeoffs: 'Check exact representation strategy and shader/backend compatibility before translating.'
+      priority: high
+    - id: amd_grass_2024
+      title: 'Procedural Grass Rendering'
+      authors: [Carsten Faber, Quirin Meyer]
+      year: 2024
+      organization: AMD GPUOpen
+      links:
+        tutorial_and_shader_code: 'https://gpuopen.com/learn/mesh_shaders/mesh_shaders-procedural_grass_rendering/'
+        related_procedural_generation: 'https://gpuopen.com/learn/work_graphs_mesh_nodes/work_graphs_mesh_nodes-procedural_generation/'
+      established: 'GPU-generated grass patches, quadratic Bezier blades, wind, fractional LOD, blade thinning and geometry compensation.'
+      borrow: 'Parametric ribbons rather than stored mesh objects; reduce count and compensate width; adapt to ordinary vertex instancing if mesh shaders unsupported.'
+      tradeoffs: 'Mesh-shader availability, wider blades can distort silhouettes and increase overdraw, does not replace distant material model.'
+      priority: very_high
+    - id: ghost_of_tsushima_grass
+      title: "Procedural Grass in Ghost of Tsushima"
+      author: Eric Wohllaib
+      year: 2021
+      links:
+        gdc: 'https://gdcvault.com/play/1027033/'
+        video: 'https://www.youtube.com/watch?v=Ibe1JBF5i5Y'
+        related_wind: 'https://gdcvault.com/play/1027124/Blowing-from-the-West-Simulating'
+      established: 'Commercial real-time GPU generation and animation of individual grass blades across large fields.'
+      borrow: 'Practical examples for compact parameterization, procedural blade animation and natural-looking fields.'
+      tradeoffs: 'A game with a moving observer and different platform constraints; not a direct architecture match.'
+      priority: high
+    - id: local_spot_noise_2019
+      title: 'Local Spot Noise for Procedural Surface Details Synthesis'
+      year: 2019
+      links: {publication: 'https://www.sciencedirect.com/science/article/pii/S0097849319301608'}
+      established: 'Efficient local kernel-based procedural detail, anisotropic filtering and analytical bump mapping.'
+      mathematical_analogy: 'F(x) = sum_i a_i * K_i(x-p_i)'
+      borrow: 'Use the same distribution to create rock spots, relief, normal perturbations, leaf marks or flowers directly in surface channels.'
+      tradeoffs: 'Linear kernel sum not a universal model for opaque overlaps, arbitrary geometry or nonlocal lighting.'
+      priority: very_high
+    - id: sparse_gabor_noise_2009
+      title: 'Procedural Noise using Sparse Gabor Convolution'
+      authors: [Ares Lagae, Sylvain Lefebvre, George Drettakis, Philip Dutre]
+      year: 2009
+      links: {project: 'https://graphics.cs.kuleuven.be/publications/LLDD09PNSGC/'}
+      established: 'Procedural sparse convolution noise with controllable directional frequency characteristics and filtering.'
+      borrow: 'Anisotropic grass texture, directional natural patterns and unequal radial/tangential footprint filtering.'
+      tradeoffs: 'Noise pattern is not an exact realized plant population; choose whether correlation or visual statistics matter.'
+      priority: high
+    - id: anisotropic_noise_2008
+      title: 'Anisotropic Noise'
+      year: 2008
+      links:
+        mit: 'https://dspace.mit.edu/entities/publication/9f6556d4-24cb-46a2-bbc3-083701e51d62'
+        doi: 'https://doi.org/10.1145/1399504.1360653'
+      established: 'Anisotropic GPU filtering of procedural noise using 2D textures.'
+      borrow: 'Avoid wasting radial/tangential detail where footprint differs greatly.'
+      tradeoffs: 'Check texture formats and shader filtering support.'
+      priority: medium
+    - id: filter_width_gpu_gems
+      title: 'Fast Filter-Width Estimates with Texture Maps'
+      author: Matt Pharr
+      year: 2004
+      links: {chapter: 'https://developer.nvidia.com/gpugems/gpugems/part-iv-image-processing/chapter-25-fast-filter-width-estimates-texture-maps'}
+      established: 'Estimate procedural texture filtering width from GPU texture sampling and derivative information.'
+      borrow: 'Use conventional derivative/footprint techniques; integrate with current log-polar coordinates.'
+      tradeoffs: 'Historical technique; modern hardware derivatives and actual nonlinear mapping may be more appropriate.'
+      priority: medium
+    - id: nonlinear_prefiltering_2011
+      title: 'A Survey of Nonlinear Prefiltering Methods for Efficient and Accurate Surface Shading'
+      authors: [Eric Bruneton, Fabrice Neyret]
+      year: 2011
+      links: {doi: 'https://doi.org/10.1109/TVCG.2011.81'}
+      established: 'Reviews why filtering shading inputs is often not equivalent to filtering appearance, with methods for nonlinear quantities.'
+      borrow: 'Preserve fixed environmental measurement semantics; filter final eligibility, coverage or reflectance when necessary.'
+      tradeoffs: 'Different functions need different sufficient statistics; exact general solution remains difficult.'
+      priority: high
+    - id: lean_mapping_2010
+      title: 'LEAN Mapping'
+      authors: [Marc Olano, Dan Baker]
+      year: 2010
+      links: {project: 'https://userpages.cs.umbc.edu/olano/papers/lean/'}
+      established: 'Filterable normal statistics for antialiased specular response.'
+      borrow: 'Unresolved gravel or microstructure should preserve more than average normal.'
+      tradeoffs: 'Additional channels and shading assumptions; not automatically correct for all materials.'
+      priority: medium
+    - id: stochastic_texture_filtering_2024
+      title: 'Filtering After Shading With Stochastic Texture Filtering'
+      year: 2024
+      links:
+        arxiv: 'https://arxiv.org/abs/2407.06107'
+        project: 'https://research.nvidia.com/labs/rtr/publication/pharr2024stochtex/'
+      established: 'Stochastic samples allow filtering after nonlinear shading rather than before it.'
+      borrow: 'Potentially avoid constructing complex summaries for arbitrary nonlinear functions by evaluating a bounded number of actual samples.'
+      tradeoffs: 'Noise, convergence, temporal accumulation, and dynamic scene issues; not a universal scatter reducer.'
+      priority: high
+    - id: discrete_microfacets_2014
+      title: 'Discrete Stochastic Microfacet Models'
+      authors: [Wenzel Jakob, Milos Hasan, Ling-Qi Yan, Jason Lawrence, Ravi Ramamoorthi, Steve Marschner]
+      year: 2014
+      links: {project: 'https://www.cs.cornell.edu/projects/stochastic-sg14/', alternate: 'https://rgl.epfl.ch/publications/Jakob2014Discrete'}
+      established: 'Discrete scattering particles produce fine glints and converge to statistical reflectance when unresolved.'
+      borrow: 'Stable stochastic appearance for glints, tiny stones and other unresolved but visually salient particles.'
+      tradeoffs: 'Specific reflectance formulation; not direct plant placement or general real-time geometry.'
+      priority: medium
+    - id: granular_materials_2015
+      title: 'Multi-scale Modeling and Rendering of Granular Materials'
+      authors: [Johannes Meng, Marios Papas, Ralf Habel, Carsten Dachsbacher, Steve Marschner, Markus Gross, Wojciech Jarosz]
+      year: 2015
+      links:
+        project: 'https://cs.dartmouth.edu/~wjarosz/publications/meng15granular.html'
+        disney: 'https://studios.disneyresearch.com/2015/07/27/multi-scale-modeling-and-rendering-of-granular-materials/'
+      established: 'Different scales of grain interaction use different light transport approximations, including volume and diffusion.'
+      borrow: 'A population of tiny objects can become a material or medium rather than a simplified list of meshes.'
+      tradeoffs: 'Physically based rendering research, not necessarily real-time; borrow conceptual and mathematical techniques rather than blindly adopting renderer.'
+      priority: medium
+    - id: hybrid_mesh_volume_2017
+      title: 'Hybrid Mesh-Volume LoDs for All-Scale Pre-filtering of Complex 3D Assets'
+      year: 2017
+      links: {paper: 'https://onlinelibrary.wiley.com/doi/full/10.1111/cgf.13138'}
+      established: 'Hybrid surface and volume representations of complex assets over multiple scales.'
+      borrow: 'Keep significant surfaces or silhouettes and treat unresolved structural detail statistically/volumetrically.'
+      tradeoffs: 'Asset preprocessing and volume integration may be more elaborate than needed for procedural grass.'
+      priority: medium
+    - id: stochastic_geometry_2024
+      title: 'From Microfacets to Participating Media: A Unified Theory of Light Transport with Stochastic Geometry'
+      authors: [Dario Seyb, Eugene dEon, Benedikt Bitterli, Wojciech Jarosz]
+      year: 2024
+      links:
+        project: 'https://cs.dartmouth.edu/~wjarosz/publications/seyb24from.html'
+        nvidia: 'https://research.nvidia.com/publication/2024-07_microfacets-participating-media-unified-theory-light-transport-stochastic'
+        research_code: 'https://github.com/daseyb/gpis-light-transport'
+      established: 'Stochastic implicit surfaces unify deterministic geometry, microfacets, aggregate appearance and media in one light-transport theory.'
+      borrow: 'Theoretical guidance for continuous transitions among geometry, statistical surface appearance and volumetric information.'
+      tradeoffs: 'Research complexity and rendering assumptions; not recommended as the initial real-time implementation.'
+      priority: medium
+    - id: aggregate_bsdf_2025
+      title: 'Appearance-Preserving Scene Aggregation for Level-of-Detail Rendering'
+      authors: [Yang Zhou, Tao Huang, Ravi Ramamoorthi, Pradeep Sen, Ling-Qi Yan]
+      year: 2025
+      links:
+        project: 'https://mangosister.github.io/scene_agn_site/'
+        doi: 'https://doi.org/10.1145/3708343'
+        earlier_preprint: 'https://arxiv.org/abs/2409.03761'
+      established: 'Aggregated BSDF summarizes far-field optical response of surfaces inside a voxel; accounts for aspects of correlation important for visibility.'
+      borrow: 'Understand limits of averaging independent cells and preserving collective directional appearance.'
+      tradeoffs: 'Arbitrary scene aggregation remains a difficult problem; expensive general machinery is not necessarily appropriate to fixed procedural scenes.'
+      priority: medium
+    - id: surface_splatting_2001
+      title: 'Surface Splatting'
+      authors: [Matthias Zwicker, Hanspeter Pfister, Jeroen van Baar, Markus Gross]
+      year: 2001
+      links:
+        project: 'https://vcg.seas.harvard.edu/publications/20010101-surface-splatting'
+        ewa_followup: 'https://vcg.seas.harvard.edu/publications/20020101-ewa-splatting'
+      established: 'Screen-space EWA filtering of point-sampled surfaces; finite-footprint splats instead of infinitesimal points.'
+      borrow: 'Represent sparse samples as antialiased weighted contributions, rather than scaling objects arbitrarily.'
+      tradeoffs: 'Surface splats are not equivalent to upright grass or opaque trees; weighting, depth and coverage need adaptation.'
+      priority: medium
+    - id: ecosystem_rendering_1998
+      title: 'Realistic Modeling and Rendering of Plant Ecosystems'
+      year: 1998
+      links:
+        project: 'https://www.graphics.stanford.edu/papers/ecosys/'
+        original_pdf_link: 'https://www.graphics.stanford.edu/papers/ecosys/ecosys.pdf'
+      established: 'Plant ecosystems, competition/self-thinning and approximate instancing of vegetation.'
+      borrow: 'Potential sources of believable ecological relationships and natural distribution.'
+      tradeoffs: 'Ecosystem simulation and full ecological state are not needed for initial art-directed placement.'
+      priority: low_to_medium
+    - id: ecologically_sound_generation_2017
+      title: 'Ecologically Sound Procedural Generation of Natural Environments'
+      authors: [Benny Onrust, Rafael Bidarra, Robert Rooseboom, Johan van de Koppel]
+      year: 2017
+      links: {doi: 'https://doi.org/10.1155/2017/7057141'}
+      established: 'Combines ecological information and procedural modeling to derive vegetation distributions from landscape maps.'
+      borrow: 'Environmental suitability, distribution and spacing; use as upstream field input if needed.'
+      tradeoffs: 'Ecological fidelity may exceed the requirements of a subjective authored landscape.'
+      priority: medium
+    - id: terrain_descriptors_2025
+      title: 'Terrain Descriptors for Landscape Synthesis, Analysis and Simulation'
+      authors: [Oscar Argudo, Eric Guerin, Hadrien Schott, Eric Galin]
+      year: 2025
+      links:
+        doi: 'https://doi.org/10.1111/cgf.70080'
+        publication: 'https://onlinelibrary.wiley.com/doi/10.1111/cgf.70080'
+        code: 'https://github.com/oargudo/terrain-descriptors'
+        project: 'https://h-schott.github.io/p/desc/'
+      established: 'Survey and reference implementation of terrain descriptors for synthesis, analysis and simulation.'
+      borrow: 'Slope, aspect, roughness, curvature, drainage, exposure and related descriptors for rock deposition and vegetation habitat.'
+      tradeoffs: 'Many descriptors can be costly/nonlocal; choose a handful with demonstrated visual need and explicit measurement scale.'
+      priority: high
+    - id: renderman_procedural_primitives
+      title: 'RenderMan Procedural Primitives'
+      type: renderer_documentation
+      links:
+        documentation: 'https://renderman.atlassian.net/wiki/spaces/REN25/pages/20416658/Procedural%2BPrimitives'
+        api_reference: 'https://renderman.pixar.com/resources/rman26/classProcedural.html'
+      established: 'Deferred procedural expansion, conservative bounds, recursive procedurals.'
+      borrow: 'Ordinary lazy composition with bounds and expansion callbacks has decades of established precedent.'
+      tradeoffs: 'RenderMan is a different renderer with different execution and performance goals; API not necessarily portable.'
+      priority: medium
+  related_concepts_without_a_single_canonical_source:
+    - 'Beer-Lambert extinction and canopy gap probability: inspiration for idealized directional grass coverage; investigate leaf-angle distributions and clumping corrections.'
+    - 'GPU-driven indirect draws and compaction: common implementation alternatives; AMD and Proland links above provide concrete starting points.'
+    - 'Low-discrepancy, Sobol, progressive multi-jittered and blue-noise point distributions: compare stability, local query semantics, spacing and sampling quality.'
+    - 'Stochastic geometry, volumetric textures, aggregate reflectance, appearance-preserving LOD and nonlinear prefiltering: useful broader search terms.'
+  reading_order_from_conversation:
+    - proland
+    - ocean_geometry_brdf_2010
+    - forest_rendering_2012
+    - amd_grass_2024
+    - procedural_object_distribution_2005
+    - progressive_multi_jittered_2018
+    - recursive_wang_tiles_2006
+    - local_spot_noise_2019
+    - terrain_descriptors_2025
+    - nonlinear_prefiltering_2011
+    - stochastic_geometry_2024
+  historical_qualitative_relevance_scores:
+    note: 'Earlier conversational rankings, not measured suitability. Scores 1-5 in order of placement, aggregation, architecture, immediate use.'
+    proland: [5, 5, 5, 5]
+    ocean_geometry_brdf_2010: [3, 5, 5, 5]
+    procedural_object_distribution_2005: [5, 3, 4, 5]
+    recursive_wang_tiles_2006: [5, 2, 3, 5]
+    local_spot_noise_2019: [4, 4, 5, 5]
+    amd_grass_2024: [4, 3, 4, 5]
+    granular_materials_2015: [3, 5, 5, 2]
+    aggregate_bsdf_2025: [2, 5, 5, 2]
+    renderman_procedural_primitives: [5, 2, 4, 3]
+
+experiments_and_falsification:
+  status: proposal
+  competing_initial_sequences:
+    original_horizontal: 'Build fields, material scatter, deterministic instances, representation, hierarchy, relationships; later criticized as premature abstraction.'
+    vertical_slice: 'Single hillside and grass from foreground to horizon first, then rocks, grass-rock exclusions, flowers, trees and recursive composition; extract shared abstractions after evidence.'
+    placement_first_variant: 'Stable canonical sampler with terrain attachment, grass ribbon plus aggregate, rocks of all sizes, environmental relationships, weeds/flowers, trees, persistent GPU optimization.'
+    recommended_interpretation: 'These are alternative experiments and sequences, not a prescribed implementation plan.'
+  meadow_vertical_slice:
+    scene: 'One continuous sloped hillside, broad bare/dense patches, grass extending all the way to horizon, wind and dynamic sun; initially no other species.'
+    initial_paths: [aggregate_surface, explicit_geometry]
+    compare:
+      - 'Reference fully geometric render in a bounded test region.'
+      - 'Material-only approximation with simple density-based color versus directional canopy model.'
+      - 'Fixed candidate grid versus progressive point prefixes.'
+      - 'Cached compact instances versus direct procedural instancing.'
+      - 'Stable thinning alone versus geometry compensation versus aggregate residual.'
+      - 'Sparse geometry to horizon versus earlier switch to material-only.'
+      - 'Isotropic versus actual anisotropic footprint filtering.'
+      - 'Fixed intrinsic tiles versus stable polar tiles, if supported by current architecture.'
+    independently_vary: [density, screen_resolution, spatial_grid_resolution, subjective_compression, camera_rotation, lighting_direction, wind, slope, patch_size, object_size]
+  subsequent_scenes:
+    three_rocks: 'Verify exact identity, extent, protruding silhouettes and footprints.'
+    grass_rock_relationship: 'Move one rock; both near blades and aggregate color respond consistently without generating detailed rock mesh for exclusion.'
+    size_banded_scree: 'Compare actual stones to spot-noise height/normal texture; test uphill steepness and burial.'
+    weed_edges: 'Flowers and broadleaf weeds along boundaries; test preservation of contrast and shape.'
+    trees: 'Test strong individual identity, crown extent, spacing, canopy appearance and early termination of nested leaf generation.'
+    recursive_tufts: 'Test whether ordinary nested composition can generate clumps without a hierarchy subsystem or uncontrolled expansion.'
+  falsification_tests:
+    camera_rotation: 'Does population identity or appearance change accidentally with rotation or query order?'
+    screen_resolution: 'Do individuals relocate when screen or rendering grid resolution changes?'
+    compression: 'Does compression unintentionally change authored density or identity?'
+    density_animation: 'Do surviving candidates move when density changes slightly?'
+    overlapping_queries: 'Does the same ID have identical parameters and placement? Are there duplicates or missing objects?'
+    cell_boundary: 'Visible seams, anisotropic patterns, angular wrap seam, central singularity, invalid extent rejection.'
+    terrain_refinement: 'Does grass change habitat because measurement scale changed? Do visible roots float or sink?'
+    reference_appearance: 'Compare brightness, coverage, depth, shadows, parallax and silhouette across transitions.'
+    ridgeline: 'Does grass disappear from a skyline because a ground-only material cannot protrude?'
+    directional_coverage: 'Compare ideal canopy model to geometry at overhead, grazing and varied light/view angles.'
+    nonlinear_filtering: 'Does dense-and-bare mixture become incorrectly uniform when filtering density before response?'
+    subpixel_aliasing: 'Slow camera rotation and different resolutions; detect shimmer in thin blades and bright flowers.'
+    shadowing: 'Sun overhead versus horizon; test aggregate and explicit vegetation and off-screen shadow casters.'
+    large_unresolved_population: 'Nominal population changes by 1000x at fixed perceptual resolution; coarse path should enumerate zero individuals or a bounded number of representative samples.'
+    dependencies: 'Increase rock/tree count and profile environmental queries; avoid expensive geometry dependencies.'
+    local_edits: 'Do small changes unnecessarily invalidate entire field and all placements?'
+    nested_scatter: 'Can evaluation stop before expanding thousands of trees into billions of leaves?'
+    work_budget: 'Does increased density cause overflow or order-dependent representation artifacts?'
+    overdraw: 'Compare GPU fragment costs for sparse weighted geometry, dense geometry and aggregate surface.'
+  instrumentation:
+    preparation: [CPU_time, GPU_time, evaluated_candidates, generated_instances, cache_build_time, bytes_allocated, invalidation_cost]
+    frame: [CPU_time, GPU_time_by_pass, candidate_evaluations, child_evaluations, submitted_vertices, submitted_triangles, draw_calls, fragment_overdraw, memory_bandwidth, texture_and_buffer_memory]
+    visual: [coverage_error, brightness_error, silhouette_error, temporal_stability, transition_bands, patch_structure_preservation, wind_continuity]
+    measurement_rule: 'Distinguish startup/preparation, cache updates and steady-state frame cost. Plot scaling versus population at fixed visible information; do not present predicted performance as benchmarks.'
+
+unresolved_decisions_and_handoff:
+  status: open_question
+  major_decisions:
+    - question: 'What is the authoritative population definition in the existing architecture?'
+      alternatives: [statistical, deterministic_implicit, deterministic_coarse_structure_with_statistical_microdetails]
+      evidence_needed: 'Existing composition semantics, morphing expectations and visual reference tests.'
+    - question: 'What are the actual canonical coordinate domains and metrics?'
+      alternatives: [intrinsic_cartesian, stable_log_polar, feature_relative, hybrid]
+      evidence_needed: 'Inspect coordinate transforms, log-polar grid stability, center handling, compression and observer movement.'
+    - question: 'Where does collective evaluation live?'
+      alternatives: [optional_scatter_expression_reduction, parent_composition_direct_evaluation, renderer_specialization, compile_time_rewrite]
+      evidence_needed: 'How current composition interpreter and renderer already represent alternative contributions.'
+    - question: 'How much appearance information must be retained in spatial textures?'
+      alternatives: [density_only, leaf_area_and_color, directional_coverage, statistical_normals, procedural_evaluation, stochastic_post_shading_filter]
+      evidence_needed: 'Reference images and GPU profiling.'
+    - question: 'Which placement algorithm should be the default?'
+      alternatives: [fixed_jittered_grid, progressive_point_sequences, recursive_wang_tiles, specialized_sparse_or_spaced_sampling]
+      evidence_needed: 'Density animation, seam tests, sample cost, real morphology and existing source code.'
+    - question: 'Can sparse representative ribbons persist to the horizon?'
+      alternatives: [near_geometry_only, compensated_geometry_farther_out, sparse_strokes, aggregate_only, silhouette_selective_geometry]
+      evidence_needed: 'Antialiasing, visual appearance, depth and overdraw under subjective compression.'
+    - question: 'How should aggregate contributions be composed?'
+      alternatives: [existing_material_layering, directional_surface_shader, canopy_envelope, statistical_volume, renderer_specific_combination]
+      evidence_needed: 'Current material, transparency, shadow and depth semantics; avoid general contribution algebra.'
+    - question: 'How should evaluation budget be enforced without order-dependent artifacts?'
+      alternatives: [stable_per_population_bands, region_budgets, primitive_caps, renderer_priority_scheduler]
+      evidence_needed: 'Existing resource capacity and profiling on target devices.'
+    - question: 'What does terrain refinement mean for attachment and habitat?'
+      alternatives: [stable_definition_plus_rendered_attachment, shared_surface_function, local_refinement_when_needed]
+      evidence_needed: 'Actual terrain representation and displacement pipeline.'
+  deliberately_deferred:
+    - 'Universal habitat or ecological simulation system.'
+    - 'Mandatory population hierarchy; ordinary recursive composition may suffice.'
+    - 'Universal automatic appearance summary of arbitrary compositions.'
+    - 'Exact global population counts unless genuinely needed.'
+    - 'Arbitrary implicit boundary extraction and general relationship language.'
+    - 'General spatial expression compiler or comprehensive field type taxonomy before concrete need.'
+    - 'Universal LOD negotiation, transition framework or perceptual-error optimizer.'
+    - 'GPU compute/indirect/mesh-shader pipeline before simpler fixed-observer approaches are measured.'
+    - 'Large-scale streaming and quadtree infrastructure unless actual constraints require it.'
+  provisional_convergence:
+    - 'Retain scatter as ordinary composition, with a shared stable placement mechanism.'
+    - 'Use ordinary reusable spatial functions and textures to express environmental dependence.'
+    - 'Keep existence independent of representation and preserve important low-frequency structure.'
+    - 'Start with two rendering paths and add missing information only where a reference comparison exposes failure.'
+    - 'Exploit fixed observer and log-polar resolution aggressively; move invariant computation out of the frame loop.'
+    - 'Preserve strong identity of significant rocks and trees; approximate unresolved dense grass and microfeatures.'
+    - 'Research supports the building blocks, not the performance or correctness of our particular combination.'
+  suggested_next_llm_activity: >-
+    Inspect the actual repository, identify already-existing composition and field facilities,
+    establish the coordinate and projection semantics, check target GPU capabilities, and map these
+    competing ideas to the smallest useful experiments. Prefer an implementation plan grounded in
+    the existing system and empirical results. Be willing to reject or simplify any proposal in this
+    dossier. The goal is visually compelling progressive natural scenery, not fidelity to this brainstorm.
