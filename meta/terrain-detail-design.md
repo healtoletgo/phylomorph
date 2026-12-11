@@ -407,3 +407,22 @@ Verdict: the direction (rock from cell octaves, colour from what the ground is, 
 ### Found at stage 3 (designer, 2026-12-10): an octave with edges does not obey "resolved at two footprints"
 The rock's blocks read as soft lumps even at 6 cm texels. The shape is right (a plane per cell, a step at the border); the levels smear it. An octave of 1.5 m blocks counts as resolved at the 0.49 m level, is baked there about three texels across, and the finer levels interpolate it and add only the octaves finer still. The two-footprint rule holds for band-limited noise; blocks have edges and grooves far finer than the cell. Fix (after stage 4, in the tail): a fine level adds, for an octave with edges, the exact function minus what the level above's interpolation gives (the coarse value at the four coarse texel centres, bilinear in the shader), so each level carries the edges it can show. The plane-per-cell shape is parked on branch worktree-agent-a166e60d6016666ff (4b96b28).
 - **Known defect, parked (designer, 2026-12-10, after six rounds):** at the feet on rock, diagonal grooves read faintly dashed. Not the mesh (vertex reads at its footprint already; 16x coarser changes nothing). The fine level's own baked normals carry a sawtooth of about 4 fine texels (0.24 m, the texel two levels up): the "exact minus the level above's Catmull-Rom" correction does not cancel through the chain of levels. Next method: a CPU reference of the level chain for one blocks octave (bake the four fine levels in node, compare each against the exact function), not more picture rounds.
+
+## Grass (2026-12-10, first version; Shawn: "I want to see grass", choices left to the designer)
+
+How it works:
+- **Word:** `material: 'grass'`, a fourth value beside soil, rock and snow. No new op. The meadow preset writes one `replace` step that covers everything in grass. Its rock step also covers ground above +400 m and slopes over 30°, so grass stays on the meadow and hills.
+- **Storage:** grass coverage is the material array's A channel. The temporary texture was full, so snow and grass share one float, 12 bits each.
+- **Far:** the land shader colours grass ground as two greens and a straw tint, in patches of about 30 m and 90 m, darker in hollows. A fine grain averages out with distance.
+- **Near:** instanced blades (grass.ts, grass.vert.glsl, grass.frag.glsl), five per tuft, on a grid of cells around the eye. Each blade tapers and leans, bends with a moving wind noise field, shades from base to tip, and is lit by the Frame's sun and sky. Height and count run down to zero toward the range's edge, by geometry, not alpha. The far colour is tuned to what the blades add up to.
+- **Governor:** the `grass` knob sets cells a side by tier: 224, 192, 160, 112, then 0 (no blades).
+- **Source:** the blade design of SimonDev's Quick_Grass (MIT), rewritten for raw WebGL2, not copied. Credited in About → Licence and LICENSES.md. spacejack/terra has no licence, so it was not used.
+
+Trade-offs and choices:
+- About 2.2 ms per frame on desktop at the top tier (meadow, looking down). Not yet measured on a phone; the knob drops blades first.
+- The blade range is fixed at about 18 m. A wider range would thin the grass at the same cost.
+- Blades are flat-shaded. They don't receive the land's shadow, cloud shadows or the earth's curve, and they don't get wet in rain.
+- Grass is limited by a rock step, not a grass rule of its own: a separate step hit the land's limit of 16 passes.
+- Orin has not yet reviewed `grass` as a material word. It uses the existing form, so the risk is low.
+
+Next: a faint band is still visible where the blades end; denser grass at the feet; patches that read at 1 km; flowers and weeds as further materials (see scatter-dossier-2026-12-10.yaml).

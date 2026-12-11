@@ -108,3 +108,4 @@
 | 2026-12-10 | builder | Scene row: presets are partial configs; meadow carries its sky, when, view | 81,833 | 28 calls |
 | 2026-12-10 | builder | meadow preset as rings (hillocks, hills, ridge, range all round) | 64,203 | 18 calls |
 | 2026-12-10 | builder | grass: material grass, far colour, near blades (Quick_Grass design, MIT), round 1 | 143,005 | 46 calls |
+| 2026-12-10 | builder | grass round 2: soft blade edge, patches, grass below 400 m, denser tufts | 105,270 | 38 calls |
