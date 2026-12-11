@@ -23,7 +23,7 @@ test('a bad visibility in a config is noted and the weather sees forever', () =>
 });
 
 test('rain and snow do not change the air', () => {
-  const air = (w: object) => airOf(skyStateOf({ weather: w }, 13)).beta;
+  const air = (w: Record<string, unknown>) => airOf(skyStateOf({ weather: w }, 13)).beta;
   assert.equal(air({ visibility: 20, precipitation: 0 }), air({ visibility: 20, precipitation: 40 }));
   assert.equal(air({ visibility: 20 }), air({ visibility: 20, precipitation: 20, precipitationType: 'snow' }));
   assert.equal(air({ visibility: 'infinity', precipitation: 40 }), 0);
