@@ -30,12 +30,12 @@ test('the meadow sets sky, when and view; a land-only preset after it keeps them
   assert.equal(meadow.time, 11.44);
   assert.equal(meadow.date, '2026-06-21');
   assert.equal(meadow.lat, -30);
-  assert.deepEqual(meadow.view, { yaw: 0, pitch: 12 });
+  assert.deepEqual(meadow.view, { yaw: 0, pitch: 4 });
   assert.equal((meadow.sky as { weather: { visibility: number } }).weather.visibility, 300);
   const plain = pick(meadow, named('Hill in the middle of a plain').config);
   assert.equal(plain.time, 11.44);
   assert.equal(plain.date, '2026-06-21');
-  assert.deepEqual(plain.view, { yaw: 0, pitch: 12 });
+  assert.deepEqual(plain.view, { yaw: 0, pitch: 4 });
   assert.deepEqual(plain.sky, meadow.sky);
   assert.notDeepEqual(plain.land, meadow.land);
 });

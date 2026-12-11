@@ -210,7 +210,7 @@ const MEADOW_PRESET: Preset = {
     // sun 10 degrees right of ahead at 36 degrees up, a few cumulus, 300 km visibility, the view tilted up 12 degrees
     sky: { weather: { clouds: { cumulus: 0.12 }, windSpeed: 3, visibility: 300 } },
     when: { time: 11.44, date: '2026-06-21', lat: -30 },
-    view: { yaw: 0, pitch: 12 },
+    view: { yaw: 0, pitch: 4 },
   },
 };
 export const LANDS: Preset[] = [

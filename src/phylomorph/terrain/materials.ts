@@ -9,7 +9,7 @@ export const materials: Record<MaterialName, Material & { colour: Rgb }> = {
   soil: { colour: [0.24, 0.11, 0.06] }, // a reddish brown (Shawn, 2026-12-11), about as bright as the grey it replaced
   rock: { colour: [0.15, 0.17, 0.21] }, // a blue grey (Shawn, 2026-12-11), a little lighter than soil
   snow: { colour: [0.8, 0.82, 0.86] },
-  grass: { colour: [0.075, 0.095, 0.015] }, // a yellowish green (Shawn, 2026-12-11): a meadow's green, seen from far; near the eye its blades (grass.ts) stand on it
+  grass: { colour: [0.165, 0.166, 0.021] }, // a yellowish green (Shawn, 2026-12-11), lightened toward the reference photo by its mid-meadow mean over ours, about (2.2, 1.75, 1.4): a meadow's green, seen from far; near the eye its blades (grass.ts) stand on it
 };
 
 /** the colours in the order of MATERIALS, flat (the fragment's uMats[3]) */

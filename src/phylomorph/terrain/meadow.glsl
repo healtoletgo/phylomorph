@@ -11,7 +11,8 @@ vec3 meadowTone(vec3 p, vec3 grass) {
   return mix(gGreen, grass * vec3(2.0, 1.15, 1.7), 0.4 * p.y);
 }
 // The blades' two colours (grass.vert.glsl draws them; the land's material is their average, so it takes them from here).
-const vec3 MD_BASE = vec3(0.07, 0.115, 0.02), MD_TIP = vec3(0.3, 0.38, 0.07);
+// lightened toward the reference photo (Shawn, 2026-12-11): by its mid-meadow mean over ours, about (2.2, 1.75, 1.4)
+const vec3 MD_BASE = vec3(0.154, 0.2, 0.028), MD_TIP = vec3(0.66, 0.665, 0.098);
 // how much lighter the tips are than the blades' average colour: what a grazing view sees
 const vec3 MD_TIP_LIFT = MD_TIP / mix(MD_BASE, MD_TIP, 0.33);
 // The blades' light averaged over their azimuths (grass.vert.glsl: vN = normalize(mix(up, bladeNormal, 0.4)), the blade normal leaning 0.3 up and two-sided, the face turned to the eye), for ground normal `up`, sun `sun`, direction to the eye `v`.
