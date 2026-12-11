@@ -137,3 +137,5 @@
 | 2026-12-11 | builder | cloud shadows from the sky's own cloud field (two 256 maps, 4 and 60 km) | 226,691 | 105 calls |
 | 2026-12-11 | builder | bare riverbanks: replace slope judged over 2 m, steeper channel walls | 82,106 | 35 calls |
 | 2026-12-11 | builder | river water: wind ripples, bank waves, current (config m/s, flow along found courses), bed through the shallows | 165,650 | 84 calls |
+| 2026-12-11 | general-purpose | water research (web) | 88,189 | 34 calls |
+| 2026-12-11 | runner | water research into docs/phylomorph/water.html | 78,146 | 7 calls |
