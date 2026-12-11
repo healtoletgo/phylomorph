@@ -293,7 +293,7 @@ async function smokePage(name: string): Promise<Result> {
     await evaluate(
       `new Promise((ok,no)=>{const t0=performance.now();(function w(){if(window.__ready==='ready')ok();else if(performance.now()-t0>5000)no(new Error('Terrain not ready after 5 s'));else setTimeout(w,30)})()})`,
     ).catch((e) => fail(String(e)));
-    await sleep(300);
+    await sleep(100);
   } else await sleep(500);
 
   // what the page itself reported (Terrain): errors fail, notes are printed
@@ -433,26 +433,26 @@ async function tour(
   };
 
   step('the toast keeps its lines, and its timeout resets', async () => {
-    // a hint (400 ms), 200 ms later another: the first must stay (the toast's end moves to 400 ms after the latest), then both go
+    // a hint (200 ms), 100 ms later another: the first must stay (the toast's end moves to 200 ms after the latest), then both go
     // together; a line with no timeout pins the toast and goes only by its handle; one x closes all
     const r = (await evaluate(`(async()=>{
       const n = window.__notice, w = window.__withdraw, sleep = (m) => new Promise((ok) => setTimeout(ok, m));
       const count = () => document.querySelectorAll('#notices .notice').length;
       document.querySelector('#notices [aria-label=dismiss]')?.click(); // the page's own lines (Building, the first hint) go first
       const seen = [];
-      n('hint', 'smoke first', { ms: 400 });
-      await sleep(200);
-      n('hint', 'smoke second', { ms: 400 });
+      n('hint', 'smoke first', { ms: 200 });
+      await sleep(100);
+      n('hint', 'smoke second', { ms: 200 });
       seen.push(count());
-      await sleep(250);
+      await sleep(125);
       seen.push(count());
-      await sleep(300);
+      await sleep(150);
       seen.push(count());
       const run = n('hint', 'smoke process', { ms: 0 });
-      n('hint', 'smoke other', { ms: 200 });
-      n('hint', 'smoke other', { ms: 200 });
+      n('hint', 'smoke other', { ms: 100 });
+      n('hint', 'smoke other', { ms: 100 });
       seen.push(count());
-      await sleep(300);
+      await sleep(150);
       seen.push(count());
       w(run);
       seen.push(count());
