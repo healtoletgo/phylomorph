@@ -84,11 +84,6 @@ const at = (m: number, az: number, radius: number, height: number): Step[] => [
 ];
 /** heights below are metres above the camera's ground; the meadow lies 9 m below it (the camera stands on a rise of 9 m, radius 40) */
 const MEADOW = -9;
-const PEAKS: Step[][] = [
-  at(8000, -1, 3500, 3480), // central peak +3310 (rounded by the blur and round)
-  at(10000, -14, 3000, 3420), // flank +3250
-  at(10000, 14, 3000, 3230), // flank +3060
-];
 /** the jagged range: Shawn's mountains scaled up 8x in spacing and height, scattered 7 to 12 km out across 68 degrees (heights +2300 to +3500: the ridge at 3 km hides all below 14 degrees), with the three named peaks in it */
 const RANGE: Step[] = [
   { op: 'flat', level: 0 },
@@ -103,16 +98,15 @@ const RANGE: Step[] = [
       {
         op: 'cone',
         seed: 0,
-        distance: [7000, 12000],
-        angle: [236, 304],
+        distance: [7000, 13000],
+        angle: [0, 360],
         radius: [1500, 2300],
-        height: [2300, 3500],
+        height: [2300, 3300],
       },
     ],
   },
-  { op: 'union', how: 'max', softness: 0, lands: PEAKS },
   { op: 'blur', radius: 96 },
-  { op: 'curve', power: 1.1, contrast: 1.1, height: 3500 },
+  { op: 'curve', power: 1.1, contrast: 1.1, height: 3300 },
   { op: 'gullies', seed: 0, scale: 700, octaves: 6, gain: 0.5, depth: 300, sharpness: 0.9, branching: 0.6, slope: 3 },
   { op: 'round', radius: 40, amount: 1 },
 ];
@@ -124,12 +118,25 @@ const RIDGE: Step[] = [
     op: 'union',
     how: 'max',
     softness: 0,
-    lands: RIDGE_TOPS.map((h, i) => at(3000, -36 + 6 * i, 900 + 150 * (i % 3), h - MEADOW)),
+    lands: Array.from({ length: 30 }, (_, i) =>
+      at(3000, 12 * i, 900 + 150 * (i % 3), (RIDGE_TOPS[i % RIDGE_TOPS.length] as number) - MEADOW),
+    ),
   },
   { op: 'blur', radius: 100 },
   { op: 'gullies', seed: 3, scale: 600, octaves: 4, gain: 0.45, depth: 40, sharpness: 0.5, branching: 0.6, slope: 0 },
 ];
-/** the meadow: the knoll under the camera, two hillocks, the central hill and two rear hills; the whole rounded */
+/** the meadow: the knoll under the camera, six hillocks, eight hills; the whole rounded */
+/** hills round the ring: distance, radius, height above the meadow (crests +74 to +96 above the camera) */
+const HILLS: [number, number, number][] = [
+  [600, 400, 83],
+  [1000, 350, 87],
+  [800, 380, 105],
+  [700, 400, 90],
+  [1000, 350, 97],
+  [650, 380, 85],
+  [900, 360, 100],
+  [800, 400, 95],
+];
 const FIELD: Step[] = [
   { op: 'flat', level: MEADOW },
   {
@@ -138,11 +145,10 @@ const FIELD: Step[] = [
     softness: 0,
     lands: [
       at(0, 0, 40, 9), // the rise: 0 m at the camera, 2.8 m lower 12 m ahead
-      at(90, -17, 40, 3.5),
-      at(65, 16, 35, 1.7),
-      at(600, 0, 400, 83),
-      at(1000, -17, 350, 97),
-      at(1000, 16, 350, 105),
+      // six hillocks 65 to 90 m out all round, 5 to 7 m below the camera
+      ...[0, 1, 2, 3, 4, 5].map((i) => at(i % 2 ? 65 : 90, 60 * i + 20, i % 2 ? 35 : 40, i % 2 ? 1.7 : 3.5)),
+      // eight hills 600 to 1000 m out all round, crests +74 to +96 m above the camera
+      ...HILLS.map((h, i) => at(h[0], 45 * i, h[1], h[2])),
     ],
   },
   { op: 'blur', radius: 8 },
