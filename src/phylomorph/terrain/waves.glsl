@@ -21,21 +21,21 @@ float wavePhase(int i, vec2 d, vec2 p, float t) {
 
 uniform float uWater; // the governor's knob for the water, 1 (all of it) down to 0.3: how many of the waves, the foam's trail and the bed's pebbles are made (governor.ts)
 uniform float uCurrent; // the water's speed along the courses, m/s (0: still)
-uniform int uCourseN; // the points of the courses (mesh.ts setCurrent): x, z, and z = 1 where a course begins
-uniform vec3 uCourse[100];
+uniform highp sampler2DArray uFlow; // the courses' flow, baked (flow.ts): layer 0 near the eye (fine), layer 1 wide; each texel the unit direction of the nearest course times its fade, signed bytes
+uniform vec3 uFlowN; // the near layer's centre x, z (world) and side, metres (0: no flow baked)
+uniform vec3 uFlowF; // and the wide layer's
 
-// The water's velocity at p (m/s): along the nearest course, first point to last, at the scene's current; fading out beyond a couple of hundred metres of any course
+// The water's velocity at p (m/s): along the nearest course, first point to last, at the scene's current; fading out beyond a couple of hundred metres of any course (both made when the map was baked, flow.ts)
 vec2 flowAt(vec2 p) {
-  float best = 1e9;
-  vec2 tg = vec2(1.0, 0.0);
-  for (int i = 1; i < 100; i++) {
-    if (i >= uCourseN) break;
-    if (uCourse[i].z > 0.5) continue;
-    vec2 a = uCourse[i - 1].xy, d = uCourse[i].xy - a, q = p - a;
-    float l = length(q - d * clamp(dot(q, d) / max(dot(d, d), 1e-6), 0.0, 1.0));
-    if (l < best) { best = l; tg = d; }
-  }
-  return normalize(tg) * uCurrent * (1.0 - smoothstep(120.0, 250.0, best));
+  if (uFlowF.z <= 0.0) return vec2(0.0);
+  vec2 un = (p - uFlowN.xy) / uFlowN.z + 0.5, uf = (p - uFlowF.xy) / uFlowF.z + 0.5;
+  vec2 mf = abs(uf - 0.5), mn = abs(un - 0.5);
+  float inF = 1.0 - smoothstep(0.4, 0.5, max(mf.x, mf.y)); // beyond the wide map there are no courses to read
+  if (inF <= 0.0) return vec2(0.0);
+  vec2 v = texture(uFlow, vec3(uf, 1.0)).rg;
+  float wn = 1.0 - smoothstep(0.35, 0.5, max(mn.x, mn.y));
+  if (wn > 0.0) v = mix(v, texture(uFlow, vec3(un, 0.0)).rg, wn);
+  return v * (uCurrent * inF);
 }
 
 // the wind's speed over the water here, m/s (0: a mirror): the frame's wind, a little of the rain's, and the gusts' patches (`gust`, 0 to 1) roughening it

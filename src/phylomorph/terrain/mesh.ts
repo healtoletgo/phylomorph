@@ -1,6 +1,7 @@
 // The land's mesh: log-polar rings round the eye out to a fixed radius, the angular density halving in bands as the rings widen.
 // Nothing is stored per vertex: the vertex shader places each from its index and reads its height from the level stack.
 
+import { createFlow, FLOW_UNIT } from './flow.ts';
 import { FRAME_GLSL, type Frame, frameBlock, R_MAX } from './frame.ts';
 import { locations, program } from './gl.ts';
 import haze from './haze.glsl';
@@ -10,7 +11,7 @@ import type { Land } from './language.ts';
 import { LEVELS, MAT } from './levels.ts';
 import { materialColours } from './materials.ts';
 import meadow from './meadow.glsl';
-import { note, problem } from './problems.ts';
+import { note } from './problems.ts';
 import resolved from './resolved.glsl';
 import { coursesOf } from './route.ts';
 import { FAR_FROM, shadeRes } from './shade.ts';
@@ -78,9 +79,6 @@ export type SkyTextures = {
   starCam: number[];
   horizon: number[];
 };
-
-/** the most points of the courses the water reads for its current (the shader's array) */
-const MAX_COURSE_POINTS = 100;
 
 export function createMesh(
   gl: WebGL2RenderingContext,
@@ -259,6 +257,7 @@ export function createMesh(
   gl.uniform1i(uw('uAmb'), AMB);
   gl.uniform1i(uw('uCube'), CUBE);
   gl.uniform1i(uw('uShadow'), SHADOW_UNIT);
+  gl.uniform1i(uw('uFlow'), FLOW_UNIT);
   gl.uniform1i(uw('u_noise'), 12);
   gl.uniform1i(uw('uStars'), 13);
   gl.uniform1f(uw('uRmax'), R_MAX);
@@ -267,10 +266,10 @@ export function createMesh(
   let grassS = 0;
   let waterS = 1; // the governor's knob for the water (waves.glsl uWater)
   let current = 0; // the water's speed along the courses, m/s
-  const course = new Float32Array(3 * MAX_COURSE_POINTS); // x, z and 1 where a course begins, for the water
-  let courseN = 0;
+  const flow = createFlow(gl); // the courses' flow, baked round the eye (flow.ts)
+  const flowAt = [0, 0, 0, 0, 0, 0]; // its two layers' centres and sides, this frame
+  let courseN = 0; // the points of the courses (0: none to run along)
   let courseFor: { land: Land; found: number } | null = null; // the land (and how many courses were found) `course` was made from
-  let courseWarned = false;
   return {
     tris,
     /** the rings' and the levels' centre */
@@ -317,21 +316,9 @@ export function createMesh(
       const ways = coursesOf(land);
       if (courseFor?.land === land && courseFor.found === ways.length) return;
       courseFor = { land, found: ways.length };
-      let used = 0;
-      let dropped = 0;
-      for (const way of ways)
-        for (const [i, [x, z]] of way.entries()) {
-          if (used >= MAX_COURSE_POINTS) dropped++;
-          else course.set([x, z, i === 0 ? 1 : 0], 3 * used++);
-        }
-      courseN = used;
-      if (dropped > 0 && !courseWarned) {
-        courseWarned = true;
-        problem(
-          `the courses of the land hold ${dropped} more points than the water's current reads (${MAX_COURSE_POINTS}): the current stops short there`,
-        );
-      }
-      if (used === 0)
+      courseN = ways.reduce((n, w) => n + w.length, 0);
+      flow.set(ways);
+      if (courseN === 0)
         note('the current is set, but the land has no followed path for the water to run along: still water');
     },
     setWater(s: number) {
@@ -397,8 +384,9 @@ export function createMesh(
       gl.uniform4fv(uw('uStarCam'), skyTex.starCam);
       gl.uniform1f(uw('uWater'), waterS);
       gl.uniform1f(uw('uCurrent'), courseN > 0 ? current : 0);
-      gl.uniform1i(uw('uCourseN'), courseN);
-      if (courseN > 0 && current > 0) gl.uniform3fv(uw('uCourse[0]'), course);
+      flow.update(f.eye, flowAt);
+      gl.uniform3fv(uw('uFlowN'), flowAt.slice(0, 3));
+      gl.uniform3fv(uw('uFlowF'), flowAt.slice(3, 6));
       gl.uniformMatrix3fv(uw('u_toEq'), false, skyTex.horizon); // the sky's turn: the water's stars and band in the celestial frame
       gl.activeTexture(gl.TEXTURE0);
       bands.forEach((b, i) => {
