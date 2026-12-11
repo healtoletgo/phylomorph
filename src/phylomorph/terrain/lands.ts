@@ -202,7 +202,7 @@ const RIVER: Step = {
     { distance: 4500, angle: 160 },
     { distance: 900, angle: 157.5 },
     { distance: 190, angle: 200 },
-    { distance: 75, angle: 265 }, // nearly straight ahead of the view (yaw 0 looks along 270): the near bank brushes the foot of the view's hill (a cone of 40 m radius)
+    { distance: 82, angle: 265 }, // nearly straight ahead of the view (yaw 0 looks along 270): the near bank cuts into the foot of the view's hill (a cone of 40 m radius), the water's edge some 36 m out
     { distance: 190, angle: 290 },
     { distance: 900, angle: 337.5 },
     { distance: 9000, angle: 337.5 },
@@ -218,9 +218,9 @@ const passed = (land: Step[]): Step[] => [
   { op: 'union', how: 'max', softness: 0, lands: [[{ op: 'flat', level: MEADOW }]] },
 ];
 /** the channel: a trench cut into the meadow along the course, not laid on it, to a level bed (a river's water is level, so its trench is cut to a level, not to a depth under the ground).
- * The land is the lowest of itself and a channel land: a level bed 4 m below the meadow's 0 out to 28.5 m either side of the course, walls rising from it over 9.5 m to 4 m (about 47 degrees
+ * The land is the lowest of itself and a channel land: a level bed 4 m below the meadow's 0 out to 42 m either side of the course, walls rising from it over 14 m to 4 m (about 47 degrees
  * at the water, 51 where they meet the meadow: bare, the meadow's rock takes slopes over 30), and outside the corridor a land rising to 8 km (inside it 10 m down, under the bed), so nothing but
- * the channel is cut; softly (1 m), for a rounded lip. The sea, 2.2 m below the meadow, stands in it some 63 m wide (Shawn: twice the first), under banks about 2 m high */
+ * the channel is cut; softly (1 m), for a rounded lip. The sea, 2.2 m below the meadow, stands in it some 92 m wide (Shawn: wider again), under banks about 2 m high */
 const CHANNEL: Step = {
   op: 'union',
   how: 'min',
@@ -228,7 +228,7 @@ const CHANNEL: Step = {
   lands: [
     [
       { op: 'flat', level: 4 },
-      { op: 'carve', depth: 1, with: [{ ...RIVER, radius: 38, falloff: 0.25, height: 8 }] },
+      { op: 'carve', depth: 1, with: [{ ...RIVER, radius: 56, falloff: 0.25, height: 8 }] },
       {
         op: 'union',
         how: 'max',
@@ -236,7 +236,7 @@ const CHANNEL: Step = {
         lands: [
           [
             { op: 'flat', level: 8000 },
-            { op: 'carve', depth: 1, with: [{ ...RIVER, radius: 90, falloff: 0.55, height: 8010 }] },
+            { op: 'carve', depth: 1, with: [{ ...RIVER, radius: 130, falloff: 0.55, height: 8010 }] },
           ],
         ],
       },

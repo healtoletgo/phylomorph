@@ -480,7 +480,7 @@
                           "angle": 200
                         },
                         {
-                          "distance": 75,
+                          "distance": 82,
                           "angle": 265
                         },
                         {
@@ -749,7 +749,7 @@
                           "angle": 200
                         },
                         {
-                          "distance": 75,
+                          "distance": 82,
                           "angle": 265
                         },
                         {
@@ -1041,7 +1041,7 @@
                           "angle": 200
                         },
                         {
-                          "distance": 75,
+                          "distance": 82,
                           "angle": 265
                         },
                         {
@@ -1213,7 +1213,7 @@
                           }
                         ]
                       ],
-                      "radius": 38,
+                      "radius": 56,
                       "falloff": 0.25,
                       "height": 8
                     }
@@ -1256,7 +1256,7 @@
                                 "angle": 200
                               },
                               {
-                                "distance": 75,
+                                "distance": 82,
                                 "angle": 265
                               },
                               {
@@ -1428,7 +1428,7 @@
                                 }
                               ]
                             ],
-                            "radius": 90,
+                            "radius": 130,
                             "falloff": 0.55,
                             "height": 8010
                           }
@@ -1530,7 +1530,7 @@
       ],
       "reach": 962,
       "passes": 15,
-      "hash": "847a011dea1828470261737571e999ce3b6a79d9"
+      "hash": "03e71c80ffd4d27dd88590162e7fb04a8f06b696"
     }
   },
   "preset: Hill in the middle of mountains": {
