@@ -1172,6 +1172,8 @@
     .sbody .pick {
       height: calc(var(--rowh) - 4px);
       padding: 0 8px;
+      color: inherit; /* a select does not inherit the text colour: dark on dark otherwise */
+      font: inherit;
     }
     .dots {
       display: flex;

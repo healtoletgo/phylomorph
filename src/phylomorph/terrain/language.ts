@@ -418,8 +418,10 @@ export function say(st: Step): string {
       return `Detail from the other land, finer than ${n('cutoff')}, strength ${n('strength')}`;
     case 'regions':
       return `Regions of ${n('cell')}, balance ${n('balance')}, edge softness ${n('softness')}`;
-    case 'union':
-      return `Union of ${st.with?.length ?? 0} lands, ${how()}`;
+    case 'union': {
+      const count = st.with?.length ?? 0;
+      return `Union of ${count} ${count === 1 ? 'land' : 'lands'}, ${how()}`;
+    }
     case 'scatter':
       return `Scatter copies of the other land ${n('spacing')} apart, evenness ${n('evenness')}, ${how()}`;
     case 'multiply':

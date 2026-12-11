@@ -30,7 +30,7 @@ test('say: values in words, with units, ranges and a true minus', () => {
 test('say: a union names its lands and how it joins them', () => {
   const lands = Array.from({ length: 15 }, () => [{ op: 'flat' }] as Step[]);
   assert.equal(say({ op: 'union', how: 'max', with: lands }), 'Union of 15 lands, highest wins');
-  assert.equal(say({ op: 'union', how: 'sum', with: [[{ op: 'flat' }]] }), 'Union of 1 lands, added');
+  assert.equal(say({ op: 'union', how: 'sum', with: [[{ op: 'flat' }]] }), 'Union of 1 land, added');
 });
 
 test('say: a replace leaves out a test that is off', () => {
