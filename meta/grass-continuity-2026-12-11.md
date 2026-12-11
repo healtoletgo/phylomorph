@@ -1,6 +1,6 @@
 # Grass continuity: the brief (Shawn, 2026-12-11)
 
-Filed from Shawn's notes on a side-by-side comparison: the meadow preset against a photographic version of the same composition. These are notes, not a spec. The longer-term items (mountains, hills, lighting, atmosphere, sun) are backlog.
+Filed from Shawn's notes on a side-by-side comparison: the meadow preset against a photographic version of the same composition. The pictures: `refs/meadow-side-by-side-2026-12-11.png` (ours, left, against the photographic version, right) and `refs/meadow-reference-2026-12-11.png` (the reference the meadow preset was built from). These are notes, not a spec. The longer-term items (mountains, hills, lighting, atmosphere, sun) are backlog.
 
 **The one concern now:** the blades near the eye end abruptly, and the meadow beyond reads as a painted green surface ("artificial turf in front of a green-painted landscape"). The meadow should read as one continuous meadow from the feet to the horizon, with no place where the grass visibly ends.
 
