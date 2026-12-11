@@ -2,7 +2,8 @@
 // opens it in place (its sliders, choices, seed, help, Change, Delete). A merge's other lands are indented rows inside it.
 // Every edit clones the land, changes the clone and sends it whole (`page.setLand`), so the world diffs it like any other config.
 
-import { presetOf } from './lands.ts';
+import { toConfig } from './config.ts';
+import { LANDS, presetOf } from './lands.ts';
 import {
   blank,
   DEFAULT_WITH_OF,
@@ -10,6 +11,7 @@ import {
   isOp,
   isRange,
   type Land,
+  landName,
   MATERIALS,
   type MaterialName,
   type Num,
@@ -25,7 +27,7 @@ import {
 } from './language.ts';
 import { materials } from './materials.ts';
 import { notice } from './notice.ts';
-import { type Item, openPicker, pickerOpen, presetRow } from './picker.ts';
+import { type Item, openPicker, openPresets, pickerOpen, presetRow } from './picker.ts';
 import { chip, clamp, el, lit, row, sentence, slider } from './ui.ts';
 
 type Loc = (string | number)[]; // from the root land to a land: [3, 'with', 0] is the first land of step 3's `with`
@@ -100,14 +102,44 @@ const items = (groups: readonly (keyof typeof GROUP_NAMES)[]): [string, Item[]][
       .map(([id, d]) => ({ id, name: nameOf(d), help: d.help })),
   ]);
 
-export function createLand(host: HTMLElement, page: LandPage, openDetails: () => void) {
+export function createLand(host: HTMLElement, page: LandPage, done: () => void) {
   const open = new Set<string>(); // the rows that are open, by their place
   const helped = new Set<string>(); // of those, the ones that show their help
   const body = el('div', 'landrows');
   host.append(body);
   let sea: HTMLInputElement | null = null;
   let seaWrite: (v: number) => void = () => {};
-  const preset = presetRow(openDetails, 'Land'); // shown on the sheet's top page, not in the rows
+  /** the Land row's name opens the list of the presets' lands, as the Sky row's opens its weathers: picking one sets the land and sea only (the Scene row sets a whole preset) */
+  const chooseLand = () => {
+    const was = snap();
+    const current = presetOf(was.land, was.sea);
+    const landOf = (id: string) => {
+      const p = LANDS.find((x) => x.name === id);
+      if (!p) return null;
+      const c = toConfig(p.config).config;
+      return { land: c.land, sea: c.sea };
+    };
+    openPresets({
+      title: 'Land',
+      tabs: [
+        ['Land list', LANDS.map((p) => ({ id: p.name, name: p.name, help: landName(landOf(p.name)?.land ?? []) }))],
+      ],
+      ...(current ? { current: current.name } : {}),
+      preview: (id) => {
+        const l = landOf(id);
+        if (l) page.setLand(l);
+      },
+      restore: () => page.setLand(was),
+      keep: (id) => {
+        if (!current) undo(`Land ${id}`, was);
+      },
+      done: () => {
+        render();
+        done();
+      },
+    });
+  };
+  const preset = presetRow(chooseLand, 'Land'); // shown on the sheet's top page, not in the rows
 
   const land = () => page.config().land;
   /** changes a clone of the land and sends it, the rows left as they are: one way in for every edit */

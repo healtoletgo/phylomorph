@@ -548,8 +548,8 @@ export function createSheet(page: Page) {
 
   // ---- Land ----
   const land = pane('Land');
-  const editor = createLand(land, page, () => landMore?.click()); // the Land row's name opens the details, as the Sky row's does
-  const landMore = more('Land', land, editor.preset).querySelector<HTMLElement>('.more');
+  const editor = createLand(land, page, () => refreshAll()); // the Land row's name opens the list of lands, as the Sky row's opens its weathers
+  more('Land', land, editor.preset);
   presets.append(editor.preset);
 
   // ---- Seed: one number for the whole land; type one, or the dice for a new one ----
