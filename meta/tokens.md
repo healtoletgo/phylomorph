@@ -136,3 +136,4 @@
 | 2026-12-11 | builder | visibility: independent of rain, km or infinity on a log slider, Koschmieder extinction, cloudless air colour | 126,256 | 44 calls |
 | 2026-12-11 | builder | cloud shadows from the sky's own cloud field (two 256 maps, 4 and 60 km) | 226,691 | 105 calls |
 | 2026-12-11 | builder | bare riverbanks: replace slope judged over 2 m, steeper channel walls | 82,106 | 35 calls |
+| 2026-12-11 | builder | river water: wind ripples, bank waves, current (config m/s, flow along found courses), bed through the shallows | 165,650 | 84 calls |
