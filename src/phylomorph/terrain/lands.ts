@@ -202,7 +202,7 @@ const RIVER: Step = {
     { distance: 4500, angle: 160 },
     { distance: 900, angle: 157.5 },
     { distance: 190, angle: 200 },
-    { distance: 190, angle: 245 },
+    { distance: 110, angle: 265 }, // nearly straight ahead of the view (yaw 0 looks along 270), close below the hill, so the water shows over its near bank
     { distance: 190, angle: 290 },
     { distance: 900, angle: 337.5 },
     { distance: 9000, angle: 337.5 },
