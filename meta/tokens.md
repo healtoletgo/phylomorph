@@ -123,3 +123,4 @@
 | 2026-12-11 | builder | grass far tier as thin-bladed tufts | 72,989 | 22 calls |
 | 2026-12-11 | builder | grass as one field (rank thinning, coverage-kept, view wedge, governor floor) | 144,022 | 56 calls |
 | 2026-12-11 | builder | grass field tuning, tussocks, colour match by measurement | 84,516 | 28 calls |
+| 2026-12-11 | builder | grass canopy interior (marched thin blades under the geometry), two rounds | 96,948 | 63 calls |
