@@ -125,3 +125,4 @@ The per-pass rows above put a timer query on every draw; on this tiled GPU that 
 | GPU per frame (full res; half res while moving) | 16.3 ms | 30.0 ms |
 Phone's biggest: moon's second march 7.5, occlusion rays 6.4, air march 5.3, glow mipmaps 3.6.
 - 2026-12-10: [scatter dossier](scatter-dossier-2026-12-10.yaml): exploratory research on scatter and progressive detail (grass to the horizon, placement by slope and features); not a spec. Read before designing scatter or vegetation.
+- 2026-12-11: [grass continuity](grass-continuity-2026-12-11.md): the meadow must read as one meadow from the feet to the horizon; backlog of photographic-comparison notes (mountains, hills, lighting, atmosphere, sun).
