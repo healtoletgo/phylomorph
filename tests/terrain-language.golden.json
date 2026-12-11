@@ -480,7 +480,7 @@
                           "angle": 200
                         },
                         {
-                          "distance": 110,
+                          "distance": 75,
                           "angle": 265
                         },
                         {
@@ -749,7 +749,7 @@
                           "angle": 200
                         },
                         {
-                          "distance": 110,
+                          "distance": 75,
                           "angle": 265
                         },
                         {
@@ -1041,7 +1041,7 @@
                           "angle": 200
                         },
                         {
-                          "distance": 110,
+                          "distance": 75,
                           "angle": 265
                         },
                         {
@@ -1213,8 +1213,8 @@
                           }
                         ]
                       ],
-                      "radius": 24,
-                      "falloff": 0.4,
+                      "radius": 38,
+                      "falloff": 0.25,
                       "height": 8
                     }
                   ]
@@ -1256,7 +1256,7 @@
                                 "angle": 200
                               },
                               {
-                                "distance": 110,
+                                "distance": 75,
                                 "angle": 265
                               },
                               {
@@ -1428,8 +1428,8 @@
                                 }
                               ]
                             ],
-                            "radius": 60,
-                            "falloff": 0.6,
+                            "radius": 90,
+                            "falloff": 0.55,
                             "height": 8010
                           }
                         ]
@@ -1530,7 +1530,7 @@
       ],
       "reach": 962,
       "passes": 15,
-      "hash": "5f1f1cd0dbc8dd8c862d8942543a09a81b8cd2be"
+      "hash": "847a011dea1828470261737571e999ce3b6a79d9"
     }
   },
   "preset: Hill in the middle of mountains": {
