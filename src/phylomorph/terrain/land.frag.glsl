@@ -4,7 +4,6 @@ in vec2 vXZ;
 in float vA;
 in vec3 vP;
 uniform vec2 uOrg;
-uniform sampler2D uAmb; // the sky's light, 3x1 linear: sky, ground, horizon (from the sky cube's coarse mips)
 uniform vec3 uMats[4]; // the scene's materials as linear albedo: soil, rock, snow, grass (materials.ts)
 out vec4 o;
 

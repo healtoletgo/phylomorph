@@ -16,7 +16,9 @@ import {
   CELESTIAL_DEFAULT,
   CELESTIAL_PRESETS,
   DEFAULT_WEATHER,
-  MAX_VISIBILITY_KM,
+  INFINITY,
+  LAST_FINITE_KM,
+  type Visibility,
   WEATHER_PRESETS,
 } from './skystate.ts';
 import { resolveStacks } from './sourcemap.ts';
@@ -56,7 +58,7 @@ type W = {
   precipitation: number;
   precipitationType: string;
   windSpeed: number;
-  visibility: number;
+  visibility: Visibility;
   thunder: number;
 };
 type Cel = { bortle: number; meteors: number; aurora: number } & Record<string, unknown>;
@@ -71,7 +73,7 @@ const weatherOf = (w: unknown): W => {
     precipitation: p.precipitation ?? 0,
     precipitationType: p.precipitationType ?? 'rain',
     windSpeed: p.windSpeed ?? 0,
-    visibility: p.visibility ?? MAX_VISIBILITY_KM,
+    visibility: p.visibility ?? INFINITY,
     thunder: p.thunder ?? 0,
   };
 };
@@ -93,12 +95,17 @@ const matching = (w: W): string | undefined =>
     );
   });
 
-// logarithmic sliders (a position 0..100): precipitation 0 then 0.1 to 100 mm/h; visibility 50 m to 300 km
+// logarithmic sliders (a position 0..100): precipitation 0 then 0.1 to 100 mm/h; visibility 5 m to 300 km by position 99, and infinity at 100 (the slider's own value for it is Infinity, which the config writes as the word)
 const mmOf = (pos: number) => (pos <= 0 ? 0 : 0.1 * 1000 ** ((pos - 1) / 99));
 const posOfMm = (mm: number) => (mm < 0.05 ? 0 : 1 + (99 * Math.log10(Math.min(mm, 100) / 0.1)) / 3);
-const kmOf = (pos: number) => 0.05 * (MAX_VISIBILITY_KM / 0.05) ** (pos / 100);
+const FIRST_KM = 0.005;
+const kmOf = (pos: number) => (pos >= 100 ? Infinity : FIRST_KM * (LAST_FINITE_KM / FIRST_KM) ** (pos / 99));
 const posOfKm = (km: number) =>
-  (100 * Math.log10(clamp(km, 0.05, MAX_VISIBILITY_KM) / 0.05)) / Math.log10(MAX_VISIBILITY_KM / 0.05);
+  km === Infinity
+    ? 100
+    : (99 * Math.log10(clamp(km, FIRST_KM, LAST_FINITE_KM) / FIRST_KM)) / Math.log10(LAST_FINITE_KM / FIRST_KM);
+const showKm = (km: number) =>
+  km === Infinity ? '∞' : km < 1 ? `${Math.round(km * 1000)} m` : `${km < 10 ? km.toFixed(1) : Math.round(km)} km`;
 const MAGNIFY_MAX = 20;
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
@@ -379,9 +386,12 @@ export function createSheet(page: Page) {
     0,
     100,
     1,
-    () => weatherOf(cfg().weather).visibility,
-    (v) => setWeather({ visibility: v }),
-    (km) => (km < 1 ? `${Math.round(km * 1000)} m` : `${km < 10 ? km.toFixed(1) : Math.round(km)} km`),
+    () => {
+      const v = weatherOf(cfg().weather).visibility;
+      return v === INFINITY ? Infinity : v;
+    },
+    (v) => setWeather({ visibility: v === Infinity ? INFINITY : v }),
+    showKm,
     (p) => +kmOf(p).toPrecision(2),
     posOfKm,
   );

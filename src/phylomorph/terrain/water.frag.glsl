@@ -5,7 +5,6 @@
 in vec2 vXZ;
 in float vA;
 in vec3 vP;
-uniform sampler2D uAmb;
 uniform sampler2D uStars; // the sky's stars as drawn this frame, at its target's pixels
 uniform vec4 uStarCam; // that target's camera: yaw, pitch, fov, aspect
 out vec4 o;

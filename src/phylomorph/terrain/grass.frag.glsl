@@ -1,5 +1,4 @@
 // A blade's light: the land's own (the sun and the sky's three colours, as land.frag.glsl), with the sun let through the blade from behind.
-uniform sampler2D uAmb;
 in vec3 vCol; in vec3 vN; in vec3 vP; in float vT; in float vF;
 out vec4 o;
 void main() {

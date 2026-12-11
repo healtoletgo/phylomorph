@@ -26,7 +26,7 @@ void main() {
   if (hl > uSea - 0.05 || d < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float r = (0.05 + 0.4 * ph) * (0.7 + 0.6 * hv.z);
   vec3 pos = vec3(xz.x + c.x * r * 1.2, uSea + 0.01 + 0.0008 * d, xz.y + c.y * r * 1.2);
-  vA *= exp(-uFogK * d);
+  vA *= exp(-uBeta * d);
   gl_Position = project(pos);
 }
 #else
@@ -40,7 +40,7 @@ void main() {
     vec3 dir = vec3(cos(az) * sqrt(1.0 - ey * ey), ey, sin(az) * sqrt(1.0 - ey * ey));
     float fl = uRainMode > 0.5 ? 9.0 : 1.1, H = 80.0 + 0.12 * r;
     vec3 w = uEye + dir * r; w.y += H * (0.5 - fract(s.y + fl * uT / H)) ;
-    vA = exp(-uFogK * r); float px = uPx * r;
+    vA = exp(-uBeta * r); float px = uPx * r;
     vec3 pos;
     if (uRainMode > 0.5) { float wu = 0.8 * px, L = 7.0 * px, u = c.y * 0.5 + 0.5; pos = w + vec3(WIND_DIR.x * lean() * 0.3, -1.0, WIND_DIR.y * lean() * 0.3) * (L * u) + uRight * c.x * wu; vA *= 0.5 * (1.0 - 0.7 * u); vQ = vec2(c.x, 0.0); }
     else { pos = w + (uRight * c.x + uUp * c.y) * 1.1 * px; vA *= 0.8; vS = 0.0; }
@@ -72,7 +72,7 @@ void main() {
     pos = w + (uRight * c.x + uUp * c.y) * ru * 1.25;
     vA *= min(1.0, (r * r) / (ru * ru) * 4.0 * (1.0 - 0.8 * nf));
   }
-  vA *= exp(-uFogK * d);
+  vA *= exp(-uBeta * d);
   gl_Position = project(pos);
 }
 #endif

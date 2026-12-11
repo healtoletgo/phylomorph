@@ -1,6 +1,6 @@
 // The sky: the library's renderer (sky/renderer.ts, ours to change) drawing into our own WebGL2 context, as the first pass of a frame.
 // It draws into an offscreen target at scale k of the canvas (the frame's own camera and clock), and one pass lays that behind the land (linear upsample).
-// One small cube (CUBE_PX a face, mipped) is redrawn by the library from the sky's state (skystate.ts), all six faces, only when the state has moved (its dirty flag); a 3x1 float texture (sky, ground, horizon light, linear) is made from its mips on the GPU then. The land reads those, and the cube by bearing (haze, reflection).
+// One small cube (CUBE_PX a face, mipped) is redrawn by the library from the sky's state (skystate.ts), all six faces, only when the state has moved (its dirty flag); a second cube is drawn of the same sky without its clouds (the air's colour: smooth round the horizon, never a cloud's shape); a float texture (sky, ground, horizon light, the clear horizon's light, then the clear air's colour at AIR_N bearings; linear) is made from their mips on the GPU then. The land reads those, and the cube by bearing (haze, reflection).
 // State: the sky leaves its program, buffers and flags set; `draw` sets ours it needs before (no VAO, depth/blend/cull/scissor off) and
 // restores the few things it changes that other passes read without setting (UNPACK_ALIGNMENT at construction); every later pass of ours sets its own state in full.
 import { locations, made, program } from './gl.ts';
@@ -9,10 +9,13 @@ import { createMoon } from './moon.ts';
 import { complete } from './problems.ts';
 import { CUBE_FACE_CAMERAS } from './sky/camera.ts';
 import { createSkyRenderer } from './sky/renderer.ts';
-import { createSkyState, type SkyConfig } from './skystate.ts';
+import { createSkyState, type SkyConfig, type SkyState } from './skystate.ts';
 import { createStars } from './stars.ts';
 
 const CUBE_PX = 128;
+/** the air's colour round the horizon: this many bearings in the ambient texture after its four colours (haze.glsl reads them back and mixes neighbours) */
+export const AIR_N = 32;
+const AMB_W = 4 + AIR_N;
 
 const CLOUD_CLOCK_WRAP = 4096;
 
@@ -24,7 +27,7 @@ precision highp float; uniform sampler2D uT; in vec2 v; out vec4 o;
 void main() { o = vec4(texture(uT, v).rgb, 1.0); }`;
 // sky, ground, horizon light (linear) from the cube's coarse mips, as the first terrain page's probe measured them: the sky is the whole upper hemisphere's average (equal-area taps, so the sunset glow counts, not the zenith alone), the ground the lower's, the horizon the band 0 to 15 degrees up
 const AMB = `#version 300 es
-precision highp float; uniform samplerCube uC; out vec4 o;
+precision highp float; uniform samplerCube uC, uK; out vec4 o;
 vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
 void main() {
   int i = int(gl_FragCoord.x);
@@ -36,14 +39,36 @@ void main() {
       c += lin(textureLod(uC, vec3(r * cos(a), sg * y, r * sin(a)), 3.0).rgb);
     }
     o = vec4(c / 48.0, 1.0);
-  } else {
+  } else if (i == 2) {
     for (int j = 0; j < 3; j++) for (int k = 0; k < 8; k++) {
       float e = (float(j) + 0.5) * 0.0872665, a = (float(k) + 0.5 * float(j & 1)) * 0.7853982; // 2.5, 7.5, 12.5 degrees up
       c += lin(textureLod(uC, vec3(cos(e) * cos(a), sin(e), cos(e) * sin(a)), 4.0).rgb);
     }
     o = vec4(c / 24.0, 1.0);
+  } else if (i == 3) { // the same band of the sky without its clouds: what the cloud cover does to the horizon's light is the ratio of the two
+    for (int j = 0; j < 3; j++) for (int k = 0; k < 8; k++) {
+      float e = (float(j) + 0.5) * 0.0872665, a = (float(k) + 0.5 * float(j & 1)) * 0.7853982;
+      c += lin(textureLod(uK, vec3(cos(e) * cos(a), sin(e), cos(e) * sin(a)), 4.0).rgb);
+    }
+    o = vec4(c / 24.0, 1.0);
+  } else { // the air: the clear sky's colour 2 degrees up round the horizon, AIR_N bearings from the cube's +X turning to +Z (the shader's hazeAt reads it back)
+    float a = (float(i - 4) + 0.5) * 6.2831853 / float(AIR_N), e = 0.035;
+    o = vec4(lin(textureLod(uK, vec3(cos(e) * cos(a), sin(e), cos(e) * sin(a)), 2.0).rgb), 1.0);
   }
-}`;
+}`.replaceAll('AIR_N', String(AIR_N));
+
+/** the sky as it would be without a cloud, rain or snow: the air's colour is of the sky's light alone (its other parts, the sun, the haze and the time, stay) */
+const clearOf = (s: SkyState): SkyState => ({
+  ...s,
+  cloudCover: 0,
+  clouds: Object.fromEntries(Object.keys(s.clouds).map((k) => [k, 0])) as SkyState['clouds'],
+  features: { anvil: 0, velum: 0, lenticular: 0, distance: 0, softness: 0 },
+  rain: 0,
+  snow: 0,
+  thunder: 0,
+  contrails: 0,
+  icePlates: 0,
+});
 
 export function createSky(
   gl: WebGL2RenderingContext,
@@ -98,10 +123,17 @@ export function createSky(
   gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const clearCube = made(gl.createTexture(), 'texture'); // the same sky without its clouds
+  gl.bindTexture(gl.TEXTURE_CUBE_MAP, clearCube);
+  gl.texStorage2D(gl.TEXTURE_CUBE_MAP, Math.log2(CUBE_PX) + 1, gl.RGBA8, CUBE_PX, CUBE_PX);
+  gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   const cubeFbo = made(gl.createFramebuffer(), 'framebuffer');
-  const ambient = made(gl.createTexture(), 'texture'); // 3x1: sky, ground, horizon (linear)
+  const ambient = made(gl.createTexture(), 'texture'); // AMB_W x 1 (linear): sky, ground, horizon, the clear horizon, then the clear air round the horizon
   gl.bindTexture(gl.TEXTURE_2D, ambient);
-  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, 3, 1);
+  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, AMB_W, 1);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
   const ambFbo = made(gl.createFramebuffer(), 'framebuffer');
@@ -127,9 +159,10 @@ export function createSky(
     h: number,
     into: WebGLFramebuffer,
     probe = false,
+    from: SkyState = state.current,
   ) => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, into);
-    r.render(w, h, clock % CLOUD_CLOCK_WRAP, state.current, cam, state.drift.wind, state.drift.evolution, into, probe);
+    r.render(w, h, clock % CLOUD_CLOCK_WRAP, from, cam, state.drift.wind, state.drift.evolution, into, probe);
   };
 
   /** the cube from the state, only if the state has moved; true if drawn */
@@ -138,26 +171,36 @@ export function createSky(
     if (!ready || !state.moved()) return false;
     const t0 = performance.now();
     flat();
-    CUBE_FACE_CAMERAS.forEach((cam: { yaw: number; pitch: number; fov: number }, i: number) => {
-      render(cam, CUBE_PX, CUBE_PX, face.fbo, true);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, cubeFbo);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, cube, 0);
-      if (i === 0 && !st.cubeDraws) complete(gl, 'sky cube');
-      gl.viewport(0, 0, CUBE_PX, CUBE_PX);
-      gl.useProgram(blit);
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, face.tex);
-      gl.uniform1i(blitU('uT'), 0);
-      gl.uniform1f(blitU('uFlip'), 1);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-    });
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.bindTexture(gl.TEXTURE_CUBE_MAP, cube);
-    gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
+    const draw6 = (into: WebGLTexture, from: SkyState) => {
+      CUBE_FACE_CAMERAS.forEach((cam: { yaw: number; pitch: number; fov: number }, i: number) => {
+        render(cam, CUBE_PX, CUBE_PX, face.fbo, true, from);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, cubeFbo);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, into, 0);
+        if (i === 0 && !st.cubeDraws) complete(gl, 'sky cube');
+        gl.viewport(0, 0, CUBE_PX, CUBE_PX);
+        gl.useProgram(blit);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, face.tex);
+        gl.uniform1i(blitU('uT'), 0);
+        gl.uniform1f(blitU('uFlip'), 1);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      });
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.bindTexture(gl.TEXTURE_CUBE_MAP, into);
+      gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
+    };
+    draw6(cube, state.current);
+    draw6(clearCube, clearOf(state.current));
     gl.bindFramebuffer(gl.FRAMEBUFFER, ambFbo);
-    gl.viewport(0, 0, 3, 1);
+    gl.viewport(0, 0, AMB_W, 1);
     gl.useProgram(amb);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_CUBE_MAP, cube);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_CUBE_MAP, clearCube);
+    gl.activeTexture(gl.TEXTURE0);
     gl.uniform1i(ambU('uC'), 0);
+    gl.uniform1i(ambU('uK'), 1);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     st.cubeDraws++;

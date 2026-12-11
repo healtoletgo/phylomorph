@@ -26,7 +26,9 @@ export function snowCurve(mmPerHour) {
   return clamp016(Math.pow(clamp016(mmPerHour / 5), 0.6));
 }
 export function hazeCurve(km) {
-  return clamp016(Math.pow(clamp016((20 - km) / 20), 2.6));
+  // the sky's own haze (0..1) from the visibility: what 5 km of air takes by Koschmieder (3.912 over the visibility), as before eased by a power; "infinity" takes nothing
+  const beta = km === "infinity" ? 0 : 3.912 / km;
+  return clamp016(Math.pow(1 - Math.exp(-5 * beta), 2.6));
 }
 export function resolveWeather(input) {
   const w = typeof input === "string" ? WEATHER_PRESETS[input] ?? WEATHER_PRESETS.clear : input ?? {};
@@ -34,7 +36,7 @@ export function resolveWeather(input) {
   const isSnow = w.precipitationType === "snow";
   const rain = isSnow ? 0 : precipCurve(mm);
   const snow = isSnow ? snowCurve(mm) : 0;
-  const haze = hazeCurve(w.visibility ?? 30);
+  const haze = hazeCurve(w.visibility ?? "infinity");
   const convection = clamp016(w.convection ?? 0);
   let clouds;
   let cloudCover;

@@ -13,14 +13,23 @@ import {
 import { resolveWeather, WEATHER_PRESETS as WEATHER } from './sky/weather.ts';
 import { DEFAULT_DATE, heaven } from './when.ts';
 
-/** the haze's greatest visibility (km), the sheet's slider's end: Clear's (Shawn, 2026-12-10: clear is the most one can see) */
-export const MAX_VISIBILITY_KM = 300;
+/** how far one sees, as a config writes it: kilometres (a number above 0), or the word `infinity` (one sees forever: the air takes nothing) */
+export type Visibility = number | typeof INFINITY;
+export const INFINITY = 'infinity';
+/** the greatest finite visibility (km), the slider's last stop before infinity */
+export const LAST_FINITE_KM = 300;
+/** Koschmieder: the contrast left at the visibility is 2%, so the air's extinction a metre is 3.912 over it (0 for infinity); a value that is neither a number above 0 nor `infinity` is a fault, said */
+export function extinctionOf(v: unknown): number {
+  if (v === undefined || v === INFINITY) return 0;
+  if (typeof v === 'number' && Number.isFinite(v) && v > 0) return 3.912 / (v * 1000);
+  throw new Error(`the visibility (${JSON.stringify(v)}) is not a number of km above 0 or the word ${INFINITY}`);
+}
 /** the weather a sky gets when it names none: Clear */
 export const DEFAULT_WEATHER = 'clear';
-// biome-ignore lint/suspicious/noExplicitAny: the presets are the library's tables, read by name (Clear at the greatest visibility; the library's own says 45 km)
+// biome-ignore lint/suspicious/noExplicitAny: the presets are the library's tables, read by name (Clear sees forever; the library's own says 45 km)
 export const WEATHER_PRESETS: Record<string, any> = {
   ...WEATHER,
-  clear: { ...WEATHER.clear, visibility: MAX_VISIBILITY_KM },
+  clear: { ...WEATHER.clear, visibility: INFINITY },
 };
 // biome-ignore lint/suspicious/noExplicitAny: as above
 export const CELESTIAL_PRESETS: Record<string, any> = CELESTIAL;
@@ -57,7 +66,7 @@ export type SkyState = {
   features: { anvil: number; velum: number; lenticular: number; distance: number; softness: number };
   rain: number; // amounts 0..1 from mm/h, the log curve (0.2 a few flakes, 2 steady, 20 heavy, 100 a blizzard)
   snow: number;
-  visibility: number; // metres: how far one sees
+  extinction: number; // the air's, a metre (from the visibility alone; 0 sees forever)
   wind: number;
   thunder: number;
   haze: number;
@@ -126,7 +135,7 @@ export function skyStateOf(sky: SkyConfig, hours: number, date = DEFAULT_DATE, l
     features: w.features,
     rain: snowy ? 0 : amount,
     snow: snowy ? amount : 0,
-    visibility: Number(p['visibility'] ?? MAX_VISIBILITY_KM) * 1000,
+    extinction: extinctionOf(p['visibility']),
     wind: w.wind,
     thunder: w.thunder,
     haze: w.haze,

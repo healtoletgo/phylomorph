@@ -102,13 +102,12 @@ export const FRAME_GLSL = `layout(std140) uniform Frame {
   vec3 uRight; float uEyeY; // the camera's axes; the eye's height
   vec3 uUp; float uSea; // the sea's level
   vec3 uFwd; float uT; // the one clock
-  vec3 uSun; float uVis; // the key light's direction; the visibility
-  vec3 uSunCol; float uFogK; // its colour; the fog's extinction
-  vec2 uScale; float uFc; float uPx; // the projection's scale; the log depth's constant; radians a pixel
-  vec2 uEyeXZ; float uThunder; float uSeedL; // where the eye is over the land
-  float uWind, uCover, uBortle, uMilkyWay;
-  float uStarF, uDay, uSunVis, uRain;
-  float uSnow;
+  vec3 uSun; float uBeta; // the key light's direction; the air's extinction a metre (3.912 over the visibility; 0 for infinity)
+  vec3 uSunCol; float uFc; // its colour; the log depth's constant
+  vec2 uScale; float uPx; float uThunder; // the projection's scale; radians a pixel
+  vec2 uEyeXZ; float uSeedL; float uWind; // where the eye is over the land
+  float uCover, uBortle, uMilkyWay, uStarF;
+  float uDay, uSunVis, uRain, uSnow;
 };
 `;
 
@@ -118,7 +117,7 @@ export function withFrame(src: string, name: string): string {
   return src.replace('//#frame', FRAME_GLSL);
 }
 
-const FLOATS = 40; // 10 vec4s, std140
+const FLOATS = 36; // 9 vec4s, std140
 const BINDING = 0;
 
 type FrameBlock = { upload: (f: Frame) => void; attach: (p: WebGLProgram, name: string) => void };
@@ -144,26 +143,25 @@ export function frameBlock(gl: WebGL2RenderingContext): FrameBlock {
       d.set(f.fwd, 8);
       d[11] = f.t;
       d.set(f.light.dir, 12);
-      d[15] = f.vis;
+      d[15] = f.beta;
       d.set(f.light.sun, 16);
-      d[19] = f.fogK;
+      d[19] = FC;
       d[20] = f.scale[0];
       d[21] = f.scale[1];
-      d[22] = FC;
-      d[23] = f.px;
+      d[22] = f.px;
+      d[23] = f.thunder;
       d[24] = f.eye[0];
       d[25] = f.eye[2];
-      d[26] = f.thunder;
-      d[27] = f.seedLight;
-      d[28] = f.wind;
-      d[29] = f.cover;
-      d[30] = f.bortle;
-      d[31] = f.milkyWay;
-      d[32] = f.starF;
-      d[33] = f.day;
-      d[34] = f.sunVis;
-      d[35] = f.rain;
-      d[36] = f.snow;
+      d[26] = f.seedLight;
+      d[27] = f.wind;
+      d[28] = f.cover;
+      d[29] = f.bortle;
+      d[30] = f.milkyWay;
+      d[31] = f.starF;
+      d[32] = f.day;
+      d[33] = f.sunVis;
+      d[34] = f.rain;
+      d[35] = f.snow;
       gl.bindBuffer(gl.UNIFORM_BUFFER, buf);
       gl.bufferSubData(gl.UNIFORM_BUFFER, 0, d);
     },

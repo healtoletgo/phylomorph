@@ -1,7 +1,7 @@
 // The config at the edge: whatever comes in (an older version) is migrated once to the renderer's words (version 8: land, sea, seed, sky, place, view, when, journey).
 import type { Land, Step } from './language.ts';
 import { migrateConfig, type Place } from './migrate.ts';
-import type { SkyConfig } from './skystate.ts';
+import { extinctionOf, type SkyConfig } from './skystate.ts';
 import { sane } from './when.ts';
 
 /** seed: one number for the whole land, added to every step's own seed (0: the land as written) */
@@ -64,6 +64,19 @@ export function toConfig(raw: unknown): {
       else notes.push(`the sky's ${k} magnification (${JSON.stringify(v)}) is not a number from 1: the default`);
     }
     sky = { ...sky, magnification: kept };
+  }
+  const weather = sky?.weather;
+  if (weather !== null && typeof weather === 'object' && !Array.isArray(weather) && 'visibility' in weather) {
+    // how far one sees: kilometres above 0, or the word infinity; anything else is dropped (the sky then sees forever)
+    const v = (weather as Record<string, unknown>)['visibility'];
+    try {
+      extinctionOf(v);
+    } catch (e) {
+      notes.push(`${(e as Error).message}: the weather sees forever`);
+      const rest = { ...(weather as Record<string, unknown>) };
+      delete rest['visibility'];
+      sky = { ...sky, weather: rest };
+    }
   }
   const journey = Number(c.journey);
   if (c.journey !== undefined && !Number.isFinite(journey))
