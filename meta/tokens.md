@@ -114,3 +114,4 @@
 | 2026-12-11 | builder | sheet drawer width by dragging its edge, kept per browser | 52,021 | 11 calls |
 | 2026-12-11 | builder | UI theme System/Light/Dark under About | 82,908 | 35 calls |
 | 2026-12-11 | builder | Land editor: say() phrases, one-line rows, segmented/select, material stripe and dots, grip menu, Off ends | 134,642 | 51 calls |
+| 2026-12-11 | builder | grass continuity experiments 1-2 (footprint-resolved grass material, contrast matched) | 102,682 | 48 calls |
