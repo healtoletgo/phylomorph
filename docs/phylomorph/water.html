@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phylomorph: water, the research</title>
+<link rel="icon" href="img/mark.svg" type="image/svg+xml">
+<style>
+  :root { --ground: #1d241b; --panel: #232b20; --text: #ece7db; --soft: #c9c6b8; --muted: #9aa190; --line: rgba(236,231,219,.13); --gold: #f2c45e; --green: #8fb07c; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--ground); color: var(--text); }
+  body { font: 16.5px/1.62 "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 44px 22px 80px; }
+  h1 { font-weight: 300; font-size: 40px; line-height: 1.15; margin: 0 0 10px; }
+  h2 { font-weight: 400; font-size: 25px; margin: 56px 0 12px; }
+  h2 .n { color: var(--gold); margin-right: 10px; font-weight: 300; }
+  h3 { font-weight: 500; font-size: 17px; margin: 26px 0 6px; }
+  p, li { color: var(--soft); }
+  strong { color: var(--text); font-weight: 600; }
+  a { color: var(--gold); }
+  code { font: 14px/1.4 ui-monospace, Menlo, monospace; color: var(--text); background: rgba(236,231,219,.07); padding: 1px 5px; border-radius: 4px; }
+  .lede { font-size: 19px; color: var(--soft); font-style: italic; margin: 0 0 14px; }
+  .meta { font-size: 13.5px; color: var(--muted); }
+  figure { margin: 22px 0; }
+  figure img { width: 100%; display: block; border-radius: 10px; border: 1px solid var(--line); }
+  figcaption { font-size: 13.5px; color: var(--muted); margin-top: 7px; }
+  .hero { position: relative; display: block; }
+  .hero span { position: absolute; right: 14px; bottom: 12px; background: rgba(20,26,18,.78); color: var(--gold); padding: 6px 14px; border-radius: 999px; font-size: 14px; border: 1px solid rgba(242,196,94,.4); }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .pair { grid-template-columns: 1fr; } h1 { font-size: 32px; } }
+  ol.principles { padding-left: 0; list-style: none; counter-reset: p; }
+  ol.principles li { counter-increment: p; position: relative; padding-left: 34px; margin: 12px 0; }
+  ol.principles li::before { content: counter(p); position: absolute; left: 0; top: 0; color: var(--gold); font-weight: 300; font-size: 19px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14.5px; margin: 14px 0; }
+  th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; border-bottom: 1px solid var(--line); padding: 8px 8px 6px 0; }
+  td { vertical-align: top; border-bottom: 1px solid var(--line); padding: 8px 10px 8px 0; color: var(--soft); }
+  td:first-child { color: var(--text); white-space: nowrap; }
+  .scroll { overflow-x: auto; }
+  .y { color: var(--green); } .n0 { color: var(--muted); }
+  svg { display: block; width: 100%; height: auto; }
+  svg text { font-family: "Avenir Next", Avenir, system-ui, sans-serif; fill: var(--soft); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; margin: 16px 0; }
+  .card p { margin: 6px 0; }
+  .check { font: 14px/1.55 ui-monospace, Menlo, monospace; white-space: pre-wrap; color: var(--soft); }
+  tr.gone td { text-decoration: line-through; opacity: .5; }
+  .open { float: right; margin: 4px 0 8px 16px; font-size: 15px; color: var(--gold); border: 1px solid rgba(242,196,94,.45); border-radius: 999px; padding: 6px 14px; text-decoration: none; }
+  .open:hover { background: rgba(242,196,94,.12); }
+  .try { font-size: 13.5px; }
+  nav.toc { columns: 2; font-size: 14.5px; margin: 18px 0 0; }
+  nav.toc a { color: var(--soft); text-decoration: none; display: block; padding: 2px 0; }
+  nav.toc a:hover { color: var(--gold); }
+  @media (max-width: 640px) { nav.toc { columns: 1; } }
+  .prims { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+  .prims figure { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px 14px; }
+  .prims svg { max-height: 110px; }
+  .build { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .build figure { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px; }
+  .build figcaption { font-size: 12.5px; line-height: 1.4; }
+  @media (max-width: 640px) { .build { grid-template-columns: repeat(2, 1fr); } .build figure:last-child { grid-column: span 2; } }
+  table.apart td:first-child { color: var(--gold); }
+</style>
+</head>
+<body>
+<main>
+<h1>Real-time procedural water for a river in a meadow and the open ocean (WebGL2 fragment shader)</h1>
+<p class="lede">What makes procedural water beautiful in real time, and the plan for the river (research of 2026-12-11).</p>
+<p class="meta"><a href="design.html">← Matter and form: the design in full</a></p>
+
+<p>Date: 2026-12-11. Method: web search and page reads. Every source below is marked <strong>READ</strong> (I read the page or PDF text this session), <strong>SNIPPET</strong> (only a search result summary seen) or <strong>KNOWLEDGE</strong> (my own background knowledge, not checked this session; treat as unverified). Costs per pixel are my estimates for a WebGL2 fragment shader, not measurements from the sources, except where a source gives a number (stated). Nothing here was benchmarked.</p>
+
+<h2>1. Summary and ranked plan</h2>
+
+<p>The renderer already has the expensive structural parts (sky cube reflection, Fresnel, depth to bed, flow map, wind field, foam-free). What makes water look "pretty good but not beautiful" is usually in the shading, not the waves: how roughness is handled with distance, how the colour changes with depth and angle, the sun's glitter path, foam and wet banks where the water meets land, and light on the bed. So the plan spends the first milliseconds on shading and edge details, and only then on wave shape.</p>
+
+<p>Ranked by beauty per millisecond, in the order to build:</p>
+
+<ol>
+  <li><strong>Filtered normals and variance-aware reflection</strong> (distance shimmer gone, glitter path, grazing horizon). Cost about 15 to 25 ALU, 0 to 1 extra texture reads. Risk: low.</li>
+  <li><strong>Depth colour: per-channel Beer-Lambert absorption plus a sun-and-peak-driven scatter colour</strong> (turquoise/green in shallows and in wave crests, deep colour dark and blue-green, river tint from a sediment term). About 10 to 15 ALU, no texture. Risk: low (needs tuned constants, check across all styles x day/night).</li>
+  <li><strong>Shoreline and flow foam, plus wet-bank darkening on the terrain</strong>: soft-edge foam from the depth already known per pixel, foam where the flow map speeds up, converges or meets rocks (flow-map divergence/speed), foam texture advected by the same two-phase flow with a faster scroll than the water. 2 to 3 texture reads, about 25 ALU. Risk: medium (foam can look pasted-on; needs the noise to be advected, not scrolled).</li>
+  <li><strong>Caustics on the bed in shallows</strong>: procedural, sun-direction projected, depth-faded, only below about 2 m depth. About 30 ALU or 2 texture reads, early-out beyond the depth. Risk: low to medium (aliasing at distance; fade by distance and depth).</li>
+  <li><strong>Flow-map upgrade (Vlachos/Catlike): per-pixel phase noise, jump per cycle, flow speed scaling normal strength, derivative maps, two scales of detail</strong>. Replaces what you have rather than adding. About the same cost as now plus 1 read. Risk: low.</li>
+  <li><strong>Refraction offset of the bed seen through shallow water</strong> (offset the bed lookup by the water normal times depth, with a clamp so it never samples across a bank). 5 to 10 ALU if the bed is analytic in the same shader; a re-sample of the scene colour if not. Risk: medium (edge artefacts at banks and where the offset goes outside the water mask).</li>
+  <li><strong>Wave shape from the wind field: a small analytic spectrum (4 to 8 directional waves, JONSWAP-shaped amplitudes, Gerstner-style steepening) added to the normal, not to geometry</strong>, giving sharper crests, a believable fetch with gusts, and the same code that the ocean will use. 20 to 60 ALU depending on count; reduce with distance. Risk: medium (tiling and moire if wavelengths are regular; use irrational ratios and fade by wavelength against pixel size).</li>
+  <li><strong>Sub-pixel sun glints</strong> by the filtered distribution from item 1 plus a stochastic or LEAN-style glitter term only if item 1 still looks flat. Optional. Risk: medium (shimmer, temporal noise).</li>
+</ol>
+
+<p>Why this order: 1 and 2 are the cheapest and change every pixel of every frame. 3 and 4 add the "this is a real place" details where the eye goes, at the banks and in the shallows. 5 to 7 refine motion and shape and are the bigger rewrites.</p>
+
+<p>Total budget check (estimates, laptop vs phone): items 1 to 5 together add roughly 90 to 130 ALU and 4 to 6 texture reads on water pixels only. On a phone GPU at full resolution this is the part to measure; the safe plan is to draw items 3, 4 and 6 only inside the depth range where they matter (banks, shallows) and use dynamic branching on uniform-ish conditions (depth, distance) so most water pixels skip them.</p>
+
+<p>Ocean later: see section 4.</p>
+
+<h2>2. Techniques</h2>
+
+<p>Each entry: what it gives, cost, distance and phone behaviour, fit with one wind field and a flow map, licence.</p>
+
+<h3>2.1 Flow maps and advected textures</h3>
+
+<p><strong>Vlachos, Water Flow in Portal 2 / Left 4 Dead 2 (Valve, SIGGRAPH 2010). READ.</strong></p>
+<ul>
+  <li>The flow map (RG, about 4 texels per metre in Valve's game, low resolution is fine) gives a 2D vector per point. The shader offsets a tiled normal map by <code>flow * time</code>, but only within a short window of the cycle: the slides say distortion "looks reasonable for the first 1/3 of uv space" (Max and Becker 1995), so each layer restarts often. Two layers run half a phase apart and are blended with weights that sum to 1 so the restart is hidden.</li>
+  <li>Two named problems: repetition (the same normals flow through the same point) solved by offsetting the second layer in UV, and pulsing (the whole surface beats at the cycle rate) solved by adding a low-frequency noise value to the phase per pixel.</li>
+  <li>Normal strength is scaled down by flow speed (length of the flow vector) in the slides. Catlike Coding (below) does the opposite for height: stronger waviness where flow is faster; pick by the look you want (fast water in a real river is rougher, so scale roughness/amplitude up with speed).</li>
+  <li>Portal 2 also flowed a colour map (debris) with the interval centred on zero (the at-rest position) rather than half distortion.</li>
+  <li>Cost (Valve's own figure): 2 extra texture fetches (flow and noise) and 21 extra ALU instructions compared with scrolling two normal maps (ps2.0b era). In practice: 2 normal reads (one per phase) plus flow and noise.</li>
+  <li>Distance: works at any distance but the normal map must be filtered (item 2.6) and its UV scale should fade to a finer-rougher look; at phone cost it is the cheapest flow method.</li>
+  <li>Fit: you already have a two-phase flow map. The upgrades are the per-pixel phase noise, the speed-dependent amplitude, and the jump (below). Wind ripples from the one wind field can be blended in where flow speed is low.</li>
+  <li>Licence: slides only, no code. Idea usable.</li>
+</ul>
+
+<p><strong>Catlike Coding, "Texture Distortion" flow tutorial (Jasper Flick). READ.</strong></p>
+<ul>
+  <li>Concrete recipe: flow vector in RG (decoded to -1..1), sawtooth progress <code>frac(time + noise)</code>, triangle-wave weight, phase B offset by half a unit in UV, <strong>jump</strong>: a constant UV shift per cycle scaled by the integer part of time (values about 0.2 to 0.25; suggests 6/25 and 5/24 so the combined loop is very long) so the pattern changes between cycles without sliding. <strong>Flow offset</strong>: subtract about 0.5 from the progress used for distortion (not the blend weight) so the texture is least distorted at the peak of each phase. Uses <strong>derivative maps</strong> (height slopes in XY, height in B) instead of normal maps: they add linearly and need no square root to rebuild Z; they cap at 45 degree slopes unless scaled. Height scale = flow speed times a modulation plus a constant, so still water keeps some waviness.</li>
+  <li>Cost: each texture sampled twice (A and B phase), so about 2 reads of the detail texture and 1 of the flow/noise (noise shares the flow texture's channel, one read).</li>
+  <li>Licence: page states none. Treat as idea only; the algorithm is described fully in the tutorial text and I would reimplement from it.</li>
+</ul>
+
+<p><strong>Naughty Dog, Water Technology of Uncharted (GDC 2012). READ (via slide text).</strong> Same two-phase scrolling normals driven by authored vector fields; foam by a threshold on a gradient field and modulated by wave height or amplitude (written to vertex colour); "churn" as a pseudo-volumetric blend between depth colour and a churn colour; wave particles for open ocean. Says Gerstner gets expensive beyond about 20 waves and lacks high-frequency detail. Slides, idea only. Link below.</p>
+
+<p><strong>Neyret, Advected Textures (SCA 2003) and Perlin and Neyret, Flow Noise (SIGGRAPH 2001 sketch). SNIPPET (abstracts via search).</strong> Advected textures: several layers of a texture that is advected by the flow and periodically regenerated, blended by weights that depend on local accumulated deformation, so stretching is hidden. Flow noise: a noise whose gradients rotate over time, with small scales advected by larger ones. The 2006 Augustin and Neyret report adds a vorticity-based control. Value for you: it is the principled version of the Vlachos blend, and the "weight by accumulated deformation" idea tells you where flow convergence stretches the texture, which is exactly where river foam and streaks should appear. Cost similar to Vlachos (2 to 3 layers); the flow-noise variant is pure ALU (a rotated-gradient noise per octave, about 20 to 40 ALU per octave). I did not read these papers, only the abstracts. Licence: papers; no code found.</p>
+
+<p><strong>Jos Stam texture advection variants. KNOWLEDGE, unverified.</strong> I did not find or read a specific Stam paper in this session. The Wikipedia page on texture advection exists (listed in search results, SNIPPET) and the Erlebacher, Jobard and Weiskopf 2004 survey of flow visualisation appeared in results; neither was read. Treat as background only.</p>
+
+<p><strong>Dynamic flow (Horizon, Uncharted 4 "Rendering Rapids"). SNIPPET.</strong> A search summary mentions Horizon Zero Dawn rivers storing flow as vertex colours on river geometry with foam scrolling faster than the water, and an Uncharted 4 talk advecting foam data along a vector field. I could not locate or read those talks. Not verified; cited only as a lead.</p>
+
+<h3>2.2 Wave spectra and shape</h3>
+
+<p><strong>Tessendorf, Simulating Ocean Water (course notes 1999 to 2004). SNIPPET (index only).</strong> Statistical spectrum (Phillips) in Fourier space, inverse FFT each frame gives height, slopes and choppy horizontal displacement. Cost: for N=256 per cascade, about 8 butterfly passes per dimension plus spectrum update; in WebGL2 without compute that means fragment passes into float render targets (about 2 x 8 passes x N^2 pixels per cascade, plus 3 to 4 outputs). At 3 cascades this is roughly 1 to 3 ms on a phone before shading, so it is an ocean-later technique and a poor fit for a 1 ms budget on a river. Memory: three cascades of RGBA16F 256^2 about 1.5 MB plus mips. Sampling per pixel: 3 to 6 texture reads. Distance: cascades with different tile sizes; the finest fades; slope variance must be fed to shading (see 2.6). Wind fit: the Phillips spectrum takes wind speed and direction directly, so your single wind field drives it; fetch limited gusts (16/6/2 m) can modulate spectrum amplitude per tile. Sea of Thieves uses exactly this (READ, see 2.5).</p>
+
+<p><strong>Gerstner/trochoidal waves, GPU Gems 1 ch. 1 (Finch, NVIDIA). SNIPPET.</strong> Sum of directional waves with sharper crests and broader troughs than sines; directional waves preferred for large water. Cost per wave about 10 to 15 ALU including sin/cos for position, normal; 8 waves about 100 ALU. Gives the characteristic steep crests; no foam information unless you also compute the Jacobian (see 2.4). Distance: drop waves whose wavelength is shorter than about 2 pixels. Licence: GPU Gems text and code are for use per NVIDIA's book terms; I did not check. Reimplement from the equations.</p>
+
+<p><strong>JONSWAP / Phillips spectra. KNOWLEDGE (the 2015 DigiPro "Empirical directional wave spectra" paper surfaced in search, SNIPPET, not read).</strong> Use the spectrum only to choose amplitudes for 4 to 8 analytic waves: sample wavelengths on a log scale, amplitude from the spectrum at that wavenumber, direction spread around the wind direction (cos^2 or cos^2s), phase speed from the deep-water dispersion relation <code>sqrt(g/k)</code>, or the shallow form in a river. This is the cheapest way to make the one wind field set wave height and length for both river and ocean.</p>
+
+<p><strong>"Seascape" style raymarched heightfield (Shadertoy Ms2SD1, TDM). Could not read (HTTP 403).</strong> From knowledge: a few iterations of sea octave noise (abs of sine-warped noise) marched against a height field. Shadertoy's default licence is CC BY-NC-SA 3.0 for shaders without another header (KNOWLEDGE, terms page returned 403). So: idea only, never copy. Idea: sharpened <code>1 - abs(sin)</code> octaves with domain warping per octave give peaky crests cheaply; but the ray march is not needed here since the water is a flat plane at fixed height and the surface only needs normals and a small height for foam.</p>
+
+<p><strong>Jeschke, Water Surface Wavelets (SIGGRAPH 2018). PAPER TOO LARGE TO FETCH; project page READ.</strong> Wavelet-based surface waves simulated as a 2D displacement over a large scene, with obstacle interaction and a wave-painting interface; the page claims real-time. The IST Austria record lists the paper as CC BY-NC-SA 4.0 (SNIPPET). The project page links a "simplified CPU implementation (WIP)" and a Windows binary and states no licence for either. Verdict: exciting for banks, rocks and boat wakes later, but it needs a simulation pass and wavelet storage and is not in a 1 ms WebGL2 shader budget as a first step. Idea only (no licence for code).</p>
+
+<p><strong>Jeschke and Wojtan, Water Wave Packets (SIGGRAPH 2017). READ (project page), abstract via SNIPPET.</strong> Lagrangian particles each carry a packet of wave energy; displacement is summed on a 2D domain; unconditionally stable; real-time for "moderately challenging scenarios". Code on Zenodo (record 525184); the page states no licence. Idea only. Relevance: wakes, waves refracting around rocks. Not first pass.</p>
+
+<p><strong>Wave particles (Yuksel et al. 2007, used by Naughty Dog). SNIPPET via Uncharted slides.</strong> Particles in a tileable domain. Not read beyond the slides.</p>
+
+<p><strong>Crest Ocean System (Wave Harmonic). READ (GitHub page, partly docs index).</strong> MIT licence; Unity; the docs index lists foam, shallow scattering, shoreline waves, flow/currents, caustics, underwater renderer. It targets Unity and does not support WebGL, so it is a reference for features and settings, and its shader code (HLSL) could be ported under MIT with attribution. I did not read the shader sources, so what exactly it does for each feature is unverified.</p>
+
+<p><strong>Atlas / Unreal Water. Not found or read.</strong> I did not locate a source for "Atlas". Unreal's Water system is source-available under Epic's licence, not usable here.</p>
+
+<h3>2.3 River specifics</h3>
+
+<p><strong>Depth colour absorption (Beer-Lambert). KNOWLEDGE for coefficients, unverified numbers.</strong> Transmittance <code>T = exp(-k * d)</code> per channel. Pure-water absorption (Pope and Fry 1997) is about 0.6 /m red (around 650 nm), about 0.07 /m green (around 550 nm), about 0.01 to 0.02 /m blue (around 450 nm). Natural rivers have dissolved organic matter and sediment that add absorption in blue and scatter in green/brown, so rivers read green-brown rather than blue. Practical RGB constants to start from (tunable): k = (0.45, 0.09, 0.05)/m for clear water; add a turbidity term raising green and blue absorption by 0.1 to 0.5/m for a meadow river. I have not verified these numbers against a source this session; check Pope and Fry before treating them as physical. Cost: three exp, about 10 ALU. Gives: shallow water shows the bed, deeper water goes dark teal. Distance: per-pixel depth is already known; at grazing angles, path length through water is longer, so scale d by 1/cos of the refracted angle.</p>
+
+<p><strong>Subsurface scatter colour ("green/turquoise glow"). READ (Sea of Thieves).</strong> They blend a deep colour with a sub-surface colour by view angle, sun direction and a "wave peak mask" from the FFT choppiness offsets: peaks show more sub-surface because light travels a shorter distance through the water. For a river: use the Jacobian-like measure of your wave height or slope, or the flow speed, as the mask; add a sun-facing term so the colour is brightest when the sun is behind the water from the viewer. Cost about 10 ALU.</p>
+
+<p><strong>Foam, shoreline and wet banks.</strong></p>
+<ul>
+  <li>Shoreline foam from depth: <code>foam = smoothstep(0, w, w - depth)</code> modulated by an advected foam texture; Sea of Thieves does it with a depth-buffer comparison around intersecting objects, then blurs and feeds back to simulate dispersal and blends with artist textures (READ). Here your depth is analytic, so no blur buffer is needed; fake dispersal by letting the foam texture's threshold rise over time or with distance from the bank.</li>
+  <li>Flow foam: foam where flow speed rises, or where it decelerates and converges (negative divergence of the flow map), plus around rocks: derivable from the flow texture (2 more reads or the derivative computed once offline into the flow map's spare channels). KNOWLEDGE for the idea; the Uncharted slides (READ) confirm threshold-on-gradient foam modulated by wave amplitude and fed to a churn colour.</li>
+  <li>Wet bank darkening: on the terrain shader, darken and slightly lower roughness (more specular) where the terrain height is within a few cm to about 20 cm above the water plus the current ripple height; a few ALU, no texture. KNOWLEDGE for the approach.</li>
+  <li>Whitecaps with the proper model: Dupuy and Bruneton, Real-time animation and rendering of ocean whitecaps (<a href="https://github.com/jdupuy/whitecaps">github.com/jdupuy/whitecaps</a>; READ the repo page only; no licence stated; file names show spectrum, FFT, variance and whitecap precompute shaders). Ocean-later reference; idea only.</li>
+</ul>
+
+<p><strong>Caustics in shallows.</strong></p>
+<ul>
+  <li>Evan Wallace, WebGL Water (<a href="https://madebyevan.com/webgl-water">madebyevan.com/webgl-water</a>; source headers say MIT, SNIPPET) and his article "Rendering Realtime Caustics in WebGL" (Medium, 2016, SNIPPET): a caustic map by rendering the surface mesh as light-space triangles, with the intensity from the area ratio of the refracted vs original triangle. Needs a pass and a mesh; heavy for here.</li>
+  <li>Cheap procedural alternative (KNOWLEDGE, widely used): refract the sun direction through the water normal to the bed, then evaluate a two-layer warped cell or <code>abs(sin)</code> pattern in world xz at two scales moving in opposite directions; intensity <code>pow(min(a, b), p)</code>; scaled by sun elevation and by <code>exp(-k*depth)</code>, faded out by about 2 m depth and by distance. 30 ALU or 2 reads of a small tileable caustic texture generated once at startup. No licence concern if written from the idea (the common Shadertoy versions are CC BY-NC-SA, do not copy).</li>
+  <li>Cloud shadows already exist; reuse the same shadow term so caustics and bed light dim together.</li>
+</ul>
+
+<p><strong>Refraction offsets.</strong> Offset the lookup of the bed by <code>n.xz * depth * 0.3</code> (small-angle approximation) clamped so you never sample outside the water mask. Wallace's demo and Valve's work both show it; cost small.</p>
+
+<h3>2.4 Foam from wave geometry (Jacobian)</h3>
+
+<p>Tessendorf-style foam is where the horizontal displacement field's Jacobian drops below a threshold (the surface folds). With Gerstner waves the Jacobian is computed analytically (KNOWLEDGE; Sea of Thieves uses "the method described in the reference paper", READ). Output: foam on crests above a wind-dependent threshold; foam decays over time by a decay term in a feedback texture (cannot do cheaply per pixel; use a texture-space approximation: foam = threshold(noise, jacobian) with noise advected). Ocean-later.</p>
+
+<h3>2.5 Games and lessons</h3>
+
+<ul>
+  <li><strong>Sea of Thieves (Rare, SIGGRAPH 2018 Talks, READ).</strong> FFT ocean from Tessendorf; colour from deep and sub-surface colour mixed by view angle, sun direction and a wave-peak mask; foam at peaks and around intersecting objects via depth comparison, blurred with feedback for dispersal, blended with stylised textures, with more foam when stormy; area specular via closest-point-on-sphere (Karis 2013) for broad sun reflections; Snell's window below the surface; a GPU shallow-water simulation (Mei et al. 2007) for splashes, streams, and the depth buffer projected into its texture space for water around feet. Lesson: stylise by adding to a physical base, and drive everything from one state (calm, normal, stormy), which maps to your wind strength.</li>
+  <li><strong>Uncharted (Naughty Dog, GDC 2012, READ via slide text).</strong> One shader for puddle to ocean; flow-scrolled normals as jitter on top of the geometric normal; jitter applied to both reflection and refraction, modulated by depth; depth-based colour blend; foam and churn; Gerstner and wave particles for waves.</li>
+  <li><strong>Horizon, Red Dead 2, Ghost of Tsushima, The Witness, Firewatch.</strong> I did not find readable primary sources for their water in this session (search returned forum and press pages only). I will not describe their techniques.</li>
+</ul>
+
+<h3>2.6 Normal-map LOD and filtering, glitter, reflections</h3>
+
+<ul>
+  <li><strong>Toksvig (2005), "Mipmapping normal maps". SNIPPET (secondary).</strong> Variance from the length of the averaged (mipmapped) normal; widen the specular lobe or raise roughness by that variance; no extra texture. Cost about 6 ALU. <strong>Most important single fix for far-water shimmer</strong> with a flow map: derive per-pixel normal length from the blended derivative/normals of the two phases, or sample the normal map at the coarser mip, then raise roughness.</li>
+  <li><strong>LEAN mapping (Olano and Baker, I3D 2010). SNIPPET.</strong> Stores slope and second moment in two mipmapped textures; handles anisotropy (wind-stretched waves look streaky, true for water at distance); CLEAN is a cheaper variant. Cost: 2 textures, about 25 ALU. Good second step if Toksvig is not enough for wind-stretched sparkle.</li>
+  <li><strong>Frequency-domain normal map filtering (Han et al., 2007). SNIPPET.</strong> More accurate than Toksvig at distance but needs precomputation.</li>
+  <li><strong>Bruneton, Neyret and Holzschuch, Real-time realistic ocean lighting using seamless transitions from geometry to BRDF (CGF 2010). SNIPPET.</strong> For each distance, the geometry is simplified and the missing detail is moved into the normal and the BRDF. Source code is on Bruneton's page (licence not seen; a Unity port exists, unitycoder/Brunetons-Ocean, licence not seen; both unusable until checked). The key idea for you, which you can implement without any code: compute the <strong>slope variance</strong> of the unresolved waves from the spectrum (analytic for a Phillips/JONSWAP spectrum; the cut-off wavenumber is the pixel footprint) and use it to widen the sun lobe and the sky-cube lookup. This gives the broad sun glitter path on the sea and the roughened reflection of the sky at distance.</li>
+  <li><strong>Glints. SNIPPET.</strong> Yan et al. (SIGGRAPH 2014) and the real-time version by Zirr and Kaplanyan 2016 (mentioned in results, not read) handle sparkle from high-resolution normal maps via position-normal distributions. Too heavy for a first pass; the variance approach gives the smooth glitter path, and sub-pixel sparkle can be a hashed noise on top (KNOWLEDGE).</li>
+  <li><strong>Reflection details (KNOWLEDGE):</strong> (a) use the Fresnel for water (F0 about 0.02) with roughness-aware Schlick; (b) clamp the reflected ray to stay above the horizon when waves tilt it below; (c) apply a cheap shadowing/masking factor at grazing angles so the surface does not get brighter than the sky; (d) sample the sky cube at a mip level from the roughness so the reflection blurs instead of aliasing.</li>
+</ul>
+
+<h3>2.7 Shadertoy and demoscene</h3>
+
+<p>Most Shadertoy water (Seascape by TDM, Iq's "Elevated"-style ocean, Ocean by afl_ext) is on <a href="https://www.shadertoy.com">shadertoy.com</a> under the default CC BY-NC-SA 3.0 unless a header says otherwise (KNOWLEDGE; the terms page returned 403 so I could not confirm). Not usable in an MIT/public project; use only the ideas: sharpened octave noise with domain warping for crests; analytic normals instead of finite differences; fade high octaves by distance; fake subsurface by <code>pow(1 - dot(n,v))</code> with the sun term; stretched wind-aligned noise for glitter streaks.</p>
+
+<h2>3. Detail: how the top plan items fit this renderer</h2>
+
+<ol>
+  <li><strong>Filtered normals and roughness.</strong> Where the two phases are blended, also compute the blended-normal length (before normalisation) per Toksvig; roughness = f(length, distance footprint, wind-driven slope variance from the unresolved waves). Use roughness to select the sky cube mip and to widen the sun specular (use the closest-point area light from Karis 2013 as in Sea of Thieves). Visible result: far water goes smooth and glittery instead of noisy; sun gets a long path across the river; horizon reflection is calm and bright. Phone: same cost as desktop; no branching. Risk: sun lobe too broad makes water look like plastic; tune against a photo.</li>
+  <li><strong>Absorption and scatter colour.</strong> Replace the current bed/sky mix weights with <code>bedColour * T(depth) + (1-T) * scatterColour * sunTerm</code>, where scatterColour depends on a turbidity constant (meadow river: green-brown) and sunTerm on sun elevation and cloud shadows (reuse your cloud shadow). Use depth along the refracted ray, not vertical depth. Risk: double counting with the existing aerial haze: apply haze last, once.</li>
+  <li><strong>Foam.</strong> Add two masks: bank/rock mask from depth, and flow mask from speed gradient (precompute into the flow map's B/A channels, <code>speed</code> and <code>divergence</code>, if they are not stored). Foam texture: a small tileable pattern read with the same two-phase advection as the water, at a different scale and a faster speed. Give the foam a lit, matte look with a white/cream colour that ignores absorption. Wet bank: terrain shader darkening using <code>waterLevel - terrainHeight</code>.</li>
+  <li><strong>Caustics.</strong> Cheap procedural pattern only where depth &lt; about 2 m and the pixel is within about 150 m; multiply onto the bed colour before absorption. Make the pattern drift with the flow field so it does not float against the current.</li>
+  <li><strong>Flow upgrade.</strong> Add per-pixel phase noise, jump, speed-scaled amplitude, and a second, finer-scale layer (with different jump) to hide repetition at 30 m. Fade the detail at distance by the footprint rule, not by crossfading the whole texture (project rule: transitions are in the ink, so for the water use band-limiting by wavelength, which is a filter, not a crossfade).</li>
+</ol>
+
+<h2>4. The ocean later</h2>
+
+<ul>
+  <li><strong>Small budget version (recommended first):</strong> 8 to 12 Gerstner/analytic directional waves chosen from a JONSWAP spectrum driven by the wind field, in the fragment shader (normals) and optionally with vertex displacement if the water ever becomes a mesh; slope-variance filtering from 2.6 for distance; peak-mask subsurface and foam from the analytic Jacobian (Sea of Thieves style); horizon-aware reflections. About 120 to 200 ALU at close range, fewer with distance by dropping short waves.</li>
+  <li><strong>Quality version:</strong> FFT with 3 cascades (for example 256^2 at 1000 m, 250 m and 25 m tiles) rendered in fragment passes into RGBA16F; per-pixel read of 3 cascades (derivatives and a choppy/foam channel); add Bruneton slope variance from the spectrum (the whitecaps repo <code>jdupuy/whitecaps</code>, licence unstated: idea only). Costs more than the 1 ms budget on phones, so run only on desktop or at reduced cascade count on phones (one cascade at 128^2).</li>
+  <li><strong>Rivers meet the sea:</strong> because the river is the same water at the same level, use the same shading and spectrum for both and have the flow map blend into the spectrum by speed: still water takes the wind spectrum, fast water takes the flow ripples. This also keeps one wind field and "one number per thing".</li>
+  <li>Water interaction (wakes, rocks): Jeschke's wave packets or wavelets are the best candidates but are CC BY-NC-SA papers with no licence on code; implement only from the idea if wanted.</li>
+</ul>
+
+<h2>5. Sources, links and licences</h2>
+
+<p>READ = read this session. SNIPPET = search summary only. KNOWLEDGE = not checked.</p>
+
+<div class="scroll"><table>
+  <tr><th>Source</th><th>Status</th><th>Link</th><th>Licence of code (or note)</th></tr>
+  <tr><td>Vlachos, Water Flow in Portal 2 (Valve, 2010) slides</td><td>READ</td><td><a href="https://www.advances.realtimerendering.com/s2010/Vlachos-Waterflow(SIGGRAPH%202010%20Advanced%20RealTime%20Rendering%20Course).pdf">https://www.advances.realtimerendering.com/s2010/Vlachos-Waterflow(SIGGRAPH%202010%20Advanced%20RealTime%20Rendering%20Course).pdf</a></td><td>slides, no code</td></tr>
+  <tr><td>Catlike Coding, Texture Distortion (Jasper Flick)</td><td>READ</td><td><a href="https://catlikecoding.com/unity/tutorials/flow/texture-distortion/">https://catlikecoding.com/unity/tutorials/flow/texture-distortion/</a></td><td>no licence stated on page; idea only</td></tr>
+  <tr><td>Naughty Dog, Water Technology of Uncharted, GDC 2012</td><td>READ (slide text via summary)</td><td><a href="https://www.slideshare.net/slideshow/water-technologyofunchartedgdc2012/12977478">https://www.slideshare.net/slideshow/water-technologyofunchartedgdc2012/12977478</a></td><td>slides</td></tr>
+  <tr><td>Rare, The Technical Art of Sea of Thieves, SIGGRAPH 2018 Talks</td><td>READ</td><td><a href="https://history.siggraph.org/wp-content/uploads/2022/09/2018-Talks-Ang_The-Technical-Art-of-Sea-of-Thieves.pdf">https://history.siggraph.org/wp-content/uploads/2022/09/2018-Talks-Ang_The-Technical-Art-of-Sea-of-Thieves.pdf</a></td><td>paper, no code</td></tr>
+  <tr><td>Jeschke et al., Water Surface Wavelets (2018)</td><td>project page READ; paper not read</td><td><a href="https://visualcomputing.ist.ac.at/publications/2018/WSW/">https://visualcomputing.ist.ac.at/publications/2018/WSW/</a> and <a href="https://pub.ista.ac.at/group_wojtan/projects/2018_Jeschke_WaterSurfaceWavelets/WaterSurfaceWavelets.pdf">https://pub.ista.ac.at/group_wojtan/projects/2018_Jeschke_WaterSurfaceWavelets/WaterSurfaceWavelets.pdf</a></td><td>paper CC BY-NC-SA 4.0 (SNIPPET); code: no licence stated; idea only</td></tr>
+  <tr><td>Jeschke and Wojtan, Water Wave Packets (2017)</td><td>page READ</td><td><a href="https://visualcomputing.ist.ac.at/publications/2017/WWP">https://visualcomputing.ist.ac.at/publications/2017/WWP</a> (code: <a href="https://zenodo.org/record/525184">https://zenodo.org/record/525184</a>)</td><td>no licence stated; idea only</td></tr>
+  <tr><td>Crest Ocean System</td><td>READ (GitHub and docs index)</td><td><a href="https://github.com/wave-harmonic/crest">https://github.com/wave-harmonic/crest</a> ; <a href="https://crest.readthedocs.io/en/latest/">https://crest.readthedocs.io/en/latest/</a></td><td>MIT (stated on repo page); Unity/HLSL, needs porting</td></tr>
+  <tr><td>Tessendorf, Simulating Ocean Water</td><td>SNIPPET</td><td><a href="https://jtessen.people.clemson.edu/reports/papers_files/coursenotes2004.pdf">https://jtessen.people.clemson.edu/reports/papers_files/coursenotes2004.pdf</a></td><td>notes</td></tr>
+  <tr><td>GPU Gems 1 ch. 1, Finch, Effective Water Simulation from Physical Models</td><td>SNIPPET</td><td><a href="https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-1-effective-water-simulation-physical-models">https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-1-effective-water-simulation-physical-models</a></td><td>NVIDIA book terms not checked</td></tr>
+  <tr><td>Bruneton, Neyret, Holzschuch, Real-time realistic ocean lighting (CGF 2010)</td><td>SNIPPET</td><td><a href="https://diglib.eg.org/items/fb727c69-2be2-4edd-833e-f7a9baea9b63">https://diglib.eg.org/items/fb727c69-2be2-4edd-833e-f7a9baea9b63</a> ; also <a href="https://artis.inrialpes.fr/Publications/2010/BNH10/index.php">https://artis.inrialpes.fr/Publications/2010/BNH10/index.php</a></td><td>code on author's page, licence not seen</td></tr>
+  <tr><td>Dupuy and Bruneton, whitecaps</td><td>page READ</td><td><a href="https://github.com/jdupuy/whitecaps">https://github.com/jdupuy/whitecaps</a></td><td>no licence found; idea only</td></tr>
+  <tr><td>Neyret, Advected Textures (SCA 2003)</td><td>SNIPPET</td><td><a href="https://diglib.eg.org/items/c4bf80cc-23f0-4107-958d-e03c0b9c8ac4/full">https://diglib.eg.org/items/c4bf80cc-23f0-4107-958d-e03c0b9c8ac4/full</a></td><td>paper</td></tr>
+  <tr><td>Perlin and Neyret, Flow Noise (2001)</td><td>SNIPPET</td><td><a href="https://evasion.inrialpes.fr/Publications/2001/PN01">https://evasion.inrialpes.fr/Publications/2001/PN01</a></td><td>paper</td></tr>
+  <tr><td>Augustin and Neyret, Flow-noise en temps reel (2006)</td><td>SNIPPET</td><td><a href="https://evasion.inrialpes.fr/Publications/2006/AN06">https://evasion.inrialpes.fr/Publications/2006/AN06</a></td><td>paper</td></tr>
+  <tr><td>Olano and Baker, LEAN mapping</td><td>SNIPPET</td><td><a href="https://www.cse.chalmers.se/edu/year/2011/course/TDA361/Advanced%20Computer%20Graphics/LEANMapping.pdf">https://www.cse.chalmers.se/edu/year/2011/course/TDA361/Advanced%20Computer%20Graphics/LEANMapping.pdf</a></td><td>paper</td></tr>
+  <tr><td>Han et al., Frequency domain normal map filtering</td><td>SNIPPET</td><td><a href="https://www.cs.columbia.edu/cg/normalmap/normalmap.pdf">https://www.cs.columbia.edu/cg/normalmap/normalmap.pdf</a></td><td>paper</td></tr>
+  <tr><td>Toksvig, Mipmapping normal maps (2005)</td><td>SNIPPET, no primary found</td><td>(see the Self Shadow blog <a href="https://blog.selfshadow.com/page/13">https://blog.selfshadow.com/page/13</a>)</td><td>idea</td></tr>
+  <tr><td>Yan et al., glints (2014), real-time glints (Zirr and Kaplanyan 2016 not read)</td><td>SNIPPET</td><td><a href="https://cseweb.ucsd.edu/~ravir/glints2014.pdf">https://cseweb.ucsd.edu/~ravir/glints2014.pdf</a></td><td>papers</td></tr>
+  <tr><td>Evan Wallace, WebGL Water and caustics article</td><td>SNIPPET</td><td><a href="https://madebyevan.com/webgl-water">https://madebyevan.com/webgl-water</a> ; <a href="https://medium.com/@evanwallace/rendering-realtime-caustics-in-webgl-2a99a29a0b2c">https://medium.com/@evanwallace/rendering-realtime-caustics-in-webgl-2a99a29a0b2c</a> ; <a href="https://github.com/evanw/webgl-water">https://github.com/evanw/webgl-water</a></td><td>MIT (source header "Released under the MIT license", SNIPPET); the tile texture used in ports may be CC-BY</td></tr>
+  <tr><td>three.js Water2 flow map example</td><td>SNIPPET</td><td><a href="https://threejs.org/examples/#webgl_water_flowmap">https://threejs.org/examples/#webgl_water_flowmap</a></td><td>three.js is MIT (KNOWLEDGE; not verified for this file)</td></tr>
+  <tr><td>Shadertoy Seascape (TDM)</td><td>could not read (403)</td><td><a href="https://www.shadertoy.com/view/Ms2SD1">https://www.shadertoy.com/view/Ms2SD1</a></td><td>default Shadertoy licence CC BY-NC-SA 3.0 (KNOWLEDGE; terms page 403): do not copy</td></tr>
+  <tr><td>Pope and Fry 1997, pure water absorption</td><td>KNOWLEDGE only</td><td>not fetched</td><td>numbers in 2.3 unverified</td></tr>
+</table></div>
+
+<p>Unverified or not found: Horizon Zero Dawn river talk, Uncharted 4 "Rendering Rapids", Red Dead 2 and Ghost of Tsushima water, "Atlas", Stam's texture advection papers, Zirr and Kaplanyan 2016, the exact licences of Bruneton's ocean demo code and of Wave Packets code.</p>
+
+</main>
+</body>
+</html>
