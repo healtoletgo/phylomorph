@@ -10,3 +10,19 @@ vec3 meadowTone(vec3 p, vec3 grass) {
   vec3 gGreen = mix(grass * vec3(1.0, 1.05, 0.85), grass * vec3(0.8, 1.25, 0.75), p.x);
   return mix(gGreen, grass * vec3(2.0, 1.15, 1.7), 0.4 * p.y);
 }
+// The blades' two colours (grass.vert.glsl draws them; the land's material is their average, so it takes them from here).
+const vec3 MD_BASE = vec3(0.07, 0.115, 0.02), MD_TIP = vec3(0.3, 0.38, 0.07);
+// how much lighter the tips are than the blades' average colour: what a grazing view sees
+const vec3 MD_TIP_LIFT = MD_TIP / mix(MD_BASE, MD_TIP, 0.33);
+// The blades' light averaged over their azimuths (grass.vert.glsl: vN = normalize(mix(up, bladeNormal, 0.4)), the blade normal leaning 0.3 up and two-sided, the face turned to the eye), for ground normal `up`, sun `sun`, direction to the eye `v`.
+float meadowSun(vec3 up, vec3 sun, vec3 v) {
+  vec3 t1 = normalize(cross(up, abs(up.z) < 0.9 ? vec3(0, 0, 1) : vec3(1, 0, 0))), t2 = cross(up, t1);
+  float acc = 0.0;
+  for (int i = 0; i < 6; i++) {
+    float a = 1.0471976 * float(i);
+    vec3 bn = normalize(cos(a) * t1 + sin(a) * t2 + 0.3 * up);
+    if (dot(bn, v) < 0.0) bn = -bn;
+    acc += max(dot(normalize(mix(up, bn, 0.4)), sun), 0.0);
+  }
+  return acc / 6.0;
+}

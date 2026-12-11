@@ -60,7 +60,7 @@ void main() {
   // a meadow is not one green: lush and dry patches of tens of metres (two greens and a straw tint), a little darker in the hollows, a fine grain of a few metres that the distance averages away
   float gf = mix(vtone(vXZ * 0.35), 0.5, smoothstep(0.5, 3.0, footprint));
   vec3 pat = meadowPatch(vXZ);
-  vec3 grassTone = meadowTone(pat, uMats[3]) * (0.8 + 0.4 * gf) * (0.75 + 0.25 * clamp(s.w, 0.0, 1.0));
+  vec3 grassTone = meadowTone(pat, uMats[3]) * (0.9 + 0.2 * gf) * (0.75 + 0.25 * clamp(s.w, 0.0, 1.0));
   vec3 vv = normalize(-vP);
   float nv = clamp(dot(normalize(n), vv), 0.0, 1.0); // how much ground the view can see between the blades: grazing hides the gaps
   float trans = 0.0;
@@ -73,21 +73,24 @@ void main() {
       vec2 g = vec2(vtone(q + vec2(0.25, 0)) - vtone(q - vec2(0.25, 0)), vtone(q + vec2(0, 0.25)) - vtone(q - vec2(0, 0.25))) / (2.0 * e);
       tg += g * resolved(size, footprint) * size * (i == 0 ? 0.7 : 1.0);
     }
-    n = normalize(n - vec3(tg.x, 0.0, tg.y) * cov.z);
+    n = normalize(n - vec3(tg.x, 0.0, tg.y) * 0.4 * cov.z);
     // the grass's fine detail, each octave (12 cm to 12 m) shown only as far as the footprint resolves it: isotropic cells (a flat texture stretched at a grazing view would smear); it averages out with distance
     float gr = 0.0;
     for (int i = 0; i < 6; i++) {
       float size = 0.12 * pow(2.4, float(i));
-      gr += (vtone(vXZ / size + float(i) * 17.0) - 0.5) * resolved(size, footprint) * (0.5 + 0.2 * float(i));
+      gr += (vtone(vXZ / size + float(i) * 17.0) - 0.5) * resolved(size, footprint) * (i >= 3 ? 0.2 : 0.5 + 0.2 * float(i)); // the mid octaves (1 to 10 m) are quiet: a fine low-contrast texture, not mottling
     }
     gr /= 2.4;
     if (gr < 0.0) gr *= mix(0.2, 1.0, nv * nv); // dark gaps show only where the view looks down into them
-    grassTone *= max(0.6, 1.0 + 1.8 * gr) * vec3(0.9, 0.96, 1.08); // and the blades' aggregate, a little less red and gold than the colour alone
-    grassTone = mix(grassTone, grassTone * vec3(1.5, 1.4, 0.9), smoothstep(0.1, 0.35, gr) * 0.6); // lit tips
+    grassTone *= max(0.7, 1.0 + 1.4 * gr) * vec3(0.9, 0.96, 1.08); // and the blades' aggregate, a little less red and gold than the colour alone
+    grassTone = mix(grassTone, grassTone * vec3(1.3, 1.3, 1.0), smoothstep(0.1, 0.35, gr) * 0.5); // lit tips
+    grassTone *= mix(vec3(1.0), MD_TIP_LIFT, 0.4 * pow(1.0 - nv, 2.0)); // a grazing view sees the upper blades: the tip colour (meadow.glsl)
     trans = 0.5 * pow(max(dot(-vv, uSun), 0.0), 3.0) * (1.0 - nv) * cov.z; // the sun through the blades, toward the eye, as the blades have it
   }
   vec3 alb = uMats[0] * (1.0 - cov.x - cov.y - cov.z) + uMats[1] * cov.x + uMats[2] * cov.y + grassTone * cov.z; // what the ground is: coverage times the scene's colours
-  float sun = lit(n, uSun, vv, rel) * s.z + trans * s.z, cav = s.w;
+  float sunGround = lit(n, uSun, vv, rel);
+  if (cov.z > 0.0) sunGround = mix(sunGround, meadowSun(n, uSun, vv) * 1.25, cov.z); // the grass is the blades, lit as the blades are, averaged over their azimuths
+  float sun = sunGround * s.z + trans * s.z, cav = s.w;
   float sky = 0.5 + 0.5 * n.y, skyAO = 0.75 + 0.35 * cav;
   vec3 fillDir = normalize(vec3(-uSun.x, 0.4, -uSun.z));
   float fill = max(dot(n, fillDir), 0.0);
