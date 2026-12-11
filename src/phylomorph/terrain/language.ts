@@ -2,7 +2,7 @@
 // edits with it; the renderer bakes from it. The values are metres (angles in degrees): the table is written in them (a length first written in L, the land's radius, was converted once at 750 m, and its range
 // at 500 and 2500 m; the numbers here are what that gave).
 // ---- the language: land = [ step, ... ]; a step is { op, seed?, ...values, with? }. Sources start a land from nothing, filters turn the land so far into
-// another, merges take a second land (`with`) and combine the two. Values are flat on the step. ----
+// another, merges take a second land (`with`) and combine the two (`path` takes one too, and follows its low ground). Values are flat on the step. ----
 // Each piece is our own GLSL, reading our values as uniforms (uV, in params order): the order of `params` is the uniform order.
 
 /** a range: a value that may be drawn from between two (a distance range is a ring, an angle range runs counter-clockwise: polar) */
@@ -146,7 +146,7 @@ export const OPS = {
     seeded: true,
     by: 'ours, after Catmull and Rom',
     link: '',
-    help: "A smooth curve through the places you give (2 to 8, each by distance and angle like a cone), height (m) along it and falling to 0 at radius (m) from it, the fall taking falloff of the radius (as an island's): a river's course, or the pass it runs through. Between the places it wanders sideways by amplitude (m), in bends scale (m) long, and not at all at a place: the places pin the course. Carve it to cut a valley.",
+    help: "A smooth curve through the places you give (2 to 8, each by distance and angle like a cone), height (m) along it and falling to 0 at radius (m) from it, the fall taking falloff of the radius (as an island's): a river's course, or the pass it runs through. Between the places it wanders sideways by amplitude (m), in bends scale (m) long, and not at all at a place: the places pin the course. Carve it to cut a valley. Given a land (with), between the places it follows that land's low ground, round its hills, not over them (the cheapest way over a coarse height grid of it, then smoothed, at most 64 points); it wanders only where the ground stays low.",
     params: [
       points('points', 'points (2 to 8)', 2, 8, [
         { distance: 0, angle: 0 },
@@ -440,7 +440,7 @@ export function say(st: Step): string {
       return `Island ${n('radius')} radius, ${n('height')} high, falloff ${n('falloff')}, ${out()}`;
     case 'path': {
       const k = pointsOf(st, OPS.path.params[0]).length;
-      return `Path through ${k} point${k === 1 ? '' : 's'}, ${n('radius')} radius, ${n('height')} high${val('falloff') < 1 ? `, falloff ${n('falloff')}` : ''}, wandering ${n('amplitude')} in bends of ${n('scale')}`;
+      return `Path through ${k} point${k === 1 ? '' : 's'}${st.with?.[0]?.length ? ` along the low ground of ${landName(st.with[0])}` : ''}, ${n('radius')} radius, ${n('height')} high${val('falloff') < 1 ? `, falloff ${n('falloff')}` : ''}, wandering ${n('amplitude')} in bends of ${n('scale')}`;
     }
     case 'cells':
       return `Cells (${w('mode')}) ${n('scale')} across, ${n('height')} high${val('octaves') > 1 ? `, ${n('octaves')} octaves` : ''}`;

@@ -193,7 +193,7 @@ const FINE: Step = {
 };
 const hillOn = (ground: Step[]): Step[] => [...ground, { op: 'union', how: 'sum', softness: 0, lands: HILL }];
 
-/** the river's course: in from the far end through a pass (157.5 degrees, 9 km out), across the meadow and through the gap between the hills at 900 m (the hills stand every 45 degrees from 0: the gaps are at 22.5 + 45 k), round the front of the hill the view stands on at 190 m (outside the foot of the hill and the hillocks), and out through the next gap and the pass at the other end (337.5 degrees); it wanders 230 m either side of a smooth curve through these, in bends of 1300 m, and not at all at a point */
+/** the river's course: in from the far end through a pass (157.5 degrees, 9 km out), across the meadow and through the gap between the hills at 900 m (the hills stand every 45 degrees from 0: the gaps are at 22.5 + 45 k), round the front of the hill the view stands on at 190 m (outside the foot of the hill and the hillocks), and out through the next gap and the pass at the other end (337.5 degrees); it follows the low ground of the hills between these places, wandering up to 60 m either side while the ground stays low, in bends of 1300 m, and not at all at a place */
 const RIVER: Step = {
   op: 'path',
   seed: 5,
@@ -208,7 +208,8 @@ const RIVER: Step = {
     { distance: 9000, angle: 337.5 },
   ],
   scale: 1300,
-  amplitude: 230,
+  amplitude: 60,
+  with: FIELD, // it follows the low ground of the hills (before the passes and the range), between these places
 };
 /** the passes: the ridge and the range cut away along the river's course (a valley 1.5 km either side at its widest), down to the meadow's level, which the ground never goes below */
 const passed = (land: Step[]): Step[] => [
@@ -232,12 +233,16 @@ const CHANNEL: Step = {
         op: 'union',
         how: 'max',
         softness: 0,
-        lands: [[{ op: 'flat', level: 8000 }, { op: 'carve', depth: 1, with: [{ ...RIVER, radius: 60, falloff: 0.6, height: 8010 }] }]],
+        lands: [
+          [
+            { op: 'flat', level: 8000 },
+            { op: 'carve', depth: 1, with: [{ ...RIVER, radius: 60, falloff: 0.6, height: 8010 }] },
+          ],
+        ],
       },
     ],
   ],
 };
-
 
 /** the meadow: a reference alpine scene rebuilt from its measured angles (Shawn, 2026-12-10) */
 const MEADOW_PRESET: Preset = {

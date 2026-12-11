@@ -24,6 +24,7 @@ import { rngOf } from './math.ts';
 import noise from './noise.glsl';
 import path from './path.glsl';
 import resolved from './resolved.glsl';
+import { MAX_ROUTE, ROUTES, routeKey } from './route.ts';
 import { bin, centres, SCATTER_CAP, type Scatter, VARIANTS } from './scatter.ts';
 
 /** uniforms: how many of the land's uniforms (from the first) this pass declares, and so is given */
@@ -218,7 +219,15 @@ export function compile(land: Land, texel = 1000 / 1024): Compiled {
   const uniformsOf = (st: Step, extra: number[] = []): [string, string] => {
     const n = count++;
     const op = opOf(st.op);
-    const v: number[] = new Array(op?.group === 'source' && st.op === 'path' ? 2 * MAX_POINTS + 16 : 16).fill(0);
+    const followed = st.op === 'path' && (st.with?.[0]?.length ?? 0) > 0; // a path that follows the low ground of a land
+    const route = followed ? ROUTES.get(routeKey(st)) : undefined;
+    if (followed && !route)
+      note(
+        'path: it follows the low ground of a land, but no course was found for it (needs the GPU): drawn as the smooth curve through its places',
+      );
+    const v: number[] = new Array(
+      route ? 2 * MAX_ROUTE + 16 : op?.group === 'source' && st.op === 'path' ? 2 * MAX_POINTS + 16 : 16,
+    ).fill(0);
     stepParams(st).forEach((q, i) => {
       const x = valueIn(st, q);
       if (q.kind === 'points') {
@@ -253,6 +262,14 @@ export function compile(land: Land, texel = 1000 / 1024): Compiled {
         v[i] = num(x, q.def, `${st.op}: ${q.n}`);
       }
     });
+    if (route) {
+      route.forEach((pt, k) => {
+        v[16 + 2 * k] = pt[0];
+        v[17 + 2 * k] = pt[1];
+      });
+      v[0] = route.length;
+      v[11] = 1;
+    }
     if (op?.seeded || st.seed !== undefined) v[10] = num(st.seed, 0, `${st.op}: seed`);
     extra.forEach((e, i) => {
       v[11 + i] = e;

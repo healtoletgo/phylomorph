@@ -226,6 +226,14 @@
         "min": 0.01,
         "max": 6000,
         "step": 0.01
+      },
+      {
+        "n": "falloff",
+        "label": "falloff",
+        "def": 1,
+        "min": 0.05,
+        "max": 1,
+        "step": 0.01
       }
     ]
   },

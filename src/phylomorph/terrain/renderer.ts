@@ -32,6 +32,7 @@ import { createParticles } from './particles.ts';
 import { createPasses } from './passes.ts';
 import { lakes, peak, type Spot } from './places.ts';
 import { bad, fatal, limits, note, problem, problems } from './problems.ts';
+import { resolveRoutes } from './route.ts';
 import { createShade } from './shade.ts';
 import { createSky } from './sky.ts';
 import { WEATHER_PRESETS } from './skystate.ts';
@@ -178,6 +179,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
   const world = (config: Config) => {
     const sea = config.sea;
     const { seeded: land, key: k } = landOf(config);
+    const routed = resolveRoutes(land, (l, ext) => levels.survey(l, ext)); // before the survey: the courses of the paths that follow low ground
     if (!sv || k !== svKey) {
       sv = levels.survey(land, MAP_M);
       svKey = k;
@@ -188,6 +190,8 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     const landmarks = [peak(sv, sea), ...lakes(sv, sea)].filter((p) => p !== null);
     const at = placeOf(config.place, landmarks);
     notes.length = 0;
+    if (routed.found)
+      notes.push(`routes: ${routed.found} course${routed.found === 1 ? '' : 's'} found in ${routed.ms.toFixed(0)} ms`);
     grassOn = JSON.stringify(land).includes('"material":"grass"');
     notes.push(...levels.bake(land, [at.x, at.z]).notes); // the bake's notes are the survey's, and the levels' own
     if (at.name === 'peak') {
