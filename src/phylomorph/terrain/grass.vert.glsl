@@ -83,8 +83,9 @@ void main() {
   vN = normalize(mix(vec3(0.0, 1.0, 0.0), n, 0.4));
   vec3 baseCol = MD_BASE, tipCol = MD_TIP; // yellow green, lighter at the tip (meadow.glsl)
   float tone = (0.75 + 0.45 * r.w) * (0.8 + 0.4 * vnoise(xz * 0.35));
-  vec3 green = mix(baseCol, tipCol, t * t);
-  vec3 bc = mix(green, mix(baseCol * vec3(2.0, 1.4, 1.7), tipCol * vec3(2.0, 1.15, 1.7), t * t), 0.4 * pat.y) * tone; // the dry patches of the land's colour (meadow.glsl)
+  float tm = mix(0.33, t * t, smoothstep(0.0, 1.0, share)); // thinned out, a blade is the aggregate's colour all along: its tip is no brighter than the land's material there
+  vec3 green = mix(baseCol, tipCol, tm);
+  vec3 bc = mix(green, mix(baseCol * vec3(2.0, 1.4, 1.7), tipCol * vec3(2.0, 1.15, 1.7), tm), 0.4 * pat.y) * tone; // the dry patches of the land's colour (meadow.glsl)
   vF = 1.0;
   vCol = bc;
   vT = t;

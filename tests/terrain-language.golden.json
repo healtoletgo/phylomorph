@@ -546,10 +546,11 @@
                 "op": "noise",
                 "seed": 23,
                 "type": "gradient",
-                "scale": 10,
-                "octaves": 3,
+                "scale": 3,
+                "octaves": 2,
                 "gain": 0.5,
-                "height": 1
+                "ridge": 0.6,
+                "height": 0.4
               },
               {
                 "op": "multiply",
@@ -654,12 +655,12 @@
     "compile": {
       "notes": [
         "tail: the noise of seed 11 (120 m down to 7.5 m) is the land's last step summed under a mask: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m)",
-        "tail: the noise of seed 23 (10 m down to 2.5 m) is the land's last step summed under a mask: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m)",
+        "tail: the noise of seed 23 (3 m down to 1.5 m) is the land's last step summed under a mask: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m)",
         "tail: the cells of seed 3 (1.5 m down to 0.75 m) is summed where the land is steep or high: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m), where the level above is steep or high"
       ],
       "reach": 962,
       "passes": 15,
-      "hash": "c70bbe3bd299e4d5488978fa16302bb73b5d7403"
+      "hash": "a797ab9b84cf783e97c3102addea564402180c03"
     }
   },
   "preset: Hill in the middle of mountains": {

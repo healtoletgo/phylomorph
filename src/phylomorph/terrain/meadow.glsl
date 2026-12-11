@@ -26,8 +26,8 @@ float meadowSun(vec3 up, vec3 sun, vec3 v) {
   }
   return acc / 6.0;
 }
-// How much of the meadow's blades are drawn as geometry at distance `d` (0 to 1): the share of blades kept (it falls as 1 / (1 + d / 3 m), times the grass knob), run down to nothing at the reach.
+// How much of the meadow's blades are drawn as geometry at distance `d` (0 to 1): the share of blades kept (all of them out to 6 m, then it falls as 1 / (1 + (d - 6 m) / 5 m), times the grass knob), run down to nothing at the reach.
 // One function for the blades (grass.vert.glsl keeps a blade whose random rank is under it) and the land (land.frag.glsl lets its material be what the blades not drawn would have been).
 uniform float uGrassS; // the grass knob as drawn, 0 (none) to 1
 float meadowReach() { return 64.0 * (0.5 + 0.5 * uGrassS); }
-float meadowShare(float d) { return uGrassS / (1.0 + d / 3.0) * (1.0 - smoothstep(0.5 * meadowReach(), meadowReach(), d)); }
+float meadowShare(float d) { return uGrassS / (1.0 + max(0.0, d - 6.0) / 5.0) * (1.0 - smoothstep(0.5 * meadowReach(), meadowReach(), d)); }

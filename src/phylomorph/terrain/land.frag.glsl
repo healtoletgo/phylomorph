@@ -88,7 +88,7 @@ void main() {
     grassTone *= mix(vec3(1.0), MD_TIP_LIFT, 0.4 * pow(1.0 - nv, 2.0)); // a grazing view sees the upper blades: the tip colour (meadow.glsl)
     trans = 0.5 * pow(max(dot(-vv, uSun), 0.0), 3.0) * (1.0 - nv) * cov.z * open; // the sun through the blades, toward the eye, as the blades have it
   }
-  vec3 alb = uMats[0] * (1.0 - cov.x - cov.y - cov.z) + uMats[1] * cov.x + uMats[2] * cov.y + mix(uMats[0] * 0.3, grassTone, open) * cov.z; // what the ground is: coverage times the scene's colours
+  vec3 alb = uMats[0] * (1.0 - cov.x - cov.y - cov.z) + uMats[1] * cov.x + uMats[2] * cov.y + mix(MD_BASE * 0.5, grassTone, open) * cov.z; // what the ground is: coverage times the scene's colours
   float sunGround = lit(n, uSun, vv, rel);
   if (cov.z > 0.0) sunGround = mix(sunGround, meadowSun(n, uSun, vv) * 1.25, cov.z * open); // the grass is the blades, lit as the blades are, averaged over their azimuths
   float sun = sunGround * s.z + trans * s.z, cav = s.w;

@@ -180,9 +180,9 @@ const FINE: Step = {
         with: [{ op: 'island', distance: 0, angle: 0, radius: 1300, falloff: 1, height: 1 }],
       },
     ],
-    // hummocks and tussocks: 1 m at 10 m over three octaves (to 2.5 m), in the grass's reach (fading out by 800 m; finer than a level shows, they are the relief)
+    // tussocks: 0.4 m at 3 m, ridged, over two octaves, in the grass's reach (fading out by 800 m; finer than a level shows, they are the relief)
     [
-      { op: 'noise', seed: 23, type: 'gradient', scale: 10, octaves: 3, gain: 0.5, height: 1 },
+      { op: 'noise', seed: 23, type: 'gradient', scale: 3, octaves: 2, gain: 0.5, ridge: 0.6, height: 0.4 },
       {
         op: 'multiply',
         strength: 1,
