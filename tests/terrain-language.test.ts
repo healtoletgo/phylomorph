@@ -326,16 +326,16 @@ test('a material word that is not in the list is noted at the step and read as s
   assert.deepEqual(c.notes, ["cone: material 'granite' is not one of soil, rock, snow, grass: used soil"]);
   assert.match(c.passes.map((p: { glsl: string }) => p.glsl).join('\n'), /gMat = vec3\(0\.0, 0\.0, 0\.0\)/);
 });
-test('the reader keeps a step material, and the default preset has rock on its steep ground and snow on its highest fifth', () => {
+test('the reader keeps a step material, and the mountains preset has rock on its steep ground and snow on its highest fifth', () => {
   const t = m.toConfig({ version: 8, land: [{ op: 'cone', material: 'rock', radius: 100, height: 10 }], sea: -100 });
   assert.equal(t.config.land[0].material, 'rock');
-  const land = m.LANDS[0].config;
+  const land = m.LANDS[1].config; // Hill in the middle of mountains
   const t2 = m.toConfig(structuredClone(land));
   const text = JSON.stringify(t2.config.land);
   assert.match(text, /"material":"rock"/);
   assert.match(text, /"height":118,"softness":0\.2,"how":"sum".*"material":"snow"/s);
-  assert.ok(!JSON.stringify(m.LANDS[1].config).includes('material'));
   assert.ok(!JSON.stringify(m.LANDS[2].config).includes('material'));
+  assert.ok(!JSON.stringify(m.LANDS[3].config).includes('material'));
   assert.deepEqual(
     m.compile(t2.config.land).notes.filter((n: string) => n.includes('material')),
     [],

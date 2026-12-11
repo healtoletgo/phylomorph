@@ -1,5 +1,5 @@
 // The preset lands: the page's own. Each is a config in the land language
-// (land, sea in metres; see config.ts); the first is the default. Shawn, 2026-12-10: these three, and the fourth (Meadow, 2026-12-10).
+// (land, sea in metres; see config.ts); the first is the default: the Meadow (Shawn, 2026-12-11), then the three hills of 2026-12-10.
 
 import { toConfig } from './config.ts';
 
@@ -205,6 +205,7 @@ const MEADOW_PRESET: Preset = {
   },
 };
 export const LANDS: Preset[] = [
+  MEADOW_PRESET, // the default (Shawn, 2026-12-11: it shows off the most)
   {
     name: 'Hill in the middle of mountains',
     config: {
@@ -222,7 +223,6 @@ export const LANDS: Preset[] = [
       sea: -100,
     },
   },
-  MEADOW_PRESET,
 ];
 
 /** the preset now current: the one whose land and sea (the parts a preset holds that stay put; not when or view, which drift) the config has */
