@@ -24,6 +24,13 @@ deep water, and its whitecaps (Monahan's coverage, the foam field), from `src/sh
 (clouds included), waves stand at world positions, rain roughens the chop, the sun/moon glitter comes from our key light; no cloud shadows,
 fog bend or polarizer.
 
+## the water's surface simulation (sim.ts, sim.step.glsl)
+
+The heightfield wave equation (each texel's velocity pulled toward its neighbours' height, damped, carrying the height; drops added as raised-cosine bumps) is ported from Evan Wallace's WebGL Water
+(https://github.com/evanw/webgl-water, `water.js`), (c) 2011 Evan Wallace, "Released under the MIT license" (the licence is stated in that file's header; the repository has no separate LICENSE file). Changed: the
+pull is weighted by the shallow-water wave speed squared (depth), a face to land has none (a wall), the surface is carried by the current (semi-Lagrangian, cubic), forced by the wind's gusts, a downwind push and rain,
+run in a window that moves with the eye, and read as a slope by the sea's shader. The sea of the old page (above) still gives the Fresnel mix and the wave constants.
+
 ## the moon's face (moon.bin)
 
 Albedo (colour) map of the Moon from NASA's Scientific Visualization Studio, "CGI Moon Kit" (https://svs.gsfc.nasa.gov/4720/), `lroc_color_poles_2k.tif`, made from the Lunar Reconnaissance Orbiter Camera (LROC) mosaic. NASA imagery is public domain; credit to NASA's Scientific Visualization Studio and LRO. We made it grey and scaled it to 512 x 256 bytes (`magick lroc_color_poles_2k.tif -colorspace Gray -resize 512x256 -depth 8 gray:moon.bin`); it is fetched by the page beside it, never in a build. Credited on the page's About screen.

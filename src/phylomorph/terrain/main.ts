@@ -434,6 +434,18 @@ w['__current'] = (v: number) => apply({ current: v });
 w['__when'] = (p: { lat?: number; date?: string; journey?: number }) => apply(p);
 w['__shade'] = () => r.shadeMs();
 w['__perf'] = (n?: number) => r.perf(n);
+w['__seaDrawn'] = (on: boolean) => r.seaDrawn(on);
+w['__sim'] = () => r.sim();
+/** the GPU time of each pass (sim, land, water, ...) over `n` frames, p50 and p90 in ms: null where the device has no timer */
+w['__passes'] = async (n = 40) => {
+  if (!r.passes.timer) return null;
+  r.passes.start();
+  for (let i = 0; i < n; i++) {
+    r.invalidate();
+    await new Promise((ok) => requestAnimationFrame(ok));
+  }
+  return (await r.passes.stop()).passes;
+};
 w['__mem'] = () => r.mem();
 w['__waiting'] = () => r.waiting(); // the checks' wait: empty once nothing is loading or waiting to be drawn
 w['__tier'] = (n?: number | null) => r.tier(n);

@@ -1,7 +1,6 @@
 // The land's vertices, placed from gl_VertexID (log-polar rings round the eye; the levels are centred on the eye too).
 // BAKE (once per world, into a transform feedback buffer): each vertex's height, read from the level stack by Hat. DRAW (each frame): only places and projects them.
 uniform int uN, uNb; // this band: segments round, rings
-uniform vec2 uOrg; // the levels' centre: the eye
 uniform float uIL, uRs, uQ, uRmax, uFpk; // ring radius: i below uIL, else uRs * uQ^(i-uIL); uFpk: footprint per metre of distance
 
 const float R_EARTH = 6371000.0;
@@ -21,30 +20,6 @@ vec2 place(out float r, out float footprint, out float edge) {
 
 #ifdef BAKE
 out float bH; // the height
-
-float tap(int k, vec2 xz) { // bilinear on texel centres
-  float r = RES[k];
-  vec2 t = (xz - uOrg) / EXT[k] * r + 0.5 * r - 0.5;
-  vec2 b = floor(t), f = t - b;
-  ivec2 i = ivec2(b);
-  int m = int(r) - 1;
-  float a = texel(k, clamp(i, 0, m)), c = texel(k, clamp(i + ivec2(1, 0), 0, m));
-  float d = texel(k, clamp(i + ivec2(0, 1), 0, m)), e = texel(k, clamp(i + ivec2(1, 1), 0, m));
-  return mix(mix(a, c, f.x), mix(d, e, f.x), f.y);
-}
-// the height at a world position: the finest level that covers it and is no finer than the footprint, blended into the next near its edge
-float Hat(vec2 xz, float footprint) {
-  vec2 d = abs(xz - uOrg);
-  float m = max(d.x, d.y);
-  int k = NL - 1;
-  for (int i = NL - 2; i >= 0; i--) if (m <= 0.45 * EXT[i] && EXT[i] / RES[i] >= 0.5 * footprint) k = i;
-  float h = tap(k, xz);
-  if (k < NL - 1) {
-    float w = smoothstep(0.3 * EXT[k], 0.45 * EXT[k], m);
-    if (w > 0.0) h = mix(h, tap(k + 1, xz), w);
-  }
-  return h;
-}
 
 #ifndef NOMAIN
 void main() {

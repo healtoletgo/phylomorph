@@ -36,6 +36,7 @@ export function createPasses(gl: WebGL2RenderingContext) {
   const fence = () => {
     gl.finish();
     if (gl.checkFramebufferStatus(gl.READ_FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) return;
+    if (gl.getParameter(gl.SAMPLES) > 0) return; // a multisample target cannot be read (the finish above is the wait)
     const bound = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING);
     const f = bound ? (gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) as number) : gl.RGBA;
     const t = bound ? (gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) as number) : gl.UNSIGNED_BYTE;

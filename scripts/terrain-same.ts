@@ -32,11 +32,11 @@ const sleep = 'await new Promise(r=>setTimeout(r,';
 /** the page's own wait, not a time: true once nothing is loading, compiling or waiting to be drawn (window.__waiting, main.ts); a view not settled in 60 s is a failure, said */
 const until = `const until=async(what)=>{const t0=performance.now();while(window.__waiting().length){if(performance.now()-t0>60000)throw new Error(what+' did not settle in 60 s, still waiting for: '+window.__waiting().join(', '));${sleep}50));}};`;
 
-/** a picture of one view: the page pinned, the tier fixed, the view set and settled, the clock moved once to a fixed second and settled */
+/** a picture of one view: the page pinned, the tier fixed, the view set and settled, the clock moved in half seconds to a fixed second (the water's simulation counts its steps from the clock) and settled */
 const shoot = (name: string, set: string, extra: string[], out: string) =>
   new Promise<void>((done, fail) => {
     const result = `${out}.json`;
-    const js = `return (async()=>{try{${until}for(let i=0;i<300&&window.__ready!=='ready';i++)${sleep}100));if(window.__ready!=='ready')throw new Error('the page was not ready in 30 s');window.__tier(2);${set}await until('the view');window.__clock(5);await until('the clock');${sleep}100));return 'ok';}catch(e){return String(e);}})()`;
+    const js = `return (async()=>{try{${until}for(let i=0;i<300&&window.__ready!=='ready';i++)${sleep}100));if(window.__ready!=='ready')throw new Error('the page was not ready in 30 s');window.__tier(2);${set}await until('the view');for(let s=0.5;s<=5.001;s+=0.5){window.__clock(s);await until('the clock');}${sleep}100));return 'ok';}catch(e){return String(e);}})()`;
     execFile(
       process.execPath,
       [

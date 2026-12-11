@@ -5,6 +5,7 @@ import { FRAME_GLSL, type Frame, frameBlock } from './frame.ts';
 import { locations, program } from './gl.ts';
 import frag from './grass.frag.glsl';
 import vert from './grass.vert.glsl';
+import hat from './hat.glsl';
 import haze from './haze.glsl';
 import landVert from './land.vert.glsl';
 import { LEVELS } from './levels.ts';
@@ -79,7 +80,7 @@ export function createGrass(
 ) {
   const p = program(
     gl,
-    `${bakeHeader}#define NOMAIN\n${landVert}${wind}${meadow}${vert}`,
+    `${bakeHeader}#define NOMAIN\n${hat}${landVert}${wind}${meadow}${vert}`,
     `#version 300 es\nprecision highp float; precision highp int; precision highp sampler2D;\n${FRAME_GLSL}${haze}\n${frag}`,
     'grass',
   );

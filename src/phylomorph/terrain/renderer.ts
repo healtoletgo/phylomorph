@@ -266,6 +266,9 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     passes.time('shadow', () => sky.shadow(eye, eye[1] - Math.max(0, sea), frame.shadow)); // the clouds' shadows, before the block that carries their place
     frameBlock(gl).upload(frame); // the one block land, water, fall and veil read
     // with rain or snow the land goes to a target first, then to the canvas with the veil over it
+    mesh.setWater(gov.knobs.water);
+    mesh.setCurrent(last?.current ?? 0, last?.land ?? []);
+    if (seaShows && !above) passes.time('sim', () => mesh.simulate(t, gov.knobs.water)); // the water's surface, to this clock (its own targets: before the frame's is bound)
     const wet = frame.rain > 0.001 || frame.snow > 0.001;
     const through = passes.time('msaa', () => msaa.begin(w, h)); // the scene into a multisample target, resolved after the fall
     if (!through) {
@@ -275,14 +278,13 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
         gl.viewport(0, 0, w, h);
       }
     }
+    const gs = grassOn ? grass.ease(gov.knobs.grass, t) : 0;
     passes.time('land', () => {
-      const gs = grassOn ? grass.ease(gov.knobs.grass, t) : 0;
       mesh.setGrass(gs);
-      mesh.setWater(gov.knobs.water);
-      mesh.setCurrent(last?.current ?? 0, last?.land ?? []);
-      mesh.draw(frame, sky);
-      if (grassOn) grass.draw(mesh.centre, gs, frame, sky.ambient, sky.cube);
+      mesh.drawLand(frame, sky);
     });
+    passes.time('water', () => mesh.drawWater(frame, sky));
+    if (grassOn) passes.time('grass', () => grass.draw(mesh.centre, gs, frame, sky.ambient, sky.cube));
     passes.time('fall', () => fall.draw(frame));
     if (through) passes.time('msaa', () => msaa.end(w, h, wet ? veil.target(w, h) : null, wet));
     if (wet) passes.time('veil', () => veil.end(frame));
@@ -375,6 +377,12 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
       rebake();
       dirty = true;
     },
+    /** the water simulation's window and steps run (a read for checks) */
+    sim: () => mesh.sim(),
+    /** draws the sea or not (a read for checks: the water's cost is the frame's with it less the frame's without) */
+    seaDrawn(on: boolean) {
+      mesh.water = on;
+    },
     /** the passes' timer, for the bench: while it runs the governor's whole-frame query stands aside */
     passes: {
       start() {
@@ -405,7 +413,10 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
       const h = canvas.height;
       const REPEAT = 10; // the fence costs about a millisecond alone: ten draws between fences, divided
       const run = () => {
-        for (let i = 0; i < REPEAT; i++) mesh.draw(frame, sky);
+        for (let i = 0; i < REPEAT; i++) {
+          mesh.drawLand(frame, sky);
+          mesh.drawWater(frame, sky);
+        }
       };
       gl.viewport(0, 0, 1, 1);
       const vertex = passes.median(run, n) / REPEAT;

@@ -3,6 +3,7 @@
 
 import { FRAME_GLSL, type Frame, frameBlock, R_MAX } from './frame.ts';
 import { locations, program } from './gl.ts';
+import hat from './hat.glsl';
 import haze from './haze.glsl';
 import frag from './land.frag.glsl';
 import vert from './land.vert.glsl';
@@ -14,6 +15,7 @@ import { note, problem } from './problems.ts';
 import resolved from './resolved.glsl';
 import { coursesOf } from './route.ts';
 import { FAR_FROM, shadeRes } from './shade.ts';
+import { createSim, SIM_UNIT } from './sim.ts';
 import { basics, noise, stars } from './sky/shader.ts';
 import { SHADOW_UNIT } from './sky/shadow.ts';
 import waterFrag from './water.frag.glsl';
@@ -116,22 +118,27 @@ export function createMesh(
   let drawn = tris; // the triangles of the last land draw
   const prog = program(
     gl,
-    header({ stage: 'vertex' }) + vert,
+    header({ stage: 'vertex' }) + hat + vert,
     header({ stage: 'fragment' }) + haze + resolved + wind + meadow + frag,
     'land',
   );
   const wprog = program(
     gl,
-    header({ stage: 'vertex', water: true }) + wind + waves + vert,
+    header({ stage: 'vertex', water: true }) + hat + wind + waves + vert,
     header({ stage: 'fragment', water: true }) + haze + basics + noise + stars + wind + waves + waterFrag,
     'water',
   );
   const uw = locations(gl, wprog);
+  const sim = createSim(gl, textures, header({ stage: 'bake' }) + hat);
   frameBlock(gl).attach(prog, 'land');
   frameBlock(gl).attach(wprog, 'water');
-  const baker = program(gl, header({ stage: 'bake' }) + vert, `${header({ stage: 'bake' })}void main() {}`, 'bake', [
-    'bH',
-  ]);
+  const baker = program(
+    gl,
+    header({ stage: 'bake' }) + hat + vert,
+    `${header({ stage: 'bake' })}void main() {}`,
+    'bake',
+    ['bH'],
+  );
   const u = locations(gl, prog);
   const ub = locations(gl, baker);
   const verts = bands.map((b) => (b.nb + 3) * b.n);
@@ -190,8 +197,8 @@ export function createMesh(
     });
   };
 
-  /** per band, the runs of the index buffer (first index, count) whose wedges can reach the view: a wedge's box against the four side planes of the frustum, a little wider than the view (the same for the land and the sea) */
-  const visible = (f: Frame): [number, number][][] => {
+  /** per band, the runs of the index buffer (first index, count) whose wedges can reach the view (and, for the sea, that have any land below its level): a wedge's box against the four side planes of the frustum, a little wider than the view (the same for the land and the sea) */
+  const visible = (f: Frame, water = false): [number, number][][] => {
     const [ex, ey, ez] = f.eye;
     const sx = f.scale[0] * 0.97;
     const sy = f.scale[1] * 0.97;
@@ -209,7 +216,8 @@ export function createMesh(
       for (const sec of b.sectors) {
         const bx = sec.box;
         let seen = true;
-        if (bx) {
+        if (water && bx && bx.lo > f.sea) seen = false; // the sea is nowhere in a wedge whose lowest vertex is above it
+        if (seen && bx) {
           const x0 = bx.x0 + dx;
           const x1 = bx.x1 + dx;
           const z0 = bx.z0 + dz;
@@ -261,12 +269,12 @@ export function createMesh(
   gl.uniform1i(uw('uShadow'), SHADOW_UNIT);
   gl.uniform1i(uw('u_noise'), 12);
   gl.uniform1i(uw('uStars'), 13);
+  gl.uniform1i(uw('uSim'), SIM_UNIT);
   gl.uniform1f(uw('uRmax'), R_MAX);
 
   let centre: [number, number] = [0, 0]; // the rings' and the levels' centre: under the eye, or from Above where it looks
   let grassS = 0;
   let waterS = 1; // the governor's knob for the water (waves.glsl uWater)
-  let current = 0; // the water's speed along the courses, m/s
   const course = new Float32Array(3 * MAX_COURSE_POINTS); // x, z and 1 where a course begins, for the water
   let courseN = 0;
   let courseFor: { land: Land; found: number } | null = null; // the land (and how many courses were found) `course` was made from
@@ -286,6 +294,7 @@ export function createMesh(
     /** once per world, and from Above again where the view looks: every vertex's height from the level stack (centred on `org`) into a buffer */
     bake(org: [number, number]) {
       centre = [org[0], org[1]];
+      sim.invalidate();
       gl.bindVertexArray(null); // the store is a feedback target here: no attribute may read it
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); // no level is a render target while the stack is read
       gl.useProgram(baker);
@@ -312,10 +321,15 @@ export function createMesh(
     /** the grass knob as drawn (0 to 1, 0 when no blades are drawn): the share of blades the land's material need not stand for */
     /** the water's current in m/s, and the land whose courses it runs along (made again only when the land or the found courses change) */
     setCurrent(v: number, land: Land) {
-      current = v;
-      if (v <= 0) return;
+      if (v <= 0) {
+        sim.setCurrent(0, course, courseN);
+        return;
+      }
       const ways = coursesOf(land);
-      if (courseFor?.land === land && courseFor.found === ways.length) return;
+      if (courseFor?.land === land && courseFor.found === ways.length) {
+        sim.setCurrent(v, course, courseN);
+        return;
+      }
       courseFor = { land, found: ways.length };
       let used = 0;
       let dropped = 0;
@@ -325,6 +339,7 @@ export function createMesh(
           else course.set([x, z, i === 0 ? 1 : 0], 3 * used++);
         }
       courseN = used;
+      sim.setCurrent(v, course, used);
       if (dropped > 0 && !courseWarned) {
         courseWarned = true;
         problem(
@@ -342,7 +357,14 @@ export function createMesh(
     },
     /** false: the sea is not drawn (the perf read times the water as a frame with it minus a frame without) */
     water: true,
-    draw(this: { water: boolean }, f: Frame, skyTex: SkyTextures) {
+    /** the water's surface advanced to the clock `t` (seconds), in the window about the levels' centre; before the frame's target is bound (it draws to its own) */
+    simulate(t: number, knob: number) {
+      sim.advance(t, centre, knob);
+    },
+    /** the simulation's window and steps, for the checks */
+    sim: () => ({ ok: sim.ok, window: sim.window(), steps: sim.steps, ...sim.stats() }),
+    /** draws the baked land into the bound target, as the frame sees it: the caller picks the target and lays the sea, the blades, rain and veil after */
+    drawLand(f: Frame, skyTex: SkyTextures) {
       gl.disable(gl.BLEND); // the pass sets its own state in full: the sky before it leaves none of ours
       gl.disable(gl.CULL_FACE);
       gl.disable(gl.SCISSOR_TEST);
@@ -382,23 +404,35 @@ export function createMesh(
           drawn += count / 3;
         }
       });
-      if (!this.water) {
-        gl.bindBuffer(gl.ARRAY_BUFFER, null);
-        gl.bindVertexArray(null);
-        return;
-      }
-      // the sea after the land, the same rings flat at its level (no depth offset: at a grazing angle it would push the far water behind the land)
+      gl.bindBuffer(gl.ARRAY_BUFFER, null);
+      gl.bindVertexArray(null);
+    },
+    /** the sea after the land, the same rings flat at its level (no depth offset: at a grazing angle it would push the far water behind the land) */
+    drawWater(f: Frame, skyTex: SkyTextures) {
+      if (!this.water) return;
       gl.useProgram(wprog);
+      gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, store);
+      gl.enableVertexAttribArray(0);
       gl.uniform2f(uw('uOrg'), centre[0], centre[1]);
+      const runs = visible(f, true);
+      gl.activeTexture(gl.TEXTURE0 + AMB);
+      gl.bindTexture(gl.TEXTURE_2D, skyTex.ambient);
+      gl.activeTexture(gl.TEXTURE0 + CUBE);
+      gl.bindTexture(gl.TEXTURE_CUBE_MAP, skyTex.cube);
       gl.activeTexture(gl.TEXTURE12);
       gl.bindTexture(gl.TEXTURE_2D, skyTex.noise);
       gl.activeTexture(gl.TEXTURE13);
       gl.bindTexture(gl.TEXTURE_2D, skyTex.stars);
       gl.uniform4fv(uw('uStarCam'), skyTex.starCam);
       gl.uniform1f(uw('uWater'), waterS);
-      gl.uniform1f(uw('uCurrent'), courseN > 0 ? current : 0);
-      gl.uniform1i(uw('uCourseN'), courseN);
-      if (courseN > 0 && current > 0) gl.uniform3fv(uw('uCourse[0]'), course);
+      const win = sim.window();
+      gl.uniform1f(uw('uSimOn'), win ? 1 : 0);
+      if (win) {
+        gl.activeTexture(gl.TEXTURE0 + SIM_UNIT);
+        gl.bindTexture(gl.TEXTURE_2D, sim.texture);
+        gl.uniform4fv(uw('uSimWin'), win);
+      }
       gl.uniformMatrix3fv(uw('u_toEq'), false, skyTex.horizon); // the sky's turn: the water's stars and band in the celestial frame
       gl.activeTexture(gl.TEXTURE0);
       bands.forEach((b, i) => {

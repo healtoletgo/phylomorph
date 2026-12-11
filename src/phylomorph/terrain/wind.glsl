@@ -29,3 +29,11 @@ float windGust(vec2 xz, vec2 fw) {
   float g = 0.3 * windOctave(a, c, fa, fc, 16.0, 40.0, 1.0, ph, 0.0) + 0.4 * windOctave(a, c, fa, fc, 6.0, 12.0, 1.1, ph, 3.0) + 0.3 * windOctave(a, c, fa, fc, 2.2, 4.4, 1.2, ph, 5.0);
   return clamp(0.5 + 1.35 * (g - 0.5), 0.0, 1.0);
 }
+// the gusts at the two larger sizes only (16 m and 6 m, the same contrast): for what a pixel need not see finely (the water's roughness), a third cheaper
+float windGustCoarse(vec2 xz, vec2 fw) {
+  vec2 wd = WIND_DIR, wc = vec2(-wd.y, wd.x);
+  float fa = dot(abs(wd), fw), fc = dot(abs(wc), fw);
+  float a = dot(xz, wd), c = dot(xz, wc), ph = (1.5 + 6.0 * uWind) * uT;
+  float g = (0.3 * windOctave(a, c, fa, fc, 16.0, 40.0, 1.0, ph, 0.0) + 0.4 * windOctave(a, c, fa, fc, 6.0, 12.0, 1.1, ph, 3.0)) / 0.7;
+  return clamp(0.5 + 1.35 * (g - 0.5), 0.0, 1.0);
+}

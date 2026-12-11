@@ -2,6 +2,7 @@
 // The amounts are the first terrain page's (0..1 from mm/h; counts as q^1.3 of the tier's maximum); the tones are the first terrain page's, by day.
 import { type Frame, frameBlock } from './frame.ts';
 import { locations, program } from './gl.ts';
+import hat from './hat.glsl';
 import landVert from './land.vert.glsl';
 import { TOUCH } from './math.ts';
 import frag from './particles.frag.glsl';
@@ -18,7 +19,7 @@ export function createParticles(gl: WebGL2RenderingContext, textures: WebGLTextu
     const defs = `#define NOMAIN\n${splash ? '#define SPLASH\n' : ''}`;
     const p = program(
       gl,
-      bakeHeader + defs + landVert + wind + vert,
+      bakeHeader + defs + hat + landVert + wind + vert,
       `#version 300 es\nprecision highp float;\n${splash ? '#define SPLASH\n' : ''}${frag}`,
       name,
     );

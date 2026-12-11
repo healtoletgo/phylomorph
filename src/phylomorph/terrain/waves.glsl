@@ -5,7 +5,9 @@
 // Each wave is as long as it is resolved: a wave the pixel's footprint cannot see is taken out of the slope and its variance is returned in `lost`, for the roughness of the reflection (Toksvig's idea,
 // analytic here: a sine of slope amplitude s filtered by a box of width f keeps about exp(-20 (f/L)^2) (a wider filter than the box, against aliasing) of it, and the rest of its s^2/2 variance is what the pixel cannot see).
 // The waves run downwind, at the deep-water speed with surface tension (w^2 = g k + 7.4e-5 k^3), crests sharpened (exp(sin - 1), the sine's rms kept) and troughs flattened, their directions spread within about 55 degrees
-// of the wind (within 30 degrees: crossing trains at a wide angle make a lattice of diamonds), none the mirror of another (mirrored pairs interfere into a regular lattice of crests) and their phases unrelated (irrational ratios of length, so nothing repeats). The pattern is carried by the water's flow, in the water's own two phases (water.frag.glsl).
+// of the wind (within 30 degrees: crossing trains at a wide angle make a lattice of diamonds), none the mirror of another (mirrored pairs interfere into a regular lattice of crests) and their phases unrelated (irrational ratios of length, so nothing repeats). 
+// Near the eye the simulation (sim.ts) makes the three longest waves, which the banks reflect and the current carries: here they are only the water outside its window (`longer` is their share),
+// and the two shorter ones the water makes (0.37 to 0.75 m) are the detail the simulation's texels are too coarse for; the finer three (down to 4 cm) are left to the ripples and to the roughness `lost` tells the reflection.
 const float WL[8] = float[8](6.5000, 3.1700, 1.5500, 0.7550, 0.3680, 0.1800, 0.0876, 0.0427);
 const float WOM[8] = float[8](3.0794, 4.4096, 6.3065, 9.0378, 12.9562, 18.5898, 27.0358, 40.9791);
 const float WPH[8] = float[8](0.0000, 2.3990, 4.7980, 0.9138, 3.3128, 5.7118, 1.8276, 4.2266);
@@ -19,24 +21,7 @@ float wavePhase(int i, vec2 d, vec2 p, float t) {
   return k * a - WOM[i] * t + WPH[i] + 0.9 * sin(k * 0.21 * c + WPH[i] * 2.3 + 0.07 * k * a);
 }
 
-uniform float uWater; // the governor's knob for the water, 1 (all of it) down to 0.3: how many of the waves, the foam's trail and the bed's pebbles are made (governor.ts)
-uniform float uCurrent; // the water's speed along the courses, m/s (0: still)
-uniform int uCourseN; // the points of the courses (mesh.ts setCurrent): x, z, and z = 1 where a course begins
-uniform vec3 uCourse[100];
-
-// The water's velocity at p (m/s): along the nearest course, first point to last, at the scene's current; fading out beyond a couple of hundred metres of any course
-vec2 flowAt(vec2 p) {
-  float best = 1e9;
-  vec2 tg = vec2(1.0, 0.0);
-  for (int i = 1; i < 100; i++) {
-    if (i >= uCourseN) break;
-    if (uCourse[i].z > 0.5) continue;
-    vec2 a = uCourse[i - 1].xy, d = uCourse[i].xy - a, q = p - a;
-    float l = length(q - d * clamp(dot(q, d) / max(dot(d, d), 1e-6), 0.0, 1.0));
-    if (l < best) { best = l; tg = d; }
-  }
-  return normalize(tg) * uCurrent * (1.0 - smoothstep(120.0, 250.0, best));
-}
+uniform float uWater; // the governor's knob for the water, 1 (all of it) down to 0.3: how many of the waves and the bed's pebbles are made (governor.ts)
 
 // the wind's speed over the water here, m/s (0: a mirror): the frame's wind, a little of the rain's, and the gusts' patches (`gust`, 0 to 1) roughening it
 float seaSpeed(float gust) {
@@ -44,19 +29,18 @@ float seaSpeed(float gust) {
   return U * mix(0.55, 1.45, gust);
 }
 
-// the slope (xy) and height (z, metres) of the waves at p (metres, already carried by the flow) at time t, in wind U, as far as the pixel's footprint (its steps dx and dy on the water, metres) resolves them:
+// the slope (xy) and height (z, metres) of the waves at p (metres) at time t, in wind U, as far as the pixel's footprint (its steps dx and dy on the water, metres) resolves them:
 // a wave is judged by the footprint along its own direction (a wave running along the view, at a grazing angle, is far thinner on the screen than one running across it).
-// lost: the slope variance of the waves it cannot resolve. crest: 0 to 1, how much the medium waves (0.4 to 3 m) are at a breaking crest here, the whitecaps' signal
-vec3 windWaves(vec2 p, float t, float U, vec2 fx, vec2 fy, int drop, out float lost, out float crest) {
+// `longer` (0 to 1) is how much of the three longest waves is made (the simulation makes them where it reaches). lost: the slope variance of the waves it cannot resolve
+vec3 windWaves(vec2 p, float t, float U, vec2 fx, vec2 fy, float longer, out float lost) {
   lost = 0.0;
-  crest = 0.0;
   float A = (0.035 + 0.0045 * U) * smoothstep(0.3, 1.5, U);
   if (A <= 0.0) return vec3(0.0);
   float Lp = 0.09 * U * U + 1e-3;
   vec2 wd = WIND_DIR, wq = vec2(-wd.y, wd.x);
   vec2 sl = vec2(0.0);
-  float h = 0.0, hn = 0.0, den = 0.0, fr = 0.0;
-  int nW = clamp(int(8.0 - 5.0 * (1.0 - uWater) + 0.5), 5, 8) - drop; // (`drop`: the finest waves left out, for the flow's second phase) // the knob thins the waves from the finest: what is not made is told to the roughness
+  float h = 0.0;
+  int nW = clamp(int(5.0 - 3.0 * (1.0 - uWater) + 0.5), 3, 5); // the knob thins the waves from the finest: what is not made is told to the roughness
   for (int i = 0; i < 8; i++) {
     float L = WL[i];
     float x = L / (1.6 * Lp);
@@ -67,83 +51,26 @@ vec3 windWaves(vec2 p, float t, float U, vec2 fx, vec2 fy, int drop, out float l
     float att = exp(-20.0 * q * q);
     if (i >= nW || att < 0.03) { lost += s2; continue; }
     lost += s2 * (1.0 - att * att);
+    if (i < 3) { att *= longer; if (att <= 0.0) continue; }
     float k = 6.2832 / L;
     float ph = wavePhase(i, d, p, t);
     if (i < 3) att *= 0.35 + 1.3 * windN(p * (0.3 / L) + float(i) * 7.3 + 0.05 * t); // the waves come in groups, not in rows (a wave's height varies across the water, mean one)
     float e = exp(sin(ph) - 1.0);
     float sa = s * att * 2.155;
-    float c = sa * cos(ph) * e;
-    sl += d * c;
+    sl += d * (sa * cos(ph) * e);
     h += sa / k * (e - 0.466);
-    if (i >= 1 && i <= 4) {
-      hn += s * att * (e - 0.466) / 0.534;
-      den += s * att;
-      fr += s * att * cos(ph) * e * dot(d, wd);
-    }
   }
-  if (den > 1e-5) crest = clamp(1.7 * (hn / den + 0.5 * clamp(-fr / (0.4 * den), 0.0, 1.0)) / 1.5, 0.0, 1.0);
   return vec3(sl, h);
 }
 
-// the whitecaps' signal alone, 0 to 1: how much the medium waves (0.4 to 3 m) are at a breaking crest at p, as windWaves finds it (the same four waves, groups and amplitudes), for the foam's trail:
-// foam made at a crest an instant ago, and carried since, is a crest's signal read at an earlier time and place
-float crestAt(vec2 p, float t, float U, vec2 fx, vec2 fy) {
-  float A = (0.035 + 0.0045 * U) * smoothstep(0.3, 1.5, U);
-  if (A <= 0.0) return 0.0;
-  float Lp = 0.09 * U * U + 1e-3;
-  vec2 wd = WIND_DIR, wq = vec2(-wd.y, wd.x);
-  float hn = 0.0, den = 0.0, fr = 0.0;
-  for (int i = 1; i <= 4; i++) {
-    float L = WL[i];
-    float x = L / (1.6 * Lp);
-    float s = A / (1.0 + x * x * x) * WT[i];
-    vec2 d = wd * WC[i].x + wq * WC[i].y;
-    float q = (abs(dot(d, fx)) + abs(dot(d, fy))) / L;
-    float att = exp(-20.0 * q * q);
-    if (att < 0.03) continue;
-    float ph = wavePhase(i, d, p, t);
-    att *= 0.35 + 1.3 * windN(p * (0.3 / L) + float(i) * 7.3 + 0.05 * t);
-    float e = exp(sin(ph) - 1.0);
-    hn += s * att * (e - 0.466) / 0.534;
-    den += s * att;
-    fr += s * att * cos(ph) * e * dot(d, wd);
-  }
-  return den > 1e-5 ? clamp(1.7 * (hn / den + 0.5 * clamp(-fr / (0.4 * den), 0.0, 1.0)) / 1.5, 0.0, 1.0) : 0.0;
-}
-
-// The flow map's two phases at xz (a pattern carried by a field that changes with place stretches, so it is carried a short way, twice, half a period apart, and faded across the reset).
-// Each place has its own clock (a slow noise of place, about 25 m across, so no two far places reset together and the water never pulses as a whole), and each cycle its own jump
-// (the pattern is moved by a different amount at each reset, so a cycle is never the last one again): the pattern at xz is the one at xz - current * PERIOD * ph + j, weighted wA (the other, wB)
-const float PERIOD = 3.0;
-void flowPhases(vec2 xz, float t, out float ph0, out float ph1, out float wA, out float wB, out vec2 jA, out vec2 jB) {
-  float c = t / PERIOD + windN(xz * 0.04 + 31.7);
-  float c0 = floor(c), c1 = floor(c + 0.5);
-  ph0 = c - c0;
-  ph1 = fract(c + 0.5);
-  wA = 1.0 - abs(2.0 * ph0 - 1.0);
-  wB = 1.0 - wA;
-  jA = 7.0 * vec2(fract(sin(c0 * 12.9898) * 43758.5453), fract(sin(c0 * 78.233) * 24634.6345));
-  jB = 7.0 * vec2(fract(sin(c1 * 12.9898 + 4.0) * 43758.5453), fract(sin(c1 * 78.233 + 4.0) * 24634.6345));
-}
-
-// the height of the waves at a vertex of the water's mesh (metres): the long waves only, the ones its rings resolve (`cell` is the ring's cell, metres), faded out far from the eye,
-// carried by the current in the same two phases as the fragment's slope. The banks hold the water back (the fragment's slowing is by the bank's distance; here by the water's depth)
+// the height of the waves at a vertex of the water's mesh (metres): the long waves only, the ones its rings resolve (`cell` is the ring's cell, metres), faded out far from the eye
 float waterRise(vec2 xz, float cell, float depth) {
-  if (uWind <= 0.0 && uRain <= 0.0) return 0.0;
+  float fade = 1.0 - smoothstep(100.0, 220.0, cell * 28.0);
+  if ((uWind <= 0.0 && uRain <= 0.0) || fade <= 0.0) return 0.0; // (most of the mesh is far: nothing is made there)
   float g = uWind > 0.0 ? windGust(xz, vec2(1.0)) : 0.5;
   float U = seaSpeed(g);
-  float fade = 1.0 - smoothstep(100.0, 220.0, cell * 28.0);
-  if (U < 0.5 || fade <= 0.0) return 0.0;
-  vec2 fv = uCurrent > 0.0 ? flowAt(xz) * mix(0.2, 1.0, smoothstep(0.0, 0.6, depth)) : vec2(0.0);
-  float lost, crest;
+  if (U < 0.5) return 0.0;
+  float lost;
   vec2 fx = vec2(1.1 * cell, 0.0), fy = vec2(0.0, 1.1 * cell);
-  if (dot(fv, fv) > 0.0) {
-    float ph0, ph1, wA, wB;
-    vec2 jA, jB;
-    flowPhases(xz, uT, ph0, ph1, wA, wB, jA, jB);
-    float hA = windWaves(xz - fv * PERIOD * ph0 + jA, uT, U, fx, fy, 0, lost, crest).z;
-    float hB = windWaves(xz - fv * PERIOD * ph1 + jB, uT, U, fx, fy, 0, lost, crest).z;
-    return (hA * wA + hB * wB) * inversesqrt(wA * wA + wB * wB) * fade;
-  }
-  return windWaves(xz, uT, U, fx, fy, 0, lost, crest).z * fade;
+  return windWaves(xz, uT, U, fx, fy, 1.0, lost).z * fade * smoothstep(0.0, 0.6, depth); // (the banks hold the water back: no rise where it is shallow)
 }

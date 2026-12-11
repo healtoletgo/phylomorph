@@ -14,7 +14,7 @@ export type Knobs = {
   grass: number;
   water: number;
 };
-/** the knobs terrain has: the canvas pixel ratio cap (the canvas never goes past the device's own, so `Infinity` is "the device's"), the sky's share of the canvas, the share of the rain and snow particles, the sky's light rays, the steps the aurora is marched in, the grass's density, the water's share (its waves from the finest, the foam's trail, the second scale of ripples, the bed's pebbles) */
+/** the knobs terrain has: the canvas pixel ratio cap (the canvas never goes past the device's own, so `Infinity` is "the device's"), the sky's share of the canvas, the share of the rain and snow particles, the sky's light rays, the steps the aurora is marched in, the grass's density, the water's share (the simulation's window texels and steps a second, its waves from the finest, the bed's pebbles) */
 export const TIERS: Knobs[] = [
   { dpr: Infinity, sky: 0.75, fall: 1, rays: true, aurora: 32, grass: 1, water: 1 },
   { dpr: 2, sky: 0.65, fall: 1, rays: true, aurora: 24, grass: 0.85, water: 0.85 },
