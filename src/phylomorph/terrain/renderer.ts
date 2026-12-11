@@ -266,8 +266,10 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
       gl.viewport(0, 0, w, h);
     }
     passes.time('land', () => {
+      const gs = grassOn ? grass.ease(gov.knobs.grass) : 0;
+      mesh.setGrass(gs);
       mesh.draw(frame, sky);
-      if (grassOn) grass.draw(mesh.centre, gov.knobs.grass, sky.ambient, sky.cube);
+      if (grassOn) grass.draw(mesh.centre, gs, frame, sky.ambient, sky.cube);
     });
     passes.time('fall', () => fall.draw(frame));
     if (wet) passes.time('veil', () => veil.end(frame));
@@ -454,7 +456,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     /** the land's three ambient colours, linear: sky, ground, horizon (a read for checks only) */
     ambient: () => sky.ambientColours(),
     /** ms per frame, median of n, each read back so the GPU has finished */
-    perf(n = 30): { draw: number; sky: number; cube: number } {
+    perf(n = 30): { draw: number; sky: number; cube: number; grassVertices: number } {
       const px = new Uint8Array(4);
       const med = (f: () => void) => {
         const t: number[] = [];
@@ -473,7 +475,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
         sky.scale = gov.knobs.sky;
         sky.draw(view, eye[1] - Math.max(0, last?.sea ?? 0));
       });
-      return { draw: all, sky: only, cube: sky.cubeCost() };
+      return { draw: all, sky: only, cube: sky.cubeCost(), grassVertices: grass.invocations };
     },
     /** GPU memory in MB by part (what we allocate: the default framebuffer's colour and depth, the levels, the shade, the mesh's vertex and index buffers and the veil's target, the sky's target and cube); the survey is CPU memory; particles are drawn from instance ids and hold none */
     mem(): Record<string, number> {

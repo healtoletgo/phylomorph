@@ -1,7 +1,7 @@
 // Grass blades near the eye, drawn after the land where the land says `material: 'grass'`: a grid of tufts round the eye (snapped to its cells so a blade stays where it grew),
 // each placed on the height stack, thinned by the grass's coverage, swayed by the weather's wind. Beyond its range the land itself is green (land.frag.glsl).
-// The knob (the governor's, `grass`) is the cells a side of the grid: 0 draws none.
-import { FRAME_GLSL, frameBlock } from './frame.ts';
+// The knob (the governor's, `grass`, 0 to 1) is the field's reach and density; it eases between values.
+import { FRAME_GLSL, type Frame, frameBlock } from './frame.ts';
 import { locations, program } from './gl.ts';
 import frag from './grass.frag.glsl';
 import vert from './grass.vert.glsl';
@@ -12,13 +12,57 @@ import { materialColours } from './materials.ts';
 import meadow from './meadow.glsl';
 
 const NL = LEVELS.length;
-const BLADES = 5; // a tuft; the same as the shader's
-const VERTS = 15; // a blade's five triangles
-export const GRASS_SPAN = 36; // metres across the grid at the knob's top (224 cells); a lower knob keeps the cell's size and so shrinks the span
-const CELL = GRASS_SPAN / 224;
-export const FAR_CELL = 2; // the far tier: tufts 2 m apart (each FAR_BLADES thin blades fanned from one base, taller than the near ones), out to 100 m at the knob's top
-const FAR_BLADES = 10;
-const FAR_FROM = 160; // the knob below which the far tier is dropped first
+type V3 = [number, number, number];
+// One field of blades, thinned by density and not by size: a blade's height comes from the meadow's patches and its own number, never from its distance. At distance d the share of the
+// blades kept is meadowShare(d) (meadow.glsl: 1 / (1 + d / 3 m), run down to nothing at the reach, 64 m at the knob's top); a blade stays while its random rank is under it, and the survivors
+// are widened to keep the coverage (as far as a blade stays thin). The land's material is what the blades not drawn would be (land.frag.glsl, the same function).
+// The blades are made in rings only to be instanced cheaply: ring k has cells of 0.16 m x 2^k and as many blades a cell as the share needs at the ring's near end; a ring's blades come in over
+// the last fifth of the one before as that one's go out, so the sum of the rings' parts is one share and no ring shows. Each ring's cells snap to the world, so a blade stays where it grew. Only the cells in the view's wedge on the ground are drawn.
+const CELL0 = 0.16;
+const RINGS: { end: number; segs: number }[] = [
+  { end: 3, segs: 3 },
+  { end: 6, segs: 3 },
+  { end: 12, segs: 2 },
+  { end: 24, segs: 1 },
+  { end: 48, segs: 1 },
+  { end: 64, segs: 1 },
+]; // where each ring's blades have gone out (metres, at the knob's top), and a blade's segments (two triangles each, the tip one): the far ones are drawn as simply, a thin triangle
+// where each ring's blades have gone out (metres, at the knob's top)
+const MARGIN = 0.2; // radians added to each side of the view's angle on the ground
+const D0 = 195; // blades a square metre at the eye at the knob's top (5 a cell of 0.16 m)
+const share = (d: number) => 1 / (1 + d / 3); // the part of meadowShare without the knob and the reach
+const reach = (s: number) => 64 * (0.5 + 0.5 * s);
+
+/** the ground's angles (radians, from north through east, as the yaw) the view sees: [low, high], or null when it sees all round (looking down or up) */
+function wedge(f: Frame): [number, number] | null {
+  const tx = f.tn * f.aspect;
+  const dirs: V3[] = [];
+  for (const sx of [-1, 1])
+    for (const sy of [-1, 1])
+      dirs.push([
+        f.fwd[0] + sx * tx * f.right[0] + sy * f.tn * f.up[0],
+        f.fwd[1] + sx * tx * f.right[1] + sy * f.tn * f.up[1],
+        f.fwd[2] + sx * tx * f.right[2] + sy * f.tn * f.up[2],
+      ]);
+  // straight down or up inside the view: the wedge is the whole round
+  for (const y of [-1, 1]) {
+    const z = y * f.fwd[1];
+    if (z > 0 && Math.abs(y * f.right[1]) <= tx * z && Math.abs(y * f.up[1]) <= f.tn * z) return null;
+  }
+  const d0: V3 = [f.fwd[0] - tx * f.right[0] - f.tn * f.up[0], 0, f.fwd[2] - tx * f.right[2] - f.tn * f.up[2]];
+  const a0 = Math.atan2(d0[0], -d0[2]);
+  let lo = 0;
+  let hi = 0;
+  for (const d of dirs) {
+    let a = Math.atan2(d[0], -d[2]) - a0;
+    a -= 2 * Math.PI * Math.round(a / (2 * Math.PI));
+    lo = Math.min(lo, a);
+    hi = Math.max(hi, a);
+  }
+  lo -= MARGIN;
+  hi += MARGIN;
+  return hi - lo > 2.8 ? null : [a0 + lo, a0 + hi];
+}
 
 export function createGrass(
   gl: WebGL2RenderingContext,
@@ -47,10 +91,22 @@ export function createGrass(
   gl.uniform1i(u('uM'), MAT);
   gl.uniform1f(u('uRmax'), 300000);
   const empty = gl.createVertexArray();
+  let eased = -1; // the knob as drawn: it moves to the knob over about half a second, so a tier's change is a thinning and a thickening of blades
+  let at = 0;
   return {
-    /** the blades of `cells` a side, into the frame that is bound, over the land's depth; `centre` is the levels' centre */
-    draw(centre: [number, number], cells: number, ambient: WebGLTexture, cube: WebGLTexture) {
-      if (cells <= 0) return;
+    /** vertex invocations of the last frame's blades */
+    invocations: 0,
+    /** the knob as drawn this frame (it eases toward `knob`); call once a frame, before the land is drawn */
+    ease(knob: number) {
+      const now = performance.now();
+      eased = eased < 0 ? knob : knob + (eased - knob) * Math.exp(-(now - at) / 250);
+      at = now;
+      return Math.abs(eased - knob) < 0.002 ? knob : eased;
+    },
+    /** the blades into the frame that is bound, over the land's depth; `s` (0..1) is the knob as drawn, `centre` the levels' centre */
+    draw(centre: [number, number], s: number, f: Frame, ambient: WebGLTexture, cube: WebGLTexture) {
+      this.invocations = 0;
+      if (s <= 0.001) return;
       gl.useProgram(p);
       gl.bindVertexArray(empty);
       gl.disable(gl.BLEND);
@@ -71,24 +127,60 @@ export function createGrass(
       gl.activeTexture(gl.TEXTURE0);
       gl.uniform3fv(u('uGrass'), materialColours().slice(9, 12));
       gl.uniform2f(u('uOrg'), centre[0], centre[1]);
-      const tier = (
-        n: number,
-        cell: number,
-        fadeFrom: number,
-        grown: number,
-        wide: number,
-        tall: number,
-        blades: number,
-      ) => {
+      gl.uniform1f(u('uGrassS'), s);
+      const ex = f.eye[0];
+      const ez = f.eye[2];
+      const w = wedge(f);
+      if (w) {
+        const mid = 0.5 * (w[0] + w[1]);
+        gl.uniform3f(u('uWedge'), Math.sin(mid), -Math.cos(mid), Math.cos(0.5 * (w[1] - w[0])));
+      } else gl.uniform3f(u('uWedge'), 0, 0, -2);
+      const R = reach(s);
+      let before = 0; // the end of the ring before
+      for (const [k, ring] of RINGS.entries()) {
+        const near = 0.8 * before;
+        if (near >= R) break;
+        const far = Math.min(ring.end, R);
+        const cell = CELL0 * 2 ** k;
+        // the blades a cell: the share at the ring's near end, over the cell's area, at the knob
+        const nb = Math.max(1, Math.ceil(D0 * share(near) * cell * cell * s));
+        // the block of the ring's cells that holds the wedge out to its far end (the polygon's box)
+        let x0 = ex;
+        let x1 = ex;
+        let z0 = ez;
+        let z1 = ez;
+        const reachTo = (a: number) => {
+          const x = ex + Math.sin(a) * far;
+          const z = ez - Math.cos(a) * far;
+          x0 = Math.min(x0, x);
+          x1 = Math.max(x1, x);
+          z0 = Math.min(z0, z);
+          z1 = Math.max(z1, z);
+        };
+        if (w) for (let i = 0; i <= 8; i++) reachTo(w[0] + ((w[1] - w[0]) * i) / 8);
+        else {
+          x0 = ex - far;
+          x1 = ex + far;
+          z0 = ez - far;
+          z1 = ez + far;
+        }
+        const i0 = Math.floor(x0 / cell) - 1;
+        const j0 = Math.floor(z0 / cell) - 1;
+        const wc = Math.floor(x1 / cell) + 1 - i0 + 1;
+        const hc = Math.floor(z1 / cell) + 1 - j0 + 1;
+        const segs = ring.segs;
         gl.uniform1f(u('uCell'), cell);
-        gl.uniform1f(u('uGrid'), n);
-        gl.uniform1f(u('uRange'), 0.5 * n * cell);
-        gl.uniform4f(u('uTier'), fadeFrom, grown, wide, tall);
-        gl.drawArraysInstanced(gl.TRIANGLES, 0, blades * VERTS, n * n);
-      };
-      tier(cells, CELL, 0.15, 0, 1, 1, BLADES);
-      // the same blades again, coarser: they grow in as the near ones shrink and shrink to the land's colour at their own range
-      if (cells >= FAR_FROM) tier(Math.floor(cells * 0.45), FAR_CELL, 0.4, 0.4 * cells * CELL, 1, 1.5, FAR_BLADES);
+        gl.uniform1f(u('uW'), wc);
+        gl.uniform1f(u('uSegs'), segs);
+        gl.uniform2f(u('uC0'), i0, j0);
+        gl.uniform3f(u('uRing'), near, far, nb / (cell * cell * D0));
+        // in over the last fifth of the ring before (its far end), out over this ring's last fifth
+        const last = k === RINGS.length - 1;
+        gl.uniform4f(u('uBand'), near, before, last ? 0 : 0.8 * ring.end, last ? 0 : ring.end);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, nb * segs * 3, wc * hc);
+        this.invocations += nb * segs * 3 * wc * hc;
+        before = ring.end;
+      }
       gl.bindVertexArray(null);
     },
   };

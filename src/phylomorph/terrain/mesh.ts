@@ -253,6 +253,7 @@ export function createMesh(
   gl.uniform1f(uw('uRmax'), R_MAX);
 
   let centre: [number, number] = [0, 0]; // the rings' and the levels' centre: under the eye, or from Above where it looks
+  let grassS = 0;
   return {
     tris,
     /** the rings' and the levels' centre */
@@ -291,6 +292,10 @@ export function createMesh(
       boxes();
     },
     /** draws the baked land and the sea after it into the bound target, as the frame sees them: the caller picks the target and lays rain and veil after */
+    /** the grass knob as drawn (0 to 1, 0 when no blades are drawn): the share of blades the land's material need not stand for */
+    setGrass(s: number) {
+      grassS = s;
+    },
     draw(f: Frame, skyTex: SkyTextures) {
       gl.disable(gl.BLEND); // the pass sets its own state in full: the sky before it leaves none of ours
       gl.disable(gl.CULL_FACE);
@@ -313,6 +318,7 @@ export function createMesh(
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, material);
       gl.uniform2f(u('uOrg'), centre[0], centre[1]);
       gl.uniform3fv(u('uMats[0]'), materialColours());
+      gl.uniform1f(u('uGrassS'), grassS);
       gl.activeTexture(gl.TEXTURE0 + AMB);
       gl.bindTexture(gl.TEXTURE_2D, skyTex.ambient);
       gl.activeTexture(gl.TEXTURE0 + CUBE);
