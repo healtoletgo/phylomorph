@@ -272,6 +272,10 @@ export function createMesh(
   let courseFor: { land: Land; found: number } | null = null; // the land (and how many courses were found) `course` was made from
   return {
     tris,
+    /** the CPU ms the flow map's last layer took to make */
+    get flowMs() {
+      return flow.ms;
+    },
     /** the rings' and the levels' centre */
     get centre(): [number, number] {
       return centre;
