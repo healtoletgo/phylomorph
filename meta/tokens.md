@@ -110,3 +110,5 @@
 | 2026-12-10 | builder | grass: material grass, far colour, near blades (Quick_Grass design, MIT), round 1 | 143,005 | 46 calls |
 | 2026-12-10 | builder | grass round 2: soft blade edge, patches, grass below 400 m, denser tufts | 105,270 | 38 calls |
 | 2026-12-11 | builder | Material row on every land step; material in the step summary | 66,122 | 32 calls |
+| 2026-12-11 | orin | adversarial review: Land editor, material colour, theme | 52,578 | 9 calls |
+| 2026-12-11 | builder | sheet drawer width by dragging its edge, kept per browser | 52,021 | 11 calls |
