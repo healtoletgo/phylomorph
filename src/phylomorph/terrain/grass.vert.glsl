@@ -2,8 +2,9 @@
 // The blade's taper, its lean bent along a curve, the wind as a moving noise field that sets the lean's direction and amount, its base-to-tip colour and the thickening of an edge-on blade
 // toward the camera are after Quick_Grass by SimonDev (MIT), public/shaders/grass-lighting-model-vsh.glsl; rewritten here for the frame block, the level stack and the land's own light (see LICENSES.md).
 uniform highp sampler2DArray uM; // the material: A is the grass's coverage
-uniform float uGrid, uCell, uRange; // cells a side, a cell's metres, where the blades have shrunk to nothing
-out vec3 vCol; out vec3 vN; out vec3 vP; out float vT;
+uniform float uGrid, uCell, uRange;
+uniform vec3 uGrass; // the scene's grass albedo (materials.ts), which the last blades take on // cells a side, a cell's metres, where the blades have shrunk to nothing
+out vec3 vCol; out vec3 vN; out vec3 vP; out float vT; out float vF;
 const int BLADES = 5;
 const int TRI[15] = int[15](0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4, 4, 5, 6);
 uvec4 pcg4(uvec4 v) {
@@ -42,7 +43,8 @@ void main() {
   if (r.z > cov * 1.1 || r.w > keep || hg < uSea || fade <= 0.0 || dot(pe, uFwd) < -3.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   int v = TRI[k];
   float row = float(v / 2), side = float(v & 1), t = row / 3.0;
-  float tall = 0.6 + 0.8 * vnoise(xz * 0.07); // meadows are taller in places
+  vec3 pat = meadowPatch(xz);
+  float tall = pat.z; // meadows are taller in places
   float H = (0.22 + 0.4 * s.y) * tall * fade;
   float W = 0.052 * (0.7 + 0.6 * s.w) * (1.0 + 0.05 * dist) * (v == 6 ? 0.0 : 1.0 - 0.75 * t) * (0.5 + 0.5 * fade);
   float a = 6.2831853 * s.x;
@@ -64,11 +66,13 @@ void main() {
   vec3 q = p - eye;
   if (dot(n, q) > 0.0) n = -n; // two-sided: the face turned to the eye
   vN = normalize(mix(vec3(0.0, 1.0, 0.0), n, 0.4));
-  vec3 baseCol = vec3(0.04, 0.072, 0.011), tipCol = vec3(0.22, 0.25, 0.04); // yellowish green, as materials.ts grass
-  float tone = (0.7 + 0.5 * r.w) * (0.8 + 0.4 * vnoise(xz * 0.35));
-  float straw = 0.6 * smoothstep(0.62, 0.85, vnoise(xz * 0.0113 + 7.3)); // the dry patches of the land's colour (land.frag.glsl)
+  vec3 baseCol = vec3(0.07, 0.115, 0.02), tipCol = vec3(0.3, 0.38, 0.07); // yellow green, lighter at the tip
+  float tone = (0.75 + 0.45 * r.w) * (0.8 + 0.4 * vnoise(xz * 0.35));
   vec3 green = mix(baseCol, tipCol, t * t);
-  vCol = mix(green, mix(baseCol * vec3(2.0, 1.4, 1.7), tipCol * vec3(2.0, 1.15, 1.7), t * t), straw) * tone;
+  vec3 bc = mix(green, mix(baseCol * vec3(2.0, 1.4, 1.7), tipCol * vec3(2.0, 1.15, 1.7), t * t), 0.4 * pat.y) * tone; // the dry patches of the land's colour (meadow.glsl)
+  // as the blades shrink with distance they take on what the land shows beyond them (its colour, and no root shade)
+  vF = smoothstep(0.0, 0.7, fade);
+  vCol = mix(meadowTone(pat, uGrass) * (0.8 + 0.4 * vnoise(xz * 0.35)), bc, vF);
   vT = t;
   vP = q;
   float d = dot(q, uFwd);

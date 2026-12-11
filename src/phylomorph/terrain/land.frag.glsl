@@ -58,29 +58,36 @@ void main() {
   float rel = 4.0 * mt.x * mt.x * mt.x * mt.x;
   vec3 cov = clamp(mt.yzw, 0.0, 1.0); cov /= max(1.0, cov.x + cov.y + cov.z);
   // a meadow is not one green: lush and dry patches of tens of metres (two greens and a straw tint), a little darker in the hollows, a fine grain of a few metres that the distance averages away
-  float gl = vtone(vXZ * 0.031), gd = vtone(vXZ * 0.0113 + 7.3), gf = mix(vtone(vXZ * 0.35), 0.5, smoothstep(0.5, 3.0, footprint));
-  vec3 gGreen = mix(uMats[3] * vec3(1.0, 1.05, 0.85), uMats[3] * vec3(0.8, 1.25, 0.75), smoothstep(0.3, 0.7, gl));
-  vec3 grassTone = mix(gGreen, uMats[3] * vec3(2.0, 1.15, 1.7), 0.6 * smoothstep(0.62, 0.85, gd)) * (0.8 + 0.4 * gf) * (0.75 + 0.25 * clamp(s.w, 0.0, 1.0));
-  // the grass's fine detail, each octave (4 cm to 1.5 m) shown only as far as the footprint resolves it: grain along the lean of the blades, dark gaps between them, lit tips; it averages out with distance
-  float gr = 0.0;
+  float gf = mix(vtone(vXZ * 0.35), 0.5, smoothstep(0.5, 3.0, footprint));
+  vec3 pat = meadowPatch(vXZ);
+  vec3 grassTone = meadowTone(pat, uMats[3]) * (0.8 + 0.4 * gf) * (0.75 + 0.25 * clamp(s.w, 0.0, 1.0));
+  vec3 vv = normalize(-vP);
+  float nv = clamp(dot(normalize(n), vv), 0.0, 1.0); // how much ground the view can see between the blades: grazing hides the gaps
+  float trans = 0.0;
   if (cov.z > 0.0) {
-    // world-fixed, in the frame of the lean (one fixed direction: a frame that turned with place would swirl the noise): cells longer along the lean than across; each octave, 12 cm to 4 m, whole only where the footprint shows it
-    vec2 wdir = vec2(0.825, 0.565), across = vec2(-wdir.y, wdir.x);
-    vec2 q = vec2(dot(vXZ, across), dot(vXZ, wdir));
-    vec2 gx = dFdx(vXZ), gy = dFdy(vXZ);
-    float fa = abs(dot(gx, across)) + abs(dot(gy, across)), fw = abs(dot(gx, wdir)) + abs(dot(gy, wdir)); // the pixel's reach across and along the lean (anisotropic: a far meadow is still resolved across the view)
+    // tussocks: the gradient (both axes) of two isotropic bump octaves, 1.5 m and 4 m, each shown only as far as the footprint resolves it: hummocks with a lit and a shaded side
+    vec2 tg = vec2(0.0);
+    for (int i = 0; i < 2; i++) {
+      float size = i == 0 ? 1.5 : 4.0, e = 0.25 * size;
+      vec2 q = vXZ / size + float(i) * 31.0;
+      vec2 g = vec2(vtone(q + vec2(0.25, 0)) - vtone(q - vec2(0.25, 0)), vtone(q + vec2(0, 0.25)) - vtone(q - vec2(0, 0.25))) / (2.0 * e);
+      tg += g * resolved(size, footprint) * size * (i == 0 ? 0.7 : 1.0);
+    }
+    n = normalize(n - vec3(tg.x, 0.0, tg.y) * cov.z);
+    // the grass's fine detail, each octave (12 cm to 12 m) shown only as far as the footprint resolves it: isotropic cells (a flat texture stretched at a grazing view would smear); it averages out with distance
+    float gr = 0.0;
     for (int i = 0; i < 6; i++) {
       float size = 0.12 * pow(2.4, float(i));
-      float rs = resolved(size, fa) * resolved(size * 2.5, fw);
-      gr += (vtone(q / vec2(size, size * 2.5) + float(i) * 17.0) - 0.5) * rs * (0.5 + 0.2 * float(i));
+      gr += (vtone(vXZ / size + float(i) * 17.0) - 0.5) * resolved(size, footprint) * (0.5 + 0.2 * float(i));
     }
     gr /= 2.4;
-    n = normalize(n + vec3(across.x, 0.0, across.y) * gr * 0.5 * cov.z);
+    if (gr < 0.0) gr *= mix(0.2, 1.0, nv * nv); // dark gaps show only where the view looks down into them
+    grassTone *= max(0.6, 1.0 + 1.8 * gr) * vec3(0.9, 0.96, 1.08); // and the blades' aggregate, a little less red and gold than the colour alone
+    grassTone = mix(grassTone, grassTone * vec3(1.5, 1.4, 0.9), smoothstep(0.1, 0.35, gr) * 0.6); // lit tips
+    trans = 0.5 * pow(max(dot(-vv, uSun), 0.0), 3.0) * (1.0 - nv) * cov.z; // the sun through the blades, toward the eye, as the blades have it
   }
-  grassTone *= (1.0 + 1.8 * gr) * vec3(0.9, 0.96, 1.08); // and the blades' aggregate, a little less red and gold than the colour alone // light and dark
-  grassTone = mix(grassTone, grassTone * vec3(1.5, 1.4, 0.9), smoothstep(0.1, 0.35, gr) * 0.6); // lit tips
   vec3 alb = uMats[0] * (1.0 - cov.x - cov.y - cov.z) + uMats[1] * cov.x + uMats[2] * cov.y + grassTone * cov.z; // what the ground is: coverage times the scene's colours
-  float sun = lit(n, uSun, normalize(-vP), rel) * s.z, cav = s.w;
+  float sun = lit(n, uSun, vv, rel) * s.z + trans * s.z, cav = s.w;
   float sky = 0.5 + 0.5 * n.y, skyAO = 0.75 + 0.35 * cav;
   vec3 fillDir = normalize(vec3(-uSun.x, 0.4, -uSun.z));
   float fill = max(dot(n, fillDir), 0.0);

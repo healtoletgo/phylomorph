@@ -8,6 +8,7 @@ import frag from './land.frag.glsl';
 import vert from './land.vert.glsl';
 import { LEVELS, MAT } from './levels.ts';
 import { materialColours } from './materials.ts';
+import meadow from './meadow.glsl';
 import resolved from './resolved.glsl';
 import { FAR_FROM, shadeRes } from './shade.ts';
 import { basics, noise, stars } from './sky/shader.ts';
@@ -107,7 +108,7 @@ export function createMesh(
   const prog = program(
     gl,
     header({ stage: 'vertex' }) + vert,
-    header({ stage: 'fragment' }) + haze + resolved + frag,
+    header({ stage: 'fragment' }) + haze + resolved + meadow + frag,
     'land',
   );
   const wprog = program(

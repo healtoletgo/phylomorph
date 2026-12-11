@@ -8,6 +8,8 @@ import vert from './grass.vert.glsl';
 import haze from './haze.glsl';
 import landVert from './land.vert.glsl';
 import { LEVELS } from './levels.ts';
+import { materialColours } from './materials.ts';
+import meadow from './meadow.glsl';
 
 const NL = LEVELS.length;
 const BLADES = 5; // a tuft; the same as the shader's
@@ -23,7 +25,7 @@ export function createGrass(
 ) {
   const p = program(
     gl,
-    `${bakeHeader}#define NOMAIN\n${landVert}${vert}`,
+    `${bakeHeader}#define NOMAIN\n${landVert}${meadow}${vert}`,
     `#version 300 es\nprecision highp float; precision highp int; precision highp sampler2D;\n${FRAME_GLSL}${haze}\n${frag}`,
     'grass',
   );
@@ -65,6 +67,7 @@ export function createGrass(
       gl.activeTexture(gl.TEXTURE0 + MAT);
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, material);
       gl.activeTexture(gl.TEXTURE0);
+      gl.uniform3fv(u('uGrass'), materialColours().slice(9, 12));
       gl.uniform2f(u('uOrg'), centre[0], centre[1]);
       gl.uniform1f(u('uGrid'), cells);
       gl.uniform1f(u('uRange'), 0.5 * cells * CELL);
