@@ -134,3 +134,4 @@
 | 2026-12-11 | builder | light-mode logo and gold: saturated green and gold, one set of logo colours | 70,758 | 26 calls |
 | 2026-12-11 | builder | haze: the land's air colour from the sky cube at mip 1 (was mip 4, an 11 degree blur) | 70,708 | 32 calls |
 | 2026-12-11 | builder | visibility: independent of rain, km or infinity on a log slider, Koschmieder extinction, cloudless air colour | 126,256 | 44 calls |
+| 2026-12-11 | builder | cloud shadows from the sky's own cloud field (two 256 maps, 4 and 60 km) | 226,691 | 105 calls |
