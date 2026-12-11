@@ -12,7 +12,7 @@ float hazeLength(vec3 vP) {
 }
 uniform samplerCube uCube; // the sky by bearing, display-encoded; mip 4 is the haze's colour
 float hazeAmt(float d) { return 1.0 - exp(-3.912 * d / uVis); } // the standard visibility law: 98% of the contrast gone at the visibility
-vec3 hazeAt(vec3 d) { d.y = max(d.y, 0.014); d = normalize(d); return pow(textureLod(uCube, vec3(d.x, d.y, -d.z), 4.0).rgb, vec3(2.2)); } // the land's -Z is the library's +Z; just above the horizon: the library's dark ground is not the sky
+vec3 hazeAt(vec3 d) { d.y = max(d.y, 0.035); d = normalize(d); return pow(textureLod(uCube, vec3(d.x, d.y, -d.z), 1.0).rgb, vec3(2.2)); } // the land's -Z is the library's +Z; just above the horizon: the library's dark ground is not the sky
 float hash11w(float n) { return fract(sin(n) * 43758.5453123); }
 float flashOf() { float c = floor(uT * 0.55) + uSeedL, ph = fract(uT * 0.55), p1 = hash11w(c); return p1 > mix(1.05, 0.55, uThunder) ? exp(-ph * 9.0) * (0.65 + 0.35 * sin(ph * 70.0 + p1 * 30.0)) : 0.0; }
 const vec3 FLASH = vec3(0.85, 0.9, 1.1);
