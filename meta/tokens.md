@@ -122,3 +122,4 @@
 | 2026-12-11 | builder | grass far tier (second draw, 1.4 m cells to 100 m) | 83,259 | 49 calls |
 | 2026-12-11 | builder | grass far tier as thin-bladed tufts | 72,989 | 22 calls |
 | 2026-12-11 | builder | grass as one field (rank thinning, coverage-kept, view wedge, governor floor) | 144,022 | 56 calls |
+| 2026-12-11 | builder | grass field tuning, tussocks, colour match by measurement | 84,516 | 28 calls |
