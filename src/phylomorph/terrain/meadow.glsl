@@ -32,3 +32,45 @@ float meadowSun(vec3 up, vec3 sun, vec3 v) {
 uniform float uGrassS; // the grass knob as drawn, 0 (none) to 1
 float meadowReach() { return 64.0 * (0.5 + 0.5 * uGrassS); }
 float meadowShare(float d) { return uGrassS / (1.0 + max(0.0, d - 6.0) / 5.0) * (1.0 - smoothstep(0.5 * meadowReach(), meadowReach(), d)); }
+// the canopy's mean colour (measured: the march's own mean on a flat patch, seen at grazing to steep angles), what the march fades to and what a miss is, a little darker
+const vec3 CANOPY_AVG = vec3(0.075, 0.1, 0.04);
+// The canopy's inside, for the land where the blades are not all drawn (or between those that are): the view ray marched through a world-fixed field of thin blades (three to a 7 cm cell, each its own height under the patches' tall,
+// its section a thin ribbon narrowing to nothing at its tip, so a ray meets a blade's side, never a top), leaning along a smooth field. A gap between near blades shows more blades lower and darker, never the earth.
+// `xz` is where the ray meets the ground, `dir` the ray's direction (eye to ground), `up` the ground's normal, `pat` the patches, `res` how much of a blade's width the pixel resolves, `steps` the march's longest (the governor's tier; 0: the average).
+// A blade is coloured by the hit's height over its own height, shaded by the canopy above; a miss, and the footprint's average, is `avg`, the deepest canopy.
+vec3 meadowCanopy(vec2 xz, vec3 dir, vec3 up, vec3 pat, float res, int steps, vec3 avg) {
+  if (steps <= 0 || res <= 0.0) return avg;
+  float top = 0.62 * pat.z;
+  float tPer = 1.0 / max(-dot(dir, up), 0.12); // ray length per metre of height over the plane
+  vec2 lean = (vec2(mdN(xz * 1.7 + 3.1), mdN(xz * 1.7 + 11.7)) - 0.5) * 0.9; // the lean field: how far a tip stands off its base, per metre of height at its square
+  float travel = length(dir.xz) * tPer * top; // the ray's horizontal run through the canopy: stepped by a fraction of the blade spacing
+  int n = min(steps, 4 + int(travel / 0.01));
+  vec3 col = avg * 0.8;
+  for (int i = 0; i < 16; i++) {
+    if (i >= n) break;
+    float u = 1.0 - (float(i) + 0.5) / float(n); // height in the canopy (1 top, 0 ground)
+    float h = top * u;
+    vec2 q = xz - dir.xz * (h * tPer) - lean * (h * h / pat.z);
+    vec2 c = floor(q / 0.07);
+    bool hit = false;
+    for (int j = 0; j < 3; j++) {
+      vec2 o = c + float(j) * 13.7;
+      vec4 r = vec4(mdH(o + 0.1), mdH(o + 7.7), mdH(o + 19.3), mdH(o + 41.9));
+      float Hb = (0.22 + 0.4 * r.z) * pat.z, ub = h / Hb;
+      if (ub >= 1.0) continue;
+      float ang = 6.2831853 * r.w;
+      vec2 d = q - (c + 0.15 + 0.7 * r.xy) * 0.07, face = vec2(cos(ang), sin(ang));
+      float k = 1.0 - ub;
+      vec2 e = vec2(dot(d, face) / (0.016 * k + 1e-4), dot(d, vec2(-face.y, face.x)) / (0.004 * k + 1e-4));
+      if (dot(e, e) < 1.0) {
+        vec3 g = mix(MD_BASE, MD_TIP, ub * ub);
+        g = mix(g, mix(MD_BASE * vec3(2.0, 1.4, 1.7), MD_TIP * vec3(2.0, 1.15, 1.7), ub * ub), 0.4 * pat.y) * (0.75 + 0.45 * r.x);
+        col = g * exp(-1.6 * (1.0 - u)); // the canopy's own shade above it
+        hit = true;
+        break;
+      }
+    }
+    if (hit) break;
+  }
+  return mix(avg, col, res);
+}
