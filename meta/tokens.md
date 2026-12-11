@@ -131,3 +131,4 @@
 | 2026-12-11 | builder | river prototype: orin review of `line`; cone chain fails (uniform limit); stopped partial, nothing committed | 96,985 | 38 calls |
 | 2026-12-11 | builder | path op (points list) + the river through the Meadow, two passes | 147,081 | 59 calls |
 | 2026-12-11 | builder | river follows the low ground: path with a land (route.ts Dijkstra over a GPU survey), orin review | 132,731 | 49 calls |
+| 2026-12-11 | builder | light-mode logo and gold: saturated green and gold, one set of logo colours | 70,758 | 26 calls |
