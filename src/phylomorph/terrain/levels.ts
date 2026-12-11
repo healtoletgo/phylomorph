@@ -29,7 +29,7 @@ const WIDE = [
   { ext: 600000, res: 256 },
 ];
 export const LEVELS = [...NEAR.reverse(), ...WIDE];
-/** the material: one RGBA8 texture array, a layer a level, MAT squared each (128: half the smallest level; a texel averages its relief as variance) with mips (R: relief, the slope variance over 4 as a fourth root, so 8 bits reach both a smooth and a rough ground; G rock, B snow: coverage, soil the rest, each a mean over its texels; A spare). One size for every layer so that one texture unit holds them all */
+/** the material: one RGBA8 texture array, a layer a level, MAT squared each (128: half the smallest level; a texel averages its relief as variance) with mips (R: relief, the slope variance over 4 as a fourth root, so 8 bits reach both a smooth and a rough ground; G rock, B snow, A grass: coverage, soil the rest, each a mean over its texels; the baked texture holds snow and grass packed in one float, 12 bits each). One size for every layer so that one texture unit holds them all */
 export const MAT = 128;
 
 export type Levels = ReturnType<typeof createLevels>;
@@ -102,10 +102,10 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
     `#version 300 es
 precision highp float; precision highp int; uniform sampler2D uSrc; uniform int uN; out vec4 o;
 void main() { ivec2 b = ivec2(gl_FragCoord.xy) * uN; float s = 0.0;
-  vec2 c = vec2(0.0);
-  for (int j = 0; j < 8; j++) { if (j >= uN) break; for (int i = 0; i < 8; i++) { if (i >= uN) break; vec3 t = texelFetch(uSrc, b + ivec2(i, j), 0).xyz; float q = t.x * t.x; s += q * q; c += t.yz; } }
+  vec3 c = vec3(0.0);
+  for (int j = 0; j < 8; j++) { if (j >= uN) break; for (int i = 0; i < 8; i++) { if (i >= uN) break; vec4 t = texelFetch(uSrc, b + ivec2(i, j), 0); float q = t.x * t.x; s += q * q; c += t.yzw; } }
   float n = float(uN * uN);
-  o = vec4(sqrt(sqrt(s / n)), c / n, 0.0); }`,
+  o = vec4(sqrt(sqrt(s / n)), c / n); }`,
     'material',
   );
   const downLoc = locations(gl, down);
@@ -126,7 +126,7 @@ void main() { ivec2 b = ivec2(gl_FragCoord.xy) * uN; float s = 0.0;
     program(
       gl,
       FULLSCREEN,
-      `#version 300 es\nprecision highp float; precision highp int;\nuniform vec2 uOrg; uniform float uExt, uRes; layout(location = 0) out vec4 o; layout(location = 1) out vec4 o1;\n${glsl}\nvoid main() { vec2 xz = (gl_FragCoord.xy / uRes - 0.5) * uExt + uOrg; gXZ = xz; gRelief = 0.0;${named ? ' gMP = xz; gMat = vec2(0.0);' : ''} float h = land(xz);${named ? ' vec2 m = clamp(gMat, 0.0, 1.0);' : ' vec2 m = vec2(0.0);'} o = vec4(h, gRelief, m); o1 = vec4(sqrt(sqrt(clamp(gRelief, 0.0, 4.0) / 4.0)), m, 1.0); }`,
+      `#version 300 es\nprecision highp float; precision highp int;\nuniform vec2 uOrg; uniform float uExt, uRes; layout(location = 0) out vec4 o; layout(location = 1) out vec4 o1;\n${glsl}\nvoid main() { vec2 xz = (gl_FragCoord.xy / uRes - 0.5) * uExt + uOrg; gXZ = xz; gRelief = 0.0;${named ? ' gMP = xz; gMat = vec3(0.0);' : ''} float h = land(xz);${named ? ' vec3 m = clamp(gMat, 0.0, 1.0);' : ' vec3 m = vec3(0.0);'} o = vec4(h, gRelief, m.x, floor(m.y * 4095.0 + 0.5) * 4096.0 + floor(m.z * 4095.0 + 0.5)); o1 = vec4(sqrt(sqrt(clamp(gRelief, 0.0, 4.0) / 4.0)), m); }`,
       'land',
     );
   /** a fine level's program: the level above read by a bicubic (Catmull-Rom: no crease where its texels meet), plus the land's tail, the octaves this level can show and the one above could not */
@@ -152,10 +152,10 @@ float prevAt(vec2 xz) {
 void main() {
   vec2 xz = (gl_FragCoord.xy / uRes - 0.5) * uExt + uOrg; gXZ = xz; gRelief = 0.0; gUp = vec4(uOrg, uPExt, uPRes);
   float h = prevAt(xz) + land(xz);
-  vec3 a = textureLod(uMat, vec3((xz - uOrg) / uPExt + 0.5, uAbove), 0.0).xyz; // the level above's relief (its fourth root), less what the tail's octaves added here made shape; and its coverage, which is this level's (the tail's rock is placed by a test that is smooth over metres)
+  vec4 a = textureLod(uMat, vec3((xz - uOrg) / uPExt + 0.5, uAbove), 0.0); // the level above's relief (its fourth root), less what the tail's octaves added here made shape; and its coverage, which is this level's (the tail's rock is placed by a test that is smooth over metres)
   float s = a.x;
   float v = max(4.0 * s * s * s * s + gRelief, 0.0);
-  o = vec4(h, v, a.yz); o1 = vec4(sqrt(sqrt(clamp(v, 0.0, 4.0) / 4.0)), a.yz, 1.0);
+  o = vec4(h, v, a.y, floor(a.z * 4095.0 + 0.5) * 4096.0 + floor(a.w * 4095.0 + 0.5)); o1 = vec4(sqrt(sqrt(clamp(v, 0.0, 4.0) / 4.0)), a.yzw);
 }`,
       'land fine',
     );

@@ -311,10 +311,10 @@ test('material on a merge: the other land is mixed in by the weight that chooses
   const text = c.passes.map((p: { glsl: string }) => p.glsl).join('\n');
   assert.match(text, /gMat = mix\(m0, gMat, /); // blend and replace mix by their weight
   assert.match(text, /gMat = mix\(gMat, m0, s\)/); // union max by the soft winner's share
-  assert.match(text, /vec2 m0 = gMat; h = h \+ f_\d+\(xz\); gMat = m0;/); // sum keeps this land's
+  assert.match(text, /vec3 m0 = gMat; h = h \+ f_\d+\(xz\); gMat = m0;/); // sum keeps this land's
   assert.match(text, /if \(xz == gMP\) gMat = TM_\d+\(xz\);/); // a baked pass hands the material on
-  assert.match(text, /gMat = vec2\(1\.0, 0\.0\)/); // rock
-  assert.match(text, /gMat = vec2\(0\.0, 1\.0\)/); // snow
+  assert.match(text, /gMat = vec3\(1\.0, 0\.0, 0\.0\)/); // rock
+  assert.match(text, /gMat = vec3\(0\.0, 1\.0, 0\.0\)/); // snow
 });
 test('a land that names no material compiles without one', () => {
   const c = m.compile([{ op: 'flat', level: 0 }]);
@@ -323,8 +323,8 @@ test('a land that names no material compiles without one', () => {
 });
 test('a material word that is not in the list is noted at the step and read as soil', () => {
   const c = m.compile([{ op: 'cone', radius: 300, height: 100, material: 'granite' }]);
-  assert.deepEqual(c.notes, ["cone: material 'granite' is not one of soil, rock, snow: used soil"]);
-  assert.match(c.passes.map((p: { glsl: string }) => p.glsl).join('\n'), /gMat = vec2\(0\.0, 0\.0\)/);
+  assert.deepEqual(c.notes, ["cone: material 'granite' is not one of soil, rock, snow, grass: used soil"]);
+  assert.match(c.passes.map((p: { glsl: string }) => p.glsl).join('\n'), /gMat = vec3\(0\.0, 0\.0, 0\.0\)/);
 });
 test('the reader keeps a step material, and the default preset has rock on its steep ground and snow on its highest fifth', () => {
   const t = m.toConfig({ version: 8, land: [{ op: 'cone', material: 'rock', radius: 100, height: 10 }], sea: -100 });

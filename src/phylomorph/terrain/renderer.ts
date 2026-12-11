@@ -5,7 +5,16 @@ export type Part = 'land' | 'sea' | 'seed' | 'place' | 'sky' | 'time' | 'journey
 export type State = {
   eye: [number, number, number];
   places: { label: string; x: number; y: number; z: number }[];
-  tier: { n: number; pinned: boolean; timer: boolean; dpr: number; sky: number; fall: number; rays: boolean };
+  tier: {
+    n: number;
+    pinned: boolean;
+    timer: boolean;
+    dpr: number;
+    sky: number;
+    fall: number;
+    rays: boolean;
+    grass: number;
+  };
   frames: number;
   busyMs: number;
   sky: { compileMs: number; k: number; size: number[]; cubeDraws: number; cubePerSecond: number };
@@ -14,6 +23,7 @@ export type State = {
 
 import { aim, breathe, createFrame, frameBlock, R_MAX } from './frame.ts';
 import { createGovernor, type Moves } from './governor.ts';
+import { createGrass } from './grass.ts';
 import { createLevels } from './levels.ts';
 import { TOUCH } from './math.ts';
 import { createMesh, header } from './mesh.ts';
@@ -103,6 +113,8 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
   const shade = createShade(gl, levels.textures);
   const mesh = createMesh(gl, levels.textures, shade.textures, shade.far, levels.material);
   const fall = createParticles(gl, levels.textures, header({ stage: 'bake' }));
+  const grass = createGrass(gl, levels.textures, header({ stage: 'bake' }), levels.material);
+  let grassOn = false; // the land names `material: 'grass'` somewhere
   const veil = createVeil(gl);
   const passes = createPasses(gl);
   const gov = createGovernor(gl, TOUCH, () => {
@@ -174,6 +186,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     const landmarks = [peak(sv, sea), ...lakes(sv, sea)].filter((p) => p !== null);
     const at = placeOf(config.place, landmarks);
     notes.length = 0;
+    grassOn = JSON.stringify(land).includes('"material":"grass"');
     notes.push(...levels.bake(land, [at.x, at.z]).notes); // the bake's notes are the survey's, and the levels' own
     if (at.name === 'peak') {
       // the drawn summit: the highest texel of the finest level within ~30 m, now that the levels are baked round the peak
@@ -252,7 +265,10 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, w, h);
     }
-    passes.time('land', () => mesh.draw(frame, sky));
+    passes.time('land', () => {
+      mesh.draw(frame, sky);
+      if (grassOn) grass.draw(mesh.centre, gov.knobs.grass, sky.ambient, sky.cube);
+    });
     passes.time('fall', () => fall.draw(frame));
     if (wet) passes.time('veil', () => veil.end(frame));
     passes.done();

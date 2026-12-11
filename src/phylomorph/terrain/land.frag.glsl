@@ -5,19 +5,19 @@ in float vA;
 in vec3 vP;
 uniform vec2 uOrg;
 uniform sampler2D uAmb; // the sky's light, 3x1 linear: sky, ground, horizon (from the sky cube's coarse mips)
-uniform vec3 uMats[3]; // the scene's materials as linear albedo: soil, rock, snow (materials.ts)
+uniform vec3 uMats[4]; // the scene's materials as linear albedo: soil, rock, snow, grass (materials.ts)
 out vec4 o;
 
 vec4 grab(int k, vec2 xz, float footprint) {
   return lv(k, (xz - uOrg) / EXT[k] + 0.5, max(0.0, log2(footprint * SRES[k] / EXT[k])));
 }
-// the material texture: x the relief (the slope variance of the bumps the level could not show, a fourth root), y the rock's coverage, z the snow's (soil the rest); mips average them.
+// the material texture: x the relief (the slope variance of the bumps the level could not show, a fourth root), y the rock's coverage, z the snow's, w the grass's (soil the rest); mips average them.
 // Blended between levels as the shade is
-vec3 materialAt(int k, vec2 xz, float footprint, float m) {
-  vec3 r = textureLod(uM, vec3((xz - uOrg) / EXT[k] + 0.5, float(k)), max(0.0, log2(footprint * MAT_RES / EXT[k]))).xyz;
+vec4 materialAt(int k, vec2 xz, float footprint, float m) {
+  vec4 r = textureLod(uM, vec3((xz - uOrg) / EXT[k] + 0.5, float(k)), max(0.0, log2(footprint * MAT_RES / EXT[k])));
   if (k < NL - 1) {
     float w = smoothstep(0.3 * EXT[k], 0.45 * EXT[k], m);
-    if (w > 0.0) r = mix(r, textureLod(uM, vec3((xz - uOrg) / EXT[k + 1] + 0.5, float(k + 1)), max(0.0, log2(footprint * MAT_RES / EXT[k + 1]))).xyz, w);
+    if (w > 0.0) r = mix(r, textureLod(uM, vec3((xz - uOrg) / EXT[k + 1] + 0.5, float(k + 1)), max(0.0, log2(footprint * MAT_RES / EXT[k + 1]))), w);
   }
   return r;
 }
@@ -38,6 +38,8 @@ float lit(vec3 n, vec3 l, vec3 v, float var) {
   float shadow = 0.4 * exp(-te * te / (var + 1e-3));
   return diff * (1.0 - shadow);
 }
+float vh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vtone(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(vh(i), vh(i + vec2(1, 0)), f.x), mix(vh(i + vec2(0, 1)), vh(i + vec2(1)), f.x), f.y); }
 void main() {
   if (vA < 0.0) discard; // under the water's surface (lowered by the same curve): the water covers it
   float footprint = length(fwidth(vXZ));
@@ -52,10 +54,11 @@ void main() {
   }
   vec3 n = vec3(s.x, sqrt(max(0.0, 1.0 - s.x * s.x - s.y * s.y)), s.y);
   n = normalize(n);
-  vec3 mt = materialAt(k, vXZ, footprint, m);
+  vec4 mt = materialAt(k, vXZ, footprint, m);
   float rel = 4.0 * mt.x * mt.x * mt.x * mt.x;
-  vec2 cov = clamp(mt.yz, 0.0, 1.0); cov /= max(1.0, cov.x + cov.y);
-  vec3 alb = uMats[0] * (1.0 - cov.x - cov.y) + uMats[1] * cov.x + uMats[2] * cov.y; // what the ground is: coverage times the scene's colours
+  vec3 cov = clamp(mt.yzw, 0.0, 1.0); cov /= max(1.0, cov.x + cov.y + cov.z);
+  vec3 grassTone = uMats[3] * (0.75 + 0.5 * vtone(vXZ * 0.35) * (0.6 + 0.4 * vtone(vXZ * 0.021))); // a meadow is not one green: patches of a few metres and of tens
+  vec3 alb = uMats[0] * (1.0 - cov.x - cov.y - cov.z) + uMats[1] * cov.x + uMats[2] * cov.y + grassTone * cov.z; // what the ground is: coverage times the scene's colours
   float sun = lit(n, uSun, normalize(-vP), rel) * s.z, cav = s.w;
   float sky = 0.5 + 0.5 * n.y, skyAO = 0.75 + 0.35 * cav;
   vec3 fillDir = normalize(vec3(-uSun.x, 0.4, -uSun.z));

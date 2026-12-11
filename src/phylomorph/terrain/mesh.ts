@@ -248,6 +248,10 @@ export function createMesh(
   let centre: [number, number] = [0, 0]; // the rings' and the levels' centre: under the eye, or from Above where it looks
   return {
     tris,
+    /** the rings' and the levels' centre */
+    get centre(): [number, number] {
+      return centre;
+    },
     /** the triangles the last land draw sent (the wedges in view of the whole mesh's `tris`) */
     get drawn() {
       return drawn;

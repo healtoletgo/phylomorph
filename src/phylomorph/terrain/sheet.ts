@@ -737,6 +737,13 @@ export function createSheet(page: Page) {
         '.',
       ),
       para(
+        'The grass blades follow ',
+        link('Quick_Grass', 'https://github.com/simondevyoutube/Quick_Grass'),
+        ' by SimonDev, ',
+        link('MIT', 'https://github.com/simondevyoutube/Quick_Grass/blob/main/LICENSE'),
+        '.',
+      ),
+      para(
         'The stars are from the ',
         link('HYG database', 'https://github.com/astronexus/HYG-Database'),
         ' (Hipparcos, Yale Bright Star and Gliese catalogues, compiled by David Nash), ',

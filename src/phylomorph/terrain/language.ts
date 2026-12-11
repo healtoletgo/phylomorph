@@ -306,7 +306,7 @@ export const OPS = {
 } as const satisfies Record<string, OpDef>;
 
 /** what the ground is: a step's `material` is one of these words (an empty land is soil); the scene's `materials` table (materials.ts) gives each its colour */
-export const MATERIALS = ['soil', 'rock', 'snow'] as const;
+export const MATERIALS = ['soil', 'rock', 'snow', 'grass'] as const;
 export type MaterialName = (typeof MATERIALS)[number];
 export const isMaterial = (x: unknown): x is MaterialName => MATERIALS.includes(x as MaterialName);
 

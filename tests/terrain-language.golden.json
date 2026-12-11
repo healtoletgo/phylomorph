@@ -189,7 +189,7 @@
       ],
       "reach": 258,
       "passes": 11,
-      "hash": "808ddcd2458bb9ea41486b0bba84aafd522c7a84"
+      "hash": "6bc8fdd91e9386512913bb4b450b83adebeba099"
     }
   },
   "preset: Hill in the middle of an ocean": {
@@ -903,6 +903,22 @@
         },
         {
           "op": "replace",
+          "slope": 90,
+          "height": -4000,
+          "softness": 0.01,
+          "how": "sum",
+          "with": [
+            [
+              {
+                "op": "flat",
+                "level": 0,
+                "material": "grass"
+              }
+            ]
+          ]
+        },
+        {
+          "op": "replace",
           "slope": 30,
           "height": 8000,
           "softness": 0.2,
@@ -971,9 +987,9 @@
         "tail: the noise of seed 11 (120 m down to 7.5 m) is the land's last step summed under a mask: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m)",
         "tail: the cells of seed 3 (1.5 m down to 0.75 m) is summed where the land is steep or high: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m), where the level above is steep or high"
       ],
-      "reach": 872,
-      "passes": 13,
-      "hash": "9c6e6aff077a7ba87b833ccf347982f3bc88a0be"
+      "reach": 962,
+      "passes": 15,
+      "hash": "b8ab3ede43c75b057dae49bff6b6220bd33c1458"
     }
   },
   "OLD0": {

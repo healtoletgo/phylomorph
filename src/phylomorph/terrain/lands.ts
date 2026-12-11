@@ -155,6 +155,15 @@ const FIELD: Step[] = [
 ];
 /** snow on the peaks from 2300 m up: snowfields, not a cap */
 const HIGH_SNOW: Step = { ...SNOW, height: 2300, softness: 0.5 };
+/** the meadow's ground is grass: a land of grass at height 0 summed in by a height test that is true everywhere; the rock and the snow after it cover their own (one step: the land reads at most 16 earlier passes) */
+const GRASS: Step = {
+  op: 'replace',
+  slope: 90,
+  height: -4000,
+  softness: 0.01,
+  how: 'sum',
+  with: [{ op: 'flat', level: 0, material: 'grass' }],
+};
 /** the meadow's near relief: smooth swell, noise of 1 m at 220 m over four octaves, fading out by 1.3 km */
 const FINE: Step = {
   op: 'union',
@@ -178,7 +187,7 @@ const MEADOW_PRESET: Preset = {
   name: 'Meadow below the peaks',
   config: {
     version: 6,
-    land: [...FIELD, { op: 'union', how: 'max', softness: 0.05, lands: [RIDGE, RANGE] }, FINE, ROCK, HIGH_SNOW],
+    land: [...FIELD, { op: 'union', how: 'max', softness: 0.05, lands: [RIDGE, RANGE] }, FINE, GRASS, ROCK, HIGH_SNOW],
     sea: -100,
     // sun 10 degrees right of ahead at 36 degrees up, a few cumulus, 300 km visibility, the view tilted up 12 degrees
     sky: { weather: { clouds: { cumulus: 0.12 }, windSpeed: 3, visibility: 300 } },
