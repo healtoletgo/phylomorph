@@ -193,18 +193,18 @@ const FINE: Step = {
 };
 const hillOn = (ground: Step[]): Step[] => [...ground, { op: 'union', how: 'sum', softness: 0, lands: HILL }];
 
-/** the river's course: in from the far end through a pass (157.5 degrees, 9 km out), across the meadow, round the front of the hill the view stands on at 190 m (outside the foot of the hill and the hillocks), and out through the pass at the other end (337.5 degrees); it wanders 230 m either side of a smooth curve through these, in bends of 1300 m, and not at all at a point */
+/** the river's course: in from the far end through a pass (157.5 degrees, 9 km out), across the meadow and through the gap between the hills at 900 m (the hills stand every 45 degrees from 0: the gaps are at 22.5 + 45 k), round the front of the hill the view stands on at 190 m (outside the foot of the hill and the hillocks), and out through the next gap and the pass at the other end (337.5 degrees); it wanders 230 m either side of a smooth curve through these, in bends of 1300 m, and not at all at a point */
 const RIVER: Step = {
   op: 'path',
   seed: 5,
   points: [
     { distance: 9000, angle: 157.5 },
     { distance: 4500, angle: 160 },
-    { distance: 1800, angle: 175 },
+    { distance: 900, angle: 157.5 },
     { distance: 190, angle: 200 },
     { distance: 190, angle: 245 },
     { distance: 190, angle: 290 },
-    { distance: 1800, angle: 330 },
+    { distance: 900, angle: 337.5 },
     { distance: 9000, angle: 337.5 },
   ],
   scale: 1300,
@@ -216,8 +216,28 @@ const passed = (land: Step[]): Step[] => [
   { op: 'carve', depth: 1, with: [{ ...RIVER, radius: 1500, height: 4000 }] },
   { op: 'union', how: 'max', softness: 0, lands: [[{ op: 'flat', level: MEADOW }]] },
 ];
-/** the channel: a trench 16 m deep, some 140 m across at the sea's level, along the course; the sea, 2.2 m below the meadow, fills it */
-const CHANNEL: Step = { op: 'carve', depth: 1, with: [{ ...RIVER, radius: 90, height: 16 }] };
+/** the channel: a trench cut into the meadow along the course, not laid on it, to a level bed (a river's water is level, so its trench is cut to a level, not to a depth under the ground).
+ * The land is the lowest of itself and a channel land: a level bed 4 m below the meadow's 0 out to 14.4 m either side of the course, walls rising from it over 9.6 m to 4 m (about 47 degrees
+ * at the water, 51 where they meet the meadow: bare, the meadow's rock takes slopes over 30), and outside the corridor a land rising to 8 km (inside it 10 m down, under the bed), so nothing but
+ * the channel is cut; softly (1 m), for a rounded lip. The sea, 2.2 m below the meadow, stands in it some 35 m wide, under banks about 2 m high */
+const CHANNEL: Step = {
+  op: 'union',
+  how: 'min',
+  softness: 1,
+  lands: [
+    [
+      { op: 'flat', level: 4 },
+      { op: 'carve', depth: 1, with: [{ ...RIVER, radius: 24, falloff: 0.4, height: 8 }] },
+      {
+        op: 'union',
+        how: 'max',
+        softness: 0,
+        lands: [[{ op: 'flat', level: 8000 }, { op: 'carve', depth: 1, with: [{ ...RIVER, radius: 60, falloff: 0.6, height: 8010 }] }]],
+      },
+    ],
+  ],
+};
+
 
 /** the meadow: a reference alpine scene rebuilt from its measured angles (Shawn, 2026-12-10) */
 const MEADOW_PRESET: Preset = {

@@ -146,7 +146,7 @@ export const OPS = {
     seeded: true,
     by: 'ours, after Catmull and Rom',
     link: '',
-    help: "A smooth curve through the places you give (2 to 8, each by distance and angle like a cone), height (m) along it and falling to 0 at radius (m) from it: a river's course, or the pass it runs through. Between the places it wanders sideways by amplitude (m), in bends scale (m) long, and not at all at a place: the places pin the course. Carve it to cut a valley.",
+    help: "A smooth curve through the places you give (2 to 8, each by distance and angle like a cone), height (m) along it and falling to 0 at radius (m) from it, the fall taking falloff of the radius (as an island's): a river's course, or the pass it runs through. Between the places it wanders sideways by amplitude (m), in bends scale (m) long, and not at all at a place: the places pin the course. Carve it to cut a valley.",
     params: [
       points('points', 'points (2 to 8)', 2, 8, [
         { distance: 0, angle: 0 },
@@ -156,6 +156,7 @@ export const OPS = {
       metres('scale', 'scale (length of a bend, m)', 600, 10, 5000, 10),
       metres('amplitude', 'amplitude (sideways wander, m)', 0, 0, 1000, 5),
       num('height', 'height (m)', 1, 0.01, 6000, 0.01),
+      num('falloff', 'falloff', 1, 0.05, 1, 0.01),
     ],
   },
   cells: {
@@ -439,7 +440,7 @@ export function say(st: Step): string {
       return `Island ${n('radius')} radius, ${n('height')} high, falloff ${n('falloff')}, ${out()}`;
     case 'path': {
       const k = pointsOf(st, OPS.path.params[0]).length;
-      return `Path through ${k} point${k === 1 ? '' : 's'}, ${n('radius')} radius, ${n('height')} high, wandering ${n('amplitude')} in bends of ${n('scale')}`;
+      return `Path through ${k} point${k === 1 ? '' : 's'}, ${n('radius')} radius, ${n('height')} high${val('falloff') < 1 ? `, falloff ${n('falloff')}` : ''}, wandering ${n('amplitude')} in bends of ${n('scale')}`;
     }
     case 'cells':
       return `Cells (${w('mode')}) ${n('scale')} across, ${n('height')} high${val('octaves') > 1 ? `, ${n('octaves')} octaves` : ''}`;

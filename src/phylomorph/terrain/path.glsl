@@ -1,6 +1,6 @@
 // path.glsl: our own. A path of land: `height` (m) along a smooth curve through the placed points, falling (smoothly) to 0 at `radius` (m) from it. The curve is centripetal Catmull-Rom through every point;
-// it wanders sideways by `amplitude` (m), in bends `scale` (m) long, weighted to 0 at every point and largest midway between them. Uniforms uV, in params order: the number of points, radius, scale, amplitude,
-// height; the seed at 10; the points (x, z in m) from 16 on, two each (up to 8: the array is 32 long).
+// the fall takes `falloff` of the radius, as an island's (1: all of it; less: a flat top, then the fall). It wanders sideways by `amplitude` (m), in bends `scale` (m) long, weighted to 0 at every
+// point and largest midway between them. Uniforms uV, in params order: the number of points, radius, scale, amplitude, height, falloff; the seed at 10; the points (x, z in m) from 16 on, two each (up to 8: the array is 32 long).
 vec2 pathPoint(int i) { return vec2(uV[16 + 2 * i], uV[17 + 2 * i]); }
 // the curve between p1 and p2 at u (0..1), its neighbours p0 and p3 (Barry and Goldman's form of the centripetal spline)
 vec2 pathCurve(vec2 p0, vec2 p1, vec2 p2, vec2 p3, float u) {
@@ -32,6 +32,5 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     }
     along += chord;
   }
-  float t = clamp(1.0 - best / uV[1], 0.0, 1.0);
-  fragColor = vec4(t * t * (3.0 - 2.0 * t) * uV[4], 0.0, 0.0, 1.0);
+  fragColor = vec4((1.0 - smoothstep(uV[1] * (1.0 - uV[5]), uV[1], best)) * uV[4], 0.0, 0.0, 1.0);
 }
