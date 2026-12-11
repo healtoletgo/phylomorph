@@ -9,6 +9,7 @@ import { createMoon } from './moon.ts';
 import { complete } from './problems.ts';
 import { CUBE_FACE_CAMERAS } from './sky/camera.ts';
 import { createSkyRenderer } from './sky/renderer.ts';
+import { createCloudShadow } from './sky/shadow.ts';
 import { createSkyState, type SkyConfig, type SkyState } from './skystate.ts';
 import { createStars } from './stars.ts';
 
@@ -89,6 +90,7 @@ export function createSky(
   );
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); // the library sets 1 for its noise textures
   const state = createSkyState(); // resolved once in set()
+  const shadow = createCloudShadow(gl, r.noise); // the clouds' shadows on the ground (sky/shadow.ts)
   const stars = createStars(gl, onStars, part);
   const moon = createMoon(gl, onStars); // its map arriving asks for a frame as a catalogue does
   const starCam = [0, 0, 1, 1]; // yaw, pitch, fov, aspect of the last frame's sky target: the water projects the reflected ray with it
@@ -230,6 +232,17 @@ export function createSky(
     get starCam(): number[] {
       return starCam;
     },
+    /** the clouds' shadow map for this frame's eye (made again if the clouds, sun or eye moved enough), its layers' numbers into `out`, bound for the land, water and blades (sky/shadow.ts) */
+    shadow(eye: [number, number, number], above: number, out: number[]) {
+      shadow.update(state.current, state.drift.wind, state.drift.evolution, eye, above, out);
+    },
+    /** how many times the shadow map has been made, and the CPU ms of the last (for checks) */
+    shadowStats: () => ({ made: shadow.made, ms: shadow.ms }),
+    /** the shadow map's layer, 256 x 256 bytes (a read for checks only) */
+    shadowMap: (k: number) => shadow.read(k),
+    /** ms to make the clouds' shadow map once, the GPU finished (0: none wanted now) */
+    shadowCost: (eye: [number, number, number], above: number) =>
+      shadow.cost(state.current, state.drift.wind, state.drift.evolution, eye, above),
     /** the state, as it is now: the sun's light and the water read it */
     current: state.current,
     /** a new sky or hour (call when either changed): resolved here once, and there at once */

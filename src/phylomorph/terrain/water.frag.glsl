@@ -67,7 +67,7 @@ void main() {
   if (uSunVis > 0.0) { // the key light's image, scattered into a path by the slopes
     float ang = acos(clamp(dot(r, uSun), -1.0, 1.0));
     float core = clamp(exp(-ang * ang * 9000.0) * 2.2, 0.0, 1.0);
-    mir += uSunCol * (core * 1.2 + exp(-ang * 4.0) * 0.05) * uSunVis;
+    mir += uSunCol * (core * 1.2 + exp(-ang * 4.0) * 0.05) * uSunVis * cloudSun(vec3(vXZ.x, uEyeY + vP.y, vXZ.y)); // the glint is the sun the clouds let through here
   }
   float cosT = clamp(dot(v, n), 0.0, 1.0);
   float f1 = 1.0 - cosT, f2 = f1 * f1;

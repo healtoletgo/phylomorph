@@ -41,6 +41,7 @@ import sun from './pass/sun.glsl';
 import velum from './pass/velum.glsl';
 import volume from './pass/volume.glsl';
 import rainbow from './rainbow.glsl';
+import shadow from './shadow.glsl';
 import stars from './stars.glsl';
 import { PROFILE_ROW, PROFILE_SAMPLES, SKIRT_TURRETS, TOWER_TURRETS, TURRET_ROWS, TURRET_SLOTS } from './turrets.ts';
 
@@ -139,3 +140,6 @@ export function fragment(mask: string | null, storm: boolean): string {
   }
   return `#version 300 es\n${storm ? '#define FEAT_CB\n#define FEAT_CBVOL\n' : ''}${TABLES}${src}`;
 }
+
+/** the shadow map's fragment shader (shadow.glsl): the sky's own cloud functions and nothing of its lighting or passes */
+export const SHADOW_FRAGMENT = `#version 300 es\n${[header, basics, noise, camera, clouds, genera, shadow].join('\n')}`;

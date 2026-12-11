@@ -12,6 +12,7 @@ import meadow from './meadow.glsl';
 import resolved from './resolved.glsl';
 import { FAR_FROM, shadeRes } from './shade.ts';
 import { basics, noise, stars } from './sky/shader.ts';
+import { SHADOW_UNIT } from './sky/shadow.ts';
 import waterFrag from './water.frag.glsl';
 import wind from './wind.glsl';
 
@@ -245,10 +246,12 @@ export function createMesh(
   gl.uniform1i(u('uM'), MATERIAL);
   gl.uniform1i(u('uAmb'), AMB);
   gl.uniform1i(u('uCube'), CUBE);
+  gl.uniform1i(u('uShadow'), SHADOW_UNIT);
   gl.uniform1f(u('uRmax'), R_MAX);
   gl.useProgram(wprog);
   gl.uniform1i(uw('uAmb'), AMB);
   gl.uniform1i(uw('uCube'), CUBE);
+  gl.uniform1i(uw('uShadow'), SHADOW_UNIT);
   gl.uniform1i(uw('u_noise'), 12);
   gl.uniform1i(uw('uStars'), 13);
   gl.uniform1f(uw('uRmax'), R_MAX);

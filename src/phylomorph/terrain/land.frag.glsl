@@ -100,7 +100,7 @@ void main() {
   vec3 alb = uMats[0] * (1.0 - cov.x - cov.y - cov.z) + uMats[1] * cov.x + uMats[2] * cov.y + mix(floorCol, grassTone, open) * cov.z; // what the ground is: coverage times the scene's colours
   float sunGround = lit(n, uSun, vv, rel);
   if (cov.z > 0.0) sunGround = mix(sunGround, meadowSun(n, uSun, vv, bend) * 1.25, cov.z); // the grass is the blades, lit as the blades are, averaged over their azimuths
-  float sun = sunGround * s.z + trans * s.z, cav = s.w;
+  float sun = (sunGround * s.z + trans * s.z) * cloudSun(vec3(vXZ.x, uEyeY + vP.y, vXZ.y)), cav = s.w; // and the sun the clouds let through
   float sky = 0.5 + 0.5 * n.y, skyAO = 0.75 + 0.35 * cav;
   vec3 fillDir = normalize(vec3(-uSun.x, 0.4, -uSun.z));
   float fill = max(dot(n, fillDir), 0.0);

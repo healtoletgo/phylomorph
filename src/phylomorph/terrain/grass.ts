@@ -10,6 +10,7 @@ import landVert from './land.vert.glsl';
 import { LEVELS } from './levels.ts';
 import { materialColours } from './materials.ts';
 import meadow from './meadow.glsl';
+import { SHADOW_UNIT } from './sky/shadow.ts';
 import wind from './wind.glsl';
 
 const NL = LEVELS.length;
@@ -94,6 +95,7 @@ export function createGrass(
   );
   gl.uniform1i(u('uAmb'), AMB);
   gl.uniform1i(u('uCube'), CUBE);
+  gl.uniform1i(u('uShadow'), SHADOW_UNIT);
   gl.uniform1i(u('uM'), MAT);
   gl.uniform1f(u('uRmax'), 300000);
   const empty = gl.createVertexArray();

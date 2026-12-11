@@ -5,6 +5,7 @@ void main() {
   vec3 n = normalize(vN);
   vec3 v = normalize(-vP);
   float sun = max(dot(n, uSun), 0.0) + 0.5 * pow(max(dot(-v, uSun), 0.0), 3.0) * vT * vF; // and the sun through the blade, toward the eye
+  sun *= cloudSun(vec3(uEyeXZ.x + vP.x, uEyeY + vP.y, uEyeXZ.y + vP.z)); // and what the clouds let through
   float sky = 0.5 + 0.5 * n.y, ao = mix(mix(0.4, 1.0, vT), 0.85, 1.0 - vF);
   vec3 fillDir = normalize(vec3(-uSun.x, 0.4, -uSun.z));
   float fill = max(dot(n, fillDir), 0.0);

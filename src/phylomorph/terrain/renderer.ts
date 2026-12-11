@@ -263,6 +263,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     }
     const sea = last?.sea ?? 0;
     aim(frame, view, eye, w, h, t, sea, gov.knobs.fall);
+    passes.time('shadow', () => sky.shadow(eye, eye[1] - Math.max(0, sea), frame.shadow)); // the clouds' shadows, before the block that carries their place
     frameBlock(gl).upload(frame); // the one block land, water, fall and veil read
     // with rain or snow the land goes to a target first, then to the canvas with the veil over it
     const wet = frame.rain > 0.001 || frame.snow > 0.001;
@@ -464,10 +465,12 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     },
     /** the sky's state now (the sun's and moon's bearings and heights) */
     skyNow: () => sky.current,
+    /** the clouds' shadow map's layer (0 near, 1 far) as bytes (a read for checks only) */
+    shadowMap: (k: number) => Array.from(sky.shadowMap(k)),
     /** the land's three ambient colours, linear: sky, ground, horizon (a read for checks only) */
     ambient: () => sky.ambientColours(),
     /** ms per frame, median of n, each read back so the GPU has finished */
-    perf(n = 30): { draw: number; sky: number; cube: number; grassVertices: number } {
+    perf(n = 30): { draw: number; sky: number; cube: number; shadow: number; grassVertices: number } {
       const px = new Uint8Array(4);
       const med = (f: () => void) => {
         const t: number[] = [];
@@ -486,7 +489,13 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
         sky.scale = gov.knobs.sky;
         sky.draw(view, eye[1] - Math.max(0, last?.sea ?? 0));
       });
-      return { draw: all, sky: only, cube: sky.cubeCost(), grassVertices: grass.invocations };
+      return {
+        draw: all,
+        sky: only,
+        cube: sky.cubeCost(),
+        shadow: sky.shadowCost(eye, eye[1] - Math.max(0, last?.sea ?? 0)),
+        grassVertices: grass.invocations,
+      };
     },
     /** GPU memory in MB by part (what we allocate: the default framebuffer's colour and depth, the levels, the shade, the mesh's vertex and index buffers and the veil's target, the sky's target and cube); the survey is CPU memory; particles are drawn from instance ids and hold none */
     mem(): Record<string, number> {

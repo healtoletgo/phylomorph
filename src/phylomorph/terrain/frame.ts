@@ -31,6 +31,7 @@ export type Frame = Air & {
   px: number; // radians per pixel
   density: number; // the governor's share of the rain and snow maxima, 0..1
   light: Light;
+  shadow: number[]; // the clouds' shadow map's near and far layers (centre x, z, side, strength; centre x, z, side, 0), set a frame by sky.shadow
 };
 
 export const createFrame = (light: Light, air: Air): Frame => ({
@@ -50,6 +51,7 @@ export const createFrame = (light: Light, air: Air): Frame => ({
   px: 0,
   density: 1,
   light,
+  shadow: [0, 0, 1, 0, 0, 0, 1, 0],
 });
 
 /** the camera and clock of this frame: the view (degrees) from the eye, at `t` seconds, on a picture `w` by `h` pixels */
@@ -108,6 +110,8 @@ export const FRAME_GLSL = `layout(std140) uniform Frame {
   vec2 uEyeXZ; float uSeedL; float uWind; // where the eye is over the land
   float uCover, uBortle, uMilkyWay, uStarF;
   float uDay, uSunVis, uRain, uSnow;
+  vec4 uShadowN; // the clouds' shadow map (sky/shadow.ts), its near layer: centre x, z (world), side, and the strength 0..1 (0: none)
+  vec4 uShadowF; // and its far layer: centre x, z, side
 };
 `;
 
@@ -117,7 +121,7 @@ export function withFrame(src: string, name: string): string {
   return src.replace('//#frame', FRAME_GLSL);
 }
 
-const FLOATS = 36; // 9 vec4s, std140
+const FLOATS = 44; // 11 vec4s, std140
 const BINDING = 0;
 
 type FrameBlock = { upload: (f: Frame) => void; attach: (p: WebGLProgram, name: string) => void };
@@ -162,6 +166,7 @@ export function frameBlock(gl: WebGL2RenderingContext): FrameBlock {
       d[33] = f.sunVis;
       d[34] = f.rain;
       d[35] = f.snow;
+      d.set(f.shadow, 36);
       gl.bindBuffer(gl.UNIFORM_BUFFER, buf);
       gl.bufferSubData(gl.UNIFORM_BUFFER, 0, d);
     },

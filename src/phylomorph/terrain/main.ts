@@ -426,6 +426,7 @@ w['__go'] = (label: string) => build({ place: label });
 w['__sheet'] = (n: number) => sheet.detent(n);
 w['__sky'] = (sky: Config['sky']) => apply({ sky });
 w['__ambient'] = () => r.ambient();
+w['__shadowMap'] = (k: number) => r.shadowMap(k);
 w['__tris'] = () => r.tris;
 w['__time'] = (h: number) => apply({ time: h });
 w['__when'] = (p: { lat?: number; date?: string; journey?: number }) => apply(p);

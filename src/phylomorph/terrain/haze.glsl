@@ -37,3 +37,18 @@ vec3 weathered(vec3 col, vec3 vP, vec3 flashAdd) {
   col += flashAdd;
   return mix(col, hor + FLASH * flashOf() * 0.35, hazeAmt(hazeLength(vP))); // a flash lights the air too
 }
+// The sun's direct light the clouds let through at a world point P (x, height, z), from the clouds' shadow map (sky/shadow.ts): 1 in the clear, less in a cloud's shadow.
+// The key light's colour is already dimmed by the cover (sky/lights.ts, 1 - 0.75 cover: the mean of what a sky of that cover lets through), so the map's value is taken against
+// that mean (`dim`): a gap in the clouds shows the sun at the clear sky's strength, a shadow dark, and the ground on the whole the mean as before. Outside the map it is the mean,
+// so nothing steps at its edge, and under a full overcast (uSunVis 0) it is 1: the sky's dimming alone, no pattern.
+uniform highp sampler2DArray uShadow;
+float cloudSun(vec3 P) {
+  if (uShadowN.w <= 0.0) return 1.0;
+  vec2 q = P.xz - uSun.xz / max(uSun.y, 0.05) * (P.y - uEyeY); // along the sun's ray to the map's plane, the eye's level
+  float dim = max(1.0 - 0.75 * uCover, 0.25);
+  vec2 un = (q - uShadowN.xy) / uShadowN.z + 0.5, uf = (q - uShadowF.xy) / uShadowF.z + 0.5;
+  float mn = max(abs(un.x - 0.5), abs(un.y - 0.5)), mf = max(abs(uf.x - 0.5), abs(uf.y - 0.5));
+  float t = mix(dim, texture(uShadow, vec3(uf, 1.0)).r, 1.0 - smoothstep(0.38, 0.5, mf));
+  if (mn < 0.5) t = mix(t, texture(uShadow, vec3(un, 0.0)).r, 1.0 - smoothstep(0.35, 0.5, mn));
+  return mix(1.0, t / dim, uShadowN.w * uSunVis);
+}
