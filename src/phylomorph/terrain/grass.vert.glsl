@@ -64,7 +64,7 @@ void main() {
   vec3 q = p - eye;
   if (dot(n, q) > 0.0) n = -n; // two-sided: the face turned to the eye
   vN = normalize(mix(vec3(0.0, 1.0, 0.0), n, 0.4));
-  vec3 baseCol = vec3(0.022, 0.06, 0.012), tipCol = vec3(0.13, 0.21, 0.045);
+  vec3 baseCol = vec3(0.04, 0.072, 0.011), tipCol = vec3(0.22, 0.25, 0.04); // yellowish green, as materials.ts grass
   float tone = (0.7 + 0.5 * r.w) * (0.8 + 0.4 * vnoise(xz * 0.35));
   float straw = 0.6 * smoothstep(0.62, 0.85, vnoise(xz * 0.0113 + 7.3)); // the dry patches of the land's colour (land.frag.glsl)
   vec3 green = mix(baseCol, tipCol, t * t);
