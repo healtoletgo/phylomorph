@@ -253,8 +253,8 @@ const MEADOW_PRESET: Preset = {
       ...FIELD,
       { op: 'union', how: 'max', softness: 0.05, lands: [passed(RIDGE), passed(RANGE)] },
       FINE,
-      CHANNEL,
       GRASS,
+      CHANNEL, // after the grass: where the channel wins its soil does, so the river's bed, banks and lip are earth, not grass (Shawn)
       MEADOW_ROCK,
       HIGH_SNOW,
     ],

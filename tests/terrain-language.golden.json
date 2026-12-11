@@ -1006,6 +1006,22 @@
           ]
         },
         {
+          "op": "replace",
+          "slope": 90,
+          "height": -4000,
+          "softness": 0.01,
+          "how": "sum",
+          "with": [
+            [
+              {
+                "op": "flat",
+                "level": 0,
+                "material": "grass"
+              }
+            ]
+          ]
+        },
+        {
           "op": "union",
           "how": "min",
           "softness": 1,
@@ -1443,22 +1459,6 @@
         },
         {
           "op": "replace",
-          "slope": 90,
-          "height": -4000,
-          "softness": 0.01,
-          "how": "sum",
-          "with": [
-            [
-              {
-                "op": "flat",
-                "level": 0,
-                "material": "grass"
-              }
-            ]
-          ]
-        },
-        {
-          "op": "replace",
           "slope": 30,
           "height": 400,
           "softness": 0.2,
@@ -1530,7 +1530,7 @@
       ],
       "reach": 710,
       "passes": 15,
-      "hash": "9608cf0dfa6c21dc848149f45d1ebef63b7ccd42"
+      "hash": "8f6f6849d711e6557ec76789da7a257deed615eb"
     }
   },
   "preset: Hill in the middle of mountains": {
