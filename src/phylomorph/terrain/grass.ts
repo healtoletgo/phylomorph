@@ -102,10 +102,10 @@ export function createGrass(
   return {
     /** vertex invocations of the last frame's blades */
     invocations: 0,
-    /** the knob as drawn this frame (it eases toward `knob`); call once a frame, before the land is drawn */
-    ease(knob: number) {
-      const now = performance.now();
-      eased = eased < 0 ? knob : knob + (eased - knob) * Math.exp(-(now - at) / 250);
+    /** the knob as drawn this frame (it eases toward `knob`) at the frame's clock `t` (s: the page's, so a pinned clock pins the ease too); call once a frame, before the land is drawn */
+    ease(knob: number, t: number) {
+      const now = t * 1000;
+      eased = eased < 0 ? knob : knob + (eased - knob) * Math.exp(-Math.max(0, now - at) / 250);
       at = now;
       return Math.abs(eased - knob) < 0.002 ? knob : eased;
     },

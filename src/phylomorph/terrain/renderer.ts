@@ -271,7 +271,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
       }
     }
     passes.time('land', () => {
-      const gs = grassOn ? grass.ease(gov.knobs.grass) : 0;
+      const gs = grassOn ? grass.ease(gov.knobs.grass, t) : 0;
       mesh.setGrass(gs);
       mesh.draw(frame, sky);
       if (grassOn) grass.draw(mesh.centre, gs, frame, sky.ambient, sky.cube);
