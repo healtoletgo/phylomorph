@@ -16,7 +16,8 @@ const BLADES = 5; // a tuft; the same as the shader's
 const VERTS = 15; // a blade's five triangles
 export const GRASS_SPAN = 36; // metres across the grid at the knob's top (224 cells); a lower knob keeps the cell's size and so shrinks the span
 const CELL = GRASS_SPAN / 224;
-export const FAR_CELL = 1.4; // the far tier: tufts 1.4 m apart, wider and taller blades, out to 100 m at the knob's top
+export const FAR_CELL = 2; // the far tier: tufts 2 m apart (each FAR_BLADES thin blades fanned from one base, taller than the near ones), out to 100 m at the knob's top
+const FAR_BLADES = 10;
 const FAR_FROM = 160; // the knob below which the far tier is dropped first
 
 export function createGrass(
@@ -70,16 +71,24 @@ export function createGrass(
       gl.activeTexture(gl.TEXTURE0);
       gl.uniform3fv(u('uGrass'), materialColours().slice(9, 12));
       gl.uniform2f(u('uOrg'), centre[0], centre[1]);
-      const tier = (n: number, cell: number, fadeFrom: number, grown: number, wide: number, tall: number) => {
+      const tier = (
+        n: number,
+        cell: number,
+        fadeFrom: number,
+        grown: number,
+        wide: number,
+        tall: number,
+        blades: number,
+      ) => {
         gl.uniform1f(u('uCell'), cell);
         gl.uniform1f(u('uGrid'), n);
         gl.uniform1f(u('uRange'), 0.5 * n * cell);
         gl.uniform4f(u('uTier'), fadeFrom, grown, wide, tall);
-        gl.drawArraysInstanced(gl.TRIANGLES, 0, BLADES * VERTS, n * n);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, blades * VERTS, n * n);
       };
-      tier(cells, CELL, 0.15, 0, 1, 1);
+      tier(cells, CELL, 0.15, 0, 1, 1, BLADES);
       // the same blades again, coarser: they grow in as the near ones shrink and shrink to the land's colour at their own range
-      if (cells >= FAR_FROM) tier(Math.floor(cells * 0.64), FAR_CELL, 0.4, 0.4 * cells * CELL, 3, 1.5);
+      if (cells >= FAR_FROM) tier(Math.floor(cells * 0.45), FAR_CELL, 0.4, 0.4 * cells * CELL, 1, 1.5, FAR_BLADES);
       gl.bindVertexArray(null);
     },
   };
