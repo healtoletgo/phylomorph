@@ -95,7 +95,7 @@ void main() {
     grassTone *= mix(vec3(1.0), MD_TIP_LIFT, clamp(0.4 * pow(1.0 - nvb, 2.0) + 0.5 * max(pg, 0.0), 0.0, 1.0)); // a grazing view sees the upper blades: the tip colour (meadow.glsl), and more of it in a gust
     grassTone *= 1.0 + 0.25 * max(pg, 0.0) - 0.3 * max(-pg, 0.0);
     int msteps = int(mix(0.0, 16.0, smoothstep(0.35, 0.9, uGrassS)) + 0.5);
-    floorCol = meadowCanopy(vXZ, normalize(vP), n, pat, bend, resolved(0.015, footprint), msteps, CANOPY_AVG);
+    floorCol = meadowCanopy(vXZ, normalize(vP), n, pat, bend, resolved(0.015, footprint), msteps, CANOPY_AVG, uMats[0]);
     trans = 0.5 * pow(max(dot(-vv, uSun), 0.0), 3.0) * (1.0 - nv) * cov.z * open; // the sun through the blades, toward the eye, as the blades have it
   }
   vec3 alb = uMats[0] * (1.0 - cov.x - cov.y - cov.z) + uMats[1] * cov.x + uMats[2] * cov.y + mix(floorCol, grassTone, open) * cov.z; // what the ground is: coverage times the scene's colours

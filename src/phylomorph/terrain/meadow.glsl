@@ -50,15 +50,20 @@ const vec3 CANOPY_AVG = vec3(0.075, 0.1, 0.04);
 // The canopy's inside, for the land where the blades are not all drawn (or between those that are): the view ray marched through a world-fixed field of thin blades (three to a 7 cm cell, each its own height under the patches' tall,
 // its section a thin ribbon narrowing to nothing at its tip, so a ray meets a blade's side, never a top), leaning along a smooth field. A gap between near blades shows more blades lower and darker, never the earth.
 // `xz` is where the ray meets the ground, `dir` the ray's direction (eye to ground), `up` the ground's normal, `pat` the patches, `bend` the wind's bend here (meadowBend), `res` how much of a blade's width the pixel resolves, `steps` the march's longest (the governor's tier; 0: the average).
-// A blade is coloured by the hit's height over its own height, shaded by the canopy above; a miss, and the footprint's average, is `avg`, the deepest canopy.
-vec3 meadowCanopy(vec2 xz, vec3 dir, vec3 up, vec3 pat, vec2 bend, float res, int steps, vec3 avg) {
+// A blade is coloured by the hit's height over its own height, shaded by the canopy above; the footprint's average is `avg`, the deepest canopy. A ray that reaches the ground between the blades
+// meets the earth (`earth`, the scene's soil: clods and a little straw litter, in the canopy's shade), but only looking nearly straight down (within about 20 to 40 degrees); at any other angle
+// the blades hide it, so there the miss is the deepest canopy, as before. The march itself is resolved only a few metres from the eye, so the earth is seen only there.
+vec3 meadowCanopy(vec2 xz, vec3 dir, vec3 up, vec3 pat, vec2 bend, float res, int steps, vec3 avg, vec3 earth) {
   if (steps <= 0 || res <= 0.0) return avg;
   float top = 0.62 * pat.z;
   float tPer = 1.0 / max(-dot(dir, up), 0.12); // ray length per metre of height over the plane
   vec2 lean = bend + (vec2(mdN(xz * 1.7 + 3.1), mdN(xz * 1.7 + 11.7)) - 0.5) * 0.9; // the lean field: how far a tip stands off its base, per metre of height at its square: the wind's bend (`bend`, meadowBend) and a static jitter
   float travel = length(dir.xz) * tPer * top; // the ray's horizontal run through the canopy: stepped by a fraction of the blade spacing
   int n = min(steps, 4 + int(travel / 0.01));
-  vec3 col = avg * 0.8;
+  float down = smoothstep(0.75, 0.95, -dot(dir, up)); // how straight down the eye looks
+  vec3 ground = earth * (0.55 + 0.7 * mdN(xz * 40.0)) * (0.75 + 0.5 * mdN(xz * 9.0 + 4.1)); // clods of a couple of centimetres on lumps of ten
+  ground = mix(ground, meadowBladeCol(0.2, 1.0) * 0.8, step(0.82, mdN(xz * 25.0 + 9.7)) * 0.7); // straw litter: old blades lying on the earth
+  vec3 col = mix(avg * 0.8, ground * 0.5, down); // the canopy's shade on the earth
   for (int i = 0; i < 16; i++) {
     if (i >= n) break;
     float u = 1.0 - (float(i) + 0.5) / float(n); // height in the canopy (1 top, 0 ground)
