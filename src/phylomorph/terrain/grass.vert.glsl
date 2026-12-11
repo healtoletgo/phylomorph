@@ -17,8 +17,6 @@ uvec4 pcg4(uvec4 v) {
   v.x += v.y * v.w; v.y += v.z * v.x; v.z += v.x * v.y; v.w += v.y * v.z;
   return v;
 }
-float hv(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float vnoise(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(hv(i), hv(i + vec2(1, 0)), f.x), mix(hv(i + vec2(0, 1)), hv(i + vec2(1)), f.x), f.y); }
 // the grass's coverage at a place: the finest material level that holds it
 float coverAt(vec2 xz) {
   vec2 d = abs(xz - uOrg);
@@ -70,13 +68,14 @@ void main() {
   W = min(max(W, px), H / mix(15.0, 6.0, smoothstep(3.0, 12.0, dist))) * taperW;
   float a = 6.2831853 * s.x;
   vec2 face = vec2(cos(a), sin(a)), across = vec2(-face.y, face.x);
-  // wind: a direction that drifts slowly and gusts that travel across the meadow
-  float wd = 6.2831853 * vnoise(xz * 0.02 + vec2(0.03, 0.01) * uT);
-  vec2 wdir = vec2(cos(wd), sin(wd));
-  float gust = vnoise(xz * 0.18 - wdir * uT * (0.6 + 2.0 * uWind));
+  // wind: the meadow's bend here (meadow.glsl: one wind for the clouds, the canopy and the far land), mostly what a blade leans along, a little its own facing; calm air leaves each blade its own lean
+  vec2 bend = meadowBend(xz, 0.0);
   float lenF = clamp(H / 0.45, 0.6, 1.7); // longer blades lean and arch more
-  float lean = lenF * (0.12 + 0.5 * s.z) * 0.8 + (0.1 + 0.7 * uWind) * (0.35 + gust) + 0.04 * sin(uT * 3.1 + 40.0 * s.x) * (0.3 + uWind);
-  vec2 ldir = normalize(mix(face, wdir, 0.4) + 1e-4); // each blade of a tuft leans its own way, the wind's a part of it
+  float own = lenF * (0.12 + 0.5 * s.z) * 0.8;
+  vec2 Lv = mix(face * own, bend * lenF + face * (0.25 * own), 0.8 * smoothstep(0.0, 0.25, uWind));
+  float flutter = 0.04 * sin(uT * 3.1 + 40.0 * s.x) * (0.3 + uWind);
+  float lean = length(Lv) + flutter;
+  vec2 ldir = normalize(Lv + 1e-4);
   vec2 vd = normalize(-rel + 1e-4);
   float vdn = abs(dot(face, vd));
   float thick = pow(1.0 - vdn, 4.0) * smoothstep(0.0, 0.2, vdn); // an edge-on blade is widened toward the camera, as Quick_Grass does
@@ -88,11 +87,9 @@ void main() {
   vec3 q = p - eye;
   if (dot(n, q) > 0.0) n = -n; // two-sided: the face turned to the eye
   vN = normalize(mix(vec3(0.0, 1.0, 0.0), n, 0.4));
-  vec3 baseCol = MD_BASE, tipCol = MD_TIP; // yellow green, lighter at the tip (meadow.glsl)
-  float tone = (0.75 + 0.45 * r.w) * (0.8 + 0.4 * vnoise(xz * 0.35));
+  float tone = (0.75 + 0.45 * r.w) * (0.8 + 0.4 * meadowGrain(xz, 0.0));
   float tm = mix(0.33, t * t, smoothstep(0.0, 1.0, share)); // thinned out, a blade is the aggregate's colour all along: its tip is no brighter than the land's material there
-  vec3 green = mix(baseCol, tipCol, tm);
-  vec3 bc = mix(green, mix(baseCol * vec3(2.0, 1.4, 1.7), tipCol * vec3(2.0, 1.15, 1.7), tm), 0.4 * pat.y) * tone; // the dry patches of the land's colour (meadow.glsl)
+  vec3 bc = meadowBladeCol(tm, pat.y) * tone; // the blades' colours and the dry patches (meadow.glsl)
   vF = 1.0;
   vCol = bc;
   vT = t;

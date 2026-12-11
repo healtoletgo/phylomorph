@@ -58,15 +58,17 @@ void main() {
   float rel = 4.0 * mt.x * mt.x * mt.x * mt.x;
   vec3 cov = clamp(mt.yzw, 0.0, 1.0); cov /= max(1.0, cov.x + cov.y + cov.z);
   // a meadow is not one green: lush and dry patches of tens of metres (two greens and a straw tint), a little darker in the hollows, a fine grain of a few metres that the distance averages away
-  float gf = mix(vtone(vXZ * 0.35), 0.5, smoothstep(0.5, 3.0, footprint));
+  float gf = meadowGrain(vXZ, footprint);
   vec3 pat = meadowPatch(vXZ);
   vec3 grassTone = meadowTone(pat, uMats[3]) * (0.9 + 0.2 * gf) * (0.75 + 0.25 * clamp(s.w, 0.0, 1.0));
   vec3 vv = normalize(-vP);
+  vec2 bend = vec2(0.0); // the wind's bend of the blades here (meadow.glsl), as the blades and the canopy have it; set where there is grass
   float nv = clamp(dot(normalize(n), vv), 0.0, 1.0); // how much ground the view can see between the blades: grazing hides the gaps
   float trans = 0.0;
   vec3 floorCol = CANOPY_AVG; // below the blades: the canopy's inside (meadow.glsl), never the earth
   float open = 1.0 - meadowShare(length(vP)); // the share of the blades not drawn as geometry here: the material is what they would have been, and below the drawn ones it is the dark ground between them
   if (cov.z > 0.0) {
+    bend = meadowBend(vXZ, footprint);
     // tussocks: the gradient (both axes) of two isotropic bump octaves, 1.5 m and 4 m, each shown only as far as the footprint resolves it: hummocks with a lit and a shaded side
     vec2 tg = vec2(0.0);
     for (int i = 0; i < 2; i++) {
@@ -86,14 +88,15 @@ void main() {
     if (gr < 0.0) gr *= mix(0.2, 1.0, nv * nv); // dark gaps show only where the view looks down into them
     grassTone *= max(0.7, 1.0 + 1.4 * gr) * vec3(0.9, 0.96, 1.08); // and the blades' aggregate, a little less red and gold than the colour alone
     grassTone = mix(grassTone, grassTone * vec3(1.3, 1.3, 1.0), smoothstep(0.1, 0.35, gr) * 0.5); // lit tips
-    grassTone *= mix(vec3(1.0), MD_TIP_LIFT, 0.4 * pow(1.0 - nv, 2.0)); // a grazing view sees the upper blades: the tip colour (meadow.glsl)
+    float nvb = clamp(nv - 0.35 * dot(vec3(bend.x, 0.0, bend.y), vv), 0.0, 1.0); // blades bent toward the eye show their tips more, bent away less
+    grassTone *= mix(vec3(1.0), MD_TIP_LIFT, 0.4 * pow(1.0 - nvb, 2.0)); // a grazing view sees the upper blades: the tip colour (meadow.glsl)
     int msteps = int(mix(0.0, 16.0, smoothstep(0.35, 0.9, uGrassS)) + 0.5);
-    floorCol = meadowCanopy(vXZ, normalize(vP), n, pat, resolved(0.015, footprint), msteps, CANOPY_AVG);
+    floorCol = meadowCanopy(vXZ, normalize(vP), n, pat, bend, resolved(0.015, footprint), msteps, CANOPY_AVG);
     trans = 0.5 * pow(max(dot(-vv, uSun), 0.0), 3.0) * (1.0 - nv) * cov.z * open; // the sun through the blades, toward the eye, as the blades have it
   }
   vec3 alb = uMats[0] * (1.0 - cov.x - cov.y - cov.z) + uMats[1] * cov.x + uMats[2] * cov.y + mix(floorCol, grassTone, open) * cov.z; // what the ground is: coverage times the scene's colours
   float sunGround = lit(n, uSun, vv, rel);
-  if (cov.z > 0.0) sunGround = mix(sunGround, meadowSun(n, uSun, vv) * 1.25, cov.z); // the grass is the blades, lit as the blades are, averaged over their azimuths
+  if (cov.z > 0.0) sunGround = mix(sunGround, meadowSun(n, uSun, vv, bend) * 1.25, cov.z); // the grass is the blades, lit as the blades are, averaged over their azimuths
   float sun = sunGround * s.z + trans * s.z, cav = s.w;
   float sky = 0.5 + 0.5 * n.y, skyAO = 0.75 + 0.35 * cav;
   vec3 fillDir = normalize(vec3(-uSun.x, 0.4, -uSun.z));

@@ -13,6 +13,7 @@ import resolved from './resolved.glsl';
 import { FAR_FROM, shadeRes } from './shade.ts';
 import { basics, noise, stars } from './sky/shader.ts';
 import waterFrag from './water.frag.glsl';
+import wind from './wind.glsl';
 
 /** the bands: segments round, and the radius where it hands over to the next. The cell is a fixed share of its distance (2 pi / n) from INNER out; the first band is thin and starts at the eye */
 const BANDS = [
@@ -108,13 +109,13 @@ export function createMesh(
   const prog = program(
     gl,
     header({ stage: 'vertex' }) + vert,
-    header({ stage: 'fragment' }) + haze + resolved + meadow + frag,
+    header({ stage: 'fragment' }) + haze + resolved + wind + meadow + frag,
     'land',
   );
   const wprog = program(
     gl,
     header({ stage: 'vertex', water: true }) + vert,
-    header({ stage: 'fragment', water: true }) + haze + basics + noise + stars + waterFrag,
+    header({ stage: 'fragment', water: true }) + haze + basics + noise + stars + wind + waterFrag,
     'water',
   );
   const uw = locations(gl, wprog);

@@ -6,6 +6,7 @@ import landVert from './land.vert.glsl';
 import { TOUCH } from './math.ts';
 import frag from './particles.frag.glsl';
 import vert from './particles.vert.glsl';
+import wind from './wind.glsl';
 
 /** the tier's maxima as the first terrain page's top tier (10000 and 1200); a touch device its middle (5000 and 600) */
 const PART_MAX = TOUCH ? 5000 : 10000;
@@ -17,7 +18,7 @@ export function createParticles(gl: WebGL2RenderingContext, textures: WebGLTextu
     const defs = `#define NOMAIN\n${splash ? '#define SPLASH\n' : ''}`;
     const p = program(
       gl,
-      bakeHeader + defs + landVert + vert,
+      bakeHeader + defs + landVert + wind + vert,
       `#version 300 es\nprecision highp float;\n${splash ? '#define SPLASH\n' : ''}${frag}`,
       name,
     );

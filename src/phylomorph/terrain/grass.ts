@@ -10,6 +10,7 @@ import landVert from './land.vert.glsl';
 import { LEVELS } from './levels.ts';
 import { materialColours } from './materials.ts';
 import meadow from './meadow.glsl';
+import wind from './wind.glsl';
 
 const NL = LEVELS.length;
 type V3 = [number, number, number];
@@ -77,7 +78,7 @@ export function createGrass(
 ) {
   const p = program(
     gl,
-    `${bakeHeader}#define NOMAIN\n${landVert}${meadow}${vert}`,
+    `${bakeHeader}#define NOMAIN\n${landVert}${wind}${meadow}${vert}`,
     `#version 300 es\nprecision highp float; precision highp int; precision highp sampler2D;\n${FRAME_GLSL}${haze}\n${frag}`,
     'grass',
   );

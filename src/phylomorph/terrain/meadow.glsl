@@ -5,6 +5,11 @@ float mdN(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); r
 vec3 meadowPatch(vec2 xz) {
   return vec3(smoothstep(0.3, 0.7, mdN(xz * 0.031)), smoothstep(0.62, 0.85, mdN(xz * 0.0113 + 7.3)), 0.6 + 0.8 * mdN(xz * 0.07));
 }
+// The blades' response to the wind (wind.glsl): where their tips are pushed, as a vector (direction times amount; 0 in calm air), one field for the blades (grass.vert.glsl), the canopy march (below) and the land's material (land.frag.glsl).
+// `fp` is the footprint in metres (0 for a blade).
+vec2 meadowBend(vec2 xz, float fp) { return windDir(xz) * (uWind * (0.2 + 1.2 * windGust(xz, fp))); }
+// the fine grain of the blades' tone (a few blades to a few metres), averaged to its mean as the footprint grows
+float meadowGrain(vec2 xz, float fp) { return mix(mdN(xz * 0.35), 0.5, smoothstep(0.5, 3.0, fp)); }
 // the colour of the grass ground for the patches `p` and the scene's grass albedo: two greens and a straw tint
 vec3 meadowTone(vec3 p, vec3 grass) {
   vec3 gGreen = mix(grass * vec3(1.0, 1.05, 0.85), grass * vec3(0.8, 1.25, 0.75), p.x);
@@ -15,13 +20,18 @@ vec3 meadowTone(vec3 p, vec3 grass) {
 const vec3 MD_BASE = vec3(0.154, 0.2, 0.028), MD_TIP = vec3(0.66, 0.665, 0.098);
 // how much lighter the tips are than the blades' average colour: what a grazing view sees
 const vec3 MD_TIP_LIFT = MD_TIP / mix(MD_BASE, MD_TIP, 0.33);
-// The blades' light averaged over their azimuths (grass.vert.glsl: vN = normalize(mix(up, bladeNormal, 0.4)), the blade normal leaning 0.3 up and two-sided, the face turned to the eye), for ground normal `up`, sun `sun`, direction to the eye `v`.
-float meadowSun(vec3 up, vec3 sun, vec3 v) {
+// a blade's colour at height share `tm` (0 base, 1 tip) with the straw patch `dry`: the one place the blades' green and straw are mixed (grass.vert.glsl and the canopy march)
+vec3 meadowBladeCol(float tm, float dry) {
+  return mix(mix(MD_BASE, MD_TIP, tm), mix(MD_BASE * vec3(2.0, 1.4, 1.7), MD_TIP * vec3(2.0, 1.15, 1.7), tm), 0.4 * dry);
+}
+// The blades' light averaged over their azimuths, the blades leaning by `bend` (meadowBend: a downwind face turns down, an upwind face up) (grass.vert.glsl: vN = normalize(mix(up, bladeNormal, 0.4)), the blade normal leaning 0.3 up and two-sided, the face turned to the eye), for ground normal `up`, sun `sun`, direction to the eye `v`.
+float meadowSun(vec3 up, vec3 sun, vec3 v, vec2 bend) {
   vec3 t1 = normalize(cross(up, abs(up.z) < 0.9 ? vec3(0, 0, 1) : vec3(1, 0, 0))), t2 = cross(up, t1);
   float acc = 0.0;
   for (int i = 0; i < 6; i++) {
     float a = 1.0471976 * float(i);
-    vec3 bn = normalize(cos(a) * t1 + sin(a) * t2 + 0.3 * up);
+    vec3 ring = cos(a) * t1 + sin(a) * t2;
+    vec3 bn = normalize(ring + up * (0.3 - dot(ring, vec3(bend.x, 0.0, bend.y))));
     if (dot(bn, v) < 0.0) bn = -bn;
     acc += max(dot(normalize(mix(up, bn, 0.4)), sun), 0.0);
   }
@@ -38,13 +48,13 @@ float meadowShare(float d) { return uGrassS / (1.0 + max(0.0, d - 6.0) / 5.0) * 
 const vec3 CANOPY_AVG = vec3(0.075, 0.1, 0.04);
 // The canopy's inside, for the land where the blades are not all drawn (or between those that are): the view ray marched through a world-fixed field of thin blades (three to a 7 cm cell, each its own height under the patches' tall,
 // its section a thin ribbon narrowing to nothing at its tip, so a ray meets a blade's side, never a top), leaning along a smooth field. A gap between near blades shows more blades lower and darker, never the earth.
-// `xz` is where the ray meets the ground, `dir` the ray's direction (eye to ground), `up` the ground's normal, `pat` the patches, `res` how much of a blade's width the pixel resolves, `steps` the march's longest (the governor's tier; 0: the average).
+// `xz` is where the ray meets the ground, `dir` the ray's direction (eye to ground), `up` the ground's normal, `pat` the patches, `bend` the wind's bend here (meadowBend), `res` how much of a blade's width the pixel resolves, `steps` the march's longest (the governor's tier; 0: the average).
 // A blade is coloured by the hit's height over its own height, shaded by the canopy above; a miss, and the footprint's average, is `avg`, the deepest canopy.
-vec3 meadowCanopy(vec2 xz, vec3 dir, vec3 up, vec3 pat, float res, int steps, vec3 avg) {
+vec3 meadowCanopy(vec2 xz, vec3 dir, vec3 up, vec3 pat, vec2 bend, float res, int steps, vec3 avg) {
   if (steps <= 0 || res <= 0.0) return avg;
   float top = 0.62 * pat.z;
   float tPer = 1.0 / max(-dot(dir, up), 0.12); // ray length per metre of height over the plane
-  vec2 lean = (vec2(mdN(xz * 1.7 + 3.1), mdN(xz * 1.7 + 11.7)) - 0.5) * 0.9; // the lean field: how far a tip stands off its base, per metre of height at its square
+  vec2 lean = bend + (vec2(mdN(xz * 1.7 + 3.1), mdN(xz * 1.7 + 11.7)) - 0.5) * 0.9; // the lean field: how far a tip stands off its base, per metre of height at its square: the wind's bend (`bend`, meadowBend) and a static jitter
   float travel = length(dir.xz) * tPer * top; // the ray's horizontal run through the canopy: stepped by a fraction of the blade spacing
   int n = min(steps, 4 + int(travel / 0.01));
   vec3 col = avg * 0.8;
@@ -65,8 +75,7 @@ vec3 meadowCanopy(vec2 xz, vec3 dir, vec3 up, vec3 pat, float res, int steps, ve
       float k = 1.0 - ub;
       vec2 e = vec2(dot(d, face) / (0.016 * k + 1e-4), dot(d, vec2(-face.y, face.x)) / (0.004 * k + 1e-4));
       if (dot(e, e) < 1.0) {
-        vec3 g = mix(MD_BASE, MD_TIP, ub * ub);
-        g = mix(g, mix(MD_BASE * vec3(2.0, 1.4, 1.7), MD_TIP * vec3(2.0, 1.15, 1.7), ub * ub), 0.4 * pat.y) * (0.75 + 0.45 * r.x);
+        vec3 g = meadowBladeCol(ub * ub, pat.y) * (0.75 + 0.45 * r.x);
         col = g * exp(-1.6 * (1.0 - u)); // the canopy's own shade above it
         hit = true;
         break;

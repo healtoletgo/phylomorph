@@ -42,13 +42,13 @@ void main() {
     vec3 w = uEye + dir * r; w.y += H * (0.5 - fract(s.y + fl * uT / H)) ;
     vA = exp(-uFogK * r); float px = uPx * r;
     vec3 pos;
-    if (uRainMode > 0.5) { float wu = 0.8 * px, L = 7.0 * px, u = c.y * 0.5 + 0.5; pos = w - vec3(lean() * 0.3, 1.0, 0.0) * (L * u) + uRight * c.x * wu; vA *= 0.5 * (1.0 - 0.7 * u); vQ = vec2(c.x, 0.0); }
+    if (uRainMode > 0.5) { float wu = 0.8 * px, L = 7.0 * px, u = c.y * 0.5 + 0.5; pos = w + vec3(WIND_DIR.x * lean() * 0.3, -1.0, WIND_DIR.y * lean() * 0.3) * (L * u) + uRight * c.x * wu; vA *= 0.5 * (1.0 - 0.7 * u); vQ = vec2(c.x, 0.0); }
     else { pos = w + (uRight * c.x + uUp * c.y) * 1.1 * px; vA *= 0.8; vS = 0.0; }
     gl_Position = project(pos); return;
   }
   float fall = uRainMode > 0.5 ? 9.0 * (0.85 + 0.3 * s.z) : 0.9 + 0.7 * s.z;
   float ln = uRainMode > 0.5 ? lean() : 1.4 * pow(clamp(uWind, 0.0, 1.0), 1.3);
-  vec3 vel = vec3(-fall * ln, -fall, 0.0);
+  vec3 vel = vec3(WIND_DIR.x * fall * ln, -fall, WIND_DIR.y * fall * ln); // the rain and snow fall downwind (wind.glsl), as the clouds drift
   vec3 p = s * B + vel * uT;
   if (uRainMode < 0.5) { float ph = uT * (0.5 + s.x) + s.y * 6.2832; p.x += 0.5 * sin(ph); p.z += 0.5 * cos(ph * 0.83 + s.z * 6.2832); p.y += 0.12 * sin(ph * 2.1); }
   vec3 rel = mod(p - uEye, B) - 0.5 * B;

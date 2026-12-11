@@ -40,7 +40,9 @@ void main() {
   vec2 wp = vXZ / EYEH;
   float dist = length(vP) / EYEH;
   float t = uT;
-  vec2 wdir = normalize(vec2(-1.0, -0.15));
+  vec2 wdir = WIND_DIR; // the scene's wind (wind.glsl): the way the clouds drift
+  float gust = windGust(vXZ, length(fwidth(vXZ))); // the same gusts the meadow shows as sheen: cat's paws, patches of rougher water running downwind
+  float gk = 1.0 + 1.6 * (gust - 0.5) * smoothstep(0.0, 0.3, uWind);
   vec2 wperp = vec2(-wdir.y, wdir.x);
   vec2 slope = vec2(0.0);
   float sw = 0.4 * (1.0 - smoothstep(200.0, 600.0, dist));
@@ -48,7 +50,7 @@ void main() {
   slope += waveSlope(wp, (wdir * 0.94 + wperp * 0.34) * 0.233, 0.30 * sw, 1.1996, t);
   slope += waveSlope(wp, (wdir * 0.88 - wperp * 0.48) * 0.105, 0.50 * sw, 0.8008, t);
   float chb = max(0.35 + 0.65 * uWind, 0.35 + 0.9 * uRain);
-  float ch = chb * (1.0 - smoothstep(20.0, 60.0, dist));
+  float ch = chb * gk * (1.0 - smoothstep(20.0, 60.0, dist));
   float crest = 0.0;
   if (ch > 0.001) {
     vec3 c = waveSlopeHeight(wp, (wdir * 0.62 + wperp * 0.78) * 2.09, 0.030 * ch, 3.580, t)
@@ -74,7 +76,7 @@ void main() {
   vec3 deep = mix(vec3(0.010, 0.016, 0.022), vec3(0.030, 0.105, 0.145), uDay);
   deep = mix(deep, mix(vec3(0.012, 0.014, 0.017), vec3(0.085, 0.095, 0.105), uDay), clamp(uRain * 1.2, 0.0, 0.8));
   vec3 lin = mix(deep, mir, fres);
-  float cov = min(3.84e-6 * pow(33.0 * pow(max(uWind, 0.0), 1.25), 3.41), 0.45);
+  float cov = min(3.84e-6 * pow(33.0 * pow(max(uWind, 0.0), 1.25), 3.41) * gk, 0.45);
   if (cov > 0.0005) {
     const float FLECK = 5.0;
     vec2 fp = wp - wdir * (t * 0.6);
