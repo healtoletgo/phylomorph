@@ -48,6 +48,9 @@
       --fg: #f3f6f9;
       --dim: rgba(243, 246, 249, 0.68);
       --acc: #f2c46d;
+      --logo-cream: #f5f1e6; /* the mark and wordmark, one set of colours for both themes */
+      --logo-green: #b6c98e;
+      --logo-gold: #d9a64a;
       --acc-ink: #2a1d05;
       --ground: #000; /* behind the scene and the sheet */
       --band: #0e1620; /* the compass band */
@@ -72,7 +75,10 @@
       --line: rgba(0, 0, 0, 0.16);
       --fg: #14202b;
       --dim: rgba(20, 32, 43, 0.7);
-      --acc: #8a5a00; /* the gold darkened: 5.6 to 1 on the glass */
+      --acc: #9a6400; /* saturated gold text: 4.7 to 1 on the glass */
+      --logo-cream: #3a7d12; /* letters and leaf, green: 4.8 to 1 */
+      --logo-green: #5f9e1f; /* 3.1 to 1 */
+      --logo-gold: #bd7f00; /* 3.2 to 1 */
       --acc-ink: #fff;
       --ground: #eef2f6;
       --band: #e9eef3;
@@ -83,10 +89,6 @@
       --bad-ink: #b3261e;
       --bad-wash: rgba(179, 38, 30, 0.14);
       --bad-chip: #8c1d17;
-    }
-    :root[data-theme="light"] .brand svg,
-    :root[data-theme="light"] .aboutbrand svg {
-      filter: brightness(0.3); /* the wordmark is cream: darkened for the light glass */
     }
     @media (pointer: coarse), (max-width: 699px) {
       :root {
