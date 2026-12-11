@@ -834,13 +834,75 @@ export function createSheet(page: Page) {
   let isOpen = false;
   let frac = DETENTS[0] ?? 0.5;
   const px = () => Math.round(innerHeight * frac);
+  // ---- the drawer's width: dragged at its left edge, kept in the browser ----
+  const MIN_WIDTH = 360;
+  const WIDTH_KEY = 'terrain.sheetWidth';
+  const widest = () => Math.max(MIN_WIDTH, Math.round(innerWidth * 0.6));
+  let width = MIN_WIDTH;
+  try {
+    const stored = localStorage.getItem(WIDTH_KEY);
+    if (stored !== null) {
+      const n = Number(stored);
+      if (Number.isFinite(n)) width = n;
+      else note(`the stored drawer width "${stored}" is not a number, so the default width is used`);
+    }
+  } catch (e) {
+    note(`the drawer width could not be read from the browser's storage, so the default is used: ${e}`);
+  }
+  const saveWidth = () => {
+    try {
+      localStorage.setItem(WIDTH_KEY, String(width));
+    } catch (e) {
+      note(`the drawer width could not be kept in the browser's storage: ${e}`);
+    }
+  };
   const apply = () => {
     document.body.classList.toggle('sheet-open', isOpen);
     const s = document.documentElement.style;
-    s.setProperty('--col', !phone.matches && isOpen ? '360px' : '0px');
+    const w = clamp(width, MIN_WIDTH, widest());
+    s.setProperty('--col', !phone.matches && isOpen ? `${w}px` : '0px');
+    sheet.style.width = phone.matches ? '' : `${w}px`;
     s.setProperty('--inset', phone.matches && isOpen ? `${px()}px` : '0px');
     sheet.style.height = phone.matches ? `${px()}px` : '';
   };
+  /** the one way the width changes (the drag, the arrow keys and the pictures use it) */
+  const setWidth = (w: number, keep = true) => {
+    width = clamp(Math.round(w), MIN_WIDTH, widest());
+    apply();
+    if (keep) saveWidth();
+  };
+  const edge = el('div', 'edge');
+  edge.tabIndex = 0;
+  edge.setAttribute('role', 'separator');
+  edge.setAttribute('aria-orientation', 'vertical');
+  edge.setAttribute('aria-label', 'drawer width');
+  edge.title = 'drag to widen';
+  edge.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    edge.setPointerCapture(e.pointerId);
+    edge.classList.add('dragging');
+  });
+  edge.addEventListener('pointermove', (e) => {
+    if (edge.hasPointerCapture(e.pointerId)) setWidth(innerWidth - e.clientX, false);
+  });
+  const endDrag = (e: PointerEvent) => {
+    if (!edge.hasPointerCapture(e.pointerId)) return;
+    edge.releasePointerCapture(e.pointerId);
+    edge.classList.remove('dragging');
+    saveWidth();
+  };
+  edge.addEventListener('pointerup', endDrag);
+  edge.addEventListener('pointercancel', endDrag);
+  edge.addEventListener('keydown', (e) => {
+    const d = e.key === 'ArrowLeft' ? 16 : e.key === 'ArrowRight' ? -16 : 0;
+    if (!d) return;
+    e.preventDefault();
+    setWidth(width + d);
+  });
+  sheet.append(edge);
+  addEventListener('resize', () => isOpen && apply());
+  (window as unknown as { setSheetWidth: typeof setWidth }).setSheetWidth = setWidth;
   const open = () => {
     isOpen = true;
     refreshAll();

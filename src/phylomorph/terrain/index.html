@@ -426,6 +426,31 @@
         transform 0.25s ease,
         visibility 0s 0.25s;
     }
+    #sheet .edge {
+      position: absolute;
+      z-index: 2;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: 7px;
+      cursor: ew-resize;
+      touch-action: none;
+    }
+    #sheet .edge::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: 1px;
+      background: currentColor;
+      opacity: 0;
+    }
+    #sheet .edge:hover::after,
+    #sheet .edge:focus-visible::after,
+    #sheet .edge.dragging::after {
+      opacity: 0.45;
+    }
     body.sheet-open #sheet {
       transform: none;
       visibility: visible;
@@ -1100,6 +1125,9 @@
           transform 0.25s ease,
           height 0.2s ease,
           visibility 0s 0.25s;
+      }
+      #sheet .edge {
+        display: none;
       }
       #sheet.drag {
         transition: none;
