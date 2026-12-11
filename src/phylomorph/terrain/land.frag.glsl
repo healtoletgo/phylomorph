@@ -68,7 +68,7 @@ void main() {
   vec3 floorCol = CANOPY_AVG; // below the blades: the canopy's inside (meadow.glsl), never the earth
   float open = 1.0 - meadowShare(length(vP)); // the share of the blades not drawn as geometry here: the material is what they would have been, and below the drawn ones it is the dark ground between them
   if (cov.z > 0.0) {
-    bend = meadowBend(vXZ, footprint);
+    bend = meadowBend(vXZ, fwidth(vXZ));
     // tussocks: the gradient (both axes) of two isotropic bump octaves, 1.5 m and 4 m, each shown only as far as the footprint resolves it: hummocks with a lit and a shaded side
     vec2 tg = vec2(0.0);
     for (int i = 0; i < 2; i++) {
@@ -89,7 +89,11 @@ void main() {
     grassTone *= max(0.7, 1.0 + 1.4 * gr) * vec3(0.9, 0.96, 1.08); // and the blades' aggregate, a little less red and gold than the colour alone
     grassTone = mix(grassTone, grassTone * vec3(1.3, 1.3, 1.0), smoothstep(0.1, 0.35, gr) * 0.5); // lit tips
     float nvb = clamp(nv - 0.35 * dot(vec3(bend.x, 0.0, bend.y), vv), 0.0, 1.0); // blades bent toward the eye show their tips more, bent away less
-    grassTone *= mix(vec3(1.0), MD_TIP_LIFT, 0.4 * pow(1.0 - nvb, 2.0)); // a grazing view sees the upper blades: the tip colour (meadow.glsl)
+    // a gust is seen in the colour, as in the blades: pressed over, a patch shows the blades' long, pale sides; standing up in a lull, more of the dark canopy between them. `pg` is the gust
+    // read back from the bend (meadowBend: uWind * (0.2 + 1.2 * gust)), -1 (lull) to 1 (gust), strongest at a grazing view, where the blades' sides fill the view
+    float pg = uWind > 0.01 ? clamp((length(bend) / uWind - 0.8) / 0.6, -1.0, 1.0) * smoothstep(0.05, 0.4, uWind) * (0.4 + 0.6 * (1.0 - nv)) : 0.0;
+    grassTone *= mix(vec3(1.0), MD_TIP_LIFT, clamp(0.4 * pow(1.0 - nvb, 2.0) + 0.5 * max(pg, 0.0), 0.0, 1.0)); // a grazing view sees the upper blades: the tip colour (meadow.glsl), and more of it in a gust
+    grassTone *= 1.0 + 0.25 * max(pg, 0.0) - 0.3 * max(-pg, 0.0);
     int msteps = int(mix(0.0, 16.0, smoothstep(0.35, 0.9, uGrassS)) + 0.5);
     floorCol = meadowCanopy(vXZ, normalize(vP), n, pat, bend, resolved(0.015, footprint), msteps, CANOPY_AVG);
     trans = 0.5 * pow(max(dot(-vv, uSun), 0.0), 3.0) * (1.0 - nv) * cov.z * open; // the sun through the blades, toward the eye, as the blades have it

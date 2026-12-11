@@ -35,7 +35,7 @@ void main() {
   float cd = length(cc);
   float slack = 1.5 * uCell;
   if (cd - slack > uRing.y || cd + slack < uRing.x || (cd > 2.0 * slack + 3.0 && dot(cc, uWedge.xy) < uWedge.z * cd)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-  vec4 r = vec4(pcg4(uvec4(uvec2(c), uint(blade), 17u))) / 4294967295.0; // jitter x, z; rank; shade
+  vec4 r = vec4(pcg4(uvec4(uvec2(c), uint(blade), 17u))) / 4294967295.0; // jitter x, z; cover; rank (and shade)
   vec4 s = vec4(pcg4(uvec4(uvec2(c), uint(blade), 91u))) / 4294967295.0; // facing, height, lean, width
   // blades grow in tufts of TUFT: a tuft's blades share one base point (its own number), a hand's breadth round it at most, and splay out from it
   vec4 tu = vec4(pcg4(uvec4(uvec2(c), uint(blade / TUFT), 5u))) / 4294967295.0;
@@ -56,7 +56,9 @@ void main() {
   float row = float(v / 2), side = float(v & 1), t = row / uSegs;
   vec3 pat = meadowPatch(xz);
   float tall = pat.z; // meadows are taller in places; a blade's height comes from this and its own number, never from its distance
-  float H = (0.29 + 0.52 * s.y) * tall; // long, about 1.3 times the first blades
+  // the tallest blades are thinned last (a grazing view sees the tops of the tallest; the short ones are the hidden ones): a blade's height is mostly its rank, low rank tall, so the rank stays
+  // uniform (the share kept is unchanged) and the height still comes only from the blade's own numbers, never from its distance
+  float H = (0.29 + 0.52 * mix(s.y, 1.0 - r.w, 0.7)) * tall; // long, about 1.3 times the first blades
   float px = uPx * dist; // metres a pixel spans here
   // narrow at the foot, widest a quarter to a third of the way up, then tapering to the tip
   float foot = uSegs > 2.5 ? 0.3 : (uSegs > 1.5 ? 0.6 : 1.0); // a coarse blade keeps a wider foot, to keep its area
@@ -69,7 +71,7 @@ void main() {
   float a = 6.2831853 * s.x;
   vec2 face = vec2(cos(a), sin(a)), across = vec2(-face.y, face.x);
   // wind: the meadow's bend here (meadow.glsl: one wind for the clouds, the canopy and the far land), mostly what a blade leans along, a little its own facing; calm air leaves each blade its own lean
-  vec2 bend = meadowBend(xz, 0.0);
+  vec2 bend = meadowBend(xz, vec2(0.0));
   float lenF = clamp(H / 0.45, 0.6, 1.7); // longer blades lean and arch more
   float own = lenF * (0.12 + 0.5 * s.z) * 0.8;
   vec2 Lv = mix(face * own, bend * lenF + face * (0.25 * own), 0.8 * smoothstep(0.0, 0.25, uWind));
@@ -87,7 +89,7 @@ void main() {
   vec3 q = p - eye;
   if (dot(n, q) > 0.0) n = -n; // two-sided: the face turned to the eye
   vN = normalize(mix(vec3(0.0, 1.0, 0.0), n, 0.4));
-  float tone = (0.75 + 0.45 * r.w) * (0.8 + 0.4 * meadowGrain(xz, 0.0));
+  float tone = (0.75 + 0.45 * fract(r.w * 61.7 + s.x)) * (0.8 + 0.4 * meadowGrain(xz, 0.0)); // its own shade, not its rank (the rank sets its height)
   float tm = mix(0.33, t * t, smoothstep(0.0, 1.0, share)); // thinned out, a blade is the aggregate's colour all along: its tip is no brighter than the land's material there
   vec3 bc = meadowBladeCol(tm, pat.y) * tone; // the blades' colours and the dry patches (meadow.glsl)
   vF = 1.0;

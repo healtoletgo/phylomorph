@@ -41,7 +41,7 @@ void main() {
   float dist = length(vP) / EYEH;
   float t = uT;
   vec2 wdir = WIND_DIR; // the scene's wind (wind.glsl): the way the clouds drift
-  float gust = windGust(vXZ, length(fwidth(vXZ))); // the same gusts the meadow shows as sheen: cat's paws, patches of rougher water running downwind
+  float gust = windGust(vXZ, fwidth(vXZ)); // the same gusts the meadow shows as sheen: cat's paws, patches of rougher water running downwind
   float gk = 1.0 + 1.6 * (gust - 0.5) * smoothstep(0.0, 0.3, uWind);
   vec2 wperp = vec2(-wdir.y, wdir.x);
   vec2 slope = vec2(0.0);

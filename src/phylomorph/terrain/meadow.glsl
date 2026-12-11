@@ -6,8 +6,8 @@ vec3 meadowPatch(vec2 xz) {
   return vec3(smoothstep(0.3, 0.7, mdN(xz * 0.031)), smoothstep(0.62, 0.85, mdN(xz * 0.0113 + 7.3)), 0.6 + 0.8 * mdN(xz * 0.07));
 }
 // The blades' response to the wind (wind.glsl): where their tips are pushed, as a vector (direction times amount; 0 in calm air), one field for the blades (grass.vert.glsl), the canopy march (below) and the land's material (land.frag.glsl).
-// `fp` is the footprint in metres (0 for a blade).
-vec2 meadowBend(vec2 xz, float fp) { return windDir(xz) * (uWind * (0.2 + 1.2 * windGust(xz, fp))); }
+// `fw` is the footprint in metres along x and z (windGust; 0 for a blade).
+vec2 meadowBend(vec2 xz, vec2 fw) { return windDir(xz) * (uWind * (0.2 + 1.2 * windGust(xz, fw))); }
 // the fine grain of the blades' tone (a few blades to a few metres), averaged to its mean as the footprint grows
 float meadowGrain(vec2 xz, float fp) { return mix(mdN(xz * 0.35), 0.5, smoothstep(0.5, 3.0, fp)); }
 // the colour of the grass ground for the patches `p` and the scene's grass albedo: two greens and a straw tint
@@ -24,14 +24,15 @@ const vec3 MD_TIP_LIFT = MD_TIP / mix(MD_BASE, MD_TIP, 0.33);
 vec3 meadowBladeCol(float tm, float dry) {
   return mix(mix(MD_BASE, MD_TIP, tm), mix(MD_BASE * vec3(2.0, 1.4, 1.7), MD_TIP * vec3(2.0, 1.15, 1.7), tm), 0.4 * dry);
 }
-// The blades' light averaged over their azimuths, the blades leaning by `bend` (meadowBend: a downwind face turns down, an upwind face up) (grass.vert.glsl: vN = normalize(mix(up, bladeNormal, 0.4)), the blade normal leaning 0.3 up and two-sided, the face turned to the eye), for ground normal `up`, sun `sun`, direction to the eye `v`.
+// The blades' light averaged over their azimuths, the blades leaning by `bend` (meadowBend), for ground normal `up`, sun `sun`, direction to the eye `v`. As grass.vert.glsl has it: vN = normalize(mix(up, bladeNormal, 0.4)),
+// the blade normal two-sided (the face turned to the eye) and tilted up 0.3 by the blades' own lean plus 0.45 per unit of the wind's (lean * t * 0.8 at the blade's middle), whichever way a face points.
 float meadowSun(vec3 up, vec3 sun, vec3 v, vec2 bend) {
   vec3 t1 = normalize(cross(up, abs(up.z) < 0.9 ? vec3(0, 0, 1) : vec3(1, 0, 0))), t2 = cross(up, t1);
   float acc = 0.0;
   for (int i = 0; i < 6; i++) {
     float a = 1.0471976 * float(i);
     vec3 ring = cos(a) * t1 + sin(a) * t2;
-    vec3 bn = normalize(ring + up * (0.3 - dot(ring, vec3(bend.x, 0.0, bend.y))));
+    vec3 bn = normalize(ring + up * (0.3 + 0.45 * length(bend)));
     if (dot(bn, v) < 0.0) bn = -bn;
     acc += max(dot(normalize(mix(up, bn, 0.4)), sun), 0.0);
   }
