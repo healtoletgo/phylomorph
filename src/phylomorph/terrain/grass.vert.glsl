@@ -3,6 +3,7 @@
 // toward the camera are after Quick_Grass by SimonDev (MIT), public/shaders/grass-lighting-model-vsh.glsl; rewritten here for the frame block, the level stack and the land's own light (see LICENSES.md).
 uniform highp sampler2DArray uM; // the material: A is the grass's coverage
 uniform float uGrid, uCell, uRange;
+uniform vec4 uTier; // a tier's: where its blades begin to shrink (a fraction of its range), where they have grown in (metres, 0 for the near tier), their width and height scale
 uniform vec3 uGrass; // the scene's grass albedo (materials.ts), which the last blades take on // cells a side, a cell's metres, where the blades have shrunk to nothing
 out vec3 vCol; out vec3 vN; out vec3 vP; out float vT; out float vF;
 const int BLADES = 5;
@@ -35,18 +36,19 @@ void main() {
   float dist = length(rel);
   float cov = coverAt(xz);
   float hg = Hat(xz, 0.05);
-  float fade = pow(1.0 - smoothstep(0.15 * uRange, uRange, dist), 1.5); // height and count run down over the whole range
+  float fade = pow(1.0 - smoothstep(uTier.x * uRange, uRange, dist), 1.5); // height and count run down over the range
+  float grow = uTier.y > 0.0 ? smoothstep(0.4 * uTier.y, uTier.y, dist) : 1.0; // the far tier grows in from nothing as the near one shrinks
   vec3 eye = vec3(uEyeXZ.x, uEyeY, uEyeXZ.y);
   vec3 base = vec3(xz.x, hg - 0.02, xz.y);
   vec3 pe = base - eye;
-  float keep = fade * 1.25; // the count thins toward the range's end, as the height shrinks
-  if (r.z > cov * 1.1 || r.w > keep || hg < uSea || fade <= 0.0 || dot(pe, uFwd) < -3.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  float keep = min(fade, grow) * 1.25; // the count thins toward the range's end, as the height shrinks
+  if (r.z > cov * 1.1 || r.w > keep || hg < uSea || fade * grow <= 0.0 || dot(pe, uFwd) < -3.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   int v = TRI[k];
   float row = float(v / 2), side = float(v & 1), t = row / 3.0;
   vec3 pat = meadowPatch(xz);
   float tall = pat.z; // meadows are taller in places
-  float H = (0.22 + 0.4 * s.y) * tall * fade;
-  float W = 0.052 * (0.7 + 0.6 * s.w) * (1.0 + 0.05 * dist) * (v == 6 ? 0.0 : 1.0 - 0.75 * t) * (0.5 + 0.5 * fade);
+  float H = (0.22 + 0.4 * s.y) * tall * fade * grow * uTier.w;
+  float W = 0.052 * (0.7 + 0.6 * s.w) * (1.0 + 0.05 * dist) * uTier.z * mix(0.4, 1.0, grow) * (v == 6 ? 0.0 : 1.0 - 0.75 * t) * (0.5 + 0.5 * fade);
   float a = 6.2831853 * s.x;
   vec2 face = vec2(cos(a), sin(a)), across = vec2(-face.y, face.x);
   // wind: a direction that drifts slowly and gusts that travel across the meadow
@@ -65,13 +67,13 @@ void main() {
   vec3 n = normalize(vec3(face.x, lean * t * 0.8, face.y));
   vec3 q = p - eye;
   if (dot(n, q) > 0.0) n = -n; // two-sided: the face turned to the eye
-  vN = normalize(mix(vec3(0.0, 1.0, 0.0), n, 0.4));
+  vN = normalize(mix(vec3(0.0, 1.0, 0.0), n, uTier.y > 0.0 ? 0.15 : 0.4));
   vec3 baseCol = MD_BASE, tipCol = MD_TIP; // yellow green, lighter at the tip (meadow.glsl)
   float tone = (0.75 + 0.45 * r.w) * (0.8 + 0.4 * vnoise(xz * 0.35));
   vec3 green = mix(baseCol, tipCol, t * t);
   vec3 bc = mix(green, mix(baseCol * vec3(2.0, 1.4, 1.7), tipCol * vec3(2.0, 1.15, 1.7), t * t), 0.4 * pat.y) * tone; // the dry patches of the land's colour (meadow.glsl)
   // as the blades shrink with distance they take on what the land shows beyond them (its colour, and no root shade)
-  vF = smoothstep(0.0, 0.7, fade);
+  vF = uTier.y > 0.0 ? 0.0 : smoothstep(0.0, 0.7, fade);
   vCol = mix(meadowTone(pat, uGrass) * (0.8 + 0.4 * vnoise(xz * 0.35)), bc, vF);
   vT = t;
   vP = q;

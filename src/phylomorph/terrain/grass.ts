@@ -16,6 +16,8 @@ const BLADES = 5; // a tuft; the same as the shader's
 const VERTS = 15; // a blade's five triangles
 export const GRASS_SPAN = 36; // metres across the grid at the knob's top (224 cells); a lower knob keeps the cell's size and so shrinks the span
 const CELL = GRASS_SPAN / 224;
+export const FAR_CELL = 1.4; // the far tier: tufts 1.4 m apart, wider and taller blades, out to 100 m at the knob's top
+const FAR_FROM = 160; // the knob below which the far tier is dropped first
 
 export function createGrass(
   gl: WebGL2RenderingContext,
@@ -42,7 +44,6 @@ export function createGrass(
   gl.uniform1i(u('uAmb'), AMB);
   gl.uniform1i(u('uCube'), CUBE);
   gl.uniform1i(u('uM'), MAT);
-  gl.uniform1f(u('uCell'), CELL);
   gl.uniform1f(u('uRmax'), 300000);
   const empty = gl.createVertexArray();
   return {
@@ -69,9 +70,16 @@ export function createGrass(
       gl.activeTexture(gl.TEXTURE0);
       gl.uniform3fv(u('uGrass'), materialColours().slice(9, 12));
       gl.uniform2f(u('uOrg'), centre[0], centre[1]);
-      gl.uniform1f(u('uGrid'), cells);
-      gl.uniform1f(u('uRange'), 0.5 * cells * CELL);
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, BLADES * VERTS, cells * cells);
+      const tier = (n: number, cell: number, fadeFrom: number, grown: number, wide: number, tall: number) => {
+        gl.uniform1f(u('uCell'), cell);
+        gl.uniform1f(u('uGrid'), n);
+        gl.uniform1f(u('uRange'), 0.5 * n * cell);
+        gl.uniform4f(u('uTier'), fadeFrom, grown, wide, tall);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, BLADES * VERTS, n * n);
+      };
+      tier(cells, CELL, 0.15, 0, 1, 1);
+      // the same blades again, coarser: they grow in as the near ones shrink and shrink to the land's colour at their own range
+      if (cells >= FAR_FROM) tier(Math.floor(cells * 0.64), FAR_CELL, 0.4, 0.4 * cells * CELL, 3, 1.5);
       gl.bindVertexArray(null);
     },
   };
