@@ -10,7 +10,7 @@ import landVert from './land.vert.glsl';
 import { LEVELS } from './levels.ts';
 
 const NL = LEVELS.length;
-const BLADES = 3; // a tuft; the same as the shader's
+const BLADES = 5; // a tuft; the same as the shader's
 const VERTS = 15; // a blade's five triangles
 export const GRASS_SPAN = 36; // metres across the grid at the knob's top (224 cells); a lower knob keeps the cell's size and so shrinks the span
 const CELL = GRASS_SPAN / 224;

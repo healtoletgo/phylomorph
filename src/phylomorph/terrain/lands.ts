@@ -164,6 +164,8 @@ const GRASS: Step = {
   how: 'sum',
   with: [{ op: 'flat', level: 0, material: 'grass' }],
 };
+/** the meadow's rock: the rock of slopes steeper than 30 degrees, and of everything higher than 400 m above the camera (the grass stops there, softly; one pass, the land reads at most 16 earlier) */
+const MEADOW_ROCK: Step = { ...ROCK, height: 400 };
 /** the meadow's near relief: smooth swell, noise of 1 m at 220 m over four octaves, fading out by 1.3 km */
 const FINE: Step = {
   op: 'union',
@@ -187,7 +189,14 @@ const MEADOW_PRESET: Preset = {
   name: 'Meadow below the peaks',
   config: {
     version: 6,
-    land: [...FIELD, { op: 'union', how: 'max', softness: 0.05, lands: [RIDGE, RANGE] }, FINE, GRASS, ROCK, HIGH_SNOW],
+    land: [
+      ...FIELD,
+      { op: 'union', how: 'max', softness: 0.05, lands: [RIDGE, RANGE] },
+      FINE,
+      GRASS,
+      MEADOW_ROCK,
+      HIGH_SNOW,
+    ],
     sea: -100,
     // sun 10 degrees right of ahead at 36 degrees up, a few cumulus, 300 km visibility, the view tilted up 12 degrees
     sky: { weather: { clouds: { cumulus: 0.12 }, windSpeed: 3, visibility: 300 } },

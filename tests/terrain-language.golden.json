@@ -920,7 +920,7 @@
         {
           "op": "replace",
           "slope": 30,
-          "height": 8000,
+          "height": 400,
           "softness": 0.2,
           "how": "sum",
           "with": [
@@ -989,7 +989,7 @@
       ],
       "reach": 962,
       "passes": 15,
-      "hash": "b8ab3ede43c75b057dae49bff6b6220bd33c1458"
+      "hash": "1830078d2bdf93e0700e6f9e46b0a8edcaa0f9fb"
     }
   },
   "OLD0": {

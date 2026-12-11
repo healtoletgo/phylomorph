@@ -57,7 +57,10 @@ void main() {
   vec4 mt = materialAt(k, vXZ, footprint, m);
   float rel = 4.0 * mt.x * mt.x * mt.x * mt.x;
   vec3 cov = clamp(mt.yzw, 0.0, 1.0); cov /= max(1.0, cov.x + cov.y + cov.z);
-  vec3 grassTone = uMats[3] * (0.75 + 0.5 * vtone(vXZ * 0.35) * (0.6 + 0.4 * vtone(vXZ * 0.021))); // a meadow is not one green: patches of a few metres and of tens
+  // a meadow is not one green: lush and dry patches of tens of metres (two greens and a straw tint), a little darker in the hollows, a fine grain of a few metres that the distance averages away
+  float gl = vtone(vXZ * 0.031), gd = vtone(vXZ * 0.0113 + 7.3), gf = mix(vtone(vXZ * 0.35), 0.5, smoothstep(0.5, 3.0, footprint));
+  vec3 gGreen = mix(uMats[3] * vec3(1.0, 1.05, 0.85), uMats[3] * vec3(0.8, 1.25, 0.75), smoothstep(0.3, 0.7, gl));
+  vec3 grassTone = mix(gGreen, uMats[3] * vec3(2.0, 1.15, 1.7), 0.6 * smoothstep(0.62, 0.85, gd)) * (0.8 + 0.4 * gf) * (0.75 + 0.25 * clamp(s.w, 0.0, 1.0));
   vec3 alb = uMats[0] * (1.0 - cov.x - cov.y - cov.z) + uMats[1] * cov.x + uMats[2] * cov.y + grassTone * cov.z; // what the ground is: coverage times the scene's colours
   float sun = lit(n, uSun, normalize(-vP), rel) * s.z, cav = s.w;
   float sky = 0.5 + 0.5 * n.y, skyAO = 0.75 + 0.35 * cav;

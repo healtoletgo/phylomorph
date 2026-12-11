@@ -4,7 +4,7 @@
 uniform highp sampler2DArray uM; // the material: A is the grass's coverage
 uniform float uGrid, uCell, uRange; // cells a side, a cell's metres, where the blades have shrunk to nothing
 out vec3 vCol; out vec3 vN; out vec3 vP; out float vT;
-const int BLADES = 3;
+const int BLADES = 5;
 const int TRI[15] = int[15](0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4, 4, 5, 6);
 uvec4 pcg4(uvec4 v) {
   v = v * 1664525u + 1013904223u;
@@ -34,16 +34,17 @@ void main() {
   float dist = length(rel);
   float cov = coverAt(xz);
   float hg = Hat(xz, 0.05);
-  float fade = 1.0 - smoothstep(0.45 * uRange, uRange, dist);
+  float fade = pow(1.0 - smoothstep(0.15 * uRange, uRange, dist), 1.5); // height and count run down over the whole range
   vec3 eye = vec3(uEyeXZ.x, uEyeY, uEyeXZ.y);
   vec3 base = vec3(xz.x, hg - 0.02, xz.y);
   vec3 pe = base - eye;
-  if (r.z > cov * 1.1 || hg < uSea || fade <= 0.0 || dot(pe, uFwd) < -3.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  float keep = fade * 1.25; // the count thins toward the range's end, as the height shrinks
+  if (r.z > cov * 1.1 || r.w > keep || hg < uSea || fade <= 0.0 || dot(pe, uFwd) < -3.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   int v = TRI[k];
   float row = float(v / 2), side = float(v & 1), t = row / 3.0;
   float tall = 0.6 + 0.8 * vnoise(xz * 0.07); // meadows are taller in places
   float H = (0.22 + 0.4 * s.y) * tall * fade;
-  float W = 0.045 * (0.7 + 0.6 * s.w) * (1.0 + 0.05 * dist) * (v == 6 ? 0.0 : 1.0 - 0.75 * t);
+  float W = 0.052 * (0.7 + 0.6 * s.w) * (1.0 + 0.05 * dist) * (v == 6 ? 0.0 : 1.0 - 0.75 * t) * (0.5 + 0.5 * fade);
   float a = 6.2831853 * s.x;
   vec2 face = vec2(cos(a), sin(a)), across = vec2(-face.y, face.x);
   // wind: a direction that drifts slowly and gusts that travel across the meadow
@@ -65,7 +66,9 @@ void main() {
   vN = normalize(mix(vec3(0.0, 1.0, 0.0), n, 0.4));
   vec3 baseCol = vec3(0.022, 0.06, 0.012), tipCol = vec3(0.13, 0.21, 0.045);
   float tone = (0.7 + 0.5 * r.w) * (0.8 + 0.4 * vnoise(xz * 0.35));
-  vCol = mix(baseCol, tipCol, t * t) * tone;
+  float straw = 0.6 * smoothstep(0.62, 0.85, vnoise(xz * 0.0113 + 7.3)); // the dry patches of the land's colour (land.frag.glsl)
+  vec3 green = mix(baseCol, tipCol, t * t);
+  vCol = mix(green, mix(baseCol * vec3(2.0, 1.4, 1.7), tipCol * vec3(2.0, 1.15, 1.7), t * t), straw) * tone;
   vT = t;
   vP = q;
   float d = dot(q, uFwd);
