@@ -10,6 +10,7 @@ import {
   isOp,
   isRange,
   type Land,
+  MATERIALS,
   type Num,
   OPS,
   type OpDef,
@@ -266,7 +267,10 @@ export function createLand(host: HTMLElement, page: LandPage, openDetails: () =>
     const dg = el('span', 'dg');
     const digest = () => {
       const bits = d.params.slice(0, 4).map((q) => `${short(q.label)} ${fmt(q, valueIn(st, q) ?? q.def)}`);
-      dg.textContent = d.multi ? `${st.with?.length ?? 0} lands, ${valueAt(st, 'how')}` : bits.join(' · ');
+      if (st.material !== undefined) bits.push(st.material);
+      dg.textContent = d.multi
+        ? `${st.with?.length ?? 0} lands, ${valueAt(st, 'how')}${st.material ? ` · ${st.material}` : ''}`
+        : bits.join(' · ');
     };
     digest();
     text.append(name, dg);
@@ -305,6 +309,27 @@ export function createLand(host: HTMLElement, page: LandPage, openDetails: () =>
     if (open.has(id)) {
       const more = el('div', 'sbody');
       for (const q of d.params) more.append(control(loc, k, st, q, digest));
+      // what the step's result is made of; unset, it keeps the material of the land so far (a land that names none is soil)
+      const mats = row(
+        'Material',
+        chip('As before', () =>
+          edit((root) => {
+            delete stepAt(root, loc, k).material;
+          }),
+        ),
+        ...MATERIALS.map((m) => {
+          const b = chip(sentence(m), () =>
+            edit((root) => {
+              stepAt(root, loc, k).material = m;
+            }),
+          );
+          lit(b, st.material === m);
+          return b;
+        }),
+      );
+      mats.classList.add('wrap');
+      lit(mats.querySelector('.chip') as HTMLElement, st.material === undefined);
+      more.append(mats);
       if (d.seeded || st.seed !== undefined) {
         const n = el('input', 'num');
         n.type = 'number';
