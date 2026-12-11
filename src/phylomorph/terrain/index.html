@@ -7,12 +7,25 @@
       content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
     >
     <title>Terrain · Phylomorph</title>
+    <script>
+    // the theme before first paint (theme.ts keeps it after, and notes a failed read: this one falls back to the device's)
+    (() => {
+      let t = null;
+      try {
+        t = localStorage.getItem('terrain.theme');
+      } catch {
+        t = null; // theme.ts reads it again and records the failure
+      }
+      const dark = t === 'dark' || (t !== 'light' && !matchMedia('(prefers-color-scheme: light)').matches);
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    })();
+    </script>
     <style>
     html,
     body {
       margin: 0;
       height: 100%;
-      background: #000;
+      background: var(--ground);
       overflow: hidden;
       overscroll-behavior: none; /* no pull to refresh, no bounce: the page is an app */
       -webkit-text-size-adjust: 100%;
@@ -36,12 +49,44 @@
       --dim: rgba(243, 246, 249, 0.68);
       --acc: #f2c46d;
       --acc-ink: #2a1d05;
+      --ground: #000; /* behind the scene and the sheet */
+      --band: #0e1620; /* the compass band */
+      --well: rgba(0, 0, 0, 0.25); /* a field sunk in the glass */
+      --track: rgba(255, 255, 255, 0.25); /* slider rails, an off switch, the sheet's grabber */
+      --hover: rgba(255, 255, 255, 0.17);
+      --moon: #e4ebf5; /* the compass's moon */
+      --bad-ink: #ff8a7a;
+      --bad-wash: rgba(255, 107, 91, 0.22);
+      --bad-chip: #ffb3a8;
       --tap: 40px;
       --col: 0px;
       --inset: 0px;
       --band-top: 26px; /* the compass's band, above the scene */
       --band-bottom: 26px; /* the time strip's band, below it */
       --band-left: 12px; /* the tilt and zoom bar, left of it (its reach for a finger is wider, over the scene) */
+    }
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --glass: rgba(255, 255, 255, 0.8);
+      --glass-hi: rgba(0, 0, 0, 0.06);
+      --line: rgba(0, 0, 0, 0.16);
+      --fg: #14202b;
+      --dim: rgba(20, 32, 43, 0.7);
+      --acc: #8a5a00; /* the gold darkened: 5.6 to 1 on the glass */
+      --acc-ink: #fff;
+      --ground: #eef2f6;
+      --band: #e9eef3;
+      --well: rgba(0, 0, 0, 0.06);
+      --track: rgba(0, 0, 0, 0.22);
+      --hover: rgba(0, 0, 0, 0.09);
+      --moon: #5b6b7c;
+      --bad-ink: #b3261e;
+      --bad-wash: rgba(179, 38, 30, 0.14);
+      --bad-chip: #8c1d17;
+    }
+    :root[data-theme='light'] .brand svg,
+    :root[data-theme='light'] .aboutbrand svg {
+      filter: brightness(0.3); /* the wordmark is cream: darkened for the light glass */
     }
     @media (pointer: coarse), (max-width: 699px) {
       :root {
@@ -121,7 +166,7 @@
       font-size: 13px;
     }
     .btn:hover {
-      background: rgba(255, 255, 255, 0.17);
+      background: var(--hover);
     }
     .btn.on {
       background: var(--acc);
@@ -155,7 +200,7 @@
       width: calc(100% - var(--col));
       height: var(--band-top);
       z-index: 3;
-      background: #0e1620;
+      background: var(--band);
       border-bottom: 1px solid var(--line);
       touch-action: none;
       cursor: grab;
@@ -377,7 +422,7 @@
     }
     /* Messages: errors red, notes plain */
     .bad {
-      color: #ff8a7a;
+      color: var(--bad-ink);
     }
     .msg {
       padding: 8px 2px;
@@ -400,7 +445,7 @@
       height: 32px;
       border-radius: 8px;
       border: 1px solid var(--line);
-      background: rgba(0, 0, 0, 0.25);
+      background: var(--well);
       color: inherit;
       padding: 0 8px;
       font: inherit;
@@ -659,7 +704,7 @@
       height: 17px;
       padding: 0 6px;
       border-radius: 9px;
-      background: rgba(255, 255, 255, 0.12);
+      background: var(--glass-hi);
       color: var(--fg);
       font-size: 10.5px;
       font-weight: 600;
@@ -668,8 +713,8 @@
       font-variant-numeric: tabular-nums;
     }
     .msg.bad .n {
-      background: rgba(255, 107, 91, 0.22);
-      color: #ffb3a8;
+      background: var(--bad-wash);
+      color: var(--bad-chip);
     }
     /* the last session: set apart by space and a hairline either side of its name, and quieter */
     .msgbreak {
@@ -835,7 +880,7 @@
         11px ui-monospace,
         Menlo,
         monospace;
-      background: rgba(0, 0, 0, 0.25);
+      background: var(--well);
       border: 1px solid var(--line);
       border-radius: 8px;
     }
@@ -853,7 +898,7 @@
     input[type="range"]::-webkit-slider-runnable-track {
       height: 3px;
       border-radius: 2px;
-      background: linear-gradient(to right, var(--acc) var(--p), rgba(255, 255, 255, 0.25) var(--p));
+      background: linear-gradient(to right, var(--acc) var(--p), var(--track) var(--p));
     }
     input[type="range"]::-webkit-slider-thumb {
       -webkit-appearance: none;
@@ -868,7 +913,7 @@
     input[type="range"]::-moz-range-track {
       height: 3px;
       border-radius: 2px;
-      background: rgba(255, 255, 255, 0.25);
+      background: var(--track);
     }
     input[type="range"]::-moz-range-progress {
       height: 3px;
@@ -949,7 +994,7 @@
       height: 24px;
       border-radius: 12px;
       border: 0;
-      background: rgba(255, 255, 255, 0.25);
+      background: var(--track);
       position: relative;
       margin-right: 4px;
       flex: none;
@@ -1015,7 +1060,7 @@
     .sbody .num {
       width: 80px;
       height: 34px;
-      background: rgba(0, 0, 0, 0.25);
+      background: var(--well);
       color: inherit;
       border: 1px solid var(--line);
       border-radius: 8px;
@@ -1064,7 +1109,7 @@
       height: 36px;
       border-radius: 10px;
       border: 1px solid var(--line);
-      background: rgba(0, 0, 0, 0.25);
+      background: var(--well);
       color: inherit;
       padding: 0 10px;
     }
@@ -1155,7 +1200,7 @@
         height: 4px;
         margin-left: -20px;
         border-radius: 2px;
-        background: rgba(255, 255, 255, 0.35);
+        background: var(--track);
       }
       .dhead {
         padding-top: 14px;

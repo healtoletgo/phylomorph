@@ -20,6 +20,7 @@ import {
   WEATHER_PRESETS,
 } from './skystate.ts';
 import { resolveStacks } from './sourcemap.ts';
+import { CHOICES, type Choice, choiceOf, setTheme } from './theme.ts';
 import { chip, clamp, copyButton, DONE_ICON, el, lit, slider as makeSlider, row } from './ui.ts';
 import { dayNumber, isoOf } from './when.ts';
 import word from './word.svg';
@@ -711,6 +712,15 @@ export function createSheet(page: Page) {
     para('Copies the build, the device, the config and its messages to the clipboard.'),
   );
   debugBlock.classList.add('adebug');
+  const themeButtons = CHOICES.map((c) => [c, chip(c[0]?.toUpperCase() + c.slice(1), () => pick(c))] as const);
+  const pick = (c: Choice) => {
+    setTheme(c);
+    for (const [k, b] of themeButtons) lit(b, k === c);
+  };
+  for (const [k, b] of themeButtons) lit(b, k === choiceOf());
+  const themeKinds = el('div', 'kinds');
+  themeKinds.append(...themeButtons.map(([, b]) => b));
+  const themeRow = row('', themeKinds);
   aboutPage.append(
     aboutBrand,
     block(
@@ -720,6 +730,7 @@ export function createSheet(page: Page) {
       ),
       para('This page is its landscape.'),
     ),
+    block('Theme', themeRow),
     block(
       'Version',
       row('Built', el('span', 'built', when(page.built)), makeReload()),

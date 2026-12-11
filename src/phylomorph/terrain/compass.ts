@@ -2,7 +2,8 @@
 // their bearings. Drag to turn (it glides on after a flick, as the time strip does); tap a mark to face it.
 import { dragSpeed, glide, onKeys, onWheel, repainted, sliderCanvas, tween, wheelBy } from './instrument.ts';
 import { easeOutCubic, wrapDeg } from './math.ts';
-import { clamp, needle, sized } from './ui.ts';
+import { ink, theme } from './theme.ts';
+import { clamp, GOLD, needle, sized } from './ui.ts';
 
 export type Luminary = { kind: 'sun' | 'moon'; bearing: number; elevation: number }; // degrees
 type Source = { yaw: () => number; turn: (deg: number) => void; marks: () => Luminary[] };
@@ -23,8 +24,10 @@ export function createCompass(src: Source) {
     c.lineCap = 'round';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.strokeStyle = '#fff';
-    c.fillStyle = '#fff';
+    const fg = ink('--fg');
+    const band = ink('--band');
+    c.strokeStyle = fg;
+    c.fillStyle = fg;
     c.lineWidth = 1.4;
     for (let d = Math.floor((hd - 135) / 45) * 45; d <= hd + 135; d += 45) {
       // the eight directions, no ticks
@@ -49,10 +52,10 @@ export function createCompass(src: Source) {
       hit.push({ x, b: hd + dx });
       c.globalAlpha = a;
       c.lineWidth = 2.5;
-      c.strokeStyle = '#0e1620';
+      c.strokeStyle = band;
       c.beginPath();
       if (m.kind === 'sun') {
-        c.fillStyle = '#f2c46d';
+        c.fillStyle = GOLD;
         c.arc(x, y, 5, 0, 7);
         c.stroke();
         c.fill();
@@ -65,12 +68,12 @@ export function createCompass(src: Source) {
           c.arc(x + 2.8, y - 1.6, 4.6 - grow, 0, 7, true);
           c.fill('evenodd');
         };
-        crescent(1.3, '#0e1620');
-        crescent(0, '#e4ebf5');
+        crescent(1.3, band);
+        crescent(0, ink('--moon'));
       }
       if (Math.abs(dx * ppd) > w / 2 - 18) {
         c.shadowBlur = 0;
-        c.strokeStyle = '#fff';
+        c.strokeStyle = fg;
         c.lineWidth = 1.6;
         c.beginPath();
         const k = dx > 0 ? 1 : -1;
@@ -97,7 +100,7 @@ export function createCompass(src: Source) {
   /** the page calls this whenever it may have changed: the picture is made again only if the yaw, the sun or the moon moved (or the box resized) */
   const update = repainted(
     cv,
-    () => `${src.yaw()}|${src.marks().map((m) => `${m.kind},${m.bearing},${m.elevation}`)}`,
+    () => `${theme()}|${src.yaw()}|${src.marks().map((m) => `${m.kind},${m.bearing},${m.elevation}`)}`,
     paint,
   );
 
