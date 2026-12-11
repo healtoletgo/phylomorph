@@ -113,3 +113,4 @@
 | 2026-12-11 | orin | adversarial review: Land editor, material colour, theme | 52,578 | 9 calls |
 | 2026-12-11 | builder | sheet drawer width by dragging its edge, kept per browser | 52,021 | 11 calls |
 | 2026-12-11 | builder | UI theme System/Light/Dark under About | 82,908 | 35 calls |
+| 2026-12-11 | builder | Land editor: say() phrases, one-line rows, segmented/select, material stripe and dots, grip menu, Off ends | 134,642 | 51 calls |
