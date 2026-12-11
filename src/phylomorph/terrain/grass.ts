@@ -21,16 +21,21 @@ type V3 = [number, number, number];
 const CELL0 = 0.16;
 const RINGS: { end: number; segs: number }[] = [
   { end: 3, segs: 3 },
-  { end: 6, segs: 3 },
-  { end: 12, segs: 2 },
+  { end: 6, segs: 2 },
+  { end: 12, segs: 1 },
   { end: 24, segs: 1 },
   { end: 48, segs: 1 },
   { end: 64, segs: 1 },
-]; // where each ring's blades have gone out (metres, at the knob's top), and a blade's segments (two triangles each, the tip one): the far ones are drawn as simply, a thin triangle
+]; // where each ring's blades have gone out (metres, at the knob's top), and a blade's segments (two triangles each, the tip's one: 2 * segments - 1 a blade): the far ones are drawn as simply, a thin triangle
 // where each ring's blades have gone out (metres, at the knob's top)
 const MARGIN = 0.2; // radians added to each side of the view's angle on the ground
-const D0 = 195; // blades a square metre at the eye at the knob's top (5 a cell of 0.16 m)
+const D0 = 195; // blades a square metre at the first density, at the knob's top (5 a cell of 0.16 m); near the eye grassDensity (meadow.glsl) makes it 2.2 times that for the thin blades, 2.4 times thinner than the stout ones before
 const share = (d: number) => 1 / (1 + d / 3); // the part of meadowShare without the knob and the reach
+const dens = (d: number) => 1 + 2.2 * (1 - smooth(2.5, 8, d)); // meadow.glsl's grassDensity
+const smooth = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
 const reach = (s: number) => 64 * (0.5 + 0.5 * s);
 
 /** the ground's angles (radians, from north through east, as the yaw) the view sees: [low, high], or null when it sees all round (looking down or up) */
@@ -143,7 +148,7 @@ export function createGrass(
         const far = Math.min(ring.end, R);
         const cell = CELL0 * 2 ** k;
         // the blades a cell: the share at the ring's near end, over the cell's area, at the knob
-        const nb = Math.max(1, Math.ceil(D0 * share(near) * cell * cell * s));
+        const nb = Math.max(1, Math.ceil(D0 * dens(near) * share(near) * cell * cell * s));
         // the block of the ring's cells that holds the wedge out to its far end (the polygon's box)
         let x0 = ex;
         let x1 = ex;
@@ -177,8 +182,9 @@ export function createGrass(
         // in over the last fifth of the ring before (its far end), out over this ring's last fifth
         const last = k === RINGS.length - 1;
         gl.uniform4f(u('uBand'), near, before, last ? 0 : 0.8 * ring.end, last ? 0 : ring.end);
-        gl.drawArraysInstanced(gl.TRIANGLES, 0, nb * segs * 3, wc * hc);
-        this.invocations += nb * segs * 3 * wc * hc;
+        const verts = (2 * segs - 1) * 3; // a blade's
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, nb * verts, wc * hc);
+        this.invocations += nb * verts * wc * hc;
         before = ring.end;
       }
       gl.bindVertexArray(null);

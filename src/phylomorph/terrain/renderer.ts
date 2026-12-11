@@ -27,6 +27,7 @@ import { createGrass } from './grass.ts';
 import { createLevels } from './levels.ts';
 import { TOUCH } from './math.ts';
 import { createMesh, header } from './mesh.ts';
+import { createMsaa } from './msaa.ts';
 import { createParticles } from './particles.ts';
 import { createPasses } from './passes.ts';
 import { lakes, peak, type Spot } from './places.ts';
@@ -116,6 +117,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
   const grass = createGrass(gl, levels.textures, header({ stage: 'bake' }), levels.material);
   let grassOn = false; // the land names `material: 'grass'` somewhere
   const veil = createVeil(gl);
+  const msaa = createMsaa(gl);
   const passes = createPasses(gl);
   const gov = createGovernor(gl, TOUCH, () => {
     applySky();
@@ -260,10 +262,13 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     frameBlock(gl).upload(frame); // the one block land, water, fall and veil read
     // with rain or snow the land goes to a target first, then to the canvas with the veil over it
     const wet = frame.rain > 0.001 || frame.snow > 0.001;
-    if (wet) veil.begin(w, h);
-    else {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      gl.viewport(0, 0, w, h);
+    const through = passes.time('msaa', () => msaa.begin(w, h)); // the scene into a multisample target, resolved after the fall
+    if (!through) {
+      if (wet) veil.begin(w, h);
+      else {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.viewport(0, 0, w, h);
+      }
     }
     passes.time('land', () => {
       const gs = grassOn ? grass.ease(gov.knobs.grass) : 0;
@@ -272,6 +277,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
       if (grassOn) grass.draw(mesh.centre, gs, frame, sky.ambient, sky.cube);
     });
     passes.time('fall', () => fall.draw(frame));
+    if (through) passes.time('msaa', () => msaa.end(w, h, wet ? veil.target(w, h) : null, wet));
     if (wet) passes.time('veil', () => veil.end(frame));
     passes.done();
     gov.end(a);
@@ -487,7 +493,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
         levels: mb(levels.bytes()),
         shade: mb(shade.bytes()),
         material: mb(levels.materialBytes()),
-        mesh: mb(mesh.bytes() + veil.bytes()),
+        mesh: mb(mesh.bytes() + veil.bytes() + msaa.bytes()),
         sky: mb(sw * sh * 4),
         cube: mb(cube),
         particles: 0,

@@ -36,6 +36,11 @@ export function createVeil(gl: WebGL2RenderingContext) {
   return {
     /** the target size in bytes (colour and depth, 4 each a pixel) */
     bytes: () => sw * sh * 8,
+    /** sizes the target and gives its framebuffer (colour and depth textures), for a multisample resolve to fill (msaa.ts) */
+    target(w: number, h: number): WebGLFramebuffer {
+      size(w, h);
+      return fb as WebGLFramebuffer;
+    },
     /** binds the target, holding the picture so far (the sky) as its colour; the land is drawn into it next */
     begin(w: number, h: number) {
       size(w, h);
