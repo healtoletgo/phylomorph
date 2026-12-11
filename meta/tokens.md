@@ -128,3 +128,4 @@
 | 2026-12-11 | builder | smoke back under budget (fixed sleeps) | 46,133 | 4 calls |
 | 2026-12-11 | builder | one wind (wind.glsl) for grass, canopy, far meadow, water, rain | 114,882 | 48 calls |
 | 2026-12-11 | designer (Opus) | session 2026-12-11 afternoon/evening: grass continuity rounds, one meadow field, canopy, MSAA, tufts, one wind, smoke ($14.47 whole session; Opus $7.76, Sonnet builders $6.68, Haiku $0.03) | 84.8k out, 20.9m cache read, 234k cache write | 45m API, 4h25m wall |
+| 2026-12-11 | builder | river prototype: orin review of `line`; cone chain fails (uniform limit); stopped partial, nothing committed | 96,985 | 38 calls |
