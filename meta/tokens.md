@@ -119,3 +119,4 @@
 | 2026-12-11 | builder | grass continuity round 2 (isotropic detail, gaps by n·v, tussocks, blades converge, sun-through, meadow.glsl) | 84,478 | 31 calls |
 | 2026-12-11 | builder | grass continuity round 3 (material = blades averaged: azimuth light, tip colour by view, calmer octaves) | 76,843 | 25 calls |
 | 2026-12-11 | builder | meadow pitch 12° fix + hummocks (fine noise land) | 82,392 | 35 calls |
+| 2026-12-11 | builder | grass far tier (second draw, 1.4 m cells to 100 m) | 83,259 | 49 calls |
