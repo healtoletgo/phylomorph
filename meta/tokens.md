@@ -141,3 +141,4 @@
 | 2026-12-11 | runner | water research into docs/phylomorph/water.html | 78,146 | 7 calls |
 | 2026-12-11 | builder | water round A: filtered wave normals, Beer-Lambert depth colour, 8 wind waves, displaced water line | 169,309 | 82 calls |
 | 2026-12-11 | builder | water round B: whitecaps and shore foam, wet banks, flow phase noise, governor water knob, stripe fix | 200,405 | 100 calls |
+| 2026-12-11 | builder | water round C: lace foam (Worley), lattice in reflection fixed (wave spread 30 deg) | 152,719 | 87 calls |
