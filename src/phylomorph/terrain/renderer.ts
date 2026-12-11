@@ -278,6 +278,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     passes.time('land', () => {
       const gs = grassOn ? grass.ease(gov.knobs.grass, t) : 0;
       mesh.setGrass(gs);
+      mesh.setCurrent(last?.current ?? 0, last?.land ?? []);
       mesh.draw(frame, sky);
       if (grassOn) grass.draw(mesh.centre, gs, frame, sky.ambient, sky.cube);
     });
@@ -329,7 +330,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     changed = (
       [
         ['land', key !== landKey],
-        ['sea', config.sea !== l?.sea],
+        ['sea', config.sea !== l?.sea || config.current !== l?.current],
         ['seed', config.seed !== l?.seed],
         ['place', !samePlace(config.place, l?.place)],
         ['sky', config.sky !== l?.sky],

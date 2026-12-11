@@ -97,6 +97,7 @@ const snapshot = () => {
     version: 8,
     land: config.land,
     sea: config.sea,
+    ...(config.current ? { current: config.current } : {}),
     ...(config.seed ? { seed: config.seed } : {}),
     sky: config.sky,
     place: typeof p === 'string' ? p : { distance: round(p.distance, 1), angle: round(p.angle) },
@@ -429,6 +430,7 @@ w['__ambient'] = () => r.ambient();
 w['__shadowMap'] = (k: number) => r.shadowMap(k);
 w['__tris'] = () => r.tris;
 w['__time'] = (h: number) => apply({ time: h });
+w['__current'] = (v: number) => apply({ current: v });
 w['__when'] = (p: { lat?: number; date?: string; journey?: number }) => apply(p);
 w['__shade'] = () => r.shadeMs();
 w['__perf'] = (n?: number) => r.perf(n);

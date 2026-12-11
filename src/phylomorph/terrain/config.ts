@@ -8,6 +8,8 @@ import { sane } from './when.ts';
 export type Config = {
   land: Land;
   sea: number;
+  /** the water's speed down the river's course, m/s (0: still); the course is a path's, first point to last (route.ts coursesOf) */
+  current: number;
   place: Place;
   sky: SkyConfig;
   time: number;
@@ -81,6 +83,9 @@ export function toConfig(raw: unknown): {
   const journey = Number(c.journey);
   if (c.journey !== undefined && !Number.isFinite(journey))
     notes.push(`the journey (${JSON.stringify(c.journey)}) is not a number: back home (0)`);
+  const current = Number(c.current ?? 0);
+  if (c.current !== undefined && !(Number.isFinite(current) && current >= 0))
+    notes.push(`the current (${JSON.stringify(c.current)}) is not a number of m/s from 0: still water (0)`);
   const seed = Math.max(0, Math.floor(Number(c.seed ?? 0)) || 0);
   if (c.seed !== undefined && seed !== c.seed)
     notes.push(`the seed (${JSON.stringify(c.seed)}) is not a whole number from 0: used ${seed}`);
@@ -95,6 +100,7 @@ export function toConfig(raw: unknown): {
     config: {
       land,
       sea: c.sea ?? 0,
+      current: Number.isFinite(current) && current >= 0 ? current : 0,
       place: c.place ?? { distance: 0, angle: 0 },
       sky,
       time: w.time ?? 17.5, // the first terrain page's default time of day
@@ -118,6 +124,7 @@ export function scenePatch(raw: Record<string, unknown>): {
   const patch: Partial<Config> = {};
   if ('land' in raw) patch.land = c.land;
   if ('sea' in raw) patch.sea = c.sea;
+  if ('current' in raw) patch.current = c.current;
   if ('sky' in raw) patch.sky = c.sky;
   const when = raw['when'] !== null && typeof raw['when'] === 'object' ? (raw['when'] as Record<string, unknown>) : {};
   if ('time' in when) patch.time = c.time;

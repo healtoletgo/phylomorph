@@ -6,10 +6,13 @@ import { locations, program } from './gl.ts';
 import haze from './haze.glsl';
 import frag from './land.frag.glsl';
 import vert from './land.vert.glsl';
+import type { Land } from './language.ts';
 import { LEVELS, MAT } from './levels.ts';
 import { materialColours } from './materials.ts';
 import meadow from './meadow.glsl';
+import { note, problem } from './problems.ts';
 import resolved from './resolved.glsl';
+import { coursesOf } from './route.ts';
 import { FAR_FROM, shadeRes } from './shade.ts';
 import { basics, noise, stars } from './sky/shader.ts';
 import { SHADOW_UNIT } from './sky/shadow.ts';
@@ -74,6 +77,9 @@ export type SkyTextures = {
   starCam: number[];
   horizon: number[];
 };
+
+/** the most points of the courses the water reads for its current (the shader's array) */
+const MAX_COURSE_POINTS = 100;
 
 export function createMesh(
   gl: WebGL2RenderingContext,
@@ -258,6 +264,11 @@ export function createMesh(
 
   let centre: [number, number] = [0, 0]; // the rings' and the levels' centre: under the eye, or from Above where it looks
   let grassS = 0;
+  let current = 0; // the water's speed along the courses, m/s
+  const course = new Float32Array(3 * MAX_COURSE_POINTS); // x, z and 1 where a course begins, for the water
+  let courseN = 0;
+  let courseFor: { land: Land; found: number } | null = null; // the land (and how many courses were found) `course` was made from
+  let courseWarned = false;
   return {
     tris,
     /** the rings' and the levels' centre */
@@ -297,6 +308,30 @@ export function createMesh(
     },
     /** draws the baked land and the sea after it into the bound target, as the frame sees them: the caller picks the target and lays rain and veil after */
     /** the grass knob as drawn (0 to 1, 0 when no blades are drawn): the share of blades the land's material need not stand for */
+    /** the water's current in m/s, and the land whose courses it runs along (made again only when the land or the found courses change) */
+    setCurrent(v: number, land: Land) {
+      current = v;
+      if (v <= 0) return;
+      const ways = coursesOf(land);
+      if (courseFor?.land === land && courseFor.found === ways.length) return;
+      courseFor = { land, found: ways.length };
+      let used = 0;
+      let dropped = 0;
+      for (const way of ways)
+        for (const [i, [x, z]] of way.entries()) {
+          if (used >= MAX_COURSE_POINTS) dropped++;
+          else course.set([x, z, i === 0 ? 1 : 0], 3 * used++);
+        }
+      courseN = used;
+      if (dropped > 0 && !courseWarned) {
+        courseWarned = true;
+        problem(
+          `the courses of the land hold ${dropped} more points than the water's current reads (${MAX_COURSE_POINTS}): the current stops short there`,
+        );
+      }
+      if (used === 0)
+        note('the current is set, but the land has no followed path for the water to run along: still water');
+    },
     setGrass(s: number) {
       grassS = s;
     },
@@ -348,6 +383,9 @@ export function createMesh(
       gl.activeTexture(gl.TEXTURE13);
       gl.bindTexture(gl.TEXTURE_2D, skyTex.stars);
       gl.uniform4fv(uw('uStarCam'), skyTex.starCam);
+      gl.uniform1f(uw('uCurrent'), courseN > 0 ? current : 0);
+      gl.uniform1i(uw('uCourseN'), courseN);
+      if (courseN > 0 && current > 0) gl.uniform3fv(uw('uCourse[0]'), course);
       gl.uniformMatrix3fv(uw('u_toEq'), false, skyTex.horizon); // the sky's turn: the water's stars and band in the celestial frame
       gl.activeTexture(gl.TEXTURE0);
       bands.forEach((b, i) => {

@@ -17,6 +17,7 @@ export type Raw = {
   version?: number;
   land?: Json;
   sea?: number;
+  current?: number;
   seed?: Json;
   sky?: Json;
   place?: Place;

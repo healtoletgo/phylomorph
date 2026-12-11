@@ -33,8 +33,8 @@ import { chip, clamp, el, lit, row, sentence, slider } from './ui.ts';
 
 type Loc = (string | number)[]; // from the root land to a land: [3, 'with', 0] is the first land of step 3's `with`
 export type LandPage = {
-  config: () => { land: Land; sea: number };
-  setLand: (patch: { land?: Land; sea?: number }) => void;
+  config: () => { land: Land; sea: number; current: number };
+  setLand: (patch: { land?: Land; sea?: number; current?: number }) => void;
 };
 
 const SOURCES = ['source'] as const;
@@ -113,6 +113,8 @@ export function createLand(host: HTMLElement, page: LandPage, done: () => void) 
   host.append(body);
   let sea: HTMLInputElement | null = null;
   let seaWrite: (v: number) => void = () => {};
+  let flow: HTMLInputElement | null = null;
+  let flowWrite: (v: number) => void = () => {};
   /** the Land row's name opens the list of the presets' lands, as the Sky row's opens its weathers: picking one sets the land and sea only (the Scene row sets a whole preset) */
   const chooseLand = () => {
     const was = snap();
@@ -611,11 +613,14 @@ export function createLand(host: HTMLElement, page: LandPage, done: () => void) 
 
   // ---- the section ----
   const seaValue = el('output');
+  const flowValue = el('output');
   const sync = () => {
     const c = page.config();
     preset.show(presetOf(c.land, c.sea)?.name ?? 'Custom');
     if (sea && document.activeElement !== sea) seaWrite(c.sea);
     seaValue.textContent = `${Math.round(c.sea)} m`;
+    if (flow && document.activeElement !== flow) flowWrite(c.current);
+    flowValue.textContent = c.current ? `${c.current.toFixed(c.current % 1 ? 1 : 0)} m/s` : 'still';
   };
   function render() {
     if (pickerOpen()) return;
@@ -635,7 +640,22 @@ export function createLand(host: HTMLElement, page: LandPage, done: () => void) 
     seaWrite = ss.write;
     const seaRow = row('Sea level', ...ss.inputs, seaValue);
     seaRow.classList.add('slide');
-    body.replaceChildren(seaRow, landRows([], 0));
+    const fs = slider({
+      label: 'Current',
+      min: 0,
+      max: 5,
+      step: 0.1,
+      value: 0,
+      input: ([v]) => {
+        later(() => page.setLand({ current: v ?? 0 }));
+        sync();
+      },
+    });
+    flow = fs.inputs[0] ?? null;
+    flowWrite = fs.write;
+    const flowRow = row('Current', ...fs.inputs, flowValue);
+    flowRow.classList.add('slide');
+    body.replaceChildren(seaRow, flowRow, landRows([], 0));
     sync();
     const sc = body.closest('.page');
     if (sc) sc.scrollTop = top;

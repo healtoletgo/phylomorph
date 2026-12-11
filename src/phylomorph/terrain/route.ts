@@ -282,6 +282,20 @@ function followers(land: Land, out: Step[] = []): Step[] {
   return out;
 }
 
+/** the found courses of a land (each once: the three widths of one river share one), as polylines of metres in x, z, in the order their points are written: the water's current runs along them, first point to last */
+export function coursesOf(land: Land): Pt[][] {
+  const seen = new Set<string>();
+  const out: Pt[][] = [];
+  for (const st of followers(land)) {
+    const key = routeKey(st);
+    const way = ROUTES.get(key);
+    if (!way || seen.has(key)) continue;
+    seen.add(key);
+    out.push(way);
+  }
+  return out;
+}
+
 /**
  * Finds the course of every path of the land that follows a land and has none yet. `survey(land, ext)` bakes a land coarse over `ext` metres about the middle (heights, row by row, `res` a side);
  * the course is searched on the near survey (5 km wide) where it reaches and on the far one (20 km) elsewhere. Returns the paths found and the ms taken.
