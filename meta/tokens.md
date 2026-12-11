@@ -116,3 +116,5 @@
 | 2026-12-11 | builder | Land editor: say() phrases, one-line rows, segmented/select, material stripe and dots, grip menu, Off ends | 134,642 | 51 calls |
 | 2026-12-11 | builder | grass continuity experiments 1-2 (footprint-resolved grass material, contrast matched) | 102,682 | 48 calls |
 | 2026-12-10 to 12-11 | designer (Opus) | session 2026-12-10/11: zoom points, meadow preset, scene presets, grass, editor, theme ($46.18 whole session; Opus $25.18, Sonnet builders $20.91, Haiku $0.09) | 236.5k out, 68.5m cache read, 914k cache write | 2h 27m API, 20h wall |
+| 2026-12-11 | builder | grass continuity round 2 (isotropic detail, gaps by n·v, tussocks, blades converge, sun-through, meadow.glsl) | 84,478 | 31 calls |
+| 2026-12-11 | builder | grass continuity round 3 (material = blades averaged: azimuth light, tip colour by view, calmer octaves) | 76,843 | 25 calls |
