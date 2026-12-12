@@ -18,7 +18,7 @@ Shawn, 2026-12-12: "there's a bunch of different water things going on now… On
 
 | Row | What it holds |
 |---|---|
-| **Basin** | A preset: Pool, Channel (from one edge of the world to the other), Y (two channels join), Bowl (round), Harbour (a pool with an opening to open water). Choosing a basin clears everything added, after a notice that can be undone. Its detail page holds the basin's edges (see Edges) and Flow (m³/s, Terrain's word; it is used only by basins with an inflow). |
+| **Basin** | A preset: Pool, Bowl (round), Harbour (a pool with an opening to open water), Channels. Channels is flat ground at 1.5 m with one `carve` of a union of channel paths, each from the middle to past the world's edge at its own angle and width (2 to 16 m); its presets are Straight (0 and 180 degrees), Y (180 and plus or minus 35), L (180 and 90) and Cross (0, 90, 180, 270). Its page lists the channels (Angle, Width, In or Out, Remove), Add channel, and Roundness: the radius in metres of a level-bed pool at the middle where the channels join (a Terrain `round` step was tried and rejected: it rounds the banks' crests, not the joins). Choosing a basin clears everything added, after a notice that can be undone. Its detail page holds the basin's edges (see Edges, set per channel) and Flow (m³/s, Terrain's word; used only by Channels with two or more channels, from the channel marked In to the one marked Out). An old Channel land no longer reads as a basin: it draws as land, with a note in Messages. |
 | **Sky** | A preset: Clear (blue sky with the sun), Clouds (painted clouds with the sun), Night (stars with the moon). The sky is a dome over the scene with a picture painted on it, and nothing more. |
 | **Water** | The sliders that act on all the water: Wind (m/s, which roughens the surface and drives capillary ripples along its direction, with Direction), Reflectivity (0–1, the share of the Fresnel reflection kept), Clarity (how far you see into the water), and Depth (m, the water level). The added phenomena are listed below them. |
 | **Objects** | The added objects. |
@@ -50,7 +50,7 @@ Every thing reduces to the engine that is already built. None is a separate effe
 - **Ripples, Wave train and Boil** are generators in the wave field: a point, a line, and a dome that spreads.
 - **Whirlpool** is a vortex added to the stream function, which bends the waves through the current. Its surface dip comes from the swirl's speed: the dip is v²/2g.
 - **Wind** roughens the surface through the micro-detail layer and adds capillary ripples. It drives no current.
-- **Flow** drives the current in basins with an inflow (Channel, Y), as in the pool lab.
+- **Flow** drives the current in Channels with two or more channels (In to Out), as in the pool lab.
 
 ## Address
 

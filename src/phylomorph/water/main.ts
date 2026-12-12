@@ -19,6 +19,7 @@ import { createTimeStrip } from '../terrain/timestrip.ts';
 import { chip, clamp, el, lit, slider as makeSlider, row } from '../terrain/ui.ts';
 import { dayNumber, heaven, isoOf } from '../terrain/when.ts';
 import {
+  addChannel,
   addObject,
   at,
   BASINS,
@@ -26,9 +27,12 @@ import {
   bankIn,
   basinIn,
   basinLand,
+  CHANNEL_PRESETS,
+  channelsLand,
   EDGE_KINDS,
   EDGES,
   type EdgeKind,
+  isOldChannel,
   nearestSegment,
   newObject,
   OBJECT_PRESETS,
@@ -37,12 +41,15 @@ import {
   objectsIn,
   pathShape,
   presetOf,
+  removeChannel,
   removeObject,
+  roundnessIn,
+  setChannel,
   setEdge,
   setPathEnds,
   setPathShape,
-  setYAngle,
-  Y_ANGLE,
+  setRoundness,
+  WIDTH,
 } from './basins.ts';
 import type { Vortex } from './current.ts';
 import { createEngine, type Wave as GenWave, type Look, type World } from './engine.ts';
@@ -133,8 +140,8 @@ const fallback = {
 };
 const start = readAddress(location.hash, fallback);
 let config: Config = start.config;
-type Lab = { mirror: number; water: WaterItem[] };
-const lab: Lab = { mirror: 0.5, water: [] }; // 0.5: water's own reflection (Fresnel); 1 a perfect mirror
+type Lab = { mirror: number; water: WaterItem[]; inflow: number; outflow: number };
+const lab: Lab = { mirror: 0.5, water: [], inflow: 0, outflow: 1 }; // 0.5: water's own reflection (Fresnel); 1 a perfect mirror
 const notes = [...start.notes];
 /** the lab's two words from the config: each thing read and checked, what cannot be used is said and left out */
 function readLab(raw: Config): void {
@@ -142,6 +149,12 @@ function readLab(raw: Config): void {
   if (m !== undefined) {
     if (typeof m === 'number' && Number.isFinite(m)) lab.mirror = clamp(m, 0, 1);
     else notes.push(`the mirror (${JSON.stringify(m)}) is not a number, so it is ${lab.mirror}`);
+  }
+  for (const k of ['inflow', 'outflow'] as const) {
+    const v = raw[k];
+    if (v === undefined) continue;
+    if (typeof v === 'number' && Number.isInteger(v) && v >= 0) lab[k] = v;
+    else notes.push(`the ${k} channel (${JSON.stringify(v)}) is not a channel number, so it is ${lab[k] + 1}`);
   }
   const water = raw.water;
   if (water !== undefined && !Array.isArray(water)) notes.push('water is not a list, so there is no water feature');
@@ -171,6 +184,23 @@ function readLab(raw: Config): void {
 readLab(config);
 /** the basin the land is (read from its banks), if it is one */
 const basinNow = (): Basin | undefined => basinIn(config.land);
+if (!basinNow() && isOldChannel(config.land))
+  notes.push(
+    'this land is an old basin (the Channel): it still draws, as land, but is not a basin now. Choose a Basin again (Channels has a Straight preset).',
+  );
+/** which channels are In and Out of `n` (two or more): the lab's choice where it is a channel, else the first and the second, never the same */
+const flowPair = (n: number): [number, number] => {
+  const i = lab.inflow < n ? lab.inflow : 0;
+  const o = lab.outflow < n && lab.outflow !== i ? lab.outflow : (i + 1) % n;
+  return [i, o];
+};
+/** where the flow enters and leaves: the end of the inflow channel and of the outflow channel, none with fewer than two channels */
+const courseNow = (): [number, number][] | undefined => {
+  const cs = basinNow()?.channels;
+  if (!cs || cs.length < 2) return undefined;
+  const [i, o] = flowPair(cs.length);
+  return [at(23, (cs[i] as { angle: number }).angle), at(23, (cs[o] as { angle: number }).angle)];
+};
 const said = new Set<string>();
 /** a fallback said once in the messages, with what was used instead */
 const saidOnce = (text: string): void => {
@@ -243,8 +273,8 @@ const worldNow = (): World => ({
       ? [{ distance: w.distance, angle: w.angle, circulation: w.circulation, rate: w.rate, radius: w.radius }]
       : [],
   ),
-  flow: basinNow()?.course ? config.flow : 0,
-  course: basinNow()?.course,
+  flow: courseNow() ? config.flow : 0,
+  course: courseNow(),
 });
 type What = { land?: boolean; current?: boolean; reset?: boolean };
 let shell: ReturnType<typeof createShell>;
@@ -258,6 +288,8 @@ const writeAddress = () => {
     sky: config.sky,
     when: { date: config.date, time: round(config.time), lat: round(config.lat, 2) },
     mirror: lab.mirror,
+    inflow: lab.inflow,
+    outflow: lab.outflow,
     water: lab.water,
   };
   history.replaceState(null, '', `#c=${encodeURIComponent(JSON.stringify(c))}`);
@@ -411,14 +443,23 @@ const basinRow = presetRow(() => {
   const was = snapshotNow();
   openPresets({
     title: 'Basin',
-    tabs: [['Basins', BASINS.map((b) => ({ id: b.name, name: b.name, help: b.help }))]],
+    tabs: [
+      ['Basins', BASINS.map((b) => ({ id: b.name, name: b.name, help: b.help }))],
+      ['Channels', CHANNEL_PRESETS.map((p) => ({ id: p.name, name: p.name, help: p.help }))],
+    ],
     current: basinNow()?.name,
     preview: (id) => {
       const b = BASINS.find((x) => x.name === id);
-      if (!b || id === basinNow()?.name) return;
+      const p = CHANNEL_PRESETS.find((x) => x.name === id);
+      if (!(b || p) || id === basinNow()?.name) return;
       const had = lab.water.length + objectsIn(config.land, basinNow()).length;
-      config = { ...config, land: basinLand(b) };
+      config = {
+        ...config,
+        land: p ? channelsLand(p.channels, basinNow()?.channels ? roundnessIn(config.land) : 0) : basinLand(b as Basin),
+      };
       lab.water = [];
+      lab.inflow = 0;
+      lab.outflow = 1;
       changed(['basin', 'water', 'objects'], { land: true, current: true, reset: true });
       if (had) undoNotice(`Basin ${id}: what you had added is cleared`, was);
     },
@@ -445,33 +486,149 @@ sliderRow(
   (v) => (v ? `${v.toFixed(2)} m³/s` : 'off'),
   ['basin'],
 );
+const flowWhy = para('');
+refresher(['basin'], () => {
+  const n = basinNow()?.channels?.length ?? 0;
+  flowWhy.textContent =
+    n >= 2
+      ? 'Flow runs in at the channel marked In and out at the one marked Out.'
+      : n === 1
+        ? 'Flow is off: one channel has no outlet. Add a second channel.'
+        : 'Flow is off: it needs a Channels basin, with one channel In and another Out.';
+});
+basinPage.append(flowWhy);
 sliderRow(
   basinPage,
-  'Angle',
-  20,
-  180,
-  1,
-  () => {
-    const up = basinNow()?.segments[1]?.b;
-    return up ? Math.round(2 * ((Math.atan2(up[1], up[0]) * 180) / Math.PI)) : Y_ANGLE;
-  },
+  'Roundness',
+  0,
+  12,
+  0.5,
+  () => roundnessIn(config.land),
   (v) => {
-    const b = basinNow();
-    if (!b?.arms) return;
-    setYAngle(config.land, b, v);
+    if (!basinNow()?.channels) return;
+    setRoundness(config.land, v);
     changed(['basin'], { land: true, current: true, reset: true });
   },
-  (v) => `${Math.round(v)}°`,
+  (v) => (v ? `${v.toFixed(2)} m` : 'sharp'),
   ['basin'],
 );
-const angleRow = basinPage.lastElementChild as HTMLElement;
+const roundRow = basinPage.lastElementChild as HTMLElement;
 refresher(['basin'], () => {
-  angleRow.hidden = !basinNow()?.arms;
+  roundRow.hidden = !basinNow()?.channels;
 });
+// Basin's Channels section: each channel's angle and width, which is In and which Out, and Add and Remove
+const channelsBox = el('div');
+const channelsBlock = block('Channels', channelsBox);
+basinPage.append(channelsBlock);
+let channelsKey = '';
+let channelSyncs: (() => void)[] = [];
+const channelsChanged = () => changed(['basin'], { land: true, current: true, reset: true });
+function channelsView(): void {
+  const cs = basinNow()?.channels;
+  channelsBlock.hidden = !cs;
+  if (!cs) {
+    channelsKey = '';
+    return;
+  }
+  const key = `${cs.length}|${lab.inflow}|${lab.outflow}`;
+  if (key === channelsKey) {
+    for (const sync of channelSyncs) sync();
+    return;
+  }
+  channelsKey = key;
+  channelSyncs = [];
+  const kids: HTMLElement[] = cs.map((_, i) => {
+    const g = el('div');
+    const now = () => basinNow()?.channels?.[i] ?? { angle: 0, width: WIDTH.default };
+    channelSyncs.push(
+      sliderRow(
+        g,
+        'Angle',
+        0,
+        359,
+        1,
+        () => (Math.round(now().angle) + 360) % 360,
+        (v) => {
+          setChannel(config.land, i, { angle: v, width: now().width });
+          channelsChanged();
+        },
+        (v) => `${Math.round(v)}°`,
+        null,
+      ),
+      sliderRow(
+        g,
+        'Width',
+        WIDTH.min,
+        WIDTH.max,
+        0.5,
+        () => now().width,
+        (v) => {
+          setChannel(config.land, i, { angle: now().angle, width: v });
+          channelsChanged();
+        },
+        metres,
+        null,
+      ),
+    );
+    const [fi, fo] = cs.length >= 2 ? flowPair(cs.length) : [-1, -1];
+    const isIn = i === fi;
+    const isOut = i === fo;
+    const inChip = chip('In', () => {
+      if (isIn) return;
+      lab.outflow = isOut ? fi : fo; // the In and the Out swap when In is put on the Out
+      lab.inflow = i;
+      channelsChanged();
+    });
+    const outChip = chip('Out', () => {
+      if (isOut) return;
+      lab.inflow = isIn ? fo : fi;
+      lab.outflow = i;
+      channelsChanged();
+    });
+    lit(inChip, isIn);
+    lit(outChip, isOut);
+    const flowChips = cs.length >= 2 ? [inChip, outChip] : [];
+    const remove =
+      cs.length > 1
+        ? [
+            chip('Remove', () => {
+              removeChannel(config.land, i);
+              if (lab.inflow > i) lab.inflow--;
+              if (lab.outflow > i) lab.outflow--;
+              channelsChanged();
+            }),
+          ]
+        : [];
+    const head = row(`Channel ${i + 1}`, ...flowChips, ...remove);
+    const wrap = el('div');
+    wrap.append(head, g);
+    return wrap;
+  });
+  kids.push(
+    row(
+      '',
+      chip('Add channel', () => {
+        const angles = cs.map((c) => (c.angle + 360) % 360).sort((x, y) => x - y);
+        let at0 = 0;
+        let gap = -1;
+        angles.forEach((x, k) => {
+          const next = k + 1 < angles.length ? (angles[k + 1] as number) : (angles[0] as number) + 360;
+          if (next - x > gap) {
+            gap = next - x;
+            at0 = x + (next - x) / 2;
+          }
+        });
+        addChannel(config.land, { angle: Math.round(at0) % 360, width: WIDTH.default });
+        channelsChanged();
+      }),
+    ),
+  );
+  channelsBox.replaceChildren(...kids);
+}
+refresher(['basin'], channelsView);
+channelsView();
 basinPage.append(
-  para(
-    'Flow drives the current in a basin with an inflow (Channel, Y). Edges: click a bank, or Add, Edges, then click a bank.',
-  ),
+  para('Edges: click a bank, or Add, Edges, then click a bank. A channel keeps its width when its edge changes.'),
 );
 
 // Sky: a preset of the painted dome
@@ -1222,7 +1379,7 @@ function edgesView(show = -1): void {
             );
             return c;
           });
-          const r = row(`Bank ${i + 1}`, ...chips);
+          const r = row(`${b.channels ? 'Channel' : 'Bank'} ${i + 1}`, ...chips);
           if (i === selectedBank) r.classList.add('on');
           return r;
         })
@@ -1368,7 +1525,6 @@ const strip = createTimeStrip({
   journey: () => 0,
   setJourney: () => {},
 });
-void strip;
 
 // ---- the view: Terrain's compass, tilt and zoom, over the orbit camera (yaw is the heading, pitch the eye's height angle, zoom the distance)
 const REACH = 3; // m: the distance at which the view is 90 degrees high
@@ -1442,6 +1598,7 @@ const frame = () => {
     engine.draw(lookNow());
     drawSelection();
     compass.update();
+    strip.update();
     tilt.update();
   } catch (e) {
     problem(`a frame failed: ${e instanceof Error ? e.message : String(e)}`, e instanceof Error ? e.stack : undefined);
