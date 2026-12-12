@@ -202,7 +202,7 @@ export async function buildPhylomorph(): Promise<string[]> {
     target: 'es2022',
     legalComments: 'none',
     sourcemap: 'linked',
-    loader: { '.glsl': 'text', '.svg': 'text' },
+    loader: { '.glsl': 'text', '.svg': 'text', '.bin': 'binary' },
     define: {
       __BUILT__: JSON.stringify(BUILT),
       __COMMIT__: JSON.stringify(GIT.hash),

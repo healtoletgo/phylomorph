@@ -6,8 +6,23 @@ import type { Land } from '../terrain/language.ts';
 import { materialColours, materialWater } from '../terrain/materials.ts';
 import { complete, note, problem } from '../terrain/problems.ts';
 import { type Current, currentOf, type Vortex } from './current.ts';
-import { COARSE, DOMAIN, FS_ADV, FS_SKY, FS_STEP, FS_WATER, GEN_MAX, GRID, KR, VS_FULL, VS_WATER } from './glsl.ts';
+import {
+  COARSE,
+  DOMAIN,
+  FS_ADV,
+  FS_PERSON,
+  FS_SKY,
+  FS_STEP,
+  FS_WATER,
+  GEN_MAX,
+  GRID,
+  KR,
+  VS_FULL,
+  VS_PERSON,
+  VS_WATER,
+} from './glsl.ts';
 import { bedBaker, makeProgram } from './land.ts';
+import personBin from './person.bin';
 
 /** a source of waves: a point (no `length`) or a line (`length` m along `along` degrees), by Terrain's place (distance, angle from the middle) */
 export type Wave = {
@@ -148,7 +163,108 @@ export function createEngine(canvas: HTMLCanvasElement) {
   const pAdv = build(VS_FULL, FS_ADV, 'current');
   const pSky = build(VS_FULL, FS_SKY, 'world');
   const pWater = build(VS_WATER, FS_WATER, 'water');
-  GL.bindVertexArray(GL.createVertexArray());
+  const pPerson = build(VS_PERSON, FS_PERSON, 'person');
+  const vaoMain = GL.createVertexArray();
+  GL.bindVertexArray(vaoMain);
+
+  // the scale figure (person.bin, baked by scripts/water-person.ts): 'PRSN', counts, f32 positions, f32 normals, u16 indices
+  const vaoPerson = GL.createVertexArray();
+  const personCount = (() => {
+    const bytes = personBin.slice(); // a copy, so the typed views below are aligned
+    const dv = new DataView(bytes.buffer);
+    if (dv.getUint32(0, true) !== 0x4e535250) throw new Error('person.bin is not a baked figure (no PRSN header)');
+    const nv = dv.getUint32(4, true);
+    const ni = dv.getUint32(8, true);
+    const at = 16;
+    GL.bindVertexArray(vaoPerson);
+    const buf = (kind: number, data: ArrayBufferView) => {
+      GL.bindBuffer(kind, GL.createBuffer());
+      GL.bufferData(kind, data, GL.STATIC_DRAW);
+    };
+    buf(GL.ARRAY_BUFFER, new Float32Array(bytes.buffer, at, nv * 3));
+    GL.enableVertexAttribArray(0);
+    GL.vertexAttribPointer(0, 3, GL.FLOAT, false, 0, 0);
+    buf(GL.ARRAY_BUFFER, new Float32Array(bytes.buffer, at + nv * 12, nv * 3));
+    GL.enableVertexAttribArray(1);
+    GL.vertexAttribPointer(1, 3, GL.FLOAT, false, 0, 0);
+    buf(GL.ELEMENT_ARRAY_BUFFER, new Uint16Array(bytes.buffer, at + nv * 24, ni));
+    GL.bindVertexArray(vaoMain);
+    return ni;
+  })();
+  let personOn = true;
+  let personAt: { x: number; y: number; z: number; yaw: number } | null = null;
+  let personSaid = '';
+  /** where the figure stands: the shore point (a land cell whose ground is 3 to 30 cm above the sea, with water within 30 cm) nearest bearing 200 degrees (clockwise from +y) at 12 m
+      from the middle; it faces the nearest water. Recomputed whenever the world is set (land or sea changed). */
+  function placePerson(): void {
+    const T = DOMAIN / GRID;
+    const sea = world.sea;
+    const h = (i: number, j: number) => bedData[(j * GRID + i) * 4] as number;
+    const b = (200 * Math.PI) / 180;
+    const tx = DOMAIN / 2 + 12 * Math.sin(b);
+    const ty = DOMAIN / 2 + 12 * Math.cos(b);
+    let best = Infinity;
+    let bi = -1;
+    let bj = -1;
+    let said = '';
+    const flat = (i: number, j: number) => {
+      for (let k = 0; k < 8; k++) {
+        const a = (k * Math.PI) / 4;
+        if (Math.abs(h(i + Math.round(2 * Math.cos(a)), j + Math.round(2 * Math.sin(a))) - h(i, j)) > 0.1) return false;
+      }
+      return true;
+    };
+    // pass 0: a beach (ground 3 to 30 cm above the sea, water within 30 cm); pass 1, when the land has none (a bank that drops sheer into the water): the bank's top, level ground with water within 80 cm
+    for (let pass = 0; pass < 2 && bi < 0; pass++) {
+      const reach = pass === 0 ? 3 : 8;
+      for (let j = 10; j < GRID - 10; j++) {
+        for (let i = 10; i < GRID - 10; i++) {
+          const g = h(i, j) - sea;
+          if (g < 0.03 || (pass === 0 && g > 0.3)) continue;
+          const x = (i + 0.5) * T;
+          const y = (j + 0.5) * T;
+          if (Math.hypot(x - DOMAIN / 2, y - DOMAIN / 2) > DOMAIN / 2 - 1.5) continue;
+          const d = Math.hypot(x - tx, y - ty);
+          if (d >= best) continue;
+          let wet = false;
+          for (let k = 0; k < 8 && !wet; k++) {
+            const a = (k * Math.PI) / 4;
+            wet = sea - h(i + Math.round(reach * Math.cos(a)), j + Math.round(reach * Math.sin(a))) > 0.05;
+          }
+          if (!wet || !flat(i, j)) continue;
+          best = d;
+          bi = i;
+          bj = j;
+        }
+      }
+      if (pass === 1 && bi >= 0)
+        said = 'the figure stands on the top of a steep bank: the land has no beach at the water';
+    }
+    if (bi < 0) {
+      personAt = null;
+      said = 'the figure has no shore to stand on (no level ground beside the water), so it is not drawn';
+    }
+    if (said !== personSaid && said) note(said);
+    personSaid = said;
+    if (bi < 0) return;
+    // the nearest water cell, searched ring by ring
+    let fx = 0;
+    let fy = 1;
+    let near = Infinity;
+    for (let dj = -40; dj <= 40; dj++)
+      for (let di = -40; di <= 40; di++) {
+        const i = bi + di;
+        const j = bj + dj;
+        if (i < 0 || j < 0 || i >= GRID || j >= GRID) continue;
+        const d = Math.hypot(di, dj);
+        if (d < near && sea - h(i, j) > 0.05) {
+          near = d;
+          fx = di;
+          fy = dj;
+        }
+      }
+    personAt = { x: (bi + 0.5) * T, y: (bj + 0.5) * T, z: h(bi, bj), yaw: Math.atan2(-fx, fy) };
+  }
 
   // the wave field: two states ping-ponged (R the height now, G one step ago)
   const stateTex = [0, 1].map(() => texture(GRID, GRID, GL.RGBA32F, GL.RGBA, GL.FLOAT));
@@ -259,6 +375,7 @@ export function createEngine(canvas: HTMLCanvasElement) {
       }
     }
     if (what.land || what.current || what.reset || first) setCurrent();
+    placePerson();
     packRiver();
     if (what.reset) reset();
   }
@@ -492,6 +609,17 @@ export function createEngine(canvas: HTMLCanvasElement) {
     f1(pWater, 'uMirror', l.mirror);
     f1(pWater, 'uVis', l.visibility);
     GL.drawArrays(GL.TRIANGLES, 0, MESH.cols * MESH.cols * 6);
+    if (personOn && personAt) {
+      GL.useProgram(pPerson);
+      common(pPerson);
+      GL.uniformMatrix4fv(loc(pPerson, 'uVP'), false, c.vp);
+      f3(pPerson, 'uEye', c.eye);
+      f3(pPerson, 'uPlace', [personAt.x, personAt.y, personAt.z]);
+      f1(pPerson, 'uYaw', personAt.yaw);
+      GL.bindVertexArray(vaoPerson);
+      GL.drawElements(GL.TRIANGLES, personCount, GL.UNSIGNED_SHORT, 0);
+      GL.bindVertexArray(vaoMain);
+    }
     glCheck('draw');
   }
   /** the point of the water plane under a screen position (client pixels), metres from the middle of the world; null when the ray misses the water */
@@ -541,6 +669,10 @@ export function createEngine(canvas: HTMLCanvasElement) {
       for (let i = 0; i < SPEED; i++) step();
     },
     draw,
+    /** the scale figure on or off */
+    person: (on: boolean) => {
+      personOn = on;
+    },
     hit,
     screenOf,
     clockTo,

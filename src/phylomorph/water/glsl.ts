@@ -596,3 +596,40 @@ void main() {
   vec3 c = mix(refr, refl, R);
   o = vec4(pow(c / (1.0 + 0.12 * c), vec3(1.0 / 2.2)), 1.0);
 }`;
+
+/** the scale figure: a lit matte body in Smurf blue, placed on the shore (uPlace m, uYaw radians about the vertical); it writes depth, and the land between it and the eye hides it, as it hides the water */
+export const VS_PERSON = `${HEAD}
+layout(location = 0) in vec3 aPos;
+layout(location = 1) in vec3 aNor;
+uniform mat4 uVP;
+uniform vec3 uPlace;
+uniform float uYaw;
+out vec3 vP;
+out vec3 vN;
+void main() {
+  float c = cos(uYaw);
+  float s = sin(uYaw);
+  vec3 p = vec3(aPos.x * c - aPos.y * s, aPos.x * s + aPos.y * c, aPos.z) + uPlace;
+  vN = vec3(aNor.x * c - aNor.y * s, aNor.x * s + aNor.y * c, aNor.z);
+  vP = p;
+  gl_Position = uVP * vec4(p, 1.0);
+}`;
+
+export const FS_PERSON = `${HEAD}
+in vec3 vP;
+in vec3 vN;
+uniform vec3 uEye;
+out vec4 o;
+${WORLD}
+void main() {
+  vec3 V = vP - uEye;
+  float dist = length(V);
+  vec3 cv;
+  vec3 nv;
+  if (hitBed(uEye, V / dist, dist - 0.12, cv, nv) >= 0.0) discard; // the land between the eye and the figure hides it
+  vec3 n = normalize(vN);
+  vec3 alb = pow(vec3(0.0, 146.0, 214.0) / 255.0, vec3(2.2)); // Smurf blue
+  float lit = max(dot(n, normalize(uLightDir)), 0.0);
+  vec3 c = alb * (lit * uLightCol + 0.35 * sky(n) + 0.02);
+  o = vec4(pow(c / (1.0 + 0.12 * c), vec3(1.0 / 2.2)), 1.0);
+}`;

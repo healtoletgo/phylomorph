@@ -2249,12 +2249,38 @@ const tilt = createTilt({
 });
 
 // ---- About
+// the scale figure (a 1.75 m person on the shore): on or off, remembered on this device, not in the address
+const PERSON_KEY = 'water.person';
+let personOn = true;
+try {
+  personOn = localStorage.getItem(PERSON_KEY) !== 'off';
+} catch (e) {
+  note(`the saved choice of the scale figure could not be read, so it is on: ${e}`);
+}
+engine.person(personOn);
+const personChip = chip('', () => {
+  personOn = !personOn;
+  engine.person(personOn);
+  showPerson();
+  try {
+    localStorage.setItem(PERSON_KEY, personOn ? 'on' : 'off');
+  } catch (e) {
+    note(`the choice of the scale figure could not be saved: ${e}`);
+  }
+});
+function showPerson(): void {
+  personChip.textContent = personOn ? 'On' : 'Off';
+  lit(personChip, personOn);
+}
+showPerson();
 shell.finish({
   intro: [
     para(
       'Phylomorph is a representation of consciousness, within which worlds, bodies, thoughts and other forms arise, transform and dissolve.',
     ),
     para('This page is its water lab.'),
+    row('Person', personChip),
+    para('A blue person, 1.75 m tall, stands on the shore as a reference for size.'),
   ],
   licence: [
     para('Phylomorph is offered under the Peer Production License.'),
