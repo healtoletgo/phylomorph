@@ -7,15 +7,34 @@ in float vA;
 in vec3 vP;
 uniform sampler2D uStars; // the sky's stars as drawn this frame, at its target's pixels
 uniform vec4 uStarCam; // that target's camera: yaw, pitch, fov, aspect
+uniform vec4 uMoon; // the moon: its direction in the sky's frame (x east, y up, z north) and how much of its light there is (0 when it is down)
 out vec4 o;
 uniform highp sampler2D uSim; // the water simulation's state: h, v, the slope x and z (sim.ts)
 uniform vec4 uSimWin; // its window: the corner x, z, the side (metres) and the texels a side
 uniform float uVis; // how far you see into the water, m (Secchi); 16 is the clear meadow river below
+uniform highp sampler2D uGround; // the ground under the window: depth, the current's x and z (m/s)
 uniform float uSimOn; // 1 when there is a simulation
 const float MIRROR_SLOPE = 0.4; // the share of the surface's slope that bends the reflection
 const float SIM_GAIN = 1.0; // the simulation's slope as it shows
 uniform sampler2D uMirror; // the land as the water mirrors it (mirror.ts): the view from the eye's image below the sea, premultiplied by the land's cover (alpha 1), at a fraction of the screen's pixels
 uniform vec4 uMirrorOn; // 1 when there is a mirror; its view's scale relative to the screen's; a texel of it in screen pixels
+
+// the simulation's slope at xz: a cubic B-spline of its texels (C2: the surface's tilt changes smoothly across a texel, where a bilinear read of the slopes leaves a crease at every texel's edge,
+// which the reflection shows as scales)
+vec2 simSlope(vec2 xz, float texel, int n) {
+  vec2 q = (xz - uSimWin.xy) / texel - 0.5, f = fract(q), f2 = f * f, f3 = f2 * f;
+  ivec2 b = ivec2(floor(q)), hi = ivec2(n - 1);
+  vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0, w1 = (3.0 * f3 - 6.0 * f2 + 4.0) / 6.0, w2 = (-3.0 * f3 + 3.0 * f2 + 3.0 * f + 1.0) / 6.0, w3 = f3 / 6.0;
+  vec2 acc = vec2(0.0);
+  for (int j = 0; j < 4; j++) {
+    float wy = j == 0 ? w0.y : j == 1 ? w1.y : j == 2 ? w2.y : w3.y;
+    for (int i = 0; i < 4; i++) {
+      float wx = i == 0 ? w0.x : i == 1 ? w1.x : i == 2 ? w2.x : w3.x;
+      acc += texelFetch(uSim, clamp(b + ivec2(i - 1, j - 1), ivec2(0), hi), 0).zw * (wx * wy);
+    }
+  }
+  return acc;
+}
 
 vec2 waveSlope(vec2 p, vec2 k, float a, float w, float t) { return a * k * cos(dot(k, p) - w * t); }
 float hash21w(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); } // (Hoskins: no lattice in the noise at any distance from the origin)
@@ -48,21 +67,30 @@ vec2 vnoiseGrad(vec2 p) {
 
 // Capillary ripples: octaves of value noise stretched across the wind, drifting downwind; the slope by differences. Each octave is shown only as far as the pixel's footprint (metres) resolves it,
 // and an octave that is not shown costs nothing (far water makes none of them)
+vec2 gFlow = vec2(0.0); // the current here, m/s (set in main from the ground): the ripples are carried along it and drawn out into streaks
 vec2 ripples(vec2 p, float t, vec2 wdir, vec2 wperp, float fpm, float amp, out float lost) {
   vec2 s = vec2(0.0);
-  lost = 0.0;
-  for (int o = 1; o < 2; o++) { // (one octave of 0.4 m: the simulation's texels do not reach it, and the longer ones are the simulation's)
-    float size = 0.4, w = 1.0;
-    float shown = 1.0 - smoothstep(0.3, 0.9, fpm / size);
-    lost += 0.12 * w * w * (1.0 - shown * shown); // about the octave's slope variance (its rms slope is about 0.35 of its amplitude), less what the pixel resolves
-    if (shown <= 0.0) continue;
-    float sp = 0.25 + 0.5 * uWind;
-    vec2 st = vec2(size * 1.8, size);
-    vec2 q = vec2(dot(p, wdir) - sp * t, dot(p, wperp)) / st + float(o) * 13.7;
-    vec2 g = vnoiseGrad(q); // the noise's own slope: one lookup, not three
-    s += (wdir * (g.x / st.x) + wperp * (g.y / st.y)) * size * shown * w;
+  float size = 0.4;
+  float shown = 1.0 - smoothstep(0.3, 0.9, fpm / size);
+  lost = 0.12 * (1.0 - shown * shown) * amp * amp; // about the octave's slope variance, less what the pixel resolves
+  if (shown <= 0.0) return s;
+  float fl = length(gFlow), cf = smoothstep(0.15, 0.8, fl);
+  vec2 fd = fl > 1e-3 ? gFlow / fl : wdir;
+  vec2 dir = normalize(mix(wdir, fd, cf)), perp = vec2(-dir.y, dir.x);
+  float sp = (0.25 + 0.5 * uWind) * (1.0 - cf); // the wind drifts them where the water is still; where it runs, the current carries them
+  vec2 st = vec2(size * (1.8 + 2.5 * cf * min(fl, 4.0)), size); // streaks: the faster the water, the longer
+  // two layers carried by the current and faded in turn (a flow map: the carried pattern is never stretched past a few seconds' shear)
+  const float CYC = 2.5;
+  for (int k = 0; k < 2; k++) {
+    float ph = fract(t / CYC + 0.5 * float(k));
+    float wk = 1.0 - abs(2.0 * ph - 1.0);
+    if (cf <= 0.0 && k == 1) break;
+    vec2 pk = p - gFlow * (ph * CYC) + float(k) * 7.31;
+    vec2 q = vec2(dot(pk, dir) - sp * t, dot(pk, perp)) / st + 13.7;
+    vec2 g = vnoiseGrad(q);
+    float wt = cf > 0.0 ? wk : 1.0;
+    s += (dir * (g.x / st.x) + perp * (g.y / st.y)) * size * shown * wt;
   }
-  lost *= amp * amp;
   return s * amp;
 }
 
@@ -128,22 +156,22 @@ void main() {
   vec2 wperp = vec2(-wdir.y, wdir.x);
   float depth = max(-vA, 0.0); // how deep the water is here (the land's height under it, from the vertices: vA)
 
+  if (uSimOn > 0.5) { // the current here, from the ground under the simulation's window
+    ivec2 gi = clamp(ivec2((xz - uSimWin.xy) / (uSimWin.z / uSimWin.w)), ivec2(0), ivec2(int(uSimWin.w) - 1));
+    gFlow = texelFetch(uGround, gi, 0).yz;
+  }
   // the wind's roughness
   float windy = smoothstep(0.0, 0.25, uWind);
   float U = seaSpeed(gust); // the wind's speed here, m/s: the waves' spectrum (waves.glsl)
   float catspaw = 0.15 + 0.85 * smoothstep(0.3, 0.75, gust); // the gusts' patches are rough, the lulls between them nearly smooth
-  float rippleAmp = 0.22 * max(windy * catspaw, 0.5 * uRain);
+  float rippleAmp = (0.22 + 0.5 * clamp(uWind, 0.0, 1.0)) * max(windy * catspaw, 0.5 * uRain + 0.5 * smoothstep(0.3, 2.0, length(gFlow)));
 
   // the simulation's slope here (its texels are read bilinearly), and how much of it shows: not at the window's edge (the analytic waves take over there), not where a pixel covers several texels (it would shimmer)
   vec2 sim = vec2(0.0);
   float wsim = 0.0, simLost = 0.0;
   if (uSimOn > 0.5) {
     float side = uSimWin.z, n = uSimWin.w, texel = side / n;
-    vec2 q = (xz - uSimWin.xy) / texel - 0.5, f = fract(q);
-    ivec2 b = ivec2(floor(q)), hi = ivec2(int(n) - 1);
-    vec2 s00 = texelFetch(uSim, clamp(b, ivec2(0), hi), 0).zw, s10 = texelFetch(uSim, clamp(b + ivec2(1, 0), ivec2(0), hi), 0).zw;
-    vec2 s01 = texelFetch(uSim, clamp(b + ivec2(0, 1), ivec2(0), hi), 0).zw, s11 = texelFetch(uSim, clamp(b + ivec2(1, 1), ivec2(0), hi), 0).zw;
-    sim = mix(mix(s00, s10, f.x), mix(s01, s11, f.x), f.y) * SIM_GAIN;
+    sim = simSlope(xz, texel, int(n)) * SIM_GAIN;
     vec2 c = (xz - uSimWin.xy) / side;
     float inside = smoothstep(0.03, 0.2, min(min(c.x, 1.0 - c.x), min(c.y, 1.0 - c.y)));
     float seen = 1.0 - smoothstep(1.5, 4.0, fpm / texel);
@@ -160,7 +188,7 @@ void main() {
   vec3 rl = vec3(r.x, r.y, -r.z); // the land's -Z is the library's +Z
   // what the pixel cannot see of the waves (`lost`, a slope variance) spreads its reflection: the reflected ray's angular spread (about twice the slope's, less at a grazing view),
   // read as the sky cube's mip (a texel of the 128 px face is 0.0123 rad) and as the width of the sun's lobe; far water goes to a soft sheen, not a shimmer
-  float angSd = 2.0 * sqrt(lost) * (0.35 + 0.65 * v.y);
+  float angSd = 2.0 * sqrt(lost) * (0.2 + 0.8 * v.y);
   float lod = clamp(log2(max(angSd / 0.01227, 1.0)), 0.0, 4.0); // (a clouds' edge is a few degrees: the mip is the spread's own, never wider)
   vec3 mir = pow(textureLod(uCube, rl, lod).rgb, vec3(2.2)) + stars(rl, max(uPx, angSd));
   float land = 0.0; // how much of the reflection is the land (the mirror's cover): it hides the sky's sun and stars
@@ -188,18 +216,25 @@ void main() {
     float core = clamp(2.2 * (S0 / ss) * exp(-ang * ang / (2.0 * ss)), 0.0, 1.0);
     mir += uSunCol * (core * 1.2 + exp(-ang * 4.0) * 0.05) * uSunVis * cs * (1.0 - land);
   }
-  float cosT = clamp(dot(v, n), 0.0, 1.0);
+  if (uMoon.w > 0.0) { // the moon's image, as the sun's: a lobe as wide as its disc and the roughness together, a path of glitter (not under the land, nor through cloud or storm)
+    float ang = acos(clamp(dot(rl, uMoon.xyz), -1.0, 1.0));
+    const float M0 = 1.0 / 18000.0;
+    float ss = M0 + angSd * angSd;
+    float core = clamp(2.2 * (M0 / ss) * exp(-ang * ang / (2.0 * ss)), 0.0, 1.0);
+    float clear = clamp(1.0 - uCover * 1.4, 0.0, 1.0) * (1.0 - clamp(max(uRain, uWind * 0.7), 0.0, 1.0));
+    mir += vec3(0.78, 0.84, 1.0) * core * 0.6 * uMoon.w * clear * (1.0 - land);
+  }
+  float cosT = clamp(dot(v, normalize(vec3(-0.15 * slope.x, 1.0, -0.15 * slope.y))), 0.0, 1.0); // (the macro tilt: the Fresnel of the whole reflection, not of every facet: a grazing view swings from dim to bright with each ripple's tilt otherwise)
   float f1 = 1.0 - cosT, f2 = f1 * f1;
-  float fres = 0.04 + (0.96 - 0.4 * clamp(3.0 * angSd, 0.0, 1.0)) * f2 * f1 * sqrt(f1); // rougher water reflects a little less at the grazing angle (shadowing)
+  float fres = 0.02 + (0.98 - 0.4 * clamp(3.0 * angSd, 0.0, 1.0)) * f2 * sqrt(f1); // rougher water reflects a little less at the grazing angle (shadowing)
   // The water's light: Beer-Lambert per channel. a (1/m) at red, green and blue (about 630, 550, 460 nm): pure water's absorption (Pope and Fry 1997: 0.30, 0.0565, 0.0105; 600 nm 0.222, 650 nm 0.340)
   // plus the dissolved and suspended matter of a clear meadow river (0.02, 0.03, 0.05, taking the blue first), and bb (1/m) the backscatter of its sediment, which gives the green-turquoise body.
   // Seen from above, an optically deep water returns R = 0.33 bb / (a + bb) of the light (Gordon), here as a reflectance of the light that falls on it (the sun the clouds let through, and the sky).
   vec3 skyAmb = texelFetch(uAmb, ivec2(0, 0), 0).rgb;
-  float murk = 16.0 / uVis; // the dissolved and suspended matter and the sediment scale with the cloudiness (uVis); pure water's absorption does not
-  vec3 wa = vec3(0.30, 0.0565, 0.0105) + murk * vec3(0.02, 0.03, 0.05) + 0.35 * clamp(uRain * 1.2, 0.0, 0.8); // rain stirs the river up
-  vec3 bb = murk * vec3(0.010, 0.017, 0.012);
-  vec3 rinf = 0.33 * bb / (wa + bb);
-  rinf = mix(rinf, vec3(0.040, 0.045, 0.042), clamp(uRain * 1.2, 0.0, 0.8));
+  // the water takes light plainly, the same at every colour (no tint; Shawn: no colour effects yet): the bed fades with depth by the Secchi relation, about 1.7 / visibility a metre
+  vec3 wa = vec3(1.7 / max(uVis, 0.05)) + 0.35 * clamp(uRain * 1.2, 0.0, 0.8); // rain stirs the river up
+  vec3 bb = vec3(0.012 * 16.0 / max(uVis, 0.05));
+  vec3 rinf = vec3(0.03); // what deep water gives back of the light: a plain dark, no colour
   vec3 eSun = uSunCol * 2.4 * max(uSun.y, 0.0) * cs * 0.7;
   vec3 eAll = eSun + skyAmb * 0.9;
   vec3 deepCol = rinf * eAll;

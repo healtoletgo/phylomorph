@@ -14,7 +14,8 @@ test('steps are counted from the clock: the same clock, the same steps, at any f
   assert.equal(b1.run + b2.run, 60);
 });
 test('a long gap drops the lag and a clock that went back resyncs', () => {
-  assert.deepEqual(stepsDue(100, 60, 60), { run: MAX_CATCH_UP, done: 6000, dropped: 6000 - 60 - MAX_CATCH_UP });
+  assert.deepEqual(stepsDue(100, 60, 60), { run: 0, done: 6000, dropped: 0 }); // a pause of over two seconds resyncs, which is no fault
+  assert.deepEqual(stepsDue(2.5, 60, 60), { run: MAX_CATCH_UP, done: 150, dropped: 150 - 60 - MAX_CATCH_UP }); // a long frame: catches up as far as the cap, says so
   assert.deepEqual(stepsDue(1, 60, 600), { run: 0, done: 60, dropped: 0 });
 });
 test('the window is a whole number of texels and holds the eye', () => {

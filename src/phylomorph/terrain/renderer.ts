@@ -252,6 +252,19 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
   };
 
   let clock = 0; // seconds: the loop's, the sky's and the land's one clock
+  // The simulation's window (96 m) sits where the water in view is, not under the eye: from a hill the lake is a hundred metres off. Its centre is where the view's middle ray meets the sea (at most 70 m
+  // ahead of the eye), on a lattice of 12 m (32 texels, so the window moves by whole texels) and held until the view asks for a place more than 18 m from it, so turning does not make it jump about.
+  let focus: [number, number] | null = null;
+  const simFocus = (): [number, number] => {
+    const down = -frame.fwd[1];
+    const flat = Math.hypot(frame.fwd[0], frame.fwd[2]);
+    const reach = down > 0.01 && flat > 1e-6 ? Math.min(70, ((frame.eye[1] - frame.sea) / down) * flat) : 0;
+    const wx = frame.eye[0] + (frame.fwd[0] / (flat || 1)) * reach;
+    const wz = frame.eye[2] + (frame.fwd[2] / (flat || 1)) * reach;
+    const snap = (v: number) => Math.round(v / 12) * 12;
+    if (!focus || Math.abs(wx - focus[0]) > 18 || Math.abs(wz - focus[1]) > 18) focus = [snap(wx), snap(wz)];
+    return focus;
+  };
   const draw = (t = clock) => {
     clock = t;
     const a = performance.now();
@@ -285,7 +298,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     mesh.setWater(gov.knobs.water);
     mesh.setVisibility(last?.visibility ?? DEFAULT_VISIBILITY);
     mesh.setCurrent(last?.current ?? 0, last?.land ?? []);
-    if (seaShows && !above) passes.time('sim', () => mesh.simulate(t, gov.knobs.water)); // the water's surface, to this clock (its own targets: before the frame's is bound)
+    if (seaShows && !above) passes.time('sim', () => mesh.simulate(t, gov.knobs.water, simFocus())); // the water's surface, to this clock (its own targets: before the frame's is bound)
     const gs = grassOn ? grass.ease(gov.knobs.grass, t) : 0;
     mesh.setGrass(gs);
     // the water's mirror: the land from the eye's image below the sea, where the sea shows and the eye is above it

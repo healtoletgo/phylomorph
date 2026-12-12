@@ -16,7 +16,7 @@ import { note, problem } from './problems.ts';
 import resolved from './resolved.glsl';
 import { coursesOf } from './route.ts';
 import { FAR_FROM, shadeRes } from './shade.ts';
-import { createSim, SIM_UNIT } from './sim.ts';
+import { createSim, GROUND_UNIT, SIM_UNIT } from './sim.ts';
 import { basics, noise, stars } from './sky/shader.ts';
 import { SHADOW_UNIT } from './sky/shadow.ts';
 import waterFrag from './water.frag.glsl';
@@ -81,6 +81,7 @@ export type SkyTextures = {
   noise: WebGLTexture;
   stars: WebGLTexture | null;
   starCam: number[];
+  moonLight: number[];
   horizon: number[];
 };
 
@@ -273,6 +274,7 @@ export function createMesh(
   gl.uniform1i(uw('u_noise'), 12);
   gl.uniform1i(uw('uStars'), 13);
   gl.uniform1i(uw('uSim'), SIM_UNIT);
+  gl.uniform1i(uw('uGround'), GROUND_UNIT);
   gl.uniform1i(uw('uMirror'), MIRROR_UNIT);
   gl.uniform1f(uw('uRmax'), R_MAX);
 
@@ -373,9 +375,9 @@ export function createMesh(
     },
     /** false: the sea is not drawn (the perf read times the water as a frame with it minus a frame without) */
     water: true,
-    /** the water's surface advanced to the clock `t` (seconds), in the window about the levels' centre; before the frame's target is bound (it draws to its own) */
-    simulate(t: number, knob: number) {
-      sim.advance(t, centre, knob);
+    /** the water's surface advanced to the clock `t` (seconds), in the window about `focus` (the water in view); before the frame's target is bound (it draws to its own) */
+    simulate(t: number, knob: number, focus: [number, number]) {
+      sim.advance(t, centre, knob, focus);
     },
     /** the simulation's window and steps, for the checks */
     sim: () => ({ ok: sim.ok, window: sim.window(), steps: sim.steps, ...sim.stats() }),
@@ -445,6 +447,7 @@ export function createMesh(
       gl.activeTexture(gl.TEXTURE13);
       gl.bindTexture(gl.TEXTURE_2D, skyTex.stars);
       gl.uniform4fv(uw('uStarCam'), skyTex.starCam);
+      gl.uniform4fv(uw('uMoon'), skyTex.moonLight);
       gl.uniform1f(uw('uWater'), waterS);
       gl.uniform4f(uw('uMirrorOn'), mirrorTex ? 1 : 0, MIRROR_MARGIN, mirrorTexel, 0);
       if (mirrorTex) {
@@ -457,6 +460,8 @@ export function createMesh(
         gl.activeTexture(gl.TEXTURE0 + SIM_UNIT);
         gl.bindTexture(gl.TEXTURE_2D, sim.texture);
         gl.uniform4fv(uw('uSimWin'), win);
+        gl.activeTexture(gl.TEXTURE0 + GROUND_UNIT);
+        gl.bindTexture(gl.TEXTURE_2D, sim.groundTexture);
       }
       gl.uniformMatrix3fv(uw('u_toEq'), false, skyTex.horizon); // the sky's turn: the water's stars and band in the celestial frame
       gl.activeTexture(gl.TEXTURE0);

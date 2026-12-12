@@ -14,7 +14,7 @@ uniform bool uFlow;
 out vec4 o;
 
 const float G = 9.81, CMAX = 3.0, WALL = 0.03;
-const int NDROP = 10;
+const int NDROP = 18;
 
 uint pcg(uint v) { uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
 float rnd(uint a, uint b) { return float(pcg(a * 2654435761u ^ pcg(b + 0x9e3779b9u))) * (1.0 / 4294967296.0); }
@@ -81,7 +81,9 @@ void main() {
   float calm = smoothstep(0.0, 0.12, uWind);
   float extent = float(uN) * uTexel;
   uint st = uint(uStep);
+  int nd = int(6.0 + 12.0 * clamp(U / 30.0, 0.0, 1.0)); // a stronger wind throws more drops
   for (int i = 0; i < NDROP; i++) {
+    if (i >= nd) break;
     uint id = uint(i) * 8u;
     vec2 c = uWin + extent * vec2(0.04 + 0.92 * rnd(st, id), 0.04 + 0.92 * rnd(st, id + 1u));
     vec2 d = (here - c) / uTexel;
@@ -89,9 +91,11 @@ void main() {
     if (dot(d, d) > rad * rad) continue;
     float gust = windGust(c, vec2(0.0));
     float u3 = rnd(st, id + 3u);
-    float wind = calm * smoothstep(1.0 - (0.15 + 0.85 * gust), 1.0 - 0.15 * gust, u3) * (0.4 + 1.2 * gust) * (0.009 + 0.0032 * U);
+    float wind = calm * smoothstep(1.0 - (0.15 + 0.85 * gust), 1.0 - 0.15 * gust, u3) * (0.4 + 1.2 * gust) * (0.009 + 0.0032 * U) * (1.0 + U / 12.0); // (a gale's chop is several times a breeze's)
+    float spd = length(T(ivec2((c - uWin) / uTexel)).yz); // a current throws boils and eddies of its own, more the faster it runs
+    float boil = uFlow ? smoothstep(0.2, 1.5, spd) * 0.010 * min(spd, 5.0) * (rnd(st, id + 4u) < 0.6 ? 1.0 : 0.0) : 0.0;
     float rain = uRain > 0.0 && u3 < uRain ? 0.008 * uRain : 0.0;
-    float a = (wind + rain) * uDt * 60.0 * (0.4 + 0.6 * rnd(st, id + 5u)) * (rnd(st, id + 6u) < 0.5 ? 1.0 : -1.0);
+    float a = (wind + rain + boil) * uDt * 60.0 * (0.4 + 0.6 * rnd(st, id + 5u)) * (rnd(st, id + 6u) < 0.5 ? 1.0 : -1.0);
     float q = 1.0 - length(d) / rad;
     v += a * (0.5 - 0.5 * cos(3.14159265 * q));
   }
@@ -100,9 +104,9 @@ void main() {
   vec2 e = min(vec2(p), vec2(uN - 1) - vec2(p));
   float edge = 1.0 - smoothstep(0.0, 14.0, min(e.x, e.y));
   float steep = length(vec2(hn[0] - hn[1], hn[2] - hn[3])) / (2.0 * uTexel); // waves that grow steep break: they lose their energy
-  v *= (1.0 - 0.15 * smoothstep(0.12, 0.35, steep)) * (0.9972 - 0.03 * (1.0 - smoothstep(0.0, 0.15, t0.x)) - 0.12 * edge);
-  v = clamp(v, -0.05, 0.05);
-  float h = clamp(hv.x + v, -0.5, 0.5) * (1.0 - 0.1 * edge);
+  v *= (1.0 - 0.15 * smoothstep(0.25, 0.6, steep)) * (0.9972 - 0.03 * (1.0 - smoothstep(0.0, 0.15, t0.x)) - 0.12 * edge);
+  v = clamp(v, -0.12, 0.12);
+  float h = clamp(hv.x + v, -0.8, 0.8) * (1.0 - 0.1 * edge);
   // the slope of the surface, from the neighbours' heights of this step (one step behind the surface: unseen)
   float gx = (hn[0] - hn[1]) / (2.0 * uTexel), gz = (hn[2] - hn[3]) / (2.0 * uTexel);
   o = vec4(h, v, gx, gz);

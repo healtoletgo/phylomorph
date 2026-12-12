@@ -13,7 +13,7 @@ import wind from './wind.glsl';
 
 /** the texture units the simulation reads its state and the ground by (past the shadow's 17; the device combines 32) */
 export const SIM_UNIT = 18;
-const GROUND_UNIT = 19;
+export const GROUND_UNIT = 19;
 
 type Target = { tex: WebGLTexture; fbo: WebGLFramebuffer };
 
@@ -126,6 +126,10 @@ export function createSim(gl: WebGL2RenderingContext, levels: WebGLTexture[], te
     get texture(): WebGLTexture | null {
       return state ? (state[cur] as Target).tex : null;
     },
+    /** the ground's texture (depth, current x, z) */
+    get groundTexture(): WebGLTexture | null {
+      return ground ? ground.tex : null;
+    },
     get steps() {
       return steps;
     },
@@ -160,11 +164,11 @@ export function createSim(gl: WebGL2RenderingContext, levels: WebGLTexture[], te
       courseN = count;
       if (!same) groundDirty = true;
     },
-    /** advances the water to the clock `t` (seconds): the window to the whole texel under `centre` (where the levels are centred, which the ground is read by), then the steps due */
-    advance(t: number, centre: [number, number], water: number) {
+    /** advances the water to the clock `t` (seconds): the window to the whole texel under `focus` (the water in view: it is not always under the eye), the ground read by the levels centred on `centre`, then the steps due */
+    advance(t: number, centre: [number, number], water: number, focus: [number, number] = centre) {
       shape(simShape(water));
       if (!ok || !state || !ground) return;
-      const now = windowAt(centre, n, texel);
+      const now = windowAt(focus, n, texel);
       corner = [now.x, now.z];
       const prev = cell ?? [now.cx, now.cz];
       const shift: [number, number] = [now.cx - prev[0], now.cz - prev[1]];

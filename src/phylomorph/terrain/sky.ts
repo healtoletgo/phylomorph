@@ -95,6 +95,7 @@ export function createSky(
   const shadow = createCloudShadow(gl, r.noise); // the clouds' shadows on the ground (sky/shadow.ts)
   const stars = createStars(gl, onStars, part);
   const moon = createMoon(gl, onStars); // its map arriving asks for a frame as a catalogue does
+  const moonLight = [0, 1, 0, 0];
   const starCam = [0, 0, 1, 1]; // yaw, pitch, fov, aspect of the last frame's sky target: the water projects the reflected ray with it
   let travelled = 0; // the journey, degrees round the loop: where the stars are seen from
   let clock = 0; // the frame's own seconds, as draw is given them
@@ -273,6 +274,22 @@ export function createSky(
     },
     get starCam(): number[] {
       return starCam;
+    },
+    /** the moon as the sea mirrors it: its direction (x east, y up, z north) and how much of its light there is (the lit fraction of its disc, none below the horizon, less the eclipse) */
+    get moonLight(): number[] {
+      const s = state.current;
+      const rad = Math.PI / 180;
+      const dir = (e: number, a: number) =>
+        [Math.cos(e) * Math.sin(a), Math.sin(e), Math.cos(e) * Math.cos(a)] as const;
+      const m = dir(s.moonElevation, s.moonBearing * rad);
+      const u = dir(s.sunElevation, s.sunBearing * rad);
+      const lit = (1 - (m[0] * u[0] + m[1] * u[1] + m[2] * u[2])) * 0.5;
+      const up = Math.min(1, Math.max(0, (s.moonElevation + 0.02) / 0.1));
+      moonLight[0] = m[0];
+      moonLight[1] = m[1];
+      moonLight[2] = m[2];
+      moonLight[3] = lit * up * (1 - Math.min(1, Math.max(0, s.moonEclipse)));
+      return moonLight;
     },
     /** the clouds' shadow map for this frame's eye (made again if the clouds, sun or eye moved enough), its layers' numbers into `out`, bound for the land, water and blades (sky/shadow.ts) */
     shadow(eye: [number, number, number], above: number, out: number[]) {

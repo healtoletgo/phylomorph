@@ -34,7 +34,7 @@ float seaSpeed(float gust) {
 // `longer` (0 to 1) is how much of the three longest waves is made (the simulation makes them where it reaches). lost: the slope variance of the waves it cannot resolve
 vec3 windWaves(vec2 p, float t, float U, vec2 fx, vec2 fy, float longer, out float lost) {
   lost = 0.0;
-  float A = (0.035 + 0.0045 * U) * smoothstep(0.3, 1.5, U);
+  float A = (0.035 + 0.0045 * U) * (1.0 + 0.025 * U) * smoothstep(0.3, 1.5, U); // (a gale's waves are much steeper than a breeze's)
   if (A <= 0.0) return vec3(0.0);
   float Lp = 0.09 * U * U + 1e-3;
   vec2 wd = WIND_DIR, wq = vec2(-wd.y, wd.x);
