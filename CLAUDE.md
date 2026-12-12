@@ -24,6 +24,7 @@ Build before shot. Never hand-roll Chrome or a server for a picture; use shot.
 ## Where things live
 - `src/ink/`: the ink core (one face: index.ts). gl.ts renderer; scene.ts a scene on a canvas; drops.ts/field.ts the drops and their sums; verbs.ts, primitives.ts, movers.ts, time.ts change over time; divide.ts split/gather; material.ts palettes and materials; light.ts light model (pure; shader in gl.ts runs it); space.ts, camera.ts, size.ts depth, view, detail by size; places.ts, hit.ts, name.ts, states.ts, number.ts (one number per thing), occlusion.ts, frame.ts, bench.ts.
 - `src/phylomorph/`: pages built on the core. scene.ts the evening scene (index/scene.html); main.ts its controls; home*.ts the home page examples; body.ts the person; land.ts ground form; nature.ts hills, water; plants.ts, growth.ts (@ts-nocheck, carried over) vegetation; lighting.ts, sky.ts.
+- `src/phylomorph/water/`: the water lab at /water/ (main.ts sheet and address, engine.ts GL, glsl.ts, current.ts, basins.ts, land.ts); its sheet is terrain/shell.ts, shared with Terrain's sheet.ts. Design: meta/design/water-lab.md.
 - `src/phylomorph/studies/`: one page each (board, body, ink, land, plant) plus study.ts, studies.css.
 - `src/engine`, `src/studio`: shared math/types, sky.
 - `scripts/`: build.ts, shot.ts, ink-light.ts, board-light.ts (Chrome checks), ink-pages.ts, phylomorph*.ts.

@@ -1,6 +1,6 @@
 // The scene's materials: each word of MATERIALS (language.ts) to the core's Material (src/ink/material.ts), its `colour` for now (linear albedo, the same by day and by night; the light and the air do the rest).
 // The land stores coverage, never colour (levels.ts: G rock, B snow, A grass, soil the rest), and the fragment shades the sum of coverage times these colours, so a change here needs no rebake.
-// Beside the colour, what the ground does to a wave that meets it (the lab's, water-study): `reflection` and `transmission` are the share of a wave's height turned back and let through (coastal engineering's coefficients); `friction`
+// Beside the colour, what the ground does to a wave that meets it (the water lab's): `reflection` and `transmission` are the share of a wave's height turned back and let through (coastal engineering's coefficients); `friction`
 // is the share lost in the bed; the loss is 1 - reflection - transmission, with no word of its own. Each is weighted by coverage as the colour is.
 // Typed over the list, so the table and the list cannot drift apart.
 

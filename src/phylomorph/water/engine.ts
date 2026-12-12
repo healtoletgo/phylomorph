@@ -1,0 +1,441 @@
+// The water lab's engine: the wave field (iWave, glsl.ts) over a bed compiled from Terrain's land language (land.ts), with the materials' reflection and
+// friction, the depth's slowing of the waves, and a current (the potential flow of an inflow plus the whirlpools' and boils' stream function, current.ts)
+// that carries the waves. One WebGL2 canvas, an orbit camera, and the picture: the painted sky, the banks raymarched, the water with Fresnel and reflections.
+
+import type { Land } from '../terrain/language.ts';
+import { materialColours, materialWater } from '../terrain/materials.ts';
+import { complete, note, problem } from '../terrain/problems.ts';
+import { type Current, currentOf, type Vortex } from './current.ts';
+import { COARSE, DOMAIN, FS_ADV, FS_SKY, FS_STEP, FS_WATER, GRID, KR, VS_FULL, VS_WATER } from './glsl.ts';
+import { bedBaker, makeProgram } from './land.ts';
+
+/** a source of waves: a point (no `length`) or a line (`length` m along `along` degrees), by Terrain's place (distance, angle from the middle) */
+export type Wave = {
+  distance: number;
+  angle: number;
+  period: number;
+  height: number;
+  length?: number;
+  along?: number;
+  pulse?: boolean;
+};
+export type World = {
+  land: Land;
+  sea: number;
+  waves: Wave[];
+  vortices: Vortex[];
+  /** m3/s along a course (metres from the middle), 0 for none */
+  flow: number;
+  course: [number, number][] | undefined;
+};
+/** what the picture reads of the sky, the light and the water's own look */
+export type Look = {
+  gain: number;
+  wind: number;
+  windDir: number; // degrees
+  mirror: number;
+  visibility: number;
+  sunDir: [number, number, number];
+  moonDir: [number, number, number];
+  clouds: number;
+  lightDir: [number, number, number];
+  lightCol: [number, number, number];
+};
+export type Cam = { yaw: number; pitch: number; dist: number; target: [number, number, number] };
+export const HOME: Cam = { yaw: 0, pitch: 20, dist: 24, target: [DOMAIN / 2, DOMAIN / 2 - 0.5, 0.3] };
+
+const norm = (v: number[]) => {
+  const l = Math.hypot(v[0] as number, v[1] as number, v[2] as number);
+  return v.map((x) => x / l);
+};
+const cross = (a: number[], b: number[]) => [
+  (a[1] as number) * (b[2] as number) - (a[2] as number) * (b[1] as number),
+  (a[2] as number) * (b[0] as number) - (a[0] as number) * (b[2] as number),
+  (a[0] as number) * (b[1] as number) - (a[1] as number) * (b[0] as number),
+];
+const dot = (a: number[], b: number[]) =>
+  (a[0] as number) * (b[0] as number) + (a[1] as number) * (b[1] as number) + (a[2] as number) * (b[2] as number);
+
+const SPEED = 2; // steps a frame
+const DT = 0.03; // seconds of the wave field a step moves it
+const MESH = { cell: 0.1, cols: Math.round(DOMAIN / 0.1) };
+
+export function createEngine(canvas: HTMLCanvasElement) {
+  const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, depth: true, preserveDrawingBuffer: false });
+  if (!gl) throw new Error('this browser has no WebGL2');
+  const GL = gl;
+  if (!GL.getExtension('EXT_color_buffer_float'))
+    throw new Error('EXT_color_buffer_float is not available: the wave field cannot be rendered in float');
+  const glCheck = (what: string) => {
+    const e = GL.getError();
+    if (e) problem(`WebGL error ${e} after ${what}`);
+  };
+  const locs = new Map<WebGLProgram, Map<string, WebGLUniformLocation | null>>();
+  const loc = (p: WebGLProgram, n: string) => {
+    let m = locs.get(p);
+    if (!m) {
+      m = new Map();
+      locs.set(p, m);
+    }
+    if (!m.has(n)) m.set(n, GL.getUniformLocation(p, n));
+    return m.get(n) ?? null;
+  };
+  const f1 = (p: WebGLProgram, n: string, v: number) => GL.uniform1f(loc(p, n), v);
+  const i1 = (p: WebGLProgram, n: string, v: number) => GL.uniform1i(loc(p, n), v);
+  const f2 = (p: WebGLProgram, n: string, a: number, b: number) => GL.uniform2f(loc(p, n), a, b);
+  const f3 = (p: WebGLProgram, n: string, v: number[]) =>
+    GL.uniform3f(loc(p, n), v[0] as number, v[1] as number, v[2] as number);
+  const texture = (
+    w: number,
+    h: number,
+    internal: number,
+    format: number,
+    type: number,
+    data: ArrayBufferView | null = null,
+  ) => {
+    const tex = GL.createTexture() as WebGLTexture;
+    GL.bindTexture(GL.TEXTURE_2D, tex);
+    GL.texImage2D(GL.TEXTURE_2D, 0, internal, w, h, 0, format, type, data);
+    for (const [k, v] of [
+      [GL.TEXTURE_MIN_FILTER, GL.NEAREST],
+      [GL.TEXTURE_MAG_FILTER, GL.NEAREST],
+      [GL.TEXTURE_WRAP_S, GL.CLAMP_TO_EDGE],
+      [GL.TEXTURE_WRAP_T, GL.CLAMP_TO_EDGE],
+    ] as const)
+      GL.texParameteri(GL.TEXTURE_2D, k, v);
+    return tex;
+  };
+  const target = (tex: WebGLTexture, what: string) => {
+    const fb = GL.createFramebuffer() as WebGLFramebuffer;
+    GL.bindFramebuffer(GL.FRAMEBUFFER, fb);
+    GL.framebufferTexture2D(GL.FRAMEBUFFER, GL.COLOR_ATTACHMENT0, GL.TEXTURE_2D, tex, 0);
+    complete(GL, what);
+    return fb;
+  };
+  const build = (vs: string, fs: string, name: string) => {
+    try {
+      return makeProgram(GL, vs, fs, name);
+    } catch (e) {
+      problem(
+        `shader ${name}: ${e instanceof Error ? e.message : String(e)}`,
+        e instanceof Error ? e.stack : undefined,
+      );
+      throw e;
+    }
+  };
+  const pStep = build(VS_FULL, FS_STEP, 'wave step');
+  const pAdv = build(VS_FULL, FS_ADV, 'current');
+  const pSky = build(VS_FULL, FS_SKY, 'world');
+  const pWater = build(VS_WATER, FS_WATER, 'water');
+  GL.bindVertexArray(GL.createVertexArray());
+
+  // the wave field: two states ping-ponged (R the height now, G one step ago)
+  const stateTex = [0, 1].map(() => texture(GRID, GRID, GL.RGBA32F, GL.RGBA, GL.FLOAT));
+  const stateFbo = stateTex.map((t, i) => target(t, `wave state ${i}`));
+  let cur = 0;
+  // iWave's kernel: |k| (rad per texel) under a Gaussian window as a (2KR+1)^2 table, its mean taken out so a flat surface stays flat
+  const kernel = () => {
+    const N = 64;
+    const sigma = 0.6;
+    const n = 2 * KR + 1;
+    const K = new Float32Array(n * n);
+    for (let j = -KR; j <= KR; j++)
+      for (let i = -KR; i <= KR; i++) {
+        let s = 0;
+        for (let a = -N / 2; a < N / 2; a++)
+          for (let b = -N / 2; b < N / 2; b++) {
+            const kx = (2 * Math.PI * a) / N;
+            const ky = (2 * Math.PI * b) / N;
+            const k = Math.hypot(kx, ky);
+            s += k * Math.exp(-sigma * k * k) * Math.cos(kx * i + ky * j);
+          }
+        K[(j + KR) * n + (i + KR)] = s / (N * N);
+      }
+    const mean = K.reduce((a, b) => a + b, 0) / K.length;
+    const out = K.map((v) => v - mean);
+    // the truncated kernel answers a little below zero at the checkerboard mode (a negative omega^2: it grows); a discrete Laplacian of 0.006 lifts every mode but the flat one above zero
+    const idx = (i: number, j: number) => (j + KR) * n + (i + KR);
+    const eps = 0.006;
+    out[idx(0, 0)] = (out[idx(0, 0)] as number) + 4 * eps;
+    for (const [i, j] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const)
+      out[idx(i, j)] = (out[idx(i, j)] as number) - eps;
+    return out;
+  };
+  const kernelTex = texture(2 * KR + 1, 2 * KR + 1, GL.R32F, GL.RED, GL.FLOAT, kernel());
+  const velTex = texture(COARSE, COARSE, GL.RGBA32F, GL.RGBA, GL.FLOAT, new Float32Array(COARSE * COARSE * 4));
+  const baker = bedBaker(GL, GRID, DOMAIN, (m) => note(m));
+  const bedFbo = GL.createFramebuffer() as WebGLFramebuffer;
+  GL.bindFramebuffer(GL.FRAMEBUFFER, bedFbo);
+  GL.framebufferTexture2D(GL.FRAMEBUFFER, GL.COLOR_ATTACHMENT0, GL.TEXTURE_2D, baker.texture, 0);
+  const bedData = new Float32Array(GRID * GRID * 4);
+
+  let world: World = { land: [], sea: 0.5, waves: [], vortices: [], flow: 0, course: undefined };
+  let currentOn = false;
+  let simT = 0;
+  let bedValid = false;
+  const look0: Look = {
+    gain: 3,
+    wind: 2,
+    windDir: 0,
+    mirror: 1,
+    visibility: 16,
+    sunDir: [0.3, 0.3, 0.9],
+    moonDir: [0, 1, -0.5],
+    clouds: 0,
+    lightDir: [0.3, 0.3, 0.9],
+    lightCol: [1, 0.97, 0.9],
+  };
+  let looks: Look = look0;
+  const cam: Cam = { ...HOME, target: [...HOME.target] };
+
+  /** the bed from the land (when it changed): baked and read back, for the current's solve and the pictures of the bed */
+  function bake(land: Land): boolean {
+    try {
+      baker.bake(land);
+      GL.bindFramebuffer(GL.FRAMEBUFFER, bedFbo);
+      GL.readPixels(0, 0, GRID, GRID, GL.RGBA, GL.FLOAT, bedData);
+      bedValid = true;
+      glCheck('baking the land');
+      return true;
+    } catch (e) {
+      problem(
+        `the land could not be baked, so the previous one stays: ${e instanceof Error ? e.message : String(e)}`,
+        e instanceof Error ? e.stack : undefined,
+      );
+      return false;
+    }
+  }
+  /** the current of the world: uploaded to its texture (the flow's and the vortices' velocity, and the surface's own rise) */
+  function setCurrent(): void {
+    const c: Current = currentOf(bedData, world);
+    currentOn = c.on;
+    GL.bindTexture(GL.TEXTURE_2D, velTex);
+    GL.texSubImage2D(GL.TEXTURE_2D, 0, 0, 0, COARSE, COARSE, GL.RGBA, GL.FLOAT, c.data);
+    for (const m of c.notes) note(m);
+  }
+  /** a world: the land bakes only when it changed (`landChanged`), the current again when the land, the flow or a vortex changed */
+  function setWorld(w: World, what: { land?: boolean; current?: boolean; reset?: boolean }): void {
+    const prior = world;
+    world = w;
+    if (what.land || !bedValid) {
+      if (!bake(w.land)) {
+        world = prior;
+        return;
+      }
+    }
+    if (what.land || what.current || what.reset) setCurrent();
+    if (what.reset) reset();
+  }
+  function reset(): void {
+    simT = 0;
+    for (const fb of stateFbo) {
+      GL.bindFramebuffer(GL.FRAMEBUFFER, fb);
+      GL.clearColor(0, 0, 0, 1);
+      GL.clear(GL.COLOR_BUFFER_BIT);
+    }
+  }
+  function step(): void {
+    GL.bindFramebuffer(GL.FRAMEBUFFER, stateFbo[1 - cur] as WebGLFramebuffer);
+    GL.viewport(0, 0, GRID, GRID);
+    GL.disable(GL.DEPTH_TEST);
+    GL.useProgram(pStep);
+    for (const [unit, tex, name] of [
+      [0, stateTex[cur], 'uState'],
+      [1, baker.texture, 'uBed'],
+      [2, kernelTex, 'uKernel'],
+      [3, velTex, 'uVel'],
+    ] as const) {
+      GL.activeTexture(GL.TEXTURE0 + unit);
+      GL.bindTexture(GL.TEXTURE_2D, tex as WebGLTexture);
+      i1(pStep, name, unit);
+    }
+    f1(pStep, 'uSea', world.sea);
+    f1(pStep, 'uDt', DT);
+    f1(pStep, 'uTime', simT);
+    f1(pStep, 'uCurrent', currentOn ? 1 : 0);
+    f1(pStep, 'uK0', 6.5);
+    f1(pStep, 'uPump', 1.5);
+    GL.uniform3fv(loc(pStep, 'uWater'), materialWater());
+    const ws = world.waves.slice(0, 8);
+    i1(pStep, 'uNGen', ws.length);
+    const a = new Float32Array(32);
+    const b = new Float32Array(32);
+    ws.forEach((w, i) => {
+      const ang = (w.angle * Math.PI) / 180;
+      a.set(
+        [
+          DOMAIN / 2 + w.distance * Math.cos(ang),
+          DOMAIN / 2 + w.distance * Math.sin(ang),
+          ((w.along ?? 0) * Math.PI) / 180,
+          w.length ?? 0,
+        ],
+        i * 4,
+      );
+      b.set([w.period, w.height, w.pulse ? 1 : 0, 0], i * 4);
+    });
+    GL.uniform4fv(loc(pStep, 'uGenA'), a);
+    GL.uniform4fv(loc(pStep, 'uGenB'), b);
+    GL.drawArrays(GL.TRIANGLES, 0, 3);
+    if (currentOn) {
+      // the current carries the waves: the new state is moved by it, back into the buffer it came from
+      GL.bindFramebuffer(GL.FRAMEBUFFER, stateFbo[cur] as WebGLFramebuffer);
+      GL.useProgram(pAdv);
+      for (const [unit, tex, name] of [
+        [0, stateTex[1 - cur], 'uState'],
+        [1, baker.texture, 'uBed'],
+        [2, velTex, 'uVel'],
+      ] as const) {
+        GL.activeTexture(GL.TEXTURE0 + unit);
+        GL.bindTexture(GL.TEXTURE_2D, tex as WebGLTexture);
+        i1(pAdv, name, unit);
+      }
+      f1(pAdv, 'uDt', DT);
+      f1(pAdv, 'uSea', world.sea);
+      GL.drawArrays(GL.TRIANGLES, 0, 3);
+    } else cur = 1 - cur;
+    simT += DT;
+  }
+
+  /** the camera now: the eye looks at `target` from `dist` m, `pitch` degrees above the water, turned `yaw` degrees */
+  function camera(aspect: number) {
+    const p = (cam.pitch * Math.PI) / 180;
+    const yaw = (cam.yaw * Math.PI) / 180;
+    const F = [Math.sin(yaw) * Math.cos(p), Math.cos(yaw) * Math.cos(p), -Math.sin(p)];
+    const R = norm([Math.cos(yaw), -Math.sin(yaw), 0]);
+    const U = cross(R, F);
+    const ty = Math.max(Math.tan((21 * Math.PI) / 180), Math.tan((29 * Math.PI) / 180) / aspect);
+    const tx = ty * aspect;
+    const aim = cam.target;
+    const eye = [
+      aim[0] - (F[0] as number) * cam.dist,
+      aim[1] - (F[1] as number) * cam.dist,
+      aim[2] - (F[2] as number) * cam.dist,
+    ];
+    const n = 0.1;
+    const f = 800;
+    const vp = new Float32Array([
+      (R[0] as number) / tx,
+      (U[0] as number) / ty,
+      0,
+      F[0] as number,
+      (R[1] as number) / tx,
+      (U[1] as number) / ty,
+      0,
+      F[1] as number,
+      (R[2] as number) / tx,
+      (U[2] as number) / ty,
+      0,
+      F[2] as number,
+      -dot(R, eye) / tx,
+      -dot(U, eye) / ty,
+      0,
+      -dot(F, eye),
+    ]);
+    const k = (f + n) / (f - n);
+    vp[2] = k * (F[0] as number);
+    vp[6] = k * (F[1] as number);
+    vp[10] = k * (F[2] as number);
+    vp[14] = -k * dot(F, eye) - (2 * f * n) / (f - n);
+    return { vp, eye, F, R, U, tx, ty };
+  }
+  const dprCap = Math.min(window.devicePixelRatio || 1, 2);
+  function draw(l: Look): void {
+    looks = l;
+    const w = Math.max(2, Math.round(canvas.clientWidth * dprCap));
+    const h = Math.max(2, Math.round(canvas.clientHeight * dprCap));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    GL.bindFramebuffer(GL.FRAMEBUFFER, null);
+    GL.viewport(0, 0, w, h);
+    GL.clearColor(0, 0, 0, 1);
+    GL.clear(GL.COLOR_BUFFER_BIT | GL.DEPTH_BUFFER_BIT);
+    const c = camera(w / h);
+    const common = (p: WebGLProgram) => {
+      GL.activeTexture(GL.TEXTURE0);
+      GL.bindTexture(GL.TEXTURE_2D, stateTex[cur] as WebGLTexture);
+      i1(p, 'uState', 0);
+      GL.activeTexture(GL.TEXTURE1);
+      GL.bindTexture(GL.TEXTURE_2D, baker.texture);
+      i1(p, 'uBed', 1);
+      GL.activeTexture(GL.TEXTURE2);
+      GL.bindTexture(GL.TEXTURE_2D, velTex);
+      i1(p, 'uVel', 2);
+      f1(p, 'uSea', world.sea);
+      f1(p, 'uTime', simT);
+      GL.uniform3fv(loc(p, 'uColours'), materialColours());
+      f1(p, 'uGain', l.gain);
+      f3(p, 'uSunDir', l.sunDir);
+      f3(p, 'uMoonDir', l.moonDir);
+      f1(p, 'uClouds', l.clouds);
+      f3(p, 'uLightDir', l.lightDir);
+      f3(p, 'uLightCol', l.lightCol);
+    };
+    GL.disable(GL.DEPTH_TEST);
+    GL.useProgram(pSky);
+    common(pSky);
+    f3(pSky, 'uEye', c.eye);
+    f3(pSky, 'uF', c.F);
+    f3(pSky, 'uR', c.R);
+    f3(pSky, 'uU', c.U);
+    f2(pSky, 'uTan', c.tx, c.ty);
+    f2(pSky, 'uRes', w, h);
+    GL.drawArrays(GL.TRIANGLES, 0, 3);
+    GL.enable(GL.DEPTH_TEST);
+    GL.depthFunc(GL.LEQUAL);
+    GL.useProgram(pWater);
+    common(pWater);
+    GL.uniformMatrix4fv(loc(pWater, 'uVP'), false, c.vp);
+    f3(pWater, 'uEye', c.eye);
+    GL.uniform4f(loc(pWater, 'uMesh'), MESH.cell, MESH.cols, 0, 0);
+    f1(pWater, 'uWind', l.wind);
+    f2(pWater, 'uWindDir', Math.cos((l.windDir * Math.PI) / 180), Math.sin((l.windDir * Math.PI) / 180));
+    f1(pWater, 'uMirror', l.mirror);
+    f1(pWater, 'uVis', l.visibility);
+    GL.drawArrays(GL.TRIANGLES, 0, MESH.cols * MESH.cols * 6);
+    glCheck('draw');
+  }
+  /** the point of the water plane under a screen position (client pixels), metres from the middle of the world; null when the ray misses the water */
+  function hit(clientX: number, clientY: number): [number, number] | null {
+    const r = canvas.getBoundingClientRect();
+    const c = camera(r.width / r.height);
+    const qx = ((clientX - r.left) / r.width) * 2 - 1;
+    const qy = 1 - ((clientY - r.top) / r.height) * 2;
+    const rd = norm(
+      [0, 1, 2].map((i) => (c.F[i] as number) + (c.R[i] as number) * qx * c.tx + (c.U[i] as number) * qy * c.ty),
+    );
+    if ((rd[2] as number) >= -1e-4) return null;
+    const t = (world.sea - (c.eye[2] as number)) / (rd[2] as number);
+    return [
+      (c.eye[0] as number) + (rd[0] as number) * t - DOMAIN / 2,
+      (c.eye[1] as number) + (rd[1] as number) * t - DOMAIN / 2,
+    ];
+  }
+  /** pictures: the field from rest, run to T seconds of its own time, then drawn */
+  function clockTo(T: number): number {
+    reset();
+    while (simT < T) step();
+    draw(looks);
+    GL.finish();
+    return simT;
+  }
+  return {
+    cam,
+    setWorld,
+    reset,
+    step: () => {
+      for (let i = 0; i < SPEED; i++) step();
+    },
+    draw,
+    hit,
+    clockTo,
+    time: () => simT,
+    size: () => [canvas.width, canvas.height] as const,
+  };
+}

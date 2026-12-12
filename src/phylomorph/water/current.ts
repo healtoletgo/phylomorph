@@ -1,0 +1,143 @@
+// The lab's current, one velocity field (COARSE x COARSE cells, 0.2 m): the potential flow of an inflow (Div(depth grad phi) = source: the flow at the course's first
+// place, a sink at its last; a face passes flow only where both its cells are water, so a wall has none; successive over-relaxation) plus the stream function of the
+// vortices. A vortex is a swirl (`circulation`, m2/s) and an upwelling (`rate`, m2/s); its flow is u = curl(psi) with psi = circulation / (4 pi) ln(r2 + core2) for the swirl, and
+// radial for the rate. B of each cell is the surface's own rise: a swirl's dip, v2 / 2g, and an upwelling's dome.
+
+import { COARSE, DOMAIN, GRID } from './glsl.ts';
+
+export type Vortex = { distance: number; angle: number; circulation: number; rate: number; radius: number };
+export type Current = { on: boolean; data: Float32Array; notes: string[] };
+
+const G = 9.81;
+type WorldPart = { sea: number; flow: number; course: [number, number][] | undefined; vortices: Vortex[] };
+
+export function currentOf(bed: Float32Array, w: WorldPart): Current {
+  const N = COARSE;
+  const B = GRID / N;
+  const h = DOMAIN / N;
+  const out = new Float32Array(N * N * 4);
+  const notes: string[] = [];
+  const middle = DOMAIN / 2;
+  let on = false;
+  if (w.flow > 0 && w.course && w.course.length >= 2) {
+    const depth = new Float32Array(N * N);
+    for (let j = 0; j < N; j++)
+      for (let i = 0; i < N; i++) {
+        let sum = 0;
+        let landN = 0;
+        for (let b = 0; b < B; b++)
+          for (let a = 0; a < B; a++) {
+            const d = w.sea - (bed[((j * B + b) * GRID + (i * B + a)) * 4] as number);
+            if (d < 0.01) landN++;
+            else sum += d;
+          }
+        depth[j * N + i] = landN > 0.3 * B * B ? 0 : sum / (B * B - landN);
+      }
+    const S = new Float32Array(N * N);
+    const first = w.course[0] as [number, number];
+    const last = w.course[w.course.length - 1] as [number, number];
+    let ok = true;
+    for (const [[px, pz], q] of [
+      [first, w.flow],
+      [last, -w.flow],
+    ] as const) {
+      const x = middle + px;
+      const y = middle + pz;
+      const wgt = new Float32Array(N * N);
+      let tot = 0;
+      for (let j = 0; j < N; j++)
+        for (let i = 0; i < N; i++) {
+          if ((depth[j * N + i] as number) <= 0) continue;
+          const dx = (i + 0.5) * h - x;
+          const dy = (j + 0.5) * h - y;
+          const v = Math.exp(-(dx * dx + dy * dy) / (2 * 0.5 * 0.5));
+          wgt[j * N + i] = v;
+          tot += v * h * h;
+        }
+      if (tot < 1e-6) {
+        notes.push(
+          `the flow's course starts or ends at (${px.toFixed(1)}, ${pz.toFixed(1)}) m, which is not in the water, so there is no inflow current`,
+        );
+        ok = false;
+        break;
+      }
+      for (let k = 0; k < N * N; k++) S[k] = (S[k] as number) + (q * (wgt[k] as number)) / tot;
+    }
+    if (ok) {
+      const phi = new Float32Array(N * N);
+      const om = 1.9;
+      const kf = (a: number, b: number) => Math.min(depth[a] as number, depth[b] as number);
+      for (let it = 0; it < 1800; it++)
+        for (let j = 0; j < N; j++)
+          for (let i = 0; i < N; i++) {
+            const c = j * N + i;
+            if ((depth[c] as number) <= 0) continue;
+            let kk = 0;
+            let acc = 0;
+            if (i > 0) {
+              const k = kf(c, c - 1);
+              kk += k;
+              acc += k * (phi[c - 1] as number);
+            }
+            if (i < N - 1) {
+              const k = kf(c, c + 1);
+              kk += k;
+              acc += k * (phi[c + 1] as number);
+            }
+            if (j > 0) {
+              const k = kf(c, c - N);
+              kk += k;
+              acc += k * (phi[c - N] as number);
+            }
+            if (j < N - 1) {
+              const k = kf(c, c + N);
+              kk += k;
+              acc += k * (phi[c + N] as number);
+            }
+            if (kk <= 0) continue;
+            const g = (acc - (S[c] as number) * h * h) / kk;
+            phi[c] = (phi[c] as number) + om * (g - (phi[c] as number));
+          }
+      let peak = 0;
+      for (let j = 0; j < N; j++)
+        for (let i = 0; i < N; i++) {
+          const c = j * N + i;
+          if ((depth[c] as number) <= 0) continue;
+          const face = (o: number) => (kf(c, o) > 0 ? ((phi[o] as number) - (phi[c] as number)) / h : 0);
+          const ux = 0.5 * ((i < N - 1 ? face(c + 1) : 0) - (i > 0 ? face(c - 1) : 0));
+          const uy = 0.5 * ((j < N - 1 ? face(c + N) : 0) - (j > 0 ? face(c - N) : 0));
+          out[c * 4] = ux;
+          out[c * 4 + 1] = uy;
+          peak = Math.max(peak, Math.hypot(ux, uy));
+        }
+      notes.push(`current: ${w.flow} m3/s, fastest ${peak.toFixed(2)} m/s`);
+      on = true;
+    }
+  }
+  for (const v of w.vortices) {
+    on = true;
+    const vx = middle + v.distance * Math.cos((v.angle * Math.PI) / 180);
+    const vy = middle + v.distance * Math.sin((v.angle * Math.PI) / 180);
+    const core2 = v.radius * v.radius;
+    for (let j = 0; j < N; j++)
+      for (let i = 0; i < N; i++) {
+        const dx = (i + 0.5) * h - vx;
+        const dy = (j + 0.5) * h - vy;
+        const r2 = dx * dx + dy * dy;
+        if (r2 > 100 * core2) continue;
+        const k = 1 / (2 * Math.PI * (r2 + core2)); // the Lamb-Oseen-like smooth core: u_t = circulation r / (2 pi (r2 + core2))
+        const c = (j * N + i) * 4;
+        const ut = v.circulation * k;
+        const ur = v.rate * k;
+        const ux = -dy * ut + dx * ur;
+        const uy = dx * ut + dy * ur;
+        out[c] = (out[c] as number) + ux;
+        out[c + 1] = (out[c + 1] as number) + uy;
+        // the surface: a swirl dips by v2 / 2g where it spins, an upwelling domes where it rises
+        const speed2 = (ut * ut + ur * ur) * r2;
+        out[c + 2] =
+          (out[c + 2] as number) - speed2 / (2 * G) + 0.012 * v.rate * Math.exp(-r2 / (2 * 1.7 * 1.7 * core2));
+      }
+  }
+  return { on, data: out, notes };
+}
