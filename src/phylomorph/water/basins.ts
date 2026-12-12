@@ -19,6 +19,8 @@ export type Basin = {
   arms?: boolean;
   /** a carved basin's channels, read back from its land */
   channels?: Channel[];
+  /** a round or oval hole dug in the ground, read back from its land: one bank, one course */
+  bowl?: Bowl;
   /** the basin's own land, when it is not a bank slab for each segment (Primitives: round pools carved in a floor) */
   land?: Land;
   /** a flow for each course (places, metres from the middle): a source at the first and a sink at the last, for a basin of separate pools */
@@ -121,6 +123,7 @@ export const CHANNEL_PRESETS: { name: string; help: string; channels: Channel[] 
     channels: [0, 90, 180, 270].map((angle) => ({ angle, width: 6 })),
   },
 ];
+/** the banks of the old Bowl (14 slabs round a 7 m circle), which is gone: a land that has them still draws, with a note */
 const arc = (r: number, n: number): Segment[] =>
   Array.from({ length: n }, (_, i) => {
     const t0 = (2 * Math.PI * i) / n;
@@ -178,6 +181,11 @@ const OLD_HARBOUR: Segment[] = [
   face(3, 5, 3, 1.6, 1, 1.2),
   face(3, -1.6, 3, -5, 1, 1.2),
 ];
+/** a bowl: a hole dug in the ground, its bed `radius` m across the half-width, `oval` the length over the width (1 round), turned `turn` degrees, with its one bank's slope and roughness */
+export type Bowl = { radius: number; oval: number; turn: number } & Bank;
+export const BOWL_LIMITS = { radius: { min: 2, max: 20 }, oval: { min: 1, max: 3 }, turn: { min: 0, max: 180 } };
+/** a round bowl needs a course of some length, or its turn is lost on read: the shortest one (m) */
+const BOWL_MIN_LENGTH = 0.02;
 export const BASINS: Basin[] = [
   {
     name: 'Pool',
@@ -185,7 +193,6 @@ export const BASINS: Basin[] = [
     dome: 12,
     segments: [face(-14, 6, 14, 6, 1), face(8, 14, 8, -14, 1), face(14, -6, -14, -6, 1), face(-8, -14, -8, 14, 1)],
   },
-  { name: 'Bowl', help: 'Round, 14 m across', segments: arc(7, 14) },
 ];
 
 /** a bank, as its sliders: its steepness (degrees, 10 a beach to 90 a wall), and the roughness of its edge: an amplitude (m) and a feature size (m) */
@@ -238,7 +245,15 @@ function shapeBank(own: Land, b: Bank, half?: number): void {
     else own[i] = w;
   } else if (i >= 0) own.splice(i, 1);
 }
-BASINS.push(primitives()); // after the edges: it is made of the wall
+BASINS.push(
+  {
+    name: 'Bowl',
+    help: 'A round hole dug in the ground, 14 m across: set its radius, make it oval, turn it',
+    segments: [],
+    bowl: { radius: 7, oval: 1, turn: 0, slope: SLOPE.default, roughness: 0, size: ROUGH.size.default },
+  },
+  primitives(),
+); // after the edges: the Primitives are made of the wall
 
 /** the objects the Add catalog offers: each a preset of a land step (a cone, or a path), put into the basin's union. None is a kind: the land holds only the step */
 export type ObjectPreset = 'rock' | 'submerged' | 'post' | 'breakwater';
@@ -352,6 +367,7 @@ const channelPath = (channels: Channel[], fillet: number): Step =>
 /** the land of a basin as a preset: flat ground, and a union of each bank's path (its edge as the basin starts); a basin with a dome has a bowl of a bed, deepest in the middle */
 export function basinLand(b: Basin): Land {
   if (b.land) return structuredClone(b.land);
+  if (b.bowl) return bowlLand(b.bowl);
   const banks = b.segments.map((s): Land => [{ op: 'path', points: bankPoints(s), radius: s.r, ...WALL } as Step]);
   if (b.dome)
     banks.push([
@@ -406,6 +422,86 @@ function setKeel(land: Land): void {
     : undefined;
   if (step) land.splice(at1 + 1, has ? 1 : 0, step);
   else if (has) land.splice(at1 + 1, 1);
+}
+/** the course of a bowl: a path from (-L/2, 0) to (L/2, 0) turned about the middle, its bed `radius` m across the half-width at its ends and along it, L = 2 radius (oval - 1); its bank's run from the slope */
+const bowlCourse = (b: Bowl): Course => {
+  const run = runOf(b.slope);
+  const radius = b.radius + run;
+  const half = Math.max(BOWL_MIN_LENGTH, 2 * b.radius * (b.oval - 1)) / 2;
+  const t = (b.turn * Math.PI) / 180;
+  const [dx, dz] = [half * Math.cos(t), half * Math.sin(t)];
+  return { points: [place(-dx, -dz), place(dx, dz)], radius, falloff: Math.min(0.95, run / radius), height: BANK };
+};
+/** the land of a bowl: flat ground at the bank's height with one path course carved into it (its bed round, deepest in the middle), its edge roughened */
+export function bowlLand(b: Bowl): Land {
+  const own: Land = [{ op: 'path', points: [bowlCourse(b)], material: materialOf(b.slope) } as Step];
+  if (b.roughness > 0) own.push(roughStep(b, 0));
+  const land = [
+    { op: 'flat', level: BANK },
+    { op: 'carve', depth: 1, with: [own] },
+  ] as Land;
+  setKeel(land);
+  return land;
+}
+/** the basin a land is when it is a bowl (one carved course that is not a channel), read back from its course; none if it is not that */
+function bowlIn(land: Land): Basin | undefined {
+  const own = carvedLand(land);
+  const courses = coursesIn(land);
+  const c = courses?.[0];
+  if (!own || courses?.length !== 1 || !c || c.points.length !== 2) return undefined;
+  const [p, q] = c.points as [Point, Point];
+  if (p.distance === 0 && q.distance === ARM) return undefined; // a channel
+  if (typeof c.radius !== 'number' || typeof c.falloff !== 'number') return undefined;
+  const [px, pz] = at(p.distance, p.angle);
+  const [qx, qz] = at(q.distance, q.angle);
+  const radius = Math.round(c.radius * (1 - c.falloff) * 10) / 10;
+  const length = Math.hypot(qx - px, qz - pz);
+  const turn = ((((Math.atan2(qz - pz, qx - px) * 180) / Math.PI) % 180) + 180) % 180;
+  const { roughness, size } = roughIn(own);
+  const bowl: Bowl = {
+    radius,
+    oval: Math.round((1 + length / (2 * radius)) * 100) / 100,
+    turn: Math.round(turn),
+    slope: slopeOf(c.radius * c.falloff),
+    roughness,
+    size,
+  };
+  return {
+    name: 'Bowl',
+    help: BASINS.find((b) => b.bowl)?.help ?? '',
+    bowl,
+    segments: [{ a: [px, pz], b: [qx, qz], n: [0, 0], r: 0 }],
+  };
+}
+/** the bowl set: its course made again in the land's carve (what else the land holds stays), its roughness the land's */
+export function setBowl(land: Land, b: Bowl): void {
+  const { own, st } = courseList(land);
+  st.points[0] = bowlCourse(b);
+  st.material = materialOf(b.slope);
+  setKeel(land);
+  setRough(own, b, 0);
+}
+/** the outline of a bowl's bank (m from the middle): its bed's edge, a circle or a stadium */
+export function bowlLine(b: Bowl, n = 72): [number, number][] {
+  const half = Math.max(BOWL_MIN_LENGTH, 2 * b.radius * (b.oval - 1)) / 2;
+  const t = (b.turn * Math.PI) / 180;
+  const pts: [number, number][] = [];
+  for (let i = 0; i < n; i++) {
+    const f = -Math.PI / 2 + (2 * Math.PI * i) / n;
+    const lx = (i <= n / 2 ? half : -half) + b.radius * Math.cos(f);
+    const lz = b.radius * Math.sin(f);
+    pts.push([lx * Math.cos(t) - lz * Math.sin(t), lx * Math.sin(t) + lz * Math.cos(t)]);
+  }
+  pts.push(pts[0] as [number, number]);
+  return pts;
+}
+/** whether the point (m from the middle) is in the bowl's water or within `margin` m of its bank */
+export function inBowl(b: Bowl, x: number, z: number, margin: number): boolean {
+  const half = Math.max(BOWL_MIN_LENGTH, 2 * b.radius * (b.oval - 1)) / 2;
+  const t = (b.turn * Math.PI) / 180;
+  const lx = x * Math.cos(t) + z * Math.sin(t);
+  const lz = -x * Math.sin(t) + z * Math.cos(t);
+  return Math.hypot(lx - Math.max(-half, Math.min(half, lx)), lz) <= b.radius + margin;
 }
 /** every step of a land and of the lands inside its steps (a union's, a carve's) */
 /** a step's own lands; a `with` that is not a list of lands (a hand-written address) is passed over here, and the land's compile reports it in Messages */
@@ -466,8 +562,10 @@ export function filletIn(land: Land): number {
 }
 /** the basin a land is, read from its banks' points (an edited edge is still that basin); none when no basin's banks are all there */
 export function basinIn(land: Land): Basin | undefined {
-  const fixed = BASINS.find((b) => b.segments.every((_, i) => bankIn(land, b, i)));
+  const fixed = BASINS.find((b) => b.segments.length > 0 && b.segments.every((_, i) => bankIn(land, b, i)));
   if (fixed) return fixed;
+  const bowl = bowlIn(land);
+  if (bowl) return bowl;
   const channels = channelsIn(land);
   if (!channels) return undefined;
   return {
@@ -531,7 +629,8 @@ export function isOldLand(land: Land): boolean {
   const pool = allSteps(land).some(
     (st) => st.op === 'path' && (st as { points?: readonly Point[] }).points?.[1]?.distance === 0,
   );
-  return harbour || pool || isOldChannel(land);
+  const bowl = arc(7, 14).every((s) => allSteps(land).some((st) => hasPoints(st, bankPoints(s))));
+  return harbour || pool || bowl || isOldChannel(land);
 }
 /** every land inside a land (a union's, a carve's) and the land itself */
 const landsIn = (land: Land): Land[] => [land, ...allSteps(land).flatMap(ownLands)];

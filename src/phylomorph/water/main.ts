@@ -25,10 +25,13 @@ import {
   BASINS,
   type Bank,
   type Basin,
+  BOWL_LIMITS,
+  type Bowl,
   bankLandIn,
   bankOf,
   basinIn,
   basinLand,
+  bowlLine,
   CHANNEL_PRESETS,
   type Channel,
   channelAt,
@@ -38,6 +41,7 @@ import {
   DEFAULT_FILLET,
   filletIn,
   followChannel,
+  inBowl,
   isOldLand,
   nearestSegment,
   newObject,
@@ -53,6 +57,7 @@ import {
   removeObject,
   SLOPE,
   setBank,
+  setBowl,
   setChannel,
   setFillet,
   setPathEnds,
@@ -806,6 +811,70 @@ void roughSyncs;
 refresher(['basin'], () => {
   roundRow.hidden = !basinNow()?.channels;
 });
+// Basin's Bowl section: the hole's radius, how oval it is and its turn, and its one bank (the values are read back from the land)
+const bowlBox = el('div');
+const bowlBlock = block('Bowl', bowlBox);
+basinPage.append(bowlBlock);
+const bowlNow = (): Bowl | undefined => basinNow()?.bowl;
+const putBowl = (v: Partial<Bowl>) => {
+  const b = bowlNow();
+  if (!b) return;
+  setBowl(config.land, { ...b, ...v });
+  changed(['basin'], { land: true, current: true, reset: true });
+};
+const bowlFallback: Bowl = {
+  radius: 7,
+  oval: 1,
+  turn: 0,
+  slope: SLOPE.default,
+  roughness: 0,
+  size: ROUGH.size.default,
+};
+const bowlSyncs = [
+  sliderRow(
+    bowlBox,
+    'Radius',
+    BOWL_LIMITS.radius.min,
+    BOWL_LIMITS.radius.max,
+    0.5,
+    () => (bowlNow() ?? bowlFallback).radius,
+    (v) => putBowl({ radius: v }),
+    metres,
+    null,
+  ),
+  sliderRow(
+    bowlBox,
+    'Oval',
+    BOWL_LIMITS.oval.min,
+    BOWL_LIMITS.oval.max,
+    0.05,
+    () => (bowlNow() ?? bowlFallback).oval,
+    (v) => putBowl({ oval: v }),
+    (v) => v.toFixed(2),
+    null,
+  ),
+  sliderRow(
+    bowlBox,
+    'Turn',
+    BOWL_LIMITS.turn.min,
+    BOWL_LIMITS.turn.max,
+    1,
+    () => (bowlNow() ?? bowlFallback).turn,
+    (v) => putBowl({ turn: v }),
+    (v) => `${Math.round(v)}\u00b0`,
+    null,
+  ),
+  ...bankSliders(
+    bowlBox,
+    () => bowlNow() ?? bowlFallback,
+    (v) => putBowl(v),
+  ),
+];
+refresher(['basin'], () => {
+  bowlBlock.hidden = !bowlNow();
+  for (const sync of bowlSyncs) sync();
+});
+bowlBlock.hidden = !bowlNow();
 // Basin's Channels section: each channel's angle and width, which is In and which Out, and Add and Remove
 const channelsBox = el('div');
 const channelsBlock = block('Channels', channelsBox);
@@ -1998,6 +2067,7 @@ function pickAt(px: number, py: number): Pick | null {
     const j = channelAt(chs, wx, wz, 1.5);
     return j === undefined ? null : { bank: j };
   }
+  if (b.bowl) return inBowl(b.bowl, wx, wz, 1.5) ? { bank: 0 } : null;
   const k = nearestSegment(b, wx, wz);
   const sg = b.segments[k];
   return sg && toSegment(wx, wz, sg.a, sg.b) <= 1.5 ? { bank: k } : null;
@@ -2007,6 +2077,8 @@ function bankLine(k: number): [number, number][] | undefined {
   const chs = channelsIn(config.land);
   const c = chs?.[k];
   if (c) return channelLine(c);
+  const bw = basinNow()?.bowl;
+  if (bw) return k === 0 ? bowlLine(bw) : undefined;
   const s = basinNow()?.segments[k];
   return s ? [s.a, s.b] : undefined;
 }
@@ -2022,7 +2094,11 @@ function openPick(p: Pick): void {
     selectedBank = p.bank;
     banksView(p.bank);
     shell.drill('Basin', basinPage, basinBtn);
-    const sec = basinNow()?.channels ? channelsBox.children[p.bank] : banksBox.children[p.bank];
+    const sec = basinNow()?.bowl
+      ? bowlBlock
+      : basinNow()?.channels
+        ? channelsBox.children[p.bank]
+        : banksBox.children[p.bank];
     sec?.scrollIntoView({ block: 'nearest' });
   }
 }
@@ -2129,8 +2205,8 @@ let bankSyncs: (() => void)[] = [];
 function banksView(show = -1): void {
   const b = basinNow();
   selectedBank = b && show < b.segments.length ? show : -1;
-  banksBlock.hidden = !b || !!b.channels;
-  if (!b || b.channels) {
+  banksBlock.hidden = !b || !!b.channels || !!b.bowl;
+  if (!b || b.channels || b.bowl) {
     banksKey = '';
     return;
   }
