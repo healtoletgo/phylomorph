@@ -76,9 +76,12 @@ vec3 sky(vec3 rd) {
   vec3 fp = fract(sp) - 0.5;
   col += vec3(0.9, 0.93, 1.0) * sb * (1.0 - smoothstep(0.1, 0.5, length(fp))) * dark * step(0.0, rd.z) * 1.5;
   // painted clouds, lit from the sun by day and dim by night
-  vec2 uv = rd.xy / (h + 0.28) * 0.42 - uWindDir * uWind * uTime * (0.42 / 100.0); // the clouds drift with the wind, as a layer 100 m up: one uv unit is 100 / 0.42 m there
+  // the clouds: small ones with blue between (Shawn: one giant cloud hid the reflections), so the pattern is 2.5x finer than it was; they drift with the wind as a
+  // layer 100 m up, one uv unit being 100 / CLOUD_K m there
+  const float CLOUD_K = 1.05;
+  vec2 uv = rd.xy / (h + 0.28) * CLOUD_K - uWindDir * uWind * uTime * (CLOUD_K / 100.0);
   float c = fbm(uv) * 0.5 + 0.5;
-  float cl = smoothstep(0.66 - 0.36 * uClouds, 0.78 - 0.36 * uClouds, c) * step(0.001, uClouds) * smoothstep(0.0, 0.08, rd.z); // the noise's middle is 0.5: cover 0.6 paints about half the dome
+  float cl = smoothstep(0.7 - 0.28 * uClouds, 0.8 - 0.28 * uClouds, c) * step(0.001, uClouds) * smoothstep(0.0, 0.08, rd.z); // the noise's middle is 0.5: the Clouds preset (0.6) paints about a third of the dome, full cover most of it
   float lit = clamp(0.5 + 0.9 * (fbm(uv + sd3.xy * 0.12) - fbm(uv)), 0.0, 1.0);
   vec3 cc = mix(vec3(0.34, 0.40, 0.52), vec3(1.15, 1.08, 1.0), lit) * (0.04 + 0.96 * day);
   col = mix(col, cc, cl * 0.9);
