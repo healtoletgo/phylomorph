@@ -49,7 +49,7 @@ const GIT = (() => {
     return { hash: '', dirty: false };
   }
 })();
-const APPS = new Set(['land', 'mountains']);
+const APPS = new Set(['land', 'mountains', 'water-study']);
 const MARK = '<!-- SCENE SCRIPT -->';
 const STUDIES = [
   ['ink', 'Ink'],
@@ -58,6 +58,7 @@ const STUDIES = [
   ['board', 'Light board'],
   ['land', 'Land'],
   ['mountains', 'Mountains'],
+  ['water-study', 'Water study'],
 ] as const;
 
 /** a study that is one full-window view with its controls on it (design 16): no nav, no main, a home-screen web app */
