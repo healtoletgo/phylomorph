@@ -25,6 +25,8 @@ export type ShellOptions = {
   messageParts: readonly string[];
   /** a detail page slides in (its name) */
   onDrill?: (name: string) => void;
+  /** a detail page slid away (back) */
+  onUp?: () => void;
   /** the sheet has opened and its rows have read again */
   onOpen?: () => void;
 };
@@ -124,6 +126,7 @@ export function createShell(o: ShellOptions) {
     topPage.inert = false;
     detailPage.inert = true;
     from.focus({ preventScroll: true });
+    o.onUp?.();
   };
   back.onclick = up;
   /** the arrow at the end of a top-page row: opens its detail */

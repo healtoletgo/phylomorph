@@ -24,6 +24,9 @@ export type Config = {
   date: string;
   /** where the solar system is on its loop, degrees (0 to 360, 0 the Sun's own place; journey.ts): only the stars beyond move */
   journey: number;
+  /** the water lab's own words, read by the lab (Terrain ignores them): what is added to the water, and the mirror */
+  water?: unknown;
+  mirror?: unknown;
 };
 /** the land as made: every step's seed moved on by the config's seed */
 export function seeded(land: Land, seed: number): Land {
@@ -124,6 +127,8 @@ export function toConfig(raw: unknown): {
       seed,
       ...where,
       journey: Number.isFinite(journey) ? ((journey % 360) + 360) % 360 : 0,
+      ...(c.water === undefined ? {} : { water: c.water }),
+      ...(c.mirror === undefined ? {} : { mirror: c.mirror }),
     },
     view: { yaw: v.yaw ?? 0, pitch: v.pitch ?? 0, ...(v.zoom === undefined ? {} : { zoom: v.zoom }) },
     notes,

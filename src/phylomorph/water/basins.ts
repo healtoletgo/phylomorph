@@ -1,5 +1,5 @@
 // The basins, the edges and the objects of the water lab, all as Terrain's land language (terrain/language.ts): a basin is a flat land with its banks as `path` slabs
-// in a `union`, an edge is the material, height, slope and relief of one bank segment, an object is a `cone` or a `path` put into the same union. Places are
+// in a `union`, the land is the state: these are the presets that make it and the readers that find a bank or an object in it by its points. An edge is the material, height, slope and relief of one bank's path, an object is a `cone` or a `path` put into the same union. Places are
 // Terrain's: a distance in metres and an angle in degrees from the middle of the world (the 20 m square of the wave field).
 
 import type { Land, Point, Step } from '../terrain/language.ts';
@@ -13,8 +13,6 @@ export type Basin = {
   segments: Segment[];
   /** where the flow enters and leaves (metres from the middle), for a basin with an inflow */
   course?: [number, number][];
-  /** the edge each segment starts as */
-  edge?: EdgeKind;
 };
 
 const SLAB = 4;
@@ -112,78 +110,138 @@ export const at = (distance: number, angle: number): [number, number] => [
   distance * Math.sin((angle * Math.PI) / 180),
 ];
 
-/** the objects: land ops put in the basin's union. Rock and Submerged rock are one cone at two heights against the sea */
-export type ObjectKind = 'rock' | 'submerged' | 'post' | 'breakwater';
-export type Obj = {
-  kind: ObjectKind;
-  distance: number;
-  angle: number;
-  /** m: a rock's or post's base radius; a breakwater's length */
-  size: number;
-  /** a submerged rock's depth under the water (m); a breakwater's angle (degrees) */
-  extra: number;
+/** the objects the Add catalog offers: each a preset of a land step (a cone, or a path), put into the basin's union. None is a kind: the land holds only the step */
+export type ObjectPreset = 'rock' | 'submerged' | 'post' | 'breakwater';
+export const OBJECTS: Record<ObjectPreset, { label: string; help: string }> = {
+  rock: { label: 'Rock', help: 'Stands out of the water' },
+  submerged: { label: 'Submerged rock', help: 'Its top under the water: waves bend over it' },
+  post: { label: 'Post', help: 'A thin pillar: a wake in a current' },
+  breakwater: { label: 'Breakwater', help: 'A short wall' },
 };
-export const OBJECTS: Record<
-  ObjectKind,
-  { label: string; help: string; size: [number, number, number]; extra?: [string, number, number, number] }
-> = {
-  rock: { label: 'Rock', help: 'Stands out of the water', size: [1.5, 0.4, 4] },
-  submerged: {
-    label: 'Submerged rock',
-    help: 'Its top under the water: waves bend over it',
-    size: [2.6, 0.8, 5],
-    extra: ['Depth under the surface', 0.08, 0.02, 0.45],
-  },
-  post: { label: 'Post', help: 'A thin pillar: a wake in a current', size: [0.25, 0.1, 0.8] },
-  breakwater: { label: 'Breakwater', help: 'A short wall', size: [5, 1, 12], extra: ['Angle', 0, -90, 90] },
-};
-export const OBJECT_KINDS = Object.keys(OBJECTS) as ObjectKind[];
+export const OBJECT_PRESETS = Object.keys(OBJECTS) as ObjectPreset[];
 
-const objectStep = (o: Obj, sea: number): Step => {
-  const p = { ...place(...at(o.distance, o.angle)) };
-  if (o.kind === 'breakwater') {
-    const a = ((o.extra + 90) * Math.PI) / 180; // angle 0: along the world's z
-    const [cx, cz] = at(o.distance, o.angle);
-    const dx = (Math.cos(a) * o.size) / 2;
-    const dz = (Math.sin(a) * o.size) / 2;
-    return {
-      op: 'path',
-      points: [place(cx - dx, cz - dz), place(cx + dx, cz + dz)],
-      radius: 0.5,
-      height: 1.5,
-      falloff: 0.1,
-      material: 'rock',
-    } as Step;
-  }
-  const height = o.kind === 'rock' ? 1.5 : o.kind === 'post' ? 1.5 : Math.max(0.05, sea - o.extra);
-  return { op: 'cone', ...p, radius: o.size, height, material: 'rock' } as Step;
+/** the step of a preset at a place; Rock and Submerged rock are one cone at two heights against the sea */
+export function newObject(id: ObjectPreset, sea: number, distance: number, angle: number): Step {
+  if (id === 'breakwater') return pathAt(distance, angle, 5, 0);
+  const cone = (radius: number, height: number) =>
+    ({ op: 'cone', distance, angle, radius, height, material: 'rock' }) as Step;
+  return id === 'rock' ? cone(1.5, 1.5) : id === 'post' ? cone(0.25, 1.5) : cone(2.6, Math.max(0.05, sea - 0.08));
+}
+/** which preset an object step reads as, by its form: a path is a breakwater, a thin cone a post, one under the sea a submerged rock */
+export const presetOf = (st: Step, sea: number): ObjectPreset =>
+  st.op === 'path'
+    ? 'breakwater'
+    : st.op === 'cone' && typeof st.radius === 'number' && st.radius <= 0.8
+      ? 'post'
+      : st.op === 'cone' && typeof st.height === 'number' && st.height < sea
+        ? 'submerged'
+        : 'rock';
+
+/** a two-point path wall of `length` m centred at a place, `turn` degrees from along the world's z (a breakwater) */
+function pathAt(distance: number, angle: number, length: number, turn: number): Step {
+  const a = ((turn + 90) * Math.PI) / 180;
+  const [cx, cz] = at(distance, angle);
+  const dx = (Math.cos(a) * length) / 2;
+  const dz = (Math.sin(a) * length) / 2;
+  return {
+    op: 'path',
+    points: [place(cx - dx, cz - dz), place(cx + dx, cz + dz)],
+    radius: 0.5,
+    height: 1.5,
+    falloff: 0.1,
+    material: 'rock',
+  } as Step;
+}
+/** where a path wall stands: its middle (distance, angle), its length and its turn, read back from its points */
+export function pathShape(st: Step): { distance: number; angle: number; length: number; turn: number } {
+  const pts = (st as { points?: readonly Point[] }).points ?? [];
+  const first = pts[0];
+  const last = pts[pts.length - 1];
+  if (!first || !last) return { distance: 0, angle: 0, length: 0, turn: 0 };
+  const [ax, az] = at(first.distance, first.angle);
+  const [bx, bz] = at(last.distance, last.angle);
+  const turn = ((((Math.atan2(bz - az, bx - ax) * 180) / Math.PI - 90 + 270) % 180) + 180) % 180;
+  return { ...place((ax + bx) / 2, (az + bz) / 2), length: Math.hypot(bx - ax, bz - az), turn: turn - 90 };
+}
+/** a path wall moved, resized or turned: its points are made again (its other params stay) */
+export function setPathShape(st: Step, distance: number, angle: number, length: number, turn: number): void {
+  (st as unknown as { points: Point[] }).points = (
+    pathAt(distance, angle, length, turn) as unknown as { points: Point[] }
+  ).points;
+}
+
+/** a path wall given by its two ends (metres from the middle) */
+export function setPathEnds(st: Step, ax: number, az: number, bx: number, bz: number): void {
+  (st as unknown as { points: Point[] }).points = [place(ax, az), place(bx, bz)];
+}
+const samePoint = (a: Point, b: Point) => a.distance === b.distance && a.angle === b.angle;
+const bankPoints = (s: Segment): Point[] => [
+  place(s.a[0] + s.n[0] * s.r, s.a[1] + s.n[1] * s.r),
+  place(s.b[0] + s.n[0] * s.r, s.b[1] + s.n[1] * s.r),
+];
+const hasPoints = (st: Step, pts: Point[]): boolean => {
+  const have = (st as { points?: readonly Point[] }).points;
+  return (
+    st.op === 'path' && !!have && have.length === pts.length && pts.every((p, i) => samePoint(p, have[i] as Point))
+  );
 };
 
-/** the land of a basin with its edges and objects; `kinds` says each segment's edge by index (the basin's own where it says none) */
-export function landOf(b: Basin, edges: Record<string, EdgeKind>, objects: Obj[], sea: number): Land {
-  const bank = (s: Segment, i: number): Land => {
-    const k = edges[`s${i}`] ?? b.edge ?? 'wall';
-    return [
-      {
-        op: 'path',
-        points: [
-          place(s.a[0] + s.n[0] * s.r, s.a[1] + s.n[1] * s.r),
-          place(s.b[0] + s.n[0] * s.r, s.b[1] + s.n[1] * s.r),
-        ],
-        radius: s.r,
-        ...EDGES[k].step,
-      } as Step,
-    ];
-  };
+/** the land of a basin as a preset: flat ground, and a union of each bank's path (its edge as the basin starts) */
+export function basinLand(b: Basin): Land {
   return [
     { op: 'flat', level: 0 },
     {
       op: 'union',
       how: 'max',
       softness: 0,
-      with: [...b.segments.map(bank), ...objects.map((o) => [objectStep(o, sea)] as Land)],
+      with: b.segments.map(
+        (s): Land => [{ op: 'path', points: bankPoints(s), radius: s.r, ...EDGES.wall.step } as Step],
+      ),
     } as Step,
   ];
+}
+const unionOf = (land: Land): Step | undefined => land.find((s) => s.op === 'union');
+const withOf = (land: Land): Land[] => unionOf(land)?.with ?? [];
+
+/** the basin a land is, read from its banks' points (an edited edge is still that basin); none when no basin's banks are all there */
+export const basinIn = (land: Land): Basin | undefined =>
+  BASINS.find((b) => b.segments.every((_, i) => bankIn(land, b, i)));
+/** the path step of a basin's segment `i`, found by its points */
+export function bankIn(land: Land, b: Basin, i: number): Step | undefined {
+  const s = b.segments[i];
+  if (!s) return undefined;
+  const pts = bankPoints(s);
+  return withOf(land)
+    .flat()
+    .find((st) => hasPoints(st, pts));
+}
+/** the object steps of a land: the cones and paths in its union that are not a bank of the basin */
+export function objectsIn(land: Land, b: Basin | undefined): Step[] {
+  const banks = b ? b.segments.map((s) => bankPoints(s)) : [];
+  return withOf(land).flatMap((l) =>
+    l.length === 1 && (l[0]?.op === 'cone' || l[0]?.op === 'path') && !banks.some((p) => hasPoints(l[0] as Step, p))
+      ? [l[0] as Step]
+      : [],
+  );
+}
+/** the land with an object step appended to its union (a land without one is wrapped in one) */
+export function addObject(land: Land, st: Step): Land {
+  const u = unionOf(land);
+  if (u) {
+    u.with = [...(u.with ?? []), [st]];
+    return land;
+  }
+  return [{ op: 'union', how: 'max', softness: 0, with: [land, [st]] } as Step];
+}
+export function removeObject(land: Land, st: Step): void {
+  const u = unionOf(land);
+  if (u) u.with = (u.with ?? []).filter((l) => !(l.length === 1 && l[0] === st));
+}
+/** an edge: the material, and the slope and relief, set on a bank's step */
+export function setEdge(st: Step, k: EdgeKind): void {
+  const o = st as Record<string, unknown>;
+  for (const key of ['height', 'falloff', 'material', 'amplitude', 'scale']) delete o[key];
+  Object.assign(o, EDGES[k].step);
 }
 
 /** the segment whose face is nearest the point (metres from the middle), its index */

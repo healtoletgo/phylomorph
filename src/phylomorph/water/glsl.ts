@@ -56,7 +56,7 @@ vec3 sky(vec3 rd) {
   float day = smoothstep(-0.12, 0.2, sd3.z); // 1 in daylight, 0 when the sun is well down
   float h = max(rd.z, 0.0);
   float sdot = max(dot(rd, sd3), 0.0);
-  vec3 dayCol = mix(vec3(0.98, 0.94, 0.86), vec3(0.04, 0.16, 0.50), pow(h, 0.45));
+  vec3 dayCol = mix(vec3(0.50, 0.70, 0.95), vec3(0.03, 0.17, 0.66), pow(h, 0.4)); // blue from the horizon up: the water mirrors it
   vec3 duskCol = mix(vec3(1.0, 0.55, 0.3), vec3(0.08, 0.1, 0.3), pow(h, 0.4));
   vec3 nightCol = mix(vec3(0.02, 0.03, 0.07), vec3(0.003, 0.006, 0.022), pow(h, 0.4));
   float twi = 1.0 - smoothstep(0.0, 0.35, abs(sd3.z - 0.02)); // warm near the horizon at sunrise and sunset
@@ -181,7 +181,8 @@ void main() {
   float D = tanh(uK0 * max(d, 0.0));
   vec3 w = water(bed.yzw);
   float shallow = smoothstep(0.2, 0.0, d);
-  float damp = uDt * (0.06 + 7.0 * shallow + 3.0 * w.z * smoothstep(0.4, 0.0, d));
+  float rim = min(min(p.x, DOM - p.x), min(p.y, DOM - p.y));
+  float damp = uDt * (0.06 + 7.0 * shallow + 3.0 * w.z * smoothstep(0.4, 0.0, d) + 6.0 * smoothstep(2.5, 0.0, rim)); // a sponge at the field's rim: open water lets the waves leave, not return
   float hn = hc + (1.0 - damp) * (hc - hp) - uDt * uDt * (9.81 / dx) * D * conv;
   if (uCurrent > 0.5 && d > 0.03) {
     vec2 gb = vec2(
@@ -315,7 +316,7 @@ uniform sampler2D uState;
 uniform sampler2D uBed;
 uniform float uSea;
 uniform float uGain;
-uniform vec4 uMesh; // cell (m), columns
+uniform vec4 uMesh; // cell (m), columns, the corner's place (m)
 uniform sampler2D uVel; // the current's grid: RG the current, B the surface's own rise (m): a whirlpool's dip, a boil's dome
 out vec3 vP;
 ${BIL}
@@ -326,11 +327,12 @@ void main() {
   int ix = q - (q / cx) * cx;
   int iy = q / cx;
   vec2 corner = c == 0 ? vec2(0.0, 0.0) : c == 1 ? vec2(1.0, 0.0) : c == 2 ? vec2(0.0, 1.0) : c == 3 ? vec2(0.0, 1.0) : c == 4 ? vec2(1.0, 0.0) : vec2(1.0, 1.0);
-  vec2 p = (vec2(float(ix), float(iy)) + corner) * uMesh.x;
-  float h = bil(uState, GRID, p).x;
+  vec2 p = (vec2(float(ix), float(iy)) + corner) * uMesh.x + uMesh.zw;
+  float inside = step(0.0, p.x) * step(p.x, DOM) * step(0.0, p.y) * step(p.y, DOM); // the field is only inside the domain; past it the water is level
+  float h = bil(uState, GRID, p).x * inside;
   float d = max(uSea - bil(uBed, GRID, p).x, 0.08);
   h *= uGain * clamp(pow(0.5 / d, 0.25), 1.0, 2.0); // Green's law: a wave grows as the water shoals
-  h += bil(uVel, ${COARSE}.0, p).z;
+  h += bil(uVel, ${COARSE}.0, p).z * inside;
   vP = vec3(p, uSea + h);
   gl_Position = uVP * vec4(vP, 1.0);
 }`;
@@ -344,6 +346,7 @@ uniform float uWind; // m/s
 uniform vec2 uWindDir;
 uniform float uMirror; // 0..1: the share of the Fresnel reflection kept
 uniform float uVis; // how far one sees into the water, m
+uniform float uOuter; // 1 for the wide coarse mesh past the domain: it leaves the domain to the fine one
 out vec4 o;
 ${WORLD}
 void main() {
@@ -352,13 +355,18 @@ void main() {
   float dist = length(V);
   vec3 rd = V / dist;
   vec2 pp = P.xy;
+  if (uOuter > 0.5 && pp.x > 0.0 && pp.x < DOM && pp.y > 0.0 && pp.y < DOM) discard;
   if (uSea - bedAt(pp).x < 0.004) discard; // land
+  vec3 cv;
+  vec3 nv;
+  if (hitBed(uEye, rd, dist - 0.1, cv, nv) >= 0.0) discard; // the land between the eye and this water hides it
+  float ins = step(0.0, pp.x) * step(pp.x, DOM) * step(0.0, pp.y) * step(pp.y, DOM);
   float e = 0.06;
   float hx = (bil(uState, GRID, pp + vec2(e, 0.0)).x - bil(uState, GRID, pp - vec2(e, 0.0)).x) / (2.0 * e);
   float hy = (bil(uState, GRID, pp + vec2(0.0, e)).x - bil(uState, GRID, pp - vec2(0.0, e)).x) / (2.0 * e);
   float sx = (bil(uVel, ${COARSE}.0, pp + vec2(e, 0.0)).z - bil(uVel, ${COARSE}.0, pp - vec2(e, 0.0)).z) / (2.0 * e);
   float sy = (bil(uVel, ${COARSE}.0, pp + vec2(0.0, e)).z - bil(uVel, ${COARSE}.0, pp - vec2(0.0, e)).z) / (2.0 * e);
-  vec3 N = normalize(vec3(-hx * uGain * 1.4 - sx, -hy * uGain * 1.4 - sy, 1.0));
+  vec3 N = normalize(vec3((-hx * uGain * 1.4 - sx) * ins, (-hy * uGain * 1.4 - sy) * ins, 1.0));
   // the wind: a micro layer of small ripples, stretched across the wind and carried along it (capillary ripples), stronger as the wind is
   float wk = clamp(uWind / 12.0, 0.0, 1.0);
   vec2 wd = normalize(uWindDir + vec2(1e-4, 0.0));

@@ -1,9 +1,11 @@
 // The water lab at /water/: one WebGL2 canvas, an orbit camera, a painted sky, Terrain's sheet (shell.ts) and time strip, and the things you add to a basin.
-// The scene is Terrain's config (land, sea, visibility, flow, sky, time) plus the lab's own words in the same address (#c=): basin, edges, objects, water, direction, mirror.
+// The scene is Terrain's config, read once by Terrain's address reader (land, sea, visibility, flow, sky, time), plus two words of the lab's own in the same address (#c=): water and mirror.
+// The land is the state: a basin replaces it, an object is a cone or a path step appended to it, an edge is set on a bank's path. The wind's direction is the sky weather's windDirection.
 // Design: meta/design/water-lab.md. The engine is engine.ts; every thing reduces to the bed (Terrain's land language), a wave generator or a vortex in the current.
 
 import { readAddress } from '../terrain/address.ts';
 import { type Config, DEFAULT_VISIBILITY } from '../terrain/config.ts';
+import type { Step } from '../terrain/language.ts';
 import { notice } from '../terrain/notice.ts';
 import { openPresets, presetRow } from '../terrain/picker.ts';
 import { fatal, install, line, log, note, previous, problem } from '../terrain/problems.ts';
@@ -13,28 +15,37 @@ import { createTimeStrip } from '../terrain/timestrip.ts';
 import { chip, clamp, el, lit, slider as makeSlider, row } from '../terrain/ui.ts';
 import { dayNumber, heaven, isoOf } from '../terrain/when.ts';
 import {
+  addObject,
   at,
   BASINS,
   type Basin,
+  bankIn,
+  basinIn,
+  basinLand,
   EDGE_KINDS,
   EDGES,
   type EdgeKind,
-  landOf,
   nearestSegment,
-  OBJECT_KINDS,
+  newObject,
+  OBJECT_PRESETS,
   OBJECTS,
-  type Obj,
-  type ObjectKind,
+  type ObjectPreset,
+  objectsIn,
+  pathShape,
+  presetOf,
+  removeObject,
+  setEdge,
+  setPathEnds,
+  setPathShape,
 } from './basins.ts';
 import type { Vortex } from './current.ts';
 import { createEngine, type Wave as GenWave, HOME, type Look, type World } from './engine.ts';
 
 declare const __BUILT__: string;
 
-// ---- the things you add to the water: a wave (a point or a line), a vortex (a swirl and an upwelling)
+// ---- the things you add to the water: a wave (a point or a line), a vortex (a swirl and an upwelling). The catalog's names are presets: an item holds only its kind and numbers
 type WaveItem = {
   kind: 'wave';
-  preset: 'ripples' | 'wavetrain';
   distance: number;
   angle: number;
   period: number;
@@ -45,7 +56,6 @@ type WaveItem = {
 };
 type VortexItem = {
   kind: 'vortex';
-  preset: 'whirlpool' | 'boil';
   distance: number;
   angle: number;
   circulation: number;
@@ -53,73 +63,80 @@ type VortexItem = {
   radius: number;
 };
 type WaterItem = WaveItem | VortexItem;
-const WATER_NAMES: Record<WaterItem['preset'], { label: string; help: string }> = {
-  ripples: { label: 'Ripples', help: 'A point that sends out rings' },
-  wavetrain: { label: 'Wave train', help: 'A line that sends out parallel crests' },
-  whirlpool: { label: 'Whirlpool', help: 'A swirl that bends the waves' },
-  boil: { label: 'Boil', help: 'An upwelling that domes and spreads' },
+type WaterPreset = 'ripples' | 'wavetrain' | 'whirlpool' | 'boil';
+const WATER_PRESETS: Record<
+  WaterPreset,
+  { label: string; help: string; make: (distance: number, angle: number) => WaterItem }
+> = {
+  ripples: {
+    label: 'Ripples',
+    help: 'A point that sends out rings',
+    make: (distance, angle) => ({
+      kind: 'wave',
+      distance,
+      angle,
+      period: 0.9,
+      height: 0.035,
+      pulse: false,
+      length: 0,
+      along: 0,
+    }),
+  },
+  wavetrain: {
+    label: 'Wave train',
+    help: 'A line that sends out parallel crests',
+    make: (distance, angle) => ({
+      kind: 'wave',
+      distance,
+      angle,
+      period: 0.9,
+      height: 0.035,
+      pulse: false,
+      length: 8,
+      along: 90,
+    }),
+  },
+  whirlpool: {
+    label: 'Whirlpool',
+    help: 'A swirl that bends the waves',
+    make: (distance, angle) => ({ kind: 'vortex', distance, angle, circulation: 10, rate: 0, radius: 1 }),
+  },
+  boil: {
+    label: 'Boil',
+    help: 'An upwelling that domes and spreads',
+    make: (distance, angle) => ({ kind: 'vortex', distance, angle, circulation: 1, rate: 6, radius: 1 }),
+  },
 };
-const newWater = (preset: WaterItem['preset'], distance: number, angle: number): WaterItem =>
-  preset === 'ripples'
-    ? { kind: 'wave', preset, distance, angle, period: 0.9, height: 0.035, pulse: false, length: 0, along: 0 }
-    : preset === 'wavetrain'
-      ? { kind: 'wave', preset, distance, angle, period: 0.9, height: 0.035, pulse: false, length: 8, along: 90 }
-      : preset === 'whirlpool'
-        ? { kind: 'vortex', preset, distance, angle, circulation: 10, rate: 0, radius: 1 }
-        : { kind: 'vortex', preset, distance, angle, circulation: 1, rate: 6, radius: 1 };
-const WAVE_KEYS = ['kind', 'preset', 'distance', 'angle', 'period', 'height', 'pulse', 'length', 'along'];
-const VORTEX_KEYS = ['kind', 'preset', 'distance', 'angle', 'circulation', 'rate', 'radius'];
-const OBJECT_KEYS = ['kind', 'distance', 'angle', 'size', 'extra'];
+const WATER_PRESET_IDS = Object.keys(WATER_PRESETS) as WaterPreset[];
+/** which preset an item reads as, by its numbers: a line wave is a wave train, a vortex that upwells more than it swirls a boil */
+const waterPresetOf = (w: WaterItem): WaterPreset =>
+  w.kind === 'wave' ? (w.length ? 'wavetrain' : 'ripples') : w.rate > Math.abs(w.circulation) ? 'boil' : 'whirlpool';
+const WAVE_KEYS = ['kind', 'distance', 'angle', 'period', 'height', 'pulse', 'length', 'along'];
+const VORTEX_KEYS = ['kind', 'distance', 'angle', 'circulation', 'rate', 'radius'];
 
-// ---- the state: Terrain's config and the lab's words
+// ---- the state: Terrain's config (the land is the state) and the lab's two words
 install();
 const fallback = {
   version: 9,
-  land: [],
+  land: basinLand(BASINS[0] as Basin),
   sea: 0.5,
   visibility: DEFAULT_VISIBILITY,
-  sky: { weather: { cloudCover: 0, windSpeed: 2 } },
+  sky: { weather: { cloudCover: 0, windSpeed: 2, windDirection: 0 } },
   when: { date: '2026-06-21', time: 17, lat: 40 },
 };
 const start = readAddress(location.hash, fallback);
 let config: Config = start.config;
-type Lab = {
-  basin: string;
-  edges: Record<string, EdgeKind>;
-  direction: number;
-  mirror: number;
-  water: WaterItem[];
-  objects: Obj[];
-};
-const lab: Lab = { basin: 'Pool', edges: {}, direction: 0, mirror: 1, water: [], objects: [] };
-// the lab makes the land from its basin, edges and objects: an address without `land` is expected, not a fault
-const notes = start.notes.filter((n) => !n.startsWith('the config has no land'));
-/** the lab's own words from the address's config: each thing read and checked, what cannot be used is said and left out */
-function readLab(raw: Record<string, unknown>): void {
-  const b = raw['basin'];
-  if (b !== undefined) {
-    if (BASINS.some((x) => x.name === b)) lab.basin = String(b);
-    else
-      notes.push(
-        `the basin "${String(b)}" is not one of ${BASINS.map((x) => x.name).join(', ')}, so the basin is Pool`,
-      );
+type Lab = { mirror: number; water: WaterItem[] };
+const lab: Lab = { mirror: 1, water: [] };
+const notes = [...start.notes];
+/** the lab's two words from the config: each thing read and checked, what cannot be used is said and left out */
+function readLab(raw: Config): void {
+  const m = raw.mirror;
+  if (m !== undefined) {
+    if (typeof m === 'number' && Number.isFinite(m)) lab.mirror = clamp(m, 0, 1);
+    else notes.push(`the mirror (${JSON.stringify(m)}) is not a number, so it is ${lab.mirror}`);
   }
-  const edges = raw['edges'];
-  if (edges && typeof edges === 'object')
-    for (const [k, v] of Object.entries(edges as Record<string, unknown>)) {
-      if (EDGE_KINDS.includes(v as EdgeKind) && /^s\d+$/.test(k)) lab.edges[k] = v as EdgeKind;
-      else
-        notes.push(
-          `the edge ${k}: ${JSON.stringify(v)} is not a segment set to wall, beach or rubble, so it is left as the basin's own`,
-        );
-    }
-  for (const k of ['direction', 'mirror'] as const) {
-    const v = raw[k];
-    if (v === undefined) continue;
-    if (typeof v === 'number' && Number.isFinite(v)) lab[k] = k === 'mirror' ? clamp(v, 0, 1) : v;
-    else notes.push(`the ${k} (${JSON.stringify(v)}) is not a number, so it is ${lab[k]}`);
-  }
-  const water = raw['water'];
+  const water = raw.water;
   if (water !== undefined && !Array.isArray(water)) notes.push('water is not a list, so there is no water feature');
   else
     (water as unknown[] | undefined)?.forEach((w, i) => {
@@ -131,28 +148,11 @@ function readLab(raw: Record<string, unknown>): void {
         );
         return;
       }
-      const preset = (
-        kind === 'wave'
-          ? o['length']
-            ? 'wavetrain'
-            : 'ripples'
-          : o['rate'] && !o['circulation']
-            ? 'boil'
-            : 'whirlpool'
-      ) as WaterItem['preset'];
-      const base = newWater(
-        WATER_NAMES[o['preset'] as WaterItem['preset']] ? (o['preset'] as WaterItem['preset']) : preset,
-        0,
-        0,
-      );
-      if (base.kind !== kind) {
-        notes.push(`water[${i}] says preset ${JSON.stringify(o['preset'])}, which is not a ${kind}, so it is left out`);
-        return;
-      }
+      const base = WATER_PRESETS[kind === 'wave' ? 'ripples' : 'whirlpool'].make(0, 0);
       for (const [k, v] of Object.entries(o)) {
         if (!(kind === 'wave' ? WAVE_KEYS : VORTEX_KEYS).includes(k))
           notes.push(`water[${i}] has the property ${k}, which a ${kind} does not have, so it is ignored`);
-        else if (k !== 'kind' && k !== 'preset') {
+        else if (k !== 'kind') {
           if (typeof v === (k === 'pulse' ? 'boolean' : 'number')) (base as Record<string, unknown>)[k] = v;
           else
             notes.push(`water[${i}].${k} (${JSON.stringify(v)}) is not the right kind of value, so it is the default`);
@@ -160,58 +160,50 @@ function readLab(raw: Record<string, unknown>): void {
       }
       lab.water.push(base);
     });
-  const objects = raw['objects'];
-  if (objects !== undefined && !Array.isArray(objects)) notes.push('objects is not a list, so there is no object');
-  else
-    (objects as unknown[] | undefined)?.forEach((w, i) => {
-      const o = (w ?? {}) as Record<string, unknown>;
-      const kind = o['kind'] as ObjectKind;
-      if (!OBJECT_KINDS.includes(kind)) {
-        notes.push(
-          `objects[${i}] has the kind ${JSON.stringify(o['kind'])}, which is not one of ${OBJECT_KINDS.join(', ')}, so it is left out`,
-        );
-        return;
-      }
-      const d = OBJECTS[kind];
-      const ob: Obj = { kind, distance: 0, angle: 0, size: d.size[0], extra: d.extra?.[1] ?? 0 };
-      for (const [k, v] of Object.entries(o)) {
-        if (!OBJECT_KEYS.includes(k))
-          notes.push(`objects[${i}] has the property ${k}, which an object does not have, so it is ignored`);
-        else if (k !== 'kind') {
-          if (typeof v === 'number' && Number.isFinite(v)) (ob as Record<string, unknown>)[k] = v;
-          else notes.push(`objects[${i}].${k} (${JSON.stringify(v)}) is not a number, so it is the default`);
-        }
-      }
-      lab.objects.push(ob);
-    });
 }
-try {
-  const m = /^#c=(.*)$/.exec(location.hash);
-  if (m?.[1]) readLab(JSON.parse(decodeURIComponent(m[1])) as Record<string, unknown>);
-} catch (e) {
-  notes.push(`the address's lab words could not be read, so the basin is Pool and holds nothing: ${e}`);
-}
-const basinOf = (): Basin => BASINS.find((b) => b.name === lab.basin) ?? (BASINS[0] as Basin);
-const windOf = (): number => {
-  const w = config.sky?.weather;
-  const v = w && typeof w === 'object' ? (w as Record<string, unknown>)['windSpeed'] : undefined;
-  return typeof v === 'number' ? v : 2;
+readLab(config);
+/** the basin the land is (read from its banks), if it is one */
+const basinNow = (): Basin | undefined => basinIn(config.land);
+const said = new Set<string>();
+/** a fallback said once in the messages, with what was used instead */
+const saidOnce = (text: string): void => {
+  if (said.has(text)) return;
+  said.add(text);
+  note(text);
 };
-const coverOf = (): number => {
+/** the sky weather as an object: a named weather is its preset */
+const weatherOf = (): Record<string, unknown> => {
   const w = config.sky?.weather;
-  const v =
-    typeof w === 'string'
-      ? WEATHER_PRESETS[w]?.cloudCover
-      : w && typeof w === 'object'
-        ? (w as Record<string, unknown>)['cloudCover']
-        : 0;
+  if (typeof w === 'string') {
+    const p = WEATHER_PRESETS[w] as Record<string, unknown> | undefined;
+    if (p) return p;
+    saidOnce(
+      `the weather ${JSON.stringify(w)} is not a named weather, so it has no wind or cloud: the wind is 2 m/s and the sky clear`,
+    );
+    return {};
+  }
+  return w && typeof w === 'object' ? (w as Record<string, unknown>) : {};
+};
+const windOf = (): number => {
+  const v = weatherOf()['windSpeed'];
+  if (typeof v === 'number') return v;
+  saidOnce('the sky weather has no windSpeed, so the wind is 2 m/s');
+  return 2;
+};
+const windDirOf = (): number => {
+  const v = weatherOf()['windDirection'];
   return typeof v === 'number' ? v : 0;
 };
-const setWeather = (cloudCover: number, windSpeed: number) => {
-  config = { ...config, sky: { ...(config.sky ?? {}), weather: { cloudCover, windSpeed } } };
+const coverOf = (): number => {
+  const v = weatherOf()['cloudCover'];
+  if (typeof v === 'number') return v;
+  saidOnce('the sky weather has no cloudCover, so the sky is clear (0)');
+  return 0;
+};
+const setWeather = (cloudCover: number, windSpeed: number, windDirection = windDirOf()) => {
+  config = { ...config, sky: { ...(config.sky ?? {}), weather: { cloudCover, windSpeed, windDirection } } };
 };
 const round = (x: number, d = 3) => Math.round(x * 10 ** d) / 10 ** d;
-const landNow = () => landOf(basinOf(), lab.edges, lab.objects, config.sea);
 
 // ---- the engine
 const canvas = document.getElementById('c') as HTMLCanvasElement;
@@ -223,7 +215,7 @@ try {
   throw e;
 }
 const worldNow = (): World => ({
-  land: landNow(),
+  land: config.land,
   sea: config.sea,
   waves: lab.water.flatMap((w): GenWave[] =>
     w.kind === 'wave'
@@ -244,26 +236,22 @@ const worldNow = (): World => ({
       ? [{ distance: w.distance, angle: w.angle, circulation: w.circulation, rate: w.rate, radius: w.radius }]
       : [],
   ),
-  flow: basinOf().course ? config.flow : 0,
-  course: basinOf().course,
+  flow: basinNow()?.course ? config.flow : 0,
+  course: basinNow()?.course,
 });
 type What = { land?: boolean; current?: boolean; reset?: boolean };
 let shell: ReturnType<typeof createShell>;
 const writeAddress = () => {
   const c = {
     version: 9,
-    land: landNow(),
+    land: config.land,
     sea: config.sea,
     ...(config.flow ? { flow: config.flow } : {}),
     ...(config.visibility !== DEFAULT_VISIBILITY ? { visibility: config.visibility } : {}),
     sky: config.sky,
     when: { date: config.date, time: round(config.time), lat: round(config.lat, 2) },
-    basin: lab.basin,
-    ...(Object.keys(lab.edges).length ? { edges: lab.edges } : {}),
-    direction: lab.direction,
     mirror: lab.mirror,
     water: lab.water,
-    objects: lab.objects,
   };
   history.replaceState(null, '', `#c=${encodeURIComponent(JSON.stringify(c))}`);
 };
@@ -310,7 +298,7 @@ function skyNow(): Sky {
     moonDir,
     sunUp: h.sun.elevation,
     light: [light[0], light[1], Math.max(light[2], 0.03)],
-    lightCol: [lc[0] + 0.0, lc[1], lc[2]],
+    lightCol: lc,
   };
   return skyVal;
 }
@@ -319,7 +307,7 @@ const lookNow = (): Look => {
   return {
     gain: 3,
     wind: windOf(),
-    windDir: lab.direction,
+    windDir: windDirOf(),
     mirror: lab.mirror,
     visibility: config.visibility,
     sunDir: s.sunDir,
@@ -348,17 +336,21 @@ const page = {
     window: [innerWidth, innerHeight, devicePixelRatio],
   }),
 };
-shell = createShell({ page, widthKey: 'terrain.sheetWidth', messageParts: ['basin', 'water', 'objects'] });
+shell = createShell({
+  page,
+  widthKey: 'terrain.sheetWidth',
+  messageParts: ['basin', 'water', 'objects'],
+  onUp: () => select(null),
+});
 const { presets, more, refresher, refreshAll, pane } = shell;
 
-const undoNotice = (text: string, was: { lab: string; config: Config }) =>
+const undoNotice = (text: string, was: { lab: Lab; config: Config }) =>
   notice('question', text, {
     buttons: [
       [
         'Undo',
         () => {
-          const w = JSON.parse(was.lab) as Lab;
-          Object.assign(lab, w);
+          Object.assign(lab, was.lab);
           config = was.config;
           changed(['basin', 'water', 'objects', 'sky'], { land: true, current: true, reset: true });
           refreshAll();
@@ -367,7 +359,7 @@ const undoNotice = (text: string, was: { lab: string; config: Config }) =>
     ],
     ms: 9000,
   });
-const snapshotNow = () => ({ lab: JSON.stringify(lab), config });
+const snapshotNow = () => structuredClone({ lab, config });
 
 /** a slider row: its label, the value as text; `get` reads it back when the sheet reads again */
 function sliderRow(
@@ -413,14 +405,13 @@ const basinRow = presetRow(() => {
   openPresets({
     title: 'Basin',
     tabs: [['Basins', BASINS.map((b) => ({ id: b.name, name: b.name, help: b.help }))]],
-    current: lab.basin,
+    current: basinNow()?.name,
     preview: (id) => {
-      if (id === lab.basin) return;
-      const had = lab.water.length + lab.objects.length + Object.keys(lab.edges).length;
-      lab.basin = id;
-      lab.edges = {};
+      const b = BASINS.find((x) => x.name === id);
+      if (!b || id === basinNow()?.name) return;
+      const had = lab.water.length + objectsIn(config.land, basinNow()).length;
+      config = { ...config, land: basinLand(b) };
       lab.water = [];
-      lab.objects = [];
       changed(['basin', 'water', 'objects'], { land: true, current: true, reset: true });
       if (had) undoNotice(`Basin ${id}: what you had added is cleared`, was);
     },
@@ -430,7 +421,7 @@ const basinRow = presetRow(() => {
   });
 }, 'Basin');
 presets.append(more('Basin', basinPage, basinRow.row));
-refresher(['basin'], () => basinRow.show(lab.basin));
+refresher(['basin'], () => basinRow.show(basinNow()?.name ?? 'Custom land'));
 sliderRow(
   basinPage,
   'Flow',
@@ -510,9 +501,9 @@ sliderRow(
   -180,
   180,
   1,
-  () => lab.direction,
+  windDirOf,
   (v) => {
-    lab.direction = v;
+    setWeather(coverOf(), windOf(), v);
     changed([]);
   },
   (v) => `${Math.round(v)}°`,
@@ -571,12 +562,39 @@ const objectList = el('div', 'items');
 objectsPage.append(objectList);
 
 // ---- the pages of one thing: its sliders, Place and Remove
-type Thing = { w: WaterItem } | { o: Obj };
+type Thing = { w: WaterItem } | { o: Step };
+type Handle = { x: number; z: number; round?: boolean; drag: (x: number, z: number) => void };
+let selected: Thing | null = null; // its detail page is open: it is drawn and has grips
+let selectedBank = -1;
+let hovered: Pick | null = null;
+let dragging: Handle | null = null;
+const rows: { t: Thing; btn: HTMLButtonElement }[] = [];
+type Spot = { distance: number; angle: number };
+/** a path wall's place is its middle, read from and written to its points */
+const pathSpot = (st: Step): Spot => ({
+  get distance() {
+    return pathShape(st).distance;
+  },
+  set distance(v) {
+    const p = pathShape(st);
+    setPathShape(st, v, p.angle, p.length, p.turn);
+  },
+  get angle() {
+    return pathShape(st).angle;
+  },
+  set angle(v) {
+    const p = pathShape(st);
+    setPathShape(st, p.distance, v, p.length, p.turn);
+  },
+});
+const objectsNow = (): Step[] => objectsIn(config.land, basinNow());
 let armed: Thing | null = null; // Place pressed: a drag on the canvas sets the place
 let openSync: (() => void) | null = null;
-const placeOf = (t: Thing) => ('w' in t ? t.w : t.o);
+const placeOf = (t: Thing): Spot => ('w' in t ? t.w : t.o.op === 'path' ? pathSpot(t.o) : (t.o as unknown as Spot));
 const nameOf = (t: Thing, i: number) =>
-  'w' in t ? `${WATER_NAMES[t.w.preset].label} ${i + 1}` : `${OBJECTS[t.o.kind].label} ${i + 1}`;
+  'w' in t
+    ? `${WATER_PRESETS[waterPresetOf(t.w)].label} ${i + 1}`
+    : `${OBJECTS[presetOf(t.o, config.sea)].label} ${i + 1}`;
 const stateParts = (t: Thing) => ('w' in t ? ['water'] : ['objects', 'land']) as string[];
 const touch = (t: Thing, geometry: boolean) =>
   changed(stateParts(t), 'w' in t ? { current: t.w.kind === 'vortex' } : geometry ? { land: true, current: true } : {});
@@ -611,7 +629,7 @@ function formOf(t: Thing): HTMLElement {
     );
   if ('w' in t) {
     const w = t.w;
-    f.append(para(WATER_NAMES[w.preset].help));
+    f.append(para(WATER_PRESETS[waterPresetOf(w)].help));
     if (w.kind === 'wave') {
       add(
         'Period',
@@ -624,9 +642,9 @@ function formOf(t: Thing): HTMLElement {
       );
       add(
         'Strength',
-        0.005,
-        0.08,
-        0.005,
+        0.001,
+        0.4,
+        0.001,
         () => w.height,
         (v) => (w.height = v),
         (v) => `${(v * 100).toFixed(1)} cm`,
@@ -671,9 +689,9 @@ function formOf(t: Thing): HTMLElement {
     } else {
       add(
         'Strength',
-        0,
-        20,
-        0.5,
+        0.1,
+        100,
+        0.1,
         () => Math.abs(w.circulation),
         (v) => (w.circulation = Math.sign(w.circulation || 1) * v),
         (v) => v.toFixed(1),
@@ -689,8 +707,8 @@ function formOf(t: Thing): HTMLElement {
       add(
         'Upwelling',
         0,
-        12,
-        0.25,
+        60,
+        0.1,
         () => w.rate,
         (v) => (w.rate = v),
         (v) => v.toFixed(1),
@@ -707,27 +725,53 @@ function formOf(t: Thing): HTMLElement {
     }
   } else {
     const o = t.o;
-    const d = OBJECTS[o.kind];
-    f.append(para(d.help));
-    add(
-      o.kind === 'breakwater' ? 'Length' : 'Size',
-      d.size[1],
-      d.size[2],
-      0.05,
-      () => o.size,
-      (v) => (o.size = v),
-      (v) => `${v.toFixed(2)} m`,
-    );
-    if (d.extra)
+    f.append(para(OBJECTS[presetOf(o, config.sea)].help));
+    if (o.op === 'path') {
       add(
-        d.extra[0],
-        d.extra[2],
-        d.extra[3],
-        0.01,
-        () => o.extra,
-        (v) => (o.extra = v),
-        (v) => (o.kind === 'breakwater' ? `${Math.round(v)}°` : `${v.toFixed(2)} m`),
+        'Length',
+        1,
+        12,
+        0.05,
+        () => pathShape(o).length,
+        (v) => {
+          const p = pathShape(o);
+          setPathShape(o, p.distance, p.angle, v, p.turn);
+        },
+        (v) => `${v.toFixed(2)} m`,
       );
+      add(
+        'Angle',
+        -90,
+        90,
+        1,
+        () => pathShape(o).turn,
+        (v) => {
+          const p = pathShape(o);
+          setPathShape(o, p.distance, p.angle, p.length, v);
+        },
+        (v) => `${Math.round(v)}°`,
+      );
+    } else {
+      const own = o as unknown as { radius: number; height: number };
+      add(
+        'Size',
+        0.1,
+        5,
+        0.05,
+        () => own.radius,
+        (v) => (own.radius = v),
+        (v) => `${v.toFixed(2)} m`,
+      );
+      add(
+        'Height',
+        0.05,
+        3,
+        0.01,
+        () => own.height,
+        (v) => (own.height = v),
+        (v) => `${v.toFixed(2)} m`,
+      );
+    }
   }
   const p = placeOf(t);
   add(
@@ -762,7 +806,7 @@ function formOf(t: Thing): HTMLElement {
   remove.type = 'button';
   remove.onclick = () => {
     if ('w' in t) lab.water = lab.water.filter((x) => x !== t.w);
-    else lab.objects = lab.objects.filter((x) => x !== t.o);
+    else removeObject(config.land, t.o);
     armed = null;
     shell.up();
     changed(['water', 'objects'], { land: 'o' in t, current: true });
@@ -776,14 +820,18 @@ function formOf(t: Thing): HTMLElement {
   return f;
 }
 function lists(): void {
+  rows.length = 0;
   const fill = (into: HTMLElement, things: Thing[], none: string, sum: HTMLElement) => {
     into.replaceChildren(
       ...(things.length
         ? things.map((t, i) => {
             const form = formOf(t);
             const r = more(nameOf(t, i), form, row(nameOf(t, i)));
-            r.querySelector('.ico.more')?.addEventListener('click', () => {
+            const mb = r.querySelector<HTMLButtonElement>('.ico.more');
+            if (mb) rows.push({ t, btn: mb });
+            mb?.addEventListener('click', () => {
               openSync = (form as HTMLElement & { sync?: () => void }).sync ?? null;
+              select(t);
             });
             return r;
           })
@@ -799,7 +847,7 @@ function lists(): void {
   );
   fill(
     objectList,
-    lab.objects.map((o) => ({ o })),
+    objectsNow().map((o) => ({ o })),
     'No object: Add, Objects.',
     objectsSum,
   );
@@ -808,9 +856,9 @@ lists();
 
 // ---- Add: the catalog (Terrain's picker), then a click on the water places the thing
 type Adding =
-  | { group: 'water'; preset: WaterItem['preset'] }
+  | { group: 'water'; preset: WaterPreset }
   | { group: 'edge'; kind: EdgeKind }
-  | { group: 'object'; kind: ObjectKind };
+  | { group: 'object'; kind: ObjectPreset };
 let adding: Adding | null = null;
 const openAdd = () => {
   openPresets({
@@ -818,14 +866,14 @@ const openAdd = () => {
     tabs: [
       [
         'Water',
-        (Object.keys(WATER_NAMES) as WaterItem['preset'][]).map((id) => ({
+        WATER_PRESET_IDS.map((id) => ({
           id: `water:${id}`,
-          name: WATER_NAMES[id].label,
-          help: WATER_NAMES[id].help,
+          name: WATER_PRESETS[id].label,
+          help: WATER_PRESETS[id].help,
         })),
       ],
       ['Edges', EDGE_KINDS.map((k) => ({ id: `edge:${k}`, name: EDGES[k].label, help: EDGES[k].help }))],
-      ['Objects', OBJECT_KINDS.map((k) => ({ id: `object:${k}`, name: OBJECTS[k].label, help: OBJECTS[k].help }))],
+      ['Objects', OBJECT_PRESETS.map((k) => ({ id: `object:${k}`, name: OBJECTS[k].label, help: OBJECTS[k].help }))],
     ],
     preview: (id) => {
       const [group, what] = id.split(':') as [string, string];
@@ -873,23 +921,27 @@ function place(x: number, z: number): void {
   if (!a) return;
   adding = null;
   if (a.group === 'edge') {
-    const i = nearestSegment(basinOf(), x, z);
-    lab.edges[`s${i}`] = a.kind;
-    changed(['basin', 'land'], { land: true, current: true, reset: true });
-    notice('hint', `Segment ${i + 1} is now a ${EDGES[a.kind].label.toLowerCase()}`, { ms: 3000 });
+    const b = basinNow();
+    const bank = b ? bankIn(config.land, b, nearestSegment(b, x, z)) : undefined;
+    if (!b || !bank) {
+      note('the land is not one of the basins, so it has no banks to set: choose a Basin first');
+      return;
+    }
+    setEdge(bank, a.kind);
+    changed(['basin'], { land: true, current: true, reset: true });
+    notice('hint', `That bank is now a ${EDGES[a.kind].label.toLowerCase()}`, { ms: 3000 });
     return;
   }
   const distance = Math.min(10, round(Math.hypot(x, z), 2));
   const angle = round(((Math.atan2(z, x) * 180) / Math.PI + 360) % 360, 1);
   let t: Thing;
   if (a.group === 'water') {
-    const w = newWater(a.preset, distance, angle);
+    const w = WATER_PRESETS[a.preset].make(distance, angle);
     lab.water.push(w);
     t = { w };
   } else {
-    const d = OBJECTS[a.kind];
-    const o: Obj = { kind: a.kind, distance, angle, size: d.size[0], extra: d.extra?.[1] ?? 0 };
-    lab.objects.push(o);
+    const o = newObject(a.kind, config.sea, distance, angle);
+    config = { ...config, land: addObject(config.land, o) };
     t = { o };
   }
   changed(['water', 'objects', 'land'], { land: 'o' in t, current: true });
@@ -899,6 +951,274 @@ function place(x: number, z: number): void {
   shell.open();
   mores[mores.length - 1]?.click();
 }
+
+// ---- selection, hover and handles: one pick function (a point of the water plane to a thing or a bank), used by hover, click and the grips
+type Pick = { t: Thing } | { bank: number };
+const same = (a: Thing, b: Thing) => ('w' in a && 'w' in b ? a.w === b.w : 'o' in a && 'o' in b && a.o === b.o);
+const rad = (d: number) => (d * Math.PI) / 180;
+const deg = (r: number) => (r * 180) / Math.PI;
+const allThings = (): Thing[] => [...lab.water.map((w) => ({ w })), ...objectsNow().map((o) => ({ o }))];
+const select = (t: Thing | null) => {
+  selected = t;
+  selectedBank = -1;
+  if (!t) hovered = null;
+};
+const turnOf = (a: number) => ((((a + 90) % 180) + 180) % 180) - 90;
+const centreOf = (t: Thing): [number, number] => {
+  const p = placeOf(t);
+  return at(p.distance, p.angle);
+};
+const setSpot = (t: Thing, x: number, z: number) => {
+  const d = round(Math.min(10, Math.hypot(x, z)), 2);
+  const a = round((deg(Math.atan2(z, x)) + 360) % 360, 1);
+  if ('o' in t && t.o.op === 'path') {
+    const p = pathShape(t.o);
+    setPathShape(t.o, d, a, p.length, p.turn);
+  } else {
+    const p = placeOf(t);
+    p.distance = d;
+    p.angle = a;
+  }
+};
+/** a thing as drawn and grabbed: a ring (cone, vortex, point wave) or a line (breakwater, line wave), and its grips */
+function shapeOf(t: Thing): {
+  ring?: [number, number, number];
+  line?: [[number, number], [number, number]];
+  handles: Handle[];
+} {
+  const [cx, cz] = centreOf(t);
+  const handles: Handle[] = [{ x: cx, z: cz, drag: (x, z) => setSpot(t, x, z) }];
+  if ('w' in t) {
+    const w = t.w;
+    if (w.kind === 'vortex') {
+      handles.push({ x: cx + w.radius, z: cz, drag: (x, z) => (w.radius = clamp(Math.hypot(x - cx, z - cz), 0.4, 3)) });
+      return { ring: [cx, cz, w.radius], handles };
+    }
+    if (!w.length) return { ring: [cx, cz, 0.45], handles };
+    const hx = (Math.cos(rad(w.along)) * w.length) / 2;
+    const hz = (Math.sin(rad(w.along)) * w.length) / 2;
+    const end = (sign: number): Handle => ({
+      x: cx + sign * hx,
+      z: cz + sign * hz,
+      drag: (x, z) => {
+        w.along = (deg(Math.atan2((z - cz) * sign, (x - cx) * sign)) + 360) % 360;
+        w.length = clamp(2 * Math.hypot(x - cx, z - cz), 1, 16);
+      },
+    });
+    handles.push(end(1), end(-1), {
+      x: cx + 2 * Math.cos(rad(w.along - 90)),
+      z: cz + 2 * Math.sin(rad(w.along - 90)),
+      round: true,
+      drag: (x, z) => (w.along = (deg(Math.atan2(z - cz, x - cx)) + 450) % 360),
+    });
+    return {
+      line: [
+        [cx - hx, cz - hz],
+        [cx + hx, cz + hz],
+      ],
+      handles,
+    };
+  }
+  const o = t.o;
+  if (o.op === 'path') {
+    const pts = (o as unknown as { points: { distance: number; angle: number }[] }).points;
+    const a = at(pts[0]?.distance ?? 0, pts[0]?.angle ?? 0);
+    const b = at(pts[pts.length - 1]?.distance ?? 0, pts[pts.length - 1]?.angle ?? 0);
+    const turn = pathShape(o).turn;
+    handles.push(
+      { x: a[0], z: a[1], drag: (x, z) => setPathEnds(o, x, z, b[0], b[1]) },
+      { x: b[0], z: b[1], drag: (x, z) => setPathEnds(o, a[0], a[1], x, z) },
+      {
+        x: cx + 1.6 * Math.cos(rad(turn)),
+        z: cz + 1.6 * Math.sin(rad(turn)),
+        round: true,
+        drag: (x, z) => {
+          const p = pathShape(o);
+          setPathShape(o, p.distance, p.angle, p.length, turnOf(deg(Math.atan2(z - cz, x - cx))));
+        },
+      },
+    );
+    return { line: [a, b], handles };
+  }
+  const own = o as unknown as { radius: number };
+  handles.push({ x: cx + own.radius, z: cz, drag: (x, z) => (own.radius = clamp(Math.hypot(x - cx, z - cz), 0.1, 5)) });
+  return { ring: [cx, cz, own.radius], handles };
+}
+const toSegment = (x: number, z: number, a: [number, number], b: [number, number]) => {
+  const ex = b[0] - a[0];
+  const ez = b[1] - a[1];
+  const k = clamp(((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez || 1), 0, 1);
+  return Math.hypot(x - a[0] - ex * k, z - a[1] - ez * k);
+};
+/** the thing, or the bank, at a point of the water plane: the nearest thing within its reach, else a bank face within 1.5 m */
+function pick(x: number, z: number): Pick | null {
+  let best: Thing | null = null;
+  let bd = Infinity;
+  for (const t of allThings()) {
+    const s = shapeOf(t);
+    const d = s.ring
+      ? Math.hypot(x - s.ring[0], z - s.ring[1]) - s.ring[2]
+      : s.line
+        ? toSegment(x, z, s.line[0], s.line[1]) - 0.4
+        : Infinity;
+    if (d <= 0.3 && d < bd) {
+      bd = d;
+      best = t;
+    }
+  }
+  if (best) return { t: best };
+  const b = basinNow();
+  if (!b) return null;
+  const i = nearestSegment(b, x, z);
+  const s = b.segments[i];
+  return s && toSegment(x, z, s.a, s.b) <= 1.5 ? { bank: i } : null;
+}
+const grabAt = (px: number, py: number): Handle | null => {
+  if (!selected) return null;
+  let best: Handle | null = null;
+  let bd = 18;
+  for (const h of shapeOf(selected).handles) {
+    const s = engine.screenOf(h.x, h.z);
+    const d = s ? Math.hypot(s[0] - px, s[1] - py) : Infinity;
+    if (d < bd) {
+      bd = d;
+      best = h;
+    }
+  }
+  return best;
+};
+/** click on a pick: its detail page opens (a thing is selected and gets its grips; a bank shows in Edges) */
+function openPick(p: Pick): void {
+  if ('t' in p) {
+    const found = rows.find((r) => same(r.t, p.t));
+    if (!found) return;
+    shell.open();
+    found.btn.click();
+  } else {
+    shell.open();
+    edgesView(p.bank);
+    shell.drill('Edges', edgesPage, edgesBtn);
+  }
+}
+const ov = document.createElement('canvas');
+ov.style.cssText = 'position:fixed;pointer-events:none;z-index:3';
+document.body.append(ov);
+function drawSelection(): void {
+  const r = canvas.getBoundingClientRect();
+  const dpr = devicePixelRatio || 1;
+  const w = Math.round(r.width * dpr);
+  const h = Math.round(r.height * dpr);
+  if (ov.width !== w || ov.height !== h) {
+    ov.width = w;
+    ov.height = h;
+  }
+  Object.assign(ov.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+  const g = ov.getContext('2d');
+  if (!g) throw new Error('the selection overlay has no 2d context');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, r.width, r.height);
+  const P = (x: number, z: number) => {
+    const s = engine.screenOf(x, z);
+    return s ? ([s[0] - r.left, s[1] - r.top] as const) : null;
+  };
+  const stroke = (poly: [number, number][], alpha: number, wide: number) => {
+    const pts = poly.map(([x, z]) => P(x, z));
+    if (pts.some((p) => !p)) return;
+    g.beginPath();
+    for (const [i, p] of pts.entries()) {
+      const q = p as readonly number[];
+      if (i) g.lineTo(q[0] as number, q[1] as number);
+      else g.moveTo(q[0] as number, q[1] as number);
+    }
+    g.lineWidth = wide;
+    g.strokeStyle = `rgba(255,255,255,${alpha})`;
+    g.shadowColor = `rgba(255,255,255,${alpha})`;
+    g.shadowBlur = wide * 2;
+    g.stroke();
+  };
+  const outline = (s: ReturnType<typeof shapeOf>, alpha: number, wide: number) => {
+    if (s.ring) {
+      const [cx, cz, rr] = s.ring;
+      stroke(
+        Array.from(
+          { length: 49 },
+          (_, i) =>
+            [cx + rr * Math.cos((i / 48) * 2 * Math.PI), cz + rr * Math.sin((i / 48) * 2 * Math.PI)] as [
+              number,
+              number,
+            ],
+        ),
+        alpha,
+        wide,
+      );
+    }
+    if (s.line) stroke(s.line, alpha, wide);
+  };
+  if (hovered && !(selected && 't' in hovered && same(hovered.t, selected))) {
+    if ('t' in hovered) outline(shapeOf(hovered.t), 0.35, 2);
+    else {
+      const s = basinNow()?.segments[hovered.bank];
+      if (s) stroke([s.a, s.b], 0.35, 3);
+    }
+  }
+  if (selectedBank >= 0) {
+    const s = basinNow()?.segments[selectedBank];
+    if (s) stroke([s.a, s.b], 0.9, 3);
+  }
+  if (selected) {
+    const s = shapeOf(selected);
+    outline(s, 0.9, 2);
+    for (const hd of s.handles) {
+      const p = P(hd.x, hd.z);
+      if (!p) continue;
+      g.shadowBlur = 0;
+      g.beginPath();
+      g.arc(p[0], p[1], hd.round ? 6 : 7, 0, 2 * Math.PI);
+      g.fillStyle = hd.round ? 'rgba(120,200,255,0.95)' : 'rgba(255,255,255,0.95)';
+      g.fill();
+      g.lineWidth = 1.5;
+      g.strokeStyle = 'rgba(0,0,0,0.6)';
+      g.stroke();
+    }
+  }
+}
+
+// the Edges detail: each bank segment of the basin, set to a wall, a beach or rubble; the segment clicked is shown
+const edgesPage = pane('Edges');
+const edgesSum = el('span', 'built');
+const edgesRow = row('Edges', edgesSum);
+const edgesBtn = more('Edges', edgesPage, edgesRow).querySelector('.ico.more') as HTMLButtonElement;
+presets.append(edgesRow);
+function edgesView(show = -1): void {
+  const b = basinNow();
+  selectedBank = show;
+  edgesSum.textContent = b ? `${b.segments.length} banks` : 'none';
+  edgesPage.replaceChildren(
+    ...(b
+      ? b.segments.map((_, i) => {
+          const step = bankIn(config.land, b, i) as Record<string, unknown> | undefined;
+          const chips = EDGE_KINDS.map((k) => {
+            const c = chip(EDGES[k].label, () => {
+              if (!step) return;
+              setEdge(step as unknown as Step, k);
+              changed(['basin'], { land: true, current: true, reset: true });
+              edgesView(i);
+            });
+            lit(
+              c,
+              !!step && step['material'] === EDGES[k].step['material'] && step['falloff'] === EDGES[k].step['falloff'],
+            );
+            return c;
+          });
+          const r = row(`Bank ${i + 1}`, ...chips);
+          if (i === show) r.classList.add('on');
+          return r;
+        })
+      : [para('The land is not one of the basins, so it has no banks to set: choose a Basin first.')]),
+  );
+}
+edgesBtn.addEventListener('click', () => edgesView(-1));
+edgesView(-1);
 
 // ---- the camera: orbit, pan and zoom with a mouse or a touch; a click (no drag) is a place
 const pointers = new Map<number, { x: number; y: number }>();
@@ -914,6 +1234,13 @@ canvas.addEventListener('pointerdown', (e) => {
     downAt = performance.now();
     panMode = e.button === 2 || e.shiftKey;
   }
+  if (pointers.size === 1 && selected) {
+    const g = grabAt(e.clientX, e.clientY);
+    if (g) {
+      dragging = g;
+      return;
+    }
+  }
   if (armed && pointers.size === 1) dragPlace(e);
 });
 function dragPlace(e: PointerEvent): void {
@@ -928,11 +1255,28 @@ function dragPlace(e: PointerEvent): void {
 }
 canvas.addEventListener('pointermove', (e) => {
   const was = pointers.get(e.pointerId);
-  if (!was) return;
+  if (!was) {
+    if (e.pointerType === 'mouse') {
+      const h = engine.hit(e.clientX, e.clientY);
+      hovered = h ? pick(h[0], h[1]) : null;
+      canvas.style.cursor = hovered || grabAt(e.clientX, e.clientY) ? 'pointer' : '';
+    }
+    return;
+  }
   const dx = e.clientX - was.x;
   const dy = e.clientY - was.y;
   moved += Math.abs(dx) + Math.abs(dy);
   const cam = engine.cam;
+  if (dragging && selected && pointers.size === 1) {
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const h = engine.hit(e.clientX, e.clientY);
+    if (h) {
+      dragging.drag(h[0], h[1]);
+      touch(selected, true);
+      openSync?.();
+    }
+    return;
+  }
   if (armed && pointers.size === 1) {
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     dragPlace(e);
@@ -948,7 +1292,7 @@ canvas.addEventListener('pointermove', (e) => {
     pan(dx / 2, dy / 2);
   } else if (panMode) pan(dx, dy);
   else {
-    cam.yaw -= dx * 0.4;
+    cam.yaw += dx * 0.4;
     cam.pitch = clamp(cam.pitch + dy * 0.3, 6, 88);
   }
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -965,16 +1309,26 @@ function pan(dx: number, dy: number): void {
 }
 const up = (e: PointerEvent) => {
   if (!pointers.delete(e.pointerId)) return;
+  if (dragging) {
+    dragging = null;
+    return;
+  }
   if (armed) {
     armed = null;
     return;
   }
   if (e.type === 'pointerup' && pointers.size === 0 && moved < 8 && performance.now() - downAt < 500) {
     const h = engine.hit(e.clientX, e.clientY);
-    if (h) place(h[0], h[1]);
-    else if (adding) note('that click did not reach the water, so nothing was placed: click on the water');
+    if (h) {
+      if (adding) place(h[0], h[1]);
+      else {
+        const p = pick(h[0], h[1]);
+        if (p) openPick(p);
+      }
+    } else if (adding) note('that click did not reach the water, so nothing was placed: click on the water');
   }
 };
+canvas.addEventListener('pointerleave', () => (hovered = null));
 canvas.addEventListener('pointerup', up);
 canvas.addEventListener('pointercancel', up);
 canvas.addEventListener(
@@ -1029,6 +1383,7 @@ changed([], { land: true, current: true, reset: true });
 const win = window as unknown as Record<string, unknown>;
 win['__messages'] = log;
 win['__ready'] = 'ready';
+win['__cam'] = engine.cam;
 win['__clock'] = (T: number) => engine.clockTo(T);
 win['__waiting'] = () => [];
 let paused = false;
@@ -1039,9 +1394,9 @@ const frame = () => {
   try {
     engine.step();
     engine.draw(lookNow());
+    drawSelection();
   } catch (e) {
     problem(`a frame failed: ${e instanceof Error ? e.message : String(e)}`, e instanceof Error ? e.stack : undefined);
   }
 };
 requestAnimationFrame(frame);
-void at;
