@@ -1162,6 +1162,8 @@ type Handle = { x: number; z: number; round?: boolean; drag: (x: number, z: numb
 let selected: Thing | null = null; // its detail page is open: it is drawn and has grips
 let selectedBank = -1;
 let hovered: Pick | null = null;
+/** when the pointer came onto the pick it is on now (ms): the preselection pulses from then (preselectAlpha) */
+let hoverSince = 0;
 let dragging: Handle | null = null;
 const rows: { t: Thing; btn: HTMLButtonElement }[] = [];
 type Spot = { distance: number; angle: number };
@@ -1749,6 +1751,19 @@ function shapeOf(t: Thing): {
   return { ring: [cx, cz, own.radius], handles };
 }
 const sameGrip = (a: Handle, b: Handle) => a.x === b.x && a.z === b.z;
+/** the same pick: the same thing and grip, or the same bank */
+function samePick(a: Pick | null, b: Pick | null): boolean {
+  if (!a || !b) return a === b;
+  if ('bank' in a || 'bank' in b) return 'bank' in a && 'bank' in b && a.bank === b.bank;
+  return same(a.t, b.t) && (a.h && b.h ? sameGrip(a.h, b.h) : a.h === b.h);
+}
+/** a preselection's opacity: on hover it rises to 0.8 in 0.15 s, then settles to 0.55 over 0.45 s, and stays there (always visible) */
+function preselectAlpha(now: number): number {
+  const t = (now - hoverSince) / 1000;
+  return t < 0.15 ? 0.55 + 0.25 * (t / 0.15) : t < 0.6 ? 0.8 - 0.25 * ((t - 0.15) / 0.45) : 0.55;
+}
+/** the handles' colour: Terrain's gold (ui.ts GOLD, #f2c46d) */
+const HANDLE_RGB = '242,196,109';
 const toSegment = (x: number, z: number, a: [number, number], b: [number, number]) => {
   const ex = b[0] - a[0];
   const ez = b[1] - a[1];
@@ -1875,8 +1890,8 @@ function drawSelection(): void {
       else g.moveTo(q[0] as number, q[1] as number);
     }
     g.lineWidth = wide;
-    g.strokeStyle = `rgba(255,255,255,${alpha})`;
-    g.shadowColor = `rgba(255,255,255,${alpha})`;
+    g.strokeStyle = `rgba(${HANDLE_RGB},${alpha})`;
+    g.shadowColor = `rgba(${HANDLE_RGB},${alpha})`;
     g.shadowBlur = wide * 2;
     g.stroke();
   };
@@ -1905,7 +1920,7 @@ function drawSelection(): void {
     g.shadowBlur = 0;
     g.beginPath();
     g.arc(p[0], p[1], (hd.round ? 6 : 7) * weight + (on ? 2 : 0), 0, 2 * Math.PI);
-    g.fillStyle = hd.round ? `rgba(120,200,255,${on ? 1 : alpha})` : `rgba(255,255,255,${on ? 1 : alpha})`;
+    g.fillStyle = hd.round ? `rgba(255,232,180,${on ? 1 : alpha})` : `rgba(${HANDLE_RGB},${on ? 1 : alpha})`; // a turning grip a paler gold
     g.fill();
     g.lineWidth = 1.5 * weight;
     g.strokeStyle = `rgba(0,0,0,${on ? 0.8 : 0.6 * alpha})`;
@@ -1913,12 +1928,13 @@ function drawSelection(): void {
   };
   if (hovered && !(selected && 't' in hovered && same(hovered.t, selected))) {
     if ('t' in hovered) {
+      const a = preselectAlpha(performance.now());
       const s = shapeOf(hovered.t);
-      outline(s, 0.3, 1);
-      for (const hd of s.handles) dot(hd, 0.45, 0.7, !!hovered.h && sameGrip(hd, hovered.h));
+      outline(s, a, 1.5);
+      for (const hd of s.handles) dot(hd, a, 0.8, !!hovered.h && sameGrip(hd, hovered.h));
     } else {
       const s = basinNow()?.segments[hovered.bank];
-      if (s) stroke([s.a, s.b], 0.35, 3);
+      if (s) stroke([s.a, s.b], preselectAlpha(performance.now()), 3);
     }
   }
   if (selectedBank >= 0) {
@@ -2021,7 +2037,9 @@ canvas.addEventListener('pointermove', (e) => {
         if (h) showPreview(h[0], h[1]);
         return;
       }
-      hovered = pickAt(e.clientX, e.clientY);
+      const next = pickAt(e.clientX, e.clientY);
+      if (!samePick(next, hovered)) hoverSince = performance.now();
+      hovered = next;
       canvas.style.cursor = hovered ? 'pointer' : '';
     }
     return;
