@@ -210,7 +210,15 @@ void main() {
     float v = b.y * ramp * (b.z > 0.5 ? 2.0 * pow(max(sin(ph), 0.0), 6.0) - 0.4 : sin(ph));
     hn = mix(hn, v, env);
   }
-  o = vec4(hn, st.x, 0.0, 1.0);
+  // a wave breaks where it is higher than the water is deep allows (McCowan: 0.78 of the depth, a little more for the crest above the mean): it is cut to that height
+  // and loses most of its speed, as broken water does; without it a linear field fed at a corner (a concave shore, a source) grows without bound
+  float hb = 0.78 * max(d, 0.0) + 0.05;
+  float prev = st.x;
+  if (abs(hn) > hb) {
+    hn = clamp(hn, -hb, hb);
+    prev = mix(st.x, hn, 0.6);
+  }
+  o = vec4(hn, prev, 0.0, 1.0);
 }`;
 
 /** the current carries the waves: after the step, both heights are moved by the current (semi-Lagrangian), which keeps the step's Verlet pair consistent */
