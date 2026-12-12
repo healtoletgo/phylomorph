@@ -2,6 +2,7 @@
 // friction, the depth's slowing of the waves, and a current (the potential flow of an inflow plus the whirlpools' and boils' stream function, current.ts)
 // that carries the waves. One WebGL2 canvas, an orbit camera, and the picture: the painted sky, the banks raymarched, the water with Fresnel and reflections.
 
+import { RIM_SAMPLES, tideAt } from '../terrain/coast.ts';
 import type { Land } from '../terrain/language.ts';
 import { materialColours, materialWater } from '../terrain/materials.ts';
 import { complete, note, problem } from '../terrain/problems.ts';
@@ -70,6 +71,10 @@ export type World = {
   courses: [number, number][][];
   /** the flow's ends when the page states them (see current.ts) */
   ends?: FlowEnd[];
+  /** the sea's tide: its level rises and falls by `range` (m) in `period` (s) about `sea`, so beaches wet and dry */
+  tide?: { range: number; period: number };
+  /** where the swell may enter: 1 on the stretch of the world's edge in the sea, 0 elsewhere (coast.ts, rimMask); absent: it enters wherever the edge faces it */
+  rim?: Float32Array;
 };
 /** what the picture reads of the sky, the light and the water's own look */
 export type Look = {
@@ -366,6 +371,7 @@ export function createEngine(canvas: HTMLCanvasElement) {
   };
   const kernelTex = texture(2 * KR + 1, 2 * KR + 1, GL.R32F, GL.RED, GL.FLOAT, kernel());
   const velTex = texture(COARSE, COARSE, GL.RGBA32F, GL.RGBA, GL.FLOAT, new Float32Array(COARSE * COARSE * 4));
+  const rimTex = texture(4 * RIM_SAMPLES, 1, GL.R32F, GL.RED, GL.FLOAT, new Float32Array(4 * RIM_SAMPLES).fill(1)); // where the swell may enter
   const baker = bedBaker(GL, GRID, DOMAIN, (m) => note(m));
   const bedFbo = GL.createFramebuffer() as WebGLFramebuffer;
   GL.bindFramebuffer(GL.FRAMEBUFFER, bedFbo);
@@ -382,6 +388,8 @@ export function createEngine(canvas: HTMLCanvasElement) {
   const GENS = 'gens:';
   let currentOn = false;
   let simT = 0;
+  /** the sea's level at a time: the world's `sea`, and the tide on it */
+  const levelAt = (t: number): number => world.sea + (world.tide ? tideAt(world.tide.range, world.tide.period, t) : 0);
   let bedValid = false;
   let bedVersion = 0;
   const look0: Look = {
@@ -432,6 +440,18 @@ export function createEngine(canvas: HTMLCanvasElement) {
     const prior = world;
     const first = !bedValid; // the first world has a current too
     world = w;
+    GL.bindTexture(GL.TEXTURE_2D, rimTex as WebGLTexture);
+    GL.texSubImage2D(
+      GL.TEXTURE_2D,
+      0,
+      0,
+      0,
+      4 * RIM_SAMPLES,
+      1,
+      GL.RED,
+      GL.FLOAT,
+      w.rim ?? new Float32Array(4 * RIM_SAMPLES).fill(1),
+    );
     if (what.land || first) {
       if (!bake(w.land)) {
         world = prior;
@@ -508,12 +528,15 @@ export function createEngine(canvas: HTMLCanvasElement) {
       [1, baker.texture, 'uBed'],
       [2, kernelTex, 'uKernel'],
       [3, velTex, 'uVel'],
+      [4, rimTex, 'uRim'],
     ] as const) {
       GL.activeTexture(GL.TEXTURE0 + unit);
       GL.bindTexture(GL.TEXTURE_2D, tex as WebGLTexture);
       i1(pStep, name, unit);
     }
-    f1(pStep, 'uSea', world.sea);
+    f1(pStep, 'uRimOn', world.rim ? 1 : 0);
+    f1(pStep, 'uSea', levelAt(simT));
+    f1(pStep, 'uSeaPrev', levelAt(simT - DT));
     f1(pStep, 'uDt', DT);
     f1(pStep, 'uTime', simT);
     f1(pStep, 'uCurrent', currentOn ? 1 : 0);
@@ -577,7 +600,7 @@ export function createEngine(canvas: HTMLCanvasElement) {
         i1(pAdv, name, unit);
       }
       f1(pAdv, 'uDt', DT);
-      f1(pAdv, 'uSea', world.sea);
+      f1(pAdv, 'uSea', levelAt(simT));
       GL.drawArrays(GL.TRIANGLES, 0, 3);
     } else cur = 1 - cur;
     simT += DT;
@@ -694,7 +717,7 @@ export function createEngine(canvas: HTMLCanvasElement) {
       GL.activeTexture(GL.TEXTURE2);
       GL.bindTexture(GL.TEXTURE_2D, velTex);
       i1(p, 'uVel', 2);
-      f1(p, 'uSea', world.sea);
+      f1(p, 'uSea', levelAt(simT));
       f1(p, 'uTime', simT);
       GL.uniform3fv(loc(p, 'uColours'), materialColours());
       f1(p, 'uGain', l.gain);
@@ -788,7 +811,7 @@ export function createEngine(canvas: HTMLCanvasElement) {
       [0, 1, 2].map((i) => (c.F[i] as number) + (c.R[i] as number) * qx * c.tx + (c.U[i] as number) * qy * c.ty),
     );
     if ((rd[2] as number) >= -1e-4) return null;
-    const t = (world.sea - (c.eye[2] as number)) / (rd[2] as number);
+    const t = (levelAt(simT) - (c.eye[2] as number)) / (rd[2] as number);
     return [
       (c.eye[0] as number) + (rd[0] as number) * t - DOMAIN / 2,
       (c.eye[1] as number) + (rd[1] as number) * t - DOMAIN / 2,
@@ -801,7 +824,7 @@ export function createEngine(canvas: HTMLCanvasElement) {
     const v = [
       x + DOMAIN / 2 - (c.eye[0] as number),
       z + DOMAIN / 2 - (c.eye[1] as number),
-      world.sea - (c.eye[2] as number),
+      levelAt(simT) - (c.eye[2] as number),
     ];
     const d = dot(c.F, v);
     if (d < 0.05) return null;
@@ -831,7 +854,7 @@ export function createEngine(canvas: HTMLCanvasElement) {
     },
     hit,
     /** the baked bed: heights in R (GRID x GRID texels over DOMAIN m, row j from z = 0), the sea level, and a count that changes when the land is baked again */
-    bed: () => ({ data: bedData, grid: GRID, extent: DOMAIN, sea: world.sea, version: bedVersion }),
+    bed: () => ({ data: bedData, grid: GRID, extent: DOMAIN, sea: levelAt(simT), version: bedVersion }),
     screenOf,
     clockTo,
     currentAt,

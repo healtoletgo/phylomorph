@@ -2,17 +2,18 @@
 // of the water (a point) are read the same way here: their places, their width, a centre line and edges to draw, and the grips that move them. The pick, the handles and the outlines
 // of the page all read this and nothing else; a course's edges come from course.ts's polyline (what the land shader measures), so what is drawn is what is cut.
 
-import { bedsOf, xzOf } from '../terrain/course.ts';
+import { coastOf, inSea } from '../terrain/coast.ts';
+import { bedsOf, SNAP, xzOf } from '../terrain/course.ts';
 import type { Course, Point } from '../terrain/language.ts';
 import { isVortex, VORTEX_DISC, type WaterItem } from '../water/features.ts';
-import { EDGE, placeAt, type Scene, WORLD_R } from './scene.ts';
+import { EDGE, placeAt, type Scene, type Sea, WORLD_R } from './scene.ts';
 
 export type Place = [number, number];
 /** a grip: where it is, and what a drag to (x, z) does; `round` is a grip that sets a size or a turn, not a place */
 export type Grip = { x: number; z: number; round?: boolean; drag: (x: number, z: number) => void };
 export type Thing = {
-  /** the course or the water item itself */
-  of: Course | WaterItem;
+  /** the course, the sea or the water item itself */
+  of: Course | Sea | WaterItem;
   name: string;
   /** the places: one is a point, two or more a curve */
   places: () => Place[];
@@ -53,14 +54,40 @@ export function edgesOf(verts: readonly { x: number; z: number; w: number }[]): 
   return [left, right];
 }
 
-/** where an end or a place that is dragged to (x, z) lands: past the world's edge an end runs off it; near a place of another course it is that place (a confluence); else where it is */
-export function snapPoint(s: Scene, course: Course, i: number, x: number, z: number, reach = 1): Point {
+/** whether (x, z) is inside the sea of a scene (false when it has none, or its coast is still being drawn) */
+export function inTheSea(s: Scene, x: number, z: number): boolean {
+  const coast = s.sea ? coastOf(s.sea) : undefined;
+  return !!coast && inSea(coast, x, z);
+}
+/** what an end of a course is, by precedence: on the world's edge ('edge': it runs off the world), else inside the sea ('outlet': its flow leaves there), else at a place of another course ('join'), else 'open' */
+export function endKind(s: Scene, course: Course, i: number): 'edge' | 'outlet' | 'join' | 'open' {
+  const [x, z] = xzOf(course.points[i] as Point);
+  if (Math.hypot(x, z) > WORLD_R) return 'edge';
+  if (inTheSea(s, x, z)) return 'outlet';
+  for (const o of s.courses) {
+    if (o === course) continue;
+    if (o.points.some((p) => Math.hypot(xzOf(p)[0] - x, xzOf(p)[1] - z) <= SNAP)) return 'join';
+  }
+  return 'open';
+}
+
+/** where an end or a place that is dragged to (x, z) lands: the end of a course or of the coast past the world's edge runs off it; then (a course's end) inside the sea it stays where it is, an outlet; then near a place of another course it is that place (a confluence); else where it is. A coast snaps only to the edge. */
+export function snapPoint(
+  s: Scene,
+  course: { points: readonly Point[] },
+  i: number,
+  x: number,
+  z: number,
+  reach = 1,
+): Point {
   const last = course.points.length - 1;
   const r = Math.hypot(x, z);
-  if ((i === 0 || i === last) && r > WORLD_R - reach) {
+  const coast = course === s.sea;
+  if ((i === 0 || i === last) && r > WORLD_R - (coast ? 2 : reach)) {
     const a = Math.atan2(z, x);
     return placeAt(EDGE * Math.cos(a), EDGE * Math.sin(a));
   }
+  if (coast || ((i === 0 || i === last) && inTheSea(s, x, z))) return placeAt(x, z);
   let best: Point | undefined;
   let bd = reach;
   for (const o of s.courses) {
@@ -111,6 +138,42 @@ export function courseThing(s: Scene, c: Course, name: string): Thing {
                     (o.points as Point[])[k] = { ...to };
                 });
             (c.points as Point[])[i] = to;
+          },
+        };
+      }),
+  };
+}
+
+/** the sea as a thing: its places are its coast's, drawn as a curve; a line a little way to the sea's side (the right of the coast's direction) shows which side the sea is on */
+export function seaThing(s: Scene, sea: Sea, name: string): Thing {
+  const line = (): Place[] => (coastOf(sea)?.verts ?? []).map((v): Place => [v.x, v.z]);
+  return {
+    of: sea,
+    name,
+    places: () => sea.points.map(xzOf),
+    width: () => 0,
+    line,
+    edges: () => {
+      const v = coastOf(sea)?.verts ?? [];
+      return v.length < 2
+        ? []
+        : [
+            v.map((p, i): Place => {
+              const a = v[Math.max(0, i - 1)] as { x: number; z: number };
+              const b = v[Math.min(v.length - 1, i + 1)] as { x: number; z: number };
+              const l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+              return [p.x + (1.2 * (b.z - a.z)) / l, p.z - (1.2 * (b.x - a.x)) / l];
+            }),
+          ];
+    },
+    grips: () =>
+      sea.points.map((p, i): Grip => {
+        const [x, z] = xzOf(p);
+        return {
+          x,
+          z,
+          drag: (nx, nz) => {
+            (sea.points as Point[])[i] = snapPoint(s, sea, i, nx, nz);
           },
         };
       }),
@@ -202,10 +265,22 @@ export function itemThing(w: WaterItem, name: string): Thing {
   };
 }
 
-/** every thing of a scene, courses then water, named by their place in the list */
+/** every thing of a scene: courses (a breakwater is a course that raises the land), then the sea, then the water, named by their place in the list */
 export function thingsOf(s: Scene, label: (w: WaterItem) => string): Thing[] {
   return [
-    ...s.courses.map((c, i) => courseThing(s, c, c.points.length === 1 ? `Pool ${i + 1}` : `Course ${i + 1}`)),
+    ...s.courses.map((co, i) =>
+      courseThing(
+        s,
+        co,
+        isBreakwater(co) ? `Breakwater ${i + 1}` : co.points.length === 1 ? `Pool ${i + 1}` : `Course ${i + 1}`,
+      ),
+    ),
+    ...(s.sea ? [seaThing(s, s.sea, 'Sea')] : []),
     ...s.water.map((w, i) => itemThing(w, `${label(w)} ${i + 1}`)),
   ];
 }
+/** a breakwater: a course that raises the land (a negative depth), with a width */
+export const isBreakwater = (c: Course): boolean => {
+  const d = c.depth;
+  return d !== undefined && (typeof d === 'number' ? d < 0 : d[0] < 0 && d[1] < 0);
+};

@@ -18,9 +18,9 @@ import {
 import { DOMAIN } from '../water/glsl.ts';
 import { removeThing } from './add.ts';
 import type { createPick, What } from './pick.ts';
-import { type Scene, SWELL } from './scene.ts';
+import { type Scene, type Sea, SWELL, TIDE } from './scene.ts';
 import { SCENE_DEFS } from './scenes.ts';
-import type { Thing } from './shape.ts';
+import { isBreakwater, type Thing } from './shape.ts';
 
 export type Ctx = {
   shell: ReturnType<typeof createShell>;
@@ -102,6 +102,60 @@ function courseParams(c: Course): Param[] {
         ]),
   ];
 }
+
+/** the numbers of a breakwater: a curve with a width, raising the land by its height; its sides' slope */
+function breakwaterParams(c: Course): Param[] {
+  return [
+    {
+      num: metres('width', 'Width (m)', 3, 1, 20, 0.5),
+      get: () => (typeof c.width === 'number' ? c.width : (c.width?.[0] ?? 3)),
+      set: (v) => {
+        c.width = v;
+      },
+      land: true,
+    },
+    {
+      num: metres('height', 'Height (m)', 4, 0.5, 8, 0.1),
+      get: () => -(typeof c.depth === 'number' ? c.depth : (c.depth?.[0] ?? -4)),
+      set: (v) => {
+        c.depth = -v;
+      },
+      land: true,
+    },
+    {
+      num: num('slope', 'Side slope (degrees)', 70, 3, 89, 1),
+      get: () => c.slope ?? 70,
+      set: (v) => {
+        c.slope = v;
+      },
+      land: true,
+    },
+  ];
+}
+/** the numbers of the sea: its depth and beach slope (the land), its tide and its swell (the water); the coast's places are its grips */
+function seaParams(sea: Sea): Param[] {
+  const own = (k: keyof typeof SEA_KEYS, n: Num, land = false): Param => ({
+    num: n,
+    get: () => sea[k],
+    set: (v) => {
+      sea[k] = v;
+    },
+    ...(land ? { land: true } : {}),
+  });
+  return [
+    own('depth', metres('depth', 'Depth (m below the coast)', 3, 0.5, 8, 0.1), true),
+    own('slope', num('slope', 'Beach slope (degrees)', 10, 2, 40, 1), true),
+    own('tideRange', metres('tideRange', 'Tide range (m)', 0, TIDE.range[0], TIDE.range[1], 0.05)),
+    own('tidePeriod', num('tidePeriod', 'Tide period (s)', 30, TIDE.period[0], TIDE.period[1], 1)),
+    own('swellHeight', metres('swellHeight', 'Swell height (m)', 0, SWELL.height[0], SWELL.height[1], 0.05)),
+    own('swellPeriod', num('swellPeriod', 'Swell period (s)', 6, SWELL.period[0], SWELL.period[1], 0.5)),
+    own(
+      'swellDirection',
+      num('swellDirection', 'Swell direction (degrees)', 0, SWELL.direction[0], SWELL.direction[1], 1),
+    ),
+  ];
+}
+const SEA_KEYS = { depth: 0, slope: 0, tideRange: 0, tidePeriod: 0, swellHeight: 0, swellPeriod: 0, swellDirection: 0 };
 
 /** the numbers of a water feature, by kind; a feature's place and size are the shape kernel's (its grips), these are what it does */
 function itemParams(w: WaterItem): Param[] {
@@ -339,39 +393,6 @@ export function createPages(c: Ctx) {
   );
   setting(
     waterPage,
-    'Swell height',
-    SWELL.height[0],
-    SWELL.height[1],
-    0.05,
-    () => sc().swell.height,
-    (v) => (sc().swell.height = v),
-    (v) => (v ? `${v.toFixed(2)} m` : 'off'),
-    ['scene'],
-  );
-  setting(
-    waterPage,
-    'Swell period',
-    SWELL.period[0],
-    SWELL.period[1],
-    0.5,
-    () => sc().swell.period,
-    (v) => (sc().swell.period = v),
-    (v) => `${v} s`,
-    ['scene'],
-  );
-  setting(
-    waterPage,
-    'Swell direction',
-    SWELL.direction[0],
-    SWELL.direction[1],
-    1,
-    () => sc().swell.direction,
-    (v) => (sc().swell.direction = v),
-    deg,
-    ['scene'],
-  );
-  setting(
-    waterPage,
     'Mirror',
     0,
     1,
@@ -418,7 +439,7 @@ export function createPages(c: Ctx) {
   const courseList = el('div', 'items');
   coursesPage.append(
     para(
-      'A course is a river bed drawn as a smooth curve through its places. An end of one at a place of another joins them. Pools are courses of one place.',
+      'A course is a river bed drawn as a smooth curve through its places. An end of one at a place of another joins them, and an end inside the sea is an outlet. Pools are courses of one place. A breakwater is a curve with a width that raises the land. The sea lies to the right of its coast, whose two ends are on the world’s edge.',
     ),
     courseList,
   );
@@ -437,14 +458,15 @@ export function createPages(c: Ctx) {
     waterList.replaceChildren();
     for (const t of things.courses) itemRow(t, courseList);
     for (const t of things.water) itemRow(t, waterList);
-    coursesSum.textContent = `${s.courses.length}`;
+    coursesSum.textContent = `${s.courses.length + (s.sea ? 1 : 0)}`;
     waterSum.textContent = `${s.water.length}`;
-    if (!s.courses.length) courseList.append(para('No course: click + to draw one.'));
+    if (!s.courses.length && !s.sea) courseList.append(para('No course: click + to draw one.'));
     if (!s.water.length) waterList.append(para('No water feature: click + to add one.'));
   };
   const thingsFor = (s: Scene) => {
     const all = c.pick.things();
-    return { courses: all.slice(0, s.courses.length), water: all.slice(s.courses.length) };
+    const k = s.courses.length + (s.sea ? 1 : 0);
+    return { courses: all.slice(0, k), water: all.slice(k) };
   };
   refresher(['courses', 'water', 'scene'], lists);
 
@@ -453,13 +475,24 @@ export function createPages(c: Ctx) {
   function formOf(t: Thing): HTMLElement {
     const f = el('section', 'psec');
     const s = c.scene();
-    const isCourse = s.courses.includes(t.of as Course);
+    const isSea = t.of === s.sea;
+    const isCourse = isSea || s.courses.includes(t.of as Course);
     const touch = (land: boolean) =>
       c.changed(
         isCourse ? ['courses'] : ['water'],
         isCourse ? { land: true, current: true } : { current: land || isVortex(t.of as WaterItem) },
       );
-    if (isCourse) {
+    if (isSea) {
+      f.append(
+        para(
+          'The sea lies to the right of its coast’s direction (the line beside the coast is on the sea’s side). Drag a place to bend the coast; its two ends snap to the edge of the world. The swell comes in across the sea’s stretch of the edge, travelling in its direction, and the tide wets and dries the beach.',
+        ),
+      );
+      for (const p of seaParams(t.of as Sea)) sliderOf(f, p, () => touch(!!p.land));
+    } else if (isCourse && isBreakwater(t.of as Course)) {
+      f.append(para('A breakwater: a curve with a width that raises the land. Drag a place to move it'));
+      for (const p of breakwaterParams(t.of as Course)) sliderOf(f, p, () => touch(true));
+    } else if (isCourse) {
       const course = t.of as Course;
       f.append(
         para(
@@ -518,7 +551,7 @@ export function createPages(c: Ctx) {
         'Remove',
         chip('Remove', () => {
           c.pick.select(null);
-          removeThing(s, t.of as Course | WaterItem);
+          removeThing(s, t.of as Course | Sea | WaterItem);
           c.changed(['courses', 'water'], { land: true, current: true, reset: true });
         }),
       ),
@@ -547,6 +580,16 @@ export function createPages(c: Ctx) {
           [
             { id: 'course', name: 'Course', help: 'A river bed: click its places on the water' },
             { id: 'pool', name: 'Pool', help: 'A round pool: a course of one place' },
+            {
+              id: 'breakwater',
+              name: 'Breakwater',
+              help: 'A curve with a width that raises the land: click its places',
+            },
+            {
+              id: 'sea',
+              name: 'Sea',
+              help: 'The sea lies to the right of its coast: click the places of a coast from edge to edge',
+            },
           ],
         ],
         [
@@ -560,7 +603,7 @@ export function createPages(c: Ctx) {
       ],
       preview: (id) => {
         const [g, k] = id.split(':') as [string, string | undefined];
-        if (g === 'course' || g === 'pool') c.pick.startAdd({ what: g });
+        if (g === 'course' || g === 'pool' || g === 'breakwater' || g === 'sea') c.pick.startAdd({ what: g });
         else if (g === 'water' && k) c.pick.startAdd({ what: 'water', preset: k as (typeof WATER_PRESET_IDS)[number] });
         else throw new Error(`the Add list gave ${id}, which is neither a course, a pool nor a water feature`);
         shell.shut();

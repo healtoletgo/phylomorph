@@ -3,6 +3,7 @@
 // re-uploads and never recompiles. The sources are the first terrain page's own step files, each copy renamed per instance (functions, uniforms) by this file.
 
 import cells from './cells.glsl';
+import { COAST_PLACES, coastOf, SEA_DEFAULTS } from './coast.ts';
 import cone from './cone.glsl';
 import { BED_VERTS, type Bed, bedsOf, MAX_BEDS } from './course.ts';
 import flat from './flat.glsl';
@@ -34,6 +35,7 @@ import pathcourses from './pathcourses.glsl';
 import resolved from './resolved.glsl';
 import { MAX_ROUTE, ROUTES, routeKey } from './route.ts';
 import { bin, centres, SCATTER_CAP, type Scatter, VARIANTS } from './scatter.ts';
+import sea from './sea.glsl';
 
 /** uniforms: how many of the land's uniforms (from the first) this pass declares, and so is given */
 export type Pass = {
@@ -76,7 +78,7 @@ const usesMaterial = (land: Land): boolean =>
 
 /** how many straight pieces a path's span between two places is drawn in (Terrain's 10; the water lab asks for finer, so its bends are smooth) */
 let pathPieces = 10;
-const SOURCES: Record<string, string> = { cells, cone, flat, island, noise, path, pathbeds, pathcourses };
+const SOURCES: Record<string, string> = { cells, cone, flat, island, noise, path, pathbeds, pathcourses, sea };
 // what the shared pieces of a step file read (the page's own prelude, as constants: a bake is over metres, its footprint is one texel of them)
 export const PRELUDE = `${resolved}// relief: the slope variance (m/m squared) the octaves a sample leaves out stand for. gRelief gathers it over one place (gXZ, the place being baked: a tap at another place adds none);
 // a source sets gR for its own evaluation; gMax is how many octaves of a band a fragment may add (the governor's)
@@ -263,6 +265,38 @@ export function compile(land: Land, texel = 1000 / 1024, pieces = 10): Compiled 
               ? 2 * MAX_POINTS + 16
               : 16,
     ).fill(0);
+    if (st.op === 'sea') {
+      // a sea: its coast is sampled once by coast.ts into a one-row texture (bd_N); the uniforms are how many vertices, the depth and the tangent of the beach slope (sea.glsl)
+      const pts = valueAt(st, 'points');
+      const list = Array.isArray(pts) ? (pts as readonly Point[]) : [];
+      if (!Array.isArray(pts)) note(`sea: coast is ${JSON.stringify(pts)}, not a list of places: the sea is left out`);
+      else if (list.length > COAST_PLACES[1])
+        note(`sea: the coast holds ${list.length} places, at most ${COAST_PLACES[1]} are used`);
+      const coast = coastOf(
+        {
+          points: list,
+          depth: num(valueAt(st, 'depth'), SEA_DEFAULTS.depth, 'sea: depth'),
+          slope: num(valueAt(st, 'slope'), SEA_DEFAULTS.slope, 'sea: slope'),
+        },
+        note,
+      );
+      if (!coast && Array.isArray(pts))
+        note(
+          `sea: the coast holds ${list.length} place${list.length === 1 ? '' : 's'}, at least 2 are needed: the sea is left out`,
+        );
+      const data = new Float32Array(4 * BED_VERTS * MAX_BEDS); // (a sea left out has no vertices: the shader cuts nothing)
+      if (coast) {
+        v[0] = coast.verts.length;
+        v[1] = coast.depth;
+        v[2] = coast.tan;
+        coast.verts.forEach((q, i) => {
+          data.set([q.x, q.z, 0, 0], 4 * i);
+        });
+      }
+      bedTextures.push({ n, w: BED_VERTS, h: MAX_BEDS, data });
+      uniforms.push([`u_${n}`, v]);
+      return [`u_${n}`, String(n)];
+    }
     if (bedsPath) {
       // a path of beds: course.ts samples each course once; the polylines are a texture (bd_N), the uniforms a block of 8 a course (pathbeds.glsl)
       if (followed) note('path: beds do not follow the low ground of a land (`with`): drawn as their own curves');

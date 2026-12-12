@@ -2,6 +2,7 @@
 // (mirror, swell). The address is the scene (#c=), written and read here, with no translation of old addresses: one that cannot be read opens the default scene, with one note naming
 // what it could not read. The courses are the path's own course objects, edited in place: nothing is parsed back from a compiled land. Pure (no page), so a test can feed it any address.
 
+import { coastOf, rimMask, SEA_DEFAULTS, type SeaValues, tideAt } from '../terrain/coast.ts';
 import { type Config, DEFAULT_VISIBILITY, toConfig } from '../terrain/config.ts';
 import { bedsOf, MAX_BEDS, SNAP, xzOf } from '../terrain/course.ts';
 import { type Course, isBed, type Land, type Point, type Step } from '../terrain/language.ts';
@@ -17,18 +18,39 @@ export const WORLD_R = 25;
 /** where an end that runs off the world is put (m from the middle) */
 export const EDGE = 40;
 export const MAX_PLACES = 8;
+/** the sea's swell and tide ranges, for the sliders */
 export const SWELL = { height: [0, 1.5], period: [2, 12], direction: [-180, 180] } as const;
+export const TIDE = { range: [0, 2], period: [6, 120] } as const;
 
 /** where the camera looks: heading and pitch (degrees), distance (m), and the place on the water it looks at (m from the middle) */
 export type View = { yaw: number; pitch: number; dist: number; at: [number, number] };
 export type Swell = { height: number; period: number; direction: number };
+/** the sea of a scene: the land's `sea` step itself (its coast, depth, beach slope, tide and swell), edited in place */
+export type Sea = SeaValues & {
+  op: 'sea';
+  depth: number;
+  slope: number;
+  tideRange: number;
+  tidePeriod: number;
+  swellHeight: number;
+  swellPeriod: number;
+  swellDirection: number;
+};
+/** a sea with the given coast, and the sea's own defaults */
+export const newSea = (points: Point[], own: Partial<Sea> = {}): Sea => ({
+  op: 'sea',
+  points,
+  ...SEA_DEFAULTS,
+  ...own,
+});
 export type Scene = {
   /** Terrain's config: its land is made from `courses` by `landOf` */
   config: Config;
   /** the path's courses, the same objects the land holds */
   courses: Course[];
+  /** the one sea of the world, if any */
+  sea?: Sea;
   mirror: number;
-  swell: Swell;
   water: WaterItem[];
 };
 const round = (x: number, d: number) => Math.round(x * 10 ** d) / 10 ** d;
@@ -38,37 +60,33 @@ export const placeAt = (x: number, z: number): Point => ({
   angle: round(((Math.atan2(z, x) * 180) / Math.PI + 360) % 360, 3),
 });
 
-/** the land of a scene: the ground, with the path of the courses' beds summed into it (the beds are the cut, below 0); the courses are the path's own */
-export function landOf(courses: Course[]): Land {
+/** the land of a scene: the ground, with the path of the courses' beds summed into it (the beds are the cut, below 0), then the sea's step summed in (its beach and floor are a cut too); the courses and the sea are the steps' own. A sea still being drawn (fewer than two places) is not in it */
+export function landOf(courses: Course[], sea?: Sea): Land {
   const flat = { op: 'flat', level: GROUND } as unknown as Step;
-  if (!courses.length) return [flat];
+  const summed = (st: unknown) => ({ op: 'union', how: 'sum', softness: 0, with: [[st as Step]] }) as unknown as Step;
   return [
     flat,
-    {
-      op: 'union',
-      how: 'sum',
-      softness: 0,
-      with: [[{ op: 'path', points: courses } as unknown as Step]],
-    } as unknown as Step,
+    ...(courses.length ? [summed({ op: 'path', points: courses })] : []),
+    ...(sea && sea.points.length >= 2 ? [summed(sea)] : []),
   ];
 }
 const SKY = { weather: { cloudCover: 0, windSpeed: 2, windDirection: 0 } };
 
 export type SceneParts = {
   courses: Course[];
+  sea?: Sea;
   water?: WaterItem[];
-  sea?: number;
+  seaLevel?: number;
   time?: number;
   mirror?: number;
-  swell?: Partial<Swell>;
   weather?: { cloudCover?: number; windSpeed?: number; windDirection?: number };
 };
 /** a scene from its parts (a preset's, or a read address's) */
 export function newScene(p: SceneParts): { scene: Scene; notes: string[] } {
   const raw = {
     version: 9,
-    land: landOf(p.courses),
-    sea: p.sea ?? SEA,
+    land: landOf(p.courses, p.sea),
+    sea: p.seaLevel ?? SEA,
     sky: { weather: { ...SKY.weather, ...(p.weather ?? {}) } },
     when: { date: '2026-06-21', time: p.time ?? 17, lat: 40 },
   };
@@ -77,8 +95,8 @@ export function newScene(p: SceneParts): { scene: Scene; notes: string[] } {
     scene: {
       config,
       courses: p.courses,
+      ...(p.sea ? { sea: p.sea } : {}),
       mirror: p.mirror ?? 0.5,
-      swell: { height: 0, period: 8, direction: 0, ...(p.swell ?? {}) },
       water: p.water ?? [],
     },
     notes,
@@ -87,12 +105,13 @@ export function newScene(p: SceneParts): { scene: Scene; notes: string[] } {
 export const cloneScene = (s: Scene): Scene => {
   const water = structuredClone(s.water);
   const courses = structuredClone(s.courses);
-  const config = { ...structuredClone({ ...s.config, land: [] }), land: landOf(courses) };
-  return { config, courses, mirror: s.mirror, swell: { ...s.swell }, water };
+  const sea = s.sea ? structuredClone(s.sea) : undefined;
+  const config = { ...structuredClone({ ...s.config, land: [] }), land: landOf(courses, sea) };
+  return { config, courses, ...(sea ? { sea } : {}), mirror: s.mirror, water };
 };
 /** after the courses changed in number: the land is made again from the same course objects */
 export const relandOf = (s: Scene): void => {
-  s.config = { ...s.config, land: landOf(s.courses) };
+  s.config = { ...s.config, land: landOf(s.courses, s.sea) };
 };
 
 // ---- the address
@@ -118,26 +137,49 @@ function courseProblem(c: unknown, i: number): string | undefined {
   if (!isBed(c as unknown as Course)) return `${at} says no width, depth, slope or flow, so it is not a river bed`;
   return undefined;
 }
-/** the courses of a land of this page's shape (the ground, and a union that sums one path of beds into it), or what is wrong with it */
-export function coursesIn(land: unknown): Course[] | string {
+/** what is wrong with a sea step, in words, or undefined */
+function seaProblem(c: unknown): string | undefined {
+  if (!isObj(c)) return 'its sea is not an object';
+  const pts = c['points'];
+  if (!Array.isArray(pts) || pts.length < 2 || pts.length > 8) return 'its sea has no coast of 2 to 8 places';
+  for (const [k, p] of pts.entries())
+    if (!isObj(p) || !isNum(p['distance']) || !isNum(p['angle']))
+      return `place ${k + 1} of its sea's coast is not {distance, angle}`;
+  for (const k of Object.keys(SEA_DEFAULTS))
+    if (c[k] !== undefined && !isNum(c[k])) return `the ${k} of its sea is not a number`;
+  return undefined;
+}
+/** the courses and the sea of a land of this page's shape (the ground, then optionally a union that sums one path of river beds into it, then optionally one that sums a sea in), or what is wrong with it */
+export function partsIn(land: unknown): { courses: Course[]; sea?: Sea } | string {
   if (!Array.isArray(land)) return 'its land is not a list of steps';
-  const [flat, union, ...rest] = land as Record<string, unknown>[];
-  if (!isObj(flat) || flat['op'] !== 'flat' || rest.length || land.length > 2)
-    return 'its land is not a ground with one path of river beds';
-  if (union === undefined) return [];
-  const path =
-    isObj(union) && union['op'] === 'union' && union['how'] === 'sum' ? (union['with'] as unknown) : undefined;
-  const step =
-    Array.isArray(path) && path.length === 1 && Array.isArray(path[0]) && path[0].length === 1 ? path[0][0] : undefined;
-  if (!isObj(step) || step['op'] !== 'path' || !Array.isArray(step['points']))
-    return 'its land is not a ground with one path of river beds';
-  const cs = step['points'] as unknown[];
-  if (!cs.length || cs.length > MAX_BEDS) return `its path has ${cs.length} courses, not 1 to ${MAX_BEDS}`;
-  for (const [i, c] of cs.entries()) {
-    const bad = courseProblem(c, i);
-    if (bad) return bad;
+  const [flat, ...rest] = land as Record<string, unknown>[];
+  const shape = 'its land is not a ground with one path of river beds and one sea';
+  if (!isObj(flat) || flat['op'] !== 'flat' || rest.length > 2) return shape;
+  let courses: Course[] = [];
+  let sea: Sea | undefined;
+  for (const [n, union] of rest.entries()) {
+    const path =
+      isObj(union) && union['op'] === 'union' && union['how'] === 'sum' ? (union['with'] as unknown) : undefined;
+    const step =
+      Array.isArray(path) && path.length === 1 && Array.isArray(path[0]) && path[0].length === 1
+        ? path[0][0]
+        : undefined;
+    if (!isObj(step)) return shape;
+    if (step['op'] === 'path' && n === 0 && Array.isArray(step['points'])) {
+      const cs = step['points'] as unknown[];
+      if (!cs.length || cs.length > MAX_BEDS) return `its path has ${cs.length} courses, not 1 to ${MAX_BEDS}`;
+      for (const [i, c] of cs.entries()) {
+        const bad = courseProblem(c, i);
+        if (bad) return bad;
+      }
+      courses = cs as Course[];
+    } else if (step['op'] === 'sea' && !sea) {
+      const bad = seaProblem(step);
+      if (bad) return bad;
+      sea = { op: 'sea', points: step['points'], ...SEA_DEFAULTS, ...(step as object) } as Sea;
+    } else return shape;
   }
-  return cs as Course[];
+  return { courses, ...(sea ? { sea } : {}) };
 }
 /** the water items of an address, each complete (what it leaves out is its preset's), or what is wrong with them */
 export function waterIn(raw: unknown): WaterItem[] | string {
@@ -173,7 +215,6 @@ export function addressOf(s: Scene, view?: View): string {
     sky: c.sky,
     when: { date: c.date, time: round(c.time, 3), lat: round(c.lat, 2) },
     mirror: s.mirror,
-    ...(s.swell.height > 0 ? { swell: s.swell } : {}),
     ...(s.water.length ? { water: s.water } : {}),
     ...(view ? { orbit: view } : {}),
   };
@@ -197,29 +238,20 @@ export function readScene(hash: string, fallback: () => Scene): { scene: Scene; 
   if (!isObj(raw)) return unread('it is not an object');
   if (raw['sea'] !== undefined && !isNum(raw['sea']))
     return unread(`its sea (${JSON.stringify(raw['sea'])}) is not a number`);
-  const courses = coursesIn(raw['land']);
-  if (typeof courses === 'string') return unread(courses);
+  const parts = partsIn(raw['land']);
+  if (typeof parts === 'string') return unread(parts);
+  if (raw['swell'] !== undefined)
+    return unread('its swell belongs to the sea now (its swellHeight, swellPeriod and swellDirection)');
   const water = waterIn(raw['water']);
   if (typeof water === 'string') return unread(water);
-  const sw = raw['swell'];
-  const swell: Partial<Swell> = {};
-  if (sw !== undefined) {
-    if (!isObj(sw)) return unread('its swell is not {height, period, direction}');
-    for (const k of ['height', 'period', 'direction'] as const) {
-      const v = sw[k];
-      if (v === undefined) continue;
-      if (!isNum(v)) return unread(`its swell's ${k} (${JSON.stringify(v)}) is not a number`);
-      swell[k] = Math.min(SWELL[k][1], Math.max(SWELL[k][0], v));
-    }
-  }
   const mirror = raw['mirror'];
   if (mirror !== undefined && !isNum(mirror)) return unread(`its mirror (${JSON.stringify(mirror)}) is not a number`);
-  const { config, notes } = toConfig({ ...raw, land: landOf(courses) });
+  const { config, notes } = toConfig({ ...raw, land: landOf(parts.courses, parts.sea) });
   const scene: Scene = {
     config,
-    courses,
+    courses: parts.courses,
+    ...(parts.sea ? { sea: parts.sea } : {}),
     mirror: mirror === undefined ? 0.5 : Math.min(1, Math.max(0, mirror as number)),
-    swell: { height: 0, period: 8, direction: 0, ...swell },
     water,
   };
   return { scene, notes, ...(raw['orbit'] === undefined ? {} : { orbit: raw['orbit'] }) };
@@ -301,9 +333,15 @@ export function flowEnds(courses: readonly Course[], say: (what: string) => void
   return ends;
 }
 
-/** the engine's world of a scene */
+/** the swell of a scene's sea (height 0 when there is none) */
+export const swellOf = (s: Scene): Swell =>
+  s.sea
+    ? { height: s.sea.swellHeight, period: s.sea.swellPeriod, direction: s.sea.swellDirection }
+    : { height: 0, period: 6, direction: 0 };
+/** the engine's world of a scene: its land (with the sea in it), its flow's ends, the sea's tide, and where the swell may enter (the stretch of the world's edge that is in the sea) */
 export function worldOf(s: Scene, say: (what: string) => void): World {
   const ends = flowEnds(s.courses, say);
+  const coast = s.sea ? coastOf(s.sea, say) : undefined;
   return {
     land: s.config.land,
     sea: s.config.sea,
@@ -311,5 +349,10 @@ export function worldOf(s: Scene, say: (what: string) => void): World {
     flow: ends.reduce((a, e) => a + Math.max(e.q, 0), 0),
     courses: [],
     ends,
+    ...(s.sea ? { tide: { range: s.sea.tideRange, period: s.sea.tidePeriod } } : {}),
+    rim: rimMask(coast, WORLD_R),
   };
 }
+/** the sea's level (m) at a time (s): the land's `sea` plus the tide */
+export const levelAt = (s: Scene, t: number): number =>
+  s.config.sea + (s.sea ? tideAt(s.sea.tideRange, s.sea.tidePeriod, t) : 0);

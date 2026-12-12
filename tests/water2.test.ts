@@ -24,7 +24,7 @@ for (const def of SCENE_DEFS) {
   test(`scene ${def.id}: valid courses and features, flow in equals flow out`, () => {
     const { scene, notes } = sceneOf(def);
     assert.deepEqual(notes, []);
-    assert.ok(scene.courses.length >= 1 && scene.courses.length <= 8);
+    assert.ok((scene.courses.length >= 1 || scene.sea) && scene.courses.length <= 8);
     bedsOf(scene.courses, undefined, say); // says (throws) on a value that is not a number
     for (const w of scene.water) {
       assert.ok(
@@ -44,7 +44,7 @@ for (const def of SCENE_DEFS) {
     assert.deepEqual(back.notes, []);
     assert.deepEqual(back.scene.courses, scene.courses);
     assert.deepEqual(back.scene.water, scene.water);
-    assert.deepEqual(back.scene.swell, scene.swell);
+    assert.deepEqual(back.scene.sea, scene.sea);
     assert.equal(back.scene.mirror, scene.mirror);
     assert.equal(back.scene.config.sea, scene.config.sea);
     // and the address of what was read is the address it was read from
@@ -52,12 +52,13 @@ for (const def of SCENE_DEFS) {
   });
 }
 
-test('the confluence joins its three courses; the harbour joins its mouth to its basin', () => {
+test('the confluence joins its three courses; the harbour has two breakwaters in a sea', () => {
   const y = sceneOf(defOf('confluence')).scene;
   const beds = bedsOf(y.courses, undefined, say);
   assert.equal(beds[2]!.joined, 0b011);
   const h = sceneOf(defOf('harbour')).scene;
-  assert.equal(bedsOf(h.courses, undefined, say)[0]!.joined, 0b10);
+  assert.equal(h.courses.length, 2);
+  assert.ok(h.sea);
 });
 
 test('an address that is not a scene opens the default, with one note', () => {

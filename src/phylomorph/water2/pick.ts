@@ -20,7 +20,9 @@ export type Hooks = {
   selected: (t: Thing | null) => void;
   nameOf: (w: Scene['water'][number]) => string;
 };
-export type Adding = { what: 'course' } | { what: 'pool' } | { what: 'water'; preset: WaterPreset };
+export type Adding = { what: 'course' | 'pool' | 'breakwater' | 'sea' } | { what: 'water'; preset: WaterPreset };
+/** the kinds drawn as a curve: click its places, Done when it ends */
+const CURVES = ['course', 'breakwater', 'sea'];
 
 const HANDLE_RGB = '242,196,109';
 const toSegment = (x: number, z: number, a: [number, number], b: [number, number]) => {
@@ -125,10 +127,9 @@ export function createPick(canvas: HTMLCanvasElement, engine: Engine, hooks: Hoo
     select(null);
     adding = a;
     canvas.style.cursor = 'crosshair';
-    const say =
-      a.what === 'course'
-        ? 'Click the water to lay down the places of a course; Done when it ends'
-        : 'Click the water to place it';
+    const say = CURVES.includes(a.what)
+      ? `Click the water to lay down the places of a ${a.what === 'sea' ? 'coast (the sea is to its right; both ends on the edge of the world)' : a.what}; Done when it ends`
+      : 'Click the water to place it';
     hint = notice('question', say, { buttons: [['Cancel', endAdd]], ms: 0 });
   }
   function place(x: number, z: number): void {
@@ -138,38 +139,46 @@ export function createPick(canvas: HTMLCanvasElement, engine: Engine, hooks: Hoo
       note('that click is outside the world, so nothing was placed: click inside the round of water');
       return;
     }
-    if (
-      (adding.what === 'course' || adding.what === 'pool') &&
-      !(adding.what === 'course' && drawing) &&
-      s.courses.length >= 8
-    ) {
-      note('a scene holds at most 8 courses and pools, so nothing was placed');
+    if (adding.what === 'sea' && !drawing && s.sea) {
+      note('a world has one sea, so nothing was placed: select the sea to change it, or remove it first');
       return;
     }
-    if (adding.what === 'course') {
+    if (
+      (adding.what === 'course' || adding.what === 'pool' || adding.what === 'breakwater') &&
+      !(adding.what !== 'pool' && drawing) &&
+      s.courses.length >= 8
+    ) {
+      note('a scene holds at most 8 courses, pools and breakwaters, so nothing was placed');
+      return;
+    }
+    if (CURVES.includes(adding.what)) {
       if (!drawing) {
-        const t = makeThing(s, 'course', x, z);
+        const t = makeThing(s, adding.what as 'course' | 'breakwater' | 'sea', x, z);
         hooks.changed(['courses'], { land: true, current: true, reset: true });
         drawing = thingOf(t);
         if (hint) withdraw(hint);
-        hint = notice('question', 'Click to add places; Done when the course ends', {
-          buttons: [['Done', finishDrawing]],
-          ms: 0,
-        });
+        hint = notice(
+          'question',
+          `Click to add places; Done when the ${adding.what === 'sea' ? 'coast' : adding.what} ends`,
+          {
+            buttons: [['Done', finishDrawing]],
+            ms: 0,
+          },
+        );
         return;
       }
-      const course = drawing.of as Scene['courses'][number];
-      const i = course.points.length;
+      const curve = drawing.of as Scene['courses'][number];
+      const i = curve.points.length;
       if (i >= 8) {
-        note('a course holds at most 8 places, so that click was not added');
+        note('a curve holds at most 8 places, so that click was not added');
         return;
       }
-      (course.points as unknown[]).push(snapPoint(s, course, i, x, z));
+      (curve.points as unknown[]).push(snapPoint(s, curve, i, x, z));
       hooks.changed(['courses'], { land: true, current: true, reset: true });
-      drawing = thingOf(course);
+      drawing = thingOf(curve);
       return;
     }
-    const t = makeThing(s, adding.what === 'pool' ? 'pool' : adding.preset, x, z);
+    const t = makeThing(s, adding.what === 'water' ? adding.preset : adding.what, x, z);
     endAdd();
     hooks.changed(['courses', 'water'], { land: true, current: true, reset: true });
     select(thingOf(t));

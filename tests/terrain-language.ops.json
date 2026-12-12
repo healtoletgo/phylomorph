@@ -262,6 +262,82 @@
       }
     ]
   },
+  "sea": {
+    "group": "source",
+    "name": "sea",
+    "params": [
+      {
+        "n": "points",
+        "label": "coast (2 to 8 places, the sea to the right)",
+        "def": [
+          {
+            "distance": 40,
+            "angle": 90
+          },
+          {
+            "distance": 40,
+            "angle": 270
+          }
+        ]
+      },
+      {
+        "n": "depth",
+        "label": "depth (m)",
+        "def": 3,
+        "min": 0.1,
+        "max": 500,
+        "step": 0.1
+      },
+      {
+        "n": "slope",
+        "label": "beach slope (degrees)",
+        "def": 10,
+        "min": 1,
+        "max": 60,
+        "step": 1
+      },
+      {
+        "n": "tideRange",
+        "label": "tide range (m)",
+        "def": 0,
+        "min": 0,
+        "max": 20,
+        "step": 0.05
+      },
+      {
+        "n": "tidePeriod",
+        "label": "tide period (s)",
+        "def": 30,
+        "min": 2,
+        "max": 3600,
+        "step": 1
+      },
+      {
+        "n": "swellHeight",
+        "label": "swell height (m)",
+        "def": 0,
+        "min": 0,
+        "max": 10,
+        "step": 0.05
+      },
+      {
+        "n": "swellPeriod",
+        "label": "swell period (s)",
+        "def": 6,
+        "min": 1,
+        "max": 30,
+        "step": 0.5
+      },
+      {
+        "n": "swellDirection",
+        "label": "swell direction (degrees)",
+        "def": 0,
+        "min": -180,
+        "max": 180,
+        "step": 1
+      }
+    ]
+  },
   "cells": {
     "group": "source",
     "name": "cells",

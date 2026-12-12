@@ -210,13 +210,17 @@ const smoothstep = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / Math.max(b - a, 1e-9)));
   return t * t * (3 - 2 * t);
 };
-const cut = (e: number, depth: number, fall: number) => depth * (1 - smoothstep(0, Math.max(depth * fall, 1e-3), e));
+const cut = (e: number, depth: number, fall: number) =>
+  depth * (1 - smoothstep(0, Math.max(Math.abs(depth) * fall, 1e-3), e)); // a negative depth is a raised bank (a breakwater)
 /** the height the beds give the land at (x, z), m, 0 or below (the cut, as pathbeds.glsl writes it): each bed's own carve (the deepest), and between joined beds the carve of the smooth minimum of their banks, its radius the narrower of the two half widths there (pathbeds.glsl, in TypeScript) */
 export function bedHeight(beds: readonly Bed[], x: number, z: number): number {
   const banks = beds.map((b) => bankAt(b, x, z));
   let h = 0;
+  let lo = 0;
   banks.forEach((k, i) => {
-    h = Math.max(h, cut(k.e, k.depth, (beds[i] as Bed).fall));
+    const c = cut(k.e, k.depth, (beds[i] as Bed).fall);
+    h = Math.max(h, c);
+    lo = Math.min(lo, c);
   });
   for (let i = 0; i < beds.length; i++)
     for (let j = i + 1; j < beds.length; j++) {
@@ -226,9 +230,11 @@ export function bedHeight(beds: readonly Bed[], x: number, z: number): number {
       const k = Math.max(Math.min(a.hw, b.hw), 1e-4);
       const w = Math.min(1, Math.max(0, 0.5 + (0.5 * (b.e - a.e)) / k));
       const e = mix(b.e, a.e, w) - k * w * (1 - w);
-      h = Math.max(h, cut(e, mix(b.depth, a.depth, w), mix((beds[j] as Bed).fall, (beds[i] as Bed).fall, w)));
+      const c = cut(e, mix(b.depth, a.depth, w), mix((beds[j] as Bed).fall, (beds[i] as Bed).fall, w));
+      h = Math.max(h, c);
+      lo = Math.min(lo, c);
     }
-  return -h;
+  return -(h + lo);
 }
 /** the polylines of the beds, for a page to outline and follow: x, z, width and depth at each vertex; the flow the course adds at its first end */
 export const polylines = (beds: readonly Bed[]) =>

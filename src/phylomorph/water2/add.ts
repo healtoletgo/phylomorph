@@ -1,19 +1,31 @@
-// Making a thing: a course, a pool (a course of one place) or a water feature of a preset, at a place (metres from the middle). The one place that adds to a scene's lists.
+// Making a thing: a course, a pool (a course of one place), a breakwater (a course that raises the land), the sea or a water feature of a preset, at a place (metres from the middle).
+// The one place that adds to a scene's lists.
 
 import { MAX_BEDS } from '../terrain/course.ts';
 import type { Course } from '../terrain/language.ts';
 import { WATER_PRESETS, type WaterItem, type WaterPreset } from '../water/features.ts';
-import { placeAt, relandOf, type Scene } from './scene.ts';
+import { newSea, placeAt, relandOf, type Scene, type Sea } from './scene.ts';
 
 export type { WaterPreset };
 export const COURSE_START = { width: 6, depth: 1.5, slope: 40, flow: 4 } as const;
 export const POOL_START = { width: 14, depth: 1.5, slope: 40 } as const;
+/** a breakwater raises the land 4 m (a negative depth) over a bank 3 m across, its sides steep */
+export const BREAKWATER_START = { width: 3, depth: -4, slope: 70 } as const;
+export type Making = 'course' | 'pool' | 'breakwater' | 'sea';
 
-export function makeThing(s: Scene, what: 'course' | 'pool' | WaterPreset, x: number, z: number): Course | WaterItem {
+export function makeThing(s: Scene, what: Making | WaterPreset, x: number, z: number): Course | Sea | WaterItem {
   const p = placeAt(x, z);
-  if (what === 'course' || what === 'pool') {
-    if (s.courses.length >= MAX_BEDS) throw new Error(`a scene holds at most ${MAX_BEDS} courses and pools`);
-    const c: Course = { points: [p], ...(what === 'course' ? COURSE_START : POOL_START) };
+  if (what === 'sea') {
+    if (s.sea) throw new Error('a world has one sea');
+    s.sea = newSea([p]);
+    relandOf(s);
+    return s.sea;
+  }
+  if (what === 'course' || what === 'pool' || what === 'breakwater') {
+    if (s.courses.length >= MAX_BEDS)
+      throw new Error(`a scene holds at most ${MAX_BEDS} courses, pools and breakwaters`);
+    const start = what === 'course' ? COURSE_START : what === 'pool' ? POOL_START : BREAKWATER_START;
+    const c: Course = { points: [p], ...start };
     s.courses.push(c);
     relandOf(s);
     return c;
@@ -22,8 +34,13 @@ export function makeThing(s: Scene, what: 'course' | 'pool' | WaterPreset, x: nu
   s.water.push(w);
   return w;
 }
-/** remove a course or a water item from a scene */
-export function removeThing(s: Scene, of: Course | WaterItem): void {
+/** remove a course, the sea or a water item from a scene */
+export function removeThing(s: Scene, of: Course | Sea | WaterItem): void {
+  if (of === s.sea) {
+    delete s.sea;
+    relandOf(s);
+    return;
+  }
   const c = s.courses.indexOf(of as Course);
   if (c >= 0) {
     s.courses.splice(c, 1);

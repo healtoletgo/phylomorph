@@ -241,6 +241,74 @@ const OLD_ALL: [string, string][] = [
       water: WATER_KINDS.map((kind, i) => ({ kind, distance: 6, angle: i * 45 })),
     })}`,
   ],
+  // /water2/ with a sea: a river that runs out into it, a breakwater, the tide and the swell from the sea's stretch of the edge (the sea step compiles, the rim mask and the tide are uploaded, the step runs)
+  [
+    'water2, a sea',
+    `water2/index.html${q({
+      version: 9,
+      land: [
+        { op: 'flat', level: 1.5 },
+        {
+          op: 'union',
+          how: 'sum',
+          softness: 0,
+          with: [
+            [
+              {
+                op: 'path',
+                points: [
+                  {
+                    points: [
+                      { distance: 40, angle: 98 },
+                      { distance: 10, angle: 90 },
+                      { distance: 6, angle: 288 },
+                    ],
+                    width: [5, 9],
+                    depth: 1.5,
+                    flow: 5,
+                  },
+                  {
+                    points: [
+                      { distance: 14, angle: 250 },
+                      { distance: 12, angle: 290 },
+                    ],
+                    width: 3,
+                    depth: -4,
+                    slope: 70,
+                  },
+                ],
+              },
+            ],
+          ],
+        },
+        {
+          op: 'union',
+          how: 'sum',
+          softness: 0,
+          with: [
+            [
+              {
+                op: 'sea',
+                points: [
+                  { distance: 40, angle: 171 },
+                  { distance: 16, angle: 147 },
+                  { distance: 40, angle: 11 },
+                ],
+                depth: 3,
+                slope: 10,
+                tideRange: 0.9,
+                tidePeriod: 30,
+                swellHeight: 0.4,
+                swellPeriod: 5,
+                swellDirection: 90,
+              },
+            ],
+          ],
+        },
+      ],
+      sea: 0.5,
+    })}`,
+  ],
 ];
 const OLD_LINKS = OLD_ALL.filter(([label, url]) => !only || label.includes(only) || url.includes(only));
 const labels = new Map(OLD_LINKS.map(([label, url]) => [url, label]));

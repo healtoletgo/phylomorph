@@ -3,7 +3,7 @@
 
 import type { Course } from '../terrain/language.ts';
 import { WATER_PRESETS, type WaterItem, type WaterPreset } from '../water/features.ts';
-import { newScene, placeAt, type Scene, type SceneParts, type View } from './scene.ts';
+import { newScene, newSea, placeAt, type Scene, type SceneParts, type Sea, type View } from './scene.ts';
 
 export type SceneDef = { id: string; name: string; help: string; parts: () => SceneParts; view: View };
 
@@ -16,6 +16,23 @@ const feature = (id: WaterPreset, x: number, z: number, own: Record<string, numb
   const p = placeAt(x, z);
   return { ...WATER_PRESETS[id].make(p.distance, p.angle), ...own } as WaterItem;
 };
+
+/** a sea whose coast runs through these places (the sea is to its right), the swell coming toward the land */
+const sea = (places: [number, number][], own: Partial<Sea> = {}): Sea =>
+  newSea(
+    places.map(([x, z]) => placeAt(x, z)),
+    own,
+  );
+/** a breakwater: a curve with a width that raises the land */
+const breakwater = (places: [number, number][]): Course => course(places, { width: 3, depth: -4, slope: 70 });
+/** the beach scenes' coast: across the world, a little curved; the sea is on the side of smaller z, the swell travels toward larger z */
+const BEACH: [number, number][] = [
+  [-40, 6],
+  [-14, 9],
+  [12, 5],
+  [40, 8],
+];
+const SWELLING = { tideRange: 0.9, tidePeriod: 30, swellHeight: 0.35, swellPeriod: 2.5, swellDirection: 90 } as const;
 
 export const SCENE_DEFS: SceneDef[] = [
   {
@@ -35,7 +52,10 @@ export const SCENE_DEFS: SceneDef[] = [
           { width: 8, depth: 1.5, flow: 6 },
         ),
       ],
-      water: [feature('ripple', -8, 0, { radius: 6 }), feature('turbulent', 8, 0, { radius: 4.5, amplitude: 1.2 })],
+      water: [
+        feature('ripple', -8, 0, { radius: 9, amplitude: 0.4, frequency: 1.2 }),
+        feature('turbulent', 8, 0, { radius: 6, amplitude: 2.2, churn: 0.7 }),
+      ],
     }),
   },
   {
@@ -105,25 +125,63 @@ export const SCENE_DEFS: SceneDef[] = [
     }),
   },
   {
-    id: 'harbour',
-    name: 'Harbour',
-    help: 'A basin behind a narrow mouth, with a swell coming in',
-    view: { yaw: 90, pitch: 44, dist: 33, at: [14, 0] },
+    id: 'coast',
+    name: 'Coast',
+    help: 'A beach with a swell coming in and the tide wetting and drying it',
+    view: { yaw: 0, pitch: 30, dist: 22, at: [0, 2] },
+    parts: () => ({ courses: [], sea: sea(BEACH, { ...SWELLING }) }),
+  },
+  {
+    id: 'mouth',
+    name: 'River mouth',
+    help: 'A river runs out across a beach into the sea, the swell meeting its current',
+    view: { yaw: 0, pitch: 38, dist: 30, at: [0, 4] },
     parts: () => ({
       courses: [
-        course([[4, 0]], { width: 20, depth: 1.5 }),
         course(
           [
-            [40, 0],
-            [26, 0],
-            [14, 0],
-            [4, 0],
+            [-6, 40],
+            [-4, 22],
+            [0, 10],
+            [2, -6],
           ],
-          { width: [9, 5], depth: 1.5 },
+          { width: [5, 9], depth: 1.5, flow: 5 },
         ),
       ],
-      water: [feature('calm', 4, 0, { radius: 5, damping: 0.5 })],
-      swell: { height: 0.3, period: 5, direction: 180 },
+      sea: sea(BEACH, { ...SWELLING }),
+      water: [feature('ripple', -3, 16, { radius: 7, amplitude: 0.4, frequency: 1.2 })],
+    }),
+  },
+  {
+    id: 'harbour',
+    name: 'Harbour',
+    help: 'A basin in the coast behind two breakwaters, with a swell coming in at its mouth',
+    view: { yaw: 0, pitch: 40, dist: 34, at: [0, 2] },
+    parts: () => ({
+      courses: [
+        breakwater([
+          [-14, 8],
+          [-13, -4],
+          [-6, -15],
+        ]),
+        breakwater([
+          [14, 8],
+          [13, -4],
+          [6, -15],
+        ]),
+      ],
+      sea: sea(
+        [
+          [-40, 6],
+          [-14, 6],
+          [-9, 14],
+          [9, 14],
+          [14, 6],
+          [40, 6],
+        ],
+        { ...SWELLING, tideRange: 0.5, swellHeight: 0.3 },
+      ),
+      water: [feature('calm', 0, 10, { radius: 5, damping: 0.5 })],
     }),
   },
   {
@@ -194,9 +252,9 @@ export const SCENE_DEFS: SceneDef[] = [
         ),
       ],
       water: [
-        feature('turbulent', 18, 3, { radius: 4.5 }),
-        feature('ripple', -6, 11, { radius: 5 }),
-        feature('ripple', 12, -14, { radius: 4 }),
+        feature('turbulent', 18, 3, { radius: 7, amplitude: 2.2, churn: 0.7 }),
+        feature('ripple', -6, 11, { radius: 9, amplitude: 0.4, frequency: 1.2 }),
+        feature('ripple', 12, -14, { radius: 8, amplitude: 0.4, frequency: 1.2 }),
       ],
     }),
   },

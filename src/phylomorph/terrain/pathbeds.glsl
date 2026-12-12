@@ -16,15 +16,16 @@ void bedBank(int c, vec2 p, out float e, out float hw, out float dp) {
     a = q;
   }
 }
-float bedCut(float e, float depth, float fall) { return depth * (1.0 - smoothstep(0.0, max(depth * fall, 1e-3), e)); }
+float bedCut(float e, float depth, float fall) { return depth * (1.0 - smoothstep(0.0, max(abs(depth) * fall, 1e-3), e)); } // a negative depth is a raised bank (a breakwater)
 void mainImage(out vec4 fragColor, in vec2 fragCoord) {
   vec2 p = (fragCoord / iResolution.xy / uSize - 0.5) * 2.0 + uOff;
   int nc = int(uV[12]);
-  float es[MAX_BEDS], hws[MAX_BEDS], dps[MAX_BEDS], hmax = 0.0;
+  float es[MAX_BEDS], hws[MAX_BEDS], dps[MAX_BEDS], hmax = 0.0, hmin = 0.0;
   for (int c = 0; c < MAX_BEDS; c++) {
     if (c >= nc) break;
     bedBank(c, p, es[c], hws[c], dps[c]);
-    hmax = max(hmax, bedCut(es[c], dps[c], uV[17 + 8 * c]));
+    float cc = bedCut(es[c], dps[c], uV[17 + 8 * c]);
+    hmax = max(hmax, cc); hmin = min(hmin, cc);
   }
   for (int c = 0; c < MAX_BEDS; c++) {
     if (c >= nc) break;
@@ -35,8 +36,9 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
       float k = max(min(hws[c], hws[j]), 1e-4);
       float w = clamp(0.5 + 0.5 * (es[j] - es[c]) / k, 0.0, 1.0);
       float e = mix(es[j], es[c], w) - k * w * (1.0 - w);
-      hmax = max(hmax, bedCut(e, mix(dps[j], dps[c], w), mix(uV[17 + 8 * j], uV[17 + 8 * c], w)));
+      float cj = bedCut(e, mix(dps[j], dps[c], w), mix(uV[17 + 8 * j], uV[17 + 8 * c], w));
+      hmax = max(hmax, cj); hmin = min(hmin, cj);
     }
   }
-  fragColor = vec4(-hmax, 0.0, 0.0, 1.0);
+  fragColor = vec4(-(hmax + hmin), 0.0, 0.0, 1.0);
 }

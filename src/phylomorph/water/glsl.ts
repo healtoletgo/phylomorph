@@ -4,6 +4,8 @@
 // FS_SKY and FS_WATER draw the world: sky, the land as a height field raymarched from the compiled bed, and the water over it (reflection, Fresnel,
 // the bed seen through it, as part one's water did).
 
+import { RIM_SAMPLES } from '../terrain/coast.ts';
+
 export const GRID = 512; // wave texels a side (about 10 cm each)
 export const DOMAIN = 50; // metres a side: the whole world (a disc of DOMAIN / 2 round its middle) is simulated
 export const KR = 6; // the kernel's radius, texels
@@ -269,6 +271,9 @@ uniform sampler2D uBed; // GRID x GRID: R bed height, GBA coverage of rock, snow
 uniform sampler2D uKernel; // (2KR+1)^2 R32F
 uniform sampler2D uVel; // COARSE x COARSE RGBA32F: the current u (m/s)
 uniform float uSea;
+uniform float uSeaPrev; // the sea's level a step ago: a texel that was land then and is water now is newly wet
+uniform sampler2D uRim; // where the swell may enter: 1 on the stretch of the world's edge in the sea (4 edges: x = 0, x = DOM, y = 0, y = DOM, ${RIM_SAMPLES} samples each)
+uniform float uRimOn; // 0: the swell enters wherever the edge faces it
 uniform float uDt;
 uniform float uGain; // the drawn gain: a stamp's target is divided by it (and by Green's law) so the surface shows the stamp's own height
 uniform float uCurrent; // 1 when there is a current
@@ -316,6 +321,11 @@ void main() {
   vec2 u = vec2(0.0);
   float hc = st.x;
   float hp = st.y;
+  bool newlyWet = uSeaPrev - bed.x < 0.01; // the tide has just wet this texel: it starts as still water, so nothing of the dry texel's state (a reflection of its neighbours) enters as a spike
+  if (newlyWet) {
+    hc = 0.0;
+    hp = 0.0;
+  }
   if (uCurrent > 0.5) u = bil(uVel, ${COARSE}.0, p).xy;
   float conv = 0.0;
   for (int j = -KR; j <= KR; j++)
@@ -334,6 +344,11 @@ void main() {
     float ey = min(p.y, DOM - p.y);
     if (ey < ex) en = p.y <= DOM - p.y ? vec2(0.0, 1.0) : vec2(0.0, -1.0);
     swellIn = smoothstep(0.0, 0.3, dot(en, uSwell.zw)) * smoothstep(2.5, 0.0, rim);
+    if (uRimOn > 0.5) { // only across the sea's stretch of the edge: the rest of the rim, and the rivers' mouths in it, absorb
+      float e = en.x > 0.5 ? 0.0 : en.x < -0.5 ? 1.0 : en.y > 0.5 ? 2.0 : 3.0;
+      float u = en.x != 0.0 ? p.y : p.x;
+      swellIn *= texelFetch(uRim, ivec2(int(e) * ${RIM_SAMPLES} + clamp(int(u / DOM * ${RIM_SAMPLES}.0), 0, ${RIM_SAMPLES - 1}), 0), 0).x;
+    }
   }
   float damp = uDt * (0.06 + 7.0 * shallow + 3.0 * w.z * smoothstep(0.4, 0.0, d) + 6.0 * smoothstep(2.5, 0.0, rim) * (1.0 - min(swellIn * 2.0, 1.0))); // a sponge at the field's rim: open water lets the waves leave, not return
   float hn = hc + (1.0 - damp) * (hc - hp) - uDt * uDt * (9.81 / dx) * D * conv;
@@ -415,6 +430,10 @@ void main() {
   if (abs(hn) > hb) {
     hn = clamp(hn, -hb, hb);
     prev = mix(st.x, hn, 0.6);
+  }
+  if (newlyWet) {
+    hn = 0.0;
+    prev = 0.0;
   }
   o = vec4(hn, prev, 0.0, 1.0);
 }`;

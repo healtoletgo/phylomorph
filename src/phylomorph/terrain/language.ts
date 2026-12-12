@@ -197,6 +197,26 @@ export const OPS = {
       metres('fillet', 'fillet (round the joins of courses, m)', 0, 0, 50, 0.5),
     ],
   },
+  sea: {
+    group: 'source',
+    name: 'sea',
+    by: 'ours',
+    link: '',
+    help: "A sea: the water beyond a coast, a smooth curve through the places you give (2 to 8, each by distance and angle like a cone) whose two ends are on the world's edge. The sea lies to the RIGHT of the coast's direction. From the coast the land falls at the beach slope (degrees) down to the sea's depth (m below the land there) and is level after that. The sea's level is the land's `sea`. Its tide and its swell are carried for the water lab (nothing in Terrain's picture moves): the tide rises and falls by its range (m) in its period (s); the swell comes in across the sea's stretch of the world's edge, its height (m), period (s) and the direction it travels (degrees).",
+    params: [
+      points('points', 'coast (2 to 8 places, the sea to the right)', 2, 8, [
+        { distance: 40, angle: 90 },
+        { distance: 40, angle: 270 },
+      ]),
+      metres('depth', 'depth (m)', 3, 0.1, 500, 0.1),
+      num('slope', 'beach slope (degrees)', 10, 1, 60, 1),
+      metres('tideRange', 'tide range (m)', 0, 0, 20, 0.05),
+      num('tidePeriod', 'tide period (s)', 30, 2, 3600, 1),
+      metres('swellHeight', 'swell height (m)', 0, 0, 10, 0.05),
+      num('swellPeriod', 'swell period (s)', 6, 1, 30, 0.5),
+      num('swellDirection', 'swell direction (degrees)', 0, -180, 180, 1),
+    ],
+  },
   cells: {
     group: 'source',
     name: 'cells',
@@ -491,6 +511,8 @@ export function say(st: Step): string {
     case 'path': {
       return `Path through ${sayPoints(st)}${st.with?.[0]?.length ? ` along the low ground of ${landName(st.with[0])}` : ''}, ${n('radius')} radius, ${n('height')} high${val('falloff') < 1 ? `, falloff ${n('falloff')}` : ''}, wandering ${n('amplitude')} in bends of ${n('scale')}`;
     }
+    case 'sea':
+      return `Sea beyond a coast of ${sayPoints(st)}, ${n('depth')} deep, beaches at ${n('slope')}${val('tideRange') > 0 ? `, tide ${n('tideRange')} in ${n('tidePeriod')} s` : ''}${val('swellHeight') > 0 ? `, swell ${n('swellHeight')} every ${n('swellPeriod')} s from ${n('swellDirection')}` : ''}`;
     case 'cells':
       return `Cells (${w('mode')}) ${n('scale')} across, ${n('height')} high${val('octaves') > 1 ? `, ${n('octaves')} octaves` : ''}`;
     case 'gullies':

@@ -197,3 +197,4 @@
 | 2026-12-12 | designer (Opus, main thread) | water lab session: /water/ built out, audit and rewrite plan | Opus 50.5k in / 488k out / 309.6M cache read / 2.0M cache write ($86.28); session total $126.14 (Sonnet $39.74, Haiku $0.12) | 4h34m API, 13h52m wall |
 | 2026-12-12 | builder | water2 stage 1a: course beds in the land language (width, depth, slope, flow; polyline texture) | 148,628 | 72 calls |
 | 2026-12-12 | builder | water2 stage 1b: the /water2/ page, schema pages, shape kernel, eight scenes | 256,677 | 90 calls |
+| 2026-12-12 | builder | water2 stage 2: the sea (coast, beach, tide, swell from its edge), breakwater, absorbing rim | 239,409 | 89 calls |

@@ -16,7 +16,7 @@ import { dayNumber, heaven, isoOf } from '../terrain/when.ts';
 import { createEngine, type Look } from '../water/engine.ts';
 import { WATER_PRESETS, waterPresetOf } from '../water/features.ts';
 import { createPick, type What } from './pick.ts';
-import { addressOf, readScene, type Scene, type View, worldOf } from './scene.ts';
+import { addressOf, readScene, type Scene, swellOf, type View, worldOf } from './scene.ts';
 import { DEFAULT_SCENE, defOf, SCENE_DEFS, sceneOf } from './scenes.ts';
 import { createPages } from './ui.ts';
 
@@ -101,7 +101,7 @@ const lookNow = (): Look => {
     wind: weatherNum('windSpeed', 2),
     windDir: weatherNum('windDirection', 0),
     mirror: scene.mirror,
-    swell: scene.swell,
+    swell: swellOf(scene),
     visibility: scene.config.visibility,
     sunDir: s.sunDir,
     moonDir: s.moonDir,
