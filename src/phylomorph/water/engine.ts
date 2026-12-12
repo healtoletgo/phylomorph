@@ -332,6 +332,8 @@ export function createEngine(canvas: HTMLCanvasElement) {
     f1(pStep, 'uK0', 6.5);
     f1(pStep, 'uPump', 1.5);
     f1(pStep, 'uGain', looks.gain);
+    f1(pStep, 'uWind', looks.wind);
+    f2(pStep, 'uWindDir', Math.cos((looks.windDir * Math.PI) / 180), Math.sin((looks.windDir * Math.PI) / 180));
     i1(pStep, 'uNRi', riverN);
     GL.uniform4fv(loc(pStep, 'uRiA'), riverA);
     GL.uniform4fv(loc(pStep, 'uRiB'), riverB);

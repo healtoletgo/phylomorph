@@ -131,8 +131,13 @@ vec4 bil(sampler2D s, float n, vec2 p) {
 /** the river layer (Peytavie et al. 2019, section 6): the items of Water, folded in order, premultiplied (alpha f, alpha); the surface is the fold over max(alpha, 1) */
 /** how much of the way to the fold's target a stamped texel goes in one step: it holds its shape while waves leave it (0.05 to 0.2) */
 const STAMP_PULL = 0.1;
+/** the wind's forcing gain: the surface pressure's acceleration, m/s^2 of surface height per (m/s of wind)^2, for one component of WIND_N (the sum is about 0.4 of it at resonance). Tuned so 20 m/s in open water raises
+ * choppy waves of 0.2-0.4 m in 10 s (resonant growth is linear in time: height ~ gain U^2 t / (2 omega)); the breaking clamp still limits them */
+export const WIND_FORCE = 4.0e-4;
+const WIND_N = 6;
 const RIVER = `
 const float STAMP_PULL = ${STAMP_PULL.toFixed(3)};
+const float WIND_FORCE = ${WIND_FORCE.toExponential(3)};
 uniform int uNRi;
 uniform vec4 uRiA[32]; // x, y (m), radius (m), how (0 mean, 1 over)
 uniform vec2 uRiC[32]; // a surface's stretch (1 round, 4 streaks along the current) and churn (how fast it changes in place: 1 a 3 s cycle, 0 still)
@@ -312,6 +317,29 @@ void main() {
   if (rf.y > 0.0) {
     float green = clamp(pow(0.5 / max(d, 0.08), 0.25), 1.0, 2.0);
     hn = mix(hn, rf.x / (uGain * green), min(rf.y, 1.0) * depthFade(d) * STAMP_PULL);
+  }
+  if (uWind > 0.5) {
+    // wind: a surface pressure on every water texel (stamps too), a sum of travelling components. Each runs along uWindDir (within 30 degrees) at the phase speed of its own wavelength
+    // (omega^2 = g k tanh(k d)), so it resonates and grows waves of that length (Phillips); the wavelength grows with the wind. Fixed phases and directions, so the sea is short-crested
+    float U = uWind;
+    float lam0 = clamp(0.5 + (U - 3.0) * (3.5 / 17.0), 0.35, 4.0);
+    float wdir = atan(uWindDir.y, uWindDir.x);
+    float F = 0.0;
+    for (int c = 0; c < ${WIND_N}; c++) {
+      float fc = float(c);
+      float lam = lam0 * (0.65 + 0.9 * fract(fc * 0.618 + 0.13));
+      float k = 2.0 * PI / lam;
+      float om = sqrt(9.81 * k * tanh(k * max(d, 0.02)));
+      float a = wdir + (fract(fc * 0.381 + 0.37) * 2.0 - 1.0) * 0.5236; // +-30 degrees
+      vec2 kd = vec2(cos(a), sin(a));
+      float ph = k * dot(p, kd) - om * uTime + fc * 2.4;
+      F += cos(ph + 0.8 * sin(0.37 * k * dot(p, vec2(-kd.y, kd.x)) + fc)); // the crest bends across: no ruled lines
+    }
+    // gusts (cat's paws): a slow patchy strength, carried downwind at about half the wind
+    vec2 wd = normalize(uWindDir + vec2(1e-4, 0.0));
+    float gust = 0.55 + 0.45 * noised(vec2(dot(p, wd) / 9.0 - 0.5 * U * uTime / 9.0, dot(p, vec2(-wd.y, wd.x)) / 6.0)).x;
+    float shoal = smoothstep(0.03, 0.4, d); // no wind forcing on a shoal: depth-limited waves are damped there already
+    hn += uDt * uDt * WIND_FORCE * U * U * F * gust * shoal;
   }
   for (int g = 0; g < ${GEN_MAX}; g++) {
     if (g >= uNGen) break;
@@ -520,7 +548,7 @@ void main() {
   vec2 wp = vec2(dot(pp, wd), dot(pp, vec2(-wd.y, wd.x)));
   vec3 w1 = noised(vec2(wp.x * 5.0 - uTime * (0.6 + 0.15 * uWind), wp.y * 12.0));
   vec3 w2 = noised(vec2(wp.x * 11.0 - uTime * (1.1 + 0.3 * uWind), wp.y * 26.0 + 4.0));
-  vec2 wn = (w1.yz * vec2(5.0, 12.0) * 0.35 + w2.yz * vec2(11.0, 26.0) * 0.15) * (0.0035 + 0.035 * wk) * smoothstep(0.0, 1.0, wk * 6.0);
+  vec2 wn = (w1.yz * vec2(5.0, 12.0) * 0.35 + w2.yz * vec2(11.0, 26.0) * 0.15) * (0.002 + 0.012 * wk) * smoothstep(0.0, 1.0, wk * 6.0);
   N = normalize(N + vec3((wd * wn.x - vec2(-wd.y, wd.x) * wn.y), 0.0));
   N = normalize(mix(N, vec3(0.0, 0.0, 1.0), smoothstep(40.0, 120.0, dist)));
   float cosi = clamp(dot(-rd, N), 0.001, 1.0);
