@@ -13,11 +13,11 @@ const say = (what: string) => {
   throw new Error(what);
 };
 
-test('the scenes of the picker: the five asked for are there, each with its own id', () => {
+test('the scenes of the picker: the four asked for are there, each with its own id', () => {
   const ids = SCENE_DEFS.map((d) => d.id);
   assert.equal(new Set(ids).size, ids.length);
-  for (const id of ['straight', 'confluence', 'bend', 'pool', 'harbour']) assert.ok(ids.includes(id), id);
-  assert.ok(SCENE_DEFS.length >= 8);
+  for (const id of ['straight', 'confluence', 'bend', 'pool']) assert.ok(ids.includes(id), id);
+  assert.ok(SCENE_DEFS.length >= 6);
 });
 
 for (const def of SCENE_DEFS) {
@@ -52,13 +52,10 @@ for (const def of SCENE_DEFS) {
   });
 }
 
-test('the confluence joins its three courses; the harbour has two breakwaters in a sea', () => {
+test('the confluence joins its three courses', () => {
   const y = sceneOf(defOf('confluence')).scene;
   const beds = bedsOf(y.courses, undefined, say);
   assert.equal(beds[2]!.joined, 0b011);
-  const h = sceneOf(defOf('harbour')).scene;
-  assert.equal(h.courses.length, 2);
-  assert.ok(h.sea);
 });
 
 test('an address that is not a scene opens the default, with one note', () => {

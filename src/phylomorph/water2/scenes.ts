@@ -34,8 +34,6 @@ const sea = (places: [number, number][], own: Partial<Sea> = {}): Sea => {
     if (typeof s[k] === 'number') s[k] = wide(s[k]);
   return s;
 };
-/** a breakwater: a curve with a width that raises the land */
-const breakwater = (places: [number, number][]): Course => course(places, { width: 3, depth: -4, slope: 70 });
 /** the beach scenes' coast: across the world, a little curved; the sea is on the side of smaller z, the swell travels toward larger z */
 const BEACH: [number, number][] = [
   [-40, 6],
@@ -177,122 +175,6 @@ export const SCENE_DEFS: SceneDef[] = [
       ],
       sea: sea(BEACH, { ...SWELLING }),
       water: [feature('ripple', -3, 16, { radius: 7, amplitude: 0.4, frequency: 1.2 })],
-    }),
-  },
-  {
-    id: 'harbour',
-    name: 'Harbour',
-    help: 'A basin in the coast behind two breakwaters, with a swell coming in at its mouth',
-    view: { yaw: 180, pitch: 34, dist: 26, at: [0, -2] },
-    parts: () => ({
-      courses: [
-        breakwater([
-          [-14, 8],
-          [-13, -4],
-          [-6, -15],
-        ]),
-        breakwater([
-          [14, 8],
-          [13, -4],
-          [6, -15],
-        ]),
-      ],
-      sea: sea(
-        [
-          [-40, 6],
-          [-14, 6],
-          [-9, 14],
-          [9, 14],
-          [14, 6],
-          [40, 6],
-        ],
-        { ...SWELLING, tideRange: 0.5, swellHeight: 0.3 },
-      ),
-      water: [feature('calm', 0, 10, { radius: 5, damping: 0.5 })],
-    }),
-  },
-  {
-    id: 'delta',
-    name: 'Delta',
-    help: 'A river splits in three that narrow as they go; ripples and a whirlpool',
-    view: { yaw: 90, pitch: 56, dist: 34, at: [6, 0] },
-    parts: () => ({
-      courses: [
-        course(
-          [
-            [-40, 0],
-            [-24, 0],
-            [-8, 0],
-          ],
-          { width: 7, depth: 1.5, flow: 9 },
-        ),
-        course(
-          [
-            [-8, 0],
-            [6, -9],
-            [22, -19],
-            [40, -28],
-          ],
-          { width: [4, 2.5], depth: [1.5, 1], amplitude: 1.2, scale: 14, seed: 1 },
-        ),
-        course(
-          [
-            [-8, 0],
-            [12, 0],
-            [40, 0],
-          ],
-          { width: [4, 2.5], depth: [1.5, 1], amplitude: 1.2, scale: 14, seed: 2 },
-        ),
-        course(
-          [
-            [-8, 0],
-            [6, 9],
-            [22, 19],
-            [40, 28],
-          ],
-          { width: [4, 2.5], depth: [1.5, 1], amplitude: 1.2, scale: 14, seed: 3 },
-        ),
-      ],
-      water: [
-        feature('whirlpool', -16, 0, { radius: 1, circulation: 5 }),
-        feature('ripple', 14, -5, { radius: 3.5 }),
-        feature('ripple', 16, 5, { radius: 3.5 }),
-      ],
-    }),
-  },
-  {
-    id: 'springs',
-    name: 'Two springs',
-    help: 'Two springs each add their flow where they rise; the streams join and the river, carrying both, runs off the world’s edge',
-    view: { yaw: 90, pitch: 52, dist: 32, at: [2, 0] },
-    parts: () => ({
-      courses: [
-        course(
-          [
-            [-18, -13],
-            [-12, -9],
-            [-4, 0],
-          ],
-          { width: 4, depth: 1.2, flow: 3, amplitude: 0.6, scale: 12, seed: 5 },
-        ),
-        course(
-          [
-            [-18, 13],
-            [-12, 9],
-            [-4, 0],
-          ],
-          { width: 4, depth: 1.2, flow: 5, amplitude: 0.6, scale: 12, seed: 6 },
-        ),
-        course(
-          [
-            [-4, 0],
-            [14, 0],
-            [40, 0],
-          ],
-          { width: [6, 8], depth: 1.5 },
-        ),
-      ],
-      water: [feature('ripple', 10, 0, { radius: 5, amplitude: 0.3, frequency: 1.2 })],
     }),
   },
   {

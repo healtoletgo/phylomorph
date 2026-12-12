@@ -223,8 +223,8 @@ test('a breakwater raises the land by its height, over its width; a river beside
 
 test('the scenes of the sea: the coast’s ends are on the edge, the sea has a swell and a tide, and the land compiles clean', () => {
   const ids = SCENE_DEFS.map((d) => d.id);
-  for (const id of ['coast', 'mouth', 'harbour']) assert.ok(ids.includes(id), id);
-  for (const id of ['coast', 'mouth', 'harbour']) {
+  for (const id of ['coast', 'mouth', 'sets']) assert.ok(ids.includes(id), id);
+  for (const id of ['coast', 'mouth', 'sets']) {
     const { scene, notes } = sceneOf(defOf(id));
     assert.deepEqual(notes, []);
     const sea = scene.sea!;
@@ -237,8 +237,6 @@ test('the scenes of the sea: the coast’s ends are on the edge, the sea has a s
     const c = compile(scene.config.land, 50 / 512, 200);
     assert.deepEqual(c.notes, [], id);
   }
-  const h = sceneOf(defOf('harbour')).scene;
-  assert.equal(h.courses.filter(isBreakwater).length, 2);
   const m = sceneOf(defOf('mouth')).scene;
   assert.equal(endKind(m, m.courses[0]!, m.courses[0]!.points.length - 1), 'outlet');
   assert.ok(SEA_DEFAULTS.depth > 0);
