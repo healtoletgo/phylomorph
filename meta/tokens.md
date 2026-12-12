@@ -160,3 +160,6 @@
 | 2026-12-12 | orin | review: water interactions design | 44,106 | 8 calls |
 | 2026-12-12 | builder | water lab part one: 9 phenomena experiments, kernel as 32-feature texture | 148,952 | 43 calls |
 | 2026-12-12 | builder | water lab part two: the pool (iWave, land-language bed, materials r/t/friction, CPU current) | 231,221 | 97 calls |
+| 2026-12-12 | orin | review: water lab design (/water/) | 31,609 | 5 calls |
+| 2026-12-12 | builder | water lab at /water/: sheet shell extracted, basins, sky dome, Add catalog, old water pages removed | 248,652 | 62 calls |
+| 2026-12-12 | orin | merge review: /water/ (land kept twice; fix round queued) | 31,503 | 8 calls |
