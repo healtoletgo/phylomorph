@@ -1118,6 +1118,17 @@ const waterPage = pane('Water');
 const waterSum = el('span', 'built');
 const waterRow = more('Water', waterPage, row('Water', waterSum));
 presets.append(waterRow);
+// Still the water: the simulation's water is set flat and at rest at once (the land, the things and the settings stay), and everything that drives it starts again
+// from calm: for churn left by something just removed or moved (Shawn)
+waterPage.append(
+  row(
+    'Reset',
+    chip('Still the water', () => {
+      engine.reset();
+      notice('hint', 'The water is still; what drives it starts again', { ms: 2500 });
+    }),
+  ),
+);
 sliderRow(
   waterPage,
   'Wind',
