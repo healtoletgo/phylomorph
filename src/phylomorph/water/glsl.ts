@@ -52,7 +52,7 @@ float fbm(vec2 p) {
   float a = 0.5;
   for (int i = 0; i < 5; i++) {
     s += a * noised(p).x;
-    p = p * 2.03 + vec2(17.1, 9.2);
+    p = mat2(0.7986, 0.6018, -0.6018, 0.7986) * p * 2.03 + vec2(17.1, 9.2); // turned 37.0 degrees (irrational to the lattice) as well as scaled: no octave lines up with another's cells
     a *= 0.5;
   }
   return s;
@@ -128,15 +128,123 @@ vec4 bil(sampler2D s, float n, vec2 p) {
   return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }`;
 
+/** the river layer (Peytavie et al. 2019, section 6): the items of Water, folded in order, premultiplied (alpha f, alpha); the surface is the fold over max(alpha, 1) */
+/** how much of the way to the fold's target a stamped texel goes in one step: it holds its shape while waves leave it (0.05 to 0.2) */
+const STAMP_PULL = 0.1;
+const RIVER = `
+const float STAMP_PULL = ${STAMP_PULL.toFixed(3)};
+uniform int uNRi;
+uniform vec4 uRiA[32]; // x, y (m), radius (m), how (0 mean, 1 over)
+uniform vec2 uRiC[32]; // a surface's stretch (1 round, 4 streaks along the current) and churn (how fast it changes in place: 1 a 3 s cycle, 0 still)
+uniform vec4 uRiB[32]; // kind (0 surface, 1 wave, 2 vortex, 3 cascade), then amplitude m, frequency per m, turbulence | height m, downstream x, y | twist, rate, 0
+// k: the first octave's frequency per m. An octave the 12.5 cm mesh cannot show (under 4 cells a wavelength, beyond 2 per m) fades out: it would be needles, not water
+float fbm3(vec2 p, float k) {
+  float s = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 3; i++) {
+    s += a * noised(p).x * (1.0 - smoothstep(1.2, 2.4, k));
+    k *= 2.03;
+    p = p * 2.03 + vec2(17.1, 9.2);
+    a *= 0.5;
+  }
+  return s * 1.6;
+}
+// noise carried by the current u: two copies a phase apart, each moved along u only for its own period and faded in and out, so long times do not smear it
+// each copy, when it restarts, starts from a fresh patch of noise (an offset from its cycle's number), so the pattern never repeats; with the same patch it looped every T
+float carried(vec2 p, vec2 u, float k, float seed, float churn) {
+  float T = 3.0 / max(churn, 1e-3); // the cycle: the faster the churn, the sooner each copy gives way to a fresh one
+  float c0 = floor(uTime / T);
+  float c1 = floor(uTime / T + 0.5);
+  float t0 = uTime / T - c0;
+  float t1 = uTime / T + 0.5 - c1;
+  vec2 o0 = 97.0 * vec2(hash(vec2(c0, seed)), hash(vec2(seed, c0 + 0.5)));
+  vec2 o1 = 97.0 * vec2(hash(vec2(c1 + 0.25, seed)), hash(vec2(seed, c1 + 0.75)));
+  float w0 = 1.0 - abs(2.0 * t0 - 1.0);
+  // variance-preserving blend: a plain mix of two independent copies has less variance mid-fade (the surface would calm and swell every cycle), so it is divided by the weights' root of squares
+  float w1 = 1.0 - w0;
+  return (w0 * fbm3((p - u * t0 * T) * k + seed + o0, k) + w1 * fbm3((p - u * t1 * T) * k + seed + 31.7 + o1, k)) / sqrt(w0 * w0 + w1 * w1);
+}
+vec2 riverItem(int i, vec2 p) {
+  vec4 a = uRiA[i];
+  // one velocity for the whole item, the current at its centre (the paper's average velocity u: omega^-1(p, t) = p - t u). The current at each point would turn the
+  // noise's axes with the flow, and where the flow spreads (from an inflow, round a bend) the noise fans into radial streaks
+  vec2 u = bil(uVel, ${COARSE}.0, a.xy).xy;
+  vec4 b = uRiB[i];
+  vec2 r = p - a.xy;
+  float rr = length(r) / a.z;
+  if (rr >= 1.0) return vec2(0.0);
+  float al = pow(1.0 - rr * rr, 3.0);
+  float f = 0.0;
+  bool isVortex = abs(b.x - 2.0) < 0.5;
+  if (b.x < 0.5 || isVortex) { // a surface, or a whirlpool's own surface twisted about its centre
+    float amp = ${VORTEX_SURFACE[0].toFixed(2)};
+    float k = ${VORTEX_SURFACE[1].toFixed(2)};
+    float turb = ${VORTEX_SURFACE[2].toFixed(2)};
+    vec2 q = p;
+    float st = 1.0;
+    float churn = 1.0;
+    if (b.x < 0.5) {
+      amp = b.y;
+      k = b.z;
+      turb = b.w;
+      st = uRiC[i].x;
+      churn = uRiC[i].y;
+    } else {
+      float psi = b.y * rr + b.z * uTime;
+      float c = cos(psi);
+      float sn = sin(psi);
+      q = a.xy + vec2(c * r.x + sn * r.y, -sn * r.x + c * r.y);
+    }
+    // stretched along the current: coordinates along and across it, the along one longer by st
+    vec2 dir = length(u) > 0.03 ? normalize(u) : vec2(1.0, 0.0);
+    vec2 sq = vec2(dot(q, dir) / st, dot(q, vec2(-dir.y, dir.x)));
+    vec2 su = vec2(dot(u, dir) / st, dot(u, vec2(-dir.y, dir.x)));
+    float n = carried(sq, su, k, float(i) * 13.7, churn);
+    float rd = clamp(1.0 - 1.3 * (sqrt(n * n + 0.02) - 0.14), -1.0, 1.0); // ridged: broad rounded crests where the noise crosses zero (no cusps: those are needles on the mesh)
+    f = amp * mix(n * 1.2, rd * 0.7, turb);
+    if (isVortex) f -= 0.2 * a.z * (1.0 - rr * rr) * (1.0 - rr * rr); // a whirlpool: a bowl, funnel-shaped and deepest in the middle
+  } else {
+    float h = b.y;
+    float flows = step(0.5, length(b.zw)); // with no current there is no direction to lie across
+    float x = dot(r, b.zw);
+    if (b.x < 1.5) { // a wave: a hump of height h across the current, steeper on its downstream side
+      float wd = x < 0.0 ? 1.3 : 0.9;
+      float hump = exp(-x * x / (wd * wd));
+      f = flows * h * (hump - 0.3);
+    } else { // a cascade: a slope of height h down the current, a plunge pool below it, churn along it
+      float w = 0.45 * a.z; // the slope spans a third of the disc
+      float down = smoothstep(-w, w, x);
+      float pc = (x - w - 0.5) / (0.4 + 0.5 * h);
+      float ch = carried(p, u, 1.1, float(i) * 7.3 + 3.0, 1.0);
+      f = flows * (h * (0.5 - down) - 0.3 * h * exp(-pc * pc) * down + 0.12 * h * ch * sin(PI * down));
+    }
+  }
+  return al * vec2(f, 1.0);
+}
+// the river layer eases out to the shore: 0 at the waterline, 1 from a quarter metre of depth
+float depthFade(float depth) { return smoothstep(0.02, 0.25, depth); }
+// the river layer at p: (height, coverage); it shapes the water through the wave step, it does not colour it (Shawn, 2026-12-12)
+vec2 riverFold(vec2 p) {
+  vec2 acc = vec2(0.0);
+  for (int i = 0; i < 32; i++) {
+    if (i >= uNRi) break;
+    vec2 v = riverItem(i, p);
+    if (uRiA[i].w > 0.5) acc = v + (1.0 - v.y) * acc; else acc += v;
+  }
+  return vec2(acc.x / max(acc.y, 1.0), acc.y);
+}
+`;
+
 /** the wave step. State: R the height now, G the height one step ago. */
 export const FS_STEP = `${HEAD}
+${SKY_LIB}
 uniform sampler2D uState; // GRID x GRID RGBA32F
 uniform sampler2D uBed; // GRID x GRID: R bed height, GBA coverage of rock, snow, grass
 uniform sampler2D uKernel; // (2KR+1)^2 R32F
 uniform sampler2D uVel; // COARSE x COARSE RGBA32F: the current u (m/s)
 uniform float uSea;
 uniform float uDt;
-uniform float uTime;
+uniform float uGain; // the drawn gain: a stamp's target is divided by it (and by Green's law) so the surface shows the stamp's own height
 uniform float uCurrent; // 1 when there is a current
 uniform float uK0; // the wavenumber the depth factor is tuned to
 uniform float uPump; // how much a current over a slope raises the surface
@@ -146,6 +254,7 @@ uniform vec4 uGenA[${GEN_MAX}]; // x, y (m), angle (rad), length (m; 0 a point)
 uniform vec4 uGenB[${GEN_MAX}]; // period (s), height (m), pulse (1: a pulse each period, 0: a steady sine)
 out vec4 o;
 ${BIL}
+${RIVER}
 vec3 water(vec3 cov) { // the materials' terms, weighted by coverage; soil is the rest
   float soil = max(1.0 - cov.x - cov.y - cov.z, 0.0);
   return soil * uWater[0] + cov.x * uWater[1] + cov.y * uWater[2] + cov.z * uWater[3];
@@ -196,6 +305,13 @@ void main() {
       texelFetch(uBed, clamp(ip + ivec2(1, 0), 0, m), 0).x - texelFetch(uBed, clamp(ip - ivec2(1, 0), 0, m), 0).x,
       texelFetch(uBed, clamp(ip + ivec2(0, 1), 0, m), 0).x - texelFetch(uBed, clamp(ip - ivec2(0, 1), 0, m), 0).x) / (2.0 * dx);
     hn += uDt * uDt * uPump * (-dot(u, gb)); // the current over a rising bed lifts the surface (u . grad bed)
+  }
+  // the stamps drive the water: the field relaxes toward the river layer's fold where an item stands, so a stamp holds its shape while waves leave it (and
+  // Calm, a fold of small amplitude, damps what enters it). The previous height is left alone: the relaxation is a velocity the next step carries away as waves
+  vec2 rf = riverFold(p);
+  if (rf.y > 0.0) {
+    float green = clamp(pow(0.5 / max(d, 0.08), 0.25), 1.0, 2.0);
+    hn = mix(hn, rf.x / (uGain * green), min(rf.y, 1.0) * depthFade(d) * STAMP_PULL);
   }
   for (int g = 0; g < ${GEN_MAX}; g++) {
     if (g >= uNGen) break;
@@ -332,108 +448,6 @@ void main() {
   o = vec4(pow(c / (1.0 + 0.12 * c), vec3(1.0 / 2.2)), 1.0);
 }`;
 
-/** the river layer (Peytavie et al. 2019, section 6): the items of Water, folded in order, premultiplied (alpha f, alpha); the surface is the fold over max(alpha, 1) */
-const RIVER = `
-uniform int uNRi;
-uniform vec4 uRiA[32]; // x, y (m), radius (m), how (0 mean, 1 over)
-uniform vec2 uRiC[32]; // a surface's stretch (1 round, 4 streaks along the current) and churn (how fast it changes in place: 1 a 3 s cycle, 0 still)
-uniform vec4 uRiB[32]; // kind (0 surface, 1 wave, 2 vortex, 3 cascade), then amplitude m, frequency per m, turbulence | height m, downstream x, y | twist, rate, 0
-// k: the first octave's frequency per m. An octave the 12.5 cm mesh cannot show (under 4 cells a wavelength, beyond 2 per m) fades out: it would be needles, not water
-float fbm3(vec2 p, float k) {
-  float s = 0.0;
-  float a = 0.5;
-  for (int i = 0; i < 3; i++) {
-    s += a * noised(p).x * (1.0 - smoothstep(1.2, 2.4, k));
-    k *= 2.03;
-    p = p * 2.03 + vec2(17.1, 9.2);
-    a *= 0.5;
-  }
-  return s * 1.6;
-}
-// noise carried by the current u: two copies a phase apart, each moved along u only for its own period and faded in and out, so long times do not smear it
-// each copy, when it restarts, starts from a fresh patch of noise (an offset from its cycle's number), so the pattern never repeats; with the same patch it looped every T
-float carried(vec2 p, vec2 u, float k, float seed, float churn) {
-  float T = 3.0 / max(churn, 1e-3); // the cycle: the faster the churn, the sooner each copy gives way to a fresh one
-  float c0 = floor(uTime / T);
-  float c1 = floor(uTime / T + 0.5);
-  float t0 = uTime / T - c0;
-  float t1 = uTime / T + 0.5 - c1;
-  vec2 o0 = 97.0 * vec2(hash(vec2(c0, seed)), hash(vec2(seed, c0 + 0.5)));
-  vec2 o1 = 97.0 * vec2(hash(vec2(c1 + 0.25, seed)), hash(vec2(seed, c1 + 0.75)));
-  float w0 = 1.0 - abs(2.0 * t0 - 1.0);
-  return w0 * fbm3((p - u * t0 * T) * k + seed + o0, k) + (1.0 - w0) * fbm3((p - u * t1 * T) * k + seed + 31.7 + o1, k);
-}
-vec2 riverItem(int i, vec2 p) {
-  vec4 a = uRiA[i];
-  // one velocity for the whole item, the current at its centre (the paper's average velocity u: omega^-1(p, t) = p - t u). The current at each point would turn the
-  // noise's axes with the flow, and where the flow spreads (from an inflow, round a bend) the noise fans into radial streaks
-  vec2 u = bil(uVel, ${COARSE}.0, a.xy).xy;
-  vec4 b = uRiB[i];
-  vec2 r = p - a.xy;
-  float rr = length(r) / a.z;
-  if (rr >= 1.0) return vec2(0.0);
-  float al = pow(1.0 - rr * rr, 3.0);
-  float f = 0.0;
-  bool isVortex = abs(b.x - 2.0) < 0.5;
-  if (b.x < 0.5 || isVortex) { // a surface, or a whirlpool's own surface twisted about its centre
-    float amp = ${VORTEX_SURFACE[0].toFixed(2)};
-    float k = ${VORTEX_SURFACE[1].toFixed(2)};
-    float turb = ${VORTEX_SURFACE[2].toFixed(2)};
-    vec2 q = p;
-    float st = 1.0;
-    float churn = 1.0;
-    if (b.x < 0.5) {
-      amp = b.y;
-      k = b.z;
-      turb = b.w;
-      st = uRiC[i].x;
-      churn = uRiC[i].y;
-    } else {
-      float psi = b.y * rr + b.z * uTime;
-      float c = cos(psi);
-      float sn = sin(psi);
-      q = a.xy + vec2(c * r.x + sn * r.y, -sn * r.x + c * r.y);
-    }
-    // stretched along the current: coordinates along and across it, the along one longer by st
-    vec2 dir = length(u) > 0.03 ? normalize(u) : vec2(1.0, 0.0);
-    vec2 sq = vec2(dot(q, dir) / st, dot(q, vec2(-dir.y, dir.x)));
-    vec2 su = vec2(dot(u, dir) / st, dot(u, vec2(-dir.y, dir.x)));
-    float n = carried(sq, su, k, float(i) * 13.7, churn);
-    float rd = clamp(1.0 - 1.3 * (sqrt(n * n + 0.02) - 0.14), -1.0, 1.0); // ridged: broad rounded crests where the noise crosses zero (no cusps: those are needles on the mesh)
-    f = amp * mix(n * 1.2, rd * 0.7, turb);
-    if (isVortex) f -= 0.2 * a.z * (1.0 - rr * rr) * (1.0 - rr * rr); // a whirlpool: a bowl, funnel-shaped and deepest in the middle
-  } else {
-    float h = b.y;
-    float flows = step(0.5, length(b.zw)); // with no current there is no direction to lie across
-    float x = dot(r, b.zw);
-    if (b.x < 1.5) { // a wave: a hump of height h across the current, steeper on its downstream side
-      float wd = x < 0.0 ? 1.3 : 0.9;
-      float hump = exp(-x * x / (wd * wd));
-      f = flows * h * (hump - 0.3);
-    } else { // a cascade: a slope of height h down the current, a plunge pool below it, churn along it
-      float w = 0.45 * a.z; // the slope spans a third of the disc
-      float down = smoothstep(-w, w, x);
-      float pc = (x - w - 0.5) / (0.4 + 0.5 * h);
-      float ch = carried(p, u, 1.1, float(i) * 7.3 + 3.0, 1.0);
-      f = flows * (h * (0.5 - down) - 0.3 * h * exp(-pc * pc) * down + 0.12 * h * ch * sin(PI * down));
-    }
-  }
-  return al * vec2(f, 1.0);
-}
-// the river layer eases out to the shore: 0 at the waterline, 1 from a quarter metre of depth
-float depthFade(float depth) { return smoothstep(0.02, 0.25, depth); }
-// the river layer's height at p (it shapes the water; it does not colour it: Shawn, 2026-12-12)
-float river(vec2 p) {
-  vec2 acc = vec2(0.0);
-  for (int i = 0; i < 32; i++) {
-    if (i >= uNRi) break;
-    vec2 v = riverItem(i, p);
-    if (uRiA[i].w > 0.5) acc = v + (1.0 - v.y) * acc; else acc += v;
-  }
-  return acc.x / max(acc.y, 1.0);
-}
-`;
-
 export const VS_WATER = `${HEAD}
 uniform mat4 uVP;
 uniform sampler2D uState;
@@ -445,7 +459,6 @@ uniform sampler2D uVel; // the current's grid: RG the current, B the surface's o
 out vec3 vP;
 ${SKY_LIB}
 ${BIL}
-${RIVER}
 void main() {
   int q = gl_VertexID / 6;
   int c = gl_VertexID - q * 6;
@@ -460,7 +473,6 @@ void main() {
   h *= uGain * clamp(pow(0.5 / d, 0.25), 1.0, 2.0); // Green's law: a wave grows as the water shoals
   h += bil(uVel, ${COARSE}.0, p).z * inside;
   float depth = uSea - bil(uBed, GRID, p).x;
-  h += river(p) * depthFade(depth) * inside; // the river layer's shape, easing out to the shore
   h = max(h, -0.8 * max(depth, 0.0)); // the surface never goes below the bed: a whirlpool's dip is at most 80% of the water's depth
   vP = vec3(p, uSea + h);
   gl_Position = uVP * vec4(vP, 1.0);
@@ -475,7 +487,6 @@ uniform float uMirror; // 0..1: 0 no reflection, 0.5 water's own (Fresnel), 1 a 
 uniform float uVis; // how far one sees into the water, m
 out vec4 o;
 ${WORLD}
-${RIVER}
 void main() {
   vec3 P = vP;
   vec3 V = P - uEye;
@@ -493,12 +504,7 @@ void main() {
   float hy = (bil(uState, GRID, pp + vec2(0.0, e)).x - bil(uState, GRID, pp - vec2(0.0, e)).x) / (2.0 * e);
   float sx = (bil(uVel, ${COARSE}.0, pp + vec2(e, 0.0)).z - bil(uVel, ${COARSE}.0, pp - vec2(e, 0.0)).z) / (2.0 * e);
   float sy = (bil(uVel, ${COARSE}.0, pp + vec2(0.0, e)).z - bil(uVel, ${COARSE}.0, pp - vec2(0.0, e)).z) / (2.0 * e);
-  // the river layer: its slope
-  float fade = depthFade(uSea - bedAt(pp).x);
-  float rv = river(pp);
-  float rgx = (river(pp + vec2(e, 0.0)) - rv) / e * fade;
-  float rgy = (river(pp + vec2(0.0, e)) - rv) / e * fade;
-  vec3 N = normalize(vec3((-hx * uGain * 1.4 - sx - rgx) * ins, (-hy * uGain * 1.4 - sy - rgy) * ins, 1.0));
+  vec3 N = normalize(vec3((-hx * uGain * 1.4 - sx) * ins, (-hy * uGain * 1.4 - sy) * ins, 1.0));
   // stones in a current: a disturbed wake behind land the flow passes (land just upstream), in the normal; made by the land and the current, with no item
   vec2 uc = bil(uVel, ${COARSE}.0, pp).xy;
   float sp = length(uc);

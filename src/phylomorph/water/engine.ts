@@ -198,7 +198,6 @@ export function createEngine(canvas: HTMLCanvasElement) {
   const riverB = new Float32Array(RIVER_MAX * 4);
   const riverC = new Float32Array(RIVER_MAX * 2); // a surface's stretch, and its churn
   let riverN = 0;
-  let dropGens: Wave[] = [];
   let curData: Float32Array = new Float32Array(COARSE * COARSE * 4);
   const saidRiver = new Set<string>();
   const GENS = 'gens:';
@@ -279,7 +278,6 @@ export function createEngine(canvas: HTMLCanvasElement) {
       }
     }
     riverN = items.length;
-    dropGens = [];
     items.forEach((r, i) => {
       const ang = (r.angle * Math.PI) / 180;
       const x = DOMAIN / 2 + r.distance * Math.cos(ang);
@@ -301,16 +299,6 @@ export function createEngine(canvas: HTMLCanvasElement) {
           note(m);
         }
         riverB.set([r.shape === 'cascade' ? 3 : 1, r.height, Math.cos(a), Math.sin(a)], i * 4);
-        if (flows)
-          dropGens.push({
-            label: r.label,
-            distance: r.distance,
-            angle: r.angle,
-            period: 0.8,
-            height: 0.012 * r.height,
-            length: Math.min(2 * r.radius * 0.8, 8),
-            along: ((a + Math.PI / 2) * 180) / Math.PI,
-          });
       }
     });
   }
@@ -343,8 +331,13 @@ export function createEngine(canvas: HTMLCanvasElement) {
     f1(pStep, 'uCurrent', currentOn ? 1 : 0);
     f1(pStep, 'uK0', 6.5);
     f1(pStep, 'uPump', 1.5);
+    f1(pStep, 'uGain', looks.gain);
+    i1(pStep, 'uNRi', riverN);
+    GL.uniform4fv(loc(pStep, 'uRiA'), riverA);
+    GL.uniform4fv(loc(pStep, 'uRiB'), riverB);
+    GL.uniform2fv(loc(pStep, 'uRiC'), riverC);
     GL.uniform3fv(loc(pStep, 'uWater'), materialWater());
-    const all = [...world.waves, ...dropGens];
+    const all = world.waves;
     const out = all.slice(GEN_MAX).map((w) => w.label ?? 'a wave');
     for (const k of [...saidRiver].filter((s) => s.startsWith(GENS)))
       if (k !== GENS + out.join(', ')) saidRiver.delete(k);
@@ -484,10 +477,6 @@ export function createEngine(canvas: HTMLCanvasElement) {
     GL.depthFunc(GL.LEQUAL);
     GL.useProgram(pWater);
     common(pWater);
-    i1(pWater, 'uNRi', riverN);
-    GL.uniform4fv(loc(pWater, 'uRiA'), riverA);
-    GL.uniform4fv(loc(pWater, 'uRiB'), riverB);
-    GL.uniform2fv(loc(pWater, 'uRiC'), riverC);
     GL.uniformMatrix4fv(loc(pWater, 'uVP'), false, c.vp);
     f3(pWater, 'uEye', c.eye);
     GL.uniform4f(loc(pWater, 'uMesh'), MESH.cell, MESH.cols, 0, 0);
