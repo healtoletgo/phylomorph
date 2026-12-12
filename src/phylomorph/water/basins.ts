@@ -36,12 +36,15 @@ export type Channel = {
 };
 /** a bend shorter than this is an edge's relief (Rubble's), not a channel's turns */
 const WANDER_MIN_SCALE = 2.5;
+/** the bend length that stands for no turns while a strength is kept: the path's longest (language.ts), far longer than a channel */
+const STRAIGHT_SCALE = 5000;
 const wanderOf = (c: Channel): Record<string, number> => {
   const turns = c.turns ?? 0;
   const strength = c.strength ?? 0;
-  return turns > 0 && strength > 0
-    ? { amplitude: strength, scale: ARM / turns, seed: c.seed ?? 0 }
-    : { seed: c.seed ?? 0 };
+  // each slider keeps its value while the other is 0: no strength is amplitude 0 with the turns' scale; no turns is the strength with STRAIGHT_SCALE, a bend far longer than
+  // the channel (so it lies straight); neither is no wander at all
+  if (turns <= 0 && strength <= 0) return { seed: c.seed ?? 0 };
+  return { amplitude: strength, scale: turns > 0 ? ARM / turns : STRAIGHT_SCALE, seed: c.seed ?? 0 };
 };
 
 const SLAB = 26; // a bank is land from its face out past the world's edge (a disc of 25 m): the basin is cut in a world of land
@@ -387,11 +390,11 @@ const channelOf = (own: Land): Channel | undefined => {
   const amp = typeof o['amplitude'] === 'number' ? o['amplitude'] : 0;
   const scale = typeof o['scale'] === 'number' ? o['scale'] : 0;
   const seed = typeof o['seed'] === 'number' ? o['seed'] : 0;
-  const bends = amp > 0 && scale > WANDER_MIN_SCALE;
+  const bends = scale > WANDER_MIN_SCALE;
   return {
     angle,
     width: Math.round(radius * (1 - falloff) * 2 * 100) / 100,
-    turns: bends ? Math.min(6, Math.max(1, Math.round(ARM / scale))) : 0,
+    turns: bends && scale < STRAIGHT_SCALE ? Math.min(6, Math.max(1, Math.round(ARM / scale))) : 0,
     strength: bends ? amp : 0,
     seed,
     ...bankOf(own),
@@ -442,7 +445,7 @@ export function setChannel(land: Land, i: number, c: Channel): void {
   );
   const w = wanderOf(c);
   st['seed'] = w['seed'];
-  if (w['amplitude']) Object.assign(st, w);
+  if (w['scale']) Object.assign(st, w);
   else if (typeof st['scale'] === 'number' && st['scale'] > WANDER_MIN_SCALE) {
     delete st['amplitude']; // straight: the turns go; an edge's own relief (Rubble's) stays
     delete st['scale'];
