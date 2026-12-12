@@ -29,6 +29,8 @@ export type Raw = {
   /** the water lab's own words, passed through for it to read: what is added to the water, and the mirror */
   water?: Json;
   mirror?: Json;
+  inflow?: Json;
+  outflow?: Json;
 };
 
 const isObj = (x: unknown): x is Obj => x !== null && typeof x === 'object' && !Array.isArray(x);
@@ -461,6 +463,8 @@ export function migrateConfig(cfg: unknown, notes: Notes): Raw {
   if (c['journey'] !== undefined) out.journey = c['journey'];
   if (c['water'] !== undefined) out.water = c['water'];
   if (c['mirror'] !== undefined) out.mirror = c['mirror'];
+  if (c['inflow'] !== undefined) out.inflow = c['inflow'];
+  if (c['outflow'] !== undefined) out.outflow = c['outflow'];
   const at = place(c['place'], notes);
   if (at !== undefined) out.place = at;
   const view = c['view'];

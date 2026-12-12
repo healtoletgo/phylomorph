@@ -27,6 +27,8 @@ export type Config = {
   /** the water lab's own words, read by the lab (Terrain ignores them): what is added to the water, and the mirror */
   water?: unknown;
   mirror?: unknown;
+  inflow?: unknown;
+  outflow?: unknown;
 };
 /** the land as made: every step's seed moved on by the config's seed */
 export function seeded(land: Land, seed: number): Land {
@@ -129,6 +131,8 @@ export function toConfig(raw: unknown): {
       journey: Number.isFinite(journey) ? ((journey % 360) + 360) % 360 : 0,
       ...(c.water === undefined ? {} : { water: c.water }),
       ...(c.mirror === undefined ? {} : { mirror: c.mirror }),
+      ...(c.inflow === undefined ? {} : { inflow: c.inflow }),
+      ...(c.outflow === undefined ? {} : { outflow: c.outflow }),
     },
     view: { yaw: v.yaw ?? 0, pitch: v.pitch ?? 0, ...(v.zoom === undefined ? {} : { zoom: v.zoom }) },
     notes,

@@ -15,7 +15,11 @@ export type Basin = {
   course?: [number, number][];
   /** the basin is carved: each segment is an arm, a channel cut down into the bank's ground along the line a to b, not a bank slab beside a face */
   arms?: boolean;
+  /** a carved basin's channels, read back from its land */
+  channels?: Channel[];
 };
+/** a channel: a path from the middle out past the world's edge at `angle` (degrees), its bed `width` m across */
+export type Channel = { angle: number; width: number };
 
 const SLAB = 26; // a bank is land from its face out past the world's edge (a disc of 25 m): the basin is cut in a world of land
 const norm = (x: number, z: number): [number, number] => {
@@ -38,24 +42,43 @@ export const at = (distance: number, angle: number): [number, number] => [
 ];
 
 const BANK = 1.5; // the ground of a carved basin (m); its channels are cut down to the bed at 0
-const BED = 3; // half the width of an arm's bed (m): 6 m across
 const ARM = 40; // an arm's length from the middle, past the world's edge (25 m)
 /** an arm: a line from the middle out to `b` */
 const armTo = (bx: number, bz: number): Segment => ({ a: [0, 0], b: [bx, bz], n: [0, 0], r: 0, arm: true });
-export const Y_ANGLE = 70; // the angle between the Y's two upper arms (degrees); the stem points the opposite way
-/** the Y at an angle between its upper arms: three channels that meet in the middle, each running to the world's edge */
-export function yBasin(angle: number): Basin {
-  const f = angle / 2;
-  const up = at(ARM, f);
-  const down = at(ARM, -f);
-  return {
+export const WIDTH = { min: 2, max: 16, default: 6 }; // a channel's bed, metres across
+/** the channel presets of the Basin picker: each a list of channels from the middle */
+export const CHANNEL_PRESETS: { name: string; help: string; channels: Channel[] }[] = [
+  {
+    name: 'Straight',
+    help: 'One channel across the world, 6 m wide',
+    channels: [
+      { angle: 0, width: 6 },
+      { angle: 180, width: 6 },
+    ],
+  },
+  {
     name: 'Y',
     help: 'Three channels meet in the middle',
-    arms: true,
-    segments: [armTo(-ARM, 0), armTo(up[0], up[1]), armTo(down[0], down[1])],
-    course: [[-23, 0], at(23, f)], // the stem's end to the end of the upper arm on the +z side
-  };
-}
+    channels: [
+      { angle: 180, width: 6 },
+      { angle: 35, width: 6 },
+      { angle: -35, width: 6 },
+    ],
+  },
+  {
+    name: 'L',
+    help: 'Two channels meeting at a right angle',
+    channels: [
+      { angle: 180, width: 6 },
+      { angle: 90, width: 6 },
+    ],
+  },
+  {
+    name: 'Cross',
+    help: 'Four channels meet in the middle',
+    channels: [0, 90, 180, 270].map((angle) => ({ angle, width: 6 })),
+  },
+];
 const arc = (r: number, n: number): Segment[] =>
   Array.from({ length: n }, (_, i) => {
     const t0 = (2 * Math.PI * i) / n;
@@ -75,16 +98,6 @@ export const BASINS: Basin[] = [
     help: 'A rectangle, 16 by 12 m, with walls',
     segments: [face(-14, 6, 14, 6, 1), face(8, 14, 8, -14, 1), face(14, -6, -14, -6, 1), face(-8, -14, -8, 14, 1)],
   },
-  {
-    name: 'Channel',
-    help: 'Two banks, edge to edge, 8 m apart',
-    segments: [face(-30, 4, 30, 4, 1), face(30, -4, -30, -4, 1)],
-    course: [
-      [-23, 0],
-      [23, 0],
-    ],
-  },
-  yBasin(Y_ANGLE),
   { name: 'Bowl', help: 'Round, 14 m across', segments: arc(7, 14) },
   {
     name: 'Harbour',
@@ -192,29 +205,28 @@ const hasPoints = (st: Step, pts: Point[]): boolean => {
   );
 };
 
-/** an arm's step: a path along it, its edge kind's falloff and material, its radius so the bed is 6 m across, cut BANK m (to the bed at 0) */
-const armStep = (s: Segment, k: EdgeKind): Step =>
+/** a channel's step: a path along it, its edge kind's falloff and material, its radius so the bed is `width` m across, cut BANK m (to the bed at 0) */
+const channelStep = (c: Channel, k: EdgeKind = 'wall'): Step =>
   ({
     op: 'path',
-    points: bankPoints(s),
-    radius: BED / (1 - (EDGES[k].step['falloff'] as number)),
+    points: bankPoints(armTo(...at(ARM, c.angle))),
+    radius: c.width / 2 / (1 - (EDGES[k].step['falloff'] as number)),
     ...EDGES[k].step,
     height: BANK,
   }) as Step;
+/** the join's pool: a path of no length at the middle, `radius` m round with a level bed like the channels', cut with them (the last of their union): the joins are as round as the pool is wide; 0.3 m, inside every channel, is no pool */
+const poolStep = (radius: number): Step =>
+  ({
+    op: 'path',
+    points: [place(0, 0), place(0, 0)],
+    radius: Math.max(0.3, radius) / (1 - (EDGES.wall.step['falloff'] as number)),
+    ...EDGES.wall.step,
+    height: BANK,
+  }) as Step;
+const isPool = (st: Step): boolean => (st as { points?: readonly Point[] }).points?.[1]?.distance === 0;
 
-/** the land of a basin as a preset: flat ground, and a union of each bank's path (its edge as the basin starts); a carved basin is flat ground at the bank's height with its arms cut into it */
+/** the land of a basin as a preset: flat ground, and a union of each bank's path (its edge as the basin starts) */
 export function basinLand(b: Basin): Land {
-  if (b.arms)
-    return [
-      { op: 'flat', level: BANK },
-      {
-        op: 'carve',
-        depth: 1,
-        with: [
-          [{ op: 'union', how: 'max', softness: 0, with: b.segments.map((s): Land => [armStep(s, 'wall')]) } as Step],
-        ],
-      } as Step,
-    ];
   return [
     { op: 'flat', level: 0 },
     {
@@ -227,40 +239,103 @@ export function basinLand(b: Basin): Land {
     } as Step,
   ];
 }
+/** the land of channels: flat ground at the bank's height, the channels' paths cut into it (a union in a carve), then rounded by `roundness` m (0 is sharp joins) */
+export function channelsLand(channels: Channel[], roundness = 0): Land {
+  return [
+    { op: 'flat', level: BANK },
+    {
+      op: 'carve',
+      depth: 1,
+      with: [
+        [
+          {
+            op: 'union',
+            how: 'max',
+            softness: 0,
+            with: [...channels.map((c): Land => [channelStep(c)]), [poolStep(roundness)]],
+          } as Step,
+        ],
+      ],
+    } as Step,
+  ];
+}
 /** every step of a land and of the lands inside its steps (a union's, a carve's) */
 const allSteps = (land: Land): Step[] => land.flatMap((st) => [st, ...(st.with ?? []).flatMap(allSteps)]);
 const unionOf = (land: Land): Step | undefined => land.find((s) => s.op === 'union');
 const withOf = (land: Land): Land[] => unionOf(land)?.with ?? [];
 
+/** the carve's union of a land: its channels' steps in order */
+const carvedOf = (land: Land): Step[] | undefined => {
+  const carve = allSteps(land).find((s) => s.op === 'carve');
+  const u = carve?.with?.[0]?.[0];
+  return u?.op === 'union' ? (u.with ?? []).map((l) => l[0] as Step) : undefined;
+};
+/** a channel read back from its step: a path from the middle to ARM m out at its angle, its width radius x (1 - falloff) x 2 */
+const channelOf = (st: Step | undefined): Channel | undefined => {
+  const p = (st as { points?: readonly Point[] } | undefined)?.points;
+  const radius = (st as { radius?: unknown } | undefined)?.radius;
+  const falloff = (st as { falloff?: unknown } | undefined)?.falloff;
+  if (st?.op !== 'path' || p?.length !== 2 || p[0]?.distance !== 0 || p[1]?.distance !== ARM) return undefined;
+  if (typeof radius !== 'number' || typeof falloff !== 'number') return undefined;
+  const angle = p[1].angle > 180 ? p[1].angle - 360 : p[1].angle;
+  return { angle, width: Math.round(radius * (1 - falloff) * 2 * 100) / 100 };
+};
+/** the channels of a land (a carve of a union of paths from the middle), none if it is not that */
+export function channelsIn(land: Land): Channel[] | undefined {
+  const steps = carvedOf(land);
+  if (!steps?.length) return undefined;
+  const cs = steps.filter((st) => !isPool(st)).map(channelOf);
+  return cs.every((c) => c) ? (cs as Channel[]) : undefined;
+}
+/** the roundness of a channels land, metres (0: sharp joins) */
+export function roundnessIn(land: Land): number {
+  const r = (carvedOf(land) ?? []).find(isPool) as { radius?: number; falloff?: number } | undefined;
+  const m = r && typeof r.radius === 'number' && typeof r.falloff === 'number' ? r.radius * (1 - r.falloff) : 0;
+  return m > 0.31 ? m : 0;
+}
 /** the basin a land is, read from its banks' points (an edited edge is still that basin); none when no basin's banks are all there */
 export function basinIn(land: Land): Basin | undefined {
-  const fixed = BASINS.find((b) => !b.arms && b.segments.every((_, i) => bankIn(land, b, i)));
+  const fixed = BASINS.find((b) => b.segments.every((_, i) => bankIn(land, b, i)));
   if (fixed) return fixed;
-  // the Y at any angle: its upper arm on the +z side runs from the middle to ARM m out, at half the angle
-  const half = allSteps(land).flatMap((st) => {
-    const p = (st as { points?: readonly Point[] }).points;
-    const e = p?.[1];
-    return st.op === 'path' &&
-      p?.length === 2 &&
-      p[0]?.distance === 0 &&
-      e?.distance === ARM &&
-      e.angle > 0 &&
-      e.angle <= 90
-      ? [e.angle]
-      : [];
-  })[0];
-  if (!half) return undefined;
-  const y = yBasin(2 * half);
-  return y.segments.every((_, i) => bankIn(land, y, i)) ? y : undefined;
+  const channels = channelsIn(land);
+  if (!channels) return undefined;
+  return {
+    name: 'Channels',
+    help: 'Channels from the middle out to the edge of the world',
+    arms: true,
+    channels,
+    segments: channels.map((c) => armTo(...at(ARM, c.angle))),
+  };
 }
-/** the Y turned to an angle between its upper arms: its arms' points are made again, each arm's edge kept */
-export function setYAngle(land: Land, from: Basin, angle: number): void {
-  const to = yBasin(angle);
-  from.segments.forEach((_, i) => {
-    const st = bankIn(land, from, i) as { points?: Point[] } | undefined;
-    const t = to.segments[i];
-    if (st && t) st.points = bankPoints(t);
-  });
+/** the steps of a land's channels (in order), to edit in place */
+export function channelSteps(land: Land): Step[] {
+  return (carvedOf(land) ?? []).filter((st) => !isPool(st));
+}
+/** channel `i` set to an angle and a width: its points and radius are made again, its edge kept */
+export function setChannel(land: Land, i: number, c: Channel): void {
+  const st = channelSteps(land)[i] as Record<string, unknown> | undefined;
+  if (!st) throw new Error(`channel ${i} is not in the land`);
+  st['points'] = bankPoints(armTo(...at(ARM, c.angle)));
+  st['radius'] = c.width / 2 / (1 - (st['falloff'] as number));
+}
+/** a channel added (a wall edge) or removed from the land's carve */
+export function addChannel(land: Land, c: Channel): void {
+  const u = allSteps(land).find((s) => s.op === 'carve')?.with?.[0]?.[0];
+  u?.with?.splice(channelSteps(land).length, 0, [channelStep(c)]); // before the pool
+}
+export function removeChannel(land: Land, i: number): void {
+  const u = allSteps(land).find((s) => s.op === 'carve')?.with?.[0]?.[0];
+  u?.with?.splice(i, 1);
+}
+/** the roundness set: the round step's radius and amount */
+export function setRoundness(land: Land, r: number): void {
+  const st = (carvedOf(land) ?? []).find(isPool) as Record<string, unknown> | undefined;
+  if (st) Object.assign(st, poolStep(r));
+}
+/** the old Channel basin (two banks, 8 m apart), a land the lab no longer reads as a basin */
+export function isOldChannel(land: Land): boolean {
+  const old = [face(-30, 4, 30, 4, 1), face(30, -4, -30, -4, 1)];
+  return old.every((s) => allSteps(land).some((st) => hasPoints(st, bankPoints(s))));
 }
 /** the path step of a basin's segment `i`, found by its points */
 export function bankIn(land: Land, b: Basin, i: number): Step | undefined {
@@ -294,11 +369,12 @@ export function removeObject(land: Land, st: Step): void {
 /** an edge: the material, and the slope and relief, set on a bank's step */
 export function setEdge(st: Step, k: EdgeKind, arm = false): void {
   const o = st as Record<string, unknown>;
+  const half = arm ? (o['radius'] as number) * (1 - (o['falloff'] as number)) : 0; // a channel keeps its bed's width
   for (const key of ['height', 'falloff', 'material', 'amplitude', 'scale']) delete o[key];
   Object.assign(o, EDGES[k].step);
   if (arm) {
     o['height'] = BANK;
-    o['radius'] = BED / (1 - (EDGES[k].step['falloff'] as number));
+    o['radius'] = half / (1 - (EDGES[k].step['falloff'] as number));
   }
 }
 
