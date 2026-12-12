@@ -17,7 +17,7 @@ export type State = {
   };
   frames: number;
   busyMs: number;
-  sky: { compileMs: number; k: number; size: number[]; cubeDraws: number; cubePerSecond: number };
+  sky: { compileMs: number; k: number; size: number[]; cubeDraws: number; cubeStepMs: number; cubePerSecond: number };
   notes: string[];
 };
 
@@ -435,6 +435,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
       if (dirty) out.push('a frame to draw');
       if (timer) out.push('the shade waits to be baked');
       if (sky.pending) out.push('the sky is still compiling or loading');
+      if (sky.busy) out.push("the sky's light is still being drawn");
       return out;
     },
     /** ms of one draw of the land and sea into a 1x1 viewport (their vertex work: nearly every fragment is outside it) and in full, ten between fences, median of `n`; the canvas is left as it was drawn */
@@ -497,7 +498,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     /** the page loop, every animation frame (ms): draws only when something changed, every frame while rain, snow, lightning or an easing weather last or blades are in view, else at the drift rate */
     tick(ms: number) {
       glErrors(ms);
-      if (dirty || falling() || swaying() || (ms - lastAt >= 1000 / DRIFT_FPS - 2 && drifting())) {
+      if (dirty || sky.busy || falling() || swaying() || (ms - lastAt >= 1000 / DRIFT_FPS - 2 && drifting())) {
         lastAt = ms;
         draw(ms / 1000);
       }

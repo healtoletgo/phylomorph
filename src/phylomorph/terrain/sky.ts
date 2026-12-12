@@ -118,20 +118,19 @@ export function createSky(
   let target = target2d(1, 1);
   const face = target2d(CUBE_PX, CUBE_PX); // a face is drawn here, then flipped into the cube (the cube's rows run from the top)
 
-  const cube = made(gl.createTexture(), 'texture');
-  gl.bindTexture(gl.TEXTURE_CUBE_MAP, cube);
-  gl.texStorage2D(gl.TEXTURE_CUBE_MAP, Math.log2(CUBE_PX) + 1, gl.RGBA8, CUBE_PX, CUBE_PX);
-  gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-  gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  const clearCube = made(gl.createTexture(), 'texture'); // the same sky without its clouds
-  gl.bindTexture(gl.TEXTURE_CUBE_MAP, clearCube);
-  gl.texStorage2D(gl.TEXTURE_CUBE_MAP, Math.log2(CUBE_PX) + 1, gl.RGBA8, CUBE_PX, CUBE_PX);
-  gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-  gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const makeCube = () => {
+    const t = made(gl.createTexture(), 'texture');
+    gl.bindTexture(gl.TEXTURE_CUBE_MAP, t);
+    gl.texStorage2D(gl.TEXTURE_CUBE_MAP, Math.log2(CUBE_PX) + 1, gl.RGBA8, CUBE_PX, CUBE_PX);
+    gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return t;
+  };
+  // the cube the land reads, and the same sky without its clouds; a redraw is made in the other pair, a face at a time, and the pairs swap when it is whole
+  let live = { cube: makeCube(), clear: makeCube() };
+  let back = { cube: makeCube(), clear: makeCube() };
   const cubeFbo = made(gl.createFramebuffer(), 'framebuffer');
   const ambient = made(gl.createTexture(), 'texture'); // AMB_W x 1 (linear): sky, ground, horizon, the clear horizon, then the clear air round the horizon
   gl.bindTexture(gl.TEXTURE_2D, ambient);
@@ -162,59 +161,100 @@ export function createSky(
     into: WebGLFramebuffer,
     probe = false,
     from: SkyState = state.current,
+    at = clock,
+    drift = state.drift,
   ) => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, into);
-    r.render(w, h, clock % CLOUD_CLOCK_WRAP, from, cam, state.drift.wind, state.drift.evolution, into, probe);
+    r.render(w, h, at % CLOUD_CLOCK_WRAP, from, cam, drift.wind, drift.evolution, into, probe);
   };
 
-  /** the cube from the state, only if the state has moved; true if drawn */
-  const cubeFrom = (): boolean => {
-    const ready: boolean = r.ready;
-    if (!ready || !state.moved()) return false;
-    const t0 = performance.now();
-    flat();
-    const draw6 = (into: WebGLTexture, from: SkyState) => {
-      CUBE_FACE_CAMERAS.forEach((cam: { yaw: number; pitch: number; fov: number }, i: number) => {
-        render(cam, CUBE_PX, CUBE_PX, face.fbo, true, from);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, cubeFbo);
-        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, into, 0);
-        if (i === 0 && !st.cubeDraws) complete(gl, 'sky cube');
-        gl.viewport(0, 0, CUBE_PX, CUBE_PX);
-        gl.useProgram(blit);
-        gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, face.tex);
-        gl.uniform1i(blitU('uT'), 0);
-        gl.uniform1f(blitU('uFlip'), 1);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
-      });
+  /** a redraw of the cube in progress: the sky as it was when it began (so a redraw is the same however it is spread), and the steps done: a face of the cloudy cube (0 to 5), of the clear one (6 to 11), then the mips and the ambient light (12) */
+  let job: {
+    from: SkyState;
+    clear: SkyState;
+    at: number;
+    drift: { wind: number; evolution: number };
+    step: number;
+  } | null = null;
+  const stepMs = { worst: 0 };
+
+  const faceInto = (into: WebGLTexture, from: SkyState, i: number, j: NonNullable<typeof job>) => {
+    const cam = CUBE_FACE_CAMERAS[i] as { yaw: number; pitch: number; fov: number };
+    render(cam, CUBE_PX, CUBE_PX, face.fbo, true, from, j.at, j.drift);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, cubeFbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, into, 0);
+    if (i === 0 && !st.cubeDraws) complete(gl, 'sky cube');
+    gl.viewport(0, 0, CUBE_PX, CUBE_PX);
+    gl.useProgram(blit);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, face.tex);
+    gl.uniform1i(blitU('uT'), 0);
+    gl.uniform1f(blitU('uFlip'), 1);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
+  const finish = () => {
+    for (const t of [back.cube, back.clear]) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      gl.bindTexture(gl.TEXTURE_CUBE_MAP, into);
+      gl.bindTexture(gl.TEXTURE_CUBE_MAP, t);
       gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
-    };
-    draw6(cube, state.current);
-    draw6(clearCube, clearOf(state.current));
+    }
     gl.bindFramebuffer(gl.FRAMEBUFFER, ambFbo);
     gl.viewport(0, 0, AMB_W, 1);
     gl.useProgram(amb);
     gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_CUBE_MAP, cube);
+    gl.bindTexture(gl.TEXTURE_CUBE_MAP, back.cube);
     gl.activeTexture(gl.TEXTURE1);
-    gl.bindTexture(gl.TEXTURE_CUBE_MAP, clearCube);
+    gl.bindTexture(gl.TEXTURE_CUBE_MAP, back.clear);
     gl.activeTexture(gl.TEXTURE0);
     gl.uniform1i(ambU('uC'), 0);
     gl.uniform1i(ambU('uK'), 1);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    [live, back] = [back, live];
+    job = null;
     st.cubeDraws++;
     st.cubeAt.push(performance.now());
     if (st.cubeAt.length > 64) st.cubeAt.shift();
+  };
+
+  /** the cube from the state: when the state has moved a redraw begins, and each call does one step of it (a face), so no frame pays for all six faces twice; the first redraw, and `whole`, do every step at once. True if a step was done */
+  const cubeFrom = (whole = false): boolean => {
+    const ready: boolean = r.ready;
+    if (!ready) return false;
+    if (!job) {
+      if (!state.moved()) return false;
+      job = {
+        from: structuredClone(state.current),
+        clear: clearOf(state.current),
+        at: clock,
+        drift: { ...state.drift },
+        step: 0,
+      };
+    }
+    const j = job;
+    flat();
+    const all = whole || !st.cubeDraws;
+    const t0 = performance.now();
+    do {
+      const s = j.step++;
+      if (s < 6) faceInto(back.cube, j.from, s, j);
+      else if (s < 12) faceInto(back.clear, j.clear, s - 6, j);
+      else finish();
+    } while (all && job);
+    if (!all) stepMs.worst = Math.max(stepMs.worst, performance.now() - t0);
     st.cubeMs = performance.now() - t0; // CPU side; `cubeCost` reads the GPU's
     return true;
   };
 
   return {
-    cube,
+    get cube() {
+      return live.cube;
+    },
     ambient,
+    /** a redraw of the cube is part-way: the page keeps drawing until it is whole */
+    get busy(): boolean {
+      return job !== null;
+    },
     /** the sky's value-noise lattice (the water's Milky Way reads it) */
     noise: r.noise,
     /** the stars as drawn in the last frame, in the sky target's pixels, and the camera they were drawn for (yaw, pitch, fov, aspect): the water reads both */
@@ -330,6 +370,7 @@ export function createSky(
         k: Number(st.k.toFixed(3)),
         size: [st.w, st.h],
         cubeDraws: st.cubeDraws,
+        cubeStepMs: Number(stepMs.worst.toFixed(2)),
         cubePerSecond: span > 0 ? Number(((t.length - 1) / span).toFixed(2)) : 0,
       };
     },
@@ -337,7 +378,9 @@ export function createSky(
     cubeCost(): number {
       state.touch();
       const a = performance.now();
-      cubeFrom();
+      if (job) cubeFrom(true); // the one in progress, whole, then a fresh one
+      state.touch();
+      cubeFrom(true);
       gl.bindFramebuffer(gl.FRAMEBUFFER, ambFbo);
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.HALF_FLOAT, new Uint16Array(4));
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
