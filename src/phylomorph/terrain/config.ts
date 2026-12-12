@@ -5,11 +5,15 @@ import { extinctionOf, type SkyConfig } from './skystate.ts';
 import { sane } from './when.ts';
 
 /** seed: one number for the whole land, added to every step's own seed (0: the land as written) */
+/** the water's visibility as first drawn: 1.7 / (absorption + backscatter) at green, about 16 m */
+export const DEFAULT_VISIBILITY = 16;
 export type Config = {
   land: Land;
   sea: number;
   /** the water's speed down the river's course, m/s (0: still); the course is a path's, first point to last (route.ts coursesOf) */
   current: number;
+  /** how far you see into the water, m (a Secchi depth; DEFAULT_VISIBILITY is the clear meadow river the water was drawn with) */
+  visibility: number;
   place: Place;
   sky: SkyConfig;
   time: number;
@@ -86,6 +90,12 @@ export function toConfig(raw: unknown): {
   const current = Number(c.current ?? 0);
   if (c.current !== undefined && !(Number.isFinite(current) && current >= 0))
     notes.push(`the current (${JSON.stringify(c.current)}) is not a number of m/s from 0: still water (0)`);
+  const visibility = Number(c.visibility ?? DEFAULT_VISIBILITY);
+  const visible = Number.isFinite(visibility) && visibility >= 0.2 && visibility <= 30;
+  if (c.visibility !== undefined && !visible)
+    notes.push(
+      `the water's visibility (${JSON.stringify(c.visibility)}) is not a number of metres from 0.2 to 30: used ${DEFAULT_VISIBILITY}`,
+    );
   const seed = Math.max(0, Math.floor(Number(c.seed ?? 0)) || 0);
   if (c.seed !== undefined && seed !== c.seed)
     notes.push(`the seed (${JSON.stringify(c.seed)}) is not a whole number from 0: used ${seed}`);
@@ -101,6 +111,7 @@ export function toConfig(raw: unknown): {
       land,
       sea: c.sea ?? 0,
       current: Number.isFinite(current) && current >= 0 ? current : 0,
+      visibility: visible ? visibility : DEFAULT_VISIBILITY,
       place: c.place ?? { distance: 0, angle: 0 },
       sky,
       time: w.time ?? 17.5, // the first terrain page's default time of day
@@ -125,6 +136,7 @@ export function scenePatch(raw: Record<string, unknown>): {
   if ('land' in raw) patch.land = c.land;
   if ('sea' in raw) patch.sea = c.sea;
   if ('current' in raw) patch.current = c.current;
+  if ('visibility' in raw) patch.visibility = c.visibility;
   if ('sky' in raw) patch.sky = c.sky;
   const when = raw['when'] !== null && typeof raw['when'] === 'object' ? (raw['when'] as Record<string, unknown>) : {};
   if ('time' in when) patch.time = c.time;

@@ -34,7 +34,7 @@ export type Page = {
   /** sets the parts of a config it holds (land, sea, sky, when, view), leaves the rest */
   setScene: (raw: Record<string, unknown>) => void;
   setSky: (sky: NonNullable<SkyConfig>) => void;
-  setLand: (patch: { land?: Land; sea?: number; seed?: number; current?: number }) => void;
+  setLand: (patch: { land?: Land; sea?: number; seed?: number; current?: number; visibility?: number }) => void;
   /** what the page has to say: errors (something failed) and notes (something was changed or done instead) */
   messages: () => { log: Entry[]; previous: Entry[] };
   /** the place and day of the sky */

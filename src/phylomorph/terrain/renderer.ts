@@ -1,5 +1,5 @@
 // The renderer as plain calls in the page (no worker). One vocabulary: eye, view, level, place; metres; -Z north.
-import { type Config, seeded, type View, widestFov } from './config.ts';
+import { type Config, DEFAULT_VISIBILITY, seeded, type View, widestFov } from './config.ts';
 
 export type Part = 'land' | 'sea' | 'seed' | 'place' | 'sky' | 'time' | 'journey';
 export type State = {
@@ -283,6 +283,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     frameBlock(gl).upload(frame); // the one block land, water, fall and veil read
     // with rain or snow the land goes to a target first, then to the canvas with the veil over it
     mesh.setWater(gov.knobs.water);
+    mesh.setVisibility(last?.visibility ?? DEFAULT_VISIBILITY);
     mesh.setCurrent(last?.current ?? 0, last?.land ?? []);
     if (seaShows && !above) passes.time('sim', () => mesh.simulate(t, gov.knobs.water)); // the water's surface, to this clock (its own targets: before the frame's is bound)
     const gs = grassOn ? grass.ease(gov.knobs.grass, t) : 0;
@@ -357,7 +358,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     changed = (
       [
         ['land', key !== landKey],
-        ['sea', config.sea !== l?.sea || config.current !== l?.current],
+        ['sea', config.sea !== l?.sea || config.current !== l?.current || config.visibility !== l?.visibility],
         ['seed', config.seed !== l?.seed],
         ['place', !samePlace(config.place, l?.place)],
         ['sky', config.sky !== l?.sky],

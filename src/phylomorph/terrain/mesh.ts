@@ -278,6 +278,7 @@ export function createMesh(
 
   let centre: [number, number] = [0, 0]; // the rings' and the levels' centre: under the eye, or from Above where it looks
   let grassS = 0;
+  let visibility = 16; // how far you see into the water, m (uVis)
   let waterS = 1; // the governor's knob for the water (waves.glsl uWater)
   let mirrorTex: WebGLTexture | null = null; // the water's mirror this frame (mirror.ts), or none
   let mirrorTexel = 1; // a texel of it, in screen pixels
@@ -355,6 +356,10 @@ export function createMesh(
       if (used === 0)
         note('the current is set, but the land has no followed path for the water to run along: still water');
     },
+    /** how far you see into the water, m */
+    setVisibility(v: number) {
+      visibility = v;
+    },
     setWater(s: number) {
       waterS = s;
     },
@@ -429,6 +434,7 @@ export function createMesh(
       gl.bindBuffer(gl.ARRAY_BUFFER, store);
       gl.enableVertexAttribArray(0);
       gl.uniform2f(uw('uOrg'), centre[0], centre[1]);
+      gl.uniform1f(uw('uVis'), visibility);
       const runs = visible(f, true);
       gl.activeTexture(gl.TEXTURE0 + AMB);
       gl.bindTexture(gl.TEXTURE_2D, skyTex.ambient);

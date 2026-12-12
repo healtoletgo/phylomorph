@@ -1499,6 +1499,7 @@
       ],
       "sea": -2.2,
       "current": 0,
+      "visibility": 16,
       "place": {
         "distance": 0,
         "angle": 0
@@ -1702,6 +1703,7 @@
       ],
       "sea": -100,
       "current": 0,
+      "visibility": 16,
       "place": {
         "distance": 0,
         "angle": 0
@@ -1785,6 +1787,7 @@
       ],
       "sea": 25,
       "current": 0,
+      "visibility": 16,
       "place": {
         "distance": 0,
         "angle": 0
@@ -1871,6 +1874,7 @@
       ],
       "sea": -100,
       "current": 0,
+      "visibility": 16,
       "place": {
         "distance": 0,
         "angle": 0
@@ -2092,6 +2096,7 @@
       ],
       "sea": -36,
       "current": 0,
+      "visibility": 16,
       "place": {
         "distance": 0,
         "angle": 0
@@ -2160,6 +2165,7 @@
       ],
       "sea": -36,
       "current": 0,
+      "visibility": 16,
       "place": {
         "distance": 0,
         "angle": 0
@@ -2202,6 +2208,7 @@
       ],
       "sea": 12,
       "current": 0,
+      "visibility": 16,
       "place": {
         "distance": 900,
         "angle": 0
@@ -2241,6 +2248,7 @@
       ],
       "sea": 5,
       "current": 0,
+      "visibility": 16,
       "place": {
         "distance": 0,
         "angle": 0
@@ -2278,6 +2286,7 @@
       ],
       "sea": 1,
       "current": 0,
+      "visibility": 16,
       "place": {
         "distance": 0,
         "angle": 0
@@ -2315,6 +2324,7 @@
       ],
       "sea": -36,
       "current": 0,
+      "visibility": 16,
       "place": {
         "distance": 0,
         "angle": 0
@@ -2403,6 +2413,7 @@
       ],
       "sea": -100,
       "current": 0,
+      "visibility": 16,
       "place": "lake 2",
       "sky": {
         "weather": "Clear",
@@ -2437,6 +2448,7 @@
       ],
       "sea": 0,
       "current": 0,
+      "visibility": 16,
       "place": {
         "distance": 850.5,
         "angle": 33
@@ -2524,6 +2536,7 @@
       ],
       "sea": -100,
       "current": 0,
+      "visibility": 16,
       "place": "lake 2",
       "sky": {
         "weather": "Clear",
@@ -2602,6 +2615,7 @@
       ],
       "sea": -100,
       "current": 0,
+      "visibility": 16,
       "place": {
         "distance": 0,
         "angle": 0

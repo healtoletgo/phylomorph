@@ -10,6 +10,7 @@ uniform vec4 uStarCam; // that target's camera: yaw, pitch, fov, aspect
 out vec4 o;
 uniform highp sampler2D uSim; // the water simulation's state: h, v, the slope x and z (sim.ts)
 uniform vec4 uSimWin; // its window: the corner x, z, the side (metres) and the texels a side
+uniform float uVis; // how far you see into the water, m (Secchi); 16 is the clear meadow river below
 uniform float uSimOn; // 1 when there is a simulation
 const float MIRROR_SLOPE = 0.4; // the share of the surface's slope that bends the reflection
 const float SIM_GAIN = 1.0; // the simulation's slope as it shows
@@ -194,8 +195,9 @@ void main() {
   // plus the dissolved and suspended matter of a clear meadow river (0.02, 0.03, 0.05, taking the blue first), and bb (1/m) the backscatter of its sediment, which gives the green-turquoise body.
   // Seen from above, an optically deep water returns R = 0.33 bb / (a + bb) of the light (Gordon), here as a reflectance of the light that falls on it (the sun the clouds let through, and the sky).
   vec3 skyAmb = texelFetch(uAmb, ivec2(0, 0), 0).rgb;
-  vec3 wa = vec3(0.32, 0.085, 0.060) + 0.35 * clamp(uRain * 1.2, 0.0, 0.8); // rain stirs the river up
-  vec3 bb = vec3(0.010, 0.017, 0.012);
+  float murk = 16.0 / uVis; // the dissolved and suspended matter and the sediment scale with the cloudiness (uVis); pure water's absorption does not
+  vec3 wa = vec3(0.30, 0.0565, 0.0105) + murk * vec3(0.02, 0.03, 0.05) + 0.35 * clamp(uRain * 1.2, 0.0, 0.8); // rain stirs the river up
+  vec3 bb = murk * vec3(0.010, 0.017, 0.012);
   vec3 rinf = 0.33 * bb / (wa + bb);
   rinf = mix(rinf, vec3(0.040, 0.045, 0.042), clamp(uRain * 1.2, 0.0, 0.8));
   vec3 eSun = uSunCol * 2.4 * max(uSun.y, 0.0) * cs * 0.7;
