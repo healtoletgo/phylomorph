@@ -96,6 +96,7 @@ precision highp int;
 precision highp sampler2D;
 const float PI = 3.14159265;
 const float DOM = ${DOMAIN}.0;
+const float WORLD_R = 50.0; // the world is a disc of this radius round the domain's middle: land and water both end at it (the outer water mesh reaches 50 m)
 const float GRID = ${GRID}.0;
 const int KR = ${KR};
 `;
@@ -248,10 +249,16 @@ float hitBed(vec3 ro, vec3 rd, float tmax, out vec3 cov, out vec3 n) {
   cov = vec3(0.0);
   n = vec3(0.0, 0.0, 1.0);
   float t = 0.0;
-  float pt = 0.0;
-  for (int i = 0; i < 220; i++) {
+  if (ro.z > 1.65) { // above the highest land: start where the ray comes down to it (none, when it climbs)
+    if (rd.z >= 0.0) return -1.0;
+    t = (ro.z - 1.65) / -rd.z;
+  }
+  float pt = t;
+  for (int i = 0; i < 400; i++) {
     vec3 p = ro + rd * t;
     if (t > tmax || (p.z > 1.65 && rd.z > 0.0)) return -1.0;
+    vec2 fromMid = p.xy - DOM * 0.5;
+    if (dot(fromMid, fromMid) > WORLD_R * WORLD_R && dot(fromMid, rd.xy) > 0.0) return -1.0; // past the world's edge, going out
     vec4 b = bedAt(p.xy);
     float g = p.z - b.x;
     if (g < 0.0) {
@@ -356,6 +363,7 @@ void main() {
   vec3 rd = V / dist;
   vec2 pp = P.xy;
   if (uOuter > 0.5 && pp.x > 0.0 && pp.x < DOM && pp.y > 0.0 && pp.y < DOM) discard;
+  if (length(pp - DOM * 0.5) > WORLD_R) discard; // past the world's edge
   if (uSea - bedAt(pp).x < 0.004) discard; // land
   vec3 cv;
   vec3 nv;
