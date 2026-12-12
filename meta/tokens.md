@@ -151,3 +151,6 @@
 | 2026-12-11 | builder | water sim: Manning body force replaces target relaxation | 57,992 | 9 calls |
 | 2026-12-11 | builder | water sim: hydraulic-jump diagnosis, shock viscosity + breaking drag | 81,144 | 35 calls |
 | 2026-12-11 | builder | water: rapids (vorticity, boils, less drag), run-up 4x, sharp reflection, phone mirror on | 78,977 | 13 calls |
+| 2026-12-11 | builder | water: Flow (m³/s) + Surge, inflow/outflow, wetting and drying, 256 m window, boulders; land passes read only what they reach | 264,673 | 91 calls |
+| 2026-12-11 | orin | review: Flow, Slope, Rocks, Surge words | 30,379 | 4 calls |
+| 2026-12-11 | orin | merge review: Flow | 46,065 | 6 calls |

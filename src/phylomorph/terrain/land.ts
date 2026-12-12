@@ -98,10 +98,7 @@ function drawRanges(st: Step, idx: number, salt = 0): Step {
 function instance(op: string, n: number): string {
   const text = SOURCES[op] ?? '';
   let out = text;
-  const names = [...text.matchAll(/^(?:float|vec2|vec3|vec4|uint|int|bool|void)\s+(\w+)\s*\(/gm)].map(
-    (m) => m[1] as string,
-  );
-  for (const f of names) out = out.replace(new RegExp(`\\b${f}\\b`, 'g'), `${f}_${n}`);
+  for (const f of definedIn(text)) out = out.replace(new RegExp(`\\b${f}\\b`, 'g'), `${f}_${n}`);
   return `#define uV u_${n}\n#define uSeed u_${n}[10]\n${out}\n#undef uV\n#undef uSeed\nfloat src_${n}(vec2 xz) { vec4 c = vec4(0.0); gR = 0.0; mainImage_${n}(c, xz * 0.5 + 0.5); if (xz == gXZ) gRelief += gR; return c.x; }\n`;
 }
 
@@ -182,7 +179,7 @@ const ball = (name: string, src: number, up: boolean, r: string) => `float ${nam
 
 /** the functions a piece of GLSL defines at the left margin */
 const definedIn = (text: string): string[] =>
-  [...text.matchAll(/^(?:float|vec2|vec3|vec4|uint|int|bool|void)\s+(\w+)\s*\(/gm)].map((m) => m[1] as string);
+  [...text.matchAll(/^(?:float|vec[234]|mat[234]|uint|int|bool|void)\s+(\w+)\s*\(/gm)].map((m) => m[1] as string);
 
 /** `texel`: the texel of the finest level that bakes the whole land; the levels finer than it add only the land's tail */
 export function compile(land: Land, texel = 1000 / 1024): Compiled {
@@ -666,8 +663,7 @@ export function compile(land: Land, texel = 1000 / 1024): Compiled {
   const reachable = (all: string[], entry: string): string[] => {
     const defs = new Map<string, number>();
     all.forEach((t, k) => {
-      for (const d of t.matchAll(/^(?:float|vec[234]|void|int|bool|mat[234])\s+(\w+)\s*\(/gm))
-        defs.set(d[1] as string, k);
+      for (const d of definedIn(t)) defs.set(d, k);
     });
     const wanted = new Set<number>();
     const todo = [defs.get(entry)];

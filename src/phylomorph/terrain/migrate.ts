@@ -388,7 +388,7 @@ function toV8(cfg: Obj, notes: Notes): Obj {
 
 /** the cross-section of the preset river's channel at the sea's level, m2: the bed 84 m wide (42 m either side of the course), the water 88 m wide at its surface (the walls rise 8 m over 8.4 m), 1.8 m deep
  * (the bed 4 m below the meadow, the sea 2.2 m below it): 1.8 x (84 + 88) / 2 = 155 m2. A speed in the old words times this is the flow */
-export const OLD_CROSS_SECTION = 155;
+const OLD_CROSS_SECTION = 155;
 
 // version 8 -> 9. The river's `current` (its speed, m/s) is its `flow` (m3/s, a gauge on the bank's reading): the speed over the cross-section of the Meadow's channel at the sea's level (OLD_CROSS_SECTION), the one
 // river the old current ran in. (A config with a current and no river keeps the flow, which has no water to run in, and says so when the page applies it.)

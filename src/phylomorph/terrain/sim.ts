@@ -323,7 +323,7 @@ export function createSim(gl: WebGL2RenderingContext, levels: WebGLTexture[], te
       if (fresh) {
         gl.uniform1f(us('uVin'), across > 0 ? flow / across : 0);
         const other = 1 - cur;
-        pass(2, cur, other); // (the first pass reads nothing it needs: the state starts at the current's flow)
+        pass(2, cur, other); // (the first pass reads nothing it needs: the state starts at the inflow's velocity)
         cur = other;
         fresh = false;
       }

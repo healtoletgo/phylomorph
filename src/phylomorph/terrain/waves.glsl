@@ -1,5 +1,5 @@
 // The sea's waves: the one wind's wave spectrum, summed from eight analytic waves (5 cm to 6.5 m), shared by the water's vertex stage (the height, near the eye) and its fragment stage (the slope, the normal).
-// Needs wind.glsl before it (WIND_DIR, windGust) and the frame block (uWind, uRain, uT, uCurrent...).
+// Needs wind.glsl before it (WIND_DIR, windGust) and the frame block (uWind, uRain, uT...).
 // The spectrum: a wave of wavelength L carries a slope amplitude A(U) up to the wind's fetch-limited peak, past which it fades (a wind of U m/s has grown waves of about 0.09 U^2 m);
 // short waves are saturated, so every octave carries about the same slope. U is the wind's speed in m/s (the frame's uWind is windCurve of it: U = 33 uWind^1.25), made rougher in the gusts' patches.
 // Each wave is as long as it is resolved: a wave the pixel's footprint cannot see is taken out of the slope and its variance is returned in `lost`, for the roughness of the reflection (Toksvig's idea,
