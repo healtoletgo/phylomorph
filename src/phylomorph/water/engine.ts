@@ -537,6 +537,7 @@ export function createEngine(canvas: HTMLCanvasElement) {
     hit,
     screenOf,
     clockTo,
+    currentAt,
     time: () => simT,
     size: () => [canvas.width, canvas.height] as const,
   };

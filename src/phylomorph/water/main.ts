@@ -401,10 +401,12 @@ try {
   const v = (config as Record<string, unknown>)['orbit'] as Record<string, unknown> | undefined;
   if (v) Object.assign(engine.cam, v); // a camera given in the address (yaw, pitch, dist, target): for pictures
 }
+let preview: Thing | null = null; // the thing being placed, shown at the pointer: in the world, never in the address
+const waterNow = (): WaterItem[] => (preview && 'w' in preview ? [...lab.water, preview.w] : lab.water);
 const worldNow = (): World => ({
   land: config.land,
   sea: config.sea,
-  waves: lab.water.flatMap((w, i): GenWave[] =>
+  waves: waterNow().flatMap((w, i): GenWave[] =>
     w.kind === 'wavemaker'
       ? [
           {
@@ -419,12 +421,12 @@ const worldNow = (): World => ({
         ]
       : [],
   ),
-  vortices: lab.water.flatMap((w): Vortex[] =>
+  vortices: waterNow().flatMap((w): Vortex[] =>
     isVortex(w)
       ? [{ distance: w.distance, angle: w.angle, circulation: w.circulation, rate: w.rate, radius: w.radius }]
       : [],
   ),
-  river: lab.water.flatMap((w, i): River[] => {
+  river: waterNow().flatMap((w, i): River[] => {
     const label = `${WATER_PRESETS[waterPresetOf(w)].label} ${i + 1}`;
     const b = { label, distance: w.distance, angle: w.angle };
     if (isSurface(w)) {
@@ -1330,6 +1332,18 @@ function formOf(t: Thing): HTMLElement {
           (v) => `${v.toFixed(0)}\u00b0`,
           false,
         );
+      if (w.kind === 'wave') {
+        const why = para('');
+        const showWhy = () => {
+          const [cx, cz] = centreOf(t);
+          why.textContent = hasCurrent(cx, cz)
+            ? ''
+            : 'Skew turns the crest from the current, and there is no current here: set Flow, or add a whirlpool';
+        };
+        showWhy();
+        syncs.push(showWhy);
+        f.append(why);
+      }
     } else {
       if (w.kind === 'whirlpool') {
         add(
@@ -1551,12 +1565,15 @@ const openAdd = () => {
     ],
     preview: (id) => {
       const [group, what] = id.split(':') as [string, string];
+      cancelAdd();
+      select(null);
+      openSync = null;
       adding = { group, ...(group === 'water' ? { preset: what } : { kind: what }) } as Adding;
       armed = null;
       shell.shut();
       notice('hint', 'Click the water to place it', { ms: 5000 });
     },
-    restore: () => {},
+    restore: cancelAdd,
     keep: () => {},
   });
 };
@@ -1567,23 +1584,39 @@ addBtn.setAttribute('aria-label', 'Add');
 addBtn.type = 'button';
 addBtn.onclick = openAdd;
 document.body.append(addBtn);
+/** the thing being added, as it would be at a place of the water (not yet in the lab) */
+function made(a: Adding, x: number, z: number): Thing {
+  const distance = Math.min(DOMAIN / 2, round(Math.hypot(x, z), 2));
+  const angle = round(((Math.atan2(z, x) * 180) / Math.PI + 360) % 360, 1);
+  return a.group === 'water'
+    ? { w: WATER_PRESETS[a.preset].make(distance, angle) }
+    : { o: newObject(a.kind, config.sea, distance, angle) };
+}
+/** the pointer is over the water while adding: the preview follows it */
+function showPreview(x: number, z: number): void {
+  if (!adding) return;
+  if (preview) setSpot(preview, x, z);
+  else preview = made(adding, x, z);
+  if ('w' in preview) changed(['water'], { current: isVortex(preview.w) });
+}
+/** Escape or another entry: the adding is dropped with its preview */
+function cancelAdd(): void {
+  const had = preview && 'w' in preview;
+  adding = null;
+  preview = null;
+  if (had) changed(['water'], { current: true });
+}
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && adding) cancelAdd();
+});
 /** a click on the water with something chosen to add */
 function place(x: number, z: number): void {
   const a = adding;
   if (!a) return;
-  adding = null;
-  const distance = Math.min(DOMAIN / 2, round(Math.hypot(x, z), 2));
-  const angle = round(((Math.atan2(z, x) * 180) / Math.PI + 360) % 360, 1);
-  let t: Thing;
-  if (a.group === 'water') {
-    const w = WATER_PRESETS[a.preset].make(distance, angle);
-    lab.water.push(w);
-    t = { w };
-  } else {
-    const o = newObject(a.kind, config.sea, distance, angle);
-    config = { ...config, land: addObject(config.land, o) };
-    t = { o };
-  }
+  const t = made(a, x, z);
+  cancelAdd();
+  if ('w' in t) lab.water.push(t.w);
+  else config = { ...config, land: addObject(config.land, t.o) };
   changed(['water', 'objects', 'land'], { land: 'o' in t, current: true });
   lists();
   const list = 'w' in t ? waterList : objectList;
@@ -1593,8 +1626,12 @@ function place(x: number, z: number): void {
 }
 
 // ---- selection, hover and handles: one pick function (a point of the water plane to a thing or a bank), used by hover, click and the grips
-type Pick = { t: Thing } | { bank: number };
+type Pick = { t: Thing; h?: Handle } | { bank: number };
 const same = (a: Thing, b: Thing) => ('w' in a && 'w' in b ? a.w === b.w : 'o' in a && 'o' in b && a.o === b.o);
+const hasCurrent = (x: number, z: number) => {
+  const [ux, uz] = engine.currentAt(x + DOMAIN / 2, z + DOMAIN / 2);
+  return Math.hypot(ux, uz) > 0.03;
+};
 const rad = (d: number) => (d * Math.PI) / 180;
 const deg = (r: number) => (r * 180) / Math.PI;
 const allThings = (): Thing[] => [...lab.water.map((w) => ({ w })), ...objectsNow().map((o) => ({ o }))];
@@ -1636,6 +1673,21 @@ function shapeOf(t: Thing): {
         z: cz,
         drag: (x, z) => (w.radius = clamp(Math.hypot(x - cx, z - cz), RADIUS_MIN, RADIUS_MAX)),
       });
+      if (w.kind === 'wave' && hasCurrent(cx, cz)) {
+        const [ux, uz] = engine.currentAt(cx + DOMAIN / 2, cz + DOMAIN / 2);
+        const base = Math.atan2(uz, ux);
+        const a = base + rad(w.skew ?? 0);
+        const r = w.radius + 0.5;
+        handles.push({
+          x: cx + r * Math.cos(a),
+          z: cz + r * Math.sin(a),
+          round: true,
+          drag: (x, z) => {
+            const d = deg(Math.atan2(z - cz, x - cx) - base);
+            w.skew = Math.round(clamp(((((d + 180) % 360) + 360) % 360) - 180, -75, 75));
+          },
+        });
+      }
       return { ring: [cx, cz, w.radius], handles };
     }
     if (isVortex(w)) {
@@ -1692,49 +1744,80 @@ function shapeOf(t: Thing): {
   handles.push({ x: cx + own.radius, z: cz, drag: (x, z) => (own.radius = clamp(Math.hypot(x - cx, z - cz), 0.1, 5)) });
   return { ring: [cx, cz, own.radius], handles };
 }
+const sameGrip = (a: Handle, b: Handle) => a.x === b.x && a.z === b.z;
 const toSegment = (x: number, z: number, a: [number, number], b: [number, number]) => {
   const ex = b[0] - a[0];
   const ez = b[1] - a[1];
   const k = clamp(((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez || 1), 0, 1);
   return Math.hypot(x - a[0] - ex * k, z - a[1] - ez * k);
 };
-/** the thing, or the bank, at a point of the water plane: the nearest thing within its reach, else a bank face within 1.5 m */
-function pick(x: number, z: number): Pick | null {
-  let best: Thing | null = null;
-  let bd = Infinity;
+/** the one pick, for hover, click and drag: the most specific thing under the pointer wins. 1 a grip or a grip line (a ring or a wall's edge) of any thing, within a few pixels, the nearest; 2 a thing whose area holds the pointer, the smallest; 3 a bank; 4 open space */
+function pickAt(px: number, py: number): Pick | null {
+  const toLine = (pts: [number, number][]) => {
+    const q = pts.map(([qx, qz]) => engine.screenOf(qx, qz));
+    let d = Infinity;
+    for (let i = 1; i < q.length; i++) {
+      const a = q[i - 1];
+      const b = q[i];
+      if (a && b) d = Math.min(d, toSegment(px, py, a as [number, number], b as [number, number]));
+    }
+    return d;
+  };
+  let near: { t: Thing; h?: Handle } | null = null;
+  let nd = Infinity;
   for (const t of allThings()) {
     const s = shapeOf(t);
-    const d = s.ring
-      ? Math.hypot(x - s.ring[0], z - s.ring[1]) - s.ring[2]
+    for (const h of s.handles) {
+      const q = engine.screenOf(h.x, h.z);
+      const d = q ? Math.hypot(q[0] - px, q[1] - py) : Infinity;
+      if (d < 12 && d < nd) {
+        nd = d;
+        near = { t, h };
+      }
+    }
+    const ring = s.ring;
+    const edge = ring
+      ? toLine(
+          Array.from({ length: 49 }, (_, n): [number, number] => [
+            ring[0] + ring[2] * Math.cos((n / 48) * 2 * Math.PI),
+            ring[1] + ring[2] * Math.sin((n / 48) * 2 * Math.PI),
+          ]),
+        )
       : s.line
-        ? toSegment(x, z, s.line[0], s.line[1]) - 0.4
+        ? toLine(s.line)
         : Infinity;
-    if (d <= 0.3 && d < bd) {
-      bd = d;
+    if (edge < 6 && edge + 3 < nd) {
+      nd = edge + 3; // a grip beats an edge that is as near
+      near = { t };
+    }
+  }
+  if (near) return near;
+  const hit = engine.hit(px, py);
+  if (!hit) return null;
+  const [wx, wz] = hit;
+  let best: Thing | null = null;
+  let area = Infinity;
+  for (const t of allThings()) {
+    const s = shapeOf(t);
+    const a = s.ring
+      ? Math.hypot(wx - s.ring[0], wz - s.ring[1]) <= s.ring[2]
+        ? Math.PI * s.ring[2] ** 2
+        : Infinity
+      : s.line && toSegment(wx, wz, s.line[0], s.line[1]) <= 0.4
+        ? Math.hypot(s.line[1][0] - s.line[0][0], s.line[1][1] - s.line[0][1]) * 0.8 + 0.5
+        : Infinity;
+    if (a < area) {
+      area = a;
       best = t;
     }
   }
   if (best) return { t: best };
   const b = basinNow();
   if (!b) return null;
-  const i = nearestSegment(b, x, z);
-  const s = b.segments[i];
-  return s && toSegment(x, z, s.a, s.b) <= (s.arm ? 3.5 : 1.5) ? { bank: i } : null;
+  const k = nearestSegment(b, wx, wz);
+  const sg = b.segments[k];
+  return sg && toSegment(wx, wz, sg.a, sg.b) <= (sg.arm ? 3.5 : 1.5) ? { bank: k } : null;
 }
-const grabAt = (px: number, py: number): Handle | null => {
-  if (!selected) return null;
-  let best: Handle | null = null;
-  let bd = 18;
-  for (const h of shapeOf(selected).handles) {
-    const s = engine.screenOf(h.x, h.z);
-    const d = s ? Math.hypot(s[0] - px, s[1] - py) : Infinity;
-    if (d < bd) {
-      bd = d;
-      best = h;
-    }
-  }
-  return best;
-};
 /** click on a pick: its detail page opens (a thing is selected and gets its grips; a bank shows its section in Basin) */
 function openPick(p: Pick): void {
   if ('t' in p) {
@@ -1805,9 +1888,25 @@ function drawSelection(): void {
     }
     if (s.line) stroke(s.line, alpha, wide);
   };
+  /** a grip: full when it is the selection's, faint when it is a preselection, brighter and larger when the pointer is on it */
+  const dot = (hd: Handle, alpha: number, weight: number, on = false) => {
+    const p = P(hd.x, hd.z);
+    if (!p) return;
+    g.shadowBlur = 0;
+    g.beginPath();
+    g.arc(p[0], p[1], (hd.round ? 6 : 7) * weight + (on ? 2 : 0), 0, 2 * Math.PI);
+    g.fillStyle = hd.round ? `rgba(120,200,255,${on ? 1 : alpha})` : `rgba(255,255,255,${on ? 1 : alpha})`;
+    g.fill();
+    g.lineWidth = 1.5 * weight;
+    g.strokeStyle = `rgba(0,0,0,${on ? 0.8 : 0.6 * alpha})`;
+    g.stroke();
+  };
   if (hovered && !(selected && 't' in hovered && same(hovered.t, selected))) {
-    if ('t' in hovered) outline(shapeOf(hovered.t), 0.35, 2);
-    else {
+    if ('t' in hovered) {
+      const s = shapeOf(hovered.t);
+      outline(s, 0.3, 1);
+      for (const hd of s.handles) dot(hd, 0.45, 0.7, !!hovered.h && sameGrip(hd, hovered.h));
+    } else {
       const s = basinNow()?.segments[hovered.bank];
       if (s) stroke([s.a, s.b], 0.35, 3);
     }
@@ -1816,21 +1915,12 @@ function drawSelection(): void {
     const s = basinNow()?.segments[selectedBank];
     if (s) stroke([s.a, s.b], 0.9, 3);
   }
-  if (selected) {
-    const s = shapeOf(selected);
+  const shown = selected ?? preview;
+  if (shown) {
+    const s = shapeOf(shown);
     outline(s, 0.9, 2);
-    for (const hd of s.handles) {
-      const p = P(hd.x, hd.z);
-      if (!p) continue;
-      g.shadowBlur = 0;
-      g.beginPath();
-      g.arc(p[0], p[1], hd.round ? 6 : 7, 0, 2 * Math.PI);
-      g.fillStyle = hd.round ? 'rgba(120,200,255,0.95)' : 'rgba(255,255,255,0.95)';
-      g.fill();
-      g.lineWidth = 1.5;
-      g.strokeStyle = 'rgba(0,0,0,0.6)';
-      g.stroke();
-    }
+    for (const hd of s.handles)
+      dot(hd, 0.95, 1, !!hovered && 't' in hovered && !!hovered.h && same(hovered.t, shown) && sameGrip(hd, hovered.h));
   }
 }
 
@@ -1892,10 +1982,11 @@ canvas.addEventListener('pointerdown', (e) => {
     downAt = performance.now();
     panMode = e.button === 2 || e.shiftKey;
   }
-  if (pointers.size === 1 && selected) {
-    const g = grabAt(e.clientX, e.clientY);
-    if (g) {
-      dragging = g;
+  if (pointers.size === 1 && !adding) {
+    const g = pickAt(e.clientX, e.clientY);
+    if (g && 't' in g && g.h) {
+      if (!(selected && same(selected, g.t))) openPick(g);
+      dragging = g.h;
       return;
     }
   }
@@ -1916,8 +2007,12 @@ canvas.addEventListener('pointermove', (e) => {
   if (!was) {
     if (e.pointerType === 'mouse') {
       const h = engine.hit(e.clientX, e.clientY);
-      hovered = h ? pick(h[0], h[1]) : null;
-      canvas.style.cursor = hovered || grabAt(e.clientX, e.clientY) ? 'pointer' : '';
+      if (adding) {
+        if (h) showPreview(h[0], h[1]);
+        return;
+      }
+      hovered = pickAt(e.clientX, e.clientY);
+      canvas.style.cursor = hovered ? 'pointer' : '';
     }
     return;
   }
@@ -1980,8 +2075,12 @@ const up = (e: PointerEvent) => {
     if (h) {
       if (adding) place(h[0], h[1]);
       else {
-        const p = pick(h[0], h[1]);
+        const p = pickAt(e.clientX, e.clientY);
         if (p) openPick(p);
+        else if (selected || selectedBank >= 0) {
+          select(null);
+          shell.up(); // the detail page closes; with none open the sheet stays where it was
+        }
       }
     } else if (adding) note('that click did not reach the water, so nothing was placed: click on the water');
   }

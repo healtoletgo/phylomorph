@@ -182,3 +182,4 @@
 | 2026-12-12 | builder | fillet review fixes: union at 0, OPS, budget, notes, keel beds | 122,303 | 55 calls |
 | 2026-12-12 | builder | stamps drive the wave field; noise octaves rotated; variance-preserving blend | 98,359 | 51 calls |
 | 2026-12-12 | builder | wind forces the wave field (travelling pressure, gusts) | 85,362 | 32 calls |
+| 2026-12-12 | builder | water lab: deselect, placement preview, skew grip, most-specific pick with hover preselection | 125,008 | 70 calls |
