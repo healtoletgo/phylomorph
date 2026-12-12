@@ -77,7 +77,7 @@ type VortexItem = {
   radius: number;
   how: 'mean' | 'over';
 };
-/** the river layer's kinds: a surface (swells, ridged by turbulence 0..1) and a drop (a step in the level, downstream along the current, or `along` degrees when there is none) */
+/** the river layer's kinds: a surface (swells, ridged by turbulence 0..1) and a drop (a step in the level, downstream along the current; with no current it is a crest with no step) */
 type SurfaceItem = {
   kind: 'surface';
   distance: number;
@@ -95,7 +95,6 @@ type DropItem = {
   radius: number;
   how: 'mean' | 'over';
   height: number;
-  along: number;
 };
 type WaterItem = WaveItem | VortexItem | SurfaceItem | DropItem;
 type WaterPreset = 'ripples' | 'wavetrain' | 'whirlpool' | 'boil' | 'calm' | 'turbulent' | 'standing' | 'cascade';
@@ -172,14 +171,17 @@ const WATER_PRESETS: Record<
   standing: {
     label: 'Standing wave',
     help: 'A low step in the level, across the current',
-    make: (distance, angle) => ({ kind: 'drop', distance, angle, radius: 3, how: 'mean', height: 0.15, along: 0 }),
+    make: (distance, angle) => ({ kind: 'drop', distance, angle, radius: 3, how: 'mean', height: 0.15 }),
   },
   cascade: {
     label: 'Cascade',
     help: 'A fall in the level, with a plunge pool and white water below',
-    make: (distance, angle) => ({ kind: 'drop', distance, angle, radius: 3, how: 'mean', height: 0.8, along: 0 }),
+    make: (distance, angle) => ({ kind: 'drop', distance, angle, radius: 3, how: 'mean', height: 0.8 }),
   },
 };
+/** the radius range of a surface, drop or vortex, m */
+const RADIUS_MIN = 0.5;
+const RADIUS_MAX = 12;
 const WATER_PRESET_IDS = Object.keys(WATER_PRESETS) as WaterPreset[];
 /** which preset an item reads as, by its numbers: a line wave is a wave train, a vortex that upwells more than it swirls a boil */
 const waterPresetOf = (w: WaterItem): WaterPreset =>
@@ -202,7 +204,7 @@ const KEYS: Record<WaterItem['kind'], string[]> = {
   wave: ['kind', 'distance', 'angle', 'period', 'height', 'pulse', 'length', 'along'],
   vortex: ['kind', 'distance', 'angle', 'circulation', 'rate', 'radius', 'how'],
   surface: ['kind', 'distance', 'angle', 'radius', 'how', 'amplitude', 'frequency', 'turbulence'],
-  drop: ['kind', 'distance', 'angle', 'radius', 'how', 'height', 'along'],
+  drop: ['kind', 'distance', 'angle', 'radius', 'how', 'height'],
 };
 const KIND_PRESET: Record<WaterItem['kind'], WaterPreset> = {
   wave: 'ripples',
@@ -270,8 +272,7 @@ function readLab(raw: Config): void {
         }
       }
       if (kind === 'vortex' && !hasHow)
-        (base as VortexItem).how =
-          (base as VortexItem).rate > Math.abs((base as VortexItem).circulation) ? 'mean' : 'over';
+        (base as VortexItem).how = (WATER_PRESETS[waterPresetOf(base)].make(0, 0) as VortexItem).how;
       lab.water.push(base);
     });
 }
@@ -348,10 +349,11 @@ try {
 const worldNow = (): World => ({
   land: config.land,
   sea: config.sea,
-  waves: lab.water.flatMap((w): GenWave[] =>
+  waves: lab.water.flatMap((w, i): GenWave[] =>
     w.kind === 'wave'
       ? [
           {
+            label: `${WATER_PRESETS[waterPresetOf(w)].label} ${i + 1}`,
             distance: w.distance,
             angle: w.angle,
             period: w.period,
@@ -382,8 +384,7 @@ const worldNow = (): World => ({
           turbulence: w.turbulence,
         },
       ];
-    if (w.kind === 'drop')
-      return [{ ...b, kind: 'drop', radius: w.radius, how: w.how, height: w.height, along: w.along }];
+    if (w.kind === 'drop') return [{ ...b, kind: 'drop', radius: w.radius, how: w.how, height: w.height }];
     if (w.kind === 'vortex')
       return [{ ...b, kind: 'vortex', radius: w.radius, how: w.how, circulation: w.circulation }];
     return [];
@@ -1039,16 +1040,6 @@ function formOf(t: Thing): HTMLElement {
         (v) => `${v.toFixed(2)} m`,
         false,
       );
-      add(
-        'Direction',
-        -180,
-        180,
-        1,
-        () => ((w.along + 540) % 360) - 180,
-        (v) => (w.along = (v + 360) % 360),
-        (v) => `${Math.round(v)}°`,
-        false,
-      );
     } else {
       add(
         'Strength',
@@ -1089,8 +1080,8 @@ function formOf(t: Thing): HTMLElement {
     if (w.kind === 'surface' || w.kind === 'drop')
       add(
         'Radius',
-        0.5,
-        12,
+        RADIUS_MIN,
+        RADIUS_MAX,
         0.1,
         () => w.radius,
         (v) => (w.radius = v),
@@ -1373,7 +1364,7 @@ function shapeOf(t: Thing): {
       handles.push({
         x: cx + w.radius,
         z: cz,
-        drag: (x, z) => (w.radius = clamp(Math.hypot(x - cx, z - cz), 0.5, 12)),
+        drag: (x, z) => (w.radius = clamp(Math.hypot(x - cx, z - cz), RADIUS_MIN, RADIUS_MAX)),
       });
       return { ring: [cx, cz, w.radius], handles };
     }

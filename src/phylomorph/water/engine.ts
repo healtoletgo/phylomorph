@@ -6,11 +6,12 @@ import type { Land } from '../terrain/language.ts';
 import { materialColours, materialWater } from '../terrain/materials.ts';
 import { complete, note, problem } from '../terrain/problems.ts';
 import { type Current, currentOf, type Vortex } from './current.ts';
-import { COARSE, DOMAIN, FS_ADV, FS_SKY, FS_STEP, FS_WATER, GRID, KR, VS_FULL, VS_WATER } from './glsl.ts';
+import { COARSE, DOMAIN, FS_ADV, FS_SKY, FS_STEP, FS_WATER, GEN_MAX, GRID, KR, VS_FULL, VS_WATER } from './glsl.ts';
 import { bedBaker, makeProgram } from './land.ts';
 
 /** a source of waves: a point (no `length`) or a line (`length` m along `along` degrees), by Terrain's place (distance, angle from the middle) */
 export type Wave = {
+  label?: string;
   distance: number;
   angle: number;
   period: number;
@@ -23,9 +24,12 @@ export type Wave = {
 type RiverBase = { label: string; distance: number; angle: number; radius: number; how: 'mean' | 'over' };
 export type River =
   | (RiverBase & { kind: 'surface'; amplitude: number; frequency: number; turbulence: number })
-  | (RiverBase & { kind: 'drop'; height: number; along: number })
+  | (RiverBase & { kind: 'drop'; height: number })
   | (RiverBase & { kind: 'vortex'; circulation: number });
 const RIVER_MAX = 32;
+/** a vortex's numbers, all from it: its disc is this many radii, and its twist (about its centre, in space and in time) grows with the size of its circulation */
+const VORTEX_DISC = 3;
+const VORTEX_TWIST = [0.3, 0.06] as const;
 export type World = {
   land: Land;
   sea: number;
@@ -189,6 +193,7 @@ export function createEngine(canvas: HTMLCanvasElement) {
   let dropGens: Wave[] = [];
   let curData: Float32Array = new Float32Array(COARSE * COARSE * 4);
   const saidRiver = new Set<string>();
+  const GENS = 'gens:';
   let currentOn = false;
   let simT = 0;
   let bedValid = false;
@@ -270,24 +275,32 @@ export function createEngine(canvas: HTMLCanvasElement) {
       const ang = (r.angle * Math.PI) / 180;
       const x = DOMAIN / 2 + r.distance * Math.cos(ang);
       const y = DOMAIN / 2 + r.distance * Math.sin(ang);
-      riverA.set([x, y, r.kind === 'vortex' ? 3 * r.radius : r.radius, r.how === 'over' ? 1 : 0], i * 4);
+      riverA.set([x, y, r.kind === 'vortex' ? VORTEX_DISC * r.radius : r.radius, r.how === 'over' ? 1 : 0], i * 4);
       if (r.kind === 'surface') riverB.set([0, r.amplitude, r.frequency, r.turbulence], i * 4);
       else if (r.kind === 'vortex') {
-        const sgn = r.circulation >= 0 ? 1 : -1;
-        riverB.set([2, 3 * sgn, 0.6 * sgn, 0], i * 4);
+        riverB.set([2, VORTEX_TWIST[0] * r.circulation, VORTEX_TWIST[1] * r.circulation, 0], i * 4);
       } else {
         const [ux, uy] = currentAt(x, y);
         const sp = Math.hypot(ux, uy);
-        const a = sp > 0.03 ? Math.atan2(uy, ux) : (r.along * Math.PI) / 180;
+        const flows = sp > 0.03;
+        const a = flows ? Math.atan2(uy, ux) : 0;
+        const m = `${r.label} has no current to fall along: set Flow, or add a whirlpool`;
+        if (flows) saidRiver.delete(m);
+        else if (!saidRiver.has(m)) {
+          saidRiver.add(m);
+          note(m);
+        }
         riverB.set([1, r.height, Math.cos(a), Math.sin(a)], i * 4);
-        dropGens.push({
-          distance: r.distance,
-          angle: r.angle,
-          period: 0.8,
-          height: 0.012 * r.height,
-          length: Math.min(2 * r.radius * 0.8, 8),
-          along: ((a + Math.PI / 2) * 180) / Math.PI,
-        });
+        if (flows)
+          dropGens.push({
+            label: r.label,
+            distance: r.distance,
+            angle: r.angle,
+            period: 0.8,
+            height: 0.012 * r.height,
+            length: Math.min(2 * r.radius * 0.8, 8),
+            along: ((a + Math.PI / 2) * 180) / Math.PI,
+          });
       }
     });
   }
@@ -322,14 +335,17 @@ export function createEngine(canvas: HTMLCanvasElement) {
     f1(pStep, 'uPump', 1.5);
     GL.uniform3fv(loc(pStep, 'uWater'), materialWater());
     const all = [...world.waves, ...dropGens];
-    if (all.length > 8 && !saidRiver.has('gens')) {
-      saidRiver.add('gens');
-      note(`the wave field has 8 sources; ${all.length - 8} of the waves and drops are left out`);
+    const out = all.slice(GEN_MAX).map((w) => w.label ?? 'a wave');
+    for (const k of [...saidRiver].filter((s) => s.startsWith(GENS)))
+      if (k !== GENS + out.join(', ')) saidRiver.delete(k);
+    if (out.length && !saidRiver.has(GENS + out.join(', '))) {
+      saidRiver.add(GENS + out.join(', '));
+      note(`the wave field has ${GEN_MAX} sources; these waves and drops are left out: ${out.join(', ')}`);
     }
-    const ws = all.slice(0, 8);
+    const ws = all.slice(0, GEN_MAX);
     i1(pStep, 'uNGen', ws.length);
-    const a = new Float32Array(32);
-    const b = new Float32Array(32);
+    const a = new Float32Array(GEN_MAX * 4);
+    const b = new Float32Array(GEN_MAX * 4);
     ws.forEach((w, i) => {
       const ang = (w.angle * Math.PI) / 180;
       a.set(

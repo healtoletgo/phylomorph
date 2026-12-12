@@ -7,6 +7,10 @@
 export const GRID = 512; // wave texels a side (about 10 cm each)
 export const DOMAIN = 50; // metres a side: the whole world (a disc of DOMAIN / 2 round its middle) is simulated
 export const KR = 6; // the kernel's radius, texels
+/** the wave field's sources (waves, and drops where there is a current) */
+export const GEN_MAX = 16;
+/** a whirlpool's own surface: amplitude, wavenumber, turbulence */
+const VORTEX_SURFACE: readonly [number, number, number] = [0.04, 2, 0.7];
 export const COARSE = 100; // the current's grid
 
 /** the painted sky dome: a picture on the dome and nothing more. Day gradient and sun, painted clouds, stars and moon by night; uSunDir and uMoonDir (z up), uClouds 0..1 */
@@ -138,8 +142,8 @@ uniform float uK0; // the wavenumber the depth factor is tuned to
 uniform float uPump; // how much a current over a slope raises the surface
 uniform vec3 uWater[4]; // per material (soil, rock, snow, grass): reflection, transmission, friction
 uniform int uNGen;
-uniform vec4 uGenA[8]; // x, y (m), angle (rad), length (m; 0 a point)
-uniform vec4 uGenB[8]; // period (s), height (m), pulse (1: a pulse each period, 0: a steady sine)
+uniform vec4 uGenA[${GEN_MAX}]; // x, y (m), angle (rad), length (m; 0 a point)
+uniform vec4 uGenB[${GEN_MAX}]; // period (s), height (m), pulse (1: a pulse each period, 0: a steady sine)
 out vec4 o;
 ${BIL}
 vec3 water(vec3 cov) { // the materials' terms, weighted by coverage; soil is the rest
@@ -193,7 +197,7 @@ void main() {
       texelFetch(uBed, clamp(ip + ivec2(0, 1), 0, m), 0).x - texelFetch(uBed, clamp(ip - ivec2(0, 1), 0, m), 0).x) / (2.0 * dx);
     hn += uDt * uDt * uPump * (-dot(u, gb)); // the current over a rising bed lifts the surface (u . grad bed)
   }
-  for (int g = 0; g < 8; g++) {
+  for (int g = 0; g < ${GEN_MAX}; g++) {
     if (g >= uNGen) break;
     vec4 a = uGenA[g];
     vec4 b = uGenB[g];
@@ -363,9 +367,9 @@ vec3 riverItem(int i, vec2 p, vec2 u) {
   float f = 0.0;
   float s = 0.0;
   if (b.x < 0.5 || b.x > 1.5) { // a surface, or a whirlpool's own surface twisted about its centre
-    float amp = 0.04;
-    float k = 2.0;
-    float turb = 0.7;
+    float amp = ${VORTEX_SURFACE[0].toFixed(2)};
+    float k = ${VORTEX_SURFACE[1].toFixed(2)};
+    float turb = ${VORTEX_SURFACE[2].toFixed(2)};
     vec2 q = p;
     if (b.x < 0.5) {
       amp = b.y;
@@ -383,11 +387,12 @@ vec3 riverItem(int i, vec2 p, vec2 u) {
     s = turb * smoothstep(0.35, 0.85, rd);
   } else { // a drop: +h/2 upstream, -h/2 downstream, a plunge pool and white water below it
     float h = b.y;
+    float flows = step(0.5, length(b.zw)); // with no current there is no step, only the crest
     float x = dot(r, b.zw);
     float eps = 0.15 + 0.15 * h;
     float down = smoothstep(-eps, eps, x);
     float pc = (x - 0.6 - h) / (0.5 + 0.6 * h);
-    f = h * (0.5 - down) - 0.35 * h * exp(-pc * pc) * down;
+    f = flows * (h * (0.5 - down) - 0.35 * h * exp(-pc * pc) * down);
     float strength = 1.0 - exp(-h / 0.3);
     float crest = exp(-x * x / (1.5 * eps * eps));
     float wake = smoothstep(-eps, 0.5 * eps, x) * exp(-max(x, 0.0) / (0.6 + 2.0 * h));
@@ -395,6 +400,8 @@ vec3 riverItem(int i, vec2 p, vec2 u) {
   }
   return al * vec3(f, s, 1.0);
 }
+// the river layer eases out to the shore: 0 at the waterline, 1 from a quarter metre of depth
+float depthFade(float depth) { return smoothstep(0.02, 0.25, depth); }
 // (height, white water) of the river layer at p
 vec2 river(vec2 p) {
   vec2 u = bil(uVel, ${COARSE}.0, p).xy;
@@ -434,7 +441,7 @@ void main() {
   h *= uGain * clamp(pow(0.5 / d, 0.25), 1.0, 2.0); // Green's law: a wave grows as the water shoals
   h += bil(uVel, ${COARSE}.0, p).z * inside;
   float depth = uSea - bil(uBed, GRID, p).x;
-  h += river(p).x * smoothstep(0.02, 0.25, depth) * inside; // the river layer's shape, easing out to the shore
+  h += river(p).x * depthFade(depth) * inside; // the river layer's shape, easing out to the shore
   h = max(h, -0.9 * max(depth, 0.0)); // the surface never goes below the bed: a whirlpool's dip is as deep as the water, no deeper
   vP = vec3(p, uSea + h);
   gl_Position = uVP * vec4(vP, 1.0);
@@ -468,7 +475,7 @@ void main() {
   float sx = (bil(uVel, ${COARSE}.0, pp + vec2(e, 0.0)).z - bil(uVel, ${COARSE}.0, pp - vec2(e, 0.0)).z) / (2.0 * e);
   float sy = (bil(uVel, ${COARSE}.0, pp + vec2(0.0, e)).z - bil(uVel, ${COARSE}.0, pp - vec2(0.0, e)).z) / (2.0 * e);
   // the river layer: its slope, and its white water (the items' s, or where the wave field broke), broken by noise the current carries
-  float fade = smoothstep(0.02, 0.25, uSea - bedAt(pp).x);
+  float fade = depthFade(uSea - bedAt(pp).x);
   vec2 rv = river(pp);
   float rgx = (river(pp + vec2(e, 0.0)).x - rv.x) / e * fade;
   float rgy = (river(pp + vec2(0.0, e)).x - rv.x) / e * fade;
