@@ -9,31 +9,45 @@ uniform sampler2D uStars; // the sky's stars as drawn this frame, at its target'
 uniform vec4 uStarCam; // that target's camera: yaw, pitch, fov, aspect
 uniform vec4 uMoon; // the moon: its direction in the sky's frame (x east, y up, z north) and how much of its light there is (0 when it is down)
 out vec4 o;
-uniform highp sampler2D uSim; // the water simulation's state: h, v, the slope x and z (sim.ts)
+uniform highp sampler2D uSim; // the water simulation's state: h, u, w (sim.ts)
 uniform vec4 uSimWin; // its window: the corner x, z, the side (metres) and the texels a side
 uniform float uVis; // how far you see into the water, m (Secchi); 16 is the clear meadow river below
-uniform highp sampler2D uGround; // the ground under the window: depth, the current's x and z (m/s)
 uniform float uSimOn; // 1 when there is a simulation
 const float MIRROR_SLOPE = 0.4; // the share of the surface's slope that bends the reflection
 const float SIM_GAIN = 1.0; // the simulation's slope as it shows
 uniform sampler2D uMirror; // the land as the water mirrors it (mirror.ts): the view from the eye's image below the sea, premultiplied by the land's cover (alpha 1), at a fraction of the screen's pixels
 uniform vec4 uMirrorOn; // 1 when there is a mirror; its view's scale relative to the screen's; a texel of it in screen pixels
 
-// the simulation's slope at xz: a cubic B-spline of its texels (C2: the surface's tilt changes smoothly across a texel, where a bilinear read of the slopes leaves a crease at every texel's edge,
-// which the reflection shows as scales)
+// the simulation's slope at xz: the gradient of a cubic B-spline of its heights (C2 surface, C1 tilt: a bilinear read of per-texel slopes leaves a crease at every texel's edge, which the reflection shows as scales)
 vec2 simSlope(vec2 xz, float texel, int n) {
   vec2 q = (xz - uSimWin.xy) / texel - 0.5, f = fract(q), f2 = f * f, f3 = f2 * f;
   ivec2 b = ivec2(floor(q)), hi = ivec2(n - 1);
   vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0, w1 = (3.0 * f3 - 6.0 * f2 + 4.0) / 6.0, w2 = (-3.0 * f3 + 3.0 * f2 + 3.0 * f + 1.0) / 6.0, w3 = f3 / 6.0;
+  vec2 d0 = -(1.0 - f) * (1.0 - f) * 0.5, d1 = (9.0 * f2 - 12.0 * f) / 6.0, d2 = (-9.0 * f2 + 6.0 * f + 3.0) / 6.0, d3 = f2 * 0.5; // (their derivatives by f)
   vec2 acc = vec2(0.0);
   for (int j = 0; j < 4; j++) {
     float wy = j == 0 ? w0.y : j == 1 ? w1.y : j == 2 ? w2.y : w3.y;
+    float dy = j == 0 ? d0.y : j == 1 ? d1.y : j == 2 ? d2.y : d3.y;
     for (int i = 0; i < 4; i++) {
       float wx = i == 0 ? w0.x : i == 1 ? w1.x : i == 2 ? w2.x : w3.x;
-      acc += texelFetch(uSim, clamp(b + ivec2(i - 1, j - 1), ivec2(0), hi), 0).zw * (wx * wy);
+      float dx = i == 0 ? d0.x : i == 1 ? d1.x : i == 2 ? d2.x : d3.x;
+      float h = texelFetch(uSim, clamp(b + ivec2(i - 1, j - 1), ivec2(0), hi), 0).x;
+      acc += h * vec2(dx * wy, wx * dy);
     }
   }
-  return acc;
+  return acc / texel;
+}
+// the simulation's velocity at xz (m/s): a bilinear read of the faces' velocities, u across the east faces and w across the north faces
+vec2 simVelocity(vec2 xz, float texel, int n) {
+  vec2 pos = (xz - uSimWin.xy) / texel, hi = vec2(n - 1);
+  vec2 qu = pos - vec2(1.0, 0.5), qw = pos - vec2(0.5, 1.0);
+  vec2 bu = floor(qu), fu = qu - bu, bw = floor(qw), fw = qw - bw;
+  ivec2 iu = ivec2(bu), iw = ivec2(bw), mx = ivec2(n - 1);
+  float u00 = texelFetch(uSim, clamp(iu, ivec2(0), mx), 0).y, u10 = texelFetch(uSim, clamp(iu + ivec2(1, 0), ivec2(0), mx), 0).y;
+  float u01 = texelFetch(uSim, clamp(iu + ivec2(0, 1), ivec2(0), mx), 0).y, u11 = texelFetch(uSim, clamp(iu + ivec2(1, 1), ivec2(0), mx), 0).y;
+  float w00 = texelFetch(uSim, clamp(iw, ivec2(0), mx), 0).z, w10 = texelFetch(uSim, clamp(iw + ivec2(1, 0), ivec2(0), mx), 0).z;
+  float w01 = texelFetch(uSim, clamp(iw + ivec2(0, 1), ivec2(0), mx), 0).z, w11 = texelFetch(uSim, clamp(iw + ivec2(1, 1), ivec2(0), mx), 0).z;
+  return vec2(mix(mix(u00, u10, fu.x), mix(u01, u11, fu.x), fu.y), mix(mix(w00, w10, fw.x), mix(w01, w11, fw.x), fw.y));
 }
 
 vec2 waveSlope(vec2 p, vec2 k, float a, float w, float t) { return a * k * cos(dot(k, p) - w * t); }
@@ -67,7 +81,7 @@ vec2 vnoiseGrad(vec2 p) {
 
 // Capillary ripples: octaves of value noise stretched across the wind, drifting downwind; the slope by differences. Each octave is shown only as far as the pixel's footprint (metres) resolves it,
 // and an octave that is not shown costs nothing (far water makes none of them)
-vec2 gFlow = vec2(0.0); // the current here, m/s (set in main from the ground): the ripples are carried along it and drawn out into streaks
+vec2 gFlow = vec2(0.0); // the water's velocity here, m/s (set in main from the simulation): the ripples are carried along it and drawn out into streaks
 vec2 ripples(vec2 p, float t, vec2 wdir, vec2 wperp, float fpm, float amp, out float lost) {
   vec2 s = vec2(0.0);
   float size = 0.4;
@@ -156,10 +170,7 @@ void main() {
   vec2 wperp = vec2(-wdir.y, wdir.x);
   float depth = max(-vA, 0.0); // how deep the water is here (the land's height under it, from the vertices: vA)
 
-  if (uSimOn > 0.5) { // the current here, from the ground under the simulation's window
-    ivec2 gi = clamp(ivec2((xz - uSimWin.xy) / (uSimWin.z / uSimWin.w)), ivec2(0), ivec2(int(uSimWin.w) - 1));
-    gFlow = texelFetch(uGround, gi, 0).yz;
-  }
+  if (uSimOn > 0.5) gFlow = simVelocity(xz, uSimWin.z / uSimWin.w, int(uSimWin.w)); // the water's velocity here, from the simulation (it runs round the bends and in eddies)
   // the wind's roughness
   float windy = smoothstep(0.0, 0.25, uWind);
   float U = seaSpeed(gust); // the wind's speed here, m/s: the waves' spectrum (waves.glsl)

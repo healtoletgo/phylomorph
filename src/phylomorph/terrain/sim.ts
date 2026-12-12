@@ -1,7 +1,11 @@
-// The water's surface, simulated: a heightfield wave equation on the GPU (sim.step.glsl, after Evan Wallace's WebGL Water, MIT; see LICENSES.md) in a square window of texels centred on the eye
-// and moving with it in whole texels (the state is read at the shifted texel, so a wave stays where it is in the world as the window moves). The ground under the window (depth, current) is baked
-// into a second texture whenever the window moves or the land changes (sim.terrain.glsl): the banks are its walls, its depth sets the wave speed, its current carries the ripples.
+// The water's surface, simulated: the shallow-water equations on the GPU (sim.step.glsl; a staggered grid of height and the two velocities, after the idea of Chentanez and Muller 2010) in a square window of
+// texels centred on the water in view and moving with it in whole texels (the state is read at the shifted texel, so a wave and an eddy stay where they are in the world as the window moves). The ground
+// under the window (depth, and the current the course gives) is baked into a second texture whenever the window moves or the land changes (sim.terrain.glsl): the banks are its walls, its depth sets the
+// wave speed, and its current is the TARGET the velocity relaxes toward (the flow's own structure, its eddies and boils, comes of the banks, bends and shallows).
 // Steps are fixed (the shape's `hz` a second) and counted from the clock, so the same clock gives the same water at any frame rate, and under a pinned clock the same frames.
+// The lab (a fixed look at the river's bend nearest the middle, 82 m at 265 degrees; wind 30, current 5; the default land): npm run shot -- terrain/index.html --pre "window.__pin=0;localStorage.setItem('terrain.hint','1');"
+//   --js "window.__current(5);window.__sky({weather:{cloudCover:0.3,windSpeed:30,visibility:300}});window.__time(14);window.__view({yaw:0,pitch:-9});window.__clock(T)" (T seconds: frames 0.5 s apart), --size 1000x640 or --phone.
+// As an address: #c= the default land's config (lands.ts MEADOW_PRESET) with current 5, sky.weather.windSpeed 30, place {distance:0,angle:0}, view {yaw:0,pitch:-9}.
 
 import { FRAME_GLSL, frameBlock } from './frame.ts';
 import { FULLSCREEN, locations, program } from './gl.ts';
@@ -49,6 +53,7 @@ export function createSim(gl: WebGL2RenderingContext, levels: WebGLTexture[], te
   let corner: [number, number] = [0, 0];
   let current = 0;
   let courseN = 0;
+  let fresh = true; // the state is to be started at the current's own flow
   let course: Float32Array | null = null;
   let steps = 0; // steps run in all (a read for checks)
 
@@ -106,6 +111,7 @@ export function createSim(gl: WebGL2RenderingContext, levels: WebGLTexture[], te
     groundDirty = true;
     done = null;
     cur = 0;
+    fresh = true;
     for (const t of state) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo);
       gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]);
@@ -122,7 +128,7 @@ export function createSim(gl: WebGL2RenderingContext, levels: WebGLTexture[], te
     window(): [number, number, number, number] | null {
       return ok && state && cell ? [corner[0], corner[1], SIM_EXTENT, n] : null;
     },
-    /** the state's texture (h, v, slope x, slope z) */
+    /** the state's texture (h, u, w: the height at a cell's centre, the velocity across its east and its north faces) */
     get texture(): WebGLTexture | null {
       return state ? (state[cur] as Target).tex : null;
     },
@@ -143,12 +149,16 @@ export function createSim(gl: WebGL2RenderingContext, levels: WebGLTexture[], te
       let sum = 0;
       let maxH = 0;
       let wet = 0;
-      for (let i = 0; i < n * n; i++) {
-        const gx = px[4 * i + 2] as number;
-        const gz = px[4 * i + 3] as number;
-        sum += gx * gx + gz * gz;
-        maxH = Math.max(maxH, Math.abs(px[4 * i] as number));
-        if (px[4 * i + 2] !== 0 || px[4 * i + 3] !== 0 || px[4 * i] !== 0) wet++;
+      for (let y = 0; y < n; y++) {
+        for (let x = 0; x < n; x++) {
+          const i = y * n + x;
+          const h = px[4 * i] as number;
+          const hx = x + 1 < n ? (px[4 * (i + 1)] as number) : h;
+          const hn = y + 1 < n ? (px[4 * (i + n)] as number) : h;
+          sum += ((hx - h) / texel) ** 2 + ((hn - h) / texel) ** 2;
+          maxH = Math.max(maxH, Math.abs(h));
+          if (h !== 0 || px[4 * i + 1] !== 0 || px[4 * i + 2] !== 0) wet++;
+        }
       }
       return { slope: Math.sqrt(sum / (n * n)), maxH, wet: wet / (n * n) };
     },
@@ -162,7 +172,10 @@ export function createSim(gl: WebGL2RenderingContext, levels: WebGLTexture[], te
       current = v;
       course = points;
       courseN = count;
-      if (!same) groundDirty = true;
+      if (!same) {
+        groundDirty = true;
+        fresh = true; // the target changed: the water is started again at the new flow (a flow still at the old one would heap up the water against the new target)
+      }
     },
     /** advances the water to the clock `t` (seconds): the window to the whole texel under `focus` (the water in view: it is not always under the eye), the ground read by the levels centred on `centre`, then the steps due */
     advance(t: number, centre: [number, number], water: number, focus: [number, number] = centre) {
@@ -210,19 +223,34 @@ export function createSim(gl: WebGL2RenderingContext, levels: WebGLTexture[], te
       gl.uniform1f(us('uDt'), 1 / hz);
       gl.uniform2f(us('uWin'), now.x, now.z);
       gl.uniform1i(us('uN'), n);
-      gl.uniform1i(us('uFlow'), courseN > 0 && current > 0 ? 1 : 0);
+      gl.uniform1f(us('uCurrent'), courseN > 0 ? current : 0);
       gl.activeTexture(gl.TEXTURE0 + GROUND_UNIT);
       gl.bindTexture(gl.TEXTURE_2D, ground.tex);
+      /** one pass of the step: reads the state `from`, writes `to` */
+      const st = state;
+      const pass = (which: number, from: number, to: number) => {
+        gl.uniform1i(us('uPass'), which);
+        gl.activeTexture(gl.TEXTURE0 + SIM_UNIT);
+        gl.bindTexture(gl.TEXTURE_2D, (st[from] as Target).tex);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, (st[to] as Target).fbo);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      };
+      gl.uniform2i(us('uShift'), 0, 0);
+      gl.uniform1i(us('uStep'), 0);
+      if (fresh) {
+        const other = 1 - cur;
+        pass(2, cur, other); // (the first pass reads nothing it needs: the state starts at the current's flow)
+        cur = other;
+        fresh = false;
+      }
       const runs = Math.max(due.run, shift[0] !== 0 || shift[1] !== 0 ? 1 : 0); // a move is made even when no step is due
       for (let i = 0; i < runs; i++) {
         gl.uniform2i(us('uShift'), i === 0 ? shift[0] : 0, i === 0 ? shift[1] : 0);
         gl.uniform1i(us('uStep'), (due.done - due.run + i + 1) & 0xfffff);
-        gl.activeTexture(gl.TEXTURE0 + SIM_UNIT);
-        gl.bindTexture(gl.TEXTURE_2D, (state[cur] as Target).tex);
         const next = 1 - cur;
-        gl.bindFramebuffer(gl.FRAMEBUFFER, (state[next] as Target).fbo);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
-        cur = next;
+        pass(0, cur, next); // the velocities (the shifted read)
+        gl.uniform2i(us('uShift'), 0, 0);
+        pass(1, next, cur); // the heights, back into the first
         steps++;
       }
       cell = [now.cx, now.cz];

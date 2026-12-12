@@ -9,7 +9,7 @@ export const MAX_CATCH_UP = 30;
 export function simShape(water: number): { n: number; hz: number } {
   if (water >= 0.7) return { n: 256, hz: 60 };
   if (water >= 0.45) return { n: 192, hz: 30 };
-  return { n: 128, hz: 15 }; // (a texel of 0.75 m and a wave speed of at most 3 m/s: a step of 1/15 s is stable, and a phone does 15 steps a second with ease)
+  return { n: 128, hz: 20 }; // (a texel of 0.75 m, a wave speed of at most 3.1 m/s and a current of 5: a step of 1/20 s keeps (c + v) dt / dx under 0.55, where the forward-backward scheme holds; a phone does 20 two-pass steps a second with ease)
 }
 
 /** the steps to run to reach clock `t` (seconds) from `done` steps: how many, and the count after; a clock that went back (a pinned one set earlier) or a long gap resyncs without running them */

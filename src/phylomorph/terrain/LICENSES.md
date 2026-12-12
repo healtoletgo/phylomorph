@@ -26,7 +26,7 @@ fog bend or polarizer.
 
 ## the water's surface simulation (sim.ts, sim.step.glsl)
 
-The heightfield wave equation (each texel's velocity pulled toward its neighbours' height, damped, carrying the height; drops added as raised-cosine bumps) is ported from Evan Wallace's WebGL Water
+Nothing of Evan Wallace's WebGL Water (https://github.com/evanw/webgl-water, MIT, (c) 2011) remains in the step: the earlier heightfield wave equation was ported from it, and the shallow-water flow (sim.step.glsl) replaced it, written from the idea of Chentanez and Muller 2010. Kept from the earlier work: the window that follows the view and the raised-cosine drops.
 (https://github.com/evanw/webgl-water, `water.js`), (c) 2011 Evan Wallace, "Released under the MIT license" (the licence is stated in that file's header; the repository has no separate LICENSE file). Changed: the
 pull is weighted by the shallow-water wave speed squared (depth), a face to land has none (a wall), the surface is carried by the current (semi-Lagrangian, cubic), forced by the wind's gusts, a downwind push and rain,
 run in a window that moves with the eye, and read as a slope by the sea's shader. The sea of the old page (above) still gives the Fresnel mix and the wave constants.

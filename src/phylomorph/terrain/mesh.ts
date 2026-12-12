@@ -16,7 +16,7 @@ import { note, problem } from './problems.ts';
 import resolved from './resolved.glsl';
 import { coursesOf } from './route.ts';
 import { FAR_FROM, shadeRes } from './shade.ts';
-import { createSim, GROUND_UNIT, SIM_UNIT } from './sim.ts';
+import { createSim, SIM_UNIT } from './sim.ts';
 import { basics, noise, stars } from './sky/shader.ts';
 import { SHADOW_UNIT } from './sky/shadow.ts';
 import waterFrag from './water.frag.glsl';
@@ -274,7 +274,6 @@ export function createMesh(
   gl.uniform1i(uw('u_noise'), 12);
   gl.uniform1i(uw('uStars'), 13);
   gl.uniform1i(uw('uSim'), SIM_UNIT);
-  gl.uniform1i(uw('uGround'), GROUND_UNIT);
   gl.uniform1i(uw('uMirror'), MIRROR_UNIT);
   gl.uniform1f(uw('uRmax'), R_MAX);
 
@@ -460,8 +459,6 @@ export function createMesh(
         gl.activeTexture(gl.TEXTURE0 + SIM_UNIT);
         gl.bindTexture(gl.TEXTURE_2D, sim.texture);
         gl.uniform4fv(uw('uSimWin'), win);
-        gl.activeTexture(gl.TEXTURE0 + GROUND_UNIT);
-        gl.bindTexture(gl.TEXTURE_2D, sim.groundTexture);
       }
       gl.uniformMatrix3fv(uw('u_toEq'), false, skyTex.horizon); // the sky's turn: the water's stars and band in the celestial frame
       gl.activeTexture(gl.TEXTURE0);

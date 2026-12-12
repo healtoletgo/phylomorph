@@ -25,7 +25,8 @@ vec2 flowAt(vec2 p) {
 void main() {
   vec2 xz = uWin + gl_FragCoord.xy * uTexel; // gl_FragCoord is the texel's centre (x + 0.5)
   float depth = uSea - Hat(xz, uTexel);
-  vec2 fv = uCurrent > 0.0 ? flowAt(xz) : vec2(0.0);
+  vec2 fv = vec2(0.0); // (the direction averaged over 12 m: the nearest course flips at a seam, and a flow that flips in a texel is a shock the water heaps up at)
+  if (uCurrent > 0.0) { for (int i = 0; i < 8; i++) { float a = 0.785398 * float(i); fv += flowAt(xz + 6.0 * vec2(cos(a), sin(a))); } fv = fv / 8.0; }
   float prof = 0.15 + 0.85 * (1.0 - pow(1.0 - clamp(depth / 1.5, 0.0, 1.0), 2.0)); // slow where it is shallow (the bank holds the water back), fastest in the deep middle
   o = vec4(depth, fv * prof, 1.0);
 }

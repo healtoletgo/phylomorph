@@ -1,113 +1,210 @@
-// One step of the water's surface: a heightfield wave equation on a window of texels (the state: height h, velocity v, and the surface's slope gx, gz), after Evan Wallace's WebGL Water
-// (https://github.com/evanw/webgl-water, MIT, (c) 2011 Evan Wallace): there, each texel's velocity moves toward its neighbours' average height, is damped a little, and carries the height along.
-// Here the pull toward each neighbour is the wave speed squared at their face, c^2 = g depth (capped), which is the shallow-water equation: waves slow and bend where the water is shallow, and a face
-// to land has no pull at all: the bank is a wall, the waves reflect from it and cross. The current carries the surface (semi-Lagrangian, a cubic read, so the ripples keep their sharpness). The one wind
-// forces it: random drops in the window, denser and stronger in its gusts, and a push downwind; rain adds its own small drops. Every number it draws is a hash of the step and the drop: the same steps, the same water.
-// Needs the frame block and wind.glsl (windGust) before it.
-uniform highp sampler2D uS; // the last state: h, v, gx, gz
+// One step of the water's surface: the shallow-water equations on a window of texels, staggered as Chentanez and Muller's large-water scheme is (2010, "Real-time simulation of large bodies of water with
+// small scale details"; written here from its idea): the texel (i, j) holds the height h of the water's surface above the sea at the cell's centre, the velocity u across the cell's east face and the velocity w
+// across its north face (m/s, depth-averaged; w runs along the world's z). A step is two passes, as the scheme is forward-backward:
+//   pass 0, the velocities: carried by themselves (semi-Lagrangian, with a MacCormack correction held between the neighbours' range, so an eddy stays sharp and cannot overshoot), pushed down the height's
+//     slope (gravity), relaxed toward the current the ground bakes (sim.terrain.glsl: a target, not the velocity: the banks, bends and shallows make the flow's own structure of it), slowed by the bed
+//     (Manning) and by a wall beside them, pushed by the wind's stress (its gusts), thrown outward by the boils, and eased where a wave grows steep (it breaks);
+//   pass 1, the heights: from the divergence of the flow's depth times velocity, less the same of the target flow (so the target is a state of rest), the depth taken upwind and limited, the outflow of a
+//     nearly dry cell clamped; the wind's chop, the rain and the boils bump it. A face to land carries nothing. Land holds the mean height of the water beside it (for the shore's vertices);
+//   pass 2 starts the water: the current as it would flow, the surface level.
+// The window's edge is open: beyond it the water is at the current's own velocity and level, the relaxation grows stiff there and the height is damped, so nothing bounces back off the window. Every number
+// drawn is a hash of the step and the drop: the same steps, the same water. Needs the frame block and wind.glsl (windGust, uWind) before it.
+uniform highp sampler2D uS; // the last state: h, u, w
 uniform highp sampler2D uGround; // the ground: depth, current x, z (sim.terrain.glsl)
-uniform ivec2 uShift; // the window's move since the last step, texels
+uniform ivec2 uShift; // the window's move since the last step, texels (pass 0)
 uniform float uTexel, uDt; // a texel (m); a step (s)
 uniform vec2 uWin; // the window's corner, metres
-uniform int uN, uStep; // texels a side; the step's number (from the clock)
-uniform bool uFlow;
+uniform int uN, uStep, uPass; // texels a side; the step's number (from the clock); which pass
+uniform float uCurrent; // the current's speed, m/s (the boils' share of the drops)
 out vec4 o;
 
-const float G = 9.81, CMAX = 3.0, WALL = 0.03;
-const int NDROP = 18;
+const float G = 9.81, DMAX = 2.5, WALL = 0.03, TAU = 1.5, VMAX = 9.0;
+const int NDROP = 24;
 
 uint pcg(uint v) { uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
 float rnd(uint a, uint b) { return float(pcg(a * 2654435761u ^ pcg(b + 0x9e3779b9u))) * (1.0 / 4294967296.0); }
 
 ivec2 clampT(ivec2 p) { return clamp(p, ivec2(0), ivec2(uN - 1)); }
-vec4 S(ivec2 p) { // the last state, in the window as it was; nothing beyond it
-  ivec2 q = p + uShift;
-  return (any(lessThan(q, ivec2(0))) || any(greaterThanEqual(q, ivec2(uN)))) ? vec4(0.0) : texelFetch(uS, q, 0);
-}
 vec4 T(ivec2 p) { return texelFetch(uGround, clampT(p), 0); }
-float c2(float depth) { return depth < WALL ? 0.0 : min(G * depth, CMAX * CMAX); }
+bool inside(ivec2 q) { return all(greaterThanEqual(q, ivec2(0))) && all(lessThan(q, ivec2(uN))); }
+// the state as it was, in the window as it was (pass 0 reads it shifted); beyond the window the water runs at the current's velocity, level
+vec4 S(ivec2 p) {
+  ivec2 q = p + uShift;
+  return inside(q) ? texelFetch(uS, q, 0) : vec4(0.0, T(p).yz, 0.0);
+}
+float D(ivec2 p) { return T(p).x; }
+bool dry(ivec2 p) { return D(p) < WALL; }
 
-// h and v, carried back along the current by a cubic (Catmull-Rom) read: a bilinear one smears a ripple of a metre away in seconds
-vec2 carried(vec2 pos) {
-  vec2 f = fract(pos - 0.5), b = floor(pos - 0.5);
-  vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f), w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f);
-  vec2 acc = vec2(0.0);
-  for (int j = 0; j < 4; j++) {
-    float wy = j == 0 ? w0.y : j == 1 ? w1.y : j == 2 ? w2.y : w3.y;
-    for (int i = 0; i < 4; i++) {
-      float wx = i == 0 ? w0.x : i == 1 ? w1.x : i == 2 ? w2.x : w3.x;
-      acc += S(ivec2(b) + ivec2(i - 1, j - 1)).xy * (wx * wy);
-    }
-  }
-  return acc;
+// a bilinear read of one component of the state at a position of the lattice of that component's samples; the least and greatest of the four come out (the MacCormack bound)
+float bil(vec2 q, int comp, out float lo, out float hi) {
+  vec2 b = floor(q), f = q - b;
+  ivec2 i0 = ivec2(b);
+  float a = S(i0)[comp], c = S(i0 + ivec2(1, 0))[comp], d = S(i0 + ivec2(0, 1))[comp], e = S(i0 + ivec2(1, 1))[comp];
+  lo = min(min(a, c), min(d, e));
+  hi = max(max(a, c), max(d, e));
+  return mix(mix(a, c, f.x), mix(d, e, f.x), f.y);
+}
+// positions are in texels from the window's corner: a cell's centre is at (i + 0.5, j + 0.5), its east face at (i + 1, j + 0.5), its north face at (i + 0.5, j + 1)
+float bilU(vec2 pos, out float lo, out float hi) { return bil(pos - vec2(1.0, 0.5), 1, lo, hi); }
+float bilW(vec2 pos, out float lo, out float hi) { return bil(pos - vec2(0.5, 1.0), 2, lo, hi); }
+// the target current at a position (texels), bilinear between the cells' centres
+vec2 targetAt(vec2 pos) {
+  vec2 q = pos - 0.5, f = fract(q);
+  ivec2 b = ivec2(floor(q));
+  return mix(mix(T(b).yz, T(b + ivec2(1, 0)).yz, f.x), mix(T(b + ivec2(0, 1)).yz, T(b + ivec2(1, 1)).yz, f.x), f.y);
+}
+vec2 velAt(vec2 pos) { float a, b; return vec2(bilU(pos, a, b), bilW(pos, a, b)); }
+
+// A drop: a bump of the surface at a random place and step. `chop` is the wind's and the rain's (signed), `boil` an upwelling of the current (a dome and an outward velocity), `q` the raised cosine's weight at `here`
+// (texels), `dir` the way outward. False beyond the drop's reach.
+bool drop(int i, vec2 here, int nd, float U, out float q, out float chop, out float boil, out vec2 dir) {
+  uint st = uint(uStep), id = uint(i) * 8u;
+  float extent = float(uN);
+  vec2 c = extent * vec2(0.04 + 0.92 * rnd(st, id), 0.04 + 0.92 * rnd(st, id + 1u));
+  vec2 d = here - c;
+  float calm = smoothstep(0.0, 0.12, uWind);
+  float rad = (1.6 + 2.6 * rnd(st, id + 2u)) * (0.6 + 0.4 * calm) * (0.375 / uTexel + 0.0) + 0.0;
+  rad = max(rad, 1.6);
+  float r2 = dot(d, d);
+  q = 0.0; chop = 0.0; boil = 0.0; dir = vec2(0.0);
+  if (r2 > rad * rad) return false;
+  vec2 cw = uWin + c * uTexel;
+  float gust = windGust(cw, vec2(0.0));
+  float u3 = rnd(st, id + 3u);
+  float k = uDt * 60.0, amp = 0.4 + 0.6 * rnd(st, id + 5u), sg = rnd(st, id + 6u) < 0.5 ? 1.0 : -1.0;
+  float hamp = 0.003 + 0.03 * pow(clamp(U / 33.0, 0.0, 1.3), 1.6); // a gale's chop is several times a breeze's
+  float wind = calm * smoothstep(1.0 - (0.15 + 0.85 * gust), 1.0 - 0.15 * gust, u3) * (0.4 + 1.2 * gust) * hamp;
+  float rain = uRain > 0.0 && u3 < uRain ? 0.012 * uRain : 0.0;
+  chop = (wind + rain) * k * amp * sg;
+  float spd = length(T(ivec2(c)).yz); // a current throws boils of its own, more the faster it runs
+  boil = smoothstep(0.2, 1.5, spd) * min(spd, 6.0) / 6.0 * (rnd(st, id + 4u) < 0.55 ? 1.0 : 0.0) * (0.5 + 0.8 * rnd(st, id + 7u)) * k;
+  float l = sqrt(r2);
+  q = 0.5 + 0.5 * cos(3.14159265 * l / rad); // 1 at the centre, 0 at the rim
+  dir = l > 1e-4 ? d / l : vec2(0.0);
+  return true;
 }
 
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
-  vec4 t0 = T(p);
-  if (t0.x < WALL) { // land: no water, no waves, and no pull from it. A texel of land beside water carries the water's mean height there, for the vertices of the shore to rise and fall with (nothing reads it as water)
+  ivec2 ex = ivec2(1, 0), ey = ivec2(0, 1);
+  float dC = D(p);
+  float U = 33.0 * pow(max(uWind, 0.0), 1.25);
+  int nd = int(6.0 + 12.0 * clamp(U / 30.0, 0.0, 1.0) + 6.0 * clamp(uCurrent / 5.0, 0.0, 1.0));
+  vec2 e = min(vec2(p), vec2(uN - 1) - vec2(p));
+  float edge = 1.0 - smoothstep(0.0, 14.0, min(e.x, e.y)); // the window's edge band
+
+  if (uPass == 2) { // the water starts at the current's own flow, level
+    if (dC < WALL) { o = vec4(0.0); return; }
+    o = vec4(0.0, dry(p + ex) ? 0.0 : 0.5 * (T(p).y + T(p + ex).y), dry(p + ey) ? 0.0 : 0.5 * (T(p).z + T(p + ey).z), 0.0);
+    return;
+  }
+
+  if (uPass == 0) {
+    vec4 s0 = S(p);
+    if (dC < WALL) { o = vec4(s0.x, 0.0, 0.0, 0.0); return; }
+    float k = uDt / uTexel;
+    float dE = D(p + ex), dN = D(p + ey);
+    float hC = s0.x;
+    float hE = dE < WALL ? hC : S(p + ex).x, hN = dN < WALL ? hC : S(p + ey).x;
+    vec2 posU = vec2(p) + vec2(1.0, 0.5), posW = vec2(p) + vec2(0.5, 1.0);
+    float u = 0.0, w = 0.0;
+    if (dE >= WALL) { // the east face: carried by the flow there, corrected by going forward and back (MacCormack), held to what the four it came from allow
+      vec2 vel = vec2(s0.y, 0.25 * (s0.z + S(p + ex).z + S(p - ey).z + S(p + ex - ey).z));
+      float lo, hi, lo2, hi2;
+      float a = bilU(posU - vel * k, lo, hi);
+      vec2 x2 = posU + vel * k;
+      float b = bilU(x2 - velAt(x2) * k, lo2, hi2);
+      u = clamp(a + 0.5 * (s0.y - b), lo, hi);
+    }
+    if (dN >= WALL) {
+      vec2 vel = vec2(0.25 * (s0.y + S(p - ex).y + S(p + ey).y + S(p - ex + ey).y), s0.z);
+      float lo, hi, lo2, hi2;
+      float a = bilW(posW - vel * k, lo, hi);
+      vec2 x2 = posW + vel * k;
+      float b = bilW(x2 - velAt(x2) * k, lo2, hi2);
+      w = clamp(a + 0.5 * (s0.z - b), lo, hi);
+    }
+    // gravity: down the surface's slope
+    // the target current is a state of rest: what carrying it by itself does is taken back (else it would heap the water up where it speeds, by the head u^2 / 2g)
+    vec2 tU = 0.5 * (T(p).yz + T(p + ex).yz), tW = 0.5 * (T(p).yz + T(p + ey).yz);
+    vec2 tvU = vec2(tU.x, 0.25 * (T(p).z + T(p + ex).z + T(p - ey).z + T(p + ex - ey).z));
+    vec2 tvW = vec2(0.25 * (T(p).y + T(p - ex).y + T(p + ey).y + T(p - ex + ey).y), tW.y);
+    if (dE >= WALL) u += tU.x - targetAt(posU - tvU * k).x;
+    if (dN >= WALL) w += tW.y - targetAt(posW - tvW * k).y;
+    u -= uDt * G * (hE - hC) / uTexel;
+    w -= uDt * G * (hN - hC) / uTexel;
+    // the current: relaxed toward the one the ground gives (stiffly at the window's edge, where the water beyond is that flow)
+    float rate = 1.0 / TAU + 4.0 * edge;
+    float rel = 1.0 - exp(-uDt * rate);
+    vec2 utU = 0.5 * (T(p).yz + T(p + ex).yz), utW = 0.5 * (T(p).yz + T(p + ey).yz);
+    u += (utU.x - u) * rel;
+    w += (utW.y - w) * rel;
+    // the wind's stress: downwind, in its gusts
+    vec2 here = uWin + (vec2(p) + 0.5) * uTexel;
+    float gust = windGust(here, vec2(0.0));
+    float acc = 0.2 * pow(clamp(U / 33.0, 0.0, 1.3), 2.0) * (0.15 + 1.4 * gust);
+    u += uDt * acc * WIND_DIR.x;
+    w += uDt * acc * WIND_DIR.y;
+    // the boils: an upwelling throws the water out
+    for (int i = 0; i < NDROP; i++) {
+      if (i >= nd) break;
+      float q, chop, boil; vec2 dir;
+      if (drop(i, posU, nd, U, q, chop, boil, dir)) u += 0.03 * boil * q * dir.x;
+      if (drop(i, posW, nd, U, q, chop, boil, dir)) w += 0.03 * boil * q * dir.y;
+    }
+    // the bed (Manning, n = 0.03: the shallows hold the water back) and a wall's side (the flow slows beside it, which is the shear that sheds its eddies)
+    float dU = max(0.5 * (dC + dE), 0.1), dW = max(0.5 * (dC + dN), 0.1);
+    float speed = length(vec2(u, w));
+    u /= 1.0 + uDt * 9.81 * 0.0009 * speed / pow(dU, 1.3333);
+    w /= 1.0 + uDt * 9.81 * 0.0009 * speed / pow(dW, 1.3333);
+    float sideU = (dry(p + ey) ? 1.0 : 0.0) + (dry(p - ey) ? 1.0 : 0.0) + (dry(p + ex + ey) ? 1.0 : 0.0) + (dry(p + ex - ey) ? 1.0 : 0.0);
+    float sideW = (dry(p + ex) ? 1.0 : 0.0) + (dry(p - ex) ? 1.0 : 0.0) + (dry(p + ex + ey) ? 1.0 : 0.0) + (dry(p - ex + ey) ? 1.0 : 0.0);
+    u *= exp(-uDt * (0.025 + 0.25 * sideU));
+    w *= exp(-uDt * (0.025 + 0.25 * sideW));
+    // a wave that grows steep breaks and loses its energy
+    float gx = abs(hE - hC) / uTexel, gz = abs(hN - hC) / uTexel;
+    u *= 1.0 - 0.15 * smoothstep(0.25, 0.6, gx) * (uDt * 60.0);
+    w *= 1.0 - 0.15 * smoothstep(0.25, 0.6, gz) * (uDt * 60.0);
+    o = vec4(hC, clamp(u, -VMAX, VMAX), clamp(w, -VMAX, VMAX), 0.0);
+    return;
+  }
+
+  // pass 1: the heights, from the velocities pass 0 made
+  vec4 s = texelFetch(uS, p, 0);
+  if (dC < WALL) { // land: the mean height of the water beside it
     float sum = 0.0, cnt = 0.0;
     ivec2 nb[4] = ivec2[4](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
-    for (int i = 0; i < 4; i++) if (T(p + nb[i]).x >= WALL) { sum += S(p + nb[i]).x; cnt += 1.0; }
+    for (int i = 0; i < 4; i++) if (!dry(p + nb[i]) && inside(p + nb[i])) { sum += texelFetch(uS, p + nb[i], 0).x; cnt += 1.0; }
     o = vec4(cnt > 0.0 ? sum / cnt : 0.0, 0.0, 0.0, 0.0);
     return;
   }
-  vec4 s0 = S(p);
-  float h0 = s0.x;
-  // the neighbours: a face to land pulls nothing (a wall), a face to water pulls with the mean wave speed squared there
-  ivec2 off[4] = ivec2[4](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
-  float hn[4];
-  float pull = 0.0, k = uDt * uDt / (uTexel * uTexel), c0 = c2(t0.x);
-  for (int i = 0; i < 4; i++) {
-    float d = T(p + off[i]).x, cf = 0.5 * (c0 + c2(d));
-    hn[i] = d < WALL ? h0 : S(p + off[i]).x;
-    pull += k * cf * (hn[i] - h0);
-  }
-  vec2 hv = s0.xy;
-  if (uFlow) {
-    vec2 fl = t0.yz; // m/s; the texel's y is the world's z
-    hv = carried(vec2(p) + 0.5 - fl * uDt / uTexel);
-  }
-  float v = hv.y + pull;
-
-  // the wind: the downwind push (a wave running with the wind gains, one against it loses: the slope along the wind, taken from the neighbours)
-  float U = 33.0 * pow(max(uWind, 0.0), 1.25);
-  vec2 wd = WIND_DIR;
-  float along = ((hn[0] - hn[1]) * wd.x + (hn[2] - hn[3]) * wd.y) / (2.0 * uTexel);
-  v -= 0.000024 * U * pow(uDt * 60.0, 2.0) * along;
-
-  // forcing: drops in the window. The wind's gusts make them dense and strong here and none in a lull, rain makes its own small ones everywhere
-  vec2 here = uWin + (vec2(p) + 0.5) * uTexel;
-  float calm = smoothstep(0.0, 0.12, uWind);
-  float extent = float(uN) * uTexel;
-  uint st = uint(uStep);
-  int nd = int(6.0 + 12.0 * clamp(U / 30.0, 0.0, 1.0)); // a stronger wind throws more drops
+  float hC = s.x;
+  ivec2 pw = p - ex, ps = p - ey;
+  float uE = s.y, wN = s.z;
+  float uW = inside(pw) ? texelFetch(uS, pw, 0).y : 0.5 * (T(pw).y + T(p).y);
+  float wS = inside(ps) ? texelFetch(uS, ps, 0).z : 0.5 * (T(ps).z + T(p).z);
+  // a face's flux: the flow's depth times its velocity, the depth taken upwind (limited), less the target flow's: the target is a state of rest
+  float dE = D(p + ex), dN = D(p + ey), dWt = D(pw), dSt = D(ps);
+  float hE = inside(p + ex) ? texelFetch(uS, p + ex, 0).x : 0.0, hN = inside(p + ey) ? texelFetch(uS, p + ey, 0).x : 0.0;
+  float hWt = inside(pw) ? texelFetch(uS, pw, 0).x : 0.0, hSt = inside(ps) ? texelFetch(uS, ps, 0).x : 0.0;
+  float FE = 0.0, FW = 0.0, FN = 0.0, FS = 0.0;
+  if (dE >= WALL) { float ut = 0.5 * (T(p).y + T(p + ex).y); float d = uE > 0.0 ? dC : dE, h = uE > 0.0 ? hC : hE; FE = uE * clamp(d + h, 0.0, DMAX) - ut * clamp(d, 0.0, DMAX); }
+  if (dWt >= WALL) { float ut = 0.5 * (T(pw).y + T(p).y); float d = uW > 0.0 ? dWt : dC, h = uW > 0.0 ? hWt : hC; FW = uW * clamp(d + h, 0.0, DMAX) - ut * clamp(d, 0.0, DMAX); }
+  if (dN >= WALL) { float ut = 0.5 * (T(p).z + T(p + ey).z); float d = wN > 0.0 ? dC : dN, h = wN > 0.0 ? hC : hN; FN = wN * clamp(d + h, 0.0, DMAX) - ut * clamp(d, 0.0, DMAX); }
+  if (dSt >= WALL) { float ut = 0.5 * (T(ps).z + T(p).z); float d = wS > 0.0 ? dSt : dC, h = wS > 0.0 ? hSt : hC; FS = wS * clamp(d + h, 0.0, DMAX) - ut * clamp(d, 0.0, DMAX); }
+  float k = uDt / uTexel;
+  float out_ = max(FE, 0.0) + max(-FW, 0.0) + max(FN, 0.0) + max(-FS, 0.0); // the outflow, which cannot take more than the cell holds
+  float scale = out_ > 0.0 ? min(1.0, max(dC + hC, 0.0) * uTexel / (out_ * uDt + 1e-6)) : 1.0;
+  float net = (FE - FW + FN - FS);
+  float h = hC - k * (net < 0.0 ? net : net * scale);
+  // the bumps: chop, rain and boils
+  vec2 here = vec2(p) + 0.5;
   for (int i = 0; i < NDROP; i++) {
     if (i >= nd) break;
-    uint id = uint(i) * 8u;
-    vec2 c = uWin + extent * vec2(0.04 + 0.92 * rnd(st, id), 0.04 + 0.92 * rnd(st, id + 1u));
-    vec2 d = (here - c) / uTexel;
-    float rad = (1.6 + 2.6 * rnd(st, id + 2u)) * (0.6 + 0.4 * calm);
-    if (dot(d, d) > rad * rad) continue;
-    float gust = windGust(c, vec2(0.0));
-    float u3 = rnd(st, id + 3u);
-    float wind = calm * smoothstep(1.0 - (0.15 + 0.85 * gust), 1.0 - 0.15 * gust, u3) * (0.4 + 1.2 * gust) * (0.009 + 0.0032 * U) * (1.0 + U / 12.0); // (a gale's chop is several times a breeze's)
-    float spd = length(T(ivec2((c - uWin) / uTexel)).yz); // a current throws boils and eddies of its own, more the faster it runs
-    float boil = uFlow ? smoothstep(0.2, 1.5, spd) * 0.010 * min(spd, 5.0) * (rnd(st, id + 4u) < 0.6 ? 1.0 : 0.0) : 0.0;
-    float rain = uRain > 0.0 && u3 < uRain ? 0.008 * uRain : 0.0;
-    float a = (wind + rain + boil) * uDt * 60.0 * (0.4 + 0.6 * rnd(st, id + 5u)) * (rnd(st, id + 6u) < 0.5 ? 1.0 : -1.0);
-    float q = 1.0 - length(d) / rad;
-    v += a * (0.5 - 0.5 * cos(3.14159265 * q));
+    float q, chop, boil; vec2 dir;
+    if (drop(i, here, nd, U, q, chop, boil, dir)) h += q * (chop + 0.004 * boil);
   }
-
-  // damping: a little everywhere, more in the shallows (friction) and in a band at the window's edge (the waves leave: nothing bounces off the window)
-  vec2 e = min(vec2(p), vec2(uN - 1) - vec2(p));
-  float edge = 1.0 - smoothstep(0.0, 14.0, min(e.x, e.y));
-  float steep = length(vec2(hn[0] - hn[1], hn[2] - hn[3])) / (2.0 * uTexel); // waves that grow steep break: they lose their energy
-  v *= (1.0 - 0.15 * smoothstep(0.25, 0.6, steep)) * (0.9972 - 0.03 * (1.0 - smoothstep(0.0, 0.15, t0.x)) - 0.12 * edge);
-  v = clamp(v, -0.12, 0.12);
-  float h = clamp(hv.x + v, -0.8, 0.8) * (1.0 - 0.1 * edge);
-  // the slope of the surface, from the neighbours' heights of this step (one step behind the surface: unseen)
-  float gx = (hn[0] - hn[1]) / (2.0 * uTexel), gz = (hn[2] - hn[3]) / (2.0 * uTexel);
-  o = vec4(h, v, gx, gz);
+  h *= exp(-uDt * 2.2) * (1.0 - 0.08 * edge * uDt * 60.0); // the waves die away (the flow does not) and leave at the window's edge
+  h = clamp(h, -0.7 * min(dC, DMAX), 0.25 + 0.3 * min(dC, 1.0));
+  o = vec4(h, s.y, s.z, 0.0);
 }
