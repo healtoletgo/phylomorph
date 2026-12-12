@@ -4,13 +4,17 @@
 // Design: meta/design/water-lab.md. The engine is engine.ts; every thing reduces to the bed (Terrain's land language), a wave generator or a vortex in the current.
 
 import { readAddress } from '../terrain/address.ts';
+import { createCompass } from '../terrain/compass.ts';
 import { type Config, DEFAULT_VISIBILITY } from '../terrain/config.ts';
+import { tween } from '../terrain/instrument.ts';
 import type { Step } from '../terrain/language.ts';
+import { easeOutCubic } from '../terrain/math.ts';
 import { notice } from '../terrain/notice.ts';
 import { openPresets, presetRow } from '../terrain/picker.ts';
 import { fatal, install, line, log, note, previous, problem } from '../terrain/problems.ts';
 import { block, createShell, para } from '../terrain/shell.ts';
 import { WEATHER_PRESETS } from '../terrain/skystate.ts';
+import { createTilt } from '../terrain/tilt.ts';
 import { createTimeStrip } from '../terrain/timestrip.ts';
 import { chip, clamp, el, lit, slider as makeSlider, row } from '../terrain/ui.ts';
 import { dayNumber, heaven, isoOf } from '../terrain/when.ts';
@@ -39,7 +43,7 @@ import {
   setPathShape,
 } from './basins.ts';
 import type { Vortex } from './current.ts';
-import { createEngine, type Wave as GenWave, HOME, type Look, type World } from './engine.ts';
+import { createEngine, type Wave as GenWave, type Look, type World } from './engine.ts';
 import { DOMAIN } from './glsl.ts';
 
 declare const __BUILT__: string;
@@ -421,7 +425,9 @@ const basinRow = presetRow(() => {
     done: refreshAll,
   });
 }, 'Basin');
-presets.append(more('Basin', basinPage, basinRow.row));
+const basinMore = more('Basin', basinPage, basinRow.row);
+const basinBtn = basinMore.querySelector('.ico.more') as HTMLButtonElement;
+presets.append(basinMore);
 refresher(['basin'], () => basinRow.show(basinNow()?.name ?? 'Custom land'));
 sliderRow(
   basinPage,
@@ -438,7 +444,9 @@ sliderRow(
   ['basin'],
 );
 basinPage.append(
-  para('Flow drives the current in a basin with an inflow (Channel, Y). Edges: Add, Edges, then click a bank.'),
+  para(
+    'Flow drives the current in a basin with an inflow (Channel, Y). Edges: click a bank, or Add, Edges, then click a bank.',
+  ),
 );
 
 // Sky: a preset of the painted dome
@@ -893,29 +901,11 @@ const openAdd = () => {
     keep: () => {},
   });
 };
-const addRow = row(
-  'Add',
-  (() => {
-    const b = el('button', 'btn name', 'Add…');
-    b.type = 'button';
-    b.onclick = openAdd;
-    return b;
-  })(),
-);
-presets.append(addRow);
 const addBtn = el('button', 'btn glass', '+ Add');
 addBtn.id = 'addbtn';
 addBtn.type = 'button';
 addBtn.onclick = openAdd;
 document.body.append(addBtn);
-const viewBtn = el('button', 'btn name', 'Reset view');
-viewBtn.type = 'button';
-const resetView = () => {
-  Object.assign(engine.cam, { ...HOME, target: [...HOME.target] });
-};
-viewBtn.onclick = resetView;
-presets.append(row('View', viewBtn));
-
 /** a click on the water with something chosen to add */
 function place(x: number, z: number): void {
   const a = adding;
@@ -1098,7 +1088,7 @@ function openPick(p: Pick): void {
   } else {
     shell.open();
     edgesView(p.bank);
-    shell.drill('Edges', edgesPage, edgesBtn);
+    shell.drill('Basin', basinPage, basinBtn);
   }
 }
 const ov = document.createElement('canvas');
@@ -1184,17 +1174,13 @@ function drawSelection(): void {
   }
 }
 
-// the Edges detail: each bank segment of the basin, set to a wall, a beach or rubble; the segment clicked is shown
-const edgesPage = pane('Edges');
-const edgesSum = el('span', 'built');
-const edgesRow = row('Edges', edgesSum);
-const edgesBtn = more('Edges', edgesPage, edgesRow).querySelector('.ico.more') as HTMLButtonElement;
-presets.append(edgesRow);
+// Basin's Edges section: each bank segment of the basin, set to a wall, a beach or rubble; the segment clicked is shown
+const edgesBox = el('div');
+basinPage.append(block('Edges', edgesBox));
 function edgesView(show = -1): void {
   const b = basinNow();
-  selectedBank = show;
-  edgesSum.textContent = b ? `${b.segments.length} banks` : 'none';
-  edgesPage.replaceChildren(
+  selectedBank = b && show < b.segments.length ? show : -1;
+  edgesBox.replaceChildren(
     ...(b
       ? b.segments.map((_, i) => {
           const step = bankIn(config.land, b, i) as Record<string, unknown> | undefined;
@@ -1202,8 +1188,8 @@ function edgesView(show = -1): void {
             const c = chip(EDGES[k].label, () => {
               if (!step) return;
               setEdge(step as unknown as Step, k);
+              selectedBank = i;
               changed(['basin'], { land: true, current: true, reset: true });
-              edgesView(i);
             });
             lit(
               c,
@@ -1212,13 +1198,13 @@ function edgesView(show = -1): void {
             return c;
           });
           const r = row(`Bank ${i + 1}`, ...chips);
-          if (i === show) r.classList.add('on');
+          if (i === selectedBank) r.classList.add('on');
           return r;
         })
       : [para('The land is not one of the basins, so it has no banks to set: choose a Basin first.')]),
   );
 }
-edgesBtn.addEventListener('click', () => edgesView(-1));
+refresher(['basin'], () => edgesView(selectedBank));
 edgesView(-1);
 
 // ---- the camera: orbit, pan and zoom with a mouse or a touch; a click (no drag) is a place
@@ -1359,6 +1345,40 @@ const strip = createTimeStrip({
 });
 void strip;
 
+// ---- the view: Terrain's compass, tilt and zoom, over the orbit camera (yaw is the heading, pitch the eye's height angle, zoom the distance)
+const REACH = 3; // m: the distance at which the view is 90 degrees high
+const fovOf = (dist: number) => (2 * Math.atan(REACH / dist) * 180) / Math.PI;
+const distOf = (fov: number) => REACH / Math.tan((fov * Math.PI) / 360);
+const compass = createCompass({
+  yaw: () => engine.cam.yaw,
+  turn: (d) => (engine.cam.yaw = d),
+  marks: () => {
+    const h = heaven(config.date, config.time, config.lat);
+    return [
+      { kind: 'sun', bearing: h.sun.bearing, elevation: (h.sun.elevation * 180) / Math.PI },
+      { kind: 'moon', bearing: h.moon.bearing, elevation: (h.moon.elevation * 180) / Math.PI },
+    ];
+  },
+});
+let stopGlide = () => {};
+const tilt = createTilt({
+  pitch: () => -engine.cam.pitch,
+  fov: () => fovOf(engine.cam.dist),
+  range: () => [fovOf(60), fovOf(3)],
+  hour: () => config.time,
+  set: (pitch, fov) => {
+    engine.cam.pitch = clamp(-pitch, 6, 88);
+    engine.cam.dist = clamp(distOf(fov), 3, 60);
+  },
+  points: () => [],
+  glideTo: (fov) => {
+    stopGlide();
+    const from = engine.cam.dist;
+    const to = clamp(distOf(fov), 3, 60);
+    stopGlide = tween(400, easeOutCubic, (e) => (engine.cam.dist = e === 1 ? to : from + (to - from) * e));
+  },
+});
+
 // ---- About
 shell.finish({
   intro: [
@@ -1396,6 +1416,8 @@ const frame = () => {
     engine.step();
     engine.draw(lookNow());
     drawSelection();
+    compass.update();
+    tilt.update();
   } catch (e) {
     problem(`a frame failed: ${e instanceof Error ? e.message : String(e)}`, e instanceof Error ? e.stack : undefined);
   }

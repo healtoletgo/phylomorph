@@ -9,19 +9,19 @@
     <title>Water · Phylomorph</title>
     <!-- TERRAIN STYLE -->
     <style>
-    /* the lab's own: its canvas ends above the time strip and beside the sheet's column; the Add button sits by the settings button */
+    /* the lab's own: its canvas ends above the time strip and beside the sheet's column; the Add button sits at the top right of the scene, beside the sheet's column, where a bottom sheet does not cover it */
     canvas#c {
       inset: auto;
-      left: 0;
-      top: 0;
-      width: calc(100% - var(--col));
-      height: calc(100% - var(--inset) - var(--band-bottom));
+      left: var(--band-left);
+      top: var(--band-top);
+      width: calc(100% - var(--col) - var(--band-left));
+      height: calc(100% - var(--inset) - var(--band-top) - var(--band-bottom));
     }
     #addbtn {
       position: fixed;
       z-index: 6;
-      right: calc(var(--tap) + 24px);
-      bottom: calc(var(--inset) + var(--band-bottom) + 12px);
+      top: calc(var(--band-top) + 10px);
+      right: calc(var(--col) + 12px);
       height: var(--tap);
       padding: 0 16px;
       border-radius: 12px;
@@ -31,9 +31,6 @@
       -webkit-backdrop-filter: blur(14px) saturate(1.2);
       border: 1px solid var(--line);
       box-shadow: 0 4px 22px rgba(0, 20, 40, 0.22);
-    }
-    body.sheet-open #addbtn {
-      display: none;
     }
     .picker .group {
       padding: 10px 14px 2px;
