@@ -486,11 +486,35 @@ float hitBed(vec3 ro, vec3 rd, float tmax, out vec3 cov, out vec3 n) {
   }
   return -1.0;
 }
+uniform vec4 uPerson; // the scale figure's foot (x, y, z m) and 1 when it stands, else 0
+// the figure's shadow: the ray from p toward the light against a capsule (1.75 m, radius 0.17 m) and a head sphere; the edge softens 5 cm per m of distance
+float personShadow(vec3 p) {
+  if (uPerson.w < 0.5) return 1.0;
+  vec3 L = normalize(uLightDir);
+  vec3 A = uPerson.xyz + vec3(0.0, 0.0, 0.17);
+  vec3 S = vec3(0.0, 0.0, 1.41);
+  vec3 r0 = p - A;
+  float b = dot(L, S);
+  float c = dot(L, r0);
+  float f = dot(S, r0);
+  float e = dot(S, S);
+  float den = e - b * b;
+  float t = den > 1e-5 ? clamp((f - b * c) / den, 0.0, 1.0) : 0.5;
+  float s = max(b * t - c, 0.0);
+  t = clamp((b * s + f) / e, 0.0, 1.0);
+  float d = length(r0 + L * s - S * t);
+  float sh = smoothstep(0.17, 0.17 + 0.05 * s + 0.01, d);
+  vec3 H = uPerson.xyz + vec3(0.0, 0.0, 1.62) - p;
+  float sh2 = max(dot(H, L), 0.0);
+  float dh = length(H - L * sh2);
+  sh = min(sh, smoothstep(0.11, 0.11 + 0.05 * sh2 + 0.01, dh));
+  return sh;
+}
 vec3 shadeLand(vec3 p, vec3 cov, vec3 n) {
   // plain matte, no mottling (Shawn, 2026-12-12): rock is grey stone, soil is sand (a beach, the bed), the others as their own colours lightened
   float soil = max(1.0 - cov.x - cov.y - cov.z, 0.0);
   vec3 alb = soil * vec3(0.52, 0.45, 0.33) + cov.x * vec3(0.36) + cov.y * vec3(0.8) + cov.z * vec3(0.3, 0.34, 0.16);
-  float lit = max(dot(n, normalize(uLightDir)), 0.0);
+  float lit = max(dot(n, normalize(uLightDir)), 0.0) * personShadow(p);
   vec3 c = alb * (lit * uLightCol + 0.35 * sky(n) + 0.02);
   float wet = 1.0 - smoothstep(0.0, 0.12, p.z - uSea);
   return c * (1.0 - 0.4 * wet);
@@ -607,7 +631,7 @@ void main() {
   vec3 nb;
   float t2 = hitBed(P - N * 0.02, rf, 5.0, cov, nb);
   vec3 absorb = exp(-vec3(2.2, 0.9, 0.7) * max(t2, 0.0) * (16.0 / max(uVis, 0.2)));
-  vec3 lightC = uLightCol * max(dot(N, normalize(uLightDir)), 0.0);
+  vec3 lightC = uLightCol * max(dot(N, normalize(uLightDir)), 0.0) * personShadow(P);
   vec3 body = vec3(0.14, 0.28, 0.42) * (1.5 * lightC + 0.22 * sky(N) + 0.03); // the water's own diffuse: light scattered in it, lit by the same normal
   vec3 deep = vec3(0.004, 0.028, 0.034) + body;
   vec3 refr;

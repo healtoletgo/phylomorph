@@ -600,6 +600,13 @@ export function createEngine(canvas: HTMLCanvasElement) {
       f2(p, 'uWindDir', Math.cos((l.windDir * Math.PI) / 180), Math.sin((l.windDir * Math.PI) / 180));
       f3(p, 'uLightDir', l.lightDir);
       f3(p, 'uLightCol', l.lightCol);
+      GL.uniform4f(
+        loc(p, 'uPerson'),
+        personAt?.x ?? 0,
+        personAt?.y ?? 0,
+        personAt?.z ?? 0,
+        personOn && personAt ? 1 : 0,
+      );
     };
     GL.disable(GL.DEPTH_TEST);
     GL.useProgram(pSky);
