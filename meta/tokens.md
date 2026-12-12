@@ -159,3 +159,4 @@
 | 2026-12-12 | orin | review: water vocabulary design | 33,288 | 5 calls |
 | 2026-12-12 | orin | review: water interactions design | 44,106 | 8 calls |
 | 2026-12-12 | builder | water lab part one: 9 phenomena experiments, kernel as 32-feature texture | 148,952 | 43 calls |
+| 2026-12-12 | builder | water lab part two: the pool (iWave, land-language bed, materials r/t/friction, CPU current) | 231,221 | 97 calls |
