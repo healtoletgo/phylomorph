@@ -356,7 +356,7 @@ uniform float uGain;
 uniform sampler2D uVel;
 uniform float uWind; // m/s
 uniform vec2 uWindDir;
-uniform float uMirror; // 0..1: the share of the Fresnel reflection kept
+uniform float uMirror; // 0..1: 0 no reflection, 0.5 water's own (Fresnel), 1 a perfect mirror at every angle
 uniform float uVis; // how far one sees into the water, m
 out vec4 o;
 ${WORLD}
@@ -406,6 +406,8 @@ void main() {
     vec3 bedc = shadeLand(P + rf * t2, cov, nb);
     refr = bedc * 1.5 * absorb + deep * (1.0 - absorb) * 1.6;
   }
-  vec3 c = mix(refr, refl, clamp(fres * 1.15 + 0.03, 0.0, 1.0) * uMirror);
+  float F = clamp(fres * 1.15 + 0.03, 0.0, 1.0);
+  float R = uMirror < 0.5 ? F * uMirror * 2.0 : mix(F, 1.0, (uMirror - 0.5) * 2.0);
+  vec3 c = mix(refr, refl, R);
   o = vec4(pow(c / (1.0 + 0.12 * c), vec3(1.0 / 2.2)), 1.0);
 }`;

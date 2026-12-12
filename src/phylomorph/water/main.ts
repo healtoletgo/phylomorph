@@ -128,7 +128,7 @@ const fallback = {
 const start = readAddress(location.hash, fallback);
 let config: Config = start.config;
 type Lab = { mirror: number; water: WaterItem[] };
-const lab: Lab = { mirror: 1, water: [] };
+const lab: Lab = { mirror: 0.5, water: [] }; // 0.5: water's own reflection (Fresnel); 1 a perfect mirror
 const notes = [...start.notes];
 /** the lab's two words from the config: each thing read and checked, what cannot be used is said and left out */
 function readLab(raw: Config): void {
