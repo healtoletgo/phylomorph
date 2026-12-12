@@ -1949,13 +1949,16 @@ function drawSelection(): void {
   };
   if (hovered && !(selected && 't' in hovered && same(hovered.t, selected))) {
     if ('t' in hovered) {
+      // the pulse swells as well as brightens: at its peak the lines are three times as thick (with their glow) and the grips 1.7 times the size (Shawn: opacity alone was too subtle)
       const a = preselectAlpha(performance.now());
+      const swell = (a - 0.55) / 0.45;
       const s = shapeOf(hovered.t);
-      outline(s, a, 1.5);
-      for (const hd of s.handles) dot(hd, a, 0.8, !!hovered.h && sameGrip(hd, hovered.h));
+      outline(s, a, 1.5 * (1 + 2 * swell));
+      for (const hd of s.handles) dot(hd, a, 0.8 * (1 + 0.7 * swell), !!hovered.h && sameGrip(hd, hovered.h));
     } else {
+      const a = preselectAlpha(performance.now());
       const s = basinNow()?.segments[hovered.bank];
-      if (s) stroke([s.a, s.b], preselectAlpha(performance.now()), 3);
+      if (s) stroke([s.a, s.b], a, 3 * (1 + 2 * ((a - 0.55) / 0.45)));
     }
   }
   if (selectedBank >= 0) {
