@@ -32,6 +32,7 @@ import {
   CHANNEL_PRESETS,
   type Channel,
   channelsLand,
+  DEFAULT_FILLET,
   filletIn,
   followChannel,
   isOldLand,
@@ -656,7 +657,9 @@ const basinRow = presetRow(() => {
       const had = lab.water.length + objectsIn(config.land, basinNow()).length;
       config = {
         ...config,
-        land: p ? channelsLand(p.channels, basinNow()?.channels ? filletIn(config.land) : 0) : basinLand(b as Basin),
+        land: p
+          ? channelsLand(p.channels, basinNow()?.channels ? filletIn(config.land) : DEFAULT_FILLET)
+          : basinLand(b as Basin),
       };
       lab.water = [];
       lab.inflow = 0;
@@ -715,6 +718,43 @@ sliderRow(
   ['basin'],
 );
 const roundRow = basinPage.lastElementChild as HTMLElement;
+// roughness is one warp for all the land's banks: here once, above the channels (a channel's section has its slope)
+const roughOf = () => basinNow()?.channels?.[0];
+const putRough = (b: { roughness?: number; size?: number }) => {
+  const c = roughOf();
+  if (!c) return;
+  setChannel(config.land, 0, { ...c, ...b });
+  changed(['basin'], { land: true, current: true, reset: true });
+};
+const roughSyncs = [
+  sliderRow(
+    basinPage,
+    'Roughness',
+    0,
+    ROUGH.max,
+    0.05,
+    () => roughOf()?.roughness ?? 0,
+    (v) => putRough({ roughness: v }),
+    metres,
+    ['basin'],
+  ),
+  sliderRow(
+    basinPage,
+    'Roughness size',
+    ROUGH.size.min,
+    ROUGH.size.max,
+    0.1,
+    () => roughOf()?.size ?? ROUGH.size.default,
+    (v) => putRough({ size: v }),
+    metres,
+    ['basin'],
+  ),
+];
+const roughRows = [...basinPage.children].slice(-2) as HTMLElement[];
+refresher(['basin'], () => {
+  for (const r of roughRows) r.hidden = !basinNow()?.channels;
+});
+void roughSyncs;
 refresher(['basin'], () => {
   roundRow.hidden = !basinNow()?.channels;
 });
@@ -760,8 +800,13 @@ const setSpot2 = (p: Spot, x: number, z: number) => {
   p.angle = round((deg(Math.atan2(z, x)) + 360) % 360, 3);
 };
 /** a bank's three sliders: Slope (10 degrees a beach to 90 a wall; soil under 30, rock above), Roughness (m) and Roughness size (m) */
-function bankSliders(g: HTMLElement, now: () => Bank, put: (b: Partial<Bank>) => void): (() => void)[] {
-  return [
+function bankSliders(
+  g: HTMLElement,
+  now: () => Bank,
+  put: (b: Partial<Bank>) => void,
+  withRough = true,
+): (() => void)[] {
+  const all = [
     sliderRow(
       g,
       'Slope',
@@ -796,6 +841,7 @@ function bankSliders(g: HTMLElement, now: () => Bank, put: (b: Partial<Bank>) =>
       null,
     ),
   ];
+  return withRough ? all : all.slice(0, 1);
 }
 const channelsChanged = () => changed(['basin'], { land: true, current: true, reset: true });
 function channelsView(): void {
@@ -911,6 +957,7 @@ function channelsView(): void {
           size: now().size ?? ROUGH.size.default,
         }),
         put,
+        false,
       ),
     );
     g.append(

@@ -2,7 +2,8 @@
 // in a `union`, the land is the state: these are the presets that make it and the readers that find a bank or an object in it by its points. A bank is the slope, material and roughness of one bank's path, an object is a `cone` or a `path` put into the same union. Places are
 // Terrain's: a distance in metres and an angle in degrees from the middle of the world (the disc of 25 m the wave field covers).
 
-import { type Course, isCourses, type Land, type Point, type Step } from '../terrain/language.ts';
+import { type Course, isCourses, type Land, MAX_COURSES, type Point, type Step } from '../terrain/language.ts';
+import { note as lab_note } from '../terrain/problems.ts';
 
 /** a bank segment: its face runs from `a` to `b` (metres from the middle) and the bank stands on the side `n` points to, a slab `r` metres wide */
 export type Segment = { a: [number, number]; b: [number, number]; n: [number, number]; r: number; arm?: boolean };
@@ -316,6 +317,15 @@ const hasPoints = (st: Step, pts: Point[]): boolean => {
   );
 };
 
+/** the fall of a bank's run in its radius; the bed keeps at least 5% of the radius, which a slope shallower than the width allows is clamped to (said) */
+const fallOf = (run: number, radius: number, c: Channel): number => {
+  const f = run / radius;
+  if (f > 0.95)
+    lab_note(
+      `channel at ${Math.round(c.angle)} degrees: a slope of ${c.slope ?? SLOPE.default} degrees over a ${c.width} m bed needs falloff ${f.toFixed(2)}; used 0.95 (a steeper bank than asked)`,
+    );
+  return Math.min(0.95, f);
+};
 /** a channel's course: a path from the middle out to ARM m at its angle, its bed `width` m across at the middle of it, its bank's run from the slope, cut `height` m (the bank's, BANK, as the bed at 0), flaring if it does */
 const courseOf = (c: Channel): Course => {
   const run = runOf(c.slope ?? SLOPE.default);
@@ -324,7 +334,7 @@ const courseOf = (c: Channel): Course => {
   return {
     points: bankPoints(armTo(...at(ARM, c.angle))),
     radius,
-    falloff: Math.min(0.95, run / radius),
+    falloff: fallOf(run, radius, c),
     height: c.height ?? BANK,
     ...wanderOf(c),
     ...(flared ? { flare: c.flare ?? 0, flareFrom: c.flareFrom ?? 0 } : {}),
@@ -351,17 +361,51 @@ export function basinLand(b: Basin): Land {
   return [{ op: 'flat', level: 0 }, { op: 'union', how: 'max', softness: 0, with: banks } as Step];
 }
 /** the land of channels: flat ground at the bank's height, one path of the channels cut into it (the carve), the banks roughened together; `fillet` m rounds where they meet (0 is sharp) */
-export function channelsLand(channels: Channel[], fillet = 0): Land {
+export function channelsLand(channels: Channel[], fillet = DEFAULT_FILLET): Land {
   const own: Land = [channelPath(channels, fillet)];
   const first = channels[0];
   if (first?.roughness)
     own.push(
       roughStep({ slope: 0, roughness: first.roughness, size: first.size ?? ROUGH.size.default }, first.seed ?? 0),
     );
-  return [
+  const land = [
     { op: 'flat', level: BANK },
     { op: 'carve', depth: 1, with: [own] },
   ] as Land;
+  setKeel(land);
+  return land;
+}
+/** a channel's bed is round, deepest on its centreline: a second carve of a path of KEEL m more along each unflared channel, its fall the whole of the bed's half width (no new op: path, carve) */
+export const KEEL = 0.5;
+/** the fillet the Channels presets start with, metres: channels blend into one body of water */
+export const DEFAULT_FILLET = 4;
+function setKeel(land: Land): void {
+  const at1 = land.findIndex((s) => s.op === 'carve');
+  const main = land[at1]?.with?.[0]?.[0] as unknown as { points?: Course[] } | undefined;
+  if (!main?.points) return;
+  const round = main.points.filter((c) => !c.flare && !c.flareFrom);
+  if (round.length > MAX_COURSES)
+    lab_note(
+      `${round.length} round beds, at most ${MAX_COURSES} fit: the beds of channels ${round
+        .slice(MAX_COURSES)
+        .map((c) => Math.round(c.points[1]?.angle ?? 0))
+        .join(', ')} degrees are flat`,
+    );
+  const keel = round.slice(0, MAX_COURSES).map((c) => ({
+    points: c.points,
+    radius: (c.radius ?? 0) * (1 - (c.falloff ?? 0)),
+    falloff: 1,
+    height: (c.height ?? BANK) + KEEL,
+    amplitude: c.amplitude,
+    scale: c.scale,
+    seed: c.seed,
+  }));
+  const has = land[at1 + 1]?.op === 'carve';
+  const step = keel.length
+    ? ({ op: 'carve', depth: 1, with: [[{ op: 'path', points: keel }]] } as unknown as Step)
+    : undefined;
+  if (step) land.splice(at1 + 1, has ? 1 : 0, step);
+  else if (has) land.splice(at1 + 1, 1);
 }
 /** every step of a land and of the lands inside its steps (a union's, a carve's) */
 const allSteps = (land: Land): Step[] => land.flatMap((st) => [st, ...(st.with ?? []).flatMap(allSteps)]);
@@ -453,6 +497,7 @@ export function setChannel(land: Land, i: number, c: Channel): void {
   if (!st.points[i]) throw new Error(`channel ${i} is not in the land`);
   st.points[i] = courseOf(c);
   st.material = groundOf(st.points);
+  setKeel(land);
   setRough(own, { roughness: c.roughness ?? roughIn(own).roughness, size: c.size ?? roughIn(own).size }, c.seed ?? 0);
 }
 /** a channel added to the land's path */
@@ -460,11 +505,13 @@ export function addChannel(land: Land, c: Channel): void {
   const { st } = courseList(land);
   st.points.push(courseOf(c));
   st.material = groundOf(st.points);
+  setKeel(land);
 }
 export function removeChannel(land: Land, i: number): void {
   const { st } = courseList(land);
   st.points.splice(i, 1);
   st.material = groundOf(st.points);
+  setKeel(land);
 }
 /** the fillet set (metres) */
 export function setFillet(land: Land, m: number): void {

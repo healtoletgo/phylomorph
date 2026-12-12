@@ -216,8 +216,13 @@ This supersedes the surface, drop, vortex and wave names above. Where the paper 
 - **The word:** `fillet` (m), the CAD word for a rounded join tangent to both sides. `round` is already Terrain's filter op, and a union's `softness` already rounds a seam in height.
 - **It goes on `path`, not on `union`:**
   - a path's `points` may be a list of courses, each with its own radius and wander, plus `fillet`;
-  - the distance is the order-free N-ary exponential smooth minimum of the courses' bank distances (softmax weights, k = fillet);
-  - the profile is applied once in path.glsl, with the fall width blended in metres.
+  - each course has its own bank distance and path.glsl's profile, smoothstep(R(1-f), R, dist), so Slope (falloff) changes the wall;
+  - fillet 0 is the union: the highest of each course's own carve. Above 0 the distance is the polynomial smooth minimum of the two nearest banks, and the same mix factor blends their fall width and height; the result is never lower than the union;
+  - `fillet` is a path param in OPS (metres, 0 to 50); the Channels presets start at 4 m, so channels blend into one body of water;
+  - the course limit is from the uniform budget (UNIFORM_VECTORS 200, blocks of 28 after 16: 6);
+  - roughness is one warp per land, shown once in Basin's page above the channels;
+  - a channel's round bed is a second carve of a path of keels (radius = the bed's half width, falloff 1, 0.5 m deeper), from existing ops.
+  - **Known hole:** courses do not follow the low ground (`with` on a path of courses is ignored, and said); a path of places does.
   
   `union` is unchanged. A single course with fillet 0 is today's path, so Terrain stays identical.
 - **The lab's Channels basin** is one carve of one path whose courses are the channels. The basin's slider is "Fillet (m)", 0–12; it replaces Roundness and the pool-in-the-middle stand-in.

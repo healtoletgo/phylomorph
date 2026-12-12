@@ -1,5 +1,5 @@
 // pathcourses.glsl: our own. A path whose `points` are a list of courses (path.glsl draws one course): each course is its own curve (path.glsl's, centripetal Catmull-Rom with its own wander), with its own radius, height, falloff and flare.
-// Uniforms uV, in params order for the first 12 (the seed at 10), uV[12] = the number of courses (up to 6), uV[13] = the fillet (m); course c is a block of 28 from 16 + 28 c (see below).
+// Uniforms uV, in params order for the first 12 (the seed at 10), uV[12] = the number of courses (up to MAX_COURSES), uV[6] = the fillet (the 7th value, in params order) (m); course c is a block of 28 from 16 + 28 c (see below).
 // the curve between p1 and p2 at u (0..1), its neighbours p0 and p3 (Barry and Goldman's form of the centripetal spline)
 vec2 pathCurve(vec2 p0, vec2 p1, vec2 p2, vec2 p3, float u) {
   float t1 = sqrt(max(length(p1 - p0), 1e-3)), t2 = t1 + sqrt(max(length(p2 - p1), 1e-3)), t3 = t2 + sqrt(max(length(p3 - p2), 1e-3));
@@ -8,9 +8,8 @@ vec2 pathCurve(vec2 p0, vec2 p1, vec2 p2, vec2 p3, float u) {
   vec2 b1 = mix(a1, a2, (t - 0.0) / t2), b2 = mix(a2, a3, (t - t1) / (t3 - t1));
   return mix(b1, b2, (t - t1) / (t2 - t1));
 }
-// ---- courses: uV[12] = how many (up to 6), uV[13] = the fillet (m). Course c is a block of 28 from 16 + 28 c: n, radius, scale, amplitude, height, falloff, seed, flare (radians), flareFrom (m), then its points (x, z) from 12.
-// Each has its own bank distance e (m, negative inside its bed); the distance of the path is their softmin (k = fillet, order-free), and the height, bed width and fall width are blended by the same weights,
-// so the profile is applied once, in metres. With courses the fall starts at the middle of the bed: a round bed, deepest on its centreline.
+// ---- courses: uV[12] = how many (up to MAX_COURSES), uV[6] = the fillet (the 7th value, in params order) (m). Course c is a block of 28 from 16 + 28 c: n, radius, scale, amplitude, height, falloff, seed, flare (radians), flareFrom (m), then its points (x, z) from 12.
+// Each has its own bank distance e (m, negative inside its bed, 0 at the edge of the bed), and path.glsl's profile, smoothstep(R(1-f), R, dist), is smoothstep(0, fall width, e). A single course is exactly path.glsl.
 vec2 coursePoint(int b, int i) { return vec2(uV[b + 12 + 2 * i], uV[b + 13 + 2 * i]); }
 float segDist(vec2 p, vec2 a, vec2 b) { vec2 d = b - a, q = p - a; return length(q - d * clamp(dot(q, d) / max(dot(d, d), 1e-6), 0.0, 1.0)); }
 // the distance (m) from (a, y), a metres along the course and y across it, to the edge of a bed `hw` m half wide that flares from `ff` m by `fl` radians (the edge at that angle to the course; 90 degrees: a half plane past ff;
@@ -70,35 +69,28 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
   vec2 p = (fragCoord / iResolution.xy / uSize - 0.5) * 2.0 + uOff;
   int n = int(uV[0]);
   if (uV[12] > 0.5) {
-    float k = uV[13], emin = 1e9;
-    float es[6], hws[6], fws[6], hts[6];
-    int nc = int(uV[12]);
-    for (int c = 0; c < 6; c++) {
+    float k = uV[6], emin = 1e9, e2 = 1e9, hmax = 0.0;
+    float es[MAX_COURSES], hws[MAX_COURSES], fws[MAX_COURSES], hts[MAX_COURSES];
+    int nc = int(uV[12]), imin = 0, i2 = 0;
+    for (int c = 0; c < MAX_COURSES; c++) {
       if (c >= nc) break;
       courseBank(c, p, es[c], hws[c], fws[c], hts[c]);
-      emin = min(emin, es[c]);
+      // path.glsl's profile, in metres from the edge of the bed: full height inside, falling to 0 over the fall width
+      hmax = max(hmax, (1.0 - smoothstep(0.0, fws[c], es[c])) * hts[c]);
+      if (es[c] < emin) { emin = es[c]; imin = c; }
     }
-    float sw = 0.0, hw = 0.0, fw = 0.0, ht = 0.0;
-    for (int c = 0; c < 6; c++) {
+    // the fillet: a polynomial smooth minimum of the two nearest banks (sorted, so order-free); where only one is near, its own bank alone. The same mix factor h
+    // blends their bed width, fall width and height, so the profile is applied once. Fillet 0 is the union of the courses: each one's own carve, the highest.
+    for (int c = 0; c < MAX_COURSES; c++) {
       if (c >= nc) break;
-      float wt = k > 1e-4 ? exp(-(es[c] - emin) / k) : (es[c] == emin ? 1.0 : 0.0);
-      sw += wt; hw += wt * hws[c]; fw += wt * fws[c]; ht += wt * hts[c];
+      if (c != imin && es[c] < e2) { e2 = es[c]; i2 = c; }
     }
-    // the fillet: a polynomial smooth minimum of the two nearest banks (sorted, so order-free), which rounds a corner where two banks meet (a fillet of about k) and
-    // leaves a bank alone where one is nearest; a softmin over all courses lowered the distance by up to k ln n wherever several were near, swelling the junction
-    int imin = 0;
-    for (int c = 0; c < 6; c++) {
-      if (c >= nc) break;
-      if (es[c] == emin) { imin = c; break; }
-    }
-    float e2 = 1e9;
-    for (int c = 0; c < 6; c++) {
-      if (c >= nc) break;
-      if (c != imin) e2 = min(e2, es[c]);
-    }
-    float hk = k > 1e-4 ? max(k - (e2 - emin), 0.0) / k : 0.0;
-    float e = emin - hk * hk * k * 0.25;
-    fragColor = vec4((1.0 - smoothstep(-hw / sw, fw / sw, e)) * ht / sw, 0.0, 0.0, 1.0);
+    if (k <= 1e-4 || nc < 2) { fragColor = vec4(hmax, 0.0, 0.0, 1.0); return; }
+    float h = clamp(0.5 + 0.5 * (e2 - emin) / k, 0.0, 1.0);
+    float e = mix(e2, emin, h) - k * h * (1.0 - h);
+    float fw = mix(fws[i2], fws[imin], h), ht = mix(hts[i2], hts[imin], h);
+    // never less than the union: a course's own carve stays where another's bank is the nearer
+    fragColor = vec4(max(hmax, (1.0 - smoothstep(0.0, fw, e)) * ht), 0.0, 0.0, 1.0);
     return;
   }
 }

@@ -14,6 +14,7 @@ import {
   type Land,
   MATERIALS,
   MAX_COURSES,
+  mixesCourses,
   type Num,
   opOf,
   type Point,
@@ -103,7 +104,7 @@ function drawRanges(st: Step, idx: number, salt = 0): Step {
 // one copy of a source file: functions and uniforms renamed with the instance's number
 function instance(op: string, n: number): string {
   const text = SOURCES[op] ?? '';
-  let out = text.replaceAll('PATH_PIECES', String(pathPieces));
+  let out = text.replaceAll('PATH_PIECES', String(pathPieces)).replaceAll('MAX_COURSES', String(MAX_COURSES));
   for (const f of definedIn(text)) out = out.replace(new RegExp(`\\b${f}\\b`, 'g'), `${f}_${n}`);
   return `#define uV u_${n}\n#define uSeed u_${n}[10]\n${out}\n#undef uV\n#undef uSeed\nfloat src_${n}(vec2 xz) { vec4 c = vec4(0.0); gR = 0.0; mainImage_${n}(c, xz * 0.5 + 0.5); if (xz == gXZ) gRelief += gR; return c.x; }\n`;
 }
@@ -241,7 +242,7 @@ export function compile(land: Land, texel = 1000 / 1024, pieces = 10): Compiled 
     ).fill(0);
     if (isCourses(courses)) {
       // a path of courses: a block of 28 each (path.glsl); the step's own values are what a course leaves out
-      if (followed) note('path: courses do not follow the low ground of a land: drawn as their own curves');
+      if (followed) note('path: courses do not follow the low ground of a land (`with`): drawn as their own curves');
       if (courses.length > MAX_COURSES)
         note(
           `path: ${courses.length} courses, at most ${MAX_COURSES} are joined: only the first ${MAX_COURSES} are used`,
@@ -265,8 +266,11 @@ export function compile(land: Land, texel = 1000 / 1024, pieces = 10): Compiled 
         v[b + 3] = get('amplitude', 0);
         v[b + 4] = get('height', 1);
         v[b + 5] = get('falloff', 1);
-        v[b + 6] = c.seed ?? own('seed', 0);
-        const flare = Math.max(-90, Math.min(90, num(c.flare, 0, `path: course ${k + 1} flare`)));
+        v[b + 6] = c.seed === undefined ? own('seed', 0) : num(c.seed, 0, `path: course ${k + 1} seed`);
+        const flareIn = num(c.flare, 0, `path: course ${k + 1} flare`);
+        const flare = Math.max(-90, Math.min(90, flareIn));
+        if (flare !== flareIn)
+          note(`path: course ${k + 1} flare is ${flareIn} degrees, between -90 and 90: used ${flare}`);
         v[b + 7] = (flare * Math.PI) / 180;
         v[b + 8] = num(c.flareFrom, 0, `path: course ${k + 1} flareFrom`);
         pts.forEach((pt, j) => {
@@ -277,7 +281,9 @@ export function compile(land: Land, texel = 1000 / 1024, pieces = 10): Compiled 
         });
       });
       v[12] = used.length;
-      v[13] = Math.max(0, own('fillet', 0));
+      const filletIn = own('fillet', 0);
+      v[6] = Math.max(0, filletIn);
+      if (v[6] !== filletIn) note(`path: fillet is ${filletIn} m, not below 0: used 0`);
       if (op?.seeded || st.seed !== undefined) v[10] = num(st.seed, 0, `${st.op}: seed`);
       uniforms.push([`u_${n}`, v]);
       return [`u_${n}`, String(n)];
@@ -288,6 +294,10 @@ export function compile(land: Land, texel = 1000 / 1024, pieces = 10): Compiled 
         // the list's places, as metres x, z from 16 on, two each; v[i] is how many
         const given = Array.isArray(x) ? (x as readonly Point[]) : []; // a list of two places is a list, not a range
         if (!Array.isArray(x)) note(`${st.op}: ${q.n} is ${JSON.stringify(x)}, not a list of places: used the default`);
+        else if (mixesCourses(x))
+          note(
+            `${st.op}: ${q.n} mixes courses and places: read as places (the courses have none of their own to give)`,
+          );
         const list = Array.isArray(x) ? given : q.def;
         if (list.length > q.count[1])
           note(
