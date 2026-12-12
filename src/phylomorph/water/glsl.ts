@@ -294,7 +294,9 @@ float hitBed(vec3 ro, vec3 rd, float tmax, out vec3 cov, out vec3 n) {
   return -1.0;
 }
 vec3 shadeLand(vec3 p, vec3 cov, vec3 n) {
-  vec3 alb = vec3(0.36); // plain matte grey stone, every material alike (Shawn, 2026-12-12): the lab's land is a neutral ground for judging the water
+  // plain matte, no mottling (Shawn, 2026-12-12): rock is grey stone, soil is sand (a beach, the bed), the others as their own colours lightened
+  float soil = max(1.0 - cov.x - cov.y - cov.z, 0.0);
+  vec3 alb = soil * vec3(0.52, 0.45, 0.33) + cov.x * vec3(0.36) + cov.y * vec3(0.8) + cov.z * vec3(0.3, 0.34, 0.16);
   float lit = max(dot(n, normalize(uLightDir)), 0.0);
   vec3 c = alb * (lit * uLightCol + 0.35 * sky(n) + 0.02);
   float wet = 1.0 - smoothstep(0.0, 0.12, p.z - uSea);
