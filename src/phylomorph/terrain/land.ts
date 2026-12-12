@@ -661,6 +661,27 @@ export function compile(land: Land, texel = 1000 / 1024): Compiled {
       names: used.map((n) => `u_${n}`),
     };
   };
+  /** the functions a pass needs: the pieces of `fns` (each defines some functions) that `entry` calls, and those they call, in their order. A pass reads only the earlier passes and scatters its own entry reaches, not every one the land has baked
+   * before it (the device has 16 texture units: a land of fifteen passes and two scatters would not fit if each pass counted all the rest) */
+  const reachable = (all: string[], entry: string): string[] => {
+    const defs = new Map<string, number>();
+    all.forEach((t, k) => {
+      for (const d of t.matchAll(/^(?:float|vec[234]|void|int|bool|mat[234])\s+(\w+)\s*\(/gm))
+        defs.set(d[1] as string, k);
+    });
+    const wanted = new Set<number>();
+    const todo = [defs.get(entry)];
+    while (todo.length) {
+      const k = todo.pop();
+      if (k === undefined || wanted.has(k)) continue;
+      wanted.add(k);
+      for (const c of (all[k] as string).matchAll(/\b(\w+)\s*\(/g)) {
+        const j = defs.get(c[1] as string);
+        if (j !== undefined && !wanted.has(j)) todo.push(j);
+      }
+    }
+    return all.filter((_, k) => wanted.has(k));
+  };
   const passes: Pass[] = marks.map((m, i) => {
     const text = `${prelude}uniform float footprint; uniform vec3 uTF;\n${uniforms
       .slice(0, m.nuni)
@@ -668,7 +689,7 @@ export function compile(land: Land, texel = 1000 / 1024): Compiled {
         n.startsWith('U_') ? `uniform float ${n}[128]; float ${n.slice(2)}[16];` : `uniform float ${n}[${v.length}];`,
       )
       .join('\n')}\n`;
-    const code = `${fns.slice(0, m.nfns).join('\n')}\nfloat land(vec2 xz) { return ${m.entry}(xz); }\n`;
+    const code = `${reachable(fns.slice(0, m.nfns), m.entry).join('\n')}\nfloat land(vec2 xz) { return ${m.entry}(xz); }\n`;
     const reads = [...new Set([...code.matchAll(/\bTH?_(\d+)\(/g)].map((x) => Number(x[1])))].filter((x) => x < i);
     const used = scatters.filter((x) => code.includes(`sc_${x.n}(`));
     const scs = used.map(

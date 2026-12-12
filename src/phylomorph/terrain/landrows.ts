@@ -33,8 +33,8 @@ import { chip, clamp, el, lit, row, sentence, slider } from './ui.ts';
 
 type Loc = (string | number)[]; // from the root land to a land: [3, 'with', 0] is the first land of step 3's `with`
 export type LandPage = {
-  config: () => { land: Land; sea: number; current: number; visibility: number };
-  setLand: (patch: { land?: Land; sea?: number; current?: number; visibility?: number }) => void;
+  config: () => { land: Land; sea: number; flow: number; surge: number; visibility: number };
+  setLand: (patch: { land?: Land; sea?: number; flow?: number; surge?: number; visibility?: number }) => void;
 };
 
 const SOURCES = ['source'] as const;
@@ -115,6 +115,8 @@ export function createLand(host: HTMLElement, page: LandPage, done: () => void) 
   let seaWrite: (v: number) => void = () => {};
   let flow: HTMLInputElement | null = null;
   let flowWrite: (v: number) => void = () => {};
+  let surge: HTMLInputElement | null = null;
+  let surgeWrite: (v: number) => void = () => {};
   let vis: HTMLInputElement | null = null;
   let visWrite: (v: number) => void = () => {};
   /** the Land row's name opens the list of the presets' lands, as the Sky row's opens its weathers: picking one sets the land and sea only (the Scene row sets a whole preset) */
@@ -616,16 +618,19 @@ export function createLand(host: HTMLElement, page: LandPage, done: () => void) 
   // ---- the section ----
   const seaValue = el('output');
   const flowValue = el('output');
+  const surgeValue = el('output');
   const visValue = el('output');
   const sync = () => {
     const c = page.config();
     preset.show(presetOf(c.land, c.sea)?.name ?? 'Custom');
     if (sea && document.activeElement !== sea) seaWrite(c.sea);
     seaValue.textContent = `${Math.round(c.sea)} m`;
-    if (flow && document.activeElement !== flow) flowWrite(c.current);
+    if (flow && document.activeElement !== flow) flowWrite(c.flow);
+    if (surge && document.activeElement !== surge) surgeWrite(c.surge);
     if (vis && document.activeElement !== vis) visWrite(c.visibility);
     visValue.textContent = `${c.visibility.toFixed(c.visibility < 10 ? 1 : 0)} m`;
-    flowValue.textContent = c.current ? `${c.current.toFixed(c.current % 1 ? 1 : 0)} m/s` : 'still';
+    flowValue.textContent = c.flow ? `${Math.round(c.flow)} m³/s` : 'none';
+    surgeValue.textContent = c.surge ? `${Math.round(100 * c.surge)}%` : 'steady';
   };
   function render() {
     if (pickerOpen()) return;
@@ -645,21 +650,39 @@ export function createLand(host: HTMLElement, page: LandPage, done: () => void) 
     seaWrite = ss.write;
     const seaRow = row('Sea level', ...ss.inputs, seaValue);
     seaRow.classList.add('slide');
+    // the flow on a log scale: from 10 m3/s (a trickle) to 5000 (far more than the channel holds); the thumb's left end is none
     const fs = slider({
-      label: 'Current',
+      label: 'Flow',
       min: 0,
-      max: 5,
-      step: 0.1,
+      max: 100,
+      step: 0.5,
       value: 0,
+      to: (p) => (p <= 0 ? 0 : 10 * 500 ** (p / 100)),
+      from: (v) => (v <= 0 ? 0 : (100 * Math.log(v / 10)) / Math.log(500)),
       input: ([v]) => {
-        later(() => page.setLand({ current: v ?? 0 }));
+        later(() => page.setLand({ flow: v ?? 0 }));
         sync();
       },
     });
     flow = fs.inputs[0] ?? null;
     flowWrite = fs.write;
-    const flowRow = row('Current', ...fs.inputs, flowValue);
+    const flowRow = row('Flow', ...fs.inputs, flowValue);
     flowRow.classList.add('slide');
+    const gs = slider({
+      label: 'Surge',
+      min: 0,
+      max: 1,
+      step: 0.01,
+      value: 0,
+      input: ([v]) => {
+        later(() => page.setLand({ surge: v ?? 0 }));
+        sync();
+      },
+    });
+    surge = gs.inputs[0] ?? null;
+    surgeWrite = gs.write;
+    const surgeRow = row('Surge', ...gs.inputs, surgeValue);
+    surgeRow.classList.add('slide');
     const vs = slider({
       label: 'Visibility',
       min: 0.2,
@@ -677,7 +700,7 @@ export function createLand(host: HTMLElement, page: LandPage, done: () => void) 
     visRow.classList.add('slide');
     const water = el('section', 'psec'); // the water's own section, as every page's sections are
     water.setAttribute('aria-label', 'Water');
-    water.append(el('div', 'pt', 'Water'), seaRow, flowRow, visRow);
+    water.append(el('div', 'pt', 'Water'), seaRow, flowRow, surgeRow, visRow);
     const steps = el('section', 'psec');
     steps.setAttribute('aria-label', 'Land steps');
     steps.append(landRows([], 0));

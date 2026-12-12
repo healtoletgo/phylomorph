@@ -94,10 +94,11 @@ const round = (x: number, n = 2) => +x.toFixed(n);
 const snapshot = () => {
   const p = config.place;
   return {
-    version: 8,
+    version: 9,
     land: config.land,
     sea: config.sea,
-    ...(config.current ? { current: config.current } : {}),
+    ...(config.flow ? { flow: config.flow } : {}),
+    ...(config.surge ? { surge: config.surge } : {}),
     ...(config.visibility !== DEFAULT_VISIBILITY ? { visibility: config.visibility } : {}),
     ...(config.seed ? { seed: config.seed } : {}),
     sky: config.sky,
@@ -431,7 +432,8 @@ w['__ambient'] = () => r.ambient();
 w['__shadowMap'] = (k: number) => r.shadowMap(k);
 w['__tris'] = () => r.tris;
 w['__time'] = (h: number) => apply({ time: h });
-w['__current'] = (v: number) => apply({ current: v });
+w['__flow'] = (v: number) => apply({ flow: v });
+w['__surge'] = (v: number) => apply({ surge: v });
 w['__visibility'] = (v: number) => apply({ visibility: v });
 w['__when'] = (p: { lat?: number; date?: string; journey?: number }) => apply(p);
 w['__shade'] = () => r.shadeMs();

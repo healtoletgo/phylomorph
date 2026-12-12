@@ -17,7 +17,8 @@ export type Raw = {
   version?: number;
   land?: Json;
   sea?: number;
-  current?: number;
+  flow?: number;
+  surge?: number;
   visibility?: number;
   seed?: Json;
   sky?: Json;
@@ -385,6 +386,31 @@ function toV8(cfg: Obj, notes: Notes): Obj {
   return out;
 }
 
+/** the cross-section of the preset river's channel at the sea's level, m2: the bed 84 m wide (42 m either side of the course), the water 88 m wide at its surface (the walls rise 8 m over 8.4 m), 1.8 m deep
+ * (the bed 4 m below the meadow, the sea 2.2 m below it): 1.8 x (84 + 88) / 2 = 155 m2. A speed in the old words times this is the flow */
+export const OLD_CROSS_SECTION = 155;
+
+// version 8 -> 9. The river's `current` (its speed, m/s) is its `flow` (m3/s, a gauge on the bank's reading): the speed over the cross-section of the Meadow's channel at the sea's level (OLD_CROSS_SECTION), the one
+// river the old current ran in. (A config with a current and no river keeps the flow, which has no water to run in, and says so when the page applies it.)
+function toV9(cfg: Obj, notes: Notes): Obj {
+  const out: Obj = { ...cfg, version: 9 };
+  const cur = cfg['current'];
+  delete out['current'];
+  if (cur === undefined) return out;
+  if (typeof cur !== 'number' || !(cur >= 0)) {
+    notes.push(`the current (${JSON.stringify(cur)}) is not a speed from 0, so it is left out`);
+    return out;
+  }
+  const speed: number = cur;
+  const flow: number = Math.round(speed * OLD_CROSS_SECTION);
+  out['flow'] = flow;
+  const hasRiver = JSON.stringify(cfg['land'] ?? null).includes('"path"');
+  notes.push(
+    `the current of ${speed.toString()} m/s is now a flow of ${flow.toString()} m3/s (${OLD_CROSS_SECTION} m2, the Meadow channel's cross-section at the sea)${hasRiver ? '' : '; this land has no river (a path) to run it in'}`,
+  );
+  return out;
+}
+
 /** a number field of the config: dropped, with a note, if it is not a number */
 function number(o: Obj, key: string, where: string, notes: Notes): number | undefined {
   const v = o[key];
@@ -416,7 +442,12 @@ export function migrateConfig(cfg: unknown, notes: Notes): Raw {
   const now = typeof c['version'] === 'number' ? c['version'] : 7; // a version that is no number is read as the last that had a camera
   if (now < 7) c = toV7(c, notes);
   if (now < 8) c = toV8(c, notes);
+  if (now < 9) c = toV9(c, notes);
   const out: Raw = {};
+  const flow = number(c, 'flow', '', notes);
+  if (flow !== undefined) out.flow = flow;
+  const surge = number(c, 'surge', '', notes);
+  if (surge !== undefined) out.surge = surge;
   const version = number(c, 'version', '', notes);
   if (version !== undefined) out.version = version;
   const sea = number(c, 'sea', '', notes);

@@ -38,21 +38,26 @@ out vec2 vXZ;
 out float vA; // the height above the sea: the land is not drawn where it is negative (the water covers it)
 out vec3 vP; // metres from the eye
 #ifdef WATER
-uniform highp sampler2D uSim; // the water simulation's state (sim.ts): h, v, slope x, z
+uniform highp sampler2D uSim; // the water simulation's state (sim.ts): the surface's height above the sea, the velocities, the depth
 uniform vec4 uSimWin; // its window: the corner x, z, the side (metres) and the texels a side
 uniform float uSimOn;
 const float SIM_RISE = 1.0; // the simulation's height as the water's surface shows it (metres a metre)
-// the simulated surface's height at xz (bilinear), and its share that shows: the shore texels carry the water's height too, so the water line rises and falls on a bank
-float simRise(vec2 xz, out float share) {
+// the simulated surface's height above the sea at xz (bilinear), the water's depth there, and the share of it that shows (0 beyond the window, 1 within): the water is wherever the simulation has depth, above the sea
+// too (a flood over the meadow); a texel without water carries the bed's own height
+float simRise(vec2 xz, out float share, out float depth) {
   share = 0.0;
+  depth = 0.0;
   if (uSimOn < 0.5) return 0.0;
   float side = uSimWin.z, n = uSimWin.w, texel = side / n;
   vec2 q = (xz - uSimWin.xy) / texel - 0.5, f = fract(q);
   ivec2 b = ivec2(floor(q)), hi = ivec2(int(n) - 1);
   float h00 = texelFetch(uSim, clamp(b, ivec2(0), hi), 0).x, h10 = texelFetch(uSim, clamp(b + ivec2(1, 0), ivec2(0), hi), 0).x;
   float h01 = texelFetch(uSim, clamp(b + ivec2(0, 1), ivec2(0), hi), 0).x, h11 = texelFetch(uSim, clamp(b + ivec2(1, 1), ivec2(0), hi), 0).x;
+  float d00 = texelFetch(uSim, clamp(b, ivec2(0), hi), 0).w, d10 = texelFetch(uSim, clamp(b + ivec2(1, 0), ivec2(0), hi), 0).w;
+  float d01 = texelFetch(uSim, clamp(b + ivec2(0, 1), ivec2(0), hi), 0).w, d11 = texelFetch(uSim, clamp(b + ivec2(1, 1), ivec2(0), hi), 0).w;
   vec2 c = (xz - uSimWin.xy) / side;
   share = smoothstep(0.02, 0.1, min(min(c.x, 1.0 - c.x), min(c.y, 1.0 - c.y)));
+  depth = mix(mix(d00, d10, f.x), mix(d01, d11, f.x), f.y);
   return mix(mix(h00, h10, f.x), mix(h01, h11, f.x), f.y) * SIM_RISE;
 }
 #endif
@@ -64,10 +69,10 @@ void main() {
   vXZ = uOrg + rel;
 #ifdef WATER
   // the sea is the same rings at its level, lowered by the same curve and raised by the long waves near the eye (waves.glsl): the water line moves
-  float share;
-  float rise = simRise(vXZ, share);
-  rise *= 1.0 + 3.0 * (1.0 - smoothstep(0.05, 0.6, abs(aH - uSea))); // at a bank the water line runs up and drains back, several times the wave's height
+  float share, wet;
+  float rise = simRise(vXZ, share, wet);
   float h = uSea + mix(waterRise(vXZ, 0.035 * r, uSea - aH), rise, share);
+  if (share > 0.5 && !(wet > 0.08 && h > aH + 0.03)) h = aH - 0.3; // (within the window: where the simulation has no water the surface hangs under the land; where it has, over it)
 #else
   float h = aH;
 #endif

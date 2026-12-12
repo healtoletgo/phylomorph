@@ -1,4 +1,4 @@
-// The config at the edge: whatever comes in (an older version) is migrated once to the renderer's words (version 8: land, sea, seed, sky, place, view, when, journey).
+// The config at the edge: whatever comes in (an older version) is migrated once to the renderer's words (version 9: land, sea, flow, surge, seed, sky, place, view, when, journey).
 import type { Land, Step } from './language.ts';
 import { migrateConfig, type Place } from './migrate.ts';
 import { extinctionOf, type SkyConfig } from './skystate.ts';
@@ -10,8 +10,10 @@ export const DEFAULT_VISIBILITY = 16;
 export type Config = {
   land: Land;
   sea: number;
-  /** the water's speed down the river's course, m/s (0: still); the course is a path's, first point to last (route.ts coursesOf) */
-  current: number;
+  /** the river's flow, m3/s (0: none): the volume a second that comes down its course, as a gauge on the bank reads it; the course is a path's, first point to last (route.ts coursesOf) */
+  flow: number;
+  /** how much the flow comes in swells (0 to 1): 0 steady; 1 it swings between none and twice the flow */
+  surge: number;
   /** how far you see into the water, m (a Secchi depth; DEFAULT_VISIBILITY is the clear meadow river the water was drawn with) */
   visibility: number;
   place: Place;
@@ -87,9 +89,12 @@ export function toConfig(raw: unknown): {
   const journey = Number(c.journey);
   if (c.journey !== undefined && !Number.isFinite(journey))
     notes.push(`the journey (${JSON.stringify(c.journey)}) is not a number: back home (0)`);
-  const current = Number(c.current ?? 0);
-  if (c.current !== undefined && !(Number.isFinite(current) && current >= 0))
-    notes.push(`the current (${JSON.stringify(c.current)}) is not a number of m/s from 0: still water (0)`);
+  const flow = Number(c.flow ?? 0);
+  if (c.flow !== undefined && !(Number.isFinite(flow) && flow >= 0))
+    notes.push(`the flow (${JSON.stringify(c.flow)}) is not a number of m3/s from 0: no flow (0)`);
+  const surge = Number(c.surge ?? 0);
+  if (c.surge !== undefined && !(Number.isFinite(surge) && surge >= 0 && surge <= 1))
+    notes.push(`the surge (${JSON.stringify(c.surge)}) is not a number from 0 to 1: no surge (0)`);
   const visibility = Number(c.visibility ?? DEFAULT_VISIBILITY);
   const visible = Number.isFinite(visibility) && visibility >= 0.2 && visibility <= 30;
   if (c.visibility !== undefined && !visible)
@@ -110,7 +115,8 @@ export function toConfig(raw: unknown): {
     config: {
       land,
       sea: c.sea ?? 0,
-      current: Number.isFinite(current) && current >= 0 ? current : 0,
+      flow: Number.isFinite(flow) && flow >= 0 ? flow : 0,
+      surge: Number.isFinite(surge) && surge >= 0 && surge <= 1 ? surge : 0,
       visibility: visible ? visibility : DEFAULT_VISIBILITY,
       place: c.place ?? { distance: 0, angle: 0 },
       sky,
@@ -135,7 +141,8 @@ export function scenePatch(raw: Record<string, unknown>): {
   const patch: Partial<Config> = {};
   if ('land' in raw) patch.land = c.land;
   if ('sea' in raw) patch.sea = c.sea;
-  if ('current' in raw) patch.current = c.current;
+  if ('flow' in raw) patch.flow = c.flow;
+  if ('surge' in raw) patch.surge = c.surge;
   if ('visibility' in raw) patch.visibility = c.visibility;
   if ('sky' in raw) patch.sky = c.sky;
   const when = raw['when'] !== null && typeof raw['when'] === 'object' ? (raw['when'] as Record<string, unknown>) : {};

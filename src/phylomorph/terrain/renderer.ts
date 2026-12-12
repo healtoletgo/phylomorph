@@ -297,7 +297,8 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     // with rain or snow the land goes to a target first, then to the canvas with the veil over it
     mesh.setWater(gov.knobs.water);
     mesh.setVisibility(last?.visibility ?? DEFAULT_VISIBILITY);
-    mesh.setCurrent(last?.current ?? 0, last?.land ?? []);
+    mesh.setFlow(last?.flow ?? 0, last?.land ?? []);
+    mesh.setSurge(last?.surge ?? 0, last?.seed ?? 0);
     if (seaShows && !above) passes.time('sim', () => mesh.simulate(t, gov.knobs.water, simFocus())); // the water's surface, to this clock (its own targets: before the frame's is bound)
     const gs = grassOn ? grass.ease(gov.knobs.grass, t) : 0;
     mesh.setGrass(gs);
@@ -371,7 +372,13 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     changed = (
       [
         ['land', key !== landKey],
-        ['sea', config.sea !== l?.sea || config.current !== l?.current || config.visibility !== l?.visibility],
+        [
+          'sea',
+          config.sea !== l?.sea ||
+            config.flow !== l?.flow ||
+            config.surge !== l?.surge ||
+            config.visibility !== l?.visibility,
+        ],
         ['seed', config.seed !== l?.seed],
         ['place', !samePlace(config.place, l?.place)],
         ['sky', config.sky !== l?.sky],

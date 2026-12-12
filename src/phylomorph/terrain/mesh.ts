@@ -85,7 +85,7 @@ export type SkyTextures = {
   horizon: number[];
 };
 
-/** the most points of the courses the water reads for its current (the shader's array) */
+/** the most points of the courses the water reads for its flow (the shader's array) */
 const MAX_COURSE_POINTS = 100;
 
 export function createMesh(
@@ -327,15 +327,15 @@ export function createMesh(
     },
     /** draws the baked land and the sea after it into the bound target, as the frame sees them: the caller picks the target and lays rain and veil after */
     /** the grass knob as drawn (0 to 1, 0 when no blades are drawn): the share of blades the land's material need not stand for */
-    /** the water's current in m/s, and the land whose courses it runs along (made again only when the land or the found courses change) */
-    setCurrent(v: number, land: Land) {
-      if (v <= 0) {
-        sim.setCurrent(0, course, courseN);
+    /** the river's flow in m3/s, and the land whose courses it runs along (made again only when the land or the found courses change) */
+    setFlow(v: number, land: Land) {
+      if (v <= 0 && !courseFor) {
+        sim.setFlow(0, course, courseN);
         return;
       }
       const ways = coursesOf(land);
       if (courseFor?.land === land && courseFor.found === ways.length) {
-        sim.setCurrent(v, course, courseN);
+        sim.setFlow(v, course, courseN);
         return;
       }
       courseFor = { land, found: ways.length };
@@ -347,15 +347,19 @@ export function createMesh(
           else course.set([x, z, i === 0 ? 1 : 0], 3 * used++);
         }
       courseN = used;
-      sim.setCurrent(v, course, used);
+      sim.setFlow(v, course, used);
       if (dropped > 0 && !courseWarned) {
         courseWarned = true;
         problem(
-          `the courses of the land hold ${dropped} more points than the water's current reads (${MAX_COURSE_POINTS}): the current stops short there`,
+          `the courses of the land hold ${dropped} more points than the water's flow reads (${MAX_COURSE_POINTS}): the river stops short there`,
         );
       }
       if (used === 0)
-        note('the current is set, but the land has no followed path for the water to run along: still water');
+        note('the flow is set, but the land has no followed path for the water to run along: no water comes in');
+    },
+    /** the surge (0 to 1) of the flow and the seed its swells come from */
+    setSurge(surge: number, seed: number) {
+      sim.setSurge(surge, seed);
     },
     /** how far you see into the water, m */
     setVisibility(v: number) {

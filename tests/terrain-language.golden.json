@@ -1453,6 +1453,24 @@
                     }
                   ]
                 ]
+              },
+              {
+                "op": "scatter",
+                "seed": 17,
+                "spacing": 32,
+                "evenness": 0.5,
+                "how": "sum",
+                "softness": 0.02,
+                "with": [
+                  [
+                    {
+                      "op": "cone",
+                      "seed": 0,
+                      "radius": [3.5, 6],
+                      "height": [2.6, 4.2]
+                    }
+                  ]
+                ]
               }
             ]
           ]
@@ -1498,7 +1516,8 @@
         }
       ],
       "sea": -2.2,
-      "current": 0,
+      "flow": 0,
+      "surge": 0,
       "visibility": 16,
       "place": {
         "distance": 0,
@@ -1527,12 +1546,13 @@
     "compile": {
       "notes": [
         "path: it follows the low ground of a land, but no course was found for it (needs the GPU): drawn as the smooth curve through its places",
+        "scatter: capped at 2000 copies",
         "tail: the cells of seed 3 (1.5 m down to 0.75 m) is summed where the land is steep or high: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m), where the level above is steep or high",
         "the noise of seed 23 makes sizes down to 1.5 m, but it is not in the land's tail (a sum of noise under a mask or a test as the last steps): below 1.95 m it is not drawn"
       ],
       "reach": 710,
       "passes": 15,
-      "hash": "8f6f6849d711e6557ec76789da7a257deed615eb"
+      "hash": "41f9dad8f0b5857be7e87f58e247cb9a36eee18d"
     }
   },
   "preset: Hill in the middle of mountains": {
@@ -1702,7 +1722,8 @@
         }
       ],
       "sea": -100,
-      "current": 0,
+      "flow": 0,
+      "surge": 0,
       "visibility": 16,
       "place": {
         "distance": 0,
@@ -1727,7 +1748,7 @@
       ],
       "reach": 90,
       "passes": 11,
-      "hash": "620ce7d444371c30028c04d566c3e7e5467b7a82"
+      "hash": "0e505d97b269e7e8c25e15066665f1a62f938693"
     }
   },
   "preset: Hill in the middle of an ocean": {
@@ -1786,7 +1807,8 @@
         }
       ],
       "sea": 25,
-      "current": 0,
+      "flow": 0,
+      "surge": 0,
       "visibility": 16,
       "place": {
         "distance": 0,
@@ -1809,7 +1831,7 @@
       ],
       "reach": 24,
       "passes": 3,
-      "hash": "fd33e1acf1897f4fe7b24b2d8b72da2f808e56a4"
+      "hash": "4bb70a2f5ea7b21df19cf984d9ab768f059e0818"
     }
   },
   "preset: Hill in the middle of a plain": {
@@ -1873,7 +1895,8 @@
         }
       ],
       "sea": -100,
-      "current": 0,
+      "flow": 0,
+      "surge": 0,
       "visibility": 16,
       "place": {
         "distance": 0,
@@ -1896,7 +1919,7 @@
       ],
       "reach": 24,
       "passes": 3,
-      "hash": "14ef45402dc15f4e4cff7c9cd68496d47154d8c8"
+      "hash": "3ba4ae7e2674484770229f3ca099d17d1f45e047"
     }
   },
   "OLD0": {
@@ -2095,7 +2118,8 @@
         }
       ],
       "sea": -36,
-      "current": 0,
+      "flow": 0,
+      "surge": 0,
       "visibility": 16,
       "place": {
         "distance": 0,
@@ -2127,7 +2151,7 @@
       ],
       "reach": 702,
       "passes": 17,
-      "hash": "965913d9ba9bd93908f970fdf27d9492991acc36"
+      "hash": "ba10d55d5a052b5e8dfe829531df210f76195440"
     }
   },
   "OLD3": {
@@ -2164,7 +2188,8 @@
         }
       ],
       "sea": -36,
-      "current": 0,
+      "flow": 0,
+      "surge": 0,
       "visibility": 16,
       "place": {
         "distance": 0,
@@ -2187,7 +2212,7 @@
       "notes": [],
       "reach": 6,
       "passes": 3,
-      "hash": "3b1759dbb25f7cd4036cbb9beaebb63cba58b87e"
+      "hash": "182ef16a5860b82811cd71bae6920a1b7868a4d8"
     }
   },
   "OLD4": {
@@ -2207,7 +2232,8 @@
         }
       ],
       "sea": 12,
-      "current": 0,
+      "flow": 0,
+      "surge": 0,
       "visibility": 16,
       "place": {
         "distance": 900,
@@ -2230,7 +2256,7 @@
       "notes": [],
       "reach": 6,
       "passes": 3,
-      "hash": "dc92940fe3330b953f1476e9284f724333984d24"
+      "hash": "fc02af2991ba903e4e40fc784c346d111dc12bcf"
     }
   },
   "OLD5": {
@@ -2247,7 +2273,8 @@
         }
       ],
       "sea": 5,
-      "current": 0,
+      "flow": 0,
+      "surge": 0,
       "visibility": 16,
       "place": {
         "distance": 0,
@@ -2285,7 +2312,8 @@
         }
       ],
       "sea": 1,
-      "current": 0,
+      "flow": 0,
+      "surge": 0,
       "visibility": 16,
       "place": {
         "distance": 0,
@@ -2323,7 +2351,8 @@
         }
       ],
       "sea": -36,
-      "current": 0,
+      "flow": 0,
+      "surge": 0,
       "visibility": 16,
       "place": {
         "distance": 0,
@@ -2412,7 +2441,8 @@
         }
       ],
       "sea": -100,
-      "current": 0,
+      "flow": 0,
+      "surge": 0,
       "visibility": 16,
       "place": "lake 2",
       "sky": {
@@ -2435,7 +2465,7 @@
       "notes": ["scatter: capped at 2000 copies"],
       "reach": 24,
       "passes": 3,
-      "hash": "f55a5f58e0f4cd9f1af8947b124d2d0bccc89efa"
+      "hash": "e3e1b389b5220b8ae7ce309bbdccba4207fee035"
     }
   },
   "OLD7D": {
@@ -2447,7 +2477,8 @@
         }
       ],
       "sea": 0,
-      "current": 0,
+      "flow": 0,
+      "surge": 0,
       "visibility": 16,
       "place": {
         "distance": 850.5,
@@ -2535,7 +2566,8 @@
         }
       ],
       "sea": -100,
-      "current": 0,
+      "flow": 0,
+      "surge": 0,
       "visibility": 16,
       "place": "lake 2",
       "sky": {
@@ -2558,7 +2590,7 @@
       "notes": ["scatter: capped at 2000 copies"],
       "reach": 24,
       "passes": 3,
-      "hash": "f55a5f58e0f4cd9f1af8947b124d2d0bccc89efa"
+      "hash": "e3e1b389b5220b8ae7ce309bbdccba4207fee035"
     }
   },
   "V8ROCK": {
@@ -2614,7 +2646,8 @@
         }
       ],
       "sea": -100,
-      "current": 0,
+      "flow": 0,
+      "surge": 0,
       "visibility": 16,
       "place": {
         "distance": 0,
@@ -2639,7 +2672,7 @@
       ],
       "reach": 12,
       "passes": 5,
-      "hash": "34024e17d45550770e7b309d11f68c0041f12c3d"
+      "hash": "e99ac0a9bc00e5f4bea51296f270f1d534fd522c"
     }
   }
 }

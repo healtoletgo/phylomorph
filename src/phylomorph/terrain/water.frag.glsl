@@ -37,6 +37,14 @@ vec2 simSlope(vec2 xz, float texel, int n) {
   }
   return acc / texel;
 }
+// the simulation's surface height above the sea at xz (bilinear)
+float simEta(vec2 xz, float texel, int n) {
+  vec2 q = (xz - uSimWin.xy) / texel - 0.5, f = fract(q);
+  ivec2 b = ivec2(floor(q)), hi = ivec2(n - 1);
+  float h00 = texelFetch(uSim, clamp(b, ivec2(0), hi), 0).x, h10 = texelFetch(uSim, clamp(b + ivec2(1, 0), ivec2(0), hi), 0).x;
+  float h01 = texelFetch(uSim, clamp(b + ivec2(0, 1), ivec2(0), hi), 0).x, h11 = texelFetch(uSim, clamp(b + ivec2(1, 1), ivec2(0), hi), 0).x;
+  return mix(mix(h00, h10, f.x), mix(h01, h11, f.x), f.y);
+}
 // the simulation's velocity at xz (m/s): a bilinear read of the faces' velocities, u across the east faces and w across the north faces
 vec2 simVelocity(vec2 xz, float texel, int n) {
   vec2 pos = (xz - uSimWin.xy) / texel, hi = vec2(n - 1);
@@ -170,7 +178,13 @@ void main() {
   vec2 wperp = vec2(-wdir.y, wdir.x);
   float depth = max(-vA, 0.0); // how deep the water is here (the land's height under it, from the vertices: vA)
 
-  if (uSimOn > 0.5) gFlow = simVelocity(xz, uSimWin.z / uSimWin.w, int(uSimWin.w)); // the water's velocity here, from the simulation (it runs round the bends and in eddies)
+  if (uSimOn > 0.5) {
+    gFlow = simVelocity(xz, uSimWin.z / uSimWin.w, int(uSimWin.w)); // the water's velocity here, from the simulation (it runs round the bends and in eddies)
+    // the depth here is the simulation's surface (above the sea too: a flood) over the land under the pixel
+    vec2 c = (xz - uSimWin.xy) / uSimWin.z;
+    float share = smoothstep(0.02, 0.1, min(min(c.x, 1.0 - c.x), min(c.y, 1.0 - c.y)));
+    depth = mix(depth, max(simEta(xz, uSimWin.z / uSimWin.w, int(uSimWin.w)) - vA, 0.0), share);
+  }
   // the wind's roughness
   float windy = smoothstep(0.0, 0.25, uWind);
   float U = seaSpeed(gust); // the wind's speed here, m/s: the waves' spectrum (waves.glsl)
