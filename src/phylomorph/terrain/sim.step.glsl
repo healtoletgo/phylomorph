@@ -18,7 +18,7 @@ uniform int uN, uStep, uPass; // texels a side; the step's number (from the cloc
 uniform float uCurrent; // the current's speed, m/s (the boils' share of the drops)
 out vec4 o;
 
-const float G = 9.81, DMAX = 2.5, WALL = 0.03, TAU = 1.5, VMAX = 9.0;
+const float G = 9.81, DMAX = 2.5, WALL = 0.03, MANN = 0.035, VMAX = 9.0;
 const int NDROP = 24;
 
 uint pcg(uint v) { uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
@@ -47,12 +47,6 @@ float bil(vec2 q, int comp, out float lo, out float hi) {
 // positions are in texels from the window's corner: a cell's centre is at (i + 0.5, j + 0.5), its east face at (i + 1, j + 0.5), its north face at (i + 0.5, j + 1)
 float bilU(vec2 pos, out float lo, out float hi) { return bil(pos - vec2(1.0, 0.5), 1, lo, hi); }
 float bilW(vec2 pos, out float lo, out float hi) { return bil(pos - vec2(0.5, 1.0), 2, lo, hi); }
-// the target current at a position (texels), bilinear between the cells' centres
-vec2 targetAt(vec2 pos) {
-  vec2 q = pos - 0.5, f = fract(q);
-  ivec2 b = ivec2(floor(q));
-  return mix(mix(T(b).yz, T(b + ivec2(1, 0)).yz, f.x), mix(T(b + ivec2(0, 1)).yz, T(b + ivec2(1, 1)).yz, f.x), f.y);
-}
 vec2 velAt(vec2 pos) { float a, b; return vec2(bilU(pos, a, b), bilW(pos, a, b)); }
 
 // A drop: a bump of the surface at a random place and step. `chop` is the wind's and the rain's (signed), `boil` an upwelling of the current (a dome and an outward velocity), `q` the raised cosine's weight at `here`
@@ -125,20 +119,21 @@ void main() {
       w = clamp(a + 0.5 * (s0.z - b), lo, hi);
     }
     // gravity: down the surface's slope
-    // the target current is a state of rest: what carrying it by itself does is taken back (else it would heap the water up where it speeds, by the head u^2 / 2g)
-    vec2 tU = 0.5 * (T(p).yz + T(p + ex).yz), tW = 0.5 * (T(p).yz + T(p + ey).yz);
-    vec2 tvU = vec2(tU.x, 0.25 * (T(p).z + T(p + ex).z + T(p - ey).z + T(p + ex - ey).z));
-    vec2 tvW = vec2(0.25 * (T(p).y + T(p - ex).y + T(p + ey).y + T(p - ex + ey).y), tW.y);
-    if (dE >= WALL) u += tU.x - targetAt(posU - tvU * k).x;
-    if (dN >= WALL) w += tW.y - targetAt(posW - tvW * k).y;
     u -= uDt * G * (hE - hC) / uTexel;
     w -= uDt * G * (hN - hC) / uTexel;
-    // the current: relaxed toward the one the ground gives (stiffly at the window's edge, where the water beyond is that flow)
-    float rate = 1.0 / TAU + 4.0 * edge;
-    float rel = 1.0 - exp(-uDt * rate);
-    vec2 utU = 0.5 * (T(p).yz + T(p + ex).yz), utW = 0.5 * (T(p).yz + T(p + ey).yz);
-    u += (utU.x - u) * rel;
-    w += (utW.y - w) * rel;
+    // the river: a body force along the course, g times the bed's slope S, chosen so that Manning's balance at a mean depth gives the scene's current (v = R^(2/3) sqrt(S) / n); the flow finds its own
+    // speed against the bed's drag (fast in the deep middle, slow in the shallows, thrown wide at a bend, shedding eddies at a bank). Only in the window's edge band is the water held to the target (the inflow).
+    vec2 tU = 0.5 * (T(p).yz + T(p + ex).yz), tW = 0.5 * (T(p).yz + T(p + ey).yz);
+    float cur = max(uCurrent, 1e-3);
+    float sl = pow(cur * MANN / pow(1.5, 0.66667), 2.0);
+    float lu = length(tU), lw = length(tW);
+    vec2 fU = lu > 1e-4 ? tU / lu * smoothstep(0.0, 0.1 * cur, lu) : vec2(0.0);
+    vec2 fW = lw > 1e-4 ? tW / lw * smoothstep(0.0, 0.1 * cur, lw) : vec2(0.0);
+    u += uDt * G * sl * fU.x;
+    w += uDt * G * sl * fW.y;
+    float rel = 1.0 - exp(-uDt * 4.0 * edge);
+    u += (tU.x - u) * rel;
+    w += (tW.y - w) * rel;
     // the wind's stress: downwind, in its gusts
     vec2 here = uWin + (vec2(p) + 0.5) * uTexel;
     float gust = windGust(here, vec2(0.0));
@@ -155,8 +150,8 @@ void main() {
     // the bed (Manning, n = 0.03: the shallows hold the water back) and a wall's side (the flow slows beside it, which is the shear that sheds its eddies)
     float dU = max(0.5 * (dC + dE), 0.1), dW = max(0.5 * (dC + dN), 0.1);
     float speed = length(vec2(u, w));
-    u /= 1.0 + uDt * 9.81 * 0.0009 * speed / pow(dU, 1.3333);
-    w /= 1.0 + uDt * 9.81 * 0.0009 * speed / pow(dW, 1.3333);
+    u /= 1.0 + uDt * 9.81 * MANN * MANN * speed / pow(dU, 1.3333);
+    w /= 1.0 + uDt * 9.81 * MANN * MANN * speed / pow(dW, 1.3333);
     float sideU = (dry(p + ey) ? 1.0 : 0.0) + (dry(p - ey) ? 1.0 : 0.0) + (dry(p + ex + ey) ? 1.0 : 0.0) + (dry(p + ex - ey) ? 1.0 : 0.0);
     float sideW = (dry(p + ex) ? 1.0 : 0.0) + (dry(p - ex) ? 1.0 : 0.0) + (dry(p + ex + ey) ? 1.0 : 0.0) + (dry(p - ex + ey) ? 1.0 : 0.0);
     u *= exp(-uDt * (0.025 + 0.25 * sideU));
@@ -183,15 +178,15 @@ void main() {
   float uE = s.y, wN = s.z;
   float uW = inside(pw) ? texelFetch(uS, pw, 0).y : 0.5 * (T(pw).y + T(p).y);
   float wS = inside(ps) ? texelFetch(uS, ps, 0).z : 0.5 * (T(ps).z + T(p).z);
-  // a face's flux: the flow's depth times its velocity, the depth taken upwind (limited), less the target flow's: the target is a state of rest
+  // a face's flux: the flow's depth times its velocity, the depth taken upwind (limited)
   float dE = D(p + ex), dN = D(p + ey), dWt = D(pw), dSt = D(ps);
   float hE = inside(p + ex) ? texelFetch(uS, p + ex, 0).x : 0.0, hN = inside(p + ey) ? texelFetch(uS, p + ey, 0).x : 0.0;
   float hWt = inside(pw) ? texelFetch(uS, pw, 0).x : 0.0, hSt = inside(ps) ? texelFetch(uS, ps, 0).x : 0.0;
   float FE = 0.0, FW = 0.0, FN = 0.0, FS = 0.0;
-  if (dE >= WALL) { float ut = 0.5 * (T(p).y + T(p + ex).y); float d = uE > 0.0 ? dC : dE, h = uE > 0.0 ? hC : hE; FE = uE * clamp(d + h, 0.0, DMAX) - ut * clamp(d, 0.0, DMAX); }
-  if (dWt >= WALL) { float ut = 0.5 * (T(pw).y + T(p).y); float d = uW > 0.0 ? dWt : dC, h = uW > 0.0 ? hWt : hC; FW = uW * clamp(d + h, 0.0, DMAX) - ut * clamp(d, 0.0, DMAX); }
-  if (dN >= WALL) { float ut = 0.5 * (T(p).z + T(p + ey).z); float d = wN > 0.0 ? dC : dN, h = wN > 0.0 ? hC : hN; FN = wN * clamp(d + h, 0.0, DMAX) - ut * clamp(d, 0.0, DMAX); }
-  if (dSt >= WALL) { float ut = 0.5 * (T(ps).z + T(p).z); float d = wS > 0.0 ? dSt : dC, h = wS > 0.0 ? hSt : hC; FS = wS * clamp(d + h, 0.0, DMAX) - ut * clamp(d, 0.0, DMAX); }
+  if (dE >= WALL) { float d = uE > 0.0 ? dC : dE, h = uE > 0.0 ? hC : hE; FE = uE * clamp(d + h, 0.0, DMAX); }
+  if (dWt >= WALL) { float d = uW > 0.0 ? dWt : dC, h = uW > 0.0 ? hWt : hC; FW = uW * clamp(d + h, 0.0, DMAX); }
+  if (dN >= WALL) { float d = wN > 0.0 ? dC : dN, h = wN > 0.0 ? hC : hN; FN = wN * clamp(d + h, 0.0, DMAX); }
+  if (dSt >= WALL) { float d = wS > 0.0 ? dSt : dC, h = wS > 0.0 ? hSt : hC; FS = wS * clamp(d + h, 0.0, DMAX); }
   float k = uDt / uTexel;
   float out_ = max(FE, 0.0) + max(-FW, 0.0) + max(FN, 0.0) + max(-FS, 0.0); // the outflow, which cannot take more than the cell holds
   float scale = out_ > 0.0 ? min(1.0, max(dC + hC, 0.0) * uTexel / (out_ * uDt + 1e-6)) : 1.0;
