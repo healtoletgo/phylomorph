@@ -20,10 +20,14 @@
     #addbtn {
       position: fixed;
       z-index: 6;
-      top: calc(var(--band-top) + 10px);
-      right: calc(var(--col) + 12px);
+      /* bottom right, just left of the settings button; with the sheet open (the settings button hidden), at the scene's own bottom right */
+      bottom: calc(var(--inset) + var(--band-bottom) + 12px);
+      right: calc(12px + var(--tap) + 8px);
+      width: var(--tap);
       height: var(--tap);
-      padding: 0 16px;
+      padding: 0;
+      font-size: 26px;
+      line-height: 1;
       border-radius: 12px;
       color: var(--fg);
       background: var(--glass);
@@ -31,6 +35,9 @@
       -webkit-backdrop-filter: blur(14px) saturate(1.2);
       border: 1px solid var(--line);
       box-shadow: 0 4px 22px rgba(0, 20, 40, 0.22);
+    }
+    body.sheet-open #addbtn {
+      right: calc(var(--col) + 12px);
     }
     .picker .group {
       padding: 10px 14px 2px;

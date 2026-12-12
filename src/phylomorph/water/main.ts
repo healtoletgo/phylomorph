@@ -1083,8 +1083,10 @@ const openAdd = () => {
     keep: () => {},
   });
 };
-const addBtn = el('button', 'btn glass', '+ Add');
+const addBtn = el('button', 'btn glass', '+');
 addBtn.id = 'addbtn';
+addBtn.title = 'Add';
+addBtn.setAttribute('aria-label', 'Add');
 addBtn.type = 'button';
 addBtn.onclick = openAdd;
 document.body.append(addBtn);
