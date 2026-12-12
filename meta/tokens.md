@@ -172,3 +172,4 @@
 | 2026-12-12 | builder | water lab river layer (surface, drop, mean/over fold, white water) | 140,142 | 53 calls |
 | 2026-12-12 | orin | merge review: river layer | 36,825 | 4 calls |
 | 2026-12-12 | builder | river layer review fixes | 72,905 | 32 calls |
+| 2026-12-12 | builder | water lab: paper's names, primitive look pass, winding channels | 177,523 | 79 calls |
