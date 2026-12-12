@@ -303,7 +303,7 @@ async function smokePage(name: string): Promise<Result> {
       `new Promise((ok,no)=>{const t0=performance.now();(function w(){if(window.__ready==='ready')ok();else if(performance.now()-t0>5000)no(new Error('Terrain not ready after 5 s'));else setTimeout(w,30)})()})`,
     ).catch((e) => fail(String(e)));
     await sleep(100);
-  } else await sleep(500);
+  } else await sleep(200);
 
   // what the page itself reported (Terrain): errors fail, notes are printed
   let reported = 0;
@@ -375,7 +375,9 @@ async function tour(
   setStep: (s: string) => void,
 ): Promise<string> {
   const SLICE_MS = 700; // the most one picker's presets take of a run
-  const deadline = budget - 1500;
+  // the tour stops starting steps 2.5 s short of the budget: a step's planned time is its last run's, and on a loaded machine (other builds, load 15) the last
+  // step ran long and the smoke was killed past 7.5 s. Every step is still covered, round-robin over runs, a few fewer each run
+  const deadline = budget - 2500;
   const state = readState();
   const partial: string[] = [];
   const plan: [string, () => Promise<void>][] = [];
@@ -426,9 +428,11 @@ async function tour(
     const from = all ? (state.resume[label] ?? 0) % n : 0;
     const until = Math.min(deadline, since() + SLICE_MS);
     delete state.resume[label];
+    const began = since();
     for (let k = 0; k < (all ? n : 1); k++) {
       const i = (from + k) % n;
-      if (k > 0 && since() > until) {
+      // stop when the next one would run past the slice (judged by the mean so far), not after it has: a place takes ~300 ms
+      if (k > 0 && since() + (since() - began) / k > until) {
         // at least one each run, however late: a step that starts past the deadline still moves forward
         state.resume[label] = i;
         partial.push(`${label} ${k} of ${n}`);

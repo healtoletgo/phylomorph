@@ -187,3 +187,4 @@
 | 2026-12-12 | builder | wave direction in world coordinates (replaces skew) | 80,249 | 36 calls |
 | 2026-12-12 | builder | water lab: Smurf-blue person on the shore as a scale reference | 133,486 | 71 calls |
 | 2026-12-12 | builder | global swell from the world's edge; wider wavemaker ranges | 87,552 | 34 calls |
+| 2026-12-12 | builder | smoke: picker slices stop before overrunning, shorter hold on non-Terrain pages | 59,617 | 15 calls |
