@@ -165,3 +165,4 @@
 | 2026-12-12 | orin | merge review: /water/ (land kept twice; fix round queued) | 31,503 | 8 calls |
 | 2026-12-12 | builder | water lab fix round: one land state, blue sky, handles/hover/click, depth by discard, channel ends | 175,179 | 64 calls |
 | 2026-12-12 | builder | water lab UI: edges in Basin, Add always visible, Terrain compass and tilt/zoom | 77,192 | 24 calls |
+| 2026-12-12 | builder | water lab: the Y as three carved channels with an Angle | 89,852 | 33 calls |
