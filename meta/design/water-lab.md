@@ -211,3 +211,15 @@ This supersedes the surface, drop, vortex and wave names above. Where the paper 
 - Effervescence, the breaking mark, the stones' pillow, and white water's shading and its cut to Mirror are removed.
 - The fold carries (αf, α).
 - Stones in a current keep a rougher lee, in the normal only.
+
+### Fillets (Shawn, 2026-12-12: "add rounded joins and use it for roundness in channels"), after Orin's review
+- **The word:** `fillet` (m), the CAD word for a rounded join tangent to both sides. `round` is already Terrain's filter op, and a union's `softness` already rounds a seam in height.
+- **It goes on `path`, not on `union`:**
+  - a path's `points` may be a list of courses, each with its own radius and wander, plus `fillet`;
+  - the distance is the order-free N-ary exponential smooth minimum of the courses' bank distances (softmax weights, k = fillet);
+  - the profile is applied once in path.glsl, with the fall width blended in metres.
+  
+  `union` is unchanged. A single course with fillet 0 is today's path, so Terrain stays identical.
+- **The lab's Channels basin** is one carve of one path whose courses are the channels. The basin's slider is "Fillet (m)", 0–12; it replaces Roundness and the pool-in-the-middle stand-in.
+- **Beds** come from existing values. A channel's round bed is the path's own fall (falloff toward 1, deepest at the centreline); the Pool's bed is a dome (an island or cone, inverted by the carve); the Harbour's open side is a deep sea.
+- **The world slab** in the lab's march deepens below the deepest bed.
