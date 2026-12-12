@@ -57,7 +57,7 @@ import {
   WIDTH,
 } from './basins.ts';
 import type { Vortex } from './current.ts';
-import { createEngine, type Wave as GenWave, type Look, type River, type World } from './engine.ts';
+import { createEngine, type Wave as GenWave, type Look, type River, VORTEX_DISC, type World } from './engine.ts';
 import { DOMAIN } from './glsl.ts';
 
 declare const __BUILT__: string;

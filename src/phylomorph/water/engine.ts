@@ -35,7 +35,7 @@ export type River =
   | (RiverBase & { kind: 'vortex'; circulation: number });
 const RIVER_MAX = 32;
 /** a vortex's numbers, all from it: its disc is this many radii, and its twist (about its centre, in space and in time) grows with the size of its circulation */
-const VORTEX_DISC = 3;
+export const VORTEX_DISC = 3;
 const VORTEX_TWIST = [0.08, 0.03] as const;
 export type World = {
   land: Land;
