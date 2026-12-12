@@ -52,7 +52,7 @@ float fbm(vec2 p) {
   float a = 0.5;
   for (int i = 0; i < 5; i++) {
     s += a * noised(p).x;
-    p = p * 2.03 + vec2(17.1, 9.2);
+    p = mat2(0.7986, 0.6018, -0.6018, 0.7986) * p * 2.03 + vec2(17.1, 9.2); // turned 37.0 degrees (irrational to the lattice) as well as scaled: no octave lines up with another's cells
     a *= 0.5;
   }
   return s;
@@ -160,7 +160,9 @@ float carried(vec2 p, vec2 u, float k, float seed, float churn) {
   vec2 o0 = 97.0 * vec2(hash(vec2(c0, seed)), hash(vec2(seed, c0 + 0.5)));
   vec2 o1 = 97.0 * vec2(hash(vec2(c1 + 0.25, seed)), hash(vec2(seed, c1 + 0.75)));
   float w0 = 1.0 - abs(2.0 * t0 - 1.0);
-  return w0 * fbm3((p - u * t0 * T) * k + seed + o0, k) + (1.0 - w0) * fbm3((p - u * t1 * T) * k + seed + 31.7 + o1, k);
+  // variance-preserving blend: a plain mix of two independent copies has less variance mid-fade (the surface would calm and swell every cycle), so it is divided by the weights' root of squares
+  float w1 = 1.0 - w0;
+  return (w0 * fbm3((p - u * t0 * T) * k + seed + o0, k) + w1 * fbm3((p - u * t1 * T) * k + seed + 31.7 + o1, k)) / sqrt(w0 * w0 + w1 * w1);
 }
 vec2 riverItem(int i, vec2 p) {
   vec4 a = uRiA[i];
