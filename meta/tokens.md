@@ -168,3 +168,5 @@
 | 2026-12-12 | builder | water lab: the Y as three carved channels with an Angle | 89,852 | 33 calls |
 | 2026-12-12 | orin | review: Channels basin | 31,679 | 8 calls |
 | 2026-12-12 | builder | water lab: Channels basin (presets Straight/Y/L/Cross, roundness pool, in/out), time strip repaint | 140,062 | 90 calls |
+| 2026-12-12 | orin | review: river layer design | 44,658 | 6 calls |
+| 2026-12-12 | builder | water lab river layer (surface, drop, mean/over fold, white water) | 140,142 | 53 calls |
