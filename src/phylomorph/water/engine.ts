@@ -5,6 +5,7 @@
 import { RIM_SAMPLES, tideAt } from '../terrain/coast.ts';
 import type { Land } from '../terrain/language.ts';
 import { materialColours, materialWater } from '../terrain/materials.ts';
+import { createMirror } from '../terrain/mirror.ts';
 import { complete, note, problem } from '../terrain/problems.ts';
 import { type Current, currentOf, type FlowEnd, type Vortex } from './current.ts';
 import type { CurrentJob, CurrentReply } from './currentWorker.ts';
@@ -13,25 +14,33 @@ import {
   COARSE,
   DOMAIN,
   FS_ADV,
+  FS_BACK,
   FS_BLUR,
+  FS_LAND,
   FS_PERSON,
+  FS_PERSON_MESH,
   FS_SHADOW,
   FS_SKY,
   FS_STAMP,
   FS_STEP,
   FS_STEP_FAST,
   FS_WATER,
+  FS_WATER_MESH,
   GEN_MAX,
   GRID,
+  VS_BACK,
   VS_FULL,
+  VS_LAND,
   VS_PERSON,
   VS_SHADOW,
   VS_STAMP,
   VS_WATER,
+  VS_WATER_TILES,
 } from './glsl.ts';
 import { GAUSSIANS, iwaveKernel, taps } from './kernel.ts';
 import { bedBaker, makeProgram } from './land.ts';
 import personBin from './person.bin';
+import { createTiles } from './tiles.ts';
 
 /** a source of waves: a point (no `length`) or a line (`length` m along `along` degrees), by Terrain's place (distance, angle from the middle) */
 export type Wave = {
@@ -112,14 +121,17 @@ const dot = (a: number[], b: number[]) =>
 
 const SPEED = 2; // steps a frame
 const DT = 0.03; // seconds of the wave field a step moves it
+/** the mirror's size, as a share of the screen's (the figure's reflection was half: faint and blocky at its edge) */
+const MIRROR_SHARE = 1;
 const MESH = { cell: 0.125, cols: Math.round(DOMAIN / 0.125) };
 
 /** `currentWorker`: the address of the module Worker that solves the current (/water2/); without it the solve runs on the page's thread, in the call (/water/).
  * `fast` (/water2/): the stamps are drawn as quads into a texture the step reads once (no cap on their number), the kernel is two separable Gaussians (kernel.ts), the state is RG32F;
+ * `mesh` (/water2/): the land is drawn as tiles into the depth buffer (the sky pass and the water's occlusion march go), the water reflects a planar mirror pass (the land, the figure) and not a march, and the water is tiles too (tiles.ts);
  * `grid`: the wave field's texels a side (512 by default; 256 for a phone: 20 cm texels, a quarter of the work), `fast` only. Without `fast` the step is the old one, unchanged. */
 export function createEngine(
   canvas: HTMLCanvasElement,
-  opts: { currentWorker?: string; fast?: boolean; grid?: number } = {},
+  opts: { currentWorker?: string; fast?: boolean; grid?: number; mesh?: boolean } = {},
 ) {
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, depth: true, preserveDrawingBuffer: false });
   if (!gl) throw new Error('this browser has no WebGL2');
@@ -238,6 +250,14 @@ export function createEngine(
   const pWater = build(VS_WATER, FS_WATER, 'water');
   const pPerson = build(VS_PERSON, FS_PERSON, 'person');
   const pShadow = build(VS_SHADOW, FS_SHADOW, 'figure shadow');
+  // the mesh path (/water2/): the land, the sky behind it, the water and the figure as tiles and a mirror pass
+  const mesh = !!opts.mesh;
+  const pLand = mesh ? build(VS_LAND, FS_LAND, 'land') : undefined;
+  const pBack = mesh ? build(VS_BACK, FS_BACK, 'sky') : undefined;
+  const pWaterT = mesh ? build(VS_WATER_TILES, FS_WATER_MESH, 'water tiles') : undefined;
+  const pPersonT = mesh ? build(VS_PERSON, FS_PERSON_MESH, 'figure') : undefined;
+  const tiles = createTiles(GL);
+  const mirror = createMirror(GL, true);
   // the figure's shadow map: its depth seen from the light, in a box round it
   const SHADOW = 1024;
   const shadowTex = GL.createTexture() as WebGLTexture;
@@ -458,6 +478,7 @@ export function createEngine(
       baker.bake(land);
       GL.bindFramebuffer(GL.FRAMEBUFFER, bedFbo);
       GL.readPixels(0, 0, GRID, GRID, GL.RGBA, GL.FLOAT, bedData);
+      tiles.setBed(bedData);
       bedValid = true;
       bedVersion++;
       glCheck('baking the land');
@@ -876,6 +897,113 @@ export function createEngine(
     shadowKey = key;
     return true;
   }
+  /** a phase of the frame begins (the cost script sets globalThis.phyWaterPhase to time them apart) */
+  const phase = (name: string): void => (globalThis as { phyWaterPhase?: (n: string) => void }).phyWaterPhase?.(name);
+  /** the frame, the mesh path: the mirror pass (the land and the figure seen from the eye's image under the sea), then the land, the sky where the land leaves it open, the water (which reads the mirror) and the figure */
+  function drawMesh(
+    l: Look,
+    w: number,
+    h: number,
+    c: ReturnType<typeof camera>,
+    common: (p: WebGLProgram) => void,
+    figOn: boolean,
+  ): void {
+    const land = pLand as WebGLProgram;
+    const back = pBack as WebGLProgram;
+    const water = pWaterT as WebGLProgram;
+    const person = pPersonT as WebGLProgram;
+    const sea = levelAt(simT);
+    tiles.levelsFor(c.eye);
+    const flat = Math.hypot(c.F[0] as number, c.F[1] as number);
+    // the mirror's rows: the screen up to the sea's horizon (a level ray's height on the screen is tan(pitch) over the half-height), a little past it for the waves
+    const rows = flat < 1e-6 ? 1 : Math.min(1, Math.max(0, 0.5 + 0.5 * (-(c.F[2] as number) / flat / c.ty + 0.04)));
+    // the camera's image under the sea: the matrix puts every point where its mirror image is, the land's own shading is kept
+    const vpm = new Float32Array(c.vp);
+    for (let r = 0; r < 4; r++) {
+      vpm[8 + r] = -(c.vp[8 + r] as number);
+      vpm[12 + r] = (c.vp[12 + r] as number) + 2 * sea * (c.vp[8 + r] as number);
+    }
+    const mirrorOn = (c.eye[2] as number) > sea + 0.02 && mirror.begin(w, h, MIRROR_SHARE, rows);
+    phase('mirror');
+    if (mirrorOn) {
+      GL.enable(GL.DEPTH_TEST);
+      GL.depthFunc(GL.LEQUAL);
+      GL.depthMask(true);
+      GL.useProgram(land);
+      common(land);
+      GL.uniformMatrix4fv(loc(land, 'uVP'), false, vpm);
+      f1(land, 'uClipBelow', sea);
+      f1(land, 'uLinear', 1);
+      tiles.draw(loc(land, 'uTile'), vpm, null);
+      if (figOn && personAt) {
+        GL.useProgram(person);
+        common(person);
+        GL.uniformMatrix4fv(loc(person, 'uVP'), false, c.vp);
+        f3(person, 'uEye', c.eye);
+        f3(person, 'uPlace', [personAt.x, personAt.y, personAt.z]);
+        f1(person, 'uYaw', personAt.yaw);
+        f1(person, 'uMirrorSea', sea + 1000);
+        GL.bindVertexArray(vaoPerson);
+        GL.drawElements(GL.TRIANGLES, personCount, GL.UNSIGNED_SHORT, 0);
+      }
+      GL.bindVertexArray(vaoMain);
+      mirror.end();
+      GL.bindFramebuffer(GL.FRAMEBUFFER, null);
+      GL.viewport(0, 0, w, h);
+    }
+    phase('land');
+    GL.enable(GL.DEPTH_TEST);
+    GL.depthFunc(GL.LEQUAL);
+    GL.depthMask(true);
+    GL.enable(GL.POLYGON_OFFSET_FILL);
+    GL.polygonOffset(1, 1); // the land lies a hair behind: where it meets the water (a shore the mesh cuts a little high), the water wins
+    GL.useProgram(land);
+    common(land);
+    GL.uniformMatrix4fv(loc(land, 'uVP'), false, c.vp);
+    f1(land, 'uClipBelow', -100);
+    f1(land, 'uLinear', 0);
+    tiles.draw(loc(land, 'uTile'), c.vp, null);
+    GL.disable(GL.POLYGON_OFFSET_FILL);
+    GL.bindVertexArray(vaoMain);
+    phase('sky');
+    GL.useProgram(back);
+    common(back);
+    f3(back, 'uF', c.F);
+    f3(back, 'uR', c.R);
+    f3(back, 'uU', c.U);
+    f2(back, 'uTan', c.tx, c.ty);
+    f2(back, 'uRes', w, h);
+    GL.drawArrays(GL.TRIANGLES, 0, 3);
+    phase('water');
+    GL.useProgram(water);
+    common(water);
+    GL.uniformMatrix4fv(loc(water, 'uVP'), false, c.vp);
+    f3(water, 'uEye', c.eye);
+    f1(water, 'uMirror', l.mirror);
+    f1(water, 'uMirrorOn', mirrorOn ? 1 : 0);
+    f2(water, 'uRes', w, h);
+    f1(water, 'uVis', l.visibility);
+    GL.activeTexture(GL.TEXTURE4);
+    GL.bindTexture(GL.TEXTURE_2D, mirror.texture ?? figTex);
+    i1(water, 'uMirrorTex', 4);
+    GL.activeTexture(GL.TEXTURE0);
+    tiles.draw(loc(water, 'uTile'), c.vp, sea);
+    GL.bindVertexArray(vaoMain);
+    phase('figure');
+    if (personOn && personAt) {
+      GL.useProgram(person);
+      common(person);
+      GL.uniformMatrix4fv(loc(person, 'uVP'), false, c.vp);
+      f3(person, 'uEye', c.eye);
+      f3(person, 'uPlace', [personAt.x, personAt.y, personAt.z]);
+      f1(person, 'uYaw', personAt.yaw);
+      f1(person, 'uMirrorSea', 0);
+      GL.bindVertexArray(vaoPerson);
+      GL.drawElements(GL.TRIANGLES, personCount, GL.UNSIGNED_SHORT, 0);
+      GL.bindVertexArray(vaoMain);
+    }
+    phase('end');
+  }
   function draw(l: Look): void {
     looks = l;
     const w = Math.max(2, Math.round(canvas.clientWidth * dprCap));
@@ -919,7 +1047,7 @@ export function createEngine(
       GL.activeTexture(GL.TEXTURE0);
     };
     const figOn = personOn && personAt !== null;
-    if (figOn && personAt) {
+    if (!mesh && figOn && personAt) {
       sizeFigure(Math.max(2, w >> 1), Math.max(2, h >> 1));
       GL.bindFramebuffer(GL.FRAMEBUFFER, figFbo);
       GL.viewport(0, 0, figW, figH);
@@ -941,6 +1069,11 @@ export function createEngine(
       GL.bindFramebuffer(GL.FRAMEBUFFER, null);
       GL.viewport(0, 0, w, h);
       glCheck('figure reflection');
+    }
+    if (mesh) {
+      drawMesh(l, w, h, c, common, figOn);
+      glCheck('draw');
+      return;
     }
     GL.disable(GL.DEPTH_TEST);
     GL.useProgram(pSky);
@@ -1042,6 +1175,8 @@ export function createEngine(
     clockTo,
     currentAt,
     time: () => simT,
+    /** the last frame's vertices and tiles (the mesh path) */
+    meshStats: () => tiles.stats(),
     size: () => [canvas.width, canvas.height] as const,
   };
 }

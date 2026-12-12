@@ -23,6 +23,7 @@ const page = flag('page', 'water2/index.html');
 const scene = flag('scene', 'boiling');
 const frames = Number(flag('frames', '90'));
 const old = args.includes('--old');
+const oldDraw = args.includes('--old-draw'); // the old marches with the new wave step
 const grid = flag('grid', '');
 const timeout = Number(flag('timeout', '120000'));
 const fail = (m: string): never => {
@@ -33,9 +34,10 @@ if (!CHROME) fail('no Chrome (set CHROME to its path)');
 if (!existsSync(join(DOCS, 'water2/main.js'))) fail('the pages are not built: run npm run build first');
 
 const INJECT = `(() => {
-  ${old ? "globalThis.phyWaterStep = 'old';" : ''}
+  ${old ? "globalThis.phyWaterStep = 'old'; globalThis.phyWaterDraw = 'old';" : ''}
+  ${oldDraw ? "globalThis.phyWaterDraw = 'old';" : ''}
   ${grid ? `globalThis.phyWaterGrid = ${Number(grid)};` : ''}
-  const W = (window.__cost = { ctx: null, ext: null, qs: [], on: false, step: false, mine: [] });
+  const W = (window.__cost = { partQs: [], parts: false, ctx: null, ext: null, qs: [], on: false, step: false, mine: [] });
   const getContext = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (...a) {
     const c = getContext.apply(this, a);
@@ -58,6 +60,22 @@ const INJECT = `(() => {
   const raf = window.requestAnimationFrame.bind(window);
   window.requestAnimationFrame = (cb) => raf((t) => {
     if (!W.on || !W.ext) return cb(t);
+    if (W.parts) {
+      // the frame's phases (engine.ts, phyWaterPhase), each with a query of its own: the step's draws and the phases are summed by name
+      W.cur = null; W.mine = [];
+      globalThis.phyWaterPhase = (name) => {
+        if (W.cur) W.ctx.endQuery(W.ext.TIME_ELAPSED_EXT);
+        W.cur = null;
+        if (name === 'end') return;
+        const q = W.ctx.createQuery();
+        W.ctx.beginQuery(W.ext.TIME_ELAPSED_EXT, q);
+        W.cur = q; W.mine.push([name, q]);
+      };
+      cb(t);
+      if (W.cur) { W.ctx.endQuery(W.ext.TIME_ELAPSED_EXT); W.cur = null; }
+      W.partQs.push(W.mine);
+      return;
+    }
     if (W.step) {
       W.mine = [];
       cb(t);
@@ -70,6 +88,19 @@ const INJECT = `(() => {
     W.ctx.endQuery(W.ext.TIME_ELAPSED_EXT);
     W.qs.push([q]);
   });
+  W.measureParts = async (n) => {
+    W.partQs = []; W.parts = true; W.on = true;
+    while (W.partQs.length < n) await new Promise((r) => setTimeout(r, 50));
+    W.on = false; W.parts = false;
+    await new Promise((r) => setTimeout(r, 300));
+    const c = W.ctx;
+    const sums = {};
+    for (const f of W.partQs) for (const [name, q] of f) {
+      for (let i = 0; i < 100 && !c.getQueryParameter(q, c.QUERY_RESULT_AVAILABLE); i++) await new Promise((r) => setTimeout(r, 20));
+      (sums[name] ||= []).push(c.getQueryParameter(q, c.QUERY_RESULT) / 1e6);
+    }
+    return sums;
+  };
   W.measure = async (n) => {
     W.qs = []; W.on = true;
     while (W.qs.length < n) await new Promise((r) => setTimeout(r, 50));
@@ -212,6 +243,18 @@ try {
     const run = await measure(false);
     const still = await measure(true);
     await ev('window.__cost.step = false');
+    if (!old && !oldDraw) {
+      const sums = JSON.parse(String(await ev(`window.__cost.measureParts(${frames}).then(JSON.stringify)`))) as Record<
+        string,
+        number[]
+      >;
+      const mesh = JSON.stringify(await ev('window.__mesh()'));
+      process.stdout.write(
+        `  parts (median ms): ${Object.entries(sums)
+          .map(([k, v]) => `${k} ${q(v, 0.5).toFixed(2)}`)
+          .join(', ')}; last frame's water tiles ${mesh}\n`,
+      );
+    }
     process.stdout.write(
       `${label} (pointer coarse: ${touch}; ${old ? 'old step' : 'fast step'}${grid ? `, grid ${grid}` : ''}; scene ${scene}): frame GPU ${spread(run)} over ${run.length} frames; the wave step's own draws ${spread(still)}\n`,
     );

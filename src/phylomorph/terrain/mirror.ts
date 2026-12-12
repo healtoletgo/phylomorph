@@ -43,7 +43,8 @@ export function waterRows(f: Frame): number {
   return Math.min(1, Math.max(0, 0.5 + 0.5 * (y + HORIZON_SLACK)));
 }
 
-export function createMirror(gl: WebGL2RenderingContext) {
+/** `linear`: the target holds linear colour in half floats (the water lab's: lit land can pass 1), else 8 bits (Terrain's) */
+export function createMirror(gl: WebGL2RenderingContext, linear = false) {
   let tex: WebGLTexture | null = null;
   let fbo: WebGLFramebuffer | null = null;
   let depth: WebGLRenderbuffer | null = null;
@@ -72,7 +73,7 @@ export function createMirror(gl: WebGL2RenderingContext) {
     }
     const levels = Math.floor(Math.log2(Math.max(w, h))) + 1;
     gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.texStorage2D(gl.TEXTURE_2D, levels, gl.RGBA8, w, h);
+    gl.texStorage2D(gl.TEXTURE_2D, levels, linear ? gl.RGBA16F : gl.RGBA8, w, h);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);

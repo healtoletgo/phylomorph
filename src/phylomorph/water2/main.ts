@@ -32,11 +32,12 @@ let engine: ReturnType<typeof createEngine>;
 try {
   // the fast wave step; its field is 512 texels (10 cm) on every device: at 256 (20 cm) a phone lost the fine ripples and the beach wash, and the look comes before speed
   // until Shawn accepts it (the 512 step is about 0.8 ms; a smaller field by device waits for a quality governor)
-  // scripts/water-cost.ts sets globalThis.phyWaterStep = 'old' (the old step, for the before of a cost) and phyWaterGrid (a size)
-  const knobs = globalThis as { phyWaterStep?: string; phyWaterGrid?: number };
+  // scripts/water-cost.ts sets globalThis.phyWaterStep = 'old' and phyWaterDraw = 'old' (the old step and the old marches, for the before of a cost) and phyWaterGrid (a size)
+  const knobs = globalThis as { phyWaterStep?: string; phyWaterGrid?: number; phyWaterDraw?: string };
   engine = createEngine(canvas, {
     currentWorker: `current.js?v=${encodeURIComponent(__BUILT__)}`,
     fast: knobs.phyWaterStep !== 'old',
+    mesh: knobs.phyWaterDraw !== 'old', // the land and water as tiles and a mirror pass; 'old' (the cost script's before): the marches
     grid: knobs.phyWaterGrid ?? 512,
   });
 } catch (e) {
@@ -334,6 +335,7 @@ const win = window as unknown as Record<string, unknown>;
 win['__messages'] = log;
 win['__ready'] = 'ready';
 win['__cam'] = engine.cam;
+win['__mesh'] = () => engine.meshStats();
 win['__clock'] = (T: number) => engine.clockTo(T);
 win['__waiting'] = () => [];
 /** for pictures: open a scene of the picker by its id, at once (no glide) */
@@ -342,6 +344,11 @@ win['__open'] = (id: string) => {
   stopGlide();
   setView(defOf(id).view);
   return SCENE_DEFS.map((d) => d.id);
+};
+/** for pictures: the hour of the day (0..24) */
+win['__hour'] = (h: number) => {
+  scene.config = { ...scene.config, time: h };
+  changed(['time', 'sky']);
 };
 let paused = false;
 win['__pause'] = (p: boolean) => (paused = p);

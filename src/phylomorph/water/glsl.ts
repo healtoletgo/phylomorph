@@ -18,7 +18,7 @@ const VORTEX_SURFACE: readonly [number, number, number] = [0.05, 0.9, 0.3];
 export const COARSE = 128; // the current's grid: GRID / COARSE must be a whole number (4: about 0.39 m a cell)
 
 /** the painted sky dome: a picture on the dome and nothing more. Day gradient and sun, painted clouds, stars and moon by night; uSunDir and uMoonDir (z up), uClouds 0..1 */
-const SKY_LIB = `
+export const SKY_LIB = `
 uniform float uTime;
 uniform float uWind; // m/s
 uniform vec2 uWindDir; // the way the wind blows
@@ -106,7 +106,7 @@ vec3 sky(vec3 rd) {
 }
 `;
 
-const HEAD = `#version 300 es
+export const HEAD = `#version 300 es
 precision highp float;
 precision highp int;
 precision highp sampler2D;
@@ -125,7 +125,7 @@ void main() {
 }`;
 
 /** a bilinear read of a float texture of n x n texels at p metres (clamped) */
-const BIL = `
+export const BIL = `
 vec4 bil(sampler2D s, float n, vec2 p) {
   vec2 t = p / DOM * n - 0.5;
   vec2 fl = floor(t);
@@ -549,7 +549,7 @@ void main() {
 }`;
 
 /** the world in common: sky, the land as a height field raymarched, and its shading */
-const WORLD = `${SKY_LIB}
+export const WORLD = `${SKY_LIB}
 ${BIL}
 uniform sampler2D uBed;
 uniform sampler2D uState;
@@ -649,25 +649,54 @@ void main() {
   o = vec4(pow(c / (1.0 + 0.12 * c), vec3(1.0 / 2.2)), 1.0);
 }`;
 
-export const VS_WATER = `${HEAD}
+/** the land's tiles (tiles.ts): each an indexed grid of (n + 3) squared vertices, put by their index alone. The outer ring repeats the tile's edge and drops 30 cm (a skirt: where a coarser tile meets a finer one, no crack shows
+ * the sky); a vertex past the world's disc goes to the disc's edge at the slab's foot (-10 m): the world's wall */
+const TILE_UNIFORM = `uniform vec4 uTile; // the tile's corner (m), its cell (m), its cells a side`;
+const TILE_VERTEX = `
+${TILE_UNIFORM}
+const float SKIRT = 0.3;
+const float SLAB = -10.0;
+/** the vertex's place on the plane (xy), its skirt drop (z: 0 or SKIRT), and 1 in w when it is past the world's edge (to be set to the edge, at the slab's foot) */
+vec4 tileVertex() {
+  int n = int(uTile.w);
+  int w = n + 3;
+  int j = gl_VertexID / w;
+  int i = gl_VertexID - j * w;
+  float skirt = (i == 0 || j == 0 || i == w - 1 || j == w - 1) ? SKIRT : 0.0;
+  vec2 p = uTile.xy + vec2(clamp(ivec2(i, j) - 1, 0, n)) * uTile.z;
+  vec2 m = p - DOM * 0.5;
+  float r = length(m);
+  if (r > WORLD_R) return vec4(DOM * 0.5 + m / r * WORLD_R, skirt, 1.0);
+  return vec4(p, skirt, 0.0);
+}
+`;
+
+/** the water's vertex shader: `tiles` (/water2/): a vertex of a tile's indexed grid (see TILE_VERTEX); else a cell's corner of the old unindexed mesh */
+const waterVertex = (tiles: boolean): string => `${HEAD}
 uniform mat4 uVP;
 uniform sampler2D uState;
 uniform sampler2D uBed;
 uniform float uSea;
 uniform float uGain;
-uniform vec4 uMesh; // cell (m), columns, the corner's place (m)
+${tiles ? '' : "uniform vec4 uMesh; // cell (m), columns, the corner's place (m)"}
 uniform sampler2D uVel; // the current's grid: RG the current, B the surface's own rise (m): a whirlpool's dip, a boil's dome
 out vec3 vP;
 ${SKY_LIB}
 ${BIL}
+${tiles ? TILE_VERTEX : ''}
 void main() {
-  int q = gl_VertexID / 6;
+${
+  tiles
+    ? '  vec4 tv = tileVertex();\n  vec2 p = tv.xy;\n  float drop = tv.z;'
+    : `  int q = gl_VertexID / 6;
   int c = gl_VertexID - q * 6;
   int cx = int(uMesh.y);
   int ix = q - (q / cx) * cx;
   int iy = q / cx;
   vec2 corner = c == 0 ? vec2(0.0, 0.0) : c == 1 ? vec2(1.0, 0.0) : c == 2 ? vec2(0.0, 1.0) : c == 3 ? vec2(0.0, 1.0) : c == 4 ? vec2(1.0, 0.0) : vec2(1.0, 1.0);
   vec2 p = (vec2(float(ix), float(iy)) + corner) * uMesh.x + uMesh.zw;
+  float drop = 0.0;`
+}
   float inside = step(0.0, p.x) * step(p.x, DOM) * step(0.0, p.y) * step(p.y, DOM); // the field is only inside the domain; past it the water is level
   float h = bil(uState, SN, p).x * inside;
   float d = max(uSea - bil(uBed, GRID, p).x, 0.08);
@@ -675,22 +704,32 @@ void main() {
   h += bil(uVel, ${COARSE}.0, p).z * inside;
   float depth = uSea - bil(uBed, GRID, p).x;
   h = max(h, -0.8 * max(depth, 0.0)); // the surface never goes below the bed: a whirlpool's dip is at most 80% of the water's depth
-  vP = vec3(p, uSea + h);
+  vP = vec3(p, uSea + h - drop);
   gl_Position = uVP * vec4(vP, 1.0);
 }`;
 
-export const FS_WATER = `${HEAD}
+export const VS_WATER = waterVertex(false);
+export const VS_WATER_TILES = waterVertex(true);
+
+/** the water's fragment shader: `mesh` (/water2/): the land hides it by the depth test and the reflection is read from the mirror pass (the land, the figure), the sky added where it shows none; else the old marches */
+const waterSource = (mesh: boolean): string => `${HEAD}
 in vec3 vP;
 uniform vec3 uEye;
 uniform float uGain;
 uniform sampler2D uVel;
 uniform float uMirror; // 0..1: 0 no reflection, 0.5 water's own (Fresnel), 1 a perfect mirror at every angle
 uniform float uVis; // how far one sees into the water, m
-uniform sampler2D uFigure; // the figure mirrored about the sea, as the camera sees it: premultiplied linear colour, coverage in alpha (half the screen's size)
 uniform vec2 uRes; // the screen's size, pixels
+${
+  mesh
+    ? `uniform sampler2D uMirrorTex; // the land and the figure mirrored about the sea, as the camera sees it: premultiplied linear colour, coverage in alpha
+uniform mat4 uVP;
+uniform float uMirrorOn; // 0 when the eye is under the sea (no mirror to read)`
+    : `uniform sampler2D uFigure; // the figure mirrored about the sea, as the camera sees it: premultiplied linear colour, coverage in alpha (half the screen's size)
 uniform vec3 uR; // the camera's right and up, to turn the surface normal into a shift on the screen
 uniform vec3 uU;
-uniform float uFigureOn;
+uniform float uFigureOn;`
+}
 out vec4 o;
 ${WORLD}
 void main() {
@@ -703,7 +742,7 @@ void main() {
   if (uSea - bedAt(pp).x < 0.004) discard; // land
   vec3 cv;
   vec3 nv;
-  if (hitBed(uEye, rd, dist - 0.1, cv, nv) >= 0.0) discard; // the land between the eye and this water hides it
+${mesh ? '' : '  if (hitBed(uEye, rd, dist - 0.1, cv, nv) >= 0.0) discard; // the land between the eye and this water hides it'}
   float ins = step(0.0, pp.x) * step(pp.x, DOM) * step(0.0, pp.y) * step(pp.y, DOM);
   float e = 0.06;
   float hx = (bil(uState, SN, pp + vec2(e, 0.0)).x - bil(uState, SN, pp - vec2(e, 0.0)).x) / (2.0 * e);
@@ -740,12 +779,25 @@ void main() {
   vec3 rl = reflect(rd, N);
   rl.z = max(rl.z, 0.02);
   rl = normalize(rl);
-  vec3 refl = world(P + N * 0.03, rl, 80.0);
+${
+  mesh
+    ? `  vec3 refl = sky(rl);
+  if (uMirrorOn > 0.5) {
+    // the mirror picture is the land seen from the eye's image under the sea; the ray this ripple reflects, mirrored, goes down from P: its point a few metres on is where the picture shows what the ray meets.
+    // The level water's own pixel is the screen's (the lean is zero); the lean moves it as the ripple bends the ray. The mip level is the flat water's: the lean's jitter must not blur it
+    vec4 q = uVP * vec4(P + vec3(rl.xy, -rl.z) * (3.0 + 0.3 * dist), 1.0);
+    vec2 uv0 = gl_FragCoord.xy / uRes;
+    vec2 uv = q.w > 0.05 ? q.xy / q.w * 0.5 + 0.5 : uv0;
+    vec4 m = textureGrad(uMirrorTex, uv, dFdx(uv0), dFdy(uv0));
+    refl = refl * (1.0 - m.a) + m.rgb;
+  }`
+    : `  vec3 refl = world(P + N * 0.03, rl, 80.0);
   if (uFigureOn > 0.5) {
     vec3 dn = N - vec3(0.0, 0.0, 1.0); // the ripple's lean breaks the figure up as it does the sky
     vec4 fig = texture(uFigure, gl_FragCoord.xy / uRes + 0.4 * vec2(dot(dn, uR), dot(dn, uU)));
     refl = refl * (1.0 - fig.a) + fig.rgb;
-  }
+  }`
+}
   vec3 rf = refract(rd, N, 1.0 / 1.33);
   vec3 cov;
   vec3 nb;
@@ -766,6 +818,8 @@ void main() {
   vec3 c = mix(refr, refl, R);
   o = vec4(pow(c / (1.0 + 0.12 * c), vec3(1.0 / 2.2)), 1.0);
 }`;
+export const FS_WATER = waterSource(false);
+export const FS_WATER_MESH = waterSource(true);
 
 /** the scale figure: a lit matte body in Smurf blue, placed on the shore (uPlace m, uYaw radians about the vertical); it writes depth, and the land between it and the eye hides it, as it hides the water */
 export const VS_PERSON = `${HEAD}
@@ -792,7 +846,8 @@ void main() {
   gl_Position = uVP * vec4(p, 1.0);
 }`;
 
-export const FS_PERSON = `${HEAD}
+/** the figure's fragment shader: `mesh` (/water2/): the land in front hides it by the depth test, not a march */
+const personSource = (mesh: boolean): string => `${HEAD}
 in vec3 vP;
 in vec3 vN;
 in float vZ;
@@ -803,12 +858,16 @@ ${WORLD}
 void main() {
   if (uMirrorSea > 0.0) {
     if (vZ < uMirrorSea - 1000.0) discard; // below the sea there is nothing to reflect
-  } else {
+  }${
+    mesh
+      ? ''
+      : ` else {
     vec3 V = vP - uEye;
     float dist = length(V);
     vec3 cv;
     vec3 nv;
     if (hitBed(uEye, V / dist, dist - 0.12, cv, nv) >= 0.0) discard; // the land between the eye and the figure hides it
+  }`
   }
   vec3 n = normalize(vN);
   vec3 alb = pow(vec3(0.0, 146.0, 214.0) / 255.0, vec3(2.2)); // Smurf blue
@@ -816,6 +875,8 @@ void main() {
   vec3 c = alb * (lit * uLightCol + 0.35 * sky(n) + 0.02);
   o = uMirrorSea > 0.0 ? vec4(c, 1.0) : vec4(pow(c / (1.0 + 0.12 * c), vec3(1.0 / 2.2)), 1.0);
 }`;
+export const FS_PERSON = personSource(false);
+export const FS_PERSON_MESH = personSource(true);
 
 /** the figure seen from the light, depth only: the same placing as VS_PERSON, through the light's box */
 export const VS_SHADOW = `${HEAD}
@@ -834,4 +895,56 @@ export const FS_SHADOW = `${HEAD}
 out vec4 o;
 void main() {
   o = vec4(0.0);
+}`;
+
+/** the land as tiles (/water2/): the vertex shader puts each vertex by its index (TILE_VERTEX) and reads its height from the bed; the fragment shader shades by the bed's own texels, as the march's hit was shaded */
+export const VS_LAND = `${HEAD}
+uniform mat4 uVP;
+uniform sampler2D uBed;
+out vec3 vP;
+${BIL}
+${TILE_VERTEX}
+void main() {
+  vec4 tv = tileVertex();
+  float z = tv.w > 0.5 ? SLAB : bil(uBed, GRID, tv.xy).x - tv.z;
+  vP = vec3(tv.xy, z);
+  gl_Position = uVP * vec4(vP, 1.0);
+}`;
+
+/** `uClipBelow`: nothing is drawn under this height (the mirror pass: the sea's level; the water covers what is under it); `uLinear` 1: linear colour with coverage 1 (the mirror's, which the water tone maps with the rest) */
+export const FS_LAND = `${HEAD}
+in vec3 vP;
+uniform float uClipBelow;
+uniform float uLinear;
+out vec4 o;
+${WORLD}
+void main() {
+  if (vP.z < uClipBelow) discard;
+  vec4 b = bedAt(vP.xy);
+  float e = 0.2; // two texels and more: a wall slanting across the grid has a smooth normal, not one that steps with the texels
+  vec3 n = normalize(vec3(bedAt(vP.xy - vec2(e, 0.0)).x - bedAt(vP.xy + vec2(e, 0.0)).x, bedAt(vP.xy - vec2(0.0, e)).x - bedAt(vP.xy + vec2(0.0, e)).x, 2.0 * e));
+  vec3 c = shadeLand(vP, b.yzw, n);
+  o = uLinear > 0.5 ? vec4(c, 1.0) : vec4(pow(c / (1.0 + 0.12 * c), vec3(1.0 / 2.2)), 1.0);
+}`;
+
+/** the sky behind everything (/water2/): a full-screen triangle at the far plane, drawn after the land so that only the pixels the land left open are shaded */
+export const VS_BACK = `${HEAD}
+void main() {
+  vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+  gl_Position = vec4(p * 2.0 - 1.0, 1.0, 1.0);
+}`;
+
+export const FS_BACK = `${HEAD}
+uniform vec3 uF;
+uniform vec3 uR;
+uniform vec3 uU;
+uniform vec2 uTan;
+uniform vec2 uRes;
+out vec4 o;
+${SKY_LIB}
+void main() {
+  vec2 q = (gl_FragCoord.xy / uRes) * 2.0 - 1.0;
+  vec3 rd = normalize(uF + uR * (q.x * uTan.x) + uU * (q.y * uTan.y));
+  vec3 c = sky(rd);
+  o = vec4(pow(c / (1.0 + 0.12 * c), vec3(1.0 / 2.2)), 1.0);
 }`;

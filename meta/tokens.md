@@ -201,3 +201,4 @@
 | 2026-12-12 | builder | water2 fix: sea scenes look out to sea (the swell was behind the camera) | 76,595 | 21 calls |
 | 2026-12-12 | builder | water2 stage 3: flow added at sources, carried totals, the current in a Worker, one whirlpool dip | 107,256 | 31 calls |
 | 2026-12-12 | builder | water2 stage 4: rasterised stamps, separable dispersive kernel, RG32F state, water-cost script | 180,241 | 61 calls |
+| 2026-12-12 | builder | water2 stage 5: land as a tile mesh, one planar mirror pass, indexed water mesh | 155,674 | 49 calls |
