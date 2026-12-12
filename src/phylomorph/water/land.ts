@@ -70,7 +70,7 @@ export function bedBaker(gl: WebGL2RenderingContext, size: number, extent: numbe
 
   /** bakes `land` into the bed texture; the compile's notes (what the language said it could not do) go to `report` */
   function bake(land: Land): Bed {
-    const c = compile(land, extent / size);
+    const c = compile(land, extent / size, 200);
     for (const n of c.notes) report(`land: ${n}`);
     if (c.scatters.length)
       throw new Error('the water lab does not bake a scatter (a land of copies); use cones and paths');

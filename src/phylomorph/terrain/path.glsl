@@ -33,8 +33,8 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     vec2 p1 = pathPoint(i), p2 = pathPoint(i + 1);
     vec2 p0 = i > 0 ? pathPoint(i - 1) : 2.0 * p1 - p2, p3 = i + 2 < n ? pathPoint(i + 2) : 2.0 * p2 - p1;
     float chord = length(p2 - p1);
-    for (int j = 1; j <= 10; j++) {
-      float u = float(j) / float(10);
+    for (int j = 1; j <= PATH_PIECES; j++) {
+      float u = float(j) / float(PATH_PIECES);
       vec2 c = pathCurve(p0, p1, p2, p3, u), tg = pathCurve(p0, p1, p2, p3, min(u + 0.02, 1.0)) - pathCurve(p0, p1, p2, p3, max(u - 0.02, 0.0));
       vec2 nrm = normalize(vec2(-tg.y, tg.x) + vec2(1e-6, 0.0));
       float w = sin(3.14159265 * u), s = (along + u * chord) / max(uV[2], 1.0);

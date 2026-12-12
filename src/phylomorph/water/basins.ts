@@ -123,7 +123,7 @@ export const BASINS: Basin[] = [
 
 /** a bank's step: what each edge is (the material and the shape of its bank) */
 export const EDGES: Record<EdgeKind, { label: string; help: string; step: Record<string, unknown> }> = {
-  wall: { label: 'Wall', help: 'Stone: reflects the waves', step: { height: 1.5, falloff: 0.02, material: 'rock' } },
+  wall: { label: 'Wall', help: 'Stone: reflects the waves', step: { height: 1.5, falloff: 0.07, material: 'rock' } },
   beach: {
     label: 'Beach',
     help: 'A soil slope: the waves shoal and die',

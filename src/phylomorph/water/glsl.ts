@@ -290,7 +290,7 @@ float hitBed(vec3 ro, vec3 rd, float tmax, out vec3 cov, out vec3 n) {
       vec3 q = ro + rd * hi;
       vec4 bq = bedAt(q.xy);
       cov = bq.yzw;
-      float e = 0.05;
+      float e = 0.2; // two texels and more: a wall slanting across the grid has a smooth normal, not one that steps with the texels
       n = normalize(vec3(bedAt(q.xy - vec2(e, 0.0)).x - bedAt(q.xy + vec2(e, 0.0)).x, bedAt(q.xy - vec2(0.0, e)).x - bedAt(q.xy + vec2(0.0, e)).x, 2.0 * e));
       return hi;
     }
@@ -340,11 +340,13 @@ uniform int uNRi;
 uniform vec4 uRiA[32]; // x, y (m), radius (m), how (0 mean, 1 over)
 uniform float uRiC[32]; // stretch (1 round, 4 streaks along the current), for a surface
 uniform vec4 uRiB[32]; // kind (0 surface, 1 drop, 2 vortex), then amplitude m, frequency per m, turbulence | height m, downstream x, y | twist, rate, 0
-float fbm3(vec2 p) {
+// k: the first octave's frequency per m. An octave the 12.5 cm mesh cannot show (under 4 cells a wavelength, beyond 2 per m) fades out: it would be needles, not water
+float fbm3(vec2 p, float k) {
   float s = 0.0;
   float a = 0.5;
   for (int i = 0; i < 3; i++) {
-    s += a * noised(p).x;
+    s += a * noised(p).x * (1.0 - smoothstep(1.2, 2.4, k));
+    k *= 2.03;
     p = p * 2.03 + vec2(17.1, 9.2);
     a *= 0.5;
   }
@@ -356,7 +358,7 @@ float carried(vec2 p, vec2 u, float k, float seed) {
   float t0 = fract(uTime / T);
   float t1 = fract(uTime / T + 0.5);
   float w0 = 1.0 - abs(2.0 * t0 - 1.0);
-  return w0 * fbm3((p - u * t0 * T) * k + seed) + (1.0 - w0) * fbm3((p - u * t1 * T) * k + seed + 31.7);
+  return w0 * fbm3((p - u * t0 * T) * k + seed, k) + (1.0 - w0) * fbm3((p - u * t1 * T) * k + seed + 31.7, k);
 }
 vec3 riverItem(int i, vec2 p, vec2 u) {
   vec4 a = uRiA[i];
@@ -389,13 +391,13 @@ vec3 riverItem(int i, vec2 p, vec2 u) {
     vec2 sq = vec2(dot(q, dir) / st, dot(q, vec2(-dir.y, dir.x)));
     vec2 su = vec2(dot(u, dir) / st, dot(u, vec2(-dir.y, dir.x)));
     float n = carried(sq, su, k, float(i) * 13.7);
-    float rd = clamp(1.0 - abs(n) * 2.2, -1.0, 1.0); // ridged: the creases where the noise crosses zero
+    float rd = clamp(1.0 - 1.3 * (sqrt(n * n + 0.02) - 0.14), -1.0, 1.0); // ridged: broad rounded crests where the noise crosses zero (no cusps: those are needles on the mesh)
     f = amp * mix(n * 1.2, rd * 0.7, turb);
     // white water: whole patches on the highest crests, thresholded on the ridge and on a broad swell; only a rough surface has it
     float broad = carried(sq, su, k * 0.45, float(i) * 13.7 + 5.0);
-    s = smoothstep(0.5, 0.7, turb) * smoothstep(0.8, 0.86, rd) * smoothstep(0.0, 0.06, broad);
+    s = smoothstep(0.5, 0.7, turb) * smoothstep(0.62, 0.7, rd) * smoothstep(0.0, 0.06, broad);
     if (b.x > 1.5) { // a whirlpool: a bowl, funnel-shaped and deepest in the middle, and a white rim
-      f -= 0.1 * a.z * (1.0 - rr * rr) * (1.0 - rr * rr);
+      f -= 0.2 * a.z * (1.0 - rr * rr) * (1.0 - rr * rr);
       float rim = exp(-pow((rr - 0.55) / 0.14, 2.0));
       s = max(s * 0.0, smoothstep(0.5, 0.62, rim * (0.5 + 0.9 * (0.5 + n))));
     }

@@ -55,6 +55,8 @@ export const MAT_PRELUDE = `vec3 gMat = vec3(0.0); vec2 gMP = vec2(1e30);
 const usesMaterial = (land: Land): boolean =>
   land.some((st) => !st.off && (st.material !== undefined || (st.with ?? []).some(usesMaterial)));
 
+/** how many straight pieces a path's span between two places is drawn in (Terrain's 10; the water lab asks for finer, so its bends are smooth) */
+let pathPieces = 10;
 const SOURCES: Record<string, string> = { cells, cone, flat, island, noise, path };
 // what the shared pieces of a step file read (the page's own prelude, as constants: a bake is over metres, its footprint is one texel of them)
 export const PRELUDE = `${resolved}// relief: the slope variance (m/m squared) the octaves a sample leaves out stand for. gRelief gathers it over one place (gXZ, the place being baked: a tap at another place adds none);
@@ -97,7 +99,7 @@ function drawRanges(st: Step, idx: number, salt = 0): Step {
 // one copy of a source file: functions and uniforms renamed with the instance's number
 function instance(op: string, n: number): string {
   const text = SOURCES[op] ?? '';
-  let out = text;
+  let out = text.replaceAll('PATH_PIECES', String(pathPieces));
   for (const f of definedIn(text)) out = out.replace(new RegExp(`\\b${f}\\b`, 'g'), `${f}_${n}`);
   return `#define uV u_${n}\n#define uSeed u_${n}[10]\n${out}\n#undef uV\n#undef uSeed\nfloat src_${n}(vec2 xz) { vec4 c = vec4(0.0); gR = 0.0; mainImage_${n}(c, xz * 0.5 + 0.5); if (xz == gXZ) gRelief += gR; return c.x; }\n`;
 }
@@ -181,8 +183,9 @@ const ball = (name: string, src: number, up: boolean, r: string) => `float ${nam
 const definedIn = (text: string): string[] =>
   [...text.matchAll(/^(?:float|vec[234]|mat[234]|uint|int|bool|void)\s+(\w+)\s*\(/gm)].map((m) => m[1] as string);
 
-/** `texel`: the texel of the finest level that bakes the whole land; the levels finer than it add only the land's tail */
-export function compile(land: Land, texel = 1000 / 1024): Compiled {
+/** `pieces`: the straight pieces of a path's span (10 for Terrain). `texel`: the texel of the finest level that bakes the whole land; the levels finer than it add only the land's tail */
+export function compile(land: Land, texel = 1000 / 1024, pieces = 10): Compiled {
+  pathPieces = pieces;
   const fns: string[] = [];
   const uniforms: [string, number[]][] = [];
   const notes: string[] = [];
