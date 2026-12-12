@@ -489,35 +489,28 @@ float hitBed(vec3 ro, vec3 rd, float tmax, out vec3 cov, out vec3 n) {
   }
   return -1.0;
 }
-uniform vec4 uPerson; // the scale figure's foot (x, y, z m) and 1 when it stands, else 0
-// the figure's shadow: the ray from p toward the light against a capsule (1.75 m, radius 0.17 m) and a head sphere; the edge softens 5 cm per m of distance
-float personShadow(vec3 p) {
-  if (uPerson.w < 0.5) return 1.0;
-  vec3 L = normalize(uLightDir);
-  vec3 A = uPerson.xyz + vec3(0.0, 0.0, 0.17);
-  vec3 S = vec3(0.0, 0.0, 1.41);
-  vec3 r0 = p - A;
-  float b = dot(L, S);
-  float c = dot(L, r0);
-  float f = dot(S, r0);
-  float e = dot(S, S);
-  float den = e - b * b;
-  float t = den > 1e-5 ? clamp((f - b * c) / den, 0.0, 1.0) : 0.5;
-  float s = max(b * t - c, 0.0);
-  t = clamp((b * s + f) / e, 0.0, 1.0);
-  float d = length(r0 + L * s - S * t);
-  float sh = smoothstep(0.17, 0.17 + 0.05 * s + 0.01, d);
-  vec3 H = uPerson.xyz + vec3(0.0, 0.0, 1.62) - p;
-  float sh2 = max(dot(H, L), 0.0);
-  float dh = length(H - L * sh2);
-  sh = min(sh, smoothstep(0.11, 0.11 + 0.05 * sh2 + 0.01, dh));
-  return sh;
+uniform float uShadowOn; // 1 when the figure stands and its shadow map is drawn, else 0
+uniform mat4 uShadowVP; // world to the light's box (orthographic, looking down -uLightDir) around the figure
+uniform highp sampler2DShadow uShadow; // the figure's depth seen from the light
+// the figure's shadow, looked up in its shadow map: 3 x 3 taps (each a hardware bilinear compare) about 8 mm apart for a soft edge, a bias that grows with the slope; none on faces turned from the light
+float personShadow(vec3 p, vec3 n) {
+  if (uShadowOn < 0.5) return 1.0;
+  float nl = dot(n, normalize(uLightDir));
+  if (nl <= 0.0) return 1.0;
+  vec3 q = (uShadowVP * vec4(p, 1.0)).xyz * 0.5 + 0.5;
+  float slope = min(sqrt(1.0 - nl * nl) / nl, 10.0);
+  q.z -= (0.004 + 0.012 * slope) / 120.0; // metres over the 120 m depth of the box
+  if (q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0 || q.z > 1.0) return 1.0;
+  float s = 0.0;
+  for (int j = -1; j <= 1; j++)
+    for (int i = -1; i <= 1; i++) s += texture(uShadow, vec3(q.xy + vec2(float(i), float(j)) * (3.0 / 1024.0), q.z));
+  return s / 9.0;
 }
 vec3 shadeLand(vec3 p, vec3 cov, vec3 n) {
   // plain matte, no mottling (Shawn, 2026-12-12): rock is grey stone, soil is sand (a beach, the bed), the others as their own colours lightened
   float soil = max(1.0 - cov.x - cov.y - cov.z, 0.0);
   vec3 alb = soil * vec3(0.52, 0.45, 0.33) + cov.x * vec3(0.36) + cov.y * vec3(0.8) + cov.z * vec3(0.3, 0.34, 0.16);
-  float lit = max(dot(n, normalize(uLightDir)), 0.0) * personShadow(p);
+  float lit = max(dot(n, normalize(uLightDir)), 0.0) * personShadow(p, n);
   vec3 c = alb * (lit * uLightCol + 0.35 * sky(n) + 0.02);
   float wet = 1.0 - smoothstep(0.0, 0.12, p.z - uSea);
   return c * (1.0 - 0.4 * wet);
@@ -585,6 +578,11 @@ uniform float uGain;
 uniform sampler2D uVel;
 uniform float uMirror; // 0..1: 0 no reflection, 0.5 water's own (Fresnel), 1 a perfect mirror at every angle
 uniform float uVis; // how far one sees into the water, m
+uniform sampler2D uFigure; // the figure mirrored about the sea, as the camera sees it: premultiplied linear colour, coverage in alpha (half the screen's size)
+uniform vec2 uRes; // the screen's size, pixels
+uniform vec3 uR; // the camera's right and up, to turn the surface normal into a shift on the screen
+uniform vec3 uU;
+uniform float uFigureOn;
 out vec4 o;
 ${WORLD}
 void main() {
@@ -635,12 +633,17 @@ void main() {
   rl.z = max(rl.z, 0.02);
   rl = normalize(rl);
   vec3 refl = world(P + N * 0.03, rl, 80.0);
+  if (uFigureOn > 0.5) {
+    vec3 dn = N - vec3(0.0, 0.0, 1.0); // the ripple's lean breaks the figure up as it does the sky
+    vec4 fig = texture(uFigure, gl_FragCoord.xy / uRes + 0.4 * vec2(dot(dn, uR), dot(dn, uU)));
+    refl = refl * (1.0 - fig.a) + fig.rgb;
+  }
   vec3 rf = refract(rd, N, 1.0 / 1.33);
   vec3 cov;
   vec3 nb;
   float t2 = hitBed(P - N * 0.02, rf, 5.0, cov, nb);
   vec3 absorb = exp(-vec3(2.2, 0.9, 0.7) * max(t2, 0.0) * (16.0 / max(uVis, 0.2)));
-  vec3 lightC = uLightCol * max(dot(N, normalize(uLightDir)), 0.0) * personShadow(P);
+  vec3 lightC = uLightCol * max(dot(N, normalize(uLightDir)), 0.0) * personShadow(P, N);
   vec3 body = vec3(0.14, 0.28, 0.42) * (1.5 * lightC + 0.22 * sky(N) + 0.03); // the water's own diffuse: light scattered in it, lit by the same normal
   vec3 deep = vec3(0.004, 0.028, 0.034) + body;
   vec3 refr;
@@ -663,13 +666,20 @@ layout(location = 1) in vec3 aNor;
 uniform mat4 uVP;
 uniform vec3 uPlace;
 uniform float uYaw;
+uniform float uMirrorSea; // 0 draws the figure; else the sea level + 1000: it is drawn mirrored about the sea plane, for the water's reflection
 out vec3 vP;
 out vec3 vN;
+out float vZ; // the height the point has before it is mirrored
 void main() {
   float c = cos(uYaw);
   float s = sin(uYaw);
   vec3 p = vec3(aPos.x * c - aPos.y * s, aPos.x * s + aPos.y * c, aPos.z) + uPlace;
   vN = vec3(aNor.x * c - aNor.y * s, aNor.x * s + aNor.y * c, aNor.z);
+  vZ = p.z;
+  if (uMirrorSea > 0.0) {
+    p.z = 2.0 * (uMirrorSea - 1000.0) - p.z;
+    vN.z = -vN.z;
+  }
   vP = p;
   gl_Position = uVP * vec4(p, 1.0);
 }`;
@@ -677,18 +687,43 @@ void main() {
 export const FS_PERSON = `${HEAD}
 in vec3 vP;
 in vec3 vN;
+in float vZ;
 uniform vec3 uEye;
+uniform float uMirrorSea;
 out vec4 o;
 ${WORLD}
 void main() {
-  vec3 V = vP - uEye;
-  float dist = length(V);
-  vec3 cv;
-  vec3 nv;
-  if (hitBed(uEye, V / dist, dist - 0.12, cv, nv) >= 0.0) discard; // the land between the eye and the figure hides it
+  if (uMirrorSea > 0.0) {
+    if (vZ < uMirrorSea - 1000.0) discard; // below the sea there is nothing to reflect
+  } else {
+    vec3 V = vP - uEye;
+    float dist = length(V);
+    vec3 cv;
+    vec3 nv;
+    if (hitBed(uEye, V / dist, dist - 0.12, cv, nv) >= 0.0) discard; // the land between the eye and the figure hides it
+  }
   vec3 n = normalize(vN);
   vec3 alb = pow(vec3(0.0, 146.0, 214.0) / 255.0, vec3(2.2)); // Smurf blue
   float lit = max(dot(n, normalize(uLightDir)), 0.0);
   vec3 c = alb * (lit * uLightCol + 0.35 * sky(n) + 0.02);
-  o = vec4(pow(c / (1.0 + 0.12 * c), vec3(1.0 / 2.2)), 1.0);
+  o = uMirrorSea > 0.0 ? vec4(c, 1.0) : vec4(pow(c / (1.0 + 0.12 * c), vec3(1.0 / 2.2)), 1.0);
+}`;
+
+/** the figure seen from the light, depth only: the same placing as VS_PERSON, through the light's box */
+export const VS_SHADOW = `${HEAD}
+layout(location = 0) in vec3 aPos;
+uniform mat4 uVP;
+uniform vec3 uPlace;
+uniform float uYaw;
+void main() {
+  float c = cos(uYaw);
+  float s = sin(uYaw);
+  vec3 p = vec3(aPos.x * c - aPos.y * s, aPos.x * s + aPos.y * c, aPos.z) + uPlace;
+  gl_Position = uVP * vec4(p, 1.0);
+}`;
+
+export const FS_SHADOW = `${HEAD}
+out vec4 o;
+void main() {
+  o = vec4(0.0);
 }`;

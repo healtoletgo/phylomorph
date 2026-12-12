@@ -11,6 +11,7 @@ import {
   DOMAIN,
   FS_ADV,
   FS_PERSON,
+  FS_SHADOW,
   FS_SKY,
   FS_STEP,
   FS_WATER,
@@ -19,6 +20,7 @@ import {
   KR,
   VS_FULL,
   VS_PERSON,
+  VS_SHADOW,
   VS_WATER,
 } from './glsl.ts';
 import { bedBaker, makeProgram } from './land.ts';
@@ -167,6 +169,57 @@ export function createEngine(canvas: HTMLCanvasElement) {
   const pSky = build(VS_FULL, FS_SKY, 'world');
   const pWater = build(VS_WATER, FS_WATER, 'water');
   const pPerson = build(VS_PERSON, FS_PERSON, 'person');
+  const pShadow = build(VS_SHADOW, FS_SHADOW, 'figure shadow');
+  // the figure's shadow map: its depth seen from the light, in a box round it
+  const SHADOW = 1024;
+  const shadowTex = GL.createTexture() as WebGLTexture;
+  GL.bindTexture(GL.TEXTURE_2D, shadowTex);
+  GL.texImage2D(GL.TEXTURE_2D, 0, GL.DEPTH_COMPONENT24, SHADOW, SHADOW, 0, GL.DEPTH_COMPONENT, GL.UNSIGNED_INT, null);
+  for (const [k, v] of [
+    [GL.TEXTURE_MIN_FILTER, GL.LINEAR],
+    [GL.TEXTURE_MAG_FILTER, GL.LINEAR],
+    [GL.TEXTURE_WRAP_S, GL.CLAMP_TO_EDGE],
+    [GL.TEXTURE_WRAP_T, GL.CLAMP_TO_EDGE],
+    [GL.TEXTURE_COMPARE_MODE, GL.COMPARE_REF_TO_TEXTURE],
+    [GL.TEXTURE_COMPARE_FUNC, GL.LEQUAL],
+  ] as const)
+    GL.texParameteri(GL.TEXTURE_2D, k, v);
+  const shadowFbo = GL.createFramebuffer() as WebGLFramebuffer;
+  GL.bindFramebuffer(GL.FRAMEBUFFER, shadowFbo);
+  GL.framebufferTexture2D(GL.FRAMEBUFFER, GL.DEPTH_ATTACHMENT, GL.TEXTURE_2D, shadowTex, 0);
+  GL.drawBuffers([GL.NONE]);
+  GL.readBuffer(GL.NONE);
+  complete(GL, 'figure shadow map');
+  // the figure mirrored about the sea, as the camera sees it, at half the screen's size: the water's reflection of it
+  const figTex = GL.createTexture() as WebGLTexture;
+  const figDepth = GL.createRenderbuffer() as WebGLRenderbuffer;
+  const figFbo = GL.createFramebuffer() as WebGLFramebuffer;
+  let figW = 0;
+  let figH = 0;
+  function sizeFigure(w: number, h: number): void {
+    if (w === figW && h === figH) return;
+    figW = w;
+    figH = h;
+    GL.bindTexture(GL.TEXTURE_2D, figTex);
+    GL.texImage2D(GL.TEXTURE_2D, 0, GL.RGBA16F, w, h, 0, GL.RGBA, GL.HALF_FLOAT, null);
+    for (const [k, v] of [
+      [GL.TEXTURE_MIN_FILTER, GL.LINEAR],
+      [GL.TEXTURE_MAG_FILTER, GL.LINEAR],
+      [GL.TEXTURE_WRAP_S, GL.CLAMP_TO_EDGE],
+      [GL.TEXTURE_WRAP_T, GL.CLAMP_TO_EDGE],
+    ] as const)
+      GL.texParameteri(GL.TEXTURE_2D, k, v);
+    GL.bindRenderbuffer(GL.RENDERBUFFER, figDepth);
+    GL.renderbufferStorage(GL.RENDERBUFFER, GL.DEPTH_COMPONENT16, w, h);
+    GL.bindFramebuffer(GL.FRAMEBUFFER, figFbo);
+    GL.framebufferTexture2D(GL.FRAMEBUFFER, GL.COLOR_ATTACHMENT0, GL.TEXTURE_2D, figTex, 0);
+    GL.framebufferRenderbuffer(GL.FRAMEBUFFER, GL.DEPTH_ATTACHMENT, GL.RENDERBUFFER, figDepth);
+    complete(GL, 'figure reflection');
+    GL.bindFramebuffer(GL.FRAMEBUFFER, null);
+  }
+  sizeFigure(2, 2); // a complete texture from the start, for the water's sampler when no figure stands
+  const shadowVP = new Float32Array(16);
+  let shadowKey = '';
   const vaoMain = GL.createVertexArray();
   GL.bindVertexArray(vaoMain);
 
@@ -566,6 +619,50 @@ export function createEngine(canvas: HTMLCanvasElement) {
     return { vp, eye, F, R, U, tx, ty };
   }
   const dprCap = Math.min(window.devicePixelRatio || 1, 2);
+  /** draws the figure's depth from the light (orthographic, a 2.6 m box round it, 120 m deep) when the light or the figure moved; false when there is no figure to shadow */
+  function drawShadow(L: number[]): boolean {
+    if (!personOn || !personAt || (L[2] as number) <= 0.01) return false;
+    const key = `${L.join(',')}|${personAt.x},${personAt.y},${personAt.z},${personAt.yaw}`;
+    if (key === shadowKey) return true;
+    const Ln = norm(L);
+    const up = Math.abs(Ln[2] as number) > 0.99 ? [1, 0, 0] : [0, 0, 1];
+    const u = norm(cross(Ln, up));
+    const v = cross(Ln, u);
+    const ctr = [personAt.x, personAt.y, personAt.z + 0.9];
+    const H = 1.3;
+    const R = 60;
+    const col = (a: number[], k: number, scale: number) => {
+      shadowVP[k] = (a[0] as number) * scale;
+      shadowVP[k + 4] = (a[1] as number) * scale;
+      shadowVP[k + 8] = (a[2] as number) * scale;
+      shadowVP[k + 12] = -dot(a, ctr) * scale;
+    };
+    col(u, 0, 1 / H);
+    col(v, 1, 1 / H);
+    col(Ln, 2, -1 / R);
+    shadowVP[3] = 0;
+    shadowVP[7] = 0;
+    shadowVP[11] = 0;
+    shadowVP[15] = 1;
+    GL.bindFramebuffer(GL.FRAMEBUFFER, shadowFbo);
+    GL.viewport(0, 0, SHADOW, SHADOW);
+    GL.enable(GL.DEPTH_TEST);
+    GL.depthFunc(GL.LEQUAL);
+    GL.depthMask(true);
+    GL.clearDepth(1);
+    GL.clear(GL.DEPTH_BUFFER_BIT);
+    GL.useProgram(pShadow);
+    GL.uniformMatrix4fv(loc(pShadow, 'uVP'), false, shadowVP);
+    f3(pShadow, 'uPlace', [personAt.x, personAt.y, personAt.z]);
+    f1(pShadow, 'uYaw', personAt.yaw);
+    GL.bindVertexArray(vaoPerson);
+    GL.drawElements(GL.TRIANGLES, personCount, GL.UNSIGNED_SHORT, 0);
+    GL.bindVertexArray(vaoMain);
+    GL.bindFramebuffer(GL.FRAMEBUFFER, null);
+    glCheck('figure shadow');
+    shadowKey = key;
+    return true;
+  }
   function draw(l: Look): void {
     looks = l;
     const w = Math.max(2, Math.round(canvas.clientWidth * dprCap));
@@ -574,6 +671,7 @@ export function createEngine(canvas: HTMLCanvasElement) {
       canvas.width = w;
       canvas.height = h;
     }
+    const shadowOn = drawShadow(l.lightDir);
     GL.bindFramebuffer(GL.FRAMEBUFFER, null);
     GL.viewport(0, 0, w, h);
     GL.clearColor(0, 0, 0, 1);
@@ -600,14 +698,37 @@ export function createEngine(canvas: HTMLCanvasElement) {
       f2(p, 'uWindDir', Math.cos((l.windDir * Math.PI) / 180), Math.sin((l.windDir * Math.PI) / 180));
       f3(p, 'uLightDir', l.lightDir);
       f3(p, 'uLightCol', l.lightCol);
-      GL.uniform4f(
-        loc(p, 'uPerson'),
-        personAt?.x ?? 0,
-        personAt?.y ?? 0,
-        personAt?.z ?? 0,
-        personOn && personAt ? 1 : 0,
-      );
+      f1(p, 'uShadowOn', shadowOn ? 1 : 0);
+      GL.uniformMatrix4fv(loc(p, 'uShadowVP'), false, shadowVP);
+      GL.activeTexture(GL.TEXTURE3);
+      GL.bindTexture(GL.TEXTURE_2D, shadowTex);
+      i1(p, 'uShadow', 3);
+      GL.activeTexture(GL.TEXTURE0);
     };
+    const figOn = personOn && personAt !== null;
+    if (figOn && personAt) {
+      sizeFigure(Math.max(2, w >> 1), Math.max(2, h >> 1));
+      GL.bindFramebuffer(GL.FRAMEBUFFER, figFbo);
+      GL.viewport(0, 0, figW, figH);
+      GL.clearColor(0, 0, 0, 0);
+      GL.enable(GL.DEPTH_TEST);
+      GL.depthFunc(GL.LEQUAL);
+      GL.depthMask(true);
+      GL.clear(GL.COLOR_BUFFER_BIT | GL.DEPTH_BUFFER_BIT);
+      GL.useProgram(pPerson);
+      common(pPerson);
+      GL.uniformMatrix4fv(loc(pPerson, 'uVP'), false, c.vp);
+      f3(pPerson, 'uEye', c.eye);
+      f3(pPerson, 'uPlace', [personAt.x, personAt.y, personAt.z]);
+      f1(pPerson, 'uYaw', personAt.yaw);
+      f1(pPerson, 'uMirrorSea', world.sea + 1000);
+      GL.bindVertexArray(vaoPerson);
+      GL.drawElements(GL.TRIANGLES, personCount, GL.UNSIGNED_SHORT, 0);
+      GL.bindVertexArray(vaoMain);
+      GL.bindFramebuffer(GL.FRAMEBUFFER, null);
+      GL.viewport(0, 0, w, h);
+      glCheck('figure reflection');
+    }
     GL.disable(GL.DEPTH_TEST);
     GL.useProgram(pSky);
     common(pSky);
@@ -626,6 +747,14 @@ export function createEngine(canvas: HTMLCanvasElement) {
     f3(pWater, 'uEye', c.eye);
     GL.uniform4f(loc(pWater, 'uMesh'), MESH.cell, MESH.cols, 0, 0);
     f1(pWater, 'uMirror', l.mirror);
+    f1(pWater, 'uFigureOn', figOn ? 1 : 0);
+    f2(pWater, 'uRes', w, h);
+    f3(pWater, 'uR', c.R);
+    f3(pWater, 'uU', c.U);
+    GL.activeTexture(GL.TEXTURE4);
+    GL.bindTexture(GL.TEXTURE_2D, figTex);
+    i1(pWater, 'uFigure', 4);
+    GL.activeTexture(GL.TEXTURE0);
     f1(pWater, 'uVis', l.visibility);
     GL.drawArrays(GL.TRIANGLES, 0, MESH.cols * MESH.cols * 6);
     if (personOn && personAt) {
@@ -635,6 +764,7 @@ export function createEngine(canvas: HTMLCanvasElement) {
       f3(pPerson, 'uEye', c.eye);
       f3(pPerson, 'uPlace', [personAt.x, personAt.y, personAt.z]);
       f1(pPerson, 'uYaw', personAt.yaw);
+      f1(pPerson, 'uMirrorSea', 0);
       GL.bindVertexArray(vaoPerson);
       GL.drawElements(GL.TRIANGLES, personCount, GL.UNSIGNED_SHORT, 0);
       GL.bindVertexArray(vaoMain);
