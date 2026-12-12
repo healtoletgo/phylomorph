@@ -3,8 +3,8 @@
 // the cell's east face and the velocity w across its north face (m/s, depth-averaged; w runs along the world's z). The water's depth is eta + d, d the ground's depth at the sea's level (sim.terrain.glsl:
 // negative where the land stands above the sea). A step is two passes, as the scheme is forward-backward:
 //   pass 0, the velocities: carried by themselves (semi-Lagrangian, with a MacCormack correction held between the neighbours' range, so an eddy stays sharp and cannot overshoot), pushed down the surface's slope
-//     (gravity), slowed by the bed (Manning, rougher where the water is thin: a sheet over grass) and by a wall beside them, kept turning by vorticity confinement, and eased where a wave grows steep
-//     or the flow converges (it breaks: a shock's viscosity and loss). A face is open when the water on one side stands above the higher bed of the two (wetting and drying); else the water cannot cross it;
+//     (gravity), slowed by the bed (Manning, rougher where the water is thin: a sheet over grass) and by a wall beside them, kept turning by vorticity confinement, and eased
+//     where the flow converges (it breaks: a shock's viscosity and loss; no loss for a steep surface alone: a steady flood has one at its head, and a loss there heaps the water against the edge it comes in at). A face is open when the water on one side stands above the higher bed of the two (wetting and drying); else the water cannot cross it;
 //   pass 1, the heights: from the divergence of the flow's depth times velocity, the depth taken upwind from the higher bed of the two (hydrostatic reconstruction), the outflow of a nearly dry cell clamped;
 //   pass 2 starts the water: level, at the flow the river would nominally have.
 // The window's edge: where the river's course comes in, a ghost cell beyond the edge brings the water in at the flow (uVin: the flow's volume a second over the cross-section of the edge cells, as the gauge
@@ -15,6 +15,8 @@ uniform highp sampler2D uGround; // the ground: depth at sea level, the course's
 uniform ivec2 uShift; // the window's move since the last step, texels (pass 0)
 uniform float uTexel, uDt; // a texel (m); a step (s)
 uniform int uN, uPass; // texels a side; which pass
+uniform float uSlope; // the river's own fall along its course (m per m): the window's ground is level at the sea, the river's long profile is not; the body force that keeps a flood running as it would
+uniform float uStage, uC; // the river at the edge: its level above the sea (m) and the coefficient of its speed c h^(2/3) (sim.ts rating)
 uniform float uVin; // the nominal speed of the inflow, m/s: the flow now (m3/s, with the surge) over the cross-section of the edge where the course comes in
 out vec4 o;
 
@@ -45,10 +47,8 @@ vec4 inflow(ivec2 p) {
   ivec2 c = clampT(p), d = p - c;
   if (d == ivec2(0) || (d.x != 0 && d.y != 0)) return vec4(0.0, 0.0, 0.0, -1.0);
   vec4 g = T(c);
-  if (g.x > 0.05 && -dot(g.yz, vec2(d)) > 0.2) {
-    float eta = max(Sin(c).x, 0.0), h = g.x + eta;
-    return vec4(eta, min(uVin * g.yz * g.x / h, vec2(VMAX)), 1.0);
-  }
+  float h = uStage + g.x;
+  if (h > 0.02 && -dot(g.yz, vec2(d)) > 0.2) return vec4(uStage, min(uC * pow(h, 0.66667) * g.yz, vec2(VMAX)), 1.0);
   return vec4(0.0, 0.0, 0.0, -1.0);
 }
 vec4 S(ivec2 p) {
@@ -129,6 +129,8 @@ void main() {
         // gravity: down the surface's slope
         v -= uDt * G * (S(b).x - s0.x) / uTexel;
         v += uDt * (f == 0 ? fc.x : fc.y) * smoothstep(0.1, 0.5, hf);
+        vec2 cd = 0.5 * (T(p).yz + T(b).yz);
+        v += uDt * G * uSlope * (f == 0 ? cd.x : cd.y) * smoothstep(0.1, 0.5, hf);
         // the bed (Manning: rougher where the water is thin, a sheet over grass) and a wall's side (the flow slows beside it, which is the shear that sheds its eddies)
         float hm = max(0.5 * (hd.x + hd.y), 0.05);
         float n = mix(MANNS, MANND, smoothstep(0.1, 0.7, hm));
@@ -141,9 +143,6 @@ void main() {
         float mid = f == 0 ? S(p + ex).y + S(p - ex).y + S(p + ey).y + S(p - ey).y : S(p + ex).z + S(p - ex).z + S(p + ey).z + S(p - ey).z;
         v += av * (0.25 * mid - own);
         v /= 1.0 + uDt * 1.5 * cmp;
-        // a wave that grows steep breaks and loses its energy
-        float gs = abs(S(b).x - s0.x) / uTexel;
-        v *= 1.0 - 0.15 * smoothstep(0.45, 0.9, gs) * (uDt * 60.0);
         float cap = min(3.0 * sqrt(G * hf) + 0.3, VMAX); // a front over dry ground runs at about twice the wave speed at most
         v = clamp(v, -cap, cap);
       }

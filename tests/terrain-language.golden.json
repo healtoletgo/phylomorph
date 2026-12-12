@@ -1455,19 +1455,237 @@
                 ]
               },
               {
-                "op": "scatter",
-                "seed": 17,
-                "spacing": 32,
-                "evenness": 0.5,
+                "op": "union",
                 "how": "sum",
-                "softness": 0.02,
+                "softness": 0,
                 "with": [
                   [
                     {
-                      "op": "cone",
-                      "seed": 0,
-                      "radius": [3.5, 6],
-                      "height": [2.6, 4.2]
+                      "op": "flat",
+                      "level": 0
+                    },
+                    {
+                      "op": "scatter",
+                      "seed": 17,
+                      "spacing": 32,
+                      "evenness": 0.5,
+                      "how": "sum",
+                      "softness": 0.02,
+                      "with": [
+                        [
+                          {
+                            "op": "cone",
+                            "seed": 0,
+                            "radius": [3.5, 6],
+                            "height": [2.6, 4.2]
+                          }
+                        ]
+                      ]
+                    },
+                    {
+                      "op": "multiply",
+                      "strength": 1,
+                      "with": [
+                        [
+                          {
+                            "op": "path",
+                            "seed": 5,
+                            "points": [
+                              {
+                                "distance": 9000,
+                                "angle": 157.5
+                              },
+                              {
+                                "distance": 4500,
+                                "angle": 160
+                              },
+                              {
+                                "distance": 900,
+                                "angle": 157.5
+                              },
+                              {
+                                "distance": 190,
+                                "angle": 200
+                              },
+                              {
+                                "distance": 82,
+                                "angle": 265
+                              },
+                              {
+                                "distance": 190,
+                                "angle": 290
+                              },
+                              {
+                                "distance": 900,
+                                "angle": 337.5
+                              },
+                              {
+                                "distance": 9000,
+                                "angle": 337.5
+                              }
+                            ],
+                            "scale": 1300,
+                            "amplitude": 60,
+                            "with": [
+                              [
+                                {
+                                  "op": "flat",
+                                  "level": -9
+                                },
+                                {
+                                  "op": "union",
+                                  "how": "max",
+                                  "softness": 0,
+                                  "with": [
+                                    [
+                                      {
+                                        "op": "cone",
+                                        "distance": 0,
+                                        "angle": 270,
+                                        "radius": 40,
+                                        "height": 9
+                                      }
+                                    ],
+                                    [
+                                      {
+                                        "op": "cone",
+                                        "distance": 90,
+                                        "angle": 290,
+                                        "radius": 40,
+                                        "height": 3.5
+                                      }
+                                    ],
+                                    [
+                                      {
+                                        "op": "cone",
+                                        "distance": 65,
+                                        "angle": 350,
+                                        "radius": 35,
+                                        "height": 1.7
+                                      }
+                                    ],
+                                    [
+                                      {
+                                        "op": "cone",
+                                        "distance": 90,
+                                        "angle": 410,
+                                        "radius": 40,
+                                        "height": 3.5
+                                      }
+                                    ],
+                                    [
+                                      {
+                                        "op": "cone",
+                                        "distance": 65,
+                                        "angle": 470,
+                                        "radius": 35,
+                                        "height": 1.7
+                                      }
+                                    ],
+                                    [
+                                      {
+                                        "op": "cone",
+                                        "distance": 90,
+                                        "angle": 530,
+                                        "radius": 40,
+                                        "height": 3.5
+                                      }
+                                    ],
+                                    [
+                                      {
+                                        "op": "cone",
+                                        "distance": 65,
+                                        "angle": 590,
+                                        "radius": 35,
+                                        "height": 1.7
+                                      }
+                                    ],
+                                    [
+                                      {
+                                        "op": "cone",
+                                        "distance": 600,
+                                        "angle": 270,
+                                        "radius": 400,
+                                        "height": 83
+                                      }
+                                    ],
+                                    [
+                                      {
+                                        "op": "cone",
+                                        "distance": 1000,
+                                        "angle": 315,
+                                        "radius": 350,
+                                        "height": 87
+                                      }
+                                    ],
+                                    [
+                                      {
+                                        "op": "cone",
+                                        "distance": 800,
+                                        "angle": 360,
+                                        "radius": 380,
+                                        "height": 105
+                                      }
+                                    ],
+                                    [
+                                      {
+                                        "op": "cone",
+                                        "distance": 700,
+                                        "angle": 405,
+                                        "radius": 400,
+                                        "height": 90
+                                      }
+                                    ],
+                                    [
+                                      {
+                                        "op": "cone",
+                                        "distance": 1000,
+                                        "angle": 450,
+                                        "radius": 350,
+                                        "height": 97
+                                      }
+                                    ],
+                                    [
+                                      {
+                                        "op": "cone",
+                                        "distance": 650,
+                                        "angle": 495,
+                                        "radius": 380,
+                                        "height": 85
+                                      }
+                                    ],
+                                    [
+                                      {
+                                        "op": "cone",
+                                        "distance": 900,
+                                        "angle": 540,
+                                        "radius": 360,
+                                        "height": 100
+                                      }
+                                    ],
+                                    [
+                                      {
+                                        "op": "cone",
+                                        "distance": 800,
+                                        "angle": 585,
+                                        "radius": 400,
+                                        "height": 95
+                                      }
+                                    ]
+                                  ]
+                                },
+                                {
+                                  "op": "blur",
+                                  "radius": 8
+                                }
+                              ]
+                            ],
+                            "radius": 38,
+                            "falloff": 0.42,
+                            "height": 1
+                          }
+                        ]
+                      ]
                     }
                   ]
                 ]
@@ -1552,7 +1770,7 @@
       ],
       "reach": 710,
       "passes": 15,
-      "hash": "41f9dad8f0b5857be7e87f58e247cb9a36eee18d"
+      "hash": "79d6f8a3f4c208e687d9e4eb2c3a0796697aa8d7"
     }
   },
   "preset: Hill in the middle of mountains": {

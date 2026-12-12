@@ -18,6 +18,10 @@ import { SIM_EXTENT, simShape, stepsDue, surgeAt, windowAt } from './simcount.ts
 export const SIM_UNIT = 18;
 export const GROUND_UNIT = 19;
 
+/** the river's Manning roughness and the slope of its bed along the window's edge (the long profile of the meadow river): what sets the level a flow runs at over the edge */
+const RIVER_N = 0.025;
+const RIVER_SLOPE = 0.004;
+
 type Target = { tex: WebGLTexture; fbo: WebGLFramebuffer };
 
 export type Sim = ReturnType<typeof createSim>;
@@ -54,6 +58,7 @@ export function createSim(gl: WebGL2RenderingContext, levels: WebGLTexture[], te
   let surge = 0;
   let surgeSeed = 0;
   let across = 0; // the cross-section of the window's edge where the course comes in, at the sea's level, m2 (0: none comes in)
+  let edge: number[] = []; // the cells of the window's edge the course runs into: the sea's depth there and the width across the course, m (pairs)
   let courseN = 0;
   let fresh = true; // the state is to be started level, at the nominal flow
   let course: Float32Array | null = null;
@@ -127,6 +132,7 @@ export function createSim(gl: WebGL2RenderingContext, levels: WebGLTexture[], te
     gl.bindFramebuffer(gl.FRAMEBUFFER, ground.fbo);
     const row = new Float32Array(4 * n);
     let sum = 0;
+    edge = [];
     // the four edges, each with its outward normal: a cell counts where the sea's depth is over 5 cm and the course (its x, z) runs inward at more than 0.2 (the shader's own test, sim.step.glsl inflow)
     for (const [x, y, w, h, nx, nz] of [
       [0, 0, 1, n, -1, 0],
@@ -144,10 +150,46 @@ export function createSim(gl: WebGL2RenderingContext, levels: WebGLTexture[], te
         const d = row[4 * i] as number;
         const inward = -((row[4 * i + 1] as number) * nx + (row[4 * i + 2] as number) * nz);
         if (d > 0.05 && inward > 0.2) sum += d * inward * texel;
+        if (inward > 0.2) edge.push(d, inward * texel);
       }
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     return sum;
+  };
+
+  /** the river as it comes in at the window's edge: a stage (m above the sea) and a coefficient c such that each edge cell the course runs into brings water at the speed c h^(2/3), h its depth at that stage, and the cells
+   * together bring the flow q. The stage is the level a river of that flow runs at over the edge's cross-section by Manning's law (normal depth: q = sum width h^(5/3) sqrt(slope) / n), never below the sea; so a flow
+   * that the channel cannot hold stands over its banks and runs over the meadow at the speed of a flood (a few m/s), as one spread over the whole width of the edge, and does not heap against it */
+  const rating = (q: number): [number, number, number] => {
+    const need = (q * RIVER_N) / Math.sqrt(RIVER_SLOPE);
+    const area = (lvl: number) => {
+      let tot = 0;
+      for (let i = 0; i < edge.length; i += 2) {
+        const h = lvl + (edge[i] as number);
+        if (h > 0.02) tot += (edge[i + 1] as number) * h ** (5 / 3);
+      }
+      return tot;
+    };
+    let s = 0;
+    if (q > 0 && area(0) < need) {
+      let lo = 0;
+      let hi = 12;
+      for (let k = 0; k < 24; k++) {
+        const mid = 0.5 * (lo + hi);
+        if (area(mid) < need) lo = mid;
+        else hi = mid;
+      }
+      s = hi;
+    }
+    const a = area(s);
+    const sf = a > 0 ? (q * RIVER_N) / a : 0; // the slope the river's own friction needs to run at that level: the bed's slope when it is over its banks, far less when it is pooled
+    return [s, a > 0 ? q / a : 0, sf * sf];
+  };
+  const setInflow = (q: number) => {
+    const [stage, c, slope] = rating(q);
+    gl.uniform1f(us('uSlope'), slope);
+    gl.uniform1f(us('uStage'), stage);
+    gl.uniform1f(us('uC'), c);
   };
 
   return {
@@ -180,7 +222,11 @@ export function createSim(gl: WebGL2RenderingContext, levels: WebGLTexture[], te
       flooded: number;
       maxSpeed: number;
       across: number;
+      stage: number;
+      c: number;
       clamped: number;
+      clampAt: number[][];
+      probe: number[][];
     } | null {
       if (!ok || !state || !ground) return null;
       const px = new Float32Array(n * n * 4);
@@ -198,6 +244,7 @@ export function createSim(gl: WebGL2RenderingContext, levels: WebGLTexture[], te
       let land = 0;
       let flooded = 0;
       let clamped = 0;
+      const clampAt: number[][] = [];
       for (let y = 0; y < n; y++) {
         for (let x = 0; x < n; x++) {
           const i = y * n + x;
@@ -205,7 +252,17 @@ export function createSim(gl: WebGL2RenderingContext, levels: WebGLTexture[], te
           const d = px[4 * i + 3] as number;
           maxDepth = Math.max(maxDepth, d);
           maxSpeed = Math.max(maxSpeed, Math.hypot(px[4 * i + 1] as number, px[4 * i + 2] as number));
-          if ((px[4 * i + 3] as number) >= 8.99) clamped++; // the water hit its depth guard here
+          if ((px[4 * i + 3] as number) >= 8.99) {
+            clamped++;
+            if (clamped % 40 === 1)
+              clampAt.push([
+                x,
+                y,
+                Math.round(10 * (gr[4 * i] as number)) / 10,
+                Math.round(10 * (px[4 * i] as number)) / 10,
+                Math.round(10 * (px[4 * i + 1] as number)) / 10,
+              ]);
+          }
           const above = (gr[4 * i] as number) < -0.05; // land standing above the sea
           if (above) land++;
           if (d > 0.05) {
@@ -226,7 +283,7 @@ export function createSim(gl: WebGL2RenderingContext, levels: WebGLTexture[], te
           const i = Math.floor((by + 0.5) * step) * n + Math.floor((bx + 0.5) * step);
           const g = gr[4 * i] as number;
           const dd = px[4 * i + 3] as number;
-          row += dd > 0.05 ? (g < -0.05 ? '#' : g > 0.05 ? '~' : '+') : '.';
+          row += dd >= 8.99 ? '@' : dd > 0.05 ? (g < -0.05 ? '#' : g > 0.05 ? '~' : '+') : '.';
         }
         map.push(row);
       }
@@ -238,7 +295,15 @@ export function createSim(gl: WebGL2RenderingContext, levels: WebGLTexture[], te
         flooded: flooded / Math.max(land, 1),
         maxSpeed,
         across,
+        stage: rating(flow)[0],
+        c: rating(flow)[1],
         clamped,
+        clampAt,
+        probe: Array.from({ length: 24 }, (_, k) => [
+          2 * k,
+          Math.round(10 * (px[4 * (140 * n + 2 * k) + 3] as number)) / 10,
+          Math.round(10 * (px[4 * (140 * n + 2 * k) + 1] as number)) / 10,
+        ]),
       };
     },
     /** the land changed (a new bake): the ground under the window is read again */
@@ -305,6 +370,7 @@ export function createSim(gl: WebGL2RenderingContext, levels: WebGLTexture[], te
       gl.uniform1i(us('uS'), SIM_UNIT);
       gl.uniform1i(us('uGround'), GROUND_UNIT);
       gl.uniform1f(us('uVin'), across > 0 ? flow / across : 0);
+      setInflow(flow);
       gl.uniform1f(us('uTexel'), texel);
       gl.uniform1f(us('uDt'), 1 / hz);
       gl.uniform1i(us('uN'), n);
@@ -331,7 +397,9 @@ export function createSim(gl: WebGL2RenderingContext, levels: WebGLTexture[], te
       for (let i = 0; i < runs; i++) {
         gl.uniform2i(us('uShift'), i === 0 ? shift[0] : 0, i === 0 ? shift[1] : 0);
         const clock = (due.done - due.run + i + 1) / hz;
-        gl.uniform1f(us('uVin'), across > 0 ? (flow * surgeAt(clock, surgeSeed, surge)) / across : 0);
+        const q = flow * surgeAt(clock, surgeSeed, surge);
+        gl.uniform1f(us('uVin'), across > 0 ? q / across : 0);
+        setInflow(q);
         const next = 1 - cur;
         pass(0, cur, next); // the velocities (the shifted read)
         gl.uniform2i(us('uShift'), 0, 0);

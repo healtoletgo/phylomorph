@@ -45,6 +45,14 @@ float simEta(vec2 xz, float texel, int n) {
   float h01 = texelFetch(uSim, clamp(b + ivec2(0, 1), ivec2(0), hi), 0).x, h11 = texelFetch(uSim, clamp(b + ivec2(1, 1), ivec2(0), hi), 0).x;
   return mix(mix(h00, h10, f.x), mix(h01, h11, f.x), f.y);
 }
+// the simulation's depth at xz (bilinear): the water's own, where the land is not (the mesh's surface hangs under the land where there is none; this is what is drawn)
+float simDepth(vec2 xz, float texel, int n) {
+  vec2 q = (xz - uSimWin.xy) / texel - 0.5, f = fract(q);
+  ivec2 b = ivec2(floor(q)), hi = ivec2(n - 1);
+  float h00 = texelFetch(uSim, clamp(b, ivec2(0), hi), 0).w, h10 = texelFetch(uSim, clamp(b + ivec2(1, 0), ivec2(0), hi), 0).w;
+  float h01 = texelFetch(uSim, clamp(b + ivec2(0, 1), ivec2(0), hi), 0).w, h11 = texelFetch(uSim, clamp(b + ivec2(1, 1), ivec2(0), hi), 0).w;
+  return mix(mix(h00, h10, f.x), mix(h01, h11, f.x), f.y);
+}
 // the simulation's velocity at xz (m/s): a bilinear read of the faces' velocities, u across the east faces and w across the north faces
 vec2 simVelocity(vec2 xz, float texel, int n) {
   vec2 pos = (xz - uSimWin.xy) / texel, hi = vec2(n - 1);
@@ -80,6 +88,9 @@ vec3 stars(vec3 rd, float pxAng) {
   return starLight(rd, real, h, gate, uBortle, uMilkyWay, uT, pxAng, true, wide, mwGate);
 }
 
+// rotations of the noise's grid (no two octaves share its axes: a value noise has square cells)
+const mat2 R1 = mat2(0.8, -0.6, 0.6, 0.8), R2 = mat2(0.28, -0.96, 0.96, 0.28), R3 = mat2(-0.6, -0.8, 0.8, -0.6);
+
 // the gradient of the value noise at p (its smoothstep'd bilinear mix of four corner hashes, differentiated)
 vec2 vnoiseGrad(vec2 p) {
   vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f), du = 6.0 * f * (1.0 - f);
@@ -89,6 +100,7 @@ vec2 vnoiseGrad(vec2 p) {
 
 // Capillary ripples: octaves of value noise stretched across the wind, drifting downwind; the slope by differences. Each octave is shown only as far as the pixel's footprint (metres) resolves it,
 // and an octave that is not shown costs nothing (far water makes none of them)
+float gTurb = 0.0; // the sub-grid turbulence's strength here: the slope its small waves have (set in main from the simulation's state alone, see turbulence)
 vec2 gFlow = vec2(0.0); // the water's velocity here, m/s (set in main from the simulation): the ripples are carried along it and drawn out into streaks
 vec2 ripples(vec2 p, float t, vec2 wdir, vec2 wperp, float fpm, float amp, out float lost) {
   vec2 s = vec2(0.0);
@@ -116,6 +128,35 @@ vec2 ripples(vec2 p, float t, vec2 wdir, vec2 wperp, float fpm, float amp, out f
   return s * amp;
 }
 
+// The turbulence the simulation cannot resolve (large-eddy simulation's sub-grid part): a texel of 0.5 to 1.3 m is blind to the eddies of 5 cm to 1 m that make fast water rough. Its strength is read only from
+// the simulation's own state (see main): the bed's friction velocity, the strain and the curl of the velocity, the compression at a front. What it gives is shape alone, the surface's small slopes: three scales
+// (1.2 m, 0.5 m, 0.2 m) carried by the current as the ripples are, each drawn out along the velocity the faster the water runs; calm water has none. The slope's variance the pixel cannot resolve goes to `lost`.
+vec2 turbulence(vec2 p, float t, float fpm, float amp, out float lost) {
+  vec2 s = vec2(0.0);
+  lost = 0.0;
+  float fl = length(gFlow);
+  vec2 dir = fl > 1e-3 ? gFlow / fl : vec2(1.0, 0.0), perp = vec2(-dir.y, dir.x);
+  float stretch = 1.0 + 0.6 * min(fl, 8.0);
+  const float CYC = 2.0;
+  for (int o = 0; o < 3; o++) {
+    float size = o == 0 ? 1.2 : o == 1 ? 0.5 : 0.2;
+    float a = amp * (o == 0 ? 0.8 : o == 1 ? 0.6 : 0.45);
+    float shown = 1.0 - smoothstep(0.3, 0.9, fpm / size);
+    lost += 0.12 * (1.0 - shown * shown) * a * a;
+    if (shown <= 0.0) continue;
+    vec2 st = vec2(size * stretch, size);
+    for (int k = 0; k < 2; k++) {
+      float ph = fract(t / CYC + 0.5 * float(k) + 0.31 * float(o));
+      float wk = 1.0 - abs(2.0 * ph - 1.0);
+      vec2 pk = p - gFlow * (ph * CYC) + float(k) * 5.17 + float(o) * 11.3;
+      vec2 q = R2 * vec2(dot(pk, dir), dot(pk, perp)) / st + 21.9 + float(o) * 3.7;
+      vec2 gr = R2 * vnoiseGrad(q);
+      s += (dir * (gr.x / st.x) + perp * (gr.y / st.y)) * size * shown * wk * a;
+    }
+  }
+  return s;
+}
+
 // the surface's slope at world place p (m): the simulation's where its window reaches (`sim`, its slope and the share of it that shows: 0 beyond the window, 1 within), the wind's waves (waves.glsl: the
 // longest only beyond the window, the shorter ones everywhere, as far as the pixel resolves them) and the ripples; `lost` is the slope variance the pixel cannot resolve (it roughens the reflection)
 vec2 surf(vec2 p, float t, float dist, vec2 fx, vec2 fy, float fpm, float U, float rippleAmp, vec2 wdir, vec2 wperp, vec2 sim, float wsim, out float lost) {
@@ -129,6 +170,11 @@ vec2 surf(vec2 p, float t, float dist, vec2 fx, vec2 fy, float fpm, float U, flo
     slope += waveSlope(wp, (wdir * 0.88 - wperp * 0.48) * 0.105, 0.50 * sw, 0.8008, t);
   }
   lost = 0.0;
+  if (gTurb > 0.0 && wsim > 0.0) {
+    float tl;
+    slope += turbulence(p, t, fpm, gTurb, tl) * wsim;
+    lost += tl * wsim;
+  }
   if (wsim < 0.999) slope += windWaves(p, t, U, fx, fy, 1.0 - wsim, lost).xy * (1.0 - wsim); // (within the window the ripples are the detail: the waves are not made at all)
   if (rippleAmp > 0.0 && dist < 160.0) {
     float rl;
@@ -138,8 +184,6 @@ vec2 surf(vec2 p, float t, float dist, vec2 fx, vec2 fy, float fpm, float U, flo
   return slope;
 }
 
-// rotations of the noise's grid (no two octaves share its axes: a value noise has square cells)
-const mat2 R1 = mat2(0.8, -0.6, 0.6, 0.8), R2 = mat2(0.28, -0.96, 0.96, 0.28), R3 = mat2(-0.6, -0.8, 0.8, -0.6);
 
 // the bed's colour at bp: soil and sand in soft, warped mottling and, in the shallows near the eye, pebbles (cellular, round, each its own tint); no cell edge of a grid shows
 vec3 bedAlbedo(vec2 bp, float depth, float dist, float fpm) {
@@ -183,7 +227,21 @@ void main() {
     // the depth here is the simulation's surface (above the sea too: a flood) over the land under the pixel
     vec2 c = (xz - uSimWin.xy) / uSimWin.z;
     float share = smoothstep(0.02, 0.1, min(min(c.x, 1.0 - c.x), min(c.y, 1.0 - c.y)));
-    depth = mix(depth, max(simEta(xz, uSimWin.z / uSimWin.w, int(uSimWin.w)) - vA, 0.0), share);
+    float tx = uSimWin.z / uSimWin.w;
+    int tn = int(uSimWin.w);
+    depth = mix(depth, max(simEta(xz, tx, tn) - vA, 0.0), share);
+    // where the simulation has no water the surface is not drawn (the mesh's triangles reach over a boulder or a bank between their vertices; the water's own depth is the truth at the pixel)
+    if (share > 0.5 && vA >= -0.12 && simDepth(xz, tx, tn) < 0.03) discard; // (only where the land is drawn: the land pass keeps what lies 12 cm under the sea or lower to the water)
+    // the sub-grid turbulence's strength, from the state alone: the bed's friction velocity (Manning's: cf = g n^2 / h^(1/3), the speed over shallow water and rocks), the strain and curl of the velocity
+    // over a texel, the compression at a front (negative divergence). Calm water gives none
+    float h1 = max(simDepth(xz, tx, tn), 0.15), fl = length(gFlow);
+    float ustar = sqrt(9.81 * 0.03 * 0.03 / pow(h1, 0.3333)) * fl;
+    vec2 ex = vec2(tx, 0.0), ey = vec2(0.0, tx);
+    vec2 vxp = simVelocity(xz + ex, tx, tn), vxm = simVelocity(xz - ex, tx, tn), vyp = simVelocity(xz + ey, tx, tn), vym = simVelocity(xz - ey, tx, tn);
+    float dudx = (vxp.x - vxm.x) / (2.0 * tx), dwdz = (vyp.y - vym.y) / (2.0 * tx), dudz = (vyp.x - vym.x) / (2.0 * tx), dwdx = (vxp.y - vxm.y) / (2.0 * tx);
+    float shear = sqrt(dudx * dudx + dwdz * dwdz + 0.5 * (dudz + dwdx) * (dudz + dwdx) + 0.5 * (dwdx - dudz) * (dwdx - dudz));
+    float squeeze = max(-(dudx + dwdz) - 0.3, 0.0);
+    gTurb = clamp(1.4 * ustar + 0.1 * shear + 0.35 * squeeze, 0.0, 1.0) * smoothstep(0.0, 0.2, h1 - 0.1 + 0.1);
   }
   // the wind's roughness
   float windy = smoothstep(0.0, 0.25, uWind);

@@ -241,15 +241,26 @@ const CHANNEL: Step = {
         ],
       },
       // boulders in the bed: one to a cell of 32 m, 3.5 to 6 m across the foot and 2.6 to 4.2 m high (their tops from 1.4 m under the sea to 0.2 m above the meadow's grass: at a full river they stand in the flow, at low water they stand out);
-      // summed onto the channel's land, so only the trench shows them (the bank's wall, past the bed, takes them half buried)
+      // summed on as their own land, masked by the river's course (1 within 22 m of it, none past 38 m: the trench's bed, not its banks or the meadow)
       {
-        op: 'scatter',
-        seed: 17,
-        spacing: 32,
-        evenness: 0.5,
+        op: 'union',
         how: 'sum',
-        softness: 0.02,
-        with: [{ op: 'cone', seed: 0, radius: [3.5, 6], height: [2.6, 4.2] }],
+        softness: 0,
+        lands: [
+          [
+            { op: 'flat', level: 0 },
+            {
+              op: 'scatter',
+              seed: 17,
+              spacing: 32,
+              evenness: 0.5,
+              how: 'sum',
+              softness: 0.02,
+              with: [{ op: 'cone', seed: 0, radius: [3.5, 6], height: [2.6, 4.2] }],
+            },
+            { op: 'multiply', strength: 1, with: [{ ...RIVER, radius: 38, falloff: 0.42, height: 1 }] },
+          ],
+        ],
       },
     ],
   ],
