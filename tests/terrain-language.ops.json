@@ -251,6 +251,14 @@
         "min": 0.05,
         "max": 1,
         "step": 0.01
+      },
+      {
+        "n": "fillet",
+        "label": "fillet (round the joins of courses, m)",
+        "def": 0,
+        "min": 0,
+        "max": 50,
+        "step": 0.5
       }
     ]
   },

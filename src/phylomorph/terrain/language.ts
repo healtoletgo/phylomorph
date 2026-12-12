@@ -39,7 +39,7 @@ export type Points<N extends string = string> = {
 };
 export type Point = { distance: number; angle: number };
 /**
- * a course of a path: its own places, radius, height, falloff and wander; what it leaves out is the path's own (the step's values). A path's `points` may be a list of courses, joined by the path's `fillet` (m).
+ * a course of a path: its own places, radius, height, falloff and wander; what it leaves out is the path's own (the step's values). A path's `points` may be a list of courses, joined by the path's `fillet` (m, a polynomial smooth minimum of the two nearest banks; 0 is the union of the courses).
  * `flare` (degrees, -90 to 90): past `flareFrom` (m along the course from its first place) its bed's half width grows by tan(flare) a metre (the edge at that angle to the course; 90: everything past it, on its side, is bed; negative: it narrows, to 0.3 m).
  */
 export type Course = {
@@ -53,11 +53,16 @@ export type Course = {
   flare?: number;
   flareFrom?: number;
 };
-/** the most courses a path joins */
-export const MAX_COURSES = 6;
+/** the uniform vectors a step may take of the 224 a WebGL2 fragment shader is guaranteed (its other uniforms take the rest): a path's courses are blocks of 28 after 16 */
+export const UNIFORM_VECTORS = 200;
+/** the most courses a path joins, from the uniform budget */
+export const MAX_COURSES = Math.floor((UNIFORM_VECTORS - 16) / 28);
 /** a path's value `points` is a list of courses, not of places */
 export const isCourses = (x: unknown): x is readonly Course[] =>
   Array.isArray(x) && x.length > 0 && x.every((c) => Array.isArray((c as Course | null)?.points));
+/** a list that is some courses and some places: read as places (the caller says so) */
+export const mixesCourses = (x: unknown): boolean =>
+  Array.isArray(x) && !isCourses(x) && (x as unknown[]).some((c) => Array.isArray((c as Course | null)?.points));
 export type Param = Num | Choice | Points;
 
 const num = <N extends string>(
@@ -181,6 +186,7 @@ export const OPS = {
       metres('amplitude', 'amplitude (sideways wander, m)', 0, 0, 1000, 5),
       num('height', 'height (m)', 1, 0.01, 6000, 0.01),
       num('falloff', 'falloff', 1, 0.05, 1, 0.01),
+      metres('fillet', 'fillet (round the joins of courses, m)', 0, 0, 50, 0.5),
     ],
   },
   cells: {

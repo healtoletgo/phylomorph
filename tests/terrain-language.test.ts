@@ -359,14 +359,14 @@ const courseLand = (fillet: number, flare = 0) => [
     ],
   },
 ];
-test('a path of two courses, with fillet 0 and with fillet 8: a block each, the fillet in uV[13], no notes', () => {
+test('a path of two courses, with fillet 0 and with fillet 8: a block each, the fillet in uV[6], no notes', () => {
   for (const fillet of [0, 8]) {
     const c = m.compile(courseLand(fillet, 90));
     assert.deepEqual(c.notes, []);
     const v = c.uniforms[0][1];
     assert.equal(v.length, 16 + 28 * 6);
     assert.equal(v[12], 2);
-    assert.equal(v[13], fillet);
+    assert.equal(v[6], fillet);
     assert.equal(v[16], 2); // course 1: two places, radius 3, height 1.5, falloff 0.5, seed 1
     assert.equal(v[17], 3);
     assert.equal(v[20], 1.5);
@@ -388,4 +388,53 @@ test('a flare past 90 degrees is clamped, a course with one place is left out an
   const plain = m.compile([{ op: 'path', points: pts([0, 0], [100, 0]) }]);
   assert.equal(plain.uniforms[0][1].length, 32);
   assert.equal(plain.uniforms[0][1][12], 0);
+});
+
+// the profile of a course is path.glsl's, in metres from the edge of its bed: read from the sources and evaluated here, with the uniforms the compile makes
+const glsl = (f: string) => readFileSync(new URL(`../src/phylomorph/terrain/${f}`, import.meta.url), 'utf8');
+const smooth = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+test('the sources: a course falls by path.glsl profile, and fillet 0 is the highest of the courses', () => {
+  assert.match(glsl('path.glsl'), /smoothstep\(uV\[1\] \* \(1\.0 - uV\[5\]\), uV\[1\], best\)\) \* uV\[4\]/);
+  const c = glsl('pathcourses.glsl');
+  assert.match(c, /1\.0 - smoothstep\(0\.0, fws\[c\], es\[c\]\)\) \* hts\[c\]/);
+  assert.match(c, /hmax = max\(hmax,/);
+  assert.match(c, /if \(k <= 1e-4 \|\| nc < 2\) \{ fragColor = vec4\(hmax/);
+});
+test('one course is the plain path: the same height at every distance, any slope (falloff)', () => {
+  for (const falloff of [0.1, 0.5, 1]) {
+    const plain = m.compile([{ op: 'path', points: pts([0, 0], [100, 0]), radius: 20, height: 3, falloff }])
+      .uniforms[0][1];
+    const one = m.compile([{ op: 'path', points: [{ points: pts([0, 0], [100, 0]) }], radius: 20, height: 3, falloff }])
+      .uniforms[0][1];
+    const R = one[17],
+      f = one[21],
+      ht = one[20];
+    for (const dist of [0, 5, 12, 16, 18, 20, 30]) {
+      const path = (1 - smooth(plain[1] * (1 - plain[5]), plain[1], dist)) * plain[4];
+      const hw = R * (1 - f);
+      const course = (1 - smooth(0, R * f, dist - hw)) * ht;
+      assert.ok(Math.abs(path - course) < 1e-9, `falloff ${falloff} at ${dist} m: ${path} vs ${course}`);
+    }
+  }
+});
+test('two courses of different height at fillet 0 are each their own carve, the highest (a union)', () => {
+  const c = m.compile([
+    {
+      op: 'path',
+      fillet: 0,
+      points: [
+        { points: pts([0, 0], [40, 0]), radius: 5, height: 2 },
+        { points: pts([0, 0], [40, 90]), radius: 9, height: 5 },
+      ],
+    },
+  ]);
+  const v = c.uniforms[0][1];
+  assert.equal(v[6], 0);
+  assert.equal(v[12], 2);
+  assert.equal(v[20], 2);
+  assert.equal(v[48], 5);
+  assert.deepEqual(c.notes, []);
 });
