@@ -6,13 +6,15 @@ import type { Land, Point, Step } from '../terrain/language.ts';
 
 export type EdgeKind = 'wall' | 'beach' | 'rubble';
 /** a bank segment: its face runs from `a` to `b` (metres from the middle) and the bank stands on the side `n` points to, a slab `r` metres wide */
-export type Segment = { a: [number, number]; b: [number, number]; n: [number, number]; r: number };
+export type Segment = { a: [number, number]; b: [number, number]; n: [number, number]; r: number; arm?: boolean };
 export type Basin = {
   name: string;
   help: string;
   segments: Segment[];
   /** where the flow enters and leaves (metres from the middle), for a basin with an inflow */
   course?: [number, number][];
+  /** the basin is carved: each segment is an arm, a channel cut down into the bank's ground along the line a to b, not a bank slab beside a face */
+  arms?: boolean;
 };
 
 const SLAB = 26; // a bank is land from its face out past the world's edge (a disc of 25 m): the basin is cut in a world of land
@@ -26,7 +28,34 @@ const face = (ax: number, az: number, bx: number, bz: number, side: 1 | -1, r = 
   return { a: [ax, az], b: [bx, bz], n: [-dz * side, dx * side], r };
 };
 
-const T35 = Math.tan((35 * Math.PI) / 180);
+const place = (x: number, z: number): Point => ({
+  distance: Math.round(Math.hypot(x, z) * 1000) / 1000,
+  angle: Math.round((((Math.atan2(z, x) * 180) / Math.PI + 360) % 360) * 1000) / 1000,
+});
+export const at = (distance: number, angle: number): [number, number] => [
+  distance * Math.cos((angle * Math.PI) / 180),
+  distance * Math.sin((angle * Math.PI) / 180),
+];
+
+const BANK = 1.5; // the ground of a carved basin (m); its channels are cut down to the bed at 0
+const BED = 3; // half the width of an arm's bed (m): 6 m across
+const ARM = 40; // an arm's length from the middle, past the world's edge (25 m)
+/** an arm: a line from the middle out to `b` */
+const armTo = (bx: number, bz: number): Segment => ({ a: [0, 0], b: [bx, bz], n: [0, 0], r: 0, arm: true });
+export const Y_ANGLE = 70; // the angle between the Y's two upper arms (degrees); the stem points the opposite way
+/** the Y at an angle between its upper arms: three channels that meet in the middle, each running to the world's edge */
+export function yBasin(angle: number): Basin {
+  const f = angle / 2;
+  const up = at(ARM, f);
+  const down = at(ARM, -f);
+  return {
+    name: 'Y',
+    help: 'Three channels meet in the middle',
+    arms: true,
+    segments: [armTo(-ARM, 0), armTo(up[0], up[1]), armTo(down[0], down[1])],
+    course: [[-23, 0], at(23, f)], // the stem's end to the end of the upper arm on the +z side
+  };
+}
 const arc = (r: number, n: number): Segment[] =>
   Array.from({ length: n }, (_, i) => {
     const t0 = (2 * Math.PI * i) / n;
@@ -55,22 +84,7 @@ export const BASINS: Basin[] = [
       [23, 0],
     ],
   },
-  {
-    name: 'Y',
-    help: 'Two channels join into one',
-    segments: [
-      face(-30, 3, -3, 3, 1),
-      face(-3, 3, 30, 3 + 33 * T35, 1),
-      face(-30, -3, -3, -3, -1),
-      face(-3, -3, 30, -3 - 33 * T35, -1),
-      face(3.1, 0, 30, 26.9 * T35, -1),
-      face(3.1, 0, 30, -26.9 * T35, 1),
-    ],
-    course: [
-      [-23, 0],
-      [18.5, 15.5],
-    ],
-  },
+  yBasin(Y_ANGLE),
   { name: 'Bowl', help: 'Round, 14 m across', segments: arc(7, 14) },
   {
     name: 'Harbour',
@@ -100,15 +114,6 @@ export const EDGES: Record<EdgeKind, { label: string; help: string; step: Record
   },
 };
 export const EDGE_KINDS = Object.keys(EDGES) as EdgeKind[];
-
-const place = (x: number, z: number): Point => ({
-  distance: Math.round(Math.hypot(x, z) * 1000) / 1000,
-  angle: Math.round((((Math.atan2(z, x) * 180) / Math.PI + 360) % 360) * 1000) / 1000,
-});
-export const at = (distance: number, angle: number): [number, number] => [
-  distance * Math.cos((angle * Math.PI) / 180),
-  distance * Math.sin((angle * Math.PI) / 180),
-];
 
 /** the objects the Add catalog offers: each a preset of a land step (a cone, or a path), put into the basin's union. None is a kind: the land holds only the step */
 export type ObjectPreset = 'rock' | 'submerged' | 'post' | 'breakwater';
@@ -174,11 +179,12 @@ export function setPathShape(st: Step, distance: number, angle: number, length: 
 export function setPathEnds(st: Step, ax: number, az: number, bx: number, bz: number): void {
   (st as unknown as { points: Point[] }).points = [place(ax, az), place(bx, bz)];
 }
-const samePoint = (a: Point, b: Point) => a.distance === b.distance && a.angle === b.angle;
+const samePoint = (a: Point, b: Point) =>
+  Math.abs(a.distance - b.distance) < 0.01 && Math.abs(a.angle - b.angle) < 0.01;
 const bankPoints = (s: Segment): Point[] => [
   place(s.a[0] + s.n[0] * s.r, s.a[1] + s.n[1] * s.r),
   place(s.b[0] + s.n[0] * s.r, s.b[1] + s.n[1] * s.r),
-];
+]; // an arm has no offset (n is 0): its points are its line's ends
 const hasPoints = (st: Step, pts: Point[]): boolean => {
   const have = (st as { points?: readonly Point[] }).points;
   return (
@@ -186,8 +192,29 @@ const hasPoints = (st: Step, pts: Point[]): boolean => {
   );
 };
 
-/** the land of a basin as a preset: flat ground, and a union of each bank's path (its edge as the basin starts) */
+/** an arm's step: a path along it, its edge kind's falloff and material, its radius so the bed is 6 m across, cut BANK m (to the bed at 0) */
+const armStep = (s: Segment, k: EdgeKind): Step =>
+  ({
+    op: 'path',
+    points: bankPoints(s),
+    radius: BED / (1 - (EDGES[k].step['falloff'] as number)),
+    ...EDGES[k].step,
+    height: BANK,
+  }) as Step;
+
+/** the land of a basin as a preset: flat ground, and a union of each bank's path (its edge as the basin starts); a carved basin is flat ground at the bank's height with its arms cut into it */
 export function basinLand(b: Basin): Land {
+  if (b.arms)
+    return [
+      { op: 'flat', level: BANK },
+      {
+        op: 'carve',
+        depth: 1,
+        with: [
+          [{ op: 'union', how: 'max', softness: 0, with: b.segments.map((s): Land => [armStep(s, 'wall')]) } as Step],
+        ],
+      } as Step,
+    ];
   return [
     { op: 'flat', level: 0 },
     {
@@ -200,20 +227,47 @@ export function basinLand(b: Basin): Land {
     } as Step,
   ];
 }
+/** every step of a land and of the lands inside its steps (a union's, a carve's) */
+const allSteps = (land: Land): Step[] => land.flatMap((st) => [st, ...(st.with ?? []).flatMap(allSteps)]);
 const unionOf = (land: Land): Step | undefined => land.find((s) => s.op === 'union');
 const withOf = (land: Land): Land[] => unionOf(land)?.with ?? [];
 
 /** the basin a land is, read from its banks' points (an edited edge is still that basin); none when no basin's banks are all there */
-export const basinIn = (land: Land): Basin | undefined =>
-  BASINS.find((b) => b.segments.every((_, i) => bankIn(land, b, i)));
+export function basinIn(land: Land): Basin | undefined {
+  const fixed = BASINS.find((b) => !b.arms && b.segments.every((_, i) => bankIn(land, b, i)));
+  if (fixed) return fixed;
+  // the Y at any angle: its upper arm on the +z side runs from the middle to ARM m out, at half the angle
+  const half = allSteps(land).flatMap((st) => {
+    const p = (st as { points?: readonly Point[] }).points;
+    const e = p?.[1];
+    return st.op === 'path' &&
+      p?.length === 2 &&
+      p[0]?.distance === 0 &&
+      e?.distance === ARM &&
+      e.angle > 0 &&
+      e.angle <= 90
+      ? [e.angle]
+      : [];
+  })[0];
+  if (!half) return undefined;
+  const y = yBasin(2 * half);
+  return y.segments.every((_, i) => bankIn(land, y, i)) ? y : undefined;
+}
+/** the Y turned to an angle between its upper arms: its arms' points are made again, each arm's edge kept */
+export function setYAngle(land: Land, from: Basin, angle: number): void {
+  const to = yBasin(angle);
+  from.segments.forEach((_, i) => {
+    const st = bankIn(land, from, i) as { points?: Point[] } | undefined;
+    const t = to.segments[i];
+    if (st && t) st.points = bankPoints(t);
+  });
+}
 /** the path step of a basin's segment `i`, found by its points */
 export function bankIn(land: Land, b: Basin, i: number): Step | undefined {
   const s = b.segments[i];
   if (!s) return undefined;
   const pts = bankPoints(s);
-  return withOf(land)
-    .flat()
-    .find((st) => hasPoints(st, pts));
+  return allSteps(land).find((st) => hasPoints(st, pts));
 }
 /** the object steps of a land: the cones and paths in its union that are not a bank of the basin */
 export function objectsIn(land: Land, b: Basin | undefined): Step[] {
@@ -238,10 +292,14 @@ export function removeObject(land: Land, st: Step): void {
   if (u) u.with = (u.with ?? []).filter((l) => !(l.length === 1 && l[0] === st));
 }
 /** an edge: the material, and the slope and relief, set on a bank's step */
-export function setEdge(st: Step, k: EdgeKind): void {
+export function setEdge(st: Step, k: EdgeKind, arm = false): void {
   const o = st as Record<string, unknown>;
   for (const key of ['height', 'falloff', 'material', 'amplitude', 'scale']) delete o[key];
   Object.assign(o, EDGES[k].step);
+  if (arm) {
+    o['height'] = BANK;
+    o['radius'] = BED / (1 - (EDGES[k].step['falloff'] as number));
+  }
 }
 
 /** the segment whose face is nearest the point (metres from the middle), its index */
