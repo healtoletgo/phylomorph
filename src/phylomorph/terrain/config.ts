@@ -29,6 +29,8 @@ export type Config = {
   mirror?: unknown;
   inflow?: unknown;
   outflow?: unknown;
+  /** the lab's orbit camera (yaw, pitch, dist, target), for pictures */
+  orbit?: unknown;
 };
 /** the land as made: every step's seed moved on by the config's seed */
 export function seeded(land: Land, seed: number): Land {
@@ -133,6 +135,7 @@ export function toConfig(raw: unknown): {
       ...(c.mirror === undefined ? {} : { mirror: c.mirror }),
       ...(c.inflow === undefined ? {} : { inflow: c.inflow }),
       ...(c.outflow === undefined ? {} : { outflow: c.outflow }),
+      ...(c.orbit === undefined ? {} : { orbit: c.orbit }),
     },
     view: { yaw: v.yaw ?? 0, pitch: v.pitch ?? 0, ...(v.zoom === undefined ? {} : { zoom: v.zoom }) },
     notes,

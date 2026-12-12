@@ -17,6 +17,12 @@ export type Basin = {
   arms?: boolean;
   /** a carved basin's channels, read back from its land */
   channels?: Channel[];
+  /** the basin's own land, when it is not a bank slab for each segment (Primitives: round pools carved in a floor) */
+  land?: Land;
+  /** a flow for each course (places, metres from the middle): a source at the first and a sink at the last, for a basin of separate pools */
+  courses?: [number, number][][];
+  /** the sea level the basin is made for, m */
+  sea?: number;
 };
 /** a channel: a path from the middle out past the world's edge at `angle` (degrees), its bed `width` m across; it wanders sideways by `strength` m (the path's amplitude) in `turns` bends along its length (scale = length / turns), the pattern `seed`ed; no turns or no strength is straight */
 export type Channel = { angle: number; width: number; turns?: number; strength?: number; seed?: number };
@@ -101,6 +107,42 @@ const arc = (r: number, n: number): Segment[] =>
     };
   });
 
+/** the slide's pools (Peytavie 2019, Examples of Primitives): six round pools, two rows of three, each 3 m in radius, carved 1.5 m into a flat floor */
+const POOL_R = 3;
+export const POOLS: [number, number][] = [4.2, -4.2].flatMap((z) =>
+  [-7.5, 0, 7.5].map((x): [number, number] => [x, z]),
+);
+const primitives = (): Basin => {
+  const steps = POOLS.map(
+    ([x, z]): Step =>
+      ({
+        op: 'path',
+        points: [place(x, z), place(x, z)],
+        radius: POOL_R / (1 - (EDGES.wall.step['falloff'] as number)),
+        ...EDGES.wall.step,
+        height: BANK,
+      }) as Step,
+  );
+  return {
+    name: 'Primitives',
+    help: "Six round pools, 3 m in radius, one primitive in each, in a current (the paper's slide)",
+    segments: POOLS.map(([x, z]): Segment => ({ a: [x, z], b: [x, z], n: [0, 0], r: 0 })),
+    land: [
+      { op: 'flat', level: BANK },
+      {
+        op: 'carve',
+        depth: 1,
+        with: [[{ op: 'union', how: 'max', softness: 0, with: steps.map((st): Land => [st]) } as Step]],
+      } as Step,
+    ],
+    courses: POOLS.map(([x, z]): [number, number][] => [
+      [x - 2.5, z],
+      [x + 2.5, z],
+    ]),
+    sea: 1.3,
+  };
+};
+
 export const BASINS: Basin[] = [
   {
     name: 'Pool',
@@ -135,6 +177,7 @@ export const EDGES: Record<EdgeKind, { label: string; help: string; step: Record
     step: { height: 1.3, falloff: 0.3, material: 'rock', amplitude: 0.5, scale: 1.6 },
   },
 };
+BASINS.push(primitives()); // after the edges: it is made of the wall
 export const EDGE_KINDS = Object.keys(EDGES) as EdgeKind[];
 
 /** the objects the Add catalog offers: each a preset of a land step (a cone, or a path), put into the basin's union. None is a kind: the land holds only the step */
@@ -237,6 +280,7 @@ const isPool = (st: Step): boolean => (st as { points?: readonly Point[] }).poin
 
 /** the land of a basin as a preset: flat ground, and a union of each bank's path (its edge as the basin starts) */
 export function basinLand(b: Basin): Land {
+  if (b.land) return structuredClone(b.land);
   return [
     { op: 'flat', level: 0 },
     {

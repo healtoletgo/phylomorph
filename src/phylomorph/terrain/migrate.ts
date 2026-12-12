@@ -31,6 +31,7 @@ export type Raw = {
   mirror?: Json;
   inflow?: Json;
   outflow?: Json;
+  orbit?: Json;
 };
 
 const isObj = (x: unknown): x is Obj => x !== null && typeof x === 'object' && !Array.isArray(x);
@@ -465,6 +466,7 @@ export function migrateConfig(cfg: unknown, notes: Notes): Raw {
   if (c['mirror'] !== undefined) out.mirror = c['mirror'];
   if (c['inflow'] !== undefined) out.inflow = c['inflow'];
   if (c['outflow'] !== undefined) out.outflow = c['outflow'];
+  if (c['orbit'] !== undefined) out.orbit = c['orbit'];
   const at = place(c['place'], notes);
   if (at !== undefined) out.place = at;
   const view = c['view'];

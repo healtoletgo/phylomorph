@@ -40,6 +40,7 @@ import {
   OBJECTS,
   type ObjectPreset,
   objectsIn,
+  POOLS,
   pathShape,
   presetOf,
   removeChannel,
@@ -197,7 +198,7 @@ const WATER_PRESETS: Record<
   wave: {
     label: 'Wave',
     help: 'A standing crest across the current, white on top',
-    make: (distance, angle) => ({ kind: 'wave', distance, angle, radius: 3, how: 'mean', height: 0.3 }),
+    make: (distance, angle) => ({ kind: 'wave', distance, angle, radius: 3, how: 'mean', height: 0.5 }),
   },
   cascade: {
     label: 'Cascade',
@@ -332,6 +333,13 @@ const courseNow = (): [number, number][] | undefined => {
   const [i, o] = flowPair(cs.length);
   return [at(23, (cs[i] as { angle: number }).angle), at(23, (cs[o] as { angle: number }).angle)];
 };
+/** the flows' courses: a basin of separate pools has one for each, any other the flow In to Out */
+const coursesNow = (): [number, number][][] => {
+  const own = basinNow()?.courses;
+  if (own) return own;
+  const c = courseNow();
+  return c ? [c] : [];
+};
 const said = new Set<string>();
 /** a fallback said once in the messages, with what was used instead */
 const saidOnce = (text: string): void => {
@@ -382,6 +390,10 @@ try {
   fatal(`the water lab cannot start: ${e instanceof Error ? e.message : String(e)}`);
   throw e;
 }
+{
+  const v = (config as Record<string, unknown>)['orbit'] as Record<string, unknown> | undefined;
+  if (v) Object.assign(engine.cam, v); // a camera given in the address (yaw, pitch, dist, target): for pictures
+}
 const worldNow = (): World => ({
   land: config.land,
   sea: config.sea,
@@ -423,12 +435,12 @@ const worldNow = (): World => ({
         },
       ];
     }
-    if (isDrop(w)) return [{ ...b, kind: 'drop', radius: w.radius, how: w.how, height: w.height }];
+    if (isDrop(w)) return [{ ...b, kind: 'drop', radius: w.radius, how: w.how, height: w.height, shape: w.kind }];
     if (isVortex(w)) return [{ ...b, kind: 'vortex', radius: w.radius, how: w.how, circulation: w.circulation }];
     return [];
   }),
-  flow: courseNow() ? config.flow : 0,
-  course: courseNow(),
+  flow: coursesNow().length ? config.flow : 0,
+  courses: coursesNow(),
 });
 type What = { land?: boolean; current?: boolean; reset?: boolean };
 let shell: ReturnType<typeof createShell>;
@@ -593,6 +605,23 @@ const metres = (v: number) => `${v.toFixed(v < 10 ? 1 : 0)} m`;
 
 // Basin
 const basinPage = pane('Basin');
+/** the slide of Primitives: one item in each pool (calm, turbulent, cascade over wave, whirlpool, ripples), a current along +x, the camera 30 degrees down, a high sun */
+function slideOf(b: Basin): void {
+  const kinds: WaterPreset[] = ['calm', 'turbulent', 'cascade', 'wave', 'whirlpool', 'ripple'];
+  lab.water = kinds.map((k, i) => {
+    const [x, z] = POOLS[i] as [number, number];
+    const it = WATER_PRESETS[k].make(Math.hypot(x, z), (Math.atan2(z, x) * 180) / Math.PI);
+    return 'radius' in it && it.kind !== 'whirlpool' ? { ...it, radius: 3 } : it;
+  });
+  config = {
+    ...config,
+    sea: b.sea ?? config.sea,
+    flow: 3,
+    time: 9.5,
+    sky: { ...config.sky, weather: { cloudCover: 0, windSpeed: 3, windDirection: 0 } },
+  };
+  Object.assign(engine.cam, { yaw: 0, pitch: 30, dist: 27, target: [25, 25, 1.3] });
+}
 const basinRow = presetRow(() => {
   const was = snapshotNow();
   openPresets({
@@ -614,7 +643,8 @@ const basinRow = presetRow(() => {
       lab.water = [];
       lab.inflow = 0;
       lab.outflow = 1;
-      changed(['basin', 'water', 'objects'], { land: true, current: true, reset: true });
+      if (b?.name === 'Primitives') slideOf(b);
+      changed(['basin', 'water', 'objects', 'sky'], { land: true, current: true, reset: true });
       if (had) undoNotice(`Basin ${id}: what you had added is cleared`, was);
     },
     restore: () => {},

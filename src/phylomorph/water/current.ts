@@ -9,7 +9,7 @@ export type Vortex = { distance: number; angle: number; circulation: number; rat
 export type Current = { on: boolean; data: Float32Array; notes: string[] };
 
 const G = 9.81;
-type WorldPart = { sea: number; flow: number; course: [number, number][] | undefined; vortices: Vortex[] };
+type WorldPart = { sea: number; flow: number; courses: [number, number][][]; vortices: Vortex[] };
 
 export function currentOf(bed: Float32Array, w: WorldPart): Current {
   const N = COARSE;
@@ -21,7 +21,8 @@ export function currentOf(bed: Float32Array, w: WorldPart): Current {
   const notes: string[] = [];
   const middle = DOMAIN / 2;
   let on = false;
-  if (w.flow > 0 && w.course && w.course.length >= 2) {
+  const courses = w.courses.filter((c) => c.length >= 2);
+  if (w.flow > 0 && courses.length) {
     const depth = new Float32Array(N * N);
     for (let j = 0; j < N; j++)
       for (let i = 0; i < N; i++) {
@@ -36,13 +37,13 @@ export function currentOf(bed: Float32Array, w: WorldPart): Current {
         depth[j * N + i] = landN > 0.3 * B * B ? 0 : sum / (B * B - landN);
       }
     const S = new Float32Array(N * N);
-    const first = w.course[0] as [number, number];
-    const last = w.course[w.course.length - 1] as [number, number];
     let ok = true;
-    for (const [[px, pz], q] of [
-      [first, w.flow],
-      [last, -w.flow],
-    ] as const) {
+    // each course is a source at its first place and a sink at its last, a pool of its own when the courses are apart
+    const ends = courses.flatMap((c) => [
+      [c[0] as [number, number], w.flow],
+      [c[c.length - 1] as [number, number], -w.flow],
+    ]) as [[number, number], number][];
+    for (const [[px, pz], q] of ends) {
       const x = middle + px;
       const y = middle + pz;
       const wgt = new Float32Array(N * N);

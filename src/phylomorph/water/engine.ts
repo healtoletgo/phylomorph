@@ -24,12 +24,12 @@ export type Wave = {
 type RiverBase = { label: string; distance: number; angle: number; radius: number; how: 'mean' | 'over' };
 export type River =
   | (RiverBase & { kind: 'surface'; amplitude: number; frequency: number; turbulence: number; stretch: number })
-  | (RiverBase & { kind: 'drop'; height: number })
+  | (RiverBase & { kind: 'drop'; height: number; shape: 'wave' | 'cascade' })
   | (RiverBase & { kind: 'vortex'; circulation: number });
 const RIVER_MAX = 32;
 /** a vortex's numbers, all from it: its disc is this many radii, and its twist (about its centre, in space and in time) grows with the size of its circulation */
 const VORTEX_DISC = 3;
-const VORTEX_TWIST = [0.3, 0.06] as const;
+const VORTEX_TWIST = [0.08, 0.03] as const;
 export type World = {
   land: Land;
   sea: number;
@@ -38,7 +38,7 @@ export type World = {
   river: River[];
   /** m3/s along a course (metres from the middle), 0 for none */
   flow: number;
-  course: [number, number][] | undefined;
+  courses: [number, number][][];
 };
 /** what the picture reads of the sky, the light and the water's own look */
 export type Look = {
@@ -186,7 +186,7 @@ export function createEngine(canvas: HTMLCanvasElement) {
   GL.framebufferTexture2D(GL.FRAMEBUFFER, GL.COLOR_ATTACHMENT0, GL.TEXTURE_2D, baker.texture, 0);
   const bedData = new Float32Array(GRID * GRID * 4);
 
-  let world: World = { land: [], sea: 0.5, waves: [], vortices: [], river: [], flow: 0, course: undefined };
+  let world: World = { land: [], sea: 0.5, waves: [], vortices: [], river: [], flow: 0, courses: [] };
   const riverA = new Float32Array(RIVER_MAX * 4);
   const riverB = new Float32Array(RIVER_MAX * 4);
   const riverC = new Float32Array(RIVER_MAX);
@@ -293,7 +293,7 @@ export function createEngine(canvas: HTMLCanvasElement) {
           saidRiver.add(m);
           note(m);
         }
-        riverB.set([1, r.height, Math.cos(a), Math.sin(a)], i * 4);
+        riverB.set([r.shape === 'cascade' ? 3 : 1, r.height, Math.cos(a), Math.sin(a)], i * 4);
         if (flows)
           dropGens.push({
             label: r.label,

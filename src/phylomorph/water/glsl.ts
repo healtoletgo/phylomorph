@@ -10,7 +10,7 @@ export const KR = 6; // the kernel's radius, texels
 /** the wave field's sources (waves, and drops where there is a current) */
 export const GEN_MAX = 16;
 /** a whirlpool's own surface: amplitude, wavenumber, turbulence */
-const VORTEX_SURFACE: readonly [number, number, number] = [0.1, 1.2, 0.7];
+const VORTEX_SURFACE: readonly [number, number, number] = [0.05, 0.9, 0.3];
 export const COARSE = 128; // the current's grid: GRID / COARSE must be a whole number (4: about 0.39 m a cell)
 
 /** the painted sky dome: a picture on the dome and nothing more. Day gradient and sun, painted clouds, stars and moon by night; uSunDir and uMoonDir (z up), uClouds 0..1 */
@@ -339,7 +339,7 @@ const RIVER = `
 uniform int uNRi;
 uniform vec4 uRiA[32]; // x, y (m), radius (m), how (0 mean, 1 over)
 uniform float uRiC[32]; // stretch (1 round, 4 streaks along the current), for a surface
-uniform vec4 uRiB[32]; // kind (0 surface, 1 drop, 2 vortex), then amplitude m, frequency per m, turbulence | height m, downstream x, y | twist, rate, 0
+uniform vec4 uRiB[32]; // kind (0 surface, 1 wave, 2 vortex, 3 cascade), then amplitude m, frequency per m, turbulence | height m, downstream x, y | twist, rate, 0
 // k: the first octave's frequency per m. An octave the 12.5 cm mesh cannot show (under 4 cells a wavelength, beyond 2 per m) fades out: it would be needles, not water
 float fbm3(vec2 p, float k) {
   float s = 0.0;
@@ -369,7 +369,8 @@ vec3 riverItem(int i, vec2 p, vec2 u) {
   float al = pow(1.0 - rr * rr, 3.0);
   float f = 0.0;
   float s = 0.0;
-  if (b.x < 0.5 || b.x > 1.5) { // a surface, or a whirlpool's own surface twisted about its centre
+  bool isVortex = abs(b.x - 2.0) < 0.5;
+  if (b.x < 0.5 || isVortex) { // a surface, or a whirlpool's own surface twisted about its centre
     float amp = ${VORTEX_SURFACE[0].toFixed(2)};
     float k = ${VORTEX_SURFACE[1].toFixed(2)};
     float turb = ${VORTEX_SURFACE[2].toFixed(2)};
@@ -395,30 +396,32 @@ vec3 riverItem(int i, vec2 p, vec2 u) {
     f = amp * mix(n * 1.2, rd * 0.7, turb);
     // white water: whole patches on the highest crests, thresholded on the ridge and on a broad swell; only a rough surface has it
     float broad = carried(sq, su, k * 0.45, float(i) * 13.7 + 5.0);
-    s = smoothstep(0.5, 0.7, turb) * smoothstep(0.62, 0.7, rd) * smoothstep(0.0, 0.06, broad);
-    if (b.x > 1.5) { // a whirlpool: a bowl, funnel-shaped and deepest in the middle, and a white rim
+    s = smoothstep(0.4, 0.7, turb) * smoothstep(0.4, 0.8, rd) * smoothstep(-0.1, 0.1, broad);
+    if (isVortex) { // a whirlpool: a bowl, funnel-shaped and deepest in the middle, and a white rim
       f -= 0.2 * a.z * (1.0 - rr * rr) * (1.0 - rr * rr);
-      float rim = exp(-pow((rr - 0.55) / 0.14, 2.0));
-      s = max(s * 0.0, smoothstep(0.5, 0.62, rim * (0.5 + 0.9 * (0.5 + n))));
+      float rim = exp(-pow((rr - 0.55) / 0.2, 2.0));
+      s = smoothstep(0.3, 0.75, rim * (0.55 + 0.9 * (0.5 + n)));
     }
-  } else { // a drop: +h/2 upstream, -h/2 downstream, a plunge pool and white water below it
+  } else {
     float h = b.y;
-    float flows = step(0.5, length(b.zw)); // with no current there is no step, only the crest
+    float flows = step(0.5, length(b.zw)); // with no current there is no direction to lie across
     float x = dot(r, b.zw);
-    float eps = 0.15 + 0.15 * h;
-    float down = smoothstep(-eps, eps, x);
-    float pc = (x - 0.6 - h) / (0.5 + 0.6 * h);
-    float fall = h * (0.5 - down) - 0.35 * h * exp(-pc * pc) * down;
-    float hs = 1.0 - smoothstep(0.3, 0.7, h); // a low drop is a crest across the flow, calm upstream; a high one a step
-    float wd = x < 0.0 ? 1.1 : 0.6;
-    float hump = exp(-x * x / (wd * wd));
-    f = flows * mix(fall, 1.5 * h * hump - 0.4 * h, hs);
-    float strength = 1.0 - exp(-h / 0.3);
-    float crest = exp(-x * x / (1.5 * eps * eps));
-    float wake = smoothstep(-eps, 0.5 * eps, x) * exp(-max(x, 0.0) / (0.6 + 2.0 * h));
-    float plunge = clamp(1.6 * strength * (crest + 0.9 * wake), 0.0, 1.0);
-    float lump = carried(p, u, 1.6, float(i) * 7.3); // the white is on the top of the crest, in patches
-    s = mix(plunge, smoothstep(0.76, 0.9, hump + 0.3 * lump), hs);
+    float lump = carried(p, u, 1.6, float(i) * 7.3); // the white lies on the top, in patches
+    if (b.x < 1.5) { // a wave: a hump of height h across the current, steeper on its downstream side; white on the crest
+      float wd = x < 0.0 ? 1.3 : 0.9;
+      float hump = exp(-x * x / (wd * wd));
+      f = flows * h * (hump - 0.3);
+      s = flows * smoothstep(0.7, 0.92, hump + 0.3 * lump) * smoothstep(0.1, 0.3, h);
+    } else { // a cascade: a slope of height h down the current, a plunge pool below it, churn and white water along it
+      float w = 0.45 * a.z; // the slope spans a third of the disc
+      float down = smoothstep(-w, w, x);
+      float pc = (x - w - 0.5) / (0.4 + 0.5 * h);
+      float ch = carried(p, u, 1.1, float(i) * 7.3 + 3.0);
+      f = flows * (h * (0.5 - down) - 0.3 * h * exp(-pc * pc) * down + 0.12 * h * ch * sin(PI * down));
+      float steep = sin(PI * down); // the middle of the slope
+      float strength = 1.0 - exp(-h / 0.3);
+      s = flows * strength * clamp(steep * (0.5 + 0.8 * (0.5 + lump)) + 0.9 * exp(-pc * pc) * down, 0.0, 1.0);
+    }
   }
   return al * vec3(f, s, 1.0);
 }
@@ -464,7 +467,7 @@ void main() {
   h += bil(uVel, ${COARSE}.0, p).z * inside;
   float depth = uSea - bil(uBed, GRID, p).x;
   h += river(p).x * depthFade(depth) * inside; // the river layer's shape, easing out to the shore
-  h = max(h, -0.9 * max(depth, 0.0)); // the surface never goes below the bed: a whirlpool's dip is as deep as the water, no deeper
+  h = max(h, -0.8 * max(depth, 0.0)); // the surface never goes below the bed: a whirlpool's dip is at most 80% of the water's depth
   vP = vec3(p, uSea + h);
   gl_Position = uVP * vec4(vP, 1.0);
 }`;
@@ -519,7 +522,8 @@ void main() {
   N = normalize(N + vec3(wn3.yz * 0.1 * lee * run, 0.0));
   S = max(S, run * max(pillow * 0.95, lee * 0.9 * smoothstep(0.05, 0.3, wn3.x + 0.15)));
   float breakup = carried(pp, bil(uVel, ${COARSE}.0, pp).xy, 6.0, 91.0) * 0.9 + 0.5;
-  float foam = smoothstep(0.12, 0.4, S * 1.3 + 0.35 * breakup - 0.35);
+  N = normalize(N + vec3(noised(pp * 4.5 - uc * uTime * 0.5).yz * 0.06 * clamp(S, 0.0, 1.0), 0.0)); // the white water's own fine relief, in the normal only
+  float foam = smoothstep(0.1, 0.55, S * 1.3 + 0.35 * breakup - 0.35);
   // the wind: a micro layer of small ripples, stretched across the wind and carried along it (capillary ripples), stronger as the wind is
   float wk = clamp(uWind / 12.0, 0.0, 1.0);
   vec2 wd = normalize(uWindDir + vec2(1e-4, 0.0));
@@ -540,7 +544,9 @@ void main() {
   vec3 nb;
   float t2 = hitBed(P - N * 0.02, rf, 5.0, cov, nb);
   vec3 absorb = exp(-vec3(2.2, 0.9, 0.7) * max(t2, 0.0) * (16.0 / max(uVis, 0.2)));
-  vec3 deep = vec3(0.004, 0.028, 0.034);
+  vec3 lightC = uLightCol * max(dot(N, normalize(uLightDir)), 0.0);
+  vec3 body = vec3(0.14, 0.28, 0.42) * (1.5 * lightC + 0.22 * sky(N) + 0.03); // the water's own diffuse: light scattered in it, lit by the same normal
+  vec3 deep = vec3(0.004, 0.028, 0.034) + body;
   vec3 refr;
   if (t2 < 0.0) {
     refr = deep;
@@ -551,7 +557,8 @@ void main() {
   float F = clamp(fres * 1.15 + 0.03, 0.0, 1.0);
   float R = uMirror < 0.5 ? F * uMirror * 2.0 : mix(F, 1.0, (uMirror - 0.5) * 2.0);
   vec3 c = mix(refr, refl, R * (1.0 - 0.9 * foam));
-  vec3 fc = vec3(0.85) * (max(dot(N, normalize(uLightDir)), 0.0) * uLightCol + 0.35 * sky(N) + 0.02); // white water: matte
+  vec3 hv = normalize(normalize(uLightDir) - rd);
+  vec3 fc = vec3(0.93, 0.96, 1.0) * (1.1 * lightC + 0.3 * sky(N) + 0.04) * (0.8 + 0.35 * breakup) + uLightCol * 0.15 * pow(max(dot(N, hv), 0.0), 40.0); // white water: near white with a faint blue, the water's own diffuse and specular on the same normal
   c = mix(c, fc, foam * 0.92);
   o = vec4(pow(c / (1.0 + 0.12 * c), vec3(1.0 / 2.2)), 1.0);
 }`;
