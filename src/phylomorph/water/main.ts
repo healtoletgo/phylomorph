@@ -1667,6 +1667,8 @@ const setSpot = (t: Thing, x: number, z: number) => {
 function shapeOf(t: Thing): {
   ring?: [number, number, number];
   line?: [[number, number], [number, number]];
+  /** a grip along the whole line: dragging it moves the thing by the pointer's travel */
+  grab?: Handle;
   handles: Handle[];
 } {
   const [cx, cz] = centreOf(t);
@@ -1679,11 +1681,27 @@ function shapeOf(t: Thing): {
         z: cz,
         drag: (x, z) => (w.radius = clamp(Math.hypot(x - cx, z - cz), RADIUS_MIN, RADIUS_MAX)),
       });
+      let crest: [[number, number], [number, number]] | undefined;
+      let grab: Handle | undefined;
       if (w.kind === 'wave' && hasCurrent(cx, cz)) {
         const [ux, uz] = engine.currentAt(cx + DOMAIN / 2, cz + DOMAIN / 2);
         const base = Math.atan2(uz, ux);
         const a = base + rad(w.skew ?? 0);
         const r = w.radius + 0.5;
+        const cr = a + Math.PI / 2;
+        crest = [
+          [cx - w.radius * Math.cos(cr), cz - w.radius * Math.sin(cr)],
+          [cx + w.radius * Math.cos(cr), cz + w.radius * Math.sin(cr)],
+        ];
+        let off: [number, number] | undefined;
+        grab = {
+          x: cx,
+          z: cz,
+          drag: (x, z) => {
+            off ??= [x - cx, z - cz];
+            setSpot(t, x - off[0], z - off[1]);
+          },
+        };
         handles.push({
           x: cx + r * Math.cos(a),
           z: cz + r * Math.sin(a),
@@ -1694,7 +1712,7 @@ function shapeOf(t: Thing): {
           },
         });
       }
-      return { ring: [cx, cz, w.radius], handles };
+      return { ring: [cx, cz, w.radius], ...(crest ? { line: crest } : {}), ...(grab ? { grab } : {}), handles };
     }
     if (isVortex(w)) {
       handles.push({ x: cx + w.radius, z: cz, drag: (x, z) => (w.radius = clamp(Math.hypot(x - cx, z - cz), 0.4, 3)) });
@@ -1802,12 +1820,15 @@ function pickAt(px: number, py: number): Pick | null {
             ring[1] + ring[2] * Math.sin((n / 48) * 2 * Math.PI),
           ]),
         )
-      : s.line
-        ? toLine(s.line)
-        : Infinity;
+      : Infinity;
+    const lineD = s.line ? toLine(s.line) : Infinity;
     if (edge < 6 && edge + 3 < nd) {
       nd = edge + 3; // a grip beats an edge that is as near
       near = { t };
+    }
+    if (lineD < 6 && lineD + 3 < nd) {
+      nd = lineD + 3;
+      near = s.grab ? { t, h: s.grab } : { t };
     }
   }
   if (near) return near;
