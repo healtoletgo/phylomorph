@@ -3,7 +3,7 @@
 // at the beach slope down to the sea's depth, below the land there, and the floor is level after that. sea.glsl measures the same distance and applies the same profile; a page picks, draws
 // and tests with these. The tide and the swell are the sea's own values: they are read by the water lab (nothing in Terrain's picture moves with them).
 import { sampleCourse, type Vertex, xzOf } from './course.ts';
-import type { Point } from './language.ts';
+import type { Point, Range } from './language.ts';
 
 /** the sea's own values when it leaves one out */
 export const SEA_DEFAULTS = {
@@ -25,11 +25,12 @@ export type SeaValues = {
   points: readonly Point[];
   depth?: number;
   slope?: number;
-  tideRange?: number;
-  tidePeriod?: number;
-  swellHeight?: number;
-  swellPeriod?: number;
-  swellDirection?: number;
+  /** the tide's and the swell's numbers may each be a range (water/ranges.ts): the sea is then the sum of components drawn from it */
+  tideRange?: number | Range;
+  tidePeriod?: number | Range;
+  swellHeight?: number | Range;
+  swellPeriod?: number | Range;
+  swellDirection?: number | Range;
 };
 export type Coast = { verts: Vertex[]; depth: number; tan: number };
 

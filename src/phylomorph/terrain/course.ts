@@ -170,7 +170,7 @@ export function bedsOf(
       verts,
       fall: 1.5 / Math.tan((slope * Math.PI) / 180),
       joined: 0,
-      flow: num(c.flow, 0, `${at} flow`),
+      flow: Array.isArray(c.flow) ? num((c.flow[0] + c.flow[1]) / 2, 0, `${at} flow`) : num(c.flow, 0, `${at} flow`),
       length,
     };
   });

@@ -13,6 +13,9 @@ export { KR } from './kernel.ts';
 import { GAUSSIANS, KR } from './kernel.ts';
 /** the wave field's sources (waves, and drops where there is a current) */
 export const GEN_MAX = 16;
+/** the components of a wave source's period range, and of the swell's period and direction ranges (ranges.ts draws at most this many) */
+export const GEN_COMP = 6;
+export const SWELL_COMP = 6;
 /** a whirlpool's own surface: amplitude, wavenumber, turbulence */
 const VORTEX_SURFACE: readonly [number, number, number] = [0.05, 0.9, 0.3];
 export const COARSE = 128; // the current's grid: GRID / COARSE must be a whole number (4: about 0.39 m a cell)
@@ -309,7 +312,11 @@ uniform vec4 uSwell; // the swell's height (m), period (s), and the way it trave
 uniform vec3 uWater[4]; // per material (soil, rock, snow, grass): reflection, transmission, friction
 uniform int uNGen;
 uniform vec4 uGenA[${GEN_MAX}]; // x, y (m), angle (rad), length (m; 0 a point)
-uniform vec4 uGenB[${GEN_MAX}]; // period (s), height (m), pulse (1: a pulse each period, 0: a steady sine)
+uniform vec4 uGenB[${GEN_MAX}]; // period (s), height (m), pulse (1: a pulse each period, 0: a steady sine), the number of components
+uniform vec4 uGenC[${GEN_MAX * GEN_COMP}]; // a source's components (${GEN_COMP} each): period (s), phase (rad), weight
+uniform int uSwellN; // the swell's components: uSwellC period (s), the way it travels (unit x, y), phase (rad); each of weight uSwellW
+uniform float uSwellW;
+uniform vec4 uSwellC[${SWELL_COMP}];
 out vec4 o;
 ${BIL}
 ${fast ? STAMP_READER : RIVER}
@@ -437,20 +444,32 @@ ${
       env = exp(-dot(r, r) / (2.0 * 0.2 * 0.2));
     }
     float ramp = smoothstep(0.0, 2.0, uTime);
-    float ph = 2.0 * PI * uTime / b.x;
-    float v = b.y * ramp * (b.z > 0.5 ? 2.0 * pow(max(sin(ph), 0.0), 6.0) - 0.4 : sin(ph));
+    float wv = 0.0;
+    for (int c = 0; c < ${GEN_COMP}; c++) {
+      if (c >= int(b.w)) break;
+      vec4 cp = uGenC[g * ${GEN_COMP} + c];
+      float ph = 2.0 * PI * uTime / cp.x + cp.y;
+      wv += cp.z * (b.z > 0.5 ? 2.0 * pow(max(sin(ph), 0.0), 6.0) - 0.4 : sin(ph));
+    }
+    float v = b.y * ramp * wv;
     hn = mix(hn, v, env);
   }
   if (swellIn > 0.0 && d > 0.05) {
-    float om = 2.0 * PI / uSwell.y;
-    float k = om * om / 9.81; // the dispersion relation w^2 = g k tanh(k d) at the local depth, by Newton from the deep-water k
-    for (int it = 0; it < 4; it++) {
-      float th = tanh(k * d);
-      float f = 9.81 * k * th - om * om;
-      float df = 9.81 * (th + k * d * (1.0 - th * th));
-      k = max(k - f / df, 1e-3);
+    float tgt = 0.0;
+    for (int c = 0; c < ${SWELL_COMP}; c++) {
+      if (c >= uSwellN) break;
+      vec4 sc = uSwellC[c];
+      float om = 2.0 * PI / sc.x;
+      float k = om * om / 9.81; // the dispersion relation w^2 = g k tanh(k d) at the local depth, by Newton from the deep-water k
+      for (int it = 0; it < 4; it++) {
+        float th = tanh(k * d);
+        float f = 9.81 * k * th - om * om;
+        float df = 9.81 * (th + k * d * (1.0 - th * th));
+        k = max(k - f / df, 1e-3);
+      }
+      tgt += uSwellW * sin(k * dot(p, sc.yz) - om * uTime + sc.w);
     }
-    float tgt = uSwell.x * smoothstep(0.0, 2.0, uTime) * sin(k * dot(p, uSwell.zw) - om * uTime);
+    tgt *= uSwell.x * smoothstep(0.0, 2.0, uTime);
     hn = mix(hn, tgt, min(uDt * 12.0 * swellIn, 0.6));
   }
   // a wave breaks where it is higher than the water is deep allows (McCowan: 0.78 of the depth, a little more for the crest above the mean): it is cut to that height

@@ -56,7 +56,8 @@ export type Course = {
   width?: number | readonly [number, number];
   depth?: number | readonly [number, number];
   slope?: number;
-  flow?: number;
+  /** a range [low, high] surges between its thumbs over time in the water lab (the flow's components, water/ranges.ts); everywhere else the flow is its middle */
+  flow?: number | Range;
 };
 /** a course is a bed when it says any of the bed's values */
 export const isBed = (c: Course): boolean =>

@@ -4,6 +4,7 @@
 import type { Vortex } from './current.ts';
 import type { Wave as GenWave, River } from './engine.ts';
 import { DOMAIN } from './glsl.ts';
+import { checkedRange, levelOf, midOf, partsOf, type Range } from './ranges.ts';
 
 // ---- the things you add to the water, named as in Peytavie et al. 2019 where the paper has the thing: the river layer's calm, turbulent, ripple, wave, cascade and whirlpool, and our own wavemaker (a point or a line in the wave field) and boil. The catalog's names are presets: an item holds only its kind and numbers
 export type WaveItem = {
@@ -70,10 +71,13 @@ export type WaterPreset =
   | 'cascade';
 /** what a surface kind sets in the river layer's function: its ridged share and its stretch along the current */
 export const SURFACE_SHAPE = { turbulent: [0.8, 1], ripple: [0.4, 4] } as const;
-export const isSurface = (w: WaterItem): w is SurfaceItem => w.kind === 'turbulent' || w.kind === 'ripple';
-export const isCalm = (w: WaterItem): w is CalmItem => w.kind === 'calm';
-export const isDrop = (w: WaterItem): w is DropItem => w.kind === 'wave' || w.kind === 'cascade';
-export const isVortex = (w: WaterItem): w is VortexItem => w.kind === 'whirlpool' || w.kind === 'boil';
+export const isSurface = <T extends { kind: string }>(w: T): w is Extract<T, { kind: 'turbulent' | 'ripple' }> =>
+  w.kind === 'turbulent' || w.kind === 'ripple';
+export const isCalm = <T extends { kind: string }>(w: T): w is Extract<T, { kind: 'calm' }> => w.kind === 'calm';
+export const isDrop = <T extends { kind: string }>(w: T): w is Extract<T, { kind: 'wave' | 'cascade' }> =>
+  w.kind === 'wave' || w.kind === 'cascade';
+export const isVortex = <T extends { kind: string }>(w: T): w is Extract<T, { kind: 'whirlpool' | 'boil' }> =>
+  w.kind === 'whirlpool' || w.kind === 'boil';
 export const WATER_PRESETS: Record<
   WaterPreset,
   { label: string; help: string; make: (distance: number, angle: number) => WaterItem }
@@ -173,7 +177,7 @@ export const RADIUS_MIN = 0.5;
 export const RADIUS_MAX = DOMAIN / 2; // up to the whole world (Shawn)
 export const WATER_PRESET_IDS = Object.keys(WATER_PRESETS) as WaterPreset[];
 /** which preset an item is: its kind, a wavemaker by its form */
-export const waterPresetOf = (w: WaterItem): WaterPreset =>
+export const waterPresetOf = (w: { kind: WaterItem['kind']; length?: number }): WaterPreset =>
   w.kind === 'wavemaker' ? (w.length ? 'line' : 'point') : w.kind;
 export const SURF = ['kind', 'distance', 'angle', 'radius', 'how', 'amplitude', 'frequency', 'churn'];
 export const DROP = ['kind', 'distance', 'angle', 'radius', 'how', 'height'];
@@ -199,63 +203,89 @@ export const KIND_PRESET: Record<WaterItem['kind'], WaterPreset> = {
   cascade: 'cascade',
 };
 
-/** a list of water items as the engine's three inputs */
-export function generatorsOf(items: readonly WaterItem[]): { waves: GenWave[]; vortices: Vortex[]; river: River[] } {
-  return {
-    waves: items.flatMap((w, i): GenWave[] =>
-      w.kind === 'wavemaker'
-        ? [
-            {
-              label: `${WATER_PRESETS[waterPresetOf(w)].label} ${i + 1}`,
-              distance: w.distance,
-              angle: w.angle,
-              period: w.period,
-              height: w.height,
-              pulse: w.pulse,
-              ...(w.length ? { length: w.length, along: w.along } : {}),
-            },
-          ]
-        : [],
-    ),
-    vortices: items.flatMap((w): Vortex[] =>
-      isVortex(w)
-        ? [{ distance: w.distance, angle: w.angle, circulation: w.circulation, rate: w.rate, radius: w.radius }]
-        : [],
-    ),
-    river: items.flatMap((w, i): River[] => {
-      const label = `${WATER_PRESETS[waterPresetOf(w)].label} ${i + 1}`;
-      const b = { label, distance: w.distance, angle: w.angle };
-      if (isCalm(w)) return [{ ...b, kind: 'calm', radius: w.radius, how: w.how, damping: w.damping }];
-      if (isSurface(w)) {
-        const [turbulence, stretch] = SURFACE_SHAPE[w.kind];
-        return [
-          {
-            ...b,
-            kind: 'surface',
-            radius: w.radius,
-            how: w.how,
-            amplitude: w.amplitude,
-            frequency: w.frequency,
-            turbulence,
-            stretch,
-            churn: w.churn ?? 1,
-          },
-        ];
-      }
-      if (isDrop(w))
-        return [
-          {
-            ...b,
-            kind: 'drop',
-            radius: w.radius,
-            how: w.how,
-            height: w.height,
-            shape: w.kind,
-            direction: w.kind === 'wave' ? (w.direction ?? 0) : 0,
-          },
-        ];
-      if (isVortex(w)) return [{ ...b, kind: 'vortex', radius: w.radius, how: w.how, circulation: w.circulation }];
-      return [];
-    }),
-  };
+/** an item whose numbers of time may each be a range (ranges.ts): a wave's period and height, a surface's amplitude and frequency, a drop's height; a range is drawn into components by the item's place in the list */
+type Wide<T> = { [K in keyof T]: K extends 'period' | 'height' | 'amplitude' | 'frequency' ? T[K] | Range : T[K] };
+export type WaterItemR = Wide<WaterItem>;
+
+const throwing = (m: string): never => {
+  throw new Error(m);
+};
+/** a list of water items as the engine's three inputs; a number that is a range is drawn by the item's index (`say` is told of one with its thumbs the wrong way round, or that is no number) */
+export function generatorsOf(
+  items: readonly WaterItemR[],
+  say: (m: string) => void = throwing,
+): { waves: GenWave[]; vortices: Vortex[]; river: River[] } {
+  const waves: GenWave[] = [];
+  const vortices: Vortex[] = [];
+  const river: River[] = [];
+  items.forEach((w, i) => {
+    const label = `${WATER_PRESETS[waterPresetOf(w as WaterItem)].label} ${i + 1}`;
+    const at = (k: string, v: unknown, dflt: number) => checkedRange(v, `${label} ${k}`, dflt, say);
+    const b = { label, distance: w.distance, angle: w.angle };
+    if (w.kind === 'wavemaker') {
+      const period = at('period', w.period, 0.9);
+      const height = levelOf(at('height', w.height, 0.035), i, 'height');
+      const parts = partsOf({ period }, i);
+      waves.push({
+        label,
+        distance: w.distance,
+        angle: w.angle,
+        period: midOf(period),
+        height: height.value,
+        pulse: w.pulse,
+        ...(w.length ? { length: w.length, along: w.along } : {}),
+        ...(parts.n > 1
+          ? { parts: { period: parts.of['period'] as number[], phase: parts.phase, weight: parts.weight } }
+          : {}),
+        ...(height.signal ? { heightSignal: height.signal } : {}),
+      });
+    } else if (w.kind === 'whirlpool' || w.kind === 'boil') {
+      vortices.push({
+        distance: w.distance,
+        angle: w.angle,
+        circulation: w.circulation,
+        rate: w.rate,
+        radius: w.radius,
+      });
+      river.push({ ...b, kind: 'vortex', radius: w.radius, how: w.how, circulation: w.circulation });
+    } else if (w.kind === 'calm') {
+      river.push({ ...b, kind: 'calm', radius: w.radius, how: w.how, damping: w.damping });
+    } else if (w.kind === 'turbulent' || w.kind === 'ripple') {
+      const [turbulence, stretch] = SURFACE_SHAPE[w.kind];
+      const amplitude = levelOf(at('amplitude', w.amplitude, 0.5), i, 'amplitude');
+      const frequency = levelOf(at('frequency', w.frequency, 0.5), i, 'frequency');
+      river.push({
+        ...b,
+        kind: 'surface',
+        radius: w.radius,
+        how: w.how,
+        amplitude: amplitude.value,
+        frequency: frequency.value,
+        turbulence,
+        stretch,
+        churn: w.churn ?? 1,
+        ...(amplitude.signal || frequency.signal
+          ? {
+              signals: {
+                ...(amplitude.signal ? { amplitude: amplitude.signal } : {}),
+                ...(frequency.signal ? { frequency: frequency.signal } : {}),
+              },
+            }
+          : {}),
+      });
+    } else if (w.kind === 'wave' || w.kind === 'cascade') {
+      const height = levelOf(at('height', w.height, 0.5), i, 'height');
+      river.push({
+        ...b,
+        kind: 'drop',
+        radius: w.radius,
+        how: w.how,
+        height: height.value,
+        shape: w.kind,
+        direction: w.kind === 'wave' ? (w.direction ?? 0) : 0,
+        ...(height.signal ? { signals: { height: height.signal } } : {}),
+      });
+    }
+  });
+  return { waves, vortices, river };
 }

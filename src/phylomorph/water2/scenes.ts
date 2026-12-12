@@ -2,27 +2,38 @@
 // frames it (the heading is chosen so the water runs away from the eye: on a phone the picture is tall and narrow). Opening one replaces the scene; nothing else is kept.
 
 import type { Course } from '../terrain/language.ts';
-import { WATER_PRESETS, type WaterItem, type WaterPreset } from '../water/features.ts';
+import { WATER_PRESETS, type WaterItemR as WaterItem, type WaterPreset } from '../water/features.ts';
+import { aboutOf, type Ranged } from '../water/ranges.ts';
 import { newScene, newSea, placeAt, type Scene, type SceneParts, type Sea, type View } from './scene.ts';
 
 export type SceneDef = { id: string; name: string; help: string; parts: () => SceneParts; view: View };
 
+/** a number as the scenes give it: a range of a fifth either side (the default of every number of time; drag a range's thumbs together for the rigid look), 0 stays 0 */
+const wide = (x: number): Ranged => (x === 0 ? 0 : aboutOf(x));
 const course = (places: [number, number][], rest: Omit<Course, 'points'>): Course => ({
   points: places.map(([x, z]) => placeAt(x, z)),
   ...rest,
+  ...(typeof rest.flow === 'number' && rest.flow > 0 ? { flow: wide(rest.flow) } : {}),
 });
+const RANGED = ['period', 'height', 'amplitude', 'frequency'];
 /** a water feature of a preset at (x, z), with some of its numbers changed */
-const feature = (id: WaterPreset, x: number, z: number, own: Record<string, number | string | boolean> = {}) => {
+const feature = (id: WaterPreset, x: number, z: number, own: Record<string, Ranged | string | boolean> = {}) => {
   const p = placeAt(x, z);
-  return { ...WATER_PRESETS[id].make(p.distance, p.angle), ...own } as WaterItem;
+  const made: Record<string, unknown> = { ...WATER_PRESETS[id].make(p.distance, p.angle), ...own };
+  for (const k of RANGED) if (typeof made[k] === 'number') made[k] = wide(made[k]);
+  return made as unknown as WaterItem;
 };
 
 /** a sea whose coast runs through these places (the sea is to its right), the swell coming toward the land */
-const sea = (places: [number, number][], own: Partial<Sea> = {}): Sea =>
-  newSea(
+const sea = (places: [number, number][], own: Partial<Sea> = {}): Sea => {
+  const s = newSea(
     places.map(([x, z]) => placeAt(x, z)),
     own,
   );
+  for (const k of ['tideRange', 'tidePeriod', 'swellHeight', 'swellPeriod', 'swellDirection'] as const)
+    if (typeof s[k] === 'number') s[k] = wide(s[k]);
+  return s;
+};
 /** a breakwater: a curve with a width that raises the land */
 const breakwater = (places: [number, number][]): Course => course(places, { width: 3, depth: -4, slope: 70 });
 /** the beach scenes' coast: across the world, a little curved; the sea is on the side of smaller z, the swell travels toward larger z */
@@ -32,7 +43,7 @@ const BEACH: [number, number][] = [
   [12, 5],
   [40, 8],
 ];
-const SWELLING = { tideRange: 0.9, tidePeriod: 30, swellHeight: 0.35, swellPeriod: 2.5, swellDirection: 90 } as const;
+const SWELLING = { tideRange: 0.9, tidePeriod: 30, swellHeight: 0.35, swellPeriod: 2.5, swellDirection: 90 };
 
 export const SCENE_DEFS: SceneDef[] = [
   {
@@ -130,6 +141,22 @@ export const SCENE_DEFS: SceneDef[] = [
     help: 'A beach with a swell coming in and the tide wetting and drying it',
     view: { yaw: 180, pitch: 30, dist: 18, at: [0, -3] },
     parts: () => ({ courses: [], sea: sea(BEACH, { ...SWELLING }) }),
+  },
+  {
+    id: 'sets',
+    name: 'Sets',
+    help: 'A beach where the swell arrives in groups, from a spread of directions, and the tide comes and goes',
+    view: { yaw: 180, pitch: 30, dist: 18, at: [0, -3] },
+    parts: () => ({
+      courses: [],
+      sea: sea(BEACH, {
+        tideRange: 0.6,
+        tidePeriod: [26, 38],
+        swellHeight: [0.15, 0.6],
+        swellPeriod: [2, 3.4],
+        swellDirection: [60, 120],
+      }),
+    }),
   },
   {
     id: 'mouth',

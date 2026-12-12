@@ -20,6 +20,7 @@ import {
 } from '../src/phylomorph/terrain/coast.ts';
 import { bedHeight, bedsOf } from '../src/phylomorph/terrain/course.ts';
 import { type Step, say as sayStep } from '../src/phylomorph/terrain/language.ts';
+import { midOf } from '../src/phylomorph/water/ranges.ts';
 import { levelAt, newSea, placeAt, swellOf, WORLD_R } from '../src/phylomorph/water2/scene.ts';
 import { defOf, SCENE_DEFS, sceneOf } from '../src/phylomorph/water2/scenes.ts';
 import { endKind, inTheSea, isBreakwater, snapPoint } from '../src/phylomorph/water2/shape.ts';
@@ -110,7 +111,9 @@ test('the tide rises and falls by its range about the level; the swell is the se
   assert.equal(tideAt(0, 30, 7), 0);
   assert.ok(Math.abs(tideAt(1, 40, 10) - 0.5) < 1e-9);
   assert.ok(Math.abs(tideAt(1, 40, 30) + 0.5) < 1e-9);
+  // a sea of single values (the thumbs together): the tide and the swell are exactly the single-value ones
   const s = sceneOf(defOf('coast')).scene;
+  Object.assign(s.sea!, { tideRange: 0.9, tidePeriod: 30, swellHeight: 0.35, swellPeriod: 2.5, swellDirection: 90 });
   assert.ok(Math.abs(levelAt(s, 0) - s.config.sea) < 1e-9);
   assert.ok(levelAt(s, 7.5) > s.config.sea && levelAt(s, 22.5) < s.config.sea);
   assert.deepEqual(swellOf(s), { height: 0.35, period: 2.5, direction: 90 });
@@ -230,7 +233,7 @@ test('the scenes of the sea: the coast’s ends are on the edge, the sea has a s
       sea.points[0]!.distance > WORLD_R && sea.points[sea.points.length - 1]!.distance > WORLD_R,
       `${id}: the coast's ends are not on the edge`,
     );
-    assert.ok(sea.swellHeight > 0 && sea.tideRange > 0);
+    assert.ok(midOf(sea.swellHeight) > 0 && midOf(sea.tideRange) > 0);
     const c = compile(scene.config.land, 50 / 512, 200);
     assert.deepEqual(c.notes, [], id);
   }

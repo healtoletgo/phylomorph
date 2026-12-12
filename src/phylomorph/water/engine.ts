@@ -26,8 +26,10 @@ import {
   FS_STEP_FAST,
   FS_WATER,
   FS_WATER_MESH,
+  GEN_COMP,
   GEN_MAX,
   GRID,
+  SWELL_COMP,
   VS_BACK,
   VS_FULL,
   VS_LAND,
@@ -40,6 +42,7 @@ import {
 import { GAUSSIANS, iwaveKernel, taps } from './kernel.ts';
 import { bedBaker, makeProgram } from './land.ts';
 import personBin from './person.bin';
+import { type Signal, signalAt, type TideParts, tideLevel } from './ranges.ts';
 import { createTiles } from './tiles.ts';
 
 /** a source of waves: a point (no `length`) or a line (`length` m along `along` degrees), by Terrain's place (distance, angle from the middle) */
@@ -52,9 +55,21 @@ export type Wave = {
   length?: number;
   along?: number;
   pulse?: boolean;
+  /** a range of periods drawn into components (ranges.ts): the wave is their sum; absent, the one `period`, phase 0 */
+  parts?: { period: number[]; phase: number[]; weight: number };
+  /** a range of heights: the height wanders between its thumbs; absent, `height` */
+  heightSignal?: Signal;
 };
 /** an item of the river layer, in the order of the Water rows: how it folds in (`mean`: added to what is above it; `over`: set over it), its disc (place and `radius`) and its own numbers */
-type RiverBase = { label: string; distance: number; angle: number; radius: number; how: 'mean' | 'over' };
+type RiverBase = {
+  label: string;
+  distance: number;
+  angle: number;
+  radius: number;
+  how: 'mean' | 'over';
+  /** the numbers that are ranges wander between their thumbs over time (/water2/): by the number's name (amplitude, frequency, height) */
+  signals?: Partial<Record<'amplitude' | 'frequency' | 'height', Signal>>;
+};
 export type River =
   | (RiverBase & {
       kind: 'surface';
@@ -86,9 +101,19 @@ export type World = {
   /** the flow's ends when the page states them (see current.ts) */
   ends?: FlowEnd[];
   /** the sea's tide: its level rises and falls by `range` (m) in `period` (s) about `sea`, so beaches wet and dry */
-  tide?: { range: number; period: number };
+  tide?: { range: number; period: number; parts?: TideParts };
+  /** the current's gain over time (1 is the solved current): a course's flow that is a range surges between its thumbs; the vortices keep their strength */
+  surge?: (t: number) => number;
   /** where the swell may enter: 1 on the stretch of the world's edge in the sea, 0 elsewhere (coast.ts, rimMask); absent: it enters wherever the edge faces it */
   rim?: Float32Array;
+};
+/** the swell: its height (m), period (s) and direction (degrees), each the middle of its range, and the range drawn (ranges.ts): `parts` the components of period and direction, `heightSignal` the height wandering */
+export type SwellLook = {
+  height: number;
+  period: number;
+  direction: number;
+  parts?: { period: number[]; direction: number[]; phase: number[]; weight: number };
+  heightSignal?: Signal;
 };
 /** what the picture reads of the sky, the light and the water's own look */
 export type Look = {
@@ -96,7 +121,7 @@ export type Look = {
   wind: number;
   windDir: number; // degrees
   mirror: number;
-  swell: { height: number; period: number; direction: number }; // a plane wave entering at the world's edge that faces it; direction in degrees, the way it travels
+  swell: SwellLook; // a plane wave entering at the world's edge that faces it; direction in degrees, the way it travels
   visibility: number;
   sunDir: [number, number, number];
   moonDir: [number, number, number];
@@ -453,7 +478,13 @@ export function createEngine(
   let currentOn = false;
   let simT = 0;
   /** the sea's level at a time: the world's `sea`, and the tide on it */
-  const levelAt = (t: number): number => world.sea + (world.tide ? tideAt(world.tide.range, world.tide.period, t) : 0);
+  const levelAt = (t: number): number =>
+    world.sea +
+    (world.tide
+      ? world.tide.parts
+        ? tideLevel(world.tide.parts, t)
+        : tideAt(world.tide.range, world.tide.period, t)
+      : 0);
   let bedValid = false;
   let bedVersion = 0;
   const look0: Look = {
@@ -499,6 +530,8 @@ export function createEngine(
   function useCurrent(c: Current): void {
     currentOn = c.on;
     curData = c.data;
+    vortexPart = undefined;
+    lastGain = 1;
     GL.bindTexture(GL.TEXTURE_2D, velTex);
     GL.texSubImage2D(GL.TEXTURE_2D, 0, 0, 0, COARSE, COARSE, GL.RGBA, GL.FLOAT, c.data);
     for (const m of c.notes) note(m);
@@ -706,9 +739,49 @@ export function createEngine(
     f2(bp, 'uB', GAUSSIANS[0]?.weight as number, GAUSSIANS[1]?.weight as number);
     GL.drawArrays(GL.TRIANGLES, 0, 3);
   }
+  /** the river layer's ranged numbers, as they are at this time (a stamp reads them from riverB as it is drawn) */
+  function wander(): void {
+    world.river.slice(0, riverN).forEach((r, i) => {
+      const g = r.signals;
+      if (!g) return;
+      if (r.kind === 'surface') {
+        if (g.amplitude) riverB[i * 4 + 1] = signalAt(g.amplitude, r.amplitude, simT);
+        if (g.frequency) riverB[i * 4 + 2] = signalAt(g.frequency, r.frequency, simT);
+      } else if (r.kind === 'drop' && g.height) riverB[i * 4 + 1] = signalAt(g.height, r.height, simT);
+    });
+  }
+  /** the current at this time: the solved current's flow part times the world's surge, the vortices' part as solved; uploaded when the gain changed */
+  let lastGain = 1;
+  let vortexPart: Float32Array | undefined;
+  function surge(): void {
+    if (!world.surge || !currentOn) return;
+    const g = world.surge(simT);
+    if (g === lastGain) return;
+    lastGain = g;
+    vortexPart ??= currentOf(bedData, {
+      sea: world.sea,
+      flow: 0,
+      courses: [],
+      vortices: world.vortices,
+      ends: [],
+    }).data;
+    const v = new Float32Array(curData.length);
+    for (let i = 0; i < v.length; i += 4) {
+      for (let k = 0; k < 2; k++) {
+        const own = vortexPart[i + k] as number;
+        v[i + k] = own + g * ((curData[i + k] as number) - own);
+      }
+      v[i + 2] = curData[i + 2] as number;
+      v[i + 3] = curData[i + 3] as number;
+    }
+    GL.bindTexture(GL.TEXTURE_2D, velTex);
+    GL.texSubImage2D(GL.TEXTURE_2D, 0, 0, 0, COARSE, COARSE, GL.RGBA, GL.FLOAT, v);
+  }
   function step(): void {
     GL.disable(GL.DEPTH_TEST);
+    surge();
     if (fast) {
+      wander();
       drawStamps();
       drawBlur();
     }
@@ -747,14 +820,26 @@ export function createEngine(
     f1(pStep, 'uGain', looks.gain);
     f1(pStep, 'uWind', looks.wind);
     f2(pStep, 'uWindDir', Math.cos((looks.windDir * Math.PI) / 180), Math.sin((looks.windDir * Math.PI) / 180));
+    const sw = looks.swell;
     f4(
       pStep,
       'uSwell',
-      looks.swell.height,
-      looks.swell.period,
-      Math.cos((looks.swell.direction * Math.PI) / 180),
-      Math.sin((looks.swell.direction * Math.PI) / 180),
+      signalAt(sw.heightSignal, sw.height, simT),
+      sw.period,
+      Math.cos((sw.direction * Math.PI) / 180),
+      Math.sin((sw.direction * Math.PI) / 180),
     );
+    // the swell's components: period, the way it travels (unit x, y), phase; one of phase 0 and weight 1 when it is not a range
+    const sc = new Float32Array(SWELL_COMP * 4);
+    const sp = sw.parts ?? { period: [sw.period], direction: [sw.direction], phase: [0], weight: 1 };
+    const nsw = Math.min(sp.period.length, SWELL_COMP);
+    for (let i = 0; i < nsw; i++) {
+      const dr = ((sp.direction[i] as number) * Math.PI) / 180;
+      sc.set([sp.period[i] as number, Math.cos(dr), Math.sin(dr), sp.phase[i] as number], i * 4);
+    }
+    i1(pStep, 'uSwellN', nsw);
+    f1(pStep, 'uSwellW', sp.weight);
+    GL.uniform4fv(loc(pStep, 'uSwellC'), sc);
     if (!fast) {
       i1(pStep, 'uNRi', riverN);
       GL.uniform4fv(loc(pStep, 'uRiA'), riverA);
@@ -774,6 +859,7 @@ export function createEngine(
     i1(pStep, 'uNGen', ws.length);
     const a = new Float32Array(GEN_MAX * 4);
     const b = new Float32Array(GEN_MAX * 4);
+    const cc = new Float32Array(GEN_MAX * GEN_COMP * 4);
     ws.forEach((w, i) => {
       const ang = (w.angle * Math.PI) / 180;
       a.set(
@@ -785,10 +871,15 @@ export function createEngine(
         ],
         i * 4,
       );
-      b.set([w.period, w.height, w.pulse ? 1 : 0, 0], i * 4);
+      const parts = w.parts ?? { period: [w.period], phase: [0], weight: 1 };
+      const nc = Math.min(parts.period.length, GEN_COMP);
+      b.set([w.period, signalAt(w.heightSignal, w.height, simT), w.pulse ? 1 : 0, nc], i * 4);
+      for (let c = 0; c < nc; c++)
+        cc.set([parts.period[c] as number, parts.phase[c] as number, parts.weight, 0], (i * GEN_COMP + c) * 4);
     });
     GL.uniform4fv(loc(pStep, 'uGenA'), a);
     GL.uniform4fv(loc(pStep, 'uGenB'), b);
+    GL.uniform4fv(loc(pStep, 'uGenC'), cc);
     GL.drawArrays(GL.TRIANGLES, 0, 3);
     if (currentOn) {
       // the current carries the waves: the new state is moved by it, back into the buffer it came from

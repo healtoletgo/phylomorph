@@ -3,7 +3,8 @@
 
 import { MAX_BEDS } from '../terrain/course.ts';
 import type { Course } from '../terrain/language.ts';
-import { WATER_PRESETS, type WaterItem, type WaterPreset } from '../water/features.ts';
+import { WATER_PRESETS, type WaterItemR as WaterItem, type WaterPreset } from '../water/features.ts';
+import { aboutOf } from '../water/ranges.ts';
 import { newSea, placeAt, relandOf, type Scene, type Sea } from './scene.ts';
 
 export type { WaterPreset };
@@ -31,6 +32,10 @@ export function makeThing(s: Scene, what: Making | WaterPreset, x: number, z: nu
     return c;
   }
   const w = WATER_PRESETS[what].make(Math.round(p.distance * 100) / 100, Math.round(p.angle * 10) / 10);
+  // a new thing's numbers of time begin as a range of a fifth either side (drag the thumbs together for the rigid look)
+  const made = w as unknown as Record<string, unknown>;
+  for (const k of ['period', 'height', 'amplitude', 'frequency'])
+    if (typeof made[k] === 'number') made[k] = aboutOf(made[k]);
   s.water.push(w);
   return w;
 }

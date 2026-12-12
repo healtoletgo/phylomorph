@@ -5,7 +5,7 @@
 import { coastOf, inSea } from '../terrain/coast.ts';
 import { bedsOf, SNAP, xzOf } from '../terrain/course.ts';
 import type { Course, Point } from '../terrain/language.ts';
-import { isVortex, VORTEX_DISC, type WaterItem } from '../water/features.ts';
+import { isVortex, VORTEX_DISC, type WaterItemR as WaterItem } from '../water/features.ts';
 import { EDGE, placeAt, type Scene, type Sea, WORLD_R } from './scene.ts';
 
 export type Place = [number, number];

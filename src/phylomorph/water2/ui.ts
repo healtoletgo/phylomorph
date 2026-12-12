@@ -13,10 +13,11 @@ import {
   VORTEX_DISC,
   WATER_PRESET_IDS,
   WATER_PRESETS,
-  type WaterItem,
+  type WaterItemR as WaterItem,
   waterPresetOf,
 } from '../water/features.ts';
 import { DOMAIN } from '../water/glsl.ts';
+import { boundsOf, type Ranged } from '../water/ranges.ts';
 import { removeThing } from './add.ts';
 import type { createPick, What } from './pick.ts';
 import { carriedOf, type Scene, type Sea, SWELL, TIDE } from './scene.ts';
@@ -37,7 +38,18 @@ export type Ctx = {
 };
 
 /** a row of a thing's page: a language.ts number, how it is read from the thing and written to it, and what it makes anew (`land`: the bed, the current) */
-type Param = { num: Num; get: () => number; set: (v: number) => void; show?: (v: number) => string; land?: boolean };
+type Param = {
+  num: Num;
+  /** a number that may be a range (ranges.ts): two thumbs, and a range with its thumbs together is one value */
+  ranged?: boolean;
+  get(): Ranged;
+  /** (methods, so a number's own setter fits too: it is only told a range when it is `ranged`) */
+  set(v: Ranged): void;
+  show?: (v: number) => string;
+  land?: boolean;
+};
+/** a range written as a value: one number when its thumbs are together */
+const rangeOf = (a: number, b: number): Ranged => (a === b ? a : [Math.min(a, b), Math.max(a, b)]);
 const RADIUS_TOP = DOMAIN / 2;
 const showOf = (n: Num) => (v: number) =>
   n.length ? `${v.toFixed(v < 10 ? 2 : 1)} m` : v.toFixed(n.step < 0.1 ? 2 : 1);
@@ -54,7 +66,7 @@ function courseParams(c: Course): Param[] {
     c[k] = p[0] === p[1] ? p[0] : p;
   };
   const pool = c.points.length === 1;
-  const own = <K extends 'slope' | 'flow' | 'amplitude' | 'scale'>(k: K, dflt: number) => ({
+  const own = <K extends 'slope' | 'amplitude' | 'scale'>(k: K, dflt: number) => ({
     get: () => c[k] ?? dflt,
     set: (v: number) => {
       c[k] = v;
@@ -64,7 +76,7 @@ function courseParams(c: Course): Param[] {
     {
       num: metres('width', pool ? 'Width (m)' : 'Width, first end (m)', 6, 1, 40, 0.5),
       get: () => pair('width', 6)[0],
-      set: (v) => put('width', 6, 0, v),
+      set: (v: number) => put('width', 6, 0, v),
       land: true,
     },
     ...(pool
@@ -80,7 +92,7 @@ function courseParams(c: Course): Param[] {
     {
       num: metres('depth', pool ? 'Depth (m)' : 'Depth, first end (m)', 1.5, 0.2, 4, 0.1),
       get: () => pair('depth', 1.5)[0],
-      set: (v) => put('depth', 1.5, 0, v),
+      set: (v: number) => put('depth', 1.5, 0, v),
       land: true,
     },
     ...(pool
@@ -97,7 +109,15 @@ function courseParams(c: Course): Param[] {
     ...(pool
       ? []
       : [
-          { num: num('flow', 'Adds at its first end (m3/s)', 0, 0, 40, 0.5), ...own('flow', 0), land: true },
+          {
+            num: num('flow', 'Adds at its first end (m3/s)', 0, 0, 40, 0.5),
+            ranged: true as const,
+            get: () => c.flow ?? 0,
+            set: (v: Ranged) => {
+              c.flow = v;
+            },
+            land: true,
+          },
           { num: metres('amplitude', 'Wander (m)', 0, 0, 6, 0.1), ...own('amplitude', 0), land: true },
           { num: metres('scale', 'scale (m)', 30, 5, 80, 1), ...own('scale', 30), land: true },
         ]),
@@ -110,7 +130,7 @@ function breakwaterParams(c: Course): Param[] {
     {
       num: metres('width', 'Width (m)', 3, 1, 20, 0.5),
       get: () => (typeof c.width === 'number' ? c.width : (c.width?.[0] ?? 3)),
-      set: (v) => {
+      set: (v: number) => {
         c.width = v;
       },
       land: true,
@@ -118,7 +138,7 @@ function breakwaterParams(c: Course): Param[] {
     {
       num: metres('height', 'Height (m)', 4, 0.5, 8, 0.1),
       get: () => -(typeof c.depth === 'number' ? c.depth : (c.depth?.[0] ?? -4)),
-      set: (v) => {
+      set: (v: number) => {
         c.depth = -v;
       },
       land: true,
@@ -126,7 +146,7 @@ function breakwaterParams(c: Course): Param[] {
     {
       num: num('slope', 'Side slope (degrees)', 70, 3, 89, 1),
       get: () => c.slope ?? 70,
-      set: (v) => {
+      set: (v: number) => {
         c.slope = v;
       },
       land: true,
@@ -135,45 +155,58 @@ function breakwaterParams(c: Course): Param[] {
 }
 /** the numbers of the sea: its depth and beach slope (the land), its tide and its swell (the water); the coast's places are its grips */
 function seaParams(sea: Sea): Param[] {
-  const own = (k: keyof typeof SEA_KEYS, n: Num, land = false): Param => ({
+  const own = (k: 'depth' | 'slope', n: Num): Param => ({
     num: n,
     get: () => sea[k],
-    set: (v) => {
+    set: (v: number) => {
       sea[k] = v;
     },
-    ...(land ? { land: true } : {}),
+    land: true,
+  });
+  const ranged = (k: 'tideRange' | 'tidePeriod' | 'swellHeight' | 'swellPeriod' | 'swellDirection', n: Num): Param => ({
+    num: n,
+    ranged: true,
+    get: () => sea[k],
+    set: (v: Ranged) => {
+      sea[k] = v;
+    },
   });
   return [
-    own('depth', metres('depth', 'Depth (m below the coast)', 3, 0.5, 8, 0.1), true),
-    own('slope', num('slope', 'Beach slope (degrees)', 10, 2, 40, 1), true),
-    own('tideRange', metres('tideRange', 'Tide range (m)', 0, TIDE.range[0], TIDE.range[1], 0.05)),
-    own('tidePeriod', num('tidePeriod', 'Tide period (s)', 30, TIDE.period[0], TIDE.period[1], 1)),
-    own('swellHeight', metres('swellHeight', 'Swell height (m)', 0, SWELL.height[0], SWELL.height[1], 0.05)),
-    own('swellPeriod', num('swellPeriod', 'Swell period (s)', 6, SWELL.period[0], SWELL.period[1], 0.5)),
-    own(
+    own('depth', metres('depth', 'Depth (m below the coast)', 3, 0.5, 8, 0.1)),
+    own('slope', num('slope', 'Beach slope (degrees)', 10, 2, 40, 1)),
+    ranged('tideRange', metres('tideRange', 'Tide range (m)', 0, TIDE.range[0], TIDE.range[1], 0.05)),
+    ranged('tidePeriod', num('tidePeriod', 'Tide period (s)', 30, TIDE.period[0], TIDE.period[1], 1)),
+    ranged('swellHeight', metres('swellHeight', 'Swell height (m)', 0, SWELL.height[0], SWELL.height[1], 0.05)),
+    ranged('swellPeriod', num('swellPeriod', 'Swell period (s)', 6, SWELL.period[0], SWELL.period[1], 0.5)),
+    ranged(
       'swellDirection',
       num('swellDirection', 'Swell direction (degrees)', 0, SWELL.direction[0], SWELL.direction[1], 1),
     ),
   ];
 }
-const SEA_KEYS = { depth: 0, slope: 0, tideRange: 0, tidePeriod: 0, swellHeight: 0, swellPeriod: 0, swellDirection: 0 };
 
 /** the numbers of a water feature, by kind; a feature's place and size are the shape kernel's (its grips), these are what it does */
 function itemParams(w: WaterItem): Param[] {
   const radius = (lo: number, hi: number): Param => ({
     num: metres('radius', 'Radius (m)', 3, lo, hi, 0.1),
     get: () => (w as { radius: number }).radius,
-    set: (v) => ((w as { radius: number }).radius = v),
+    set: (v: number) => ((w as { radius: number }).radius = v),
   });
   const height = (lo: number, hi: number, step: number, key: 'height' | 'amplitude'): Param => ({
     num: metres(key, 'Height (m)', 0.5, lo, hi, step),
-    get: () => (w as unknown as Record<string, number>)[key] as number,
-    set: (v) => ((w as unknown as Record<string, number>)[key] = v),
+    ranged: true,
+    get: () => (w as unknown as Record<string, Ranged>)[key] as Ranged,
+    set: (v: Ranged) => ((w as unknown as Record<string, Ranged>)[key] = v),
   });
   switch (w.kind) {
     case 'wavemaker':
       return [
-        { num: num('period', 'Period (s)', 0.9, 0.4, 12, 0.05), get: () => w.period, set: (v) => (w.period = v) },
+        {
+          num: num('period', 'Period (s)', 0.9, 0.4, 12, 0.05),
+          ranged: true,
+          get: () => w.period,
+          set: (v: Ranged) => (w.period = v),
+        },
         height(0.001, 1.5, 0.001, 'height'),
       ];
     case 'whirlpool':
@@ -181,14 +214,18 @@ function itemParams(w: WaterItem): Param[] {
         {
           num: num('swirl', 'Swirl (m2/s)', 10, -100, 100, 0.1),
           get: () => w.circulation,
-          set: (v) => (w.circulation = v),
+          set: (v: number) => (w.circulation = v),
           land: false,
         },
         radius(0.4, RADIUS_TOP / VORTEX_DISC),
       ];
     case 'boil':
       return [
-        { num: num('upwelling', 'Upwelling (m2/s)', 6, 0, 60, 0.1), get: () => w.rate, set: (v) => (w.rate = v) },
+        {
+          num: num('upwelling', 'Upwelling (m2/s)', 6, 0, 60, 0.1),
+          get: () => w.rate,
+          set: (v: number) => (w.rate = v),
+        },
         radius(0.4, RADIUS_TOP / VORTEX_DISC),
       ];
     case 'calm':
@@ -196,7 +233,7 @@ function itemParams(w: WaterItem): Param[] {
         {
           num: num('damping', 'Damping', 0.7, 0, 1, 0.01),
           get: () => w.damping,
-          set: (v) => (w.damping = v),
+          set: (v: number) => (w.damping = v),
           show: (v) => `${Math.round(v * 100)}%`,
         },
         radius(0.5, RADIUS_TOP),
@@ -207,13 +244,20 @@ function itemParams(w: WaterItem): Param[] {
         height(0.005, 1.5, 0.005, 'amplitude'),
         {
           num: metres('scale', 'scale (m)', 2, 0.2, 10, 0.1),
-          get: () => 1 / w.frequency,
-          set: (v) => (w.frequency = 1 / v),
+          ranged: true,
+          get: () => {
+            const [lo, hi] = boundsOf(w.frequency);
+            return rangeOf(1 / hi, 1 / lo);
+          },
+          set: (v: Ranged) => {
+            const [lo, hi] = boundsOf(v);
+            w.frequency = rangeOf(1 / hi, 1 / lo);
+          },
         },
         {
           num: num('churn', 'Churn', 1, 0, 4, 0.1),
           get: () => w.churn ?? 1,
-          set: (v) => (w.churn = v),
+          set: (v: number) => (w.churn = v),
           show: (v) => (v === 0 ? 'still' : `${v.toFixed(1)}x`),
         },
         radius(0.5, RADIUS_TOP),
@@ -224,7 +268,7 @@ function itemParams(w: WaterItem): Param[] {
         {
           num: num('direction', 'Crest direction (degrees)', 0, 0, 360, 1),
           get: () => w.direction ?? 0,
-          set: (v) => (w.direction = v),
+          set: (v: number) => (w.direction = v),
           show: (v) => `${Math.round(v)}°`,
         },
         radius(0.5, RADIUS_TOP),
@@ -242,23 +286,36 @@ export function createPages(c: Ctx) {
   const sliderOf = (into: HTMLElement, p: Param, after: () => void): void => {
     const show = p.show ?? showOf(p.num);
     const out = el('output');
+    const text = (v: Ranged): string => {
+      const [lo, hi] = boundsOf(v);
+      return lo === hi ? show(lo) : `${show(lo)} to ${show(hi)}`;
+    };
     const s = slider({
       label: p.num.label,
       min: p.num.min,
       max: p.num.max,
       step: p.num.step,
-      value: p.num.min,
-      input: ([v]) => {
-        if (v === undefined) throw new Error(`the slider ${p.num.label} gave no value`);
-        out.textContent = show(v);
-        p.set(v);
+      value: p.ranged ? [...boundsOf(p.get())] : p.num.min,
+      input: (vs) => {
+        const [a, b] = vs;
+        if (a === undefined) throw new Error(`the slider ${p.num.label} gave no value`);
+        if (p.ranged) {
+          if (b === undefined) throw new Error(`the slider ${p.num.label} gave one thumb, not two`);
+          const v = rangeOf(a, b);
+          out.textContent = text(v);
+          p.set(v);
+        } else {
+          out.textContent = show(a);
+          p.set(a);
+        }
         after();
       },
     });
     const r = row(p.num.label, ...s.inputs, out);
     r.classList.add('slide');
-    s.write(p.get());
-    out.textContent = show(p.get());
+    const now = p.get();
+    s.write(p.ranged ? [...boundsOf(now)] : (now as number));
+    out.textContent = text(now);
     into.append(r);
   };
   /** a slider on the settings pages: `parts` say what makes it read again */

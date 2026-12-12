@@ -202,3 +202,4 @@
 | 2026-12-12 | builder | water2 stage 3: flow added at sources, carried totals, the current in a Worker, one whirlpool dip | 107,256 | 31 calls |
 | 2026-12-12 | builder | water2 stage 4: rasterised stamps, separable dispersive kernel, RG32F state, water-cost script | 180,241 | 61 calls |
 | 2026-12-12 | builder | water2 stage 5: land as a tile mesh, one planar mirror pass, indexed water mesh | 155,674 | 49 calls |
+| 2026-12-12 | builder | water2 stage 6: ranges everywhere (components by seed), surge as the range on flow, Sets scene | 177,817 | 61 calls |

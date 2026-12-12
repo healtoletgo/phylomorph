@@ -2,13 +2,27 @@
 // (mirror, swell). The address is the scene (#c=), written and read here, with no translation of old addresses: one that cannot be read opens the default scene, with one note naming
 // what it could not read. The courses are the path's own course objects, edited in place: nothing is parsed back from a compiled land. Pure (no page), so a test can feed it any address.
 
-import { coastOf, rimMask, SEA_DEFAULTS, type SeaValues, tideAt } from '../terrain/coast.ts';
+import { coastOf, rimMask, SEA_DEFAULTS, type SeaValues } from '../terrain/coast.ts';
 import { type Config, DEFAULT_VISIBILITY, toConfig } from '../terrain/config.ts';
 import { bedsOf, MAX_BEDS, SNAP, xzOf } from '../terrain/course.ts';
 import { type Course, isBed, type Land, type Point, type Step } from '../terrain/language.ts';
 import type { FlowEnd } from '../water/current.ts';
-import type { World } from '../water/engine.ts';
-import { generatorsOf, KEYS, KIND_PRESET, WATER_PRESETS, type WaterItem } from '../water/features.ts';
+import type { SwellLook, World } from '../water/engine.ts';
+import { generatorsOf, KEYS, KIND_PRESET, WATER_PRESETS, type WaterItemR as WaterItem } from '../water/features.ts';
+import {
+  checkedRange,
+  isRanged,
+  levelOf,
+  midOf,
+  partsOf,
+  type Ranged,
+  type Signal,
+  signalAt,
+  signalOf,
+  type TideParts,
+  tideLevel,
+  tideOf,
+} from '../water/ranges.ts';
 
 /** the ground's height above the datum (m); the beds are cut into it, the sea stands below it */
 export const GROUND = 1.5;
@@ -24,17 +38,17 @@ export const TIDE = { range: [0, 2], period: [6, 120] } as const;
 
 /** where the camera looks: heading and pitch (degrees), distance (m), and the place on the water it looks at (m from the middle) */
 export type View = { yaw: number; pitch: number; dist: number; at: [number, number] };
-export type Swell = { height: number; period: number; direction: number };
 /** the sea of a scene: the land's `sea` step itself (its coast, depth, beach slope, tide and swell), edited in place */
 export type Sea = SeaValues & {
   op: 'sea';
   depth: number;
   slope: number;
-  tideRange: number;
-  tidePeriod: number;
-  swellHeight: number;
-  swellPeriod: number;
-  swellDirection: number;
+  /** the tide's and the swell's numbers: each one value or a range (two thumbs), drawn into components (ranges.ts) */
+  tideRange: Ranged;
+  tidePeriod: Ranged;
+  swellHeight: Ranged;
+  swellPeriod: Ranged;
+  swellDirection: Ranged;
 };
 /** a sea with the given coast, and the sea's own defaults */
 export const newSea = (points: Point[], own: Partial<Sea> = {}): Sea => ({
@@ -132,7 +146,9 @@ function courseProblem(c: unknown, i: number): string | undefined {
     if (v !== undefined && !isNum(v) && !(Array.isArray(v) && v.length === 2 && v.every(isNum)))
       return `the ${k} of ${at} is not a number or [first, last]`;
   }
-  for (const k of ['slope', 'flow', 'amplitude', 'scale', 'seed'] as const)
+  if (c['flow'] !== undefined && !isNum(c['flow']) && !(isRanged(c['flow']) && c['flow'].every(Number.isFinite)))
+    return `the flow of ${at} is not a number or a range [low, high]`;
+  for (const k of ['slope', 'amplitude', 'scale', 'seed'] as const)
     if (c[k] !== undefined && !isNum(c[k])) return `the ${k} of ${at} is not a number`;
   if (!isBed(c as unknown as Course)) return `${at} says no width, depth, slope or flow, so it is not a river bed`;
   return undefined;
@@ -145,8 +161,11 @@ function seaProblem(c: unknown): string | undefined {
   for (const [k, p] of pts.entries())
     if (!isObj(p) || !isNum(p['distance']) || !isNum(p['angle']))
       return `place ${k + 1} of its sea's coast is not {distance, angle}`;
-  for (const k of Object.keys(SEA_DEFAULTS))
-    if (c[k] !== undefined && !isNum(c[k])) return `the ${k} of its sea is not a number`;
+  for (const k of Object.keys(SEA_DEFAULTS)) {
+    const ranges = ['tideRange', 'tidePeriod', 'swellHeight', 'swellPeriod', 'swellDirection'].includes(k);
+    if (c[k] !== undefined && !isNum(c[k]) && !(ranges && isRanged(c[k])))
+      return `the ${k} of its sea is not a number${ranges ? ' or a range [low, high]' : ''}`;
+  }
   return undefined;
 }
 /** the courses and the sea of a land of this page's shape (the ground, then optionally a union that sums one path of river beds into it, then optionally one that sums a sea in), or what is wrong with it */
@@ -195,7 +214,13 @@ export function waterIn(raw: unknown): WaterItem[] | string {
     for (const [k, v] of Object.entries(o)) {
       if (!KEYS[kind as WaterItem['kind']].includes(k)) return `water[${i}] (${kind}) has no property ${k}`;
       if (k === 'kind') continue;
-      const ok = k === 'how' ? v === 'mean' || v === 'over' : k === 'pulse' ? typeof v === 'boolean' : isNum(v);
+      const ranges = ['period', 'height', 'amplitude', 'frequency'].includes(k);
+      const ok =
+        k === 'how'
+          ? v === 'mean' || v === 'over'
+          : k === 'pulse'
+            ? typeof v === 'boolean'
+            : isNum(v) || (ranges && isRanged(v) && v.every(Number.isFinite));
       if (!ok) return `water[${i}].${k} (${JSON.stringify(v)}) is not the right kind of value`;
       base[k] = v;
     }
@@ -340,26 +365,76 @@ function routeOf(courses: readonly Course[], say: (what: string) => void): { end
   return { ends, carried };
 }
 
-/** the swell of a scene's sea (height 0 when there is none) */
-export const swellOf = (s: Scene): Swell =>
-  s.sea
-    ? { height: s.sea.swellHeight, period: s.sea.swellPeriod, direction: s.sea.swellDirection }
-    : { height: 0, period: 6, direction: 0 };
+/** the sea's own seed, for its swell and tide (a scene has one sea) */
+const SEA_SEED = 7;
+/** a sea's number, checked (a bad range is said, with what was used instead) */
+const seaNumber = (
+  sea: Sea,
+  k: 'tideRange' | 'tidePeriod' | 'swellHeight' | 'swellPeriod' | 'swellDirection',
+  say: (m: string) => void,
+): Ranged => checkedRange(sea[k], `the sea's ${k}`, SEA_DEFAULTS[k], say);
+/** the swell of a scene's sea (height 0 when there is none): its period and direction drawn into components, its height a signal between its thumbs */
+export function swellOf(s: Scene, say: (m: string) => void = throwing): SwellLook {
+  if (!s.sea) return { height: 0, period: 6, direction: 0 };
+  const sea = s.sea;
+  const height = levelOf(seaNumber(sea, 'swellHeight', say), SEA_SEED, 'swell');
+  const period = seaNumber(sea, 'swellPeriod', say);
+  const direction = seaNumber(sea, 'swellDirection', say);
+  const parts = partsOf({ period, direction }, SEA_SEED);
+  return {
+    height: height.value,
+    period: midOf(period),
+    direction: midOf(direction),
+    ...(parts.n > 1
+      ? {
+          parts: {
+            period: parts.of['period'] as number[],
+            direction: parts.of['direction'] as number[],
+            phase: parts.phase,
+            weight: parts.weight,
+          },
+        }
+      : {}),
+    ...(height.signal ? { heightSignal: height.signal } : {}),
+  };
+}
+const throwing = (m: string): never => {
+  throw new Error(m);
+};
+/** the tide of a scene's sea: its range and period drawn into components */
+export const tideParts = (s: Scene, say: (m: string) => void = throwing): TideParts | undefined =>
+  s.sea ? tideOf(seaNumber(s.sea, 'tideRange', say), seaNumber(s.sea, 'tidePeriod', say), SEA_SEED) : undefined;
+/** the flow's gain over time (1 at the solved current): each course's flow that is a range surges between its thumbs, its own signal; the current is the sum of the courses' (the solve is of their middles) */
+export function surgeOf(courses: readonly Course[], say: (m: string) => void): ((t: number) => number) | undefined {
+  const sigs: { mid: number; signal: Signal | undefined }[] = courses.map((c, i) => {
+    const f = checkedRange(c.flow ?? 0, `course ${i + 1} flow`, 0, say);
+    return { mid: midOf(f), signal: signalOf(f, i, 'flow') };
+  });
+  if (!sigs.some((x) => x.signal)) return undefined;
+  const total = sigs.reduce((a, x) => a + x.mid, 0);
+  if (total <= 0) return undefined;
+  return (t) => sigs.reduce((a, x) => a + signalAt(x.signal, x.mid, t), 0) / total;
+}
 /** the engine's world of a scene: its land (with the sea in it), its flow's ends, the sea's tide, and where the swell may enter (the stretch of the world's edge that is in the sea) */
 export function worldOf(s: Scene, say: (what: string) => void): World {
   const ends = flowEnds(s.courses, say);
   const coast = s.sea ? coastOf(s.sea, say) : undefined;
+  const surge = surgeOf(s.courses, say);
+  const tide = tideParts(s, say);
   return {
     land: s.config.land,
     sea: s.config.sea,
-    ...generatorsOf(s.water),
+    ...generatorsOf(s.water, say),
     flow: ends.reduce((a, e) => a + Math.max(e.q, 0), 0),
     courses: [],
     ends,
-    ...(s.sea ? { tide: { range: s.sea.tideRange, period: s.sea.tidePeriod } } : {}),
+    ...(s.sea && tide ? { tide: { range: midOf(s.sea.tideRange), period: midOf(s.sea.tidePeriod), parts: tide } } : {}),
+    ...(surge ? { surge } : {}),
     rim: rimMask(coast, WORLD_R),
   };
 }
 /** the sea's level (m) at a time (s): the land's `sea` plus the tide */
-export const levelAt = (s: Scene, t: number): number =>
-  s.config.sea + (s.sea ? tideAt(s.sea.tideRange, s.sea.tidePeriod, t) : 0);
+export const levelAt = (s: Scene, t: number): number => {
+  const tide = tideParts(s);
+  return s.config.sea + (tide ? tideLevel(tide, t) : 0);
+};
