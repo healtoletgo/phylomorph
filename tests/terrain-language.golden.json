@@ -1022,6 +1022,1108 @@
           ]
         },
         {
+          "op": "replace",
+          "slope": 30,
+          "height": 400,
+          "softness": 0.2,
+          "how": "sum",
+          "with": [
+            [
+              {
+                "op": "cells",
+                "mode": "blocks",
+                "seed": 3,
+                "scale": 1.5,
+                "jitter": 1,
+                "sharpness": 0.9,
+                "octaves": 2,
+                "gain": 0.25,
+                "height": 0.8,
+                "material": "rock"
+              }
+            ]
+          ]
+        },
+        {
+          "op": "replace",
+          "slope": 90,
+          "height": 2300,
+          "softness": 0.5,
+          "how": "sum",
+          "with": [
+            [
+              {
+                "op": "flat",
+                "level": 0,
+                "material": "snow"
+              }
+            ]
+          ]
+        }
+      ],
+      "sea": -100,
+      "flow": 0,
+      "surge": 0,
+      "visibility": 16,
+      "place": {
+        "distance": 0,
+        "angle": 0
+      },
+      "sky": {
+        "weather": {
+          "clouds": {
+            "cumulus": 0.12
+          },
+          "windSpeed": 3,
+          "visibility": 300
+        }
+      },
+      "time": 11.44,
+      "seed": 0,
+      "date": "2026-06-21",
+      "lat": -30,
+      "journey": 0
+    },
+    "view": {
+      "yaw": 0,
+      "pitch": 4
+    },
+    "notes": [],
+    "compile": {
+      "notes": [
+        "path: it follows the low ground of a land, but no course was found for it (needs the GPU): drawn as the smooth curve through its places",
+        "tail: the noise of seed 11 (120 m down to 7.5 m) is the land's last step summed under a mask: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m)",
+        "tail: the noise of seed 23 (3 m down to 1.5 m) is the land's last step summed under a mask: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m)",
+        "tail: the cells of seed 3 (1.5 m down to 0.75 m) is summed where the land is steep or high: the levels finer than 0.977 m add the octaves the level above could not show (sizes under 1.95 m), where the level above is steep or high"
+      ],
+      "reach": 710,
+      "passes": 15,
+      "hash": "7cae04aeb570ce1f8c0a2475fefef3dccca60004"
+    }
+  },
+  "preset: Meadow with the river": {
+    "config": {
+      "land": [
+        {
+          "op": "flat",
+          "level": -9
+        },
+        {
+          "op": "union",
+          "how": "max",
+          "softness": 0,
+          "with": [
+            [
+              {
+                "op": "cone",
+                "distance": 0,
+                "angle": 270,
+                "radius": 40,
+                "height": 9
+              }
+            ],
+            [
+              {
+                "op": "cone",
+                "distance": 90,
+                "angle": 290,
+                "radius": 40,
+                "height": 3.5
+              }
+            ],
+            [
+              {
+                "op": "cone",
+                "distance": 65,
+                "angle": 350,
+                "radius": 35,
+                "height": 1.7
+              }
+            ],
+            [
+              {
+                "op": "cone",
+                "distance": 90,
+                "angle": 410,
+                "radius": 40,
+                "height": 3.5
+              }
+            ],
+            [
+              {
+                "op": "cone",
+                "distance": 65,
+                "angle": 470,
+                "radius": 35,
+                "height": 1.7
+              }
+            ],
+            [
+              {
+                "op": "cone",
+                "distance": 90,
+                "angle": 530,
+                "radius": 40,
+                "height": 3.5
+              }
+            ],
+            [
+              {
+                "op": "cone",
+                "distance": 65,
+                "angle": 590,
+                "radius": 35,
+                "height": 1.7
+              }
+            ],
+            [
+              {
+                "op": "cone",
+                "distance": 600,
+                "angle": 270,
+                "radius": 400,
+                "height": 83
+              }
+            ],
+            [
+              {
+                "op": "cone",
+                "distance": 1000,
+                "angle": 315,
+                "radius": 350,
+                "height": 87
+              }
+            ],
+            [
+              {
+                "op": "cone",
+                "distance": 800,
+                "angle": 360,
+                "radius": 380,
+                "height": 105
+              }
+            ],
+            [
+              {
+                "op": "cone",
+                "distance": 700,
+                "angle": 405,
+                "radius": 400,
+                "height": 90
+              }
+            ],
+            [
+              {
+                "op": "cone",
+                "distance": 1000,
+                "angle": 450,
+                "radius": 350,
+                "height": 97
+              }
+            ],
+            [
+              {
+                "op": "cone",
+                "distance": 650,
+                "angle": 495,
+                "radius": 380,
+                "height": 85
+              }
+            ],
+            [
+              {
+                "op": "cone",
+                "distance": 900,
+                "angle": 540,
+                "radius": 360,
+                "height": 100
+              }
+            ],
+            [
+              {
+                "op": "cone",
+                "distance": 800,
+                "angle": 585,
+                "radius": 400,
+                "height": 95
+              }
+            ]
+          ]
+        },
+        {
+          "op": "blur",
+          "radius": 8
+        },
+        {
+          "op": "union",
+          "how": "max",
+          "softness": 0.05,
+          "with": [
+            [
+              {
+                "op": "flat",
+                "level": -9
+              },
+              {
+                "op": "union",
+                "how": "max",
+                "softness": 0,
+                "with": [
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 270,
+                      "radius": 900,
+                      "height": 749
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 282,
+                      "radius": 1050,
+                      "height": 809
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 294,
+                      "radius": 1200,
+                      "height": 769
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 306,
+                      "radius": 900,
+                      "height": 839
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 318,
+                      "radius": 1050,
+                      "height": 779
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 330,
+                      "radius": 1200,
+                      "height": 859
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 342,
+                      "radius": 900,
+                      "height": 799
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 354,
+                      "radius": 1050,
+                      "height": 829
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 366,
+                      "radius": 1200,
+                      "height": 759
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 378,
+                      "radius": 900,
+                      "height": 819
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 390,
+                      "radius": 1050,
+                      "height": 779
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 402,
+                      "radius": 1200,
+                      "height": 809
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 414,
+                      "radius": 900,
+                      "height": 739
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 426,
+                      "radius": 1050,
+                      "height": 749
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 438,
+                      "radius": 1200,
+                      "height": 809
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 450,
+                      "radius": 900,
+                      "height": 769
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 462,
+                      "radius": 1050,
+                      "height": 839
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 474,
+                      "radius": 1200,
+                      "height": 779
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 486,
+                      "radius": 900,
+                      "height": 859
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 498,
+                      "radius": 1050,
+                      "height": 799
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 510,
+                      "radius": 1200,
+                      "height": 829
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 522,
+                      "radius": 900,
+                      "height": 759
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 534,
+                      "radius": 1050,
+                      "height": 819
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 546,
+                      "radius": 1200,
+                      "height": 779
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 558,
+                      "radius": 900,
+                      "height": 809
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 570,
+                      "radius": 1050,
+                      "height": 739
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 582,
+                      "radius": 1200,
+                      "height": 749
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 594,
+                      "radius": 900,
+                      "height": 809
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 606,
+                      "radius": 1050,
+                      "height": 769
+                    }
+                  ],
+                  [
+                    {
+                      "op": "cone",
+                      "distance": 3000,
+                      "angle": 618,
+                      "radius": 1200,
+                      "height": 839
+                    }
+                  ]
+                ]
+              },
+              {
+                "op": "blur",
+                "radius": 100
+              },
+              {
+                "op": "gullies",
+                "seed": 3,
+                "scale": 600,
+                "octaves": 4,
+                "gain": 0.45,
+                "depth": 40,
+                "sharpness": 0.5,
+                "branching": 0.6,
+                "slope": 0
+              },
+              {
+                "op": "carve",
+                "depth": 1,
+                "with": [
+                  [
+                    {
+                      "op": "path",
+                      "seed": 5,
+                      "points": [
+                        {
+                          "distance": 9000,
+                          "angle": 157.5
+                        },
+                        {
+                          "distance": 4500,
+                          "angle": 160
+                        },
+                        {
+                          "distance": 900,
+                          "angle": 157.5
+                        },
+                        {
+                          "distance": 190,
+                          "angle": 200
+                        },
+                        {
+                          "distance": 82,
+                          "angle": 265
+                        },
+                        {
+                          "distance": 190,
+                          "angle": 290
+                        },
+                        {
+                          "distance": 900,
+                          "angle": 337.5
+                        },
+                        {
+                          "distance": 9000,
+                          "angle": 337.5
+                        }
+                      ],
+                      "scale": 1300,
+                      "amplitude": 60,
+                      "with": [
+                        [
+                          {
+                            "op": "flat",
+                            "level": -9
+                          },
+                          {
+                            "op": "union",
+                            "how": "max",
+                            "softness": 0,
+                            "with": [
+                              [
+                                {
+                                  "op": "cone",
+                                  "distance": 0,
+                                  "angle": 270,
+                                  "radius": 40,
+                                  "height": 9
+                                }
+                              ],
+                              [
+                                {
+                                  "op": "cone",
+                                  "distance": 90,
+                                  "angle": 290,
+                                  "radius": 40,
+                                  "height": 3.5
+                                }
+                              ],
+                              [
+                                {
+                                  "op": "cone",
+                                  "distance": 65,
+                                  "angle": 350,
+                                  "radius": 35,
+                                  "height": 1.7
+                                }
+                              ],
+                              [
+                                {
+                                  "op": "cone",
+                                  "distance": 90,
+                                  "angle": 410,
+                                  "radius": 40,
+                                  "height": 3.5
+                                }
+                              ],
+                              [
+                                {
+                                  "op": "cone",
+                                  "distance": 65,
+                                  "angle": 470,
+                                  "radius": 35,
+                                  "height": 1.7
+                                }
+                              ],
+                              [
+                                {
+                                  "op": "cone",
+                                  "distance": 90,
+                                  "angle": 530,
+                                  "radius": 40,
+                                  "height": 3.5
+                                }
+                              ],
+                              [
+                                {
+                                  "op": "cone",
+                                  "distance": 65,
+                                  "angle": 590,
+                                  "radius": 35,
+                                  "height": 1.7
+                                }
+                              ],
+                              [
+                                {
+                                  "op": "cone",
+                                  "distance": 600,
+                                  "angle": 270,
+                                  "radius": 400,
+                                  "height": 83
+                                }
+                              ],
+                              [
+                                {
+                                  "op": "cone",
+                                  "distance": 1000,
+                                  "angle": 315,
+                                  "radius": 350,
+                                  "height": 87
+                                }
+                              ],
+                              [
+                                {
+                                  "op": "cone",
+                                  "distance": 800,
+                                  "angle": 360,
+                                  "radius": 380,
+                                  "height": 105
+                                }
+                              ],
+                              [
+                                {
+                                  "op": "cone",
+                                  "distance": 700,
+                                  "angle": 405,
+                                  "radius": 400,
+                                  "height": 90
+                                }
+                              ],
+                              [
+                                {
+                                  "op": "cone",
+                                  "distance": 1000,
+                                  "angle": 450,
+                                  "radius": 350,
+                                  "height": 97
+                                }
+                              ],
+                              [
+                                {
+                                  "op": "cone",
+                                  "distance": 650,
+                                  "angle": 495,
+                                  "radius": 380,
+                                  "height": 85
+                                }
+                              ],
+                              [
+                                {
+                                  "op": "cone",
+                                  "distance": 900,
+                                  "angle": 540,
+                                  "radius": 360,
+                                  "height": 100
+                                }
+                              ],
+                              [
+                                {
+                                  "op": "cone",
+                                  "distance": 800,
+                                  "angle": 585,
+                                  "radius": 400,
+                                  "height": 95
+                                }
+                              ]
+                            ]
+                          },
+                          {
+                            "op": "blur",
+                            "radius": 8
+                          }
+                        ]
+                      ],
+                      "radius": 1500,
+                      "height": 4000
+                    }
+                  ]
+                ]
+              },
+              {
+                "op": "union",
+                "how": "max",
+                "softness": 0,
+                "with": [
+                  [
+                    {
+                      "op": "flat",
+                      "level": -9
+                    }
+                  ]
+                ]
+              }
+            ],
+            [
+              {
+                "op": "flat",
+                "level": 0
+              },
+              {
+                "op": "scatter",
+                "seed": 1,
+                "spacing": 1300,
+                "evenness": 0.3,
+                "how": "max",
+                "softness": 0.02,
+                "with": [
+                  [
+                    {
+                      "op": "cone",
+                      "seed": 0,
+                      "distance": [7000, 13000],
+                      "angle": [0, 360],
+                      "radius": [1500, 2300],
+                      "height": [2300, 3300]
+                    }
+                  ]
+                ]
+              },
+              {
+                "op": "blur",
+                "radius": 96
+              },
+              {
+                "op": "curve",
+                "power": 1.1,
+                "contrast": 1.1,
+                "height": 3300
+              },
+              {
+                "op": "gullies",
+                "seed": 0,
+                "scale": 700,
+                "octaves": 6,
+                "gain": 0.5,
+                "depth": 300,
+                "sharpness": 0.9,
+                "branching": 0.6,
+                "slope": 3
+              },
+              {
+                "op": "round",
+                "radius": 40,
+                "amount": 1
+              },
+              {
+                "op": "carve",
+                "depth": 1,
+                "with": [
+                  [
+                    {
+                      "op": "path",
+                      "seed": 5,
+                      "points": [
+                        {
+                          "distance": 9000,
+                          "angle": 157.5
+                        },
+                        {
+                          "distance": 4500,
+                          "angle": 160
+                        },
+                        {
+                          "distance": 900,
+                          "angle": 157.5
+                        },
+                        {
+                          "distance": 190,
+                          "angle": 200
+                        },
+                        {
+                          "distance": 82,
+                          "angle": 265
+                        },
+                        {
+                          "distance": 190,
+                          "angle": 290
+                        },
+                        {
+                          "distance": 900,
+                          "angle": 337.5
+                        },
+                        {
+                          "distance": 9000,
+                          "angle": 337.5
+                        }
+                      ],
+                      "scale": 1300,
+                      "amplitude": 60,
+                      "with": [
+                        [
+                          {
+                            "op": "flat",
+                            "level": -9
+                          },
+                          {
+                            "op": "union",
+                            "how": "max",
+                            "softness": 0,
+                            "with": [
+                              [
+                                {
+                                  "op": "cone",
+                                  "distance": 0,
+                                  "angle": 270,
+                                  "radius": 40,
+                                  "height": 9
+                                }
+                              ],
+                              [
+                                {
+                                  "op": "cone",
+                                  "distance": 90,
+                                  "angle": 290,
+                                  "radius": 40,
+                                  "height": 3.5
+                                }
+                              ],
+                              [
+                                {
+                                  "op": "cone",
+                                  "distance": 65,
+                                  "angle": 350,
+                                  "radius": 35,
+                                  "height": 1.7
+                                }
+                              ],
+                              [
+                                {
+                                  "op": "cone",
+                                  "distance": 90,
+                                  "angle": 410,
+                                  "radius": 40,
+                                  "height": 3.5
+                                }
+                              ],
+                              [
+                                {
+                                  "op": "cone",
+                                  "distance": 65,
+                                  "angle": 470,
+                                  "radius": 35,
+                                  "height": 1.7
+                                }
+                              ],
+                              [
+                                {
+                                  "op": "cone",
+                                  "distance": 90,
+                                  "angle": 530,
+                                  "radius": 40,
+                                  "height": 3.5
+                                }
+                              ],
+                              [
+                                {
+                                  "op": "cone",
+                                  "distance": 65,
+                                  "angle": 590,
+                                  "radius": 35,
+                                  "height": 1.7
+                                }
+                              ],
+                              [
+                                {
+                                  "op": "cone",
+                                  "distance": 600,
+                                  "angle": 270,
+                                  "radius": 400,
+                                  "height": 83
+                                }
+                              ],
+                              [
+                                {
+                                  "op": "cone",
+                                  "distance": 1000,
+                                  "angle": 315,
+                                  "radius": 350,
+                                  "height": 87
+                                }
+                              ],
+                              [
+                                {
+                                  "op": "cone",
+                                  "distance": 800,
+                                  "angle": 360,
+                                  "radius": 380,
+                                  "height": 105
+                                }
+                              ],
+                              [
+                                {
+                                  "op": "cone",
+                                  "distance": 700,
+                                  "angle": 405,
+                                  "radius": 400,
+                                  "height": 90
+                                }
+                              ],
+                              [
+                                {
+                                  "op": "cone",
+                                  "distance": 1000,
+                                  "angle": 450,
+                                  "radius": 350,
+                                  "height": 97
+                                }
+                              ],
+                              [
+                                {
+                                  "op": "cone",
+                                  "distance": 650,
+                                  "angle": 495,
+                                  "radius": 380,
+                                  "height": 85
+                                }
+                              ],
+                              [
+                                {
+                                  "op": "cone",
+                                  "distance": 900,
+                                  "angle": 540,
+                                  "radius": 360,
+                                  "height": 100
+                                }
+                              ],
+                              [
+                                {
+                                  "op": "cone",
+                                  "distance": 800,
+                                  "angle": 585,
+                                  "radius": 400,
+                                  "height": 95
+                                }
+                              ]
+                            ]
+                          },
+                          {
+                            "op": "blur",
+                            "radius": 8
+                          }
+                        ]
+                      ],
+                      "radius": 1500,
+                      "height": 4000
+                    }
+                  ]
+                ]
+              },
+              {
+                "op": "union",
+                "how": "max",
+                "softness": 0,
+                "with": [
+                  [
+                    {
+                      "op": "flat",
+                      "level": -9
+                    }
+                  ]
+                ]
+              }
+            ]
+          ]
+        },
+        {
+          "op": "union",
+          "how": "sum",
+          "softness": 0,
+          "with": [
+            [
+              {
+                "op": "noise",
+                "seed": 11,
+                "type": "gradient",
+                "scale": 120,
+                "octaves": 5,
+                "gain": 0.55,
+                "height": 1.2
+              },
+              {
+                "op": "multiply",
+                "strength": 1,
+                "with": [
+                  [
+                    {
+                      "op": "island",
+                      "distance": 0,
+                      "angle": 0,
+                      "radius": 1300,
+                      "falloff": 1,
+                      "height": 1
+                    }
+                  ]
+                ]
+              }
+            ],
+            [
+              {
+                "op": "noise",
+                "seed": 23,
+                "type": "gradient",
+                "scale": 3,
+                "octaves": 2,
+                "gain": 0.5,
+                "ridge": 0.6,
+                "height": 0.4
+              },
+              {
+                "op": "multiply",
+                "strength": 1,
+                "with": [
+                  [
+                    {
+                      "op": "island",
+                      "distance": 0,
+                      "angle": 0,
+                      "radius": 800,
+                      "falloff": 1,
+                      "height": 1
+                    }
+                  ]
+                ]
+              }
+            ]
+          ]
+        },
+        {
+          "op": "replace",
+          "slope": 90,
+          "height": -4000,
+          "softness": 0.01,
+          "how": "sum",
+          "with": [
+            [
+              {
+                "op": "flat",
+                "level": 0,
+                "material": "grass"
+              }
+            ]
+          ]
+        },
+        {
           "op": "union",
           "how": "min",
           "softness": 1,

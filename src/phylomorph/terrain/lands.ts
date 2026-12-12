@@ -276,8 +276,18 @@ const MEADOW_PRESET: Preset = {
     view: { yaw: 0, pitch: 4 },
   },
 };
+/** the meadow without its river: the channel left out and the sea far below (Shawn, 2026-12-12: the default, without the water, to show) */
+const DRY_MEADOW_PRESET: Preset = {
+  name: 'Meadow below the peaks',
+  config: {
+    ...MEADOW_PRESET.config,
+    land: (MEADOW_PRESET.config.land ?? []).filter((s) => s !== CHANNEL),
+    sea: -100,
+  },
+};
 export const LANDS: Preset[] = [
-  MEADOW_PRESET, // the default (Shawn, 2026-12-11: it shows off the most)
+  DRY_MEADOW_PRESET, // the default (Shawn, 2026-12-12: the meadow, without the water)
+  { ...MEADOW_PRESET, name: 'Meadow with the river' },
   {
     name: 'Hill in the middle of mountains',
     config: {
