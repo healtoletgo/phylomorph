@@ -345,6 +345,7 @@ void main() {
   float d = max(uSea - bil(uBed, GRID, p).x, 0.08);
   h *= uGain * clamp(pow(0.5 / d, 0.25), 1.0, 2.0); // Green's law: a wave grows as the water shoals
   h += bil(uVel, ${COARSE}.0, p).z * inside;
+  h = max(h, -0.9 * max(uSea - bil(uBed, GRID, p).x, 0.0)); // the surface never goes below the bed: a whirlpool's dip is as deep as the water, no deeper
   vP = vec3(p, uSea + h);
   gl_Position = uVP * vec4(vP, 1.0);
 }`;
