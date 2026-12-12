@@ -131,12 +131,15 @@ vec4 bil(sampler2D s, float n, vec2 p) {
 /** the river layer (Peytavie et al. 2019, section 6): the items of Water, folded in order, premultiplied (alpha f, alpha); the surface is the fold over max(alpha, 1) */
 /** how much of the way to the fold's target a stamped texel goes in one step: it holds its shape while waves leave it (0.05 to 0.2) */
 const STAMP_PULL = 0.1;
+/** how hard a Calm at full damping pulls the water still and flat each step: it drains the step's motion and lowers the height toward the sea */
+const CALM_PULL = 0.25;
 /** the wind's forcing gain: the surface pressure's acceleration, m/s^2 of surface height per (m/s of wind)^2, for one component of WIND_N (the sum is about 0.4 of it at resonance). Tuned so 20 m/s in open water raises
  * choppy waves of 0.2-0.4 m in 10 s (resonant growth is linear in time: height ~ gain U^2 t / (2 omega)); the breaking clamp still limits them */
 export const WIND_FORCE = 4.0e-4;
 const WIND_N = 6;
 const RIVER = `
 const float STAMP_PULL = ${STAMP_PULL.toFixed(3)};
+const float CALM_PULL = ${CALM_PULL.toFixed(3)};
 const float WIND_FORCE = ${WIND_FORCE.toExponential(3)};
 uniform int uNRi;
 uniform vec4 uRiA[32]; // x, y (m), radius (m), how (0 mean, 1 over)
@@ -233,10 +236,22 @@ vec2 riverFold(vec2 p) {
   vec2 acc = vec2(0.0);
   for (int i = 0; i < 32; i++) {
     if (i >= uNRi) break;
+    if (abs(uRiB[i].x - 4.0) < 0.5) continue; // a Calm shapes nothing: it damps (calmAt)
     vec2 v = riverItem(i, p);
     if (uRiA[i].w > 0.5) acc = v + (1.0 - v.y) * acc; else acc += v;
   }
   return vec2(acc.x / max(acc.y, 1.0), acc.y);
+}
+// how calmed the water is at p (0 to 1): the strongest Calm there, its damping weighted by its disc's falloff
+float calmAt(vec2 p) {
+  float c = 0.0;
+  for (int i = 0; i < 32; i++) {
+    if (i >= uNRi) break;
+    if (abs(uRiB[i].x - 4.0) > 0.5) continue;
+    float rr = length(p - uRiA[i].xy) / uRiA[i].z;
+    if (rr < 1.0) c = max(c, pow(1.0 - rr * rr, 3.0) * uRiB[i].y);
+  }
+  return c;
 }
 `;
 
@@ -362,6 +377,10 @@ void main() {
   }
   // a wave breaks where it is higher than the water is deep allows (McCowan: 0.78 of the depth, a little more for the crest above the mean): it is cut to that height
   // and loses most of its speed, as broken water does; without it a linear field fed at a corner (a concave shore, a source) grows without bound
+  // Calm: an explicit calming force, applied last so it calms what the stamps, the wind and the wavemakers put in. It drains the step's motion (toward the
+  // height now) and lowers the height toward the sea, so a calmed patch goes still and flat and waves entering it die (Shawn: paint calm into agitated water)
+  float cm = calmAt(p);
+  if (cm > 0.0) hn = mix(hn, 0.7 * hc, cm * CALM_PULL);
   float hb = 0.78 * max(d, 0.0) + 0.05;
   float prev = st.x;
   if (abs(hn) > hb) {

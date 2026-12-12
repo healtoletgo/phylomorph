@@ -86,7 +86,7 @@ type VortexItem = {
 };
 /** calm (smooth swells), turbulent (ridged) and ripple (streaks along the current): one function on the GPU, three shapes */
 type SurfaceItem = {
-  kind: 'calm' | 'turbulent' | 'ripple';
+  kind: 'turbulent' | 'ripple';
   distance: number;
   angle: number;
   radius: number;
@@ -107,12 +107,21 @@ type DropItem = {
   /** a wave only: degrees (0-360, world) along which its crest line runs; set once at placing, across the current there */
   direction?: number;
 };
-type WaterItem = WaveItem | VortexItem | SurfaceItem | DropItem;
+/** Calm: an explicit calming force, no shape of its own; it damps the water toward still and flat, `damping` 0 to 1 (Shawn: paint calm into agitated water) */
+type CalmItem = {
+  kind: 'calm';
+  distance: number;
+  angle: number;
+  radius: number;
+  how: 'mean' | 'over';
+  damping: number;
+};
+type WaterItem = WaveItem | VortexItem | SurfaceItem | DropItem | CalmItem;
 type WaterPreset = 'point' | 'line' | 'whirlpool' | 'boil' | 'calm' | 'turbulent' | 'ripple' | 'wave' | 'cascade';
 /** what a surface kind sets in the river layer's function: its ridged share and its stretch along the current */
-const SURFACE_SHAPE = { calm: [0, 1], turbulent: [0.8, 1], ripple: [0.4, 4] } as const;
-const isSurface = (w: WaterItem): w is SurfaceItem =>
-  w.kind === 'calm' || w.kind === 'turbulent' || w.kind === 'ripple';
+const SURFACE_SHAPE = { turbulent: [0.8, 1], ripple: [0.4, 4] } as const;
+const isSurface = (w: WaterItem): w is SurfaceItem => w.kind === 'turbulent' || w.kind === 'ripple';
+const isCalm = (w: WaterItem): w is CalmItem => w.kind === 'calm';
 const isDrop = (w: WaterItem): w is DropItem => w.kind === 'wave' || w.kind === 'cascade';
 const isVortex = (w: WaterItem): w is VortexItem => w.kind === 'whirlpool' || w.kind === 'boil';
 const WATER_PRESETS: Record<
@@ -167,16 +176,8 @@ const WATER_PRESETS: Record<
   },
   calm: {
     label: 'Calm',
-    help: 'Broad, low swells the current carries',
-    make: (distance, angle) => ({
-      kind: 'calm',
-      distance,
-      angle,
-      radius: 3,
-      how: 'mean',
-      amplitude: 0.14,
-      frequency: 0.45,
-    }),
+    help: 'Calms the water: waves and chop die inside it',
+    make: (distance, angle) => ({ kind: 'calm', distance, angle, radius: 3, how: 'mean', damping: 0.7 }),
   },
   turbulent: {
     label: 'Turbulent',
@@ -228,7 +229,7 @@ const KEYS: Record<WaterItem['kind'], string[]> = {
   wavemaker: ['kind', 'distance', 'angle', 'period', 'height', 'pulse', 'length', 'along'],
   whirlpool: VORT,
   boil: VORT,
-  calm: SURF,
+  calm: ['kind', 'distance', 'angle', 'radius', 'how', 'damping'],
   turbulent: SURF,
   ripple: SURF,
   wave: [...DROP, 'direction'],
@@ -434,6 +435,7 @@ const worldNow = (): World => ({
   river: waterNow().flatMap((w, i): River[] => {
     const label = `${WATER_PRESETS[waterPresetOf(w)].label} ${i + 1}`;
     const b = { label, distance: w.distance, angle: w.angle };
+    if (isCalm(w)) return [{ ...b, kind: 'calm', radius: w.radius, how: w.how, damping: w.damping }];
     if (isSurface(w)) {
       const [turbulence, stretch] = SURFACE_SHAPE[w.kind];
       return [
@@ -1303,6 +1305,17 @@ function formOf(t: Thing): HTMLElement {
           (v) => `${Math.round(v)}°`,
         );
       }
+    } else if (isCalm(w)) {
+      add(
+        'Damping',
+        0,
+        1,
+        0.01,
+        () => w.damping,
+        (v) => (w.damping = v),
+        (v) => `${Math.round(v * 100)}%`,
+        false,
+      );
     } else if (isSurface(w)) {
       add(
         'Amplitude',
@@ -1395,7 +1408,7 @@ function formOf(t: Thing): HTMLElement {
         metres,
       );
     }
-    if (isSurface(w) || isDrop(w))
+    if (isSurface(w) || isDrop(w) || isCalm(w))
       add(
         'Radius',
         RADIUS_MIN,
@@ -1687,7 +1700,7 @@ function shapeOf(t: Thing): {
   const handles: Handle[] = [{ x: cx, z: cz, drag: (x, z) => setSpot(t, x, z) }];
   if ('w' in t) {
     const w = t.w;
-    if (isSurface(w) || isDrop(w)) {
+    if (isSurface(w) || isDrop(w) || isCalm(w)) {
       handles.push({
         x: cx + w.radius,
         z: cz,

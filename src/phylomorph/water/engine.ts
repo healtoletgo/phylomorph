@@ -32,7 +32,9 @@ export type River =
       churn: number;
     })
   | (RiverBase & { kind: 'drop'; height: number; shape: 'wave' | 'cascade'; direction: number })
-  | (RiverBase & { kind: 'vortex'; circulation: number });
+  | (RiverBase & { kind: 'vortex'; circulation: number })
+  /** Calm: no shape; it damps the water toward still and flat, `damping` 0 to 1 */
+  | (RiverBase & { kind: 'calm'; damping: number });
 const RIVER_MAX = 32;
 /** a vortex's numbers, all from it: its disc is this many radii, and its twist (about its centre, in space and in time) grows with the size of its circulation */
 export const VORTEX_DISC = 3;
@@ -285,6 +287,7 @@ export function createEngine(canvas: HTMLCanvasElement) {
       riverA.set([x, y, r.kind === 'vortex' ? VORTEX_DISC * r.radius : r.radius, r.how === 'over' ? 1 : 0], i * 4);
       riverC.set(r.kind === 'surface' ? [r.stretch, r.churn] : [1, 1], i * 2);
       if (r.kind === 'surface') riverB.set([0, r.amplitude, r.frequency, r.turbulence], i * 4);
+      else if (r.kind === 'calm') riverB.set([4, r.damping, 0, 0], i * 4);
       else if (r.kind === 'vortex') {
         riverB.set([2, VORTEX_TWIST[0] * r.circulation, VORTEX_TWIST[1] * r.circulation, 0], i * 4);
       } else {
