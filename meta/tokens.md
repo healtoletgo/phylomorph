@@ -198,3 +198,4 @@
 | 2026-12-12 | builder | water2 stage 1a: course beds in the land language (width, depth, slope, flow; polyline texture) | 148,628 | 72 calls |
 | 2026-12-12 | builder | water2 stage 1b: the /water2/ page, schema pages, shape kernel, eight scenes | 256,677 | 90 calls |
 | 2026-12-12 | builder | water2 stage 2: the sea (coast, beach, tide, swell from its edge), breakwater, absorbing rim | 239,409 | 89 calls |
+| 2026-12-12 | builder | water2 fix: sea scenes look out to sea (the swell was behind the camera) | 76,595 | 21 calls |

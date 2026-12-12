@@ -128,14 +128,14 @@ export const SCENE_DEFS: SceneDef[] = [
     id: 'coast',
     name: 'Coast',
     help: 'A beach with a swell coming in and the tide wetting and drying it',
-    view: { yaw: 0, pitch: 30, dist: 22, at: [0, 2] },
+    view: { yaw: 180, pitch: 30, dist: 18, at: [0, -3] },
     parts: () => ({ courses: [], sea: sea(BEACH, { ...SWELLING }) }),
   },
   {
     id: 'mouth',
     name: 'River mouth',
     help: 'A river runs out across a beach into the sea, the swell meeting its current',
-    view: { yaw: 0, pitch: 38, dist: 30, at: [0, 4] },
+    view: { yaw: 180, pitch: 32, dist: 24, at: [0, -2] },
     parts: () => ({
       courses: [
         course(
@@ -156,7 +156,7 @@ export const SCENE_DEFS: SceneDef[] = [
     id: 'harbour',
     name: 'Harbour',
     help: 'A basin in the coast behind two breakwaters, with a swell coming in at its mouth',
-    view: { yaw: 0, pitch: 40, dist: 34, at: [0, 2] },
+    view: { yaw: 180, pitch: 34, dist: 26, at: [0, -2] },
     parts: () => ({
       courses: [
         breakwater([
