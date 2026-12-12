@@ -84,7 +84,20 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
       float wt = k > 1e-4 ? exp(-(es[c] - emin) / k) : (es[c] == emin ? 1.0 : 0.0);
       sw += wt; hw += wt * hws[c]; fw += wt * fws[c]; ht += wt * hts[c];
     }
-    float e = k > 1e-4 ? emin - k * log(sw) : emin;
+    // the fillet: a polynomial smooth minimum of the two nearest banks (sorted, so order-free), which rounds a corner where two banks meet (a fillet of about k) and
+    // leaves a bank alone where one is nearest; a softmin over all courses lowered the distance by up to k ln n wherever several were near, swelling the junction
+    int imin = 0;
+    for (int c = 0; c < 6; c++) {
+      if (c >= nc) break;
+      if (es[c] == emin) { imin = c; break; }
+    }
+    float e2 = 1e9;
+    for (int c = 0; c < 6; c++) {
+      if (c >= nc) break;
+      if (c != imin) e2 = min(e2, es[c]);
+    }
+    float hk = k > 1e-4 ? max(k - (e2 - emin), 0.0) / k : 0.0;
+    float e = emin - hk * hk * k * 0.25;
     fragColor = vec4((1.0 - smoothstep(-hw / sw, fw / sw, e)) * ht / sw, 0.0, 0.0, 1.0);
     return;
   }
