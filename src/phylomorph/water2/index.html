@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    >
+    <title>Water 2 · Phylomorph</title>
+    <!-- TERRAIN STYLE -->
+    <style>
+    /* the lab's own: its canvas ends above the time strip and beside the sheet's column; the Add button sits at the top right of the scene, beside the sheet's column, where a bottom sheet does not cover it */
+    canvas#c {
+      inset: auto;
+      left: var(--band-left);
+      top: var(--band-top);
+      width: calc(100% - var(--col) - var(--band-left));
+      height: calc(100% - var(--inset) - var(--band-top) - var(--band-bottom));
+    }
+    #addbtn {
+      position: fixed;
+      z-index: 6;
+      /* bottom right, just left of the settings button; with the sheet open (the settings button hidden), at the scene's own bottom right */
+      bottom: calc(var(--inset) + var(--band-bottom) + 12px);
+      right: calc(12px + var(--tap) + 8px);
+      width: var(--tap);
+      height: var(--tap);
+      padding: 0;
+      font-size: 26px;
+      line-height: 1;
+      border-radius: 12px;
+      color: var(--fg);
+      background: var(--glass);
+      backdrop-filter: blur(14px) saturate(1.2);
+      -webkit-backdrop-filter: blur(14px) saturate(1.2);
+      border: 1px solid var(--line);
+      box-shadow: 0 4px 22px rgba(0, 20, 40, 0.22);
+    }
+    body.sheet-open #addbtn {
+      right: calc(var(--col) + 12px);
+    }
+    .scenes {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding: 2px 0 12px;
+    }
+    .scenes .btn.scene {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 2px;
+      min-height: 60px;
+      padding: 8px 12px;
+      text-align: left;
+    }
+    .scenes .sname {
+      font-weight: 600;
+      font-size: 15px;
+    }
+    .scenes .shelp {
+      font-size: 11px;
+      line-height: 1.25;
+      color: var(--dim);
+      white-space: normal;
+    }
+    .scenes-title {
+      margin: 4px 0 6px;
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--dim);
+    }
+    .items .btn.item {
+      display: block;
+      width: 100%;
+      min-height: var(--tap);
+      margin-bottom: 6px;
+      text-align: left;
+    }
+    .picker .group {
+      padding: 10px 14px 2px;
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--dim);
+    }
+    </style>
+  </head>
+  <body>
+    <canvas id="c" role="img" aria-label="Water under a painted sky, orbit camera"></canvas>
+    <script src="main.js"></script>
+  </body>
+</html>

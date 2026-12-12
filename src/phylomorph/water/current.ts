@@ -9,7 +9,16 @@ export type Vortex = { distance: number; angle: number; circulation: number; rat
 export type Current = { on: boolean; data: Float32Array; notes: string[] };
 
 const G = 9.81;
-type WorldPart = { sea: number; flow: number; courses: [number, number][][]; vortices: Vortex[] };
+/** a place where the flow enters (q > 0) or leaves (q < 0), m3/s, at (x, z) m from the middle; `within` m: it is spread over the water within that of the place, not over all the water further out (an end inside the world, a pool) */
+export type FlowEnd = { at: [number, number]; q: number; within?: number };
+type WorldPart = {
+  sea: number;
+  flow: number;
+  courses: [number, number][][];
+  vortices: Vortex[];
+  /** the flow's ends, when the page states them (/water2/: each course's own flow, carried down to where it leaves); else each course is a source at its first place and a sink at its last, `flow` each */
+  ends?: FlowEnd[];
+};
 
 export function currentOf(bed: Float32Array, w: WorldPart): Current {
   const N = COARSE;
@@ -22,7 +31,7 @@ export function currentOf(bed: Float32Array, w: WorldPart): Current {
   const middle = DOMAIN / 2;
   let on = false;
   const courses = w.courses.filter((c) => c.length >= 2);
-  if (w.flow > 0 && courses.length) {
+  if (w.ends ? w.ends.length > 0 : w.flow > 0 && courses.length) {
     const depth = new Float32Array(N * N);
     for (let j = 0; j < N; j++)
       for (let i = 0; i < N; i++) {
@@ -39,11 +48,17 @@ export function currentOf(bed: Float32Array, w: WorldPart): Current {
     const S = new Float32Array(N * N);
     let ok = true;
     // each course is a source at its first place and a sink at its last, a pool of its own when the courses are apart
-    const ends = courses.flatMap((c) => [
-      [c[0] as [number, number], w.flow],
-      [c[c.length - 1] as [number, number], -w.flow],
-    ]) as [[number, number], number][];
-    for (const [[px, pz], q] of ends) {
+    const ends: FlowEnd[] =
+      w.ends ??
+      courses.flatMap((c): FlowEnd[] => [
+        { at: c[0] as [number, number], q: w.flow },
+        { at: c[c.length - 1] as [number, number], q: -w.flow },
+      ]);
+    for (const {
+      at: [px, pz],
+      q,
+      within,
+    } of ends) {
       const x = middle + px;
       const y = middle + pz;
       // the flow comes in or goes out across the whole mouth, not at a point: the water cells at least as far out as the end (less 1.5 m), joined to the
@@ -70,7 +85,13 @@ export function currentOf(bed: Float32Array, w: WorldPart): Current {
           tot += h * h;
           const ci = c % N;
           for (const o of [ci > 0 ? c - 1 : -1, ci < N - 1 ? c + 1 : -1, c - N, c + N]) {
-            if (o < 0 || o >= N * N || wgt[o] || (depth[o] as number) <= 0 || rOf(o) < inner) continue;
+            if (o < 0 || o >= N * N || wgt[o] || (depth[o] as number) <= 0) continue;
+            if (
+              within === undefined
+                ? rOf(o) < inner
+                : Math.hypot(((o % N) + 0.5) * h - x, (Math.floor(o / N) + 0.5) * h - y) > within
+            )
+              continue;
             wgt[o] = 1;
             stack.push(o);
           }
@@ -132,7 +153,9 @@ export function currentOf(bed: Float32Array, w: WorldPart): Current {
           out[c * 4 + 1] = uy;
           peak = Math.max(peak, Math.hypot(ux, uy));
         }
-      notes.push(`current: ${w.flow} m3/s, fastest ${peak.toFixed(2)} m/s`);
+      notes.push(
+        `current: ${w.ends ? ends.reduce((a, e) => a + Math.max(e.q, 0), 0) : w.flow} m3/s, fastest ${peak.toFixed(2)} m/s`,
+      );
       on = true;
     }
   }

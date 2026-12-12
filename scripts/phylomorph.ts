@@ -223,6 +223,34 @@ export async function buildPhylomorph(): Promise<string[]> {
       .replace(terrainScript, () => `<script src="main.js?v=${encodeURIComponent(BUILT)}"></script>`),
   );
   writeFileSync(join(w2, 'built.txt'), BUILT);
+  // the water lab rewrite, /water2/: its own folder page on Terrain's sheet shell, so its page takes Terrain's theme script and style (one stylesheet for both)
+  const wd = join(DOCS, 'water2');
+  mkdirSync(wd, { recursive: true });
+  await build({
+    entryPoints: [join(SRC, 'water2/main.ts')],
+    bundle: true,
+    outfile: join(wd, 'main.js'),
+    format: 'iife',
+    target: 'es2022',
+    legalComments: 'none',
+    sourcemap: 'linked',
+    loader: { '.glsl': 'text', '.svg': 'text', '.bin': 'binary' },
+    define: {
+      __BUILT__: JSON.stringify(BUILT),
+      __COMMIT__: JSON.stringify(GIT.hash),
+      __DIRTY__: JSON.stringify(GIT.dirty),
+    },
+  });
+  const water2Html = readFileSync(join(SRC, 'water2/index.html'), 'utf8');
+  if (!water2Html.includes('<!-- TERRAIN STYLE -->') || !water2Html.includes(terrainScript))
+    throw new Error('water2/index.html has no TERRAIN STYLE marker or no main.js script tag to stamp');
+  writeFileSync(
+    join(wd, 'index.html'),
+    water2Html
+      .replace('<!-- TERRAIN STYLE -->', () => terrainHtml.slice(from, to))
+      .replace(terrainScript, () => `<script src="main.js?v=${encodeURIComponent(BUILT)}"></script>`),
+  );
+  writeFileSync(join(wd, 'built.txt'), BUILT);
   // the old address, /terrain2/: a redirect to /terrain/ with the hash (the one file the build writes there)
   const old = join(DOCS, 'terrain2');
   mkdirSync(old, { recursive: true });

@@ -5,7 +5,8 @@
 import type { Land } from '../terrain/language.ts';
 import { materialColours, materialWater } from '../terrain/materials.ts';
 import { complete, note, problem } from '../terrain/problems.ts';
-import { type Current, currentOf, type Vortex } from './current.ts';
+import { type Current, currentOf, type FlowEnd, type Vortex } from './current.ts';
+import { VORTEX_DISC } from './features.ts';
 import {
   COARSE,
   DOMAIN,
@@ -53,8 +54,10 @@ export type River =
   /** Calm: no shape; it damps the water toward still and flat, `damping` 0 to 1 */
   | (RiverBase & { kind: 'calm'; damping: number });
 const RIVER_MAX = 32;
+
 /** a vortex's numbers, all from it: its disc is this many radii, and its twist (about its centre, in space and in time) grows with the size of its circulation */
-export const VORTEX_DISC = 3;
+export { VORTEX_DISC };
+
 const VORTEX_TWIST = [0.08, 0.03] as const;
 export type World = {
   land: Land;
@@ -65,6 +68,8 @@ export type World = {
   /** m3/s along a course (metres from the middle), 0 for none */
   flow: number;
   courses: [number, number][][];
+  /** the flow's ends when the page states them (see current.ts) */
+  ends?: FlowEnd[];
 };
 /** what the picture reads of the sky, the light and the water's own look */
 export type Look = {

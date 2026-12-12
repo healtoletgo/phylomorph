@@ -196,6 +196,51 @@ const OLD_ALL: [string, string][] = [
     'water, every kind',
     `water/index.html${q({ version: 9, water: WATER_KINDS.map((kind, i) => ({ kind, distance: 6, angle: i * 45 })) })}`,
   ],
+  // /water2/: its scene is Terrain's land with a path of river beds, so this address has a river, a confluence's join, a pool and one of every water kind
+  [
+    'water2, every kind',
+    `water2/index.html${q({
+      version: 9,
+      land: [
+        { op: 'flat', level: 1.5 },
+        {
+          op: 'union',
+          how: 'sum',
+          softness: 0,
+          with: [
+            [
+              {
+                op: 'path',
+                points: [
+                  {
+                    points: [
+                      { distance: 40, angle: 180 },
+                      { distance: 0, angle: 0 },
+                    ],
+                    width: [8, 5],
+                    depth: 1.5,
+                    flow: 4,
+                  },
+                  {
+                    points: [
+                      { distance: 40, angle: 0 },
+                      { distance: 0, angle: 0 },
+                    ],
+                    width: 6,
+                    depth: 1.5,
+                    flow: 2,
+                  },
+                  { points: [{ distance: 8, angle: 90 }], width: 8, depth: 1.5 },
+                ],
+              },
+            ],
+          ],
+        },
+      ],
+      sea: 0.5,
+      water: WATER_KINDS.map((kind, i) => ({ kind, distance: 6, angle: i * 45 })),
+    })}`,
+  ],
 ];
 const OLD_LINKS = OLD_ALL.filter(([label, url]) => !only || label.includes(only) || url.includes(only));
 const labels = new Map(OLD_LINKS.map(([label, url]) => [url, label]));

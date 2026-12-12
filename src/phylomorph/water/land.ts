@@ -74,6 +74,26 @@ export function bedBaker(gl: WebGL2RenderingContext, size: number, extent: numbe
     for (const n of c.notes) report(`land: ${n}`);
     if (c.scatters.length)
       throw new Error('the water lab does not bake a scatter (a land of copies); use cones and paths');
+    // a path of beds (course.ts) is a small texture its pass samples: made for this bake, dropped after it
+    const bedTex = new Map<number, WebGLTexture>();
+    for (const x of c.beds) {
+      const t = gl.createTexture();
+      if (!t) throw new Error('could not make a bed texture for a path of river beds');
+      gl.getError(); // clear what came before, so what follows is the upload's
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, x.w, x.h, 0, gl.RGBA, gl.FLOAT, x.data);
+      for (const [k, v] of [
+        [gl.TEXTURE_MIN_FILTER, gl.NEAREST],
+        [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
+        [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+        [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+      ] as const)
+        gl.texParameteri(gl.TEXTURE_2D, k, v);
+      const err = gl.getError();
+      if (err !== gl.NO_ERROR)
+        throw new Error(`the beds' texture (${x.w} x ${x.h}, RGBA32F) could not be made: WebGL error ${err}`);
+      bedTex.set(x.n, t);
+    }
     const texel = extent / size;
     const want = Math.ceil(c.reach / texel) + (c.reach > 0 ? 6 : 0);
     const m = Math.min(want, size >> 2);
@@ -113,6 +133,11 @@ export function bedBaker(gl: WebGL2RenderingContext, size: number, extent: numbe
         gl.bindTexture(gl.TEXTURE_2D, outs[rd] ?? null);
         gl.uniform1i(gl.getUniformLocation(prog, `t_${rd}`), unit);
       });
+      (p.beds ?? []).forEach((id, k) => {
+        gl.activeTexture(gl.TEXTURE0 + p.reads.length + k);
+        gl.bindTexture(gl.TEXTURE_2D, bedTex.get(id) as WebGLTexture);
+        gl.uniform1i(gl.getUniformLocation(prog, `bd_${id}`), p.reads.length + k);
+      });
       gl.uniform2f(gl.getUniformLocation(prog, 'uOrg'), 0, 0);
       gl.uniform1f(gl.getUniformLocation(prog, 'uExt'), p.final ? extent : extp);
       gl.uniform1f(gl.getUniformLocation(prog, 'uRes'), sz);
@@ -122,6 +147,7 @@ export function bedBaker(gl: WebGL2RenderingContext, size: number, extent: numbe
       gl.deleteProgram(prog);
     });
     gl.activeTexture(gl.TEXTURE0);
+    for (const t of bedTex.values()) gl.deleteTexture(t);
     return { texture, size, extent, notes: c.notes };
   }
   return { bake, texture };
