@@ -629,7 +629,8 @@ function halfAt(c: Channel, u: number): number {
   const hw = c.width / 2;
   const fl = c.flare ?? 0;
   const past = Math.max(0, u * ARM - (c.flareFrom ?? 0));
-  const grown = Math.abs(fl) >= 89.5 ? (fl > 0 ? 1e3 : -1e3) : past * Math.tan((fl * Math.PI) / 180);
+  // before flareFrom nothing grows; past it a quarter turn is a half plane (1e3 m), anything less widens by tan(flare) a metre
+  const grown = past <= 0 ? 0 : Math.abs(fl) >= 89.5 ? (fl > 0 ? 1e3 : -1e3) : past * Math.tan((fl * Math.PI) / 180);
   return fl >= 0 ? Math.min(1e3, hw + grown) : Math.max(Math.min(hw, 0.3), hw + grown);
 }
 const SAMPLES = 400;
@@ -657,6 +658,20 @@ function locateIn(c: Channel, x: number, z: number): { u: number; share: number;
  * The place (x, z) moves to when channel `i` of `channels` is edited into `next`: the same fraction along it and share across its half-width, if it lies in channel `i` (the nearest, within its half-width,
  * and outside the junction, `fillet` m of the middle); otherwise undefined (it stays where it is).
  */
+/** the channel whose water (with `margin` m of its bank) holds the point, the nearest centre line among those that do; none outside them all. It reads the same
+ * wander and flare as the land (channelPoint, halfAt), so a flared mouth or a bend is picked where it is drawn */
+export function channelAt(channels: Channel[], x: number, z: number, margin: number): number | undefined {
+  let best: number | undefined;
+  let bd = Infinity;
+  channels.forEach((c, j) => {
+    const l = locateIn(c, x, z);
+    if (l.dist <= halfAt(c, l.u) + margin && l.dist < bd) {
+      bd = l.dist;
+      best = j;
+    }
+  });
+  return best;
+}
 export function followChannel(
   channels: Channel[],
   i: number,

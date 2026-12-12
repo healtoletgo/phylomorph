@@ -31,6 +31,8 @@ import {
   basinLand,
   CHANNEL_PRESETS,
   type Channel,
+  channelAt,
+  channelsIn,
   channelsLand,
   DEFAULT_FILLET,
   filletIn,
@@ -1814,9 +1816,15 @@ function pickAt(px: number, py: number): Pick | null {
   if (best) return { t: best };
   const b = basinNow();
   if (!b) return null;
+  // a channel is picked anywhere in its water or within 1.5 m of its bank, with its bends and flare as drawn; other basins by their nearest bank face
+  const chs = channelsIn(config.land);
+  if (chs) {
+    const j = channelAt(chs, wx, wz, 1.5);
+    return j === undefined ? null : { bank: j };
+  }
   const k = nearestSegment(b, wx, wz);
   const sg = b.segments[k];
-  return sg && toSegment(wx, wz, sg.a, sg.b) <= (sg.arm ? 3.5 : 1.5) ? { bank: k } : null;
+  return sg && toSegment(wx, wz, sg.a, sg.b) <= 1.5 ? { bank: k } : null;
 }
 /** click on a pick: its detail page opens (a thing is selected and gets its grips; a bank shows its section in Basin) */
 function openPick(p: Pick): void {
