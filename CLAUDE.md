@@ -65,9 +65,6 @@ Build before shot. Never hand-roll Chrome or a server for a picture; use shot.
 - Plain words, ordinary industry names; do not rename public words, kinds or contracts silently. Read the design pages before renaming.
 - Port the originals' drawing code, never approximate. Judge looks across all styles x day/night; never call a look beautiful.
 - Never `git reset --hard` or discard uncommitted work; catch up with `git fetch && git rebase --autostash origin/main`. Once a change passes its check, commit and push to main without asking (Shawn, 2026-12-09: "yes, always"); say what went live.
-- Commit messages (Shawn, 2026-12-12):
-  - Say what changed and why, in plain words, so the log reads as the history of the work.
-  - Never "Ledger", "Format" or a bare "Merge branch …". A token-ledger row goes in the same commit as the work it records: merge with `--no-commit`, add the row, and commit once, with a message that describes the merged change.
-  - End every message, before the Co-Authored-By line, with a short Buddhist quote that bears on the change, with its source: text and verse, sutta, or teacher and work, plus the translator when known. Use only quotes whose source you are sure of; if unsure, pick another quote rather than invent one.
+- Commit messages: the global rule ("Commit messages tell the story" in ~/.claude/CLAUDE.md): what changed and why, ledger rows in the same commit as the work, a sourced Buddhist quote at the end.
 - Prototype: build and `npm run quick`, one shot you have looked at, ~15 tool calls. No tests, no full check. Production: full `npm run check`, tests, the style x day/night composite.
 - Keep loops fast: if a build or check passes its budget (build < 1 min, check < 2 min), say so and fix it first.
