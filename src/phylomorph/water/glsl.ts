@@ -4,8 +4,8 @@
 // FS_SKY and FS_WATER draw the world: sky, the land as a height field raymarched from the compiled bed, and the water over it (reflection, Fresnel,
 // the bed seen through it, as part one's water did).
 
-export const GRID = 400; // wave texels a side
-export const DOMAIN = 20; // metres a side
+export const GRID = 512; // wave texels a side (about 10 cm each)
+export const DOMAIN = 50; // metres a side: the whole world (a disc of DOMAIN / 2 round its middle) is simulated
 export const KR = 6; // the kernel's radius, texels
 export const COARSE = 100; // the current's grid
 
@@ -96,7 +96,7 @@ precision highp int;
 precision highp sampler2D;
 const float PI = 3.14159265;
 const float DOM = ${DOMAIN}.0;
-const float WORLD_R = 50.0; // the world is a disc of this radius round the domain's middle: land and water both end at it (the outer water mesh reaches 50 m)
+const float WORLD_R = DOM * 0.5; // the world is the disc the simulation covers: land and water both end at its edge
 const float GRID = ${GRID}.0;
 const int KR = ${KR};
 `;
@@ -201,9 +201,9 @@ void main() {
     if (a.w > 0.0) { // a line, along the angle
       float al = dot(r, dir) / (0.5 * a.w);
       float cr = dot(r, vec2(-dir.y, dir.x));
-      env = exp(-pow(al, 6.0)) * exp(-cr * cr / (2.0 * 0.12 * 0.12));
+      env = exp(-pow(al, 6.0)) * exp(-cr * cr / (2.0 * 0.15 * 0.15));
     } else {
-      env = exp(-dot(r, r) / (2.0 * 0.16 * 0.16));
+      env = exp(-dot(r, r) / (2.0 * 0.2 * 0.2));
     }
     float ramp = smoothstep(0.0, 2.0, uTime);
     float ph = 2.0 * PI * uTime / b.x;
@@ -290,10 +290,7 @@ float hitBed(vec3 ro, vec3 rd, float tmax, out vec3 cov, out vec3 n) {
   return -1.0;
 }
 vec3 shadeLand(vec3 p, vec3 cov, vec3 n) {
-  float soil = max(1.0 - cov.x - cov.y - cov.z, 0.0);
-  vec3 alb = soil * uColours[0] + cov.x * uColours[1] + cov.y * uColours[2] + cov.z * uColours[3];
-  alb *= 0.8 + 0.4 * (0.5 + 0.5 * noised(p.xy * 6.0).x);
-  alb = pow(alb, vec3(0.8)) * 1.7; // the terrain's linear albedos are dark; a lab wants to see them
+  vec3 alb = vec3(0.36); // plain matte grey stone, every material alike (Shawn, 2026-12-12): the lab's land is a neutral ground for judging the water
   float lit = max(dot(n, normalize(uLightDir)), 0.0);
   vec3 c = alb * (lit * uLightCol + 0.35 * sky(n) + 0.02);
   float wet = 1.0 - smoothstep(0.0, 0.12, p.z - uSea);
@@ -361,7 +358,6 @@ uniform float uWind; // m/s
 uniform vec2 uWindDir;
 uniform float uMirror; // 0..1: the share of the Fresnel reflection kept
 uniform float uVis; // how far one sees into the water, m
-uniform float uOuter; // 1 for the wide coarse mesh past the domain: it leaves the domain to the fine one
 out vec4 o;
 ${WORLD}
 void main() {
@@ -370,7 +366,6 @@ void main() {
   float dist = length(V);
   vec3 rd = V / dist;
   vec2 pp = P.xy;
-  if (uOuter > 0.5 && pp.x > 0.0 && pp.x < DOM && pp.y > 0.0 && pp.y < DOM) discard;
   if (length(pp - DOM * 0.5) > WORLD_R) discard; // past the world's edge
   if (uSea - bedAt(pp).x < 0.004) discard; // land
   vec3 cv;

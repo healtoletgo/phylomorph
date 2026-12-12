@@ -40,6 +40,7 @@ import {
 } from './basins.ts';
 import type { Vortex } from './current.ts';
 import { createEngine, type Wave as GenWave, HOME, type Look, type World } from './engine.ts';
+import { DOMAIN } from './glsl.ts';
 
 declare const __BUILT__: string;
 
@@ -777,7 +778,7 @@ function formOf(t: Thing): HTMLElement {
   add(
     'Distance',
     0,
-    10,
+    DOMAIN / 2,
     0.1,
     () => p.distance,
     (v) => (p.distance = v),

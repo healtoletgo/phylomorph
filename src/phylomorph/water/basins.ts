@@ -1,6 +1,6 @@
 // The basins, the edges and the objects of the water lab, all as Terrain's land language (terrain/language.ts): a basin is a flat land with its banks as `path` slabs
 // in a `union`, the land is the state: these are the presets that make it and the readers that find a bank or an object in it by its points. An edge is the material, height, slope and relief of one bank's path, an object is a `cone` or a `path` put into the same union. Places are
-// Terrain's: a distance in metres and an angle in degrees from the middle of the world (the 20 m square of the wave field).
+// Terrain's: a distance in metres and an angle in degrees from the middle of the world (the disc of 25 m the wave field covers).
 
 import type { Land, Point, Step } from '../terrain/language.ts';
 
@@ -15,7 +15,7 @@ export type Basin = {
   course?: [number, number][];
 };
 
-const SLAB = 4;
+const SLAB = 26; // a bank is land from its face out past the world's edge (a disc of 25 m): the basin is cut in a world of land
 const norm = (x: number, z: number): [number, number] => {
   const l = Math.hypot(x, z);
   return [x / l, z / l];
@@ -49,26 +49,26 @@ export const BASINS: Basin[] = [
   {
     name: 'Channel',
     help: 'Two banks, edge to edge, 8 m apart',
-    segments: [face(-14, 4, 14, 4, 1), face(14, -4, -14, -4, 1)],
+    segments: [face(-30, 4, 30, 4, 1), face(30, -4, -30, -4, 1)],
     course: [
-      [-9.5, 0],
-      [9.5, 0],
+      [-23, 0],
+      [23, 0],
     ],
   },
   {
     name: 'Y',
     help: 'Two channels join into one',
     segments: [
-      face(-14, 3, -3, 3, 1),
-      face(-3, 3, 12, 3 + 15 * T35, 1),
-      face(-14, -3, -3, -3, -1),
-      face(-3, -3, 12, -3 - 15 * T35, -1),
-      face(3.1, 0, 14, 10.9 * T35, -1),
-      face(3.1, 0, 14, -10.9 * T35, 1),
+      face(-30, 3, -3, 3, 1),
+      face(-3, 3, 30, 3 + 33 * T35, 1),
+      face(-30, -3, -3, -3, -1),
+      face(-3, -3, 30, -3 - 33 * T35, -1),
+      face(3.1, 0, 30, 26.9 * T35, -1),
+      face(3.1, 0, 30, -26.9 * T35, 1),
     ],
     course: [
-      [-9.5, 0],
-      [8.8, 7.4],
+      [-23, 0],
+      [18.5, 15.5],
     ],
   },
   { name: 'Bowl', help: 'Round, 14 m across', segments: arc(7, 14) },
@@ -76,8 +76,8 @@ export const BASINS: Basin[] = [
     name: 'Harbour',
     help: 'A pool with an opening to open water',
     segments: [
-      face(-14, 5, 2, 5, 1),
-      face(2, -5, -14, -5, 1),
+      face(-30, 5, 2, 5, 1),
+      face(2, -5, -30, -5, 1),
       face(-8, -5, -8, 5, -1),
       face(3, 5, 3, 1.6, 1, 1.2),
       face(3, -1.6, 3, -5, 1, 1.2),

@@ -58,8 +58,7 @@ const dot = (a: number[], b: number[]) =>
 
 const SPEED = 2; // steps a frame
 const DT = 0.03; // seconds of the wave field a step moves it
-const MESH = { cell: 0.1, cols: Math.round(DOMAIN / 0.1) };
-const OUTER = { cell: 0.4, cols: 250, reach: 40 }; // 100 m a side, the domain in its middle
+const MESH = { cell: 0.125, cols: Math.round(DOMAIN / 0.125) };
 
 export function createEngine(canvas: HTMLCanvasElement) {
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, depth: true, preserveDrawingBuffer: false });
@@ -395,16 +394,11 @@ export function createEngine(canvas: HTMLCanvasElement) {
     GL.uniformMatrix4fv(loc(pWater, 'uVP'), false, c.vp);
     f3(pWater, 'uEye', c.eye);
     GL.uniform4f(loc(pWater, 'uMesh'), MESH.cell, MESH.cols, 0, 0);
-    f1(pWater, 'uOuter', 0);
     f1(pWater, 'uWind', l.wind);
     f2(pWater, 'uWindDir', Math.cos((l.windDir * Math.PI) / 180), Math.sin((l.windDir * Math.PI) / 180));
     f1(pWater, 'uMirror', l.mirror);
     f1(pWater, 'uVis', l.visibility);
     GL.drawArrays(GL.TRIANGLES, 0, MESH.cols * MESH.cols * 6);
-    // past the domain a coarse level mesh carries the water on, as far as the bed (continued as its edge) lies under the sea: a channel runs to the edge of the world
-    GL.uniform4f(loc(pWater, 'uMesh'), OUTER.cell, OUTER.cols, -OUTER.reach, -OUTER.reach);
-    f1(pWater, 'uOuter', 1);
-    GL.drawArrays(GL.TRIANGLES, 0, OUTER.cols * OUTER.cols * 6);
     glCheck('draw');
   }
   /** the point of the water plane under a screen position (client pixels), metres from the middle of the world; null when the ray misses the water */
