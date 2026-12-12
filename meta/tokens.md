@@ -175,3 +175,5 @@
 | 2026-12-12 | builder | water lab: paper's names, primitive look pass, winding channels | 177,523 | 79 calls |
 | 2026-12-12 | builder | water lab: smooth bends (path pieces), primitives retune (partial) | 106,928 | 50 calls |
 | 2026-12-12 | builder | water lab: Primitives slide basin, lit white water, wave hump, cascade slope | 148,882 | 54 calls |
+| 2026-12-12 | orin | review: fillets | 34,652 | 5 calls |
+| 2026-12-12 | builder | water lab: skew, follow channels, banks as sliders | 161,850 | 83 calls |
