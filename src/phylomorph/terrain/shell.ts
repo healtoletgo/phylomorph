@@ -401,6 +401,15 @@ export function createShell(o: ShellOptions) {
     const commit = __COMMIT__
       ? link(__COMMIT__.slice(0, 7), `${REPO}/commit/${__COMMIT__}`)
       : el('span', 'built', 'unknown');
+    // the build's date is a link to its commit on GitHub, wherever it shows (Shawn); a click on it opens the commit, not the row's page
+    const builtLink = (): HTMLElement => {
+      if (!__COMMIT__) return el('span', 'built', when(page.built));
+      const a = link(when(page.built), `${REPO}/commit/${__COMMIT__}`);
+      a.classList.add('built');
+      a.title = `the commit this build is from: ${__COMMIT__.slice(0, 7)}${__DIRTY__ ? ', with edits since' : ''}`;
+      a.addEventListener('click', (e) => e.stopPropagation());
+      return a;
+    };
     const themeButtons = CHOICES.map((c) => [c, chip(c[0]?.toUpperCase() + c.slice(1), () => pick(c))] as const);
     const pick = (c: Choice) => {
       setTheme(c);
@@ -416,13 +425,13 @@ export function createShell(o: ShellOptions) {
       block('Theme', themeRow),
       block(
         'Version',
-        row('Built', el('span', 'built', when(page.built)), makeReload()),
+        row('Built', builtLink(), makeReload()),
         row('Commit', commit, ...(__DIRTY__ ? [el('span', 'built', 'and edits since')] : [])),
       ),
       block('Licence', ...words.licence),
       ...(words.debug ? [words.debug] : []),
     );
-    about.append(more('About', aboutPage, row('About', el('span', 'built', when(page.built)), makeReload())));
+    about.append(more('About', aboutPage, row('About', builtLink(), makeReload())));
     const report = el('textarea', 'report');
     report.readOnly = true;
     report.hidden = true;
