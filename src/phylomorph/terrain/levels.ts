@@ -173,6 +173,7 @@ void main() {
     reads: number[];
     uniforms: number;
     scatters: number[];
+    beds: number[];
     final: boolean;
     loc: (n: string) => WebGLUniformLocation | null;
   };
@@ -186,6 +187,7 @@ void main() {
   } | null = null;
   let reach = 0;
   let scTex = new Map<number, WebGLTexture[]>(); // a scatter's textures: its copies, its bins
+  let bedTex = new Map<number, WebGLTexture>(); // a path of beds' polylines (course.ts), by the step's number
   let key = '';
   let material = false; // the land names a material: its temporary textures carry the coverage too
   let scales: Scale[] = [];
@@ -214,8 +216,9 @@ void main() {
       for (const r of runs) gl.deleteProgram(r.prog); // the replaced programs go
       const units = gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS) as number;
       runs = c.passes.map((p) => {
-        if (p.reads.length + 2 * p.scatters.length > units) {
-          const text = `the land is too deep for this device: a pass reads ${p.reads.length} earlier passes and ${p.scatters.length} scatters (${p.reads.length + 2 * p.scatters.length} textures; the device has ${units} units)`;
+        const wanted = p.reads.length + 2 * p.scatters.length + (p.beds ?? []).length;
+        if (wanted > units) {
+          const text = `the land is too deep for this device: a pass reads ${p.reads.length} earlier passes, ${p.scatters.length} scatters and ${(p.beds ?? []).length} paths of beds (${wanted} textures; the device has ${units} units)`;
           problem(text);
           throw new Error(text);
         }
@@ -224,6 +227,7 @@ void main() {
           prog,
           reads: p.reads,
           scatters: p.scatters,
+          beds: p.beds ?? [],
           final: p.final,
           uniforms: p.uniforms,
           loc: locations(gl, prog),
@@ -240,6 +244,8 @@ void main() {
     fp.names = c.fine.names;
     for (const ts of scTex.values()) for (const t of ts) gl.deleteTexture(t);
     scTex = new Map();
+    for (const t of bedTex.values()) gl.deleteTexture(t);
+    bedTex = new Map();
     const upload = (w: number, h: number, data: Float32Array, fmt: number, base: number) => {
       const t = made(gl.createTexture(), 'texture');
       gl.bindTexture(gl.TEXTURE_2D, t);
@@ -251,11 +257,31 @@ void main() {
     };
     for (const x of c.scatters)
       scTex.set(x.n, [upload(COPY_W, 1, x.copies, gl.RGBA32F, gl.RGBA), upload(x.gx, x.gz, x.bins, gl.RG32F, gl.RG)]);
+    const maxSize = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
+    for (const x of c.beds) {
+      if (x.w > maxSize || x.h > maxSize) {
+        const text = `the beds' texture is ${x.w} x ${x.h} texels, and this device's textures are at most ${maxSize} a side`;
+        problem(text);
+        throw new Error(text);
+      }
+      gl.getError(); // clear what came before, so what follows is the upload's
+      const t = upload(x.w, x.h, x.data, gl.RGBA32F, gl.RGBA);
+      const err = gl.getError();
+      if (err !== gl.NO_ERROR) {
+        const text = `the beds' texture (${x.w} x ${x.h}, RGBA32F) could not be made: WebGL error ${err}`;
+        problem(text);
+        throw new Error(text);
+      }
+      bedTex.set(x.n, t);
+    }
     gl.useProgram(fp.prog);
     for (const [n, v] of c.uniforms) if (fp.names.includes(n)) gl.uniform1fv(fp.loc(n), v);
     runs.forEach((r) => {
       gl.useProgram(r.prog);
       for (const [n, v] of c.uniforms.slice(0, r.uniforms)) gl.uniform1fv(r.loc(n), v); // only those it declares
+      r.beds.forEach((id, i) => {
+        gl.uniform1i(r.loc(`bd_${id}`), r.reads.length + 2 * r.scatters.length + i);
+      });
       r.scatters.forEach((id, i) => {
         const x = c.scatters.find((y) => y.n === id);
         if (!x) throw new Error(`levels: a pass reads scatter ${id}, which the compiler did not make`);
@@ -320,6 +346,10 @@ void main() {
         gl.bindTexture(gl.TEXTURE_2D, tc as WebGLTexture);
         gl.activeTexture(gl.TEXTURE0 + run.reads.length + 1 + 2 * k);
         gl.bindTexture(gl.TEXTURE_2D, tb as WebGLTexture);
+      });
+      run.beds.forEach((id, k) => {
+        gl.activeTexture(gl.TEXTURE0 + run.reads.length + 2 * run.scatters.length + k);
+        gl.bindTexture(gl.TEXTURE_2D, bedTex.get(id) as WebGLTexture);
       });
       gl.uniform2f(run.loc('uOrg'), at[0], at[1]);
       gl.uniform1f(run.loc('uExt'), run.final ? ext : extp);

@@ -52,7 +52,15 @@ export type Course = {
   seed?: number;
   flare?: number;
   flareFrom?: number;
+  /** a river bed (any of these four makes the path's courses beds, pathbeds.glsl; course.ts samples each curve once): the bed's width (m) across at its first and last place (one number: the same), how far it is cut below the land at each end (m), the banks' slope (degrees, both banks), and the flow the course adds at its first end (m3/s: carried, nothing reads it yet). Where two courses are joined (an end of one at a place of the other) their banks round into one, by the widths that meet: this replaces `fillet`, and `radius`, `height`, `falloff` and `flare` are not read. A one-place course is a round pool. */
+  width?: number | readonly [number, number];
+  depth?: number | readonly [number, number];
+  slope?: number;
+  flow?: number;
 };
+/** a course is a bed when it says any of the bed's values */
+export const isBed = (c: Course): boolean =>
+  c.width !== undefined || c.depth !== undefined || c.slope !== undefined || c.flow !== undefined;
 /** the uniform vectors a step may take of the 224 a WebGL2 fragment shader is guaranteed (its other uniforms take the rest): a path's courses are blocks of 28 after 16 */
 export const UNIFORM_VECTORS = 200;
 /** the most courses a path joins, from the uniform budget */
@@ -65,7 +73,7 @@ export const mixesCourses = (x: unknown): boolean =>
   Array.isArray(x) && !isCourses(x) && (x as unknown[]).some((c) => Array.isArray((c as Course | null)?.points));
 export type Param = Num | Choice | Points;
 
-const num = <N extends string>(
+export const num = <N extends string>(
   n: N,
   label: string,
   def: number,
@@ -74,7 +82,7 @@ const num = <N extends string>(
   step: number,
   polar?: 'ring' | 'sector',
 ): Num<N> => ({ kind: 'num', n, label, def, min, max, step, ...(polar ? { polar } : {}) });
-const metres = <N extends string>(
+export const metres = <N extends string>(
   n: N,
   label: string,
   def: number,

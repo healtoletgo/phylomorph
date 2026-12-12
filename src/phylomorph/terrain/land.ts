@@ -4,10 +4,12 @@
 
 import cells from './cells.glsl';
 import cone from './cone.glsl';
+import { BED_VERTS, type Bed, bedsOf, MAX_BEDS } from './course.ts';
 import flat from './flat.glsl';
 import island from './island.glsl';
 import {
   type Course,
+  isBed,
   isCourses,
   isMaterial,
   isRange,
@@ -27,13 +29,23 @@ import {
 import { rngOf } from './math.ts';
 import noise from './noise.glsl';
 import path from './path.glsl';
+import pathbeds from './pathbeds.glsl';
 import pathcourses from './pathcourses.glsl';
 import resolved from './resolved.glsl';
 import { MAX_ROUTE, ROUTES, routeKey } from './route.ts';
 import { bin, centres, SCATTER_CAP, type Scatter, VARIANTS } from './scatter.ts';
 
 /** uniforms: how many of the land's uniforms (from the first) this pass declares, and so is given */
-export type Pass = { glsl: string; reads: number[]; final: boolean; scatters: number[]; uniforms: number };
+export type Pass = {
+  glsl: string;
+  reads: number[];
+  final: boolean;
+  scatters: number[];
+  beds?: number[];
+  uniforms: number;
+};
+/** a path of beds' polylines (course.ts) as the texture its shader reads: one row a course, one texel a vertex (x, z, width, depth) */
+export type BedTexture = { n: number; w: number; h: number; data: Float32Array };
 /** a land as passes in order (the last is the land itself; the others bake a texture the later ones read); reach: metres a neighbourhood step looks to the side */
 export type Compiled = {
   passes: Pass[];
@@ -41,6 +53,8 @@ export type Compiled = {
   notes: string[];
   reach: number;
   scatters: Scatter[];
+  /** the beds' textures, one a path of beds */
+  beds: BedTexture[];
   /** each blur and ball (the step, its metres): a level whose texel is wider widens it to the texel */
   scales: Scale[];
   /** the fine levels' program: `land(xz)` is the land's tail, its octaves a sample `footprint` wide shows and one `footprintAbove` wide did not; `names` the land's uniforms it declares */
@@ -62,7 +76,7 @@ const usesMaterial = (land: Land): boolean =>
 
 /** how many straight pieces a path's span between two places is drawn in (Terrain's 10; the water lab asks for finer, so its bends are smooth) */
 let pathPieces = 10;
-const SOURCES: Record<string, string> = { cells, cone, flat, island, noise, path, pathcourses };
+const SOURCES: Record<string, string> = { cells, cone, flat, island, noise, path, pathbeds, pathcourses };
 // what the shared pieces of a step file read (the page's own prelude, as constants: a bake is over metres, its footprint is one texel of them)
 export const PRELUDE = `${resolved}// relief: the slope variance (m/m squared) the octaves a sample leaves out stand for. gRelief gathers it over one place (gXZ, the place being baked: a tap at another place adds none);
 // a source sets gR for its own evaluation; gMax is how many octaves of a band a fragment may add (the governor's)
@@ -104,7 +118,12 @@ function drawRanges(st: Step, idx: number, salt = 0): Step {
 // one copy of a source file: functions and uniforms renamed with the instance's number
 function instance(op: string, n: number): string {
   const text = SOURCES[op] ?? '';
-  let out = text.replaceAll('PATH_PIECES', String(pathPieces)).replaceAll('MAX_COURSES', String(MAX_COURSES));
+  let out = text
+    .replaceAll('PATH_PIECES', String(pathPieces))
+    .replaceAll('MAX_COURSES', String(MAX_COURSES))
+    .replaceAll('BED_VERTS', String(BED_VERTS))
+    .replaceAll('MAX_BEDS', String(MAX_BEDS))
+    .replaceAll('BEDS', `bd_${n}`);
   for (const f of definedIn(text)) out = out.replace(new RegExp(`\\b${f}\\b`, 'g'), `${f}_${n}`);
   return `#define uV u_${n}\n#define uSeed u_${n}[10]\n${out}\n#undef uV\n#undef uSeed\nfloat src_${n}(vec2 xz) { vec4 c = vec4(0.0); gR = 0.0; mainImage_${n}(c, xz * 0.5 + 0.5); if (xz == gXZ) gRelief += gR; return c.x; }\n`;
 }
@@ -206,6 +225,7 @@ export function compile(land: Land, texel = 1000 / 1024, pieces = 10): Compiled 
   const tailPieces: { f: string; test?: string }[] = [];
   const noises: { n: number; op: string; scale: number; finest: number; seed: number }[] = []; // every noise or cells source made
   const scatters: Scatter[] = [];
+  const bedTextures: BedTexture[] = [];
   const note = (s: string) => {
     if (!notes.includes(s)) notes.push(s);
   };
@@ -231,15 +251,61 @@ export function compile(land: Land, texel = 1000 / 1024, pieces = 10): Compiled 
         'path: it follows the low ground of a land, but no course was found for it (needs the GPU): drawn as the smooth curve through its places',
       );
     const courses = st.op === 'path' ? valueAt(st, 'points') : undefined;
+    const bedsPath = isCourses(courses) && courses.some(isBed);
     const v: number[] = new Array(
-      isCourses(courses)
-        ? 16 + 28 * MAX_COURSES
-        : route
-          ? 2 * MAX_ROUTE + 16
-          : op?.group === 'source' && st.op === 'path'
-            ? 2 * MAX_POINTS + 16
-            : 16,
+      bedsPath
+        ? 16 + 8 * MAX_BEDS
+        : isCourses(courses)
+          ? 16 + 28 * MAX_COURSES
+          : route
+            ? 2 * MAX_ROUTE + 16
+            : op?.group === 'source' && st.op === 'path'
+              ? 2 * MAX_POINTS + 16
+              : 16,
     ).fill(0);
+    if (bedsPath) {
+      // a path of beds: course.ts samples each course once; the polylines are a texture (bd_N), the uniforms a block of 8 a course (pathbeds.glsl)
+      if (followed) note('path: beds do not follow the low ground of a land (`with`): drawn as their own curves');
+      if (courses.length > MAX_BEDS)
+        note(
+          `path: ${courses.length} courses, at most ${MAX_BEDS} beds are joined: only the first ${MAX_BEDS} are used`,
+        );
+      const plain = courses.filter((c) => !isBed(c)).length;
+      if (plain > 0)
+        note(
+          `path: ${plain} of ${courses.length} courses say no width, depth, slope or flow, while others do: all are read as beds, with the bed's own defaults for what they leave out`,
+        );
+      courses.forEach((c, k) => {
+        const ignored = (['radius', 'height', 'falloff', 'flare', 'flareFrom'] as const).filter(
+          (q) => c[q] !== undefined,
+        );
+        if (ignored.length) note(`path: course ${k + 1} is a bed: ${ignored.join(', ')} are not read`);
+        if (c.points.length > 8)
+          note(`path: course ${k + 1} holds ${c.points.length} places, only the first 8 are used`);
+        if (c.points.length < 1) note(`path: course ${k + 1} holds no place: it is left out`);
+      });
+      const seedIn = num(st.seed, 0, `${st.op}: seed`);
+      const beds: Bed[] = bedsOf(
+        courses.filter((c) => c.points.length >= 1),
+        (c) => (c.seed === undefined ? seedIn : num(c.seed, 0, 'path: course seed')),
+        note,
+      );
+      const data = new Float32Array(4 * BED_VERTS * MAX_BEDS);
+      beds.forEach((bd, k) => {
+        v[16 + 8 * k] = bd.verts.length;
+        v[17 + 8 * k] = bd.fall;
+        v[18 + 8 * k] = bd.joined;
+        v[19 + 8 * k] = bd.flow;
+        bd.verts.forEach((q, i) => {
+          data.set([q.x, q.z, q.w, q.d], 4 * (k * BED_VERTS + i));
+        });
+      });
+      v[12] = beds.length;
+      v[10] = seedIn;
+      bedTextures.push({ n, w: BED_VERTS, h: MAX_BEDS, data });
+      uniforms.push([`u_${n}`, v]);
+      return [`u_${n}`, String(n)];
+    }
     if (isCourses(courses)) {
       // a path of courses: a block of 28 each (path.glsl); the step's own values are what a course leaves out
       if (followed) note('path: courses do not follow the low ground of a land (`with`): drawn as their own curves');
@@ -394,7 +460,13 @@ export function compile(land: Land, texel = 1000 / 1024, pieces = 10): Compiled 
       if (k > 0 && !(st.op === 'multiply' && mask)) bandOk = false;
       if (g === 'source' && k === 0) {
         const [u, n] = uniformsOf(st);
-        fns.push(instance(isCourses(valueAt(st, 'points')) && st.op === 'path' ? 'pathcourses' : st.op, Number(n)));
+        const pts = valueAt(st, 'points');
+        fns.push(
+          instance(
+            st.op === 'path' && isCourses(pts) ? (pts.some(isBed) ? 'pathbeds' : 'pathcourses') : st.op,
+            Number(n),
+          ),
+        );
         body.push(`h = src_${n}(xz);`);
         if (st.op === 'noise' || st.op === 'cells') {
           bandNoise = Number(n);
@@ -755,9 +827,11 @@ export function compile(land: Land, texel = 1000 / 1024, pieces = 10): Compiled 
     const code = `${reachable(fns.slice(0, m.nfns), m.entry).join('\n')}\nfloat land(vec2 xz) { return ${m.entry}(xz); }\n`;
     const reads = [...new Set([...code.matchAll(/\bTH?_(\d+)\(/g)].map((x) => Number(x[1])))].filter((x) => x < i);
     const used = scatters.filter((x) => code.includes(`sc_${x.n}(`));
+    const bedsUsed = bedTextures.filter((x) => new RegExp(`\\bbd_${x.n}\\b`).test(code));
     const scs = used.map(
       (x) => `uniform sampler2D sct_${x.n}, scb_${x.n}; uniform vec4 uSc_${x.n}; uniform vec2 uScG_${x.n};`,
     );
+    for (const x of bedsUsed) scs.push(`uniform highp sampler2D bd_${x.n};`);
     const samplers = reads.map(
       (r) =>
         `uniform sampler2D t_${r}; float TH_${r}(vec2 xz) { return texture(t_${r}, (xz - uTF.xy) / uTF.z + 0.5).x; }
@@ -772,8 +846,9 @@ float T_${r}(vec2 xz) { vec2 t = texture(t_${r}, (xz - uTF.xy) / uTF.z + 0.5).xy
       reads,
       final: i === last,
       scatters: used.map((x) => x.n),
+      ...(bedsUsed.length ? { beds: bedsUsed.map((x) => x.n) } : {}),
       uniforms: m.nuni,
     };
   });
-  return { passes, uniforms, notes, reach, scatters, scales, fine: finePass(), material: mat };
+  return { passes, uniforms, notes, reach, scatters, beds: bedTextures, scales, fine: finePass(), material: mat };
 }
