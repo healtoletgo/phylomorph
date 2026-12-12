@@ -615,6 +615,11 @@ const vnoiseM = (x: number, y: number): number => {
   return m(m(hashM(ix, iy), hashM(ix + 1, iy), sx), m(hashM(ix, iy + 1), hashM(ix + 1, iy + 1), sx), sy);
 };
 /** the point of channel `c`'s centre line `u` (0 the middle, 1 ARM m out): path.glsl's wander, sideways by amplitude x sin(pi u) x noise */
+/** channel `c`'s centre line (m from the middle), middle to the world's edge, as it is drawn: its wander, bends included */
+export function channelLine(c: Channel, n = 64): [number, number][] {
+  const reach = 25 / ARM; // the world's edge (25 m) as a fraction of the arm
+  return Array.from({ length: n + 1 }, (_, i) => channelPoint(c, (i / n) * reach));
+}
 function channelPoint(c: Channel, u: number): [number, number] {
   const a = (c.angle * Math.PI) / 180;
   const w = wanderOf(c);

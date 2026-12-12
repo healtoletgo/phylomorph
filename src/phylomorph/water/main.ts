@@ -32,6 +32,7 @@ import {
   CHANNEL_PRESETS,
   type Channel,
   channelAt,
+  channelLine,
   channelsIn,
   channelsLand,
   DEFAULT_FILLET,
@@ -1846,6 +1847,7 @@ function pickAt(px: number, py: number): Pick | null {
   };
   let near: { t: Thing; h?: Handle } | null = null;
   let nd = Infinity;
+  let chosenBank = -1;
   for (const t of allThings()) {
     const s = shapeOf(t);
     // the selection's grips win a near tie (6 px): only they drag, so a grab beside the selection should reach them, not a hovered neighbour's
@@ -1878,6 +1880,18 @@ function pickAt(px: number, py: number): Pick | null {
       near = s.grab ? { t, h: s.grab } : { t };
     }
   }
+  // a channel's centre line is a grab line too, with the handles: on it, the channel is picked even where water things cover it (Shawn)
+  const lines = channelsIn(config.land);
+  if (lines)
+    lines.forEach((c, j) => {
+      const d = toLine(channelLine(c));
+      if (d < 6 && d + 3 < nd) {
+        nd = d + 3;
+        near = null;
+        chosenBank = j;
+      }
+    });
+  if (chosenBank >= 0 && !near) return { bank: chosenBank };
   if (near) return near;
   const hit = engine.hit(px, py);
   if (!hit) return null;
@@ -1910,6 +1924,14 @@ function pickAt(px: number, py: number): Pick | null {
   const k = nearestSegment(b, wx, wz);
   const sg = b.segments[k];
   return sg && toSegment(wx, wz, sg.a, sg.b) <= 1.5 ? { bank: k } : null;
+}
+/** a bank's line to draw: a channel's centre line as it runs (bends included), or another basin's bank face */
+function bankLine(k: number): [number, number][] | undefined {
+  const chs = channelsIn(config.land);
+  const c = chs?.[k];
+  if (c) return channelLine(c);
+  const s = basinNow()?.segments[k];
+  return s ? [s.a, s.b] : undefined;
 }
 /** click on a pick: its detail page opens (a thing is selected and gets its grips; a bank shows its section in Basin) */
 function openPick(p: Pick): void {
@@ -2004,13 +2026,13 @@ function drawSelection(): void {
       for (const hd of s.handles) dot(hd, a, 0.8 * (1 + 0.7 * swell), !!hovered.h && sameGrip(hd, hovered.h));
     } else {
       const a = preselectAlpha(performance.now());
-      const s = basinNow()?.segments[hovered.bank];
-      if (s) stroke([s.a, s.b], a, 3 * (1 + 2 * ((a - 0.55) / 0.45)));
+      const bl = bankLine(hovered.bank);
+      if (bl) stroke(bl, a, 3 * (1 + 2 * ((a - 0.55) / 0.45)));
     }
   }
   if (selectedBank >= 0) {
-    const s = basinNow()?.segments[selectedBank];
-    if (s) stroke([s.a, s.b], 0.9, 3);
+    const bl = bankLine(selectedBank);
+    if (bl) stroke(bl, 0.9, 3);
   }
   const shown = selected ?? preview;
   if (shown) {
