@@ -14,7 +14,8 @@ type WorldPart = { sea: number; flow: number; course: [number, number][] | undef
 export function currentOf(bed: Float32Array, w: WorldPart): Current {
   const N = COARSE;
   const B = GRID / N;
-  if (!Number.isInteger(B)) throw new Error(`the current's grid (${N}) does not divide the wave field's (${GRID}): ${B} texels a cell`);
+  if (!Number.isInteger(B))
+    throw new Error(`the current's grid (${N}) does not divide the wave field's (${GRID}): ${B} texels a cell`);
   const h = DOMAIN / N;
   const out = new Float32Array(N * N * 4);
   const notes: string[] = [];
