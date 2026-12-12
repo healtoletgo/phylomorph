@@ -199,7 +199,7 @@ void main() {
   vec3 rl = vec3(r.x, r.y, -r.z); // the land's -Z is the library's +Z
   // what the pixel cannot see of the waves (`lost`, a slope variance) spreads its reflection: the reflected ray's angular spread (about twice the slope's, less at a grazing view),
   // read as the sky cube's mip (a texel of the 128 px face is 0.0123 rad) and as the width of the sun's lobe; far water goes to a soft sheen, not a shimmer
-  float angSd = 2.0 * sqrt(lost) * (0.2 + 0.8 * v.y);
+  float angSd = 1.0 * sqrt(lost) * (0.2 + 0.8 * v.y);
   float lod = clamp(log2(max(angSd / 0.01227, 1.0)), 0.0, 4.0); // (a clouds' edge is a few degrees: the mip is the spread's own, never wider)
   vec3 mir = pow(textureLod(uCube, rl, lod).rgb, vec3(2.2)) + stars(rl, max(uPx, angSd));
   float land = 0.0; // how much of the reflection is the land (the mirror's cover): it hides the sky's sun and stars
@@ -237,7 +237,7 @@ void main() {
   }
   float cosT = clamp(dot(v, normalize(vec3(-0.15 * slope.x, 1.0, -0.15 * slope.y))), 0.0, 1.0); // (the macro tilt: the Fresnel of the whole reflection, not of every facet: a grazing view swings from dim to bright with each ripple's tilt otherwise)
   float f1 = 1.0 - cosT, f2 = f1 * f1;
-  float fres = 0.02 + (0.98 - 0.4 * clamp(3.0 * angSd, 0.0, 1.0)) * f2 * sqrt(f1); // rougher water reflects a little less at the grazing angle (shadowing)
+  float fres = 0.06 + (0.94 - 0.3 * clamp(3.0 * angSd, 0.0, 1.0)) * sqrt(f1) * (0.5 + 0.5 * f1); // rougher water reflects a little less at the grazing angle (shadowing)
   // The water's light: Beer-Lambert per channel. a (1/m) at red, green and blue (about 630, 550, 460 nm): pure water's absorption (Pope and Fry 1997: 0.30, 0.0565, 0.0105; 600 nm 0.222, 650 nm 0.340)
   // plus the dissolved and suspended matter of a clear meadow river (0.02, 0.03, 0.05, taking the blue first), and bb (1/m) the backscatter of its sediment, which gives the green-turquoise body.
   // Seen from above, an optically deep water returns R = 0.33 bb / (a + bb) of the light (Gordon), here as a reflectance of the light that falls on it (the sun the clouds let through, and the sky).

@@ -21,7 +21,7 @@ export const TIERS: Knobs[] = [
   { dpr: 2, sky: 0.65, fall: 1, rays: true, aurora: 24, grass: 0.85, water: 0.85, mirror: 0.35 },
   { dpr: 1.5, sky: 0.55, fall: 1, rays: true, aurora: 16, grass: 0.7, water: 0.7, mirror: 0.35 },
   { dpr: 1.25, sky: 0.45, fall: 0.5, rays: false, aurora: 12, grass: 0.55, water: 0.5, mirror: 0.25 },
-  { dpr: 1, sky: 0.35, fall: 0.25, rays: false, aurora: 12, grass: 0.4, water: 0.3, mirror: 0 },
+  { dpr: 1, sky: 0.35, fall: 0.25, rays: false, aurora: 12, grass: 0.4, water: 0.3, mirror: 0.25 },
 ];
 /** the tier that was tier 0 before the two sharper ones were added: pictures that must not change (terrain-same) pin it */
 export const REFERENCE_TIER = 2;

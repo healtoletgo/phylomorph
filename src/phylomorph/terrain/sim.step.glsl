@@ -18,8 +18,8 @@ uniform int uN, uStep, uPass; // texels a side; the step's number (from the cloc
 uniform float uCurrent; // the current's speed, m/s (the boils' share of the drops)
 out vec4 o;
 
-const float G = 9.81, DMAX = 2.5, WALL = 0.03, MANN = 0.035, VMAX = 9.0;
-const int NDROP = 24;
+const float G = 9.81, DMAX = 2.5, WALL = 0.03, MANN = 0.035, MANND = 0.022, VMAX = 9.0; // (the bed drags less than the body force assumes: the flow runs past the current setting, rough)
+const int NDROP = 32;
 
 uint pcg(uint v) { uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
 float rnd(uint a, uint b) { return float(pcg(a * 2654435761u ^ pcg(b + 0x9e3779b9u))) * (1.0 / 4294967296.0); }
@@ -44,6 +44,9 @@ float bil(vec2 q, int comp, out float lo, out float hi) {
   hi = max(max(a, c), max(d, e));
   return mix(mix(a, c, f.x), mix(d, e, f.x), f.y);
 }
+// the curl of the flow at a cell's centre (1/s), from the faces' velocities about it
+vec2 cellVel(ivec2 p) { return vec2(0.5 * (S(p - ivec2(1, 0)).y + S(p).y), 0.5 * (S(p - ivec2(0, 1)).z + S(p).z)); }
+float omega(ivec2 p) { return (cellVel(p + ivec2(1, 0)).y - cellVel(p - ivec2(1, 0)).y - cellVel(p + ivec2(0, 1)).x + cellVel(p - ivec2(0, 1)).x) / (2.0 * uTexel); }
 // positions are in texels from the window's corner: a cell's centre is at (i + 0.5, j + 0.5), its east face at (i + 1, j + 0.5), its north face at (i + 0.5, j + 1)
 float bilU(vec2 pos, out float lo, out float hi) { return bil(pos - vec2(1.0, 0.5), 1, lo, hi); }
 float bilW(vec2 pos, out float lo, out float hi) { return bil(pos - vec2(0.5, 1.0), 2, lo, hi); }
@@ -71,7 +74,7 @@ bool drop(int i, vec2 here, int nd, float U, out float q, out float chop, out fl
   float rain = uRain > 0.0 && u3 < uRain ? 0.012 * uRain : 0.0;
   chop = (wind + rain) * k * amp * sg;
   float spd = length(T(ivec2(c)).yz); // a current throws boils of its own, more the faster it runs
-  boil = smoothstep(0.2, 1.5, spd) * min(spd, 6.0) / 6.0 * (rnd(st, id + 4u) < 0.55 ? 1.0 : 0.0) * (0.5 + 0.8 * rnd(st, id + 7u)) * k;
+  boil = smoothstep(0.1, 0.9, spd) * min(spd, 6.0) / 3.0 * (rnd(st, id + 4u) < 0.8 ? 1.0 : 0.0) * (0.5 + 0.8 * rnd(st, id + 7u)) * k;
   float l = sqrt(r2);
   q = 0.5 + 0.5 * cos(3.14159265 * l / rad); // 1 at the centre, 0 at the rim
   dir = l > 1e-4 ? d / l : vec2(0.0);
@@ -83,7 +86,7 @@ void main() {
   ivec2 ex = ivec2(1, 0), ey = ivec2(0, 1);
   float dC = D(p);
   float U = 33.0 * pow(max(uWind, 0.0), 1.25);
-  int nd = int(6.0 + 12.0 * clamp(U / 30.0, 0.0, 1.0) + 6.0 * clamp(uCurrent / 5.0, 0.0, 1.0));
+  int nd = int(6.0 + 12.0 * clamp(U / 30.0, 0.0, 1.0) + 14.0 * clamp(uCurrent / 5.0, 0.0, 1.0));
   vec2 e = min(vec2(p), vec2(uN - 1) - vec2(p));
   float edge = 1.0 - smoothstep(0.0, 14.0, min(e.x, e.y)); // the window's edge band
 
@@ -134,6 +137,18 @@ void main() {
     float rel = 1.0 - exp(-uDt * 4.0 * edge);
     u += (tU.x - u) * rel;
     w += (tW.y - w) * rel;
+    // vorticity confinement (Fedkiw et al.): the curl's strength is pushed back toward its own peaks, so an eddy keeps spinning and a shear layer rolls up
+    {
+      float wc = omega(p), wxp = abs(omega(p + ex)), wxm = abs(omega(p - ex)), wyp = abs(omega(p + ey)), wym = abs(omega(p - ey));
+      vec2 gr = 0.5 * vec2(wxp - wxm, wyp - wym);
+      float gl = length(gr);
+      if (gl > 1e-4) {
+        vec2 Nn = gr / gl;
+        vec2 fc = 6.0 * uTexel * wc * vec2(Nn.y, -Nn.x);
+        u += uDt * fc.x;
+        w += uDt * fc.y;
+      }
+    }
     // the wind's stress: downwind, in its gusts
     vec2 here = uWin + (vec2(p) + 0.5) * uTexel;
     float gust = windGust(here, vec2(0.0));
@@ -144,21 +159,21 @@ void main() {
     for (int i = 0; i < NDROP; i++) {
       if (i >= nd) break;
       float q, chop, boil; vec2 dir;
-      if (drop(i, posU, nd, U, q, chop, boil, dir)) u += 0.03 * boil * q * dir.x;
-      if (drop(i, posW, nd, U, q, chop, boil, dir)) w += 0.03 * boil * q * dir.y;
+      if (drop(i, posU, nd, U, q, chop, boil, dir)) u += 0.09 * boil * q * dir.x;
+      if (drop(i, posW, nd, U, q, chop, boil, dir)) w += 0.09 * boil * q * dir.y;
     }
     // the bed (Manning, n = 0.03: the shallows hold the water back) and a wall's side (the flow slows beside it, which is the shear that sheds its eddies)
     float dU = max(0.5 * (dC + dE), 0.1), dW = max(0.5 * (dC + dN), 0.1);
     float speed = length(vec2(u, w));
-    u /= 1.0 + uDt * 9.81 * MANN * MANN * speed / pow(dU, 1.3333);
-    w /= 1.0 + uDt * 9.81 * MANN * MANN * speed / pow(dW, 1.3333);
+    u /= 1.0 + uDt * 9.81 * MANND * MANND * speed / pow(dU, 1.3333);
+    w /= 1.0 + uDt * 9.81 * MANND * MANND * speed / pow(dW, 1.3333);
     float sideU = (dry(p + ey) ? 1.0 : 0.0) + (dry(p - ey) ? 1.0 : 0.0) + (dry(p + ex + ey) ? 1.0 : 0.0) + (dry(p + ex - ey) ? 1.0 : 0.0);
     float sideW = (dry(p + ex) ? 1.0 : 0.0) + (dry(p - ex) ? 1.0 : 0.0) + (dry(p + ex + ey) ? 1.0 : 0.0) + (dry(p - ex + ey) ? 1.0 : 0.0);
-    u *= exp(-uDt * (0.025 + 0.25 * sideU));
-    w *= exp(-uDt * (0.025 + 0.25 * sideW));
+    u *= exp(-uDt * (0.01 + 0.1 * sideU));
+    w *= exp(-uDt * (0.01 + 0.1 * sideW));
     // a shock: where the flow converges (-div > 0) the water is smoothed over a few texels (von Neumann and Richtmyer's artificial viscosity, nu = texel^2 |div|), so a hydraulic jump stands as a smooth front
     // and not a one-texel cliff; nothing where the flow spreads
-    float cmp = max(-((S(p).y - S(p - ex).y) + (S(p).z - S(p - ey).z)) / uTexel, 0.0);
+    float cmp = max(-((S(p).y - S(p - ex).y) + (S(p).z - S(p - ey).z)) / uTexel - 1.2, 0.0); // (only a real compression)
     float av = min(0.5, 16.0 * uDt * cmp);
     vec2 uN4 = vec2(S(p + ex).y + S(p - ex).y + S(p + ey).y + S(p - ey).y, S(p + ex).z + S(p - ex).z + S(p + ey).z + S(p - ey).z);
     u += av * (0.25 * uN4.x - s0.y) * (dE >= WALL ? 1.0 : 0.0);
@@ -168,8 +183,8 @@ void main() {
     w /= 1.0 + uDt * 1.5 * cmp;
     // a wave that grows steep breaks and loses its energy
     float gx = abs(hE - hC) / uTexel, gz = abs(hN - hC) / uTexel;
-    u *= 1.0 - 0.15 * smoothstep(0.25, 0.6, gx) * (uDt * 60.0);
-    w *= 1.0 - 0.15 * smoothstep(0.25, 0.6, gz) * (uDt * 60.0);
+    u *= 1.0 - 0.15 * smoothstep(0.45, 0.9, gx) * (uDt * 60.0);
+    w *= 1.0 - 0.15 * smoothstep(0.45, 0.9, gz) * (uDt * 60.0);
     o = vec4(hC, clamp(u, -VMAX, VMAX), clamp(w, -VMAX, VMAX), 0.0);
     return;
   }
@@ -177,10 +192,10 @@ void main() {
   // pass 1: the heights, from the velocities pass 0 made
   vec4 s = texelFetch(uS, p, 0);
   if (dC < WALL) { // land: the mean height of the water beside it
-    float sum = 0.0, cnt = 0.0;
+    float sum = -9.0, cnt = 0.0;
     ivec2 nb[4] = ivec2[4](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
-    for (int i = 0; i < 4; i++) if (!dry(p + nb[i]) && inside(p + nb[i])) { sum += texelFetch(uS, p + nb[i], 0).x; cnt += 1.0; }
-    o = vec4(cnt > 0.0 ? sum / cnt : 0.0, 0.0, 0.0, 0.0);
+    for (int i = 0; i < 4; i++) if (!dry(p + nb[i]) && inside(p + nb[i])) { sum = max(sum, texelFetch(uS, p + nb[i], 0).x); cnt += 1.0; }
+    o = vec4(cnt > 0.0 ? sum : 0.0, 0.0, 0.0, 0.0); // (the crest beside it: the water line runs up on a bank)
     return;
   }
   float hC = s.x;
@@ -207,15 +222,15 @@ void main() {
   for (int i = 0; i < NDROP; i++) {
     if (i >= nd) break;
     float q, chop, boil; vec2 dir;
-    if (drop(i, here, nd, U, q, chop, boil, dir)) h += q * (chop + 0.004 * boil);
+    if (drop(i, here, nd, U, q, chop, boil, dir)) h += q * (chop + 0.012 * boil);
   }
-  h *= exp(-uDt * 2.2) * (1.0 - 0.08 * edge * uDt * 60.0); // the waves die away (the flow does not) and leave at the window's edge
+  h *= exp(-uDt * 1.1) * (1.0 - 0.08 * edge * uDt * 60.0); // the waves die away (the flow does not) and leave at the window's edge
   // the same smoothing on the surface where the flow converges (the jump's front spreads over a few texels)
-  float cmp = max(-((uE - uW) + (wN - wS)) / uTexel, 0.0);
+  float cmp = max(-((uE - uW) + (wN - wS)) / uTexel - 1.2, 0.0);
   float av = min(0.6, 24.0 * uDt * cmp);
   float hs = (dE >= WALL ? hE : hC) + (dWt >= WALL ? hWt : hC) + (dN >= WALL ? hN : hC) + (dSt >= WALL ? hSt : hC);
   h += av * (0.25 * hs - hC);
-  float lim = 0.25 + 0.3 * min(dC, 1.0);
+  float lim = 0.45 + 0.5 * min(dC, 1.0);
   h = clamp(h, -0.7 * min(dC, DMAX), lim);
   o = vec4(h, s.y, s.z, h >= lim - 1e-4 ? 1.0 : 0.0);
 }

@@ -66,6 +66,7 @@ void main() {
   // the sea is the same rings at its level, lowered by the same curve and raised by the long waves near the eye (waves.glsl): the water line moves
   float share;
   float rise = simRise(vXZ, share);
+  rise *= 1.0 + 3.0 * (1.0 - smoothstep(0.05, 0.6, abs(aH - uSea))); // at a bank the water line runs up and drains back, several times the wave's height
   float h = uSea + mix(waterRise(vXZ, 0.035 * r, uSea - aH), rise, share);
 #else
   float h = aH;
