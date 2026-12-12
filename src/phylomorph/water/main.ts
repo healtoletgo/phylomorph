@@ -1529,7 +1529,19 @@ function formOf(t: Thing): HTMLElement {
     changed(['water', 'objects'], { land: 'o' in t, current: true });
     lists();
   };
-  f.append(row('Place', placeBtn, remove));
+  const dup = el('button', 'btn', 'Duplicate');
+  dup.type = 'button';
+  dup.onclick = () => {
+    // a new placement of an identical copy: it follows the pointer and a click puts it down, as Add does
+    cancelAdd();
+    select(null);
+    openSync = null;
+    armed = null;
+    adding = { group: 'copy', of: t };
+    shell.shut();
+    notice('hint', 'Click the water to place the copy', { ms: 4000 });
+  };
+  f.append(row('Place', placeBtn, dup, remove));
   const sync = () => {
     for (const s of syncs) s();
   };
@@ -1572,7 +1584,11 @@ function lists(): void {
 lists();
 
 // ---- Add: the catalog (Terrain's picker), then a click on the water places the thing
-type Adding = { group: 'water'; preset: WaterPreset } | { group: 'object'; kind: ObjectPreset };
+/** what a placement makes: a new preset from Add, or a copy of a thing (Duplicate on its page) */
+type Adding =
+  | { group: 'water'; preset: WaterPreset }
+  | { group: 'object'; kind: ObjectPreset }
+  | { group: 'copy'; of: Thing };
 let adding: Adding | null = null;
 const openAdd = () => {
   openPresets({
@@ -1611,6 +1627,12 @@ addBtn.onclick = openAdd;
 document.body.append(addBtn);
 /** the thing being added, as it would be at a place of the water (not yet in the lab) */
 function made(a: Adding, x: number, z: number): Thing {
+  if (a.group === 'copy') {
+    // an identical copy (every number, a wave's direction too), moved to the place
+    const t: Thing = 'w' in a.of ? { w: structuredClone(a.of.w) } : { o: structuredClone(a.of.o) };
+    setSpot(t, x, z);
+    return t;
+  }
   const distance = Math.min(DOMAIN / 2, round(Math.hypot(x, z), 2));
   const angle = round(((Math.atan2(z, x) * 180) / Math.PI + 360) % 360, 1);
   if (a.group === 'water') {
