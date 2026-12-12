@@ -2026,7 +2026,7 @@ function pickAt(px: number, py: number): Pick | null {
       near = s.grab ? { t, h: s.grab } : { t };
     }
   }
-  // a channel's centre line is a grab line too, with the handles: on it, the channel is picked even where water things cover it (Shawn)
+  // a channel's centre line is a grab line too, with the handles: on it, the channel is picked even where water features cover it (Shawn)
   const lines = channelsIn(config.land);
   if (lines)
     lines.forEach((c, j) => {

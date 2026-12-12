@@ -192,3 +192,5 @@
 | 2026-12-12 | builder | the person casts a shadow (capsule and head, soft edge) | 62,202 | 20 calls |
 | 2026-12-12 | builder | the person's real shadow (shadow map) and reflection (mirrored pass) | 96,497 | 49 calls |
 | 2026-12-12 | builder | selection outlines follow the traced shoreline; channel centre line; bowl centre dot | 84,435 | 38 calls |
+| 2026-12-12 | Explore | water lab technical audit (read-only) | 144,911 | 26 calls |
+| 2026-12-12 | orin | review: water lab rewrite proposal | 50,874 | 9 calls |

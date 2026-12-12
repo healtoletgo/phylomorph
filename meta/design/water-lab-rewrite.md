@@ -10,7 +10,7 @@ It is a proposal. Nothing in it is built.
 
 ## What is good, and stays
 
-- **The water things.** The paper's vocabulary (calm, turbulent, ripple, wave, cascade, whirlpool) plus wavemaker and boil, as stamps that drive the simulation, with the mean/over fold. Shawn is happy with them.
+- **The water features.** The paper's vocabulary (calm, turbulent, ripple, wave, cascade, whirlpool) plus wavemaker and boil, as stamps that drive the simulation, with the mean/over fold. Shawn is happy with them.
 - **Selection.** One pick (most specific wins), hover preselection with a pulse, the selection's handles only, Duplicate, placement preview, and shoreline outlines.
 - **The page.** The sheet shell shared with Terrain, the compass, tilt and time strip, the person, and the address as the whole scene.
 - **The physics:** waves that propagate, reflect, diffract and break; wind and swell forcing; Calm as damping.
@@ -22,7 +22,7 @@ It is a proposal. Nothing in it is built.
 | Family | What it is | Placed as |
 |---|---|---|
 | **Beds** | land carved to hold water: rivers, pools, the sea | curves you draw (and one sea) |
-| **Water things** | behaviours that drive the water: stamps, wavemakers | discs and lines you place |
+| **Water features** | behaviours that drive the water: stamps, wavemakers | discs and lines you place |
 | **Objects** | land raised in or by the water: rocks, posts, breakwaters | shapes you place |
 
 Today the beds are three different mechanisms:
@@ -75,9 +75,9 @@ A river whose surface descends needs per-reach water levels. Its first form is t
 - Downstream reaches carry the sum. A confluence adds its arms. Outflow leaves at downstream edge ends, at the sea, or at sinks.
 - Today there is one global Flow plus In and Out chips on channels. Those go.
 
-### Water things: fewer, more uniform settings
+### Water features: fewer, more uniform settings
 
-Every water thing has the same first block:
+Every water feature has the same first block:
 - **Place** (drag);
 - **Radius** (or Length, for a line);
 - **Strength**: the one "how much" of each kind.
@@ -139,7 +139,7 @@ Objects are unchanged in idea: rock (above or under the water, set by its height
   - New: reach, sea, coast, tide, spring, join, strength, size.
   - Reused: width, depth, slope, roughness, flow, swell.
   - Removed: basin (as a kind; "starting scene" for presets), channel (as a kind), course, fillet, flare, flareFrom, inflow/outflow, roundness, oval, turn, edge (the kind), amplitude/frequency/circulation/rate/damping (all become strength and size).
-- **Kinds:** bed things (reach and sea), water things and objects. Every kind is placed, dragged, duplicated, removed, selected, outlined and saved in the address, with one pick and one sheet page shape.
+- **Kinds:** bed things (reach and sea), water features and objects. Every kind is placed, dragged, duplicated, removed, selected, outlined and saved in the address, with one pick and one sheet page shape.
 - **Kernel:** a bed is a signed distance field built from the reaches and the sea, turned into heights by one profile (width, depth, slope, roughness). It is drawn by the same machinery that draws Terrain's land today, but not stored as Terrain land steps (see Part 2).
 - **Second paths removed:**
   - three bed mechanisms become one;
@@ -209,7 +209,7 @@ The facts below are from a read-only audit (file:line references were in it, and
 - reaches (points, widths, depths, slope, roughness, flow, seed);
 - the sea;
 - objects;
-- water things;
+- water features;
 - globals.
 
 The bed, the current and the outlines are **derived** from it. Nothing is parsed back. Terrain's land language becomes an **export** (reaches compile to path courses), not the lab's storage.
@@ -233,7 +233,7 @@ This reverses an earlier decision ("the lab's config is Terrain's config", made 
 - The whirlpool keeps one dip, the stream function's.
 
 **5. Stamps rasterised, not looped.**
-- Each water thing is drawn as a quad over its disc into a stamp texture, with GPU blending:
+- Each water feature is drawn as a quad over its disc into a stamp texture, with GPU blending:
   - **mean** is additive premultiplied blending;
   - **over** is (1, 1 − α) blending in row order. That is exactly the premultiplied fold we wrote, done by the hardware.
 - Calm writes its own channel.
@@ -251,7 +251,7 @@ This reverses an earlier decision ("the lab's config is Terrain's config", made 
 - The water mesh becomes an indexed, distance-tessellated grid, about a sixth of the 960k vertices.
 
 **8. Kinds declared once, as data.**
-- Each kind (reach, sea, every water thing, every object) is a schema:
+- Each kind (reach, sea, every water feature, every object) is a schema:
   - its settings: name, unit, range or single value, default, which ones are ranges;
   - its handles;
   - its pick shape.

@@ -1,6 +1,6 @@
 # The water lab: one page at /water/
 
-Shawn, 2026-12-12: "there's a bunch of different water things going on now… One thing: /water/". This page replaces water-study.html and water-pool.html; when it is live, they are removed, and their code is kept in git history. It is a standalone place to find a water look and its controls. It is not Terrain: it has no polar view, no detail by distance and no journey.
+Shawn, 2026-12-12: "there's a bunch of different water features going on now… One thing: /water/". This page replaces water-study.html and water-pool.html; when it is live, they are removed, and their code is kept in git history. It is a standalone place to find a water look and its controls. It is not Terrain: it has no polar view, no detail by distance and no journey.
 
 ## What the page is
 
@@ -135,7 +135,7 @@ The paper is *Procedural Riverscapes*, CGF 2019, section 6. It is local at ~/Dow
 
    A step whose height is over a threshold, a cascade, also drives the wave field as a line generator along its crest, so a cascade's waves spread and bounce.
 
-**The kinds of water thing:**
+**The kinds of water feature:**
 - `wave` (a generator in the wave field) stays as it is.
 - `vortex` stays, and also twists the river layer's surface (the paper's whirlpool).
 - Three river-layer kinds are new:
