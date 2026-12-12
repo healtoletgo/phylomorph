@@ -8,6 +8,7 @@ import {
   blank,
   DEFAULT_WITH_OF,
   GROUP_NAMES,
+  isCourses,
   isOp,
   isRange,
   type Land,
@@ -18,12 +19,12 @@ import {
   OPS,
   type OpDef,
   type Param,
-  type Point,
   type Range,
   type Step,
   say,
   sayLands,
   setValue,
+  type Value,
   valueIn,
 } from './language.ts';
 import { materials } from './materials.ts';
@@ -73,9 +74,9 @@ const css = (m: MaterialName): string => {
 const short = (label: string) => sentence(label.replace(/\s*\(.*$/, ''));
 const nameOf = (d: OpDef) => sentence(d.name);
 const decimals = (q: Num) => (String(q.step).split('.')[1] ?? '').length;
-const fmt = (q: Param, v: number | Range | string | readonly Point[]) => {
+const fmt = (q: Param, v: Value) => {
   if (q.kind === 'choice') return String(v);
-  if (q.kind === 'points') return `${Array.isArray(v) ? v.length : 0} points`;
+  if (q.kind === 'points') return `${Array.isArray(v) ? v.length : 0} ${isCourses(v) ? 'courses' : 'points'}`;
   if (q.off !== undefined && v === q.off) return 'Off';
   const f = (x: number) => String(+x.toFixed(decimals(q)));
   return isRange(v) ? `${f(v[0])}–${f(v[1])}` : typeof v === 'number' ? f(v) : String(v);

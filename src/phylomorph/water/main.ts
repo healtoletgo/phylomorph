@@ -32,8 +32,9 @@ import {
   CHANNEL_PRESETS,
   type Channel,
   channelsLand,
+  filletIn,
   followChannel,
-  isOldChannel,
+  isOldLand,
   nearestSegment,
   newObject,
   OBJECT_PRESETS,
@@ -46,13 +47,12 @@ import {
   ROUGH,
   removeChannel,
   removeObject,
-  roundnessIn,
   SLOPE,
   setBank,
   setChannel,
+  setFillet,
   setPathEnds,
   setPathShape,
-  setRoundness,
   WIDTH,
 } from './basins.ts';
 import type { Vortex } from './current.ts';
@@ -320,9 +320,9 @@ function readLab(raw: Config): void {
 readLab(config);
 /** the basin the land is (read from its banks), if it is one */
 const basinNow = (): Basin | undefined => basinIn(config.land);
-if (!basinNow() && isOldChannel(config.land))
+if (!basinNow() && isOldLand(config.land))
   notes.push(
-    'this land is an old basin (the Channel): it still draws, as land, but is not a basin now. Choose a Basin again (Channels has a Straight preset).',
+    'this land is an old basin (the Channel, the Harbour, or channels with a pool in the middle): it still draws, as land, but is not a basin now. Choose a Basin again (Channels has a Harbour and a Straight preset).',
   );
 /** which channels are In and Out of `n` (two or more): the lab's choice where it is a channel, else the first and the second, never the same */
 const flowPair = (n: number): [number, number] => {
@@ -653,7 +653,7 @@ const basinRow = presetRow(() => {
       const had = lab.water.length + objectsIn(config.land, basinNow()).length;
       config = {
         ...config,
-        land: p ? channelsLand(p.channels, basinNow()?.channels ? roundnessIn(config.land) : 0) : basinLand(b as Basin),
+        land: p ? channelsLand(p.channels, basinNow()?.channels ? filletIn(config.land) : 0) : basinLand(b as Basin),
       };
       lab.water = [];
       lab.inflow = 0;
@@ -698,17 +698,17 @@ refresher(['basin'], () => {
 basinPage.append(flowWhy);
 sliderRow(
   basinPage,
-  'Roundness',
+  'Fillet (m)',
   0,
   12,
   0.5,
-  () => roundnessIn(config.land),
+  () => filletIn(config.land),
   (v) => {
     if (!basinNow()?.channels) return;
-    setRoundness(config.land, v);
+    setFillet(config.land, v);
     changed(['basin'], { land: true, current: true, reset: true });
   },
-  (v) => (v ? `${v.toFixed(2)} m` : 'sharp'),
+  (v) => (v ? `${v.toFixed(1)} m` : 'sharp'),
   ['basin'],
 );
 const roundRow = basinPage.lastElementChild as HTMLElement;
@@ -723,7 +723,7 @@ let channelsKey = '';
 let channelSyncs: (() => void)[] = [];
 /** what lies in channel `i` of `before` moves with it into `next`: each water item and object, by its place on the old land (the moves are returned, to run once the channel is set) */
 function followers(before: Channel[], i: number, next: Channel): (() => void)[] {
-  const junction = roundnessIn(config.land);
+  const junction = filletIn(config.land);
   const go: (() => void)[] = [];
   const to = (x: number, z: number) => followChannel(before, i, next, junction, x, z);
   const spotOf = (p: Spot) => {
@@ -840,6 +840,28 @@ function channelsView(): void {
         0.5,
         () => now().width,
         (v) => put({ width: v }),
+        metres,
+        null,
+      ),
+      sliderRow(
+        g,
+        'Flare',
+        -90,
+        90,
+        1,
+        () => now().flare ?? 0,
+        (v) => put({ flare: v }),
+        (v) => `${Math.round(v)}°`,
+        null,
+      ),
+      sliderRow(
+        g,
+        'Flare from',
+        0,
+        40,
+        0.5,
+        () => now().flareFrom ?? 0,
+        (v) => put({ flareFrom: v }),
         metres,
         null,
       ),

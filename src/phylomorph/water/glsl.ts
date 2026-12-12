@@ -271,7 +271,7 @@ float hitBed(vec3 ro, vec3 rd, float tmax, out vec3 cov, out vec3 n) {
   for (int i = 0; i < 400; i++) {
     vec3 p = ro + rd * t;
     if (t > tmax || (p.z > 1.65 && rd.z > 0.0)) return -1.0;
-    if (p.z < -2.0 && rd.z <= 0.0) return -1.0; // the world is a slab 2 m deep under its lowest bed: below it, nothing
+    if (p.z < -10.0 && rd.z <= 0.0) return -1.0; // the world is a slab down to 10 m, under its deepest bed (a harbour's bed is at -4.5 m): below it, nothing
     vec2 fromMid = p.xy - DOM * 0.5;
     if (dot(fromMid, fromMid) > WORLD_R * WORLD_R && dot(fromMid, rd.xy) > 0.0) return -1.0; // past the world's edge, going out
     vec4 b = bedAt(p.xy);

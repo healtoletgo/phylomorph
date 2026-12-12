@@ -346,3 +346,46 @@ test('the reader keeps a step material, and the mountains preset has rock on its
     [],
   );
 });
+
+// path courses: a path's points may be a list of courses (own places, radius, height, flare), joined by the path's fillet
+const pts = (...a: [number, number][]) => a.map(([distance, angle]) => ({ distance, angle }));
+const courseLand = (fillet: number, flare = 0) => [
+  {
+    op: 'path',
+    fillet,
+    points: [
+      { points: pts([0, 0], [40, 180]), radius: 3, falloff: 0.5, height: 1.5, seed: 1 },
+      { points: pts([0, 0], [40, 0]), radius: 4, falloff: 0.5, height: 6, flare, flareFrom: 8 },
+    ],
+  },
+];
+test('a path of two courses, with fillet 0 and with fillet 8: a block each, the fillet in uV[13], no notes', () => {
+  for (const fillet of [0, 8]) {
+    const c = m.compile(courseLand(fillet, 90));
+    assert.deepEqual(c.notes, []);
+    const v = c.uniforms[0][1];
+    assert.equal(v.length, 16 + 28 * 6);
+    assert.equal(v[12], 2);
+    assert.equal(v[13], fillet);
+    assert.equal(v[16], 2); // course 1: two places, radius 3, height 1.5, falloff 0.5, seed 1
+    assert.equal(v[17], 3);
+    assert.equal(v[20], 1.5);
+    assert.equal(v[22], 1);
+    assert.equal(v[16 + 28 + 4], 6); // course 2's own height
+    assert.ok(Math.abs(v[16 + 28 + 7] - Math.PI / 2) < 1e-9); // flare 90 degrees, in radians
+    assert.equal(v[16 + 28 + 8], 8);
+    assert.ok(Math.abs(v[16 + 28 + 14] - 40) < 1e-9); // its last place (40 m, 0 degrees): x = 40
+  }
+});
+test('a flare past 90 degrees is clamped, a course with one place is left out and said, a single plain path is as it was', () => {
+  const c = m.compile([
+    { op: 'path', points: [{ points: pts([0, 0]) }, { points: pts([0, 0], [10, 0]), flare: 200 }] },
+  ]);
+  const v = c.uniforms[0][1];
+  assert.equal(v[16], 0);
+  assert.ok(Math.abs(v[16 + 28 + 7] - Math.PI / 2) < 1e-9);
+  assert.ok(c.notes.some((n: string) => n.includes('course 1 holds 1 place')));
+  const plain = m.compile([{ op: 'path', points: pts([0, 0], [100, 0]) }]);
+  assert.equal(plain.uniforms[0][1].length, 32);
+  assert.equal(plain.uniforms[0][1][12], 0);
+});
