@@ -238,3 +238,11 @@ The edge kinds (Wall, Rubble, Beach), `EDGES` and the Edges group of Add are gon
 - **Material follows the slope**: soil (sand) under 30 degrees, rock above, decided in one place (`materialOf`, basins.ts).
 
 Features follow their channel: editing a channel's angle, width, turns, strength or randomness moves the water items and objects that lie in it (nearest channel, within its half width, outside the junction) to the same fraction along it and share across it (`followChannel`). A wave's `skew` (degrees from square across the current, -75 to 75) is relative to the current, so it follows on its own.
+
+### Stamps drive the water (Shawn, 2026-12-12)
+"The stamp is affecting the water in that place … beyond the stamp, in unconstrained water, these things should ripple out appropriately."
+- The river layer's fold (each item's target f and weight α, combined by mean and over as now) is evaluated in the wave step, not added to the drawn surface.
+- In each step the field relaxes toward the fold's target where α > 0: h ← mix(h, f, α·k), with k chosen so a stamp holds its shape and still lets waves out.
+- Turbulent, wave, cascade and whirlpool shed waves that propagate, reflect and interfere. Calm (target 0) absorbs what enters it.
+- The drawn surface is the wave field (plus the whirlpool's and boil's own rise from the current), so there is one surface, not two layers.
+- No new words or kinds. A drop's wave-field line source is folded into this, so it is no longer a separate generator.

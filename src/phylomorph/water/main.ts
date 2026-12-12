@@ -215,7 +215,7 @@ const WATER_PRESETS: Record<
 };
 /** the radius range of a surface, drop or vortex, m */
 const RADIUS_MIN = 0.5;
-const RADIUS_MAX = 12;
+const RADIUS_MAX = DOMAIN / 2; // up to the whole world (Shawn)
 const WATER_PRESET_IDS = Object.keys(WATER_PRESETS) as WaterPreset[];
 /** which preset an item is: its kind, a wavemaker by its form */
 const waterPresetOf = (w: WaterItem): WaterPreset => (w.kind === 'wavemaker' ? (w.length ? 'line' : 'point') : w.kind);
@@ -1362,7 +1362,7 @@ function formOf(t: Thing): HTMLElement {
       add(
         'Radius',
         0.4,
-        3,
+        RADIUS_MAX / VORTEX_DISC, // its disc (VORTEX_DISC x the radius) up to the whole world
         0.1,
         () => w.radius,
         (v) => (w.radius = v),
