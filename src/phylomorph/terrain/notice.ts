@@ -8,7 +8,7 @@
 // process is withdrawn by its source with `withdraw(handle)`, the handle `notice` returns; no other way removes one line.
 // Every notice shown is also recorded in Messages (log.ts): an error as an error, a hint or question as a note.
 import { note, recordError } from './log.ts';
-import { copyButton, el } from './ui.ts';
+import { COPY_ICON, copyButton, DONE_ICON, el } from './ui.ts';
 
 export type Variant = 'error' | 'hint' | 'question';
 export type Buttons = [string, () => void][];
@@ -84,7 +84,20 @@ function build(stack: HTMLElement): void {
   copy.onclick = () => {
     const words = lines.map((l) => `${l.variant}: ${l.text}${l.n > 1 ? ` (+${l.n - 1})` : ''}`).join('\n');
     if (copier) void copier(copy, words);
-    else note('the report cannot be copied yet: the settings sheet is not built');
+    else {
+      // no sheet yet (the page failed before it was built): copy the notice's own lines, the address and the browser, so a start-up failure can still be reported
+      const report = `${words}\n\naddress: ${location.href}\nbrowser: ${navigator.userAgent}\nwhen: ${new Date().toISOString()}`;
+      navigator.clipboard.writeText(report).then(
+        () => {
+          copy.innerHTML = DONE_ICON;
+          window.setTimeout(() => (copy.innerHTML = COPY_ICON), 1500);
+        },
+        (e: unknown) =>
+          recordError(
+            `the notice could not be copied (no settings sheet yet, and the clipboard refused): ${String(e)}`,
+          ),
+      );
+    }
   };
   const x = el('button', 'ico', '×');
   x.type = 'button';

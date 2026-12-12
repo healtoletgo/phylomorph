@@ -187,7 +187,16 @@ const pages = [
 ].filter((p) => !only || p.includes(only));
 // the old addresses of Terrain: how the page reads them is tested without a browser (tests/terrain-address.test.ts); the redirect is a page's work
 const q = (v: unknown) => `#c=${encodeURIComponent(JSON.stringify(v))}`;
-const OLD_ALL: [string, string][] = [['terrain2 redirect', `terrain2/index.html?x=1${q({ version: 7, land: [] })}`]];
+// the water lab with one of every water kind in its address: their detail pages and the step are built on load, which the empty default scene never reaches
+// (2026-12-12: a Wave's skew note called a const declared further down, and the page died on load)
+const WATER_KINDS = ['calm', 'turbulent', 'ripple', 'wave', 'cascade', 'whirlpool', 'boil', 'wavemaker'];
+const OLD_ALL: [string, string][] = [
+  ['terrain2 redirect', `terrain2/index.html?x=1${q({ version: 7, land: [] })}`],
+  [
+    'water, every kind',
+    `water/index.html${q({ version: 9, water: WATER_KINDS.map((kind, i) => ({ kind, distance: 6, angle: i * 45 })) })}`,
+  ],
+];
 const OLD_LINKS = OLD_ALL.filter(([label, url]) => !only || label.includes(only) || url.includes(only));
 const labels = new Map(OLD_LINKS.map(([label, url]) => [url, label]));
 pages.push(...OLD_LINKS.map(([, url]) => url));

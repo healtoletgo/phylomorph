@@ -1630,10 +1630,11 @@ function place(x: number, z: number): void {
 // ---- selection, hover and handles: one pick function (a point of the water plane to a thing or a bank), used by hover, click and the grips
 type Pick = { t: Thing; h?: Handle } | { bank: number };
 const same = (a: Thing, b: Thing) => ('w' in a && 'w' in b ? a.w === b.w : 'o' in a && 'o' in b && a.o === b.o);
-const hasCurrent = (x: number, z: number) => {
+/** whether there is a current at (x, z), m from the middle. A function declaration, like centreOf: a detail page built on load calls it */
+function hasCurrent(x: number, z: number): boolean {
   const [ux, uz] = engine.currentAt(x + DOMAIN / 2, z + DOMAIN / 2);
   return Math.hypot(ux, uz) > 0.03;
-};
+}
 const rad = (d: number) => (d * Math.PI) / 180;
 const deg = (r: number) => (r * 180) / Math.PI;
 const allThings = (): Thing[] => [...lab.water.map((w) => ({ w })), ...objectsNow().map((o) => ({ o }))];
@@ -1643,10 +1644,11 @@ const select = (t: Thing | null) => {
   if (!t) hovered = null;
 };
 const turnOf = (a: number) => ((((a + 90) % 180) + 180) % 180) - 90;
-const centreOf = (t: Thing): [number, number] => {
+/** a thing's centre, x and z in metres from the middle. A function declaration, so it is defined from the start: a detail page built on load (a Wave's skew note) calls it */
+function centreOf(t: Thing): [number, number] {
   const p = placeOf(t);
   return at(p.distance, p.angle);
-};
+}
 const setSpot = (t: Thing, x: number, z: number) => {
   const d = round(Math.min(DOMAIN / 2, Math.hypot(x, z)), 2);
   const a = round((deg(Math.atan2(z, x)) + 360) % 360, 1);
