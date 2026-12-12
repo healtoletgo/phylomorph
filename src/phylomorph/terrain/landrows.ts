@@ -655,7 +655,13 @@ export function createLand(host: HTMLElement, page: LandPage, done: () => void) 
     flowWrite = fs.write;
     const flowRow = row('Current', ...fs.inputs, flowValue);
     flowRow.classList.add('slide');
-    body.replaceChildren(seaRow, flowRow, landRows([], 0));
+    const water = el('section', 'psec'); // the water's own section, as every page's sections are
+    water.setAttribute('aria-label', 'Water');
+    water.append(el('div', 'pt', 'Water'), seaRow, flowRow);
+    const steps = el('section', 'psec');
+    steps.setAttribute('aria-label', 'Land steps');
+    steps.append(landRows([], 0));
+    body.replaceChildren(water, steps);
     sync();
     const sc = body.closest('.page');
     if (sc) sc.scrollTop = top;
