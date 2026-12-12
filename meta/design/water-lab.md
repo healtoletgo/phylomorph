@@ -237,7 +237,7 @@ The edge kinds (Wall, Rubble, Beach), `EDGES` and the Edges group of Add are gon
 - **Roughness**, an amplitude 0 to 0.8 m, and **Roughness size**, 0.2 to 4 m. Form used: a `warp` step after the bank's `path` in the same land, bent by a one-octave gradient `noise` of that size (height = size, shift 0.5 m per m of roughness). Warp moves the ground only where the land has relief, so the bank is roughened and the level bed and the ground away are not (a noise summed onto the land, as Terrain's CHANNEL sums boulders, would have lifted the bed too, and the path's own `amplitude` and `scale` are the channel's Turns). Roughness 0 is no warp step, which is what an old land reads as.
 - **Material follows the slope**: soil (sand) under 30 degrees, rock above, decided in one place (`materialOf`, basins.ts).
 
-Features follow their channel: editing a channel's angle, width, turns, strength or randomness moves the water items and objects that lie in it (nearest channel, within its half width, outside the junction) to the same fraction along it and share across it (`followChannel`). A wave's `skew` (degrees from square across the current, -75 to 75) is relative to the current, so it follows on its own.
+Features follow their channel: editing a channel's angle, width, turns, strength or randomness moves the water items and objects that lie in it (nearest channel, within its half width, outside the junction) to the same fraction along it and share across it (`followChannel`). A wave's `direction` turns by the channel's change of angle where it lies.
 
 ### Stamps drive the water (Shawn, 2026-12-12)
 "The stamp is affecting the water in that place … beyond the stamp, in unconstrained water, these things should ripple out appropriately."
@@ -246,3 +246,7 @@ Features follow their channel: editing a channel's angle, width, turns, strength
 - Turbulent, wave, cascade and whirlpool shed waves that propagate, reflect and interfere. Calm (target 0) absorbs what enters it.
 - The drawn surface is the wave field (plus the whirlpool's and boil's own rise from the current), so there is one surface, not two layers.
 - No new words or kinds. A drop's wave-field line source is folded into this, so it is no longer a separate generator.
+
+### Wave direction replaces skew (Shawn, 2026-12-12)
+
+- A wave's `direction` (degrees, 0-360, world) replaces `skew` (degrees from the current). It is set once at placing, square across the current at that spot (0 with none), and then only the slider and the rotation grip change it. Why: a skew relative to the current moved whenever other things reshaped the current. The crest line and grip always show; the wave no longer reads the current. An old address's `skew` becomes direction = the crossing at load + skew, with one note.

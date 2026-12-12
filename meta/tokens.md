@@ -184,3 +184,4 @@
 | 2026-12-12 | builder | wind forces the wave field (travelling pressure, gusts) | 85,362 | 32 calls |
 | 2026-12-12 | builder | water lab: deselect, placement preview, skew grip, most-specific pick with hover preselection | 125,008 | 70 calls |
 | 2026-12-12 | builder | wave crest line as a hover and drag target; hover pulse shown in a picture | 80,205 | 40 calls |
+| 2026-12-12 | builder | wave direction in world coordinates (replaces skew) | 80,249 | 36 calls |

@@ -31,7 +31,7 @@ export type River =
       stretch: number;
       churn: number;
     })
-  | (RiverBase & { kind: 'drop'; height: number; shape: 'wave' | 'cascade'; skew: number })
+  | (RiverBase & { kind: 'drop'; height: number; shape: 'wave' | 'cascade'; direction: number })
   | (RiverBase & { kind: 'vortex'; circulation: number });
 const RIVER_MAX = 32;
 /** a vortex's numbers, all from it: its disc is this many radii, and its twist (about its centre, in space and in time) grows with the size of its circulation */
@@ -288,15 +288,19 @@ export function createEngine(canvas: HTMLCanvasElement) {
       else if (r.kind === 'vortex') {
         riverB.set([2, VORTEX_TWIST[0] * r.circulation, VORTEX_TWIST[1] * r.circulation, 0], i * 4);
       } else {
-        const [ux, uy] = currentAt(x, y);
-        const sp = Math.hypot(ux, uy);
-        const flows = sp > 0.03;
-        const a = flows ? Math.atan2(uy, ux) + (r.skew * Math.PI) / 180 : 0; // the crest lies square across the current, turned by its skew
-        const m = `${r.label} has no current to fall along: set Flow, or add a whirlpool`;
-        if (flows) saidRiver.delete(m);
-        else if (!saidRiver.has(m)) {
-          saidRiver.add(m);
-          note(m);
+        let a: number;
+        if (r.shape === 'wave')
+          a = ((r.direction - 90) * Math.PI) / 180; // a wave's own direction (its crest, in world degrees) turned -90: its downstream side
+        else {
+          const [ux, uy] = currentAt(x, y);
+          const flows = Math.hypot(ux, uy) > 0.03;
+          a = flows ? Math.atan2(uy, ux) : 0;
+          const m = `${r.label} has no current to fall along: set Flow, or add a whirlpool`;
+          if (flows) saidRiver.delete(m);
+          else if (!saidRiver.has(m)) {
+            saidRiver.add(m);
+            note(m);
+          }
         }
         riverB.set([r.shape === 'cascade' ? 3 : 1, r.height, Math.cos(a), Math.sin(a)], i * 4);
       }

@@ -408,7 +408,10 @@ function setKeel(land: Land): void {
   else if (has) land.splice(at1 + 1, 1);
 }
 /** every step of a land and of the lands inside its steps (a union's, a carve's) */
-const allSteps = (land: Land): Step[] => land.flatMap((st) => [st, ...(st.with ?? []).flatMap(allSteps)]);
+/** a step's own lands; a `with` that is not a list of lands (a hand-written address) is passed over here, and the land's compile reports it in Messages */
+const ownLands = (st: Step): Land[] =>
+  Array.isArray(st.with) ? st.with.filter((l): l is Land => Array.isArray(l)) : [];
+const allSteps = (land: Land): Step[] => land.flatMap((st) => [st, ...ownLands(st).flatMap(allSteps)]);
 const unionOf = (land: Land): Step | undefined => land.find((s) => s.op === 'union');
 const withOf = (land: Land): Land[] => unionOf(land)?.with ?? [];
 
@@ -531,7 +534,7 @@ export function isOldLand(land: Land): boolean {
   return harbour || pool || isOldChannel(land);
 }
 /** every land inside a land (a union's, a carve's) and the land itself */
-const landsIn = (land: Land): Land[] => [land, ...allSteps(land).flatMap((st) => st.with ?? [])];
+const landsIn = (land: Land): Land[] => [land, ...allSteps(land).flatMap(ownLands)];
 /** the land of a basin's segment `i` (its path first, then its roughness), found by the path's points */
 export function bankLandIn(land: Land, b: Basin, i: number): Land | undefined {
   const s = b.segments[i];
@@ -679,7 +682,7 @@ export function followChannel(
   fillet: number,
   x: number,
   z: number,
-): [number, number] | undefined {
+): [number, number, number] | undefined {
   if (Math.hypot(x, z) <= Math.max(fillet, 0.5)) return undefined;
   const here = channels.map((c) => locateIn(c, x, z));
   let n = -1;
@@ -695,5 +698,9 @@ export function followChannel(
   const s1 = channelPoint(next, Math.min(1, h.u + e));
   const tl = Math.hypot(s1[0] - s0[0], s1[1] - s0[1]) || 1;
   const off = h.share * halfAt(next, h.u);
-  return [q[0] + (off * -(s1[1] - s0[1])) / tl, q[1] + (off * (s1[0] - s0[0])) / tl];
+  // the third value: how far the channel turns where this place lies (degrees), for what has a direction of its own
+  const o0 = channelPoint(own, Math.max(0, h.u - e));
+  const o1 = channelPoint(own, Math.min(1, h.u + e));
+  const turn = (Math.atan2(s1[1] - s0[1], s1[0] - s0[0]) - Math.atan2(o1[1] - o0[1], o1[0] - o0[0])) * (180 / Math.PI);
+  return [q[0] + (off * -(s1[1] - s0[1])) / tl, q[1] + (off * (s1[0] - s0[0])) / tl, turn];
 }

@@ -104,8 +104,8 @@ type DropItem = {
   radius: number;
   how: 'mean' | 'over';
   height: number;
-  /** a wave only: degrees its crest is turned from square across the current */
-  skew?: number;
+  /** a wave only: degrees (0-360, world) along which its crest line runs; set once at placing, across the current there */
+  direction?: number;
 };
 type WaterItem = WaveItem | VortexItem | SurfaceItem | DropItem;
 type WaterPreset = 'point' | 'line' | 'whirlpool' | 'boil' | 'calm' | 'turbulent' | 'ripple' | 'wave' | 'cascade';
@@ -207,7 +207,7 @@ const WATER_PRESETS: Record<
   wave: {
     label: 'Wave',
     help: 'A standing crest across the current',
-    make: (distance, angle) => ({ kind: 'wave', distance, angle, radius: 3, how: 'mean', height: 0.5, skew: 0 }),
+    make: (distance, angle) => ({ kind: 'wave', distance, angle, radius: 3, how: 'mean', height: 0.5, direction: 0 }),
   },
   cascade: {
     label: 'Cascade',
@@ -231,7 +231,7 @@ const KEYS: Record<WaterItem['kind'], string[]> = {
   calm: SURF,
   turbulent: SURF,
   ripple: SURF,
-  wave: [...DROP, 'skew'],
+  wave: [...DROP, 'direction'],
   cascade: DROP,
 };
 const KIND_PRESET: Record<WaterItem['kind'], WaterPreset> = {
@@ -261,6 +261,8 @@ type Lab = { mirror: number; water: WaterItem[]; inflow: number; outflow: number
 const lab: Lab = { mirror: 0.5, water: [], inflow: 0, outflow: 1 }; // 0.5: water's own reflection (Fresnel); 1 a perfect mirror
 const notes = [...start.notes];
 /** the lab's two words from the config: each thing read and checked, what cannot be used is said and left out */
+/** waves read from an old address with a `skew`: converted to a `direction` once the current is known (in `changed`) */
+const oldSkews: { w: DropItem; skew: number }[] = [];
 function readLab(raw: Config): void {
   const m = raw.mirror;
   if (m !== undefined) {
@@ -305,7 +307,8 @@ function readLab(raw: Config): void {
       const kindOf = kind as WaterItem['kind'];
       const base = WATER_PRESETS[KIND_PRESET[kindOf]].make(0, 0);
       for (const [k, v] of Object.entries(o)) {
-        if (!KEYS[kindOf].includes(k))
+        if (kindOf === 'wave' && k === 'skew' && typeof v === 'number') oldSkews.push({ w: base as DropItem, skew: v });
+        else if (!KEYS[kindOf].includes(k))
           notes.push(`water[${i}] has the property ${k}, which a ${kindOf} does not have, so it is ignored`);
         else if (k === 'how') {
           if (v === 'mean' || v === 'over') (base as { how: string }).how = v;
@@ -456,7 +459,7 @@ const worldNow = (): World => ({
           how: w.how,
           height: w.height,
           shape: w.kind,
-          skew: w.kind === 'wave' ? (w.skew ?? 0) : 0,
+          direction: w.kind === 'wave' ? (w.direction ?? 0) : 0,
         },
       ];
     if (isVortex(w)) return [{ ...b, kind: 'vortex', radius: w.radius, how: w.how, circulation: w.circulation }];
@@ -489,6 +492,17 @@ function changed(parts: string[], what: What = {}): void {
   pending = { ...(pending ?? {}), ...what };
   engine.setWorld(worldNow(), pending);
   pending = null;
+  if (oldSkews.length) {
+    // an old address: direction = the current's crossing where the wave stands + its skew, once
+    for (const { w, skew } of oldSkews.splice(0)) {
+      const [x, z] = at(w.distance, w.angle);
+      w.direction = (((crossingAt(x, z) + skew) % 360) + 360) % 360;
+      note(
+        `a wave had a skew of ${skew} degrees from the current, which is now its own direction, ${w.direction} degrees`,
+      );
+    }
+    engine.setWorld(worldNow(), {});
+  }
   writeAddress();
   shell?.refresh(parts);
 }
@@ -634,6 +648,7 @@ function slideOf(b: Basin): void {
   lab.water = kinds.map((k, i) => {
     const [x, z] = POOLS[i] as [number, number];
     const it = WATER_PRESETS[k].make(Math.hypot(x, z), (Math.atan2(z, x) * 180) / Math.PI);
+    if (it.kind === 'wave') it.direction = 90; // the slide's current runs along +x, so a crest across it runs along z
     return 'radius' in it && it.kind !== 'whirlpool' ? { ...it, radius: 3 } : it;
   });
   config = {
@@ -778,7 +793,12 @@ function followers(before: Channel[], i: number, next: Channel): (() => void)[] 
   const spotOf = (p: Spot) => {
     const [x, z] = at(p.distance, p.angle);
     const q = to(x, z);
-    if (q) go.push(() => setSpot2(p, q[0], q[1]));
+    if (q)
+      go.push(() => {
+        setSpot2(p, q[0], q[1]);
+        const w = p as Partial<DropItem>;
+        if (w.kind === 'wave') w.direction = ((Math.round((w.direction ?? 0) + q[2]) % 360) + 360) % 360; // its direction turns with the channel
+      });
   };
   for (const w of lab.water) spotOf(w);
   for (const o of objectsNow()) {
@@ -1327,27 +1347,15 @@ function formOf(t: Thing): HTMLElement {
       );
       if (w.kind === 'wave')
         add(
-          'Skew',
-          -75,
-          75,
+          'Direction',
+          0,
+          360,
           1,
-          () => w.skew ?? 0,
-          (v) => (w.skew = v),
+          () => w.direction ?? 0,
+          (v) => (w.direction = v),
           (v) => `${v.toFixed(0)}\u00b0`,
           false,
         );
-      if (w.kind === 'wave') {
-        const why = para('');
-        const showWhy = () => {
-          const [cx, cz] = centreOf(t);
-          why.textContent = hasCurrent(cx, cz)
-            ? ''
-            : 'Skew turns the crest from the current, and there is no current here: set Flow, or add a whirlpool';
-        };
-        showWhy();
-        syncs.push(showWhy);
-        f.append(why);
-      }
     } else {
       if (w.kind === 'whirlpool') {
         add(
@@ -1592,9 +1600,12 @@ document.body.append(addBtn);
 function made(a: Adding, x: number, z: number): Thing {
   const distance = Math.min(DOMAIN / 2, round(Math.hypot(x, z), 2));
   const angle = round(((Math.atan2(z, x) * 180) / Math.PI + 360) % 360, 1);
-  return a.group === 'water'
-    ? { w: WATER_PRESETS[a.preset].make(distance, angle) }
-    : { o: newObject(a.kind, config.sea, distance, angle) };
+  if (a.group === 'water') {
+    const w = WATER_PRESETS[a.preset].make(distance, angle);
+    if (w.kind === 'wave') w.direction = crossingAt(x, z); // set once, here: across the current at this spot
+    return { w };
+  }
+  return { o: newObject(a.kind, config.sea, distance, angle) };
 }
 /** the pointer is over the water while adding: the preview follows it */
 function showPreview(x: number, z: number): void {
@@ -1632,10 +1643,11 @@ function place(x: number, z: number): void {
 // ---- selection, hover and handles: one pick function (a point of the water plane to a thing or a bank), used by hover, click and the grips
 type Pick = { t: Thing; h?: Handle } | { bank: number };
 const same = (a: Thing, b: Thing) => ('w' in a && 'w' in b ? a.w === b.w : 'o' in a && 'o' in b && a.o === b.o);
-/** whether there is a current at (x, z), m from the middle. A function declaration, like centreOf: a detail page built on load calls it */
-function hasCurrent(x: number, z: number): boolean {
+/** the direction (degrees, 0-360, world) of a crest square across the current at (x, z), m from the middle; 0 where there is no current. A function declaration, so it is defined from the start */
+function crossingAt(x: number, z: number): number {
   const [ux, uz] = engine.currentAt(x + DOMAIN / 2, z + DOMAIN / 2);
-  return Math.hypot(ux, uz) > 0.03;
+  if (Math.hypot(ux, uz) <= 0.03) return 0;
+  return Math.round((deg(Math.atan2(uz, ux)) + 450) % 360);
 }
 const rad = (d: number) => (d * Math.PI) / 180;
 const deg = (r: number) => (r * 180) / Math.PI;
@@ -1646,7 +1658,7 @@ const select = (t: Thing | null) => {
   if (!t) hovered = null;
 };
 const turnOf = (a: number) => ((((a + 90) % 180) + 180) % 180) - 90;
-/** a thing's centre, x and z in metres from the middle. A function declaration, so it is defined from the start: a detail page built on load (a Wave's skew note) calls it */
+/** a thing's centre, x and z in metres from the middle. A function declaration, so it is defined from the start: a detail page built on load calls it */
 function centreOf(t: Thing): [number, number] {
   const p = placeOf(t);
   return at(p.distance, p.angle);
@@ -1683,12 +1695,10 @@ function shapeOf(t: Thing): {
       });
       let crest: [[number, number], [number, number]] | undefined;
       let grab: Handle | undefined;
-      if (w.kind === 'wave' && hasCurrent(cx, cz)) {
-        const [ux, uz] = engine.currentAt(cx + DOMAIN / 2, cz + DOMAIN / 2);
-        const base = Math.atan2(uz, ux);
-        const a = base + rad(w.skew ?? 0);
+      if (w.kind === 'wave') {
+        const cr = rad(w.direction ?? 0); // the crest line's own direction, in the world
+        const a = cr - Math.PI / 2; // its downstream side
         const r = w.radius + 0.5;
-        const cr = a + Math.PI / 2;
         crest = [
           [cx - w.radius * Math.cos(cr), cz - w.radius * Math.sin(cr)],
           [cx + w.radius * Math.cos(cr), cz + w.radius * Math.sin(cr)],
@@ -1707,8 +1717,7 @@ function shapeOf(t: Thing): {
           z: cz + r * Math.sin(a),
           round: true,
           drag: (x, z) => {
-            const d = deg(Math.atan2(z - cz, x - cx) - base);
-            w.skew = Math.round(clamp(((((d + 180) % 360) + 360) % 360) - 180, -75, 75));
+            w.direction = Math.round((deg(Math.atan2(z - cz, x - cx)) + 450) % 360); // the grip sits on the downstream side: direction = its angle + 90
           },
         });
       }
