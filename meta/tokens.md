@@ -164,3 +164,4 @@
 | 2026-12-12 | builder | water lab at /water/: sheet shell extracted, basins, sky dome, Add catalog, old water pages removed | 248,652 | 62 calls |
 | 2026-12-12 | orin | merge review: /water/ (land kept twice; fix round queued) | 31,503 | 8 calls |
 | 2026-12-12 | builder | water lab fix round: one land state, blue sky, handles/hover/click, depth by discard, channel ends | 175,179 | 64 calls |
+| 2026-12-12 | builder | water lab UI: edges in Basin, Add always visible, Terrain compass and tilt/zoom | 77,192 | 24 calls |
