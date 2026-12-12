@@ -165,8 +165,8 @@ const WATER_PRESETS: Record<
       angle,
       radius: 3,
       how: 'mean',
-      amplitude: 0.08,
-      frequency: 0.4,
+      amplitude: 0.14,
+      frequency: 0.45,
     }),
   },
   turbulent: {
@@ -191,8 +191,8 @@ const WATER_PRESETS: Record<
       angle,
       radius: 3,
       how: 'mean',
-      amplitude: 0.1,
-      frequency: 1.6,
+      amplitude: 0.12,
+      frequency: 0.9,
     }),
   },
   wave: {

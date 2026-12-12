@@ -360,8 +360,11 @@ float carried(vec2 p, vec2 u, float k, float seed) {
   float w0 = 1.0 - abs(2.0 * t0 - 1.0);
   return w0 * fbm3((p - u * t0 * T) * k + seed, k) + (1.0 - w0) * fbm3((p - u * t1 * T) * k + seed + 31.7, k);
 }
-vec3 riverItem(int i, vec2 p, vec2 u) {
+vec3 riverItem(int i, vec2 p, vec2 uHere) {
   vec4 a = uRiA[i];
+  // one velocity for the whole item, the current at its centre (the paper's average velocity u: omega^-1(p, t) = p - t u). The current at each point would turn the
+  // noise's axes with the flow, and where the flow spreads (from an inflow, round a bend) the noise fans into radial streaks
+  vec2 u = bil(uVel, ${COARSE}.0, a.xy).xy;
   vec4 b = uRiB[i];
   vec2 r = p - a.xy;
   float rr = length(r) / a.z;
