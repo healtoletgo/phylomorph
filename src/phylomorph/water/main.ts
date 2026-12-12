@@ -674,18 +674,20 @@ const basinMore = more('Basin', basinPage, basinRow.row);
 const basinBtn = basinMore.querySelector('.ico.more') as HTMLButtonElement;
 presets.append(basinMore);
 refresher(['basin'], () => basinRow.show(basinNow()?.name ?? 'Custom land'));
+/** the most water a second the basin's flow can bring: 60 m3/s runs a 6 m channel 1.5 m deep at about 6 m/s, a torrent (Shawn: 3 was lazy) */
+const FLOW_MAX = 60;
 sliderRow(
   basinPage,
   'Flow',
   0,
-  3,
-  0.05,
+  FLOW_MAX,
+  0.1,
   () => config.flow,
   (v) => {
     config = { ...config, flow: v };
     changed(['basin'], { current: true });
   },
-  (v) => (v ? `${v.toFixed(2)} m³/s` : 'off'),
+  (v) => (v ? `${v < 10 ? v.toFixed(1) : v.toFixed(0)} m³/s` : 'off'),
   ['basin'],
 );
 const flowWhy = para('');
