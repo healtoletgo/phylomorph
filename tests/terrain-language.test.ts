@@ -330,7 +330,7 @@ test('the reader keeps a step material, and the mountains preset has rock on its
   const t = m.toConfig({ version: 8, land: [{ op: 'cone', material: 'rock', radius: 100, height: 10 }], sea: -100 });
   assert.equal(t.config.land[0].material, 'rock');
   const preset = (name: string) => {
-    const p = m.LANDS.find((l) => l.name === name);
+    const p = m.LANDS.find((l: { name: string }) => l.name === name);
     assert.ok(p, `no preset named ${name}`);
     return p.config;
   };
