@@ -195,3 +195,12 @@ The paper is *Procedural Riverscapes*, CGF 2019, section 6. It is local at ~/Dow
    - (Orin proposed reading the height from the bed. It is deferred, and kept as a note: a drop over a flat bed does not match the land.)
 7. **One foam term.** White water = max(the items' s, the wave field's breaking, where the clamp of 2026-12-12 cuts). It shades matte white, broken by flow-carried noise, and lowers Mirror's share.
 8. **More than 32 river items:** the rest are left out, with a note in Messages naming them.
+
+### Names after the paper (Shawn, 2026-12-12)
+This supersedes the surface, drop, vortex and wave names above. Where the paper has the thing, we use its word.
+- `calm`, `turbulent`, `ripple` (UI: Ripples) replace `surface`: amplitude and frequency, with the ridged share and the stretch along the current set by the kind (calm 0 and 1, turbulent 0.8 and 1, ripple 0.4 and 4). They share one GPU function.
+- `wave` (a standing crest across the current, white on top) and `cascade` (a level step with a plunge pool) replace `drop`: a height each, one blend.
+- `whirlpool` (circulation, radius; `how: over`) replaces `vortex`; `boil` (rate, radius) is its own kind, sharing the stream-function code.
+- `wavemaker` (the wave-tank word; a point or a line, presets Point wavemaker and Line wavemaker) replaces the old `wave`, the generator in the wave field.
+- Old addresses are translated when read, with one note each: wave (with a period) to wavemaker; surface to calm, or turbulent when turbulence > 0.5; drop to wave, or cascade when height > 0.4; vortex to whirlpool, or boil when rate > circulation.
+- White water is also made by the land and the current: where the flow meets land (a pillow, with land just downstream along the current) and behind it (a rougher, whiter wake, with land just upstream). No item makes it.

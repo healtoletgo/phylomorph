@@ -18,8 +18,17 @@ export type Basin = {
   /** a carved basin's channels, read back from its land */
   channels?: Channel[];
 };
-/** a channel: a path from the middle out past the world's edge at `angle` (degrees), its bed `width` m across */
-export type Channel = { angle: number; width: number };
+/** a channel: a path from the middle out past the world's edge at `angle` (degrees), its bed `width` m across; it wanders sideways by `strength` m (the path's amplitude) in `turns` bends along its length (scale = length / turns), the pattern `seed`ed; no turns or no strength is straight */
+export type Channel = { angle: number; width: number; turns?: number; strength?: number; seed?: number };
+/** a bend shorter than this is an edge's relief (Rubble's), not a channel's turns */
+const WANDER_MIN_SCALE = 2.5;
+const wanderOf = (c: Channel): Record<string, number> => {
+  const turns = c.turns ?? 0;
+  const strength = c.strength ?? 0;
+  return turns > 0 && strength > 0
+    ? { amplitude: strength, scale: ARM / turns, seed: c.seed ?? 0 }
+    : { seed: c.seed ?? 0 };
+};
 
 const SLAB = 26; // a bank is land from its face out past the world's edge (a disc of 25 m): the basin is cut in a world of land
 const norm = (x: number, z: number): [number, number] => {
@@ -212,6 +221,7 @@ const channelStep = (c: Channel, k: EdgeKind = 'wall'): Step =>
     points: bankPoints(armTo(...at(ARM, c.angle))),
     radius: c.width / 2 / (1 - (EDGES[k].step['falloff'] as number)),
     ...EDGES[k].step,
+    ...wanderOf(c),
     height: BANK,
   }) as Step;
 /** the join's pool: a path of no length at the middle, `radius` m round with a level bed like the channels', cut with them (the last of their union): the joins are as round as the pool is wide; 0.3 m, inside every channel, is no pool */
@@ -278,7 +288,18 @@ const channelOf = (st: Step | undefined): Channel | undefined => {
   if (st?.op !== 'path' || p?.length !== 2 || p[0]?.distance !== 0 || p[1]?.distance !== ARM) return undefined;
   if (typeof radius !== 'number' || typeof falloff !== 'number') return undefined;
   const angle = p[1].angle > 180 ? p[1].angle - 360 : p[1].angle;
-  return { angle, width: Math.round(radius * (1 - falloff) * 2 * 100) / 100 };
+  const o = st as unknown as Record<string, unknown>;
+  const amp = typeof o['amplitude'] === 'number' ? o['amplitude'] : 0;
+  const scale = typeof o['scale'] === 'number' ? o['scale'] : 0;
+  const seed = typeof o['seed'] === 'number' ? o['seed'] : 0;
+  const bends = amp > 0 && scale > WANDER_MIN_SCALE;
+  return {
+    angle,
+    width: Math.round(radius * (1 - falloff) * 2 * 100) / 100,
+    turns: bends ? Math.min(6, Math.max(1, Math.round(ARM / scale))) : 0,
+    strength: bends ? amp : 0,
+    seed,
+  };
 };
 /** the channels of a land (a carve of a union of paths from the middle), none if it is not that */
 export function channelsIn(land: Land): Channel[] | undefined {
@@ -317,6 +338,13 @@ export function setChannel(land: Land, i: number, c: Channel): void {
   if (!st) throw new Error(`channel ${i} is not in the land`);
   st['points'] = bankPoints(armTo(...at(ARM, c.angle)));
   st['radius'] = c.width / 2 / (1 - (st['falloff'] as number));
+  const w = wanderOf(c);
+  st['seed'] = w['seed'];
+  if (w['amplitude']) Object.assign(st, w);
+  else if (typeof st['scale'] === 'number' && st['scale'] > WANDER_MIN_SCALE) {
+    delete st['amplitude']; // straight: the turns go; an edge's own relief (Rubble's) stays
+    delete st['scale'];
+  }
 }
 /** a channel added (a wall edge) or removed from the land's carve */
 export function addChannel(land: Land, c: Channel): void {
@@ -370,9 +398,14 @@ export function removeObject(land: Land, st: Step): void {
 export function setEdge(st: Step, k: EdgeKind, arm = false): void {
   const o = st as Record<string, unknown>;
   const half = arm ? (o['radius'] as number) * (1 - (o['falloff'] as number)) : 0; // a channel keeps its bed's width
+  const turns =
+    arm && typeof o['scale'] === 'number' && o['scale'] > WANDER_MIN_SCALE
+      ? { amplitude: o['amplitude'], scale: o['scale'] }
+      : undefined; // a channel keeps its turns too
   for (const key of ['height', 'falloff', 'material', 'amplitude', 'scale']) delete o[key];
   Object.assign(o, EDGES[k].step);
   if (arm) {
+    if (turns) Object.assign(o, turns);
     o['height'] = BANK;
     o['radius'] = half / (1 - (EDGES[k].step['falloff'] as number));
   }

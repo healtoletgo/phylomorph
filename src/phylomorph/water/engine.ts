@@ -23,7 +23,7 @@ export type Wave = {
 /** an item of the river layer, in the order of the Water rows: how it folds in (`mean`: added to what is above it; `over`: set over it), its disc (place and `radius`) and its own numbers */
 type RiverBase = { label: string; distance: number; angle: number; radius: number; how: 'mean' | 'over' };
 export type River =
-  | (RiverBase & { kind: 'surface'; amplitude: number; frequency: number; turbulence: number })
+  | (RiverBase & { kind: 'surface'; amplitude: number; frequency: number; turbulence: number; stretch: number })
   | (RiverBase & { kind: 'drop'; height: number })
   | (RiverBase & { kind: 'vortex'; circulation: number });
 const RIVER_MAX = 32;
@@ -189,6 +189,7 @@ export function createEngine(canvas: HTMLCanvasElement) {
   let world: World = { land: [], sea: 0.5, waves: [], vortices: [], river: [], flow: 0, course: undefined };
   const riverA = new Float32Array(RIVER_MAX * 4);
   const riverB = new Float32Array(RIVER_MAX * 4);
+  const riverC = new Float32Array(RIVER_MAX);
   let riverN = 0;
   let dropGens: Wave[] = [];
   let curData: Float32Array = new Float32Array(COARSE * COARSE * 4);
@@ -241,14 +242,15 @@ export function createEngine(canvas: HTMLCanvasElement) {
   /** a world: the land bakes only when it changed (`landChanged`), the current again when the land, the flow or a vortex changed */
   function setWorld(w: World, what: { land?: boolean; current?: boolean; reset?: boolean }): void {
     const prior = world;
+    const first = !bedValid; // the first world has a current too
     world = w;
-    if (what.land || !bedValid) {
+    if (what.land || first) {
       if (!bake(w.land)) {
         world = prior;
         return;
       }
     }
-    if (what.land || what.current || what.reset) setCurrent();
+    if (what.land || what.current || what.reset || first) setCurrent();
     packRiver();
     if (what.reset) reset();
   }
@@ -276,6 +278,7 @@ export function createEngine(canvas: HTMLCanvasElement) {
       const x = DOMAIN / 2 + r.distance * Math.cos(ang);
       const y = DOMAIN / 2 + r.distance * Math.sin(ang);
       riverA.set([x, y, r.kind === 'vortex' ? VORTEX_DISC * r.radius : r.radius, r.how === 'over' ? 1 : 0], i * 4);
+      riverC[i] = r.kind === 'surface' ? r.stretch : 1;
       if (r.kind === 'surface') riverB.set([0, r.amplitude, r.frequency, r.turbulence], i * 4);
       else if (r.kind === 'vortex') {
         riverB.set([2, VORTEX_TWIST[0] * r.circulation, VORTEX_TWIST[1] * r.circulation, 0], i * 4);
@@ -477,6 +480,7 @@ export function createEngine(canvas: HTMLCanvasElement) {
     i1(pWater, 'uNRi', riverN);
     GL.uniform4fv(loc(pWater, 'uRiA'), riverA);
     GL.uniform4fv(loc(pWater, 'uRiB'), riverB);
+    GL.uniform1fv(loc(pWater, 'uRiC'), riverC);
     GL.uniformMatrix4fv(loc(pWater, 'uVP'), false, c.vp);
     f3(pWater, 'uEye', c.eye);
     GL.uniform4f(loc(pWater, 'uMesh'), MESH.cell, MESH.cols, 0, 0);
