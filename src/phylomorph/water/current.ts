@@ -46,17 +46,36 @@ export function currentOf(bed: Float32Array, w: WorldPart): Current {
     for (const [[px, pz], q] of ends) {
       const x = middle + px;
       const y = middle + pz;
+      // the flow comes in or goes out across the whole mouth, not at a point: the water cells at least as far out as the end (less 1.5 m), joined to the
+      // water nearest the end. A point source or sink drew the surface, which the current carries, into one fixed spot (Shawn, 2026-12-12)
       const wgt = new Float32Array(N * N);
       let tot = 0;
-      for (let j = 0; j < N; j++)
-        for (let i = 0; i < N; i++) {
-          if ((depth[j * N + i] as number) <= 0) continue;
-          const dx = (i + 0.5) * h - x;
-          const dy = (j + 0.5) * h - y;
-          const v = Math.exp(-(dx * dx + dy * dy) / (2 * 0.5 * 0.5));
-          wgt[j * N + i] = v;
-          tot += v * h * h;
+      const rOf = (c: number) => Math.hypot(((c % N) + 0.5) * h - middle, (Math.floor(c / N) + 0.5) * h - middle);
+      let seed = -1;
+      let sd = Infinity;
+      for (let c = 0; c < N * N; c++) {
+        if ((depth[c] as number) <= 0) continue;
+        const d = Math.hypot(((c % N) + 0.5) * h - x, (Math.floor(c / N) + 0.5) * h - y);
+        if (d < sd) {
+          sd = d;
+          seed = c;
         }
+      }
+      if (seed >= 0 && sd < 3) {
+        const inner = Math.min(rOf(seed), middle - 0.5) - 1.5;
+        const stack = [seed];
+        wgt[seed] = 1;
+        while (stack.length) {
+          const c = stack.pop() as number;
+          tot += h * h;
+          const ci = c % N;
+          for (const o of [ci > 0 ? c - 1 : -1, ci < N - 1 ? c + 1 : -1, c - N, c + N]) {
+            if (o < 0 || o >= N * N || wgt[o] || (depth[o] as number) <= 0 || rOf(o) < inner) continue;
+            wgt[o] = 1;
+            stack.push(o);
+          }
+        }
+      }
       if (tot < 1e-6) {
         notes.push(
           `the flow's course starts or ends at (${px.toFixed(1)}, ${pz.toFixed(1)}) m, which is not in the water, so there is no inflow current`,
