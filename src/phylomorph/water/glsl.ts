@@ -485,7 +485,9 @@ float hitBed(vec3 ro, vec3 rd, float tmax, out vec3 cov, out vec3 n) {
       return hi;
     }
     pt = t;
-    t += max(0.035, min(0.5 * g, 0.4));
+    // at most 12 cm near the eye, growing with distance: a post is about half a metre across, and steps of 40 cm leapt over it, hitting it only now and then (a
+    // stack of discs); far off a post is a few pixels, and longer steps let the march reach the far land within its count
+    t += max(0.035, min(0.5 * g, 0.12 + 0.015 * t));
   }
   return -1.0;
 }
