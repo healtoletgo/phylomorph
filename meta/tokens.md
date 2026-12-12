@@ -156,3 +156,4 @@
 | 2026-12-11 | orin | merge review: Flow | 46,065 | 6 calls |
 | 2026-12-11 | builder | water: inflow rating fix, sub-grid roughness (not merged: frost look) | 148,415 | 64 calls |
 | 2026-12-11 | builder | water study page: KP07 shallow-water sim, seeded channel, Flow/Surge | 177,261 | 60 calls |
+| 2026-12-12 | orin | review: water vocabulary design | 33,288 | 5 calls |
