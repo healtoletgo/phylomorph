@@ -79,7 +79,7 @@ type VortexItem = {
   radius: number;
   how: 'mean' | 'over';
 };
-/** calm (smooth swells), turbulent (ridged, with white water) and ripple (streaks along the current): one function on the GPU, three shapes */
+/** calm (smooth swells), turbulent (ridged) and ripple (streaks along the current): one function on the GPU, three shapes */
 type SurfaceItem = {
   kind: 'calm' | 'turbulent' | 'ripple';
   distance: number;
@@ -89,7 +89,7 @@ type SurfaceItem = {
   amplitude: number;
   frequency: number;
 };
-/** wave (a standing crest across the current, white on top) and cascade (a level step with a plunge pool): one blend, a height */
+/** wave (a standing crest across the current) and cascade (a level step with a plunge pool): one blend, a height */
 type DropItem = {
   kind: 'wave' | 'cascade';
   distance: number;
@@ -140,7 +140,7 @@ const WATER_PRESETS: Record<
   },
   whirlpool: {
     label: 'Whirlpool',
-    help: 'A funnel with a white rim that swirls the waves',
+    help: 'A funnel that swirls the waves',
     make: (distance, angle) => ({
       kind: 'whirlpool',
       distance,
@@ -171,7 +171,7 @@ const WATER_PRESETS: Record<
   },
   turbulent: {
     label: 'Turbulent',
-    help: 'Rough water, ridged and white on its crests',
+    help: 'Rough water, ridged',
     make: (distance, angle) => ({
       kind: 'turbulent',
       distance,
@@ -197,12 +197,12 @@ const WATER_PRESETS: Record<
   },
   wave: {
     label: 'Wave',
-    help: 'A standing crest across the current, white on top',
+    help: 'A standing crest across the current',
     make: (distance, angle) => ({ kind: 'wave', distance, angle, radius: 3, how: 'mean', height: 0.5 }),
   },
   cascade: {
     label: 'Cascade',
-    help: 'A fall in the level, with a plunge pool and white water below',
+    help: 'A fall in the level, with a plunge pool below',
     make: (distance, angle) => ({ kind: 'cascade', distance, angle, radius: 3, how: 'mean', height: 0.9 }),
   },
 };

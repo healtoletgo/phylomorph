@@ -204,3 +204,10 @@ This supersedes the surface, drop, vortex and wave names above. Where the paper 
 - `wavemaker` (the wave-tank word; a point or a line, presets Point wavemaker and Line wavemaker) replaces the old `wave`, the generator in the wave field.
 - Old addresses are translated when read, with one note each: wave (with a period) to wavemaker; surface to calm, or turbulent when turbulence > 0.5; drop to wave, or cascade when height > 0.4; vortex to whirlpool, or boil when rate > circulation.
 - White water is also made by the land and the current: where the flow meets land (a pillow, with land just downstream along the current) and behind it (a rougher, whiter wake, with land just upstream). No item makes it.
+
+### White water removed (Shawn, 2026-12-12)
+"I don't think whitewater is right. Let's just have the simulation affect the shape, not the color, of the water."
+- The river layer and the wave field change only the surface's height and normals.
+- Effervescence, the breaking mark, the stones' pillow, and white water's shading and its cut to Mirror are removed.
+- The fold carries (αf, α).
+- Stones in a current keep a rougher lee, in the normal only.
