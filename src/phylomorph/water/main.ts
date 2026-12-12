@@ -41,6 +41,8 @@ import {
   setEdge,
   setPathEnds,
   setPathShape,
+  setYAngle,
+  Y_ANGLE,
 } from './basins.ts';
 import type { Vortex } from './current.ts';
 import { createEngine, type Wave as GenWave, type Look, type World } from './engine.ts';
@@ -443,6 +445,29 @@ sliderRow(
   (v) => (v ? `${v.toFixed(2)} m³/s` : 'off'),
   ['basin'],
 );
+sliderRow(
+  basinPage,
+  'Angle',
+  20,
+  180,
+  1,
+  () => {
+    const up = basinNow()?.segments[1]?.b;
+    return up ? Math.round(2 * ((Math.atan2(up[1], up[0]) * 180) / Math.PI)) : Y_ANGLE;
+  },
+  (v) => {
+    const b = basinNow();
+    if (!b?.arms) return;
+    setYAngle(config.land, b, v);
+    changed(['basin'], { land: true, current: true, reset: true });
+  },
+  (v) => `${Math.round(v)}°`,
+  ['basin'],
+);
+const angleRow = basinPage.lastElementChild as HTMLElement;
+refresher(['basin'], () => {
+  angleRow.hidden = !basinNow()?.arms;
+});
 basinPage.append(
   para(
     'Flow drives the current in a basin with an inflow (Channel, Y). Edges: click a bank, or Add, Edges, then click a bank.',
@@ -918,7 +943,7 @@ function place(x: number, z: number): void {
       note('the land is not one of the basins, so it has no banks to set: choose a Basin first');
       return;
     }
-    setEdge(bank, a.kind);
+    setEdge(bank, a.kind, b.arms);
     changed(['basin'], { land: true, current: true, reset: true });
     notice('hint', `That bank is now a ${EDGES[a.kind].label.toLowerCase()}`, { ms: 3000 });
     return;
@@ -1062,7 +1087,7 @@ function pick(x: number, z: number): Pick | null {
   if (!b) return null;
   const i = nearestSegment(b, x, z);
   const s = b.segments[i];
-  return s && toSegment(x, z, s.a, s.b) <= 1.5 ? { bank: i } : null;
+  return s && toSegment(x, z, s.a, s.b) <= (s.arm ? 3.5 : 1.5) ? { bank: i } : null;
 }
 const grabAt = (px: number, py: number): Handle | null => {
   if (!selected) return null;
@@ -1187,7 +1212,7 @@ function edgesView(show = -1): void {
           const chips = EDGE_KINDS.map((k) => {
             const c = chip(EDGES[k].label, () => {
               if (!step) return;
-              setEdge(step as unknown as Step, k);
+              setEdge(step as unknown as Step, k, b.arms);
               selectedBank = i;
               changed(['basin'], { land: true, current: true, reset: true });
             });
