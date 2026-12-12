@@ -52,7 +52,7 @@ import {
   WIDTH,
 } from './basins.ts';
 import type { Vortex } from './current.ts';
-import { createEngine, type Wave as GenWave, type Look, type World } from './engine.ts';
+import { createEngine, type Wave as GenWave, type Look, type River, type World } from './engine.ts';
 import { DOMAIN } from './glsl.ts';
 
 declare const __BUILT__: string;
@@ -75,9 +75,30 @@ type VortexItem = {
   circulation: number;
   rate: number;
   radius: number;
+  how: 'mean' | 'over';
 };
-type WaterItem = WaveItem | VortexItem;
-type WaterPreset = 'ripples' | 'wavetrain' | 'whirlpool' | 'boil';
+/** the river layer's kinds: a surface (swells, ridged by turbulence 0..1) and a drop (a step in the level, downstream along the current, or `along` degrees when there is none) */
+type SurfaceItem = {
+  kind: 'surface';
+  distance: number;
+  angle: number;
+  radius: number;
+  how: 'mean' | 'over';
+  amplitude: number;
+  frequency: number;
+  turbulence: number;
+};
+type DropItem = {
+  kind: 'drop';
+  distance: number;
+  angle: number;
+  radius: number;
+  how: 'mean' | 'over';
+  height: number;
+  along: number;
+};
+type WaterItem = WaveItem | VortexItem | SurfaceItem | DropItem;
+type WaterPreset = 'ripples' | 'wavetrain' | 'whirlpool' | 'boil' | 'calm' | 'turbulent' | 'standing' | 'cascade';
 const WATER_PRESETS: Record<
   WaterPreset,
   { label: string; help: string; make: (distance: number, angle: number) => WaterItem }
@@ -113,20 +134,82 @@ const WATER_PRESETS: Record<
   whirlpool: {
     label: 'Whirlpool',
     help: 'A swirl that bends the waves',
-    make: (distance, angle) => ({ kind: 'vortex', distance, angle, circulation: 10, rate: 0, radius: 1 }),
+    make: (distance, angle) => ({ kind: 'vortex', distance, angle, circulation: 10, rate: 0, radius: 1, how: 'over' }),
   },
   boil: {
     label: 'Boil',
     help: 'An upwelling that domes and spreads',
-    make: (distance, angle) => ({ kind: 'vortex', distance, angle, circulation: 1, rate: 6, radius: 1 }),
+    make: (distance, angle) => ({ kind: 'vortex', distance, angle, circulation: 1, rate: 6, radius: 1, how: 'mean' }),
+  },
+  calm: {
+    label: 'Calm',
+    help: 'Small swells the current carries',
+    make: (distance, angle) => ({
+      kind: 'surface',
+      distance,
+      angle,
+      radius: 4,
+      how: 'mean',
+      amplitude: 0.03,
+      frequency: 1.2,
+      turbulence: 0,
+    }),
+  },
+  turbulent: {
+    label: 'Turbulent',
+    help: 'Rough water, creased and white where it breaks',
+    make: (distance, angle) => ({
+      kind: 'surface',
+      distance,
+      angle,
+      radius: 4,
+      how: 'mean',
+      amplitude: 0.08,
+      frequency: 1.8,
+      turbulence: 0.8,
+    }),
+  },
+  standing: {
+    label: 'Standing wave',
+    help: 'A low step in the level, across the current',
+    make: (distance, angle) => ({ kind: 'drop', distance, angle, radius: 3, how: 'mean', height: 0.15, along: 0 }),
+  },
+  cascade: {
+    label: 'Cascade',
+    help: 'A fall in the level, with a plunge pool and white water below',
+    make: (distance, angle) => ({ kind: 'drop', distance, angle, radius: 3, how: 'mean', height: 0.8, along: 0 }),
   },
 };
 const WATER_PRESET_IDS = Object.keys(WATER_PRESETS) as WaterPreset[];
 /** which preset an item reads as, by its numbers: a line wave is a wave train, a vortex that upwells more than it swirls a boil */
 const waterPresetOf = (w: WaterItem): WaterPreset =>
-  w.kind === 'wave' ? (w.length ? 'wavetrain' : 'ripples') : w.rate > Math.abs(w.circulation) ? 'boil' : 'whirlpool';
-const WAVE_KEYS = ['kind', 'distance', 'angle', 'period', 'height', 'pulse', 'length', 'along'];
-const VORTEX_KEYS = ['kind', 'distance', 'angle', 'circulation', 'rate', 'radius'];
+  w.kind === 'wave'
+    ? w.length
+      ? 'wavetrain'
+      : 'ripples'
+    : w.kind === 'surface'
+      ? w.turbulence < 0.4
+        ? 'calm'
+        : 'turbulent'
+      : w.kind === 'drop'
+        ? w.height < 0.4
+          ? 'standing'
+          : 'cascade'
+        : w.rate > Math.abs(w.circulation)
+          ? 'boil'
+          : 'whirlpool';
+const KEYS: Record<WaterItem['kind'], string[]> = {
+  wave: ['kind', 'distance', 'angle', 'period', 'height', 'pulse', 'length', 'along'],
+  vortex: ['kind', 'distance', 'angle', 'circulation', 'rate', 'radius', 'how'],
+  surface: ['kind', 'distance', 'angle', 'radius', 'how', 'amplitude', 'frequency', 'turbulence'],
+  drop: ['kind', 'distance', 'angle', 'radius', 'how', 'height', 'along'],
+};
+const KIND_PRESET: Record<WaterItem['kind'], WaterPreset> = {
+  wave: 'ripples',
+  vortex: 'whirlpool',
+  surface: 'calm',
+  drop: 'standing',
+};
 
 // ---- the state: Terrain's config (the land is the state) and the lab's two words
 install();
@@ -162,22 +245,33 @@ function readLab(raw: Config): void {
     (water as unknown[] | undefined)?.forEach((w, i) => {
       const o = (w ?? {}) as Record<string, unknown>;
       const kind = o['kind'];
-      if (kind !== 'wave' && kind !== 'vortex') {
+      if (kind !== 'wave' && kind !== 'vortex' && kind !== 'surface' && kind !== 'drop') {
         notes.push(
-          `water[${i}] has the kind ${JSON.stringify(kind)}, which is not a water kind (wave, vortex), so it is left out`,
+          `water[${i}] has the kind ${JSON.stringify(kind)}, which is not a water kind (wave, vortex, surface, drop), so it is left out`,
         );
         return;
       }
-      const base = WATER_PRESETS[kind === 'wave' ? 'ripples' : 'whirlpool'].make(0, 0);
+      const base = WATER_PRESETS[KIND_PRESET[kind]].make(0, 0);
+      let hasHow = false;
       for (const [k, v] of Object.entries(o)) {
-        if (!(kind === 'wave' ? WAVE_KEYS : VORTEX_KEYS).includes(k))
+        if (!KEYS[kind].includes(k))
           notes.push(`water[${i}] has the property ${k}, which a ${kind} does not have, so it is ignored`);
-        else if (k !== 'kind') {
+        else if (k === 'how') {
+          hasHow = true;
+          if (v === 'mean' || v === 'over') (base as { how: string }).how = v;
+          else
+            notes.push(
+              `water[${i}].how (${JSON.stringify(v)}) is not mean or over, so it is ${(base as { how: string }).how}`,
+            );
+        } else if (k !== 'kind') {
           if (typeof v === (k === 'pulse' ? 'boolean' : 'number')) (base as Record<string, unknown>)[k] = v;
           else
             notes.push(`water[${i}].${k} (${JSON.stringify(v)}) is not the right kind of value, so it is the default`);
         }
       }
+      if (kind === 'vortex' && !hasHow)
+        (base as VortexItem).how =
+          (base as VortexItem).rate > Math.abs((base as VortexItem).circulation) ? 'mean' : 'over';
       lab.water.push(base);
     });
 }
@@ -273,6 +367,27 @@ const worldNow = (): World => ({
       ? [{ distance: w.distance, angle: w.angle, circulation: w.circulation, rate: w.rate, radius: w.radius }]
       : [],
   ),
+  river: lab.water.flatMap((w, i): River[] => {
+    const label = `${WATER_PRESETS[waterPresetOf(w)].label} ${i + 1}`;
+    const b = { label, distance: w.distance, angle: w.angle };
+    if (w.kind === 'surface')
+      return [
+        {
+          ...b,
+          kind: 'surface',
+          radius: w.radius,
+          how: w.how,
+          amplitude: w.amplitude,
+          frequency: w.frequency,
+          turbulence: w.turbulence,
+        },
+      ];
+    if (w.kind === 'drop')
+      return [{ ...b, kind: 'drop', radius: w.radius, how: w.how, height: w.height, along: w.along }];
+    if (w.kind === 'vortex')
+      return [{ ...b, kind: 'vortex', radius: w.radius, how: w.how, circulation: w.circulation }];
+    return [];
+  }),
   flow: courseNow() ? config.flow : 0,
   course: courseNow(),
 });
@@ -743,7 +858,12 @@ sliderRow(
   ['sky'],
 );
 const waterList = el('div', 'items');
-waterPage.append(waterList);
+waterPage.append(
+  para(
+    'The rows are folded in order, top first. The order matters only around Over rows, which are set over what is above them.',
+  ),
+  waterList,
+);
 
 // Objects
 const objectsPage = pane('Objects');
@@ -877,6 +997,58 @@ function formOf(t: Thing): HTMLElement {
           (v) => `${Math.round(v)}°`,
         );
       }
+    } else if (w.kind === 'surface') {
+      add(
+        'Amplitude',
+        0.005,
+        0.3,
+        0.005,
+        () => w.amplitude,
+        (v) => (w.amplitude = v),
+        (v) => `${(v * 100).toFixed(1)} cm`,
+        false,
+      );
+      add(
+        'Frequency',
+        0.3,
+        5,
+        0.1,
+        () => w.frequency,
+        (v) => (w.frequency = v),
+        (v) => `${v.toFixed(1)} /m`,
+        false,
+      );
+      add(
+        'Turbulence',
+        0,
+        1,
+        0.01,
+        () => w.turbulence,
+        (v) => (w.turbulence = v),
+        (v) => v.toFixed(2),
+        false,
+      );
+    } else if (w.kind === 'drop') {
+      add(
+        'Height',
+        0.02,
+        1.5,
+        0.01,
+        () => w.height,
+        (v) => (w.height = v),
+        (v) => `${v.toFixed(2)} m`,
+        false,
+      );
+      add(
+        'Direction',
+        -180,
+        180,
+        1,
+        () => ((w.along + 540) % 360) - 180,
+        (v) => (w.along = (v + 360) % 360),
+        (v) => `${Math.round(v)}°`,
+        false,
+      );
     } else {
       add(
         'Strength',
@@ -914,6 +1086,38 @@ function formOf(t: Thing): HTMLElement {
         metres,
       );
     }
+    if (w.kind === 'surface' || w.kind === 'drop')
+      add(
+        'Radius',
+        0.5,
+        12,
+        0.1,
+        () => w.radius,
+        (v) => (w.radius = v),
+        metres,
+        false,
+      );
+    if (w.kind !== 'wave') {
+      const how = [chip('Mean', () => setHow('mean')), chip('Over', () => setHow('over'))];
+      const setHow = (h: 'mean' | 'over') => {
+        w.how = h;
+        for (const [i, b] of how.entries()) lit(b, (i === 0) === (h === 'mean'));
+        touch(t, false);
+      };
+      for (const [i, b] of how.entries()) lit(b, (i === 0) === (w.how === 'mean'));
+      f.append(row('How', ...how));
+    }
+    const move = (by: number) => () => {
+      const i = lab.water.indexOf(w);
+      const j = i + by;
+      if (j < 0 || j >= lab.water.length) return;
+      lab.water[i] = lab.water[j] as WaterItem;
+      lab.water[j] = w;
+      shell.up();
+      changed(['water']);
+      lists();
+    };
+    f.append(row('Order', chip('Earlier', move(-1)), chip('Later', move(1))));
   } else {
     const o = t.o;
     f.append(para(OBJECTS[presetOf(o, config.sea)].help));
@@ -1165,6 +1369,14 @@ function shapeOf(t: Thing): {
   const handles: Handle[] = [{ x: cx, z: cz, drag: (x, z) => setSpot(t, x, z) }];
   if ('w' in t) {
     const w = t.w;
+    if (w.kind === 'surface' || w.kind === 'drop') {
+      handles.push({
+        x: cx + w.radius,
+        z: cz,
+        drag: (x, z) => (w.radius = clamp(Math.hypot(x - cx, z - cz), 0.5, 12)),
+      });
+      return { ring: [cx, cz, w.radius], handles };
+    }
     if (w.kind === 'vortex') {
       handles.push({ x: cx + w.radius, z: cz, drag: (x, z) => (w.radius = clamp(Math.hypot(x - cx, z - cz), 0.4, 3)) });
       return { ring: [cx, cz, w.radius], handles };

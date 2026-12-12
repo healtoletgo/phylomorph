@@ -19,11 +19,19 @@ export type Wave = {
   along?: number;
   pulse?: boolean;
 };
+/** an item of the river layer, in the order of the Water rows: how it folds in (`mean`: added to what is above it; `over`: set over it), its disc (place and `radius`) and its own numbers */
+type RiverBase = { label: string; distance: number; angle: number; radius: number; how: 'mean' | 'over' };
+export type River =
+  | (RiverBase & { kind: 'surface'; amplitude: number; frequency: number; turbulence: number })
+  | (RiverBase & { kind: 'drop'; height: number; along: number })
+  | (RiverBase & { kind: 'vortex'; circulation: number });
+const RIVER_MAX = 32;
 export type World = {
   land: Land;
   sea: number;
   waves: Wave[];
   vortices: Vortex[];
+  river: River[];
   /** m3/s along a course (metres from the middle), 0 for none */
   flow: number;
   course: [number, number][] | undefined;
@@ -174,7 +182,13 @@ export function createEngine(canvas: HTMLCanvasElement) {
   GL.framebufferTexture2D(GL.FRAMEBUFFER, GL.COLOR_ATTACHMENT0, GL.TEXTURE_2D, baker.texture, 0);
   const bedData = new Float32Array(GRID * GRID * 4);
 
-  let world: World = { land: [], sea: 0.5, waves: [], vortices: [], flow: 0, course: undefined };
+  let world: World = { land: [], sea: 0.5, waves: [], vortices: [], river: [], flow: 0, course: undefined };
+  const riverA = new Float32Array(RIVER_MAX * 4);
+  const riverB = new Float32Array(RIVER_MAX * 4);
+  let riverN = 0;
+  let dropGens: Wave[] = [];
+  let curData: Float32Array = new Float32Array(COARSE * COARSE * 4);
+  const saidRiver = new Set<string>();
   let currentOn = false;
   let simT = 0;
   let bedValid = false;
@@ -214,6 +228,7 @@ export function createEngine(canvas: HTMLCanvasElement) {
   function setCurrent(): void {
     const c: Current = currentOf(bedData, world);
     currentOn = c.on;
+    curData = c.data;
     GL.bindTexture(GL.TEXTURE_2D, velTex);
     GL.texSubImage2D(GL.TEXTURE_2D, 0, 0, 0, COARSE, COARSE, GL.RGBA, GL.FLOAT, c.data);
     for (const m of c.notes) note(m);
@@ -229,7 +244,52 @@ export function createEngine(canvas: HTMLCanvasElement) {
       }
     }
     if (what.land || what.current || what.reset) setCurrent();
+    packRiver();
     if (what.reset) reset();
+  }
+  /** the current at a place (m from the corner), the nearest cell's */
+  function currentAt(x: number, y: number): [number, number] {
+    const i = Math.min(COARSE - 1, Math.max(0, Math.floor((x / DOMAIN) * COARSE)));
+    const j = Math.min(COARSE - 1, Math.max(0, Math.floor((y / DOMAIN) * COARSE)));
+    return [curData[(j * COARSE + i) * 4] as number, curData[(j * COARSE + i) * 4 + 1] as number];
+  }
+  /** the river layer's items to their uniforms; a drop reads its downstream from the current at its centre (its own direction when there is none), and drives the wave field as a line along its crest */
+  function packRiver(): void {
+    const items = world.river.slice(0, RIVER_MAX);
+    const left = world.river.slice(RIVER_MAX).map((r) => r.label);
+    if (left.length) {
+      const m = `the river layer holds ${RIVER_MAX} items; these are left out: ${left.join(', ')}`;
+      if (!saidRiver.has(m)) {
+        saidRiver.add(m);
+        note(m);
+      }
+    }
+    riverN = items.length;
+    dropGens = [];
+    items.forEach((r, i) => {
+      const ang = (r.angle * Math.PI) / 180;
+      const x = DOMAIN / 2 + r.distance * Math.cos(ang);
+      const y = DOMAIN / 2 + r.distance * Math.sin(ang);
+      riverA.set([x, y, r.kind === 'vortex' ? 3 * r.radius : r.radius, r.how === 'over' ? 1 : 0], i * 4);
+      if (r.kind === 'surface') riverB.set([0, r.amplitude, r.frequency, r.turbulence], i * 4);
+      else if (r.kind === 'vortex') {
+        const sgn = r.circulation >= 0 ? 1 : -1;
+        riverB.set([2, 3 * sgn, 0.6 * sgn, 0], i * 4);
+      } else {
+        const [ux, uy] = currentAt(x, y);
+        const sp = Math.hypot(ux, uy);
+        const a = sp > 0.03 ? Math.atan2(uy, ux) : (r.along * Math.PI) / 180;
+        riverB.set([1, r.height, Math.cos(a), Math.sin(a)], i * 4);
+        dropGens.push({
+          distance: r.distance,
+          angle: r.angle,
+          period: 0.8,
+          height: 0.012 * r.height,
+          length: Math.min(2 * r.radius * 0.8, 8),
+          along: ((a + Math.PI / 2) * 180) / Math.PI,
+        });
+      }
+    });
   }
   function reset(): void {
     simT = 0;
@@ -261,7 +321,12 @@ export function createEngine(canvas: HTMLCanvasElement) {
     f1(pStep, 'uK0', 6.5);
     f1(pStep, 'uPump', 1.5);
     GL.uniform3fv(loc(pStep, 'uWater'), materialWater());
-    const ws = world.waves.slice(0, 8);
+    const all = [...world.waves, ...dropGens];
+    if (all.length > 8 && !saidRiver.has('gens')) {
+      saidRiver.add('gens');
+      note(`the wave field has 8 sources; ${all.length - 8} of the waves and drops are left out`);
+    }
+    const ws = all.slice(0, 8);
     i1(pStep, 'uNGen', ws.length);
     const a = new Float32Array(32);
     const b = new Float32Array(32);
@@ -393,6 +458,9 @@ export function createEngine(canvas: HTMLCanvasElement) {
     GL.depthFunc(GL.LEQUAL);
     GL.useProgram(pWater);
     common(pWater);
+    i1(pWater, 'uNRi', riverN);
+    GL.uniform4fv(loc(pWater, 'uRiA'), riverA);
+    GL.uniform4fv(loc(pWater, 'uRiB'), riverB);
     GL.uniformMatrix4fv(loc(pWater, 'uVP'), false, c.vp);
     f3(pWater, 'uEye', c.eye);
     GL.uniform4f(loc(pWater, 'uMesh'), MESH.cell, MESH.cols, 0, 0);
