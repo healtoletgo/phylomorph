@@ -15,7 +15,9 @@ import { createStars } from './stars.ts';
 
 const CUBE_PX = 128;
 /** the air's colour round the horizon: this many bearings in the ambient texture after its four colours (haze.glsl reads them back and mixes neighbours) */
-export const AIR_N = 32;
+export /** the checks' hook (main.ts): a page begun with window.__pin set draws at a fixed clock; it redraws the cube whole, so its frames repeat exactly */
+const PINNED = typeof (globalThis as Record<string, unknown>)['__pin'] === 'number';
+const AIR_N = 32;
 const AMB_W = 4 + AIR_N;
 
 const CLOUD_CLOCK_WRAP = 4096;
@@ -321,7 +323,7 @@ export function createSky(
       const cw = canvas.width;
       const ch = canvas.height;
       flat();
-      cubeFrom();
+      cubeFrom(PINNED); // the checks' pinned page draws each redraw whole, so a picture never catches the cube part-way
       // the stars are deep-night light: from the sun's sine under -0.08 (the sky's own starF turns on there)
       const night = Math.sin(state.current.sunElevation) < -0.08;
       const k = Math.min(1, scale);
