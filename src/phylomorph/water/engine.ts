@@ -372,16 +372,16 @@ export function createEngine(
   function placePerson(): void {
     const T = DOMAIN / GRID;
     const sea = world.sea;
-    // the highest the water ever stands: the sea, the tide's full rise, the swell at its highest grown by Green's law (up to 2), and a margin; the figure stands above it
+    // the highest the tide stands: the sea and the tide's full rise; the figure starts above it, and the watcher (watchFigure) moves it when the waves reach it
     const tide = world.tide;
     const tideRise = tide
       ? tide.parts
         ? tide.parts.range.reduce((a, r) => a + 0.5 * r, 0) * tide.parts.weight
         : 0.5 * tide.range
       : 0;
-    const swellTop = looks.swell.heightSignal ? looks.swell.heightSignal.hi : looks.swell.height;
-    const line = sea + Math.max(tideRise, 0) + 2 * Math.max(swellTop, 0) + 0.1;
-    const h = (i: number, j: number) => bedData[(j * GRID + i) * 4] as number;
+    const line = sea + Math.max(tideRise, 0);
+    surfMax = sea;
+    runTo = null;
     const b = (200 * Math.PI) / 180;
     const tx = DOMAIN / 2 + 12 * Math.sin(b);
     const ty = DOMAIN / 2 + 12 * Math.cos(b);
@@ -389,19 +389,12 @@ export function createEngine(
     let bi = -1;
     let bj = -1;
     let said = '';
-    const flat = (i: number, j: number) => {
-      for (let k = 0; k < 8; k++) {
-        const a = (k * Math.PI) / 4;
-        if (Math.abs(h(i + Math.round(2 * Math.cos(a)), j + Math.round(2 * Math.sin(a))) - h(i, j)) > 0.1) return false;
-      }
-      return true;
-    };
-    // pass 0: a beach (ground 3 to 30 cm above the sea, water within 30 cm); pass 1, when the land has none (a bank that drops sheer into the water): the bank's top, level ground with water within 80 cm
+    // pass 0: a beach (ground 3 to 30 cm above the sea, water within 30 cm); pass 1, when the land has none (a bank that drops sheer into the water): the bank's top, level ground within 3 m of ground below the highest tide
     for (let pass = 0; pass < 2 && bi < 0; pass++) {
-      const reach = pass === 0 ? 3 : 8;
+      const reach = pass === 0 ? 3 : 30;
       for (let j = 10; j < GRID - 10; j++) {
         for (let i = 10; i < GRID - 10; i++) {
-          const g = h(i, j) - line;
+          const g = groundAt(i, j) - line;
           if (g < 0.03 || (pass === 0 && g > 0.3)) continue;
           const x = (i + 0.5) * T;
           const y = (j + 0.5) * T;
@@ -409,18 +402,22 @@ export function createEngine(
           const d = Math.hypot(x - tx, y - ty);
           if (d >= best) continue;
           let wet = false;
-          for (let k = 0; k < 8 && !wet; k++) {
-            const a = (k * Math.PI) / 4;
-            wet = sea - h(i + Math.round(reach * Math.cos(a)), j + Math.round(reach * Math.sin(a))) > 0.05;
+          for (let k = 0; k < 16 && !wet; k++) {
+            const a = (k * Math.PI) / 8;
+            for (let m = 1; m <= 3 && !wet; m++) {
+              const r = (reach * m) / 3;
+              const lo = groundAt(i + Math.round(r * Math.cos(a)), j + Math.round(r * Math.sin(a)));
+              wet = pass === 0 ? sea - lo > 0.05 : lo < line;
+            }
           }
-          if (!wet || !flat(i, j)) continue;
+          if (!wet || !levelCell(i, j)) continue;
           best = d;
           bi = i;
           bj = j;
         }
       }
       if (pass === 1 && bi >= 0)
-        said = 'the figure stands on the top of a steep bank: the land has no beach at the water';
+        said = 'the figure stands on the first level ground above the highest tide: the land has no beach at the water';
     }
     let onWater = false;
     if (bi < 0) {
@@ -430,7 +427,7 @@ export function createEngine(
         for (let i = 10; i < GRID - 10; i++) {
           const x = (i + 0.5) * T;
           const y = (j + 0.5) * T;
-          if (Math.hypot(x - DOMAIN / 2, y - DOMAIN / 2) > DOMAIN / 2 - 1.5 || sea - h(i, j) < 0.3) continue;
+          if (Math.hypot(x - DOMAIN / 2, y - DOMAIN / 2) > DOMAIN / 2 - 1.5 || sea - groundAt(i, j) < 0.3) continue;
           const d = Math.hypot(x - tx, y - ty);
           if (d < wd) {
             wd = d;
@@ -444,13 +441,28 @@ export function createEngine(
       } else {
         onWater = true;
         personAt = { x: (bi + 0.5) * T, y: (bj + 0.5) * T, z: sea, yaw: 0 };
-        said = 'the figure stands on the water at sea level: there is no dry land above the highest water';
+        said = 'the figure stands on the water: there is no dry land above the highest tide';
       }
     }
     if (said !== personSaid && said) note(said);
     personSaid = said;
     if (bi < 0 || onWater) return;
-    // the nearest water cell, searched ring by ring
+    personAt = { x: (bi + 0.5) * T, y: (bj + 0.5) * T, z: groundAt(bi, bj), yaw: faceWater(bi, bj) };
+  }
+  const groundAt = (i: number, j: number) =>
+    bedData[(Math.min(Math.max(j, 0), GRID - 1) * GRID + Math.min(Math.max(i, 0), GRID - 1)) * 4] as number;
+  /** level ground: the ground 0.2 m round the cell is within 10 cm of its own */
+  const levelCell = (i: number, j: number) => {
+    for (let k = 0; k < 8; k++) {
+      const a = (k * Math.PI) / 4;
+      if (Math.abs(groundAt(i + Math.round(2 * Math.cos(a)), j + Math.round(2 * Math.sin(a))) - groundAt(i, j)) > 0.1)
+        return false;
+    }
+    return true;
+  };
+  /** the yaw that faces the nearest water cell (within 4 m of the cell), searched over a box; 0 when there is none */
+  function faceWater(bi: number, bj: number): number {
+    const sea = world.sea;
     let fx = 0;
     let fy = 1;
     let near = Infinity;
@@ -460,13 +472,149 @@ export function createEngine(
         const j = bj + dj;
         if (i < 0 || j < 0 || i >= GRID || j >= GRID) continue;
         const d = Math.hypot(di, dj);
-        if (d < near && sea - h(i, j) > 0.05) {
+        if (d < near && sea - groundAt(i, j) > 0.05) {
           near = d;
           fx = di;
           fy = dj;
         }
       }
-    personAt = { x: (bi + 0.5) * T, y: (bj + 0.5) * T, z: h(bi, bj), yaw: Math.atan2(-fx, fy) };
+    return Math.atan2(-fx, fy);
+  }
+
+  // the figure's watch on the water: every 0.2 s a window of the wave state round it is read back (a pixel pack buffer and a fence: never a stall),
+  // turned into the water's surface height as waterRise() does (sea now + height * gain * Green's law; the current's own rise, uVel.z, is left out: a whirlpool or a boil does not reach the shore),
+  // and when the surface is at its feet the figure runs landward to ground above the highest surface seen
+  const WATCH = 16; // the window's texels a side
+  const watchBuf = GL.createBuffer();
+  let watchSync: WebGLSync | null = null;
+  let watchAt = 0; // performance.now() of the last request
+  let watchOrigin = { i: 0, j: 0 };
+  let watchRun = 0; // performance.now() of the last frame's move
+  const watchData = new Float32Array(WATCH * WATCH * 4);
+  let surfMax = 0; // the highest surface seen round the figure since it was placed
+  let runTo: { x: number; y: number } | null = null;
+  const RUN = 3; // m/s
+  function surfaceAt(texel: number, bedI: number, bedJ: number, sea: number): number {
+    const d = Math.max(sea - groundAt(bedI, bedJ), 0.08);
+    const rise = (watchData[texel * 4] as number) * looks.gain * Math.min(Math.max((0.5 / d) ** 0.25, 1), 2);
+    return sea + Math.max(rise, -0.8 * Math.max(sea - groundAt(bedI, bedJ), 0));
+  }
+  function watchFigure(): void {
+    if (!personAt) return;
+    const now = performance.now();
+    const T = DOMAIN / GRID;
+    const sea = levelAt(simT);
+    if (watchSync) {
+      const r = GL.clientWaitSync(watchSync, 0, 0);
+      if (r === GL.WAIT_FAILED) {
+        problem('the figure could not read the waves back: clientWaitSync failed');
+        GL.deleteSync(watchSync);
+        watchSync = null;
+      } else if (r !== GL.TIMEOUT_EXPIRED) {
+        GL.deleteSync(watchSync);
+        watchSync = null;
+        GL.bindBuffer(GL.PIXEL_PACK_BUFFER, watchBuf);
+        GL.getBufferSubData(GL.PIXEL_PACK_BUFFER, 0, watchData);
+        GL.bindBuffer(GL.PIXEL_PACK_BUFFER, null);
+        glCheck('reading the waves round the figure');
+        // the surface at the feet (the highest within 0.3 m) and the highest in the window
+        let feet = -Infinity;
+        let top = -Infinity;
+        const fx = personAt.x;
+        const fy = personAt.y;
+        for (let n = 0; n < WATCH * WATCH; n++) {
+          const ti = watchOrigin.i + (n % WATCH);
+          const tj = watchOrigin.j + Math.floor(n / WATCH);
+          const x = ((ti + 0.5) / SIM) * DOMAIN;
+          const y = ((tj + 0.5) / SIM) * DOMAIN;
+          const s = surfaceAt(n, Math.floor(x / T), Math.floor(y / T), sea);
+          top = Math.max(top, s);
+          if (Math.hypot(x - fx, y - fy) <= 0.3) feet = Math.max(feet, s);
+        }
+        if (feet > -Infinity) {
+          surfMax = Math.max(surfMax, top);
+          const bi = Math.floor(fx / T);
+          const bj = Math.floor(fy / T);
+          const ground = groundAt(bi, bj);
+          if (ground < world.sea - 0.3 && !runTo) {
+            // no land here: the figure stands on the water, following its surface
+            personAt = { ...personAt, z: feet };
+          } else if (!runTo && feet > ground - 0.02) runTo = chooseSpot(bi, bj);
+        }
+      }
+    }
+    if (!watchSync && now - watchAt >= 200) {
+      watchAt = now;
+      const ci = Math.floor((personAt.x / DOMAIN) * SIM);
+      const cj = Math.floor((personAt.y / DOMAIN) * SIM);
+      watchOrigin = {
+        i: Math.min(Math.max(ci - WATCH / 2, 0), SIM - WATCH),
+        j: Math.min(Math.max(cj - WATCH / 2, 0), SIM - WATCH),
+      };
+      GL.bindFramebuffer(GL.READ_FRAMEBUFFER, stateFbo[cur] as WebGLFramebuffer);
+      GL.bindBuffer(GL.PIXEL_PACK_BUFFER, watchBuf);
+      GL.bufferData(GL.PIXEL_PACK_BUFFER, watchData.byteLength, GL.STREAM_READ);
+      GL.readPixels(watchOrigin.i, watchOrigin.j, WATCH, WATCH, GL.RGBA, GL.FLOAT, 0);
+      GL.bindBuffer(GL.PIXEL_PACK_BUFFER, null);
+      GL.bindFramebuffer(GL.READ_FRAMEBUFFER, null);
+      glCheck('asking for the waves round the figure');
+      watchSync = GL.fenceSync(GL.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      GL.flush();
+    }
+    // running
+    if (runTo) {
+      const dt = Math.min((now - (watchRun || now)) / 1000, 0.1);
+      const dx = runTo.x - personAt.x;
+      const dy = runTo.y - personAt.y;
+      const dist = Math.hypot(dx, dy);
+      const stepLen = RUN * dt;
+      if (dist <= stepLen) {
+        const bi = Math.floor(runTo.x / T);
+        const bj = Math.floor(runTo.y / T);
+        personAt = { x: runTo.x, y: runTo.y, z: groundAt(bi, bj), yaw: faceWater(bi, bj) };
+        runTo = null;
+      } else {
+        const nx = personAt.x + (dx / dist) * stepLen;
+        const ny = personAt.y + (dy / dist) * stepLen;
+        personAt = { x: nx, y: ny, z: groundAt(Math.floor(nx / T), Math.floor(ny / T)), yaw: Math.atan2(-dx, dy) };
+      }
+    }
+    watchRun = runTo ? now : 0;
+  }
+  /** where to run: the nearest level cell landward (ground above the figure's own) whose ground is 0.3 m above the highest surface seen; else the highest level ground round it */
+  function chooseSpot(bi: number, bj: number): { x: number; y: number } | null {
+    const T = DOMAIN / GRID;
+    const R = 120; // cells: 12 m
+    const need = surfMax + 0.3;
+    const here = groundAt(bi, bj);
+    let best: { i: number; j: number } | null = null;
+    let bd = Infinity;
+    let hi: { i: number; j: number } | null = null;
+    let hg = here;
+    for (let j = Math.max(bj - R, 10); j < Math.min(bj + R, GRID - 10); j++)
+      for (let i = Math.max(bi - R, 10); i < Math.min(bi + R, GRID - 10); i++) {
+        const g = groundAt(i, j);
+        if (g <= here) continue;
+        const x = (i + 0.5) * T;
+        const y = (j + 0.5) * T;
+        if (Math.hypot(x - DOMAIN / 2, y - DOMAIN / 2) > DOMAIN / 2 - 1.5 || !levelCell(i, j)) continue;
+        const d = Math.hypot(i - bi, j - bj);
+        if (g >= need && d < bd) {
+          bd = d;
+          best = { i, j };
+        }
+        if (g > hg) {
+          hg = g;
+          hi = { i, j };
+        }
+      }
+    const c = best ?? hi;
+    if (!c) {
+      note('the water has reached the figure and there is higher level ground nowhere near: it stays');
+      return null;
+    }
+    if (!best) note('the figure runs to the highest level ground near it: none is 0.3 m above the water');
+    return { x: (c.i + 0.5) * T, y: (c.j + 0.5) * T };
   }
 
   // the wave field: two states ping-ponged (R the height now, G one step ago)
@@ -1138,6 +1286,7 @@ export function createEngine(
   }
   function draw(l: Look): void {
     looks = l;
+    watchFigure();
     const w = Math.max(2, Math.round(canvas.clientWidth * dprCap));
     const h = Math.max(2, Math.round(canvas.clientHeight * dprCap));
     if (canvas.width !== w || canvas.height !== h) {
