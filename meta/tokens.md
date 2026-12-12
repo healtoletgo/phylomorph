@@ -157,3 +157,5 @@
 | 2026-12-11 | builder | water: inflow rating fix, sub-grid roughness (not merged: frost look) | 148,415 | 64 calls |
 | 2026-12-11 | builder | water study page: KP07 shallow-water sim, seeded channel, Flow/Surge | 177,261 | 60 calls |
 | 2026-12-12 | orin | review: water vocabulary design | 33,288 | 5 calls |
+| 2026-12-12 | orin | review: water interactions design | 44,106 | 8 calls |
+| 2026-12-12 | builder | water lab part one: 9 phenomena experiments, kernel as 32-feature texture | 148,952 | 43 calls |
