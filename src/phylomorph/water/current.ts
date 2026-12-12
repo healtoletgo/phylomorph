@@ -2,16 +2,23 @@
 // place, a sink at its last; a face passes flow only where both its cells are water, so a wall has none; successive over-relaxation) plus the stream function of the
 // vortices. A vortex is a swirl (`circulation`, m2/s) and an upwelling (`rate`, m2/s); its flow is u = curl(psi) with psi = circulation / (4 pi) ln(r2 + core2) for the swirl, and
 // radial for the rate. B of each cell is the surface's own rise: a swirl's dip, v2 / 2g, and an upwelling's dome.
+// The swirl's dip is drawn once, here (the wave field has no bowl of its own).
 
 import { COARSE, DOMAIN, GRID } from './glsl.ts';
 
 export type Vortex = { distance: number; angle: number; circulation: number; rate: number; radius: number };
-export type Current = { on: boolean; data: Float32Array; notes: string[] };
+export type Current = {
+  on: boolean;
+  data: Float32Array;
+  notes: string[];
+  /** the solved potential, to start the next solve from (absent when there was no inflow current) */
+  phi?: Float32Array;
+};
 
 const G = 9.81;
 /** a place where the flow enters (q > 0) or leaves (q < 0), m3/s, at (x, z) m from the middle; `within` m: it is spread over the water within that of the place, not over all the water further out (an end inside the world, a pool) */
 export type FlowEnd = { at: [number, number]; q: number; within?: number };
-type WorldPart = {
+export type WorldPart = {
   sea: number;
   flow: number;
   courses: [number, number][][];
@@ -20,7 +27,11 @@ type WorldPart = {
   ends?: FlowEnd[];
 };
 
-export function currentOf(bed: Float32Array, w: WorldPart): Current {
+/** the sweeps at most, and the change of one sweep (m2/s) under which the solve has settled */
+const SWEEPS = 1800;
+const SETTLED = 1e-4;
+/** `warm`: the potential of the last solve, a better start than rest (the solve then settles in a few sweeps when little changed) */
+export function currentOf(bed: Float32Array, w: WorldPart, warm?: Float32Array): Current {
   const N = COARSE;
   const B = GRID / N;
   if (!Number.isInteger(B))
@@ -28,6 +39,7 @@ export function currentOf(bed: Float32Array, w: WorldPart): Current {
   const h = DOMAIN / N;
   const out = new Float32Array(N * N * 4);
   const notes: string[] = [];
+  let solved: Float32Array | undefined;
   const middle = DOMAIN / 2;
   let on = false;
   const courses = w.courses.filter((c) => c.length >= 2);
@@ -107,10 +119,14 @@ export function currentOf(bed: Float32Array, w: WorldPart): Current {
       for (let k = 0; k < N * N; k++) S[k] = (S[k] as number) + (q * (wgt[k] as number)) / tot;
     }
     if (ok) {
-      const phi = new Float32Array(N * N);
+      const phi = warm && warm.length === N * N ? Float32Array.from(warm) : new Float32Array(N * N);
+      solved = phi;
       const om = 1.9;
       const kf = (a: number, b: number) => Math.min(depth[a] as number, depth[b] as number);
-      for (let it = 0; it < 1800; it++)
+      let sweeps = 0;
+      for (let it = 0; it < SWEEPS; it++) {
+        sweeps++;
+        let change = 0;
         for (let j = 0; j < N; j++)
           for (let i = 0; i < N; i++) {
             const c = j * N + i;
@@ -139,8 +155,12 @@ export function currentOf(bed: Float32Array, w: WorldPart): Current {
             }
             if (kk <= 0) continue;
             const g = (acc - (S[c] as number) * h * h) / kk;
-            phi[c] = (phi[c] as number) + om * (g - (phi[c] as number));
+            const step = om * (g - (phi[c] as number));
+            phi[c] = (phi[c] as number) + step;
+            if (Math.abs(step) > change) change = Math.abs(step);
           }
+        if (change < SETTLED) break;
+      }
       let peak = 0;
       for (let j = 0; j < N; j++)
         for (let i = 0; i < N; i++) {
@@ -154,7 +174,7 @@ export function currentOf(bed: Float32Array, w: WorldPart): Current {
           peak = Math.max(peak, Math.hypot(ux, uy));
         }
       notes.push(
-        `current: ${w.ends ? ends.reduce((a, e) => a + Math.max(e.q, 0), 0) : w.flow} m3/s, fastest ${peak.toFixed(2)} m/s`,
+        `current: ${w.ends ? ends.reduce((a, e) => a + Math.max(e.q, 0), 0) : w.flow} m3/s, fastest ${peak.toFixed(2)} m/s (${sweeps} sweeps)`,
       );
       on = true;
     }
@@ -184,5 +204,5 @@ export function currentOf(bed: Float32Array, w: WorldPart): Current {
           (out[c + 2] as number) - speed2 / (2 * G) + 0.012 * v.rate * Math.exp(-r2 / (2 * 1.7 * 1.7 * core2));
       }
   }
-  return { on, data: out, notes };
+  return { on, data: out, notes, ...(solved ? { phi: solved } : {}) };
 }

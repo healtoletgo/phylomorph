@@ -283,6 +283,13 @@ function endOf(verts: readonly { x: number; z: number }[], first: boolean): V2 {
 }
 /** the flow's ends of a list of courses: sources (+) and sinks (-), m3/s */
 export function flowEnds(courses: readonly Course[], say: (what: string) => void): FlowEnd[] {
+  return routeOf(courses, say).ends;
+}
+/** what each course carries at its last end (m3/s): what it adds at its first end plus what the courses that end at it carry (derived, never set) */
+export function carriedOf(courses: readonly Course[], say: (what: string) => void): number[] {
+  return routeOf(courses, say).carried;
+}
+function routeOf(courses: readonly Course[], say: (what: string) => void): { ends: FlowEnd[]; carried: number[] } {
   const beds = bedsOf(courses, undefined, say);
   const places = courses.slice(0, MAX_BEDS).map((c) => c.points.map(xzOf));
   const own = beds.map((b) => b.flow);
@@ -330,7 +337,7 @@ export function flowEnds(courses: readonly Course[], say: (what: string) => void
       });
     }
   });
-  return ends;
+  return { ends, carried };
 }
 
 /** the swell of a scene's sea (height 0 when there is none) */

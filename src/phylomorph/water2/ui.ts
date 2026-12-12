@@ -3,6 +3,7 @@
 
 import { type Course, metres, type Num, num } from '../terrain/language.ts';
 import { openPresets, presetRow } from '../terrain/picker.ts';
+import { note } from '../terrain/problems.ts';
 import type { createShell } from '../terrain/shell.ts';
 import { para } from '../terrain/shell.ts';
 import { WEATHER_PRESETS } from '../terrain/skystate.ts';
@@ -18,7 +19,7 @@ import {
 import { DOMAIN } from '../water/glsl.ts';
 import { removeThing } from './add.ts';
 import type { createPick, What } from './pick.ts';
-import { type Scene, type Sea, SWELL, TIDE } from './scene.ts';
+import { carriedOf, type Scene, type Sea, SWELL, TIDE } from './scene.ts';
 import { SCENE_DEFS } from './scenes.ts';
 import { isBreakwater, type Thing } from './shape.ts';
 
@@ -96,7 +97,7 @@ function courseParams(c: Course): Param[] {
     ...(pool
       ? []
       : [
-          { num: num('flow', 'Flow (m3/s)', 4, 0, 40, 0.5), ...own('flow', 4), land: true },
+          { num: num('flow', 'Adds at its first end (m3/s)', 0, 0, 40, 0.5), ...own('flow', 0), land: true },
           { num: metres('amplitude', 'Wander (m)', 0, 0, 6, 0.1), ...own('amplitude', 0), land: true },
           { num: metres('scale', 'scale (m)', 30, 5, 80, 1), ...own('scale', 30), land: true },
         ]),
@@ -477,11 +478,19 @@ export function createPages(c: Ctx) {
     const s = c.scene();
     const isSea = t.of === s.sea;
     const isCourse = isSea || s.courses.includes(t.of as Course);
-    const touch = (land: boolean) =>
+    /** what a river bed carries at its last end: its own flow plus what joins it, derived and read-only */
+    let carries: HTMLElement | undefined;
+    const showCarries = () => {
+      const at = s.courses.indexOf(t.of as Course);
+      if (carries && at >= 0) carries.textContent = `${(carriedOf(s.courses, note)[at] ?? 0).toFixed(1)} m3/s`;
+    };
+    const touch = (land: boolean) => {
+      showCarries();
       c.changed(
         isCourse ? ['courses'] : ['water'],
         isCourse ? { land: true, current: true } : { current: land || isVortex(t.of as WaterItem) },
       );
+    };
     if (isSea) {
       f.append(
         para(
@@ -502,6 +511,11 @@ export function createPages(c: Ctx) {
         ),
       );
       for (const p of courseParams(course)) sliderOf(f, p, () => touch(true));
+      if (course.points.length > 1) {
+        carries = el('output');
+        f.append(row('Carries', carries));
+        showCarries();
+      }
     } else {
       const w = t.of as WaterItem;
       f.append(para(WATER_PRESETS[waterPresetOf(w)].help));

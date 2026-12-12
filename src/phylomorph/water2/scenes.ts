@@ -234,6 +234,41 @@ export const SCENE_DEFS: SceneDef[] = [
     }),
   },
   {
+    id: 'springs',
+    name: 'Two springs',
+    help: 'Two springs each add their flow where they rise; the streams join and the river, carrying both, runs off the world’s edge',
+    view: { yaw: 90, pitch: 52, dist: 32, at: [2, 0] },
+    parts: () => ({
+      courses: [
+        course(
+          [
+            [-18, -13],
+            [-12, -9],
+            [-4, 0],
+          ],
+          { width: 4, depth: 1.2, flow: 3, amplitude: 0.6, scale: 12, seed: 5 },
+        ),
+        course(
+          [
+            [-18, 13],
+            [-12, 9],
+            [-4, 0],
+          ],
+          { width: 4, depth: 1.2, flow: 5, amplitude: 0.6, scale: 12, seed: 6 },
+        ),
+        course(
+          [
+            [-4, 0],
+            [14, 0],
+            [40, 0],
+          ],
+          { width: [6, 8], depth: 1.5 },
+        ),
+      ],
+      water: [feature('ripple', 10, 0, { radius: 5, amplitude: 0.3, frequency: 1.2 })],
+    }),
+  },
+  {
     id: 'meander',
     name: 'Wide bend',
     help: 'A wide, slow river with rough water at the outside bank',

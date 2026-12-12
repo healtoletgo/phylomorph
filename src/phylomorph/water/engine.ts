@@ -7,6 +7,7 @@ import type { Land } from '../terrain/language.ts';
 import { materialColours, materialWater } from '../terrain/materials.ts';
 import { complete, note, problem } from '../terrain/problems.ts';
 import { type Current, currentOf, type FlowEnd, type Vortex } from './current.ts';
+import type { CurrentJob, CurrentReply } from './currentWorker.ts';
 import { VORTEX_DISC } from './features.ts';
 import {
   COARSE,
@@ -109,7 +110,8 @@ const SPEED = 2; // steps a frame
 const DT = 0.03; // seconds of the wave field a step moves it
 const MESH = { cell: 0.125, cols: Math.round(DOMAIN / 0.125) };
 
-export function createEngine(canvas: HTMLCanvasElement) {
+/** `currentWorker`: the address of the module Worker that solves the current (/water2/); without it the solve runs on the page's thread, in the call (/water/) */
+export function createEngine(canvas: HTMLCanvasElement, opts: { currentWorker?: string } = {}) {
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, depth: true, preserveDrawingBuffer: false });
   if (!gl) throw new Error('this browser has no WebGL2');
   const GL = gl;
@@ -428,12 +430,64 @@ export function createEngine(canvas: HTMLCanvasElement) {
   }
   /** the current of the world: uploaded to its texture (the flow's and the vortices' velocity, and the surface's own rise) */
   function setCurrent(): void {
-    const c: Current = currentOf(bedData, world);
+    if (opts.currentWorker) return void solveAway();
+    useCurrent(currentOf(bedData, world));
+  }
+  function useCurrent(c: Current): void {
     currentOn = c.on;
     curData = c.data;
     GL.bindTexture(GL.TEXTURE_2D, velTex);
     GL.texSubImage2D(GL.TEXTURE_2D, 0, 0, 0, COARSE, COARSE, GL.RGBA, GL.FLOAT, c.data);
     for (const m of c.notes) note(m);
+  }
+  // the solve in a Worker: one job at a time, the latest world waits its turn; the picture keeps the last field until the new one is posted back
+  let worker: Worker | undefined;
+  let busy = 0;
+  let again = false;
+  let jobs = 0;
+  let lastPhi: Float32Array | undefined;
+  function solveAway(): void {
+    if (busy) {
+      again = true;
+      return;
+    }
+    if (!worker) {
+      worker = new Worker(opts.currentWorker as string, { type: 'module' });
+      worker.onerror = (e) => {
+        busy = 0;
+        problem(`the current's worker failed: ${e.message || 'no message'} (${e.filename}:${e.lineno})`);
+      };
+      worker.onmessageerror = () => {
+        busy = 0;
+        problem("the current's worker sent a message that could not be read");
+      };
+      worker.onmessage = (e: MessageEvent<CurrentReply>) => {
+        const r = e.data;
+        busy = 0;
+        if ('error' in r) problem(`the current could not be solved: ${r.error}`, r.stack);
+        else {
+          if (r.phi) lastPhi = r.phi;
+          useCurrent({
+            on: r.on,
+            data: r.data,
+            notes: [...r.notes, `the current was solved in ${r.ms.toFixed(0)} ms, off the page's thread`],
+          });
+        }
+        if (again) {
+          again = false;
+          solveAway();
+        }
+      };
+    }
+    const { vortices, flow, courses, ends, sea } = world;
+    busy = ++jobs;
+    const job: CurrentJob = {
+      id: busy,
+      bed: bedData.slice(),
+      world: { sea, flow, courses, vortices, ...(ends ? { ends } : {}) },
+      ...(lastPhi ? { warm: lastPhi } : {}),
+    };
+    worker.postMessage(job);
   }
   /** a world: the land bakes only when it changed (`landChanged`), the current again when the land, the flow or a vortex changed */
   function setWorld(w: World, what: { land?: boolean; current?: boolean; reset?: boolean }): void {

@@ -251,6 +251,16 @@ export async function buildPhylomorph(): Promise<string[]> {
       .replace(terrainScript, () => `<script src="main.js?v=${encodeURIComponent(BUILT)}"></script>`),
   );
   writeFileSync(join(wd, 'built.txt'), BUILT);
+  // the current's solver of /water2/, a module Worker the page starts by this address (off the page's thread)
+  await build({
+    entryPoints: [join(SRC, 'water/currentWorker.ts')],
+    bundle: true,
+    outfile: join(wd, 'current.js'),
+    format: 'esm',
+    target: 'es2022',
+    legalComments: 'none',
+    sourcemap: 'linked',
+  });
   // the old address, /terrain2/: a redirect to /terrain/ with the hash (the one file the build writes there)
   const old = join(DOCS, 'terrain2');
   mkdirSync(old, { recursive: true });

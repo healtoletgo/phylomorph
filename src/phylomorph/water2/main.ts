@@ -30,7 +30,7 @@ const notes = [...start.notes];
 const canvas = document.getElementById('c') as HTMLCanvasElement;
 let engine: ReturnType<typeof createEngine>;
 try {
-  engine = createEngine(canvas);
+  engine = createEngine(canvas, { currentWorker: `current.js?v=${encodeURIComponent(__BUILT__)}` });
 } catch (e) {
   fatal(`the water lab cannot start: ${e instanceof Error ? e.message : String(e)}`);
   throw e;

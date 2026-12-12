@@ -199,3 +199,4 @@
 | 2026-12-12 | builder | water2 stage 1b: the /water2/ page, schema pages, shape kernel, eight scenes | 256,677 | 90 calls |
 | 2026-12-12 | builder | water2 stage 2: the sea (coast, beach, tide, swell from its edge), breakwater, absorbing rim | 239,409 | 89 calls |
 | 2026-12-12 | builder | water2 fix: sea scenes look out to sea (the swell was behind the camera) | 76,595 | 21 calls |
+| 2026-12-12 | builder | water2 stage 3: flow added at sources, carried totals, the current in a Worker, one whirlpool dip | 107,256 | 31 calls |

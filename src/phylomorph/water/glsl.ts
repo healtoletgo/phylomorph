@@ -218,7 +218,6 @@ vec2 riverItem(int i, vec2 p) {
     float n = carried(sq, su, k, float(i) * 13.7, churn);
     float rd = clamp(1.0 - 1.3 * (sqrt(n * n + 0.02) - 0.14), -1.0, 1.0); // ridged: broad rounded crests where the noise crosses zero (no cusps: those are needles on the mesh)
     f = amp * mix(n * 1.2, rd * 0.7, turb);
-    if (isVortex) f -= 0.2 * a.z * (1.0 - rr * rr) * (1.0 - rr * rr); // a whirlpool: a bowl, funnel-shaped and deepest in the middle
   } else {
     float h = b.y;
     float flows = step(0.5, length(b.zw)); // with no current there is no direction to lie across
