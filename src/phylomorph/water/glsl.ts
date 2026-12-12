@@ -611,15 +611,21 @@ void main() {
   for (int k = 1; k <= 6; k++) lee = max(lee, step(uSea - 0.02, bedAt(pp - fd * 0.3 * float(k)).x) * (1.0 - float(k - 1) / 6.0));
   vec3 wn3 = noised(pp * 3.2 - uc * uTime * 0.6);
   N = normalize(N + vec3(wn3.yz * 0.1 * lee * run, 0.0));
+  // a pixel's footprint on the water (m): detail finer than it is filtered out, as a texture's mip levels are. Unfiltered, far or grazing water picked one random
+  // ripple per pixel, and neighbours reflected sky and bank by turns: white static (Shawn). The field's own slope (10 cm cells) eases toward flat as the
+  // footprint passes a few cells; each wind layer fades as the footprint passes a quarter of its wavelength
+  float foot = max(length(dFdx(pp)), length(dFdy(pp)));
+  N = normalize(mix(N, vec3(0.0, 0.0, 1.0), 0.85 * smoothstep(0.15, 0.8, foot)));
   // the wind: a micro layer of small ripples, stretched across the wind and carried along it (capillary ripples), stronger as the wind is
   float wk = clamp(uWind / 12.0, 0.0, 1.0);
   vec2 wd = normalize(uWindDir + vec2(1e-4, 0.0));
   vec2 wp = vec2(dot(pp, wd), dot(pp, vec2(-wd.y, wd.x)));
   vec3 w1 = noised(vec2(wp.x * 5.0 - uTime * (0.6 + 0.15 * uWind), wp.y * 12.0));
   vec3 w2 = noised(vec2(wp.x * 11.0 - uTime * (1.1 + 0.3 * uWind), wp.y * 26.0 + 4.0));
-  vec2 wn = (w1.yz * vec2(5.0, 12.0) * 0.35 + w2.yz * vec2(11.0, 26.0) * 0.15) * (0.002 + 0.012 * wk) * smoothstep(0.0, 1.0, wk * 6.0);
+  float f1 = 1.0 - smoothstep(0.06, 0.15, foot); // w1: about 0.5 m across the wind
+  float f2 = 1.0 - smoothstep(0.03, 0.07, foot); // w2: about 0.24 m
+  vec2 wn = (w1.yz * vec2(5.0, 12.0) * 0.35 * f1 + w2.yz * vec2(11.0, 26.0) * 0.15 * f2) * (0.002 + 0.012 * wk) * smoothstep(0.0, 1.0, wk * 6.0);
   N = normalize(N + vec3((wd * wn.x - vec2(-wd.y, wd.x) * wn.y), 0.0));
-  N = normalize(mix(N, vec3(0.0, 0.0, 1.0), smoothstep(40.0, 120.0, dist)));
   float cosi = clamp(dot(-rd, N), 0.001, 1.0);
   float fres = 0.02 + 0.98 * pow(1.0 - cosi, 5.0);
   vec3 rl = reflect(rd, N);
