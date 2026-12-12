@@ -90,6 +90,8 @@ type SurfaceItem = {
   how: 'mean' | 'over';
   amplitude: number;
   frequency: number;
+  /** how fast it changes in place: 1 a 3 s cycle, 0 still (only the current moves it); absent is 1 */
+  churn?: number;
 };
 /** wave (a standing crest across the current) and cascade (a level step with a plunge pool): one blend, a height */
 type DropItem = {
@@ -216,7 +218,7 @@ const RADIUS_MAX = 12;
 const WATER_PRESET_IDS = Object.keys(WATER_PRESETS) as WaterPreset[];
 /** which preset an item is: its kind, a wavemaker by its form */
 const waterPresetOf = (w: WaterItem): WaterPreset => (w.kind === 'wavemaker' ? (w.length ? 'line' : 'point') : w.kind);
-const SURF = ['kind', 'distance', 'angle', 'radius', 'how', 'amplitude', 'frequency'];
+const SURF = ['kind', 'distance', 'angle', 'radius', 'how', 'amplitude', 'frequency', 'churn'];
 const DROP = ['kind', 'distance', 'angle', 'radius', 'how', 'height'];
 const VORT = ['kind', 'distance', 'angle', 'circulation', 'rate', 'radius', 'how'];
 const KEYS: Record<WaterItem['kind'], string[]> = {
@@ -436,6 +438,7 @@ const worldNow = (): World => ({
           frequency: w.frequency,
           turbulence,
           stretch,
+          churn: w.churn ?? 1,
         },
       ];
     }
@@ -1244,6 +1247,16 @@ function formOf(t: Thing): HTMLElement {
         () => w.frequency,
         (v) => (w.frequency = v),
         (v) => `${v.toFixed(1)} /m`,
+        false,
+      );
+      add(
+        'Churn',
+        0,
+        4,
+        0.1,
+        () => w.churn ?? 1,
+        (v) => (w.churn = v),
+        (v) => (v === 0 ? 'still' : `${v.toFixed(1)}x`),
         false,
       );
     } else if (isDrop(w)) {

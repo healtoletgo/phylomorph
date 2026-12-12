@@ -336,7 +336,7 @@ void main() {
 const RIVER = `
 uniform int uNRi;
 uniform vec4 uRiA[32]; // x, y (m), radius (m), how (0 mean, 1 over)
-uniform float uRiC[32]; // stretch (1 round, 4 streaks along the current), for a surface
+uniform vec2 uRiC[32]; // a surface's stretch (1 round, 4 streaks along the current) and churn (how fast it changes in place: 1 a 3 s cycle, 0 still)
 uniform vec4 uRiB[32]; // kind (0 surface, 1 wave, 2 vortex, 3 cascade), then amplitude m, frequency per m, turbulence | height m, downstream x, y | twist, rate, 0
 // k: the first octave's frequency per m. An octave the 12.5 cm mesh cannot show (under 4 cells a wavelength, beyond 2 per m) fades out: it would be needles, not water
 float fbm3(vec2 p, float k) {
@@ -352,8 +352,8 @@ float fbm3(vec2 p, float k) {
 }
 // noise carried by the current u: two copies a phase apart, each moved along u only for its own period and faded in and out, so long times do not smear it
 // each copy, when it restarts, starts from a fresh patch of noise (an offset from its cycle's number), so the pattern never repeats; with the same patch it looped every T
-float carried(vec2 p, vec2 u, float k, float seed) {
-  const float T = 3.0;
+float carried(vec2 p, vec2 u, float k, float seed, float churn) {
+  float T = 3.0 / max(churn, 1e-3); // the cycle: the faster the churn, the sooner each copy gives way to a fresh one
   float c0 = floor(uTime / T);
   float c1 = floor(uTime / T + 0.5);
   float t0 = uTime / T - c0;
@@ -381,11 +381,13 @@ vec2 riverItem(int i, vec2 p) {
     float turb = ${VORTEX_SURFACE[2].toFixed(2)};
     vec2 q = p;
     float st = 1.0;
+    float churn = 1.0;
     if (b.x < 0.5) {
       amp = b.y;
       k = b.z;
       turb = b.w;
-      st = uRiC[i];
+      st = uRiC[i].x;
+      churn = uRiC[i].y;
     } else {
       float psi = b.y * rr + b.z * uTime;
       float c = cos(psi);
@@ -396,7 +398,7 @@ vec2 riverItem(int i, vec2 p) {
     vec2 dir = length(u) > 0.03 ? normalize(u) : vec2(1.0, 0.0);
     vec2 sq = vec2(dot(q, dir) / st, dot(q, vec2(-dir.y, dir.x)));
     vec2 su = vec2(dot(u, dir) / st, dot(u, vec2(-dir.y, dir.x)));
-    float n = carried(sq, su, k, float(i) * 13.7);
+    float n = carried(sq, su, k, float(i) * 13.7, churn);
     float rd = clamp(1.0 - 1.3 * (sqrt(n * n + 0.02) - 0.14), -1.0, 1.0); // ridged: broad rounded crests where the noise crosses zero (no cusps: those are needles on the mesh)
     f = amp * mix(n * 1.2, rd * 0.7, turb);
     if (isVortex) f -= 0.2 * a.z * (1.0 - rr * rr) * (1.0 - rr * rr); // a whirlpool: a bowl, funnel-shaped and deepest in the middle
@@ -412,7 +414,7 @@ vec2 riverItem(int i, vec2 p) {
       float w = 0.45 * a.z; // the slope spans a third of the disc
       float down = smoothstep(-w, w, x);
       float pc = (x - w - 0.5) / (0.4 + 0.5 * h);
-      float ch = carried(p, u, 1.1, float(i) * 7.3 + 3.0);
+      float ch = carried(p, u, 1.1, float(i) * 7.3 + 3.0, 1.0);
       f = flows * (h * (0.5 - down) - 0.3 * h * exp(-pc * pc) * down + 0.12 * h * ch * sin(PI * down));
     }
   }
