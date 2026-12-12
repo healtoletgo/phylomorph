@@ -363,3 +363,25 @@ Verdict: the diagnosis is right (the editor rebuilds its model by parsing its ow
      - a cached page rect for picking;
      - person placement in a Worker.
 9. **"Bézier"** is a question for Shawn, not a fork: whether he means "a smooth curve you shape by dragging points" (Catmull-Rom through the points, as Terrain's paths already are) or true Bézier with tangent handles.
+
+## Decided (Shawn, 2026-12-12: "as you recommend on all. Let's do the rewrite.")
+
+- Rivers go into Terrain's land language as extended path courses (Orin's point 1). The lab edits them directly, with nothing parsed back.
+- Old addresses are dropped, with one note.
+- One water level, the global `sea`.
+- A curve is a smooth curve through its places (centripetal Catmull-Rom, as Terrain's paths are), not Bézier with handles.
+- It is built at **/water2/**, beside /water/, until feature parity and until Shawn says to switch. Then water2 becomes water, and the old code goes.
+
+### Stages, each shippable at /water2/
+
+1. **The land language.**
+   - Courses gain width and depth at each end, bank slope and flow.
+   - Rounding comes from the widths, between joined courses only, replacing `fillet`.
+   - Curves are sampled once into a polyline texture, shared by the GPU and the CPU.
+   - The page shell, the scene from Terrain's config, the schema-driven pages and one shape kernel (point with radius, or curve with width).
+   - Water features and the current sim reused from /water/ as they are.
+2. **The sea:** coast with a side, depth, beach, tide, and swell from its world edge. Absorbing edges.
+3. **Flow at sources,** with derived totals; the current in a Worker or by multigrid.
+4. **Stamps rasterised;** the separable wave kernel; half-float where supported; size by device.
+5. **The land mesh** (Terrain's mesh.ts) and **one mirrored reflection pass** (mirror.ts); no raymarch.
+6. **Ranges everywhere** (Terrain's Range), with `surge` as the range on flow.
