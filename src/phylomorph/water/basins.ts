@@ -471,3 +471,89 @@ export function nearestSegment(b: Basin, x: number, z: number): number {
   });
   return best;
 }
+
+// ---- features follow their channel: a thing in a channel keeps its fraction along it and its share across it when the channel is edited
+const pcg = (x: number): number => {
+  let b = (Math.imul(x >>> 0, 747796405) + 2891336453) >>> 0;
+  b = (Math.imul(((b >>> ((b >>> 28) + 4)) ^ b) >>> 0, 277803737) >>> 0) >>> 0;
+  return ((b >>> 22) ^ b) >>> 0;
+};
+/** Terrain's hashM (land.ts PRELUDE) on the CPU: the same lattice value the path's wander reads */
+const hashM = (ix: number, iy: number): number => {
+  const a = pcg(iy >>> 0);
+  return pcg((ix + a) >>> 0) / 4294967296;
+};
+/** Terrain's vnoiseM on the CPU */
+const vnoiseM = (x: number, y: number): number => {
+  const ix = Math.floor(x);
+  const iy = Math.floor(y);
+  const fx = x - ix;
+  const fy = y - iy;
+  const sx = fx * fx * (3 - 2 * fx);
+  const sy = fy * fy * (3 - 2 * fy);
+  const m = (a: number, b: number, t: number) => a + (b - a) * t;
+  return m(m(hashM(ix, iy), hashM(ix + 1, iy), sx), m(hashM(ix, iy + 1), hashM(ix + 1, iy + 1), sx), sy);
+};
+/** the point of channel `c`'s centre line `u` (0 the middle, 1 ARM m out): path.glsl's wander, sideways by amplitude x sin(pi u) x noise */
+function channelPoint(c: Channel, u: number): [number, number] {
+  const a = (c.angle * Math.PI) / 180;
+  const w = wanderOf(c);
+  const seed = w['seed'] as number;
+  const off =
+    'amplitude' in w
+      ? (w['amplitude'] as number) *
+        Math.sin(Math.PI * u) *
+        (2 * vnoiseM((u * ARM) / (w['scale'] as number), seed * 13) - 1)
+      : 0;
+  return [u * ARM * Math.cos(a) - off * Math.sin(a), u * ARM * Math.sin(a) + off * Math.cos(a)];
+}
+const SAMPLES = 400;
+/** where (x, z) lies in channel `c`: the nearest point of its centre line (u) and the signed share of its half-width across (negative to the right of the way out) */
+function locateIn(c: Channel, x: number, z: number): { u: number; share: number; across: number; dist: number } {
+  let best = Infinity;
+  let k = 0;
+  const pts: [number, number][] = [];
+  for (let i = 0; i <= SAMPLES; i++) pts.push(channelPoint(c, i / SAMPLES));
+  pts.forEach((s, si) => {
+    const d = Math.hypot(s[0] - x, s[1] - z);
+    if (d < best) {
+      best = d;
+      k = si;
+    }
+  });
+  const a = pts[Math.max(0, k - 1)] as [number, number];
+  const b = pts[Math.min(SAMPLES, k + 1)] as [number, number];
+  const p = pts[k] as [number, number];
+  const tl = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+  const across = ((x - p[0]) * -(b[1] - a[1]) + (z - p[1]) * (b[0] - a[0])) / tl;
+  return { u: k / SAMPLES, across, dist: best, share: across / (c.width / 2) };
+}
+/**
+ * The place (x, z) moves to when channel `i` of `channels` is edited into `next`: the same fraction along it and share across its half-width, if it lies in channel `i` (the nearest, within its half-width,
+ * and outside the junction, `roundness` m of the middle); otherwise undefined (it stays where it is).
+ */
+export function followChannel(
+  channels: Channel[],
+  i: number,
+  next: Channel,
+  roundness: number,
+  x: number,
+  z: number,
+): [number, number] | undefined {
+  if (Math.hypot(x, z) <= Math.max(roundness, 0.5)) return undefined;
+  const here = channels.map((c) => locateIn(c, x, z));
+  let n = -1;
+  here.forEach((l, j) => {
+    if (n < 0 || l.dist < (here[n] as { dist: number }).dist) n = j;
+  });
+  const h = here[i];
+  const own = channels[i];
+  if (n !== i || !h || !own || h.dist > own.width / 2) return undefined;
+  const e = 1 / SAMPLES;
+  const q = channelPoint(next, h.u);
+  const s0 = channelPoint(next, Math.max(0, h.u - e));
+  const s1 = channelPoint(next, Math.min(1, h.u + e));
+  const tl = Math.hypot(s1[0] - s0[0], s1[1] - s0[1]) || 1;
+  const off = h.share * (next.width / 2);
+  return [q[0] + (off * -(s1[1] - s0[1])) / tl, q[1] + (off * (s1[0] - s0[0])) / tl];
+}

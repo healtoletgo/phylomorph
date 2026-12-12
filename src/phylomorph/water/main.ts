@@ -33,6 +33,7 @@ import {
   EDGE_KINDS,
   EDGES,
   type EdgeKind,
+  followChannel,
   isOldChannel,
   nearestSegment,
   newObject,
@@ -97,6 +98,8 @@ type DropItem = {
   radius: number;
   how: 'mean' | 'over';
   height: number;
+  /** a wave only: degrees its crest is turned from square across the current */
+  skew?: number;
 };
 type WaterItem = WaveItem | VortexItem | SurfaceItem | DropItem;
 type WaterPreset = 'point' | 'line' | 'whirlpool' | 'boil' | 'calm' | 'turbulent' | 'ripple' | 'wave' | 'cascade';
@@ -198,7 +201,7 @@ const WATER_PRESETS: Record<
   wave: {
     label: 'Wave',
     help: 'A standing crest across the current',
-    make: (distance, angle) => ({ kind: 'wave', distance, angle, radius: 3, how: 'mean', height: 0.5 }),
+    make: (distance, angle) => ({ kind: 'wave', distance, angle, radius: 3, how: 'mean', height: 0.5, skew: 0 }),
   },
   cascade: {
     label: 'Cascade',
@@ -222,7 +225,7 @@ const KEYS: Record<WaterItem['kind'], string[]> = {
   calm: SURF,
   turbulent: SURF,
   ripple: SURF,
-  wave: DROP,
+  wave: [...DROP, 'skew'],
   cascade: DROP,
 };
 const KIND_PRESET: Record<WaterItem['kind'], WaterPreset> = {
@@ -435,7 +438,18 @@ const worldNow = (): World => ({
         },
       ];
     }
-    if (isDrop(w)) return [{ ...b, kind: 'drop', radius: w.radius, how: w.how, height: w.height, shape: w.kind }];
+    if (isDrop(w))
+      return [
+        {
+          ...b,
+          kind: 'drop',
+          radius: w.radius,
+          how: w.how,
+          height: w.height,
+          shape: w.kind,
+          skew: w.kind === 'wave' ? (w.skew ?? 0) : 0,
+        },
+      ];
     if (isVortex(w)) return [{ ...b, kind: 'vortex', radius: w.radius, how: w.how, circulation: w.circulation }];
     return [];
   }),
@@ -706,6 +720,41 @@ const channelsBlock = block('Channels', channelsBox);
 basinPage.append(channelsBlock);
 let channelsKey = '';
 let channelSyncs: (() => void)[] = [];
+/** what lies in channel `i` of `before` moves with it into `next`: each water item and object, by its place on the old land (the moves are returned, to run once the channel is set) */
+function followers(before: Channel[], i: number, next: Channel): (() => void)[] {
+  const junction = roundnessIn(config.land);
+  const go: (() => void)[] = [];
+  const to = (x: number, z: number) => followChannel(before, i, next, junction, x, z);
+  const spotOf = (p: Spot) => {
+    const [x, z] = at(p.distance, p.angle);
+    const q = to(x, z);
+    if (q) go.push(() => setSpot2(p, q[0], q[1]));
+  };
+  for (const w of lab.water) spotOf(w);
+  for (const o of objectsNow()) {
+    if (o.op === 'path') {
+      const pts = (o as unknown as { points: { distance: number; angle: number }[] }).points;
+      const moved = pts.map((p) => to(...at(p.distance, p.angle)));
+      if (moved.some((q) => q))
+        go.push(() => {
+          const now = pts.map((p) => at(p.distance, p.angle));
+          const out = pts.map((_, k) => moved[k] ?? now[k]) as [number, number][];
+          setPathEnds(
+            o,
+            out[0]?.[0] ?? 0,
+            out[0]?.[1] ?? 0,
+            out[out.length - 1]?.[0] ?? 0,
+            out[out.length - 1]?.[1] ?? 0,
+          );
+        });
+    } else spotOf(o as unknown as Spot);
+  }
+  return go;
+}
+const setSpot2 = (p: Spot, x: number, z: number) => {
+  p.distance = round(Math.hypot(x, z), 3);
+  p.angle = round((deg(Math.atan2(z, x)) + 360) % 360, 3);
+};
 const channelsChanged = () => changed(['basin'], { land: true, current: true, reset: true });
 function channelsView(): void {
   const cs = basinNow()?.channels;
@@ -725,7 +774,11 @@ function channelsView(): void {
     const g = el('div');
     const now = (): Channel => basinNow()?.channels?.[i] ?? { angle: 0, width: WIDTH.default };
     const put = (c: Partial<Channel>) => {
-      setChannel(config.land, i, { ...now(), ...c });
+      const before = basinNow()?.channels ?? [];
+      const next = { ...now(), ...c };
+      const moves = followers(before, i, next);
+      setChannel(config.land, i, next);
+      for (const go of moves) go();
       channelsChanged();
     };
     channelSyncs.push(
@@ -1135,6 +1188,17 @@ function formOf(t: Thing): HTMLElement {
         (v) => `${v.toFixed(2)} m`,
         false,
       );
+      if (w.kind === 'wave')
+        add(
+          'Skew',
+          -75,
+          75,
+          1,
+          () => w.skew ?? 0,
+          (v) => (w.skew = v),
+          (v) => `${v.toFixed(0)}\u00b0`,
+          false,
+        );
     } else {
       if (w.kind === 'whirlpool') {
         add(
