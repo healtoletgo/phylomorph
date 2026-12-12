@@ -177,3 +177,4 @@
 | 2026-12-12 | builder | water lab: Primitives slide basin, lit white water, wave hump, cascade slope | 148,882 | 54 calls |
 | 2026-12-12 | orin | review: fillets | 34,652 | 5 calls |
 | 2026-12-12 | builder | water lab: skew, follow channels, banks as sliders | 161,850 | 83 calls |
+| 2026-12-12 | builder | land language: path courses, fillet, flare; Harbour preset; round beds | 168,802 | 70 calls |
