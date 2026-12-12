@@ -351,12 +351,17 @@ float fbm3(vec2 p, float k) {
   return s * 1.6;
 }
 // noise carried by the current u: two copies a phase apart, each moved along u only for its own period and faded in and out, so long times do not smear it
+// each copy, when it restarts, starts from a fresh patch of noise (an offset from its cycle's number), so the pattern never repeats; with the same patch it looped every T
 float carried(vec2 p, vec2 u, float k, float seed) {
   const float T = 3.0;
-  float t0 = fract(uTime / T);
-  float t1 = fract(uTime / T + 0.5);
+  float c0 = floor(uTime / T);
+  float c1 = floor(uTime / T + 0.5);
+  float t0 = uTime / T - c0;
+  float t1 = uTime / T + 0.5 - c1;
+  vec2 o0 = 97.0 * vec2(hash(vec2(c0, seed)), hash(vec2(seed, c0 + 0.5)));
+  vec2 o1 = 97.0 * vec2(hash(vec2(c1 + 0.25, seed)), hash(vec2(seed, c1 + 0.75)));
   float w0 = 1.0 - abs(2.0 * t0 - 1.0);
-  return w0 * fbm3((p - u * t0 * T) * k + seed, k) + (1.0 - w0) * fbm3((p - u * t1 * T) * k + seed + 31.7, k);
+  return w0 * fbm3((p - u * t0 * T) * k + seed + o0, k) + (1.0 - w0) * fbm3((p - u * t1 * T) * k + seed + 31.7 + o1, k);
 }
 vec2 riverItem(int i, vec2 p) {
   vec4 a = uRiA[i];
