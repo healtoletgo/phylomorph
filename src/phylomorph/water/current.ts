@@ -1,4 +1,4 @@
-// The lab's current, one velocity field (COARSE x COARSE cells, 0.2 m): the potential flow of an inflow (Div(depth grad phi) = source: the flow at the course's first
+// The lab's current, one velocity field (COARSE x COARSE cells, DOMAIN / COARSE m each): the potential flow of an inflow (Div(depth grad phi) = source: the flow at the course's first
 // place, a sink at its last; a face passes flow only where both its cells are water, so a wall has none; successive over-relaxation) plus the stream function of the
 // vortices. A vortex is a swirl (`circulation`, m2/s) and an upwelling (`rate`, m2/s); its flow is u = curl(psi) with psi = circulation / (4 pi) ln(r2 + core2) for the swirl, and
 // radial for the rate. B of each cell is the surface's own rise: a swirl's dip, v2 / 2g, and an upwelling's dome.
@@ -14,6 +14,7 @@ type WorldPart = { sea: number; flow: number; course: [number, number][] | undef
 export function currentOf(bed: Float32Array, w: WorldPart): Current {
   const N = COARSE;
   const B = GRID / N;
+  if (!Number.isInteger(B)) throw new Error(`the current's grid (${N}) does not divide the wave field's (${GRID}): ${B} texels a cell`);
   const h = DOMAIN / N;
   const out = new Float32Array(N * N * 4);
   const notes: string[] = [];

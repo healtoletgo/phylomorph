@@ -11,7 +11,7 @@ export const KR = 6; // the kernel's radius, texels
 export const GEN_MAX = 16;
 /** a whirlpool's own surface: amplitude, wavenumber, turbulence */
 const VORTEX_SURFACE: readonly [number, number, number] = [0.1, 1.2, 0.7];
-export const COARSE = 100; // the current's grid
+export const COARSE = 128; // the current's grid: GRID / COARSE must be a whole number (4: about 0.39 m a cell)
 
 /** the painted sky dome: a picture on the dome and nothing more. Day gradient and sun, painted clouds, stars and moon by night; uSunDir and uMoonDir (z up), uClouds 0..1 */
 const SKY_LIB = `
