@@ -12,6 +12,8 @@ export const COARSE = 100; // the current's grid
 /** the painted sky dome: a picture on the dome and nothing more. Day gradient and sun, painted clouds, stars and moon by night; uSunDir and uMoonDir (z up), uClouds 0..1 */
 const SKY_LIB = `
 uniform float uTime;
+uniform float uWind; // m/s
+uniform vec2 uWindDir; // the way the wind blows
 uniform vec3 uSunDir;
 uniform vec3 uMoonDir;
 uniform float uClouds;
@@ -70,7 +72,7 @@ vec3 sky(vec3 rd) {
   vec3 fp = fract(sp) - 0.5;
   col += vec3(0.9, 0.93, 1.0) * sb * (1.0 - smoothstep(0.1, 0.5, length(fp))) * dark * step(0.0, rd.z) * 1.5;
   // painted clouds, lit from the sun by day and dim by night
-  vec2 uv = rd.xy / (h + 0.28) * 0.42 + vec2(uTime * 0.01, 0.0);
+  vec2 uv = rd.xy / (h + 0.28) * 0.42 - uWindDir * uWind * uTime * (0.42 / 100.0); // the clouds drift with the wind, as a layer 100 m up: one uv unit is 100 / 0.42 m there
   float c = fbm(uv) * 0.5 + 0.5;
   float cl = smoothstep(0.66 - 0.36 * uClouds, 0.78 - 0.36 * uClouds, c) * step(0.001, uClouds) * smoothstep(0.0, 0.08, rd.z); // the noise's middle is 0.5: cover 0.6 paints about half the dome
   float lit = clamp(0.5 + 0.9 * (fbm(uv + sd3.xy * 0.12) - fbm(uv)), 0.0, 1.0);
@@ -265,10 +267,12 @@ float hitBed(vec3 ro, vec3 rd, float tmax, out vec3 cov, out vec3 n) {
   for (int i = 0; i < 400; i++) {
     vec3 p = ro + rd * t;
     if (t > tmax || (p.z > 1.65 && rd.z > 0.0)) return -1.0;
+    if (p.z < -2.0 && rd.z <= 0.0) return -1.0; // the world is a slab 2 m deep under its lowest bed: below it, nothing
     vec2 fromMid = p.xy - DOM * 0.5;
     if (dot(fromMid, fromMid) > WORLD_R * WORLD_R && dot(fromMid, rd.xy) > 0.0) return -1.0; // past the world's edge, going out
     vec4 b = bedAt(p.xy);
     float g = p.z - b.x;
+    if (dot(fromMid, fromMid) > WORLD_R * WORLD_R) g = max(g, 0.4); // outside the world there is no land: a ray coming in passes over it
     if (g < 0.0) {
       float lo = pt;
       float hi = t;
@@ -355,8 +359,6 @@ in vec3 vP;
 uniform vec3 uEye;
 uniform float uGain;
 uniform sampler2D uVel;
-uniform float uWind; // m/s
-uniform vec2 uWindDir;
 uniform float uMirror; // 0..1: 0 no reflection, 0.5 water's own (Fresnel), 1 a perfect mirror at every angle
 uniform float uVis; // how far one sees into the water, m
 out vec4 o;

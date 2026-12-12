@@ -374,6 +374,8 @@ export function createEngine(canvas: HTMLCanvasElement) {
       f3(p, 'uSunDir', l.sunDir);
       f3(p, 'uMoonDir', l.moonDir);
       f1(p, 'uClouds', l.clouds);
+      f1(p, 'uWind', l.wind);
+      f2(p, 'uWindDir', Math.cos((l.windDir * Math.PI) / 180), Math.sin((l.windDir * Math.PI) / 180));
       f3(p, 'uLightDir', l.lightDir);
       f3(p, 'uLightCol', l.lightCol);
     };
@@ -394,8 +396,6 @@ export function createEngine(canvas: HTMLCanvasElement) {
     GL.uniformMatrix4fv(loc(pWater, 'uVP'), false, c.vp);
     f3(pWater, 'uEye', c.eye);
     GL.uniform4f(loc(pWater, 'uMesh'), MESH.cell, MESH.cols, 0, 0);
-    f1(pWater, 'uWind', l.wind);
-    f2(pWater, 'uWindDir', Math.cos((l.windDir * Math.PI) / 180), Math.sin((l.windDir * Math.PI) / 180));
     f1(pWater, 'uMirror', l.mirror);
     f1(pWater, 'uVis', l.visibility);
     GL.drawArrays(GL.TRIANGLES, 0, MESH.cols * MESH.cols * 6);
