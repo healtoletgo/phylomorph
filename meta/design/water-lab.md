@@ -171,3 +171,27 @@ The paper is *Procedural Riverscapes*, CGF 2019, section 6. It is local at ~/Dow
 - **Holes:**
   - a `wave` has no radius or blend (it is a source, not a surface);
   - the tree is a list fold, so nested subtrees are not possible.
+
+### River layer, after Orin's review (decided; this overrides the section above)
+1. **Words.**
+   - The combining field is `how: 'mean' | 'over'`. Mean is Terrain's word; over is Porter–Duff's.
+   - The step kind is named `drop`, because `step`, `merge`, `blend` and `replace` already have meanings in Terrain's land language.
+2. **One `surface` kind, with `turbulence` from 0 to 1** (the ridged share), plus amplitude and frequency. Calm (0) and Turbulent (0.8) are its presets.
+3. **Premultiplied.**
+   - Each item gives (αf, αs, α).
+   - `mean` adds them; `over` is F = F_B + (1−α_B)·F_A, α = α_B + (1−α_B)·α_A.
+   - The surface is F / max(α, 1), so an item fades to the plain sea at its edge, with no cliff and no 0/0.
+   - (The paper prints (1−αA) in its replace operator; it is a typo.)
+4. **The fold.**
+   - The rows of Water, in order, are a left fold. `mean` commutes, so the order matters only around `over` rows; the page says so.
+   - Nesting, if it is ever wanted, will be a group that holds a list, as Terrain's union does. There is no tree editor.
+5. **No velocity on the items.**
+   - The current is one field: the basin's Flow (the Poisson solve) plus each vortex's circulation, through the same stream function.
+   - Noise moves with it, and a drop's downstream direction is read from it.
+   - A vortex twists its own surface noise only.
+6. **Drop.**
+   - It has a height. Its plunge pool, white water and line source in the wave field all grow continuously with height; there is no threshold.
+   - The level change is local: +h/2 upstream to −h/2 downstream, back to sea at its radius. It is a weir in a lab with one sea.
+   - (Orin proposed reading the height from the bed. It is deferred, and kept as a note: a drop over a flat bed does not match the land.)
+7. **One foam term.** White water = max(the items' s, the wave field's breaking, where the clamp of 2026-12-12 cuts). It shades matte white, broken by flow-carried noise, and lowers Mirror's share.
+8. **More than 32 river items:** the rest are left out, with a note in Messages naming them.
