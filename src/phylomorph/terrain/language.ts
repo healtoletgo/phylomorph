@@ -38,6 +38,26 @@ export type Points<N extends string = string> = {
   def: readonly Point[];
 };
 export type Point = { distance: number; angle: number };
+/**
+ * a course of a path: its own places, radius, height, falloff and wander; what it leaves out is the path's own (the step's values). A path's `points` may be a list of courses, joined by the path's `fillet` (m).
+ * `flare` (degrees, -90 to 90): past `flareFrom` (m along the course from its first place) its bed's half width grows by tan(flare) a metre (the edge at that angle to the course; 90: everything past it, on its side, is bed; negative: it narrows, to 0.3 m).
+ */
+export type Course = {
+  points: readonly Point[];
+  radius?: number;
+  height?: number;
+  falloff?: number;
+  amplitude?: number;
+  scale?: number;
+  seed?: number;
+  flare?: number;
+  flareFrom?: number;
+};
+/** the most courses a path joins */
+export const MAX_COURSES = 6;
+/** a path's value `points` is a list of courses, not of places */
+export const isCourses = (x: unknown): x is readonly Course[] =>
+  Array.isArray(x) && x.length > 0 && x.every((c) => Array.isArray((c as Course | null)?.points));
 export type Param = Num | Choice | Points;
 
 const num = <N extends string>(
@@ -354,7 +374,13 @@ export const isMaterial = (x: unknown): x is MaterialName => MATERIALS.includes(
 export type Op = keyof typeof OPS;
 type ParamOf<K extends Op> = (typeof OPS)[K]['params'][number];
 type ValueOf<P> =
-  P extends Choice<string, infer O> ? O : P extends Points ? readonly Point[] : P extends Num ? number | Range : never;
+  P extends Choice<string, infer O>
+    ? O
+    : P extends Points
+      ? readonly Point[] | readonly Course[]
+      : P extends Num
+        ? number | Range
+        : never;
 /** a step of op K: its values are flat on it, each by its name; a merge takes `with`, a list of lands (one for most, several for a union) */
 type StepOf<K extends Op> = {
   op: K;
@@ -367,7 +393,7 @@ type StepOf<K extends Op> = {
 /** a step: one shape for each op, told apart by its `op` */
 export type Step = { [K in Op]: StepOf<K> }[Op];
 export type Land = Step[];
-export type Value = number | Range | string | readonly Point[];
+export type Value = number | Range | string | readonly Point[] | readonly Course[];
 
 /** what a scatter copies when it is given nothing to copy */
 export const DEFAULT_WITH_OF: Partial<Record<Op, Land>> = {
@@ -409,7 +435,13 @@ const numQ = (op: Op, n: string): Num => {
 };
 const pointsOf = (st: Step, q: Points): readonly Point[] => {
   const v = valueIn(st, q);
-  return typeof v === 'object' && !isRange(v) ? v : [];
+  return typeof v === 'object' && !isRange(v) && !isCourses(v) ? v : [];
+};
+const sayPoints = (st: Step): string => {
+  const v = valueAt(st, 'points');
+  if (isCourses(v)) return `${v.length} course${v.length === 1 ? '' : 's'}`;
+  const k = pointsOf(st, OPS.path.params[0]).length;
+  return `${k} point${k === 1 ? '' : 's'}`;
 };
 const choiceQ = (op: Op, n: string): Choice => {
   const q = OPS[op].params.find((p) => p.n === n);
@@ -443,8 +475,7 @@ export function say(st: Step): string {
     case 'island':
       return `Island ${n('radius')} radius, ${n('height')} high, falloff ${n('falloff')}, ${out()}`;
     case 'path': {
-      const k = pointsOf(st, OPS.path.params[0]).length;
-      return `Path through ${k} point${k === 1 ? '' : 's'}${st.with?.[0]?.length ? ` along the low ground of ${landName(st.with[0])}` : ''}, ${n('radius')} radius, ${n('height')} high${val('falloff') < 1 ? `, falloff ${n('falloff')}` : ''}, wandering ${n('amplitude')} in bends of ${n('scale')}`;
+      return `Path through ${sayPoints(st)}${st.with?.[0]?.length ? ` along the low ground of ${landName(st.with[0])}` : ''}, ${n('radius')} radius, ${n('height')} high${val('falloff') < 1 ? `, falloff ${n('falloff')}` : ''}, wandering ${n('amplitude')} in bends of ${n('scale')}`;
     }
     case 'cells':
       return `Cells (${w('mode')}) ${n('scale')} across, ${n('height')} high${val('octaves') > 1 ? `, ${n('octaves')} octaves` : ''}`;

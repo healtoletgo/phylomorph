@@ -7,10 +7,13 @@ import cone from './cone.glsl';
 import flat from './flat.glsl';
 import island from './island.glsl';
 import {
+  type Course,
+  isCourses,
   isMaterial,
   isRange,
   type Land,
   MATERIALS,
+  MAX_COURSES,
   type Num,
   opOf,
   type Point,
@@ -23,6 +26,7 @@ import {
 import { rngOf } from './math.ts';
 import noise from './noise.glsl';
 import path from './path.glsl';
+import pathcourses from './pathcourses.glsl';
 import resolved from './resolved.glsl';
 import { MAX_ROUTE, ROUTES, routeKey } from './route.ts';
 import { bin, centres, SCATTER_CAP, type Scatter, VARIANTS } from './scatter.ts';
@@ -57,7 +61,7 @@ const usesMaterial = (land: Land): boolean =>
 
 /** how many straight pieces a path's span between two places is drawn in (Terrain's 10; the water lab asks for finer, so its bends are smooth) */
 let pathPieces = 10;
-const SOURCES: Record<string, string> = { cells, cone, flat, island, noise, path };
+const SOURCES: Record<string, string> = { cells, cone, flat, island, noise, path, pathcourses };
 // what the shared pieces of a step file read (the page's own prelude, as constants: a bake is over metres, its footprint is one texel of them)
 export const PRELUDE = `${resolved}// relief: the slope variance (m/m squared) the octaves a sample leaves out stand for. gRelief gathers it over one place (gXZ, the place being baked: a tap at another place adds none);
 // a source sets gR for its own evaluation; gMax is how many octaves of a band a fragment may add (the governor's)
@@ -225,9 +229,59 @@ export function compile(land: Land, texel = 1000 / 1024, pieces = 10): Compiled 
       note(
         'path: it follows the low ground of a land, but no course was found for it (needs the GPU): drawn as the smooth curve through its places',
       );
+    const courses = st.op === 'path' ? valueAt(st, 'points') : undefined;
     const v: number[] = new Array(
-      route ? 2 * MAX_ROUTE + 16 : op?.group === 'source' && st.op === 'path' ? 2 * MAX_POINTS + 16 : 16,
+      isCourses(courses)
+        ? 16 + 28 * MAX_COURSES
+        : route
+          ? 2 * MAX_ROUTE + 16
+          : op?.group === 'source' && st.op === 'path'
+            ? 2 * MAX_POINTS + 16
+            : 16,
     ).fill(0);
+    if (isCourses(courses)) {
+      // a path of courses: a block of 28 each (path.glsl); the step's own values are what a course leaves out
+      if (followed) note('path: courses do not follow the low ground of a land: drawn as their own curves');
+      if (courses.length > MAX_COURSES)
+        note(
+          `path: ${courses.length} courses, at most ${MAX_COURSES} are joined: only the first ${MAX_COURSES} are used`,
+        );
+      const own = (k: string, dflt: number) => num(valueAt(st, k), dflt, `path: ${k}`);
+      const used = courses.slice(0, MAX_COURSES);
+      used.forEach((c, k) => {
+        const b = 16 + 28 * k;
+        const pts = c.points.slice(0, MAX_POINTS);
+        if (c.points.length > MAX_POINTS)
+          note(`path: course ${k + 1} holds ${c.points.length} places, only the first ${MAX_POINTS} are used`);
+        if (pts.length < 2)
+          note(
+            `path: course ${k + 1} holds ${pts.length} place${pts.length === 1 ? '' : 's'}, at least 2 are needed: it is left out`,
+          );
+        const get = (key: keyof Course, dflt: number) =>
+          num(c[key] ?? valueAt(st, key), dflt, `path: course ${k + 1} ${key}`);
+        v[b] = pts.length < 2 ? 0 : pts.length;
+        v[b + 1] = get('radius', 100);
+        v[b + 2] = get('scale', 600);
+        v[b + 3] = get('amplitude', 0);
+        v[b + 4] = get('height', 1);
+        v[b + 5] = get('falloff', 1);
+        v[b + 6] = c.seed ?? own('seed', 0);
+        const flare = Math.max(-90, Math.min(90, num(c.flare, 0, `path: course ${k + 1} flare`)));
+        v[b + 7] = (flare * Math.PI) / 180;
+        v[b + 8] = num(c.flareFrom, 0, `path: course ${k + 1} flareFrom`);
+        pts.forEach((pt, j) => {
+          const d = num(pt?.distance, 0, `path: course ${k + 1} place ${j + 1} distance`);
+          const a = (num(pt?.angle, 0, `path: course ${k + 1} place ${j + 1} angle`) * Math.PI) / 180;
+          v[b + 12 + 2 * j] = d * Math.cos(a);
+          v[b + 13 + 2 * j] = d * Math.sin(a);
+        });
+      });
+      v[12] = used.length;
+      v[13] = Math.max(0, own('fillet', 0));
+      if (op?.seeded || st.seed !== undefined) v[10] = num(st.seed, 0, `${st.op}: seed`);
+      uniforms.push([`u_${n}`, v]);
+      return [`u_${n}`, String(n)];
+    }
     stepParams(st).forEach((q, i) => {
       const x = valueIn(st, q);
       if (q.kind === 'points') {
@@ -330,7 +384,7 @@ export function compile(land: Land, texel = 1000 / 1024, pieces = 10): Compiled 
       if (k > 0 && !(st.op === 'multiply' && mask)) bandOk = false;
       if (g === 'source' && k === 0) {
         const [u, n] = uniformsOf(st);
-        fns.push(instance(st.op, Number(n)));
+        fns.push(instance(isCourses(valueAt(st, 'points')) && st.op === 'path' ? 'pathcourses' : st.op, Number(n)));
         body.push(`h = src_${n}(xz);`);
         if (st.op === 'noise' || st.op === 'cells') {
           bandNoise = Number(n);
