@@ -64,8 +64,8 @@ export var CORONA_LIMB = 0.035;
 export var DEFAULT_SUN_DISC = 2 * Math.sqrt(Math.log(CORE_GAIN) / CORE_FALLOFF) * 180 / Math.PI;
 /** the sun's true angular diameter (degrees), at its mean distance */
 export var TRUE_SUN_DISC = 0.5334;
-/** how many times the true size the default drawn disc is (about 6.4) */
-export var DEFAULT_SUN_MAGNIFICATION = DEFAULT_SUN_DISC / TRUE_SUN_DISC;
+/** how many times the true size the sun is drawn by default (Shawn, 2026-12-12: 3; the disc the shape was drawn at, DEFAULT_SUN_DISC, is about 6.4) */
+export var DEFAULT_SUN_MAGNIFICATION = 3;
 /** the moon's default magnification: the original disc, radius about 0.046 rad */
 export var DEFAULT_MOON_MAGNIFICATION = 10;
 export function sunShape(disc) {
