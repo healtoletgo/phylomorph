@@ -2072,6 +2072,94 @@ function pickAt(px: number, py: number): Pick | null {
   const sg = b.segments[k];
   return sg && toSegment(wx, wz, sg.a, sg.b) <= 1.5 ? { bank: k } : null;
 }
+/** the shoreline: the bed at the sea level, marching squares on every second texel, as segments (x1, z1, x2, z2; m from the middle). Cached per baked land and sea level. */
+let shore: { key: string; segs: Float32Array } | undefined;
+function shoreline(): Float32Array {
+  const bed = engine.bed();
+  const key = `${bed.version}|${bed.sea}`;
+  if (shore?.key === key) return shore.segs;
+  const N = bed.grid;
+  const T = bed.extent / N;
+  const S = 2;
+  const out: number[] = [];
+  const hAt = (i: number, j: number) => (bed.data[(j * N + i) * 4] as number) - bed.sea;
+  const X = (i: number) => (i + 0.5) * T - bed.extent / 2;
+  for (let j = 0; j + S < N; j += S)
+    for (let i = 0; i + S < N; i += S) {
+      const c = [hAt(i, j), hAt(i + S, j), hAt(i + S, j + S), hAt(i, j + S)];
+      const px = [i, i + S, i + S, i];
+      const py = [j, j, j + S, j + S];
+      const pts: number[] = [];
+      for (let k = 0; k < 4; k++) {
+        const a = c[k] as number;
+        const b = c[(k + 1) % 4] as number;
+        if (a < 0 === b < 0) continue;
+        const f = a / (a - b);
+        const x0 = px[k] as number;
+        const y0 = py[k] as number;
+        const x1 = px[(k + 1) % 4] as number;
+        const y1 = py[(k + 1) % 4] as number;
+        pts.push(X(x0 + (x1 - x0) * f), X(y0 + (y1 - y0) * f));
+      }
+      if (pts.length === 4) out.push(...pts);
+      else if (pts.length === 8) {
+        // a saddle: two short segments, joined by the centre's side
+        const mid = ((c[0] as number) + (c[1] as number) + (c[2] as number) + (c[3] as number)) / 4 < 0;
+        const lo = (c[0] as number) < 0;
+        const joinFirst = mid === lo;
+        if (joinFirst)
+          out.push(
+            pts[0] as number,
+            pts[1] as number,
+            pts[6] as number,
+            pts[7] as number,
+            pts[2] as number,
+            pts[3] as number,
+            pts[4] as number,
+            pts[5] as number,
+          );
+        else
+          out.push(
+            pts[0] as number,
+            pts[1] as number,
+            pts[2] as number,
+            pts[3] as number,
+            pts[4] as number,
+            pts[5] as number,
+            pts[6] as number,
+            pts[7] as number,
+          );
+      }
+    }
+  shore = { key, segs: Float32Array.from(out) };
+  return shore.segs;
+}
+/** the shoreline of a bank: for a channel the segments in its water, for a bowl its whole shore, for any other basin those within 3 m of the bank's face; undefined when the land has no shore there */
+let bankShore: { key: string; segs: number[] } | undefined;
+function bankShoreline(k: number): number[] | undefined {
+  const all = shoreline();
+  const bed = engine.bed();
+  const chs = channelsIn(config.land);
+  const bw = basinNow()?.bowl;
+  const sg = basinNow()?.segments[k];
+  const key = `${bed.version}|${bed.sea}|${k}|${chs ? 'c' : bw ? 'b' : 's'}`;
+  if (bankShore?.key === key) return bankShore.segs.length ? bankShore.segs : undefined;
+  const segs: number[] = [];
+  for (let n = 0; n < all.length; n += 4) {
+    const a = [all[n] as number, all[n + 1] as number] as [number, number];
+    const b = [all[n + 2] as number, all[n + 3] as number] as [number, number];
+    const mx = (a[0] + b[0]) / 2;
+    const mz = (a[1] + b[1]) / 2;
+    const own = chs
+      ? channelAt(chs, mx, mz, 2) === k
+      : bw
+        ? inBowl(bw, mx, mz, 3)
+        : !!sg && toSegment(mx, mz, sg.a, sg.b) <= 3;
+    if (own) segs.push(a[0], a[1], b[0], b[1]);
+  }
+  bankShore = { key, segs };
+  return segs.length ? segs : undefined;
+}
 /** a bank's line to draw: a channel's centre line as it runs (bends included), or another basin's bank face */
 function bankLine(k: number): [number, number][] | undefined {
   const chs = channelsIn(config.land);
@@ -2138,6 +2226,46 @@ function drawSelection(): void {
     g.shadowBlur = wide * 2;
     g.stroke();
   };
+  const strokeSegs = (segs: number[], alpha: number, wide: number) => {
+    g.beginPath();
+    for (let n = 0; n < segs.length; n += 4) {
+      const p = P(segs[n] as number, segs[n + 1] as number);
+      const q = P(segs[n + 2] as number, segs[n + 3] as number);
+      if (!p || !q) continue;
+      g.moveTo(p[0], p[1]);
+      g.lineTo(q[0], q[1]);
+    }
+    g.lineWidth = wide;
+    g.strokeStyle = `rgba(${HANDLE_RGB},${alpha})`;
+    g.shadowColor = `rgba(${HANDLE_RGB},${alpha})`;
+    g.shadowBlur = wide * 2;
+    g.stroke();
+  };
+  /** a bank's outline: its shoreline as the water has it (a channel's also with its centre line, thinner; a bowl's with a dot in its middle); its drawn line where the land has no shore */
+  const bankOutline = (k: number, alpha: number, wide: number) => {
+    const sh = bankShoreline(k);
+    if (!sh) {
+      const bl = bankLine(k);
+      if (bl) stroke(bl, alpha, wide);
+      return;
+    }
+    strokeSegs(sh, alpha, wide);
+    const bl = bankLine(k);
+    if (channelsIn(config.land) && bl) stroke(bl, alpha, wide * 0.5);
+    if (basinNow()?.bowl) {
+      const p = P(0, 0);
+      if (p) {
+        g.shadowBlur = 0;
+        g.beginPath();
+        g.arc(p[0], p[1], wide * 1.6 + 2, 0, 2 * Math.PI);
+        g.fillStyle = `rgba(${HANDLE_RGB},${alpha})`;
+        g.fill();
+        g.lineWidth = 1.5;
+        g.strokeStyle = `rgba(0,0,0,${0.6 * alpha})`;
+        g.stroke();
+      }
+    }
+  };
   const outline = (s: ReturnType<typeof shapeOf>, alpha: number, wide: number) => {
     if (s.ring) {
       const [cx, cz, rr] = s.ring;
@@ -2179,13 +2307,11 @@ function drawSelection(): void {
       for (const hd of s.handles) dot(hd, a, 0.8 * (1 + 0.7 * swell), !!hovered.h && sameGrip(hd, hovered.h));
     } else {
       const a = preselectAlpha(performance.now());
-      const bl = bankLine(hovered.bank);
-      if (bl) stroke(bl, a, 3 * (1 + 2 * ((a - 0.55) / 0.45)));
+      bankOutline(hovered.bank, a, 3 * (1 + 2 * ((a - 0.55) / 0.45)));
     }
   }
   if (selectedBank >= 0) {
-    const bl = bankLine(selectedBank);
-    if (bl) stroke(bl, 0.9, 3);
+    bankOutline(selectedBank, 0.9, 3);
   }
   const shown = selected ?? preview;
   if (shown) {

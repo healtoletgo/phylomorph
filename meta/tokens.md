@@ -191,3 +191,4 @@
 | 2026-12-12 | builder | Bowl as one carved oval hole: Radius, Oval, Turn, one bank | 97,836 | 33 calls |
 | 2026-12-12 | builder | the person casts a shadow (capsule and head, soft edge) | 62,202 | 20 calls |
 | 2026-12-12 | builder | the person's real shadow (shadow map) and reflection (mirrored pass) | 96,497 | 49 calls |
+| 2026-12-12 | builder | selection outlines follow the traced shoreline; channel centre line; bowl centre dot | 84,435 | 38 calls |

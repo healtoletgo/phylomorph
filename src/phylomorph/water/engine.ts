@@ -378,6 +378,7 @@ export function createEngine(canvas: HTMLCanvasElement) {
   let currentOn = false;
   let simT = 0;
   let bedValid = false;
+  let bedVersion = 0;
   const look0: Look = {
     gain: 3,
     wind: 2,
@@ -401,6 +402,7 @@ export function createEngine(canvas: HTMLCanvasElement) {
       GL.bindFramebuffer(GL.FRAMEBUFFER, bedFbo);
       GL.readPixels(0, 0, GRID, GRID, GL.RGBA, GL.FLOAT, bedData);
       bedValid = true;
+      bedVersion++;
       glCheck('baking the land');
       return true;
     } catch (e) {
@@ -823,6 +825,8 @@ export function createEngine(canvas: HTMLCanvasElement) {
       personOn = on;
     },
     hit,
+    /** the baked bed: heights in R (GRID x GRID texels over DOMAIN m, row j from z = 0), the sea level, and a count that changes when the land is baked again */
+    bed: () => ({ data: bedData, grid: GRID, extent: DOMAIN, sea: world.sea, version: bedVersion }),
     screenOf,
     clockTo,
     currentAt,
