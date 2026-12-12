@@ -154,3 +154,5 @@
 | 2026-12-11 | builder | water: Flow (m³/s) + Surge, inflow/outflow, wetting and drying, 256 m window, boulders; land passes read only what they reach | 264,673 | 91 calls |
 | 2026-12-11 | orin | review: Flow, Slope, Rocks, Surge words | 30,379 | 4 calls |
 | 2026-12-11 | orin | merge review: Flow | 46,065 | 6 calls |
+| 2026-12-11 | builder | water: inflow rating fix, sub-grid roughness (not merged: frost look) | 148,415 | 64 calls |
+| 2026-12-11 | builder | water study page: KP07 shallow-water sim, seeded channel, Flow/Surge | 177,261 | 60 calls |
