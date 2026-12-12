@@ -107,3 +107,67 @@ An unknown kind or property is a note in Messages, with what was done instead. I
 8. **Basin is a land preset.** Choosing one replaces the land and clears the water list as well, because Shawn asked for that: the things are placed for that basin. A notice can undo it.
 9. **The time strip moves the painted sun or moon** and the light together. They are one position.
 10. **The sheet:** the planned step is to extract a shared shell (the layouts, detents, top and detail pages, Messages, About, theme and report). Terrain's sheet.ts keeps only its rows. Terrain must stay pixel-identical (terrain-same) and pass the smoke.
+
+## The river layer, after Peytavie et al. 2019 (Shawn, 2026-12-12: "let's do the fancy thing")
+
+The paper is *Procedural Riverscapes*, CGF 2019, section 6. It is local at ~/Downloads/Peytavie19CGF.pdf, and it is not committed.
+
+**What the paper does:**
+- **Primitives:** the surface is a tree of animated primitives. The leaves are calm, turbulent, wave, cascade, vortex and ripple.
+- **Outputs:** each node gives an elevation f(p,t), a velocity u(p,t), an effervescence s(p,t) (white water), and a weight α(p) = g(|p−c|/R), with g(r) = (1−r²)³ inside a disc of radius R.
+- **Calm, ripple and turbulent:** f = e + a·δh, with δh = fBm(p − t·u), noise carried along the flow. Turbulent adds ridged noise.
+- **Wave and cascade:** a blend of a calm upstream surface and a turbulent downstream one, across a step of height h, along u: λ(r) = 1 − smoothstep((r+ε)/2ε). The cascade adds a plunge pool.
+- **Whirlpool:** a turbulent surface twisted about c: ω⁻¹(p) = R(−ψ)·p, with ψ = σ|p−c|/R + βt.
+- **Two operators:**
+  - merge: f = (αA fA + αB fB)/(αA+αB), α = αA+αB;
+  - replace: f = (1−αB) fA + αB fB, α = αA. It sets a whirlpool or a wake over what is there, with no smearing.
+  
+  The same forms apply to u and s.
+- **What it lacks, by its own account:** no 3D effects, and blending is "not physically based". Its waves do not interact with anything.
+
+**What we keep:** the wave simulation (iWave on the land's bed). It gives reflection, diffraction, interference, shadows behind rocks and breaking, which is the paper's missing half.
+
+**The design: two layers, one surface.**
+1. **The river layer** is the paper's tree, for the macro shape, the flow and the white water. It is evaluated on the GPU from a uniform array of at most 32 items. The surface height is sea + f (the river layer) + h (the wave field).
+2. **The wave layer** is our iWave, unchanged. The river layer's velocity u is added to the basin's current, and that sum carries the waves and the detail noise.
+
+   A step whose height is over a threshold, a cascade, also drives the wave field as a line generator along its crest, so a cascade's waves spread and bounce.
+
+**The kinds of water thing:**
+- `wave` (a generator in the wave field) stays as it is.
+- `vortex` stays, and also twists the river layer's surface (the paper's whirlpool).
+- Three river-layer kinds are new:
+  - `calm`: amplitude and frequency. Small fBm swells, carried by the flow.
+  - `turbulent`: amplitude and frequency. fBm plus ridged noise; effervescence rises with amplitude.
+  - `step`: height, direction (downstream) and width ε. The paper's wave and cascade are one kind, because they are one formula. A small height is a standing wave; a large one is a cascade, which gets a plunge pool and white water below it.
+- Every river-layer item has a place (distance and angle), a radius R, a velocity (speed in m/s and direction) and `blend`: merge or replace.
+
+**The tree** is the list, in order: a fold. Items with `merge` are merged into what is above them; an item with `replace` is set over it. There is no tree editor; the order of the rows in Water is the tree, and rows can be moved up and down.
+
+**The catalog's Water group** offers these presets:
+- Calm, Turbulent, Standing wave (step, 0.15 m), Cascade (step, 0.8 m), Whirlpool (vortex, set to replace), Boil (vortex rate);
+- Ripples and Wave train (wave, as now).
+
+**White water** (Shawn: yes): s shades the surface as matte white foam. It is broken by flow-carried noise, so it reads as patches that travel. It also lowers the mirror's share where it is.
+
+**Placement** is by hand (Add), as now. Automatic placement from the land (slope, banks, obstacles, the paper's section 5) is a later step, if wanted.
+
+### Language check
+- **Words:**
+  - calm, turbulent, step, blend, merge and replace are new;
+  - wave, vortex, radius, place, height and direction are reused.
+  - The paper's "wave" (a crest across the flow) is our `step`, because `wave` is already our generator. The paper's "ripple" is `calm` with a high frequency, so it gets no kind of its own.
+  - "effervescence" stays inside the code. The UI word is white water.
+- **Kinds:**
+  - the water kinds are wave, vortex, calm, turbulent and step;
+  - all of them have place, Remove, the order in the list, and a detail page;
+  - all but `wave` have radius, velocity and blend.
+- **Kernel:**
+  - the river layer is one new GPU function (f, u, s, α over the list);
+  - the wave field gains a velocity input (the sum) and a generator per cascade.
+- **Second paths:**
+  - velocity comes from two sources, the basin's flow (Poisson) and the items. They are summed in one place, and nothing else reads either alone.
+  - The vortex is one kind with two effects (the current's swirl and the surface's twist), and both come from its circulation.
+- **Holes:**
+  - a `wave` has no radius or blend (it is a source, not a surface);
+  - the tree is a list fold, so nested subtrees are not possible.
