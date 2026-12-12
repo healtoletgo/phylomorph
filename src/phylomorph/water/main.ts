@@ -1757,10 +1757,10 @@ function samePick(a: Pick | null, b: Pick | null): boolean {
   if ('bank' in a || 'bank' in b) return 'bank' in a && 'bank' in b && a.bank === b.bank;
   return same(a.t, b.t) && (a.h && b.h ? sameGrip(a.h, b.h) : a.h === b.h);
 }
-/** a preselection's opacity: on hover it rises to 0.8 in 0.15 s, then settles to 0.55 over 0.45 s, and stays there (always visible) */
+/** a preselection's opacity: on hover it rises to full (1) in 0.15 s, then settles to 0.55 over 0.6 s, and stays there (always visible). Shawn: 0.8 was not enough */
 function preselectAlpha(now: number): number {
   const t = (now - hoverSince) / 1000;
-  return t < 0.15 ? 0.55 + 0.25 * (t / 0.15) : t < 0.6 ? 0.8 - 0.25 * ((t - 0.15) / 0.45) : 0.55;
+  return t < 0.15 ? 0.55 + 0.45 * (t / 0.15) : t < 0.75 ? 1 - 0.45 * ((t - 0.15) / 0.6) : 0.55;
 }
 /** the handles' colour: Terrain's gold (ui.ts GOLD, #f2c46d) */
 const HANDLE_RGB = '242,196,109';
