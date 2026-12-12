@@ -173,3 +173,4 @@
 | 2026-12-12 | orin | merge review: river layer | 36,825 | 4 calls |
 | 2026-12-12 | builder | river layer review fixes | 72,905 | 32 calls |
 | 2026-12-12 | builder | water lab: paper's names, primitive look pass, winding channels | 177,523 | 79 calls |
+| 2026-12-12 | builder | water lab: smooth bends (path pieces), primitives retune (partial) | 106,928 | 50 calls |
