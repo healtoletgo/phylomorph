@@ -145,3 +145,4 @@
 | 2026-12-11 | builder | water rewrite: wave-equation surface sim (Wallace, MIT), banks as walls, flow advection, foam removed | 238,789 | 102 calls |
 | 2026-12-11 | builder | water: planar land reflection (0.35 res), sim displaces the water line, clouds in reflection | 204,691 | 95 calls |
 | 2026-12-11 | builder | Water section (sea level, current, visibility in m), orin review | 76,524 | 33 calls |
+| 2026-12-11 | builder | sky cube: one face a frame into a back cube, swap when whole | n/a (report) | - |
