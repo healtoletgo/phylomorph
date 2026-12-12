@@ -27,6 +27,7 @@ export type Config = {
   /** the water lab's own words, read by the lab (Terrain ignores them): what is added to the water, and the mirror */
   water?: unknown;
   mirror?: unknown;
+  swell?: unknown;
   inflow?: unknown;
   outflow?: unknown;
   /** the lab's orbit camera (yaw, pitch, dist, target), for pictures */
@@ -133,6 +134,7 @@ export function toConfig(raw: unknown): {
       journey: Number.isFinite(journey) ? ((journey % 360) + 360) % 360 : 0,
       ...(c.water === undefined ? {} : { water: c.water }),
       ...(c.mirror === undefined ? {} : { mirror: c.mirror }),
+      ...(c.swell === undefined ? {} : { swell: c.swell }),
       ...(c.inflow === undefined ? {} : { inflow: c.inflow }),
       ...(c.outflow === undefined ? {} : { outflow: c.outflow }),
       ...(c.orbit === undefined ? {} : { orbit: c.orbit }),

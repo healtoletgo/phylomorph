@@ -70,6 +70,7 @@ export type Look = {
   wind: number;
   windDir: number; // degrees
   mirror: number;
+  swell: { height: number; period: number; direction: number }; // a plane wave entering at the world's edge that faces it; direction in degrees, the way it travels
   visibility: number;
   sunDir: [number, number, number];
   moonDir: [number, number, number];
@@ -118,6 +119,8 @@ export function createEngine(canvas: HTMLCanvasElement) {
   };
   const f1 = (p: WebGLProgram, n: string, v: number) => GL.uniform1f(loc(p, n), v);
   const i1 = (p: WebGLProgram, n: string, v: number) => GL.uniform1i(loc(p, n), v);
+  const f4 = (p: WebGLProgram, n: string, a: number, b: number, c: number, d: number) =>
+    GL.uniform4f(loc(p, n), a, b, c, d);
   const f2 = (p: WebGLProgram, n: string, a: number, b: number) => GL.uniform2f(loc(p, n), a, b);
   const f3 = (p: WebGLProgram, n: string, v: number[]) =>
     GL.uniform3f(loc(p, n), v[0] as number, v[1] as number, v[2] as number);
@@ -327,6 +330,7 @@ export function createEngine(canvas: HTMLCanvasElement) {
     wind: 2,
     windDir: 0,
     mirror: 1,
+    swell: { height: 0, period: 8, direction: 0 },
     visibility: 16,
     sunDir: [0.3, 0.3, 0.9],
     moonDir: [0, 1, -0.5],
@@ -458,6 +462,14 @@ export function createEngine(canvas: HTMLCanvasElement) {
     f1(pStep, 'uGain', looks.gain);
     f1(pStep, 'uWind', looks.wind);
     f2(pStep, 'uWindDir', Math.cos((looks.windDir * Math.PI) / 180), Math.sin((looks.windDir * Math.PI) / 180));
+    f4(
+      pStep,
+      'uSwell',
+      looks.swell.height,
+      looks.swell.period,
+      Math.cos((looks.swell.direction * Math.PI) / 180),
+      Math.sin((looks.swell.direction * Math.PI) / 180),
+    );
     i1(pStep, 'uNRi', riverN);
     GL.uniform4fv(loc(pStep, 'uRiA'), riverA);
     GL.uniform4fv(loc(pStep, 'uRiB'), riverB);

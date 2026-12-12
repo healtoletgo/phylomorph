@@ -186,3 +186,4 @@
 | 2026-12-12 | builder | wave crest line as a hover and drag target; hover pulse shown in a picture | 80,205 | 40 calls |
 | 2026-12-12 | builder | wave direction in world coordinates (replaces skew) | 80,249 | 36 calls |
 | 2026-12-12 | builder | water lab: Smurf-blue person on the shore as a scale reference | 133,486 | 71 calls |
+| 2026-12-12 | builder | global swell from the world's edge; wider wavemaker ranges | 87,552 | 34 calls |

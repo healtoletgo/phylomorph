@@ -1,5 +1,5 @@
 // The water lab at /water/: one WebGL2 canvas, an orbit camera, a painted sky, Terrain's sheet (shell.ts) and time strip, and the things you add to a basin.
-// The scene is Terrain's config, read once by Terrain's address reader (land, sea, visibility, flow, sky, time), plus two words of the lab's own in the same address (#c=): water and mirror.
+// The scene is Terrain's config, read once by Terrain's address reader (land, sea, visibility, flow, sky, time), plus words of the lab's own in the same address (#c=): water, mirror and swell.
 // The land is the state: a basin replaces it, an object is a cone or a path step appended to it, an edge is set on a bank's path. The wind's direction is the sky weather's windDirection.
 // Design: meta/design/water-lab.md. The engine is engine.ts; every thing reduces to the bed (Terrain's land language), a wave generator or a vortex in the current.
 
@@ -259,8 +259,14 @@ const fallback = {
 };
 const start = readAddress(location.hash, fallback);
 let config: Config = start.config;
-type Lab = { mirror: number; water: WaterItem[]; inflow: number; outflow: number };
-const lab: Lab = { mirror: 0.5, water: [], inflow: 0, outflow: 1 }; // 0.5: water's own reflection (Fresnel); 1 a perfect mirror
+type Lab = {
+  swell: { height: number; period: number; direction: number };
+  mirror: number;
+  water: WaterItem[];
+  inflow: number;
+  outflow: number;
+};
+const lab: Lab = { swell: { height: 0, period: 8, direction: 0 }, mirror: 0.5, water: [], inflow: 0, outflow: 1 }; // 0.5: water's own reflection (Fresnel); 1 a perfect mirror
 const notes = [...start.notes];
 /** the lab's two words from the config: each thing read and checked, what cannot be used is said and left out */
 /** waves read from an old address with a `skew`: converted to a `direction` once the current is known (in `changed`) */
@@ -270,6 +276,22 @@ function readLab(raw: Config): void {
   if (m !== undefined) {
     if (typeof m === 'number' && Number.isFinite(m)) lab.mirror = clamp(m, 0, 1);
     else notes.push(`the mirror (${JSON.stringify(m)}) is not a number, so it is ${lab.mirror}`);
+  }
+  const sw = raw.swell;
+  if (sw !== undefined) {
+    if (typeof sw !== 'object' || sw === null || Array.isArray(sw))
+      notes.push(`the swell (${JSON.stringify(sw)}) is not {height, period, direction}, so there is no swell`);
+    else
+      for (const [k, lo, hi] of [
+        ['height', 0, 1.5],
+        ['period', 2, 12],
+        ['direction', -180, 180],
+      ] as const) {
+        const v = (sw as Record<string, unknown>)[k];
+        if (v === undefined) continue;
+        if (typeof v === 'number' && Number.isFinite(v)) lab.swell[k] = clamp(v, lo, hi);
+        else notes.push(`the swell's ${k} (${JSON.stringify(v)}) is not a number, so it is ${lab.swell[k]}`);
+      }
   }
   for (const k of ['inflow', 'outflow'] as const) {
     const v = raw[k];
@@ -483,6 +505,7 @@ const writeAddress = () => {
     sky: config.sky,
     when: { date: config.date, time: round(config.time), lat: round(config.lat, 2) },
     mirror: lab.mirror,
+    ...(lab.swell.height > 0 ? { swell: lab.swell } : {}),
     inflow: lab.inflow,
     outflow: lab.outflow,
     water: lab.water,
@@ -554,6 +577,7 @@ const lookNow = (): Look => {
     wind: windOf(),
     windDir: windDirOf(),
     mirror: lab.mirror,
+    swell: lab.swell,
     visibility: config.visibility,
     sunDir: s.sunDir,
     moonDir: s.moonDir,
@@ -1124,6 +1148,48 @@ sliderRow(
 );
 sliderRow(
   waterPage,
+  'Swell height',
+  0,
+  1.5,
+  0.05,
+  () => lab.swell.height,
+  (v) => {
+    lab.swell.height = v;
+    changed([]);
+  },
+  (v) => (v ? `${v.toFixed(2)} m` : 'off'),
+  ['sky'],
+);
+sliderRow(
+  waterPage,
+  'Swell period',
+  2,
+  12,
+  0.5,
+  () => lab.swell.period,
+  (v) => {
+    lab.swell.period = v;
+    changed([]);
+  },
+  (v) => `${v} s`,
+  ['sky'],
+);
+sliderRow(
+  waterPage,
+  'Swell direction',
+  -180,
+  180,
+  1,
+  () => lab.swell.direction,
+  (v) => {
+    lab.swell.direction = v;
+    changed([]);
+  },
+  (v) => `${Math.round(v)}°`,
+  ['sky'],
+);
+sliderRow(
+  waterPage,
   'Mirror',
   0,
   1,
@@ -1254,7 +1320,7 @@ function formOf(t: Thing): HTMLElement {
       add(
         'Period',
         0.4,
-        2,
+        12,
         0.05,
         () => w.period,
         (v) => (w.period = v),
@@ -1263,7 +1329,7 @@ function formOf(t: Thing): HTMLElement {
       add(
         'Strength',
         0.001,
-        0.4,
+        1.5,
         0.001,
         () => w.height,
         (v) => (w.height = v),
@@ -1290,7 +1356,7 @@ function formOf(t: Thing): HTMLElement {
         add(
           'Length',
           1,
-          16,
+          50,
           0.5,
           () => w.length,
           (v) => (w.length = v),

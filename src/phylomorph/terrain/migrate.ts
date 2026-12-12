@@ -29,6 +29,7 @@ export type Raw = {
   /** the water lab's own words, passed through for it to read: what is added to the water, and the mirror */
   water?: Json;
   mirror?: Json;
+  swell?: Json;
   inflow?: Json;
   outflow?: Json;
   orbit?: Json;
@@ -464,6 +465,7 @@ export function migrateConfig(cfg: unknown, notes: Notes): Raw {
   if (c['journey'] !== undefined) out.journey = c['journey'];
   if (c['water'] !== undefined) out.water = c['water'];
   if (c['mirror'] !== undefined) out.mirror = c['mirror'];
+  if (c['swell'] !== undefined) out.swell = c['swell'];
   if (c['inflow'] !== undefined) out.inflow = c['inflow'];
   if (c['outflow'] !== undefined) out.outflow = c['outflow'];
   if (c['orbit'] !== undefined) out.orbit = c['orbit'];

@@ -268,6 +268,7 @@ uniform float uGain; // the drawn gain: a stamp's target is divided by it (and b
 uniform float uCurrent; // 1 when there is a current
 uniform float uK0; // the wavenumber the depth factor is tuned to
 uniform float uPump; // how much a current over a slope raises the surface
+uniform vec4 uSwell; // the swell's height (m), period (s), and the way it travels (unit x, y)
 uniform vec3 uWater[4]; // per material (soil, rock, snow, grass): reflection, transmission, friction
 uniform int uNGen;
 uniform vec4 uGenA[${GEN_MAX}]; // x, y (m), angle (rad), length (m; 0 a point)
@@ -318,7 +319,17 @@ void main() {
   vec3 w = water(bed.yzw);
   float shallow = smoothstep(0.2, 0.0, d);
   float rim = min(min(p.x, DOM - p.x), min(p.y, DOM - p.y));
-  float damp = uDt * (0.06 + 7.0 * shallow + 3.0 * w.z * smoothstep(0.4, 0.0, d) + 6.0 * smoothstep(2.5, 0.0, rim)); // a sponge at the field's rim: open water lets the waves leave, not return
+  // the swell: where the world's edge faces it (the inward normal of the nearest edge has a positive dot with its travel) the rim relaxes the field toward the
+  // incoming plane wave instead of absorbing, so the swell enters and outgoing waves still leave (the relaxation is the sponge, toward the wave); elsewhere the rim absorbs
+  float swellIn = 0.0;
+  if (uSwell.x > 0.0) {
+    vec2 en = p.x <= DOM - p.x ? vec2(1.0, 0.0) : vec2(-1.0, 0.0);
+    float ex = min(p.x, DOM - p.x);
+    float ey = min(p.y, DOM - p.y);
+    if (ey < ex) en = p.y <= DOM - p.y ? vec2(0.0, 1.0) : vec2(0.0, -1.0);
+    swellIn = smoothstep(0.0, 0.3, dot(en, uSwell.zw)) * smoothstep(2.5, 0.0, rim);
+  }
+  float damp = uDt * (0.06 + 7.0 * shallow + 3.0 * w.z * smoothstep(0.4, 0.0, d) + 6.0 * smoothstep(2.5, 0.0, rim) * (1.0 - min(swellIn * 2.0, 1.0))); // a sponge at the field's rim: open water lets the waves leave, not return
   float hn = hc + (1.0 - damp) * (hc - hp) - uDt * uDt * (9.81 / dx) * D * conv;
   if (uCurrent > 0.5 && d > 0.03) {
     vec2 gb = vec2(
@@ -374,6 +385,18 @@ void main() {
     float ph = 2.0 * PI * uTime / b.x;
     float v = b.y * ramp * (b.z > 0.5 ? 2.0 * pow(max(sin(ph), 0.0), 6.0) - 0.4 : sin(ph));
     hn = mix(hn, v, env);
+  }
+  if (swellIn > 0.0 && d > 0.05) {
+    float om = 2.0 * PI / uSwell.y;
+    float k = om * om / 9.81; // the dispersion relation w^2 = g k tanh(k d) at the local depth, by Newton from the deep-water k
+    for (int it = 0; it < 4; it++) {
+      float th = tanh(k * d);
+      float f = 9.81 * k * th - om * om;
+      float df = 9.81 * (th + k * d * (1.0 - th * th));
+      k = max(k - f / df, 1e-3);
+    }
+    float tgt = uSwell.x * smoothstep(0.0, 2.0, uTime) * sin(k * dot(p, uSwell.zw) - om * uTime);
+    hn = mix(hn, tgt, min(uDt * 12.0 * swellIn, 0.6));
   }
   // a wave breaks where it is higher than the water is deep allows (McCowan: 0.78 of the depth, a little more for the crest above the mean): it is cut to that height
   // and loses most of its speed, as broken water does; without it a linear field fed at a corner (a concave shore, a source) grows without bound

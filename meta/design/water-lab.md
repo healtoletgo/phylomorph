@@ -50,6 +50,8 @@ Every thing reduces to the engine that is already built. None is a separate effe
 - **Ripples, Wave train and Boil** are generators in the wave field: a point, a line, and a dome that spreads.
 - **Whirlpool** is a vortex added to the stream function, which bends the waves through the current. Its surface dip comes from the swirl's speed: the dip is v²/2g.
 - **Wind** roughens the surface through the micro-detail layer and adds capillary ripples. It drives no current.
+- **Swell** is a global setting beside Wind (Height 0 to 1.5 m, Period 2 to 12 s, Direction in degrees, the way it travels; the address word `swell: {height, period, direction}`). Where the world's edge faces the swell, the rim band relaxes the field toward a plane wave (k from the dispersion relation at the local depth) instead of absorbing, so it enters and outgoing waves leave; elsewhere the rim absorbs as before. Height 0 is no swell.
+- A Wavemaker's Period runs to 12 s, Strength to 1.5 m and a line's Length to 50 m (the world's width).
 - **Flow** drives the current in Channels with two or more channels (In to Out), as in the pool lab.
 
 ## Address
