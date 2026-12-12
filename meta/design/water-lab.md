@@ -211,3 +211,13 @@ This supersedes the surface, drop, vortex and wave names above. Where the paper 
 - Effervescence, the breaking mark, the stones' pillow, and white water's shading and its cut to Mirror are removed.
 - The fold carries (αf, α).
 - Stones in a current keep a rougher lee, in the normal only.
+
+## Banks as sliders (Shawn, 2026-12-12)
+
+The edge kinds (Wall, Rubble, Beach), `EDGES` and the Edges group of Add are gone. A bank is three sliders, in the section of its own channel in Basin's page (Pool, Bowl, Harbour and Primitives have a Banks block with a section per bank segment; a click on a bank opens Basin's page at that section):
+
+- **Slope**, 10 degrees (a beach) to 90 (a wall). It is the path step's `falloff`: the run of the fall is the bank's height (1.5 m) over tan(slope), a channel keeps its bed's width (radius = half the width + run), a bank segment keeps its slab. Read back from the land as atan(1.5 / (radius x falloff)), so old addresses draw as they were and show their slope.
+- **Roughness**, an amplitude 0 to 0.8 m, and **Roughness size**, 0.2 to 4 m. Form used: a `warp` step after the bank's `path` in the same land, bent by a one-octave gradient `noise` of that size (height = size, shift 0.5 m per m of roughness). Warp moves the ground only where the land has relief, so the bank is roughened and the level bed and the ground away are not (a noise summed onto the land, as Terrain's CHANNEL sums boulders, would have lifted the bed too, and the path's own `amplitude` and `scale` are the channel's Turns). Roughness 0 is no warp step, which is what an old land reads as.
+- **Material follows the slope**: soil (sand) under 30 degrees, rock above, decided in one place (`materialOf`, basins.ts).
+
+Features follow their channel: editing a channel's angle, width, turns, strength or randomness moves the water items and objects that lie in it (nearest channel, within its half width, outside the junction) to the same fraction along it and share across it (`followChannel`). A wave's `skew` (degrees from square across the current, -75 to 75) is relative to the current, so it follows on its own.

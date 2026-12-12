@@ -1,10 +1,9 @@
-// The basins, the edges and the objects of the water lab, all as Terrain's land language (terrain/language.ts): a basin is a flat land with its banks as `path` slabs
-// in a `union`, the land is the state: these are the presets that make it and the readers that find a bank or an object in it by its points. An edge is the material, height, slope and relief of one bank's path, an object is a `cone` or a `path` put into the same union. Places are
+// The basins, the banks and the objects of the water lab, all as Terrain's land language (terrain/language.ts): a basin is a flat land with its banks as `path` slabs
+// in a `union`, the land is the state: these are the presets that make it and the readers that find a bank or an object in it by its points. A bank is the slope, material and roughness of one bank's path, an object is a `cone` or a `path` put into the same union. Places are
 // Terrain's: a distance in metres and an angle in degrees from the middle of the world (the disc of 25 m the wave field covers).
 
 import type { Land, Point, Step } from '../terrain/language.ts';
 
-export type EdgeKind = 'wall' | 'beach' | 'rubble';
 /** a bank segment: its face runs from `a` to `b` (metres from the middle) and the bank stands on the side `n` points to, a slab `r` metres wide */
 export type Segment = { a: [number, number]; b: [number, number]; n: [number, number]; r: number; arm?: boolean };
 export type Basin = {
@@ -25,7 +24,16 @@ export type Basin = {
   sea?: number;
 };
 /** a channel: a path from the middle out past the world's edge at `angle` (degrees), its bed `width` m across; it wanders sideways by `strength` m (the path's amplitude) in `turns` bends along its length (scale = length / turns), the pattern `seed`ed; no turns or no strength is straight */
-export type Channel = { angle: number; width: number; turns?: number; strength?: number; seed?: number };
+export type Channel = {
+  angle: number;
+  width: number;
+  turns?: number;
+  strength?: number;
+  seed?: number;
+  slope?: number;
+  roughness?: number;
+  size?: number;
+};
 /** a bend shorter than this is an edge's relief (Rubble's), not a channel's turns */
 const WANDER_MIN_SCALE = 2.5;
 const wanderOf = (c: Channel): Record<string, number> => {
@@ -118,8 +126,8 @@ const primitives = (): Basin => {
       ({
         op: 'path',
         points: [place(x, z), place(x, z)],
-        radius: POOL_R / (1 - (EDGES.wall.step['falloff'] as number)),
-        ...EDGES.wall.step,
+        radius: POOL_R / (1 - WALL.falloff),
+        ...WALL,
         height: BANK,
       }) as Step,
   );
@@ -163,22 +171,57 @@ export const BASINS: Basin[] = [
   },
 ];
 
-/** a bank's step: what each edge is (the material and the shape of its bank) */
-export const EDGES: Record<EdgeKind, { label: string; help: string; step: Record<string, unknown> }> = {
-  wall: { label: 'Wall', help: 'Stone: reflects the waves', step: { height: 1.5, falloff: 0.07, material: 'rock' } },
-  beach: {
-    label: 'Beach',
-    help: 'A soil slope: the waves shoal and die',
-    step: { height: 0.9, falloff: 0.78, material: 'soil' },
-  },
-  rubble: {
-    label: 'Rubble',
-    help: 'Broken rock: part reflects, part scatters',
-    step: { height: 1.3, falloff: 0.3, material: 'rock', amplitude: 0.5, scale: 1.6 },
-  },
-};
+/** a bank, as its sliders: its steepness (degrees, 10 a beach to 90 a wall), and the roughness of its edge: an amplitude (m) and a feature size (m) */
+export type Bank = { slope: number; roughness: number; size: number };
+export const SLOPE = { min: 10, max: 90, default: 80 };
+export const ROUGH = { max: 0.8, size: { min: 0.2, max: 4, default: 1 } };
+/** the ground a bank is, by its slope: soil (sand) under this many degrees, rock above (the one place this is decided) */
+const SOIL_BELOW = 30;
+const materialOf = (slope: number): string => (slope < SOIL_BELOW ? 'soil' : 'rock');
+/** a wall as the basins' own banks start: stone, a bank 1.5 m high falling over 7% of its slab */
+const WALL = { height: 1.5, falloff: 0.07, material: 'rock' } as const;
+/** a bank's slope is its height over the run of its fall: the run (m) of a bank of `slope` degrees, and back */
+const runOf = (slope: number): number => Math.max(0.001, BANK / Math.tan((Math.min(slope, 90) * Math.PI) / 180));
+const slopeOf = (run: number): number =>
+  Math.min(SLOPE.max, Math.max(SLOPE.min, Math.round((Math.atan(BANK / Math.max(run, 1e-3)) * 180) / Math.PI)));
+/** the warp's shift (m) a metre of roughness is: the noise's slopes run to about 2, and the edge is bent by half the amplitude each way */
+const WARP_PER_M = 0.5;
+/** a bank's rough edge: the land's own warp, the bank's step bent by the slopes of a one-octave noise of the roughness's feature size (warp moves only where the land has relief, so the bed and the ground away stay as they are) */
+const roughStep = (b: Bank, seed: number): Step =>
+  ({
+    op: 'warp',
+    strength: b.roughness * WARP_PER_M,
+    with: [[{ op: 'noise', type: 'gradient', scale: b.size, octaves: 1, height: b.size, seed } as Step]],
+  }) as Step;
+/** the bank of a path's land, read back: the slope from the step's fall, the roughness from its warp (0 where there is none) */
+export function bankOf(own: Land): Bank {
+  const st = own[0] as Record<string, unknown> | undefined;
+  const radius = typeof st?.['radius'] === 'number' ? st['radius'] : 0;
+  const falloff = typeof st?.['falloff'] === 'number' ? st['falloff'] : 0;
+  const warp = own.find((s) => s.op === 'warp') as Record<string, unknown> | undefined;
+  const noise = (warp?.['with'] as Land[] | undefined)?.[0]?.[0] as Record<string, unknown> | undefined;
+  return {
+    slope: slopeOf(radius * falloff),
+    roughness: typeof warp?.['strength'] === 'number' ? Math.round((warp['strength'] / WARP_PER_M) * 100) / 100 : 0,
+    size: typeof noise?.['scale'] === 'number' ? noise['scale'] : ROUGH.size.default,
+  };
+}
+/** a bank set: the step's fall and material from the slope, the roughness step made, changed or taken out. A channel (`half`, its bed's half-width) keeps the width of its bed; a bank segment keeps its slab */
+function shapeBank(own: Land, b: Bank, half?: number): void {
+  const st = own[0] as Record<string, unknown>;
+  const run = runOf(b.slope);
+  if (half !== undefined) st['radius'] = half + run;
+  const radius = st['radius'] as number;
+  st['falloff'] = Math.min(0.95, run / radius);
+  st['material'] = materialOf(b.slope);
+  const i = own.findIndex((s) => s.op === 'warp');
+  if (b.roughness > 0) {
+    const w = roughStep(b, (st['seed'] as number | undefined) ?? 0);
+    if (i < 0) own.push(w);
+    else own[i] = w;
+  } else if (i >= 0) own.splice(i, 1);
+}
 BASINS.push(primitives()); // after the edges: it is made of the wall
-export const EDGE_KINDS = Object.keys(EDGES) as EdgeKind[];
 
 /** the objects the Add catalog offers: each a preset of a land step (a cone, or a path), put into the basin's union. None is a kind: the land holds only the step */
 export type ObjectPreset = 'rock' | 'submerged' | 'post' | 'breakwater';
@@ -257,23 +300,31 @@ const hasPoints = (st: Step, pts: Point[]): boolean => {
   );
 };
 
-/** a channel's step: a path along it, its edge kind's falloff and material, its radius so the bed is `width` m across, cut BANK m (to the bed at 0) */
-const channelStep = (c: Channel, k: EdgeKind = 'wall'): Step =>
-  ({
-    op: 'path',
-    points: bankPoints(armTo(...at(ARM, c.angle))),
-    radius: c.width / 2 / (1 - (EDGES[k].step['falloff'] as number)),
-    ...EDGES[k].step,
-    ...wanderOf(c),
-    height: BANK,
-  }) as Step;
+/** a channel's land: a path along it, its bed `width` m across, cut BANK m (to the bed at 0), its bank's slope, material and roughness */
+const channelLand = (c: Channel): Land => {
+  const own: Land = [
+    {
+      op: 'path',
+      points: bankPoints(armTo(...at(ARM, c.angle))),
+      radius: 1,
+      height: BANK,
+      ...wanderOf(c),
+    } as Step,
+  ];
+  shapeBank(
+    own,
+    { slope: c.slope ?? SLOPE.default, roughness: c.roughness ?? 0, size: c.size ?? ROUGH.size.default },
+    c.width / 2,
+  );
+  return own;
+};
 /** the join's pool: a path of no length at the middle, `radius` m round with a level bed like the channels', cut with them (the last of their union): the joins are as round as the pool is wide; 0.3 m, inside every channel, is no pool */
 const poolStep = (radius: number): Step =>
   ({
     op: 'path',
     points: [place(0, 0), place(0, 0)],
-    radius: Math.max(0.3, radius) / (1 - (EDGES.wall.step['falloff'] as number)),
-    ...EDGES.wall.step,
+    radius: Math.max(0.3, radius) / (1 - WALL.falloff),
+    ...WALL,
     height: BANK,
   }) as Step;
 const isPool = (st: Step): boolean => (st as { points?: readonly Point[] }).points?.[1]?.distance === 0;
@@ -287,9 +338,7 @@ export function basinLand(b: Basin): Land {
       op: 'union',
       how: 'max',
       softness: 0,
-      with: b.segments.map(
-        (s): Land => [{ op: 'path', points: bankPoints(s), radius: s.r, ...EDGES.wall.step } as Step],
-      ),
+      with: b.segments.map((s): Land => [{ op: 'path', points: bankPoints(s), radius: s.r, ...WALL } as Step]),
     } as Step,
   ];
 }
@@ -306,7 +355,7 @@ export function channelsLand(channels: Channel[], roundness = 0): Land {
             op: 'union',
             how: 'max',
             softness: 0,
-            with: [...channels.map((c): Land => [channelStep(c)]), [poolStep(roundness)]],
+            with: [...channels.map(channelLand), [poolStep(roundness)]],
           } as Step,
         ],
       ],
@@ -319,13 +368,15 @@ const unionOf = (land: Land): Step | undefined => land.find((s) => s.op === 'uni
 const withOf = (land: Land): Land[] => unionOf(land)?.with ?? [];
 
 /** the carve's union of a land: its channels' steps in order */
-const carvedOf = (land: Land): Step[] | undefined => {
+const carvedLands = (land: Land): Land[] | undefined => {
   const carve = allSteps(land).find((s) => s.op === 'carve');
   const u = carve?.with?.[0]?.[0];
-  return u?.op === 'union' ? (u.with ?? []).map((l) => l[0] as Step) : undefined;
+  return u?.op === 'union' ? (u.with ?? []) : undefined;
 };
+const carvedOf = (land: Land): Step[] | undefined => carvedLands(land)?.map((l) => l[0] as Step);
 /** a channel read back from its step: a path from the middle to ARM m out at its angle, its width radius x (1 - falloff) x 2 */
-const channelOf = (st: Step | undefined): Channel | undefined => {
+const channelOf = (own: Land): Channel | undefined => {
+  const st = own[0];
   const p = (st as { points?: readonly Point[] } | undefined)?.points;
   const radius = (st as { radius?: unknown } | undefined)?.radius;
   const falloff = (st as { falloff?: unknown } | undefined)?.falloff;
@@ -343,13 +394,14 @@ const channelOf = (st: Step | undefined): Channel | undefined => {
     turns: bends ? Math.min(6, Math.max(1, Math.round(ARM / scale))) : 0,
     strength: bends ? amp : 0,
     seed,
+    ...bankOf(own),
   };
 };
 /** the channels of a land (a carve of a union of paths from the middle), none if it is not that */
 export function channelsIn(land: Land): Channel[] | undefined {
-  const steps = carvedOf(land);
-  if (!steps?.length) return undefined;
-  const cs = steps.filter((st) => !isPool(st)).map(channelOf);
+  const lands = carvedLands(land);
+  if (!lands?.length) return undefined;
+  const cs = lands.filter((l) => !isPool(l[0] as Step)).map(channelOf);
   return cs.every((c) => c) ? (cs as Channel[]) : undefined;
 }
 /** the roundness of a channels land, metres (0: sharp joins) */
@@ -381,7 +433,13 @@ export function setChannel(land: Land, i: number, c: Channel): void {
   const st = channelSteps(land)[i] as Record<string, unknown> | undefined;
   if (!st) throw new Error(`channel ${i} is not in the land`);
   st['points'] = bankPoints(armTo(...at(ARM, c.angle)));
-  st['radius'] = c.width / 2 / (1 - (st['falloff'] as number));
+  const own = carvedLands(land)?.filter((l) => !isPool(l[0] as Step))[i] as Land;
+  const bank = bankOf(own);
+  shapeBank(
+    own,
+    { slope: c.slope ?? bank.slope, roughness: c.roughness ?? bank.roughness, size: c.size ?? bank.size },
+    c.width / 2,
+  );
   const w = wanderOf(c);
   st['seed'] = w['seed'];
   if (w['amplitude']) Object.assign(st, w);
@@ -393,7 +451,7 @@ export function setChannel(land: Land, i: number, c: Channel): void {
 /** a channel added (a wall edge) or removed from the land's carve */
 export function addChannel(land: Land, c: Channel): void {
   const u = allSteps(land).find((s) => s.op === 'carve')?.with?.[0]?.[0];
-  u?.with?.splice(channelSteps(land).length, 0, [channelStep(c)]); // before the pool
+  u?.with?.splice(channelSteps(land).length, 0, channelLand(c)); // before the pool
 }
 export function removeChannel(land: Land, i: number): void {
   const u = allSteps(land).find((s) => s.op === 'carve')?.with?.[0]?.[0];
@@ -409,13 +467,17 @@ export function isOldChannel(land: Land): boolean {
   const old = [face(-30, 4, 30, 4, 1), face(30, -4, -30, -4, 1)];
   return old.every((s) => allSteps(land).some((st) => hasPoints(st, bankPoints(s))));
 }
-/** the path step of a basin's segment `i`, found by its points */
-export function bankIn(land: Land, b: Basin, i: number): Step | undefined {
+/** every land inside a land (a union's, a carve's) and the land itself */
+const landsIn = (land: Land): Land[] => [land, ...allSteps(land).flatMap((st) => st.with ?? [])];
+/** the land of a basin's segment `i` (its path first, then its roughness), found by the path's points */
+export function bankLandIn(land: Land, b: Basin, i: number): Land | undefined {
   const s = b.segments[i];
   if (!s) return undefined;
   const pts = bankPoints(s);
-  return allSteps(land).find((st) => hasPoints(st, pts));
+  return landsIn(land).find((l) => l[0] && hasPoints(l[0], pts));
 }
+/** the path step of a basin's segment `i`, found by its points */
+export const bankIn = (land: Land, b: Basin, i: number): Step | undefined => bankLandIn(land, b, i)?.[0];
 /** the object steps of a land: the cones and paths in its union that are not a bank of the basin */
 export function objectsIn(land: Land, b: Basin | undefined): Step[] {
   const banks = b ? b.segments.map((s) => bankPoints(s)) : [];
@@ -438,21 +500,13 @@ export function removeObject(land: Land, st: Step): void {
   const u = unionOf(land);
   if (u) u.with = (u.with ?? []).filter((l) => !(l.length === 1 && l[0] === st));
 }
-/** an edge: the material, and the slope and relief, set on a bank's step */
-export function setEdge(st: Step, k: EdgeKind, arm = false): void {
-  const o = st as Record<string, unknown>;
-  const half = arm ? (o['radius'] as number) * (1 - (o['falloff'] as number)) : 0; // a channel keeps its bed's width
-  const turns =
-    arm && typeof o['scale'] === 'number' && o['scale'] > WANDER_MIN_SCALE
-      ? { amplitude: o['amplitude'], scale: o['scale'] }
-      : undefined; // a channel keeps its turns too
-  for (const key of ['height', 'falloff', 'material', 'amplitude', 'scale']) delete o[key];
-  Object.assign(o, EDGES[k].step);
-  if (arm) {
-    if (turns) Object.assign(o, turns);
-    o['height'] = BANK;
-    o['radius'] = half / (1 - (EDGES[k].step['falloff'] as number));
-  }
+/** a bank segment's slope and roughness set (its slab and, in a channel, its bed's width, are kept) */
+export function setBank(land: Land, b: Basin, i: number, bank: Partial<Bank>): void {
+  const own = bankLandIn(land, b, i);
+  if (!own) throw new Error(`bank ${i} is not in the land`);
+  const st = own[0] as Record<string, unknown>;
+  const half = b.arms ? (st['radius'] as number) * (1 - (st['falloff'] as number)) : undefined;
+  shapeBank(own, { ...bankOf(own), ...bank }, half);
 }
 
 /** the segment whose face is nearest the point (metres from the middle), its index */

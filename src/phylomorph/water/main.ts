@@ -23,16 +23,15 @@ import {
   addObject,
   at,
   BASINS,
+  type Bank,
   type Basin,
-  bankIn,
+  bankLandIn,
+  bankOf,
   basinIn,
   basinLand,
   CHANNEL_PRESETS,
   type Channel,
   channelsLand,
-  EDGE_KINDS,
-  EDGES,
-  type EdgeKind,
   followChannel,
   isOldChannel,
   nearestSegment,
@@ -44,11 +43,13 @@ import {
   POOLS,
   pathShape,
   presetOf,
+  ROUGH,
   removeChannel,
   removeObject,
   roundnessIn,
+  SLOPE,
+  setBank,
   setChannel,
-  setEdge,
   setPathEnds,
   setPathShape,
   setRoundness,
@@ -755,6 +756,44 @@ const setSpot2 = (p: Spot, x: number, z: number) => {
   p.distance = round(Math.hypot(x, z), 3);
   p.angle = round((deg(Math.atan2(z, x)) + 360) % 360, 3);
 };
+/** a bank's three sliders: Slope (10 degrees a beach to 90 a wall; soil under 30, rock above), Roughness (m) and Roughness size (m) */
+function bankSliders(g: HTMLElement, now: () => Bank, put: (b: Partial<Bank>) => void): (() => void)[] {
+  return [
+    sliderRow(
+      g,
+      'Slope',
+      SLOPE.min,
+      SLOPE.max,
+      1,
+      () => now().slope,
+      (v) => put({ slope: v }),
+      (v) => `${Math.round(v)}\u00b0`,
+      null,
+    ),
+    sliderRow(
+      g,
+      'Roughness',
+      0,
+      ROUGH.max,
+      0.05,
+      () => now().roughness,
+      (v) => put({ roughness: v }),
+      metres,
+      null,
+    ),
+    sliderRow(
+      g,
+      'Roughness size',
+      ROUGH.size.min,
+      ROUGH.size.max,
+      0.1,
+      () => now().size,
+      (v) => put({ size: v }),
+      metres,
+      null,
+    ),
+  ];
+}
 const channelsChanged = () => changed(['basin'], { land: true, current: true, reset: true });
 function channelsView(): void {
   const cs = basinNow()?.channels;
@@ -838,6 +877,17 @@ function channelsView(): void {
         null,
       ),
     );
+    channelSyncs.push(
+      ...bankSliders(
+        g,
+        () => ({
+          slope: now().slope ?? SLOPE.default,
+          roughness: now().roughness ?? 0,
+          size: now().size ?? ROUGH.size.default,
+        }),
+        put,
+      ),
+    );
     g.append(
       row(
         '',
@@ -901,9 +951,6 @@ function channelsView(): void {
 }
 refresher(['basin'], channelsView);
 channelsView();
-basinPage.append(
-  para('Edges: click a bank, or Add, Edges, then click a bank. A channel keeps its width when its edge changes.'),
-);
 
 // Sky: a preset of the painted dome
 type SkyId = 'Clear' | 'Clouds' | 'Night';
@@ -1402,10 +1449,7 @@ function lists(): void {
 lists();
 
 // ---- Add: the catalog (Terrain's picker), then a click on the water places the thing
-type Adding =
-  | { group: 'water'; preset: WaterPreset }
-  | { group: 'edge'; kind: EdgeKind }
-  | { group: 'object'; kind: ObjectPreset };
+type Adding = { group: 'water'; preset: WaterPreset } | { group: 'object'; kind: ObjectPreset };
 let adding: Adding | null = null;
 const openAdd = () => {
   openPresets({
@@ -1419,7 +1463,6 @@ const openAdd = () => {
           help: WATER_PRESETS[id].help,
         })),
       ],
-      ['Edges', EDGE_KINDS.map((k) => ({ id: `edge:${k}`, name: EDGES[k].label, help: EDGES[k].help }))],
       ['Objects', OBJECT_PRESETS.map((k) => ({ id: `object:${k}`, name: OBJECTS[k].label, help: OBJECTS[k].help }))],
     ],
     preview: (id) => {
@@ -1427,13 +1470,7 @@ const openAdd = () => {
       adding = { group, ...(group === 'water' ? { preset: what } : { kind: what }) } as Adding;
       armed = null;
       shell.shut();
-      notice(
-        'hint',
-        group === 'edge'
-          ? `Click a bank to make it a ${EDGES[what as EdgeKind].label.toLowerCase()}`
-          : 'Click the water to place it',
-        { ms: 5000 },
-      );
+      notice('hint', 'Click the water to place it', { ms: 5000 });
     },
     restore: () => {},
     keep: () => {},
@@ -1451,18 +1488,6 @@ function place(x: number, z: number): void {
   const a = adding;
   if (!a) return;
   adding = null;
-  if (a.group === 'edge') {
-    const b = basinNow();
-    const bank = b ? bankIn(config.land, b, nearestSegment(b, x, z)) : undefined;
-    if (!b || !bank) {
-      note('the land is not one of the basins, so it has no banks to set: choose a Basin first');
-      return;
-    }
-    setEdge(bank, a.kind, b.arms);
-    changed(['basin'], { land: true, current: true, reset: true });
-    notice('hint', `That bank is now a ${EDGES[a.kind].label.toLowerCase()}`, { ms: 3000 });
-    return;
-  }
   const distance = Math.min(10, round(Math.hypot(x, z), 2));
   const angle = round(((Math.atan2(z, x) * 180) / Math.PI + 360) % 360, 1);
   let t: Thing;
@@ -1626,7 +1651,7 @@ const grabAt = (px: number, py: number): Handle | null => {
   }
   return best;
 };
-/** click on a pick: its detail page opens (a thing is selected and gets its grips; a bank shows in Edges) */
+/** click on a pick: its detail page opens (a thing is selected and gets its grips; a bank shows its section in Basin) */
 function openPick(p: Pick): void {
   if ('t' in p) {
     const found = rows.find((r) => same(r.t, p.t));
@@ -1635,8 +1660,11 @@ function openPick(p: Pick): void {
     found.btn.click();
   } else {
     shell.open();
-    edgesView(p.bank);
+    selectedBank = p.bank;
+    banksView(p.bank);
     shell.drill('Basin', basinPage, basinBtn);
+    const sec = basinNow()?.channels ? channelsBox.children[p.bank] : banksBox.children[p.bank];
+    sec?.scrollIntoView({ block: 'nearest' });
   }
 }
 const ov = document.createElement('canvas');
@@ -1722,38 +1750,49 @@ function drawSelection(): void {
   }
 }
 
-// Basin's Edges section: each bank segment of the basin, set to a wall, a beach or rubble; the segment clicked is shown
-const edgesBox = el('div');
-basinPage.append(block('Edges', edgesBox));
-function edgesView(show = -1): void {
+// Basin's banks: a section for each bank segment of a basin that is not Channels (a channel's banks are in its own section), set by slope and roughness; the segment clicked is shown
+const banksBox = el('div');
+const banksBlock = block('Banks', banksBox);
+basinPage.append(banksBlock);
+let banksKey = '';
+let bankSyncs: (() => void)[] = [];
+function banksView(show = -1): void {
   const b = basinNow();
   selectedBank = b && show < b.segments.length ? show : -1;
-  edgesBox.replaceChildren(
-    ...(b
-      ? b.segments.map((_, i) => {
-          const step = bankIn(config.land, b, i) as Record<string, unknown> | undefined;
-          const chips = EDGE_KINDS.map((k) => {
-            const c = chip(EDGES[k].label, () => {
-              if (!step) return;
-              setEdge(step as unknown as Step, k, b.arms);
-              selectedBank = i;
-              changed(['basin'], { land: true, current: true, reset: true });
-            });
-            lit(
-              c,
-              !!step && step['material'] === EDGES[k].step['material'] && step['falloff'] === EDGES[k].step['falloff'],
-            );
-            return c;
-          });
-          const r = row(`${b.channels ? 'Channel' : 'Bank'} ${i + 1}`, ...chips);
-          if (i === selectedBank) r.classList.add('on');
-          return r;
-        })
-      : [para('The land is not one of the basins, so it has no banks to set: choose a Basin first.')]),
-  );
+  banksBlock.hidden = !b || !!b.channels;
+  if (!b || b.channels) {
+    banksKey = '';
+    return;
+  }
+  const key = `${b.name}|${b.segments.length}`;
+  if (key === banksKey) {
+    for (const sync of bankSyncs) sync();
+  } else {
+    banksKey = key;
+    bankSyncs = [];
+    banksBox.replaceChildren(
+      ...b.segments.map((_, i) => {
+        const g = el('div');
+        const now = (): Bank => {
+          const own = bankLandIn(config.land, b, i);
+          return own ? bankOf(own) : { slope: SLOPE.default, roughness: 0, size: ROUGH.size.default };
+        };
+        bankSyncs.push(
+          ...bankSliders(g, now, (v) => {
+            setBank(config.land, b, i, v);
+            changed(['basin'], { land: true, current: true, reset: true });
+          }),
+        );
+        const wrap = el('div');
+        wrap.append(row(`Bank ${i + 1}`), g);
+        return wrap;
+      }),
+    );
+  }
+  for (const [i, c] of [...banksBox.children].entries()) c.classList.toggle('on', i === selectedBank);
 }
-refresher(['basin'], () => edgesView(selectedBank));
-edgesView(-1);
+refresher(['basin'], () => banksView(selectedBank));
+banksView(-1);
 
 // ---- the camera: orbit, pan and zoom with a mouse or a touch; a click (no drag) is a place
 const pointers = new Map<number, { x: number; y: number }>();
