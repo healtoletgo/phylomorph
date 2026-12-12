@@ -1804,10 +1804,13 @@ function pickAt(px: number, py: number): Pick | null {
   let nd = Infinity;
   for (const t of allThings()) {
     const s = shapeOf(t);
+    // the selection's grips win a near tie (6 px): only they drag, so a grab beside the selection should reach them, not a hovered neighbour's
+    const lead = selected && same(selected, t) ? 6 : 0;
     for (const h of s.handles) {
       const q = engine.screenOf(h.x, h.z);
-      const d = q ? Math.hypot(q[0] - px, q[1] - py) : Infinity;
-      if (d < 12 && d < nd) {
+      const raw = q ? Math.hypot(q[0] - px, q[1] - py) : Infinity;
+      const d = raw - lead;
+      if (raw < 12 && d < nd) {
         nd = d;
         near = { t, h };
       }
@@ -2033,9 +2036,10 @@ canvas.addEventListener('pointerdown', (e) => {
     panMode = e.button === 2 || e.shiftKey;
   }
   if (pointers.size === 1 && !adding) {
+    // only the selection's handles drag it: a handle of a thing that is only preselected (hovered) does not select it or move it, the drag turns the
+    // camera as anywhere else, and a click selects it first (Shawn)
     const g = pickAt(e.clientX, e.clientY);
-    if (g && 't' in g && g.h) {
-      if (!(selected && same(selected, g.t))) openPick(g);
+    if (g && 't' in g && g.h && selected && same(selected, g.t)) {
       dragging = g.h;
       return;
     }
