@@ -114,7 +114,7 @@ export const OPS = {
     params: [
       metres('distance', 'distance (from the middle, m)', 0, 0, 2500, 10, 'ring'),
       num('angle', 'angle (degrees, 0 along +x, toward +z)', 0, 0, 360, 1, 'sector'),
-      metres('radius', 'radius (m)', 675, 50, 5000, 10),
+      metres('radius', 'radius (m)', 675, 0.3, 5000, 0.1),
       num('height', 'height (m)', 400, 1, 6000, 1),
     ],
   },
@@ -123,8 +123,12 @@ export const OPS = {
     name: 'flat',
     by: 'ours',
     link: '',
-    help: 'A plain level land: a start for scatter.',
-    params: [num('level', 'level (m)', 0, -4000, 8000, 1)],
+    help: 'A plain level land: a start for scatter. A slope tilts it, rising toward angle: a beach, a ramp.',
+    params: [
+      num('level', 'level (m)', 0, -4000, 8000, 1),
+      num('slope', 'slope (degrees)', 0, 0, 60, 0.5),
+      num('angle', 'angle (degrees, 0 along +x, toward +z; the way it rises)', 0, 0, 360, 1, 'sector'),
+    ],
   },
   island: {
     group: 'source',
@@ -135,7 +139,7 @@ export const OPS = {
     params: [
       metres('distance', 'distance (from the middle, m)', 0, 0, 2500, 10, 'ring'),
       num('angle', 'angle (degrees, 0 along +x, toward +z)', 0, 0, 360, 1, 'sector'),
-      metres('radius', 'radius (m)', 600, 50, 5000, 10),
+      metres('radius', 'radius (m)', 600, 0.3, 5000, 0.1),
       num('falloff', 'falloff', 0.5, 0.05, 1, 0.01),
       num('height', 'height (m)', 1, 0.01, 6000, 0.01),
     ],
@@ -152,7 +156,7 @@ export const OPS = {
         { distance: 0, angle: 0 },
         { distance: 500, angle: 0 },
       ]),
-      metres('radius', 'radius (m)', 100, 5, 5000, 5),
+      metres('radius', 'radius (m)', 100, 0.3, 5000, 0.1),
       metres('scale', 'scale (length of a bend, m)', 600, 10, 5000, 10),
       metres('amplitude', 'amplitude (sideways wander, m)', 0, 0, 1000, 5),
       num('height', 'height (m)', 1, 0.01, 6000, 0.01),
@@ -237,7 +241,7 @@ export const OPS = {
     by: 'ours (morphological opening)',
     link: '',
     help: 'Round over peaks and crests narrower than a rolling ball; everything else stays exactly as it is.',
-    params: [metres('radius', 'radius (m)', 15, 2, 250, 1), num('amount', 'amount', 1, 0, 1, 0.01)],
+    params: [metres('radius', 'radius (m)', 15, 0.3, 250, 0.1), num('amount', 'amount', 1, 0, 1, 0.01)],
   },
   // ---- merges ----
   blend: {

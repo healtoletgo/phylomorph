@@ -1552,7 +1552,7 @@
       ],
       "reach": 710,
       "passes": 15,
-      "hash": "41f9dad8f0b5857be7e87f58e247cb9a36eee18d"
+      "hash": "f9cddf31817d53425e9fe44c6807fbc5601a5048"
     }
   },
   "preset: Hill in the middle of mountains": {
@@ -1748,7 +1748,7 @@
       ],
       "reach": 90,
       "passes": 11,
-      "hash": "0e505d97b269e7e8c25e15066665f1a62f938693"
+      "hash": "4d1bfeb6e62538af79e742c5752e9d07de4c4cb2"
     }
   },
   "preset: Hill in the middle of an ocean": {
@@ -1831,7 +1831,7 @@
       ],
       "reach": 24,
       "passes": 3,
-      "hash": "4bb70a2f5ea7b21df19cf984d9ab768f059e0818"
+      "hash": "4b3b258b65c442bc3b4592be2e720979b1255eeb"
     }
   },
   "preset: Hill in the middle of a plain": {
@@ -2151,7 +2151,7 @@
       ],
       "reach": 702,
       "passes": 17,
-      "hash": "ba10d55d5a052b5e8dfe829531df210f76195440"
+      "hash": "ef29f3f9eef475c41ab8b41be316e6fbcc60d372"
     }
   },
   "OLD3": {
@@ -2300,7 +2300,7 @@
       "notes": ["noise after the first step is not a step: passed through"],
       "reach": 0,
       "passes": 1,
-      "hash": "dc8af0cbce287f8c19d27a4e42c5dac4b050f2f7"
+      "hash": "3219b6aa74a624e87e001b0dedf03fb5601b3e89"
     }
   },
   "OLD6": {
@@ -2334,7 +2334,7 @@
       "notes": [],
       "reach": 0,
       "passes": 1,
-      "hash": "dc8af0cbce287f8c19d27a4e42c5dac4b050f2f7"
+      "hash": "3219b6aa74a624e87e001b0dedf03fb5601b3e89"
     }
   },
   "OLD0T": {
@@ -2465,7 +2465,7 @@
       "notes": ["scatter: capped at 2000 copies"],
       "reach": 24,
       "passes": 3,
-      "hash": "e3e1b389b5220b8ae7ce309bbdccba4207fee035"
+      "hash": "8a2fb33c8444578c95f7072c326f8e0d9ecc4562"
     }
   },
   "OLD7D": {
@@ -2500,7 +2500,7 @@
       "notes": [],
       "reach": 0,
       "passes": 1,
-      "hash": "71a04cd7c599a70da3d3022daf39693e60fc6437"
+      "hash": "d75445ab840bc781b088d4d8f4474461b1a5e44e"
     }
   },
   "V8": {
@@ -2590,7 +2590,7 @@
       "notes": ["scatter: capped at 2000 copies"],
       "reach": 24,
       "passes": 3,
-      "hash": "e3e1b389b5220b8ae7ce309bbdccba4207fee035"
+      "hash": "8a2fb33c8444578c95f7072c326f8e0d9ecc4562"
     }
   },
   "V8ROCK": {

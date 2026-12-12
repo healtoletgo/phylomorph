@@ -1,0 +1,15 @@
+{
+  "name": "Water pool · Phylomorph",
+  "short_name": "Water pool",
+  "start_url": "water-pool.html",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "icons": [
+    {
+      "src": "img/mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

@@ -229,7 +229,7 @@ export function compile(land: Land, texel = 1000 / 1024): Compiled {
       const x = valueIn(st, q);
       if (q.kind === 'points') {
         // the list's places, as metres x, z from 16 on, two each; v[i] is how many
-        const given = Array.isArray(x) && !isRange(x) ? (x as readonly Point[]) : [];
+        const given = Array.isArray(x) ? (x as readonly Point[]) : []; // a list of two places is a list, not a range
         if (!Array.isArray(x)) note(`${st.op}: ${q.n} is ${JSON.stringify(x)}, not a list of places: used the default`);
         const list = Array.isArray(x) ? given : q.def;
         if (list.length > q.count[1])

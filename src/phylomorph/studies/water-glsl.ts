@@ -84,11 +84,10 @@ void main() {
   o = vec4(h, u, 1.0);
 }`;
 
-/** the lab's world, in common: sky with clouds and a sun, banks, rocks, and a ray against them */
-const WORLD = `
+/** the sky with clouds and a sun (shared by the pool, water-pool-glsl.ts) */
+export const SKY_LIB = `
 uniform float uTime;
 const vec3 SUN = vec3(0.72, 0.64, 0.30);
-const vec4 ROCKS[4] = vec4[4](vec4(14.0, 10.5, -0.8, 1.1), vec4(33.0, 6.5, -1.55, 1.0), vec4(46.0, 13.5, -1.45, 0.9), vec4(24.0, 15.0, -1.25, 0.8));
 float hash(vec2 p) {
   p = fract(p * vec2(0.1031, 0.1030));
   p += dot(p, p.yx + 33.33);
@@ -131,6 +130,11 @@ vec3 sky(vec3 rd) {
   col += vec3(1.0, 0.92, 0.78) * (pow(sd, 700.0) * 14.0 + pow(sd, 90.0) * 1.4 + pow(sd, 14.0) * 0.45) * (1.0 - cl * 0.8);
   return col;
 }
+`;
+
+/** part one's world, in common: the sky, banks, rocks, and a ray against them */
+const WORLD = `${SKY_LIB}
+const vec4 ROCKS[4] = vec4[4](vec4(14.0, 10.5, -0.8, 1.1), vec4(33.0, 6.5, -1.55, 1.0), vec4(46.0, 13.5, -1.45, 0.9), vec4(24.0, 15.0, -1.25, 0.8));
 float terr(vec2 p) {
   float a = abs(p.y - 10.0);
   if (a < 10.0) {

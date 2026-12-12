@@ -49,7 +49,7 @@ const GIT = (() => {
     return { hash: '', dirty: false };
   }
 })();
-const APPS = new Set(['land', 'mountains', 'water-study']);
+const APPS = new Set(['land', 'mountains', 'water-study', 'water-pool']);
 const MARK = '<!-- SCENE SCRIPT -->';
 const STUDIES = [
   ['ink', 'Ink'],
@@ -59,6 +59,7 @@ const STUDIES = [
   ['land', 'Land'],
   ['mountains', 'Mountains'],
   ['water-study', 'Water study'],
+  ['water-pool', 'Water pool'],
 ] as const;
 
 /** a study that is one full-window view with its controls on it (design 16): no nav, no main, a home-screen web app */
@@ -154,6 +155,7 @@ export async function buildPhylomorph(): Promise<string[]> {
         target: 'es2022',
         legalComments: 'none',
         charset: 'utf8',
+        loader: { '.glsl': 'text', '.svg': 'text' },
         define: { __COMMIT__: JSON.stringify(COMMIT), __BUILT__: JSON.stringify(BUILT) },
       });
       if (result.errors.length || !html.includes(MARK)) throw new Error(`Missing script or script marker for ${key}`);
