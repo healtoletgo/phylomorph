@@ -24,7 +24,7 @@ export type Wave = {
 type RiverBase = { label: string; distance: number; angle: number; radius: number; how: 'mean' | 'over' };
 export type River =
   | (RiverBase & { kind: 'surface'; amplitude: number; frequency: number; turbulence: number; stretch: number })
-  | (RiverBase & { kind: 'drop'; height: number; shape: 'wave' | 'cascade' })
+  | (RiverBase & { kind: 'drop'; height: number; shape: 'wave' | 'cascade'; skew: number })
   | (RiverBase & { kind: 'vortex'; circulation: number });
 const RIVER_MAX = 32;
 /** a vortex's numbers, all from it: its disc is this many radii, and its twist (about its centre, in space and in time) grows with the size of its circulation */
@@ -286,7 +286,7 @@ export function createEngine(canvas: HTMLCanvasElement) {
         const [ux, uy] = currentAt(x, y);
         const sp = Math.hypot(ux, uy);
         const flows = sp > 0.03;
-        const a = flows ? Math.atan2(uy, ux) : 0;
+        const a = flows ? Math.atan2(uy, ux) + (r.skew * Math.PI) / 180 : 0; // the crest lies square across the current, turned by its skew
         const m = `${r.label} has no current to fall along: set Flow, or add a whirlpool`;
         if (flows) saidRiver.delete(m);
         else if (!saidRiver.has(m)) {
