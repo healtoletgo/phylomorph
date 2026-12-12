@@ -1399,7 +1399,7 @@ function place(x: number, z: number): void {
     notice('hint', `That bank is now a ${EDGES[a.kind].label.toLowerCase()}`, { ms: 3000 });
     return;
   }
-  const distance = Math.min(10, round(Math.hypot(x, z), 2));
+  const distance = Math.min(DOMAIN / 2, round(Math.hypot(x, z), 2));
   const angle = round(((Math.atan2(z, x) * 180) / Math.PI + 360) % 360, 1);
   let t: Thing;
   if (a.group === 'water') {
@@ -1436,7 +1436,7 @@ const centreOf = (t: Thing): [number, number] => {
   return at(p.distance, p.angle);
 };
 const setSpot = (t: Thing, x: number, z: number) => {
-  const d = round(Math.min(10, Math.hypot(x, z)), 2);
+  const d = round(Math.min(DOMAIN / 2, Math.hypot(x, z)), 2);
   const a = round((deg(Math.atan2(z, x)) + 360) % 360, 1);
   if ('o' in t && t.o.op === 'path') {
     const p = pathShape(t.o);
@@ -1719,7 +1719,7 @@ function dragPlace(e: PointerEvent): void {
   const h = engine.hit(e.clientX, e.clientY);
   if (!h) return;
   const p = placeOf(armed);
-  p.distance = round(Math.min(10, Math.hypot(h[0], h[1])), 2);
+  p.distance = round(Math.min(DOMAIN / 2, Math.hypot(h[0], h[1])), 2);
   p.angle = round(((Math.atan2(h[1], h[0]) * 180) / Math.PI + 360) % 360, 1);
   touch(armed, true);
   openSync?.();
