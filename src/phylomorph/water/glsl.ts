@@ -8,7 +8,9 @@ import { RIM_SAMPLES } from '../terrain/coast.ts';
 
 export const GRID = 512; // wave texels a side (about 10 cm each)
 export const DOMAIN = 50; // metres a side: the whole world (a disc of DOMAIN / 2 round its middle) is simulated
-export const KR = 6; // the kernel's radius, texels
+export { KR } from './kernel.ts';
+
+import { GAUSSIANS, KR } from './kernel.ts';
 /** the wave field's sources (waves, and drops where there is a current) */
 export const GEN_MAX = 16;
 /** a whirlpool's own surface: amplitude, wavenumber, turbulence */
@@ -111,8 +113,9 @@ precision highp sampler2D;
 const float PI = 3.14159265;
 const float DOM = ${DOMAIN}.0;
 const float WORLD_R = DOM * 0.5; // the world is the disc the simulation covers: land and water both end at its edge
-const float GRID = ${GRID}.0;
+const float GRID = ${GRID}.0; // the bed's texels a side
 const int KR = ${KR};
+#define SN float(textureSize(uState, 0).x) // the wave field's texels a side (GRID, or 256 for the fast step on a phone)
 `;
 
 export const VS_FULL = `${HEAD}
@@ -145,14 +148,10 @@ const CALM_PULL = 0.25;
  * choppy waves of 0.2-0.4 m in 10 s (resonant growth is linear in time: height ~ gain U^2 t / (2 omega)); the breaking clamp still limits them */
 export const WIND_FORCE = 4.0e-4;
 const WIND_N = 6;
-const RIVER = `
+const RIVER_ITEM = `
 const float STAMP_PULL = ${STAMP_PULL.toFixed(3)};
 const float CALM_PULL = ${CALM_PULL.toFixed(3)};
 const float WIND_FORCE = ${WIND_FORCE.toExponential(3)};
-uniform int uNRi;
-uniform vec4 uRiA[32]; // x, y (m), radius (m), how (0 mean, 1 over)
-uniform vec2 uRiC[32]; // a surface's stretch (1 round, 4 streaks along the current) and churn (how fast it changes in place: 1 a 3 s cycle, 0 still)
-uniform vec4 uRiB[32]; // kind (0 surface, 1 wave, 2 vortex, 3 cascade), then amplitude m, frequency per m, turbulence | height m, downstream x, y | twist, rate, 0
 // k: the first octave's frequency per m. An octave the 12.5 cm mesh cannot show (under 4 cells a wavelength, beyond 2 per m) fades out: it would be needles, not water
 float fbm3(vec2 p, float k) {
   float s = 0.0;
@@ -180,12 +179,12 @@ float carried(vec2 p, vec2 u, float k, float seed, float churn) {
   float w1 = 1.0 - w0;
   return (w0 * fbm3((p - u * t0 * T) * k + seed + o0, k) + w1 * fbm3((p - u * t1 * T) * k + seed + 31.7 + o1, k)) / sqrt(w0 * w0 + w1 * w1);
 }
-vec2 riverItem(int i, vec2 p) {
-  vec4 a = uRiA[i];
+// one item at p: a = x, y (m), radius (m), how (0 mean, 1 over); b = kind (0 surface, 1 wave, 2 vortex, 3 cascade), then amplitude m, frequency per m, turbulence | height m, downstream x, y | twist, rate, 0;
+// c = a surface's stretch (1 round, 4 streaks along the current) and churn (how fast it changes in place: 1 a 3 s cycle, 0 still); n: the item's number, its noise's seed
+vec2 riverItemOf(vec4 a, vec4 b, vec2 c, float n, vec2 p) {
   // one velocity for the whole item, the current at its centre (the paper's average velocity u: omega^-1(p, t) = p - t u). The current at each point would turn the
   // noise's axes with the flow, and where the flow spreads (from an inflow, round a bend) the noise fans into radial streaks
   vec2 u = bil(uVel, ${COARSE}.0, a.xy).xy;
-  vec4 b = uRiB[i];
   vec2 r = p - a.xy;
   float rr = length(r) / a.z;
   if (rr >= 1.0) return vec2(0.0);
@@ -203,8 +202,8 @@ vec2 riverItem(int i, vec2 p) {
       amp = b.y;
       k = b.z;
       turb = b.w;
-      st = uRiC[i].x;
-      churn = uRiC[i].y;
+      st = c.x;
+      churn = c.y;
     } else {
       float psi = b.y * rr + b.z * uTime;
       float c = cos(psi);
@@ -215,7 +214,7 @@ vec2 riverItem(int i, vec2 p) {
     vec2 dir = length(u) > 0.03 ? normalize(u) : vec2(1.0, 0.0);
     vec2 sq = vec2(dot(q, dir) / st, dot(q, vec2(-dir.y, dir.x)));
     vec2 su = vec2(dot(u, dir) / st, dot(u, vec2(-dir.y, dir.x)));
-    float n = carried(sq, su, k, float(i) * 13.7, churn);
+    float n = carried(sq, su, k, n * 13.7, churn);
     float rd = clamp(1.0 - 1.3 * (sqrt(n * n + 0.02) - 0.14), -1.0, 1.0); // ridged: broad rounded crests where the noise crosses zero (no cusps: those are needles on the mesh)
     f = amp * mix(n * 1.2, rd * 0.7, turb);
   } else {
@@ -230,7 +229,7 @@ vec2 riverItem(int i, vec2 p) {
       float w = 0.45 * a.z; // the slope spans a third of the disc
       float down = smoothstep(-w, w, x);
       float pc = (x - w - 0.5) / (0.4 + 0.5 * h);
-      float ch = carried(p, u, 1.1, float(i) * 7.3 + 3.0, 1.0);
+      float ch = carried(p, u, 1.1, n * 7.3 + 3.0, 1.0);
       f = flows * (h * (0.5 - down) - 0.3 * h * exp(-pc * pc) * down + 0.12 * h * ch * sin(PI * down));
     }
   }
@@ -238,6 +237,14 @@ vec2 riverItem(int i, vec2 p) {
 }
 // the river layer eases out to the shore: 0 at the waterline, 1 from a quarter metre of depth
 float depthFade(float depth) { return smoothstep(0.02, 0.25, depth); }
+`;
+/** the old fold: every texel loops over the items (up to 32) and then over them again for the Calms */
+const RIVER = `${RIVER_ITEM}
+uniform int uNRi;
+uniform vec4 uRiA[32]; // x, y (m), radius (m), how (0 mean, 1 over)
+uniform vec2 uRiC[32];
+uniform vec4 uRiB[32];
+vec2 riverItem(int i, vec2 p) { return riverItemOf(uRiA[i], uRiB[i], uRiC[i], float(i), p); }
 // the river layer at p: (height, coverage); it shapes the water through the wave step, it does not colour it (Shawn, 2026-12-12)
 vec2 riverFold(vec2 p) {
   vec2 acc = vec2(0.0);
@@ -263,11 +270,31 @@ float calmAt(vec2 p) {
 `;
 
 /** the wave step. State: R the height now, G the height one step ago. */
-export const FS_STEP = `${HEAD}
+/** the bed's texel under a wave texel: the bed is GRID texels a side, the wave field its own N (the ratio is a whole number) */
+const BEDF = `
+vec4 bedF(ivec2 q) {
+  ivec2 r = textureSize(uBed, 0) / textureSize(uState, 0);
+  return texelFetch(uBed, q * r + r / 2, 0);
+}`;
+/** what the fast step takes of the river layer: its constants and the depth's fade (the items are drawn into uStamp) */
+const STAMP_READER = `
+const float STAMP_PULL = ${STAMP_PULL.toFixed(3)};
+const float CALM_PULL = ${CALM_PULL.toFixed(3)};
+const float WIND_FORCE = ${WIND_FORCE.toExponential(3)};
+float depthFade(float depth) { return smoothstep(0.02, 0.25, depth); }`;
+const GAUSSIANS_R = Math.max(...GAUSSIANS.map((g) => g.radius));
+const stepSource = (fast: boolean): string => `${HEAD}
 ${SKY_LIB}
-uniform sampler2D uState; // GRID x GRID RGBA32F
+uniform sampler2D uState; // N x N: R the height now, G a step ago (RGBA32F; the fast step's RG32F)
 uniform sampler2D uBed; // GRID x GRID: R bed height, GBA coverage of rock, snow, grass
-uniform sampler2D uKernel; // (2KR+1)^2 R32F
+${
+  fast
+    ? `uniform sampler2D uBlur; // N x N RG32F: the horizontal Gaussians (each weighted b)
+uniform sampler2D uStamp; // N x N RGBA16F: R the stamps' summed height, A their summed coverage (Over composited), B the strongest Calm
+uniform vec2 uTap[${2 * GAUSSIANS_R + 1}]; // the Gaussians' taps by offset
+uniform float uBSum;`
+    : 'uniform sampler2D uKernel; // (2KR+1)^2 R32F'
+}
 uniform sampler2D uVel; // COARSE x COARSE RGBA32F: the current u (m/s)
 uniform float uSea;
 uniform float uSeaPrev; // the sea's level a step ago: a texel that was land then and is water now is newly wet
@@ -285,19 +312,20 @@ uniform vec4 uGenA[${GEN_MAX}]; // x, y (m), angle (rad), length (m; 0 a point)
 uniform vec4 uGenB[${GEN_MAX}]; // period (s), height (m), pulse (1: a pulse each period, 0: a steady sine)
 out vec4 o;
 ${BIL}
-${RIVER}
+${fast ? STAMP_READER : RIVER}
+${BEDF}
 vec3 water(vec3 cov) { // the materials' terms, weighted by coverage; soil is the rest
   float soil = max(1.0 - cov.x - cov.y - cov.z, 0.0);
   return soil * uWater[0] + cov.x * uWater[1] + cov.y * uWater[2] + cov.z * uWater[3];
 }
 void main() {
   ivec2 ip = ivec2(gl_FragCoord.xy);
-  float dx = DOM / GRID;
-  vec4 bed = texelFetch(uBed, ip, 0);
+  float dx = DOM / SN;
+  vec4 bed = bedF(ip);
   float d = uSea - bed.x;
   vec4 st = texelFetch(uState, ip, 0);
   bool land = d < 0.01;
-  int m = int(GRID) - 1;
+  int m = int(SN) - 1;
   if (land) {
     // a land texel gives back the share of the wave its material reflects: the mean of the water about it, times the reflection
     float s = 0.0;
@@ -306,7 +334,7 @@ void main() {
       for (int i = -1; i <= 1; i++) {
         if (i == 0 && j == 0) continue;
         ivec2 q = clamp(ip + ivec2(i, j), 0, m);
-        if (uSea - texelFetch(uBed, q, 0).x >= 0.01) {
+        if (uSea - bedF(q).x >= 0.01) {
           s += texelFetch(uState, q, 0).x;
           n += 1.0;
         }
@@ -326,10 +354,17 @@ void main() {
     hp = 0.0;
   }
   if (uCurrent > 0.5) u = bil(uVel, ${COARSE}.0, p).xy;
-  float conv = 0.0;
+${
+  fast
+    ? `  // the Gaussians' vertical pass over the horizontal one (uBlur), less the sum of their weights times the height: sum_m b_m (h - G_m h)
+  float conv = uBSum * st.x;
+  for (int j = -${GAUSSIANS_R}; j <= ${GAUSSIANS_R}; j++)
+    conv -= dot(uTap[j + ${GAUSSIANS_R}], texelFetch(uBlur, ivec2(ip.x, clamp(ip.y + j, 0, m)), 0).rg);`
+    : `  float conv = 0.0;
   for (int j = -KR; j <= KR; j++)
     for (int i = -KR; i <= KR; i++)
-      conv += texelFetch(uKernel, ivec2(i + KR, j + KR), 0).x * texelFetch(uState, clamp(ip + ivec2(i, j), 0, m), 0).x;
+      conv += texelFetch(uKernel, ivec2(i + KR, j + KR), 0).x * texelFetch(uState, clamp(ip + ivec2(i, j), 0, m), 0).x;`
+}
   float D = tanh(uK0 * max(d, 0.0));
   vec3 w = water(bed.yzw);
   float shallow = smoothstep(0.2, 0.0, d);
@@ -353,13 +388,13 @@ void main() {
   float hn = hc + (1.0 - damp) * (hc - hp) - uDt * uDt * (9.81 / dx) * D * conv;
   if (uCurrent > 0.5 && d > 0.03) {
     vec2 gb = vec2(
-      texelFetch(uBed, clamp(ip + ivec2(1, 0), 0, m), 0).x - texelFetch(uBed, clamp(ip - ivec2(1, 0), 0, m), 0).x,
-      texelFetch(uBed, clamp(ip + ivec2(0, 1), 0, m), 0).x - texelFetch(uBed, clamp(ip - ivec2(0, 1), 0, m), 0).x) / (2.0 * dx);
+      bedF(clamp(ip + ivec2(1, 0), 0, m)).x - bedF(clamp(ip - ivec2(1, 0), 0, m)).x,
+      bedF(clamp(ip + ivec2(0, 1), 0, m)).x - bedF(clamp(ip - ivec2(0, 1), 0, m)).x) / (2.0 * dx);
     hn += uDt * uDt * uPump * (-dot(u, gb)); // the current over a rising bed lifts the surface (u . grad bed)
   }
   // the stamps drive the water: the field relaxes toward the river layer's fold where an item stands, so a stamp holds its shape while waves leave it (and
   // Calm, a fold of small amplitude, damps what enters it). The previous height is left alone: the relaxation is a velocity the next step carries away as waves
-  vec2 rf = riverFold(p);
+  ${fast ? 'vec4 sm = texelFetch(uStamp, ip, 0);\n  vec2 rf = vec2(sm.r / max(sm.a, 1.0), sm.a);' : 'vec2 rf = riverFold(p);'}
   if (rf.y > 0.0) {
     float green = clamp(pow(0.5 / max(d, 0.08), 0.25), 1.0, 2.0);
     hn = mix(hn, rf.x / (uGain * green), min(rf.y, 1.0) * depthFade(d) * STAMP_PULL);
@@ -422,7 +457,7 @@ void main() {
   // and loses most of its speed, as broken water does; without it a linear field fed at a corner (a concave shore, a source) grows without bound
   // Calm: an explicit calming force, applied last so it calms what the stamps, the wind and the wavemakers put in. It drains the step's motion (toward the
   // height now) and lowers the height toward the sea, so a calmed patch goes still and flat and waves entering it die (Shawn: paint calm into agitated water)
-  float cm = calmAt(p);
+  float cm = ${fast ? 'sm.b' : 'calmAt(p)'};
   if (cm > 0.0) hn = mix(hn, 0.7 * hc, cm * CALM_PULL);
   float hb = 0.78 * max(d, 0.0) + 0.05;
   float prev = st.x;
@@ -436,6 +471,58 @@ void main() {
   }
   o = vec4(hn, prev, 0.0, 1.0);
 }`;
+/** the wave step with the stamps folded in each texel (/water/) */
+export const FS_STEP = stepSource(false);
+/** the wave step with the stamps drawn first (FS_STAMP) and the kernel as separable Gaussians (FS_BLUR) */
+export const FS_STEP_FAST = stepSource(true);
+
+/** the fast step's stamps, one draw an item: a quad over the item's disc (the vertex shader), the item's height and coverage into R and A, blended on the GPU: a mean adds, an Over is (1, 1 - alpha) in row order;
+ * a Calm writes its own strength to B, by maximum. The step reads the sum back as (R / max(A, 1), A), as the old fold did */
+export const VS_STAMP = `${HEAD}
+uniform vec4 uItemA; // x, y (m), radius (m), how
+uniform float uPad; // metres past the disc, so its edge is whole
+out vec2 vP;
+void main() {
+  vec2 c = vec2(float(gl_VertexID & 1), float((gl_VertexID >> 1) & 1)) * 2.0 - 1.0;
+  vP = uItemA.xy + c * (uItemA.z + uPad);
+  gl_Position = vec4(vP / DOM * 2.0 - 1.0, 0.0, 1.0);
+}`;
+export const FS_STAMP = `${HEAD}
+${SKY_LIB}
+uniform sampler2D uVel;
+uniform vec4 uItemA;
+uniform vec4 uItemB;
+uniform vec2 uItemC;
+uniform float uItemN; // the item's number: its noise's seed
+uniform float uCalm; // 1 draws a Calm's strength, 0 an item's height
+in vec2 vP;
+out vec4 o;
+${BIL}
+${RIVER_ITEM}
+void main() {
+  if (uCalm > 0.5) {
+    float rr = length(vP - uItemA.xy) / uItemA.z;
+    o = vec4(0.0, 0.0, rr < 1.0 ? pow(1.0 - rr * rr, 3.0) * uItemB.y : 0.0, 0.0);
+    return;
+  }
+  vec2 v = riverItemOf(uItemA, uItemB, uItemC, uItemN, vP);
+  o = vec4(v.x, 0.0, 0.0, v.y);
+}`;
+
+/** the fast step's horizontal pass: each Gaussian of the kernel along x, weighted b, from the height now (R) into R and G */
+export const FS_BLUR = `${HEAD}
+uniform sampler2D uState;
+uniform vec2 uTap[${2 * GAUSSIANS_R + 1}];
+uniform vec2 uB;
+out vec4 o;
+void main() {
+  ivec2 ip = ivec2(gl_FragCoord.xy);
+  int m = int(SN) - 1;
+  vec2 a = vec2(0.0);
+  for (int i = -${GAUSSIANS_R}; i <= ${GAUSSIANS_R}; i++)
+    a += uTap[i + ${GAUSSIANS_R}] * texelFetch(uState, ivec2(clamp(ip.x + i, 0, m), ip.y), 0).x;
+  o = vec4(uB * a, 0.0, 1.0);
+}`;
 
 /** the current carries the waves: after the step, both heights are moved by the current (semi-Lagrangian), which keeps the step's Verlet pair consistent */
 export const FS_ADV = `${HEAD}
@@ -446,17 +533,18 @@ uniform float uDt;
 uniform float uSea;
 out vec4 o;
 ${BIL}
+${BEDF}
 void main() {
   ivec2 ip = ivec2(gl_FragCoord.xy);
   vec4 st = texelFetch(uState, ip, 0);
-  float dx = DOM / GRID;
+  float dx = DOM / SN;
   vec2 p = (vec2(ip) + 0.5) * dx;
-  if (uSea - texelFetch(uBed, ip, 0).x < 0.01) {
+  if (uSea - bedF(ip).x < 0.01) {
     o = st;
     return;
   }
   vec2 u = bil(uVel, ${COARSE}.0, p).xy;
-  vec4 a = bil(uState, GRID, p - u * uDt);
+  vec4 a = bil(uState, SN, p - u * uDt);
   o = vec4(a.x, a.y, a.z, 1.0);
 }`;
 
@@ -581,7 +669,7 @@ void main() {
   vec2 corner = c == 0 ? vec2(0.0, 0.0) : c == 1 ? vec2(1.0, 0.0) : c == 2 ? vec2(0.0, 1.0) : c == 3 ? vec2(0.0, 1.0) : c == 4 ? vec2(1.0, 0.0) : vec2(1.0, 1.0);
   vec2 p = (vec2(float(ix), float(iy)) + corner) * uMesh.x + uMesh.zw;
   float inside = step(0.0, p.x) * step(p.x, DOM) * step(0.0, p.y) * step(p.y, DOM); // the field is only inside the domain; past it the water is level
-  float h = bil(uState, GRID, p).x * inside;
+  float h = bil(uState, SN, p).x * inside;
   float d = max(uSea - bil(uBed, GRID, p).x, 0.08);
   h *= uGain * clamp(pow(0.5 / d, 0.25), 1.0, 2.0); // Green's law: a wave grows as the water shoals
   h += bil(uVel, ${COARSE}.0, p).z * inside;
@@ -618,8 +706,8 @@ void main() {
   if (hitBed(uEye, rd, dist - 0.1, cv, nv) >= 0.0) discard; // the land between the eye and this water hides it
   float ins = step(0.0, pp.x) * step(pp.x, DOM) * step(0.0, pp.y) * step(pp.y, DOM);
   float e = 0.06;
-  float hx = (bil(uState, GRID, pp + vec2(e, 0.0)).x - bil(uState, GRID, pp - vec2(e, 0.0)).x) / (2.0 * e);
-  float hy = (bil(uState, GRID, pp + vec2(0.0, e)).x - bil(uState, GRID, pp - vec2(0.0, e)).x) / (2.0 * e);
+  float hx = (bil(uState, SN, pp + vec2(e, 0.0)).x - bil(uState, SN, pp - vec2(e, 0.0)).x) / (2.0 * e);
+  float hy = (bil(uState, SN, pp + vec2(0.0, e)).x - bil(uState, SN, pp - vec2(0.0, e)).x) / (2.0 * e);
   float sx = (bil(uVel, ${COARSE}.0, pp + vec2(e, 0.0)).z - bil(uVel, ${COARSE}.0, pp - vec2(e, 0.0)).z) / (2.0 * e);
   float sy = (bil(uVel, ${COARSE}.0, pp + vec2(0.0, e)).z - bil(uVel, ${COARSE}.0, pp - vec2(0.0, e)).z) / (2.0 * e);
   vec3 N = normalize(vec3((-hx * uGain * 1.4 - sx) * ins, (-hy * uGain * 1.4 - sy) * ins, 1.0));

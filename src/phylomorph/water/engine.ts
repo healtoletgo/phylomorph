@@ -13,19 +13,23 @@ import {
   COARSE,
   DOMAIN,
   FS_ADV,
+  FS_BLUR,
   FS_PERSON,
   FS_SHADOW,
   FS_SKY,
+  FS_STAMP,
   FS_STEP,
+  FS_STEP_FAST,
   FS_WATER,
   GEN_MAX,
   GRID,
-  KR,
   VS_FULL,
   VS_PERSON,
   VS_SHADOW,
+  VS_STAMP,
   VS_WATER,
 } from './glsl.ts';
+import { GAUSSIANS, iwaveKernel, taps } from './kernel.ts';
 import { bedBaker, makeProgram } from './land.ts';
 import personBin from './person.bin';
 
@@ -110,8 +114,13 @@ const SPEED = 2; // steps a frame
 const DT = 0.03; // seconds of the wave field a step moves it
 const MESH = { cell: 0.125, cols: Math.round(DOMAIN / 0.125) };
 
-/** `currentWorker`: the address of the module Worker that solves the current (/water2/); without it the solve runs on the page's thread, in the call (/water/) */
-export function createEngine(canvas: HTMLCanvasElement, opts: { currentWorker?: string } = {}) {
+/** `currentWorker`: the address of the module Worker that solves the current (/water2/); without it the solve runs on the page's thread, in the call (/water/).
+ * `fast` (/water2/): the stamps are drawn as quads into a texture the step reads once (no cap on their number), the kernel is two separable Gaussians (kernel.ts), the state is RG32F;
+ * `grid`: the wave field's texels a side (512 by default; 256 for a phone: 20 cm texels, a quarter of the work), `fast` only. Without `fast` the step is the old one, unchanged. */
+export function createEngine(
+  canvas: HTMLCanvasElement,
+  opts: { currentWorker?: string; fast?: boolean; grid?: number } = {},
+) {
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, depth: true, preserveDrawingBuffer: false });
   if (!gl) throw new Error('this browser has no WebGL2');
   const GL = gl;
@@ -176,7 +185,54 @@ export function createEngine(canvas: HTMLCanvasElement, opts: { currentWorker?: 
       throw e;
     }
   };
-  const pStep = build(VS_FULL, FS_STEP, 'wave step');
+  // the fast step needs to render and blend into RGBA16F (the stamps), and says so when it cannot
+  let fast = !!opts.fast;
+  let stampInternal: number = GL.RGBA16F;
+  const stampCheck = (): string => {
+    // a 16F target needs EXT_color_buffer_float (it is required above) or EXT_color_buffer_half_float; its status is the proof
+    const t = GL.createTexture() as WebGLTexture;
+    GL.bindTexture(GL.TEXTURE_2D, t);
+    GL.texImage2D(
+      GL.TEXTURE_2D,
+      0,
+      stampInternal,
+      4,
+      4,
+      0,
+      GL.RGBA,
+      stampInternal === GL.RGBA16F ? GL.HALF_FLOAT : GL.FLOAT,
+      null,
+    );
+    const fb = GL.createFramebuffer() as WebGLFramebuffer;
+    GL.bindFramebuffer(GL.FRAMEBUFFER, fb);
+    GL.framebufferTexture2D(GL.FRAMEBUFFER, GL.COLOR_ATTACHMENT0, GL.TEXTURE_2D, t, 0);
+    const st = GL.checkFramebufferStatus(GL.FRAMEBUFFER);
+    GL.bindFramebuffer(GL.FRAMEBUFFER, null);
+    GL.deleteFramebuffer(fb);
+    GL.deleteTexture(t);
+    return st === GL.FRAMEBUFFER_COMPLETE ? '' : `framebuffer status 0x${st.toString(16)}`;
+  };
+  if (fast) {
+    const why16 = stampCheck();
+    if (why16) {
+      if (GL.getExtension('EXT_float_blend')) {
+        note(
+          `the stamps cannot be drawn in RGBA16F here (${why16}); they are drawn in RGBA32F instead (twice the memory)`,
+        );
+        stampInternal = GL.RGBA32F;
+      } else {
+        note(
+          `the fast wave step cannot run here: the stamps cannot be drawn in RGBA16F (${why16}) nor blended in RGBA32F (no EXT_float_blend); the old step runs instead`,
+        );
+        fast = false;
+      }
+    }
+  }
+  const SIM = fast ? (opts.grid ?? GRID) : GRID; // the wave field's texels a side
+  if (GRID % SIM !== 0) throw new Error(`the wave field (${SIM}) must divide the bed's grid (${GRID})`);
+  const pStep = build(VS_FULL, fast ? FS_STEP_FAST : FS_STEP, 'wave step');
+  const pBlur = fast ? build(VS_FULL, FS_BLUR, 'wave kernel') : undefined;
+  const pStamp = fast ? build(VS_STAMP, FS_STAMP, 'stamps') : undefined;
   const pAdv = build(VS_FULL, FS_ADV, 'current');
   const pSky = build(VS_FULL, FS_SKY, 'world');
   const pWater = build(VS_WATER, FS_WATER, 'water');
@@ -335,43 +391,29 @@ export function createEngine(canvas: HTMLCanvasElement, opts: { currentWorker?: 
   }
 
   // the wave field: two states ping-ponged (R the height now, G one step ago)
-  const stateTex = [0, 1].map(() => texture(GRID, GRID, GL.RGBA32F, GL.RGBA, GL.FLOAT));
+  // (the fast step keeps only the two heights: RG32F, half the bytes. Half precision is not enough for them: tests/water-precision.test.ts, a millimetre ripple under a 5 cm swell loses 70% of itself)
+  const stateTex = [0, 1].map(() =>
+    fast ? texture(SIM, SIM, GL.RG32F, GL.RG, GL.FLOAT) : texture(GRID, GRID, GL.RGBA32F, GL.RGBA, GL.FLOAT),
+  );
   const stateFbo = stateTex.map((t, i) => target(t, `wave state ${i}`));
   let cur = 0;
-  // iWave's kernel: |k| (rad per texel) under a Gaussian window as a (2KR+1)^2 table, its mean taken out so a flat surface stays flat
-  const kernel = () => {
-    const N = 64;
-    const sigma = 0.6;
-    const n = 2 * KR + 1;
-    const K = new Float32Array(n * n);
-    for (let j = -KR; j <= KR; j++)
-      for (let i = -KR; i <= KR; i++) {
-        let s = 0;
-        for (let a = -N / 2; a < N / 2; a++)
-          for (let b = -N / 2; b < N / 2; b++) {
-            const kx = (2 * Math.PI * a) / N;
-            const ky = (2 * Math.PI * b) / N;
-            const k = Math.hypot(kx, ky);
-            s += k * Math.exp(-sigma * k * k) * Math.cos(kx * i + ky * j);
-          }
-        K[(j + KR) * n + (i + KR)] = s / (N * N);
-      }
-    const mean = K.reduce((a, b) => a + b, 0) / K.length;
-    const out = K.map((v) => v - mean);
-    // the truncated kernel answers a little below zero at the checkerboard mode (a negative omega^2: it grows); a discrete Laplacian of 0.006 lifts every mode but the flat one above zero
-    const idx = (i: number, j: number) => (j + KR) * n + (i + KR);
-    const eps = 0.006;
-    out[idx(0, 0)] = (out[idx(0, 0)] as number) + 4 * eps;
-    for (const [i, j] of [
-      [1, 0],
-      [-1, 0],
-      [0, 1],
-      [0, -1],
-    ] as const)
-      out[idx(i, j)] = (out[idx(i, j)] as number) - eps;
-    return out;
-  };
-  const kernelTex = texture(2 * KR + 1, 2 * KR + 1, GL.R32F, GL.RED, GL.FLOAT, kernel());
+  const kernelTex = fast ? undefined : texture(13, 13, GL.R32F, GL.RED, GL.FLOAT, iwaveKernel()); // iWave's table (kernel.ts)
+  // the fast step: the horizontal Gaussians (RG32F), the stamps (R height, A coverage, B calm), each with its framebuffer
+  const blurTex = fast ? texture(SIM, SIM, GL.RG32F, GL.RG, GL.FLOAT) : undefined;
+  const blurFbo = blurTex ? target(blurTex, 'wave kernel') : undefined;
+  const stampTex = fast
+    ? texture(SIM, SIM, stampInternal, GL.RGBA, stampInternal === GL.RGBA16F ? GL.HALF_FLOAT : GL.FLOAT)
+    : undefined;
+  const stampFbo = stampTex ? target(stampTex, 'stamps') : undefined;
+  const tapR = Math.max(...GAUSSIANS.map((g) => g.radius));
+  const tapW = new Float32Array((2 * tapR + 1) * 2); // per offset, each Gaussian's tap (0 past its radius)
+  {
+    const ts = GAUSSIANS.map((g) => taps(g));
+    for (let o = -tapR; o <= tapR; o++)
+      GAUSSIANS.forEach((g, m) => {
+        tapW[(o + tapR) * 2 + m] = Math.abs(o) <= g.radius ? ((ts[m] as number[])[o + g.radius] as number) : 0;
+      });
+  }
   const velTex = texture(COARSE, COARSE, GL.RGBA32F, GL.RGBA, GL.FLOAT, new Float32Array(COARSE * COARSE * 4));
   const rimTex = texture(4 * RIM_SAMPLES, 1, GL.R32F, GL.RED, GL.FLOAT, new Float32Array(4 * RIM_SAMPLES).fill(1)); // where the swell may enter
   const baker = bedBaker(GL, GRID, DOMAIN, (m) => note(m));
@@ -381,9 +423,9 @@ export function createEngine(canvas: HTMLCanvasElement, opts: { currentWorker?: 
   const bedData = new Float32Array(GRID * GRID * 4);
 
   let world: World = { land: [], sea: 0.5, waves: [], vortices: [], river: [], flow: 0, courses: [] };
-  const riverA = new Float32Array(RIVER_MAX * 4);
-  const riverB = new Float32Array(RIVER_MAX * 4);
-  const riverC = new Float32Array(RIVER_MAX * 2); // a surface's stretch, and its churn
+  let riverA = new Float32Array(RIVER_MAX * 4);
+  let riverB = new Float32Array(RIVER_MAX * 4);
+  let riverC = new Float32Array(RIVER_MAX * 2); // a surface's stretch, and its churn
   let riverN = 0;
   let curData: Float32Array = new Float32Array(COARSE * COARSE * 4);
   const saidRiver = new Set<string>();
@@ -525,8 +567,14 @@ export function createEngine(canvas: HTMLCanvasElement, opts: { currentWorker?: 
   }
   /** the river layer's items to their uniforms; a drop reads its downstream from the current at its centre (its own direction when there is none), and drives the wave field as a line along its crest */
   function packRiver(): void {
-    const items = world.river.slice(0, RIVER_MAX);
-    const left = world.river.slice(RIVER_MAX).map((r) => r.label);
+    const cap = fast ? world.river.length : RIVER_MAX; // the stamps drawn one by one have no cap
+    if (riverA.length < cap * 4) {
+      riverA = new Float32Array(cap * 4);
+      riverB = new Float32Array(cap * 4);
+      riverC = new Float32Array(cap * 2);
+    }
+    const items = world.river.slice(0, cap);
+    const left = world.river.slice(cap).map((r) => r.label);
     if (left.length) {
       const m = `the river layer holds ${RIVER_MAX} items; these are left out: ${left.join(', ')}`;
       if (!saidRiver.has(m)) {
@@ -572,18 +620,97 @@ export function createEngine(canvas: HTMLCanvasElement, opts: { currentWorker?: 
       GL.clear(GL.COLOR_BUFFER_BIT);
     }
   }
+  /** the stamps, one quad each over its disc, blended in the GPU: a mean adds, an Over is (1, 1 - alpha) in row order (R height, A coverage); a Calm takes the maximum in B */
+  function drawStamps(): void {
+    const sp = pStamp as WebGLProgram;
+    GL.bindFramebuffer(GL.FRAMEBUFFER, stampFbo as WebGLFramebuffer);
+    GL.viewport(0, 0, SIM, SIM);
+    GL.colorMask(true, true, true, true);
+    GL.clearColor(0, 0, 0, 0);
+    GL.clear(GL.COLOR_BUFFER_BIT);
+    GL.useProgram(sp);
+    GL.activeTexture(GL.TEXTURE0);
+    GL.bindTexture(GL.TEXTURE_2D, velTex);
+    i1(sp, 'uVel', 0);
+    f1(sp, 'uTime', simT);
+    f1(sp, 'uPad', DOMAIN / SIM);
+    GL.enable(GL.BLEND);
+    for (const calm of [true, false]) {
+      if (calm) {
+        GL.colorMask(false, false, true, false);
+        GL.blendEquation(GL.MAX);
+      } else {
+        GL.colorMask(true, false, false, true);
+        GL.blendEquation(GL.FUNC_ADD);
+      }
+      f1(sp, 'uCalm', calm ? 1 : 0);
+      for (let i = 0; i < riverN; i++) {
+        const b = i * 4;
+        if ((riverB[b] === 4) !== calm) continue;
+        f4(
+          sp,
+          'uItemA',
+          riverA[b] as number,
+          riverA[b + 1] as number,
+          riverA[b + 2] as number,
+          riverA[b + 3] as number,
+        );
+        f4(
+          sp,
+          'uItemB',
+          riverB[b] as number,
+          riverB[b + 1] as number,
+          riverB[b + 2] as number,
+          riverB[b + 3] as number,
+        );
+        f2(sp, 'uItemC', riverC[i * 2] as number, riverC[i * 2 + 1] as number);
+        f1(sp, 'uItemN', i);
+        if (!calm) GL.blendFunc(GL.ONE, riverA[b + 3] === 1 ? GL.ONE_MINUS_SRC_ALPHA : GL.ONE);
+        GL.drawArrays(GL.TRIANGLE_STRIP, 0, 4);
+      }
+    }
+    GL.disable(GL.BLEND);
+    GL.colorMask(true, true, true, true);
+  }
+  /** the kernel's horizontal pass: each Gaussian along x, weighted b, from the height now */
+  function drawBlur(): void {
+    const bp = pBlur as WebGLProgram;
+    GL.bindFramebuffer(GL.FRAMEBUFFER, blurFbo as WebGLFramebuffer);
+    GL.viewport(0, 0, SIM, SIM);
+    GL.useProgram(bp);
+    GL.activeTexture(GL.TEXTURE0);
+    GL.bindTexture(GL.TEXTURE_2D, stateTex[cur] as WebGLTexture);
+    i1(bp, 'uState', 0);
+    GL.uniform2fv(loc(bp, 'uTap'), tapW);
+    f2(bp, 'uB', GAUSSIANS[0]?.weight as number, GAUSSIANS[1]?.weight as number);
+    GL.drawArrays(GL.TRIANGLES, 0, 3);
+  }
   function step(): void {
-    GL.bindFramebuffer(GL.FRAMEBUFFER, stateFbo[1 - cur] as WebGLFramebuffer);
-    GL.viewport(0, 0, GRID, GRID);
     GL.disable(GL.DEPTH_TEST);
+    if (fast) {
+      drawStamps();
+      drawBlur();
+    }
+    GL.bindFramebuffer(GL.FRAMEBUFFER, stateFbo[1 - cur] as WebGLFramebuffer);
+    GL.viewport(0, 0, SIM, SIM);
     GL.useProgram(pStep);
-    for (const [unit, tex, name] of [
+    if (fast) {
+      GL.uniform2fv(loc(pStep, 'uTap'), tapW);
+      f1(
+        pStep,
+        'uBSum',
+        GAUSSIANS.reduce((sum, g) => sum + g.weight, 0),
+      );
+    }
+    const binds: [number, WebGLTexture | undefined, string][] = [
       [0, stateTex[cur], 'uState'],
       [1, baker.texture, 'uBed'],
-      [2, kernelTex, 'uKernel'],
+      fast ? [2, blurTex, 'uBlur'] : [2, kernelTex, 'uKernel'],
       [3, velTex, 'uVel'],
       [4, rimTex, 'uRim'],
-    ] as const) {
+      ...(fast ? ([[5, stampTex, 'uStamp']] as [number, WebGLTexture | undefined, string][]) : []),
+    ];
+    for (const [unit, tex, name] of binds) {
       GL.activeTexture(GL.TEXTURE0 + unit);
       GL.bindTexture(GL.TEXTURE_2D, tex as WebGLTexture);
       i1(pStep, name, unit);
@@ -607,10 +734,12 @@ export function createEngine(canvas: HTMLCanvasElement, opts: { currentWorker?: 
       Math.cos((looks.swell.direction * Math.PI) / 180),
       Math.sin((looks.swell.direction * Math.PI) / 180),
     );
-    i1(pStep, 'uNRi', riverN);
-    GL.uniform4fv(loc(pStep, 'uRiA'), riverA);
-    GL.uniform4fv(loc(pStep, 'uRiB'), riverB);
-    GL.uniform2fv(loc(pStep, 'uRiC'), riverC);
+    if (!fast) {
+      i1(pStep, 'uNRi', riverN);
+      GL.uniform4fv(loc(pStep, 'uRiA'), riverA);
+      GL.uniform4fv(loc(pStep, 'uRiB'), riverB);
+      GL.uniform2fv(loc(pStep, 'uRiC'), riverC);
+    }
     GL.uniform3fv(loc(pStep, 'uWater'), materialWater());
     const all = world.waves;
     const out = all.slice(GEN_MAX).map((w) => w.label ?? 'a wave');

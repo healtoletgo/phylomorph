@@ -30,7 +30,15 @@ const notes = [...start.notes];
 const canvas = document.getElementById('c') as HTMLCanvasElement;
 let engine: ReturnType<typeof createEngine>;
 try {
-  engine = createEngine(canvas, { currentWorker: `current.js?v=${encodeURIComponent(__BUILT__)}` });
+  // the fast wave step; its field is 512 texels (10 cm) on every device: at 256 (20 cm) a phone lost the fine ripples and the beach wash, and the look comes before speed
+  // until Shawn accepts it (the 512 step is about 0.8 ms; a smaller field by device waits for a quality governor)
+  // scripts/water-cost.ts sets globalThis.phyWaterStep = 'old' (the old step, for the before of a cost) and phyWaterGrid (a size)
+  const knobs = globalThis as { phyWaterStep?: string; phyWaterGrid?: number };
+  engine = createEngine(canvas, {
+    currentWorker: `current.js?v=${encodeURIComponent(__BUILT__)}`,
+    fast: knobs.phyWaterStep !== 'old',
+    grid: knobs.phyWaterGrid ?? 512,
+  });
 } catch (e) {
   fatal(`the water lab cannot start: ${e instanceof Error ? e.message : String(e)}`);
   throw e;
