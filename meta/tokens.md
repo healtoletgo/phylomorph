@@ -144,3 +144,4 @@
 | 2026-12-11 | builder | water round C: lace foam (Worley), lattice in reflection fixed (wave spread 30 deg) | 152,719 | 87 calls |
 | 2026-12-11 | builder | water rewrite: wave-equation surface sim (Wallace, MIT), banks as walls, flow advection, foam removed | 238,789 | 102 calls |
 | 2026-12-11 | builder | water: planar land reflection (0.35 res), sim displaces the water line, clouds in reflection | 204,691 | 95 calls |
+| 2026-12-11 | builder | Water section (sea level, current, visibility in m), orin review | 76,524 | 33 calls |
