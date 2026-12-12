@@ -690,18 +690,32 @@ vec4 tileVertex() {
 }
 `;
 
-/** the water's vertex shader: `tiles` (/water2/): a vertex of a tile's indexed grid (see TILE_VERTEX); else a cell's corner of the old unindexed mesh */
-const waterVertex = (tiles: boolean): string => `${HEAD}
-uniform mat4 uVP;
+/** the water surface's height above the sea (m) at a place: the wave state with Green's law, the current's own rise, never below the bed; the water tiles and the world's wall share it */
+const WATER_RISE = `
 uniform sampler2D uState;
 uniform sampler2D uBed;
 uniform float uSea;
 uniform float uGain;
-${tiles ? '' : "uniform vec4 uMesh; // cell (m), columns, the corner's place (m)"}
 uniform sampler2D uVel; // the current's grid: RG the current, B the surface's own rise (m): a whirlpool's dip, a boil's dome
+float waterRise(vec2 p) {
+  float inside = step(0.0, p.x) * step(p.x, DOM) * step(0.0, p.y) * step(p.y, DOM); // the field is only inside the domain; past it the water is level
+  float h = bil(uState, SN, p).x * inside;
+  float d = max(uSea - bil(uBed, GRID, p).x, 0.08);
+  h *= uGain * clamp(pow(0.5 / d, 0.25), 1.0, 2.0); // Green's law: a wave grows as the water shoals
+  h += bil(uVel, ${COARSE}.0, p).z * inside;
+  float depth = uSea - bil(uBed, GRID, p).x;
+  return max(h, -0.8 * max(depth, 0.0)); // the surface never goes below the bed: a whirlpool's dip is at most 80% of the water's depth
+}
+`;
+
+/** the water's vertex shader: `tiles` (/water2/): a vertex of a tile's indexed grid (see TILE_VERTEX); else a cell's corner of the old unindexed mesh */
+const waterVertex = (tiles: boolean): string => `${HEAD}
+uniform mat4 uVP;
+${tiles ? '' : "uniform vec4 uMesh; // cell (m), columns, the corner's place (m)"}
 out vec3 vP;
 ${SKY_LIB}
 ${BIL}
+${WATER_RISE}
 ${tiles ? TILE_VERTEX : ''}
 void main() {
 ${
@@ -716,14 +730,7 @@ ${
   vec2 p = (vec2(float(ix), float(iy)) + corner) * uMesh.x + uMesh.zw;
   float drop = 0.0;`
 }
-  float inside = step(0.0, p.x) * step(p.x, DOM) * step(0.0, p.y) * step(p.y, DOM); // the field is only inside the domain; past it the water is level
-  float h = bil(uState, SN, p).x * inside;
-  float d = max(uSea - bil(uBed, GRID, p).x, 0.08);
-  h *= uGain * clamp(pow(0.5 / d, 0.25), 1.0, 2.0); // Green's law: a wave grows as the water shoals
-  h += bil(uVel, ${COARSE}.0, p).z * inside;
-  float depth = uSea - bil(uBed, GRID, p).x;
-  h = max(h, -0.8 * max(depth, 0.0)); // the surface never goes below the bed: a whirlpool's dip is at most 80% of the water's depth
-  vP = vec3(p, uSea + h - drop);
+  vP = vec3(p, uSea + waterRise(p) - drop);
   gl_Position = uVP * vec4(vP, 1.0);
 }`;
 
@@ -965,5 +972,48 @@ void main() {
   vec2 q = (gl_FragCoord.xy / uRes) * 2.0 - 1.0;
   vec3 rd = normalize(uF + uR * (q.x * uTan.x) + uU * (q.y * uTan.y));
   vec3 c = sky(rd);
+  o = vec4(pow(c / (1.0 + 0.12 * c), vec3(1.0 / 2.2)), 1.0);
+}`;
+
+/** the world's wall of water (/water2/): a ring of WALL_SEGS quads at the world's edge, by vertex index alone (no buffers); the bottom at the bed, the top at the water surface (the same waterRise as the tiles), collapsed to the bed where the bed is dry */
+export const WALL_SEGS = 512;
+export const VS_WALL = `${HEAD}
+uniform mat4 uVP;
+out vec3 vP;
+out float vDepth; // m below the surface
+${SKY_LIB}
+${BIL}
+${WATER_RISE}
+void main() {
+  int seg = gl_VertexID / 2;
+  bool top = (gl_VertexID - seg * 2) == 1;
+  float a = float(seg) * ${(2 * Math.PI) / WALL_SEGS};
+  vec2 p = DOM * 0.5 + WORLD_R * vec2(cos(a), sin(a));
+  float bed = bil(uBed, GRID, p).x;
+  float wet = step(0.004, uSea - bed);
+  float surface = max(uSea + waterRise(p), bed);
+  float z0 = bed - 0.05 * wet;
+  float z1 = mix(z0, surface, wet);
+  vDepth = surface - (top ? z1 : z0);
+  vP = vec3(p, top ? z1 : z0);
+  gl_Position = uVP * vec4(vP, 1.0);
+}`;
+
+/** the wall's fragment shader: a cross-section of the water, its own body colour (the water's, lit by the same sky and sun) dimmed by the same absorption with depth, a pale line at the surface */
+export const FS_WALL = `${HEAD}
+in vec3 vP;
+in float vDepth;
+uniform float uVis;
+out vec4 o;
+${WORLD}
+void main() {
+  vec3 N = vec3(normalize(vP.xy - DOM * 0.5), 0.0);
+  vec3 lightC = uLightCol * max(dot(N, normalize(uLightDir)), 0.0);
+  vec3 body = vec3(0.14, 0.28, 0.42) * (1.5 * lightC + 0.22 * sky(N) + 0.03);
+  vec3 deep = vec3(0.004, 0.028, 0.034) + body;
+  vec3 absorb = exp(-vec3(2.2, 0.9, 0.7) * vDepth * (16.0 / max(uVis, 0.2)));
+  vec3 c = deep * (0.3 + 0.7 * absorb) * 1.6;
+  float line = 1.0 - smoothstep(0.0, 0.04, vDepth);
+  c = mix(c, 0.5 * sky(vec3(0.0, 0.0, 1.0)) + 0.5 * body * 1.6, 0.6 * line);
   o = vec4(pow(c / (1.0 + 0.12 * c), vec3(1.0 / 2.2)), 1.0);
 }`;

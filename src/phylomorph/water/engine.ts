@@ -24,6 +24,7 @@ import {
   FS_STAMP,
   FS_STEP,
   FS_STEP_FAST,
+  FS_WALL,
   FS_WATER,
   FS_WATER_MESH,
   GEN_COMP,
@@ -36,8 +37,10 @@ import {
   VS_PERSON,
   VS_SHADOW,
   VS_STAMP,
+  VS_WALL,
   VS_WATER,
   VS_WATER_TILES,
+  WALL_SEGS,
 } from './glsl.ts';
 import { GAUSSIANS, iwaveKernel, taps } from './kernel.ts';
 import { bedBaker, makeProgram } from './land.ts';
@@ -280,6 +283,7 @@ export function createEngine(
   const pLand = mesh ? build(VS_LAND, FS_LAND, 'land') : undefined;
   const pBack = mesh ? build(VS_BACK, FS_BACK, 'sky') : undefined;
   const pWaterT = mesh ? build(VS_WATER_TILES, FS_WATER_MESH, 'water tiles') : undefined;
+  const pWall = mesh ? build(VS_WALL, FS_WALL, 'water wall') : undefined;
   const pPersonT = mesh ? build(VS_PERSON, FS_PERSON_MESH, 'figure') : undefined;
   const tiles = createTiles(GL);
   const mirror = createMirror(GL, true);
@@ -368,6 +372,15 @@ export function createEngine(
   function placePerson(): void {
     const T = DOMAIN / GRID;
     const sea = world.sea;
+    // the highest the water ever stands: the sea, the tide's full rise, the swell at its highest grown by Green's law (up to 2), and a margin; the figure stands above it
+    const tide = world.tide;
+    const tideRise = tide
+      ? tide.parts
+        ? tide.parts.range.reduce((a, r) => a + 0.5 * r, 0) * tide.parts.weight
+        : 0.5 * tide.range
+      : 0;
+    const swellTop = looks.swell.heightSignal ? looks.swell.heightSignal.hi : looks.swell.height;
+    const line = sea + Math.max(tideRise, 0) + 2 * Math.max(swellTop, 0) + 0.1;
     const h = (i: number, j: number) => bedData[(j * GRID + i) * 4] as number;
     const b = (200 * Math.PI) / 180;
     const tx = DOMAIN / 2 + 12 * Math.sin(b);
@@ -388,7 +401,7 @@ export function createEngine(
       const reach = pass === 0 ? 3 : 8;
       for (let j = 10; j < GRID - 10; j++) {
         for (let i = 10; i < GRID - 10; i++) {
-          const g = h(i, j) - sea;
+          const g = h(i, j) - line;
           if (g < 0.03 || (pass === 0 && g > 0.3)) continue;
           const x = (i + 0.5) * T;
           const y = (j + 0.5) * T;
@@ -409,13 +422,34 @@ export function createEngine(
       if (pass === 1 && bi >= 0)
         said = 'the figure stands on the top of a steep bank: the land has no beach at the water';
     }
+    let onWater = false;
     if (bi < 0) {
-      personAt = null;
-      said = 'the figure has no shore to stand on (no level ground beside the water), so it is not drawn';
+      // no land above the highest water: the figure stands on the water at sea level, in the water nearest the bearing point
+      let wd = Infinity;
+      for (let j = 10; j < GRID - 10; j++)
+        for (let i = 10; i < GRID - 10; i++) {
+          const x = (i + 0.5) * T;
+          const y = (j + 0.5) * T;
+          if (Math.hypot(x - DOMAIN / 2, y - DOMAIN / 2) > DOMAIN / 2 - 1.5 || sea - h(i, j) < 0.3) continue;
+          const d = Math.hypot(x - tx, y - ty);
+          if (d < wd) {
+            wd = d;
+            bi = i;
+            bj = j;
+          }
+        }
+      if (bi < 0) {
+        personAt = null;
+        said = 'the figure has no shore to stand on and no water to stand in, so it is not drawn';
+      } else {
+        onWater = true;
+        personAt = { x: (bi + 0.5) * T, y: (bj + 0.5) * T, z: sea, yaw: 0 };
+        said = 'the figure stands on the water at sea level: there is no dry land above the highest water';
+      }
     }
     if (said !== personSaid && said) note(said);
     personSaid = said;
-    if (bi < 0) return;
+    if (bi < 0 || onWater) return;
     // the nearest water cell, searched ring by ring
     let fx = 0;
     let fy = 1;
@@ -1080,6 +1114,13 @@ export function createEngine(
     GL.activeTexture(GL.TEXTURE0);
     tiles.draw(loc(water, 'uTile'), c.vp, sea);
     GL.bindVertexArray(vaoMain);
+    // the world's wall of water, flush with the water's edge and the land's wall
+    const wall = pWall as WebGLProgram;
+    GL.useProgram(wall);
+    common(wall);
+    GL.uniformMatrix4fv(loc(wall, 'uVP'), false, c.vp);
+    f1(wall, 'uVis', l.visibility);
+    GL.drawArrays(GL.TRIANGLE_STRIP, 0, (WALL_SEGS + 1) * 2);
     phase('figure');
     if (personOn && personAt) {
       GL.useProgram(person);
