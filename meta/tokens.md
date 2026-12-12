@@ -166,3 +166,5 @@
 | 2026-12-12 | builder | water lab fix round: one land state, blue sky, handles/hover/click, depth by discard, channel ends | 175,179 | 64 calls |
 | 2026-12-12 | builder | water lab UI: edges in Basin, Add always visible, Terrain compass and tilt/zoom | 77,192 | 24 calls |
 | 2026-12-12 | builder | water lab: the Y as three carved channels with an Angle | 89,852 | 33 calls |
+| 2026-12-12 | orin | review: Channels basin | 31,679 | 8 calls |
+| 2026-12-12 | builder | water lab: Channels basin (presets Straight/Y/L/Cross, roundness pool, in/out), time strip repaint | n/a | n/a |
