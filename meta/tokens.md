@@ -149,3 +149,4 @@
 | 2026-12-11 | builder | water polish: sim window follows the water in view, B-spline slopes, macro Fresnel, untinted light, moon glitter | 174,096 | 103 calls |
 | 2026-12-11 | builder | water: shallow-water flow sim replaces the wave equation (WIP, heaps at current ≥2) | 153,756 | 62 calls |
 | 2026-12-11 | builder | water sim: Manning body force replaces target relaxation | 57,992 | 9 calls |
+| 2026-12-11 | builder | water sim: hydraulic-jump diagnosis, shock viscosity + breaking drag | 81,144 | 35 calls |
