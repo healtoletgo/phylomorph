@@ -11,7 +11,10 @@ out vec4 o;
 uniform highp sampler2D uSim; // the water simulation's state: h, v, the slope x and z (sim.ts)
 uniform vec4 uSimWin; // its window: the corner x, z, the side (metres) and the texels a side
 uniform float uSimOn; // 1 when there is a simulation
+const float MIRROR_SLOPE = 0.4; // the share of the surface's slope that bends the reflection
 const float SIM_GAIN = 1.0; // the simulation's slope as it shows
+uniform sampler2D uMirror; // the land as the water mirrors it (mirror.ts): the view from the eye's image below the sea, premultiplied by the land's cover (alpha 1), at a fraction of the screen's pixels
+uniform vec4 uMirrorOn; // 1 when there is a mirror; its view's scale relative to the screen's; a texel of it in screen pixels
 
 vec2 waveSlope(vec2 p, vec2 k, float a, float w, float t) { return a * k * cos(dot(k, p) - w * t); }
 float hash21w(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); } // (Hoskins: no lattice in the noise at any distance from the origin)
@@ -151,25 +154,42 @@ void main() {
   lost += simLost;
 
   vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
-  vec3 r = reflect(rd, n);
+  vec3 r = reflect(rd, normalize(vec3(-MIRROR_SLOPE * slope.x, 1.0, -MIRROR_SLOPE * slope.y))); // (the reflection bends by a part of the slope: at a grazing view the whole of it tears the picture to noise)
   r.y = max(r.y, 0.01);
   vec3 rl = vec3(r.x, r.y, -r.z); // the land's -Z is the library's +Z
   // what the pixel cannot see of the waves (`lost`, a slope variance) spreads its reflection: the reflected ray's angular spread (about twice the slope's, less at a grazing view),
   // read as the sky cube's mip (a texel of the 128 px face is 0.0123 rad) and as the width of the sun's lobe; far water goes to a soft sheen, not a shimmer
   float angSd = 2.0 * sqrt(lost) * (0.35 + 0.65 * v.y);
-  float lod = clamp(log2(max(angSd * 2.0 / 0.01227, 1.0)), 0.0, 5.0);
+  float lod = clamp(log2(max(angSd / 0.01227, 1.0)), 0.0, 4.0); // (a clouds' edge is a few degrees: the mip is the spread's own, never wider)
   vec3 mir = pow(textureLod(uCube, rl, lod).rgb, vec3(2.2)) + stars(rl, max(uPx, angSd));
+  float land = 0.0; // how much of the reflection is the land (the mirror's cover): it hides the sky's sun and stars
+  if (uMirrorOn.x > 0.5) {
+    // the reflected ray as the mirror's camera sees it: the eye's image has the forward and up turned over, the right level
+    vec3 fwdM = vec3(uFwd.x, -uFwd.y, uFwd.z), upM = vec3(uUp.x, -uUp.y, uUp.z);
+    float wz = dot(r, fwdM);
+    if (wz > 0.02) {
+      vec2 uv = 0.5 + 0.5 * vec2(dot(r, uRight), dot(r, upM)) / wz * uScale * uMirrorOn.y;
+      vec2 e2 = min(uv, 1.0 - uv);
+      float edge = smoothstep(0.0, 0.03, min(e2.x, e2.y));
+      if (edge > 0.0) {
+        float mlod = clamp(log2(max(angSd / (uPx * uMirrorOn.z), 1.0)), 0.0, 6.0);
+        vec4 m = textureLod(uMirror, uv, mlod); // (premultiplied: the rgb is the land's colour times its cover)
+        land = m.a * edge;
+        mir = mix(mir, pow(m.rgb / max(m.a, 1e-3), vec3(2.2)), land);
+      }
+    }
+  }
   float cs = cloudSun(vec3(xz.x, uEyeY + vP.y, xz.y)); // the sun the clouds let through here
   if (uSunVis > 0.0) { // the key light's image: a lobe as wide as the sun's disc and the roughness together, scattered into a path by the slopes
     float ang = acos(clamp(dot(r, uSun), -1.0, 1.0));
     const float S0 = 1.0 / 18000.0; // the disc's own lobe: exp(-ang^2 9000)
     float ss = S0 + angSd * angSd;
     float core = clamp(2.2 * (S0 / ss) * exp(-ang * ang / (2.0 * ss)), 0.0, 1.0);
-    mir += uSunCol * (core * 1.2 + exp(-ang * 4.0) * 0.05) * uSunVis * cs;
+    mir += uSunCol * (core * 1.2 + exp(-ang * 4.0) * 0.05) * uSunVis * cs * (1.0 - land);
   }
   float cosT = clamp(dot(v, n), 0.0, 1.0);
   float f1 = 1.0 - cosT, f2 = f1 * f1;
-  float fres = 0.02 + (0.98 - 0.4 * clamp(3.0 * angSd, 0.0, 1.0)) * f2 * f2 * f1; // rougher water reflects a little less at the grazing angle (shadowing)
+  float fres = 0.04 + (0.96 - 0.4 * clamp(3.0 * angSd, 0.0, 1.0)) * f2 * f1 * sqrt(f1); // rougher water reflects a little less at the grazing angle (shadowing)
   // The water's light: Beer-Lambert per channel. a (1/m) at red, green and blue (about 630, 550, 460 nm): pure water's absorption (Pope and Fry 1997: 0.30, 0.0565, 0.0105; 600 nm 0.222, 650 nm 0.340)
   // plus the dissolved and suspended matter of a clear meadow river (0.02, 0.03, 0.05, taking the blue first), and bb (1/m) the backscatter of its sediment, which gives the green-turquoise body.
   // Seen from above, an optically deep water returns R = 0.33 bb / (a + bb) of the light (Gordon), here as a reflectance of the light that falls on it (the sun the clouds let through, and the sky).

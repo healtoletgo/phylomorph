@@ -11,6 +11,7 @@ import type { Land } from './language.ts';
 import { LEVELS, MAT } from './levels.ts';
 import { materialColours } from './materials.ts';
 import meadow from './meadow.glsl';
+import { MIRROR_MARGIN, MIRROR_UNIT } from './mirror.ts';
 import { note, problem } from './problems.ts';
 import resolved from './resolved.glsl';
 import { coursesOf } from './route.ts';
@@ -30,6 +31,8 @@ const BANDS = [
   { n: 96, edge: 75000 },
   { n: 48, edge: R_MAX },
 ];
+/** the land is drawn this far under the sea's level (the water's surface rises and falls by about this: its bank lies bare where it falls) */
+const BELOW = 0.12;
 const INNER = 0.25; // metres: the first ring from the eye's own point
 const NL = LEVELS.length;
 /** the sky's light and cube: the two units after the levels' (16 are guaranteed) */
@@ -270,11 +273,14 @@ export function createMesh(
   gl.uniform1i(uw('u_noise'), 12);
   gl.uniform1i(uw('uStars'), 13);
   gl.uniform1i(uw('uSim'), SIM_UNIT);
+  gl.uniform1i(uw('uMirror'), MIRROR_UNIT);
   gl.uniform1f(uw('uRmax'), R_MAX);
 
   let centre: [number, number] = [0, 0]; // the rings' and the levels' centre: under the eye, or from Above where it looks
   let grassS = 0;
   let waterS = 1; // the governor's knob for the water (waves.glsl uWater)
+  let mirrorTex: WebGLTexture | null = null; // the water's mirror this frame (mirror.ts), or none
+  let mirrorTexel = 1; // a texel of it, in screen pixels
   const course = new Float32Array(3 * MAX_COURSE_POINTS); // x, z and 1 where a course begins, for the water
   let courseN = 0;
   let courseFor: { land: Land; found: number } | null = null; // the land (and how many courses were found) `course` was made from
@@ -355,6 +361,11 @@ export function createMesh(
     setGrass(s: number) {
       grassS = s;
     },
+    /** the mirror the water reads this frame: its texture (null: none, the sky alone) and how many screen pixels a texel of it covers */
+    setMirror(tex: WebGLTexture | null, texelPx: number) {
+      mirrorTex = tex;
+      mirrorTexel = texelPx;
+    },
     /** false: the sea is not drawn (the perf read times the water as a frame with it minus a frame without) */
     water: true,
     /** the water's surface advanced to the clock `t` (seconds), in the window about the levels' centre; before the frame's target is bound (it draws to its own) */
@@ -364,17 +375,20 @@ export function createMesh(
     /** the simulation's window and steps, for the checks */
     sim: () => ({ ok: sim.ok, window: sim.window(), steps: sim.steps, ...sim.stats() }),
     /** draws the baked land into the bound target, as the frame sees it: the caller picks the target and lays the sea, the blades, rain and veil after */
-    drawLand(f: Frame, skyTex: SkyTextures) {
+    drawLand(f: Frame, skyTex: SkyTextures, intoMirror = false) {
       gl.disable(gl.BLEND); // the pass sets its own state in full: the sky before it leaves none of ours
       gl.disable(gl.CULL_FACE);
-      gl.disable(gl.SCISSOR_TEST);
       gl.colorMask(true, true, true, true);
       gl.depthMask(true);
       gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LEQUAL);
-      gl.clearDepth(1);
-      gl.clear(gl.DEPTH_BUFFER_BIT); // the colour is the sky's
+      if (!intoMirror) {
+        gl.disable(gl.SCISSOR_TEST);
+        gl.clearDepth(1);
+        gl.clear(gl.DEPTH_BUFFER_BIT); // the colour is the sky's
+      } // (the mirror's target was cleared, and its scissor set, by its own begin)
       gl.useProgram(prog);
+      gl.uniform1f(u('uBelow'), intoMirror ? 0 : -BELOW);
       gl.bindVertexArray(vao);
       shade.slice(0, NS).forEach((t, k) => {
         gl.activeTexture(gl.TEXTURE0 + k);
@@ -426,6 +440,11 @@ export function createMesh(
       gl.bindTexture(gl.TEXTURE_2D, skyTex.stars);
       gl.uniform4fv(uw('uStarCam'), skyTex.starCam);
       gl.uniform1f(uw('uWater'), waterS);
+      gl.uniform4f(uw('uMirrorOn'), mirrorTex ? 1 : 0, MIRROR_MARGIN, mirrorTexel, 0);
+      if (mirrorTex) {
+        gl.activeTexture(gl.TEXTURE0 + MIRROR_UNIT);
+        gl.bindTexture(gl.TEXTURE_2D, mirrorTex);
+      }
       const win = sim.window();
       gl.uniform1f(uw('uSimOn'), win ? 1 : 0);
       if (win) {

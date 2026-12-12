@@ -27,6 +27,7 @@ import { createGrass } from './grass.ts';
 import { createLevels } from './levels.ts';
 import { TOUCH } from './math.ts';
 import { createMesh, header } from './mesh.ts';
+import { createMirror, MIRROR_MARGIN, mirrored, waterRows } from './mirror.ts';
 import { createMsaa } from './msaa.ts';
 import { createParticles } from './particles.ts';
 import { createPasses } from './passes.ts';
@@ -119,6 +120,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
   let grassOn = false; // the land names `material: 'grass'` somewhere
   const veil = createVeil(gl);
   const msaa = createMsaa(gl);
+  const mirror = createMirror(gl);
   const passes = createPasses(gl);
   const gov = createGovernor(gl, TOUCH, () => {
     applySky();
@@ -137,6 +139,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     passes.part,
   );
   const frame = createFrame(lightAt(sky.current), airOf(sky.current)); // what a frame reads: the camera each frame, the light and air when the sky is set (applySky)
+  const image = createFrame(lightAt(sky.current), airOf(sky.current)); // the same, from the eye's image below the sea (the water's mirror)
   let skyMoves = false; // the sky moves by itself
   let baked = ''; // the sun the shade was last baked for
   let lastBake = -1e9;
@@ -147,6 +150,8 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
   let frames = 0; // frames drawn
   let busyMs = 0; // JS time spent in draw
   let lastAt = -1e9; // the loop's time of the last frame, ms
+  let mirrorShare: number | null = null; // a check's own share for the mirror (null: the governor's)
+  let mirrorOn = true; // the water's mirror is made (a read for checks switches it off: its cost is the frame's with it less the frame's without)
   let seaShows = true; // the water is above some of the land: it ripples
   let svKey = '';
   let sv: ReturnType<typeof levels.survey> | null = null;
@@ -235,6 +240,17 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     return R_MAX / (t * Math.min(1, aspect));
   };
 
+  /** the land from the eye's image below the sea into the mirror's target (false: no target here); the frame block is the camera's again after */
+  const drawMirror = (w: number, h: number, share: number, rows: number): boolean => {
+    if (!mirror.begin(w, h, share, rows)) return false;
+    const m = mirrored(frame, image);
+    frameBlock(gl).upload(m);
+    mesh.drawLand(m, sky, true);
+    mirror.end();
+    frameBlock(gl).upload(frame);
+    return true;
+  };
+
   let clock = 0; // seconds: the loop's, the sky's and the land's one clock
   const draw = (t = clock) => {
     clock = t;
@@ -269,6 +285,16 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     mesh.setWater(gov.knobs.water);
     mesh.setCurrent(last?.current ?? 0, last?.land ?? []);
     if (seaShows && !above) passes.time('sim', () => mesh.simulate(t, gov.knobs.water)); // the water's surface, to this clock (its own targets: before the frame's is bound)
+    const gs = grassOn ? grass.ease(gov.knobs.grass, t) : 0;
+    mesh.setGrass(gs);
+    // the water's mirror: the land from the eye's image below the sea, where the sea shows and the eye is above it
+    let share = 0;
+    if (seaShows && !above && mesh.water && frame.eye[1] > sea) {
+      const rows = waterRows(frame);
+      share = rows > 0.01 && mirrorOn ? (mirrorShare ?? gov.knobs.mirror) : 0;
+      if (share > 0 && !passes.time('mirror', () => drawMirror(w, h, share, rows))) share = 0;
+    }
+    mesh.setMirror(share > 0 ? mirror.texture : null, 1 / (MIRROR_MARGIN * Math.max(share, 1e-6)));
     const wet = frame.rain > 0.001 || frame.snow > 0.001;
     const through = passes.time('msaa', () => msaa.begin(w, h)); // the scene into a multisample target, resolved after the fall
     if (!through) {
@@ -278,9 +304,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
         gl.viewport(0, 0, w, h);
       }
     }
-    const gs = grassOn ? grass.ease(gov.knobs.grass, t) : 0;
     passes.time('land', () => {
-      mesh.setGrass(gs);
       mesh.drawLand(frame, sky);
     });
     passes.time('water', () => mesh.drawWater(frame, sky));
@@ -383,6 +407,12 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     seaDrawn(on: boolean) {
       mesh.water = on;
     },
+    /** makes the water's mirror or not (a read for checks) */
+    mirrorMade(on: boolean, share?: number) {
+      mirrorOn = on;
+      mirrorShare = share ?? null;
+      dirty = true;
+    },
     /** the passes' timer, for the bench: while it runs the governor's whole-frame query stands aside */
     passes: {
       start() {
@@ -423,6 +453,37 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
       gl.viewport(0, 0, w, h);
       const full = passes.median(run, n) / REPEAT;
       return { vertex, full, tris: mesh.drawn };
+    },
+    /** ms of the water's mirror pass at the knob's (or a given) share and of the land pass, ten of each between fences, median of `n`: the mirror's cost against the land's, taken together */
+    mirrorMs(n = 9, share = gov.knobs.mirror): { mirror: number; land: number; mirrorTris: number; landTris: number } {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      const w = canvas.width;
+      const h = canvas.height;
+      const REPEAT = 10;
+      const rows = waterRows(frame);
+      const mirrorRun = () => {
+        for (let i = 0; i < REPEAT; i++) drawMirror(w, h, share, rows); // (its own target stays bound: the fence reads it, so the work has to finish)
+      };
+      const landRun = () => {
+        for (let i = 0; i < REPEAT; i++) mesh.drawLand(frame, sky);
+      };
+      const out = { mirror: 0, land: 0, mirrorTris: 0, landTris: 0 };
+      const a: number[] = [];
+      const b: number[] = [];
+      for (let i = 0; i < n; i++) {
+        a.push(passes.median(mirrorRun, 1) / REPEAT);
+        b.push(passes.median(landRun, 1) / REPEAT);
+      }
+      const med = (x: number[]) => Number((x.sort((p, q) => p - q)[x.length >> 1] ?? 0).toFixed(2));
+      drawMirror(w, h, share, rows);
+      out.mirrorTris = mesh.drawn;
+      mesh.drawLand(frame, sky);
+      out.landTris = mesh.drawn;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, w, h);
+      out.mirror = med(a);
+      out.land = med(b);
+      return out;
     },
     /** ms a fence alone costs on this device (every synchronous pass estimate carries it once) */
     fenceMs(): number {
@@ -525,7 +586,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
         levels: mb(levels.bytes()),
         shade: mb(shade.bytes()),
         material: mb(levels.materialBytes()),
-        mesh: mb(mesh.bytes() + veil.bytes() + msaa.bytes()),
+        mesh: mb(mesh.bytes() + veil.bytes() + msaa.bytes() + mirror.bytes()),
         sky: mb(sw * sh * 4),
         cube: mb(cube),
         particles: 0,

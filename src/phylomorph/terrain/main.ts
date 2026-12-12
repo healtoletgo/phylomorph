@@ -436,6 +436,8 @@ w['__shade'] = () => r.shadeMs();
 w['__perf'] = (n?: number) => r.perf(n);
 w['__seaDrawn'] = (on: boolean) => r.seaDrawn(on);
 w['__sim'] = () => r.sim();
+w['__mirrorMs'] = (n?: number, share?: number) => r.mirrorMs(n, share);
+w['__mirror'] = (on: boolean, share?: number) => r.mirrorMade(on, share);
 /** the GPU time of each pass (sim, land, water, ...) over `n` frames, p50 and p90 in ms: null where the device has no timer */
 w['__passes'] = async (n = 40) => {
   if (!r.passes.timer) return null;

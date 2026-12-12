@@ -45,7 +45,13 @@ vec2 carried(vec2 pos) {
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
   vec4 t0 = T(p);
-  if (t0.x < WALL) { o = vec4(0.0); return; } // land: no water, no waves
+  if (t0.x < WALL) { // land: no water, no waves, and no pull from it. A texel of land beside water carries the water's mean height there, for the vertices of the shore to rise and fall with (nothing reads it as water)
+    float sum = 0.0, cnt = 0.0;
+    ivec2 nb[4] = ivec2[4](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
+    for (int i = 0; i < 4; i++) if (T(p + nb[i]).x >= WALL) { sum += S(p + nb[i]).x; cnt += 1.0; }
+    o = vec4(cnt > 0.0 ? sum / cnt : 0.0, 0.0, 0.0, 0.0);
+    return;
+  }
   vec4 s0 = S(p);
   float h0 = s0.x;
   // the neighbours: a face to land pulls nothing (a wall), a face to water pulls with the mean wave speed squared there
@@ -68,7 +74,7 @@ void main() {
   float U = 33.0 * pow(max(uWind, 0.0), 1.25);
   vec2 wd = WIND_DIR;
   float along = ((hn[0] - hn[1]) * wd.x + (hn[2] - hn[3]) * wd.y) / (2.0 * uTexel);
-  v -= 0.000017 * U * pow(uDt * 60.0, 2.0) * along;
+  v -= 0.000024 * U * pow(uDt * 60.0, 2.0) * along;
 
   // forcing: drops in the window. The wind's gusts make them dense and strong here and none in a lull, rain makes its own small ones everywhere
   vec2 here = uWin + (vec2(p) + 0.5) * uTexel;
@@ -83,7 +89,7 @@ void main() {
     if (dot(d, d) > rad * rad) continue;
     float gust = windGust(c, vec2(0.0));
     float u3 = rnd(st, id + 3u);
-    float wind = calm * smoothstep(1.0 - (0.15 + 0.85 * gust), 1.0 - 0.15 * gust, u3) * (0.4 + 1.2 * gust) * (0.005 + 0.0018 * U);
+    float wind = calm * smoothstep(1.0 - (0.15 + 0.85 * gust), 1.0 - 0.15 * gust, u3) * (0.4 + 1.2 * gust) * (0.009 + 0.0032 * U);
     float rain = uRain > 0.0 && u3 < uRain ? 0.008 * uRain : 0.0;
     float a = (wind + rain) * uDt * 60.0 * (0.4 + 0.6 * rnd(st, id + 5u)) * (rnd(st, id + 6u) < 0.5 ? 1.0 : -1.0);
     float q = 1.0 - length(d) / rad;
@@ -94,7 +100,7 @@ void main() {
   vec2 e = min(vec2(p), vec2(uN - 1) - vec2(p));
   float edge = 1.0 - smoothstep(0.0, 14.0, min(e.x, e.y));
   float steep = length(vec2(hn[0] - hn[1], hn[2] - hn[3])) / (2.0 * uTexel); // waves that grow steep break: they lose their energy
-  v *= (1.0 - 0.15 * smoothstep(0.12, 0.35, steep)) * (0.9965 - 0.03 * (1.0 - smoothstep(0.0, 0.15, t0.x)) - 0.12 * edge);
+  v *= (1.0 - 0.15 * smoothstep(0.12, 0.35, steep)) * (0.9972 - 0.03 * (1.0 - smoothstep(0.0, 0.15, t0.x)) - 0.12 * edge);
   v = clamp(v, -0.05, 0.05);
   float h = clamp(hv.x + v, -0.5, 0.5) * (1.0 - 0.1 * edge);
   // the slope of the surface, from the neighbours' heights of this step (one step behind the surface: unseen)

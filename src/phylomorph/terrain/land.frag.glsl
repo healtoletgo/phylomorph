@@ -6,6 +6,7 @@ in vec3 vP;
 uniform vec2 uOrg;
 uniform vec3 uMats[4]; // the scene's materials as linear albedo: soil, rock, snow, grass (materials.ts)
 out vec4 o;
+uniform float uBelow; // how far below the sea's level the land is still drawn, metres (0 in the water's mirror: no bed there)
 
 vec4 grab(int k, vec2 xz, float footprint) {
   return lv(k, (xz - uOrg) / EXT[k] + 0.5, max(0.0, log2(footprint * SRES[k] / EXT[k])));
@@ -40,7 +41,7 @@ float lit(vec3 n, vec3 l, vec3 v, float var) {
 float vh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vtone(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(vh(i), vh(i + vec2(1, 0)), f.x), mix(vh(i + vec2(0, 1)), vh(i + vec2(1)), f.x), f.y); }
 void main() {
-  if (vA < 0.0) discard; // under the water's surface (lowered by the same curve): the water covers it
+  if (vA < uBelow) discard; // under the water's surface (lowered by the same curve): the water covers it (a hand's breadth below the sea still shows: the water's surface falls and rises by about that, and a gap must not open under it)
   float footprint = length(fwidth(vXZ));
   vec2 d = abs(vXZ - uOrg);
   float m = max(d.x, d.y);
