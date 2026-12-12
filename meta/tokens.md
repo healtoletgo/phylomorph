@@ -170,3 +170,5 @@
 | 2026-12-12 | builder | water lab: Channels basin (presets Straight/Y/L/Cross, roundness pool, in/out), time strip repaint | 140,062 | 90 calls |
 | 2026-12-12 | orin | review: river layer design | 44,658 | 6 calls |
 | 2026-12-12 | builder | water lab river layer (surface, drop, mean/over fold, white water) | 140,142 | 53 calls |
+| 2026-12-12 | orin | merge review: river layer | 36,825 | 4 calls |
+| 2026-12-12 | builder | river layer review fixes | n/a | n/a |
