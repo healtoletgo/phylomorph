@@ -49,7 +49,7 @@ const GIT = (() => {
     return { hash: '', dirty: false };
   }
 })();
-const APPS = new Set(['land', 'mountains', 'water-study', 'water-pool']);
+const APPS = new Set(['land', 'mountains']);
 const MARK = '<!-- SCENE SCRIPT -->';
 const STUDIES = [
   ['ink', 'Ink'],
@@ -58,8 +58,6 @@ const STUDIES = [
   ['board', 'Light board'],
   ['land', 'Land'],
   ['mountains', 'Mountains'],
-  ['water-study', 'Water study'],
-  ['water-pool', 'Water pool'],
 ] as const;
 
 /** a study that is one full-window view with its controls on it (design 16): no nav, no main, a home-screen web app */
@@ -193,6 +191,38 @@ export async function buildPhylomorph(): Promise<string[]> {
   cpSync(join(SRC, 'terrain/stars.bin'), join(t2, 'stars.bin')); // the star catalogue: 830 KB, fetched by the page, not in the bundle
   cpSync(join(SRC, 'terrain/near.bin'), join(t2, 'near.bin')); // the faint stars near the Sun: 73 KB, fetched when the journey first leaves home
   writeFileSync(join(t2, 'built.txt'), BUILT); // the page reads this tiny stamp to tell whether a newer build is up
+  // the water lab, /water/: its own folder page on Terrain's sheet shell, so its page takes Terrain's theme script and style (one stylesheet for both)
+  const w2 = join(DOCS, 'water');
+  mkdirSync(w2, { recursive: true });
+  await build({
+    entryPoints: [join(SRC, 'water/main.ts')],
+    bundle: true,
+    outfile: join(w2, 'main.js'),
+    format: 'iife',
+    target: 'es2022',
+    legalComments: 'none',
+    sourcemap: 'linked',
+    loader: { '.glsl': 'text', '.svg': 'text' },
+    define: {
+      __BUILT__: JSON.stringify(BUILT),
+      __COMMIT__: JSON.stringify(GIT.hash),
+      __DIRTY__: JSON.stringify(GIT.dirty),
+    },
+  });
+  const from = terrainHtml.indexOf('<script>');
+  const to = terrainHtml.indexOf('</style>') + '</style>'.length;
+  if (from < 0 || to < from)
+    throw new Error('terrain/index.html has no theme script and style to share with the water page');
+  const waterHtml = readFileSync(join(SRC, 'water/index.html'), 'utf8');
+  if (!waterHtml.includes('<!-- TERRAIN STYLE -->') || !waterHtml.includes(terrainScript))
+    throw new Error('water/index.html has no TERRAIN STYLE marker or no main.js script tag to stamp');
+  writeFileSync(
+    join(w2, 'index.html'),
+    waterHtml
+      .replace('<!-- TERRAIN STYLE -->', () => terrainHtml.slice(from, to))
+      .replace(terrainScript, () => `<script src="main.js?v=${encodeURIComponent(BUILT)}"></script>`),
+  );
+  writeFileSync(join(w2, 'built.txt'), BUILT);
   // the old address, /terrain2/: a redirect to /terrain/ with the hash (the one file the build writes there)
   const old = join(DOCS, 'terrain2');
   mkdirSync(old, { recursive: true });

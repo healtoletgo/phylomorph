@@ -1,14 +1,94 @@
-// The pool's shaders. FS_STEP is the wave field: iWave (Tessendorf 2004, written from the paper), a dispersive height field whose vertical-derivative
+// The water lab's shaders (the pool's, with the painted sky of the lab: its sun and moon and light, the wind's small ripples, the current's surface, Mirror and Clarity). FS_STEP is the wave field: iWave (Tessendorf 2004, written from the paper), a dispersive height field whose vertical-derivative
 // operator |k| is a small kernel convolved on the GPU: h'' = -(g/dx) D(depth) (K * h), by Verlet. D is the depth's factor in the dispersion
 // (omega^2 = g k tanh(k d)), so a wave slows over a shallow bed (refracts, shoals); a land texel gives back the share of the wave its material reflects.
 // FS_SKY and FS_WATER draw the world: sky, the land as a height field raymarched from the compiled bed, and the water over it (reflection, Fresnel,
 // the bed seen through it, as part one's water did).
-import { SKY_LIB } from './water-glsl.ts';
 
 export const GRID = 400; // wave texels a side
 export const DOMAIN = 20; // metres a side
 export const KR = 6; // the kernel's radius, texels
 export const COARSE = 100; // the current's grid
+
+/** the painted sky dome: a picture on the dome and nothing more. Day gradient and sun, painted clouds, stars and moon by night; uSunDir and uMoonDir (z up), uClouds 0..1 */
+const SKY_LIB = `
+uniform float uTime;
+uniform vec3 uSunDir;
+uniform vec3 uMoonDir;
+uniform float uClouds;
+uniform vec3 uLightDir;
+uniform vec3 uLightCol;
+float hash(vec2 p) {
+  p = fract(p * vec2(0.1031, 0.1030));
+  p += dot(p, p.yx + 33.33);
+  return fract((p.x + p.y) * p.x) * 2.0 - 1.0;
+}
+float hash3(vec3 p) {
+  p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+  p += dot(p, p.yxz + 33.33);
+  return fract((p.x + p.y) * p.z);
+}
+vec3 noised(vec2 x) {
+  vec2 i = floor(x);
+  vec2 f = fract(x);
+  vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+  vec2 du = 30.0 * f * f * (f * (f - 2.0) + 1.0);
+  float a = hash(i);
+  float b = hash(i + vec2(1.0, 0.0));
+  float c = hash(i + vec2(0.0, 1.0));
+  float d = hash(i + vec2(1.0, 1.0));
+  float k1 = b - a;
+  float k2 = c - a;
+  float k4 = a - b - c + d;
+  return vec3(a + k1 * u.x + k2 * u.y + k4 * u.x * u.y, du * vec2(k1 + k4 * u.y, k2 + k4 * u.x));
+}
+float fbm(vec2 p) {
+  float s = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 5; i++) {
+    s += a * noised(p).x;
+    p = p * 2.03 + vec2(17.1, 9.2);
+    a *= 0.5;
+  }
+  return s;
+}
+vec3 sky(vec3 rd) {
+  vec3 sd3 = normalize(uSunDir);
+  float day = smoothstep(-0.12, 0.2, sd3.z); // 1 in daylight, 0 when the sun is well down
+  float h = max(rd.z, 0.0);
+  float sdot = max(dot(rd, sd3), 0.0);
+  vec3 dayCol = mix(vec3(0.98, 0.94, 0.86), vec3(0.04, 0.16, 0.50), pow(h, 0.45));
+  vec3 duskCol = mix(vec3(1.0, 0.55, 0.3), vec3(0.08, 0.1, 0.3), pow(h, 0.4));
+  vec3 nightCol = mix(vec3(0.02, 0.03, 0.07), vec3(0.003, 0.006, 0.022), pow(h, 0.4));
+  float twi = 1.0 - smoothstep(0.0, 0.35, abs(sd3.z - 0.02)); // warm near the horizon at sunrise and sunset
+  vec3 col = mix(nightCol, mix(dayCol, duskCol, twi * 0.8), day);
+  col += vec3(1.0, 0.5, 0.2) * pow(sdot, 6.0) * twi * 0.5 * day;
+  // stars: points on the dome, only where it is dark
+  float dark = 1.0 - smoothstep(-0.2, 0.05, sd3.z);
+  vec3 sp = rd * 140.0;
+  float st = hash3(floor(sp));
+  float sb = smoothstep(0.985, 1.0, st) * (0.4 + 0.6 * hash3(floor(sp) + 7.0));
+  vec3 fp = fract(sp) - 0.5;
+  col += vec3(0.9, 0.93, 1.0) * sb * (1.0 - smoothstep(0.1, 0.5, length(fp))) * dark * step(0.0, rd.z) * 1.5;
+  // painted clouds, lit from the sun by day and dim by night
+  vec2 uv = rd.xy / (h + 0.28) * 0.42 + vec2(uTime * 0.01, 0.0);
+  float c = fbm(uv) * 0.5 + 0.5;
+  float cl = smoothstep(1.0 - 0.55 * uClouds, 1.12 - 0.5 * uClouds, c) * step(0.001, uClouds) * smoothstep(0.0, 0.08, rd.z);
+  float lit = clamp(0.5 + 0.9 * (fbm(uv + sd3.xy * 0.12) - fbm(uv)), 0.0, 1.0);
+  vec3 cc = mix(vec3(0.34, 0.40, 0.52), vec3(1.15, 1.08, 1.0), lit) * (0.04 + 0.96 * day);
+  col = mix(col, cc, cl * 0.9);
+  // the sun
+  col += vec3(1.0, 0.92, 0.78) * (pow(sdot, 700.0) * 14.0 + pow(sdot, 90.0) * 1.4 + pow(sdot, 14.0) * 0.45) * (1.0 - cl * 0.8) * smoothstep(-0.05, 0.05, sd3.z);
+  // the moon, a disc with a few dim seas, over the dark
+  vec3 md = normalize(uMoonDir);
+  float mc = dot(rd, md);
+  float disc = smoothstep(0.99925, 0.9993, mc);
+  vec2 mq = vec2(dot(rd, normalize(cross(md, vec3(0.0, 0.0, 1.0)))), dot(rd, cross(normalize(cross(md, vec3(0.0, 0.0, 1.0))), md))) * 22.0;
+  float face = 0.8 - 0.25 * smoothstep(0.1, 0.9, fbm(mq * 4.0 + 3.0) * 0.5 + 0.5);
+  col += vec3(0.95, 0.96, 1.0) * disc * face * 1.6 * smoothstep(-0.02, 0.05, md.z) * (1.0 - cl * 0.7);
+  col += vec3(0.5, 0.6, 0.9) * pow(max(mc, 0.0), 160.0) * 0.18 * smoothstep(-0.02, 0.05, md.z);
+  return col;
+}
+`;
 
 const HEAD = `#version 300 es
 precision highp float;
@@ -55,8 +135,8 @@ uniform float uK0; // the wavenumber the depth factor is tuned to
 uniform float uPump; // how much a current over a slope raises the surface
 uniform vec3 uWater[4]; // per material (soil, rock, snow, grass): reflection, transmission, friction
 uniform int uNGen;
-uniform vec4 uGenA[4]; // x, y (m), angle (rad), length (m; 0 a point)
-uniform vec4 uGenB[4]; // period (s), height (m)
+uniform vec4 uGenA[8]; // x, y (m), angle (rad), length (m; 0 a point)
+uniform vec4 uGenB[8]; // period (s), height (m), pulse (1: a pulse each period, 0: a steady sine)
 out vec4 o;
 ${BIL}
 vec3 water(vec3 cov) { // the materials' terms, weighted by coverage; soil is the rest
@@ -109,7 +189,7 @@ void main() {
       texelFetch(uBed, clamp(ip + ivec2(0, 1), 0, m), 0).x - texelFetch(uBed, clamp(ip - ivec2(0, 1), 0, m), 0).x) / (2.0 * dx);
     hn += uDt * uDt * uPump * (-dot(u, gb)); // the current over a rising bed lifts the surface (u . grad bed)
   }
-  for (int g = 0; g < 4; g++) {
+  for (int g = 0; g < 8; g++) {
     if (g >= uNGen) break;
     vec4 a = uGenA[g];
     vec4 b = uGenB[g];
@@ -124,7 +204,8 @@ void main() {
       env = exp(-dot(r, r) / (2.0 * 0.16 * 0.16));
     }
     float ramp = smoothstep(0.0, 2.0, uTime);
-    float v = b.y * ramp * sin(2.0 * PI * uTime / b.x);
+    float ph = 2.0 * PI * uTime / b.x;
+    float v = b.y * ramp * (b.z > 0.5 ? 2.0 * pow(max(sin(ph), 0.0), 6.0) - 0.4 : sin(ph));
     hn = mix(hn, v, env);
   }
   o = vec4(hn, st.x, 0.0, 1.0);
@@ -197,8 +278,8 @@ vec3 shadeLand(vec3 p, vec3 cov, vec3 n) {
   vec3 alb = soil * uColours[0] + cov.x * uColours[1] + cov.y * uColours[2] + cov.z * uColours[3];
   alb *= 0.8 + 0.4 * (0.5 + 0.5 * noised(p.xy * 6.0).x);
   alb = pow(alb, vec3(0.8)) * 1.7; // the terrain's linear albedos are dark; a lab wants to see them
-  float lit = 0.25 + 0.75 * max(dot(n, normalize(SUN)), 0.0);
-  vec3 c = alb * (lit * vec3(1.0, 0.97, 0.93) + 0.35 * sky(n));
+  float lit = max(dot(n, normalize(uLightDir)), 0.0);
+  vec3 c = alb * (lit * uLightCol + 0.35 * sky(n) + 0.02);
   float wet = 1.0 - smoothstep(0.0, 0.12, p.z - uSea);
   return c * (1.0 - 0.4 * wet);
 }
@@ -235,6 +316,7 @@ uniform sampler2D uBed;
 uniform float uSea;
 uniform float uGain;
 uniform vec4 uMesh; // cell (m), columns
+uniform sampler2D uVel; // the current's grid: RG the current, B the surface's own rise (m): a whirlpool's dip, a boil's dome
 out vec3 vP;
 ${BIL}
 void main() {
@@ -248,6 +330,7 @@ void main() {
   float h = bil(uState, GRID, p).x;
   float d = max(uSea - bil(uBed, GRID, p).x, 0.08);
   h *= uGain * clamp(pow(0.5 / d, 0.25), 1.0, 2.0); // Green's law: a wave grows as the water shoals
+  h += bil(uVel, ${COARSE}.0, p).z;
   vP = vec3(p, uSea + h);
   gl_Position = uVP * vec4(vP, 1.0);
 }`;
@@ -256,6 +339,11 @@ export const FS_WATER = `${HEAD}
 in vec3 vP;
 uniform vec3 uEye;
 uniform float uGain;
+uniform sampler2D uVel;
+uniform float uWind; // m/s
+uniform vec2 uWindDir;
+uniform float uMirror; // 0..1: the share of the Fresnel reflection kept
+uniform float uVis; // how far one sees into the water, m
 out vec4 o;
 ${WORLD}
 void main() {
@@ -268,7 +356,17 @@ void main() {
   float e = 0.06;
   float hx = (bil(uState, GRID, pp + vec2(e, 0.0)).x - bil(uState, GRID, pp - vec2(e, 0.0)).x) / (2.0 * e);
   float hy = (bil(uState, GRID, pp + vec2(0.0, e)).x - bil(uState, GRID, pp - vec2(0.0, e)).x) / (2.0 * e);
-  vec3 N = normalize(vec3(-hx * uGain * 1.4, -hy * uGain * 1.4, 1.0));
+  float sx = (bil(uVel, ${COARSE}.0, pp + vec2(e, 0.0)).z - bil(uVel, ${COARSE}.0, pp - vec2(e, 0.0)).z) / (2.0 * e);
+  float sy = (bil(uVel, ${COARSE}.0, pp + vec2(0.0, e)).z - bil(uVel, ${COARSE}.0, pp - vec2(0.0, e)).z) / (2.0 * e);
+  vec3 N = normalize(vec3(-hx * uGain * 1.4 - sx, -hy * uGain * 1.4 - sy, 1.0));
+  // the wind: a micro layer of small ripples, stretched across the wind and carried along it (capillary ripples), stronger as the wind is
+  float wk = clamp(uWind / 12.0, 0.0, 1.0);
+  vec2 wd = normalize(uWindDir + vec2(1e-4, 0.0));
+  vec2 wp = vec2(dot(pp, wd), dot(pp, vec2(-wd.y, wd.x)));
+  vec3 w1 = noised(vec2(wp.x * 5.0 - uTime * (0.6 + 0.15 * uWind), wp.y * 12.0));
+  vec3 w2 = noised(vec2(wp.x * 11.0 - uTime * (1.1 + 0.3 * uWind), wp.y * 26.0 + 4.0));
+  vec2 wn = (w1.yz * vec2(5.0, 12.0) * 0.35 + w2.yz * vec2(11.0, 26.0) * 0.15) * (0.0035 + 0.035 * wk) * smoothstep(0.0, 1.0, wk * 6.0);
+  N = normalize(N + vec3((wd * wn.x - vec2(-wd.y, wd.x) * wn.y), 0.0));
   N = normalize(mix(N, vec3(0.0, 0.0, 1.0), smoothstep(40.0, 120.0, dist)));
   float cosi = clamp(dot(-rd, N), 0.001, 1.0);
   float fres = 0.02 + 0.98 * pow(1.0 - cosi, 5.0);
@@ -280,7 +378,7 @@ void main() {
   vec3 cov;
   vec3 nb;
   float t2 = hitBed(P - N * 0.02, rf, 5.0, cov, nb);
-  vec3 absorb = exp(-vec3(2.2, 0.9, 0.7) * max(t2, 0.0));
+  vec3 absorb = exp(-vec3(2.2, 0.9, 0.7) * max(t2, 0.0) * (16.0 / max(uVis, 0.2)));
   vec3 deep = vec3(0.004, 0.028, 0.034);
   vec3 refr;
   if (t2 < 0.0) {
@@ -289,6 +387,6 @@ void main() {
     vec3 bedc = shadeLand(P + rf * t2, cov, nb);
     refr = bedc * 1.5 * absorb + deep * (1.0 - absorb) * 1.6;
   }
-  vec3 c = mix(refr, refl, clamp(fres * 1.15 + 0.03, 0.0, 1.0));
+  vec3 c = mix(refr, refl, clamp(fres * 1.15 + 0.03, 0.0, 1.0) * uMirror);
   o = vec4(pow(c / (1.0 + 0.12 * c), vec3(1.0 / 2.2)), 1.0);
 }`;
