@@ -156,6 +156,16 @@ void main() {
     float sideW = (dry(p + ex) ? 1.0 : 0.0) + (dry(p - ex) ? 1.0 : 0.0) + (dry(p + ex + ey) ? 1.0 : 0.0) + (dry(p - ex + ey) ? 1.0 : 0.0);
     u *= exp(-uDt * (0.025 + 0.25 * sideU));
     w *= exp(-uDt * (0.025 + 0.25 * sideW));
+    // a shock: where the flow converges (-div > 0) the water is smoothed over a few texels (von Neumann and Richtmyer's artificial viscosity, nu = texel^2 |div|), so a hydraulic jump stands as a smooth front
+    // and not a one-texel cliff; nothing where the flow spreads
+    float cmp = max(-((S(p).y - S(p - ex).y) + (S(p).z - S(p - ey).z)) / uTexel, 0.0);
+    float av = min(0.5, 16.0 * uDt * cmp);
+    vec2 uN4 = vec2(S(p + ex).y + S(p - ex).y + S(p + ey).y + S(p - ey).y, S(p + ex).z + S(p - ex).z + S(p + ey).z + S(p - ey).z);
+    u += av * (0.25 * uN4.x - s0.y) * (dE >= WALL ? 1.0 : 0.0);
+    w += av * (0.25 * uN4.y - s0.z) * (dN >= WALL ? 1.0 : 0.0);
+    // and the breaking loss: a compressing front sheds its energy
+    u /= 1.0 + uDt * 1.5 * cmp;
+    w /= 1.0 + uDt * 1.5 * cmp;
     // a wave that grows steep breaks and loses its energy
     float gx = abs(hE - hC) / uTexel, gz = abs(hN - hC) / uTexel;
     u *= 1.0 - 0.15 * smoothstep(0.25, 0.6, gx) * (uDt * 60.0);
@@ -200,6 +210,12 @@ void main() {
     if (drop(i, here, nd, U, q, chop, boil, dir)) h += q * (chop + 0.004 * boil);
   }
   h *= exp(-uDt * 2.2) * (1.0 - 0.08 * edge * uDt * 60.0); // the waves die away (the flow does not) and leave at the window's edge
-  h = clamp(h, -0.7 * min(dC, DMAX), 0.25 + 0.3 * min(dC, 1.0));
-  o = vec4(h, s.y, s.z, 0.0);
+  // the same smoothing on the surface where the flow converges (the jump's front spreads over a few texels)
+  float cmp = max(-((uE - uW) + (wN - wS)) / uTexel, 0.0);
+  float av = min(0.6, 24.0 * uDt * cmp);
+  float hs = (dE >= WALL ? hE : hC) + (dWt >= WALL ? hWt : hC) + (dN >= WALL ? hN : hC) + (dSt >= WALL ? hSt : hC);
+  h += av * (0.25 * hs - hC);
+  float lim = 0.25 + 0.3 * min(dC, 1.0);
+  h = clamp(h, -0.7 * min(dC, DMAX), lim);
+  o = vec4(h, s.y, s.z, h >= lim - 1e-4 ? 1.0 : 0.0);
 }

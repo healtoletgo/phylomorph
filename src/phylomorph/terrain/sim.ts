@@ -140,7 +140,7 @@ export function createSim(gl: WebGL2RenderingContext, levels: WebGLTexture[], te
       return steps;
     },
     /** the surface as it is (a read for checks, slow: the whole window comes back to the CPU): the rms slope and the largest height of the water in the window, and the share of texels that are water */
-    stats(): { slope: number; maxH: number; wet: number } | null {
+    stats(): { slope: number; maxH: number; wet: number; clamped: number } | null {
       if (!ok || !state) return null;
       const px = new Float32Array(n * n * 4);
       gl.bindFramebuffer(gl.FRAMEBUFFER, (state[cur] as Target).fbo);
@@ -149,6 +149,7 @@ export function createSim(gl: WebGL2RenderingContext, levels: WebGLTexture[], te
       let sum = 0;
       let maxH = 0;
       let wet = 0;
+      let clamped = 0;
       for (let y = 0; y < n; y++) {
         for (let x = 0; x < n; x++) {
           const i = y * n + x;
@@ -157,10 +158,11 @@ export function createSim(gl: WebGL2RenderingContext, levels: WebGLTexture[], te
           const hn = y + 1 < n ? (px[4 * (i + n)] as number) : h;
           sum += ((hx - h) / texel) ** 2 + ((hn - h) / texel) ** 2;
           maxH = Math.max(maxH, Math.abs(h));
+          if (px[4 * i + 3] === 1) clamped++; // the surface hit its height guard here
           if (h !== 0 || px[4 * i + 1] !== 0 || px[4 * i + 2] !== 0) wet++;
         }
       }
-      return { slope: Math.sqrt(sum / (n * n)), maxH, wet: wet / (n * n) };
+      return { slope: Math.sqrt(sum / (n * n)), maxH, wet: wet / (n * n), clamped };
     },
     /** the land changed (a new bake): the ground under the window is read again */
     invalidate() {
