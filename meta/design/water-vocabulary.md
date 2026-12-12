@@ -78,3 +78,55 @@ Each of these is a composition of the kernel:
   - `pulse` (period, in, hold, out, depth, phase) is the one envelope on a feature's strengths, after ink's `breath` (movers.ts). It replaces life and breathe. Terrain's surge may later reduce to it.
   - `drift`: carried by the flow from its place. With a pulse, it is re-emitted at its place every period. Without one, it wraps along the lab's length.
 - **Honesty:** the flow is a sum of the features' fields. It is not strict potential flow (stream and ramp are not).
+
+## Part two: interactions (Shawn, 2026-12-12)
+"There are water phenomena and there are water interactions." The environment gives the water its form: "the terrain becomes the instrument, the water the music." A rock is not a rock with a whirlpool placed behind it. It transforms the water that meets it. Currents and waves are different systems in the same space: a current turns, slows or accumulates at a wall, while a wave reflects from it.
+
+### Proposal
+- **The interactions are not words.** Reflect, absorb, transmit, refract, diffract, focus, interfere, seiche, deflect, split, accelerate, separate and circulate are what two fields DO with the environment. They emerge; they are never placed.
+- **The environment is a land, in Terrain's land language.**
+  - The lab's pool, channel, walls, rocks (above or under the surface) and beach are ops that already exist: flat, cone, path, carve, union. They are compiled with Terrain's own `compile()` into a bed height texture, once per change.
+  - There are no new shape words.
+- **Water properties of a material.** Every land material (rock, soil, sand, grass, snow...) gains water properties:
+  - reflectivity;
+  - permeability (wave energy let through);
+  - drag (energy lost to friction);
+  - roughness (energy scattered into fine ripples).
+
+  These are properties of the existing material words, not new kinds: "every property works on every kind of thing". The lab may add `sand` and `reeds` materials if they don't exist.
+- **The wave field:** a stateful wave sim on the bed (iWave, Tessendorf 2004: a dispersive height-field wave, so short and long waves travel at their own speeds).
+  - The speed depends on depth, so waves refract over submerged rocks and shoal on a slope.
+  - At a land texel the material's reflectivity, permeability and drag apply.
+  - Reflection, diffraction around edges, interference, focusing by a concave wall and seiches in a closed basin all follow by themselves.
+  - The current carries the waves (Doppler).
+- **The current field:** solved from the environment, not placed.
+  - A stream (from part one) enters at an inflow, and the flow is the potential flow around the bed's obstacles and through its constrictions: a stream-function Poisson solve on the GPU, redone when the land or the stream changes.
+  - Split, deflect and accelerate follow from it.
+  - Separation and circulation, which potential flow lacks, come from part one's `vortex`: an obstacle in a current sheds a vortex street by itself, at a rate set by its size and the speed (the Strouhal number, about 0.2). The eddy behind a rock is that shedding, not a placed feature.
+- **Generators:** part one's `wave` with a place and no extent is a generator. It emits into the wave field (a point or line source with a period and a height) instead of being drawn analytically. The open question for Orin: should a placed `wave` ALWAYS go into the wave field, so that drawn crests and emitted ones are one thing?
+- **The pool experiment** (Shawn's "experiment I'd really love to see"):
+  - A calm rectangular pool and one ripple generator.
+  - Then, one at a time: a wall, a round rock, a submerged rock, a sandy slope, a concave wall, a narrow opening, a second generator, and finally a current.
+  - Each is a preset land plus a generator.
+
+### Part two after Orin's review (this supersedes part one where they differ)
+- **Interactions emerge.** None of them is a word.
+- **Materials** (terrain materials.ts, beside `colour`, weighted by coverage like colour) gain:
+  - `reflection` and `transmission`, the coastal-engineering coefficients. Loss is 1 − r − t and has no word of its own.
+  - `friction`: the loss at the bed.
+  - No `roughness`: the scatter of fine ripples reads the bed's relief.
+  - `sand` only with its own coverage channel, if we pay for one. No `reeds`: they are a plant.
+- **Waves:** every `wave` goes into the wave field. A wave is a generator: place, period, height, and a point or a line. Its length follows from the dispersion.
+  - The analytic waves of part one go.
+  - A standing wave emerges from the flow over the bed: the sim takes u·∇bed as a source.
+- **The current** is Terrain's `flow` (m³/s) along a `path` course, not a new `stream`. Surge reduces to `pulse` later.
+  - The current comes from a Poisson solve on the bed: ∇²ψ = −ω for the stream function, and ∇²φ = the rates.
+  - Vortices (with their shedding) and rates enter the solve as sources, so nothing leaks through a wall.
+- **`ramp`:** a chute derives from the depth-weighted solve. A hydraulic jump stays placed, for now.
+- **The environment is the compiled land.** Part one's analytic banks go.
+- **Place:** Terrain's distance and angle, everywhere; the lab too.
+- **Water level:** Terrain's `sea`.
+- **Land-language gaps to close:**
+  - The ranges of `cone`, `island` and `round` reach down to about 0.3 m, so a 1 m rock can be said.
+  - `flat` takes the existing words `slope` and `angle` (a tilt, for a beach).
+  - Walls, concave walls and openings are `path` and `union`, which need nothing new.
