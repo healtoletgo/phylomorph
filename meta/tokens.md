@@ -194,3 +194,4 @@
 | 2026-12-12 | builder | selection outlines follow the traced shoreline; channel centre line; bowl centre dot | 84,435 | 38 calls |
 | 2026-12-12 | Explore | water lab technical audit (read-only) | 144,911 | 26 calls |
 | 2026-12-12 | orin | review: water lab rewrite proposal | 50,874 | 9 calls |
+| 2026-12-12 | designer (Opus, main thread) | water lab session: /water/ built out, audit and rewrite plan | Opus 50.5k in / 488k out / 309.6M cache read / 2.0M cache write ($86.28); session total $126.14 (Sonnet $39.74, Haiku $0.12) | 4h34m API, 13h52m wall |

@@ -22,12 +22,21 @@ The plan is meta/design/water-lab-rewrite.md, read to the end: the model, the ma
 - It is built at /water2/ in six stages. Shawn switches /water/ to it only when he says so.
 - Memory: water2-rewrite.md.
 
-### Stage 1 is running
-A builder in a worktree is doing it: course width and depth at each end, slope and flow, rounding from the widths, one polyline texture, and /water2/ with schema-driven pages. On merge:
-- check that terrain-same is identical and the full check passes;
-- look at its shots;
-- squash it into one commit with a full message and a sourced quote (builders write "QUOTE: none");
-- add the ledger row in the same commit.
+### Stage 1 was started, then stopped by Shawn, and is not done
+The builder was stopped early. It left **no commits**: only a few uncommitted edits in the worktree .claude/worktrees/agent-aad2999b401623fc3 (branch worktree-agent-aad2999b401623fc3).
+- Treat them as scratch. Look at them, then remove the worktree. Don't merge them.
+
+**To resume:** start stage 1 afresh with a builder. The brief to reuse is everything under "Stages" on the rewrite page, plus this scope:
+1. **The land language:** courses gain width and depth at each end ([a, b]), bank `slope` and `flow`; the rounding comes from the meeting widths, only between courses that share a place, replacing `fillet`; one Catmull-Rom curve is sampled once into a polyline texture. Terrain stays pixel-identical (terrain-same, with no re-record). Add tests for taper, depth at both ends, joined-only rounding, and parallel courses not fusing.
+2. **/water2/:** the same shell as /water/ (sheet, compass, time strip, person, Still the water, +); Terrain's config as the scene, plus water features; no old-address translation.
+3. **Courses as curves:** drawn by clicks, places dragged, snapping makes a confluence, ends at the world's edge run off it, a one-place course is a pool. "Start from" scenes: Straight, Y, L, Pool, Harbour.
+4. **Pages from the schema** (language.ts num/metres params), with the agreed words: Height, Swirl, Upwelling, Damping, scale; Blend and Order at the bottom.
+5. **One shape kernel** (a point with a radius, or a curve with a width) for the pick, handles and outlines. Reuse /water/'s selection code through a shared module.
+
+Keep it to one builder at a time on this stage, since it is big (about 80 calls). The full check and terrain-same must pass. Squash on merge, with a full message, a sourced quote and the ledger row.
+
+### Uncommitted in main
+meta/tokens.md has the designer's session row (Opus $86.28; session total $126.14). It is committed with this handoff.
 
 ## How Shawn wants work done (learned today)
 
