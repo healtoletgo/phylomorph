@@ -204,4 +204,4 @@
 | 2026-12-12 | builder | water2 stage 5: land as a tile mesh, one planar mirror pass, indexed water mesh | 155,674 | 49 calls |
 | 2026-12-12 | builder | water2 stage 6: ranges everywhere (components by seed), surge as the range on flow, Sets scene | 177,817 | 61 calls |
 | 2026-12-12 | builder | water2: a solid wall of water at the world's edge; the figure placed above the highest water | 87,984 | 24 calls |
-| 2026-12-12 | builder | water2: the figure watches the waves (async readback) and runs landward; on the water when no land | 120,000 (est.) | 30 calls |
+| 2026-12-12 | builder | water2: the figure watches the waves (async readback) and runs landward; on the water when no land | 79,067 | 30 calls |
