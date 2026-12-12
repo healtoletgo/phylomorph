@@ -94,7 +94,7 @@ Each of these is a composition of the kernel:
   - roughness (energy scattered into fine ripples).
 
   These are properties of the existing material words, not new kinds: "every property works on every kind of thing". The lab may add `sand` and `reeds` materials if they don't exist.
-- **The wave field:** a stateful wave sim on the bed (iWave, Tessendorf 2004: a dispersive height-field wave, so short and long waves travel at their own speeds).
+- **The wave field:** a stateful wave sim on the bed (iWave, Tessendorf 2004, linked in meta/papers.md: a dispersive height-field wave, so short and long waves travel at their own speeds).
   - The speed depends on depth, so waves refract over submerged rocks and shoal on a slope.
   - At a land texel the material's reflectivity, permeability and drag apply.
   - Reflection, diffraction around edges, interference, focusing by a concave wall and seiches in a closed basin all follow by themselves.

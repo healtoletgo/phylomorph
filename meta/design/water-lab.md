@@ -112,7 +112,7 @@ An unknown kind or property is a note in Messages, with what was done instead. I
 
 ## The river layer, after Peytavie et al. 2019 (Shawn, 2026-12-12: "let's do the fancy thing")
 
-The paper is *Procedural Riverscapes*, CGF 2019, section 6. It is local at refs/papers/Peytavie19CGF.pdf (gitignored: the paper is the publisher's, and the repo is public).
+The paper is *Procedural Riverscapes*, CGF 2019, section 6. Links to it online, and its local copy, are in meta/papers.md.
 
 **What the paper does:**
 - **Primitives:** the surface is a tree of animated primitives. The leaves are calm, turbulent, wave, cascade, vortex and ripple.
