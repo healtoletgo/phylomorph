@@ -83,7 +83,10 @@ vec3 sky(vec3 rd) {
   vec3 cc = mix(vec3(0.34, 0.40, 0.52), vec3(1.15, 1.08, 1.0), lit) * (0.04 + 0.96 * day);
   col = mix(col, cc, cl * 0.9);
   // the sun
-  col += vec3(1.0, 0.92, 0.78) * (pow(sdot, 700.0) * 14.0 + pow(sdot, 90.0) * 1.4 + pow(sdot, 14.0) * 0.45) * (1.0 - cl * 0.8) * smoothstep(-0.05, 0.05, sd3.z);
+  // its disc is 3x the true sun (0.8 degrees in radius, as Terrain's default: Shawn), a soft-edged disc, with a tight halo (about 2 degrees) and a faint wide glow, so the disc reads as a small sun
+  const float SUN_R = 0.8 * 3.14159265 / 180.0;
+  float sunDisc = smoothstep(cos(SUN_R * 1.15), cos(SUN_R * 0.85), sdot);
+  col += vec3(1.0, 0.92, 0.78) * (sunDisc * 14.0 + pow(sdot, 1500.0) * 1.2 + pow(sdot, 40.0) * 0.25) * (1.0 - cl * 0.8) * smoothstep(-0.05, 0.05, sd3.z);
   // the moon, a disc with a few dim seas, over the dark
   vec3 md = normalize(uMoonDir);
   float mc = dot(rd, md);
