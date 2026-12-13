@@ -2,7 +2,7 @@
 
 One language of ink and light (plants, landscape, human form), drawn in the browser. Node >= 22.18, TypeScript run directly.
 
-**Designer, start here:** the latest file in `meta/history/` (the handoff), then this project's memory index (`~/.claude/projects/-Users-svincent-projects-phylomorph/memory/MEMORY.md`). Quick check `npm run quick`, full check `npm run check`, pictures `npm run shot` (table below). Tokens: log agents in `meta/tokens.md`.
+**Since 2026-12-13 the work is Landfall (`/landfall/`, src/phylomorph/landfall/, meta/design/landfall.md); the older demos are abandoned, and `npm run quick` and the deploy check cover Landfall only.** **Designer, start here:** the latest file in `meta/history/` (the handoff), then this project's memory index (`~/.claude/projects/-Users-svincent-projects-phylomorph/memory/MEMORY.md`). Quick check `npm run quick`, full check `npm run check`, pictures `npm run shot` (table below). Tokens: log agents in `meta/tokens.md`.
 
 Purpose: a representation of consciousness, in which worlds, bodies and thoughts arise, transform and dissolve. Judge every
 design against meta/intention.md: the intentions, what is established, what is open, and where the code constrains it.

@@ -221,5 +221,4 @@
 | 2026-12-13 | builder | Landfall: drawer shell, grass off the water, river water shows (culling, mirror, round channel) | 151,107 | 71 calls |
 | 2026-12-13 | builder | Landfall: Terrain's compass, time strip (time, date, journey) and tilt band wired in | 68,523 | 13 calls |
 | 2026-12-13 | builder | Landfall: shore shards gone (waves bounded by depth, per-fragment wet edge), grass limits evaluated through Forms.limits; rocks and saddle tried and reverted | 124,605 | 60 calls |
-| 2026-12-13 | builder | Landfall near water: window fades into Terrain's water, river level follows the ground | n/a | ~35 calls |
-| 2026-12-13 | builder | Landfall saddle: a continuous ridge from the summits to the saddle | n/a | ~12 calls |
+| 2026-12-13 | builder | Landfall near water (window fades into Terrain's water, river level follows the ground) and saddle (a ridge from the summits to the saddle) | 119,498 | 45 calls |
