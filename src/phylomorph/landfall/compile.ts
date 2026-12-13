@@ -9,6 +9,8 @@ import { type Form, type Forms, pointOf, type Value } from './form/index.ts';
 /** the sea lies to the right of the coast's direction (south to north): the order is reversed so it lies west (the sea is the language's west) */
 /** the land falls to sea level over this many metres each side of the coast */
 const COAST_BANK = 40;
+// the shore's trench bed lies this far under the sea, so the 40 m bank crosses sea level at about 1:20, not tangentially
+const COAST_LEVEL = -2;
 /** the sea side's first drop (m), steep: the land that stood there is under the water at once */
 const COAST_LIP = 30;
 const COAST_REVERSED = false as boolean;
@@ -335,10 +337,10 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
       ? [
           {
             op: 'trench',
-            points: coast.map((c) => ({ ...c, width: 0.01, depth: 0, level: 0, valley: COAST_BANK })),
+            points: coast.map((c) => ({ ...c, width: 0.01, depth: 0, level: COAST_LEVEL, valley: COAST_BANK })),
             width: 0.01,
             depth: 0,
-            level: 0,
+            level: COAST_LEVEL,
             valley: COAST_BANK,
           },
         ]
@@ -351,7 +353,7 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
             how: 'sum',
             softness: 0,
             with: [
-              // a steep lip first: the sea side of the coast is brought under the water within 20 m, whatever the land there stood at (the beach's cut is measured from the land, and the land stood up to 17 m)
+              // a lip first: the sea side of the coast is brought under the water, whatever the land there stood at (the beach's cut is measured from the land, and the land stood up to 17 m); gentle enough that the land mesh draws it without steps
               [{ op: 'sea', points: coast, depth: COAST_LIP, slope: 60 }],
               [{ op: 'sea', points: coast, depth: Math.min(SEA_MAX, maxSeaDepth), slope: beach }],
             ],
@@ -392,10 +394,10 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
       ? [
           {
             op: 'trench',
-            points: coast.map((c) => ({ ...c, width: 0.01, depth: 0, level: 0, valley: COAST_BANK })),
+            points: coast.map((c) => ({ ...c, width: 0.01, depth: 0, level: COAST_LEVEL, valley: COAST_BANK })),
             width: 0.01,
             depth: 0,
-            level: 0,
+            level: COAST_LEVEL,
             valley: COAST_BANK,
             bare: bareCoast,
           },
