@@ -15,7 +15,7 @@ import { dayNumber, isoOf } from '../terrain/when.ts';
 import { compile, toTerrain, type View, viewsOf, type World } from './compile.ts';
 import { type CheckResult, check, type Form, type Forms, show as showValue } from './form/index.ts';
 import { createIWave } from './iwave/iwave.ts';
-import { type Cam, type Ctx, outlines, overlayOf, pixelsFrom, spaceOf } from './select.ts';
+import { type Cam, type Ctx, overlayOf, pixelsFrom, spaceOf, tapLines } from './select.ts';
 import v8 from './v8.form';
 
 declare const __BUILT__: string;
@@ -41,7 +41,7 @@ let views: View[] = viewsOf(good);
 // the selection's state (the rest, below)
 let selected: string | null = null;
 let onSelect = () => {};
-let catalog: Map<string, [number, number, number][][]> | null = null;
+let targets: Map<string, [number, number, number][][]> | null = null;
 const said = new Set<string>();
 let world: World;
 const build = (c: Forms) => {
@@ -50,7 +50,7 @@ const build = (c: Forms) => {
   r.setRocks(world.rocks);
   const changed = r.setConfig({ ...(world.config as object), ...WHEN } as never);
   if (changed.length) note(`landfall: the world was rebuilt (${world.stats})`);
-  catalog = null;
+  targets = null;
   reselect();
 };
 build(good);
@@ -68,12 +68,16 @@ function reselect() {
     return;
   }
   try {
-    const space = spaceOf(good, selected);
-    if (!space) {
-      note(`landfall: ${selected} is no longer there or has no place, so it is deselected`);
+    if (!good.find(selected)) {
+      note(`landfall: ${selected} is no longer in the scene, so it is deselected`);
       selected = null;
       r.setOverlay(null);
       onSelect();
+      return;
+    }
+    const space = spaceOf(good, selected);
+    if (!space) {
+      r.setOverlay(null); // a form with no place stays selected and draws nothing
       return;
     }
     const o = overlayOf(space, ctx());
@@ -84,9 +88,7 @@ function reselect() {
       }
     r.setOverlay(o.segments);
   } catch (e) {
-    problem(
-      `the selection could not be drawn: ${e instanceof Error ? `${e.message}\n${e.stack ?? ''}`.slice(0, 400) : String(e)}`,
-    );
+    problem(`the selection could not be drawn: ${e instanceof Error ? `${e.message}\n${e.stack ?? ''}` : String(e)}`);
     r.setOverlay(null);
   }
 }
@@ -97,13 +99,13 @@ const select = (path: string | null) => {
 };
 /** the part whose drawn overlay or anchor is nearest a tap, within `reach` pixels (else none) */
 function partAt(at: [number, number], reach: number): string | null {
-  if (!catalog) {
+  if (!targets) {
     const spaces: [string, NonNullable<ReturnType<typeof spaceOf>>][] = [];
     good.walk((_f, path) => {
       const s = spaceOf(good, path);
       if (s) spaces.push([path, s]);
     });
-    catalog = outlines(spaces, ctx());
+    targets = tapLines(spaces, ctx());
   }
   const cam: Cam = {
     yaw: view.yaw,
@@ -115,7 +117,7 @@ function partAt(at: [number, number], reach: number): string | null {
   };
   let best: string | null = null;
   let near = reach;
-  for (const [path, lines] of catalog)
+  for (const [path, lines] of targets)
     for (const l of lines) {
       const d = pixelsFrom(cam, l, at);
       if (d <= near) {

@@ -6,11 +6,16 @@ import type { SpaceNode } from './form/values.ts';
 
 type Polar = SpaceNode & { kind: 'polar' };
 
-/** the Space's dimension: the bounded, non-degenerate intervals of a polar literal (a `*` is unbounded, `x..x` degenerate), 1 for a course, 3 for a column; a union is its largest part, an intersection its smallest */
+/** the Space's dimension: of a polar literal the bearing and distance that are not a single value and an elevation that is a bounded range, 1 for a course, 3 for a column; a union is its largest part, an intersection its smallest */
 export function dim(s: SpaceNode): number {
   switch (s.kind) {
     case 'polar':
-      return [s.bearing, s.distance, s.elevation].filter((i) => i && i.lo !== i.hi).length;
+      // bearing and distance count unless a single value (a `*` bearing is the full turn, a `*` distance the whole reach); elevation only as a bounded range (`*` is "on the ground")
+      return (
+        (!s.bearing || s.bearing.lo !== s.bearing.hi ? 1 : 0) +
+        (!s.distance || s.distance.lo !== s.distance.hi ? 1 : 0) +
+        (s.elevation && s.elevation.lo !== s.elevation.hi ? 1 : 0)
+      );
     case 'course':
     case 'riverCourse':
       return 1;
@@ -61,12 +66,15 @@ type Prim =
 
 const RAD = Math.PI / 180;
 const MAX_SPOKE = 5000; // an unbounded distance is drawn this far
-const polarAt = (b: number, d: number): [number, number] => [d * Math.sin(b * RAD), -d * Math.cos(b * RAD)];
 
 /** the primitives a Space is drawn as, and the kinds it cannot be drawn as yet */
-export function primitives(s: SpaceNode, ctx: Ctx, unsupported: Set<string>): Prim[] {
+function primitives(s: SpaceNode, ctx: Ctx, unsupported: Set<string>): Prim[] {
   const out: Prim[] = [];
   const no = (what: string) => unsupported.add(what);
+  const at: At = (b, d) => {
+    const t = ctx.toTerrain(d * Math.sin(b * RAD), d * Math.cos(b * RAD));
+    return [t.x, t.z];
+  };
   const walk = (n: SpaceNode) => {
     switch (n.kind) {
       case 'polar': {
@@ -80,8 +88,8 @@ export function primitives(s: SpaceNode, ctx: Ctx, unsupported: Set<string>): Pr
             );
             out.push({ kind: 'point', x: t.x, z: t.z, y: t.y });
           } else no('a polar place with a bearing or distance left as *');
-        } else if (k === 1) polarLine(n, out, no);
-        else if (k === 2) polarRegion(n, out, no);
+        } else if (k === 1) polarLine(n, out, no, at);
+        else if (k === 2) polarRegion(n, out, no, at);
         else no('a polar volume (a cage)');
         break;
       }
@@ -139,37 +147,43 @@ export function primitives(s: SpaceNode, ctx: Ctx, unsupported: Set<string>): Pr
   return out;
 }
 
-/** a polar literal with one bounded interval: an arc (a bearing range at one distance), a spoke (a distance range on one bearing) or a vertical line (an elevation range) */
-function polarLine(n: Polar, out: Prim[], no: (w: string) => void) {
-  const { bearing: b, distance: d, elevation: e } = n;
-  if (b && b.lo !== b.hi && d && d.lo === d.hi)
-    out.push({ kind: 'line', pts: arc(b.lo, b.hi, d.lo), closed: false, fence: false });
-  else if (d && d.lo !== d.hi && b && b.lo === b.hi)
-    out.push({ kind: 'line', pts: [polarAt(b.lo, d.lo), polarAt(b.lo, d.hi)], closed: false, fence: false });
-  else if (e && e.lo !== e.hi && b && d) out.push({ kind: 'point', ...pointOnly(b.lo, d.lo) });
-  else no('a polar line with an unbounded side');
-}
-const pointOnly = (b: number, d: number) => {
-  const [x, z] = polarAt(b, d);
-  return { x, z };
-};
-
-/** a polar literal with two bounded intervals: a sector (bearings and distances) as a closed fence; other pairs are not drawn yet */
-function polarRegion(n: Polar, out: Prim[], no: (w: string) => void) {
+type At = (bearing: number, distance: number) => [number, number];
+/** a polar literal of dimension 1: an arc or circle (a bearing range at one distance), a spoke (a distance range on one bearing) or, with an elevation range, a pin */
+function polarLine(n: Polar, out: Prim[], no: (w: string) => void, at: At) {
   const { bearing: b, distance: d } = n;
-  if (!b || !d || b.lo === b.hi || d.lo === d.hi) return no('a polar region that is not a sector');
-  const far = Number.isFinite(d.hi) ? d.hi : MAX_SPOKE;
-  const pts = [...arc(b.lo, b.hi, far)];
-  if (d.lo > 0) pts.push(...arc(b.lo, b.hi, d.lo).reverse());
-  else pts.push([0, 0]);
+  if ((!b || b.lo !== b.hi) && d && d.lo === d.hi) {
+    const ring = !b;
+    out.push({ kind: 'line', pts: arc(b ? b.lo : 0, b ? b.hi : 360, d.lo, at), closed: ring, fence: false });
+  } else if (d && d.lo !== d.hi && b && b.lo === b.hi)
+    out.push({ kind: 'line', pts: [at(b.lo, d.lo), at(b.lo, d.hi)], closed: false, fence: false });
+  else if (b && d && b.lo === b.hi && d.lo === d.hi) {
+    const [x, z] = at(b.lo, d.lo);
+    out.push({ kind: 'point', x, z });
+  } else no('a polar line with an unbounded side');
+}
+
+/** a polar literal of dimension 2: a sector (bearings and distances) or a disc (a `*` bearing) as a closed fence; other pairs are not drawn yet */
+function polarRegion(n: Polar, out: Prim[], no: (w: string) => void, at: At) {
+  const { bearing: b, distance: d } = n;
+  if ((b && b.lo === b.hi) || (d && d.lo === d.hi)) return no('a polar region that is not a sector or disc');
+  const far = d && Number.isFinite(d.hi) ? d.hi : MAX_SPOKE;
+  const near = d ? d.lo : 0;
+  if (!b) {
+    out.push({ kind: 'line', pts: arc(0, 360, far, at), closed: true, fence: true });
+    if (near > 0) out.push({ kind: 'line', pts: arc(0, 360, near, at), closed: true, fence: true });
+    return;
+  }
+  const pts = [...arc(b.lo, b.hi, far, at)];
+  if (near > 0) pts.push(...arc(b.lo, b.hi, near, at).reverse());
+  else pts.push(at(0, 0));
   out.push({ kind: 'line', pts, closed: true, fence: true });
 }
 
 /** points along a bearing range at a distance, a degree or so a step (the range may cross north) */
-function arc(from: number, to: number, d: number): [number, number][] {
+function arc(from: number, to: number, d: number, at: At): [number, number][] {
   const hi = to < from ? to + 360 : to;
   const n = Math.max(2, Math.ceil((hi - from) / 2));
-  return Array.from({ length: n + 1 }, (_, i) => polarAt(from + ((hi - from) * i) / n, d));
+  return Array.from({ length: n + 1 }, (_, i) => at(from + ((hi - from) * i) / n, d));
 }
 
 // ---- the look at a distance: spacing and height of posts, and how dots run, from the distance from the eye (the eye stays put: only the view turns)
@@ -185,10 +199,22 @@ const dotPitchAt = (d: number) => Math.max(0.02, 8 * REF_PX * d);
 export type Overlay = {
   /** the segments for terrain/overlay.ts (12 floats each) */
   segments: Float32Array;
-  /** what the finger can land on: polylines in Terrain's world (x, y, z) */
-  lines: [number, number, number][][];
   /** kinds of Space this selection could not draw */
   unsupported: string[];
+};
+
+/** the land's heights for points: as many as asked, or an error (a missing height is never read as 0) */
+function groundOf(ctx: Ctx, pts: [number, number][]): number[] {
+  if (pts.length === 0) return [];
+  const ys = ctx.ground(pts);
+  if (ys.length !== pts.length)
+    throw new Error(`select: the ground gave ${ys.length} heights for ${pts.length} points`);
+  return ys;
+}
+const at1 = (a: number[], i: number): number => {
+  const v = a[i];
+  if (v === undefined) throw new Error(`select: no height at point ${i} of ${a.length}`);
+  return v;
 };
 
 const LIFT = 0.05; // a band lies this far above the ground, so it is not lost in it
@@ -204,7 +230,11 @@ export function overlayOf(s: SpaceNode, ctx: Ctx): Overlay {
     const pts: [number, number][] = [];
     const ring = p.closed ? [...p.pts, p.pts[0] as [number, number]] : p.pts;
     let total = 0;
-    for (let i = 1; i < ring.length; i++) total += Math.hypot(...sub(ring[i], ring[i - 1]));
+    for (let i = 1; i < ring.length; i++) {
+      const a = ring[i] as [number, number];
+      const b = ring[i - 1] as [number, number];
+      total += Math.hypot(a[0] - b[0], a[1] - b[1]);
+    }
     for (let i = 0; i + 1 < ring.length; i++) {
       const a = ring[i] as [number, number];
       const b = ring[i + 1] as [number, number];
@@ -218,10 +248,9 @@ export function overlayOf(s: SpaceNode, ctx: Ctx): Overlay {
     return { prim: p, pts };
   });
   const flat = dense.flatMap((d) => d.pts);
-  const ys = flat.length ? ctx.ground(flat) : [];
+  const ys = groundOf(ctx, flat);
   const segs: number[] = [];
-  const lines: [number, number, number][][] = [];
-  const seg = (a: number[], ua: number, b: number[], ub: number, k = 1) =>
+  const seg = (a: number[], ua: number, b: number[], ub: number, k = 1, role = 0) =>
     segs.push(
       a[0] as number,
       a[1] as number,
@@ -232,13 +261,13 @@ export function overlayOf(s: SpaceNode, ctx: Ctx): Overlay {
       b[2] as number,
       ub,
       k,
-      0,
+      role,
       0,
       0,
     );
   const post = (x: number, y: number, z: number, h: number, pitch: number) => {
-    seg([x, y, z], 0.5, [x, y + h, z], 0.5 + h / pitch);
-    seg([x, y + h, z], 0, [x, y + h, z], 0, 1.8);
+    seg([x, y, z], 0.5, [x, y + h, z], 0.5 + h / pitch, 1, 1);
+    seg([x, y, z], 0, [x, y + h, z], 0, 1.8, 2); // the cap: at the post's top, however the post is cut
   };
   let at = 0;
   for (const d of dense) {
@@ -246,18 +275,13 @@ export function overlayOf(s: SpaceNode, ctx: Ctx): Overlay {
     at += d.pts.length;
     if (d.prim.kind === 'point') {
       const [x, z] = d.pts[0] as [number, number];
-      const y = (d.yAbs ?? own[0] ?? 0) + LIFT;
+      const y = (d.yAbs ?? at1(own, 0)) + LIFT;
       const dist = Math.hypot(x, z);
       const h = Math.max(1.5, 0.03 * dist);
       post(x, y, z, h, dotPitchAt(dist));
-      lines.push([
-        [x, y, z],
-        [x, y + h, z],
-      ]);
       continue;
     }
-    const p3 = d.pts.map(([x, z], i): [number, number, number] => [x, (own[i] ?? 0) + LIFT, z]);
-    lines.push(p3);
+    const p3 = d.pts.map(([x, z], i): [number, number, number] => [x, at1(own, i) + LIFT, z]);
     let arcLen = 0;
     let u = 0;
     let nextPost = 0;
@@ -274,7 +298,7 @@ export function overlayOf(s: SpaceNode, ctx: Ctx): Overlay {
         seg(ra, u, rb, u + du);
       }
       u += du;
-      arcLen += ds;
+      arcLen += Math.hypot(b[0] - a[0], b[2] - a[2]);
       if (arcLen >= nextPost) {
         post(a[0], a[1], a[2], heightAt(dist), dotPitchAt(dist));
         nextPost += spacingAt(dist);
@@ -285,18 +309,14 @@ export function overlayOf(s: SpaceNode, ctx: Ctx): Overlay {
       post(e[0], e[1], e[2], heightAt(Math.hypot(e[0], e[2])), dotPitchAt(Math.hypot(e[0], e[2])));
     }
   }
-  return { segments: new Float32Array(segs), lines, unsupported: [...unsupported] };
+  return { segments: new Float32Array(segs), unsupported: [...unsupported] };
 }
-const sub = (a: [number, number] | undefined, b: [number, number] | undefined): [number, number] => [
-  (a?.[0] ?? 0) - (b?.[0] ?? 0),
-  (a?.[1] ?? 0) - (b?.[1] ?? 0),
-];
 
 // ---- a tap: the part whose drawn overlay or anchor is nearest
 
 export type Cam = { yaw: number; pitch: number; fov: number; eye: [number, number, number]; w: number; h: number };
 /** a world point in CSS pixels on the picture, or null behind the eye (the maths of terrain/frame.ts `aim`) */
-export function project(c: Cam, p: [number, number, number]): [number, number] | null {
+function project(c: Cam, p: [number, number, number]): [number, number] | null {
   const yaw = c.yaw * RAD;
   const pit = c.pitch * RAD;
   const cp = Math.cos(pit);
@@ -338,26 +358,26 @@ function toSegment(p: [number, number], a: [number, number], b: [number, number]
 }
 
 /** every part's drawn outline in Terrain's world, coarse (a course's anchors, a sector's corners and arc), for a tap to be matched against; the ground is read once */
-export function outlines(spaces: [string, SpaceNode][], ctx: Ctx): Map<string, [number, number, number][][]> {
+export function tapLines(spaces: [string, SpaceNode][], ctx: Ctx): Map<string, [number, number, number][][]> {
   const found = spaces.map(([path, s]): [string, Prim[]] => [path, primitives(s, ctx, new Set<string>())]);
   const xz = found.flatMap(([, ps]) =>
     ps.flatMap((p) => (p.kind === 'point' ? [[p.x, p.z] as [number, number]] : p.pts)),
   );
-  const ys = xz.length ? ctx.ground(xz) : [];
+  const ys = groundOf(ctx, xz);
   let at = 0;
   const out = new Map<string, [number, number, number][][]>();
   for (const [path, ps] of found) {
     const lines: [number, number, number][][] = [];
     for (const p of ps) {
       if (p.kind === 'point') {
-        const y = p.y ?? ys[at] ?? 0;
+        const y = p.y ?? at1(ys, at);
         at++;
         lines.push([
           [p.x, y, p.z],
           [p.x, y + Math.max(1.5, 0.03 * Math.hypot(p.x, p.z)), p.z],
         ]);
       } else {
-        const l = p.pts.map(([x, z], i): [number, number, number] => [x, ys[at + i] ?? 0, z]);
+        const l = p.pts.map(([x, z], i): [number, number, number] => [x, at1(ys, at + i), z]);
         at += p.pts.length;
         lines.push(p.closed ? [...l, l[0] as [number, number, number]] : l);
       }

@@ -17,10 +17,11 @@ const volume = polar([10, 80], [5, 50], [0, 20]);
 test('dim of a polar literal counts its bounded, non-degenerate intervals', () => {
   assert.equal(dim(point), 0);
   assert.equal(dim(polar([90, 90], [5, 5], [3, 3])), 0);
-  assert.equal(dim(polar(null, [5, 5])), 0); // a * is unbounded: it does not count
+  assert.equal(dim(polar(null, [5, 5])), 1); // a * bearing is the full turn: a circle
   assert.equal(dim(ray), 1);
   assert.equal(dim(polar([10, 80], [5, 5])), 1); // an arc
-  assert.equal(dim(polar(null, [0, 50000], null)), 1);
+  assert.equal(dim(polar(null, [0, 50000], null)), 2); // a disc
+  assert.equal(dim(polar(null, null, null)), 2);
   assert.equal(dim(sector), 2);
   assert.equal(dim(volume), 3);
 });

@@ -24,6 +24,7 @@ precision highp float; precision highp int;
 //#frame
 uniform vec2 uRes; // the target, device pixels
 uniform float uReach; // device pixels the quad reaches past the line
+uniform float uPostMax; // the longest a post shows on screen, device pixels
 layout(location = 0) in vec4 aA;
 layout(location = 1) in vec4 aB;
 layout(location = 2) in vec4 aW;
@@ -56,6 +57,11 @@ void main() {
   vec2 ab = pb - pa;
   float len = length(ab);
   vec2 dir = len > 1e-4 ? ab / len : vec2(1.0, 0.0);
+  if (aW.y > 0.5) { // a post (1) or its cap (2): near the eye it would be a huge bar, so it is cut to a few tens of pixels
+    len = min(len, uPostMax);
+    pb = pa + dir * len;
+    if (aW.y > 1.5) { pa = pb; len = 0.0; }
+  }
   vec2 perp = vec2(-dir.y, dir.x);
   float k = aW.x;
   float reach = uReach * k;
@@ -153,6 +159,7 @@ export function createOverlay(gl: WebGL2RenderingContext) {
       gl.bindVertexArray(vao);
       gl.uniform2f(u('uRes'), w, h);
       gl.uniform1f(u('uDpr'), dpr);
+      gl.uniform1f(u('uPostMax'), 70 * dpr);
       gl.uniform1f(u('uReach'), (STROKE.hairline / 2 + 3 * STROKE.halo + 1) * dpr);
       gl.uniform4f(u('uStroke'), STROKE.core, STROKE.body, STROKE.hairline, STROKE.halo);
       gl.uniform4f(u('uDots'), STROKE.dot, STROKE.occluded, STROKE.haloOpacity, 0);

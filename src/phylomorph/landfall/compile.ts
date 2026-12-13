@@ -15,10 +15,19 @@ const COAST_REVERSED = false as boolean;
 type Step = Record<string, unknown>;
 const angleOf = (bearing: number) => (((bearing + 270) % 360) + 360) % 360;
 const round = (v: number, d = 1000) => Math.round(v * d) / d;
-const polarOf = (x: number, y: number) => ({
-  distance: round(Math.hypot(x, y)),
-  angle: round(angleOf((Math.atan2(x, y) * 180) / Math.PI), 1e4),
-});
+const polarOf = (x: number, y: number) => {
+  const t = toTerrain(x, y);
+  return {
+    distance: round(Math.hypot(t.x, t.z)),
+    angle: round(((((Math.atan2(t.z, t.x) * 180) / Math.PI) % 360) + 360) % 360, 1e4),
+  };
+};
+/** Terrain's x, z of a place given by its distance and angle (the inverse of polarOf), through toTerrain */
+const groundOf = (p: { distance: number; angle: number }) => {
+  const b = ((p.angle - 270) * Math.PI) / 180;
+  const t = toTerrain(p.distance * Math.sin(b), p.distance * Math.cos(b));
+  return { x: t.x, z: t.z };
+};
 /** one number from a path: its characters' hash, as a real in [0, 1000) */
 const pathNumber = (path: string) => {
   let h = 2166136261;
@@ -128,8 +137,7 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
     if (!p) return [];
     const h = num(read(F, a.f, 'height', a.path), `${a.path}.height`);
     const w = num(read(F, a.f, 'width', a.path), `${a.path}.width`);
-    const t = (p.angle * Math.PI) / 180;
-    return [{ ...p, height: h, width: w, path: a.path, x: p.distance * Math.cos(t), z: p.distance * Math.sin(t) }];
+    return [{ ...p, height: h, width: w, path: a.path, ...groundOf(p) }];
   });
 
   // ---- the alpine sector
@@ -179,8 +187,7 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
     const p = f ? placeOf({ f, path }) : undefined;
     const sec = course.find((c) => p && Math.abs(c.distance - p.distance) < 0.5 && Math.abs(c.angle - p.angle) < 0.01);
     if (!p) return [];
-    const a = (p.angle * Math.PI) / 180;
-    return [{ x: p.distance * Math.cos(a), z: p.distance * Math.sin(a), r: grow + (sec?.width ?? 0) / 2 }];
+    return [{ ...groundOf(p), r: grow + (sec?.width ?? 0) / 2 }];
   };
   const sources: Sources = {
     rapids: disc('world.river.course.rocky', 5),
@@ -190,10 +197,8 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
       .map((r) => ({ x: r.x, z: r.z, r: Math.max(0.5, r.width / 2) })),
     // the river's water: its sections' places, the level its surface stands at (above Terrain's sea) and half its width and a margin of the bank over which the surface runs on at that level, under the land (the shore is cut by the land, per fragment)
     river: course.map((c) => {
-      const a = (c.angle * Math.PI) / 180;
       return {
-        x: c.distance * Math.cos(a),
-        z: c.distance * Math.sin(a),
+        ...groundOf(c),
         level: c.level,
         half: c.width / 2 + 12,
         w: c.width / 2,
