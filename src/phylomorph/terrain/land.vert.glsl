@@ -84,6 +84,7 @@ void main() {
     vXZ = xz0;
     aHv = uSea - max(uRivD[si], 0.3);
     vLvl = s0.z;
+    skirt = 0.0; // the ribbon is not a band: its vertex ids are not rows, so place()'s edge (and its skirt drop) does not apply
   }
 #endif
 #ifdef WATER

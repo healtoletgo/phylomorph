@@ -232,3 +232,4 @@
 | 2026-12-13 | builder | Landfall river water as its own ribbon strip; shared water mesh plain again | 68,902 | 21 calls |
 | 2026-12-13 | builder | Landfall selection S1: dim(SpaceNode), gold overlay pass (terrain/overlay.ts), one selection from Forms pane and tap; Orin's six changes | 318,599 | 67 calls |
 | 2026-12-13 | orin | Selection S1 branch review before merge: merge after changes (5) | 44,827 | 7 calls |
+| 2026-12-13 | builder | Landfall dry river after the ribbon: located in the ribbon's vertex placement, not fixed (the designer found the skirt) | 76,365 | 28 calls |
