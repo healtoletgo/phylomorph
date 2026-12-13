@@ -1,6 +1,6 @@
 // The near water for Landfall: iWave (Tessendorf 2004) rewritten to run in Terrain's frame, in place of Terrain's shallow-water sim. It stands where `terrain/sim.ts` stands (the mesh asks it the same things) and writes the same
 // four values (height above the sea, velocity, depth), so Terrain's own water shading (its sky, its mirror, the Fresnel, depth against the land) draws it: this file is the wave step, its ground and its sources.
-// The window is fixed, centred on the eye (`EXTENT` metres a side); outside it the water is Terrain's analytic waves. The ground (the land's depth at the sea, from the compiled land) is its bed and its walls: a rock
+// The window is centred on the water in view (Terrain's focus; on the eye when none) (`EXTENT` metres a side); outside it the water is Terrain's analytic waves. The ground (the land's depth at the sea, from the compiled land) is its bed and its walls: a rock
 // that stands above the sea is a wall that shed rings. `setScene` gives the rapids (stirred) and calm (damped) discs from the scene's forms.
 import { frameBlock } from '../../terrain/frame.ts';
 import { FULLSCREEN, locations, program } from '../../terrain/gl.ts';
@@ -169,10 +169,12 @@ export function createIWave() {
       },
       setFlow() {},
       setSurge() {},
-      advance(t, centre, water) {
+      advance(t, centre, water, focus = centre) {
         shape(water >= 0.7 ? 320 : 256);
         if (!ok || !st || !blur || !ground || !out) return;
-        corner = [centre[0] - EXTENT / 2, centre[1] - EXTENT / 2];
+        const was = corner;
+        corner = [focus[0] - EXTENT / 2, focus[1] - EXTENT / 2];
+        if (corner[0] !== was[0] || corner[1] !== was[1]) groundDirty = true; // the window moved with the water in view: its ground is baked again and the water starts level
         gl.bindVertexArray(vao);
         gl.disable(gl.BLEND);
         gl.disable(gl.DEPTH_TEST);

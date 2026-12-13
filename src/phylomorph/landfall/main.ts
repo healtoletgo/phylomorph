@@ -26,7 +26,7 @@ addEventListener('wheel', (e) => e.ctrlKey && e.preventDefault(), { passive: fal
 
 const canvas = document.getElementById('c') as HTMLCanvasElement;
 const iwave = createIWave();
-const r = createRenderer(canvas, undefined, { sim: iwave.maker });
+const r = createRenderer(canvas, undefined, { sim: iwave.maker, simReach: 200 });
 const WHEN = { time: 10, date: '2026-06-21', lat: 49, journey: 0 };
 let source = v8;
 const first0 = check(source);
@@ -341,6 +341,7 @@ w['__views'] = (name: string) => {
   return turnTo(v);
 };
 w['__state'] = () => r.state();
+w['__world'] = () => world;
 w['__sim'] = () => r.sim();
 w['__iwave'] = (xz: [number, number][]) => iwave.probe(xz);
 w['__problems'] = problems;
