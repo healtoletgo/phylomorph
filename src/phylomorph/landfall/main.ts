@@ -1,11 +1,17 @@
 // Landfall: the V8 coast, written in Form Language 0.2, drawn through Terrain (design: meta/design/landfall.md). The page: the eye is fixed at V8's (1.65 m above the ground), drag to look, wheel or pinch
 // for the field of view. The drawer: Source (the scene's text, editable), Forms (the part tree), Views (where the eye turns), About (messages, Copy report).
+import { createCompass } from '../terrain/compass.ts';
 import { WIDEST } from '../terrain/config.ts';
+import { tween } from '../terrain/instrument.ts';
+import { easeOutCubic } from '../terrain/math.ts';
 import { notice } from '../terrain/notice.ts';
 import { bad, fatal, install, line, log, note, previous, problem, problems } from '../terrain/problems.ts';
 import { createRenderer } from '../terrain/renderer.ts';
 import { block, createShell, para } from '../terrain/shell.ts';
+import { createTilt } from '../terrain/tilt.ts';
+import { createTimeStrip } from '../terrain/timestrip.ts';
 import { el, row } from '../terrain/ui.ts';
+import { dayNumber, isoOf } from '../terrain/when.ts';
 import { compile, type View, viewsOf, type World } from './compile.ts';
 import { type CheckResult, check, type Forms, show as showValue } from './form/index.ts';
 import { createIWave } from './iwave/iwave.ts';
@@ -21,7 +27,7 @@ addEventListener('wheel', (e) => e.ctrlKey && e.preventDefault(), { passive: fal
 const canvas = document.getElementById('c') as HTMLCanvasElement;
 const iwave = createIWave();
 const r = createRenderer(canvas, undefined, { sim: iwave.maker });
-const WHEN = { time: 10, date: '2026-06-21', lat: 49 };
+const WHEN = { time: 10, date: '2026-06-21', lat: 49, journey: 0 };
 let source = v8;
 const first0 = check(source);
 if (!first0.forms)
@@ -35,7 +41,7 @@ let world: World;
 const build = (c: Forms) => {
   world = compile(c, WHEN);
   iwave.setScene(world.sources);
-  const changed = r.setConfig(world.config as never);
+  const changed = r.setConfig({ ...(world.config as object), ...WHEN } as never);
   if (changed.length) note(`landfall: the world was rebuilt (${world.stats})`);
 };
 build(good);
@@ -55,10 +61,58 @@ const look = (v: Partial<typeof view>) => {
   view.pitch = Math.min(89, Math.max(-89, view.pitch));
   view.zoom = Math.min(widest(), Math.max(4, view.zoom));
   r.setView({ yaw: view.yaw, pitch: view.pitch, fov: fovAt(view.zoom) });
+  instruments();
   return view;
 };
 const turnTo = (v: { pan: number; tilt: number; fov: number }) =>
   look({ yaw: v.pan, pitch: v.tilt, zoom: zoomFor(v.fov) });
+/** the time, date and journey: the page owns them, the renderer is told */
+const when = (patch: Partial<typeof WHEN>) => {
+  if (bad(patch, 'the time')) return;
+  Object.assign(WHEN, patch);
+  r.setConfig({ ...(world.config as object), ...WHEN } as never);
+  instruments();
+};
+let stopHoming = () => {};
+const compass = createCompass({
+  yaw: () => view.yaw,
+  turn: (deg) => look({ yaw: deg }),
+  marks: () => {
+    const s = r.skyNow();
+    return [
+      { kind: 'sun', bearing: s.sunBearing, elevation: s.sunElevation * (180 / Math.PI) },
+      { kind: 'moon', bearing: s.moonBearing, elevation: s.moonElevation * (180 / Math.PI) },
+    ];
+  },
+});
+const strip = createTimeStrip({
+  time: () => WHEN.time,
+  set: (h) => when({ time: h }),
+  day: () => dayNumber(WHEN.date) ?? 0,
+  setDay: (d) => when({ date: isoOf(d) }),
+  lat: () => WHEN.lat,
+  journey: () => WHEN.journey,
+  setJourney: (deg) => when({ journey: deg }),
+});
+const tilt = createTilt({
+  pitch: () => view.pitch,
+  fov: () => fovAt(view.zoom),
+  range: () => [fovAt(4), fovAt(widest())],
+  hour: () => WHEN.time,
+  set: (pitch, fov) => look({ pitch, zoom: zoomFor(fov) }),
+  points: () => [],
+  glideTo: (fov) => {
+    stopHoming();
+    const from = view.zoom;
+    const to = zoomFor(fov);
+    stopHoming = tween(400, easeOutCubic, (e) => look({ zoom: e === 1 ? to : from + (to - from) * e }));
+  },
+});
+function instruments() {
+  compass.update();
+  strip.update();
+  tilt.update();
+}
 const touches = new Map<number, [number, number]>();
 canvas.addEventListener('pointerdown', (e) => {
   canvas.setPointerCapture(e.pointerId);
