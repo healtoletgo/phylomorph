@@ -440,7 +440,7 @@ export function createShell(o: ShellOptions) {
     const copyReport = async (copy: HTMLButtonElement, head = '') => {
       let text = JSON.stringify(page.report(), null, 1);
       try {
-        text = await resolveStacks(text);
+        text = await resolveStacks(text, note);
         if (head) text = `notice: ${head}\n${text}`;
         await navigator.clipboard.writeText(text);
         const was = copy.innerHTML; // an icon button shows a tick, a text button the word Copied

@@ -1,6 +1,5 @@
 // Names the source of a bundle line: the browser uses main.js.map only in DevTools, not in error events or stack text, so the copied
 // report is run through here. It reads the map when Copy is pressed and replaces each "main.js:line:col" with "src/….ts:line:col".
-import { note } from './problems.ts';
 
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 type Seg = [col: number, src: number, line: number, srcCol: number];
@@ -41,7 +40,7 @@ function decode(json: { sources: string[]; mappings: string }): SourceMap {
 }
 
 let loaded: Promise<SourceMap | null> | null = null;
-const load = (): Promise<SourceMap | null> =>
+const load = (note: (words: string) => void): Promise<SourceMap | null> =>
   (loaded ??= fetch('main.js.map')
     .then((r) => {
       if (!r.ok) throw new Error(`main.js.map: HTTP ${r.status}`);
@@ -56,9 +55,9 @@ const load = (): Promise<SourceMap | null> =>
 const FRAME = /[^\s()"]*main\.js(?:\?[^\s:()"]*)?:(\d+)(?::(\d+))?/g;
 
 /** `text` with every main.js:line[:col] (a stack frame or an error's place) followed by the .ts file and line it came from */
-export async function resolveStacks(text: string): Promise<string> {
+export async function resolveStacks(text: string, note: (words: string) => void): Promise<string> {
   if (!text.match(FRAME)) return text;
-  const map = await load();
+  const map = await load(note);
   if (!map) return text;
   return text.replace(FRAME, (whole, l: string, c?: string) => {
     const col = c ? Number(c) - 1 : 0;

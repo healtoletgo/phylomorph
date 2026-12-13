@@ -268,6 +268,7 @@ export async function buildPhylomorph(): Promise<string[]> {
     entryPoints: [join(SRC, 'coastal/main.ts')],
     bundle: true,
     outfile: join(cd, 'main.js'),
+    define: { __COMMIT__: JSON.stringify(COMMIT), __BUILT__: JSON.stringify(BUILT) },
     format: 'iife',
     target: 'es2022',
     legalComments: 'none',

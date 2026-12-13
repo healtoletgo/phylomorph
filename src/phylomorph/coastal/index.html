@@ -200,6 +200,9 @@
       background: rgba(120, 30, 30, 0.35);
       border: 1px solid #a55;
     }
+    #messages div button {
+      margin-left: 8px;
+    }
     #messages div.note {
       background: rgba(236, 231, 219, 0.07);
       border-color: var(--line);
@@ -257,6 +260,8 @@
           </p>
         </figure>
       </div>
+      <div class="bar"><button id="copy-report" type="button">Copy report</button></div>
+      <textarea id="report" readonly hidden aria-label="report" rows="12" style="width: 100%;"></textarea>
       <div id="messages" role="status"></div>
     </main>
     <script src="main.js"></script>

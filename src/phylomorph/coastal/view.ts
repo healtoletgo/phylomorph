@@ -162,12 +162,19 @@ const kindOf = (t: Thing): Kind => ({
   deciduous: DECIDUOUS.some((k) => t.name.includes(k)),
 });
 
-export type Renderer = { draw(cam: Cam): void; resize(w: number, h: number): void; stats(): string };
+export type Renderer = {
+  draw(cam: Cam): void;
+  resize(w: number, h: number): void;
+  stats(): string;
+  glInfo(): Record<string, unknown>;
+};
 
 export function createRenderer(canvas: HTMLCanvasElement, world: World, report: (msg: string) => void): Renderer {
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, preserveDrawingBuffer: true });
   if (!gl) throw new Error('this browser gives no WebGL2 context, which the viewer needs');
+  let lost = false;
   canvas.addEventListener('webglcontextlost', (e) => {
+    lost = true;
     e.preventDefault();
     report('the WebGL context was lost; reload the page to draw again');
   });
@@ -274,6 +281,16 @@ export function createRenderer(canvas: HTMLCanvasElement, world: World, report: 
       canvas.height = h;
     },
     stats: () => last,
+    glInfo: () => {
+      const d = gl.getExtension('WEBGL_debug_renderer_info');
+      return {
+        renderer: d ? gl.getParameter(d.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
+        vendor: d ? gl.getParameter(d.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR),
+        version: gl.getParameter(gl.VERSION),
+        maxTextureSize: gl.getParameter(gl.MAX_TEXTURE_SIZE),
+        contextLost: lost || gl.isContextLost(),
+      };
+    },
     draw(cam) {
       gl.viewport(0, 0, size.w, size.h);
       const pan = (cam.pan * Math.PI) / 180;
