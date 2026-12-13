@@ -174,3 +174,12 @@ There is one drawing function, from a Space to overlay geometry, and every Space
 - **Holes:** S3 waits on value provenance and the polar printer.
 - **Renamed (Shawn, 2026-12-13):** `riverCourse`'s output `space` is now `course`, as `coastline`'s is.
 - **Review:** Orin, before the build (2026-12-13): build with changes. All four required changes are taken. The optional one (deselect on a lost path) is taken too.
+
+## Terrain's pin, sector and trench (Orin's skipped pass, 2026-12-13)
+
+Orin's verdicts were: keep `pin`; keep `sector` with changes; keep `trench` with changes. Shawn, 2026-12-13, "as you recommend":
+- **sector:** `from/to/near/far` become the existing `distance` range (polar ring) and `angle` range (polar sector). Equal angles still mean the full circle. migrate.ts carries the old names. `softness` (in metres) becomes `edge (m)`, because elsewhere `softness` is a fraction.
+- **trench:** `valley` becomes `radius`, as on `path`. Its help says that `depth` is below the water level.
+- **One bed form:** `trench` is Terrain's only way to cut a bed. Path beds (`Course.width/depth/slope`, pathbeds.glsl) are retired, and "Meadow with the river" and the hand-built CHANNEL (lands.ts ~220-250) move to `trench`. migrate.ts carries old saved lands across.
+- `bare` (no grass in the bed) stays on `trench`, the one bed form. It is the only grass setting on a land step, and this note is its record.
+- The golden `tests/terrain-language.ops.json` is regenerated after the renames.
