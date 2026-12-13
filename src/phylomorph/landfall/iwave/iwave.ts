@@ -193,6 +193,11 @@ export function createIWave() {
           });
           gl.uniform1i(ug('uN'), Math.min(24, sources.river.length));
           gl.uniform4fv(ug('uRiver[0]'), riv);
+          const dep = new Float32Array(24);
+          sources.river.slice(0, 24).forEach((c, i) => {
+            dep[i] = c.depth;
+          });
+          gl.uniform1fv(ug('uDep[0]'), dep);
           gl.bindFramebuffer(gl.FRAMEBUFFER, ground.fbo);
           gl.drawArrays(gl.TRIANGLES, 0, 3);
           groundDirty = false;
@@ -237,6 +242,8 @@ export function createIWave() {
         gl.useProgram(outProg);
         gl.uniform1i(uo('uS'), SIM_UNIT);
         gl.uniform1i(uo('uG'), U_G);
+        gl.uniform1f(uo('uTexel'), texel);
+        gl.uniform1f(uo('uN'), n);
         quad(out, [
           [(st[cur] as Target).tex, SIM_UNIT],
           [g, U_G],

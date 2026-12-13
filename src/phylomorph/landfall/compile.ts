@@ -22,7 +22,11 @@ const polarOf = (x: number, y: number) => ({
 export type View = { name: string; pan: number; tilt: number; fov: number };
 export type Disc = { x: number; z: number; r: number };
 /** where the near water is stirred (rapids), stilled (calm): discs on Terrain's ground, metres from the eye */
-export type Sources = { rapids: Disc[]; calm: Disc[]; river: { x: number; z: number; level: number; half: number }[] };
+export type Sources = {
+  rapids: Disc[];
+  calm: Disc[];
+  river: { x: number; z: number; level: number; half: number; depth: number }[];
+};
 export type World = { config: unknown; stats: string; views: View[]; sources: Sources };
 
 /** a member's value, or a thrown error carrying the form's path and the language's words */
@@ -137,7 +141,13 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
     // the river's water: its sections' places, the level its surface stands at (above Terrain's sea) and half its width and a margin of the bank over which the surface runs on at that level, under the land (the shore is cut by the land, per fragment)
     river: course.map((c) => {
       const a = (c.angle * Math.PI) / 180;
-      return { x: c.distance * Math.cos(a), z: c.distance * Math.sin(a), level: c.level, half: c.width / 2 + 12 };
+      return {
+        x: c.distance * Math.cos(a),
+        z: c.distance * Math.sin(a),
+        level: c.level,
+        half: c.width / 2 + 12,
+        depth: c.depth,
+      };
     }),
   };
 
