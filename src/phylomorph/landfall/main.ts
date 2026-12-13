@@ -6,8 +6,8 @@ import { bad, fatal, install, line, log, note, previous, problem, problems } fro
 import { createRenderer } from '../terrain/renderer.ts';
 import { createShell } from '../terrain/shell.ts';
 import { el } from '../terrain/ui.ts';
-import { compile, type World } from './compile.ts';
-import { type Checked, check, type Form } from './stub.ts';
+import { compile, type View, viewsOf, type World } from './compile.ts';
+import { type CheckResult, check, type Forms, show as showValue } from './form/index.ts';
 import v8 from './v8.form';
 
 declare const __BUILT__: string;
@@ -21,19 +21,22 @@ const canvas = document.getElementById('c') as HTMLCanvasElement;
 const r = createRenderer(canvas);
 const WHEN = { time: 10, date: '2026-06-21', lat: 49 };
 let source = v8;
-let good: Checked = check(source);
+const first0 = check(source);
+if (!first0.forms)
+  throw new Error(
+    `landfall: the built-in scene does not check: ${first0.diagnostics.map((d) => d.message).join('; ')}`,
+  );
+let good: Forms = first0.forms;
 let stale = false;
+let views: View[] = viewsOf(good);
 let world: World;
-const build = (c: Checked) => {
+const build = (c: Forms) => {
   world = compile(c, WHEN);
   const changed = r.setConfig(world.config as never);
   if (changed.length) note(`landfall: the world was rebuilt (${world.stats})`);
 };
 build(good);
 note('landfall: trees are not drawn in this version (the woodland is declared and checked, not drawn)');
-note(
-  "landfall: the form language is a stub for now (stub.ts reads places from the text; the evaluator is stage 1); the sea and river use Terrain's own water",
-);
 
 // ---- the view
 let view = { zoom: 40, yaw: 0, pitch: 3 };
@@ -141,7 +144,7 @@ const sourcePane = () => {
   const numbers = () => {
     gut.textContent = Array.from({ length: ta.value.split('\n').length }, (_, i) => i + 1).join('\n');
   };
-  const show = (c: Checked) => {
+  const show = (c: CheckResult) => {
     flag.textContent = stale ? 'Stale: the world drawn is the last valid text' : '';
     out.replaceChildren(
       ...c.diagnostics.map((d) => {
@@ -160,10 +163,11 @@ const sourcePane = () => {
       try {
         source = ta.value;
         const c = check(source);
-        stale = !c.ok;
-        if (c.ok) {
-          good = c;
-          build(c);
+        stale = !c.forms;
+        if (c.forms) {
+          good = c.forms;
+          views = viewsOf(c.forms);
+          build(c.forms);
         }
         show(c);
       } catch (e) {
@@ -187,15 +191,25 @@ const formsPane = () => {
   const tree = el('div', 'tree');
   const info = el('div', 'inputs');
   info.textContent = 'Select a part to see what is written on it.';
-  const rows = good.forms.map((f: Form) => {
-    const b = el('button', 'btn', `${' '.repeat(f.depth)}${f.name} · ${f.proto}`);
+  const rows: HTMLElement[] = [];
+  const F = good;
+  F.walk((f, path) => {
+    const depth = path.split('.').length - 1;
+    const b = el('button', 'btn', `${' '.repeat(depth)}${f.name} · ${F.kind(f)}`);
     b.type = 'button';
     b.onclick = () => {
       for (const o of tree.children) o.classList.remove('on');
       b.classList.add('on');
-      info.textContent = `${f.path}  (line ${f.line})\n${f.inputs.join('\n') || '(nothing written)'}`;
+      const d = F.describe(f);
+      const written = d.inputs
+        .filter((i) => i.source === 'written')
+        .map((i) => {
+          const got = F.get(f, i.name);
+          return `${i.name} = ${got.value ? showValue(got.value) : got.diagnostics.map((x) => x.message).join('; ')}`;
+        });
+      info.textContent = `${path}\n${written.join('\n') || '(nothing written)'}`;
     };
-    return b;
+    rows.push(b);
   });
   tree.append(...rows);
   box.append(tree, info);
@@ -203,7 +217,7 @@ const formsPane = () => {
 };
 const viewsPane = () => {
   const box = el('div', 'tree');
-  for (const v of good.views) {
+  for (const v of views) {
     const b = el('button', 'btn', v.name);
     b.type = 'button';
     b.onclick = () => turnTo(v);
@@ -216,13 +230,13 @@ opener('Forms', formsPane);
 opener('Views', viewsPane);
 
 // ---- start on the first view, and draw
-const first = good.views[0];
+const first = views[0];
 if (first) turnTo(first);
 else problem('the scene has no views, so the eye looks north at its default');
 const hash = new URLSearchParams(location.hash.slice(1));
 const named = hash.get('view');
 if (named) {
-  const v = good.views.find((x) => x.name === named);
+  const v = views.find((x) => x.name === named);
   if (v) turnTo(v);
   else note(`the address asks for the view "${named}", which the scene does not have`);
 }
@@ -244,7 +258,7 @@ w['__messages'] = log;
 w['__notice'] = notice;
 w['__view'] = (v?: Partial<typeof view>) => look(v ?? {});
 w['__views'] = (name: string) => {
-  const v = good.views.find((x) => x.name === name);
+  const v = views.find((x) => x.name === name);
   if (!v) throw new Error(`no view named ${name}`);
   return turnTo(v);
 };

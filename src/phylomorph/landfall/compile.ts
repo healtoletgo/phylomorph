@@ -1,68 +1,220 @@
-// compile.ts: the forms -> Terrain's land (steps) -> the renderer's config. Stage 2's first cut works from stub.ts (the scene's text scanned), not from evaluated forms; when form/index.ts lands
-// it reads the forms' outputs instead. The frame: the language is x east, y north, z up; Terrain's is Y up, -Z north, and its angle runs from +x toward +z, so a compass bearing b is angle (b + 270) mod 360.
+// compile.ts: the evaluated forms -> Terrain's land (steps) -> the renderer's config. Every number drawn is read from the forms (form/index.ts): coast anchors, relief controls, crests, summits and the saddle, the
+// alpine sector, the river's sections, the rocks, the ocean's level, the views. The frame: the language is x east, y north, z up; Terrain's is Y up, -Z north, and its angle runs from +x toward +z, so a compass bearing b is angle (b + 270) mod 360.
 // Heights: Terrain's sea is 0, so a height h of the scene (eye-relative datum) is h - seaLevel.
 import type { Config } from '../terrain/config.ts';
 import { toConfig } from '../terrain/config.ts';
 import { note } from '../terrain/problems.ts';
-import type { Checked, Form, Polar } from './stub.ts';
+import { type Form, type Forms, pointOf, type Value } from './form/index.ts';
 
-export const SEA_LEVEL = -13.65;
-export const GROUND_AT_EYE = -1.65;
-/** the sea lies to the right of the coast's direction (south to north): if a picture shows it on the land's side this flips */
+/** the sea lies to the right of the coast's direction (south to north): the order is reversed so it lies west (the sea is the language's west) */
 const COAST_REVERSED = true as boolean;
 type Step = Record<string, unknown>;
-const angleOf = (bearing: number) => (bearing + 270) % 360;
-const place = (p: Polar, extra: Record<string, number> = {}) => ({
-  distance: Math.round(p.distance * 1000) / 1000,
-  angle: Math.round(angleOf(p.bearing) * 1e4) / 1e4,
-  ...extra,
+const angleOf = (bearing: number) => (((bearing + 270) % 360) + 360) % 360;
+const round = (v: number, d = 1000) => Math.round(v * d) / d;
+const polarOf = (x: number, y: number) => ({
+  distance: round(Math.hypot(x, y)),
+  angle: round(angleOf((Math.atan2(x, y) * 180) / Math.PI), 1e4),
 });
-const H = (h: number) => h - SEA_LEVEL;
+export type View = { name: string; pan: number; tilt: number; fov: number };
+export type World = { config: unknown; stats: string; views: View[] };
 
-export type World = { config: unknown; stats: string };
+/** a member's value, or a thrown error carrying the form's path and the language's words */
+function read(F: Forms, f: Form, name: string, path: string): Value {
+  const r = F.get(f, name);
+  if (!r.value)
+    throw new Error(`landfall: ${path}.${name} could not be read: ${r.diagnostics.map((d) => d.message).join('; ')}`);
+  return r.value;
+}
+const num = (v: Value, what: string): number => {
+  if (v.t !== 'q') throw new Error(`landfall: ${what} is not a number`);
+  return v.v;
+};
+const rangeMid = (v: Value, what: string): number => (v.t === 'range' ? (v.lo.v + v.hi.v) / 2 : num(v, what));
 
-export function compile(c: Checked, state: { time: number; date: string; lat: number }): World {
-  const by = (proto: string[]) => c.forms.filter((f) => proto.includes(f.proto) && f.where);
-  const anchors = by(['anchor']).filter((f) => f.path.includes('.coast.'));
-  const coast = anchors.map((f) => place(f.where as Polar));
-  if (COAST_REVERSED) coast.reverse();
-  const peaks = by(['mountainSaddle', 'pointedSummit', 'layeredRidge', 'mountainSummit']).filter(
-    (f) => (f.where as Polar).height !== undefined,
-  );
-  const controls = by(['elevationControl', 'hillCrest']).filter((f) => (f.where as Polar).height !== undefined);
-  const sections = c.forms.filter((f) => f.proto === 'riverSection');
-  const mouth = anchors.find((f) => f.name === 'mouth');
-  const course = sections
-    .map((f: Form) => {
-      const w = f.where ?? mouth?.where; // the mouth section's `where` is the coast's mouth anchor
-      if (!w) return null;
-      const z = w.height ?? SEA_LEVEL;
-      return place(w, {
-        width: f.width ?? 10,
-        depth: f.depth_ ?? 1,
-        level: H(z),
-        valley: f.valley ?? 30,
-      });
-    })
-    .filter((p): p is NonNullable<typeof p> => p !== null);
-  if (!peaks.length) note('landfall: no summits found in the scene, so no mountains are drawn');
-  const mountains: Step[][] = peaks.map((f) => {
-    const p = f.where as Polar;
-    return [place(p, { radius: 2.2 * Math.max(2000, p.height ?? 0), height: H(p.height as number) - 20 })].map(
-      (pl) => ({
-        op: 'cone',
-        ...pl,
-      }),
+export function viewsOf(F: Forms): View[] {
+  const w = F.find('world');
+  if (!w) return [];
+  const got = F.get(w, 'views');
+  const v = got.value;
+  if (v?.t !== 'list') {
+    note(
+      `landfall: the world's views are not a list (${got.diagnostics.map((d) => d.message).join('; ') || 'not written'}): no views`,
     );
+    return [];
+  }
+  const out: View[] = [];
+  for (const it of v.items) {
+    if (it.t !== 'rec') continue;
+    const f = (k: string) => it.fields.get(k);
+    const name = f('name');
+    const [pan, tilt, fov] = ['pan', 'tilt', 'fov'].map((k) => f(k));
+    if (name?.t === 'text' && pan?.t === 'q' && tilt?.t === 'q' && fov?.t === 'q')
+      out.push({ name: name.v, pan: pan.v, tilt: tilt.v, fov: fov.v });
+    else note('landfall: a view of the scene is missing its name, pan, tilt or fov and is left out');
+  }
+  return out;
+}
+
+export function compile(F: Forms, state: { time: number; date: string; lat: number }): World {
+  const all: { f: Form; path: string; kind: string }[] = [];
+  F.walk((f, path) => all.push({ f, path, kind: F.kind(f) }));
+  const ofKind = (...kinds: string[]) => all.filter((a) => kinds.includes(a.kind));
+  const world = F.find('world');
+  if (!world) throw new Error('landfall: the scene has no `world`');
+  const seaLevel = num(read(F, world, 'seaLevel', 'world'), 'world.seaLevel');
+  const groundAtEye = num(read(F, world, 'groundAtEye', 'world'), 'world.groundAtEye');
+  const H = (h: number) => h - seaLevel;
+  /** the place of a form, by its `where` (a point: its polar and height, or undefined) */
+  const placeOf = (a: { f: Form; path: string }) => {
+    const w = read(F, a.f, 'where', a.path);
+    const p = w.t === 'space' ? pointOf(w.s) : null;
+    if (!p) return undefined;
+    return { ...polarOf(p.x, p.y), h: p.h };
+  };
+
+  // ---- the coast: anchors in order (south to north), the sea to the west
+  const coastForm = F.find('world.coast');
+  const cs = coastForm ? read(F, coastForm, 'course', 'world.coast') : undefined;
+  const anchors = cs?.t === 'space' && cs.s.kind === 'course' ? cs.s.anchors : [];
+  const coast = anchors.map((a) => polarOf(a.x, a.y));
+  if (COAST_REVERSED) coast.reverse();
+
+  // ---- the ground's own particulars
+  const controls = ofKind('elevationControl', 'hillCrest')
+    .map((a) => placeOf(a))
+    .filter((p): p is NonNullable<typeof p> & { h: number } => p?.h !== undefined);
+  const peaks = ofKind('mountainSaddle', 'pointedSummit', 'layeredRidge', 'mountainSummit')
+    .map((a) => ({ name: a.f.name, kind: a.kind, p: placeOf(a) }))
+    .filter((a): a is typeof a & { p: NonNullable<typeof a.p> & { h: number } } => a.p?.h !== undefined);
+  const rocks = ofKind('weatheredRock').flatMap((a) => {
+    const p = placeOf(a);
+    if (!p) return [];
+    const h = num(read(F, a.f, 'height', a.path), `${a.path}.height`);
+    const w = num(read(F, a.f, 'width', a.path), `${a.path}.width`);
+    return [{ ...p, height: h, width: w }];
   });
+
+  // ---- the alpine sector
+  const alp = F.find('world.ground.alpine');
+  const aw = alp ? read(F, alp, 'where', 'world.ground.alpine') : undefined;
+  const sector =
+    aw?.t === 'space' && aw.s.kind === 'polar' && aw.s.bearing && aw.s.distance
+      ? { from: aw.s.bearing.lo, to: aw.s.bearing.hi, near: aw.s.distance.lo, far: aw.s.distance.hi }
+      : undefined;
+  if (!sector) note('landfall: the alpine range has no sector (bearings and distances), so no mountains are drawn');
+
+  // ---- the river
+  const rc = F.find('world.river.course');
+  const rv = rc ? read(F, rc, 'space', 'world.river.course') : undefined;
+  const sections = rv?.t === 'space' && rv.s.kind === 'riverCourse' ? rv.s.sections : [];
+  const course = sections.map((s) => ({
+    ...polarOf(s.x, s.y),
+    width: s.width,
+    depth: s.depth,
+    level: round(H(s.h)),
+    valley: s.valleyHalfWidth,
+  }));
+
+  // ---- the ground
+  const ground = F.find('world.ground');
+  const offshoreSlope = ground ? num(read(F, ground, 'offshoreSlope', 'world.ground'), 'offshoreSlope') : 0.075;
+  const maxSeaDepth = ground ? num(read(F, ground, 'maxSeaDepth', 'world.ground'), 'maxSeaDepth') : 1200;
+  const SEA_MAX = 500; // Terrain's sea step holds depths to 500 m
+  if (maxSeaDepth > SEA_MAX)
+    note(`landfall: maxSeaDepth is ${maxSeaDepth} m, the sea step holds ${SEA_MAX} m: used ${SEA_MAX}`);
+  const beach = round((Math.atan(offshoreSlope) * 180) / Math.PI, 100);
+
+  // coast pins hold the land at sea level on the coast (the sea step cuts from the coast outward), by anchor, reach a third of its distance
+  const coastPins = coast.map((c) => ({
+    distance: c.distance,
+    angle: c.angle,
+    height: 0,
+    radius: Math.min(1500, Math.max(25, c.distance * 0.3)),
+  }));
   const pins = [
-    { distance: 0, angle: 0, height: H(GROUND_AT_EYE), radius: 12 },
-    ...controls.map((f) => place(f.where as Polar, { height: H((f.where as Polar).height as number), radius: 40 })),
-    ...peaks.map((f) => place(f.where as Polar, { height: H((f.where as Polar).height as number), radius: 900 })),
+    { distance: 0, angle: 0, height: round(H(groundAtEye)), radius: 12 },
+    ...controls.map((c) => ({ distance: c.distance, angle: c.angle, height: round(H(c.h)), radius: 40 })),
+    ...peaks.map((a) => ({ distance: a.p.distance, angle: a.p.angle, height: round(H(a.p.h)), radius: 1200 })),
+    ...coastPins,
   ];
+
+  // the mountains: Terrain's mountain character (scattered, blurred, curved, gullied, rounded; as the meadow's range) inside the alpine sector, the authored summits then pinned to their heights
+  const tallest = Math.max(...peaks.map((a) => H(a.p.h)), 0);
+  const mountains: Step[] = sector
+    ? [
+        {
+          op: 'union',
+          how: 'max',
+          softness: 0,
+          lands: [
+            [
+              { op: 'flat', level: 0 },
+              {
+                op: 'scatter',
+                seed: 4,
+                spacing: 2600,
+                evenness: 0.35,
+                how: 'max',
+                softness: 0.02,
+                with: [
+                  {
+                    op: 'cone',
+                    seed: 0,
+                    distance: [sector.near, sector.far],
+                    angle: [angleOf(sector.from), angleOf(sector.to)],
+                    radius: [1800, 3200],
+                    height: [0.55 * tallest, 1.05 * tallest],
+                  },
+                ],
+              },
+              { op: 'blur', radius: 120 },
+              { op: 'curve', power: 1.1, contrast: 1.1, height: tallest },
+              {
+                op: 'gullies',
+                seed: 0,
+                scale: 700,
+                octaves: 6,
+                gain: 0.5,
+                depth: 0.1 * tallest,
+                sharpness: 0.9,
+                branching: 0.6,
+                slope: 3,
+              },
+              { op: 'round', radius: 40, amount: 1 },
+              {
+                op: 'multiply',
+                strength: 1,
+                with: [
+                  {
+                    op: 'sector',
+                    from: angleOf(sector.from),
+                    to: angleOf(sector.to),
+                    near: sector.near,
+                    far: sector.far,
+                    softness: 600,
+                    height: 1,
+                  },
+                ],
+              },
+            ],
+          ],
+        },
+      ]
+    : [];
+  const rockLands: Step[][] = rocks.map((r) => [
+    {
+      op: 'cone',
+      distance: r.distance,
+      angle: r.angle,
+      radius: Math.max(0.3, r.width / 2),
+      height: Math.max(1, r.height),
+      material: 'rock',
+    },
+  ]);
+
   const land: Step[] = [
-    { op: 'flat', level: 12 },
-    ...(mountains.length ? [{ op: 'union', how: 'max', softness: 0, lands: mountains }] : []),
+    { op: 'flat', level: round(H(groundAtEye)) },
+    ...mountains,
     {
       op: 'union',
       how: 'sum',
@@ -73,17 +225,25 @@ export function compile(c: Checked, state: { time: number; date: string; lat: nu
           {
             op: 'multiply',
             strength: 1,
-            with: [[{ op: 'island', distance: 0, angle: 0, radius: 6000, falloff: 1, height: 1 }]],
+            with: [{ op: 'island', distance: 0, angle: 0, radius: 6000, falloff: 1, height: 1 }],
           },
         ],
       ],
     },
     { op: 'pin', points: pins, radius: 150 },
     ...(coast.length >= 2
-      ? [{ op: 'union', how: 'sum', softness: 0, lands: [[{ op: 'sea', points: coast, depth: 400, slope: 6 }]] }]
+      ? [
+          {
+            op: 'union',
+            how: 'sum',
+            softness: 0,
+            lands: [[{ op: 'sea', points: coast, depth: Math.min(SEA_MAX, maxSeaDepth), slope: beach }]],
+          },
+        ]
       : []),
     ...(course.length >= 2 ? [{ op: 'trench', points: course, width: 10, depth: 1, level: 0, valley: 30 }] : []),
-    // the ground's material: grass everywhere (the compile adds no condition the source does not write; the sea covers its own), rock on steep ground, snow high up
+    ...(rockLands.length ? [{ op: 'union', how: 'sum', softness: 0, lands: rockLands }] : []),
+    // the ground's material: grass everywhere, rock on steep ground, snow high up
     {
       op: 'replace',
       slope: 90,
@@ -109,13 +269,31 @@ export function compile(c: Checked, state: { time: number; date: string; lat: nu
       with: [[{ op: 'flat', level: 0, material: 'snow' }]],
     },
   ];
+
+  // ---- the ocean and the sky
+  const oc = F.find('world.ocean');
+  const oceanLevel = oc ? num(read(F, oc, 'level', 'world.ocean'), 'ocean.level') : seaLevel;
+  const sky = F.find('world.sky');
+  if (sky)
+    note(
+      "landfall: clearSky's horizonColor and zenithColor are not used yet: Terrain's sky is physical (the sun, the air), with no colours to set",
+    );
+  const meadow = F.find('world.meadow');
+  if (meadow) {
+    const hgt = rangeMid(read(F, meadow, 'height', 'world.meadow'), 'meadow.height');
+    note(
+      `landfall: the meadow's grass (height ${round(hgt * 100, 1)} cm, number ${num(read(F, meadow, 'number', 'world.meadow'), 'number')}) is Terrain's own grass for now: its heights and colour are not set from the scene`,
+    );
+  }
+  note("landfall: heights are on the eye datum without the earth's curvature (it drops 8 m at 10 km)");
+
   const raw = {
     version: 9,
     land,
-    sea: 0,
+    sea: round(H(oceanLevel)),
     flow: 0, // the river is a trench, not a followed path yet: no water runs along it (stage 3)
     surge: 0,
-    sky: {},
+    sky: { weather: { clouds: { cumulus: 0.12 }, windSpeed: 3, visibility: 300 } }, // the meadow's weather: the default's haze is what veiled the near hills
     place: { distance: 0, angle: 0 },
     view: { yaw: 0, pitch: 3 },
     when: { date: state.date, time: state.time, lat: state.lat },
@@ -125,6 +303,7 @@ export function compile(c: Checked, state: { time: number; date: string; lat: nu
   for (const n of made.notes) note(n);
   return {
     config: made.config as Config,
-    stats: `${coast.length} coast places, ${peaks.length} summits and crests, ${controls.length} relief controls, ${course.length} river sections`,
+    views: viewsOf(F),
+    stats: `${coast.length} coast places, ${peaks.length} summits, ${controls.length} relief controls, ${rocks.length} rocks, ${course.length} river sections`,
   };
 }
