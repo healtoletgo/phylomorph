@@ -153,7 +153,7 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
 
   // ---- the river
   const rc = F.find('world.river.course');
-  const rv = rc ? read(F, rc, 'space', 'world.river.course') : undefined;
+  const rv = rc ? read(F, rc, 'course', 'world.river.course') : undefined;
   const sections = rv?.t === 'space' && rv.s.kind === 'riverCourse' ? rv.s.sections : [];
   const reach = sections.map((s) => ({
     ...polarOf(s.x, s.y),

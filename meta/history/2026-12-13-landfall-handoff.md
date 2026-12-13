@@ -33,7 +33,7 @@ Read this first, then `meta/design/landfall.md` (the design, with Orin's review)
   - The coast trench now runs to −2 m (`COAST_LEVEL`), a beach through sea level, so the brown flats are gone.
   - The river water outside the iWave window is now its own ribbon (`uStrip` in land.vert.glsl, mesh.ts). The per-vertex lift was removed from the shared sea mesh. The ribbon needed `skirt = 0`.
   - Left over: a straight ribbon edge across the beach at the mouth, and `uRiv[24]` is a fixed limit (make it a texture).
-- **For Shawn:** rename `riverCourse`'s output `space` to `course` (Orin)? Not done; it is a language rename.
+- **Renamed (Shawn said yes):** `riverCourse`'s output `space` is now `course`. v8.form departs from v8-0.2.form there, and only there.
 - **Tests:** `tests/terrain-language.test.ts` fails. Its expected step list predates `pin`, `sector` and `trench`. The gate does not run it.
 - **Quotes:** 37e9347's "Mind is the forerunner of all things" is not Fronsdal's wording, and c318d14's and f4598ea's are unverified. They are pushed and not rewritten.
 

@@ -103,7 +103,7 @@ let v8 = world {
     }
 
     part river = riverForm {
-        where = course.space
+        where = course.course
         color = color(0.5375, 0.0625, 209.98°, 1)
         part course = riverCourse {
             // Ordered upstream to downstream. valleyHalfWidth is not full width.

@@ -66,7 +66,7 @@ Pure TypeScript in `src/phylomorph/landfall/form/`, with no GL. Tested in Node.
 
 ## The scene
 
-`src/phylomorph/landfall/v8.form` is `v8-0.2.form`, verbatim. Trees are out of this demo's drawing, not out of its source: the woodland form is declared and checked, its trees are not drawn, and its two rocks are drawn like every other rock.
+`src/phylomorph/landfall/v8.form` is `v8-0.2.form`, verbatim but for one rename (Shawn, 2026-12-13): `riverCourse`'s output `space` is `course`, the word `coastline` uses for the same meaning, so the river's `where` reads `course.course`. Trees are out of this demo's drawing, not out of its source: the woodland form is declared and checked, its trees are not drawn, and its two rocks are drawn like every other rock.
 
 ## The compiled world (the seam between language and pictures)
 
@@ -172,5 +172,5 @@ There is one drawing function, from a Space to overlay geometry, and every Space
   - The `filter` edge uses the grass's lowered predicate, not a TypeScript copy.
   - The dimension comes from the Space, not from a table of prototype kinds.
 - **Holes:** S3 waits on value provenance and the polar printer.
-- **Open for Shawn:** `riverCourse`'s output is called `space`, and `coastline` calls the same meaning `course`. Orin proposes renaming it to `course`. It is a language rename, so it is not made here.
+- **Renamed (Shawn, 2026-12-13):** `riverCourse`'s output `space` is now `course`, as `coastline`'s is.
 - **Review:** Orin, before the build (2026-12-13): build with changes. All four required changes are taken. The optional one (deselect on a lost path) is taken too.

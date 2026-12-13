@@ -173,7 +173,7 @@ export const CATALOG: Catalog[] = [
     ['riverSection'],
     {},
     {
-      space: {
+      course: {
         type: 'Space',
         doc: 'The ordered river sections (x east, y north, h water level).',
         compute: (f, ev) =>
