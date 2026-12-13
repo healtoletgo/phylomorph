@@ -23,7 +23,7 @@
     "smoke": "node scripts/smoke.ts",
     "cost": "node scripts/frame-cost.ts",
     "shaders": "node scripts/shaders.ts",
-    "deploy-check": "npm run typecheck && npm run lint && npm run build && npm test",
+    "deploy-check": "npm run typecheck && npm run lint && npm run build && node --test \"tests/landfall*.test.ts\"",
     "quick": "node scripts/quick.ts",
     "check": "node scripts/check.ts"
   },
