@@ -222,4 +222,5 @@
 | 2026-12-13 | builder | Landfall: Terrain's compass, time strip (time, date, journey) and tilt band wired in | 68,523 | 13 calls |
 | 2026-12-13 | builder | Landfall: shore shards gone (waves bounded by depth, per-fragment wet edge), grass limits evaluated through Forms.limits; rocks and saddle tried and reverted | 124,605 | 60 calls |
 | 2026-12-13 | builder | Landfall near water (window fades into Terrain's water, river level follows the ground) and saddle (a ridge from the summits to the saddle) | 119,498 | 45 calls |
-| 2026-12-13 | builder | Landfall rocks drawn (weathered meshes on the ground, stream rocks stop waves) and river mouth open to the sea | n/a | ~50 calls |
+| 2026-12-13 | builder | Landfall rocks drawn (weathered meshes on the ground, stream rocks stop waves) and river mouth open to the sea | 129,920 | 45 calls |
+| 2026-12-13 | builder | Landfall: river water along its whole course outside the near window; sky tint, grass stones, Source loop check | n/a | ~50 calls |

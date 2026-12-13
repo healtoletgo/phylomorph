@@ -4,6 +4,7 @@
 // Changed from the first terrain page: no planar mirror (the cube, plus the stars), haze and lightning as the land (haze.glsl).
 in vec2 vXZ;
 in float vA;
+in float vLvl; // the river's surface above the sea here (0: the sea or the window's)
 in vec3 vP;
 uniform sampler2D uStars; // the sky's stars as drawn this frame, at its target's pixels
 uniform vec4 uStarCam; // that target's camera: yaw, pitch, fov, aspect
@@ -177,6 +178,7 @@ void main() {
   float gust = windGustCoarse(xz, abs(fx) + abs(fy)); // the same gusts the meadow shows as sheen: cat's paws, patches of rougher water running downwind
   vec2 wperp = vec2(-wdir.y, wdir.x);
   float simLevel = 0.0; // the surface's height above the sea here (the simulation's: a river stands above it, where the mirror, in the sea's plane, is not its image)
+  float winShare = 0.0; // how much of the simulation's window this pixel is in
   float depth = max(-vA, 0.0); // how deep the water is here (the land's height under it, from the vertices: vA)
 
   if (uSimOn > 0.5) {
@@ -185,9 +187,16 @@ void main() {
     vec2 c = (xz - uSimWin.xy) / uSimWin.z;
     float share = smoothstep(0.02, 0.1, min(min(c.x, 1.0 - c.x), min(c.y, 1.0 - c.y)));
     float eta = simEta(xz, uSimWin.z / uSimWin.w, int(uSimWin.w));
+    winShare = share;
     simLevel = eta * share;
     depth = mix(depth, max(eta - vA, 0.0), share);
     if (share > 0.5 && eta - vA <= 0.0) discard; // the land stands above the surface here: the edge is the land's own contour, not the water mesh's triangles
+  }
+  if (vLvl > 0.05 && winShare < 0.5) { // the river away from the window: its water is the reach's width wide, at its level, as deep as the section says
+    vec4 rv = riverAt(xz);
+    if (rv.y > rv.z) discard;
+    depth = max(rv.w, 0.3);
+    simLevel = max(simLevel, vLvl);
   }
   // the wind's roughness
   float windy = smoothstep(0.0, 0.25, uWind);

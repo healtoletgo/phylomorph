@@ -33,7 +33,7 @@ export type Sources = {
   calm: Disc[];
   /** rocks standing in the river: the waves meet them as land */
   obstacles: Disc[];
-  river: { x: number; z: number; level: number; half: number; depth: number }[];
+  river: { x: number; z: number; level: number; half: number; w: number; depth: number }[];
 };
 export type Rock = { x: number; z: number; height: number; width: number; number: number };
 export type World = { config: unknown; stats: string; views: View[]; sources: Sources; rocks: Rock[] };
@@ -159,6 +159,7 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
         z: c.distance * Math.sin(a),
         level: c.level,
         half: c.width / 2 + 12,
+        w: c.width / 2,
         depth: c.depth,
       };
     }),

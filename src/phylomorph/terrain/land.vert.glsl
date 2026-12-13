@@ -38,6 +38,9 @@ out vec2 vXZ;
 out float vA; // the height above the sea: the land is not drawn where it is negative (the water covers it)
 out vec3 vP; // metres from the eye
 #ifdef WATER
+out float vLvl; // the river's surface above the sea here, away from the simulation's window (0: the sea)
+#endif
+#ifdef WATER
 uniform highp sampler2D uSim; // the water simulation's state (sim.ts): the surface's height above the sea, the velocities, the depth
 uniform vec4 uSimWin; // its window: the corner x, z, the side (metres) and the texels a side
 uniform float uSimOn;
@@ -71,7 +74,13 @@ void main() {
   // the sea is the same rings at its level, lowered by the same curve and raised by the long waves near the eye (waves.glsl): the water line moves
   float share, wet;
   float rise = simRise(vXZ, share, wet);
-  float h = uSea + mix(waterRise(vXZ, 0.035 * r, uSea - aH), rise, share);
+  float base = mix(waterRise(vXZ, 0.035 * r, uSea - aH), rise, share);
+  // away from the window the river's water stands at its sections' levels: where the land is above the sea, the nearest reach's level (the fragment keeps only what lies within the river's width)
+  float lift = 0.0;
+  if (uRivN >= 2 && aH > uSea) lift = riverAt(vXZ).x;
+  lift *= 1.0 - share;
+  vLvl = lift;
+  float h = uSea + (lift > 0.05 ? mix(base, lift, 1.0) : base);
   // (a dry texel keeps the level its water rests at, so the surface runs on under the bank as one smooth surface; the water's edge is cut per fragment, by the land: water.frag.glsl)
 #else
   float h = aH;

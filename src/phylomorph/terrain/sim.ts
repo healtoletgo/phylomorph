@@ -155,6 +155,8 @@ export function createSim(gl: WebGL2RenderingContext, levels: WebGLTexture[], te
   return {
     /** how far above the sea the simulation's water can stand (m): the sea's own simulation stays at it, to the waves */
     top: 0,
+    /** the river's course for the water away from the window (Landfall): n sections of x, z, level, half width, and their depths */
+    river: () => ({ n: 0, pts: new Float32Array(96), dep: new Float32Array(24) }),
     /** false: no simulation here (said once); the water draws its analytic waves */
     get ok() {
       return ok;

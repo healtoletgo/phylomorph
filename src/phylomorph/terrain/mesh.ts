@@ -14,6 +14,7 @@ import meadow from './meadow.glsl';
 import { MIRROR_MARGIN, MIRROR_UNIT } from './mirror.ts';
 import { note, problem } from './problems.ts';
 import resolved from './resolved.glsl';
+import riverGlsl from './river.glsl';
 import { createRocks, type Rock } from './rocks.ts';
 import { coursesOf } from './route.ts';
 import { FAR_FROM, shadeRes } from './shade.ts';
@@ -130,8 +131,8 @@ export function createMesh(
   );
   const wprog = program(
     gl,
-    header({ stage: 'vertex', water: true }) + hat + wind + waves + vert,
-    header({ stage: 'fragment', water: true }) + haze + basics + noise + stars + wind + waves + waterFrag,
+    header({ stage: 'vertex', water: true }) + hat + wind + waves + riverGlsl + vert,
+    header({ stage: 'fragment', water: true }) + haze + basics + noise + stars + wind + waves + riverGlsl + waterFrag,
     'water',
   );
   const uw = locations(gl, wprog);
@@ -467,6 +468,10 @@ export function createMesh(
       gl.uniform4fv(uw('uStarCam'), skyTex.starCam);
       gl.uniform4fv(uw('uMoon'), skyTex.moonLight);
       gl.uniform1f(uw('uWater'), waterS);
+      const rv = sim.river();
+      gl.uniform1i(uw('uRivN'), rv.n);
+      gl.uniform4fv(uw('uRiv[0]'), rv.pts);
+      gl.uniform1fv(uw('uRivD[0]'), rv.dep);
       gl.uniform4f(uw('uMirrorOn'), mirrorTex ? 1 : 0, MIRROR_MARGIN, mirrorTexel, 0);
       if (mirrorTex) {
         gl.activeTexture(gl.TEXTURE0 + MIRROR_UNIT);
