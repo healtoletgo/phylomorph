@@ -271,3 +271,4 @@
 | 2026-12-13 | orin | Round 5 design (meta/design/water-bands.md): flow baked beside level, variance-preserving ripple phases (no crossfade), simulated tiles per source cluster, discharge and tile as the new words | 85,285 | 13 calls |
 | 2026-12-13 | builder | Round 5 step 2 (simulated band) and the river mouth: tiles of 256^2 at 0.1 m in one atlas stepped at 120 Hz, flow-advected wave equation, walls and sponge; the bed falls at most 5% to the sea, discharge grows with width; 12.2 ms phone | 123,411 | 44 calls |
 | 2026-12-13 | builder | Round 5 step 3 (1c3d630): foam from the band slope and fast flow, its lace resolved by footprint, mean cover beyond; glints and caustics left as they were; 10.2 ms phone | 58,661 | 10 calls |
+| 2026-12-13 | builder | Engine round 6 (160a866): compile.ts as staged output graph, each catalog prototype lowers its own part (landfall/lower.ts), ~60 defaulted inputs; snapshot of v8.form unchanged | 125,986 | 37 calls |
