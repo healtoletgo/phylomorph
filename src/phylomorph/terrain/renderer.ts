@@ -161,6 +161,7 @@ export function createRenderer(
   let mirrorOn = true; // the water's mirror is made (a read for checks switches it off: its cost is the frame's with it less the frame's without)
   let seaShows = true; // the water is above some of the land: it ripples
   let svKey = '';
+  let previewed = false; // the levels were last baked as a preview
   let sv: ReturnType<typeof levels.survey> | null = null;
 
   const sunKey = () => `${frame.light.dir.map((x) => x.toFixed(4))}`;
@@ -188,11 +189,12 @@ export function createRenderer(
   };
 
   /** a new world: survey, then the eye, then the stack (levels round the eye, the mesh baked from them); a place is a world, so moving is a new one */
-  const world = (config: Config) => {
+  const world = (config: Config, preview = false) => {
     const sea = config.sea;
     const { seeded: land, key: k } = landOf(config);
     const routed = resolveRoutes(land, (l, ext) => levels.survey(compileLand(l), ext)); // before the survey: the courses of the paths that follow low ground
-    if (!sv || k !== svKey) {
+    if (!sv || (k !== svKey && !preview)) {
+      // a preview keeps the last survey (the landmarks and the eye's ground are read from it): the exact one comes with the exact bake
       sv = levels.survey(compileLand(land), MAP_M);
       svKey = k;
     }
@@ -205,7 +207,7 @@ export function createRenderer(
     if (routed.found)
       notes.push(`routes: ${routed.found} course${routed.found === 1 ? '' : 's'} found in ${routed.ms.toFixed(0)} ms`);
     grassOn = JSON.stringify(land).includes('"material":"grass"');
-    notes.push(...levels.bake(compileLand(land), [at.x, at.z]).notes); // the bake's notes are the survey's, and the levels' own
+    notes.push(...levels.bake(compileLand(land), [at.x, at.z], { preview }).notes); // the bake's notes are the survey's, and the levels' own
     if (at.name === 'peak') {
       // the drawn summit: the highest texel of the finest level within ~30 m, now that the levels are baked round the peak
       const pts: [number, number][] = [];
@@ -218,7 +220,7 @@ export function createRenderer(
       [at.x, at.z] = pts[j] as [number, number];
       const top = landmarks.find((p) => p.label === 'peak');
       if (top) [top.x, top.z] = [at.x, at.z];
-      levels.bake(compileLand(land), [at.x, at.z]);
+      levels.bake(compileLand(land), [at.x, at.z], { preview });
     }
     const stops = [{ label: 'centre', x: 0, z: 0 }, ...landmarks, { label: 'above', x: 0, z: 0 }];
     // the ground the eye clears: the highest point within 12 m of it (on a steep slope the rising ground ahead would otherwise pass the eye)
@@ -377,7 +379,9 @@ export function createRenderer(
   const swaying = () => grassOn && grass.invocations > 0; // the last frame drew blades: they move in the wind every frame (at the drift rate they would stutter)
 
   /** keeps the last config and records what changed against it */
-  const setConfig = (config: Config): Part[] => {
+  /** `preview`: the wide levels are baked coarser (a drag's rebuild); the next call without it bakes them exactly, even if the land is the same */
+  const setConfig = (config: Config, opts?: { preview?: boolean }): Part[] => {
+    const preview = opts?.preview === true;
     // parts differ by reference or by value (the page makes a new object only for what it changes), never by text
     const l = last;
     const key = landOf(config).key;
@@ -406,7 +410,9 @@ export function createRenderer(
     if (changed.includes('sky') || changed.includes('time') || last.seed !== prevSeed) applySky(); // the seed's sky streams too
     if (changed.includes('journey') && !changed.includes('sky') && !changed.includes('time'))
       sky.setJourney(config.journey);
-    if (changed.includes('land') || changed.includes('place')) world(config);
+    const exact = !preview && previewed;
+    previewed = preview;
+    if (changed.includes('land') || changed.includes('place') || exact) world(config, preview);
     else if (changed.includes('time')) relight();
     dirty = true; // the page loop draws it, once, in its next frame
     return changed;

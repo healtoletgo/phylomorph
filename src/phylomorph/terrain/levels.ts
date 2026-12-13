@@ -16,6 +16,8 @@ const NEAR = [
   { ext: 31.25, res: 512 },
 ];
 export const FINE = NEAR.length;
+/** the size a wide level is baked at for a preview */
+const PREVIEW_RES = 256;
 const WIDE = [
   { ext: 1000, res: 1024 },
   { ext: 2000, res: TOUCH ? 512 : 1024 },
@@ -330,6 +332,7 @@ void main() {
     return e;
   };
   /** the whole land over `ext` metres at `r` squared centred on `at`, into `fb`: the passes in order, each over the frame widened by what the filters look aside (a margin of real land) */
+  const previews = new Map<number, WebGLFramebuffer>();
   const pass = (fb: WebGLFramebuffer, r: number, ext: number, at: [number, number]) => {
     const texel = ext / r;
     const want = Math.ceil(reach / texel) + (reach > 0 ? 6 : 0);
@@ -370,6 +373,33 @@ void main() {
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     });
     for (const e of used) pool.get(rp)?.push(e);
+  };
+  /** a preview of a wide level (opts.preview of bake): the land baked at PREVIEW_RES squared and copied up to the level's own size, nearest, so everything that reads the level reads it as before, coarser; a later bake without the option makes it exact */
+  const previewPass = (k: number, at: [number, number]) => {
+    const { ext, res } = LEVELS[k] as (typeof LEVELS)[number];
+    let p = previews.get(PREVIEW_RES);
+    if (!p) {
+      p = made(gl.createFramebuffer(), 'framebuffer');
+      gl.bindFramebuffer(gl.FRAMEBUFFER, p);
+      const t = made(gl.createTexture(), 'texture');
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R32F, PREVIEW_RES, PREVIEW_RES);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, reliefOf(PREVIEW_RES), 0);
+      gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+      complete(gl, 'levels (preview)');
+      previews.set(PREVIEW_RES, p);
+    }
+    pass(p, PREVIEW_RES, ext, at);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, p);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, fbs[k] as WebGLFramebuffer);
+    for (const a of [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]) {
+      gl.readBuffer(a);
+      gl.drawBuffers([0, 1].map((i) => (gl.COLOR_ATTACHMENT0 + i === a ? a : gl.NONE)));
+      gl.blitFramebuffer(0, 0, PREVIEW_RES, PREVIEW_RES, 0, 0, res, res, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    }
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   };
   /** a fine level (index < FINE): the level above, read at this level's texels, plus the tail's octaves that this footprint shows and the one above did not; the level above is baked already */
   const finePass = (k: number, at: [number, number]) => {
@@ -430,7 +460,7 @@ void main() {
       return { notes: [...u.notes, ...levelNotes()], h, res: SURVEY, ext };
     },
     /** bakes every level for this land round `at` (the eye); recompiles only when the land's structure changed. One wait at the end, so the mark is the whole stack's true time. */
-    bake(land: Compiled, at: [number, number]): { notes: string[]; recompiled: boolean } {
+    bake(land: Compiled, at: [number, number], opts?: { preview?: boolean }): { notes: string[]; recompiled: boolean } {
       const u = use(land);
       if (!runs.length) return u;
       org = at;
@@ -438,6 +468,7 @@ void main() {
         const { ext, res } = LEVELS[k] as (typeof LEVELS)[number];
         if (k < FINE)
           finePass(k, at); // coarse to fine: each fine level reads the one above it
+        else if (opts?.preview && res > PREVIEW_RES) previewPass(k, at);
         else pass(fbs[k] as WebGLFramebuffer, res, ext, at);
         toMaterial(k); // each level's relief goes to the material before the next finer reads it
       }

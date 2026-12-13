@@ -63,11 +63,11 @@ let onSelect = () => {};
 let targets: Map<string, [number, number, number][][]> | null = null;
 const said = new Set<string>();
 let world: World;
-const build = (c: Forms) => {
+const build = (c: Forms, coarse = false) => {
   world = compile(c, WHEN);
   iwave.setScene(world.sources);
   r.setRocks(world.rocks);
-  const changed = r.setConfig({ ...(world.config as object), ...WHEN } as never);
+  const changed = r.setConfig({ ...(world.config as object), ...WHEN } as never, { preview: coarse });
   if (changed.length) note(`landfall: the world was rebuilt (${world.stats})`);
   targets = null;
   reselect();
@@ -165,7 +165,6 @@ type Drag = {
   said: string; // the failing check last reported, so a drag says it once
   at: number; // when it was
   timer: number;
-  slow: boolean; // one rebuild took over 100 ms: the preview waits for the release
 };
 let slowSaid = false;
 const textOf = (d: Drag) => edit(d.source0, d.h.span, moved(d.h, d.delta[0], d.delta[1]));
@@ -186,15 +185,14 @@ function preview(d: Drag): boolean {
   const t0 = performance.now();
   source = text;
   good = c.forms;
-  build(c.forms);
+  build(c.forms, true);
   d.shown = text;
   d.at = performance.now();
-  if (d.at - t0 > 100 && !d.slow) {
-    d.slow = true;
+  if (d.at - t0 > 100) {
     if (!slowSaid) {
       slowSaid = true;
       note(
-        `landfall: one rebuild took ${Math.round(d.at - t0)} ms, over the 100 ms budget, so a drag shows its result on release`,
+        `landfall: one rebuild took ${Math.round(d.at - t0)} ms, over the 100 ms budget, so a drag previews slower than live`,
       );
     }
   }
@@ -202,7 +200,6 @@ function preview(d: Drag): boolean {
 }
 function moveDrag(d: Drag, east: number, north: number) {
   d.delta = [east, north];
-  if (d.slow) return;
   const wait = 100 - (performance.now() - d.at);
   if (wait <= 0) preview(d);
   else if (!d.timer) d.timer = window.setTimeout(() => preview(d), wait);
@@ -261,7 +258,6 @@ const beginDrag = (x: (typeof handles)[number], start: [number, number] | null):
     said: '',
     at: 0,
     timer: 0,
-    slow: false,
   };
   r.hold(true);
   return drag;
