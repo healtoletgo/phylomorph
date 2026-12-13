@@ -97,6 +97,7 @@ Coordinates: the language is x east, y north, z up. Terrain's frame is Y up with
   - Its bed comes from the same compiled land (water/land.ts already compiles Terrain land).
   - `rapids`, `calm` and `wakes` drive its sources and its obstructions.
   - This is the largest refactor, so it gets its own brief.
+  - Shawn, 2026-12-13: any third-party code may be rewritten, ported or forked, "iWave specifically, but go nuts". So stage 4 rewrites iWave for Landfall's frame instead of adapting water/engine.ts. It may depart from Tessendorf's paper (kernel, grid, reach) wherever the look or speed calls for it, and records each departure in meta/papers.md.
 - **Stage 5, rocks:** weathered rocks at their positions on the ground surface. They are obstructions to the near water.
 
 ## Review
