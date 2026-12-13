@@ -25,6 +25,7 @@ test('dim of a polar literal counts its bounded, non-degenerate intervals', () =
   assert.equal(dim(sector), 2);
   assert.equal(dim(volume), 3);
   assert.equal(dim({ kind: 'ellipticColumn', center: point, rx: 10, ry: 15 }), 2); // no elevation range: its footprint
+  assert.equal(dim({ kind: 'ellipticColumn', center: polar([10, 10], [5, 5], [0, 20]), rx: 10, ry: 15 }), 3); // a bounded elevation range: a volume
 });
 
 test('dim of each other kind of Space', () => {

@@ -445,7 +445,7 @@ export function createMesh(
     },
     /** one rock as a mask (the overlay's outline): into the bound target */
     drawRockMask(index: number, skyTex: SkyTextures) {
-      rocks.draw(centre, skyTex, AMB, index);
+      rocks.drawMask(centre, skyTex, AMB, index);
     },
     /** the rocks the land stands (Terrain's x, z; metres): drawn after the land, on its ground */
     setRocks(list: Rock[]) {

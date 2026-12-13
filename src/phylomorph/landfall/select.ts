@@ -19,8 +19,10 @@ export function dim(s: SpaceNode): number {
     case 'course':
     case 'riverCourse':
       return 1;
-    case 'ellipticColumn': // vertical and with no elevation range of its own: its footprint
-      return 2;
+    case 'ellipticColumn': // its footprint (2), or a volume when its centre has a bounded elevation range
+      return (
+        2 + (s.center.kind === 'polar' && s.center.elevation && s.center.elevation.lo !== s.center.elevation.hi ? 1 : 0)
+      );
     case 'union':
       return Math.max(0, ...s.parts.map(dim));
     case 'intersect':
@@ -130,11 +132,9 @@ function primitives(s: SpaceNode, ctx: Ctx, unsupported: Set<string>): Prim[] {
         for (const p of n.parts) walk(p);
         break;
       case 'intersect': {
-        // the intersection is drawn by its smallest part; a column in it shows as its footprint (a fence), and a surface that only narrows it is not drawn
+        // the intersection is drawn by its smallest parts
         const k = dim(n);
-        const shapes = n.parts.filter((x) => dim(x) === k || x.kind === 'ellipticColumn');
-        const drawn = shapes.filter((x) => !['surface', 'channel', 'meanSurface'].includes(x.kind));
-        for (const p of drawn.length ? drawn : shapes) walk(p);
+        for (const p of n.parts.filter((x) => dim(x) === k)) walk(p);
         break;
       }
       case 'expand':
@@ -145,7 +145,11 @@ function primitives(s: SpaceNode, ctx: Ctx, unsupported: Set<string>): Prim[] {
         no('a filter (its edge on the ground)');
         break;
       case 'ellipticColumn': {
-        // a column has no elevation range, so it is its footprint, a fence
+        if (dim(n) === 3) {
+          no('an elliptic column with an elevation range (a cage)');
+          break;
+        }
+        // a column without an elevation range is its footprint, a fence
         const c = n.center.kind === 'polar' && dim(n.center) === 0 ? n.center : undefined;
         if (!c?.bearing || !c.distance) {
           no('an elliptic column whose centre is not a place');

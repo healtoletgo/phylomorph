@@ -4,7 +4,7 @@ import { FRAME_GLSL } from './frame.ts';
 import { locations, program } from './gl.ts';
 import haze from './haze.glsl';
 import { materialColours } from './materials.ts';
-import { problem } from './problems.ts';
+import { note, problem } from './problems.ts';
 
 /** a rock: where (Terrain's x, z), how high and wide it stands (metres), and its one number (any real; the shape follows from it) */
 export type Rock = { x: number; z: number; height: number; width: number; number: number };
@@ -184,6 +184,38 @@ export function createRocks(gl: WebGL2RenderingContext, textures: WebGLTexture[]
   let n = 0;
   const a = new Float32Array(MAX_ROCKS * 4);
   const b = new Float32Array(MAX_ROCKS * 4);
+  const render = (
+    centre: [number, number],
+    skyTex: { ambient: WebGLTexture },
+    amb: number,
+    first: number,
+    count: number,
+    mask: number,
+  ) => {
+    gl.useProgram(prog);
+    gl.bindVertexArray(vao);
+    textures.forEach((t, k) => {
+      gl.activeTexture(gl.TEXTURE0 + k);
+      gl.bindTexture(gl.TEXTURE_2D, t);
+    });
+    gl.activeTexture(gl.TEXTURE0 + amb);
+    gl.bindTexture(gl.TEXTURE_2D, skyTex.ambient);
+    gl.uniform1i(u('uAmb'), amb);
+    gl.uniform1i(u('uCube'), amb + 1);
+    gl.uniform2f(u('uOrg'), centre[0], centre[1]);
+    gl.uniform3fv(u('uMats[0]'), materialColours());
+    gl.uniform4fv(u('uA[0]'), a.subarray(0, n * 4));
+    gl.uniform4fv(u('uB[0]'), b.subarray(0, n * 4));
+    gl.disable(gl.BLEND);
+    gl.disable(gl.CULL_FACE);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.depthMask(true);
+    gl.uniform1i(u('uFirst'), first);
+    gl.uniform1i(u('uMask'), mask);
+    gl.drawElementsInstanced(gl.TRIANGLES, ico.tris.length, gl.UNSIGNED_SHORT, 0, count);
+    gl.bindVertexArray(null);
+  };
   return {
     set(rocks: Rock[]) {
       if (rocks.length > MAX_ROCKS) problem(`rocks: ${rocks.length} rocks, only the first ${MAX_ROCKS} are drawn`);
@@ -201,32 +233,18 @@ export function createRocks(gl: WebGL2RenderingContext, textures: WebGLTexture[]
         );
       });
     },
-    /** draws the rocks (or, with `only`, that one rock as a mask) into the bound target (depth-tested with the land); the caller rebinds the units 0..NL-1 after */
-    draw(centre: [number, number], skyTex: { ambient: WebGLTexture }, amb: number, only?: number) {
-      if (n === 0 || (only !== undefined && only >= n)) return;
-      gl.useProgram(prog);
-      gl.bindVertexArray(vao);
-      textures.forEach((t, k) => {
-        gl.activeTexture(gl.TEXTURE0 + k);
-        gl.bindTexture(gl.TEXTURE_2D, t);
-      });
-      gl.activeTexture(gl.TEXTURE0 + amb);
-      gl.bindTexture(gl.TEXTURE_2D, skyTex.ambient);
-      gl.uniform1i(u('uAmb'), amb);
-      gl.uniform1i(u('uCube'), amb + 1);
-      gl.uniform2f(u('uOrg'), centre[0], centre[1]);
-      gl.uniform3fv(u('uMats[0]'), materialColours());
-      gl.uniform4fv(u('uA[0]'), a.subarray(0, n * 4));
-      gl.uniform4fv(u('uB[0]'), b.subarray(0, n * 4));
-      gl.disable(gl.BLEND);
-      gl.disable(gl.CULL_FACE);
-      gl.enable(gl.DEPTH_TEST);
-      gl.depthFunc(gl.LEQUAL);
-      gl.depthMask(true);
-      gl.uniform1i(u('uFirst'), only ?? 0);
-      gl.uniform1i(u('uMask'), only === undefined ? 0 : 1);
-      gl.drawElementsInstanced(gl.TRIANGLES, ico.tris.length, gl.UNSIGNED_SHORT, 0, only === undefined ? n : 1);
-      gl.bindVertexArray(null);
+    /** draws the rocks into the bound target (depth-tested with the land); the caller rebinds the units 0..NL-1 after */
+    draw(centre: [number, number], skyTex: { ambient: WebGLTexture }, amb: number) {
+      if (n === 0) return;
+      render(centre, skyTex, amb, 0, n, 0);
+    },
+    /** one rock as a mask (the overlay's outline) into the bound target */
+    drawMask(centre: [number, number], skyTex: { ambient: WebGLTexture }, amb: number, index: number) {
+      if (index < 0 || index >= n) {
+        note(`rocks: no mask for rock ${index}: ${n} rocks are drawn (at most ${MAX_ROCKS})`);
+        return;
+      }
+      render(centre, skyTex, amb, index, 1, 1);
     },
   };
 }
