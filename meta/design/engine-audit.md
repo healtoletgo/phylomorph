@@ -154,6 +154,8 @@ Refactor the engine in place; rewrite the seam.
    - Stable ids.
    - The sea's height written once.
    - Catalog drawn and not-yet marks, so the checker warns.
+
+   *Built (2026-12-13):* forms are found by catalog kind (`single` kinds, a second one is the `too-many` diagnostic), the rapids' and calm's discs are read from their own `where`, the river's rocks from `riverForm.wakeObstacles`; the ocean's `level` defaults to the world's `seaLevel` (`sea-level-differs` when both are written and differ); each catalog prototype and input says `drawn: false` and the checker warns `not-drawn`. **Still open: stable ids.** A rock takes its shape from its `number` input when written, otherwise from a hash of its path, so renaming or moving an unnumbered rock still reshapes it until persistent ids exist (landfall.md: ids wait).
 3. **Band as the engine's one type.** Land octaves, water waves, ripples and the governor knobs through it; one word for roughness.
 4. **Stores with a procedural tail at every distance:** maximum zoom is correct for the land. Grass reach by footprint.
 5. **Water as level plus bands** (question 2): static `flow`, ripple bands, a local simulated band at the sources; the horizon simulation removed.

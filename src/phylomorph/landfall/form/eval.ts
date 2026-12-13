@@ -88,6 +88,8 @@ export class Evaluator {
   private stack: Cell[] = [];
   private seen = new Set<string>();
   rootName = 'form';
+  /** the scene's root form, once run */
+  root: Form | null = null;
 
   constructor() {
     for (const c of [ROOT, ...CATALOG]) this.top.vars.set(c.name, () => ({ t: 'form', f: new Form(c, [], ZERO) }));
@@ -189,10 +191,23 @@ export class Evaluator {
     const root = v.f.path === null ? v.f : this.clone(v.f);
     root.path = root.native.name !== 'form' ? root.native.name : (lastForm ?? 'form');
     this.rootName = root.path;
+    this.root = root;
     return root;
   }
 
   // Force everything an instance reachable from the root has, so every mistake is reported.
+  /** the world's sea level: the default of an ocean's level */
+  rootSeaLevel(): Value {
+    if (this.root?.native.name !== 'world')
+      fail(
+        'unbound-input',
+        this.root?.span ?? ZERO,
+        'An ocean has no level to default to: the scene is not a world.',
+        'Write level = ... in the ocean, or make the scene a world with a seaLevel.',
+      );
+    return this.input(this.root, 'seaLevel');
+  }
+
   validate(root: Form, doc: Doc) {
     for (const l of doc.lets) {
       this.guard(() => {
@@ -205,6 +220,69 @@ export class Evaluator {
       if (!st) return;
       for (const n of st.inputs.keys()) this.guard(() => this.input(f, n));
       for (const n of [...st.outputs.keys()]) this.guard(() => this.output(f, n));
+    });
+    this.guard(() => this.checkAgainstDrawing(root));
+  }
+
+  // What the drawing reads, checked in the language: one form of a kind the drawing reads one of, one sea height, and the members nothing draws yet.
+  private checkAgainstDrawing(root: Form) {
+    const first = new Map<string, Form>();
+    const said = new Set<string>();
+    this.walk(root, (f) => {
+      const c = f.native;
+      if (c.single) {
+        const one = first.get(c.name);
+        if (!one) first.set(c.name, f);
+        else
+          this.report(
+            diag(
+              'too-many',
+              f.span,
+              `The scene has two ${c.name} forms ("${one.name}" and "${f.name}"): the drawing reads exactly one.`,
+              `Keep one ${c.name} and remove or change the other.`,
+            ),
+          );
+      }
+      if (c.drawn === false && !said.has(c.name)) {
+        said.add(c.name);
+        this.report(
+          diag(
+            'not-drawn',
+            f.span,
+            `${c.name} (${f.name}) is checked but not drawn yet.`,
+            'It has no effect on the picture in this version.',
+          ),
+        );
+      }
+      const st = this.structureOf(f);
+      for (const [n, spec] of Object.entries(c.inputs)) {
+        const ov = st.overrides.get(n);
+        const key = `${c.name}.${n}`;
+        if (spec.drawn === false && ov && !said.has(key)) {
+          said.add(key);
+          this.report(
+            diag(
+              'not-drawn',
+              ov.expr.span,
+              `${key} (written in ${f.name}) is checked but not drawn yet.`,
+              'It has no effect on the picture in this version.',
+            ),
+          );
+        }
+      }
+      if (c.name === 'oceanForm' && st.overrides.has('level') && root.native.name === 'world') {
+        const lv = this.input(f, 'level');
+        const sea = this.input(root, 'seaLevel');
+        if (lv.t === 'q' && sea.t === 'q' && Math.abs(lv.v - sea.v) > 1e-9)
+          this.report(
+            diag(
+              'sea-level-differs',
+              (st.overrides.get('level') as { expr: { span: Span } }).expr.span,
+              `The ocean's level (${lv.v} m) differs from the world's seaLevel (${sea.v} m).`,
+              "The sea has one height: write it once as the world's seaLevel and leave the ocean's level out.",
+            ),
+          );
+      }
     });
   }
 
@@ -379,6 +457,8 @@ export class Evaluator {
           `Write ${name} = ... in the body of ${f.name}.`,
         );
       else v = { t: 'unset' };
+      // an optional input a native prototype leaves unset (its default is `unset`) is not a type mistake
+      if (v.t === 'unset' && decl.nativeDefault) return v;
       this.checkType(v, decl.type, span, `Input "${name}" of ${f.name}`);
       return v;
     });

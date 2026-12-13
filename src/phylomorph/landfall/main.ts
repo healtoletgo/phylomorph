@@ -506,7 +506,7 @@ const sourceBox = (() => {
     flag.textContent = stale ? 'Stale: the world drawn is the last valid text' : '';
     out.replaceChildren(
       ...c.diagnostics.map((d) => {
-        const p = el('div', 'diag');
+        const p = el('div', d.severity === 'warning' ? 'diag warn' : 'diag');
         const b = el('b', '', `${d.span.line}:${d.span.col} ${d.code}`);
         p.append(b, ` ${d.message}\n  ${d.help}`);
         return p;

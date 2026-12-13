@@ -10,6 +10,8 @@ export interface InputSpec {
   required?: boolean;
   default?: (f: Form, ev: Evaluator) => Value;
   doc: string;
+  /** false: the form language accepts it and nothing draws it yet (the checker warns when a source writes it) */
+  drawn?: false;
 }
 export interface OutputSpec {
   type: string;
@@ -20,6 +22,10 @@ export interface Catalog {
   name: string;
   doc: string;
   accepts: string[] | null; // names of prototypes accepted as parts; null = any
+  /** true: the drawing reads exactly one form of this prototype, so a scene with two is a mistake the checker names */
+  single?: true;
+  /** false: the prototype is accepted and nothing draws it yet (the checker warns when a source uses it) */
+  drawn?: false;
   inputs: Record<string, InputSpec>;
   outputs: Record<string, OutputSpec>;
 }
@@ -32,15 +38,23 @@ const entry = (
   accepts: string[] | null,
   inputs: Record<string, InputSpec>,
   outputs: Record<string, OutputSpec> = {},
+  flags: { single?: true; drawn?: false } = {},
 ): Catalog => ({
   name,
   doc,
   accepts,
   inputs,
   outputs,
+  ...flags,
 });
-const leaf = (name: string, doc: string, extra: Record<string, InputSpec> = {}) =>
-  entry(name, doc, [], { where: WHERE, ...extra });
+const NOT_DRAWN = { drawn: false } as const;
+const SINGLE = { single: true } as const;
+const leaf = (
+  name: string,
+  doc: string,
+  extra: Record<string, InputSpec> = {},
+  flags: { single?: true; drawn?: false } = {},
+) => entry(name, doc, [], { where: WHERE, ...extra }, {}, flags);
 
 function pointPart(ev: Evaluator, f: Form, owner: string) {
   const w = ev.input(f, 'where');
@@ -66,13 +80,20 @@ export const CATALOG: Catalog[] = [
       where: WHERE,
       groundAtEye: req('Length', 'Supporting ground at the Eye, in the eye datum.'),
       seaLevel: req('Length', 'Sea level in the eye datum.'),
-      curvatureRadius: { type: 'Length', default: () => q(6371000, 'length'), doc: 'Radius of the reference surface.' },
+      curvatureRadius: {
+        type: 'Length',
+        default: () => q(6371000, 'length'),
+        doc: 'Radius of the reference surface.',
+        ...NOT_DRAWN,
+      },
       views: {
         type: 'List',
         default: () => ({ t: 'list', items: [] }),
         doc: 'Eye orientations: pan, tilt, fov. Never move the Eye.',
       },
     },
+    {},
+    SINGLE,
   ),
   entry(
     'coastline',
@@ -93,6 +114,7 @@ export const CATALOG: Catalog[] = [
           }),
       },
     },
+    SINGLE,
   ),
   leaf('anchor', 'One point on a coast.'),
   entry(
@@ -101,9 +123,9 @@ export const CATALOG: Catalog[] = [
     ['alpineRange', 'rollingHills', 'rockyHeadland', 'weatheredRock'],
     {
       where: WHERE,
-      shoreline: req('Space', 'The coast course.'),
-      channel: req('Space', 'The river channel.'),
-      centralElevation: req('Length', 'Ground height at the Eye.'),
+      shoreline: { ...req('Space', 'The coast course.'), ...NOT_DRAWN },
+      channel: { ...req('Space', 'The river channel.'), ...NOT_DRAWN },
+      centralElevation: { ...req('Length', 'Ground height at the Eye.'), ...NOT_DRAWN },
       offshoreSlope: req('Number', 'Seabed slope offshore.'),
       maxSeaDepth: req('Length', 'Deepest sea.'),
     },
@@ -114,12 +136,15 @@ export const CATALOG: Catalog[] = [
         compute: (f) => space({ kind: 'surface', owner: f.name }),
       },
     },
+    SINGLE,
   ),
   entry(
     'alpineRange',
     'Mountains in a sector.',
     ['mountainSaddle', 'pointedSummit', 'layeredRidge', 'mountainSummit'],
     { where: WHERE },
+    {},
+    SINGLE,
   ),
   leaf('mountainSaddle', 'A pass between summits, at an authored height.'),
   leaf('pointedSummit', 'A pointed summit at an authored height.'),
@@ -134,14 +159,22 @@ export const CATALOG: Catalog[] = [
   leaf('elevationControl', 'A sparse height constraint on relief.'),
   leaf('hillCrest', 'A hill crest at an authored height.'),
   entry('rockyHeadland', 'A rocky headland.', ['hillCrest', 'weatheredRock'], { where: WHERE }),
-  leaf('weatheredRock', 'One rock.', { height: req('Length', 'Height.'), width: req('Length', 'Width.') }),
+  leaf('weatheredRock', 'One rock.', {
+    height: req('Length', 'Height.'),
+    width: req('Length', 'Width.'),
+    number: {
+      type: 'Number',
+      default: () => ({ t: 'unset' }),
+      doc: "The one number of this procedural thing, which fixes its shape. Unwritten, the shape follows the rock's path (renaming a part reshapes it until parts have ids).",
+    },
+  }),
   entry(
     'riverForm',
     'A river: course, water, wake rocks.',
     ['riverCourse', 'weatheredRock', 'turbulentWater', 'stillness', 'rockWakes'],
     {
       where: WHERE,
-      color: req('Color', 'Water colour.'),
+      color: { ...req('Color', 'Water colour.'), ...NOT_DRAWN },
     },
     {
       channel: {
@@ -208,6 +241,7 @@ export const CATALOG: Catalog[] = [
           }),
       },
     },
+    SINGLE,
   ),
   leaf('riverSection', 'A cross-section of the river.', {
     width: req('Length', 'Full water width.'),
@@ -216,21 +250,43 @@ export const CATALOG: Catalog[] = [
   }),
   leaf('turbulentWater', 'Fast, broken water.'),
   leaf('stillness', 'Calm water.'),
-  leaf('rockWakes', 'Wakes behind obstacles.', { obstacles: req('List', 'The rocks that make wakes.') }),
-  leaf('grass', 'Continuous grass.', {
-    height: req('Spec<Length>', 'Blade height.'),
-    tuftWidth: req('Spec<Length>', 'Tuft width.'),
-    color: req('Color', 'Colour.'),
-    number: req('Number', 'The one number of this procedural thing.'),
-  }),
-  leaf('oceanForm', 'The ocean.', { level: req('Length', 'Sea level.'), color: req('Color', 'Colour.') }),
-  leaf('clearSky', 'A clear sky.', {
-    horizonColor: req('Color', 'Colour at the horizon.'),
-    zenithColor: req('Color', 'Colour overhead.'),
-  }),
+  leaf('rockWakes', 'Wakes behind obstacles.', { obstacles: req('List', 'The rocks that make wakes.') }, NOT_DRAWN),
+  leaf(
+    'grass',
+    'Continuous grass.',
+    {
+      height: req('Spec<Length>', 'Blade height.'),
+      tuftWidth: { ...req('Spec<Length>', 'Tuft width.'), ...NOT_DRAWN },
+      color: { ...req('Color', 'Colour.'), ...NOT_DRAWN },
+      number: req('Number', 'The one number of this procedural thing.'),
+    },
+    SINGLE,
+  ),
+  leaf(
+    'oceanForm',
+    'The ocean.',
+    {
+      level: {
+        type: 'Length',
+        default: (_f, ev) => ev.rootSeaLevel(),
+        doc: "Sea level; the world's seaLevel when unwritten (writing a different one is a mistake the checker names).",
+      },
+      color: { ...req('Color', 'Colour.'), ...NOT_DRAWN },
+    },
+    SINGLE,
+  ),
+  leaf(
+    'clearSky',
+    'A clear sky.',
+    {
+      horizonColor: { ...req('Color', 'Colour at the horizon.'), ...NOT_DRAWN },
+      zenithColor: { ...req('Color', 'Colour overhead.'), ...NOT_DRAWN },
+    },
+    SINGLE,
+  ),
   entry(
     'woodlandForm',
-    'Woodland: generated patches and particular trees (not drawn in this version).',
+    'Woodland: generated patches and particular trees (not drawn yet).',
     ['woodlandPatch', 'pine', 'deciduousTree', 'weatheredRock'],
     {
       where: WHERE,
@@ -243,21 +299,38 @@ export const CATALOG: Catalog[] = [
         doc: 'Where generated trees may stand.',
       },
     },
+    {},
+    NOT_DRAWN,
   ),
-  leaf('woodlandPatch', 'A patch of generated trees.', {
-    spacing: req('Length', 'Spacing.'),
-    height: req('Spec<Length>', 'Tree height.'),
-  }),
-  leaf('pine', 'One pine.', {
-    height: req('Length', 'Height.'),
-    crownWidth: req('Length', 'Crown width.'),
-    crownBase: req('Length', 'Crown base above ground.'),
-  }),
-  leaf('deciduousTree', 'One deciduous tree.', {
-    height: req('Length', 'Height.'),
-    crownWidth: req('Length', 'Crown width.'),
-    crownBase: req('Length', 'Crown base above ground.'),
-  }),
+  leaf(
+    'woodlandPatch',
+    'A patch of generated trees.',
+    {
+      spacing: req('Length', 'Spacing.'),
+      height: req('Spec<Length>', 'Tree height.'),
+    },
+    NOT_DRAWN,
+  ),
+  leaf(
+    'pine',
+    'One pine.',
+    {
+      height: req('Length', 'Height.'),
+      crownWidth: req('Length', 'Crown width.'),
+      crownBase: req('Length', 'Crown base above ground.'),
+    },
+    NOT_DRAWN,
+  ),
+  leaf(
+    'deciduousTree',
+    'One deciduous tree.',
+    {
+      height: req('Length', 'Height.'),
+      crownWidth: req('Length', 'Crown width.'),
+      crownBase: req('Length', 'Crown base above ground.'),
+    },
+    NOT_DRAWN,
+  ),
 ];
 
 export const BY_NAME = new Map<string, Catalog>([

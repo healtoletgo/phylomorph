@@ -35,8 +35,23 @@ const where = (f: Form) => {
 const near = (a: number, b: number, tol: number, what: string) =>
   assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} vs ${b}`);
 
-test('v8.form checks with no diagnostics', () => {
-  assert.deepEqual(r.diagnostics.map(formatDiagnostic), []);
+test('v8.form checks with no errors, and warns of what is not drawn yet', () => {
+  assert.deepEqual(r.diagnostics.filter((d) => d.severity === 'error').map(formatDiagnostic), []);
+  const said = r.diagnostics.filter((d) => d.code === 'not-drawn').map((d) => d.message.split(' ')[0]);
+  for (const n of [
+    'world.curvatureRadius',
+    'coastalTerrain.shoreline',
+    'coastalTerrain.channel',
+    'coastalTerrain.centralElevation',
+    'riverForm.color',
+    'rockWakes',
+    'oceanForm.color',
+    'grass.tuftWidth',
+    'grass.color',
+    'woodlandForm',
+  ])
+    assert.ok(said.includes(n), `${n} should be warned: ${said.join(', ')}`);
+  assert.equal(r.diagnostics.length, said.length, 'the only diagnostics are the not-drawn warnings');
   assert.ok(forms);
   assert.equal(forms.root.name, 'world');
   assert.ok(forms.find('world.river.course.bend'));
@@ -200,4 +215,94 @@ test('level-rises: a river section above the one upstream of it is a diagnostic'
   );
   const down = check(river('5m'));
   assert.ok(!down.diagnostics.some((d) => d.code === 'level-rises'));
+});
+
+const world = (
+  extra: string,
+  ocean = 'part ocean = oceanForm { where = @N/1m; color = color(0.5, 0.1, 235°, 1); }',
+) => `let w = world {
+  where = @*/0m..1km/*
+  groundAtEye = -1m
+  seaLevel = -10m
+  ${ocean}
+  ${extra}
+}
+w`;
+
+test('the sea has one height: an ocean level defaults to the world, and a different one is named', () => {
+  const dflt = check(world('', 'part ocean = oceanForm { where = @N/1m; color = color(0.5, 0.1, 235°, 1) }'));
+  const f = dflt.forms as Forms;
+  assert.ok(f, JSON.stringify(dflt.diagnostics));
+  assert.equal((f.get(f.find('world.ocean') as Form, 'level').value as { v: number }).v, -10);
+  const same = check(
+    world('', 'part ocean = oceanForm { where = @N/1m; level = -10m; color = color(0.5, 0.1, 235°, 1) }'),
+  );
+  assert.ok(same.forms);
+  const other = check(
+    world('', 'part ocean = oceanForm { where = @N/1m; level = -9m; color = color(0.5, 0.1, 235°, 1) }'),
+  );
+  const d = other.diagnostics.find((x) => x.code === 'sea-level-differs');
+  assert.ok(d, JSON.stringify(other.diagnostics));
+  assert.match(d.message, /-9 m.*-10 m/);
+  assert.equal(other.forms, undefined);
+});
+
+test('a kind the drawing reads one of may not be written twice', () => {
+  const r2 = check(
+    world(
+      'part c1 = coastline { part a = anchor { where = @S/100m/-10m } }\n part c2 = coastline { part a = anchor { where = @N/100m/-10m } }',
+    ),
+  );
+  const d = r2.diagnostics.find((x) => x.code === 'too-many');
+  assert.ok(d, JSON.stringify(r2.diagnostics));
+  assert.match(d.message, /coastline.*c1.*c2/);
+});
+
+test('not-drawn is a warning: the forms are still there', () => {
+  const r2 = check(
+    world('part wood = woodlandForm { where = @N/1m; number = 1; crownRatio = 0.3; crownBaseRatio = 0.2 }'),
+  );
+  assert.ok(r2.forms);
+  const d = r2.diagnostics.find((x) => x.code === 'not-drawn' && x.message.startsWith('woodlandForm'));
+  assert.ok(d);
+  assert.equal(d.severity, 'warning');
+  assert.match(d.message, /woodlandForm/);
+});
+
+test('the seam reads values, not names: renaming parts changes nothing in the compiled world but names', async () => {
+  const { compile } = await import('../src/phylomorph/landfall/compile.ts');
+  const state = { time: 10, date: '2026-06-21', lat: 49 };
+  const base = compile(forms, state);
+  // rename the rapids' section, a stream rock, a headland rock, the coast, the river and the meadow; give one rock its number
+  const renamed = source
+    .replaceAll('part rocky =', 'part zzRapidsSection =')
+    .replaceAll('course.rocky.', 'course.zzRapidsSection.')
+    .replaceAll('streamRockA', 'zzStone')
+    .replaceAll('outcrop1', 'zzOutcrop')
+    .replaceAll('part coast = coastline', 'part shoreline = coastline')
+    .replaceAll('coast.', 'shoreline.')
+    .replaceAll('part river = riverForm', 'part stream = riverForm')
+    .replaceAll('river.', 'stream.')
+    .replaceAll('(river,', '(stream,')
+    .replaceAll('part ground = coastalTerrain', 'part land = coastalTerrain')
+    .replaceAll('ground.surface', 'land.surface')
+    .replaceAll('part meadow = grass', 'part lawn = grass');
+  const c2 = check(renamed);
+  assert.deepEqual(c2.diagnostics.filter((d) => d.severity === 'error').map(formatDiagnostic), []);
+  const other = compile(c2.forms as Forms, state);
+  const strip = (w: typeof base) =>
+    JSON.stringify({
+      ...w,
+      sections: w.sections.map(({ name, ...q }) => q),
+      rocks: w.rocks.map(({ path, number, ...rest }) => rest),
+    });
+  assert.equal(strip(other), strip(base));
+  assert.ok(base.sources.rapids.length === 1 && base.sources.calm.length === 1 && base.sources.obstacles.length > 0);
+  // a rock's number follows its path unless it writes one
+  const rock = (c: typeof base, p: string) => c.rocks.find((x) => x.path.endsWith(p));
+  assert.notEqual(rock(other, 'zzStone')?.number, rock(base, 'streamRockA')?.number);
+  const numbered = check(
+    renamed.replace('part zzStone = weatheredRock {', 'part zzStone = weatheredRock { number = 77;'),
+  );
+  assert.equal(rock(compile(numbered.forms as Forms, state), 'zzStone')?.number, 77);
 });

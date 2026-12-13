@@ -261,3 +261,4 @@
 | 2026-12-13 | builder | One water stage B (8990307): pipe-model sim on a 512x256 log-polar grid, 6 m to the horizon, replaces iWave; stable 300 s; river within 0.1 m mid-course | 142,621 | 34 calls |
 | 2026-12-13 | orin | Audit half A (language and seam): language KERNEL, seam PHP (meaning from part names, checker/runtime disagree, sea height twice), vocabulary ACCRETING | 75,524 | 17 calls |
 | 2026-12-13 | orin | Audit half B (engine): ACCRETING; land follows the footprint band law, water/grass/rocks cut by distance, stores ignore zoom, footprint six ways, cost never draws Landfall | 76,955 | 20 calls |
+| 2026-12-13 | builder | Engine round 1 (e6d0288): one footprint(), one resolved(), water's distance cuts gone, terrain/sim.ts deleted, cost draws Landfall (desktop 56 ms, phone 42 ms GPU, per-draw sum) | 160,234 | 57 calls |

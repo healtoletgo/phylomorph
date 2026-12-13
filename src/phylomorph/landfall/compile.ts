@@ -4,7 +4,7 @@
 import type { Config } from '../terrain/config.ts';
 import { toConfig } from '../terrain/config.ts';
 import { note } from '../terrain/problems.ts';
-import { type Form, type Forms, pointOf, type Value } from './form/index.ts';
+import { type Form, type Forms, pointOf, type SpaceNode, type Value } from './form/index.ts';
 
 /** the sea lies to the right of the coast's direction (south to north): the order is reversed so it lies west (the sea is the language's west) */
 /** the land falls to sea level over this many metres each side of the coast */
@@ -30,7 +30,7 @@ const groundOf = (p: { distance: number; angle: number }) => {
   const t = toTerrain(p.distance * Math.sin(b), p.distance * Math.cos(b));
   return { x: t.x, z: t.z };
 };
-/** one number from a path: its characters' hash, as a real in [0, 1000) */
+/** one number from a path: its characters' hash, as a real in [0, 1000). The fallback of a rock that writes no `number`: until parts have persistent ids, renaming or moving such a rock reshapes it (meta/design/engine-audit.md, round 2) */
 const pathNumber = (path: string) => {
   let h = 2166136261;
   for (const c of path) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
@@ -48,6 +48,19 @@ export type Sources = {
   river: { x: number; z: number; level: number; half: number; w: number; depth: number }[];
 };
 export type Rock = { x: number; z: number; height: number; width: number; number: number; path: string };
+/** a disc written as expand(point, r): the point and the margin around it */
+const discOf = (s: SpaceNode): { x: number; y: number; grow: number } | null => {
+  if (s.kind === 'intersect') {
+    for (const part of s.parts) {
+      const d = discOf(part);
+      if (d) return d;
+    }
+    return null;
+  }
+  if (s.kind !== 'expand') return null;
+  const p = pointOf(s.of);
+  return p ? { x: p.x, y: p.y, grow: s.by } : null;
+};
 export type World = {
   config: unknown;
   stats: string;
@@ -81,7 +94,7 @@ const num = (v: Value, what: string): number => {
 const rangeMid = (v: Value, what: string): number => (v.t === 'range' ? (v.lo.v + v.hi.v) / 2 : num(v, what));
 
 export function viewsOf(F: Forms): View[] {
-  const w = F.find('world');
+  const w = F.kind(F.root) === 'world' ? F.root : undefined;
   if (!w) return [];
   const got = F.get(w, 'views');
   const v = got.value;
@@ -110,7 +123,9 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
   const all: { f: Form; path: string; kind: string }[] = [];
   F.walk((f, path) => all.push({ f, path, kind: F.kind(f) }));
   const ofKind = (...kinds: string[]) => all.filter((a) => kinds.includes(a.kind));
-  const world = F.find('world');
+  /** the one form of a kind the drawing reads one of (the checker's `too-many` says when a scene has two) */
+  const only = (kind: string) => ofKind(kind)[0];
+  const world = only('world')?.f;
   if (!world) throw new Error('landfall: the scene has no `world`');
   const seaLevel = num(read(F, world, 'seaLevel', 'world'), 'world.seaLevel');
   const groundAtEye = num(read(F, world, 'groundAtEye', 'world'), 'world.groundAtEye');
@@ -124,8 +139,8 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
   };
 
   // ---- the coast: anchors in order (south to north), the sea to the west
-  const coastForm = F.find('world.coast');
-  const cs = coastForm ? read(F, coastForm, 'course', 'world.coast') : undefined;
+  const coastForm = only('coastline');
+  const cs = coastForm ? read(F, coastForm.f, 'course', coastForm.path) : undefined;
   const anchors = cs?.t === 'space' && cs.s.kind === 'course' ? cs.s.anchors : [];
   const coast = anchors.map((a) => polarOf(a.x, a.y));
   if (COAST_REVERSED) coast.reverse();
@@ -142,12 +157,23 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
     if (!p) return [];
     const h = num(read(F, a.f, 'height', a.path), `${a.path}.height`);
     const w = num(read(F, a.f, 'width', a.path), `${a.path}.width`);
-    return [{ ...p, height: h, width: w, path: a.path, ...groundOf(p) }];
+    const n = read(F, a.f, 'number', a.path);
+    return [
+      {
+        ...p,
+        height: h,
+        width: w,
+        path: a.path,
+        form: a.f,
+        number: n.t === 'q' ? n.v : pathNumber(a.path),
+        ...groundOf(p),
+      },
+    ];
   });
 
   // ---- the alpine sector
-  const alp = F.find('world.ground.alpine');
-  const aw = alp ? read(F, alp, 'where', 'world.ground.alpine') : undefined;
+  const alp = only('alpineRange');
+  const aw = alp ? read(F, alp.f, 'where', alp.path) : undefined;
   const sector =
     aw?.t === 'space' && aw.s.kind === 'polar' && aw.s.bearing && aw.s.distance
       ? { from: aw.s.bearing.lo, to: aw.s.bearing.hi, near: aw.s.distance.lo, far: aw.s.distance.hi }
@@ -155,8 +181,8 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
   if (!sector) note('landfall: the alpine range has no sector (bearings and distances), so no mountains are drawn');
 
   // ---- the river
-  const rc = F.find('world.river.course');
-  const rv = rc ? read(F, rc, 'course', 'world.river.course') : undefined;
+  const rc = only('riverCourse');
+  const rv = rc ? read(F, rc.f, 'course', rc.path) : undefined;
   const sections = rv?.t === 'space' && rv.s.kind === 'riverCourse' ? rv.s.sections : [];
   // a check, not a level: within the coast's bank band the coast's trench cuts the land down to COAST_LEVEL, so a section standing above that has banks lower than its level (the water would stand over its banks); it is named, nothing is changed
   const toCoast = (x: number, y: number) => {
@@ -203,19 +229,32 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
         ]
       : reach;
 
-  // the near water's sources: the sections the scene's rapids and calm stand at (their `where` is a section's place, grown by a few metres)
-  const disc = (path: string, grow: number): Disc[] => {
-    const f = F.find(path);
-    const p = f ? placeOf({ f, path }) : undefined;
-    const sec = course.find((c) => p && Math.abs(c.distance - p.distance) < 0.5 && Math.abs(c.angle - p.angle) < 0.01);
-    if (!p) return [];
-    return [{ ...groundOf(p), r: grow + (sec?.width ?? 0) / 2 }];
-  };
+  // the near water's sources: each turbulentWater (rapids) and stillness (calm) form's own `where`, a disc written expand(point, r); the disc grows by the width of the river section at that place
+  const discs = (kind: string): Disc[] =>
+    ofKind(kind).flatMap((a) => {
+      const w = read(F, a.f, 'where', a.path);
+      const d = w.t === 'space' ? discOf(w.s) : null;
+      if (!d) {
+        note(
+          `landfall: ${a.path} (${kind}) has no disc in its where (write intersect(.., expand(point, radius))): it is not drawn`,
+        );
+        return [];
+      }
+      const p = polarOf(d.x, d.y);
+      const sec = course.find((c) => Math.abs(c.distance - p.distance) < 0.5 && Math.abs(c.angle - p.angle) < 0.01);
+      return [{ ...groundOf(p), r: d.grow + (sec?.width ?? 0) / 2 }];
+    });
+  // the rocks the rivers own (a riverForm's wakeObstacles output)
+  const wakeRocks = new Set<Form>();
+  for (const rf of ofKind('riverForm')) {
+    const wo = read(F, rf.f, 'wakeObstacles', rf.path);
+    if (wo.t === 'list') for (const it of wo.items) if (it.t === 'form') wakeRocks.add(it.f);
+  }
   const sources: Sources = {
-    rapids: disc('world.river.course.rocky', 5),
-    calm: disc('world.river.course.bend', 8),
+    rapids: discs('turbulentWater'),
+    calm: discs('stillness'),
     obstacles: rocks
-      .filter((r) => r.path.startsWith('world.river.'))
+      .filter((r) => wakeRocks.has(r.form))
       .map((r) => ({ x: r.x, z: r.z, r: Math.max(0.5, r.width / 2) })),
     // the river's water: its sections' places, the level its surface stands at (above Terrain's sea) and half its width and a margin of the bank over which the surface runs on at that level, under the land (the shore is cut by the land, per fragment)
     river: course.map((c) => {
@@ -230,17 +269,17 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
   };
 
   // ---- the meadow's grass keeps off the water: its `where` asks inlandDistance(coast) > a and wetEdgeDistance(river) > b, so the grass is taken out of the material within a / b of the coast / the river's edge
-  const meadowForm = F.find('world.meadow');
-  const mw = meadowForm ? read(F, meadowForm, 'where', 'world.meadow') : undefined;
-  const limits = mw?.t === 'space' && mw.s.kind === 'filter' && meadowForm ? F.limits(mw.s.pred, meadowForm.span) : [];
+  const meadow = only('grass');
+  const mw = meadow ? read(F, meadow.f, 'where', meadow.path) : undefined;
+  const limits = mw?.t === 'space' && mw.s.kind === 'filter' && meadow ? F.limits(mw.s.pred, meadow.f.span) : [];
   const limit = (fn: string) => limits.find((l) => l.fn === fn)?.bound ?? 0;
   const bareCoast = limit('inlandDistance');
   const bareRiver = limit('wetEdgeDistance');
 
   // ---- the ground
-  const ground = F.find('world.ground');
-  const offshoreSlope = ground ? num(read(F, ground, 'offshoreSlope', 'world.ground'), 'offshoreSlope') : 0.075;
-  const maxSeaDepth = ground ? num(read(F, ground, 'maxSeaDepth', 'world.ground'), 'maxSeaDepth') : 1200;
+  const ground = only('coastalTerrain');
+  const offshoreSlope = ground ? num(read(F, ground.f, 'offshoreSlope', ground.path), 'offshoreSlope') : 0.075;
+  const maxSeaDepth = ground ? num(read(F, ground.f, 'maxSeaDepth', ground.path), 'maxSeaDepth') : 1200;
   const SEA_MAX = 500; // Terrain's sea step holds depths to 500 m
   if (maxSeaDepth > SEA_MAX)
     note(`landfall: maxSeaDepth is ${maxSeaDepth} m, the sea step holds ${SEA_MAX} m: used ${SEA_MAX}`);
@@ -444,18 +483,12 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
   ];
 
   // ---- the ocean and the sky
-  const oc = F.find('world.ocean');
-  const oceanLevel = oc ? num(read(F, oc, 'level', 'world.ocean'), 'ocean.level') : seaLevel;
-  const sky = F.find('world.sky');
-  if (sky)
-    note(
-      "landfall: clearSky's horizonColor and zenithColor are not used yet: Terrain's sky is physical (the sun, the air), with no colours to set",
-    );
-  const meadow = F.find('world.meadow');
+  const oc = only('oceanForm');
+  const oceanLevel = oc ? num(read(F, oc.f, 'level', oc.path), 'ocean.level') : seaLevel;
   if (meadow) {
-    const hgt = rangeMid(read(F, meadow, 'height', 'world.meadow'), 'meadow.height');
+    const hgt = rangeMid(read(F, meadow.f, 'height', meadow.path), 'meadow.height');
     note(
-      `landfall: the meadow's grass (height ${round(hgt * 100, 1)} cm, number ${num(read(F, meadow, 'number', 'world.meadow'), 'number')}) is Terrain's own grass for now: its heights and colour are not set from the scene`,
+      `landfall: the meadow's grass (height ${round(hgt * 100, 1)} cm, number ${num(read(F, meadow.f, 'number', meadow.path), 'number')}) is Terrain's own grass for now: its heights and colour are not set from the scene`,
     );
   }
   note("landfall: heights are on the eye datum without the earth's curvature (it drops 8 m at 10 km)");
@@ -485,7 +518,7 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
       z: r.z,
       height: r.height,
       width: r.width,
-      number: pathNumber(r.path),
+      number: r.number,
       path: r.path,
     })),
     stats: `${coast.length} coast places, ${peaks.length} summits, ${controls.length} relief controls, ${rocks.length} rocks, ${course.length} river sections`,

@@ -37,12 +37,18 @@ export const REGISTRY = {
   cycle: 'Members that depend on each other in a loop.',
   'level-rises': 'A river section whose level is above the section upstream of it: the river would run uphill.',
   'not-a-point': 'A value that must be a single point and is not.',
+  'too-many': 'Two forms of a kind the drawing reads exactly one of.',
+  'sea-level-differs': "An ocean's level written different from the world's sea level: the sea has one height.",
+  'not-drawn': 'A prototype or input the language accepts and nothing draws yet (a warning: the scene still shows).',
 } as const;
+/** codes that warn: the scene is still checked and shown */
+const WARNINGS: ReadonlySet<DiagCode> = new Set(['not-drawn']);
 
 export type DiagCode = keyof typeof REGISTRY;
 
 export interface Diagnostic {
   code: DiagCode;
+  severity: 'error' | 'warning';
   span: Span;
   message: string;
   help: string;
@@ -58,7 +64,7 @@ export class DiagError extends Error {
 
 export function diag(code: DiagCode, span: Span, message: string, help: string): Diagnostic {
   if (!(code in REGISTRY)) throw new Error(`unregistered diagnostic code ${code}`);
-  return { code, span, message, help };
+  return { code, severity: WARNINGS.has(code) ? 'warning' : 'error', span, message, help };
 }
 
 export function fail(code: DiagCode, span: Span, message: string, help: string): never {

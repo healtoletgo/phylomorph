@@ -174,7 +174,10 @@ export function check(source: string, options: { eager?: boolean } = {}): CheckR
     if (!root) return { diagnostics: sorted(ev.diagnostics) };
     if (eager) ev.validate(root, doc);
     else ev.guard(() => ev.structureOf(root));
-    return { forms: ev.diagnostics.length ? undefined : new Forms(root, ev), diagnostics: sorted(ev.diagnostics) };
+    return {
+      forms: ev.diagnostics.some((d) => d.severity === 'error') ? undefined : new Forms(root, ev),
+      diagnostics: sorted(ev.diagnostics),
+    };
   } catch (e) {
     if (e instanceof DiagError) return { diagnostics: sorted([...ev.diagnostics, e.diag]) };
     throw new Error(`Form Language checker failed on an unexpected error: ${(e as Error).message}`, { cause: e });

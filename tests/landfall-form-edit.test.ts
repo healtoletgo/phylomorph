@@ -64,7 +64,10 @@ test('moving one anchor by print + edit re-checks clean and moves only that anch
   if (lit?.k !== 'polar') return;
   const next = edit(source, w.span, printPolar({ ...lit, distance: { lo: 2500, hi: 2500 } }));
   const r2 = check(next);
-  assert.deepEqual(r2.diagnostics, []);
+  assert.deepEqual(
+    r2.diagnostics.filter((d) => d.severity === 'error'),
+    [],
+  );
   const wheres = (fs: Forms) => anchors(fs).map((f) => JSON.stringify(fs.get(f, 'where').value));
   const before = wheres(forms);
   const after = wheres(r2.forms as Forms);
@@ -86,7 +89,10 @@ test('written: a call that does not declare its position gives none', () => {
 }
 s`;
   const r = check(src, { eager: false });
-  assert.deepEqual(r.diagnostics, []);
+  assert.deepEqual(
+    r.diagnostics.filter((d) => d.severity === 'error'),
+    [],
+  );
   const fs = r.forms as Forms;
   for (const n of ['a', 'b']) {
     const f = fs.parts(fs.root).find((p) => p.name.endsWith(`.${n}`));
