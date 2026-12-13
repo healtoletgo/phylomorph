@@ -584,6 +584,34 @@ export class Evaluator {
     }
   }
 
+  /**
+   * The limits a predicate sets: each comparison `f(..) > bound` (or >=) of a named function against a length, with the bound evaluated
+   * in the predicate's own scope (so it may be a name or a sum, not only a literal), the predicate's parameters standing as symbolic points.
+   */
+  limitsOf(fn: FnValue, span: Span): { fn: string; bound: number }[] {
+    if (!fn.body || !fn.scope) throw new Error('internal: a limit was asked of a native function');
+    const s = new Scope(fn.scope, fn.scope.self);
+    for (const p of fn.params) s.vars.set(p, () => ({ t: 'sym', ty: 'point', desc: p }));
+    const out: { fn: string; bound: number }[] = [];
+    const walk = (e: Expr) => {
+      if (e.k !== 'binary') return;
+      if ((e.op === '>' || e.op === '>=') && e.l.k === 'call' && e.l.fn.k === 'name') {
+        const b = this.evalExpr(e.r, s);
+        if (b.t !== 'q' || b.dim !== 'length')
+          fail(
+            'type-mismatch',
+            span,
+            `The limit of ${e.l.fn.name} should be a length, found ${typeName(b)}.`,
+            `${e.l.fn.name}(..) > 2m`,
+          );
+        out.push({ fn: e.l.fn.name, bound: b.v });
+      }
+      walk(e.l);
+      walk(e.r);
+    };
+    walk(fn.body);
+    return out;
+  }
   callFn(fn: FnValue, args: Value[], span: Span, argSpans: Span[] = []): Value {
     this.callSpan = span;
     if (fn.native) {

@@ -4,7 +4,7 @@
 import type { Config } from '../terrain/config.ts';
 import { toConfig } from '../terrain/config.ts';
 import { note } from '../terrain/problems.ts';
-import { type Expr, type Form, type Forms, pointOf, type Value } from './form/index.ts';
+import { type Form, type Forms, pointOf, type Value } from './form/index.ts';
 
 /** the sea lies to the right of the coast's direction (south to north): the order is reversed so it lies west (the sea is the language's west) */
 /** the land falls to sea level over this many metres each side of the coast */
@@ -37,22 +37,6 @@ const num = (v: Value, what: string): number => {
   return v.v;
 };
 const rangeMid = (v: Value, what: string): number => (v.t === 'range' ? (v.lo.v + v.hi.v) / 2 : num(v, what));
-
-/** the lengths a filter's predicate asks `inlandDistance(..) > d` / `wetEdgeDistance(..) > d` (read from its text: a literal length, anything else is an error) */
-function distancesAsked(e: Expr, out: Record<string, number | undefined> = {}): Record<string, number | undefined> {
-  if (e.k === 'binary') {
-    if ((e.op === '>' || e.op === '>=') && e.l.k === 'call' && e.l.fn.k === 'name') {
-      const name = e.l.fn.name;
-      if (name === 'inlandDistance' || name === 'wetEdgeDistance') {
-        if (e.r.k !== 'num') throw new Error(`landfall: the meadow's ${name} limit is not a literal length`);
-        out[name] = e.r.v;
-      }
-    }
-    distancesAsked(e.l, out);
-    distancesAsked(e.r, out);
-  }
-  return out;
-}
 
 export function viewsOf(F: Forms): View[] {
   const w = F.find('world');
@@ -160,9 +144,10 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
   // ---- the meadow's grass keeps off the water: its `where` asks inlandDistance(coast) > a and wetEdgeDistance(river) > b, so the grass is taken out of the material within a / b of the coast / the river's edge
   const meadowForm = F.find('world.meadow');
   const mw = meadowForm ? read(F, meadowForm, 'where', 'world.meadow') : undefined;
-  const asked = mw?.t === 'space' && mw.s.kind === 'filter' && mw.s.pred.body ? distancesAsked(mw.s.pred.body) : {};
-  const bareCoast = asked['inlandDistance'] ?? 0;
-  const bareRiver = asked['wetEdgeDistance'] ?? 0;
+  const limits = mw?.t === 'space' && mw.s.kind === 'filter' && meadowForm ? F.limits(mw.s.pred, meadowForm.span) : [];
+  const limit = (fn: string) => limits.find((l) => l.fn === fn)?.bound ?? 0;
+  const bareCoast = limit('inlandDistance');
+  const bareRiver = limit('wetEdgeDistance');
 
   // ---- the ground
   const ground = F.find('world.ground');

@@ -1,8 +1,10 @@
 // The public face of Form Language 0.2 (stage 1): check(source) -> { forms?, diagnostics }.
+
+import type { Span } from './diagnostics.ts';
 import { DiagError, type Diagnostic, formatDiagnostic, REGISTRY } from './diagnostics.ts';
 import { Evaluator, type Form } from './eval.ts';
 import { parse } from './parse.ts';
-import type { Value } from './values.ts';
+import type { FnValue, Value } from './values.ts';
 
 export type { Doc, Expr } from './ast.ts';
 export { BY_NAME, CATALOG, type Catalog, type InputSpec, type OutputSpec, ROOT } from './catalog.ts';
@@ -64,6 +66,10 @@ export class Forms {
       outputs: [...st.outputs.keys()],
       parts: [...st.parts.keys()],
     };
+  }
+  /** The limits a filter's predicate sets (`inlandDistance(c, p) > 2m`): the function and the evaluated length. */
+  limits(pred: FnValue, span: Span): { fn: string; bound: number }[] {
+    return this.ev.limitsOf(pred, span);
   }
   /** The labels of the members this member read when it was evaluated. */
   dependencies(f: Form, name: string): string[] {
