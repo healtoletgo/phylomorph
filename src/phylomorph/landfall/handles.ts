@@ -12,13 +12,13 @@ export type Handle = {
   x: number;
   y: number;
   span: Pick<Span, 'start' | 'end'>;
-  elevation: Interval | null | undefined;
+  elevation: Interval | null | undefined; // undefined: no third part is written, and none is printed
 };
 
 const RAD = Math.PI / 180;
 
 /** the handle of one part, or the reason it has none (shown by the inspector) */
-export function handleOf(F: Forms, f: Form, path: string, source: string, kind: Handle['kind']): Handle | string {
+function handleOf(F: Forms, f: Form, path: string, source: string, kind: Handle['kind']): Handle | string {
   if (!F.describe(f).inputs.some((i) => i.name === 'where')) return 'it has no position of its own (no where)';
   const w = F.written(f, 'where');
   if ('none' in w) return `its position is not written as a place here: ${w.none}`;
@@ -40,20 +40,19 @@ export function handleOf(F: Forms, f: Form, path: string, source: string, kind: 
   };
 }
 
-/** the handles of a selection: knots on the anchors and sections beneath it (a course), else a move handle on the part itself; `none` says why there is no handle at all */
+/** the handles of a selection: a move handle on the part itself when its position is a written point, else a knot on every part beneath it that has one (whatever its kind); `none` says why there is no handle at all */
 export function handlesOf(F: Forms, source: string, path: string): { handles: Handle[]; none?: string } {
   const f = F.find(path);
   if (!f) return { handles: [], none: `${path} is not in the scene` };
+  const own = handleOf(F, f, path, source, 'move');
+  if (typeof own !== 'string') return { handles: [own] };
   const knots: Handle[] = [];
   F.walk((g, p) => {
-    if (p.startsWith(`${path}.`) && ['anchor', 'riverSection'].includes(F.kind(g))) {
-      const h = handleOf(F, g, p, source, 'knot');
-      if (typeof h !== 'string') knots.push(h);
-    }
+    if (!p.startsWith(`${path}.`)) return;
+    const h = handleOf(F, g, p, source, 'knot');
+    if (typeof h !== 'string') knots.push(h);
   });
-  if (knots.length) return { handles: knots };
-  const own = handleOf(F, f, path, source, 'move');
-  return typeof own === 'string' ? { handles: [], none: own } : { handles: [own] };
+  return knots.length ? { handles: knots } : { handles: [], none: own };
 }
 
 /** the text of the literal moved by (east, north) metres: planar, so the elevation is kept as written; the bearing is spelled to eight places of a compass step, the distance to the millimetre */

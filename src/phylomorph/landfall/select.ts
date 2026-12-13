@@ -360,7 +360,7 @@ export function overlayOf(s: SpaceNode, ctx: Ctx): Overlay {
 
 export type Cam = { yaw: number; pitch: number; fov: number; eye: [number, number, number]; w: number; h: number };
 /** a world point in CSS pixels on the picture, or null behind the eye (the maths of terrain/frame.ts `aim`) */
-export function project(c: Cam, p: [number, number, number]): [number, number] | null {
+function project(c: Cam, p: [number, number, number]): [number, number] | null {
   const yaw = c.yaw * RAD;
   const pit = c.pitch * RAD;
   const cp = Math.cos(pit);
@@ -381,7 +381,7 @@ export function project(c: Cam, p: [number, number, number]): [number, number] |
 }
 
 /** the direction (Terrain's x, y up, z) of the ray through a point of the picture, in CSS pixels (the inverse of `project`) */
-export function rayThrough(c: Cam, at: [number, number]): [number, number, number] {
+function rayThrough(c: Cam, at: [number, number]): [number, number, number] {
   const yaw = c.yaw * RAD;
   const pit = c.pitch * RAD;
   const cp = Math.cos(pit);
@@ -415,6 +415,21 @@ export function groundUnder(
     y = ground(hit[0], hit[1]);
   }
   return hit;
+}
+
+/** the index of the point (Terrain's world) nearest a tap, within `reach` pixels, or -1: the hit-test of a handle */
+export function pointNear(c: Cam, points: [number, number, number][], at: [number, number], reach: number): number {
+  let best = -1;
+  let near = reach;
+  points.forEach((p, i) => {
+    const q = project(c, p);
+    const d = q ? Math.hypot(q[0] - at[0], q[1] - at[1]) : Number.POSITIVE_INFINITY;
+    if (d <= near) {
+      near = d;
+      best = i;
+    }
+  });
+  return best;
 }
 
 /** the distance in pixels from a tap to the nearest of a line's pieces on screen (Infinity: none shows) */

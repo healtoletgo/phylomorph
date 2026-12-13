@@ -22,7 +22,7 @@ import {
   groundUnder,
   overlayOf,
   pixelsFrom,
-  project,
+  pointNear,
   REF_PX,
   spaceOf,
   tapLines,
@@ -48,9 +48,15 @@ if (!first0.forms)
   );
 let good: Forms = first0.forms;
 let stale = false;
+/** the one Source text: every edit of the scene, typed or dragged, goes through it */
+const ta = el('textarea');
+ta.value = source;
 let views: View[] = viewsOf(good);
 // the selection's state (the rest, below)
 let selected: string | null = null;
+let drag: Drag | null = null;
+/** the text in Source is the text the world was built from (a drag's previews stand in for it while it runs): only then do the spans of handles mean anything */
+const fresh = () => drag !== null || (ta.value === source && !stale);
 /** the handles of the selection, each with its glyph's centre in Terrain's world */
 let handles: { h: Handle; c: [number, number, number]; ground: number }[] = [];
 let onSelect = () => {};
@@ -90,7 +96,7 @@ function reselect() {
       return;
     }
     // S3: the handles of the selection, drawn with its overlay
-    const found = handlesOf(good, source, selected);
+    const found = fresh() ? handlesOf(good, source, selected) : { handles: [] };
     const ys = found.handles.length ? r.sample(found.handles.map((h) => [h.x, -h.y])) : [];
     handles = found.handles.map((h, i) => {
       const g = ys[i];
@@ -138,18 +144,14 @@ const camNow = (): Cam => ({
 });
 /** the handle under a point of the picture, within `reach` pixels */
 function handleAt(at: [number, number], reach: number) {
-  const cam = camNow();
-  let best: (typeof handles)[number] | undefined;
-  let near = reach;
-  for (const x of handles) {
-    const p = project(cam, x.c);
-    const d = p ? Math.hypot(p[0] - at[0], p[1] - at[1]) : Number.POSITIVE_INFINITY;
-    if (d <= near) {
-      near = d;
-      best = x;
-    }
-  }
-  return best;
+  return handles[
+    pointNear(
+      camNow(),
+      handles.map((x) => x.c),
+      at,
+      reach,
+    )
+  ];
 }
 
 // ---- a drag (S3): the pointer's ground position moves a written literal; every preview is the drag's start text with the literal replaced, rebuilt at most once in 100 ms, and the release writes it into Source as one edit
@@ -160,23 +162,27 @@ type Drag = {
   start: [number, number] | null; // the pointer's ground (Terrain's x, z) at the start; null for a scripted drag
   delta: [number, number]; // east, north (m)
   shown: string | null; // the text last previewed
+  said: string; // the failing check last reported, so a drag says it once
   at: number; // when it was
   timer: number;
   slow: boolean; // one rebuild took over 100 ms: the preview waits for the release
 };
-let drag: Drag | null = null;
 let slowSaid = false;
 const textOf = (d: Drag) => edit(d.source0, d.h.span, moved(d.h, d.delta[0], d.delta[1]));
-function preview(d: Drag) {
+/** the drag's start text with the literal moved to the drag's delta, rebuilt and shown; false when that text does not check (said once a drag) */
+function preview(d: Drag): boolean {
   clearTimeout(d.timer);
   d.timer = 0;
   const text = textOf(d);
-  if (text === d.shown) return;
+  if (text === d.shown) return true;
   const c = check(text);
   if (!c.forms) {
-    problem(`the dragged position does not check: ${c.diagnostics.map((x) => x.message).join('; ')}`);
-    return;
+    const why = c.diagnostics.map((x) => x.message).join('; ');
+    if (why !== d.said) problem(`the dragged position does not check: ${why}`);
+    d.said = why;
+    return false;
   }
+  d.said = '';
   const t0 = performance.now();
   source = text;
   good = c.forms;
@@ -192,6 +198,7 @@ function preview(d: Drag) {
       );
     }
   }
+  return true;
 }
 function moveDrag(d: Drag, east: number, north: number) {
   d.delta = [east, north];
@@ -200,48 +207,62 @@ function moveDrag(d: Drag, east: number, north: number) {
   if (wait <= 0) preview(d);
   else if (!d.timer) d.timer = window.setTimeout(() => preview(d), wait);
 }
+/** back to the text and world the drag started from (nothing was written to Source) */
+function cancelDrag(d: Drag, why?: string) {
+  drag = null;
+  clearTimeout(d.timer);
+  r.hold(false);
+  if (d.shown !== null) {
+    source = d.source0;
+    good = d.forms0;
+    build(d.forms0);
+  }
+  if (why) note(`landfall: the drag of ${d.h.path} was cancelled: ${why}`);
+}
 /** the release: the moved text goes into Source as one edit through the browser's own editing, so undo holds it */
 function endDrag(d: Drag) {
+  if (textOf(d) === d.source0) return cancelDrag(d); // it came back to where it started
+  if (!preview(d)) return cancelDrag(d, 'the moved position does not check');
   drag = null;
-  clearTimeout(d.timer);
   r.hold(false);
-  if (d.delta[0] === 0 && d.delta[1] === 0) return;
-  preview(d);
   const lit = moved(d.h, d.delta[0], d.delta[1]);
   const text = textOf(d);
-  const ta = sourceBox;
   source = d.source0;
-  if (ta?.isConnected && ta.value === d.source0) {
-    ta.focus();
-    ta.setSelectionRange(d.h.span.start, d.h.span.end);
-    if (!document.execCommand('insertText', false, lit)) {
-      ta.setRangeText(lit, d.h.span.start, d.h.span.end, 'end');
-      ta.dispatchEvent(new Event('input'));
-      note(
-        'landfall: the browser would not do the edit itself, so Source was changed directly and undo cannot reverse it',
-      );
-    }
-    if (ta.value !== text)
-      problem(
-        `the edit did not give the text that was previewed (Source has ${ta.value.length} characters, expected ${text.length})`,
-      );
-  } else {
-    source = text;
+  // the textarea must be on the page and showing for the browser to edit it: if the pane has been closed or left, it waits off screen
+  if (!ta.isConnected || getComputedStyle(ta).visibility !== 'visible' || ta.closest('[inert]'))
+    parking.append(sourceBox);
+  ta.focus();
+  ta.setSelectionRange(d.h.span.start, d.h.span.end);
+  if (!document.execCommand('insertText', false, lit)) {
+    ta.setRangeText(lit, d.h.span.start, d.h.span.end, 'end');
+    ta.dispatchEvent(new Event('input'));
     note(
-      `landfall: the Source pane is not open, so the moved position of ${d.h.path} was written without the browser's undo (open Source to edit with undo)`,
+      'landfall: the browser would not do the edit itself, so Source was changed directly and undo cannot reverse it',
     );
   }
+  source = ta.value;
+  if (ta.value !== text)
+    problem(
+      `the edit did not give the text that was previewed (Source has ${ta.value.length} characters, expected ${text.length})`,
+    );
 }
-function cancelDrag(d: Drag) {
-  drag = null;
-  clearTimeout(d.timer);
-  r.hold(false);
-  source = d.source0;
-  good = d.forms0;
-  build(d.forms0);
-}
-const beginDrag = (x: (typeof handles)[number], start: [number, number] | null): Drag => {
-  drag = { h: x.h, source0: source, forms0: good, start, delta: [0, 0], shown: null, at: 0, timer: 0, slow: false };
+const beginDrag = (x: (typeof handles)[number], start: [number, number] | null): Drag | null => {
+  if (ta.value !== source || stale) {
+    note(`landfall: ${x.h.path} was not picked up: the Source text is not the text the world was built from`);
+    return null;
+  }
+  drag = {
+    h: x.h,
+    source0: source,
+    forms0: good,
+    start,
+    delta: [0, 0],
+    shown: null,
+    said: '',
+    at: 0,
+    timer: 0,
+    slow: false,
+  };
   r.hold(true);
   return drag;
 };
@@ -366,8 +387,8 @@ canvas.addEventListener('pointerdown', (e) => {
         note(`landfall: the pointer is not over the ground, so ${x.h.path} was not picked up`);
         return;
       }
+      if (!beginDrag(x, g)) return;
       canvas.setPointerCapture(e.pointerId);
-      beginDrag(x, g).timer = 0;
       dragId = e.pointerId;
       return;
     }
@@ -469,15 +490,11 @@ const opener = (name: string, make: () => HTMLElement) => {
   b.onclick = () => shell.drill(name, make(), b);
   shell.presets.append(b);
 };
-let sourceBox: HTMLTextAreaElement | null = null; // the Source pane's text, while it has been opened
-const sourcePane = () => {
+const sourceBox = (() => {
   const box = el('div');
   const flag = el('div', 'stale');
   const wrap = el('div', 'src');
   const gut = el('pre', 'gut');
-  const ta = el('textarea');
-  sourceBox = ta;
-  ta.value = source;
   ta.spellcheck = false;
   ta.setAttribute('aria-label', "the scene's Form text");
   const out = el('div');
@@ -498,6 +515,7 @@ const sourcePane = () => {
   let timer = 0;
   ta.oninput = () => {
     numbers();
+    reselect(); // the text is no longer what the handles were read from
     clearTimeout(timer);
     timer = window.setTimeout(() => {
       try {
@@ -525,7 +543,13 @@ const sourcePane = () => {
   wrap.append(gut, ta);
   box.append(flag, wrap, out);
   return box;
-};
+})();
+/** where the Source text waits, on the page but off screen, when its pane is not showing (a drag still edits it, with undo) */
+const parking = el('div');
+parking.style.cssText = 'position:fixed;left:-10000px;top:0;width:400px;height:300px';
+parking.append(sourceBox);
+document.body.append(parking);
+const sourcePane = () => sourceBox;
 const formsPane = () => {
   const box = el('div');
   const tree = el('div', 'tree');
@@ -644,14 +668,14 @@ w['__drag'] = (path: string, dx: number, dz: number) => {
   const x = handles.find((k) => k.h.path === path) ?? handles[0];
   if (!x) throw new Error(`landfall: ${path} has no handle`);
   const d = beginDrag(x, null);
+  if (!d) throw new Error(`landfall: ${path} could not be picked up (see the messages)`);
   moveDrag(d, dx, -dz);
   preview(d);
   const during = source;
   endDrag(d);
   return { during, after: source, handle: x.h };
 };
-w['__handles'] = () =>
-  handles.map((x) => ({ path: x.h.path, kind: x.h.kind, x: x.h.x, y: x.h.y, c: x.c, screen: project(camNow(), x.c) }));
+w['__handles'] = () => handles.map((x) => ({ path: x.h.path, kind: x.h.kind, x: x.h.x, y: x.h.y, c: x.c }));
 w['__tap'] = (x: number, y: number) => partAt([x, y], 24);
 w['__state'] = () => r.state();
 w['__world'] = () => world;
