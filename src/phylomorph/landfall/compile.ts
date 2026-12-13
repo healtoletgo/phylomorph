@@ -46,7 +46,7 @@ export type Sources = {
   obstacles: Disc[];
   river: { x: number; z: number; level: number; half: number; w: number; depth: number }[];
 };
-export type Rock = { x: number; z: number; height: number; width: number; number: number };
+export type Rock = { x: number; z: number; height: number; width: number; number: number; path: string };
 export type World = {
   config: unknown;
   stats: string;
@@ -459,7 +459,14 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
     views: viewsOf(F),
     sources,
     seaLevel,
-    rocks: rocks.map((r) => ({ x: r.x, z: r.z, height: r.height, width: r.width, number: pathNumber(r.path) })),
+    rocks: rocks.map((r) => ({
+      x: r.x,
+      z: r.z,
+      height: r.height,
+      width: r.width,
+      number: pathNumber(r.path),
+      path: r.path,
+    })),
     stats: `${coast.length} coast places, ${peaks.length} summits, ${controls.length} relief controls, ${rocks.length} rocks, ${course.length} river sections`,
   };
 }

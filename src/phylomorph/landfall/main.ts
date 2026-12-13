@@ -80,6 +80,11 @@ function reselect() {
       r.setOverlay(null); // a form with no place stays selected and draws nothing
       return;
     }
+    const rock = world.rocks.findIndex((x) => x.path === selected);
+    if (rock >= 0) {
+      r.setOverlay(null, rock); // a rock is an object: its outline, not a pin
+      return;
+    }
     const o = overlayOf(space, ctx());
     for (const k of o.unsupported)
       if (!said.has(k)) {

@@ -234,3 +234,7 @@
 | 2026-12-13 | orin | Selection S1 branch review before merge: merge after changes (5) | 44,827 | 7 calls |
 | 2026-12-13 | builder | Landfall dry river after the ribbon: located in the ribbon's vertex placement, not fixed (the designer found the skirt) | 76,365 | 28 calls |
 | 2026-12-13 | orin | Terrain pin/sector/trench review: pin kept; sector to distance/angle ranges, softness→edge; trench valley→radius, one bed form | 49,096 | 10 calls |
+| 2026-12-13 | builder | Landfall river sections as a texture (no 24 cap), ribbon widened; sea seam at the mouth remains | 77,640 | 24 calls |
+| 2026-12-13 | builder | Terrain: sector distance/angle ranges + edge, trench radius, migrate v10, CHANNEL as trench, iWave sections texture; path beds not retired | 135,054 | 44 calls |
+| 2026-12-13 | builder | Landfall selection S2: rock outlines by mask, column footprints, river band at water level; Orin's changes | 127,288 | n/a calls |
+| 2026-12-13 | orin | Selection S2 branch review before merge: merge after changes (5) | 38,901 | 3 calls |

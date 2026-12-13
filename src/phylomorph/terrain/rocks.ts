@@ -4,7 +4,7 @@ import { FRAME_GLSL } from './frame.ts';
 import { locations, program } from './gl.ts';
 import haze from './haze.glsl';
 import { materialColours } from './materials.ts';
-import { problem } from './problems.ts';
+import { note, problem } from './problems.ts';
 
 /** a rock: where (Terrain's x, z), how high and wide it stands (metres), and its one number (any real; the shape follows from it) */
 export type Rock = { x: number; z: number; height: number; width: number; number: number };
@@ -12,6 +12,7 @@ export type Rock = { x: number; z: number; height: number; width: number; number
 export const MAX_ROCKS = 128;
 
 const VERT = `
+uniform int uFirst; // the first instance drawn (an outline's mask draws one rock)
 uniform vec4 uA[${MAX_ROCKS}]; // x, z, height, width
 uniform vec4 uB[${MAX_ROCKS}]; // the number's offset in the noise (three parts), the turn (radians)
 layout(location = 0) in vec3 aD;
@@ -26,7 +27,7 @@ float vn(vec3 x) {
              mix(mix(h31(i + vec3(0, 0, 1)), h31(i + vec3(1, 0, 1)), f.x), mix(h31(i + vec3(0, 1, 1)), h31(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
 void main() {
-  vec4 a = uA[gl_InstanceID], b = uB[gl_InstanceID];
+  vec4 a = uA[gl_InstanceID + uFirst], b = uB[gl_InstanceID + uFirst];
   vec3 o = b.xyz;
   float r = 1.0 + 0.5 * (vn(aD * 1.5 + o) - 0.5) + 0.28 * (vn(aD * 3.3 + o * 1.7) - 0.5) + 0.1 * (vn(aD * 7.1 + o * 2.3) - 0.5);
   float c = cos(b.w), s = sin(b.w);
@@ -48,12 +49,14 @@ void main() {
 
 const FRAG = `
 uniform vec3 uMats[4];
+uniform int uMask; // 1: only the mask of the rock (an outline's)
 in vec3 vP;
 in float vY;
 in vec3 vW;
 out vec4 o;
 float h31(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 void main() {
+  if (uMask == 1) { o = vec4(1.0); return; }
   vec3 n = normalize(cross(dFdx(vP), dFdy(vP))); // flat facets
   if (dot(n, vP) > 0.0) n = -n;
   float speck = 0.8 + 0.4 * h31(floor(vW * 1.5));
@@ -181,6 +184,38 @@ export function createRocks(gl: WebGL2RenderingContext, textures: WebGLTexture[]
   let n = 0;
   const a = new Float32Array(MAX_ROCKS * 4);
   const b = new Float32Array(MAX_ROCKS * 4);
+  const render = (
+    centre: [number, number],
+    skyTex: { ambient: WebGLTexture },
+    amb: number,
+    first: number,
+    count: number,
+    mask: number,
+  ) => {
+    gl.useProgram(prog);
+    gl.bindVertexArray(vao);
+    textures.forEach((t, k) => {
+      gl.activeTexture(gl.TEXTURE0 + k);
+      gl.bindTexture(gl.TEXTURE_2D, t);
+    });
+    gl.activeTexture(gl.TEXTURE0 + amb);
+    gl.bindTexture(gl.TEXTURE_2D, skyTex.ambient);
+    gl.uniform1i(u('uAmb'), amb);
+    gl.uniform1i(u('uCube'), amb + 1);
+    gl.uniform2f(u('uOrg'), centre[0], centre[1]);
+    gl.uniform3fv(u('uMats[0]'), materialColours());
+    gl.uniform4fv(u('uA[0]'), a.subarray(0, n * 4));
+    gl.uniform4fv(u('uB[0]'), b.subarray(0, n * 4));
+    gl.disable(gl.BLEND);
+    gl.disable(gl.CULL_FACE);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.depthMask(true);
+    gl.uniform1i(u('uFirst'), first);
+    gl.uniform1i(u('uMask'), mask);
+    gl.drawElementsInstanced(gl.TRIANGLES, ico.tris.length, gl.UNSIGNED_SHORT, 0, count);
+    gl.bindVertexArray(null);
+  };
   return {
     set(rocks: Rock[]) {
       if (rocks.length > MAX_ROCKS) problem(`rocks: ${rocks.length} rocks, only the first ${MAX_ROCKS} are drawn`);
@@ -201,27 +236,15 @@ export function createRocks(gl: WebGL2RenderingContext, textures: WebGLTexture[]
     /** draws the rocks into the bound target (depth-tested with the land); the caller rebinds the units 0..NL-1 after */
     draw(centre: [number, number], skyTex: { ambient: WebGLTexture }, amb: number) {
       if (n === 0) return;
-      gl.useProgram(prog);
-      gl.bindVertexArray(vao);
-      textures.forEach((t, k) => {
-        gl.activeTexture(gl.TEXTURE0 + k);
-        gl.bindTexture(gl.TEXTURE_2D, t);
-      });
-      gl.activeTexture(gl.TEXTURE0 + amb);
-      gl.bindTexture(gl.TEXTURE_2D, skyTex.ambient);
-      gl.uniform1i(u('uAmb'), amb);
-      gl.uniform1i(u('uCube'), amb + 1);
-      gl.uniform2f(u('uOrg'), centre[0], centre[1]);
-      gl.uniform3fv(u('uMats[0]'), materialColours());
-      gl.uniform4fv(u('uA[0]'), a.subarray(0, n * 4));
-      gl.uniform4fv(u('uB[0]'), b.subarray(0, n * 4));
-      gl.disable(gl.BLEND);
-      gl.disable(gl.CULL_FACE);
-      gl.enable(gl.DEPTH_TEST);
-      gl.depthFunc(gl.LEQUAL);
-      gl.depthMask(true);
-      gl.drawElementsInstanced(gl.TRIANGLES, ico.tris.length, gl.UNSIGNED_SHORT, 0, n);
-      gl.bindVertexArray(null);
+      render(centre, skyTex, amb, 0, n, 0);
+    },
+    /** one rock as a mask (the overlay's outline) into the bound target */
+    drawMask(centre: [number, number], skyTex: { ambient: WebGLTexture }, amb: number, index: number) {
+      if (index < 0 || index >= n) {
+        note(`rocks: no mask for rock ${index}: ${n} rocks are drawn (at most ${MAX_ROCKS})`);
+        return;
+      }
+      render(centre, skyTex, amb, index, 1, 1);
     },
   };
 }

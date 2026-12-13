@@ -116,6 +116,41 @@ void main() {
 }
 `;
 
+// The outline of an object (a rock): its mask is drawn offscreen by the page's own draw (the object's mesh, whole, as one logical mask, with its depth), and this pass writes the mask's inner edge in the composite stroke, at the
+// object's own depth, so it is solid where the scene shows it and dotted where something is in front.
+const MASK_VERT = `#version 300 es
+void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }
+`;
+const MASK_FRAG = `#version 300 es
+precision highp float; precision highp int;
+uniform sampler2D uMask;
+uniform sampler2D uMaskDepth;
+uniform float uDpr;
+uniform int uLayer; // 0 solid (depth LEQUAL), 1 hidden dots (GREATER)
+uniform vec3 uCore; uniform vec3 uBody; uniform vec3 uHair; uniform vec3 uHidden;
+out vec4 o;
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  if (texelFetch(uMask, p, 0).r < 0.5) discard;
+  int R = int(ceil(2.8 * uDpr));
+  float d = 1e9; // the distance (device pixels) to the nearest pixel outside the mask
+  for (int j = -R; j <= R; j++) for (int i = -R; i <= R; i++) {
+    float l = length(vec2(float(i), float(j)));
+    if (l < d && l <= float(R) && texelFetch(uMask, p + ivec2(i, j), 0).r < 0.5) d = l;
+  }
+  if (d > 2.8 * uDpr) discard;
+  gl_FragDepth = texelFetch(uMaskDepth, p, 0).r - 1e-6;
+  if (uLayer == 1) {
+    if (d > 2.0 * uDpr) discard;
+    vec2 c = mod(gl_FragCoord.xy, 8.0 * uDpr) - 4.0 * uDpr;
+    if (length(c) > 1.4 * uDpr) discard;
+    o = vec4(uHidden, 0.48);
+    return;
+  }
+  o = vec4(d <= 1.0 * uDpr ? uCore : d <= 2.0 * uDpr ? uBody : uHair, 1.0);
+}
+`;
+
 const hex = (h: number): [number, number, number] => [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255];
 // sRGB to the display's: the canvas is written as is, so the colours are the hex values
 const CORE = hex(0xfff4cc);
@@ -128,6 +163,38 @@ export function createOverlay(gl: WebGL2RenderingContext) {
   const prog = program(gl, VERT.replace('//#frame', FRAME_GLSL), FRAG, 'overlay');
   frameBlock(gl).attach(prog, 'overlay');
   const u = locations(gl, prog);
+  const maskProg = program(gl, MASK_VERT, MASK_FRAG, 'overlay outline');
+  const um = locations(gl, maskProg);
+  const maskVao = gl.createVertexArray();
+  let mask: { fbo: WebGLFramebuffer; colour: WebGLTexture; depth: WebGLTexture; w: number; h: number } | null = null;
+  let outlined: number | null = null;
+  const maskTarget = (w: number, h: number) => {
+    if (mask && mask.w === w && mask.h === h) return mask;
+    if (mask) {
+      gl.deleteFramebuffer(mask.fbo);
+      gl.deleteTexture(mask.colour);
+      gl.deleteTexture(mask.depth);
+    }
+    const tex = (internal: number, format: number, type: number) => {
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, internal, w, h, 0, format, type, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      return t;
+    };
+    const colour = tex(gl.R8, gl.RED, gl.UNSIGNED_BYTE);
+    const depth = tex(gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT);
+    const fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, colour, 0);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth, 0);
+    const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+    if (status !== gl.FRAMEBUFFER_COMPLETE)
+      throw new Error(`overlay: the outline's mask target is incomplete (status ${status})`);
+    mask = { fbo, colour, depth, w, h };
+    return mask;
+  };
   const vao = gl.createVertexArray();
   const buf = gl.createBuffer();
   let n = 0;
@@ -149,11 +216,57 @@ export function createOverlay(gl: WebGL2RenderingContext) {
       gl.bufferData(gl.ARRAY_BUFFER, segments, gl.STATIC_DRAW);
       gl.bindBuffer(gl.ARRAY_BUFFER, null);
     },
+    /** the object (an index the page's mask draw understands) whose outline is drawn, or null */
+    outline(index: number | null) {
+      outlined = index;
+    },
     get on() {
-      return n > 0;
+      return n > 0 || outlined !== null;
     },
     /** draws into the bound target, depth-tested against what is in it: solid where seen, dotted where the scene is in front */
-    draw(w: number, h: number, dpr: number) {
+    draw(w: number, h: number, dpr: number, drawMask: (index: number) => void) {
+      if (outlined !== null) {
+        const prev = gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null;
+        const m = maskTarget(w, h);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, m.fbo);
+        gl.viewport(0, 0, w, h);
+        gl.disable(gl.SCISSOR_TEST);
+        gl.depthMask(true);
+        gl.clearColor(0, 0, 0, 0);
+        gl.clearDepth(1);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        drawMask(outlined);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, prev);
+        gl.viewport(0, 0, w, h);
+        gl.useProgram(maskProg);
+        gl.bindVertexArray(maskVao);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, m.colour);
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, m.depth);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.uniform1i(um('uMask'), 0);
+        gl.uniform1i(um('uMaskDepth'), 1);
+        gl.uniform1f(um('uDpr'), dpr);
+        gl.uniform3fv(um('uCore'), CORE);
+        gl.uniform3fv(um('uBody'), BODY);
+        gl.uniform3fv(um('uHair'), HAIR);
+        gl.uniform3fv(um('uHidden'), HIDDEN);
+        gl.disable(gl.CULL_FACE);
+        gl.enable(gl.DEPTH_TEST);
+        gl.depthMask(false);
+        gl.enable(gl.BLEND);
+        gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.depthFunc(gl.GREATER);
+        gl.uniform1i(um('uLayer'), 1);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.depthFunc(gl.LEQUAL);
+        gl.uniform1i(um('uLayer'), 0);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.depthMask(true);
+        gl.disable(gl.BLEND);
+        gl.bindVertexArray(null);
+      }
       if (n === 0) return;
       gl.useProgram(prog);
       gl.bindVertexArray(vao);

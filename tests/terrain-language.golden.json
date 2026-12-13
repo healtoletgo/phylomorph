@@ -2232,9 +2232,7 @@
       "yaw": 0,
       "pitch": 4
     },
-    "notes": [
-      "1 sector or trench step read in the earlier words (from, to, near, far, softness, valley), now angle, distance, edge and radius"
-    ],
+    "notes": [],
     "compile": {
       "notes": [
         "path: it follows the low ground of a land, but no course was found for it (needs the GPU): drawn as the smooth curve through its places",

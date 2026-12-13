@@ -19,8 +19,10 @@ export function dim(s: SpaceNode): number {
     case 'course':
     case 'riverCourse':
       return 1;
-    case 'ellipticColumn':
-      return 3;
+    case 'ellipticColumn': // its footprint (2), or a volume when its centre has a bounded elevation range
+      return (
+        2 + (s.center.kind === 'polar' && s.center.elevation && s.center.elevation.lo !== s.center.elevation.hi ? 1 : 0)
+      );
     case 'union':
       return Math.max(0, ...s.parts.map(dim));
     case 'intersect':
@@ -62,7 +64,14 @@ export type Ctx = {
 /** a Space's drawn parts before the ground is read: points and lines in Terrain's x, z (metres from the eye) */
 type Prim =
   | { kind: 'point'; x: number; z: number; y?: number | undefined }
-  | { kind: 'line'; pts: [number, number][]; closed: boolean; fence: boolean };
+  | {
+      kind: 'line';
+      pts: [number, number][];
+      closed: boolean;
+      fence: boolean;
+      /** the line's own heights (Terrain's y, one a point), when its Space has them: it is drawn there, not on the ground */
+      ys?: number[] | undefined;
+    };
 
 const RAD = Math.PI / 180;
 const MAX_SPOKE = 5000; // an unbounded distance is drawn this far
@@ -104,21 +113,26 @@ function primitives(s: SpaceNode, ctx: Ctx, unsupported: Set<string>): Prim[] {
           fence: false,
         });
         break;
-      case 'riverCourse':
+      case 'riverCourse': {
+        // the river's sections carry the water's level h: the band lies there, not on the trench walls the ground climbs at a bend
+        const ts = n.sections.map((a) => ctx.toTerrain(a.x, a.y, a.h));
         out.push({
           kind: 'line',
-          pts: n.sections.map((a) => {
-            const t = ctx.toTerrain(a.x, a.y);
-            return [t.x, t.z];
+          pts: ts.map((t) => [t.x, t.z]),
+          ys: ts.map((t) => {
+            if (t.y === undefined) throw new Error('select: toTerrain gave no height for a river section');
+            return t.y;
           }),
           closed: false,
           fence: false,
         });
         break;
+      }
       case 'union':
         for (const p of n.parts) walk(p);
         break;
       case 'intersect': {
+        // the intersection is drawn by its smallest parts
         const k = dim(n);
         for (const p of n.parts.filter((x) => dim(x) === k)) walk(p);
         break;
@@ -130,9 +144,32 @@ function primitives(s: SpaceNode, ctx: Ctx, unsupported: Set<string>): Prim[] {
       case 'filter':
         no('a filter (its edge on the ground)');
         break;
-      case 'ellipticColumn':
-        no('an elliptic column (a cage)');
+      case 'ellipticColumn': {
+        if (dim(n) === 3) {
+          no('an elliptic column with an elevation range (a cage)');
+          break;
+        }
+        // a column without an elevation range is its footprint, a fence
+        const c = n.center.kind === 'polar' && dim(n.center) === 0 ? n.center : undefined;
+        if (!c?.bearing || !c.distance) {
+          no('an elliptic column whose centre is not a place');
+          break;
+        }
+        const cx = c.distance.lo * Math.sin(c.bearing.lo * RAD);
+        const cy = c.distance.lo * Math.cos(c.bearing.lo * RAD);
+        const pts = Array.from({ length: 96 }, (_, i): [number, number] => {
+          const a = (i / 96) * 2 * Math.PI;
+          const t = ctx.toTerrain(cx + n.rx * Math.cos(a), cy + n.ry * Math.sin(a));
+          return [t.x, t.z];
+        });
+        out.push({
+          kind: 'line',
+          pts,
+          closed: true,
+          fence: true,
+        });
         break;
+      }
       case 'sideOf':
         no('the side of a course');
         break;
@@ -224,10 +261,11 @@ export function overlayOf(s: SpaceNode, ctx: Ctx): Overlay {
   const unsupported = new Set<string>();
   const prims = primitives(s, ctx, unsupported);
   // densify each line so it follows the ground: a step by its distance from the eye
-  type Dense = { prim: Prim; pts: [number, number][]; yAbs?: number | undefined };
+  type Dense = { prim: Prim; pts: [number, number][]; yAbs?: number | undefined; ys?: number[] };
   const dense: Dense[] = prims.map((p) => {
     if (p.kind === 'point') return { prim: p, pts: [[p.x, p.z]], yAbs: p.y };
     const pts: [number, number][] = [];
+    const ys: number[] = [];
     const ring = p.closed ? [...p.pts, p.pts[0] as [number, number]] : p.pts;
     let total = 0;
     for (let i = 1; i < ring.length; i++) {
@@ -242,10 +280,16 @@ export function overlayOf(s: SpaceNode, ctx: Ctx): Overlay {
       const near = Math.min(Math.hypot(...a), Math.hypot(...b));
       const step = Math.max(1, Math.min(60, 0.03 * near), total / 1500);
       const k = Math.max(1, Math.ceil(len / step));
-      for (let j = 0; j < k; j++) pts.push([a[0] + ((b[0] - a[0]) * j) / k, a[1] + ((b[1] - a[1]) * j) / k]);
+      const ya = p.ys?.[i % p.pts.length];
+      const yb = p.ys?.[(i + 1) % p.pts.length];
+      for (let j = 0; j < k; j++) {
+        pts.push([a[0] + ((b[0] - a[0]) * j) / k, a[1] + ((b[1] - a[1]) * j) / k]);
+        if (ya !== undefined && yb !== undefined) ys.push(ya + ((yb - ya) * j) / k);
+      }
     }
     pts.push(ring[ring.length - 1] as [number, number]);
-    return { prim: p, pts };
+    if (p.ys) ys.push(p.ys[(ring.length - 1) % p.pts.length] as number);
+    return { prim: p, pts, ...(p.ys ? { ys } : {}) };
   });
   const flat = dense.flatMap((d) => d.pts);
   const ys = groundOf(ctx, flat);
@@ -281,7 +325,7 @@ export function overlayOf(s: SpaceNode, ctx: Ctx): Overlay {
       post(x, y, z, h, dotPitchAt(dist));
       continue;
     }
-    const p3 = d.pts.map(([x, z], i): [number, number, number] => [x, at1(own, i) + LIFT, z]);
+    const p3 = d.pts.map(([x, z], i): [number, number, number] => [x, (d.ys ? at1(d.ys, i) : at1(own, i)) + LIFT, z]);
     let arcLen = 0;
     let u = 0;
     let nextPost = 0;

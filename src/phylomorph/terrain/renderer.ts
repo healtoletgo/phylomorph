@@ -333,7 +333,10 @@ export function createRenderer(
     passes.time('water', () => mesh.drawWater(frame, sky));
     if (grassOn) passes.time('grass', () => grass.draw(mesh.centre, gs, frame, sky.ambient, sky.cube));
     passes.time('fall', () => fall.draw(frame));
-    if (overlay.on) passes.time('overlay', () => overlay.draw(w, h, w / Math.max(1, canvas.clientWidth)));
+    if (overlay.on)
+      passes.time('overlay', () =>
+        overlay.draw(w, h, w / Math.max(1, canvas.clientWidth), (i) => mesh.drawRockMask(i, sky)),
+      );
     if (through) passes.time('msaa', () => msaa.end(w, h, wet ? veil.target(w, h) : null, wet));
     if (wet) passes.time('veil', () => veil.end(frame));
     passes.done();
@@ -440,8 +443,9 @@ export function createRenderer(
       dirty = true;
     },
     /** world-anchored strokes drawn after the scene against its depth (overlay.ts: segments in Terrain's world), or none */
-    setOverlay(segments: Float32Array | null) {
+    setOverlay(segments: Float32Array | null, outline: number | null = null) {
       overlay.set(segments);
+      overlay.outline(outline);
       dirty = true;
     },
     /** draws the sea or not (a read for checks: the water's cost is the frame's with it less the frame's without) */
