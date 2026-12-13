@@ -6,5 +6,7 @@ void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
   float e = texelFetch(uS, p, 0).r;
   vec4 g = texelFetch(uG, p, 0);
-  o = vec4(g.g + (g.r > 0.0 ? e : 0.0), 0.0, 0.0, max(g.r + e, 0.0)); // a dry texel keeps the level its water rests at (the surface runs on under the bank: the shore is cut per fragment, by the land)
+  // the wave's height shown is bounded by the water's depth and dies to nothing at the bank (the bank's reflections, a metre high, were the shards along every shore): the surface stays a smooth surface at its level, and the land cuts its edge per fragment
+  float d = max(g.r, 0.0), shown = clamp(e, -0.5 * d, 0.5 * d) * smoothstep(0.0, 0.5, d);
+  o = vec4(g.g + shown, 0.0, 0.0, max(g.r + e, 0.0));
 }

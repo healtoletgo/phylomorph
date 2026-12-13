@@ -218,4 +218,4 @@
 | 2026-12-13 | builder | Landfall: language-driven lowering (stub removed), real mountains via Terrain steps; sea and river water unresolved | 145,517 | 68 calls |
 | 2026-12-13 | builder | Landfall sea: measured the coast, lowered the land to sea level at the coast, sea lip | 102,883 | 37 calls |
 | 2026-12-13 | builder | Landfall stage 4: iWave rewritten for Terrain's frame (rest level per texel, river filled to its sections' levels, rapids/calm/rock rings), seam: createRenderer's sim option | 150,532 | 53 calls |
-| 2026-12-13 | builder | Landfall: drawer shell, grass off the water, river water shows (culling, mirror, round channel) | n/a | ~45 calls |
+| 2026-12-13 | builder | Landfall: drawer shell, grass off the water, river water shows (culling, mirror, round channel) | 151,107 | 71 calls |

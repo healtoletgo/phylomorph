@@ -187,6 +187,7 @@ void main() {
     float eta = simEta(xz, uSimWin.z / uSimWin.w, int(uSimWin.w));
     simLevel = eta * share;
     depth = mix(depth, max(eta - vA, 0.0), share);
+    if (share > 0.5 && eta - vA <= 0.0) discard; // the land stands above the surface here: the edge is the land's own contour, not the water mesh's triangles
   }
   // the wind's roughness
   float windy = smoothstep(0.0, 0.25, uWind);
