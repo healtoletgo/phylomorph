@@ -2,8 +2,12 @@
 // the water's own dark green-blue, the key light's image, whitecaps. The reflection is a lookup of the sky cube at the ripple-bent reflected ray (no mirror camera);
 // the stars are added per pixel at that ray by `stars` below: the sky's one star function.
 // Changed from the first terrain page: no planar mirror (the cube, plus the stars), haze and lightning as the land (haze.glsl).
+uniform highp sampler2D uRivLand; // the land before the river's trench (R32F, on the sea's datum), baked over a square centred on uRivLandFrame.xy of side .z
+uniform vec4 uRivLandFrame;
 in vec2 vXZ;
 in float vA;
+in float vAcross;
+in float vHalf;
 in float vLvl; // the river's surface above the sea here (0: the sea or the window's)
 in vec3 vP;
 uniform sampler2D uStars; // the sky's stars as drawn this frame, at its target's pixels
@@ -193,7 +197,8 @@ void main() {
     if (share > 0.5 && eta - vA <= 0.0) discard; // the land stands above the surface here: the edge is the land's own contour, not the water mesh's triangles
   }
   if (uStrip > 0) { // the river's ribbon, away from the window (the window's own water takes over inside it)
-    if (winShare > 0.5 || vLvl < 0.03) discard; // (where the level has come down to the sea's, the sea is the water: no second surface, no seam)
+    if (winShare > 0.5 || vLvl < 0.03) discard;
+    if (abs(vAcross) > vHalf) discard; // beyond its bed the river never stands: the ribbon's strip is wider than the bed, and past the mouth it lay over the beach and the sea, higher than their ground
     simLevel = max(simLevel, vLvl);
   }
   // the wind's roughness

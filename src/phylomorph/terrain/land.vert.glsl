@@ -38,6 +38,8 @@ out vec2 vXZ;
 out float vA; // the height above the sea: the land is not drawn where it is negative (the water covers it)
 out vec3 vP; // metres from the eye
 #ifdef WATER
+out float vAcross; // the ribbon: signed distance across the course, m (0 elsewhere)
+out float vHalf; // the ribbon: the bed's half width, m
 out float vLvl; // the river's surface above the sea here, away from the simulation's window (0: the sea)
 #endif
 #ifdef WATER
@@ -72,7 +74,7 @@ void main() {
   vXZ = uOrg + rel;
   float aHv = aH;
 #ifdef WATER
-  vLvl = 0.0;
+  vLvl = 0.0; vAcross = 0.0; vHalf = 0.0;
   if (uStrip > 0) { // the river's ribbon: two vertices a section (its two banks), at the reach's level; the surface is flat, the banks are the land's
     int si = min(gl_VertexID / 2, uRivN - 1);
     float side = (gl_VertexID & 1) == 0 ? -1.0 : 1.0;
@@ -83,7 +85,7 @@ void main() {
     rel = xz0 - uOrg;
     vXZ = xz0;
     aHv = uSea - max(s0.w, 0.3);
-    vLvl = s1.x;
+    vLvl = s1.x; vAcross = side * (s0.z + 6.0); vHalf = s0.z;
     skirt = 0.0; // the ribbon is not a band: its vertex ids are not rows, so place()'s edge (and its skirt drop) does not apply
   }
 #endif

@@ -39,6 +39,7 @@ const INNER = 0.25; // metres: the first ring from the eye's own point
 const NL = LEVELS.length;
 /** the sky's light and cube: the two units after the levels' (16 are guaranteed) */
 const RIVER_UNIT = 21; // the river's sections (past the mirror's 20)
+const RIVER_LAND_UNIT = 22; // the land before the river's trench (see levels.ts GroundBed.land)
 const AMB = NL;
 const CUBE = NL + 1;
 /** the levels read as sampler2D (one unit each); the far ones share one array (shade.ts), and the material is one more array: units NS and NS + 1 */
@@ -98,7 +99,11 @@ export function createMesh(
   far: WebGLTexture,
   material: WebGLTexture,
   makeSim: SimMaker = createSim,
-  riverBed: () => { count: number; tex: WebGLTexture } | null = () => null,
+  riverBed: () => {
+    count: number;
+    tex: WebGLTexture;
+    land: { tex: WebGLTexture; at: [number, number]; ext: number };
+  } | null = () => null,
 ) {
   const bands: Band[] = [];
   const idx: number[] = [];
@@ -281,6 +286,7 @@ export function createMesh(
   gl.uniform1i(uw('uStars'), 13);
   gl.uniform1i(uw('uSim'), SIM_UNIT);
   gl.uniform1i(uw('uRivT'), RIVER_UNIT);
+  gl.uniform1i(uw('uRivLand'), RIVER_LAND_UNIT);
   gl.uniform1i(uw('uMirror'), MIRROR_UNIT);
   gl.uniform1f(uw('uRmax'), R_MAX);
 
@@ -481,6 +487,9 @@ export function createMesh(
       if (bed && rn >= 2) {
         gl.activeTexture(gl.TEXTURE0 + RIVER_UNIT);
         gl.bindTexture(gl.TEXTURE_2D, bed.tex);
+        gl.activeTexture(gl.TEXTURE0 + RIVER_LAND_UNIT);
+        gl.bindTexture(gl.TEXTURE_2D, bed.land.tex);
+        gl.uniform4f(uw('uRivLandFrame'), bed.land.at[0], bed.land.at[1], bed.land.ext, 0);
         gl.activeTexture(gl.TEXTURE0);
       }
       gl.uniform4f(uw('uMirrorOn'), mirrorTex ? 1 : 0, MIRROR_MARGIN, mirrorTexel, 0);

@@ -210,7 +210,15 @@ void main() { int i = int(gl_FragCoord.x); float low = 1e30;
     'trench levels',
   );
   const minLoc = locations(gl, minProg);
-  type GroundBed = { n: number; count: number; tex: WebGLTexture; row0: Float32Array; levels: Float32Array };
+  /** `land`: the land before the trench that its levels came from (R32F, height on the sea's datum), over the square of side `ext` centred on `at`, for the water to tell the sea's own ground */
+  type GroundBed = {
+    n: number;
+    count: number;
+    tex: WebGLTexture;
+    land: { tex: WebGLTexture; at: [number, number]; ext: number };
+    row0: Float32Array;
+    levels: Float32Array;
+  };
   let grounded: GroundBed[] = [];
   type Run = {
     level: boolean;
@@ -463,6 +471,7 @@ void main() { int i = int(gl_FragCoord.x); float low = 1e30;
         n: bed.n,
         count,
         tex,
+        land: { tex: ltex, at, ext },
         row0: bed.data.slice(0, 4 * count),
         levels: Float32Array.from({ length: count }, (_, i) => back[4 * i] as number),
       });
