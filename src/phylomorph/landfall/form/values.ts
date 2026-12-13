@@ -46,6 +46,13 @@ export interface FnValue {
   native?: (args: Value[]) => Value;
   types?: string[];
   rest?: boolean;
+  /** Which argument the result's position comes from, and what the function does to it (declared once, in `def`). */
+  position?: Position;
+}
+/** `adds`: the function adds the value of argument `by` to the position's elevation. */
+export interface Position {
+  arg: number;
+  adds?: { to: 'elevation'; by: number };
 }
 export type Value =
   | Q

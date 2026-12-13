@@ -1,5 +1,6 @@
 // The public face of Form Language 0.2 (stage 1): check(source) -> { forms?, diagnostics }.
 
+import type { Expr } from './ast.ts';
 import type { Span } from './diagnostics.ts';
 import { DiagError, type Diagnostic, formatDiagnostic, REGISTRY } from './diagnostics.ts';
 import { Evaluator, type Form } from './eval.ts';
@@ -9,6 +10,7 @@ import type { FnValue, Value } from './values.ts';
 export type { Doc, Expr } from './ast.ts';
 export { BY_NAME, CATALOG, type Catalog, type InputSpec, type OutputSpec, ROOT } from './catalog.ts';
 export { pointOf } from './functions.ts';
+export { edit, type PolarLiteral, printPolar } from './print.ts';
 export type { Anchor, Section, SpaceNode, Value } from './values.ts';
 export { show } from './values.ts';
 export type { Form };
@@ -67,6 +69,67 @@ export class Forms {
       parts: [...st.parts.keys()],
     };
   }
+  /**
+   * The literal an input's value was written as, with its span, so an edit can replace it. When the value
+   * is a call, the literal is found through the argument the function declares its position comes from
+   * (`atDatum`, `ellipticColumn`), nested calls included; `via` names those calls outermost first, and
+   * `adds` is the declared change (a datum added to the elevation: the span of the value added), so a
+   * dragged value can be written back without it. Any other call, a default, a reference or an
+   * expression gives `{none: reason}`.
+   */
+  written(f: Form, input: string): Written {
+    const st = this.ev.structureOf(f);
+    const decl = st.inputs.get(input);
+    if (!decl) return { none: `${f.name} has no input "${input}".` };
+    const ov = st.overrides.get(input);
+    if (!ov) return { none: decl.def || decl.nativeDefault ? 'it is a default, not written here' : 'it has no value' };
+    const inherited = f.layers[f.layers.length - 1] !== ov.layer;
+    return this.literalOf(ov.expr, inherited, []);
+  }
+  private literalOf(e: Expr, inherited: boolean, via: string[], adds: { to: 'elevation'; by: Span }[] = []): Written {
+    switch (e.k) {
+      case 'num':
+      case 'str':
+      case 'bool':
+      case 'polar':
+        return {
+          span: e.span,
+          literal: e.k,
+          inherited,
+          ...(via.length ? { via } : {}),
+          ...(adds.length ? { adds } : {}),
+        };
+      case 'call': {
+        if (e.fn.k !== 'name') return { none: 'computed by a call to an unnamed function' };
+        const fn = this.ev.top.vars.get(e.fn.name)?.();
+        const pos = fn?.t === 'fn' ? fn.position : undefined;
+        if (!pos)
+          return { none: `computed by a call to ${e.fn.name}, which does not say where its position comes from` };
+        const arg = e.args[pos.arg];
+        if (!arg) return { none: `${e.fn.name} has no argument ${pos.arg + 1}` };
+        const by = pos.adds ? e.args[pos.adds.by] : undefined;
+        const more = pos.adds && by ? [{ to: pos.adds.to, by: by.span }] : [];
+        return this.literalOf(arg, inherited, [...via, e.fn.name], [...adds, ...more]);
+      }
+      case 'name':
+        return { none: `a reference to ${e.name}` };
+      case 'self':
+      case 'member':
+      case 'index':
+      case 'unary':
+      case 'binary':
+      case 'range':
+      case 'lambda':
+      case 'list':
+      case 'record':
+      case 'derive':
+        return { none: `computed by ${e.k === 'binary' ? `an expression (${e.op})` : `a ${e.k}`}` };
+      default: {
+        const k: never = e;
+        throw new Error(`written: unknown expression shape ${JSON.stringify((k as { k?: string }).k)}.`);
+      }
+    }
+  }
   /** The limits a filter's predicate sets (`inlandDistance(c, p) > 2m`): the function and the evaluated length. */
   limits(pred: FnValue, span: Span): { fn: string; bound: number }[] {
     return this.ev.limitsOf(pred, span);
@@ -81,6 +144,17 @@ export class Forms {
     return this.ev.counts;
   }
 }
+
+/** Where an input's value was written: the literal's span and kind, whether an inherited body wrote it, and the calls it sits in. */
+export type Written =
+  | {
+      span: Span;
+      literal: 'num' | 'str' | 'bool' | 'polar';
+      inherited: boolean;
+      via?: string[];
+      adds?: { to: 'elevation'; by: Span }[];
+    }
+  | { none: string };
 
 export interface CheckResult {
   forms?: Forms | undefined;

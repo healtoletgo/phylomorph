@@ -1,6 +1,6 @@
 import { fail, type Span } from './diagnostics.ts';
 import type { Evaluator } from './eval.ts';
-import { type FnValue, q, type SpaceNode, space, type Value } from './values.ts';
+import { type FnValue, type Position, q, type SpaceNode, space, type Value } from './values.ts';
 
 type Args = [Value, Value, Value, Value];
 const RAD = Math.PI / 180;
@@ -54,13 +54,20 @@ const len = (v: Value): number => {
 
 // Native functions: name, argument types (checked by the evaluator, with spans), implementation.
 export function makeFunctions(ev: Evaluator): FnValue[] {
-  const def = (name: string, types: string[], native: (a: Args, span: Span) => Value, rest = false): FnValue => ({
+  const def = (
+    name: string,
+    types: string[],
+    native: (a: Args, span: Span) => Value,
+    rest = false,
+    position?: Position,
+  ): FnValue => ({
     t: 'fn',
     name,
     params: types.map((_, i) => `arg${i + 1}`),
     types,
     rest,
     native: (a) => native(a as Args, ev.callSpan),
+    ...(position ? { position } : {}),
   });
   return [
     def(
@@ -91,20 +98,30 @@ export function makeFunctions(ev: Evaluator): FnValue[] {
       if (s.kind === 'polar' && p) return { t: 'bool', v: polarContains(s, p) };
       return sym('bool', 'contains');
     }),
-    def('atDatum', ['Space', 'Length'], (a) => {
-      const s = sp(a[0]);
-      const d = len(a[1]);
-      if (s.kind === 'polar') {
-        const e = s.elevation;
-        return space({ ...s, elevation: e ? { lo: e.lo + d, hi: e.hi + d } : e });
-      }
-      return space({ kind: 'atDatum', of: s, datum: d });
-    }),
+    def(
+      'atDatum',
+      ['Space', 'Length'],
+      (a) => {
+        const s = sp(a[0]);
+        const d = len(a[1]);
+        if (s.kind === 'polar') {
+          const e = s.elevation;
+          return space({ ...s, elevation: e ? { lo: e.lo + d, hi: e.hi + d } : e });
+        }
+        return space({ kind: 'atDatum', of: s, datum: d });
+      },
+      false,
+      { arg: 0, adds: { to: 'elevation', by: 1 } },
+    ),
     def('sideOf', ['Space', 'Angle', 'Space'], (a) =>
       space({ kind: 'sideOf', course: sp(a[0]), direction: len(a[1]), extent: sp(a[2]) }),
     ),
-    def('ellipticColumn', ['Space', 'Length', 'Length'], (a) =>
-      space({ kind: 'ellipticColumn', center: sp(a[0]), rx: len(a[1]), ry: len(a[2]) }),
+    def(
+      'ellipticColumn',
+      ['Space', 'Length', 'Length'],
+      (a) => space({ kind: 'ellipticColumn', center: sp(a[0]), rx: len(a[1]), ry: len(a[2]) }),
+      false,
+      { arg: 0 },
     ),
     def('distanceFromOrigin', ['Point'], (a) => {
       const p = a[0].t === 'space' ? pointOf(a[0].s) : null;

@@ -238,3 +238,6 @@
 | 2026-12-13 | builder | Terrain: sector distance/angle ranges + edge, trench radius, migrate v10, CHANNEL as trench, iWave sections texture; path beds not retired | 135,054 | 44 calls |
 | 2026-12-13 | builder | Landfall selection S2: rock outlines by mask, column footprints, river band at water level; Orin's changes | 127,288 | n/a calls |
 | 2026-12-13 | orin | Selection S2 branch review before merge: merge after changes (5) | 38,901 | 3 calls |
+| 2026-12-13 | builder | Landfall sea seam: ribbon level cutoff ruled out; cause is river levels above the coast-lowered banks | 78,110 | 36 calls |
+| 2026-12-13 | builder | Form Language: Forms.written provenance (declared position per function), printPolar, edit; Orin's changes | 82,955 | 28 calls |
+| 2026-12-13 | orin | Provenance branch review: merge after changes (declared position, no stand-in name, inherited/via) | 28,180 | 4 calls |
