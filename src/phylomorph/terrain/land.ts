@@ -689,6 +689,7 @@ export function compile(land: Land, texel = 1000 / 1024, pieces = 10): Compiled 
   vec4 a = texelFetch(bd_${n}, ivec2(0, 0), 0), av = texelFetch(bd_${n}, ivec2(0, 1), 0);
   float best = 1e9, hw = 0.0, flr = 0.0, dp = 0.0, valley = 1.0, tu = 0.0, sl = 1.0; vec2 sd = vec2(1.0, 0.0), rr = vec2(0.0); bool lastSeg = false;
   float texel = uExt / uRes; // one texel of the level being baked
+  float hw0 = max(0.5 * a.z, 1e-3); // the head's half width: the river gathers water as it widens (hydraulic geometry), so its discharge at a place is the head's times the width over the head's
   for (int i = 1; i < ${BED_VERTS}; i++) {
     if (i >= n) break;
     vec4 q = texelFetch(bd_${n}, ivec2(i, 0), 0), qv = texelFetch(bd_${n}, ivec2(i, 1), 0);
@@ -698,7 +699,7 @@ export function compile(land: Land, texel = 1000 / 1024, pieces = 10): Compiled 
     a = q; av = qv;
   }
 ${mat ? `  if (xz == gMP && ${u}[1] > 0.0) gMat.z *= smoothstep(hw + ${u}[1], hw + ${u}[1] + 0.1, best);\n` : ''}  if (xz == gXZ && ${u}[2] > 0.0) { // the river's current (meta/design/water-bands.md, 1): the segment's direction, head to mouth, at the speed continuity gives, v = discharge / A with A = (2/3) width depth (the round bed), across the bed as 1 - (e/hw)^2
-    float v = ${u}[2] / max(0.6667 * 2.0 * hw * dp, 1e-3);
+    float v = ${u}[2] * (hw / hw0) / max(0.6667 * 2.0 * hw * dp, 1e-3);
     float hwf = max(hw, texel); // (a far level draws the river a texel wide at least: its current is that wide too)
     vec2 f = best < hwf ? sd * v * (1.0 - best * best / (hwf * hwf)) : vec2(0.0);
     if (lastSeg && tu > 1.0) { // past the last vertex the current carries on as a plane jet (the river's plume): its centre line v sqrt(b0 / b), b = b0 + 0.2 s, across it exp(-(e/b)^2); a decay, not a cut

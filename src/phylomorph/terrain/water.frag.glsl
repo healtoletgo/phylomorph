@@ -14,6 +14,9 @@ out vec4 o;
 uniform float uVis; // how far you see into the water, m (Secchi); 16 is the clear meadow river below
 const float MIRROR_SLOPE = 0.4; // the share of the surface's slope that bends the reflection
 uniform sampler2D uMirror; // the land as the water mirrors it (mirror.ts): the view from the eye's image below the sea, premultiplied by the land's cover (alpha 1), at a fraction of the screen's pixels
+uniform sampler2D uSimMap, uSimH; // the simulated band (sim.ts): which atlas slot a 25.6 m cell of the world is in (R, -1 none), and the atlas (R the height of the band)
+uniform vec4 uSimBox; // the map's corner (x, z, m) and its size in cells
+uniform float uSimTiles; // tiles a row of the atlas
 uniform vec4 uMirrorOn; // 1 when there is a mirror; its view's scale relative to the screen's; a texel of it in screen pixels
 
 vec2 waveSlope(vec2 p, vec2 k, float a, float w, float t) { return a * k * cos(dot(k, p) - w * t); }
@@ -75,6 +78,24 @@ vec2 ripples(vec2 p, float t, vec2 wdir, vec2 wperp, float fp, float amp, out fl
   return s * amp;
 }
 
+// the simulated band's height at world place p (m), 0 where no tile stands; 256 cells of 0.1 m a tile (sim.ts)
+float simH(vec2 p) {
+  vec2 c = floor((p - uSimBox.xy) / 25.6);
+  if (c.x < 0.0 || c.y < 0.0 || c.x >= uSimBox.z || c.y >= uSimBox.w) return 0.0;
+  float slot = texelFetch(uSimMap, ivec2(c), 0).x;
+  if (slot < 0.0) return 0.0;
+  vec2 l = clamp((p - uSimBox.xy - c * 25.6) / 0.1, vec2(0.5), vec2(255.5));
+  return texture(uSimH, (vec2(mod(slot, uSimTiles), floor(slot / uSimTiles)) * 256.0 + l) / (256.0 * uSimTiles)).x;
+}
+// the band's slope there: it only adds, as far as the pixel resolves cells of 0.1 m (what it does not resolve is the roughness)
+vec2 waterBand(vec2 p, float fp, inout float roughness) {
+  if (uSimBox.z < 1.0) return vec2(0.0);
+  vec2 g = vec2(simH(p + vec2(0.1, 0.0)) - simH(p - vec2(0.1, 0.0)), simH(p + vec2(0.0, 0.1)) - simH(p - vec2(0.0, 0.1))) / 0.2;
+  float shown = resolved(0.2, fp);
+  dropped(roughness, 0.5 * dot(g, g), shown);
+  return g * shown;
+}
+
 // the surface's slope at world place p (m): the swells, the wind's waves (waves.glsl, as far as the pixel resolves them) and the ripples; `roughness` is the slope variance the pixel cannot resolve (it roughens
 // the reflection). Step 2's simulated band is added here: `slope += resolved(2 dx, fp) * grad h` (sim.ts).
 vec2 surf(vec2 p, float t, vec2 fx, vec2 fy, float fp, float U, float rippleAmp, vec2 wdir, vec2 wperp, out float roughness) {
@@ -100,6 +121,7 @@ vec2 surf(vec2 p, float t, vec2 fx, vec2 fy, float fp, float U, float rippleAmp,
     slope += ripples(p, t, wdir, wperp, fp, rippleAmp, ripple);
     roughness += ripple;
   }
+  slope += waterBand(p, fp, roughness);
   return slope;
 }
 

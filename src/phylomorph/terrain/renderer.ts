@@ -417,7 +417,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     },
     /** the local sources of the water's disturbance (sim.ts): for now only the river's levels, which bound where the sea can stand above its own level */
     setWater(sources: WaterSources) {
-      mesh.setWater(sources);
+      mesh.setWater(sources, (p, c) => levels.sample(p, c));
       dirty = true;
     },
     /** the trenches that took the ground's level (levels.ts) */

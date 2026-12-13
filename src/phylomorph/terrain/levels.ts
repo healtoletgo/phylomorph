@@ -210,6 +210,10 @@ void main() { int i = int(gl_FragCoord.x); float low = 1e30;
   for (int j = 0; j < ${BED_VERTS}; j++) { if (j > i) break; // the ground at a vertex is the lowest of the centre and of both banks (the bed's half width, row 0 .z, along the normal as the ribbon takes it): the level must not stand over a bank that is lower than it, or the water is open to what lies beside
     vec3 v = vert(j); vec2 t = vert(min(j + 1, uN - 1)).xy - vert(max(j - 1, 0)).xy; t = normalize(t + 1e-6); vec2 n = vec2(-t.y, t.x) * v.z;
     low = min(low, min(landAt(v.xy), min(landAt(v.xy + n), landAt(v.xy - n)))); }
+  // the river meets the sea without a step: a level is also at most the level of a vertex downstream plus a fall of 5% over the distance to it, so a coast that drops 6 m inside 20 m is cut through by a bed that falls at a river's slope, over about 120 m
+  vec2 me = vert(i).xy;
+  for (int j = 0; j < ${BED_VERTS}; j++) { if (j <= i) continue; if (j >= uN) break; vec3 v = vert(j); vec2 t = vert(min(j + 1, uN - 1)).xy - vert(max(j - 1, 0)).xy; t = normalize(t + 1e-6); vec2 n = vec2(-t.y, t.x) * v.z;
+    float g = min(landAt(v.xy), min(landAt(v.xy + n), landAt(v.xy - n))); low = min(low, max(g, 0.0) + 0.05 * length(v.xy - me)); }
   o = vec4(max(low, 0.0), 0.0, 0.0, 0.0); }`, // never below the sea's datum: a bank that lies out in the sea says nothing about the river's own level, and a level below the sea is the sea's
     'trench levels',
   );

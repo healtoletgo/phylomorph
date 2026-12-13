@@ -16,7 +16,7 @@ import { MIRROR_MARGIN, MIRROR_UNIT } from './mirror.ts';
 import resolved from './resolved.glsl';
 import { createRocks, type Rock } from './rocks.ts';
 import { FAR_FROM, shadeRes } from './shade.ts';
-import { topOf, type WaterSources } from './sim.ts';
+import { createSim, type Sim, topOf, type WaterSources } from './sim.ts';
 import { basics, noise, stars } from './sky/shader.ts';
 import { SHADOW_UNIT } from './sky/shadow.ts';
 import waterFrag from './water.frag.glsl';
@@ -36,6 +36,8 @@ const BELOW = 0.12;
 const INNER = 0.25; // metres: the first ring from the eye's own point
 const NL = LEVELS.length;
 /** the sky's light and cube: the two units after the levels' (16 are guaranteed) */
+const SIM_MAP = 21; // the water's simulated band: its tile map and atlas (sim.ts)
+const SIM_H = 22;
 const AMB = NL;
 const CUBE = NL + 1;
 /** the levels read as sampler2D (one unit each); the far ones share one array (shade.ts), and the material is one more array: units NS and NS + 1 */
@@ -165,6 +167,7 @@ export function createMesh(
     'water',
   );
   const uw = locations(gl, wprog);
+  let sim: Sim | null = null; // the water's simulated band (setWater)
   let top = 0; // the river's highest level in the scene: the water stands that far above the sea (setWater)
   const rocks = createRocks(gl, textures, header({ stage: 'bake' }) + hat);
   frameBlock(gl).attach(prog, 'land');
@@ -383,8 +386,9 @@ export function createMesh(
     /** draws the baked land and the sea after it into the bound target, as the frame sees them: the caller picks the target and lays rain and veil after */
     /** the grass knob as drawn (0 to 1, 0 when no blades are drawn): the share of blades the land's material need not stand for */
     /** what disturbs the water (sim.ts): today the river's levels, which bound the sea's wedges; step 2's tiles open on the sources here */
-    setWater(sources: WaterSources) {
+    setWater(sources: WaterSources, sample: (points: [number, number][], channel: number) => number[]) {
       top = topOf(sources);
+      sim = createSim(gl, sources, sample);
     },
     /** how far you see into the water, m */
     setVisibility(v: number) {
@@ -470,6 +474,7 @@ export function createMesh(
     /** the sea after the land, the same rings flat at its level (no depth offset: at a grazing angle it would push the far water behind the land) */
     drawWater(f: Frame, skyTex: SkyTextures) {
       if (!this.water) return;
+      sim?.step(f.t);
       gl.useProgram(wprog);
       gl.bindVertexArray(vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, store);
@@ -495,6 +500,17 @@ export function createMesh(
         gl.activeTexture(gl.TEXTURE0 + MIRROR_UNIT);
         gl.bindTexture(gl.TEXTURE_2D, mirrorTex);
       }
+      const band = sim?.uniforms();
+      if (band) {
+        gl.activeTexture(gl.TEXTURE0 + SIM_MAP);
+        gl.bindTexture(gl.TEXTURE_2D, band.map);
+        gl.activeTexture(gl.TEXTURE0 + SIM_H);
+        gl.bindTexture(gl.TEXTURE_2D, band.h);
+        gl.uniform1i(uw('uSimMap'), SIM_MAP);
+        gl.uniform1i(uw('uSimH'), SIM_H);
+        gl.uniform4f(uw('uSimBox'), band.box[0], band.box[1], band.box[2], band.box[3]);
+        gl.uniform1f(uw('uSimTiles'), band.tiles);
+      } else gl.uniform4f(uw('uSimBox'), 0, 0, 0, 0);
       gl.uniformMatrix3fv(uw('u_toEq'), false, skyTex.horizon); // the sky's turn: the water's stars and band in the celestial frame
       gl.activeTexture(gl.TEXTURE0);
       bands.forEach((b, i) => {
