@@ -219,3 +219,21 @@ Measured: V8's written levels stand 8 to 30 m above Landfall's ground under much
   - **The word.** A trench with no written `level` takes the ground's level, so there is no new word. The coast trench keeps its written `COAST_LEVEL`.
   - **The `bare` trench** reuses the first trench's levels, not the ground that the first trench has already cut.
   - **The ribbon** reads its levels from the trench's texture, not from a CPU copy of the sections (`uRivT` filled at mesh.ts:478), so the two can't drift apart.
+
+## One water (Shawn, 2026-12-13)
+
+Shawn: "the water isn't being done right overall. All water should be one simulation: river, ocean. The river should be rendered always, but at a level of detail based on distance from the camera."
+
+Today there are three waters, each with its own seam: the sea (the rings, flat at 0, analytic waves), the river's ribbon (a strip along the course, at its levels), and the iWave window (160 m about the eye, the only place either moves). The mouth's patches, the ribbon's straight ends and the window's edge are the seams between them.
+
+**Design: one surface, one level field, one simulation at several resolutions.**
+
+1. **One level field.** The levels bake (levels.ts, the clipmap the land already uses, 31 m to 32 km about the eye) writes a second value beside the land's height: the water's `level` there. That is 0 over the sea. Along a river it is the river's level (the trench texture's row 1, read at the nearest course point within its half width plus its banks). Elsewhere there is no water. Water is where `level > land`. One word, `level`, already the trench's and `oceanForm`'s.
+2. **One surface.** The water is the land's own rings, drawn at `level` wherever there is water. The ribbon (`uStrip`) and the sea-at-0 rule go. The river is drawn at every distance because the field is baked at every level of the clipmap; its detail is the rings' and the levels' detail, which fall with distance like the land's. Where a far level's texels are wider than the river, the bake widens the river to one texel so it never vanishes (said in a comment; Shawn judges whether it reads right).
+3. **One simulation, at several resolutions.** The iWave window becomes a cascade: the same step on nested grids about the eye (for example 160 m, 640 m, 2.5 km, each 256²), each simulating the water's height over `level`, with the land as its bed and walls and the river's flow driving it. Each grid hands over to the next coarser one across a band, as the land's levels do. Past the coarsest grid the water is the analytic waves, the simulation's far field, on the same surface and level. The sea and the river are in the same grids: the river meets the sea at the mouth in the simulation itself, with no seam.
+
+**Stages.** A: the level field and the one surface (ribbon retired, the river always drawn). B: the cascade (the window becomes the first of its grids). Each stage is judged by Shawn on the desktop and his phone before the next.
+
+**Language check.** No new word: `level` is the water's height everywhere. Kinds removed: the ribbon, the sea-only water mesh rule, the single window. No new kind: the cascade is the window's step at several sizes, as the land's levels are one bake at several sizes.
+
+**Orin's review (build with changes).** Stage A as written, with two changes. First, in code the new channel is `water`, because `LEVELS` already names the clipmap's rings; `level` stays the word for the height. Second, the river's water is written inside the bed's half width only. Beyond that, the level is carried outward past the shore so the vertices don't sag at the edge, and the edge is cut per fragment by the land. A margin past the bed brings back the sheet over the beach. The trench pass writes the water into a second target as it cuts, with no new nearest-course search. **Stage B is in question:** at 640 m a 256² grid has 2.5 m texels, and at 2.5 km 10 m texels. Waves that coarse are under a pixel, and iWave's step does not carry flow downhill. Orin would have at most two grids, and only once the window's edge is shown to be visible; past them, the analytic waves are the simulation. That goes to Shawn.
