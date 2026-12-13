@@ -1,0 +1,253 @@
+// Landfall: the V8 coast, written in Form Language 0.2, drawn through Terrain (design: meta/design/landfall.md). The page: the eye is fixed at V8's (1.65 m above the ground), drag to look, wheel or pinch
+// for the field of view. The drawer: Source (the scene's text, editable), Forms (the part tree), Views (where the eye turns), About (messages, Copy report).
+import { WIDEST } from '../terrain/config.ts';
+import { notice } from '../terrain/notice.ts';
+import { bad, fatal, install, line, log, note, previous, problem, problems } from '../terrain/problems.ts';
+import { createRenderer } from '../terrain/renderer.ts';
+import { createShell } from '../terrain/shell.ts';
+import { el } from '../terrain/ui.ts';
+import { compile, type World } from './compile.ts';
+import { type Checked, check, type Form } from './stub.ts';
+import v8 from './v8.form';
+
+declare const __BUILT__: string;
+install();
+
+for (const g of ['gesturestart', 'gesturechange', 'gestureend'])
+  document.addEventListener(g, (e) => e.preventDefault());
+addEventListener('wheel', (e) => e.ctrlKey && e.preventDefault(), { passive: false });
+
+const canvas = document.getElementById('c') as HTMLCanvasElement;
+const r = createRenderer(canvas);
+const WHEN = { time: 10, date: '2026-06-21', lat: 49 };
+let source = v8;
+let good: Checked = check(source);
+let stale = false;
+let world: World;
+const build = (c: Checked) => {
+  world = compile(c, WHEN);
+  const changed = r.setConfig(world.config as never);
+  if (changed.length) note(`landfall: the world was rebuilt (${world.stats})`);
+};
+build(good);
+note('landfall: trees are not drawn in this version (the woodland is declared and checked, not drawn)');
+note(
+  "landfall: the form language is a stub for now (stub.ts reads places from the text; the evaluator is stage 1); the sea and river use Terrain's own water",
+);
+
+// ---- the view
+let view = { zoom: 40, yaw: 0, pitch: 3 };
+const tanHalf = (deg: number) => Math.tan((deg * Math.PI) / 360);
+const fromTanHalf = (t: number) => (2 * Math.atan(t) * 180) / Math.PI;
+const ref = () => Math.max(1, Math.min(innerWidth, innerHeight));
+const widest = () => fromTanHalf((tanHalf(WIDEST) * ref()) / Math.max(1, canvas.clientWidth, canvas.clientHeight));
+const fovAt = (f: number) => fromTanHalf((tanHalf(Math.min(f, widest())) * canvas.clientHeight) / ref());
+const zoomFor = (fov: number) => fromTanHalf((tanHalf(fov) * ref()) / Math.max(1, canvas.clientHeight));
+const look = (v: Partial<typeof view>) => {
+  if (bad(v, 'the view')) return view;
+  view = { ...view, ...v };
+  view.pitch = Math.min(89, Math.max(-89, view.pitch));
+  view.zoom = Math.min(widest(), Math.max(4, view.zoom));
+  r.setView({ yaw: view.yaw, pitch: view.pitch, fov: fovAt(view.zoom) });
+  return view;
+};
+const turnTo = (v: { pan: number; tilt: number; fov: number }) =>
+  look({ yaw: v.pan, pitch: v.tilt, zoom: zoomFor(v.fov) });
+const touches = new Map<number, [number, number]>();
+canvas.addEventListener('pointerdown', (e) => {
+  canvas.setPointerCapture(e.pointerId);
+  touches.set(e.pointerId, [e.clientX, e.clientY]);
+  r.hold(true);
+});
+canvas.addEventListener('pointermove', (e) => {
+  const a = touches.get(e.pointerId);
+  if (!a) return;
+  const was = [...touches.values()];
+  touches.set(e.pointerId, [e.clientX, e.clientY]);
+  const now = [...touches.values()];
+  if (now.length === 2) {
+    const d = (p: typeof was) => Math.hypot((p[0]?.[0] ?? 0) - (p[1]?.[0] ?? 0), (p[0]?.[1] ?? 0) - (p[1]?.[1] ?? 0));
+    if (d(now) > 0) look({ zoom: (Math.min(view.zoom, widest()) * d(was)) / d(now) });
+  } else {
+    const per = fovAt(view.zoom) / canvas.clientHeight;
+    look({ yaw: view.yaw - (e.clientX - a[0]) * per, pitch: view.pitch + (e.clientY - a[1]) * per });
+  }
+});
+for (const t of ['pointerup', 'pointercancel'] as const)
+  canvas.addEventListener(t, (e) => {
+    if (touches.delete(e.pointerId)) r.hold(false);
+  });
+canvas.addEventListener(
+  'wheel',
+  (e) => {
+    e.preventDefault();
+    look({ zoom: Math.min(view.zoom, widest()) * Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.001)) });
+  },
+  { passive: false },
+);
+addEventListener('keydown', (e) => {
+  const t = e.target as HTMLElement;
+  if (t !== document.body && t !== canvas) return;
+  const k = e.key;
+  if (k === 'ArrowLeft') look({ yaw: view.yaw - 3 });
+  else if (k === 'ArrowRight') look({ yaw: view.yaw + 3 });
+  else if (k === 'ArrowUp') look({ pitch: view.pitch + 3 });
+  else if (k === 'ArrowDown') look({ pitch: view.pitch - 3 });
+  else if (k === '+' || k === '=') look({ zoom: Math.min(view.zoom, widest()) / 1.1 });
+  else if (k === '-') look({ zoom: Math.min(view.zoom, widest()) * 1.1 });
+});
+addEventListener('resize', () => {
+  look({});
+  r.invalidate();
+});
+
+// ---- the drawer
+const shell = createShell({
+  page: {
+    built: __BUILT__,
+    messages: () => ({ log, previous }),
+    report: () => ({
+      built: __BUILT__,
+      view,
+      stale,
+      world: world.stats,
+      messages: log.map(line),
+      previous: previous.map(line),
+      state: r.state(),
+      userAgent: navigator.userAgent,
+      window: [innerWidth, innerHeight, devicePixelRatio],
+    }),
+  },
+  widthKey: 'landfall.sheetWidth',
+  messageParts: [],
+});
+const opener = (name: string, make: () => HTMLElement) => {
+  const b = el('button', 'btn', name);
+  b.type = 'button';
+  b.style.cssText = 'display:block;width:100%;text-align:left;margin-bottom:6px';
+  b.onclick = () => shell.drill(name, make(), b);
+  shell.presets.append(b);
+};
+const sourcePane = () => {
+  const box = el('div');
+  const flag = el('div', 'stale');
+  const wrap = el('div', 'src');
+  const gut = el('pre', 'gut');
+  const ta = el('textarea');
+  ta.value = source;
+  ta.spellcheck = false;
+  ta.setAttribute('aria-label', "the scene's Form text");
+  const out = el('div');
+  const numbers = () => {
+    gut.textContent = Array.from({ length: ta.value.split('\n').length }, (_, i) => i + 1).join('\n');
+  };
+  const show = (c: Checked) => {
+    flag.textContent = stale ? 'Stale: the world drawn is the last valid text' : '';
+    out.replaceChildren(
+      ...c.diagnostics.map((d) => {
+        const p = el('div', 'diag');
+        const b = el('b', '', `${d.span.line}:${d.span.col} ${d.code}`);
+        p.append(b, ` ${d.message}\n  ${d.help}`);
+        return p;
+      }),
+    );
+  };
+  let timer = 0;
+  ta.oninput = () => {
+    numbers();
+    clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      try {
+        source = ta.value;
+        const c = check(source);
+        stale = !c.ok;
+        if (c.ok) {
+          good = c;
+          build(c);
+        }
+        show(c);
+      } catch (e) {
+        problem(
+          `the source could not be checked: ${e instanceof Error ? `${e.message}\n${e.stack ?? ''}`.slice(0, 400) : String(e)}`,
+        );
+      }
+    }, 400);
+  };
+  ta.onscroll = () => {
+    gut.scrollTop = ta.scrollTop;
+  };
+  numbers();
+  show(check(source));
+  wrap.append(gut, ta);
+  box.append(flag, wrap, out);
+  return box;
+};
+const formsPane = () => {
+  const box = el('div');
+  const tree = el('div', 'tree');
+  const info = el('div', 'inputs');
+  info.textContent = 'Select a part to see what is written on it.';
+  const rows = good.forms.map((f: Form) => {
+    const b = el('button', 'btn', `${' '.repeat(f.depth)}${f.name} · ${f.proto}`);
+    b.type = 'button';
+    b.onclick = () => {
+      for (const o of tree.children) o.classList.remove('on');
+      b.classList.add('on');
+      info.textContent = `${f.path}  (line ${f.line})\n${f.inputs.join('\n') || '(nothing written)'}`;
+    };
+    return b;
+  });
+  tree.append(...rows);
+  box.append(tree, info);
+  return box;
+};
+const viewsPane = () => {
+  const box = el('div', 'tree');
+  for (const v of good.views) {
+    const b = el('button', 'btn', v.name);
+    b.type = 'button';
+    b.onclick = () => turnTo(v);
+    box.append(b);
+  }
+  return box;
+};
+opener('Source', sourcePane);
+opener('Forms', formsPane);
+opener('Views', viewsPane);
+
+// ---- start on the first view, and draw
+const first = good.views[0];
+if (first) turnTo(first);
+else problem('the scene has no views, so the eye looks north at its default');
+const hash = new URLSearchParams(location.hash.slice(1));
+const named = hash.get('view');
+if (named) {
+  const v = good.views.find((x) => x.name === named);
+  if (v) turnTo(v);
+  else note(`the address asks for the view "${named}", which the scene does not have`);
+}
+let failed = 0;
+const frame = (ms: number) => {
+  requestAnimationFrame(frame);
+  try {
+    r.tick(ms);
+    failed = 0;
+  } catch (e) {
+    failed++;
+    problem(`a frame failed: ${e instanceof Error ? `${e.message}\n${e.stack ?? ''}`.slice(0, 280) : String(e)}`);
+    if (failed === 60) fatal('60 frames in a row failed: drawing has stopped working');
+  }
+};
+requestAnimationFrame(frame);
+const w = window as unknown as Record<string, unknown>;
+w['__messages'] = log;
+w['__notice'] = notice;
+w['__view'] = (v?: Partial<typeof view>) => look(v ?? {});
+w['__views'] = (name: string) => {
+  const v = good.views.find((x) => x.name === name);
+  if (!v) throw new Error(`no view named ${name}`);
+  return turnTo(v);
+};
+w['__state'] = () => r.state();
+w['__problems'] = problems;
+w['__ready'] = 'ready';

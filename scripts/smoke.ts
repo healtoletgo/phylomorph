@@ -394,7 +394,7 @@ async function smokePage(name: string): Promise<Result> {
   };
   const isT2 = base.startsWith('terrain');
   // the coastal viewer keeps Terrain's two conventions: window.__ready once its first frame is drawn, and window.__messages
-  const isCoastal = base.startsWith('coastal/');
+  const isCoastal = base.startsWith('coastal/') || base.startsWith('landfall/');
   let steps = '';
   if (base.startsWith('terrain2/')) {
     // the redirect: the page it replaces itself with is the one judged, at the address it must reach (the page then writes its own

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    >
+    <title>Landfall · Phylomorph</title>
+    <!-- TERRAIN STYLE -->
+    <style>
+    .src {
+      display: flex;
+      gap: 0;
+      font:
+        12px / 1.45 ui-monospace,
+        Menlo,
+        monospace;
+      height: 52vh;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--well);
+    }
+    .src .gut {
+      margin: 0;
+      padding: 8px 6px;
+      overflow: hidden;
+      text-align: right;
+      color: var(--dim);
+      user-select: none;
+      white-space: pre;
+    }
+    .src textarea {
+      flex: 1;
+      resize: none;
+      border: 0;
+      outline: 0;
+      padding: 8px;
+      background: transparent;
+      color: var(--fg);
+      font: inherit;
+      white-space: pre;
+      overflow: auto;
+      tab-size: 4;
+    }
+    .stale {
+      color: var(--acc);
+      font-size: 12px;
+      margin: 6px 0;
+    }
+    .diag {
+      font:
+        12px / 1.4 ui-monospace,
+        Menlo,
+        monospace;
+      margin: 6px 0;
+      white-space: pre-wrap;
+    }
+    .diag b {
+      color: #ff8a80;
+    }
+    .tree .btn {
+      display: block;
+      width: 100%;
+      text-align: left;
+      margin-bottom: 3px;
+      min-height: 30px;
+      font-size: 13px;
+    }
+    .tree .btn.on {
+      outline: 1px solid var(--acc);
+    }
+    .inputs {
+      font:
+        12px / 1.4 ui-monospace,
+        Menlo,
+        monospace;
+      white-space: pre-wrap;
+      color: var(--dim);
+      padding: 6px 4px 10px;
+    }
+    </style>
+  </head>
+  <body>
+    <canvas id="c" role="img" aria-label="The V8 coast seen from its eye"></canvas>
+    <script src="main.js"></script>
+  </body>
+</html>
