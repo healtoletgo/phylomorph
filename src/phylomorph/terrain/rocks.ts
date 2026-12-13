@@ -1,21 +1,26 @@
 // Rocks: the boulders and stones too small for the land's rings (sub-metre to a few tens of metres). Each is one weathered rock drawn as a displaced, flat-shaded icosphere (an ellipsoid of its width and height, flattened and sunk
 // at the base), its shape from one number (the rock's own), standing on the ground read from the level stack in the vertex shader (Hat), lit as the land is (the sun, the sky's light) and hazed by the same air.
+import { MAX_PX_ANGLE } from './config.ts';
 import { FRAME_GLSL } from './frame.ts';
 import { locations, program } from './gl.ts';
 import haze from './haze.glsl';
 import { materialColours } from './materials.ts';
-import { note, problem } from './problems.ts';
+import { note } from './problems.ts';
 
 /** a rock: where (Terrain's x, z), how high and wide it stands (metres), and its one number (any real; the shape follows from it) */
 export type Rock = { x: number; z: number; height: number; width: number; number: number };
 
-export const MAX_ROCKS = 128;
+/** the rock texture: two RGBA32F texels a rock (a: x, z, height, width; b: the number's offsets and the turn), ROCK_W texels a row, so any count fits */
+const ROCK_W = 2048;
+/** the finest mesh a rock gets: an icosphere's edge splits */
+const MAX_DEPTH = 3;
+/** the rock texture's unit: past the shadow's */
+const ROCK_UNIT = 18;
 
 const VERT = `
-uniform int uFirst; // the first instance drawn (an outline's mask draws one rock)
-uniform vec4 uA[${MAX_ROCKS}]; // x, z, height, width
-uniform vec4 uB[${MAX_ROCKS}]; // the number's offset in the noise (three parts), the turn (radians)
+uniform highp sampler2D uRocks; // two texels a rock: x, z, height, width; then the number's offset in the noise (three parts) and the turn (radians)
 layout(location = 0) in vec3 aD;
+layout(location = 1) in int aIdx; // the rock's index in the texture, one per instance
 out vec3 vP;
 out float vY;
 out vec3 vW;
@@ -27,7 +32,8 @@ float vn(vec3 x) {
              mix(mix(h31(i + vec3(0, 0, 1)), h31(i + vec3(1, 0, 1)), f.x), mix(h31(i + vec3(0, 1, 1)), h31(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
 void main() {
-  vec4 a = uA[gl_InstanceID + uFirst], b = uB[gl_InstanceID + uFirst];
+  ivec2 t0 = ivec2((aIdx * 2) % ${ROCK_W}, (aIdx * 2) / ${ROCK_W});
+  vec4 a = texelFetch(uRocks, t0, 0), b = texelFetch(uRocks, t0 + ivec2(1, 0), 0);
   vec3 o = b.xyz;
   float r = 1.0 + 0.5 * (vn(aD * 1.5 + o) - 0.5) + 0.28 * (vn(aD * 3.3 + o * 1.7) - 0.5) + 0.1 * (vn(aD * 7.1 + o * 2.3) - 0.5);
   float c = cos(b.w), s = sin(b.w);
@@ -37,6 +43,9 @@ void main() {
   float ground = Hat(a.xy, 0.3);
   float gv = Hat(w, 0.3);
   float y = max(ground + a.z * (0.15 + 0.85 * yl), gv - 0.15 * a.z);
+  // a rock under a pixel at this footprint is not drawn (what it would show is the land's roughness: not yet carried over)
+  vec3 c0 = vec3(a.x - uEyeXZ.x, ground + 0.5 * a.z - uEyeY, a.y - uEyeXZ.y);
+  if (max(a.w, a.z) < uPx * length(c0)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vY = yl;
   vW = vec3(w.x, y, w.y);
   vec2 q = w - uEyeXZ;
@@ -163,88 +172,127 @@ export function createRocks(gl: WebGL2RenderingContext, textures: WebGLTexture[]
     'rocks',
   );
   const u = locations(gl, prog);
-  const ico = icosphere(2);
-  const vao = gl.createVertexArray();
-  gl.bindVertexArray(vao);
-  const vb = gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER, vb);
-  gl.bufferData(gl.ARRAY_BUFFER, ico.dirs, gl.STATIC_DRAW);
-  gl.enableVertexAttribArray(0);
-  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
-  const ib = gl.createBuffer();
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
-  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ico.tris, gl.STATIC_DRAW);
-  gl.bindVertexArray(null);
-  gl.bindBuffer(gl.ARRAY_BUFFER, null);
+  // one mesh per depth: a rock's depth is fixed by the footprint of a pixel at MAX_ZOOM at its distance (never the current zoom's)
+  const meshes = Array.from({ length: MAX_DEPTH + 1 }, (_, depth) => {
+    const ico = icosphere(depth);
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const vb = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+    gl.bufferData(gl.ARRAY_BUFFER, ico.dirs, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    const ib = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ico.tris, gl.STATIC_DRAW);
+    const inst = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, inst);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribIPointer(1, 1, gl.INT, 0, 0);
+    gl.vertexAttribDivisor(1, 1);
+    gl.bindVertexArray(null);
+    gl.bindBuffer(gl.ARRAY_BUFFER, null);
+    return { vao, inst, count: ico.tris.length, n: 0 };
+  });
   gl.useProgram(prog);
   gl.uniform1iv(
     u('uL[0]'),
     textures.map((_, k) => k),
   );
-  let n = 0;
-  const a = new Float32Array(MAX_ROCKS * 4);
-  const b = new Float32Array(MAX_ROCKS * 4);
-  const render = (
-    centre: [number, number],
-    skyTex: { ambient: WebGLTexture },
-    amb: number,
-    first: number,
-    count: number,
-    mask: number,
-  ) => {
+  const tex = gl.createTexture();
+  let list: Rock[] = [];
+  let classedAt: [number, number] | null = null;
+  /** the rocks sorted into the depth classes by their distance from `centre` */
+  const classify = (centre: [number, number]) => {
+    if (classedAt && classedAt[0] === centre[0] && classedAt[1] === centre[1]) return;
+    classedAt = [centre[0], centre[1]];
+    const by: number[][] = meshes.map(() => []);
+    list.forEach((r, i) => {
+      const f = Math.max(1, Math.hypot(r.x - centre[0], r.z - centre[1])) * MAX_PX_ANGLE;
+      const depth = Math.min(MAX_DEPTH, Math.max(0, Math.ceil(Math.log2((0.53 * r.width) / (2 * f)))));
+      (by[depth] as number[]).push(i);
+    });
+    meshes.forEach((m, d) => {
+      const ids = Int32Array.from(by[d] as number[]);
+      gl.bindBuffer(gl.ARRAY_BUFFER, m.inst);
+      gl.bufferData(gl.ARRAY_BUFFER, ids, gl.DYNAMIC_DRAW);
+      m.n = ids.length;
+    });
+    gl.bindBuffer(gl.ARRAY_BUFFER, null);
+  };
+  const bind = (centre: [number, number], skyTex: { ambient: WebGLTexture }, amb: number, mask: number) => {
     gl.useProgram(prog);
-    gl.bindVertexArray(vao);
     textures.forEach((t, k) => {
       gl.activeTexture(gl.TEXTURE0 + k);
       gl.bindTexture(gl.TEXTURE_2D, t);
     });
     gl.activeTexture(gl.TEXTURE0 + amb);
     gl.bindTexture(gl.TEXTURE_2D, skyTex.ambient);
+    gl.activeTexture(gl.TEXTURE0 + ROCK_UNIT);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.uniform1i(u('uAmb'), amb);
     gl.uniform1i(u('uCube'), amb + 1);
+    gl.uniform1i(u('uRocks'), ROCK_UNIT);
     gl.uniform2f(u('uOrg'), centre[0], centre[1]);
     gl.uniform3fv(u('uMats[0]'), materialColours());
-    gl.uniform4fv(u('uA[0]'), a.subarray(0, n * 4));
-    gl.uniform4fv(u('uB[0]'), b.subarray(0, n * 4));
     gl.disable(gl.BLEND);
     gl.disable(gl.CULL_FACE);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
     gl.depthMask(true);
-    gl.uniform1i(u('uFirst'), first);
     gl.uniform1i(u('uMask'), mask);
-    gl.drawElementsInstanced(gl.TRIANGLES, ico.tris.length, gl.UNSIGNED_SHORT, 0, count);
-    gl.bindVertexArray(null);
   };
   return {
     set(rocks: Rock[]) {
-      if (rocks.length > MAX_ROCKS) problem(`rocks: ${rocks.length} rocks, only the first ${MAX_ROCKS} are drawn`);
-      n = Math.min(MAX_ROCKS, rocks.length);
-      rocks.slice(0, n).forEach((r, i) => {
-        a.set([r.x, r.z, r.height, r.width], i * 4);
-        b.set(
+      list = rocks;
+      classedAt = null;
+      const rows = Math.max(1, Math.ceil((rocks.length * 2) / ROCK_W));
+      const data = new Float32Array(ROCK_W * rows * 4);
+      rocks.forEach((r, i) => {
+        data.set([r.x, r.z, r.height, r.width], i * 8);
+        data.set(
           [
             fraction(r.number) * 50,
             fraction(r.number + 1.7) * 50,
             fraction(r.number + 3.1) * 50,
             fraction(r.number + 5.3) * 6.2832,
           ],
-          i * 4,
+          i * 8 + 4,
         );
       });
+      gl.activeTexture(gl.TEXTURE0 + ROCK_UNIT);
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, ROCK_W, rows, 0, gl.RGBA, gl.FLOAT, data);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.activeTexture(gl.TEXTURE0);
     },
     /** draws the rocks into the bound target (depth-tested with the land); the caller rebinds the units 0..NL-1 after */
     draw(centre: [number, number], skyTex: { ambient: WebGLTexture }, amb: number) {
-      if (n === 0) return;
-      render(centre, skyTex, amb, 0, n, 0);
+      if (list.length === 0) return;
+      classify(centre);
+      bind(centre, skyTex, amb, 0);
+      for (const m of meshes) {
+        if (m.n === 0) continue;
+        gl.bindVertexArray(m.vao);
+        gl.drawElementsInstanced(gl.TRIANGLES, m.count, gl.UNSIGNED_SHORT, 0, m.n);
+      }
+      gl.bindVertexArray(null);
     },
     /** one rock as a mask (the overlay's outline) into the bound target */
     drawMask(centre: [number, number], skyTex: { ambient: WebGLTexture }, amb: number, index: number) {
-      if (index < 0 || index >= n) {
-        note(`rocks: no mask for rock ${index}: ${n} rocks are drawn (at most ${MAX_ROCKS})`);
+      if (index < 0 || index >= list.length) {
+        note(`rocks: no mask for rock ${index}: ${list.length} rocks are drawn`);
         return;
       }
-      render(centre, skyTex, amb, index, 1, 1);
+      bind(centre, skyTex, amb, 1);
+      const m = meshes[MAX_DEPTH] as (typeof meshes)[number];
+      gl.bindVertexArray(m.vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, m.inst);
+      gl.bufferData(gl.ARRAY_BUFFER, Int32Array.of(index), gl.DYNAMIC_DRAW);
+      gl.drawElementsInstanced(gl.TRIANGLES, m.count, gl.UNSIGNED_SHORT, 0, 1);
+      gl.bindVertexArray(null);
+      classedAt = null; // the mask overwrote the finest class's instances
     },
   };
 }
