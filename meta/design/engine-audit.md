@@ -167,3 +167,11 @@ Refactor the engine in place; rewrite the seam.
 3. **What is the maximum zoom?** I recommend a 5° horizontal field of view (12× a 60° view). Every store and band would be sized so it holds down to that.
 4. **`level`, two jobs: which keeps the word?** I recommend the water keeps `level`: it is the language's word and the ordinary one (sea level, water level). The clipmap's tiers become `stores`, the kernel's own word.
 5. **Start with round 1 now?** I recommend yes. It is mechanical, it removes most of the visible seams in the water, and it gives us the cost numbers every later round needs.
+
+## Decided (Shawn, 2026-12-13)
+
+All five recommendations are accepted, with these clarifications in Shawn's words:
+
+- **Zoom computes nothing.** "We're calculating the world out to the maximum zoom, and then zoom is just a simple thing. It's not like as you zoom more things are calculated." So the world's detail at distance r is fixed by the maximum zoom's footprint, `r · pxAngle(maxZoom)` (5° horizontal field of view), for everything in the scene and in every direction. What is baked, stored, simulated or instanced is sized by that, once per place, and is the same at every zoom. Zooming changes only which pixels sample the world. A pixel shows the world averaged over its own footprint: that is filtering (`resolved(size, footprint())`, no shimmer), not a change of detail. Procedural bands are part of the world too; the pixel's filter decides only how much of them a pixel can show.
+- **Simulators per phenomenon are fine; there are few.** Unify the simulations as far as possible.
+- **Unify the forms' interface as far as possible,** and what forms provide: textures, colours, motion. Not all at once.
