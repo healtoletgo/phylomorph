@@ -76,14 +76,14 @@ void main() {
   if (uStrip > 0) { // the river's ribbon: two vertices a section (its two banks), at the reach's level; the surface is flat, the banks are the land's
     int si = min(gl_VertexID / 2, uRivN - 1);
     float side = (gl_VertexID & 1) == 0 ? -1.0 : 1.0;
-    vec4 s0 = texelFetch(uRivT, ivec2(si, 0), 0);
+    vec4 s0 = texelFetch(uRivT, ivec2(si, 0), 0), s1 = texelFetch(uRivT, ivec2(si, 1), 0); // x, z, width, depth; level, radius
     vec2 tang = texelFetch(uRivT, ivec2(min(si + 1, uRivN - 1), 0), 0).xy - texelFetch(uRivT, ivec2(max(si - 1, 0), 0), 0).xy;
     tang = normalize(tang + 1e-6);
-    vec2 xz0 = s0.xy + vec2(-tang.y, tang.x) * side * (s0.w * 2.0 + 6.0);
+    vec2 xz0 = s0.xy + vec2(-tang.y, tang.x) * side * (s0.z + 6.0);
     rel = xz0 - uOrg;
     vXZ = xz0;
-    aHv = uSea - max(texelFetch(uRivT, ivec2(si, 1), 0).x, 0.3);
-    vLvl = s0.z;
+    aHv = uSea - max(s0.w, 0.3);
+    vLvl = s1.x;
     skirt = 0.0; // the ribbon is not a band: its vertex ids are not rows, so place()'s edge (and its skirt drop) does not apply
   }
 #endif

@@ -276,7 +276,7 @@ export const OPS = {
     name: 'trench',
     by: 'ours',
     link: '',
-    help: "Cut the ground down to a level bed along a course (2 or more places, by distance and angle, as many as you like, smooth between): the bed is width (m) across with its floor depth (m) below its water level, and the ground rises from the bed's edge to its own height over radius (m) from the course. Depth is below the water level (level), so the floor is level minus depth. Each place may say its own width, depth, level and radius; between places they change smoothly. It only ever lowers the ground.",
+    help: "Cut the ground down to a level bed along a course (2 or more places, by distance and angle, as many as you like, smooth between): the bed is width (m) across with its floor depth (m) below its water level, and the ground rises from the bed's edge to its own height over radius (m) from the course. Depth is below the water level (level), so the floor is level minus depth. Each place may say its own width, depth, level and radius; between places they change smoothly. A trench that writes no level takes the ground's: the land before it, at each place, the lowest so far down the course. It only ever lowers the ground.",
     params: [
       points('points', 'course (places, each with width, depth, level, radius)', 2, Number.POSITIVE_INFINITY, [
         { distance: 0, angle: 0 },

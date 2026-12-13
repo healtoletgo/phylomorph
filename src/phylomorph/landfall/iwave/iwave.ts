@@ -151,16 +151,6 @@ export function createIWave() {
       get top() {
         return Math.max(0, ...sources.river.map((c) => c.level));
       },
-      river() {
-        const m = sources.river;
-        const pts = new Float32Array(4 * m.length);
-        const dep = new Float32Array(m.length);
-        m.forEach((c, i) => {
-          pts.set([c.x, c.z, c.level, c.w], 4 * i);
-          dep[i] = c.depth;
-        });
-        return { n: m.length, pts, dep };
-      },
       window() {
         return ok && st && ready ? [corner[0], corner[1], EXTENT, n] : null;
       },

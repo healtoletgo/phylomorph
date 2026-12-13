@@ -1,5 +1,6 @@
 // The levels: the land baked round the eye, one pass per level into an R32F texture, each level wider than the last (metres, centred on the eye).
 
+import { BED_VERTS } from './course.ts';
 import { FULLSCREEN, floatLinear, locations, made, program } from './gl.ts';
 import { type Compiled, compile, type Scale } from './land.ts';
 import type { Land } from './language.ts';
@@ -183,7 +184,36 @@ void main() {
   gl.bindFramebuffer(gl.FRAMEBUFFER, sfb);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, stext, 0);
   complete(gl, 'levels');
+  // a trench with no written level takes the ground's (land.ts, BedTexture.ground): the land before the trench is baked once over a fixed frame that covers its course (not the eye's frames: the course's far end is outside the near
+  // levels, and the level must not change with the eye), then one pass writes, for each vertex i, the lowest the land stands at any vertex up to i into the bed texture's row 1, `.x` (the level; colorMask keeps the rest)
+  const LRES = TOUCH ? 1024 : 2048;
+  const ltex = made(gl.createTexture(), 'texture');
+  gl.bindTexture(gl.TEXTURE_2D, ltex);
+  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R32F, LRES, LRES);
+  const lfb = made(gl.createFramebuffer(), 'framebuffer');
+  gl.bindFramebuffer(gl.FRAMEBUFFER, lfb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, ltex, 0);
+  complete(gl, "levels (a trench's ground)");
+  const minProg = program(
+    gl,
+    FULLSCREEN,
+    `#version 300 es
+precision highp float; precision highp int;
+uniform highp sampler2D uBed, uLand; uniform vec3 uFrame; uniform float uRes; out vec4 o;
+float landAt(vec2 xz) { // the lowest of the 3 by 3 baked texels round the place: the bake is a few metres a texel, and a bank or a coast that steps down inside one must not leave the level above the land that is there
+  ivec2 c = ivec2(floor((xz - uFrame.xy) / uFrame.z * uRes + 0.5 * uRes)), m = ivec2(int(uRes) - 1); float low = 1e30;
+  for (int j = -1; j <= 1; j++) for (int k = -1; k <= 1; k++) low = min(low, texelFetch(uLand, clamp(c + ivec2(k, j), ivec2(0), m), 0).x);
+  return low; }
+void main() { int i = int(gl_FragCoord.x); float low = 1e30;
+  for (int j = 0; j < ${BED_VERTS}; j++) { if (j > i) break; low = min(low, landAt(texelFetch(uBed, ivec2(j, 0), 0).xy)); }
+  o = vec4(low, 0.0, 0.0, 0.0); }`,
+    'trench levels',
+  );
+  const minLoc = locations(gl, minProg);
+  type GroundBed = { n: number; count: number; tex: WebGLTexture; row0: Float32Array; levels: Float32Array };
+  let grounded: GroundBed[] = [];
   type Run = {
+    level: boolean;
     prog: WebGLProgram;
     reads: number[];
     uniforms: number;
@@ -237,6 +267,7 @@ void main() {
         }
         const prog = build(p.glsl, c.material);
         return {
+          level: p.level === true,
           prog,
           reads: p.reads,
           scatters: p.scatters,
@@ -306,6 +337,8 @@ void main() {
     });
     reach = c.reach;
     gl.bindVertexArray(vao);
+    grounded = [];
+    for (const g of new Set(c.beds.flatMap((x) => (x.ground ? [x.ground.pass] : [])))) findLevels(c, g);
     key = c;
     lastUse = { notes: c.notes, recompiled };
     return lastUse;
@@ -333,7 +366,7 @@ void main() {
   };
   /** the whole land over `ext` metres at `r` squared centred on `at`, into `fb`: the passes in order, each over the frame widened by what the filters look aside (a margin of real land) */
   const previews = new Map<number, WebGLFramebuffer>();
-  const pass = (fb: WebGLFramebuffer, r: number, ext: number, at: [number, number]) => {
+  const pass = (fb: WebGLFramebuffer, r: number, ext: number, at: [number, number], upTo = -1) => {
     const texel = ext / r;
     const want = Math.ceil(reach / texel) + (reach > 0 ? 6 : 0);
     const m = Math.min(want, r >> 2);
@@ -343,9 +376,11 @@ void main() {
     const used: { t: WebGLTexture; fb: WebGLFramebuffer }[] = [];
     const outs: (WebGLTexture | null)[] = []; // each run's output (the last goes to `fb`, to nobody's read)
     runs.forEach((run, i) => {
+      if (upTo >= 0 ? i > upTo || (i < upTo && run.level) : run.level) return; // the passes that find a trench's levels run only for them (`upTo`), over their own frame
+      const last = upTo >= 0 ? i === upTo : run.final;
       gl.useProgram(run.prog);
-      const size = run.final ? r : rp;
-      const e = run.final ? null : grab(rp, used);
+      const size = last ? r : rp;
+      const e = last ? null : grab(rp, used);
       outs[i] = e ? e.t : null;
       gl.bindFramebuffer(gl.FRAMEBUFFER, e ? e.fb : fb);
       gl.viewport(0, 0, size, size);
@@ -366,13 +401,72 @@ void main() {
         gl.bindTexture(gl.TEXTURE_2D, bedTex.get(id) as WebGLTexture);
       });
       gl.uniform2f(run.loc('uOrg'), at[0], at[1]);
-      gl.uniform1f(run.loc('uExt'), run.final ? ext : extp);
+      gl.uniform1f(run.loc('uExt'), last ? ext : extp);
       gl.uniform1f(run.loc('uRes'), size);
       gl.uniform1f(run.loc('footprint'), texel);
       gl.uniform3f(run.loc('uTF'), at[0], at[1], extp);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     });
     for (const e of used) pool.get(rp)?.push(e);
+  };
+  /** the levels of the trenches that take the ground's, found by pass `p` (see `minProg`): bake the land before them over a frame that covers the course, then one running minimum into each bed's texture; read back once (a few hundred texels) for what stands on the CPU (the notes, the near water) */
+  const findLevels = (c: Compiled, p: number) => {
+    const beds = c.beds.filter((x) => x.ground?.pass === p);
+    const first = beds[0] as Compiled['beds'][number];
+    const count = (first.ground as { verts: number }).verts;
+    let [x0, z0, x1, z1] = [1e30, 1e30, -1e30, -1e30];
+    for (let i = 0; i < count; i++) {
+      const x = first.data[4 * i] as number;
+      const z = first.data[4 * i + 1] as number;
+      [x0, z0, x1, z1] = [Math.min(x0, x), Math.min(z0, z), Math.max(x1, x), Math.max(z1, z)];
+    }
+    const at: [number, number] = [(x0 + x1) / 2, (z0 + z1) / 2];
+    const ext = Math.max(x1 - x0, z1 - z0) * 1.2 + 400; // the whole course, with room round it
+    pass(lfb, LRES, ext, at, p);
+    for (const bed of beds) {
+      const posTex = made(gl.createTexture(), 'texture'); // the course's places, a copy to read while the bed's own texture is written
+      gl.bindTexture(gl.TEXTURE_2D, posTex);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, bed.w, bed.h);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, bed.w, bed.h, gl.RGBA, gl.FLOAT, bed.data);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      const tex = bedTex.get(bed.n) as WebGLTexture;
+      const fb = made(gl.createFramebuffer(), 'framebuffer');
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      complete(gl, "levels (a trench's levels)");
+      gl.useProgram(minProg);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, posTex);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, ltex);
+      gl.uniform1i(minLoc('uBed'), 0);
+      gl.uniform1i(minLoc('uLand'), 1);
+      gl.uniform3f(minLoc('uFrame'), at[0], at[1], ext);
+      gl.uniform1f(minLoc('uRes'), LRES);
+      gl.viewport(0, 1, count, 1); // row 1 of the bed's texture
+      gl.colorMask(true, false, false, false); // only `.x`, the level: the radius beside it stays
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.colorMask(true, true, true, true);
+      const back = new Float32Array(4 * count);
+      gl.readPixels(0, 1, count, 1, gl.RGBA, gl.FLOAT, back);
+      const err = gl.getError();
+      if (err !== gl.NO_ERROR) {
+        const text = `a trench's ground levels could not be made or read: WebGL error ${err}`;
+        problem(text);
+        throw new Error(text);
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.deleteFramebuffer(fb);
+      gl.deleteTexture(posTex);
+      grounded.push({
+        n: bed.n,
+        count,
+        tex,
+        row0: bed.data.slice(0, 4 * count),
+        levels: Float32Array.from({ length: count }, (_, i) => back[4 * i] as number),
+      });
+    }
   };
   /** a preview of a wide level (opts.preview of bake): the land baked at PREVIEW_RES squared and copied up to the level's own size, nearest, so everything that reads the level reads it as before, coarser; a later bake without the option makes it exact */
   const previewPass = (k: number, at: [number, number]) => {
@@ -523,6 +617,8 @@ void main() {
       return out;
     },
     textures: texs,
+    /** the trenches that took the ground's level, as found for the land last set: their texture (row 0 x, z, width, depth; row 1 level, radius), vertices, and the levels read back */
+    groundBeds: (): GroundBed[] => grounded,
     material: mat,
     bytes: () => LEVELS.reduce((s, l) => s + l.res * l.res * 4, 0),
     /** the material array's bytes (layers with mips), and the shared relief targets */

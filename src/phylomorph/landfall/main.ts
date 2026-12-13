@@ -12,7 +12,7 @@ import { createTilt } from '../terrain/tilt.ts';
 import { createTimeStrip } from '../terrain/timestrip.ts';
 import { el, row } from '../terrain/ui.ts';
 import { dayNumber, isoOf } from '../terrain/when.ts';
-import { compile, toTerrain, type View, viewsOf, type World } from './compile.ts';
+import { compile, groundRiver, toTerrain, type View, viewsOf, type World } from './compile.ts';
 import { type CheckResult, check, edit, type Form, type Forms, show as showValue } from './form/index.ts';
 import { centreOf, glyph, type Handle, handlesOf, moved } from './handles.ts';
 import { createIWave } from './iwave/iwave.ts';
@@ -68,6 +68,11 @@ const build = (c: Forms, coarse = false) => {
   iwave.setScene(world.sources);
   r.setRocks(world.rocks);
   const changed = r.setConfig({ ...(world.config as object), ...WHEN } as never, { preview: coarse });
+  const bed = r.groundBeds()[0]; // the river's trench took the ground's levels when the land was baked: the near water and the world read those, the one source
+  if (bed) {
+    world.sources.river = groundRiver(world, bed);
+    iwave.setScene(world.sources);
+  }
   if (changed.length) note(`landfall: the world was rebuilt (${world.stats})`);
   targets = null;
   reselect();

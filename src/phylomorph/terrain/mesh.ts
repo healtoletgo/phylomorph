@@ -98,6 +98,7 @@ export function createMesh(
   far: WebGLTexture,
   material: WebGLTexture,
   makeSim: SimMaker = createSim,
+  riverBed: () => { count: number; tex: WebGLTexture } | null = () => null,
 ) {
   const bands: Band[] = [];
   const idx: number[] = [];
@@ -284,7 +285,6 @@ export function createMesh(
   gl.uniform1f(uw('uRmax'), R_MAX);
 
   let centre: [number, number] = [0, 0]; // the rings' and the levels' centre: under the eye, or from Above where it looks
-  let rivTex: WebGLTexture | null = null; // the river's sections
   let grassS = 0;
   let visibility = 16; // how far you see into the water, m (uVis)
   let waterS = 1; // the governor's knob for the water (waves.glsl uWater)
@@ -475,21 +475,12 @@ export function createMesh(
       gl.uniform4fv(uw('uStarCam'), skyTex.starCam);
       gl.uniform4fv(uw('uMoon'), skyTex.moonLight);
       gl.uniform1f(uw('uWater'), waterS);
-      const rv = sim.river();
-      gl.uniform1i(uw('uRivN'), rv.n);
-      if (rv.n >= 2) {
-        // the sections as a texture, any number: row 0 (x, z, level, half width), row 1 the depth
-        const data = new Float32Array(8 * rv.n);
-        data.set(rv.pts, 0);
-        rv.dep.forEach((d, i) => {
-          data[4 * (rv.n + i)] = d;
-        });
-        rivTex ??= gl.createTexture();
+      const bed = riverBed(); // the river's trench: its own texture (row 0 x, z, width, depth; row 1 level, radius), so the ribbon and the cut cannot differ
+      const rn = bed?.count ?? 0;
+      gl.uniform1i(uw('uRivN'), rn);
+      if (bed && rn >= 2) {
         gl.activeTexture(gl.TEXTURE0 + RIVER_UNIT);
-        gl.bindTexture(gl.TEXTURE_2D, rivTex);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, rv.n, 2, 0, gl.RGBA, gl.FLOAT, data);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.bindTexture(gl.TEXTURE_2D, bed.tex);
         gl.activeTexture(gl.TEXTURE0);
       }
       gl.uniform4f(uw('uMirrorOn'), mirrorTex ? 1 : 0, MIRROR_MARGIN, mirrorTexel, 0);
@@ -512,12 +503,12 @@ export function createMesh(
         for (const [first, count] of runs[i] as [number, number][])
           gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, first * 4);
       });
-      if (rv.n >= 2) {
+      if (rn >= 2) {
         // the river's ribbon (Landfall): its own strip along the course, at each reach's level, meeting the sea at the mouth
         gl.disableVertexAttribArray(0);
         gl.vertexAttrib1f(0, 0);
         gl.uniform1i(uw('uStrip'), 1);
-        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 2 * rv.n);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 2 * rn);
         gl.uniform1i(uw('uStrip'), 0);
         gl.enableVertexAttribArray(0);
       }

@@ -44,6 +44,7 @@ export type Sources = {
   calm: Disc[];
   /** rocks standing in the river: the waves meet them as land */
   obstacles: Disc[];
+  /** the river's water: the trench's own vertices, their level the ground's (`groundRiver` fills it once the land is baked) */
   river: { x: number; z: number; level: number; half: number; w: number; depth: number }[];
 };
 export type Rock = { x: number; z: number; height: number; width: number; number: number; path: string };
@@ -55,6 +56,8 @@ export type World = {
   rocks: Rock[];
   /** the scene's sea level on the eye datum (Terrain's sea is 0) */
   seaLevel: number;
+  /** the river's sections as written (Terrain's x, z), for the note where the ground's level differs from the written one */
+  sections: { name: string; x: number; z: number; written: number }[];
 };
 
 /** the one place the language's frame becomes Terrain's: x east, y north, h on the eye datum -> x, z (north is -z) and y up from the sea (h - seaLevel; undefined when h is) */
@@ -178,7 +181,6 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
     ...polarOf(s.x, s.y),
     width: s.width,
     depth: s.depth,
-    level: round(H(s.h)),
     radius: s.valleyHalfWidth,
   }));
   // the bed runs on out under the sea, one more place MOUTH_RUNOUT m on along the last reach at the mouth's own width and depth, so the beach the coast leaves at sea level on both sides of the mouth is cut through to the bed and no flat or islet stands in the water
@@ -196,7 +198,6 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
             ),
             width: last.width,
             depth: last.depth,
-            level: round(H(last.h)), // the runout takes the mouth's level
             radius: last.valleyHalfWidth,
           },
         ]
@@ -220,7 +221,7 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
     river: course.map((c) => {
       return {
         ...groundOf(c),
-        level: c.level,
+        level: 0, // the ground's, once the land is baked (groundRiver)
         half: c.width / 2 + 12,
         w: c.width / 2,
         depth: c.depth,
@@ -397,7 +398,7 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
           },
         ]
       : []),
-    ...(course.length >= 2 ? [{ op: 'trench', points: course, width: 10, depth: 1, level: 0, radius: 30 }] : []),
+    ...(course.length >= 2 ? [{ op: 'trench', points: course, width: 10, depth: 1, radius: 30 }] : []),
     // the ground's material: grass everywhere, rock on steep ground, snow high up (then the grass is taken off the water's edges)
     {
       op: 'replace',
@@ -425,7 +426,7 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
     },
     // the water's own margins, last so nothing after them grows grass back: the same courses again (the cut is idempotent) with no grass within `bare` of the bed's edge
     ...(course.length >= 2 && bareRiver > 0
-      ? [{ op: 'trench', points: course, width: 10, depth: 1, level: 0, radius: 30, bare: bareRiver }]
+      ? [{ op: 'trench', points: course, width: 10, depth: 1, radius: 30, bare: bareRiver }]
       : []),
     ...(coast.length >= 2 && bareCoast > 0
       ? [
@@ -478,6 +479,7 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
     views: viewsOf(F),
     sources,
     seaLevel,
+    sections: sections.map((q) => ({ name: q.name, ...toTerrain(q.x, q.y), written: round(H(q.h)) })),
     rocks: rocks.map((r) => ({
       x: r.x,
       z: r.z,
@@ -488,4 +490,44 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
     })),
     stats: `${coast.length} coast places, ${peaks.length} summits, ${controls.length} relief controls, ${rocks.length} rocks, ${course.length} river sections`,
   };
+}
+
+const said = new Set<string>();
+/** the river's water as the land has it: the trench's vertices (x, z, width, depth) with the ground's level at each (levels.ts read it back), in place of the sections' written elevations; a section whose written level differs from the ground's by more than 2 m is named once */
+export function groundRiver(
+  world: World,
+  bed: { count: number; row0: Float32Array; levels: Float32Array },
+): World['sources']['river'] {
+  const river: World['sources']['river'] = [];
+  for (let i = 0; i < bed.count; i++) {
+    const w = (bed.row0[4 * i + 2] as number) / 2;
+    river.push({
+      x: bed.row0[4 * i] as number,
+      z: bed.row0[4 * i + 1] as number,
+      level: bed.levels[i] as number,
+      half: w + 12,
+      w,
+      depth: bed.row0[4 * i + 3] as number,
+    });
+  }
+  for (const s of world.sections) {
+    let at = 0;
+    let best = Number.POSITIVE_INFINITY;
+    river.forEach((v, i) => {
+      const d = Math.hypot(v.x - s.x, v.z - s.z);
+      if (d < best) {
+        best = d;
+        at = i;
+      }
+    });
+    const level = round((river[at] as { level: number }).level);
+    if (Math.abs(level - s.written) > 2) {
+      const text = `landfall: river section "${s.name}" is written at level ${s.written} m; the ground's level there is ${level} m, which is the level used`;
+      if (!said.has(text)) {
+        said.add(text);
+        note(text);
+      }
+    }
+  }
+  return river;
 }

@@ -45,9 +45,18 @@ export type Pass = {
   scatters: number[];
   beds?: number[];
   uniforms: number;
+  /** a pass that is no part of the land: the land before a trench with no written level, which levels.ts bakes once over the trench's own frame to find the trench's levels */
+  level?: boolean;
 };
 /** a sea's or a trench's polyline (course.ts) as the texture its shader reads: one texel a vertex (x, z, width, depth) */
-export type BedTexture = { n: number; w: number; h: number; data: Float32Array };
+export type BedTexture = {
+  n: number;
+  w: number;
+  h: number;
+  data: Float32Array;
+  /** a trench with no written level: its level at each vertex is the ground's (the land before it, found by pass `pass`), a running minimum down the course, written into row 1 `.x` by levels.ts; `verts` how many vertices */
+  ground?: { pass: number; verts: number };
+};
 /** a land as passes in order (the last is the land itself; the others bake a texture the later ones read); reach: metres a neighbourhood step looks to the side */
 export type Compiled = {
   passes: Pass[];
@@ -231,6 +240,8 @@ export function compile(land: Land, texel = 1000 / 1024, pieces = 10): Compiled 
   const noises: { n: number; op: string; scale: number; finest: number; seed: number }[] = []; // every noise or cells source made
   const scatters: Scatter[] = [];
   const bedTextures: BedTexture[] = [];
+  const levelPasses = new Set<number>(); // the passes that find a trench's ground levels
+  const groundOf = new Map<string, number>(); // a course (its places) -> the pass that found its levels: the same course again (the bare trench) takes the same levels
   const note = (s: string) => {
     if (!notes.includes(s)) notes.push(s);
   };
@@ -649,7 +660,26 @@ export function compile(land: Land, texel = 1000 / 1024, pieces = 10): Compiled 
 `);
         body.push(`h = pin_${n}(xz, h);`);
       } else if (st.op === 'trench') {
+        // a trench with no written level takes the ground's: the land before it, over the course's own frame (levels.ts), the running minimum down the course; the same course again takes the same levels, not the ground this trench has cut
+        const written = (st as Record<string, unknown>)['level'] !== undefined;
+        const course = valueAt(st, 'points');
+        const places = Array.isArray(course) && !isCourses(course) ? (course as readonly Point[]) : [];
+        const fromGround = !written && places.length >= 2 && places.every((q) => q?.level === undefined);
+        let lp: number | undefined;
+        if (fromGround && depth > 1)
+          note('trench: a trench in a land within a land has no ground level to take: its level is 0');
+        else if (fromGround) {
+          const key = JSON.stringify(places);
+          lp = groundOf.get(key);
+          if (lp === undefined) {
+            lp = bake(close());
+            levelPasses.add(lp);
+            groundOf.set(key, lp);
+          }
+        }
         const [u, n] = uniformsOf(st);
+        const bd = bedTextures[bedTextures.length - 1];
+        if (lp !== undefined && bd) bd.ground = { pass: lp, verts: uniforms.find(([nm]) => nm === u)?.[1][0] ?? 0 };
         fns.push(`float tr_${n}(vec2 xz, float h) {
   int n = int(${u}[0]);
   if (n < 2) return h;
@@ -936,6 +966,7 @@ float T_${r}(vec2 xz) { vec2 t = texture(t_${r}, (xz - uTF.xy) / uTF.z + 0.5).xy
       glsl: `${text}${scs.join('\n')}\n${samplers.join('\n')}\n${code}`,
       reads,
       final: i === last,
+      ...(levelPasses.has(i) ? { level: true } : {}),
       scatters: used.map((x) => x.n),
       ...(bedsUsed.length ? { beds: bedsUsed.map((x) => x.n) } : {}),
       uniforms: m.nuni,

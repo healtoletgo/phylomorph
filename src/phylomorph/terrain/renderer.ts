@@ -120,7 +120,15 @@ export function createRenderer(
   const notes: string[] = [];
   const levels = createLevels(gl, mark);
   const shade = createShade(gl, levels.textures);
-  const mesh = createMesh(gl, levels.textures, shade.textures, shade.far, levels.material, options.sim);
+  const mesh = createMesh(
+    gl,
+    levels.textures,
+    shade.textures,
+    shade.far,
+    levels.material,
+    options.sim,
+    () => levels.groundBeds()[0] ?? null,
+  );
   const fall = createParticles(gl, levels.textures, header({ stage: 'bake' }));
   const grass = createGrass(gl, levels.textures, header({ stage: 'bake' }), levels.material);
   let grassOn = false; // the land names `material: 'grass'` somewhere
@@ -442,6 +450,8 @@ export function createRenderer(
     },
     /** the water simulation's window and steps run (a read for checks) */
     sim: () => mesh.sim(),
+    /** the trenches that took the ground's level (levels.ts) */
+    groundBeds: () => levels.groundBeds(),
     /** the rocks the land stands, drawn after it (Landfall's boulders and stones: too small for the rings) */
     setRocks(list: import('./rocks.ts').Rock[]) {
       mesh.setRocks(list);
