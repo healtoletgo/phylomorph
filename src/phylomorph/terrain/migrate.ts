@@ -17,8 +17,6 @@ export type Raw = {
   version?: number;
   land?: Json;
   sea?: number;
-  flow?: number;
-  surge?: number;
   visibility?: number;
   seed?: Json;
   sky?: Json;
@@ -498,6 +496,25 @@ function toV11(cfg: Obj, notes: Notes): Obj {
   return out;
 }
 
+// version 11 -> 12. The sea's `flow` and `surge` are gone: the horizon simulation they drove is removed, and a river's current is baked from the trench's `discharge` (m3/s), which a land states itself. A config that
+// carries either keeps the land and loses the word, with a note that says what it was.
+function toV12(cfg: Obj, notes: Notes): Obj {
+  const out: Obj = { ...cfg, version: 12 };
+  for (const k of ['flow', 'surge'])
+    if (cfg[k] !== undefined) {
+      if (k === 'flow')
+        notes.push(
+          `the flow (${JSON.stringify(cfg[k])}) is gone: a river's discharge (m3/s) is now an input of its trench, so it is left out; write it in the trench`,
+        );
+      else
+        notes.push(
+          `the surge (${JSON.stringify(cfg[k])}) is gone with the simulation that swung the flow, so it is left out`,
+        );
+      delete out[k];
+    }
+  return out;
+}
+
 /** a number field of the config: dropped, with a note, if it is not a number */
 function number(o: Obj, key: string, where: string, notes: Notes): number | undefined {
   const v = o[key];
@@ -532,11 +549,8 @@ export function migrateConfig(cfg: unknown, notes: Notes): Raw {
   if (now < 9) c = toV9(c, notes);
   if (now < 10) c = toV10(c, notes);
   if (now < 11) c = toV11(c, notes);
+  if (now < 12) c = toV12(c, notes);
   const out: Raw = {};
-  const flow = number(c, 'flow', '', notes);
-  if (flow !== undefined) out.flow = flow;
-  const surge = number(c, 'surge', '', notes);
-  if (surge !== undefined) out.surge = surge;
   const version = number(c, 'version', '', notes);
   if (version !== undefined) out.version = version;
   const sea = number(c, 'sea', '', notes);

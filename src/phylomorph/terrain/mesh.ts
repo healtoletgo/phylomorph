@@ -9,18 +9,14 @@ import hat from './hat.glsl';
 import haze from './haze.glsl';
 import frag from './land.frag.glsl';
 import vert from './land.vert.glsl';
-import type { Land } from './language.ts';
 import { LEVELS, MAT } from './levels.ts';
 import { materialColours } from './materials.ts';
 import meadow from './meadow.glsl';
 import { MIRROR_MARGIN, MIRROR_UNIT } from './mirror.ts';
-import { note, problem } from './problems.ts';
 import resolved from './resolved.glsl';
 import { createRocks, type Rock } from './rocks.ts';
-import { coursesOf } from './route.ts';
 import { FAR_FROM, shadeRes } from './shade.ts';
-import simPolar from './simpolar.glsl';
-import { dryWater, SIM_UNIT, type SimMaker } from './simtype.ts';
+import { topOf, type WaterSources } from './sim.ts';
 import { basics, noise, stars } from './sky/shader.ts';
 import { SHADOW_UNIT } from './sky/shadow.ts';
 import waterFrag from './water.frag.glsl';
@@ -69,13 +65,16 @@ export const header = ({ stage, water = false }: { stage: 'bake' | 'vertex' | 'f
   const pickW = bake
     ? `float texelW(int k, ivec2 p) {\n${LEVELS.map((_, k) => `  if (k == ${k}) return texelFetch(uL[${k}], p, 0).y;`).join('\n')}\n  return 0.0;\n}\n`
     : '';
+  const pickF = bake
+    ? `vec2 texelF(int k, ivec2 p) {\n${LEVELS.map((_, k) => `  if (k == ${k}) return texelFetch(uL[${k}], p, 0).zw;`).join('\n')}\n  return vec2(0.0);\n}\n`
+    : '';
   const defs = `${bake ? '#define BAKE\n' : ''}${water ? '#define WATER\n' : ''}#define NL ${NL}
 #define MAT_RES ${MAT}.0
 const float EXT[NL] = float[NL](${f(LEVELS.map((l) => l.ext))});
 const float SRES[NL] = float[NL](${f(LEVELS.map((_, k) => shadeRes(k)))});
 const float RES[NL] = float[NL](${f(LEVELS.map((l) => l.res))});
 ${bake ? 'uniform sampler2D uL[NL];' : `uniform sampler2D uS[${NS}]; uniform highp sampler2DArray uF, uM; // the far levels' shade, the material (R: relief, the fourth root of the slope variance)`}
-${bake ? pick('texel', 'float') + pickW : fragment ? pick('lv', 'vec4') : ''}`;
+${bake ? pick('texel', 'float') + pickW + pickF : fragment ? pick('lv', 'vec4') : ''}`;
   return `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DArray;
 ${FRAME_GLSL}${defs}`;
@@ -107,16 +106,12 @@ export type SkyTextures = {
   horizon: number[];
 };
 
-/** the most points of the courses the water reads for its flow (the shader's array) */
-const MAX_COURSE_POINTS = 100;
-
 export function createMesh(
   gl: WebGL2RenderingContext,
   textures: WebGLTexture[],
   shade: WebGLTexture[],
   far: WebGLTexture,
   material: WebGLTexture,
-  makeSim: SimMaker = dryWater,
 ) {
   const bands: Band[] = [];
   const idx: number[] = [];
@@ -156,7 +151,7 @@ export function createMesh(
   let prog = landProgram('');
   const wprog = program(
     gl,
-    header({ stage: 'vertex', water: true }) + hat + resolved + wind + waves + simPolar + vert,
+    header({ stage: 'vertex', water: true }) + hat + resolved + wind + waves + vert,
     header({ stage: 'fragment', water: true }) +
       haze +
       resolved +
@@ -166,12 +161,11 @@ export function createMesh(
       stars +
       wind +
       waves +
-      simPolar +
       waterFrag,
     'water',
   );
   const uw = locations(gl, wprog);
-  const sim = makeSim(gl, textures, header({ stage: 'bake' }) + hat);
+  let top = 0; // the river's highest level in the scene: the water stands that far above the sea (setWater)
   const rocks = createRocks(gl, textures, header({ stage: 'bake' }) + hat);
   frameBlock(gl).attach(prog, 'land');
   frameBlock(gl).attach(wprog, 'water');
@@ -180,7 +174,7 @@ export function createMesh(
     header({ stage: 'bake' }) + hat + vert,
     `${header({ stage: 'bake' })}void main() {}`,
     'bake',
-    ['bH', 'bW'],
+    ['bH', 'bW', 'bF'],
   );
   let u = locations(gl, prog);
   const ub = locations(gl, baker);
@@ -192,6 +186,9 @@ export function createMesh(
   const storeW = gl.createBuffer(); // the water's level above the sea at each vertex (the levels' `water` channel), beside the heights
   gl.bindBuffer(gl.ARRAY_BUFFER, storeW);
   gl.bufferData(gl.ARRAY_BUFFER, verts.reduce((x, y) => x + y, 0) * 4, gl.STATIC_COPY);
+  const storeF = gl.createBuffer(); // the water's velocity (x, z; m/s) at each vertex (the levels' `flow` channel)
+  gl.bindBuffer(gl.ARRAY_BUFFER, storeF);
+  gl.bufferData(gl.ARRAY_BUFFER, verts.reduce((x, y) => x + y, 0) * 8, gl.STATIC_COPY);
   const tf = gl.createTransformFeedback();
   const vao = gl.createVertexArray();
   gl.bindVertexArray(vao);
@@ -262,14 +259,14 @@ export function createMesh(
       for (const sec of b.sectors) {
         const bx = sec.box;
         let seen = true;
-        if (water && bx && bx.lo > f.sea + sim.top) seen = false; // the sea is nowhere in a wedge whose lowest vertex is above it (and the simulation's water, which stands up to `top` above the sea)
+        if (water && bx && bx.lo > f.sea + top) seen = false; // the sea is nowhere in a wedge whose lowest vertex is above it (and the river's water, which stands up to `top` above the sea)
         if (seen && bx) {
           const x0 = bx.x0 + dx;
           const x1 = bx.x1 + dx;
           const z0 = bx.z0 + dz;
           const z1 = bx.z1 + dz;
           const y0 = Math.min(bx.lo, f.sea) - bx.drop - ey;
-          const y1 = Math.max(bx.hi, f.sea + (water ? sim.top : 0)) - ey;
+          const y1 = Math.max(bx.hi, f.sea + (water ? top : 0)) - ey;
           for (const [nx, ny, nz] of planes) {
             if (Math.max(nx * x0, nx * x1) + Math.max(ny * y0, ny * y1) + Math.max(nz * z0, nz * z1) < 0) {
               seen = false;
@@ -319,7 +316,6 @@ export function createMesh(
   gl.uniform1i(uw('uShadow'), SHADOW_UNIT);
   gl.uniform1i(uw('u_noise'), 12);
   gl.uniform1i(uw('uStars'), 13);
-  gl.uniform1i(uw('uSim'), SIM_UNIT);
   gl.uniform1i(uw('uMirror'), MIRROR_UNIT);
   gl.uniform1f(uw('uRmax'), R_MAX);
 
@@ -329,10 +325,6 @@ export function createMesh(
   let detailS = 1; // the governor's detail bias, a multiplier of the footprint the water's bands are filtered by (waves.glsl uDetail)
   let mirrorTex: WebGLTexture | null = null; // the water's mirror this frame (mirror.ts), or none
   let mirrorTexel = 1; // a texel of it, in screen pixels
-  const course = new Float32Array(3 * MAX_COURSE_POINTS); // x, z and 1 where a course begins, for the water
-  let courseN = 0;
-  let courseFor: { land: Land; found: number } | null = null; // the land (and how many courses were found) `course` was made from
-  let courseWarned = false;
   return {
     tris,
     /** a new land's tail (Compiled.fine.frag): the land's fragment is made again with it, and its uniforms set (they are the land's own numbers, the same the levels' passes read) */
@@ -362,7 +354,6 @@ export function createMesh(
     /** once per world, and from Above again where the view looks: every vertex's height from the level stack (centred on `org`) into a buffer */
     bake(org: [number, number]) {
       centre = [org[0], org[1]];
-      sim.invalidate();
       gl.bindVertexArray(null); // the store is a feedback target here: no attribute may read it
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); // no level is a render target while the stack is read
       gl.useProgram(baker);
@@ -377,51 +368,23 @@ export function createMesh(
         bandUniforms(ub, b);
         gl.bindBufferRange(gl.TRANSFORM_FEEDBACK_BUFFER, 0, store, offs[i] as number, (verts[i] as number) * 4);
         gl.bindBufferRange(gl.TRANSFORM_FEEDBACK_BUFFER, 1, storeW, offs[i] as number, (verts[i] as number) * 4);
+        gl.bindBufferRange(gl.TRANSFORM_FEEDBACK_BUFFER, 2, storeF, (offs[i] as number) * 2, (verts[i] as number) * 8);
         gl.beginTransformFeedback(gl.POINTS);
         gl.drawArrays(gl.POINTS, 0, verts[i] as number);
         gl.endTransformFeedback();
       });
       gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
       gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 1, null);
+      gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 2, null);
       gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null);
       gl.disable(gl.RASTERIZER_DISCARD);
       boxes();
     },
     /** draws the baked land and the sea after it into the bound target, as the frame sees them: the caller picks the target and lays rain and veil after */
     /** the grass knob as drawn (0 to 1, 0 when no blades are drawn): the share of blades the land's material need not stand for */
-    /** the river's flow in m3/s, and the land whose courses it runs along (made again only when the land or the found courses change) */
-    setFlow(v: number, land: Land) {
-      if (v <= 0 && !courseFor) {
-        sim.setFlow(0, course, courseN);
-        return;
-      }
-      const ways = coursesOf(land);
-      if (courseFor?.land === land && courseFor.found === ways.length) {
-        sim.setFlow(v, course, courseN);
-        return;
-      }
-      courseFor = { land, found: ways.length };
-      let used = 0;
-      let dropped = 0;
-      for (const way of ways)
-        for (const [i, [x, z]] of way.entries()) {
-          if (used >= MAX_COURSE_POINTS) dropped++;
-          else course.set([x, z, i === 0 ? 1 : 0], 3 * used++);
-        }
-      courseN = used;
-      sim.setFlow(v, course, used);
-      if (dropped > 0 && !courseWarned) {
-        courseWarned = true;
-        problem(
-          `the courses of the land hold ${dropped} more points than the water's flow reads (${MAX_COURSE_POINTS}): the river stops short there`,
-        );
-      }
-      if (used === 0)
-        note('the flow is set, but the land has no followed path for the water to run along: no water comes in');
-    },
-    /** the surge (0 to 1) of the flow and the seed its swells come from */
-    setSurge(surge: number, seed: number) {
-      sim.setSurge(surge, seed);
+    /** what disturbs the water (sim.ts): today the river's levels, which bound the sea's wedges; step 2's tiles open on the sources here */
+    setWater(sources: WaterSources) {
+      top = topOf(sources);
     },
     /** how far you see into the water, m */
     setVisibility(v: number) {
@@ -440,12 +403,6 @@ export function createMesh(
     },
     /** false: the sea is not drawn (the perf read times the water as a frame with it minus a frame without) */
     water: true,
-    /** the water's surface advanced to the clock `t` (seconds), in the window about `focus` (the water in view); before the frame's target is bound (it draws to its own) */
-    simulate(t: number, knob: number, focus: [number, number]) {
-      sim.advance(t, centre, knob, focus);
-    },
-    /** the simulation's steps, for the checks */
-    sim: () => ({ ok: sim.ok, steps: sim.steps, ...sim.stats() }),
     /** draws the baked land into the bound target, as the frame sees it: the caller picks the target and lays the sea, the blades, rain and veil after */
     drawLand(f: Frame, skyTex: SkyTextures, intoMirror = false) {
       gl.disable(gl.BLEND); // the pass sets its own state in full: the sky before it leaves none of ours
@@ -518,6 +475,7 @@ export function createMesh(
       gl.bindBuffer(gl.ARRAY_BUFFER, store);
       gl.enableVertexAttribArray(0);
       gl.enableVertexAttribArray(1);
+      gl.enableVertexAttribArray(2);
       gl.uniform2f(uw('uOrg'), centre[0], centre[1]);
       gl.uniform1f(uw('uVis'), visibility);
       const runs = visible(f, true);
@@ -537,13 +495,6 @@ export function createMesh(
         gl.activeTexture(gl.TEXTURE0 + MIRROR_UNIT);
         gl.bindTexture(gl.TEXTURE_2D, mirrorTex);
       }
-      const pol = sim.polar();
-      gl.uniform1f(uw('uSimOn'), pol ? 1 : 0);
-      if (pol) {
-        gl.activeTexture(gl.TEXTURE0 + SIM_UNIT);
-        gl.bindTexture(gl.TEXTURE_2D, sim.texture);
-        gl.uniform4fv(uw('uSimPol'), pol);
-      }
       gl.uniformMatrix3fv(uw('u_toEq'), false, skyTex.horizon); // the sky's turn: the water's stars and band in the celestial frame
       gl.activeTexture(gl.TEXTURE0);
       bands.forEach((b, i) => {
@@ -551,11 +502,14 @@ export function createMesh(
         gl.vertexAttribPointer(0, 1, gl.FLOAT, false, 0, offs[i] as number);
         gl.bindBuffer(gl.ARRAY_BUFFER, storeW);
         gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 0, offs[i] as number);
+        gl.bindBuffer(gl.ARRAY_BUFFER, storeF);
+        gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 0, (offs[i] as number) * 2);
         bandUniforms(uw, b);
         for (const [first, count] of runs[i] as [number, number][])
           gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, first * 4);
       });
       gl.disableVertexAttribArray(1);
+      gl.disableVertexAttribArray(2);
       gl.bindBuffer(gl.ARRAY_BUFFER, null);
       gl.bindVertexArray(null);
     },

@@ -6,8 +6,7 @@
 // analytic here: a sine of slope amplitude s is shown by resolved(L, f), f the footprint along its direction, and the rest of its s^2/2 variance is what the pixel cannot see).
 // The waves run downwind, at the deep-water speed with surface tension (w^2 = g k + 7.4e-5 k^3), crests sharpened (exp(sin - 1), the sine's rms kept) and troughs flattened, their directions spread within about 55 degrees
 // of the wind (within 30 degrees: crossing trains at a wide angle make a lattice of diamonds), none the mirror of another (mirrored pairs interfere into a regular lattice of crests) and their phases unrelated (irrational ratios of length, so nothing repeats). 
-// Near the eye the simulation (landfall/water) makes the three longest waves, which the banks reflect and the current carries: here they are only the water outside its window (`longer` is their share),
-// and the two shorter ones the water makes (0.37 to 0.75 m) are the detail the simulation's texels are too coarse for; the finer three (down to 4 cm) are left to the ripples and to the roughness `roughness` tells the reflection.
+// The finest three waves (down to 4 cm) are left to the ripples and to the roughness `roughness` tells the reflection.
 const float WL[8] = float[8](6.5000, 3.1700, 1.5500, 0.7550, 0.3680, 0.1800, 0.0876, 0.0427);
 const float WOM[8] = float[8](3.0794, 4.4096, 6.3065, 9.0378, 12.9562, 18.5898, 27.0358, 40.9791);
 const float WPH[8] = float[8](0.0000, 2.3990, 4.7980, 0.9138, 3.3128, 5.7118, 1.8276, 4.2266);
@@ -31,8 +30,8 @@ float seaSpeed(float gust) {
 
 // the slope (xy) and height (z, metres) of the waves at p (metres) at time t, in wind U, as far as the pixel's footprint (its steps dx and dy on the water, metres) resolves them:
 // a wave is judged by the footprint along its own direction (a wave running along the view, at a grazing angle, is far thinner on the screen than one running across it).
-// `longer` (0 to 1) is how much of the three longest waves is made (the simulation makes them where it reaches). roughness: the slope variance of the waves it cannot resolve
-vec3 windWaves(vec2 p, float t, float U, vec2 fx, vec2 fy, float longer, out float roughness) {
+// roughness: the slope variance of the waves it cannot resolve
+vec3 windWaves(vec2 p, float t, float U, vec2 fx, vec2 fy, out float roughness) {
   roughness = 0.0;
   float A = (0.035 + 0.0045 * U) * (1.0 + 0.025 * U) * smoothstep(0.3, 1.5, U); // (a gale's waves are much steeper than a breeze's)
   if (A <= 0.0) return vec3(0.0);
@@ -50,7 +49,6 @@ vec3 windWaves(vec2 p, float t, float U, vec2 fx, vec2 fy, float longer, out flo
     float att = resolved(L, abs(dot(d, fx)) + abs(dot(d, fy))); // the share of the wave the footprint along its own direction shows (resolved.glsl)
     dropped(roughness, s2, i >= nW ? 0.0 : att);
     if (i >= nW || att <= 0.0) continue;
-    if (i < 3) { att *= longer; if (att <= 0.0) continue; }
     float k = 6.2832 / L;
     float ph = wavePhase(i, d, p, t);
     if (i < 3) att *= 0.35 + 1.3 * windN(p * (0.3 / L) + float(i) * 7.3 + 0.05 * t); // the waves come in groups, not in rows (a wave's height varies across the water, mean one)
@@ -71,5 +69,5 @@ float waterRise(vec2 xz, float cell, float depth) {
   if (U < 0.5) return 0.0;
   float roughness;
   vec2 fx = vec2(1.1 * cell, 0.0), fy = vec2(0.0, 1.1 * cell);
-  return windWaves(xz, uT, U, fx, fy, 1.0, roughness).z * fade * smoothstep(0.0, 0.6, depth); // (the banks hold the water back: no rise where it is shallow)
+  return windWaves(xz, uT, U, fx, fy, roughness).z * fade * smoothstep(0.0, 0.6, depth); // (the banks hold the water back: no rise where it is shallow)
 }

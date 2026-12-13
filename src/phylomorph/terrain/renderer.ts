@@ -35,7 +35,7 @@ import { lakes, peak, type Spot } from './places.ts';
 import { bad, fatal, limits, note, problem, problems } from './problems.ts';
 import { resolveRoutes } from './route.ts';
 import { createShade } from './shade.ts';
-import type { SimMaker } from './simtype.ts';
+import type { WaterSources } from './sim.ts';
 import { createSky } from './sky.ts';
 import { WEATHER_PRESETS } from './skystate.ts';
 import { lightAt } from './sun.ts';
@@ -72,11 +72,7 @@ const placeOf = (w: Config['place'], landmarks: Spot[]): { x: number; z: number;
   return { x: w.distance * Math.cos(a), z: w.distance * Math.sin(a) };
 };
 
-export function createRenderer(
-  canvas: HTMLCanvasElement,
-  mark: (name: string) => void = () => {},
-  options: { sim?: SimMaker; simReach?: number } = {},
-) {
+export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) => void = () => {}) {
   let why = '';
   canvas.addEventListener('webglcontextcreationerror', (e) => {
     why = (e as WebGLContextEvent).statusMessage;
@@ -119,7 +115,7 @@ export function createRenderer(
   const notes: string[] = [];
   const levels = createLevels(gl, mark);
   const shade = createShade(gl, levels.textures);
-  const mesh = createMesh(gl, levels.textures, shade.textures, shade.far, levels.material, options.sim);
+  const mesh = createMesh(gl, levels.textures, shade.textures, shade.far, levels.material);
   const fall = createParticles(gl, levels.textures, header({ stage: 'bake' }));
   const grass = createGrass(gl, levels.textures, header({ stage: 'bake' }), levels.material);
   let grassOn = false; // the land names `material: 'grass'` somewhere
@@ -262,20 +258,6 @@ export function createRenderer(
   };
 
   let clock = 0; // seconds: the loop's, the sky's and the land's one clock
-  // The simulation's window (96 m) sits where the water in view is, not under the eye: from a hill the lake is a hundred metres off. Its centre is where the view's middle ray meets the sea (at most 70 m
-  // ahead of the eye), on a lattice of 12 m (32 texels, so the window moves by whole texels) and held until the view asks for a place more than 18 m from it, so turning does not make it jump about.
-  const SIM_REACH = options.simReach ?? 70;
-  let focus: [number, number] | null = null;
-  const simFocus = (): [number, number] => {
-    const down = -frame.fwd[1];
-    const flat = Math.hypot(frame.fwd[0], frame.fwd[2]);
-    const reach = down > 0.01 && flat > 1e-6 ? Math.min(SIM_REACH, ((frame.eye[1] - frame.sea) / down) * flat) : 0;
-    const wx = frame.eye[0] + (frame.fwd[0] / (flat || 1)) * reach;
-    const wz = frame.eye[2] + (frame.fwd[2] / (flat || 1)) * reach;
-    const snap = (v: number) => Math.round(v / 12) * 12;
-    if (!focus || Math.abs(wx - focus[0]) > 18 || Math.abs(wz - focus[1]) > 18) focus = [snap(wx), snap(wz)];
-    return focus;
-  };
   const draw = (t = clock) => {
     clock = t;
     const a = performance.now();
@@ -308,9 +290,6 @@ export function createRenderer(
     // with rain or snow the land goes to a target first, then to the canvas with the veil over it
     mesh.setDetail(gov.knobs.detail);
     mesh.setVisibility(last?.visibility ?? DEFAULT_VISIBILITY);
-    mesh.setFlow(last?.flow ?? 0, last?.land ?? []);
-    mesh.setSurge(last?.surge ?? 0, last?.seed ?? 0);
-    if (seaShows && !above) passes.time('sim', () => mesh.simulate(t, 1 / gov.knobs.detail, simFocus())); // the water's surface, to this clock (its own targets: before the frame's is bound)
     const gs = grassOn ? grass.ease(1, t) : 0;
     mesh.setGrass(gs);
     // the water's mirror: the land from the eye's image below the sea, where the sea shows and the eye is above it
@@ -390,13 +369,7 @@ export function createRenderer(
     changed = (
       [
         ['land', key !== landKey],
-        [
-          'sea',
-          config.sea !== l?.sea ||
-            config.flow !== l?.flow ||
-            config.surge !== l?.surge ||
-            config.visibility !== l?.visibility,
-        ],
+        ['sea', config.sea !== l?.sea || config.visibility !== l?.visibility],
         ['seed', config.seed !== l?.seed],
         ['place', !samePlace(config.place, l?.place)],
         ['sky', config.sky !== l?.sky],
@@ -442,8 +415,11 @@ export function createRenderer(
       rebake();
       dirty = true;
     },
-    /** the water simulation's window and steps run (a read for checks) */
-    sim: () => mesh.sim(),
+    /** the local sources of the water's disturbance (sim.ts): for now only the river's levels, which bound where the sea can stand above its own level */
+    setWater(sources: WaterSources) {
+      mesh.setWater(sources);
+      dirty = true;
+    },
     /** the trenches that took the ground's level (levels.ts) */
     groundBeds: () => levels.groundBeds(),
     /** the rocks the land stands, drawn after it (Landfall's boulders and stones: too small for the rings) */
@@ -573,6 +549,16 @@ export function createRenderer(
     tris: mesh.tris,
     sample(points: [number, number][]): number[] {
       return levels.sample(points);
+    },
+    /** the water's level above the sea baked at each point (the levels' water channel): 0 over the sea, the river's level in its bed */
+    waterAt(points: [number, number][]): number[] {
+      return levels.sample(points, 1);
+    },
+    /** the water's velocity (x, z; m/s) baked at each point (the levels' flow channel): the river's current and its plume, 0 over the rest of the sea */
+    flowAt(points: [number, number][]): [number, number][] {
+      const x = levels.sample(points, 2);
+      const z = levels.sample(points, 3);
+      return points.map((_, i) => [x[i] as number, z[i] as number]);
     },
     /** ms to bake every level's shade, the GPU finished */
     shadeMs(): number {

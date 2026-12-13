@@ -97,7 +97,9 @@ const fallback = {
   when: { date: '2026-06-21', time: 17, lat: 40 },
 };
 const start = readAddress(location.hash, fallback);
-let config: Config = start.config;
+/** the lab's scene: Terrain's config plus the river's `flow` (m3/s), which the lab keeps for itself now that Terrain's config no longer has it (the older address's `flow` is dropped by Terrain's reader, with a note) */
+type LabConfig = Config & { flow: number };
+let config: LabConfig = { ...start.config, flow: 0 };
 type Lab = {
   swell: { height: number; period: number; direction: number };
   mirror: number;
@@ -398,7 +400,7 @@ shell = createShell({
 });
 const { presets, more, refresher, refreshAll, pane } = shell;
 
-const undoNotice = (text: string, was: { lab: Lab; config: Config }) =>
+const undoNotice = (text: string, was: { lab: Lab; config: LabConfig }) =>
   notice('question', text, {
     buttons: [
       [

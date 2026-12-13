@@ -27,7 +27,6 @@ import {
   tapLines,
 } from './select.ts';
 import v8 from './v8.form';
-import { createWater } from './water/water.ts';
 
 declare const __BUILT__: string;
 install();
@@ -37,8 +36,7 @@ for (const g of ['gesturestart', 'gesturechange', 'gestureend'])
 addEventListener('wheel', (e) => e.ctrlKey && e.preventDefault(), { passive: false });
 
 const canvas = document.getElementById('c') as HTMLCanvasElement;
-const water = createWater();
-const r = createRenderer(canvas, undefined, { sim: water.maker, simReach: 200 });
+const r = createRenderer(canvas);
 const WHEN = { time: 10, date: '2026-06-21', lat: 49, journey: 0 };
 let source = v8;
 const first0 = check(source);
@@ -65,13 +63,13 @@ const said = new Set<string>();
 let world: World;
 const build = (c: Forms, coarse = false) => {
   world = compile(c, WHEN);
-  water.setScene(world.sources);
+  r.setWater(world.sources);
   r.setRocks(world.rocks);
   const changed = r.setConfig({ ...(world.config as object), ...WHEN } as never, { preview: coarse });
   const bed = r.groundBeds()[0]; // the river's trench took the ground's levels when the land was baked: the near water and the world read those, the one source
   if (bed) {
     world.sources.river = groundRiver(world, bed);
-    water.setScene(world.sources);
+    r.setWater(world.sources);
   }
   if (changed.length) note(`landfall: the world was rebuilt (${world.stats})`);
   targets = null;
@@ -684,7 +682,7 @@ w['__state'] = () => r.state();
 w['__tier'] = (n?: number | null) => r.tier(n); // pins a quality tier (null lets the governor run again); reproductions and checks use it
 w['__world'] = () => world;
 w['__sample'] = (points: [number, number][]) => r.sample(points); // the land's height at points (Terrain's, the smoke and a measurement read it)
-w['__sim'] = () => r.sim();
-w['__water'] = (seconds: number) => water.check(seconds); // steps the water by that many seconds at once and reports: non-finite cells, extremes, the river's surface against its baked level
+w['__waterAt'] = (points: [number, number][]) => r.waterAt(points); // the water's baked level above the sea at places (Terrain's x, z)
+w['__flow'] = (x: number, z: number) => r.flowAt([[x, z]])[0]; // the water's baked velocity at a place (Terrain's x, z), m/s
 w['__problems'] = problems;
 w['__ready'] = 'ready';

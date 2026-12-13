@@ -91,7 +91,7 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
   LEVELS.forEach(({ res: r }) => {
     const t = made(gl.createTexture(), 'texture');
     gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG32F, r, r); // R the height, G the water's level above the sea (`water`: 0 over the sea, the river's level in its bed)
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, r, r); // R the height, G the water's level above the sea (`water`: 0 over the sea, the river's level in its bed), BA its velocity (`flow`, m/s, x and z)
     // read with texelFetch by the bake, and by the shade with clamped edges and, where the card allows, bilinear (`linear`)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, linear);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, linear);
@@ -142,7 +142,7 @@ void main() { ivec2 b = ivec2(gl_FragCoord.xy) * uN; float s = 0.0;
     program(
       gl,
       FULLSCREEN,
-      `#version 300 es\nprecision highp float; precision highp int;\nuniform vec2 uOrg; uniform float uExt, uRes; layout(location = 0) out vec4 o; layout(location = 1) out vec4 o1;\n${glsl}\nvoid main() { vec2 xz = (gl_FragCoord.xy / uRes - 0.5) * uExt + uOrg; gXZ = xz; gRoughness = 0.0;${named ? ' gMP = xz; gMat = vec3(0.0);' : ''} float h = land(xz);${named ? ' vec3 m = clamp(gMat, 0.0, 1.0);' : ' vec3 m = vec3(0.0);'} o = vec4(h, ${final ? 'gWater' : 'gRoughness'}, m.x, floor(m.y * 4095.0 + 0.5) * 4096.0 + floor(m.z * 4095.0 + 0.5)); o1 = vec4(sqrt(sqrt(clamp(gRoughness, 0.0, 4.0) / 4.0)), m); }`, // the last pass writes the water's level beside the height (R32F targets keep two channels); the passes before it keep the relief there
+      `#version 300 es\nprecision highp float; precision highp int;\nuniform vec2 uOrg; uniform float uExt, uRes; layout(location = 0) out vec4 o; layout(location = 1) out vec4 o1;\n${glsl}\nvoid main() { vec2 xz = (gl_FragCoord.xy / uRes - 0.5) * uExt + uOrg; gXZ = xz; gRoughness = 0.0;${named ? ' gMP = xz; gMat = vec3(0.0);' : ''} float h = land(xz);${named ? ' vec3 m = clamp(gMat, 0.0, 1.0);' : ' vec3 m = vec3(0.0);'} o = ${final ? 'vec4(h, gWater, gFlow)' : 'vec4(h, gRoughness, m.x, floor(m.y * 4095.0 + 0.5) * 4096.0 + floor(m.z * 4095.0 + 0.5))'}; o1 = vec4(sqrt(sqrt(clamp(gRoughness, 0.0, 4.0) / 4.0)), m); }`, // the last pass writes the water's level and velocity beside the height; the passes before it keep the relief there (and, with a material, its rock and snow)
       'land',
     );
   /** a fine level's program: the level above read by a bicubic (Catmull-Rom: no crease where its texels meet), plus the land's tail, the octaves this level can show and the one above could not */
@@ -171,8 +171,8 @@ void main() {
   vec4 a = textureLod(uMat, vec3((xz - uOrg) / uPExt + 0.5, uAbove), 0.0); // the level above's relief (its fourth root), less what the tail's octaves added here made shape; and its coverage, which is this level's (the tail's rock is placed by a test that is smooth over metres)
   float s = a.x;
   float v = max(4.0 * s * s * s * s + gRoughness, 0.0);
-  float w = textureLod(uPrev, (xz - uOrg) / uPExt + 0.5, 0.0).y; // the water's level: the level above's (the tail has no water of its own)
-  o = vec4(h, w, a.y, floor(a.z * 4095.0 + 0.5) * 4096.0 + floor(a.w * 4095.0 + 0.5)); o1 = vec4(sqrt(sqrt(clamp(v, 0.0, 4.0) / 4.0)), a.yzw);
+  vec3 w = textureLod(uPrev, (xz - uOrg) / uPExt + 0.5, 0.0).yzw; // the water's level and velocity: the level above's (the tail has no water of its own)
+  o = vec4(h, w); o1 = vec4(sqrt(sqrt(clamp(v, 0.0, 4.0) / 4.0)), a.yzw);
 }`,
       'land fine',
     );
@@ -488,7 +488,7 @@ void main() { int i = int(gl_FragCoord.x); float low = 1e30;
       gl.bindFramebuffer(gl.FRAMEBUFFER, p);
       const t = made(gl.createTexture(), 'texture');
       gl.bindTexture(gl.TEXTURE_2D, t);
-      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG32F, PREVIEW_RES, PREVIEW_RES);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, PREVIEW_RES, PREVIEW_RES);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, roughnessOf(PREVIEW_RES), 0);
       gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
@@ -584,8 +584,8 @@ void main() { int i = int(gl_FragCoord.x); float low = 1e30;
       mark('levels');
       return { notes: [...u.notes, ...levelNotes()], recompiled: u.recompiled };
     },
-    /** the finest level covering each point, bilinear on texel centres; reads back only the texels asked for (one rectangle per level when the points are close, else 2 by 2 each) */
-    sample(points: [number, number][]): number[] {
+    /** the finest level covering each point, bilinear on texel centres, of one channel (0 the height, 1 the water's level, 2 and 3 the flow's x and z); reads back only the texels asked for (one rectangle per level when the points are close, else 2 by 2 each) */
+    sample(points: [number, number][], channel = 0): number[] {
       type Q = { n: number; i: number; j: number; fu: number; fv: number };
       const by: Q[][] = LEVELS.map(() => []);
       const out = points.map(() => 0);
@@ -611,7 +611,7 @@ void main() { int i = int(gl_FragCoord.x); float low = 1e30;
           const a = new Float32Array(nw * nh * 4);
           gl.readPixels(x0, y0, nw, nh, gl.RGBA, gl.FLOAT, a);
           return (i: number, j: number) =>
-            a[(Math.min(j, y0 + nh - 1) - y0) * nw * 4 + (Math.min(i, x0 + nw - 1) - x0) * 4] as number;
+            a[(Math.min(j, y0 + nh - 1) - y0) * nw * 4 + (Math.min(i, x0 + nw - 1) - x0) * 4 + channel] as number;
         };
         const i0 = Math.min(...qs.map((q) => q.i));
         const j0 = Math.min(...qs.map((q) => q.j));
@@ -631,7 +631,7 @@ void main() { int i = int(gl_FragCoord.x); float low = 1e30;
     /** the trenches that took the ground's level, as found for the land last set: their texture (row 0 x, z, width, depth; row 1 level, radius), vertices, and the levels read back */
     groundBeds: (): GroundBed[] => grounded,
     material: mat,
-    bytes: () => LEVELS.reduce((s, l) => s + l.res * l.res * 4, 0),
+    bytes: () => LEVELS.reduce((s, l) => s + l.res * l.res * 16, 0),
     /** the material array's bytes (layers with mips), and the shared relief targets */
     materialBytes: () =>
       MAT * MAT * 4 * (4 / 3) * LEVELS.length + [...roughnesses.keys()].reduce((s, r) => s + r * r * 4, 0),

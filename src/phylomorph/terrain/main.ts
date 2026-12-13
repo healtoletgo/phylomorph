@@ -94,11 +94,9 @@ const round = (x: number, n = 2) => +x.toFixed(n);
 const snapshot = () => {
   const p = config.place;
   return {
-    version: 11,
+    version: 12,
     land: config.land,
     sea: config.sea,
-    ...(config.flow ? { flow: config.flow } : {}),
-    ...(config.surge ? { surge: config.surge } : {}),
     ...(config.visibility !== DEFAULT_VISIBILITY ? { visibility: config.visibility } : {}),
     ...(config.seed ? { seed: config.seed } : {}),
     sky: config.sky,
@@ -432,14 +430,12 @@ w['__ambient'] = () => r.ambient();
 w['__shadowMap'] = (k: number) => r.shadowMap(k);
 w['__tris'] = () => r.tris;
 w['__time'] = (h: number) => apply({ time: h });
-w['__flow'] = (v: number) => apply({ flow: v });
-w['__surge'] = (v: number) => apply({ surge: v });
+w['__flow'] = (x: number, z: number) => r.flowAt([[x, z]])[0]; // the baked current at a place, m/s
 w['__visibility'] = (v: number) => apply({ visibility: v });
 w['__when'] = (p: { lat?: number; date?: string; journey?: number }) => apply(p);
 w['__shade'] = () => r.shadeMs();
 w['__perf'] = (n?: number) => r.perf(n);
 w['__seaDrawn'] = (on: boolean) => r.seaDrawn(on);
-w['__sim'] = () => r.sim();
 w['__mirrorMs'] = (n?: number, share?: number) => r.mirrorMs(n, share);
 w['__mirror'] = (on: boolean, share?: number) => r.mirrorMade(on, share);
 /** the GPU time of each pass (sim, land, water, ...) over `n` frames, p50 and p90 in ms: null where the device has no timer */

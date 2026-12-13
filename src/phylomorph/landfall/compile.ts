@@ -4,6 +4,7 @@
 import type { Config } from '../terrain/config.ts';
 import { toConfig } from '../terrain/config.ts';
 import { note } from '../terrain/problems.ts';
+import type { Disc, WaterSources as Sources } from '../terrain/sim.ts';
 import { type Form, type Forms, pointOf, type SpaceNode, type Value } from './form/index.ts';
 
 /** the sea lies to the right of the coast's direction (south to north): the order is reversed so it lies west (the sea is the language's west) */
@@ -37,16 +38,6 @@ const pathNumber = (path: string) => {
   return (h >>> 0) % 1000;
 };
 export type View = { name: string; pan: number; tilt: number; fov: number };
-export type Disc = { x: number; z: number; r: number };
-/** where the near water is stirred (rapids), stilled (calm): discs on Terrain's ground, metres from the eye */
-export type Sources = {
-  rapids: Disc[];
-  calm: Disc[];
-  /** rocks standing in the river: the waves meet them as land */
-  obstacles: Disc[];
-  /** the river's water: the trench's own vertices, their level the ground's (`groundRiver` fills it once the land is baked) */
-  river: { x: number; z: number; level: number; half: number; w: number; depth: number }[];
-};
 export type Rock = { x: number; z: number; height: number; width: number; number: number; path: string };
 /** a disc written as expand(point, r): the point and the margin around it */
 const discOf = (s: SpaceNode): { x: number; y: number; grow: number } | null => {
@@ -228,6 +219,22 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
           },
         ]
       : reach;
+  // the river's discharge (m3/s), the trench's input: the flow that holds the first reach at its written level, by Manning's law (n 0.04, the depth for the hydraulic radius, the slope of the first two sections), over the bed's area (2/3 width depth)
+  const [head, next] = sections;
+  const slope =
+    head && next
+      ? Math.max(0.0005, (H(head.h) - H(next.h)) / Math.max(1, Math.hypot(next.x - head.x, next.y - head.y)))
+      : 0;
+  const discharge =
+    head && next
+      ? round(
+          (2 / 3) *
+            head.width *
+            Math.max(head.depth, 0.2) *
+            ((Math.max(head.depth, 0.2) ** (2 / 3) * Math.sqrt(slope)) / 0.04),
+          2,
+        )
+      : 0;
 
   // the near water's sources: each turbulentWater (rapids) and stillness (calm) form's own `where`, a disc written expand(point, r); the disc grows by the width of the river section at that place
   const discs = (kind: string): Disc[] =>
@@ -437,7 +444,7 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
           },
         ]
       : []),
-    ...(course.length >= 2 ? [{ op: 'trench', points: course, width: 10, depth: 1, radius: 30 }] : []),
+    ...(course.length >= 2 ? [{ op: 'trench', points: course, width: 10, depth: 1, radius: 30, discharge }] : []),
     // the ground's material: grass everywhere, rock on steep ground, snow high up (then the grass is taken off the water's edges)
     {
       op: 'replace',
@@ -465,7 +472,7 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
     },
     // the water's own margins, last so nothing after them grows grass back: the same courses again (the cut is idempotent) with no grass within `bare` of the bed's edge
     ...(course.length >= 2 && bareRiver > 0
-      ? [{ op: 'trench', points: course, width: 10, depth: 1, radius: 30, bare: bareRiver }]
+      ? [{ op: 'trench', points: course, width: 10, depth: 1, radius: 30, bare: bareRiver, discharge }]
       : []),
     ...(coast.length >= 2 && bareCoast > 0
       ? [
@@ -494,11 +501,9 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
   note("landfall: heights are on the eye datum without the earth's curvature (it drops 8 m at 10 km)");
 
   const raw = {
-    version: 11,
+    version: 12,
     land,
     sea: round(H(oceanLevel)),
-    flow: 0, // the river is a trench, not a followed path yet: no water runs along it (stage 3)
-    surge: 0,
     sky: { weather: { clouds: { cumulus: 0.12 }, windSpeed: 3, visibility: 300 } }, // the meadow's weather: the default's haze is what veiled the near hills
     place: { distance: 0, angle: 0 },
     view: { yaw: 0, pitch: 3 },

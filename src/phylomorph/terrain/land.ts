@@ -95,6 +95,7 @@ export const PRELUDE = `${resolved}// relief: the slope variance (m/m squared) t
 // a source sets gRough for its own evaluation; gMax is how many octaves of a band a fragment may add (the governor's)
 const float ROUGHNESS_K = 1.5;
 float gWater = 0.0; // the water's level above the sea at gXZ (a trench's river; 0 over the sea): what the levels bake as the water channel
+vec2 gFlow = vec2(0.0); // the water's velocity at gXZ, m/s (x, z): a trench's current down its bed and the plume past its mouth; what the levels bake as the flow channel
 float gRoughness = 0.0, gRough = 0.0, gPix = 0.0, gPixRough = 0.0; vec2 gXZ = vec2(1e30); int gMax = 1000000;
 // the level above's grid in a fine level (origin x, z; extent; texels a side), as that level is read (Catmull-Rom, weights crWeights); z 0 where there is none
 vec4 gUp = vec4(0.0);
@@ -334,6 +335,7 @@ export function compile(land: Land, texel = 1000 / 1024, pieces = 10): Compiled 
         });
       }
       v[1] = num(valueAt(st, 'bare'), 0, 'trench: bare');
+      v[2] = num(valueAt(st, 'discharge'), 0, 'trench: discharge');
       bedTextures.push({ n, w: BED_VERTS, h: 2, data });
       uniforms.push([`u_${n}`, v]);
       return [`u_${n}`, String(n)];
@@ -685,17 +687,27 @@ export function compile(land: Land, texel = 1000 / 1024, pieces = 10): Compiled 
   int n = int(${u}[0]);
   if (n < 2) return h;
   vec4 a = texelFetch(bd_${n}, ivec2(0, 0), 0), av = texelFetch(bd_${n}, ivec2(0, 1), 0);
-  float best = 1e9, hw = 0.0, flr = 0.0, dp = 0.0, valley = 1.0;
+  float best = 1e9, hw = 0.0, flr = 0.0, dp = 0.0, valley = 1.0, tu = 0.0, sl = 1.0; vec2 sd = vec2(1.0, 0.0), rr = vec2(0.0); bool lastSeg = false;
   float texel = uExt / uRes; // one texel of the level being baked
   for (int i = 1; i < ${BED_VERTS}; i++) {
     if (i >= n) break;
     vec4 q = texelFetch(bd_${n}, ivec2(i, 0), 0), qv = texelFetch(bd_${n}, ivec2(i, 1), 0);
     vec2 d = q.xy - a.xy, r = xz - a.xy;
     float t = clamp(dot(r, d) / max(dot(d, d), 1e-6), 0.0, 1.0), e = length(r - d * t);
-    if (e < best) { best = e; hw = 0.5 * mix(a.z, q.z, t); dp = mix(a.w, q.w, t); flr = mix(av.x, qv.x, t) - dp; valley = mix(av.y, qv.y, t); }
+    if (e < best) { best = e; hw = 0.5 * mix(a.z, q.z, t); dp = mix(a.w, q.w, t); flr = mix(av.x, qv.x, t) - dp; valley = mix(av.y, qv.y, t); sl = length(d); sd = d / max(sl, 1e-6); tu = dot(r, d) / max(dot(d, d), 1e-6); rr = r; lastSeg = i == n - 1; }
     a = q; av = qv;
   }
-${mat ? `  if (xz == gMP && ${u}[1] > 0.0) gMat.z *= smoothstep(hw + ${u}[1], hw + ${u}[1] + 0.1, best);\n` : ''}  hw = max(hw, texel); // a far level's texels are wider than the bed: the river is drawn one texel wide at least, so it never vanishes from a distance
+${mat ? `  if (xz == gMP && ${u}[1] > 0.0) gMat.z *= smoothstep(hw + ${u}[1], hw + ${u}[1] + 0.1, best);\n` : ''}  if (xz == gXZ && ${u}[2] > 0.0) { // the river's current (meta/design/water-bands.md, 1): the segment's direction, head to mouth, at the speed continuity gives, v = discharge / A with A = (2/3) width depth (the round bed), across the bed as 1 - (e/hw)^2
+    float v = ${u}[2] / max(0.6667 * 2.0 * hw * dp, 1e-3);
+    float hwf = max(hw, texel); // (a far level draws the river a texel wide at least: its current is that wide too)
+    vec2 f = best < hwf ? sd * v * (1.0 - best * best / (hwf * hwf)) : vec2(0.0);
+    if (lastSeg && tu > 1.0) { // past the last vertex the current carries on as a plane jet (the river's plume): its centre line v sqrt(b0 / b), b = b0 + 0.2 s, across it exp(-(e/b)^2); a decay, not a cut
+      float s = (tu - 1.0) * sl, lat = length(rr - sd * dot(rr, sd)), b0 = max(hwf, 1e-3), b = b0 + 0.2 * s;
+      f = sd * v * sqrt(b0 / b) * exp(-lat * lat / (b * b));
+    }
+    if (dot(f, f) > dot(gFlow, gFlow)) gFlow = f;
+  }
+  hw = max(hw, texel); // a far level's texels are wider than the bed: the river is drawn one texel wide at least, so it never vanishes from a distance
   float lv = flr + dp; // the water's level; the bed is a round channel, deepest in the middle, its water edge at the half width; the bank climbs from the water's level there to the ground over the radius
   if (xz == gXZ) gWater = max(gWater, best < hw ? lv : (best < valley && h >= lv ? lv : 0.0)); // the river's water: its level in the bed, carried out over the banks (where the ground stands above it) so the water's vertices do not sag at the shore
   return min(h, best < hw ? lv - dp * (1.0 - best * best / max(hw * hw, 1e-6)) : mix(lv, h, smoothstep(hw, max(valley, hw + 1e-3), best)));

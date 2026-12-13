@@ -21,6 +21,7 @@ vec2 place(out float r, out float cell, out float edge) {
 #ifdef BAKE
 out float bH; // the height
 out float bW; // the water's level above the sea (0 over the sea)
+out vec2 bF; // the water's velocity, m/s (x, z)
 
 #ifndef NOMAIN
 void main() {
@@ -30,6 +31,7 @@ void main() {
   float h = Hat(xz, cell);
   bH = h;
   bW = Wat(xz, cell);
+  bF = Fat(xz, cell);
   gl_Position = vec4(0.0);
 }
 #endif
@@ -38,26 +40,15 @@ void main() {
 layout(location = 0) in float aH; // baked: the height
 layout(location = 1) in float aW; // baked: the water's level above the sea (the levels' water channel; 0 over the sea)
 out vec2 vXZ;
+#ifdef WATER
+layout(location = 2) in vec2 aF; // baked: the water's velocity (the levels' flow channel), m/s
+out vec2 vFlow;
+#endif
 out float vA; // the height above the sea: the land is not drawn where it is negative (the water covers it)
 out vec3 vP; // metres from the eye
 #ifdef WATER
-out float vLvl; // the water's level above the sea here (the levels' water channel), away from the simulation's window: 0 over the sea, the river's level in its bed
+out float vLvl; // the water's level above the sea here (the levels' water channel): 0 over the sea, the river's level in its bed
 #endif
-#ifdef WATER
-uniform float uSimOn;
-const float SIM_RISE = 1.0; // the simulation's height as the water's surface shows it (metres a metre)
-// the simulated surface's height above the sea at xz (bilinear), the water's depth there, and the share of it that shows (0 beyond the window, 1 within): the water is wherever the simulation has depth, above the sea
-// too (a flood over the meadow); a texel without water carries the bed's own height
-float simRise(vec2 xz, out float share, out float depth) {
-  share = 0.0;
-  depth = 0.0;
-  if (uSimOn < 0.5) return 0.0;
-  vec4 s = simPolar(xz, share);
-  depth = s.w;
-  return s.x * SIM_RISE;
-}
-#endif
-
 void main() {
   float r, cell, edge;
   vec2 rel = place(r, cell, edge);
@@ -66,11 +57,10 @@ void main() {
   float aHv = aH;
 #ifdef WATER
   // the sea is the same rings at its level, lowered by the same curve and raised by the long waves near the eye (waves.glsl): the water line moves
-  float share, wet;
-  float rise = simRise(vXZ, share, wet);
   vLvl = aW;
-  // one surface at the water's level: the sea's waves ride on 0, a river is flat (its waves would be the sea's) until the simulation's window takes it
-  float h = uSea + mix(vLvl + (1.0 - smoothstep(0.0, 0.3, vLvl)) * waterRise(vXZ, 0.035 * r, uSea + vLvl - aHv), rise, share);
+  vFlow = aF;
+  // one surface at the water's level: the sea's waves ride on 0, a river is flat (its waves would be the sea's)
+  float h = uSea + vLvl + (1.0 - smoothstep(0.0, 0.3, vLvl)) * waterRise(vXZ, 0.035 * r, uSea + vLvl - aHv);
   // (a dry texel keeps the level its water rests at, so the surface runs on under the bank as one smooth surface; the water's edge is cut per fragment, by the land: water.frag.glsl)
 #else
   float h = aH;
