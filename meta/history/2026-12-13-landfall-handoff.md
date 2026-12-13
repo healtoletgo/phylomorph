@@ -23,14 +23,20 @@ Read this first, then `meta/design/landfall.md` (the design, with Orin's review)
 
 ## Open, in order
 
-1. Whatever round 7 leaves: rocks and the river mouth.
-2. The far beach: possible shards in Terrain's water (unchecked).
-3. Sky colours: `clearSky`'s horizon and zenith aren't used; a note says so.
-4. The headland: its rocks give no rock character; it reads as a smooth grey block in Sweeping coast.
-5. The Source → Forms → view loop: check on the phone that an edit (for example a summit's height) rebuilds the world.
-6. The address: the view isn't saved in the address (Terrain had this).
-7. The Orin pass skipped for Terrain's `pin`, `sector` and `trench`.
-8. Commit quotes: several in today's log are paraphrases (DN 16, Dhammapada 113, an MN 10 gloss). These pushed commits are not rewritten. Use only quotes whose exact words are known.
+Live since the first draft of this handoff:
+- rock meshes (`terrain/rocks.ts`), with the stream rocks as walls in iWave, which shed wakes;
+- river water along the whole course;
+- grass thinned round small stones;
+- the Source loop checked: an edit to a summit's height changes the mountain, and a broken edit shows its diagnostics while the world stays.
+
+1. **The river mouth:** brown flats and islets remain, and the last section ends 4.75 m above the sea (a builder measured it). Find where the land steps raise it.
+2. **Sky colours:** `clearSky`'s horizon and zenith aren't used. Terrain's sky pipeline is deep; a note says so.
+3. **The far beach:** possible shards in Terrain's water (unchecked).
+4. **The headland:** it reads as a smooth grey block in Sweeping coast. It needs rock character.
+5. **Grass stones:** they show faintly; the grass round them is still dense.
+6. **The address:** the view isn't saved in it.
+7. **Orin:** the pass skipped for Terrain's `pin`, `sector` and `trench`.
+8. **Commit quotes:** several in today's log are paraphrases; they are not rewritten. Use only quotes whose exact words are known.
 
 ## How the work went (lessons)
 
