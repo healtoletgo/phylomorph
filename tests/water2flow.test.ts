@@ -2,7 +2,7 @@
 // Stage 3: the flow is set only where water enters and carried down; the current's solver gives the same field warm as from rest; the scenes show the flow.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Course } from '../src/phylomorph/terrain/language.ts';
+import type { BedCourse as Course } from '../src/phylomorph/terrain/course.ts';
 import { currentOf } from '../src/phylomorph/water/current.ts';
 import { DOMAIN, GRID } from '../src/phylomorph/water/glsl.ts';
 import { carriedOf, flowEnds, placeAt } from '../src/phylomorph/water2/scene.ts';

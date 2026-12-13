@@ -1,9 +1,17 @@
 // biome-ignore-all lint/style/noNonNullAssertion: a test indexes what it just built
-// Rivers in Terrain's land language: a course with a width, depth, slope and flow is a bed (terrain/course.ts samples it once; pathbeds.glsl measures it).
+// Rivers in Terrain's land language: a course with a width, depth, slope and flow is a bed (terrain/course.ts samples it once; the water lab alone still reads it: Terrain draws no path beds, a bed is a trench).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bankAt, bedHeight, bedsOf, curveAt, polylines } from '../src/phylomorph/terrain/course.ts';
-import { type Course, isBed, metres, num } from '../src/phylomorph/terrain/language.ts';
+import {
+  bankAt,
+  bedHeight,
+  bedsOf,
+  type BedCourse as Course,
+  curveAt,
+  isBed,
+  polylines,
+} from '../src/phylomorph/terrain/course.ts';
+import { metres, num } from '../src/phylomorph/terrain/language.ts';
 
 const pt = (x: number, z: number) => ({ distance: Math.hypot(x, z), angle: (Math.atan2(z, x) * 180) / Math.PI });
 const say = (what: string) => {

@@ -469,6 +469,71 @@ function toV10(cfg: Obj, notes: Notes): Obj {
   return out;
 }
 
+// version 10 -> 11. Path beds are retired: a `trench` is Terrain's one bed form. A path whose courses carry a bed (`width`, `depth`, `slope` or `flow`) becomes that path without those values, and after it one `trench` a bed
+// course, along the same places: the width and depth at its two ends spread over its places, the radius the bed's half width plus the bank's fall (depth x 1.5 / tan(slope), the slope 3 to 89 degrees, 40 by default), the level 0
+// (a bed was cut below the land, a trench's floor is below its level: the two are the same only on level ground), and `bare` 0. The joins between courses and a one-place pool (a trench needs two places) are lost, each said.
+const BED_KEYS = ['width', 'depth', 'slope', 'flow'];
+function toV11(cfg: Obj, notes: Notes): Obj {
+  const out: Obj = { ...cfg, version: 11 };
+  const found: string[] = []; // the paths that held a bed
+  const ends = (v: Json | undefined, dflt: number): [number, number] => {
+    if (typeof v === 'number') return [v, v];
+    if (Array.isArray(v) && typeof v[0] === 'number' && typeof v[1] === 'number') return [v[0], v[1]];
+    return [dflt, dflt];
+  };
+  const trenchOf = (c: Obj, k: number): Obj | undefined => {
+    const pts = Array.isArray(c['points']) ? c['points'] : [];
+    if (pts.length < 2) {
+      notes.push(`path course ${k + 1} was a pool (one place), which a trench cannot be: it is left out`);
+      return undefined;
+    }
+    const [w0, w1] = ends(c['width'], 6);
+    const [d0, d1] = ends(c['depth'], 2);
+    const slope = Math.min(89, Math.max(3, typeof c['slope'] === 'number' ? c['slope'] : 40));
+    const radius = Math.max(w0, w1) / 2 + (Math.max(d0, d1) * 1.5) / Math.tan((slope * Math.PI) / 180);
+    const at = (a: number, b: number, i: number) => +(a + ((b - a) * i) / (pts.length - 1)).toPrecision(6);
+    return {
+      op: 'trench',
+      points: pts.map((p, i) => (isObj(p) ? { ...p, width: at(w0, w1, i), depth: at(d0, d1, i) } : p)),
+      radius: +radius.toPrecision(6),
+      level: 0,
+      bare: 0,
+    };
+  };
+  const list = (steps: Json | undefined): Json | undefined => {
+    if (!Array.isArray(steps)) return steps;
+    return steps.flatMap((st): Json[] => {
+      if (!isObj(st)) return [st];
+      const o: Obj = { ...st };
+      if (o['with'] !== undefined) o['with'] = list(o['with']) ?? null;
+      if (Array.isArray(o['lands'])) o['lands'] = o['lands'].map((l) => list(l) ?? null);
+      const pts = o['points'];
+      const courses = Array.isArray(pts) && pts.length > 0 && pts.every((c) => isObj(c) && Array.isArray(c['points']));
+      if (
+        opWord(o) !== 'path' ||
+        !courses ||
+        !(pts as Json[]).some((c) => BED_KEYS.some((q) => (c as Obj)[q] !== undefined))
+      )
+        return [o];
+      found.push('path');
+      const cs = pts as Obj[];
+      const plain: Obj[] = cs.map((c) => Object.fromEntries(Object.entries(c).filter(([q]) => !BED_KEYS.includes(q))));
+      const trenches = cs
+        .flatMap((c, k) => (BED_KEYS.some((q) => c[q] !== undefined) ? [trenchOf(c, k)] : []))
+        .filter((t): t is Obj => t !== undefined);
+      if (cs.length > 1) notes.push('path courses that were joined into one bed are separate trenches now');
+      return [{ ...o, points: plain }, ...trenches];
+    });
+  };
+  const land = list(cfg['land']);
+  if (land !== undefined) out['land'] = land;
+  if (found.length)
+    notes.push(
+      `${found.length} path${found.length === 1 ? '' : 's'} with beds (width, depth, slope, flow): path beds are retired, so each is the path without them and a trench along the same places`,
+    );
+  return out;
+}
+
 /** a number field of the config: dropped, with a note, if it is not a number */
 function number(o: Obj, key: string, where: string, notes: Notes): number | undefined {
   const v = o[key];
@@ -502,6 +567,7 @@ export function migrateConfig(cfg: unknown, notes: Notes): Raw {
   if (now < 8) c = toV8(c, notes);
   if (now < 9) c = toV9(c, notes);
   if (now < 10) c = toV10(c, notes);
+  if (now < 11) c = toV11(c, notes);
   const out: Raw = {};
   const flow = number(c, 'flow', '', notes);
   if (flow !== undefined) out.flow = flow;

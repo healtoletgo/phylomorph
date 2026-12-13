@@ -465,7 +465,7 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
   note("landfall: heights are on the eye datum without the earth's curvature (it drops 8 m at 10 km)");
 
   const raw = {
-    version: 10,
+    version: 11,
     land,
     sea: round(H(oceanLevel)),
     flow: 0, // the river is a trench, not a followed path yet: no water runs along it (stage 3)

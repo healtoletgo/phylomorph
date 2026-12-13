@@ -1,7 +1,8 @@
 // The sheet of /water2/: the scene picker at the top of its first page, the sky and the water's settings, the lists of courses and water features, and the page of one thing, made from a
 // schema of language.ts's own numbers (`num`, `metres`) rather than written row by row. What a page changes it changes in the scene (the course's own values, the item's numbers) and says so.
 
-import { type Course, metres, type Num, num } from '../terrain/language.ts';
+import type { BedCourse as Course } from '../terrain/course.ts';
+import { metres, type Num, num } from '../terrain/language.ts';
 import { openPresets, presetRow } from '../terrain/picker.ts';
 import { note } from '../terrain/problems.ts';
 import type { createShell } from '../terrain/shell.ts';
