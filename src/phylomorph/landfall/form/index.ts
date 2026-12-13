@@ -70,10 +70,12 @@ export class Forms {
     };
   }
   /**
-   * The literal an input's value was written as, with its span, so an edit can replace it. `owner` says
-   * whether this form's own body wrote it or an inherited body did. When the value is written as a call
-   * with exactly one polar literal among its arguments (`atDatum(@S/5m/0m, seaHeight)`), that literal is
-   * given and `through` names the call. Otherwise `{none: reason}`: a default, a reference, an expression.
+   * The literal an input's value was written as, with its span, so an edit can replace it. When the value
+   * is a call, the literal is found through the argument the function declares its position comes from
+   * (`atDatum`, `ellipticColumn`), nested calls included; `via` names those calls outermost first, and
+   * `adds` is the declared change (a datum added to the elevation: the span of the value added), so a
+   * dragged value can be written back without it. Any other call, a default, a reference or an
+   * expression gives `{none: reason}`.
    */
   written(f: Form, input: string): Written {
     const st = this.ev.structureOf(f);
@@ -81,8 +83,52 @@ export class Forms {
     if (!decl) return { none: `${f.name} has no input "${input}".` };
     const ov = st.overrides.get(input);
     if (!ov) return { none: decl.def || decl.nativeDefault ? 'it is a default, not written here' : 'it has no value' };
-    const owner = f.layers[f.layers.length - 1] === ov.layer ? 'own' : 'inherited';
-    return literalOf(ov.expr, owner);
+    const inherited = f.layers[f.layers.length - 1] !== ov.layer;
+    return this.literalOf(ov.expr, inherited, []);
+  }
+  private literalOf(e: Expr, inherited: boolean, via: string[], adds: { to: 'elevation'; by: Span }[] = []): Written {
+    switch (e.k) {
+      case 'num':
+      case 'str':
+      case 'bool':
+      case 'polar':
+        return {
+          span: e.span,
+          literal: e.k,
+          inherited,
+          ...(via.length ? { via } : {}),
+          ...(adds.length ? { adds } : {}),
+        };
+      case 'call': {
+        if (e.fn.k !== 'name') return { none: 'computed by a call to an unnamed function' };
+        const fn = this.ev.top.vars.get(e.fn.name)?.();
+        const pos = fn?.t === 'fn' ? fn.position : undefined;
+        if (!pos)
+          return { none: `computed by a call to ${e.fn.name}, which does not say where its position comes from` };
+        const arg = e.args[pos.arg];
+        if (!arg) return { none: `${e.fn.name} has no argument ${pos.arg + 1}` };
+        const by = pos.adds ? e.args[pos.adds.by] : undefined;
+        const more = pos.adds && by ? [{ to: pos.adds.to, by: by.span }] : [];
+        return this.literalOf(arg, inherited, [...via, e.fn.name], [...adds, ...more]);
+      }
+      case 'name':
+        return { none: `a reference to ${e.name}` };
+      case 'self':
+      case 'member':
+      case 'index':
+      case 'unary':
+      case 'binary':
+      case 'range':
+      case 'lambda':
+      case 'list':
+      case 'record':
+      case 'derive':
+        return { none: `computed by ${e.k === 'binary' ? `an expression (${e.op})` : `a ${e.k}`}` };
+      default: {
+        const k: never = e;
+        throw new Error(`written: unknown expression shape ${JSON.stringify((k as { k?: string }).k)}.`);
+      }
+    }
   }
   /** The limits a filter's predicate sets (`inlandDistance(c, p) > 2m`): the function and the evaluated length. */
   limits(pred: FnValue, span: Span): { fn: string; bound: number }[] {
@@ -99,44 +145,16 @@ export class Forms {
   }
 }
 
-/** Where an input's value was written: the literal's span and kind, and whether this form wrote it or inherited it. */
+/** Where an input's value was written: the literal's span and kind, whether an inherited body wrote it, and the calls it sits in. */
 export type Written =
-  | { span: Span; literal: 'num' | 'str' | 'bool' | 'polar'; owner: 'own' | 'inherited'; through?: string }
+  | {
+      span: Span;
+      literal: 'num' | 'str' | 'bool' | 'polar';
+      inherited: boolean;
+      via?: string[];
+      adds?: { to: 'elevation'; by: Span }[];
+    }
   | { none: string };
-
-function literalOf(e: Expr, owner: 'own' | 'inherited'): Written {
-  switch (e.k) {
-    case 'num':
-    case 'str':
-    case 'bool':
-    case 'polar':
-      return { span: e.span, literal: e.k, owner };
-    case 'call': {
-      const polars = e.args.filter((a) => a.k === 'polar');
-      const fn = e.fn.k === 'name' ? e.fn.name : 'a function';
-      const one = polars[0];
-      if (polars.length === 1 && one) return { span: one.span, literal: 'polar', owner, through: fn };
-      return { none: `computed by a call to ${fn}` };
-    }
-    case 'name':
-      return { none: `a reference to ${e.name}` };
-    case 'self':
-    case 'member':
-    case 'index':
-    case 'unary':
-    case 'binary':
-    case 'range':
-    case 'lambda':
-    case 'list':
-    case 'record':
-    case 'derive':
-      return { none: `computed by ${e.k === 'binary' ? `an expression (${e.op})` : `a ${e.k}`}` };
-    default: {
-      const k: never = e;
-      throw new Error(`written: unknown expression shape ${JSON.stringify((k as { k?: string }).k)}.`);
-    }
-  }
-}
 
 export interface CheckResult {
   forms?: Forms | undefined;

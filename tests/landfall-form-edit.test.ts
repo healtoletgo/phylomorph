@@ -43,8 +43,11 @@ test('written: a literal found through atDatum, or none with a reason', () => {
   assert.ok('span' in w, JSON.stringify(w));
   if ('span' in w) {
     assert.equal(w.literal, 'polar');
-    assert.equal(w.through, 'atDatum');
-    assert.equal(w.owner, 'own');
+    assert.deepEqual(w.via, ['atDatum']);
+    assert.equal(w.inherited, false);
+    assert.equal(w.adds?.length, 1);
+    assert.equal(w.adds?.[0]?.to, 'elevation');
+    assert.equal(source.slice(w.adds?.[0]?.by.start, w.adds?.[0]?.by.end), 'seaHeight');
     assert.match(source.slice(w.span.start, w.span.end), /^@S\.35420491\/50487\.622m\/0m$/);
   }
   const none = forms.written(a, 'nonexistent');
@@ -74,4 +77,22 @@ test('moving one anchor by print + edit re-checks clean and moves only that anch
 
 test('edit refuses a span outside the source', () => {
   assert.throws(() => edit('abc', { start: 2, end: 9 }, 'x'), /outside the source/);
+});
+
+test('written: a call that does not declare its position gives none', () => {
+  const src = `let s = form {
+  part a = anchor { where = contains(@N/5m/0m, @N/5m); }
+  part b = anchor { where = expand(@N/5m/0m, 5m); }
+}
+s`;
+  const r = check(src, { eager: false });
+  assert.deepEqual(r.diagnostics, []);
+  const fs = r.forms as Forms;
+  for (const n of ['a', 'b']) {
+    const f = fs.parts(fs.root).find((p) => p.name.endsWith(`.${n}`));
+    assert.ok(f, `part ${n}`);
+    const w = fs.written(f as Form, 'where');
+    assert.ok('none' in w, JSON.stringify(w));
+    assert.match((w as { none: string }).none, /does not say where its position comes from/);
+  }
 });
