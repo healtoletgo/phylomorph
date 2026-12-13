@@ -224,3 +224,5 @@
 | 2026-12-13 | builder | Landfall near water (window fades into Terrain's water, river level follows the ground) and saddle (a ridge from the summits to the saddle) | 119,498 | 45 calls |
 | 2026-12-13 | builder | Landfall rocks drawn (weathered meshes on the ground, stream rocks stop waves) and river mouth open to the sea | 129,920 | 45 calls |
 | 2026-12-13 | builder | Landfall: river water along its whole course outside the near window; sky tint, grass stones, Source loop check | 114,243 | 39 calls |
+| 2026-12-13 | builder | Landfall river mouth: 4.75 m step not reproduced (bed at -2.2 m); course runs 60 m past the mouth; __sample height probe | 79,620 | 37 calls |
+| 2026-12-13 | orin | Selection design review before build: build with changes (dim(SpaceNode), no extent field, S3 needs provenance and undo, no yaw) | 39,495 | 5 calls |

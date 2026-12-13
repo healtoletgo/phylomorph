@@ -118,3 +118,59 @@ Orin, before the build (2026-12-13): build with changes. All seven required chan
   - Terrain's `Land` steps become the lowering target of the terrain forms: one compiler, not two. New steps are general, not Landfall-only.
   - Text and Forms pane edit the same document (the pane is read-only in this version, so no second path yet).
 - **Holes in kinds × forms:** forms defined in the scene (`let x = form {...}`) must work like catalog ones, and are tested. The GUI writing source is later.
+
+## Selection (added scope, 2026-12-13)
+
+Shawn, 2026-12-13: "import this selection affordance design (new added scope)". The design is `meta/design/selection/` (the yaml and its style-guide picture). Where the yaml says `agreed`, that is Shawn's; where it says `proposed`, it is open to change here. This section decides what Landfall builds of it, and in what order.
+
+**What gets selected is a form.** It is a `part` of the scene, with its path (`world.river.course`) as its id. Nothing else can be selected: no meshes, no pixels, no second registry. The Forms pane and a tap in the view select the same thing, and both show it the same way.
+
+**What gets drawn is read from the form's Space value, never from its prototype.** It draws the form's `where` if the form has one, and otherwise its single Space output. That covers every prototype in the catalog, with no extra field in the table. The dimension comes from one recursive function, `dim(SpaceNode)`:
+- **polar:** the number of its bounded, non-degenerate intervals (bearing, distance, elevation). A `*` is unbounded and does not count. So a point is 0. A single bearing with a distance range is 1 (a ray, an arc or a segment). A sector is 2. A sector with a bounded elevation range is 3.
+- `course` and `riverCourse`: 1. `ellipticColumn`: 3.
+- `union` takes the largest dimension of its parts and `intersect` the smallest. `expand` gives at least 2. `atDatum` and `filter` take their dimension from what they wrap.
+- `surface`, `channel` and `meanSurface` have no data in TypeScript, so they are drawn by a shader, as `filter` is.
+
+The dimension gives the representation: 0 a pin, 1 a band with posts, 2 a fence, 3 a cage.
+There is one drawing function, from a Space to overlay geometry, and every Space kind gets a case. If a kind has no case yet, a `note()` says so when it is selected. A `filter` (a predicate, such as `meadow.where`) has no analytic edge, so its edge is the predicate's boundary, drawn on the ground in the land shader. That uses the same lowered GLSL as the grass, with no second evaluation in TypeScript.
+
+**The look is the yaml's `visual_language`.** One champagne-gold composite stroke (core `#FFF4CC`, body `#FFD478`, halo `#FFB521`, dark hairline `#18130B`) at the initial widths. It is the same stroke for every kind. A stroke is solid where it can be seen. Where the scene's depth hides it, it is dotted at 0.48 opacity, with a phase fixed along the curve's length. The interior stays the world's own: no tint, no fill, no light cast. The overlay is drawn after the scene, in the same GL frame, against its depth.
+
+**Stages for Landfall** (the yaml's `implementation_sequence`, cut to this scene):
+- **S1, see a selection:**
+  - selecting a part in the Forms pane draws its Space, as points, lines and regions;
+  - the solid/dotted split by depth and the composite stroke;
+  - posts at arc-length spacing that adapts to distance;
+  - a tap in the view selects the part whose drawn overlay or anchor is nearest under the finger (24 px mouse, 44 px touch);
+  - a tap on nothing deselects;
+  - when a rebuild loses the selected path, it deselects and says so with `note()`.
+
+  This replaces "marks its `where` in the view" above with something concrete.
+- **S2:** the `filter` edge on the ground, volumes (`ellipticColumn`) as cages, and rocks as objects (their outline from a selected-only mask).
+- **S3, edit = edit the source:**
+  - **Handles:** move handles on parts whose position is a written literal, and knots on courses. There is no rotate handle until a catalog input is an Angle. The word for it stays "rotate".
+  - **Before S3 is built** (Orin), it needs:
+    - value provenance from the evaluator: each input's value carries the span of the literal it came from;
+    - one polar printer, so that re-lexing what it prints gives back the same literal;
+    - a named undo: edits go through the textarea's own editing (`setRangeText` with an input event, or `execCommand('insertText')`), never `ta.value =`, so the browser's undo holds them.
+  - **A drag:** it previews by rebuilding with the literal replaced, so it needs `build`, not only `check`. The budget is one rebuild per 100 ms, and over budget the preview drops to the release only. On release it writes the text into Source as one edit.
+  - The source stays the only document. A part whose position is inherited or computed shows no handle, and the inspector says why.
+- **S4:** falloff handles where a form has a width or falloff input; an edge indicator when you stand inside a region.
+
+**Not adopted, for now:** multi-selection; yaw rings (nothing to bind them to); the transient pulse; members of a population outlined; scaling (no generic `scale` handle — only handles bound to a written input).
+
+**Language check:**
+- **Words:**
+  - **select / selected / selection**, the ordinary words. They are new to Landfall; Terrain's `picker` is a different thing (a list sheet) and keeps its word.
+  - Overlay words, internal only: pin, band, fence, cage, outline, post. They are the yaml's words.
+  - Handle words for S3: move, rotate, knot, tangent.
+  - No new language word. Nothing is added to Form Language.
+- **Kinds:** this adds no kind. Selection is a form path, and a drawing is a function of a Space value. Every Space node kind gets a case, with no exceptions per prototype.
+- **Kernel:** reduces to `Forms.walk/describe/get` plus one `Space → overlay` function. Edits (S3) reduce to source text edits through `check()`.
+- **Second paths:**
+  - Forms pane and tap both set one selection.
+  - The `filter` edge uses the grass's lowered predicate, not a TypeScript copy.
+  - The dimension comes from the Space, not from a table of prototype kinds.
+- **Holes:** S3 waits on value provenance and the polar printer.
+- **Open for Shawn:** `riverCourse`'s output is called `space`, and `coastline` calls the same meaning `course`. Orin proposes renaming it to `course`. It is a language rename, so it is not made here.
+- **Review:** Orin, before the build (2026-12-13): build with changes. All four required changes are taken. The optional one (deselect on a lost path) is taken too.

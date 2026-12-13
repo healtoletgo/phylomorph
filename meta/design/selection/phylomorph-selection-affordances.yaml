@@ -1,0 +1,938 @@
+# Phylomorph: selection affordance visual language
+# Standalone implementation handoff. UTF-8 YAML 1.2 compatible.
+# Read with phylomorph-selection-style-guide.png.
+# The image is a concept reference, not a pixel-perfect or measured specification.
+specification:
+  title: Phylomorph selection affordances
+  version: 1.0.0-draft
+  date: '2026-12-13'
+  status: implementation_handoff
+  purpose: >-
+    Provide a unified, world-anchored visual language for discovering, selecting,
+    inspecting and directly manipulating semantic elements of a photorealistic,
+    explorable natural world, including elements with no physical or crisp boundary.
+  audience: [implementation_engineer, interaction_designer, rendering_engineer, coding_agent]
+  authority:
+    agreed: User explicitly requested or endorsed the design during discussion.
+    proposed: Assistant-derived design or engineering recommendation; not explicitly approved.
+    initial_default: A concrete starting value to tune in a prototype, not a measured requirement.
+    open: Requires implementation-time decision, testing, or semantic information from the world model.
+  interpretation:
+    - Requirements identified as agreed take precedence over proposed details and illustrative image artifacts.
+    - The image is the aesthetic anchor; this specification resolves ambiguities and extends it to actual behavior.
+    - Do not reproduce decorative poster panels, labels, sliders or layout as a mandatory application UI.
+    - Do not treat the illustrated circular regions or cylindrical volumes as restrictions on shape.
+    - Exact values, palettes and algorithms are proposed unless specifically identified as agreed.
+    - No particular engine, UI toolkit, scene graph or coordinate convention is mandated here.
+
+references:
+  primary:
+    file: phylomorph-selection-style-guide.png
+    original_filename: a_highly_detailed_cinematic_infographic_style_g.png
+    description: >-
+      Final approved-direction gold style sheet with five target rows (point, line,
+      region, volume, object), five visual state columns, handle legend, composite
+      line breakdown, edge variants, whole-selection transformations, point-on-line
+      selection, tree and mountain examples.
+    image_dimensions_px: [1536, 1024]
+    limitations:
+      - Generated conceptual artwork, not an executable renderer or a measured contrast study.
+      - Some gold posts look like physical lamps; implementation should instead make them immaterial.
+      - Some fuzzy examples suggest an overall golden haze; do not interpret that as object surface tinting.
+      - Some editing examples show generic arrows or handles rather than geometrically exact Bezier tangents.
+      - A mountain silhouette alone does not define its semantic footprint.
+      - A pure point has no intrinsic rotation or size; generic transform claims in the image are capability-dependent.
+  design_evolution:
+    - Photorealistic natural scenes with magenta object outlines, region boundaries, path splines and volumes.
+    - First-person forest selection experiments with local member cues, perimeter curtains, overhead contours and particles.
+    - User preferred the metaphor of glowing posts connected by a band for selection of ground.
+    - Added dotted representations of portions hidden by terrain, trees and rocks.
+    - Compared point, line, region and volume with crisp and fuzzy boundaries, near and far.
+    - Compared magenta, gold, cyan, blue, teal, green, lime, orange, violet and white.
+    - Refined to champagne-white core, pale gold body, restrained amber glow and adaptive dark hairline.
+    - Added Bezier controls, selected subpoints, move/rotate affordances and object selections.
+
+intent_and_context:
+  agreed:
+    - The underlying scene is three-dimensional, richly detailed, photorealistic and explorable.
+    - Select semantic things, not only individual render meshes.
+    - Support point, line, ground region, spatial volume and object selections.
+    - Support naturally ambiguous and explicitly authored extents, including fuzzy boundaries.
+    - Support a camera standing inside or directly on a selection as well as a distant view.
+    - For persistent object selection, outline visible geometry; do not tint the object's surface.
+    - Use dotted representations for hidden portions to communicate continuity behind occluders.
+    - Use a fence metaphor of posts and a glowing connecting band for ground selections.
+    - Use the refined golden style rather than magenta as the primary visual language.
+    - Support crisp and fuzzy representations.
+    - Support Bezier control lines and handles for editable paths and outlines.
+    - Selecting a specific point on a line should reveal controls for that point.
+    - Objects such as trees and mountains should expose position and rotation controls where meaningful.
+    - Lines, regions and volumes should expose direct whole-selection movement and rotation affordances.
+  proposed_design_philosophy:
+    phrase: The visible manifestation of attention.
+    goals:
+      - Reveal the structure of a living landscape without destroying its natural appearance.
+      - The photographic world is what is experienced; the graphical overlay expresses what is meant.
+      - Make selection unmistakable without making the landscape feel like a conventional 3D editor.
+      - Use light rather than solid plastic widgets, physical lamps, or opaque bounding boxes.
+      - Use semantic handles rather than requiring users to edit mesh topology.
+      - Separate the appearance of a selected entity from the representation used to edit it.
+      - The overlay is visible to the observer, not an actual emissive object in the world.
+      - Keep idle scenes interface-free; disclose controls progressively.
+    anti_goals:
+      - Persistent surface tint or filled selection masks on physical objects.
+      - Coloring every leaf, grass blade or pixel of the selected scene.
+      - Heavy bloom, distracting perpetual animation, full-screen wireframe or conventional RGB axes by default.
+      - A compulsory inspector, hierarchy panel or permanent HUD as part of this visual language.
+      - Equating a forest with a set of manually editable tree meshes.
+      - Conflating visual softness, occlusion, selection status and semantic falloff.
+  phylomorph_integration_context:
+    status: proposed_integration_based_on_existing_project_context
+    note: >-
+      Phylomorph has a fixed observer-centric eye in its subjective world model,
+      a hierarchical semantic landscape, and near/far representations. Integrate
+      with that model without changing its coordinate semantics to fit conventional
+      editor gizmos. The view can be rotated or otherwise explored as supported by
+      the host. A drone-like view is an illustrative use case, not a mandate that
+      the camera translate in the subjective runtime.
+    implications:
+      - Selection anchors and edits operate on world-model entities, not transient screen coordinates.
+      - Resolve parent-relative authored coordinates to rendered positions for drawing, and invert edits back to the owning space.
+      - If the renderer compresses distant geometry, apply the identical mapping to selection anchors and contours.
+      - Store and report authored distances and dimensions, not compressed rendering distances.
+      - Do not move the observer to make a selection or transform easier unless a separate navigation mode explicitly allows it.
+
+semantic_model:
+  status: proposed
+  key_distinctions:
+    entity: An authored semantic thing with stable identity and editable properties.
+    target: An entity, subelement, relationship or field selected by the user.
+    extent: The spatial support or influence of a target, independent of its visible mesh.
+    representation: Visual overlay geometry derived from target semantics and view context.
+    operation: A user-intended edit of a target or property, independent of the graphics used to invoke it.
+    handle: A pickable affordance that binds to an operation, property and coordinate constraint.
+    anchor: A spatial reference location, which may be movable or purely descriptive.
+  target_kinds:
+    point:
+      intrinsic_dimension: 0
+      definition: A location, anchor, marker, placement target, or selected subpoint.
+      examples: [tree_placement, summit, whirlpool_center, path_control_point]
+      note: A fuzzy point implies a separate influence radius or kernel, not that mathematical points have area.
+    line:
+      intrinsic_dimension: 1
+      definition: Open or closed path in space, possibly terrain- or water-conforming.
+      examples: [river_centerline, footpath, ridgeline, range_spine, shoreline]
+      note: A line may own width or falloff parameters, but the nominal path remains distinct from its corridor.
+    region:
+      intrinsic_dimension: 2
+      definition: A bounded or weighted area on a supporting surface, commonly terrain or water.
+      examples: [forest_footprint, meadow, mountain_footprint, rapids_patch, calm_water_patch]
+      note: >-
+        A region follows the support surface rather than necessarily lying on a flat plane.
+        The fence's height is a visual aid and does not turn the region into a volume.
+    volume:
+      intrinsic_dimension: 3
+      definition: A spatial extent with vertical and lateral boundaries or a continuous three-dimensional field.
+      examples: [fog, cloud, underwater_zone, canopy_volume, wind_zone, spatial_container]
+      note: Can be free-standing, terrain-attached, extruded, enclosed or irregular.
+    object:
+      intrinsic_dimension: semantic_not_fixed
+      definition: A recognizable authored thing, potentially made of many meshes or generated from parameters.
+      examples: [tree, rock, hill, mountain, mountain_range]
+      note: Objects may also own points, paths, regions, volumes or other objects.
+  additional_semantic_targets:
+    status: proposed_extension
+    population: A set or distribution of members, such as a forest or field of grass.
+    field: Spatially varying value, such as density, moisture, wind strength or turbulence.
+    phenomenon: A localized or dynamic process, such as rapids, waves or a whirlpool.
+    relationship: A connection or constraint, such as distance between two hills.
+    policy: Compose the base primitives rather than invent an unrelated selection style for every new type.
+  boundary_semantics:
+    crisp: Explicit authored boundary, binary membership or exact geometric extent.
+    fuzzy: Spatially gradual membership, contribution or influence, described by the authored model.
+    nominal: Reference contour or authored path, which is not necessarily the outer limit of influence.
+    fuzzy_representation_policy: >-
+      Keep a crisp nominal reference when it exists and show a spatially meaningful
+      falloff around it. A broad bloom alone is not adequate to encode falloff.
+    field_without_unique_boundary: Use a documented reference isocontour or field visualization; do not invent an exact edge.
+  hierarchy_and_membership:
+    status: proposed
+    example: [landscape, mountain, forest, pine_tree, canopy_control_point]
+    rules:
+      - Select the intended semantic owner, even when a rendered child supplied the hit.
+      - Support selecting an individual tree, its forest or its mountain without changing the camera view.
+      - Geometric containment and logical membership need not coincide.
+      - A tree may belong to a species population, grove, forest and wind field simultaneously.
+      - A contextual candidate picker or parent-selection gesture can disambiguate layered entities.
+      - Subselection is distinct from selecting another top-level entity.
+      - Do not automatically infer ownership from overlap; defer ownership changes to the semantic model.
+
+visual_language:
+  palette:
+    status: agreed_direction_proposed_exact_values
+    color_space: sRGB_hex_for_display_reference
+    primary: champagne_gold
+    tokens:
+      luminous_core: '#FFF4CC'
+      pale_gold_body: '#FFD478'
+      amber_bloom: '#FFB521'
+      dark_hairline: '#18130B'
+      occluded_core: '#FFE8AC'
+      active_handle_core: '#FFFBE8'
+      inactive_control_guide: '#D8BA79'
+    rationale:
+      - Gold feels organic, warm, contemplative and like directed attention rather than a software mode.
+      - The cooler, paler champagne direction is preferred over orange or intense yellow-gold.
+      - White core and dark hairline provide complementary contrast on dark and bright backgrounds.
+      - Exact swatches above combine earlier proposed values with the later paler-gold refinement; they are not sampled from the generated image.
+    alternatives_considered:
+      magenta: {hex: '#FF36D8', advantage: Strong separation from vegetation and many natural scenes, drawback: Artificial or futuristic mood}
+      cyan: {hex: '#32E9FF', advantage: Clean luminous ethereal appearance, drawback: Can compete with water and sky}
+      blue: {hex: '#527DFF', advantage: Calm and distinct on warm terrain, drawback: Can be less salient in shadow or against sky}
+      teal: {hex: '#39DFC2', advantage: Balanced cool luminous appearance, drawback: Can blend with blue-green environments}
+      green: {hex: '#48EC65', advantage: Familiar and vivid, drawback: Competes with foliage}
+      lime: {hex: '#A0FF40', advantage: High apparent brightness, drawback: Competes with vegetation and feels energetic}
+      orange: {hex: '#FF8735', advantage: Warm and conspicuous, drawback: Construction or warning associations}
+      white: {hex: '#FFFFFF', advantage: Neutral and restrained, drawback: Competes with snow and reflections}
+      lavender: {hex: '#BA92FF', advantage: Gentle and dreamlike, drawback: Less assertive than saturated magenta}
+    policy:
+      - Gold is the default for all target kinds; do not assign different hues by geometry type.
+      - Do not rely on color alone to encode selection or handle state.
+      - Optional high-contrast or alternate palette is an accessibility extension, not a required state encoding.
+  composite_stroke:
+    status: agreed_structure_proposed_implementation
+    layers_back_to_front:
+      - id: glow
+        appearance: Soft, restrained amber halo around the band or outline.
+        purpose: Makes the line appear luminous; not a measure of spatial membership.
+      - id: contrast_hairline
+        appearance: Narrow dark backing visible just outside the colored body.
+        purpose: Retains legibility against white snow, highlights, bright sky and sunlight.
+      - id: gold_body
+        appearance: Pale saturated gold, clearly visible but not orange.
+        purpose: Carries the primary visual identity and apparent width.
+      - id: luminous_core
+        appearance: Narrow champagne-white center.
+        purpose: Crisp precision and contrast against darker terrain.
+    rendering_notes:
+      - Use antialiased curves and edges; keep a clean core even when the halo is disabled.
+      - Hairline may adapt to local background luminance, with temporal stability.
+      - Glow must not cast light on plants, terrain, rocks, water, or neighboring objects.
+      - No physical shadows, reflections, light probes, lamp housings or material modification from overlays.
+      - A post is a line or slender luminous column with a small cap, not a physical bollard.
+      - Preserve underlying texture and lighting; only overlay pixels and localized halo alter the image.
+      - Use the same line construction for perimeter bands, object silhouettes, spline guides and transform marks, adjusted by visual priority.
+  proposed_initial_style_values:
+    status: initial_default
+    units: CSS_or_device_independent_screen_pixels_unless_stated
+    note: >-
+      Tune on mobile and desktop, at different pixel densities and exposure levels.
+      These are starting hypotheses, not color-contrast or UX validation results.
+    stroke:
+      core_width_px: 1.2
+      body_width_px: 2.8
+      hairline_total_width_px: 4.2
+      halo_sigma_px: 2.5
+      halo_opacity: 0.22
+      minimum_distant_body_width_px: 1.5
+      maximum_near_body_width_px: 4.0
+    occluded:
+      opacity_relative_to_visible: 0.48
+      dot_diameter_px: 2.2
+      dot_center_spacing_px: 8.0
+      halo_relative_to_visible: 0.25
+    posts:
+      nominal_height_m_for_human_scale_ground: 0.65
+      nominal_spacing_m_for_small_region: 3.0
+      projected_spacing_target_px: [35, 100]
+      cap_diameter_px: 5.0
+      band_height_fraction_of_post: 0.8
+      note: Adapt post height and spacing to feature scale; these are not authored dimensions.
+    handles:
+      ordinary_visible_diameter_px: 9
+      active_visible_diameter_px: 13
+      mouse_hit_diameter_px: 24
+      touch_hit_diameter_px: 44
+      inactive_guide_opacity: 0.65
+    animation:
+      confirmation_pulse_duration_ms: 320
+      selection_transition_ms: 140
+      reduce_motion: Disable travel/pulse and use immediate or brief opacity transition.
+  orthogonal_visual_channels:
+    geometry_kind: Shape of the visual representation, such as post, path, fence or cage.
+    hue: Primary gold identity or optional user palette.
+    crisp_vs_fuzzy: Actual boundary or influence semantics, independent of glow quality.
+    solid_vs_dotted: Visibility or occlusion, independent of boundary softness.
+    handle_shape: Type of edit or constraint.
+    handle_emphasis: Current hover, selection or active drag focus.
+    line_weight_and_opacity: Visual priority and legibility, not arbitrary data magnitude.
+    animation: Transient confirmation, preview or visualization of an actual dynamic process.
+  line_patterns:
+    solid: Visible nominal boundary or silhouette.
+    dotted: Occluded continuation through foreground geometry.
+    dashed:
+      status: proposed
+      meaning: Construction guide, conceptual tangent or optional reference contour; not occlusion.
+      note: Reserve a distinguishable dash pattern and weaker emphasis so it cannot be mistaken for an occluded boundary.
+    fuzzy: Visible crisp nominal line with optional spatial falloff band, or continuous influence cue when no nominal line exists.
+    combination: A fuzzy boundary may also be occluded; use subdued dotted nominal contour plus appropriately subdued falloff if necessary.
+
+primitive_rendering:
+  point:
+    base:
+      - Render a small gold pin or light point anchored exactly to the semantic location.
+      - Ground point may use a slender upright post and a small base ring to clarify ground contact.
+      - Free-space point may use a floating ring or light bead instead of a ground pin.
+      - Do not imply a semantic radius through a decorative base ring; distinguish it from a real influence radius.
+    crisp: Single precise location with clear center, compact halo and optional post.
+    fuzzy: Same anchor plus a spatially meaningful radial influence cue or falloff contour.
+    near: Keep pin intelligible without allowing it to become a huge glowing physical object.
+    far: Maintain a minimum projected marker size; optional locator or cluster at extreme distance.
+    occluded: Small dotted ring or subdued marker at projected anchor; never make it appear in front as a solid unqualified pin.
+    transform: Position handle; optional radius control for an actual influence radius; rotation only for an oriented point/frame.
+  line:
+    base:
+      - Render a terrain-, water- or space-conforming gold band on or slightly above the nominal path.
+      - Use luminous posts at visually appropriate intervals for supported ground lines.
+      - Open line has ends; closed line closes seamlessly without creating an implied fill.
+      - Spline knots and decorative posts are separate concepts.
+    crisp: Thin precise band and posts tracing the authored path.
+    fuzzy: Nominal band with a soft lateral influence corridor or field-driven contours.
+    near: Band extends into or out of view naturally; readable direction and continuity.
+    far: Preserve overall curve, simplify nonessential posts and retain endpoint or important knot indications.
+    occluded: Visible sections solid; hidden sections subdued dotted, following the same underlying curve.
+    transform: Whole-path movement, rotation about semantic pivot, optionally resize if the model supports it.
+    edit: Select a knot or segment to reveal local control points, tangent guides and supported width or falloff controls.
+  region:
+    base:
+      - Render a closed glowing fence following its supporting ground or water surface.
+      - Use slender upright posts and a connecting band; leave interior photorealistic and untinted.
+      - Maintain correct world anchoring over slopes and uneven ground.
+      - Support arbitrary concave or convex boundaries, multiple components and holes when the model supports them.
+    crisp: Definite continuous perimeter band with precise nominal edge.
+    fuzzy: Nominal perimeter plus terrain-conforming falloff band, sparse fading cues or field isocontours.
+    near_outside: Nearby edge reads as a fence; far side remains depth-aware.
+    near_inside: Visible fence segments surround the observer and leave the center of the view unobstructed.
+    far: Entire footprint should read as a coherent selection; reduce decorative post density.
+    occluded: Hidden sections use dotted continuation through rocks, trees or terrain; visible segments stay solid.
+    transform: Move and rotate entire footprint about meaningful pivot; optional resize.
+    edit: Select boundary knot to show local Bezier controls or polygon handles; expose falloff independently.
+  volume:
+    base:
+      - Extend the fence metaphor to three dimensions using lower/upper contours and sparse vertical edges or posts.
+      - Use a suitable shape-specific cage or envelope; avoid implying a cylinder for every volume.
+      - For arbitrary shapes use representative sections, boundary edges, or a sparse contour cage.
+      - A very faint edge-local membrane may clarify volume if needed, but no uniform object surface tint.
+    crisp: Clearly readable cage/envelope with depth-aware edges and well-defined extent.
+    fuzzy: Nominal envelope plus a spatially gradual shell or representative field contours, without an opaque fill.
+    near_inside: Vertical boundary cues and visible upper/lower contours; never require a complete cage to fit on-screen.
+    far: Simplified cage that communicates lateral and vertical extent.
+    occluded: Dotted hidden edges, solid visible edges; suppress excessive far-side clutter in complex cages.
+    transform: Whole-volume move and rotate, optionally resize or change height using direct semantic handles.
+    edit: Shape-specific outline knots, cross-section edits, height or extent controls as supported.
+  object:
+    base:
+      - Outline visible silhouette of the semantic target in gold, not individual triangle edges or material colors.
+      - Treat all render parts of the selected object as one logical mask where appropriate.
+      - Preserve bark, leaves, stone, shadows and texture; no persistent tint or interior wash.
+      - For irregular or large landforms add authored footprint, ridge, summit or other semantic guide where useful.
+    crisp: Thin visible outline with clean contrast and restrained halo.
+    fuzzy: >-
+      Only when the object's model has a genuinely fuzzy extent, e.g. a mountain
+      blending into terrain, show that extent as a separate falloff overlay.
+      Do not blur the object silhouette merely because selection is active.
+    near: Adapt contour detail to complex foliage and visible fragments; avoid outlining every leaf.
+    far: Retain a coherent silhouette or structural/extent proxy if the rendered object is too small.
+    occluded: Subdued dotted contour segments representing hidden portions where useful and geometrically meaningful.
+    transform: Position and rotation handles at meaningful origin, with semantic size/shape handles if available.
+    examples:
+      tree:
+        - Visible crown and trunk silhouette in gold.
+        - Ground-contact pivot, horizontal translation and yaw ring.
+        - Optional height, canopy width, trunk diameter and lean controls bound to authored parameters.
+      mountain:
+        - Visible profile, summit and authored influence footprint as separate cues.
+        - Optional ridge guides, height handle, move and rotation controls if supported by the terrain model.
+        - Do not infer the footprint from the horizon silhouette or imply that a landform is a detachable rigid mesh.
+
+surrounding_selection:
+  status: agreed_problem_and_fence_direction_proposed_details
+  problem: >-
+    A person standing in a selected forest, large region or volume cannot see its
+    entire perimeter. A flat footprint may be obscured or outside the field of view.
+    A good selection remains recognizable without tinting the entire world.
+  baseline:
+    - Prefer the same world-anchored fence vocabulary used for external views.
+    - Draw visible boundary stretches solid and hidden stretches as sparse subdued dots.
+    - Keep foreground scenery intact and avoid a screen-space border masquerading as world geometry.
+    - Where a boundary is offscreen, do not invent a false nearby fence.
+    - For volumes, use sparse upright perimeter cues and upper/lower contours where applicable.
+  optional_reinforcements:
+    status: proposed_not_required
+    member_outlines: Outline selected population members locally if showing membership helps; avoid making the forest look like thousands of individually selected trees.
+    canopy_contour: Sparse overhead reference when the canopy or vertical volume is part of the selected target.
+    boundary_curtain: Very sparse vertical perimeter filaments or posts to communicate distant edge through occlusion.
+    ground_cues: Minimal fragments of real footprint or field reference; no arbitrary fill.
+    particles: Optional subtle spatial field visualization; not the default selection effect.
+    edge_indicator: Optional world-anchored direction and distance to nearest boundary, or selected entity label when all boundaries are offscreen.
+  forest_cases:
+    - {case: deep_inside, presentation: Local membership cue if needed; distant real perimeter only where useful; optional nearest-edge direction}
+    - {case: near_boundary_inside, presentation: Solid/dotted perimeter visible through trees with a genuine falloff cue when appropriate}
+    - {case: standing_on_boundary, presentation: Nearby fence clipped and scaled comfortably with clear continuation in both directions}
+    - {case: outside, presentation: Readable closed footprint or partial perimeter according to viewpoint}
+    - {case: elevated_overview, presentation: Coherent whole footprint without outlining every tree}
+  caution: Do not represent a 2D forest footprint as a closed 3D cage unless a distinct volume is actually selected.
+
+interaction_model:
+  status: proposed_implementation_of_agreed_controls
+  progressive_disclosure:
+    idle:
+      display: No selection graphics. Natural world only.
+    discoverable:
+      display: Optional understated hover or candidate cue; no transform controls.
+    selected:
+      display: Target outline, path, fence or cage; optional initial confirmation pulse.
+    transform_ready:
+      display: Selected representation plus supported whole-target position and rotation controls.
+    shape_edit:
+      display: Selected representation plus editable knots or shape controls; deemphasize whole-target gizmos if they compete.
+    subselected:
+      display: Parent remains selected; one knot or subelement receives emphasis and local controls.
+    dragging:
+      display: Active handle emphasized; preview updated in real time; optional original ghost and dimensions.
+    commit_or_cancel:
+      display: Return to previous selected/edit state; remove temporary guides.
+  policy:
+    - A tap or click on an entity selects it; repeated selection or explicit edit action can expose controls.
+    - The exact gesture used to enter editing mode is open; support touch and pointer input without requiring hover.
+    - Do not show every transform, spline tangent and semantic property handle at once.
+    - A selected target may be inspected without accidentally changing it.
+    - Direct dragging of an explicit transform handle acts on the entire selected target.
+    - Dragging a selected subpoint modifies the subpoint, not the whole target.
+    - A line, region or volume can be selected by its visible geometry or its overlay, subject to hit-testing policy.
+    - Empty space inside a region may be selectable in a region-selection mode; do not consume every ordinary terrain or object tap.
+  selection_confirmation:
+    agreed_direction: Persistent outline only; no persistent object surface tint.
+    proposed_optional_transient:
+      - On selection, a brief luminous pulse can travel along the silhouette, fence or structural path.
+      - A transient surface-shader pulse over an object was discussed and liked before the explicit outline-only preference; disable surface-wide pulse by default unless independently approved.
+      - Once the pulse finishes, use steady quiet lines; no perpetual flashing.
+  state_and_identity:
+    selected_target: Stable semantic ID, target kind and optional representation role.
+    subselected_target: Stable subelement ID or unambiguous parameterized location owned by selected target.
+    active_operation: None, translate, rotate, resize, edit_knot, edit_tangent, edit_falloff or semantic_parameter_edit.
+    hovered_handle: Optional stable handle identifier.
+    active_handle: Captured handle for the current gesture.
+    multi_selection:
+      status: open
+      note: Single primary target is sufficient for the first implementation; do not silently assign semantics for group editing.
+  hit_testing:
+    - Prefer active captured handle during a gesture, then explicit visible handles, then selected overlays, then eligible scene targets.
+    - Use screen-space expanded hit areas independent of the rendered line width.
+    - Resolve competing candidates by visibility, distance in screen space, current edit mode and semantic hierarchy.
+    - Do not let decorative posts become independently editable knots unless explicitly bound to a knot.
+    - Occluded markers may be selectable through an explicit through-selection policy; do not make hidden handles unexpectedly intercept visible objects.
+    - When targets overlap, offer an explicit candidate disambiguation action rather than guessing intent.
+  editing_transactions:
+    - On drag start, capture original authored state and coordinate frame.
+    - Compute preview from original state and current drag input, rather than accumulating incremental floating-point drift.
+    - Preserve model invariants and semantic constraints while previewing.
+    - Commit one undoable operation at drag end; cancel restores original values.
+    - Capture pointer/touch until commit or cancel; do not also navigate the camera during an active edit.
+    - On unavailable target or invalid transform, stop safely and report or indicate the constraint.
+    - Regenerate derived scene content using stable IDs or deterministic generation where supported.
+  semantics_vs_geometry:
+    - A tree height drag edits an authored height parameter and regenerates the tree naturally, rather than necessarily stretching a mesh.
+    - A forest boundary drag changes extent or distribution; member trees regenerate or redistribute according to its model.
+    - A mountain transform changes the authored landform, not necessarily a rigid rendered mesh.
+    - A river centerline edit updates related banks, water surface and flow according to the river model.
+    - A selected rapids patch can move along its supporting water surface without translating the river itself.
+    - Ownership, projection, constraints, snapping and side effects are supplied by the domain model, not invented by the visual layer.
+
+handle_language:
+  status: agreed_capabilities_proposed_symbol_details
+  shared_rules:
+    - Use champagne-gold controls with the same composite stroke as selections.
+    - Distinguish operations by shape and directional affordance rather than mandatory RGB axes.
+    - Keep hit targets comfortably larger than visible marks.
+    - Anchor handles to the semantic pivot, boundary, knot or measured feature they actually control.
+    - Where the natural anchor is offscreen or occluded, provide an optional explicit proxy with a leader or named relationship, not a misleading relocated anchor.
+    - Show only operations supported by the selected target and its current constraints.
+    - Prioritize active handles over passive outline and construction guides.
+  handle_types:
+    translate:
+      glyph: Gold arrow or paired arrows oriented along permitted axis; planar cross or diamond for free planar movement.
+      binding: Whole target or selected subpoint position, in explicitly chosen frame.
+      variations: [ground_plane, support_surface, local_axis, vertical, free_3d]
+    rotate:
+      glyph: Gold arc or ring with small directional arrowheads around the actual pivot and rotation axis.
+      binding: Orientation or supported directional parameter.
+      variations: [ground_yaw, local_axis_rotation, full_3d_rotation_if_supported]
+      note: Prefer yaw ring for rooted trees and ground-supported regions; no meaningless tilt control.
+    resize:
+      glyph: Paired arrows or square edge handles; optional dimension guide.
+      binding: Semantic size, extent or scale if actually supported.
+      note: Generic scaling is proposed, not an instruction to scale every target uniformly.
+    height:
+      glyph: Vertical arrow or double-headed dimension guide with endpoint handle.
+      binding: Elevation, canopy height, mountain height, or volume height as appropriate.
+    pivot:
+      glyph: Small concentric ring or crosshair, clearly differentiated from regular knot.
+      binding: Transform origin; movable only if the model supports editing the origin.
+    knot:
+      glyph: Small circular ring or bead centered on curve or polygon point.
+      binding: Control-point position.
+      active_glyph: Larger bright ring with local position and tangent controls.
+    bezier_tangent:
+      glyph: Fine construction line from knot to smaller square or diamond endpoint.
+      binding: One incoming or outgoing Bezier control vector.
+    segment:
+      glyph: Optional compact midpoint indicator or highlighted segment.
+      binding: Select segment, insert knot or edit segment property as supported.
+    falloff:
+      glyph: Offset ring or paired normal arrows spanning nominal edge and influence limit.
+      binding: Authored influence width or field parameter, not optical bloom radius.
+    width:
+      glyph: Cross-section with paired endpoints or perpendicular arrows.
+      binding: River width, line corridor width, canopy width or comparable semantic property.
+    direction:
+      glyph: World-anchored arrow or arc.
+      binding: Flow direction, lean, wind direction, orientation or other authored value.
+  capabilities_matrix:
+    # 'conditional' means offered only when meaningful and supported by the target model.
+    columns: [translate, rotate, resize, local_point_edit, tangent_edit, falloff_edit, height_edit]
+    rows:
+      point: [yes, conditional, conditional, not_applicable, not_applicable, conditional, conditional]
+      line: [yes, conditional, conditional, yes_if_editable, yes_if_bezier, conditional, conditional]
+      region: [yes, conditional, conditional, yes_if_editable, yes_if_bezier, conditional, conditional]
+      volume: [yes, conditional, conditional, conditional, conditional, conditional, conditional]
+      object: [yes_if_movable, yes_if_oriented, conditional, conditional, conditional, conditional, conditional]
+    notes:
+      - The user requested move and rotation on objects, lines, regions and volumes. Provide the affordance by default when there is a valid authored transformation.
+      - A mathematical point has no intrinsic rotation; an oriented marker or a frame does.
+      - Symmetric regions may have no visually observable yaw unless they carry directional properties.
+      - Movement can be constrained to terrain, water, elevation, local space, or a free 3D coordinate frame.
+      - A read-only entity should not present a handle implying an unsupported edit.
+
+bezier_and_boundary_editing:
+  status: agreed_need_proposed_detailed_behavior
+  purpose: Edit the authored shape of open paths, region outlines, and compatible volume outlines directly in the scene.
+  canonical_cubic_segment:
+    notation:
+      p0: Start knot.
+      p1: Outgoing handle endpoint of start knot.
+      p2: Incoming handle endpoint of end knot.
+      p3: End knot.
+    formula: 'B(t) = (1-t)^3*p0 + 3*(1-t)^2*t*p1 + 3*(1-t)*t^2*p2 + t^3*p3; 0 <= t <= 1'
+    storage_recommendation: Store stable knot IDs, positions and tangent offsets in the owning coordinate space.
+  display:
+    selected_curve: Normal solid/dotted gold band following the evaluated curve.
+    editable_knots: Small rings at actual authored knots, visually distinct from evenly distributed fence posts.
+    inactive_knots: Visible but subdued in edit mode, no tangent arms by default.
+    selected_knot: Larger brighter ring and two tangent arms where applicable; also expose constrained position controls.
+    tangent_arms: Fine, less luminous construction guides, optionally dashed but distinct from occlusion dots.
+    tangent_endpoints: Small square or diamond markers at actual incoming/outgoing control positions.
+    segment_hover: Optional understated emphasis that does not replace whole-curve selection.
+    closed_boundary: Wrap last segment to first; no duplicate visual knot at seam.
+  editing_operations:
+    move_knot:
+      - Move the selected knot in the permitted coordinate frame.
+      - Preserve relative tangent offsets by default unless an explicit constraint dictates otherwise.
+      - Update only incident curves and relevant derived shape data where possible.
+    move_tangent:
+      - Drag tangent endpoint to change magnitude and direction of the control vector.
+      - Respect tangent coupling mode and support surface constraints.
+      - Show the evaluated path continuously during drag.
+    insert_knot:
+      status: proposed_optional
+      behavior: Insert at selected curve parameter using de Casteljau subdivision to preserve existing cubic shape before subsequent edits.
+    delete_knot:
+      status: proposed_optional
+      behavior: Remove selected knot only if shape minimums and topology remain valid; exact refitting policy is open.
+    whole_shape_transform:
+      - Apply the transformation to all positions and tangent vectors in the same authored frame.
+      - Translation changes knot positions but not relative tangent offsets.
+      - Rotation rotates knot positions about pivot and rotates tangent offsets accordingly.
+      - Reproject to support surface when required by model; do not pretend reprojection preserves the exact 3D curve.
+  tangent_modes:
+    status: proposed_optional
+    corner: Incoming and outgoing tangents independently editable; discontinuity permitted.
+    aligned: Opposite directions along the same tangent line; independent lengths.
+    mirrored: Opposite directions and equal lengths.
+    automatic: Model computes smooth tangents; dragging may explicitly switch to a manual mode.
+  constraints_and_edge_cases:
+    - A polyline has vertices, not necessarily Bezier tangent handles.
+    - Endpoint of an open path may have only one active tangent arm.
+    - A selected segment midpoint is not necessarily an existing knot; distinguish evaluated points from authored controls.
+    - For terrain-following paths, edit in the model's support coordinates and evaluate height using the supporting surface.
+    - Use adaptive curve tessellation for drawing, but do not expose tessellation samples as edit knots.
+    - Invalid self-intersections, crossed holes or negative widths must be handled according to the region model; policy is open.
+    - Handles on nearby or nearly coincident knots may require a candidate picker or increased view scale.
+    - For tangent lines behind terrain, apply the occlusion convention or hide them unless active.
+
+transformation_math:
+  status: proposed_reference_implementation
+  coordinate_frames:
+    authored: Local coordinate frame of semantic owner, authoritative for edits.
+    world: Uncompressed world coordinates used for physical dimensions and constraints.
+    render: Display coordinates after observer-centric mapping, projection or other renderer transforms.
+    screen: Pointer/touch coordinates and apparent stroke width.
+  rules:
+    - Selection renderer and object renderer must agree on world-to-render mapping.
+    - Convert pointer input into a constraint intersection or inverse mapping before editing authored state.
+    - Never confuse screen-space apparent direction with world-space axis.
+    - Define pivot in semantic model; use origin or documented fallback, not an arbitrary per-frame screen center.
+    - For a nonlinear mapping, do not assume render-space rigid transforms equal authored-space rigid transforms.
+  position_drag:
+    planar: Intersect pointer ray with drag plane or support surface; use delta from drag-start hit.
+    axis: Solve closest point between pointer ray and constrained world axis; fallback to screen-space projected axis when ill-conditioned.
+    surface: Use support-surface raycast or constrained projection; preserve altitude offset if model semantics require it.
+    free_space: Use explicit drag plane, depth handle or axis controls; do not silently change depth from a 2D gesture.
+  rotation_drag:
+    approach: Intersect ray with plane normal to selected axis and calculate signed angular change about pivot.
+    signed_angle_formula: 'atan2(dot(axis, cross(start_vector, current_vector)), dot(start_vector, current_vector))'
+    notes:
+      - Normalize vectors and axis; unwrap angle across the discontinuity for continuous interaction.
+      - When the ring is nearly edge-on, offer an alternate visible arc or a stable screen-space fallback.
+      - Snap angles only if snapping is enabled and indicated.
+      - A ground-supported region typically rotates in its support coordinate system, not around camera-facing screen normal.
+  scale_and_dimensions:
+    approach: Ratio or signed distance along semantic axis relative to fixed pivot and drag-start extent.
+    constraints: Clamp according to authored allowed range; avoid accidental inversion or negative size unless supported.
+    note: Semantic width and height can change independently from generic scale.
+
+occlusion_and_visibility:
+  status: agreed_visual_convention_proposed_rendering
+  required_behavior:
+    - Visible outline, post or band portions are continuous solid gold.
+    - Portions behind scene geometry are represented by a lower-emphasis dotted continuation at their projected locations.
+    - A line passing behind a tree or rock should transition from solid to dotted and back, maintaining spatial continuity.
+    - Dotted does not mean a fuzzy edge, a disabled control, or a different selected entity.
+    - Dotted overlays do not remove, tint, or make foreground geometry transparent.
+  implementation_candidate:
+    - Render the normal scene with usable depth and object or semantic selection IDs where needed.
+    - Evaluate world-anchored overlay geometry with the same camera, terrain and distance mapping as the scene.
+    - Classify each overlay sample or fragment against resolved scene depth using consistent depth units and a small depth tolerance.
+    - Render visible samples with the composite solid stroke.
+    - Render hidden samples using a separate depth-fail mask, dotted pattern and reduced opacity/bloom.
+    - Preserve a stable pattern phase along the underlying curve so dots do not swim on camera rotation.
+    - Clip or mask bloom at visibility transitions when necessary to prevent solid-looking light spilling across an occluder.
+    - Use depth bias for surface-conforming lines and numerical tolerance to avoid z-fighting and flicker.
+  object_silhouettes:
+    - A visible object ID mask plus depth-aware contour extraction is a useful first implementation for visible outline.
+    - Internal material boundaries and triangles should not become selection outlines.
+    - A separate selected-only depth/mask or geometric silhouette representation can provide hidden contour candidates.
+    - Mask-derived visible outlines may include occlusion cut edges; differentiate genuine target silhouette from cut boundaries where practical.
+    - Restrict dotted hidden contours to meaningful selected silhouettes rather than every hidden branch or internal edge.
+    - Whole-object hidden selection requires a discoverable semantic proxy or alternate selection mechanism if its projected silhouette is unavailable.
+  transparency_and_special_cases:
+    status: open
+    water: Decide whether water surface, underwater geometry and reflected images contribute to occlusion; reflection is not itself the selected entity.
+    foliage: Honor alpha-tested vegetation depth and avoid unstable dots from tiny gaps; temporal filtering may help.
+    fog: Attenuate for depth/legibility without treating volumetric haze as a hard geometric occluder by default.
+    terrain: Never imply that buried portions are above terrain; dotted hidden lines should clearly read as through-terrain representation.
+    overlapping_selected_geometry: Resolve visible union and suppress duplicated internal lines where meaningful.
+
+fuzzy_boundary_rendering:
+  status: agreed_semantic_need_proposed_representation
+  model:
+    exact_region: Binary membership or explicit contour.
+    soft_region: Scalar membership/influence field, for example values between 0 and 1.
+    reference_curve: Optional authored nominal contour; independent from optical glow.
+    example_only: 'For a signed distance d positive outside and falloff width w > 0, influence may be clamp(1 - d/w, 0, 1) outside, with 1 inside. The actual field and interpolation belong to the model.'
+  rendering_options:
+    preferred: Thin nominal gold edge plus a subdued, support-conforming band showing actual falloff width.
+    alternatives: [nested_contours, sparse_stipple, fading_short_filaments, representative_field_contours]
+    three_dimensional: Sparse shell contours or subdued edge-local density cues derived from volume influence.
+  rules:
+    - Crisp nominal contour remains readable when it exists.
+    - A fuzzy field with no natural edge may be shown by labeled or documented isovalues, not a false definite contour.
+    - Do not paint the entire selected object's surface or flood the whole selected area with color.
+    - A wider semantic falloff changes spatial footprint of the falloff cue, not simply the screen-space glow width.
+    - Optical glow width stays independently tunable.
+    - Occlusion can coexist with fuzziness; preserve dotted nominal path and use lower emphasis for hidden field hints.
+    - Allow changing falloff through dedicated handles when the field has an editable width parameter.
+
+scale_and_camera_behavior:
+  status: agreed_near_far_requirement_proposed_details
+  principles:
+    - Overlay is anchored in world space, but stroke thickness and handle sizes are approximately stable in apparent screen space.
+    - Semantic extent never changes merely because the camera or zoom changes.
+    - Decorative post height, spacing and contour detail may adapt to visual scale independently of the authored extent.
+    - Near selection should feel immersive and unobtrusive; distant selection should remain identifiable.
+    - Handle anchors follow the exact semantic target while apparent hit area remains usable.
+  level_of_detail:
+    near:
+      - Clip long paths and partial fences to the view; avoid enormous caps or intrusive bloom when standing beside a post.
+      - Preserve useful shape details and expose editing controls when requested.
+    mid:
+      - Maintain coherent bands with stable post spacing and visible corners or significant knots.
+    far:
+      - Simplify decorative posts, secondary guides, and complex object silhouette detail.
+      - Keep whole shape and relevant anchor or selected knot visible.
+      - Use a minimum apparent stroke width; do not make distant regions look physically larger through expanded geometry.
+    extreme:
+      - Optional anchor marker or label if footprint is subpixel; distinguish proxy from actual extent.
+      - Avoid presenting tiny unusable transform controls; offer contextual access or navigation where supported.
+  stability:
+    - Use deterministic arc-length-based post placement and nested LOD subsets or hysteresis to avoid popping and shifting.
+    - Maintain stable dash/dot phase across LOD and camera movement where practicable.
+    - Preserve active handle regardless of ordinary LOD filtering during an edit.
+    - At near-plane crossings clip safely; never produce an infinite projected line or full-screen glow.
+    - If pivot is behind the camera or outside view, suppress invalid projection and optionally offer an explicit contextual proxy.
+
+semantic_examples:
+  status: examples_not_required_complete_domain_schema
+  tree:
+    select: Outline crown and trunk; optional brief confirmation.
+    transform: Ground pivot, move arrow or plane control, yaw arc.
+    edit: Height, canopy width, trunk diameter, lean or root properties where supported.
+    preserve: Natural regeneration; no object fill.
+  forest:
+    select: Terrain-following perimeter fence, possibly fuzzy edge.
+    transform: Move or rotate footprint if editable; pivot can be representative authored center.
+    edit: Boundary knots, falloff, density, canopy height, distribution and species parameters.
+    preserve: Forest is a population or region; avoid outlining each generated tree by default.
+  mountain:
+    select: Silhouette plus semantic footprint or ridge/summit cues as needed.
+    transform: Position and orientation according to landform semantics.
+    edit: Summit height, footprint, ridge path, steepness and blend width.
+    preserve: Do not confuse visible skyline with true base or influence boundary.
+  mountain_range:
+    select: Whole range extent and optional spine through peaks.
+    edit: Spine knots/tangents, individual summits, range width and shape profile.
+  hill:
+    select: Nominal footprint, optional fuzzy influence and center/height reference.
+    edit: Center, height, footprint, curvature and falloff.
+  river:
+    select: Centerline or river body according to chosen semantic target, not both indiscriminately.
+    transform: Whole river where supported, or constrained segment editing.
+    edit: Bezier knots/tangents, banks, cross-sectional width, depth and flow direction.
+  rapids_patch:
+    select: Gold fence or perimeter at water surface with precise or fuzzy region.
+    transform: Move/rotate on water if model supports it.
+    edit: Extent, intensity, turbulence, wavelength and flow speed.
+    preserve: Water remains photorealistic; optional streamlines are an explicit edit visualization.
+  calm_water_patch:
+    select: Same region grammar as rapids; no separate selection color required.
+    edit: Extent and transition to neighboring water conditions.
+  whirlpool:
+    select: Center point and optional influence ring.
+    edit: Radius, rotation direction and strength; optional spiral streamlines.
+  fog_or_cloud:
+    select: Sparse 3D boundary or field contour rather than opaque volume fill.
+    edit: Position, extent, altitude, density and falloff.
+  wind:
+    select: Spatial field or volume with optional direction and intensity cues.
+    edit: Direction, strength and influence region.
+  additional_visualization_ideas:
+    status: proposed_optional
+    cues: [streamlines, animated_flow_particles, elevation_contours, cross_sections, dimension_guides, original_shape_ghost, world_anchored_labels, relationship_lines]
+    note: These communicate additional semantic properties in the selected editing context, not a mandatory part of the baseline gold fence.
+
+implementation_architecture:
+  status: proposed_engine_agnostic
+  principle: Keep visual language independent from domain model and from low-level rendering implementation.
+  minimal_components:
+    semantic_adapter:
+      responsibility: Resolve selected entity, stable identity, extent geometry, constraints, parent transforms, and supported operations from the world model.
+    selection_controller:
+      responsibility: Maintain target and subtarget selection state, edit mode and active gesture transaction.
+    affordance_builder:
+      responsibility: Convert semantic geometry and operation descriptors into visual primitives and handle descriptors.
+    overlay_renderer:
+      responsibility: Render composite strokes, post markers, object silhouettes, dots, falloff cues and handles with depth awareness and LOD.
+    picking_and_drag_solver:
+      responsibility: Resolve hits, capture interaction, convert pointer gestures into constrained authored edits.
+  conceptual_interfaces:
+    note: Illustrative data contract, not a required language API or permanent serialization format.
+    SelectionTarget:
+      fields: {id: stable_semantic_id, kind: target_kind, subtarget: optional_stable_subelement_id, owner: optional_semantic_owner_id}
+    AffordanceDescriptor:
+      fields: {id: stable_affordance_id, role: representation_role, geometry: authored_or_world_geometry_provider, edge_semantics: crisp_or_fuzzy, style: style_token_reference, priority: visual_priority}
+    HandleDescriptor:
+      fields: {id: stable_handle_id, operation: supported_semantic_operation, anchor: semantic_spatial_reference, axis_or_frame: optional_coordinate_constraint, glyph: handle_type, hit_policy: selection_policy}
+    OperationDescriptor:
+      fields: {id: operation_id, target: selection_target, constraint: semantic_constraint, begin: capture_original_state, preview: apply_valid_preview, commit: finalize_undoable_edit, cancel: restore_original_state}
+    selection_geometry_examples:
+      - point_anchor
+      - parametric_curve
+      - support_surface_boundary_loops
+      - representative_volume_edges
+      - semantic_object_mask_or_silhouette
+      - optional_field_sampler
+  data_flow:
+    - Resolve semantic hit and update selection state.
+    - Query selected target geometry and supported edit operations.
+    - Build minimal overlay primitives and context-specific handles.
+    - Project, tessellate and classify visibility using scene camera/depth.
+    - Render overlay and prepare pickable hit representations.
+    - Resolve interaction against handles or semantic targets.
+    - Preview and commit authored changes through domain operation.
+    - Invalidate affected representations; preserve stable selection identity.
+  rendering_pass_candidate:
+    - Scene color, depth and selected-object identity mask where relevant.
+    - Visible and occluded selection edge classification, with selected-only mask if needed.
+    - World-anchored lines, markers, cages, falloff cues and construction guides.
+    - Composite halo, contrast backing, gold body and luminous core.
+    - Prioritized edit handles and optional labels, with appropriate depth and occlusion policy.
+    - Final composition in a color-managed stage with controlled exposure and glow.
+  engineering_notes:
+    - Use instanced posts, batched line meshes or procedural stroke rendering; avoid scene nodes per decorative marker where unnecessary.
+    - Tessellate curves to bounded projected error; cache authored geometry and regenerate only changed segments or LOD.
+    - Avoid synchronous GPU readback for every pointer move; choose CPU raycasts, cached pick buffers or asynchronous GPU picking based on engine.
+    - Separate overlay geometry from physics, collision, global illumination and shadow systems.
+    - Use existing depth buffers where practical; selected-object auxiliary masks only when needed.
+    - Evaluate or approximate falloff in relevant visible areas rather than rasterizing dense full-world fields unnecessarily.
+    - Keep selection render cost tied to selected geometry and visible affordances, not total procedural population size.
+    - Limit bloom passes or use analytic stroke halos on constrained mobile hardware.
+    - If the host uses HDR and tone mapping, tune the overlay after accounting for exposure; do not let arbitrary HDR emissive values dictate contrast.
+    - No performance target has been measured; establish budgets on target devices before optimizing.
+  accessibility:
+    - Maintain contrast through light/dark layered strokes, not hue alone.
+    - Offer a stronger contrast preset and optional alternate palette if needed.
+    - Support reduced motion and disabling nonessential glow.
+    - Keep touch hit targets larger than thin graphical marks.
+    - Provide alternative access to important edits when a small or occluded 3D handle is impractical.
+    - Optional textual names, values and operation labels should not be the sole way to locate the spatial extent.
+
+validation:
+  status: proposed_acceptance_test_plan
+  geometry_matrix:
+    dimensions:
+      target: [point, line, region, volume, object]
+      boundary: [crisp, fuzzy_when_semantically_valid]
+      viewpoint: [on_or_very_near, inside_when_applicable, outside, distant, elevated_overview]
+      visibility: [fully_visible, partially_occluded, fully_occluded_when_meaningful, offscreen]
+      interaction: [selected, transform_ready, shape_edit_when_supported, subselected_when_supported, dragging]
+    note: Not all combinations are semantically valid; test relevant combinations rather than inventing unsupported affordances.
+  environment_matrix:
+    - Dense dark forest and bright sunlit meadow.
+    - Autumn gold foliage and dry grass.
+    - Blue sky and bright clouds.
+    - Snow and reflective water.
+    - Sunset and golden-hour light.
+    - Night with dark landscape and stars.
+    - Mist, fog and alpha-tested foliage.
+    - Steep terrain, uneven rocky ground and rolling hills.
+  acceptance_scenarios:
+    - id: A01
+      case: Select a tree in dense forest.
+      expected: Only its visible silhouette is crisply outlined; texture and lighting unchanged; hidden meaningful parts use subdued dots.
+    - id: A02
+      case: Select the forest while standing inside it.
+      expected: Real perimeter fence is legible where visible or dotted behind occluders; no false nearby boundary or full-scene tint.
+    - id: A03
+      case: Select a region seen from a distant elevated viewpoint.
+      expected: Coherent closed footprint, manageable post density and stable apparent stroke thickness.
+    - id: A04
+      case: Region edge crosses behind a boulder and tree trunk.
+      expected: Solid-to-dotted-to-solid continuation at correct projected location; no transparency changes in scene geometry.
+    - id: A05
+      case: Increase region falloff without changing optical glow.
+      expected: Spatial influence cue expands; nominal boundary and core stroke remain stable.
+    - id: A06
+      case: Change glow intensity without changing semantic falloff.
+      expected: Optical halo changes only; influence width is unchanged.
+    - id: A07
+      case: Select a river centerline, then a single interior Bezier knot.
+      expected: Parent path remains selected; only selected knot exposes tangent arms and local controls.
+    - id: A08
+      case: Drag outgoing Bezier tangent.
+      expected: Live curve update; knot does not move; tangent mode respected; undo restores original shape.
+    - id: A09
+      case: Drag whole-line translation handle.
+      expected: All authored knots move coherently, with no mistaken local knot edit.
+    - id: A10
+      case: Rotate an irregular ground region around its semantic pivot.
+      expected: Whole boundary and tangent directions rotate consistently, with support projection according to model.
+    - id: A11
+      case: Select tree, drag location, then rotate yaw ring.
+      expected: Authored position and orientation change naturally; outline follows the regenerated tree.
+    - id: A12
+      case: Select and edit mountain.
+      expected: Distinguishable silhouette and semantic base if both exist; valid position/rotation/height operations only.
+    - id: A13
+      case: Select volume from inside and from far away.
+      expected: Sparse boundaries convey three-dimensional extent without opaque fill or excessive cage clutter.
+    - id: A14
+      case: Select exact point and oriented marker.
+      expected: Position affordance for both; rotation appears only for marker with meaningful orientation.
+    - id: A15
+      case: Camera rotates or zooms through LOD boundaries.
+      expected: World anchoring maintained; posts and dots remain stable; no perceptible swimming or flickering where practical.
+    - id: A16
+      case: Bright gold meadow, white snow and deep forest compared.
+      expected: Gold core/body plus adaptive dark hairline maintain legibility without excessive glow.
+    - id: A17
+      case: User cancels an edit or invokes undo.
+      expected: Exact original authored state restored and selection remains coherent.
+    - id: A18
+      case: Touch-based handle selection near overlapping targets.
+      expected: Comfortable hit area, deterministic priority, explicit disambiguation where needed, no accidental navigation.
+    - id: A19
+      case: Selection extends behind observer or entirely outside view.
+      expected: No fabricated in-view geometry; optional explicit direction/label or context mechanism maintains awareness.
+    - id: A20
+      case: Select object rendered with multiple mesh parts or procedural LOD.
+      expected: Logical target remains stable; silhouette does not outline unrelated internal mesh seams.
+  evaluation_questions:
+    - Is the selected target unmistakable within one glance?
+    - Can the user distinguish region, path, volume, point and object without relying on color?
+    - Can the user tell which segments are occluded and which boundaries are fuzzy?
+    - Can the user distinguish a decorative post, editable knot, tangent handle and whole-target transform handle?
+    - Does the natural landscape remain beautiful and visually unchanged outside overlay strokes?
+    - Are handles usable while standing within a selection as well as at an overview distance?
+    - Do edits match domain semantics rather than generic mesh transformations?
+    - Are selection cues stable under camera rotation, changing exposure and procedural detail changes?
+
+implementation_sequence:
+  status: proposed_incremental_plan
+  stages:
+    - id: 1
+      goal: Establish gold composite stroke and visible/dotted depth-aware world-anchored line rendering.
+      deliverables: [palette_tokens, antialiased_composite_line, depth_aware_dots, contrast_and_glow_controls]
+    - id: 2
+      goal: Implement base point, line, region and volume representations with posts, near/far behavior and no surface fill.
+      deliverables: [pin, path_band, terrain_fence, volume_cage, basic_LOD]
+    - id: 3
+      goal: Add physical/semantic object silhouette selection, including tree and mountain examples.
+      deliverables: [object_mask, visible_outline, hidden_outline_policy, optional_semantic_extent]
+    - id: 4
+      goal: Make selection interactive and support whole-target move and rotation.
+      deliverables: [semantic_picking, selection_state, pivot, translate_handles, rotate_handles, undoable_transactions]
+    - id: 5
+      goal: Add shape-edit mode and Bezier subselection.
+      deliverables: [knots, tangent_arms, local_position_controls, constrained_drag, closed_boundary_editing]
+    - id: 6
+      goal: Add semantic falloff and inside-region refinements.
+      deliverables: [field_aware_falloff, separate_glow_control, surrounding_selection_tests, optional_edge_indicator]
+    - id: 7
+      goal: Refine semantic handles, accessibility, mobile performance and visual tuning.
+      deliverables: [semantic_dimension_controls, touch_hit_testing, environment_tests, reduced_motion, performance_profile]
+  avoid: Do not build a large universal gizmo framework or field system before proving the basic visual language in a real scene.
+
+open_decisions:
+  - Exact screen-space stroke widths, post dimensions and spacing, bloom intensity, dot phase/spacing and contrast thresholds require prototype testing.
+  - Exact selection and edit-mode gestures, especially touch-only navigation and subpoint editing, are not decided.
+  - Whether any transient surface-wide selection pulse is desirable despite the persistent outline-only decision remains open; default to contour-only.
+  - Exact field-to-falloff visualization for irregular scalar fields and volumes is not decided.
+  - Whether optional member outlines, canopy contours, particles or edge direction indicators are needed for large enclosing selections is not decided.
+  - Which semantic targets support orientation, movement, scale, constraints and reparenting depends on the Phylomorph world language.
+  - Exact shape-edit policies for self-intersections, multiple components, holes, knot deletion and topology changes are not decided.
+  - Exact depth/occlusion handling for transparent water, fog, detailed foliage and reflected objects requires renderer-specific testing.
+  - Multi-selection, keyboard shortcuts, snapping, numeric entry and contextual inspectors were not specified.
+  - No rendering API, shader implementation, performance benchmark or accessibility study has been supplied or validated.
+
+summary_for_implementer: >-
+  Build a small family of luminous champagne-gold, world-anchored affordances:
+  point pins, path bands, ground fences, spatial cages and object silhouettes.
+  Use layered composite strokes for readability, solid segments for visible
+  geometry and subdued dots for occluded continuation. Show true spatial falloff
+  separately from optical glow. Preserve the photorealistic scene without
+  persistent surface tint. Expose a minimal set of meaningful position, rotation
+  and shape handles through progressive disclosure. Selecting a single Bezier
+  knot reveals its local position and tangent controls while keeping the parent
+  path selected. All editing modifies authored semantic entities and respects
+  their coordinate frames and constraints. The result should look and feel like
+  attention made visible, not a conventional 3D editor pasted over nature.
