@@ -19,7 +19,7 @@ Read this first, then `meta/design/landfall.md` (the design, with Orin's review)
     - the drawer, with Source (editable, debounced re-check, stale mark), Forms, Views and About;
     - Terrain's compass, time strip (time, date, journey) and tilt band.
   - **Land and water:** meadow grass that follows `meadow.where`, read through `Forms.limits`; the sea to the western horizon; the river along its course; the iWave window (160 m about the eye, `iwave/`); a saddle between snow summits.
-- **Running at handoff:** the round 7 builder, on rock meshes (a new draw pass, the stream rocks as iWave obstructions) and on opening the river mouth to the sea at sea level.
+- **Running at handoff:** nothing; the last builder (round 8) finished and its deploy succeeded.
 
 ## Open, in order
 
