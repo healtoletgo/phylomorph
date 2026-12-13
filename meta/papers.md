@@ -10,3 +10,12 @@ A local copy of each paper is kept in `refs/papers/`. That folder is gitignored:
 Notes from reading them:
 - Peytavie et al. print (1−α_A) in the replace operator (section 6.2); (1−α_B) is meant.
 - Tessendorf recommends a kernel of radius P = 6 (13×13), built as a Bessel sum with σ = 1 and Δq = 0.001 over 10 000 terms. Our `iwaveKernel` keeps P = 6 but departs from it: it is an inverse DFT with σ = 0.6, its mean is taken out, and a small Laplacian is added so the checkerboard mode cannot grow. The two-Gaussian separable form that replaces it in kernel.ts is our own, fitted to that table.
+
+## Landfall's near water: iWave rewritten (2026-12-13)
+
+src/phylomorph/landfall/iwave/. Departures from Tessendorf 2004:
+- The operator |k| is the two-Gaussian fit of water/kernel.ts (separable, 19 taps a pass), not the 13x13 table.
+- Verlet on the height alone (no velocity potential), with a depth factor D on the restoring term (shallow water is slower).
+- Land above the rest level is a wall (height held at 0); the window's edge is a sponge. No flow.
+- Sources are not in the paper: rapids stir the surface with random pulses in a disc, calm damps in a disc, a wet cell beside land is pulsed in step round one rock (rings).
+- The rest level is per texel: the sea, or the river's section level interpolated along the course (the trench is full to it). The output is Terrain's sim state (height above the sea, no velocity, depth), so Terrain's own water shading draws it.

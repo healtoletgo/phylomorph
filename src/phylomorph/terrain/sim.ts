@@ -21,6 +21,8 @@ export const GROUND_UNIT = 19;
 type Target = { tex: WebGLTexture; fbo: WebGLFramebuffer };
 
 export type Sim = ReturnType<typeof createSim>;
+/** what makes the water's simulation: Terrain's own, or another (Landfall's iWave) with the same reads */
+export type SimMaker = (gl: WebGL2RenderingContext, levels: WebGLTexture[], terrainHead: string) => Sim;
 
 /** `terrainHead` is the head of a program that reads the level stack, with Hat (mesh.ts header + hat.glsl); `levels` the stack's textures, one unit each from 0 */
 export function createSim(gl: WebGL2RenderingContext, levels: WebGLTexture[], terrainHead: string) {

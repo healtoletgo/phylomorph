@@ -35,6 +35,7 @@ import { lakes, peak, type Spot } from './places.ts';
 import { bad, fatal, limits, note, problem, problems } from './problems.ts';
 import { resolveRoutes } from './route.ts';
 import { createShade } from './shade.ts';
+import type { SimMaker } from './sim.ts';
 import { createSky } from './sky.ts';
 import { WEATHER_PRESETS } from './skystate.ts';
 import { lightAt } from './sun.ts';
@@ -71,7 +72,11 @@ const placeOf = (w: Config['place'], landmarks: Spot[]): { x: number; z: number;
   return { x: w.distance * Math.cos(a), z: w.distance * Math.sin(a) };
 };
 
-export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) => void = () => {}) {
+export function createRenderer(
+  canvas: HTMLCanvasElement,
+  mark: (name: string) => void = () => {},
+  options: { sim?: SimMaker } = {},
+) {
   let why = '';
   canvas.addEventListener('webglcontextcreationerror', (e) => {
     why = (e as WebGLContextEvent).statusMessage;
@@ -114,7 +119,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
   const notes: string[] = [];
   const levels = createLevels(gl, mark);
   const shade = createShade(gl, levels.textures);
-  const mesh = createMesh(gl, levels.textures, shade.textures, shade.far, levels.material);
+  const mesh = createMesh(gl, levels.textures, shade.textures, shade.far, levels.material, options.sim);
   const fall = createParticles(gl, levels.textures, header({ stage: 'bake' }));
   const grass = createGrass(gl, levels.textures, header({ stage: 'bake' }), levels.material);
   let grassOn = false; // the land names `material: 'grass'` somewhere

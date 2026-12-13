@@ -8,6 +8,7 @@ import { createShell } from '../terrain/shell.ts';
 import { el } from '../terrain/ui.ts';
 import { compile, type View, viewsOf, type World } from './compile.ts';
 import { type CheckResult, check, type Forms, show as showValue } from './form/index.ts';
+import { createIWave } from './iwave/iwave.ts';
 import v8 from './v8.form';
 
 declare const __BUILT__: string;
@@ -18,7 +19,8 @@ for (const g of ['gesturestart', 'gesturechange', 'gestureend'])
 addEventListener('wheel', (e) => e.ctrlKey && e.preventDefault(), { passive: false });
 
 const canvas = document.getElementById('c') as HTMLCanvasElement;
-const r = createRenderer(canvas);
+const iwave = createIWave();
+const r = createRenderer(canvas, undefined, { sim: iwave.maker });
 const WHEN = { time: 10, date: '2026-06-21', lat: 49 };
 let source = v8;
 const first0 = check(source);
@@ -32,6 +34,7 @@ let views: View[] = viewsOf(good);
 let world: World;
 const build = (c: Forms) => {
   world = compile(c, WHEN);
+  iwave.setScene(world.sources);
   const changed = r.setConfig(world.config as never);
   if (changed.length) note(`landfall: the world was rebuilt (${world.stats})`);
 };
@@ -263,5 +266,6 @@ w['__views'] = (name: string) => {
   return turnTo(v);
 };
 w['__state'] = () => r.state();
+w['__sim'] = () => r.sim();
 w['__problems'] = problems;
 w['__ready'] = 'ready';

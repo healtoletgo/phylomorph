@@ -16,7 +16,7 @@ import { note, problem } from './problems.ts';
 import resolved from './resolved.glsl';
 import { coursesOf } from './route.ts';
 import { FAR_FROM, shadeRes } from './shade.ts';
-import { createSim, SIM_UNIT } from './sim.ts';
+import { createSim, SIM_UNIT, type SimMaker } from './sim.ts';
 import { basics, noise, stars } from './sky/shader.ts';
 import { SHADOW_UNIT } from './sky/shadow.ts';
 import waterFrag from './water.frag.glsl';
@@ -94,6 +94,7 @@ export function createMesh(
   shade: WebGLTexture[],
   far: WebGLTexture,
   material: WebGLTexture,
+  makeSim: SimMaker = createSim,
 ) {
   const bands: Band[] = [];
   const idx: number[] = [];
@@ -133,7 +134,7 @@ export function createMesh(
     'water',
   );
   const uw = locations(gl, wprog);
-  const sim = createSim(gl, textures, header({ stage: 'bake' }) + hat);
+  const sim = makeSim(gl, textures, header({ stage: 'bake' }) + hat);
   frameBlock(gl).attach(prog, 'land');
   frameBlock(gl).attach(wprog, 'water');
   const baker = program(
