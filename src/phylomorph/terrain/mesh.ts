@@ -14,7 +14,6 @@ import meadow from './meadow.glsl';
 import { MIRROR_MARGIN, MIRROR_UNIT } from './mirror.ts';
 import { note, problem } from './problems.ts';
 import resolved from './resolved.glsl';
-import riverGlsl from './river.glsl';
 import { createRocks, type Rock } from './rocks.ts';
 import { coursesOf } from './route.ts';
 import { FAR_FROM, shadeRes } from './shade.ts';
@@ -38,7 +37,6 @@ const BELOW = 0.12;
 const INNER = 0.25; // metres: the first ring from the eye's own point
 const NL = LEVELS.length;
 /** the sky's light and cube: the two units after the levels' (16 are guaranteed) */
-const RIVER_UNIT = 21; // the river's sections (past the mirror's 20)
 const AMB = NL;
 const CUBE = NL + 1;
 /** the levels read as sampler2D (one unit each); the far ones share one array (shade.ts), and the material is one more array: units NS and NS + 1 */
@@ -65,13 +63,16 @@ export const header = ({ stage, water = false }: { stage: 'bake' | 'vertex' | 'f
   const f = (a: number[]) => a.map((v) => v.toFixed(1)).join(', ');
   const pick = (name: string, how: string) =>
     `${how} ${name}(int k, ${bake ? 'ivec2 p' : 'vec2 uv, float lod'}) {\n${LEVELS.map((_, k) => `  if (k == ${k}) return ${bake ? `texelFetch(uL[${k}], p, 0).x` : `textureLod(${k < NS ? `uS[${k}], uv` : `uF, vec3(uv, ${k - NS}.0)`}, lod) * vec4(2.0, 2.0, 1.0, 2.0) - vec4(1.0, 1.0, 0.0, 1.0)`};`).join('\n')}\n  return ${how}(0.0);\n}\n`;
+  const pickW = bake
+    ? `float texelW(int k, ivec2 p) {\n${LEVELS.map((_, k) => `  if (k == ${k}) return texelFetch(uL[${k}], p, 0).y;`).join('\n')}\n  return 0.0;\n}\n`
+    : '';
   const defs = `${bake ? '#define BAKE\n' : ''}${water ? '#define WATER\n' : ''}#define NL ${NL}
 #define MAT_RES ${MAT}.0
 const float EXT[NL] = float[NL](${f(LEVELS.map((l) => l.ext))});
 const float SRES[NL] = float[NL](${f(LEVELS.map((_, k) => shadeRes(k)))});
 const float RES[NL] = float[NL](${f(LEVELS.map((l) => l.res))});
 ${bake ? 'uniform sampler2D uL[NL];' : `uniform sampler2D uS[${NS}]; uniform highp sampler2DArray uF, uM; // the far levels' shade, the material (R: relief, the fourth root of the slope variance)`}
-${bake ? pick('texel', 'float') : fragment ? pick('lv', 'vec4') : ''}`;
+${bake ? pick('texel', 'float') + pickW : fragment ? pick('lv', 'vec4') : ''}`;
   return `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DArray;
 ${FRAME_GLSL}${defs}`;
@@ -98,10 +99,6 @@ export function createMesh(
   far: WebGLTexture,
   material: WebGLTexture,
   makeSim: SimMaker = createSim,
-  riverBed: () => {
-    count: number;
-    tex: WebGLTexture;
-  } | null = () => null,
 ) {
   const bands: Band[] = [];
   const idx: number[] = [];
@@ -136,8 +133,8 @@ export function createMesh(
   );
   const wprog = program(
     gl,
-    header({ stage: 'vertex', water: true }) + hat + wind + waves + riverGlsl + vert,
-    header({ stage: 'fragment', water: true }) + haze + basics + noise + stars + wind + waves + riverGlsl + waterFrag,
+    header({ stage: 'vertex', water: true }) + hat + wind + waves + vert,
+    header({ stage: 'fragment', water: true }) + haze + basics + noise + stars + wind + waves + waterFrag,
     'water',
   );
   const uw = locations(gl, wprog);
@@ -150,7 +147,7 @@ export function createMesh(
     header({ stage: 'bake' }) + hat + vert,
     `${header({ stage: 'bake' })}void main() {}`,
     'bake',
-    ['bH'],
+    ['bH', 'bW'],
   );
   const u = locations(gl, prog);
   const ub = locations(gl, baker);
@@ -158,6 +155,9 @@ export function createMesh(
   const offs = verts.map((_, i) => verts.slice(0, i).reduce((x, y) => x + y, 0) * 4); // bytes
   const store = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, store);
+  gl.bufferData(gl.ARRAY_BUFFER, verts.reduce((x, y) => x + y, 0) * 4, gl.STATIC_COPY);
+  const storeW = gl.createBuffer(); // the water's level above the sea at each vertex (the levels' `water` channel), beside the heights
+  gl.bindBuffer(gl.ARRAY_BUFFER, storeW);
   gl.bufferData(gl.ARRAY_BUFFER, verts.reduce((x, y) => x + y, 0) * 4, gl.STATIC_COPY);
   const tf = gl.createTransformFeedback();
   const vao = gl.createVertexArray();
@@ -283,7 +283,6 @@ export function createMesh(
   gl.uniform1i(uw('u_noise'), 12);
   gl.uniform1i(uw('uStars'), 13);
   gl.uniform1i(uw('uSim'), SIM_UNIT);
-  gl.uniform1i(uw('uRivT'), RIVER_UNIT);
   gl.uniform1i(uw('uMirror'), MIRROR_UNIT);
   gl.uniform1f(uw('uRmax'), R_MAX);
 
@@ -326,11 +325,13 @@ export function createMesh(
       bands.forEach((b, i) => {
         bandUniforms(ub, b);
         gl.bindBufferRange(gl.TRANSFORM_FEEDBACK_BUFFER, 0, store, offs[i] as number, (verts[i] as number) * 4);
+        gl.bindBufferRange(gl.TRANSFORM_FEEDBACK_BUFFER, 1, storeW, offs[i] as number, (verts[i] as number) * 4);
         gl.beginTransformFeedback(gl.POINTS);
         gl.drawArrays(gl.POINTS, 0, verts[i] as number);
         gl.endTransformFeedback();
       });
       gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
+      gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 1, null);
       gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null);
       gl.disable(gl.RASTERIZER_DISCARD);
       boxes();
@@ -464,6 +465,7 @@ export function createMesh(
       gl.bindVertexArray(vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, store);
       gl.enableVertexAttribArray(0);
+      gl.enableVertexAttribArray(1);
       gl.uniform2f(uw('uOrg'), centre[0], centre[1]);
       gl.uniform1f(uw('uVis'), visibility);
       const runs = visible(f, true);
@@ -478,14 +480,6 @@ export function createMesh(
       gl.uniform4fv(uw('uStarCam'), skyTex.starCam);
       gl.uniform4fv(uw('uMoon'), skyTex.moonLight);
       gl.uniform1f(uw('uWater'), waterS);
-      const bed = riverBed(); // the river's trench: its own texture (row 0 x, z, width, depth; row 1 level, radius), so the ribbon and the cut cannot differ
-      const rn = bed?.count ?? 0;
-      gl.uniform1i(uw('uRivN'), rn);
-      if (bed && rn >= 2) {
-        gl.activeTexture(gl.TEXTURE0 + RIVER_UNIT);
-        gl.bindTexture(gl.TEXTURE_2D, bed.tex);
-        gl.activeTexture(gl.TEXTURE0);
-      }
       gl.uniform4f(uw('uMirrorOn'), mirrorTex ? 1 : 0, MIRROR_MARGIN, mirrorTexel, 0);
       if (mirrorTex) {
         gl.activeTexture(gl.TEXTURE0 + MIRROR_UNIT);
@@ -501,20 +495,15 @@ export function createMesh(
       gl.uniformMatrix3fv(uw('u_toEq'), false, skyTex.horizon); // the sky's turn: the water's stars and band in the celestial frame
       gl.activeTexture(gl.TEXTURE0);
       bands.forEach((b, i) => {
+        gl.bindBuffer(gl.ARRAY_BUFFER, store);
         gl.vertexAttribPointer(0, 1, gl.FLOAT, false, 0, offs[i] as number);
+        gl.bindBuffer(gl.ARRAY_BUFFER, storeW);
+        gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 0, offs[i] as number);
         bandUniforms(uw, b);
         for (const [first, count] of runs[i] as [number, number][])
           gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, first * 4);
       });
-      if (rn >= 2) {
-        // the river's ribbon (Landfall): its own strip along the course, at each reach's level, meeting the sea at the mouth
-        gl.disableVertexAttribArray(0);
-        gl.vertexAttrib1f(0, 0);
-        gl.uniform1i(uw('uStrip'), 1);
-        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 2 * rn);
-        gl.uniform1i(uw('uStrip'), 0);
-        gl.enableVertexAttribArray(0);
-      }
+      gl.disableVertexAttribArray(1);
       gl.bindBuffer(gl.ARRAY_BUFFER, null);
       gl.bindVertexArray(null);
     },

@@ -65,7 +65,8 @@ export function build(gl: WebGL2RenderingContext, vs: string, fs: string, name: 
   };
   gl.attachShader(b.prog, b.vs);
   gl.attachShader(b.prog, b.fs);
-  if (feedback) gl.transformFeedbackVaryings(b.prog, feedback, gl.INTERLEAVED_ATTRIBS);
+  if (feedback)
+    gl.transformFeedbackVaryings(b.prog, feedback, feedback.length > 1 ? gl.SEPARATE_ATTRIBS : gl.INTERLEAVED_ATTRIBS);
   gl.linkProgram(b.prog);
   return b;
 }

@@ -4,8 +4,6 @@
 // Changed from the first terrain page: no planar mirror (the cube, plus the stars), haze and lightning as the land (haze.glsl).
 in vec2 vXZ;
 in float vA;
-in float vAcross;
-in float vHalf;
 in float vLvl; // the river's surface above the sea here (0: the sea or the window's)
 in vec3 vP;
 uniform sampler2D uStars; // the sky's stars as drawn this frame, at its target's pixels
@@ -179,9 +177,9 @@ void main() {
   vec2 wdir = WIND_DIR; // the scene's wind (wind.glsl): the way the clouds drift
   float gust = windGustCoarse(xz, abs(fx) + abs(fy)); // the same gusts the meadow shows as sheen: cat's paws, patches of rougher water running downwind
   vec2 wperp = vec2(-wdir.y, wdir.x);
-  float simLevel = 0.0; // the surface's height above the sea here (the simulation's: a river stands above it, where the mirror, in the sea's plane, is not its image)
+  float simLevel = vLvl; // the surface's height above the sea here (the simulation's: a river stands above it, where the mirror, in the sea's plane, is not its image)
   float winShare = 0.0; // how much of the simulation's window this pixel is in
-  float depth = max(-vA, 0.0); // how deep the water is here (the land's height under it, from the vertices: vA)
+  float depth = max(vLvl - vA, 0.0); // how deep the water is here (its level over the land's height under it, from the vertices: vA)
 
   if (uSimOn > 0.5) {
     gFlow = simVelocity(xz, uSimWin.z / uSimWin.w, int(uSimWin.w)); // the water's velocity here, from the simulation (it runs round the bends and in eddies)
@@ -194,11 +192,8 @@ void main() {
     depth = mix(depth, max(eta - vA, 0.0), share);
     if (share > 0.5 && eta - vA <= 0.0) discard; // the land stands above the surface here: the edge is the land's own contour, not the water mesh's triangles
   }
-  if (uStrip > 0) { // the river's ribbon, away from the window (the window's own water takes over inside it)
-    if (winShare > 0.5 || vLvl < 0.03) discard;
-    if (abs(vAcross) > vHalf) discard; // beyond its bed the river never stands: the ribbon's strip is wider than the bed, and past the mouth it lay over the beach and the sea, higher than their ground
-    simLevel = max(simLevel, vLvl);
-  }
+  simLevel = max(simLevel, vLvl); // a river stands above the sea's plane, where the mirror is not its image
+  if (vLvl > 0.03 && vA >= vLvl && winShare < 0.5) discard; // a river's edge is the land's contour, cut per pixel (the surface runs on under the bank, so its vertices do not sag)
   // the wind's roughness
   float windy = smoothstep(0.0, 0.25, uWind);
   float U = seaSpeed(gust); // the wind's speed here, m/s: the waves' spectrum (waves.glsl)

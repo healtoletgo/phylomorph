@@ -91,7 +91,7 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
   LEVELS.forEach(({ res: r }) => {
     const t = made(gl.createTexture(), 'texture');
     gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R32F, r, r);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG32F, r, r); // R the height, G the water's level above the sea (`water`: 0 over the sea, the river's level in its bed)
     // read with texelFetch by the bake, and by the shade with clamped edges and, where the card allows, bilinear (`linear`)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, linear);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, linear);
@@ -138,11 +138,11 @@ void main() { ivec2 b = ivec2(gl_FragCoord.xy) * uN; float s = 0.0;
     gl.bindVertexArray(vao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
-  const build = (glsl: string, named: boolean): WebGLProgram =>
+  const build = (glsl: string, named: boolean, final: boolean): WebGLProgram =>
     program(
       gl,
       FULLSCREEN,
-      `#version 300 es\nprecision highp float; precision highp int;\nuniform vec2 uOrg; uniform float uExt, uRes; layout(location = 0) out vec4 o; layout(location = 1) out vec4 o1;\n${glsl}\nvoid main() { vec2 xz = (gl_FragCoord.xy / uRes - 0.5) * uExt + uOrg; gXZ = xz; gRelief = 0.0;${named ? ' gMP = xz; gMat = vec3(0.0);' : ''} float h = land(xz);${named ? ' vec3 m = clamp(gMat, 0.0, 1.0);' : ' vec3 m = vec3(0.0);'} o = vec4(h, gRelief, m.x, floor(m.y * 4095.0 + 0.5) * 4096.0 + floor(m.z * 4095.0 + 0.5)); o1 = vec4(sqrt(sqrt(clamp(gRelief, 0.0, 4.0) / 4.0)), m); }`,
+      `#version 300 es\nprecision highp float; precision highp int;\nuniform vec2 uOrg; uniform float uExt, uRes; layout(location = 0) out vec4 o; layout(location = 1) out vec4 o1;\n${glsl}\nvoid main() { vec2 xz = (gl_FragCoord.xy / uRes - 0.5) * uExt + uOrg; gXZ = xz; gRelief = 0.0;${named ? ' gMP = xz; gMat = vec3(0.0);' : ''} float h = land(xz);${named ? ' vec3 m = clamp(gMat, 0.0, 1.0);' : ' vec3 m = vec3(0.0);'} o = vec4(h, ${final ? 'gWater' : 'gRelief'}, m.x, floor(m.y * 4095.0 + 0.5) * 4096.0 + floor(m.z * 4095.0 + 0.5)); o1 = vec4(sqrt(sqrt(clamp(gRelief, 0.0, 4.0) / 4.0)), m); }`, // the last pass writes the water's level beside the height (R32F targets keep two channels); the passes before it keep the relief there
       'land',
     );
   /** a fine level's program: the level above read by a bicubic (Catmull-Rom: no crease where its texels meet), plus the land's tail, the octaves this level can show and the one above could not */
@@ -171,7 +171,8 @@ void main() {
   vec4 a = textureLod(uMat, vec3((xz - uOrg) / uPExt + 0.5, uAbove), 0.0); // the level above's relief (its fourth root), less what the tail's octaves added here made shape; and its coverage, which is this level's (the tail's rock is placed by a test that is smooth over metres)
   float s = a.x;
   float v = max(4.0 * s * s * s * s + gRelief, 0.0);
-  o = vec4(h, v, a.y, floor(a.z * 4095.0 + 0.5) * 4096.0 + floor(a.w * 4095.0 + 0.5)); o1 = vec4(sqrt(sqrt(clamp(v, 0.0, 4.0) / 4.0)), a.yzw);
+  float w = textureLod(uPrev, (xz - uOrg) / uPExt + 0.5, 0.0).y; // the water's level: the level above's (the tail has no water of its own)
+  o = vec4(h, w, a.y, floor(a.z * 4095.0 + 0.5) * 4096.0 + floor(a.w * 4095.0 + 0.5)); o1 = vec4(sqrt(sqrt(clamp(v, 0.0, 4.0) / 4.0)), a.yzw);
 }`,
       'land fine',
     );
@@ -274,7 +275,7 @@ void main() { int i = int(gl_FragCoord.x); float low = 1e30;
           problem(text);
           throw new Error(text);
         }
-        const prog = build(p.glsl, c.material);
+        const prog = build(p.glsl, c.material, p.final);
         return {
           level: p.level === true,
           prog,
@@ -487,7 +488,7 @@ void main() { int i = int(gl_FragCoord.x); float low = 1e30;
       gl.bindFramebuffer(gl.FRAMEBUFFER, p);
       const t = made(gl.createTexture(), 'texture');
       gl.bindTexture(gl.TEXTURE_2D, t);
-      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R32F, PREVIEW_RES, PREVIEW_RES);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG32F, PREVIEW_RES, PREVIEW_RES);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, reliefOf(PREVIEW_RES), 0);
       gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);

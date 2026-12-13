@@ -20,6 +20,7 @@ vec2 place(out float r, out float footprint, out float edge) {
 
 #ifdef BAKE
 out float bH; // the height
+out float bW; // the water's level above the sea (0 over the sea)
 
 #ifndef NOMAIN
 void main() {
@@ -28,19 +29,19 @@ void main() {
   vec2 xz = uOrg + rel;
   float h = Hat(xz, footprint);
   bH = h;
+  bW = Wat(xz, footprint);
   gl_Position = vec4(0.0);
 }
 #endif
 #else
 // the view (uRight, uUp, uFwd, uScale, uFc, uEyeY, uSea, uEyeXZ) is the frame block; the rings and levels are centred on uOrg, which is under the eye but from Above
 layout(location = 0) in float aH; // baked: the height
+layout(location = 1) in float aW; // baked: the water's level above the sea (the levels' water channel; 0 over the sea)
 out vec2 vXZ;
 out float vA; // the height above the sea: the land is not drawn where it is negative (the water covers it)
 out vec3 vP; // metres from the eye
 #ifdef WATER
-out float vAcross; // the ribbon: signed distance across the course, m (0 elsewhere)
-out float vHalf; // the ribbon: the bed's half width, m
-out float vLvl; // the river's surface above the sea here, away from the simulation's window (0: the sea)
+out float vLvl; // the water's level above the sea here (the levels' water channel), away from the simulation's window: 0 over the sea, the river's level in its bed
 #endif
 #ifdef WATER
 uniform highp sampler2D uSim; // the water simulation's state (sim.ts): the surface's height above the sea, the velocities, the depth
@@ -74,26 +75,12 @@ void main() {
   vXZ = uOrg + rel;
   float aHv = aH;
 #ifdef WATER
-  vLvl = 0.0; vAcross = 0.0; vHalf = 0.0;
-  if (uStrip > 0) { // the river's ribbon: two vertices a section (its two banks), at the reach's level; the surface is flat, the banks are the land's
-    int si = min(gl_VertexID / 2, uRivN - 1);
-    float side = (gl_VertexID & 1) == 0 ? -1.0 : 1.0;
-    vec4 s0 = texelFetch(uRivT, ivec2(si, 0), 0), s1 = texelFetch(uRivT, ivec2(si, 1), 0); // x, z, width, depth; level, radius
-    vec2 tang = texelFetch(uRivT, ivec2(min(si + 1, uRivN - 1), 0), 0).xy - texelFetch(uRivT, ivec2(max(si - 1, 0), 0), 0).xy;
-    tang = normalize(tang + 1e-6);
-    vec2 xz0 = s0.xy + vec2(-tang.y, tang.x) * side * (s0.z + 6.0);
-    rel = xz0 - uOrg;
-    vXZ = xz0;
-    aHv = uSea - max(s0.w, 0.3);
-    vLvl = s1.x; vAcross = side * (s0.z + 6.0); vHalf = s0.z;
-    skirt = 0.0; // the ribbon is not a band: its vertex ids are not rows, so place()'s edge (and its skirt drop) does not apply
-  }
-#endif
-#ifdef WATER
   // the sea is the same rings at its level, lowered by the same curve and raised by the long waves near the eye (waves.glsl): the water line moves
   float share, wet;
   float rise = simRise(vXZ, share, wet);
-  float h = uSea + (uStrip > 0 ? vLvl : mix(waterRise(vXZ, 0.035 * r, uSea - aHv), rise, share));
+  vLvl = aW;
+  // one surface at the water's level: the sea's waves ride on 0, a river is flat (its waves would be the sea's) until the simulation's window takes it
+  float h = uSea + mix(vLvl + (1.0 - smoothstep(0.0, 0.3, vLvl)) * waterRise(vXZ, 0.035 * r, uSea + vLvl - aHv), rise, share);
   // (a dry texel keeps the level its water rests at, so the surface runs on under the bank as one smooth surface; the water's edge is cut per fragment, by the land: water.frag.glsl)
 #else
   float h = aH;

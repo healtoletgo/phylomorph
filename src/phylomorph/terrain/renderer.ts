@@ -120,15 +120,7 @@ export function createRenderer(
   const notes: string[] = [];
   const levels = createLevels(gl, mark);
   const shade = createShade(gl, levels.textures);
-  const mesh = createMesh(
-    gl,
-    levels.textures,
-    shade.textures,
-    shade.far,
-    levels.material,
-    options.sim,
-    () => levels.groundBeds()[0] ?? null,
-  );
+  const mesh = createMesh(gl, levels.textures, shade.textures, shade.far, levels.material, options.sim);
   const fall = createParticles(gl, levels.textures, header({ stage: 'bake' }));
   const grass = createGrass(gl, levels.textures, header({ stage: 'bake' }), levels.material);
   let grassOn = false; // the land names `material: 'grass'` somewhere
