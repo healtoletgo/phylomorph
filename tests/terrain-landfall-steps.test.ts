@@ -34,10 +34,10 @@ const many = (k: number): Point[] => Array.from({ length: k }, (_, i) => ({ dist
 test('a path, a sea, a pin and a trench hold any number of places: 26 and 40 are texels, not uniforms', () => {
   for (const op of ['path', 'pin', 'trench'] as const) {
     const c = compile([{ op, points: many(26) } as Land[number]]);
-    const tex = c.beds.find((b) => b.n === 0);
+    const tex = c.beds.find((b: { n: number }) => b.n === 0);
     assert.ok(tex, `${op} makes a texture`);
     assert.ok((c.uniforms[0]?.[1][0] ?? 0) >= 26, `${op} says how many`);
-    assert.equal(c.notes.filter((n) => /at most/.test(n)).length, 0);
+    assert.equal(c.notes.filter((n: string) => /at most/.test(n)).length, 0);
   }
   const p = compile([{ op: 'path', points: many(40) }]);
   assert.equal(p.beds[0]?.w, 40);
@@ -97,7 +97,7 @@ test('trench: the floor is level minus depth in the bed, the ground beyond the v
       [10, 50, 8, 2],
     ],
   );
-  const v = verts.map((q) => ({ ...q, w: 8, d: 2 }));
+  const v = verts.map((q: object) => ({ ...q, w: 8, d: 2 }));
   assert.equal(trenched(v, 40, 100, 0), 8);
   assert.equal(trenched(v, 40, 100, 80), 40);
   assert.equal(trenched(v, 3, 100, 0), 3);
@@ -113,7 +113,7 @@ test('compile of pin, sector and trench makes shaders that name their texture an
     { op: 'multiply', with: [[{ op: 'sector', from: 0, to: 90 }]] },
   ];
   const c = compile(land);
-  const text = c.passes.map((p) => p.glsl).join('\n');
+  const text = c.passes.map((p: { glsl: string }) => p.glsl).join('\n');
   assert.match(text, /float pin_\d+\(/);
   assert.match(text, /float tr_\d+\(/);
   assert.match(text, /TH_\d+\(q\.xy\)/);

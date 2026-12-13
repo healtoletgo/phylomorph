@@ -54,8 +54,8 @@ test('26 anchors and 20 sections match V8 to 1 mm', () => {
     near(a.y, y, 0.001, `anchor ${i} y`);
     near(a.h, -H, 1e-9, `anchor ${i} h`);
   });
-  const rc = forms.get(forms.find('world.river.course') as Form, 'space').value as {
-    s: { sections: Record<string, number>[] };
+  const rc = forms.get(forms.find('world.river.course') as Form, 'space').value as unknown as {
+    s: { sections: { x: number; y: number; h: number; width: number; depth: number; valleyHalfWidth: number }[] };
   };
   const secs = rc.s.sections;
   assert.equal(secs.length, 20);
