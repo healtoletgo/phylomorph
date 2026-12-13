@@ -76,11 +76,8 @@
       gap: 10px;
       grid-template-columns: 1fr;
     }
-    .views.both {
-      grid-template-columns: 1fr;
-    }
     @media (min-width: 1000px) {
-      .views.both {
+      .views {
         grid-template-columns: 1fr 1fr;
       }
     }
@@ -111,9 +108,82 @@
       color: var(--muted);
       padding: 4px 2px;
     }
-    .views.original figure.live,
-    .views.live figure.orig {
+    .pane {
+      position: relative;
+      --bar: 50%;
+    }
+    .pane .frame {
+      position: relative;
+    }
+    .pane .frame > :not(.tag) {
+      position: absolute;
+      inset: 0;
+    }
+    #painted {
+      clip-path: inset(0 calc(100% - var(--bar)) 0 0);
+    }
+    .pane.bare #painted,
+    .pane.bare #split,
+    .pane.bare .tag.l {
       display: none;
+    }
+    .tag {
+      position: absolute;
+      top: 8px;
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: rgba(16, 21, 16, 0.65);
+      color: var(--text);
+      pointer-events: none;
+    }
+    .tag.l {
+      left: 8px;
+    }
+    .tag.r {
+      right: 8px;
+    }
+    .pane .frame > #split {
+      inset: 0 auto 0 var(--bar);
+      width: 28px;
+      margin-left: -14px;
+      cursor: ew-resize;
+      touch-action: none;
+      z-index: 2;
+    }
+    #split::before {
+      content: "";
+      position: absolute;
+      left: 13px;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: var(--gold);
+    }
+    #split::after {
+      content: "\2194";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 28px;
+      height: 28px;
+      line-height: 26px;
+      text-align: center;
+      border-radius: 50%;
+      background: var(--ground);
+      border: 2px solid var(--gold);
+      color: var(--gold);
+    }
+    #split:focus-visible {
+      outline: 2px solid var(--gold);
+    }
+    .pane .frame > #no-painting {
+      inset: auto 0 8px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--soft);
+      pointer-events: none;
     }
     #messages {
       margin-top: 12px;
@@ -150,19 +220,41 @@
       </p>
       <div class="bar">
         <select id="preset" aria-label="Preset view"></select>
-        <button id="show-live" type="button">Live</button>
-        <button id="show-both" type="button">Beside the original</button>
-        <button id="show-original" type="button">Original</button>
         <span id="readout" style="color: var(--muted); font-size: 13px;"></span>
       </div>
-      <div class="views live" id="views">
+      <div class="views">
         <figure class="live">
           <div class="frame"><canvas id="c" width="960" height="540"></canvas></div>
           <figcaption id="live-cap">Live</figcaption>
         </figure>
-        <figure class="orig">
-          <div class="frame"><img id="orig" alt="V8 original of this view"></div>
-          <figcaption id="orig-cap">Original</figcaption>
+        <figure class="orig pane" id="pane">
+          <div class="frame">
+            <img id="orig" alt="V8 rendered original of this view">
+            <canvas
+              id="painted"
+              width="960"
+              height="540"
+              role="img"
+              aria-label="Painted aspiration for this view"
+            ></canvas>
+            <span class="tag l">Painted (aspiration)</span>
+            <span class="tag r">Rendered (V8)</span>
+            <div id="no-painting" hidden>no painting for this view</div>
+            <div
+              id="split"
+              role="slider"
+              tabindex="0"
+              aria-label="Painted left, rendered right"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="50"
+            ></div>
+          </div>
+          <figcaption id="orig-cap">Originals</figcaption>
+          <p>
+            The painting's camera is level at about 62° wide, so it does not line up with V8's camera; it shows the look
+            aimed at, not the same frame.
+          </p>
         </figure>
       </div>
       <div id="messages" role="status"></div>

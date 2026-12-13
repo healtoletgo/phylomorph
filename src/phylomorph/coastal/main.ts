@@ -1,5 +1,5 @@
-// The coastal world's page: loads V8's own files, draws the live view, keeps the view in the address (#pan=..&tilt=..&fov=..&show=..),
-// and shows the original picture of the current preset for comparison. Every failure goes to the page's messages, the smoke's window.__messages.
+// The coastal world's page: loads V8's own files, draws the live view, keeps the view in the address (#pan=..&tilt=..&fov=..),
+// and always shows, beside it, the originals of the current preset: the painted aspiration and V8's rendered picture, with a slider between them. Every failure goes to the page's messages, the smoke's window.__messages.
 
 import { loadWorld, type Preset, type World } from './data.ts';
 import { type Cam, createRenderer, type Renderer } from './view.ts';
@@ -25,43 +25,66 @@ addEventListener('unhandledrejection', (e) =>
   problem(e.reason instanceof Error ? e.reason.message : String(e.reason), e.reason),
 );
 
-type Show = 'live' | 'both' | 'original';
-const SHOWS: Show[] = ['live', 'both', 'original'];
+// The aspiration contact sheet (aspiration.png, 1448x1086): a 4x4 grid, rows N..WSW etc. in the order of DIRS. Measured from the image:
+// panel columns start at x = 1, 363, 725, 1087, each 360 wide; panel rows are [top, height] below, each ending in a 32 px caption strip
+// that is left out. The painting is level at ~62 degrees wide, so each panel is cut to 16:9 about its centre (360 x 202.5) to fill the
+// same box as the rendered picture; the rows are 204 to 230 px tall without the caption, so only a little is lost.
+const SHEET = 'aspiration.png';
+const DIRS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+const PANEL_X = [1, 363, 725, 1087];
+const PANEL_W = 360;
+const PANEL_ROWS: [number, number][] = [
+  [82, 262],
+  [348, 244],
+  [595, 236],
+  [834, 245],
+];
+const CAPTION = 32;
+function panelRect(direction: string): { x: number; y: number; w: number; h: number } | null {
+  const i = DIRS.indexOf(direction);
+  if (i < 0) return null;
+  const [top, height] = PANEL_ROWS[Math.floor(i / 4)] as [number, number];
+  const h = (PANEL_W * 9) / 16;
+  return { x: PANEL_X[i % 4] as number, y: top + (height - CAPTION - h) / 2, w: PANEL_W, h };
+}
 const clampFov = (f: number) => Math.min(120, Math.max(4, f));
 const wrap = (p: number) => ((p % 360) + 360) % 360;
 const r1 = (v: number) => Math.round(v * 100) / 100;
 
-function readAddress(world: World): { cam: Cam; show: Show } {
+function readAddress(world: World): Cam {
   const first = world.presets[0] as Preset;
   const cam: Cam = { pan: first.pan, tilt: first.tilt, fov: first.fov };
-  let show: Show = 'live';
   const q = new URLSearchParams(location.hash.replace(/^#/, ''));
   for (const [k, v] of q) {
     if (k === 'pan' || k === 'tilt' || k === 'fov') {
       const n = Number(v);
       if (!Number.isFinite(n)) say('note', `the address says ${k}=${v}, which is not a number; ${k} stays ${cam[k]}`);
       else cam[k] = n;
-    } else if (k === 'show') {
-      if ((SHOWS as string[]).includes(v)) show = v as Show;
-      else say('note', `the address says show=${v}; the choices are ${SHOWS.join(', ')}; showing the live view`);
-    } else say('note', `the address has "${k}", which this page does not know; it is ignored`);
+    } else if (k === 'show')
+      say(
+        'note',
+        `the address has show=${v}; the page no longer has that key (it always shows the originals beside the live view); it is ignored`,
+      );
+    else say('note', `the address has "${k}", which this page does not know; it is ignored`);
   }
   cam.pan = wrap(cam.pan);
   cam.tilt = Math.min(89, Math.max(-89, cam.tilt));
   cam.fov = clampFov(cam.fov);
-  return { cam, show };
+  return cam;
 }
 
 async function main(): Promise<void> {
   const world = await loadWorld();
   const canvas = document.getElementById('c') as HTMLCanvasElement;
-  const views = document.getElementById('views') as HTMLElement;
   const select = document.getElementById('preset') as HTMLSelectElement;
   const img = document.getElementById('orig') as HTMLImageElement;
+  const painted = document.getElementById('painted') as HTMLCanvasElement;
+  const pane = document.getElementById('pane') as HTMLElement;
+  const split = document.getElementById('split') as HTMLElement;
+  const noPainting = document.getElementById('no-painting') as HTMLElement;
   const readout = document.getElementById('readout') as HTMLElement;
   const origCap = document.getElementById('orig-cap') as HTMLElement;
-  const { cam, show: show0 } = readAddress(world);
-  let show = show0;
+  const cam = readAddress(world);
   let renderer: Renderer;
   renderer = createRenderer(canvas, world, (m) => problem(m));
 
@@ -76,10 +99,58 @@ async function main(): Promise<void> {
   let shown = Math.max(0, matching());
   img.addEventListener('error', () => problem(`the original picture ${img.src} did not load`));
 
+  // the painting: the sheet is loaded once, then each panel is cut out into the canvas
+  const sheet = new Image();
+  let sheetReady = false;
+  sheet.addEventListener('load', () => {
+    sheetReady = true;
+    sync();
+  });
+  sheet.addEventListener('error', () => problem(`the aspiration sheet ${sheet.src} did not load`));
+  sheet.src = SHEET;
+  const paint = (direction: string) => {
+    const r = panelRect(direction);
+    pane.classList.toggle('bare', !r);
+    if (!r || !sheetReady) return;
+    painted.width = 960;
+    painted.height = 540;
+    const g = painted.getContext('2d');
+    if (!g) return problem('the painting canvas has no 2d context');
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(sheet, r.x, r.y, r.w, r.h, 0, 0, 960, 540);
+  };
+  // the slider: where the bar stands, in percent from the left; the painting is shown left of it
+  let bar = 50;
+  const setBar = (pct: number) => {
+    bar = Math.min(100, Math.max(0, pct));
+    pane.style.setProperty('--bar', `${bar}%`);
+    split.setAttribute('aria-valuenow', String(Math.round(bar)));
+  };
+  const dragTo = (e: PointerEvent) => {
+    const r = pane.getBoundingClientRect();
+    setBar(((e.clientX - r.left) / r.width) * 100);
+  };
+  split.addEventListener('pointerdown', (e) => {
+    split.setPointerCapture(e.pointerId);
+    dragTo(e);
+  });
+  split.addEventListener('pointermove', (e) => {
+    if (split.hasPointerCapture(e.pointerId)) dragTo(e);
+  });
+  split.addEventListener('keydown', (e) => {
+    const step = e.shiftKey ? 10 : 2;
+    if (e.key === 'ArrowLeft') setBar(bar - step);
+    else if (e.key === 'ArrowRight') setBar(bar + step);
+    else if (e.key === 'Home') setBar(0);
+    else if (e.key === 'End') setBar(100);
+    else return;
+    e.preventDefault();
+  });
+  setBar(50);
+
   let queued = false;
   const frame = () => {
     queued = false;
-    if (show === 'original') return;
     try {
       renderer.draw(cam);
       (window as unknown as { __ready: string }).__ready = 'ready';
@@ -99,15 +170,11 @@ async function main(): Promise<void> {
     select.value = m >= 0 ? String(m) : '';
     const p = world.presets[shown] as Preset;
     if (!img.src.endsWith(p.picture)) img.src = p.picture;
-    origCap.textContent = `Original, ${p.label}: pan ${p.pan}, tilt ${p.tilt}, HFOV ${p.fov}${m >= 0 ? '' : ' (the live view has moved from it)'}`;
+    paint(p.direction);
+    noPainting.hidden = panelRect(p.direction) !== null;
+    origCap.textContent = `Originals, ${p.label}: pan ${p.pan}, tilt ${p.tilt}, HFOV ${p.fov}${m >= 0 ? '' : ' (the live view has moved from it)'}`;
     readout.textContent = `pan ${r1(cam.pan)}°  tilt ${r1(cam.tilt)}°  HFOV ${r1(cam.fov)}°`;
-    views.className = `views ${show}`;
-    for (const s of SHOWS) document.getElementById(`show-${s}`)?.setAttribute('aria-pressed', String(s === show));
-    history.replaceState(
-      null,
-      '',
-      `#pan=${r1(cam.pan)}&tilt=${r1(cam.tilt)}&fov=${r1(cam.fov)}${show === 'live' ? '' : `&show=${show}`}`,
-    );
+    history.replaceState(null, '', `#pan=${r1(cam.pan)}&tilt=${r1(cam.tilt)}&fov=${r1(cam.fov)}`);
   };
   const change = () => {
     sync();
@@ -121,11 +188,6 @@ async function main(): Promise<void> {
     cam.fov = p.fov;
     change();
   });
-  for (const s of SHOWS)
-    document.getElementById(`show-${s}`)?.addEventListener('click', () => {
-      show = s;
-      change();
-    });
 
   // size: the canvas follows its frame (16:9 whatever the shape of the page: the horizontal field of view means what it says)
   const resize = () => {
@@ -178,9 +240,7 @@ async function main(): Promise<void> {
     { passive: false },
   );
   addEventListener('hashchange', () => {
-    const a = readAddress(world);
-    Object.assign(cam, a.cam);
-    show = a.show;
+    Object.assign(cam, readAddress(world));
     change();
   });
   // for the comparison shots: the page's own state, set from outside

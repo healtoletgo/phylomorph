@@ -206,3 +206,4 @@
 | 2026-12-12 | builder | water2: a solid wall of water at the world's edge; the figure placed above the highest water | 87,984 | 24 calls |
 | 2026-12-12 | builder | water2: the figure watches the waves (async readback) and runs landward; on the water when no land | 79,067 | 30 calls |
 | 2026-12-12 | builder | /coastal/: V8 coastal world viewer (WebGL2, reads the original npz/CSVs) and its documentation page | 166,454 | 56 calls |
+| 2026-12-12 | builder | /coastal/: originals pane with the painted aspiration beside the rendered one and a slider; modes removed (count not available to the builder; about 30 calls) | n/a | 30 calls |
