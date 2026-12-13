@@ -13,9 +13,20 @@ import { createTimeStrip } from '../terrain/timestrip.ts';
 import { el, row } from '../terrain/ui.ts';
 import { dayNumber, isoOf } from '../terrain/when.ts';
 import { compile, toTerrain, type View, viewsOf, type World } from './compile.ts';
-import { type CheckResult, check, type Form, type Forms, show as showValue } from './form/index.ts';
+import { type CheckResult, check, edit, type Form, type Forms, show as showValue } from './form/index.ts';
+import { centreOf, glyph, type Handle, handlesOf, moved } from './handles.ts';
 import { createIWave } from './iwave/iwave.ts';
-import { type Cam, type Ctx, overlayOf, pixelsFrom, spaceOf, tapLines } from './select.ts';
+import {
+  type Cam,
+  type Ctx,
+  groundUnder,
+  overlayOf,
+  pixelsFrom,
+  project,
+  REF_PX,
+  spaceOf,
+  tapLines,
+} from './select.ts';
 import v8 from './v8.form';
 
 declare const __BUILT__: string;
@@ -40,6 +51,8 @@ let stale = false;
 let views: View[] = viewsOf(good);
 // the selection's state (the rest, below)
 let selected: string | null = null;
+/** the handles of the selection, each with its glyph's centre in Terrain's world */
+let handles: { h: Handle; c: [number, number, number]; ground: number }[] = [];
 let onSelect = () => {};
 let targets: Map<string, [number, number, number][][]> | null = null;
 const said = new Set<string>();
@@ -63,6 +76,7 @@ const ctx = (): Ctx => ({
 });
 /** the selection's overlay is made again (a new selection, or a rebuilt world under the same path) */
 function reselect() {
+  handles = [];
   if (selected === null) {
     r.setOverlay(null);
     return;
@@ -75,14 +89,31 @@ function reselect() {
       onSelect();
       return;
     }
+    // S3: the handles of the selection, drawn with its overlay
+    const found = handlesOf(good, source, selected);
+    const ys = found.handles.length ? r.sample(found.handles.map((h) => [h.x, -h.y])) : [];
+    handles = found.handles.map((h, i) => {
+      const g = ys[i];
+      if (g === undefined) throw new Error(`landfall: the ground gave no height under the handle of ${h.path}`);
+      const c = centreOf(h.x, g, -h.y, REF_PX);
+      return { h, c, ground: g };
+    });
+    const marks = new Float32Array(handles.flatMap((x) => glyph(x.h.kind, x.c, x.ground, REF_PX)));
+    const join = (a: Float32Array | null) => {
+      if (!a) return marks.length ? marks : null;
+      const both = new Float32Array(a.length + marks.length);
+      both.set(a);
+      both.set(marks, a.length);
+      return both;
+    };
     const space = spaceOf(good, selected);
     if (!space) {
-      r.setOverlay(null); // a form with no place stays selected and draws nothing
+      r.setOverlay(join(null)); // a form with no place stays selected and draws nothing
       return;
     }
     const rock = world.rocks.findIndex((x) => x.path === selected);
     if (rock >= 0) {
-      r.setOverlay(null, rock); // a rock is an object: its outline, not a pin
+      r.setOverlay(join(null), rock); // a rock is an object: its outline, not a pin
       return;
     }
     const o = overlayOf(space, ctx());
@@ -91,12 +122,134 @@ function reselect() {
         said.add(k);
         note(`landfall: selecting ${k}: not drawn yet`);
       }
-    r.setOverlay(o.segments);
+    r.setOverlay(join(o.segments));
   } catch (e) {
     problem(`the selection could not be drawn: ${e instanceof Error ? `${e.message}\n${e.stack ?? ''}` : String(e)}`);
     r.setOverlay(null);
   }
 }
+const camNow = (): Cam => ({
+  yaw: view.yaw,
+  pitch: view.pitch,
+  fov: fovAt(view.zoom),
+  eye: r.state().eye,
+  w: canvas.clientWidth,
+  h: canvas.clientHeight,
+});
+/** the handle under a point of the picture, within `reach` pixels */
+function handleAt(at: [number, number], reach: number) {
+  const cam = camNow();
+  let best: (typeof handles)[number] | undefined;
+  let near = reach;
+  for (const x of handles) {
+    const p = project(cam, x.c);
+    const d = p ? Math.hypot(p[0] - at[0], p[1] - at[1]) : Number.POSITIVE_INFINITY;
+    if (d <= near) {
+      near = d;
+      best = x;
+    }
+  }
+  return best;
+}
+
+// ---- a drag (S3): the pointer's ground position moves a written literal; every preview is the drag's start text with the literal replaced, rebuilt at most once in 100 ms, and the release writes it into Source as one edit
+type Drag = {
+  h: Handle;
+  source0: string;
+  forms0: Forms;
+  start: [number, number] | null; // the pointer's ground (Terrain's x, z) at the start; null for a scripted drag
+  delta: [number, number]; // east, north (m)
+  shown: string | null; // the text last previewed
+  at: number; // when it was
+  timer: number;
+  slow: boolean; // one rebuild took over 100 ms: the preview waits for the release
+};
+let drag: Drag | null = null;
+let slowSaid = false;
+const textOf = (d: Drag) => edit(d.source0, d.h.span, moved(d.h, d.delta[0], d.delta[1]));
+function preview(d: Drag) {
+  clearTimeout(d.timer);
+  d.timer = 0;
+  const text = textOf(d);
+  if (text === d.shown) return;
+  const c = check(text);
+  if (!c.forms) {
+    problem(`the dragged position does not check: ${c.diagnostics.map((x) => x.message).join('; ')}`);
+    return;
+  }
+  const t0 = performance.now();
+  source = text;
+  good = c.forms;
+  build(c.forms);
+  d.shown = text;
+  d.at = performance.now();
+  if (d.at - t0 > 100 && !d.slow) {
+    d.slow = true;
+    if (!slowSaid) {
+      slowSaid = true;
+      note(
+        `landfall: one rebuild took ${Math.round(d.at - t0)} ms, over the 100 ms budget, so a drag shows its result on release`,
+      );
+    }
+  }
+}
+function moveDrag(d: Drag, east: number, north: number) {
+  d.delta = [east, north];
+  if (d.slow) return;
+  const wait = 100 - (performance.now() - d.at);
+  if (wait <= 0) preview(d);
+  else if (!d.timer) d.timer = window.setTimeout(() => preview(d), wait);
+}
+/** the release: the moved text goes into Source as one edit through the browser's own editing, so undo holds it */
+function endDrag(d: Drag) {
+  drag = null;
+  clearTimeout(d.timer);
+  r.hold(false);
+  if (d.delta[0] === 0 && d.delta[1] === 0) return;
+  preview(d);
+  const lit = moved(d.h, d.delta[0], d.delta[1]);
+  const text = textOf(d);
+  const ta = sourceBox;
+  source = d.source0;
+  if (ta?.isConnected && ta.value === d.source0) {
+    ta.focus();
+    ta.setSelectionRange(d.h.span.start, d.h.span.end);
+    if (!document.execCommand('insertText', false, lit)) {
+      ta.setRangeText(lit, d.h.span.start, d.h.span.end, 'end');
+      ta.dispatchEvent(new Event('input'));
+      note(
+        'landfall: the browser would not do the edit itself, so Source was changed directly and undo cannot reverse it',
+      );
+    }
+    if (ta.value !== text)
+      problem(
+        `the edit did not give the text that was previewed (Source has ${ta.value.length} characters, expected ${text.length})`,
+      );
+  } else {
+    source = text;
+    note(
+      `landfall: the Source pane is not open, so the moved position of ${d.h.path} was written without the browser's undo (open Source to edit with undo)`,
+    );
+  }
+}
+function cancelDrag(d: Drag) {
+  drag = null;
+  clearTimeout(d.timer);
+  r.hold(false);
+  source = d.source0;
+  good = d.forms0;
+  build(d.forms0);
+}
+const beginDrag = (x: (typeof handles)[number], start: [number, number] | null): Drag => {
+  drag = { h: x.h, source0: source, forms0: good, start, delta: [0, 0], shown: null, at: 0, timer: 0, slow: false };
+  r.hold(true);
+  return drag;
+};
+const groundFn = (x: number, z: number) => {
+  const y = r.sample([[x, z]])[0];
+  if (y === undefined) throw new Error('landfall: the ground gave no height');
+  return y;
+};
 const select = (path: string | null) => {
   selected = path;
   reselect();
@@ -203,12 +356,35 @@ const touches = new Map<number, [number, number]>();
 /** a tap: one pointer down and up that did not move (a drag still looks around) */
 let tap: { id: number; x: number; y: number; moved: boolean } | null = null;
 canvas.addEventListener('pointerdown', (e) => {
+  if (touches.size === 0 && handles.length) {
+    const box = canvas.getBoundingClientRect();
+    const at: [number, number] = [e.clientX - box.left, e.clientY - box.top];
+    const x = handleAt(at, e.pointerType === 'touch' ? 44 : 24);
+    if (x) {
+      const g = groundUnder(camNow(), at, groundFn);
+      if (!g) {
+        note(`landfall: the pointer is not over the ground, so ${x.h.path} was not picked up`);
+        return;
+      }
+      canvas.setPointerCapture(e.pointerId);
+      beginDrag(x, g).timer = 0;
+      dragId = e.pointerId;
+      return;
+    }
+  }
   tap = touches.size === 0 ? { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false } : null;
   canvas.setPointerCapture(e.pointerId);
   touches.set(e.pointerId, [e.clientX, e.clientY]);
   r.hold(true);
 });
+let dragId = -1;
 canvas.addEventListener('pointermove', (e) => {
+  if (drag && e.pointerId === dragId) {
+    const box = canvas.getBoundingClientRect();
+    const g = drag.start ? groundUnder(camNow(), [e.clientX - box.left, e.clientY - box.top], groundFn) : null;
+    if (g && drag.start) moveDrag(drag, g[0] - drag.start[0], -(g[1] - drag.start[1]));
+    return;
+  }
   const a = touches.get(e.pointerId);
   if (!a) return;
   const was = [...touches.values()];
@@ -225,6 +401,11 @@ canvas.addEventListener('pointermove', (e) => {
 });
 for (const t of ['pointerup', 'pointercancel'] as const)
   canvas.addEventListener(t, (e) => {
+    if (drag && e.pointerId === dragId) {
+      if (t === 'pointerup') endDrag(drag);
+      else cancelDrag(drag);
+      return;
+    }
     const was = tap;
     tap = null;
     if (touches.delete(e.pointerId)) r.hold(false);
@@ -242,6 +423,10 @@ canvas.addEventListener(
   { passive: false },
 );
 addEventListener('keydown', (e) => {
+  if (drag && e.key === 'Escape') {
+    cancelDrag(drag);
+    return;
+  }
   const t = e.target as HTMLElement;
   if (t !== document.body && t !== canvas) return;
   const k = e.key;
@@ -284,12 +469,14 @@ const opener = (name: string, make: () => HTMLElement) => {
   b.onclick = () => shell.drill(name, make(), b);
   shell.presets.append(b);
 };
+let sourceBox: HTMLTextAreaElement | null = null; // the Source pane's text, while it has been opened
 const sourcePane = () => {
   const box = el('div');
   const flag = el('div', 'stale');
   const wrap = el('div', 'src');
   const gut = el('pre', 'gut');
   const ta = el('textarea');
+  sourceBox = ta;
   ta.value = source;
   ta.spellcheck = false;
   ta.setAttribute('aria-label', "the scene's Form text");
@@ -372,7 +559,11 @@ const formsPane = () => {
         const got = F.get(entry.f, i.name);
         return `${i.name} = ${got.value ? showValue(got.value) : got.diagnostics.map((x) => x.message).join('; ')}`;
       });
-    info.textContent = `${selected}\n${written.join('\n') || '(nothing written)'}`;
+    const hs = handlesOf(good, source, selected);
+    const mover = hs.none
+      ? `no handle: ${hs.none}`
+      : `${hs.handles.length} ${hs.handles[0]?.kind === 'knot' ? 'knots' : 'move handle'}: drag to move it (the source text is edited)`;
+    info.textContent = `${selected}\n${written.join('\n') || '(nothing written)'}\n${mover}`;
   };
   tree.append(...rows);
   onSelect();
@@ -447,6 +638,20 @@ w['__views'] = (name: string) => {
   return turnTo(v);
 };
 w['__select'] = (path: string | null) => select(path);
+// a scripted drag of one handle by (dx, dz) metres in Terrain's axes (x east, z south), pressed, previewed and released as a pointer would; { undo: true } follows with the browser's own undo
+w['__drag'] = (path: string, dx: number, dz: number) => {
+  if (!handles.some((k) => k.h.path === path)) select(path); // a knot is dragged under its course's selection
+  const x = handles.find((k) => k.h.path === path) ?? handles[0];
+  if (!x) throw new Error(`landfall: ${path} has no handle`);
+  const d = beginDrag(x, null);
+  moveDrag(d, dx, -dz);
+  preview(d);
+  const during = source;
+  endDrag(d);
+  return { during, after: source, handle: x.h };
+};
+w['__handles'] = () =>
+  handles.map((x) => ({ path: x.h.path, kind: x.h.kind, x: x.h.x, y: x.h.y, c: x.c, screen: project(camNow(), x.c) }));
 w['__tap'] = (x: number, y: number) => partAt([x, y], 24);
 w['__state'] = () => r.state();
 w['__world'] = () => world;

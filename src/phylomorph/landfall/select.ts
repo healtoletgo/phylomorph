@@ -225,7 +225,7 @@ function arc(from: number, to: number, d: number, at: At): [number, number][] {
 
 // ---- the look at a distance: spacing and height of posts, and how dots run, from the distance from the eye (the eye stays put: only the view turns)
 
-const REF_PX = (40 * RAD) / 900; // radians a pixel at the reference view (40 degrees over 900 px)
+export const REF_PX = (40 * RAD) / 900; // radians a pixel at the reference view (40 degrees over 900 px)
 /** metres between posts at a distance: about 60 projected pixels apart, at least 3 m */
 const spacingAt = (d: number) => Math.max(3, Math.min(600, 60 * REF_PX * d));
 /** a post's height: the nominal 0.65 m at 3 m spacing, grown with the spacing */
@@ -360,7 +360,7 @@ export function overlayOf(s: SpaceNode, ctx: Ctx): Overlay {
 
 export type Cam = { yaw: number; pitch: number; fov: number; eye: [number, number, number]; w: number; h: number };
 /** a world point in CSS pixels on the picture, or null behind the eye (the maths of terrain/frame.ts `aim`) */
-function project(c: Cam, p: [number, number, number]): [number, number] | null {
+export function project(c: Cam, p: [number, number, number]): [number, number] | null {
   const yaw = c.yaw * RAD;
   const pit = c.pitch * RAD;
   const cp = Math.cos(pit);
@@ -378,6 +378,43 @@ function project(c: Cam, p: [number, number, number]): [number, number] | null {
   const x = (v[0] * right[0] + v[1] * right[1] + v[2] * right[2]) / d / (tn * (c.w / c.h));
   const y = (v[0] * up[0] + v[1] * up[1] + v[2] * up[2]) / d / tn;
   return [((x + 1) / 2) * c.w, ((1 - y) / 2) * c.h];
+}
+
+/** the direction (Terrain's x, y up, z) of the ray through a point of the picture, in CSS pixels (the inverse of `project`) */
+export function rayThrough(c: Cam, at: [number, number]): [number, number, number] {
+  const yaw = c.yaw * RAD;
+  const pit = c.pitch * RAD;
+  const cp = Math.cos(pit);
+  const fwd = [Math.sin(yaw) * cp, Math.sin(pit), -Math.cos(yaw) * cp] as const;
+  const right = [Math.cos(yaw), 0, Math.sin(yaw)] as const;
+  const up = [
+    right[1] * fwd[2] - right[2] * fwd[1],
+    right[2] * fwd[0] - right[0] * fwd[2],
+    right[0] * fwd[1] - right[1] * fwd[0],
+  ] as const;
+  const tn = Math.tan((c.fov * RAD) / 2);
+  const x = ((at[0] / c.w) * 2 - 1) * tn * (c.w / c.h);
+  const y = (1 - (at[1] / c.h) * 2) * tn;
+  return [fwd[0] + right[0] * x + up[0] * y, fwd[1] + right[1] * x + up[1] * y, fwd[2] + right[2] * x + up[2] * y];
+}
+
+/** where a pointer's ray meets the ground (Terrain's x, z), by meeting a level plane at the ground's height under the last guess; null when the ray does not go down to it */
+export function groundUnder(
+  c: Cam,
+  at: [number, number],
+  ground: (x: number, z: number) => number,
+): [number, number] | null {
+  const d = rayThrough(c, at);
+  let y = ground(c.eye[0], c.eye[2]);
+  let hit: [number, number] | null = null;
+  for (let i = 0; i < 6; i++) {
+    if (d[1] >= -1e-6) return null;
+    const t = (y - c.eye[1]) / d[1];
+    if (t <= 0) return null;
+    hit = [c.eye[0] + d[0] * t, c.eye[2] + d[2] * t];
+    y = ground(hit[0], hit[1]);
+  }
+  return hit;
 }
 
 /** the distance in pixels from a tap to the nearest of a line's pieces on screen (Infinity: none shows) */
