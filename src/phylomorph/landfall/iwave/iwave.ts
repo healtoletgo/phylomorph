@@ -19,7 +19,7 @@ const U_G = SIM_UNIT + 2;
 type Target = { tex: WebGLTexture; fbo: WebGLFramebuffer };
 
 export function createIWave() {
-  let sources: Sources = { rapids: [], calm: [], river: [] };
+  let sources: Sources = { rapids: [], calm: [], obstacles: [], river: [] };
   const rebake: (() => void)[] = [];
   const probes: ((xz: [number, number][]) => unknown)[] = [];
   const maker = (gl: WebGL2RenderingContext, levels: WebGLTexture[], terrainHead: string): Sim => {
@@ -191,6 +191,16 @@ export function createIWave() {
           sources.river.slice(0, 24).forEach((c, i) => {
             riv.set([c.x, c.z, c.level, c.half], 4 * i);
           });
+          gl.uniform3fv(
+            ug('uObs[0]'),
+            flat(
+              sources.obstacles
+                .slice(0, 8)
+                .concat(Array(8).fill({ x: 0, z: 0, r: 0 }))
+                .slice(0, 8),
+            ),
+          );
+          gl.uniform1i(ug('uNObs'), Math.min(8, sources.obstacles.length));
           gl.uniform1i(ug('uN'), Math.min(24, sources.river.length));
           gl.uniform4fv(ug('uRiver[0]'), riv);
           const dep = new Float32Array(24);

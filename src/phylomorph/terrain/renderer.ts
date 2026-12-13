@@ -429,6 +429,11 @@ export function createRenderer(
     },
     /** the water simulation's window and steps run (a read for checks) */
     sim: () => mesh.sim(),
+    /** the rocks the land stands, drawn after it (Landfall's boulders and stones: too small for the rings) */
+    setRocks(list: import('./rocks.ts').Rock[]) {
+      mesh.setRocks(list);
+      dirty = true;
+    },
     /** draws the sea or not (a read for checks: the water's cost is the frame's with it less the frame's without) */
     seaDrawn(on: boolean) {
       mesh.water = on;

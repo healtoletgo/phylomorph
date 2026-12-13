@@ -6,6 +6,8 @@ uniform float uTexel;
 uniform int uN; // the sections
 uniform vec4 uRiver[24]; // x, z, level, half width
 uniform float uDep[24]; // the section's depth
+uniform vec3 uObs[8]; // rocks standing in the water: x, z, radius (land to the waves: they reflect, and wakes form behind)
+uniform int uNObs;
 out vec4 o;
 void main() {
   vec2 xz = uWin + gl_FragCoord.xy * uTexel;
@@ -27,5 +29,10 @@ void main() {
   // the water is no deeper than the section's depth over the ground it finds: where the land was brought down at the coast below the river's bed (the trench never raises), the river runs shallow along the ground, not held up as a pool
   if (best < 1e8) level = max(uSea, min(level, bed + dep));
   level = mix(uSea, level, smoothstep(uSea - 0.5, uSea + 1.0, bed));
-  o = vec4(level - bed, level - uSea, 0.0, 1.0);
+  float depth = level - bed;
+  for (int i = 0; i < 8; i++) {
+    if (i >= uNObs) break;
+    if (distance(xz, uObs[i].xy) < uObs[i].z) depth = -1.0;
+  }
+  o = vec4(depth, level - uSea, 0.0, 1.0);
 }

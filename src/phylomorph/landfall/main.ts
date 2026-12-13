@@ -41,6 +41,7 @@ let world: World;
 const build = (c: Forms) => {
   world = compile(c, WHEN);
   iwave.setScene(world.sources);
+  r.setRocks(world.rocks);
   const changed = r.setConfig({ ...(world.config as object), ...WHEN } as never);
   if (changed.length) note(`landfall: the world was rebuilt (${world.stats})`);
 };

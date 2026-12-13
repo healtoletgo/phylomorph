@@ -19,15 +19,24 @@ const polarOf = (x: number, y: number) => ({
   distance: round(Math.hypot(x, y)),
   angle: round(angleOf((Math.atan2(x, y) * 180) / Math.PI), 1e4),
 });
+/** one number from a path: its characters' hash, as a real in [0, 1000) */
+const pathNumber = (path: string) => {
+  let h = 2166136261;
+  for (const c of path) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return (h >>> 0) % 1000;
+};
 export type View = { name: string; pan: number; tilt: number; fov: number };
 export type Disc = { x: number; z: number; r: number };
 /** where the near water is stirred (rapids), stilled (calm): discs on Terrain's ground, metres from the eye */
 export type Sources = {
   rapids: Disc[];
   calm: Disc[];
+  /** rocks standing in the river: the waves meet them as land */
+  obstacles: Disc[];
   river: { x: number; z: number; level: number; half: number; depth: number }[];
 };
-export type World = { config: unknown; stats: string; views: View[]; sources: Sources };
+export type Rock = { x: number; z: number; height: number; width: number; number: number };
+export type World = { config: unknown; stats: string; views: View[]; sources: Sources; rocks: Rock[] };
 
 /** a member's value, or a thrown error carrying the form's path and the language's words */
 function read(F: Forms, f: Form, name: string, path: string): Value {
@@ -102,7 +111,8 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
     if (!p) return [];
     const h = num(read(F, a.f, 'height', a.path), `${a.path}.height`);
     const w = num(read(F, a.f, 'width', a.path), `${a.path}.width`);
-    return [{ ...p, height: h, width: w }];
+    const t = (p.angle * Math.PI) / 180;
+    return [{ ...p, height: h, width: w, path: a.path, x: p.distance * Math.cos(t), z: p.distance * Math.sin(t) }];
   });
 
   // ---- the alpine sector
@@ -138,6 +148,9 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
   const sources: Sources = {
     rapids: disc('world.river.course.rocky', 5),
     calm: disc('world.river.course.bend', 8),
+    obstacles: rocks
+      .filter((r) => r.path.startsWith('world.river.'))
+      .map((r) => ({ x: r.x, z: r.z, r: Math.max(0.5, r.width / 2) })),
     // the river's water: its sections' places, the level its surface stands at (above Terrain's sea) and half its width and a margin of the bank over which the surface runs on at that level, under the land (the shore is cut by the land, per fragment)
     river: course.map((c) => {
       const a = (c.angle * Math.PI) / 180;
@@ -275,17 +288,6 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
           },
         ]
       : [];
-  const rockLands: Step[][] = rocks.map((r) => [
-    {
-      op: 'cone',
-      distance: r.distance,
-      angle: r.angle,
-      radius: Math.max(0.3, r.width / 2),
-      height: Math.max(1, r.height),
-      material: 'rock',
-    },
-  ]);
-
   const land: Step[] = [
     { op: 'flat', level: round(H(groundAtEye)) },
     ...mountains,
@@ -334,7 +336,6 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
         ]
       : []),
     ...(course.length >= 2 ? [{ op: 'trench', points: course, width: 10, depth: 1, level: 0, valley: 30 }] : []),
-    ...(rockLands.length ? [{ op: 'union', how: 'sum', softness: 0, with: rockLands }] : []),
     // the ground's material: grass everywhere, rock on steep ground, snow high up (then the grass is taken off the water's edges)
     {
       op: 'replace',
@@ -414,6 +415,7 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
     config: made.config as Config,
     views: viewsOf(F),
     sources,
+    rocks: rocks.map((r) => ({ x: r.x, z: r.z, height: r.height, width: r.width, number: pathNumber(r.path) })),
     stats: `${coast.length} coast places, ${peaks.length} summits, ${controls.length} relief controls, ${rocks.length} rocks, ${course.length} river sections`,
   };
 }

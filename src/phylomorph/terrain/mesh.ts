@@ -14,6 +14,7 @@ import meadow from './meadow.glsl';
 import { MIRROR_MARGIN, MIRROR_UNIT } from './mirror.ts';
 import { note, problem } from './problems.ts';
 import resolved from './resolved.glsl';
+import { createRocks, type Rock } from './rocks.ts';
 import { coursesOf } from './route.ts';
 import { FAR_FROM, shadeRes } from './shade.ts';
 import { createSim, SIM_UNIT, type SimMaker } from './sim.ts';
@@ -135,6 +136,7 @@ export function createMesh(
   );
   const uw = locations(gl, wprog);
   const sim = makeSim(gl, textures, header({ stage: 'bake' }) + hat);
+  const rocks = createRocks(gl, textures, header({ stage: 'bake' }) + hat);
   frameBlock(gl).attach(prog, 'land');
   frameBlock(gl).attach(wprog, 'water');
   const baker = program(
@@ -431,6 +433,18 @@ export function createMesh(
       });
       gl.bindBuffer(gl.ARRAY_BUFFER, null);
       gl.bindVertexArray(null);
+      if (!intoMirror) {
+        rocks.draw(centre, skyTex, AMB);
+        shade.slice(0, NS).forEach((t, k) => {
+          gl.activeTexture(gl.TEXTURE0 + k);
+          gl.bindTexture(gl.TEXTURE_2D, t);
+        });
+        gl.activeTexture(gl.TEXTURE0);
+      }
+    },
+    /** the rocks the land stands (Terrain's x, z; metres): drawn after the land, on its ground */
+    setRocks(list: Rock[]) {
+      rocks.set(list);
     },
     /** the sea after the land, the same rings flat at its level (no depth offset: at a grazing angle it would push the far water behind the land) */
     drawWater(f: Frame, skyTex: SkyTextures) {
