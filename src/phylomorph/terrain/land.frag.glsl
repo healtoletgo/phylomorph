@@ -56,6 +56,20 @@ void main() {
   n = normalize(n);
   vec4 mt = materialAt(k, vXZ, fp, m);
   float rel = 4.0 * mt.x * mt.x * mt.x * mt.x;
+  // the land's bands finer than the level's texel, at any distance: the world holds them down to what a pixel at the maximum zoom could ask here, and this pixel filters them by its own footprint
+  // (tailAt, mesh.ts); a texel of the level is where they begin, and what they show is no longer roughness
+  {
+    float texel = EXT[k] / SRES[k];
+    if (k < NL - 1) texel = mix(texel, EXT[k + 1] / SRES[k + 1], smoothstep(0.3 * EXT[k], 0.45 * EXT[k], m));
+    if (fp < 2.0 * texel) {
+      float pxNow = length(fwidth(vP)) / max(length(vP), 1e-3);
+      float finest = min(fp, fp * PX_MAX / max(pxNow, 1e-9));
+      float dr;
+      vec3 t = tailAt(vXZ, fp, finest, texel, dr);
+      n = normalize(vec3(n.x - t.y * n.y, n.y, n.z - t.z * n.y));
+      rel = max(rel + dr, 0.0);
+    }
+  }
   vec3 cov = clamp(mt.yzw, 0.0, 1.0); cov /= max(1.0, cov.x + cov.y + cov.z);
   // a meadow is not one green: lush and dry patches of tens of metres (two greens and a straw tint), a little darker in the hollows, a fine grain of a few metres that the distance averages away
   float gf = meadowGrain(vXZ, fp);

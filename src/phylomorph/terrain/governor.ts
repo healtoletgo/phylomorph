@@ -11,17 +11,16 @@ export type Knobs = {
   fall: number;
   rays: boolean;
   aurora: number;
-  grass: number;
   detail: number;
   mirror: number;
 };
-/** the knobs terrain has: the canvas pixel ratio cap (the canvas never goes past the device's own, so `Infinity` is "the device's"), the sky's share of the canvas, the share of the rain and snow particles, the sky's light rays, the steps the aurora is marched in, the grass's density, the detail bias (a multiplier of the footprint every band of the water is filtered by, 1 as it is, more is coarser), the water's mirror as a share of the canvas's size (0 off) */
+/** the knobs terrain has: the canvas pixel ratio cap (the canvas never goes past the device's own, so `Infinity` is "the device's"), the sky's share of the canvas, the share of the rain and snow particles, the sky's light rays, the steps the aurora is marched in, the detail bias (a multiplier of the footprint every band of the water and the grass is filtered by, 1 as it is, more is coarser), the water's mirror as a share of the canvas's size (0 off) */
 export const TIERS: Knobs[] = [
-  { dpr: Infinity, sky: 0.75, fall: 1, rays: true, aurora: 32, grass: 1, detail: 1, mirror: 0.35 },
-  { dpr: 2, sky: 0.65, fall: 1, rays: true, aurora: 24, grass: 0.85, detail: 1.2, mirror: 0.35 },
-  { dpr: 1.5, sky: 0.55, fall: 1, rays: true, aurora: 16, grass: 0.7, detail: 1.4, mirror: 0.35 },
-  { dpr: 1.25, sky: 0.45, fall: 0.5, rays: false, aurora: 12, grass: 0.55, detail: 2, mirror: 0.25 },
-  { dpr: 1, sky: 0.35, fall: 0.25, rays: false, aurora: 12, grass: 0.4, detail: 3.3, mirror: 0.25 },
+  { dpr: Infinity, sky: 0.75, fall: 1, rays: true, aurora: 32, detail: 1, mirror: 0.35 },
+  { dpr: 2, sky: 0.65, fall: 1, rays: true, aurora: 24, detail: 1.2, mirror: 0.35 },
+  { dpr: 1.5, sky: 0.55, fall: 1, rays: true, aurora: 16, detail: 1.4, mirror: 0.35 },
+  { dpr: 1.25, sky: 0.45, fall: 0.5, rays: false, aurora: 12, detail: 2, mirror: 0.25 },
+  { dpr: 1, sky: 0.35, fall: 0.25, rays: false, aurora: 12, detail: 3.3, mirror: 0.25 },
 ];
 /** the tier that was tier 0 before the two sharper ones were added: pictures that must not change (terrain-same) pin it */
 export const REFERENCE_TIER = 2;

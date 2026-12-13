@@ -1,7 +1,7 @@
 // Landfall: the V8 coast, written in Form Language 0.2, drawn through Terrain (design: meta/design/landfall.md). The page: the eye is fixed at V8's (1.65 m above the ground), drag to look, wheel or pinch
 // for the field of view. The drawer: Source (the scene's text, editable), Forms (the part tree), Views (where the eye turns), About (messages, Copy report).
 import { createCompass } from '../terrain/compass.ts';
-import { WIDEST } from '../terrain/config.ts';
+import { MAX_ZOOM, WIDEST } from '../terrain/config.ts';
 import { tween } from '../terrain/instrument.ts';
 import { easeOutCubic } from '../terrain/math.ts';
 import { notice } from '../terrain/notice.ts';
@@ -320,7 +320,7 @@ const look = (v: Partial<typeof view>) => {
   if (bad(v, 'the view')) return view;
   view = { ...view, ...v };
   view.pitch = Math.min(89, Math.max(-89, view.pitch));
-  view.zoom = Math.min(widest(), Math.max(4, view.zoom));
+  view.zoom = Math.min(widest(), Math.max(MAX_ZOOM, view.zoom));
   r.setView({ yaw: view.yaw, pitch: view.pitch, fov: fovAt(view.zoom) });
   instruments();
   return view;
@@ -358,7 +358,7 @@ const strip = createTimeStrip({
 const tilt = createTilt({
   pitch: () => view.pitch,
   fov: () => fovAt(view.zoom),
-  range: () => [fovAt(4), fovAt(widest())],
+  range: () => [fovAt(MAX_ZOOM), fovAt(widest())],
   hour: () => WHEN.time,
   set: (pitch, fov) => look({ pitch, zoom: zoomFor(fov) }),
   points: () => [],

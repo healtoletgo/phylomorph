@@ -13,7 +13,6 @@ export type State = {
     sky: number;
     fall: number;
     rays: boolean;
-    grass: number;
   };
   frames: number;
   busyMs: number;
@@ -238,6 +237,8 @@ export function createRenderer(
     }));
     const named = places.find((p) => p.label === at.name);
     eye = [at.x, named ? named.y : stand(stops.length), at.z];
+    const compiled = compileLand(land);
+    mesh.setTail(compiled.fine.frag, compiled.uniforms);
     mesh.bake([at.x, at.z]);
     rebake();
   };
@@ -310,7 +311,7 @@ export function createRenderer(
     mesh.setFlow(last?.flow ?? 0, last?.land ?? []);
     mesh.setSurge(last?.surge ?? 0, last?.seed ?? 0);
     if (seaShows && !above) passes.time('sim', () => mesh.simulate(t, 1 / gov.knobs.detail, simFocus())); // the water's surface, to this clock (its own targets: before the frame's is bound)
-    const gs = grassOn ? grass.ease(gov.knobs.grass, t) : 0;
+    const gs = grassOn ? grass.ease(1, t) : 0;
     mesh.setGrass(gs);
     // the water's mirror: the land from the eye's image below the sea, where the sea shows and the eye is above it
     let share = 0;
@@ -333,7 +334,8 @@ export function createRenderer(
       mesh.drawLand(frame, sky);
     });
     passes.time('water', () => mesh.drawWater(frame, sky));
-    if (grassOn) passes.time('grass', () => grass.draw(mesh.centre, gs, frame, sky.ambient, sky.cube));
+    if (grassOn)
+      passes.time('grass', () => grass.draw(mesh.centre, gs, gov.knobs.detail, frame, sky.ambient, sky.cube));
     passes.time('fall', () => fall.draw(frame));
     if (overlay.on)
       passes.time('overlay', () =>

@@ -1,6 +1,7 @@
 // The land's mesh: log-polar rings round the eye out to a fixed radius, the angular density halving in bands as the rings widen.
 // Nothing is stored per vertex: the vertex shader places each from its index and reads its height from the level stack.
 
+import { MAX_PX_ANGLE } from './config.ts';
 import footprint from './footprint.glsl';
 import { FRAME_GLSL, type Frame, frameBlock, R_MAX } from './frame.ts';
 import { locations, program } from './gl.ts';
@@ -80,6 +81,21 @@ precision highp float; precision highp int; precision highp sampler2D; precision
 ${FRAME_GLSL}${defs}`;
 };
 
+/** the tail's code and the one function the land's fragment calls: the height the tail adds at xz, and its slope, as a pixel `pix` metres wide shows it; the bands are those finer than `texel` (the level's own) down to the finest a pixel at MAX_ZOOM could ask of this place, (`finest`: the footprint of a pixel at MAX_ZOOM here), and `dRough` is what they change in the relief's roughness */
+const tailAtOf = (glsl: string) => `${glsl}
+vec3 tailAt(vec2 xz, float pix, float finest, float texel, out float dRough) {
+  tFine = finest; tAbove = texel; gPix = pix; gMax = 10;
+  gXZ = xz; gRoughness = 0.0; gPixRough = 0.0;
+  float h0 = land(xz);
+  dRough = gRoughness + gPixRough; // the pixel's own filter: what it hides of the shown bands is roughness again (noise.glsl)
+  gXZ = vec2(1e30);
+  float e = max(pix, finest) * 0.7;
+  gMax = 10; float hx = land(xz + vec2(e, 0.0));
+  gMax = 10; float hz = land(xz + vec2(0.0, e));
+  return vec3(h0, (hx - h0) / e, (hz - h0) / e);
+}
+`;
+
 /** what the land and sea read of the sky's textures */
 export type SkyTextures = {
   ambient: WebGLTexture;
@@ -127,12 +143,17 @@ export function createMesh(
   });
   const tris = idx.length / 3;
   let drawn = tris; // the triangles of the last land draw
-  const prog = program(
-    gl,
-    header({ stage: 'vertex' }) + hat + vert,
-    header({ stage: 'fragment' }) + haze + resolved + footprint + wind + meadow + frag,
-    'land',
-  );
+  // the land's program: its fragment adds the land's compiled bands finer than the level's texel (the tail, land.ts), whatever the distance; with no land yet (or none with a tail) a stub
+  const NO_TAIL =
+    'vec3 tailAt(vec2 xz, float pix, float finest, float texel, out float dRough) { dRough = 0.0; return vec3(0.0); }\n';
+  const landProgram = (tail: string) =>
+    program(
+      gl,
+      header({ stage: 'vertex' }) + hat + vert,
+      `${header({ stage: 'fragment' })}#define PX_MAX ${MAX_PX_ANGLE}\n${haze}${resolved}${footprint}${wind}${meadow}${tail || NO_TAIL}${frag}`,
+      'land',
+    );
+  let prog = landProgram('');
   const wprog = program(
     gl,
     header({ stage: 'vertex', water: true }) + hat + resolved + wind + waves + simPolar + vert,
@@ -161,7 +182,7 @@ export function createMesh(
     'bake',
     ['bH', 'bW'],
   );
-  const u = locations(gl, prog);
+  let u = locations(gl, prog);
   const ub = locations(gl, baker);
   const verts = bands.map((b) => (b.nb + 3) * b.n);
   const offs = verts.map((_, i) => verts.slice(0, i).reduce((x, y) => x + y, 0) * 4); // bytes
@@ -280,14 +301,18 @@ export function createMesh(
   gl.useProgram(baker);
   gl.uniform1iv(ub('uL[0]'), UNITS);
   gl.uniform1f(ub('uRmax'), R_MAX);
-  gl.useProgram(prog);
-  gl.uniform1iv(u('uS[0]'), UNITS.slice(0, NS));
-  gl.uniform1i(u('uF'), FAR);
-  gl.uniform1i(u('uM'), MATERIAL);
-  gl.uniform1i(u('uAmb'), AMB);
-  gl.uniform1i(u('uCube'), CUBE);
-  gl.uniform1i(u('uShadow'), SHADOW_UNIT);
-  gl.uniform1f(u('uRmax'), R_MAX);
+  const landStatic = () => {
+    gl.useProgram(prog);
+    gl.uniform1iv(u('uS[0]'), UNITS.slice(0, NS));
+    gl.uniform1i(u('uF'), FAR);
+    gl.uniform1i(u('uM'), MATERIAL);
+    gl.uniform1i(u('uAmb'), AMB);
+    gl.uniform1i(u('uCube'), CUBE);
+    gl.uniform1i(u('uShadow'), SHADOW_UNIT);
+    gl.uniform1f(u('uRmax'), R_MAX);
+  };
+  landStatic();
+  let tailText = '';
   gl.useProgram(wprog);
   gl.uniform1i(uw('uAmb'), AMB);
   gl.uniform1i(uw('uCube'), CUBE);
@@ -310,6 +335,20 @@ export function createMesh(
   let courseWarned = false;
   return {
     tris,
+    /** a new land's tail (Compiled.fine.frag): the land's fragment is made again with it, and its uniforms set (they are the land's own numbers, the same the levels' passes read) */
+    setTail(tail: { glsl: string; names: string[] }, uniforms: [string, number[]][]) {
+      if (tail.glsl !== tailText) {
+        const next = landProgram(tail.glsl ? tailAtOf(tail.glsl) : '');
+        gl.deleteProgram(prog);
+        prog = next;
+        u = locations(gl, prog);
+        frameBlock(gl).attach(prog, 'land');
+        landStatic();
+        tailText = tail.glsl;
+      }
+      gl.useProgram(prog);
+      for (const [n, v] of uniforms) if (tail.names.includes(n)) gl.uniform1fv(u(n), v);
+    },
     /** the rings' and the levels' centre */
     get centre(): [number, number] {
       return centre;
@@ -434,6 +473,7 @@ export function createMesh(
       gl.uniform2f(u('uOrg'), centre[0], centre[1]);
       gl.uniform3fv(u('uMats[0]'), materialColours());
       gl.uniform1f(u('uGrassS'), grassS);
+      gl.uniform1f(u('uGrassDetail'), detailS);
       gl.activeTexture(gl.TEXTURE0 + AMB);
       gl.bindTexture(gl.TEXTURE_2D, skyTex.ambient);
       gl.activeTexture(gl.TEXTURE0 + CUBE);

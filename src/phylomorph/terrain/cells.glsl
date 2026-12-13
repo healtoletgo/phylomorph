@@ -59,15 +59,18 @@ float cellsRoughness(float fine) {
 float cellsOctaves(vec2 uv, float fine, float coarse) {
   float mode = uV[0], scale = uV[1], jit = uV[2], sharp = uV[3], gain = uV[7];
   int oct = int(uV[6]);
-  float sum = 0.0, amp = 1.0;
+  float sum = 0.0, amp = 1.0, extra = 0.0;
   for (int o = 0; o < 8; o++) {
     if (o >= oct) break;
     float size = scale / exp2(float(o));
     if (resolved(size, fine) < 1.0) break;
+    float w = resolved(size, gPix); // the pixel's own filter (gPix, 0 in a bake), as in noise.glsl
+    if (w <= 0.0) { amp *= gain; continue; }
+    if (w < 1.0 && (coarse <= 0.0 || resolved(size, coarse) < 1.0)) { float sl = ROUGHNESS_K * uV[5] * amp / size; dropped(extra, sl * sl, w); }
     vec2 sh = vec2(uSeed * 13.7, uSeed * 5.3) + float(o) * vec2(31.7, 17.3);
     if ((coarse <= 0.0 || resolved(size, coarse) < 1.0) && gMax > 0) {
       gMax--;
-      sum += amp * cellsOne(uv / size + sh, mode, jit, sharp, fine / size);
+      sum += w * amp * cellsOne(uv / size + sh, mode, jit, sharp, fine / size);
     } else if (mode > 3.5 && coarse > 0.0 && gUp.z > 0.0 && size < 64.0 * coarse && gMax > 0) {
       // blocks have edges and grooves far finer than the cell, and the level above holds this octave smoothed by its interpolation: add the exact function less that interpolation
       // (the exact function at the level above's texel centres round the sample, blended by the weights that level is read with), so this level carries the edges it can show
@@ -80,11 +83,12 @@ float cellsOctaves(vec2 uv, float fine, float coarse) {
         vec2 at = gUp.xy + (c + 0.5 - 0.5 * gUp.w) * (gUp.z / gUp.w);
         interp += wx[k] * wy[j] * cellsOne(at / size + sh, mode, jit, sharp, fine / size);
       }
-      sum += amp * (cellsOne(uv / size + sh, mode, jit, sharp, fine / size) - interp);
+      sum += w * amp * (cellsOne(uv / size + sh, mode, jit, sharp, fine / size) - interp);
     }
     amp *= gain;
   }
   gRough = cellsRoughness(fine);
+  gPixRough += extra;
   return sum * uV[5]; // metres: uV[5] is height
 }
 void mainImage(out vec4 fragColor, in vec2 fragCoord) {

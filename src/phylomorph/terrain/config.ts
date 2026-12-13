@@ -44,6 +44,10 @@ export function seeded(land: Land, seed: number): Land {
   return land.map(step);
 }
 export type View = { yaw: number; pitch: number; fov: number };
+/** the most the view may zoom in: degrees across the window's shorter side (the zoom's own unit, zoom.ts), decided 2026-12-13 as 5 degrees. Zoom computes nothing: the world is made so that it is right at this zoom, and a pixel at a lesser zoom only filters it (meta/design/engine-audit.md, Decided) */
+export const MAX_ZOOM = 5;
+/** the finest angle a pixel may span, radians: MAX_ZOOM's degrees over a reference 1000 pixels of the shorter side (a device with more pixels filters finer than the world holds, a device with fewer has them coarser). The world's detail at distance r is `r * MAX_PX_ANGLE` */
+export const MAX_PX_ANGLE = (2 * Math.tan((MAX_ZOOM * Math.PI) / 360)) / 1000;
 /** the widest the screen's wider side may span, degrees: past it a flat picture of a round world stretches at the edges (the fish eye) */
 export const WIDEST = 70;
 /** the widest view a screen of this `aspect` (width over height) allows, as the view's fov (its height, degrees) */

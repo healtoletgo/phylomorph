@@ -56,26 +56,31 @@ float noiseOctaves(vec2 uv, float fine, float coarse) {
   int sd = int(uSeed) * 10;
   vec2 p = uv / scale + vec2(uSeed * 17.31, uSeed * 9.17);
   if (warp > 0.0) p += warp * 1.2 * vec2(noiseD(p * 0.6 + 3.1, 97, true).x, noiseD(p * 0.6 - 5.7, 98, true).x);
-  float sum = 0.0, amp = 1.0, wt = 1.0;
+  float sum = 0.0, amp = 1.0, wt = 1.0, extra = 0.0;
   vec2 s = vec2(0.0);
   for (int o = 0; o < 10; o++) {
     if (o >= oct) break;
     float size = scale / exp2(float(o));
     if (resolved(size, fine) < 1.0) break; // an octave not whole at this footprint (finer than two of them) is left out, not aliased
     bool shown = coarse <= 0.0 || resolved(size, coarse) < 1.0;
+    // the pixel's own filter (gPix, 0 in a bake): an octave shows by the share its footprint resolves, and what it hides is roughness (the world is the same at every zoom; a pixel averages it)
+    float w = resolved(size, gPix);
+    if (shown && w <= 0.0) shown = false;
     if (shown) { if (gMax <= 0) shown = false; else gMax--; } // a fragment adds at most gMax octaves
+    if (shown && w < 1.0) { float sl = ROUGHNESS_K * uV[8] * amp / size; dropped(extra, sl * sl, w); }
     if (shown || damping > 0.0 || peaks > 0.0) {
       vec3 n = noiseD(p, sd + o, grad);
       s += n.yz;
       float r = 1.0 - abs(n.x);
       r *= r;
-      if (shown) sum += mix(n.x, r, ridge) * amp * mix(1.0, wt, peaks) / (1.0 + damping * dot(s, s));
+      if (shown) sum += w * mix(n.x, r, ridge) * amp * mix(1.0, wt, peaks) / (1.0 + damping * dot(s, s));
       wt = clamp(r * 2.0, 0.0, 1.0);
     }
     amp *= gain;
     p = nrot(p);
   }
   gRough = noiseRoughness(fine);
+  gPixRough += extra;
   return sum;
 }
 float noiseLand(vec2 uv) { return noiseOctaves(uv, footprint, 0.0); }

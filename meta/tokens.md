@@ -264,3 +264,4 @@
 | 2026-12-13 | builder | Engine round 1 (e6d0288): one footprint(), one resolved(), water's distance cuts gone, terrain/sim.ts deleted, cost draws Landfall (desktop 56 ms, phone 42 ms GPU, per-draw sum) | 160,234 | 57 calls |
 | 2026-12-13 | builder | Engine round 2 (fe175a8): the seam reads values, not names; sea height once; not-drawn warnings | 134,434 | 45 calls |
 | 2026-12-13 | builder | Engine round 3 (4680277): band filter and roughness in one helper (dropped), one detail bias; cost unchanged within noise | 111,125 | 34 calls |
+| 2026-12-13 | builder | Speed check (4ca7ca4): Landfall is ~10-11 ms a frame; the per-draw query sum (54 ms) split the tiled MSAA pass; cost now times by read-back | 66,443 | 22 calls |

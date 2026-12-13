@@ -69,7 +69,7 @@ export type Compiled = {
   /** each blur and ball (the step, its metres): a level whose texel is wider widens it to the texel */
   scales: Scale[];
   /** the fine levels' program: `land(xz)` is the land's tail, its octaves a sample `footprint` wide shows and one `footprintAbove` wide did not; `names` the land's uniforms it declares */
-  fine: { glsl: string; names: string[] };
+  fine: { glsl: string; names: string[]; frag: { glsl: string; names: string[] } };
   /** the land says a material somewhere: its passes carry the coverage (a rock and a snow share, in zw of each baked texture) and the final pass writes it */
   material: boolean;
 };
@@ -95,7 +95,7 @@ export const PRELUDE = `${resolved}// relief: the slope variance (m/m squared) t
 // a source sets gRough for its own evaluation; gMax is how many octaves of a band a fragment may add (the governor's)
 const float ROUGHNESS_K = 1.5;
 float gWater = 0.0; // the water's level above the sea at gXZ (a trench's river; 0 over the sea): what the levels bake as the water channel
-float gRoughness = 0.0, gRough = 0.0; vec2 gXZ = vec2(1e30); int gMax = 1000000;
+float gRoughness = 0.0, gRough = 0.0, gPix = 0.0, gPixRough = 0.0; vec2 gXZ = vec2(1e30); int gMax = 1000000;
 // the level above's grid in a fine level (origin x, z; extent; texels a side), as that level is read (Catmull-Rom, weights crWeights); z 0 where there is none
 vec4 gUp = vec4(0.0);
 vec4 crWeights(float f) { float f2 = f * f, f3 = f2 * f; return vec4(-0.5 * f3 + f2 - 0.5 * f, 1.5 * f3 - 2.5 * f2 + 1.0, -1.5 * f3 + 2.0 * f2 + 0.5 * f, 0.5 * f3 - 0.5 * f2); }
@@ -742,7 +742,7 @@ ${mat ? `  if (xz == gMP && ${u}[1] > 0.0) gMat.z *= smoothstep(hw + ${u}[1], hw
         (st.with ?? []).forEach((other, i) => {
           const f = landFn(other);
           const how = st.how;
-          if (depth === 1 && k >= tailFrom && how === 'sum') tailPieces.push({ f });
+          if (depth === 1 && how === 'sum') tailPieces.push({ f }); // a sum of a noise or cells under masks, wherever it stands in the land: what the level cannot show of it is a band added at the pixel (later steps, pins and trenches, shape the stored level, not this detail)
           const chooses = how === 'min' || how === 'max' || how === undefined; // the soft winner's share of the other land is the weight of its material
           if (mat && chooses) {
             const sign = how === 'min' ? '-' : '+';
@@ -849,10 +849,12 @@ ${mat ? `  if (xz == gMP && ${u}[1] > 0.0) gMat.z *= smoothstep(hw + ${u}[1], hw
   const top = landFn(land);
   const last = bake(top);
   /** the fine levels' program: the tail's pieces (each a noise or cells under masks) with the source's octaves chosen by the footprint and the one above, and only the functions they reach */
-  const finePass = (): { glsl: string; names: string[] } => {
+  const finePass = (forFrag = false): { glsl: string; names: string[] } => {
     const tail = tailPieces
       .map((t) => ({ ...t, n: bandable.get(t.f) }))
-      .filter((t): t is { f: string; test?: string; n: number } => t.n !== undefined);
+      .filter(
+        (t): t is { f: string; test?: string; n: number } => t.n !== undefined && !(forFrag && t.test !== undefined),
+      ); // the fragment has no height to read a test from: a masked piece is only in the baked levels
     const own = new Set(tail.map((t) => t.n));
     const opOfN = (n: number) => noises.find((y) => y.n === n)?.op;
     const bandOf = (n: number) =>
@@ -903,7 +905,7 @@ ${mat ? `  if (xz == gMP && ${u}[1] > 0.0) gMat.z *= smoothstep(hw + ${u}[1], hw
       .map((n) => `uniform float u_${n}[${uniforms.find(([nm]) => nm === `u_${n}`)?.[1].length ?? 16}];`)
       .join('\n');
     const m = (v: number) => Number(v.toPrecision(3));
-    for (const t of tail) {
+    for (const t of forFrag ? [] : tail) {
       const x = noises.find((y) => y.n === t.n);
       if (x)
         note(
@@ -912,11 +914,17 @@ ${mat ? `  if (xz == gMP && ${u}[1] > 0.0) gMat.z *= smoothstep(hw + ${u}[1], hw
             : `tail: the ${x.op} of seed ${x.seed} (${m(x.scale)} m down to ${m(x.finest)} m) is the land's last step summed under a mask: the levels finer than ${m(texel)} m add the octaves the level above could not show (sizes under ${m(2 * texel)} m)`,
         );
     }
-    for (const x of noises)
+    for (const x of forFrag ? [] : noises)
       if (!own.has(x.n) && x.finest < 2 * texel)
         note(
           `the ${x.op} of seed ${x.seed} makes sizes down to ${Number(x.finest.toPrecision(3))} m, but it is not in the land's tail (a sum of ${x.op} under a mask or a test as the last steps): below ${Number((2 * texel).toPrecision(3))} m it is not drawn`,
         );
+    if (forFrag)
+      return {
+        // the land's fragment reads its own footprint(); the tail's two widths are plain globals there (set by tailAt), the shared helpers are the page's own
+        glsl: `${prelude.replace(resolved, '')}float tFine = 0.0, tAbove = 0.0;\n${decl}\n${code.replace(/\bfootprintAbove\b/g, 'tAbove').replace(/\bfootprint\b(?!\()/g, 'tFine')}`,
+        names: used.map((n) => `u_${n}`),
+      };
     return {
       glsl: `${prelude}uniform float footprint, footprintAbove;\n${tests.length ? 'float prevAt(vec2 xz);\n' : ''}${decl}\n${code}`,
       names: used.map((n) => `u_${n}`),
@@ -976,5 +984,15 @@ float T_${r}(vec2 xz) { vec2 t = texture(t_${r}, (xz - uTF.xy) / uTF.z + 0.5).xy
       uniforms: m.nuni,
     };
   });
-  return { passes, uniforms, notes, reach, scatters, beds: bedTextures, scales, fine: finePass(), material: mat };
+  return {
+    passes,
+    uniforms,
+    notes,
+    reach,
+    scatters,
+    beds: bedTextures,
+    scales,
+    fine: { ...finePass(), frag: finePass(true) },
+    material: mat,
+  };
 }

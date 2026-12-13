@@ -11,6 +11,7 @@ import landVert from './land.vert.glsl';
 import { LEVELS } from './levels.ts';
 import { materialColours } from './materials.ts';
 import meadow from './meadow.glsl';
+import resolved from './resolved.glsl';
 import { SHADOW_UNIT } from './sky/shadow.ts';
 import wind from './wind.glsl';
 
@@ -29,17 +30,27 @@ const RINGS: { end: number; segs: number }[] = [
   { end: 24, segs: 1 },
   { end: 48, segs: 1 },
   { end: 64, segs: 1 },
+  { end: 128, segs: 1 },
+  { end: 256, segs: 1 },
+  { end: 512, segs: 1 },
+  { end: 1024, segs: 1 },
 ]; // where each ring's blades have gone out (metres, at the knob's top), and a blade's segments (two triangles each, the tip's one: 2 * segments - 1 a blade): the far ones are drawn as simply, a thin triangle
 // where each ring's blades have gone out (metres, at the knob's top)
 const MARGIN = 0.2; // radians added to each side of the view's angle on the ground
 const D0 = 195; // blades a square metre at the first density, at the knob's top (5 a cell of 0.16 m); near the eye grassDensity (meadow.glsl) makes it 2.2 times that for the thin blades, 2.4 times thinner than the stout ones before
-const share = (d: number) => 1 / (1 + d / 3); // the part of meadowShare without the knob and the reach
+const PX_REF = 0.00104; // meadow.glsl's
+const share = (d: number, px: number, detail: number) => {
+  const f = d * px * detail;
+  return 1 / (1 + Math.max(0, f - 6 * PX_REF) / (5 * PX_REF)); // meadowShare without the blades' reach
+};
 const dens = (d: number) => 1 + 2.2 * (1 - smooth(2.5, 8, d)); // meadow.glsl's grassDensity
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
-const reach = (s: number) => 64 * (0.5 + 0.5 * s);
+/** the farthest a blade shows (metres): where `resolved(BLADE_REACH, footprint)` is zero (meadow.glsl), the footprint the distance times the pixel's angle `px` times the governor's `detail`; only the rings the view's wedge needs at the current zoom are drawn, each blade the same blade at every zoom (its cell and number are the world's) */
+const BLADE_REACH = 0.066;
+const reach = (px: number, detail: number) => BLADE_REACH / Math.max(1e-6, px * detail);
 
 /** the ground's angles (radians, from north through east, as the yaw) the view sees: [low, high], or null when it sees all round (looking down or up) */
 function wedge(f: Frame): [number, number] | null {
@@ -80,7 +91,7 @@ export function createGrass(
 ) {
   const p = program(
     gl,
-    `${bakeHeader}#define NOMAIN\n${hat}${landVert}${wind}${meadow}${vert}`,
+    `${bakeHeader}#define NOMAIN\n${hat}${landVert}${wind}${resolved}${meadow}${vert}`,
     `#version 300 es\nprecision highp float; precision highp int; precision highp sampler2D;\n${FRAME_GLSL}${haze}\n${frag}`,
     'grass',
   );
@@ -125,7 +136,7 @@ export function createGrass(
       return Math.abs(eased - knob) < 0.002 ? knob : eased;
     },
     /** the blades into the frame that is bound, over the land's depth; `s` (0..1) is the knob as drawn, `centre` the levels' centre */
-    draw(centre: [number, number], s: number, f: Frame, ambient: WebGLTexture, cube: WebGLTexture) {
+    draw(centre: [number, number], s: number, detail: number, f: Frame, ambient: WebGLTexture, cube: WebGLTexture) {
       this.invocations = 0;
       if (s <= 0.001) return;
       gl.useProgram(p);
@@ -149,6 +160,7 @@ export function createGrass(
       gl.uniform3fv(u('uGrass'), materialColours().slice(9, 12));
       gl.uniform2f(u('uOrg'), centre[0], centre[1]);
       gl.uniform1f(u('uGrassS'), s);
+      gl.uniform1f(u('uGrassDetail'), detail);
       const ex = f.eye[0];
       const ez = f.eye[2];
       const w = wedge(f);
@@ -156,7 +168,7 @@ export function createGrass(
         const mid = 0.5 * (w[0] + w[1]);
         gl.uniform3f(u('uWedge'), Math.sin(mid), -Math.cos(mid), Math.cos(0.5 * (w[1] - w[0])));
       } else gl.uniform3f(u('uWedge'), 0, 0, -2);
-      const R = reach(s);
+      const R = reach(f.px, detail);
       let before = 0; // the end of the ring before
       for (const [k, ring] of RINGS.entries()) {
         const near = 0.8 * before;
@@ -164,7 +176,7 @@ export function createGrass(
         const far = Math.min(ring.end, R);
         const cell = CELL0 * 2 ** k;
         // the blades a cell: the share at the ring's near end, over the cell's area, at the knob
-        const nb = Math.max(1, Math.ceil(D0 * dens(near) * share(near) * cell * cell * s));
+        const nb = Math.max(1, Math.ceil(D0 * dens(near) * share(near, f.px, detail) * cell * cell * s));
         // the block of the ring's cells that holds the wedge out to its far end (the polygon's box)
         let x0 = ex;
         let x1 = ex;
