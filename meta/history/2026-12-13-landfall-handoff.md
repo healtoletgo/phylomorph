@@ -63,6 +63,17 @@ Read this first, then `meta/design/landfall.md` (the design, with Orin's review)
 - **The fix is the deferred rule:** the river's level must come from the ground (Shawn: "depth relative to the river bottom"). Options are put to Shawn in the session's last message.
 - **Also live:** the retired-demo bar on every old page (`retired()` in scripts/phylomorph.ts); path beds retired (migrate v11 drops a bed with a note); `__when`, `__sky` and `__tier` hooks; the moon's dark side shows the sky.
 
+## Last, 2026-12-13: the river level from the ground (6acdcc5)
+
+- **Shawn chose option 1.** Each section's level is the land's height before the trench, as a running minimum down the course, baked once per land compile over a fixed frame (2048², or 1024² on touch). It is written into the trench texture's level channel. The ribbon, iWave and `__world().river` read it, and `sim.river()` is gone.
+- **River valley:** the river sits in its bed, and the floating sheet is gone.
+- **Open, next:**
+  1. **River mouth:** a rounded patch of ribbon remains over the sea. Its last vertices sit 0.1–0.8 m above the sea. Discard the ribbon where the land under it is below the sea. The pre-trench bake over the course is already a height texture, so the ribbon can read it.
+  2. **Bed accuracy:** at vertices 185–210 the land is 1–2.5 m under the bed (the 3×3 minimum at 2048²). Read the land exactly at each vertex, not on the texel grid.
+  3. **Shawn's phone view:** the river is a faint line on a dark hill at dawn. Check it there.
+  4. **`pin`** reads eye-centred levels (Orin): the same latent flaw. Move it to the fixed-frame pass.
+  5. **Terrain's "Meadow with the river":** not compared after this change.
+
 ## Open, in order
 
 Live since the first draft of this handoff:
