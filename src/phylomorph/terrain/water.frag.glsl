@@ -253,6 +253,21 @@ void main() {
     below = mix(bedLit * exp(-wa * path) + deepCol * (1.0 - exp(-(wa + bb) * path)), deepCol, smoothstep(2.0, 6.5, depth));
   }
   vec3 lin = mix(below, mir, fres);
+  // foam, the finest band: where the simulated band is stirred (its slope) and where the flow is fast (rapids, the mouth's plume). Its cover `c` is the share of the surface white; the lace is
+  // a noise cut at that cover, drawn as far as the footprint resolves its 0.3 m, and what a pixel cannot resolve is the cover itself (the mean whiteness), so it never shimmers
+  {
+    float r0 = 0.0;
+    vec2 gb = waterBand(xz, fp, r0) / max(resolved(0.2, fp), 1e-3); // (the band's own slope, whatever the pixel shows of it)
+    float stir = smoothstep(0.12, 0.5, length(gb)) + 0.6 * smoothstep(0.9, 2.2, length(gFlow));
+    float c = clamp(stir, 0.0, 1.0) * 0.55 * smoothstep(0.0, 0.05, depth);
+    if (c > 0.0) {
+      float w = resolved(0.3, fp);
+      float lace = vnoiseW(R1 * xz * 3.3 + gFlow * t * -0.5) * 0.65 + vnoiseW(R2 * xz * 9.0 + gFlow * t * -0.5) * 0.35;
+      float shown = smoothstep(1.0 - c - 0.12, 1.0 - c + 0.12, lace);
+      float foam = mix(c, shown, w) * 0.8;
+      lin = mix(lin, vec3(0.8) * (eSun * 0.5 + skyAmb * 0.9), foam);
+    }
+  }
   lin = weathered(lin, vP, texelFetch(uAmb, ivec2(0, 0), 0).rgb * FLASH * flashOf() * 0.3); // a flash lights the water
   o = vec4(pow(lin, vec3(1.0 / 2.2)), 1.0);
 }
