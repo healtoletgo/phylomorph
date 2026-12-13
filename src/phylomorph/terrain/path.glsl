@@ -1,7 +1,7 @@
 // path.glsl: our own. A path of land: `height` (m) along a smooth curve through the placed points, falling (smoothly) to 0 at `radius` (m) from it. The curve is centripetal Catmull-Rom through every point;
 // the fall takes `falloff` of the radius, as an island's (1: all of it; less: a flat top, then the fall). It wanders sideways by `amplitude` (m), in bends `scale` (m) long, weighted to 0 at every
-// point and largest midway between them. Uniforms uV, in params order: the number of points, radius, scale, amplitude, height, falloff; the seed at 10; the points (x, z in m) from 16 on, two each (up to 8: the array is 32 long). A found course (uV[11] = 1) is a polyline of up to 64 points (the array 144 long), straight between them.
-vec2 pathPoint(int i) { return vec2(uV[16 + 2 * i], uV[17 + 2 * i]); }
+// point and largest midway between them. Uniforms uV, in params order: the number of points, radius, scale, amplitude, height, falloff; the seed at 10; the points are a texture (BEDS, one row, one texel a point: x, z in m; as many as there are, up to POINT_LIMIT). A found course (uV[11] = 1) is a polyline of up to 64 points, straight between them.
+vec2 pathPoint(int i) { return texelFetch(BEDS, ivec2(i, 0), 0).xy; }
 // the curve between p1 and p2 at u (0..1), its neighbours p0 and p3 (Barry and Goldman's form of the centripetal spline)
 vec2 pathCurve(vec2 p0, vec2 p1, vec2 p2, vec2 p3, float u) {
   float t1 = sqrt(max(length(p1 - p0), 1e-3)), t2 = t1 + sqrt(max(length(p2 - p1), 1e-3)), t3 = t2 + sqrt(max(length(p3 - p2), 1e-3));
@@ -28,7 +28,7 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
   }
   float best = 1e9, along = 0.0;
   vec2 prev = pathPoint(0);
-  for (int i = 0; i < 7; i++) {
+  for (int i = 0; i < POINT_LIMIT; i++) {
     if (i >= n - 1) break;
     vec2 p1 = pathPoint(i), p2 = pathPoint(i + 1);
     vec2 p0 = i > 0 ? pathPoint(i - 1) : 2.0 * p1 - p2, p3 = i + 2 < n ? pathPoint(i + 2) : 2.0 * p2 - p1;

@@ -3,9 +3,9 @@
 // re-uploads and never recompiles. The sources are the first terrain page's own step files, each copy renamed per instance (functions, uniforms) by this file.
 
 import cells from './cells.glsl';
-import { COAST_PLACES, coastOf, SEA_DEFAULTS } from './coast.ts';
+import { coastOf, SEA_DEFAULTS } from './coast.ts';
 import cone from './cone.glsl';
-import { BED_VERTS, type Bed, bedsOf, MAX_BEDS } from './course.ts';
+import { BED_VERTS, type Bed, bedsOf, MAX_BEDS, sampleCourse, xzOf } from './course.ts';
 import flat from './flat.glsl';
 import island from './island.glsl';
 import {
@@ -33,9 +33,10 @@ import path from './path.glsl';
 import pathbeds from './pathbeds.glsl';
 import pathcourses from './pathcourses.glsl';
 import resolved from './resolved.glsl';
-import { MAX_ROUTE, ROUTES, routeKey } from './route.ts';
+import { ROUTES, routeKey } from './route.ts';
 import { bin, centres, SCATTER_CAP, type Scatter, VARIANTS } from './scatter.ts';
 import sea from './sea.glsl';
+import sector from './sector.glsl';
 
 /** uniforms: how many of the land's uniforms (from the first) this pass declares, and so is given */
 export type Pass = {
@@ -67,8 +68,10 @@ export type Compiled = {
 export type Scale = { op: string; m: number };
 /** how many copies the scatter's shader reads for one point (its loop's end) */
 const MAX_COPIES_READ = 4096;
-/** the most places a path holds (its uniform array is 2 x this + 16 long) */
-const MAX_POINTS = 8;
+/** the most places a course of a path of plain courses holds (a block of uniforms each); a path, a pin and a trench hold as many as they are given, in a texture */
+const MAX_COURSE_POINTS = 8;
+/** the longest list of places a shader loop will read (the loop's bound; the texture is as wide as the list) */
+export const POINT_LIMIT = 4096;
 
 /** the material's side of the prelude, only for a land that names a material (the others compile to exactly what they did): gMat is the coverage (rock, snow, grass) of the land being evaluated at gMP; every write is where xz == gMP, as the relief's are where xz == gXZ */
 export const MAT_PRELUDE = `vec3 gMat = vec3(0.0); vec2 gMP = vec2(1e30);
@@ -78,7 +81,7 @@ const usesMaterial = (land: Land): boolean =>
 
 /** how many straight pieces a path's span between two places is drawn in (Terrain's 10; the water lab asks for finer, so its bends are smooth) */
 let pathPieces = 10;
-const SOURCES: Record<string, string> = { cells, cone, flat, island, noise, path, pathbeds, pathcourses, sea };
+const SOURCES: Record<string, string> = { cells, cone, flat, island, noise, path, pathbeds, pathcourses, sea, sector };
 // what the shared pieces of a step file read (the page's own prelude, as constants: a bake is over metres, its footprint is one texel of them)
 export const PRELUDE = `${resolved}// relief: the slope variance (m/m squared) the octaves a sample leaves out stand for. gRelief gathers it over one place (gXZ, the place being baked: a tap at another place adds none);
 // a source sets gR for its own evaluation; gMax is how many octaves of a band a fragment may add (the governor's)
@@ -122,6 +125,7 @@ function instance(op: string, n: number): string {
   const text = SOURCES[op] ?? '';
   let out = text
     .replaceAll('PATH_PIECES', String(pathPieces))
+    .replaceAll('POINT_LIMIT', String(POINT_LIMIT))
     .replaceAll('MAX_COURSES', String(MAX_COURSES))
     .replaceAll('BED_VERTS', String(BED_VERTS))
     .replaceAll('MAX_BEDS', String(MAX_BEDS))
@@ -254,24 +258,16 @@ export function compile(land: Land, texel = 1000 / 1024, pieces = 10): Compiled 
       );
     const courses = st.op === 'path' ? valueAt(st, 'points') : undefined;
     const bedsPath = isCourses(courses) && courses.some(isBed);
-    const v: number[] = new Array(
-      bedsPath
-        ? 16 + 8 * MAX_BEDS
-        : isCourses(courses)
-          ? 16 + 28 * MAX_COURSES
-          : route
-            ? 2 * MAX_ROUTE + 16
-            : op?.group === 'source' && st.op === 'path'
-              ? 2 * MAX_POINTS + 16
-              : 16,
-    ).fill(0);
+    const v: number[] = new Array(bedsPath ? 16 + 8 * MAX_BEDS : isCourses(courses) ? 16 + 28 * MAX_COURSES : 16).fill(
+      0,
+    );
     if (st.op === 'sea') {
       // a sea: its coast is sampled once by coast.ts into a one-row texture (bd_N); the uniforms are how many vertices, the depth and the tangent of the beach slope (sea.glsl)
       const pts = valueAt(st, 'points');
       const list = Array.isArray(pts) ? (pts as readonly Point[]) : [];
       if (!Array.isArray(pts)) note(`sea: coast is ${JSON.stringify(pts)}, not a list of places: the sea is left out`);
-      else if (list.length > COAST_PLACES[1])
-        note(`sea: the coast holds ${list.length} places, at most ${COAST_PLACES[1]} are used`);
+      else if (list.length > BED_VERTS)
+        note(`sea: the coast holds ${list.length} places, at most ${BED_VERTS} (its polyline's vertices) are used`);
       const coast = coastOf(
         {
           points: list,
@@ -297,6 +293,42 @@ export function compile(land: Land, texel = 1000 / 1024, pieces = 10): Compiled 
       uniforms.push([`u_${n}`, v]);
       return [`u_${n}`, String(n)];
     }
+    if (st.op === 'trench') {
+      // a trench: its course is sampled once (course.ts) into a two-row texture (bd_N): row 0 x, z, width, depth; row 1 level, valley (trench in shapes.ts is this)
+      const pts = valueAt(st, 'points');
+      const list = Array.isArray(pts) && !isCourses(pts) ? (pts as readonly Point[]) : [];
+      if (list.length < 2)
+        note(
+          `trench: the course holds ${list.length} place${list.length === 1 ? '' : 's'}, at least 2 are needed: nothing is cut`,
+        );
+      if (list.length > BED_VERTS)
+        note(`trench: the course holds ${list.length} places, at most ${BED_VERTS} (its polyline's vertices) are used`);
+      const own = (k: 'width' | 'depth' | 'level' | 'valley', dflt: number) =>
+        num(valueAt(st, k), dflt, `trench: ${k}`);
+      const [w0, d0, l0, y0] = [own('width', 6), own('depth', 1), own('level', 0), own('valley', 30)];
+      const at = (k: 'width' | 'depth' | 'level' | 'valley', i: number, dflt: number) =>
+        num(list[i]?.[k], dflt, `trench: place ${i + 1} ${k}`);
+      const used = list.slice(0, BED_VERTS);
+      const { verts } = sampleCourse(
+        used.map(xzOf),
+        { amplitude: 0, scale: 30, seed: 0 },
+        [0, 0],
+        [0, 0],
+        used.map((_, i) => [at('level', i, l0), at('valley', i, y0), at('width', i, w0), at('depth', i, d0)]),
+      );
+      const data = new Float32Array(4 * BED_VERTS * 2);
+      if (list.length >= 2) {
+        v[0] = verts.length;
+        verts.forEach((q, i) => {
+          const c = q.v as number[];
+          data.set([q.x, q.z, c[2] as number, c[3] as number], 4 * i);
+          data.set([c[0] as number, c[1] as number, 0, 0], 4 * (BED_VERTS + i));
+        });
+      }
+      bedTextures.push({ n, w: BED_VERTS, h: 2, data });
+      uniforms.push([`u_${n}`, v]);
+      return [`u_${n}`, String(n)];
+    }
     if (bedsPath) {
       // a path of beds: course.ts samples each course once; the polylines are a texture (bd_N), the uniforms a block of 8 a course (pathbeds.glsl)
       if (followed) note('path: beds do not follow the low ground of a land (`with`): drawn as their own curves');
@@ -314,8 +346,8 @@ export function compile(land: Land, texel = 1000 / 1024, pieces = 10): Compiled 
           (q) => c[q] !== undefined,
         );
         if (ignored.length) note(`path: course ${k + 1} is a bed: ${ignored.join(', ')} are not read`);
-        if (c.points.length > 8)
-          note(`path: course ${k + 1} holds ${c.points.length} places, only the first 8 are used`);
+        if (c.points.length > BED_VERTS)
+          note(`path: course ${k + 1} holds ${c.points.length} places, only the first ${BED_VERTS} are used`);
         if (c.points.length < 1) note(`path: course ${k + 1} holds no place: it is left out`);
       });
       const seedIn = num(st.seed, 0, `${st.op}: seed`);
@@ -351,9 +383,9 @@ export function compile(land: Land, texel = 1000 / 1024, pieces = 10): Compiled 
       const used = courses.slice(0, MAX_COURSES);
       used.forEach((c, k) => {
         const b = 16 + 28 * k;
-        const pts = c.points.slice(0, MAX_POINTS);
-        if (c.points.length > MAX_POINTS)
-          note(`path: course ${k + 1} holds ${c.points.length} places, only the first ${MAX_POINTS} are used`);
+        const pts = c.points.slice(0, MAX_COURSE_POINTS);
+        if (c.points.length > MAX_COURSE_POINTS)
+          note(`path: course ${k + 1} holds ${c.points.length} places, only the first ${MAX_COURSE_POINTS} are used`);
         if (pts.length < 2)
           note(
             `path: course ${k + 1} holds ${pts.length} place${pts.length === 1 ? '' : 's'}, at least 2 are needed: it is left out`,
@@ -388,6 +420,7 @@ export function compile(land: Land, texel = 1000 / 1024, pieces = 10): Compiled 
       uniforms.push([`u_${n}`, v]);
       return [`u_${n}`, String(n)];
     }
+    let pointData: number[] | null = null; // the step's list of places, as a texture's texels: x, z, height, radius
     stepParams(st).forEach((q, i) => {
       const x = valueIn(st, q);
       if (q.kind === 'points') {
@@ -408,13 +441,22 @@ export function compile(land: Land, texel = 1000 / 1024, pieces = 10): Compiled 
             `${st.op}: ${q.n} holds ${list.length} place${list.length === 1 ? '' : 's'}, at least ${q.count[0]} are needed: used the default`,
           );
         const use = (list.length < q.count[0] ? q.def : list).slice(0, q.count[1]);
-        use.forEach((pt, k) => {
+        pointData = [];
+        use.slice(0, POINT_LIMIT).forEach((pt, k) => {
           const d = num(pt?.distance, 0, `${st.op}: ${q.n} ${k + 1} distance`);
           const a = (num(pt?.angle, 0, `${st.op}: ${q.n} ${k + 1} angle`) * Math.PI) / 180;
-          v[16 + 2 * k] = d * Math.cos(a);
-          v[17 + 2 * k] = d * Math.sin(a);
+          if (st.op === 'pin' && pt?.height === undefined)
+            note(`pin: place ${k + 1} has no height: the land is bent to meet 0 m there`);
+          pointData?.push(
+            d * Math.cos(a),
+            d * Math.sin(a),
+            num(pt?.height, 0, `${st.op}: ${q.n} ${k + 1} height`),
+            num(pt?.radius, 0, `${st.op}: ${q.n} ${k + 1} radius`),
+          );
         });
-        v[i] = use.length;
+        if (use.length > POINT_LIMIT)
+          note(`${st.op}: ${q.n} holds ${use.length} places, at most ${POINT_LIMIT} are used`);
+        v[i] = Math.min(use.length, POINT_LIMIT);
         return;
       }
       if (q.kind === 'choice') {
@@ -427,10 +469,7 @@ export function compile(land: Land, texel = 1000 / 1024, pieces = 10): Compiled 
       }
     });
     if (route) {
-      route.forEach((pt, k) => {
-        v[16 + 2 * k] = pt[0];
-        v[17 + 2 * k] = pt[1];
-      });
+      pointData = route.flatMap((pt) => [pt[0], pt[1], 0, 0]);
       v[0] = route.length;
       v[11] = 1;
     }
@@ -438,6 +477,13 @@ export function compile(land: Land, texel = 1000 / 1024, pieces = 10): Compiled 
     extra.forEach((e, i) => {
       v[11 + i] = e;
     });
+    if (pointData)
+      bedTextures.push({
+        n,
+        w: Math.max(1, pointData.length / 4),
+        h: 1,
+        data: new Float32Array(pointData.length ? pointData : [0, 0, 0, 0]),
+      });
     uniforms.push([`u_${n}`, v]);
     return [`u_${n}`, String(n)];
   };
@@ -611,6 +657,44 @@ export function compile(land: Land, texel = 1000 / 1024, pieces = 10): Compiled 
           );
           body.push(`h = sc_${n}(h, xz);`);
         }
+      } else if (st.op === 'pin') {
+        // the land so far is baked; each place's correction is its height less that baked land there (shapes.ts `pinned` is this)
+        const [u, n] = uniformsOf(st);
+        const a = baked();
+        fns.push(`float pin_${n}(vec2 xz, float h) {
+  int n = int(${u}[0]);
+  float sw = 0.0, sd = 0.0, near = 0.0;
+  for (int i = 0; i < ${POINT_LIMIT}; i++) {
+    if (i >= n) break;
+    vec4 q = texelFetch(bd_${n}, ivec2(i, 0), 0);
+    float R = q.w > 0.0 ? q.w : ${u}[1], r = length(xz - q.xy);
+    if (r >= R) continue;
+    float w = pow(1.0 / max(r, 1e-3) - 1.0 / R, 2.0);
+    sw += w; sd += w * (q.z - TH_${a}(q.xy)); near = max(near, 1.0 - r / R);
+  }
+  return sw <= 0.0 ? h : h + sd / sw * smoothstep(0.0, 0.5, near);
+}
+`);
+        body.push(`h = pin_${n}(xz, h);`);
+      } else if (st.op === 'trench') {
+        const [u, n] = uniformsOf(st);
+        fns.push(`float tr_${n}(vec2 xz, float h) {
+  int n = int(${u}[0]);
+  if (n < 2) return h;
+  vec4 a = texelFetch(bd_${n}, ivec2(0, 0), 0), av = texelFetch(bd_${n}, ivec2(0, 1), 0);
+  float best = 1e9, hw = 0.0, flr = 0.0, valley = 1.0;
+  for (int i = 1; i < ${BED_VERTS}; i++) {
+    if (i >= n) break;
+    vec4 q = texelFetch(bd_${n}, ivec2(i, 0), 0), qv = texelFetch(bd_${n}, ivec2(i, 1), 0);
+    vec2 d = q.xy - a.xy, r = xz - a.xy;
+    float t = clamp(dot(r, d) / max(dot(d, d), 1e-6), 0.0, 1.0), e = length(r - d * t);
+    if (e < best) { best = e; hw = 0.5 * mix(a.z, q.z, t); flr = mix(av.x, qv.x, t) - mix(a.w, q.w, t); valley = mix(av.y, qv.y, t); }
+    a = q; av = qv;
+  }
+  return min(h, mix(flr, h, smoothstep(hw, max(valley, hw + 1e-3), best)));
+}
+`);
+        body.push(`h = tr_${n}(xz, h);`);
       } else if (st.op === 'curve') {
         const [u] = uniformsOf(st);
         body.push(`{ float t = pow(max(h / ${u}[2], 0.0), ${u}[0]); h = (0.5 + (t - 0.5) * ${u}[1]) * ${u}[2]; }`);

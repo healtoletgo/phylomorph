@@ -386,8 +386,9 @@ test('a flare past 90 degrees is clamped, a course with one place is left out an
   assert.ok(Math.abs(v[16 + 28 + 7] - Math.PI / 2) < 1e-9);
   assert.ok(c.notes.some((n: string) => n.includes('course 1 holds 1 place')));
   const plain = m.compile([{ op: 'path', points: pts([0, 0], [100, 0]) }]);
-  assert.equal(plain.uniforms[0][1].length, 32);
+  assert.equal(plain.uniforms[0][1].length, 16); // its places are a texture now, not uniforms
   assert.equal(plain.uniforms[0][1][12], 0);
+  assert.deepEqual([...plain.beds[0].data], [0, 0, 0, 0, 100, 0, 0, 0]);
 });
 
 // the profile of a course is path.glsl's, in metres from the edge of its bed: read from the sources and evaluated here, with the uniforms the compile makes

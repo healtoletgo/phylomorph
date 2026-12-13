@@ -212,3 +212,4 @@
 | 2026-12-13 | builder | smoke over its budget: measured, found land.html's startup as the lead, nothing committed | 65,001 | 23 calls |
 | 2026-12-13 | orin | Landfall design review before build: build with changes, seven required | 46,930 | 6 calls |
 | 2026-12-13 | builder | smoke: profiled land.html startup (field build and shader constants ruled out), nothing committed | 72,811 | 37 calls |
+| 2026-12-13 | builder | Terrain as Landfall's lowering target: levels take a Compiled, places in a texture, steps pin, sector, trench | 164,298 | 44 calls |

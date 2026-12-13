@@ -1,7 +1,7 @@
 // The levels: the land baked round the eye, one pass per level into an R32F texture, each level wider than the last (metres, centred on the eye).
 
 import { FULLSCREEN, floatLinear, locations, made, program } from './gl.ts';
-import { compile, type Scale } from './land.ts';
+import { type Compiled, compile, type Scale } from './land.ts';
 import type { Land } from './language.ts';
 import { TOUCH } from './math.ts';
 import { complete, note, problem } from './problems.ts';
@@ -33,6 +33,19 @@ export const LEVELS = [...NEAR.reverse(), ...WIDE];
 export const MAT = 128;
 
 export type Levels = ReturnType<typeof createLevels>;
+const memo = new Map<string, Compiled>();
+/** Terrain's way into `levels`: a config's land, compiled for the levels' finest texel (the last few lands compiled are kept, so the same land twice is the same `Compiled`) */
+export function compileLand(land: Land): Compiled {
+  const key = JSON.stringify(land);
+  const known = memo.get(key);
+  if (known) return known;
+  const fine = LEVELS[FINE] as { ext: number; res: number };
+  const compiled = compile(land, fine.ext / fine.res);
+  if (memo.size >= 8) memo.delete(memo.keys().next().value as string);
+  memo.set(key, compiled);
+  return compiled;
+}
+
 export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) => void) {
   if (!gl.getExtension('EXT_color_buffer_float')) {
     problem('this device cannot draw to float textures (EXT_color_buffer_float): the land cannot be baked');
@@ -188,16 +201,14 @@ void main() {
   let reach = 0;
   let scTex = new Map<number, WebGLTexture[]>(); // a scatter's textures: its copies, its bins
   let bedTex = new Map<number, WebGLTexture>(); // a path of beds' polylines (course.ts), by the step's number
-  let key = '';
+  let key: Compiled | null = null; // the compiled land in use (the same one twice is set up once)
   let material = false; // the land names a material: its temporary textures carry the coverage too
   let scales: Scale[] = [];
   let lastUse: { notes: string[]; recompiled: boolean } = { notes: [], recompiled: false };
   const cut = new Set<number>(); // the levels whose margin was cut, for this land
   /** the compiled land as programs, one per pass (recompiled only when a pass's text changed; the same land twice is compiled once); uniform values are set here */
-  const use = (land: Land): { notes: string[]; recompiled: boolean } => {
-    const k = JSON.stringify(land);
-    if (k === key) return { notes: lastUse.notes, recompiled: false };
-    const c = compile(land, (LEVELS[FINE] as { ext: number; res: number }).ext / (LEVELS[FINE] as { res: number }).res);
+  const use = (c: Compiled): { notes: string[]; recompiled: boolean } => {
+    if (c === key) return { notes: lastUse.notes, recompiled: false };
     scales = c.scales;
     cut.clear();
     const next = c.passes.map((p) => p.glsl);
@@ -293,7 +304,7 @@ void main() {
     });
     reach = c.reach;
     gl.bindVertexArray(vao);
-    key = k;
+    key = c;
     lastUse = { notes: c.notes, recompiled };
     return lastUse;
   };
@@ -397,7 +408,7 @@ void main() {
   };
   return {
     /** the compiled land baked at 256 squared over `ext` metres centred on the origin, read back: heights, row by row */
-    survey(land: Land, ext: number): { notes: string[]; h: Float32Array; res: number; ext: number } {
+    survey(land: Compiled, ext: number): { notes: string[]; h: Float32Array; res: number; ext: number } {
       const u = use(land);
       const h = new Float32Array(SURVEY * SURVEY);
       if (runs.length) {
@@ -419,7 +430,7 @@ void main() {
       return { notes: [...u.notes, ...levelNotes()], h, res: SURVEY, ext };
     },
     /** bakes every level for this land round `at` (the eye); recompiles only when the land's structure changed. One wait at the end, so the mark is the whole stack's true time. */
-    bake(land: Land, at: [number, number]): { notes: string[]; recompiled: boolean } {
+    bake(land: Compiled, at: [number, number]): { notes: string[]; recompiled: boolean } {
       const u = use(land);
       if (!runs.length) return u;
       org = at;

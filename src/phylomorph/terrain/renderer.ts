@@ -24,7 +24,7 @@ export type State = {
 import { aim, breathe, createFrame, frameBlock, R_MAX } from './frame.ts';
 import { createGovernor, type Moves } from './governor.ts';
 import { createGrass } from './grass.ts';
-import { createLevels } from './levels.ts';
+import { compileLand, createLevels } from './levels.ts';
 import { TOUCH } from './math.ts';
 import { createMesh, header } from './mesh.ts';
 import { createMirror, MIRROR_MARGIN, mirrored, waterRows } from './mirror.ts';
@@ -184,9 +184,9 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
   const world = (config: Config) => {
     const sea = config.sea;
     const { seeded: land, key: k } = landOf(config);
-    const routed = resolveRoutes(land, (l, ext) => levels.survey(l, ext)); // before the survey: the courses of the paths that follow low ground
+    const routed = resolveRoutes(land, (l, ext) => levels.survey(compileLand(l), ext)); // before the survey: the courses of the paths that follow low ground
     if (!sv || k !== svKey) {
-      sv = levels.survey(land, MAP_M);
+      sv = levels.survey(compileLand(land), MAP_M);
       svKey = k;
     }
     let low = Infinity;
@@ -198,7 +198,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     if (routed.found)
       notes.push(`routes: ${routed.found} course${routed.found === 1 ? '' : 's'} found in ${routed.ms.toFixed(0)} ms`);
     grassOn = JSON.stringify(land).includes('"material":"grass"');
-    notes.push(...levels.bake(land, [at.x, at.z]).notes); // the bake's notes are the survey's, and the levels' own
+    notes.push(...levels.bake(compileLand(land), [at.x, at.z]).notes); // the bake's notes are the survey's, and the levels' own
     if (at.name === 'peak') {
       // the drawn summit: the highest texel of the finest level within ~30 m, now that the levels are baked round the peak
       const pts: [number, number][] = [];
@@ -211,7 +211,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
       [at.x, at.z] = pts[j] as [number, number];
       const top = landmarks.find((p) => p.label === 'peak');
       if (top) [top.x, top.z] = [at.x, at.z];
-      levels.bake(land, [at.x, at.z]);
+      levels.bake(compileLand(land), [at.x, at.z]);
     }
     const stops = [{ label: 'centre', x: 0, z: 0 }, ...landmarks, { label: 'above', x: 0, z: 0 }];
     // the ground the eye clears: the highest point within 12 m of it (on a steep slope the rising ground ahead would otherwise pass the eye)
@@ -417,7 +417,7 @@ export function createRenderer(canvas: HTMLCanvasElement, mark: (name: string) =
     /** from Above: the levels and the rings again, centred where the view looks (`x`, `z` metres); the eye stays */
     focus(x: number, z: number) {
       if (!last) return;
-      levels.bake(seeded(last.land, last.seed), [x, z]);
+      levels.bake(compileLand(seeded(last.land, last.seed)), [x, z]);
       mesh.bake([x, z]);
       rebake();
       dirty = true;

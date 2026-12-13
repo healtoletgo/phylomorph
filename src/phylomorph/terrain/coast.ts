@@ -16,7 +16,7 @@ export const SEA_DEFAULTS = {
   swellDirection: 0,
 } as const;
 /** the fewest places a coast holds, and the most */
-export const COAST_PLACES: readonly [number, number] = [2, 8];
+export const COAST_PLACES: readonly [number, number] = [2, Number.POSITIVE_INFINITY];
 /** the samples along each of the world's four edges, for the mask of where the swell may enter (the engine reads it) */
 export const RIM_SAMPLES = 128;
 
@@ -48,7 +48,7 @@ const throwing = (m: string): never => {
 /** the coast of a sea: its polyline, its depth (m), and the tangent of the beach slope; undefined when it holds fewer than two places (a coast that is still being drawn) */
 export function coastOf(sea: SeaValues, say: (m: string) => void = throwing): Coast | undefined {
   if (sea.points.length < COAST_PLACES[0]) return undefined;
-  const places = sea.points.slice(0, COAST_PLACES[1]).map(xzOf);
+  const places = sea.points.map(xzOf);
   const { verts } = sampleCourse(places, { amplitude: 0, scale: 30, seed: 0 }, [0, 0], [0, 0]);
   const depth = Math.max(0.05, numberOf(sea.depth, SEA_DEFAULTS.depth, 'sea depth', say));
   const slopeIn = numberOf(sea.slope, SEA_DEFAULTS.slope, 'sea slope', say);

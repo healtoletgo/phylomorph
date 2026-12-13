@@ -37,7 +37,17 @@ export type Points<N extends string = string> = {
   count: readonly [number, number];
   def: readonly Point[];
 };
-export type Point = { distance: number; angle: number };
+/** a place: its distance and angle as a cone's; the optional values are what the step that reads the place wants of it (a pin: height, radius; a trench: width, depth, level, valley), the step's own value when it leaves one out */
+export type Point = {
+  distance: number;
+  angle: number;
+  height?: number;
+  radius?: number;
+  width?: number;
+  depth?: number;
+  level?: number;
+  valley?: number;
+};
 /**
  * a course of a path: its own places, radius, height, falloff and wander; what it leaves out is the path's own (the step's values). A path's `points` may be a list of courses, joined by the path's `fillet` (m, a polynomial smooth minimum of the two nearest banks; 0 is the union of the courses).
  * `flare` (degrees, -90 to 90): past `flareFrom` (m along the course from its first place) its bed's half width grows by tan(flare) a metre (the edge at that angle to the course; 90: everything past it, on its side, is bed; negative: it narrows, to 0.3 m).
@@ -184,9 +194,9 @@ export const OPS = {
     seeded: true,
     by: 'ours, after Catmull and Rom',
     link: '',
-    help: "A smooth curve through the places you give (2 to 8, each by distance and angle like a cone), height (m) along it and falling to 0 at radius (m) from it, the fall taking falloff of the radius (as an island's): a river's course, or the pass it runs through. Between the places it wanders sideways by amplitude (m), in bends scale (m) long, and not at all at a place: the places pin the course. Carve it to cut a valley. Given a land (with), between the places it follows that land's low ground, round its hills, not over them (the cheapest way over a coarse height grid of it, then smoothed, at most 64 points); it wanders only where the ground stays low.",
+    help: "A smooth curve through the places you give (2 or more, each by distance and angle like a cone), height (m) along it and falling to 0 at radius (m) from it, the fall taking falloff of the radius (as an island's): a river's course, or the pass it runs through. Between the places it wanders sideways by amplitude (m), in bends scale (m) long, and not at all at a place: the places pin the course. Carve it to cut a valley. Given a land (with), between the places it follows that land's low ground, round its hills, not over them (the cheapest way over a coarse height grid of it, then smoothed, at most 64 points); it wanders only where the ground stays low.",
     params: [
-      points('points', 'points (2 to 8)', 2, 8, [
+      points('points', 'points (2 or more)', 2, Number.POSITIVE_INFINITY, [
         { distance: 0, angle: 0 },
         { distance: 500, angle: 0 },
       ]),
@@ -203,9 +213,9 @@ export const OPS = {
     name: 'sea',
     by: 'ours',
     link: '',
-    help: "A sea: the water beyond a coast, a smooth curve through the places you give (2 to 8, each by distance and angle like a cone) whose two ends are on the world's edge. The sea lies to the RIGHT of the coast's direction. From the coast the land falls at the beach slope (degrees) down to the sea's depth (m below the land there) and is level after that. The sea's level is the land's `sea`. Its tide and its swell are carried for the water lab (nothing in Terrain's picture moves): the tide rises and falls by its range (m) in its period (s); the swell comes in across the sea's stretch of the world's edge, its height (m), period (s) and the direction it travels (degrees).",
+    help: "A sea: the water beyond a coast, a smooth curve through the places you give (2 or more, each by distance and angle like a cone) whose two ends are on the world's edge. The sea lies to the RIGHT of the coast's direction. From the coast the land falls at the beach slope (degrees) down to the sea's depth (m below the land there) and is level after that. The sea's level is the land's `sea`. Its tide and its swell are carried for the water lab (nothing in Terrain's picture moves): the tide rises and falls by its range (m) in its period (s); the swell comes in across the sea's stretch of the world's edge, its height (m), period (s) and the direction it travels (degrees).",
     params: [
-      points('points', 'coast (2 to 8 places, the sea to the right)', 2, 8, [
+      points('points', 'coast (2 or more places, the sea to the right)', 2, Number.POSITIVE_INFINITY, [
         { distance: 40, angle: 90 },
         { distance: 40, angle: 270 },
       ]),
@@ -236,7 +246,52 @@ export const OPS = {
       num('gain', 'roughness', 0.5, 0.05, 0.9, 0.01),
     ],
   },
+  sector: {
+    group: 'source',
+    name: 'sector',
+    by: 'ours',
+    link: '',
+    help: 'A plain factor in a compass sector and a radial band: height (1: a mask) inside the sector from one angle to the other (counter-clockwise, 0 along +x toward +z; equal angles are all the way round), between near and far metres from the middle, rising from 0 at its edge over softness metres. Multiply a land by it to keep that land in the sector (a mountain range on one side).',
+    params: [
+      num('from', 'from (degrees, 0 along +x, toward +z)', 0, 0, 360, 1),
+      num('to', 'to (degrees; the sector runs counter-clockwise from the first)', 90, 0, 360, 1),
+      metres('near', 'near (m)', 0, 0, 50000, 10),
+      metres('far', 'far (m)', 2500, 1, 50000, 10),
+      metres('softness', 'softness (m)', 100, 0.1, 10000, 1),
+      num('height', 'height (m)', 1, 0.01, 6000, 0.01),
+    ],
+  },
   // ---- filters ----
+  pin: {
+    group: 'filter',
+    name: 'pin',
+    by: 'ours, after Shepard',
+    link: '',
+    help: "Bend the land so it meets a height at each place: each place (by distance and angle, as many as you like) has its own height (m) and, if it says, its own radius (m); between them the land keeps its own shape (its mountains, ridges and noise), shifted by the weighted gap at the places, and the shift fades to nothing over the outer half of the radius (m) from the nearest place. A place's height is met exactly there.",
+    params: [
+      points('points', 'places (each with a height, m)', 1, Number.POSITIVE_INFINITY, [
+        { distance: 0, angle: 0, height: 0 },
+      ]),
+      metres('radius', 'radius (reach, m)', 100, 1, 50000, 1),
+    ],
+  },
+  trench: {
+    group: 'filter',
+    name: 'trench',
+    by: 'ours',
+    link: '',
+    help: "Cut the ground down to a level bed along a course (2 or more places, by distance and angle, as many as you like, smooth between): the bed is width (m) across with its floor depth (m) below its water level, and the ground rises from the bed's edge to its own height over the valley's half width (m) from the course. Each place may say its own width, depth, level and valley; between places they change smoothly. It only ever lowers the ground.",
+    params: [
+      points('points', 'course (places, each with width, depth, level, valley)', 2, Number.POSITIVE_INFINITY, [
+        { distance: 0, angle: 0 },
+        { distance: 500, angle: 0 },
+      ]),
+      metres('width', 'width (m)', 6, 0.1, 1000, 0.1),
+      metres('depth', 'depth (m)', 1, 0.01, 500, 0.01),
+      num('level', 'level (m, the water)', 0, -4000, 8000, 0.01),
+      metres('valley', 'valley half width (m)', 30, 0.5, 5000, 0.5),
+    ],
+  },
   gullies: {
     group: 'filter',
     name: 'gullies',
@@ -514,6 +569,12 @@ export function say(st: Step): string {
     }
     case 'sea':
       return `Sea beyond a coast of ${sayPoints(st)}, ${n('depth')} deep, beaches at ${n('slope')}${val('tideRange') > 0 ? `, tide ${n('tideRange')} in ${n('tidePeriod')} s` : ''}${val('swellHeight') > 0 ? `, swell ${n('swellHeight')} every ${n('swellPeriod')} s from ${n('swellDirection')}` : ''}`;
+    case 'sector':
+      return `Sector ${n('from')} to ${n('to')}, ${n('near')} to ${n('far')} out, softness ${n('softness')}`;
+    case 'pin':
+      return `Pin the land to ${sayPoints(st)}, reach ${n('radius')}`;
+    case 'trench':
+      return `Trench along ${sayPoints(st)}, ${n('width')} wide, ${n('depth')} deep at level ${n('level')}, valley ${n('valley')} each side`;
     case 'cells':
       return `Cells (${w('mode')}) ${n('scale')} across, ${n('height')} high${val('octaves') > 1 ? `, ${n('octaves')} octaves` : ''}`;
     case 'gullies':

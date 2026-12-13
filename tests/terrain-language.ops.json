@@ -200,7 +200,7 @@
     "params": [
       {
         "n": "points",
-        "label": "points (2 to 8)",
+        "label": "points (2 or more)",
         "def": [
           {
             "distance": 0,
@@ -268,7 +268,7 @@
     "params": [
       {
         "n": "points",
-        "label": "coast (2 to 8 places, the sea to the right)",
+        "label": "coast (2 or more places, the sea to the right)",
         "def": [
           {
             "distance": 40,
@@ -403,6 +403,137 @@
         "min": 0.05,
         "max": 0.9,
         "step": 0.01
+      }
+    ]
+  },
+  "sector": {
+    "group": "source",
+    "name": "sector",
+    "params": [
+      {
+        "n": "from",
+        "label": "from (degrees, 0 along +x, toward +z)",
+        "def": 0,
+        "min": 0,
+        "max": 360,
+        "step": 1
+      },
+      {
+        "n": "to",
+        "label": "to (degrees; the sector runs counter-clockwise from the first)",
+        "def": 90,
+        "min": 0,
+        "max": 360,
+        "step": 1
+      },
+      {
+        "n": "near",
+        "label": "near (m)",
+        "def": 0,
+        "min": 0,
+        "max": 50000,
+        "step": 10
+      },
+      {
+        "n": "far",
+        "label": "far (m)",
+        "def": 2500,
+        "min": 1,
+        "max": 50000,
+        "step": 10
+      },
+      {
+        "n": "softness",
+        "label": "softness (m)",
+        "def": 100,
+        "min": 0.1,
+        "max": 10000,
+        "step": 1
+      },
+      {
+        "n": "height",
+        "label": "height (m)",
+        "def": 1,
+        "min": 0.01,
+        "max": 6000,
+        "step": 0.01
+      }
+    ]
+  },
+  "pin": {
+    "group": "filter",
+    "name": "pin",
+    "params": [
+      {
+        "n": "points",
+        "label": "places (each with a height, m)",
+        "def": [
+          {
+            "distance": 0,
+            "angle": 0,
+            "height": 0
+          }
+        ]
+      },
+      {
+        "n": "radius",
+        "label": "radius (reach, m)",
+        "def": 100,
+        "min": 1,
+        "max": 50000,
+        "step": 1
+      }
+    ]
+  },
+  "trench": {
+    "group": "filter",
+    "name": "trench",
+    "params": [
+      {
+        "n": "points",
+        "label": "course (places, each with width, depth, level, valley)",
+        "def": [
+          {
+            "distance": 0,
+            "angle": 0
+          },
+          {
+            "distance": 500,
+            "angle": 0
+          }
+        ]
+      },
+      {
+        "n": "width",
+        "label": "width (m)",
+        "def": 6,
+        "min": 0.1,
+        "max": 1000,
+        "step": 0.1
+      },
+      {
+        "n": "depth",
+        "label": "depth (m)",
+        "def": 1,
+        "min": 0.01,
+        "max": 500,
+        "step": 0.01
+      },
+      {
+        "n": "level",
+        "label": "level (m, the water)",
+        "def": 0,
+        "min": -4000,
+        "max": 8000,
+        "step": 0.01
+      },
+      {
+        "n": "valley",
+        "label": "valley half width (m)",
+        "def": 30,
+        "min": 0.5,
+        "max": 5000,
+        "step": 0.5
       }
     ]
   },

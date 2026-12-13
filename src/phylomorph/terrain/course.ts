@@ -12,7 +12,8 @@ export const BED_DEFAULTS = { width: 6, depth: 2, slope: 40, amplitude: 0, scale
 /** an end of a course closer than this to a place of another course is joined to it (m) */
 export const SNAP = 0.25;
 
-export type Vertex = { x: number; z: number; w: number; d: number };
+/** a vertex of a sampled course: its place, the bed's width and depth there, and `v`, the values the places carried (trench.ts: level, valley), by the same fraction along each span */
+export type Vertex = { x: number; z: number; w: number; d: number; v?: number[] };
 export type Bed = {
   /** the polyline from the first place to the last (two equal vertices for a one-place course: a round pool) */
   verts: Vertex[];
@@ -80,26 +81,35 @@ export function sampleCourse(
   wander: { amplitude: number; scale: number; seed: number },
   width: [number, number],
   depth: [number, number],
+  carried: readonly (readonly number[])[] = [],
 ): { verts: Vertex[]; length: number } {
-  const pts = places.slice(0, 8);
+  // as many places as the polyline can hold: a span is at least one piece, and a polyline has BED_VERTS vertices
+  const pts = places.slice(0, BED_VERTS);
+  const valuesAt: number[][] = []; // per output vertex, the carried values there
   const at = (verts: V2[]): Vertex[] => {
+    const withValues = (i: number) => (valuesAt[i] ? { v: valuesAt[i] } : {});
     const cum = [0];
     for (let i = 1; i < verts.length; i++) cum.push((cum[i - 1] as number) + dist2(verts[i - 1] as V2, verts[i] as V2));
     const total = cum[cum.length - 1] as number;
     return verts.map((p, i) => {
       const f = total > 0 ? (cum[i] as number) / total : 0;
-      return { x: p[0], z: p[1], w: mix(width[0], width[1], f), d: mix(depth[0], depth[1], f) };
+      return { x: p[0], z: p[1], w: mix(width[0], width[1], f), d: mix(depth[0], depth[1], f), ...withValues(i) };
     });
   };
   if (pts.length < 2) {
     const p = (pts[0] ?? [0, 0]) as V2;
+    if (carried[0]) valuesAt.push([...carried[0]], [...carried[0]]);
     return { verts: at([p, p]), length: 0 };
   }
   const n = pts.length;
   let chords = 0;
   for (let i = 1; i < n; i++) chords += dist2(pts[i - 1] as V2, pts[i] as V2);
-  const pieces = Math.max(2, Math.min(Math.ceil(chords / 0.5 / (n - 1)), Math.floor((BED_VERTS - 1) / (n - 1))));
+  const pieces = Math.max(
+    n - 1 <= 127 ? 2 : 1,
+    Math.min(Math.ceil(chords / 0.5 / (n - 1)), Math.floor((BED_VERTS - 1) / (n - 1))),
+  );
   const out: V2[] = [pts[0] as V2];
+  if (carried[0]) valuesAt.push([...carried[0]]);
   let along = 0;
   for (let i = 0; i < n - 1; i++) {
     const p1 = pts[i] as V2;
@@ -119,6 +129,9 @@ export function sampleCourse(
       const s = (along + u * chord) / Math.max(wander.scale, 1);
       const off = wander.amplitude * Math.sin(Math.PI * u) * (2 * vnoise(s, wander.seed * 13) - 1);
       out.push([c[0] + (nx / nl) * off, c[1] + (tx / nl) * off]);
+      const from = carried[i];
+      const to = carried[i + 1];
+      if (from && to) valuesAt.push(from.map((f, k) => mix(f, to[k] as number, u)));
     }
     along += chord;
   }
@@ -150,7 +163,7 @@ export function bedsOf(
     }
     return [num(v[0], dflt, `${what} first end`), num(v[1], dflt, `${what} last end`)];
   };
-  const places = used.map((c) => c.points.slice(0, 8).map(xzOf));
+  const places = used.map((c) => c.points.map(xzOf));
   const beds = used.map((c, k): Bed => {
     const at = `course ${k + 1}`;
     const { verts, length } = sampleCourse(
