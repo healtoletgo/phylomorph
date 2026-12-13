@@ -111,10 +111,12 @@ void main() {
     penDim = smoothstep(UMBRA_R + 1.8, UMBRA_R, dist) * smoothstep(0.0, 0.05, uEclipse);
   }
 
-  // the sky behind it, as the sky pass left it (linear): by day the dark face is not there at all, by night it is rock that hides the stars and holds earthshine
+  // the sky's own light, as the sky pass left it (linear, without the stars, which come in their own pass): the air between us and the moon glows in front of
+  // its dark face as it does in front of far mountains, so the dark face shows the sky's colour, never black; it hides only the stars behind it. By night the
+  // rock adds its earthshine on top
   vec3 back = L(gate.rgb);
   vec3 shine = L(vec3(0.62, 0.68, 0.78)) * albedo * 0.012 * (1.4 - phase) * MOON_LUM;
-  vec3 sky = mix(back, shine * (1.0 - umbra), nightF);
+  vec3 sky = back + shine * (1.0 - umbra) * nightF;
   float face = 0.34 * mix(0.55, 1.0, nightF);
   vec3 copper = mix(vec3(0.70, 0.17, 0.04) * 1.3, vec3(0.50, 0.07, 0.02) * 0.6, deep)
               * 0.16 * mix(0.3, 1.0, smoothstep(0.9, 1.0, uEclipse));

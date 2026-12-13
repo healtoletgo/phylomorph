@@ -652,6 +652,8 @@ const w = window as unknown as Record<string, unknown>;
 w['__messages'] = log;
 w['__notice'] = notice;
 w['__view'] = (v?: Partial<typeof view>) => look(v ?? {});
+w['__when'] = (patch: Partial<typeof WHEN>) => when(patch); // the time, date and journey, as the time strip sets them
+w['__sky'] = () => r.skyNow();
 w['__views'] = (name: string) => {
   const v = views.find((x) => x.name === name);
   if (!v) throw new Error(`no view named ${name}`);
