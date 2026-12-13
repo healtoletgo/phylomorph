@@ -63,16 +63,16 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
     throw new Error('multiple render targets are not available');
   }
   // relief and coverage, a level's own: the land's bake writes them as its second output, here (RGBA8: R the relief's fourth root, G rock, B snow; the level's size, shared by the levels of a size: each is read before the next is baked)
-  const reliefs = new Map<number, WebGLTexture>();
-  const reliefOf = (r: number): WebGLTexture => {
-    let t = reliefs.get(r);
+  const roughnesses = new Map<number, WebGLTexture>();
+  const roughnessOf = (r: number): WebGLTexture => {
+    let t = roughnesses.get(r);
     if (!t) {
       t = made(gl.createTexture(), 'texture');
       gl.bindTexture(gl.TEXTURE_2D, t);
       gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, r, r);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-      reliefs.set(r, t);
+      roughnesses.set(r, t);
     }
     return t;
   };
@@ -100,7 +100,7 @@ export function createLevels(gl: WebGL2RenderingContext, mark: (name: string) =>
     const fb = made(gl.createFramebuffer(), 'framebuffer');
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, reliefOf(r), 0);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, roughnessOf(r), 0);
     gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
     complete(gl, 'levels');
     texs.push(t);
@@ -132,7 +132,7 @@ void main() { ivec2 b = ivec2(gl_FragCoord.xy) * uN; float s = 0.0;
     gl.bindFramebuffer(gl.FRAMEBUFFER, matFbs[k] as WebGLFramebuffer);
     gl.viewport(0, 0, MAT, MAT);
     gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, reliefOf(r));
+    gl.bindTexture(gl.TEXTURE_2D, roughnessOf(r));
     gl.uniform1i(downLoc('uSrc'), 0);
     gl.uniform1i(downLoc('uN'), Math.max(1, r / MAT));
     gl.bindVertexArray(vao);
@@ -142,7 +142,7 @@ void main() { ivec2 b = ivec2(gl_FragCoord.xy) * uN; float s = 0.0;
     program(
       gl,
       FULLSCREEN,
-      `#version 300 es\nprecision highp float; precision highp int;\nuniform vec2 uOrg; uniform float uExt, uRes; layout(location = 0) out vec4 o; layout(location = 1) out vec4 o1;\n${glsl}\nvoid main() { vec2 xz = (gl_FragCoord.xy / uRes - 0.5) * uExt + uOrg; gXZ = xz; gRelief = 0.0;${named ? ' gMP = xz; gMat = vec3(0.0);' : ''} float h = land(xz);${named ? ' vec3 m = clamp(gMat, 0.0, 1.0);' : ' vec3 m = vec3(0.0);'} o = vec4(h, ${final ? 'gWater' : 'gRelief'}, m.x, floor(m.y * 4095.0 + 0.5) * 4096.0 + floor(m.z * 4095.0 + 0.5)); o1 = vec4(sqrt(sqrt(clamp(gRelief, 0.0, 4.0) / 4.0)), m); }`, // the last pass writes the water's level beside the height (R32F targets keep two channels); the passes before it keep the relief there
+      `#version 300 es\nprecision highp float; precision highp int;\nuniform vec2 uOrg; uniform float uExt, uRes; layout(location = 0) out vec4 o; layout(location = 1) out vec4 o1;\n${glsl}\nvoid main() { vec2 xz = (gl_FragCoord.xy / uRes - 0.5) * uExt + uOrg; gXZ = xz; gRoughness = 0.0;${named ? ' gMP = xz; gMat = vec3(0.0);' : ''} float h = land(xz);${named ? ' vec3 m = clamp(gMat, 0.0, 1.0);' : ' vec3 m = vec3(0.0);'} o = vec4(h, ${final ? 'gWater' : 'gRoughness'}, m.x, floor(m.y * 4095.0 + 0.5) * 4096.0 + floor(m.z * 4095.0 + 0.5)); o1 = vec4(sqrt(sqrt(clamp(gRoughness, 0.0, 4.0) / 4.0)), m); }`, // the last pass writes the water's level beside the height (R32F targets keep two channels); the passes before it keep the relief there
       'land',
     );
   /** a fine level's program: the level above read by a bicubic (Catmull-Rom: no crease where its texels meet), plus the land's tail, the octaves this level can show and the one above could not */
@@ -166,11 +166,11 @@ float prevAt(vec2 xz) {
   return sum;
 }
 void main() {
-  vec2 xz = (gl_FragCoord.xy / uRes - 0.5) * uExt + uOrg; gXZ = xz; gRelief = 0.0; gUp = vec4(uOrg, uPExt, uPRes);
+  vec2 xz = (gl_FragCoord.xy / uRes - 0.5) * uExt + uOrg; gXZ = xz; gRoughness = 0.0; gUp = vec4(uOrg, uPExt, uPRes);
   float h = prevAt(xz) + land(xz);
   vec4 a = textureLod(uMat, vec3((xz - uOrg) / uPExt + 0.5, uAbove), 0.0); // the level above's relief (its fourth root), less what the tail's octaves added here made shape; and its coverage, which is this level's (the tail's rock is placed by a test that is smooth over metres)
   float s = a.x;
-  float v = max(4.0 * s * s * s * s + gRelief, 0.0);
+  float v = max(4.0 * s * s * s * s + gRoughness, 0.0);
   float w = textureLod(uPrev, (xz - uOrg) / uPExt + 0.5, 0.0).y; // the water's level: the level above's (the tail has no water of its own)
   o = vec4(h, w, a.y, floor(a.z * 4095.0 + 0.5) * 4096.0 + floor(a.w * 4095.0 + 0.5)); o1 = vec4(sqrt(sqrt(clamp(v, 0.0, 4.0) / 4.0)), a.yzw);
 }`,
@@ -490,7 +490,7 @@ void main() { int i = int(gl_FragCoord.x); float low = 1e30;
       gl.bindTexture(gl.TEXTURE_2D, t);
       gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG32F, PREVIEW_RES, PREVIEW_RES);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, reliefOf(PREVIEW_RES), 0);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, roughnessOf(PREVIEW_RES), 0);
       gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
       complete(gl, 'levels (preview)');
       previews.set(PREVIEW_RES, p);
@@ -634,6 +634,6 @@ void main() { int i = int(gl_FragCoord.x); float low = 1e30;
     bytes: () => LEVELS.reduce((s, l) => s + l.res * l.res * 4, 0),
     /** the material array's bytes (layers with mips), and the shared relief targets */
     materialBytes: () =>
-      MAT * MAT * 4 * (4 / 3) * LEVELS.length + [...reliefs.keys()].reduce((s, r) => s + r * r * 4, 0),
+      MAT * MAT * 4 * (4 / 3) * LEVELS.length + [...roughnesses.keys()].reduce((s, r) => s + r * r * 4, 0),
   };
 }

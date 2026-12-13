@@ -301,7 +301,7 @@ export function createMesh(
   let centre: [number, number] = [0, 0]; // the rings' and the levels' centre: under the eye, or from Above where it looks
   let grassS = 0;
   let visibility = 16; // how far you see into the water, m (uVis)
-  let waterS = 1; // the governor's knob for the water (waves.glsl uWater)
+  let detailS = 1; // the governor's detail bias, a multiplier of the footprint the water's bands are filtered by (waves.glsl uDetail)
   let mirrorTex: WebGLTexture | null = null; // the water's mirror this frame (mirror.ts), or none
   let mirrorTexel = 1; // a texel of it, in screen pixels
   const course = new Float32Array(3 * MAX_COURSE_POINTS); // x, z and 1 where a course begins, for the water
@@ -388,8 +388,8 @@ export function createMesh(
     setVisibility(v: number) {
       visibility = v;
     },
-    setWater(s: number) {
-      waterS = s;
+    setDetail(s: number) {
+      detailS = s;
     },
     setGrass(s: number) {
       grassS = s;
@@ -491,7 +491,7 @@ export function createMesh(
       gl.bindTexture(gl.TEXTURE_2D, skyTex.stars);
       gl.uniform4fv(uw('uStarCam'), skyTex.starCam);
       gl.uniform4fv(uw('uMoon'), skyTex.moonLight);
-      gl.uniform1f(uw('uWater'), waterS);
+      gl.uniform1f(uw('uDetail'), detailS);
       gl.uniform4f(uw('uMirrorOn'), mirrorTex ? 1 : 0, MIRROR_MARGIN, mirrorTexel, 0);
       if (mirrorTex) {
         gl.activeTexture(gl.TEXTURE0 + MIRROR_UNIT);

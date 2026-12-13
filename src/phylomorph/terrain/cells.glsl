@@ -43,15 +43,15 @@ float cellsOne(vec2 p, float mode, float jit, float sharp, float fp) {
 }
 // The octaves a sample `fine` metres wide shows (an octave whole: at least two footprints across) and one `coarse` metres wide did not; coarse <= 0: every octave the fine one shows.
 // The first octave is the plain land (one octave: what cells always was). Octaves left out for being finer go nowhere yet.
-// Octaves left out are not lost: cellsRelief(fine) is their slope variance (the relief), set in gR.
-float cellsRelief(float fine) {
+// Octaves left out are not lost: cellsRoughness(fine) is their slope variance (the relief), set in gRough.
+float cellsRoughness(float fine) {
   float scale = uV[1], gain = uV[7];
   int oct = int(uV[6]);
   float v = 0.0, a = uV[5];
   for (int o = 0; o < 8; o++) {
     if (o >= oct) break;
     float size = scale / exp2(float(o));
-    if (resolved(size, fine) < 1.0) { float s = RELIEF_K * a / size; v += s * s; }
+    if (resolved(size, fine) < 1.0) { float s = ROUGHNESS_K * a / size; dropped(v, s * s, 0.0); }
     a *= gain;
   }
   return v;
@@ -84,7 +84,7 @@ float cellsOctaves(vec2 uv, float fine, float coarse) {
     }
     amp *= gain;
   }
-  gR = cellsRelief(fine);
+  gRough = cellsRoughness(fine);
   return sum * uV[5]; // metres: uV[5] is height
 }
 void mainImage(out vec4 fragColor, in vec2 fragCoord) {

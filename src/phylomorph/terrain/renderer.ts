@@ -305,11 +305,11 @@ export function createRenderer(
     passes.time('shadow', () => sky.shadow(eye, eye[1] - Math.max(0, sea), frame.shadow)); // the clouds' shadows, before the block that carries their place
     frameBlock(gl).upload(frame); // the one block land, water, fall and veil read
     // with rain or snow the land goes to a target first, then to the canvas with the veil over it
-    mesh.setWater(gov.knobs.water);
+    mesh.setDetail(gov.knobs.detail);
     mesh.setVisibility(last?.visibility ?? DEFAULT_VISIBILITY);
     mesh.setFlow(last?.flow ?? 0, last?.land ?? []);
     mesh.setSurge(last?.surge ?? 0, last?.seed ?? 0);
-    if (seaShows && !above) passes.time('sim', () => mesh.simulate(t, gov.knobs.water, simFocus())); // the water's surface, to this clock (its own targets: before the frame's is bound)
+    if (seaShows && !above) passes.time('sim', () => mesh.simulate(t, 1 / gov.knobs.detail, simFocus())); // the water's surface, to this clock (its own targets: before the frame's is bound)
     const gs = grassOn ? grass.ease(gov.knobs.grass, t) : 0;
     mesh.setGrass(gs);
     // the water's mirror: the land from the eye's image below the sea, where the sea shows and the eye is above it

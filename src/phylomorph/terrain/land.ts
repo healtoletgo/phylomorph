@@ -91,11 +91,11 @@ const usesMaterial = (land: Land): boolean =>
 let pathPieces = 10;
 const SOURCES: Record<string, string> = { cells, cone, flat, island, noise, path, pathcourses, sea, sector };
 // what the shared pieces of a step file read (the page's own prelude, as constants: a bake is over metres, its footprint is one texel of them)
-export const PRELUDE = `${resolved}// relief: the slope variance (m/m squared) the octaves a sample leaves out stand for. gRelief gathers it over one place (gXZ, the place being baked: a tap at another place adds none);
-// a source sets gR for its own evaluation; gMax is how many octaves of a band a fragment may add (the governor's)
-const float RELIEF_K = 1.5;
+export const PRELUDE = `${resolved}// relief: the slope variance (m/m squared) the octaves a sample leaves out stand for. gRoughness gathers it over one place (gXZ, the place being baked: a tap at another place adds none);
+// a source sets gRough for its own evaluation; gMax is how many octaves of a band a fragment may add (the governor's)
+const float ROUGHNESS_K = 1.5;
 float gWater = 0.0; // the water's level above the sea at gXZ (a trench's river; 0 over the sea): what the levels bake as the water channel
-float gRelief = 0.0, gR = 0.0; vec2 gXZ = vec2(1e30); int gMax = 1000000;
+float gRoughness = 0.0, gRough = 0.0; vec2 gXZ = vec2(1e30); int gMax = 1000000;
 // the level above's grid in a fine level (origin x, z; extent; texels a side), as that level is read (Catmull-Rom, weights crWeights); z 0 where there is none
 vec4 gUp = vec4(0.0);
 vec4 crWeights(float f) { float f2 = f * f, f3 = f2 * f; return vec4(-0.5 * f3 + f2 - 0.5 * f, 1.5 * f3 - 2.5 * f2 + 1.0, -1.5 * f3 + 2.0 * f2 + 0.5 * f, 0.5 * f3 - 0.5 * f2); }
@@ -140,7 +140,7 @@ function instance(op: string, n: number): string {
     .replaceAll('MAX_BEDS', String(MAX_BEDS))
     .replaceAll('BEDS', `bd_${n}`);
   for (const f of definedIn(text)) out = out.replace(new RegExp(`\\b${f}\\b`, 'g'), `${f}_${n}`);
-  return `#define uV u_${n}\n#define uSeed u_${n}[10]\n${out}\n#undef uV\n#undef uSeed\nfloat src_${n}(vec2 xz) { vec4 c = vec4(0.0); gR = 0.0; mainImage_${n}(c, xz * 0.5 + 0.5); if (xz == gXZ) gRelief += gR; return c.x; }\n`;
+  return `#define uV u_${n}\n#define uSeed u_${n}[10]\n${out}\n#undef uV\n#undef uSeed\nfloat src_${n}(vec2 xz) { vec4 c = vec4(0.0); gRough = 0.0; mainImage_${n}(c, xz * 0.5 + 0.5); if (xz == gXZ) gRoughness += gRough; return c.x; }\n`;
 }
 
 const GHASH = `vec2 ghash(ivec2 c, int seed, int i) {
@@ -165,8 +165,8 @@ const gullies = (n: number, u: string, pre: string) => `float gu_${n}(vec2 xz) {
     if (i >= oct) break;
     if (resolved(1.0 / f, footprint) < 1.0) { // this octave and the finer are not whole at this footprint: they are relief (the slope of a wave a metres high every 1/f)
       float va = 0.0;
-      for (int j = 0; j < 8; j++) { if (j >= oct - i) break; float sl = RELIEF_K * a * U0 * f * exp2(float(j)) * pow(gain, float(j)); va += sl * sl; }
-      if (xz == gXZ) gRelief += va;
+      for (int j = 0; j < 8; j++) { if (j >= oct - i) break; float sl = ROUGHNESS_K * a * U0 * f * exp2(float(j)) * pow(gain, float(j)); dropped(va, sl * sl, 0.0); }
+      if (xz == gXZ) gRoughness += va;
       break;
     }
     vec2 G = g + dacc * (1.0 + 2.0 * br);
@@ -724,7 +724,7 @@ ${mat ? `  if (xz == gMP && ${u}[1] > 0.0) gMat.z *= smoothstep(hw + ${u}[1], hw
         scales.push({ op: st.op, m });
         const v = blurred(a, `${u}[0]`, m);
         body.push(
-          st.op === 'blur' ? `h = ${v}(xz); gRelief = 0.0;` : `{ float b = ${v}(xz); h = h + ${u}[1] * (h - b); }`,
+          st.op === 'blur' ? `h = ${v}(xz); gRoughness = 0.0;` : `{ float b = ${v}(xz); h = h + ${u}[1] * (h - b); }`,
         );
       } else if (st.op === 'round') {
         const [u] = uniformsOf(st);
@@ -827,8 +827,8 @@ ${mat ? `  if (xz == gMP && ${u}[1] > 0.0) gMat.z *= smoothstep(hw + ${u}[1], hw
           `  float deg = degrees(atan(length(g))), ws = 1.0 + ${u}[2] * 30.0, wh = 1.0 + ${u}[2] * 120.0;`,
           `  float ts = ${u}[0] >= 90.0 ? 0.0 : smoothstep(${u}[0] - ws, ${u}[0] + ws, deg), th = ${u}[1] >= 8000.0 ? 0.0 : smoothstep(${u}[1] - wh, ${u}[1] + wh, ${v}(xz));`,
           st.how === 'sum'
-            ? `  float w = max(ts, th); if (w > 0.0) { float r0 = gRelief; gRelief = 0.0; ${mat ? 'vec3 m0 = gMat; ' : ''}h += w * ${f}(xz); gRelief = r0 + w * gRelief;${mat ? ' gMat = mix(m0, gMat, w);' : ''} } }`
-            : `  float w = max(ts, th); float r0 = gRelief; gRelief = 0.0; ${mat ? `vec3 m0 = gMat; float ho = ${f}(xz); gMat = mix(m0, gMat, w); h = mix(h, ho, w);` : `h = mix(h, ${f}(xz), w);`} gRelief = mix(r0, gRelief, w); }`,
+            ? `  float w = max(ts, th); if (w > 0.0) { float r0 = gRoughness; gRoughness = 0.0; ${mat ? 'vec3 m0 = gMat; ' : ''}h += w * ${f}(xz); gRoughness = r0 + w * gRoughness;${mat ? ' gMat = mix(m0, gMat, w);' : ''} } }`
+            : `  float w = max(ts, th); float r0 = gRoughness; gRoughness = 0.0; ${mat ? `vec3 m0 = gMat; float ho = ${f}(xz); gMat = mix(m0, gMat, w); h = mix(h, ho, w);` : `h = mix(h, ${f}(xz), w);`} gRoughness = mix(r0, gRoughness, w); }`,
         );
       }
       // what the step makes: its result is that material (written last, over whatever a merge mixed in)
@@ -889,7 +889,7 @@ ${mat ? `  if (xz == gMP && ${u}[1] > 0.0) gMat.z *= smoothstep(hw + ${u}[1], hw
     for (const t of seeds) take(t);
     // relief: the piece's octaves finer than the level above's texel and coarser than this one's become shape, so the relief they were drops by their share (the level above's relief is read, in levels.ts)
     const dr = (t: { n: number }, w: string) =>
-      `if (xz == gXZ) gRelief += ${w} * (${opOfN(t.n)}Relief_${t.n}(footprint) - ${opOfN(t.n)}Relief_${t.n}(footprintAbove));`;
+      `if (xz == gXZ) gRoughness += ${w} * (${opOfN(t.n)}Roughness_${t.n}(footprint) - ${opOfN(t.n)}Roughness_${t.n}(footprintAbove));`;
     const sum = tail
       .map((t) =>
         t.test
@@ -960,7 +960,7 @@ ${mat ? `  if (xz == gMP && ${u}[1] > 0.0) gMat.z *= smoothstep(hw + ${u}[1], hw
     const samplers = reads.map(
       (r) =>
         `uniform sampler2D t_${r}; float TH_${r}(vec2 xz) { return texture(t_${r}, (xz - uTF.xy) / uTF.z + 0.5).x; }
-float T_${r}(vec2 xz) { vec2 t = texture(t_${r}, (xz - uTF.xy) / uTF.z + 0.5).xy; if (xz == gXZ) gRelief += t.y; return t.x; }${
+float T_${r}(vec2 xz) { vec2 t = texture(t_${r}, (xz - uTF.xy) / uTF.z + 0.5).xy; if (xz == gXZ) gRoughness += t.y; return t.x; }${
           mat
             ? `\nvec3 TM_${r}(vec2 xz) { vec4 t = texture(t_${r}, (xz - uTF.xy) / uTF.z + 0.5); return vec3(t.z, floor(t.w / 4096.0) / 4095.0, mod(t.w, 4096.0) / 4095.0); } // w packs snow and grass, 12 bits each`
             : ''

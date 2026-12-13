@@ -35,14 +35,14 @@ vec3 noiseD(vec2 p, int seed, bool grad) {
 vec2 nrot(vec2 p) { return vec2(2.0 * (0.8 * p.x - 0.6 * p.y), 2.0 * (0.6 * p.x + 0.8 * p.y)); }
 
 // relief: the slope variance of the octaves a sample `fine` metres wide leaves out (those not whole at it), in closed form: octave o is a wave of height amp * gain^o every scale / 2^o metres,
-// so its slope is about RELIEF_K * height / size, and the variances add (the loop stops being noise: a few multiply-adds)
-float noiseRelief(float fine) {
+// so its slope is about ROUGHNESS_K * height / size, and the variances add (the loop stops being noise: a few multiply-adds)
+float noiseRoughness(float fine) {
   int oct = int(uV[2]);
   float v = 0.0, a = uV[8];
   for (int o = 0; o < 10; o++) {
     if (o >= oct) break;
     float size = uV[1] / exp2(float(o));
-    if (resolved(size, fine) < 1.0) { float s = RELIEF_K * a / size; v += s * s; }
+    if (resolved(size, fine) < 1.0) { float s = ROUGHNESS_K * a / size; dropped(v, s * s, 0.0); }
     a *= uV[3];
   }
   return v;
@@ -75,7 +75,7 @@ float noiseOctaves(vec2 uv, float fine, float coarse) {
     amp *= gain;
     p = nrot(p);
   }
-  gR = noiseRelief(fine);
+  gRough = noiseRoughness(fine);
   return sum;
 }
 float noiseLand(vec2 uv) { return noiseOctaves(uv, footprint, 0.0); }

@@ -49,11 +49,11 @@ vec2 vnoiseGrad(vec2 p) {
 // Capillary ripples: octaves of value noise stretched across the wind, drifting downwind; the slope by differences. Each octave is shown only as far as the pixel's footprint (metres) resolves it,
 // and an octave that is not shown costs nothing (far water makes none of them)
 vec2 gFlow = vec2(0.0); // the water's velocity here, m/s (set in main from the simulation): the ripples are carried along it and drawn out into streaks
-vec2 ripples(vec2 p, float t, vec2 wdir, vec2 wperp, float fp, float amp, out float lost) {
+vec2 ripples(vec2 p, float t, vec2 wdir, vec2 wperp, float fp, float amp, out float roughness) {
   vec2 s = vec2(0.0);
   float size = 0.4;
   float shown = resolved(size, fp);
-  lost = 0.12 * (1.0 - shown * shown) * amp * amp; // about the octave's slope variance, less what the pixel resolves
+  roughness = 0.0; dropped(roughness, 0.12 * amp * amp, shown); // about the octave's slope variance, less what the pixel resolves
   if (shown <= 0.0) return s;
   float fl = length(gFlow), cf = smoothstep(0.15, 0.8, fl);
   vec2 fd = fl > 1e-3 ? gFlow / fl : wdir;
@@ -76,13 +76,13 @@ vec2 ripples(vec2 p, float t, vec2 wdir, vec2 wperp, float fp, float amp, out fl
 }
 
 // the surface's slope at world place p (m): the simulation's where its window reaches (`sim`, its slope and the share of it that shows: 0 beyond the window, 1 within), the wind's waves (waves.glsl: the
-// longest only beyond the window, the shorter ones everywhere, as far as the pixel resolves them) and the ripples; `lost` is the slope variance the pixel cannot resolve (it roughens the reflection)
-vec2 surf(vec2 p, float t, vec2 fx, vec2 fy, float fp, float U, float rippleAmp, vec2 wdir, vec2 wperp, vec2 sim, float wsim, out float lost) {
+// longest only beyond the window, the shorter ones everywhere, as far as the pixel resolves them) and the ripples; `roughness` is the slope variance the pixel cannot resolve (it roughens the reflection)
+vec2 surf(vec2 p, float t, vec2 fx, vec2 fy, float fp, float U, float rippleAmp, vec2 wdir, vec2 wperp, vec2 sim, float wsim, out float roughness) {
   const float EYEH = 1.6;
   vec2 wp = p / EYEH, slope = sim * wsim;
   float calm = smoothstep(0.0, 0.12, uWind); // the swell is the wind's: still air, a mirror (rain's drops roughen it below)
   float sw = 0.4 * calm * (1.0 - wsim);
-  lost = 0.0;
+  roughness = 0.0;
   if (sw > 0.0) { // the three swells (wavelengths 64, 43 and 96 m), each as far as the pixel's footprint resolves it: no fixed distance
     vec2 sd[3] = vec2[3](wdir * 0.157, (wdir * 0.94 + wperp * 0.34) * 0.233, (wdir * 0.88 - wperp * 0.48) * 0.105);
     float sa[3] = float[3](0.60, 0.30, 0.50), sk[3] = float[3](0.9802, 1.1996, 0.8008);
@@ -90,15 +90,15 @@ vec2 surf(vec2 p, float t, vec2 fx, vec2 fy, float fp, float U, float rippleAmp,
       float L = 6.2832 * EYEH / length(sd[i]);
       float att = resolved(L, fp);
       float a = sa[i] * sw * length(sd[i]);
-      lost += 0.5 * a * a * (1.0 - att * att);
+      dropped(roughness, 0.5 * a * a, att);
       if (att > 0.0) slope += waveSlope(wp, sd[i], sa[i] * sw * att, sk[i], t);
     }
   }
-  if (wsim < 0.999) slope += windWaves(p, t, U, fx, fy, 1.0 - wsim, lost).xy * (1.0 - wsim); // (within the window the ripples are the detail: the waves are not made at all)
+  if (wsim < 0.999) slope += windWaves(p, t, U, fx, fy, 1.0 - wsim, roughness).xy * (1.0 - wsim); // (within the window the ripples are the detail: the waves are not made at all)
   if (rippleAmp > 0.0) { // each ripple octave is shown as far as the footprint resolves it (inside, `ripples`)
-    float rl;
-    slope += ripples(p, t, wdir, wperp, fp, rippleAmp, rl);
-    lost += rl;
+    float ripple;
+    slope += ripples(p, t, wdir, wperp, fp, rippleAmp, ripple);
+    roughness += ripple;
   }
   return slope;
 }
@@ -111,7 +111,7 @@ vec3 bedAlbedo(vec2 bp, float depth, float fp) {
   vec2 q = bp;
   float soil = vnoiseW(R1 * q * 1.3) * 0.7 + vnoiseW(R2 * q * 4.1 + 9.0) * 0.3; // soft mottling, two octaves (this is drawn under every pixel of the shallows)
   vec3 alb = mix(vec3(0.085, 0.064, 0.045), vec3(0.27, 0.23, 0.18), smoothstep(0.38, 0.72, soil)); // dark silty soil, to pale sand
-  if (uWater > 0.5 && depth < 1.2 && resolved(0.1, fp) > 0.0) { // (a stone is 10 cm: drawn as far as the footprint resolves it)
+  if (depth < 1.2 && resolved(0.1, fp) > 0.0) { // (a stone is 10 cm: drawn as far as the footprint resolves it)
     vec2 pq = R2 * q * 3.0, ip = floor(pq), fc = fract(pq);
     float d1 = 9.0, id = 0.0;
     for (int j = -1; j <= 1; j++)
@@ -134,8 +134,8 @@ void main() {
   vec3 rd = -v;
   float t = uT;
   vec2 xz = vXZ; // the place on the water
-  vec2 fx = dFdx(xz), fy = dFdy(xz); // the pixel's steps on the water, metres (the waves are judged along their own direction)
-  float fp = footprint(xz); // its footprint, metres (footprint.glsl)
+  vec2 fx = dFdx(xz) * uDetail, fy = dFdy(xz) * uDetail; // the pixel's steps on the water, metres (the waves are judged along their own direction)
+  float fp = footprint(xz) * uDetail; // its footprint, metres (footprint.glsl) (times the detail bias)
   vec2 wdir = WIND_DIR; // the scene's wind (wind.glsl): the way the clouds drift
   float gust = windGustCoarse(xz, abs(fx) + abs(fy)); // the same gusts the meadow shows as sheen: cat's paws, patches of rougher water running downwind
   vec2 wperp = vec2(-wdir.y, wdir.x);
@@ -162,26 +162,26 @@ void main() {
 
   // the simulation's slope here (its texels are read bilinearly), and how much of it shows: not at the window's edge (the analytic waves take over there), not where a pixel covers several texels (it would shimmer)
   vec2 sim = vec2(0.0);
-  float wsim = 0.0, simLost = 0.0;
+  float wsim = 0.0, simRoughness = 0.0;
   if (uSimOn > 0.5) {
     float share, texel = simCell(xz);
     simPolar(xz, share);
     sim = simSlopePolar(xz) * SIM_GAIN;
     float seen = resolved(texel, fp); // the grid's own texel is one more band: shown as far as it is resolved (the pixel is not wider than it)
     wsim = 0.5 * share * seen; // (half: the wind's chop, which the grid does not make, stays on the water)
-    simLost = 0.5 * dot(sim, sim) * share * (1.0 - seen);
+    dropped(simRoughness, 0.5 * dot(sim, sim) * share, seen);
   }
-  float lost;
-  vec2 slope = surf(xz, t, fx, fy, fp, U, rippleAmp, wdir, wperp, sim, wsim, lost);
-  lost += simLost;
+  float roughness;
+  vec2 slope = surf(xz, t, fx, fy, fp, U, rippleAmp, wdir, wperp, sim, wsim, roughness);
+  roughness += simRoughness;
 
   vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
   vec3 r = reflect(rd, normalize(vec3(-MIRROR_SLOPE * slope.x, 1.0, -MIRROR_SLOPE * slope.y))); // (the reflection bends by a part of the slope: at a grazing view the whole of it tears the picture to noise)
   r.y = max(r.y, 0.01);
   vec3 rl = vec3(r.x, r.y, -r.z); // the land's -Z is the library's +Z
-  // what the pixel cannot see of the waves (`lost`, a slope variance) spreads its reflection: the reflected ray's angular spread (about twice the slope's, less at a grazing view),
+  // what the pixel cannot see of the waves (`roughness`, a slope variance) spreads its reflection: the reflected ray's angular spread (about twice the slope's, less at a grazing view),
   // read as the sky cube's mip (a texel of the 128 px face is 0.0123 rad) and as the width of the sun's lobe; far water goes to a soft sheen, not a shimmer
-  float angSd = 1.0 * sqrt(lost) * (0.2 + 0.8 * v.y);
+  float angSd = 1.0 * sqrt(roughness) * (0.2 + 0.8 * v.y);
   float lod = clamp(log2(max(angSd / 0.01227, 1.0)), 0.0, 4.0); // (a clouds' edge is a few degrees: the mip is the spread's own, never wider)
   vec3 mir = pow(textureLod(uCube, rl, lod).rgb, vec3(2.2)) + stars(rl, max(uPx, angSd));
   float land = 0.0; // how much of the reflection is the land (the mirror's cover): it hides the sky's sun and stars
