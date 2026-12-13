@@ -252,3 +252,6 @@
 | 2026-12-13 | builder | River vanishing diagnosed: the ribbon floats 8-30 m above Landfall's ground (V8's levels vs Landfall's relief); __tier hook | 98,979 | 73 calls |
 | 2026-12-13 | orin | River level from the ground: build with changes (fixed frame once per compile, N×1 running-min pass into the trench texture, ribbon reads it) | 44,728 | 6 calls |
 | 2026-12-13 | builder | River level from the ground: fixed-frame pre-trench bake, running-min pass into the trench texture, ribbon/iWave/__world read it; valley fixed, mouth patch remains | 167,128 | 49 calls |
+| 2026-12-13 | builder | River mouth ribbon + bilinear bed read: neither worked (bilinear worse, 2.4 -> 3.8 m); reverted, nothing committed | 85,073 | 35 calls |
+| 2026-12-13 | builder | Ribbon stops at its bed (9323322): margin patch gone, sheet inside the bed remains | 71,661 | 23 calls |
+| 2026-12-13 | builder | River level from both banks, clamped at sea (f591018): river sheet gone from the mouth; a rounded patch remains, not river water | 71,216 | 31 calls |

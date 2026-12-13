@@ -100,3 +100,10 @@ Live since the first draft of this handoff:
 ## Pictures
 
 The latest are in the session scratchpad (not durable): `p_s.png` (the saddle), `p_dm.png` (the river mouth), `p_q.png` (the rocky stream, clean), `p_lp.png` (phone, with the controls). Take new ones with `npm run shot -- landfall/index.html [--phone] --out /abs/x.png`. `window.__views('<name>')` turns to a scene view.
+
+## Night, 2026-12-13: the river mouth (9323322, f591018)
+
+- **The ribbon stops at its bed** (9323322), and **each section's level is the lowest of the centre and both banks, clamped at 0** (f591018). Sections 185–215 are now at sea level; the river's sheet is gone from the mouth. River valley is unchanged (water in its bed).
+- **Still at the mouth:** a rounded flat patch with a straight top edge across the headland's foot, in the "River mouth" view. Hiding the whole ribbon does not remove it any more, so it is not river water. Likely the iWave window's water (160 m about the eye) standing above the sea: its straight edge is the window's, the rounded one its fade. Unmeasured. Seven rounds on the mouth so far: put it to Shawn before another builder.
+- **Bed accuracy:** a bilinear read made it worse (2.4 → 3.8 m); reverted. The pre-trench bake reads well above the final ground at section 185, unexplained.
+- Next after the mouth: Shawn's dawn phone view, `pin`'s eye-centred read (Orin).
