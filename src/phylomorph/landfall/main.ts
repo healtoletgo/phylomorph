@@ -15,7 +15,6 @@ import { dayNumber, isoOf } from '../terrain/when.ts';
 import { compile, groundRiver, toTerrain, type View, viewsOf, type World } from './compile.ts';
 import { type CheckResult, check, edit, type Form, type Forms, show as showValue } from './form/index.ts';
 import { centreOf, glyph, type Handle, handlesOf, moved } from './handles.ts';
-import { createIWave } from './iwave/iwave.ts';
 import {
   type Cam,
   type Ctx,
@@ -28,6 +27,7 @@ import {
   tapLines,
 } from './select.ts';
 import v8 from './v8.form';
+import { createWater } from './water/water.ts';
 
 declare const __BUILT__: string;
 install();
@@ -37,8 +37,8 @@ for (const g of ['gesturestart', 'gesturechange', 'gestureend'])
 addEventListener('wheel', (e) => e.ctrlKey && e.preventDefault(), { passive: false });
 
 const canvas = document.getElementById('c') as HTMLCanvasElement;
-const iwave = createIWave();
-const r = createRenderer(canvas, undefined, { sim: iwave.maker, simReach: 200 });
+const water = createWater();
+const r = createRenderer(canvas, undefined, { sim: water.maker, simReach: 200 });
 const WHEN = { time: 10, date: '2026-06-21', lat: 49, journey: 0 };
 let source = v8;
 const first0 = check(source);
@@ -65,13 +65,13 @@ const said = new Set<string>();
 let world: World;
 const build = (c: Forms, coarse = false) => {
   world = compile(c, WHEN);
-  iwave.setScene(world.sources);
+  water.setScene(world.sources);
   r.setRocks(world.rocks);
   const changed = r.setConfig({ ...(world.config as object), ...WHEN } as never, { preview: coarse });
   const bed = r.groundBeds()[0]; // the river's trench took the ground's levels when the land was baked: the near water and the world read those, the one source
   if (bed) {
     world.sources.river = groundRiver(world, bed);
-    iwave.setScene(world.sources);
+    water.setScene(world.sources);
   }
   if (changed.length) note(`landfall: the world was rebuilt (${world.stats})`);
   targets = null;
@@ -618,7 +618,7 @@ shell.finish({
   licence: [
     para('Phylomorph is offered under the Peer Production License.'),
     para(
-      'Grass blades after SimonDev’s Quick_Grass (MIT). The wave field follows iWave (Tessendorf, 2004), rewritten.',
+      'Grass blades after SimonDev’s Quick_Grass (MIT). The water is a pipe-model shallow-water simulation (Mei, Decaudin and Hu, 2007), rewritten.',
     ),
   ],
   debug: block(
@@ -685,6 +685,6 @@ w['__tier'] = (n?: number | null) => r.tier(n); // pins a quality tier (null let
 w['__world'] = () => world;
 w['__sample'] = (points: [number, number][]) => r.sample(points); // the land's height at points (Terrain's, the smoke and a measurement read it)
 w['__sim'] = () => r.sim();
-w['__iwave'] = (xz: [number, number][]) => iwave.probe(xz);
+w['__water'] = (seconds: number) => water.check(seconds); // steps the water by that many seconds at once and reports: non-finite cells, extremes, the river's surface against its baked level
 w['__problems'] = problems;
 w['__ready'] = 'ready';

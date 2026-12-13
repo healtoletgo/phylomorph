@@ -160,6 +160,10 @@ export function createSim(gl: WebGL2RenderingContext, levels: WebGLTexture[], te
       return ok;
     },
     /** the window as the water's shader reads it: corner x, z, side (metres), and the texels a side; null when there is none */
+    /** Landfall's log-polar grid (centre x, z, inner radius, ln(outer/inner)); null here: this sim is the square window */
+    polar(): number[] | null {
+      return null;
+    },
     window(): [number, number, number, number] | null {
       return ok && state && cell ? [corner[0], corner[1], SIM_EXTENT, n] : null;
     },

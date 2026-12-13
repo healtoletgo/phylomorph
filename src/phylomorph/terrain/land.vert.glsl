@@ -44,7 +44,6 @@ out vec3 vP; // metres from the eye
 out float vLvl; // the water's level above the sea here (the levels' water channel), away from the simulation's window: 0 over the sea, the river's level in its bed
 #endif
 #ifdef WATER
-uniform highp sampler2D uSim; // the water simulation's state (sim.ts): the surface's height above the sea, the velocities, the depth
 uniform vec4 uSimWin; // its window: the corner x, z, the side (metres) and the texels a side
 uniform float uSimOn;
 const float SIM_RISE = 1.0; // the simulation's height as the water's surface shows it (metres a metre)
@@ -54,6 +53,11 @@ float simRise(vec2 xz, out float share, out float depth) {
   share = 0.0;
   depth = 0.0;
   if (uSimOn < 0.5) return 0.0;
+  if (uSimOn > 1.5) {
+    vec4 s = simPolar(xz, share);
+    depth = s.w;
+    return s.x * SIM_RISE;
+  }
   float side = uSimWin.z, n = uSimWin.w, texel = side / n;
   vec2 q = (xz - uSimWin.xy) / texel - 0.5, f = fract(q);
   ivec2 b = ivec2(floor(q)), hi = ivec2(int(n) - 1);

@@ -10,7 +10,6 @@ uniform sampler2D uStars; // the sky's stars as drawn this frame, at its target'
 uniform vec4 uStarCam; // that target's camera: yaw, pitch, fov, aspect
 uniform vec4 uMoon; // the moon: its direction in the sky's frame (x east, y up, z north) and how much of its light there is (0 when it is down)
 out vec4 o;
-uniform highp sampler2D uSim; // the water simulation's state: h, u, w (sim.ts)
 uniform vec4 uSimWin; // its window: the corner x, z, the side (metres) and the texels a side
 uniform float uVis; // how far you see into the water, m (Secchi); 16 is the clear meadow river below
 uniform float uSimOn; // 1 when there is a simulation
@@ -181,7 +180,15 @@ void main() {
   float winShare = 0.0; // how much of the simulation's window this pixel is in
   float depth = max(vLvl - vA, 0.0); // how deep the water is here (its level over the land's height under it, from the vertices: vA)
 
-  if (uSimOn > 0.5) {
+  if (uSimOn > 1.5) {
+    float share;
+    vec4 st = simPolar(xz, share); // the grid: height above the sea, velocity, depth
+    gFlow = st.yz;
+    winShare = share;
+    simLevel = st.x * share;
+    depth = mix(depth, max(st.x - vA, 0.0), share);
+    if (share > 0.5 && st.x - vA <= 0.0) discard;
+  } else if (uSimOn > 0.5) {
     gFlow = simVelocity(xz, uSimWin.z / uSimWin.w, int(uSimWin.w)); // the water's velocity here, from the simulation (it runs round the bends and in eddies)
     // the depth here is the simulation's surface (above the sea too: a flood) over the land under the pixel
     vec2 c = (xz - uSimWin.xy) / uSimWin.z;
@@ -203,7 +210,14 @@ void main() {
   // the simulation's slope here (its texels are read bilinearly), and how much of it shows: not at the window's edge (the analytic waves take over there), not where a pixel covers several texels (it would shimmer)
   vec2 sim = vec2(0.0);
   float wsim = 0.0, simLost = 0.0;
-  if (uSimOn > 0.5) {
+  if (uSimOn > 1.5) {
+    float share, texel = simCell(xz);
+    simPolar(xz, share);
+    sim = simSlopePolar(xz) * SIM_GAIN;
+    float seen = 1.0 - smoothstep(1.5, 4.0, fpm / texel);
+    wsim = 0.5 * share * seen; // (half: the wind's chop, which the grid does not make, stays on the water)
+    simLost = 0.5 * dot(sim, sim) * share * (1.0 - seen);
+  } else if (uSimOn > 0.5) {
     float side = uSimWin.z, n = uSimWin.w, texel = side / n;
     sim = simSlope(xz, texel, int(n)) * SIM_GAIN;
     vec2 c = (xz - uSimWin.xy) / side;

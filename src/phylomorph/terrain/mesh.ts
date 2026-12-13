@@ -18,6 +18,7 @@ import { createRocks, type Rock } from './rocks.ts';
 import { coursesOf } from './route.ts';
 import { FAR_FROM, shadeRes } from './shade.ts';
 import { createSim, SIM_UNIT, type SimMaker } from './sim.ts';
+import simPolar from './simpolar.glsl';
 import { basics, noise, stars } from './sky/shader.ts';
 import { SHADOW_UNIT } from './sky/shadow.ts';
 import waterFrag from './water.frag.glsl';
@@ -133,8 +134,8 @@ export function createMesh(
   );
   const wprog = program(
     gl,
-    header({ stage: 'vertex', water: true }) + hat + wind + waves + vert,
-    header({ stage: 'fragment', water: true }) + haze + basics + noise + stars + wind + waves + waterFrag,
+    header({ stage: 'vertex', water: true }) + hat + wind + waves + simPolar + vert,
+    header({ stage: 'fragment', water: true }) + haze + basics + noise + stars + wind + waves + simPolar + waterFrag,
     'water',
   );
   const uw = locations(gl, wprog);
@@ -486,8 +487,13 @@ export function createMesh(
         gl.bindTexture(gl.TEXTURE_2D, mirrorTex);
       }
       const win = sim.window();
-      gl.uniform1f(uw('uSimOn'), win ? 1 : 0);
-      if (win) {
+      const pol = sim.polar();
+      gl.uniform1f(uw('uSimOn'), pol ? 2 : win ? 1 : 0);
+      if (pol) {
+        gl.activeTexture(gl.TEXTURE0 + SIM_UNIT);
+        gl.bindTexture(gl.TEXTURE_2D, sim.texture);
+        gl.uniform4fv(uw('uSimPol'), pol);
+      } else if (win) {
         gl.activeTexture(gl.TEXTURE0 + SIM_UNIT);
         gl.bindTexture(gl.TEXTURE_2D, sim.texture);
         gl.uniform4fv(uw('uSimWin'), win);
