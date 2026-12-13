@@ -244,3 +244,4 @@
 | 2026-12-13 | builder | Landfall river levels ramp to sea level within the coast's bank band; sea seam gone | 52,149 | 9 calls |
 | 2026-12-13 | builder | Landfall selection S3: move handles and knots on written points, drag writes the source through the textarea (undo), Escape cancels; Orin's changes | 164,923 | 94 calls |
 | 2026-12-13 | orin | Selection S3 branch review: merge after changes (6) | 36,537 | 3 calls |
+| 2026-12-13 | builder | Landfall rebuild profiled (levels.bake ~355 of ~400 ms); preview bake at 256² for wide levels, kept survey: drag preview 80-97 ms, release exact | 66,637 | 26+ calls |

@@ -37,6 +37,25 @@ Read this first, then `meta/design/landfall.md` (the design, with Orin's review)
 - **Tests:** `tests/terrain-language.test.ts` fails. Its expected step list predates `pin`, `sector` and `trench`. The gate does not run it.
 - **Quotes:** 37e9347's "Mind is the forerunner of all things" is not Fronsdal's wording, and c318d14's and f4598ea's are unverified. They are pushed and not rewritten.
 
+## Evening, 2026-12-13 (second session, continued)
+
+- **Selection S2 and S3 are live.**
+  - **S2:** a rock is outlined from a mask of that rock and found by its form path. A column is a footprint fence, or a cage when its height is bounded. The river band sits at its water level.
+  - **S3:** a part whose position is written shows a move handle; a course shows a knot at each written point. A drag prints the new literal into exactly that span, through the one Source textarea, so undo works with the pane closed. Escape cancels.
+  - **Drag preview:** it rebuilds live at 80–97 ms on the M2 Max (`levels.bake({preview:true})`: the wide levels at 256², the survey kept), and the release bakes exactly. The phone is unmeasured.
+  - **Language:** `Forms.written` (each function declares its `position`), `printPolar`, `edit`.
+  - **Untested:** real pointer and touch drags, and Escape. Only the scripted `__drag` ran.
+- **Terrain words:**
+  - `sector` takes `distance`/`angle` ranges and `edge`; `trench`'s `valley` became `radius`. migrate v10 carries the old words.
+  - "Meadow with the river" cuts its bed with a trench. Its look changed: gentler banks, the smooth course, no boulders in the bed.
+  - Path beds are not yet retired. /water2/ still uses them, and Shawn has been asked whether it may break.
+- **River mouth is clean.** River levels ramp to 0 within the coast's bank band, and the ribbon's sections are a texture of any count. A faint vertical edge may remain in the sea's reflection (likely the iWave window).
+- **Next:**
+  - the meadow's `filter` edge, which needs a general predicate → GLSL lowering (S2);
+  - falloff handles and the edge indicator (S4);
+  - a real-pointer and phone drag test;
+  - the headland's rock character, the address saving the view, and sky colours (below).
+
 ## Open, in order
 
 Live since the first draft of this handoff:
