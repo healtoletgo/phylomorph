@@ -1,0 +1,5 @@
+direction,scene,pan_deg,tilt_deg,horizontal_fov_deg
+E detail,Grass and small stones,96.0,-35,58
+NNW detail,Woodland floor,339.0,-35,64
+SSE detail,Stream rocks and water,159.8,-15,18
+WNW detail,Headland rock face,292.5,0,19

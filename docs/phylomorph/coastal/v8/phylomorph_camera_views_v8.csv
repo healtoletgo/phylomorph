@@ -1,0 +1,17 @@
+direction,scene,pan_deg,tilt_deg,horizontal_fov_deg,vertical_fov_deg_16_9,target_bearing_deg,target_distance_m,target_surface_elevation_m,target_elevation_angle_deg,terrain_horizon_deg_at_pan,terrain_horizon_distance_m,terrain_visibility_target_sample
+N,Framed saddle,0.0,3.0,40,23.141,0.0,11089.969531275045,761.895,3.81,3.81,11089.97,True
+NNE,Single summit,26.0,14.0,24,13.636,24.0,8979.087964068458,2928.393,17.948,16.431,8843.078,True
+NE,Layered mountains,42.0,7.0,32,18.325,43.0,9790.28454328969,2386.058,13.58,13.959,9765.411,True
+ENE,Boulder and mountain,65.0,5.0,40,23.141,65.0,8361.764237714158,1990.71,13.267,13.267,8361.764,True
+E,Rolling grass hills,90.0,9.0,30,17.142,90.0,272.42160596266046,82.589,14.2,14.2,272.422,True
+ESE,Wooded hillside,115.0,4.0,38,21.923,115.0,236.85236734385288,47.296,8.084,8.084,236.852,True
+SE,River valley,135.0,-2.0,50,29.395,135.0,205.06,10.5,-0.881,4.222,3423.846,True
+SSE,Rocky stream,159.8,-13.0,35,20.114,159.78,40.5,4.75,-12.394,2.883,391.947,True
+S,Reflective bend,173.0,-5.5,46,26.858,180.0,33.0,4.5,-15.497,2.68,89.857,True
+SSW,Solitary tree,205.0,-12.0,42,24.369,205.0,19.0,5.571,-23.036,0.328,1164.342,True
+SW,River mouth,226.0,-4.0,28,15.967,223.2643,233.452,0.0,-3.347,-0.119,13184.283,True
+WSW,Sweeping coast,247.5,-6.0,48,28.12,247.5,100.0,0.0,-7.773,-0.119,13184.283,True
+W,Open ocean,270.0,-5.0,34,19.516,270.0,3000.0,0.0,-0.274,-0.119,13184.283,True
+WNW,Rocky headland,294.0,0.0,37,21.318,292.5,311.74232807817384,49.239,6.511,5.82,275.909,True
+NW,Coastal hill,313.0,10.0,32,18.325,313.0,97.72562921241207,37.787,13.873,13.873,97.726,True
+NNW,Woodland refuge,340.0,6.0,55,32.642,340.0,7.5,12.04,-12.112,8.138,141.32,True

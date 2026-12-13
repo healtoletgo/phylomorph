@@ -28,7 +28,7 @@ Build before shot. Never hand-roll Chrome or a server for a picture; use shot.
 - `src/phylomorph/studies/`: one page each (board, body, ink, land, plant) plus study.ts, studies.css.
 - `src/engine`, `src/studio`: shared math/types, sky.
 - `scripts/`: build.ts, shot.ts, ink-light.ts, board-light.ts (Chrome checks), ink-pages.ts, phylomorph*.ts.
-- `docs/`: GitHub Pages. everything `npm run build` writes under docs/phylomorph (board, body, index, ink, land, mountains, plant, scene as .html, .js and .js.map; the webmanifests; terrain/; terrain2/ the redirect to it) is GENERATED and gitignored, never hand-edited; the Pages workflow builds it. shot, smoke and the light checks need `npm run build` first (they say so when it is missing). Hand-written there: design.html, kernel.html, body.bin, img/. Other docs/ folders are other projects' pages; leave them.
+- `docs/`: GitHub Pages. everything `npm run build` writes under docs/phylomorph (board, body, index, ink, land, mountains, plant, scene as .html, .js and .js.map; the webmanifests; terrain/; terrain2/ the redirect to it) is GENERATED and gitignored, never hand-edited; the Pages workflow builds it. shot, smoke and the light checks need `npm run build` first (they say so when it is missing). Hand-written there: design.html, kernel.html, body.bin, img/, coastal/scene.html and coastal/v8/ (the V8 coastal world's originals, published unchanged and read at runtime by the /coastal/ viewer, whose index.html and main.js are generated). Other docs/ folders are other projects' pages; leave them.
 - `tests/`, `meta/history/` (handoffs), `archive/`.
 
 ## Big files: read by range (line numbers drift; grep the name)

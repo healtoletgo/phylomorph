@@ -393,6 +393,8 @@ async function smokePage(name: string): Promise<Result> {
     return r['result']?.value;
   };
   const isT2 = base.startsWith('terrain');
+  // the coastal viewer keeps Terrain's two conventions: window.__ready once its first frame is drawn, and window.__messages
+  const isCoastal = base.startsWith('coastal/');
   let steps = '';
   if (base.startsWith('terrain2/')) {
     // the redirect: the page it replaces itself with is the one judged, at the address it must reach (the page then writes its own
@@ -411,9 +413,9 @@ async function smokePage(name: string): Promise<Result> {
     else if (got.includes('?') || !got.includes('%22land%22%3A%5B%5D'))
       fail(`the redirect kept the query or lost the hash: ${got.slice(0, 120)}`);
   }
-  if (isT2) {
+  if (isT2 || isCoastal) {
     await evaluate(
-      `new Promise((ok,no)=>{const t0=performance.now();(function w(){if(window.__ready==='ready')ok();else if(performance.now()-t0>5000)no(new Error('Terrain not ready after 5 s'));else setTimeout(w,30)})()})`,
+      `new Promise((ok,no)=>{const t0=performance.now();(function w(){if(window.__ready==='ready')ok();else if(performance.now()-t0>5000)no(new Error('the page is not ready after 5 s'));else setTimeout(w,30)})()})`,
     ).catch((e) => fail(String(e)));
     await sleep(100);
   } else await sleep(200);
@@ -421,7 +423,7 @@ async function smokePage(name: string): Promise<Result> {
   // what the page itself reported (Terrain): errors fail, notes are printed
   let reported = 0;
   const messages = async () => {
-    if (!isT2) return;
+    if (!isT2 && !isCoastal) return;
     const all = (await evaluate('JSON.stringify(window.__messages ?? null)')) as string;
     const log = JSON.parse(all) as { lv: string; msg: string; n: number }[] | null;
     if (!log) return fail('the page does not expose window.__messages');

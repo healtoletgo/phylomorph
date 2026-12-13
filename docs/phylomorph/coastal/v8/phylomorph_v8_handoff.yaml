@@ -1,0 +1,1754 @@
+# Phylomorph V8 | Complete technical handoff
+# All spatial units are metres unless specified. Embedded source is authoritative.
+schema_version: 1.0.0
+project: Phylomorph fixed-eye coastal meditation world
+canonical_revision: V8
+purpose: Self-contained technical and design handoff for understanding and reconstructing the numerical world, overhead
+  maps and 20 perspective studies. It documents the experiment, not a mandated production architecture or proposed final
+  Phylomorph language.
+authority:
+  canonical: Embedded V8 Python sources and final camera CSV values; exact original generated files are preserved in
+    the companion V8 ZIP.
+  interpretation: Narrative descriptions and assessment are design intent or qualitative observations, not physical simulation
+    results. Earlier geometry proposals are superseded by final V8 data.
+  reproducibility: Regenerate all numerical inputs from the embedded generator; use the companion archive for exact historical
+    binary outputs. No private repo or external scene assets required. The Python prototype is independent of production
+    Phylomorph.
+design_brief:
+  user_goal: A continuous 360-degree meditative world seen from a fixed left eye at the center. Rotation by even a sixteenth
+    of a turn should expose a noticeably different restful composition. Pan, tilt and zoom create additional variations.
+    The horizon can be far away. All views must be consistent views of the same landscape, not independent image-generation
+    outputs.
+  allowed_landscape_primitives:
+  - mountains
+  - hills
+  - grass
+  - dirt
+  - rocks
+  - trees
+  - rivers
+  - ocean
+  - optional waterfall (not used)
+  original_alternative: Initially considered 20 scenes in five circular worlds of four directions each (forest watershed,
+    coast, alpine basin, open quiet lands, winter). User redirected the exercise to maximizing variety within a single
+    continuous world using a restricted set of primitives.
+  world_concept: 'Temperate coastal watershed: one ocean west, mountain range north/east, rolling foothills east, river
+    entering from southeast and curving south of the observer before reaching ocean southwest, coastal headland northwest,
+    intimate woodland north-northwest. Observer on modest grassy rise above sea and river.'
+  experience_dimensions:
+  - enclosure versus openness
+  - near tactile objects versus distant grandeur
+  - vertical forms versus horizontal horizon
+  - still water versus flow
+  - simple versus detailed textures
+  - single focal subject versus distributed mass
+  - upward versus downward viewing
+  - dominant water, vegetation, or stone
+  composition_strategy:
+  - Optimize visible angular composition from one eye, not beauty of overhead plan.
+  - Reuse features across neighboring headings with changing visual prominence, foreground framing and occlusion.
+  - Avoid uniform scatter, equal sized hills, ring of mountains, river encircling eye, or a different biome in each wedge.
+  - Treat blank space as a feature. A quiet grass hill or uninterrupted ocean is an intentional contrast.
+  - Use hills and trees to hide or reveal subjects. Near objects can dominate larger far features.
+  - Keep natural continuous topography and shared waterways. Direction labels are viewing anchors, not geographic sectors.
+  - Use true-scale geometry for this prototype, regardless of Phylomorph runtime log-polar compression.
+  - Lighting variants should share the same geometry and camera origin; day/night/twilight are intended future states,
+    not implemented here.
+  distance_layers_m:
+  - [0, 5, 'grass, dirt, small stones']
+  - [5, 25, 'individual trees, boulders, small undulations']
+  - [25, 100, 'riverbanks, groves, nearby hills']
+  - [100, 500, 'river bends, coastline, larger hills']
+  - [500, 2000, 'forested slopes, headlands, valleys']
+  - [2000, 10000, foothills and mountains]
+  - [10000, 50000, distant mountains and ocean horizon]
+  map_request: First requested hand-illustrated park-map aesthetic, like shaded relief forest-service maps. Generated
+    art was not geographically faithful. Switched to actual numerical maps, then specifically requested three nested
+    maps with ordinary linear distances instead of log projection.
+  render_request: Programmatically render actual compositions using the specified pan, tilt, zoom. Symbolic trees/rocks
+    are acceptable if size and position are correct. Do not use independent AI imagery as evidence of visibility.
+coordinate_system:
+  units: metres for spatial values; degrees for authored angles; radians internally for trigonometry
+  axes:
+    x: east
+    y: north
+    z: up; elevation above sea level
+  bearing: 0 north, 90 east, 180 south, 270 west; clockwise; x=r*sin(b), y=r*cos(b)
+  center_ground_z_m: 12.0
+  eye_xyz_m: [0, 0, 13.65]
+  eye_above_ground_m: 1.65
+  radius_m: 50000
+  diameter_m: 100000
+  sea_level_m: 0
+  earth_radius_m: 6371000
+  curvature: Terrain/symbol rendering and visibility subtract r^2/(2R_earth) from world elevations relative to eye. Local
+    top-down maps use original elevations. No atmospheric refraction; approximate tangent plane, not globe geometry.
+  geometric_ocean_horizon_m: 13188.187896750638
+  domain: Circular conceptual world; analytic functions evaluate outside it, numerical maps clip at disk. The outer limit
+    is not drawn as a physical cliff.
+camera_model:
+  origin: exact same eye for all views
+  pan_deg: clockwise bearing, arbitrary 0–360
+  tilt_deg: positive up, negative down
+  zoom: horizontal field of view in degrees, not focal distance or translation
+  resolution_px: [960, 540]
+  aspect_ratio: '16:9'
+  projection: rectilinear pinhole
+  formulas:
+    vertical_fov: 2*atan(tan(horizontal_fov/2)*H/W)
+    focal_px: W/(2*tan(horizontal_fov/2))
+    apparent_elevation: atan2(z-eye_z-r^2/(2*earth_radius),r)
+    approx_angular_width: 2*atan(width/(2*range)); valid for centered, transverse objects
+    right: (cos(pan), -sin(pan), 0)
+    front: (sin(pan)*cos(tilt), cos(pan)*cos(tilt), sin(tilt))
+    up: cross(right,front)
+    ray: front+((pixel_x+.5-W/2)/focal)*right+((H/2-pixel_y-.5)/focal)*up
+    mesh_projection: screen_x=W/2+focal*dot(v,right)/dot(v,front); screen_y=H/2-focal*dot(v,up)/dot(v,front), v relative
+      to eye with curvature adjustment
+  notes:
+  - The approximate angular width/elevation expressions were used to reason about composition; actual pinhole projection
+    controls the renderer.
+  - A tilted rectilinear camera does not have a rectangular interval in bearing/elevation; exact rays account for this.
+  - Earlier hypothetical useful range was 20–90° HFOV and −50° to +45° tilt; V8 detail uses HFOV 18°.
+  - No camera roll, eye translation, stereo, lens distortion, or physical accommodation.
+scene_catalog:
+- direction: N
+  name: Framed saddle
+  intent: Intimate near trunks and elevated branches create a window toward an opening in distant mountain masses.
+  geometry_requirements: Near grove/frame trees, grass, distant north saddle. Avoid a solid canopy wall or excessive
+    foreground hill elevation.
+  v8_visual_observation: Frame works; trees at left and overhead, distant saddle low. Pan a few degrees or tilt up for
+    canopy.
+  camera:
+    pan_deg: 0.0
+    tilt_deg: 3.0
+    horizontal_fov_deg: 40
+    vertical_fov_deg_16_9: 23.141
+  terrain_target:
+    target_bearing_deg: 0.0
+    target_distance_m: 11089.969531275045
+    target_surface_elevation_m: 761.895
+    target_elevation_angle_deg: 3.81
+    terrain_horizon_deg_at_pan: 3.81
+    terrain_horizon_distance_m: 11089.97
+    terrain_visibility_target_sample: true
+- direction: NNE
+  name: Single summit
+  intent: Isolate one monumental, pointed peak against open sky.
+  geometry_requirements: NNE massif and sharp spur; keep foreground tree crowns outside narrow frustum, choose upward
+    tilt.
+  v8_visual_observation: Strong isolated summit, smooth slopes remain; small distant trees at edge.
+  camera:
+    pan_deg: 26.0
+    tilt_deg: 14.0
+    horizontal_fov_deg: 24
+    vertical_fov_deg_16_9: 13.636
+  terrain_target:
+    target_bearing_deg: 24.0
+    target_distance_m: 8979.087964068458
+    target_surface_elevation_m: 2928.393
+    target_elevation_angle_deg: 17.948
+    terrain_horizon_deg_at_pan: 16.431
+    terrain_horizon_distance_m: 8843.078
+    terrain_visibility_target_sample: true
+- direction: NE
+  name: Layered mountains
+  intent: Multiple overlapping ridges with atmospheric distance and open grassy foreground.
+  geometry_requirements: NE nearer ridge, overlapping distant mountains, middle-distance forest; avoid boulders and frame
+    trees in central view.
+  v8_visual_observation: Visible multiple peaks, but less depth separation than intended; front hill/trees mask lower
+    mountains.
+  camera:
+    pan_deg: 42.0
+    tilt_deg: 7.0
+    horizontal_fov_deg: 32
+    vertical_fov_deg_16_9: 18.325
+  terrain_target:
+    target_bearing_deg: 43.0
+    target_distance_m: 9790.28454328969
+    target_surface_elevation_m: 2386.058
+    target_elevation_angle_deg: 13.58
+    terrain_horizon_deg_at_pan: 13.959
+    terrain_horizon_distance_m: 9765.411
+    terrain_visibility_target_sample: true
+- direction: ENE
+  name: Boulder and mountain
+  intent: Stone textures at intimate scale with distant mountain backdrop.
+  geometry_requirements: Boulders at 12–17 m, distant ENE massif; near hill should not hide entire peak.
+  v8_visual_observation: Readable rock group and distant ridge; rocks symbolic.
+  camera:
+    pan_deg: 65.0
+    tilt_deg: 5.0
+    horizontal_fov_deg: 40
+    vertical_fov_deg_16_9: 23.141
+  terrain_target:
+    target_bearing_deg: 65.0
+    target_distance_m: 8361.764237714158
+    target_surface_elevation_m: 1990.71
+    target_elevation_angle_deg: 13.267
+    terrain_horizon_deg_at_pan: 13.267
+    terrain_horizon_distance_m: 8361.764
+    terrain_visibility_target_sample: true
+- direction: E
+  name: Rolling grass hills
+  intent: Quiet, treeless, simple earth contours and sky.
+  geometry_requirements: Two hill shoulders, foreground grass, hill crest hides mountains, no large boulders or trees
+    in narrow frame.
+  v8_visual_observation: Two soft overlapping slopes with no large objects in frame; grass coverage still sparse in distance.
+  camera:
+    pan_deg: 90.0
+    tilt_deg: 9.0
+    horizontal_fov_deg: 30
+    vertical_fov_deg_16_9: 17.142
+  terrain_target:
+    target_bearing_deg: 90.0
+    target_distance_m: 272.42160596266046
+    target_surface_elevation_m: 82.589
+    target_elevation_angle_deg: 14.2
+    terrain_horizon_deg_at_pan: 14.2
+    terrain_horizon_distance_m: 272.422
+    terrain_visibility_target_sample: true
+- direction: ESE
+  name: Wooded hillside
+  intent: A few isolated trees step down the hillside, opening toward river valley.
+  geometry_requirements: Three deciduous hillside trees and scattered conifers; differentiated depth and sizes.
+  v8_visual_observation: Clear trees at different depths; river enters edge naturally.
+  camera:
+    pan_deg: 115.0
+    tilt_deg: 4.0
+    horizontal_fov_deg: 38
+    vertical_fov_deg_16_9: 21.923
+  terrain_target:
+    target_bearing_deg: 115.0
+    target_distance_m: 236.85236734385288
+    target_surface_elevation_m: 47.296
+    target_elevation_angle_deg: 8.084
+    terrain_horizon_deg_at_pan: 8.084
+    terrain_horizon_distance_m: 236.852
+    terrain_visibility_target_sample: true
+- direction: SE
+  name: River valley
+  intent: Flowing line through receding hills; water disappears in distance.
+  geometry_requirements: SE corridor and downstream-to-upstream river knots; preserve valley sightlines.
+  v8_visual_observation: Strong winding river; upper course hidden, as intended.
+  camera:
+    pan_deg: 135.0
+    tilt_deg: -2.0
+    horizontal_fov_deg: 50
+    vertical_fov_deg_16_9: 29.395
+  terrain_target:
+    target_bearing_deg: 135.0
+    target_distance_m: 205.06
+    target_surface_elevation_m: 10.5
+    target_elevation_angle_deg: -0.881
+    terrain_horizon_deg_at_pan: 4.222
+    terrain_horizon_distance_m: 3423.846
+    terrain_visibility_target_sample: true
+- direction: SSE
+  name: Rocky stream
+  intent: Moving water around a small group of stones, viewed down.
+  geometry_requirements: Shallow 10 m-wide section near (14,-38), three rocks plus nearby bank stones; visible water
+    plane.
+  v8_visual_observation: Rocks and approximate wakes visible; no fluid dynamics.
+  camera:
+    pan_deg: 159.8
+    tilt_deg: -13.0
+    horizontal_fov_deg: 35
+    vertical_fov_deg_16_9: 20.114
+  terrain_target:
+    target_bearing_deg: 159.78
+    target_distance_m: 40.5
+    target_surface_elevation_m: 4.75
+    target_elevation_angle_deg: -12.394
+    terrain_horizon_deg_at_pan: 2.883
+    terrain_horizon_distance_m: 391.947
+    terrain_visibility_target_sample: true
+- direction: S
+  name: Reflective bend
+  intent: Calm broader river with grass, far bank, sparse trees and sky.
+  geometry_requirements: S bend at (0,-33), descending near bank, new far bank trees and rocks; keep solitary tree out
+    of dominant frame.
+  v8_visual_observation: Far bank relief and two trees visible; actual reflected objects not implemented. Some stream
+    rocks visible to left.
+  camera:
+    pan_deg: 173.0
+    tilt_deg: -5.5
+    horizontal_fov_deg: 46
+    vertical_fov_deg_16_9: 26.858
+  terrain_target:
+    target_bearing_deg: 180.0
+    target_distance_m: 33.0
+    target_surface_elevation_m: 4.5
+    target_elevation_angle_deg: -15.497
+    terrain_horizon_deg_at_pan: 2.68
+    terrain_horizon_distance_m: 89.857
+    terrain_visibility_target_sample: true
+- direction: SSW
+  name: Solitary tree
+  intent: One deciduous tree on near bank against flowing water.
+  geometry_requirements: Tree bearing 205°, 19 m, 7.5 m high, 5.2 m crown; river behind.
+  v8_visual_observation: Strong central tree and river; symbolic crown.
+  camera:
+    pan_deg: 205.0
+    tilt_deg: -12.0
+    horizontal_fov_deg: 42
+    vertical_fov_deg_16_9: 24.369
+  terrain_target:
+    target_bearing_deg: 205.0
+    target_distance_m: 19.0
+    target_surface_elevation_m: 5.571
+    target_elevation_angle_deg: -23.036
+    terrain_horizon_deg_at_pan: 0.328
+    terrain_horizon_distance_m: 1164.342
+    terrain_visibility_target_sample: true
+- direction: SW
+  name: River mouth
+  intent: A winding river opens into the ocean with distant horizon.
+  geometry_requirements: Mouth (-160,-170), graded downstream bank, sparse vegetation and low relief.
+  v8_visual_observation: Clear estuary; small part of tree at left edge may remain.
+  camera:
+    pan_deg: 226.0
+    tilt_deg: -4.0
+    horizontal_fov_deg: 28
+    vertical_fov_deg_16_9: 15.967
+  terrain_target:
+    target_bearing_deg: 223.2643
+    target_distance_m: 233.452
+    target_surface_elevation_m: 0.0
+    target_elevation_angle_deg: -3.347
+    terrain_horizon_deg_at_pan: -0.119
+    terrain_horizon_distance_m: 13184.283
+    terrain_visibility_target_sample: true
+- direction: WSW
+  name: Sweeping coast
+  intent: Oblique coast line recedes into sea; soft grass foreground.
+  geometry_requirements: WSW low shore, river mouth nearby but not focal, minimal coastal obstructions.
+  v8_visual_observation: Open coastline and grass; simplified shore geometry.
+  camera:
+    pan_deg: 247.5
+    tilt_deg: -6.0
+    horizontal_fov_deg: 48
+    vertical_fov_deg_16_9: 28.12
+  terrain_target:
+    target_bearing_deg: 247.5
+    target_distance_m: 100.0
+    target_surface_elevation_m: 0.0
+    target_elevation_angle_deg: -7.773
+    terrain_horizon_deg_at_pan: -0.119
+    terrain_horizon_distance_m: 13184.283
+    terrain_visibility_target_sample: true
+- direction: W
+  name: Open ocean
+  intent: Grass, ocean, sky, visual emptiness.
+  geometry_requirements: West shoreline at 55 m, no trees or headland in narrow frame, low descending foreground.
+  v8_visual_observation: Open horizon with small strip of grass; repetitive water still visible.
+  camera:
+    pan_deg: 270.0
+    tilt_deg: -5.0
+    horizontal_fov_deg: 34
+    vertical_fov_deg_16_9: 19.516
+  terrain_target:
+    target_bearing_deg: 270.0
+    target_distance_m: 3000.0
+    target_surface_elevation_m: 0.0
+    target_elevation_angle_deg: -0.274
+    terrain_horizon_deg_at_pan: -0.119
+    terrain_horizon_distance_m: 13184.283
+    terrain_visibility_target_sample: true
+- direction: WNW
+  name: Rocky headland
+  intent: Sculptural cliff and bedrock projecting into sea.
+  geometry_requirements: WNW coast protrusion with irregular ribs and eight explicit bedrock rocks; side-on perspective.
+  v8_visual_observation: Strong silhouette, rock objects sometimes look attached rather than integrated; cliff still
+    smooth in places.
+  camera:
+    pan_deg: 294.0
+    tilt_deg: 0.0
+    horizontal_fov_deg: 37
+    vertical_fov_deg_16_9: 21.318
+  terrain_target:
+    target_bearing_deg: 292.5
+    target_distance_m: 311.74232807817384
+    target_surface_elevation_m: 49.239
+    target_elevation_angle_deg: 6.511
+    terrain_horizon_deg_at_pan: 5.82
+    terrain_horizon_distance_m: 275.909
+    terrain_visibility_target_sample: true
+- direction: NW
+  name: Coastal hill
+  intent: Rounded coastal hill with sparse trees and glimpses of sea around flanks.
+  geometry_requirements: NW hill at ~98 m crest, coastal tree at 95 m, limited close grove intrusion.
+  v8_visual_observation: Distinct rounded hill with tree on crest and woodland behind; some edge occlusion.
+  camera:
+    pan_deg: 313.0
+    tilt_deg: 10.0
+    horizontal_fov_deg: 32
+    vertical_fov_deg_16_9: 18.325
+  terrain_target:
+    target_bearing_deg: 313.0
+    target_distance_m: 97.72562921241207
+    target_surface_elevation_m: 37.787
+    target_elevation_angle_deg: 13.873
+    terrain_horizon_deg_at_pan: 13.873
+    terrain_horizon_distance_m: 97.726
+    terrain_visibility_target_sample: true
+- direction: NNW
+  name: Woodland refuge
+  intent: Enclosure through trunks, overhead crowns, grass and stones at near scale.
+  geometry_requirements: Grove at 7.5–23 m with narrow crowns and raised canopy, deeper patch beyond.
+  v8_visual_observation: Depth through trunks, greenery, adjacent hill and mountain glimpses; no actual shadow casting.
+  camera:
+    pan_deg: 340.0
+    tilt_deg: 6.0
+    horizontal_fov_deg: 55
+    vertical_fov_deg_16_9: 32.642
+  terrain_target:
+    target_bearing_deg: 340.0
+    target_distance_m: 7.5
+    target_surface_elevation_m: 12.04
+    target_elevation_angle_deg: -12.112
+    terrain_horizon_deg_at_pan: 8.138
+    terrain_horizon_distance_m: 141.32
+    terrain_visibility_target_sample: true
+additional_detail_views:
+- direction: E detail
+  scene: Grass and small stones
+  pan_deg: 96.0
+  tilt_deg: -35
+  horizontal_fov_deg: 58
+- direction: NNW detail
+  scene: Woodland floor
+  pan_deg: 339.0
+  tilt_deg: -35
+  horizontal_fov_deg: 64
+- direction: SSE detail
+  scene: Stream rocks and water
+  pan_deg: 159.8
+  tilt_deg: -15
+  horizontal_fov_deg: 18
+- direction: WNW detail
+  scene: Headland rock face
+  pan_deg: 292.5
+  tilt_deg: 0
+  horizontal_fov_deg: 19
+terrain_model:
+  description: Analytic 2.5D elevation field (single ground z per xy), plus distinct visible surface elevation and explicit
+    3D meshes. Terrain is art-directed from radial height constraints and world-space additive masses. No erosion solver,
+    lithology, cave or overhang mesh, fluid simulation, or global optimization.
+  coastline:
+    columns: [north_y_m, coast_east_x_m]
+    knots:
+    - [-50000.0, -7000.0]
+    - [-10000.0, -2300.0]
+    - [-4000.0, -1400.0]
+    - [-2000.0, -900.0]
+    - [-1000.0, -600.0]
+    - [-500.0, -370.0]
+    - [-300.0, -240.0]
+    - [-220.0, -195.0]
+    - [-170.0, -160.0]
+    - [-120.0, -117.0]
+    - [-80.0, -87.0]
+    - [-40.0, -64.0]
+    - [0.0, -55.0]
+    - [40.0, -75.0]
+    - [75.0, -155.0]
+    - [125.0, -340.0]
+    - [180.0, -495.0]
+    - [250.0, -515.0]
+    - [350.0, -420.0]
+    - [500.0, -290.0]
+    - [750.0, -370.0]
+    - [1200.0, -550.0]
+    - [2500.0, -1000.0]
+    - [5000.0, -2000.0]
+    - [12000.0, -4300.0]
+    - [50000.0, -8000.0]
+    interpolation: PCHIP x(y); land east of curve. V8 perturbation t=clip((y-55)/65,0,1)*clip((380-y)/75,0,1); coast=_coast(y)+t*(7*sin(y/13)+3*sin(y/5.4)).
+    ocean_bed: -min(1200,(-d)*.075) for d=x-coast(y)<=0; visible surface 0.
+    limitation: One x per y prevents true islands and overhanging sea cliffs.
+  gaussian_masses:
+    columns: [center_x_m, center_y_m, height_contribution_m, sigma_u_m, sigma_v_m, rotation_ccw_deg]
+    rows:
+    - [-260.0, 135.0, 43.0, 95.0, 45.0, -15.0]
+    - [-90.0, 115.0, 24.0, 43.0, 60.0, -30.0]
+    - [-26.0, 62.0, 9.0, 25.0, 35.0, 15.0]
+    - [100.0, 0.0, 34.0, 64.0, 43.0, 10.0]
+    - [280.0, 30.0, 83.0, 110.0, 80.0, -20.0]
+    - [610.0, 20.0, 126.0, 220.0, 140.0, 10.0]
+    - [140.0, -82.0, 28.0, 55.0, 35.0, -25.0]
+    - [380.0, -180.0, 66.0, 110.0, 65.0, -20.0]
+    - [20.0, -90.0, 6.0, 38.0, 25.0, 0.0]
+    - [-35.0, -72.0, 3.0, 25.0, 20.0, 0.0]
+    - [1050.0, 280.0, 210.0, 450.0, 290.0, 10.0]
+    - [1100.0, 1250.0, 330.0, 470.0, 500.0, 35.0]
+    - [3800.0, 9200.0, 1200.0, 1050.0, 1900.0, 18.0]
+    - [2300.0, 9700.0, 520.0, 900.0, 1600.0, 25.0]
+    - [-250.0, 10200.0, 860.0, 1600.0, 1900.0, -15.0]
+    - [-1900.0, 9700.0, 980.0, 650.0, 1500.0, -12.0]
+    - [5300.0, 6400.0, 980.0, 1450.0, 1300.0, 35.0]
+    - [7300.0, 8500.0, 1700.0, 1600.0, 1700.0, 35.0]
+    - [10000.0, 10300.0, 2100.0, 1700.0, 2200.0, 45.0]
+    - [14000.0, 15000.0, 2500.0, 2600.0, 2300.0, 25.0]
+    - [19000.0, 21000.0, 2800.0, 3400.0, 3000.0, 25.0]
+    - [7800.0, 3900.0, 1550.0, 1050.0, 1300.0, -25.0]
+    - [9500.0, 3500.0, 420.0, 1700.0, 1200.0, -10.0]
+    - [14500.0, 2200.0, 480.0, 2800.0, 1800.0, 0.0]
+    - [5000.0, -2500.0, 530.0, 1050.0, 850.0, -30.0]
+    - [4800.0, -3800.0, 280.0, 1600.0, 850.0, -30.0]
+    - [8000.0, -6500.0, 530.0, 2200.0, 1300.0, -30.0]
+    - [2200.0, -2400.0, 145.0, 950.0, 650.0, -25.0]
+    - [-1000.0, 4000.0, 90.0, 600.0, 1000.0, 0.0]
+    - [1200.0, 9600.0, -520.0, 1700.0, 1100.0, 8.0]
+    - [3600.0, 8450.0, 860.0, 760.0, 980.0, 14.0]
+    - [5000.0, 8950.0, -320.0, 1100.0, 1200.0, 20.0]
+    - [6900.0, 7200.0, 520.0, 950.0, 1050.0, 30.0]
+    - [-92.0, 96.0, 22.0, 55.0, 80.0, -38.0]
+    - [3650.0, 8200.0, 570.0, 430.0, 650.0, 15.0]
+    - [4680.0, 8600.0, -650.0, 650.0, 1150.0, 25.0]
+    - [3000.0, 3500.0, 410.0, 1000.0, 800.0, 35.0]
+    evaluation: u=(x-cx)*cos(a)+(y-cy)*sin(a); v=-(x-cx)*sin(a)+(y-cy)*cos(a); A*exp(-.5*((u/su)^2+(v/sv)^2)). Negative
+      A cuts saddles.
+  radial_controls:
+    radii_m: [0.0, 5.0, 10.0, 20.0, 40.0, 60.0, 100.0, 150.0, 250.0, 400.0, 700.0, 1000.0, 2000.0, 3500.0]
+    bearings_deg: [0.0, 22.5, 45.0, 67.5, 90.0, 112.5, 135.0, 157.5, 180.0, 202.5, 225.0, 247.5, 270.0, 292.5, 315.0,
+      337.5]
+    row_order: [N, NNE, NE, ENE, E, ESE, SE, SSE, S, SSW, SW, WSW, W, WNW, NW, NNW]
+    elevations_m:
+    - [12.0, 12.0, 12.2, 12.5, 13.0, 14.0, 17.0, 21.0, 28.0, 39.0, 54.0, 70.0, 105.0, 140.0]
+    - [12.0, 12.0, 12.1, 12.5, 14.0, 16.0, 20.0, 25.0, 35.0, 53.0, 85.0, 115.0, 190.0, 230.0]
+    - [12.0, 12.0, 12.2, 12.6, 14.0, 16.0, 21.0, 29.0, 40.0, 65.0, 100.0, 145.0, 220.0, 275.0]
+    - [12.0, 12.1, 12.4, 13.0, 16.0, 20.0, 29.0, 39.0, 57.0, 82.0, 125.0, 170.0, 200.0, 180.0]
+    - [12.0, 12.1, 12.4, 13.4, 16.0, 20.0, 28.0, 42.0, 73.0, 98.0, 145.0, 165.0, 155.0, 130.0]
+    - [12.0, 12.0, 12.0, 12.5, 15.0, 19.0, 27.0, 34.0, 50.0, 65.0, 90.0, 115.0, 160.0, 180.0]
+    - [12.0, 10.7, 9.5, 7.5, 7.0, 8.0, 10.0, 13.0, 19.0, 29.0, 50.0, 70.0, 125.0, 210.0]
+    - [12.0, 10.5, 9.0, 6.4, 6.2, 7.0, 12.0, 15.0, 24.0, 34.0, 45.0, 55.0, 90.0, 160.0]
+    - [12.0, 10.5, 9.0, 6.4, 6.0, 8.0, 13.0, 18.0, 23.0, 27.0, 29.0, 30.0, 36.0, 45.0]
+    - [12.0, 10.3, 8.8, 6.2, 6.0, 7.0, 10.0, 12.0, 13.0, 15.0, 17.0, 20.0, 25.0, 30.0]
+    - [12.0, 10.1, 8.4, 5.9, 5.2, 5.0, 4.5, 3.8, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0]
+    - [12.0, 10.4, 8.7, 6.2, 3.8, 2.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+    - [12.0, 10.5, 8.7, 6.1, 2.9, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    - [12.0, 10.8, 9.4, 7.5, 5.0, 5.0, 8.0, 15.0, 35.0, 52.0, 35.0, 20.0, 10.0, 10.0]
+    - [12.0, 11.5, 11.2, 11.5, 15.0, 23.0, 39.0, 46.0, 30.0, 29.0, 25.0, 20.0, 16.0, 12.0]
+    - [12.0, 12.0, 12.1, 12.5, 15.0, 18.0, 24.0, 35.0, 29.0, 26.0, 30.0, 35.0, 40.0, 50.0]
+    interpolation: PCHIP in distance for each row, r clamped at 3500; smoothstep between adjacent 22.5° bearings with
+      wrap at 360; blend into raw world-space terrain using smoothstep of (r-1800)/1700. Thus HILLS terms are not effective
+      near center except separately added local shapes.
+    note: Control heights are pre-coast, pre-channel, pre-local-feature adjustments. Never interpret them as final elevations.
+  raw_base_and_alpine_shape:
+    base: (1-exp(-max(d,0)/34))*(13+.010*max(x,0)+.002*max(y,0))-.21*max(-y,0)*exp(-(r/105)^2), plus Gaussian masses.
+    ridge_texture: min(32,max(h-80,0)*.035)*(sin(x/370+y/540)+.5*sin(x/180-y/270)); ridge=clip((h-650)/1250,0,1); u=(x-.40*y)/510;
+      v=(y+.24*x)/670; ribs=(1-abs(sin(u+.48*sin(v))))^1.8; h+=ridge*(165*(ribs-.40)+40*sin(v+u*.48)).
+    compact_spur_columns: [cx, cy, height, rx, ry]
+    compact_spurs:
+    - [3650, 8200, 310, 1050, 1500]
+    - [6250, 7500, 330, 1000, 1350]
+    - [7770, 9150, 280, 1350, 1700]
+    - [3300, 3900, 240, 1550, 1300]
+    spur_formula: u=(x-cx)/rx; v=(y-cy)/ry; rr=hypot(u,v); a=atan2(v,u); ridge_r=rr*(1+.15*sin(5*a+.7)+.08*sin(9*a-1.2));
+      h+=height*max(0,1-ridge_r)^1.22
+  local_shapes:
+    columns: [cx, cy, amplitude, sigma_x, sigma_y, angle_deg]
+    rows:
+    - [79, 16, 7, 36, 19, -35]
+    - [122, -38, -4, 35, 20, 15]
+    - [335, 35, 9, 80, 58, -18]
+    - [15, -75, 3, 19, 13, -25]
+    - [-19, -77, 2, 14, 18, 20]
+    - [10, -91, 4.5, 27, 13, -20]
+    - [-45, -105, 3, 20, 17, 25]
+    weight: multiply each Gaussian by (1-exp(-(r/17)^2)) to preserve center elevation
+    cliff: cliff=clip((y-65)/50,0,1)*clip((380-y)/70,0,1)*exp(-((d-16)/22)^2); add cliff*(5.2*sin(y/7.2+d/8)+3.3*sin(y/3.5-d/5)+2.2*sin(y/17-d/7));
+      coast fade smoothstep(clip(d/(24-10*cliff),0,1)), multiply max(z,0) by fade.
+  river:
+    columns: [x_m, y_m, water_elevation_m, full_width_m, center_depth_m, valley_halfwidth_m]
+    knots_downstream_to_upstream:
+    - [-160.0, -170.0, 0.0, 32.0, 2.2, 38.0]
+    - [-110.0, -133.0, 0.65, 22.0, 1.8, 30.0]
+    - [-82.0, -106.0, 1.65, 16.0, 1.5, 25.0]
+    - [-65.0, -77.0, 2.6, 13.0, 1.3, 23.0]
+    - [-40.0, -55.0, 3.5, 12.0, 1.35, 22.0]
+    - [-18.0, -39.0, 4.2, 16.0, 1.6, 22.0]
+    - [0.0, -33.0, 4.5, 18.0, 1.7, 22.0]
+    - [14.0, -38.0, 4.75, 10.0, 0.55, 19.0]
+    - [28.0, -53.0, 5.2, 7.0, 0.65, 19.0]
+    - [54.0, -66.0, 6.1, 8.0, 0.8, 24.0]
+    - [85.0, -112.0, 7.7, 10.0, 1.0, 30.0]
+    - [145.0, -145.0, 10.5, 10.0, 1.1, 38.0]
+    - [245.0, -250.0, 17.0, 11.0, 1.2, 48.0]
+    - [420.0, -370.0, 27.0, 12.0, 1.2, 65.0]
+    - [720.0, -420.0, 45.0, 10.0, 1.1, 90.0]
+    - [1200.0, -610.0, 75.0, 8.0, 0.9, 110.0]
+    - [1800.0, -850.0, 117.0, 6.0, 0.65, 140.0]
+    - [2700.0, -1100.0, 185.0, 5.0, 0.5, 145.0]
+    - [3800.0, -1550.0, 300.0, 4.0, 0.45, 150.0]
+    - [5000.0, -2200.0, 470.0, 3.0, 0.4, 150.0]
+    length_of_control_polyline_m: 5713.675699780473
+    spline: Cumulative chord length S; scipy CubicSpline for x(S), y(S); PchipInterpolator for water elevation, width,
+      depth, valley width. Sample S every .35 m up to 500, then every 2 m; include all knots; cKDTree nearest sample
+      determines distance and attributes. S is parameter not exact spline arc length.
+    carving:
+    - half=full_width/2; taper=smoothstep(clip((2.5*valley-distance)/(1.5*valley),0,1)); raise baseline by max(water+.75-z,0)*taper*coast_fade.
+    - Within half-width, bed=water-depth*max(0,1-(distance/half)^2).
+    - For half-width<distance<valley, bank=water+max(z-water,0)*smoothstep(clip((distance-half)/max(valley-half,1),0,1)).
+    - Outside valley use adjusted base. Ocean override last. Visible surface=water inside channel, sea level offshore,
+      ground elsewhere.
+    limits: Water elevations monotonically increase upstream at control points. This is a designed river, not a flow-balanced
+      drainage system. Exact river mask sampled only near camera in renderer; narrow distant channels may disappear.
+  evaluation_order: [controlled_base, local Gaussians, cliff ribs, coast fade, river shoulder uplift, river channel/bank
+      carve, ocean bed override, visible water surface]
+objects:
+  csv_columns: [name, x_m, y_m, ground_z_m, height_m, width_m, crown_base_above_ground_m]
+  explicit_polar_columns: [name, bearing_deg, range_m, height_m, width_m, crown_base_above_ground_m]
+  explicit_polar_records:
+  - [grove near trunk, 340, 7.5, 13, 3.1, 4.1]
+  - [grove tree, 351, 10, 15, 3.4, 4.5]
+  - [grove tree, 334, 13, 12, 3.1, 3.8]
+  - [grove tree, 343, 18, 17, 4.3, 5.0]
+  - [grove tree, 330, 23, 15, 3.6, 4.0]
+  - [north frame left, 348, 15, 14, 3.2, 4.4]
+  - [north frame right, 9, 17, 12, 2.5, 4.5]
+  - [boulder A, 65, 12, 1.6, 2.1, 0]
+  - [boulder B, 71, 15.5, 1.25, 1.8, 0]
+  - [boulder C, 62, 17, 0.9, 1.4, 0]
+  - [riverside tree, 205, 19, 7.5, 5.2, 2.2]
+  - [hillside tree, 112, 75, 10, 6, 2.5]
+  - [hillside tree, 117, 104, 12, 7, 3.0]
+  - [hillside tree, 123, 145, 11, 6, 3]
+  - [coastal tree, 310, 95, 6.5, 4.5, 1.7]
+  - [stream rock A, 157, 38.5, 0.95, 1.2, 0]
+  - [stream rock B, 162, 41, 1.05, 1.6, 0]
+  - [stream rock C, 153, 42, 0.75, 1.1, 0]
+  - [bank rock A, 174, 17.0, 0.37, 0.65, 0]
+  - [bank rock B, 182, 18.4, 0.26, 0.48, 0]
+  - [bank rock C, 171, 19.5, 0.19, 0.38, 0]
+  - [bank rock D, 190, 15, 0.25, 0.44, 0]
+  - [meadow rock A, 96, 4.8, 0.13, 0.23, 0]
+  - [meadow rock B, 102, 5.6, 0.09, 0.17, 0]
+  - [woodland rock A, 345, 5.6, 0.26, 0.53, 0]
+  - [woodland rock B, 333, 10.3, 0.35, 0.68, 0]
+  - [shore rock A, 280, 39, 0.42, 0.92, 0]
+  - [shore rock B, 282, 41, 0.23, 0.56, 0]
+  - [far bank tree A, 169, 86, 6.8, 4.1, 1.6]
+  - [far bank tree B, 177, 105, 8.1, 4.8, 2.0]
+  - [far bank rock A, 170, 60, 1.0, 2.3, 0]
+  - [far bank rock B, 184, 61, 0.65, 1.6, 0]
+  - [far bank rock C, 188, 65, 0.72, 1.4, 0]
+  - [far bank rock D, 165, 63, 0.5, 1.1, 0]
+  - [headland rock 1, 290.71298290333124, 342.1105894448094, 5, 9, 0]
+  - [headland rock 2, 290.11052976014076, 389.72490342314677, 7, 12, 0]
+  - [headland rock 3, 289.4479480725744, 453.5210689490894, 5.5, 9, 0]
+  - [headland rock 4, 289.81144901157563, 489.7825415831352, 9, 14, 0]
+  - [headland rock 5, 290.89535953483346, 507.48279793193313, 7, 11, 0]
+  - [headland rock 6, 292.37095242668636, 535.9935358992786, 5, 8, 0]
+  - [headland rock 7, 294.2919277617972, 559.0856962067235, 6, 12, 0]
+  - [headland rock 8, 296.9766743290111, 562.1349536823258, 5, 9, 0]
+  explicit_cartesian_export_rows:
+  - [grove near trunk, -2.565, 7.048, 12.04, 13, 3.1, 4.1]
+  - [grove tree, -1.564, 9.877, 12.177, 15, 3.4, 4.5]
+  - [grove tree, -5.699, 11.684, 12.139, 12, 3.1, 3.8]
+  - [grove tree, -5.263, 17.213, 12.434, 17, 4.3, 5.0]
+  - [grove tree, -11.5, 19.919, 12.488, 15, 3.6, 4.0]
+  - [north frame left, -3.119, 14.672, 12.333, 14, 3.2, 4.4]
+  - [north frame right, 2.659, 16.791, 12.468, 12, 2.5, 4.5]
+  - [boulder A, 10.876, 5.071, 12.549, 1.6, 2.1, 0]
+  - [boulder B, 14.656, 5.046, 12.807, 1.25, 1.8, 0]
+  - [boulder C, 15.01, 7.981, 12.877, 0.9, 1.4, 0]
+  - [riverside tree, -8.03, -17.22, 5.571, 7.5, 5.2, 2.2]
+  - [hillside tree, 69.539, -28.095, 21.901, 10, 6, 2.5]
+  - [hillside tree, 92.665, -47.215, 23.33, 12, 7, 3.0]
+  - [hillside tree, 121.607, -78.973, 23.49, 11, 6, 3]
+  - [coastal tree, -72.774, 61.065, 33.909, 6.5, 4.5, 1.7]
+  - [stream rock A, 15.043, -35.439, 4.341, 0.95, 1.2, 0]
+  - [stream rock B, 12.67, -38.993, 4.241, 1.05, 1.6, 0]
+  - [stream rock C, 19.068, -37.422, 4.632, 0.75, 1.1, 0]
+  - [bank rock A, 1.777, -16.907, 5.857, 0.37, 0.65, 0]
+  - [bank rock B, -0.642, -18.389, 5.318, 0.26, 0.48, 0]
+  - [bank rock C, 3.05, -19.26, 5.162, 0.19, 0.38, 0]
+  - [bank rock D, -2.605, -14.772, 6.75, 0.25, 0.44, 0]
+  - [meadow rock A, 4.774, -0.502, 12.08, 0.13, 0.23, 0]
+  - [meadow rock B, 5.478, -1.164, 12.058, 0.09, 0.17, 0]
+  - [woodland rock A, -1.449, 5.409, 12.006, 0.26, 0.53, 0]
+  - [woodland rock B, -4.676, 9.177, 12.022, 0.35, 0.68, 0]
+  - [shore rock A, -38.408, 6.772, 3.221, 0.42, 0.92, 0]
+  - [shore rock B, -40.104, 8.524, 3.003, 0.23, 0.56, 0]
+  - [far bank tree A, 16.41, -84.42, 16.922, 6.8, 4.1, 1.6]
+  - [far bank tree B, 5.495, -104.856, 16.373, 8.1, 4.8, 2.0]
+  - [far bank rock A, 10.419, -59.088, 9.33, 1.0, 2.3, 0]
+  - [far bank rock B, -4.255, -60.851, 10.615, 0.65, 1.6, 0]
+  - [far bank rock C, -9.046, -64.367, 11.523, 0.72, 1.4, 0]
+  - [far bank rock D, 16.306, -60.853, 8.328, 0.5, 1.1, 0]
+  - [headland rock 1, -319.998, 121.0, 19.549, 5, 9, 0]
+  - [headland rock 2, -365.964, 134.0, 44.06, 7, 12, 0]
+  - [headland rock 3, -427.645, 151.0, 26.098, 5.5, 9, 0]
+  - [headland rock 4, -460.794, 166.0, 49.88, 9, 14, 0]
+  - [headland rock 5, -474.107, 181.0, 47.456, 7, 11, 0]
+  - [headland rock 6, -495.654, 204.0, 29.665, 5, 8, 0]
+  - [headland rock 7, -509.585, 230.0, 47.048, 6, 12, 0]
+  - [headland rock 8, -500.97, 255.0, 28.015, 5, 9, 0]
+  counts:
+    all: 12286
+    explicit: 42
+    explicit_trees: 14
+    explicit_rocks: 28
+    generated_patch_trees: 1230
+    total_trees: 1244
+    grass_tufts: 11014
+    total_rocks: 28
+  export_order: explicit records, then generated patch trees, then generated grass. Positions/elevations rounded to 3
+    decimal places in CSV; generated h/w/CB likewise. Object identity encoded in name, some explicit labels duplicated;
+    row index not a durable ID.
+  scatter_trees:
+    seed: 430
+    patch_columns: [cx_m, cy_m, ellipse_rx_m, ellipse_ry_m, spacing_m, min_height_m, max_height_m]
+    patches:
+    - [-8, 34, 11, 18, 5.6, 9, 18]
+    - [-75, 115, 32, 28, 10, 6, 12]
+    - [-240, 155, 65, 23, 18, 4, 9]
+    - [180, -78, 35, 22, 20, 7, 13]
+    - [360, -240, 50, 28, 18, 8, 15]
+    - [300, 300, 90, 50, 18, 9, 18]
+    - [1000, 1100, 350, 250, 24, 10, 21]
+    - [3700, 6900, 550, 850, 35, 9, 19]
+    - [5600, 7300, 550, 600, 40, 9, 19]
+    algorithm: For each patch create arange grid, jitter x/y independently by ±.4 spacing using one seeded NumPy RNG.
+      Keep points inside ellipse, >7 m inland from coast, >4 m from river wet edge, r>19 m, bearing outside (350°,360°)/(0°,10°)
+      except endpoints; reject r<95 in 300–325° corridor and r<80 in 262–286° corridor. Sample h uniformly in patch range,
+      width=h*uniform(.28,.48); apply additional crown-aware NW clearance (r<65 and |wrap(b-315)|<13+atan2(w/2,r) in
+      degrees) and z<1400 m. Export generated crown base=.22*h.
+    note: RNG sequence depends on patch order and filtering; use exact generator to reproduce.
+  scatter_grass:
+    seed: 712
+    bands:
+    - [19, 0.36, 0]
+    - [38, 0.85, 18]
+    columns: [outer_radius_m, grid_spacing_m, inner_radius_m]
+    algorithm: Grid x/y in [-lim,lim), independently jitter by ±.43 spacing. Keep r>max(inner,.65), r<lim, >.65 m outside
+      river edge, >2 m inland, random<.84+.13*sin(.31*x+.24*y)*cos(.19*y-.12*x). h uniform .10–.36 m, w uniform .13–.29
+      m. Random height/width draws are made for all candidates before selection. Each tuft seven symbolic blades, not
+      seven independent scatter points. Bands overlap near 18–19 m.
+    limit: No actual continuous blade carpet beyond 38 m; ground shading supplies distant impression.
+  headland_rocks: Eight rocks authored as y, inland offset from coastline, height, width; converted to polar in source.
+    Do not regenerate as separate image assets.
+renderer:
+  implementation: Python/NumPy/SciPy/Pandas/Pillow with Numba CPU rasterization. Not the Phylomorph production GPU renderer.
+    No external models or image generation.
+  nested_grids:
+  - name: near
+    radius_m: 100
+    spacing_m: 0.4
+    shape: [501, 501]
+  - name: local
+    radius_m: 800
+    spacing_m: 4
+    shape: [401, 401]
+  - name: regional
+    radius_m: 16000
+    spacing_m: 40
+    shape: [801, 801]
+  - name: world
+    radius_m: 50000
+    spacing_m: 200
+    shape: [501, 501]
+  grid_storage: NPZ, per level axis float32, ground float32, surface float32, water mask uint8. Outside circular domain
+    NaN ground/surface and mask zero. Axes increasing east/north; array rows y and cols x.
+  sampling: Fine first with r<radius-2*step; scipy ndimage.map_coordinates order 1 on grids/gradients. Exact coastline
+    and near river classification/level (r<1500, y<0, x>-210 and not ocean); outer water via interpolated mask. Distance
+    samples .1–20 by .15, 20–100 by .35, 100–300 by 1, 300–800 by 3, geomspace 800–49900 with 650 samples. Uniform bearing
+    samples at max(W+1, 20 samples per degree over frustum range).
+  terrain_raster: For each bearing and range compute apparent elevation; cumulative max gives upper angular envelope
+    along ray. Per pixel binary search first sample whose envelope reaches ray elevation, interpolate range if neighboring
+    raw elevations increase, convert to camera forward depth. Color interpolation only when neighboring RGB differences
+    <28. Sky where no intersection. This replaces earlier incorrect far-to-near screen-column filling.
+  object_raster: Conservative bounding-sphere frustum culling and projected size thresholds; world-space symbolic meshes
+    scaled by actual object dimensions and rotated by position hash. Triangle rasterizer with reciprocal-depth interpolation,
+    depth testing against terrain and other meshes. Candidate counts are submitted objects, not necessarily visible objects.
+  object_meshes:
+    tree: Ring mesh tapered trunk; conifers layered cones; deciduous ellipsoid plus two lobes. Distant trees simplified
+      cone and trunk below 9 px height. Cull trees below 1.15 px, grass/rock below .40 px.
+    rock: Seven-sided faceted ring mesh, with irregular lower ring, scaled by physical width/height.
+    grass: Seven curved/splayed ribbon blades per tuft, three triangles per blade; stable orientation from position hash.
+  terrain_materials: Grass RGB (119,156,84); slope-based dirt (141,126,99); alpine (118,122,113); snow (238,243,246)
+    blended above slope/position-dependent threshold; gravel (155,146,116) in 3m shore /1.6m bank edge. Hillshade uses
+    normalized ground gradient, directional light. Haze 1-exp(-r/21000), toward (216,232,242). World-space texture sinusoids.
+  water: Initially terrain color identifies water. Postpass reconstructs world x/y from pixel ray and depth; two modulated
+    sinusoids, stream wakes via approximate fixed flow direction (-.85,+.53), exponentially attenuating downstream/crosswise;
+    approximate Fresnel sky mix with RGB base ocean (46,105,137), river (62,120,130), sky (185,214,232); attenuate wave
+    contrast with range and apply fog. No animated geometry, fluid state, reflected trees or mountains.
+  sky: Gradient from horizon (226,239,249) to upper sky (145,188,229) based on elevation angle. Day only; clouds, sun,
+    stars, moon and night are concepts not implemented.
+  symbol_shading: Directional per-face light using normal dot (-.48,.40,.78), ambient .68 plus .44*positive dot; atmospheric
+    fog as above. No real shadows, GI or textures.
+  known_implementation_issues:
+  - Water postpass detects water by RGB heuristic rather than explicit material-ID buffer; may omit or misclassify pixels.
+  - Triangle with any vertex behind near plane .05 is discarded instead of clipped.
+  - Terrain/raster uses coarse nested grids and bearing bins, so ground contact, aliasing and some depth discrepancies
+    are possible; there is no seamless geometric LOD morphing.
+  - Renderer may replace missing/NaN heights with zero. Sampling stops at 49.9 km.
+  - Trees are scale-based symbolic meshes, not biologically accurate; object width is nominal and projected dimensions
+    vary with rotation/mesh.
+  - Distant tiny tree pixels and terrain sampling produce visible stippling or banding.
+  - A fixed-eye setup is useful for this renderer, but there is no actual GPU performance benchmark or production integration.
+maps:
+  three_linear_panels:
+  - radius_m: 50000
+    diameter_m: 100000
+    step_m: 200
+    contour_interval_m: 250
+    scale_bar_m: 20000
+  - radius_m: 1000
+    diameter_m: 2000
+    step_m: 4
+    contour_interval_m: 20
+    scale_bar_m: 400
+  - radius_m: 100
+    diameter_m: 200
+    step_m: 0.4
+    contour_interval_m: 5
+    scale_bar_m: 40
+  design: North up, equal x/y aspect, same center, no log compression, hillshade and per-panel normalized elevation colors,
+    blue water, physically scaled crowns/rocks in coordinate units, no grass plotted, cross marks eye, dashed ring next
+    extent. At 100km scale most objects subpixel.
+  palette: 'Land #c5d3a0 → #a9bf85 → #8da671 → #a2a18a → #bdb6a4 → #e5ded1 → #faf8f1; ocean (.39,.62,.72), river (.32,.59,.73),
+    tree #295d39, rock #6e6a60.'
+  note: Relief color normalized by panel, not one common absolute elevation legend. Rock ellipse minor diameter .8*width
+    is a map symbol approximation.
+  earlier_log_projection: rho=ln(1+r/5)/ln(1+50000/5), used conceptually/earlier maps; not applied to final 3-scale maps
+    or camera world.
+validation:
+  terrain_only_method: For target bearing b and range r, compute angle at r; sample distances before target with geomspace(.15,r*.999,1000)
+    plus arange(.5,min(r,100),.5); target passes if angle>=max nearer angles-.03 degrees. Skyline uses 5000 geomspace
+    samples .15 to 50000. Some targets are chosen as the highest sampled terrain point in their bearing, so passing is
+    partly by construction.
+  v8_reported:
+    pass_count: 16
+    total: 16
+  verified_this_handoff: 'Recomputed all 12,286 object rows directly from V8 source in the current environment. All names,
+    order and numeric values exactly matched saved CSV. Center ground elevation is 12.0 m. Original archive contents
+    match on-disk files byte-for-byte. Recomputed all 16 saved terrain target tests: all passed. Compared analytic ground
+    and surface elevations at 256 deterministic interior sample locations per grid (1024 total); maximum absolute differences:
+    near 2.73e-6 m, local 6.51e-6 m, regional 8.03e-5 m, world 8.50e-5 m, consistent with float32 export precision.'
+  caution: A target pass does not prove object visibility, absence of occlusion, full scene aesthetics, or hydrology.
+    The NNW target is a terrain point, not a canopy. Camera aim and target bearings can differ. The original render was
+    selectively rerendered in the final edit; exact pixel identity of a clean full rerender has not been tested. The
+    archive preserves the historical images.
+iteration_history:
+- revision: Concept / image-generated maps
+  changes: Original 16 anchors and layered distances; generated art showed features but put river and trees too far away,
+    inconsistent rings, wrong coast shape, missing close foreground, and illustrated vignettes not rendered from map.
+    Rejected as geometric source of truth.
+- revision: V1 numerical model
+  changes: 100 km disk, eye at 13.65 m, 16 radial terrain profiles, Gaussian mountains, PCHIP coast, continuous spline
+    river, trees and rocks. Exported grids, maps, terrain skyline and original camera presets. Initial render far-to-near
+    column fill was incorrect and obscured foreground.
+- revision: V2 renderer
+  changes: Corrected terrain fill order; improved river/ocean visibility. Trees and rocks still absent because Pandas
+    row.name was mistaken for the name column; some initial attempts also suffered from slow repeated terrain evaluation
+    and water array broadcasting errors.
+- revision: V3
+  changes: Corrected object classification via rec["name"], implemented nested-grid sampling, exact pinhole rays and
+    depth-tested symbolic 3D geometry, exposing actual overlap problems. Large boulders and near trees dominated adjacent
+    views. Forest obscured NW and NNE.
+- revision: V4
+  changes: North saddle carved, isolated summit sharpened, extra NE ridge, smaller/more distant boulders, moved coastal
+    tree. Camera unchanged. Boulders intruded into NE; NW/NNW still overlapped.
+- revision: V5
+  changes: Shifted/thinned woodland patch, cleared NW and west wedges, moved coastal tree. Added near hill Gaussian to
+    raw base (but near radial blending suppresses that term). Explicit close trees still obstructed NW. Camera unchanged.
+- revision: V6
+  changes: Moved near grove from 4.8 to 7.5 m, narrowed crowns, raised canopy bases, moved north framing trees to 15–17
+    m, moved boulders around 65°, sharpened NNE, added NE intermediate ridge, modified NW radial profile, narrowed several
+    camera fields to isolate scenes. More distinct ocean, hillside, woodland and peak.
+- revision: V7
+  changes: Local diagonal shoulder/second hill, riverbank undulations, irregular coastline and cliff ribs, small stones,
+    alpine ridges and 1680 grass tufts; better terrain color interpolation. Kept V6 primary cameras. Added four close-detail
+    presets for grass, forest floor, stream rocks and cliff.
+- revision: V8
+  changes: Compact angular alpine spurs, slope-dependent snow, denser grass to 38 m, far-bank trees/rocks, eight headland
+    rocks, gravel material transition, water Fresnel-like sky mixing and world-space wake textures. Regional grid expanded
+    to 16 km radius and 40 m resolution; near .4 m, world 200 m. Updated selected camera settings. Same eye, base coast/river
+    course and major geography.
+outstanding_work:
+  not_implemented:
+  - Day/night/twilight/weather states; moving sun/moon and reflections
+  - Physically simulated water flow and waves, dynamic reflections
+  - Continuous vegetation/detail all the way to horizon
+  - Realistic geological erosion/strata/cliff mesh integration
+  - Shadows, atmospheric scattering, photoreal materials
+  - Production Phylomorph terrain language, renderer integration, mobile profiling
+  - Automatic multi-view inverse optimization or objective aesthetic scoring
+  observations:
+  - The overall coastal geography is versatile; the strongest distinctions now come from occlusion, foreground scale
+    and lens settings.
+  - The mountain ridge depth and cliff rock integration remain imperfect. The southern bend is more varied but not a
+    true reflective view.
+  - Preserve geographic continuity when modifying individual compositions. Use repeatable camera views as regression
+    tests, alongside optional pan sweeps.
+  - The next improvements could involve primitive quality rather than wholesale geographic rearrangement. These are optional
+    ideas, not conclusions mandated for implementation.
+historical_numeric_presets:
+- revision: V1
+  camera_columns: [direction, pan_deg, tilt_deg, horizontal_fov_deg]
+  camera_rows:
+  - [N, 0, 3, 45]
+  - [NNE, 22.5, 8, 27]
+  - [NE, 45, 5, 55]
+  - [ENE, 67.5, 1, 50]
+  - [E, 90, 4, 50]
+  - [ESE, 112.5, 4, 45]
+  - [SE, 135, -2, 50]
+  - [SSE, 159.8, -13, 35]
+  - [S, 180, -10, 65]
+  - [SSW, 202.5, -10, 48]
+  - [SW, 223.3, -4, 42]
+  - [WSW, 247.5, -6, 65]
+  - [W, 270, -5, 75]
+  - [WNW, 292.5, 1, 48]
+  - [NW, 315, 4, 50]
+  - [NNW, 337.5, 10, 75]
+  object_count: 2460
+- revision: V4
+  camera_columns: [direction, pan_deg, tilt_deg, horizontal_fov_deg]
+  camera_rows:
+  - [N, 0, 3, 45]
+  - [NNE, 22.5, 8, 27]
+  - [NE, 45, 5, 55]
+  - [ENE, 67.5, 1, 50]
+  - [E, 90, 4, 50]
+  - [ESE, 112.5, 4, 45]
+  - [SE, 135, -2, 50]
+  - [SSE, 159.8, -13, 35]
+  - [S, 180, -10, 65]
+  - [SSW, 202.5, -10, 48]
+  - [SW, 223.3, -4, 42]
+  - [WSW, 247.5, -6, 65]
+  - [W, 270, -5, 75]
+  - [WNW, 292.5, 1, 48]
+  - [NW, 315, 4, 50]
+  - [NNW, 337.5, 10, 75]
+  object_count: 2460
+- revision: V5
+  camera_columns: [direction, pan_deg, tilt_deg, horizontal_fov_deg]
+  camera_rows:
+  - [N, 0, 3, 45]
+  - [NNE, 22.5, 8, 27]
+  - [NE, 45, 5, 55]
+  - [ENE, 67.5, 1, 50]
+  - [E, 90, 4, 50]
+  - [ESE, 112.5, 4, 45]
+  - [SE, 135, -2, 50]
+  - [SSE, 159.8, -13, 35]
+  - [S, 180, -10, 65]
+  - [SSW, 202.5, -10, 48]
+  - [SW, 223.3, -4, 42]
+  - [WSW, 247.5, -6, 65]
+  - [W, 270, -5, 75]
+  - [WNW, 292.5, 1, 48]
+  - [NW, 315, 4, 50]
+  - [NNW, 337.5, 10, 75]
+  object_count: 2461
+- revision: V6
+  camera_columns: [direction, pan_deg, tilt_deg, horizontal_fov_deg]
+  camera_rows:
+  - [N, 0, 3, 40]
+  - [NNE, 25.5, 12, 24]
+  - [NE, 42, 7, 32]
+  - [ENE, 65, 5, 40]
+  - [E, 90, 9, 30]
+  - [ESE, 115, 4, 38]
+  - [SE, 135, -2, 50]
+  - [SSE, 159.8, -13, 35]
+  - [S, 174, -7, 44]
+  - [SSW, 205, -12, 42]
+  - [SW, 226, -4, 28]
+  - [WSW, 247.5, -6, 48]
+  - [W, 270, -5, 40]
+  - [WNW, 294, 0, 37]
+  - [NW, 313, 10, 32]
+  - [NNW, 340, 6, 55]
+  object_count: 1244
+- revision: V7
+  camera_columns: [direction, pan_deg, tilt_deg, horizontal_fov_deg]
+  camera_rows:
+  - [N, 0, 3, 40]
+  - [NNE, 25.5, 12, 24]
+  - [NE, 42, 7, 32]
+  - [ENE, 65, 5, 40]
+  - [E, 90, 9, 30]
+  - [ESE, 115, 4, 38]
+  - [SE, 135, -2, 50]
+  - [SSE, 159.8, -13, 35]
+  - [S, 174, -7, 44]
+  - [SSW, 205, -12, 42]
+  - [SW, 226, -4, 28]
+  - [WSW, 247.5, -6, 48]
+  - [W, 270, -5, 40]
+  - [WNW, 294, 0, 37]
+  - [NW, 313, 10, 32]
+  - [NNW, 340, 6, 55]
+  object_count: 2961
+- revision: V8
+  camera_columns: [direction, pan_deg, tilt_deg, horizontal_fov_deg]
+  camera_rows:
+  - [N, 0.0, 3.0, 40]
+  - [NNE, 26.0, 14.0, 24]
+  - [NE, 42.0, 7.0, 32]
+  - [ENE, 65.0, 5.0, 40]
+  - [E, 90.0, 9.0, 30]
+  - [ESE, 115.0, 4.0, 38]
+  - [SE, 135.0, -2.0, 50]
+  - [SSE, 159.8, -13.0, 35]
+  - [S, 173.0, -5.5, 46]
+  - [SSW, 205.0, -12.0, 42]
+  - [SW, 226.0, -4.0, 28]
+  - [WSW, 247.5, -6.0, 48]
+  - [W, 270.0, -5.0, 34]
+  - [WNW, 294.0, 0.0, 37]
+  - [NW, 313.0, 10.0, 32]
+  - [NNW, 340.0, 6.0, 55]
+  object_count: 12286
+reproduction:
+  runtime:
+    python: 3.13.5
+    dependencies:
+      numpy: 2.3.5
+      scipy: 1.17.0
+      pandas: 2.2.3
+      matplotlib: 3.10.8
+      pillow: 12.3.0
+      numba: 0.65.1
+      llvmlite: 0.47.0
+      pyyaml: 6.0.3
+    fonts: Renderer expects DejaVuSans.ttf and DejaVuSans-Bold.ttf at /usr/share/fonts/truetype/dejavu/. Install fonts-dejavu-core
+      or change paths on other systems. Fonts not embedded.
+    platform: CPU Python, Linux reference environment. NumPy RNG, SciPy spline/KD tree and floating-point/library versions
+      can matter. Pin dependencies for best numerical reproducibility.
+  steps:
+  - Save this YAML, then run the extraction helper below in a Python environment with PyYAML. It writes exact original
+    source scripts and the final primary/detail camera CSV snapshots.
+  - Install dependencies (using pinned reference versions where supported), install DejaVu fonts.
+  - From extracted directory run python export_phylomorph_v8.py. This regenerates object CSV, elevation NPZ, primary
+    camera CSV and four-scale diagnostic map.
+  - Optionally compare regenerated camera/object data against archived hashes. The exporter should recreate the final
+    camera table; use the embedded snapshot if exact framing is required.
+  - Run python render_phylomorph_v8.py; it skips already-existing individual PNGs, so start in a clean directory for
+    a full rerender.
+  - Run python render_phylomorph_detail_v8.py; then python draw_phylomorph_three_maps_v8.py.
+  - Compare against the archived V8 contact sheets and individual images. Exact historical images are available in original
+    ZIP; a clean rerender has not been pixel-compared.
+  extraction_helper_py: |
+    from pathlib import Path
+    import yaml
+    # Change this path if you renamed the handoff.
+    doc = yaml.safe_load(Path('phylomorph_v8_handoff.yaml').read_text(encoding='utf-8'))
+    out = Path('phylomorph_v8_recreated')
+    out.mkdir(exist_ok=True)
+    for name, source in doc['embedded_files'].items():
+        (out / name).write_bytes(source.encode('utf-8'))
+    print('Wrote', len(doc['embedded_files']), 'files to', out)
+  commands: |
+    python export_phylomorph_v8.py
+    python render_phylomorph_v8.py
+    python render_phylomorph_detail_v8.py
+    python draw_phylomorph_three_maps_v8.py
+  data_policy: Large deterministic object table and sampled NPZ are regenerated, not embedded as huge opaque base64.
+    The complete original ZIP includes exact CSV, NPZ, source, maps and all images. This YAML alone contains all authored
+    numerical inputs and all generator/renderer code. No prior conversation required.
+embedded_files:
+  phylomorph_terrain_v8.py: |
+    """Numerical fourth-pass revised 360-degree coastal terrain, metres, east/north/up.
+    Run with numpy/scipy. Analytic heightfield, continuous river, ocean and explicit foreground objects.
+    No mesh or renderer required for sightline audit. Not a hydrodynamic simulation.
+    """
+    import numpy as np
+    from scipy.interpolate import PchipInterpolator, CubicSpline
+    from scipy.spatial import cKDTree
+
+    EYE=13.65
+    RADIUS=50000.
+    # Coastline x as a function of y. Land east of the line.
+    COAST=np.array([[-50000,-7000],[-10000,-2300],[-4000,-1400],[-2000,-900],[-1000,-600],[-500,-370],[-300,-240],[-220,-195],[-170,-160],[-120,-117],[-80,-87],[-40,-64],[0,-55],[40,-75],[75,-155],[125,-340],[180,-495],[250,-515],[350,-420],[500,-290],[750,-370],[1200,-550],[2500,-1000],[5000,-2000],[12000,-4300],[50000,-8000]],float)
+    _coast=PchipInterpolator(COAST[:,0],COAST[:,1])
+    def coast(y):
+        y=np.asarray(y); t=np.clip((y-55)/65,0,1)*np.clip((380-y)/75,0,1)
+        return _coast(y)+t*(7*np.sin(y/13)+3*np.sin(y/5.4))
+    # Hills: x, y, height contribution, sigma along x, sigma along y, rotation degrees CCW.
+    # Mountains are deliberately overlapping asymmetric Gaussian masses. Ridge details added below.
+    HILLS=np.array([
+    [-260,135,43,95,45,-15],[-90,115,24,43,60,-30],[-26,62,9,25,35,15],
+    [100,0,34,64,43,10],[280,30,83,110,80,-20],[610,20,126,220,140,10],
+    [140,-82,28,55,35,-25],[380,-180,66,110,65,-20],
+    [20,-90,6,38,25,0],[-35,-72,3,25,20,0],
+    [1050,280,210,450,290,10],[1100,1250,330,470,500,35],
+    # north / northeast distant massif, revised for clearer saddle and isolated summit
+    [3800,9200,1200,1050,1900,18],[2300,9700,520,900,1600,25],
+    [-250,10200,860,1600,1900,-15],[-1900,9700,980,650,1500,-12],[5300,6400,980,1450,1300,35],
+    [7300,8500,1700,1600,1700,35],[10000,10300,2100,1700,2200,45],
+    [14000,15000,2500,2600,2300,25],[19000,21000,2800,3400,3000,25],
+    [7800,3900,1550,1050,1300,-25],[9500,3500,420,1700,1200,-10],[14500,2200,480,2800,1800,0],
+    [5000,-2500,530,1050,850,-30],[4800,-3800,280,1600,850,-30],[8000,-6500,530,2200,1300,-30],
+    [2200,-2400,145,950,650,-25],[-1000,4000,90,600,1000,0],
+    # added silhouette shapers
+    [1200,9600,-520,1700,1100,8],        # carve a north-facing saddle
+    [3600,8450,860,760,980,14],          # isolated NNE summit
+    [5000,8950,-320,1100,1200,20],       # separation between isolated summit and NE massif
+    [6900,7200,520,950,1050,30],         # extra NE layer for depth
+    [-92,96,22,55,80,-38],
+    [3650,8200,570,430,650,15],        # sharpen the NNE summit
+    [4680,8600,-650,650,1150,25],      # saddle east of NNE peak
+    [3000,3500,410,1000,800,35],      # low foreground ridge in NE
+    ],float)
+    # River knots downstream to upstream: x,y,water elevation, full channel width, center depth, valley half-width.
+    RIVER=np.array([[-160,-170,0,32,2.2,38],[-110,-133,0.65,22,1.8,30],[-82,-106,1.65,16,1.5,25],[-65,-77,2.6,13,1.3,23],[-40,-55,3.5,12,1.35,22],[-18,-39,4.2,16,1.6,22],[0,-33,4.5,18,1.7,22],[14,-38,4.75,10,0.55,19],[28,-53,5.2,7,0.65,19],[54,-66,6.1,8,0.8,24],[85,-112,7.7,10,1.,30],[145,-145,10.5,10,1.1,38],[245,-250,17,11,1.2,48],[420,-370,27,12,1.2,65],[720,-420,45,10,1.1,90],[1200,-610,75,8,.9,110],[1800,-850,117,6,.65,140],[2700,-1100,185,5,.5,145],[3800,-1550,300,4,.45,150],[5000,-2200,470,3,.4,150]],float)
+    # Parametrize plan by cumulative chord length, smooth centerline; monotone water levels.
+    S=np.r_[0,np.cumsum(np.linalg.norm(np.diff(RIVER[:,:2],axis=0),axis=1))]
+    csx=CubicSpline(S,RIVER[:,0]); csy=CubicSpline(S,RIVER[:,1]); attrs=PchipInterpolator(S,RIVER[:,2:],axis=0)
+    ss=np.unique(np.r_[np.arange(0,min(500,S[-1]),.35),np.arange(500,S[-1],2),S])
+    river_points=np.c_[csx(ss),csy(ss)]; tree=cKDTree(river_points)
+
+    def gauss(x,y,params):
+        cx,cy,a,sx,sy,ang=params; t=np.deg2rad(ang); dx=x-cx;dy=y-cy
+        u=dx*np.cos(t)+dy*np.sin(t);v=-dx*np.sin(t)+dy*np.cos(t)
+        return a*np.exp(-.5*((u/sx)**2+(v/sy)**2))
+
+    def base_raw(x,y):
+        d=x-coast(y); r=np.hypot(x,y)
+        # coastal platform, mild inland rise, south-facing slope near the observer
+        p=(1-np.exp(-np.maximum(d,0)/34.))*(13+0.010*np.maximum(x,0)+.002*np.maximum(y,0))
+        p-=.21*np.maximum(-y,0)*np.exp(-(r/105)**2)
+        h=p.copy() if isinstance(p,np.ndarray) else p
+        for q in HILLS: h=h+gauss(x,y,q)
+        # ridge texture, small amplitude and smoothly attenuated near lowland
+        h+= np.minimum(32,np.maximum(h-80,0)*.035)*(np.sin(x/370+y/540)+.5*np.sin(x/180-y/270))
+        # Eroded ribs on the alpine mass, tapering to zero on foothills.
+        ridge=np.clip((h-650)/1250,0,1)
+        u=(x-.40*y)/510; v=(y+.24*x)/670
+        ribs=(1-np.abs(np.sin(u+.48*np.sin(v))))**1.8
+        h+=ridge*(165*(ribs-.40)+40*np.sin(v+u*.48))
+        # Compact alpine spurs: pointed profiles with angular, radially branching ribs.
+        # Peaks are additions to the existing mountain mass, not screen-space shapes.
+        for cx,cy,height,rx,ry in [(3650,8200,310,1050,1500),(6250,7500,330,1000,1350),(7770,9150,280,1350,1700),(3300,3900,240,1550,1300)]:
+            u=(x-cx)/rx; v=(y-cy)/ry; rr=np.hypot(u,v); ang=np.arctan2(v,u)
+            ridge_r=rr*(1+.15*np.sin(5*ang+.7)+.08*np.sin(9*ang-1.2))
+            h+=height*np.maximum(0,1-ridge_r)**1.22
+        return h
+
+    # Radial control elevations, pre-channel carving, at 16 compass bearings.
+    # Values chosen to meet sightline constraints. Smooth radial/azimuth interpolation.
+    RADII=np.array([0,5,10,20,40,60,100,150,250,400,700,1000,2000,3500.])
+    PROFILES=np.array([
+    [12,12,12.2,12.5,13,14,17,21,28,39,54,70,105,140], # N
+    [12,12,12.1,12.5,14,16,20,25,35,53,85,115,190,230],
+    [12,12,12.2,12.6,14,16,21,29,40,65,100,145,220,275],
+    [12,12.1,12.4,13,16,20,29,39,57,82,125,170,200,180],
+    [12,12.1,12.4,13.4,16,20,28,42,73,98,145,165,155,130],
+    [12,12.0,12.0,12.5,15,19,27,34,50,65,90,115,160,180],
+    [12,10.7,9.5,7.5,7,8,10,13,19,29,50,70,125,210],
+    [12,10.5,9.0,6.4,6.2,7,12,15,24,34,45,55,90,160],
+    [12,10.5,9.0,6.4,6,8,13,18,23,27,29,30,36,45],
+    [12,10.3,8.8,6.2,6,7,10,12,13,15,17,20,25,30],
+    [12,10.1,8.4,5.9,5.2,5.0,4.5,3.8,2,2,2,2,2,2],
+    [12,10.4,8.7,6.2,3.8,2,1,1,1,1,1,1,1,1],
+    [12,10.5,8.7,6.1,2.9,1,0,0,0,0,0,0,0,0],
+    [12,10.8,9.4,7.5,5,5,8,15,35,52,35,20,10,10],
+    [12,11.5,11.2,11.5,15,23,39,46,30,29,25,20,16,12],
+    [12,12,12.1,12.5,15,18,24,35,29,26,30,35,40,50],
+    ],float)
+    # PCHIP radial interpolation per bearing; smoothstep azimuth blending avoids abrupt sector seams.
+    profile=PchipInterpolator(RADII,PROFILES,axis=1)
+    def controlled_base(x,y):
+        r=np.hypot(x,y);b=np.mod(np.degrees(np.arctan2(x,y)),360)/22.5
+        j=np.floor(b).astype(int)%16;k=(j+1)%16;t=b-np.floor(b);t=t*t*(3-2*t)
+        vals=profile(np.minimum(r,3500)); shape=r.shape
+        # gather adjacent profiles without creating large extra arrays
+        vals=vals.reshape(16,-1);idx=np.arange(r.size)
+        near=((1-t.ravel())*vals[j.ravel(),idx]+t.ravel()*vals[k.ravel(),idx]).reshape(shape)
+        a=np.clip((r-1800)/1700,0,1);a=a*a*(3-2*a)
+        return near*(1-a)+base_raw(x,y)*a
+
+    def river_info(x,y):
+        x,y=np.broadcast_arrays(np.asarray(x,float),np.asarray(y,float)); shape=x.shape
+        dist,idx=tree.query(np.c_[x.ravel(),y.ravel()]); a=attrs(ss[idx]);
+        return dist.reshape(shape),*(a[:,i].reshape(shape) for i in range(4))
+
+    def terrain(x,y):
+        """Ground elevation including underwater bed. Scalar or broadcast numpy arrays."""
+        x,y=np.broadcast_arrays(np.asarray(x,float),np.asarray(y,float)); d=x-coast(y);r=np.hypot(x,y)
+        z=controlled_base(x,y)
+        # A diagonal grassy shoulder, a second rounded crest, and small riverbank landforms.
+        for q in [(79,16,7.0,36,19,-35),(122,-38,-4.0,35,20,15),(335,35,9,80,58,-18),(15,-75,3.0,19,13,-25),(-19,-77,2.0,14,18,20),(10,-91,4.5,27,13,-20),(-45,-105,3.0,20,17,25)]:
+            z+=gauss(x,y,q)*(1-np.exp(-(r/17)**2))
+        # Irregular bedrock ribs, restricted to the outer headland.
+        cliff=np.clip((y-65)/50,0,1)*np.clip((380-y)/70,0,1)*np.exp(-((d-16)/22)**2)
+        z+=cliff*(5.2*np.sin(y/7.2+d/8)+3.3*np.sin(y/3.5-d/5)+2.2*np.sin(y/17-d/7))
+        # Fade all relief at the actual coast, including headland flanks.
+        fade=np.clip(d/(24-10*cliff),0,1); fade=fade*fade*(3-2*fade);z=np.maximum(z,0)*fade
+        dist,w,full,depth,valley=river_info(x,y); half=full/2
+        # Retaining natural valley shoulders; broaden uplift where baseline is below water.
+        taper=np.clip((2.5*valley-dist)/(1.5*valley),0,1);taper=taper*taper*(3-2*taper)
+        z=z+np.maximum(w+.75-z,0)*taper*fade
+        # Parabolic wetted cross-section, bank starts at water surface.
+        bed=w-depth*np.maximum(0,1-(dist/half)**2)
+        # smoothly connect low river bank to higher surrounding terrain
+        q=np.clip((dist-half)/np.maximum(valley-half,1),0,1);q=q*q*(3-2*q)
+        bank=w+np.maximum(z-w,0)*q
+        # upstream natural valley may require fill at high altitude; coast is handled separately.
+        z=np.where(dist<=half,bed,np.where(dist<valley,bank,z))
+        z=np.where(d<=0,-np.minimum(1200,(-d)*.075),z)
+        return z
+
+    def surface(x,y):
+        """Visible land or water surface elevation."""
+        x,y=np.broadcast_arrays(np.asarray(x,float),np.asarray(y,float)); z=terrain(x,y); d=x-coast(y)
+        dist,w,full,dep,val=river_info(x,y)
+        return np.where(d<=0,0,np.where(dist<=full/2,np.maximum(z,w),z))
+
+    def polar(b,r):
+        a=np.deg2rad(b);return r*np.sin(a),r*np.cos(a)
+
+    # Explicit foreground objects: name, bearing, radial distance, height, crown/rock width, crown-base height.
+    OBJECTS=[
+    ('grove near trunk',340,7.5,13,3.1,4.1),
+    ('grove tree',351,10,15,3.4,4.5),
+    ('grove tree',334,13,12,3.1,3.8),
+    ('grove tree',343,18,17,4.3,5.0),
+    ('grove tree',330,23,15,3.6,4.0),
+    ('north frame left',348,15,14,3.2,4.4),
+    ('north frame right',9,17,12,2.5,4.5),
+    ('boulder A',65,12,1.6,2.1,0),('boulder B',71,15.5,1.25,1.8,0),('boulder C',62,17,0.9,1.4,0),
+    ('riverside tree',205,19,7.5,5.2,2.2),
+    ('hillside tree',112,75,10,6,2.5),('hillside tree',117,104,12,7,3.0),('hillside tree',123,145,11,6,3),
+    ('coastal tree',310,95,6.5,4.5,1.7),
+    ('stream rock A',157,38.5,.95,1.2,0),('stream rock B',162,41,1.05,1.6,0),('stream rock C',153,42,.75,1.1,0),
+    ('bank rock A',174,17.0,.37,.65,0),('bank rock B',182,18.4,.26,.48,0),
+    ('bank rock C',171,19.5,.19,.38,0),('bank rock D',190,15,.25,.44,0),
+    ('meadow rock A',96,4.8,.13,.23,0),('meadow rock B',102,5.6,.09,.17,0),
+    ('woodland rock A',345,5.6,.26,.53,0),('woodland rock B',333,10.3,.35,.68,0),
+    ('shore rock A',280,39,.42,.92,0),('shore rock B',282,41,.23,.56,0),
+    ('far bank tree A',169,86,6.8,4.1,1.6),('far bank tree B',177,105,8.1,4.8,2.0),
+    ('far bank rock A',170,60,1.0,2.3,0),('far bank rock B',184,61,.65,1.6,0),
+    ('far bank rock C',188,65,.72,1.4,0),('far bank rock D',165,63,.5,1.1,0)
+    ]
+
+    # Broken exposed bedrock along the outer headland, with dimensions in metres.
+    for i,(yy,offset,hh,ww) in enumerate([(121,7,5,9),(134,11,7,12),(151,8,5.5,9),(166,14,9,14),(181,12,7,11),(204,10,5,8),(230,13,6,12),(255,9,5,9)]):
+        xx=float(coast(yy))+offset
+        OBJECTS.append((f'headland rock {i+1}',float(np.degrees(np.arctan2(xx,yy))%360),float(np.hypot(xx,yy)),hh,ww,0))
+    # Optional woodland patches: x,y, ellipse radii, approximate mean spacing, tree height range.
+    # No patch intersects the center, open west, east hill or the south river sightline.
+    WOODLAND_PATCHES=[(-8,34,11,18,5.6,9,18),(-75,115,32,28,10,6,12),(-240,155,65,23,18,4,9),(180,-78,35,22,20,7,13),(360,-240,50,28,18,8,15),(300,300,90,50,18,9,18),(1000,1100,350,250,24,10,21),(3700,6900,550,850,35,9,19),(5600,7300,550,600,40,9,19)]
+
+    def generated_trees(seed=430):
+        """Fixed patch-scatter tree records (x,y,z,height,crown width). No LOD/geometry implied."""
+        rng=np.random.default_rng(seed);result=[]
+        for cx,cy,rx,ry,spacing,h0,h1 in WOODLAND_PATCHES:
+            xx,yy=np.meshgrid(np.arange(cx-rx,cx+rx,spacing),np.arange(cy-ry,cy+ry,spacing));xx=xx.ravel()+rng.uniform(-spacing*.4,spacing*.4,xx.size);yy=yy.ravel()+rng.uniform(-spacing*.4,spacing*.4,yy.size)
+            z=terrain(xx,yy);d,w,fw,dep,v=river_info(xx,yy);b=np.mod(np.degrees(np.arctan2(xx,yy)),360);r=np.hypot(xx,yy)
+            ok=(((xx-cx)/rx)**2+((yy-cy)/ry)**2<1)&(xx-coast(yy)>7)&(d>fw/2+4)&(r>19)&(~((b<10)|(b>350)))&(~(((b>300)&(b<325)&(r<95))))&(~(((b>262)&(b<286)&(r<80))))
+            for x,y,zz in zip(xx[ok],yy[ok],z[ok]):
+                h=rng.uniform(h0,h1);result.append((float(x),float(y),float(zz),float(h),float(h*rng.uniform(.28,.48))))
+        arr=np.array(result)
+        x,y,z,h,w=arr.T; r=np.hypot(x,y); b=np.degrees(np.arctan2(x,y))%360
+        delta=np.abs((b-315+180)%360-180); half=np.degrees(np.arctan2(w/2,r))
+        keep=~((r<65)&(delta<13+half)) & (z<1400)
+        return arr[keep]
+
+
+    def generated_grass(seed=712):
+        rng=np.random.default_rng(seed); parts=[]
+        for lim,spacing,inner in [(19,.36,0),(38,.85,18)]:
+            x,y=np.meshgrid(np.arange(-lim,lim,spacing),np.arange(-lim,lim,spacing)); x=x.ravel()+rng.uniform(-spacing*.43,spacing*.43,x.size); y=y.ravel()+rng.uniform(-spacing*.43,spacing*.43,y.size)
+            r=np.hypot(x,y); z=terrain(x,y); dis,wl,fw,dep,val=river_info(x,y)
+            density=.84+.13*np.sin(x*.31+y*.24)*np.cos(y*.19-x*.12)
+            ok=(r>max(inner,.65))&(r<lim)&(dis>fw/2+.65)&(x>coast(y)+2)&(rng.random(len(r))<density)
+            h=rng.uniform(.10,.36,len(r)); w=rng.uniform(.13,.29,len(r)); parts.append(np.c_[x[ok],y[ok],z[ok],h[ok],w[ok]])
+        return np.concatenate(parts)
+
+    def ray(b,dist):
+        x,y=polar(b,np.asarray(dist));z=surface(x,y);return z,np.degrees(np.arctan2(z-EYE-np.asarray(dist)**2/(2*6371000.),dist))
+
+    def target(b,r):
+        z,a=ray(b,np.array([r])); ds=np.unique(np.r_[np.geomspace(.15,r*.999,1000),np.arange(.5,min(r,100),.5)])
+        ds=ds[ds<r]; zz,aa=ray(b,ds);i=np.argmax(aa);return float(z[0]),float(a[0]),float(aa[i]),float(ds[i]),bool(a[0]>=aa[i]-.03)
+
+    if __name__=='__main__':
+        print('Center ground',terrain(0,0))
+        for b,r in [(0,10000),(22.5,9900),(45,10000),(67.5,7),(90,100),(90,610),(112.5,75),(135,200),(157.5,40),(180,33),(202.5,19),(225,220),(247.5,100),(270,55),(270,3000),(292.5,290),(315,125),(337.5,5)]:
+            print(b,r,tuple(round(t,3) if not isinstance(t,bool) else t for t in target(b,r)))
+  export_phylomorph_v8.py: |
+    import numpy as np, csv
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    from pathlib import Path
+    import phylomorph_terrain_v8 as m
+    p=Path(__file__).resolve().parent
+    presets=[
+    ('N','Framed saddle',0,3,40,0,10969),('NNE','Single summit',26,14,24,24,9000),('NE','Layered mountains',42,7,32,43,10152),('ENE','Boulder and mountain',65,5,40,65,8563),('E','Rolling grass hills',90,9,30,90,246),('ESE','Wooded hillside',115,4,38,115,235),('SE','River valley',135,-2,50,135,205.06),('SSE','Rocky stream',159.8,-13,35,159.78,40.5),('S','Reflective bend',173,-5.5,46,180,33),('SSW','Solitary tree',205,-12,42,205,19),('SW','River mouth',226,-4,28,223.2643,233.452),('WSW','Sweeping coast',247.5,-6,48,247.5,100),('W','Open ocean',270,-5,34,270,3000),('WNW','Rocky headland',294,0,37,292.5,350),('NW','Coastal hill',313,10,32,313,98),('NNW','Woodland refuge',340,6,55,340,7.5)]
+    D=np.geomspace(.15,m.RADIUS,5000)
+    cam_csv=p/'phylomorph_camera_views_v8.csv'
+    with cam_csv.open('w',newline='') as f:
+     wr=csv.writer(f);wr.writerow(['direction','scene','pan_deg','tilt_deg','horizontal_fov_deg','vertical_fov_deg_16_9','target_bearing_deg','target_distance_m','target_surface_elevation_m','target_elevation_angle_deg','terrain_horizon_deg_at_pan','terrain_horizon_distance_m','terrain_visibility_target_sample'])
+     for name,scene,b,tilt,fov,tb,r in presets:
+      if name in ('N','NNE','NE','ENE','E','ESE','WNW','NW'):
+       zz0,aa0=m.ray(tb,D);r=float(D[aa0.argmax()]);
+      z,a,block,br,ok=m.target(tb,r);zz,aa=m.ray(b,D);i=aa.argmax();vf=np.degrees(2*np.arctan(np.tan(np.radians(fov)/2)*9/16));wr.writerow([name,scene,b,tilt,fov,round(vf,3),tb,r,round(z,3),round(a,3),round(aa[i],3),round(D[i],3),ok])
+    obj_csv=p/'phylomorph_objects_v8.csv'
+    with obj_csv.open('w',newline='') as f:
+     wr=csv.writer(f);wr.writerow(['name','x_m','y_m','ground_z_m','height_m','width_m','crown_base_above_ground_m']);
+     for n,b,r,h,w,cb in m.OBJECTS:
+      x,y=m.polar(b,r);z=float(m.terrain(x,y));wr.writerow([n,round(x,3),round(y,3),round(z,3),h,w,cb])
+     for i,(x,y,z,h,w) in enumerate(m.generated_trees()):wr.writerow([f'patch tree {i+1}',round(x,3),round(y,3),round(z,3),round(h,3),round(w,3),round(h*.22,3)])
+     for i,(x,y,z,h,w) in enumerate(m.generated_grass()):wr.writerow([f'grass tuft {i+1}',round(x,3),round(y,3),round(z,3),round(h,3),round(w,3),0])
+    arrays={};fig,axs=plt.subplots(2,2,figsize=(12,11),layout='constrained')
+    for ax,(name,r,step) in zip(axs.flat,[('near',100,.4),('local',800,4),('regional',16000,40),('world',50000,200)]):
+     axis=np.arange(-r,r+step/2,step);x,y=np.meshgrid(axis,axis);z=m.terrain(x,y);s=m.surface(x,y);mask=x*x+y*y<=r*r;water=(x<=m.coast(y))|((s-z)>1e-6)
+     arrays[name+'_axis_m']=axis.astype('float32');arrays[name+'_ground_m']=np.where(mask,z,np.nan).astype('float32');arrays[name+'_surface_m']=np.where(mask,s,np.nan).astype('float32');arrays[name+'_water_mask']=(water&mask).astype('uint8')
+     land=np.ma.masked_where(~mask|water,z);cm=plt.get_cmap('terrain').copy();cm.set_bad((0,0,0,0));
+     ax.imshow(np.ma.masked_where(~mask|~water,np.ones_like(z)),extent=[-r,r,-r,r],origin='lower',cmap=matplotlib.colors.ListedColormap(['#79a9bc']),vmin=0,vmax=1)
+     ax.imshow(land,extent=[-r,r,-r,r],origin='lower',cmap=cm,vmin=0,vmax=max(20,np.nanpercentile(land.compressed(),97)))
+     lev=np.unique(np.round(np.linspace(0,max(1,np.nanpercentile(land.compressed(),92)),9),0));
+     if len(lev)>1: ax.contour(x,y,land,levels=lev[1:],colors='#584b3d',linewidths=.32,alpha=.5)
+     for n,b,dist,h,w,cb in m.OBJECTS:
+      ox,oy=m.polar(b,dist)
+      if dist<=r:ax.plot(ox,oy,'.',ms=4,color='#254a2c' if 'rock' not in n and 'boulder' not in n else '#474747')
+     trees=m.generated_trees();ok=np.hypot(trees[:,0],trees[:,1])<r;ax.scatter(trees[ok,0],trees[ok,1],s=1.4,c='#254a2c',alpha=.55)
+     ax.plot(0,0,'+',ms=12,mew=2,c='black');ax.set_aspect('equal');ax.set_title(f'{name.capitalize()} • radius {r:g} m, grid {step:g} m');ax.set_xlabel('East (m)');ax.set_ylabel('North (m)');ax.set_xlim(-r,r);ax.set_ylim(-r,r)
+    fig.suptitle('Phylomorph v8: revised coastal terrain at four scales',fontsize=15)
+    fig.savefig(p/'phylomorph_computed_terrain_v8.png',dpi=150);plt.close(fig)
+    np.savez_compressed(p/'phylomorph_terrain_samples_v8.npz',**arrays)
+    print('v8 exports complete')
+  render_phylomorph_v8.py: |
+    """Fixed eye renderer. Uses exported nested height grids, all CSV objects, true pinhole camera, depth-tested symbolic meshes."""
+    from pathlib import Path
+    import numpy as np, pandas as pd
+    from scipy.ndimage import map_coordinates
+    from PIL import Image,ImageDraw,ImageFont
+    from numba import njit
+    import phylomorph_terrain_v8 as pt
+    P=Path(__file__).resolve().parent; OUT=P/'phylomorph_views_v8'; OUT.mkdir(exist_ok=True)
+    W,H=960,540; EYE=13.65; EARTH=6371000.
+    DATA=np.load(P/'phylomorph_terrain_samples_v8.npz'); OB=pd.read_csv(P/'phylomorph_objects_v8.csv'); V=pd.read_csv(P/'phylomorph_camera_views_v8.csv')
+    # Nested grid interpolation, finer level wins; avoid NaN at clipped grid rims.
+    GRIDS=[]
+    for key in ['near','local','regional','world']:
+     a=DATA[key+'_axis_m']; step=float(a[1]-a[0]); ground=DATA[key+'_ground_m']; surf=DATA[key+'_surface_m']; water=DATA[key+'_water_mask'].astype(np.float32)
+     gy,gx=np.gradient(ground,step); GRIDS.append((float(a[-1]),step,ground,surf,water,gx,gy))
+    D=np.unique(np.r_[np.arange(.1,20,.15),np.arange(20,100,.35),np.arange(100,300,1.),np.arange(300,800,3.),np.geomspace(800,49900,650)]).astype(np.float64)
+    # Exact near-coast and river mask from model, plus exact water surface (grid interpolation only for dry terrain).
+    def sample(x,y):
+     r=np.hypot(x,y); g=np.zeros(x.shape); s=g.copy(); gx=g.copy(); gy=g.copy(); water=g.copy(); done=np.zeros(x.shape,bool)
+     for rad,step,gg,ss,ww,xx,yy in GRIDS:
+      ok=(r<rad-2*step)&(~done)
+      if not ok.any():continue
+      c=np.array([(y[ok]+rad)/step,(x[ok]+rad)/step]);
+      for target,src in [(g,gg),(s,ss),(water,ww),(gx,xx),(gy,yy)]:target[ok]=map_coordinates(src,c,order=1,prefilter=False,mode='nearest')
+      done[ok]=True
+     coast=x-pt.coast(y); ocean=coast<=0
+     # For the near region, use exact river mask and water level; far narrow rivers are below terrain-grid resolution.
+     loc=(r<1500)&(~ocean)&(y<0)&(x>-210); riv=np.zeros(x.shape,bool); lev=np.zeros(x.shape)
+     if loc.any():
+      dis,wl,fw,dep,val=pt.river_info(x[loc],y[loc]); riv[loc]=dis<=fw/2;lev[loc]=wl
+     s[ocean]=0;s[riv]=lev[riv]; s=np.where(np.isfinite(s),s,0)
+     # remove interpolated water classification when exact data is available
+     iswater=ocean|riv|((r>=1500)&(water>.5));
+     gx=np.nan_to_num(gx);gy=np.nan_to_num(gy);sl=np.hypot(gx,gy)
+     shade=.50+.66*np.clip((.50*gx-.40*gy+.77)/np.sqrt(1+sl*sl),0,1)
+     col=np.empty(x.shape+(3,),float); col[:]=[119,156,84]
+     dirt=np.clip((sl-.32)/.9,0,1);col=col*(1-dirt[...,None])+np.array([141,126,99])*dirt[...,None]
+     alpine=np.clip((s-450)/700,0,1);col=col*(1-alpine[...,None])+np.array([118,122,113])*alpine[...,None]
+     snow=np.clip((s-1620-260*np.clip(sl,0,1)-100*np.sin(x/400+y/580))/420,0,1);col=col*(1-snow[...,None])+np.array([238,243,246])*snow[...,None]
+     # Exposed shore material and a narrow gravel transition near the stream.
+     shore=np.clip(1-coast/3,0,1)*(~ocean); bank=np.zeros(x.shape)
+     if loc.any(): bank[loc]=np.clip(1-(dis-fw/2)/1.6,0,1)*(~riv[loc])
+     edge=np.maximum(shore,bank)*.78; col=col*(1-edge[...,None])+np.array([155,146,116])*edge[...,None]
+     col*=shade[...,None]; tex=1+.035*np.sin(x*.12+y*.17)*np.cos(y*.21-x*.08)+.006*np.cos(x*2.1-y*1.3)*np.exp(-r/40);col*=tex[...,None]
+     wave=.97+.025*np.sin(x*.065+y*.09)+.013*np.sin(x*.22-y*.12)
+     col[iswater]=np.array([68,133,164])*wave[iswater,None];col[ocean]=np.array([56,117,156])*wave[ocean,None]
+     haze=1-np.exp(-r/21000);col=col*(1-haze[...,None])+np.array([216,232,242])*haze[...,None]
+     return s,np.clip(col,0,255).astype(np.uint8)
+
+    @njit(cache=True)
+    def paint_terrain(bear,angle,forward,ba,dist,maxang,ang,colors,sky):
+     h,w=bear.shape; im=sky.copy(); depth=np.full((h,w),1e10,np.float32)
+     for j in range(h):
+      for i in range(w):
+       c=int(np.round((bear[j,i]-ba[0])/(ba[1]-ba[0])));c=max(0,min(c,len(ba)-1)); a=angle[j,i]
+       k=np.searchsorted(maxang[c],a)
+       if k<len(dist):
+        r=dist[k]
+        if k>0 and ang[c,k]>ang[c,k-1]:
+         q=(a-ang[c,k-1])/(ang[c,k]-ang[c,k-1]); q=max(0.,min(1.,q));r=dist[k-1]+q*(dist[k]-dist[k-1])
+        depth[j,i]=r*forward[j,i]
+        if k>0 and ang[c,k]>ang[c,k-1] and np.max(np.abs(colors[c,k].astype(np.int16)-colors[c,k-1].astype(np.int16)))<28:
+         for m in range(3):im[j,i,m]=int(colors[c,k-1,m]*(1-q)+colors[c,k,m]*q)
+        else:im[j,i]=colors[c,k]
+     return im,depth
+
+    @njit(cache=True)
+    def triangle(im,depth,p,q,r,col):
+     h,w=depth.shape
+     if min(p[2],q[2],r[2])<=.05:return
+     xmin=max(0,int(np.floor(min(p[0],q[0],r[0]))));xmax=min(w-1,int(np.ceil(max(p[0],q[0],r[0]))));ymin=max(0,int(np.floor(min(p[1],q[1],r[1]))));ymax=min(h-1,int(np.ceil(max(p[1],q[1],r[1]))))
+     den=(q[1]-r[1])*(p[0]-r[0])+(r[0]-q[0])*(p[1]-r[1])
+     if abs(den)<1e-9:return
+     for y in range(ymin,ymax+1):
+      for x in range(xmin,xmax+1):
+       a=((q[1]-r[1])*(x+.5-r[0])+(r[0]-q[0])*(y+.5-r[1]))/den
+       b=((r[1]-p[1])*(x+.5-r[0])+(p[0]-r[0])*(y+.5-r[1]))/den;c=1-a-b
+       if min(a,b,c)>=-1e-8:
+        z=1/(a/p[2]+b/q[2]+c/r[2]);
+        if z<depth[y,x]:depth[y,x]=z;im[y,x]=col
+
+    # Meshes in normalized coordinates (x,y in units of full width, z in units of total height).
+    def ringmesh(rings,n=10,phase=0.):
+     v=[];f=[]
+     for z,r in rings:
+      for j in range(n):
+       a=2*np.pi*j/n+phase;v.append([r*np.cos(a),r*np.sin(a),z])
+     for i in range(len(rings)-1):
+      for j in range(n):
+       a=i*n+j;b=i*n+(j+1)%n;c=b+n;d=a+n;f.extend([(a,b,c),(a,c,d)])
+     return np.array(v),np.array(f)
+    def ellipsoid(lo,hi,rx=.5,ry=.5,off=(0,0),n=12):
+     t=np.linspace(-np.pi/2,np.pi/2,9);v,f=ringmesh([((lo+hi)/2+(hi-lo)/2*np.sin(a),np.cos(a)) for a in t],n);v[:,0]=v[:,0]*rx+off[0];v[:,1]=v[:,1]*ry+off[1];return v,f
+
+    def tree_parts(cb,deciduous):
+     trunk=ringmesh([(0,.07),(cb,.045),(min(.94,cb+.20),.018)],9)
+     out=[(*trunk,np.array([116,80,49]))]
+     if deciduous:
+      out.append((*ellipsoid(cb,1,.5,.45),np.array([49,103,49])))
+      # small crown lobes contained within the specified width/height
+      for off,rx,lo,hi in [((-.23,.02),.24,cb+.04*(1-cb),cb+.76*(1-cb)),((.23,-.06),.24,cb+.12*(1-cb),cb+.81*(1-cb))]:out.append((*ellipsoid(lo,hi,rx,.28,off),np.array([62,119,54])))
+     else:
+      for i,(lo,hi,rad) in enumerate([(0,.61,.5),(.20,.82,.39),(.45,1,.28)]):
+       lo=cb+(1-cb)*lo;hi=cb+(1-cb)*hi
+       out.append((*ringmesh([(lo,rad*.83),(lo+.09*(hi-lo),rad),(hi,0)],11,i*.22),np.array([44+7*i,96+8*i,47+5*i])))
+     return out
+
+    def rock_parts():
+     v,f=ringmesh([(0,.42),(.23,.5),(.72,.38),(1,.10)],7,.3);v[7:14,2]+=[0,.06,-.04,.08,-.03,0,.04];return [(v,f,np.array([143,136,124]))]
+    ROCK=rock_parts()
+    def grass_parts():
+     v=[]; faces=[]
+     for j in range(7):
+      a=j*2.399963; u=np.array([np.cos(a),np.sin(a)]); n=np.array([-u[1],u[0]]); b=.09*u; mid=.28*u; tip=.48*u; i=len(v)
+      v.extend([[*(b-.05*n),0],[*(b+.05*n),0],[*(mid+.035*n),.49],[*(mid-.035*n),.49],[*tip,.70+.30*(j%3)/2]])
+      faces.extend([(i,i+1,i+2),(i,i+2,i+3),(i+2,i+4,i+3)])
+     return [(np.array(v),np.array(faces),np.array([102,139,65]))]
+    GRASS=grass_parts()
+
+    @njit(cache=True)
+    def meshdraw(im,depth,pp,faces,colors):
+     for i in range(len(faces)):
+      a,b,c=faces[i]; triangle(im,depth,pp[a],pp[b],pp[c],colors[i])
+
+    def objects(im,depth,pan,tilt,focal,right,up,front):
+     counts={'tree':0,'rock':0,'grass':0}; az=OB[['x_m','y_m','ground_z_m']].to_numpy();r=np.hypot(az[:,0],az[:,1]);
+     hh=OB.height_m.to_numpy(); ww=OB.width_m.to_numpy(); centers=az.copy();centers[:,2]+=hh/2-EYE-r*r/(2*EARTH);bounds=np.hypot(hh/2,ww/2);czs=centers@front;cxs=centers@right;cys=centers@up
+     candidates=np.flatnonzero((czs+bounds>0)&(np.abs(cxs)<=np.maximum(0,czs)*W/(2*focal)+2*bounds)&(np.abs(cys)<=np.maximum(0,czs)*H/(2*focal)+2*bounds)&(focal*np.maximum(hh,ww)/np.maximum(r,1)>=.28))
+     for idx in candidates:
+      rec=OB.iloc[idx]
+      x,y,z=az[idx];d=r[idx];ht=rec.height_m;wd=rec.width_m; name=rec['name']; isrock=('rock' in name or 'boulder' in name); isgrass=name.startswith('grass')
+      # Conservative bounding sphere culling, without changing visible object's size.
+      center=np.array([x,y,z-EYE+ht/2-d*d/(2*EARTH)]);bound=np.hypot(ht/2,wd/2);cz=center@front;cx=center@right;cy=center@up
+      if cz+bound<=0 or abs(cx)>max(0,cz)*W/(2*focal)+bound*2 or abs(cy)>max(0,cz)*H/(2*focal)+bound*2:continue
+      if focal*max(ht,wd)/max(d,1)<(1.15 if not isrock and not isgrass else .40):continue
+      cb=rec.crown_base_above_ground_m/ht
+      if isgrass:parts=GRASS
+      elif isrock:parts=ROCK
+      elif focal*ht/max(d,1)<9:parts=[(*ringmesh([(0,.06),(cb,.04)],4),np.array([116,80,49])),(*ringmesh([(cb,.5),(1,0)],5),np.array([53,107,50]))]
+      else:parts=tree_parts(cb,'riverside' in name or 'hillside' in name or 'coastal' in name or 'far bank tree' in name)
+      # local symbol rotation stable for each record
+      a=(x*13.17+y*31.73)%6.283185; rot=np.array([[np.cos(a),-np.sin(a)],[np.sin(a),np.cos(a)]])
+      for verts,faces,base in parts:
+       vv=verts.copy();vv[:,:2]=vv[:,:2]@rot*wd;vv[:,2]*=ht;vv+=np.array([x,y,z-EYE-d*d/(2*EARTH)])
+       zz=vv@front; pp=np.c_[W/2+focal*(vv@right)/np.maximum(zz,.05),H/2-focal*(vv@up)/np.maximum(zz,.05),zz]
+       aa=vv[faces[:,0]];bb=vv[faces[:,1]];cc=vv[faces[:,2]];normals=np.cross(bb-aa,cc-aa);normals/=np.maximum(1e-10,np.linalg.norm(normals,axis=1))[:,None]
+       sh=.68+.44*np.maximum(0,normals@np.array([-.48,.40,.78]));fog=1-np.exp(-d/21000);color=np.clip(base[None,:]*sh[:,None]*(1-fog)+np.array([216,232,242])*fog,0,255).astype(np.uint8)
+       meshdraw(im,depth,pp,faces,color)
+      counts['grass' if isgrass else 'rock' if isrock else 'tree']+=1
+     return counts
+
+    FONT='/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'; BOLD='/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
+    def render(row):
+     pan,tilt,hf=np.deg2rad([row.pan_deg,row.tilt_deg,row.horizontal_fov_deg]);f=W/(2*np.tan(hf/2));right=np.array([np.cos(pan),-np.sin(pan),0]);front=np.array([np.sin(pan)*np.cos(tilt),np.cos(pan)*np.cos(tilt),np.sin(tilt)]);up=np.cross(right,front)
+     # correct sign: right cross forward points up
+     xx,yy=np.meshgrid((np.arange(W)+.5-W/2)/f,(H/2-np.arange(H)-.5)/f); rays=front+xx[...,None]*right+yy[...,None]*up;rh=np.hypot(rays[...,0],rays[...,1]);bear=np.arctan2(rays[...,0],rays[...,1]);bear=pan+(bear-pan+np.pi)%(2*np.pi)-np.pi;angle=np.arctan2(rays[...,2],rh)
+     ba=np.linspace(bear.min()-.0001,bear.max()+.0001,max(W+1, int(np.rad2deg(bear.max()-bear.min())*20)))
+     x=np.sin(ba[:,None])*D;y=np.cos(ba[:,None])*D;s,colors=sample(x,y);ang=np.arctan2(s-EYE-D*D/(2*EARTH),D);ma=np.maximum.accumulate(ang,axis=1)
+     t=np.clip(angle/.5,0,1);sky=(np.array([226,239,249])*(1-t[...,None])+np.array([145,188,229])*t[...,None]).astype(np.uint8)
+     im,depth=paint_terrain(bear,angle,1/rh,ba,D,ma,ang,colors,sky)
+     # Directional water microstructure at the actual intersection positions. Approximate sky Fresnel only.
+     waterpix=(depth<1e9)&(im[...,2].astype(int)>im[...,1].astype(int)+12)&(im[...,1].astype(int)>im[...,0].astype(int)+25)
+     if waterpix.any():
+      wx=rays[...,0][waterpix]*depth[waterpix]; wy=rays[...,1][waterpix]*depth[waterpix]; rr=np.hypot(wx,wy)
+      ocean=wx<=pt.coast(wy); amp=np.where(ocean,.065,.065); wave=amp*np.sin(wx*.37+wy*.25+.8*np.sin(wy*.085))+amp*.45*np.sin(wx*.82-wy*.63+.6*np.sin(wx*.12))
+      # Near-stream rock wakes; aligned with local approximate downstream flow.
+      for name,b,dist,ht,wd,cb in pt.OBJECTS:
+       if not name.startswith('stream rock'):continue
+       ox,oy=pt.polar(b,dist); dx=wx-ox;dy=wy-oy; along=-.85*dx+.53*dy; cross=.53*dx+.85*dy
+       wave+=.17*np.sin(8*along-5*np.abs(cross))*np.exp(-np.maximum(along,0)/3.5-(cross/(.55+.24*np.maximum(along,0)))**2)*(along>0)
+      fresnel=.025+.65*(1-np.clip(-np.sin(angle[waterpix])+wave*.025,0,1))**5
+      base=np.where(ocean[:,None],np.array([46,105,137]),np.array([62,120,130])); skyc=np.array([185,214,232]); val=base*(1-fresnel[:,None])+skyc*fresnel[:,None]
+      val*=1+wave[:,None]*np.exp(-rr[:,None]/np.where(ocean[:,None],150,230)); fog=1-np.exp(-rr/21000); val=val*(1-fog[:,None])+np.array([216,232,242])*fog[:,None]; im[waterpix]=np.clip(val,0,255).astype(np.uint8)
+     terrain=im.copy();count=objects(im,depth,pan,tilt,f,right,up,front); changed=np.count_nonzero(np.any(terrain!=im,axis=2));
+     path=OUT/f'{int(row.name)+1:02d}_{row.direction}.png';Image.fromarray(im).save(path); print(row.direction,count,'object pixels',changed,flush=True);return path
+
+    if __name__=='__main__':
+     paths=[(OUT/f'{int(row.name)+1:02d}_{row.direction}.png') if (OUT/f'{int(row.name)+1:02d}_{row.direction}.png').exists() else render(row) for _,row in V.iterrows()]
+     # roomy labels outside the frame, no obstruction of sky or objects
+     tw,th=640,360; pad=14; label=59; sw=4*tw+5*pad; sh=4*(th+label)+5*pad+64
+     sheet=Image.new('RGB',(sw,sh),'#f2f0e9');d=ImageDraw.Draw(sheet);font=ImageFont.truetype(FONT,19);bold=ImageFont.truetype(BOLD,23);title=ImageFont.truetype(BOLD,32)
+     d.text((pad,13),'PHYLOMORPH  /  FIXED-EYE LANDSCAPE STUDIES',font=title,fill='#243a32');d.text((sw-585,21),'16 views • one position • true perspective',font=font,fill='#52665d')
+     for i,p in enumerate(paths):
+      x=pad+(i%4)*(tw+pad); y=64+pad+(i//4)*(th+label+pad);row=V.iloc[i];sheet.paste(Image.open(p).resize((tw,th),Image.Resampling.LANCZOS),(x,y));d.text((x,y+th+5),f'{row.direction}  |  {row.scene}',font=bold,fill='#243a32');d.text((x,y+th+32),f'Pan {row.pan_deg:g}°   Tilt {row.tilt_deg:+g}°   HFOV {row.horizontal_fov_deg:g}°',font=font,fill='#54645c')
+     sheet.save(P/'phylomorph_views_with_trees_v8.png')
+  render_phylomorph_detail_v8.py: |
+    from pathlib import Path
+    import pandas as pd
+    from PIL import Image,ImageDraw,ImageFont
+    import render_phylomorph_v8 as r
+    p=Path(__file__).resolve().parent
+    rows=[('E detail','Grass and small stones',96,-35,58),('NNW detail','Woodland floor',339,-35,64),('SSE detail','Stream rocks and water',159.8,-15,18),('WNW detail','Headland rock face',292.5,0,19)]
+    paths=[]
+    for i,(direction,scene,pan,tilt,fov) in enumerate(rows,16):
+     row=pd.Series(dict(direction=direction.replace(' ','_'),scene=scene,pan_deg=pan,tilt_deg=tilt,horizontal_fov_deg=fov),name=i)
+     paths.append(r.render(row))
+    font=ImageFont.truetype(r.FONT,18);bold=ImageFont.truetype(r.BOLD,23);title=ImageFont.truetype(r.BOLD,30)
+    w,h=640,360;pad=14; label=58; top=65
+    sheet=Image.new('RGB',(2*w+3*pad,top+2*(h+label)+3*pad),'#f2f0e9');d=ImageDraw.Draw(sheet);d.text((pad,13),'PHYLOMORPH  /  V8 DETAIL STUDIES',font=title,fill='#243a32')
+    for j,(path,(direction,scene,pan,tilt,fov)) in enumerate(zip(paths,rows)):
+     x=pad+(j%2)*(w+pad);y=top+pad+(j//2)*(h+label+pad);sheet.paste(Image.open(path).resize((w,h),Image.Resampling.LANCZOS),(x,y));d.text((x,y+h+4),scene,font=bold,fill='#243a32');d.text((x,y+h+31),f'Pan {pan:g}°   Tilt {tilt:+g}°   HFOV {fov:g}°',font=font,fill='#54645c')
+    sheet.save(p/'phylomorph_detail_views_v8.png')
+    pd.DataFrame(rows,columns=['direction','scene','pan_deg','tilt_deg','horizontal_fov_deg']).to_csv(p/'phylomorph_detail_presets_v8.csv',index=False)
+  draw_phylomorph_three_maps_v8.py: |
+    from pathlib import Path
+    import numpy as np,pandas as pd
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    from matplotlib.colors import LinearSegmentedColormap
+    from matplotlib.collections import EllipseCollection
+    from matplotlib.patches import Circle
+    import phylomorph_terrain_v8 as m
+    P=Path(__file__).resolve().parent
+    ob=pd.read_csv(P/'phylomorph_objects_v8.csv'); ob=ob[~ob['name'].str.startswith('grass')].reset_index(drop=True); rock=ob['name'].str.contains('rock|boulder').to_numpy()
+    # Terrain palette uses elevation normalized per panel, but always keeps dry lowlands green.
+    cmap=LinearSegmentedColormap.from_list('land',['#c5d3a0','#a9bf85','#8da671','#a2a18a','#bdb6a4','#e5ded1','#faf8f1'])
+    def panel(ax,r,step,next_r,subtitle):
+     a=np.linspace(-r,r,round(2*r/step)+1); X,Y=np.meshgrid(a,a); z=m.terrain(X,Y); d,wl,fw,_,_=m.river_info(X,Y); ocean=X<=m.coast(Y); river=(d<=fw/2)&~ocean; inside=X*X+Y*Y<=r*r
+     gy,gx=np.gradient(z,a[1]-a[0]); norm=np.sqrt(1+gx*gx+gy*gy); shade=.80+.27*np.clip((.55*gx-.48*gy+.68)/norm,-1,1)
+     maxz=np.percentile(z[inside&~ocean&~river],99.3); q=np.clip(z/max(maxz,1),0,1); rgb=cmap(q)[...,:3]*shade[...,None]
+     rgb[ocean]=np.array([.39,.62,.72]); rgb[river]=np.array([.32,.59,.73]); rgba=np.dstack([np.clip(rgb,0,1),inside.astype(float)])
+     ax.imshow(rgba,extent=(-r-step/2,r+step/2,-r-step/2,r+step/2),origin='lower',interpolation='bilinear')
+     levels=np.arange(0,maxz, {50000:250,1000:20,100:5}[r])[1:]; ax.contour(X,Y,np.ma.masked_where(~inside|ocean|river,z),levels=levels,colors='#526147',linewidths=.38,alpha=.42)
+     # Physical crown/rock widths at every scale. At 100 km, trees are naturally subpixel.
+     for isrock,col in [(False,'#295d39'),(True,'#6e6a60')]:
+      ok=(rock==isrock)&(np.hypot(ob.x_m,ob.y_m)<=r); o=ob.loc[ok];
+      if len(o):
+       ec=EllipseCollection(o.width_m,o.width_m*(.8 if isrock else 1),np.zeros(len(o)),units='xy',offsets=o[['x_m','y_m']].to_numpy(),offset_transform=ax.transData,facecolors=col,edgecolors='none',alpha=.92);ax.add_collection(ec)
+     if next_r:ax.add_patch(Circle((0,0),next_r,fill=False,ec='#a47850',ls='--',lw=1.2))
+     ax.plot(0,0,'+',color='#192b29',markersize=10,mew=1.5)
+     ax.add_patch(Circle((0,0),r,fill=False,ec='#697a6d',lw=.7));ax.set_aspect('equal');ax.set_xlim(-r,r);ax.set_ylim(-r,r);ax.axis('off')
+     ax.set_title(subtitle,loc='left',fontweight='bold',fontsize=13,color='#263d34',pad=15)
+     size={50000:20000,1000:400,100:40}[r];x=-r*.91;y=-r*1.08
+     ax.plot([x,x+size],[y,y],color='#263d34',lw=2,clip_on=False);ax.plot([x,x],[y-r*.022,y+r*.022],color='#263d34',lw=1,clip_on=False);ax.plot([x+size,x+size],[y-r*.022,y+r*.022],color='#263d34',lw=1,clip_on=False)
+     ax.text(x+size/2,y-r*.05,f'{size/1000:g} km' if size>=1000 else f'{size:g} m',ha='center',va='top',fontsize=10,color='#263d34',clip_on=False)
+     ax.text(r*.92,-r*1.08,'N ↑',ha='right',va='center',fontsize=10,color='#263d34')
+    fig,axs=plt.subplots(1,3,figsize=(15,6),facecolor='#f4f2ea');fig.subplots_adjust(left=.025,right=.98,bottom=.17,top=.79,wspace=.085)
+    for ax,args in zip(axs,[(50000,200,1000,'01  /  World · 100 km'),(1000,4,100,'02  /  Coast · 2 km'),(100,.4,None,'03  /  Foreground · 200 m')]):panel(ax,*args)
+    fig.text(.026,.93,'PHYLOMORPH  /  COASTAL WORLD V8',fontsize=23,weight='bold',color='#263d34');fig.text(.026,.87,'One fixed eye • three nested linear scales • north up',fontsize=12,color='#596a5e');fig.text(.026,.035,'+ Fixed eye     Dark green: tree crowns     Grey: rocks     Blue: water     Dashed circle: next map extent',fontsize=10,color='#596a5e')
+    fig.savefig(P/'phylomorph_three_linear_maps_v8.png',dpi=190,facecolor=fig.get_facecolor());plt.close(fig)
+  phylomorph_camera_views_v8.csv: |
+    direction,scene,pan_deg,tilt_deg,horizontal_fov_deg,vertical_fov_deg_16_9,target_bearing_deg,target_distance_m,target_surface_elevation_m,target_elevation_angle_deg,terrain_horizon_deg_at_pan,terrain_horizon_distance_m,terrain_visibility_target_sample
+    N,Framed saddle,0.0,3.0,40,23.141,0.0,11089.969531275045,761.895,3.81,3.81,11089.97,True
+    NNE,Single summit,26.0,14.0,24,13.636,24.0,8979.087964068458,2928.393,17.948,16.431,8843.078,True
+    NE,Layered mountains,42.0,7.0,32,18.325,43.0,9790.28454328969,2386.058,13.58,13.959,9765.411,True
+    ENE,Boulder and mountain,65.0,5.0,40,23.141,65.0,8361.764237714158,1990.71,13.267,13.267,8361.764,True
+    E,Rolling grass hills,90.0,9.0,30,17.142,90.0,272.42160596266046,82.589,14.2,14.2,272.422,True
+    ESE,Wooded hillside,115.0,4.0,38,21.923,115.0,236.85236734385288,47.296,8.084,8.084,236.852,True
+    SE,River valley,135.0,-2.0,50,29.395,135.0,205.06,10.5,-0.881,4.222,3423.846,True
+    SSE,Rocky stream,159.8,-13.0,35,20.114,159.78,40.5,4.75,-12.394,2.883,391.947,True
+    S,Reflective bend,173.0,-5.5,46,26.858,180.0,33.0,4.5,-15.497,2.68,89.857,True
+    SSW,Solitary tree,205.0,-12.0,42,24.369,205.0,19.0,5.571,-23.036,0.328,1164.342,True
+    SW,River mouth,226.0,-4.0,28,15.967,223.2643,233.452,0.0,-3.347,-0.119,13184.283,True
+    WSW,Sweeping coast,247.5,-6.0,48,28.12,247.5,100.0,0.0,-7.773,-0.119,13184.283,True
+    W,Open ocean,270.0,-5.0,34,19.516,270.0,3000.0,0.0,-0.274,-0.119,13184.283,True
+    WNW,Rocky headland,294.0,0.0,37,21.318,292.5,311.74232807817384,49.239,6.511,5.82,275.909,True
+    NW,Coastal hill,313.0,10.0,32,18.325,313.0,97.72562921241207,37.787,13.873,13.873,97.726,True
+    NNW,Woodland refuge,340.0,6.0,55,32.642,340.0,7.5,12.04,-12.112,8.138,141.32,True
+  phylomorph_detail_presets_v8.csv: |
+    direction,scene,pan_deg,tilt_deg,horizontal_fov_deg
+    E detail,Grass and small stones,96.0,-35,58
+    NNW detail,Woodland floor,339.0,-35,64
+    SSE detail,Stream rocks and water,159.8,-15,18
+    WNW detail,Headland rock face,292.5,0,19
+embedded_files_note: Source files are embedded as UTF-8 text with normalized LF line endings. The camera CSV snapshots
+  have the same field values as the originals; archive byte hashes can differ if original CRLF line endings are normalized.
+render_diagnostics:
+  render_v8.log: |
+    N {'tree': 20, 'rock': 0, 'grass': 1172} object pixels 190908
+    NNE {'tree': 839, 'rock': 0, 'grass': 0} object pixels 23613
+    NE {'tree': 1073, 'rock': 2, 'grass': 531} object pixels 27848
+    ENE {'tree': 221, 'rock': 3, 'grass': 1128} object pixels 84393
+    E {'tree': 5, 'rock': 2, 'grass': 335} object pixels 8351
+    ESE {'tree': 29, 'rock': 0, 'grass': 732} object pixels 56647
+    SE {'tree': 27, 'rock': 3, 'grass': 861} object pixels 40545
+    SSE {'tree': 1, 'rock': 7, 'grass': 732} object pixels 23557
+    S {'tree': 3, 'rock': 11, 'grass': 914} object pixels 23841
+    SSW {'tree': 2, 'rock': 3, 'grass': 840} object pixels 104989
+    SW {'tree': 5, 'rock': 0, 'grass': 0} object pixels 1731
+    WSW {'tree': 3, 'rock': 0, 'grass': 535} object pixels 5786
+    W {'tree': 5, 'rock': 2, 'grass': 87} object pixels 710
+    WNW {'tree': 22, 'rock': 8, 'grass': 256} object pixels 8545
+    NW {'tree': 57, 'rock': 1, 'grass': 52} object pixels 56720
+    NNW {'tree': 50, 'rock': 2, 'grass': 1555} object pixels 224488
+  render_v8_final.log: |
+    NNE {'tree': 619, 'rock': 0, 'grass': 0} object pixels 6482
+    ESE {'tree': 29, 'rock': 0, 'grass': 732} object pixels 56647
+    SE {'tree': 27, 'rock': 3, 'grass': 861} object pixels 40545
+    SSE {'tree': 1, 'rock': 7, 'grass': 732} object pixels 23557
+    S {'tree': 3, 'rock': 7, 'grass': 73} object pixels 9210
+    SSW {'tree': 2, 'rock': 3, 'grass': 840} object pixels 104989
+    SW {'tree': 5, 'rock': 0, 'grass': 0} object pixels 1731
+    WSW {'tree': 3, 'rock': 0, 'grass': 535} object pixels 5786
+    W {'tree': 5, 'rock': 2, 'grass': 87} object pixels 710
+    WNW {'tree': 22, 'rock': 8, 'grass': 256} object pixels 8545
+    NW {'tree': 57, 'rock': 1, 'grass': 52} object pixels 56720
+  detail_v8.log: |
+    E_detail {'tree': 3, 'rock': 1, 'grass': 201} object pixels 63984
+    NNW_detail {'tree': 8, 'rock': 1, 'grass': 292} object pixels 65665
+    SSE_detail {'tree': 0, 'rock': 3, 'grass': 92} object pixels 16217
+    WNW_detail {'tree': 13, 'rock': 8, 'grass': 0} object pixels 6079
+render_diagnostics_note: Original logs from first and final partial rerenders; final log supersedes initial for listed
+  headings. Counts are submitted objects; object pixels counts are differences after drawing all meshes, not semantic
+  per-object visibility.
+reference_archive:
+  filename: phylomorph_v8_bundle.zip
+  sha256: 0739741e36108086dce477deab99618c2c4f9295913f9832a5c20aaa0ce76ff6
+  size_bytes: 13344737
+  members:
+  - path: draw_phylomorph_three_maps_v8.py
+    size_bytes: 3645
+    sha256: d9a9b66086102284562c86d6feae2d3f095ce1920a4a35b2c060e6c773ebee39
+  - path: export_phylomorph_v8.py
+    size_bytes: 4238
+    sha256: 09235e4d0dfec0b3081dd462738d413e2c24ca6517585853499460c69482cf09
+  - path: phylomorph_camera_views_v8.csv
+    size_bytes: 1682
+    sha256: 47cfe4e306d82982cfc3e6054156417f0cc9aa51141cf72d1781cbe604e3dd47
+  - path: phylomorph_computed_terrain_v8.png
+    size_bytes: 1434433
+    sha256: 17460d4508e0b49228dcadbf992856311b4b3f4ffecb573df52cc5472fe44451
+    image_dimensions_px: [1800, 1650]
+  - path: phylomorph_detail_presets_v8.csv
+    size_bytes: 223
+    sha256: d9d15a7db0571680a1206e82f7fa96f89e0e383ab6ef53fdb8c7d00896dce3b1
+  - path: phylomorph_detail_views_v8.png
+    size_bytes: 555487
+    sha256: 1fdcc913b89ea8e5b5725e75f4506b1601380781999067900ec6e5bca44070c7
+    image_dimensions_px: [1322, 943]
+  - path: phylomorph_objects_v8.csv
+    size_bytes: 637528
+    sha256: b3f7193628952a99374414664f7c17001f8f9c2b41f4becbb0e17d35b01cd178
+  - path: phylomorph_terrain_samples_v8.npz
+    size_bytes: 5231399
+    sha256: 441c384dee6d6c15be336ca15bc650729446173c79400716e8c6c06acdc88d95
+  - path: phylomorph_terrain_v8.py
+    size_bytes: 13841
+    sha256: fe6cba1142da890231652a611ce54a948c67446086646a51fbdeabe37c881d11
+  - path: phylomorph_three_linear_maps_v8.png
+    size_bytes: 774959
+    sha256: 449b6b26b0b1216bfc6be381c1ce1535677e9cb9b46a2fb8cbd551b40ea74ced
+    image_dimensions_px: [2850, 1140]
+  - path: phylomorph_views_v8/01_N.png
+    size_bytes: 146434
+    sha256: 8a13dc130abbd006a1a822f576e1e3a89be6dca1ee85748b355fb2b75e2358fb
+    image_dimensions_px: [960, 540]
+  - path: phylomorph_views_v8/02_NNE.png
+    size_bytes: 112333
+    sha256: a9d5731dcbb32e03d4ab60a901e081eb199c54d08e3e0d43766f53432b60360f
+    image_dimensions_px: [960, 540]
+  - path: phylomorph_views_v8/03_NE.png
+    size_bytes: 200330
+    sha256: a75c83fc103b0f12e612ceb5064f9dd3e340fd2b334b1988f92aa5688d6c90f3
+    image_dimensions_px: [960, 540]
+  - path: phylomorph_views_v8/04_ENE.png
+    size_bytes: 169110
+    sha256: dadc0588b378c9c47f8a42ebae6ab7868b577838d8fb14a5092f13aa2e883080
+    image_dimensions_px: [960, 540]
+  - path: phylomorph_views_v8/05_E.png
+    size_bytes: 123184
+    sha256: 01c60f623889949930d9dfe3e0b821570c0bc3115a9e892dc37144dc1af48707
+    image_dimensions_px: [960, 540]
+  - path: phylomorph_views_v8/06_ESE.png
+    size_bytes: 210235
+    sha256: c125ed7c3b3c4a949405c72ba910424d862a8e1e2a7aaf44fc4ad9952333f6e8
+    image_dimensions_px: [960, 540]
+  - path: phylomorph_views_v8/07_SE.png
+    size_bytes: 242028
+    sha256: a42ee7947ad7e1b2c767f3365eb32eeddec29e5913dea287c240b7e28dd0c414
+    image_dimensions_px: [960, 540]
+  - path: phylomorph_views_v8/08_SSE.png
+    size_bytes: 182903
+    sha256: 0ed731d2b6ba374708e69cc77223267d0a808857cf146bbf19b442f9479fcf47
+    image_dimensions_px: [960, 540]
+  - path: phylomorph_views_v8/09_S.png
+    size_bytes: 143053
+    sha256: e16941a62e59e414d9a591b6b8eebf3fee16958139a62df3974aeeaa6e6a43ec
+    image_dimensions_px: [960, 540]
+  - path: phylomorph_views_v8/10_SSW.png
+    size_bytes: 170348
+    sha256: 1239f98b053b29826ebf3eccf79794d681149f4598e853c29a0fac401e11a3b8
+    image_dimensions_px: [960, 540]
+  - path: phylomorph_views_v8/11_SW.png
+    size_bytes: 150143
+    sha256: aa771d8dfd6b154e5cb3050f639698736d16661a23800abe28b4b40e7602b4c9
+    image_dimensions_px: [960, 540]
+  - path: phylomorph_views_v8/12_WSW.png
+    size_bytes: 144917
+    sha256: 46efb4a3f4d583b6836e08ef16e6f72c45e40a04ba07272df8f391b0dd14be34
+    image_dimensions_px: [960, 540]
+  - path: phylomorph_views_v8/13_W.png
+    size_bytes: 104964
+    sha256: 96c3df3afaac442c27db47761daa8c16f08e073792f1c3cafa48b00858e5124c
+    image_dimensions_px: [960, 540]
+  - path: phylomorph_views_v8/14_WNW.png
+    size_bytes: 146608
+    sha256: 5e2de0259755a779f0ff550609bc2e635a8915bbf302dd46afda8bba1bf953a2
+    image_dimensions_px: [960, 540]
+  - path: phylomorph_views_v8/15_NW.png
+    size_bytes: 101585
+    sha256: 82b3db8950bef311be15b82bb3b62c85c364f77468298964144d8d8f46f3b879
+    image_dimensions_px: [960, 540]
+  - path: phylomorph_views_v8/16_NNW.png
+    size_bytes: 140565
+    sha256: aa164975fd5b46d73184db4b5776b79e5654a1f033649744f2691423b5d13ef6
+    image_dimensions_px: [960, 540]
+  - path: phylomorph_views_v8/17_E_detail.png
+    size_bytes: 128939
+    sha256: 802e5ce954ad63a553be07f3f9dbdfbe1bd4c3b8cbb64d28320d98615f785d3d
+    image_dimensions_px: [960, 540]
+  - path: phylomorph_views_v8/18_NNW_detail.png
+    size_bytes: 135822
+    sha256: 23588d0a6ce6ff218f6b01ac6ab1390ecf1410e8f881bfb12558aea1f458813c
+    image_dimensions_px: [960, 540]
+  - path: phylomorph_views_v8/19_SSE_detail.png
+    size_bytes: 127323
+    sha256: 56b5583168b42eea48c2c9cc2460242e66081d87c99717af7d6603800d953743
+    image_dimensions_px: [960, 540]
+  - path: phylomorph_views_v8/20_WNW_detail.png
+    size_bytes: 102775
+    sha256: c4367fb9d612599c65d4320f846d409284e30cd81e331163d7d78436bddcc57f
+    image_dimensions_px: [960, 540]
+  - path: phylomorph_views_with_trees_v8.png
+    size_bytes: 2245226
+    sha256: b5010ac976e18fe737125097c1100061123b87b70483398feb11c9f46dbef1fb
+    image_dimensions_px: [2630, 1810]
+  - path: render_phylomorph_detail_v8.py
+    size_bytes: 1432
+    sha256: 450e923d183af0e34a74cf4a1d64db480724dfa60947e3b0b09e7426d8d2fb6e
+  - path: render_phylomorph_v8.py
+    size_bytes: 13129
+    sha256: 17f4cd934161707a1d3602ab5007741df5c171a1d60dc2b3c6d4a178d01cf744

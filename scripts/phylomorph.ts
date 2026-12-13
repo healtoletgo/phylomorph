@@ -261,6 +261,24 @@ export async function buildPhylomorph(): Promise<string[]> {
     legalComments: 'none',
     sourcemap: 'linked',
   });
+  // the coastal world of V8, /coastal/: a viewer that reads the published V8 files in coastal/v8/ at runtime (hand-written, committed: coastal/scene.html and v8/)
+  const cd = join(DOCS, 'coastal');
+  mkdirSync(cd, { recursive: true });
+  await build({
+    entryPoints: [join(SRC, 'coastal/main.ts')],
+    bundle: true,
+    outfile: join(cd, 'main.js'),
+    format: 'iife',
+    target: 'es2022',
+    legalComments: 'none',
+    sourcemap: 'linked',
+  });
+  const coastalHtml = readFileSync(join(SRC, 'coastal/index.html'), 'utf8');
+  if (!coastalHtml.includes(terrainScript)) throw new Error('coastal/index.html has no main.js script tag to stamp');
+  writeFileSync(
+    join(cd, 'index.html'),
+    coastalHtml.replace(terrainScript, () => `<script src="main.js?v=${encodeURIComponent(BUILT)}"></script>`),
+  );
   // the old address, /terrain2/: a redirect to /terrain/ with the hash (the one file the build writes there)
   const old = join(DOCS, 'terrain2');
   mkdirSync(old, { recursive: true });
