@@ -15,7 +15,11 @@ const steps: Step[] = [
 ];
 // the page appears with Landfall's stage 2; until its source exists there is nothing to smoke, and the gate says so
 if (existsSync('src/phylomorph/landfall/main.ts'))
-  steps.unshift({ name: 'smoke', cmd: 'node scripts/smoke.ts --budget 7500 --build --only landfall --no-tour', show: /^smoke:|skipped|stopped/ });
+  steps.unshift({
+    name: 'smoke',
+    cmd: 'node scripts/smoke.ts --budget 7500 --build --only landfall --no-tour',
+    show: /^smoke:|skipped|stopped/,
+  });
 else process.stdout.write('quick: no Landfall page yet (src/phylomorph/landfall/main.ts), so no browser smoke\n');
 const { outcomes, ms, killed } = await runSteps(steps, LIMIT);
 const ok = report(outcomes);
