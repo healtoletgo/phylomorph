@@ -56,6 +56,13 @@ Read this first, then `meta/design/landfall.md` (the design, with Orin's review)
   - a real-pointer and phone drag test;
   - the headland's rock character, the address saving the view, and sky colours (below).
 
+## Late, 2026-12-13: the river floats (decision pending with Shawn)
+
+- **Shawn's report:** the river's water vanishes depending on the camera angle. Measured: V8's written section levels don't fit Landfall's ground. The ribbon stands 8–30 m above the land at sections 5–7, and at the mouth it stands 23 m above land at −25 m. A floating sheet over a dry trench shows or hides with the view. The "River valley" view's near reach ends in a rounded end.
+- **Since 69b7a78 (the river level design):** the coast ramp is gone, there is a `level-rises` diagnostic, and the mouth's floating-sheet seam is back.
+- **The fix is the deferred rule:** the river's level must come from the ground (Shawn: "depth relative to the river bottom"). Options are put to Shawn in the session's last message.
+- **Also live:** the retired-demo bar on every old page (`retired()` in scripts/phylomorph.ts); path beds retired (migrate v11 drops a bed with a note); `__when`, `__sky` and `__tier` hooks; the moon's dark side shows the sky.
+
 ## Open, in order
 
 Live since the first draft of this handoff:
