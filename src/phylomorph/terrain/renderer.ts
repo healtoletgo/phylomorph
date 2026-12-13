@@ -433,6 +433,7 @@ export function createRenderer(
     /** the rocks the land stands, drawn after it (Landfall's boulders and stones: too small for the rings) */
     setRocks(list: import('./rocks.ts').Rock[]) {
       mesh.setRocks(list);
+      grass.setStones(list);
       dirty = true;
     },
     /** draws the sea or not (a read for checks: the water's cost is the frame's with it less the frame's without) */

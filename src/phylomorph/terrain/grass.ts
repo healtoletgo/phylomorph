@@ -106,6 +106,18 @@ export function createGrass(
     /** vertex invocations of the last frame's blades */
     invocations: 0,
     /** the knob as drawn this frame (it eases toward `knob`) at the frame's clock `t` (s: the page's, so a pinned clock pins the ease too); call once a frame, before the land is drawn */
+    /** the small rocks the grass keeps off (a width and a half round each, so a stone no bigger than a blade's height still shows): at most 32 */
+    setStones(list: { x: number; z: number; width: number }[]) {
+      const a = new Float32Array(128);
+      list
+        .filter((r) => r.width < 1)
+        .slice(0, 32)
+        .forEach((r, i) => {
+          a.set([r.x, r.z, 1.5 * r.width, 0], 4 * i);
+        });
+      gl.useProgram(p);
+      gl.uniform4fv(u('uStones[0]'), a);
+    },
     ease(knob: number, t: number) {
       const now = t * 1000;
       eased = eased < 0 ? knob : knob + (eased - knob) * Math.exp(-Math.max(0, now - at) / 250);
