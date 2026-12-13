@@ -39,14 +39,18 @@ float meadowSun(vec3 up, vec3 sun, vec3 v, vec2 bend) {
   return acc / 6.0;
 }
 // How much of the meadow's blades are drawn as geometry at distance `d` (0 to 1): the share of blades kept, a law of the pixel's footprint there, not of metres. `f` is the footprint (the distance times the pixel's angle, times the governor's detail bias: a
-// coarser tier sees the meadow as a coarser pixel would). Whole while a blade is wider than a pixel (the first 6 m at a 50 degree view), then it falls as the blades widen to keep the coverage, and it is gone when `resolved(BLADE_REACH, f)` says a
-// blade no longer shows: the land's material (the meadow's mean colour and roughness) is what the blades not drawn would have been. One function for the blades (grass.vert.glsl keeps a blade whose random rank is under it) and the land (land.frag.glsl).
+// coarser tier sees the meadow as a coarser pixel would). Whole while a blade is wider than a pixel (the first 6 m at a 50 degree view), then it falls as the blades widen to keep the coverage (meadowCount), and each blade is gone when its own length
+// no longer shows (bladeSeen: a blade is a line, seen by its length, not its width; the land counts a blade of the mean length): the land's material (the meadow's mean colour and roughness) is what the blades not drawn would have been. One function for the blades (grass.vert.glsl keeps a blade whose random rank is under it) and the land (land.frag.glsl).
 // How many times the blades of the first density are drawn at distance `d` (grass.ts: D0): thin blades near the eye are more numerous so their coverage holds, 2.2 times out to 2 m, one by 7 m.
 float grassDensity(float d) { return 1.0 + 2.2 * (1.0 - smoothstep(2.5, 8.0, d)); }
 uniform float uGrassS, uGrassDetail; // the grass as drawn, 0 (none) to 1 (it eases in and out with the land's material); the governor's detail bias (1 as it is, more is coarser)
-const float BLADE_REACH = 0.066; // metres: a drawn blade, widened to keep its share's coverage, is no wider than this when it is lost (a pixel and a half at 44 m at a 50 degree view: the old 64 m reach, as a footprint)
+const float BLADE_PX = 6.0; // a blade is lost when its length spans this many pixels, whole at twice that (grass.ts's)
+const float BLADE_MEAN = 0.55; // metres: a blade's mean length (grass.vert.glsl's H at the patches' mean), what the land counts
 const float PX_REF = 0.00104; // radians a pixel spans at a 50 degree view on 900 pixels: where the thinning began (6 m) and its scale (5 m) were measured
-float meadowShare(float d) { float f = d * uPx * uGrassDetail; return uGrassS / (1.0 + max(0.0, f - 6.0 * PX_REF) / (5.0 * PX_REF)) * resolved(BLADE_REACH, f); }
+float meadowCount(float d) { float f = d * uPx * uGrassDetail; return uGrassS / (1.0 + max(0.0, f - 6.0 * PX_REF) / (5.0 * PX_REF)); }
+// how much of a blade `h` metres long at distance `d` shows: whole while it is 2 * BLADE_PX pixels long, gone at BLADE_PX
+float bladeSeen(float h, float d) { return resolved(h / BLADE_PX, d * uPx * uGrassDetail); }
+float meadowShare(float d) { return meadowCount(d) * bladeSeen(BLADE_MEAN, d); }
 // the canopy's mean colour (measured: the march's own mean on a flat patch, seen at grazing to steep angles), what the march fades to and what a miss is, a little darker
 const vec3 CANOPY_AVG = vec3(0.075, 0.1, 0.04);
 // The canopy's inside, for the land where the blades are not all drawn (or between those that are): the view ray marched through a world-fixed field of thin blades (three to a 7 cm cell, each its own height under the patches' tall,

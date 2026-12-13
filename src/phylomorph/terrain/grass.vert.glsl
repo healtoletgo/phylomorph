@@ -45,7 +45,7 @@ void main() {
   vec2 xz = (vec2(c) + tu.xy) * uCell + (r.xy - 0.5) * 0.012;
   vec2 rel = xz - uEyeXZ;
   float dist = length(rel);
-  float share = meadowShare(dist); // the share of blades drawn at this distance: a blade stays while its rank is under it
+  float share = meadowCount(dist); // the share of blades drawn at this distance: a blade stays while its rank is under it (and while its length shows: `seen`, below)
   float ring = (uBand.y > 0.0 ? smoothstep(uBand.x, uBand.y, dist) : 1.0) * (uBand.w > 0.0 ? 1.0 - smoothstep(uBand.z, uBand.w, dist) : 1.0); // this ring's part of the blades, the rings' parts sum to one
   float cov = coverAt(xz);
   for (int i = 0; i < 32; i++) if (uStones[i].z > 0.0 && distance(xz, uStones[i].xy) < uStones[i].z) cov = 0.0; // the grass is thinned away round a small rock, so it shows
@@ -65,6 +65,8 @@ void main() {
   float tall = pat.z; // meadows are taller in places; a blade's height comes from this and its own number, never from its distance
   // its height is its own number, not its rank: the blades kept far away are as tall as those near, so a distant meadow is not its tallest blades only
   float H = (0.29 + 0.52 * s.y) * tall;
+  float seen = bladeSeen(H, dist); // a long blade shows farther than a short one
+  if (seen <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float px = uPx * dist; // metres a pixel spans here
   // narrow at the foot, widest a quarter to a third of the way up, then tapering to the tip
   float foot = uSegs > 2.5 ? 0.3 : (uSegs > 1.5 ? 0.6 : 1.0); // a coarse blade keeps a wider foot, to keep its area
@@ -74,7 +76,7 @@ void main() {
   float W = 0.032 * (0.7 + 0.6 * s.w) / max(share, 1e-3);
   W = min(W, 1.5 * px + 0.03 * (1.0 - smoothstep(4.0, 16.0, dist)));
   W = min(max(W, px), H / mix(15.0, 6.0, smoothstep(3.0, 12.0, dist))) * taperW;
-  W *= clamp((keep - rank) / (GROW * keep), 0.0, 1.0) / (1.0 - 0.5 * GROW); // the rest a little wider, to keep the coverage; growing in or thinning out: narrow to nothing (under the multisampling a blade thinner than a pixel is a fainter one)
+  W *= seen * clamp((keep - rank) / (GROW * keep), 0.0, 1.0) / (1.0 - 0.5 * GROW); // the rest a little wider, to keep the coverage; growing in or thinning out, or its length too short to show: narrow to nothing (under the multisampling a blade thinner than a pixel is a fainter one)
   float a = 6.2831853 * s.x;
   vec2 face = vec2(cos(a), sin(a)), across = vec2(-face.y, face.x);
   // wind: the meadow's bend here (meadow.glsl: one wind for the clouds, the canopy and the far land), mostly what a blade leans along, a little its own facing; calm air leaves each blade its own lean

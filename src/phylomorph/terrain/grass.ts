@@ -41,7 +41,7 @@ const D0 = 195; // blades a square metre at the first density, at the knob's top
 const PX_REF = 0.00104; // meadow.glsl's
 const share = (d: number, px: number, detail: number) => {
   const f = d * px * detail;
-  return 1 / (1 + Math.max(0, f - 6 * PX_REF) / (5 * PX_REF)); // meadowShare without the blades' reach
+  return 1 / (1 + Math.max(0, f - 6 * PX_REF) / (5 * PX_REF)); // meadowCount (meadow.glsl)
 };
 const DMAX = 3.2; // dens's most, grass.vert.glsl's GRASS_DMAX: a blade's rank is over a cell's blades at this density
 const dens = (d: number) => 1 + 2.2 * (1 - smooth(2.5, 8, d)); // meadow.glsl's grassDensity
@@ -49,9 +49,10 @@ const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
-/** the farthest a blade shows (metres): where `resolved(BLADE_REACH, footprint)` is zero (meadow.glsl), the footprint the distance times the pixel's angle `px` times the governor's `detail`; only the rings the view's wedge needs at the current zoom are drawn, each blade the same blade at every zoom (its cell and number are the world's) */
-const BLADE_REACH = 0.066;
-const reach = (px: number, detail: number) => BLADE_REACH / Math.max(1e-6, px * detail);
+/** the farthest a blade shows (metres): where the longest blade spans BLADE_PX pixels (meadow.glsl's bladeSeen), the pixel the distance times its angle `px` times the governor's `detail`; only the rings the view's wedge needs at the current zoom are drawn, each blade the same blade at every zoom (its cell and number are the world's) */
+const BLADE_PX = 6; // meadow.glsl's
+const BLADE_LONGEST = 0.81 * 1.4; // metres: grass.vert.glsl's H at its most (its own number 1, the patches' tallest)
+const reach = (px: number, detail: number) => BLADE_LONGEST / BLADE_PX / Math.max(1e-6, px * detail);
 
 /** the ground's angles (radians, from north through east, as the yaw) the view sees: [low, high], or null when it sees all round (looking down or up) */
 function wedge(f: Frame): [number, number] | null {
