@@ -127,7 +127,9 @@ Shawn, 2026-12-13: "import this selection affordance design (new added scope)". 
 
 **What gets drawn is read from the form's Space value, never from its prototype.** It draws the form's `where` if the form has one, and otherwise its single Space output. That covers every prototype in the catalog, with no extra field in the table. The dimension comes from one recursive function, `dim(SpaceNode)`:
 - **polar:** bearing and distance each count 1 unless they are a single value. A `*` bearing is the full turn and counts, so `polar(*, 0..50 km)` is a disc (2). Elevation counts only when it is a bounded range: a `*` elevation means "on the ground", so it adds no dimension. So a point is 0; a single bearing with a distance range is 1 (a ray or segment), and so is an arc; a sector or a disc is 2; a sector with a bounded elevation range is 3. (Corrected after Orin's second pass: the first rule made a `*` bearing count 0.)
-- `course` and `riverCourse`: 1. `ellipticColumn`: 3.
+- `course` and `riverCourse`: 1. `ellipticColumn`: 3 only with a bounded elevation range, else 2 (its footprint): no height is invented for a cage.
+- **Rocks:** a rock is an object, selected by its form path. The compiled rock carries that path, so it is never matched by position. Its outline comes from a selected-only mask. The hidden dots in a mask outline are a screen-space pattern, because the mask has no arc length.
+- **The `filter` edge is not drawn yet.** The meadow's predicate is not lowered to GLSL: compile.ts reduces it to two distances (`Forms.limits`). Drawing its edge needs a general lowering from predicate to GLSL. That is its own task, and until then the meadow notes that it is not drawn.
 - `union` takes the largest dimension of its parts and `intersect` the smallest. `expand` gives at least 2. `atDatum` and `filter` take their dimension from what they wrap.
 - `surface`, `channel` and `meanSurface` have no data in TypeScript, so they are drawn by a shader, as `filter` is.
 
