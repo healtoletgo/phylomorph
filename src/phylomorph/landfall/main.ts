@@ -342,6 +342,7 @@ w['__views'] = (name: string) => {
 };
 w['__state'] = () => r.state();
 w['__world'] = () => world;
+w['__sample'] = (points: [number, number][]) => r.sample(points); // the land's height at points (Terrain's, the smoke and a measurement read it)
 w['__sim'] = () => r.sim();
 w['__iwave'] = (xz: [number, number][]) => iwave.probe(xz);
 w['__problems'] = problems;

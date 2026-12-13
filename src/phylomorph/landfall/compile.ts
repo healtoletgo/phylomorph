@@ -75,6 +75,8 @@ export function viewsOf(F: Forms): View[] {
   return out;
 }
 
+const MOUTH_RUNOUT = 60;
+
 export function compile(F: Forms, state: { time: number; date: string; lat: number }): World {
   const all: { f: Form; path: string; kind: string }[] = [];
   F.walk((f, path) => all.push({ f, path, kind: F.kind(f) }));
@@ -128,13 +130,33 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
   const rc = F.find('world.river.course');
   const rv = rc ? read(F, rc, 'space', 'world.river.course') : undefined;
   const sections = rv?.t === 'space' && rv.s.kind === 'riverCourse' ? rv.s.sections : [];
-  const course = sections.map((s) => ({
+  const reach = sections.map((s) => ({
     ...polarOf(s.x, s.y),
     width: s.width,
     depth: s.depth,
     level: round(H(s.h)),
     valley: s.valleyHalfWidth,
   }));
+  // the bed runs on out under the sea, one more place MOUTH_RUNOUT m on along the last reach at the mouth's own width and depth, so the beach the coast leaves at sea level on both sides of the mouth is cut through to the bed and no flat or islet stands in the water
+  const last = sections[sections.length - 1];
+  const prev = sections[sections.length - 2];
+  const run = last && prev ? Math.hypot(last.x - prev.x, last.y - prev.y) : 0;
+  const course =
+    last && prev && run > 0
+      ? [
+          ...reach,
+          {
+            ...polarOf(
+              last.x + ((last.x - prev.x) / run) * MOUTH_RUNOUT,
+              last.y + ((last.y - prev.y) / run) * MOUTH_RUNOUT,
+            ),
+            width: last.width,
+            depth: last.depth,
+            level: round(H(last.h)),
+            valley: last.valleyHalfWidth,
+          },
+        ]
+      : reach;
 
   // the near water's sources: the sections the scene's rapids and calm stand at (their `where` is a section's place, grown by a few metres)
   const disc = (path: string, grow: number): Disc[] => {
