@@ -7,7 +7,8 @@ uniform vec2 uC0; // the block's first cell (world cell indices)
 uniform vec3 uWedge; // the view's wedge on the ground: its axis (x, z) and the cosine of its half angle (below -1: all round)
 uniform vec3 uRing; // the ring's near and far end (metres), and a cell's blades at the most there can be (D0 x GRASS_DMAX x the cell's area): a blade's rank is (its index + its jitter) over this, the same at every zoom
 uniform vec4 uBand; // where the ring's blades come in (from, to) and go out (from, to), the next ring's coming in as they go out
-uniform vec4 uStones[32]; // the small rocks (x, z, the radius the grass keeps off, 0 where there is none)
+uniform highp sampler2D uStones; // the small rocks' mask: 1 where the grass keeps off
+uniform vec4 uStoneBox; // the mask's corner (x, z) and its texel, metres
 uniform vec3 uGrass; // the scene's grass albedo (materials.ts)
 out vec3 vCol; out vec3 vN; out vec3 vP; out float vT; out float vF;
 const int TUFT = 3; // blades to a tuft
@@ -48,7 +49,7 @@ void main() {
   float share = meadowCount(dist); // the share of blades drawn at this distance: a blade stays while its rank is under it (and while its length shows: `seen`, below)
   float ring = (uBand.y > 0.0 ? smoothstep(uBand.x, uBand.y, dist) : 1.0) * (uBand.w > 0.0 ? 1.0 - smoothstep(uBand.z, uBand.w, dist) : 1.0); // this ring's part of the blades, the rings' parts sum to one
   float cov = coverAt(xz);
-  for (int i = 0; i < 32; i++) if (uStones[i].z > 0.0 && distance(xz, uStones[i].xy) < uStones[i].z) cov = 0.0; // the grass is thinned away round a small rock, so it shows
+  { ivec2 sz = textureSize(uStones, 0); vec2 sp = (xz - uStoneBox.xy) / uStoneBox.z; if (sp.x >= 0.0 && sp.y >= 0.0 && sp.x < float(sz.x) && sp.y < float(sz.y) && texelFetch(uStones, ivec2(sp), 0).r > 0.5) cov = 0.0; } // the grass is thinned away round a small rock, so it shows
   float hg = Hat(xz, 0.05);
   vec3 eye = vec3(uEyeXZ.x, uEyeY, uEyeXZ.y);
   vec3 base = vec3(xz.x, hg - 0.05, xz.y); // sunk a hand's width: no base edge meets the ground in a line

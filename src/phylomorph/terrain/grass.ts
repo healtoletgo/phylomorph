@@ -11,11 +11,15 @@ import landVert from './land.vert.glsl';
 import { LEVELS } from './levels.ts';
 import { materialColours } from './materials.ts';
 import meadow from './meadow.glsl';
+import { note } from './problems.ts';
 import resolved from './resolved.glsl';
 import { SHADOW_UNIT } from './sky/shadow.ts';
 import wind from './wind.glsl';
 
 const NL = LEVELS.length;
+/** the stone mask's unit (past the shadow's) and its most texels along a side */
+const STONE_UNIT = 18;
+const STONE_N = 4096;
 type V3 = [number, number, number];
 // One field of blades, thinned by density and not by size: a blade's height comes from the meadow's patches and its own number, never from its distance. At distance d the share of the
 // blades kept is meadowShare(d) (meadow.glsl: 1 / (1 + d / 3 m), run down to nothing at the reach, 64 m at the knob's top); a blade stays while its random rank is under it, and the survivors
@@ -111,6 +115,8 @@ export function createGrass(
   gl.uniform1i(u('uCube'), CUBE);
   gl.uniform1i(u('uShadow'), SHADOW_UNIT);
   gl.uniform1i(u('uM'), MAT);
+  gl.uniform1i(u('uStones'), STONE_UNIT);
+  const stoneTex = gl.createTexture();
   gl.uniform1f(u('uRmax'), 300000);
   const empty = gl.createVertexArray();
   let eased = -1; // the knob as drawn: it moves to the knob over about half a second, so a tier's change is a thinning and a thickening of blades
@@ -119,17 +125,48 @@ export function createGrass(
     /** vertex invocations of the last frame's blades */
     invocations: 0,
     /** the knob as drawn this frame (it eases toward `knob`) at the frame's clock `t` (s: the page's, so a pinned clock pins the ease too); call once a frame, before the land is drawn */
-    /** the small rocks the grass keeps off (a width and a half round each, so a stone no bigger than a blade's height still shows): at most 32 */
+    /** the small rocks the grass keeps off (a width and a half round each, so a stone no bigger than a blade's height still shows): drawn into a mask, so any number of them */
     setStones(list: { x: number; z: number; width: number }[]) {
-      const a = new Float32Array(128);
-      list
-        .filter((r) => r.width < 1)
-        .slice(0, 32)
-        .forEach((r, i) => {
-          a.set([r.x, r.z, 1.5 * r.width, 0], 4 * i);
-        });
+      const stones = list.filter((r) => r.width < 1);
+      let x0 = Infinity;
+      let z0 = Infinity;
+      let x1 = -Infinity;
+      let z1 = -Infinity;
+      for (const r of stones) {
+        x0 = Math.min(x0, r.x - 1.5 * r.width);
+        z0 = Math.min(z0, r.z - 1.5 * r.width);
+        x1 = Math.max(x1, r.x + 1.5 * r.width);
+        z1 = Math.max(z1, r.z + 1.5 * r.width);
+      }
+      const none = stones.length === 0;
+      const texel = none ? 1 : Math.max(0.1, (x1 - x0) / STONE_N, (z1 - z0) / STONE_N);
+      const w = none ? 1 : Math.max(1, Math.ceil((x1 - x0) / texel));
+      const h = none ? 1 : Math.max(1, Math.ceil((z1 - z0) / texel));
+      if (texel > 0.1)
+        note(
+          `grass: the stones cover ${Math.round(x1 - x0)} by ${Math.round(z1 - z0)} m: the mask's texel is ${texel.toFixed(2)} m`,
+        );
+      const mask = new Uint8Array(w * h);
+      for (const r of stones) {
+        const rad = 1.5 * r.width;
+        const ix0 = Math.max(0, Math.floor((r.x - rad - x0) / texel));
+        const ix1 = Math.min(w - 1, Math.ceil((r.x + rad - x0) / texel));
+        const iz0 = Math.max(0, Math.floor((r.z - rad - z0) / texel));
+        const iz1 = Math.min(h - 1, Math.ceil((r.z + rad - z0) / texel));
+        for (let iz = iz0; iz <= iz1; iz++)
+          for (let ix = ix0; ix <= ix1; ix++)
+            if (Math.hypot(x0 + (ix + 0.5) * texel - r.x, z0 + (iz + 0.5) * texel - r.z) < rad) mask[iz * w + ix] = 255;
+      }
+      gl.activeTexture(gl.TEXTURE0 + STONE_UNIT);
+      gl.bindTexture(gl.TEXTURE_2D, stoneTex);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, w, h, 0, gl.RED, gl.UNSIGNED_BYTE, mask);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+      gl.activeTexture(gl.TEXTURE0);
       gl.useProgram(p);
-      gl.uniform4fv(u('uStones[0]'), a);
+      gl.uniform4f(u('uStoneBox'), none ? 1e9 : x0, none ? 1e9 : z0, texel, 0);
     },
     ease(knob: number, t: number) {
       const now = t * 1000;
@@ -156,6 +193,8 @@ export function createGrass(
       gl.bindTexture(gl.TEXTURE_2D, ambient);
       gl.activeTexture(gl.TEXTURE0 + CUBE);
       gl.bindTexture(gl.TEXTURE_CUBE_MAP, cube);
+      gl.activeTexture(gl.TEXTURE0 + STONE_UNIT);
+      gl.bindTexture(gl.TEXTURE_2D, stoneTex);
       gl.activeTexture(gl.TEXTURE0 + MAT);
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, material);
       gl.activeTexture(gl.TEXTURE0);

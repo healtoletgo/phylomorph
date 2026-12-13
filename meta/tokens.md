@@ -266,3 +266,4 @@
 | 2026-12-13 | builder | Engine round 3 (4680277): band filter and roughness in one helper (dropped), one detail bias; cost unchanged within noise | 111,125 | 34 calls |
 | 2026-12-13 | builder | Speed check (4ca7ca4): Landfall is ~10-11 ms a frame; the per-draw query sum (54 ms) split the tiled MSAA pass; cost now times by read-back | 66,443 | 22 calls |
 | 2026-12-13 | builder | Engine round 4 (c0ff1ff): MAX_ZOOM 5, the land's procedural tail at every distance, grass by footprint to 1 km in the view's wedge; 10.6 -> 13.1 ms desktop | 170,625 | 64 calls |
+| 2026-12-13 | builder | Engine round 7 (d174f03): rocks uncapped as instances from a texture, mesh depth by max-zoom footprint, sub-pixel cull; grass stones from a mask; 13.9 ms phone | 71,117 | 16 calls |
