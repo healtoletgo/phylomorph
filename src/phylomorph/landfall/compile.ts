@@ -244,6 +244,37 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
         },
       ]
     : [];
+  // the ridge: a continuous crest from the two neighbouring summits west to the saddle, at the lower summit's height, so the saddle (pinned low, after) is a dip in it and not a gap in nothing
+  const summits = peaks.filter((a) => a.kind === 'pointedSummit' || a.kind === 'layeredRidge');
+  const saddle = peaks.find((a) => a.kind === 'mountainSaddle');
+  const ridge: Step[] =
+    sector && saddle && summits.length >= 1
+      ? [
+          {
+            op: 'union',
+            how: 'max',
+            softness: 0,
+            with: [
+              [
+                {
+                  op: 'path',
+                  seed: 0,
+                  points: [...summits.map((a) => a.p).sort((p, q) => q.angle - p.angle), saddle.p].map((p) => ({
+                    distance: p.distance,
+                    angle: p.angle,
+                  })),
+                  radius: 1800,
+                  scale: 600,
+                  amplitude: 0,
+                  height: Math.min(...summits.map((a) => H(a.p.h))),
+                  falloff: 0.8,
+                  fillet: 0,
+                },
+              ],
+            ],
+          },
+        ]
+      : [];
   const rockLands: Step[][] = rocks.map((r) => [
     {
       op: 'cone',
@@ -258,6 +289,7 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
   const land: Step[] = [
     { op: 'flat', level: round(H(groundAtEye)) },
     ...mountains,
+    ...ridge,
     {
       op: 'union',
       how: 'sum',
