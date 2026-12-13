@@ -1,0 +1,119 @@
+# Landfall: the V8 coast, written in Form Language 0.2
+
+Shawn, 2026-12-13: a new page, a from-scratch rewrite, client-side. Same interface as Terrain (drawer, messages, Copy report, navigation). Two changes: Form Language 0.2 is at its centre, and its one scene is V8. Trees are not drawn. Mountains, terrain, rocks, grass, river, ocean and water behaviour are in, carried over from Terrain, /water2/ and Terrain's grass. "I accept all your recommendations." V8 is the hero scene for the next demo.
+
+Sources: `meta/design/form-language/` (the handoff is the design of the language; this page decides only what Landfall builds of it), `docs/phylomorph/coastal/v8/` (the V8 originals).
+
+## What Landfall is
+
+The page at `/landfall/`. It opens on V8's eye with the "Framed saddle" view. The drawer has:
+- **Source:** the scene's Form text, editable. An edit re-checks it as you type and rebuilds the world when it is valid. Mistakes show at their line and word with what to write instead. Until the text is valid again, the last good world stays drawn, marked stale.
+- **Forms:** the scene's parts as a tree (world > ground > hills > control01 ...). Selecting one shows its inputs: written, inherited or default. It also shows its outputs and marks its `where` in the view. While the source is stale, the pane shows the last good world, marked stale.
+- **Views:** the world form's `views` list, read-only and never a second store. Choosing one turns the eye; it never moves it.
+- **About:** messages, Copy report and build info, as in Terrain.
+
+The navigation is Terrain's: drag to look, pinch or wheel to zoom (fov), and keys. The eye is fixed.
+
+## The language: what is built (stage 1)
+
+Pure TypeScript in `src/phylomorph/landfall/form/`, with no GL. Tested in Node.
+
+- **Lexer:**
+  - `//` comments; newlines and `;` as separators.
+  - Names and strings.
+  - Numbers with units: `mm cm m km`, `°`, `m/s`, `s`.
+  - Polar literals `@bearing/distance/elevation`. Each part may be `*` or a range `a..b`. Bearings use the 16 compass words with a fractional suffix (`NNE.5` = 33.75°) or `*`. Elevation may be omitted.
+  - Ranges `a..b`. Colours via `color(L, C, h°, a)`, which is a call, not a literal.
+- **Parser:**
+  - The handoff's `grammar_sketch_0_2`, plus precedence for `|| && ! == != < <= > >= + - * /`, `&& !` and unary minus, and lambdas `p => e`. `if/then/else`, `||` and `==` wait until a scene needs them.
+  - Records `{ name = e; }` and lists.
+  - Every node carries its source span.
+- **Types:** Quantity with a dimension (length, angle, speed, time, none); Range<T>; Bool; Text; Color (OKLCH + alpha); Space; Form; Function; List; Record. Dimensions are checked: `12m + 3°` is an error.
+- **Evaluation:**
+  - A form block is a prototype derivation: `proto { ... }`.
+  - Names in a block are in scope regardless of order (forward references). `self` is the receiving form.
+  - Members are lazy. Dependencies are tracked per output. A true cycle is an error naming the whole chain.
+  - An override of a name the prototype does not accept is an error.
+  - `part` gives an identity, its path such as `world.river.course.bend`; persistent IDs beyond the path wait.
+  - Unbound context is reported, never searched for.
+- **Space:** a value with an analytic representation:
+  - polar literals (points, segments, sectors, cylinders);
+  - `intersect`, `union`, `expand`, `filter(space, p => ...)`, `contains`, `atDatum`, `sideOf(course, W, extent)`, `ellipticColumn`;
+  - form outputs that are spaces (`ground.surface`, `coast.course`, `course.space`, `river.meanSurface`).
+
+  Point queries the scene uses: `inlandDistance`, `wetEdgeDistance`, `distanceFromOrigin`, `elevation`. Spaces stay lazy; nothing materialises a grid in the language. Height has one definition, the compiled land. A predicate over `ground.surface` (for example a `where` that uses `elevation`) is lowered to GLSL with the land, never evaluated in TypeScript against a second height function.
+- **Catalog:** the native prototypes the scene uses, each declaring typed inputs (with defaults) and outputs:
+  - `world`, `coastline`, `anchor`, `coastalTerrain`;
+  - `alpineRange`, `mountainSaddle`, `pointedSummit`, `layeredRidge`, `mountainSummit`;
+  - `rollingHills`, `elevationControl`, `hillCrest`, `rockyHeadland`, `weatheredRock`;
+  - `riverForm`, `riverCourse`, `riverSection`, `turbulentWater`, `stillness`, `rockWakes`;
+  - `grass`, `oceanForm`, `clearSky`;
+  - `woodlandForm`, `woodlandPatch`, `pine`, `deciduousTree`: declared with their typed inputs and outputs. Their matter (trees) is not drawn in this version, and a `note()` says so once.
+
+  Each prototype's inputs and outputs are in one table. The checker, the Forms pane and compile.ts all read that table.
+
+  The empty root `form` is there too, so a scene can define its own prototypes from these (the handoff's `ancientOak` example must check).
+- **Diagnostics:** expected errors (the author's) are records `{code, span, message, help}`, shown in the Source pane. Unexpected errors (a bug in the evaluator) go to `problem()`. There are no silent defaults.
+- **Done when (stage 1, Node tests):**
+  - `src/phylomorph/landfall/v8.form` parses and evaluates with no diagnostics.
+  - Its 26 anchors, 20 sections, 28 rocks, 14 trees, 9 patch centres and 20 views match `phylomorph_v8_handoff.yaml` to 1 mm or 0.01° (convert with h = z_old - 13.65 m).
+  - The evaluator works: forward references, `self`, a member nobody asks for that is never evaluated (counted), and the handoff's `ancientOak` example (a scene prototype derived from `form`, overridden and with a part omitted).
+  - One broken snippet per diagnostic code, each giving its expected diagnostic.
+- **Done when (stage 2, in the browser):**
+  - The compiled land's ground at the eye is −1.65 m.
+  - Each summit, crest and the saddle reaches its authored height within tolerance, or a diagnostic says it does not.
+  - The coast puts land to the east.
+
+## The scene
+
+`src/phylomorph/landfall/v8.form` is `v8-0.2.form`, verbatim. Trees are out of this demo's drawing, not out of its source: the woodland form is declared and checked, its trees are not drawn, and its two rocks are drawn like every other rock.
+
+## The compiled world (the seam between language and pictures)
+
+Evaluating the scene gives Forms. `landfall/compile.ts` asks the forms for their outputs and gives one `CompiledWorld` per valid edit. It holds:
+- **land:** compile.ts lowers the terrain forms to Terrain `Land` steps and calls Terrain's own `compile()` (terrain/land.ts). There is one compiler from land to GLSL, and Landfall never writes a `Compiled` by hand.
+  - Where `Land` lacks a step (an authored summit height met at a point, the coast as an ordered curve, a river course of any length), the step is added to `Land` itself, as a general step Terrain can use too. Orin reviews it at merge.
+  - `MAX_POINTS = 8` (land.ts:73) becomes a texture, as `BedTexture` already is: 26 anchors and 20 sections exceed it, and a fixed limit breaks zero-one-any.
+  - The relief is Terrain's mountain steps, shaped so that summits, crests and the saddle meet their authored heights at their authored points. So `alpineRange` uses ridged, eroded mountains in its sector, not V8's Gaussian masses; the handoff's anti-goals say to keep V8's composition and not its temporary hills.
+  - Grass coverage is `meadow.where` exactly: more than 2 m inland and more than 0.65 m from the wet edge. The compile step adds no condition the source does not write.
+- **sea:** level and colour; **river:** the course, its water levels and colour, plus `rapids`, `calm` and the wake rocks.
+- **rocks:** id, position, height and width, owner, and whether the rock touches water.
+- **sky:** horizon and zenith colours; **views**; and **eye:** `groundAtEye`, `seaLevel` and `curvatureRadius`.
+
+`CompiledWorld` is internal. It is the handoff's "compiled world", never authored or saved: the source is the only document.
+
+Coordinates: the language is x east, y north, z up. Terrain's frame is Y up with −Z north. One conversion function covers it, in compile.ts.
+
+## Pictures (stages 2 to 5)
+
+- **Stage 2, page and land:**
+  - Terrain's `createShell`, `problems`, `notice` and `tilt` (follow water2/main.ts), with Terrain's renderer, sky and grass driven by `CompiledWorld`.
+  - `levels.use()` always takes a `Compiled`. Terrain passes `compile(config.land)` and Landfall passes its own. There is one way in, so Terrain stays byte-identical by construction (check it with shots).
+  - The eye height is the scene's: `groundAtEye` = 1.65 m above the ground.
+  - Views from the scene; Source, Forms, Views and About panes.
+- **Stage 3, water at world scale:** Terrain's own sea and river water (sim.ts, `mesh.drawWater`) from `sea` and `river`.
+- **Stage 4, the near water:**
+  - Bring /water2/'s iWave into Terrain's frame near the eye, in place of the plain water there. That means a shared GL context, the eye-centred coordinates, and texture units that don't clash.
+  - Its bed comes from the same compiled land (water/land.ts already compiles Terrain land).
+  - `rapids`, `calm` and `wakes` drive its sources and its obstructions.
+  - This is the largest refactor, so it gets its own brief.
+- **Stage 5, rocks:** weathered rocks at their positions on the ground surface. They are obstructions to the near water.
+
+## Review
+
+Orin, before the build (2026-12-13): build with changes. All seven required changes are taken (verbatim source; corrected counts; lowering to `Land` through `compile()`, with no limit on points; one way into `levels.use()`; no added grass condition; one height; more tests), and so are the optional ones on operators, the one table, Views and stale.
+
+## Language check
+
+- **Words:**
+  - New page word: **Landfall**.
+  - Language words come from the handoff unchanged (Form, Space, part, let, input, output, omit, where, self, the catalog names); none renamed.
+  - `number` is kept (not `seed`), as Phylomorph decided.
+  - **Clash:** Terrain's `Compiled` and the language's "compile" mean the same thing (source to programs), so the reuse is right. `CompiledWorld` is the language's whole result, of which the land `Compiled` is one part.
+- **Kinds:** Form, Space and the value types of the handoff. Each form can be named, derived, passed as a value and nested as a part; `omit` removes an inherited part.
+  - Holes: no persistent IDs beyond paths; no editor reparenting yet (the Forms pane only shows the tree); no Time.
+- **Kernel:** the handoff's kernel (Form, Value, Expression, Matter). Landfall adds nothing to it. The catalog is library, not kernel.
+- **Second paths:**
+  - Terrain's `Land` steps become the lowering target of the terrain forms: one compiler, not two. New steps are general, not Landfall-only.
+  - Text and Forms pane edit the same document (the pane is read-only in this version, so no second path yet).
+- **Holes in kinds × forms:** forms defined in the scene (`let x = form {...}`) must work like catalog ones, and are tested. The GUI writing source is later.

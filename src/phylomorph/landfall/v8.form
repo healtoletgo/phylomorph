@@ -1,0 +1,250 @@
+// Phylomorph V8 — Form Language 0.2. Natural-form reconstruction, not a renderer snapshot.
+// Source: original V8 numerical handoff; sparse relief controls retained from v8.form.
+// Coordinates: fixed Eye origin, h in eye-relative curved datum. Physical z = h - r²/(2R).
+// All coordinate frames are Eye unless explicitly transformed. Omitted height is unconstrained.
+// Part declaration order is significant for course and coastline anchors, not evaluation order.
+// Catalog contracts are proposed; see companion notes. No feedback or implicit runtime reparenting.
+let v8 = world {
+    where = @*/0m..50km/*
+    groundAtEye = -1.65m
+    seaLevel = -13.65m
+    curvatureRadius = 6371km
+    let extent = self.where
+    let centralGround = self.groundAtEye
+    let seaHeight = self.seaLevel
+
+    part coast = coastline {
+        // Ordered south to north; outside-disk anchors support the clipped course.
+        part anchor01 = anchor { where = atDatum(@S.35420491/50487.622m/0m, seaHeight); }
+        part anchor02 = anchor { where = atDatum(@S.57567842/10261.092m/0m, seaHeight); }
+        part anchor03 = anchor { where = atDatum(@S.85733539/4237.924m/0m, seaHeight); }
+        part anchor04 = anchor { where = atDatum(@SSW.07678868/2193.171m/0m, seaHeight); }
+        part anchor05 = anchor { where = atDatum(@SSW.37616696/1166.19m/0m, seaHeight); }
+        part anchor06 = anchor { where = atDatum(@SSW.62228627/622.013m/0m, seaHeight); }
+        part anchor07 = anchor { where = atDatum(@SSW.7182137/384.187m/0m, seaHeight); }
+        part anchor08 = anchor { where = atDatum(@SSW.84678281/293.981m/0m, seaHeight); }
+        part mouth = anchor { where = atDatum(@SSW.92285757/233.452m/0m, seaHeight); }
+        part anchor10 = anchor { where = atDatum(@SSW.96776781/167.598m/0m, seaHeight); }
+        part anchor11 = anchor { where = atDatum(@SW.1066762/118.191m/0m, seaHeight); }
+        part anchor12 = anchor { where = atDatum(@SW.57753852/75.472m/0m, seaHeight); }
+        part west = anchor { where = atDatum(@W/55m/0m, seaHeight); }
+        part anchor14 = anchor { where = atDatum(@WNW.24766609/85m/0m, seaHeight); }
+        part anchor15 = anchor { where = atDatum(@WNW.14759964/172.192m/0m, seaHeight); }
+        part anchor16 = anchor { where = atDatum(@W.8971468/362.25m/0m, seaHeight); }
+        part anchor17 = anchor { where = atDatum(@W.88813807/526.711m/0m, seaHeight); }
+        part anchor18 = anchor { where = atDatum(@WNW.15082876/572.473m/0m, seaHeight); }
+        part anchor19 = anchor { where = atDatum(@WNW.76913649/546.717m/0m, seaHeight); }
+        part anchor20 = anchor { where = atDatum(@NW.66161186/578.014m/0m, seaHeight); }
+        part anchor21 = anchor { where = atDatum(@NW.83294846/836.301m/0m, seaHeight); }
+        part anchor22 = anchor { where = atDatum(@NW.90561934/1320.038m/0m, seaHeight); }
+        part anchor23 = anchor { where = atDatum(@NNW.03104847/2692.582m/0m, seaHeight); }
+        part anchor24 = anchor { where = atDatum(@NNW.03104847/5385.165m/0m, seaHeight); }
+        part anchor25 = anchor { where = atDatum(@NNW.12380913/12747.157m/0m, seaHeight); }
+        part anchor26 = anchor { where = atDatum(@NNW.59598769/50635.956m/0m, seaHeight); }
+    }
+
+    part ground = coastalTerrain {
+        where = extent
+        shoreline = coast.course
+        channel = river.channel
+        centralElevation = centralGround
+        offshoreSlope = 0.075
+        maxSeaDepth = 1200m
+
+        part alpine = alpineRange {
+            where = @NNW..E/3.5km..30km/*
+            part saddle = mountainSaddle { where = @N/11089.97m/748.245m; }
+            part summit = pointedSummit { where = @NNE.06666667/8979.088m/2914.743m; }
+            part ridge = layeredRidge { where = @NNE.91111111/9790.285m/2372.408m; }
+            part easternSummit = mountainSummit { where = @NE.88888889/8361.764m/1977.06m; }
+        }
+
+        part hills = rollingHills {
+            where = extent
+            // Sparse pre-channel relief controls; not final terrain heights.
+            part control01 = elevationControl { where = @N/20m/-1.15m; }
+            part control02 = elevationControl { where = @NE/100m/7.35m; }
+            part control03 = elevationControl { where = @E/20m/-0.25m; }
+            part control04 = elevationControl { where = @E/100m/14.35m; }
+            part control05 = elevationControl { where = @E/700m/131.35m; }
+            part control06 = elevationControl { where = @ESE/100m/13.35m; }
+            part control07 = elevationControl { where = @SE/20m/-6.15m; }
+            part control08 = elevationControl { where = @S/20m/-7.25m; }
+            part control09 = elevationControl { where = @SSW/20m/-7.45m; }
+            part control10 = elevationControl { where = @W/40m/-10.75m; }
+            part control11 = elevationControl { where = @NW/20m/-2.15m; }
+            part control12 = elevationControl { where = @NNW/100m/10.35m; }
+            part east = hillCrest { where = @E/272.422m/68.939m; }
+            part southeast = hillCrest { where = @ESE.11111111/236.852m/33.646m; }
+            part northwest = hillCrest { where = @WNW.91111111/97.726m/24.137m; }
+            part boulderA = weatheredRock { where = intersect(@NE.88888889/12m, ground.surface); height = 1.6m; width = 2.1m; }
+            part boulderB = weatheredRock { where = intersect(@ENE.15555556/15.5m, ground.surface); height = 1.25m; width = 1.8m; }
+            part boulderC = weatheredRock { where = intersect(@NE.75555556/17m, ground.surface); height = 0.9m; width = 1.4m; }
+        }
+
+        part headland = rockyHeadland {
+            where = intersect(expand(coast.course, 80m), @W..NW/100m..600m/*)
+            part crest = hillCrest { where = @WNW/311.742m/35.589m; }
+            part outcrop1 = weatheredRock { where = intersect(@W.92057702/342.111m, ground.surface); height = 5m; width = 9m; }
+            part outcrop2 = weatheredRock { where = intersect(@W.89380132/389.725m, ground.surface); height = 7m; width = 12m; }
+            part outcrop3 = weatheredRock { where = intersect(@W.86435325/453.521m, ground.surface); height = 5.5m; width = 9m; }
+            part outcrop4 = weatheredRock { where = intersect(@W.88050884/489.783m, ground.surface); height = 9m; width = 14m; }
+            part outcrop5 = weatheredRock { where = intersect(@W.92868265/507.483m, ground.surface); height = 7m; width = 11m; }
+            part outcrop6 = weatheredRock { where = intersect(@W.99426455/535.994m, ground.surface); height = 5m; width = 8m; }
+            part outcrop7 = weatheredRock { where = intersect(@WNW.07964123/559.086m, ground.surface); height = 6m; width = 12m; }
+            part outcrop8 = weatheredRock { where = intersect(@WNW.1989633/562.135m, ground.surface); height = 5m; width = 9m; }
+        }
+
+        // Other ground-owned particulars; support is relief, not the rocks themselves.
+        part meadowRockA = weatheredRock { where = intersect(@E.26666667/4.8m, ground.surface); height = 0.13m; width = 0.23m; }
+        part meadowRockB = weatheredRock { where = intersect(@E.53333333/5.6m, ground.surface); height = 0.09m; width = 0.17m; }
+        part shoreRockA = weatheredRock { where = intersect(@W.44444444/39m, ground.surface); height = 0.42m; width = 0.92m; }
+        part shoreRockB = weatheredRock { where = intersect(@W.53333333/41m, ground.surface); height = 0.23m; width = 0.56m; }
+    }
+
+    part river = riverForm {
+        where = course.space
+        color = color(0.5375, 0.0625, 209.98°, 1)
+        part course = riverCourse {
+            // Ordered upstream to downstream. valleyHalfWidth is not full width.
+            part source = riverSection { where = @ESE.05553309/5462.6m/456.35m; width = 3m; depth = 0.4m; valleyHalfWidth = 150m; }
+            part section02 = riverSection { where = @E.98623506/4103.962m/286.35m; width = 4m; depth = 0.45m; valleyHalfWidth = 150m; }
+            part section03 = riverSection { where = @E.98517093/2915.476m/171.35m; width = 5m; depth = 0.5m; valleyHalfWidth = 145m; }
+            part section04 = riverSection { where = @ESE.12345432/1990.603m/103.35m; width = 6m; depth = 0.65m; valleyHalfWidth = 140m; }
+            part section05 = riverSection { where = @ESE.19758882/1346.143m/61.35m; width = 8m; depth = 0.9m; valleyHalfWidth = 110m; }
+            part section06 = riverSection { where = @ESE.34473054/833.547m/31.35m; width = 10m; depth = 1.1m; valleyHalfWidth = 90m; }
+            part section07 = riverSection { where = @ESE.83904512/559.732m/13.35m; width = 12m; depth = 1.2m; valleyHalfWidth = 65m; }
+            part section08 = riverSection { where = @SE.02572114/350.036m/3.35m; width = 11m; depth = 1.2m; valleyHalfWidth = 48m; }
+            part section09 = riverSection { where = @SE/205.061m/-3.15m; width = 10m; depth = 1.1m; valleyHalfWidth = 38m; }
+            part section10 = riverSection { where = @SE.34684883/140.602m/-5.95m; width = 10m; depth = 1m; valleyHalfWidth = 30m; }
+            part section11 = riverSection { where = @SE.25380414/85.276m/-7.55m; width = 8m; depth = 0.8m; valleyHalfWidth = 24m; }
+            part section12 = riverSection { where = @SE.76232986/59.942m/-8.45m; width = 7m; depth = 0.65m; valleyHalfWidth = 19m; }
+            part rocky = riverSection { where = @SSE.10111736/40.497m/-8.9m; width = 10m; depth = 0.55m; valleyHalfWidth = 19m; }
+            part bend = riverSection { where = @S/33m/-9.15m; width = 18m; depth = 1.7m; valleyHalfWidth = 22m; }
+            part section15 = riverSection { where = @SSW.10111736/42.953m/-9.45m; width = 16m; depth = 1.6m; valleyHalfWidth = 22m; }
+            part section16 = riverSection { where = @SSW.60121659/68.007m/-10.15m; width = 12m; depth = 1.35m; valleyHalfWidth = 22m; }
+            part section17 = riverSection { where = @SSW.78531467/100.767m/-11.05m; width = 13m; depth = 1.3m; valleyHalfWidth = 23m; }
+            part section18 = riverSection { where = @SSW.67666645/134.015m/-12m; width = 16m; depth = 1.5m; valleyHalfWidth = 25m; }
+            part section19 = riverSection { where = @SSW.75969114/172.595m/-13m; width = 22m; depth = 1.8m; valleyHalfWidth = 30m; }
+            part mouth = riverSection { where = coast.mouth.where; width = 32m; depth = 2.2m; valleyHalfWidth = 38m; }
+        }
+
+        // River-owned rocks participate in wake generation only when in contact with the water.
+        part streamRockA = weatheredRock { where = intersect(@SE.97777778/38.5m, ground.surface); height = 0.95m; width = 1.2m; }
+        part streamRockB = weatheredRock { where = intersect(@SSE.2/41m, ground.surface); height = 1.05m; width = 1.6m; }
+        part streamRockC = weatheredRock { where = intersect(@SE.8/42m, ground.surface); height = 0.75m; width = 1.1m; }
+        part bankRockA = weatheredRock { where = intersect(@SSE.73333333/17m, ground.surface); height = 0.37m; width = 0.65m; }
+        part bankRockB = weatheredRock { where = intersect(@S.08888889/18.4m, ground.surface); height = 0.26m; width = 0.48m; }
+        part bankRockC = weatheredRock { where = intersect(@SSE.6/19.5m, ground.surface); height = 0.19m; width = 0.38m; }
+        part bankRockD = weatheredRock { where = intersect(@S.44444444/15m, ground.surface); height = 0.25m; width = 0.44m; }
+        part farBankRockA = weatheredRock { where = intersect(@SSE.55555556/60m, ground.surface); height = 1m; width = 2.3m; }
+        part farBankRockB = weatheredRock { where = intersect(@S.17777778/61m, ground.surface); height = 0.65m; width = 1.6m; }
+        part farBankRockC = weatheredRock { where = intersect(@S.35555556/65m, ground.surface); height = 0.72m; width = 1.4m; }
+        part farBankRockD = weatheredRock { where = intersect(@SSE.33333333/63m, ground.surface); height = 0.5m; width = 1.1m; }
+
+        part rapids = turbulentWater {
+            where = intersect(river.meanSurface, expand(course.rocky.where, 5m))
+        }
+        part calm = stillness {
+            where = intersect(river.meanSurface, expand(course.bend.where, 8m))
+        }
+        part wakes = rockWakes {
+            where = river.meanSurface
+            obstacles = river.wakeObstacles
+        }
+    }
+
+    part woodland = woodlandForm {
+        where = ground.surface
+        number = 430
+        crownRatio = 0.28..0.48
+        crownBaseRatio = 0.22
+        // Rules apply to generated trees only; authored particulars may occupy the clearings.
+        generationSpace = filter(ground.surface, p =>
+            inlandDistance(coast.course, p) > 7m &&
+            wetEdgeDistance(river, p) > 4m &&
+            distanceFromOrigin(p) > 19m &&
+            elevation(p) < 1386.35m &&
+            !contains(@NNW.555555556..N.444444444/0m..50km/*, p) &&
+            !contains(@WNW.333333333..NW.444444444/0m..95m/*, p) &&
+            !contains(@WSW.644444444..W.711111111/0m..80m/*, p)
+        )
+
+        let permitted = self.generationSpace
+        part nearGrove = woodlandPatch { where = intersect(ellipticColumn(@NNW.41153245/34.928m, 11m, 18m), permitted); spacing = 5.6m; height = 9m..18m; }
+        part coastalGrove = woodlandPatch { where = intersect(ellipticColumn(@NW.5283848/137.295m, 32m, 28m), permitted); spacing = 10m; height = 6m..12m; }
+        part headlandGrove = woodlandPatch { where = intersect(ellipticColumn(@WNW.46025431/285.701m, 65m, 23m), permitted); spacing = 18m; height = 4m..9m; }
+        part hillsideGrove = woodlandPatch { where = intersect(ellipticColumn(@ESE.04127524/196.173m, 35m, 22m), permitted); spacing = 20m; height = 7m..13m; }
+        part valleyGrove = woodlandPatch { where = intersect(ellipticColumn(@ESE.49733633/432.666m, 50m, 28m), permitted); spacing = 18m; height = 8m..15m; }
+        part northeastGrove = woodlandPatch { where = intersect(ellipticColumn(@NE/424.264m, 90m, 50m), permitted); spacing = 18m; height = 9m..18m; }
+        part foothillGrove = woodlandPatch { where = intersect(ellipticColumn(@NNE.87883062/1486.607m, 350m, 250m), permitted); spacing = 24m; height = 10m..21m; }
+        part alpineGrove = woodlandPatch { where = intersect(ellipticColumn(@NNE.2534057/7829.432m, 550m, 850m), permitted); spacing = 35m; height = 9m..19m; }
+        part easternGrove = woodlandPatch { where = intersect(ellipticColumn(@NNE.66634015/9200.543m, 550m, 600m), permitted); spacing = 40m; height = 9m..19m; }
+
+        // Particular trees and rocks can be edited independently of generated patches.
+        part groveNearTrunk = pine { where = intersect(@NNW.11111111/7.5m, ground.surface); height = 13m; crownWidth = 3.1m; crownBase = 4.1m; }
+        part groveTree1 = pine { where = intersect(@NNW.6/10m, ground.surface); height = 15m; crownWidth = 3.4m; crownBase = 4.5m; }
+        part groveTree2 = pine { where = intersect(@NW.84444444/13m, ground.surface); height = 12m; crownWidth = 3.1m; crownBase = 3.8m; }
+        part groveTree3 = pine { where = intersect(@NNW.24444444/18m, ground.surface); height = 17m; crownWidth = 4.3m; crownBase = 5m; }
+        part groveTree4 = pine { where = intersect(@NW.66666667/23m, ground.surface); height = 15m; crownWidth = 3.6m; crownBase = 4m; }
+        part northFrameLeft = pine { where = intersect(@NNW.46666667/15m, ground.surface); height = 14m; crownWidth = 3.2m; crownBase = 4.4m; }
+        part northFrameRight = pine { where = intersect(@N.4/17m, ground.surface); height = 12m; crownWidth = 2.5m; crownBase = 4.5m; }
+        part riversideTree = deciduousTree { where = intersect(@SSW.11111111/19m, ground.surface); height = 7.5m; crownWidth = 5.2m; crownBase = 2.2m; }
+        part hillsideTree1 = deciduousTree { where = intersect(@E.97777778/75m, ground.surface); height = 10m; crownWidth = 6m; crownBase = 2.5m; }
+        part hillsideTree2 = deciduousTree { where = intersect(@ESE.2/104m, ground.surface); height = 12m; crownWidth = 7m; crownBase = 3m; }
+        part hillsideTree3 = deciduousTree { where = intersect(@ESE.46666667/145m, ground.surface); height = 11m; crownWidth = 6m; crownBase = 3m; }
+        part coastalTree = deciduousTree { where = intersect(@WNW.77777778/95m, ground.surface); height = 6.5m; crownWidth = 4.5m; crownBase = 1.7m; }
+        part woodlandRockA = weatheredRock { where = intersect(@NNW.33333333/5.6m, ground.surface); height = 0.26m; width = 0.53m; }
+        part woodlandRockB = weatheredRock { where = intersect(@NW.8/10.3m, ground.surface); height = 0.35m; width = 0.68m; }
+        part farBankTreeA = deciduousTree { where = intersect(@SSE.51111111/86m, ground.surface); height = 6.8m; crownWidth = 4.1m; crownBase = 1.6m; }
+        part farBankTreeB = deciduousTree { where = intersect(@SSE.86666667/105m, ground.surface); height = 8.1m; crownWidth = 4.8m; crownBase = 2m; }
+    }
+
+    part meadow = grass {
+        where = filter(ground.surface, p =>
+            inlandDistance(coast.course, p) > 2m &&
+            wetEdgeDistance(river, p) > 65cm
+        )
+        height = 10cm..36cm
+        tuftWidth = 13cm..29cm
+        color = color(0.6479, 0.1078, 131.12°, 1)
+        number = 712
+    }
+
+    part ocean = oceanForm {
+        where = sideOf(coast.course, W, extent)
+        level = seaHeight
+        color = color(0.4961, 0.0796, 235.29°, 1)
+    }
+
+    part sky = clearSky {
+        where = extent
+        horizonColor = color(0.9454, 0.0194, 240.73°, 1)
+        zenithColor = color(0.7791, 0.0747, 247.60°, 1)
+    }
+
+    // Eye orientations only; these never translate the Eye.
+    views = [
+        { name = "Framed saddle"; pan = N; tilt = 3°; fov = 40°; },
+        { name = "Single summit"; pan = NNE.15555556; tilt = 14°; fov = 24°; },
+        { name = "Layered mountains"; pan = NNE.86666667; tilt = 7°; fov = 32°; },
+        { name = "Boulder and mountain"; pan = NE.88888889; tilt = 5°; fov = 40°; },
+        { name = "Rolling grass hills"; pan = E; tilt = 9°; fov = 30°; },
+        { name = "Wooded hillside"; pan = ESE.11111111; tilt = 4°; fov = 38°; },
+        { name = "River valley"; pan = SE; tilt = -2°; fov = 50°; },
+        { name = "Rocky stream"; pan = SSE.10222222; tilt = -13°; fov = 35°; },
+        { name = "Reflective bend"; pan = SSE.68888889; tilt = -5.5°; fov = 46°; },
+        { name = "Solitary tree"; pan = SSW.11111111; tilt = -12°; fov = 42°; },
+        { name = "River mouth"; pan = SW.04444444; tilt = -4°; fov = 28°; },
+        { name = "Sweeping coast"; pan = WSW; tilt = -6°; fov = 48°; },
+        { name = "Open ocean"; pan = W; tilt = -5°; fov = 34°; },
+        { name = "Rocky headland"; pan = WNW.06666667; tilt = 0°; fov = 37°; },
+        { name = "Coastal hill"; pan = WNW.91111111; tilt = 10°; fov = 32°; },
+        { name = "Woodland refuge"; pan = NNW.11111111; tilt = 6°; fov = 55°; },
+        { name = "Grass and small stones"; pan = E.26666667; tilt = -35°; fov = 58°; },
+        { name = "Woodland floor"; pan = NNW.06666667; tilt = -35°; fov = 64°; },
+        { name = "Stream rocks and water"; pan = SSE.10222222; tilt = -15°; fov = 18°; },
+        { name = "Headland rock face"; pan = WNW; tilt = 0°; fov = 19°; }
+    ]
+}
+v8

@@ -208,3 +208,6 @@
 | 2026-12-12 | builder | /coastal/: V8 coastal world viewer (WebGL2, reads the original npz/CSVs) and its documentation page | 166,454 | 56 calls |
 | 2026-12-12 | builder | /coastal/: originals pane with the painted aspiration beside the rendered one and a slider; modes removed | 77,713 | 26 calls |
 | 2026-12-13 | builder | /coastal/: the real cause of the live view stopping (Safari's replaceState limit), handlers guarded, repeated messages counted, Copy report | 74,007 | 22 calls |
+| 2026-12-13 | Explore | Landfall: map of Terrain's land/levels/grass/sky/shell seams, the water engine's couplings, page registration | 136,764 | 24 calls |
+| 2026-12-13 | builder | smoke over its budget: measured, found land.html's startup as the lead, nothing committed | 65,001 | 23 calls |
+| 2026-12-13 | orin | Landfall design review before build: build with changes, seven required | 46,930 | 6 calls |
