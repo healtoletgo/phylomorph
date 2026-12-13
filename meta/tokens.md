@@ -258,3 +258,4 @@
 | 2026-12-13 | orin | One water design: build stage A with `water` as the channel's word, river water inside its bed only; question coarse grids | 32,436 | 3 calls |
 | 2026-12-13 | orin | Stage B (simulated to the horizon): one global rate, one 512x256 log-polar texture the rings read, no eye patch, pipe model | 27,307 | 2 calls |
 | 2026-12-13 | builder | One water stage A (d15b6c9): water channel in the levels bake, the rings at that level, ribbon gone, river at every distance; iWave left as it was | 173,496 | 74 calls |
+| 2026-12-13 | builder | One water stage B (8990307): pipe-model sim on a 512x256 log-polar grid, 6 m to the horizon, replaces iWave; stable 300 s; river within 0.1 m mid-course | 142,621 | 34 calls |
