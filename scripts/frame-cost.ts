@@ -95,7 +95,9 @@ const INJECT = `(() => {
     const f = d.value;
     P[k] = function (...a) { if (!W.glOn) return f.apply(this, a); const t = performance.now(); const r = f.apply(this, a); const e = W.gl[k] ?? (W.gl[k] = [0, 0]); e[0] += performance.now() - t; e[1]++; return r; };
   }
-  W.finish = () => { for (const c of W.ctxs) c.finish(); };
+  // gl.finish() returns at once on ANGLE Metal; reading one pixel back of the default framebuffer waits for the frame's GPU work
+  const px = new Uint8Array(4);
+  W.finish = () => { for (const c of W.ctxs) { c.bindFramebuffer(c.FRAMEBUFFER, null); c.readPixels(0, 0, 1, 1, c.RGBA, c.UNSIGNED_BYTE, px); } };
   // the page draws in its animation frame: time each frame's callbacks, then wait for the GPU
   const raf = window.requestAnimationFrame.bind(window);
   W.samples = []; W.onframe = null; W.cur = 0;
@@ -302,7 +304,23 @@ try {
       );
       // (one query round the whole frame is not possible: the page's own passes (passes.ts) hold the one TIME_ELAPSED query; so this is the sum of one query per draw, which on a tiled GPU reads a little high)
       const total = Object.values(k.by).reduce((x, y) => x + y, 0);
-      out.push(`  GPU per frame (sum of per-draw queries): ${total.toFixed(2)} ms`);
+      // the truth is the frame to a pixel read-back (the GPU's work waited for); the per-draw queries each split the tiled GPU's multisample pass, so their sum reads several times too high and only ranks the programs
+      const real = async (off: string[]) => {
+        await ev(`window.__cost.off=new Set(${JSON.stringify(off)})`);
+        const r = await run(24, false);
+        await ev('window.__cost.off=new Set()');
+        return r.wall;
+      };
+      const whole = await real([]);
+      out.push(
+        `  frame to pixel read-back (real GPU+CPU, no queries): ${whole.toFixed(1)} ms; sum of per-draw queries ${total.toFixed(1)} ms (inflated: each query splits the multisample pass)`,
+      );
+      const none = await real(Object.keys(k.by));
+      const saved: string[] = [];
+      for (const n of Object.keys(k.by)) saved.push(`${n} ${(whole - (await real([n]))).toFixed(1)}`);
+      out.push(
+        `  ms saved per frame when a program's draws are skipped (no draws at all: ${none.toFixed(1)} ms, the CPU floor): ${saved.join(', ')}`,
+      );
       out.push(
         `  CPU per frame ${k.cpu.toFixed(2)} ms; draws ${k.drawsPerFrame.toFixed(0)}; by program ms/frame: ${Object.entries(
           k.by,
