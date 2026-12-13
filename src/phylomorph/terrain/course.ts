@@ -12,7 +12,7 @@ export const BED_DEFAULTS = { width: 6, depth: 2, slope: 40, amplitude: 0, scale
 /** an end of a course closer than this to a place of another course is joined to it (m) */
 export const SNAP = 0.25;
 
-/** a vertex of a sampled course: its place, the bed's width and depth there, and `v`, the values the places carried (trench.ts: level, valley), by the same fraction along each span */
+/** a vertex of a sampled course: its place, the bed's width and depth there, and `v`, the values the places carried (a trench: level, radius), by the same fraction along each span */
 export type Vertex = { x: number; z: number; w: number; d: number; v?: number[] };
 export type Bed = {
   /** the polyline from the first place to the last (two equal vertices for a one-place course: a round pool) */

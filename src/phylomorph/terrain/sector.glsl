@@ -1,5 +1,5 @@
-// sector.glsl: our own. A plain factor in a compass sector and a radial band (shapes.ts's `sectorFactor`, in GLSL): `height` (1: a mask) inside the sector from `from` to `to` degrees counter-clockwise (0 along +x, toward +z), between `near` and `far` metres from the origin,
-// rising from 0 at its edge over `softness` metres. Uniforms uV, in params order: from, to, near, far, softness, height.
+// sector.glsl: our own. A plain factor in a compass sector and a radial band (shapes.ts's `sectorFactor`, in GLSL): `height` (1: a mask) inside the angle range counter-clockwise (0 along +x, toward +z), within the distance range from the origin,
+// rising from 0 at its edge over `edge` metres. Uniforms uV: angle low, angle high, distance low, distance high, edge, height (land.ts writes them from the two ranges).
 void mainImage(out vec4 fragColor, in vec2 fragCoord) {
   vec2 p = (fragCoord / iResolution.xy / uSize - 0.5) * 2.0 + uOff;
   float r = length(p), a = mod(degrees(atan(p.y, p.x)) + 360.0, 360.0);

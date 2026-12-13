@@ -12,7 +12,7 @@ export type Num<N extends string = string> = {
   kind: 'num';
   n: N;
   label: string;
-  def: number;
+  def: number | Range;
   min: number;
   max: number;
   step: number;
@@ -37,7 +37,7 @@ export type Points<N extends string = string> = {
   count: readonly [number, number];
   def: readonly Point[];
 };
-/** a place: its distance and angle as a cone's; the optional values are what the step that reads the place wants of it (a pin: height, radius; a trench: width, depth, level, valley), the step's own value when it leaves one out */
+/** a place: its distance and angle as a cone's; the optional values are what the step that reads the place wants of it (a pin: height, radius; a trench: width, depth, level, radius), the step's own value when it leaves one out */
 export type Point = {
   distance: number;
   angle: number;
@@ -46,7 +46,6 @@ export type Point = {
   width?: number;
   depth?: number;
   level?: number;
-  valley?: number;
 };
 /**
  * a course of a path: its own places, radius, height, falloff and wander; what it leaves out is the path's own (the step's values). A path's `points` may be a list of courses, joined by the path's `fillet` (m, a polynomial smooth minimum of the two nearest banks; 0 is the union of the courses).
@@ -87,7 +86,7 @@ export type Param = Num | Choice | Points;
 export const num = <N extends string>(
   n: N,
   label: string,
-  def: number,
+  def: number | Range,
   min: number,
   max: number,
   step: number,
@@ -96,7 +95,7 @@ export const num = <N extends string>(
 export const metres = <N extends string>(
   n: N,
   label: string,
-  def: number,
+  def: number | Range,
   min: number,
   max: number,
   step: number,
@@ -251,13 +250,19 @@ export const OPS = {
     name: 'sector',
     by: 'ours',
     link: '',
-    help: 'A plain factor in a compass sector and a radial band: height (1: a mask) inside the sector from one angle to the other (counter-clockwise, 0 along +x toward +z; equal angles are all the way round), between near and far metres from the middle, rising from 0 at its edge over softness metres. Multiply a land by it to keep that land in the sector (a mountain range on one side).',
+    help: 'A plain factor in a compass sector and a radial band: height (1: a mask) inside the angle range (counter-clockwise from the first angle to the second, 0 along +x toward +z; equal angles are all the way round) and the distance range (m from the middle), rising from 0 at its edge over edge metres. Multiply a land by it to keep that land in the sector (a mountain range on one side). Its distance and angle are the band itself, not a value drawn from it.',
     params: [
-      num('from', 'from (degrees, 0 along +x, toward +z)', 0, 0, 360, 1),
-      num('to', 'to (degrees; the sector runs counter-clockwise from the first)', 90, 0, 360, 1),
-      metres('near', 'near (m)', 0, 0, 50000, 10),
-      metres('far', 'far (m)', 2500, 1, 50000, 10),
-      metres('softness', 'softness (m)', 100, 0.1, 10000, 1),
+      metres('distance', 'distance (from the middle, m)', [0, 2500], 0, 50000, 10, 'ring'),
+      num(
+        'angle',
+        'angle (degrees, 0 along +x, toward +z; counter-clockwise from the first to the second)',
+        [0, 90],
+        0,
+        360,
+        1,
+        'sector',
+      ),
+      metres('edge', 'edge (m)', 100, 0.1, 10000, 1),
       num('height', 'height (m)', 1, 0.01, 6000, 0.01),
     ],
   },
@@ -280,16 +285,16 @@ export const OPS = {
     name: 'trench',
     by: 'ours',
     link: '',
-    help: "Cut the ground down to a level bed along a course (2 or more places, by distance and angle, as many as you like, smooth between): the bed is width (m) across with its floor depth (m) below its water level, and the ground rises from the bed's edge to its own height over the valley's half width (m) from the course. Each place may say its own width, depth, level and valley; between places they change smoothly. It only ever lowers the ground.",
+    help: "Cut the ground down to a level bed along a course (2 or more places, by distance and angle, as many as you like, smooth between): the bed is width (m) across with its floor depth (m) below its water level, and the ground rises from the bed's edge to its own height over radius (m) from the course. Depth is below the water level (level), so the floor is level minus depth. Each place may say its own width, depth, level and radius; between places they change smoothly. It only ever lowers the ground.",
     params: [
-      points('points', 'course (places, each with width, depth, level, valley)', 2, Number.POSITIVE_INFINITY, [
+      points('points', 'course (places, each with width, depth, level, radius)', 2, Number.POSITIVE_INFINITY, [
         { distance: 0, angle: 0 },
         { distance: 500, angle: 0 },
       ]),
       metres('width', 'width (m)', 6, 0.1, 1000, 0.1),
-      metres('depth', 'depth (m)', 1, 0.01, 500, 0.01),
+      metres('depth', 'depth (m, below the water level)', 1, 0.01, 500, 0.01),
       num('level', 'level (m, the water)', 0, -4000, 8000, 0.01),
-      metres('valley', 'valley half width (m)', 30, 0.5, 5000, 0.5),
+      metres('radius', 'radius (m, the ground rises to its own height by here)', 30, 0.5, 5000, 0.5),
       metres('bare', 'no grass within (m) of the bed', 0, 0, 100, 0.01),
     ],
   },
@@ -571,11 +576,11 @@ export function say(st: Step): string {
     case 'sea':
       return `Sea beyond a coast of ${sayPoints(st)}, ${n('depth')} deep, beaches at ${n('slope')}${val('tideRange') > 0 ? `, tide ${n('tideRange')} in ${n('tidePeriod')} s` : ''}${val('swellHeight') > 0 ? `, swell ${n('swellHeight')} every ${n('swellPeriod')} s from ${n('swellDirection')}` : ''}`;
     case 'sector':
-      return `Sector ${n('from')} to ${n('to')}, ${n('near')} to ${n('far')} out, softness ${n('softness')}`;
+      return `Sector ${n('angle')}, ${n('distance')} out, edge ${n('edge')}`;
     case 'pin':
       return `Pin the land to ${sayPoints(st)}, reach ${n('radius')}`;
     case 'trench':
-      return `Trench along ${sayPoints(st)}, ${n('width')} wide, ${n('depth')} deep at level ${n('level')}, valley ${n('valley')} each side`;
+      return `Trench along ${sayPoints(st)}, ${n('width')} wide, ${n('depth')} deep at level ${n('level')}, radius ${n('radius')} each side`;
     case 'cells':
       return `Cells (${w('mode')}) ${n('scale')} across, ${n('height')} high${val('octaves') > 1 ? `, ${n('octaves')} octaves` : ''}`;
     case 'gullies':

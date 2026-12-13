@@ -194,19 +194,20 @@ const FINE: Step = {
 const hillOn = (ground: Step[]): Step[] => [...ground, { op: 'union', how: 'sum', softness: 0, lands: HILL }];
 
 /** the river's course: in from the far end through a pass (157.5 degrees, 9 km out), across the meadow and through the gap between the hills at 900 m (the hills stand every 45 degrees from 0: the gaps are at 22.5 + 45 k), round the front of the hill the view stands on at 190 m (outside the foot of the hill and the hillocks), and out through the next gap and the pass at the other end (337.5 degrees); it follows the low ground of the hills between these places, wandering up to 60 m either side while the ground stays low, in bends of 1300 m, and not at all at a place */
+const RIVER_PLACES = [
+  { distance: 9000, angle: 157.5 },
+  { distance: 4500, angle: 160 },
+  { distance: 900, angle: 157.5 },
+  { distance: 190, angle: 200 },
+  { distance: 82, angle: 265 }, // nearly straight ahead of the view (yaw 0 looks along 270): the near bank cuts into the foot of the view's hill (a cone of 40 m radius), the water's edge some 36 m out
+  { distance: 190, angle: 290 },
+  { distance: 900, angle: 337.5 },
+  { distance: 9000, angle: 337.5 },
+];
 const RIVER: Step = {
   op: 'path',
   seed: 5,
-  points: [
-    { distance: 9000, angle: 157.5 },
-    { distance: 4500, angle: 160 },
-    { distance: 900, angle: 157.5 },
-    { distance: 190, angle: 200 },
-    { distance: 82, angle: 265 }, // nearly straight ahead of the view (yaw 0 looks along 270): the near bank cuts into the foot of the view's hill (a cone of 40 m radius), the water's edge some 36 m out
-    { distance: 190, angle: 290 },
-    { distance: 900, angle: 337.5 },
-    { distance: 9000, angle: 337.5 },
-  ],
+  points: RIVER_PLACES,
   scale: 1300,
   amplitude: 60,
   with: FIELD, // it follows the low ground of the hills (before the passes and the range), between these places
@@ -217,42 +218,18 @@ const passed = (land: Step[]): Step[] => [
   { op: 'carve', depth: 1, with: [{ ...RIVER, radius: 1500, height: 4000 }] },
   { op: 'union', how: 'max', softness: 0, lands: [[{ op: 'flat', level: MEADOW }]] },
 ];
-/** the channel: a trench cut into the meadow along the course, not laid on it, to a level bed (a river's water is level, so its trench is cut to a level, not to a depth under the ground).
- * The land is the lowest of itself and a channel land: a level bed 4 m below the meadow's 0 out to 42 m either side of the course, walls rising from it over 14 m to 4 m (about 50 degrees (radius 50.4 m, falloff 0.167)
- * at the water, 51 where they meet the meadow: bare, the meadow's rock takes slopes over 30), and outside the corridor a land rising to 8 km (inside it 10 m down, under the bed), so nothing but
- * the channel is cut; softly (1 m), for a rounded lip. The sea, 2.2 m below the meadow, stands in it some 92 m wide (Shawn: wider again), under banks about 2 m high */
+/** the channel: a `trench` along the river's places, cut into the meadow to a level bed (a river's water is level, so it is cut to a level, not to a depth under the ground).
+ * The bed is 84 m across (42 m either side) with its water at the sea's level, 2.2 m below the meadow's 0, and its floor 1.8 m under that (4 m below the meadow); the banks rise from the water over 50 m from the course,
+ * so the ground is the meadow's again some 8 m past the water's edge. No grass within 8 m of the bed (earth, not grass, on the bed and the lip). The course is the smooth curve through the places: it does not wander
+ * over the low ground as the passes' path does, and the boulders the old channel summed onto its bed are not here */
 const CHANNEL: Step = {
-  op: 'union',
-  how: 'min',
-  softness: 1,
-  lands: [
-    [
-      { op: 'flat', level: 4 },
-      { op: 'carve', depth: 1, with: [{ ...RIVER, radius: 50.4, falloff: 0.167, height: 8 }] },
-      {
-        op: 'union',
-        how: 'max',
-        softness: 0,
-        lands: [
-          [
-            { op: 'flat', level: 8000 },
-            { op: 'carve', depth: 1, with: [{ ...RIVER, radius: 130, falloff: 0.55, height: 8010 }] },
-          ],
-        ],
-      },
-      // boulders in the bed: one to a cell of 32 m, 3.5 to 6 m across the foot and 2.6 to 4.2 m high (their tops from 1.4 m under the sea to 0.2 m above the meadow's grass: at a full river they stand in the flow, at low water they stand out);
-      // summed onto the channel's land, so only the trench shows them (the bank's wall, past the bed, takes them half buried)
-      {
-        op: 'scatter',
-        seed: 17,
-        spacing: 32,
-        evenness: 0.5,
-        how: 'sum',
-        softness: 0.02,
-        with: [{ op: 'cone', seed: 0, radius: [3.5, 6], height: [2.6, 4.2] }],
-      },
-    ],
-  ],
+  op: 'trench',
+  points: RIVER_PLACES,
+  width: 84,
+  depth: 1.8,
+  level: -2.2,
+  radius: 50,
+  bare: 8,
 };
 
 /** the meadow: a reference alpine scene rebuilt from its measured angles (Shawn, 2026-12-10) */

@@ -94,7 +94,7 @@ const round = (x: number, n = 2) => +x.toFixed(n);
 const snapshot = () => {
   const p = config.place;
   return {
-    version: 9,
+    version: 10,
     land: config.land,
     sea: config.sea,
     ...(config.flow ? { flow: config.flow } : {}),

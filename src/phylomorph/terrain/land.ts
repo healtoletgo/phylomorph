@@ -21,6 +21,7 @@ import {
   type Num,
   opOf,
   type Point,
+  type Range,
   type Step,
   setValue,
   stepParams,
@@ -294,7 +295,7 @@ export function compile(land: Land, texel = 1000 / 1024, pieces = 10): Compiled 
       return [`u_${n}`, String(n)];
     }
     if (st.op === 'trench') {
-      // a trench: its course is sampled once (course.ts) into a two-row texture (bd_N): row 0 x, z, width, depth; row 1 level, valley (trench in shapes.ts is this)
+      // a trench: its course is sampled once (course.ts) into a two-row texture (bd_N): row 0 x, z, width, depth; row 1 level, radius (trench in shapes.ts is this)
       const pts = valueAt(st, 'points');
       const list = Array.isArray(pts) && !isCourses(pts) ? (pts as readonly Point[]) : [];
       if (list.length < 2)
@@ -303,10 +304,10 @@ export function compile(land: Land, texel = 1000 / 1024, pieces = 10): Compiled 
         );
       if (list.length > BED_VERTS)
         note(`trench: the course holds ${list.length} places, at most ${BED_VERTS} (its polyline's vertices) are used`);
-      const own = (k: 'width' | 'depth' | 'level' | 'valley', dflt: number) =>
+      const own = (k: 'width' | 'depth' | 'level' | 'radius', dflt: number) =>
         num(valueAt(st, k), dflt, `trench: ${k}`);
-      const [w0, d0, l0, y0] = [own('width', 6), own('depth', 1), own('level', 0), own('valley', 30)];
-      const at = (k: 'width' | 'depth' | 'level' | 'valley', i: number, dflt: number) =>
+      const [w0, d0, l0, y0] = [own('width', 6), own('depth', 1), own('level', 0), own('radius', 30)];
+      const at = (k: 'width' | 'depth' | 'level' | 'radius', i: number, dflt: number) =>
         num(list[i]?.[k], dflt, `trench: place ${i + 1} ${k}`);
       const used = list.slice(0, BED_VERTS);
       const { verts } = sampleCourse(
@@ -314,7 +315,7 @@ export function compile(land: Land, texel = 1000 / 1024, pieces = 10): Compiled 
         { amplitude: 0, scale: 30, seed: 0 },
         [0, 0],
         [0, 0],
-        used.map((_, i) => [at('level', i, l0), at('valley', i, y0), at('width', i, w0), at('depth', i, d0)]),
+        used.map((_, i) => [at('level', i, l0), at('radius', i, y0), at('width', i, w0), at('depth', i, d0)]),
       );
       const data = new Float32Array(4 * BED_VERTS * 2);
       if (list.length >= 2) {
@@ -466,9 +467,24 @@ export function compile(land: Land, texel = 1000 / 1024, pieces = 10): Compiled 
           note(`${st.op}: ${q.n} is "${String(x)}", not one of ${q.options.join(', ')}: used ${q.options[0]}`);
         v[i] = Math.max(0, at);
       } else {
-        v[i] = num(x, q.def, `${st.op}: ${q.n}`);
+        v[i] = num(x, isRange(q.def) ? q.def[0] / 2 + q.def[1] / 2 : q.def, `${st.op}: ${q.n}`);
       }
     });
+    if (st.op === 'sector') {
+      // distance and angle are ranges (a polar ring and sector): uV is angle low and high, distance low and high, edge, height (sector.glsl)
+      const band = (q: string, dflt: Range): Range => {
+        const x = valueAt(st, q);
+        if (isRange(x) && x.every(Number.isFinite)) return x;
+        note(`sector: ${q} is ${JSON.stringify(x)}, not a range [low, high]: used ${JSON.stringify(dflt)}`);
+        return dflt;
+      };
+      const [d0, d1] = band('distance', [0, 2500]);
+      const [a0, a1] = band('angle', [0, 90]);
+      v[0] = a0;
+      v[1] = a1;
+      v[2] = d0;
+      v[3] = d1;
+    }
     if (route) {
       pointData = route.flatMap((pt) => [pt[0], pt[1], 0, 0]);
       v[0] = route.length;
@@ -526,7 +542,7 @@ export function compile(land: Land, texel = 1000 / 1024, pieces = 10): Compiled 
       return id;
     };
     list.forEach((st0, k) => {
-      let st = drawRanges(st0, k, salt);
+      let st = st0.op === 'sector' ? st0 : drawRanges(st0, k, salt); // a sector's distance and angle are the band itself, not a value drawn from it
       if (centred && k === 0 && (st.op === 'cone' || st.op === 'island')) st = { ...st, distance: 0, angle: 0 };
       const def = opOf(st.op);
       if (!def) {
@@ -692,7 +708,7 @@ export function compile(land: Land, texel = 1000 / 1024, pieces = 10): Compiled 
     if (e < best) { best = e; hw = 0.5 * mix(a.z, q.z, t); dp = mix(a.w, q.w, t); flr = mix(av.x, qv.x, t) - dp; valley = mix(av.y, qv.y, t); }
     a = q; av = qv;
   }
-${mat ? `  if (xz == gMP && ${u}[1] > 0.0) gMat.z *= smoothstep(hw + ${u}[1], hw + ${u}[1] + 0.1, best);\n` : ''}  float lv = flr + dp; // the water's level; the bed is a round channel, deepest in the middle, its water edge at the half width; the bank climbs from the water's level there to the ground over the valley
+${mat ? `  if (xz == gMP && ${u}[1] > 0.0) gMat.z *= smoothstep(hw + ${u}[1], hw + ${u}[1] + 0.1, best);\n` : ''}  float lv = flr + dp; // the water's level; the bed is a round channel, deepest in the middle, its water edge at the half width; the bank climbs from the water's level there to the ground over the radius
   return min(h, best < hw ? lv - dp * (1.0 - best * best / max(hw * hw, 1e-6)) : mix(lv, h, smoothstep(hw, max(valley, hw + 1e-3), best)));
 }
 `);

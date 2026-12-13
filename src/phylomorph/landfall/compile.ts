@@ -160,7 +160,7 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
     width: s.width,
     depth: s.depth,
     level: round(H(s.h)),
-    valley: s.valleyHalfWidth,
+    radius: s.valleyHalfWidth,
   }));
   // the bed runs on out under the sea, one more place MOUTH_RUNOUT m on along the last reach at the mouth's own width and depth, so the beach the coast leaves at sea level on both sides of the mouth is cut through to the bed and no flat or islet stands in the water
   const last = sections[sections.length - 1];
@@ -178,7 +178,7 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
             width: last.width,
             depth: last.depth,
             level: round(H(last.h)),
-            valley: last.valleyHalfWidth,
+            radius: last.valleyHalfWidth,
           },
         ]
       : reach;
@@ -287,11 +287,9 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
                   [
                     {
                       op: 'sector',
-                      from: angleOf(sector.from),
-                      to: angleOf(sector.to),
-                      near: sector.near,
-                      far: sector.far,
-                      softness: 600,
+                      distance: [sector.near, sector.far],
+                      angle: [angleOf(sector.from), angleOf(sector.to)],
+                      edge: 600,
                       height: 1,
                     },
                   ],
@@ -357,11 +355,11 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
       ? [
           {
             op: 'trench',
-            points: coast.map((c) => ({ ...c, width: 0.01, depth: 0, level: COAST_LEVEL, valley: COAST_BANK })),
+            points: coast.map((c) => ({ ...c, width: 0.01, depth: 0, level: COAST_LEVEL, radius: COAST_BANK })),
             width: 0.01,
             depth: 0,
             level: COAST_LEVEL,
-            valley: COAST_BANK,
+            radius: COAST_BANK,
           },
         ]
       : []),
@@ -380,7 +378,7 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
           },
         ]
       : []),
-    ...(course.length >= 2 ? [{ op: 'trench', points: course, width: 10, depth: 1, level: 0, valley: 30 }] : []),
+    ...(course.length >= 2 ? [{ op: 'trench', points: course, width: 10, depth: 1, level: 0, radius: 30 }] : []),
     // the ground's material: grass everywhere, rock on steep ground, snow high up (then the grass is taken off the water's edges)
     {
       op: 'replace',
@@ -408,17 +406,17 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
     },
     // the water's own margins, last so nothing after them grows grass back: the same courses again (the cut is idempotent) with no grass within `bare` of the bed's edge
     ...(course.length >= 2 && bareRiver > 0
-      ? [{ op: 'trench', points: course, width: 10, depth: 1, level: 0, valley: 30, bare: bareRiver }]
+      ? [{ op: 'trench', points: course, width: 10, depth: 1, level: 0, radius: 30, bare: bareRiver }]
       : []),
     ...(coast.length >= 2 && bareCoast > 0
       ? [
           {
             op: 'trench',
-            points: coast.map((c) => ({ ...c, width: 0.01, depth: 0, level: COAST_LEVEL, valley: COAST_BANK })),
+            points: coast.map((c) => ({ ...c, width: 0.01, depth: 0, level: COAST_LEVEL, radius: COAST_BANK })),
             width: 0.01,
             depth: 0,
             level: COAST_LEVEL,
-            valley: COAST_BANK,
+            radius: COAST_BANK,
             bare: bareCoast,
           },
         ]
@@ -443,7 +441,7 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
   note("landfall: heights are on the eye datum without the earth's curvature (it drops 8 m at 10 km)");
 
   const raw = {
-    version: 9,
+    version: 10,
     land,
     sea: round(H(oceanLevel)),
     flow: 0, // the river is a trench, not a followed path yet: no water runs along it (stage 3)

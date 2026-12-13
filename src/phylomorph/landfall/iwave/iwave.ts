@@ -70,6 +70,8 @@ export function createIWave() {
     let done: number | null = null;
     let steps = 0;
     let corner: [number, number] = [0, 0];
+    let secTex: WebGLTexture | null = null;
+    let secW = 0;
     let ready = false;
 
     const target = (): Target | null => {
@@ -199,10 +201,37 @@ export function createIWave() {
           gl.uniform2f(ug('uOrg'), centre[0], centre[1]);
           gl.uniform2f(ug('uWin'), corner[0], corner[1]);
           gl.uniform1f(ug('uTexel'), texel);
-          const riv = new Float32Array(96);
-          sources.river.slice(0, 24).forEach((c, i) => {
-            riv.set([c.x, c.z, c.level, c.half], 4 * i);
+          // the river's sections, any number, in a float texture of their own after the levels' units (x, z, level, half width; the depth under them)
+          const secs = sources.river;
+          const w = Math.max(1, secs.length);
+          const sec = new Float32Array(8 * w);
+          secs.forEach((c, i) => {
+            sec.set([c.x, c.z, c.level, c.half], 4 * i);
+            sec.set([c.depth, 0, 0, 0], 4 * (w + i));
           });
+          gl.activeTexture(gl.TEXTURE0 + levels.length);
+          if (!secTex || secW !== w) {
+            if (secTex) gl.deleteTexture(secTex);
+            secTex = gl.createTexture();
+            if (!secTex)
+              throw new Error(
+                'near water: could not make the river sections texture (the graphics context may be lost)',
+              );
+            gl.bindTexture(gl.TEXTURE_2D, secTex);
+            gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, w, 2);
+            for (const [k, v] of [
+              [gl.TEXTURE_MIN_FILTER, gl.NEAREST],
+              [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
+              [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+              [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+            ] as const)
+              gl.texParameteri(gl.TEXTURE_2D, k, v);
+            secW = w;
+          }
+          gl.bindTexture(gl.TEXTURE_2D, secTex);
+          gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, 2, gl.RGBA, gl.FLOAT, sec);
+          gl.uniform1i(ug('uSec'), levels.length);
+          gl.uniform1i(ug('uN'), secs.length);
           gl.uniform3fv(
             ug('uObs[0]'),
             flat(
@@ -213,13 +242,6 @@ export function createIWave() {
             ),
           );
           gl.uniform1i(ug('uNObs'), Math.min(8, sources.obstacles.length));
-          gl.uniform1i(ug('uN'), Math.min(24, sources.river.length));
-          gl.uniform4fv(ug('uRiver[0]'), riv);
-          const dep = new Float32Array(24);
-          sources.river.slice(0, 24).forEach((c, i) => {
-            dep[i] = c.depth;
-          });
-          gl.uniform1fv(ug('uDep[0]'), dep);
           gl.bindFramebuffer(gl.FRAMEBUFFER, ground.fbo);
           gl.drawArrays(gl.TRIANGLES, 0, 3);
           groundDirty = false;

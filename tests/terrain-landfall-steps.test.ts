@@ -73,16 +73,16 @@ test('pin meets each height exactly at its place, leaves the land beyond its rad
 });
 
 test('sector is 1 well inside, 0 outside the angles and the band, and wraps through 0 degrees', () => {
-  const s = { from: 330, to: 30, near: 100, far: 1000, softness: 50, height: 1 };
+  const s = { angle: [330, 30], distance: [100, 1000], edge: 50, height: 1 };
   assert.equal(sectorFactor(s, 500, 0), 1);
   assert.equal(sectorFactor(s, -500, 0), 0);
   assert.equal(sectorFactor(s, 50, 0), 0);
   assert.equal(sectorFactor(s, 2000, 0), 0);
   assert.ok(sectorFactor(s, 500, 500 * Math.tan(0.5)) > 0);
-  assert.equal(sectorFactor({ ...s, from: 0, to: 0 }, -500, 0), 1);
+  assert.equal(sectorFactor({ ...s, angle: [0, 0] }, -500, 0), 1);
 });
 
-test('trench: the floor is level minus depth in the bed, the ground beyond the valley is untouched, and it never raises', () => {
+test('trench: the floor is level minus depth in the bed, the ground beyond the radius is untouched, and it never raises', () => {
   const places = [
     [0, 0],
     [200, 0],
@@ -110,7 +110,7 @@ test('compile of pin, sector and trench makes shaders that name their texture an
     { op: 'noise', height: 100 },
     { op: 'pin', points: [{ distance: 0, angle: 0, height: 50 }] },
     { op: 'trench', points: many(3), level: 5 },
-    { op: 'multiply', with: [[{ op: 'sector', from: 0, to: 90 }]] },
+    { op: 'multiply', with: [[{ op: 'sector', angle: [0, 90] }]] },
   ];
   const c = compile(land);
   const text = c.passes.map((p: { glsl: string }) => p.glsl).join('\n');

@@ -418,6 +418,57 @@ function toV9(cfg: Obj, notes: Notes): Obj {
   return out;
 }
 
+// version 9 -> 10. A sector's `from`/`to` and `near`/`far` are its `angle` and `distance` ranges, and its `softness` (m) is `edge`; a trench's `valley` (on the step and on each of its places) is `radius`.
+function toV10(cfg: Obj, notes: Notes): Obj {
+  const out: Obj = { ...cfg, version: 10 };
+  const rename = (o: Obj, from: string, to: string): void => {
+    if (o[from] === undefined) return;
+    if (o[to] === undefined) o[to] = o[from];
+    delete o[from];
+  };
+  const range = (o: Obj, lo: string, hi: string, to: string, dflt: [number, number]): void => {
+    const a = o[lo];
+    const b = o[hi];
+    delete o[lo];
+    delete o[hi];
+    if (a === undefined && b === undefined && o[to] === undefined) {
+      o[to] = dflt;
+      return;
+    }
+    const ok = (x: Json | undefined, d: number): number => (typeof x === 'number' ? x : d);
+    if (o[to] === undefined) o[to] = [ok(a, dflt[0]), ok(b, dflt[1])];
+  };
+  const hit: string[] = []; // the steps that held an earlier word
+  const land = walkLand(cfg['land'], undefined, same, (_st, o) => {
+    const op = opWord(o);
+    if (op === 'sector') {
+      // the old defaults: 0 to 90 degrees, 0 to 2500 m, softness 100 m
+      range(o, 'from', 'to', 'angle', [0, 90]);
+      range(o, 'near', 'far', 'distance', [0, 2500]);
+      rename(o, 'softness', 'edge');
+      hit.push(op);
+    } else if (op === 'trench' && JSON.stringify([o['valley'], o['points']]).includes('valley')) {
+      rename(o, 'valley', 'radius');
+      const pts = o['points'];
+      if (Array.isArray(pts))
+        o['points'] = pts.map((p) => {
+          if (!isObj(p)) return p;
+          const q: Obj = { ...p };
+          rename(q, 'valley', 'radius');
+          return q;
+        });
+      hit.push(op);
+    }
+    return o;
+  });
+  if (land !== undefined) out['land'] = land;
+  if (hit.length)
+    notes.push(
+      `${hit.length} sector or trench step${hit.length === 1 ? '' : 's'} read in the earlier words (from, to, near, far, softness, valley), now angle, distance, edge and radius`,
+    );
+  return out;
+}
+
 /** a number field of the config: dropped, with a note, if it is not a number */
 function number(o: Obj, key: string, where: string, notes: Notes): number | undefined {
   const v = o[key];
@@ -450,6 +501,7 @@ export function migrateConfig(cfg: unknown, notes: Notes): Raw {
   if (now < 7) c = toV7(c, notes);
   if (now < 8) c = toV8(c, notes);
   if (now < 9) c = toV9(c, notes);
+  if (now < 10) c = toV10(c, notes);
   const out: Raw = {};
   const flow = number(c, 'flow', '', notes);
   if (flow !== undefined) out.flow = flow;
