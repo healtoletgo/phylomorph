@@ -21,6 +21,22 @@ Read this first, then `meta/design/landfall.md` (the design, with Orin's review)
   - **Land and water:** meadow grass that follows `meadow.where`, read through `Forms.limits`; the sea to the western horizon; the river along its course; the iWave window (160 m about the eye, `iwave/`); a saddle between snow summits.
 - **Running at handoff:** nothing; the last builder (round 8) finished and its deploy succeeded.
 
+## Afternoon, 2026-12-13 (second session)
+
+- **Selection (new scope).** Shawn's design is in `meta/design/selection/` (and in dharmatiles at `docs/design/selection/`). `landfall.md` § Selection decides what Landfall builds of it, in stages S1–S4. Orin reviewed it twice.
+  - **S1 is live:** the Forms pane or a tap selects a part. Its Space is drawn in gold, through one `dim(SpaceNode)`: a pin, a band with posts, or a fence. The stroke is solid where seen and dotted where hidden. The code is `landfall/select.ts` and `terrain/overlay.ts` (`setOverlay`).
+  - **S1 follow-ups:** at two river bends the band climbs the trench walls as fat slanted marks; the stroke widths are not tuned to the yaml.
+  - **Next is S2:** the `filter` edge (the meadow) by shader, volumes as cages, rocks as outlines.
+  - **S3 (edits)** waits on value provenance (spans) and a polar printer.
+- **River mouth:**
+  - The 4.75 m step was not reproduced: the bed is at −2.2 m.
+  - The coast trench now runs to −2 m (`COAST_LEVEL`), a beach through sea level, so the brown flats are gone.
+  - The river water outside the iWave window is now its own ribbon (`uStrip` in land.vert.glsl, mesh.ts). The per-vertex lift was removed from the shared sea mesh. The ribbon needed `skirt = 0`.
+  - Left over: a straight ribbon edge across the beach at the mouth, and `uRiv[24]` is a fixed limit (make it a texture).
+- **For Shawn:** rename `riverCourse`'s output `space` to `course` (Orin)? Not done; it is a language rename.
+- **Tests:** `tests/terrain-language.test.ts` fails. Its expected step list predates `pin`, `sector` and `trench`. The gate does not run it.
+- **Quotes:** 37e9347's "Mind is the forerunner of all things" is not Fronsdal's wording, and c318d14's and f4598ea's are unverified. They are pushed and not rewritten.
+
 ## Open, in order
 
 Live since the first draft of this handoff:
