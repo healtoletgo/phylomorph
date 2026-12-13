@@ -676,6 +676,7 @@ w['__drag'] = (path: string, dx: number, dz: number) => {
 w['__handles'] = () => handles.map((x) => ({ path: x.h.path, kind: x.h.kind, x: x.h.x, y: x.h.y, c: x.c }));
 w['__tap'] = (x: number, y: number) => partAt([x, y], 24);
 w['__state'] = () => r.state();
+w['__tier'] = (n?: number | null) => r.tier(n); // pins a quality tier (null lets the governor run again); reproductions and checks use it
 w['__world'] = () => world;
 w['__sample'] = (points: [number, number][]) => r.sample(points); // the land's height at points (Terrain's, the smoke and a measurement read it)
 w['__sim'] = () => r.sim();
