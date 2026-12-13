@@ -29,6 +29,7 @@ import { TOUCH } from './math.ts';
 import { createMesh, header } from './mesh.ts';
 import { createMirror, MIRROR_MARGIN, mirrored, waterRows } from './mirror.ts';
 import { createMsaa } from './msaa.ts';
+import { createOverlay } from './overlay.ts';
 import { createParticles } from './particles.ts';
 import { createPasses } from './passes.ts';
 import { lakes, peak, type Spot } from './places.ts';
@@ -125,6 +126,7 @@ export function createRenderer(
   let grassOn = false; // the land names `material: 'grass'` somewhere
   const veil = createVeil(gl);
   const msaa = createMsaa(gl);
+  const overlay = createOverlay(gl);
   const mirror = createMirror(gl);
   const passes = createPasses(gl);
   const gov = createGovernor(gl, TOUCH, () => {
@@ -331,6 +333,7 @@ export function createRenderer(
     passes.time('water', () => mesh.drawWater(frame, sky));
     if (grassOn) passes.time('grass', () => grass.draw(mesh.centre, gs, frame, sky.ambient, sky.cube));
     passes.time('fall', () => fall.draw(frame));
+    if (overlay.on) passes.time('overlay', () => overlay.draw(w, h, w / Math.max(1, canvas.clientWidth)));
     if (through) passes.time('msaa', () => msaa.end(w, h, wet ? veil.target(w, h) : null, wet));
     if (wet) passes.time('veil', () => veil.end(frame));
     passes.done();
@@ -434,6 +437,11 @@ export function createRenderer(
     setRocks(list: import('./rocks.ts').Rock[]) {
       mesh.setRocks(list);
       grass.setStones(list);
+      dirty = true;
+    },
+    /** world-anchored strokes drawn after the scene against its depth (overlay.ts: segments in Terrain's world), or none */
+    setOverlay(segments: Float32Array | null) {
+      overlay.set(segments);
       dirty = true;
     },
     /** draws the sea or not (a read for checks: the water's cost is the frame's with it less the frame's without) */

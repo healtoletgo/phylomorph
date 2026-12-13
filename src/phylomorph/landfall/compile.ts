@@ -36,7 +36,22 @@ export type Sources = {
   river: { x: number; z: number; level: number; half: number; w: number; depth: number }[];
 };
 export type Rock = { x: number; z: number; height: number; width: number; number: number };
-export type World = { config: unknown; stats: string; views: View[]; sources: Sources; rocks: Rock[] };
+export type World = {
+  config: unknown;
+  stats: string;
+  views: View[];
+  sources: Sources;
+  rocks: Rock[];
+  /** the scene's sea level on the eye datum (Terrain's sea is 0) */
+  seaLevel: number;
+};
+
+/** the one place the language's frame becomes Terrain's: x east, y north, h on the eye datum -> x, z (north is -z) and y up from the sea (h - seaLevel; undefined when h is) */
+export const toTerrain = (x: number, y: number, h?: number, seaLevel = 0) => ({
+  x,
+  z: -y,
+  y: h === undefined ? undefined : h - seaLevel,
+});
 
 /** a member's value, or a thrown error carrying the form's path and the language's words */
 function read(F: Forms, f: Form, name: string, path: string): Value {
@@ -438,6 +453,7 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
     config: made.config as Config,
     views: viewsOf(F),
     sources,
+    seaLevel,
     rocks: rocks.map((r) => ({ x: r.x, z: r.z, height: r.height, width: r.width, number: pathNumber(r.path) })),
     stats: `${coast.length} coast places, ${peaks.length} summits, ${controls.length} relief controls, ${rocks.length} rocks, ${course.length} river sections`,
   };
