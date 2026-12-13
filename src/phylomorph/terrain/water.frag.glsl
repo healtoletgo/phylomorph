@@ -192,10 +192,8 @@ void main() {
     depth = mix(depth, max(eta - vA, 0.0), share);
     if (share > 0.5 && eta - vA <= 0.0) discard; // the land stands above the surface here: the edge is the land's own contour, not the water mesh's triangles
   }
-  if (vLvl > 0.05 && winShare < 0.5) { // the river away from the window: its water is the reach's width wide, at its level, as deep as the section says
-    vec4 rv = riverAt(xz);
-    if (rv.y > rv.z) discard;
-    depth = max(rv.w, 0.3);
+  if (uStrip > 0) { // the river's ribbon, away from the window (the window's own water takes over inside it)
+    if (winShare > 0.5) discard;
     simLevel = max(simLevel, vLvl);
   }
   // the wind's roughness

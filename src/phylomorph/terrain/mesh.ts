@@ -492,6 +492,15 @@ export function createMesh(
         for (const [first, count] of runs[i] as [number, number][])
           gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, first * 4);
       });
+      if (rv.n >= 2) {
+        // the river's ribbon (Landfall): its own strip along the course, at each reach's level, meeting the sea at the mouth
+        gl.disableVertexAttribArray(0);
+        gl.vertexAttrib1f(0, 0);
+        gl.uniform1i(uw('uStrip'), 1);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 2 * rv.n);
+        gl.uniform1i(uw('uStrip'), 0);
+        gl.enableVertexAttribArray(0);
+      }
       gl.bindBuffer(gl.ARRAY_BUFFER, null);
       gl.bindVertexArray(null);
     },

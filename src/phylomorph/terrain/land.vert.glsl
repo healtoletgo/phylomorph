@@ -70,22 +70,32 @@ void main() {
   vec2 rel = place(r, footprint, edge);
   float skirt = edge * (0.012 * r + 1.0); // the first and last row hang below the surface, closing the seam with the next band
   vXZ = uOrg + rel;
+  float aHv = aH;
+#ifdef WATER
+  vLvl = 0.0;
+  if (uStrip > 0) { // the river's ribbon: two vertices a section (its two banks), at the reach's level; the surface is flat, the banks are the land's
+    int si = min(gl_VertexID / 2, uRivN - 1);
+    float side = (gl_VertexID & 1) == 0 ? -1.0 : 1.0;
+    vec4 s0 = uRiv[si];
+    vec2 tang = uRiv[min(si + 1, uRivN - 1)].xy - uRiv[max(si - 1, 0)].xy;
+    tang = normalize(tang + 1e-6);
+    vec2 xz0 = s0.xy + vec2(-tang.y, tang.x) * side * (s0.w * 1.3 + 3.0);
+    rel = xz0 - uOrg;
+    vXZ = xz0;
+    aHv = uSea - max(uRivD[si], 0.3);
+    vLvl = s0.z;
+  }
+#endif
 #ifdef WATER
   // the sea is the same rings at its level, lowered by the same curve and raised by the long waves near the eye (waves.glsl): the water line moves
   float share, wet;
   float rise = simRise(vXZ, share, wet);
-  float base = mix(waterRise(vXZ, 0.035 * r, uSea - aH), rise, share);
-  // away from the window the river's water stands at its sections' levels: where the land is above the sea, the nearest reach's level (the fragment keeps only what lies within the river's width)
-  float lift = 0.0;
-  if (uRivN >= 2 && aH > uSea) lift = riverAt(vXZ).x;
-  lift *= 1.0 - share;
-  vLvl = lift;
-  float h = uSea + (lift > 0.05 ? mix(base, lift, 1.0) : base);
+  float h = uSea + (uStrip > 0 ? vLvl : mix(waterRise(vXZ, 0.035 * r, uSea - aHv), rise, share));
   // (a dry texel keeps the level its water rests at, so the surface runs on under the bank as one smooth surface; the water's edge is cut per fragment, by the land: water.frag.glsl)
 #else
   float h = aH;
 #endif
-  vA = aH - uSea;
+  vA = aHv - uSea;
   vec2 q = rel + (uOrg - uEyeXZ); // metres from the eye, across
   vec3 p = vec3(q.x, h - curve(length(q)) - skirt - uEyeY, q.y);
   vP = p;
