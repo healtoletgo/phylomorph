@@ -35,6 +35,7 @@ export const REGISTRY = {
   'unknown-type': 'A type name the language does not have.',
   'unbound-input': 'A required input that has no value.',
   cycle: 'Members that depend on each other in a loop.',
+  'level-rises': 'A river section whose level is above the section upstream of it: the river would run uphill.',
   'not-a-point': 'A value that must be a single point and is not.',
 } as const;
 

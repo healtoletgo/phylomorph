@@ -1,6 +1,6 @@
 // The ONE table of native prototypes. The checker, the Forms pane and compile.ts all read it:
 // each prototype declares typed inputs (with defaults) and outputs, and which parts it accepts.
-import { fail } from './diagnostics.ts';
+import { diag, fail } from './diagnostics.ts';
 import type { Evaluator, Form } from './eval.ts';
 import { pointOf } from './functions.ts';
 import { q, space, type Value } from './values.ts';
@@ -182,12 +182,29 @@ export const CATALOG: Catalog[] = [
             sections: ev
               .partsOf(f)
               .filter((p) => p.native.name === 'riverSection')
-              .map((p) => ({
-                ...pointPart(ev, p, 'A river course'),
-                width: (ev.input(p, 'width') as { v: number }).v,
-                depth: (ev.input(p, 'depth') as { v: number }).v,
-                valleyHalfWidth: (ev.input(p, 'valleyHalfWidth') as { v: number }).v,
-              })),
+              .map((p, i, all) => {
+                const s = {
+                  ...pointPart(ev, p, 'A river course'),
+                  width: (ev.input(p, 'width') as { v: number }).v,
+                  depth: (ev.input(p, 'depth') as { v: number }).v,
+                  valleyHalfWidth: (ev.input(p, 'valleyHalfWidth') as { v: number }).v,
+                };
+                // a river runs downhill: a level that rises downstream is the author's mistake (reported here, never clamped)
+                const before = i > 0 ? all[i - 1] : undefined;
+                if (before) {
+                  const up = pointPart(ev, before, 'A river course').h;
+                  if (s.h > up)
+                    ev.report(
+                      diag(
+                        'level-rises',
+                        p.span,
+                        `River section "${s.name}" is at ${s.h} m, above the section upstream of it (${up} m): the river would run uphill.`,
+                        'Write a level at or below the one before it; sections run upstream to downstream. A bed may rise (a shallower depth), the level may not.',
+                      ),
+                    );
+                }
+                return s;
+              }),
           }),
       },
     },

@@ -185,3 +185,19 @@ test('diagnostics: records with code, span, message and help', () => {
   assert.ok(bad.diagnostics.some((d) => d.code === 'unknown-input'));
   for (const d of bad.diagnostics) assert.ok(d.code in REGISTRY);
 });
+
+test('level-rises: a river section above the one upstream of it is a diagnostic', () => {
+  const river = (h2: string) =>
+    `let r = riverCourse {
+      part a = riverSection { where = @N/100m/10m; width = 10m; depth = 1m; valleyHalfWidth = 50m }
+      part b = riverSection { where = @N/200m/${h2}; width = 10m; depth = 1m; valleyHalfWidth = 50m }
+    }
+    r`;
+  const up = check(river('20m'));
+  assert.ok(
+    up.diagnostics.some((d) => d.code === 'level-rises'),
+    JSON.stringify(up.diagnostics),
+  );
+  const down = check(river('5m'));
+  assert.ok(!down.diagnostics.some((d) => d.code === 'level-rises'));
+});
