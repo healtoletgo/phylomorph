@@ -46,3 +46,6 @@ export const resolved = (size: number, footprint: number) => {
   const t = Math.min(1, Math.max(0, (footprint / size - 0.5) / 0.5));
   return 1 - t * t * (3 - 2 * t);
 };
+
+/** the footprint of a pixel on the ground, metres, at distance `r` metres from the eye, for a pixel `pxAngle` radians wide (the twin of footprint() in footprint.glsl, which reads it from the screen's own derivatives) */
+export const footprintAt = (r: number, pxAngle: number) => r * pxAngle;

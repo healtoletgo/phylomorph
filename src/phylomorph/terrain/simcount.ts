@@ -1,4 +1,4 @@
-// The water simulation's counting, apart from the GPU (sim.ts): the window, the steps due from a clock, the shape a governor knob gives. Pure, so it is tested alone (tests/terrain-sim.test.ts).
+// The water simulation's counting, apart from the GPU (landfall/water): the window, the steps due from a clock, the shape a governor knob gives. Pure, so it is tested alone (tests/terrain-sim.test.ts).
 
 /** the window: a side in metres (the same at every tier: what the water shows of itself) */
 export const SIM_EXTENT = 256;

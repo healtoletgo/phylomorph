@@ -36,7 +36,7 @@ import { lakes, peak, type Spot } from './places.ts';
 import { bad, fatal, limits, note, problem, problems } from './problems.ts';
 import { resolveRoutes } from './route.ts';
 import { createShade } from './shade.ts';
-import type { SimMaker } from './sim.ts';
+import type { SimMaker } from './simtype.ts';
 import { createSky } from './sky.ts';
 import { WEATHER_PRESETS } from './skystate.ts';
 import { lightAt } from './sun.ts';

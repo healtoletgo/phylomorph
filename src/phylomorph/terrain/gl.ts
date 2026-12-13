@@ -55,6 +55,7 @@ export function build(gl: WebGL2RenderingContext, vs: string, fs: string, name: 
   };
   const prog = made(gl.createProgram(), 'program');
   names.set(prog, name);
+  (prog as WebGLProgram & { label?: string }).label = name; // (scripts/frame-cost.ts groups the GPU's time by it)
   const b: Building = {
     prog,
     vs: sh(gl.VERTEX_SHADER, vs),
@@ -86,15 +87,21 @@ export function waitLinked(gl: WebGL2RenderingContext, b: Building): boolean {
 
 /** the compiler is done: the program's state, and the problem recorded if it failed */
 function finish(gl: WebGL2RenderingContext, b: Building): boolean {
-  const line = (log: string | null) => (log ?? '').split('\n')[0];
+  // the compiler's first message, and the source line it names (an error at 0:751 is no help without the text)
+  const line = (log: string | null, sh?: WebGLShader) => {
+    const first = (log ?? '').split('\n')[0] ?? '';
+    const at = /^ERROR: \d+:(\d+)/.exec(first);
+    const src = sh && at ? gl.getShaderSource(sh)?.split('\n')[Number(at[1]) - 1] : undefined;
+    return src === undefined ? first : `${first} [${src.trim()}]`;
+  };
   if (gl.getProgramParameter(b.prog, gl.LINK_STATUS)) {
     b.state = 'linked';
   } else {
     b.state = 'failed';
     const bad = !gl.getShaderParameter(b.vs, gl.COMPILE_STATUS)
-      ? `shader: ${line(gl.getShaderInfoLog(b.vs))}`
+      ? `shader: ${line(gl.getShaderInfoLog(b.vs), b.vs)}`
       : !gl.getShaderParameter(b.fs, gl.COMPILE_STATUS)
-        ? `shader: ${line(gl.getShaderInfoLog(b.fs))}`
+        ? `shader: ${line(gl.getShaderInfoLog(b.fs), b.fs)}`
         : `program: ${line(gl.getProgramInfoLog(b.prog))}`;
     b.error = `${b.name} ${bad}`;
     problem(b.error);

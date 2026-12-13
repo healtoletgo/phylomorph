@@ -3,10 +3,10 @@
 // The spectrum: a wave of wavelength L carries a slope amplitude A(U) up to the wind's fetch-limited peak, past which it fades (a wind of U m/s has grown waves of about 0.09 U^2 m);
 // short waves are saturated, so every octave carries about the same slope. U is the wind's speed in m/s (the frame's uWind is windCurve of it: U = 33 uWind^1.25), made rougher in the gusts' patches.
 // Each wave is as long as it is resolved: a wave the pixel's footprint cannot see is taken out of the slope and its variance is returned in `lost`, for the roughness of the reflection (Toksvig's idea,
-// analytic here: a sine of slope amplitude s filtered by a box of width f keeps about exp(-20 (f/L)^2) (a wider filter than the box, against aliasing) of it, and the rest of its s^2/2 variance is what the pixel cannot see).
+// analytic here: a sine of slope amplitude s is shown by resolved(L, f), f the footprint along its direction, and the rest of its s^2/2 variance is what the pixel cannot see).
 // The waves run downwind, at the deep-water speed with surface tension (w^2 = g k + 7.4e-5 k^3), crests sharpened (exp(sin - 1), the sine's rms kept) and troughs flattened, their directions spread within about 55 degrees
 // of the wind (within 30 degrees: crossing trains at a wide angle make a lattice of diamonds), none the mirror of another (mirrored pairs interfere into a regular lattice of crests) and their phases unrelated (irrational ratios of length, so nothing repeats). 
-// Near the eye the simulation (sim.ts) makes the three longest waves, which the banks reflect and the current carries: here they are only the water outside its window (`longer` is their share),
+// Near the eye the simulation (landfall/water) makes the three longest waves, which the banks reflect and the current carries: here they are only the water outside its window (`longer` is their share),
 // and the two shorter ones the water makes (0.37 to 0.75 m) are the detail the simulation's texels are too coarse for; the finer three (down to 4 cm) are left to the ripples and to the roughness `lost` tells the reflection.
 const float WL[8] = float[8](6.5000, 3.1700, 1.5500, 0.7550, 0.3680, 0.1800, 0.0876, 0.0427);
 const float WOM[8] = float[8](3.0794, 4.4096, 6.3065, 9.0378, 12.9562, 18.5898, 27.0358, 40.9791);
@@ -47,9 +47,8 @@ vec3 windWaves(vec2 p, float t, float U, vec2 fx, vec2 fy, float longer, out flo
     float s = A / (1.0 + x * x * x) * WT[i]; // short waves carry less slope (the spectrum's tilt: the capillary ripples are gentle)
     float s2 = 0.5 * s * s;
     vec2 d = wd * WC[i].x + wq * WC[i].y;
-    float q = (abs(dot(d, fx)) + abs(dot(d, fy))) / L;
-    float att = exp(-20.0 * q * q);
-    if (i >= nW || att < 0.03) { lost += s2; continue; }
+    float att = resolved(L, abs(dot(d, fx)) + abs(dot(d, fy))); // the share of the wave the footprint along its own direction shows (resolved.glsl)
+    if (i >= nW || att <= 0.0) { lost += s2; continue; }
     lost += s2 * (1.0 - att * att);
     if (i < 3) { att *= longer; if (att <= 0.0) continue; }
     float k = 6.2832 / L;

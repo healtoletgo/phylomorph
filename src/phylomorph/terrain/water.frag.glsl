@@ -4,59 +4,18 @@
 // Changed from the first terrain page: no planar mirror (the cube, plus the stars), haze and lightning as the land (haze.glsl).
 in vec2 vXZ;
 in float vA;
-in float vLvl; // the river's surface above the sea here (0: the sea or the window's)
+in float vLvl; // the river's surface above the sea here (0: the sea)
 in vec3 vP;
 uniform sampler2D uStars; // the sky's stars as drawn this frame, at its target's pixels
 uniform vec4 uStarCam; // that target's camera: yaw, pitch, fov, aspect
 uniform vec4 uMoon; // the moon: its direction in the sky's frame (x east, y up, z north) and how much of its light there is (0 when it is down)
 out vec4 o;
-uniform vec4 uSimWin; // its window: the corner x, z, the side (metres) and the texels a side
 uniform float uVis; // how far you see into the water, m (Secchi); 16 is the clear meadow river below
-uniform float uSimOn; // 1 when there is a simulation
+uniform float uSimOn; // 1 when there is a simulation (its log-polar grid: simpolar.glsl)
 const float MIRROR_SLOPE = 0.4; // the share of the surface's slope that bends the reflection
 const float SIM_GAIN = 1.0; // the simulation's slope as it shows
 uniform sampler2D uMirror; // the land as the water mirrors it (mirror.ts): the view from the eye's image below the sea, premultiplied by the land's cover (alpha 1), at a fraction of the screen's pixels
 uniform vec4 uMirrorOn; // 1 when there is a mirror; its view's scale relative to the screen's; a texel of it in screen pixels
-
-// the simulation's slope at xz: the gradient of a cubic B-spline of its heights (C2 surface, C1 tilt: a bilinear read of per-texel slopes leaves a crease at every texel's edge, which the reflection shows as scales)
-vec2 simSlope(vec2 xz, float texel, int n) {
-  vec2 q = (xz - uSimWin.xy) / texel - 0.5, f = fract(q), f2 = f * f, f3 = f2 * f;
-  ivec2 b = ivec2(floor(q)), hi = ivec2(n - 1);
-  vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0, w1 = (3.0 * f3 - 6.0 * f2 + 4.0) / 6.0, w2 = (-3.0 * f3 + 3.0 * f2 + 3.0 * f + 1.0) / 6.0, w3 = f3 / 6.0;
-  vec2 d0 = -(1.0 - f) * (1.0 - f) * 0.5, d1 = (9.0 * f2 - 12.0 * f) / 6.0, d2 = (-9.0 * f2 + 6.0 * f + 3.0) / 6.0, d3 = f2 * 0.5; // (their derivatives by f)
-  vec2 acc = vec2(0.0);
-  for (int j = 0; j < 4; j++) {
-    float wy = j == 0 ? w0.y : j == 1 ? w1.y : j == 2 ? w2.y : w3.y;
-    float dy = j == 0 ? d0.y : j == 1 ? d1.y : j == 2 ? d2.y : d3.y;
-    for (int i = 0; i < 4; i++) {
-      float wx = i == 0 ? w0.x : i == 1 ? w1.x : i == 2 ? w2.x : w3.x;
-      float dx = i == 0 ? d0.x : i == 1 ? d1.x : i == 2 ? d2.x : d3.x;
-      float h = texelFetch(uSim, clamp(b + ivec2(i - 1, j - 1), ivec2(0), hi), 0).x;
-      acc += h * vec2(dx * wy, wx * dy);
-    }
-  }
-  return acc / texel;
-}
-// the simulation's surface height above the sea at xz (bilinear)
-float simEta(vec2 xz, float texel, int n) {
-  vec2 q = (xz - uSimWin.xy) / texel - 0.5, f = fract(q);
-  ivec2 b = ivec2(floor(q)), hi = ivec2(n - 1);
-  float h00 = texelFetch(uSim, clamp(b, ivec2(0), hi), 0).x, h10 = texelFetch(uSim, clamp(b + ivec2(1, 0), ivec2(0), hi), 0).x;
-  float h01 = texelFetch(uSim, clamp(b + ivec2(0, 1), ivec2(0), hi), 0).x, h11 = texelFetch(uSim, clamp(b + ivec2(1, 1), ivec2(0), hi), 0).x;
-  return mix(mix(h00, h10, f.x), mix(h01, h11, f.x), f.y);
-}
-// the simulation's velocity at xz (m/s): a bilinear read of the faces' velocities, u across the east faces and w across the north faces
-vec2 simVelocity(vec2 xz, float texel, int n) {
-  vec2 pos = (xz - uSimWin.xy) / texel, hi = vec2(n - 1);
-  vec2 qu = pos - vec2(1.0, 0.5), qw = pos - vec2(0.5, 1.0);
-  vec2 bu = floor(qu), fu = qu - bu, bw = floor(qw), fw = qw - bw;
-  ivec2 iu = ivec2(bu), iw = ivec2(bw), mx = ivec2(n - 1);
-  float u00 = texelFetch(uSim, clamp(iu, ivec2(0), mx), 0).y, u10 = texelFetch(uSim, clamp(iu + ivec2(1, 0), ivec2(0), mx), 0).y;
-  float u01 = texelFetch(uSim, clamp(iu + ivec2(0, 1), ivec2(0), mx), 0).y, u11 = texelFetch(uSim, clamp(iu + ivec2(1, 1), ivec2(0), mx), 0).y;
-  float w00 = texelFetch(uSim, clamp(iw, ivec2(0), mx), 0).z, w10 = texelFetch(uSim, clamp(iw + ivec2(1, 0), ivec2(0), mx), 0).z;
-  float w01 = texelFetch(uSim, clamp(iw + ivec2(0, 1), ivec2(0), mx), 0).z, w11 = texelFetch(uSim, clamp(iw + ivec2(1, 1), ivec2(0), mx), 0).z;
-  return vec2(mix(mix(u00, u10, fu.x), mix(u01, u11, fu.x), fu.y), mix(mix(w00, w10, fw.x), mix(w01, w11, fw.x), fw.y));
-}
 
 vec2 waveSlope(vec2 p, vec2 k, float a, float w, float t) { return a * k * cos(dot(k, p) - w * t); }
 float hash21w(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); } // (Hoskins: no lattice in the noise at any distance from the origin)
@@ -90,10 +49,10 @@ vec2 vnoiseGrad(vec2 p) {
 // Capillary ripples: octaves of value noise stretched across the wind, drifting downwind; the slope by differences. Each octave is shown only as far as the pixel's footprint (metres) resolves it,
 // and an octave that is not shown costs nothing (far water makes none of them)
 vec2 gFlow = vec2(0.0); // the water's velocity here, m/s (set in main from the simulation): the ripples are carried along it and drawn out into streaks
-vec2 ripples(vec2 p, float t, vec2 wdir, vec2 wperp, float fpm, float amp, out float lost) {
+vec2 ripples(vec2 p, float t, vec2 wdir, vec2 wperp, float fp, float amp, out float lost) {
   vec2 s = vec2(0.0);
   float size = 0.4;
-  float shown = 1.0 - smoothstep(0.3, 0.9, fpm / size);
+  float shown = resolved(size, fp);
   lost = 0.12 * (1.0 - shown * shown) * amp * amp; // about the octave's slope variance, less what the pixel resolves
   if (shown <= 0.0) return s;
   float fl = length(gFlow), cf = smoothstep(0.15, 0.8, fl);
@@ -118,21 +77,27 @@ vec2 ripples(vec2 p, float t, vec2 wdir, vec2 wperp, float fpm, float amp, out f
 
 // the surface's slope at world place p (m): the simulation's where its window reaches (`sim`, its slope and the share of it that shows: 0 beyond the window, 1 within), the wind's waves (waves.glsl: the
 // longest only beyond the window, the shorter ones everywhere, as far as the pixel resolves them) and the ripples; `lost` is the slope variance the pixel cannot resolve (it roughens the reflection)
-vec2 surf(vec2 p, float t, float dist, vec2 fx, vec2 fy, float fpm, float U, float rippleAmp, vec2 wdir, vec2 wperp, vec2 sim, float wsim, out float lost) {
+vec2 surf(vec2 p, float t, vec2 fx, vec2 fy, float fp, float U, float rippleAmp, vec2 wdir, vec2 wperp, vec2 sim, float wsim, out float lost) {
   const float EYEH = 1.6;
   vec2 wp = p / EYEH, slope = sim * wsim;
   float calm = smoothstep(0.0, 0.12, uWind); // the swell is the wind's: still air, a mirror (rain's drops roughen it below)
-  float sw = 0.4 * (1.0 - smoothstep(200.0, 600.0, dist)) * calm * (1.0 - wsim);
-  if (sw > 0.0) {
-    slope += waveSlope(wp, wdir * 0.157, 0.60 * sw, 0.9802, t);
-    slope += waveSlope(wp, (wdir * 0.94 + wperp * 0.34) * 0.233, 0.30 * sw, 1.1996, t);
-    slope += waveSlope(wp, (wdir * 0.88 - wperp * 0.48) * 0.105, 0.50 * sw, 0.8008, t);
-  }
+  float sw = 0.4 * calm * (1.0 - wsim);
   lost = 0.0;
+  if (sw > 0.0) { // the three swells (wavelengths 64, 43 and 96 m), each as far as the pixel's footprint resolves it: no fixed distance
+    vec2 sd[3] = vec2[3](wdir * 0.157, (wdir * 0.94 + wperp * 0.34) * 0.233, (wdir * 0.88 - wperp * 0.48) * 0.105);
+    float sa[3] = float[3](0.60, 0.30, 0.50), sk[3] = float[3](0.9802, 1.1996, 0.8008);
+    for (int i = 0; i < 3; i++) {
+      float L = 6.2832 * EYEH / length(sd[i]);
+      float att = resolved(L, fp);
+      float a = sa[i] * sw * length(sd[i]);
+      lost += 0.5 * a * a * (1.0 - att * att);
+      if (att > 0.0) slope += waveSlope(wp, sd[i], sa[i] * sw * att, sk[i], t);
+    }
+  }
   if (wsim < 0.999) slope += windWaves(p, t, U, fx, fy, 1.0 - wsim, lost).xy * (1.0 - wsim); // (within the window the ripples are the detail: the waves are not made at all)
-  if (rippleAmp > 0.0 && dist < 160.0) {
+  if (rippleAmp > 0.0) { // each ripple octave is shown as far as the footprint resolves it (inside, `ripples`)
     float rl;
-    slope += ripples(p, t, wdir, wperp, fpm, rippleAmp, rl) * (1.0 - smoothstep(60.0, 160.0, dist));
+    slope += ripples(p, t, wdir, wperp, fp, rippleAmp, rl);
     lost += rl;
   }
   return slope;
@@ -142,24 +107,24 @@ vec2 surf(vec2 p, float t, float dist, vec2 fx, vec2 fy, float fpm, float U, flo
 const mat2 R1 = mat2(0.8, -0.6, 0.6, 0.8), R2 = mat2(0.28, -0.96, 0.96, 0.28), R3 = mat2(-0.6, -0.8, 0.8, -0.6);
 
 // the bed's colour at bp: soil and sand in soft, warped mottling and, in the shallows near the eye, pebbles (cellular, round, each its own tint); no cell edge of a grid shows
-vec3 bedAlbedo(vec2 bp, float depth, float dist, float fpm) {
+vec3 bedAlbedo(vec2 bp, float depth, float fp) {
   vec2 q = bp;
   float soil = vnoiseW(R1 * q * 1.3) * 0.7 + vnoiseW(R2 * q * 4.1 + 9.0) * 0.3; // soft mottling, two octaves (this is drawn under every pixel of the shallows)
   vec3 alb = mix(vec3(0.085, 0.064, 0.045), vec3(0.27, 0.23, 0.18), smoothstep(0.38, 0.72, soil)); // dark silty soil, to pale sand
-  if (uWater > 0.5 && depth < 1.2 && fpm < 0.12 && dist < 20.0) {
-    vec2 pq = R2 * q * 3.0, ip = floor(pq), fp = fract(pq);
+  if (uWater > 0.5 && depth < 1.2 && resolved(0.1, fp) > 0.0) { // (a stone is 10 cm: drawn as far as the footprint resolves it)
+    vec2 pq = R2 * q * 3.0, ip = floor(pq), fc = fract(pq);
     float d1 = 9.0, id = 0.0;
     for (int j = -1; j <= 1; j++)
       for (int i = -1; i <= 1; i++) {
         vec2 c = vec2(float(i), float(j));
         float hx = hash21w(ip + c + 3.7), hy = hash21w(ip + c + 41.3);
-        float d = length(c + 0.1 + 0.8 * vec2(hx, hy) - fp) * (0.8 + 0.5 * hy);
+        float d = length(c + 0.1 + 0.8 * vec2(hx, hy) - fc) * (0.8 + 0.5 * hy);
         if (d < d1) { d1 = d; id = hx * 7.0 + hy; }
       }
-    float rock = (1.0 - smoothstep(0.15, 0.25, d1)) * (1.0 - smoothstep(0.04, 0.12, fpm)); // a stone is 10 cm: not seen past what the pixel can resolve
+    float rock = (1.0 - smoothstep(0.15, 0.25, d1)) * resolved(0.1, fp);
     vec3 pc = mix(vec3(0.20, 0.17, 0.14), vec3(0.34, 0.31, 0.27), fract(id * 3.17)) * (0.8 + 0.4 * fract(id * 7.3));
     pc *= 0.65 + 0.35 * smoothstep(0.0, 0.2, 0.27 - d1); // each stone shaded round, darker at its rim
-    alb = mix(alb, pc, rock * (1.0 - smoothstep(8.0, 20.0, dist)));
+    alb = mix(alb, pc, rock);
   }
   return alb;
 }
@@ -167,12 +132,10 @@ vec3 bedAlbedo(vec2 bp, float depth, float dist, float fpm) {
 void main() {
   vec3 v = normalize(-vP); // toward the eye
   vec3 rd = -v;
-  const float EYEH = 1.6; // the library's unit: the eye's height in metres
-  float dist = length(vP) / EYEH;
   float t = uT;
   vec2 xz = vXZ; // the place on the water
-  vec2 fx = dFdx(xz), fy = dFdy(xz); // the pixel's steps on the water, metres
-  float fpm = length(abs(fx) + abs(fy)); // its footprint, metres
+  vec2 fx = dFdx(xz), fy = dFdy(xz); // the pixel's steps on the water, metres (the waves are judged along their own direction)
+  float fp = footprint(xz); // its footprint, metres (footprint.glsl)
   vec2 wdir = WIND_DIR; // the scene's wind (wind.glsl): the way the clouds drift
   float gust = windGustCoarse(xz, abs(fx) + abs(fy)); // the same gusts the meadow shows as sheen: cat's paws, patches of rougher water running downwind
   vec2 wperp = vec2(-wdir.y, wdir.x);
@@ -180,7 +143,7 @@ void main() {
   float winShare = 0.0; // how much of the simulation's window this pixel is in
   float depth = max(vLvl - vA, 0.0); // how deep the water is here (its level over the land's height under it, from the vertices: vA)
 
-  if (uSimOn > 1.5) {
+  if (uSimOn > 0.5) {
     float share;
     vec4 st = simPolar(xz, share); // the grid: height above the sea, velocity, depth
     gFlow = st.yz;
@@ -188,16 +151,6 @@ void main() {
     simLevel = st.x * share;
     depth = mix(depth, max(st.x - vA, 0.0), share);
     if (share > 0.5 && st.x - vA <= 0.0) discard;
-  } else if (uSimOn > 0.5) {
-    gFlow = simVelocity(xz, uSimWin.z / uSimWin.w, int(uSimWin.w)); // the water's velocity here, from the simulation (it runs round the bends and in eddies)
-    // the depth here is the simulation's surface (above the sea too: a flood) over the land under the pixel
-    vec2 c = (xz - uSimWin.xy) / uSimWin.z;
-    float share = smoothstep(0.02, 0.1, min(min(c.x, 1.0 - c.x), min(c.y, 1.0 - c.y)));
-    float eta = simEta(xz, uSimWin.z / uSimWin.w, int(uSimWin.w));
-    winShare = share;
-    simLevel = eta * share;
-    depth = mix(depth, max(eta - vA, 0.0), share);
-    if (share > 0.5 && eta - vA <= 0.0) discard; // the land stands above the surface here: the edge is the land's own contour, not the water mesh's triangles
   }
   simLevel = max(simLevel, vLvl); // a river stands above the sea's plane, where the mirror is not its image
   if (vLvl > 0.03 && vA >= vLvl && winShare < 0.5) discard; // a river's edge is the land's contour, cut per pixel (the surface runs on under the bank, so its vertices do not sag)
@@ -210,24 +163,16 @@ void main() {
   // the simulation's slope here (its texels are read bilinearly), and how much of it shows: not at the window's edge (the analytic waves take over there), not where a pixel covers several texels (it would shimmer)
   vec2 sim = vec2(0.0);
   float wsim = 0.0, simLost = 0.0;
-  if (uSimOn > 1.5) {
+  if (uSimOn > 0.5) {
     float share, texel = simCell(xz);
     simPolar(xz, share);
     sim = simSlopePolar(xz) * SIM_GAIN;
-    float seen = 1.0 - smoothstep(1.5, 4.0, fpm / texel);
+    float seen = resolved(texel, fp); // the grid's own texel is one more band: shown as far as it is resolved (the pixel is not wider than it)
     wsim = 0.5 * share * seen; // (half: the wind's chop, which the grid does not make, stays on the water)
     simLost = 0.5 * dot(sim, sim) * share * (1.0 - seen);
-  } else if (uSimOn > 0.5) {
-    float side = uSimWin.z, n = uSimWin.w, texel = side / n;
-    sim = simSlope(xz, texel, int(n)) * SIM_GAIN;
-    vec2 c = (xz - uSimWin.xy) / side;
-    float inside = smoothstep(0.03, 0.2, min(min(c.x, 1.0 - c.x), min(c.y, 1.0 - c.y)));
-    float seen = 1.0 - smoothstep(1.5, 4.0, fpm / texel);
-    wsim = inside * seen;
-    simLost = 0.5 * dot(sim, sim) * inside * (1.0 - seen); // what the pixel cannot make out of the simulation's ripples is roughness
   }
   float lost;
-  vec2 slope = surf(xz, t, dist, fx, fy, fpm, U, rippleAmp, wdir, wperp, sim, wsim, lost);
+  vec2 slope = surf(xz, t, fx, fy, fp, U, rippleAmp, wdir, wperp, sim, wsim, lost);
   lost += simLost;
 
   vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
@@ -293,12 +238,12 @@ void main() {
     vec2 bent = slope * depth * 0.4;
     bent *= min(1.0, 0.08 * depth / max(length(bent), 1e-4)); // never a long way: a steep ripple would tear the bed
     vec2 bp = xz + bent - v.xz / max(v.y, 0.15) * depth * 0.75; // where the bed is seen: through a surface bent by the ripples, along the slant of the view
-    vec3 alb = bedAlbedo(bp, depth, dist, fpm);
+    vec3 alb = bedAlbedo(bp, depth, fp);
     float caustic = 1.0;
-    if (depth < 1.5 && dist < 25.0) { // the light's net on the bed, in the shallows, drifting
+    if (depth < 1.5 && resolved(0.4, fp) > 0.0) { // the light's net on the bed, in the shallows, drifting (a net's mesh is a few tens of centimetres: shown as far as the footprint resolves it)
       vec2 cd = vec2(t * 0.35, -t * 0.2);
       float cc = vnoiseW(R1 * bp * 2.3 + cd) * 1.6;
-      caustic = mix(1.0, 0.55 + 1.1 * cc * cc, (1.0 - smoothstep(0.6, 1.5, depth)) * (1.0 - smoothstep(10.0, 25.0, dist)));
+      caustic = mix(1.0, 0.55 + 1.1 * cc * cc, (1.0 - smoothstep(0.6, 1.5, depth)) * resolved(0.4, fp));
     }
     vec3 bedLit = alb * (eSun * caustic + skyAmb * 0.9);
     float cr = sqrt(max(1.0 - (1.0 - cosT * cosT) / 1.78, 0.05)); // the refracted ray's cosine (water's index 1.33)

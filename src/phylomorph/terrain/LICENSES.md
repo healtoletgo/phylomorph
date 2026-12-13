@@ -24,7 +24,7 @@ deep water, and its whitecaps (Monahan's coverage, the foam field), from `src/sh
 (clouds included), waves stand at world positions, rain roughens the chop, the sun/moon glitter comes from our key light; no cloud shadows,
 fog bend or polarizer.
 
-## the water's surface simulation (sim.ts, sim.step.glsl)
+## the water's surface simulation (Terrain's sim.ts and sim.step.glsl, deleted 2026-12-13; Landfall's water/step.glsl is its own)
 
 Nothing of Evan Wallace's WebGL Water (https://github.com/evanw/webgl-water, MIT, (c) 2011) remains in the step: the earlier heightfield wave equation was ported from it, and the shallow-water flow (sim.step.glsl) replaced it, written from the idea of Chentanez and Muller 2010. Kept from the earlier work: the window that follows the view and the raised-cosine drops.
 (https://github.com/evanw/webgl-water, `water.js`), (c) 2011 Evan Wallace, "Released under the MIT license" (the licence is stated in that file's header; the repository has no separate LICENSE file). Changed: the

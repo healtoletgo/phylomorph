@@ -1,6 +1,7 @@
 // The land's mesh: log-polar rings round the eye out to a fixed radius, the angular density halving in bands as the rings widen.
 // Nothing is stored per vertex: the vertex shader places each from its index and reads its height from the level stack.
 
+import footprint from './footprint.glsl';
 import { FRAME_GLSL, type Frame, frameBlock, R_MAX } from './frame.ts';
 import { locations, program } from './gl.ts';
 import hat from './hat.glsl';
@@ -17,8 +18,8 @@ import resolved from './resolved.glsl';
 import { createRocks, type Rock } from './rocks.ts';
 import { coursesOf } from './route.ts';
 import { FAR_FROM, shadeRes } from './shade.ts';
-import { createSim, SIM_UNIT, type SimMaker } from './sim.ts';
 import simPolar from './simpolar.glsl';
+import { dryWater, SIM_UNIT, type SimMaker } from './simtype.ts';
 import { basics, noise, stars } from './sky/shader.ts';
 import { SHADOW_UNIT } from './sky/shadow.ts';
 import waterFrag from './water.frag.glsl';
@@ -99,7 +100,7 @@ export function createMesh(
   shade: WebGLTexture[],
   far: WebGLTexture,
   material: WebGLTexture,
-  makeSim: SimMaker = createSim,
+  makeSim: SimMaker = dryWater,
 ) {
   const bands: Band[] = [];
   const idx: number[] = [];
@@ -129,13 +130,23 @@ export function createMesh(
   const prog = program(
     gl,
     header({ stage: 'vertex' }) + hat + vert,
-    header({ stage: 'fragment' }) + haze + resolved + wind + meadow + frag,
+    header({ stage: 'fragment' }) + haze + resolved + footprint + wind + meadow + frag,
     'land',
   );
   const wprog = program(
     gl,
-    header({ stage: 'vertex', water: true }) + hat + wind + waves + simPolar + vert,
-    header({ stage: 'fragment', water: true }) + haze + basics + noise + stars + wind + waves + simPolar + waterFrag,
+    header({ stage: 'vertex', water: true }) + hat + resolved + wind + waves + simPolar + vert,
+    header({ stage: 'fragment', water: true }) +
+      haze +
+      resolved +
+      footprint +
+      basics +
+      noise +
+      stars +
+      wind +
+      waves +
+      simPolar +
+      waterFrag,
     'water',
   );
   const uw = locations(gl, wprog);
@@ -262,7 +273,7 @@ export function createMesh(
     gl.uniform1f(at('uIL'), b.il);
     gl.uniform1f(at('uRs'), b.rs);
     gl.uniform1f(at('uQ'), b.q);
-    gl.uniform1f(at('uFpk'), (2 * Math.PI) / b.n);
+    gl.uniform1f(at('uRingCell'), (2 * Math.PI) / b.n);
   };
   // what never changes after the link is set once: the sampler units, the ring radius and the log depth's constant
   const UNITS = LEVELS.map((_, k) => k);
@@ -394,8 +405,8 @@ export function createMesh(
     simulate(t: number, knob: number, focus: [number, number]) {
       sim.advance(t, centre, knob, focus);
     },
-    /** the simulation's window and steps, for the checks */
-    sim: () => ({ ok: sim.ok, window: sim.window(), steps: sim.steps, ...sim.stats() }),
+    /** the simulation's steps, for the checks */
+    sim: () => ({ ok: sim.ok, steps: sim.steps, ...sim.stats() }),
     /** draws the baked land into the bound target, as the frame sees it: the caller picks the target and lays the sea, the blades, rain and veil after */
     drawLand(f: Frame, skyTex: SkyTextures, intoMirror = false) {
       gl.disable(gl.BLEND); // the pass sets its own state in full: the sky before it leaves none of ours
@@ -486,17 +497,12 @@ export function createMesh(
         gl.activeTexture(gl.TEXTURE0 + MIRROR_UNIT);
         gl.bindTexture(gl.TEXTURE_2D, mirrorTex);
       }
-      const win = sim.window();
       const pol = sim.polar();
-      gl.uniform1f(uw('uSimOn'), pol ? 2 : win ? 1 : 0);
+      gl.uniform1f(uw('uSimOn'), pol ? 1 : 0);
       if (pol) {
         gl.activeTexture(gl.TEXTURE0 + SIM_UNIT);
         gl.bindTexture(gl.TEXTURE_2D, sim.texture);
         gl.uniform4fv(uw('uSimPol'), pol);
-      } else if (win) {
-        gl.activeTexture(gl.TEXTURE0 + SIM_UNIT);
-        gl.bindTexture(gl.TEXTURE_2D, sim.texture);
-        gl.uniform4fv(uw('uSimWin'), win);
       }
       gl.uniformMatrix3fv(uw('u_toEq'), false, skyTex.horizon); // the sky's turn: the water's stars and band in the celestial frame
       gl.activeTexture(gl.TEXTURE0);

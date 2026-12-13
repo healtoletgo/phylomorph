@@ -1,5 +1,5 @@
 // The water simulation read in its log-polar grid (landfall/water: 512 columns round the eye, 256 rows out, from uSimPol.z metres to e^uSimPol.w times that), bilinear on the cells: (height above the sea, velocity x, z, depth).
-// Read when uSimOn is 2 (the grid; 1 is Terrain's own square window).
+// Read when uSimOn is 1.
 uniform highp sampler2D uSim;
 uniform vec4 uSimPol; // the grid's centre x, z; its inner radius; ln(outer / inner)
 const float SP_TAU = 6.2831853;

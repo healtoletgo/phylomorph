@@ -1,5 +1,5 @@
 // The land's height at a world place, from the level stack: the finest level that covers it and is no finer than the footprint. The levels are centred on uOrg (under the eye, or from Above where it looks).
-// Read where the heights are baked (the mesh's vertices: land.vert.glsl) and where the water's simulation reads the land (sim.terrain.glsl).
+// Read where the heights are baked (the mesh's vertices: land.vert.glsl) and where the water's simulation reads the land (landfall/water/ground.glsl).
 uniform vec2 uOrg; // the levels' centre
 #ifdef BAKE
 float tap(int k, vec2 xz) { // bilinear on texel centres

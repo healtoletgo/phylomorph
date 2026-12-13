@@ -1,6 +1,7 @@
 // Where the frame time goes (Land study). Drives headless Chrome with the GPU on, loads land.html, sweeps the sun slider, and reports
 // load-to-first-frame, CPU ms per frame, and GPU ms per frame total and by part, at 1280x720 and at a phone's 390x844 at dpr 3.
-//   npm run cost [-- --quick] [--frames 48] [--shaders] [--page land.html] [--timeout 120000]
+//   npm run cost [-- --quick] [--frames 48] [--timeout 120000]          Landfall (landfall/index.html), desktop and phone: GPU ms per frame, total and by program
+//   npm run cost -- --page land.html [--shaders]                         the old Land study (abandoned): the rest of this header is about it
 // Steady by construction: one load per size, WARM frames dropped, then the median and p10-p90 of per-frame GPU ms over a fixed set of sun
 // positions. Part differences run base and variant interleaved (A B A B ...) and report the median difference with its spread; a spread
 // that spans zero is noise. --quick: totals only. --shaders: add the shader-edit rows (a reload each, so slower and not interleaved).
@@ -27,7 +28,9 @@ const flag = (n: string, d: string): string => {
   const i = args.indexOf(`--${n}`);
   return i >= 0 ? (args[i + 1] ?? d) : d;
 };
-const page = flag('page', 'land.html');
+const pageFlag = flag('page', '');
+const landfall = pageFlag === '';
+const page = landfall ? 'landfall/index.html' : pageFlag;
 const quick = args.includes('--quick');
 const frames = Number(flag('frames', quick ? '32' : '48')); // timed frames per measure: the sun cycles through 8 fixed positions
 const WARM = 8; // frames dropped first: shaders compile, textures bake
@@ -40,7 +43,7 @@ const fail = (m: string): never => {
   process.exit(1);
 };
 if (!CHROME) fail('no Chrome (set CHROME to its path)');
-if (!existsSync(join(DOCS, 'terrain/main.js')))
+if (!existsSync(join(DOCS, landfall ? 'landfall/main.js' : 'terrain/main.js')))
   fail('the pages are not built (docs/phylomorph/*.html are generated): run npm run build first');
 
 // runs in the page before anything else
@@ -127,6 +130,8 @@ const INJECT = `(() => {
       } else if (W.kind === 'zoom' || W.kind === 'ozoom') {
         // a zoom: wheel in and out by turns
         c.dispatchEvent(new WheelEvent('wheel', { deltaY: i % 16 < 8 ? -40 : 40, bubbles: true, cancelable: true }));
+      } else if (W.kind === 'idle') {
+        // Landfall: the page draws every frame by itself (the water moves); nothing is driven
       } else {
         window.land.setSun((i % 8) / 8);
       }
@@ -206,6 +211,7 @@ type R = {
   by: Record<string, number>;
   drawsPerFrame: number;
   bad: boolean;
+  frames: number;
 };
 try {
   let url = '';
@@ -267,7 +273,10 @@ try {
     let ready = false;
     for (let i = 0; i < 200 && !ready; i++) {
       await sleep(100);
-      ready = (await ev('!!(window.__cost && window.__cost.first && document.getElementById("land-view"))')) === true;
+      ready =
+        (await ev(
+          `!!(window.__cost && window.__cost.first${landfall ? '' : ' && document.getElementById("land-view")'})`,
+        )) === true;
     }
     if (!ready) fail(`${label}: no frame drawn`);
     const first = Math.round(Number(await ev('window.__cost.first')));
@@ -278,6 +287,33 @@ try {
       (await ev(`window.__cost.sweep(${n}, ${withQueries}).then(JSON.stringify)`).then((s) =>
         JSON.parse(String(s)),
       )) as R;
+    if (landfall) {
+      // Landfall draws on its own: wait for its first draw, say loudly when there is none, then time its frames as they come
+      await ev('window.__cost.kind="idle"');
+      await run(WARM, false);
+      await run(WARM, true);
+      const hasT = (await ev('!!window.__cost.ext')) === true;
+      if (!hasT) fail(`${label}: no EXT_disjoint_timer_query_webgl2 here`);
+      gpu = String(await ev('window.__cost.renderer'));
+      const k = await run(Math.min(frames, 32), true);
+      if (k.frames === 0) fail(`${label}: Landfall drew no frame while measured`);
+      out.push(
+        `\nLandfall ${label}: load to first draw ${first} ms; ${k.frames} frames timed${k.bad ? ' (disjoint, unreliable)' : ''}`,
+      );
+      // (one query round the whole frame is not possible: the page's own passes (passes.ts) hold the one TIME_ELAPSED query; so this is the sum of one query per draw, which on a tiled GPU reads a little high)
+      const total = Object.values(k.by).reduce((x, y) => x + y, 0);
+      out.push(`  GPU per frame (sum of per-draw queries): ${total.toFixed(2)} ms`);
+      out.push(
+        `  CPU per frame ${k.cpu.toFixed(2)} ms; draws ${k.drawsPerFrame.toFixed(0)}; by program ms/frame: ${Object.entries(
+          k.by,
+        )
+          .sort((x, y) => y[1] - x[1])
+          .slice(0, 7)
+          .map(([n, v]) => `${n} ${v.toFixed(2)}`)
+          .join(', ')}`,
+      );
+      continue;
+    }
     await run(WARM);
     await run(WARM, true);
     const base = await run(16);

@@ -1,4 +1,4 @@
-// The water simulation's counting (sim.ts): the steps due from a clock, the window's lattice, the shape a governor knob gives. The GPU part is checked by the page's smoke and the pictures.
+// The water simulation's counting (simcount.ts): the steps due from a clock, the window's lattice, the shape a governor knob gives. The GPU part is checked by the page's smoke and the pictures.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { MAX_CATCH_UP, SIM_EXTENT, simShape, stepsDue, windowAt } from '../src/phylomorph/terrain/simcount.ts';

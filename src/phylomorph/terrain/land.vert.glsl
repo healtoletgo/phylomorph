@@ -1,19 +1,19 @@
 // The land's vertices, placed from gl_VertexID (log-polar rings round the eye; the levels are centred on the eye too).
 // BAKE (once per world, into a transform feedback buffer): each vertex's height, read from the level stack by Hat. DRAW (each frame): only places and projects them.
 uniform int uN, uNb; // this band: segments round, rings
-uniform float uIL, uRs, uQ, uRmax, uFpk; // ring radius: i below uIL, else uRs * uQ^(i-uIL); uFpk: footprint per metre of distance
+uniform float uIL, uRs, uQ, uRmax, uRingCell; // ring radius: i below uIL, else uRs * uQ^(i-uIL); uRingCell: the ring's cell, metres, per metre of distance (the mesh's own, not the pixel's)
 
 const float R_EARTH = 6371000.0;
 float curve(float d) { return d * d / (2.0 * R_EARTH); } // how far the ground has fallen away at distance d
 
-// the vertex's ring and place: rel is metres from the eye, footprint the footprint there, edge 1 on the first and last row
-vec2 place(out float r, out float footprint, out float edge) {
+// the vertex's ring and place: rel is metres from the eye, cell the cell there, edge 1 on the first and last row
+vec2 place(out float r, out float cell, out float edge) {
   int ri = gl_VertexID / uN;
   int j = gl_VertexID - ri * uN;
   float fi = float(clamp(ri - 1, 0, uNb));
   r = min(fi < uIL ? fi : uRs * pow(uQ, fi - uIL), uRmax);
   float a = 6.2831853 * float(j) / float(uN);
-  footprint = uFpk * r;
+  cell = uRingCell * r;
   edge = (ri == 0 || ri == uNb + 2) ? 1.0 : 0.0;
   return r * vec2(cos(a), sin(a));
 }
@@ -24,12 +24,12 @@ out float bW; // the water's level above the sea (0 over the sea)
 
 #ifndef NOMAIN
 void main() {
-  float r, footprint, edge;
-  vec2 rel = place(r, footprint, edge);
+  float r, cell, edge;
+  vec2 rel = place(r, cell, edge);
   vec2 xz = uOrg + rel;
-  float h = Hat(xz, footprint);
+  float h = Hat(xz, cell);
   bH = h;
-  bW = Wat(xz, footprint);
+  bW = Wat(xz, cell);
   gl_Position = vec4(0.0);
 }
 #endif
@@ -44,7 +44,6 @@ out vec3 vP; // metres from the eye
 out float vLvl; // the water's level above the sea here (the levels' water channel), away from the simulation's window: 0 over the sea, the river's level in its bed
 #endif
 #ifdef WATER
-uniform vec4 uSimWin; // its window: the corner x, z, the side (metres) and the texels a side
 uniform float uSimOn;
 const float SIM_RISE = 1.0; // the simulation's height as the water's surface shows it (metres a metre)
 // the simulated surface's height above the sea at xz (bilinear), the water's depth there, and the share of it that shows (0 beyond the window, 1 within): the water is wherever the simulation has depth, above the sea
@@ -53,28 +52,15 @@ float simRise(vec2 xz, out float share, out float depth) {
   share = 0.0;
   depth = 0.0;
   if (uSimOn < 0.5) return 0.0;
-  if (uSimOn > 1.5) {
-    vec4 s = simPolar(xz, share);
-    depth = s.w;
-    return s.x * SIM_RISE;
-  }
-  float side = uSimWin.z, n = uSimWin.w, texel = side / n;
-  vec2 q = (xz - uSimWin.xy) / texel - 0.5, f = fract(q);
-  ivec2 b = ivec2(floor(q)), hi = ivec2(int(n) - 1);
-  float h00 = texelFetch(uSim, clamp(b, ivec2(0), hi), 0).x, h10 = texelFetch(uSim, clamp(b + ivec2(1, 0), ivec2(0), hi), 0).x;
-  float h01 = texelFetch(uSim, clamp(b + ivec2(0, 1), ivec2(0), hi), 0).x, h11 = texelFetch(uSim, clamp(b + ivec2(1, 1), ivec2(0), hi), 0).x;
-  float d00 = texelFetch(uSim, clamp(b, ivec2(0), hi), 0).w, d10 = texelFetch(uSim, clamp(b + ivec2(1, 0), ivec2(0), hi), 0).w;
-  float d01 = texelFetch(uSim, clamp(b + ivec2(0, 1), ivec2(0), hi), 0).w, d11 = texelFetch(uSim, clamp(b + ivec2(1, 1), ivec2(0), hi), 0).w;
-  vec2 c = (xz - uSimWin.xy) / side;
-  share = smoothstep(0.02, 0.1, min(min(c.x, 1.0 - c.x), min(c.y, 1.0 - c.y)));
-  depth = mix(mix(d00, d10, f.x), mix(d01, d11, f.x), f.y);
-  return mix(mix(h00, h10, f.x), mix(h01, h11, f.x), f.y) * SIM_RISE;
+  vec4 s = simPolar(xz, share);
+  depth = s.w;
+  return s.x * SIM_RISE;
 }
 #endif
 
 void main() {
-  float r, footprint, edge;
-  vec2 rel = place(r, footprint, edge);
+  float r, cell, edge;
+  vec2 rel = place(r, cell, edge);
   float skirt = edge * (0.012 * r + 1.0); // the first and last row hang below the surface, closing the seam with the next band
   vXZ = uOrg + rel;
   float aHv = aH;

@@ -1,13 +1,13 @@
 // The one water for Landfall: a shallow-water simulation (the pipe model, step.glsl) on a log-polar grid about the eye, 512 columns round by 256 rows out, from RMIN to the horizon (the rings' outer radius), in place of iWave's window and
 // the analytic far waves' movement. The eye never moves (a new place rebuilds the world), so the grid is fixed to it and made once per place. The ground (the land's height and the `level` the water rests at, from the levels' `water`
 // channel) is baked into the grid's cells once; the state is `depth` and the fluxes between cells; the surface the rings and the water's shading read is the output texture (height above the sea, velocity, depth) at `SIM_UNIT`.
-// It stands where `terrain/sim.ts` stands (the mesh asks it the same things). Sources: the river's inflow at its head, the sea held at its level at the horizon with a long swell driven there, rapids stirred, calm damped, rocks walls.
+// It is what the mesh asks of a simulation (terrain/simtype.ts). Sources: the river's inflow at its head, the sea held at its level at the horizon with a long swell driven there, rapids stirred, calm damped, rocks walls.
 
 import { frameBlock, R_MAX } from '../../terrain/frame.ts';
 import { FULLSCREEN, locations, program } from '../../terrain/gl.ts';
 import { note, problem } from '../../terrain/problems.ts';
-import { SIM_UNIT, type Sim } from '../../terrain/sim.ts';
 import { stepsDue } from '../../terrain/simcount.ts';
+import { SIM_UNIT, type Sim } from '../../terrain/simtype.ts';
 import type { Sources } from '../compile.ts';
 import groundFrag from './ground.glsl';
 import stepFrag from './step.glsl';
@@ -235,9 +235,6 @@ export function createWater() {
       /** the river's highest level in the scene: the water stands that far above the sea */
       get top() {
         return Math.max(0, ...sources.river.map((c) => c.level), SWELL.amp);
-      },
-      window() {
-        return null;
       },
       /** the grid: the eye's x, z, the inner radius, ln(outer/inner) */
       polar() {
