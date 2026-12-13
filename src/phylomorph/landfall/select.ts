@@ -19,8 +19,8 @@ export function dim(s: SpaceNode): number {
     case 'course':
     case 'riverCourse':
       return 1;
-    case 'ellipticColumn':
-      return 3;
+    case 'ellipticColumn': // vertical and with no elevation range of its own: its footprint
+      return 2;
     case 'union':
       return Math.max(0, ...s.parts.map(dim));
     case 'intersect':
@@ -69,8 +69,6 @@ type Prim =
       fence: boolean;
       /** the line's own heights (Terrain's y, one a point), when its Space has them: it is drawn there, not on the ground */
       ys?: number[] | undefined;
-      /** a cage: the metres its upper contour stands above its lower, with vertical edges between */
-      cage?: number | undefined;
     };
 
 const RAD = Math.PI / 180;
@@ -84,7 +82,7 @@ function primitives(s: SpaceNode, ctx: Ctx, unsupported: Set<string>): Prim[] {
     const t = ctx.toTerrain(d * Math.sin(b * RAD), d * Math.cos(b * RAD));
     return [t.x, t.z];
   };
-  const walk = (n: SpaceNode, k0?: number) => {
+  const walk = (n: SpaceNode) => {
     switch (n.kind) {
       case 'polar': {
         const k = dim(n);
@@ -136,7 +134,7 @@ function primitives(s: SpaceNode, ctx: Ctx, unsupported: Set<string>): Prim[] {
         const k = dim(n);
         const shapes = n.parts.filter((x) => dim(x) === k || x.kind === 'ellipticColumn');
         const drawn = shapes.filter((x) => !['surface', 'channel', 'meanSurface'].includes(x.kind));
-        for (const p of drawn.length ? drawn : shapes) walk(p, k);
+        for (const p of drawn.length ? drawn : shapes) walk(p);
         break;
       }
       case 'expand':
@@ -147,7 +145,7 @@ function primitives(s: SpaceNode, ctx: Ctx, unsupported: Set<string>): Prim[] {
         no('a filter (its edge on the ground)');
         break;
       case 'ellipticColumn': {
-        // a column is vertical and unbounded: it is drawn from the ground up to a height of its own size, the cage of its extent (a fence of its footprint when it only narrows a surface)
+        // a column has no elevation range, so it is its footprint, a fence
         const c = n.center.kind === 'polar' && dim(n.center) === 0 ? n.center : undefined;
         if (!c?.bearing || !c.distance) {
           no('an elliptic column whose centre is not a place');
@@ -164,8 +162,7 @@ function primitives(s: SpaceNode, ctx: Ctx, unsupported: Set<string>): Prim[] {
           kind: 'line',
           pts,
           closed: true,
-          fence: k0 !== undefined && k0 < 3,
-          cage: k0 === undefined || k0 >= 3 ? Math.min(60, Math.max(6, Math.max(n.rx, n.ry))) : undefined,
+          fence: true,
         });
         break;
       }
@@ -220,14 +217,6 @@ function arc(from: number, to: number, d: number, at: At): [number, number][] {
   const hi = to < from ? to + 360 : to;
   const n = Math.max(2, Math.ceil((hi - from) / 2));
   return Array.from({ length: n + 1 }, (_, i) => at(from + ((hi - from) * i) / n, d));
-}
-
-/** the index of the rendered rock a Space is the place of (an object is outlined, not pinned), by where it stands in Terrain's x, z; -1 when it is none */
-export function rockAt(s: SpaceNode, ctx: Ctx, rocks: { x: number; z: number }[]): number {
-  const ps = primitives(s, ctx, new Set<string>());
-  if (ps.length !== 1 || ps[0]?.kind !== 'point') return -1;
-  const { x, z } = ps[0];
-  return rocks.findIndex((r) => Math.hypot(r.x - x, r.z - z) < 0.01);
 }
 
 // ---- the look at a distance: spacing and height of posts, and how dots run, from the distance from the eye (the eye stays put: only the view turns)
@@ -348,20 +337,14 @@ export function overlayOf(s: SpaceNode, ctx: Ctx): Overlay {
         const rb = [b[0], b[1] + 0.8 * heightAt(Math.hypot(b[0], b[2])), b[2]];
         seg(ra, u, rb, u + du);
       }
-      if (d.prim.cage !== undefined) {
-        const top = d.prim.cage;
-        seg([a[0], a[1] + top, a[2]], u, [b[0], b[1] + top, b[2]], u + du);
-        if (i % Math.max(1, Math.floor((p3.length - 1) / 12)) === 0)
-          seg(a, 0, [a[0], a[1] + top, a[2]], top / dotPitchAt(dist));
-      }
       u += du;
       arcLen += Math.hypot(b[0] - a[0], b[2] - a[2]);
-      if (d.prim.cage === undefined && arcLen >= nextPost) {
+      if (arcLen >= nextPost) {
         post(a[0], a[1], a[2], heightAt(dist), dotPitchAt(dist));
         nextPost += spacingAt(dist);
       }
     }
-    if (!d.prim.closed && d.prim.cage === undefined) {
+    if (!d.prim.closed) {
       const e = p3[p3.length - 1] as [number, number, number];
       post(e[0], e[1], e[2], heightAt(Math.hypot(e[0], e[2])), dotPitchAt(Math.hypot(e[0], e[2])));
     }
