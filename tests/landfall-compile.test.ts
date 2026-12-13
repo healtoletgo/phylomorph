@@ -8,6 +8,16 @@ import { check, type Forms } from '../src/phylomorph/landfall/form/index.ts';
 const source = readFileSync('src/phylomorph/landfall/v8.form', 'utf8');
 const state = { time: 10, date: '2026-06-21', lat: 49 };
 
+// numbers to 9 significant figures: Math's functions differ in the last place between machines (this Mac's ARM and the deploy's x86)
+const round = (v: unknown): unknown =>
+  typeof v === 'number'
+    ? Number(v.toPrecision(9))
+    : Array.isArray(v)
+      ? v.map(round)
+      : v && typeof v === 'object'
+        ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, round(x)]))
+        : v;
+
 test('v8.form compiles to the snapshot', () => {
   const world = compile(check(source).forms as Forms, state);
   const got = JSON.parse(JSON.stringify(world));
@@ -16,5 +26,5 @@ test('v8.form compiles to the snapshot', () => {
     return;
   }
   const want = JSON.parse(readFileSync('tests/landfall-compile-snapshot.json', 'utf8'));
-  assert.deepEqual(got, want);
+  assert.deepEqual(round(got), round(want));
 });
