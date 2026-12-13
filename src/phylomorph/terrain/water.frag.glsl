@@ -176,6 +176,7 @@ void main() {
   vec2 wdir = WIND_DIR; // the scene's wind (wind.glsl): the way the clouds drift
   float gust = windGustCoarse(xz, abs(fx) + abs(fy)); // the same gusts the meadow shows as sheen: cat's paws, patches of rougher water running downwind
   vec2 wperp = vec2(-wdir.y, wdir.x);
+  float simLevel = 0.0; // the surface's height above the sea here (the simulation's: a river stands above it, where the mirror, in the sea's plane, is not its image)
   float depth = max(-vA, 0.0); // how deep the water is here (the land's height under it, from the vertices: vA)
 
   if (uSimOn > 0.5) {
@@ -183,7 +184,9 @@ void main() {
     // the depth here is the simulation's surface (above the sea too: a flood) over the land under the pixel
     vec2 c = (xz - uSimWin.xy) / uSimWin.z;
     float share = smoothstep(0.02, 0.1, min(min(c.x, 1.0 - c.x), min(c.y, 1.0 - c.y)));
-    depth = mix(depth, max(simEta(xz, uSimWin.z / uSimWin.w, int(uSimWin.w)) - vA, 0.0), share);
+    float eta = simEta(xz, uSimWin.z / uSimWin.w, int(uSimWin.w));
+    simLevel = eta * share;
+    depth = mix(depth, max(eta - vA, 0.0), share);
   }
   // the wind's roughness
   float windy = smoothstep(0.0, 0.25, uWind);
@@ -217,7 +220,7 @@ void main() {
   float lod = clamp(log2(max(angSd / 0.01227, 1.0)), 0.0, 4.0); // (a clouds' edge is a few degrees: the mip is the spread's own, never wider)
   vec3 mir = pow(textureLod(uCube, rl, lod).rgb, vec3(2.2)) + stars(rl, max(uPx, angSd));
   float land = 0.0; // how much of the reflection is the land (the mirror's cover): it hides the sky's sun and stars
-  if (uMirrorOn.x > 0.5) {
+  if (uMirrorOn.x > 0.5 && simLevel < 0.3) {
     // the reflected ray as the mirror's camera sees it: the eye's image has the forward and up turned over, the right level
     vec3 fwdM = vec3(uFwd.x, -uFwd.y, uFwd.z), upM = vec3(uUp.x, -uUp.y, uUp.z);
     float wz = dot(r, fwdM);

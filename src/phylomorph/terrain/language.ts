@@ -290,6 +290,7 @@ export const OPS = {
       metres('depth', 'depth (m)', 1, 0.01, 500, 0.01),
       num('level', 'level (m, the water)', 0, -4000, 8000, 0.01),
       metres('valley', 'valley half width (m)', 30, 0.5, 5000, 0.5),
+      metres('bare', 'no grass within (m) of the bed', 0, 0, 100, 0.01),
     ],
   },
   gullies: {

@@ -4,8 +4,8 @@ import { WIDEST } from '../terrain/config.ts';
 import { notice } from '../terrain/notice.ts';
 import { bad, fatal, install, line, log, note, previous, problem, problems } from '../terrain/problems.ts';
 import { createRenderer } from '../terrain/renderer.ts';
-import { createShell } from '../terrain/shell.ts';
-import { el } from '../terrain/ui.ts';
+import { block, createShell, para } from '../terrain/shell.ts';
+import { el, row } from '../terrain/ui.ts';
 import { compile, type View, viewsOf, type World } from './compile.ts';
 import { type CheckResult, check, type Forms, show as showValue } from './form/index.ts';
 import { createIWave } from './iwave/iwave.ts';
@@ -231,6 +231,26 @@ const viewsPane = () => {
 opener('Source', sourcePane);
 opener('Forms', formsPane);
 opener('Views', viewsPane);
+shell.finish({
+  intro: [
+    para(
+      'Phylomorph is a representation of consciousness, within which worlds, bodies, thoughts and other forms arise, transform and dissolve.',
+    ),
+    para('Landfall is the V8 coast written in Form Language 0.2: edit the Source and the world is rebuilt.'),
+  ],
+  licence: [
+    para('Phylomorph is offered under the Peer Production License.'),
+    para(
+      'Grass blades after SimonDev’s Quick_Grass (MIT). The wave field follows iWave (Tessendorf, 2004), rewritten.',
+    ),
+  ],
+  debug: block(
+    'Debug',
+    row('Report', shell.copyBtn),
+    para('Copies the build, the device, the scene and its messages to the clipboard.'),
+  ),
+});
+shell.refresh([]);
 
 // ---- start on the first view, and draw
 const first = views[0];
@@ -267,5 +287,6 @@ w['__views'] = (name: string) => {
 };
 w['__state'] = () => r.state();
 w['__sim'] = () => r.sim();
+w['__iwave'] = (xz: [number, number][]) => iwave.probe(xz);
 w['__problems'] = problems;
 w['__ready'] = 'ready';

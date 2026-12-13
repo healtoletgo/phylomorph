@@ -72,7 +72,7 @@ void main() {
   float share, wet;
   float rise = simRise(vXZ, share, wet);
   float h = uSea + mix(waterRise(vXZ, 0.035 * r, uSea - aH), rise, share);
-  if (share > 0.5 && !(wet > 0.08 && h > aH + 0.03)) h = aH - 0.3; // (within the window: where the simulation has no water the surface hangs under the land; where it has, over it)
+  if (share > 0.5 && !(wet > 0.08 && h > aH + 0.03)) h = min(h, aH - 0.3); // (within the window: where the simulation has no water the surface hangs under the land; where it has, over it)
 #else
   float h = aH;
 #endif

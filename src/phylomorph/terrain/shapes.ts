@@ -42,11 +42,12 @@ export function sectorFactor(
   return smooth(0, Math.max(s.softness, 1e-3), d) * s.height;
 }
 
-/** the height of the ground `h` at (x, z) after a trench along a sampled course (vertices with width, depth and v = [level, valley]): the bed's floor (level minus depth) inside the bed, rising to the ground over the valley's half width; never raises the ground */
+/** the height of the ground `h` at (x, z) after a trench along a sampled course (vertices with width, depth and v = [level, valley]): a round channel (its floor, level minus depth, in the middle, the level at the half width), the ground rising from the level there over the valley half width; never raises the ground */
 export function trenched(verts: readonly Vertex[], h: number, x: number, z: number): number {
   let best = 1e9;
   let hw = 0;
   let floor = 0;
+  let dp = 0;
   let valley = 1;
   for (let i = 1; i < verts.length; i++) {
     const a = verts[i - 1] as Vertex;
@@ -62,10 +63,13 @@ export function trenched(verts: readonly Vertex[], h: number, x: number, z: numb
       const bv = b.v ?? [0, 1];
       best = e;
       hw = 0.5 * (a.w + (b.w - a.w) * t);
-      floor = (av[0] as number) + ((bv[0] as number) - (av[0] as number)) * t - (a.d + (b.d - a.d) * t);
+      dp = a.d + (b.d - a.d) * t;
+      floor = (av[0] as number) + ((bv[0] as number) - (av[0] as number)) * t - dp;
       valley = (av[1] as number) + ((bv[1] as number) - (av[1] as number)) * t;
     }
   }
+  const lv = floor + dp; // the water's level: the bed is a round channel with its water edge at the half width, the bank climbs from the level there to the ground over the valley
+  if (best < hw) return Math.min(h, lv - dp * (1 - (best * best) / Math.max(hw * hw, 1e-6)));
   const s = smooth(hw, Math.max(valley, hw + 1e-3), best);
-  return Math.min(h, floor + (h - floor) * s);
+  return Math.min(h, lv + (h - lv) * s);
 }

@@ -221,14 +221,14 @@ export function createMesh(
       for (const sec of b.sectors) {
         const bx = sec.box;
         let seen = true;
-        if (water && bx && bx.lo > f.sea) seen = false; // the sea is nowhere in a wedge whose lowest vertex is above it
+        if (water && bx && bx.lo > f.sea + sim.top) seen = false; // the sea is nowhere in a wedge whose lowest vertex is above it (and the simulation's water, which stands up to `top` above the sea)
         if (seen && bx) {
           const x0 = bx.x0 + dx;
           const x1 = bx.x1 + dx;
           const z0 = bx.z0 + dz;
           const z1 = bx.z1 + dz;
           const y0 = Math.min(bx.lo, f.sea) - bx.drop - ey;
-          const y1 = Math.max(bx.hi, f.sea) - ey;
+          const y1 = Math.max(bx.hi, f.sea + (water ? sim.top : 0)) - ey;
           for (const [nx, ny, nz] of planes) {
             if (Math.max(nx * x0, nx * x1) + Math.max(ny * y0, ny * y1) + Math.max(nz * z0, nz * z1) < 0) {
               seen = false;

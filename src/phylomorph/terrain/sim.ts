@@ -153,6 +153,8 @@ export function createSim(gl: WebGL2RenderingContext, levels: WebGLTexture[], te
   };
 
   return {
+    /** how far above the sea the simulation's water can stand (m): the sea's own simulation stays at it, to the waves */
+    top: 0,
     /** false: no simulation here (said once); the water draws its analytic waves */
     get ok() {
       return ok;

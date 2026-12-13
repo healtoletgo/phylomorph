@@ -21,6 +21,7 @@ type Target = { tex: WebGLTexture; fbo: WebGLFramebuffer };
 export function createIWave() {
   let sources: Sources = { rapids: [], calm: [], river: [] };
   const rebake: (() => void)[] = [];
+  const probes: ((xz: [number, number][]) => unknown)[] = [];
   const maker = (gl: WebGL2RenderingContext, levels: WebGLTexture[], terrainHead: string): Sim => {
     const head = '#version 300 es\nprecision highp float; precision highp int; precision highp sampler2D;\n';
     const groundProg = program(gl, FULLSCREEN, terrainHead + groundFrag, 'near water ground');
@@ -36,6 +37,24 @@ export function createIWave() {
       levels.map((_, k) => k),
     );
     const vao = gl.createVertexArray();
+    probes.push((xz: [number, number][]) => {
+      if (!ground || !out) return [];
+      const read = (t: Target, x: number, z: number) => {
+        const b = new Float32Array(4);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo);
+        gl.readPixels(
+          Math.floor((x - corner[0]) / texel),
+          Math.floor((z - corner[1]) / texel),
+          1,
+          1,
+          gl.RGBA,
+          gl.FLOAT,
+          b,
+        );
+        return [...b].map((v) => Math.round(v * 1000) / 1000);
+      };
+      return xz.map(([x, z]) => ({ x, z, ground: read(ground as Target, x, z), out: read(out as Target, x, z) }));
+    });
     rebake.push(() => {
       groundDirty = true;
     });
@@ -125,6 +144,10 @@ export function createIWave() {
     return {
       get ok() {
         return ok;
+      },
+      /** the river's highest level in the scene: the water stands that far above the sea */
+      get top() {
+        return Math.max(0, ...sources.river.map((c) => c.level));
       },
       window() {
         return ok && st && ready ? [corner[0], corner[1], EXTENT, n] : null;
@@ -225,6 +248,8 @@ export function createIWave() {
   };
   return {
     maker,
+    /** the ground texel (depth at rest, level above the sea) and the surface texel (surface above the sea, 0, 0, depth) at places, for checks */
+    probe: (xz: [number, number][]) => probes.map((f) => f(xz)),
     setScene(s: Sources) {
       sources = s;
       for (const f of rebake) f();

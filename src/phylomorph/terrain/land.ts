@@ -325,6 +325,7 @@ export function compile(land: Land, texel = 1000 / 1024, pieces = 10): Compiled 
           data.set([c[0] as number, c[1] as number, 0, 0], 4 * (BED_VERTS + i));
         });
       }
+      v[1] = num(valueAt(st, 'bare'), 0, 'trench: bare');
       bedTextures.push({ n, w: BED_VERTS, h: 2, data });
       uniforms.push([`u_${n}`, v]);
       return [`u_${n}`, String(n)];
@@ -682,16 +683,17 @@ export function compile(land: Land, texel = 1000 / 1024, pieces = 10): Compiled 
   int n = int(${u}[0]);
   if (n < 2) return h;
   vec4 a = texelFetch(bd_${n}, ivec2(0, 0), 0), av = texelFetch(bd_${n}, ivec2(0, 1), 0);
-  float best = 1e9, hw = 0.0, flr = 0.0, valley = 1.0;
+  float best = 1e9, hw = 0.0, flr = 0.0, dp = 0.0, valley = 1.0;
   for (int i = 1; i < ${BED_VERTS}; i++) {
     if (i >= n) break;
     vec4 q = texelFetch(bd_${n}, ivec2(i, 0), 0), qv = texelFetch(bd_${n}, ivec2(i, 1), 0);
     vec2 d = q.xy - a.xy, r = xz - a.xy;
     float t = clamp(dot(r, d) / max(dot(d, d), 1e-6), 0.0, 1.0), e = length(r - d * t);
-    if (e < best) { best = e; hw = 0.5 * mix(a.z, q.z, t); flr = mix(av.x, qv.x, t) - mix(a.w, q.w, t); valley = mix(av.y, qv.y, t); }
+    if (e < best) { best = e; hw = 0.5 * mix(a.z, q.z, t); dp = mix(a.w, q.w, t); flr = mix(av.x, qv.x, t) - dp; valley = mix(av.y, qv.y, t); }
     a = q; av = qv;
   }
-  return min(h, mix(flr, h, smoothstep(hw, max(valley, hw + 1e-3), best)));
+${mat ? `  if (xz == gMP && ${u}[1] > 0.0) gMat.z *= smoothstep(hw + ${u}[1], hw + ${u}[1] + 0.1, best);\n` : ''}  float lv = flr + dp; // the water's level; the bed is a round channel, deepest in the middle, its water edge at the half width; the bank climbs from the water's level there to the ground over the valley
+  return min(h, best < hw ? lv - dp * (1.0 - best * best / max(hw * hw, 1e-6)) : mix(lv, h, smoothstep(hw, max(valley, hw + 1e-3), best)));
 }
 `);
         body.push(`h = tr_${n}(xz, h);`);

@@ -6,5 +6,5 @@ void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
   float e = texelFetch(uS, p, 0).r;
   vec4 g = texelFetch(uG, p, 0);
-  o = vec4(g.r > 0.0 ? g.g + e : 0.0, 0.0, 0.0, max(g.r + e, 0.0));
+  o = vec4(g.g + (g.r > 0.0 ? e : 0.0), 0.0, 0.0, max(g.r + e, 0.0)); // a dry texel keeps the level its water rests at (the surface runs on under the bank: the shore is cut per fragment, by the land)
 }

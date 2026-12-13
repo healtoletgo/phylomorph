@@ -4,7 +4,7 @@
 import type { Config } from '../terrain/config.ts';
 import { toConfig } from '../terrain/config.ts';
 import { note } from '../terrain/problems.ts';
-import { type Form, type Forms, pointOf, type Value } from './form/index.ts';
+import { type Expr, type Form, type Forms, pointOf, type Value } from './form/index.ts';
 
 /** the sea lies to the right of the coast's direction (south to north): the order is reversed so it lies west (the sea is the language's west) */
 /** the land falls to sea level over this many metres each side of the coast */
@@ -37,6 +37,22 @@ const num = (v: Value, what: string): number => {
   return v.v;
 };
 const rangeMid = (v: Value, what: string): number => (v.t === 'range' ? (v.lo.v + v.hi.v) / 2 : num(v, what));
+
+/** the lengths a filter's predicate asks `inlandDistance(..) > d` / `wetEdgeDistance(..) > d` (read from its text: a literal length, anything else is an error) */
+function distancesAsked(e: Expr, out: Record<string, number | undefined> = {}): Record<string, number | undefined> {
+  if (e.k === 'binary') {
+    if ((e.op === '>' || e.op === '>=') && e.l.k === 'call' && e.l.fn.k === 'name') {
+      const name = e.l.fn.name;
+      if (name === 'inlandDistance' || name === 'wetEdgeDistance') {
+        if (e.r.k !== 'num') throw new Error(`landfall: the meadow's ${name} limit is not a literal length`);
+        out[name] = e.r.v;
+      }
+    }
+    distancesAsked(e.l, out);
+    distancesAsked(e.r, out);
+  }
+  return out;
+}
 
 export function viewsOf(F: Forms): View[] {
   const w = F.find('world');
@@ -134,12 +150,19 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
   const sources: Sources = {
     rapids: disc('world.river.course.rocky', 5),
     calm: disc('world.river.course.bend', 8),
-    // the river's water: its sections' places, the level its surface stands at (above Terrain's sea) and half its width (the near water fills the trench to this level)
+    // the river's water: its sections' places, the level its surface stands at (above Terrain's sea) and half its width and a margin of the bank over which the surface runs on at that level, under the land (the shore is cut by the land, per fragment)
     river: course.map((c) => {
       const a = (c.angle * Math.PI) / 180;
-      return { x: c.distance * Math.cos(a), z: c.distance * Math.sin(a), level: c.level, half: c.width / 2 + 3 };
+      return { x: c.distance * Math.cos(a), z: c.distance * Math.sin(a), level: c.level, half: c.width / 2 + 12 };
     }),
   };
+
+  // ---- the meadow's grass keeps off the water: its `where` asks inlandDistance(coast) > a and wetEdgeDistance(river) > b, so the grass is taken out of the material within a / b of the coast / the river's edge
+  const meadowForm = F.find('world.meadow');
+  const mw = meadowForm ? read(F, meadowForm, 'where', 'world.meadow') : undefined;
+  const asked = mw?.t === 'space' && mw.s.kind === 'filter' && mw.s.pred.body ? distancesAsked(mw.s.pred.body) : {};
+  const bareCoast = asked['inlandDistance'] ?? 0;
+  const bareRiver = asked['wetEdgeDistance'] ?? 0;
 
   // ---- the ground
   const ground = F.find('world.ground');
@@ -285,7 +308,7 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
       : []),
     ...(course.length >= 2 ? [{ op: 'trench', points: course, width: 10, depth: 1, level: 0, valley: 30 }] : []),
     ...(rockLands.length ? [{ op: 'union', how: 'sum', softness: 0, with: rockLands }] : []),
-    // the ground's material: grass everywhere, rock on steep ground, snow high up
+    // the ground's material: grass everywhere, rock on steep ground, snow high up (then the grass is taken off the water's edges)
     {
       op: 'replace',
       slope: 90,
@@ -310,6 +333,23 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
       how: 'sum',
       with: [[{ op: 'flat', level: 0, material: 'snow' }]],
     },
+    // the water's own margins, last so nothing after them grows grass back: the same courses again (the cut is idempotent) with no grass within `bare` of the bed's edge
+    ...(course.length >= 2 && bareRiver > 0
+      ? [{ op: 'trench', points: course, width: 10, depth: 1, level: 0, valley: 30, bare: bareRiver }]
+      : []),
+    ...(coast.length >= 2 && bareCoast > 0
+      ? [
+          {
+            op: 'trench',
+            points: coast.map((c) => ({ ...c, width: 0.01, depth: 0, level: 0, valley: COAST_BANK })),
+            width: 0.01,
+            depth: 0,
+            level: 0,
+            valley: COAST_BANK,
+            bare: bareCoast,
+          },
+        ]
+      : []),
   ];
 
   // ---- the ocean and the sky
