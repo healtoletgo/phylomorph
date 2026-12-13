@@ -155,11 +155,30 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
   const rc = F.find('world.river.course');
   const rv = rc ? read(F, rc, 'course', 'world.river.course') : undefined;
   const sections = rv?.t === 'space' && rv.s.kind === 'riverCourse' ? rv.s.sections : [];
+  // a river's surface cannot stand above what its banks hold: within the coast's bank band the land falls to the sea, so the level ramps (smoothstep) to 0 by the band's edge, COAST_BANK plus the section's half width from the coast's course
+  const coastPts = anchors.map((a) => ({ x: a.x, y: a.y }));
+  const toCoast = (x: number, y: number) => {
+    let best = Number.POSITIVE_INFINITY;
+    for (let i = 0; i + 1 < coastPts.length; i++) {
+      const a = coastPts[i] as { x: number; y: number };
+      const b = coastPts[i + 1] as { x: number; y: number };
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const l2 = dx * dx + dy * dy;
+      const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / l2)) : 0;
+      best = Math.min(best, Math.hypot(x - (a.x + t * dx), y - (a.y + t * dy)));
+    }
+    return best;
+  };
+  const bankedLevel = (s: { x: number; y: number; h: number; width: number }) => {
+    const u = Math.max(0, Math.min(1, toCoast(s.x, s.y) / (COAST_BANK + s.width / 2)));
+    return round(H(s.h) * u * u * (3 - 2 * u));
+  };
   const reach = sections.map((s) => ({
     ...polarOf(s.x, s.y),
     width: s.width,
     depth: s.depth,
-    level: round(H(s.h)),
+    level: bankedLevel(s),
     radius: s.valleyHalfWidth,
   }));
   // the bed runs on out under the sea, one more place MOUTH_RUNOUT m on along the last reach at the mouth's own width and depth, so the beach the coast leaves at sea level on both sides of the mouth is cut through to the bed and no flat or islet stands in the water
@@ -177,7 +196,12 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
             ),
             width: last.width,
             depth: last.depth,
-            level: round(H(last.h)),
+            level: bankedLevel({
+              x: last.x + ((last.x - prev.x) / run) * MOUTH_RUNOUT,
+              y: last.y + ((last.y - prev.y) / run) * MOUTH_RUNOUT,
+              h: last.h,
+              width: last.width,
+            }),
             radius: last.valleyHalfWidth,
           },
         ]
