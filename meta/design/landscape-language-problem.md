@@ -144,6 +144,10 @@ The result is drawn in the browser at 60 fps on a phone. Every word has a price 
 - **The address stays short;** old addresses still open.
 - **Drawable:** 60 fps on Shawn's iPhone.
 
+## A proposed answer, kept for study
+
+[form-language/](form-language/README.md) holds Form Language 0.2, an outside proposal that writes the whole V8 coastal scene in one nested language, with notes on its contracts. It is not decided; judge it against this page.
+
 ## Not in scope here
 
 - A solution, a kernel or a UI.
