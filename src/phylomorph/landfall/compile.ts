@@ -7,6 +7,10 @@ import { note } from '../terrain/problems.ts';
 import { type Form, type Forms, pointOf, type Value } from './form/index.ts';
 
 /** the sea lies to the right of the coast's direction (south to north): the order is reversed so it lies west (the sea is the language's west) */
+/** the land falls to sea level over this many metres each side of the coast */
+const COAST_BANK = 40;
+/** the sea side's first drop (m), steep: the land that stood there is under the water at once */
+const COAST_LIP = 30;
 const COAST_REVERSED = false as boolean;
 type Step = Record<string, unknown>;
 const angleOf = (bearing: number) => (((bearing + 270) % 360) + 360) % 360;
@@ -16,7 +20,10 @@ const polarOf = (x: number, y: number) => ({
   angle: round(angleOf((Math.atan2(x, y) * 180) / Math.PI), 1e4),
 });
 export type View = { name: string; pan: number; tilt: number; fov: number };
-export type World = { config: unknown; stats: string; views: View[] };
+export type Disc = { x: number; z: number; r: number };
+/** where the near water is stirred (rapids), stilled (calm): discs on Terrain's ground, metres from the eye */
+export type Sources = { rapids: Disc[]; calm: Disc[] };
+export type World = { config: unknown; stats: string; views: View[]; sources: Sources };
 
 /** a member's value, or a thrown error carrying the form's path and the language's words */
 function read(F: Forms, f: Form, name: string, path: string): Value {
@@ -115,6 +122,20 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
     valley: s.valleyHalfWidth,
   }));
 
+  // the near water's sources: the sections the scene's rapids and calm stand at (their `where` is a section's place, grown by a few metres)
+  const disc = (path: string, grow: number): Disc[] => {
+    const f = F.find(path);
+    const p = f ? placeOf({ f, path }) : undefined;
+    const sec = course.find((c) => p && Math.abs(c.distance - p.distance) < 0.5 && Math.abs(c.angle - p.angle) < 0.01);
+    if (!p) return [];
+    const a = (p.angle * Math.PI) / 180;
+    return [{ x: p.distance * Math.cos(a), z: p.distance * Math.sin(a), r: grow + (sec?.width ?? 0) / 2 }];
+  };
+  const sources: Sources = {
+    rapids: disc('world.river.course.rocky', 5),
+    calm: disc('world.river.course.bend', 8),
+  };
+
   // ---- the ground
   const ground = F.find('world.ground');
   const offshoreSlope = ground ? num(read(F, ground, 'offshoreSlope', 'world.ground'), 'offshoreSlope') : 0.075;
@@ -124,18 +145,10 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
     note(`landfall: maxSeaDepth is ${maxSeaDepth} m, the sea step holds ${SEA_MAX} m: used ${SEA_MAX}`);
   const beach = round((Math.atan(offshoreSlope) * 180) / Math.PI, 100);
 
-  // coast pins hold the land at sea level on the coast (the sea step cuts from the coast outward), by anchor, reach a third of its distance
-  const coastPins = coast.map((c) => ({
-    distance: c.distance,
-    angle: c.angle,
-    height: 0,
-    radius: Math.min(1500, Math.max(25, c.distance * 0.3)),
-  }));
   const pins = [
     { distance: 0, angle: 0, height: round(H(groundAtEye)), radius: 12 },
     ...controls.map((c) => ({ distance: c.distance, angle: c.angle, height: round(H(c.h)), radius: 40 })),
     ...peaks.map((a) => ({ distance: a.p.distance, angle: a.p.angle, height: round(H(a.p.h)), radius: 1200 })),
-    ...coastPins,
   ];
 
   // the mountains: Terrain's mountain character (scattered, blurred, curved, gullied, rounded; as the meadow's range) inside the alpine sector, the authored summits then pinned to their heights
@@ -237,6 +250,19 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
         ],
       ],
     },
+    // the land comes down to sea level at the coast (a trench with no bed, 40 m of bank each side; it never raises), BEFORE the pins so a headland's pinned height is still met exactly
+    ...(coast.length >= 2
+      ? [
+          {
+            op: 'trench',
+            points: coast.map((c) => ({ ...c, width: 0.01, depth: 0, level: 0, valley: COAST_BANK })),
+            width: 0.01,
+            depth: 0,
+            level: 0,
+            valley: COAST_BANK,
+          },
+        ]
+      : []),
     { op: 'pin', points: pins, radius: 150 },
     ...(coast.length >= 2
       ? [
@@ -244,7 +270,11 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
             op: 'union',
             how: 'sum',
             softness: 0,
-            with: [[{ op: 'sea', points: coast, depth: Math.min(SEA_MAX, maxSeaDepth), slope: beach }]],
+            with: [
+              // a steep lip first: the sea side of the coast is brought under the water within 20 m, whatever the land there stood at (the beach's cut is measured from the land, and the land stood up to 17 m)
+              [{ op: 'sea', points: coast, depth: COAST_LIP, slope: 60 }],
+              [{ op: 'sea', points: coast, depth: Math.min(SEA_MAX, maxSeaDepth), slope: beach }],
+            ],
           },
         ]
       : []),
@@ -311,6 +341,7 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
   return {
     config: made.config as Config,
     views: viewsOf(F),
+    sources,
     stats: `${coast.length} coast places, ${peaks.length} summits, ${controls.length} relief controls, ${rocks.length} rocks, ${course.length} river sections`,
   };
 }

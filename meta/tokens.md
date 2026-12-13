@@ -214,6 +214,6 @@
 | 2026-12-13 | builder | smoke: profiled land.html startup (field build and shader constants ruled out), nothing committed | 72,811 | 37 calls |
 | 2026-12-13 | builder | Terrain as Landfall's lowering target: levels take a Compiled, places in a texture, steps pin, sector, trench | 164,298 | 44 calls |
 | 2026-12-13 | builder | Landfall stage 1: Form Language 0.2 core (lexer, parser, evaluator, catalog) running v8.form, 7 node tests | 162,056 | 26 calls |
-| 2026-12-13 | builder | Landfall page: the V8 views, a stub reading places from the text, land with grass and mountains through Terrain | n/a | ~40 calls |
 | 2026-12-13 | builder | Landfall page: drawer with Source, Forms, Views, About; first land through Terrain (stubbed reading) | 148,397 | 48 calls |
-| 2026-12-13 | builder | Landfall: language-driven lowering (stub removed), real mountains via Terrain steps; sea and river water unresolved | n/a | ~50 calls |
+| 2026-12-13 | builder | Landfall: language-driven lowering (stub removed), real mountains via Terrain steps; sea and river water unresolved | 145,517 | 68 calls |
+| 2026-12-13 | builder | Landfall sea: measured the coast, lowered the land to sea level at the coast, sea lip | 102,883 | 37 calls |
