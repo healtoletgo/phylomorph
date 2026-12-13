@@ -114,6 +114,14 @@ ${MARK}
 }
 
 // /terrain2/ was the page's address while the first Terrain page lived at /terrain/: a static redirect, keeping #hash and dropping ?query
+/** the older demos are abandoned (Shawn, 2026-12-13): each carries one bar at its top that points at Landfall; `up` is the path from the page to the site's root */
+const retired = (html: string, up: string): string => {
+  const at = html.search(/<body[^>]*>/i);
+  if (at < 0) throw new Error('a retired page has no <body> to put the Landfall bar in');
+  const end = html.indexOf('>', at) + 1;
+  const bar = `<a href="${up}landfall/" style="position:fixed;top:0;left:0;right:0;z-index:2147483647;display:block;padding:6px 12px;font:13px/1.3 system-ui,sans-serif;text-align:center;color:#fff4cc;background:rgba(24,19,11,.88);text-decoration:none;border-bottom:1px solid #ffd478">This demo is retired. The new one is <b>Landfall</b> &rarr;</a>`;
+  return html.slice(0, end) + bar + html.slice(end);
+};
 const REDIRECT = `<!doctype html>
 <html lang="en">
 <head>
@@ -158,7 +166,10 @@ export async function buildPhylomorph(): Promise<string[]> {
       });
       if (result.errors.length || !html.includes(MARK)) throw new Error(`Missing script or script marker for ${key}`);
       const path = join(DOCS, `${key}.html`);
-      const page = html.replace(MARK, () => `<script src="${key}.js?v=${encodeURIComponent(BUILT)}"></script>`);
+      const page = retired(
+        html.replace(MARK, () => `<script src="${key}.js?v=${encodeURIComponent(BUILT)}"></script>`),
+        '',
+      );
       return { key, path, page };
     }),
   );
@@ -185,7 +196,10 @@ export async function buildPhylomorph(): Promise<string[]> {
   if (!terrainHtml.includes(terrainScript)) throw new Error('terrain/index.html has no main.js script tag to stamp');
   writeFileSync(
     join(t2, 'index.html'),
-    terrainHtml.replace(terrainScript, () => `<script src="main.js?v=${encodeURIComponent(BUILT)}"></script>`),
+    retired(
+      terrainHtml.replace(terrainScript, () => `<script src="main.js?v=${encodeURIComponent(BUILT)}"></script>`),
+      '../',
+    ),
   ); // stamped like the other pages: a cached bundle never runs under a new page
   cpSync(join(SRC, 'terrain/moon.bin'), join(t2, 'moon.bin')); // the moon's albedo map, 128 KB, fetched by the page
   cpSync(join(SRC, 'terrain/stars.bin'), join(t2, 'stars.bin')); // the star catalogue: 830 KB, fetched by the page, not in the bundle
@@ -218,9 +232,12 @@ export async function buildPhylomorph(): Promise<string[]> {
     throw new Error('water/index.html has no TERRAIN STYLE marker or no main.js script tag to stamp');
   writeFileSync(
     join(w2, 'index.html'),
-    waterHtml
-      .replace('<!-- TERRAIN STYLE -->', () => terrainHtml.slice(from, to))
-      .replace(terrainScript, () => `<script src="main.js?v=${encodeURIComponent(BUILT)}"></script>`),
+    retired(
+      waterHtml
+        .replace('<!-- TERRAIN STYLE -->', () => terrainHtml.slice(from, to))
+        .replace(terrainScript, () => `<script src="main.js?v=${encodeURIComponent(BUILT)}"></script>`),
+      '../',
+    ),
   );
   writeFileSync(join(w2, 'built.txt'), BUILT);
   // the water lab rewrite, /water2/: its own folder page on Terrain's sheet shell, so its page takes Terrain's theme script and style (one stylesheet for both)
@@ -246,9 +263,12 @@ export async function buildPhylomorph(): Promise<string[]> {
     throw new Error('water2/index.html has no TERRAIN STYLE marker or no main.js script tag to stamp');
   writeFileSync(
     join(wd, 'index.html'),
-    water2Html
-      .replace('<!-- TERRAIN STYLE -->', () => terrainHtml.slice(from, to))
-      .replace(terrainScript, () => `<script src="main.js?v=${encodeURIComponent(BUILT)}"></script>`),
+    retired(
+      water2Html
+        .replace('<!-- TERRAIN STYLE -->', () => terrainHtml.slice(from, to))
+        .replace(terrainScript, () => `<script src="main.js?v=${encodeURIComponent(BUILT)}"></script>`),
+      '../',
+    ),
   );
   writeFileSync(join(wd, 'built.txt'), BUILT);
   // Landfall, /landfall/: the V8 coast in Form Language 0.2, on Terrain's sheet shell, so its page takes Terrain's theme script and style (one stylesheet for both)
@@ -308,7 +328,10 @@ export async function buildPhylomorph(): Promise<string[]> {
   if (!coastalHtml.includes(terrainScript)) throw new Error('coastal/index.html has no main.js script tag to stamp');
   writeFileSync(
     join(cd, 'index.html'),
-    coastalHtml.replace(terrainScript, () => `<script src="main.js?v=${encodeURIComponent(BUILT)}"></script>`),
+    retired(
+      coastalHtml.replace(terrainScript, () => `<script src="main.js?v=${encodeURIComponent(BUILT)}"></script>`),
+      '../',
+    ),
   );
   // the old address, /terrain2/: a redirect to /terrain/ with the hash (the one file the build writes there)
   const old = join(DOCS, 'terrain2');
