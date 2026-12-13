@@ -241,3 +241,6 @@
 | 2026-12-13 | builder | Landfall sea seam: ribbon level cutoff ruled out; cause is river levels above the coast-lowered banks | 78,110 | 36 calls |
 | 2026-12-13 | builder | Form Language: Forms.written provenance (declared position per function), printPolar, edit; Orin's changes | 82,955 | 28 calls |
 | 2026-12-13 | orin | Provenance branch review: merge after changes (declared position, no stand-in name, inherited/via) | 28,180 | 4 calls |
+| 2026-12-13 | builder | Landfall river levels ramp to sea level within the coast's bank band; sea seam gone | 52,149 | 9 calls |
+| 2026-12-13 | builder | Landfall selection S3: move handles and knots on written points, drag writes the source through the textarea (undo), Escape cancels; Orin's changes | 164,923 | 94 calls |
+| 2026-12-13 | orin | Selection S3 branch review: merge after changes (6) | 36,537 | 3 calls |
