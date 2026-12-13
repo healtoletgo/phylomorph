@@ -38,6 +38,7 @@ const BELOW = 0.12;
 const INNER = 0.25; // metres: the first ring from the eye's own point
 const NL = LEVELS.length;
 /** the sky's light and cube: the two units after the levels' (16 are guaranteed) */
+const RIVER_UNIT = 21; // the river's sections (past the mirror's 20)
 const AMB = NL;
 const CUBE = NL + 1;
 /** the levels read as sampler2D (one unit each); the far ones share one array (shade.ts), and the material is one more array: units NS and NS + 1 */
@@ -278,10 +279,12 @@ export function createMesh(
   gl.uniform1i(uw('u_noise'), 12);
   gl.uniform1i(uw('uStars'), 13);
   gl.uniform1i(uw('uSim'), SIM_UNIT);
+  gl.uniform1i(uw('uRivT'), RIVER_UNIT);
   gl.uniform1i(uw('uMirror'), MIRROR_UNIT);
   gl.uniform1f(uw('uRmax'), R_MAX);
 
   let centre: [number, number] = [0, 0]; // the rings' and the levels' centre: under the eye, or from Above where it looks
+  let rivTex: WebGLTexture | null = null; // the river's sections
   let grassS = 0;
   let visibility = 16; // how far you see into the water, m (uVis)
   let waterS = 1; // the governor's knob for the water (waves.glsl uWater)
@@ -470,8 +473,21 @@ export function createMesh(
       gl.uniform1f(uw('uWater'), waterS);
       const rv = sim.river();
       gl.uniform1i(uw('uRivN'), rv.n);
-      gl.uniform4fv(uw('uRiv[0]'), rv.pts);
-      gl.uniform1fv(uw('uRivD[0]'), rv.dep);
+      if (rv.n >= 2) {
+        // the sections as a texture, any number: row 0 (x, z, level, half width), row 1 the depth
+        const data = new Float32Array(8 * rv.n);
+        data.set(rv.pts, 0);
+        rv.dep.forEach((d, i) => {
+          data[4 * (rv.n + i)] = d;
+        });
+        rivTex ??= gl.createTexture();
+        gl.activeTexture(gl.TEXTURE0 + RIVER_UNIT);
+        gl.bindTexture(gl.TEXTURE_2D, rivTex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, rv.n, 2, 0, gl.RGBA, gl.FLOAT, data);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.activeTexture(gl.TEXTURE0);
+      }
       gl.uniform4f(uw('uMirrorOn'), mirrorTex ? 1 : 0, MIRROR_MARGIN, mirrorTexel, 0);
       if (mirrorTex) {
         gl.activeTexture(gl.TEXTURE0 + MIRROR_UNIT);

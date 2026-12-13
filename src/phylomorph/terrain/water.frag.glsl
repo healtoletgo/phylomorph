@@ -193,7 +193,7 @@ void main() {
     if (share > 0.5 && eta - vA <= 0.0) discard; // the land stands above the surface here: the edge is the land's own contour, not the water mesh's triangles
   }
   if (uStrip > 0) { // the river's ribbon, away from the window (the window's own water takes over inside it)
-    if (winShare > 0.5) discard;
+    if (winShare > 0.5 || vLvl < 0.03) discard; // (where the level has come down to the sea's, the sea is the water: no second surface, no seam)
     simLevel = max(simLevel, vLvl);
   }
   // the wind's roughness
