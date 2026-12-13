@@ -15,7 +15,7 @@ import { dayNumber, isoOf } from '../terrain/when.ts';
 import { compile, toTerrain, type View, viewsOf, type World } from './compile.ts';
 import { type CheckResult, check, type Form, type Forms, show as showValue } from './form/index.ts';
 import { createIWave } from './iwave/iwave.ts';
-import { type Cam, type Ctx, overlayOf, pixelsFrom, spaceOf, tapLines } from './select.ts';
+import { type Cam, type Ctx, overlayOf, pixelsFrom, rockAt, spaceOf, tapLines } from './select.ts';
 import v8 from './v8.form';
 
 declare const __BUILT__: string;
@@ -78,6 +78,11 @@ function reselect() {
     const space = spaceOf(good, selected);
     if (!space) {
       r.setOverlay(null); // a form with no place stays selected and draws nothing
+      return;
+    }
+    const rock = rockAt(space, ctx(), world.rocks);
+    if (rock >= 0) {
+      r.setOverlay(null, rock); // a rock is an object: its outline, not a pin
       return;
     }
     const o = overlayOf(space, ctx());

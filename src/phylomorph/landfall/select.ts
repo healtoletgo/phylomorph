@@ -62,7 +62,16 @@ export type Ctx = {
 /** a Space's drawn parts before the ground is read: points and lines in Terrain's x, z (metres from the eye) */
 type Prim =
   | { kind: 'point'; x: number; z: number; y?: number | undefined }
-  | { kind: 'line'; pts: [number, number][]; closed: boolean; fence: boolean };
+  | {
+      kind: 'line';
+      pts: [number, number][];
+      closed: boolean;
+      fence: boolean;
+      /** the line's own heights (Terrain's y, one a point), when its Space has them: it is drawn there, not on the ground */
+      ys?: number[] | undefined;
+      /** a cage: the metres its upper contour stands above its lower, with vertical edges between */
+      cage?: number | undefined;
+    };
 
 const RAD = Math.PI / 180;
 const MAX_SPOKE = 5000; // an unbounded distance is drawn this far
@@ -75,7 +84,7 @@ function primitives(s: SpaceNode, ctx: Ctx, unsupported: Set<string>): Prim[] {
     const t = ctx.toTerrain(d * Math.sin(b * RAD), d * Math.cos(b * RAD));
     return [t.x, t.z];
   };
-  const walk = (n: SpaceNode) => {
+  const walk = (n: SpaceNode, k0?: number) => {
     switch (n.kind) {
       case 'polar': {
         const k = dim(n);
@@ -104,23 +113,30 @@ function primitives(s: SpaceNode, ctx: Ctx, unsupported: Set<string>): Prim[] {
           fence: false,
         });
         break;
-      case 'riverCourse':
+      case 'riverCourse': {
+        // the river's sections carry the water's level h: the band lies there, not on the trench walls the ground climbs at a bend
+        const ts = n.sections.map((a) => ctx.toTerrain(a.x, a.y, a.h));
         out.push({
           kind: 'line',
-          pts: n.sections.map((a) => {
-            const t = ctx.toTerrain(a.x, a.y);
-            return [t.x, t.z];
+          pts: ts.map((t) => [t.x, t.z]),
+          ys: ts.map((t) => {
+            if (t.y === undefined) throw new Error('select: toTerrain gave no height for a river section');
+            return t.y;
           }),
           closed: false,
           fence: false,
         });
         break;
+      }
       case 'union':
         for (const p of n.parts) walk(p);
         break;
       case 'intersect': {
+        // the intersection is drawn by its smallest part; a column in it shows as its footprint (a fence), and a surface that only narrows it is not drawn
         const k = dim(n);
-        for (const p of n.parts.filter((x) => dim(x) === k)) walk(p);
+        const shapes = n.parts.filter((x) => dim(x) === k || x.kind === 'ellipticColumn');
+        const drawn = shapes.filter((x) => !['surface', 'channel', 'meanSurface'].includes(x.kind));
+        for (const p of drawn.length ? drawn : shapes) walk(p, k);
         break;
       }
       case 'expand':
@@ -130,9 +146,29 @@ function primitives(s: SpaceNode, ctx: Ctx, unsupported: Set<string>): Prim[] {
       case 'filter':
         no('a filter (its edge on the ground)');
         break;
-      case 'ellipticColumn':
-        no('an elliptic column (a cage)');
+      case 'ellipticColumn': {
+        // a column is vertical and unbounded: it is drawn from the ground up to a height of its own size, the cage of its extent (a fence of its footprint when it only narrows a surface)
+        const c = n.center.kind === 'polar' && dim(n.center) === 0 ? n.center : undefined;
+        if (!c?.bearing || !c.distance) {
+          no('an elliptic column whose centre is not a place');
+          break;
+        }
+        const cx = c.distance.lo * Math.sin(c.bearing.lo * RAD);
+        const cy = c.distance.lo * Math.cos(c.bearing.lo * RAD);
+        const pts = Array.from({ length: 96 }, (_, i): [number, number] => {
+          const a = (i / 96) * 2 * Math.PI;
+          const t = ctx.toTerrain(cx + n.rx * Math.cos(a), cy + n.ry * Math.sin(a));
+          return [t.x, t.z];
+        });
+        out.push({
+          kind: 'line',
+          pts,
+          closed: true,
+          fence: k0 !== undefined && k0 < 3,
+          cage: k0 === undefined || k0 >= 3 ? Math.min(60, Math.max(6, Math.max(n.rx, n.ry))) : undefined,
+        });
         break;
+      }
       case 'sideOf':
         no('the side of a course');
         break;
@@ -186,6 +222,14 @@ function arc(from: number, to: number, d: number, at: At): [number, number][] {
   return Array.from({ length: n + 1 }, (_, i) => at(from + ((hi - from) * i) / n, d));
 }
 
+/** the index of the rendered rock a Space is the place of (an object is outlined, not pinned), by where it stands in Terrain's x, z; -1 when it is none */
+export function rockAt(s: SpaceNode, ctx: Ctx, rocks: { x: number; z: number }[]): number {
+  const ps = primitives(s, ctx, new Set<string>());
+  if (ps.length !== 1 || ps[0]?.kind !== 'point') return -1;
+  const { x, z } = ps[0];
+  return rocks.findIndex((r) => Math.hypot(r.x - x, r.z - z) < 0.01);
+}
+
 // ---- the look at a distance: spacing and height of posts, and how dots run, from the distance from the eye (the eye stays put: only the view turns)
 
 const REF_PX = (40 * RAD) / 900; // radians a pixel at the reference view (40 degrees over 900 px)
@@ -224,10 +268,11 @@ export function overlayOf(s: SpaceNode, ctx: Ctx): Overlay {
   const unsupported = new Set<string>();
   const prims = primitives(s, ctx, unsupported);
   // densify each line so it follows the ground: a step by its distance from the eye
-  type Dense = { prim: Prim; pts: [number, number][]; yAbs?: number | undefined };
+  type Dense = { prim: Prim; pts: [number, number][]; yAbs?: number | undefined; ys?: number[] };
   const dense: Dense[] = prims.map((p) => {
     if (p.kind === 'point') return { prim: p, pts: [[p.x, p.z]], yAbs: p.y };
     const pts: [number, number][] = [];
+    const ys: number[] = [];
     const ring = p.closed ? [...p.pts, p.pts[0] as [number, number]] : p.pts;
     let total = 0;
     for (let i = 1; i < ring.length; i++) {
@@ -242,10 +287,16 @@ export function overlayOf(s: SpaceNode, ctx: Ctx): Overlay {
       const near = Math.min(Math.hypot(...a), Math.hypot(...b));
       const step = Math.max(1, Math.min(60, 0.03 * near), total / 1500);
       const k = Math.max(1, Math.ceil(len / step));
-      for (let j = 0; j < k; j++) pts.push([a[0] + ((b[0] - a[0]) * j) / k, a[1] + ((b[1] - a[1]) * j) / k]);
+      const ya = p.ys?.[i % p.pts.length];
+      const yb = p.ys?.[(i + 1) % p.pts.length];
+      for (let j = 0; j < k; j++) {
+        pts.push([a[0] + ((b[0] - a[0]) * j) / k, a[1] + ((b[1] - a[1]) * j) / k]);
+        if (ya !== undefined && yb !== undefined) ys.push(ya + ((yb - ya) * j) / k);
+      }
     }
     pts.push(ring[ring.length - 1] as [number, number]);
-    return { prim: p, pts };
+    if (p.ys) ys.push(p.ys[(ring.length - 1) % p.pts.length] as number);
+    return { prim: p, pts, ...(p.ys ? { ys } : {}) };
   });
   const flat = dense.flatMap((d) => d.pts);
   const ys = groundOf(ctx, flat);
@@ -281,7 +332,7 @@ export function overlayOf(s: SpaceNode, ctx: Ctx): Overlay {
       post(x, y, z, h, dotPitchAt(dist));
       continue;
     }
-    const p3 = d.pts.map(([x, z], i): [number, number, number] => [x, at1(own, i) + LIFT, z]);
+    const p3 = d.pts.map(([x, z], i): [number, number, number] => [x, (d.ys ? at1(d.ys, i) : at1(own, i)) + LIFT, z]);
     let arcLen = 0;
     let u = 0;
     let nextPost = 0;
@@ -297,14 +348,20 @@ export function overlayOf(s: SpaceNode, ctx: Ctx): Overlay {
         const rb = [b[0], b[1] + 0.8 * heightAt(Math.hypot(b[0], b[2])), b[2]];
         seg(ra, u, rb, u + du);
       }
+      if (d.prim.cage !== undefined) {
+        const top = d.prim.cage;
+        seg([a[0], a[1] + top, a[2]], u, [b[0], b[1] + top, b[2]], u + du);
+        if (i % Math.max(1, Math.floor((p3.length - 1) / 12)) === 0)
+          seg(a, 0, [a[0], a[1] + top, a[2]], top / dotPitchAt(dist));
+      }
       u += du;
       arcLen += Math.hypot(b[0] - a[0], b[2] - a[2]);
-      if (arcLen >= nextPost) {
+      if (d.prim.cage === undefined && arcLen >= nextPost) {
         post(a[0], a[1], a[2], heightAt(dist), dotPitchAt(dist));
         nextPost += spacingAt(dist);
       }
     }
-    if (!d.prim.closed) {
+    if (!d.prim.closed && d.prim.cage === undefined) {
       const e = p3[p3.length - 1] as [number, number, number];
       post(e[0], e[1], e[2], heightAt(Math.hypot(e[0], e[2])), dotPitchAt(Math.hypot(e[0], e[2])));
     }

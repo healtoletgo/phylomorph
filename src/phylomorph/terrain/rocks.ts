@@ -12,6 +12,7 @@ export type Rock = { x: number; z: number; height: number; width: number; number
 export const MAX_ROCKS = 128;
 
 const VERT = `
+uniform int uFirst; // the first instance drawn (an outline's mask draws one rock)
 uniform vec4 uA[${MAX_ROCKS}]; // x, z, height, width
 uniform vec4 uB[${MAX_ROCKS}]; // the number's offset in the noise (three parts), the turn (radians)
 layout(location = 0) in vec3 aD;
@@ -26,7 +27,7 @@ float vn(vec3 x) {
              mix(mix(h31(i + vec3(0, 0, 1)), h31(i + vec3(1, 0, 1)), f.x), mix(h31(i + vec3(0, 1, 1)), h31(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
 void main() {
-  vec4 a = uA[gl_InstanceID], b = uB[gl_InstanceID];
+  vec4 a = uA[gl_InstanceID + uFirst], b = uB[gl_InstanceID + uFirst];
   vec3 o = b.xyz;
   float r = 1.0 + 0.5 * (vn(aD * 1.5 + o) - 0.5) + 0.28 * (vn(aD * 3.3 + o * 1.7) - 0.5) + 0.1 * (vn(aD * 7.1 + o * 2.3) - 0.5);
   float c = cos(b.w), s = sin(b.w);
@@ -48,12 +49,14 @@ void main() {
 
 const FRAG = `
 uniform vec3 uMats[4];
+uniform int uMask; // 1: only the mask of the rock (an outline's)
 in vec3 vP;
 in float vY;
 in vec3 vW;
 out vec4 o;
 float h31(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 void main() {
+  if (uMask == 1) { o = vec4(1.0); return; }
   vec3 n = normalize(cross(dFdx(vP), dFdy(vP))); // flat facets
   if (dot(n, vP) > 0.0) n = -n;
   float speck = 0.8 + 0.4 * h31(floor(vW * 1.5));
@@ -198,9 +201,9 @@ export function createRocks(gl: WebGL2RenderingContext, textures: WebGLTexture[]
         );
       });
     },
-    /** draws the rocks into the bound target (depth-tested with the land); the caller rebinds the units 0..NL-1 after */
-    draw(centre: [number, number], skyTex: { ambient: WebGLTexture }, amb: number) {
-      if (n === 0) return;
+    /** draws the rocks (or, with `only`, that one rock as a mask) into the bound target (depth-tested with the land); the caller rebinds the units 0..NL-1 after */
+    draw(centre: [number, number], skyTex: { ambient: WebGLTexture }, amb: number, only?: number) {
+      if (n === 0 || (only !== undefined && only >= n)) return;
       gl.useProgram(prog);
       gl.bindVertexArray(vao);
       textures.forEach((t, k) => {
@@ -220,7 +223,9 @@ export function createRocks(gl: WebGL2RenderingContext, textures: WebGLTexture[]
       gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LEQUAL);
       gl.depthMask(true);
-      gl.drawElementsInstanced(gl.TRIANGLES, ico.tris.length, gl.UNSIGNED_SHORT, 0, n);
+      gl.uniform1i(u('uFirst'), only ?? 0);
+      gl.uniform1i(u('uMask'), only === undefined ? 0 : 1);
+      gl.drawElementsInstanced(gl.TRIANGLES, ico.tris.length, gl.UNSIGNED_SHORT, 0, only === undefined ? n : 1);
       gl.bindVertexArray(null);
     },
   };
