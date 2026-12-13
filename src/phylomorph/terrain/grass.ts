@@ -43,6 +43,7 @@ const share = (d: number, px: number, detail: number) => {
   const f = d * px * detail;
   return 1 / (1 + Math.max(0, f - 6 * PX_REF) / (5 * PX_REF)); // meadowShare without the blades' reach
 };
+const DMAX = 3.2; // dens's most, grass.vert.glsl's GRASS_DMAX: a blade's rank is over a cell's blades at this density
 const dens = (d: number) => 1 + 2.2 * (1 - smooth(2.5, 8, d)); // meadow.glsl's grassDensity
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -206,7 +207,7 @@ export function createGrass(
         gl.uniform1f(u('uW'), wc);
         gl.uniform1f(u('uSegs'), segs);
         gl.uniform2f(u('uC0'), i0, j0);
-        gl.uniform3f(u('uRing'), near, far, nb / (cell * cell * D0));
+        gl.uniform3f(u('uRing'), near, far, D0 * DMAX * cell * cell);
         // in over the last fifth of the ring before (its far end), out over this ring's last fifth
         const last = k === RINGS.length - 1;
         gl.uniform4f(u('uBand'), near, before, last ? 0 : 0.8 * ring.end, last ? 0 : ring.end);

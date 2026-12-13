@@ -5,12 +5,14 @@ uniform highp sampler2DArray uM; // the material: A is the grass's coverage
 uniform float uCell, uW, uSegs; // a ring's: its cell (metres), its block's width in cells, its blade's segments
 uniform vec2 uC0; // the block's first cell (world cell indices)
 uniform vec3 uWedge; // the view's wedge on the ground: its axis (x, z) and the cosine of its half angle (below -1: all round)
-uniform vec3 uRing; // the ring's near and far end (metres), and its candidate blades a square metre over the blades' full density
+uniform vec3 uRing; // the ring's near and far end (metres), and a cell's blades at the most there can be (D0 x GRASS_DMAX x the cell's area): a blade's rank is (its index + its jitter) over this, the same at every zoom
 uniform vec4 uBand; // where the ring's blades come in (from, to) and go out (from, to), the next ring's coming in as they go out
 uniform vec4 uStones[32]; // the small rocks (x, z, the radius the grass keeps off, 0 where there is none)
 uniform vec3 uGrass; // the scene's grass albedo (materials.ts)
 out vec3 vCol; out vec3 vN; out vec3 vP; out float vT; out float vF;
 const int TUFT = 3; // blades to a tuft
+const float GRASS_DMAX = 3.2; // grassDensity's most (meadow.glsl), grass.ts's
+const float GROW = 0.25; // a blade grows in over the last quarter of the share it is kept under: its width from nothing, so it never pops
 uvec4 pcg4(uvec4 v) {
   v = v * 1664525u + 1013904223u;
   v.x += v.y * v.w; v.y += v.z * v.x; v.z += v.x * v.y; v.w += v.y * v.z;
@@ -52,15 +54,17 @@ void main() {
   vec3 base = vec3(xz.x, hg - 0.05, xz.y); // sunk a hand's width: no base edge meets the ground in a line
   vec3 pe = base - eye;
   float dens = grassDensity(dist); // more, thinner blades near the eye
-  if (r.w >= share * dens * ring / uRing.z || r.z > cov * 1.1 || hg < uSea || dot(pe, uFwd) < -3.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  // the blade's rank among its cell's blades at the most: fixed by its index and its own number, never by the zoom or the count the ring draws (that count only bounds the indices tried)
+  float rank = (float(blade) + r.w) / uRing.z;
+  float keep = share * dens * ring / GRASS_DMAX; // the share of the most kept here
+  if (rank >= keep || r.z > cov * 1.1 || hg < uSea || dot(pe, uFwd) < -3.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   int tri = k / 3, corner = k - tri * 3; // triangle j of the strip: (j, j+1, j+2) when j is even, (j, j+2, j+1) when odd
   int v = tri + (((tri & 1) == 0) ? corner : (corner == 0 ? 0 : 3 - corner));
   float row = float(v / 2), side = float(v & 1), t = row / uSegs;
   vec3 pat = meadowPatch(xz);
   float tall = pat.z; // meadows are taller in places; a blade's height comes from this and its own number, never from its distance
-  // the tallest blades are thinned last (a grazing view sees the tops of the tallest; the short ones are the hidden ones): a blade's height is mostly its rank, low rank tall, so the rank stays
-  // uniform (the share kept is unchanged) and the height still comes only from the blade's own numbers, never from its distance
-  float H = (0.29 + 0.52 * mix(s.y, 1.0 - r.w, 0.7)) * tall; // long, about 1.3 times the first blades
+  // its height is its own number, not its rank: the blades kept far away are as tall as those near, so a distant meadow is not its tallest blades only
+  float H = (0.29 + 0.52 * s.y) * tall;
   float px = uPx * dist; // metres a pixel spans here
   // narrow at the foot, widest a quarter to a third of the way up, then tapering to the tip
   float foot = uSegs > 2.5 ? 0.3 : (uSegs > 1.5 ? 0.6 : 1.0); // a coarse blade keeps a wider foot, to keep its area
@@ -70,6 +74,7 @@ void main() {
   float W = 0.032 * (0.7 + 0.6 * s.w) / max(share, 1e-3);
   W = min(W, 1.5 * px + 0.03 * (1.0 - smoothstep(4.0, 16.0, dist)));
   W = min(max(W, px), H / mix(15.0, 6.0, smoothstep(3.0, 12.0, dist))) * taperW;
+  W *= clamp((keep - rank) / (GROW * keep), 0.0, 1.0) / (1.0 - 0.5 * GROW); // the rest a little wider, to keep the coverage; growing in or thinning out: narrow to nothing (under the multisampling a blade thinner than a pixel is a fainter one)
   float a = 6.2831853 * s.x;
   vec2 face = vec2(cos(a), sin(a)), across = vec2(-face.y, face.x);
   // wind: the meadow's bend here (meadow.glsl: one wind for the clouds, the canopy and the far land), mostly what a blade leans along, a little its own facing; calm air leaves each blade its own lean
@@ -91,7 +96,7 @@ void main() {
   vec3 q = p - eye;
   if (dot(n, q) > 0.0) n = -n; // two-sided: the face turned to the eye
   vN = normalize(mix(vec3(0.0, 1.0, 0.0), n, 0.4));
-  float tone = (0.75 + 0.45 * fract(r.w * 61.7 + s.x)) * (0.8 + 0.4 * meadowGrain(xz, 0.0)); // its own shade, not its rank (the rank sets its height)
+  float tone = (0.75 + 0.45 * fract(r.w * 61.7 + s.x)) * (0.8 + 0.4 * meadowGrain(xz, 0.0)); // its own shade
   float tm = mix(0.33, t * t, smoothstep(0.0, 1.0, share)); // thinned out, a blade is the aggregate's colour all along: its tip is no brighter than the land's material there
   vec3 bc = meadowBladeCol(tm, pat.y) * tone; // the blades' colours and the dry patches (meadow.glsl)
   vF = 1.0;
