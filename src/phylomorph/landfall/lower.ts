@@ -1,8 +1,8 @@
 // lower.ts: what each catalog prototype lowers to. compile.ts runs STAGES in order, the graph of outputs
 // (survey, base relief, relief, detail, course, ground, channel, material, margins, water, optics), and in each stage
-// asks every form's prototype (form/catalog.ts, the `lower` of its row) for its part: Terrain `Land` steps, the water's
-// sources, rocks, the sea. A prototype's numbers are its own inputs (defaulted in the catalog), read here by name; there
-// is no branch on a form's name or on its kind in the compiler (meta/design/engine-audit.md, round 6).
+// asks the lowering of the form's prototype (LOWERINGS, below, keyed by the prototype's name; the language's catalog does not
+// know this file) for its part: Terrain `Land` steps, the water's sources, rocks, the sea. What a scene author means is an
+// input of the prototype (form/catalog.ts), read here by name; Terrain's recipe settings are the constants below (meta/design/round6-review.md). There is no branch on a form's name or on its kind in the compiler (meta/design/engine-audit.md, round 6).
 // The frame: the language is x east, y north, z up; Terrain's is Y up, -Z north, and its angle runs from +x toward +z, so a compass bearing b is angle (b + 270) mod 360.
 import type { Disc, WaterSources as Sources } from '../terrain/sim.ts';
 import type { Form } from './form/eval.ts';
@@ -154,6 +154,43 @@ export class Lowered {
   }
 }
 
+// ---- Terrain's recipe settings: how the compiler cuts the land, not anything in a world (round6-review.md, finding 1)
+const RECIPE = {
+  // the mountains' masses: scattered, blurred, curved, gullied, rounded, then faded at the sector's edge
+  massEvenness: 0.35,
+  massReachIn: 1500,
+  massReachOut: 3000,
+  smoothing: 120,
+  curvePower: 1.1,
+  curveContrast: 1.1,
+  gullyScale: 700,
+  gullyOctaves: 6,
+  gullyGain: 0.5,
+  gullyDepth: 0.1,
+  gullySharpness: 0.9,
+  gullyBranching: 0.6,
+  gullySlope: 3,
+  roundRadius: 40,
+  roundAmount: 1,
+  edge: 600,
+  ridgeScale: 600,
+  ridgeFalloff: 0.8,
+  // the ground's fine relief
+  detailScale: 90,
+  detailOctaves: 9,
+  detailGain: 0.55,
+  /** the fine relief fades out at this distance from the Eye. A fade by distance breaks the one-LOD rule (detail goes by footprint, round6-review.md finding 2): kept so the picture holds, to go when the bands land */
+  detailReach: 6000,
+  // the sea: a steep lip first so the mesh draws it, and the deepest sea Terrain's sea step holds
+  seaLip: 30,
+  seaDepthLimit: 500,
+  // the river
+  mouthRunout: 60,
+  minSlope: 0.0005,
+  minDepth: 0.2,
+  wakeMinRadius: 0.5,
+} as const;
+
 // ---- the lowerings, one per prototype that draws
 
 const world: Lowering = {
@@ -162,6 +199,24 @@ const world: Lowering = {
     c.groundAtEye = c.num(f, 'groundAtEye', path);
   },
   base: (_f, _p, c) => c.emit('base', { op: 'flat', level: round(c.H(c.groundAtEye)) }),
+  // the pins: the ground at the Eye, and every written height of the summits and controls, built from the survey and owned by the world, so a scene with summits and no coastalTerrain still meets them
+  ground: (f, path, c) => {
+    const pin = (pl: Place & { h: number }, radius: number) => ({
+      distance: pl.distance,
+      angle: pl.angle,
+      height: round(c.H(pl.h)),
+      radius,
+    });
+    c.emit('ground', {
+      op: 'pin',
+      points: [
+        { distance: 0, angle: 0, height: round(c.H(c.groundAtEye)), radius: c.num(f, 'eyeRadius', path) },
+        ...c.controls.map((p) => pin(p as Place & { h: number }, c.pinRadius.get(p) as number)),
+        ...c.peaks.map((a) => pin(a.p, c.pinRadius.get(a.p) as number)),
+      ],
+      radius: c.num(f, 'pinRadius', path),
+    });
+  },
   optics: (_f, _p, c) =>
     c.note("landfall: heights are on the eye datum without the earth's curvature (it drops 8 m at 10 km)"),
 };
@@ -169,6 +224,8 @@ const world: Lowering = {
 const coastline: Lowering = {
   survey: (f, path, c) => {
     const cs = c.read(f, 'course', path);
+    if (!(cs.t === 'space' && cs.s.kind === 'course'))
+      c.note(`landfall: ${path}.course is not a course: no coast is cut`);
     c.coastAnchors = cs.t === 'space' && cs.s.kind === 'course' ? cs.s.anchors : [];
     c.coast = c.coastAnchors.map((a) => polarOf(a.x, a.y));
     c.coastBank = c.num(f, 'bank', path);
@@ -197,17 +254,22 @@ const coastline: Lowering = {
 const pinned = (kind: 'control' | 'peak', flags: { crest?: boolean; saddle?: boolean } = {}): Lowering => ({
   survey: (f, path, c) => {
     const p = c.placeOf(f, path);
-    if (p?.h === undefined) return;
+    if (p?.h === undefined) {
+      c.note(
+        `landfall: ${path} has no height in its where (write @bearing/distance/elevation): its height is not held`,
+      );
+      return;
+    }
     const place = p as Place & { h: number };
     c.pinRadius.set(place, c.num(f, 'radius', path));
     if (kind === 'control') c.controls.push(place);
     else c.peaks.push({ p: place, crest: flags.crest ?? false, saddle: flags.saddle ?? false });
   },
 });
-export const lowerControl = pinned('control');
-export const lowerSaddle = pinned('peak', { saddle: true });
-export const lowerCrestPeak = pinned('peak', { crest: true });
-export const lowerRoundPeak = pinned('peak');
+const lowerControl = pinned('control');
+const lowerSaddle = pinned('peak', { saddle: true });
+const lowerCrestPeak = pinned('peak', { crest: true });
+const lowerRoundPeak = pinned('peak');
 
 const alpineRange: Lowering = {
   // Terrain's mountain character (scattered, blurred, curved, gullied, rounded) inside the sector, the authored summits then pinned to their heights
@@ -223,6 +285,10 @@ const alpineRange: Lowering = {
     }
     const n = (name: string) => c.num(f, name, path);
     const tallest = Math.max(...c.peaks.map((a) => c.H(a.p.h)), 0);
+    if (tallest <= 0)
+      c.note(
+        'landfall: the alpine range has no summit above the sea, so its masses have no height and no mountains are drawn',
+      );
     // the masses stand where the authored summits do (their distances, widened), not out to the sector's edge
     const nearest = Math.min(...c.peaks.map((a) => a.p.distance), sector.far);
     const farthest = Math.max(...c.peaks.map((a) => a.p.distance), 0);
@@ -241,7 +307,7 @@ const alpineRange: Lowering = {
             op: 'scatter',
             seed: n('number'),
             spacing: n('massSpacing'),
-            evenness: n('massEvenness'),
+            evenness: RECIPE.massEvenness,
             how: 'max',
             softness: 0.02,
             with: [
@@ -250,8 +316,8 @@ const alpineRange: Lowering = {
                   op: 'cone',
                   seed: 0,
                   distance: [
-                    Math.max(sector.near, nearest - n('massReachIn')),
-                    Math.min(sector.far, farthest + n('massReachOut')),
+                    Math.max(sector.near, nearest - RECIPE.massReachIn),
+                    Math.min(sector.far, farthest + RECIPE.massReachOut),
                   ],
                   angle: [from, to],
                   radius: [radiusLo, radiusHi],
@@ -260,25 +326,25 @@ const alpineRange: Lowering = {
               ],
             ],
           },
-          { op: 'blur', radius: n('smoothing') },
-          { op: 'curve', power: n('curvePower'), contrast: n('curveContrast'), height: tallest },
+          { op: 'blur', radius: RECIPE.smoothing },
+          { op: 'curve', power: RECIPE.curvePower, contrast: RECIPE.curveContrast, height: tallest },
           {
             op: 'gullies',
             seed: 0,
-            scale: n('gullyScale'),
-            octaves: n('gullyOctaves'),
-            gain: n('gullyGain'),
-            depth: n('gullyDepth') * tallest,
-            sharpness: n('gullySharpness'),
-            branching: n('gullyBranching'),
-            slope: n('gullySlope'),
+            scale: RECIPE.gullyScale,
+            octaves: RECIPE.gullyOctaves,
+            gain: RECIPE.gullyGain,
+            depth: RECIPE.gullyDepth * tallest,
+            sharpness: RECIPE.gullySharpness,
+            branching: RECIPE.gullyBranching,
+            slope: RECIPE.gullySlope,
           },
-          { op: 'round', radius: n('roundRadius'), amount: n('roundAmount') },
+          { op: 'round', radius: RECIPE.roundRadius, amount: RECIPE.roundAmount },
           {
             op: 'multiply',
             strength: 1,
             with: [
-              [{ op: 'sector', distance: [sector.near, sector.far], angle: [from, to], edge: n('edge'), height: 1 }],
+              [{ op: 'sector', distance: [sector.near, sector.far], angle: [from, to], edge: RECIPE.edge, height: 1 }],
             ],
           },
         ],
@@ -286,7 +352,10 @@ const alpineRange: Lowering = {
     });
     // the ridge: a continuous crest from the two neighbouring summits west to the saddle, at the lower summit's height, so the saddle (pinned low, after) is a dip in it and not a gap in nothing
     const summits = c.peaks.filter((a) => a.crest);
-    const saddle = c.peaks.find((a) => a.saddle);
+    const saddles = c.peaks.filter((a) => a.saddle);
+    const saddle = saddles[0];
+    if (saddles.length > 1)
+      c.note(`landfall: the range has ${saddles.length} saddles; the ridge runs to the first one, "the" saddle`);
     if (saddle && summits.length >= 1)
       c.emit('relief', {
         op: 'union',
@@ -302,10 +371,10 @@ const alpineRange: Lowering = {
                 angle: p.angle,
               })),
               radius: n('ridgeRadius'),
-              scale: n('ridgeScale'),
+              scale: RECIPE.ridgeScale,
               amplitude: 0,
               height: Math.min(...summits.map((a) => c.H(a.p.h))),
-              falloff: n('ridgeFalloff'),
+              falloff: RECIPE.ridgeFalloff,
               fillet: 0,
             },
           ],
@@ -329,15 +398,15 @@ const coastalTerrain: Lowering = {
             op: 'noise',
             seed: n('detailNumber'),
             type: 'gradient',
-            scale: n('detailScale'),
-            octaves: n('detailOctaves'),
-            gain: n('detailGain'),
+            scale: RECIPE.detailScale,
+            octaves: RECIPE.detailOctaves,
+            gain: RECIPE.detailGain,
             height: n('detailHeight'),
           },
           {
             op: 'multiply',
             strength: 1,
-            with: [[{ op: 'island', distance: 0, angle: 0, radius: n('detailReach'), falloff: 1, height: 1 }]],
+            with: [[{ op: 'island', distance: 0, angle: 0, radius: RECIPE.detailReach, falloff: 1, height: 1 }]],
           },
         ],
       ],
@@ -345,24 +414,9 @@ const coastalTerrain: Lowering = {
   },
   ground: (f, path, c) => {
     const n = (name: string) => c.num(f, name, path);
-    const pin = (pl: Place & { h: number }, radius: number) => ({
-      distance: pl.distance,
-      angle: pl.angle,
-      height: round(c.H(pl.h)),
-      radius,
-    });
-    c.emit('ground', {
-      op: 'pin',
-      points: [
-        { distance: 0, angle: 0, height: round(c.H(c.groundAtEye)), radius: n('eyeRadius') },
-        ...c.controls.map((p) => pin(p as Place & { h: number }, c.pinRadius.get(p) as number)),
-        ...c.peaks.map((a) => pin(a.p, c.pinRadius.get(a.p) as number)),
-      ],
-      radius: n('pinRadius'),
-    });
     if (c.coast.length >= 2) {
       const maxSeaDepth = n('maxSeaDepth');
-      const limit = n('seaDepthLimit');
+      const limit = RECIPE.seaDepthLimit;
       if (maxSeaDepth > limit)
         c.note(`landfall: maxSeaDepth is ${maxSeaDepth} m, the sea step holds ${limit} m: used ${limit}`);
       const beach = round((Math.atan(n('offshoreSlope')) * 180) / Math.PI, 100);
@@ -372,7 +426,7 @@ const coastalTerrain: Lowering = {
         softness: 0,
         with: [
           // a lip first: the sea side of the coast is brought under the water, whatever the land there stood at (the beach's cut is measured from the land, and the land stood up to 17 m); gentle enough that the land mesh draws it without steps
-          [{ op: 'sea', points: c.coast, depth: n('seaLip'), slope: 60 }],
+          [{ op: 'sea', points: c.coast, depth: RECIPE.seaLip, slope: 60 }],
           [{ op: 'sea', points: c.coast, depth: Math.min(limit, maxSeaDepth), slope: beach }],
         ],
       });
@@ -398,7 +452,10 @@ const coastalTerrain: Lowering = {
 const weatheredRock: Lowering = {
   survey: (f, path, c) => {
     const p = c.placeOf(f, path);
-    if (!p) return;
+    if (!p) {
+      c.note(`landfall: ${path} (a rock) is not at one point: it is not drawn`);
+      return;
+    }
     const n = c.read(f, 'number', path);
     c.rocks.push({
       ...p,
@@ -415,6 +472,8 @@ const weatheredRock: Lowering = {
 const riverCourse: Lowering = {
   survey: (f, path, c) => {
     const rv = c.read(f, 'course', path);
+    if (!(rv.t === 'space' && rv.s.kind === 'riverCourse'))
+      c.note(`landfall: ${path}.course is not a river course: no river is cut`);
     c.sections = rv.t === 'space' && rv.s.kind === 'riverCourse' ? rv.s.sections : [];
     const reach = c.sections.map((s) => ({
       ...polarOf(s.x, s.y),
@@ -426,7 +485,7 @@ const riverCourse: Lowering = {
     const last = c.sections[c.sections.length - 1];
     const prev = c.sections[c.sections.length - 2];
     const run = last && prev ? Math.hypot(last.x - prev.x, last.y - prev.y) : 0;
-    const runout = c.num(f, 'mouthRunout', path);
+    const runout = RECIPE.mouthRunout;
     c.course =
       last && prev && run > 0
         ? [
@@ -440,11 +499,8 @@ const riverCourse: Lowering = {
           ]
         : reach;
     // the river's discharge (m3/s), the trench's input: the flow that holds the first reach at its written level, by Manning's law (roughness n, the depth for the hydraulic radius, the slope of the first two sections), over the bed's area (2/3 width depth)
-    const [n, minSlope, minDepth] = ['manningN', 'minSlope', 'minDepth'].map((k) => c.num(f, k, path)) as [
-      number,
-      number,
-      number,
-    ];
+    const n = c.num(f, 'manningN', path);
+    const { minSlope, minDepth } = RECIPE;
     const discharge = () => {
       const [head, next] = c.sections;
       if (!head || !next) return 0;
@@ -455,19 +511,15 @@ const riverCourse: Lowering = {
       const d = Math.max(head.depth, minDepth);
       return round((2 / 3) * head.width * d * ((d ** (2 / 3) * Math.sqrt(slope)) / n), 2);
     };
-    const [width, depth, radius] = ['reachWidth', 'reachDepth', 'reachRadius'].map((k) => c.num(f, k, path)) as [
-      number,
-      number,
-      number,
-    ];
     c.riverTrench = (bare) =>
       c.course.length >= 2
         ? {
             op: 'trench',
             points: c.course,
-            width,
-            depth,
-            radius,
+            // the trench's own width, depth and radius are read from each place of the course; these only fill the step's required fields
+            width: 10,
+            depth: 1,
+            radius: 30,
             ...(bare === undefined ? {} : { bare }),
             discharge: discharge(),
           }
@@ -525,19 +577,20 @@ const disturbs = (target: 'rapids' | 'calm', kind: string): Lowering => ({
     (c.sources[target] as Disc[]).push({ ...groundOf(p), r: d.grow + (sec?.width ?? 0) / 2 });
   },
 });
-export const lowerRapids = disturbs('rapids', 'turbulentWater');
-export const lowerCalm = disturbs('calm', 'stillness');
+const lowerRapids = disturbs('rapids', 'turbulentWater');
+const lowerCalm = disturbs('calm', 'stillness');
 
 const riverForm: Lowering = {
   // the rocks the river owns (its wakeObstacles output) make wakes
   water: (f, path, c) => {
     const wo = c.read(f, 'wakeObstacles', path);
-    const min = c.num(f, 'wakeMinRadius', path);
+    const min = RECIPE.wakeMinRadius;
     if (wo.t === 'list')
       for (const it of wo.items)
         if (it.t === 'form') {
           const r = c.rocks.find((x) => x.form === it.f);
           if (r) c.sources.obstacles.push({ x: r.x, z: r.z, r: Math.max(min, r.width / 2) });
+          else c.note(`landfall: a rock of ${path} makes no wake: it stands at no place of its own`);
         }
   },
 };
@@ -547,7 +600,14 @@ const grass: Lowering = {
   margins: (f, path, c) => {
     const mw = c.read(f, 'where', path);
     const limits = mw.t === 'space' && mw.s.kind === 'filter' ? c.F.limits(mw.s.pred, f.span) : [];
-    const limit = (fn: string) => limits.find((l) => l.fn === fn)?.bound ?? 0;
+    if (mw.t === 'space' && mw.s.kind !== 'filter')
+      c.note(`landfall: ${path}.where is not a filter, so the grass keeps no margin from the coast or the river`);
+    const limit = (fn: string) => {
+      const l = limits.find((x) => x.fn === fn);
+      if (!l && mw.t === 'space' && mw.s.kind === 'filter')
+        c.note(`landfall: ${path}.where writes no ${fn} limit, so the grass keeps no margin there`);
+      return l?.bound ?? 0;
+    };
     const river = limit('wetEdgeDistance');
     const coast = limit('inlandDistance');
     const r = river > 0 ? c.riverTrench(river) : undefined;
@@ -582,7 +642,8 @@ const clearSky: Lowering = {
   },
 };
 
-export const LOWERINGS = {
+/** the lowering of each prototype that draws, by the prototype's name (compile.ts looks a form's kind up here) */
+export const LOWERINGS: Record<string, Lowering> = {
   world,
   coastline,
   alpineRange,
@@ -593,4 +654,12 @@ export const LOWERINGS = {
   grass,
   oceanForm,
   clearSky,
+  mountainSaddle: lowerSaddle,
+  pointedSummit: lowerCrestPeak,
+  layeredRidge: lowerCrestPeak,
+  mountainSummit: lowerRoundPeak,
+  elevationControl: lowerControl,
+  hillCrest: lowerControl,
+  turbulentWater: lowerRapids,
+  stillness: lowerCalm,
 };

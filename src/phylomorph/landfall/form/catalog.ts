@@ -1,16 +1,6 @@
 // The ONE table of native prototypes. The checker, the Forms pane and compile.ts all read it:
 // each prototype declares typed inputs (with defaults) and outputs, and which parts it accepts.
 
-import {
-  LOWERINGS,
-  type Lowering,
-  lowerCalm,
-  lowerControl,
-  lowerCrestPeak,
-  lowerRapids,
-  lowerRoundPeak,
-  lowerSaddle,
-} from '../lower.ts';
 import { diag, fail } from './diagnostics.ts';
 import type { Evaluator, Form } from './eval.ts';
 import { pointOf } from './functions.ts';
@@ -37,13 +27,11 @@ export interface Catalog {
   single?: true;
   /** false: the prototype is accepted and nothing draws it yet (the checker warns when a source uses it) */
   drawn?: false;
-  /** what the prototype lowers to, stage by stage (lower.ts): its own part of the compiled world. Its numbers are its inputs, below */
-  lower?: Lowering;
   inputs: Record<string, InputSpec>;
   outputs: Record<string, OutputSpec>;
 }
 
-type Flags = { single?: true; drawn?: false; lower?: Lowering };
+type Flags = { single?: true; drawn?: false };
 /** a defaulted input: a number with its unit, which stays the unit of the number it replaced */
 const def = (type: string, v: number, dim: 'length' | 'angle' | 'speed' | 'none', doc: string): InputSpec => ({
   type,
@@ -80,7 +68,6 @@ const PIN = (r: number): Record<string, InputSpec> => ({
   radius: length(r, 'The radius (m) over which the ground holds the height written at this place.'),
 });
 const NOT_DRAWN = { drawn: false } as const;
-const lowers = (name: keyof typeof LOWERINGS, flags: Flags = {}): Flags => ({ ...flags, lower: LOWERINGS[name] });
 const SINGLE = { single: true } as const;
 const leaf = (name: string, doc: string, extra: Record<string, InputSpec> = {}, flags: Flags = {}) =>
   entry(name, doc, [], { where: WHERE, ...extra }, {}, flags);
@@ -109,6 +96,8 @@ export const CATALOG: Catalog[] = [
       where: WHERE,
       groundAtEye: req('Length', 'Supporting ground at the Eye, in the eye datum.'),
       seaLevel: req('Length', 'Sea level in the eye datum.'),
+      eyeRadius: length(12, 'The radius over which the ground at the Eye holds its height.'),
+      pinRadius: length(150, 'The radius over which the pinned heights blend into the land around them.'),
       curvatureRadius: {
         type: 'Length',
         default: () => q(6371000, 'length'),
@@ -122,7 +111,7 @@ export const CATALOG: Catalog[] = [
       },
     },
     {},
-    lowers('world', SINGLE),
+    SINGLE,
   ),
   entry(
     'coastline',
@@ -149,7 +138,7 @@ export const CATALOG: Catalog[] = [
           }),
       },
     },
-    lowers('coastline', SINGLE),
+    SINGLE,
   ),
   leaf('anchor', 'One point on a coast.'),
   entry(
@@ -163,19 +152,8 @@ export const CATALOG: Catalog[] = [
       centralElevation: { ...req('Length', 'Ground height at the Eye.'), ...NOT_DRAWN },
       offshoreSlope: req('Number', 'Seabed slope offshore.'),
       maxSeaDepth: req('Length', 'Deepest sea.'),
-      seaLip: length(
-        30,
-        "The sea side of the coast's first drop, steep: the land that stood there is under the water at once.",
-      ),
-      seaDepthLimit: length(500, "The deepest sea Terrain's sea step holds; maxSeaDepth is cut to it, with a note."),
-      eyeRadius: length(12, 'The radius over which the ground at the Eye holds its height.'),
-      pinRadius: length(150, 'The radius over which the pinned heights blend into the land around them.'),
       detailNumber: number(11, "The one number of the ground's fine relief (its noise)."),
-      detailScale: length(90, 'Size of the finest relief: the noise features.'),
-      detailOctaves: number(9, 'Octaves of the fine relief.'),
-      detailGain: number(0.55, 'Gain from one octave of the fine relief to the next.'),
       detailHeight: length(5, 'Height of the fine relief.'),
-      detailReach: length(6000, 'The fine relief fades out at this distance from the Eye.'),
       rockSlope: angle(32, 'Slope from which the ground is rock, not grass.'),
       rockSoftness: number(0.2, 'How gradually grass gives way to rock over the slope (0 sharp, 1 widest).'),
       snowLine: length(1700, 'Height (on the sea datum) from which the ground is snow.'),
@@ -188,7 +166,7 @@ export const CATALOG: Catalog[] = [
         compute: (f) => space({ kind: 'surface', owner: f.name }),
       },
     },
-    lowers('coastalTerrain', SINGLE),
+    SINGLE,
   ),
   entry(
     'alpineRange',
@@ -198,43 +176,25 @@ export const CATALOG: Catalog[] = [
       where: WHERE,
       number: number(4, 'The one number of this procedural thing: where its masses stand (a sub-stream per part).'),
       massSpacing: length(2600, "Mean distance between the range's masses."),
-      massEvenness: number(0.35, 'How evenly the masses are spaced (0 at random, 1 on a grid).'),
       massRadius: rangeOf('Spec<Length>', 1800, 3200, 'length', 'Radius of a mass at its foot.'),
       massHeight: rangeOf('Spec<Number>', 0.55, 1.05, 'none', 'Height of a mass, as a share of the tallest summit.'),
-      massReachIn: length(1500, 'Masses stand this much nearer the Eye than the nearest summit.'),
-      massReachOut: length(3000, 'Masses stand this much farther from the Eye than the farthest summit.'),
-      smoothing: length(120, 'Radius the masses are blurred over.'),
-      curvePower: number(1.1, 'Power of the height curve: above 1 flattens the foothills.'),
-      curveContrast: number(1.1, 'Contrast of the height curve.'),
-      gullyScale: length(700, 'Size of the largest gullies.'),
-      gullyOctaves: number(6, 'Octaves of gullies.'),
-      gullyGain: number(0.5, 'Gain from one octave of gullies to the next.'),
-      gullyDepth: number(0.1, 'Depth of the gullies, as a share of the tallest summit.'),
-      gullySharpness: number(0.9, 'Sharpness of the gully edges.'),
-      gullyBranching: number(0.6, 'How much the gullies branch.'),
-      gullySlope: number(3, 'How steeply the gullies fall.'),
-      roundRadius: length(40, 'Radius the gullied relief is rounded by.'),
-      roundAmount: number(1, 'How much of the rounding is applied.'),
-      edge: length(600, "Width over which the range's sector fades out at its edges."),
       ridgeRadius: length(1800, 'Radius of the crest that joins the summits to the saddle.'),
-      ridgeScale: length(600, "Size of the crest's own variation."),
-      ridgeFalloff: number(0.8, "How the crest's height falls off from its line."),
     },
     {},
-    lowers('alpineRange', SINGLE),
+    SINGLE,
   ),
-  leaf('mountainSaddle', 'A pass between summits, at an authored height.', PIN(1200), { lower: lowerSaddle }),
-  leaf('pointedSummit', 'A pointed summit at an authored height.', PIN(1200), { lower: lowerCrestPeak }),
-  leaf('layeredRidge', 'A layered ridge crest at an authored height.', PIN(1200), { lower: lowerCrestPeak }),
-  leaf('mountainSummit', 'A rounded summit at an authored height.', PIN(1200), { lower: lowerRoundPeak }),
+  leaf('mountainSaddle', 'A pass between summits, at an authored height.', PIN(1200)),
+  leaf('pointedSummit', 'A pointed summit at an authored height.', PIN(1200)),
+  leaf('layeredRidge', 'A layered ridge crest at an authored height.', PIN(1200)),
+  leaf('mountainSummit', 'A rounded summit at an authored height.', PIN(1200)),
   entry(
     'rollingHills',
     'Rolling relief shaped by controls and crests.',
     ['elevationControl', 'hillCrest', 'weatheredRock'],
     { where: WHERE },
   ),
-  leaf('elevationControl', 'A sparse height constraint on relief.', PIN(40), { lower: lowerControl }),
-  leaf('hillCrest', 'A hill crest at an authored height.', PIN(40), { lower: lowerControl }),
+  leaf('elevationControl', 'A sparse height constraint on relief.', PIN(40)),
+  leaf('hillCrest', 'A hill crest at an authored height.', PIN(40)),
   entry('rockyHeadland', 'A rocky headland.', ['hillCrest', 'weatheredRock'], { where: WHERE }),
   leaf(
     'weatheredRock',
@@ -248,7 +208,7 @@ export const CATALOG: Catalog[] = [
         doc: "The one number of this procedural thing, which fixes its shape. Unwritten, the shape follows the rock's path (renaming a part reshapes it until parts have ids).",
       },
     },
-    lowers('weatheredRock'),
+    {},
   ),
   entry(
     'riverForm',
@@ -257,7 +217,6 @@ export const CATALOG: Catalog[] = [
     {
       where: WHERE,
       color: { ...req('Color', 'Water colour.'), ...NOT_DRAWN },
-      wakeMinRadius: length(0.5, 'The least radius (m) of the wake a rock makes, however narrow the rock.'),
     },
     {
       channel: {
@@ -282,26 +241,17 @@ export const CATALOG: Catalog[] = [
         }),
       },
     },
-    lowers('riverForm'),
+    {},
   ),
   entry(
     'riverCourse',
     'Ordered sections, upstream to downstream.',
     ['riverSection'],
     {
-      mouthRunout: length(
-        60,
-        "The bed runs on out under the sea this many metres past the mouth, at the mouth's own width and depth, so the beach is cut through to the bed.",
-      ),
-      reachWidth: length(10, "The trench's width where a place gives none."),
-      reachDepth: length(1, "The trench's depth where a place gives none."),
-      reachRadius: length(30, "The trench's bank radius where a place gives none."),
       manningN: number(
         0.04,
         "Manning's roughness of the bed, for the discharge that holds the first reach at its level.",
       ),
-      minSlope: number(0.0005, 'The least slope the discharge is figured on.'),
-      minDepth: length(0.2, 'The least depth the discharge is figured on.'),
       bankMargin: length(
         12,
         'Margin of the bank (m) over which the water surface runs on at its level, under the land.',
@@ -343,15 +293,15 @@ export const CATALOG: Catalog[] = [
           }),
       },
     },
-    lowers('riverCourse', SINGLE),
+    SINGLE,
   ),
   leaf('riverSection', 'A cross-section of the river.', {
     width: req('Length', 'Full water width.'),
     depth: req('Length', 'Centre depth.'),
     valleyHalfWidth: req('Length', 'Half the valley width.'),
   }),
-  leaf('turbulentWater', 'Fast, broken water.', {}, { lower: lowerRapids }),
-  leaf('stillness', 'Calm water.', {}, { lower: lowerCalm }),
+  leaf('turbulentWater', 'Fast, broken water.', {}),
+  leaf('stillness', 'Calm water.', {}),
   leaf('rockWakes', 'Wakes behind obstacles.', { obstacles: req('List', 'The rocks that make wakes.') }, NOT_DRAWN),
   leaf(
     'grass',
@@ -362,7 +312,7 @@ export const CATALOG: Catalog[] = [
       color: { ...req('Color', 'Colour.'), ...NOT_DRAWN },
       number: req('Number', 'The one number of this procedural thing.'),
     },
-    lowers('grass', SINGLE),
+    SINGLE,
   ),
   leaf(
     'oceanForm',
@@ -375,7 +325,7 @@ export const CATALOG: Catalog[] = [
       },
       color: { ...req('Color', 'Colour.'), ...NOT_DRAWN },
     },
-    lowers('oceanForm', SINGLE),
+    SINGLE,
   ),
   leaf(
     'clearSky',
@@ -387,7 +337,7 @@ export const CATALOG: Catalog[] = [
       windSpeed: def('Speed', 3, 'speed', 'Wind speed (m/s).'),
       visibility: number(300, 'Visibility through the air, in km: how far haze veils the land.'),
     },
-    lowers('clearSky', SINGLE),
+    SINGLE,
   ),
   entry(
     'woodlandForm',

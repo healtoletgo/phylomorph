@@ -4,8 +4,8 @@ import type { Config } from '../terrain/config.ts';
 import { toConfig } from '../terrain/config.ts';
 import { note } from '../terrain/problems.ts';
 import type { WaterSources as Sources } from '../terrain/sim.ts';
-import { BY_NAME, type Form, type Forms } from './form/index.ts';
-import { LAND_STAGES, Lowered, type Rock, round, STAGES, toTerrain } from './lower.ts';
+import type { Form, Forms } from './form/index.ts';
+import { LAND_STAGES, LOWERINGS, Lowered, type Rock, round, STAGES, toTerrain } from './lower.ts';
 
 export type { Rock };
 export { toTerrain };
@@ -35,7 +35,10 @@ export function viewsOf(F: Forms): View[] {
   }
   const out: View[] = [];
   for (const it of v.items) {
-    if (it.t !== 'rec') continue;
+    if (it.t !== 'rec') {
+      note("landfall: an item of the world's views is not a record (name, pan, tilt, fov) and is left out");
+      continue;
+    }
     const f = (k: string) => it.fields.get(k);
     const name = f('name');
     const [pan, tilt, fov] = ['pan', 'tilt', 'fov'].map((k) => f(k));
@@ -50,7 +53,7 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
   const c = new Lowered(F, note, state);
   const all: { f: Form; path: string; kind: string }[] = [];
   F.walk((f, path) => all.push({ f, path, kind: F.kind(f) }));
-  for (const stage of STAGES) for (const a of all) BY_NAME.get(a.kind)?.lower?.[stage]?.(a.f, a.path, c);
+  for (const stage of STAGES) for (const a of all) LOWERINGS[a.kind]?.[stage]?.(a.f, a.path, c);
   if (c.seaLevel === undefined) throw new Error('landfall: the scene has no `world`');
 
   const raw = {
