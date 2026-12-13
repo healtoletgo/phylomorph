@@ -146,7 +146,7 @@ The result is drawn in the browser at 60 fps on a phone. Every word has a price 
 
 ## A proposed answer, kept for study
 
-[form-language/](form-language/README.md) holds Form Language 0.2, an outside proposal that writes the whole V8 coastal scene in one nested language, with notes on its contracts. It is not decided; judge it against this page.
+[form-language/](form-language/README.md) holds Form Language 0.2 and its full handoff and research archive. It is a design worked out outside this repo that writes the whole V8 coastal scene in one nested language. Shawn has accepted its direction; its details are still provisional, so judge them against this page.
 
 ## Not in scope here
 
