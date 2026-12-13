@@ -185,3 +185,21 @@ Orin's verdicts were: keep `pin`; keep `sector` with changes; keep `trench` with
 - **One bed form:** `trench` is Terrain's only way to cut a bed. Path beds (`Course.width/depth/slope`, pathbeds.glsl) are retired, and "Meadow with the river" and the hand-built CHANNEL (lands.ts ~220-250) move to `trench`. migrate.ts carries old saved lands across.
 - `bare` (no grass in the bed) stays on `trench`, the one bed form. It is the only grass setting on a land step, and this note is its record.
 - The golden `tests/terrain-language.ops.json` is regenerated after the renames.
+
+## A river's water stands on its bed, not on the sea (Shawn, 2026-12-13)
+
+Shawn: "I am suspicious of sea level; rivers shouldn't care; their water depth should be relative to the river bottom; rivers can go down slopes."
+
+- **The word is `level`.** That is the word the code, the trench step and `oceanForm` already use for a water surface's height. A section's written elevation is its level, as V8 writes it and as the catalog documents it. The bed is `level − depth`, which is how the trench step already cuts it.
+- **The level runs along the course, read between sections, and the river runs downhill with it.** There are no flat reaches and no steps. The sea plays no part in a river's level. With V8's data the mouth's level is already at the sea's: the mouth anchor is at sea level.
+- **A written level that rises downstream is the author's mistake.** It is reported at that section as a diagnostic, never clamped. The bed itself may rise, at a riffle where the depth shrinks.
+- **Banks lower than the level** (only near the mouth, where the coast falls to the sea) are reported with a `note()` that names the section. Nothing is changed silently.
+- **Removed:** `bankedLevel` and `toCoast`, the coast ramp added earlier today. The runout place takes the mouth's level.
+- **Hole:** lowering the bed to the ground the other steps make needs the ground's height before compile. That height exists only after the bake (compile → bake → sample → compile would be a second path in time), so it waits.
+- **Review:** Orin, before the build (2026-12-13): build with changes. All six are taken. The design's "surface" is now `level`.
+
+**Language check:**
+- **Words:** `level`, bed and depth, the words the code and V8 already use. No new word.
+- **Kinds:** none new. `riverSection` keeps its inputs.
+- **Second paths:** this removes one. The level was decided both by the sections and by the coast ramp; now only the sections decide it.
+- **Holes:** a river with no written elevation could take its bed from the ground alone. That is a later step.
