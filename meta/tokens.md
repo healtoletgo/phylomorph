@@ -265,3 +265,4 @@
 | 2026-12-13 | builder | Engine round 2 (fe175a8): the seam reads values, not names; sea height once; not-drawn warnings | 134,434 | 45 calls |
 | 2026-12-13 | builder | Engine round 3 (4680277): band filter and roughness in one helper (dropped), one detail bias; cost unchanged within noise | 111,125 | 34 calls |
 | 2026-12-13 | builder | Speed check (4ca7ca4): Landfall is ~10-11 ms a frame; the per-draw query sum (54 ms) split the tiled MSAA pass; cost now times by read-back | 66,443 | 22 calls |
+| 2026-12-13 | builder | Engine round 4 (c0ff1ff): MAX_ZOOM 5, the land's procedural tail at every distance, grass by footprint to 1 km in the view's wedge; 10.6 -> 13.1 ms desktop | 170,625 | 64 calls |

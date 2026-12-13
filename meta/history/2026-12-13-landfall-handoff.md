@@ -107,3 +107,25 @@ The latest are in the session scratchpad (not durable): `p_s.png` (the saddle), 
 - **Still at the mouth:** a rounded flat patch with a straight top edge across the headland's foot, in the "River mouth" view. Hiding the whole ribbon does not remove it any more, so it is not river water. Likely the iWave window's water (160 m about the eye) standing above the sea: its straight edge is the window's, the rounded one its fade. Unmeasured. Seven rounds on the mouth so far: put it to Shawn before another builder.
 - **Bed accuracy:** a bilinear read made it worse (2.4 → 3.8 m); reverted. The pre-trench bake reads well above the final ground at section 185, unexplained.
 - Next after the mouth: Shawn's dawn phone view, `pin`'s eye-centred read (Orin).
+
+## Night, 2026-12-13 (third session): one water, the audit, rounds 1–4
+
+**Read first:** `meta/design/engine-audit.md`, the audit Shawn accepted, with its kernel, its rounds and "Decided"; then project memory `one-lod-engine`.
+
+- **Shawn's direction:** one model for every phenomenon: an output graph, one footprint law, bands plus roughness, and a native kernel per phenomenon. **Zoom computes nothing:** the world's detail is fixed by the maximum zoom's footprint (MAX_ZOOM = 5° across the shorter side), once per place, and a pixel only filters it. Unify the simulations, the forms' interface, textures, colours and motion over time.
+- **Live:**
+  - one water stage A (d15b6c9): a `water` channel in the levels bake, the rings at that level, the ribbon gone;
+  - stage B (8990307): a pipe-model simulation on a 512×256 log-polar grid to the horizon, which round 5 replaces;
+  - round 1 (e6d0288): one `footprint()`, one `resolved`, no distance cuts in water, terrain/sim.ts deleted;
+  - round 2 (fe175a8): the seam reads kinds and values, not paths; `too-many`, `sea-level-differs`, `not-drawn` (15 warnings on v8.form);
+  - round 3 (4680277): `dropped()` and `roughness` everywhere, one `detail` bias;
+  - cost (4ca7ca4): Landfall is timed by read-back, the true frame time; the per-draw query sum read 5× high;
+  - round 4 (c0ff1ff): the land's procedural tail at every distance, grass by footprint to 1 km within the view's wedge, MAX_ZOOM.
+- **Cost now:** 13.1 ms desktop, 13.3 ms phone (budget 16.7).
+- **Next: round 5, water as level plus bands.** A static `flow` output from the course and the coast; ripple bands advected by it; a small local simulated band only at sources (rapids, wakes, the mouth); the horizon simulation (landfall/water/) removed. It is the largest round. Brief Orin on the band and flow design first. Then rounds 6 (per-prototype lowering, compile as the output graph) and 7 (rocks and grass as instanced bands, the caps gone).
+- **Open:**
+  - Grass blade counts per ring still follow the current zoom: a deviation from "zoom computes nothing".
+  - At zoom 5, grass 80 m away is a dense wall of tall blades; Shawn to judge.
+  - The far land's silhouette is still faceted.
+  - The shore's stepped wet and dry edges and a blue shape at the shore belong to the horizon simulation; round 5 removes them.
+  - terrain-language "preset lands" test fails, from before.
