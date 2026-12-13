@@ -203,3 +203,19 @@ Shawn: "I am suspicious of sea level; rivers shouldn't care; their water depth s
 - **Kinds:** none new. `riverSection` keeps its inputs.
 - **Second paths:** this removes one. The level was decided both by the sections and by the coast ramp; now only the sections decide it.
 - **Holes:** a river with no written elevation could take its bed from the ground alone. That is a later step.
+
+### The level comes from the ground (Shawn, 2026-12-13, "option 1")
+
+Measured: V8's written levels stand 8 to 30 m above Landfall's ground under much of the course, and 23 m above it at the mouth. The river was a sheet floating over a dry trench.
+
+- **The level is the ground's.** A section's level is the land's height at that section before the river's trench cuts it (the surface the other steps make). Down the course it is the running minimum, so it never rises downstream. The bed is `level − depth`, and the trench cuts to it as now.
+- **Where it is computed: on the GPU, from the one height function.** Before the trench is applied, a small pass evaluates the land's height function at the sections (the land's own GLSL, the steps before the trench) and writes the levels into the river's section texture (`uRivT`). The trench, the ribbon, the near water and the selection band all read the levels from there. There is no CPU copy of the land, no second compile and no read-back loop. If the trench step needs the level inside the same bake, it reads the same texture.
+- **A section's written elevation** no longer sets the level. Where it differs from the ground's level by more than 2 m, a `note()` names the section and both numbers once. The `level-rises` diagnostic stays as a check on the written text.
+- **The sea:** where the level falls below the sea's level, the sea's water covers the river. The ribbon is not drawn where the level is at or under the sea's.
+- **Holes:** a river that should run in a gorge, with its level below the ground on purpose, would need a written depth below the ground. That is later.
+- **Mechanism (Orin, before the build: build with changes, all five taken):**
+  - **One fixed frame.** Once per compile of the land, not per eye, run the steps before the trench over one fixed frame that covers the course's bounds. The eye-centred level textures can't serve: upstream sections fall outside the near levels, and the level would change between levels and with the eye. `pin` has the same latent flaw, which is noted for later.
+  - **The running minimum.** Then one N×1 pass computes texel i = the minimum over j ≤ i of the land at p_j. It writes that, through `colorMask`, into the level channel of the trench's existing texture (`bd_N`, row 1 `.x`). The trench shader is unchanged.
+  - **The word.** A trench with no written `level` takes the ground's level, so there is no new word. The coast trench keeps its written `COAST_LEVEL`.
+  - **The `bare` trench** reuses the first trench's levels, not the ground that the first trench has already cut.
+  - **The ribbon** reads its levels from the trench's texture, not from a CPU copy of the sections (`uRivT` filled at mesh.ts:478), so the two can't drift apart.

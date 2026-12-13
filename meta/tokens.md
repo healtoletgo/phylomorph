@@ -250,3 +250,4 @@
 | 2026-12-13 | builder | Landfall river vanishing by camera angle: not reproduced on desktop at 21 views; window water does start at the river level | 95,228 | 48 calls |
 | 2026-12-13 | builder | Landfall river level from written sections: coast ramp removed, level-rises diagnostic; mouth seam back, near reach ends | 67,321 | 17 calls |
 | 2026-12-13 | builder | River vanishing diagnosed: the ribbon floats 8-30 m above Landfall's ground (V8's levels vs Landfall's relief); __tier hook | 98,979 | 73 calls |
+| 2026-12-13 | orin | River level from the ground: build with changes (fixed frame once per compile, N×1 running-min pass into the trench texture, ribbon reads it) | n/a | n/a |
