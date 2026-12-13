@@ -4,8 +4,8 @@
 
 import { coastOf, rimMask, SEA_DEFAULTS, type SeaValues } from '../terrain/coast.ts';
 import { type Config, DEFAULT_VISIBILITY, toConfig } from '../terrain/config.ts';
-import { bedsOf, MAX_BEDS, SNAP, xzOf } from '../terrain/course.ts';
-import { type Course, isBed, type Land, type Point, type Step } from '../terrain/language.ts';
+import { bedsOf, type BedCourse as Course, isBed, MAX_BEDS, SNAP, xzOf } from '../terrain/course.ts';
+import type { Land, Point, Step } from '../terrain/language.ts';
 import type { FlowEnd } from '../water/current.ts';
 import type { SwellLook, World } from '../water/engine.ts';
 import { generatorsOf, KEYS, KIND_PRESET, WATER_PRESETS, type WaterItemR as WaterItem } from '../water/features.ts';

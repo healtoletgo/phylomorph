@@ -1,7 +1,7 @@
 // A handful of scenes to open with one tap, each built only from what the page has: courses (river beds), pools and water features. A scene is a list of parts and the camera that
 // frames it (the heading is chosen so the water runs away from the eye: on a phone the picture is tall and narrow). Opening one replaces the scene; nothing else is kept.
 
-import type { Course } from '../terrain/language.ts';
+import type { BedCourse as Course } from '../terrain/course.ts';
 import { WATER_PRESETS, type WaterItemR as WaterItem, type WaterPreset } from '../water/features.ts';
 import { aboutOf, type Ranged } from '../water/ranges.ts';
 import { newScene, newSea, placeAt, type Scene, type SceneParts, type Sea, type View } from './scene.ts';

@@ -1,8 +1,8 @@
 // Making a thing: a course, a pool (a course of one place), a breakwater (a course that raises the land), the sea or a water feature of a preset, at a place (metres from the middle).
 // The one place that adds to a scene's lists.
 
+import type { BedCourse as Course } from '../terrain/course.ts';
 import { MAX_BEDS } from '../terrain/course.ts';
-import type { Course } from '../terrain/language.ts';
 import { WATER_PRESETS, type WaterItemR as WaterItem, type WaterPreset } from '../water/features.ts';
 import { aboutOf } from '../water/ranges.ts';
 import { newSea, placeAt, relandOf, type Scene, type Sea } from './scene.ts';

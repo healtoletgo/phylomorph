@@ -235,7 +235,12 @@ test('the scenes of the sea: the coast’s ends are on the edge, the sea has a s
     );
     assert.ok(midOf(sea.swellHeight) > 0 && midOf(sea.tideRange) > 0);
     const c = compile(scene.config.land, 50 / 512, 200);
-    assert.deepEqual(c.notes, [], id);
+    // the water lab's river beds are path beds, retired in Terrain: the compile says so, and says nothing else
+    assert.deepEqual(
+      c.notes.filter((n: string) => !n.includes('path beds are retired')),
+      [],
+      id,
+    );
   }
   const m = sceneOf(defOf('mouth')).scene;
   assert.equal(endKind(m, m.courses[0]!, m.courses[0]!.points.length - 1), 'outlet');

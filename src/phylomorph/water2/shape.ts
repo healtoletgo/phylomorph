@@ -3,8 +3,8 @@
 // of the page all read this and nothing else; a course's edges come from course.ts's polyline (what the land shader measures), so what is drawn is what is cut.
 
 import { coastOf, inSea } from '../terrain/coast.ts';
-import { bedsOf, SNAP, xzOf } from '../terrain/course.ts';
-import type { Course, Point } from '../terrain/language.ts';
+import { bedsOf, type BedCourse as Course, SNAP, xzOf } from '../terrain/course.ts';
+import type { Point } from '../terrain/language.ts';
 import { isVortex, VORTEX_DISC, type WaterItemR as WaterItem } from '../water/features.ts';
 import { EDGE, placeAt, type Scene, type Sea, WORLD_R } from './scene.ts';
 

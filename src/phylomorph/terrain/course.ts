@@ -1,7 +1,18 @@
 // course.ts: the one implementation of a course's curve. A course (language.ts, `Course`) is a centripetal Catmull-Rom curve through its places with the existing wander (path.glsl's):
-// it is sampled HERE, once, into a polyline whose vertices carry the bed's width and depth, and that polyline is what the land shader reads (a small texture, pathbeds.glsl), what a page
+// it is sampled HERE, once, into a polyline whose vertices carry the bed's width and depth, and that polyline is what a trench's and a sea's shaders read (a small texture), what a page
 // picks, follows and outlines (`bankAt`, `bedHeight`), and what the tests check. The shader only measures the distance to the segments and applies the profile.
-import type { Course, Point } from './language.ts';
+import type { Course, Point, Range } from './language.ts';
+
+/** a course as the water lab's CPU side reads it: a river bed's width (m) across at its first and last place (one number: the same), how far it is cut (m) at each end, the banks' slope (degrees) and the flow the course adds at its first end (m3/s; a range surges in the lab, its middle elsewhere). Terrain's land language has no such course (a path's beds are retired: a bed is a `trench`); this is only what water/ and water2/ keep of them */
+export type BedCourse = Course & {
+  width?: number | readonly [number, number];
+  depth?: number | readonly [number, number];
+  slope?: number;
+  flow?: number | Range;
+};
+/** a course is a bed when it says any of the bed's values */
+export const isBed = (c: BedCourse): boolean =>
+  c.width !== undefined || c.depth !== undefined || c.slope !== undefined || c.flow !== undefined;
 
 /** the most vertices of one course's polyline (the texture is this wide) */
 export const BED_VERTS = 256;
@@ -142,8 +153,8 @@ export function sampleCourse(
 
 /** the beds of a path's courses: each course sampled once, with the beds it is joined to (an end of one at a place of the other, within SNAP). A value that is not a number is said (`say`) and the default used. */
 export function bedsOf(
-  courses: readonly Course[],
-  seedOf: (c: Course, k: number) => number = (c) => c.seed ?? 0,
+  courses: readonly BedCourse[],
+  seedOf: (c: BedCourse, k: number) => number = (c) => c.seed ?? 0,
   say: (what: string) => void = (what) => {
     throw new Error(what);
   },
@@ -155,7 +166,7 @@ export function bedsOf(
     say(`${what} is ${JSON.stringify(x)}, not a number: used ${dflt}`);
     return dflt;
   };
-  const ends = (v: Course['width'], dflt: number, what: string): [number, number] => {
+  const ends = (v: BedCourse['width'], dflt: number, what: string): [number, number] => {
     if (v === undefined) return [dflt, dflt];
     if (typeof v === 'number') {
       const a = num(v, dflt, what);

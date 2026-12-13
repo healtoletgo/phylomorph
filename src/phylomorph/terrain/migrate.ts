@@ -469,6 +469,35 @@ function toV10(cfg: Obj, notes: Notes): Obj {
   return out;
 }
 
+// version 10 -> 11. Path beds are retired: a `trench` is Terrain's one bed form. A path whose courses carry a bed (`width`, `depth`, `slope` or `flow`) keeps its path and loses the bed, with a note. No trench is made for it:
+// a bed was cut below the ground it ran through, a trench is cut to an absolute water level, and the two differ wherever the ground is not at that level.
+const BED_KEYS = ['width', 'depth', 'slope', 'flow'];
+function toV11(cfg: Obj, notes: Notes): Obj {
+  const out: Obj = { ...cfg, version: 11 };
+  const list = (steps: Json | undefined): Json | undefined => {
+    if (!Array.isArray(steps)) return steps;
+    return steps.map((st): Json => {
+      if (!isObj(st)) return st;
+      const o: Obj = { ...st };
+      if (o['with'] !== undefined) o['with'] = list(o['with']) ?? null;
+      if (Array.isArray(o['lands'])) o['lands'] = o['lands'].map((l) => list(l) ?? null);
+      const pts = o['points'];
+      if (opWord(o) !== 'path' || !Array.isArray(pts)) return o;
+      o['points'] = pts.map((c) => {
+        if (!isObj(c) || !Array.isArray(c['points']) || !BED_KEYS.some((q) => c[q] !== undefined)) return c;
+        notes.push(
+          `path beds are retired: this path's bed (width ${JSON.stringify(c['width'] ?? null)}, depth ${JSON.stringify(c['depth'] ?? null)}) is dropped; cut it with a trench at the water's level`,
+        );
+        return Object.fromEntries(Object.entries(c).filter(([q]) => !BED_KEYS.includes(q)));
+      });
+      return o;
+    });
+  };
+  const land = list(cfg['land']);
+  if (land !== undefined) out['land'] = land;
+  return out;
+}
+
 /** a number field of the config: dropped, with a note, if it is not a number */
 function number(o: Obj, key: string, where: string, notes: Notes): number | undefined {
   const v = o[key];
@@ -502,6 +531,7 @@ export function migrateConfig(cfg: unknown, notes: Notes): Raw {
   if (now < 8) c = toV8(c, notes);
   if (now < 9) c = toV9(c, notes);
   if (now < 10) c = toV10(c, notes);
+  if (now < 11) c = toV11(c, notes);
   const out: Raw = {};
   const flow = number(c, 'flow', '', notes);
   if (flow !== undefined) out.flow = flow;

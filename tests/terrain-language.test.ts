@@ -258,6 +258,26 @@ test('a version 7 walk place and a version 6 journey migrate', () => {
   assert.ok(six.notes.some((n: string) => n.includes('journey')));
 });
 
+// version 10 -> 11: a path with a bed keeps the path, loses the bed, and says so; no trench is made
+test('a version 10 path with a bed migrates to the path alone, with a note', () => {
+  const place = (distance: number, angle: number) => ({ distance, angle });
+  const old = {
+    version: 10,
+    land: [
+      { op: 'flat', level: 0 },
+      { op: 'path', points: [{ points: [place(0, 0), place(100, 0)], width: [10, 30], depth: 3, slope: 45 }] },
+    ],
+  };
+  const t = m.toConfig(structuredClone(old));
+  const land = t.config.land as { op: string; points?: Record<string, unknown>[] }[];
+  assert.deepEqual(
+    land.map((st) => st.op),
+    ['flat', 'path'],
+  );
+  assert.equal(land[1]?.points?.[0]?.['width'], undefined);
+  assert.ok(t.notes.some((n: string) => n.includes('path beds are retired: this path') && n.includes('depth 3')));
+});
+
 // the table's values in metres, params in the uniform order the shaders read (uV[i]): the conversion to metres is written out in the table now, and must give today's numbers
 test('the language table: every op, its group and its params in uniform order, with the values in metres', () => {
   type Q = {

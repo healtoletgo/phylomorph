@@ -246,3 +246,5 @@
 | 2026-12-13 | orin | Selection S3 branch review: merge after changes (6) | 36,537 | 3 calls |
 | 2026-12-13 | builder | Landfall rebuild profiled (levels.bake ~355 of ~400 ms); preview bake at 256² for wide levels, kept survey: drag preview 80-97 ms, release exact | 66,637 | 26+ calls |
 | 2026-12-13 | orin | River level design review: build with changes (word level, rising level is a diagnostic, drop the ground rule, delete bankedLevel) | 38,707 | 8 calls |
+| 2026-12-13 | builder | Terrain path beds retired (pathbeds.glsl, Course bed fields); migrate v11 drops a bed with a note; water2 builds without beds | 117,817 | 50 calls |
+| 2026-12-13 | builder | Landfall river vanishing by camera angle: not reproduced on desktop at 21 views; window water does start at the river level | 95,228 | 48 calls |
