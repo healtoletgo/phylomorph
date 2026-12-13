@@ -216,3 +216,4 @@
 | 2026-12-13 | builder | Landfall stage 1: Form Language 0.2 core (lexer, parser, evaluator, catalog) running v8.form, 7 node tests | 162,056 | 26 calls |
 | 2026-12-13 | builder | Landfall page: the V8 views, a stub reading places from the text, land with grass and mountains through Terrain | n/a | ~40 calls |
 | 2026-12-13 | builder | Landfall page: drawer with Source, Forms, Views, About; first land through Terrain (stubbed reading) | 148,397 | 48 calls |
+| 2026-12-13 | builder | Landfall: language-driven lowering (stub removed), real mountains via Terrain steps; sea and river water unresolved | n/a | ~50 calls |

@@ -7,7 +7,7 @@ import { note } from '../terrain/problems.ts';
 import { type Form, type Forms, pointOf, type Value } from './form/index.ts';
 
 /** the sea lies to the right of the coast's direction (south to north): the order is reversed so it lies west (the sea is the language's west) */
-const COAST_REVERSED = true as boolean;
+const COAST_REVERSED = false as boolean;
 type Step = Record<string, unknown>;
 const angleOf = (bearing: number) => (((bearing + 270) % 360) + 360) % 360;
 const round = (v: number, d = 1000) => Math.round(v * d) / d;
@@ -140,13 +140,16 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
 
   // the mountains: Terrain's mountain character (scattered, blurred, curved, gullied, rounded; as the meadow's range) inside the alpine sector, the authored summits then pinned to their heights
   const tallest = Math.max(...peaks.map((a) => H(a.p.h)), 0);
+  // the masses stand where the authored summits do (their distances, widened), not out to the sector's edge
+  const nearest = Math.min(...peaks.map((a) => a.p.distance), sector?.far ?? 0);
+  const farthest = Math.max(...peaks.map((a) => a.p.distance), 0);
   const mountains: Step[] = sector
     ? [
         {
           op: 'union',
           how: 'max',
           softness: 0,
-          lands: [
+          with: [
             [
               { op: 'flat', level: 0 },
               {
@@ -157,14 +160,16 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
                 how: 'max',
                 softness: 0.02,
                 with: [
-                  {
-                    op: 'cone',
-                    seed: 0,
-                    distance: [sector.near, sector.far],
-                    angle: [angleOf(sector.from), angleOf(sector.to)],
-                    radius: [1800, 3200],
-                    height: [0.55 * tallest, 1.05 * tallest],
-                  },
+                  [
+                    {
+                      op: 'cone',
+                      seed: 0,
+                      distance: [Math.max(sector.near, nearest - 1500), Math.min(sector.far, farthest + 3000)],
+                      angle: [angleOf(sector.from), angleOf(sector.to)],
+                      radius: [1800, 3200],
+                      height: [0.55 * tallest, 1.05 * tallest],
+                    },
+                  ],
                 ],
               },
               { op: 'blur', radius: 120 },
@@ -185,15 +190,17 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
                 op: 'multiply',
                 strength: 1,
                 with: [
-                  {
-                    op: 'sector',
-                    from: angleOf(sector.from),
-                    to: angleOf(sector.to),
-                    near: sector.near,
-                    far: sector.far,
-                    softness: 600,
-                    height: 1,
-                  },
+                  [
+                    {
+                      op: 'sector',
+                      from: angleOf(sector.from),
+                      to: angleOf(sector.to),
+                      near: sector.near,
+                      far: sector.far,
+                      softness: 600,
+                      height: 1,
+                    },
+                  ],
                 ],
               },
             ],
@@ -219,13 +226,13 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
       op: 'union',
       how: 'sum',
       softness: 0,
-      lands: [
+      with: [
         [
           { op: 'noise', seed: 11, type: 'gradient', scale: 90, octaves: 9, gain: 0.55, height: 5 },
           {
             op: 'multiply',
             strength: 1,
-            with: [{ op: 'island', distance: 0, angle: 0, radius: 6000, falloff: 1, height: 1 }],
+            with: [[{ op: 'island', distance: 0, angle: 0, radius: 6000, falloff: 1, height: 1 }]],
           },
         ],
       ],
@@ -237,12 +244,12 @@ export function compile(F: Forms, state: { time: number; date: string; lat: numb
             op: 'union',
             how: 'sum',
             softness: 0,
-            lands: [[{ op: 'sea', points: coast, depth: Math.min(SEA_MAX, maxSeaDepth), slope: beach }]],
+            with: [[{ op: 'sea', points: coast, depth: Math.min(SEA_MAX, maxSeaDepth), slope: beach }]],
           },
         ]
       : []),
     ...(course.length >= 2 ? [{ op: 'trench', points: course, width: 10, depth: 1, level: 0, valley: 30 }] : []),
-    ...(rockLands.length ? [{ op: 'union', how: 'sum', softness: 0, lands: rockLands }] : []),
+    ...(rockLands.length ? [{ op: 'union', how: 'sum', softness: 0, with: rockLands }] : []),
     // the ground's material: grass everywhere, rock on steep ground, snow high up
     {
       op: 'replace',
