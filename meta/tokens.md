@@ -228,3 +228,7 @@
 | 2026-12-13 | orin | Selection design review before build: build with changes (dim(SpaceNode), no extent field, S3 needs provenance and undo, no yaw) | 39,495 | 5 calls |
 | 2026-12-13 | builder | Landfall waterline staircase: diagnosed (coast trench flattens the shore; lip makes teeth), not fixed | 88,832 | 36 calls |
 | 2026-12-13 | builder | Landfall coast trench level -2 m: brown flats gone, shore crosses 0 at ~1:10; staircase remains | 66,079 | 38 calls |
+| 2026-12-13 | builder | Landfall river-sea wall diagnosed by tint: the d7cebd5 per-vertex lift in the shared water mesh | 69,052 | 25 calls |
+| 2026-12-13 | builder | Landfall river water as its own ribbon strip; shared water mesh plain again | 68,902 | 21 calls |
+| 2026-12-13 | builder | Landfall selection S1: dim(SpaceNode), gold overlay pass (terrain/overlay.ts), one selection from Forms pane and tap; Orin's six changes | 318,599 | 67 calls |
+| 2026-12-13 | orin | Selection S1 branch review before merge: merge after changes (5) | 44,827 | 7 calls |

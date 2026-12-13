@@ -12,9 +12,10 @@ import { createTilt } from '../terrain/tilt.ts';
 import { createTimeStrip } from '../terrain/timestrip.ts';
 import { el, row } from '../terrain/ui.ts';
 import { dayNumber, isoOf } from '../terrain/when.ts';
-import { compile, type View, viewsOf, type World } from './compile.ts';
-import { type CheckResult, check, type Forms, show as showValue } from './form/index.ts';
+import { compile, toTerrain, type View, viewsOf, type World } from './compile.ts';
+import { type CheckResult, check, type Form, type Forms, show as showValue } from './form/index.ts';
 import { createIWave } from './iwave/iwave.ts';
+import { type Cam, type Ctx, overlayOf, pixelsFrom, spaceOf, tapLines } from './select.ts';
 import v8 from './v8.form';
 
 declare const __BUILT__: string;
@@ -37,6 +38,11 @@ if (!first0.forms)
 let good: Forms = first0.forms;
 let stale = false;
 let views: View[] = viewsOf(good);
+// the selection's state (the rest, below)
+let selected: string | null = null;
+let onSelect = () => {};
+let targets: Map<string, [number, number, number][][]> | null = null;
+const said = new Set<string>();
 let world: World;
 const build = (c: Forms) => {
   world = compile(c, WHEN);
@@ -44,9 +50,83 @@ const build = (c: Forms) => {
   r.setRocks(world.rocks);
   const changed = r.setConfig({ ...(world.config as object), ...WHEN } as never);
   if (changed.length) note(`landfall: the world was rebuilt (${world.stats})`);
+  targets = null;
+  reselect();
 };
 build(good);
 note('landfall: trees are not drawn in this version (the woodland is declared and checked, not drawn)');
+
+// ---- the selection: one form, by its path (design: meta/design/landfall.md, "Selection"); the Forms pane and a tap in the view both set it, and it is drawn from the form's Space by select.ts
+const ctx = (): Ctx => ({
+  toTerrain: (x, y, h) => toTerrain(x, y, h, world.seaLevel),
+  ground: (points) => r.sample(points),
+});
+/** the selection's overlay is made again (a new selection, or a rebuilt world under the same path) */
+function reselect() {
+  if (selected === null) {
+    r.setOverlay(null);
+    return;
+  }
+  try {
+    if (!good.find(selected)) {
+      note(`landfall: ${selected} is no longer in the scene, so it is deselected`);
+      selected = null;
+      r.setOverlay(null);
+      onSelect();
+      return;
+    }
+    const space = spaceOf(good, selected);
+    if (!space) {
+      r.setOverlay(null); // a form with no place stays selected and draws nothing
+      return;
+    }
+    const o = overlayOf(space, ctx());
+    for (const k of o.unsupported)
+      if (!said.has(k)) {
+        said.add(k);
+        note(`landfall: selecting ${k}: not drawn yet`);
+      }
+    r.setOverlay(o.segments);
+  } catch (e) {
+    problem(`the selection could not be drawn: ${e instanceof Error ? `${e.message}\n${e.stack ?? ''}` : String(e)}`);
+    r.setOverlay(null);
+  }
+}
+const select = (path: string | null) => {
+  selected = path;
+  reselect();
+  onSelect();
+};
+/** the part whose drawn overlay or anchor is nearest a tap, within `reach` pixels (else none) */
+function partAt(at: [number, number], reach: number): string | null {
+  if (!targets) {
+    const spaces: [string, NonNullable<ReturnType<typeof spaceOf>>][] = [];
+    good.walk((_f, path) => {
+      const s = spaceOf(good, path);
+      if (s) spaces.push([path, s]);
+    });
+    targets = tapLines(spaces, ctx());
+  }
+  const cam: Cam = {
+    yaw: view.yaw,
+    pitch: view.pitch,
+    fov: fovAt(view.zoom),
+    eye: r.state().eye,
+    w: canvas.clientWidth,
+    h: canvas.clientHeight,
+  };
+  let best: string | null = null;
+  let near = reach;
+  for (const [path, lines] of targets)
+    for (const l of lines) {
+      const d = pixelsFrom(cam, l, at);
+      if (d <= near) {
+        near = d;
+        best = path;
+      }
+    }
+  return best;
+}
 
 // ---- the view
 let view = { zoom: 40, yaw: 0, pitch: 3 };
@@ -115,7 +195,10 @@ function instruments() {
   tilt.update();
 }
 const touches = new Map<number, [number, number]>();
+/** a tap: one pointer down and up that did not move (a drag still looks around) */
+let tap: { id: number; x: number; y: number; moved: boolean } | null = null;
 canvas.addEventListener('pointerdown', (e) => {
+  tap = touches.size === 0 ? { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false } : null;
   canvas.setPointerCapture(e.pointerId);
   touches.set(e.pointerId, [e.clientX, e.clientY]);
   r.hold(true);
@@ -124,6 +207,7 @@ canvas.addEventListener('pointermove', (e) => {
   const a = touches.get(e.pointerId);
   if (!a) return;
   const was = [...touches.values()];
+  if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 6) tap.moved = true;
   touches.set(e.pointerId, [e.clientX, e.clientY]);
   const now = [...touches.values()];
   if (now.length === 2) {
@@ -136,7 +220,13 @@ canvas.addEventListener('pointermove', (e) => {
 });
 for (const t of ['pointerup', 'pointercancel'] as const)
   canvas.addEventListener(t, (e) => {
+    const was = tap;
+    tap = null;
     if (touches.delete(e.pointerId)) r.hold(false);
+    if (t === 'pointerup' && was && was.id === e.pointerId && !was.moved) {
+      const box = canvas.getBoundingClientRect();
+      select(partAt([e.clientX - box.left, e.clientY - box.top], e.pointerType === 'touch' ? 44 : 24));
+    }
   });
 canvas.addEventListener(
   'wheel',
@@ -250,26 +340,37 @@ const formsPane = () => {
   const info = el('div', 'inputs');
   info.textContent = 'Select a part to see what is written on it.';
   const rows: HTMLElement[] = [];
+  const byPath = new Map<string, { b: HTMLElement; f: Form }>();
   const F = good;
   F.walk((f, path) => {
     const depth = path.split('.').length - 1;
     const b = el('button', 'btn', `${' '.repeat(depth)}${f.name} · ${F.kind(f)}`);
     b.type = 'button';
-    b.onclick = () => {
-      for (const o of tree.children) o.classList.remove('on');
-      b.classList.add('on');
-      const d = F.describe(f);
-      const written = d.inputs
-        .filter((i) => i.source === 'written')
-        .map((i) => {
-          const got = F.get(f, i.name);
-          return `${i.name} = ${got.value ? showValue(got.value) : got.diagnostics.map((x) => x.message).join('; ')}`;
-        });
-      info.textContent = `${path}\n${written.join('\n') || '(nothing written)'}`;
-    };
+    b.onclick = () => select(path);
+    byPath.set(path, { b, f });
     rows.push(b);
   });
+  /** the row of the selection is marked, and what is written on it shown */
+  onSelect = () => {
+    for (const o of tree.children) o.classList.remove('on');
+    const entry = selected === null ? undefined : byPath.get(selected);
+    if (!entry || selected === null) {
+      info.textContent = 'Select a part to see what is written on it.';
+      return;
+    }
+    entry.b.classList.add('on');
+    entry.b.scrollIntoView({ block: 'nearest' });
+    const d = F.describe(entry.f);
+    const written = d.inputs
+      .filter((i) => i.source === 'written')
+      .map((i) => {
+        const got = F.get(entry.f, i.name);
+        return `${i.name} = ${got.value ? showValue(got.value) : got.diagnostics.map((x) => x.message).join('; ')}`;
+      });
+    info.textContent = `${selected}\n${written.join('\n') || '(nothing written)'}`;
+  };
   tree.append(...rows);
+  onSelect();
   box.append(tree, info);
   return box;
 };
@@ -340,6 +441,8 @@ w['__views'] = (name: string) => {
   if (!v) throw new Error(`no view named ${name}`);
   return turnTo(v);
 };
+w['__select'] = (path: string | null) => select(path);
+w['__tap'] = (x: number, y: number) => partAt([x, y], 24);
 w['__state'] = () => r.state();
 w['__world'] = () => world;
 w['__sample'] = (points: [number, number][]) => r.sample(points); // the land's height at points (Terrain's, the smoke and a measurement read it)
