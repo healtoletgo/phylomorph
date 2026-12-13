@@ -2,8 +2,6 @@
 // the water's own dark green-blue, the key light's image, whitecaps. The reflection is a lookup of the sky cube at the ripple-bent reflected ray (no mirror camera);
 // the stars are added per pixel at that ray by `stars` below: the sky's one star function.
 // Changed from the first terrain page: no planar mirror (the cube, plus the stars), haze and lightning as the land (haze.glsl).
-uniform highp sampler2D uRivLand; // the land before the river's trench (R32F, on the sea's datum), baked over a square centred on uRivLandFrame.xy of side .z
-uniform vec4 uRivLandFrame;
 in vec2 vXZ;
 in float vA;
 in float vAcross;

@@ -199,23 +199,24 @@ void main() {
     FULLSCREEN,
     `#version 300 es
 precision highp float; precision highp int;
-uniform highp sampler2D uBed, uLand; uniform vec3 uFrame; uniform float uRes; out vec4 o;
+uniform highp sampler2D uBed, uLand; uniform vec3 uFrame; uniform float uRes; uniform int uN; out vec4 o;
 float landAt(vec2 xz) { // the lowest of the 3 by 3 baked texels round the place: the bake is a few metres a texel, and a bank or a coast that steps down inside one must not leave the level above the land that is there
   ivec2 c = ivec2(floor((xz - uFrame.xy) / uFrame.z * uRes + 0.5 * uRes)), m = ivec2(int(uRes) - 1); float low = 1e30;
   for (int j = -1; j <= 1; j++) for (int k = -1; k <= 1; k++) low = min(low, texelFetch(uLand, clamp(c + ivec2(k, j), ivec2(0), m), 0).x);
   return low; }
+vec3 vert(int j) { return texelFetch(uBed, ivec2(j, 0), 0).xyz; }
 void main() { int i = int(gl_FragCoord.x); float low = 1e30;
-  for (int j = 0; j < ${BED_VERTS}; j++) { if (j > i) break; low = min(low, landAt(texelFetch(uBed, ivec2(j, 0), 0).xy)); }
-  o = vec4(low, 0.0, 0.0, 0.0); }`,
+  for (int j = 0; j < ${BED_VERTS}; j++) { if (j > i) break; // the ground at a vertex is the lowest of the centre and of both banks (the bed's half width, row 0 .z, along the normal as the ribbon takes it): the level must not stand over a bank that is lower than it, or the water is open to what lies beside
+    vec3 v = vert(j); vec2 t = vert(min(j + 1, uN - 1)).xy - vert(max(j - 1, 0)).xy; t = normalize(t + 1e-6); vec2 n = vec2(-t.y, t.x) * v.z;
+    low = min(low, min(landAt(v.xy), min(landAt(v.xy + n), landAt(v.xy - n)))); }
+  o = vec4(max(low, 0.0), 0.0, 0.0, 0.0); }`, // never below the sea's datum: a bank that lies out in the sea says nothing about the river's own level, and a level below the sea is the sea's
     'trench levels',
   );
   const minLoc = locations(gl, minProg);
-  /** `land`: the land before the trench that its levels came from (R32F, height on the sea's datum), over the square of side `ext` centred on `at`, for the water to tell the sea's own ground */
   type GroundBed = {
     n: number;
     count: number;
     tex: WebGLTexture;
-    land: { tex: WebGLTexture; at: [number, number]; ext: number };
     row0: Float32Array;
     levels: Float32Array;
   };
@@ -452,6 +453,7 @@ void main() { int i = int(gl_FragCoord.x); float low = 1e30;
       gl.uniform1i(minLoc('uLand'), 1);
       gl.uniform3f(minLoc('uFrame'), at[0], at[1], ext);
       gl.uniform1f(minLoc('uRes'), LRES);
+      gl.uniform1i(minLoc('uN'), count);
       gl.viewport(0, 1, count, 1); // row 1 of the bed's texture
       gl.colorMask(true, false, false, false); // only `.x`, the level: the radius beside it stays
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -471,7 +473,6 @@ void main() { int i = int(gl_FragCoord.x); float low = 1e30;
         n: bed.n,
         count,
         tex,
-        land: { tex: ltex, at, ext },
         row0: bed.data.slice(0, 4 * count),
         levels: Float32Array.from({ length: count }, (_, i) => back[4 * i] as number),
       });
