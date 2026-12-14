@@ -40,9 +40,9 @@ const float BLADE_PX = 3.0;       // a blade is lost when its length spans this 
 const float PX_REF = 0.00104;     // radians a pixel spans at a 50 degree view on 900 pixels: where the thinning began (6 m) and its scale (5 m) were measured
 const float FAR_PX_M = 0.02;      // metres a pixel spans where the blades are thinned again, to a steady number a pixel (past the look of the first 30 m at an ordinary zoom)
 float meadowCount(float d, float px) { float f = d * px; return 1.0 / (1.0 + max(0.0, f - 6.0 * PX_REF) / (5.0 * PX_REF)) / (1.0 + max(0.0, f - FAR_PX_M) / FAR_PX_M); }
-const float PIXEL_BLADES = 1.0;   // the most blades a pixel holds: the meadow at 30 m on an ordinary view has about this many, so the look there is the look everywhere
-// the share of n blades a square metre a pixel f metres across keeps, its ground seen at sine (the sine of the angle between the line of sight and the ground): a pixel spans f * f / sine of ground
-float meadowPerPixel(float sine, float f, float n) { return min(1.0, PIXEL_BLADES * max(sine, 0.02) / max(n * f * f, 1e-9)); }
+const float FACING_REF = 0.25;    // how squarely the eye sees the ground where the look was set (a few metres ahead of a standing eye)
+// past FAR_PX_M a pixel spans more ground the lower it is seen (facing: the sine of that angle): the blades thin by it too, so a pixel holds a steady number of them on a low far hill as on a facing one
+float meadowFacing(float facing, float f) { return mix(1.0, clamp(facing / FACING_REF, 0.1, 1.0), smoothstep(FAR_PX_M, 2.0 * FAR_PX_M, f)); }
 float bladeSeen(float h, float d, float px) { return resolved(h / BLADE_PX, d * px); }
 `;
 
@@ -296,8 +296,7 @@ void main() {
   // outside the view's wedge (with WEDGE_M beside it): a far cell is wider than a narrow view, so most of its blades are, and cost here only these few sums
   float along = dot(rel, uWedge.xy), aside = abs(rel.x * uWedge.y - rel.y * uWedge.x);
   if (uWedge.z < 3.0 && dist > 3.0 && (along < 0.0 || aside > along * tan(uWedge.z) + 2.0)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-  float share = meadowCount(dist, px);
-  share *= meadowPerPixel(aCell.z, dist * px, 195.0 * grassDensity(dist) * share);   // (195: D0, a square metre's blades at the first density)
+  float share = meadowCount(dist, px) * meadowFacing(aCell.z, dist * px);
   float ring = (uBand.y > 0.0 ? smoothstep(uBand.x, uBand.y, dist) : 1.0) * (uBand.w > 0.0 ? 1.0 - smoothstep(uBand.z, uBand.w, dist) : 1.0);
   float dens = grassDensity(dist);
   float rank = (float(blade) + r.w) / uRing.z;
@@ -573,9 +572,12 @@ export const RINGS: { end: number; segs: number }[] = [
 export const WEDGE_M = 2; // metres a cell may lie outside the view's wedge on the ground (as GRASS_VS's): a blade leaning in from beside the view
 /** The cells of one ring the view's wedge holds, grouped by how many blade slots each needs: the most its nearest point can keep (share falls with distance), rounded up to a power of two.
  * Each group is one draw, so a far cell no longer runs the slots of the ring's nearest. Returns slot count to the cells' (i, j, sine) triples. */
-export const PIXEL_BLADES = 1; // as GRASS_VS's: the most blades a pixel holds
-export const perPixel = (sine: number, f: number, n: number): number =>
-  Math.min(1, (PIXEL_BLADES * Math.max(sine, 0.02)) / Math.max(n * f * f, 1e-9));
+export const FACING_REF = 0.25; // as GRASS_VS's
+export const facing = (sine: number, f: number): number => {
+  const t = Math.max(0, Math.min(1, (f - FAR_PX_M) / FAR_PX_M));
+  const k = t * t * (3 - 2 * t);
+  return 1 + (Math.max(0.1, Math.min(1, sine / FACING_REF)) - 1) * k;
+};
 export function grassCells(
   eye: readonly [number, number, number],
   ground: (x: number, z: number) => number,
@@ -643,8 +645,7 @@ export function grassCells(
       if (upward(h + 1) + view.tn * ahead(h + 1) < -spread) continue;
       if (upward(h) - view.tn * ahead(h) > spread) continue;
       const dmin = Math.max(0, cd - 0.75 * cell);
-      const n = D0 * dens(dmin) * share(dmin, px);
-      const want = Math.max(1, Math.ceil(n * perPixel(sine, dmin * px, n) * cell * cell));
+      const want = Math.max(1, Math.ceil(D0 * dens(dmin) * share(dmin, px) * facing(sine, dmin * px) * cell * cell));
       const slots = 2 ** Math.ceil(Math.log2(want));
       const g = groups.get(slots);
       if (g) g.push(i, j, sine);
