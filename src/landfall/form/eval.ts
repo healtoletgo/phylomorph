@@ -15,10 +15,12 @@ import {
   blur,
   cone,
   curve,
+  cyrb53,
   FieldError,
   flat,
   gullies,
   high,
+  inlandOf,
   type Node,
   noise,
   peak,
@@ -947,6 +949,10 @@ const NATIVES: [string, Value][] = [
       }),
     };
   }),
+  fn('inland', ['course', 'length'], 0, (a) => {
+    const c = a[0] as Course;
+    return { t: 'field', node: inlandOf({ knots: c.knots, closed: c.closed }, nn(a[1])) };
+  }),
   fn('gullies', ['field', 'length', 'none', 'none', 'length', 'none', 'none', 'angle', 'none'], 0, (a) => ({
     t: 'field',
     node: gullies((a[0] as Field).node, {
@@ -1107,7 +1113,21 @@ export interface World {
   /** the parts the page does not draw yet (rocks, grass, woodland: round 5), by path, to be said once */
   notDrawn: string[];
   views: { name: string; pan: number; tilt: number; fov: number }[];
+  /** the rocks the scene writes: where each stands, how high and wide, its one number, what it is made of */
+  rocks: { x: number; z: number; height: number; width: number; number: number; matter: Matter }[];
+  /** the grass the scene writes (the first stand): a blade's height and a tuft's width are ranges drawn by the blade's own number; it stands where `where` is positive */
+  meadow?:
+    | { height: [number, number]; tuftWidth: [number, number]; number: number; matter: Matter; where: Node }
+    | undefined;
 }
+/** One number per thing (decided: round 6 item 32): a written `number` is used; an omitted one is a hash of the part's path. TODO(Shawn): the rule is not decided (a sub-stream of the parent's number by the path is the proposal); this is today's, the path's hash alone. */
+const numberOf = (o: Obj, path: string, at: Span): number => {
+  if (lookup(o, 'number')) {
+    const v = read(o, 'number', at);
+    if (v.t === 'num') return v.v;
+  }
+  return Number.parseInt(cyrb53(path).slice(-7), 16) % 1_000_003;
+};
 export function worldOf(scene: Obj): World {
   const at: Span = { start: 0, end: 0, line: 1, col: 1 };
   const part = (o: Obj, name: string): Obj => {
@@ -1128,10 +1148,51 @@ export function worldOf(scene: Obj): World {
   // the forms nothing here draws yet: the scene's parts and the ground's, but the ones the world reads (and a pin or a range, which the ground reads as its parts)
   const read1 = new Set(['coast', 'ground', 'ocean', 'sky', 'river']);
   const notDrawn: string[] = [];
+  const rocks: World['rocks'] = [];
+  // a rock is a form that stands somewhere on the ground (a place with no height) and writes a height and a width
+  const rockOf = (v: Obj, path: string): boolean => {
+    if (!(lookup(v, 'where') && lookup(v, 'height') && lookup(v, 'width'))) return false;
+    const w = read(v, 'where', at);
+    if (w.t !== 'place' || w.h !== undefined) return false;
+    const h = read(v, 'height', at);
+    const wd = read(v, 'width', at);
+    if (h.t !== 'num' || wd.t !== 'num') return false;
+    const m = lookup(v, 'matter') ? read(v, 'matter', at) : undefined;
+    rocks.push({
+      x: w.x,
+      z: w.z,
+      height: h.v,
+      width: wd.v,
+      number: numberOf(v, path, at),
+      matter: m?.t === 'matter' ? m : get(ground, 'matter', 'matter'),
+    });
+    return true;
+  };
+  let meadow: World['meadow'];
+  const stand = (v: Obj, path: string): void => {
+    const rg = (n: string): [number, number] => {
+      const r = read(v, n, at);
+      return r.t === 'range'
+        ? [r.lo, r.hi]
+        : fail('type-mismatch', at, `"${n}" must be a range, found ${describe(r)}.`, `Write ${n} = 10cm..36cm.`);
+    };
+    meadow ??= {
+      height: rg('height'),
+      tuftWidth: rg('tuftWidth'),
+      number: numberOf(v, path, at),
+      matter: get(v, 'matter', 'matter'),
+      where: get(v, 'where', 'field').node,
+    };
+  };
   const unread = (o: Obj, path: string): void => {
     for (const n of objParts(o)) {
       const v = read(o, n, at);
       if (v.t !== 'obj' || (path === '' && read1.has(n)) || lookup(v, 'relief')) continue;
+      if (rockOf(v, `${path}${n}`)) continue; // drawn: a population
+      if (lookup(v, 'tuftWidth') && lookup(v, 'where')) {
+        stand(v, `${path}${n}`);
+        continue;
+      }
       const where = lookup(v, 'where') ? read(v, 'where', at) : undefined;
       if (where?.t === 'place' && where.h !== undefined) continue; // a pin: the ground holds to it
       if (where?.t === 'place') notDrawn.push(`${path}${n}`);
@@ -1155,6 +1216,8 @@ export function worldOf(scene: Obj): World {
   return {
     river: first?.t === 'obj' && lookup(first, 'matter') ? (read(first, 'matter', at) as Matter) : undefined,
     notDrawn,
+    rocks,
+    meadow,
     views,
     height: get(ground, 'height', 'field').node,
     matter: get(ground, 'matter', 'matter'),

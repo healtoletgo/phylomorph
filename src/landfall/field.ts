@@ -38,7 +38,8 @@ export type Kind =
   | 'ridge'
   | 'gullies'
   | 'erode'
-  | 'dilate';
+  | 'dilate'
+  | 'inland';
 export interface Native {
   readonly name: string;
   readonly args: readonly Arg[]; // uniform args are the numbers of `k`, in order; varying args are the kids
@@ -628,6 +629,17 @@ export const natives: Record<Kind, Native> = {
     packed: false,
     cpu: (p, k, kid) => shore(kid(0, p), seaside(p, k.slice(SHORE_HEAD), k[5] === 1), k),
   },
+  inland: {
+    // how far inland of a course's coast a place stands, less `margin` (negative at sea and within the margin): a meadow's `where` stands where it is positive
+    name: 'inland',
+    args: [arg('margin'), arg('closed'), arg('course')],
+    out: 'Length',
+    pass: false,
+    nonlinear: true,
+    bands: false,
+    packed: false,
+    cpu: (p, k) => -seaside(p, k.slice(INLAND_HEAD), k[1] === 1) - (k[0] as number),
+  },
   trench: {
     // a course's bed cut into the ground (see `trench` above); with no written levels it reads the ground's running minimum down the course (a pass of its own)
     name: 'trench',
@@ -641,8 +653,10 @@ export const natives: Record<Kind, Native> = {
     cpu: (p, k, kid) => trench(p, k, (q) => kid(0, q)),
   },
 };
+export const INLAND_HEAD = 2;
 const SINGLE_HEAD: Partial<Record<Kind, number>> = {
   blur: 1,
+  inland: INLAND_HEAD,
   shore: SHORE_HEAD,
   trench: TRENCH_HEAD,
   curve: 3,
@@ -665,12 +679,13 @@ function make(kind: Kind, k: number[], kids: Node[]): Node {
         ? k.length === 0 || k.length % uniforms !== 0
         : head !== undefined &&
           (k.length < head ||
-            ((kind === 'shore' || kind === 'ridge') && (k.length - head < 4 || (k.length - head) % 2 !== 0)) ||
+            ((kind === 'shore' || kind === 'ridge' || kind === 'inland') &&
+              (k.length - head < 4 || (k.length - head) % 2 !== 0)) ||
             (kind === 'trench' && (k.length - head < 2 * TRENCH_STRIDE || (k.length - head) % TRENCH_STRIDE !== 0)) ||
-            (kind !== 'shore' && kind !== 'ridge' && kind !== 'trench' && k.length !== head))
+            (kind !== 'shore' && kind !== 'ridge' && kind !== 'inland' && kind !== 'trench' && k.length !== head))
   )
     throw new FieldError(
-      `${n.name}: expects ${n.packed ? `a multiple of ${uniforms}` : kind === 'shore' || kind === 'ridge' || kind === 'trench' ? 'its settings and at least two knots' : 'its settings'}, got ${k.length} constants`,
+      `${n.name}: expects ${n.packed ? `a multiple of ${uniforms}` : kind === 'shore' || kind === 'ridge' || kind === 'inland' || kind === 'trench' ? 'its settings and at least two knots' : 'its settings'}, got ${k.length} constants`,
     );
   for (const [i, v] of k.entries())
     if (!Number.isFinite(v))
@@ -765,6 +780,14 @@ export const shoreOf = (field: Node, c: Shore): Node => {
   if (!(c.bank > 0)) throw new FieldError(`coast: bank must be positive, got ${c.bank} m`);
   if (c.knots.length < 2) throw new FieldError(`coast: a course needs at least two places, got ${c.knots.length}`);
   return make('shore', [c.level, c.bank, c.beach, c.lip, c.depth, c.closed ? 1 : 0, ...c.knots.flat()], [field]);
+};
+/** How far inland of a course's coast, less `margin` metres: positive on the land past the margin. A population's `where` reads it. */
+export const inlandOf = (
+  c: { knots: readonly (readonly [number, number])[]; closed: boolean },
+  margin: number,
+): Node => {
+  if (c.knots.length < 2) throw new FieldError(`inland: a course needs at least two places, got ${c.knots.length}`);
+  return make('inland', [margin, c.closed ? 1 : 0, ...c.knots.flat()], []);
 };
 /** One place of a course the trench follows: where, the bed's width across, the water's depth, the valley's width across, and a written level (or none: the ground's running minimum) */
 export interface Reach {
@@ -1054,12 +1077,14 @@ function ball_glsl(i: number, b: number, up: boolean): string {
  * The additive rule (design): a banded native reached from the output through `add` only is split into store and tail; under
  * anything nonlinear (blur, shore) a banded native is baked whole at the store's texel and its finer bands go to roughness.
  */
-export function lower(root: Node, inline = false): Lowered {
+export function lower(root: Node, inline = false, own: { name?: string; id0?: number; k0?: number } = {}): Lowered {
+  const name = own.name ?? 'F';
+  const K0 = own.k0 ?? 0; // where this field's constants begin in the one constants texture (another field's come before)
   const constants: number[] = [];
   const defs: string[] = [];
   const passes: Pass[] = [];
   const waters: string[] = [];
-  let id = 0;
+  let id = own.id0 ?? 0;
   // returns the GLSL expressions of a node's store part and its tail part (in `p`, `s`, `f` and `rough`)
   const go = (n: Node, path: string, whole: boolean): { store: string; tail: string } => {
     const nat = natives[n.kind];
@@ -1071,7 +1096,7 @@ export function lower(root: Node, inline = false): Lowered {
     if (nat.pass) {
       const from = defs.length;
       const kid = go(n.kids[0] as Node, `${path}/${nat.name}`, true); // under a nonlinear native: baked whole
-      const b = constants.length;
+      const b = K0 + constants.length;
       constants.push(...n.k);
       defs.push(`float Q${i}(vec2 p, float s) { return ${kid.store}; }`);
       defs.push(PASS_BODY[n.kind as 'blur' | 'gullies' | 'erode' | 'dilate'](i, b));
@@ -1096,7 +1121,7 @@ float PL${i}(vec2 p, float s) {
     }
     if (n.kind === 'curve') {
       const kid = go(n.kids[0] as Node, `${path}/curve`, true);
-      const b = constants.length;
+      const b = K0 + constants.length;
       constants.push(...n.k);
       defs.push(`float V${i}(vec2 p, float s) {
   float h = ${kid.store};
@@ -1107,7 +1132,7 @@ float PL${i}(vec2 p, float s) {
     }
     if (n.kind === 'sector') {
       const kid = go(n.kids[0] as Node, `${path}/sector`, true);
-      const b = constants.length;
+      const b = K0 + constants.length;
       constants.push(...n.k);
       defs.push(`float V${i}(vec2 p, float s) {
   float h = ${kid.store};
@@ -1121,7 +1146,7 @@ float PL${i}(vec2 p, float s) {
       return { store: `V${i}(p, s)`, tail: kid.tail };
     }
     if (n.kind === 'ridge') {
-      const b = constants.length;
+      const b = K0 + constants.length;
       constants.push((n.k.length - 3) / 2, ...n.k);
       defs.push(`float V${i}(vec2 p) {
   float best = 1e30;
@@ -1135,8 +1160,26 @@ float PL${i}(vec2 p, float s) {
 }`);
       return { store: `V${i}(p)`, tail: '0.0' };
     }
+    if (n.kind === 'inland') {
+      const b = K0 + constants.length;
+      constants.push(...n.k);
+      defs.push(`float I${i}(vec2 p) {
+  int n = (${n.k.length - INLAND_HEAD}) / 2; bool closed = K(${b + 1}) > 0.5;
+  float best = 1e30; float side = 1.0;
+  for (int j = 0; j < n; j++) {
+    int j1 = j + 1; if (j1 == n) { if (!closed) break; j1 = 0; }
+    vec2 a = vec2(K(${b + INLAND_HEAD} + 2 * j), K(${b + INLAND_HEAD + 1} + 2 * j));
+    vec2 ab = vec2(K(${b + INLAND_HEAD} + 2 * j1), K(${b + INLAND_HEAD + 1} + 2 * j1)) - a; vec2 ap = p - a;
+    float t = clamp(dot(ap, ab) / dot(ab, ab), 0.0, 1.0);
+    float d = length(ap - t * ab);
+    if (d < best) { best = d; side = ab.x * ap.y - ab.y * ap.x < 0.0 ? 1.0 : -1.0; }
+  }
+  return -side * best - K(${b});
+}`);
+      return { store: `I${i}(p)`, tail: '0.0' };
+    }
     if (n.kind === 'peak') {
-      const b = constants.length;
+      const b = K0 + constants.length;
       constants.push(n.k.length / 4, ...n.k);
       defs.push(`float V${i}(vec2 p) {
   float best = 0.0;
@@ -1150,7 +1193,7 @@ float PL${i}(vec2 p, float s) {
     }
     if (n.kind === 'shore') {
       const kid = go(n.kids[0] as Node, `${path}/shore`, true);
-      const b = constants.length;
+      const b = K0 + constants.length;
       constants.push((n.k.length - SHORE_HEAD) / 2, ...n.k);
       defs.push(`float S${i}(vec2 p, float s) {
   float h = ${kid.store};
@@ -1173,7 +1216,7 @@ float PL${i}(vec2 p, float s) {
     if (n.kind === 'trench') {
       const from = defs.length;
       const kid = go(n.kids[0] as Node, `${path}/trench`, true);
-      const b = constants.length;
+      const b = K0 + constants.length;
       const count = n.k[1] as number;
       constants.push(...n.k);
       const lowest = n.k[0] === 1;
@@ -1225,7 +1268,7 @@ float TW${i}(vec2 p, float s) {
       waters.push(`TW${i}(p, s)`);
       return { store: `TH${i}(p, s)`, tail: kid.tail };
     }
-    const b = constants.length;
+    const b = K0 + constants.length;
     const arity = n.k.length / (nat.args.filter((a) => a.role === 'uniform').length || 1);
     constants.push(arity, ...n.k); // the term count first: the loop reads it, so a new term is data
     if (n.kind === 'bump') {
@@ -1289,9 +1332,9 @@ float N${i}_tail(vec2 p, float s, float f, inout float rough) { float sum = 0.0;
   };
   const top = go(root, natives[root.kind].name, false);
   const glsl = `${defs.join('\n')}
-float F_store(vec2 p, float s) { return ${top.store}; }
-float F_tail(vec2 p, float s, float f, inout float rough) { return ${top.tail}; }
-float F_water(vec2 p, float s) { return ${waters.length ? waters.reduce((m, w) => `max(${m}, ${w})`) : '-1e5'}; }
+float ${name}_store(vec2 p, float s) { return ${top.store}; }
+float ${name}_tail(vec2 p, float s, float f, inout float rough) { return ${top.tail}; }
+float ${name}_water(vec2 p, float s) { return ${waters.length ? waters.reduce((m, w) => `max(${m}, ${w})`) : '-1e5'}; }
 `;
   return { shape: shapeHash(root), value: valueHash(root), constants: Float32Array.from(constants), glsl, passes };
 }

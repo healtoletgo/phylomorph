@@ -68,8 +68,7 @@ function boot(): void {
     const w = world(text, prelude, 'v8.form');
     views = w.views;
     spine.setWorld(w);
-    if (w.notDrawn.length)
-      note(`not drawn yet (round 5): ${w.notDrawn.length} forms, ${w.notDrawn.slice(0, 3).join(', ')} ...`);
+    if (w.notDrawn.length) note(`not drawn yet: ${w.notDrawn.length} forms, ${w.notDrawn.slice(0, 3).join(', ')} ...`);
   };
   set();
   window.__next = {

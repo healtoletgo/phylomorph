@@ -4,12 +4,12 @@ import { FIELD_PRELUDE, type Lowered } from './field.ts';
 import { FRAME_GLSL } from './gl.ts';
 import { MESH_COLS, STRIDE } from './grid.ts';
 
-const HEAD = `#version 300 es
+export const HEAD = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 ${FRAME_GLSL}`;
 
 // the grid's own arithmetic and the store reads (needs uStore, and the frame block)
-const GRID = /* glsl */ `
+export const GRID = /* glsl */ `
 uniform highp sampler2D uStore;
 const float TAU = 6.28318530718;
 #define R0 fr_grid.x
@@ -31,7 +31,7 @@ float storeH(float u, float th) { return gridRead(uStore, u, th); }
 
 // The sky is Terrain's library, drawn by scene.ts (its cube, ambient light and clouds); the ground reads its light. Below: the land's lighting as
 // terrain/land.frag.glsl and haze.glsl have it, with their constants.
-const LAND = /* glsl */ `
+export const LAND = /* glsl */ `
 uniform sampler2D uAmb;      // the sky's light, linear, one row: sky, ground, horizon, the clear horizon, then the clear air's colour at AIR_N bearings (sky.ts)
 uniform samplerCube uCube;   // the sky by bearing (x east, y up, z north), display-encoded: the sea's mirror
 uniform sampler2D uShade;    // the store's slope (dh/dr, dh/dt, metres per metre, in the polar basis) and cavity, a texel to a store node, bilinear
@@ -75,7 +75,7 @@ vec3 weathered(vec3 col, vec3 vP) { return mix(col, airAt(vP), 1.0 - exp(-fr_lig
 `;
 
 // the ground's matter, read from the constants texture after the field's: colour, roughness, transmission, the layers by slope or height above the sea
-const MATTER = /* glsl */ `
+export const MATTER = /* glsl */ `
 struct Matter { vec3 color; float roughness; float transmission; };
 Matter matterAt(float slope, float above) {
   int o = int(fr_matter.x);
@@ -88,10 +88,36 @@ Matter matterAt(float slope, float above) {
   }
   return m;
 }
+// the share of the ground the layers leave to grass: each layer that takes the land over (steep, high) takes that much of the grass
+float grassCover(float slope, float above) {
+  int o = int(fr_matter.x); float c = 1.0;
+  for (int j = 0, n = int(K(o + 5)); j < n; j++) {
+    int q = o + 6 + 8 * j; float at = K(q + 1); float soft = K(q + 2);
+    c *= 1.0 - (K(q) < 0.5 ? smoothstep(at * (1.0 - soft), at * (1.0 + soft), slope) : smoothstep(at * (1.0 - soft), at, above));
+  }
+  return c;
+}
 `;
 
-const FULL =
+export const FULL =
   'vec4 fullscreen() { vec2 v = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); return vec4(v * 2.0 - 1.0, 0.0, 1.0); }';
+
+/** The ground's height anywhere: the store's, and the tail (the bands finer than its texel) at a place seen with footprint f. Needs the field's GLSL (F_), GRID and the store. */
+export const HEIGHT = /* glsl */ `
+float tailAt(vec2 p, float f, out float rough) {
+  rough = 0.0;
+  vec2 d = p - fr_origin.xy;
+  float u = log(1.0 + length(d) / R0);
+  if (u < float(NU) * DU) return F_tail(p, gridS(u), f, rough);
+  return F_tail(p, 1e30, f, rough);
+}
+float storeAt(vec2 p) {
+  vec2 d = p - fr_origin.xy;
+  float u = log(1.0 + length(d) / R0);
+  return u < float(NU) * DU ? storeH(u, atan(d.y, d.x)) : F_store(p, 1e30);
+}
+float groundH(vec2 p, float f) { float r; return storeAt(p) + tailAt(p, f, r); }
+`;
 
 /** The bake: one texel per grid node, the store's part of the field at that node's texel size. */
 export const bake = (l: Lowered) => ({
@@ -183,22 +209,10 @@ void main() {
   vP = p; vH = h;
   gl_Position = fr_viewProj * vec4(p.x, h, p.y, 1.0);
 }`,
-  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${MATTER}${l.glsl}
+  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${MATTER}${l.glsl}${HEIGHT}
 uniform highp sampler2D uWater;
+uniform sampler2D uRockCover;   // the rocks too small to draw: area density by size class (width under 25 cm, 80 cm, 2.5 m), and a mask where the grass keeps off
 in vec2 vP; in float vH; out vec4 o;
-// the tail (the bands finer than the store's texel) at a place seen with pixel footprint f, and the store's height there
-float tailAt(vec2 p, float f, out float rough) {
-  rough = 0.0;
-  vec2 d = p - fr_origin.xy;
-  float u = log(1.0 + length(d) / R0);
-  if (u < float(NU) * DU) return F_tail(p, gridS(u), f, rough);
-  return F_tail(p, 1e30, f, rough);
-}
-float storeAt(vec2 p) {
-  vec2 d = p - fr_origin.xy;
-  float u = log(1.0 + length(d) / R0);
-  return u < float(NU) * DU ? storeH(u, atan(d.y, d.x)) : F_store(p, 1e30);
-}
 void main() {
   vec3 to = vec3(vP.x, vH, vP.y) - fr_eye.xyz;
   float dist = length(to);
@@ -220,7 +234,13 @@ void main() {
     float hx = storeAt(vP + vec2(f, 0.0)) + tx, hz = storeAt(vP + vec2(0.0, f)) + tz;
     n = normalize(vec3(h0 - hx, f, h0 - hz));
   }
-  float rel = clamp(r0 / (2.0 * f), 0.0, 1.0);
+  // the rocks under a pixel are not drawn: what they would show goes to the roughness too (a class counts once the pixel spans it)
+  float rocks = 0.0;
+  if (up > 0.2 && up < float(NU) * DU - 2.0 * DU) {
+    vec4 rc = texture(uRockCover, vec2((up / DU + 0.5) / float(NU + 1), (th / DU + 0.5) / float(NT)));
+    rocks = rc.x * smoothstep(0.1, 0.25, f) + rc.y * smoothstep(0.32, 0.8, f) + rc.z * smoothstep(1.0, 2.5, f);
+  }
+  float rel = clamp(r0 / (2.0 * f) + rocks, 0.0, 1.0);
   n = normalize(mix(n, vec3(0.0, 1.0, 0.0), rel));      // what resolved dropped dulls the normal
   // matter by height and slope, lit as Terrain lights the land (land.frag.glsl): the sun, the sky's own light from above, the horizon's from the side
   float slope = acos(clamp(n.y, 0.0, 1.0));
@@ -252,5 +272,28 @@ void main() {
   }
   col = weathered(col, to);
   o = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);
+}`,
+});
+
+/** The rocks' coverage store: per grid node, the share of the node's ground that rocks narrower than 25 cm, 80 cm and 2.5 m cover (a tent a texel wide round each rock's centre), and 1 where a rock under a metre wide
+ * stands within a width and a half (the grass keeps off). The rocks are in the constants texture: fr_stand.x their first constant, .y how many, twelve each (x, z, height, width, ...). */
+export const rockCover = () => ({
+  vs: `${HEAD}${FULL}\nvoid main() { gl_Position = fullscreen(); }`,
+  fs: `${HEAD}${FIELD_PRELUDE}${GRID}
+out vec4 o;
+void main() {
+  ivec2 ij = ivec2(gl_FragCoord.xy);
+  float u = float(ij.x) * DU; float th = float(ij.y) * DU;
+  vec2 p = placeAt(u, th); float s = gridS(u);
+  vec3 dens = vec3(0.0); float keep = 0.0;
+  for (int i = 0, n = int(fr_stand.y); i < n; i++) {
+    int b = int(fr_stand.x) + 12 * i;
+    float d = length(p - vec2(K(b), K(b + 1))); float w = K(b + 3);
+    float area = 0.7854 * w * w;
+    float t = max(0.0, 1.0 - d / s) * area / (s * s);
+    if (w < 0.25) dens.x += t; else if (w < 0.8) dens.y += t; else if (w < 2.5) dens.z += t;
+    if (w < 1.0 && d < 1.5 * w) keep = 1.0;
+  }
+  o = vec4(dens, keep);
 }`,
 });

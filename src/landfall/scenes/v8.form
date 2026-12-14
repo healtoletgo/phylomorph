@@ -1,6 +1,6 @@
 // Landfall's V8 ground in the new words: the coast, the summits and hills as pins, the sea, the sky. Bearings are degrees clockwise from
 // north, a place stands on the ground when it writes no height, and there is no Form suffix. Round 4 of meta/design/landfall-next.md: the river and all of today's
-// v8.form; the rocks, the grass and the woodland are written and wait for round 5 to be drawn.
+// v8.form; the rocks and the grass are drawn (round 5); the woodland is written and waits.
 // The masses under the summits are hand-placed cones (the old range scattered them at random): the pins hold the heights.
 world {
   seaLevel = -13.65m
@@ -102,7 +102,7 @@ world {
   part ocean = ocean { level = seaLevel }
   part sky = sky
 
-  // Rocks stand where they are written, on the ground. Round 5 draws them; they are not drawn yet.
+  // Rocks stand where they are written, on the ground.
   part rocks = object {
     part onTheHills = object {
       part boulderA = rock { where = @NE.88888889/12m; height = 1.6m; width = 2.1m }
@@ -142,7 +142,7 @@ world {
     }
   }
 
-  // Trees grow in groves and stand alone. The old generation space (no trees within 7 m of the coast, 4 m of the water, 19 m of the eye, above 1386 m, or in three clearings) is not written yet. Not drawn until round 5.
+  // Trees grow in groves and stand alone. The old generation space (no trees within 7 m of the coast, 4 m of the water, 19 m of the eye, above 1386 m, or in three clearings) is not written yet. Not drawn yet.
   part woodland = woodland {
     part nearGrove = grove { where = @NNW.41153245/34.928m; across = 11m; along = 18m; spacing = 5.6m; height = 9m..18m }
     part coastalGrove = grove { where = @NW.5283848/137.295m; across = 32m; along = 28m; spacing = 10m; height = 6m..12m }
@@ -169,8 +169,8 @@ world {
     part farBankTreeB = tree { where = @SSE.86666667/105m; height = 8.1m; crownWidth = 4.8m; crownBase = 2m; habit = "deciduous" }
   }
 
-  // The meadow: grass everywhere but within 2 m of the coast and 65 cm of the river's edge (that margin is round 5's). Not drawn until round 5.
-  part meadow = grass { }
+  // The meadow: grass everywhere but within 2 m of the coast; it keeps 65 cm off the river's edge of its own accord (the water's own surface says where that is).
+  part meadow = grass { where = inland(coast.course, 2m) }
 
   // Where the eye turns; these never move it.
   views = [

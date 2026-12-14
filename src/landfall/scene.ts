@@ -6,6 +6,7 @@ import { Cache } from './cache.ts';
 import {
   add,
   cone,
+  cyrb53,
   evalField,
   gullies,
   type Lowered,
@@ -31,6 +32,23 @@ import {
 } from './gl.ts';
 import { DU, MESH_COLS, MESH_ROWS, meshIndices, NT, NU, R0 } from './grid.ts';
 import { info, problem } from './log.ts';
+import {
+  CELL0,
+  D0,
+  DMAX,
+  dens,
+  grassProgram,
+  reach as grassReach,
+  icosphere,
+  MAX_DEPTH,
+  RINGS,
+  type Rock,
+  rockConstants,
+  rockDepth,
+  rockProgram,
+  share,
+  wedge,
+} from './populations.ts';
 import * as shaders from './shaders.ts';
 import { createSky } from './sky/sky.ts';
 import { lightAt } from './sky/sun.ts';
@@ -66,6 +84,18 @@ export class Spine {
   private readonly constants: WebGLTexture;
   private constantsSize = [0, 0] as [number, number];
   private lowered: Lowered | undefined;
+  private where: Lowered | undefined; // the meadow's `where`, lowered as W beside the ground's field
+  private meadow: World['meadow'];
+  private rocks: Rock[] = [];
+  private populationK: number[] = []; // after the matter: the meadow's `where` constants, then the rocks' (twelve each)
+  private standAt: [number, number] = [0, 0]; // the rocks' first constant and their count
+  private rockKey = '';
+  private grassProg: Prog | undefined;
+  private rockProg: Prog | undefined;
+  private readonly rockMeshes: { vao: WebGLVertexArrayObject; inst: WebGLBuffer; count: number; n: number }[] = [];
+  private readonly emptyVao: WebGLVertexArrayObject;
+  private basis = { fwd: [1, 0, 0], right: [0, 0, 1], up: [0, 1, 0] };
+  private readonly uniformAt = new Map<string, WebGLUniformLocation | null>();
   private matterK: number[] = []; // the ground's matter, then the river's, packed after the field's constants (see packMatter)
   private riverAt = -1; // the index of the river's matter in the constants, or -1
   private look: Pick<World, 'sea' | 'ocean' | 'air' | 'horizon' | 'zenith'> | undefined;
@@ -122,6 +152,31 @@ export class Spine {
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
     gl.bindVertexArray(null);
     this.mesh = { vao, count: idx.length };
+    const empty = gl.createVertexArray();
+    if (!empty) throw new Error('could not create GL objects (context lost?)');
+    this.emptyVao = empty;
+    for (let d = 0; d <= MAX_DEPTH; d++) {
+      const ico = icosphere(d);
+      const rv = gl.createVertexArray();
+      const vb = gl.createBuffer();
+      const rib = gl.createBuffer();
+      const inst = gl.createBuffer();
+      if (!rv || !vb || !rib || !inst) throw new Error('could not create GL objects (context lost?)');
+      gl.bindVertexArray(rv);
+      gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+      gl.bufferData(gl.ARRAY_BUFFER, ico.dirs, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, rib);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ico.tris, gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, inst);
+      gl.enableVertexAttribArray(1);
+      gl.vertexAttribIPointer(1, 1, gl.INT, 0, 0);
+      gl.vertexAttribDivisor(1, 1);
+      gl.bindVertexArray(null);
+      gl.bindBuffer(gl.ARRAY_BUFFER, null);
+      this.rockMeshes.push({ vao: rv, inst, count: ico.tris.length, n: 0 });
+    }
     this.textures.set('uConstants', constants);
     checkError(gl, 'setting up the spine');
   }
@@ -132,6 +187,8 @@ export class Spine {
     const ground = packMatter(w.matter);
     this.matterK = w.river ? [...ground, ...packMatter(w.river)] : ground;
     this.riverAt = w.river ? ground.length : -1;
+    this.meadow = w.meadow;
+    this.rocks = w.rocks.map((r) => ({ ...r, color: r.matter.color }));
     this.setField(w.height);
   }
   /** A new field: lowered, its program found by the shape hash, its constants uploaded, its store found by the value hash. */
@@ -139,6 +196,19 @@ export class Spine {
     const l = lower(root);
     this.root = root;
     this.lowered = l;
+    // the populations: the meadow's `where` is a field lowered beside the ground's (its constants come after the matter's), the rocks are constants too (no cap)
+    const at = l.constants.length + this.matterK.length;
+    this.where = this.meadow ? lower(this.meadow.where, false, { name: 'W', id0: 5000, k0: at }) : undefined;
+    if (this.where?.passes.length)
+      throw new Error(
+        "the meadow's where reads neighbours (a blur or the like); it can only be a pointwise field for now",
+      );
+    const whereK = this.where ? Array.from(this.where.constants) : [];
+    this.standAt = [at + whereK.length, this.rocks.length];
+    const rockK = this.rocks.flatMap(rockConstants);
+    this.populationK = [...whereK, ...rockK];
+    this.rockKey = cyrb53(rockK.join(','));
+    this.classifyRocks();
     this.uploadConstants(this.allConstants(l));
     this.bakeProg = this.programs.get(`bake:${l.shape}`, () => {
       const s = shaders.bake(l);
@@ -148,12 +218,25 @@ export class Spine {
       const s = shaders.ground(l);
       return program(this.gl, 'ground', s.vs, s.fs);
     });
+    this.grassProg = this.where
+      ? this.programs.get(`grass:${l.shape}:${this.where.shape}`, () => {
+          const sh = grassProgram(l, this.where as Lowered);
+          return program(this.gl, 'grass', sh.vs, sh.fs);
+        })
+      : undefined;
+    this.rockProg = this.rocks.length
+      ? this.programs.get(`rocks:${l.shape}`, () => {
+          const sh = rockProgram(l);
+          return program(this.gl, 'rocks', sh.vs, sh.fs);
+        })
+      : undefined;
     this.ground = evalField(root, this.eye);
     this.ensureStore();
     info(`field shape ${l.shape.slice(0, 6)} value ${l.value.slice(0, 6)}: ${this.counters()}`);
   }
   setEye(x: number, z: number): void {
     this.eye = [x, z];
+    this.classifyRocks();
     if (this.root) {
       this.ground = evalField(this.root, this.eye);
       this.ensureStore();
@@ -285,9 +368,10 @@ export class Spine {
     }
   }
   private allConstants(l: Lowered): Float32Array {
-    const all = new Float32Array(l.constants.length + this.matterK.length);
+    const all = new Float32Array(l.constants.length + this.matterK.length + this.populationK.length);
     all.set(l.constants);
     all.set(this.matterK, l.constants.length);
+    all.set(this.populationK, l.constants.length + this.matterK.length);
     return all;
   }
 
@@ -348,6 +432,15 @@ export class Spine {
       'uShade',
       this.bakes.get(`shade:${l.value}|${eye}`, () => this.bake(shade, 'shade', undefined, true)),
     );
+    // the rocks' coverage store: its own bake, keyed by the rocks and the eye, so moving a rock never re-bakes the ground
+    const cover = this.programs.get('rockcover', () => {
+      const sh = shaders.rockCover();
+      return program(this.gl, 'rockcover', sh.vs, sh.fs);
+    });
+    this.textures.set(
+      'uRockCover',
+      this.bakes.get(`rocks:${this.rockKey}|${eye}`, () => this.bake(cover, 'rock coverage', undefined, true)),
+    );
   }
   /** Bake a program to a texture: the grid's size, or `size` (a course's samples, a row); `derived`: the slope and cavity, half-float, read bilinear. */
   private bake(p: Prog, what: string, size?: [number, number], derived = false): WebGLTexture {
@@ -404,6 +497,9 @@ export class Spine {
     f.set('camF', [...fwd, 0]);
     f.set('camR', [...right, 0]);
     f.set('camU', [...up, 0]);
+    this.basis = { fwd, right, up };
+    f.set('stand', [this.standAt[0], this.standAt[1], this.meadow?.height[0] ?? 0, this.meadow?.height[1] ?? 0]);
+    f.set('meadow', [this.meadow?.number ?? 0, this.meadow?.tuftWidth[0] ?? 0, this.meadow?.tuftWidth[1] ?? 0, 0]);
     const w = this.look;
     if (w) {
       const base = this.lowered?.constants.length ?? 0;
@@ -443,7 +539,112 @@ export class Spine {
     gl.bindVertexArray(this.mesh.vao);
     gl.drawElements(gl.TRIANGLES, this.mesh.count, gl.UNSIGNED_INT, 0);
     gl.bindVertexArray(null);
+    this.drawRocks();
+    this.drawGrass();
     if (this.frames++ < 3) checkError(gl, 'drawing a frame');
+  }
+  private loc(p: Prog, name: string): WebGLUniformLocation | null {
+    const key = `${p.label}:${name}`;
+    if (!this.uniformAt.has(key)) this.uniformAt.set(key, this.gl.getUniformLocation(p.program, name));
+    return this.uniformAt.get(key) ?? null;
+  }
+  /** The rocks sorted into mesh depths by their distance from the eye (a rock's depth is fixed by the footprint at the most zoom). */
+  private classifyRocks(): void {
+    const gl = this.gl;
+    const by: number[][] = this.rockMeshes.map(() => []);
+    this.rocks.forEach((r, i) => {
+      (by[rockDepth(r, this.eye)] as number[]).push(i);
+    });
+    this.rockMeshes.forEach((m, d) => {
+      const ids = Int32Array.from(by[d] as number[]);
+      gl.bindBuffer(gl.ARRAY_BUFFER, m.inst);
+      gl.bufferData(gl.ARRAY_BUFFER, ids, gl.DYNAMIC_DRAW);
+      m.n = ids.length;
+    });
+    gl.bindBuffer(gl.ARRAY_BUFFER, null);
+  }
+  private drawRocks(): void {
+    const gl = this.gl;
+    if (!this.rockProg) return;
+    this.textures.use(this.rockProg);
+    gl.disable(gl.BLEND);
+    gl.disable(gl.CULL_FACE);
+    gl.enable(gl.DEPTH_TEST);
+    for (const m of this.rockMeshes) {
+      if (m.n === 0) continue;
+      gl.bindVertexArray(m.vao);
+      gl.drawElementsInstanced(gl.TRIANGLES, m.count, gl.UNSIGNED_SHORT, 0, m.n);
+    }
+    gl.bindVertexArray(null);
+  }
+  /** The blades: rings of world cells, each blade the same blade at every zoom (its cell and number are the world's); the view's wedge bounds the cells drawn. */
+  private drawGrass(): void {
+    const gl = this.gl;
+    const p = this.grassProg;
+    const meadow = this.meadow;
+    if (!p || !meadow) return;
+    this.textures.use(p);
+    gl.disable(gl.BLEND);
+    gl.disable(gl.CULL_FACE);
+    gl.enable(gl.DEPTH_TEST);
+    gl.bindVertexArray(this.emptyVao);
+    const px = (2 * Math.tan(this.fov / 2)) / this.canvas.height;
+    const [ex, ez] = this.eye;
+    const w = wedge({
+      eye: [ex, 0, ez],
+      fwd: this.basis.fwd,
+      right: this.basis.right,
+      up: this.basis.up,
+      tn: Math.tan(this.fov / 2),
+      aspect: this.canvas.width / Math.max(1, this.canvas.height),
+    });
+    if (w) {
+      const mid = 0.5 * (w[0] + w[1]);
+      gl.uniform3f(this.loc(p, 'uWedge'), Math.sin(mid), -Math.cos(mid), Math.cos(0.5 * (w[1] - w[0])));
+    } else gl.uniform3f(this.loc(p, 'uWedge'), 0, 0, -2);
+    const R = grassReach(meadow.height[1], px);
+    let before = 0;
+    for (const [k, ring] of RINGS.entries()) {
+      const near = 0.8 * before;
+      if (near >= R) break;
+      const far = Math.min(ring.end, R);
+      const cell = CELL0 * 2 ** k;
+      const nb = Math.max(1, Math.ceil(D0 * dens(near) * share(near, px) * cell * cell));
+      let x0 = ex;
+      let x1 = ex;
+      let z0 = ez;
+      let z1 = ez;
+      if (w)
+        for (let i = 0; i <= 8; i++) {
+          const a = w[0] + ((w[1] - w[0]) * i) / 8;
+          const x = ex + Math.sin(a) * far;
+          const z = ez - Math.cos(a) * far;
+          x0 = Math.min(x0, x);
+          x1 = Math.max(x1, x);
+          z0 = Math.min(z0, z);
+          z1 = Math.max(z1, z);
+        }
+      else {
+        x0 = ex - far;
+        x1 = ex + far;
+        z0 = ez - far;
+        z1 = ez + far;
+      }
+      const i0 = Math.floor(x0 / cell) - 1;
+      const j0 = Math.floor(z0 / cell) - 1;
+      const wc = Math.floor(x1 / cell) + 1 - i0 + 1;
+      const hc = Math.floor(z1 / cell) + 1 - j0 + 1;
+      gl.uniform1f(this.loc(p, 'uCell'), cell);
+      gl.uniform1f(this.loc(p, 'uW'), wc);
+      gl.uniform1f(this.loc(p, 'uSegs'), ring.segs);
+      gl.uniform2f(this.loc(p, 'uC0'), i0, j0);
+      gl.uniform3f(this.loc(p, 'uRing'), near, far, D0 * DMAX * cell * cell);
+      const last = k === RINGS.length - 1;
+      gl.uniform4f(this.loc(p, 'uBand'), near, before, last ? 0 : 0.8 * ring.end, last ? 0 : ring.end);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, nb * (2 * ring.segs - 1) * 3, wc * hc);
+      before = ring.end;
+    }
+    gl.bindVertexArray(null);
   }
   get meshSize(): string {
     return `${MESH_ROWS} x ${MESH_COLS}`;
