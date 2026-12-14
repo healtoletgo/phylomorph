@@ -74,6 +74,8 @@ export function packMatter(m: Matter): number[] {
 }
 
 export class Spine {
+  /** ms spent giving a field its ground at the eye (the CPU body) and baking its stores, since last read (the page's drag numbers) */
+  readonly lap = { eye: 0, store: 0 };
   readonly programs = new Cache<Prog>('programs', 16, (p) => p.gl.deleteProgram(p.program));
   readonly bakes: Cache<WebGLTexture>;
   private readonly frame: FrameBlock;
@@ -258,8 +260,12 @@ export class Spine {
           return program(this.gl, 'rocks', sh.vs, sh.fs);
         })
       : undefined;
+    const t0 = performance.now();
     this.ground = evalField(root, this.eye);
+    const t1 = performance.now();
     this.ensureStore();
+    this.lap.eye += t1 - t0;
+    this.lap.store += performance.now() - t1;
     info(`field shape ${l.shape.slice(0, 6)} value ${l.value.slice(0, 6)}: ${this.counters()}`);
   }
   setEye(x: number, z: number): void {
@@ -568,6 +574,10 @@ export class Spine {
   }
 
   /** One drawn frame: the frame block once, then the passes. */
+  /** wait for the GPU to finish what was drawn (a time that includes it) */
+  finish(): void {
+    this.gl.finish();
+  }
   draw(): void {
     const gl = this.gl;
     if (!this.groundProg) throw new Error('no field set');

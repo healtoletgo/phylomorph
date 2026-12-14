@@ -867,12 +867,26 @@ export function sampleCourse(
  * An isolated pin is met exactly; pins closer than their radii are met to within their neighbours' pull. The difference is a constant
  * of the bump, so editing a height re-bakes and does not recompile. Additive: the field's bands stay split.
  */
+/** A field's height at a place, remembered by the field's value hash: dragging one pin leaves the others' places and the field under them as they were, so only the moved pin is read (the CPU body costs tens of ms a place). */
+const heightMemo = new Map<string, number>();
+const heightAtPlace = (field: Node, x: number, z: number): number => {
+  const key = `${valueHash(field)}@${x},${z}`;
+  let h = heightMemo.get(key);
+  if (h === undefined) {
+    if (heightMemo.size >= 4096) heightMemo.clear();
+    h = evalField(field, [x, z]);
+    heightMemo.set(key, h);
+  }
+  return h;
+};
 export const pin = (field: Node, pins: readonly { x: number; z: number; height: number; radius: number }[]): Node =>
   pins.length === 0
     ? field
     : add(
         field,
-        ...pins.map((p) => bump({ x: p.x, z: p.z, delta: p.height - evalField(field, [p.x, p.z]), radius: p.radius })),
+        ...pins.map((p) =>
+          bump({ x: p.x, z: p.z, delta: p.height - heightAtPlace(field, p.x, p.z), radius: p.radius }),
+        ),
       );
 /** The sum of any number of fields: nested sums are flattened and the terms of one packed native are merged into one node (see the header). */
 export const add = (...terms: Node[]): Node => {

@@ -1,13 +1,15 @@
 // Landfall next, round 8: the interface, read-only. The canvas, and over it the instruments (the compass, the time strip, the tilt band) and the drawer: Source (the scene's text),
 // Forms (its parts; a part selected is drawn in gold), Views (where the eye turns), About (the messages log, Copy report). Every failure goes to the messages log (log.ts).
 
-import { worldOf } from './form/eval.ts';
-import { type Part, partsOf } from './forms.ts';
-import { note, problem, report, setReady } from './log.ts';
+import { DiagError, type Diagnostic, formatDiagnostic } from './form/diagnostics.ts';
+import { evaluate, type World, worldOf } from './form/eval.ts';
+import { edit, printPolar } from './form/print.ts';
+import { type Handle, type Part, partsOf } from './forms.ts';
+import { info, note, problem, report, setReady } from './log.ts';
 import prelude from './prelude.form';
 import { Spine } from './scene.ts';
 import source from './scenes/v8.form';
-import { type Cam, drawPlaced, type Placed, pixelsFrom, placedOf } from './select.ts';
+import { type Cam, drawHandle, drawPlaced, handleAt, type Placed, pixelsFrom, placedOf, planeAt } from './select.ts';
 import { createCompass } from './ui/compass.ts';
 import { tween } from './ui/instrument.ts';
 import { easeOutCubic } from './ui/math.ts';
@@ -16,23 +18,59 @@ import { createTilt } from './ui/tilt.ts';
 import { createTimeStrip } from './ui/timestrip.ts';
 import { el, row } from './ui/ui.ts';
 import { dayNumber, isoOf } from './ui/when.ts';
-import { sceneOf } from './world.ts';
 
 const MAX_ZOOM = 5; // degrees: the least the view's height may be
 const WIDEST = 70; // degrees: the most, on the shorter side of a window
 const DPR_CAP = 2; // a phone's 3x canvas is more pixels than the tail's loops should be asked for
+
+interface DragStats {
+  moves: number;
+  /** ms to rebuild the world and draw it, each move: the check, the evaluation, the constants, the bake, the frame */
+  ms: number[];
+  /** the mean of where it went, per move */
+  split: { check: number; set: number; eye: number; store: number; draw: number };
+  medianMs: number;
+  /** GLSL programs compiled during the drag (0 when only constants moved) */
+  compiles: number;
+  bakes: number;
+}
+
+interface Drag {
+  path: string;
+  index: number;
+  h: Handle;
+  /** the text when the drag began: every move is made from it, so a cancel is putting it back */
+  base: string;
+  /** the level the handle is dragged over, and the pointer's offset from the handle's place at the start */
+  y: number;
+  grab: [number, number];
+  /** the pointer's latest place, until the next frame builds it */
+  at: [number, number] | null;
+  literal: string;
+  ms: number[];
+  programs0: number;
+  bakes0: number;
+}
 
 declare global {
   interface Window {
     __next: {
       /** edit the height of a named pin in the scene's text (`summit`), as an author would, and evaluate again */
       setPin(name: string, height: number): void;
+      /** drag a handle of a part (`ground.alpine.summit`, handle 0) by (east, north) metres in `steps` moves, through the same path as the pointer's; the drag's numbers */
+      drag(path: string, index: number, east: number, north: number, steps?: number): DragStats;
+      /** replace the Source box's text as typing would (and check it at once, not after the pause); the diagnostics, if it has a mistake */
+      type(text: string): Diagnostic[];
+      text(): string;
+      stale(): boolean;
       cameraTo(panDeg: number, tiltDeg: number, fovDeg?: number): void;
       /** turn the eye to a view the scene writes, by its name */
       view(name: string): void;
       counts(): ReturnType<Spine['counts']>;
       draw(): void;
       probe(): ReturnType<Spine['probe']>;
+      /** the ground's height (metres above the datum) under a place: x east, z south */
+      heightAt(x: number, z: number): number;
     };
   }
 }
@@ -60,24 +98,67 @@ function boot(): void {
   const spine = new Spine(gl, canvas);
   let text = source;
   let parts: Part[] = [];
-  let views: ReturnType<typeof worldOf>['views'] = [];
+  let views: World['views'] = [];
+  let lastWorld: World | null = null;
   /** the evaluated parts' drawn places, read when first needed (a tap, a selection) and again after the scene changes */
   let placed: Map<string, Placed[]> | null = null;
-  const set = (): void => {
-    const scene = sceneOf(text, prelude, 'v8.form');
-    const w = worldOf(scene);
-    views = w.views;
-    parts = partsOf(text, scene);
+  /** the Source box's state: the diagnostics of the text last checked (a mistake keeps the last good world drawn, and says so) */
+  let diags: Diagnostic[] = [];
+  let stale = false;
+  let onSource = (): void => {};
+  let onParts = (): void => {};
+  let drag: Drag | null = null;
+  /** where a rebuild's time goes (ms since last read): checking the text (evaluate, the world, the parts), giving the world to the renderer (constants, the field's CPU body), the frame (the bakes and the draw) */
+  const lap = { check: 0, set: 0, draw: 0 };
+  /** The text, checked and drawn. A mistake (a diagnostic at a span, or any failure) leaves the last good world as it was. True when the text is now the world. */
+  const tryText = (t: string): boolean => {
+    let built: { w: World; parts: Part[] };
+    const t0 = performance.now();
+    try {
+      const scene = evaluate(t, {}, prelude);
+      built = { w: worldOf(scene), parts: partsOf(t, scene) };
+    } catch (e) {
+      diags = e instanceof DiagError ? [e.diag] : [];
+      if (!(e instanceof DiagError)) problem('checking the edited text (the last good world stays)', e);
+      stale = true;
+      onSource();
+      return false;
+    }
+    lap.check += performance.now() - t0;
+    const t1 = performance.now();
+    try {
+      spine.setWorld(built.w);
+    } catch (e) {
+      problem('drawing the edited text (the last good world is drawn again)', e);
+      if (lastWorld) spine.setWorld(lastWorld);
+      diags = [];
+      stale = true;
+      onSource();
+      return false;
+    }
+    lap.set += performance.now() - t1;
+    text = t;
+    lastWorld = built.w;
+    views = built.w.views;
+    const was = parts.map((p) => p.path).join();
+    parts = built.parts;
     placed = null;
-    spine.setWorld(w);
-    if (w.notDrawn.length) note(`not drawn yet: ${w.notDrawn.length} forms, ${w.notDrawn.slice(0, 3).join(', ')} ...`);
+    diags = [];
+    stale = false;
+    if (built.w.notDrawn.length)
+      note(`not drawn yet: ${built.w.notDrawn.length} forms, ${built.w.notDrawn.slice(0, 3).join(', ')} ...`);
+    onSource();
+    if (parts.map((p) => p.path).join() !== was) onParts();
+    return true;
   };
-  set();
+  if (!tryText(text)) throw new Error('the scene text does not check (its diagnostic is in the messages)');
+  /** the ground under a place: the field's, but while a handle is dragged the level it stands at (the field's CPU body costs tens of ms a place, and the picture must follow the pointer) */
+  const ground = (x: number, z: number): number => (drag ? drag.y : spine.heightAt(x, z));
   const placeOf = (p: Part): Placed[] => {
     placed ??= new Map();
     let got = placed.get(p.path);
     if (!got) {
-      got = placedOf(p.obj, (x, z) => spine.heightAt(x, z));
+      got = placedOf(p.obj, ground);
       placed.set(p.path, got);
     }
     return got;
@@ -208,18 +289,174 @@ function boot(): void {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, selCanvas.clientWidth, selCanvas.clientHeight);
     const p = parts.find((x) => x.path === selected);
-    if (p) drawPlaced(g, { ...camNow(), w: selCanvas.clientWidth, h: selCanvas.clientHeight }, placeOf(p));
+    if (!p) return;
+    const cam = { ...camNow(), w: selCanvas.clientWidth, h: selCanvas.clientHeight };
+    drawPlaced(g, cam, placeOf(p));
+    if (stale) return; // the handles write into the text the world was built from, which the box no longer holds
+    // while a handle is dragged only it is drawn (the others' heights are not read each frame)
+    if (drag) drawHandle(g, cam, handleGround, drag.h.x, drag.h.z, drag.h.kind, true);
+    else for (const hd of handlesCache(p)) drawHandle(g, cam, handleGround, hd.x, hd.z, hd.kind, false);
   };
+  /** the handles of a part, their heights read once for the scene (the field's CPU body is slow) */
+  const handleHeights = new Map<string, number>();
+  const handleGround = (x: number, z: number): number => (drag ? drag.y : (handleHeights.get(`${x},${z}`) ?? 0));
+  const handlesCache = (p: Part): Handle[] => {
+    for (const h of p.handles) {
+      const key = `${h.x},${h.z}`;
+      if (!handleHeights.has(key)) handleHeights.set(key, spine.heightAt(h.x, h.z));
+    }
+    return p.handles;
+  };
+
+  // ---- dragging a handle: each move prints the new literal into its span and builds the world from that text, by the value hash (constants move, no program compiles) ----
+  const wrap360 = (d: number): number => ((d % 360) + 360) % 360;
+  const dragStart = (index: number, at: [number, number] | null): Drag | null => {
+    const p = parts.find((x) => x.path === selected);
+    const h = p?.handles[index];
+    if (!p || !h) return null;
+    if (stale) {
+      note('the text has a mistake, so there is nothing to drag: fix it first');
+      return null;
+    }
+    const y = handleHeights.get(`${h.x},${h.z}`) ?? spine.heightAt(h.x, h.z);
+    drag = {
+      path: p.path,
+      index,
+      h,
+      base: text,
+      y,
+      grab: at ? [h.x - at[0], h.z - at[1]] : [0, 0],
+      at: null,
+      literal: '',
+      ms: [],
+      programs0: spine.counts().programs[0],
+      bakes0: spine.counts().bakes[0],
+    };
+    placed = null;
+    lap.check = lap.set = lap.draw = 0;
+    spine.lap.eye = spine.lap.store = 0;
+    return drag;
+  };
+  /** build the world with the handle at (x, z): the moved literal in the text, checked, evaluated, drawn; the ms it took */
+  const dragTo = (x: number, z: number): void => {
+    const d = drag;
+    if (!d) return;
+    const t0 = performance.now();
+    const east = x + d.grab[0];
+    const north = -(z + d.grab[1]);
+    d.literal = printPolar({
+      bearing: {
+        lo: wrap360((Math.atan2(east, north) * 180) / Math.PI),
+        hi: wrap360((Math.atan2(east, north) * 180) / Math.PI),
+      },
+      distance: { lo: Math.hypot(east, north), hi: Math.hypot(east, north) },
+      elevation: d.h.elevation,
+    });
+    if (!tryText(edit(d.base, d.h.span, d.literal))) {
+      problem(
+        'moving the handle',
+        new Error(`the moved literal ${d.literal} made a text that does not check; the drag is cancelled`),
+      );
+      dragEnd(false);
+      return;
+    }
+    const nowPart = parts.find((q) => q.path === d.path)?.handles[d.index];
+    if (nowPart) d.h = { ...d.h, x: nowPart.x, z: nowPart.z }; // the glyph follows the literal (the span stays the one in the text the drag began from)
+    const t2 = performance.now();
+    spine.draw();
+    spine.finish();
+    lap.draw += performance.now() - t2;
+    d.ms.push(performance.now() - t0);
+  };
+  const stats = (d: Drag): DragStats => {
+    const sorted = [...d.ms].sort((a, b) => a - b);
+    const n = Math.max(1, d.ms.length);
+    return {
+      moves: d.ms.length,
+      ms: d.ms,
+      split: {
+        check: lap.check / n,
+        set: lap.set / n,
+        eye: spine.lap.eye / n,
+        store: spine.lap.store / n,
+        draw: lap.draw / n,
+      },
+      medianMs: sorted[Math.floor(sorted.length / 2)] ?? 0,
+      compiles: spine.counts().programs[0] - d.programs0,
+      bakes: spine.counts().bakes[0] - d.bakes0,
+    };
+  };
+  let lastDrag: DragStats | null = null;
+  let onDrag = (): void => {};
+  /** let go: the moved literal goes into the Source box through its own undo history; or put the text back (Escape) */
+  const dragEnd = (keep: boolean): DragStats | null => {
+    const d = drag;
+    if (!d) return null;
+    drag = null;
+    placed = null;
+    handleHeights.clear();
+    const out = stats(d);
+    if (!keep) {
+      tryText(d.base);
+    } else if (d.ms.length) {
+      writeBack(d.base, d.h.span, d.literal);
+      lastDrag = out;
+      info(
+        `handle drag of ${d.path}: ${out.moves} moves, median ${out.medianMs.toFixed(1)} ms, ${out.compiles} programs compiled, ${out.bakes} baked`,
+      );
+    }
+    onDrag();
+    return out;
+  };
+  /** the box shows the text of the drag's end, written as typing would (selecting the old literal and inserting the new keeps the box's undo) */
+  let writeBack = (_base: string, _span: { start: number; end: number }, _literal: string): void => {};
 
   // ---- the pointer: drag to look, two fingers or the wheel to zoom, a tap to select ----
   const touches = new Map<number, [number, number]>();
   let tap: { id: number; x: number; y: number; moved: boolean } | null = null;
+  const pointerAt = (e: PointerEvent): [number, number] => {
+    const box = canvas.getBoundingClientRect();
+    return [e.clientX - box.left, e.clientY - box.top];
+  };
+  /** the handle of the selected part under the pointer, if any */
+  const handleUnder = (e: PointerEvent): number => {
+    const p = parts.find((x) => x.path === selected);
+    if (!p || stale) return -1;
+    const cam = camNow();
+    const at = pointerAt(e);
+    const reach = e.pointerType === 'touch' ? 28 : 16;
+    let best = -1;
+    let near = reach;
+    handlesCache(p).forEach((h, i) => {
+      const q = handleAt(cam, handleGround, h.x, h.z);
+      const d = q ? Math.hypot(q[0] - at[0], q[1] - at[1]) : Number.POSITIVE_INFINITY;
+      if (d <= near) {
+        near = d;
+        best = i;
+      }
+    });
+    return best;
+  };
   canvas.addEventListener('pointerdown', (e) => {
+    const hi = handleUnder(e);
+    if (hi >= 0 && touches.size === 0) {
+      const p = parts.find((x) => x.path === selected);
+      const h = p?.handles[hi];
+      const start = h ? planeAt(camNow(), handleGround(h.x, h.z), ...pointerAt(e)) : null;
+      if (dragStart(hi, start)) {
+        canvas.setPointerCapture(e.pointerId);
+        return;
+      }
+    }
     tap = touches.size === 0 ? { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false } : null;
     canvas.setPointerCapture(e.pointerId);
     touches.set(e.pointerId, [e.clientX, e.clientY]);
   });
   canvas.addEventListener('pointermove', (e) => {
+    if (drag) {
+      drag.at = planeAt(camNow(), drag.y, ...pointerAt(e));
+      return;
+    }
     const a = touches.get(e.pointerId);
     if (!a) return;
     const was = [...touches.values()];
@@ -236,6 +473,10 @@ function boot(): void {
   });
   for (const t of ['pointerup', 'pointercancel'] as const)
     canvas.addEventListener(t, (e) => {
+      if (drag) {
+        dragEnd(t === 'pointerup');
+        return;
+      }
       const was = tap;
       tap = null;
       touches.delete(e.pointerId);
@@ -253,6 +494,10 @@ function boot(): void {
     { passive: false },
   );
   addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && drag) {
+      dragEnd(false);
+      return;
+    }
     const t = e.target as HTMLElement;
     if (t !== document.body && t !== canvas) return;
     const k = e.key;
@@ -270,7 +515,7 @@ function boot(): void {
     page: {
       built: __BUILT__,
       report: () =>
-        `${report()}\n\n${JSON.stringify({ view, when, selected, window: [innerWidth, innerHeight, devicePixelRatio], counts: spine.counts() }, null, 1)}`,
+        `${report()}\n\n${JSON.stringify({ view, when, selected, window: [innerWidth, innerHeight, devicePixelRatio], counts: spine.counts(), lastDrag }, null, 1)}`,
     },
     widthKey: 'landfall.next.sheetWidth',
   });
@@ -281,53 +526,133 @@ function boot(): void {
     b.onclick = () => shell.drill(name, make(), b);
     shell.presets.append(b);
   };
-  const sourcePane = (): HTMLElement => {
-    const box = el('div');
-    const flag = el('div', 'stale', 'Read-only for now: this is the text the world was built from.');
-    const wrap = el('div', 'src');
-    const gut = el('pre', 'gut');
-    const ta = el('textarea');
-    ta.readOnly = true;
-    ta.spellcheck = false;
-    ta.setAttribute('aria-label', "the scene's Form text");
-    ta.value = text;
-    gut.textContent = Array.from({ length: text.split('\n').length }, (_, i) => i + 1).join('\n');
-    ta.onscroll = () => {
-      gut.scrollTop = ta.scrollTop;
-    };
-    wrap.append(gut, ta);
-    box.append(flag, wrap);
-    return box;
+  // The Source box: one textarea, which is the document (its own undo is the undo). Typing is checked after a pause; a mistake is shown at its span and the last good world stays drawn.
+  const srcBox = el('div');
+  const flag = el('div', 'stale');
+  const wrap = el('div', 'src');
+  const gut = el('pre', 'gut');
+  const ta = el('textarea');
+  const diagList = el('div', 'diag');
+  ta.spellcheck = false;
+  ta.setAttribute('aria-label', "the scene's Form text");
+  ta.value = text;
+  wrap.append(gut, ta);
+  srcBox.append(flag, wrap, diagList);
+  ta.onscroll = () => {
+    gut.scrollTop = ta.scrollTop;
   };
+  let checked = text; // the text the diagnostics were made from
+  const paintSource = (): void => {
+    flag.textContent = stale
+      ? 'This text has a mistake, so the world drawn is from the last good text.'
+      : 'The world follows what is typed here; a mistake keeps the last good world.';
+    flag.style.color = stale ? '#ff8a80' : '';
+    const bad = new Set(diags.map((d) => d.span.line));
+    const lines = ta.value.split('\n').length;
+    const nodes: (HTMLElement | string)[] = [];
+    for (let i = 1; i <= lines; i++) {
+      const n = el('span', '', String(i));
+      if (bad.has(i)) {
+        n.style.cssText = 'color:#ff8a80;font-weight:bold';
+        n.title = diags.find((d) => d.span.line === i)?.message ?? '';
+      }
+      nodes.push(n, '\n');
+    }
+    gut.replaceChildren(...nodes);
+    diagList.replaceChildren(
+      ...diags.map((d) => {
+        const b = el('button', 'btn');
+        b.type = 'button';
+        b.style.cssText = 'display:block;width:100%;text-align:left;white-space:pre-wrap';
+        b.textContent = formatDiagnostic(d);
+        b.onclick = () => {
+          ta.focus();
+          if (ta.value === checked) ta.setSelectionRange(d.span.start, Math.max(d.span.end, d.span.start + 1));
+        };
+        return b;
+      }),
+    );
+  };
+  onSource = paintSource;
+  let pause: ReturnType<typeof setTimeout> | undefined;
+  const checkBox = (): Diagnostic[] => {
+    clearTimeout(pause);
+    checked = ta.value;
+    if (checked === text) {
+      diags = [];
+      stale = false;
+      paintSource();
+    } else tryText(checked);
+    return diags;
+  };
+  ta.oninput = () => {
+    clearTimeout(pause);
+    paintSource();
+    pause = setTimeout(() => {
+      if (!drag) checkBox();
+    }, 250);
+  };
+  writeBack = (base, span, literal) => {
+    const t = edit(base, span, literal);
+    if (ta.value === t) return;
+    if (ta.value !== base) {
+      note('the Source box was changed during the drag, so the dragged literal is not written into it');
+      return;
+    }
+    // inserting through the focused box keeps its undo; a box that is not shown cannot be focused, and is set instead
+    const keep = document.activeElement;
+    ta.focus({ preventScroll: true });
+    ta.setSelectionRange(span.start, span.end);
+    const ok = document.activeElement === ta && document.execCommand('insertText', false, literal);
+    if (!ok) {
+      ta.value = t;
+      note('the Source box is not shown, so the dragged literal was set in it without its undo history');
+    }
+    if (keep instanceof HTMLElement && keep !== ta) keep.focus({ preventScroll: true });
+    checked = t;
+    paintSource();
+  };
+  onDrag = () => paintSource();
+  paintSource();
+  const sourcePane = (): HTMLElement => srcBox;
   const formsPane = (): HTMLElement => {
     const box = el('div');
     const tree = el('div', 'tree');
-    const info = el('div', 'inputs');
+    const detail = el('div', 'inputs');
     const none = 'Select a part to see what is written on it.';
-    info.textContent = none;
+    detail.textContent = none;
     const rows = new Map<string, HTMLElement>();
-    for (const p of parts) {
-      const b = el('button', 'btn', `${'  '.repeat(p.depth)}${p.name}${p.kind ? ` · ${p.kind}` : ''}`);
-      b.type = 'button';
-      b.onclick = () => select(p.path === selected ? null : p.path);
-      rows.set(p.path, b);
-      tree.append(b);
-    }
+    const fill = (): void => {
+      rows.clear();
+      tree.replaceChildren();
+      for (const p of parts) {
+        const b = el('button', 'btn', `${'  '.repeat(p.depth)}${p.name}${p.kind ? ` · ${p.kind}` : ''}`);
+        b.type = 'button';
+        b.onclick = () => select(p.path === selected ? null : p.path);
+        rows.set(p.path, b);
+        tree.append(b);
+      }
+    };
+    fill();
     onSelect = () => {
       for (const b of rows.values()) b.classList.remove('on');
       const p = parts.find((x) => x.path === selected);
       const b = selected === null ? undefined : rows.get(selected);
       if (!p || !b) {
-        info.textContent = none;
+        detail.textContent = none;
         return;
       }
       b.classList.add('on');
       b.scrollIntoView({ block: 'nearest' });
       const n = placeOf(p).length;
-      info.textContent = `${p.path}\n${p.written.join('\n') || '(nothing written)'}\n${n ? '' : 'it has no place of its own to draw'}`;
+      detail.textContent = `${p.path}\n${p.written.join('\n') || '(nothing written)'}\n${n ? '' : 'it has no place of its own to draw'}`;
+    };
+    onParts = () => {
+      fill();
+      onSelect();
     };
     onSelect();
-    box.append(tree, info);
+    box.append(tree, detail);
     return box;
   };
   const viewsPane = (): HTMLElement => {
@@ -339,6 +664,17 @@ function boot(): void {
       box.append(b);
     }
     return box;
+  };
+  const dragLine = para('Handle drag: none yet.');
+  const paintDrag = (): void => {
+    dragLine.textContent = lastDrag
+      ? `Handle drag: ${lastDrag.moves} moves, median ${lastDrag.medianMs.toFixed(1)} ms (worst ${Math.max(...lastDrag.ms).toFixed(1)}; check ${lastDrag.split.check.toFixed(1)}, renderer ${lastDrag.split.set.toFixed(1)} (eye ground ${lastDrag.split.eye.toFixed(1)}, stores ${lastDrag.split.store.toFixed(1)}), frame ${lastDrag.split.draw.toFixed(1)}), ${lastDrag.compiles} programs compiled, ${lastDrag.bakes} baked.`
+      : 'Handle drag: none yet.';
+  };
+  const afterDrag = onDrag;
+  onDrag = () => {
+    afterDrag();
+    paintDrag();
   };
   opener('Source', sourcePane);
   opener('Forms', formsPane);
@@ -361,6 +697,7 @@ function boot(): void {
       'Debug',
       row('Report', shell.copyBtn),
       para('Copies the build, the device, the view and the messages to the clipboard.'),
+      dragLine,
     ),
   });
 
@@ -372,6 +709,8 @@ function boot(): void {
     return turnTo(v);
   };
   w['__world'] = () => ({ parts: parts.map((p) => p.path), views, view, when, selected });
+  /** the place on the level plane at height `y` under a point of the picture (CSS pixels from the canvas's corner): where a pixel is, for pictures and checks */
+  w['__planeAt'] = (px: number, py: number, y: number) => planeAt(camNow(), y, px, py);
   w['__select'] = (path: string | null) => select(path);
   w['__when'] = (patch: Partial<typeof when>) => setWhen(patch);
   w['__drawer'] = (name: string, part?: string) => {
@@ -385,9 +724,29 @@ function boot(): void {
     setPin(name, height) {
       const re = new RegExp(`(part ${name} = pin \\{ where = @[^,}]*?/)-?[0-9.]+m`);
       if (!re.test(text)) throw new Error(`the scene has no pin "${name}" with a written height`);
-      text = text.replace(re, `$1${height}m`);
-      set();
+      if (!tryText(text.replace(re, `$1${height}m`)))
+        throw new Error(`the edited scene does not check: ${diags.map(formatDiagnostic).join('; ')}`);
     },
+    drag(path, index, east, north, steps = 4) {
+      select(path);
+      if (!dragStart(index, null)) throw new Error(`${path} has no handle ${index} to drag`);
+      const d = drag as Drag | null;
+      if (!d) throw new Error('the drag did not start');
+      const { x, z } = d.h;
+      for (let i = 1; i <= steps; i++) {
+        dragTo(x + (east * i) / steps, z - (north * i) / steps);
+        if (!drag) break;
+      }
+      const out = dragEnd(true);
+      if (!out) throw new Error('the drag ended without numbers');
+      return out;
+    },
+    type(t) {
+      ta.value = t;
+      return checkBox();
+    },
+    text: () => text,
+    stale: () => stale,
     cameraTo(panDeg, tiltDeg, fovDeg) {
       look({ yaw: panDeg, pitch: tiltDeg, ...(fovDeg === undefined ? {} : { zoom: zoomFor(fovDeg) }) });
     },
@@ -397,6 +756,7 @@ function boot(): void {
     counts: () => spine.counts(),
     draw: () => spine.draw(),
     probe: () => spine.probe(),
+    heightAt: (x, z) => spine.heightAt(x, z),
   };
 
   // ---- start on the first view (or the address's), and draw ----
@@ -423,7 +783,12 @@ function boot(): void {
       fit();
       aim(); // the box may have changed: the view's height is the window's
       spine.time = t / 1000;
-      spine.draw();
+      if (drag?.at) {
+        // a handle moved: the world is built from the moved text and drawn, and the frame's cost is the whole of it
+        const [x, z] = drag.at;
+        drag.at = null;
+        dragTo(x, z);
+      } else spine.draw();
       paintSelection();
     } catch (e) {
       problem('drawing a frame (the loop has stopped)', e);

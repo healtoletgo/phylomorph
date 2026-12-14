@@ -1,10 +1,9 @@
-// The polar printer and the source edit: S3 writes a moved literal back into the source text.
-// print(lex(x)) gives back the same literal; the spelling follows the source's own (compass words
-// with a fraction of the next step, m or km, `*`, ranges a..b).
+// The polar printer and the source edit: S3 writes a moved literal back into the source text. A bearing is printed in degrees clockwise from north (`@247.5°/120m`),
+// to a millionth of a degree; a length in metres to the millimetre (km for a whole number of hundreds of metres from 1 km up). What is printed is lexed again and must be what was meant.
 
 import type { Interval } from './ast.ts';
 import type { Span } from './diagnostics.ts';
-import { COMPASS, lex } from './lex.ts';
+import { lex } from './lex.ts';
 
 export interface PolarLiteral {
   bearing: Interval | null;
@@ -12,32 +11,20 @@ export interface PolarLiteral {
   elevation: Interval | null | undefined;
 }
 
-const STEP = 22.5;
+const trim = (n: number, places: number): number => Number(n.toFixed(places));
 
-// A bearing in degrees as a compass word with a fraction, the shortest spelling the lexer reads back exactly.
-function printBearing(deg: number): string {
-  const steps = deg / STEP;
-  const idx = Math.floor(steps);
-  const frac = steps - idx;
-  if (idx < 0 || idx > 15)
-    throw new Error(`printPolar: cannot spell the bearing ${deg}° as a compass word (bearings run 0 up to 360°).`);
-  for (let p = 0; p <= 17; p++) {
-    const s = frac.toFixed(p);
-    if (s.startsWith('1')) {
-      if (idx < 15 && (idx + 1) * STEP === deg) return COMPASS[idx + 1] as string;
-      continue;
-    }
-    const back = p === 0 ? idx : idx + Number(`0.${s.slice(2)}`);
-    if (back * STEP === deg) return p === 0 ? (COMPASS[idx] as string) : `${COMPASS[idx]}.${s.slice(2)}`;
-  }
-  throw new Error(`printPolar: cannot spell the bearing ${deg}° exactly as a compass word with a fraction.`);
-}
+/** a bearing in degrees: 0 up to 360 */
+const printBearing = (deg: number): string => {
+  if (!Number.isFinite(deg)) throw new Error(`printPolar: a bearing must be finite, found ${deg}.`);
+  const d = trim(((deg % 360) + 360) % 360, 6);
+  return `${d >= 360 ? 0 : d}°`;
+};
 
-// A length in metres: km when it is a whole number of hundreds of metres from 1 km up, otherwise m.
 function printLength(m: number): string {
   if (!Number.isFinite(m)) throw new Error(`printPolar: a length must be finite, found ${m}.`);
-  if (Math.abs(m) >= 1000 && m % 100 === 0) return `${m / 1000}km`;
-  return `${m}m`;
+  const r = trim(m, 3);
+  if (Math.abs(r) >= 1000 && r % 100 === 0) return `${r / 1000}km`;
+  return `${r}m`;
 }
 
 function printInterval(iv: Interval | null, one: (n: number) => string): string {
@@ -45,15 +32,23 @@ function printInterval(iv: Interval | null, one: (n: number) => string): string 
   return iv.lo === iv.hi ? one(iv.lo) : `${one(iv.lo)}..${one(iv.hi)}`;
 }
 
-/** A polar literal as Form source: `@bearing/distance[/elevation]`. */
+/** A polar literal as Form source: `@bearing/distance[/elevation]`, the numbers rounded as above. */
 export function printPolar(p: PolarLiteral): string {
   const parts = [`@${printInterval(p.bearing, printBearing)}`, printInterval(p.distance, printLength)];
   if (p.elevation !== undefined) parts.push(printInterval(p.elevation, printLength));
   const text = parts.join('/');
-  // Round trip proof: what we print must lex to the same literal, or we say so.
+  // Round trip proof: what we print must lex to the literal it was made from (to the digits printed), or we say so.
   const t = lex(text)[0];
-  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-  if (t?.k !== 'polar' || !same([t.bearing, t.distance, t.elevation], [p.bearing, p.distance, p.elevation]))
+  const near = (a: Interval | null | undefined, b: Interval | null | undefined, tol: number, wrap = false): boolean =>
+    a === undefined || b === undefined || a === null || b === null
+      ? a === b
+      : [a.lo - b.lo, a.hi - b.hi].every((x) => Math.abs(wrap ? ((((x + 180) % 360) + 360) % 360) - 180 : x) <= tol);
+  if (
+    t?.k !== 'polar' ||
+    !near(t.bearing, p.bearing, 5e-7, true) ||
+    !near(t.distance, p.distance, 5e-4) ||
+    !near(t.elevation, p.elevation, 5e-4)
+  )
     throw new Error(`printPolar: "${text}" does not read back as the literal it was printed from.`);
   return text;
 }

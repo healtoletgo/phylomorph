@@ -129,8 +129,73 @@ export function project(c: Cam, p: XYZ): XZ | null {
   return [((x + 1) / 2) * c.w, ((1 - y) / 2) * c.h];
 }
 
+/** the place on the level plane at height `y` under a point of the picture (CSS pixels), or null where the ray never meets it (a handle is dragged over the plane it stands in) */
+export function planeAt(c: Cam, y: number, px: number, py: number): XZ | null {
+  const cp = Math.cos(c.pitch);
+  const fwd = [cp * Math.cos(c.yaw), Math.sin(c.pitch), cp * Math.sin(c.yaw)] as const;
+  const right = [-Math.sin(c.yaw), 0, Math.cos(c.yaw)] as const;
+  const up = [
+    right[1] * fwd[2] - right[2] * fwd[1],
+    right[2] * fwd[0] - right[0] * fwd[2],
+    right[0] * fwd[1] - right[1] * fwd[0],
+  ] as const;
+  const tn = Math.tan(c.fov / 2);
+  const nx = ((px / c.w) * 2 - 1) * tn * (c.w / c.h);
+  const ny = (1 - (py / c.h) * 2) * tn;
+  const dir = [0, 1, 2].map((i) => (fwd[i] as number) + (right[i] as number) * nx + (up[i] as number) * ny) as XYZ;
+  if (Math.abs(dir[1]) < 1e-6) return null;
+  const t = (y - c.eye[1]) / dir[1];
+  return t > 0 && t < 1e6 ? [c.eye[0] + dir[0] * t, c.eye[2] + dir[2] * t] : null;
+}
+
 const GOLD = '#f2c46d';
 const POST_PX = 12;
+const STEM_PX = 22;
+/** where a handle's glyph stands on the picture: above its place on the ground by a stem */
+export function handleAt(c: Cam, ground: Ground, x: number, z: number): XZ | null {
+  const q = project(c, [x, ground(x, z), z]);
+  return q ? [q[0], q[1] - STEM_PX] : null;
+}
+/** a move handle (a diamond with a cross) or a knot (a ring), on a stem to the ground */
+export function drawHandle(
+  g: CanvasRenderingContext2D,
+  c: Cam,
+  ground: Ground,
+  x: number,
+  z: number,
+  kind: 'move' | 'knot',
+  live: boolean,
+): void {
+  const base = project(c, [x, ground(x, z), z]);
+  const q = handleAt(c, ground, x, z);
+  if (!base || !q) return;
+  const r = kind === 'move' ? 9 : 6;
+  for (const [w, col] of [
+    [4.5, 'rgba(20,14,4,.7)'],
+    [2, live ? '#fff4cc' : GOLD],
+  ] as const) {
+    g.lineWidth = w;
+    g.strokeStyle = col;
+    g.beginPath();
+    g.moveTo(base[0], base[1]);
+    g.lineTo(q[0], q[1] + r);
+    if (kind === 'move') {
+      g.moveTo(q[0], q[1] - r);
+      g.lineTo(q[0] + r, q[1]);
+      g.lineTo(q[0], q[1] + r);
+      g.lineTo(q[0] - r, q[1]);
+      g.closePath();
+      g.moveTo(q[0] - r / 2, q[1]);
+      g.lineTo(q[0] + r / 2, q[1]);
+      g.moveTo(q[0], q[1] - r / 2);
+      g.lineTo(q[0], q[1] + r / 2);
+    } else {
+      g.moveTo(q[0] + r, q[1]);
+      g.arc(q[0], q[1], r, 0, 2 * Math.PI);
+    }
+    g.stroke();
+  }
+}
 /** the selection, in gold with a dark edge so it reads on sky and on ground */
 export function drawPlaced(g: CanvasRenderingContext2D, cam: Cam, shapes: Placed[]): void {
   g.lineJoin = 'round';

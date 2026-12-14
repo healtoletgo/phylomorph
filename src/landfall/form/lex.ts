@@ -127,6 +127,18 @@ export function lex(src: string): Tok[] {
 
   // compass word with optional .fraction at `at`, returns degrees
   const readBearing = (at: number): { deg: number; end: number } => {
+    if (isDigit(src[at])) {
+      // degrees clockwise from north, the spelling the printer writes (`@247.5°/…`)
+      const r = readNumber(at);
+      if (r.dim !== 'angle')
+        fail(
+          'bad-bearing',
+          span(at, r.end),
+          'A bearing written as a number needs degrees.',
+          'Write 247.5°, or a compass word (WSW).',
+        );
+      return { deg: r.v, end: r.end };
+    }
     let j = at;
     while (/[A-Z]/.test(src[j] ?? '')) j++;
     const word = src.slice(at, j);

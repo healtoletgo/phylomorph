@@ -293,3 +293,4 @@
 | 2026-12-13 | builder | Landfall next round 6: the water, one surface with flow baked from the course, swell and wind waves, flow-carried ripples, foam, glints and the sky's reflection | 135,283 | ~30 calls |
 | 2026-12-13 | builder | Landfall next round 7: the simulated water tiles (wave equation carried by the current, one atlas, a tile on each rapids cluster and each rock in the river) | 123,283 | ~25 calls |
 | 2026-12-13 | builder | Landfall next round 8: the interface read-only (drawer: Source, Forms, Views, About; compass, time strip, tilt band; zoom to 5 degrees; gold selection) | 195,897 | 59 calls |
+| 2026-12-13 | builder | Landfall next round 9: editing (the Source box live-checked, handles drag by the value hash, degrees printer) | see notification | ~45 calls |
