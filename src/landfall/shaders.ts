@@ -265,8 +265,13 @@ void main() {
   vec3 uSkyCol = texelFetch(uAmb, ivec2(0, 0), 0).rgb, uGndCol = texelFetch(uAmb, ivec2(1, 0), 0).rgb, uHorCol = texelFetch(uAmb, ivec2(2, 0), 0).rgb;
   vec3 col = alb * (fr_light.rgb * 2.4 * sun + mix(uGndCol, uSkyCol, skyW) * 0.9 * skyAO + uHorCol * 0.45 * fill) * (0.85 + 0.25 * cav);
   // the canopy: slopes away from the sun clearly darker, and a small glow where the sun is behind the grass
-  col *= mix(1.0, 0.45 + 1.0 * smoothstep(-0.35, 0.6, dot(n, fr_sun.xyz)), 0.75 * mc);
+  // (the form: sun-facing slopes bright, slopes away dark and blue, as the reference's hills; and a soft light edge where the view grazes a slope the sun lights, the backlit tips against what is behind)
+  float facing = smoothstep(-0.3, 0.55, dot(n, fr_sun.xyz));
+  col *= mix(1.0, 0.28 + 1.5 * facing, 0.95 * mc);
+  col = mix(col, col * vec3(0.78, 0.95, 1.2), (1.0 - facing) * 0.8 * mc);
   col += alb * fr_light.rgb * 0.5 * pow(max(dot(-vv, fr_sun.xyz), 0.0), 3.0) * mc;
+  float graze = pow(1.0 - clamp(dot(n, vv), 0.0, 1.0), 3.0);
+  col += alb * fr_light.rgb * 1.6 * graze * smoothstep(-0.1, 0.5, dot(n, fr_sun.xyz)) * mc;
   // the one water surface: the sea at the sea's level, a river at its level in the bed (the water's store: R the level, GB the current); the water is drawn where the ground is below it
   float wl = -1e5; vec2 wflow = vec2(0.0);
   if (up < float(NU) * DU) {
@@ -293,6 +298,8 @@ void main() {
     col = waterShade(rdv, xzw, depth, wfx, wfy, fpw, wflow, body, col, wtrans, wrough);
     to = rdv * tHit;                                                  // the haze is the surface's, not the ground's under it
   }
+  // aerial perspective: each farther ridge paler and bluer, from about 100 m on (the air between two ridges, over the haze's own)
+  col = mix(col, airAt(to) * 0.9, 0.85 * (1.0 - exp(-max(length(to) - 80.0, 0.0) / 5500.0)));
   col = weathered(col, to);
   o = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);
 }`,

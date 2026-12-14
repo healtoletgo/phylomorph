@@ -101,6 +101,8 @@ export class Spine {
   private noMeadow: WebGLTexture | undefined; // the cover store of a world with no meadow: all zero
   private tiles: Tiles | undefined; // the water's simulated tiles, made once for this world and eye
   private tilesKey = '';
+  /** the ground store read back once for the world and eye: the look's measuring reads the ground from it (the field's CPU body costs 24 ms a place) */
+  private groundStore: Float32Array | undefined;
   private grassProg: Prog | undefined;
   private rockProg: Prog | undefined;
   private readonly rockMeshes: { vao: WebGLVertexArrayObject; inst: WebGLBuffer; count: number; n: number }[] = [];
@@ -214,6 +216,71 @@ export class Spine {
   heightAt(x: number, z: number): number {
     if (!this.root) throw new Error('no field set');
     return evalField(this.root, [x, z]);
+  }
+  /** the ground's height at a place, bilinear over the read-back store nodes (log-polar about the eye, as the shaders read it) */
+  private storeHeight(x: number, z: number): number {
+    const s = this.groundStore as Float32Array;
+    const dx = x - this.eye[0];
+    const dz = z - this.eye[1];
+    const u = Math.log(1 + Math.hypot(dx, dz) / R0);
+    const th = (Math.atan2(dz, dx) + 2 * Math.PI) % (2 * Math.PI);
+    const fx = Math.min(u / DU, NU - 1e-6);
+    const fy = th / DU;
+    const i = Math.floor(fx);
+    const j = Math.floor(fy);
+    const tx = fx - i;
+    const ty = fy - j;
+    const at = (a: number, b: number): number =>
+      s[(((b % NT) + NT) % NT) * (NU + 1) * 4 + Math.min(a, NU) * 4] as number;
+    return (
+      (at(i, j) * (1 - tx) + at(i + 1, j) * tx) * (1 - ty) + (at(i, j + 1) * (1 - tx) + at(i + 1, j + 1) * tx) * ty
+    );
+  }
+  /** the screen rows (canvas pixels, down from the top) where the ground lies at each horizontal distance from the eye, along the view's direction through canvas column `col`; the field's CPU body, so it needs no frame (the look's measuring, never drawn) */
+  groundRows(col: number, distances: number[]): number[] {
+    if (!this.root || !this.groundStore)
+      throw new Error('groundRows: the ground store is not baked yet (draw a frame first)');
+    const { yaw, pitch } = this.camera;
+    const cp = Math.cos(pitch);
+    const fwd = [cp * Math.cos(yaw), Math.sin(pitch), cp * Math.sin(yaw)] as const;
+    const right = [-Math.sin(yaw), 0, Math.cos(yaw)] as const;
+    const up = [
+      right[1] * fwd[2] - right[2] * fwd[1],
+      right[2] * fwd[0] - right[0] * fwd[2],
+      right[0] * fwd[1] - right[1] * fwd[0],
+    ] as const;
+    const w = this.canvas.width;
+    const h = this.canvas.height;
+    const tn = Math.tan(this.fov / 2);
+    const nx = ((col + 0.5) / w) * 2 - 1;
+    const ex = this.eye[0];
+    const ez = this.eye[1];
+    const ey = this.ground + EYE_HEIGHT;
+    // the horizontal direction of the ray through the column, on the view's own height line
+    let dx = fwd[0] + right[0] * nx * tn * (w / h);
+    let dz = fwd[2] + right[2] * nx * tn * (w / h);
+    const dl = Math.hypot(dx, dz);
+    dx /= dl;
+    dz /= dl;
+    // sweep the ground outwards on a log grid: a place is seen when its row is above every nearer one's (the horizon sweep); a distance asked for takes the nearest seen place
+    const seen: { d: number; row: number }[] = [];
+    let top = Infinity;
+    for (let d = 0.5; d < 9000; d *= 1.004) {
+      const x = ex + dx * d;
+      const z = ez + dz * d;
+      const v = [x - ex, this.storeHeight(x, z) - ey, z - ez] as const;
+      const dot = (a: readonly [number, number, number]) => a[0] * v[0] + a[1] * v[1] + a[2] * v[2];
+      const row = ((1 - dot(up) / dot(fwd) / tn) / 2) * h;
+      if (row < top) {
+        top = row;
+        seen.push({ d, row });
+      }
+    }
+    return distances.map((d) => {
+      let best = seen[0];
+      for (const s of seen) if (Math.abs(Math.log(s.d / d)) < Math.abs(Math.log((best?.d ?? 1) / d))) best = s;
+      return best?.row ?? NaN;
+    });
   }
   /** where the camera is: x, y (the eye's height above the sea datum), z */
   eyePosition(): [number, number, number] {
@@ -472,6 +539,7 @@ export class Spine {
       this.last = 'making the water tiles';
       this.tiles?.dispose();
       const stores = { water: this.readBack(wat), ground: this.readBack(store) };
+      this.groundStore = stores.ground;
       const tiles = createTiles(
         this.gl,
         this.eye,

@@ -87,19 +87,34 @@ float meadowStrokes(vec2 xz, float f, float hE) {
     float hEff = max(hE, H);
     float W = wS / 0.35;                                  // the cell across the view
     float vc = 0.7 * (hEff / H) * log(d) + float(k) * 3.1;   // along it, in strokes
-    vec2 q = vec2(u / W + float(k) * 5.3, vc);
+    float row = floor(vc);
+    // every row of cells is shifted across by a number of its own, and each stroke leans its own way: no column lines up with the next row's, no pattern runs along the view
+    vec2 q = vec2(u / W + float(k) * 5.3 + 9.0 * mdH(vec2(row, 1.7 + float(k))), vc);
     vec2 id = floor(q), c = q - id;
     vec3 h = vec3(mdH(id + 17.0 * float(k)), mdH(id.yx * 1.7 + 3.3 + 17.0 * float(k)), mdH(id * 2.3 + 9.1 + float(k)));
-    float y0 = 0.25 * h.y, len = 0.55 + 0.2 * h.z;
+    float slant = 0.9 * (mdH(id * 1.31 + 4.7 + float(k)) - 0.5);
+    float y0 = 0.5 * h.y, len = 0.45 + 0.4 * h.z;
     float t = (c.y - y0) / len;
-    float x0 = 0.45 + 0.12 * (h.z - 0.5) + 0.28 * lean * t * t;
+    float x0 = 0.5 + 0.3 * (h.z - 0.5) + (slant + 0.28 * lean) * (t - 0.5) * 0.6 * (0.6 + t);
     float hw = 0.175 * (1.0 - 0.75 * clamp(t, 0.0, 1.0));
     float aa = max(f / W, 1e-3);
-    float cov = smoothstep(-aa, aa, hw - abs(c.x - x0)) * smoothstep(0.0, 0.03, t) * smoothstep(0.0, 0.03, 1.0 - t) * step(0.15, h.x);
-    float body = 0.11;
-    float cv = cov * (0.3 + t + body) - body;               // bright toward the tip, the body a little darker; the mean is zero
-    m += w * (0.7 - 0.07 * float(k)) * (0.7 + 0.6 * gust) * cv;
+    float cov = smoothstep(-aa, aa, hw - abs(c.x - x0)) * smoothstep(0.0, 0.03, t) * smoothstep(0.0, 0.03, 1.0 - t) * step(0.4, h.x);
+    float body = 0.2;
+    float cv = cov * (0.3 + 1.4 * t * t + body) - body;     // dark body, bright wiry tip; the mean is near zero
+    m += w * (0.95 - 0.1 * float(k)) * (0.7 + 0.6 * gust) * cv;
   }
+  // clumps and dark pockets inside the canopy: smooth noise in the ground's own metres, each scale showing while a pocket spans 3 pixels, fading to its mean below that
+  float pocket = 0.0;
+  for (int k = 0; k < 3; k++) {
+    float sz = 1.1 * pow(5.0, float(k));
+    float wp = clamp(sz / (3.0 * f) - 1.0, 0.0, 1.0);
+    pocket += wp * (smoothstep(0.55, 0.8, mdN(xz / sz + 31.0 * float(k) + 0.02 * uT)) - 0.14);
+  }
+  m -= 0.5 * pocket;
+  // the fine mottle: the same character at every distance, a cell two pixels wide, in amplitude fading slowly with the air between
+  float c1 = max(0.04, 2.2 * f);
+  float amp = 1.1 / pow(1.0 + d / 500.0, 0.6);
+  m += amp * (0.7 * (mdN(xz / c1 + 3.1) - 0.5) + 0.5 * (mdN(xz / (2.7 * c1) + 7.3) - 0.5) + 0.4 * (mdN(xz / (0.5 * c1) + 1.9) - 0.5)) * (0.7 + 0.6 * gust);
   float side = 0.4 + 0.6 * sunSide;
   return max(0.1, 1.0 + m + 0.5 * (swell - 0.5) * side + 0.35 * (gust - 0.5) * side * resolved(2.0, f));
 }
@@ -195,9 +210,9 @@ void main() {
   if (seen <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float pxm = px * dist;
   float foot = uSegs > 2.5 ? 0.3 : (uSegs > 1.5 ? 0.6 : 1.0);
-  float taperW = v == 2 * int(uSegs) ? 0.0 : (t < 0.3 ? mix(foot, 1.0, t / 0.3) : 1.0 - 0.8 * (t - 0.3) / 0.7);
-  float W = 0.032 * (0.7 + 0.6 * s.w) / max(share, 1e-3);
-  W = min(W, 1.5 * pxm + 0.03 * (1.0 - smoothstep(4.0, 16.0, dist)));
+  float taperW = v == 2 * int(uSegs) ? 0.0 : (t < 0.12 ? mix(foot, 1.0, t / 0.12) : 1.0 - 0.92 * (t - 0.12) / 0.88);   // wiry: a third as wide, narrowing the whole length
+  float W = 0.011 * (0.7 + 0.6 * s.w) / max(share, 1e-3);
+  W = min(W, 1.5 * pxm + 0.01 * (1.0 - smoothstep(4.0, 16.0, dist)));
   W = min(max(W, pxm), H / mix(15.0, 6.0, smoothstep(3.0, 12.0, dist))) * taperW;
   W *= seen * clamp((keep - rank) / (GROW * keep), 0.0, 1.0) / (1.0 - 0.5 * GROW);
   float a = 6.2831853 * s.x;
@@ -235,7 +250,7 @@ void main() {
   vec3 n = normalize(vN);
   vec3 v = normalize(-vP);
   float sun = max(dot(n, fr_sun.xyz), 0.0) + 0.5 * pow(max(dot(-v, fr_sun.xyz), 0.0), 3.0) * vT;
-  float sky = 0.5 + 0.5 * n.y, ao = mix(0.4, 1.0, vT);
+  float sky = 0.5 + 0.5 * n.y, ao = mix(0.18, 1.0, vT * vT);   // dark at the base, bright at the tip
   vec3 fillDir = normalize(vec3(-fr_sun.x, 0.4, -fr_sun.z));
   float fill = max(dot(n, fillDir), 0.0);
   vec3 skyCol = texelFetch(uAmb, ivec2(0, 0), 0).rgb, gndCol = texelFetch(uAmb, ivec2(1, 0), 0).rgb, horCol = texelFetch(uAmb, ivec2(2, 0), 0).rgb;
