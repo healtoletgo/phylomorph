@@ -1,4 +1,4 @@
-// The masses of a range: Terrain's scatter, ported (src/phylomorph/terrain/scatter.ts `centres`, land.ts `drawRanges`), so the same number lays the
+// The masses of a range: Terrain's scatter, ported (Terrain's scatter.ts `centres`, land.ts `drawRanges`), so the same number lays the
 // same cones. Centres are laid on the CPU, the nearest the middle first, each cell from its own seed and accepted when clear of the centres
 // already laid; each centre is one of 8 variants, each variant drawing its own radius and height from the ranges. Angles here are Terrain's
 // (degrees, 0 along +x, toward +z, which is clockwise on the map from east).

@@ -285,4 +285,7 @@
 | 2026-12-13 | builder | Landfall next round 3b: ground parity (scatter, curve, sector, crest, Terrain pin rule) | 168,346 | ~45 calls |
 | 2026-12-13 | builder | Landfall next: ground cost regression fixed (grid reach = mesh reach; 15.7 -> 3.5 ms desktop) | 68,368 | ~15 calls |
 | 2026-12-13 | builder | Landfall next round 3c: matter on every form, land material by height and slope, gullies and round as passes, sun disc and clouds | see notification | ~50 calls |
-| 2026-12-13 | builder | Landfall next round 4: course with values, the trench and the river's level (a pass over the course), the water's store, the whole v8.form | see notification | ~40 calls |
+| 2026-12-13 | builder | Landfall next round 4: course with values, the trench and the river's level (a pass over the course), the water's store, the whole v8.form | 201,311 | 53 calls |
+| 2026-12-13 | builder | Landfall next: the exact port of Terrain's lighting, sky, clouds and per-node gradient | 165,606 | 79 calls |
+| 2026-12-13 | builder | Landfall next: ground look port | 209,779 | 61 calls |
+| 2026-12-13 | builder | Landfall next: merge of round 4 and the look port, the sky vendored into src/landfall/sky/ | see notification | ~30 calls |

@@ -304,10 +304,12 @@ export async function buildPhylomorph(): Promise<string[]> {
   // Landfall next, /landfall/next/: the rewrite from scratch (meta/design/landfall-next.md), nothing shared with the code above
   const nd = join(ld, 'next');
   mkdirSync(nd, { recursive: true });
+  cpSync(join(SRC, 'terrain/moon.bin'), join(nd, 'moon.bin')); // the sky library fetches these beside the page
+  cpSync(join(SRC, 'terrain/stars.bin'), join(nd, 'stars.bin'));
   await build({
     entryPoints: [join(ROOT, 'src/landfall/main.ts')],
     bundle: true,
-    loader: { '.form': 'text' },
+    loader: { '.form': 'text', '.glsl': 'text', '.svg': 'text', '.bin': 'binary' }, // the sky library is Terrain's: its GLSL, star and moon data
     outfile: join(nd, 'main.js'),
     format: 'iife',
     target: 'es2022',
