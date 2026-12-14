@@ -522,12 +522,20 @@ function boot(): void {
   });
   addEventListener('resize', () => look({}));
 
+  /** the last 240 frames' intervals, ms (the report's frame rate: a phone's report must say how fast it drew) */
+  const gaps: number[] = [];
+  const frames = () => {
+    if (!gaps.length) return null;
+    const s = [...gaps].sort((a, b) => a - b);
+    const at = (q: number) => +(s[Math.min(s.length - 1, Math.floor(q * s.length))] as number).toFixed(1);
+    return { n: s.length, medianMs: at(0.5), p90Ms: at(0.9), worstMs: at(1) };
+  };
   // ---- the drawer ----
   const shell = createShell({
     page: {
       built: __BUILT__,
       report: () =>
-        `${report()}\n\n${JSON.stringify({ view, when, selected, window: [innerWidth, innerHeight, devicePixelRatio], counts: spine.counts(), lastDrag }, null, 1)}`,
+        `${report()}\n\n${JSON.stringify({ view, when, selected, window: [innerWidth, innerHeight, devicePixelRatio], frames: frames(), counts: spine.counts(), lastDrag }, null, 1)}`,
     },
     widthKey: 'landfall.sheetWidth',
   });
@@ -790,8 +798,14 @@ function boot(): void {
   setWhen({});
   selCanvas.hidden = true;
   let ready = false;
+  let lastT: number | null = null;
   const loop = (t: number): void => {
     if (lost) return;
+    if (lastT !== null) {
+      gaps.push(t - lastT);
+      if (gaps.length > 240) gaps.shift();
+    }
+    lastT = t;
     const t0 = performance.now();
     try {
       fit();

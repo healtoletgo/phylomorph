@@ -12,10 +12,10 @@ import { info, note } from './log.ts';
 export const CELLS = 256;
 export const DX = 0.1;
 export const SIDE = CELLS * DX; // a tile's side, m
-const HZ = 60;
-const MAX_STEPS = 2; // the most steps one frame runs, ever (the budget shrinks to 1 when frames run long); the simulation's clock slows, it never queues
-const SLOW = 1.5 / 60; // s: a frame longer than this is a frame behind
-const MAX_DT = 0.1; // s: the most real time one frame gives the simulation's clock (a hidden page resumes, it does not catch up)
+// one step a frame, as long as the frame (2026-12-14: a fixed 1/60 s step held a 30 fps phone at half speed); a frame longer than
+// MAX_DT is stepped MAX_DT, so the simulation's clock slows and never queues work. MAX_DT keeps the step stable: the wave's Courant
+// number SPEED * MAX_DT / DX is 0.33 (under 1/sqrt 2), and the current's advection is semi-Lagrangian
+const MAX_DT = 1 / 30;
 const G = 9.8;
 const SPEED = 1.0; // the band's wave speed, m/s
 const FORCE = 0.1; // the forcing a unit of stir gives the rate of change, m/s^2
@@ -51,8 +51,8 @@ const VS = `#version 300 es
 void main() { vec2 v = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(v * 2.0 - 1.0, 0.0, 1.0); }`;
 const FS = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
-uniform sampler2D uData, uState; uniform float uFrame; out vec4 o;
-const int N = ${CELLS}; const float DX = ${DX.toFixed(2)}, DT = ${(1 / HZ).toFixed(6)}, C2 = ${(SPEED * SPEED).toFixed(2)};
+uniform sampler2D uData, uState; uniform float uFrame, uDt; out vec4 o;
+const int N = ${CELLS}; const float DX = ${DX.toFixed(2)}, C2 = ${(SPEED * SPEED).toFixed(2)};
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float vnoise(vec2 p, float k) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i + k), hash(i + vec2(1, 0) + k), f.x), mix(hash(i + vec2(0, 1) + k), hash(i + vec2(1, 1) + k), f.x), f.y); }
@@ -61,7 +61,7 @@ void main() {
   vec2 atlas = vec2(textureSize(uData, 0));
   vec4 d = texelFetch(uData, px, 0);
   if (d.y < 0.0) { o = vec4(0.0); return; } // a wall: a rock or dry ground
-  vec2 src = clamp(vec2(loc) + 0.5 - d.zw * DT / DX, vec2(0.5), vec2(float(N) - 0.5)); // the current carries the band (semi-Lagrangian)
+  vec2 src = clamp(vec2(loc) + 0.5 - d.zw * uDt / DX, vec2(0.5), vec2(float(N) - 0.5)); // the current carries the band (semi-Lagrangian)
   vec4 s = texture(uState, (vec2(base) + src) / atlas);
   vec4 c = texelFetch(uState, px, 0);
   float lap = -4.0 * c.x;
@@ -74,8 +74,8 @@ void main() {
   vec2 e = min(vec2(loc), vec2(N - 1 - loc)); float edge = min(e.x, e.y); // the tile's edge absorbs
   float damp = d.y + 40.0 * (1.0 - smoothstep(0.0, 24.0, edge));
   float kick = (vnoise(vec2(loc) * 0.25 + vec2(tile) * 17.0, floor(uFrame) * 7.31) - 0.5) * 2.0; // stirring, a few cells wide, new at every step
-  float rate = s.y + (C2 * lap / (DX * DX) - damp * s.y + ${FORCE.toFixed(3)} * d.x * kick) * DT;
-  o = vec4(s.x + rate * DT, rate, 0.0, 0.0);
+  float rate = (s.y + (C2 * lap / (DX * DX) + ${FORCE.toFixed(3)} * d.x * kick) * uDt) / (1.0 + damp * uDt); // damping implicit: stable at any step (the edge sponge reaches 41/s)
+  o = vec4(s.x + rate * uDt, rate, 0.0, 0.0);
 }`;
 
 const made = <T>(o: T | null, what: string): T => {
@@ -335,9 +335,6 @@ export function createTiles(
   );
   let prog: Prog | undefined;
   let cur = 0;
-  let owed = 0;
-  let budget = 1;
-  let calm = 0;
   let slow: { at: number; count: number; last?: number } | null = null;
   let frame = 0;
   return {
@@ -355,29 +352,22 @@ export function createTiles(
     },
     step(dt: number, visible: (x: number, z: number, r: number) => boolean) {
       if (!n) return;
-      // the clock: real time (a frame at most MAX_DT long) is owed as steps; at most `budget` run a frame, the budget shrinks while frames run long, and what is still owed
-      // past two frames' worth is forgotten (the simulation runs slow, it never queues more work) and said once, with when it stopped
-      owed += Math.min(Math.max(dt, 0), MAX_DT) * HZ;
-      if (dt > SLOW) {
-        budget = 1;
-        calm = 0;
-      } else if (++calm > 60) budget = MAX_STEPS;
-      const run = Math.min(Math.floor(owed), budget);
-      owed -= run;
-      if (owed > 2 * budget) {
-        owed = 0;
+      // the clock: one step of the frame's real time, at most MAX_DT; while frames run longer the simulation runs slower than real
+      // time, said once when it starts and once when it has kept up for 2 s
+      if (dt > MAX_DT) {
         if (!slow) {
           slow = { at: performance.now(), count: 0 };
-          note('water tiles: the simulation is behind and runs slower than real time');
+          note('water tiles: frames are slower than 30 fps, so the water runs slower than real time');
         }
         slow.count++;
         slow.last = performance.now();
       } else if (slow && performance.now() - (slow.last ?? slow.at) > 2000) {
         note(
-          `water tiles: caught up (${slow.count} frames slow, over ${(((slow.last ?? slow.at) - slow.at) / 1000).toFixed(1)} s)`,
+          `water tiles: back to real time (${slow.count} slow frames, over ${(((slow.last ?? slow.at) - slow.at) / 1000).toFixed(1)} s)`,
         );
         slow = null;
       }
+      const run = dt > 0 ? 1 : 0;
       const shown = corners
         .map(([ox, oz], slot) => ({ ox, oz, slot }))
         .filter((c) => visible(c.ox + SIDE / 2, c.oz + SIDE / 2, SIDE * 0.75));
@@ -403,6 +393,7 @@ export function createTiles(
       gl.uniform1i(gl.getUniformLocation(prog.program, 'uData'), 0);
       gl.uniform1i(gl.getUniformLocation(prog.program, 'uState'), 1);
       const uFrame = gl.getUniformLocation(prog.program, 'uFrame');
+      gl.uniform1f(gl.getUniformLocation(prog.program, 'uDt'), Math.min(dt, MAX_DT));
       for (let k = 0; k < run; k++) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, (states[1 - cur] as { fb: WebGLFramebuffer }).fb);
         gl.activeTexture(gl.TEXTURE1);
