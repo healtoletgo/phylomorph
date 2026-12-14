@@ -46,7 +46,7 @@ float bladeSeen(float h, float d, float px) { return resolved(h / BLADE_PX, d * 
  * ambient dimmed toward the root, the horizon's fill. t is the height up its own blade, n its normal, v the way to the eye. Lit colour, before the haze. */
 export const BLADE_LIGHT = /* glsl */ `
 vec3 bladeShade(vec3 alb, float t, vec3 n, vec3 v) {
-  alb *= 1.0 + 0.45 * t * t * t;   // the tips a little brighter
+  alb *= 1.0 + t * t * t * t;   // the tips a little brighter
   float sun = max(dot(n, fr_sun.xyz), 0.0) + 0.5 * pow(max(dot(-v, fr_sun.xyz), 0.0), 3.0) * t;
   float sky = 0.5 + 0.5 * n.y, ao = mix(0.4, 1.0, t);
   vec3 fillDir = normalize(vec3(-fr_sun.x, 0.4, -fr_sun.z));
