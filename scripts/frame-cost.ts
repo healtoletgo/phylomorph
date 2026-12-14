@@ -296,6 +296,9 @@ try {
       )) as R;
     if (landfall) {
       // Landfall draws on its own: wait for its first draw, say loudly when there is none, then time its frames as they come
+      // the canvas held at the base density (the page goes to the screen's own when still and fast: a faster frame could switch it, and the numbers would not compare)
+      const held = Math.min(dpr, 2);
+      await ev(`window.__landfall.holdDensity(${held})`);
       await ev('window.__cost.kind="idle"');
       await run(WARM, false);
       await run(WARM, true);
@@ -305,7 +308,7 @@ try {
       const k = await run(Math.min(frames, 32), true);
       if (k.frames === 0) fail(`${label}: Landfall drew no frame while measured`);
       out.push(
-        `\nLandfall ${label}: load to first draw ${first} ms; ${k.frames} frames timed${k.bad ? ' (disjoint, unreliable)' : ''}`,
+        `\nLandfall ${label} (canvas held at ${held}x): load to first draw ${first} ms; ${k.frames} frames timed${k.bad ? ' (disjoint, unreliable)' : ''}`,
       );
       // (one query round the whole frame is not possible: the page's own passes (passes.ts) hold the one TIME_ELAPSED query; so this is the sum of one query per draw, which on a tiled GPU reads a little high)
       const total = Object.values(k.by).reduce((x, y) => x + y, 0);

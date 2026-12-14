@@ -33,6 +33,7 @@ let movedAt = 0;
 let sharp: 'no' | 'trying' | 'yes' | 'refused' = 'no';
 let sharpGaps: number[] = [];
 let sharpRefusals = 0;
+let densityHeld: number | null = null; // a density the measuring holds (holdDensity), so its numbers compare across runs
 const moved = (): void => {
   movedAt = performance.now();
   sharp = 'no';
@@ -92,6 +93,7 @@ declare global {
       hold(seconds: number | null): void;
       /** the benchmark of About → Debug (its numbers go to the messages) */
       bench(): Promise<void>;
+      holdDensity(dpr: number | null): void;
       density(): { width: number; height: number; sharp: string; sinceMoved: number; judged: number };
     };
   }
@@ -105,7 +107,8 @@ const canvas = document.getElementById('c') as HTMLCanvasElement;
 const selCanvas = document.getElementById('sel') as HTMLCanvasElement;
 
 function fit(): void {
-  const dpr = Math.min(window.devicePixelRatio || 1, sharp === 'trying' || sharp === 'yes' ? DPR_SHARP : DPR_CAP);
+  const dpr =
+    densityHeld ?? Math.min(window.devicePixelRatio || 1, sharp === 'trying' || sharp === 'yes' ? DPR_SHARP : DPR_CAP);
   const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
   const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
   if (canvas.width !== w || canvas.height !== h) {
@@ -955,6 +958,9 @@ function boot(): void {
       held = seconds;
     },
     bench: () => runBench(() => {}),
+    holdDensity(dpr) {
+      densityHeld = dpr;
+    },
     density: () => ({
       width: canvas.width,
       height: canvas.height,
@@ -998,7 +1004,7 @@ function boot(): void {
     lastT = t;
     const t0 = performance.now();
     // adaptive density (DPR_SHARP): still long enough, try the screen's own; judge it on its frames; moving (moved()) goes back at once
-    if ((window.devicePixelRatio || 1) > DPR_CAP && !drag) {
+    if (densityHeld === null && (window.devicePixelRatio || 1) > DPR_CAP && !drag) {
       if (sharp === 'no' && t0 - movedAt > STILL_MS && gaps.length >= 10) {
         // tried only when the frames at rest already come at the screen's full rate (a frame's interval is the refresh's, however little it does, so a slower view's cost at the
         // sharp density cannot be read from it, and a view slower than the refresh would not hold 2.25 times the pixels): no second of slow frames and visible switch each time it comes to rest

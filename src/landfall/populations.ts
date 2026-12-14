@@ -125,6 +125,7 @@ const float FAR_F0 = 0.03;    // metres a pixel spans where the blades are first
 const float FAR_F1 = 0.004;   // and past them (from twice their reach): earlier, so the far meadow's blades stay strokes and never thin to speckle
 const float FAR_D0 = 30.0;   // the geometry blades' end: past it the canopy grows with distance
 const float MOTTLE = 1.0;
+const float VOL_UNDER_STEPS = 3.0;   // the volume's steps under the geometry blades, past twice FAR_D0
 // the earth between the blades, as a multiplier of the grass matter (the blades themselves are bladeShade's)
 const vec3 VOL_EARTH = vec3(1.4, 1.0, 1.5);
 // a tile read through the world cell it stands in: the cell's own turn and offset, its border wobbled by noise (no straight seam)
@@ -174,6 +175,7 @@ vec4 meadowVolume(vec2 P, vec3 rdv, vec3 gn, float f, out float clumpK) {
   vec3 eyeDir = normalize(vec3(-rdv.x, 0.0, -rdv.z) + vec3(1e-4, 0.0, 0.0));   // toward the eye along the ground: an upright blade turns its face to the view
   // the steps: 12, 8 and 5 by the pixel's size in the grown canopy, the count itself continuous (a float, the last step cut by the jitter), so no line where the count changes
   float nf = mix(mix(12.0, 8.0, smoothstep(0.007, 0.014, fs)), 5.0, smoothstep(0.04, 0.09, fs));
+  nf = mix(nf, VOL_UNDER_STEPS, smoothstep(FAR_D0, 2.0 * FAR_D0, dE));   // past the blades' first 30 m the geometry blades stand over it everywhere: it shows only between them, so a few steps do
   int n = int(ceil(nf));
   float ds = length(slope) * Hs / nf;
   float fp = 1.5 * f / Q;   // the pixel in the tile's own metres: what blurs a blade into the mean is the pixel across the view; the run along the ray is read as a stroke (tileGrad)
