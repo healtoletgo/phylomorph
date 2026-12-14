@@ -302,4 +302,5 @@
 | 2026-12-14 | builder | Meadow volume: the ground marches through a baked tile of our own blades (two tile sizes, per-cell rotation, world variation), replacing the flat strokes; thinner near blades | 167,120 | 54 calls |
 | 2026-12-14 | builder | Grass round B: the blades end at a fixed 30 m whatever the zoom (8 to ~60 fps at 5 degrees); the per-place blade table started, not finished (patch kept in the scratchpad) | 173,700 | 96 calls |
 | 2026-12-14 | builder | Grass hand-offs: the volume's step count made continuous, the blades thinned over 18 to 30 m, a seam check (landfall-seams.ts) | 85,517 | 27 calls |
-| 2026-12-14 | builder | Grass: one blade light (bladeShade) for the geometry and the volume, so far tips light as near ones; jitter keyed to the world; three tries, the second merged | 99,134 | 49 calls |
+| 2026-12-14 | builder | Grass: one blade light (bladeShade) for the geometry and the volume, so far tips light as near ones; jitter keyed to the world; three tries, the second merged | 104,749 | 55 calls |
+| 2026-12-14 | builder | Grass: dense midground blades to the 30 m reach (survivors widen, width cap removed), about 3x the volume's far blades, volume mip across the view with anisotropic filtering; blade table still not done | 120,053 | 52 calls |
