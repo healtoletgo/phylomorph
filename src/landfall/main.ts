@@ -21,7 +21,22 @@ import { dayNumber, isoOf } from './ui/when.ts';
 
 const MAX_ZOOM = 5; // degrees: the least the view's height may be
 const WIDEST = 70; // degrees: the most, on the shorter side of a window
-const DPR_CAP = 2; // a phone's 3x canvas is more pixels than the tail's loops should be asked for
+const DPR_CAP = 2; // the canvas's density while the view moves: a phone's 3x canvas is more pixels than the tail's loops should be asked for then
+// Adaptive density: once the view has been still for STILL_MS the canvas goes to the screen's own density (to 3x), so a 3x phone is as crisp as the desktop when looked at;
+// only if the frames at rest at DPR_CAP already come at the refresh's rate (FULL_RATE_MS); and if its own first SHARP_FRAMES (the first few left out) take longer, it goes back to DPR_CAP until the view moves again
+const DPR_SHARP = 3;
+const STILL_MS = 500;
+const SHARP_MS = 33;
+const FULL_RATE_MS = 18; // a frame interval at the refresh's own rate (60 Hz: 16.7 ms)
+const SHARP_FRAMES = 20;
+let movedAt = 0;
+let sharp: 'no' | 'trying' | 'yes' | 'refused' = 'no';
+let sharpGaps: number[] = [];
+let sharpRefusals = 0;
+const moved = (): void => {
+  movedAt = performance.now();
+  sharp = 'no';
+};
 
 interface DragStats {
   moves: number;
@@ -77,6 +92,7 @@ declare global {
       hold(seconds: number | null): void;
       /** the benchmark of About → Debug (its numbers go to the messages) */
       bench(): Promise<void>;
+      density(): { width: number; height: number; sharp: string; sinceMoved: number; judged: number };
     };
   }
 }
@@ -89,7 +105,7 @@ const canvas = document.getElementById('c') as HTMLCanvasElement;
 const selCanvas = document.getElementById('sel') as HTMLCanvasElement;
 
 function fit(): void {
-  const dpr = Math.min(window.devicePixelRatio || 1, DPR_CAP);
+  const dpr = Math.min(window.devicePixelRatio || 1, sharp === 'trying' || sharp === 'yes' ? DPR_SHARP : DPR_CAP);
   const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
   const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
   if (canvas.width !== w || canvas.height !== h) {
@@ -203,6 +219,7 @@ function boot(): void {
   };
   const look = (v: Partial<typeof view>): typeof view => {
     view = { ...view, ...v };
+    moved();
     view.pitch = Math.min(89, Math.max(-89, view.pitch));
     view.zoom = Math.min(widest(), Math.max(MAX_ZOOM, view.zoom));
     aim();
@@ -213,6 +230,7 @@ function boot(): void {
     look({ yaw: v.pan, pitch: v.tilt, zoom: zoomFor(v.fov) });
   const setWhen = (patch: Partial<typeof when>): void => {
     Object.assign(when, patch);
+    moved();
     spine.setWhen(when.time, when.date, when.lat);
     instruments();
   };
@@ -660,7 +678,7 @@ function boot(): void {
     page: {
       built: __BUILT__,
       report: () =>
-        `${report()}\n\n${JSON.stringify({ view, when, selected, window: [innerWidth, innerHeight, devicePixelRatio], frames: frames(), counts: spine.counts(), lastDrag }, null, 1)}`,
+        `${report()}\n\n${JSON.stringify({ view, when, selected, window: [innerWidth, innerHeight, devicePixelRatio], canvas: [canvas.width, canvas.height, sharp], frames: frames(), counts: spine.counts(), lastDrag }, null, 1)}`,
     },
     widthKey: 'landfall.sheetWidth',
   });
@@ -933,6 +951,13 @@ function boot(): void {
       held = seconds;
     },
     bench: () => runBench(() => {}),
+    density: () => ({
+      width: canvas.width,
+      height: canvas.height,
+      sharp,
+      sinceMoved: performance.now() - movedAt,
+      judged: sharpGaps.length,
+    }),
   };
 
   // ---- start on the first view (or the address's), and draw ----
@@ -968,6 +993,39 @@ function boot(): void {
     }
     lastT = t;
     const t0 = performance.now();
+    // adaptive density (DPR_SHARP): still long enough, try the screen's own; judge it on its frames; moving (moved()) goes back at once
+    if ((window.devicePixelRatio || 1) > DPR_CAP && !drag) {
+      if (sharp === 'no' && t0 - movedAt > STILL_MS && gaps.length >= 10) {
+        // tried only when the frames at rest already come at the screen's full rate (a frame's interval is the refresh's, however little it does, so a slower view's cost at the
+        // sharp density cannot be read from it, and a view slower than the refresh would not hold 2.25 times the pixels): no second of slow frames and visible switch each time it comes to rest
+        const recent = gaps.slice(-10).sort((x, y) => x - y);
+        const median = recent[5] as number;
+        if (median <= FULL_RATE_MS) {
+          sharp = 'trying';
+          sharpGaps = [];
+        } else {
+          sharp = 'refused';
+          if (sharpRefusals++ === 0)
+            note(
+              `the canvas stays at ${DPR_CAP}x: frames here take ${median.toFixed(0)} ms, slower than the screen's refresh, so its own density (${Math.min(window.devicePixelRatio, DPR_SHARP)}x, more than twice the pixels) is not tried; it looks again each time the view comes to rest`,
+            );
+        }
+      } else if (sharp === 'trying' && gaps.length) {
+        sharpGaps.push(gaps[gaps.length - 1] as number);
+        if (sharpGaps.length >= SHARP_FRAMES + 3) {
+          const judged = sharpGaps.slice(3).sort((a, b) => a - b);
+          const median = judged[Math.floor(judged.length / 2)] as number;
+          if (median <= SHARP_MS) sharp = 'yes';
+          else {
+            sharp = 'refused';
+            if (sharpRefusals++ === 0)
+              note(
+                `the canvas stays at ${DPR_CAP}x: still frames at the screen's ${Math.min(window.devicePixelRatio, DPR_SHARP)}x took ${median.toFixed(0)} ms (over ${SHARP_MS}); it tries again each time the view comes to rest`,
+              );
+          }
+        }
+      }
+    }
     try {
       fit();
       aim(); // the box may have changed: the view's height is the window's
