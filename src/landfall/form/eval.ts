@@ -253,7 +253,7 @@ function resolve(env: Env | null, name: string, at: Span): Value {
 }
 
 /** The value of a member of `o`, evaluated once per receiving object (late-bound self). */
-function read(o: Obj, name: string, at: Span): Value {
+export function read(o: Obj, name: string, at: Span): Value {
   const hit = o.cache.get(name);
   if (hit) return hit;
   const m = lookup(o, name);
@@ -677,7 +677,7 @@ const fn = (
   name,
   { t: 'native', name, call: (a, spans, at) => call(checkArgs(name, a, spans, at, ws, optional), spans, at) },
 ];
-const objParts = (o: Obj): string[] => {
+export const objParts = (o: Obj): string[] => {
   const layers: Obj[] = [];
   for (let l: Obj | null = o; l; l = l.base) layers.unshift(l);
   const seen: string[] = [];
