@@ -46,6 +46,7 @@ float bladeSeen(float h, float d, float px) { return resolved(h / BLADE_PX, d * 
  * ambient dimmed toward the root, the horizon's fill. t is the height up its own blade, n its normal, v the way to the eye. Lit colour, before the haze. */
 export const BLADE_LIGHT = /* glsl */ `
 vec3 bladeShade(vec3 alb, float t, vec3 n, vec3 v) {
+  alb *= 1.0 + t * t * t * t;   // the tips a little brighter
   float sun = max(dot(n, fr_sun.xyz), 0.0) + 0.5 * pow(max(dot(-v, fr_sun.xyz), 0.0), 3.0) * t;
   float sky = 0.5 + 0.5 * n.y, ao = mix(0.4, 1.0, t);
   vec3 fillDir = normalize(vec3(-fr_sun.x, 0.4, -fr_sun.z));
@@ -114,6 +115,7 @@ precision highp sampler2DArray;
 uniform sampler2DArray uTiles;
 const float TILE_A = ${TILES[0].size}, TILE_B = ${TILES[1].size}, TILE_PX = ${TILE_PX}.0;
 const float BLADE_W = 0.006;
+const float FAR_F0 = 0.03;   // metres a pixel spans where the blades are first read wider than they are
 const float MOTTLE = 1.0;
 // the earth between the blades, as a multiplier of the grass matter (the blades themselves are bladeShade's)
 const vec3 VOL_EARTH = vec3(1.4, 1.0, 1.5);
@@ -165,6 +167,7 @@ vec4 meadowVolume(vec2 P, vec3 rdv, float f, out float clumpK) {
   float dw = 0.5 + 0.7 * (0.6 * mdN(P * 0.2 + 31.0) + 0.4 * mdN(P * 0.08 + 13.0));
   float shift = 0.9 + 0.2 * mdN(P * 0.1 + 47.0);
   vec2 bend = meadowBend(P);
+  float kw = max(1.0, f / FAR_F0);   // past F0 a pixel is wider than a blade can be seen: the tile is read at 1/kw (the blades widen with the pixel), so the view keeps the strokes it has at F0; heights and the mean are the same
   float Hg = 0.8 * Hm * hs, lenF = clamp(Hg / 0.45, 0.6, 1.7);
   vec3 acc = vec3(0.0);
   float T = 1.0;
@@ -174,8 +177,8 @@ vec4 meadowVolume(vec2 P, vec3 rdv, float f, out float clumpK) {
     float z = Hm * (1.0 - (float(i) + jit) / nf);
     float tt = clamp(z / Hg, 0.0, 1.0);
     vec2 root = P + slope * z - bend * (Hg * lenF * (0.45 * tt + 0.55 * tt * tt));
-    vec4 a = tileGrad(0.0, root, TILE_A, 2.0, 0.0, axRun, axAcross);
-    vec4 b = tileGrad(1.0, root, TILE_B, 3.3, 41.0, axRun, axAcross);
+    vec4 a = tileGrad(0.0, root / kw, TILE_A, 2.0, 0.0, axRun / kw, axAcross / kw);
+    vec4 b = tileGrad(1.0, root / kw, TILE_B, 3.3, 41.0, axRun / kw, axAcross / kw);
     float c = a.w + b.w - a.w * b.w;
     if (c < 0.003) continue;
     vec3 q = mix(b.xyz / max(b.w, 1e-3), a.xyz / max(a.w, 1e-3), a.w / (a.w + b.w + 1e-5));   // height fraction, number, radius
@@ -206,7 +209,7 @@ vec4 meadowVolume(vec2 P, vec3 rdv, float f, out float clumpK) {
   float cell = max(2.5 * f, 0.04);
   float fine = (mdN(P / cell + 3.7) - 0.5) + 0.7 * (mdN(P / (3.1 * cell) + 9.1) - 0.5);
   float clump = clamp(1.0 + MOTTLE * (mot - 1.0) + 0.4 * fine, 0.4, 1.8);
-  clumpK = mix(1.0, clump, coarse * smoothstep(0.003, 0.025, f));
+  clumpK = mix(1.0, clump, coarse * smoothstep(0.003, 0.025, f) * (1.0 - smoothstep(FAR_F0, 3.0 * FAR_F0, f)));
   return vec4(acc, T);
 }
 `;
@@ -224,10 +227,9 @@ void main() {
   ivec2 ij = ivec2(gl_FragCoord.xy);
   vec2 p = placeAt(float(ij.x) * DU, float(ij.y) * DU);
   float h = storeNode(ij.x, ij.y);
-  float slope = atan(length(texelFetch(uShade, ij, 0).xy));
   float wl = texelFetch(uWater, ij, 0).x;
   float stones = texelFetch(uRockCover, ij, 0).w;
-  float cover = W_store(p, 1e30) > 0.0 && h >= fr_sea.x && h >= wl + RIVER_MARGIN && stones < 0.5 ? grassCover(slope, h - fr_sea.x) : 0.0;
+  float cover = W_store(p, 1e30) > 0.0 && h >= fr_sea.x && h >= wl + RIVER_MARGIN && stones < 0.5 ? grassCover(0.0, h - fr_sea.x) : 0.0;   // (the slope is the pixel's: the matter it is drawn as, see the ground's shader)
   o = vec4(cover, 0.0, 0.0, 1.0);
 }`,
 });

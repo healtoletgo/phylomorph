@@ -304,3 +304,4 @@
 | 2026-12-14 | builder | Grass hand-offs: the volume's step count made continuous, the blades thinned over 18 to 30 m, a seam check (landfall-seams.ts) | 85,517 | 27 calls |
 | 2026-12-14 | builder | Grass: one blade light (bladeShade) for the geometry and the volume, so far tips light as near ones; jitter keyed to the world; three tries, the second merged | 104,749 | 55 calls |
 | 2026-12-14 | builder | Grass: dense midground blades to the 30 m reach (survivors widen, width cap removed), about 3x the volume's far blades, volume mip across the view with anisotropic filtering; blade table still not done | 120,053 | 52 calls |
+| 2026-12-14 | builder | Grass: brighter tips, the far hills' cover by the pixel's own slope (no smooth green faces), the volume's mottle replaced by its blade strokes at distance; blades to 150 m tried and reverted (needs the blade table) | 121,368 | 63 calls |
