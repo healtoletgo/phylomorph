@@ -179,7 +179,7 @@ vec4 meadowVolume(vec2 P, vec3 rdv, float f, out float clumpK) {
     float lean = length(bend) * lenF;
     vec3 bn = normalize(vec3(eyeDir.x, lean * zr * 0.8, eyeDir.z));
     bn = normalize(mix(vec3(0.0, 1.0, 0.0), bn, 0.4));
-    vec3 bc = bladeShade(meadowBladeCol(zr * zr) * mix(1.5, 1.0, zr) * tone, zr, bn, -rdv);
+    vec3 bc = bladeShade(meadowBladeCol(zr * zr) * tone, zr, bn, -rdv);
     acc += T * alpha * bc;
     T *= 1.0 - alpha;
   }
