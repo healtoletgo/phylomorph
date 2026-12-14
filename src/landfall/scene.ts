@@ -920,7 +920,15 @@ export class Spine {
       gl.uniform2f(this.loc(p, 'uC0'), i0, j0);
       gl.uniform3f(this.loc(p, 'uRing'), near, far, D0 * DMAX * cell * cell);
       const last = k === RINGS.length - 1;
-      gl.uniform4f(this.loc(p, 'uBand'), near, before, last ? 0 : 0.8 * ring.end, last ? 0 : ring.end);
+      // the blades go out over the ring's own last fifth, or (the ring the reach cuts) over the reach's last 40%: thinned by rank into the volume beneath, never cut at a line
+      const cut = far < ring.end;
+      gl.uniform4f(
+        this.loc(p, 'uBand'),
+        near,
+        before,
+        cut ? 0.6 * R : last ? 0 : 0.8 * ring.end,
+        cut ? R : last ? 0 : ring.end,
+      );
       gl.drawArraysInstanced(gl.TRIANGLES, 0, nb * (2 * ring.segs - 1) * 3, wc * hc);
       before = ring.end;
     }
