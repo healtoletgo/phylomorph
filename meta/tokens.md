@@ -295,3 +295,6 @@
 | 2026-12-13 | builder | Landfall next round 8: the interface read-only (drawer: Source, Forms, Views, About; compass, time strip, tilt band; zoom to 5 degrees; gold selection) | 195,897 | 59 calls |
 | 2026-12-13 | builder | Landfall next round 9: editing (the Source box live-checked, handles drag by the value hash, degrees printer) | 151,149 | ~45 calls |
 | 2026-12-13 | builder | Landfall next: the iPhone hang (8 full-atlas sim steps a frame stalled the GPU, iOS lost the context): tiles 15 to 2, 2 steps a frame, context loss and a watchdog | 83,547 | 32 calls |
+| 2026-12-14 | builder | Grass round A and its revision: the meadow cover store, blade strokes painted on the ground at every distance, upright in the view's frame, the reference's green | 145,018 | 66 calls |
+| 2026-12-14 | builder | Grass round A2 (stopped: duplicated the revision above) | unknown (stopped) | — |
+| 2026-12-14 | builder | Grass round A3: strokes keyed to the eye's polar frame so turning does not swim them, dry patches removed | 73,897 | 34 calls |
