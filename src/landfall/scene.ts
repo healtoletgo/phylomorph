@@ -126,6 +126,8 @@ export class Spine {
   private lastTime: number | null = null;
   /** what the frame was doing last (the watchdog says it when a frame runs over a second) */
   last = '';
+  /** parts of the frame left out, to time what each costs (the benchmark's stages): the geometry blades, the rocks, the meadow's volume */
+  off = new Set<'blades' | 'rocks' | 'volume'>();
   fov = (60 * Math.PI) / 180; // vertical, radians
   camera: Camera = { yaw: 0, pitch: 0.02 };
 
@@ -748,7 +750,12 @@ export class Spine {
     f.set('camU', [...up, 0]);
     this.basis = { fwd, right, up };
     f.set('stand', [this.standAt[0], this.standAt[1], this.meadow?.height[0] ?? 0, this.meadow?.height[1] ?? 0]);
-    f.set('meadow', [this.meadow?.number ?? 0, this.meadow?.tuftWidth[0] ?? 0, this.meadow?.tuftWidth[1] ?? 0, 0]);
+    f.set('meadow', [
+      this.meadow?.number ?? 0,
+      this.meadow?.tuftWidth[0] ?? 0,
+      this.meadow?.tuftWidth[1] ?? 0,
+      this.off.has('volume') ? 1 : 0,
+    ]);
     const w = this.look;
     if (w) {
       const base = this.lowered?.constants.length ?? 0;
@@ -812,8 +819,8 @@ export class Spine {
     gl.bindVertexArray(this.mesh.vao);
     gl.drawElements(gl.TRIANGLES, this.mesh.count, gl.UNSIGNED_INT, 0);
     gl.bindVertexArray(null);
-    this.drawRocks();
-    this.drawGrass();
+    if (!this.off.has('rocks')) this.drawRocks();
+    if (!this.off.has('blades')) this.drawGrass();
     if (this.frames++ < 3) checkError(gl, 'drawing a frame');
   }
   private loc(p: Prog, name: string): WebGLUniformLocation | null {

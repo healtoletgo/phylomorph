@@ -575,12 +575,43 @@ function boot(): void {
     const keep = { view: { ...view }, when: { ...when }, selected };
     const t0 = performance.now();
     info(
-      `bench: started; canvas ${canvas.width}x${canvas.height} at ${devicePixelRatio}x, ${views.length} views, then two turns, a day and a handle drag`,
+      `bench: started; canvas ${canvas.width}x${canvas.height} at ${devicePixelRatio}x, ${views.length} views, then five zooms, the tightest zoom part by part, two turns, a day and a handle drag`,
     );
     try {
       for (const v of views) {
         say(`view ${v.name}`);
-        await stage(`view "${v.name}"`, 1000, () => turnTo(v));
+        await stage(`view "${v.name}"`, 500, () => turnTo(v));
+      }
+      // zooming in (Shawn, 2026-12-14: smooth zoomed out, sluggish zoomed far in): the meadow's view held at each zoom while turning slowly, then at
+      // the tightest zoom with each part left out in turn, so the frame time each part costs shows on a device with no GPU timer
+      const meadowView = views.find((v) => v.name === 'Rolling grass hills') ?? views[0];
+      if (!meadowView) note('bench: the scene has no views, so no zoom stages');
+      else {
+        for (const fov of [60, 30, 15, 8, 5]) {
+          say(`zoom ${fov}°`);
+          await stage(`zoom ${fov}° on "${meadowView.name}", turning`, 2000, (f) =>
+            look({ yaw: meadowView.pan + 20 * f, pitch: meadowView.tilt, zoom: zoomFor(fov) }),
+          );
+        }
+        const leftOut: [string, ('blades' | 'rocks' | 'volume')[]][] = [
+          ['everything', []],
+          ['without the blades', ['blades']],
+          ['without the volume', ['volume']],
+          ['without the rocks', ['rocks']],
+          ['without blades, volume and rocks', ['blades', 'volume', 'rocks']],
+        ];
+        for (const [name, off] of leftOut) {
+          say(`5° ${name}`);
+          spine.off.clear();
+          for (const o of off) spine.off.add(o);
+          try {
+            await stage(`zoom 5° ${name}`, 2000, (f) =>
+              look({ yaw: meadowView.pan + 20 * f, pitch: meadowView.tilt, zoom: zoomFor(5) }),
+            );
+          } finally {
+            spine.off.clear();
+          }
+        }
       }
       say('a turn, wide');
       await stage('a turn, wide', 4000, (f) => look({ yaw: keep.view.yaw + 360 * f, pitch: 3, zoom: widest() }));
@@ -617,6 +648,7 @@ function boot(): void {
       info(`bench: done in ${((performance.now() - t0) / 1000).toFixed(0)} s`);
     } finally {
       bench.sample = null;
+      spine.off.clear();
       if (drag) dragEnd(false);
       look(keep.view);
       setWhen(keep.when);
@@ -780,7 +812,7 @@ function boot(): void {
   };
   const dragLine = para('Handle drag: none yet.');
   const benchLine = para(
-    'Runs a fixed tour of about 35 s: every view, two full turns, a day, a handle drag. Leave the page alone while it runs; then Copy report.',
+    'Runs a fixed tour of about 55 s: every view, five zooms, the tightest zoom with each part left out, two full turns, a day, a handle drag. Leave the page alone while it runs; then Copy report.',
   );
   const benchBtn = el('button', 'btn', 'Run benchmark');
   benchBtn.type = 'button';

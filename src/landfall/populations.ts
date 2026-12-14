@@ -117,7 +117,7 @@ vec4 tileRead(float layer, vec2 xz, float size, float cell, float seed, float lo
 // ray's place (less the wind's bend at that height), at the mip its footprint (across: f, along the ray: the step's run) asks for, its coverage the step's chance to stop the ray
 vec3 meadowAlbedo(vec3 base, vec2 P, vec3 rdv, float f) {
   float Hm = fr_stand.w;
-  if (Hm <= 0.0) return base;
+  if (Hm <= 0.0 || fr_meadow.w > 0.5) return base;   // fr_meadow.w: the volume switched off (the benchmark's stages, Spine.off)
   vec2 slope = rdv.xz / min(rdv.y, -0.04);        // metres along the ground, toward the eye, a metre higher
   float sl = length(slope);
   if (sl > 5.0) slope *= 5.0 / sl;                // (the canopy seen from under 11 degrees is read as from 11: the run stays within a few tile cells)
