@@ -1,4 +1,4 @@
-// Vendored from Terrain's sky/shadow.ts (Terrain's sky, ported unchanged so /landfall/next/ owns its sky; Terrain's own copy stays Terrain's).
+// Vendored from Terrain's sky/shadow.ts (Terrain's sky, ported unchanged so Landfall owns its sky; Terrain's own copy stays Terrain's).
 // The clouds' shadows: a world-aligned map of the sunlight the sky's own clouds let through (shadow.glsl reads the same cloud functions
 // and the same drift the sky draws with), in two layers round the eye: a near one (the meadow's shadows, sharp) and a far one (the range).
 // The land, the water and the blades read it (haze.glsl, cloudSun) and dim only their direct sunlight. Made when the clouds, the sun or

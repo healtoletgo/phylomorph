@@ -1,4 +1,4 @@
-// Vendored from Terrain's weather.ts (Terrain's sky, ported unchanged so /landfall/next/ owns its sky; Terrain's own copy stays Terrain's).
+// Vendored from Terrain's weather.ts (Terrain's sky, ported unchanged so Landfall owns its sky; Terrain's own copy stays Terrain's).
 // The air as the land and water read it: the first terrain page's numbers from the config's weather (the sky itself is drawn dry).
 // beta, the air's extinction a metre, for the haze law (from the visibility alone: rain and snow do not fog); thunder for the flashes; rain and snow as an amount 0..1 from mm/h
 // (log curve: 0.2 a few flakes, 2 steady, 20 heavy, 100 a blizzard). All of it the sky's one state (skystate.ts).

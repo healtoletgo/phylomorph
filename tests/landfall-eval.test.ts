@@ -1,4 +1,4 @@
-// Round 2 of Landfall next: the kernel evaluator (src/landfall/form/eval.ts): objects with late-bound self, extend, omit, functions,
+// Round 2 of Landfall: the kernel evaluator (src/landfall/form/eval.ts): objects with late-bound self, extend, omit, functions,
 // application, and the checker's errors at spans.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

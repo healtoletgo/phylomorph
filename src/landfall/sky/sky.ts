@@ -1,4 +1,4 @@
-// Vendored from Terrain's sky.ts (Terrain's sky, ported unchanged so /landfall/next/ owns its sky; Terrain's own copy stays Terrain's).
+// Vendored from Terrain's sky.ts (Terrain's sky, ported unchanged so Landfall owns its sky; Terrain's own copy stays Terrain's).
 // The sky: the library's renderer (sky/renderer.ts, ours to change) drawing into our own WebGL2 context, as the first pass of a frame.
 // It draws into an offscreen target at scale k of the canvas (the frame's own camera and clock), and one pass lays that behind the land (linear upsample).
 // One small cube (CUBE_PX a face, mipped) is redrawn by the library from the sky's state (skystate.ts), all six faces, only when the state has moved (its dirty flag); a second cube is drawn of the same sky without its clouds (the air's colour: smooth round the horizon, never a cloud's shape); a float texture (sky, ground, horizon light, the clear horizon's light, then the clear air's colour at AIR_N bearings; linear) is made from their mips on the GPU then. The land reads those, and the cube by bearing (haze, reflection).

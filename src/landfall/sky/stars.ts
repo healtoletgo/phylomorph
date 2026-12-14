@@ -1,4 +1,4 @@
-// Vendored from Terrain's stars.ts (Terrain's sky, ported unchanged so /landfall/next/ owns its sky; Terrain's own copy stays Terrain's).
+// Vendored from Terrain's stars.ts (Terrain's sky, ported unchanged so Landfall owns its sky; Terrain's own copy stays Terrain's).
 // The real stars: the HYG catalogue (stars.bin, made by scripts/stars.ts) drawn as points, in two ways from one vertex program.
 //  - crisp: straight into the canvas at its own resolution after the sky is laid down, additive, each star a gaussian of sigma 0.5 pixel (the smallest that does not
 //    shimmer as the view pans: its total light stays steady while its peak moves between pixels); brightness is the intensity, not the size; only the very

@@ -1,4 +1,4 @@
-// Round 4 of Landfall next: a course with values at its knots, the trench's lowering, a written level against the ground's running minimum, and the v8 scene whole.
+// Round 4 of Landfall: a course with values at its knots, the trench's lowering, a written level against the ground's running minimum, and the v8 scene whole.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';

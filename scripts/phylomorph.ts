@@ -271,38 +271,9 @@ export async function buildPhylomorph(): Promise<string[]> {
     ),
   );
   writeFileSync(join(wd, 'built.txt'), BUILT);
-  // Landfall, /landfall/: the V8 coast in Form Language 0.2, on Terrain's sheet shell, so its page takes Terrain's theme script and style (one stylesheet for both)
-  const ld = join(DOCS, 'landfall');
-  mkdirSync(ld, { recursive: true });
-  cpSync(join(SRC, 'terrain/moon.bin'), join(ld, 'moon.bin'));
-  cpSync(join(SRC, 'terrain/stars.bin'), join(ld, 'stars.bin'));
-  await build({
-    entryPoints: [join(SRC, 'landfall/main.ts')],
-    bundle: true,
-    outfile: join(ld, 'main.js'),
-    format: 'iife',
-    target: 'es2022',
-    legalComments: 'none',
-    sourcemap: 'linked',
-    loader: { '.glsl': 'text', '.svg': 'text', '.bin': 'binary', '.form': 'text' },
-    define: {
-      __BUILT__: JSON.stringify(BUILT),
-      __COMMIT__: JSON.stringify(GIT.hash),
-      __DIRTY__: JSON.stringify(GIT.dirty),
-    },
-  });
-  const landfallHtml = readFileSync(join(SRC, 'landfall/index.html'), 'utf8');
-  if (!landfallHtml.includes('<!-- TERRAIN STYLE -->') || !landfallHtml.includes(terrainScript))
-    throw new Error('landfall/index.html has no TERRAIN STYLE marker or no main.js script tag to stamp');
-  writeFileSync(
-    join(ld, 'index.html'),
-    landfallHtml
-      .replace('<!-- TERRAIN STYLE -->', () => terrainHtml.slice(from, to))
-      .replace(terrainScript, () => `<script src="main.js?v=${encodeURIComponent(BUILT)}"></script>`),
-  );
-  writeFileSync(join(ld, 'built.txt'), BUILT);
-  // Landfall next, /landfall/next/: the rewrite from scratch (meta/design/landfall-next.md), nothing shared with the code above
-  const nd = join(ld, 'next');
+  // Landfall, /landfall/: the rewrite from scratch (meta/design/landfall-next.md), nothing shared with the older demos' code
+  // (the first Landfall, on Terrain's code, is in archive/landfall-v1/ since 2026-12-14)
+  const nd = join(DOCS, 'landfall');
   mkdirSync(nd, { recursive: true });
   cpSync(join(SRC, 'terrain/moon.bin'), join(nd, 'moon.bin')); // the sky library fetches these beside the page
   cpSync(join(SRC, 'terrain/stars.bin'), join(nd, 'stars.bin'));
@@ -331,6 +302,12 @@ export async function buildPhylomorph(): Promise<string[]> {
       '<script src="main.js"></script>',
       () => `<script src="main.js?v=${encodeURIComponent(BUILT)}"></script>`,
     ),
+  );
+  // /landfall/next/, where the rewrite was served until 2026-12-14: a redirect to /landfall/ that keeps the address's hash (the scene and view)
+  mkdirSync(join(nd, 'next'), { recursive: true });
+  writeFileSync(
+    join(nd, 'next', 'index.html'),
+    '<!doctype html><meta charset="utf-8"><title>Landfall</title><script>location.replace("../" + location.hash)</script><a href="../">Landfall has moved</a>\n',
   );
   // the current's solver of /water2/, a module Worker the page starts by this address (off the page's thread)
   await build({

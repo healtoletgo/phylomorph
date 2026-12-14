@@ -1,4 +1,4 @@
-// Vendored from Terrain's journey.ts (Terrain's sky, ported unchanged so /landfall/next/ owns its sky; Terrain's own copy stays Terrain's).
+// Vendored from Terrain's journey.ts (Terrain's sky, ported unchanged so Landfall owns its sky; Terrain's own copy stays Terrain's).
 // The journey: the whole solar system travels round a loop, a circle 100 light years across (radius 50) in the galactic plane, through the Sun; only the
 // stars beyond shift (the Sun, the Moon, day and night stay). The loop's place is an angle in degrees, 0 to 360, 0 the Sun (home); the eye's offset is in the
 // catalogue's frame (equatorial J2000, light years: x to the vernal equinox, z to the north pole). Pure: scripts/stars.ts reads it to find the stars the loop passes.

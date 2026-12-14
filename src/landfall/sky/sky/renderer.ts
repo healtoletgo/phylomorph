@@ -1,4 +1,4 @@
-// Vendored from Terrain's sky/renderer.ts (Terrain's sky, ported unchanged so /landfall/next/ owns its sky; Terrain's own copy stays Terrain's).
+// Vendored from Terrain's sky/renderer.ts (Terrain's sky, ported unchanged so Landfall owns its sky; Terrain's own copy stays Terrain's).
 // The sky's renderer: one full-screen pass of sky/shader.ts into the caller's WebGL2 context, a program per weather class (compiled when
 // first asked for, in parallel; the full programs draw until it has linked), the lattice, quad and turret textures it reads, and the
 // cloud target the rays are marched through. Uniforms and compiling go through gl.ts.

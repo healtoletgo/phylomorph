@@ -38,7 +38,7 @@ export const note = (msg: string): void => push('note', msg);
 export const info = (msg: string): void => push('info', msg);
 
 export function report(): string {
-  const head = `Landfall next ${__COMMIT__}${__DIRTY__ ? ' (dirty)' : ''}, built ${__BUILT__}\n${navigator.userAgent}\n${new Date().toISOString()}\n`;
+  const head = `Landfall ${__COMMIT__}${__DIRTY__ ? ' (dirty)' : ''}, built ${__BUILT__}\n${navigator.userAgent}\n${new Date().toISOString()}\n`;
   return (
     head +
     messages

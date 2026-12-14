@@ -1,4 +1,4 @@
-// Vendored from Terrain's sky/turrets.ts (Terrain's sky, ported unchanged so /landfall/next/ owns its sky; Terrain's own copy stays Terrain's).
+// Vendored from Terrain's sky/turrets.ts (Terrain's sky, ported unchanged so Landfall owns its sky; Terrain's own copy stays Terrain's).
 // the thunderhead: its turrets and profile, worked out on the CPU into the table the shader reads.
 // From takustaqu/atmosphere (MIT, see LICENSE): the model verbatim, only moved into a module. Left untyped on purpose (it is the library's own arithmetic).
 // @ts-nocheck

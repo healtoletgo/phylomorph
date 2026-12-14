@@ -1,4 +1,4 @@
-// Round 1 of Landfall next (meta/design/landfall-next.md): the two hashes, the lowering, the caches.
+// Round 1 of Landfall (meta/design/landfall-next.md): the two hashes, the lowering, the caches.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Cache } from '../src/landfall/cache.ts';

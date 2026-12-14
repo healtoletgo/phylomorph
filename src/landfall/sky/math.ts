@@ -1,4 +1,4 @@
-// Vendored from Terrain's math.ts (Terrain's sky, ported unchanged so /landfall/next/ owns its sky; Terrain's own copy stays Terrain's).
+// Vendored from Terrain's math.ts (Terrain's sky, ported unchanged so Landfall owns its sky; Terrain's own copy stays Terrain's).
 // The small numbers the page's parts share: one seeded generator, angles, easings, the Earth's radius, the touch test, a time stamp.
 
 /** the Earth's radius, metres (the ground falls away by d * d / (2 * R_EARTH) at distance d) */

@@ -184,8 +184,6 @@ const pages = [
     // (terrain2 is the redirect: loaded below, with an address to keep)
     .filter((d) => d.isDirectory() && d.name !== 'terrain2' && existsSync(join(DOCS, d.name, 'index.html')))
     .map((d) => `${d.name}/index.html`),
-  // Landfall next (the rewrite, src/landfall/): a page below another page's folder, so it is named here
-  ...(existsSync(join(DOCS, 'landfall/next/index.html')) ? ['landfall/next/index.html'] : []),
 ].filter((p) => !only || p.includes(only));
 // the old addresses of Terrain: how the page reads them is tested without a browser (tests/terrain-address.test.ts); the redirect is a page's work
 const q = (v: unknown) => `#c=${encodeURIComponent(JSON.stringify(v))}`;
@@ -436,9 +434,9 @@ async function smokePage(name: string): Promise<Result> {
     reported = log.length;
   };
   await messages().catch((e) => fail(`reading the page's messages: ${e}`));
-  if (base.startsWith('landfall/next/')) {
+  if (base.startsWith('landfall/')) {
     // the CPU body and the GLSL body of the field agree (the design: a rock placed on the CPU must not float over the GPU's ground)
-    const r = (await evaluate('JSON.stringify(window.__next.probe())').catch((e) =>
+    const r = (await evaluate('JSON.stringify(window.__landfall.probe())').catch((e) =>
       fail(`the field probe: ${e}`),
     )) as string;
     const p = JSON.parse(r) as { n: number; maxDiff: number; worst: string } | null;

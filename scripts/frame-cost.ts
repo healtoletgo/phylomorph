@@ -29,7 +29,7 @@ const flag = (n: string, d: string): string => {
   return i >= 0 ? (args[i + 1] ?? d) : d;
 };
 const pageFlag = flag('page', '');
-// Landfall's pages (the old one by default; --page landfall/next/index.html for the rewrite) draw on their own and are timed as they come
+// Landfall (the default) draws on their own and are timed as they come
 const landfall = pageFlag === '' || pageFlag.startsWith('landfall/');
 const page = pageFlag === '' ? 'landfall/index.html' : pageFlag;
 const quick = args.includes('--quick');

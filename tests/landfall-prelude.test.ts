@@ -1,4 +1,4 @@
-// Round 3 of Landfall next: places, ranges, a pass native's lowering, the prelude, and the v8 ground.
+// Round 3 of Landfall: places, ranges, a pass native's lowering, the prelude, and the v8 ground.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';

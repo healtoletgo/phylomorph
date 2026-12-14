@@ -1,4 +1,4 @@
-// Landfall next, round 8: the interface, read-only. The canvas, and over it the instruments (the compass, the time strip, the tilt band) and the drawer: Source (the scene's text),
+// Landfall, round 8: the interface, read-only. The canvas, and over it the instruments (the compass, the time strip, the tilt band) and the drawer: Source (the scene's text),
 // Forms (its parts; a part selected is drawn in gold), Views (where the eye turns), About (the messages log, Copy report). Every failure goes to the messages log (log.ts).
 
 import { DiagError, type Diagnostic, formatDiagnostic } from './form/diagnostics.ts';
@@ -54,7 +54,7 @@ interface Drag {
 
 declare global {
   interface Window {
-    __next: {
+    __landfall: {
       /** edit the height of a named pin in the scene's text (`summit`), as an author would, and evaluate again */
       setPin(name: string, height: number): void;
       /** drag a handle of a part (`ground.alpine.summit`, handle 0) by (east, north) metres in `steps` moves, through the same path as the pointer's; the drag's numbers */
@@ -529,7 +529,7 @@ function boot(): void {
       report: () =>
         `${report()}\n\n${JSON.stringify({ view, when, selected, window: [innerWidth, innerHeight, devicePixelRatio], counts: spine.counts(), lastDrag }, null, 1)}`,
     },
-    widthKey: 'landfall.next.sheetWidth',
+    widthKey: 'landfall.sheetWidth',
   });
   const opener = (name: string, make: () => HTMLElement): void => {
     const b = el('button', 'btn', name);
@@ -697,7 +697,7 @@ function boot(): void {
         'Phylomorph is a representation of consciousness, within which worlds, bodies, thoughts and other forms arise, transform and dissolve.',
       ),
       para(
-        'Landfall next is the V8 coast written in the new Form: its ground, river, rocks and grass are drawn from the scene.',
+        'Landfall is the V8 coast written in the new Form: its ground, river, rocks and grass are drawn from the scene.',
       ),
       para(link('How Landfall works, and the 2026-12-13 review', '../../landfall-review.html')),
     ],
@@ -732,7 +732,7 @@ function boot(): void {
     b.click();
     if (part !== undefined) select(part);
   };
-  window.__next = {
+  window.__landfall = {
     setPin(name, height) {
       const re = new RegExp(`(part ${name} = pin \\{ where = @[^,}]*?/)-?[0-9.]+m`);
       if (!re.test(text)) throw new Error(`the scene has no pin "${name}" with a written height`);
@@ -827,6 +827,6 @@ function boot(): void {
 try {
   boot();
 } catch (e) {
-  problem('starting Landfall next', e);
+  problem('starting Landfall', e);
   setReady('error');
 }

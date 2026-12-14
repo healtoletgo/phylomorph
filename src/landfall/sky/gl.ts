@@ -1,4 +1,4 @@
-// Vendored from Terrain's gl.ts (Terrain's sky, ported unchanged so /landfall/next/ owns its sky; Terrain's own copy stays Terrain's).
+// Vendored from Terrain's gl.ts (Terrain's sky, ported unchanged so Landfall owns its sky; Terrain's own copy stays Terrain's).
 // The one shader builder and the uniform-location cache.
 
 import { limit, problem } from './problems.ts';
