@@ -33,7 +33,7 @@ vec2 meadowBend(vec2 xz) { return windDir(xz) * (uWind * (0.2 + 1.2 * windGust(x
 export const MEADOW = /* glsl */ `
 // the patches (x lush) and the blades' colours; the reference meadow has no dry patches, so the colour takes none; the blades' height is no patch's (it is the blade's own number)
 float meadowGrain(vec2 xz) { return mdN(xz * 0.35); }
-const vec3 MD_BASE = vec3(0.044, 0.083, 0.014), MD_TIP = vec3(0.195, 0.286, 0.049);   // linear, before the light: the reference's meadow (its mean about 0.14, 0.18, 0.035 as lit; the blades and the volume are lit by one function, so one scale)
+const vec3 MD_BASE = vec3(0.034, 0.064, 0.011), MD_TIP = vec3(0.15, 0.22, 0.038);   // linear, before the light: the reference's meadow (its mean about 0.14, 0.18, 0.035 as lit)
 vec3 meadowBladeCol(float tm) { return mix(MD_BASE, MD_TIP, tm); }
 float grassDensity(float d) { return 1.0 + 2.2 * (1.0 - smoothstep(2.5, 8.0, d)); }
 const float BLADE_PX = 6.0;       // a blade is lost when its length spans this many pixels, whole at twice that
@@ -116,7 +116,7 @@ const float TILE_A = ${TILES[0].size}, TILE_B = ${TILES[1].size}, TILE_PX = ${TI
 const float BLADE_W = 0.006;
 const float MOTTLE = 1.0;
 // the earth between the blades, as a multiplier of the grass matter (the blades themselves are bladeShade's)
-const vec3 VOL_EARTH = vec3(0.9, 0.62, 1.2);
+const vec3 VOL_EARTH = vec3(1.4, 1.0, 1.5);
 // a tile read through the world cell it stands in: the cell's own turn and offset, its border wobbled by noise (no straight seam)
 vec4 tileRead(float layer, vec2 xz, float size, float cell, float seed, float lod) {
   vec2 w = vec2(mdN(xz * 0.31 + seed), mdN(xz * 0.31 + seed + 7.7)) - 0.5;
@@ -179,7 +179,7 @@ vec4 meadowVolume(vec2 P, vec3 rdv, float f, out float clumpK) {
     float lean = length(bend) * lenF;
     vec3 bn = normalize(vec3(eyeDir.x, lean * zr * 0.8, eyeDir.z));
     bn = normalize(mix(vec3(0.0, 1.0, 0.0), bn, 0.4));
-    vec3 bc = bladeShade(meadowBladeCol(zr * zr) * tone, zr, bn, -rdv);
+    vec3 bc = bladeShade(meadowBladeCol(sqrt(zr)) * mix(2.0, 1.0, zr * zr) * tone, zr, bn, -rdv);
     acc += T * alpha * bc;
     T *= 1.0 - alpha;
   }
