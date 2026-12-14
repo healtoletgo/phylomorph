@@ -36,9 +36,10 @@ float meadowGrain(vec2 xz) { return mdN(xz * 0.35); }
 const vec3 MD_BASE = vec3(0.034, 0.064, 0.011), MD_TIP = vec3(0.15, 0.22, 0.038);   // linear, before the light: the reference's meadow (its mean about 0.14, 0.18, 0.035 as lit)
 vec3 meadowBladeCol(float tm) { return mix(MD_BASE, MD_TIP, tm); }
 float grassDensity(float d) { return 3.2; }   // the foreground's density to the reach: the midground is as dense as what is underfoot
-const float BLADE_PX = 6.0;       // a blade is lost when its length spans this many pixels, whole at twice that
+const float BLADE_PX = 3.0;       // a blade is lost when its length spans this many pixels, whole at twice that
 const float PX_REF = 0.00104;     // radians a pixel spans at a 50 degree view on 900 pixels: where the thinning began (6 m) and its scale (5 m) were measured
-float meadowCount(float d, float px) { float f = d * px; return 1.0 / (1.0 + max(0.0, f - 6.0 * PX_REF) / (5.0 * PX_REF)); }
+const float FAR_PX_M = 0.02;      // metres a pixel spans where the blades are thinned again, to a steady number a pixel (past the look of the first 30 m at an ordinary zoom)
+float meadowCount(float d, float px) { float f = d * px; return 1.0 / (1.0 + max(0.0, f - 6.0 * PX_REF) / (5.0 * PX_REF)) / (1.0 + max(0.0, f - FAR_PX_M) / FAR_PX_M); }
 float bladeSeen(float h, float d, float px) { return resolved(h / BLADE_PX, d * px); }
 `;
 
@@ -61,7 +62,7 @@ vec3 bladeShade(vec3 alb, float t, vec3 n, vec3 v) {
 // the blade standing there (its height fraction, its own number, how far from its axis), all multiplied by how much of the texel it covers. Two tiles of incommensurate sizes carry half the blades each;
 // each is read through the world cell it stands in (a cell's own turn and offset, the cell's border wobbled by noise) and the world's own noise thins, raises and tints them, so the repeat never shows.
 /** the farthest the geometry blades stand (metres), whatever the zoom: past it the meadow is the ground's volume of blades, which carries the same look (the view's zoom computes nothing) */
-export const GRASS_REACH = 30;
+export const GRASS_REACH = 1024;
 export const TILE_PX = 1024;
 export const TILES = [
   { size: 1.7, cells: 12, tufts: 4, seed: 0 },
@@ -119,7 +120,7 @@ const float TILE_A = ${TILES[0].size}, TILE_B = ${TILES[1].size}, TILE_PX = ${TI
 const float BLADE_W = 0.006;
 const float FAR_F0 = 0.03;    // metres a pixel spans where the blades are first read wider than they are, among the geometry blades
 const float FAR_F1 = 0.004;   // and past them (from twice their reach): earlier, so the far meadow's blades stay strokes and never thin to speckle
-const float FAR_D0 = ${GRASS_REACH}.0;   // the geometry blades' end: past it the canopy grows with distance
+const float FAR_D0 = 30.0;   // the geometry blades' end: past it the canopy grows with distance
 const float MOTTLE = 1.0;
 // the earth between the blades, as a multiplier of the grass matter (the blades themselves are bladeShade's)
 const vec3 VOL_EARTH = vec3(1.4, 1.0, 1.5);
@@ -291,7 +292,8 @@ void main() {
   float dist = length(rel);
   float share = meadowCount(dist, px);
   float ring = (uBand.y > 0.0 ? smoothstep(uBand.x, uBand.y, dist) : 1.0) * (uBand.w > 0.0 ? 1.0 - smoothstep(uBand.z, uBand.w, dist) : 1.0);
-  float hg = groundH(xz, 0.05);
+  float fpx = max(0.05, dist * px), rr;
+  float hg = storeAt(xz) + tailAt(xz, fpx, rr);   // the ground as it is drawn at this distance (its finer bands dropped for the pixel), or a far blade stands under the surface seen
   vec3 eye = fr_eye.xyz;
   vec3 base = vec3(xz.x, hg - 0.05, xz.y);
   vec3 pe = base - eye;
@@ -305,11 +307,13 @@ void main() {
   float slope = 0.0;
   if (up > 0.2 && up < float(NU) * DU - 2.0 * DU) {
     vec4 sh = texture(uShade, vec2((up / DU + 0.5) / float(NU + 1), (th / DU + 0.5) / float(NT)));
-    slope = atan(length(sh.xy));
+    slope = atan(length(sh.xy)) * (1.0 - clamp(rr / (2.0 * fpx), 0.0, 1.0));   // dulled as the ground's shader dulls its normal (what the pixel's footprint dropped): the blades stand where the ground draws grass
   }
   float cov = grassCover(slope, hg - fr_sea.x);
   float stones = up < float(NU) * DU ? texture(uRockCover, vec2((up / DU + 0.5) / float(NU + 1), (th / DU + 0.5) / float(NT))).w : 0.0;
-  if (W_store(xz, 1e30) <= 0.0 || r.z > cov * 1.1 || hg < wl + RIVER_MARGIN || stones > 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  // past the store's range the ground draws grass by its matter alone (its shader: the meadow's field is not read there), so the blades stand where it does
+  bool inStore = up < float(NU) * DU - 2.0 * DU;
+  if ((inStore && W_store(xz, 1e30) <= 0.0) || r.z > cov * 1.1 || hg < wl + RIVER_MARGIN || stones > 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   int tri = k / 3, corner = k - tri * 3;
   int v = tri + (((tri & 1) == 0) ? corner : (corner == 0 ? 0 : 3 - corner));
   float row = float(v / 2), side = float(v & 1), t = row / uSegs;
@@ -559,11 +563,12 @@ export const MARGIN = 0.2; // radians added to each side of the view's angle on 
 export const D0 = 195; // blades a square metre at the first density (5 a cell of 0.16 m)
 export const DMAX = 3.2; // the most grassDensity makes of it: a blade's rank is over a cell's blades at this density
 export const PX_REF = 0.00104;
-export const BLADE_PX = 6;
+export const BLADE_PX = 3;
+export const FAR_PX_M = 0.02; // as meadowCount's: metres a pixel spans where the blades are thinned to a steady number a pixel
 export const dens = (_d: number): number => 3.2;
 export const share = (d: number, px: number): number => {
   const f = d * px;
-  return 1 / (1 + Math.max(0, f - 6 * PX_REF) / (5 * PX_REF));
+  return 1 / (1 + Math.max(0, f - 6 * PX_REF) / (5 * PX_REF)) / (1 + Math.max(0, f - FAR_PX_M) / FAR_PX_M);
 };
 
 export interface View {
