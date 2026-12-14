@@ -943,26 +943,37 @@ export function withoutBalls(n: Node): Node {
   return kids.every((k, i) => k === n.kids[i]) ? n : { kind: n.kind, k: n.k, kids };
 }
 
+/**
+ * What a pass found at each place, remembered by the pass's value hash (a pass reads many neighbours, and the neighbours' neighbours lie on
+ * one lattice, so a place's neighbours are mostly found already). A field's value hash says everything it reads, so the memory lasts across
+ * fields: dragging a pin leaves the passes under it as they were and nothing under it is read again; the pins' places share one lattice.
+ */
+const passMemo = new Map<string, Map<string, number>>();
+let passMemoSize = 0;
+const PASS_MEMO_MAX = 3_000_000; // places remembered over all passes (about 150 MB at most); past it the memory is started again
+
 /** The CPU body: the whole field, every band, at a place. */
-export function evalField(
-  n: Node,
-  place: readonly [number, number],
-  memo = new WeakMap<Node, Map<string, number>>(),
-): number {
+export function evalField(n: Node, place: readonly [number, number]): number {
   const nat = natives[n.kind];
-  const run = () => nat.cpu(place, n.k, (i, p) => evalField(n.kids[i] as Node, p, memo), n.kids.length);
+  const run = () => nat.cpu(place, n.k, (i, p) => evalField(n.kids[i] as Node, p), n.kids.length);
   if (!nat.pass) return run();
-  // a pass reads many neighbours, and the neighbours' neighbours lie on the same lattice: remember what was found
-  let at = memo.get(n);
+  const hash = valueHash(n);
+  let at = passMemo.get(hash);
   if (!at) {
     at = new Map();
-    memo.set(n, at);
+    passMemo.set(hash, at);
   }
   const key = `${Math.round(place[0] * 1e4)},${Math.round(place[1] * 1e4)}`;
   const seen = at.get(key);
   if (seen !== undefined) return seen;
   const v = run();
+  if (passMemoSize >= PASS_MEMO_MAX) {
+    passMemo.clear();
+    passMemoSize = 0;
+    passMemo.set(hash, at);
+  }
   at.set(key, v);
+  passMemoSize++;
   return v;
 }
 

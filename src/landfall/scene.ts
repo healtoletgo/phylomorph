@@ -460,10 +460,11 @@ export class Spine {
     const key = `${l.value}|${this.rockKey}|${eye}`;
     if (key !== this.tilesKey) {
       this.tiles?.dispose();
+      const stores = { water: this.readBack(wat), ground: this.readBack(store) };
       const tiles = createTiles(
         this.gl,
         this.eye,
-        { water: this.readBack(wat), ground: this.readBack(store) },
+        stores,
         this.look?.sea ?? 0,
         this.rocks.map((r) => ({ x: r.x, z: r.z, width: r.width })),
       );

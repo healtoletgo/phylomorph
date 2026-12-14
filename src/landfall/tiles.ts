@@ -158,6 +158,112 @@ export function openTiles(sources: Source[]): [number, number][] {
   return corners;
 }
 
+/** The nodes of the eye's grid a tile's cells read (a rectangle of the grid, whole rings when the tile holds the eye or crosses the axis it measures angles from), hashed with the numbers a tile reads from them */
+function nodesHash(ox: number, oz: number, eye: [number, number], rb: Readback): string {
+  const x0 = ox - eye[0];
+  const z0 = oz - eye[1];
+  const xs = [x0, x0 + SIDE];
+  const zs = [z0, z0 + SIDE];
+  const holdsEye = x0 <= 0 && x0 + SIDE >= 0 && z0 <= 0 && z0 + SIDE >= 0;
+  const near = Math.hypot(Math.max(x0, 0, -(x0 + SIDE)), Math.max(z0, 0, -(z0 + SIDE)));
+  const far = Math.max(...xs.flatMap((x) => zs.map((z) => Math.hypot(x, z))));
+  const i0 = holdsEye ? 0 : Math.max(0, Math.floor(Math.log(1 + near / R0) / DU) - 1);
+  const i1 = Math.min(NU, Math.floor(Math.log(1 + far / R0) / DU) + 2);
+  const angles = xs.flatMap((x) =>
+    zs.map((z) => {
+      const th = Math.atan2(z, x);
+      return th < 0 ? th + 2 * Math.PI : th;
+    }),
+  );
+  const spread = Math.max(...angles) - Math.min(...angles);
+  const whole = holdsEye || spread > Math.PI;
+  const j0 = whole ? 0 : Math.floor(Math.min(...angles) / DU) - 1;
+  const j1 = whole ? NT - 1 : Math.floor(Math.max(...angles) / DU) + 2;
+  const stride = NU + 1;
+  const bits = new Uint32Array(1);
+  const f = new Float32Array(bits.buffer);
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (let j = j0; j <= j1; j++) {
+    const row = (((j % NT) + NT) % NT) * stride * 4;
+    for (let i = i0; i <= i1; i++)
+      for (const [a, ch] of [
+        [rb.water, 0],
+        [rb.water, 1],
+        [rb.water, 2],
+        [rb.ground, 0],
+      ] as const) {
+        f[0] = a[row + i * 4 + ch] as number;
+        h1 = Math.imul(h1 ^ (bits[0] as number), 0x01000193);
+        h2 = Math.imul(h2 + (bits[0] as number), 0x85ebca6b) ^ (h2 >>> 13);
+      }
+  }
+  return `${(h1 >>> 0).toString(36)}${(h2 >>> 0).toString(36)}`;
+}
+
+/** The cells found for a tile, by what they were found from: the nodes under the tile, the sea, the rocks near it. A drag that leaves a tile's surroundings as they were finds its cells again (a tile's cells cost a few ms to find, a hundred tiles' worth in a world); the cells are returned, never changed. */
+const tileMemo = new Map<string, Float32Array>();
+const TILE_MEMO_MAX = 48; // blocks of 1 MB
+function tileCells(
+  ox: number,
+  oz: number,
+  eye: [number, number],
+  rb: Readback,
+  sea: number,
+  rocks: TileRock[],
+  wakes: (TileRock & { vx: number; vz: number })[],
+  read: ReturnType<typeof reader>,
+): Float32Array {
+  const near = wakes.filter(
+    (r) => Math.abs(r.x - (ox + SIDE / 2)) < SIDE / 2 + r.width && Math.abs(r.z - (oz + SIDE / 2)) < SIDE / 2 + r.width,
+  );
+  const wallRocks = rocks.filter(
+    (r) => Math.abs(r.x - (ox + SIDE / 2)) < SIDE / 2 + r.width && Math.abs(r.z - (oz + SIDE / 2)) < SIDE / 2 + r.width,
+  );
+  const key = `${ox},${oz}|${eye.join(',')}|${sea}|${nodesHash(ox, oz, eye, rb)}|${near.map((r) => `${r.x},${r.z},${r.width},${r.vx},${r.vz}`).join(';')}|${wallRocks.map((r) => `${r.x},${r.z},${r.width}`).join(';')}`;
+  const had = tileMemo.get(key);
+  if (had) {
+    tileMemo.delete(key);
+    tileMemo.set(key, had);
+    return had;
+  }
+  const data = new Float32Array(CELLS * CELLS * 4);
+  for (let j = 0; j < CELLS; j++)
+    for (let i = 0; i < CELLS; i++) {
+      const x = ox + (i + 0.5) * DX;
+      const z = oz + (j + 0.5) * DX;
+      const lvl = read(x, z, 0, rb.water);
+      const h = read(x, z, 0, rb.ground);
+      const vx = read(x, z, 1, rb.water) ?? 0;
+      const vz = read(x, z, 2, rb.water) ?? 0;
+      let wall = lvl === null || h === null || h >= Math.max(sea, lvl);
+      let stir = 0;
+      const speed = Math.hypot(vx, vz);
+      if (speed >= RAPIDS) stir = 1;
+      for (const r of wallRocks) if (Math.hypot(x - r.x, z - r.z) < r.width / 2) wall = true;
+      for (const r of near) {
+        const s = Math.hypot(r.vx, r.vz);
+        if (s <= 0.05) continue; // a rock in still water has no wake
+        const rad = r.width / 2;
+        const d = Math.hypot(x - (r.x + (r.vx / s) * 1.5 * rad), z - (r.z + (r.vz / s) * 1.5 * rad));
+        stir = Math.max(stir, 1 - smooth(0.6 * rad, 1.2 * rad + 0.3, d));
+      }
+      const head = (vx * vx + vz * vz) / (2 * G);
+      const o = (j * CELLS + i) * 4;
+      data[o] = stir * (0.3 + 20 * head);
+      data[o + 1] = wall ? -1 : DAMPING;
+      data[o + 2] = vx;
+      data[o + 3] = vz;
+    }
+  tileMemo.set(key, data);
+  while (tileMemo.size > TILE_MEMO_MAX) {
+    const oldest = tileMemo.keys().next();
+    if (oldest.done) break;
+    tileMemo.delete(oldest.value);
+  }
+  return data;
+}
+
 /** Makes the tiles for a place: reads what the stores say (once), opens the tiles, fills their static cells, and returns the machinery that steps them. */
 export function createTiles(
   gl: WebGL2RenderingContext,
@@ -184,41 +290,9 @@ export function createTiles(
     const sx = slot % per;
     const sz = Math.floor(slot / per);
     table.set([ox, oz, sx, sz], slot * 4);
-    const near = wakes.filter(
-      (r) =>
-        Math.abs(r.x - (ox + SIDE / 2)) < SIDE / 2 + r.width && Math.abs(r.z - (oz + SIDE / 2)) < SIDE / 2 + r.width,
-    );
-    const wallRocks = rocks.filter(
-      (r) =>
-        Math.abs(r.x - (ox + SIDE / 2)) < SIDE / 2 + r.width && Math.abs(r.z - (oz + SIDE / 2)) < SIDE / 2 + r.width,
-    );
+    const cells = tileCells(ox, oz, eye, rb, sea, rocks, wakes, read);
     for (let j = 0; j < CELLS; j++)
-      for (let i = 0; i < CELLS; i++) {
-        const x = ox + (i + 0.5) * DX;
-        const z = oz + (j + 0.5) * DX;
-        const lvl = read(x, z, 0, rb.water);
-        const h = read(x, z, 0, rb.ground);
-        const vx = read(x, z, 1, rb.water) ?? 0;
-        const vz = read(x, z, 2, rb.water) ?? 0;
-        let wall = lvl === null || h === null || h >= Math.max(sea, lvl);
-        let stir = 0;
-        const speed = Math.hypot(vx, vz);
-        if (speed >= RAPIDS) stir = 1;
-        for (const r of wallRocks) if (Math.hypot(x - r.x, z - r.z) < r.width / 2) wall = true;
-        for (const r of near) {
-          const s = Math.hypot(r.vx, r.vz);
-          if (s <= 0.05) continue; // a rock in still water has no wake
-          const rad = r.width / 2;
-          const d = Math.hypot(x - (r.x + (r.vx / s) * 1.5 * rad), z - (r.z + (r.vz / s) * 1.5 * rad));
-          stir = Math.max(stir, 1 - smooth(0.6 * rad, 1.2 * rad + 0.3, d));
-        }
-        const head = (vx * vx + vz * vz) / (2 * G);
-        const o = ((sz * CELLS + j) * px + sx * CELLS + i) * 4;
-        data[o] = stir * (0.3 + 20 * head);
-        data[o + 1] = wall ? -1 : DAMPING;
-        data[o + 2] = vx;
-        data[o + 3] = vz;
-      }
+      data.set(cells.subarray(j * CELLS * 4, (j + 1) * CELLS * 4), ((sz * CELLS + j) * px + sx * CELLS) * 4);
   });
   const tex = (
     internal: number,
