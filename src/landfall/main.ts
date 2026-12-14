@@ -96,6 +96,18 @@ function boot(): void {
   const gl = canvas.getContext('webgl2', { antialias: true });
   if (!gl) throw new Error('WebGL 2 is not available in this browser');
   const spine = new Spine(gl, canvas);
+  // a lost context (iOS drops it when the GPU is kept too long, and the page then looks hung): stop, say so on screen and in the log; when it returns the page is rebuilt
+  let lost = false;
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    lost = true;
+    problem('the GPU context was lost (the frame loop is stopped)', new Error('webglcontextlost'));
+    setReady('error');
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    note('the GPU context came back: the page is rebuilt');
+    location.reload();
+  });
   let text = source;
   let parts: Part[] = [];
   let views: World['views'] = [];
@@ -779,6 +791,8 @@ function boot(): void {
   selCanvas.hidden = true;
   let ready = false;
   const loop = (t: number): void => {
+    if (lost) return;
+    const t0 = performance.now();
     try {
       fit();
       aim(); // the box may have changed: the view's height is the window's
@@ -795,6 +809,12 @@ function boot(): void {
       setReady('error');
       return;
     }
+    const took = performance.now() - t0;
+    if (took > 1000)
+      problem(
+        `a frame took ${took.toFixed(0)} ms (the page was frozen that long)`,
+        new Error(`the frame's own work: ${spine.last}`),
+      );
     if (!ready) {
       ready = true;
       setReady('ready');

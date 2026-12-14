@@ -111,6 +111,9 @@ export class Spine {
   private ground = 0; // height at the eye (the CPU body of the field)
   private frames = 0;
   time = 0;
+  private lastTime: number | null = null;
+  /** what the frame was doing last (the watchdog says it when a frame runs over a second) */
+  last = '';
   fov = (60 * Math.PI) / 180; // vertical, radians
   camera: Camera = { yaw: 0, pitch: 0.02 };
 
@@ -459,6 +462,7 @@ export class Spine {
     // the simulated tiles: made once for this world, rocks and eye, from what the two stores say (read back once)
     const key = `${l.value}|${this.rockKey}|${eye}`;
     if (key !== this.tilesKey) {
+      this.last = 'making the water tiles';
       this.tiles?.dispose();
       const tiles = createTiles(
         this.gl,
@@ -507,6 +511,7 @@ export class Spine {
   /** Bake a program to a texture: the grid's size, or `size` (a course's samples, a row); `derived`: the slope and cavity, half-float, read bilinear. */
   private bake(p: Prog, what: string, size?: [number, number], derived = false, flow = false): WebGLTexture {
     const t0 = performance.now();
+    this.last = `baking ${what}`;
     const gl = this.gl;
     this.writeFrame(); // the bake reads the grid and the origin from the frame block
     const t = gl.createTexture();
@@ -529,7 +534,13 @@ export class Spine {
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.finish(); // the time is the bake's own, not the next frame's
       checkError(gl, 'bake');
-      info(`baked ${what}: ${(performance.now() - t0).toFixed(0)} ms`);
+      const ms = performance.now() - t0;
+      info(`baked ${what}: ${ms.toFixed(0)} ms`);
+      if (ms > 1000)
+        problem(
+          `baking ${what} took ${ms.toFixed(0)} ms (the page was frozen that long)`,
+          new Error('a bake over 1 s'),
+        );
     } finally {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     }
@@ -581,9 +592,25 @@ export class Spine {
   draw(): void {
     const gl = this.gl;
     if (!this.groundProg) throw new Error('no field set');
+    this.last = 'drawing the frame';
     if (this.tiles) {
-      this.tiles.step(this.time); // the water's tiles advance (their own passes, before the frame's)
+      this.last = 'stepping the water tiles';
+      // the water's tiles advance (their own passes, before the frame's): by the real time since the last frame, and only the tiles near the view
+      const dt = this.lastTime === null ? 0 : this.time - this.lastTime;
+      this.lastTime = this.time;
+      const half = Math.atan(Math.tan(this.fov / 2) * (this.canvas.width / Math.max(1, this.canvas.height)));
+      this.tiles.step(dt, (x, z, r) => {
+        const dx = x - this.eye[0];
+        const dz = z - this.eye[1];
+        const d = Math.hypot(dx, dz);
+        if (d < r) return true;
+        const off = Math.abs(
+          Math.atan2(Math.sin(Math.atan2(dz, dx) - this.camera.yaw), Math.cos(Math.atan2(dz, dx) - this.camera.yaw)),
+        );
+        return off < half + Math.asin(Math.min(1, r / d));
+      });
       this.textures.set('uSimH', this.tiles.h());
+      this.last = 'drawing the frame';
     }
     this.writeFrame();
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
