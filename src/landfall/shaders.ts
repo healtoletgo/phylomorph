@@ -252,7 +252,7 @@ void main() {
   if (up > 0.2 && up < float(NU) * DU - 2.0 * DU) mc = texture(uMeadow, vec2((up / DU + 0.5) / float(NU + 1), (th / DU + 0.5) / float(NT))).x;
   if (mc > 0.01) {
     alb = mix(alb, meadowBladeCol(0.4, meadowPatch(vP).y) * (0.8 + 0.4 * meadowGrain(vP)), mc);
-    alb *= mix(1.0, meadowStrokes(vP, f), mc);        // the strokes, from the pixel's own footprint
+    alb *= mix(1.0, meadowStrokes(vP, f, max(fr_eye.y - vH, 0.3)), mc);        // the strokes, from the pixel's own footprint
   }
   vec3 vv = normalize(-to);
   float cav = sh.z;                                      // the store's cavity (0 where it is not read: near the eye)

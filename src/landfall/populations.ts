@@ -32,11 +32,11 @@ vec2 meadowBend(vec2 xz) { return windDir(xz) * (uWind * (0.2 + 1.2 * windGust(x
 
 export const MEADOW = /* glsl */ `
 // the straw patches (x lush, y dry) and the blades' colours, as meadow.glsl has them; the blades' height is no patch's (it is the blade's own number)
-vec2 meadowPatch(vec2 xz) { return vec2(smoothstep(0.3, 0.7, mdN(xz * 0.031)), smoothstep(0.62, 0.85, mdN(xz * 0.0113 + 7.3))); }
+vec2 meadowPatch(vec2 xz) { return vec2(smoothstep(0.3, 0.7, mdN(xz * 0.031)), smoothstep(0.76, 0.92, mdN(xz * 0.0113 + 7.3))); }
 float meadowGrain(vec2 xz) { return mdN(xz * 0.35); }
-const vec3 MD_BASE = vec3(0.04, 0.06, 0.012), MD_TIP = vec3(0.17, 0.21, 0.045);   // linear, before the light: the reference's meadow (its mean about 0.14, 0.18, 0.035 as lit)
+const vec3 MD_BASE = vec3(0.034, 0.064, 0.011), MD_TIP = vec3(0.15, 0.22, 0.038);   // linear, before the light: the reference's meadow (its mean about 0.14, 0.18, 0.035 as lit)
 vec3 meadowBladeCol(float tm, float dry) {
-  return mix(mix(MD_BASE, MD_TIP, tm), mix(MD_BASE * vec3(2.0, 1.4, 1.7), MD_TIP * vec3(2.0, 1.15, 1.7), tm), 0.2 * dry);
+  return mix(mix(MD_BASE, MD_TIP, tm), mix(MD_BASE * vec3(2.0, 1.4, 1.7), MD_TIP * vec3(2.0, 1.15, 1.7), tm), 0.08 * dry);
 }
 float grassDensity(float d) { return 1.0 + 2.2 * (1.0 - smoothstep(2.5, 8.0, d)); }
 const float BLADE_PX = 6.0;       // a blade is lost when its length spans this many pixels, whole at twice that
@@ -65,27 +65,44 @@ float windGustLod(vec2 xz, float fp) {
           + 0.3 * mix(0.5, windOctave(a, c, 2.2, 4.4, 1.2, ph, 5.0), resolved(2.2, fp));
   return clamp(0.5 + 1.35 * (g - 0.5), 0.0, 1.0);
 }
-// a brightness multiplier about 1 (its mean is 1 at any footprint)
-float meadowStrokes(vec2 xz, float fp) {
-  float gust = windGustLod(xz, fp);
-  float swell = windSwell(xz, fp);
+// Strokes STAND: a blade of height H rooted at a ground point, seen from eye height h at distance d, covers the ground along the line of sight for H*d/h, so each octave's cells are made in the view's own
+// frame: across the view in metres, along it in log distance (a cell is as long as its stroke is, wherever it stands), a stroke a thin segment from its root away from the eye, its tip leaning with the wind.
+// Octave k's blades are 0.35 m x 3^k tall and a tenth as wide; an octave shows while its stroke is 1 to 2 pixels wide and fades to its mean (zero) below that.
+// a brightness multiplier about 1 (its mean is 1 at any footprint); f the pixel's footprint across the view, hE the eye's height over the ground there
+float meadowStrokes(vec2 xz, float f, float hE) {
+  vec2 rel = xz - fr_eye.xz;
+  float d = max(length(rel), 0.5);
+  vec2 fwd = normalize(fr_camF.xz + 1e-5), right = vec2(-fwd.y, fwd.x);
+  float u = dot(rel, right);
+  float gust = windGustLod(xz, f);
+  float swell = windSwell(xz, f);
   vec2 wd0 = windDir(xz);
   float sunSide = dot(wd0, normalize(fr_sun.xz + 1e-4));
+  float lean = dot(wd0, right) * (0.4 + 1.2 * gust);   // across the view, the tips' lean
   float m = 0.0;
-  for (int k = 0; k < 4; k++) {
-    float L = 0.3 * pow(3.0, float(k));
-    float w = resolved(L, 1.5 * fp);
+  for (int k = 0; k < 5; k++) {
+    float H = 0.35 * pow(3.0, float(k));
+    float wS = H * 0.1;
+    float w = clamp(wS / f - 1.0, 0.0, 1.0);
     if (w <= 0.0) continue;
-    float ang = (mdN(xz / (10.0 * L) + float(k) * 7.1) - 0.5) * 0.7 + (gust - 0.5) * 0.5;
-    float ca = cos(ang), sa = sin(ang);
-    vec2 wd = vec2(wd0.x * ca - wd0.y * sa, wd0.x * sa + wd0.y * ca), wc = vec2(-wd.y, wd.x);
-    vec2 q = vec2(dot(xz, wd) / L, dot(xz, wc) / (0.16 * L)) + float(k) * 13.7;
-    float n = mdN(q) * 0.65 + mdN(q * 2.3 + 5.0) * 0.35;
-    float c = clamp((n - 0.5) * 5.0, -1.0, 1.0);
-    m += w * (0.4 - 0.07 * float(k)) * (0.7 + 0.6 * gust) * c;
+    float hEff = max(hE, H);
+    float W = wS / 0.35;                                  // the cell across the view
+    float vc = 0.7 * (hEff / H) * log(d) + float(k) * 3.1;   // along it, in strokes
+    vec2 q = vec2(u / W + float(k) * 5.3, vc);
+    vec2 id = floor(q), c = q - id;
+    vec3 h = vec3(mdH(id + 17.0 * float(k)), mdH(id.yx * 1.7 + 3.3 + 17.0 * float(k)), mdH(id * 2.3 + 9.1 + float(k)));
+    float y0 = 0.25 * h.y, len = 0.55 + 0.2 * h.z;
+    float t = (c.y - y0) / len;
+    float x0 = 0.45 + 0.12 * (h.z - 0.5) + 0.28 * lean * t * t;
+    float hw = 0.175 * (1.0 - 0.75 * clamp(t, 0.0, 1.0));
+    float aa = max(f / W, 1e-3);
+    float cov = smoothstep(-aa, aa, hw - abs(c.x - x0)) * smoothstep(0.0, 0.03, t) * smoothstep(0.0, 0.03, 1.0 - t) * step(0.15, h.x);
+    float body = 0.11;
+    float cv = cov * (0.3 + t + body) - body;               // bright toward the tip, the body a little darker; the mean is zero
+    m += w * (0.7 - 0.07 * float(k)) * (0.7 + 0.6 * gust) * cv;
   }
-  float lean = 0.4 + 0.6 * sunSide;
-  return max(0.1, 1.0 + m + 0.5 * (swell - 0.5) * lean + 0.35 * (gust - 0.5) * lean * resolved(2.0, fp));
+  float side = 0.4 + 0.6 * sunSide;
+  return max(0.1, 1.0 + m + 0.5 * (swell - 0.5) * side + 0.35 * (gust - 0.5) * side * resolved(2.0, f));
 }
 `;
 
