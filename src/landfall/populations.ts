@@ -2,13 +2,17 @@
 // rewritten for the frame block and the store: the ground's height anywhere is `groundH` (the store and its tail), a blade's rank is its index and own number over a cell's most blades
 // (never the zoom), a blade is seen by its length on screen (whole at 12 pixels, gone at 6) and comes and goes by narrowing to nothing, a rock has no cap (its numbers are in the constants texture).
 import { FIELD_PRELUDE, type Lowered } from './field.ts';
-import { GRID, HEAD, HEIGHT, LAND, MATTER } from './shaders.ts';
+import { FULL, GRID, HEAD, HEIGHT, LAND, MATTER } from './shaders.ts';
 
 // ---- the one wind and the meadow's colour (terrain/wind.glsl, meadow.glsl) ----
-const WIND = /* glsl */ `
+const WIND_VARS = /* glsl */ `
 #define uT fr_origin.w
 const float uWind = 0.3;   // the weather's wind, 0 to 1 (the old v8's light breeze)
 const vec2 WIND_DIR = vec2(-0.989, 0.148);
+`;
+export const RESOLVED =
+  /* glsl */ 'float resolved(float size, float footprint) { return clamp(size / footprint - 1.0, 0.0, 1.0); }';
+export const WIND = /* glsl */ `
 float mdH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float mdN(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(mdH(i), mdH(i + vec2(1, 0)), f.x), mix(mdH(i + vec2(0, 1)), mdH(i + vec2(1)), f.x), f.y); }
 vec2 windDir(vec2 xz) {
@@ -24,16 +28,15 @@ float windGust(vec2 xz) {
   return clamp(0.5 + 1.35 * (g - 0.5), 0.0, 1.0);
 }
 vec2 meadowBend(vec2 xz) { return windDir(xz) * (uWind * (0.2 + 1.2 * windGust(xz))); }
-float resolved(float size, float footprint) { return clamp(size / footprint - 1.0, 0.0, 1.0); }
 `;
 
-const MEADOW = /* glsl */ `
+export const MEADOW = /* glsl */ `
 // the straw patches (x lush, y dry) and the blades' colours, as meadow.glsl has them; the blades' height is no patch's (it is the blade's own number)
 vec2 meadowPatch(vec2 xz) { return vec2(smoothstep(0.3, 0.7, mdN(xz * 0.031)), smoothstep(0.62, 0.85, mdN(xz * 0.0113 + 7.3))); }
 float meadowGrain(vec2 xz) { return mdN(xz * 0.35); }
-const vec3 MD_BASE = vec3(0.154, 0.2, 0.028), MD_TIP = vec3(0.66, 0.665, 0.098);
+const vec3 MD_BASE = vec3(0.04, 0.06, 0.012), MD_TIP = vec3(0.17, 0.21, 0.045);   // linear, before the light: the reference's meadow (its mean about 0.14, 0.18, 0.035 as lit)
 vec3 meadowBladeCol(float tm, float dry) {
-  return mix(mix(MD_BASE, MD_TIP, tm), mix(MD_BASE * vec3(2.0, 1.4, 1.7), MD_TIP * vec3(2.0, 1.15, 1.7), tm), 0.4 * dry);
+  return mix(mix(MD_BASE, MD_TIP, tm), mix(MD_BASE * vec3(2.0, 1.4, 1.7), MD_TIP * vec3(2.0, 1.15, 1.7), tm), 0.2 * dry);
 }
 float grassDensity(float d) { return 1.0 + 2.2 * (1.0 - smoothstep(2.5, 8.0, d)); }
 const float BLADE_PX = 6.0;       // a blade is lost when its length spans this many pixels, whole at twice that
@@ -41,6 +44,71 @@ const float PX_REF = 0.00104;     // radians a pixel spans at a 50 degree view o
 float meadowCount(float d, float px) { float f = d * px; return 1.0 / (1.0 + max(0.0, f - 6.0 * PX_REF) / (5.0 * PX_REF)); }
 float bladeSeen(float h, float d, float px) { return resolved(h / BLADE_PX, d * px); }
 `;
+
+// ---- the meadow's strokes: one function the ground (and later the blades) evaluates, at every distance ----
+// Four octaves of strokes, 0.3 m x 3^k long (blades, clumps, tussocks, swales), each a streak stretched along the wind's comb in a noise whose cell is its length; an octave shows while a stroke spans
+// 3 pixels of the footprint and fades to its own mean (zero: the strokes are symmetric about 1) below that, so the mean colour never changes with distance or zoom. The gust field moves them:
+// the swell (150 m to 600 m, travelling faster than the gusts) rolls bands over far hills, the gust turns the strokes and lights the leaning side by the sun.
+export const STROKES = /* glsl */ `
+float windSwell(vec2 xz, float fp) {
+  vec2 wd = WIND_DIR, wc = vec2(-wd.y, wd.x);
+  float a = dot(xz, wd), c = dot(xz, wc), ph = (1.5 + 6.0 * uWind) * uT * 2.5;
+  float g1 = mix(0.5, mdN(vec2((a - ph) / 150.0, c / 400.0) + 11.0), resolved(150.0, fp));
+  float g2 = mix(0.5, mdN(vec2((a - 1.3 * ph) / 600.0, c / 1500.0) + 23.0), resolved(600.0, fp));
+  return clamp(0.5 + 1.6 * (0.5 * (g1 + g2) - 0.5), 0.0, 1.0);
+}
+float windGustLod(vec2 xz, float fp) {
+  vec2 wd = WIND_DIR, wc = vec2(-wd.y, wd.x);
+  float a = dot(xz, wd), c = dot(xz, wc), ph = (1.5 + 6.0 * uWind) * uT;
+  float g = 0.3 * mix(0.5, windOctave(a, c, 16.0, 40.0, 1.0, ph, 0.0), resolved(16.0, fp))
+          + 0.4 * mix(0.5, windOctave(a, c, 6.0, 12.0, 1.1, ph, 3.0), resolved(6.0, fp))
+          + 0.3 * mix(0.5, windOctave(a, c, 2.2, 4.4, 1.2, ph, 5.0), resolved(2.2, fp));
+  return clamp(0.5 + 1.35 * (g - 0.5), 0.0, 1.0);
+}
+// a brightness multiplier about 1 (its mean is 1 at any footprint)
+float meadowStrokes(vec2 xz, float fp) {
+  float gust = windGustLod(xz, fp);
+  float swell = windSwell(xz, fp);
+  vec2 wd0 = windDir(xz);
+  float sunSide = dot(wd0, normalize(fr_sun.xz + 1e-4));
+  float m = 0.0;
+  for (int k = 0; k < 4; k++) {
+    float L = 0.3 * pow(3.0, float(k));
+    float w = resolved(L, 1.5 * fp);
+    if (w <= 0.0) continue;
+    float ang = (mdN(xz / (10.0 * L) + float(k) * 7.1) - 0.5) * 0.7 + (gust - 0.5) * 0.5;
+    float ca = cos(ang), sa = sin(ang);
+    vec2 wd = vec2(wd0.x * ca - wd0.y * sa, wd0.x * sa + wd0.y * ca), wc = vec2(-wd.y, wd.x);
+    vec2 q = vec2(dot(xz, wd) / L, dot(xz, wc) / (0.16 * L)) + float(k) * 13.7;
+    float n = mdN(q) * 0.65 + mdN(q * 2.3 + 5.0) * 0.35;
+    float c = clamp((n - 0.5) * 5.0, -1.0, 1.0);
+    m += w * (0.4 - 0.07 * float(k)) * (0.7 + 0.6 * gust) * c;
+  }
+  float lean = 0.4 + 0.6 * sunSide;
+  return max(0.1, 1.0 + m + 0.5 * (swell - 0.5) * lean + 0.35 * (gust - 0.5) * lean * resolved(2.0, fp));
+}
+`;
+
+/** The meadow's cover store: per grid node the share of the ground that is meadow (its field is positive, the matter leaves it grass, dry of the rivers, clear of the small rocks). */
+export const meadowCoverProgram = (ground: Lowered, where: Lowered) => ({
+  vs: `${HEAD}${FULL}\nvoid main() { gl_Position = fullscreen(); }`,
+  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${MATTER}${ground.glsl}${where.glsl}
+uniform highp sampler2D uWater;
+uniform sampler2D uShade;
+uniform sampler2D uRockCover;
+const float RIVER_MARGIN = 0.65;
+out vec4 o;
+void main() {
+  ivec2 ij = ivec2(gl_FragCoord.xy);
+  vec2 p = placeAt(float(ij.x) * DU, float(ij.y) * DU);
+  float h = storeNode(ij.x, ij.y);
+  float slope = atan(length(texelFetch(uShade, ij, 0).xy));
+  float wl = texelFetch(uWater, ij, 0).x;
+  float stones = texelFetch(uRockCover, ij, 0).w;
+  float cover = W_store(p, 1e30) > 0.0 && h >= fr_sea.x && h >= wl + RIVER_MARGIN && stones < 0.5 ? grassCover(slope, h - fr_sea.x) : 0.0;
+  o = vec4(cover, 0.0, 0.0, 1.0);
+}`,
+});
 
 /** The blade's vertex shader: Quick_Grass's taper, lean, wind and thickening (SimonDev, MIT), as grass.vert.glsl; the ground is the store's (`groundH`). The tuft's width and the blade's height are drawn by its own number. */
 const GRASS_VS = /* glsl */ `
@@ -163,7 +231,7 @@ void main() {
 
 /** The grass program's sources: the ground's field and the meadow's `where` (lowered as `W`, its constants after the others') are in the one shader. */
 export const grassProgram = (ground: Lowered, where: Lowered) => ({
-  vs: `${HEAD}${FIELD_PRELUDE}${GRID}${MATTER}${ground.glsl}${HEIGHT}${where.glsl}${WIND}${MEADOW}${GRASS_VS}`,
+  vs: `${HEAD}${FIELD_PRELUDE}${GRID}${MATTER}${ground.glsl}${HEIGHT}${where.glsl}${WIND_VARS}${WIND}${RESOLVED}${MEADOW}${GRASS_VS}`,
   fs: `${HEAD}${LAND}${GRASS_FS}`,
 });
 

@@ -197,7 +197,7 @@ void main() { o = vec4(F_store(uP[int(gl_FragCoord.x)], 0.001), 0.0, 0.0, 1.0); 
 });
 
 /** The ground: the mesh's vertices read the store (past its edge the field directly); the fragment reads store plus tail. */
-export const ground = (l: Lowered) => ({
+export const ground = (l: Lowered, meadow: string) => ({
   vs: `${HEAD}${FIELD_PRELUDE}${GRID}${l.glsl}
 out vec2 vP; out float vH;
 void main() {
@@ -210,8 +210,9 @@ void main() {
   vP = p; vH = h;
   gl_Position = fr_viewProj * vec4(p.x, h, p.y, 1.0);
 }`,
-  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${WATER}${MATTER}${l.glsl}${HEIGHT}
+  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${WATER}${MATTER}${l.glsl}${HEIGHT}${meadow}
 uniform highp sampler2D uWater;
+uniform sampler2D uMeadow;     // the share of the ground that is meadow (the meadow's cover store)
 uniform sampler2D uRockCover;   // the rocks too small to draw: area density by size class (width under 25 cm, 80 cm, 2.5 m), and a mask where the grass keeps off
 in vec2 vP; in float vH; out vec4 o;
 void main() {
@@ -247,6 +248,12 @@ void main() {
   float slope = acos(clamp(n.y, 0.0, 1.0));
   Matter mt = matterAt(slope, h0 - fr_sea.x);
   vec3 alb = mt.color;
+  float mc = 0.0;
+  if (up > 0.2 && up < float(NU) * DU - 2.0 * DU) mc = texture(uMeadow, vec2((up / DU + 0.5) / float(NU + 1), (th / DU + 0.5) / float(NT))).x;
+  if (mc > 0.01) {
+    alb = mix(alb, meadowBladeCol(0.4, meadowPatch(vP).y) * (0.8 + 0.4 * meadowGrain(vP)), mc);
+    alb *= mix(1.0, meadowStrokes(vP, f), mc);        // the strokes, from the pixel's own footprint
+  }
   vec3 vv = normalize(-to);
   float cav = sh.z;                                      // the store's cavity (0 where it is not read: near the eye)
   float sun = lit(n, fr_sun.xyz, vv, rel * rel);
@@ -255,6 +262,9 @@ void main() {
   float fill = max(dot(n, fillDir), 0.0);
   vec3 uSkyCol = texelFetch(uAmb, ivec2(0, 0), 0).rgb, uGndCol = texelFetch(uAmb, ivec2(1, 0), 0).rgb, uHorCol = texelFetch(uAmb, ivec2(2, 0), 0).rgb;
   vec3 col = alb * (fr_light.rgb * 2.4 * sun + mix(uGndCol, uSkyCol, skyW) * 0.9 * skyAO + uHorCol * 0.45 * fill) * (0.85 + 0.25 * cav);
+  // the canopy: slopes away from the sun clearly darker, and a small glow where the sun is behind the grass
+  col *= mix(1.0, 0.45 + 1.0 * smoothstep(-0.35, 0.6, dot(n, fr_sun.xyz)), 0.75 * mc);
+  col += alb * fr_light.rgb * 0.5 * pow(max(dot(-vv, fr_sun.xyz), 0.0), 3.0) * mc;
   // the one water surface: the sea at the sea's level, a river at its level in the bed (the water's store: R the level, GB the current); the water is drawn where the ground is below it
   float wl = -1e5; vec2 wflow = vec2(0.0);
   if (up < float(NU) * DU) {

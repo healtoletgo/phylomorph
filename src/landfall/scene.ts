@@ -41,12 +41,16 @@ import {
   reach as grassReach,
   icosphere,
   MAX_DEPTH,
+  MEADOW,
+  meadowCoverProgram,
   RINGS,
   type Rock,
   rockConstants,
   rockDepth,
   rockProgram,
+  STROKES,
   share,
+  WIND,
   wedge,
 } from './populations.ts';
 import * as shaders from './shaders.ts';
@@ -76,7 +80,7 @@ export function packMatter(m: Matter): number[] {
 export class Spine {
   /** ms spent giving a field its ground at the eye (the CPU body) and baking its stores, since last read (the page's drag numbers) */
   readonly lap = { eye: 0, store: 0 };
-  readonly programs = new Cache<Prog>('programs', 16, (p) => p.gl.deleteProgram(p.program));
+  readonly programs = new Cache<Prog>('programs', 20, (p) => p.gl.deleteProgram(p.program));
   readonly bakes: Cache<WebGLTexture>;
   private readonly frame: FrameBlock;
   private readonly textures: Textures;
@@ -93,6 +97,8 @@ export class Spine {
   private populationK: number[] = []; // after the matter: the meadow's `where` constants, then the rocks' (twelve each)
   private standAt: [number, number] = [0, 0]; // the rocks' first constant and their count
   private rockKey = '';
+  private matterKey = '';
+  private noMeadow: WebGLTexture | undefined; // the cover store of a world with no meadow: all zero
   private tiles: Tiles | undefined; // the water's simulated tiles, made once for this world and eye
   private tilesKey = '';
   private grassProg: Prog | undefined;
@@ -241,6 +247,7 @@ export class Spine {
     const rockK = this.rocks.flatMap(rockConstants);
     this.populationK = [...whereK, ...rockK];
     this.rockKey = cyrb53(rockK.join(','));
+    this.matterKey = cyrb53(this.matterK.join(','));
     this.classifyRocks();
     this.uploadConstants(this.allConstants(l));
     this.bakeProg = this.programs.get(`bake:${l.shape}`, () => {
@@ -248,7 +255,7 @@ export class Spine {
       return program(this.gl, 'bake', s.vs, s.fs);
     });
     this.groundProg = this.programs.get(`ground:${l.shape}`, () => {
-      const s = shaders.ground(l);
+      const s = shaders.ground(l, WIND + MEADOW + STROKES);
       return program(this.gl, 'ground', s.vs, s.fs);
     });
     this.grassProg = this.where
@@ -493,6 +500,34 @@ export class Spine {
       'uRockCover',
       this.bakes.get(`rocks:${this.rockKey}|${eye}`, () => this.bake(cover, 'rock coverage', undefined, true)),
     );
+    // the meadow's cover store: the share of each node's ground that is meadow, per place (it reads the store, the water, the slope and the rocks' mask)
+    const where = this.where;
+    if (where) {
+      const mcover = this.programs.get(`meadowcover:${l.shape}:${where.shape}`, () => {
+        const sh = meadowCoverProgram(l, where);
+        return program(this.gl, 'meadowcover', sh.vs, sh.fs);
+      });
+      this.textures.set(
+        'uMeadow',
+        this.bakes.get(
+          `meadow:${l.value}|${where.value}|${this.matterKey}|${this.rockKey}|${this.look?.sea ?? 0}|${eye}`,
+          () => this.bake(mcover, 'meadow cover', undefined, true),
+        ),
+      );
+    } else {
+      if (!this.noMeadow) {
+        const gl = this.gl;
+        const t = gl.createTexture();
+        if (!t) throw new Error('could not create the empty meadow texture');
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        checkError(gl, 'the empty meadow texture');
+        this.noMeadow = t;
+      }
+      this.textures.set('uMeadow', this.noMeadow);
+    }
   }
   /** A store's nodes as floats (RGBA, a node a texel), once: the tiles' sources are found from them. */
   private readBack(t: WebGLTexture): Float32Array {
