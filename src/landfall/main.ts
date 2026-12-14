@@ -71,6 +71,8 @@ declare global {
       probe(): ReturnType<Spine['probe']>;
       /** the ground's height (metres above the datum) under a place: x east, z south */
       heightAt(x: number, z: number): number;
+      /** the benchmark of About → Debug (its numbers go to the messages) */
+      bench(): Promise<void>;
     };
   }
 }
@@ -530,6 +532,83 @@ function boot(): void {
     const at = (q: number) => +(s[Math.min(s.length - 1, Math.floor(q * s.length))] as number).toFixed(1);
     return { n: s.length, medianMs: at(0.5), p90Ms: at(0.9), worstMs: at(1) };
   };
+  // ---- the benchmark (About → Debug): a fixed tour on the page's own frame loop, as the person sees it. Each stage's frame intervals
+  // and the loop's own work go to the messages (so Copy report carries them); the view, the time and the text are put back after ----
+  const bench: { sample: { gap: number; work: number }[] | null; running: boolean } = { sample: null, running: false };
+  const nextFrame = () => new Promise<number>((ok) => requestAnimationFrame(ok));
+  const spread = (xs: number[]): string => {
+    if (!xs.length) return 'none';
+    const s = [...xs].sort((a, b) => a - b);
+    const at = (q: number) => (s[Math.min(s.length - 1, Math.floor(q * s.length))] as number).toFixed(1);
+    return `${at(0.5)}/${at(0.9)}/${at(1)}`;
+  };
+  /** before each frame for `ms`, step(f) with f from 0 to 1; then the stage's numbers, as a line in the messages */
+  const stage = async (name: string, ms: number, step: (f: number) => void): Promise<void> => {
+    bench.sample = [];
+    const t0 = performance.now();
+    for (let f = 0; f < 1; f = (performance.now() - t0) / ms) {
+      step(f);
+      await nextFrame();
+    }
+    const got = bench.sample;
+    bench.sample = null;
+    const fps = got.length / (ms / 1000);
+    info(
+      `bench ${name}: ${got.length} frames in ${(ms / 1000).toFixed(1)} s (${fps.toFixed(0)} fps); interval ${spread(got.map((x) => x.gap))} ms, the loop's own work ${spread(got.map((x) => x.work))} ms (median/p90/worst)`,
+    );
+  };
+  const runBench = async (say: (s: string) => void): Promise<void> => {
+    const keep = { view: { ...view }, when: { ...when }, selected };
+    const t0 = performance.now();
+    info(
+      `bench: started; canvas ${canvas.width}x${canvas.height} at ${devicePixelRatio}x, ${views.length} views, then two turns, a day and a handle drag`,
+    );
+    try {
+      for (const v of views) {
+        say(`view ${v.name}`);
+        await stage(`view "${v.name}"`, 1000, () => turnTo(v));
+      }
+      say('a turn, wide');
+      await stage('a turn, wide', 4000, (f) => look({ yaw: keep.view.yaw + 360 * f, pitch: 3, zoom: widest() }));
+      say('a turn, the tightest zoom');
+      await stage('a turn, the tightest zoom', 4000, (f) =>
+        look({ yaw: keep.view.yaw + 360 * f, pitch: 0, zoom: MAX_ZOOM }),
+      );
+      look(keep.view);
+      say('a day');
+      await stage('a day, midnight to midnight', 4000, (f) => setWhen({ time: 24 * f }));
+      setWhen(keep.when);
+      const pin = parts.find((p) => p.kind === 'pin' && p.handles.length) ?? parts.find((p) => p.handles.length);
+      if (!pin) note('bench: the scene has no part with a handle, so no drag was timed');
+      else {
+        say(`a drag of ${pin.path}`);
+        select(pin.path);
+        const d = dragStart(0, null);
+        if (!d) throw new Error(`the drag of ${pin.path} did not start`);
+        const { x, z } = d.h;
+        bench.sample = [];
+        for (let i = 1; i <= 20 && drag; i++) {
+          dragTo(x + i, z);
+          await nextFrame();
+        }
+        bench.sample = null;
+        const out = dragEnd(false); // the text is put back: the benchmark leaves the scene as it found it
+        if (!out) throw new Error('the drag ended without numbers');
+        lastDrag = out;
+        paintDrag();
+        info(
+          `bench a drag of ${pin.path}: ${out.moves} moves, ${spread(out.ms)} ms (median/p90/worst); check ${out.split.check.toFixed(1)}, renderer ${out.split.set.toFixed(1)} (eye ground ${out.split.eye.toFixed(1)}, stores ${out.split.store.toFixed(1)}), frame ${out.split.draw.toFixed(1)}; ${out.compiles} programs compiled, ${out.bakes} baked`,
+        );
+      }
+      info(`bench: done in ${((performance.now() - t0) / 1000).toFixed(0)} s`);
+    } finally {
+      bench.sample = null;
+      if (drag) dragEnd(false);
+      look(keep.view);
+      setWhen(keep.when);
+      select(keep.selected);
+    }
+  };
   // ---- the drawer ----
   const shell = createShell({
     page: {
@@ -686,6 +765,30 @@ function boot(): void {
     return box;
   };
   const dragLine = para('Handle drag: none yet.');
+  const benchLine = para(
+    'Runs a fixed tour of about 35 s: every view, two full turns, a day, a handle drag. Leave the page alone while it runs; then Copy report.',
+  );
+  const benchBtn = el('button', 'btn', 'Run benchmark');
+  benchBtn.type = 'button';
+  benchBtn.onclick = () => {
+    if (bench.running) return;
+    bench.running = true;
+    benchBtn.disabled = true;
+    runBench((st) => {
+      benchLine.textContent = `Running: ${st}…`;
+    })
+      .then(() => {
+        benchLine.textContent = 'Done: the numbers are in the messages. Copy report to send them.';
+      })
+      .catch((e: unknown) => {
+        problem('the benchmark (stopped; the view and the text are put back)', e);
+        benchLine.textContent = 'Stopped by an error: see the messages.';
+      })
+      .finally(() => {
+        bench.running = false;
+        benchBtn.disabled = false;
+      });
+  };
   const paintDrag = (): void => {
     dragLine.textContent = lastDrag
       ? `Handle drag: ${lastDrag.moves} moves, median ${lastDrag.medianMs.toFixed(1)} ms (worst ${Math.max(...lastDrag.ms).toFixed(1)}; check ${lastDrag.split.check.toFixed(1)}, renderer ${lastDrag.split.set.toFixed(1)} (eye ground ${lastDrag.split.eye.toFixed(1)}, stores ${lastDrag.split.store.toFixed(1)}), frame ${lastDrag.split.draw.toFixed(1)}), ${lastDrag.compiles} programs compiled, ${lastDrag.bakes} baked.`
@@ -717,6 +820,8 @@ function boot(): void {
       'Debug',
       row('Report', shell.copyBtn),
       para('Copies the build, the device, the view and the messages to the clipboard.'),
+      row('Benchmark', benchBtn),
+      benchLine,
       dragLine,
     ),
   });
@@ -777,6 +882,7 @@ function boot(): void {
     draw: () => spine.draw(),
     probe: () => spine.probe(),
     heightAt: (x, z) => spine.heightAt(x, z),
+    bench: () => runBench(() => {}),
   };
 
   // ---- start on the first view (or the address's), and draw ----
@@ -824,6 +930,7 @@ function boot(): void {
       return;
     }
     const took = performance.now() - t0;
+    if (bench.sample && gaps.length) bench.sample.push({ gap: gaps[gaps.length - 1] as number, work: took });
     if (took > 1000)
       problem(
         `a frame took ${took.toFixed(0)} ms (the page was frozen that long)`,
