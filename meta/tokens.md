@@ -300,3 +300,4 @@
 | 2026-12-14 | builder | Grass round A3: strokes keyed to the eye's polar frame so turning does not swim them, dry patches removed | 73,897 | 34 calls |
 | 2026-12-14 | builder | Meadow look round by band measurement (rejected look: lime, horizontal scratches; its tools kept by the next round) | 133,998 | 78 calls |
 | 2026-12-14 | builder | Meadow volume: the ground marches through a baked tile of our own blades (two tile sizes, per-cell rotation, world variation), replacing the flat strokes; thinner near blades | 167,120 | 54 calls |
+| 2026-12-14 | builder | Grass round B: the blades end at a fixed 30 m whatever the zoom (8 to ~60 fps at 5 degrees); the per-place blade table started, not finished (patch kept in the scratchpad) | 173,700 | 96 calls |

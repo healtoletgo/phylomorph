@@ -37,8 +37,8 @@ import {
   D0,
   DMAX,
   dens,
+  GRASS_REACH,
   grassProgram,
-  reach as grassReach,
   icosphere,
   MAX_DEPTH,
   MEADOW,
@@ -882,7 +882,7 @@ export class Spine {
       const mid = 0.5 * (w[0] + w[1]);
       gl.uniform3f(this.loc(p, 'uWedge'), Math.sin(mid), -Math.cos(mid), Math.cos(0.5 * (w[1] - w[0])));
     } else gl.uniform3f(this.loc(p, 'uWedge'), 0, 0, -2);
-    const R = grassReach(meadow.height[1], px);
+    const R = GRASS_REACH;
     let before = 0;
     for (const [k, ring] of RINGS.entries()) {
       const near = 0.8 * before;

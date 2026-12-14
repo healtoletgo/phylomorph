@@ -521,8 +521,8 @@ export const share = (d: number, px: number): number => {
   const f = d * px;
   return 1 / (1 + Math.max(0, f - 6 * PX_REF) / (5 * PX_REF));
 };
-/** the farthest a blade of the longest length shows (metres): where it spans BLADE_PX pixels; each blade is the same blade at every zoom (its cell and number are the world's) */
-export const reach = (longest: number, px: number): number => longest / BLADE_PX / Math.max(1e-6, px);
+/** the farthest the geometry blades stand (metres), whatever the zoom: past it the meadow is the ground's volume of blades, which carries the same look (the view's zoom computes nothing) */
+export const GRASS_REACH = 30;
 
 export interface View {
   eye: readonly [number, number, number];
