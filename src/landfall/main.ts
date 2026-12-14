@@ -71,6 +71,10 @@ declare global {
       probe(): ReturnType<Spine['probe']>;
       /** the ground's height (metres above the datum) under a place: x east, z south */
       heightAt(x: number, z: number): number;
+      /** the canvas rows where the ground is at each horizontal distance from the eye, along the ray through a canvas column (the look's measuring) */
+      groundRows(col: number, distances: number[]): number[];
+      /** hold the page clock at a time in seconds (null lets it run) */
+      hold(seconds: number | null): void;
       /** the benchmark of About → Debug (its numbers go to the messages) */
       bench(): Promise<void>;
     };
@@ -892,6 +896,10 @@ function boot(): void {
     draw: () => spine.draw(),
     probe: () => spine.probe(),
     heightAt: (x, z) => spine.heightAt(x, z),
+    groundRows: (col, distances) => spine.groundRows(col, distances),
+    hold(seconds) {
+      held = seconds;
+    },
     bench: () => runBench(() => {}),
   };
 
@@ -915,6 +923,7 @@ function boot(): void {
   selCanvas.hidden = true;
   let ready = false;
   let lastT: number | null = null;
+  let held: number | null = null; // the look's measuring holds the page's clock at a time (seconds), so two pictures differ only by the wind
   const loop = (t: number): void => {
     if (lost) return;
     if (lastT !== null) {
@@ -926,7 +935,7 @@ function boot(): void {
     try {
       fit();
       aim(); // the box may have changed: the view's height is the window's
-      spine.time = t / 1000;
+      spine.time = held ?? t / 1000;
       if (drag?.at) {
         // a handle moved: the world is built from the moved text and drawn, and the frame's cost is the whole of it
         const [x, z] = drag.at;

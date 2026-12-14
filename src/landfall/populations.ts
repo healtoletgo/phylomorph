@@ -42,66 +42,133 @@ float meadowCount(float d, float px) { float f = d * px; return 1.0 / (1.0 + max
 float bladeSeen(float h, float d, float px) { return resolved(h / BLADE_PX, d * px); }
 `;
 
-// ---- the meadow's strokes: one function the ground (and later the blades) evaluates, at every distance ----
-// Four octaves of strokes, 0.3 m x 3^k long (blades, clumps, tussocks, swales), each a streak stretched along the wind's comb in a noise whose cell is its length; an octave shows while a stroke spans
-// 3 pixels of the footprint and fades to its own mean (zero: the strokes are symmetric about 1) below that, so the mean colour never changes with distance or zoom. The gust field moves them:
-// the swell (150 m to 600 m, travelling faster than the gusts) rolls bands over far hills, the gust turns the strokes and lights the leaning side by the sun.
-export const STROKES = /* glsl */ `
-float windSwell(vec2 xz, float fp) {
-  vec2 wd = WIND_DIR, wc = vec2(-wd.y, wd.x);
-  float a = dot(xz, wd), c = dot(xz, wc), ph = (1.5 + 6.0 * uWind) * uT * 2.5;
-  float g1 = mix(0.5, mdN(vec2((a - ph) / 150.0, c / 400.0) + 11.0), resolved(150.0, fp));
-  float g2 = mix(0.5, mdN(vec2((a - 1.3 * ph) / 600.0, c / 1500.0) + 23.0), resolved(600.0, fp));
-  return clamp(0.5 + 1.6 * (0.5 * (g1 + g2) - 0.5), 0.0, 1.0);
+// ---- the meadow's blade volume: the ground's shader marches through the blades' own tile ----
+// The tile is our blades (tufts of three, their own heights, widths and numbers, as GRASS_VS draws them) seen from above and baked once per meadow into a repeating texture with mips: per texel
+// the blade standing there (its height fraction, its own number, how far from its axis), all multiplied by how much of the texel it covers. Two tiles of incommensurate sizes carry half the blades each;
+// each is read through the world cell it stands in (a cell's own turn and offset, the cell's border wobbled by noise) and the world's own noise thins, raises and tints them, so the repeat never shows.
+export const TILE_PX = 1024;
+export const TILES = [
+  { size: 1.7, cells: 12, tufts: 2, seed: 0 },
+  { size: 2.9, cells: 16, tufts: 3, seed: 41 },
+] as const;
+export const tileProgram = () => ({
+  vs: `${HEAD}${FULL}\nvoid main() { gl_Position = fullscreen(); }`,
+  fs: `${HEAD}
+uniform float uSize, uCells, uTufts, uSeed;
+uniform vec2 uHeights;   // the meadow's blade height, lowest and highest
+out vec4 o;
+uvec4 pcg4(uvec4 v) {
+  v = v * 1664525u + 1013904223u;
+  v.x += v.y * v.w; v.y += v.z * v.x; v.z += v.x * v.y; v.w += v.y * v.z;
+  v ^= v >> 16u;
+  v.x += v.y * v.w; v.y += v.z * v.x; v.z += v.x * v.y; v.w += v.y * v.z;
+  return v;
 }
-float windGustLod(vec2 xz, float fp) {
-  vec2 wd = WIND_DIR, wc = vec2(-wd.y, wd.x);
-  float a = dot(xz, wd), c = dot(xz, wc), ph = (1.5 + 6.0 * uWind) * uT;
-  float g = 0.3 * mix(0.5, windOctave(a, c, 16.0, 40.0, 1.0, ph, 0.0), resolved(16.0, fp))
-          + 0.4 * mix(0.5, windOctave(a, c, 6.0, 12.0, 1.1, ph, 3.0), resolved(6.0, fp))
-          + 0.3 * mix(0.5, windOctave(a, c, 2.2, 4.4, 1.2, ph, 5.0), resolved(2.2, fp));
-  return clamp(0.5 + 1.35 * (g - 0.5), 0.0, 1.0);
-}
-// Strokes STAND: a blade of height H rooted at a ground point, seen from eye height h at distance d, covers the ground along the line of sight for H*d/h, so each octave's cells are made in the view's own
-// frame: across the view in metres, along it in log distance (a cell is as long as its stroke is, wherever it stands), a stroke a thin segment from its root away from the eye, its tip leaning with the wind.
-// Octave k's blades are 0.35 m x 3^k tall and a tenth as wide; an octave shows while its stroke is 1 to 2 pixels wide and fades to its mean (zero) below that.
-// a brightness multiplier about 1 (its mean is 1 at any footprint); f the pixel's footprint across the view, hE the eye's height over the ground there
-float meadowStrokes(vec2 xz, float f, float hE) {
-  vec2 rel = xz - fr_eye.xz;
-  float d = max(length(rel), 0.5);
-  // the eye's own polar frame (no camera yaw in it): across = angle round the eye times distance, along = log distance, so the line of sight is the radial direction
-  // (the seam where the angle wraps, behind the eye's -x side, only cuts the strokes that cross it)
-  float u = atan(rel.y, rel.x) * d;
-  vec2 right = vec2(-rel.y, rel.x) / d;
-  float gust = windGustLod(xz, f);
-  float swell = windSwell(xz, f);
-  vec2 wd0 = windDir(xz);
-  float sunSide = dot(wd0, normalize(fr_sun.xz + 1e-4));
-  float lean = dot(wd0, right) * (0.4 + 1.2 * gust);   // across the view, the tips' lean
-  float m = 0.0;
-  for (int k = 0; k < 5; k++) {
-    float H = 0.35 * pow(3.0, float(k));
-    float wS = H * 0.1;
-    float w = clamp(wS / f - 1.0, 0.0, 1.0);
-    if (w <= 0.0) continue;
-    float hEff = max(hE, H);
-    float W = wS / 0.35;                                  // the cell across the view
-    float vc = 0.7 * (hEff / H) * log(d) + float(k) * 3.1;   // along it, in strokes
-    vec2 q = vec2(u / W + float(k) * 5.3, vc);
-    vec2 id = floor(q), c = q - id;
-    vec3 h = vec3(mdH(id + 17.0 * float(k)), mdH(id.yx * 1.7 + 3.3 + 17.0 * float(k)), mdH(id * 2.3 + 9.1 + float(k)));
-    float y0 = 0.25 * h.y, len = 0.55 + 0.2 * h.z;
-    float t = (c.y - y0) / len;
-    float x0 = 0.45 + 0.12 * (h.z - 0.5) + 0.28 * lean * t * t;
-    float hw = 0.175 * (1.0 - 0.75 * clamp(t, 0.0, 1.0));
-    float aa = max(f / W, 1e-3);
-    float cov = smoothstep(-aa, aa, hw - abs(c.x - x0)) * smoothstep(0.0, 0.03, t) * smoothstep(0.0, 0.03, 1.0 - t) * step(0.15, h.x);
-    float body = 0.11;
-    float cv = cov * (0.3 + t + body) - body;               // bright toward the tip, the body a little darker; the mean is zero
-    m += w * (0.7 - 0.07 * float(k)) * (0.7 + 0.6 * gust) * cv;
+void main() {
+  float texel = uSize / ${TILE_PX}.0;
+  vec2 p = gl_FragCoord.xy * texel;
+  float cs = uSize / uCells;
+  int N = int(uCells);
+  ivec2 c0 = ivec2(floor(p / cs));
+  uint seed = uint(fr_meadow.x) * 2654435761u + uint(uSeed);
+  float best = -1.0;
+  vec4 res = vec4(0.0);
+  for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+    ivec2 cc = c0 + ivec2(dx, dy);
+    ivec2 cw = ((cc % N) + N) % N;
+    for (int k = 0; k < int(uTufts); k++) {
+      vec4 tu = vec4(pcg4(uvec4(uvec2(cw), uint(k), 5u ^ seed))) / 4294967295.0;
+      vec2 tp = (vec2(cc) + tu.xy) * cs;
+      for (int b = 0; b < 3; b++) {
+        int blade = k * 3 + b;
+        vec4 r = vec4(pcg4(uvec4(uvec2(cw), uint(blade), 17u ^ seed))) / 4294967295.0;
+        vec4 s = vec4(pcg4(uvec4(uvec2(cw), uint(blade), 91u ^ seed))) / 4294967295.0;
+        vec2 pos = tp + (r.xy - 0.5) * 0.012;
+        float r0 = 0.003 * (0.7 + 0.6 * s.w);
+        float d = length(p - pos);
+        float occ = clamp((r0 - d) / texel + 0.5, 0.0, 1.0);
+        float hf = mix(uHeights.x / max(uHeights.y, 1e-3), 1.0, s.y);
+        if (occ > 0.0 && hf > best) { best = hf; res = vec4(hf, r.w, d / r0, 1.0) * occ; }
+      }
+    }
   }
-  float side = 0.4 + 0.6 * sunSide;
-  return max(0.1, 1.0 + m + 0.5 * (swell - 0.5) * side + 0.35 * (gust - 0.5) * side * resolved(2.0, f));
+  o = res;
+}`,
+});
+
+export const VOLUME = /* glsl */ `
+precision highp sampler2DArray;
+uniform sampler2DArray uTiles;
+const float TILE_A = ${TILES[0].size}, TILE_B = ${TILES[1].size}, TILE_PX = ${TILE_PX}.0;
+const float BLADE_W = 0.006;
+const float MOTTLE = 1.0;
+// the volume's colours, as multipliers of the grass matter: the tips lighter and yellower, the depths darker and bluer, the earth between
+const vec3 VOL_TIP = vec3(3.9, 3.5, 1.3), VOL_DEEP = vec3(1.4, 1.65, 2.0), VOL_EARTH = vec3(0.9, 0.62, 1.2);
+// a tile read through the world cell it stands in: the cell's own turn and offset, its border wobbled by noise (no straight seam)
+vec4 tileRead(float layer, vec2 xz, float size, float cell, float seed, float lod) {
+  vec2 w = vec2(mdN(xz * 0.31 + seed), mdN(xz * 0.31 + seed + 7.7)) - 0.5;
+  vec2 id = floor(xz / cell + 0.6 * w);
+  float a = 6.2831853 * mdH(id * 1.31 + seed);
+  vec2 off = vec2(mdH(id + seed + 3.1), mdH(id.yx * 1.7 + seed + 9.7)) * size;
+  float c = cos(a), s = sin(a);
+  return textureLod(uTiles, vec3((vec2(c * xz.x - s * xz.y, s * xz.x + c * xz.y) + off) / size, layer), lod);
+}
+// the meadow's albedo seen by the ray rdv (eye to ground) arriving at the ground point P, a pixel f metres across: stepped down through the canopy from its top, each step the tile read at the
+// ray's place (less the wind's bend at that height), at the mip its footprint (across: f, along the ray: the step's run) asks for, its coverage the step's chance to stop the ray
+vec3 meadowAlbedo(vec3 base, vec2 P, vec3 rdv, float f) {
+  float Hm = fr_stand.w;
+  if (Hm <= 0.0) return base;
+  vec2 slope = rdv.xz / min(rdv.y, -0.04);        // metres along the ground, toward the eye, a metre higher
+  float sl = length(slope);
+  if (sl > 5.0) slope *= 5.0 / sl;                // (the canopy seen from under 11 degrees is read as from 11: the run stays within a few tile cells)
+  float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  int n = f < 0.01 ? 12 : (f < 0.06 ? 8 : 5);
+  float ds = length(slope) * Hm / float(n);
+  float fp = sqrt(f * max(ds, f));
+  float lodA = clamp(log2(fp * TILE_PX / TILE_A), 0.0, 10.0), lodB = clamp(log2(fp * TILE_PX / TILE_B), 0.0, 10.0);
+  float coarse = smoothstep(0.5, 2.5, 0.5 * (lodA + lodB));
+  // the world's own variation at 3 to 15 m: blade height, clump density, tone
+  float hs = 0.75 + 0.5 * (0.6 * mdN(P * 0.12 + 11.0) + 0.4 * mdN(P * 0.3 + 5.0));
+  float dw = 0.5 + 0.7 * (0.6 * mdN(P * 0.2 + 31.0) + 0.4 * mdN(P * 0.08 + 13.0));
+  float shift = 0.9 + 0.2 * mdN(P * 0.1 + 47.0);
+  vec2 bend = meadowBend(P);
+  float Hg = 0.8 * Hm * hs, lenF = clamp(Hg / 0.45, 0.6, 1.7);
+  vec3 acc = vec3(0.0);
+  float T = 1.0;
+  for (int i = 0; i < 12; i++) {
+    if (i >= n) break;
+    float z = Hm * (1.0 - (float(i) + jit) / float(n));
+    float tt = clamp(z / Hg, 0.0, 1.0);
+    vec2 root = P + slope * z - bend * (Hg * lenF * (0.45 * tt + 0.55 * tt * tt));
+    vec4 a = tileRead(0.0, root, TILE_A, 2.0, 0.0, lodA);
+    vec4 b = tileRead(1.0, root, TILE_B, 3.3, 41.0, lodB);
+    float c = a.w + b.w - a.w * b.w;
+    if (c < 0.003) continue;
+    vec3 q = mix(b.xyz / max(b.w, 1e-3), a.xyz / max(a.w, 1e-3), a.w / (a.w + b.w + 1e-5));   // height fraction, number, radius
+    float H = q.x * Hm * hs;
+    float vis = smoothstep(H + 0.015, H - 0.015, z);
+    float tw = 1.0 - 0.8 * clamp(z / max(H, 1e-3), 0.0, 1.0);
+    float inside = mix(smoothstep(tw + 0.12, tw - 0.12, q.z), tw, coarse);
+    float thin = mix(smoothstep(dw + 0.08, dw - 0.08, q.y), clamp(dw, 0.0, 1.0), coarse);
+    float cov = c * vis * inside * thin;
+    float alpha = 1.0 - pow(1.0 - min(cov, 0.99), clamp(ds / BLADE_W, 1.0, 12.0));
+    float zr = clamp(z / max(H, 1e-3), 0.0, 1.0);
+    float tone = mix(0.8 + 0.4 * fract(q.y * 61.7), 1.0, coarse) * shift;
+    vec3 bc = mix(VOL_DEEP, VOL_TIP, pow(zr, 0.8)) * tone * mix(0.3, 1.0, smoothstep(0.0, 0.7 * Hm, z));
+    acc += T * alpha * bc;
+    T *= 1.0 - alpha;
+  }
+  // past a blade under a pixel the canopy shows its clumps: the tile's own cover and height at the pixel's scale (never finer than 2 cm), a contrast about their mean (so the mean stays)
+  float fm = max(1.5 * f, 0.06);
+  vec4 ma = tileRead(0.0, P, TILE_A, 2.0, 0.0, clamp(log2(fm * TILE_PX / TILE_A), 0.0, 10.0));
+  vec4 mb = tileRead(1.0, P, TILE_B, 3.3, 41.0, clamp(log2(fm * TILE_PX / TILE_B), 0.0, 10.0));
+  vec4 ta = textureLod(uTiles, vec3(0.5, 0.5, 0.0), 10.0), tb = textureLod(uTiles, vec3(0.5, 0.5, 1.0), 10.0);
+  float mot = (ma.x + mb.x) / max(ta.x + tb.x, 1e-4);
+  // and the irregular mottling of the pixel's own size, from the world: two octaves of noise, mean one
+  float cell = max(2.5 * f, 0.04);
+  float fine = (mdN(P / cell + 3.7) - 0.5) + 0.7 * (mdN(P / (3.1 * cell) + 9.1) - 0.5);
+  float clump = clamp(1.0 + MOTTLE * (mot - 1.0) + 0.4 * fine, 0.4, 1.8);
+  return base * (acc + T * VOL_EARTH) * mix(1.0, clump, coarse * smoothstep(0.003, 0.025, f));
 }
 `;
 
@@ -195,8 +262,8 @@ void main() {
   if (seen <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float pxm = px * dist;
   float foot = uSegs > 2.5 ? 0.3 : (uSegs > 1.5 ? 0.6 : 1.0);
-  float taperW = v == 2 * int(uSegs) ? 0.0 : (t < 0.3 ? mix(foot, 1.0, t / 0.3) : 1.0 - 0.8 * (t - 0.3) / 0.7);
-  float W = 0.032 * (0.7 + 0.6 * s.w) / max(share, 1e-3);
+  float taperW = v == 2 * int(uSegs) ? 0.0 : (t < 0.1 ? mix(foot, 1.0, t / 0.1) : 1.0 - 0.92 * (t - 0.1) / 0.9);
+  float W = 0.011 * (0.7 + 0.6 * s.w) / max(share, 1e-3);   // thin and wiry, as the volume's blades
   W = min(W, 1.5 * pxm + 0.03 * (1.0 - smoothstep(4.0, 16.0, dist)));
   W = min(max(W, pxm), H / mix(15.0, 6.0, smoothstep(3.0, 12.0, dist))) * taperW;
   W *= seen * clamp((keep - rank) / (GROW * keep), 0.0, 1.0) / (1.0 - 0.5 * GROW);
@@ -220,7 +287,7 @@ void main() {
   vec3 q = p - eye;
   if (dot(n, q) > 0.0) n = -n;
   vN = normalize(mix(vec3(0.0, 1.0, 0.0), n, 0.4));
-  float tone = (0.75 + 0.45 * fract(r.w * 61.7 + s.x)) * (0.8 + 0.4 * meadowGrain(xz));
+  float tone = (0.8 + 0.4 * fract(r.w * 61.7)) * (0.8 + 0.4 * meadowGrain(xz));
   float tm = mix(0.33, t * t, smoothstep(0.0, 1.0, share));
   vCol = meadowBladeCol(tm) * tone;
   vT = t;
