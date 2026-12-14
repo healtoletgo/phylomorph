@@ -901,6 +901,10 @@ export class Spine {
       tn: Math.tan(this.fov / 2),
       aspect: this.canvas.width / Math.max(1, this.canvas.height),
     });
+    if (w) {
+      const mid = 0.5 * (w[0] + w[1]);
+      gl.uniform3f(this.loc(p, 'uWedge'), Math.sin(mid), -Math.cos(mid), 0.5 * (w[1] - w[0]));
+    } else gl.uniform3f(this.loc(p, 'uWedge'), 0, 0, 4);
     // the ground's height for each cell's facing: the store read back once a place (it is there before the meadow is)
     const ground = (x: number, z: number): number => this.storeHeight(x, z);
     // the cells of every ring, listed first so they go up in one buffer; each ring's groups (by slot count) are its draws
@@ -921,7 +925,16 @@ export class Spine {
       const near = 0.8 * before;
       if (near >= R) break;
       const far = Math.min(ring.end, R);
-      const groups = grassCells([ex, this.ground + EYE_HEIGHT, ez], ground, w, near, far, CELL0 * 2 ** k, px);
+      const groups = grassCells(
+        [ex, this.ground + EYE_HEIGHT, ez],
+        ground,
+        { fwd: this.basis.fwd, up: this.basis.up, tn: Math.tan(this.fov / 2) },
+        w,
+        near,
+        far,
+        CELL0 * 2 ** k,
+        px,
+      );
       for (const [slots, ij] of groups) {
         draws.push({ k, near, far, before, cut: far < ring.end, slots, at: all.length / 3, n: ij.length / 3 });
         for (const v of ij) all.push(v);
