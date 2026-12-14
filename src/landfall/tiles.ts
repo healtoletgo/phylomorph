@@ -1,0 +1,330 @@
+// The water's simulated band (round 7, step 2 of meta/design/water-bands.md), ported from Terrain's sim.ts and rewritten: a linear wave equation on a height and its rate, carried by the baked
+// current (semi-Lagrangian), on fixed tiles of 256 x 256 cells of 0.1 m (25.6 m). A tile is opened round each source not yet covered: the rapids (water running fast) and the water just behind a rock that
+// stands in the river, found from the stores' own numbers (the current, the water's level against the ground), never by a form's name. All the tiles live in one atlas pair (ping-pong, RGBA16F: R height,
+// G its rate); a table, a texel a tile, says where each stands, so there is no cap on them (the atlas is as big as the tiles need, and the GPU's texture size is the only bound, which is checked).
+// Static per cell: stir (the forcing), damping (below 0: a wall, a rock or dry ground), the current. Tile edges absorb. The band only adds to the surface: water.ts reads it through resolved(2 dx, footprint).
+// Made once per place (the eye, the world); zoom computes nothing.
+
+import { checkError, checkFramebuffer, type Prog, program } from './gl.ts';
+import { DU, NT, NU, R0 } from './grid.ts';
+import { info, note } from './log.ts';
+
+export const CELLS = 256;
+export const DX = 0.1;
+export const SIDE = CELLS * DX; // a tile's side, m
+const HZ = 60;
+const MAX_CATCH_UP = 8; // the most steps one frame catches up; the rest is dropped (and said)
+const G = 9.8;
+const SPEED = 1.0; // the band's wave speed, m/s
+const FORCE = 0.1; // the forcing a unit of stir gives the rate of change, m/s^2
+const DAMPING = 1.5; // 1/s: stirred water settles within a second or two of the stirring
+const RAPIDS = 0.8; // m/s: water running faster than this over a bed is rapids
+const CLUSTER = 3; // m: rapids are found in clusters this wide
+const MARGIN = 8; // m: a source within this of a tile's centre is covered by it
+
+export interface Readback {
+  /** the water store (R the level, GB the current), a node a texel, NU + 1 by NT, RGBA floats */
+  water: Float32Array;
+  /** the ground store (R the height), the same */
+  ground: Float32Array;
+}
+export interface TileRock {
+  x: number;
+  z: number;
+  width: number;
+}
+export interface Tiles {
+  /** a texel a tile: x, z of its corner (m), its slot in the atlas (columns, rows); a slot below 0: none (the table is never empty) */
+  table: WebGLTexture;
+  /** the atlas's height and rate */
+  h(): WebGLTexture;
+  count: number;
+  step(t: number): void;
+  dispose(): void;
+}
+
+const VS = `#version 300 es
+void main() { vec2 v = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(v * 2.0 - 1.0, 0.0, 1.0); }`;
+const FS = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+uniform sampler2D uData, uState; uniform float uFrame; out vec4 o;
+const int N = ${CELLS}; const float DX = ${DX.toFixed(2)}, DT = ${(1 / HZ).toFixed(6)}, C2 = ${(SPEED * SPEED).toFixed(2)};
+float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float vnoise(vec2 p, float k) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i + k), hash(i + vec2(1, 0) + k), f.x), mix(hash(i + vec2(0, 1) + k), hash(i + vec2(1, 1) + k), f.x), f.y); }
+void main() {
+  ivec2 px = ivec2(gl_FragCoord.xy), tile = px / N, loc = px - tile * N, base = tile * N;
+  vec2 atlas = vec2(textureSize(uData, 0));
+  vec4 d = texelFetch(uData, px, 0);
+  if (d.y < 0.0) { o = vec4(0.0); return; } // a wall: a rock or dry ground
+  vec2 src = clamp(vec2(loc) + 0.5 - d.zw * DT / DX, vec2(0.5), vec2(float(N) - 0.5)); // the current carries the band (semi-Lagrangian)
+  vec4 s = texture(uState, (vec2(base) + src) / atlas);
+  vec4 c = texelFetch(uState, px, 0);
+  float lap = -4.0 * c.x;
+  ivec2 nb[4] = ivec2[4](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
+  for (int k = 0; k < 4; k++) {
+    ivec2 l = clamp(loc + nb[k], ivec2(0), ivec2(N - 1));
+    float w = texelFetch(uData, base + l, 0).y;
+    lap += w < 0.0 ? c.x : texelFetch(uState, base + l, 0).x; // a wall reflects
+  }
+  vec2 e = min(vec2(loc), vec2(N - 1 - loc)); float edge = min(e.x, e.y); // the tile's edge absorbs
+  float damp = d.y + 40.0 * (1.0 - smoothstep(0.0, 24.0, edge));
+  float kick = (vnoise(vec2(loc) * 0.25 + vec2(tile) * 17.0, floor(uFrame) * 7.31) - 0.5) * 2.0; // stirring, a few cells wide, new at every step
+  float rate = s.y + (C2 * lap / (DX * DX) - damp * s.y + ${FORCE.toFixed(3)} * d.x * kick) * DT;
+  o = vec4(s.x + rate * DT, rate, 0.0, 0.0);
+}`;
+
+const made = <T>(o: T | null, what: string): T => {
+  if (!o) throw new Error(`could not create a ${what} (context lost?)`);
+  return o;
+};
+const smooth = (a: number, b: number, x: number): number => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/** the stores' numbers at a place: bilinear over the nodes of the eye's grid (angle wrapped); null past the grid */
+function reader(eye: [number, number]) {
+  const stride = NU + 1;
+  const at = (a: Float32Array, i: number, j: number, ch: number): number =>
+    a[(((j % NT) + NT) % NT) * stride * 4 + Math.min(i, NU) * 4 + ch] as number;
+  return (x: number, z: number, ch: number, from: Float32Array): number | null => {
+    const dx = x - eye[0];
+    const dz = z - eye[1];
+    const u = Math.log(1 + Math.hypot(dx, dz) / R0);
+    if (u >= NU * DU) return null;
+    let th = Math.atan2(dz, dx);
+    if (th < 0) th += 2 * Math.PI;
+    const fx = u / DU;
+    const fy = th / DU;
+    const i = Math.floor(fx);
+    const j = Math.floor(fy);
+    const tx = fx - i;
+    const ty = fy - j;
+    return (
+      (at(from, i, j, ch) * (1 - tx) + at(from, i + 1, j, ch) * tx) * (1 - ty) +
+      (at(from, i, j + 1, ch) * (1 - tx) + at(from, i + 1, j + 1, ch) * tx) * ty
+    );
+  };
+}
+
+type Source = { x: number; z: number };
+
+/** The sources: rapids (wet texels whose current runs over RAPIDS, one for each cluster) and the water just behind each rock standing in the river. */
+export function findSources(
+  eye: [number, number],
+  rb: Readback,
+  sea: number,
+  rocks: TileRock[],
+): { rapids: Source[]; wakes: (TileRock & { vx: number; vz: number })[] } {
+  const stride = NU + 1;
+  const wet = (lvl: number, h: number): boolean => h < Math.max(lvl, sea);
+  const seen = new Map<string, Source>();
+  for (let j = 0; j < NT; j++)
+    for (let i = 1; i <= NU; i++) {
+      const o = j * stride * 4 + i * 4;
+      const v = Math.hypot(rb.water[o + 1] as number, rb.water[o + 2] as number);
+      if (v < RAPIDS || !wet(rb.water[o] as number, rb.ground[o] as number)) continue;
+      const r = R0 * (Math.exp(i * DU) - 1);
+      const x = eye[0] + r * Math.cos(j * DU);
+      const z = eye[1] + r * Math.sin(j * DU);
+      const key = `${Math.round(x / CLUSTER)},${Math.round(z / CLUSTER)}`;
+      if (!seen.has(key)) seen.set(key, { x, z });
+    }
+  const read = reader(eye);
+  const wakes: (TileRock & { vx: number; vz: number })[] = [];
+  for (const r of rocks) {
+    const lvl = read(r.x, r.z, 0, rb.water);
+    const h = read(r.x, r.z, 0, rb.ground);
+    const vx = read(r.x, r.z, 1, rb.water);
+    const vz = read(r.x, r.z, 2, rb.water);
+    // a rock stands in the river where the water's level is over the ground at its foot (the sea's own level is not a river's)
+    if (lvl === null || h === null || vx === null || vz === null || lvl <= h) continue;
+    wakes.push({ ...r, vx, vz });
+  }
+  return { rapids: [...seen.values()], wakes };
+}
+
+/** Opens a tile on each source not yet covered; returns the tiles' corners (m), snapped to a metre. */
+export function openTiles(sources: Source[]): [number, number][] {
+  const corners: [number, number][] = [];
+  const centres: Source[] = [];
+  for (const s of sources) {
+    if (centres.some((q) => Math.abs(q.x - s.x) <= MARGIN && Math.abs(q.z - s.z) <= MARGIN)) continue;
+    const c = { x: Math.round(s.x), z: Math.round(s.z) };
+    centres.push(c);
+    corners.push([c.x - SIDE / 2, c.z - SIDE / 2]);
+  }
+  return corners;
+}
+
+/** Makes the tiles for a place: reads what the stores say (once), opens the tiles, fills their static cells, and returns the machinery that steps them. */
+export function createTiles(
+  gl: WebGL2RenderingContext,
+  eye: [number, number],
+  rb: Readback,
+  sea: number,
+  rocks: TileRock[],
+): Tiles {
+  const t0 = performance.now();
+  const { rapids, wakes } = findSources(eye, rb, sea, rocks);
+  const corners = openTiles([...rapids, ...wakes.map((r) => ({ x: r.x, z: r.z }))]);
+  const n = corners.length;
+  const per = Math.max(1, Math.ceil(Math.sqrt(n)));
+  const px = per * CELLS;
+  const max = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
+  if (px > max)
+    throw new Error(
+      `the water's tiles: ${n} tiles need an atlas ${px} texels wide, and this GPU's textures stop at ${max}`,
+    );
+  const read = reader(eye);
+  const data = new Float32Array(px * px * 4);
+  const table = new Float32Array(Math.max(1, n) * 4).fill(-1);
+  corners.forEach(([ox, oz], slot) => {
+    const sx = slot % per;
+    const sz = Math.floor(slot / per);
+    table.set([ox, oz, sx, sz], slot * 4);
+    const near = wakes.filter(
+      (r) =>
+        Math.abs(r.x - (ox + SIDE / 2)) < SIDE / 2 + r.width && Math.abs(r.z - (oz + SIDE / 2)) < SIDE / 2 + r.width,
+    );
+    const wallRocks = rocks.filter(
+      (r) =>
+        Math.abs(r.x - (ox + SIDE / 2)) < SIDE / 2 + r.width && Math.abs(r.z - (oz + SIDE / 2)) < SIDE / 2 + r.width,
+    );
+    for (let j = 0; j < CELLS; j++)
+      for (let i = 0; i < CELLS; i++) {
+        const x = ox + (i + 0.5) * DX;
+        const z = oz + (j + 0.5) * DX;
+        const lvl = read(x, z, 0, rb.water);
+        const h = read(x, z, 0, rb.ground);
+        const vx = read(x, z, 1, rb.water) ?? 0;
+        const vz = read(x, z, 2, rb.water) ?? 0;
+        let wall = lvl === null || h === null || h >= Math.max(sea, lvl);
+        let stir = 0;
+        const speed = Math.hypot(vx, vz);
+        if (speed >= RAPIDS) stir = 1;
+        for (const r of wallRocks) if (Math.hypot(x - r.x, z - r.z) < r.width / 2) wall = true;
+        for (const r of near) {
+          const s = Math.hypot(r.vx, r.vz);
+          if (s <= 0.05) continue; // a rock in still water has no wake
+          const rad = r.width / 2;
+          const d = Math.hypot(x - (r.x + (r.vx / s) * 1.5 * rad), z - (r.z + (r.vz / s) * 1.5 * rad));
+          stir = Math.max(stir, 1 - smooth(0.6 * rad, 1.2 * rad + 0.3, d));
+        }
+        const head = (vx * vx + vz * vz) / (2 * G);
+        const o = ((sz * CELLS + j) * px + sx * CELLS + i) * 4;
+        data[o] = stir * (0.3 + 20 * head);
+        data[o + 1] = wall ? -1 : DAMPING;
+        data[o + 2] = vx;
+        data[o + 3] = vz;
+      }
+  });
+  const tex = (
+    internal: number,
+    format: number,
+    type: number,
+    w: number,
+    h: number,
+    array: ArrayBufferView | null,
+    filter: number,
+  ) => {
+    const t = made(gl.createTexture(), 'texture');
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, internal, w, h);
+    if (array) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, format, type, array);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return t;
+  };
+  const tableTex = tex(gl.RGBA32F, gl.RGBA, gl.FLOAT, Math.max(1, n), 1, table, gl.NEAREST);
+  const side = n ? px : 1;
+  const dataTex = tex(gl.RGBA32F, gl.RGBA, gl.FLOAT, side, side, n ? data : null, gl.NEAREST);
+  const states = [0, 1].map(() => {
+    const t = tex(gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, side, side, null, gl.LINEAR);
+    const fb = made(gl.createFramebuffer(), 'framebuffer');
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+    checkFramebuffer(gl, 'the water tiles (a state)');
+    return { t, fb };
+  });
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  checkError(gl, 'making the water tiles');
+  info(
+    `water tiles: ${n} (${rapids.length} rapids clusters, ${wakes.length} rocks in the river), atlas ${side}², made in ${(performance.now() - t0).toFixed(0)} ms`,
+  );
+  let prog: Prog | undefined;
+  let cur = 0;
+  let done: number | null = null;
+  let frame = 0;
+  return {
+    table: tableTex,
+    h: () => (states[cur] as { t: WebGLTexture }).t,
+    count: n,
+    dispose() {
+      gl.deleteTexture(tableTex);
+      gl.deleteTexture(dataTex);
+      for (const s of states) {
+        gl.deleteTexture(s.t);
+        gl.deleteFramebuffer(s.fb);
+      }
+      if (prog) gl.deleteProgram(prog.program);
+    },
+    step(t: number) {
+      if (!n) return;
+      const target = Math.floor(t * HZ);
+      let run = 0;
+      if (done !== null && target >= done) {
+        const due = target - done;
+        if (due > 2 * HZ)
+          run = 0; // not looked at (a hidden page): resync, no fault
+        else {
+          run = Math.min(due, MAX_CATCH_UP);
+          if (due > run) note(`water tiles: ${due - run} steps behind were not run`);
+        }
+      }
+      done = target;
+      if (!run) return;
+      prog = prog ?? program(gl, 'water tiles', VS, FS);
+      const keep = {
+        fb: gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null,
+        vp: gl.getParameter(gl.VIEWPORT) as Int32Array,
+        en: [gl.DEPTH_TEST, gl.BLEND, gl.CULL_FACE, gl.SCISSOR_TEST].map((c) => gl.isEnabled(c)),
+        prog: gl.getParameter(gl.CURRENT_PROGRAM) as WebGLProgram | null,
+        vao: gl.getParameter(gl.VERTEX_ARRAY_BINDING) as WebGLVertexArrayObject | null,
+      };
+      gl.disable(gl.DEPTH_TEST);
+      gl.disable(gl.BLEND);
+      gl.disable(gl.CULL_FACE);
+      gl.disable(gl.SCISSOR_TEST);
+      gl.bindVertexArray(null);
+      gl.useProgram(prog.program);
+      gl.viewport(0, 0, px, px);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, dataTex);
+      gl.uniform1i(gl.getUniformLocation(prog.program, 'uData'), 0);
+      gl.uniform1i(gl.getUniformLocation(prog.program, 'uState'), 1);
+      const uFrame = gl.getUniformLocation(prog.program, 'uFrame');
+      for (let k = 0; k < run; k++) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, (states[1 - cur] as { fb: WebGLFramebuffer }).fb);
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, (states[cur] as { t: WebGLTexture }).t);
+        gl.uniform1f(uFrame, frame++ % 1000);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        cur = 1 - cur;
+      }
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, keep.fb);
+      gl.viewport(keep.vp[0] as number, keep.vp[1] as number, keep.vp[2] as number, keep.vp[3] as number);
+      for (const [i, c] of [gl.DEPTH_TEST, gl.BLEND, gl.CULL_FACE, gl.SCISSOR_TEST].entries()) {
+        if (keep.en[i]) gl.enable(c);
+        else gl.disable(c);
+      }
+      gl.useProgram(keep.prog);
+      gl.bindVertexArray(keep.vao);
+      checkError(gl, 'stepping the water tiles');
+    },
+  };
+}

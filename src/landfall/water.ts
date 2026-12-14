@@ -103,8 +103,28 @@ vec2 ripples(vec2 p, float t, vec2 flow, vec2 wdir, float fp, float amp, out flo
   return s * amp;
 }
 
-// round 7's plug: the simulated tiles' band (a height field h, 0.1 m cells), which only adds. Nothing stands here yet.
-vec2 waterBand(vec2 p, float fp, inout float roughness) { return vec2(0.0); }
+// round 7: the simulated tiles' band (tiles.ts: height fields of 0.1 m cells in one atlas, a table a texel a tile), which only adds: slope += resolved(2 dx, footprint) grad h, its dropped share to roughness.
+// A tile fades to nothing over its outer 2.5 m, so where tiles overlap or end their waves sum and no edge shows. Nothing is read when there are no tiles.
+uniform highp sampler2D uSimTiles;   // a texel a tile: x, z of its corner (m), its slot (columns, rows) in the atlas; a slot below 0: none
+uniform highp sampler2D uSimH;       // the atlas: R height, G rate, 256 cells a tile
+vec2 waterBand(vec2 p, float fp, inout float roughness) {
+  const float N = 256.0, DXS = 0.1;
+  vec2 atlas = vec2(textureSize(uSimH, 0)), g = vec2(0.0);
+  int n = textureSize(uSimTiles, 0).x;
+  for (int k = 0; k < n; k++) {
+    vec4 t = texelFetch(uSimTiles, ivec2(k, 0), 0);
+    vec2 c = (p - t.xy) / DXS;
+    if (t.z < 0.0 || c.x < 1.0 || c.y < 1.0 || c.x > N - 1.0 || c.y > N - 1.0) continue;
+    float w = smoothstep(0.0, 25.0, min(min(c.x, N - c.x), min(c.y, N - c.y)));
+    vec2 a = t.zw * N + c;
+    float hx = texture(uSimH, (a + vec2(1.0, 0.0)) / atlas).x - texture(uSimH, (a - vec2(1.0, 0.0)) / atlas).x;
+    float hz = texture(uSimH, (a + vec2(0.0, 1.0)) / atlas).x - texture(uSimH, (a - vec2(0.0, 1.0)) / atlas).x;
+    g += w * vec2(hx, hz) / (2.0 * DXS);
+  }
+  float shown = resolved(2.0 * DXS, fp);
+  dropped(roughness, 0.5 * dot(g, g), shown);
+  return g * shown;
+}
 
 // the surface's slope at world place p (m): the three swells, the wind's waves, the ripples, the simulated band; roughness the slope variance the pixel cannot resolve
 vec2 surf(vec2 p, float t, vec2 fx, vec2 fy, float fp, float U, float rippleAmp, vec2 flow, vec2 wdir, vec2 wperp, out float roughness) {

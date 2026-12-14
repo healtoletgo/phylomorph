@@ -53,6 +53,7 @@ import * as shaders from './shaders.ts';
 import { createSky } from './sky/sky.ts';
 import { lightAt } from './sky/sun.ts';
 import { airOf } from './sky/weather.ts';
+import { createTiles, type Tiles } from './tiles.ts';
 
 const EYE_HEIGHT = 1.7; // metres above the ground
 const CONST_W = 256; // the constants texture's width (K(i) reads texel (i mod 256, i div 256))
@@ -90,6 +91,8 @@ export class Spine {
   private populationK: number[] = []; // after the matter: the meadow's `where` constants, then the rocks' (twelve each)
   private standAt: [number, number] = [0, 0]; // the rocks' first constant and their count
   private rockKey = '';
+  private tiles: Tiles | undefined; // the water's simulated tiles, made once for this world and eye
+  private tilesKey = '';
   private grassProg: Prog | undefined;
   private rockProg: Prog | undefined;
   private readonly rockMeshes: { vao: WebGLVertexArrayObject; inst: WebGLBuffer; count: number; n: number }[] = [];
@@ -420,10 +423,23 @@ export class Spine {
       const s = shaders.water(l);
       return program(this.gl, 'water', s.vs, s.fs);
     });
-    this.textures.set(
-      'uWater',
-      this.bakes.get(`water:${l.value}|${eye}`, () => this.bake(water, 'water', undefined, false, true)),
-    );
+    const wat = this.bakes.get(`water:${l.value}|${eye}`, () => this.bake(water, 'water', undefined, false, true));
+    this.textures.set('uWater', wat);
+    // the simulated tiles: made once for this world, rocks and eye, from what the two stores say (read back once)
+    const key = `${l.value}|${this.rockKey}|${eye}`;
+    if (key !== this.tilesKey) {
+      this.tiles?.dispose();
+      const tiles = createTiles(
+        this.gl,
+        this.eye,
+        { water: this.readBack(wat), ground: this.readBack(store) },
+        this.look?.sea ?? 0,
+        this.rocks.map((r) => ({ x: r.x, z: r.z, width: r.width })),
+      );
+      this.tiles = tiles;
+      this.tilesKey = key;
+    }
+    if (this.tiles) this.textures.set('uSimTiles', this.tiles.table);
     const shade = this.programs.get('shade', () => {
       const sh = shaders.shade();
       return program(this.gl, 'shade', sh.vs, sh.fs);
@@ -441,6 +457,21 @@ export class Spine {
       'uRockCover',
       this.bakes.get(`rocks:${this.rockKey}|${eye}`, () => this.bake(cover, 'rock coverage', undefined, true)),
     );
+  }
+  /** A store's nodes as floats (RGBA, a node a texel), once: the tiles' sources are found from them. */
+  private readBack(t: WebGLTexture): Float32Array {
+    const gl = this.gl;
+    const out = new Float32Array((NU + 1) * NT * 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+    try {
+      checkFramebuffer(gl, 'reading a store back');
+      gl.readPixels(0, 0, NU + 1, NT, gl.RGBA, gl.FLOAT, out);
+      checkError(gl, 'reading a store back');
+    } finally {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    }
+    return out;
   }
   /** Bake a program to a texture: the grid's size, or `size` (a course's samples, a row); `derived`: the slope and cavity, half-float, read bilinear. */
   private bake(p: Prog, what: string, size?: [number, number], derived = false, flow = false): WebGLTexture {
@@ -515,6 +546,10 @@ export class Spine {
   draw(): void {
     const gl = this.gl;
     if (!this.groundProg) throw new Error('no field set');
+    if (this.tiles) {
+      this.tiles.step(this.time); // the water's tiles advance (their own passes, before the frame's)
+      this.textures.set('uSimH', this.tiles.h());
+    }
     this.writeFrame();
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
