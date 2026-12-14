@@ -955,6 +955,10 @@ function boot(): void {
   selCanvas.hidden = true;
   let ready = false;
   let lastT: number | null = null;
+  // a hidden page draws no frames: the time it was hidden is not a frame's (a report once showed a 23.7 s "frame" from a tab left in the background)
+  document.addEventListener('visibilitychange', () => {
+    lastT = null;
+  });
   let held: number | null = null; // the look's measuring holds the page's clock at a time (seconds), so two pictures differ only by the wind
   const loop = (t: number): void => {
     if (lost) return;
