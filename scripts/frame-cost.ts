@@ -44,7 +44,11 @@ const fail = (m: string): never => {
   process.exit(1);
 };
 if (!CHROME) fail('no Chrome (set CHROME to its path)');
-if (!existsSync(join(DOCS, landfall ? page.replace(/index\.html$/, 'main.js') : 'terrain/main.js')))
+if (
+  !existsSync(
+    join(DOCS, landfall ? (page.split('#')[0] ?? page).replace(/index\.html$/, 'main.js') : 'terrain/main.js'),
+  )
+)
   fail('the pages are not built (docs/phylomorph/*.html are generated): run npm run build first');
 
 // runs in the page before anything else
