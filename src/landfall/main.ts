@@ -7,7 +7,7 @@ import { edit, printPolar } from './form/print.ts';
 import { type Handle, type Part, partsOf } from './forms.ts';
 import { hold, info, note, problem, release, report, setReady } from './log.ts';
 import prelude from './prelude.form';
-import { Spine } from './scene.ts';
+import { type FramePart, Spine } from './scene.ts';
 import source from './scenes/v8.form';
 import { type Cam, drawHandle, drawPlaced, handleAt, type Placed, pixelsFrom, placedOf, planeAt } from './select.ts';
 import { createCompass } from './ui/compass.ts';
@@ -593,7 +593,7 @@ function boot(): void {
     const keep = { view: { ...view }, when: { ...when }, selected };
     const t0 = performance.now();
     info(
-      `bench: started; canvas ${canvas.width}x${canvas.height} at ${devicePixelRatio}x, ${views.length} views, then five zooms, the tightest zoom part by part, two turns, a day and a handle drag`,
+      `bench: started; canvas ${canvas.width}x${canvas.height} at ${devicePixelRatio}x, ${views.length} views, then five zooms, the meadow part by part at 60° and 5°, two turns, a day and a handle drag`,
     );
     try {
       for (const v of views) {
@@ -611,25 +611,29 @@ function boot(): void {
             look({ yaw: meadowView.pan + 20 * f, pitch: meadowView.tilt, zoom: zoomFor(fov) }),
           );
         }
-        const leftOut: [string, ('blades' | 'rocks' | 'volume')[]][] = [
+        // each part left out in turn, at the meadow's widest view and at 5°: the frame's cost by part where it is drawn every day and where it is dearest
+        const leftOut: [string, FramePart[]][] = [
           ['everything', []],
           ['without the blades', ['blades']],
+          ["without the blades' pixels (their vertices still run)", ['blade pixels']],
           ['without the volume', ['volume']],
           ['without the rocks', ['rocks']],
-          ['without blades, volume and rocks', ['blades', 'volume', 'rocks']],
+          ["without the water tiles' steps", ['water']],
+          ['without blades, volume, rocks and water', ['blades', 'volume', 'rocks', 'water']],
         ];
-        for (const [name, off] of leftOut) {
-          say(`5° ${name}`);
-          spine.off.clear();
-          for (const o of off) spine.off.add(o);
-          try {
-            await stage(`zoom 5° ${name}`, 2000, (f) =>
-              look({ yaw: meadowView.pan + 20 * f, pitch: meadowView.tilt, zoom: zoomFor(5) }),
-            );
-          } finally {
+        for (const fov of [60, 5])
+          for (const [name, off] of leftOut) {
+            say(`${fov}° ${name}`);
             spine.off.clear();
+            for (const o of off) spine.off.add(o);
+            try {
+              await stage(`zoom ${fov}° ${name}`, 2000, (f) =>
+                look({ yaw: meadowView.pan + 20 * f, pitch: meadowView.tilt, zoom: zoomFor(fov) }),
+              );
+            } finally {
+              spine.off.clear();
+            }
           }
-        }
       }
       say('a turn, wide');
       await stage('a turn, wide', 4000, (f) => look({ yaw: keep.view.yaw + 360 * f, pitch: 3, zoom: widest() }));

@@ -80,6 +80,8 @@ export function packMatter(m: Matter): number[] {
   ];
 }
 
+/** the parts of a frame the benchmark can leave out, to time each: the water tiles' steps, and the blades' pixels alone (their vertices still run, each blade drawn with no width) */
+export type FramePart = 'blades' | 'blade pixels' | 'rocks' | 'volume' | 'water';
 export class Spine {
   /** ms spent giving a field its ground at the eye (the CPU body) and baking its stores, since last read (the page's drag numbers) */
   readonly lap = { eye: 0, store: 0 };
@@ -130,7 +132,7 @@ export class Spine {
   /** what the frame was doing last (the watchdog says it when a frame runs over a second) */
   last = '';
   /** parts of the frame left out, to time what each costs (the benchmark's stages): the geometry blades, the rocks, the meadow's volume */
-  off = new Set<'blades' | 'rocks' | 'volume'>();
+  off = new Set<FramePart>();
   fov = (60 * Math.PI) / 180; // vertical, radians
   camera: Camera = { yaw: 0, pitch: 0.02 };
 
@@ -797,7 +799,7 @@ export class Spine {
     const gl = this.gl;
     if (!this.groundProg) throw new Error('no field set');
     this.last = 'drawing the frame';
-    if (this.tiles) {
+    if (this.tiles && !this.off.has('water')) {
       this.last = 'stepping the water tiles';
       // the water's tiles advance (their own passes, before the frame's): by the real time since the last frame, and only the tiles near the view
       const dt = this.lastTime === null ? 0 : this.time - this.lastTime;
@@ -955,6 +957,7 @@ export class Spine {
       const last = d.k === RINGS.length - 1;
       gl.uniform1f(this.loc(p, 'uCell'), cell);
       gl.uniform1f(this.loc(p, 'uSegs'), ring.segs);
+      gl.uniform1f(this.loc(p, 'uNoPixels'), this.off.has('blade pixels') ? 1 : 0);
       gl.uniform3f(this.loc(p, 'uRing'), d.near, d.far, D0 * DMAX * cell * cell);
       // the blades go out over the ring's own last fifth, or (the ring the reach cuts) over the reach's last 40%: thinned by rank into the volume beneath, never cut at a line
       gl.uniform4f(
