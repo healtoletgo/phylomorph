@@ -250,7 +250,8 @@ void main() {
   vec3 alb = mt.color;
   float mc = 0.0, clumpK = 1.0;
   vec4 vol = vec4(0.0, 0.0, 0.0, 1.0);
-  if (up > 0.2 && up < float(NU) * DU - 2.0 * DU) mc = texture(uMeadow, vec2((up / DU + 0.5) / float(NU + 1), (th / DU + 0.5) / float(NT))).x;
+  // the store holds the meadow's cover but for the slope; the slope is the one the matter is drawn from (n), so the grass stands on what is drawn as grass, never a green face without its blades
+  if (up > 0.2 && up < float(NU) * DU - 2.0 * DU) mc = texture(uMeadow, vec2((up / DU + 0.5) / float(NU + 1), (th / DU + 0.5) / float(NT))).x * grassCover(slope, h0 - fr_sea.x) / max(grassCover(0.0, h0 - fr_sea.x), 1e-3);
   // past the store's range the cover is computed directly: grassCover alone. Approximated: the meadow's field (its \`where\`), the rivers' margin and the small rocks are not read there (far away, a pixel spans them)
   else if (up >= float(NU) * DU - 2.0 * DU && h0 >= fr_sea.x) mc = grassCover(slope, h0 - fr_sea.x);
   if (mc > 0.01) {
