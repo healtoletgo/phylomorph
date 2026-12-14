@@ -1,7 +1,7 @@
 // The gate that runs on every publish: a HARD 10 s of wall time. Everything runs in parallel where it can, each step is timed, and
 // at the limit every child is killed and the gate fails. Since 2026-12-13 the older demos are abandoned (Shawn: "we dont need to
 // run their tests"); the gate covers Landfall only: typecheck and lint of everything (they are fast and keep the build whole),
-// Landfall's tests, and the browser smoke of the Landfall page once it is built. The full check is `npm run check`.
+// Landfall's tests, and the browser smoke of the Landfall pages (today's, and the rewrite at /landfall/next/, src/landfall/) once built. The full check is `npm run check`.
 //   npm run quick
 import { existsSync } from 'node:fs';
 import { report, runSteps, type Step, secs } from './steps.ts';
@@ -14,7 +14,7 @@ const steps: Step[] = [
   { name: 'test', cmd: 'node --test "tests/landfall*.test.ts"' },
 ];
 // the page appears with Landfall's stage 2; until its source exists there is nothing to smoke, and the gate says so
-if (existsSync('src/phylomorph/landfall/main.ts'))
+if (existsSync('src/phylomorph/landfall/main.ts') && existsSync('src/landfall/main.ts'))
   steps.unshift({
     name: 'smoke',
     cmd: 'node scripts/smoke.ts --budget 7500 --build --only landfall --no-tour',

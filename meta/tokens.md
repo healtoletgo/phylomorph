@@ -279,3 +279,4 @@
 | 2026-12-13 | orin | Full review, language and runtime (meta/design/review-language-runtime.md): two languages, the catalog as special cases, a three-form core, matter on every form | 102,880 | 21 calls |
 | 2026-12-13 | builder | Landfall review page (docs/phylomorph/landfall-review.html), About link | 99,120 | ~30 calls |
 | 2026-12-13 | orin | Landfall-next design review (meta/design/landfall-next.md): natives declare lowering, additive tail rule, two hashes, one grid, 9 rounds | 40,045 | 5 calls |
+| 2026-12-13 | builder | Landfall next round 1: the spine (src/landfall/, /landfall/next/): field DAG, hashes, store and tail, caches | see notification | ~40 calls |

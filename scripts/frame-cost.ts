@@ -29,8 +29,9 @@ const flag = (n: string, d: string): string => {
   return i >= 0 ? (args[i + 1] ?? d) : d;
 };
 const pageFlag = flag('page', '');
-const landfall = pageFlag === '';
-const page = landfall ? 'landfall/index.html' : pageFlag;
+// Landfall's pages (the old one by default; --page landfall/next/index.html for the rewrite) draw on their own and are timed as they come
+const landfall = pageFlag === '' || pageFlag.startsWith('landfall/');
+const page = pageFlag === '' ? 'landfall/index.html' : pageFlag;
 const quick = args.includes('--quick');
 const frames = Number(flag('frames', quick ? '32' : '48')); // timed frames per measure: the sun cycles through 8 fixed positions
 const WARM = 8; // frames dropped first: shaders compile, textures bake
@@ -43,7 +44,7 @@ const fail = (m: string): never => {
   process.exit(1);
 };
 if (!CHROME) fail('no Chrome (set CHROME to its path)');
-if (!existsSync(join(DOCS, landfall ? 'landfall/main.js' : 'terrain/main.js')))
+if (!existsSync(join(DOCS, landfall ? page.replace(/index\.html$/, 'main.js') : 'terrain/main.js')))
   fail('the pages are not built (docs/phylomorph/*.html are generated): run npm run build first');
 
 // runs in the page before anything else

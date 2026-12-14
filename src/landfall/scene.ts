@@ -1,0 +1,216 @@
+// The spine: one field, baked into the eye grid's store, tailed in the fragment, drawn as one log-polar mesh under a sky.
+// Two caches count their work: programs by the shape hash, bakes by the value hash (plus the eye). Changing a constant is a bake
+// miss and a program hit.
+import { Cache } from './cache.ts';
+import { evalField, type Lowered, lower, type Node } from './field.ts';
+import {
+  checkError,
+  checkFramebuffer,
+  FrameBlock,
+  lookAlong,
+  mul,
+  type Prog,
+  perspective,
+  program,
+  Textures,
+} from './gl.ts';
+import { DU, MESH_COLS, MESH_ROWS, meshIndices, NT, NU, R0 } from './grid.ts';
+import { info } from './log.ts';
+import * as shaders from './shaders.ts';
+
+const EYE_HEIGHT = 1.7; // metres above the ground
+const FOV = (60 * Math.PI) / 180;
+const CONST_W = 256; // the constants texture's width (K(i) reads texel (i mod 256, i div 256))
+
+export interface Camera {
+  yaw: number; // radians, 0 looks along +x
+  pitch: number;
+}
+
+export class Spine {
+  readonly programs = new Cache<Prog>('programs', 16, (p) => p.gl.deleteProgram(p.program));
+  readonly bakes: Cache<WebGLTexture>;
+  private readonly frame: FrameBlock;
+  private readonly textures: Textures;
+  private readonly sky: Prog;
+  private readonly fbo: WebGLFramebuffer;
+  private readonly mesh: { vao: WebGLVertexArrayObject; count: number };
+  private readonly constants: WebGLTexture;
+  private constantsSize = [0, 0] as [number, number];
+  private lowered: Lowered | undefined;
+  private root: Node | undefined;
+  private bakeProg: Prog | undefined;
+  private groundProg: Prog | undefined;
+  private eye: [number, number] = [0, 0];
+  private ground = 0; // height at the eye (the CPU body of the field)
+  private frames = 0;
+  time = 0;
+  camera: Camera = { yaw: 0, pitch: 0.02 };
+
+  private readonly gl: WebGL2RenderingContext;
+  readonly canvas: HTMLCanvasElement;
+  constructor(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement) {
+    this.gl = gl;
+    this.canvas = canvas;
+    if (!gl.getExtension('EXT_color_buffer_float'))
+      throw new Error('this browser cannot render to float textures (EXT_color_buffer_float), which the store needs');
+    this.bakes = new Cache<WebGLTexture>('bakes', 4, (t) => gl.deleteTexture(t));
+    this.frame = new FrameBlock(gl);
+    this.textures = new Textures(gl);
+    this.sky = program(gl, 'sky', shaders.sky.vs, shaders.sky.fs);
+    const fbo = gl.createFramebuffer();
+    const constants = gl.createTexture();
+    const vao = gl.createVertexArray();
+    const ib = gl.createBuffer();
+    if (!fbo || !constants || !vao || !ib) throw new Error('could not create GL objects (context lost?)');
+    this.fbo = fbo;
+    this.constants = constants;
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+    const idx = meshIndices();
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    this.mesh = { vao, count: idx.length };
+    this.textures.set('uConstants', constants);
+    checkError(gl, 'setting up the spine');
+  }
+
+  /** A new field: lowered, its program found by the shape hash, its constants uploaded, its store found by the value hash. */
+  setField(root: Node): void {
+    const l = lower(root);
+    this.root = root;
+    this.lowered = l;
+    this.uploadConstants(l.constants);
+    this.bakeProg = this.programs.get(`bake:${l.shape}`, () => {
+      const s = shaders.bake(l);
+      return program(this.gl, 'bake', s.vs, s.fs);
+    });
+    this.groundProg = this.programs.get(`ground:${l.shape}`, () => {
+      const s = shaders.ground(l);
+      return program(this.gl, 'ground', s.vs, s.fs);
+    });
+    this.ground = evalField(root, this.eye);
+    this.ensureStore();
+    info(`field shape ${l.shape.slice(0, 6)} value ${l.value.slice(0, 6)}: ${this.counters()}`);
+  }
+  setEye(x: number, z: number): void {
+    this.eye = [x, z];
+    if (this.root) {
+      this.ground = evalField(this.root, this.eye);
+      this.ensureStore();
+    }
+  }
+  counters(): string {
+    return `${this.programs.summary()}; ${this.bakes.summary()}`;
+  }
+  counts(): { programs: [number, number]; bakes: [number, number] } {
+    return {
+      programs: [this.programs.misses, this.programs.hits],
+      bakes: [this.bakes.misses, this.bakes.hits],
+    };
+  }
+
+  private uploadConstants(k: Float32Array): void {
+    const gl = this.gl;
+    const h = Math.max(1, Math.ceil(k.length / CONST_W));
+    const data = new Float32Array(CONST_W * h);
+    data.set(k);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.constants);
+    if (this.constantsSize[0] === CONST_W && this.constantsSize[1] === h)
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, CONST_W, h, gl.RED, gl.FLOAT, data);
+    else {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, CONST_W, h, 0, gl.RED, gl.FLOAT, data);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      this.constantsSize = [CONST_W, h];
+    }
+    checkError(gl, 'uploading the constants');
+  }
+
+  /** The store for this value and eye: baked on a miss, reused on a hit. */
+  private ensureStore(): void {
+    const l = this.lowered;
+    if (!l || !this.bakeProg) throw new Error('no field set');
+    const store = this.bakes.get(`${l.value}|${this.eye.join(',')}`, () => this.bake(this.bakeProg as Prog));
+    this.textures.set('uStore', store);
+  }
+  private bake(p: Prog): WebGLTexture {
+    const gl = this.gl;
+    this.writeFrame(); // the bake reads the grid and the origin from the frame block
+    const t = gl.createTexture();
+    if (!t) throw new Error('bake: could not create the store texture');
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R32F, NU + 1, NT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+    try {
+      checkFramebuffer(gl, 'bake');
+      gl.viewport(0, 0, NU + 1, NT);
+      gl.disable(gl.DEPTH_TEST);
+      this.textures.use(p);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      checkError(gl, 'bake');
+    } finally {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    }
+    return t;
+  }
+
+  private writeFrame(): void {
+    const f = this.frame;
+    const { yaw, pitch } = this.camera;
+    const cp = Math.cos(pitch);
+    const fwd = [cp * Math.cos(yaw), Math.sin(pitch), cp * Math.sin(yaw)];
+    const right = [-Math.sin(yaw), 0, Math.cos(yaw)];
+    const [fx = 0, fy = 0, fz = 0] = fwd;
+    const [rx = 0, ry = 0, rz = 0] = right;
+    const up = [ry * fz - rz * fy, rz * fx - rx * fz, rx * fy - ry * fx]; // right x forward
+    const eye = [this.eye[0], this.ground + EYE_HEIGHT, this.eye[1]];
+    const aspect = this.canvas.width / Math.max(1, this.canvas.height);
+    const proj = perspective(FOV, aspect, 0.3, 200_000);
+    f.set('viewProj', mul(proj, lookAlong(eye, fwd, right, up)));
+    f.set('eye', [...eye, 0]);
+    f.set('origin', [this.eye[0], this.eye[1], this.ground, this.time]);
+    const el = (28 * Math.PI) / 180;
+    const az = (200 * Math.PI) / 180;
+    f.set('sun', [Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az), 0]);
+    f.set('grid', [R0, DU, NU, NT]);
+    f.set('view', [(2 * Math.tan(FOV / 2)) / this.canvas.height, 1, Math.tan(FOV / 2), aspect]);
+    f.set('camF', [...fwd, 0]);
+    f.set('camR', [...right, 0]);
+    f.set('camU', [...up, 0]);
+    f.upload();
+  }
+
+  /** One drawn frame: the frame block once, then the passes. */
+  draw(): void {
+    const gl = this.gl;
+    if (!this.groundProg) throw new Error('no field set');
+    this.writeFrame();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    gl.clearColor(0, 0, 0, 1);
+    gl.depthMask(true);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    // sky
+    gl.disable(gl.DEPTH_TEST);
+    this.textures.use(this.sky);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    // ground
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    this.textures.use(this.groundProg);
+    gl.bindVertexArray(this.mesh.vao);
+    gl.drawElements(gl.TRIANGLES, this.mesh.count, gl.UNSIGNED_INT, 0);
+    gl.bindVertexArray(null);
+    if (this.frames++ < 3) checkError(gl, 'drawing a frame');
+  }
+  get meshSize(): string {
+    return `${MESH_ROWS} x ${MESH_COLS}`;
+  }
+}

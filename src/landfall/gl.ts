@@ -1,0 +1,169 @@
+// WebGL plumbing for the spine: every call that can fail is checked, and failures go up as errors with their words (the page's
+// boundary puts them in the messages log). One uniform block per frame (the frame block), a texture registry (no hand-numbered units).
+
+export interface Prog {
+  readonly gl: WebGL2RenderingContext;
+  readonly program: WebGLProgram;
+  readonly label: string;
+  readonly samplers: readonly { loc: WebGLUniformLocation; name: string }[];
+}
+
+function shader(gl: WebGL2RenderingContext, type: number, src: string, label: string): WebGLShader {
+  const s = gl.createShader(type);
+  if (!s) throw new Error(`${label}: gl.createShader returned null (context lost?)`);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+    const log = gl.getShaderInfoLog(s) ?? '(no info log)';
+    const kind = type === gl.VERTEX_SHADER ? 'vertex' : 'fragment';
+    // the first failing line, with its text, so the report says where
+    const at = /ERROR: \d+:(\d+)/.exec(log)?.[1];
+    const line = at ? `\n  line ${at}: ${src.split('\n')[Number(at) - 1]?.trim()}` : '';
+    gl.deleteShader(s);
+    throw new Error(`${label}: the ${kind} shader did not compile:\n${log}${line}`);
+  }
+  return s;
+}
+
+export function program(gl: WebGL2RenderingContext, label: string, vs: string, fs: string): Prog {
+  const v = shader(gl, gl.VERTEX_SHADER, vs, label);
+  const f = shader(gl, gl.FRAGMENT_SHADER, fs, label);
+  const p = gl.createProgram();
+  if (!p) throw new Error(`${label}: gl.createProgram returned null (context lost?)`);
+  gl.attachShader(p, v);
+  gl.attachShader(p, f);
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS))
+    throw new Error(`${label}: the program did not link:\n${gl.getProgramInfoLog(p) ?? '(no info log)'}`);
+  gl.deleteShader(v);
+  gl.deleteShader(f);
+  (p as unknown as { label: string }).label = label; // the cost harness names its draws by this
+  const block = gl.getUniformBlockIndex(p, 'Frame');
+  if (block !== gl.INVALID_INDEX) gl.uniformBlockBinding(p, block, 0); // a program that does not read the frame block has none
+  const samplers: { loc: WebGLUniformLocation; name: string }[] = [];
+  const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) as number;
+  for (let i = 0; i < n; i++) {
+    const u = gl.getActiveUniform(p, i);
+    if (u && u.type === gl.SAMPLER_2D) {
+      const loc = gl.getUniformLocation(p, u.name);
+      if (!loc) throw new Error(`${label}: sampler ${u.name} has no location`);
+      samplers.push({ loc, name: u.name });
+    }
+  }
+  return { gl, program: p, label, samplers };
+}
+
+/** The texture registry: a texture has a name; a program's samplers are the names it reads; units are assigned here, never by hand. */
+export class Textures {
+  private readonly units = new Map<string, number>();
+  private readonly textures = new Map<string, WebGLTexture>();
+  private readonly max: number;
+  private readonly gl: WebGL2RenderingContext;
+  constructor(gl: WebGL2RenderingContext) {
+    this.gl = gl;
+    this.max = gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS) as number;
+  }
+  set(name: string, t: WebGLTexture): void {
+    if (!this.units.has(name)) {
+      if (this.units.size >= this.max) throw new Error(`texture "${name}": all ${this.max} texture units are taken`);
+      this.units.set(name, this.units.size);
+    }
+    this.textures.set(name, t);
+  }
+  /** Bind every texture the program reads and point its samplers at them. */
+  use(p: Prog): void {
+    const gl = this.gl;
+    gl.useProgram(p.program);
+    for (const { loc, name } of p.samplers) {
+      const t = this.textures.get(name);
+      const unit = this.units.get(name);
+      if (!t || unit === undefined) throw new Error(`${p.label}: reads texture "${name}", which nothing registered`);
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.uniform1i(loc, unit);
+    }
+  }
+}
+
+/** The frame block: everything that is one value for the whole drawn frame. One definition makes both the GLSL and the layout. */
+export const FRAME_FIELDS = [
+  ['mat4', 'viewProj'],
+  ['vec4', 'eye'], // xyz camera position
+  ['vec4', 'origin'], // xz: the grid's centre (the eye's place on the ground); y: ground height there; w: time (s)
+  ['vec4', 'sun'], // xyz: direction to the sun
+  ['vec4', 'grid'], // r0, du, NU, NT
+  ['vec4', 'view'], // radians per pixel, detail bias, tan(half the vertical field of view), aspect
+  ['vec4', 'camF'], // the view's forward, right and up
+  ['vec4', 'camR'],
+  ['vec4', 'camU'],
+] as const;
+export type FrameField = (typeof FRAME_FIELDS)[number][1];
+export const FRAME_GLSL = `layout(std140) uniform Frame {\n${FRAME_FIELDS.map(([t, n]) => `  ${t} fr_${n};`).join('\n')}\n};\n`;
+const FRAME_OFFSET = (() => {
+  let at = 0;
+  const m = new Map<FrameField, number>();
+  for (const [t, n] of FRAME_FIELDS) {
+    m.set(n, at);
+    at += t === 'mat4' ? 16 : 4;
+  }
+  return { at, m };
+})();
+
+export class FrameBlock {
+  readonly data = new Float32Array(FRAME_OFFSET.at);
+  private readonly buffer: WebGLBuffer;
+  private readonly gl: WebGL2RenderingContext;
+  constructor(gl: WebGL2RenderingContext) {
+    this.gl = gl;
+    const b = gl.createBuffer();
+    if (!b) throw new Error('frame block: gl.createBuffer returned null (context lost?)');
+    this.buffer = b;
+    gl.bindBuffer(gl.UNIFORM_BUFFER, b);
+    gl.bufferData(gl.UNIFORM_BUFFER, this.data.byteLength, gl.DYNAMIC_DRAW);
+    gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, b);
+  }
+  set(name: FrameField, v: ArrayLike<number>): void {
+    const at = FRAME_OFFSET.m.get(name);
+    if (at === undefined) throw new Error(`frame block has no field ${name}`);
+    this.data.set(v, at);
+  }
+  /** Once per drawn frame. */
+  upload(): void {
+    this.gl.bindBuffer(this.gl.UNIFORM_BUFFER, this.buffer);
+    this.gl.bufferSubData(this.gl.UNIFORM_BUFFER, 0, this.data);
+  }
+}
+
+export function checkFramebuffer(gl: WebGL2RenderingContext, what: string): void {
+  const s = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+  if (s !== gl.FRAMEBUFFER_COMPLETE) throw new Error(`${what}: framebuffer incomplete (status 0x${s.toString(16)})`);
+}
+export function checkError(gl: WebGL2RenderingContext, what: string): void {
+  const e = gl.getError();
+  if (e !== gl.NO_ERROR) throw new Error(`${what}: WebGL error 0x${e.toString(16)}`);
+}
+
+// ---- small matrices (column-major) ----
+export function perspective(fovy: number, aspect: number, near: number, far: number): number[] {
+  const f = 1 / Math.tan(fovy / 2);
+  const nf = 1 / (near - far);
+  return [f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0];
+}
+export function lookAlong(eye: number[], fwd: number[], right: number[], up: number[]): number[] {
+  const d = (a: number[], b: number[]) =>
+    (a[0] ?? 0) * (b[0] ?? 0) + (a[1] ?? 0) * (b[1] ?? 0) + (a[2] ?? 0) * (b[2] ?? 0);
+  const [rx = 0, ry = 0, rz = 0] = right;
+  const [ux = 0, uy = 0, uz = 0] = up;
+  const [fx = 0, fy = 0, fz = 0] = fwd;
+  return [rx, ux, -fx, 0, ry, uy, -fy, 0, rz, uz, -fz, 0, -d(right, eye), -d(up, eye), d(fwd, eye), 1];
+}
+export function mul(a: number[], b: number[]): number[] {
+  const o: number[] = new Array(16).fill(0);
+  for (let c = 0; c < 4; c++)
+    for (let r = 0; r < 4; r++) {
+      let s = 0;
+      for (let k = 0; k < 4; k++) s += (a[k * 4 + r] ?? 0) * (b[c * 4 + k] ?? 0);
+      o[c * 4 + r] = s;
+    }
+  return o;
+}

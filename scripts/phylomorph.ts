@@ -301,6 +301,33 @@ export async function buildPhylomorph(): Promise<string[]> {
       .replace(terrainScript, () => `<script src="main.js?v=${encodeURIComponent(BUILT)}"></script>`),
   );
   writeFileSync(join(ld, 'built.txt'), BUILT);
+  // Landfall next, /landfall/next/: the rewrite from scratch (meta/design/landfall-next.md), nothing shared with the code above
+  const nd = join(ld, 'next');
+  mkdirSync(nd, { recursive: true });
+  await build({
+    entryPoints: [join(ROOT, 'src/landfall/main.ts')],
+    bundle: true,
+    outfile: join(nd, 'main.js'),
+    format: 'iife',
+    target: 'es2022',
+    legalComments: 'none',
+    sourcemap: 'linked',
+    define: {
+      __BUILT__: JSON.stringify(BUILT),
+      __COMMIT__: JSON.stringify(GIT.hash),
+      __DIRTY__: JSON.stringify(GIT.dirty),
+    },
+  });
+  const nextHtml = readFileSync(join(ROOT, 'src/landfall/index.html'), 'utf8');
+  if (!nextHtml.includes('<script src="main.js"></script>'))
+    throw new Error('landfall/index.html has no main.js script tag to stamp');
+  writeFileSync(
+    join(nd, 'index.html'),
+    nextHtml.replace(
+      '<script src="main.js"></script>',
+      () => `<script src="main.js?v=${encodeURIComponent(BUILT)}"></script>`,
+    ),
+  );
   // the current's solver of /water2/, a module Worker the page starts by this address (off the page's thread)
   await build({
     entryPoints: [join(SRC, 'water/currentWorker.ts')],
