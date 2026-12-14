@@ -5,7 +5,7 @@ import { DiagError, type Diagnostic, formatDiagnostic } from './form/diagnostics
 import { evaluate, type World, worldOf } from './form/eval.ts';
 import { edit, printPolar } from './form/print.ts';
 import { type Handle, type Part, partsOf } from './forms.ts';
-import { info, note, problem, report, setReady } from './log.ts';
+import { hold, info, note, problem, release, report, setReady } from './log.ts';
 import prelude from './prelude.form';
 import { Spine } from './scene.ts';
 import source from './scenes/v8.form';
@@ -112,6 +112,7 @@ function boot(): void {
   });
   let text = source;
   let parts: Part[] = [];
+  let saidNotDrawn = '';
   let views: World['views'] = [];
   let lastWorld: World | null = null;
   /** the evaluated parts' drawn places, read when first needed (a tap, a selection) and again after the scene changes */
@@ -159,8 +160,12 @@ function boot(): void {
     placed = null;
     diags = [];
     stale = false;
-    if (built.w.notDrawn.length)
-      note(`not drawn yet: ${built.w.notDrawn.length} forms, ${built.w.notDrawn.slice(0, 3).join(', ')} ...`);
+    // said when it changes, not on every rebuild (a drag rebuilds on every move)
+    const notDrawn = built.w.notDrawn.length
+      ? `not drawn yet: ${built.w.notDrawn.length} forms, ${built.w.notDrawn.slice(0, 3).join(', ')} ...`
+      : '';
+    if (notDrawn && notDrawn !== saidNotDrawn) note(notDrawn);
+    saidNotDrawn = notDrawn;
     onSource();
     if (parts.map((p) => p.path).join() !== was) onParts();
     return true;
@@ -346,6 +351,7 @@ function boot(): void {
       programs0: spine.counts().programs[0],
       bakes0: spine.counts().bakes[0],
     };
+    hold(); // each move rebuilds the world: its bake lines are counted, and the drag's own line says the total
     placed = null;
     lap.check = lap.set = lap.draw = 0;
     spine.lap.eye = spine.lap.store = 0;
@@ -410,13 +416,17 @@ function boot(): void {
     placed = null;
     handleHeights.clear();
     const out = stats(d);
-    if (!keep) {
-      tryText(d.base);
-    } else if (d.ms.length) {
+    if (!keep) tryText(d.base);
+    const quiet = release();
+    if (!keep)
+      info(
+        `handle drag of ${d.path} undone: ${out.moves} moves, the text put back (${quiet} rebuild lines not listed)`,
+      );
+    else if (d.ms.length) {
       writeBack(d.base, d.h.span, d.literal);
       lastDrag = out;
       info(
-        `handle drag of ${d.path}: ${out.moves} moves, median ${out.medianMs.toFixed(1)} ms, ${out.compiles} programs compiled, ${out.bakes} baked`,
+        `handle drag of ${d.path}: ${out.moves} moves, median ${out.medianMs.toFixed(1)} ms, ${out.compiles} programs compiled, ${out.bakes} baked (${quiet} rebuild lines not listed)`,
       );
     }
     onDrag();

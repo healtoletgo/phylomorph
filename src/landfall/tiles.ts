@@ -335,7 +335,7 @@ export function createTiles(
   );
   let prog: Prog | undefined;
   let cur = 0;
-  let slow: { at: number; count: number; last?: number } | null = null;
+  let slow: { at: number; count: number; last?: number; said: boolean } | null = null;
   let frame = 0;
   return {
     table: tableTex,
@@ -353,18 +353,21 @@ export function createTiles(
     step(dt: number, visible: (x: number, z: number, r: number) => boolean) {
       if (!n) return;
       // the clock: one step of the frame's real time, at most MAX_DT; while frames run longer the simulation runs slower than real
-      // time, said once when it starts and once when it has kept up for 2 s
+      // time. Said when slow frames have lasted half a second (one hitch is not news), and again when it has kept up for 2 s
+      const now = performance.now();
       if (dt > MAX_DT) {
-        if (!slow) {
-          slow = { at: performance.now(), count: 0 };
+        slow = slow ?? { at: now, count: 0, said: false };
+        slow.count++;
+        slow.last = now;
+        if (!slow.said && slow.count >= 3 && now - slow.at > 500) {
+          slow.said = true;
           note('water tiles: frames are slower than 30 fps, so the water runs slower than real time');
         }
-        slow.count++;
-        slow.last = performance.now();
-      } else if (slow && performance.now() - (slow.last ?? slow.at) > 2000) {
-        note(
-          `water tiles: back to real time (${slow.count} slow frames, over ${(((slow.last ?? slow.at) - slow.at) / 1000).toFixed(1)} s)`,
-        );
+      } else if (slow && now - (slow.last ?? slow.at) > 2000) {
+        if (slow.said)
+          note(
+            `water tiles: back to real time (${slow.count} slow frames, over ${(((slow.last ?? slow.at) - slow.at) / 1000).toFixed(1)} s)`,
+          );
         slow = null;
       }
       const run = dt > 0 ? 1 : 0;
