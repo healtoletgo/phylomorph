@@ -254,7 +254,7 @@ void main() {
   else if (up >= float(NU) * DU - 2.0 * DU && h0 >= fr_sea.x) mc = grassCover(slope, h0 - fr_sea.x);
   if (mc > 0.01) {
     alb *= mix(1.0, 0.95 + 0.1 * meadowGrain(vP), mc);   // the colour is the grass's matter (one green: grassMatter is the blades' mean)
-    alb *= mix(1.0, meadowStrokes(vP, f, max(fr_eye.y - vH, 0.3)), mc);        // the strokes, from the pixel's own footprint
+    alb = mix(alb, meadowAlbedo(alb, vP, normalize(to), f), mc);        // the blades' volume, marched from the pixel's own footprint
   }
   vec3 vv = normalize(-to);
   float cav = sh.z;                                      // the store's cavity (0 where it is not read: near the eye)
@@ -265,7 +265,7 @@ void main() {
   vec3 uSkyCol = texelFetch(uAmb, ivec2(0, 0), 0).rgb, uGndCol = texelFetch(uAmb, ivec2(1, 0), 0).rgb, uHorCol = texelFetch(uAmb, ivec2(2, 0), 0).rgb;
   vec3 col = alb * (fr_light.rgb * 2.4 * sun + mix(uGndCol, uSkyCol, skyW) * 0.9 * skyAO + uHorCol * 0.45 * fill) * (0.85 + 0.25 * cav);
   // the canopy: slopes away from the sun clearly darker, and a small glow where the sun is behind the grass
-  col *= mix(1.0, 0.45 + 1.0 * smoothstep(-0.35, 0.6, dot(n, fr_sun.xyz)), 0.75 * mc);
+  col *= mix(1.0, 0.4 + 1.3 * smoothstep(-0.35, 0.6, dot(n, fr_sun.xyz)), 0.85 * mc);
   col += alb * fr_light.rgb * 0.5 * pow(max(dot(-vv, fr_sun.xyz), 0.0), 3.0) * mc;
   // the one water surface: the sea at the sea's level, a river at its level in the bed (the water's store: R the level, GB the current); the water is drawn where the ground is below it
   float wl = -1e5; vec2 wflow = vec2(0.0);

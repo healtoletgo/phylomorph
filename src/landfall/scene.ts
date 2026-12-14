@@ -48,8 +48,11 @@ import {
   rockConstants,
   rockDepth,
   rockProgram,
-  STROKES,
   share,
+  TILE_PX,
+  TILES,
+  tileProgram,
+  VOLUME,
   WIND,
   wedge,
 } from './populations.ts';
@@ -98,9 +101,12 @@ export class Spine {
   private standAt: [number, number] = [0, 0]; // the rocks' first constant and their count
   private rockKey = '';
   private matterKey = '';
+  private noTilesTex: WebGLTexture | undefined;
   private noMeadow: WebGLTexture | undefined; // the cover store of a world with no meadow: all zero
   private tiles: Tiles | undefined; // the water's simulated tiles, made once for this world and eye
   private tilesKey = '';
+  /** the ground store read back once for the world and eye: the look's measuring reads the ground from it (the field's CPU body costs 24 ms a place) */
+  private groundStore: Float32Array | undefined;
   private grassProg: Prog | undefined;
   private rockProg: Prog | undefined;
   private readonly rockMeshes: { vao: WebGLVertexArrayObject; inst: WebGLBuffer; count: number; n: number }[] = [];
@@ -215,6 +221,71 @@ export class Spine {
     if (!this.root) throw new Error('no field set');
     return evalField(this.root, [x, z]);
   }
+  /** the ground's height at a place, bilinear over the read-back store nodes (log-polar about the eye, as the shaders read it) */
+  private storeHeight(x: number, z: number): number {
+    const s = this.groundStore as Float32Array;
+    const dx = x - this.eye[0];
+    const dz = z - this.eye[1];
+    const u = Math.log(1 + Math.hypot(dx, dz) / R0);
+    const th = (Math.atan2(dz, dx) + 2 * Math.PI) % (2 * Math.PI);
+    const fx = Math.min(u / DU, NU - 1e-6);
+    const fy = th / DU;
+    const i = Math.floor(fx);
+    const j = Math.floor(fy);
+    const tx = fx - i;
+    const ty = fy - j;
+    const at = (a: number, b: number): number =>
+      s[(((b % NT) + NT) % NT) * (NU + 1) * 4 + Math.min(a, NU) * 4] as number;
+    return (
+      (at(i, j) * (1 - tx) + at(i + 1, j) * tx) * (1 - ty) + (at(i, j + 1) * (1 - tx) + at(i + 1, j + 1) * tx) * ty
+    );
+  }
+  /** the screen rows (canvas pixels, down from the top) where the ground lies at each horizontal distance from the eye, along the view's direction through canvas column `col`; the field's CPU body, so it needs no frame (the look's measuring, never drawn) */
+  groundRows(col: number, distances: number[]): number[] {
+    if (!this.root || !this.groundStore)
+      throw new Error('groundRows: the ground store is not baked yet (draw a frame first)');
+    const { yaw, pitch } = this.camera;
+    const cp = Math.cos(pitch);
+    const fwd = [cp * Math.cos(yaw), Math.sin(pitch), cp * Math.sin(yaw)] as const;
+    const right = [-Math.sin(yaw), 0, Math.cos(yaw)] as const;
+    const up = [
+      right[1] * fwd[2] - right[2] * fwd[1],
+      right[2] * fwd[0] - right[0] * fwd[2],
+      right[0] * fwd[1] - right[1] * fwd[0],
+    ] as const;
+    const w = this.canvas.width;
+    const h = this.canvas.height;
+    const tn = Math.tan(this.fov / 2);
+    const nx = ((col + 0.5) / w) * 2 - 1;
+    const ex = this.eye[0];
+    const ez = this.eye[1];
+    const ey = this.ground + EYE_HEIGHT;
+    // the horizontal direction of the ray through the column, on the view's own height line
+    let dx = fwd[0] + right[0] * nx * tn * (w / h);
+    let dz = fwd[2] + right[2] * nx * tn * (w / h);
+    const dl = Math.hypot(dx, dz);
+    dx /= dl;
+    dz /= dl;
+    // sweep the ground outwards on a log grid: a place is seen when its row is above every nearer one's (the horizon sweep); a distance asked for takes the nearest seen place
+    const seen: { d: number; row: number }[] = [];
+    let top = Infinity;
+    for (let d = 0.5; d < 9000; d *= 1.004) {
+      const x = ex + dx * d;
+      const z = ez + dz * d;
+      const v = [x - ex, this.storeHeight(x, z) - ey, z - ez] as const;
+      const dot = (a: readonly [number, number, number]) => a[0] * v[0] + a[1] * v[1] + a[2] * v[2];
+      const row = ((1 - dot(up) / dot(fwd) / tn) / 2) * h;
+      if (row < top) {
+        top = row;
+        seen.push({ d, row });
+      }
+    }
+    return distances.map((d) => {
+      let best = seen[0];
+      for (const s of seen) if (Math.abs(Math.log(s.d / d)) < Math.abs(Math.log((best?.d ?? 1) / d))) best = s;
+      return best?.row ?? NaN;
+    });
+  }
   /** where the camera is: x, y (the eye's height above the sea datum), z */
   eyePosition(): [number, number, number] {
     return [this.eye[0], this.ground + EYE_HEIGHT, this.eye[1]];
@@ -255,7 +326,7 @@ export class Spine {
       return program(this.gl, 'bake', s.vs, s.fs);
     });
     this.groundProg = this.programs.get(`ground:${l.shape}`, () => {
-      const s = shaders.ground(l, WIND + MEADOW + STROKES);
+      const s = shaders.ground(l, WIND + MEADOW + VOLUME);
       return program(this.gl, 'ground', s.vs, s.fs);
     });
     this.grassProg = this.where
@@ -472,6 +543,7 @@ export class Spine {
       this.last = 'making the water tiles';
       this.tiles?.dispose();
       const stores = { water: this.readBack(wat), ground: this.readBack(store) };
+      this.groundStore = stores.ground;
       const tiles = createTiles(
         this.gl,
         this.eye,
@@ -514,6 +586,7 @@ export class Spine {
           () => this.bake(mcover, 'meadow cover', undefined, true),
         ),
       );
+      this.ensureBladeTiles();
     } else {
       if (!this.noMeadow) {
         const gl = this.gl;
@@ -527,7 +600,74 @@ export class Spine {
         this.noMeadow = t;
       }
       this.textures.set('uMeadow', this.noMeadow);
+      this.textures.set('uTiles', this.noTiles());
     }
+  }
+  /** The tiles of a world with no meadow: one empty texel (the ground never reads it). */
+  private noTiles(): WebGLTexture {
+    if (this.noTilesTex) return this.noTilesTex;
+    const gl = this.gl;
+    const t = gl.createTexture();
+    if (!t) throw new Error('could not create the empty tiles texture');
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, t);
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA8, 1, 1, 1);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    checkError(gl, 'the empty tiles texture');
+    this.noTilesTex = t;
+    return t;
+  }
+  /** The blades' tiles (the meadow's own blades seen from above, with mips; one array texture, a layer a tile): baked once per meadow number and blade heights, never per place or frame. */
+  private ensureBladeTiles(): void {
+    const m = this.meadow;
+    if (!m) return;
+    const gl = this.gl;
+    const tex = this.bakes.get(`tiles:${m.number}|${m.height[0]}|${m.height[1]}`, () => {
+      const p = this.programs.get('bladetile', () => {
+        const sh = tileProgram();
+        return program(gl, 'bladetile', sh.vs, sh.fs);
+      });
+      const t0 = performance.now();
+      this.last = 'baking the blade tiles';
+      this.writeFrame(); // the meadow's number is in the frame block
+      const tx = gl.createTexture();
+      if (!tx) throw new Error('blade tiles: could not create the texture');
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, tx);
+      gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.log2(TILE_PX) + 1, gl.RGBA16F, TILE_PX, TILE_PX, TILES.length);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.REPEAT);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
+      try {
+        gl.viewport(0, 0, TILE_PX, TILE_PX);
+        gl.disable(gl.DEPTH_TEST);
+        this.textures.use(p);
+        for (const [layer, t] of TILES.entries()) {
+          gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, tx, 0, layer);
+          checkFramebuffer(gl, 'blade tiles');
+          gl.uniform1f(this.loc(p, 'uSize'), t.size);
+          gl.uniform1f(this.loc(p, 'uCells'), t.cells);
+          gl.uniform1f(this.loc(p, 'uTufts'), t.tufts);
+          gl.uniform1f(this.loc(p, 'uSeed'), t.seed);
+          gl.uniform2f(this.loc(p, 'uHeights'), m.height[0], m.height[1]);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+        }
+        gl.finish();
+        checkError(gl, 'blade tiles');
+      } finally {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      }
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, tx);
+      gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      checkError(gl, 'blade tile mips');
+      const ms = performance.now() - t0;
+      info(`baked blade tiles: ${ms.toFixed(0)} ms`);
+      if (ms > 1000) problem(`baking the blade tiles took ${ms.toFixed(0)} ms`, new Error('a bake over 1 s'));
+      return tx;
+    });
+    this.textures.set('uTiles', tex);
   }
   /** A store's nodes as floats (RGBA, a node a texel), once: the tiles' sources are found from them. */
   private readBack(t: WebGLTexture): Float32Array {

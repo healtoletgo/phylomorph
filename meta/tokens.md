@@ -298,3 +298,5 @@
 | 2026-12-14 | builder | Grass round A and its revision: the meadow cover store, blade strokes painted on the ground at every distance, upright in the view's frame, the reference's green | 145,018 | 66 calls |
 | 2026-12-14 | builder | Grass round A2 (stopped: duplicated the revision above) | unknown (stopped) | — |
 | 2026-12-14 | builder | Grass round A3: strokes keyed to the eye's polar frame so turning does not swim them, dry patches removed | 73,897 | 34 calls |
+| 2026-12-14 | builder | Meadow look round by band measurement (rejected look: lime, horizontal scratches; its tools kept by the next round) | 133,998 | 78 calls |
+| 2026-12-14 | builder | Meadow volume: the ground marches through a baked tile of our own blades (two tile sizes, per-cell rotation, world variation), replacing the flat strokes; thinner near blades | 167,120 | 54 calls |
