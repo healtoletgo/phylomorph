@@ -60,6 +60,8 @@ vec3 bladeShade(vec3 alb, float t, vec3 n, vec3 v) {
 // The tile is our blades (tufts of three, their own heights, widths and numbers, as GRASS_VS draws them) seen from above and baked once per meadow into a repeating texture with mips: per texel
 // the blade standing there (its height fraction, its own number, how far from its axis), all multiplied by how much of the texel it covers. Two tiles of incommensurate sizes carry half the blades each;
 // each is read through the world cell it stands in (a cell's own turn and offset, the cell's border wobbled by noise) and the world's own noise thins, raises and tints them, so the repeat never shows.
+/** the farthest the geometry blades stand (metres), whatever the zoom: past it the meadow is the ground's volume of blades, which carries the same look (the view's zoom computes nothing) */
+export const GRASS_REACH = 30;
 export const TILE_PX = 1024;
 export const TILES = [
   { size: 1.7, cells: 12, tufts: 4, seed: 0 },
@@ -115,7 +117,9 @@ precision highp sampler2DArray;
 uniform sampler2DArray uTiles;
 const float TILE_A = ${TILES[0].size}, TILE_B = ${TILES[1].size}, TILE_PX = ${TILE_PX}.0;
 const float BLADE_W = 0.006;
-const float FAR_F0 = 0.03;   // metres a pixel spans where the blades are first read wider than they are
+const float FAR_F0 = 0.03;    // metres a pixel spans where the blades are first read wider than they are, among the geometry blades
+const float FAR_F1 = 0.004;   // and past them (from twice their reach): earlier, so the far meadow's blades stay strokes and never thin to speckle
+const float FAR_D0 = ${GRASS_REACH}.0;   // the geometry blades' end: past it the canopy grows with distance
 const float MOTTLE = 1.0;
 // the earth between the blades, as a multiplier of the grass matter (the blades themselves are bladeShade's)
 const vec3 VOL_EARTH = vec3(1.4, 1.0, 1.5);
@@ -142,22 +146,33 @@ vec4 tileGrad(float layer, vec2 xz, float size, float cell, float seed, vec2 ax,
 // the meadow's albedo seen by the ray rdv (eye to ground) arriving at the ground point P, a pixel f metres across: stepped down through the canopy from its top, each step the tile read at the
 // ray's place (less the wind's bend at that height), at the mip its footprint (across: f, along the ray: the step's run) asks for, its coverage the step's chance to stop the ray
 // Returns the blades' own lit colour (bladeShade at each hit, premultiplied by its coverage) and in .a what the ray leaves for the ground beneath; clumpK (mean one) scales the whole.
-vec4 meadowVolume(vec2 P, vec3 rdv, float f, out float clumpK) {
+vec4 meadowVolume(vec2 P, vec3 rdv, vec3 gn, float f, out float clumpK) {
   clumpK = 1.0;
   float Hm = fr_stand.w;
   if (Hm <= 0.0 || fr_meadow.w > 0.5) return vec4(0.0, 0.0, 0.0, 1.0);   // fr_meadow.w: the volume switched off (the benchmark's stages, Spine.off)
-  vec2 slope = rdv.xz / min(rdv.y, -0.04);        // metres along the ground, toward the eye, a metre higher
+  // past the blades' end the canopy grows with distance (heights, run and widths alike, by sc): the far meadow is the meadow at the blades' end seen again, its strokes the size they are there.
+  // fs is the pixel in that grown canopy. The tile itself is read at Q, sc times the widening kw (a pixel wider than a blade reads fewer, wider blades, as the geometry's survivors widen); Q is
+  // never a continuous function of distance in the read (that sends every point along a line of sight to one place in the tile: vertical streaks), but two octaves of it, shared among the steps
+  float dE = length(P - fr_eye.xz);
+  float sc = max(1.0, dE / FAR_D0);
+  float fs = f / sc;
+  float kw = max(1.0, fs / mix(FAR_F0, FAR_F1, smoothstep(FAR_D0, 2.0 * FAR_D0, dE)));
+  float Q = sc * kw;
+  float lq = log2(Q), q0 = exp2(floor(lq)), qw = smoothstep(0.0, 1.0, fract(lq));
+  float Hs = Hm * sc;
+  // metres along the ground, toward the eye, a metre higher above the ground's own plane (gn its normal): a face that looks at the eye is crossed in a short run, as the ground is
+  vec2 slope = rdv.xz / min(dot(rdv, gn) / max(gn.y, 0.2), -0.04);
   float sl = length(slope);
   if (sl > 5.0) slope *= 5.0 / sl;                // (the canopy seen from under 11 degrees is read as from 11: the run stays within a few tile cells)
-  // the start's jitter belongs to the grass: a hash of where the ray enters the canopy, in cells the size of a blade (or the pixel, when it is larger), so it moves with the grass and not with the screen
-  float jcell = max(0.004, 0.5 * f);
-  float jit = mdH(floor((P + slope * Hm) / jcell) * 0.37 + 5.3);
+  // the start's jitter belongs to the grass: a hash of where the ray enters the canopy, in cells of a power of two near the pixel (a cell that grows with distance streaks the same way)
+  float jcell = exp2(floor(log2(max(0.004 * Q, 0.5 * f))));
+  float jit = mdH(floor((P + slope * Hs) / jcell) * 0.37 + 5.3);
   vec3 eyeDir = normalize(vec3(-rdv.x, 0.0, -rdv.z) + vec3(1e-4, 0.0, 0.0));   // toward the eye along the ground: an upright blade turns its face to the view
-  // the steps: 12, 8 and 5 by the pixel's size, the count itself continuous (a float, the last step cut by the jitter), so no line where the count changes
-  float nf = mix(mix(12.0, 8.0, smoothstep(0.007, 0.014, f)), 5.0, smoothstep(0.04, 0.09, f));
+  // the steps: 12, 8 and 5 by the pixel's size in the grown canopy, the count itself continuous (a float, the last step cut by the jitter), so no line where the count changes
+  float nf = mix(mix(12.0, 8.0, smoothstep(0.007, 0.014, fs)), 5.0, smoothstep(0.04, 0.09, fs));
   int n = int(ceil(nf));
-  float ds = length(slope) * Hm / nf;
-  float fp = 1.5 * f;   // what blurs a blade into the mean is the pixel across the view; the run along the ray is read as a stroke (tileGrad)
+  float ds = length(slope) * Hs / nf;
+  float fp = 1.5 * f / Q;   // the pixel in the tile's own metres: what blurs a blade into the mean is the pixel across the view; the run along the ray is read as a stroke (tileGrad)
   float lodA = clamp(log2(fp * TILE_PX / TILE_A), 0.0, 10.0), lodB = clamp(log2(fp * TILE_PX / TILE_B), 0.0, 10.0);
   float coarse = smoothstep(0.5, 2.5, 0.5 * (lodA + lodB));
   vec2 sd = slope / max(length(slope), 1e-4);
@@ -165,30 +180,30 @@ vec4 meadowVolume(vec2 P, vec3 rdv, float f, out float clumpK) {
   // the world's own variation at 3 to 15 m: blade height, clump density, tone
   float hs = 0.75 + 0.5 * (0.6 * mdN(P * 0.12 + 11.0) + 0.4 * mdN(P * 0.3 + 5.0));
   float dw = 0.5 + 0.7 * (0.6 * mdN(P * 0.2 + 31.0) + 0.4 * mdN(P * 0.08 + 13.0));
-  float shift = 0.9 + 0.2 * mdN(P * 0.1 + 47.0);
   vec2 bend = meadowBend(P);
-  float kw = max(1.0, f / FAR_F0);   // past F0 a pixel is wider than a blade can be seen: the tile is read at 1/kw (the blades widen with the pixel), so the view keeps the strokes it has at F0; heights and the mean are the same
-  float Hg = 0.8 * Hm * hs, lenF = clamp(Hg / 0.45, 0.6, 1.7);
+  float Hg = 0.8 * Hs * hs, lenF = clamp(Hg / (0.45 * sc), 0.6, 1.7);
   vec3 acc = vec3(0.0);
   float T = 1.0;
   for (int i = 0; i < 12; i++) {
     if (i >= n) break;
     if (float(i) + jit >= nf) break;
-    float z = Hm * (1.0 - (float(i) + jit) / nf);
+    float z = Hs * (1.0 - (float(i) + jit) / nf);
     float tt = clamp(z / Hg, 0.0, 1.0);
     vec2 root = P + slope * z - bend * (Hg * lenF * (0.45 * tt + 0.55 * tt * tt));
-    vec4 a = tileGrad(0.0, root / kw, TILE_A, 2.0, 0.0, axRun / kw, axAcross / kw);
-    vec4 b = tileGrad(1.0, root / kw, TILE_B, 3.3, 41.0, axRun / kw, axAcross / kw);
+    // each step reads one of the two octaves, the finer with the chance 1 - qw (a hash of the step and the grass's own jitter): the blend is in the steps, at one read a step
+    float qs = fract(jit * 7.31 + float(i) * 0.618034) < qw ? 2.0 * q0 : q0;
+    vec4 a = tileGrad(0.0, root / qs, TILE_A, 2.0, 0.0, axRun / qs, axAcross / qs);
+    vec4 b = tileGrad(1.0, root / qs, TILE_B, 3.3, 41.0, axRun / qs, axAcross / qs);
     float c = a.w + b.w - a.w * b.w;
     if (c < 0.003) continue;
     vec3 q = mix(b.xyz / max(b.w, 1e-3), a.xyz / max(a.w, 1e-3), a.w / (a.w + b.w + 1e-5));   // height fraction, number, radius
-    float H = q.x * Hm * hs;
-    float vis = smoothstep(H + 0.015, H - 0.015, z);
+    float H = q.x * Hs * hs;
+    float vis = smoothstep(H + 0.015 * sc, H - 0.015 * sc, z);
     float tw = 1.0 - 0.8 * clamp(z / max(H, 1e-3), 0.0, 1.0);
     float inside = mix(smoothstep(tw + 0.12, tw - 0.12, q.z), tw, coarse);
     float thin = mix(smoothstep(dw + 0.08, dw - 0.08, q.y), clamp(dw, 0.0, 1.0), coarse);
     float cov = c * vis * inside * thin;
-    float alpha = 1.0 - pow(1.0 - min(cov, 0.99), clamp(ds / BLADE_W, 1.0, 12.0));
+    float alpha = 1.0 - pow(1.0 - min(cov, 0.99), clamp(ds / (BLADE_W * Q), 1.0, 12.0));
     float zr = clamp(z / max(H, 1e-3), 0.0, 1.0);
     float tone = mix(0.8 + 0.4 * fract(q.y * 61.7), 1.0, coarse) * (0.8 + 0.4 * meadowGrain(P));
     // the blade as the geometry draws it: its normal faces the view, leaning with the wind more toward the tip, a share of it up (GRASS_VS)
@@ -205,11 +220,11 @@ vec4 meadowVolume(vec2 P, vec3 rdv, float f, out float clumpK) {
   vec4 mb = tileRead(1.0, P, TILE_B, 3.3, 41.0, clamp(log2(fm * TILE_PX / TILE_B), 0.0, 10.0));
   vec4 ta = textureLod(uTiles, vec3(0.5, 0.5, 0.0), 10.0), tb = textureLod(uTiles, vec3(0.5, 0.5, 1.0), 10.0);
   float mot = (ma.x + mb.x) / max(ta.x + tb.x, 1e-4);
-  // and the irregular mottling of the pixel's own size, from the world: two octaves of noise, mean one
-  float cell = max(2.5 * f, 0.04);
+  // and the irregular mottling of the pixel's own size (a power of two near it), from the world: two octaves of noise, mean one
+  float cell = exp2(floor(log2(max(2.5 * f, 0.04))));
   float fine = (mdN(P / cell + 3.7) - 0.5) + 0.7 * (mdN(P / (3.1 * cell) + 9.1) - 0.5);
   float clump = clamp(1.0 + MOTTLE * (mot - 1.0) + 0.4 * fine, 0.4, 1.8);
-  clumpK = mix(1.0, clump, coarse * smoothstep(0.003, 0.025, f) * (1.0 - smoothstep(FAR_F0, 3.0 * FAR_F0, f)));
+  clumpK = mix(1.0, clump, coarse * smoothstep(0.003, 0.025, f) * (1.0 - smoothstep(0.03, 0.09, f)));
   return vec4(acc, T);
 }
 `;
@@ -550,8 +565,6 @@ export const share = (d: number, px: number): number => {
   const f = d * px;
   return 1 / (1 + Math.max(0, f - 6 * PX_REF) / (5 * PX_REF));
 };
-/** the farthest the geometry blades stand (metres), whatever the zoom: past it the meadow is the ground's volume of blades, which carries the same look (the view's zoom computes nothing) */
-export const GRASS_REACH = 30;
 
 export interface View {
   eye: readonly [number, number, number];

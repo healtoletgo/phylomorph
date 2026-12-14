@@ -243,6 +243,7 @@ void main() {
     rocks = rc.x * smoothstep(0.1, 0.25, f) + rc.y * smoothstep(0.32, 0.8, f) + rc.z * smoothstep(1.0, 2.5, f);
   }
   float rel = clamp(r0 / (2.0 * f) + rocks, 0.0, 1.0);
+  vec3 gn = n;                                           // the ground's own plane (the blades stand on it, dulled or not)
   n = normalize(mix(n, vec3(0.0, 1.0, 0.0), rel));      // what resolved dropped dulls the normal
   // matter by height and slope, lit as Terrain lights the land (land.frag.glsl): the sun, the sky's own light from above, the horizon's from the side
   float slope = acos(clamp(n.y, 0.0, 1.0));
@@ -257,7 +258,7 @@ void main() {
   if (mc > 0.01) {
     alb *= mix(1.0, 0.95 + 0.1 * meadowGrain(vP), mc);   // the earth under the blades: the grass's matter
     alb *= mix(vec3(1.0), VOL_EARTH, mc);
-    vol = meadowVolume(vP, normalize(to), f, clumpK);    // the blades' volume, marched from the pixel's own footprint, already lit
+    vol = meadowVolume(vP, normalize(to), gn, f, clumpK);    // the blades' volume, marched from the pixel's own footprint, already lit
   }
   vec3 vv = normalize(-to);
   float cav = sh.z;                                      // the store's cavity (0 where it is not read: near the eye)
