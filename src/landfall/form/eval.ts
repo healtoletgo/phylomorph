@@ -10,7 +10,23 @@
 // A field is a value of the kind `Field` (a DAG node of ../field.ts); the natives build them, `+` of two fields and `sum` add them.
 // Anything else in a field position (a number, text, an object, a product of fields) is a `not-lowerable` error at its span; the
 // evaluation is lazy, so `check` forces every member and that is the checker.
-import { add, blur, cone, FieldError, flat, type Node, noise, pin, shoreOf } from '../field.ts';
+import {
+  add,
+  blur,
+  cone,
+  curve,
+  FieldError,
+  flat,
+  high,
+  type Node,
+  noise,
+  peak,
+  pin,
+  ridge,
+  sector,
+  shoreOf,
+} from '../field.ts';
+import { scatterCones } from '../scatter.ts';
 import type { Body, Decl, Dim, Expr, TypeRef } from './ast.ts';
 import { DiagError, diag, fail, formatDiagnostic, nearest, type Span } from './diagnostics.ts';
 import { parse } from './parse.ts';
@@ -583,7 +599,7 @@ const sum: Native = {
   },
 };
 // ---- the natives of the rest: each argument is checked for its kind, with the span of what was written ----
-type Want = 'length' | 'none' | 'angle' | 'bool' | 'field' | 'place' | 'course' | 'list' | 'obj';
+type Want = 'length' | 'none' | 'angle' | 'bool' | 'field' | 'place' | 'course' | 'list' | 'obj' | 'range';
 function checkArgs(name: string, a: Value[], spans: Span[], at: Span, ws: Want[], optional = 0): Value[] {
   if (a.length > ws.length || a.length < ws.length - optional)
     fail(
@@ -601,13 +617,15 @@ function checkArgs(name: string, a: Value[], spans: Span[], at: Span, ws: Want[]
           ? v.t === 'field'
           : w === 'bool'
             ? v.t === 'bool'
-            : w === 'place'
-              ? v.t === 'place'
-              : w === 'course'
-                ? v.t === 'course'
-                : w === 'list'
-                  ? v.t === 'list'
-                  : v.t === 'obj';
+            : w === 'range'
+              ? v.t === 'range'
+              : w === 'place'
+                ? v.t === 'place'
+                : w === 'course'
+                  ? v.t === 'course'
+                  : w === 'list'
+                    ? v.t === 'list'
+                    : v.t === 'obj';
     if (!ok) {
       if (w === 'field') notLowerable(v, spans[i] as Span);
       fail(
@@ -652,6 +670,46 @@ function oklch(l: number, c: number, h: number): [number, number, number] {
   const enc = (x: number) => Math.min(1, Math.max(0, x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055));
   return [enc(lin[0] as number), enc(lin[1] as number), enc(lin[2] as number)];
 }
+
+/** the summits of a list of forms: the places they state with a height (a form whose `where` has none is no summit) */
+function summitsOf(list: List, span: Span): Place[] {
+  const out: Place[] = [];
+  for (const it of list.items) {
+    if (it.t !== 'obj') continue;
+    const w = lookup(it, 'where') ? read(it, 'where', span) : undefined;
+    if (w?.t === 'place' && w.h !== undefined) out.push(w);
+  }
+  return out;
+}
+/** Terrain's angle of a bearing: 0 along +x (east), toward +z (south) */
+const terrainAngle = (bearing: number): number => (((bearing + 270) % 360) + 360) % 360;
+/** the centripetal Catmull-Rom curve through places (Terrain's path.glsl), as a polyline */
+function splineThrough(pts: readonly (readonly [number, number])[], pieces = 12): [number, number][] {
+  const at = (i: number): [number, number] => pts[i] as [number, number];
+  const out: [number, number][] = [at(0)];
+  const mix = (a: [number, number], b: [number, number], t: number): [number, number] => [
+    a[0] + (b[0] - a[0]) * t,
+    a[1] + (b[1] - a[1]) * t,
+  ];
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const p1 = at(i);
+    const p2 = at(i + 1);
+    const p0: [number, number] = i > 0 ? at(i - 1) : [2 * p1[0] - p2[0], 2 * p1[1] - p2[1]];
+    const p3: [number, number] = i + 2 < pts.length ? at(i + 2) : [2 * p2[0] - p1[0], 2 * p2[1] - p1[1]];
+    const t1 = Math.sqrt(Math.max(Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), 1e-3));
+    const t2 = t1 + Math.sqrt(Math.max(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]), 1e-3));
+    const t3 = t2 + Math.sqrt(Math.max(Math.hypot(p3[0] - p2[0], p3[1] - p2[1]), 1e-3));
+    for (let j = 1; j <= pieces; j++) {
+      const t = t1 + (t2 - t1) * (j / pieces);
+      const a1 = mix(p0, p1, t / t1);
+      const a2 = mix(p1, p2, (t - t1) / (t2 - t1));
+      const a3 = mix(p2, p3, (t - t2) / (t3 - t2));
+      out.push(mix(mix(a1, a2, t / t2), mix(a2, a3, (t - t1) / (t3 - t1)), (t - t1) / (t2 - t1)));
+    }
+  }
+  return out;
+}
+const rangeOf = (v: Value | undefined): [number, number] => [(v as Range).lo, (v as Range).hi];
 const NATIVES: [string, Value][] = [
   [
     'noise',
@@ -667,6 +725,131 @@ const NATIVES: [string, Value][] = [
   ],
   ['flat', native('flat', ['length'], ([h]) => flat(h as number))],
   ['sum', sum],
+  // the height above `level` of the tallest summit in a list of forms
+  fn('tallest', ['list', 'length'], 0, (a, spans) => ({
+    t: 'num',
+    v: Math.max(...summitsOf(a[0] as List, spans[0] as Span).map((p) => (p.h as number) - nn(a[1])), 0),
+    dim: 'length',
+  })),
+  fn('high', ['list'], 0, (a, spans) => {
+    const l = a[0] as List;
+    if (l.items.length === 0)
+      fail('bad-call', spans[0] as Span, 'high of an empty list.', 'Give high at least one field.');
+    return { t: 'field', node: high(...l.items.map((v) => asField(v, spans[0] as Span))) };
+  }),
+  fn('curve', ['field', 'none', 'none', 'length'], 0, (a) => ({
+    t: 'field',
+    node: curve((a[0] as Field).node, { power: nn(a[1]), contrast: nn(a[2]), height: nn(a[3]) }),
+  })),
+  // a field times a compass sector: bearings in degrees clockwise from north, the ring near..far, rising over `edge`
+  fn('sector', ['field', 'angle', 'angle', 'length', 'length', 'length'], 0, (a) => ({
+    t: 'field',
+    node: sector((a[0] as Field).node, { from: nn(a[1]), to: nn(a[2]), near: nn(a[3]), far: nn(a[4]), edge: nn(a[5]) }),
+  })),
+  // the masses of a range: Terrain's scatter of cones over the sector, standing where the summits do (their distances widened by reachIn and
+  // reachOut), of a height that is a share of the tallest summit above `level`
+  fn(
+    'scatter',
+    [
+      'list',
+      'length',
+      'angle',
+      'angle',
+      'length',
+      'length',
+      'length',
+      'none',
+      'none',
+      'range',
+      'range',
+      'length',
+      'length',
+    ],
+    0,
+    (a, spans) => {
+      const [summits, level, from, to, near, far, spacing, evenness, number, radius, share, reachIn, reachOut] = [
+        summitsOf(a[0] as List, spans[0] as Span),
+        nn(a[1]),
+        nn(a[2]),
+        nn(a[3]),
+        nn(a[4]),
+        nn(a[5]),
+        nn(a[6]),
+        nn(a[7]),
+        nn(a[8]),
+        rangeOf(a[9]),
+        rangeOf(a[10]),
+        nn(a[11]),
+        nn(a[12]),
+      ] as [
+        Place[],
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        [number, number],
+        [number, number],
+        number,
+        number,
+      ];
+      const tallest = Math.max(...summits.map((p) => (p.h as number) - level), 0);
+      if (tallest <= 0)
+        fail(
+          'bad-call',
+          spans[0] as Span,
+          'The range has no summit above the sea, so its masses have no height.',
+          'Give the range a part with a place whose height is above the sea.',
+        );
+      const dist = summits.map((p) => Math.hypot(p.x, p.z));
+      const cones = scatterCones({
+        near: Math.max(near, Math.min(...dist, far) - reachIn),
+        far: Math.min(far, Math.max(...dist, 0) + reachOut),
+        from: terrainAngle(from),
+        to: terrainAngle(to),
+        spacing,
+        evenness,
+        number,
+        radius,
+        height: [share[0] * tallest, share[1] * tallest],
+      });
+      if (cones.length === 0)
+        fail(
+          'bad-call',
+          spans[0] as Span,
+          'The range lays no masses between its summits.',
+          'Widen its sector or its distances.',
+        );
+      // the masses are heights above the sea (Terrain's), the highest of flat land at the sea and every cone
+      return { t: 'field', node: high(flat(0), peak(cones)) };
+    },
+  ),
+  // the crest from the summits (east to west by Terrain's angle) to the saddle, at the lowest summit's height
+  fn('crest', ['list', 'place', 'length', 'none', 'length'], 0, (a, spans) => {
+    const saddle = a[1] as Place;
+    const summits = summitsOf(a[0] as List, spans[0] as Span).filter((p) => !(p.x === saddle.x && p.z === saddle.z));
+    if (summits.length === 0)
+      fail(
+        'bad-call',
+        spans[0] as Span,
+        'The ridge has no summits to join to the saddle.',
+        'Give the range parts with a height.',
+      );
+    const bearing = (p: Place) => ((Math.atan2(p.x, -p.z) * 180) / Math.PI + 360) % 360;
+    const order = [...summits].sort((p, q) => terrainAngle(bearing(q)) - terrainAngle(bearing(p)));
+    const level = nn(a[4]);
+    const knots = splineThrough([...order, saddle].map((p) => [p.x, p.z] as const));
+    const base = ridge({
+      radius: nn(a[2]),
+      falloff: nn(a[3]),
+      height: Math.min(...summits.map((p) => (p.h as number) - level)),
+      knots,
+    });
+    return { t: 'field', node: base };
+  }),
   fn('blur', ['field', 'length'], 0, (a) => ({ t: 'field', node: blur((a[0] as Field).node, nn(a[1])) })),
   fn('course', ['list', 'bool'], 1, (a, spans) => {
     const l = a[0] as List;
@@ -719,10 +902,15 @@ const NATIVES: [string, Value][] = [
   // hold the ground to the height each listed form's `where` states (a place with no height stands on the ground: nothing to hold)
   fn('pinned', ['field', 'list'], 0, (a, spans) => {
     const pins: { x: number; z: number; height: number; radius: number }[] = [];
-    for (const it of (a[1] as List).items) {
-      if (it.t !== 'obj') continue;
+    // a form with no place of its own (a range) is followed to its parts
+    const visit = (it: Value): void => {
+      if (it.t !== 'obj') return;
       const w = lookup(it, 'where') ? read(it, 'where', spans[1] as Span) : undefined;
-      if (w?.t !== 'place' || w.h === undefined) continue;
+      if (w?.t !== 'place') {
+        for (const n of objParts(it)) visit(read(it, n, spans[1] as Span));
+        return;
+      }
+      if (w.h === undefined) return;
       const r = lookup(it, 'radius') ? read(it, 'radius', spans[1] as Span) : undefined;
       if (r?.t !== 'num' || r.dim !== 'length')
         fail(
@@ -732,7 +920,8 @@ const NATIVES: [string, Value][] = [
           'Give it a radius: a length.',
         );
       pins.push({ x: w.x, z: w.z, height: w.h, radius: r.v });
-    }
+    };
+    for (const it of (a[1] as List).items) visit(it);
     return { t: 'field', node: pin((a[0] as Field).node, pins) };
   }),
   ['object', newObj(null)],

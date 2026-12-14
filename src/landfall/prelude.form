@@ -12,14 +12,13 @@ let coast = object {
   input course: Course
 }
 
-// The ground: one height, and what it is made of. Its masses are blurred (smoothing), its fine relief is noise, the land comes down to
+// The ground: one height, and what it is made of. Its masses (heights above the sea, from a range) stand over flat land at the eye, its fine relief is noise, the land comes down to
 // the sea over `bank`, the sea falls away in a lip and a beach, and its parts (the pins) hold their heights.
 let ground = object {
   input level: Length
   input shoreline: Course
   input groundAtEye: Length
   input masses: Field = flat(0m)
-  input smoothing: Length = 120m
   input detail: Length = 5m
   input bank: Length = 40m
   input beach: Number = 0.075
@@ -29,9 +28,37 @@ let ground = object {
   input snowSoftness: Number = 0.3
   input rockSlope: Angle = 32°
   input rockSoftness: Number = 0.2
-  let land = sum([flat(groundAtEye), noise(90m, detail, 9, 1), blur(masses, smoothing)])
+  let land = sum([high([flat(groundAtEye), sum([masses, flat(level)])]), noise(90m, detail, 9, 1)])
   output height: Field = pinned(shore(land, shoreline, level, bank, beach, lip, depth), parts(self))
   output matter: Matter = matter(snowLine, snowSoftness, rockSlope, rockSoftness)
+}
+
+// A range: masses scattered over a compass sector where its summits stand (Terrain's mountain character: scattered, blurred, curved, faded at the
+// sector's edge), and a crest joining the summits to a saddle. Its parts are the summits (pins); the saddle is a pin of its own.
+let range = object {
+  input from: Angle
+  input to: Angle
+  input near: Length = 3500m
+  input far: Length = 30000m
+  input saddle: Place
+  input saddleRadius: Length = 800m
+  input level: Length
+  input number: Number = 4
+  input spacing: Length = 2600m
+  input evenness: Number = 0.35
+  input massRadius: Range = 1800m..3200m
+  input massHeight: Range = 0.55..1.05
+  input reachIn: Length = 1500m
+  input reachOut: Length = 3000m
+  input smoothing: Length = 120m
+  input power: Number = 1.1
+  input contrast: Number = 1.1
+  input edge: Length = 600m
+  input ridgeRadius: Length = 1800m
+  input ridgeFalloff: Number = 0.8
+  part pass = pin { where = saddle; radius = saddleRadius }
+  let top = tallest(parts(self), level)
+  output relief: Field = high([sector(curve(blur(scatter(parts(self), level, from, to, near, far, spacing, evenness, number, massRadius, massHeight, reachIn, reachOut), smoothing), power, contrast, top), from, to, near, far, edge), crest(parts(self), saddle, ridgeRadius, ridgeFalloff, level)])
 }
 
 let ocean = object {

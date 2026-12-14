@@ -41,16 +41,17 @@ world {
     level = seaLevel
     shoreline = coast.course
     groundAtEye = groundAtEye
-    masses = sum([
-      cone(3652.1m, -8202.8m, 2478m, 5500m),
-      cone(6677m, -7160.2m, 2017m, 5500m),
-      cone(7578.3m, -3533.8m, 1681m, 5500m)
-    ])
+    masses = alpine.relief
+    part alpine = range {
+      from = 337.5°
+      to = 90°
+      level = seaLevel
+      saddle = @N/11089.97m/748.245m
+      part summit = pin { where = @NNE.06666667/8979.088m/2914.743m; radius = 2500m }
+      part ridge = pin { where = @NNE.91111111/9790.285m/2372.408m; radius = 2500m }
+      part easternSummit = pin { where = @NE.88888889/8361.764m/1977.06m; radius = 2500m }
+    }
     part eye = pin { where = @N/0m/-1.65m; radius = 12m }
-    part saddle = pin { where = @N/11089.97m/748.245m; radius = 800m }
-    part summit = pin { where = @NNE.06666667/8979.088m/2914.743m; radius = 2500m }
-    part ridge = pin { where = @NNE.91111111/9790.285m/2372.408m; radius = 2500m }
-    part easternSummit = pin { where = @NE.88888889/8361.764m/1977.06m; radius = 2500m }
     part control01 = pin { where = @N/20m/-1.15m }
     part control02 = pin { where = @NE/100m/7.35m }
     part control03 = pin { where = @E/20m/-0.25m }

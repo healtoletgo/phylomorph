@@ -22,7 +22,19 @@ export interface Arg {
   readonly type: Type;
   readonly role: Role;
 }
-export type Kind = 'noise' | 'cone' | 'flat' | 'bump' | 'add' | 'blur' | 'shore';
+export type Kind =
+  | 'noise'
+  | 'cone'
+  | 'flat'
+  | 'bump'
+  | 'add'
+  | 'blur'
+  | 'shore'
+  | 'peak'
+  | 'high'
+  | 'curve'
+  | 'sector'
+  | 'ridge';
 export interface Native {
   readonly name: string;
   readonly args: readonly Arg[]; // uniform args are the numbers of `k`, in order; varying args are the kids
@@ -117,8 +129,32 @@ function shore(h: number, s: number, k: readonly number[]): number {
   return Math.min(h, level + (h - level) * smooth(clamp01(-s / bank)));
 }
 
-/** a pin's pull: 1 at its place, falling smoothly to 0 at its radius */
-const bumpWeight = (dx: number, dz: number, radius: number): number => 1 - smooth(clamp01(Math.hypot(dx, dz) / radius));
+/** distance from a place to a polyline, the knots x0,z0,x1,z1... */
+const polyDistance = (p: readonly [number, number], k: readonly number[], from: number): number => {
+  let best = Number.POSITIVE_INFINITY;
+  for (let i = from; i + 3 < k.length; i += 2) {
+    const ax = k[i] as number;
+    const az = k[i + 1] as number;
+    const bx = (k[i + 2] as number) - ax;
+    const bz = (k[i + 3] as number) - az;
+    const t = clamp01(((p[0] - ax) * bx + (p[1] - az) * bz) / Math.max(bx * bx + bz * bz, 1e-6));
+    best = Math.min(best, Math.hypot(p[0] - ax - t * bx, p[1] - az - t * bz));
+  }
+  return best;
+};
+/** a bearing (degrees clockwise from north) of a place, x east and z south */
+const bearingOf = (x: number, z: number): number => ((((Math.atan2(x, -z) * 180) / Math.PI) % 360) + 360) % 360;
+/** the sector's factor: 0 outside the compass sector `from` clockwise to `to` and the ring near..far, rising to 1 over `edge` metres (Terrain's sector.glsl) */
+const sectorFactor = (x: number, z: number, k: readonly number[]): number => {
+  const [from, to, near, far, edge] = k as [number, number, number, number, number];
+  const r = Math.hypot(x, z);
+  let span = (((to - from) % 360) + 360) % 360;
+  if (span === 0) span = 360;
+  const da = (((bearingOf(x, z) - from) % 360) + 360) % 360;
+  const within = da <= span ? Math.min(da, span - da) : -Math.min(da - span, 360 - da);
+  const arc = span >= 360 ? 1e9 : (within * Math.PI * r) / 180;
+  return smooth(clamp01(Math.min(arc, r - near, far - r) / Math.max(edge, 1e-3)));
+};
 const arg = (name: string): Arg => ({ name, type: 'Length', role: 'uniform' });
 export const natives: Record<Kind, Native> = {
   noise: {
@@ -177,16 +213,22 @@ export const natives: Record<Kind, Native> = {
     nonlinear: false,
     bands: false,
     packed: true,
+    // Terrain's pin rule: each pin pulls by the inverse-distance share (1/r - 1/R)^2, so overlapping pins interpolate by nearness, and the pull
+    // fades in over the pin's outer half (smoothstep of 1 - r/R from 0 to 0.5)
     cpu: ([x, z], k) => {
-      let sum = 0;
-      let weights = 0;
+      let sw = 0;
+      let sd = 0;
+      let near = 0;
       for (let t = 0; t < k.length; t += 4) {
         const [cx, cz, delta, radius] = k.slice(t, t + 4) as [number, number, number, number];
-        const w = bumpWeight(x - cx, z - cz, radius);
-        sum += delta * w;
-        weights += w;
+        const r = Math.hypot(x - cx, z - cz);
+        if (r >= radius) continue;
+        const w = (1 / Math.max(r, 1e-3) - 1 / radius) ** 2;
+        sw += w;
+        sd += w * delta;
+        near = Math.max(near, 1 - r / radius);
       }
-      return sum / Math.max(1, weights); // where pins overlap their pulls are shares of one: the pins interpolate, they do not pile up
+      return sw <= 0 ? 0 : (sd / sw) * smooth(clamp01(near / 0.5));
     },
   },
   add: {
@@ -221,6 +263,89 @@ export const natives: Record<Kind, Native> = {
       return sum / TAPS;
     },
   },
+  peak: {
+    // masses: the highest of many cones (Terrain's scatter, `how: max`)
+    name: 'peak',
+    args: [arg('x'), arg('z'), arg('height'), arg('radius')],
+    out: 'Length',
+    pass: false,
+    nonlinear: false,
+    bands: false,
+    packed: false,
+    cpu: ([x, z], k) => {
+      let best = 0;
+      for (let t = 0; t < k.length; t += 4) {
+        const [cx, cz, height, radius] = k.slice(t, t + 4) as [number, number, number, number];
+        best = Math.max(best, height * Math.max(0, 1 - Math.hypot(x - cx, z - cz) / radius));
+      }
+      return best;
+    },
+  },
+  high: {
+    // the highest of its fields
+    name: 'high',
+    args: [{ name: 'fields', type: 'Length', role: 'varying' }],
+    out: 'Length',
+    pass: false,
+    nonlinear: true,
+    bands: false,
+    packed: false,
+    cpu: (p, _k, kid, kids) => {
+      let best = Number.NEGATIVE_INFINITY;
+      for (let i = 0; i < kids; i++) best = Math.max(best, kid(i, p));
+      return best;
+    },
+  },
+  curve: {
+    // Terrain's curve: the land raised to a power and its contrast stretched about the middle of `height`
+    name: 'curve',
+    args: [{ name: 'field', type: 'Length', role: 'varying' }, arg('power'), arg('contrast'), arg('height')],
+    out: 'Length',
+    pass: false,
+    nonlinear: true,
+    bands: false,
+    packed: false,
+    cpu: (p, k, kid) => {
+      const [power, contrast, height] = k as [number, number, number];
+      const t = Math.max(kid(0, p) / height, 0) ** power;
+      return (0.5 + (t - 0.5) * contrast) * height;
+    },
+  },
+  sector: {
+    // the field times a compass sector's factor (Terrain's `multiply` by a sector)
+    name: 'sector',
+    args: [
+      { name: 'field', type: 'Length', role: 'varying' },
+      arg('from'),
+      arg('to'),
+      arg('near'),
+      arg('far'),
+      arg('edge'),
+    ],
+    out: 'Length',
+    pass: false,
+    nonlinear: true,
+    bands: false,
+    packed: false,
+    cpu: (p, k, kid) => kid(0, p) * sectorFactor(p[0], p[1], k),
+  },
+  ridge: {
+    // `height` along a polyline of places, falling to 0 at `radius` from it, the fall taking `falloff` of the radius (Terrain's path)
+    name: 'ridge',
+    args: [arg('radius'), arg('height'), arg('falloff'), arg('course')],
+    out: 'Length',
+    pass: false,
+    nonlinear: false,
+    bands: false,
+    packed: false,
+    cpu: (p, k) => {
+      const [radius, height, falloff] = k as [number, number, number];
+      return (
+        (1 - smooth(clamp01((polyDistance(p, k, 3) - radius * (1 - falloff)) / Math.max(radius * falloff, 1e-6)))) *
+        height
+      );
+    },
+  },
   shore: {
     // the coast of a course (see `shore` above)
     name: 'shore',
@@ -242,7 +367,7 @@ export const natives: Record<Kind, Native> = {
     cpu: (p, k, kid) => shore(kid(0, p), seaside(p, k.slice(SHORE_HEAD), k[5] === 1), k),
   },
 };
-const SINGLE_HEAD: Partial<Record<Kind, number>> = { blur: 1, shore: SHORE_HEAD };
+const SINGLE_HEAD: Partial<Record<Kind, number>> = { blur: 1, shore: SHORE_HEAD, curve: 3, sector: 5, ridge: 3 };
 
 // ---- building ----
 function make(kind: Kind, k: number[], kids: Node[]): Node {
@@ -255,10 +380,12 @@ function make(kind: Kind, k: number[], kids: Node[]): Node {
       : n.packed
         ? k.length === 0 || k.length % uniforms !== 0
         : head !== undefined &&
-          (k.length < head || (kind === 'shore' && (k.length - head < 4 || (k.length - head) % 2 !== 0)))
+          (k.length < head ||
+            ((kind === 'shore' || kind === 'ridge') && (k.length - head < 4 || (k.length - head) % 2 !== 0)) ||
+            (kind !== 'shore' && kind !== 'ridge' && k.length !== head))
   )
     throw new FieldError(
-      `${n.name}: expects ${n.packed ? `a multiple of ${uniforms}` : kind === 'shore' ? 'six settings and at least two knots' : 'its settings'}, got ${k.length} constants`,
+      `${n.name}: expects ${n.packed ? `a multiple of ${uniforms}` : kind === 'shore' || kind === 'ridge' ? 'its settings and at least two knots' : 'its settings'}, got ${k.length} constants`,
     );
   for (const [i, v] of k.entries())
     if (!Number.isFinite(v))
@@ -279,6 +406,35 @@ export const cone = (a: { x: number; z: number; height: number; radius: number }
   return make('cone', [a.x, a.z, a.height, a.radius], []);
 };
 export const flat = (height: number): Node => make('flat', [height], []);
+export const peak = (cones: readonly { x: number; z: number; height: number; radius: number }[]): Node => {
+  if (cones.length === 0) throw new FieldError('peak: needs at least one cone');
+  for (const c of cones) if (!(c.radius > 0)) throw new FieldError(`peak: radius must be positive, got ${c.radius}`);
+  return make(
+    'peak',
+    cones.flatMap((c) => [c.x, c.z, c.height, c.radius]),
+    [],
+  );
+};
+export const high = (...fields: Node[]): Node => {
+  if (fields.length === 0) throw new FieldError('high: needs at least one field');
+  return make('high', [], fields);
+};
+export const curve = (field: Node, a: { power: number; contrast: number; height: number }): Node => {
+  if (!(a.height > 0)) throw new FieldError(`curve: height must be positive, got ${a.height} m`);
+  return make('curve', [a.power, a.contrast, a.height], [field]);
+};
+export const sector = (field: Node, a: { from: number; to: number; near: number; far: number; edge: number }): Node =>
+  make('sector', [a.from, a.to, a.near, a.far, a.edge], [field]);
+export const ridge = (a: {
+  radius: number;
+  height: number;
+  falloff: number;
+  knots: readonly (readonly [number, number])[];
+}): Node => {
+  if (!(a.radius > 0)) throw new FieldError(`ridge: radius must be positive, got ${a.radius} m`);
+  if (a.knots.length < 2) throw new FieldError(`ridge: a ridge needs at least two places, got ${a.knots.length}`);
+  return make('ridge', [a.radius, a.height, a.falloff, ...a.knots.flat()], []);
+};
 export const bump = (a: { x: number; z: number; delta: number; radius: number }): Node => {
   if (!(a.radius > 0)) throw new FieldError(`pin: radius must be positive, got ${a.radius}`);
   return make('bump', [a.x, a.z, a.delta, a.radius], []);
@@ -457,6 +613,67 @@ float PL${i}(vec2 p, float s) {
       }
       return { store: `PL${i}(p, s)`, tail: '0.0' };
     }
+    if (n.kind === 'high') {
+      const kids = n.kids.map((c, j) => go(c, `${path}/high[${j}]`, true));
+      return {
+        store: kids.map((c) => c.store).reduce((hi, e) => `max(${hi}, ${e})`),
+        tail: kids.map((c) => c.tail).join(' + '),
+      };
+    }
+    if (n.kind === 'curve') {
+      const kid = go(n.kids[0] as Node, `${path}/curve`, true);
+      const b = constants.length;
+      constants.push(...n.k);
+      defs.push(`float V${i}(vec2 p, float s) {
+  float h = ${kid.store};
+  float t = pow(max(h / K(${b + 2}), 0.0), K(${b}));
+  return (0.5 + (t - 0.5) * K(${b + 1})) * K(${b + 2});
+}`);
+      return { store: `V${i}(p, s)`, tail: kid.tail };
+    }
+    if (n.kind === 'sector') {
+      const kid = go(n.kids[0] as Node, `${path}/sector`, true);
+      const b = constants.length;
+      constants.push(...n.k);
+      defs.push(`float V${i}(vec2 p, float s) {
+  float h = ${kid.store};
+  float r = length(p);
+  float span = mod(K(${b + 1}) - K(${b}) + 360.0, 360.0); if (span == 0.0) span = 360.0;
+  float da = mod(degrees(atan(p.x, -p.y)) + 360.0 - K(${b}) + 360.0, 360.0);
+  float within = da <= span ? min(da, span - da) : -min(da - span, 360.0 - da);
+  float arc = span >= 360.0 ? 1e9 : radians(within) * r;
+  return h * smooth01(min(arc, min(r - K(${b + 2}), K(${b + 3}) - r)) / max(K(${b + 4}), 1e-3));
+}`);
+      return { store: `V${i}(p, s)`, tail: kid.tail };
+    }
+    if (n.kind === 'ridge') {
+      const b = constants.length;
+      constants.push((n.k.length - 3) / 2, ...n.k);
+      defs.push(`float V${i}(vec2 p) {
+  float best = 1e30;
+  for (int j = 0, c = int(K(${b})) - 1; j < c; j++) {
+    vec2 a = vec2(K(${b + 4} + 2 * j), K(${b + 5} + 2 * j));
+    vec2 ab = vec2(K(${b + 6} + 2 * j), K(${b + 7} + 2 * j)) - a; vec2 ap = p - a;
+    best = min(best, length(ap - ab * clamp(dot(ap, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0)));
+  }
+  float R = K(${b + 1}); float F = K(${b + 3});
+  return (1.0 - smooth01((best - R * (1.0 - F)) / max(R * F, 1e-6))) * K(${b + 2});
+}`);
+      return { store: `V${i}(p)`, tail: '0.0' };
+    }
+    if (n.kind === 'peak') {
+      const b = constants.length;
+      constants.push(n.k.length / 4, ...n.k);
+      defs.push(`float V${i}(vec2 p) {
+  float best = 0.0;
+  for (int j = 0, n = int(K(${b})); j < n; j++) {
+    int o = ${b + 1} + 4 * j;
+    best = max(best, K(o + 2) * max(0.0, 1.0 - length(p - vec2(K(o), K(o + 1))) / K(o + 3)));
+  }
+  return best;
+}`);
+      return { store: `V${i}(p)`, tail: '0.0' };
+    }
     if (n.kind === 'shore') {
       const kid = go(n.kids[0] as Node, `${path}/shore`, true);
       const b = constants.length;
@@ -484,13 +701,15 @@ float PL${i}(vec2 p, float s) {
     constants.push(arity, ...n.k); // the term count first: the loop reads it, so a new term is data
     if (n.kind === 'bump') {
       defs.push(`float C${i}(vec2 p) {
-  float sum = 0.0; float ws = 0.0;
+  float sw = 0.0; float sd = 0.0; float near = 0.0;
   for (int j = 0, n = int(K(${b})); j < n; j++) {
     int o = ${b + 1} + 4 * j;
-    float w = 1.0 - smooth01(length(p - vec2(K(o), K(o + 1))) / K(o + 3));
-    sum += K(o + 2) * w; ws += w;
+    float R = K(o + 3); float r = length(p - vec2(K(o), K(o + 1)));
+    if (r >= R) continue;
+    float w = pow(1.0 / max(r, 1e-3) - 1.0 / R, 2.0);
+    sw += w; sd += w * K(o + 2); near = max(near, 1.0 - r / R);
   }
-  return sum / max(1.0, ws);
+  return sw <= 0.0 ? 0.0 : sd / sw * smooth01(near / 0.5);
 }`);
       return { store: `C${i}(p)`, tail: '0.0' };
     }
