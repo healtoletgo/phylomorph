@@ -255,7 +255,7 @@ void main() {
   else if (up >= float(NU) * DU - 2.0 * DU && h0 >= fr_sea.x) mc = grassCover(slope, h0 - fr_sea.x);
   if (mc > 0.01) {
     alb *= mix(1.0, 0.95 + 0.1 * meadowGrain(vP), mc);   // the earth under the blades: the grass's matter
-    alb *= mix(vec3(1.0), VOL_EARTH, mc);
+    alb *= mix(vec3(1.0), volEarth(f), mc);
     vol = meadowVolume(vP, normalize(to), f, clumpK);    // the blades' volume, marched from the pixel's own footprint, already lit
   }
   vec3 vv = normalize(-to);

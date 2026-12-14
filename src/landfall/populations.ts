@@ -116,7 +116,7 @@ const float TILE_A = ${TILES[0].size}, TILE_B = ${TILES[1].size}, TILE_PX = ${TI
 const float BLADE_W = 0.006;
 const float MOTTLE = 1.0;
 // the earth between the blades, as a multiplier of the grass matter (the blades themselves are bladeShade's)
-const vec3 VOL_EARTH = vec3(1.4, 1.0, 1.5);
+vec3 volEarth(float f) { return mix(vec3(2.4, 1.7, 2.5), vec3(1.4, 1.0, 1.5), smoothstep(0.003, 0.011, f)); }   // lighter earth shows through when a pixel is small
 // a tile read through the world cell it stands in: the cell's own turn and offset, its border wobbled by noise (no straight seam)
 vec4 tileRead(float layer, vec2 xz, float size, float cell, float seed, float lod) {
   vec2 w = vec2(mdN(xz * 0.31 + seed), mdN(xz * 0.31 + seed + 7.7)) - 0.5;
@@ -137,7 +137,7 @@ vec4 meadowVolume(vec2 P, vec3 rdv, float f, out float clumpK) {
   float sl = length(slope);
   if (sl > 5.0) slope *= 5.0 / sl;                // (the canopy seen from under 11 degrees is read as from 11: the run stays within a few tile cells)
   // the start's jitter belongs to the grass: a hash of where the ray enters the canopy, in cells the size of a blade (or the pixel, when it is larger), so it moves with the grass and not with the screen
-  float jcell = max(0.004, 0.5 * f);
+  float jcell = max(0.0005, 0.5 * f);
   float jit = mdH(floor((P + slope * Hm) / jcell) * 0.37 + 5.3);
   vec3 eyeDir = normalize(vec3(-rdv.x, 0.0, -rdv.z) + vec3(1e-4, 0.0, 0.0));   // toward the eye along the ground: an upright blade turns its face to the view
   // the steps: 12, 8 and 5 by the pixel's size, the count itself continuous (a float, the last step cut by the jitter), so no line where the count changes
@@ -179,7 +179,7 @@ vec4 meadowVolume(vec2 P, vec3 rdv, float f, out float clumpK) {
     float lean = length(bend) * lenF;
     vec3 bn = normalize(vec3(eyeDir.x, lean * zr * 0.8, eyeDir.z));
     bn = normalize(mix(vec3(0.0, 1.0, 0.0), bn, 0.4));
-    vec3 bc = bladeShade(meadowBladeCol(sqrt(zr)) * mix(2.0, 1.0, zr * zr) * tone, zr, bn, -rdv);
+    vec3 bc = bladeShade(meadowBladeCol(zr * zr) * mix(1.5, 1.0, zr) * tone, zr, bn, -rdv);
     acc += T * alpha * bc;
     T *= 1.0 - alpha;
   }
