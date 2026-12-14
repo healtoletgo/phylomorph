@@ -43,6 +43,10 @@ float meadowCount(float d, float px) { float f = d * px; return 1.0 / (1.0 + max
 const float FACING_REF = 0.25;    // how squarely the eye sees the ground where the look was set (a few metres ahead of a standing eye)
 // past FAR_PX_M a pixel spans more ground the lower it is seen (facing: the sine of that angle): the blades thin by it too, so a pixel holds a steady number of them on a low far hill as on a facing one
 float meadowFacing(float facing, float f) { return mix(1.0, clamp(facing / FACING_REF, 0.1, 1.0), smoothstep(FAR_PX_M, 2.0 * FAR_PX_M, f)); }
+// and never more than PIXEL_BLADES a pixel: n blades a square metre, a pixel f metres across seeing its ground at the sine facing spans f * f / facing of it. Half a blade a
+// pixel binds only where a narrow view looks along far ground (counted at 5° on a phone: about six a pixel there, none of the views at 60° changed); the stricter of the two rules applies
+const float PIXEL_BLADES = 0.5;
+float meadowThin(float facing, float f, float n) { return min(meadowFacing(facing, f), PIXEL_BLADES * max(facing, 0.02) / max(n * f * f, 1e-9)); }
 float bladeSeen(float h, float d, float px) { return resolved(h / BLADE_PX, d * px); }
 `;
 
@@ -262,9 +266,10 @@ uniform sampler2D uShade;
 uniform sampler2D uRockCover;
 uniform sampler2D uMeadow;
 uniform float uCell, uSegs;
+uniform float uSub;   // the cell's subcells a side (subdivisions): a draw is of one subcell's blades, those whose tuft's number falls in it
 uniform float uNoPixels;   // 1: the benchmark's stage that times the blades' vertices alone (each drawn with no width)
 uniform vec3 uWedge;   // the view's wedge on the ground: its axis (x, z) and half angle (radians; 4: all round). A blade is drawn within 2 m (WEDGE_M) of it
-layout(location = 0) in vec3 aCell;   // the cell (its world index) and how squarely the eye sees its ground (grassCells lists the cells the view's wedge holds, so none is run only to be thrown away)
+layout(location = 0) in vec4 aCell;   // the cell (its world index), the subcell, and how squarely the eye sees its ground (grassCells lists the subcells the view's wedge holds, so none is run only to be thrown away)
 uniform vec3 uRing;    // the ring's near and far end, and a cell's blades at the most there can be: a blade's rank is (its index + its jitter) over this, the same at every zoom
 uniform vec4 uBand;    // where the ring's blades come in (from, to) and go out (from, to)
 out vec3 vCol; out vec3 vN; out vec3 vP; out float vT;
@@ -283,6 +288,9 @@ void main() {
   int V = (2 * int(uSegs) - 1) * 3;
   int blade = gl_VertexID / V, k = gl_VertexID - blade * V;
   ivec2 c = ivec2(aCell.xy);
+  // the draw's blade as the cell's own number: its tuft is the subcell's, every S*S-th tuft of the cell (so a blade is the same blade at every zoom, its subcell or not)
+  int S = int(uSub), sub = int(aCell.z), tl = blade / TUFT;
+  blade = (sub + S * S * tl) * TUFT + (blade - tl * TUFT);
   vec2 eyeXZ = fr_eye.xz;
   float px = fr_view.x * fr_view.y;
   vec2 cc = (vec2(c) + 0.5) * uCell - eyeXZ;
@@ -293,13 +301,14 @@ void main() {
   vec4 r = vec4(pcg4(uvec4(uvec2(c), uint(blade), 17u ^ seed))) / 4294967295.0;
   vec4 s = vec4(pcg4(uvec4(uvec2(c), uint(blade), 91u ^ seed))) / 4294967295.0;
   vec4 tu = vec4(pcg4(uvec4(uvec2(c), uint(blade / TUFT), 5u ^ seed))) / 4294967295.0;
-  vec2 xz = (vec2(c) + tu.xy) * uCell + (r.xy - 0.5) * 0.012;
+  vec2 xz = (vec2(c) + (vec2(float(sub % S), float(sub / S)) + tu.xy) / uSub) * uCell + (r.xy - 0.5) * 0.012;
   vec2 rel = xz - eyeXZ;
   float dist = length(rel);
   // outside the view's wedge (with WEDGE_M beside it): a far cell is wider than a narrow view, so most of its blades are, and cost here only these few sums
   float along = dot(rel, uWedge.xy), aside = abs(rel.x * uWedge.y - rel.y * uWedge.x);
   if (uWedge.z < 3.0 && dist > 3.0 && (along < 0.0 || aside > along * tan(uWedge.z) + 2.0)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-  float share = meadowCount(dist, px) * meadowFacing(aCell.z, dist * px);
+  float share = meadowCount(dist, px);
+  share *= meadowThin(aCell.w, dist * px, 195.0 * grassDensity(dist) * share);   // (195: D0, a square metre's blades at the first density)
   float ring = (uBand.y > 0.0 ? smoothstep(uBand.x, uBand.y, dist) : 1.0) * (uBand.w > 0.0 ? 1.0 - smoothstep(uBand.z, uBand.w, dist) : 1.0);
   float dens = grassDensity(dist);
   float rank = (float(blade) + r.w) / uRing.z;
@@ -574,13 +583,19 @@ export const RINGS: { end: number; segs: number }[] = [
 ];
 export const WEDGE_M = 2; // metres a cell may lie outside the view's wedge on the ground (as GRASS_VS's): a blade leaning in from beside the view
 /** The cells of one ring the view's wedge holds, grouped by how many blade slots each needs: the most its nearest point can keep (share falls with distance), rounded up to a power of two.
- * Each group is one draw, so a far cell no longer runs the slots of the ring's nearest. Returns slot count to the cells' (i, j, sine) triples. */
+ * Each group is one draw, so a far cell no longer runs the slots of the ring's nearest. A cell wider than SUB_M is listed by subcells of about SUB_M (subdivisions), each with its own slots: at a narrow view a far ring's cell is far wider than the view and spans a long run of distance. Returns slot count to the (cell i, cell j, subcell, sine) of each. */
 export const FACING_REF = 0.25; // as GRASS_VS's
 export const facing = (sine: number, f: number): number => {
   const t = Math.max(0, Math.min(1, (f - FAR_PX_M) / FAR_PX_M));
   const k = t * t * (3 - 2 * t);
   return 1 + (Math.max(0.1, Math.min(1, sine / FACING_REF)) - 1) * k;
 };
+export const PIXEL_BLADES = 0.5; // as GRASS_VS's: the most blades a pixel holds
+/** the share the blades keep for their angle and their pixel (as GRASS_VS's meadowThin): the stricter of facing and PIXEL_BLADES a pixel */
+export const thin = (sine: number, f: number, n: number): number =>
+  Math.min(facing(sine, f), (PIXEL_BLADES * Math.max(sine, 0.02)) / Math.max(n * f * f, 1e-9));
+export const SUB_M = 8; // metres: a ring's cell wider than this is listed by subcells (a power of two of them a side), each about this wide or a little more
+export const subdivisions = (cell: number): number => 2 ** Math.max(0, Math.floor(Math.log2(cell / SUB_M)));
 export function grassCells(
   eye: readonly [number, number, number],
   ground: (x: number, z: number) => number,
@@ -588,10 +603,13 @@ export function grassCells(
   w: [number, number] | null,
   near: number,
   far: number,
-  cell: number,
+  whole: number,
   px: number,
+  hidden: (dx: number, dz: number, cd: number, r: number, top: number) => boolean,
 ): Map<number, number[]> {
   const [ex, ey, ez] = eye;
+  const S = subdivisions(whole);
+  const cell = whole / S;
   const groups = new Map<number, number[]>();
   const slack = 0.75 * cell; // a cell's half diagonal, and a little: its blades stand within it (their tuft's jitter is a centimetre)
   let x0 = ex - far;
@@ -647,12 +665,19 @@ export function grassCells(
       const upward = (y: number): number => cx * ux + (y - ey) * uy + cz * uz;
       if (upward(h + 1) + view.tn * ahead(h + 1) < -spread) continue;
       if (upward(h) - view.tn * ahead(h) > spread) continue;
+      // behind nearer ground (the horizon, made once a place)
+      if (hidden(cx, cz, cd, 0.75 * cell, h + 1 + Math.abs(nx) + Math.abs(nz))) continue;
       const dmin = Math.max(0, cd - 0.75 * cell);
-      const want = Math.max(1, Math.ceil(D0 * dens(dmin) * share(dmin, px) * facing(sine, dmin * px) * cell * cell));
+      const n = D0 * dens(dmin) * share(dmin, px);
+      const want = Math.max(1, Math.ceil(n * thin(sine, dmin * px, n) * cell * cell));
       const slots = 2 ** Math.ceil(Math.log2(want));
+      // the subcell (i, j) of the ring's cell (pi, pj): its number among the cell's S x S, which its tufts' numbers fall in (GRASS_VS)
+      const pi = Math.floor(i / S);
+      const pj = Math.floor(j / S);
+      const sub = i - pi * S + S * (j - pj * S);
       const g = groups.get(slots);
-      if (g) g.push(i, j, sine);
-      else groups.set(slots, [i, j, sine]);
+      if (g) g.push(pi, pj, sub, sine);
+      else groups.set(slots, [pi, pj, sub, sine]);
     }
   return groups;
 }

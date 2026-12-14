@@ -49,6 +49,7 @@ import {
   rockConstants,
   rockDepth,
   rockProgram,
+  subdivisions,
   TILE_PX,
   TILES,
   tileProgram,
@@ -63,6 +64,9 @@ import { airOf } from './sky/weather.ts';
 import { createTiles, type Tiles } from './tiles.ts';
 
 const EYE_HEIGHT = 1.7; // metres above the ground
+const HORIZON_BINS = 1440; // the grass's horizon: directions round the eye (a quarter degree each)
+const HORIZON_STEP = 2; // metres between its samples outward
+const HORIZON_MARGIN = 0.003; // a cell counts as hidden only this far (as a tangent) under the nearer ground: the store is coarser than the ground drawn
 const CONST_W = 256; // the constants texture's width (K(i) reads texel (i mod 256, i div 256))
 
 export interface Camera {
@@ -116,6 +120,11 @@ export class Spine {
   private readonly grassVao: WebGLVertexArrayObject;
   private readonly grassCells: WebGLBuffer;
   private grassCellsSize = 0;
+  /** the blade slots the last frame ran (vertex invocations are 3 a slot for the far blades), and the cells they stood in: the benchmark reports them */
+  grassSlots = 0;
+  /** per direction from the eye, the steepest rise of the ground nearer than each distance (as a tangent): a far cell whose grass tops lie under it is hidden. Made once a place (the eye only turns and zooms) */
+  private horizon: Float32Array | undefined;
+  grassCellCount = 0;
   private basis = { fwd: [1, 0, 0], right: [0, 0, 1], up: [0, 1, 0] };
   private readonly uniformAt = new Map<string, WebGLUniformLocation | null>();
   private matterK: number[] = []; // the ground's matter, then the river's, packed after the field's constants (see packMatter)
@@ -236,6 +245,51 @@ export class Spine {
     return evalField(this.root, [x, z]);
   }
   /** the ground's height at a place, bilinear over the read-back store nodes (log-polar about the eye, as the shaders read it) */
+  /** the horizon of nearer ground, per HORIZON_BINS directions and HORIZON_STEP metres: [bin * steps + s] is the greatest tangent (height over the eye's, over distance) of the ground from 3 m out to s steps */
+  private horizonOf(): Float32Array {
+    if (this.horizon) return this.horizon;
+    const t0 = performance.now();
+    const steps = Math.ceil(GRASS_REACH / HORIZON_STEP);
+    const out = new Float32Array(HORIZON_BINS * steps);
+    const ey = this.ground + EYE_HEIGHT;
+    for (let b = 0; b < HORIZON_BINS; b++) {
+      const a = ((b + 0.5) / HORIZON_BINS) * 2 * Math.PI;
+      const dx = Math.cos(a);
+      const dz = Math.sin(a);
+      let most = -Infinity;
+      for (let k = 0; k < steps; k++) {
+        out[b * steps + k] = most;
+        const d = (k + 1) * HORIZON_STEP;
+        if (d < 3) continue;
+        const tan = (this.storeHeight(this.eye[0] + dx * d, this.eye[1] + dz * d) - ey) / d;
+        if (tan > most) most = tan;
+      }
+    }
+    this.horizon = out;
+    info(
+      `the grass's horizon made: ${HORIZON_BINS} directions to ${GRASS_REACH} m, in ${(performance.now() - t0).toFixed(0)} ms`,
+    );
+    return out;
+  }
+  /** a cell hidden behind nearer ground: centred (dx, dz) from the eye at cd, half as wide as r, its grass no higher than top. Its highest tangent from the eye against the
+   * horizon just before its nearest point, in every direction it spans, less a margin (the store is coarser than the ground drawn) */
+  private hidden(dx: number, dz: number, cd: number, r: number, top: number): boolean {
+    const h = this.horizonOf();
+    const steps = h.length / HORIZON_BINS;
+    const near = cd - r;
+    const k = Math.min(steps - 1, Math.floor(near / HORIZON_STEP) - 1);
+    if (k < 1) return false;
+    const ey = this.ground + EYE_HEIGHT;
+    const tan = Math.max((top - ey) / Math.max(near, 1), (top - ey) / (cd + r));
+    const a = Math.atan2(dz, dx);
+    const spanBins = Math.ceil(r / cd / ((2 * Math.PI) / HORIZON_BINS)) + 1;
+    const b0 = Math.floor(((a / (2 * Math.PI)) * HORIZON_BINS + HORIZON_BINS) % HORIZON_BINS);
+    for (let o = -spanBins; o <= spanBins; o++) {
+      const b = (((b0 + o) % HORIZON_BINS) + HORIZON_BINS) % HORIZON_BINS;
+      if (tan >= (h[b * steps + k] as number) - HORIZON_MARGIN) return false;
+    }
+    return true;
+  }
   private storeHeight(x: number, z: number): number {
     const s = this.groundStore as Float32Array;
     const dx = x - this.eye[0];
@@ -558,6 +612,7 @@ export class Spine {
       this.tiles?.dispose();
       const stores = { water: this.readBack(wat), ground: this.readBack(store) };
       this.groundStore = stores.ground;
+      this.horizon = undefined; // made again for this store on the next frame with blades
       const tiles = createTiles(
         this.gl,
         this.eye,
@@ -936,9 +991,10 @@ export class Spine {
         far,
         CELL0 * 2 ** k,
         px,
+        (dx, dz, cd, r, top) => this.hidden(dx, dz, cd, r, top),
       );
       for (const [slots, ij] of groups) {
-        draws.push({ k, near, far, before, cut: far < ring.end, slots, at: all.length / 3, n: ij.length / 3 });
+        draws.push({ k, near, far, before, cut: far < ring.end, slots, at: all.length / 4, n: ij.length / 4 });
         for (const v of ij) all.push(v);
       }
       before = ring.end;
@@ -951,12 +1007,15 @@ export class Spine {
       gl.bufferData(gl.ARRAY_BUFFER, this.grassCellsSize, gl.DYNAMIC_DRAW);
     }
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, data);
+    this.grassSlots = 0;
+    this.grassCellCount = all.length / 4;
     for (const d of draws) {
       const ring = RINGS[d.k] as { end: number; segs: number };
       const cell = CELL0 * 2 ** d.k;
       const last = d.k === RINGS.length - 1;
       gl.uniform1f(this.loc(p, 'uCell'), cell);
       gl.uniform1f(this.loc(p, 'uSegs'), ring.segs);
+      gl.uniform1f(this.loc(p, 'uSub'), subdivisions(cell));
       gl.uniform1f(this.loc(p, 'uNoPixels'), this.off.has('blade pixels') ? 1 : 0);
       gl.uniform3f(this.loc(p, 'uRing'), d.near, d.far, D0 * DMAX * cell * cell);
       // the blades go out over the ring's own last fifth, or (the ring the reach cuts) over the reach's last 40%: thinned by rank into the volume beneath, never cut at a line
@@ -967,8 +1026,9 @@ export class Spine {
         d.cut ? 0.6 * R : last ? 0 : 0.8 * ring.end,
         d.cut ? R : last ? 0 : ring.end,
       );
-      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, d.at * 12);
+      gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, d.at * 16);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, d.slots * (2 * ring.segs - 1) * 3, d.n);
+      this.grassSlots += d.slots * d.n;
     }
     gl.bindVertexArray(null);
   }
