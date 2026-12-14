@@ -253,7 +253,7 @@ void main() {
   // past the store's range the cover is computed directly: grassCover alone. Approximated: the meadow's field (its \`where\`), the rivers' margin and the small rocks are not read there (far away, a pixel spans them)
   else if (up >= float(NU) * DU - 2.0 * DU && h0 >= fr_sea.x) mc = grassCover(slope, h0 - fr_sea.x);
   if (mc > 0.01) {
-    alb = mix(alb, meadowBladeCol(0.4) * (0.95 + 0.1 * meadowGrain(vP)), mc);
+    alb *= mix(1.0, 0.95 + 0.1 * meadowGrain(vP), mc);   // the colour is the grass's matter (one green: grassMatter is the blades' mean)
     alb *= mix(1.0, meadowStrokes(vP, f, max(fr_eye.y - vH, 0.3)), mc);        // the strokes, from the pixel's own footprint
   }
   vec3 vv = normalize(-to);

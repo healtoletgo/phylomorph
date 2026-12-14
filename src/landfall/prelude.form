@@ -4,7 +4,7 @@
 // What a form is made of (matter): colour, roughness, transmission, one shape on every form. A form that says nothing is plain grey stuff.
 let plain = matter(color(0.5, 0, 0°, 1), 0.5, 0)
 // The land's three matters (Terrain's materials, the grass's colour seen from far, the rock's blue grey, the snow)
-let grassMatter = matter(color(0.5326, 0.0908, 109.3634°, 1), 0.8, 0.2)
+let grassMatter = matter(color(0.4717, 0.0874, 124.93°, 1), 0.8, 0.2) // the meadow's green (2026-12-14, from Shawn's meadow photos; the blades' MD_BASE..MD_TIP at 0.4)
 let rockMatter = matter(color(0.5505, 0.0194, 262.5793°, 1), 0.6, 0)
 let snowMatter = matter(color(0.9335, 0.0074, 264.1363°, 1), 0.3, 0.1)
 
