@@ -12,6 +12,7 @@ import {
   type Node,
   noise,
   round,
+  trenchOf,
   valueHash,
   withoutBalls,
 } from './field.ts';
@@ -60,7 +61,8 @@ export class Spine {
   private readonly constants: WebGLTexture;
   private constantsSize = [0, 0] as [number, number];
   private lowered: Lowered | undefined;
-  private matterK: number[] = []; // the ground's matter, packed after the field's constants (see packMatter)
+  private matterK: number[] = []; // the ground's matter, then the river's, packed after the field's constants (see packMatter)
+  private riverAt = -1; // the index of the river's matter in the constants, or -1
   private look: Pick<World, 'sea' | 'ocean' | 'air' | 'horizon' | 'zenith'> | undefined;
   private root: Node | undefined;
   private bakeProg: Prog | undefined;
@@ -103,7 +105,9 @@ export class Spine {
   /** A new world: its look goes to the frame block (no recompile, no re-bake), its ground height is the field. */
   setWorld(w: World): void {
     this.look = w;
-    this.matterK = packMatter(w.matter);
+    const ground = packMatter(w.matter);
+    this.matterK = w.river ? [...ground, ...packMatter(w.river)] : ground;
+    this.riverAt = w.river ? ground.length : -1;
     this.setField(w.height);
   }
   /** A new field: lowered, its program found by the shape hash, its constants uploaded, its store found by the value hash. */
@@ -177,14 +181,38 @@ export class Spine {
       [-300, 210],
       [75, 310],
     ];
+    // the trench, on the same cheap field: a bed with the ground's levels (the running minimum, found exactly here) and a bed with written ones
+    const reach = (x: number, z: number, level?: number) => ({ x, z, width: 12, depth: 2, valleyWidth: 80, level });
+    const bed = (levels: number | undefined) => [
+      reach(-250, 10, levels),
+      reach(-80, -20, levels === undefined ? undefined : levels - 10),
+      reach(60, 15, levels === undefined ? undefined : levels - 20),
+      reach(220, -5, levels === undefined ? undefined : levels - 30),
+    ];
+    const onBed: [number, number][] = [
+      [-120, -8],
+      [-20, -5],
+      [60, 18],
+      [140, 30],
+    ];
+    const low = trenchOf(base, bed(undefined));
+    const writ = trenchOf(base, bed(120));
     const a = this.probeField(withoutBalls(root), places);
     const b = this.probeField(gully, small);
     const c = this.probeField(ball, small);
-    const worse = [a, b, c].reduce((x, y) => (y.maxDiff > x.maxDiff ? y : x));
+    const d = this.probeField(low, onBed);
+    const e = this.probeField(writ, onBed);
+    const worse = [a, b, c, d, e].reduce((x, y) => (y.maxDiff > x.maxDiff ? y : x));
+    const label = new Map([
+      [b, 'gullies: '],
+      [c, 'round: '],
+      [d, "trench (the ground's levels): "],
+      [e, 'trench (written levels): '],
+    ]);
     return {
-      n: a.n + b.n + c.n,
+      n: a.n + b.n + c.n + d.n + e.n,
       maxDiff: worse.maxDiff,
-      worst: `${worse === b ? 'gullies: ' : worse === c ? 'round: ' : ''}${worse.worst}`,
+      worst: `${label.get(worse) ?? ''}${worse.worst}`,
     };
   }
   private probeField(root: Node, places: [number, number][]): { n: number; maxDiff: number; worst: string } {
@@ -267,32 +295,45 @@ export class Spine {
     // the passes first, each into a texture of its own (a pass reads the ones before it); then the store, which reads them all
     for (const p of l.passes) {
       const prog = this.programs.get(`pass:${l.shape}:${p.id}`, () => {
-        const sh = shaders.pass(p.id, p.glsl);
+        const sh = p.course === undefined ? shaders.pass(p.id, p.glsl) : shaders.levels(p.id, p.glsl);
         return program(this.gl, `pass${p.id}`, sh.vs, sh.fs);
       });
+      const course = p.course;
       this.textures.set(
-        `uPass${p.id}`,
-        this.bakes.get(`pass${p.id}:${valueHash(p.node)}|${eye}`, () => this.bake(prog, `pass ${p.id}`)),
+        course === undefined ? `uPass${p.id}` : `uLevel${p.id}`,
+        this.bakes.get(`pass${p.id}:${valueHash(p.node)}|${eye}`, () =>
+          this.bake(prog, `pass ${p.id}`, course === undefined ? undefined : [course, 1]),
+        ),
       );
     }
     const store = this.bakes.get(`${l.value}|${eye}`, () => this.bake(this.bakeProg as Prog, 'store'));
     this.textures.set('uStore', store);
+    const water = this.programs.get(`water:${l.shape}`, () => {
+      const s = shaders.water(l);
+      return program(this.gl, 'water', s.vs, s.fs);
+    });
+    this.textures.set(
+      'uWater',
+      this.bakes.get(`water:${l.value}|${eye}`, () => this.bake(water, 'water')),
+    );
   }
-  private bake(p: Prog, what: string): WebGLTexture {
+  /** Bake a program to a texture: the grid's size, or `size` (a course's samples, a row). */
+  private bake(p: Prog, what: string, size?: [number, number]): WebGLTexture {
     const t0 = performance.now();
     const gl = this.gl;
     this.writeFrame(); // the bake reads the grid and the origin from the frame block
     const t = gl.createTexture();
     if (!t) throw new Error('bake: could not create the store texture');
     gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R32F, NU + 1, NT);
+    const [w, h] = size ?? [NU + 1, NT];
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R32F, w, h);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
     try {
       checkFramebuffer(gl, 'bake');
-      gl.viewport(0, 0, NU + 1, NT);
+      gl.viewport(0, 0, w, h);
       gl.disable(gl.DEPTH_TEST);
       this.textures.use(p);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -330,7 +371,8 @@ export class Spine {
     f.set('camU', [...up, 0]);
     const w = this.look;
     if (w) {
-      f.set('matter', [this.lowered?.constants.length ?? 0, this.matterK[5] ?? 0, 0, 0]);
+      const base = this.lowered?.constants.length ?? 0;
+      f.set('matter', [base, this.matterK[5] ?? 0, this.riverAt < 0 ? -1 : base + this.riverAt, 0]);
       f.set('sea', [w.sea, ...w.ocean.color]);
       f.set('seaFeel', [w.ocean.roughness, w.ocean.transmission, 0, 0]);
       f.set('air', [...w.air.color, 0]);

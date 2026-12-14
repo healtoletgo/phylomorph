@@ -53,6 +53,7 @@ Shawn: "Ignore ink for now. Leave old demos alone, but start new code from scrat
 5. **Plumbing:** one uniform block per drawn frame, the **frame block** (eye, view, sun, time, footprint scale, detail bias); a texture registry instead of numbered units; one list of passes. Every GL call that can fail is checked (compile, link, framebuffer status), and every error reaches the messages log.
 
 - **Learned:** past the grid's edge only cheap, additive bands may be evaluated directly; the grid reaches the mesh's end (0630afa). A pass (blur, gullies, round) holds its last row out there, and the probe checks a pass inside a pass on a cheap field of its own, since exact it costs the lattice squared per place.
+- **Learned (round 4):** a pass need not be over the grid: the running minimum is a pass over the course's samples (a texel a sample, `uLevel<id>`), which reads the grid's stores by name and is baked after them. The water's surface is a store of its own (`uWater`), continuous (the level falling a metre a metre past the bed's edge) so its edge is the ground's and not a texel's; the river's matter rides in the constants after the ground's. A field that reads a course carries which levels it reads in its shape (written: no pass).
 
 ## The phenomena (native kernels, ported)
 

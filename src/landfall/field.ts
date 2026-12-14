@@ -30,6 +30,7 @@ export type Kind =
   | 'add'
   | 'blur'
   | 'shore'
+  | 'trench'
   | 'peak'
   | 'high'
   | 'curve'
@@ -49,6 +50,8 @@ export interface Native {
   readonly bands: boolean; // octave k -> a contribution, so the store/tail split applies
   /** a packed native merges the terms of a sum into one node, `args` constants each; the others hold one term */
   readonly packed: boolean;
+  /** what the constants carry of the program's shape (a trench with no written level reads a pass, one that has them reads none): part of the shape hash */
+  readonly shape?: (k: readonly number[]) => string;
   /** k: every term, packed; kid(i, place): the i-th child at any place */
   readonly cpu: (
     place: readonly [number, number],
@@ -130,6 +133,72 @@ function shore(h: number, s: number, k: readonly number[]): number {
   const [level, bank, beach, lip, depth] = k as [number, number, number, number, number];
   if (s > 0) return level - (Math.min(lip, s * LIP_SLOPE) + Math.min(depth, s * beach));
   return Math.min(h, level + (h - level) * smooth(clamp01(-s / bank)));
+}
+
+// ---- the trench (Terrain's `trenched`, rewritten): a course's bed cut into the ground, and the river's level along it ----
+export const TRENCH_HEAD = 2; // k: fromGround (1: the levels are the ground's running minimum), n, then n samples
+export const TRENCH_STRIDE = 6; // x, z, half the bed's width, the water's depth, the valley's radius, the level (written; unread when fromGround)
+/** the trench's profile at a distance from the course: a round channel to the floor (level - depth), the bank climbing from the level at the bed's edge to the ground over the valley's radius; never raises the ground */
+function trenchProfile(h: number, e: number, hw: number, dp: number, valley: number, lv: number): number {
+  if (e < hw) return Math.min(h, lv - dp * (1 - (e * e) / Math.max(hw * hw, 1e-6)));
+  return Math.min(h, lv + (h - lv) * smooth(clamp01((e - hw) / Math.max(valley - hw, 1e-3))));
+}
+const runLows = new WeakMap<readonly number[], number[]>();
+/** the samples' levels: written, or the ground's running minimum down the course (the land before the trench at each sample, the lowest so far) */
+function trenchLevel(k: readonly number[], j: number, land: (p: readonly [number, number]) => number): number {
+  if (k[0] === 0) return k[TRENCH_HEAD + TRENCH_STRIDE * j + 5] as number;
+  const low = runLows.get(k) ?? [];
+  runLows.set(k, low);
+  while (low.length <= j) {
+    const q = low.length;
+    const g = land([k[TRENCH_HEAD + TRENCH_STRIDE * q] as number, k[TRENCH_HEAD + TRENCH_STRIDE * q + 1] as number]);
+    low.push(q === 0 ? g : Math.min(low[q - 1] as number, g));
+  }
+  return low[j] as number;
+}
+/** the nearest part of the course to a place: its segment and the fraction along it, and the distance */
+function nearestSample(p: readonly [number, number], k: readonly number[]): { seg: number; t: number; e: number } {
+  const n = k[1] as number;
+  let best = { seg: 0, t: 0, e: Number.POSITIVE_INFINITY };
+  for (let i = 0; i + 1 < n; i++) {
+    const o = TRENCH_HEAD + TRENCH_STRIDE * i;
+    const ax = k[o] as number;
+    const az = k[o + 1] as number;
+    const dx = (k[o + TRENCH_STRIDE] as number) - ax;
+    const dz = (k[o + TRENCH_STRIDE + 1] as number) - az;
+    const t = clamp01(((p[0] - ax) * dx + (p[1] - az) * dz) / Math.max(dx * dx + dz * dz, 1e-6));
+    const e = Math.hypot(p[0] - ax - dx * t, p[1] - az - dz * t);
+    if (e < best.e) best = { seg: i, t, e };
+  }
+  return best;
+}
+function trench(
+  p: readonly [number, number],
+  k: readonly number[],
+  land: (p: readonly [number, number]) => number,
+): number {
+  const { seg, t, e } = nearestSample(p, k);
+  const o = TRENCH_HEAD + TRENCH_STRIDE * seg;
+  const at = (c: number) => (k[o + c] as number) + ((k[o + TRENCH_STRIDE + c] as number) - (k[o + c] as number)) * t;
+  const h = land(p);
+  const hw = at(2);
+  const valley = at(4);
+  // the ground is read only where the bed or its bank can reach (a place past the valley is the land's own)
+  if (e >= valley) return h;
+  const l0 = trenchLevel(k, seg, land);
+  const l1 = trenchLevel(k, seg + 1, land);
+  return trenchProfile(h, e, hw, at(3), valley, l0 + (l1 - l0) * t);
+}
+/** the river's water level at a place (the surface, above the bed's floor), or NaN where the bed has none: the level of the course there, within the bed's half width */
+export function riverLevelAt(node: Node, p: readonly [number, number]): number {
+  if (node.kind !== 'trench') throw new FieldError('riverLevelAt: not a trench');
+  const { seg, t, e } = nearestSample(p, node.k);
+  const o = TRENCH_HEAD + TRENCH_STRIDE * seg;
+  const hw = (node.k[o + 2] as number) + ((node.k[o + TRENCH_STRIDE + 2] as number) - (node.k[o + 2] as number)) * t;
+  if (e >= hw) return Number.NaN;
+  const land = (q: readonly [number, number]) => evalField(node.kids[0] as Node, q);
+  const l0 = trenchLevel(node.k, seg, land);
+  return l0 + (trenchLevel(node.k, seg + 1, land) - l0) * t;
 }
 
 /** distance from a place to a polyline, the knots x0,z0,x1,z1... */
@@ -559,10 +628,23 @@ export const natives: Record<Kind, Native> = {
     packed: false,
     cpu: (p, k, kid) => shore(kid(0, p), seaside(p, k.slice(SHORE_HEAD), k[5] === 1), k),
   },
+  trench: {
+    // a course's bed cut into the ground (see `trench` above); with no written levels it reads the ground's running minimum down the course (a pass of its own)
+    name: 'trench',
+    args: [{ name: 'field', type: 'Length', role: 'varying' }, arg('fromGround'), arg('samples')],
+    out: 'Length',
+    pass: false,
+    nonlinear: true,
+    bands: false,
+    packed: false,
+    shape: (k) => (k[0] === 1 ? 'low' : 'written'),
+    cpu: (p, k, kid) => trench(p, k, (q) => kid(0, q)),
+  },
 };
 const SINGLE_HEAD: Partial<Record<Kind, number>> = {
   blur: 1,
   shore: SHORE_HEAD,
+  trench: TRENCH_HEAD,
   curve: 3,
   sector: 5,
   ridge: 3,
@@ -584,10 +666,11 @@ function make(kind: Kind, k: number[], kids: Node[]): Node {
         : head !== undefined &&
           (k.length < head ||
             ((kind === 'shore' || kind === 'ridge') && (k.length - head < 4 || (k.length - head) % 2 !== 0)) ||
-            (kind !== 'shore' && kind !== 'ridge' && k.length !== head))
+            (kind === 'trench' && (k.length - head < 2 * TRENCH_STRIDE || (k.length - head) % TRENCH_STRIDE !== 0)) ||
+            (kind !== 'shore' && kind !== 'ridge' && kind !== 'trench' && k.length !== head))
   )
     throw new FieldError(
-      `${n.name}: expects ${n.packed ? `a multiple of ${uniforms}` : kind === 'shore' || kind === 'ridge' ? 'its settings and at least two knots' : 'its settings'}, got ${k.length} constants`,
+      `${n.name}: expects ${n.packed ? `a multiple of ${uniforms}` : kind === 'shore' || kind === 'ridge' || kind === 'trench' ? 'its settings and at least two knots' : 'its settings'}, got ${k.length} constants`,
     );
   for (const [i, v] of k.entries())
     if (!Number.isFinite(v))
@@ -683,6 +766,78 @@ export const shoreOf = (field: Node, c: Shore): Node => {
   if (c.knots.length < 2) throw new FieldError(`coast: a course needs at least two places, got ${c.knots.length}`);
   return make('shore', [c.level, c.bank, c.beach, c.lip, c.depth, c.closed ? 1 : 0, ...c.knots.flat()], [field]);
 };
+/** One place of a course the trench follows: where, the bed's width across, the water's depth, the valley's width across, and a written level (or none: the ground's running minimum) */
+export interface Reach {
+  x: number;
+  z: number;
+  width: number;
+  depth: number;
+  valleyWidth: number;
+  level?: number | undefined;
+}
+/**
+ * Cut a course's bed into a field (Terrain's trench, rewritten). The course is smoothed through its places (the centripetal curve, `PIECES` samples between two places,
+ * every value interpolated by the same fraction), so the bed bends as the river does. The levels are all written or all the ground's: a mix is the author's mistake.
+ */
+const PIECES = 4;
+export const trenchOf = (field: Node, reaches: readonly Reach[]): Node => {
+  if (reaches.length < 2) throw new FieldError(`trench: a course needs at least two places, got ${reaches.length}`);
+  const written = reaches.filter((r) => r.level !== undefined).length;
+  if (written !== 0 && written !== reaches.length)
+    throw new FieldError(
+      `trench: ${written} of ${reaches.length} places write a level; write all of them or none (none takes the ground's)`,
+    );
+  const dense = sampleCourse(
+    reaches.map((r) => [r.x, r.z] as const),
+    PIECES,
+  );
+  const k: number[] = [written === 0 ? 1 : 0, dense.length];
+  for (const [x, z, i, f] of dense) {
+    const a = reaches[i] as Reach;
+    const b = reaches[Math.min(i + 1, reaches.length - 1)] as Reach;
+    const mix = (u: number, v: number) => u + (v - u) * f;
+    k.push(
+      x,
+      z,
+      mix(a.width, b.width) / 2,
+      mix(a.depth, b.depth),
+      mix(a.valleyWidth, b.valleyWidth) / 2,
+      mix(a.level ?? 0, b.level ?? 0),
+    );
+  }
+  return make('trench', k, [field]);
+};
+/** the centripetal Catmull-Rom curve through places (Terrain's path.glsl): `pieces` samples between two places, each with its span and the fraction along it */
+export function sampleCourse(
+  pts: readonly (readonly [number, number])[],
+  pieces: number,
+): [number, number, number, number][] {
+  const at = (i: number): [number, number] => pts[i] as [number, number];
+  const lerp = (a: [number, number], b: [number, number], t: number): [number, number] => [
+    a[0] + (b[0] - a[0]) * t,
+    a[1] + (b[1] - a[1]) * t,
+  ];
+  const out: [number, number, number, number][] = [[at(0)[0], at(0)[1], 0, 0]];
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const p1 = at(i);
+    const p2 = at(i + 1);
+    const p0: [number, number] = i > 0 ? at(i - 1) : [2 * p1[0] - p2[0], 2 * p1[1] - p2[1]];
+    const p3: [number, number] = i + 2 < pts.length ? at(i + 2) : [2 * p2[0] - p1[0], 2 * p2[1] - p1[1]];
+    const t1 = Math.sqrt(Math.max(Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), 1e-3));
+    const t2 = t1 + Math.sqrt(Math.max(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]), 1e-3));
+    const t3 = t2 + Math.sqrt(Math.max(Math.hypot(p3[0] - p2[0], p3[1] - p2[1]), 1e-3));
+    for (let j = 1; j <= pieces; j++) {
+      const f = j / pieces;
+      const t = t1 + (t2 - t1) * f;
+      const a1 = lerp(p0, p1, t / t1);
+      const a2 = lerp(p1, p2, (t - t1) / (t2 - t1));
+      const a3 = lerp(p2, p3, (t - t2) / (t3 - t2));
+      const q = lerp(lerp(a1, a2, t / t2), lerp(a2, a3, (t - t1) / (t3 - t1)), (t - t1) / (t2 - t1));
+      out.push([q[0], q[1], j === pieces ? i + 1 : i, j === pieces ? 0 : f]);
+    }
+  }
+  return out;
+}
 /**
  * Hold the ground to each pin's height. Each pin pulls its place toward its height by the difference there, with a weight that is 1 at
  * its place and 0 at its radius; where pulls overlap they are shares of one (see `bump`), so overlapping pins average and never pile up.
@@ -729,7 +884,7 @@ const values = new WeakMap<Node, string>();
 export function shapeHash(n: Node): string {
   let h = shapes.get(n);
   if (h === undefined) {
-    h = cyrb53(`${n.kind}(${n.kids.map(shapeHash).join(',')})`);
+    h = cyrb53(`${n.kind}${natives[n.kind].shape?.(n.k) ?? ''}(${n.kids.map(shapeHash).join(',')})`);
     shapes.set(n, h);
   }
   return h;
@@ -747,7 +902,7 @@ export function valueHash(n: Node): string {
 /** The field with its balls and gullies left out (each its own input): the probe checks these on a field of their own, since exact they cost the square of the lattice at every place. */
 export function withoutBalls(n: Node): Node {
   const kids = n.kids.map(withoutBalls);
-  if (n.kind === 'gullies' || n.kind === 'erode' || n.kind === 'dilate') return kids[0] as Node;
+  if (n.kind === 'gullies' || n.kind === 'erode' || n.kind === 'dilate' || n.kind === 'trench') return kids[0] as Node;
   return kids.every((k, i) => k === n.kids[i]) ? n : { kind: n.kind, k: n.k, kids };
 }
 
@@ -780,6 +935,8 @@ export interface Pass {
   readonly node: Node;
   /** the GLSL of this pass alone (its child's functions and `float B<id>(vec2 p, float s)`, the blur at a place); the passes it reads come before it */
   readonly glsl: string;
+  /** a pass over a course's samples, not over the grid: it bakes `course` texels (one a sample) into `uLevel<id>`, the ground's running minimum down the course */
+  readonly course?: number;
 }
 export interface Lowered {
   readonly shape: string;
@@ -901,6 +1058,7 @@ export function lower(root: Node, inline = false): Lowered {
   const constants: number[] = [];
   const defs: string[] = [];
   const passes: Pass[] = [];
+  const waters: string[] = [];
   let id = 0;
   // returns the GLSL expressions of a node's store part and its tail part (in `p`, `s`, `f` and `rough`)
   const go = (n: Node, path: string, whole: boolean): { store: string; tail: string } => {
@@ -1012,6 +1170,61 @@ float PL${i}(vec2 p, float s) {
 }`);
       return { store: `S${i}(p, s)`, tail: kid.tail };
     }
+    if (n.kind === 'trench') {
+      const from = defs.length;
+      const kid = go(n.kids[0] as Node, `${path}/trench`, true);
+      const b = constants.length;
+      const count = n.k[1] as number;
+      constants.push(...n.k);
+      const lowest = n.k[0] === 1;
+      const at = (j: string, c: number) => `K(${b + TRENCH_HEAD + c} + ${TRENCH_STRIDE} * ${j})`;
+      defs.push(`float Q${i}(vec2 p, float s) { return ${kid.store}; }`);
+      if (lowest) {
+        // the ground's running minimum down the course: a value along the course, read from a texture of its own (or, for the probe, found exactly)
+        defs.push(`float LVX${i}(int idx) {
+  float m = 1e30;
+  for (int q = 0; q <= idx; q++) m = min(m, Q${i}(vec2(${at('q', 0)}, ${at('q', 1)}), 0.001));
+  return m;
+}`);
+        if (inline) defs.push(`float LV${i}(int j) { return LVX${i}(j); }`);
+        else {
+          passes.push({ id: i, node: n, glsl: defs.slice(from).join('\n'), course: count });
+          defs.push(
+            `uniform highp sampler2D uLevel${i};\nfloat LV${i}(int j) { return texelFetch(uLevel${i}, ivec2(j, 0), 0).r; }`,
+          );
+        }
+      } else defs.push(`float LV${i}(int j) { return ${at('j', 5)}; }`);
+      defs.push(`float T${i}(vec2 p, float s, out float lv, out float hw, out float dp, out float valley, out float e) {
+  float h = Q${i}(p, s);
+  int n = int(K(${b + 1}));
+  float best = 1e30; int seg = 0; float tt = 0.0;
+  for (int j = 0; j + 1 < n; j++) {
+    vec2 a = vec2(${at('j', 0)}, ${at('j', 1)});
+    vec2 ab = vec2(${at('(j + 1)', 0)}, ${at('(j + 1)', 1)}) - a;
+    float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
+    float d = length(p - a - ab * t);
+    if (d < best) { best = d; seg = j; tt = t; }
+  }
+  e = best;
+  hw = mix(${at('seg', 2)}, ${at('(seg + 1)', 2)}, tt);
+  dp = mix(${at('seg', 3)}, ${at('(seg + 1)', 3)}, tt);
+  valley = mix(${at('seg', 4)}, ${at('(seg + 1)', 4)}, tt);
+  lv = e < valley ? mix(LV${i}(seg), LV${i}(seg + 1), tt) : 0.0;   // a place past the valley reads no level
+  return h;
+}
+float TH${i}(vec2 p, float s) {
+  float lv, hw, dp, valley, e; float h = T${i}(p, s, lv, hw, dp, valley, e);
+  if (e >= valley) return h;
+  if (e < hw) return min(h, lv - dp * (1.0 - (e * e) / max(hw * hw, 1e-6)));
+  return min(h, lv + (h - lv) * smooth01((e - hw) / max(valley - hw, 1e-3)));
+}
+float TW${i}(vec2 p, float s) {
+  float lv, hw, dp, valley, e; T${i}(p, s, lv, hw, dp, valley, e);
+  return e < valley ? lv - max(e - hw, 0.0) : -1e5;   // the level, falling by a metre a metre past the bed's edge, so the store is smooth and the water's edge is the ground's
+}`);
+      waters.push(`TW${i}(p, s)`);
+      return { store: `TH${i}(p, s)`, tail: kid.tail };
+    }
     const b = constants.length;
     const arity = n.k.length / (nat.args.filter((a) => a.role === 'uniform').length || 1);
     constants.push(arity, ...n.k); // the term count first: the loop reads it, so a new term is data
@@ -1078,6 +1291,7 @@ float N${i}_tail(vec2 p, float s, float f, inout float rough) { float sum = 0.0;
   const glsl = `${defs.join('\n')}
 float F_store(vec2 p, float s) { return ${top.store}; }
 float F_tail(vec2 p, float s, float f, inout float rough) { return ${top.tail}; }
+float F_water(vec2 p, float s) { return ${waters.length ? waters.reduce((m, w) => `max(${m}, ${w})`) : '-1e5'}; }
 `;
   return { shape: shapeHash(root), value: valueHash(root), constants: Float32Array.from(constants), glsl, passes };
 }

@@ -151,6 +151,26 @@ void main() {
 }`,
 });
 
+/** A pass over a course's samples: one texel a sample, the ground's running minimum there (the grid's stores the pass reads are bound by name). */
+export const levels = (id: number, glsl: string) => ({
+  vs: `${HEAD}${FULL}\nvoid main() { gl_Position = fullscreen(); }`,
+  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${glsl}
+out vec4 o;
+void main() { o = vec4(LVX${id}(int(gl_FragCoord.x)), 0.0, 0.0, 1.0); }`,
+});
+
+/** The water's store: the rivers' surface at each grid node (the level within a bed, far below elsewhere). */
+export const water = (l: Lowered) => ({
+  vs: `${HEAD}${FULL}\nvoid main() { gl_Position = fullscreen(); }`,
+  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${l.glsl}
+out vec4 o;
+void main() {
+  ivec2 ij = ivec2(gl_FragCoord.xy);
+  float u = float(ij.x) * DU; float th = float(ij.y) * DU;
+  o = vec4(F_water(placeAt(u, th), gridS(u)), 0.0, 0.0, 1.0);
+}`,
+});
+
 /** The probe: the whole field (every band: the store part at a texel far below the shortest wavelength) at 16 places, one per pixel. */
 export const probe = (l: Lowered) => ({
   vs: `${HEAD}${FULL}\nvoid main() { gl_Position = fullscreen(); }`,
@@ -185,6 +205,7 @@ void main() {
   gl_Position = fr_viewProj * vec4(p.x, h, p.y, 1.0);
 }`,
   fs: `${HEAD}${FIELD_PRELUDE}${GRID}${SKY}${MATTER}${l.glsl}
+uniform highp sampler2D uWater;
 in vec2 vP; in float vH; out vec4 o;
 // height at a place seen with pixel footprint f: the store plus the tail inside the grid, the field directly outside it
 float heightAt(vec2 p, float f, out float rough) {
@@ -216,13 +237,20 @@ void main() {
   float fill = max(dot(n, fillDir), 0.0);
   vec3 sunCol = vec3(1.0, 0.98, 0.92);
   vec3 col = alb * (sunCol * 2.4 * max(dot(n, fr_sun.xyz), 0.0) + mix(gndCol, skyCol, 0.5 + 0.5 * n.y) * 0.9 * 0.75 + horCol * 0.45 * fill) * 1.1;
-  if (h0 < fr_sea.x) {
+  // the rivers' water: its level in the bed (the water's store), flat; the sea is below the sea's level, a river above it
+  float wl = -1e5;
+  { vec2 d = vP - fr_origin.xy; float u = log(1.0 + length(d) / R0); if (u < float(NU) * DU) wl = gridRead(uWater, u, atan(d.y, d.x)); }
+  bool inRiver = h0 < wl && h0 >= fr_sea.x && fr_matter.z >= 0.0;
+  if (h0 < fr_sea.x || inRiver) {
     vec3 v = normalize(to); vec3 up = vec3(0.0, 1.0, 0.0);
     float fres = 0.02 + 0.98 * pow(1.0 - clamp(dot(-v, up), 0.0, 1.0), 5.0);
     vec3 lit = vec3(1.0, 0.93, 0.80) * max(fr_sun.y, 0.0) * 0.6 + 0.4;
-    vec3 body = pow(fr_sea.yzw, vec3(2.2)) * lit;
-    body = mix(body, col, fr_seaFeel.y);                              // the sea's transmission: the share of its body that is the bed showing
-    vec3 refl = mix(reflect(v, up), up, fr_seaFeel.x);                // its roughness: the reflection turns toward the zenith
+    int rm = int(fr_matter.z);
+    vec3 wcol = inRiver ? vec3(K(rm), K(rm + 1), K(rm + 2)) : fr_sea.yzw;       // the water's matter: the river's, or the sea's
+    float wrough = inRiver ? K(rm + 3) : fr_seaFeel.x; float wtrans = inRiver ? K(rm + 4) : fr_seaFeel.y;
+    vec3 body = pow(wcol, vec3(2.2)) * lit;
+    body = mix(body, col, wtrans);                                    // the water's transmission: the share of its body that is the bed showing
+    vec3 refl = mix(reflect(v, up), up, wrough);                      // its roughness: the reflection turns toward the zenith
     col = mix(body, skyFull(refl), fres);
   }
   vec3 fogc = skyColor(normalize(vec3(to.x, 0.03, to.z))) * pow(fr_air.rgb, vec3(2.2));

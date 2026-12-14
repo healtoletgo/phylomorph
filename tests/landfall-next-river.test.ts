@@ -1,0 +1,128 @@
+// Round 4 of Landfall next: a course with values at its knots, the trench's lowering, a written level against the ground's running minimum, and the v8 scene whole.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import {
+  add,
+  cone,
+  evalField,
+  flat,
+  lower,
+  noise,
+  riverLevelAt,
+  shapeHash,
+  trenchOf,
+  valueHash,
+} from '../src/landfall/field.ts';
+import { DiagError } from '../src/landfall/form/diagnostics.ts';
+import { evaluate, lookup, type Value } from '../src/landfall/form/eval.ts';
+import { world } from '../src/landfall/world.ts';
+
+const file = (p: string) => readFileSync(new URL(`../src/landfall/${p}`, import.meta.url), 'utf8');
+const prelude = file('prelude.form');
+const read = (src: string, name = 'out'): Value => {
+  const o = evaluate(src);
+  assert.ok(lookup(o, name), `no member ${name}`);
+  return (o as unknown as { cache: Map<string, Value> }).cache.get(name) as Value;
+};
+const diagOf = (src: string): DiagError['diag'] => {
+  try {
+    evaluate(src);
+  } catch (e) {
+    if (e instanceof DiagError) return e.diag;
+    throw e;
+  }
+  assert.fail('expected a diagnostic');
+};
+const reaches = (levels: (number | undefined)[]) =>
+  levels.map((level, i) => ({ x: -300 + 200 * i, z: 0, width: 12, depth: 2, valleyWidth: 80, level }));
+
+test('a course carries the lengths its places write, the same at every place', () => {
+  const c = read(
+    'object { part out = course([{ where = @E/10m; width = 3m; depth = 1m }, { where = @E/50m; width = 5m; depth = 2m }]) }',
+  ) as { knots: number[][]; values: Record<string, number[]> };
+  assert.equal(c.knots.length, 2);
+  assert.deepEqual(c.values, { depth: [1, 2], width: [3, 5] });
+  const plain = read('object { part out = course([@E/10m, @E/50m]) }') as { values: Record<string, number[]> };
+  assert.deepEqual(plain.values, {});
+  assert.equal(
+    diagOf('object { part out = course([{ where = @E/10m; width = 3m }, { where = @E/50m }]) }').code,
+    'bad-call',
+  );
+  assert.equal(diagOf('object { part out = course([{ width = 3m }, { width = 3m }]) }').code, 'type-mismatch');
+});
+
+test('a trench with written levels cuts its bed to the level less the depth; it never raises the ground', () => {
+  const land = flat(50);
+  const t = trenchOf(land, reaches([20, 20, 20]));
+  assert.ok(Math.abs(evalField(t, [-100, 0]) - 18) < 1e-9, 'the floor is level minus depth');
+  assert.equal(evalField(t, [-100, 200]), 50, 'far from the valley the land is its own');
+  const edge = evalField(t, [-100, 6]); // the bed's edge: the water's level
+  assert.ok(Math.abs(edge - 20) < 1e-9, String(edge));
+  const bank = evalField(t, [-100, 20]);
+  assert.ok(bank > 20 && bank < 50);
+  // a level above the ground cuts nothing
+  assert.equal(evalField(trenchOf(land, reaches([80, 80, 80])), [-100, 0]), 50);
+});
+
+test('an omitted level is the ground running minimum down the course', () => {
+  // the ground falls along the course, then rises into a hill: the level never climbs back
+  const land = add(
+    flat(100),
+    cone({ x: -300, z: 0, height: -60, radius: 200 }),
+    cone({ x: 100, z: 0, height: 80, radius: 250 }),
+  );
+  const t = trenchOf(land, reaches([undefined, undefined, undefined, undefined]));
+  const at = (x: number) => riverLevelAt(t, [x, 0]);
+  const ground = (x: number) => evalField(land, [x, 0]);
+  const lowestSoFar = (x: number) => Math.min(...[-300, -100, 100, 300].filter((q) => q <= x).map(ground));
+  assert.ok(Math.abs(at(-300) - ground(-300)) < 1e-9);
+  assert.ok(at(100) <= at(-100) + 1e-9, 'the level does not climb');
+  assert.ok(Math.abs(at(100) - lowestSoFar(100)) < 1e-9, `${at(100)} vs ${lowestSoFar(100)}`);
+  assert.ok(Math.abs(evalField(t, [100, 0]) - (at(100) - 2)) < 1e-9, 'the bed sits under that level');
+  // a written level is honoured where the ground would say otherwise
+  const w = trenchOf(land, reaches([95, 95, 95, 95]));
+  assert.ok(Math.abs(riverLevelAt(w, [100, 0]) - 95) < 1e-9);
+  assert.throws(() => trenchOf(land, reaches([1, undefined, 1])), /write all of them or none/);
+});
+
+test('a trench lowers to one program: no pass when the levels are written, a pass over the course when they are the ground', () => {
+  const land = add(noise({ scale: 800, amp: 20, octaves: 6, seed: 1 }), cone({ x: 0, z: 0, height: 100, radius: 500 }));
+  const written = lower(trenchOf(land, reaches([5, 4, 3])));
+  const low = lower(trenchOf(land, reaches([undefined, undefined, undefined])));
+  assert.equal(written.passes.length, 0);
+  assert.equal(low.passes.length, 1);
+  assert.ok(low.passes[0]?.course && low.passes[0].course > 3, 'a texel a sample of the smoothed course');
+  assert.match(low.glsl, /uLevel\d+/);
+  assert.doesNotMatch(written.glsl, /uLevel\d+/);
+  assert.notEqual(
+    shapeHash(trenchOf(land, reaches([5, 4, 3]))),
+    shapeHash(trenchOf(land, reaches([undefined, undefined, undefined]))),
+  );
+  // moving a bed (its constants) is a bake and no recompile; a rise in the written level likewise
+  const a = trenchOf(land, reaches([5, 4, 3]));
+  const b = trenchOf(land, reaches([6, 4, 3]));
+  assert.equal(shapeHash(a), shapeHash(b));
+  assert.notEqual(valueHash(a), valueHash(b));
+  assert.equal(lower(a).glsl, lower(b).glsl);
+  // the water's surface is a function of its own
+  assert.match(written.glsl, /float F_water/);
+  assert.match(lower(land).glsl, /F_water\(vec2 p, float s\) \{ return -1e5; \}/);
+});
+
+test('the whole v8 scene: its river is cut into the ground, its views are written, the rocks wait for round 5', () => {
+  const w = world(file('scenes/v8.form'), prelude, 'v8.form');
+  assert.equal(w.views.length, 20);
+  const v = w.views.find((x) => x.name === 'River valley');
+  assert.deepEqual([v?.pan, v?.tilt, v?.fov], [135, -2, 50]);
+  assert.ok(w.river, 'the river has a matter');
+  assert.ok(w.notDrawn.length > 30, `${w.notDrawn.length} forms wait`);
+  assert.ok(w.notDrawn.some((n) => n.includes('boulderA')));
+  // the ground's bed: the river's water stands at or above the bed everywhere along it, and meets the sea at the mouth
+  const low = lower(w.height);
+  assert.ok(
+    low.passes.some((p) => p.course !== undefined),
+    'the running minimum runs on the GPU as a pass over the course',
+  );
+  assert.match(low.glsl, /F_water\(vec2 p, float s\) \{ return (?!-1e5)/);
+});

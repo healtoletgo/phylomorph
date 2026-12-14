@@ -1,6 +1,6 @@
 // Landfall next, round 1 (the spine): the app shell. A canvas, a messages log behind a small About button, the loop.
 // Every failure goes to the messages log (log.ts), and an error opens the panel.
-import { messages, onMessage, problem, report, setReady } from './log.ts';
+import { messages, note, onMessage, problem, report, setReady } from './log.ts';
 import prelude from './prelude.form';
 import { Spine } from './scene.ts';
 import source from './scenes/v8.form';
@@ -12,6 +12,8 @@ declare global {
       /** edit the height of a named pin in the scene's text (`summit`), as an author would, and evaluate again */
       setPin(name: string, height: number): void;
       cameraTo(panDeg: number, tiltDeg: number, fovDeg?: number): void;
+      /** turn the eye to a view the scene writes, by its name */
+      view(name: string): void;
       counts(): ReturnType<Spine['counts']>;
       draw(): void;
       probe(): ReturnType<Spine['probe']>;
@@ -61,23 +63,40 @@ function boot(): void {
   spine.camera.pitch = deg('tilt', 3);
   spine.fov = deg('fov', 40);
   let text = source;
-  spine.setWorld(world(text, prelude, 'v8.form'));
+  let views: ReturnType<typeof world>['views'] = [];
+  const set = (): void => {
+    const w = world(text, prelude, 'v8.form');
+    views = w.views;
+    spine.setWorld(w);
+    if (w.notDrawn.length)
+      note(`not drawn yet (round 5): ${w.notDrawn.length} forms, ${w.notDrawn.slice(0, 3).join(', ')} ...`);
+  };
+  set();
   window.__next = {
     setPin(name, height) {
       const re = new RegExp(`(part ${name} = pin \\{ where = @[^,}]*?/)-?[0-9.]+m`);
       if (!re.test(text)) throw new Error(`the scene has no pin "${name}" with a written height`);
       text = text.replace(re, `$1${height}m`);
-      spine.setWorld(world(text, prelude, 'v8.form'));
+      set();
     },
     cameraTo(panDeg, tiltDeg, fovDeg) {
       if (fovDeg !== undefined) spine.fov = (fovDeg * Math.PI) / 180;
       spine.camera.yaw = ((panDeg - 90) * Math.PI) / 180;
       spine.camera.pitch = (tiltDeg * Math.PI) / 180;
     },
+    view(name) {
+      const v = views.find((x) => x.name === name);
+      if (!v) throw new Error(`the scene has no view "${name}"; it has ${views.map((x) => x.name).join(', ')}`);
+      spine.camera.yaw = ((v.pan - 90) * Math.PI) / 180;
+      spine.camera.pitch = (v.tilt * Math.PI) / 180;
+      spine.fov = (v.fov * Math.PI) / 180;
+    },
     counts: () => spine.counts(),
     draw: () => spine.draw(),
     probe: () => spine.probe(),
   };
+  const named = hash.get('view');
+  if (named) window.__next.view(named);
   // turning: drag
   canvas.addEventListener('pointermove', (e) => {
     if (!(e.buttons & 1)) return;

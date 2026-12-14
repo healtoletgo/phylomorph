@@ -27,6 +27,7 @@ import {
   round,
   sector,
   shoreOf,
+  trenchOf,
 } from '../field.ts';
 import { scatterCones } from '../scatter.ts';
 import type { Body, Decl, Dim, Expr, TypeRef } from './ast.ts';
@@ -77,11 +78,15 @@ export interface Range {
   hi: number;
   dim: Dim;
 }
-/** An ordered curve through places. The sea is on its left, the land on its right. */
+/**
+ * An ordered curve through places, with values at its knots (a width, a depth, a level: any length a knot's form writes beside its `where`). The sea is on its left, the land
+ * on its right. A value is written at every knot or at none.
+ */
 export interface Course {
   t: 'course';
   knots: [number, number][];
   closed: boolean;
+  values: Record<string, number[]>;
 }
 /**
  * What a thing is made of: one fixed shape on every form. The sea uses all three (its colour, how much the surface breaks up its reflection, how
@@ -877,17 +882,34 @@ const NATIVES: [string, Value][] = [
     return { t: 'field', node: base };
   }),
   fn('blur', ['field', 'length'], 0, (a) => ({ t: 'field', node: blur((a[0] as Field).node, nn(a[1])) })),
+  // a course: its places, each a place or a form that writes its `where` and, beside it, the lengths the course carries at that knot
   fn('course', ['list', 'bool'], 1, (a, spans) => {
     const l = a[0] as List;
+    const names: string[][] = [];
+    const lengths: Record<string, number>[] = [];
     const knots = l.items.map((v, i): [number, number] => {
-      if (v.t !== 'place')
+      if (v.t === 'place') {
+        names.push([]);
+        lengths.push({});
+        return [v.x, v.z];
+      }
+      const where = v.t === 'obj' && lookup(v, 'where') ? read(v, 'where', spans[0] as Span) : undefined;
+      if (v.t !== 'obj' || where?.t !== 'place')
         return fail(
           'type-mismatch',
           spans[0] as Span,
-          `Item ${i + 1} of a course must be a place, found ${describe(v)}.`,
+          `Item ${i + 1} of a course must be a place or a form with a place in its "where", found ${describe(v)}.`,
           'Write places like @N/100m.',
         );
-      return [v.x, v.z];
+      const own: Record<string, number> = {};
+      for (const n of memberNames(v)) {
+        if (n === 'where') continue;
+        const m = read(v, n, spans[0] as Span);
+        if (m.t === 'num' && m.dim === 'length') own[n] = m.v;
+      }
+      names.push(Object.keys(own).sort());
+      lengths.push(own);
+      return [where.x, where.z];
     });
     if (knots.length < 2)
       fail(
@@ -896,7 +918,19 @@ const NATIVES: [string, Value][] = [
         `A course needs at least two places, got ${knots.length}.`,
         'Write two or more places.',
       );
-    return { t: 'course', knots, closed: a[1] ? (a[1] as Bool).v : false };
+    const first = names[0] as string[];
+    names.forEach((n, i) => {
+      if (n.join() !== first.join())
+        fail(
+          'bad-call',
+          spans[0] as Span,
+          `Item ${i + 1} of the course writes ${n.join(', ') || 'no values'}, but item 1 writes ${first.join(', ') || 'none'}.`,
+          'Write the same values at every place of a course.',
+        );
+    });
+    const values: Record<string, number[]> = {};
+    for (const n of first) values[n] = lengths.map((o) => o[n] as number);
+    return { t: 'course', knots, closed: a[1] ? (a[1] as Bool).v : false, values };
   }),
   fn('shore', ['field', 'course', 'length', 'length', 'none', 'length', 'length'], 0, (a) => {
     const c = a[1] as Course;
@@ -966,6 +1000,38 @@ const NATIVES: [string, Value][] = [
     };
     for (const it of (a[1] as List).items) visit(it);
     return { t: 'field', node: pin((a[0] as Field).node, pins) };
+  }),
+  // cut the bed of each listed form's `course` into the ground: its width, depth and valleyWidth at each place, and its level (written at every place, or none: the ground's running minimum down it)
+  fn('trenched', ['field', 'list'], 0, (a, spans) => {
+    let node = (a[0] as Field).node;
+    for (const it of (a[1] as List).items) {
+      const c = it.t === 'obj' && lookup(it, 'course') ? read(it, 'course', spans[1] as Span) : undefined;
+      if (it.t !== 'obj' || c?.t !== 'course')
+        fail(
+          'type-mismatch',
+          spans[1] as Span,
+          `A river to cut must be a form with a course, found ${describe(it)}.`,
+          'List forms like river { course = ... }.',
+        );
+      const course = c as Course;
+      const v = (name: string, i: number, dflt: number): number => course.values[name]?.[i] ?? dflt;
+      const level = course.values['level'] as number[] | undefined;
+      const reaches = course.knots.map(([x, z], i) => ({
+        x,
+        z,
+        width: v('width', i, 6),
+        depth: v('depth', i, 1),
+        valleyWidth: v('valleyWidth', i, 80),
+        level: level?.[i],
+      }));
+      try {
+        node = trenchOf(node, reaches);
+      } catch (e) {
+        if (e instanceof FieldError) fail('bad-call', spans[1] as Span, e.message, "Check the river's course.");
+        throw e;
+      }
+    }
+    return { t: 'field', node };
   }),
   ['object', newObj(null)],
 ];
@@ -1037,6 +1103,10 @@ export interface World {
   air: Matter; // the sky's: its colour tints the air
   horizon: [number, number, number];
   zenith: [number, number, number];
+  river?: Matter | undefined; // the water of the ground's first river
+  /** the parts the page does not draw yet (rocks, grass, woodland: round 5), by path, to be said once */
+  notDrawn: string[];
+  views: { name: string; pan: number; tilt: number; fov: number }[];
 }
 export function worldOf(scene: Obj): World {
   const at: Span = { start: 0, end: 0, line: 1, col: 1 };
@@ -1055,7 +1125,37 @@ export function worldOf(scene: Obj): World {
   const ground = part(scene, 'ground');
   const ocean = part(scene, 'ocean');
   const sky = part(scene, 'sky');
+  // the forms nothing here draws yet: the scene's parts and the ground's, but the ones the world reads (and a pin or a range, which the ground reads as its parts)
+  const read1 = new Set(['coast', 'ground', 'ocean', 'sky', 'river']);
+  const notDrawn: string[] = [];
+  const unread = (o: Obj, path: string): void => {
+    for (const n of objParts(o)) {
+      const v = read(o, n, at);
+      if (v.t !== 'obj' || (path === '' && read1.has(n)) || lookup(v, 'relief')) continue;
+      const where = lookup(v, 'where') ? read(v, 'where', at) : undefined;
+      if (where?.t === 'place' && where.h !== undefined) continue; // a pin: the ground holds to it
+      if (where?.t === 'place') notDrawn.push(`${path}${n}`);
+      else if (objParts(v).length === 0) notDrawn.push(`${path}${n}`);
+      else unread(v, `${path}${n}.`);
+    }
+  };
+  unread(scene, '');
+  unread(ground, 'ground.');
+  const rivers = lookup(ground, 'rivers') ? get(ground, 'rivers', 'list').items : [];
+  const first = rivers[0];
+  const viewList = lookup(scene, 'views') ? get(scene, 'views', 'list').items : [];
+  const views = viewList.map((v) => {
+    const g = (n: string): number => {
+      const x = v.t === 'obj' && lookup(v, n) ? read(v, n, at) : undefined;
+      return x?.t === 'num' ? x.v : Number.NaN;
+    };
+    const nm = v.t === 'obj' && lookup(v, 'name') ? read(v, 'name', at) : undefined;
+    return { name: nm?.t === 'str' ? nm.v : '?', pan: g('pan'), tilt: g('tilt'), fov: g('fov') };
+  });
   return {
+    river: first?.t === 'obj' && lookup(first, 'matter') ? (read(first, 'matter', at) as Matter) : undefined,
+    notDrawn,
+    views,
     height: get(ground, 'height', 'field').node,
     matter: get(ground, 'matter', 'matter'),
     sea: get(ocean, 'level', 'num').v,

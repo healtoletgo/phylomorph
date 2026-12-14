@@ -27,6 +27,8 @@ let ground = object {
   input level: Length
   input shoreline: Course
   input groundAtEye: Length
+  // the rivers that cut their beds into it
+  input rivers: List = []
   input masses: Field = flat(0m)
   input detail: Length = 5m
   input bank: Length = 40m
@@ -40,7 +42,7 @@ let ground = object {
   // grass everywhere, rock where the ground is steeper than `rockSlope`, snow above `snowLine` (as Terrain's materials lay them)
   input matter: Matter = higher(steeper(grassMatter, rockMatter, rockSlope, rockSoftness), snowMatter, snowLine, snowSoftness)
   let land = sum([high([flat(groundAtEye), sum([masses, flat(level)])]), noise(90m, detail, 9, 1)])
-  output height: Field = pinned(shore(land, shoreline, level, bank, beach, lip, depth), parts(self))
+  output height: Field = trenched(pinned(shore(land, shoreline, level, bank, beach, lip, depth), parts(self)), rivers)
 }
 
 // A range: masses scattered over a compass sector where its summits stand (Terrain's mountain character: scattered, blurred, curved, faded at the
@@ -76,6 +78,54 @@ let range = object {
   output relief: Field = high([sector(round(gullies(curved, gullyScale, 6, 0.5, gullyDepth * top, 0.9, 0.6, 3°, 0), roundRadius), from, to, near, far, edge), crest(parts(self), saddle, ridgeRadius, ridgeFalloff, level)])
 }
 
+// A river: a course whose places each write their `where` and, beside it, the bed's `width` across, the water's `depth`, and the `valleyWidth` across which the ground climbs from the
+// bank to its own height; a `level` too, at every place or at none (none takes the ground's lowest so far down the course). The ground it runs through cuts its bed.
+let river = object {
+  input course: Course
+  // the water: its colour, how much the surface breaks up its reflection, how much of its body shows the bed
+  input matter: Matter = matter(color(0.5375, 0.0625, 209.98°, 1), 0, 0.35)
+}
+
+// What stands on the ground and is not drawn until round 5: a rock, a stand of grass, trees and the groves they grow in.
+let rock = object {
+  input where: Place
+  input height: Length
+  input width: Length
+}
+let grass = object {
+  input height: Range = 10cm..36cm
+  input tuftWidth: Range = 13cm..29cm
+  input number: Number = 712
+  input matter: Matter = grassMatter
+}
+let tree = object {
+  input where: Place
+  input height: Length
+  input crownWidth: Length
+  input crownBase: Length
+  input habit: Text = "pine"
+}
+let grove = object {
+  input where: Place
+  input across: Length
+  input along: Length
+  input spacing: Length
+  input height: Range
+}
+let woodland = object {
+  input number: Number = 430
+  input crownRatio: Range = 0.28..0.48
+  input crownBase: Number = 0.22
+}
+
+// A view: where the eye turns (a bearing from north), how far up, how wide. It never moves the eye.
+let view = object {
+  input name: Text
+  input pan: Angle
+  input tilt: Angle = 0°
+  input fov: Angle = 40°
+}
+
 let ocean = object {
   input level: Length
   // the sea: its colour, how much the surface breaks up its reflection, how much of its body shows the bed
@@ -93,5 +143,6 @@ let sky = object {
 let world = object {
   input seaLevel: Length
   input groundAtEye: Length
+  input views: List = []
   input matter: Matter = plain
 }
