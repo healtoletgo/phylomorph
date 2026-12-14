@@ -1,6 +1,9 @@
 // The spine: one field, baked into the eye grid's store, tailed in the fragment, drawn as one log-polar mesh under a sky.
 // Two caches count their work: programs by the shape hash, bakes by the value hash (plus the eye). Changing a constant is a bake
 // miss and a program hit.
+import { createSky } from '../phylomorph/terrain/sky.ts';
+import { lightAt } from '../phylomorph/terrain/sun.ts';
+import { airOf } from '../phylomorph/terrain/weather.ts';
 import { Cache } from './cache.ts';
 import {
   add,
@@ -28,7 +31,7 @@ import {
   Textures,
 } from './gl.ts';
 import { DU, MESH_COLS, MESH_ROWS, meshIndices, NT, NU, R0 } from './grid.ts';
-import { info } from './log.ts';
+import { info, problem } from './log.ts';
 import * as shaders from './shaders.ts';
 
 const EYE_HEIGHT = 1.7; // metres above the ground
@@ -54,7 +57,8 @@ export class Spine {
   readonly bakes: Cache<WebGLTexture>;
   private readonly frame: FrameBlock;
   private readonly textures: Textures;
-  private readonly sky: Prog;
+  private readonly sky: ReturnType<typeof createSky>;
+  private light = { dir: [0, 1, 0], sun: [1, 1, 1], beta: 0, cover: 0 };
   private readonly fbo: WebGLFramebuffer;
   private readonly mesh: { vao: WebGLVertexArrayObject; count: number };
   private readonly constants: WebGLTexture;
@@ -82,7 +86,26 @@ export class Spine {
     this.bakes = new Cache<WebGLTexture>('bakes', 12, (t) => gl.deleteTexture(t));
     this.frame = new FrameBlock(gl);
     this.textures = new Textures(gl);
-    this.sky = program(gl, 'sky', shaders.sky.vs, shaders.sky.fs);
+    // the sky is Terrain's library as it is: the cube, the ambient light and the clouds it draws, for the same day as Landfall's default (Jun 21, 10 am, latitude 49)
+    this.sky = createSky(
+      gl,
+      canvas,
+      (ok) => {
+        if (!ok)
+          problem('compiling the sky library', new Error('the sky library did not link (see the browser console)'));
+      },
+      () => {},
+    );
+    // the weather is the old v8's own (a few cumulus, a light wind, 300 km of sight) until the scene text carries it
+    this.sky.set({
+      sky: { weather: { clouds: { cumulus: 0.12 }, windSpeed: 3, visibility: 300 } },
+      hours: 10,
+      date: '2026-06-21',
+      lat: 49,
+    });
+    const l = lightAt(this.sky.current);
+    const air = airOf(this.sky.current);
+    this.light = { dir: l.dir, sun: l.sun, beta: air.beta, cover: air.cover };
     const fbo = gl.createFramebuffer();
     const constants = gl.createTexture();
     const vao = gl.createVertexArray();
@@ -277,17 +300,28 @@ export class Spine {
     }
     const store = this.bakes.get(`${l.value}|${eye}`, () => this.bake(this.bakeProg as Prog, 'store'));
     this.textures.set('uStore', store);
+    const shade = this.programs.get('shade', () => {
+      const sh = shaders.shade();
+      return program(this.gl, 'shade', sh.vs, sh.fs);
+    });
+    this.textures.set(
+      'uShade',
+      this.bakes.get(`shade:${l.value}|${eye}`, () => this.bake(shade, 'shade', true)),
+    );
   }
-  private bake(p: Prog, what: string): WebGLTexture {
+  private bake(p: Prog, what: string, derived = false): WebGLTexture {
     const t0 = performance.now();
     const gl = this.gl;
     this.writeFrame(); // the bake reads the grid and the origin from the frame block
     const t = gl.createTexture();
     if (!t) throw new Error('bake: could not create the store texture');
     gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R32F, NU + 1, NT);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, derived ? gl.RGBA16F : gl.R32F, NU + 1, NT);
+    const filter = derived ? gl.LINEAR : gl.NEAREST; // the derived slope and cavity are read bilinear, the angle wrapped
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
     try {
@@ -320,9 +354,9 @@ export class Spine {
     f.set('viewProj', mul(proj, lookAlong(eye, fwd, right, up)));
     f.set('eye', [...eye, 0]);
     f.set('origin', [this.eye[0], this.eye[1], this.ground, this.time]);
-    const el = (28 * Math.PI) / 180;
-    const az = (200 * Math.PI) / 180;
-    f.set('sun', [Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az), 0]);
+    f.set('sun', [...this.light.dir, 0]);
+    f.set('light', [...this.light.sun, this.light.beta]);
+    f.set('weather', [this.light.cover, (eye[1] ?? 0) - (this.look?.sea ?? 0), 0, 0]);
     f.set('grid', [R0, DU, NU, NT]);
     f.set('view', [(2 * Math.tan(this.fov / 2)) / this.canvas.height, 1, Math.tan(this.fov / 2), aspect]);
     f.set('camF', [...fwd, 0]);
@@ -334,8 +368,6 @@ export class Spine {
       f.set('sea', [w.sea, ...w.ocean.color]);
       f.set('seaFeel', [w.ocean.roughness, w.ocean.transmission, 0, 0]);
       f.set('air', [...w.air.color, 0]);
-      f.set('skyHorizon', [...w.horizon, 1]);
-      f.set('skyZenith', [...w.zenith, 1]);
     }
     f.upload();
   }
@@ -350,10 +382,17 @@ export class Spine {
     gl.clearColor(0, 0, 0, 1);
     gl.depthMask(true);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    // sky
+    // sky: Terrain's library draws it (compass degrees for the view), and its light is read by the ground
     gl.disable(gl.DEPTH_TEST);
-    this.textures.use(this.sky);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    const deg = 180 / Math.PI;
+    this.sky.scale = 0.5;
+    this.sky.draw(
+      { yaw: this.camera.yaw * deg + 90, pitch: this.camera.pitch * deg, fov: this.fov * deg },
+      Math.max(1, this.ground + EYE_HEIGHT - (this.look?.sea ?? 0)),
+      this.time,
+    );
+    this.textures.set('uAmb', this.sky.ambient);
+    this.textures.set('uCube', this.sky.cube);
     // ground
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);

@@ -5,7 +5,7 @@ export interface Prog {
   readonly gl: WebGL2RenderingContext;
   readonly program: WebGLProgram;
   readonly label: string;
-  readonly samplers: readonly { loc: WebGLUniformLocation; name: string }[];
+  readonly samplers: readonly { loc: WebGLUniformLocation; name: string; target: number }[];
 }
 
 function shader(gl: WebGL2RenderingContext, type: number, src: string, label: string): WebGLShader {
@@ -40,14 +40,22 @@ export function program(gl: WebGL2RenderingContext, label: string, vs: string, f
   (p as unknown as { label: string }).label = label; // the cost harness names its draws by this
   const block = gl.getUniformBlockIndex(p, 'Frame');
   if (block !== gl.INVALID_INDEX) gl.uniformBlockBinding(p, block, 0); // a program that does not read the frame block has none
-  const samplers: { loc: WebGLUniformLocation; name: string }[] = [];
+  const samplers: { loc: WebGLUniformLocation; name: string; target: number }[] = [];
   const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) as number;
   for (let i = 0; i < n; i++) {
     const u = gl.getActiveUniform(p, i);
-    if (u && u.type === gl.SAMPLER_2D) {
+    const target =
+      u?.type === gl.SAMPLER_2D
+        ? gl.TEXTURE_2D
+        : u?.type === gl.SAMPLER_CUBE
+          ? gl.TEXTURE_CUBE_MAP
+          : u?.type === gl.SAMPLER_2D_ARRAY
+            ? gl.TEXTURE_2D_ARRAY
+            : 0;
+    if (u && target) {
       const loc = gl.getUniformLocation(p, u.name);
       if (!loc) throw new Error(`${label}: sampler ${u.name} has no location`);
-      samplers.push({ loc, name: u.name });
+      samplers.push({ loc, name: u.name, target });
     }
   }
   return { gl, program: p, label, samplers };
@@ -74,12 +82,12 @@ export class Textures {
   use(p: Prog): void {
     const gl = this.gl;
     gl.useProgram(p.program);
-    for (const { loc, name } of p.samplers) {
+    for (const { loc, name, target } of p.samplers) {
       const t = this.textures.get(name);
       const unit = this.units.get(name);
       if (!t || unit === undefined) throw new Error(`${p.label}: reads texture "${name}", which nothing registered`);
       gl.activeTexture(gl.TEXTURE0 + unit);
-      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.bindTexture(target, t);
       gl.uniform1i(loc, unit);
     }
   }
@@ -100,8 +108,8 @@ export const FRAME_FIELDS = [
   ['vec4', 'sea'], // x: the sea's level (eye datum); yzw: the ocean's colour (display-encoded)
   ['vec4', 'seaFeel'], // the sea's roughness and transmission
   ['vec4', 'air'], // rgb: the colour of the air, display-encoded
-  ['vec4', 'skyHorizon'], // rgb, display-encoded
-  ['vec4', 'skyZenith'],
+  ['vec4', 'light'], // rgb: the key light's colour (linear, dimmed by the cover); w: the air's extinction a metre (Terrain's uBeta)
+  ['vec4', 'weather'], // x: the cloud cover; y: the eye's height above the sea (haze's uEyeY)
 ] as const;
 export type FrameField = (typeof FRAME_FIELDS)[number][1];
 export const FRAME_GLSL = `layout(std140) uniform Frame {\n${FRAME_FIELDS.map(([t, n]) => `  ${t} fr_${n};`).join('\n')}\n};\n`;

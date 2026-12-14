@@ -2,7 +2,7 @@
 // program's body. The sky and its colours are a plain gradient this round (the ported sky library comes in round 3).
 import { FIELD_PRELUDE, type Lowered } from './field.ts';
 import { FRAME_GLSL } from './gl.ts';
-import { MESH_COLS } from './grid.ts';
+import { MESH_COLS, STRIDE } from './grid.ts';
 
 const HEAD = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
@@ -29,83 +29,49 @@ float storeNode(int i, int j) { return gridNode(uStore, i, j); }
 float storeH(float u, float th) { return gridRead(uStore, u, th); }
 `;
 
-// the sky's day gradient (Terrain's skyBase, ported): display-encoded colours straight-line interpolated, the zenith approached
-// exponentially against elevation; the colours are the world's (fr_skyHorizon, fr_skyZenith). The sun's halo is added in linear light.
-const SKY = /* glsl */ `
-const float SUN_LUM = 12.0; const float HALO_LUM = 1.6;
-const float SUN_CORE = 4040.0;  // Terrain's CORE_FALLOFF (900) at the sun drawn 3x its true size: 900 * (3.39 deg / 1.6 deg)^2
-vec3 skyColor(vec3 d) {
-  vec3 disp = mix(fr_skyHorizon.rgb, fr_skyZenith.rgb, 1.0 - exp(-max(d.y, 0.0) * 2.6));
-  float ang = acos(clamp(dot(d, fr_sun.xyz), -1.0, 1.0));
-  float sunVis = smoothstep(-0.06, 0.06, fr_sun.y);
-  vec3 sunCol = vec3(1.0, 0.98, 0.92);
-  return pow(disp, vec3(2.2)) + sunCol * exp(-ang * 4.0) * 0.22 * HALO_LUM * sunVis;   // the halo: Terrain's pass/sun.glsl
+// The sky is Terrain's library, drawn by scene.ts (its cube, ambient light and clouds); the ground reads its light. Below: the land's lighting as
+// terrain/land.frag.glsl and haze.glsl have it, with their constants.
+const LAND = /* glsl */ `
+uniform sampler2D uAmb;      // the sky's light, linear, one row: sky, ground, horizon, the clear horizon, then the clear air's colour at AIR_N bearings (sky.ts)
+uniform samplerCube uCube;   // the sky by bearing (x east, y up, z north), display-encoded: the sea's mirror
+uniform sampler2D uShade;    // the store's slope (dh/dr, dh/dt, metres per metre, in the polar basis) and cavity, a texel to a store node, bilinear
+const int AIR_N = 32;
+// the sun on ground whose bumps (slope variance var) are too small to draw: Oren-Nayar's diffuse and the bumps' own shadow (land.frag.glsl lit)
+float lit(vec3 n, vec3 l, vec3 v, float var) {
+  float ci = dot(n, l), cr = max(dot(n, v), 0.01);
+  if (ci <= 0.0) return 0.0;
+  if (var <= 1e-6) return ci;
+  var = 0.4 * (1.0 - exp(-var / 0.4));
+  float A = 1.0 - 0.5 * var / (var + 0.33), B = 0.45 * var / (var + 0.09);
+  float si = sqrt(max(0.0, 1.0 - ci * ci)), sr = sqrt(max(0.0, 1.0 - cr * cr));
+  float sinA = ci < cr ? si : sr, tanB = ci < cr ? sr / cr : si / max(ci, 0.01);
+  vec3 lp = l - n * ci, vp = v - n * cr;
+  float cosPhi = dot(lp, vp) / max(length(lp) * length(vp), 1e-4);
+  float diff = ci * (A + B * max(cosPhi, 0.0) * sinA * tanB);
+  float te = ci / max(si, 1e-3);
+  float shadow = 0.4 * exp(-te * te / (var + 1e-3));
+  return diff * (1.0 - shadow);
 }
-// the sun's disc: an overexposed blowout, the core saturating flat and the edge falling off steeply (Terrain's pass/sun.glsl)
-vec3 sunDisc(vec3 sky, vec3 d) {
-  float ang = acos(clamp(dot(d, fr_sun.xyz), -1.0, 1.0));
-  float core = clamp(exp(-ang * ang * SUN_CORE) * 2.2, 0.0, 1.0) * smoothstep(-0.06, 0.06, fr_sun.y);
-  return mix(sky, vec3(SUN_LUM), core);
+// haze.glsl: Koschmieder's law over the air's path, the air's colour toward a bearing the clear sky's own at the horizon
+const float HAZE_TOP = 3000.0, HAZE_SCALE = 1500.0;
+float airBelow(float h) { return h < HAZE_TOP ? h : HAZE_TOP + HAZE_SCALE * (1.0 - exp(-(h - HAZE_TOP) / HAZE_SCALE)); }
+float hazeLength(vec3 vP) {
+  float d = length(vP), a = fr_weather.y, b = fr_weather.y + vP.y;
+  if (abs(a - b) < 1.0) return d * (a < HAZE_TOP ? 1.0 : exp(-(a - HAZE_TOP) / HAZE_SCALE));
+  return d * abs(airBelow(a) - airBelow(b)) / abs(a - b);
 }
-// the clouds: Terrain's fair-weather cumulus, reduced (clouds.glsl cloudField, pass/low.glsl's constants, cloudlight.glsl's day palette). The lattice is
-// a hash (Terrain read a baked texture); the lump's dome and its fibres are not ported yet, so a lump is lit by the field's own lit-ness and thickness alone
-float vlat(ivec2 i) { return float(hash3(uint(i.x), uint(i.y), 77u) >> 8) / 16777216.0; }
-float vnoise(vec2 p) {
-  vec2 i = floor(p); vec2 f = p - i; f = f * f * (3.0 - 2.0 * f); ivec2 c = ivec2(i);
-  return mix(mix(vlat(c), vlat(c + ivec2(1, 0)), f.x), mix(vlat(c + ivec2(0, 1)), vlat(c + ivec2(1, 1)), f.x), f.y);
+vec3 airAt(vec3 d) {
+  float u = atan(-d.z, d.x) / 6.2831853 * float(AIR_N) - 0.5, f = fract(u);
+  int i0 = int(floor(u)), i1 = i0 + 1;
+  i0 = (i0 % AIR_N + AIR_N) % AIR_N; i1 = (i1 % AIR_N + AIR_N) % AIR_N;
+  vec3 clear = mix(texelFetch(uAmb, ivec2(4 + i0, 0), 0).rgb, texelFetch(uAmb, ivec2(4 + i1, 0), 0).rgb, f);
+  vec3 cloudy = texelFetch(uAmb, ivec2(2, 0), 0).rgb, clearH = texelFetch(uAmb, ivec2(3, 0), 0).rgb;
+  const vec3 L = vec3(0.2126, 0.7152, 0.0722);
+  float dim = clamp(dot(cloudy, L) / max(dot(clearH, L), 1e-4), 0.0, 1.0);
+  vec3 air = clear * dim;
+  return mix(air, vec3(dot(air, L)), 0.6 * fr_weather.x);
 }
-float fbm(vec2 p) {
-  float v = 0.0; float a = 0.5;
-  for (int i = 0; i < 5; i++) { v += a * vnoise(p); p = p * 2.03 + vec2(17.3, 9.1); a *= 0.5; }
-  return v;
-}
-float fbm2(vec2 p) { return vnoise(p) * 0.667 + vnoise(p * 2.03 + vec2(17.3, 9.1)) * 0.333; }
-vec3 cloudField(vec2 cuv, float churn, vec2 ldir, float edge, float ramp, float clear, float evo) {
-  vec2 q = cuv + (0.30 + churn * 0.34) * vec2(fbm(cuv * 1.6 + evo), fbm(cuv * 1.6 - evo * 0.8));
-  vec2 drift = vec2(evo * 0.33, -evo * 0.21);
-  float base = fbm(q);
-  float dmax = (base * 0.72 + 0.96875 * 0.28 - 0.5) * 2.2 + 0.5;
-  if (dmax <= clear) return vec3(0.0, 0.0, dmax);
-  float detail = fbm(q * 3.3 + 17.0 + drift);
-  float dcomb = (base * 0.72 + detail * 0.28 - 0.5) * 2.2 + 0.5;
-  float den = smoothstep(edge - 0.01, edge + ramp, dcomb);
-  float lit = 0.0;
-  if (dcomb > clear) {
-    vec2 ql = q + ldir * 0.16;
-    float dl = fbm(ql) * 0.72 + fbm(ql * 3.3 + 17.0 + drift) * 0.28;
-    lit = clamp((dcomb - dl) * 2.5, -1.0, 1.0);
-  }
-  return vec3(den, lit, dcomb);
-}
-vec3 skyFull(vec3 d) {
-  vec3 sky = sunDisc(skyColor(d), d);
-  vec3 disp = pow(sky, vec3(1.0 / 2.2));
-  float rdY = max(d.y, 0.03);
-  float fade = smoothstep(0.03, 0.12, d.y);
-  if (fade > 0.0) {
-    const float CU_ALT = 1.2; const float CU_L = 2.0; const float CU_STR = 1.15;
-    const float AMOUNT = 0.5;                                  // the fair sky's cumulus (cloud cover 0.3: Terrain's defaultCloudMix)
-    float evo = fr_origin.w * 0.004; float wind = fr_origin.w * 0.0015;
-    vec2 ldir = normalize(fr_sun.xz + vec2(1e-4));
-    float ramp = 0.08 + 0.14 * (1.0 - rdY);
-    float edge = 0.88 - AMOUNT * 0.52;
-    vec2 puv = d.xz / rdY * 1.9 * 2.5 + vec2(wind * 0.7);
-    edge += (fbm2(puv * 0.045 + 61.0) - 0.5) * 0.34;
-    float cuRamp = (ramp + 0.14) * 0.6; float cuSoft = 0.07;
-    vec2 cuv = (d.xz / rdY * CU_ALT / CU_L + vec2(wind / CU_L, wind / CU_L * 0.15)) * vec2(1.0 / CU_STR, 1.0);
-    vec3 f = cloudField(cuv, 0.5, ldir, edge, cuRamp, edge - cuSoft - 0.01, evo);
-    float alpha = f.x * smoothstep(0.02, 0.30, AMOUNT) * fade;
-    if (alpha > 0.0) {
-      vec3 ambient = vec3(0.68, 0.73, 0.82); vec3 sunc = vec3(1.05, 1.0, 0.95);
-      vec3 shade = ambient * vec3(0.50, 0.54, 0.64) + vec3(0.02, 0.03, 0.05);
-      float thick = smoothstep(0.0, 0.40, f.z - edge);
-      vec3 c = ambient + sunc * (0.42 + 0.45 * f.y);
-      c = mix(c, shade, clamp(thick * 0.62 * (0.75 + 0.25 * (1.0 - f.y)), 0.0, 0.85));
-      disp = mix(disp, c, alpha);
-    }
-  }
-  return pow(disp, vec3(2.2));
-}
+vec3 weathered(vec3 col, vec3 vP) { return mix(col, airAt(vP), 1.0 - exp(-fr_light.w * hazeLength(vP))); }
 `;
 
 // the ground's matter, read from the constants texture after the field's: colour, roughness, transmission, the layers by slope or height above the sea
@@ -151,6 +117,29 @@ void main() {
 }`,
 });
 
+/** The store's derived texture: per node the slope in the polar basis (central differences) and Terrain's cavity (shade.ts: the height over the mean of a ring of 6 texels, over 0.6 of the radius). */
+export const shade = () => ({
+  vs: `${HEAD}${FULL}\nvoid main() { gl_Position = fullscreen(); }`,
+  fs: `${HEAD}${GRID}
+out vec4 o;
+float hAt(vec2 p) { vec2 d = p - fr_origin.xy; return storeH(min(log(1.0 + length(d) / R0), float(NU) * DU - 1e-4), atan(d.y, d.x)); }
+void main() {
+  ivec2 ij = ivec2(gl_FragCoord.xy);
+  int i = ij.x, j = ij.y;
+  int i0 = max(i - 1, 0), i1 = min(i + 1, NU);
+  float u = float(i) * DU, th = float(j) * DU;
+  float r = R0 * (exp(u) - 1.0);
+  float hu = (storeNode(i1, j) - storeNode(i0, j)) / (float(i1 - i0) * DU);
+  float ht = (storeNode(i, j + 1) - storeNode(i, j - 1)) / (2.0 * DU);
+  float rr = 6.0 * gridS(u);
+  vec2 p = placeAt(u, th);
+  float sum = 0.0;
+  for (int k = 0; k < 8; k++) { float a = float(k) * 0.785398; sum += hAt(p + rr * vec2(cos(a), sin(a))); }
+  float cav = clamp((storeNode(i, j) - sum / 8.0) / (rr * 0.6), -1.0, 1.0);
+  o = vec4(hu / (r + R0), ht / max(r, 0.2 * R0), cav, 0.0);
+}`,
+});
+
 /** The probe: the whole field (every band: the store part at a texel far below the shortest wavelength) at 16 places, one per pixel. */
 export const probe = (l: Lowered) => ({
   vs: `${HEAD}${FULL}\nvoid main() { gl_Position = fullscreen(); }`,
@@ -160,62 +149,70 @@ out vec4 o;
 void main() { o = vec4(F_store(uP[int(gl_FragCoord.x)], 0.001), 0.0, 0.0, 1.0); }`,
 });
 
-export const sky = {
-  vs: `${HEAD}out vec2 vNdc;\n${FULL}\nvoid main() { gl_Position = fullscreen(); vNdc = gl_Position.xy; }`,
-  fs: `${HEAD}${FIELD_PRELUDE}${SKY}in vec2 vNdc; out vec4 o;
-void main() {
-  float t = fr_view.z;
-  vec3 d = normalize(fr_camF.xyz + vNdc.x * fr_view.w * t * fr_camR.xyz + vNdc.y * t * fr_camU.xyz);
-  o = vec4(pow(skyFull(d), vec3(1.0 / 2.2)), 1.0);
-}`,
-};
-
 /** The ground: the mesh's vertices read the store (past its edge the field directly); the fragment reads store plus tail. */
 export const ground = (l: Lowered) => ({
   vs: `${HEAD}${FIELD_PRELUDE}${GRID}${l.glsl}
 out vec2 vP; out float vH;
 void main() {
   int row = gl_VertexID / ${MESH_COLS}; int col = gl_VertexID % ${MESH_COLS};
-  float u = float(row * 2) * DU; float th = float(col * 2) * DU;
+  float u = float(row * ${STRIDE}) * DU; float th = float(col * ${STRIDE}) * DU;
   vec2 p = placeAt(u, th);
   float h;
-  if (row * 2 <= NU) h = storeNode(row * 2, col * 2);
-  else { float rough = 0.0; h = F_store(p, 1e30) + F_tail(p, 1e30, 2.0 * gridS(u), rough); } // past the grid: the field directly
+  if (row * ${STRIDE} <= NU) h = storeNode(row * ${STRIDE}, col * ${STRIDE});
+  else { float rough = 0.0; h = F_store(p, 1e30) + F_tail(p, 1e30, ${STRIDE}.0 * gridS(u), rough); } // past the grid: the field directly
   vP = p; vH = h;
   gl_Position = fr_viewProj * vec4(p.x, h, p.y, 1.0);
 }`,
-  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${SKY}${MATTER}${l.glsl}
+  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${MATTER}${l.glsl}
 in vec2 vP; in float vH; out vec4 o;
-// height at a place seen with pixel footprint f: the store plus the tail inside the grid, the field directly outside it
-float heightAt(vec2 p, float f, out float rough) {
+// the tail (the bands finer than the store's texel) at a place seen with pixel footprint f, and the store's height there
+float tailAt(vec2 p, float f, out float rough) {
   rough = 0.0;
   vec2 d = p - fr_origin.xy;
   float u = log(1.0 + length(d) / R0);
-  if (u < float(NU) * DU) return storeH(u, atan(d.y, d.x)) + F_tail(p, gridS(u), f, rough);
-  return F_store(p, 1e30) + F_tail(p, 1e30, f, rough);
+  if (u < float(NU) * DU) return F_tail(p, gridS(u), f, rough);
+  return F_tail(p, 1e30, f, rough);
+}
+float storeAt(vec2 p) {
+  vec2 d = p - fr_origin.xy;
+  float u = log(1.0 + length(d) / R0);
+  return u < float(NU) * DU ? storeH(u, atan(d.y, d.x)) : F_store(p, 1e30);
 }
 void main() {
   vec3 to = vec3(vP.x, vH, vP.y) - fr_eye.xyz;
   float dist = length(to);
   float f = max(dist * fr_view.x * fr_view.y, 0.003);   // the pixel's size on the ground, metres
   float r0, r1, r2;
-  float h0 = heightAt(vP, f, r0);
-  float hx = heightAt(vP + vec2(f, 0.0), f, r1);
-  float hz = heightAt(vP + vec2(0.0, f), f, r2);
-  vec3 n = normalize(vec3(h0 - hx, f, h0 - hz));
-  n = normalize(mix(n, vec3(0.0, 1.0, 0.0), clamp(r0 / (2.0 * f), 0.0, 1.0))); // what resolved dropped dulls the normal
-  // matter by height and slope (Terrain's materials: grass everywhere, rock on steep ground, snow high up), its colour lit as Terrain lights the land:
-  // the sun, the sky's own light from above, the horizon's from the side
+  vec2 dp = vP - fr_origin.xy;
+  float up = log(1.0 + length(dp) / R0), th = atan(dp.y, dp.x);
+  float t0 = tailAt(vP, f, r0), tx = tailAt(vP + vec2(f, 0.0), f, r1), tz = tailAt(vP + vec2(0.0, f), f, r2);
+  float h0 = storeAt(vP) + t0;
+  vec4 sh = vec4(0.0);
+  vec3 n;
+  if (up > 0.2 && up < float(NU) * DU - 2.0 * DU) {
+    // the store's slope read from the nodes' own gradients, interpolated: continuous across texels (the height's bilinear slope steps at each one)
+    sh = texture(uShade, vec2((up / DU + 0.5) / float(NU + 1), (th / DU + 0.5) / float(NT)));
+    float c = cos(th), s = sin(th);
+    vec2 g = sh.x * vec2(c, s) + sh.y * vec2(-s, c);      // (dh/dx, dh/dz) of the store
+    n = normalize(vec3(-(g.x + (tx - t0) / f), 1.0, -(g.y + (tz - t0) / f)));
+  } else {
+    float hx = storeAt(vP + vec2(f, 0.0)) + tx, hz = storeAt(vP + vec2(0.0, f)) + tz;
+    n = normalize(vec3(h0 - hx, f, h0 - hz));
+  }
+  float rel = clamp(r0 / (2.0 * f), 0.0, 1.0);
+  n = normalize(mix(n, vec3(0.0, 1.0, 0.0), rel));      // what resolved dropped dulls the normal
+  // matter by height and slope, lit as Terrain lights the land (land.frag.glsl): the sun, the sky's own light from above, the horizon's from the side
   float slope = acos(clamp(n.y, 0.0, 1.0));
   Matter mt = matterAt(slope, h0 - fr_sea.x);
   vec3 alb = mt.color;
-  vec3 skyCol = pow(mix(fr_skyHorizon.rgb, fr_skyZenith.rgb, 0.6), vec3(2.2));
-  vec3 horCol = pow(fr_skyHorizon.rgb, vec3(2.2));
-  vec3 gndCol = vec3(0.10, 0.10, 0.08);
+  vec3 vv = normalize(-to);
+  float cav = sh.z;                                      // the store's cavity (0 where it is not read: near the eye)
+  float sun = lit(n, fr_sun.xyz, vv, rel * rel);
+  float skyW = 0.5 + 0.5 * n.y, skyAO = 0.75 + 0.35 * cav;
   vec3 fillDir = normalize(vec3(-fr_sun.x, 0.4, -fr_sun.z));
   float fill = max(dot(n, fillDir), 0.0);
-  vec3 sunCol = vec3(1.0, 0.98, 0.92);
-  vec3 col = alb * (sunCol * 2.4 * max(dot(n, fr_sun.xyz), 0.0) + mix(gndCol, skyCol, 0.5 + 0.5 * n.y) * 0.9 * 0.75 + horCol * 0.45 * fill) * 1.1;
+  vec3 uSkyCol = texelFetch(uAmb, ivec2(0, 0), 0).rgb, uGndCol = texelFetch(uAmb, ivec2(1, 0), 0).rgb, uHorCol = texelFetch(uAmb, ivec2(2, 0), 0).rgb;
+  vec3 col = alb * (fr_light.rgb * 2.4 * sun + mix(uGndCol, uSkyCol, skyW) * 0.9 * skyAO + uHorCol * 0.45 * fill) * (0.85 + 0.25 * cav);
   if (h0 < fr_sea.x) {
     vec3 v = normalize(to); vec3 up = vec3(0.0, 1.0, 0.0);
     float fres = 0.02 + 0.98 * pow(1.0 - clamp(dot(-v, up), 0.0, 1.0), 5.0);
@@ -223,10 +220,9 @@ void main() {
     vec3 body = pow(fr_sea.yzw, vec3(2.2)) * lit;
     body = mix(body, col, fr_seaFeel.y);                              // the sea's transmission: the share of its body that is the bed showing
     vec3 refl = mix(reflect(v, up), up, fr_seaFeel.x);                // its roughness: the reflection turns toward the zenith
-    col = mix(body, skyFull(refl), fres);
+    col = mix(body, pow(texture(uCube, vec3(refl.x, refl.y, -refl.z)).rgb, vec3(2.2)), fres);
   }
-  vec3 fogc = skyColor(normalize(vec3(to.x, 0.03, to.z))) * pow(fr_air.rgb, vec3(2.2));
-  col = mix(col, fogc, 1.0 - exp(-dist / 14000.0));
+  col = weathered(col, to);
   o = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);
 }`,
 });
