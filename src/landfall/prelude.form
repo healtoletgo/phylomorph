@@ -1,0 +1,51 @@
+// The prelude: the catalog of Landfall, written in Form. The constants an older lowering held are the visible defaults below.
+// Any form may be a part of any other; nothing here knows a kind. A form that states a height in its place holds the ground to it.
+
+// A pin holds the ground at a place to the place's height, over `radius` metres: a summit, a saddle, a ridge, a hill, a control.
+let pin = object {
+  input where: Place
+  input radius: Length = 150m
+}
+
+// A coast is a course: the sea lies on its left, the land on its right.
+let coast = object {
+  input course: Course
+}
+
+// The ground: one height, and what it is made of. Its masses are blurred (smoothing), its fine relief is noise, the land comes down to
+// the sea over `bank`, the sea falls away in a lip and a beach, and its parts (the pins) hold their heights.
+let ground = object {
+  input level: Length
+  input shoreline: Course
+  input groundAtEye: Length
+  input masses: Field = flat(0m)
+  input smoothing: Length = 120m
+  input detail: Length = 5m
+  input bank: Length = 40m
+  input beach: Number = 0.075
+  input lip: Length = 30m
+  input depth: Length = 500m
+  input snowLine: Length = 1700m
+  input snowSoftness: Number = 0.3
+  input rockSlope: Angle = 32°
+  input rockSoftness: Number = 0.2
+  let land = sum([flat(groundAtEye), noise(90m, detail, 9, 1), blur(masses, smoothing)])
+  output height: Field = pinned(shore(land, shoreline, level, bank, beach, lip, depth), parts(self))
+  output matter: Matter = matter(snowLine, snowSoftness, rockSlope, rockSoftness)
+}
+
+let ocean = object {
+  input level: Length
+  input color: Color = color(0.4961, 0.0796, 235.29°, 1)
+}
+
+// The day sky: Terrain's gradient, its horizon and zenith (display-encoded, in OKLCH here).
+let sky = object {
+  input horizon: Color = color(0.8493, 0.0651, 241.45°, 1)
+  input zenith: Color = color(0.4807, 0.1723, 260.37°, 1)
+}
+
+let world = object {
+  input seaLevel: Length
+  input groundAtEye: Length
+}

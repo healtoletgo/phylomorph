@@ -1,15 +1,17 @@
 // Landfall next, round 1 (the spine): the app shell. A canvas, a messages log behind a small About button, the loop.
 // Every failure goes to the messages log (log.ts), and an error opens the panel.
 import { messages, onMessage, problem, report, setReady } from './log.ts';
+import prelude from './prelude.form';
 import { Spine } from './scene.ts';
-import source from './scenes/round2.form';
-import { defaults, type Settings, world } from './world.ts';
+import source from './scenes/v8.form';
+import { world } from './world.ts';
 
 declare global {
   interface Window {
     __next: {
-      settings: Settings;
-      set(key: keyof Settings, value: number): void;
+      /** edit the height of a named pin in the scene's text (`summit`), as an author would, and evaluate again */
+      setPin(name: string, height: number): void;
+      cameraTo(panDeg: number, tiltDeg: number, fovDeg?: number): void;
       counts(): ReturnType<Spine['counts']>;
       draw(): void;
       probe(): ReturnType<Spine['probe']>;
@@ -51,17 +53,26 @@ function boot(): void {
   const gl = canvas.getContext('webgl2', { antialias: true });
   if (!gl) throw new Error('WebGL 2 is not available in this browser');
   const spine = new Spine(gl, canvas);
-  const settings = { ...defaults };
   const hash = new URLSearchParams(location.hash.slice(1));
   const deg = (k: string, d: number) => ((Number(hash.get(k) ?? d) || 0) * Math.PI) / 180;
-  spine.camera.yaw = deg('yaw', 0);
-  spine.camera.pitch = deg('pitch', 1);
-  spine.setField(world(source, settings));
+  // a view is a compass pan (degrees clockwise from north) and a tilt; the default is Landfall's first view, the framed saddle
+  const pan = Number(hash.get('pan') ?? 0) || 0;
+  spine.camera.yaw = ((pan - 90) * Math.PI) / 180;
+  spine.camera.pitch = deg('tilt', 3);
+  spine.fov = deg('fov', 40);
+  let text = source;
+  spine.setWorld(world(text, prelude, 'v8.form'));
   window.__next = {
-    settings,
-    set(key, value) {
-      settings[key] = value;
-      spine.setField(world(source, settings));
+    setPin(name, height) {
+      const re = new RegExp(`(part ${name} = pin \\{ where = @[^,}]*?/)-?[0-9.]+m`);
+      if (!re.test(text)) throw new Error(`the scene has no pin "${name}" with a written height`);
+      text = text.replace(re, `$1${height}m`);
+      spine.setWorld(world(text, prelude, 'v8.form'));
+    },
+    cameraTo(panDeg, tiltDeg, fovDeg) {
+      if (fovDeg !== undefined) spine.fov = (fovDeg * Math.PI) / 180;
+      spine.camera.yaw = ((panDeg - 90) * Math.PI) / 180;
+      spine.camera.pitch = (tiltDeg * Math.PI) / 180;
     },
     counts: () => spine.counts(),
     draw: () => spine.draw(),

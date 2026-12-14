@@ -10,13 +10,13 @@
 // A field is a value of the kind `Field` (a DAG node of ../field.ts); the natives build them, `+` of two fields and `sum` add them.
 // Anything else in a field position (a number, text, an object, a product of fields) is a `not-lowerable` error at its span; the
 // evaluation is lazy, so `check` forces every member and that is the checker.
-import { add, cone, FieldError, type Node, noise } from '../field.ts';
+import { add, blur, cone, FieldError, flat, type Node, noise, pin, shoreOf } from '../field.ts';
 import type { Body, Decl, Dim, Expr, TypeRef } from './ast.ts';
-import { DiagError, diag, fail, nearest, type Span } from './diagnostics.ts';
+import { DiagError, diag, fail, formatDiagnostic, nearest, type Span } from './diagnostics.ts';
 import { parse } from './parse.ts';
 
 // ---- values ----
-export type Value = Num | Str | Bool | List | Fn | Native | Obj | Field;
+export type Value = Num | Str | Bool | List | Fn | Native | Obj | Field | Place | Range | Course | Matter | Color;
 export interface Num {
   t: 'num';
   v: number;
@@ -44,6 +44,38 @@ export interface Native {
   t: 'native';
   name: string;
   call(args: Value[], argSpans: Span[], at: Span): Value;
+}
+/** A place on the ground plane: x east and z south, in metres; a place with no height stands on the ground (or the sea). */
+export interface Place {
+  t: 'place';
+  x: number;
+  z: number;
+  h?: number | undefined;
+}
+/** a..b: the ends of a span, one unit kind; a distribution takes one later */
+export interface Range {
+  t: 'range';
+  lo: number;
+  hi: number;
+  dim: Dim;
+}
+/** An ordered curve through places. The sea is on its left, the land on its right. */
+export interface Course {
+  t: 'course';
+  knots: [number, number][];
+  closed: boolean;
+}
+/** What a thing is made of: the fixed shape the ground's shading reads (angles in radians, the snow line above the sea). */
+export interface Matter {
+  t: 'matter';
+  snowLine: number;
+  snowSoftness: number;
+  rockSlope: number;
+  rockSoftness: number;
+}
+export interface Color {
+  t: 'color';
+  rgb: [number, number, number]; // display-encoded sRGB
 }
 export interface Field {
   t: 'field';
@@ -88,11 +120,21 @@ const describe = (v: Value): string =>
         ? 'a function'
         : v.t === 'field'
           ? 'a field'
-          : v.t === 'str'
-            ? 'text'
-            : v.t === 'bool'
-              ? 'a yes/no'
-              : 'a list';
+          : v.t === 'place'
+            ? 'a place'
+            : v.t === 'range'
+              ? 'a range'
+              : v.t === 'course'
+                ? 'a course'
+                : v.t === 'matter'
+                  ? 'a matter'
+                  : v.t === 'color'
+                    ? 'a color'
+                    : v.t === 'str'
+                      ? 'text'
+                      : v.t === 'bool'
+                        ? 'a yes/no'
+                        : 'a list';
 
 // ---- objects ----
 const newObj = (base: Obj | null): Obj => ({ t: 'obj', base, members: new Map(), cache: new Map(), busy: new Set() });
@@ -117,25 +159,25 @@ export function memberNames(o: Obj): string[] {
 }
 
 // ---- types: a declared type is checked where a value arrives ----
-const TYPES = ['Number', 'Length', 'Angle', 'Text', 'Bool', 'Field', 'List'];
+const KINDS: Record<string, (v: Value) => boolean> = {
+  Number: (v) => v.t === 'num' && v.dim === 'none',
+  Length: (v) => v.t === 'num' && v.dim === 'length',
+  Angle: (v) => v.t === 'num' && v.dim === 'angle',
+  Text: (v) => v.t === 'str',
+  Bool: (v) => v.t === 'bool',
+  Field: (v) => v.t === 'field',
+  List: (v) => v.t === 'list',
+  Place: (v) => v.t === 'place',
+  Range: (v) => v.t === 'range',
+  Course: (v) => v.t === 'course',
+  Matter: (v) => v.t === 'matter',
+  Color: (v) => v.t === 'color',
+};
 function checkType(t: TypeRef, v: Value, at: Span): void {
-  if (!TYPES.includes(t.name))
-    fail('unknown-type', t.span, `"${t.name}" is not a type.`, `The types are ${TYPES.join(', ')}.`);
-  const ok =
-    t.name === 'Number'
-      ? v.t === 'num' && v.dim === 'none'
-      : t.name === 'Length'
-        ? v.t === 'num' && v.dim === 'length'
-        : t.name === 'Angle'
-          ? v.t === 'num' && v.dim === 'angle'
-          : t.name === 'Text'
-            ? v.t === 'str'
-            : t.name === 'Bool'
-              ? v.t === 'bool'
-              : t.name === 'Field'
-                ? v.t === 'field'
-                : v.t === 'list';
-  if (!ok) {
+  const ok = KINDS[t.name];
+  if (!ok)
+    fail('unknown-type', t.span, `"${t.name}" is not a type.`, `The types are ${Object.keys(KINDS).join(', ')}.`);
+  if (!ok(v)) {
     if (t.name === 'Field') notLowerable(v, at);
     fail(
       'type-mismatch',
@@ -149,8 +191,8 @@ function notLowerable(v: Value, at: Span): never {
   fail(
     'not-lowerable',
     at,
-    `${describe(v)} cannot stand where a field is wanted: the GPU computes only fields (noise, cone) and their sums.`,
-    'Build the value from noise(...), cone(...), and + or sum([...]).',
+    `${describe(v)} cannot stand where a field is wanted: the GPU computes only fields (noise, cone, flat, blur, shore) and their sums.`,
+    'Build the value from noise(...), cone(...), flat(...), blur(...), and + or sum([...]).',
   );
 }
 const asField = (v: Value, at: Span): Node => (v.t === 'field' ? v.node : notLowerable(v, at));
@@ -158,16 +200,20 @@ const asField = (v: Value, at: Span): Node => (v.t === 'field' ? v.node : notLow
 // ---- evaluation ----
 function resolve(env: Env | null, name: string, at: Span): Value {
   const known: string[] = [];
+  let loop: Obj | undefined;
   for (let e = env; e; e = e.parent) {
     const v = e.vars?.get(name);
     if (v) return v;
     if (e.self) {
       const m = lookup(e.self, name);
-      if (m) return read(e.self, name, at);
+      // a name inside its own definition means the one outside (part ground = ground { ... }); with none outside, it is a loop
+      if (m && e.self.busy.has(name)) loop ??= e.self;
+      else if (m) return read(e.self, name, at);
       known.push(...memberNames(e.self));
     }
     if (e.vars) known.push(...e.vars.keys());
   }
+  if (loop) return read(loop, name, at);
   const guess = nearest(name, known);
   return fail(
     'unknown-name',
@@ -373,14 +419,58 @@ function evalExpr(e: Expr, env: Env): Value {
         );
       return extend(base, e.body, env);
     }
-    case 'polar':
-    case 'range':
-      return fail(
-        'not-yet',
-        e.span,
-        `${e.k === 'polar' ? 'A place literal' : 'A range'} is not in the kernel yet.`,
-        'Round 3 and later bring places and distributions.',
-      );
+    case 'polar': {
+      const one = (iv: { lo: number; hi: number } | null | undefined, what: string): number | undefined => {
+        if (iv === null)
+          fail(
+            'not-a-place',
+            e.span,
+            `A place has one ${what}, this has "*".`,
+            `Write one ${what} (a region takes a distribution later).`,
+          );
+        if (iv && iv.lo !== iv.hi)
+          fail('not-a-place', e.span, `A place has one ${what}, this spans ${iv.lo}..${iv.hi}.`, `Write one ${what}.`);
+        return iv?.lo;
+      };
+      const bearing = one(e.bearing, 'bearing');
+      const distance = one(e.distance, 'distance');
+      if (bearing === undefined || distance === undefined)
+        return fail(
+          'not-a-place',
+          e.span,
+          'A place needs a bearing and a distance.',
+          'Write @bearing/distance or @bearing/distance/height.',
+        );
+      const b = (bearing * Math.PI) / 180;
+      const h = one(e.elevation, 'height');
+      return { t: 'place', x: distance * Math.sin(b), z: -distance * Math.cos(b), h };
+    }
+    case 'range': {
+      const lo = evalExpr(e.lo, env);
+      const hi = evalExpr(e.hi, env);
+      if (lo.t !== 'num' || hi.t !== 'num')
+        return fail(
+          'type-mismatch',
+          e.span,
+          `A range runs between two numbers, found ${describe(lo)} and ${describe(hi)}.`,
+          'Write 1m..5m.',
+        );
+      if (lo.dim !== hi.dim)
+        return fail(
+          'dimension-mismatch',
+          e.span,
+          `The ends of a range need one unit, found ${DIMS[lo.dim]} and ${DIMS[hi.dim]}.`,
+          'Give both ends the same unit.',
+        );
+      if (lo.v > hi.v)
+        return fail(
+          'bad-range',
+          e.span,
+          `The range ends before it begins (${lo.v}..${hi.v}).`,
+          'Write the smaller end first.',
+        );
+      return { t: 'range', lo: lo.v, hi: hi.v, dim: lo.dim };
+    }
   }
 }
 
@@ -492,6 +582,76 @@ const sum: Native = {
     return { t: 'field', node: add(...l.items.map((v) => asField(v, spans[0] as Span))) };
   },
 };
+// ---- the natives of the rest: each argument is checked for its kind, with the span of what was written ----
+type Want = 'length' | 'none' | 'angle' | 'bool' | 'field' | 'place' | 'course' | 'list' | 'obj';
+function checkArgs(name: string, a: Value[], spans: Span[], at: Span, ws: Want[], optional = 0): Value[] {
+  if (a.length > ws.length || a.length < ws.length - optional)
+    fail(
+      'bad-call',
+      at,
+      `${name} takes ${ws.length - optional === ws.length ? ws.length : `${ws.length - optional} to ${ws.length}`} arguments, got ${a.length}.`,
+      `Check the arguments of ${name}.`,
+    );
+  a.forEach((v, i) => {
+    const w = ws[i] as Want;
+    const ok =
+      w === 'length' || w === 'none' || w === 'angle'
+        ? v.t === 'num' && v.dim === w
+        : w === 'field'
+          ? v.t === 'field'
+          : w === 'bool'
+            ? v.t === 'bool'
+            : w === 'place'
+              ? v.t === 'place'
+              : w === 'course'
+                ? v.t === 'course'
+                : w === 'list'
+                  ? v.t === 'list'
+                  : v.t === 'obj';
+    if (!ok) {
+      if (w === 'field') notLowerable(v, spans[i] as Span);
+      fail(
+        'type-mismatch',
+        spans[i] as Span,
+        `Argument ${i + 1} of ${name} must be ${w === 'length' ? 'a length' : w === 'none' ? 'a plain number' : w === 'angle' ? 'an angle' : `a ${w}`}, found ${describe(v)}.`,
+        w === 'length' ? 'Write a length, like 40m.' : `Write ${w === 'none' ? 'a plain number' : `a ${w}`}.`,
+      );
+    }
+  });
+  return a;
+}
+const nn = (v: Value | undefined): number => (v as Num).v;
+const fn = (
+  name: string,
+  ws: Want[],
+  optional: number,
+  call: (a: Value[], spans: Span[], at: Span) => Value,
+): [string, Value] => [
+  name,
+  { t: 'native', name, call: (a, spans, at) => call(checkArgs(name, a, spans, at, ws, optional), spans, at) },
+];
+const objParts = (o: Obj): string[] => {
+  const layers: Obj[] = [];
+  for (let l: Obj | null = o; l; l = l.base) layers.unshift(l);
+  const seen: string[] = [];
+  for (const l of layers) for (const n of l.members.keys()) if (!seen.includes(n)) seen.push(n);
+  return seen.filter((n) => lookup(o, n)?.kind === 'part');
+};
+/** display-encoded sRGB of an OKLCH colour */
+function oklch(l: number, c: number, h: number): [number, number, number] {
+  const a = c * Math.cos((h * Math.PI) / 180);
+  const b = c * Math.sin((h * Math.PI) / 180);
+  const l3 = (l + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m3 = (l - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s3 = (l - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  const lin = [
+    4.0767416621 * l3 - 3.3077115913 * m3 + 0.2309699292 * s3,
+    -1.2684380046 * l3 + 2.6097574011 * m3 - 0.3413193965 * s3,
+    -0.0041960863 * l3 - 0.7034186147 * m3 + 1.707614701 * s3,
+  ];
+  const enc = (x: number) => Math.min(1, Math.max(0, x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055));
+  return [enc(lin[0] as number), enc(lin[1] as number), enc(lin[2] as number)];
+}
 const NATIVES: [string, Value][] = [
   [
     'noise',
@@ -505,7 +665,76 @@ const NATIVES: [string, Value][] = [
       cone({ x: x as number, z: z as number, height: height as number, radius: radius as number }),
     ),
   ],
+  ['flat', native('flat', ['length'], ([h]) => flat(h as number))],
   ['sum', sum],
+  fn('blur', ['field', 'length'], 0, (a) => ({ t: 'field', node: blur((a[0] as Field).node, nn(a[1])) })),
+  fn('course', ['list', 'bool'], 1, (a, spans) => {
+    const l = a[0] as List;
+    const knots = l.items.map((v, i): [number, number] => {
+      if (v.t !== 'place')
+        return fail(
+          'type-mismatch',
+          spans[0] as Span,
+          `Item ${i + 1} of a course must be a place, found ${describe(v)}.`,
+          'Write places like @N/100m.',
+        );
+      return [v.x, v.z];
+    });
+    if (knots.length < 2)
+      fail(
+        'bad-call',
+        spans[0] as Span,
+        `A course needs at least two places, got ${knots.length}.`,
+        'Write two or more places.',
+      );
+    return { t: 'course', knots, closed: a[1] ? (a[1] as Bool).v : false };
+  }),
+  fn('shore', ['field', 'course', 'length', 'length', 'none', 'length', 'length'], 0, (a) => {
+    const c = a[1] as Course;
+    return {
+      t: 'field',
+      node: shoreOf((a[0] as Field).node, {
+        knots: c.knots,
+        closed: c.closed,
+        level: nn(a[2]),
+        bank: nn(a[3]),
+        beach: nn(a[4]),
+        lip: nn(a[5]),
+        depth: nn(a[6]),
+      }),
+    };
+  }),
+  fn('matter', ['length', 'none', 'angle', 'none'], 0, (a) => ({
+    t: 'matter',
+    snowLine: nn(a[0]),
+    snowSoftness: nn(a[1]),
+    rockSlope: (nn(a[2]) * Math.PI) / 180,
+    rockSoftness: nn(a[3]),
+  })),
+  fn('color', ['none', 'none', 'angle', 'none'], 0, (a) => ({ t: 'color', rgb: oklch(nn(a[0]), nn(a[1]), nn(a[2])) })),
+  fn('parts', ['obj'], 0, (a, spans) => {
+    const o = a[0] as Obj;
+    return { t: 'list', items: objParts(o).map((n) => read(o, n, spans[0] as Span)) };
+  }),
+  // hold the ground to the height each listed form's `where` states (a place with no height stands on the ground: nothing to hold)
+  fn('pinned', ['field', 'list'], 0, (a, spans) => {
+    const pins: { x: number; z: number; height: number; radius: number }[] = [];
+    for (const it of (a[1] as List).items) {
+      if (it.t !== 'obj') continue;
+      const w = lookup(it, 'where') ? read(it, 'where', spans[1] as Span) : undefined;
+      if (w?.t !== 'place' || w.h === undefined) continue;
+      const r = lookup(it, 'radius') ? read(it, 'radius', spans[1] as Span) : undefined;
+      if (r?.t !== 'num' || r.dim !== 'length')
+        fail(
+          'no-member',
+          spans[1] as Span,
+          'A form that states a height in its place holds the ground by a radius, and this has none.',
+          'Give it a radius: a length.',
+        );
+      pins.push({ x: w.x, z: w.z, height: w.h, radius: r.v });
+    }
+    return { t: 'field', node: pin((a[0] as Field).node, pins) };
+  }),
   ['object', newObj(null)],
 ];
 
@@ -526,9 +755,20 @@ export function check(o: Obj, at: Span, seen = new Set<Obj>()): void {
 }
 
 /** Evaluate a document to its scene object; the document's lets are visible to every expression. */
-export function evaluate(src: string, overrides: Overrides = {}): Obj {
+export function evaluate(src: string, overrides: Overrides = {}, prelude?: string): Obj {
   const doc = parse(src);
   const env: Env = { vars: new Map(NATIVES), parent: null };
+  if (prelude !== undefined) {
+    // the prelude's forms are lets visible to the scene; a fault in it is the prelude's, not the scene's
+    let pre: ReturnType<typeof parse>;
+    try {
+      pre = parse(prelude);
+      for (const l of pre.lets) env.vars?.set(l.name, evalExpr(l.expr, env));
+    } catch (e) {
+      if (e instanceof DiagError) throw new Error(`prelude.form ${formatDiagnostic(e.diag)}`, { cause: e });
+      throw e;
+    }
+  }
   for (const l of doc.lets) env.vars?.set(l.name, evalExpr(l.expr, env));
   if (!doc.scene) fail('no-scene', doc.span, 'The document has no final expression.', 'End it with the form to show.');
   let scene = evalExpr(doc.scene, env);
@@ -554,6 +794,42 @@ export function evaluate(src: string, overrides: Overrides = {}): Obj {
   }
   check(scene, doc.scene.span);
   return scene;
+}
+
+/** What the page draws, read from a world: its ground's height and matter, its ocean, its sky. */
+export interface World {
+  height: Node;
+  matter: Matter;
+  sea: number;
+  ocean: [number, number, number];
+  horizon: [number, number, number];
+  zenith: [number, number, number];
+}
+export function worldOf(scene: Obj): World {
+  const at: Span = { start: 0, end: 0, line: 1, col: 1 };
+  const part = (o: Obj, name: string): Obj => {
+    const v = read(o, name, at);
+    return v.t === 'obj'
+      ? v
+      : fail('type-mismatch', at, `"${name}" must be a form, found ${describe(v)}.`, `Write part ${name} = ... .`);
+  };
+  const get = <K extends Value['t']>(o: Obj, name: string, t: K): Extract<Value, { t: K }> => {
+    const v = read(o, name, at);
+    return v.t === t
+      ? (v as Extract<Value, { t: K }>)
+      : fail('type-mismatch', at, `"${name}" must be ${t}, found ${describe(v)}.`, `Check ${name}.`);
+  };
+  const ground = part(scene, 'ground');
+  const ocean = part(scene, 'ocean');
+  const sky = part(scene, 'sky');
+  return {
+    height: get(ground, 'height', 'field').node,
+    matter: get(ground, 'matter', 'matter'),
+    sea: get(ocean, 'level', 'num').v,
+    ocean: get(ocean, 'color', 'color').rgb,
+    horizon: get(sky, 'horizon', 'color').rgb,
+    zenith: get(sky, 'zenith', 'color').rgb,
+  };
 }
 
 /** The world's ground: the scene's output `height`, a field. */

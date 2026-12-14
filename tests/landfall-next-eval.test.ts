@@ -6,9 +6,12 @@ import { test } from 'node:test';
 import { evalField, shapeHash, valueHash } from '../src/landfall/field.ts';
 import { DiagError } from '../src/landfall/form/diagnostics.ts';
 import { evaluate, groundOf, lookup, type Value } from '../src/landfall/form/eval.ts';
-import { world } from '../src/landfall/world.ts';
 
 const source = readFileSync(new URL('../src/landfall/scenes/round2.form', import.meta.url), 'utf8');
+const world = (src: string, s: { hillAmp: number; hillScale: number; peak: number }) => {
+  const n = (v: number) => ({ v, dim: 'length' as const });
+  return groundOf(evaluate(src, { hillAmp: n(s.hillAmp), hillScale: n(s.hillScale), peak: n(s.peak) }));
+};
 const read = (src: string, name = 'out'): Value => {
   const o = evaluate(src);
   // a scene's member by name, through the public lookup + a one-field world

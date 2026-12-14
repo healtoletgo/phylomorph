@@ -2,7 +2,8 @@
 // Two caches count their work: programs by the shape hash, bakes by the value hash (plus the eye). Changing a constant is a bake
 // miss and a program hit.
 import { Cache } from './cache.ts';
-import { evalField, type Lowered, lower, type Node } from './field.ts';
+import { evalField, type Lowered, lower, type Node, valueHash } from './field.ts';
+import type { World } from './form/eval.ts';
 import {
   checkError,
   checkFramebuffer,
@@ -19,7 +20,6 @@ import { info } from './log.ts';
 import * as shaders from './shaders.ts';
 
 const EYE_HEIGHT = 1.7; // metres above the ground
-const FOV = (60 * Math.PI) / 180;
 const CONST_W = 256; // the constants texture's width (K(i) reads texel (i mod 256, i div 256))
 
 export interface Camera {
@@ -38,6 +38,7 @@ export class Spine {
   private readonly constants: WebGLTexture;
   private constantsSize = [0, 0] as [number, number];
   private lowered: Lowered | undefined;
+  private look: Pick<World, 'matter' | 'sea' | 'ocean' | 'horizon' | 'zenith'> | undefined;
   private root: Node | undefined;
   private bakeProg: Prog | undefined;
   private groundProg: Prog | undefined;
@@ -45,6 +46,7 @@ export class Spine {
   private ground = 0; // height at the eye (the CPU body of the field)
   private frames = 0;
   time = 0;
+  fov = (60 * Math.PI) / 180; // vertical, radians
   camera: Camera = { yaw: 0, pitch: 0.02 };
 
   private readonly gl: WebGL2RenderingContext;
@@ -54,7 +56,7 @@ export class Spine {
     this.canvas = canvas;
     if (!gl.getExtension('EXT_color_buffer_float'))
       throw new Error('this browser cannot render to float textures (EXT_color_buffer_float), which the store needs');
-    this.bakes = new Cache<WebGLTexture>('bakes', 4, (t) => gl.deleteTexture(t));
+    this.bakes = new Cache<WebGLTexture>('bakes', 12, (t) => gl.deleteTexture(t));
     this.frame = new FrameBlock(gl);
     this.textures = new Textures(gl);
     this.sky = program(gl, 'sky', shaders.sky.vs, shaders.sky.fs);
@@ -75,6 +77,11 @@ export class Spine {
     checkError(gl, 'setting up the spine');
   }
 
+  /** A new world: its look goes to the frame block (no recompile, no re-bake), its ground height is the field. */
+  setWorld(w: World): void {
+    this.look = w;
+    this.setField(w.height);
+  }
   /** A new field: lowered, its program found by the shape hash, its constants uploaded, its store found by the value hash. */
   setField(root: Node): void {
     const l = lower(root);
@@ -116,8 +123,9 @@ export class Spine {
     const l = this.lowered;
     const root = this.root;
     if (!l || !root) throw new Error('probe: no field set');
+    const exact = lower(root, true); // passes computed at the place, no store behind them
     const prog = this.programs.get(`probe:${l.shape}`, () => {
-      const s = shaders.probe(l);
+      const s = shaders.probe(exact);
       return program(gl, 'probe', s.vs, s.fs);
     });
     const places = Array.from({ length: 16 }, (_, i): [number, number] => [
@@ -184,7 +192,19 @@ export class Spine {
   private ensureStore(): void {
     const l = this.lowered;
     if (!l || !this.bakeProg) throw new Error('no field set');
-    const store = this.bakes.get(`${l.value}|${this.eye.join(',')}`, () => this.bake(this.bakeProg as Prog));
+    const eye = this.eye.join(',');
+    // the passes first, each into a texture of its own (a pass reads the ones before it); then the store, which reads them all
+    for (const p of l.passes) {
+      const prog = this.programs.get(`pass:${l.shape}:${p.id}`, () => {
+        const sh = shaders.pass(p.id, p.glsl);
+        return program(this.gl, `pass${p.id}`, sh.vs, sh.fs);
+      });
+      this.textures.set(
+        `uPass${p.id}`,
+        this.bakes.get(`pass${p.id}:${valueHash(p.node)}|${eye}`, () => this.bake(prog)),
+      );
+    }
+    const store = this.bakes.get(`${l.value}|${eye}`, () => this.bake(this.bakeProg as Prog));
     this.textures.set('uStore', store);
   }
   private bake(p: Prog): WebGLTexture {
@@ -222,7 +242,7 @@ export class Spine {
     const up = [ry * fz - rz * fy, rz * fx - rx * fz, rx * fy - ry * fx]; // right x forward
     const eye = [this.eye[0], this.ground + EYE_HEIGHT, this.eye[1]];
     const aspect = this.canvas.width / Math.max(1, this.canvas.height);
-    const proj = perspective(FOV, aspect, 0.3, 200_000);
+    const proj = perspective(this.fov, aspect, 0.3, 200_000);
     f.set('viewProj', mul(proj, lookAlong(eye, fwd, right, up)));
     f.set('eye', [...eye, 0]);
     f.set('origin', [this.eye[0], this.eye[1], this.ground, this.time]);
@@ -230,10 +250,17 @@ export class Spine {
     const az = (200 * Math.PI) / 180;
     f.set('sun', [Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az), 0]);
     f.set('grid', [R0, DU, NU, NT]);
-    f.set('view', [(2 * Math.tan(FOV / 2)) / this.canvas.height, 1, Math.tan(FOV / 2), aspect]);
+    f.set('view', [(2 * Math.tan(this.fov / 2)) / this.canvas.height, 1, Math.tan(this.fov / 2), aspect]);
     f.set('camF', [...fwd, 0]);
     f.set('camR', [...right, 0]);
     f.set('camU', [...up, 0]);
+    const w = this.look;
+    if (w) {
+      f.set('matter', [w.matter.snowLine, w.matter.snowSoftness, w.matter.rockSlope, w.matter.rockSoftness]);
+      f.set('sea', [w.sea, ...w.ocean, 0].slice(0, 4));
+      f.set('skyHorizon', [...w.horizon, 1]);
+      f.set('skyZenith', [...w.zenith, 1]);
+    }
     f.upload();
   }
 

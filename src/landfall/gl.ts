@@ -96,6 +96,10 @@ export const FRAME_FIELDS = [
   ['vec4', 'camF'], // the view's forward, right and up
   ['vec4', 'camR'],
   ['vec4', 'camU'],
+  ['vec4', 'matter'], // the ground's matter: snow line (height, eye datum), its softness, rock slope (radians), its softness
+  ['vec4', 'sea'], // x: the sea's level (eye datum); yzw: the ocean's colour (display-encoded)
+  ['vec4', 'skyHorizon'], // rgb, display-encoded
+  ['vec4', 'skyZenith'],
 ] as const;
 export type FrameField = (typeof FRAME_FIELDS)[number][1];
 export const FRAME_GLSL = `layout(std140) uniform Frame {\n${FRAME_FIELDS.map(([t, n]) => `  ${t} fr_${n};`).join('\n')}\n};\n`;

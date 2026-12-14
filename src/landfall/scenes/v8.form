@@ -1,0 +1,73 @@
+// Landfall's V8 ground in the new words: the coast, the summits and hills as pins, the sea, the sky. Bearings are degrees clockwise from
+// north, a place stands on the ground when it writes no height, and there is no Form suffix. Round 3 of meta/design/landfall-next.md:
+// the river, the rocks, the grass, the woodland and the views come with the rounds that bring them.
+// The masses under the summits are hand-placed cones (the old range scattered them at random): the pins hold the heights.
+world {
+  seaLevel = -13.65m
+  groundAtEye = -1.65m
+
+  part coast = coast {
+    course = course([
+      @S.35420491/50487.622m,
+      @S.57567842/10261.092m,
+      @S.85733539/4237.924m,
+      @SSW.07678868/2193.171m,
+      @SSW.37616696/1166.19m,
+      @SSW.62228627/622.013m,
+      @SSW.7182137/384.187m,
+      @SSW.84678281/293.981m,
+      @SSW.92285757/233.452m,
+      @SSW.96776781/167.598m,
+      @SW.1066762/118.191m,
+      @SW.57753852/75.472m,
+      @W/55m,
+      @WNW.24766609/85m,
+      @WNW.14759964/172.192m,
+      @W.8971468/362.25m,
+      @W.88813807/526.711m,
+      @WNW.15082876/572.473m,
+      @WNW.76913649/546.717m,
+      @NW.66161186/578.014m,
+      @NW.83294846/836.301m,
+      @NW.90561934/1320.038m,
+      @NNW.03104847/2692.582m,
+      @NNW.03104847/5385.165m,
+      @NNW.12380913/12747.157m,
+      @NNW.59598769/50635.956m
+    ])
+  }
+
+  part ground = ground {
+    level = seaLevel
+    shoreline = coast.course
+    groundAtEye = groundAtEye
+    masses = sum([
+      cone(3652.1m, -8202.8m, 2478m, 5500m),
+      cone(6677m, -7160.2m, 2017m, 5500m),
+      cone(7578.3m, -3533.8m, 1681m, 5500m)
+    ])
+    part eye = pin { where = @N/0m/-1.65m; radius = 12m }
+    part saddle = pin { where = @N/11089.97m/748.245m; radius = 800m }
+    part summit = pin { where = @NNE.06666667/8979.088m/2914.743m; radius = 2500m }
+    part ridge = pin { where = @NNE.91111111/9790.285m/2372.408m; radius = 2500m }
+    part easternSummit = pin { where = @NE.88888889/8361.764m/1977.06m; radius = 2500m }
+    part control01 = pin { where = @N/20m/-1.15m }
+    part control02 = pin { where = @NE/100m/7.35m }
+    part control03 = pin { where = @E/20m/-0.25m }
+    part control04 = pin { where = @E/100m/14.35m }
+    part control05 = pin { where = @E/700m/131.35m }
+    part control06 = pin { where = @ESE/100m/13.35m }
+    part control07 = pin { where = @SE/20m/-6.15m }
+    part control08 = pin { where = @S/20m/-7.25m }
+    part control09 = pin { where = @SSW/20m/-7.45m }
+    part control10 = pin { where = @W/40m/-10.75m }
+    part control11 = pin { where = @NW/20m/-2.15m }
+    part control12 = pin { where = @NNW/100m/10.35m }
+    part east = pin { where = @E/272.422m/68.939m }
+    part southeast = pin { where = @ESE.11111111/236.852m/33.646m }
+    part northwest = pin { where = @WNW.91111111/97.726m/24.137m }
+  }
+
+  part ocean = ocean { level = seaLevel }
+  part sky = sky
+}

@@ -22,6 +22,7 @@ export const REGISTRY = {
   'no-member': 'A member (input, output or part) that the form does not have.',
   'dimension-mismatch': 'Quantities of different dimensions combined.',
   'type-mismatch': 'A value of the wrong type for where it is used.',
+  'not-a-place': 'A place literal that is a region (a span or a wildcard) where one place is wanted.',
   'bad-call': 'A call of something that is not a function, or with the wrong arguments.',
   'bad-range': 'A range whose ends differ in dimension or are out of order.',
   'bad-index': 'An index that is not a whole number inside the list.',
