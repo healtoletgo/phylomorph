@@ -40,6 +40,9 @@ const float BLADE_PX = 3.0;       // a blade is lost when its length spans this 
 const float PX_REF = 0.00104;     // radians a pixel spans at a 50 degree view on 900 pixels: where the thinning began (6 m) and its scale (5 m) were measured
 const float FAR_PX_M = 0.02;      // metres a pixel spans where the blades are thinned again, to a steady number a pixel (past the look of the first 30 m at an ordinary zoom)
 float meadowCount(float d, float px) { float f = d * px; return 1.0 / (1.0 + max(0.0, f - 6.0 * PX_REF) / (5.0 * PX_REF)) / (1.0 + max(0.0, f - FAR_PX_M) / FAR_PX_M); }
+const float FACING_REF = 0.25;    // how squarely the eye sees the ground where the look was set (a few metres ahead of a standing eye)
+// past FAR_PX_M a pixel spans more ground the lower it is seen (facing: the sine of that angle): the blades thin by it too, so a pixel holds a steady number of them on a low far hill as on a facing one
+float meadowFacing(float facing, float f) { return mix(1.0, clamp(facing / FACING_REF, 0.1, 1.0), smoothstep(FAR_PX_M, 2.0 * FAR_PX_M, f)); }
 float bladeSeen(float h, float d, float px) { return resolved(h / BLADE_PX, d * px); }
 `;
 
@@ -255,9 +258,8 @@ const GRASS_VS = /* glsl */ `
 uniform highp sampler2D uWater;
 uniform sampler2D uShade;
 uniform sampler2D uRockCover;
-uniform float uCell, uW, uSegs;
-uniform vec2 uC0;
-uniform vec3 uWedge;   // the view's wedge on the ground: its axis (x, z) and the cosine of its half angle (below -1: all round)
+uniform float uCell, uSegs;
+layout(location = 0) in vec3 aCell;   // the cell (its world index) and how squarely the eye sees its ground (grassCells lists the cells the view's wedge holds, so none is run only to be thrown away)
 uniform vec3 uRing;    // the ring's near and far end, and a cell's blades at the most there can be: a blade's rank is (its index + its jitter) over this, the same at every zoom
 uniform vec4 uBand;    // where the ring's blades come in (from, to) and go out (from, to)
 out vec3 vCol; out vec3 vN; out vec3 vP; out float vT;
@@ -275,14 +277,13 @@ uvec4 pcg4(uvec4 v) {
 void main() {
   int V = (2 * int(uSegs) - 1) * 3;
   int blade = gl_VertexID / V, k = gl_VertexID - blade * V;
-  int w = int(uW);
-  ivec2 c = ivec2(uC0) + ivec2(gl_InstanceID % w, gl_InstanceID / w);
+  ivec2 c = ivec2(aCell.xy);
   vec2 eyeXZ = fr_eye.xz;
   float px = fr_view.x * fr_view.y;
   vec2 cc = (vec2(c) + 0.5) * uCell - eyeXZ;
   float cd = length(cc);
   float slack = 1.5 * uCell;
-  if (cd - slack > uRing.y || cd + slack < uRing.x || (cd > 2.0 * slack + 3.0 && dot(cc, uWedge.xy) < uWedge.z * cd)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if (cd - slack > uRing.y || cd + slack < uRing.x) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   uint seed = uint(fr_meadow.x) * 2654435761u;
   vec4 r = vec4(pcg4(uvec4(uvec2(c), uint(blade), 17u ^ seed))) / 4294967295.0;
   vec4 s = vec4(pcg4(uvec4(uvec2(c), uint(blade), 91u ^ seed))) / 4294967295.0;
@@ -290,17 +291,18 @@ void main() {
   vec2 xz = (vec2(c) + tu.xy) * uCell + (r.xy - 0.5) * 0.012;
   vec2 rel = xz - eyeXZ;
   float dist = length(rel);
-  float share = meadowCount(dist, px);
+  float share = meadowCount(dist, px) * meadowFacing(aCell.z, dist * px);
   float ring = (uBand.y > 0.0 ? smoothstep(uBand.x, uBand.y, dist) : 1.0) * (uBand.w > 0.0 ? 1.0 - smoothstep(uBand.z, uBand.w, dist) : 1.0);
+  float dens = grassDensity(dist);
+  float rank = (float(blade) + r.w) / uRing.z;
+  float keep = share * dens * ring / GRASS_DMAX;
+  if (rank >= keep) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }   // (first: most slots are thinned away, and the ground's reads below are the vertex's dearest)
   float fpx = max(0.05, dist * px), rr;
   float hg = storeAt(xz) + tailAt(xz, fpx, rr);   // the ground as it is drawn at this distance (its finer bands dropped for the pixel), or a far blade stands under the surface seen
   vec3 eye = fr_eye.xyz;
   vec3 base = vec3(xz.x, hg - 0.05, xz.y);
   vec3 pe = base - eye;
-  float dens = grassDensity(dist);
-  float rank = (float(blade) + r.w) / uRing.z;
-  float keep = share * dens * ring / GRASS_DMAX;
-  if (rank >= keep || hg < fr_sea.x || dot(pe, fr_camF.xyz) < -3.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if (hg < fr_sea.x || dot(pe, fr_camF.xyz) < -3.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   // where the meadow stands: its field is positive, the land's matter leaves it grass (not steep, not high), it is dry of the rivers, and clear of the small rocks
   float wl = -1e5; float up = log(1.0 + dist / R0); float th = atan(rel.y, rel.x);
   if (up < float(NU) * DU) wl = gridRead(uWater, up, th);
@@ -559,7 +561,81 @@ export const RINGS: { end: number; segs: number }[] = [
   { end: 512, segs: 1 },
   { end: 1024, segs: 1 },
 ];
-export const MARGIN = 0.2; // radians added to each side of the view's angle on the ground
+export const WEDGE_M = 2; // metres a cell may lie outside the view's wedge on the ground (as GRASS_VS's): a blade leaning in from beside the view
+/** The cells of one ring the view's wedge holds, grouped by how many blade slots each needs: the most its nearest point can keep (share falls with distance), rounded up to a power of two.
+ * Each group is one draw, so a far cell no longer runs the slots of the ring's nearest. Returns slot count to the cells' (i, j, sine) triples. */
+export const FACING_REF = 0.25; // as GRASS_VS's
+export const facing = (sine: number, f: number): number => {
+  const t = Math.max(0, Math.min(1, (f - FAR_PX_M) / FAR_PX_M));
+  const k = t * t * (3 - 2 * t);
+  return 1 + (Math.max(0.1, Math.min(1, sine / FACING_REF)) - 1) * k;
+};
+export function grassCells(
+  eye: readonly [number, number, number],
+  ground: (x: number, z: number) => number,
+  w: [number, number] | null,
+  near: number,
+  far: number,
+  cell: number,
+  px: number,
+): Map<number, number[]> {
+  const [ex, ey, ez] = eye;
+  const groups = new Map<number, number[]>();
+  const slack = 0.75 * cell; // a cell's half diagonal, and a little: its blades stand within it (their tuft's jitter is a centimetre)
+  let x0 = ex - far;
+  let x1 = ex + far;
+  let z0 = ez - far;
+  let z1 = ez + far;
+  const mid = w ? 0.5 * (w[0] + w[1]) : 0;
+  const half = w ? 0.5 * (w[1] - w[0]) : 4;
+  const ax = Math.sin(mid);
+  const az = -Math.cos(mid);
+  if (w) {
+    x0 = x1 = ex;
+    z0 = z1 = ez;
+    for (let i = 0; i <= 8; i++) {
+      const a = w[0] + ((w[1] - w[0]) * i) / 8;
+      x0 = Math.min(x0, ex + Math.sin(a) * far);
+      x1 = Math.max(x1, ex + Math.sin(a) * far);
+      z0 = Math.min(z0, ez - Math.cos(a) * far);
+      z1 = Math.max(z1, ez - Math.cos(a) * far);
+    }
+  }
+  const i0 = Math.floor((x0 - WEDGE_M) / cell) - 1;
+  const i1 = Math.floor((x1 + WEDGE_M) / cell) + 1;
+  const j0 = Math.floor((z0 - WEDGE_M) / cell) - 1;
+  const j1 = Math.floor((z1 + WEDGE_M) / cell) + 1;
+  for (let j = j0; j <= j1; j++)
+    for (let i = i0; i <= i1; i++) {
+      const cx = (i + 0.5) * cell - ex;
+      const cz = (j + 0.5) * cell - ez;
+      const cd = Math.hypot(cx, cz);
+      if (cd - slack > far || cd + slack < near) continue;
+      if (
+        w &&
+        cd > 2 * slack + 3 &&
+        Math.acos(Math.max(-1, Math.min(1, (cx * ax + cz * az) / cd))) > half + (WEDGE_M + slack) / cd
+      )
+        continue;
+      // how squarely the eye sees the cell's ground: the sine of the angle between the line of sight and the ground's plane (the store's heights across the cell)
+      const gx = (i + 0.5) * cell;
+      const gz = (j + 0.5) * cell;
+      const e = 0.5 * cell;
+      const h = ground(gx, gz);
+      const nx = ground(gx - e, gz) - ground(gx + e, gz);
+      const nz = ground(gx, gz - e) - ground(gx, gz + e);
+      const nl = Math.hypot(nx, 2 * e, nz);
+      const vl = Math.hypot(cx, h - ey, cz);
+      const sine = Math.abs((cx * nx + (h - ey) * 2 * e + cz * nz) / (nl * vl));
+      const dmin = Math.max(0, cd - 0.75 * cell);
+      const want = Math.max(1, Math.ceil(D0 * dens(dmin) * share(dmin, px) * facing(sine, dmin * px) * cell * cell));
+      const slots = 2 ** Math.ceil(Math.log2(want));
+      const g = groups.get(slots);
+      if (g) g.push(i, j, sine);
+      else groups.set(slots, [i, j, sine]);
+    }
+  return groups;
+}
 export const D0 = 195; // blades a square metre at the first density (5 a cell of 0.16 m)
 export const DMAX = 3.2; // the most grassDensity makes of it: a blade's rank is over a cell's blades at this density
 export const PX_REF = 0.00104;
@@ -606,7 +682,5 @@ export function wedge(f: View): [number, number] | null {
     lo = Math.min(lo, a);
     hi = Math.max(hi, a);
   }
-  lo -= MARGIN;
-  hi += MARGIN;
   return hi - lo > 2.8 ? null : [a0 + lo, a0 + hi];
 }

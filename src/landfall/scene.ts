@@ -37,8 +37,8 @@ import {
   CELL0,
   D0,
   DMAX,
-  dens,
   GRASS_REACH,
+  grassCells,
   grassProgram,
   icosphere,
   MAX_DEPTH,
@@ -49,7 +49,6 @@ import {
   rockConstants,
   rockDepth,
   rockProgram,
-  share,
   TILE_PX,
   TILES,
   tileProgram,
@@ -111,7 +110,10 @@ export class Spine {
   private grassProg: Prog | undefined;
   private rockProg: Prog | undefined;
   private readonly rockMeshes: { vao: WebGLVertexArrayObject; inst: WebGLBuffer; count: number; n: number }[] = [];
-  private readonly emptyVao: WebGLVertexArrayObject;
+  /** the blades' cells: one (i, j) a draw instance, listed each frame by grassCells */
+  private readonly grassVao: WebGLVertexArrayObject;
+  private readonly grassCells: WebGLBuffer;
+  private grassCellsSize = 0;
   private basis = { fwd: [1, 0, 0], right: [0, 0, 1], up: [0, 1, 0] };
   private readonly uniformAt = new Map<string, WebGLUniformLocation | null>();
   private matterK: number[] = []; // the ground's matter, then the river's, packed after the field's constants (see packMatter)
@@ -173,9 +175,16 @@ export class Spine {
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
     gl.bindVertexArray(null);
     this.mesh = { vao, count: idx.length };
-    const empty = gl.createVertexArray();
-    if (!empty) throw new Error('could not create GL objects (context lost?)');
-    this.emptyVao = empty;
+    const gv = gl.createVertexArray();
+    const gb = gl.createBuffer();
+    if (!gv || !gb) throw new Error('could not create GL objects (context lost?)');
+    gl.bindVertexArray(gv);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gb);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribDivisor(0, 1);
+    gl.bindVertexArray(null);
+    this.grassVao = gv;
+    this.grassCells = gb;
     for (let d = 0; d <= MAX_DEPTH; d++) {
       const ico = icosphere(d);
       const rv = gl.createVertexArray();
@@ -824,15 +833,18 @@ export class Spine {
     );
     this.textures.set('uAmb', this.sky.ambient);
     this.textures.set('uCube', this.sky.cube);
-    // ground
+    // the rocks and blades first, then the ground: its shader (the blades' volume, the dearest per pixel) is then skipped by the depth test wherever they hide it
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
+    if (!this.off.has('rocks')) this.drawRocks();
+    if (!this.off.has('blades')) this.drawGrass();
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.disable(gl.BLEND);
     this.textures.use(this.groundProg);
     gl.bindVertexArray(this.mesh.vao);
     gl.drawElements(gl.TRIANGLES, this.mesh.count, gl.UNSIGNED_INT, 0);
     gl.bindVertexArray(null);
-    if (!this.off.has('rocks')) this.drawRocks();
-    if (!this.off.has('blades')) this.drawGrass();
     if (this.frames++ < 3) checkError(gl, 'drawing a frame');
   }
   private loc(p: Prog, name: string): WebGLUniformLocation | null {
@@ -879,7 +891,6 @@ export class Spine {
     gl.disable(gl.BLEND);
     gl.disable(gl.CULL_FACE);
     gl.enable(gl.DEPTH_TEST);
-    gl.bindVertexArray(this.emptyVao);
     const px = (2 * Math.tan(this.fov / 2)) / this.canvas.height;
     const [ex, ez] = this.eye;
     const w = wedge({
@@ -890,59 +901,58 @@ export class Spine {
       tn: Math.tan(this.fov / 2),
       aspect: this.canvas.width / Math.max(1, this.canvas.height),
     });
-    if (w) {
-      const mid = 0.5 * (w[0] + w[1]);
-      gl.uniform3f(this.loc(p, 'uWedge'), Math.sin(mid), -Math.cos(mid), Math.cos(0.5 * (w[1] - w[0])));
-    } else gl.uniform3f(this.loc(p, 'uWedge'), 0, 0, -2);
+    // the ground's height for each cell's facing: the store read back once a place (it is there before the meadow is)
+    const ground = (x: number, z: number): number => this.storeHeight(x, z);
+    // the cells of every ring, listed first so they go up in one buffer; each ring's groups (by slot count) are its draws
     const R = GRASS_REACH;
+    const draws: {
+      k: number;
+      near: number;
+      far: number;
+      before: number;
+      cut: boolean;
+      slots: number;
+      at: number;
+      n: number;
+    }[] = [];
+    const all: number[] = [];
     let before = 0;
     for (const [k, ring] of RINGS.entries()) {
       const near = 0.8 * before;
       if (near >= R) break;
       const far = Math.min(ring.end, R);
-      const cell = CELL0 * 2 ** k;
-      const nb = Math.max(1, Math.ceil(D0 * dens(near) * share(near, px) * cell * cell));
-      let x0 = ex;
-      let x1 = ex;
-      let z0 = ez;
-      let z1 = ez;
-      if (w)
-        for (let i = 0; i <= 8; i++) {
-          const a = w[0] + ((w[1] - w[0]) * i) / 8;
-          const x = ex + Math.sin(a) * far;
-          const z = ez - Math.cos(a) * far;
-          x0 = Math.min(x0, x);
-          x1 = Math.max(x1, x);
-          z0 = Math.min(z0, z);
-          z1 = Math.max(z1, z);
-        }
-      else {
-        x0 = ex - far;
-        x1 = ex + far;
-        z0 = ez - far;
-        z1 = ez + far;
+      const groups = grassCells([ex, this.ground + EYE_HEIGHT, ez], ground, w, near, far, CELL0 * 2 ** k, px);
+      for (const [slots, ij] of groups) {
+        draws.push({ k, near, far, before, cut: far < ring.end, slots, at: all.length / 3, n: ij.length / 3 });
+        for (const v of ij) all.push(v);
       }
-      const i0 = Math.floor(x0 / cell) - 1;
-      const j0 = Math.floor(z0 / cell) - 1;
-      const wc = Math.floor(x1 / cell) + 1 - i0 + 1;
-      const hc = Math.floor(z1 / cell) + 1 - j0 + 1;
+      before = ring.end;
+    }
+    gl.bindVertexArray(this.grassVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.grassCells);
+    const data = new Float32Array(all);
+    if (data.byteLength > this.grassCellsSize) {
+      this.grassCellsSize = 2 * data.byteLength;
+      gl.bufferData(gl.ARRAY_BUFFER, this.grassCellsSize, gl.DYNAMIC_DRAW);
+    }
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, data);
+    for (const d of draws) {
+      const ring = RINGS[d.k] as { end: number; segs: number };
+      const cell = CELL0 * 2 ** d.k;
+      const last = d.k === RINGS.length - 1;
       gl.uniform1f(this.loc(p, 'uCell'), cell);
-      gl.uniform1f(this.loc(p, 'uW'), wc);
       gl.uniform1f(this.loc(p, 'uSegs'), ring.segs);
-      gl.uniform2f(this.loc(p, 'uC0'), i0, j0);
-      gl.uniform3f(this.loc(p, 'uRing'), near, far, D0 * DMAX * cell * cell);
-      const last = k === RINGS.length - 1;
+      gl.uniform3f(this.loc(p, 'uRing'), d.near, d.far, D0 * DMAX * cell * cell);
       // the blades go out over the ring's own last fifth, or (the ring the reach cuts) over the reach's last 40%: thinned by rank into the volume beneath, never cut at a line
-      const cut = far < ring.end;
       gl.uniform4f(
         this.loc(p, 'uBand'),
-        near,
-        before,
-        cut ? 0.6 * R : last ? 0 : 0.8 * ring.end,
-        cut ? R : last ? 0 : ring.end,
+        d.near,
+        d.before,
+        d.cut ? 0.6 * R : last ? 0 : 0.8 * ring.end,
+        d.cut ? R : last ? 0 : ring.end,
       );
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, nb * (2 * ring.segs - 1) * 3, wc * hc);
-      before = ring.end;
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, d.at * 12);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, d.slots * (2 * ring.segs - 1) * 3, d.n);
     }
     gl.bindVertexArray(null);
   }
