@@ -282,5 +282,6 @@
 | 2026-12-13 | builder | Landfall next round 1: the spine (src/landfall/, /landfall/next/): field DAG, hashes, store and tail, caches | 141,491 | ~40 calls |
 | 2026-12-13 | builder | Landfall next round 2: the kernel evaluator (src/landfall/form/), packed variadic sum, CPU/GPU probe | 120,257 | ~30 calls |
 | 2026-12-13 | builder | Landfall next round 3: prelude.form, places and ranges, pass natives (blur), coast and pin, matter, the v8 ground and the sky | 200,119 | ~45 calls |
-| 2026-12-13 | builder | Landfall next round 3b: ground parity (scatter, curve, sector, crest, Terrain pin rule) | see notification | ~45 calls |
+| 2026-12-13 | builder | Landfall next round 3b: ground parity (scatter, curve, sector, crest, Terrain pin rule) | 168,346 | ~45 calls |
 | 2026-12-13 | builder | Landfall next: ground cost regression fixed (grid reach = mesh reach; 15.7 -> 3.5 ms desktop) | see notification | ~15 calls |
+| 2026-12-13 | builder | Landfall next round 3c: matter on every form, land material by height and slope, gullies and round as passes, sun disc and clouds | see notification | ~50 calls |

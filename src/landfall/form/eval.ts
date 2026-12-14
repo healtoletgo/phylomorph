@@ -17,12 +17,14 @@ import {
   curve,
   FieldError,
   flat,
+  gullies,
   high,
   type Node,
   noise,
   peak,
   pin,
   ridge,
+  round,
   sector,
   shoreOf,
 } from '../field.ts';
@@ -81,13 +83,17 @@ export interface Course {
   knots: [number, number][];
   closed: boolean;
 }
-/** What a thing is made of: the fixed shape the ground's shading reads (angles in radians, the snow line above the sea). */
+/**
+ * What a thing is made of: one fixed shape on every form. The sea uses all three (its colour, how much the surface breaks up its reflection, how
+ * much of its body shows the bed); the sky's colour tints the air and its other two are unused; the land's shading reads its colour by its layers.
+ * A layer lays another matter over this one where the ground is steeper than `at` (radians) or higher than `at` (metres above the sea).
+ */
 export interface Matter {
   t: 'matter';
-  snowLine: number;
-  snowSoftness: number;
-  rockSlope: number;
-  rockSoftness: number;
+  color: [number, number, number]; // display-encoded sRGB
+  roughness: number;
+  transmission: number;
+  layers: { by: 'slope' | 'height'; at: number; softness: number; matter: Matter }[];
 }
 export interface Color {
   t: 'color';
@@ -599,7 +605,19 @@ const sum: Native = {
   },
 };
 // ---- the natives of the rest: each argument is checked for its kind, with the span of what was written ----
-type Want = 'length' | 'none' | 'angle' | 'bool' | 'field' | 'place' | 'course' | 'list' | 'obj' | 'range';
+type Want =
+  | 'length'
+  | 'none'
+  | 'angle'
+  | 'bool'
+  | 'field'
+  | 'place'
+  | 'course'
+  | 'list'
+  | 'obj'
+  | 'range'
+  | 'matter'
+  | 'color';
 function checkArgs(name: string, a: Value[], spans: Span[], at: Span, ws: Want[], optional = 0): Value[] {
   if (a.length > ws.length || a.length < ws.length - optional)
     fail(
@@ -623,9 +641,13 @@ function checkArgs(name: string, a: Value[], spans: Span[], at: Span, ws: Want[]
                 ? v.t === 'place'
                 : w === 'course'
                   ? v.t === 'course'
-                  : w === 'list'
-                    ? v.t === 'list'
-                    : v.t === 'obj';
+                  : w === 'matter'
+                    ? v.t === 'matter'
+                    : w === 'color'
+                      ? v.t === 'color'
+                      : w === 'list'
+                        ? v.t === 'list'
+                        : v.t === 'obj';
     if (!ok) {
       if (w === 'field') notLowerable(v, spans[i] as Span);
       fail(
@@ -654,6 +676,10 @@ const objParts = (o: Obj): string[] => {
   const seen: string[] = [];
   for (const l of layers) for (const n of l.members.keys()) if (!seen.includes(n)) seen.push(n);
   return seen.filter((n) => lookup(o, n)?.kind === 'part');
+};
+const layered = (a: Value[], by: 'slope' | 'height', at: number): Matter => {
+  const under = a[0] as Matter;
+  return { ...under, layers: [...under.layers, { by, at, softness: nn(a[3]), matter: a[1] as Matter }] };
 };
 /** display-encoded sRGB of an OKLCH colour */
 function oklch(l: number, c: number, h: number): [number, number, number] {
@@ -887,13 +913,30 @@ const NATIVES: [string, Value][] = [
       }),
     };
   }),
-  fn('matter', ['length', 'none', 'angle', 'none'], 0, (a) => ({
-    t: 'matter',
-    snowLine: nn(a[0]),
-    snowSoftness: nn(a[1]),
-    rockSlope: (nn(a[2]) * Math.PI) / 180,
-    rockSoftness: nn(a[3]),
+  fn('gullies', ['field', 'length', 'none', 'none', 'length', 'none', 'none', 'angle', 'none'], 0, (a) => ({
+    t: 'field',
+    node: gullies((a[0] as Field).node, {
+      scale: nn(a[1]),
+      octaves: nn(a[2]),
+      gain: nn(a[3]),
+      depth: nn(a[4]),
+      sharpness: nn(a[5]),
+      branching: nn(a[6]),
+      slope: nn(a[7]),
+      seed: nn(a[8]),
+    }),
   })),
+  fn('round', ['field', 'length'], 0, (a) => ({ t: 'field', node: round((a[0] as Field).node, nn(a[1])) })),
+  fn('matter', ['color', 'none', 'none'], 0, (a) => ({
+    t: 'matter',
+    color: (a[0] as Color).rgb,
+    roughness: nn(a[1]),
+    transmission: nn(a[2]),
+    layers: [],
+  })),
+  // `under` with `over` laid on it where the ground is steeper than the angle, or higher above the sea than the length, over the softness (a share of it)
+  fn('steeper', ['matter', 'matter', 'angle', 'none'], 0, (a) => layered(a, 'slope', (nn(a[2]) * Math.PI) / 180)),
+  fn('higher', ['matter', 'matter', 'length', 'none'], 0, (a) => layered(a, 'height', nn(a[2]))),
   fn('color', ['none', 'none', 'angle', 'none'], 0, (a) => ({ t: 'color', rgb: oklch(nn(a[0]), nn(a[1]), nn(a[2])) })),
   fn('parts', ['obj'], 0, (a, spans) => {
     const o = a[0] as Obj;
@@ -988,9 +1031,10 @@ export function evaluate(src: string, overrides: Overrides = {}, prelude?: strin
 /** What the page draws, read from a world: its ground's height and matter, its ocean, its sky. */
 export interface World {
   height: Node;
-  matter: Matter;
+  matter: Matter; // the ground's
   sea: number;
-  ocean: [number, number, number];
+  ocean: Matter; // the sea's: colour, roughness, transmission
+  air: Matter; // the sky's: its colour tints the air
   horizon: [number, number, number];
   zenith: [number, number, number];
 }
@@ -1015,7 +1059,8 @@ export function worldOf(scene: Obj): World {
     height: get(ground, 'height', 'field').node,
     matter: get(ground, 'matter', 'matter'),
     sea: get(ocean, 'level', 'num').v,
-    ocean: get(ocean, 'color', 'color').rgb,
+    ocean: get(ocean, 'matter', 'matter'),
+    air: get(sky, 'matter', 'matter'),
     horizon: get(sky, 'horizon', 'color').rgb,
     zenith: get(sky, 'zenith', 'color').rgb,
   };

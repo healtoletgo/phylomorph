@@ -34,7 +34,10 @@ export type Kind =
   | 'high'
   | 'curve'
   | 'sector'
-  | 'ridge';
+  | 'ridge'
+  | 'gullies'
+  | 'erode'
+  | 'dilate';
 export interface Native {
   readonly name: string;
   readonly args: readonly Arg[]; // uniform args are the numbers of `k`, in order; varying args are the kids
@@ -155,6 +158,152 @@ const sectorFactor = (x: number, z: number, k: readonly number[]): number => {
   const arc = span >= 360 ? 1e9 : (within * Math.PI * r) / 180;
   return smooth(clamp01(Math.min(arc, r - near, far - r) / Math.max(edge, 1e-3)));
 };
+
+// ---- gullies and the ball (Terrain's, ported; metres throughout, so the CPU and the GPU share one body) ----
+const GU_U0 = 396; // the height (m) the shaping is tuned in
+const GU_R0 = 1500; // the width (m) it is tuned at
+const GU_TAP = 20; // metres between the taps that read the slope
+const BALL_N = 8; // the ball's lattice: (2N+1)^2 taps, a twelfth of the radius apart
+const ghash = (cx: number, cy: number, seed: number, i: number): [number, number] => {
+  let h =
+    (Math.imul(cx, 374761393) ^
+      Math.imul(cy, 668265263) ^
+      Math.imul(seed + 1, 1442695041) ^
+      Math.imul(i + 1, 2246822519)) >>>
+    0;
+  h = (h ^ (h >>> 13)) >>> 0;
+  h = Math.imul(h, 1274126177) >>> 0;
+  h = (h ^ (h >>> 16)) >>> 0;
+  let k = Math.imul(h, 2654435761) >>> 0;
+  k = Math.imul((k ^ (k >>> 15)) >>> 0, 2246822519) >>> 0;
+  k = (k ^ (k >>> 13)) >>> 0;
+  return [Math.fround(h) / 4294967296, Math.fround(k) / 4294967296];
+};
+/** the gullied height at (x, z); `pre` the land so far; `s` the store's texel (0 = every octave) */
+export function gullyAt(
+  pre: (x: number, z: number) => number,
+  x: number,
+  z: number,
+  k: readonly number[],
+  s = 0,
+): number {
+  const [scale, octaves, gain, depth, sharp, br, slopeDeg, seed] = k as [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+  ];
+  const e = GU_TAP;
+  const gx = ((pre(x + e, z) - pre(x - e, z)) / (2 * e)) * (GU_R0 / GU_U0);
+  const gz = ((pre(x, z + e) - pre(x, z - e)) / (2 * e)) * (GU_R0 / GU_U0);
+  const h = pre(x, z) / GU_U0;
+  const angle = (slopeDeg * Math.PI) / 180;
+  const eight = (8 * Math.PI) / 180;
+  let acc = 0;
+  let a = depth / GU_U0;
+  let f = 1 / scale;
+  let dx = 0;
+  let dz = 0;
+  let mask = 1;
+  let prevF = Math.min(1, Math.max(-1, (h - 0.35) / 0.35));
+  const L = 0.7 * Math.max(Math.hypot(gx, gz), 0.5);
+  for (let i = 0; i < Math.min(octaves, 8); i++) {
+    const w0 = s > 0 ? clamp01(1 / f / s - 1) : 1; // an octave the texel cannot show is not baked (the fragment's tail does not carry it either)
+    if (w0 <= 0) break;
+    const Gx = gx + dx * (1 + 2 * br);
+    const Gz = gz + dz * (1 + 2 * br);
+    const gl = Math.hypot(gx + dx, gz + dz);
+    const sa = Math.atan((gl * GU_U0) / GU_R0);
+    let gate = slopeDeg <= 0 ? 1 : smooth(clamp01((sa - (angle - eight)) / (2 * eight)));
+    if (slopeDeg <= 0 && i === 0) gate = smooth(clamp01((gl * GU_U0) / GU_R0 / 0.05));
+    mask *= gate;
+    const gn = Math.hypot(Gx, Gz);
+    const dirx = gn > 1e-6 ? Gx / gn : 1;
+    const dirz = gn > 1e-6 ? Gz / gn : 0;
+    const px = -dirz;
+    const pz = dirx;
+    const qx = x * f;
+    const qz = z * f;
+    const bx = Math.floor(qx);
+    const bz = Math.floor(qz);
+    let sv = 0;
+    let sw = 0;
+    let sc = 0;
+    let ss = 0;
+    for (let j = -1; j <= 2; j++)
+      for (let kk = -1; kk <= 2; kk++) {
+        const cx = bx + kk;
+        const cz = bz + j;
+        const [hx, hz] = ghash(cx, cz, seed, i);
+        const ddx = qx - (cx + hx);
+        const ddz = qz - (cz + hz);
+        const w = Math.max(Math.exp(-2.5 * (ddx * ddx + ddz * ddz)) - 0.01, 0);
+        const xx = ddx * px + ddz * pz;
+        const ph = 6.283185307 * xx;
+        const cs = Math.cos(ph);
+        const fr = xx + 0.5 - Math.floor(xx + 0.5);
+        const tr = 1 - 4 * Math.abs(fr - 0.5);
+        sv += w * (cs + (tr - cs) * sharp);
+        sw += w;
+        sc += w * cs;
+        ss += w * Math.sin(ph);
+      }
+    sw = Math.max(sw, 1e-6);
+    const nrm = 1 / (1 + (Math.max(Math.hypot(sc, ss) / sw, 0.3) - 1) * 0.6);
+    const wave = (sv / sw) * nrm;
+    const m = 1 + (mask - 1) * sharp;
+    const fd = prevF + (wave - prevF) * m;
+    prevF = fd;
+    acc += a * fd * w0;
+    // the slope's push on the next octave (sdv: the wave's slope across the stripes)
+    let sdv = 0;
+    for (let j = -1; j <= 2; j++)
+      for (let kk = -1; kk <= 2; kk++) {
+        const cx = bx + kk;
+        const cz = bz + j;
+        const [hx, hz] = ghash(cx, cz, seed, i);
+        const ddx = qx - (cx + hx);
+        const ddz = qz - (cz + hz);
+        const w = Math.max(Math.exp(-2.5 * (ddx * ddx + ddz * ddz)) - 0.01, 0);
+        const xx = ddx * px + ddz * pz;
+        const fr = xx + 0.5 - Math.floor(xx + 0.5);
+        const dtr = -4 * Math.sign(fr - 0.5);
+        const dc = -Math.sin(6.283185307 * xx) * 6.283185307;
+        sdv += w * (dc + (dtr - dc) * sharp) * f * GU_R0;
+      }
+    const slope = (sdv / sw) * nrm;
+    dx += mask * a * slope * px + br * L * Math.sign(slope) * px;
+    dz += mask * a * slope * pz + br * L * Math.sign(slope) * pz;
+    f *= 2;
+    a *= gain;
+  }
+  return (h + acc) * GU_U0;
+}
+/** the lowest (erode) or highest (dilate) of the field under a ball of radius r, on a lattice of r/12 */
+export function ball(
+  p: readonly [number, number],
+  r: number,
+  up: boolean,
+  at: (x: number, z: number) => number,
+): number {
+  const st = r / BALL_N;
+  let best = up ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY;
+  for (let j = -BALL_N; j <= BALL_N; j++)
+    for (let i = -BALL_N; i <= BALL_N; i++) {
+      const dx = i * st;
+      const dz = j * st;
+      const r2 = dx * dx + dz * dz;
+      if (r2 > r * r) continue;
+      const g = Math.sqrt(r * r - r2) - r;
+      const h = at(p[0] + dx, p[1] + dz);
+      best = up ? Math.max(best, h + g) : Math.min(best, h - g);
+    }
+  return best;
+}
 const arg = (name: string): Arg => ({ name, type: 'Length', role: 'uniform' });
 export const natives: Record<Kind, Native> = {
   noise: {
@@ -346,6 +495,50 @@ export const natives: Record<Kind, Native> = {
       );
     },
   },
+  gullies: {
+    // Terrain's gullies (gullies.glsl, land.ts), ported: stripes down the fall line, each finer octave following the slope of the land plus the octaves before it.
+    // The slope is read at taps a fixed 20 m apart (the old read them at the level's texel); an octave the store's texel cannot show is weighted out
+    name: 'gullies',
+    args: [
+      { name: 'field', type: 'Length', role: 'varying' },
+      arg('scale'),
+      arg('octaves'),
+      arg('gain'),
+      arg('depth'),
+      arg('sharpness'),
+      arg('branching'),
+      arg('slope'),
+      arg('seed'),
+    ],
+    out: 'Length',
+    pass: true,
+    nonlinear: true,
+    bands: false,
+    packed: false,
+    cpu: (p, k, kid) => gullyAt((x, z) => kid(0, [x, z]), p[0], p[1], k),
+  },
+  erode: {
+    // the lowest of the field under a ball of `radius` metres (Terrain's round, first half): a pass reading neighbours on a lattice of metres
+    name: 'erode',
+    args: [{ name: 'field', type: 'Length', role: 'varying' }, arg('radius')],
+    out: 'Length',
+    pass: true,
+    nonlinear: true,
+    bands: false,
+    packed: false,
+    cpu: (p, k, kid) => ball(p, k[0] as number, false, (x, z) => kid(0, [x, z])),
+  },
+  dilate: {
+    // the highest of the field over a ball of `radius` metres (Terrain's round, second half)
+    name: 'dilate',
+    args: [{ name: 'field', type: 'Length', role: 'varying' }, arg('radius')],
+    out: 'Length',
+    pass: true,
+    nonlinear: true,
+    bands: false,
+    packed: false,
+    cpu: (p, k, kid) => ball(p, k[0] as number, true, (x, z) => kid(0, [x, z])),
+  },
   shore: {
     // the coast of a course (see `shore` above)
     name: 'shore',
@@ -367,7 +560,16 @@ export const natives: Record<Kind, Native> = {
     cpu: (p, k, kid) => shore(kid(0, p), seaside(p, k.slice(SHORE_HEAD), k[5] === 1), k),
   },
 };
-const SINGLE_HEAD: Partial<Record<Kind, number>> = { blur: 1, shore: SHORE_HEAD, curve: 3, sector: 5, ridge: 3 };
+const SINGLE_HEAD: Partial<Record<Kind, number>> = {
+  blur: 1,
+  shore: SHORE_HEAD,
+  curve: 3,
+  sector: 5,
+  ridge: 3,
+  gullies: 8,
+  erode: 1,
+  dilate: 1,
+};
 
 // ---- building ----
 function make(kind: Kind, k: number[], kids: Node[]): Node {
@@ -442,6 +644,29 @@ export const bump = (a: { x: number; z: number; delta: number; radius: number })
 export const blur = (field: Node, reach: number): Node => {
   if (!(reach > 0)) throw new FieldError(`blur: reach must be positive, got ${reach} m`);
   return make('blur', [reach], [field]);
+};
+export const gullies = (
+  field: Node,
+  a: {
+    scale: number;
+    octaves: number;
+    gain: number;
+    depth: number;
+    sharpness: number;
+    branching: number;
+    slope: number;
+    seed: number;
+  },
+): Node => {
+  if (!(a.scale > 0)) throw new FieldError(`gullies: scale must be positive, got ${a.scale} m`);
+  if (!Number.isInteger(a.octaves) || a.octaves < 1 || a.octaves > 8)
+    throw new FieldError(`gullies: octaves must be a whole number from 1 to 8, got ${a.octaves}`);
+  return make('gullies', [a.scale, a.octaves, a.gain, a.depth, a.sharpness, a.branching, a.slope, a.seed], [field]);
+};
+/** Terrain's round: the field opened by a ball (eroded, then dilated), the ball `radius` metres across its radius */
+export const round = (field: Node, radius: number): Node => {
+  if (!(radius > 0)) throw new FieldError(`round: radius must be positive, got ${radius} m`);
+  return make('dilate', [radius], [make('erode', [radius], [field])]);
 };
 export interface Shore {
   level: number;
@@ -519,9 +744,34 @@ export function valueHash(n: Node): string {
   return h;
 }
 
+/** The field with its balls and gullies left out (each its own input): the probe checks these on a field of their own, since exact they cost the square of the lattice at every place. */
+export function withoutBalls(n: Node): Node {
+  const kids = n.kids.map(withoutBalls);
+  if (n.kind === 'gullies' || n.kind === 'erode' || n.kind === 'dilate') return kids[0] as Node;
+  return kids.every((k, i) => k === n.kids[i]) ? n : { kind: n.kind, k: n.k, kids };
+}
+
 /** The CPU body: the whole field, every band, at a place. */
-export function evalField(n: Node, place: readonly [number, number]): number {
-  return natives[n.kind].cpu(place, n.k, (i, p) => evalField(n.kids[i] as Node, p), n.kids.length);
+export function evalField(
+  n: Node,
+  place: readonly [number, number],
+  memo = new WeakMap<Node, Map<string, number>>(),
+): number {
+  const nat = natives[n.kind];
+  const run = () => nat.cpu(place, n.k, (i, p) => evalField(n.kids[i] as Node, p, memo), n.kids.length);
+  if (!nat.pass) return run();
+  // a pass reads many neighbours, and the neighbours' neighbours lie on the same lattice: remember what was found
+  let at = memo.get(n);
+  if (!at) {
+    at = new Map();
+    memo.set(n, at);
+  }
+  const key = `${Math.round(place[0] * 1e4)},${Math.round(place[1] * 1e4)}`;
+  const seen = at.get(key);
+  if (seen !== undefined) return seen;
+  const v = run();
+  at.set(key, v);
+  return v;
 }
 
 // ---- lowering to GLSL ----
@@ -568,6 +818,80 @@ const TERMS: Partial<Record<Kind, string>> = {
   flat: 'K(o)',
 };
 
+/** The GLSL of each pass native: `float B<i>(vec2 p, float s)`, the pass at a place for a store texel s; Q<i> is its input; b the index of its constants */
+const PASS_BODY: Record<'blur' | 'gullies' | 'erode' | 'dilate', (i: number, b: number) => string> = {
+  blur: (i, b) => `float B${i}(vec2 p, float s) {
+  float sum = 0.0;
+  for (int j = 0; j < ${TAPS}; j++) {
+    float r = K(${b}) * sqrt((float(j) + 0.5) / ${TAPS}.0); float a = float(j) * 2.399963;
+    sum += Q${i}(p + r * vec2(cos(a), sin(a)), s);
+  }
+  return sum / ${TAPS}.0;
+}`,
+  erode: (i, b) => ball_glsl(i, b, false),
+  dilate: (i, b) => ball_glsl(i, b, true),
+  gullies: (i, b) => `vec2 gh${i}(ivec2 c, int seed, int o) {
+  uint h = uint(c.x) * 374761393u ^ uint(c.y) * 668265263u ^ uint(seed + 1) * 1442695041u ^ uint(o + 1) * 2246822519u;
+  h = (h ^ (h >> 13)) * 1274126177u; h ^= h >> 16;
+  uint k = h * 2654435761u; k = (k ^ (k >> 15)) * 2246822519u; k ^= k >> 13;
+  return vec2(float(h) / 4294967296.0, float(k) / 4294967296.0);
+}
+float B${i}(vec2 xz, float s) {
+  const float U0 = ${GU_U0.toFixed(1)}; const float R0g = ${GU_R0.toFixed(1)}; const float e = ${GU_TAP.toFixed(1)};
+  float scale = K(${b}); int oct = int(K(${b + 1})); float gain = K(${b + 2}); float depth = K(${b + 3});
+  float sharp = K(${b + 4}); float br = K(${b + 5}); float slopeDeg = K(${b + 6}); int seed = int(K(${b + 7}));
+  vec2 g = vec2(Q${i}(xz + vec2(e, 0.0), s) - Q${i}(xz - vec2(e, 0.0), s), Q${i}(xz + vec2(0.0, e), s) - Q${i}(xz - vec2(0.0, e), s)) / (2.0 * e) * (R0g / U0);
+  float h = Q${i}(xz, s) / U0;
+  float angle = radians(slopeDeg);
+  float acc = 0.0; float a = depth / U0; float f = 1.0 / scale;
+  vec2 dacc = vec2(0.0);
+  float mask = 1.0; float prevF = clamp((h - 0.35) / 0.35, -1.0, 1.0);
+  float L = 0.7 * max(length(g), 0.5);
+  for (int i = 0; i < 8; i++) {
+    if (i >= oct) break;
+    float w0 = clamp(1.0 / f / s - 1.0, 0.0, 1.0);
+    if (w0 <= 0.0) break;
+    vec2 G = g + dacc * (1.0 + 2.0 * br);
+    float gln = length(g + dacc); float sa = atan(gln * U0 / R0g);
+    float gate = slopeDeg <= 0.0 ? 1.0 : smoothstep(angle - radians(8.0), angle + radians(8.0), sa);
+    if (slopeDeg <= 0.0 && i == 0) gate = smoothstep(0.0, 0.05, gln * U0 / R0g);
+    mask *= gate;
+    float gn = length(G);
+    vec2 dir = gn > 1e-6 ? G / gn : vec2(1.0, 0.0); vec2 perp = vec2(-dir.y, dir.x);
+    vec2 q0 = xz * f; ivec2 bb = ivec2(floor(q0));
+    float sv = 0.0; float sdv = 0.0; float sw = 0.0; float sc = 0.0; float ss = 0.0;
+    for (int j = -1; j <= 2; j++) for (int k = -1; k <= 2; k++) {
+      ivec2 c = bb + ivec2(k, j);
+      vec2 d = q0 - (vec2(c) + gh${i}(c, seed, i));
+      float w = max(exp(-2.5 * dot(d, d)) - 0.01, 0.0); float x = dot(d, perp); float ph = 6.283185307 * x;
+      float cs = cos(ph); float sn = sin(ph); float tr = 1.0 - 4.0 * abs(fract(x + 0.5) - 0.5); float dtr = -4.0 * sign(fract(x + 0.5) - 0.5);
+      sv += w * mix(cs, tr, sharp); sdv += w * mix(-sn * 6.283185307, dtr, sharp) * f * R0g; sw += w; sc += w * cs; ss += w * sn;
+    }
+    sw = max(sw, 1e-6);
+    float nrm = 1.0 / mix(1.0, max(length(vec2(sc, ss)) / sw, 0.3), 0.6);
+    float wave = sv / sw * nrm; float slope = sdv / sw * nrm;
+    float fd = mix(prevF, wave, mix(1.0, mask, sharp)); prevF = fd;
+    acc += a * fd * w0;
+    dacc += mask * a * slope * perp + br * L * sign(slope) * perp;
+    f *= 2.0; a *= gain;
+  }
+  return (h + acc) * U0;
+}`,
+};
+function ball_glsl(i: number, b: number, up: boolean): string {
+  return `float B${i}(vec2 p, float s) {
+  float R = K(${b});
+  if (R < 0.5 * s) return Q${i}(p, s);   // a ball narrower than half a texel changes nothing the store can hold
+  float st = R / ${BALL_N}.0; float best = ${up ? '-1e9' : '1e9'};
+  for (int j = -${BALL_N}; j <= ${BALL_N}; j++) for (int i = -${BALL_N}; i <= ${BALL_N}; i++) {
+    vec2 d = vec2(i, j) * st; float r2 = dot(d, d); if (r2 > R * R) continue;
+    float g = sqrt(R * R - r2) - R; float h = Q${i}(p + d, s);
+    best = ${up ? 'max(best, h + g)' : 'min(best, h - g)'};
+  }
+  return best;
+}`;
+}
+
 /**
  * Lower a field to GLSL. `inline` (the probe) draws a pass as the exact computation at the place, with no store behind it.
  * The additive rule (design): a banded native reached from the output through `add` only is split into store and tail; under
@@ -586,29 +910,21 @@ export function lower(root: Node, inline = false): Lowered {
       const parts = n.kids.map((c, j) => go(c, `${path}/add[${j}]`, whole));
       return { store: parts.map((p) => p.store).join(' + '), tail: parts.map((p) => p.tail).join(' + ') };
     }
-    if (n.kind === 'blur') {
+    if (nat.pass) {
       const from = defs.length;
-      const kid = go(n.kids[0] as Node, `${path}/blur`, true); // under a nonlinear native: baked whole
+      const kid = go(n.kids[0] as Node, `${path}/${nat.name}`, true); // under a nonlinear native: baked whole
       const b = constants.length;
-      constants.push(n.k[0] as number);
-      defs.push(`float Q${i}(vec2 p, float s) { return ${kid.store}; }
-float B${i}(vec2 p, float s) {
-  float sum = 0.0;
-  for (int j = 0; j < ${TAPS}; j++) {
-    float r = K(${b}) * sqrt((float(j) + 0.5) / ${TAPS}.0); float a = float(j) * 2.399963;
-    sum += Q${i}(p + r * vec2(cos(a), sin(a)), s);
-  }
-  return sum / ${TAPS}.0;
-}`);
+      constants.push(...n.k);
+      defs.push(`float Q${i}(vec2 p, float s) { return ${kid.store}; }`);
+      defs.push(PASS_BODY[n.kind as 'blur' | 'gullies' | 'erode' | 'dilate'](i, b));
       if (inline) defs.push(`float PL${i}(vec2 p, float s) { return B${i}(p, s); }`);
       else {
-        // inside the grid the pass's store; past its edge the exact computation
+        // inside the grid the pass's store; past its edge the store's last row (only the cheap, additive bands may be evaluated directly out there)
         passes.push({ id: i, node: n, glsl: defs.slice(from).join('\n') });
         defs.push(`uniform highp sampler2D uPass${i};
 float PL${i}(vec2 p, float s) {
-  vec2 d = p - fr_origin.xy; float u = log(1.0 + length(d) / R0);
-  if (u < float(NU) * DU) return gridRead(uPass${i}, u, atan(d.y, d.x));
-  return B${i}(p, s);
+  vec2 d = p - fr_origin.xy; float u = min(log(1.0 + length(d) / R0), float(NU) * DU);
+  return gridRead(uPass${i}, u, atan(d.y, d.x));
 }`);
       }
       return { store: `PL${i}(p, s)`, tail: '0.0' };

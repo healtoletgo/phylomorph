@@ -2,8 +2,20 @@
 // Two caches count their work: programs by the shape hash, bakes by the value hash (plus the eye). Changing a constant is a bake
 // miss and a program hit.
 import { Cache } from './cache.ts';
-import { evalField, type Lowered, lower, type Node, valueHash } from './field.ts';
-import type { World } from './form/eval.ts';
+import {
+  add,
+  cone,
+  evalField,
+  gullies,
+  type Lowered,
+  lower,
+  type Node,
+  noise,
+  round,
+  valueHash,
+  withoutBalls,
+} from './field.ts';
+import type { Matter, World } from './form/eval.ts';
 import {
   checkError,
   checkFramebuffer,
@@ -27,6 +39,16 @@ export interface Camera {
   pitch: number;
 }
 
+/** A matter for the shader, in the constants texture: its colour, roughness, transmission, the layer count, then each layer (by: 0 slope, 1 height; at; softness; its colour, roughness, transmission). The layer count is data, so a layer is no recompile. */
+export function packMatter(m: Matter): number[] {
+  const own = (x: Matter) => [...x.color, x.roughness, x.transmission];
+  return [
+    ...own(m),
+    m.layers.length,
+    ...m.layers.flatMap((l) => [l.by === 'slope' ? 0 : 1, l.at, l.softness, ...own(l.matter)]),
+  ];
+}
+
 export class Spine {
   readonly programs = new Cache<Prog>('programs', 16, (p) => p.gl.deleteProgram(p.program));
   readonly bakes: Cache<WebGLTexture>;
@@ -38,7 +60,8 @@ export class Spine {
   private readonly constants: WebGLTexture;
   private constantsSize = [0, 0] as [number, number];
   private lowered: Lowered | undefined;
-  private look: Pick<World, 'matter' | 'sea' | 'ocean' | 'horizon' | 'zenith'> | undefined;
+  private matterK: number[] = []; // the ground's matter, packed after the field's constants (see packMatter)
+  private look: Pick<World, 'sea' | 'ocean' | 'air' | 'horizon' | 'zenith'> | undefined;
   private root: Node | undefined;
   private bakeProg: Prog | undefined;
   private groundProg: Prog | undefined;
@@ -80,6 +103,7 @@ export class Spine {
   /** A new world: its look goes to the frame block (no recompile, no re-bake), its ground height is the field. */
   setWorld(w: World): void {
     this.look = w;
+    this.matterK = packMatter(w.matter);
     this.setField(w.height);
   }
   /** A new field: lowered, its program found by the shape hash, its constants uploaded, its store found by the value hash. */
@@ -87,7 +111,7 @@ export class Spine {
     const l = lower(root);
     this.root = root;
     this.lowered = l;
-    this.uploadConstants(l.constants);
+    this.uploadConstants(this.allConstants(l));
     this.bakeProg = this.programs.get(`bake:${l.shape}`, () => {
       const s = shaders.bake(l);
       return program(this.gl, 'bake', s.vs, s.fs);
@@ -117,17 +141,13 @@ export class Spine {
     };
   }
 
-  /** CPU against GPU: the field at 16 fixed places, evaluated by the CPU body and by the lowered GLSL, read back. The page hook and the smoke. */
+  /**
+   * CPU against GPU: the field at 16 fixed places, evaluated by the CPU body and by the lowered GLSL, read back. The page hook and the smoke.
+   * Exact, a pass costs the square of its lattice at every place, so the ground's gullies and round are checked on a small field of their own.
+   */
   probe(): { n: number; maxDiff: number; worst: string } {
-    const gl = this.gl;
-    const l = this.lowered;
     const root = this.root;
-    if (!l || !root) throw new Error('probe: no field set');
-    const exact = lower(root, true); // passes computed at the place, no store behind them
-    const prog = this.programs.get(`probe:${l.shape}`, () => {
-      const s = shaders.probe(exact);
-      return program(gl, 'probe', s.vs, s.fs);
-    });
+    if (!root || !this.lowered) throw new Error('probe: no field set');
     const places = Array.from({ length: 16 }, (_, i): [number, number] => [
       ((i * 2654435761) % 16001) - 8000,
       ((i * 40503 + 977) % 16001) - 8000,
@@ -135,6 +155,46 @@ export class Spine {
     // the places that matter most: the cones' peaks and the origin
     places[0] = [7000, -1500];
     places[1] = [0, 0];
+    // a pass inside a pass costs the square of the lattice per place: the gullies and the ball are each checked on a cheap field of their own
+    const base = add(
+      noise({ scale: 400, amp: 150, octaves: 4, seed: 3 }),
+      cone({ x: 50, z: 20, height: 300, radius: 500 }),
+    );
+    const gully = gullies(base, {
+      scale: 200,
+      octaves: 4,
+      gain: 0.5,
+      depth: 40,
+      sharpness: 0.9,
+      branching: 0.6,
+      slope: 3,
+      seed: 0,
+    });
+    const ball = round(base, 40);
+    const small: [number, number][] = [
+      [0, 0],
+      [120, -80],
+      [-300, 210],
+      [75, 310],
+    ];
+    const a = this.probeField(withoutBalls(root), places);
+    const b = this.probeField(gully, small);
+    const c = this.probeField(ball, small);
+    const worse = [a, b, c].reduce((x, y) => (y.maxDiff > x.maxDiff ? y : x));
+    return {
+      n: a.n + b.n + c.n,
+      maxDiff: worse.maxDiff,
+      worst: `${worse === b ? 'gullies: ' : worse === c ? 'round: ' : ''}${worse.worst}`,
+    };
+  }
+  private probeField(root: Node, places: [number, number][]): { n: number; maxDiff: number; worst: string } {
+    const gl = this.gl;
+    const exact = lower(root, true); // passes computed at the place, no store behind them
+    this.uploadConstants(exact.constants);
+    const prog = this.programs.get(`probe:${exact.shape}`, () => {
+      const s = shaders.probe(exact);
+      return program(gl, 'probe', s.vs, s.fs);
+    });
     const t = gl.createTexture();
     if (!t) throw new Error('probe: could not create a texture');
     try {
@@ -146,7 +206,11 @@ export class Spine {
       gl.viewport(0, 0, 16, 1);
       gl.disable(gl.DEPTH_TEST);
       this.textures.use(prog);
-      gl.uniform2fv(gl.getUniformLocation(prog.program, 'uP'), places.flat());
+      const at =
+        places.length === 16
+          ? places
+          : [...places, ...Array.from({ length: 16 - places.length }, () => places[0] as [number, number])];
+      gl.uniform2fv(gl.getUniformLocation(prog.program, 'uP'), at.flat());
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       const out = new Float32Array(64);
       gl.readPixels(0, 0, 16, 1, gl.RGBA, gl.FLOAT, out);
@@ -165,7 +229,14 @@ export class Spine {
     } finally {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.deleteTexture(t);
+      if (this.lowered) this.uploadConstants(this.allConstants(this.lowered)); // the page's own constants back
     }
+  }
+  private allConstants(l: Lowered): Float32Array {
+    const all = new Float32Array(l.constants.length + this.matterK.length);
+    all.set(l.constants);
+    all.set(this.matterK, l.constants.length);
+    return all;
   }
 
   private uploadConstants(k: Float32Array): void {
@@ -201,13 +272,14 @@ export class Spine {
       });
       this.textures.set(
         `uPass${p.id}`,
-        this.bakes.get(`pass${p.id}:${valueHash(p.node)}|${eye}`, () => this.bake(prog)),
+        this.bakes.get(`pass${p.id}:${valueHash(p.node)}|${eye}`, () => this.bake(prog, `pass ${p.id}`)),
       );
     }
-    const store = this.bakes.get(`${l.value}|${eye}`, () => this.bake(this.bakeProg as Prog));
+    const store = this.bakes.get(`${l.value}|${eye}`, () => this.bake(this.bakeProg as Prog, 'store'));
     this.textures.set('uStore', store);
   }
-  private bake(p: Prog): WebGLTexture {
+  private bake(p: Prog, what: string): WebGLTexture {
+    const t0 = performance.now();
     const gl = this.gl;
     this.writeFrame(); // the bake reads the grid and the origin from the frame block
     const t = gl.createTexture();
@@ -224,7 +296,9 @@ export class Spine {
       gl.disable(gl.DEPTH_TEST);
       this.textures.use(p);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.finish(); // the time is the bake's own, not the next frame's
       checkError(gl, 'bake');
+      info(`baked ${what}: ${(performance.now() - t0).toFixed(0)} ms`);
     } finally {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     }
@@ -256,8 +330,10 @@ export class Spine {
     f.set('camU', [...up, 0]);
     const w = this.look;
     if (w) {
-      f.set('matter', [w.matter.snowLine, w.matter.snowSoftness, w.matter.rockSlope, w.matter.rockSoftness]);
-      f.set('sea', [w.sea, ...w.ocean, 0].slice(0, 4));
+      f.set('matter', [this.lowered?.constants.length ?? 0, this.matterK[5] ?? 0, 0, 0]);
+      f.set('sea', [w.sea, ...w.ocean.color]);
+      f.set('seaFeel', [w.ocean.roughness, w.ocean.transmission, 0, 0]);
+      f.set('air', [...w.air.color, 0]);
       f.set('skyHorizon', [...w.horizon, 1]);
       f.set('skyZenith', [...w.zenith, 1]);
     }

@@ -96,8 +96,10 @@ export const FRAME_FIELDS = [
   ['vec4', 'camF'], // the view's forward, right and up
   ['vec4', 'camR'],
   ['vec4', 'camU'],
-  ['vec4', 'matter'], // the ground's matter: snow line (height, eye datum), its softness, rock slope (radians), its softness
+  ['vec4', 'matter'], // the ground's matter in the constants texture: x the index of its first constant, y its layer count
   ['vec4', 'sea'], // x: the sea's level (eye datum); yzw: the ocean's colour (display-encoded)
+  ['vec4', 'seaFeel'], // the sea's roughness and transmission
+  ['vec4', 'air'], // rgb: the colour of the air, display-encoded
   ['vec4', 'skyHorizon'], // rgb, display-encoded
   ['vec4', 'skyZenith'],
 ] as const;

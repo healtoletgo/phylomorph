@@ -52,6 +52,8 @@ Shawn: "Ignore ink for now. Leave old demos alone, but start new code from scrat
    - Orin, what one grid can't serve, said honestly: (a) **past the grid's reach** (the sea to the horizon, the world beyond its extent) the field is simply evaluated procedurally: a field is defined everywhere and a store is only where it pays; (b) **simulated tiles** need a uniform Cartesian grid for their stencils, so a tile is a store on its own local square grid. A store has a grid; there are two kinds of grid, eye and tile, and no third; (c) **flow and other vectors** are stored in world components (x, z), never (r, θ), or they turn with the bearing; (d) populations are placed by world cell, never by grid cell, so grass and rocks don't drift when the eye moves.
 5. **Plumbing:** one uniform block per drawn frame, the **frame block** (eye, view, sun, time, footprint scale, detail bias); a texture registry instead of numbered units; one list of passes. Every GL call that can fail is checked (compile, link, framebuffer status), and every error reaches the messages log.
 
+- **Learned:** past the grid's edge only cheap, additive bands may be evaluated directly; the grid reaches the mesh's end (0630afa). A pass (blur, gullies, round) holds its last row out there, and the probe checks a pass inside a pass on a cheap field of its own, since exact it costs the lattice squared per place.
+
 ## The phenomena (native kernels, ported)
 
 - **Ground:** height from the store plus the procedural tail; matter from the `matter` field.

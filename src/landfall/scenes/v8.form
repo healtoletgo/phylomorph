@@ -47,6 +47,7 @@ world {
       to = 90°
       level = seaLevel
       saddle = @N/11089.97m/748.245m
+      roundRadius = 40m
       part summit = pin { where = @NNE.06666667/8979.088m/2914.743m; radius = 2500m }
       part ridge = pin { where = @NNE.91111111/9790.285m/2372.408m; radius = 2500m }
       part easternSummit = pin { where = @NE.88888889/8361.764m/1977.06m; radius = 2500m }
