@@ -13,12 +13,15 @@ export const CELLS = 256;
 export const DX = 0.1;
 export const SIDE = CELLS * DX; // a tile's side, m
 const HZ = 60;
-const MAX_CATCH_UP = 8; // the most steps one frame catches up; the rest is dropped (and said)
+const MAX_STEPS = 2; // the most steps one frame runs, ever (the budget shrinks to 1 when frames run long); the simulation's clock slows, it never queues
+const SLOW = 1.5 / 60; // s: a frame longer than this is a frame behind
+const MAX_DT = 0.1; // s: the most real time one frame gives the simulation's clock (a hidden page resumes, it does not catch up)
 const G = 9.8;
 const SPEED = 1.0; // the band's wave speed, m/s
 const FORCE = 0.1; // the forcing a unit of stir gives the rate of change, m/s^2
 const DAMPING = 1.5; // 1/s: stirred water settles within a second or two of the stirring
-const RAPIDS = 0.8; // m/s: water running faster than this over a bed is rapids
+const RAPIDS = 0.8; // m/s: water running faster than this over a bed is stirred
+const FROUDE = 0.6; // water this fast for its depth (v / sqrt(g d)) over a bed is rapids: the scene writes no rapids form, so the stores' own numbers say where they run
 const CLUSTER = 3; // m: rapids are found in clusters this wide
 const MARGIN = 8; // m: a source within this of a tile's centre is covered by it
 
@@ -39,7 +42,8 @@ export interface Tiles {
   /** the atlas's height and rate */
   h(): WebGLTexture;
   count: number;
-  step(t: number): void;
+  /** advance by a frame of dt seconds; only tiles for which visible(x, z, radius) is true are stepped */
+  step(dt: number, visible: (x: number, z: number, r: number) => boolean): void;
   dispose(): void;
 }
 
@@ -110,7 +114,7 @@ function reader(eye: [number, number]) {
 
 type Source = { x: number; z: number };
 
-/** The sources: rapids (wet texels whose current runs over RAPIDS, one for each cluster) and the water just behind each rock standing in the river. */
+/** The sources: rapids (wet texels whose current runs over RAPIDS and whose Froude number is over FROUDE, one for each cluster) and the water just behind each rock standing in the river. */
 export function findSources(
   eye: [number, number],
   rb: Readback,
@@ -118,13 +122,13 @@ export function findSources(
   rocks: TileRock[],
 ): { rapids: Source[]; wakes: (TileRock & { vx: number; vz: number })[] } {
   const stride = NU + 1;
-  const wet = (lvl: number, h: number): boolean => h < Math.max(lvl, sea);
   const seen = new Map<string, Source>();
   for (let j = 0; j < NT; j++)
     for (let i = 1; i <= NU; i++) {
       const o = j * stride * 4 + i * 4;
       const v = Math.hypot(rb.water[o + 1] as number, rb.water[o + 2] as number);
-      if (v < RAPIDS || !wet(rb.water[o] as number, rb.ground[o] as number)) continue;
+      const d = Math.max(rb.water[o] as number, sea) - (rb.ground[o] as number);
+      if (v < RAPIDS || d <= 0 || v / Math.sqrt(G * d) < FROUDE) continue;
       const r = R0 * (Math.exp(i * DU) - 1);
       const x = eye[0] + r * Math.cos(j * DU);
       const z = eye[1] + r * Math.sin(j * DU);
@@ -331,7 +335,10 @@ export function createTiles(
   );
   let prog: Prog | undefined;
   let cur = 0;
-  let done: number | null = null;
+  let owed = 0;
+  let budget = 1;
+  let calm = 0;
+  let slow: { at: number; count: number; last?: number } | null = null;
   let frame = 0;
   return {
     table: tableTex,
@@ -346,33 +353,48 @@ export function createTiles(
       }
       if (prog) gl.deleteProgram(prog.program);
     },
-    step(t: number) {
+    step(dt: number, visible: (x: number, z: number, r: number) => boolean) {
       if (!n) return;
-      const target = Math.floor(t * HZ);
-      let run = 0;
-      if (done !== null && target >= done) {
-        const due = target - done;
-        if (due > 2 * HZ)
-          run = 0; // not looked at (a hidden page): resync, no fault
-        else {
-          run = Math.min(due, MAX_CATCH_UP);
-          if (due > run) note(`water tiles: ${due - run} steps behind were not run`);
+      // the clock: real time (a frame at most MAX_DT long) is owed as steps; at most `budget` run a frame, the budget shrinks while frames run long, and what is still owed
+      // past two frames' worth is forgotten (the simulation runs slow, it never queues more work) and said once, with when it stopped
+      owed += Math.min(Math.max(dt, 0), MAX_DT) * HZ;
+      if (dt > SLOW) {
+        budget = 1;
+        calm = 0;
+      } else if (++calm > 60) budget = MAX_STEPS;
+      const run = Math.min(Math.floor(owed), budget);
+      owed -= run;
+      if (owed > 2 * budget) {
+        owed = 0;
+        if (!slow) {
+          slow = { at: performance.now(), count: 0 };
+          note('water tiles: the simulation is behind and runs slower than real time');
         }
+        slow.count++;
+        slow.last = performance.now();
+      } else if (slow && performance.now() - (slow.last ?? slow.at) > 2000) {
+        note(
+          `water tiles: caught up (${slow.count} frames slow, over ${(((slow.last ?? slow.at) - slow.at) / 1000).toFixed(1)} s)`,
+        );
+        slow = null;
       }
-      done = target;
-      if (!run) return;
+      const shown = corners
+        .map(([ox, oz], slot) => ({ ox, oz, slot }))
+        .filter((c) => visible(c.ox + SIDE / 2, c.oz + SIDE / 2, SIDE * 0.75));
+      if (!run || !shown.length) return;
       prog = prog ?? program(gl, 'water tiles', VS, FS);
       const keep = {
         fb: gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null,
         vp: gl.getParameter(gl.VIEWPORT) as Int32Array,
         en: [gl.DEPTH_TEST, gl.BLEND, gl.CULL_FACE, gl.SCISSOR_TEST].map((c) => gl.isEnabled(c)),
+        sc: gl.getParameter(gl.SCISSOR_BOX) as Int32Array,
         prog: gl.getParameter(gl.CURRENT_PROGRAM) as WebGLProgram | null,
         vao: gl.getParameter(gl.VERTEX_ARRAY_BINDING) as WebGLVertexArrayObject | null,
       };
       gl.disable(gl.DEPTH_TEST);
       gl.disable(gl.BLEND);
       gl.disable(gl.CULL_FACE);
-      gl.disable(gl.SCISSOR_TEST);
+      gl.enable(gl.SCISSOR_TEST);
       gl.bindVertexArray(null);
       gl.useProgram(prog.program);
       gl.viewport(0, 0, px, px);
@@ -386,7 +408,12 @@ export function createTiles(
         gl.activeTexture(gl.TEXTURE1);
         gl.bindTexture(gl.TEXTURE_2D, (states[cur] as { t: WebGLTexture }).t);
         gl.uniform1f(uFrame, frame++ % 1000);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        for (const c of shown) {
+          const sx = c.slot % per;
+          const sz = Math.floor(c.slot / per);
+          gl.scissor(sx * CELLS, sz * CELLS, CELLS, CELLS);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+        }
         cur = 1 - cur;
       }
       gl.activeTexture(gl.TEXTURE0);
@@ -396,6 +423,7 @@ export function createTiles(
         if (keep.en[i]) gl.enable(c);
         else gl.disable(c);
       }
+      gl.scissor(keep.sc[0] as number, keep.sc[1] as number, keep.sc[2] as number, keep.sc[3] as number);
       gl.useProgram(keep.prog);
       gl.bindVertexArray(keep.vao);
       checkError(gl, 'stepping the water tiles');
