@@ -60,6 +60,7 @@ Build before shot. Never hand-roll Chrome or a server for a picture; use shot.
 ## Standing rules
 - Errors: nothing swallowed, nothing hidden (global CLAUDE.md, "Errors"). In a page the boundary is its messages log (Terrain: `problem()` for a failure, `note()` for a fallback, both in problems.ts); in a script, stderr and a non-zero exit. No empty catch anywhere.
 - No crossfades, no alpha soaks: transitions happen in the ink (its drops move, neck, merge, part).
+- Seamless hand-offs (Shawn, 2026-12-14): a phenomenon may change how it is drawn by scale (geometry near, shaded and animated surfaces between, colour far), but each way of drawing must itself change across its range so it looks like the distance it is drawn at, and at every hand-off distance both sides must look the same there (colour, contrast, detail, motion, light); overlap only blends two things that already match. Grass, water, rock, trees, everything. Check each hand-off by measuring narrow bands just inside and outside it, not by eye alone. A line that moves when the view zooms is usually a hard branch on the footprint.
 - Ink does the least work: dividing and gathering go to the nearest place that keeps masses right, straight, no crossing (divide.ts, verbs).
 - One number per procedural thing, a sub-stream per part; light, air and time never change shape.
 - Every property works on every kind of thing; no feature for one kind only.
