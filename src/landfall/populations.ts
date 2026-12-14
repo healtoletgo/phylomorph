@@ -258,6 +258,7 @@ const GRASS_VS = /* glsl */ `
 uniform highp sampler2D uWater;
 uniform sampler2D uShade;
 uniform sampler2D uRockCover;
+uniform sampler2D uMeadow;
 uniform float uCell, uSegs;
 layout(location = 0) in vec3 aCell;   // the cell (its world index) and how squarely the eye sees its ground (grassCells lists the cells the view's wedge holds, so none is run only to be thrown away)
 uniform vec3 uRing;    // the ring's near and far end, and a cell's blades at the most there can be: a blade's rank is (its index + its jitter) over this, the same at every zoom
@@ -303,19 +304,22 @@ void main() {
   vec3 base = vec3(xz.x, hg - 0.05, xz.y);
   vec3 pe = base - eye;
   if (hg < fr_sea.x || dot(pe, fr_camF.xyz) < -3.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-  // where the meadow stands: its field is positive, the land's matter leaves it grass (not steep, not high), it is dry of the rivers, and clear of the small rocks
-  float wl = -1e5; float up = log(1.0 + dist / R0); float th = atan(rel.y, rel.x);
-  if (up < float(NU) * DU) wl = gridRead(uWater, up, th);
-  float slope = 0.0;
+  // where the meadow stands, as the ground's shader reads it: in the store's range the meadow's cover store (its field positive, dry of the rivers, clear of the small rocks: baked once a place)
+  // times the cover the slope leaves; past it the matter alone. Within a few metres of the eye (no store there) the field, the water and the rocks are read here
+  float up = log(1.0 + dist / R0); float th = atan(rel.y, rel.x);
+  vec2 guv = vec2((up / DU + 0.5) / float(NU + 1), (th / DU + 0.5) / float(NT));
+  float above = hg - fr_sea.x;
+  bool gone;
   if (up > 0.2 && up < float(NU) * DU - 2.0 * DU) {
-    vec4 sh = texture(uShade, vec2((up / DU + 0.5) / float(NU + 1), (th / DU + 0.5) / float(NT)));
-    slope = atan(length(sh.xy)) * (1.0 - clamp(rr / (2.0 * fpx), 0.0, 1.0));   // dulled as the ground's shader dulls its normal (what the pixel's footprint dropped): the blades stand where the ground draws grass
-  }
-  float cov = grassCover(slope, hg - fr_sea.x);
-  float stones = up < float(NU) * DU ? texture(uRockCover, vec2((up / DU + 0.5) / float(NU + 1), (th / DU + 0.5) / float(NT))).w : 0.0;
-  // past the store's range the ground draws grass by its matter alone (its shader: the meadow's field is not read there), so the blades stand where it does
-  bool inStore = up < float(NU) * DU - 2.0 * DU;
-  if ((inStore && W_store(xz, 1e30) <= 0.0) || r.z > cov * 1.1 || hg < wl + RIVER_MARGIN || stones > 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    vec4 sh = texture(uShade, guv);
+    float slope = atan(length(sh.xy)) * (1.0 - clamp(rr / (2.0 * fpx), 0.0, 1.0));   // dulled as the ground's shader dulls its normal (what the pixel's footprint dropped)
+    gone = r.z > 1.1 * texture(uMeadow, guv).x * grassCover(slope, above) / max(grassCover(0.0, above), 1e-3);
+  } else if (up <= 0.2) {
+    float wl = gridRead(uWater, up, th);
+    float stones = texture(uRockCover, guv).w;
+    gone = W_store(xz, 1e30) <= 0.0 || r.z > 1.1 * grassCover(0.0, above) || hg < wl + RIVER_MARGIN || stones > 0.5;
+  } else gone = r.z > 1.1 * grassCover(0.0, above);
+  if (gone) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   int tri = k / 3, corner = k - tri * 3;
   int v = tri + (((tri & 1) == 0) ? corner : (corner == 0 ? 0 : 3 - corner));
   float row = float(v / 2), side = float(v & 1), t = row / uSegs;
