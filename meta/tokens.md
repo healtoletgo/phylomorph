@@ -274,3 +274,6 @@
 | 2026-12-13 | builder | Engine round 6 (160a866): compile.ts as staged output graph, each catalog prototype lowers its own part (landfall/lower.ts), ~60 defaulted inputs; snapshot of v8.form unchanged | 125,986 | 37 calls |
 | 2026-12-13 | orin | Round 6 review (meta/design/round6-review.md): ~40 inputs are recipe settings, reach* dead, detailReach against one LOD, STAGES a pipeline, pins depend on coastalTerrain | 52,482 | 7 calls |
 | 2026-12-13 | builder | Round 6 review fixes: recipe settings back to lower.ts constants, reach* dead inputs gone, pins owned by world, LOWERINGS keyed by prototype so catalog.ts no longer imports lower.ts, notes at silent drops; snapshot unchanged | 74,832 | ~25 calls |
+| 2026-12-13 | general | Full review, engine (rewrite or refactor): refactor hard; cut what Landfall doesn't use; frame block; stores and the footprint | 64,447 | 7 calls |
+| 2026-12-13 | general | Full review, earlier work: the person, the water vocabulary, seed heads, pulse/breath, unread prior art | 115,719 | 17 calls |
+| 2026-12-13 | orin | Full review, language and runtime (meta/design/review-language-runtime.md): two languages, the catalog as special cases, a three-form core, matter on every form | 102,880 | 21 calls |
