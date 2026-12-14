@@ -33,6 +33,7 @@ import {
 import { DU, MESH_COLS, MESH_ROWS, meshIndices, NT, NU, R0 } from './grid.ts';
 import { info, problem } from './log.ts';
 import {
+  BLADE_LIGHT,
   CELL0,
   D0,
   DMAX,
@@ -328,7 +329,7 @@ export class Spine {
       return program(this.gl, 'bake', s.vs, s.fs);
     });
     this.groundProg = this.programs.get(`ground:${l.shape}`, () => {
-      const s = shaders.ground(l, WIND + MEADOW + VOLUME);
+      const s = shaders.ground(l, WIND + MEADOW + BLADE_LIGHT + VOLUME);
       return program(this.gl, 'ground', s.vs, s.fs);
     });
     this.grassProg = this.where
