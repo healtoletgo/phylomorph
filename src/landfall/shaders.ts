@@ -3,6 +3,7 @@
 import { FIELD_PRELUDE, type Lowered } from './field.ts';
 import { FRAME_GLSL } from './gl.ts';
 import { MESH_COLS, STRIDE } from './grid.ts';
+import { WATER } from './water.ts';
 
 export const HEAD = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
@@ -159,7 +160,7 @@ out vec4 o;
 void main() {
   ivec2 ij = ivec2(gl_FragCoord.xy);
   float u = float(ij.x) * DU; float th = float(ij.y) * DU;
-  o = vec4(F_water(placeAt(u, th), gridS(u)), 0.0, 0.0, 1.0);
+  vec2 p = placeAt(u, th); o = vec4(F_water(p, gridS(u)), F_flow(p, gridS(u)), 1.0);   // the level, then the flow (world x, z)
 }`,
 });
 
@@ -209,7 +210,7 @@ void main() {
   vP = p; vH = h;
   gl_Position = fr_viewProj * vec4(p.x, h, p.y, 1.0);
 }`,
-  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${MATTER}${l.glsl}${HEIGHT}
+  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${WATER}${MATTER}${l.glsl}${HEIGHT}
 uniform highp sampler2D uWater;
 uniform sampler2D uRockCover;   // the rocks too small to draw: area density by size class (width under 25 cm, 80 cm, 2.5 m), and a mask where the grass keeps off
 in vec2 vP; in float vH; out vec4 o;
@@ -254,21 +255,31 @@ void main() {
   float fill = max(dot(n, fillDir), 0.0);
   vec3 uSkyCol = texelFetch(uAmb, ivec2(0, 0), 0).rgb, uGndCol = texelFetch(uAmb, ivec2(1, 0), 0).rgb, uHorCol = texelFetch(uAmb, ivec2(2, 0), 0).rgb;
   vec3 col = alb * (fr_light.rgb * 2.4 * sun + mix(uGndCol, uSkyCol, skyW) * 0.9 * skyAO + uHorCol * 0.45 * fill) * (0.85 + 0.25 * cav);
-  // the rivers' water: its level in the bed (the water's store), flat; the sea is below the sea's level, a river above it
-  float wl = -1e5;
-  { vec2 d = vP - fr_origin.xy; float u = log(1.0 + length(d) / R0); if (u < float(NU) * DU) wl = gridRead(uWater, u, atan(d.y, d.x)); }
+  // the one water surface: the sea at the sea's level, a river at its level in the bed (the water's store: R the level, GB the current); the water is drawn where the ground is below it
+  float wl = -1e5; vec2 wflow = vec2(0.0);
+  if (up < float(NU) * DU) {
+    float x = up / DU, y = th / DU; float fx0 = floor(x), fy0 = floor(y); float ax = x - fx0, ay = y - fy0;
+    int i0 = int(fx0), j0 = int(fy0), i1 = min(i0 + 1, NU);
+    vec4 w00 = texelFetch(uWater, ivec2(i0, ((j0 % NT) + NT) % NT), 0), w10 = texelFetch(uWater, ivec2(i1, ((j0 % NT) + NT) % NT), 0);
+    vec4 w01 = texelFetch(uWater, ivec2(i0, (((j0 + 1) % NT) + NT) % NT), 0), w11 = texelFetch(uWater, ivec2(i1, (((j0 + 1) % NT) + NT) % NT), 0);
+    vec4 wq = mix(mix(w00, w10, ax), mix(w01, w11, ax), ay);
+    wl = wq.x; wflow = wq.yz;
+  }
   bool inRiver = h0 < wl && h0 >= fr_sea.x && fr_matter.z >= 0.0;
+  float lv = inRiver ? wl : fr_sea.x;
+  vec3 rdv = normalize(to);
+  float tHit = rdv.y < -1e-4 ? clamp((lv - fr_eye.y) / rdv.y, 0.0, dist) : dist;   // where the ray meets the surface (never past the ground it is over)
+  vec2 xzw = fr_eye.xz + rdv.xz * tHit;
+  vec2 wfx = dFdx(xzw) * fr_view.y, wfy = dFdy(xzw) * fr_view.y;
   if (h0 < fr_sea.x || inRiver) {
-    vec3 v = normalize(to); vec3 up = vec3(0.0, 1.0, 0.0);
-    float fres = 0.02 + 0.98 * pow(1.0 - clamp(dot(-v, up), 0.0, 1.0), 5.0);
-    vec3 lit = vec3(1.0, 0.93, 0.80) * max(fr_sun.y, 0.0) * 0.6 + 0.4;
+    float fpw = max(tHit * fr_view.x * fr_view.y, 0.003) / max(-rdv.y, 0.02);   // the pixel's footprint on the surface's plane, along the view
+    float depth = max(lv - h0, 0.0);
     int rm = int(fr_matter.z);
     vec3 wcol = inRiver ? vec3(K(rm), K(rm + 1), K(rm + 2)) : fr_sea.yzw;       // the water's matter: the river's, or the sea's
     float wrough = inRiver ? K(rm + 3) : fr_seaFeel.x; float wtrans = inRiver ? K(rm + 4) : fr_seaFeel.y;
-    vec3 body = pow(wcol, vec3(2.2)) * lit;
-    body = mix(body, col, wtrans);                                    // the water's transmission: the share of its body that is the bed showing
-    vec3 refl = mix(reflect(v, up), up, wrough);                      // its roughness: the reflection turns toward the zenith
-    col = mix(body, pow(texture(uCube, vec3(refl.x, refl.y, -refl.z)).rgb, vec3(2.2)), fres);
+    vec3 body = pow(wcol, vec3(2.2)) * (vec3(1.0, 0.93, 0.80) * max(fr_sun.y, 0.0) * 0.6 + 0.4);
+    col = waterShade(rdv, xzw, depth, wfx, wfy, fpw, wflow, body, col, wtrans, wrough);
+    to = rdv * tHit;                                                  // the haze is the surface's, not the ground's under it
   }
   col = weathered(col, to);
   o = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);

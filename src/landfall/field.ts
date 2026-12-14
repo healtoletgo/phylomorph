@@ -1084,6 +1084,7 @@ export function lower(root: Node, inline = false, own: { name?: string; id0?: nu
   const defs: string[] = [];
   const passes: Pass[] = [];
   const waters: string[] = [];
+  const flows: string[] = [];
   let id = own.id0 ?? 0;
   // returns the GLSL expressions of a node's store part and its tail part (in `p`, `s`, `f` and `rough`)
   const go = (n: Node, path: string, whole: boolean): { store: string; tail: string } => {
@@ -1265,7 +1266,38 @@ float TW${i}(vec2 p, float s) {
   float lv, hw, dp, valley, e; T${i}(p, s, lv, hw, dp, valley, e);
   return e < valley ? lv - max(e - hw, 0.0) : -1e5;   // the level, falling by a metre a metre past the bed's edge, so the store is smooth and the water's edge is the ground's
 }`);
+      // the river's current, in world x, z (m/s): the segment's direction, head to mouth, at the speed continuity gives, v = discharge / A with A = (2/3) width depth (the round bed), the discharge
+      // Manning's at the head and gathered as the bed widens; across the bed 1 - (e/hw)^2. Past the last place the current carries on as a plane jet (the plume): v sqrt(b0/b) exp(-(e/b)^2), b = b0 + 0.2 s
+      defs.push(`vec2 TF${i}(vec2 p, float s) {
+  int n = int(K(${b + 1}));
+  float best = 1e30; int seg = 0; float tt = 0.0, raw = 0.0;
+  for (int j = 0; j + 1 < n; j++) {
+    vec2 a = vec2(${at('j', 0)}, ${at('j', 1)});
+    vec2 ab = vec2(${at('(j + 1)', 0)}, ${at('(j + 1)', 1)}) - a;
+    float r = dot(p - a, ab) / max(dot(ab, ab), 1e-6);
+    float t = clamp(r, 0.0, 1.0);
+    float d = length(p - a - ab * t);
+    if (d < best) { best = d; seg = j; tt = t; raw = r; }
+  }
+  vec2 a = vec2(${at('seg', 0)}, ${at('seg', 1)});
+  vec2 ab = vec2(${at('(seg + 1)', 0)}, ${at('(seg + 1)', 1)}) - a;
+  float L = max(length(ab), 1e-3); vec2 dir = ab / L;
+  float hw = mix(${at('seg', 2)}, ${at('(seg + 1)', 2)}, tt), dp = mix(${at('seg', 3)}, ${at('(seg + 1)', 3)}, tt);
+  float hw0 = max(${at('0', 2)}, 1e-3), d0 = max(${at('0', 3)}, 0.2);
+  vec2 h1 = vec2(${at('1', 0)}, ${at('1', 1)}) - vec2(${at('0', 0)}, ${at('0', 1)});
+  float slope = max((LV${i}(0) - LV${i}(1)) / max(length(h1), 1.0), 0.0005);
+  float Q = (2.0 / 3.0) * 2.0 * hw0 * d0 * pow(d0, 2.0 / 3.0) * sqrt(slope) / 0.04;
+  float v = min(Q * (hw / hw0) / max((2.0 / 3.0) * 2.0 * hw * dp, 1e-3), 4.0);
+  if (seg + 2 == n && raw > 1.0) {
+    vec2 rr = p - a - ab; float lat = abs(dir.x * rr.y - dir.y * rr.x);
+    float b0 = max(hw, 1e-3), b = b0 + 0.2 * (raw - 1.0) * L;
+    return dir * v * sqrt(b0 / b) * exp(-lat * lat / (b * b));
+  }
+  float valley = mix(${at('seg', 4)}, ${at('(seg + 1)', 4)}, tt);
+  return best < hw && best < valley ? dir * v * (1.0 - best * best / (hw * hw)) : vec2(0.0);
+}`);
       waters.push(`TW${i}(p, s)`);
+      flows.push(`TF${i}(p, s)`);
       return { store: `TH${i}(p, s)`, tail: kid.tail };
     }
     const b = K0 + constants.length;
@@ -1335,6 +1367,7 @@ float N${i}_tail(vec2 p, float s, float f, inout float rough) { float sum = 0.0;
 float ${name}_store(vec2 p, float s) { return ${top.store}; }
 float ${name}_tail(vec2 p, float s, float f, inout float rough) { return ${top.tail}; }
 float ${name}_water(vec2 p, float s) { return ${waters.length ? waters.reduce((m, w) => `max(${m}, ${w})`) : '-1e5'}; }
+vec2 ${name}_flow(vec2 p, float s) { return ${flows.length ? flows.reduce((m, w) => `${m} + ${w}`) : 'vec2(0.0)'}; }
 `;
   return { shape: shapeHash(root), value: valueHash(root), constants: Float32Array.from(constants), glsl, passes };
 }

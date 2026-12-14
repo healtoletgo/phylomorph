@@ -109,7 +109,7 @@ export const FRAME_FIELDS = [
   ['vec4', 'seaFeel'], // the sea's roughness and transmission
   ['vec4', 'air'], // rgb: the colour of the air, display-encoded
   ['vec4', 'light'], // rgb: the key light's colour (linear, dimmed by the cover); w: the air's extinction a metre (Terrain's uBeta)
-  ['vec4', 'weather'], // x: the cloud cover; y: the eye's height above the sea (haze's uEyeY)
+  ['vec4', 'weather'], // x: the cloud cover; y: the eye's height above the sea (haze's uEyeY); z: the wind, 0 to 1; w: the rain
   ['vec4', 'stand'], // the rocks in the constants texture: x the index of the first, y how many (twelve constants each); z, w: the meadow's blade height, lowest and highest
   ['vec4', 'meadow'], // x: the meadow's number; y, z: a tuft's width, narrowest and widest; w: the index of its `where` field's first constant
 ] as const;

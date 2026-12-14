@@ -55,6 +55,8 @@ Shawn: "Ignore ink for now. Leave old demos alone, but start new code from scrat
 - **Learned:** past the grid's edge only cheap, additive bands may be evaluated directly; the grid reaches the mesh's end (0630afa). A pass (blur, gullies, round) holds its last row out there, and the probe checks a pass inside a pass on a cheap field of its own, since exact it costs the lattice squared per place.
 - **Learned (round 4):** a pass need not be over the grid: the running minimum is a pass over the course's samples (a texel a sample, `uLevel<id>`), which reads the grid's stores by name and is baked after them. The water's surface is a store of its own (`uWater`), continuous (the level falling a metre a metre past the bed's edge) so its edge is the ground's and not a texel's; the river's matter rides in the constants after the ground's. A field that reads a course carries which levels it reads in its shape (written: no pass).
 
+- **Learned (round 6):** the water's store is RGBA32F, R the level and GB the current in world x, z, baked by `F_flow` (field.ts `TF`: Manning's discharge at the head, gathered as the bed widens, the plume past the mouth). The fragment meets the ray with the surface's plane (the sea's or the river's level), so the bands are drawn at the surface and not at the ground under it. `src/landfall/water.ts` is the bands; `waterBand` is round 7's plug. Not ported yet: the mirror of the land, the stars' and moon's images, the mesh's long-wave rise.
+
 ## The phenomena (native kernels, ported)
 
 - **Ground:** height from the store plus the procedural tail; matter from the `matter` field.

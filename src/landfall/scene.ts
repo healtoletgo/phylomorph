@@ -78,7 +78,7 @@ export class Spine {
   private readonly frame: FrameBlock;
   private readonly textures: Textures;
   private readonly sky: ReturnType<typeof createSky>;
-  private light = { dir: [0, 1, 0], sun: [1, 1, 1], beta: 0, cover: 0 };
+  private light = { dir: [0, 1, 0], sun: [1, 1, 1], beta: 0, cover: 0, wind: 0, rain: 0 };
   private readonly fbo: WebGLFramebuffer;
   private readonly mesh: { vao: WebGLVertexArrayObject; count: number };
   private readonly constants: WebGLTexture;
@@ -138,7 +138,7 @@ export class Spine {
     });
     const l = lightAt(this.sky.current);
     const air = airOf(this.sky.current);
-    this.light = { dir: l.dir, sun: l.sun, beta: air.beta, cover: air.cover };
+    this.light = { dir: l.dir, sun: l.sun, beta: air.beta, cover: air.cover, wind: air.wind, rain: air.rain };
     const fbo = gl.createFramebuffer();
     const constants = gl.createTexture();
     const vao = gl.createVertexArray();
@@ -422,7 +422,7 @@ export class Spine {
     });
     this.textures.set(
       'uWater',
-      this.bakes.get(`water:${l.value}|${eye}`, () => this.bake(water, 'water')),
+      this.bakes.get(`water:${l.value}|${eye}`, () => this.bake(water, 'water', undefined, false, true)),
     );
     const shade = this.programs.get('shade', () => {
       const sh = shaders.shade();
@@ -443,7 +443,7 @@ export class Spine {
     );
   }
   /** Bake a program to a texture: the grid's size, or `size` (a course's samples, a row); `derived`: the slope and cavity, half-float, read bilinear. */
-  private bake(p: Prog, what: string, size?: [number, number], derived = false): WebGLTexture {
+  private bake(p: Prog, what: string, size?: [number, number], derived = false, flow = false): WebGLTexture {
     const t0 = performance.now();
     const gl = this.gl;
     this.writeFrame(); // the bake reads the grid and the origin from the frame block
@@ -451,7 +451,7 @@ export class Spine {
     if (!t) throw new Error('bake: could not create the store texture');
     gl.bindTexture(gl.TEXTURE_2D, t);
     const [w, h] = size ?? [NU + 1, NT];
-    gl.texStorage2D(gl.TEXTURE_2D, 1, derived ? gl.RGBA16F : gl.R32F, w, h);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, derived ? gl.RGBA16F : flow ? gl.RGBA32F : gl.R32F, w, h); // `flow`: the water's store, level then current
     const filter = derived ? gl.LINEAR : gl.NEAREST; // the derived slope and cavity are read bilinear, the angle wrapped
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
@@ -491,7 +491,7 @@ export class Spine {
     f.set('origin', [this.eye[0], this.eye[1], this.ground, this.time]);
     f.set('sun', [...this.light.dir, 0]);
     f.set('light', [...this.light.sun, this.light.beta]);
-    f.set('weather', [this.light.cover, (eye[1] ?? 0) - (this.look?.sea ?? 0), 0, 0]);
+    f.set('weather', [this.light.cover, (eye[1] ?? 0) - (this.look?.sea ?? 0), this.light.wind, this.light.rain]);
     f.set('grid', [R0, DU, NU, NT]);
     f.set('view', [(2 * Math.tan(this.fov / 2)) / this.canvas.height, 1, Math.tan(this.fov / 2), aspect]);
     f.set('camF', [...fwd, 0]);

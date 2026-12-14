@@ -290,3 +290,4 @@
 | 2026-12-13 | builder | Landfall next: ground look port | 209,779 | 61 calls |
 | 2026-12-13 | builder | Landfall next: merge of round 4 and the look port, the sky vendored into src/landfall/sky/ | see notification | ~30 calls |
 | 2026-12-13 | builder | Landfall next round 5: grass and rocks as populations (blades by world cell and rank, rocks from the constants texture, rock coverage to the ground's roughness) | see notification | ~40 calls |
+| 2026-12-13 | builder | Landfall next round 6: the water, one surface with flow baked from the course, swell and wind waves, flow-carried ripples, foam, glints and the sky's reflection | see notification | ~30 calls |
