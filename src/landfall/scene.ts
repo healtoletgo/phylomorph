@@ -136,9 +136,7 @@ export class Spine {
       date: '2026-06-21',
       lat: 49,
     });
-    const l = lightAt(this.sky.current);
-    const air = airOf(this.sky.current);
-    this.light = { dir: l.dir, sun: l.sun, beta: air.beta, cover: air.cover };
+    this.relight();
     const fbo = gl.createFramebuffer();
     const constants = gl.createTexture();
     const vao = gl.createVertexArray();
@@ -179,6 +177,33 @@ export class Spine {
     }
     this.textures.set('uConstants', constants);
     checkError(gl, 'setting up the spine');
+  }
+
+  // ---- hooks for the page's interface (round 8): the time, the ground under a place, the eye, the sky's bodies ----
+  private relight(): void {
+    const l = lightAt(this.sky.current);
+    const air = airOf(this.sky.current);
+    this.light = { dir: l.dir, sun: l.sun, beta: air.beta, cover: air.cover };
+  }
+  /** the hour (local mean solar time), the date and the latitude: the sky is made again and the light read from it */
+  setWhen(hours: number, date: string, lat: number): void {
+    this.sky.set({ sky: { weather: { clouds: { cumulus: 0.12 }, windSpeed: 3, visibility: 300 } }, hours, date, lat });
+    this.relight();
+  }
+  /** the sun and the moon: bearing (degrees clockwise from north) and elevation (degrees) */
+  bodies(): { sun: [number, number]; moon: [number, number] } {
+    const s = this.sky.current;
+    const deg = 180 / Math.PI;
+    return { sun: [s.sunBearing, s.sunElevation * deg], moon: [s.moonBearing, s.moonElevation * deg] };
+  }
+  /** the ground's height under a place (the field's CPU body) */
+  heightAt(x: number, z: number): number {
+    if (!this.root) throw new Error('no field set');
+    return evalField(this.root, [x, z]);
+  }
+  /** where the camera is: x, y (the eye's height above the sea datum), z */
+  eyePosition(): [number, number, number] {
+    return [this.eye[0], this.ground + EYE_HEIGHT, this.eye[1]];
   }
 
   /** A new world: its look goes to the frame block (no recompile, no re-bake), its ground height is the field. */

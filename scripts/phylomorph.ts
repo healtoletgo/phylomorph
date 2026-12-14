@@ -321,6 +321,7 @@ export async function buildPhylomorph(): Promise<string[]> {
       __DIRTY__: JSON.stringify(GIT.dirty),
     },
   });
+  writeFileSync(join(nd, 'built.txt'), BUILT); // the drawer's "a new version is out" check reads it
   const nextHtml = readFileSync(join(ROOT, 'src/landfall/index.html'), 'utf8');
   if (!nextHtml.includes('<script src="main.js"></script>'))
     throw new Error('landfall/index.html has no main.js script tag to stamp');
