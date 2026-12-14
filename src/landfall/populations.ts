@@ -122,8 +122,10 @@ vec3 meadowAlbedo(vec3 base, vec2 P, vec3 rdv, float f) {
   float sl = length(slope);
   if (sl > 5.0) slope *= 5.0 / sl;                // (the canopy seen from under 11 degrees is read as from 11: the run stays within a few tile cells)
   float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-  int n = f < 0.01 ? 12 : (f < 0.06 ? 8 : 5);
-  float ds = length(slope) * Hm / float(n);
+  // the steps: 12, 8 and 5 by the pixel's size, the count itself continuous (a float, the last step cut by the jitter), so no line where the count changes
+  float nf = mix(mix(12.0, 8.0, smoothstep(0.007, 0.014, f)), 5.0, smoothstep(0.04, 0.09, f));
+  int n = int(ceil(nf));
+  float ds = length(slope) * Hm / nf;
   float fp = sqrt(f * max(ds, f));
   float lodA = clamp(log2(fp * TILE_PX / TILE_A), 0.0, 10.0), lodB = clamp(log2(fp * TILE_PX / TILE_B), 0.0, 10.0);
   float coarse = smoothstep(0.5, 2.5, 0.5 * (lodA + lodB));
@@ -137,7 +139,8 @@ vec3 meadowAlbedo(vec3 base, vec2 P, vec3 rdv, float f) {
   float T = 1.0;
   for (int i = 0; i < 12; i++) {
     if (i >= n) break;
-    float z = Hm * (1.0 - (float(i) + jit) / float(n));
+    if (float(i) + jit >= nf) break;
+    float z = Hm * (1.0 - (float(i) + jit) / nf);
     float tt = clamp(z / Hg, 0.0, 1.0);
     vec2 root = P + slope * z - bend * (Hg * lenF * (0.45 * tt + 0.55 * tt * tt));
     vec4 a = tileRead(0.0, root, TILE_A, 2.0, 0.0, lodA);
