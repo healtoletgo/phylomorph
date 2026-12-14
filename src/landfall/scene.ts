@@ -35,6 +35,7 @@ import { info, note, problem } from './log.ts';
 import {
   BLADE_LIGHT,
   CELL0,
+  type CellFacts,
   D0,
   DMAX,
   GRASS_REACH,
@@ -84,6 +85,17 @@ export function packMatter(m: Matter): number[] {
   ];
 }
 
+/** one draw of the blades: a ring's subcells that need the same slots, at in the cells' buffer, n of them */
+interface GrassDraw {
+  k: number;
+  near: number;
+  far: number;
+  before: number;
+  cut: boolean;
+  slots: number;
+  at: number;
+  n: number;
+}
 /** the parts of a frame the benchmark can leave out, to time each: the water tiles' steps, and the blades' pixels alone (their vertices still run, each blade drawn with no width) */
 export type FramePart = 'blades' | 'blade pixels' | 'rocks' | 'volume' | 'water';
 export class Spine {
@@ -122,8 +134,40 @@ export class Spine {
   private grassCellsSize = 0;
   /** the blade slots the last frame ran (vertex invocations are 3 a slot for the far blades), and the cells they stood in: the benchmark reports them */
   grassSlots = 0;
+  /** the last view's listed draws and the view they were listed for (grassKey): a still view draws them again */
+  private grassDraws: GrassDraw[] = [];
+  private grassKey = '';
   /** per direction from the eye, the steepest rise of the ground nearer than each distance (as a tangent): a far cell whose grass tops lie under it is hidden. Made once a place (the eye only turns and zooms) */
   private horizon: Float32Array | undefined;
+  /** each (sub)cell's facts for this place's eye (CellFacts), by cell size and index: made the first frame a cell is listed */
+  private readonly cells = new Map<number, Map<number, CellFacts>>();
+  private cellFacts(i: number, j: number, cell: number): CellFacts {
+    let byCell = this.cells.get(cell);
+    if (!byCell) {
+      byCell = new Map();
+      this.cells.set(cell, byCell);
+    }
+    const key = (i + 32768) * 65536 + (j + 32768);
+    const known = byCell.get(key);
+    if (known) return known;
+    // the store read back once a place (it is there before the meadow is): the height mid-cell and its fall across it, how squarely the eye sees it, and the horizon
+    const gx = (i + 0.5) * cell;
+    const gz = (j + 0.5) * cell;
+    const e = 0.5 * cell;
+    const h = this.storeHeight(gx, gz);
+    const nx = this.storeHeight(gx - e, gz) - this.storeHeight(gx + e, gz);
+    const nz = this.storeHeight(gx, gz - e) - this.storeHeight(gx, gz + e);
+    const ey = this.ground + EYE_HEIGHT;
+    const cx = gx - this.eye[0];
+    const cz = gz - this.eye[1];
+    const sine = Math.abs(
+      (cx * nx + (h - ey) * 2 * e + cz * nz) / (Math.hypot(nx, 2 * e, nz) * Math.hypot(cx, h - ey, cz)),
+    );
+    const top = h + 1 + Math.abs(nx) + Math.abs(nz);
+    const facts = { h, nx, nz, sine, hidden: this.hidden(cx, cz, Math.hypot(cx, cz), 0.75 * cell, top) };
+    byCell.set(key, facts);
+    return facts;
+  }
   grassCellCount = 0;
   private basis = { fwd: [1, 0, 0], right: [0, 0, 1], up: [0, 1, 0] };
   private readonly uniformAt = new Map<string, WebGLUniformLocation | null>();
@@ -613,6 +657,8 @@ export class Spine {
       const stores = { water: this.readBack(wat), ground: this.readBack(store) };
       this.groundStore = stores.ground;
       this.horizon = undefined; // made again for this store on the next frame with blades
+      this.cells.clear(); // and the cells' facts with it
+      this.grassKey = ''; // and the listed blades: the ground they stand on has changed
       const tiles = createTiles(
         this.gl,
         this.eye,
@@ -962,53 +1008,58 @@ export class Spine {
       const mid = 0.5 * (w[0] + w[1]);
       gl.uniform3f(this.loc(p, 'uWedge'), Math.sin(mid), -Math.cos(mid), 0.5 * (w[1] - w[0]));
     } else gl.uniform3f(this.loc(p, 'uWedge'), 0, 0, 4);
-    // the ground's height for each cell's facing: the store read back once a place (it is there before the meadow is)
-    const ground = (x: number, z: number): number => this.storeHeight(x, z);
-    // the cells of every ring, listed first so they go up in one buffer; each ring's groups (by slot count) are its draws
+    // the cells of every ring, listed first so they go up in one buffer; each ring's groups (by slot count) are its draws. The list depends only on the view (the place's eye, the camera's
+    // angles and zoom, the canvas): a still view keeps it, buffer and all (the blades' wind is the shader's), so only a moving view pays for listing
     const R = GRASS_REACH;
-    const draws: {
-      k: number;
-      near: number;
-      far: number;
-      before: number;
-      cut: boolean;
-      slots: number;
-      at: number;
-      n: number;
-    }[] = [];
-    const all: number[] = [];
-    let before = 0;
-    for (const [k, ring] of RINGS.entries()) {
-      const near = 0.8 * before;
-      if (near >= R) break;
-      const far = Math.min(ring.end, R);
-      const groups = grassCells(
-        [ex, this.ground + EYE_HEIGHT, ez],
-        ground,
-        { fwd: this.basis.fwd, up: this.basis.up, tn: Math.tan(this.fov / 2) },
-        w,
-        near,
-        far,
-        CELL0 * 2 ** k,
-        px,
-        (dx, dz, cd, r, top) => this.hidden(dx, dz, cd, r, top),
-      );
-      for (const [slots, ij] of groups) {
-        draws.push({ k, near, far, before, cut: far < ring.end, slots, at: all.length / 4, n: ij.length / 4 });
-        for (const v of ij) all.push(v);
-      }
-      before = ring.end;
-    }
+    const key = [
+      this.camera.yaw,
+      this.camera.pitch,
+      this.fov,
+      this.canvas.width,
+      this.canvas.height,
+      ex,
+      ez,
+      this.ground,
+      this.cells.size,
+    ].join(' ');
     gl.bindVertexArray(this.grassVao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.grassCells);
-    const data = new Float32Array(all);
-    if (data.byteLength > this.grassCellsSize) {
-      this.grassCellsSize = 2 * data.byteLength;
-      gl.bufferData(gl.ARRAY_BUFFER, this.grassCellsSize, gl.DYNAMIC_DRAW);
+    if (key !== this.grassKey) {
+      this.grassKey = key;
+      const draws: GrassDraw[] = [];
+      const all: number[] = [];
+      let before = 0;
+      for (const [k, ring] of RINGS.entries()) {
+        const near = 0.8 * before;
+        if (near >= R) break;
+        const far = Math.min(ring.end, R);
+        const groups = grassCells(
+          [ex, this.ground + EYE_HEIGHT, ez],
+          (i, j, cell) => this.cellFacts(i, j, cell),
+          { fwd: this.basis.fwd, up: this.basis.up, tn: Math.tan(this.fov / 2) },
+          w,
+          near,
+          far,
+          CELL0 * 2 ** k,
+          px,
+        );
+        for (const [slots, ij] of groups) {
+          draws.push({ k, near, far, before, cut: far < ring.end, slots, at: all.length / 4, n: ij.length / 4 });
+          for (const v of ij) all.push(v);
+        }
+        before = ring.end;
+      }
+      const data = new Float32Array(all);
+      if (data.byteLength > this.grassCellsSize) {
+        this.grassCellsSize = 2 * data.byteLength;
+        gl.bufferData(gl.ARRAY_BUFFER, this.grassCellsSize, gl.DYNAMIC_DRAW);
+      }
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, data);
+      this.grassDraws = draws;
+      this.grassCellCount = all.length / 4;
     }
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, data);
+    const draws = this.grassDraws;
     this.grassSlots = 0;
-    this.grassCellCount = all.length / 4;
     for (const d of draws) {
       const ring = RINGS[d.k] as { end: number; segs: number };
       const cell = CELL0 * 2 ** d.k;

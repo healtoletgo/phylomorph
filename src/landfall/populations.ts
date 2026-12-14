@@ -596,22 +596,29 @@ export const thin = (sine: number, f: number, n: number): number =>
   Math.min(facing(sine, f), (PIXEL_BLADES * Math.max(sine, 0.02)) / Math.max(n * f * f, 1e-9));
 export const SUB_M = 8; // metres: a ring's cell wider than this is listed by subcells (a power of two of them a side), each about this wide or a little more
 export const subdivisions = (cell: number): number => 2 ** Math.max(0, Math.floor(Math.log2(cell / SUB_M)));
+/** What a (sub)cell's ground is for the eye of a place: fixed while the eye only turns and zooms, so made once a place (the scene keeps them). h its height mid-cell, nx and nz
+ * the height's fall across it (x, z), sine how squarely the eye sees it, hidden whether its grass lies wholly behind nearer ground */
+export interface CellFacts {
+  h: number;
+  nx: number;
+  nz: number;
+  sine: number;
+  hidden: boolean;
+}
 export function grassCells(
   eye: readonly [number, number, number],
-  ground: (x: number, z: number) => number,
+  facts: (i: number, j: number, cell: number) => CellFacts,
   view: { fwd: readonly number[]; up: readonly number[]; tn: number },
   w: [number, number] | null,
   near: number,
   far: number,
   whole: number,
   px: number,
-  hidden: (dx: number, dz: number, cd: number, r: number, top: number) => boolean,
 ): Map<number, number[]> {
   const [ex, ey, ez] = eye;
   const S = subdivisions(whole);
   const cell = whole / S;
   const groups = new Map<number, number[]>();
-  const slack = 0.75 * cell; // a cell's half diagonal, and a little: its blades stand within it (their tuft's jitter is a centimetre)
   let x0 = ex - far;
   let x1 = ex + far;
   let z0 = ez - far;
@@ -631,53 +638,56 @@ export function grassCells(
       z1 = Math.max(z1, ez - Math.cos(a) * far);
     }
   }
-  const i0 = Math.floor((x0 - WEDGE_M) / cell) - 1;
-  const i1 = Math.floor((x1 + WEDGE_M) / cell) + 1;
-  const j0 = Math.floor((z0 - WEDGE_M) / cell) - 1;
-  const j1 = Math.floor((z1 + WEDGE_M) / cell) + 1;
-  for (let j = j0; j <= j1; j++)
-    for (let i = i0; i <= i1; i++) {
-      const cx = (i + 0.5) * cell - ex;
-      const cz = (j + 0.5) * cell - ez;
-      const cd = Math.hypot(cx, cz);
-      if (cd - slack > far || cd + slack < near) continue;
-      if (
-        w &&
-        cd > 2 * slack + 3 &&
-        Math.acos(Math.max(-1, Math.min(1, (cx * ax + cz * az) / cd))) > half + (WEDGE_M + slack) / cd
-      )
-        continue;
-      // how squarely the eye sees the cell's ground: the sine of the angle between the line of sight and the ground's plane (the store's heights across the cell)
-      const gx = (i + 0.5) * cell;
-      const gz = (j + 0.5) * cell;
-      const e = 0.5 * cell;
-      const h = ground(gx, gz);
-      const nx = ground(gx - e, gz) - ground(gx + e, gz);
-      const nz = ground(gx, gz - e) - ground(gx, gz + e);
-      const nl = Math.hypot(nx, 2 * e, nz);
-      const vl = Math.hypot(cx, h - ey, cz);
-      const sine = Math.abs((cx * nx + (h - ey) * 2 * e + cz * nz) / (nl * vl));
-      // above or below the view: the cell's ground and its grass (a blade's height, a metre at most) wholly past the bottom or top edge of the screen (the cell's own spread as slack)
-      const [fx, fy, fz] = view.fwd as [number, number, number];
-      const [ux, uy, uz] = view.up as [number, number, number];
-      const spread = 0.75 * cell + Math.abs(nx) + Math.abs(nz);
-      const ahead = (y: number): number => cx * fx + (y - ey) * fy + cz * fz;
-      const upward = (y: number): number => cx * ux + (y - ey) * uy + cz * uz;
-      if (upward(h + 1) + view.tn * ahead(h + 1) < -spread) continue;
-      if (upward(h) - view.tn * ahead(h) > spread) continue;
-      // behind nearer ground (the horizon, made once a place)
-      if (hidden(cx, cz, cd, 0.75 * cell, h + 1 + Math.abs(nx) + Math.abs(nz))) continue;
-      const dmin = Math.max(0, cd - 0.75 * cell);
-      const n = D0 * dens(dmin) * share(dmin, px);
-      const want = Math.max(1, Math.ceil(n * thin(sine, dmin * px, n) * cell * cell));
-      const slots = 2 ** Math.ceil(Math.log2(want));
-      // the subcell (i, j) of the ring's cell (pi, pj): its number among the cell's S x S, which its tufts' numbers fall in (GRASS_VS)
-      const pi = Math.floor(i / S);
-      const pj = Math.floor(j / S);
-      const sub = i - pi * S + S * (j - pj * S);
-      const g = groups.get(slots);
-      if (g) g.push(pi, pj, sub, sine);
-      else groups.set(slots, [pi, pj, sub, sine]);
+  // in the ring and the view's wedge, for a square of side size centred (cx, cz) from the eye (its half diagonal, and a little, as slack: its blades stand within it)
+  const inside = (cx: number, cz: number, cd: number, size: number): boolean => {
+    const slack = 0.75 * size;
+    if (cd - slack > far || cd + slack < near) return false;
+    return !(
+      w &&
+      cd > 2 * slack + 3 &&
+      Math.acos(Math.max(-1, Math.min(1, (cx * ax + cz * az) / cd))) > half + (WEDGE_M + slack) / cd
+    );
+  };
+  const [fx, fy, fz] = view.fwd as [number, number, number];
+  const [ux, uy, uz] = view.up as [number, number, number];
+  // the ring's own cells first, then (a cell wider than SUB_M) the subcells of those that pass
+  const pi0 = Math.floor((x0 - WEDGE_M) / whole) - 1;
+  const pi1 = Math.floor((x1 + WEDGE_M) / whole) + 1;
+  const pj0 = Math.floor((z0 - WEDGE_M) / whole) - 1;
+  const pj1 = Math.floor((z1 + WEDGE_M) / whole) + 1;
+  for (let pj = pj0; pj <= pj1; pj++)
+    for (let pi = pi0; pi <= pi1; pi++) {
+      if (S > 1) {
+        const px0 = (pi + 0.5) * whole - ex;
+        const pz0 = (pj + 0.5) * whole - ez;
+        if (!inside(px0, pz0, Math.hypot(px0, pz0), whole)) continue;
+      }
+      for (let sj = 0; sj < S; sj++)
+        for (let si = 0; si < S; si++) {
+          const i = pi * S + si;
+          const j = pj * S + sj;
+          const cx = (i + 0.5) * cell - ex;
+          const cz = (j + 0.5) * cell - ez;
+          const cd = Math.hypot(cx, cz);
+          if (!inside(cx, cz, cd, cell)) continue;
+          const c = facts(i, j, cell);
+          if (c.hidden) continue;
+          // above or below the view: the cell's ground and its grass (a blade's height, a metre at most) wholly past the bottom or top edge of the screen (the cell's own spread as slack)
+          const spread = 0.75 * cell + Math.abs(c.nx) + Math.abs(c.nz);
+          const ahead = (y: number): number => cx * fx + (y - ey) * fy + cz * fz;
+          const upward = (y: number): number => cx * ux + (y - ey) * uy + cz * uz;
+          if (upward(c.h + 1) + view.tn * ahead(c.h + 1) < -spread) continue;
+          if (upward(c.h) - view.tn * ahead(c.h) > spread) continue;
+          const dmin = Math.max(0, cd - 0.75 * cell);
+          const n = D0 * dens(dmin) * share(dmin, px);
+          const want = Math.max(1, Math.ceil(n * thin(c.sine, dmin * px, n) * cell * cell));
+          const slots = 2 ** Math.ceil(Math.log2(want));
+          // the subcell's number among the cell's S x S, which its tufts' numbers fall in (GRASS_VS)
+          const sub = si + S * sj;
+          const g = groups.get(slots);
+          if (g) g.push(pi, pj, sub, c.sine);
+          else groups.set(slots, [pi, pj, sub, c.sine]);
+        }
     }
   return groups;
 }
