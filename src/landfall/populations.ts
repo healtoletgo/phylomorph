@@ -35,7 +35,7 @@ export const MEADOW = /* glsl */ `
 float meadowGrain(vec2 xz) { return mdN(xz * 0.35); }
 const vec3 MD_BASE = vec3(0.034, 0.064, 0.011), MD_TIP = vec3(0.15, 0.22, 0.038);   // linear, before the light: the reference's meadow (its mean about 0.14, 0.18, 0.035 as lit)
 vec3 meadowBladeCol(float tm) { return mix(MD_BASE, MD_TIP, tm); }
-float grassDensity(float d) { return 1.0 + 2.2 * (1.0 - smoothstep(2.5, 8.0, d)); }
+float grassDensity(float d) { return 3.2; }   // the foreground's density to the reach: the midground is as dense as what is underfoot
 const float BLADE_PX = 6.0;       // a blade is lost when its length spans this many pixels, whole at twice that
 const float PX_REF = 0.00104;     // radians a pixel spans at a 50 degree view on 900 pixels: where the thinning began (6 m) and its scale (5 m) were measured
 float meadowCount(float d, float px) { float f = d * px; return 1.0 / (1.0 + max(0.0, f - 6.0 * PX_REF) / (5.0 * PX_REF)); }
@@ -61,8 +61,8 @@ vec3 bladeShade(vec3 alb, float t, vec3 n, vec3 v) {
 // each is read through the world cell it stands in (a cell's own turn and offset, the cell's border wobbled by noise) and the world's own noise thins, raises and tints them, so the repeat never shows.
 export const TILE_PX = 1024;
 export const TILES = [
-  { size: 1.7, cells: 12, tufts: 2, seed: 0 },
-  { size: 2.9, cells: 16, tufts: 3, seed: 41 },
+  { size: 1.7, cells: 12, tufts: 4, seed: 0 },
+  { size: 2.9, cells: 16, tufts: 5, seed: 41 },
 ] as const;
 export const tileProgram = () => ({
   vs: `${HEAD}${FULL}\nvoid main() { gl_Position = fullscreen(); }`,
@@ -126,6 +126,17 @@ vec4 tileRead(float layer, vec2 xz, float size, float cell, float seed, float lo
   float c = cos(a), s = sin(a);
   return textureLod(uTiles, vec3((vec2(c * xz.x - s * xz.y, s * xz.x + c * xz.y) + off) / size, layer), lod);
 }
+// the same read with the pixel's footprint given as two axes on the ground (metres): a long one along the ray's run, a short one across it. The tile's mips are anisotropically filtered, so a thin upright blade
+// stays a stroke along the run and does not blur into the mean (the mip follows the short axis)
+vec4 tileGrad(float layer, vec2 xz, float size, float cell, float seed, vec2 ax, vec2 ay) {
+  vec2 w = vec2(mdN(xz * 0.31 + seed), mdN(xz * 0.31 + seed + 7.7)) - 0.5;
+  vec2 id = floor(xz / cell + 0.6 * w);
+  float a = 6.2831853 * mdH(id * 1.31 + seed);
+  vec2 off = vec2(mdH(id + seed + 3.1), mdH(id.yx * 1.7 + seed + 9.7)) * size;
+  float c = cos(a), s = sin(a);
+  mat2 R = mat2(c, s, -s, c) / size;
+  return textureGrad(uTiles, vec3((vec2(c * xz.x - s * xz.y, s * xz.x + c * xz.y) + off) / size, layer), R * ax, R * ay);
+}
 // the meadow's albedo seen by the ray rdv (eye to ground) arriving at the ground point P, a pixel f metres across: stepped down through the canopy from its top, each step the tile read at the
 // ray's place (less the wind's bend at that height), at the mip its footprint (across: f, along the ray: the step's run) asks for, its coverage the step's chance to stop the ray
 // Returns the blades' own lit colour (bladeShade at each hit, premultiplied by its coverage) and in .a what the ray leaves for the ground beneath; clumpK (mean one) scales the whole.
@@ -144,9 +155,11 @@ vec4 meadowVolume(vec2 P, vec3 rdv, float f, out float clumpK) {
   float nf = mix(mix(12.0, 8.0, smoothstep(0.007, 0.014, f)), 5.0, smoothstep(0.04, 0.09, f));
   int n = int(ceil(nf));
   float ds = length(slope) * Hm / nf;
-  float fp = sqrt(f * max(ds, f));
+  float fp = 1.5 * f;   // what blurs a blade into the mean is the pixel across the view; the run along the ray is read as a stroke (tileGrad)
   float lodA = clamp(log2(fp * TILE_PX / TILE_A), 0.0, 10.0), lodB = clamp(log2(fp * TILE_PX / TILE_B), 0.0, 10.0);
   float coarse = smoothstep(0.5, 2.5, 0.5 * (lodA + lodB));
+  vec2 sd = slope / max(length(slope), 1e-4);
+  vec2 axRun = sd * max(ds, f), axAcross = vec2(-sd.y, sd.x) * f;
   // the world's own variation at 3 to 15 m: blade height, clump density, tone
   float hs = 0.75 + 0.5 * (0.6 * mdN(P * 0.12 + 11.0) + 0.4 * mdN(P * 0.3 + 5.0));
   float dw = 0.5 + 0.7 * (0.6 * mdN(P * 0.2 + 31.0) + 0.4 * mdN(P * 0.08 + 13.0));
@@ -161,8 +174,8 @@ vec4 meadowVolume(vec2 P, vec3 rdv, float f, out float clumpK) {
     float z = Hm * (1.0 - (float(i) + jit) / nf);
     float tt = clamp(z / Hg, 0.0, 1.0);
     vec2 root = P + slope * z - bend * (Hg * lenF * (0.45 * tt + 0.55 * tt * tt));
-    vec4 a = tileRead(0.0, root, TILE_A, 2.0, 0.0, lodA);
-    vec4 b = tileRead(1.0, root, TILE_B, 3.3, 41.0, lodB);
+    vec4 a = tileGrad(0.0, root, TILE_A, 2.0, 0.0, axRun, axAcross);
+    vec4 b = tileGrad(1.0, root, TILE_B, 3.3, 41.0, axRun, axAcross);
     float c = a.w + b.w - a.w * b.w;
     if (c < 0.003) continue;
     vec3 q = mix(b.xyz / max(b.w, 1e-3), a.xyz / max(a.w, 1e-3), a.w / (a.w + b.w + 1e-5));   // height fraction, number, radius
@@ -290,7 +303,6 @@ void main() {
   float foot = uSegs > 2.5 ? 0.3 : (uSegs > 1.5 ? 0.6 : 1.0);
   float taperW = v == 2 * int(uSegs) ? 0.0 : (t < 0.1 ? mix(foot, 1.0, t / 0.1) : 1.0 - 0.92 * (t - 0.1) / 0.9);
   float W = 0.011 * (0.7 + 0.6 * s.w) / max(share, 1e-3);   // thin and wiry, as the volume's blades
-  W = min(W, 1.5 * pxm + 0.03 * (1.0 - smoothstep(4.0, 16.0, dist)));
   W = min(max(W, pxm), H / mix(15.0, 6.0, smoothstep(3.0, 12.0, dist))) * taperW;
   W *= seen * clamp((keep - rank) / (GROW * keep), 0.0, 1.0) / (1.0 - 0.5 * GROW);
   float a = 6.2831853 * s.x;
@@ -531,11 +543,7 @@ export const D0 = 195; // blades a square metre at the first density (5 a cell o
 export const DMAX = 3.2; // the most grassDensity makes of it: a blade's rank is over a cell's blades at this density
 export const PX_REF = 0.00104;
 export const BLADE_PX = 6;
-const smooth = (a: number, b: number, x: number) => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
-export const dens = (d: number): number => 1 + 2.2 * (1 - smooth(2.5, 8, d));
+export const dens = (_d: number): number => 3.2;
 export const share = (d: number, px: number): number => {
   const f = d * px;
   return 1 / (1 + Math.max(0, f - 6 * PX_REF) / (5 * PX_REF));

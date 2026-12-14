@@ -31,7 +31,7 @@ import {
   Textures,
 } from './gl.ts';
 import { DU, MESH_COLS, MESH_ROWS, meshIndices, NT, NU, R0 } from './grid.ts';
-import { info, problem } from './log.ts';
+import { info, note, problem } from './log.ts';
 import {
   BLADE_LIGHT,
   CELL0,
@@ -664,6 +664,17 @@ export class Spine {
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, tx);
       gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
       gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
+      if (aniso)
+        gl.texParameterf(
+          gl.TEXTURE_2D_ARRAY,
+          aniso.TEXTURE_MAX_ANISOTROPY_EXT,
+          Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) as number),
+        );
+      else
+        note(
+          'no anisotropic filtering (EXT_texture_filter_anisotropic): the far meadow reads blurrier, its blades lose their strokes',
+        );
       checkError(gl, 'blade tile mips');
       const ms = performance.now() - t0;
       info(`baked blade tiles: ${ms.toFixed(0)} ms`);
