@@ -436,6 +436,15 @@ async function smokePage(name: string): Promise<Result> {
     reported = log.length;
   };
   await messages().catch((e) => fail(`reading the page's messages: ${e}`));
+  if (base.startsWith('landfall/next/')) {
+    // the CPU body and the GLSL body of the field agree (the design: a rock placed on the CPU must not float over the GPU's ground)
+    const r = (await evaluate('JSON.stringify(window.__next.probe())').catch((e) =>
+      fail(`the field probe: ${e}`),
+    )) as string;
+    const p = JSON.parse(r) as { n: number; maxDiff: number; worst: string } | null;
+    if (!p) fail('the field probe returned nothing');
+    else if (!(p.maxDiff < 0.01)) fail(`the CPU and GPU fields differ by ${p.maxDiff} m ${p.worst}`);
+  }
 
   // blank canvases: a picture of each big canvas in view, its pixels judged
   step = 'canvas';

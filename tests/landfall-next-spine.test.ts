@@ -27,9 +27,20 @@ test('changing a constant keeps the shape hash and changes the value hash and th
   assert.equal(lower(a).glsl, lower(b).glsl); // one program serves both
   assert.notDeepEqual(lower(a).constants, lower(b).constants);
 });
-test('adding a node changes the shape', () => {
+test('adding a term of a native already there changes the value and not the shape (a pin is data)', () => {
   const more = add(ground(60, 900), cone({ x: 0, z: 0, height: 1, radius: 1 }));
-  assert.notEqual(shapeHash(ground(60, 900)), shapeHash(more));
+  assert.equal(shapeHash(ground(60, 900)), shapeHash(more));
+  assert.notEqual(valueHash(ground(60, 900)), valueHash(more));
+  assert.equal(lower(more).glsl, lower(ground(60, 900)).glsl);
+  assert.equal(lower(more).constants.length, lower(ground(60, 900)).constants.length + 4);
+});
+test('a field of another native is a new shape', () => {
+  assert.notEqual(shapeHash(ground(60, 900)), shapeHash(cone({ x: 0, z: 0, height: 1, radius: 1 })));
+});
+test('the sum is packed: terms add in any order and nested sums flatten', () => {
+  const c = (x: number) => cone({ x, z: 0, height: 10, radius: 100 });
+  assert.equal(evalField(add(c(0), add(c(50), c(90))), [40, 0]), evalField(add(c(90), c(50), c(0)), [40, 0]));
+  assert.equal(shapeHash(add(c(0), c(1))), shapeHash(c(2)));
 });
 test('the program cache hits and the bake cache misses when a constant changes', () => {
   const programs = new Cache<string>('programs', 8, () => {});
@@ -70,8 +81,8 @@ test('invalid arguments are errors by name', () => {
 });
 test('lowering reads every constant once, in order, through K(i)', () => {
   const l = lower(ground(60, 900));
-  assert.equal(l.constants.length, 8);
-  assert.deepEqual([...l.constants.slice(0, 4)], [5000, 60, 12, 3]);
+  assert.equal(l.constants.length, 10); // each native: its term count, then its terms
+  assert.deepEqual([...l.constants.slice(0, 5)], [1, 5000, 60, 12, 3]);
   assert.match(l.glsl, /float F_store\(vec2 p, float s\)/);
   assert.match(l.glsl, /float F_tail\(vec2 p, float s, float f, inout float rough\)/);
 });

@@ -1,5 +1,9 @@
 // Fields: functions of a place (x, z) to a Length, as a DAG built in TypeScript (round 1 of meta/design/landfall-next.md).
-// Three natives: `noise`, `cone`, `add`. Each native DECLARES what the design says a native declares (its arguments, which are
+// Three natives: `noise`, `cone`, `add`. The sum is VARIADIC and PACKED: `add` merges every term of one native into one node whose
+// constants are a flat list of its terms (arity numbers each), so the shape hash does not see how many terms there are. A GLSL loop
+// reads the count from the constants texture. This is why adding a pin (a cone) re-bakes and does not recompile in round 3 (the
+// simplest way to get there: no list-typed constants, no second hash; the cost is that the sum's order is by kind, not as written,
+// which is harmless because `add` is commutative). A term of another native adds a node and a new shape, as it should. Each native DECLARES what the design says a native declares (its arguments, which are
 // uniform, that it is pointwise, whether it has bands, its CPU body and its GLSL body), so lowering reads declarations and never syntax.
 // Pure (no DOM, no GL): the node tests import it.
 //
@@ -24,10 +28,11 @@ export interface Native {
   readonly out: Type;
   readonly pass: boolean; // false: pointwise, inlines into the fragment; true: reads neighbours (none yet)
   readonly bands: boolean; // octave k -> a contribution, so the store/tail split applies
-  readonly cpu: (place: readonly [number, number], k: readonly number[], kids: readonly number[]) => number;
+  readonly cpu: (place: readonly [number, number], k: readonly number[], kids: readonly number[]) => number; // k: every term, packed
 }
 export interface Node {
   readonly kind: 'noise' | 'cone' | 'add';
+  /** the constants: for a native, its terms end to end, `arity` numbers each (a packed sum); empty for add */
   readonly k: readonly number[];
   readonly kids: readonly Node[];
 }
@@ -72,11 +77,14 @@ export const natives: Record<Node['kind'], Native> = {
     out: 'Length',
     pass: false,
     bands: true,
-    cpu: ([x, z], [scale, amp, octaves, seed]) => {
+    cpu: ([x, z], k) => {
       let sum = 0;
-      for (let k = 0; k < (octaves as number); k++) {
-        const lambda = (scale as number) / 2 ** k;
-        sum += (amp as number) * GAIN ** k * band(x / lambda, z / lambda, ((seed as number) * 64 + k) >>> 0);
+      for (let t = 0; t < k.length; t += 4) {
+        const [scale, amp, octaves, seed] = k.slice(t, t + 4) as [number, number, number, number];
+        for (let o = 0; o < octaves; o++) {
+          const lambda = scale / 2 ** o;
+          sum += amp * GAIN ** o * band(x / lambda, z / lambda, (seed * 64 + o) >>> 0);
+        }
       }
       return sum;
     },
@@ -92,8 +100,14 @@ export const natives: Record<Node['kind'], Native> = {
     out: 'Length',
     pass: false,
     bands: false,
-    cpu: ([x, z], [cx, cz, height, radius]) =>
-      (height as number) * Math.max(0, 1 - Math.hypot(x - (cx as number), z - (cz as number)) / (radius as number)),
+    cpu: ([x, z], k) => {
+      let sum = 0;
+      for (let t = 0; t < k.length; t += 4) {
+        const [cx, cz, height, radius] = k.slice(t, t + 4) as [number, number, number, number];
+        sum += height * Math.max(0, 1 - Math.hypot(x - cx, z - cz) / radius);
+      }
+      return sum;
+    },
   },
   add: {
     name: 'add',
@@ -109,7 +123,8 @@ export const natives: Record<Node['kind'], Native> = {
 function make(kind: Node['kind'], k: number[], kids: Node[]): Node {
   const n = natives[kind];
   const uniforms = n.args.filter((a) => a.role === 'uniform').length;
-  if (k.length !== uniforms) throw new FieldError(`${n.name}: expects ${uniforms} constants, got ${k.length}`);
+  if (kind === 'add' ? k.length !== 0 : k.length === 0 || k.length % uniforms !== 0)
+    throw new FieldError(`${n.name}: expects a multiple of ${uniforms} constants, got ${k.length}`);
   for (const [i, v] of k.entries())
     if (!Number.isFinite(v))
       throw new FieldError(`${n.name}: argument "${n.args[i]?.name}" is not a finite number (${v})`);
@@ -126,7 +141,17 @@ export const cone = (a: { x: number; z: number; height: number; radius: number }
   if (!(a.radius > 0)) throw new FieldError(`cone: radius must be positive, got ${a.radius}`);
   return make('cone', [a.x, a.z, a.height, a.radius], []);
 };
-export const add = (...terms: Node[]): Node => make('add', [], terms);
+/** The sum of any number of fields: nested sums are flattened and the terms of one native are packed into one node (see the header). */
+export const add = (...terms: Node[]): Node => {
+  const flat = terms.flatMap((t) => (t.kind === 'add' ? t.kids : [t]));
+  const packed = (Object.keys(natives) as Node['kind'][])
+    .filter((kind) => kind !== 'add')
+    .map((kind) => ({ kind, k: flat.filter((t) => t.kind === kind).flatMap((t) => t.k) }))
+    .filter((g) => g.k.length > 0)
+    .map((g) => make(g.kind, g.k, []));
+  if (packed.length === 1) return packed[0] as Node;
+  return make('add', [], packed);
+};
 
 // ---- hashes ----
 export function cyrb53(s: string): string {
@@ -214,17 +239,24 @@ export function lower(root: Node): Lowered {
       return { store: parts.map((p) => p.store).join(' + '), tail: parts.map((p) => p.tail).join(' + ') };
     }
     const b = constants.length;
-    constants.push(...n.k);
+    constants.push(n.k.length / 4, ...n.k); // the term count first: the loop reads it, so a new term is data
     if (n.kind === 'cone') {
-      defs.push(
-        `float C${i}(vec2 p) { return K(${b + 2}) * max(0.0, 1.0 - length(p - vec2(K(${b}), K(${b + 1}))) / K(${b + 3})); }`,
-      );
+      defs.push(`float C${i}(vec2 p) {
+  float sum = 0.0;
+  for (int j = 0, n = int(K(${b})); j < n; j++) {
+    int o = ${b + 1} + 4 * j;
+    sum += K(o + 2) * max(0.0, 1.0 - length(p - vec2(K(o), K(o + 1))) / K(o + 3));
+  }
+  return sum;
+}`);
       return { store: `C${i}(p)`, tail: '0.0' };
     }
     // noise: banded, in additive position (only `add` is above it)
     defs.push(`
 void N${i}(vec2 p, float s, float f, bool storePart, inout float rough, inout float sum) {
-  float scale = K(${b}); float amp = K(${b + 1}); int oct = int(K(${b + 2})); uint seed = uint(K(${b + 3}));
+  for (int j = 0, nt = int(K(${b})); j < nt; j++) {
+  int o = ${b + 1} + 4 * j;
+  float scale = K(o); float amp = K(o + 1); int oct = int(K(o + 2)); uint seed = uint(K(o + 3));
   int lo = 0; int hi = oct - 1;
   if (storePart) { hi = min(oct - 1, int(floor(max(log2(scale / (2.0 * s)), -1.0)))); }
   else {
@@ -239,6 +271,7 @@ void N${i}(vec2 p, float s, float f, bool storePart, inout float rough, inout fl
     float wt = storePart ? ws : (1.0 - ws) * clamp(lambda / f - 1.0, 0.0, 1.0);
     if (!storePart) rough += a * (1.0 - ws) * (1.0 - clamp(lambda / f - 1.0, 0.0, 1.0));
     if (wt > 0.0) sum += a * wt * band(p / lambda, seed * 64u + uint(k));
+  }
   }
 }
 float N${i}_store(vec2 p, float s) { float sum = 0.0; float r = 0.0; N${i}(p, s, 1.0, true, r, sum); return sum; }

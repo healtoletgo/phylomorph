@@ -110,6 +110,56 @@ export class Spine {
     };
   }
 
+  /** CPU against GPU: the field at 16 fixed places, evaluated by the CPU body and by the lowered GLSL, read back. The page hook and the smoke. */
+  probe(): { n: number; maxDiff: number; worst: string } {
+    const gl = this.gl;
+    const l = this.lowered;
+    const root = this.root;
+    if (!l || !root) throw new Error('probe: no field set');
+    const prog = this.programs.get(`probe:${l.shape}`, () => {
+      const s = shaders.probe(l);
+      return program(gl, 'probe', s.vs, s.fs);
+    });
+    const places = Array.from({ length: 16 }, (_, i): [number, number] => [
+      ((i * 2654435761) % 16001) - 8000,
+      ((i * 40503 + 977) % 16001) - 8000,
+    ]);
+    // the places that matter most: the cones' peaks and the origin
+    places[0] = [7000, -1500];
+    places[1] = [0, 0];
+    const t = gl.createTexture();
+    if (!t) throw new Error('probe: could not create a texture');
+    try {
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, 16, 1);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      checkFramebuffer(gl, 'probe');
+      gl.viewport(0, 0, 16, 1);
+      gl.disable(gl.DEPTH_TEST);
+      this.textures.use(prog);
+      gl.uniform2fv(gl.getUniformLocation(prog.program, 'uP'), places.flat());
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      const out = new Float32Array(64);
+      gl.readPixels(0, 0, 16, 1, gl.RGBA, gl.FLOAT, out);
+      checkError(gl, 'probe');
+      let maxDiff = 0;
+      let worst = '';
+      places.forEach((p, i) => {
+        const cpu = evalField(root, p);
+        const d = Math.abs(cpu - (out[i * 4] as number));
+        if (d > maxDiff || Number.isNaN(d)) {
+          maxDiff = Number.isNaN(d) ? Number.POSITIVE_INFINITY : d;
+          worst = `at (${p.join(', ')}) cpu ${cpu} gpu ${out[i * 4]}`;
+        }
+      });
+      return { n: places.length, maxDiff, worst };
+    } finally {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.deleteTexture(t);
+    }
+  }
+
   private uploadConstants(k: Float32Array): void {
     const gl = this.gl;
     const h = Math.max(1, Math.ceil(k.length / CONST_W));

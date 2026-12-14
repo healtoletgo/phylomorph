@@ -2,6 +2,7 @@
 // Every failure goes to the messages log (log.ts), and an error opens the panel.
 import { messages, onMessage, problem, report, setReady } from './log.ts';
 import { Spine } from './scene.ts';
+import source from './scenes/round2.form';
 import { defaults, type Settings, world } from './world.ts';
 
 declare global {
@@ -11,6 +12,7 @@ declare global {
       set(key: keyof Settings, value: number): void;
       counts(): ReturnType<Spine['counts']>;
       draw(): void;
+      probe(): ReturnType<Spine['probe']>;
     };
   }
 }
@@ -54,15 +56,16 @@ function boot(): void {
   const deg = (k: string, d: number) => ((Number(hash.get(k) ?? d) || 0) * Math.PI) / 180;
   spine.camera.yaw = deg('yaw', 0);
   spine.camera.pitch = deg('pitch', 1);
-  spine.setField(world(settings));
+  spine.setField(world(source, settings));
   window.__next = {
     settings,
     set(key, value) {
       settings[key] = value;
-      spine.setField(world(settings));
+      spine.setField(world(source, settings));
     },
     counts: () => spine.counts(),
     draw: () => spine.draw(),
+    probe: () => spine.probe(),
   };
   // turning: drag
   canvas.addEventListener('pointermove', (e) => {

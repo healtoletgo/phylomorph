@@ -307,6 +307,7 @@ export async function buildPhylomorph(): Promise<string[]> {
   await build({
     entryPoints: [join(ROOT, 'src/landfall/main.ts')],
     bundle: true,
+    loader: { '.form': 'text' },
     outfile: join(nd, 'main.js'),
     format: 'iife',
     target: 'es2022',

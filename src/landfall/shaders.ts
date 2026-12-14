@@ -51,6 +51,15 @@ void main() {
 }`,
 });
 
+/** The probe: the whole field (every band: the store part at a texel far below the shortest wavelength) at 16 places, one per pixel. */
+export const probe = (l: Lowered) => ({
+  vs: `${HEAD}${FULL}\nvoid main() { gl_Position = fullscreen(); }`,
+  fs: `${HEAD}${FIELD_PRELUDE}${l.glsl}
+uniform vec2 uP[16];
+out vec4 o;
+void main() { o = vec4(F_store(uP[int(gl_FragCoord.x)], 0.001), 0.0, 0.0, 1.0); }`,
+});
+
 export const sky = {
   vs: `${HEAD}out vec2 vNdc;\n${FULL}\nvoid main() { gl_Position = fullscreen(); vNdc = gl_Position.xy; }`,
   fs: `${HEAD}${SKY}in vec2 vNdc; out vec4 o;
