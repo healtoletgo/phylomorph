@@ -31,13 +31,10 @@ vec2 meadowBend(vec2 xz) { return windDir(xz) * (uWind * (0.2 + 1.2 * windGust(x
 `;
 
 export const MEADOW = /* glsl */ `
-// the straw patches (x lush, y dry) and the blades' colours, as meadow.glsl has them; the blades' height is no patch's (it is the blade's own number)
-vec2 meadowPatch(vec2 xz) { return vec2(smoothstep(0.3, 0.7, mdN(xz * 0.031)), smoothstep(0.76, 0.92, mdN(xz * 0.0113 + 7.3))); }
+// the patches (x lush) and the blades' colours; the reference meadow has no dry patches, so the colour takes none; the blades' height is no patch's (it is the blade's own number)
 float meadowGrain(vec2 xz) { return mdN(xz * 0.35); }
 const vec3 MD_BASE = vec3(0.034, 0.064, 0.011), MD_TIP = vec3(0.15, 0.22, 0.038);   // linear, before the light: the reference's meadow (its mean about 0.14, 0.18, 0.035 as lit)
-vec3 meadowBladeCol(float tm, float dry) {
-  return mix(mix(MD_BASE, MD_TIP, tm), mix(MD_BASE * vec3(2.0, 1.4, 1.7), MD_TIP * vec3(2.0, 1.15, 1.7), tm), 0.08 * dry);
-}
+vec3 meadowBladeCol(float tm) { return mix(MD_BASE, MD_TIP, tm); }
 float grassDensity(float d) { return 1.0 + 2.2 * (1.0 - smoothstep(2.5, 8.0, d)); }
 const float BLADE_PX = 6.0;       // a blade is lost when its length spans this many pixels, whole at twice that
 const float PX_REF = 0.00104;     // radians a pixel spans at a 50 degree view on 900 pixels: where the thinning began (6 m) and its scale (5 m) were measured
@@ -72,8 +69,10 @@ float windGustLod(vec2 xz, float fp) {
 float meadowStrokes(vec2 xz, float f, float hE) {
   vec2 rel = xz - fr_eye.xz;
   float d = max(length(rel), 0.5);
-  vec2 fwd = normalize(fr_camF.xz + 1e-5), right = vec2(-fwd.y, fwd.x);
-  float u = dot(rel, right);
+  // the eye's own polar frame (no camera yaw in it): across = angle round the eye times distance, along = log distance, so the line of sight is the radial direction
+  // (the seam where the angle wraps, behind the eye's -x side, only cuts the strokes that cross it)
+  float u = atan(rel.y, rel.x) * d;
+  vec2 right = vec2(-rel.y, rel.x) / d;
   float gust = windGustLod(xz, f);
   float swell = windSwell(xz, f);
   vec2 wd0 = windDir(xz);
@@ -191,7 +190,6 @@ void main() {
   int tri = k / 3, corner = k - tri * 3;
   int v = tri + (((tri & 1) == 0) ? corner : (corner == 0 ? 0 : 3 - corner));
   float row = float(v / 2), side = float(v & 1), t = row / uSegs;
-  vec2 pat = meadowPatch(xz);
   float H = mix(fr_stand.z, fr_stand.w, s.y);   // its height is its own number, never its rank or its distance
   float seen = bladeSeen(H, dist, px);
   if (seen <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
@@ -224,7 +222,7 @@ void main() {
   vN = normalize(mix(vec3(0.0, 1.0, 0.0), n, 0.4));
   float tone = (0.75 + 0.45 * fract(r.w * 61.7 + s.x)) * (0.8 + 0.4 * meadowGrain(xz));
   float tm = mix(0.33, t * t, smoothstep(0.0, 1.0, share));
-  vCol = meadowBladeCol(tm, pat.y) * tone;
+  vCol = meadowBladeCol(tm) * tone;
   vT = t;
   vP = q;
   gl_Position = fr_viewProj * vec4(p, 1.0);
