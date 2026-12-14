@@ -33,13 +33,26 @@ vec2 meadowBend(vec2 xz) { return windDir(xz) * (uWind * (0.2 + 1.2 * windGust(x
 export const MEADOW = /* glsl */ `
 // the patches (x lush) and the blades' colours; the reference meadow has no dry patches, so the colour takes none; the blades' height is no patch's (it is the blade's own number)
 float meadowGrain(vec2 xz) { return mdN(xz * 0.35); }
-const vec3 MD_BASE = vec3(0.034, 0.064, 0.011), MD_TIP = vec3(0.15, 0.22, 0.038);   // linear, before the light: the reference's meadow (its mean about 0.14, 0.18, 0.035 as lit)
+const vec3 MD_BASE = vec3(0.044, 0.083, 0.014), MD_TIP = vec3(0.195, 0.286, 0.049);   // linear, before the light: the reference's meadow (its mean about 0.14, 0.18, 0.035 as lit; the blades and the volume are lit by one function, so one scale)
 vec3 meadowBladeCol(float tm) { return mix(MD_BASE, MD_TIP, tm); }
 float grassDensity(float d) { return 1.0 + 2.2 * (1.0 - smoothstep(2.5, 8.0, d)); }
 const float BLADE_PX = 6.0;       // a blade is lost when its length spans this many pixels, whole at twice that
 const float PX_REF = 0.00104;     // radians a pixel spans at a 50 degree view on 900 pixels: where the thinning began (6 m) and its scale (5 m) were measured
 float meadowCount(float d, float px) { float f = d * px; return 1.0 / (1.0 + max(0.0, f - 6.0 * PX_REF) / (5.0 * PX_REF)); }
 float bladeSeen(float h, float d, float px) { return resolved(h / BLADE_PX, d * px); }
+`;
+
+/** A blade's colour and light, one function for the geometry blades and the volume's hits: its albedo (meadowBladeCol and tone), the sun with the glow where it is behind the blade, the sky and ground
+ * ambient dimmed toward the root, the horizon's fill. t is the height up its own blade, n its normal, v the way to the eye. Lit colour, before the haze. */
+export const BLADE_LIGHT = /* glsl */ `
+vec3 bladeShade(vec3 alb, float t, vec3 n, vec3 v) {
+  float sun = max(dot(n, fr_sun.xyz), 0.0) + 0.5 * pow(max(dot(-v, fr_sun.xyz), 0.0), 3.0) * t;
+  float sky = 0.5 + 0.5 * n.y, ao = mix(0.4, 1.0, t);
+  vec3 fillDir = normalize(vec3(-fr_sun.x, 0.4, -fr_sun.z));
+  float fill = max(dot(n, fillDir), 0.0);
+  vec3 skyCol = texelFetch(uAmb, ivec2(0, 0), 0).rgb, gndCol = texelFetch(uAmb, ivec2(1, 0), 0).rgb, horCol = texelFetch(uAmb, ivec2(2, 0), 0).rgb;
+  return alb * (fr_light.rgb * 2.4 * sun * mix(0.5, 1.0, t) + mix(gndCol, skyCol, sky) * 0.9 * ao + horCol * 0.45 * fill);
+}
 `;
 
 // ---- the meadow's blade volume: the ground's shader marches through the blades' own tile ----
@@ -102,8 +115,8 @@ uniform sampler2DArray uTiles;
 const float TILE_A = ${TILES[0].size}, TILE_B = ${TILES[1].size}, TILE_PX = ${TILE_PX}.0;
 const float BLADE_W = 0.006;
 const float MOTTLE = 1.0;
-// the volume's colours, as multipliers of the grass matter: the tips lighter and yellower, the depths darker and bluer, the earth between
-const vec3 VOL_TIP = vec3(3.9, 3.5, 1.3), VOL_DEEP = vec3(1.4, 1.65, 2.0), VOL_EARTH = vec3(0.9, 0.62, 1.2);
+// the earth between the blades, as a multiplier of the grass matter (the blades themselves are bladeShade's)
+const vec3 VOL_EARTH = vec3(0.9, 0.62, 1.2);
 // a tile read through the world cell it stands in: the cell's own turn and offset, its border wobbled by noise (no straight seam)
 vec4 tileRead(float layer, vec2 xz, float size, float cell, float seed, float lod) {
   vec2 w = vec2(mdN(xz * 0.31 + seed), mdN(xz * 0.31 + seed + 7.7)) - 0.5;
@@ -115,13 +128,18 @@ vec4 tileRead(float layer, vec2 xz, float size, float cell, float seed, float lo
 }
 // the meadow's albedo seen by the ray rdv (eye to ground) arriving at the ground point P, a pixel f metres across: stepped down through the canopy from its top, each step the tile read at the
 // ray's place (less the wind's bend at that height), at the mip its footprint (across: f, along the ray: the step's run) asks for, its coverage the step's chance to stop the ray
-vec3 meadowAlbedo(vec3 base, vec2 P, vec3 rdv, float f) {
+// Returns the blades' own lit colour (bladeShade at each hit, premultiplied by its coverage) and in .a what the ray leaves for the ground beneath; clumpK (mean one) scales the whole.
+vec4 meadowVolume(vec2 P, vec3 rdv, float f, out float clumpK) {
+  clumpK = 1.0;
   float Hm = fr_stand.w;
-  if (Hm <= 0.0 || fr_meadow.w > 0.5) return base;   // fr_meadow.w: the volume switched off (the benchmark's stages, Spine.off)
+  if (Hm <= 0.0 || fr_meadow.w > 0.5) return vec4(0.0, 0.0, 0.0, 1.0);   // fr_meadow.w: the volume switched off (the benchmark's stages, Spine.off)
   vec2 slope = rdv.xz / min(rdv.y, -0.04);        // metres along the ground, toward the eye, a metre higher
   float sl = length(slope);
   if (sl > 5.0) slope *= 5.0 / sl;                // (the canopy seen from under 11 degrees is read as from 11: the run stays within a few tile cells)
-  float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  // the start's jitter belongs to the grass: a hash of where the ray enters the canopy, in cells the size of a blade (or the pixel, when it is larger), so it moves with the grass and not with the screen
+  float jcell = max(0.004, 0.5 * f);
+  float jit = mdH(floor((P + slope * Hm) / jcell) * 0.37 + 5.3);
+  vec3 eyeDir = normalize(vec3(-rdv.x, 0.0, -rdv.z) + vec3(1e-4, 0.0, 0.0));   // toward the eye along the ground: an upright blade turns its face to the view
   // the steps: 12, 8 and 5 by the pixel's size, the count itself continuous (a float, the last step cut by the jitter), so no line where the count changes
   float nf = mix(mix(12.0, 8.0, smoothstep(0.007, 0.014, f)), 5.0, smoothstep(0.04, 0.09, f));
   int n = int(ceil(nf));
@@ -156,8 +174,12 @@ vec3 meadowAlbedo(vec3 base, vec2 P, vec3 rdv, float f) {
     float cov = c * vis * inside * thin;
     float alpha = 1.0 - pow(1.0 - min(cov, 0.99), clamp(ds / BLADE_W, 1.0, 12.0));
     float zr = clamp(z / max(H, 1e-3), 0.0, 1.0);
-    float tone = mix(0.8 + 0.4 * fract(q.y * 61.7), 1.0, coarse) * shift;
-    vec3 bc = mix(VOL_DEEP, VOL_TIP, pow(zr, 0.8)) * tone * mix(0.3, 1.0, smoothstep(0.0, 0.7 * Hm, z));
+    float tone = mix(0.8 + 0.4 * fract(q.y * 61.7), 1.0, coarse) * (0.8 + 0.4 * meadowGrain(P));
+    // the blade as the geometry draws it: its normal faces the view, leaning with the wind more toward the tip, a share of it up (GRASS_VS)
+    float lean = length(bend) * lenF;
+    vec3 bn = normalize(vec3(eyeDir.x, lean * zr * 0.8, eyeDir.z));
+    bn = normalize(mix(vec3(0.0, 1.0, 0.0), bn, 0.4));
+    vec3 bc = bladeShade(meadowBladeCol(zr * zr) * tone, zr, bn, -rdv);
     acc += T * alpha * bc;
     T *= 1.0 - alpha;
   }
@@ -171,7 +193,8 @@ vec3 meadowAlbedo(vec3 base, vec2 P, vec3 rdv, float f) {
   float cell = max(2.5 * f, 0.04);
   float fine = (mdN(P / cell + 3.7) - 0.5) + 0.7 * (mdN(P / (3.1 * cell) + 9.1) - 0.5);
   float clump = clamp(1.0 + MOTTLE * (mot - 1.0) + 0.4 * fine, 0.4, 1.8);
-  return base * (acc + T * VOL_EARTH) * mix(1.0, clump, coarse * smoothstep(0.003, 0.025, f));
+  clumpK = mix(1.0, clump, coarse * smoothstep(0.003, 0.025, f));
+  return vec4(acc, T);
 }
 `;
 
@@ -302,14 +325,7 @@ const GRASS_FS = /* glsl */ `
 in vec3 vCol; in vec3 vN; in vec3 vP; in float vT;
 out vec4 o;
 void main() {
-  vec3 n = normalize(vN);
-  vec3 v = normalize(-vP);
-  float sun = max(dot(n, fr_sun.xyz), 0.0) + 0.5 * pow(max(dot(-v, fr_sun.xyz), 0.0), 3.0) * vT;
-  float sky = 0.5 + 0.5 * n.y, ao = mix(0.4, 1.0, vT);
-  vec3 fillDir = normalize(vec3(-fr_sun.x, 0.4, -fr_sun.z));
-  float fill = max(dot(n, fillDir), 0.0);
-  vec3 skyCol = texelFetch(uAmb, ivec2(0, 0), 0).rgb, gndCol = texelFetch(uAmb, ivec2(1, 0), 0).rgb, horCol = texelFetch(uAmb, ivec2(2, 0), 0).rgb;
-  vec3 col = vCol * (fr_light.rgb * 2.4 * sun * mix(0.5, 1.0, vT) + mix(gndCol, skyCol, sky) * 0.9 * ao + horCol * 0.45 * fill);
+  vec3 col = bladeShade(vCol, vT, normalize(vN), normalize(-vP));
   col = weathered(col, vP);
   o = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);
 }`;
@@ -317,7 +333,7 @@ void main() {
 /** The grass program's sources: the ground's field and the meadow's `where` (lowered as `W`, its constants after the others') are in the one shader. */
 export const grassProgram = (ground: Lowered, where: Lowered) => ({
   vs: `${HEAD}${FIELD_PRELUDE}${GRID}${MATTER}${ground.glsl}${HEIGHT}${where.glsl}${WIND_VARS}${WIND}${RESOLVED}${MEADOW}${GRASS_VS}`,
-  fs: `${HEAD}${LAND}${GRASS_FS}`,
+  fs: `${HEAD}${LAND}${BLADE_LIGHT}${GRASS_FS}`,
 });
 
 // ---- rocks ----

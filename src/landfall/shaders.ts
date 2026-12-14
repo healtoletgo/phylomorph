@@ -248,13 +248,15 @@ void main() {
   float slope = acos(clamp(n.y, 0.0, 1.0));
   Matter mt = matterAt(slope, h0 - fr_sea.x);
   vec3 alb = mt.color;
-  float mc = 0.0;
+  float mc = 0.0, clumpK = 1.0;
+  vec4 vol = vec4(0.0, 0.0, 0.0, 1.0);
   if (up > 0.2 && up < float(NU) * DU - 2.0 * DU) mc = texture(uMeadow, vec2((up / DU + 0.5) / float(NU + 1), (th / DU + 0.5) / float(NT))).x;
   // past the store's range the cover is computed directly: grassCover alone. Approximated: the meadow's field (its \`where\`), the rivers' margin and the small rocks are not read there (far away, a pixel spans them)
   else if (up >= float(NU) * DU - 2.0 * DU && h0 >= fr_sea.x) mc = grassCover(slope, h0 - fr_sea.x);
   if (mc > 0.01) {
-    alb *= mix(1.0, 0.95 + 0.1 * meadowGrain(vP), mc);   // the colour is the grass's matter (one green: grassMatter is the blades' mean)
-    alb = mix(alb, meadowAlbedo(alb, vP, normalize(to), f), mc);        // the blades' volume, marched from the pixel's own footprint
+    alb *= mix(1.0, 0.95 + 0.1 * meadowGrain(vP), mc);   // the earth under the blades: the grass's matter
+    alb *= mix(vec3(1.0), VOL_EARTH, mc);
+    vol = meadowVolume(vP, normalize(to), f, clumpK);    // the blades' volume, marched from the pixel's own footprint, already lit
   }
   vec3 vv = normalize(-to);
   float cav = sh.z;                                      // the store's cavity (0 where it is not read: near the eye)
@@ -267,6 +269,7 @@ void main() {
   // the canopy: slopes away from the sun clearly darker, and a small glow where the sun is behind the grass
   col *= mix(1.0, 0.4 + 1.3 * smoothstep(-0.35, 0.6, dot(n, fr_sun.xyz)), 0.85 * mc);
   col += alb * fr_light.rgb * 0.5 * pow(max(dot(-vv, fr_sun.xyz), 0.0), 3.0) * mc;
+  col = mix(col, (vol.rgb + vol.a * col) * clumpK, mc);   // the lit blades over the lit earth beneath them; the haze comes once, below
   // the one water surface: the sea at the sea's level, a river at its level in the bed (the water's store: R the level, GB the current); the water is drawn where the ground is below it
   float wl = -1e5; vec2 wflow = vec2(0.0);
   if (up < float(NU) * DU) {
