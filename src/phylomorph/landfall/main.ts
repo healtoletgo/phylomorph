@@ -7,7 +7,7 @@ import { easeOutCubic } from '../terrain/math.ts';
 import { notice } from '../terrain/notice.ts';
 import { bad, fatal, install, line, log, note, previous, problem, problems } from '../terrain/problems.ts';
 import { createRenderer } from '../terrain/renderer.ts';
-import { block, createShell, para } from '../terrain/shell.ts';
+import { block, createShell, link, para } from '../terrain/shell.ts';
 import { createTilt } from '../terrain/tilt.ts';
 import { createTimeStrip } from '../terrain/timestrip.ts';
 import { el, row } from '../terrain/ui.ts';
@@ -612,6 +612,7 @@ shell.finish({
       'Phylomorph is a representation of consciousness, within which worlds, bodies, thoughts and other forms arise, transform and dissolve.',
     ),
     para('Landfall is the V8 coast written in Form Language 0.2: edit the Source and the world is rebuilt.'),
+    para(link('How Landfall works, and the 2026-12-13 review', '../landfall-review.html')),
   ],
   licence: [
     para('Phylomorph is offered under the Peer Production License.'),

@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Landfall: how it works, and the 2026-12-13 review</title>
+<link rel="icon" href="img/mark.svg" type="image/svg+xml">
+<style>
+  :root { --ground: #1d241b; --panel: #232b20; --text: #ece7db; --soft: #c9c6b8; --muted: #9aa190; --line: rgba(236,231,219,.13); --gold: #f2c45e; --green: #8fb07c; --water: #7fb4c9; --rock: #b3a58f; --sky: #a9bfd8; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--ground); color: var(--text); }
+  body { font: 16.5px/1.62 "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 44px 22px 80px; overflow-wrap: break-word; }
+  h1 { font-weight: 300; font-size: 40px; line-height: 1.15; margin: 0 0 10px; }
+  h2 { font-weight: 400; font-size: 25px; margin: 60px 0 12px; }
+  h2 .n { color: var(--gold); margin-right: 10px; font-weight: 300; }
+  h3 { font-weight: 500; font-size: 17px; margin: 28px 0 6px; }
+  p, li { color: var(--soft); }
+  strong { color: var(--text); font-weight: 600; }
+  a { color: var(--gold); }
+  code { font: 14px/1.4 ui-monospace, Menlo, monospace; color: var(--text); background: rgba(236,231,219,.07); padding: 1px 5px; border-radius: 4px; }
+  .lede { font-size: 19px; font-style: italic; margin: 0 0 14px; }
+  .meta { font-size: 13.5px; color: var(--muted); }
+  figure { margin: 22px 0; }
+  figure > img { width: 100%; height: auto; display: block; border-radius: 10px; border: 1px solid var(--line); }
+  figcaption { font-size: 13.5px; color: var(--muted); margin-top: 7px; }
+  svg { display: block; width: 100%; height: auto; }
+  svg text { font-family: "Avenir Next", Avenir, system-ui, sans-serif; fill: var(--soft); font-size: 13px; }
+  svg .t { fill: var(--text); } svg .m { fill: var(--muted); } svg .g { fill: var(--gold); }
+  svg .mono { font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; margin: 16px 0; }
+  .card p { margin: 6px 0; }
+  .fig { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 10px 8px; }
+  .fig figcaption { padding: 0 8px 4px; }
+  pre.src { font: 13px/1.5 ui-monospace, Menlo, monospace; background: #171d15; border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; overflow-x: auto; color: var(--soft); margin: 14px 0; }
+  pre.src .c { color: var(--muted); } pre.src .k { color: var(--gold); }
+  table { width: 100%; border-collapse: collapse; font-size: 14.5px; margin: 14px 0; }
+  th { text-align: left; font-weight: 500; color: var(--muted); font-size: 13px; border-bottom: 1px solid var(--line); padding: 8px 10px 6px 0; }
+  td { vertical-align: top; border-bottom: 1px solid var(--line); padding: 8px 10px 8px 0; color: var(--soft); }
+  td:first-child { color: var(--text); }
+  .scroll { overflow-x: auto; }
+  .keep { color: var(--green); font-weight: 600; } .ask { color: var(--gold); font-weight: 600; }
+  nav.toc { columns: 2; font-size: 14.5px; margin: 18px 0 0; }
+  nav.toc a { color: var(--soft); text-decoration: none; display: block; padding: 2px 0; }
+  nav.toc a:hover, nav.toc a:focus-visible { color: var(--gold); }
+  a:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  ol.steps { padding-left: 0; list-style: none; counter-reset: p; }
+  ol.steps li { counter-increment: p; position: relative; padding-left: 34px; margin: 12px 0; }
+  ol.steps li::before { content: counter(p); position: absolute; left: 0; top: 0; color: var(--gold); font-weight: 300; font-size: 19px; }
+  .term { color: var(--text); border-bottom: 1px dotted var(--muted); }
+  @media (max-width: 640px) { .fig { overflow-x: auto; } .fig svg { min-width: 620px; } h1 { font-size: 32px; } nav.toc { columns: 1; } svg text { font-size: 14px; } }
+</style>
+</head>
+<body>
+<main>
+<p class="meta"><a href="landfall/index.html">← Landfall</a> · <a href="index.html">Phylomorph</a></p>
+<h1>Landfall: how it works, and what the review found</h1>
+<p class="lede">A small world on a coast, written as text, drawn live. Here is how it is built, how fast it runs, and what we would change.</p>
+<p class="meta">Review of 2026-12-13. Numbers measured the same day on an Apple M2 Max.</p>
+
+<nav class="toc" aria-label="Contents">
+  <a href="#what">1 What Landfall is</a><a href="#language">2 The language</a><a href="#arch">3 The architecture</a><a href="#impl">4 The implementation</a><a href="#perf">5 Performance</a><a href="#review">6 The review</a>
+</nav>
+
+<h2 id="what"><span class="n">1</span>What Landfall is</h2>
+<p>Landfall is a coast you can look around: a river running down a valley to the sea, grass in the foreground, snow-topped mountains behind, a sky and a sun that move through the day. It runs in a web page, on a phone or a laptop, at 60 frames a second.</p>
+<p>Nothing in it is a photograph or a model made by hand. The whole scene is <strong>a short piece of text</strong>, and the computer builds the ground, the grass and the water from it.</p>
+<figure><img src="img/landfall-review-hero.png" alt="A meadow of yellow grass in the foreground, a grey hill on the left and a large snow-capped mountain on the right under a blue sky with thin clouds." width="1400" height="800"><figcaption>Landfall at noon, looking north. The eye stays put; you turn it.</figcaption></figure>
+
+<h2 id="language"><span class="n">2</span>The language</h2>
+<p>A scene is written in <strong>Form</strong>, a small language we made. You say what the world has: parts, each of a <span class="term">kind</span>, each in a <span class="term">place</span>. Here is a cut-down piece of the real scene (<code>v8.form</code>):</p>
+<pre class="src"><span class="k">let</span> v8 = <span class="k">world</span> {
+    seaLevel = -13.65m
+    <span class="k">part</span> river = <span class="k">riverForm</span> {
+        <span class="k">part</span> source = <span class="k">riverSection</span> {
+            where = @ESE.05/5462m/456m;   <span class="c">// a place: a bearing, a distance, a height</span>
+            width = 3m; depth = 0.4m;
+        }
+        <span class="k">part</span> rocky = <span class="k">riverSection</span> { where = @SSE.10/40m/-8.9m; width = 10m; depth = 0.55m; }
+    }
+    <span class="k">part</span> easternSummit = <span class="k">mountainSummit</span> { where = @NE.88/8361m/1977m; }
+}</pre>
+<ul>
+  <li>A <strong>part</strong> is a named piece of the world, and parts nest, so the file is a tree.</li>
+  <li>A <strong>kind</strong> says what sort of thing a part is: a river, a mountain summit, a coastline, grass.</li>
+  <li>A <strong>place</strong> is where it sits, written as a compass bearing, a distance from the eye, and a height.</li>
+</ul>
+<p>Before anything is drawn, the text is <strong>checked</strong>: a missing part or a wrong unit is reported in plain words, next to the line that caused it.</p>
+<figure class="fig">
+<svg viewBox="0 0 800 170" role="img" aria-label="Four steps: text, check, parts tree, world">
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 1 L9 5 L0 9z" fill="#f2c45e"/></marker></defs>
+  <g stroke="rgba(236,231,219,.35)" fill="#1d241b">
+    <rect x="10" y="30" width="150" height="100" rx="10"/><rect x="220" y="30" width="150" height="100" rx="10"/><rect x="430" y="30" width="150" height="100" rx="10"/><rect x="640" y="30" width="150" height="100" rx="10"/>
+  </g>
+  <g stroke="#f2c45e" stroke-width="2" marker-end="url(#ar)"><line x1="162" y1="80" x2="216" y2="80"/><line x1="372" y1="80" x2="426" y2="80"/><line x1="582" y1="80" x2="636" y2="80"/></g>
+  <g class="mono"><text x="26" y="62">world {</text><text x="26" y="80">  river = …</text><text x="26" y="98">  summit = …</text><text x="26" y="116">}</text></g>
+  <g stroke="#8fb07c" stroke-width="3" fill="none" stroke-linecap="round"><path d="M262 82 l16 16 l34 -38"/></g>
+  <text x="236" y="120" class="m">every part makes sense</text>
+  <g fill="#8fb07c"><circle cx="505" cy="52" r="6"/><circle cx="470" cy="84" r="6"/><circle cx="540" cy="84" r="6"/><circle cx="455" cy="114" r="5"/><circle cx="485" cy="114" r="5"/></g>
+  <g stroke="#8fb07c" fill="none"><path d="M505 58 L470 78 M505 58 L540 78 M470 90 L455 109 M470 90 L485 109"/></g>
+  <path d="M650 112 L690 70 L715 95 L740 55 L780 112z" fill="#b3a58f" opacity=".75"/><path d="M650 112 H780" stroke="#7fb4c9" stroke-width="6"/><circle cx="765" cy="48" r="9" fill="#f2c45e"/>
+  <g class="t" text-anchor="middle"><text x="85" y="22">1 text</text><text x="295" y="22">2 check</text><text x="505" y="22">3 tree of parts</text><text x="715" y="22">4 the world</text></g>
+</svg>
+<figcaption>The path every scene takes. Edit the text in Landfall's Source pane and the world is rebuilt.</figcaption></figure>
+
+<h2 id="arch"><span class="n">3</span>The architecture</h2>
+<p>Landfall's job is to turn that text into pictures, quickly. It does so in stages. The expensive work is done <strong>once per place you look from</strong>, and each frame only draws what was prepared.</p>
+<figure class="fig">
+<svg viewBox="0 50 800 190" role="img" aria-label="Pipeline from form text to drawing every frame">
+  <defs><marker id="ar2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 1 L9 5 L0 9z" fill="#f2c45e"/></marker></defs>
+  <g fill="#1d241b" stroke="rgba(236,231,219,.35)">
+    <rect x="8" y="70" width="112" height="70" rx="9"/><rect x="146" y="70" width="112" height="70" rx="9"/><rect x="284" y="70" width="112" height="70" rx="9"/><rect x="422" y="70" width="112" height="70" rx="9"/>
+  </g>
+  <rect x="560" y="70" width="112" height="70" rx="9" fill="#2b3526" stroke="#8fb07c"/><rect x="690" y="70" width="104" height="70" rx="9" fill="#33301d" stroke="#f2c45e"/>
+  <g stroke="#f2c45e" stroke-width="2" marker-end="url(#ar2)"><line x1="121" y1="105" x2="143" y2="105"/><line x1="259" y1="105" x2="281" y2="105"/><line x1="397" y1="105" x2="419" y2="105"/><line x1="535" y1="105" x2="557" y2="105"/><line x1="673" y1="105" x2="687" y2="105"/></g>
+  <g class="t" text-anchor="middle"><text x="64" y="102">Form</text><text x="64" y="120">text</text><text x="202" y="102">Check and</text><text x="202" y="120">evaluate</text><text x="340" y="102">Compile</text><text x="340" y="120">(lower)</text><text x="478" y="102">Terrain's</text><text x="478" y="120">land steps</text><text x="616" y="102">Bake</text><text x="616" y="120">once per place</text><text x="742" y="102">Draw</text><text x="742" y="120">every frame</text></g>
+  <g class="m" text-anchor="middle"><text x="64" y="160">what you write</text><text x="202" y="160">errors in plain</text><text x="202" y="176">words</text><text x="340" y="160">rewrite as simple</text><text x="340" y="176">recipes</text><text x="478" y="160">height, blur,</text><text x="478" y="176">gullies, trench</text><text x="616" y="160">ground, water</text><text x="616" y="176">and grass maps</text><text x="742" y="160">at 60 a second</text></g>
+  <path d="M8 205 H672" stroke="#8fb07c" stroke-width="3"/><text x="340" y="228" class="t" text-anchor="middle" style="fill:#8fb07c">slow, but only when you change place or edit the text</text>
+  <path d="M690 205 H794" stroke="#f2c45e" stroke-width="3"/><text x="742" y="228" text-anchor="middle" class="g">fast</text>
+</svg>
+<figcaption>Terrain is the older land-making engine underneath. Landfall's text is turned into its steps. That seam is where the review found the most to simplify (section 6).</figcaption></figure>
+
+<h3>The eye does not move</h3>
+<p>In Landfall the viewer is fixed at one point, the <strong>eye</strong>. You can turn and look up or down, but you do not walk. That lets the program decide, ahead of time, exactly how much detail each part of the view can ever need.</p>
+
+<h3>"Zoom computes nothing"</h3>
+<p>Think of one pixel on the screen as a small window onto the world. The patch of ground it covers is its <strong class="term">footprint</strong>. Near the eye a pixel covers a few millimetres of grass. At the far hills one pixel covers many metres.</p>
+<p>A pixel can only show features larger than its footprint, so smaller ones are not worth computing. Landfall decides this by footprint alone: detail fades out smoothly as the footprint grows past it. Zooming in only makes the footprints smaller. The detail was already prepared at the closest zoom, so zooming asks the computer for no new work.</p>
+<figure class="fig">
+<svg viewBox="0 0 800 270" role="img" aria-label="Eye at left, two pixel rays hit the ground; the far one covers a longer patch">
+  <path d="M30 230 C200 226 400 216 790 205" stroke="#8fb07c" stroke-width="3" fill="none"/>
+  <circle cx="40" cy="120" r="9" fill="#f2c45e"/><text x="22" y="100" class="g">eye</text>
+  <path d="M40 120 L300 227 M40 120 L300 225" stroke="#c9c6b8" stroke-width="1"/>
+  <path d="M40 120 L770 204 M40 120 L770 214" stroke="#c9c6b8" stroke-width="1"/>
+  <path d="M296 229 h20" stroke="#f2c45e" stroke-width="6"/><text x="306" y="253" text-anchor="middle" class="t">small footprint</text>
+  <path d="M740 207 h50" stroke="#f2c45e" stroke-width="6"/><text x="730" y="236" text-anchor="middle" class="t">large footprint</text>
+  <text x="150" y="160" class="m" transform="rotate(8 150 160)">one pixel looks along this thin wedge</text>
+  <g transform="translate(440 8)">
+    <text x="0" y="10" class="t">Detail shown, by how big a pixel's footprint is</text>
+    <rect x="0" y="22" width="300" height="12" rx="3" fill="#8fb07c" opacity=".9"/><text x="0" y="104" class="m">can no longer show it. Green: grass blades</text>
+    <rect x="0" y="42" width="190" height="12" rx="3" fill="#7fb4c9" opacity=".9"/><text x="0" y="120" class="m">blue: water ripples; brown: rock texture</text>
+    <rect x="0" y="62" width="90" height="12" rx="3" fill="#b3a58f" opacity=".9"/>
+    <text x="0" y="90" class="m">near ← distance → far: each bar ends where a pixel</text>
+  </g>
+</svg>
+<figcaption>With a fixed eye, a pixel's footprint at full zoom is simply proportional to distance. So everything can be sized once, by distance, ahead of time.</figcaption></figure>
+<p>When the footprint grows past what a feature needs, its dropped detail is not thrown away: it turns into <strong>roughness</strong>, so far water still glints and far grass still looks like grass.</p>
+
+<h2 id="impl"><span class="n">4</span>The implementation</h2>
+<p>The main parts, in plain terms:</p>
+<ul>
+  <li><strong>Land.</strong> Height is built from layers (hills, ridges, gullies, a trench for the river) and baked into a map once per place.</li>
+  <li><strong>Grass.</strong> Blades are drawn by the graphics chip (a <span class="term">shader</span> is the small program that runs there). Their count thins out by footprint, so the far meadow costs little.</li>
+  <li><strong>Rocks.</strong> Placed by a rule and drawn near the eye; far ones fold into roughness.</li>
+  <li><strong>Water.</strong> One level (where the surface sits) plus layers on top: swell, wind waves, ripples carried by the current. Only at the rapids and around rocks is there a small simulation of the surface (tiles of 25.6 m, stepped 120 times a second).</li>
+  <li><strong>Sky.</strong> Sun, moon, stars, clouds and haze, driven by the time of day.</li>
+</ul>
+<h3>How much code</h3>
+<p>Counted in lines of TypeScript and shader code under <code>src/</code>, about 59,000 in all. The review found that Landfall really uses about <strong>28,000</strong> of them; a clean engine plus Landfall would be 12,000 to 15,000.</p>
+<figure class="fig">
+<svg viewBox="0 0 800 280" role="img" aria-label="Bar chart of lines of code by folder">
+  <g class="m" text-anchor="end">
+    <text x="196" y="36">Terrain (land engine, editor)</text><text x="196" y="72">Ink core</text><text x="196" y="108">Water labs (water, water2)</text><text x="196" y="144">Study pages</text><text x="196" y="180">Landfall itself</text><text x="196" y="216">Everything else</text>
+  </g>
+  <g>
+    <rect x="206" y="20" width="520" height="22" rx="3" fill="#8fb07c"/><rect x="206" y="56" width="184" height="22" rx="3" fill="#a9bfd8"/><rect x="206" y="92" width="203" height="22" rx="3" fill="#7fb4c9"/><rect x="206" y="128" width="105" height="22" rx="3" fill="#b3a58f"/><rect x="206" y="164" width="103" height="22" rx="3" fill="#f2c45e"/><rect x="206" y="200" width="190" height="22" rx="3" fill="#9aa190"/>
+  </g>
+  <g class="t"><text x="734" y="36">23,500</text><text x="398" y="72">8,300</text><text x="417" y="108">9,200</text><text x="319" y="144">4,800</text><text x="317" y="180">4,700</text><text x="404" y="216">8,600</text></g>
+  <text x="206" y="252" class="m">Lines under src/, measured 2026-12-13 (total about 59,000).</text>
+</svg>
+<figcaption>The labs and study pages (water, water2, studies) are not used by Landfall. They carry cost every time something changes.</figcaption></figure>
+
+<h2 id="perf"><span class="n">5</span>Performance</h2>
+<p>To feel smooth, a frame must finish in <strong>16.7 ms</strong> (60 frames a second). We measure the time from starting a frame until its pixels can be read back, which is the real total of graphics chip and processor.</p>
+<figure class="fig">
+<svg viewBox="0 0 800 210" role="img" aria-label="Frame time against the 16.7 millisecond budget">
+  <g class="m" text-anchor="end"><text x="150" y="52">Desktop 1280×720</text><text x="150" y="102">Phone 390×844</text></g>
+  <rect x="160" y="34" width="600" height="26" rx="3" fill="rgba(236,231,219,.08)"/><rect x="160" y="84" width="600" height="26" rx="3" fill="rgba(236,231,219,.08)"/>
+  <rect x="160" y="34" width="414" height="26" rx="3" fill="#8fb07c"/><rect x="160" y="84" width="475" height="26" rx="3" fill="#8fb07c"/>
+  <line x1="760" y1="20" x2="760" y2="128" stroke="#f2c45e" stroke-width="2" stroke-dasharray="4 3"/><text x="760" y="144" text-anchor="end" class="g">16.7 ms budget</text>
+  <g class="t"><text x="582" y="52">11.5 ms</text><text x="643" y="102">13.2 ms</text></g>
+  <text x="160" y="180" class="m">Both under budget. A second, quick run: 13.3 ms desktop, 12.9 ms phone.</text>
+</svg>
+<figcaption>Frame to pixel read-back, 32 frames timed, GPU Apple M2 Max. The processor part alone is about 2.5 to 3 ms. A phone with a weaker chip will be slower: this phone figure is a phone-sized screen on the same chip.</figcaption></figure>
+<h3>Where the time goes</h3>
+<p>The tool can also time each draw separately, but doing so slows the frame (the sum was 54 to 68 ms against the true 11 to 13 ms), so only the <em>shares</em> mean anything, and only roughly. The share by part, on desktop:</p>
+<figure class="fig">
+<svg viewBox="0 0 800 140" role="img" aria-label="Stacked bar of share of draw time by part">
+  <rect x="20" y="30" width="760" height="40" rx="4" fill="none" stroke="rgba(236,231,219,.3)"/>
+  <rect x="20" y="30" width="258" height="40" fill="#7fb4c9"/><rect x="278" y="30" width="237" height="40" fill="#b6c26a"/><rect x="515" y="30" width="169" height="40" fill="#8fb07c"/><rect x="684" y="30" width="48" height="40" fill="#b3a58f"/><rect x="732" y="30" width="48" height="40" fill="#a9bfd8"/>
+  <g style="font-size:13px"><text x="30" y="55" style="fill:#10200e">Water 34%</text><text x="288" y="55" style="fill:#1b1e08">Land 31%</text><text x="525" y="55" style="fill:#10200e">Grass 22%</text></g>
+  <text x="708" y="92" text-anchor="middle" class="t">Rocks 6%</text><text x="780" y="112" text-anchor="end" class="t">Water sim 6%</text>
+  <text x="20" y="128" class="m">Sky and the final copy are under 1%.</text>
+</svg>
+<figcaption>Rough shares from the per-draw timer (full run). The phone run shows the same order: water 32%, land 28%, grass 27%.</figcaption></figure>
+<p><strong>Noisy numbers.</strong> The tool also reports how much a frame speeds up when one part is skipped. Those figures are within about a millisecond of zero and some come out negative, so they say nothing reliable and are not shown here. The ordering water, land, grass held in both runs; the exact shares move by a few points from run to run.</p>
+
+<h2 id="review"><span class="n">6</span>The review</h2>
+<p>On 2026-12-13, after three days and 357 commits, we looked at the whole of Landfall through three independent reads: the language and runtime, the engine, and the earlier work. Sources are in <code>meta/design/</code>: <code>review-2026-12-13.md</code>, <code>review-language-runtime.md</code>, <code>engine-audit.md</code>, <code>water-bands.md</code>.</p>
+<div class="card"><p><strong>Verdict: refactor hard; don't rewrite.</strong> The language's evaluator, the footprint and roughness kernel, the fixed eye and the new water are right. What is wrong is how much we carry, and the seam between our two languages.</p></div>
+
+<h3>If we started again</h3>
+<figure class="fig">
+<svg viewBox="0 0 800 150" role="img" aria-label="Two languages today, one language wanted">
+  <text x="20" y="22" class="t">Today</text>
+  <g fill="#1d241b" stroke="rgba(236,231,219,.35)"><rect x="90" y="34" width="150" height="40" rx="8"/><rect x="290" y="34" width="150" height="40" rx="8"/><rect x="490" y="34" width="150" height="40" rx="8"/></g>
+  <g class="t" text-anchor="middle"><text x="165" y="59">Form (the text)</text><text x="365" y="59">Lowered recipes</text><text x="565" y="59">Land steps (JSON)</text></g>
+  <g stroke="#f2c45e" marker-end="url(#ar2)"><line x1="242" y1="54" x2="286" y2="54"/><line x1="442" y1="54" x2="486" y2="54"/></g>
+  <text x="660" y="59" class="m">then the GPU</text>
+  <text x="20" y="112" class="t">Wanted</text>
+  <g fill="#2b3526" stroke="#8fb07c"><rect x="90" y="94" width="350" height="40" rx="8"/></g>
+  <text x="265" y="119" class="t" text-anchor="middle">Form, with land operations built in</text>
+  <text x="460" y="119" class="m">then the GPU</text>
+</svg>
+<figcaption>The largest single simplification: 2 to 3 rounds of work.</figcaption></figure>
+<ol class="steps">
+  <li><strong>One language, not two.</strong> Form compiles into Terrain's land steps, a second language kept as saved-file JSON (version 12). Land's operations should be part of Form, and Form expressions should compile straight to graphics code. That removes a layer, a table of rewrites and old-file migration from Landfall's path.</li>
+  <li><strong>The catalog as a library written in Form.</strong> Six kinds (mountainSaddle, pointedSummit, layeredRidge and others) are really one "the ground passes through this point". About 25 catalog entries would become about 8.</li>
+  <li><strong>One <code>matter</code> on every form.</strong> Colour and material are decided kind by kind today, so some kinds accept a colour that is never drawn. That breaks "every property works on every kind".</li>
+  <li><strong>Design water first as one level plus layers.</strong> It would have saved seven rounds on the river mouth. The lesson: when a bug takes three rounds, ask which two models disagree.</li>
+  <li><strong>Simpler renderer plumbing:</strong> one block of per-frame values instead of about 150 separate calls in 14 files, and a helper that hands out texture slots.</li>
+  <li><strong>Ship less.</strong> Terrain is a second product (a land editor with saved lands) and the labs and old pages sit underneath; every change pays for them.</li>
+</ol>
+
+<h3>What we are forgetting from earlier work</h3>
+<ul>
+  <li><strong>The person.</strong> The intentions put a body at the centre, with the eye as its left eye. The water lab drew one, reflected and shadowed. Landfall's eye is a bare point.</li>
+  <li><strong>Water vocabulary:</strong> calm, turbulent, ripple, wave, cascade, whirlpool, wavemaker, boil. Landfall has rapids, calm and rock wakes. These could come back as one water-feature kind.</li>
+  <li><strong>Seed heads and flowers</strong> are in the look targets and the old plant code, but Landfall's grass has one blade shape.</li>
+  <li><strong>A shared rise-and-fall envelope</strong> (<code>pulse</code>, <code>breath</code>) was meant for tides and gusts, and is unused.</li>
+  <li><strong>Prior research</strong> that was listed and never read: terrain from features and rivers, painted strokes, merging overlapping water, flow tiles.</li>
+  <li><strong>Accepted but not drawn:</strong> the sea's, river's, grass's and sky's colours, and the curvature radius. The checker warns about 15 of these.</li>
+</ul>
+
+<h3>Where we are stuck</h3>
+<ul>
+  <li><strong>We build moving things and judge them from still pictures.</strong> Nobody has watched the new water move; one setting was tuned from a single frame. This is the real risk, ahead of any refactor.</li>
+  <li><strong>Patching seams</strong> (the river mouth, the river's level) instead of finding the two models that disagree.</li>
+  <li><strong>Pace over direction:</strong> 357 commits in three days, with the most churn in labs now abandoned.</li>
+  <li><strong>The interface drifted out of the ink.</strong> The drawer, panes and selection overlay are ordinary page elements, a second drawing system, where the design wants the interface to be part of the picture.</li>
+</ul>
+
+<h3>Assumptions, tested</h3>
+<div class="scroll"><table>
+<tr><th>What we assumed</th><th>Verdict</th><th>Why</th></tr>
+<tr><td>Fixed eye</td><td><span class="keep">Keep</span></td><td>It is a performance contract. Make it an explicit value of the world, not a hidden constant.</td></tr>
+<tr><td>Zoom computes nothing</td><td><span class="keep">Keep</span></td><td>Sizing by distance obeys the rule if sized for the maximum zoom. Real breaks to fix: a 6 km detail cut-off, a depth gate on caustics, a 24-section river limit, culled rocks giving no roughness. Cost: the drag preview drops to a smaller bake.</td></tr>
+<tr><td>No crossfades</td><td><span class="keep">Keep</span></td><td>The ripple layers are a texture technique, not a fade. But an edit or change of place swaps the whole world, which is the pop the rule is against.</td></tr>
+<tr><td>The level comes from the ground</td><td><span class="ask">Question</span></td><td>It silently overrides a written level, so the text and the picture disagree. Honour a written level; derive an omitted one on the graphics chip.</td></tr>
+<tr><td>Port the originals' drawing code</td><td><span class="ask">Narrow</span></td><td>Landfall ports nothing now. Keep the rule for new code from an original (flowers, the person).</td></tr>
+<tr><td>Bands and roughness; simulated tiles</td><td><span class="keep">Keep both</span></td><td>They are what makes the water work.</td></tr>
+</table></div>
+
+<h3>Recommended order</h3>
+<figure class="fig">
+<svg viewBox="0 0 800 110" role="img" aria-label="Five steps in order">
+  <g fill="#1d241b" stroke="rgba(236,231,219,.35)"><rect x="6" y="30" width="148" height="64" rx="9"/><rect x="166" y="30" width="148" height="64" rx="9"/><rect x="326" y="30" width="148" height="64" rx="9"/><rect x="486" y="30" width="148" height="64" rx="9"/><rect x="646" y="30" width="148" height="64" rx="9"/></g>
+  <g class="g" text-anchor="middle"><text x="80" y="20">1</text><text x="240" y="20">2</text><text x="400" y="20">3</text><text x="560" y="20">4</text><text x="720" y="20">5</text></g>
+  <g class="t" text-anchor="middle"><text x="80" y="58">Watch the</text><text x="80" y="76">water move</text><text x="240" y="58">Harvest,</text><text x="240" y="76">then cut</text><text x="400" y="58">Renderer</text><text x="400" y="76">plumbing</text><text x="560" y="58">One</text><text x="560" y="76">language</text><text x="720" y="58">Then the</text><text x="720" y="76">world</text></g>
+</svg>
+</figure>
+<ol class="steps">
+  <li><strong>Watch the water.</strong> Add short motion captures to the picture tool, and look.</li>
+  <li><strong>Harvest, then cut.</strong> Write the water vocabulary, the person and the flowers into a list to port, then delete the labs, the old pages and Terrain's editor.</li>
+  <li><strong>Plumbing.</strong> The per-frame value block and the texture-slot helper: mechanical and safe.</li>
+  <li><strong>One language.</strong> Land operations as Form natives with graphics-code lowering, then the catalog as a Form library, then <code>matter</code> on every form.</li>
+  <li><strong>Then the world.</strong> The person at the eye, water features, seed heads, and edits that move the ink instead of swapping the world.</li>
+</ol>
+
+<h3>Six decisions for Shawn</h3>
+<ol class="steps">
+  <li>Delete Terrain's editor and the abandoned labs, after harvesting them? (Does the Terrain page go too?)</li>
+  <li>Make one language (Land into Form), 2 to 3 rounds, the next big job?</li>
+  <li>River level: honour written levels and derive omitted ones?</li>
+  <li>Should an edit or a change of place be a transformation instead of a swap? It costs: every bake becomes a morph target.</li>
+  <li>The interface: does it move into the ink, or is page furniture accepted for the drawer and panes?</li>
+  <li>One round of renames: bearings in degrees, no "Form" suffix (<code>ocean</code>, <code>river</code>), <code>valleyWidth</code>, a proper name for <code>Spec</code>, and round 6's open renames.</li>
+</ol>
+<p class="meta">Written 2026-12-13 from the review files above. Nothing here is a finding that is not in them.</p>
+</main>
+</body>
+</html>
