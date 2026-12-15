@@ -326,3 +326,4 @@
 | 2026-12-15 | builder | Landfall small fixes: river defaults in the prelude, tile reads throw, uniform cache and program lifetime, water tiles' key and distance, one eye height and sea level | 71,863 | 20 calls |
 | 2026-12-15 | builder | Landfall blade rows baked a frame budget at a time, nearest first | 62,768 | 16 calls |
 | 2026-12-15 | builder | Landfall: skip the volume where blades cover (never fires: the geometry keeps under half the blades at 60 degrees; reverted) | 61,172 | 18 calls |
+| 2026-12-15 | builder | Landfall meadow volume at half size in its own pass, depth-aware upsample, #volume=half/full | 92,587 | 36 calls |

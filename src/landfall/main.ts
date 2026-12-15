@@ -758,8 +758,12 @@ function boot(): void {
         }
         // each part left out in turn, at the meadow's widest view and at 5°:
         // the frame's cost by part where it is drawn every day and where it is dearest
-        const leftOut: [string, FramePart[]][] = [
+        // the third word, when given, is where the volume is marched for that stage
+        // (Shawn, 2026-12-15: compare half and full in one run); the others keep the page's own
+        const leftOut: [string, FramePart[], ('half' | 'full')?][] = [
           ['everything', []],
+          ['everything, the volume at half size', [], 'half'],
+          ['everything, the volume at full size', [], 'full'],
           ['without the blades', ['blades']],
           ["without the blades' pixels (their vertices still run)", ['blade pixels']],
           ['without the volume', ['volume']],
@@ -768,10 +772,12 @@ function boot(): void {
           ['without blades, volume, rocks and water', ['blades', 'volume', 'rocks', 'water']],
         ];
         for (const fov of [60, 5])
-          for (const [name, off] of leftOut) {
+          for (const [name, off, volume] of leftOut) {
             say(`${fov}° ${name}`);
             spine.off.clear();
             for (const o of off) spine.off.add(o);
+            const pageVolume = spine.volume;
+            if (volume) spine.volume = volume;
             try {
               await stage(
                 `zoom ${fov}° ${name}`,
@@ -781,6 +787,7 @@ function boot(): void {
               );
             } finally {
               spine.off.clear();
+              spine.volume = pageVolume;
             }
           }
       }
