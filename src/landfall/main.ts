@@ -4,7 +4,7 @@
 // Copy report). Every failure goes to the messages log (log.ts).
 
 import { viewOfAddress } from './address.ts';
-import { dayAndNight, paced } from './daynight.ts';
+import { countdown, dayAndNight, durationOf, paced } from './daynight.ts';
 import { DiagError, type Diagnostic, formatDiagnostic } from './form/diagnostics.ts';
 import { evaluate, type World, worldOf } from './form/eval.ts';
 import { edit, printPolar } from './form/print.ts';
@@ -309,15 +309,6 @@ function boot(): void {
     instruments();
   };
   let stopHoming = () => {};
-  /** the eye, the time and the selection as they are now; the function returned puts them back */
-  const keeping = (): (() => void) => {
-    const was = { view: { ...view }, when: { ...when }, selected };
-    return () => {
-      look(was.view);
-      setWhen(was.when);
-      select(was.selected);
-    };
-  };
   const compass = createCompass({
     yaw: () => view.yaw,
     turn: (deg) => look({ yaw: deg }),
@@ -795,8 +786,7 @@ function boot(): void {
   };
   const runBench = async (say: (s: string) => void): Promise<void> => {
     if (playing) throw new Error('the day and night is playing: stop it first');
-    const keep = { view: { ...view }, when: { ...when } };
-    const putBack = keeping();
+    const keep = { view: { ...view }, when: { ...when }, selected };
     const t0 = performance.now();
     // the canvas held at the moving density for the whole run (a still stage would otherwise try the sharp one midway),
     // so every run times the same pixels
@@ -906,12 +896,14 @@ function boot(): void {
       bench.sample = null;
       spine.off.clear();
       if (drag) dragEnd(false);
-      putBack();
+      look(keep.view);
+      setWhen(keep.when);
+      select(keep.selected);
     }
   };
 
   // ---- day and night (About): daynight.ts played over a length of time, the picture alone on the screen ----
-  let playing: { ms: number; from: number; at: number | null; putBack: () => void } | null = null;
+  let playing: { ms: number; from: number; at: number | null } | null = null;
   let awake: WakeLockSentinel | null = null;
   /** the screen kept on while it plays (a phone left alone would lock itself) */
   const stayAwake = async (): Promise<void> => {
@@ -935,13 +927,17 @@ function boot(): void {
   // the browser drops the lock when the page is hidden
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) letSleep();
-    else if (playing && performance.now() - playing.from < playing.ms) void stayAwake();
+    else if (playing) void stayAwake();
   });
   const stopBtn = el('button', 'btn', 'Stop');
-  stopBtn.id = 'stopbtn';
   stopBtn.type = 'button';
-  stopBtn.hidden = true;
-  document.body.append(stopBtn);
+  const leftText = el('span');
+  leftText.setAttribute('role', 'timer');
+  const playBar = el('div');
+  playBar.id = 'playbar';
+  playBar.hidden = true;
+  playBar.append(leftText, stopBtn);
+  document.body.append(playBar);
   const play = (ms: number, at: number | null = null): void => {
     if (bench.running) {
       notice('hint', 'The benchmark is running: wait for it to finish.');
@@ -953,10 +949,10 @@ function boot(): void {
     touches.clear();
     tap = null;
     shell.shut();
-    playing = { ms, from: performance.now(), at, putBack: keeping() };
+    playing = { ms, from: performance.now(), at };
     select(null);
     document.body.classList.add('playing');
-    stopBtn.hidden = false;
+    playBar.hidden = false;
     if (at !== null) return;
     void stayAwake();
     const root = document.documentElement;
@@ -967,16 +963,15 @@ function boot(): void {
         .catch((e: unknown) => note(`the day and night plays in the window: full screen was refused (${e})`));
     else note('the day and night plays in the window: this browser has no full screen for a page');
   };
+  /** the page's instruments come back over the picture as it stands: the view, the day and the hour stay */
   const stop = (): void => {
-    const p = playing;
-    if (!p) return;
+    if (!playing) return;
     playing = null;
     document.body.classList.remove('playing');
-    stopBtn.hidden = true;
+    playBar.hidden = true;
     letSleep();
     if (document.fullscreenElement)
       document.exitFullscreen().catch((e: unknown) => note(`leaving full screen was refused (${e})`));
-    p.putBack();
   };
   stopBtn.onclick = stop;
   // Escape in full screen goes to the browser, which only leaves full screen
@@ -986,12 +981,14 @@ function boot(): void {
   const playStep = (): void => {
     if (!playing) return;
     const gone = (performance.now() - playing.from) / playing.ms;
-    if (gone >= 1 && playing.at === null) letSleep(); // it rests on the sunrise
     const high = fovAt(widest());
     const across = fromTanHalf((tanHalf(high) * canvas.clientWidth) / Math.max(1, canvas.clientHeight));
     const m = dayAndNight(playing.at ?? paced(gone), { high, across });
     turnTo(m.view);
     setWhen(m.when);
+    const left = countdown(playing.ms * (1 - (playing.at ?? gone)));
+    if (leftText.textContent !== left) leftText.textContent = left;
+    if (gone >= 1 && playing.at === null) stop();
   };
   // ---- the drawer ----
   const shell = createShell({
@@ -1193,28 +1190,25 @@ function boot(): void {
         benchBtn.disabled = false;
       });
   };
-  const lengthIn = el('input', 'length');
-  lengthIn.type = 'number';
-  lengthIn.inputMode = 'decimal';
-  lengthIn.min = '0';
-  lengthIn.step = 'any';
-  lengthIn.value = '10';
-  lengthIn.setAttribute('aria-label', 'duration');
-  const unitIn = el('select', 'length');
-  unitIn.setAttribute('aria-label', 'unit of the duration');
-  unitIn.append(new Option('minutes', '60000'), new Option('seconds', '1000'));
-  const lengthBad = para('Write how long it should take: a number above 0.');
-  lengthBad.style.color = 'var(--bad-ink)';
-  lengthBad.hidden = true;
+  const durationIn = el('input', 'duration');
+  durationIn.type = 'text';
+  durationIn.autocomplete = 'off';
+  durationIn.autocapitalize = 'off';
+  durationIn.spellcheck = false;
+  durationIn.value = '10m';
+  durationIn.setAttribute('aria-label', 'duration');
+  const durationBad = para('Write a time above 0, like 17m, 17s or 1m 30s. A number alone is seconds.');
+  durationBad.style.color = 'var(--bad-ink)';
+  durationBad.hidden = true;
   const goBtn = el('button', 'btn', 'Go');
   goBtn.type = 'button';
   goBtn.setAttribute('aria-label', 'play the day and night');
   goBtn.onclick = () => {
-    const ms = lengthIn.valueAsNumber * Number(unitIn.value);
-    lengthBad.hidden = ms > 0;
-    if (ms > 0) play(ms);
+    const ms = durationOf(durationIn.value);
+    durationBad.hidden = ms !== null;
+    if (ms !== null) play(ms);
   };
-  lengthIn.onkeydown = (e) => {
+  durationIn.onkeydown = (e) => {
     if (e.key === 'Enter') goBtn.click();
   };
   const paintDrag = (): void => {
@@ -1237,9 +1231,12 @@ function boot(): void {
   shell.finish({
     extra: block(
       'Day and night',
-      para('One day and one night, sunrise to sunrise, the eye following the sun and then the moon round the land.'),
-      row('Duration', lengthIn, unitIn, goBtn),
-      lengthBad,
+      para(
+        'One day and one night, the eye following the sun from its rise and then the moon until it is gone. The ' +
+          'duration is like 17m or 17s.',
+      ),
+      row('Duration', durationIn, goBtn),
+      durationBad,
     ),
     intro: [
       para(
