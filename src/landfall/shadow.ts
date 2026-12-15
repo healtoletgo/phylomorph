@@ -7,7 +7,15 @@
 // in metres (the read is shaders.ts SHADOW). So the ground, a blade's
 // tip, a rock's top and the water's surface read the same texel, each at its own height.
 import { FIELD_PRELUDE } from './field.ts';
-import { checkError, checkFramebuffer, type Prog, program, type Textures } from './gl.ts';
+import {
+  checkError,
+  checkFramebuffer,
+  finishProgram,
+  type Prog,
+  type Started,
+  startProgram,
+  type Textures,
+} from './gl.ts';
 import { gpuHold } from './gpumem.ts';
 import { DU, meshColumns, NT, NU, R0 } from './grid.ts';
 import { FULL, GRID, HEAD, ROCK_STRIDE } from './shaders.ts';
@@ -84,6 +92,7 @@ export class ShadowMap {
   /** the texels made in the last update (for checks) */
   texels = 0;
 
+  readonly started: Started;
   constructor(gl: WebGL2RenderingContext, textures: Textures) {
     this.gl = gl;
     this.textures = textures;
@@ -91,6 +100,8 @@ export class ShadowMap {
     const t = gl.createTexture();
     if (!fbo || !t) throw new Error('shadows: could not create a framebuffer and a texture (context lost?)');
     this.fbo = fbo;
+    const s = bake();
+    this.started = startProgram(gl, 'shadow', s.vs, s.fs);
     gl.bindTexture(gl.TEXTURE_2D, t);
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG16F, NU + 1, NT);
     gpuHold('bakes', t, (NU + 1) * NT * 4);
@@ -129,8 +140,7 @@ export class ShadowMap {
     if (!runs.length) return; // (a moved light always has rows to make)
     const { gl } = this;
     if (!this.prog) {
-      const s = bake();
-      this.prog = program(gl, 'shadow', s.vs, s.fs);
+      this.prog = finishProgram(this.started);
       this.toLight = gl.getUniformLocation(this.prog.program, 'uToLight');
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);

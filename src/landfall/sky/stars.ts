@@ -19,7 +19,7 @@
 // brightness by distance). The solar system travels as one:
 // the Sun is never drawn as a star. The faint stars near the Sun (near.bin) are fetched when the eye first leaves it.
 // The matrix to the horizon (precession, sidereal time and latitude in one) comes from the sky's state (when.ts).
-import { locations, made, program } from './gl.ts';
+import { build, locations, made } from './gl.ts';
 import { eyeAt } from './journey.ts';
 import { complete, problem } from './problems.ts';
 
@@ -125,7 +125,8 @@ export function createStars(
   ready: () => void,
   part: <T>(name: string, f: () => T) => T = (_, f) => f(),
 ) {
-  const prog = program(gl, VS, FS, 'stars');
+  const built = build(gl, VS, FS, 'stars');
+  const prog = built.prog;
   const u = locations(gl, prog);
   const fbo = made(gl.createFramebuffer(), 'framebuffer');
   let tex: WebGLTexture | null = null;
@@ -202,6 +203,7 @@ export function createStars(
 
   return {
     /** a catalogue set is still on its way */
+    built,
     get pending(): boolean {
       return loading > 0;
     },

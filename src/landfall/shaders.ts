@@ -272,6 +272,23 @@ void main() {
  * The store's derived texture: per node the slope in the polar basis (central differences), the height
  * and Terrain's cavity (shade.ts: the height over the mean of a ring of 6 texels, over 0.6 of the radius).
  */
+/** the opening's fog over the sky (scene.ts drawFog): the haze's own colour, a layer of it FOG_TOP metres deep */
+export const fog = () => ({
+  vs: `${HEAD}${FULL}
+out vec2 v;
+void main() { gl_Position = fullscreen(); v = gl_Position.xy; }`,
+  fs: `${HEAD}${LAND}
+in vec2 v;
+uniform vec3 uFwd, uRight, uUp;
+uniform float uFog;
+out vec4 o;
+void main() {
+  const float FOG_TOP = 1500.0;
+  vec3 d = normalize(uFwd + v.x * uRight + v.y * uUp);
+  vec3 air = airAt(d) + glowSeen(fr_glow.rgb);
+  o = vec4(output_(air, fr_sun.w), 1.0 - exp(-uFog * FOG_TOP / max(d.y, 1e-4)));
+}`,
+});
 export const shade = () => ({
   vs: `${HEAD}${FULL}\nvoid main() { gl_Position = fullscreen(); }`,
   fs: `${HEAD}${GRID}

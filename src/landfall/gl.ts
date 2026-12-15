@@ -11,39 +11,56 @@ export interface Prog {
   readonly samplers: readonly { loc: WebGLUniformLocation; name: string; target: number }[];
 }
 
-function shader(gl: WebGL2RenderingContext, type: number, src: string, label: string): WebGLShader {
-  const s = gl.createShader(type);
-  if (!s) throw new Error(`${label}: gl.createShader returned null (context lost?)`);
-  gl.shaderSource(s, src);
-  gl.compileShader(s);
-  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
-    const log = gl.getShaderInfoLog(s) ?? '(no info log)';
-    const kind = type === gl.VERTEX_SHADER ? 'vertex' : 'fragment';
-    // the first failing line, with its text, so the report says where
-    const at = /ERROR: \d+:(\d+)/.exec(log)?.[1];
-    const line = at ? `\n  line ${at}: ${src.split('\n')[Number(at) - 1]?.trim()}` : '';
-    gl.deleteShader(s);
-    throw new Error(`${label}: the ${kind} shader did not compile:\n${log}${line}`);
-  }
-  return s;
-}
-
 /** ms spent waiting for programs to compile and link since the page opened (a browser that has kept them is quick) */
 export let compileMs = 0;
 
-export function program(gl: WebGL2RenderingContext, label: string, vs: string, fs: string): Prog {
-  const t0 = performance.now();
-  const v = shader(gl, gl.VERTEX_SHADER, vs, label);
-  const f = shader(gl, gl.FRAGMENT_SHADER, fs, label);
+/** a program whose compile and link have begun: the browser works on several at once, if none is asked for yet */
+export interface Started {
+  readonly gl: WebGL2RenderingContext;
+  readonly program: WebGLProgram;
+  readonly label: string;
+  readonly stages: readonly { shader: WebGLShader; kind: 'vertex' | 'fragment'; text: string }[];
+}
+export function startProgram(gl: WebGL2RenderingContext, label: string, vs: string, fs: string): Started {
   const p = gl.createProgram();
   if (!p) throw new Error(`${label}: gl.createProgram returned null (context lost?)`);
-  gl.attachShader(p, v);
-  gl.attachShader(p, f);
+  const stages = (
+    [
+      ['vertex', gl.VERTEX_SHADER, vs],
+      ['fragment', gl.FRAGMENT_SHADER, fs],
+    ] as const
+  ).map(([kind, type, text]) => {
+    const s = gl.createShader(type);
+    if (!s) throw new Error(`${label}: gl.createShader returned null (context lost?)`);
+    gl.shaderSource(s, text);
+    gl.compileShader(s);
+    gl.attachShader(p, s);
+    return { shader: s, kind, text };
+  });
   gl.linkProgram(p);
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS))
+  return { gl, program: p, label, stages };
+}
+/** whether it can be finished without waiting (a browser that cannot say so says yes: finishing it then waits) */
+export function programDone(s: Started): boolean {
+  const ask = s.gl.getExtension('KHR_parallel_shader_compile');
+  return !ask || s.gl.isContextLost() || Boolean(s.gl.getProgramParameter(s.program, ask.COMPLETION_STATUS_KHR));
+}
+/** the program, waited for if it must be; one that failed is an error with the compiler's words and the line */
+export function finishProgram(started: Started): Prog {
+  const { gl, program: p, label, stages } = started;
+  const t0 = performance.now();
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+    for (const { shader, kind, text } of stages) {
+      if (gl.getShaderParameter(shader, gl.COMPILE_STATUS)) continue;
+      const log = gl.getShaderInfoLog(shader) ?? '(no info log)';
+      // the first failing line, with its text, so the report says where
+      const at = /ERROR: \d+:(\d+)/.exec(log)?.[1];
+      const line = at ? `\n  line ${at}: ${text.split('\n')[Number(at) - 1]?.trim()}` : '';
+      throw new Error(`${label}: the ${kind} shader did not compile:\n${log}${line}`);
+    }
     throw new Error(`${label}: the program did not link:\n${gl.getProgramInfoLog(p) ?? '(no info log)'}`);
-  gl.deleteShader(v);
-  gl.deleteShader(f);
+  }
+  for (const { shader } of stages) gl.deleteShader(shader);
   compileMs += performance.now() - t0;
   (p as unknown as { label: string }).label = label; // the cost harness names its draws by this
   const block = gl.getUniformBlockIndex(p, 'Frame');
@@ -69,6 +86,8 @@ export function program(gl: WebGL2RenderingContext, label: string, vs: string, f
   }
   return { gl, program: p, label, samplers };
 }
+export const program = (gl: WebGL2RenderingContext, label: string, vs: string, fs: string): Prog =>
+  finishProgram(startProgram(gl, label, vs, fs));
 
 /**
  * The texture registry: a texture has a name; a program's samplers are the names it reads;

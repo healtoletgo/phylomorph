@@ -3,7 +3,7 @@
 // ripples, the waves and the rapids. A texel holds the surface's slope along and across the wind, and the squares of
 // both; its mips average them, so a far pixel reads the mean slope it sees and, from the squares, the variance of what
 // it cannot see: the roughness that spreads a reflection. No footprint rule and no noise of its own is needed.
-import { checkError, checkFramebuffer, type Prog, program } from './gl.ts';
+import { checkError, checkFramebuffer, finishProgram, type Prog, type Started, startProgram } from './gl.ts';
 import { gpuHold, texBytes } from './gpumem.ts';
 import { hash3 } from './hash.ts';
 
@@ -72,8 +72,9 @@ export class Waves {
   private readonly gl: WebGL2RenderingContext;
   readonly texture: WebGLTexture;
   private readonly fbo: WebGLFramebuffer;
-  private readonly prog: Prog;
-  private readonly at: WebGLUniformLocation | null;
+  readonly started: Started;
+  private prog: Prog | undefined;
+  private at: WebGLUniformLocation | null = null;
   private waves: Wave[][] = [];
   private wind = Number.NaN;
   private time = Number.NaN;
@@ -86,8 +87,7 @@ export class Waves {
     this.texture = t;
     this.fbo = fbo;
     const sh = tileProgram();
-    this.prog = program(gl, 'waves', sh.vs, sh.fs);
-    this.at = gl.getUniformLocation(this.prog.program, 'uWave');
+    this.started = startProgram(gl, 'waves', sh.vs, sh.fs);
     const A = gl.TEXTURE_2D_ARRAY;
     gl.bindTexture(A, t);
     gl.texStorage3D(A, Math.log2(SIZE) + 1, gl.RGBA16F, SIZE, SIZE, WAVE_TILES.length);
@@ -113,6 +113,10 @@ export class Waves {
   update(t: number, wind: number): void {
     if (t === this.time && wind === this.wind) return;
     const { gl } = this;
+    if (!this.prog) {
+      this.prog = finishProgram(this.started);
+      this.at = gl.getUniformLocation(this.prog.program, 'uWave');
+    }
     if (wind !== this.wind) this.waves = WAVE_TILES.map((_, i) => wavesOf(i, wind));
     this.time = t;
     this.wind = wind;

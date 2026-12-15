@@ -73,6 +73,9 @@ page.__messages = messages;
 /** The smoke waits for 'ready'; 'error' says the page gave up (its messages say why). */
 export const setReady = (v: 'ready' | 'error'): void => {
   page.__ready = v;
+  const loading = document.getElementById('loading');
+  if (!loading || v !== 'error') return;
+  loading.textContent = `Loading stopped while ${messages.at(-1)?.msg ?? 'starting, with no message'}`;
 };
 window.addEventListener('error', (e) => problem('uncaught error', e.error ?? e.message));
 window.addEventListener('unhandledrejection', (e) => problem('unhandled rejection', e.reason));

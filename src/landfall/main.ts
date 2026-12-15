@@ -157,6 +157,9 @@ function fit(): void {
   }
 }
 
+/** how much of a frame the opening's steps may take (ms); a step itself can be longer */
+const STEP_MS = 8;
+
 // backlog 4, split boot():
 // the bench first, then the source and the drag
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: the reason is in the comment above
@@ -205,7 +208,7 @@ function boot(): void {
    * The text, checked and drawn. A mistake (a diagnostic at a span,
    * or any failure) leaves the last good world as it was. True when the text is now the world.
    */
-  const tryText = (t: string): boolean => {
+  const tryText = (t: string, opening = false): boolean => {
     let built: { w: World; parts: Part[] };
     const t0 = performance.now();
     try {
@@ -221,7 +224,7 @@ function boot(): void {
     lap.check += performance.now() - t0;
     const t1 = performance.now();
     try {
-      spine.setWorld(built.w);
+      spine.setWorld(built.w, opening);
     } catch (e) {
       let again: unknown = null;
       if (lastWorld) {
@@ -261,7 +264,8 @@ function boot(): void {
     if (parts.map((p) => p.path).join() !== was) onParts();
     return true;
   };
-  if (!tryText(text)) throw new Error('the scene text does not check (its diagnostic is in the messages)');
+  // (in steps: the page's own controls are there at once, and the loop makes the world a little a frame)
+  if (!tryText(text, true)) throw new Error('the scene text does not check (its diagnostic is in the messages)');
   /**
    * the ground under a part's drawn place: the store's (thousands of places are read at a tap; the field's CPU body, at
    * tens of ms each, froze the page for a minute), but while a handle is dragged the level it stands at
@@ -1367,6 +1371,7 @@ function boot(): void {
     text: () => text,
     stale: () => stale,
     cameraTo(panDeg, tiltDeg, fovDeg) {
+      spine.clearAir();
       look({ yaw: panDeg, pitch: tiltDeg, ...(fovDeg === undefined ? {} : { zoom: zoomFor(fovDeg) }) });
     },
     view(name) {
@@ -1379,6 +1384,7 @@ function boot(): void {
     groundAt: (x, z) => spine.groundAt(x, z),
     groundRows: (col, distances) => spine.groundRows(col, distances),
     hold(seconds) {
+      spine.clearAir();
       held = seconds;
     },
     bench: () => runBench(() => {}),
@@ -1405,6 +1411,7 @@ function boot(): void {
       for (const o of off) spine.off.add(o);
     },
     holdDensity(dpr) {
+      spine.clearAir();
       densityHeld = dpr;
     },
     density: () => ({
@@ -1507,6 +1514,12 @@ function boot(): void {
       spine.time = held ?? t / 1000;
       // detail chosen at the moving density, whatever the canvas's
       spine.detailScale = Math.min(canvasDpr, DPR_CAP) / canvasDpr;
+      spine.step(STEP_MS);
+      if (spine.reach === 0) {
+        trailStep(`opening: ${spine.last}`);
+        requestAnimationFrame(loop);
+        return;
+      }
       if (drag?.at) {
         // a handle moved: the world is built from the moved text and drawn, and the frame's cost is the whole of it
         const [x, z] = drag.at;
@@ -1526,7 +1539,8 @@ function boot(): void {
         `a frame took ${took.toFixed(0)} ms (the page was frozen that long)`,
         new Error(`the frame's own work: ${spine.last}`),
       );
-    if (!ready) {
+    document.getElementById('loading')?.remove(); // (the first frame is the same fog)
+    if (!ready && spine.reach === Number.POSITIVE_INFINITY) {
       ready = true;
       setReady('ready');
     }
@@ -1536,9 +1550,14 @@ function boot(): void {
   requestAnimationFrame(loop);
 }
 
-try {
-  boot();
-} catch (e) {
-  problem('starting Landfall', e);
-  setReady('error');
-}
+// after the browser has painted once, so that it says it is loading before the work begins
+requestAnimationFrame(() =>
+  setTimeout(() => {
+    try {
+      boot();
+    } catch (e) {
+      problem('starting Landfall', e);
+      setReady('error');
+    }
+  }),
+);

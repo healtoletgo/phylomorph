@@ -7,7 +7,7 @@
 //    that climbs faster sees the sky), and how far the land is at MIRROR_STEPS shares of that tangent.
 // They hold no light: what the ray meets is lit in the frame that draws it, so a reflection never lags.
 import { FIELD_PRELUDE } from './field.ts';
-import { checkError, checkFramebuffer, type Prog, program, type Textures } from './gl.ts';
+import { checkError, checkFramebuffer, type Prog, type Textures } from './gl.ts';
 import { gpuHold, texBytes } from './gpumem.ts';
 import { NT, NU } from './grid.ts';
 import { FULL, GRID, HEAD, MATTER, ROCK_STRIDE } from './shaders.ts';
@@ -53,7 +53,7 @@ void main() {
 }`,
 });
 
-const mirrorProgram = () => ({
+export const mirrorProgram = () => ({
   vs: `${HEAD}${FULL}\nvoid main() { gl_Position = fullscreen(); }`,
   fs: `${HEAD}${FIELD_PRELUDE}${GRID}
 uniform sampler2D uLandSeen;
@@ -175,7 +175,3 @@ export function makeMirror(gl: WebGL2RenderingContext, textures: Textures, prog:
   }
   return t;
 }
-export const compileMirror = (gl: WebGL2RenderingContext): Prog => {
-  const s = mirrorProgram();
-  return program(gl, 'water mirror', s.vs, s.fs);
-};

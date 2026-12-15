@@ -152,3 +152,4 @@ Sizes are S (an hour), M (a session) and L (several). The old Land study's backl
 - **Sky:** refraction and parallax in the ephemeris, the clock's wrap, fitted constants given sources. [W12, W16, W18]
 - **Past the store** (beyond 60 km) the cover follows a different rule. [G14]
 - The wake: a body moving through water or grass. [F]
+- [ ] **The opening's last waits** (2026-12-15, a first visit on an M2 Max: controls at 0.4 s, the first picture at about 4.5 s). The sky compiles two full programs (one for thunderstorms, which Landfall does not show) and then this sky's own; starting with its own should save most of a second. The undergrowth's placement waits about 0.5 s for its first draw.

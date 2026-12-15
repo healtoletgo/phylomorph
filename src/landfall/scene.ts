@@ -25,18 +25,22 @@ import {
   checkFramebuffer,
   compileMs,
   FrameBlock,
+  finishProgram,
   lookAlong,
   mul,
   type Prog,
   perspective,
   program,
+  programDone,
+  type Started,
+  startProgram,
   Textures,
 } from './gl.ts';
 import { gpuFree, gpuHold, texBytes } from './gpumem.ts';
 import { type CellParts, DU, MESH_COLS, MESH_ROWS, meshColumns, NT, NU, partCells, R0 } from './grid.ts';
 import { hash3, STREAM, streamSalt } from './hash.ts';
 import { info, note, problem } from './log.ts';
-import { compileMirror, landSeenProgram, MIRROR, makeMirror } from './mirror.ts';
+import { landSeenProgram, MIRROR, makeMirror, mirrorProgram } from './mirror.ts';
 import {
   BLADE_LIGHT,
   bladeBakeProgram,
@@ -166,6 +170,17 @@ const POOL_ROWS = 1024;
 const CELL_FLOATS = 6; // a listed instance: aCell (4), then the first row of its block, then which part of its subcell
 /** the parts of a frame the benchmark can leave out, to time each: the blades' pixels alone (their vertices still run, each blade drawn with no width) */
 export type FramePart = 'blades' | 'rocks' | 'volume' | 'grass pictures' | 'cloud shadows' | 'night';
+interface Source {
+  name: string;
+  key: string;
+  far?: boolean;
+  make: () => { vs: string; fs: string };
+}
+/** the river and the sea lie farther from the eye than this (m): short of it the world is whole without its water */
+const NEAR_READY = 30;
+/** the opening fog: how far one sees at first (m), and how fast that grows (e-folds a second) */
+const FOG_START = 5;
+const FOG_LIFT = 2.6;
 export class Spine {
   /** ms spent giving a field its ground at the eye (the CPU body) and baking its stores, since last read (the page's drag numbers) */
   readonly lap = { eye: 0, store: 0 };
@@ -317,6 +332,14 @@ export class Spine {
   }
   private root: Node | undefined;
   private bakeProg: Prog | undefined;
+  private plan = new Map<string, Source>(); // the programs of the world now, by name
+  private readonly started = new Map<string, Started>(); // those begun and not yet asked for, by their cache key
+  private opening: Generator<'more' | 'waiting'> | undefined; // the steps left of a world opened in steps
+  /** how far from the eye the world is ready to be drawn (m): 0 nothing, at first; without end when all of it is */
+  reach = 0;
+  private seen = FOG_START; // how far one sees in the opening fog (m)
+  private fog = 3.912 / FOG_START; // and what that fog adds to the haze
+  private liftedAt = 0;
   private groundProg: Prog | undefined;
   private waterProg: Prog | undefined; // the ground's, for the cells that hold water
   /** the ground's fixed work for the view (shaders.groundCache): four textures a texel a pixel and their depth, made when groundKey changes */
@@ -619,8 +642,9 @@ export class Spine {
     return [this.eye[0], this.ground + EYE_HEIGHT, this.eye[1]];
   }
 
-  /** A new world: its look goes to the frame block (no recompile, no re-bake), its ground height is the field. */
-  setWorld(w: World): void {
+  /** A new world: its look goes to the frame block (no recompile, no re-bake), its ground height is the field.
+   * inSteps: what it needs is made by `step`, a little a frame; else all of it now. */
+  setWorld(w: World, inSteps = false): void {
     this.world = w;
     const ground = packMatter(w.matter);
     this.matterK = w.river ? [...ground, ...packMatter(w.river)] : ground;
@@ -628,10 +652,10 @@ export class Spine {
     this.riverMatter = w.river;
     this.meadow = w.meadow;
     this.rocks = w.rocks.map((r) => ({ ...r, color: r.matter.color, roughness: r.matter.roughness }));
-    this.setField(w.height);
+    this.setField(w.height, inSteps);
   }
   /** A new field: lowered, its program found by the shape hash, its constants uploaded, its store found by the value hash. */
-  private setField(root: Node): void {
+  private setField(root: Node, inSteps: boolean): void {
     const l = lower(root);
     this.root = root;
     this.lowered = l;
@@ -650,69 +674,151 @@ export class Spine {
     this.matterKey = cyrb53(this.matterK.join(','));
     this.classifyRocks();
     this.uploadConstants(this.allConstants(l));
-    this.bakeProg = this.programs.get(`bake:${l.shape}`, () => {
-      const s = shaders.bake(l);
-      return program(this.gl, 'bake', s.vs, s.fs);
-    });
-    this.groundCacheProg = this.programs.get(`groundcache:${l.shape}`, () => {
-      const s = shaders.groundCache(l, MEADOW_BEND + MEADOW);
-      return program(this.gl, 'ground cache', s.vs, s.fs);
-    });
-    this.volumeProg = this.programs.get(`volume:${l.shape}`, () => {
-      const s = shaders.groundVolume(MEADOW_BEND + MEADOW + BLADE_LIGHT + VOLUME + STRIP_OVERLAP + GROUND_LAYER);
-      return program(this.gl, 'ground volume', s.vs, s.fs);
-    });
-    this.stripProg = this.programs.get(`strips:${l.shape}`, () => {
-      const s = stripProgram(l);
-      return program(this.gl, 'strips', s.vs, s.fs);
-    });
-    this.placeProg = this.programs.get(`place:${l.shape}`, () => {
-      const s = placeProgram(l);
-      return program(this.gl, 'strip placement', s.vs, s.fs);
-    });
-    this.groundProg = this.programs.get(`ground:${l.shape}`, () => {
-      const s = shaders.ground(l);
-      return program(this.gl, 'ground', s.vs, s.fs);
-    });
-    this.waterProg = this.programs.get(`water's ground:${l.shape}`, () => {
-      const s = shaders.ground(l, { waters: WATERS, mirror: MIRROR });
-      return program(this.gl, 'water and its banks', s.vs, s.fs);
-    });
-    this.bladeBakeProg = this.where
-      ? this.programs.get(`bladebake:${l.shape}:${this.where.shape}`, () => {
-          const sh = bladeBakeProgram(l, this.where as Lowered);
-          return program(this.gl, 'blade table', sh.vs, sh.fs);
-        })
-      : undefined;
-    this.grassProg = this.where
-      ? this.programs.get('grass', () => {
-          const sh = grassProgram();
-          return program(this.gl, 'grass', sh.vs, sh.fs);
-        })
-      : undefined;
-    this.resetGrass(); // a new program reads a new table
-    this.rockProg = this.rocks.length
-      ? this.programs.get(`rocks:${l.shape}`, () => {
-          const sh = rockProgram(l);
-          return program(this.gl, 'rocks', sh.vs, sh.fs);
-        })
-      : undefined;
     const t0 = performance.now();
     this.ground = evalField(root, this.eye);
-    const t1 = performance.now();
-    this.ensureStore();
-    this.lap.eye += t1 - t0;
-    this.lap.store += performance.now() - t1;
+    this.lap.eye += performance.now() - t0;
+    this.opening = this.build(l, inSteps);
+    if (inSteps) return;
+    for (const _ of this.opening); // every step now
+    this.opening = undefined;
+  }
+  /**
+   * The world's programs and stores, in steps, so that a page can draw between them: every program is started at once
+   * (the browser compiles them side by side), then what stands near the eye is made, then the water and what it
+   * mirrors, which lie farther off. `reach` says how far the world is ready. inSteps: 'waiting' is given while the
+   * browser still compiles; without it, the programs are waited for.
+   */
+  private *build(l: Lowered, inSteps: boolean): Generator<'more' | 'waiting'> {
+    const t0 = performance.now();
+    this.plan = new Map(this.sources(l).map((s) => [s.name, s]));
+    for (const s of this.plan.values())
+      if (!this.programs.has(s.key) && !this.started.has(s.key)) {
+        const { vs, fs } = s.make();
+        this.started.set(s.key, startProgram(this.gl, s.name, vs, fs));
+      }
+    const come = (far: boolean): boolean =>
+      [...this.plan.values()].every((s) => {
+        const at = this.started.get(s.key);
+        return (s.far && !far) || !at || programDone(at);
+      });
+    const own = [this.waves.started, this.shadows.started];
+    if (inSteps) {
+      yield 'more';
+      while (!(come(false) && own.every(programDone) && this.sky.ready)) yield 'waiting';
+    }
+    this.bakeProg = this.need('store');
+    this.groundCacheProg = this.need('ground cache');
+    this.volumeProg = this.need('ground volume');
+    this.stripProg = this.need('strips');
+    this.placeProg = this.need('strip placement');
+    this.groundProg = this.need('ground');
+    this.bladeBakeProg = this.where ? this.need('blade table') : undefined;
+    this.grassProg = this.where ? this.need('grass') : undefined;
+    this.rockProg = this.rocks.length ? this.need('rocks') : undefined;
+    this.resetGrass(); // a new program reads a new table
+    yield* this.nearStores(l);
+    if (inSteps) {
+      // each part drawn once, unseen, before the first frame that is: a program's first draw waits on the GPU again
+      const held: FramePart[] = ['volume', 'blades', 'rocks'].filter(
+        (x): x is FramePart => !this.off.has(x as FramePart),
+      );
+      for (const x of held) this.off.add(x);
+      this.draw();
+      yield 'more';
+      for (const x of held) {
+        this.off.delete(x);
+        this.draw();
+        yield 'more';
+      }
+    }
+    this.reach = Math.max(this.reach, NEAR_READY);
+    if (inSteps) while (!come(true)) yield 'waiting';
+    yield* this.farStores(l);
+    this.waterProg = this.need('water and its banks');
+    this.reach = Number.POSITIVE_INFINITY;
+    this.lap.store += performance.now() - t0;
     info(
-      `field shape ${l.shape.slice(0, 6)} value ${l.value.slice(0, 6)}: ${this.counters()}; ${compileMs.toFixed(0)} ms compiling`,
+      `field shape ${l.shape.slice(0, 6)} value ${l.value.slice(0, 6)}: ${this.counters()}; ` +
+        `${compileMs.toFixed(0)} ms waiting for compiles`,
     );
+  }
+  /** the opening's next steps, for about so many ms: call it once a frame until `reach` has no end */
+  step(ms: number): void {
+    const t0 = performance.now();
+    while (this.opening && performance.now() - t0 < ms) {
+      const at = this.opening.next();
+      if (at.done) this.opening = undefined;
+      else if (at.value === 'waiting') return;
+    }
+  }
+  /** Every program this world is drawn with. far: only the water, and what it mirrors, needs it. */
+  private sources(l: Lowered): Source[] {
+    const w = this.where;
+    const all: (Source | false)[] = [
+      ...l.passes.map((p) => ({
+        name: `pass${p.id}`,
+        key: `pass:${l.shape}:${p.id}`,
+        make: () => (p.course === undefined ? shaders.pass(p.id, p.glsl) : shaders.levels(p.id, p.glsl)),
+      })),
+      { name: 'store', key: `bake:${l.shape}`, make: () => shaders.bake(l) },
+      { name: 'water', key: `water:${l.shape}`, make: () => shaders.water(l) },
+      { name: 'shade', key: 'shade', make: () => shaders.shade() },
+      { name: 'rockcover', key: 'rockcover', make: () => shaders.rockCover() },
+      {
+        name: 'ground cache',
+        key: `groundcache:${l.shape}`,
+        make: () => shaders.groundCache(l, MEADOW_BEND + MEADOW),
+      },
+      {
+        name: 'ground volume',
+        key: `volume:${l.shape}`,
+        make: () => shaders.groundVolume(MEADOW_BEND + MEADOW + BLADE_LIGHT + VOLUME + STRIP_OVERLAP + GROUND_LAYER),
+      },
+      { name: 'strips', key: `strips:${l.shape}`, make: () => stripProgram(l) },
+      { name: 'strip placement', key: `place:${l.shape}`, make: () => placeProgram(l) },
+      { name: 'ground', key: `ground:${l.shape}`, make: () => shaders.ground(l) },
+      this.rocks.length > 0 && { name: 'rocks', key: `rocks:${l.shape}`, make: () => rockProgram(l) },
+      w && { name: 'meadowcover', key: `meadowcover:${l.shape}:${w.shape}`, make: () => meadowCoverProgram(l, w) },
+      w && { name: 'blade table', key: `bladebake:${l.shape}:${w.shape}`, make: () => bladeBakeProgram(l, w) },
+      w && { name: 'grass', key: 'grass', make: () => grassProgram() },
+      w && { name: 'bladetile', key: 'bladetile', make: () => tileProgram() },
+      w && { name: 'pictures', key: 'pictures', make: () => pictureProgram() },
+      w && { name: 'ground pictures', key: 'groundpictures', make: () => groundPictureProgram() },
+      { name: 'the opening fog', key: 'fog', make: () => shaders.fog() },
+      { name: 'the swell', key: 'swell', far: true, make: swellProgram },
+      { name: 'the standing waves', key: 'standing', far: true, make: standingProgram },
+      { name: 'land seen', key: 'land seen', far: true, make: () => landSeenProgram(MEADOW) },
+      { name: 'water mirror', key: 'water mirror', far: true, make: mirrorProgram },
+      {
+        name: 'water and its banks',
+        key: `water's ground:${l.shape}`,
+        far: true,
+        make: () => shaders.ground(l, { waters: WATERS, mirror: MIRROR }),
+      },
+    ].map((x) => x || false);
+    return all.filter((x) => x !== false);
+  }
+  /** one of `sources`, by its name: waited for if it is still compiling */
+  private need(name: string): Prog {
+    const s = this.plan.get(name);
+    if (!s) throw new Error(`this world has no program "${name}"`);
+    return this.programs.get(s.key, () => {
+      const at = this.started.get(s.key);
+      this.started.delete(s.key);
+      if (at) return finishProgram(at);
+      const { vs, fs } = s.make();
+      return program(this.gl, s.name, vs, fs);
+    });
   }
   setEye(x: number, z: number): void {
     this.eye = [x, z];
     this.classifyRocks();
     if (this.root) {
       this.ground = evalField(this.root, this.eye);
-      this.ensureStore();
+      const l = this.lowered;
+      if (!l) throw new Error('no field set');
+      for (const _ of this.nearStores(l)); // every step now
+      for (const _ of this.farStores(l));
     }
   }
   counters(): string {
@@ -870,17 +976,12 @@ export class Spine {
     checkError(gl, 'uploading the constants');
   }
 
-  /** The store for this value and eye: baked on a miss, reused on a hit. */
-  private ensureStore(): void {
-    const l = this.lowered;
-    if (!l || !this.bakeProg) throw new Error('no field set');
+  /** The stores for this value and eye, a step each: baked on a miss, reused on a hit. Here what the near ground needs */
+  private *nearStores(l: Lowered): Generator<'more'> {
     const eye = this.eye.join(',');
     // the passes first, each into a texture of its own (a pass reads the ones before it); then the store, which reads them all
     for (const p of l.passes) {
-      const prog = this.programs.get(`pass:${l.shape}:${p.id}`, () => {
-        const sh = p.course === undefined ? shaders.pass(p.id, p.glsl) : shaders.levels(p.id, p.glsl);
-        return program(this.gl, `pass${p.id}`, sh.vs, sh.fs);
-      });
+      const prog = this.need(`pass${p.id}`);
       const course = p.course;
       this.textures.set(
         course === undefined ? `uPass${p.id}` : `uLevel${p.id}`,
@@ -888,15 +989,15 @@ export class Spine {
           this.bake(prog, `pass ${p.id}`, course === undefined ? undefined : [course, 1]),
         ),
       );
+      yield 'more';
     }
-    const store = this.bakes.get(`${l.value}|${eye}`, () => this.bake(this.bakeProg as Prog, 'store'));
+    const store = this.bakes.get(`${l.value}|${eye}`, () => this.bake(this.need('store'), 'store'));
     this.textures.set('uStore', store);
-    const water = this.programs.get(`water:${l.shape}`, () => {
-      const s = shaders.water(l);
-      return program(this.gl, 'water', s.vs, s.fs);
-    });
+    yield 'more';
+    const water = this.need('water');
     const wat = this.bakes.get(`water:${l.value}|${eye}`, () => this.bake(water, 'water', undefined, false, true));
     this.textures.set('uWater', wat);
+    yield 'more';
     // the two stores, read back once for this world, sea and eye: the page asks them for heights, and they part the mesh
     const key = `${l.value}|${this.rockKey}|${this.sea}|${eye}`;
     if (key !== this.storesKey) {
@@ -909,19 +1010,15 @@ export class Spine {
       this.resetGrass(); // and the listed blades and their rows: the ground they stand on has changed
       this.storesKey = key;
     }
-    const shade = this.programs.get('shade', () => {
-      const sh = shaders.shade();
-      return program(this.gl, 'shade', sh.vs, sh.fs);
-    });
+    yield 'more';
+    const shade = this.need('shade');
     this.textures.set(
       'uShade',
       this.bakes.get(`shade:${l.value}|${eye}`, () => this.bake(shade, 'shade', undefined, true)),
     );
     // the rocks' coverage store: its own bake, keyed by the rocks and the eye, so moving a rock never re-bakes the ground
-    const cover = this.programs.get('rockcover', () => {
-      const sh = shaders.rockCover();
-      return program(this.gl, 'rockcover', sh.vs, sh.fs);
-    });
+    yield 'more';
+    const cover = this.need('rockcover');
     this.textures.set(
       'uRockCover',
       this.bakes.get(`rocks:${this.rockKey}|${eye}`, () => this.bake(cover, 'rock coverage', undefined, true)),
@@ -929,19 +1026,21 @@ export class Spine {
     // the meadow's cover store: the share of each node's ground that is meadow, per place (it reads the store, the water, the slope and the rocks' mask)
     const where = this.where;
     if (where) {
-      const mcover = this.programs.get(`meadowcover:${l.shape}:${where.shape}`, () => {
-        const sh = meadowCoverProgram(l, where);
-        return program(this.gl, 'meadowcover', sh.vs, sh.fs);
-      });
+      yield 'more';
+      const mcover = this.need('meadowcover');
       this.textures.set(
         'uMeadow',
         this.bakes.get(`meadow:${l.value}|${where.value}|${this.matterKey}|${this.rockKey}|${this.sea}|${eye}`, () =>
           this.bake(mcover, 'meadow cover', undefined, true),
         ),
       );
+      yield 'more';
       this.ensureBladeTiles();
+      yield 'more';
       this.ensurePictures();
+      yield 'more';
       this.ensureGroundPictures();
+      yield 'more';
     } else {
       if (!this.noMeadow) {
         const gl = this.gl;
@@ -959,32 +1058,32 @@ export class Spine {
       this.textures.set('uTiles', this.noTiles());
       this.textures.set('uGP', this.noTiles());
     }
+  }
+  /** and what only the water needs, which stands farther off */
+  private *farStores(l: Lowered): Generator<'more'> {
+    const eye = this.eye.join(',');
+    const where = this.where;
     // the waves each place makes of its own (waters.ts)
-    for (const [name, make, of] of [
-      ['uSwell', swellProgram, ''],
-      ['uStanding', standingProgram, this.rockKey],
+    for (const [name, what, of] of [
+      ['uSwell', 'the swell', ''],
+      ['uStanding', 'the standing waves', this.rockKey],
     ] as const) {
-      const p = this.programs.get(name, () => {
-        const sh = make();
-        return program(this.gl, name, sh.vs, sh.fs);
-      });
-      const what = name === 'uSwell' ? 'the swell' : 'the standing waves';
+      const key = `${name}:${l.value}|${of}|${this.sea}|${eye}`;
       this.textures.set(
         name,
-        this.bakes.get(`${name}:${l.value}|${of}|${this.sea}|${eye}`, () => this.bake(p, what, undefined, true)),
+        this.bakes.get(key, () => this.bake(this.need(what), what, undefined, true)),
       );
+      yield 'more';
     }
     // the land as the water sees it, and the profile each place of the water mirrors (mirror.ts)
     const seenKey = `${l.value}|${where?.value}|${this.matterKey}|${this.rockKey}|${this.sea}|${this.meadow?.height}|${eye}`;
-    const seen = this.programs.get('land seen', () => {
-      const sh = landSeenProgram(MEADOW);
-      return program(this.gl, 'land seen', sh.vs, sh.fs);
-    });
+    const seen = this.need('land seen');
     this.textures.set(
       'uLandSeen',
       this.bakes.get(`seen:${seenKey}`, () => this.bake(seen, 'the land as the water sees it', undefined, true)),
     );
-    const mirror = this.programs.get('water mirror', () => compileMirror(this.gl));
+    yield 'more';
+    const mirror = this.need('water mirror');
     this.textures.set(
       'uMirror',
       this.bakes.get(`mirror:${seenKey}`, () => makeMirror(this.gl, this.textures, mirror)),
@@ -1011,10 +1110,7 @@ export class Spine {
     if (!m) return;
     const gl = this.gl;
     const tex = this.bakes.get(`tiles:${m.number}|${m.height[0]}|${m.height[1]}`, () => {
-      const p = this.programs.get('bladetile', () => {
-        const sh = tileProgram();
-        return program(gl, 'bladetile', sh.vs, sh.fs);
-      });
+      const p = this.need('bladetile');
       const t0 = performance.now();
       this.last = 'baking the blade tiles';
       this.writeFrame(); // the meadow's number is in the frame block
@@ -1188,7 +1284,7 @@ export class Spine {
     this.exposureAt = now;
     f.set('sun', [...this.light.dir, this.exposure]);
     f.set('glow', this.off.has('night') ? [0, 0, 0, 0] : [...this.light.glow, this.light.night]);
-    f.set('light', [...this.light.sun, this.light.beta]);
+    f.set('light', [...this.light.sun, this.light.beta + this.fog]);
     f.set('weather', [this.light.cover, (eye[1] ?? 0) - this.sea, this.light.wind, this.light.rain]);
     const [nx, nz, near, share, fx, fz, far] = this.clouds as [number, number, number, number, number, number, number];
     f.set('cloudsNear', [nx, nz, near, share * this.light.sunVis]); // (under a full overcast no pattern, only its dimming)
@@ -1227,10 +1323,52 @@ export class Spine {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
   }
+  /** The fog the world opens in: it thins as far as the world is ready, and then is gone. Koschmieder's law. */
+  private lift(): void {
+    const now = performance.now();
+    const dt = Math.min(0.05, (now - this.liftedAt) / 1000); // (a slow frame holds the fog, it does not skip it)
+    this.liftedAt = now;
+    if (this.seen === Number.POSITIVE_INFINITY || this.reach === 0) return;
+    this.seen = Math.min(this.seen * Math.exp(FOG_LIFT * dt), this.reach);
+    this.fog = 3.912 / this.seen;
+    if (this.fog < 0.03 * this.light.beta) this.clearAir();
+  }
+  /** no fog: for the benchmark, the pictures and the measurements */
+  clearAir(): void {
+    this.seen = Number.POSITIVE_INFINITY;
+    this.fog = 0;
+  }
+  /** the fog before the sky: a layer on the land, so straight up there is little of it and toward the horizon no end */
+  private drawFog(): void {
+    const gl = this.gl;
+    const p = this.need('the opening fog');
+    const t = Math.tan(this.fov / 2);
+    const { fwd, right, up } = this.basis;
+    this.textures.use(p);
+    gl.uniform3fv(this.loc(p, 'uFwd'), fwd);
+    gl.uniform3fv(
+      this.loc(p, 'uRight'),
+      right.map((x) => (x * t * this.canvas.width) / Math.max(1, this.canvas.height)),
+    );
+    gl.uniform3fv(
+      this.loc(p, 'uUp'),
+      up.map((x) => x * t),
+    );
+    gl.uniform1f(this.loc(p, 'uFog'), this.fog);
+    gl.disable(gl.DEPTH_TEST);
+    gl.depthMask(false);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.bindVertexArray(null);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.disable(gl.BLEND);
+    gl.depthMask(true);
+  }
   /** One drawn frame: the frame block once, then the passes. */
   draw(): void {
     const gl = this.gl;
-    if (!this.groundProg || !this.waterProg) throw new Error('no field set');
+    if (!this.groundProg) throw new Error('no field set');
+    this.lift();
     this.last = 'drawing the frame';
     this.last = "making the clouds' shadow map";
     const eyeY = this.ground + EYE_HEIGHT;
@@ -1267,6 +1405,7 @@ export class Spine {
     );
     this.textures.set('uAmb', this.sky.ambient);
     this.textures.set('uCube', this.sky.cube);
+    if (this.fog > 0) this.drawFog();
     if (halfVolume) {
       this.drawVolume();
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -1283,7 +1422,8 @@ export class Spine {
     gl.disable(gl.BLEND);
     this.textures.use(this.groundProg);
     this.drawMesh('the dry ground: drawing its mesh', 'dry');
-    this.textures.use(this.waterProg);
+    // (while the water is still being made its bed stands in for it, out of sight in the fog)
+    this.textures.use(this.waterProg ?? this.groundProg);
     this.drawMesh('the water and its banks: drawing their mesh', 'wet');
     this.last = 'the ground: after its draw';
     gl.bindVertexArray(null);
@@ -1414,10 +1554,7 @@ export class Spine {
     if (!m) return;
     const gl = this.gl;
     const tex = this.bakes.get(`pictures:${m.number}|${m.height[0]}|${m.height[1]}`, () => {
-      const p = this.programs.get('pictures', () => {
-        const sh = pictureProgram();
-        return program(gl, 'pictures', sh.vs, sh.fs);
-      });
+      const p = this.need('pictures');
       const t0 = performance.now();
       this.last = 'baking the undergrowth pictures';
       this.writeFrame();
@@ -1468,10 +1605,7 @@ export class Spine {
     if (!m) return;
     const gl = this.gl;
     const tex = this.bakes.get(`groundpictures:${m.number}|${m.height[0]}|${m.height[1]}`, () => {
-      const p = this.programs.get('groundpictures', () => {
-        const sh = groundPictureProgram();
-        return program(gl, 'ground pictures', sh.vs, sh.fs);
-      });
+      const p = this.need('ground pictures');
       const t0 = performance.now();
       this.last = 'baking the ground layer pictures';
       this.writeFrame();
@@ -1625,7 +1759,7 @@ export class Spine {
     const p = this.stripProg;
     if (!p) throw new Error('no field set');
     this.last = 'the undergrowth pictures';
-    this.textures.set('uPlace', this.ensurePlacement());
+    if (this.meadow) this.textures.set('uPlace', this.ensurePlacement());
     this.textures.use(p);
     gl.enable(gl.BLEND);
     if (this.counting) gl.blendFunc(gl.ONE, gl.ONE);

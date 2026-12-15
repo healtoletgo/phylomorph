@@ -41,6 +41,38 @@
         min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px)));
       }
     }
+    /* until the first frame: the fog the world opens in (scene.ts lift), in its colour at the opening hour */
+    #loading {
+      position: fixed;
+      inset: 0;
+      z-index: 1; /* over the picture, under the page's own controls */
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 0 32px;
+      text-align: center;
+      background: #8db1d1;
+      color: #22303c;
+      font:
+        500 15px / 1.4 system-ui,
+        sans-serif;
+    }
+    #loading i {
+      width: 30px;
+      height: 30px;
+      box-sizing: border-box;
+      border: 2.5px solid rgba(34, 48, 60, 0.22);
+      border-top-color: #22303c;
+      border-radius: 50%;
+      animation: loading 0.9s linear infinite;
+    }
+    @keyframes loading {
+      to {
+        transform: rotate(1turn);
+      }
+    }
     canvas#c {
       position: fixed;
       inset: 0;
@@ -1586,6 +1618,19 @@
   <body>
     <canvas id="c" role="img" aria-label="The V8 coast seen from its eye"></canvas>
     <canvas id="sel" aria-hidden="true"></canvas>
+    <div id="loading" role="status"><i></i>Loading</div>
+    <script>
+    // the program itself did not arrive (offline, say): nothing else is there to say so
+    addEventListener(
+      'error',
+      (e) => {
+        if (!(e.target instanceof HTMLScriptElement)) return;
+        const at = document.getElementById('loading');
+        at.textContent = 'Landfall could not load: its program did not arrive. Check the connection, then reload.';
+      },
+      true,
+    );
+    </script>
     <script src="main.js"></script>
   </body>
 </html>

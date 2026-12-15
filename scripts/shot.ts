@@ -6,7 +6,8 @@
 // A hard timeout kills Chrome and exits 1 (headless Chrome can hang on WebGL pages).
 // --el crops to the element with that id (or a
 // CSS selector); page errors, console errors and warnings, and Chrome's own log entries (Log.entryAdded) go to stderr.
-// --js runs in the page before the shot, after the page has loaded and --wait has passed (its result is ignored).
+// --js runs in the page before the shot, at most 1.5 s after it was opened (the rest of --wait passes after it): code
+// that needs a later moment waits for it itself. --result keeps what it returns.
 
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';

@@ -18,7 +18,7 @@
 //    full, a soft terminator), so the phase and the bright limb follow from the two places;
 //    the night side holds earthshine; an eclipse tints it.
 //  - its size is its angular radius, from the ephemeris's distance (the sky's pass reads the same number for its halo).
-import { locations, made, program } from './gl.ts';
+import { build, locations, made } from './gl.ts';
 import { problem } from './problems.ts';
 
 const W = 512;
@@ -151,7 +151,8 @@ async function load(file: string): Promise<Uint8Array> {
 }
 
 export function createMoon(gl: WebGL2RenderingContext, ready: () => void) {
-  const prog = program(gl, VS, FS, 'moon');
+  const built = build(gl, VS, FS, 'moon');
+  const prog = built.prog;
   const u = locations(gl, prog);
   let map: WebGLTexture | null = null;
   let loading = true;
@@ -181,6 +182,7 @@ export function createMoon(gl: WebGL2RenderingContext, ready: () => void) {
   };
   return {
     /** the map is still on its way */
+    built,
     get pending(): boolean {
       return loading;
     },

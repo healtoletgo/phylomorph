@@ -86,6 +86,13 @@ export function linked(gl: WebGL2RenderingContext, b: Building): boolean | null 
   return finish(gl, b);
 }
 
+/** whether a program has come, not waiting for it; one that failed is an error, as `program` makes it */
+export function arrived(gl: WebGL2RenderingContext, b: Building): boolean {
+  const is = linked(gl, b);
+  if (is === false) throw new Error(`${b.name}: ${b.error}`);
+  return is === true;
+}
+
 /** `linked`, waiting for the compiler: true or false, never null */
 export function waitLinked(gl: WebGL2RenderingContext, b: Building): boolean {
   return b.state === 'building' ? finish(gl, b) : b.state === 'linked';

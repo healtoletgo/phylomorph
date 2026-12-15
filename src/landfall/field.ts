@@ -535,8 +535,14 @@ export const natives: Record<Kind, Native> = {
     cpu: ([x, z], k) => {
       let best = 0;
       for (let t = 0; t < k.length; t += 4) {
-        const [cx, cz, height, radius] = k.slice(t, t + 4) as [number, number, number, number];
-        best = Math.max(best, height * Math.max(0, 1 - Math.hypot(x - cx, z - cz) / radius));
+        // (read in place, and most cones passed over without a root: a world opens with a million of these)
+        const height = k[t + 2] as number;
+        if (height <= best) continue;
+        const dx = x - (k[t] as number);
+        const dz = z - (k[t + 1] as number);
+        const radius = k[t + 3] as number;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < radius * radius) best = Math.max(best, height * (1 - Math.sqrt(d2) / radius));
       }
       return best;
     },

@@ -15,7 +15,7 @@
 // every later pass of ours sets its own state in full.
 
 import { OUTPUT } from '../output.ts';
-import { locations, made, program } from './gl.ts';
+import { arrived, build, locations, made } from './gl.ts';
 import { R_EARTH } from './math.ts';
 import { createMoon } from './moon.ts';
 import { complete } from './problems.ts';
@@ -143,11 +143,14 @@ export function createSky(
   const starCam = [0, 0, 1, 1];
   let travelled = 0; // the journey, degrees round the loop: where the stars are seen from
   let clock = 0; // the frame's own seconds, as draw is given them
-  const blit = program(gl, TRI, BLIT, 'sky blit');
+  const blitBuilt = build(gl, TRI, BLIT, 'sky blit');
+  const blit = blitBuilt.prog;
   const blitU = locations(gl, blit);
-  const screen = program(gl, TRI, SCREEN, 'sky screen');
+  const screenBuilt = build(gl, TRI, SCREEN, 'sky screen');
+  const screen = screenBuilt.prog;
   const screenU = locations(gl, screen);
-  const amb = program(gl, TRI, AMB, 'ambient');
+  const ambBuilt = build(gl, TRI, AMB, 'ambient');
+  const amb = ambBuilt.prog;
   const ambU = locations(gl, amb);
 
   const target2d = (w: number, h: number) => {
@@ -313,6 +316,11 @@ export function createSky(
       return live.cube;
     },
     ambient,
+    /** whether every program a frame's sky needs has come (draw it only then) */
+    get ready(): boolean {
+      const own = [blitBuilt, screenBuilt, ambBuilt, stars.built, moon.built].filter((b) => !arrived(gl, b));
+      return r.ready && own.length === 0;
+    },
     /** a redraw of the cube is part-way: the page keeps drawing until it is whole */
     get busy(): boolean {
       return job !== null;
