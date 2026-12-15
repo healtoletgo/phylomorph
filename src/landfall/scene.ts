@@ -111,6 +111,11 @@ const WEATHER = {
   windGust: 0.75,
   visibility: 300,
 };
+/**
+ * the sun looks as large as the moon (Shawn, 2026-12-15): 7 times its true size where the moon is 10, as its glow adds
+ * the rest (measured across both at sunset)
+ */
+const SKY = { weather: WEATHER, magnification: { sun: 7 } };
 // the world's number: the wind's and the water's noise are streams of it (hash.ts). One number, here for now; the language backlog's "one world" moves it into the scene text.
 const WORLD_NUMBER = 1;
 /** The camera's basis from its angles: forward, right, and up (right x forward). */
@@ -393,7 +398,7 @@ export class Spine {
       () => {}, // (Landfall draws a frame every animation frame, so nothing arriving later needs asking for one)
     );
     this.sky.set({
-      sky: { weather: WEATHER },
+      sky: SKY,
       hours: 10,
       date: '2026-06-21',
       lat: 49,
@@ -483,7 +488,7 @@ export class Spine {
   }
   /** the hour (local mean solar time), the date and the latitude: the sky is made again and the light read from it */
   setWhen(hours: number, date: string, lat: number): void {
-    this.sky.set({ sky: { weather: WEATHER }, hours, date, lat });
+    this.sky.set({ sky: SKY, hours, date, lat });
     this.relight();
   }
   /** the sun and the moon: bearing (degrees clockwise from north) and elevation (degrees) */
