@@ -86,12 +86,14 @@ Sizes are S (an hour), M (a session) and L (several). The old Land study's backl
   (2.25 times the pixels) and is kept as long as it holds 33 ms: 31 ms a frame after the bench. It also heats the phone.
   Decided (Shawn, 2026-12-15): quality is never traded for speed, so 3x stays; the rendering is being rethought
   instead.
+- [ ] **On the phone everything halves in speed after 15 to 20 s** (5e73e63, c8e0b54; not 4e2686f). Cause not known;
+  next, the old build at its own address, benched beside the new (meta/history/2026-12-15-grass-handoff.md).
 - [ ] **The rendering rethink** (meta/design/render-rethink.md; Shawn, 2026-12-15: yes to the three steps). Not its slices
   redrawn one in eight a frame: that would slow the undergrowth and stale the cloud shadows, and light has no memory.
   1. [x] **Run only the blades a view sees.** A subcell is listed by its quarters or sixteenths when the view is narrow
      (`partOf`, `grassCells`), counts are near exact, not a power of two. Slots on "Rolling grass hills": 5° 2.32M to
      0.38M, 15° 2.01M to 0.49M, 60° 594k to 298k. Blades past 24 m stand in new places, the meadow's colour and contrast
-     the same. Not yet benched on the phone.
+     the same. On the phone at 5°: 7.8 of 15.7 ms to 3.5 of 14.3.
   2. [ ] **Keep what the land is, light it every frame:** shape and material kept by direction, so a turn or a zoom
      reuses them.
   3. [ ] **The undergrowth as Shawn's overlapping pictures,** moving with the wind every frame (strips.ts). Live for
@@ -102,7 +104,8 @@ Sizes are S (an hour), M (a session) and L (several). The old Land study's backl
      still at 60° 9.0 ms a draw (was 11.7 in 4e2686f), at 5° 10.2 (was 16.8); but from 20 s in every moving stage
      fell to 16 to 25 fps, not explained (the desktop shows no such change). Since then: no second drawing of the
      ground for the half-size pass, and only the strips a view can hold are run. Left: a turn makes the ground's
-     cache again every frame, about as dear as the rest of the frame (step 2); drop the volume once the pictures are accepted; find why the near strips' blades look blunt at 30°.
+     cache again every frame, about as dear as the rest of the frame
+     (step 2); drop the volume once the pictures are accepted; find why the near strips' blades look blunt at 30°.
 - [x] **The clouds cast shadows** (the sky's own map, read inside `shadowAt()`, so the ground, blades, volume, rocks and water all take them; it slides with the wind between makes). The scene's cumulus went from 0.12 to 0.28: at 0.12 the clouds were too thin to shade anything. Not yet benched on the phone. The moon casts no cloud shadows.
 - [x] **Shadows keep up with the sky** (Shawn, 2026-12-15: they lagged when he dragged time). The land's map was made an
   eighth a frame and shown 8 to 15 frames late; now the slice the view sees is made whole in the frame that reads it,
