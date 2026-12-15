@@ -597,18 +597,24 @@ function boot(): void {
     const keep = { view: { ...view }, when: { ...when }, selected };
     const t0 = performance.now();
     info(
-      `bench: started; canvas ${canvas.width}x${canvas.height} at ${devicePixelRatio}x, ${views.length} views, then five zooms, the meadow part by part at 60° and 5°, two turns, a day and a handle drag`,
+      `bench: started; canvas ${canvas.width}x${canvas.height} at ${devicePixelRatio}x, ${views.length} views, the meadow still at 60° and 5°, five zooms turning, the meadow part by part at 60° and 5°, two turns, a day and a handle drag`,
     );
     try {
       for (const v of views) {
         say(`view ${v.name}`);
         await stage(`view "${v.name}"`, 500, () => turnTo(v));
       }
-      // zooming in (Shawn, 2026-12-14: smooth zoomed out, sluggish zoomed far in): the meadow's view held at each zoom while turning slowly, then at
-      // the tightest zoom with each part left out in turn, so the frame time each part costs shows on a device with no GPU timer
+      // zooming in (Shawn, 2026-12-14: smooth zoomed out, sluggish zoomed far in): the meadow's view held still at the widest and tightest zoom (early, while the phone is
+      // cool: a still view keeps its blade table, the frame's work when looked at), then turning slowly at each zoom, then at the widest and tightest zoom with each part left
+      // out in turn, so the frame time each part costs shows on a device with no GPU timer
       const meadowView = views.find((v) => v.name === 'Rolling grass hills') ?? views[0];
       if (!meadowView) note('bench: the scene has no views, so no zoom stages');
       else {
+        for (const fov of [60, 5]) {
+          say(`zoom ${fov}°, still`);
+          look({ yaw: meadowView.pan, pitch: meadowView.tilt, zoom: zoomFor(fov) });
+          await stage(`zoom ${fov}° on "${meadowView.name}", still`, 2000, () => {});
+        }
         for (const fov of [60, 30, 15, 8, 5]) {
           say(`zoom ${fov}°`);
           await stage(`zoom ${fov}° on "${meadowView.name}", turning`, 2000, (f) =>
