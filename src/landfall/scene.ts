@@ -73,6 +73,7 @@ import { ShadowMap } from './shadow.ts';
 import { createSky } from './sky/sky.ts';
 import { lightAt } from './sky/sun.ts';
 import { airOf } from './sky/weather.ts';
+import { PIC_H, PIC_LAYERS, PIC_W, pictureProgram, rings, stripProgram } from './strips.ts';
 import { createTiles, DX as TILE_DX, type Tiles } from './tiles.ts';
 import { step } from './trail.ts';
 import { waveRows } from './water.ts';
@@ -317,6 +318,10 @@ export class Spine {
   }
   /** parts of the frame left out, to time what each costs (the benchmark's stages): the geometry blades, the rocks, the meadow's volume */
   off = new Set<FramePart>();
+  /** the study: the undergrowth drawn as pictures (strips.ts) in place of the marched volume (a switch of its own: leaveOut([]) must not turn it on) */
+  pictures = false;
+  private counting = false;
+  private stripProg: Prog | undefined;
   fov = (60 * Math.PI) / 180; // vertical, radians
   /** the density detail is chosen at, as a share of the canvas's (Shawn, 2026-12-15: the grass chosen at 2x always): a phone's sharp 3x canvas at rest draws the same blades,
    * bands and fades as its 2x canvas while moving, only with finer pixels, so coming to rest changes no colour. 1: the canvas's own */
@@ -615,6 +620,10 @@ export class Spine {
       const s = shaders.groundVolume(l, MEADOW_BEND + MEADOW + BLADE_LIGHT + VOLUME);
       return program(this.gl, 'ground volume', s.vs, s.fs);
     });
+    this.stripProg = this.programs.get(`strips:${l.shape}`, () => {
+      const s = stripProgram(l);
+      return program(this.gl, 'strips', s.vs, s.fs);
+    });
     this.groundProg = this.programs.get(`ground:${l.shape}`, () => {
       const s = shaders.ground(l);
       return program(this.gl, 'ground', s.vs, s.fs);
@@ -891,6 +900,7 @@ export class Spine {
         ),
       );
       this.ensureBladeTiles();
+      this.ensurePictures();
     } else {
       if (!this.noMeadow) {
         const gl = this.gl;
@@ -1082,7 +1092,7 @@ export class Spine {
     f.set('camF', [...fwd, 0]);
     this.basis = { fwd, right, up };
     f.set('stand', [this.standAt[0], this.standAt[1], this.meadow?.height[0] ?? 0, this.meadow?.height[1] ?? 0]);
-    f.set('meadow', [this.meadow?.number ?? 0, this.off.has('volume') ? 1 : 0]);
+    f.set('meadow', [this.meadow?.number ?? 0, this.off.has('volume') || this.pictures ? 1 : 0]);
     const w = this.look;
     const base = this.lowered?.constants.length ?? 0;
     f.set('matter', [base, this.riverAt < 0 ? -1 : base + this.riverAt]);
@@ -1137,7 +1147,7 @@ export class Spine {
     );
     if (!this.off.has('blades')) this.listGrass();
     this.cacheGround();
-    const halfVolume = !this.off.has('volume') && this.meadow !== undefined;
+    const halfVolume = !this.off.has('volume') && !this.pictures && this.meadow !== undefined;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clearColor(0, 0, 0, 1);
@@ -1175,6 +1185,7 @@ export class Spine {
     this.drawMesh('the ground: drawing its mesh');
     this.last = 'the ground: after its draw';
     gl.bindVertexArray(null);
+    if (!this.off.has('volume') && this.pictures && this.meadow) this.drawStrips();
     // the first frames, then once a second's frames: an error later is named within a second, and getError (a wait on the GPU) is not paid every frame
     if (this.frames++ < 3 || this.frames % 60 === 0) checkError(gl, `drawing a frame (frame ${this.frames})`);
   }
@@ -1294,6 +1305,111 @@ export class Spine {
     gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
     checkFramebuffer(gl, `the volume's half-size target (${hw}x${hh})`);
     checkError(gl, `making the volume's half-size target (${hw}x${hh})`);
+  }
+  /** The undergrowth's pictures (strips.ts): each layer a slab of the blade tiles seen from the side, baked once per meadow. */
+  private ensurePictures(): void {
+    const m = this.meadow;
+    if (!m) return;
+    const gl = this.gl;
+    const tex = this.bakes.get(`pictures:${m.number}|${m.height[0]}|${m.height[1]}`, () => {
+      const p = this.programs.get('pictures', () => {
+        const sh = pictureProgram();
+        return program(gl, 'pictures', sh.vs, sh.fs);
+      });
+      const t0 = performance.now();
+      this.last = 'baking the undergrowth pictures';
+      this.writeFrame();
+      const tx = gl.createTexture();
+      if (!tx) throw new Error('pictures: could not create the texture');
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, tx);
+      gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.log2(PIC_W) + 1, gl.RGBA16F, PIC_W, PIC_H, PIC_LAYERS);
+      gpuHold('bakes', tx, texBytes('RGBA16F', PIC_W, PIC_H, PIC_LAYERS, true));
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
+      try {
+        gl.viewport(0, 0, PIC_W, PIC_H);
+        gl.disable(gl.DEPTH_TEST);
+        this.textures.use(p);
+        for (let layer = 0; layer < PIC_LAYERS; layer++) {
+          gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, tx, 0, layer);
+          checkFramebuffer(gl, 'undergrowth pictures');
+          gl.uniform1f(this.loc(p, 'uLayer'), layer);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+        }
+        gl.finish();
+        checkError(gl, 'undergrowth pictures');
+      } finally {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      }
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, tx);
+      gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
+      if (aniso)
+        gl.texParameterf(gl.TEXTURE_2D_ARRAY, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) as number));
+      checkError(gl, 'undergrowth picture mips');
+      info(`baked undergrowth pictures: ${(performance.now() - t0).toFixed(0)} ms`);
+      return tx;
+    });
+    this.textures.set('uPics', tex);
+  }
+  /** The study's count: after a frame, the strips drawn again over a cleared colour buffer, each fragment adding 1/255 to red: the layers blended per pixel that has any (mean, worst, pixels). */
+  countLayers(): { mean: number; worst: number; pixels: number } {
+    const gl = this.gl;
+    this.draw();
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    this.counting = true;
+    try {
+      this.drawStrips();
+    } finally {
+      this.counting = false;
+    }
+    const w = this.canvas.width;
+    const h = this.canvas.height;
+    const px = new Uint8Array(w * h * 4);
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    checkError(gl, 'counting the undergrowth layers');
+    let sum = 0;
+    let worst = 0;
+    let pixels = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      const c = px[i] as number;
+      if (c === 0) continue;
+      pixels++;
+      sum += c;
+      if (c > worst) worst = c;
+    }
+    return { mean: pixels ? sum / pixels : 0, worst, pixels };
+  }
+  /** The strips, far to near, over the ground. */
+  private drawStrips(): void {
+    const gl = this.gl;
+    const p = this.stripProg;
+    if (!p) throw new Error('no field set');
+    this.last = 'the undergrowth pictures';
+    this.textures.use(p);
+    gl.enable(gl.BLEND);
+    if (this.counting) gl.blendFunc(gl.ONE, gl.ONE);
+    else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.uniform1f(this.loc(p, 'uCount'), this.counting ? 1 : 0);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.depthMask(false);
+    gl.disable(gl.CULL_FACE);
+    gl.uniform4f(this.loc(p, 'uWedge'), ...this.grassWedge);
+    gl.uniform1f(this.loc(p, 'uFinePx'), this.finestPx());
+    const all = rings();
+    for (let k = all.length - 1; k >= 0; k--) {
+      const r = all[k] as { r: number; n: number; s: number };
+      gl.uniform4f(this.loc(p, 'uStrip'), r.r, r.s, r.n, k);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, r.n);
+    }
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
   }
   /** The meadow's volume, marched once per pixel of a half-size target over the ground mesh (the ground's pass reads it back). */
   private drawVolume(): void {

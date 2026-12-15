@@ -123,6 +123,10 @@ declare global {
        * blades, volume, ...), to measure what each draws; [] puts all back
        */
       leaveOut(parts: FramePart[]): void;
+      /** the study: draw the undergrowth as pictures (true) or as the marched volume (false) */
+      pictures(on: boolean): void;
+      /** the layers of pictures blended per undergrowth pixel after a frame: mean, worst, pixels */
+      layers(): { mean: number; worst: number; pixels: number };
       density(): { width: number; height: number; sharp: string; sinceMoved: number; judged: number };
     };
   }
@@ -1213,6 +1217,10 @@ function boot(): void {
         return c;
       },
     }),
+    pictures(on) {
+      spine.pictures = on;
+    },
+    layers: () => spine.countLayers(),
     leaveOut(off) {
       spine.off.clear();
       for (const o of off) spine.off.add(o);
