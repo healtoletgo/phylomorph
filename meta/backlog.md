@@ -43,6 +43,7 @@ Sizes are S (an hour), M (a session) and L (several). The old Land study's backl
 - [ ] **Float32 at kilometres:** the noise lattice and the tail use absolute world coordinates, so fine bands jitter past about 10 km. [G2] M.
 
 ## 3. Slow: work in the wrong clock or not needed (perf)
+- [ ] **Arriving at a view hitches 70 to 220 ms on the phone:** the first listing bakes up to 1.3M blade rows in one frame. Spreading the bake over frames (3605aef, with a stand-in, 48efaff) was reverted in fe5e61a: the grass swept in visibly, front to back, with bare straight-edged cells, and frames got slower. **Never make blades late; make the bake cheaper.** The 5° views also re-bake millions of rows a stage (the pool evicts blocks still in view). [bench 2026-12-15] M.
 - [x] (7606866, the distance limit; `waterBand`'s loop over every tile is still open) **Water tiles are stepped at any distance** in the view's angle (scene.ts:972). `waterBand` loops over every tile for every water pixel. [W1, W2] S.
 - [ ] **Sky work built every frame and never read:** cloud shadows, the night reflection pass (`stars.draw`), `moonLight`. Remove it, or wire it in under section 5. [W3] S.
 - [ ] **The sky target** is drawn at half scale over the whole canvas every frame, behind a ground that covers most of it. [W17] M.
