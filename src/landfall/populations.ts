@@ -188,7 +188,7 @@ vec4 meadowVolume(vec2 P, vec3 rdv, vec3 gn, float f, out float clumpK) {
   // the population is one: the geometry draws the ranks it keeps (its share, as bladeKeep reckons it), the volume draws what it drops, as the dropped share of the same tile's cover
   float kept = meadowCount(f, 1.0);
   kept *= meadowThin(max(-dot(rdv, gn), 0.0), f, 195.0 * GRASS_DENSITY * kept);
-  float dropped = unbakedAt(P, dE) ? 1.0 : 1.0 - kept;   // a subcell whose rows are not baked yet draws no blades: the volume stands in for all of them
+  float dropped = 1.0 - kept;
   vec3 acc = vec3(0.0);
   float T = 1.0;
   // one value for the pixel, out of the steps: the light's inputs, the grain's tone, the lean
@@ -644,38 +644,6 @@ export const PIXEL_BLADES = 0.5; // as GRASS_VS's: the most blades a pixel holds
 export const thin = (sine: number, f: number, n: number): number =>
   Math.min(facing(sine, f), (PIXEL_BLADES * Math.max(sine, 0.02)) / Math.max(n * f * f, 1e-9));
 export const SUB_M = 8; // metres: a ring's cell wider than this is listed by subcells (a power of two of them a side), each about this wide or a little more
-/** the unbaked-subcell flags' table: a texel a hash of (ring, subcell) */
-export const UNBAKED_W = 1024;
-/** the hash of a subcell (its ring, and its index at the ring's subcell size), as unbakedAt's: the texel the scene sets while the subcell's blades are listed but not baked */
-export const unbakedIndex = (k: number, i: number, j: number): number => {
-  let h = (Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ Math.imul(k, 83492791)) >>> 0;
-  h = (h ^ (h >>> 15)) >>> 0;
-  h = Math.imul(h, 2246822519) >>> 0;
-  h = (h ^ (h >>> 13)) >>> 0;
-  return h & (UNBAKED_W * UNBAKED_W - 1);
-};
-/** where the volume stands in for blades not yet baked (before VOLUME): the ring a pixel is in, the subcell it is in, its flag */
-export const UNBAKED = /* glsl */ `
-uniform highp sampler2D uUnbaked;   // R8, ${UNBAKED_W} x ${UNBAKED_W}
-const float RING_END[${RINGS.length}] = float[${RINGS.length}](${RINGS.map((r) => r.end.toFixed(1)).join(', ')});
-bool unbakedAt(vec2 P, float dE) {
-  float before = 0.0;
-  for (int k = 0; k < ${RINGS.length}; k++) {
-    float end = RING_END[k];
-    if (dE >= 0.8 * before && dE <= min(end, ${GRASS_REACH}.0)) {
-      float whole = ${CELL0} * exp2(float(k));
-      float sub = whole / exp2(max(0.0, floor(log2(whole / ${SUB_M}.0))));
-      ivec2 c = ivec2(floor(P / sub));
-      uint h = uint(c.x) * 73856093u ^ uint(c.y) * 19349663u ^ uint(k) * 83492791u;
-      h ^= h >> 15; h *= 2246822519u; h ^= h >> 13;
-      uint at = h & ${UNBAKED_W * UNBAKED_W - 1}u;
-      if (texelFetch(uUnbaked, ivec2(int(at) % ${UNBAKED_W}, int(at) / ${UNBAKED_W}), 0).x > 0.5) return true;
-    }
-    before = end;
-  }
-  return false;
-}
-`;
 export const subdivisions = (cell: number): number => 2 ** Math.max(0, Math.floor(Math.log2(cell / SUB_M)));
 /** What a (sub)cell's ground is for the eye of a place: fixed while the eye only turns and zooms, so made once a place (the scene keeps them). h its height mid-cell, nx and nz
  * the height's fall across it (x, z), sine how squarely the eye sees it, hidden whether its grass lies wholly behind nearer ground */
