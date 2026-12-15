@@ -316,3 +316,4 @@
 | 2026-12-15 | general-purpose (sonnet) | Landfall errors and hangs sweep (meta/reviews/2026-12-15-errors.md) | 72,720 | 11 calls |
 | 2026-12-15 | general-purpose (sonnet) | Landfall code-quality spot checks (meta/reviews/2026-12-15-code-quality.md) | 67,452 | 14 calls |
 | 2026-12-15 | builder | Landfall line width: ~780 lines wrapped in 70 files, scripts/widths.ts in npm run lint (one run stopped by an account change, then finished) | 112,021 | 44 calls |
+| 2026-12-15 | builder | Landfall one wind: src/landfall/wind.ts (a velocity in m/s, frozen-turbulence gusts, footprint-filtered, height in the signature), the weather at 7.3 m/s, the old copies deleted, a node test | 117,659 | 48 calls |
