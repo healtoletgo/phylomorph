@@ -333,3 +333,6 @@
 | 2026-12-15 | builder | Landfall blade pool: LRU eviction list, in-use blocks never evicted | 51,423 | 9 calls |
 | 2026-12-15 | builder | Landfall: the dot shows a deploy under way (spinner) and done (gold); built.txt every 5 s, the runs API about once a minute | 58,253 | 18 calls |
 | 2026-12-15 | builder | Landfall: meadow volume at half size only; full path, #volume, Debug button and bench pair removed | 54,465 | 8 calls |
+| 2026-12-15 | general-purpose (sonnet) | Landfall lighting code audit (meta/reviews/2026-12-15-lighting.md) | 82,045 | 8 calls |
+| 2026-12-15 | critic | Landfall lighting picture audit: 5 views x 8 sun positions | 66,423 | 13 calls |
+| 2026-12-15 | orin | Landfall lighting design review: shadow-height map, output() in each pass, SH on the sky clock | 63,080 | 18 calls |
