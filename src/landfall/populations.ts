@@ -32,11 +32,11 @@ vec2 meadowBend(vec2 xz) { return windDir(xz) * (uWind * (0.2 + 1.2 * windGust(x
 
 export const MEADOW = /* glsl */ `
 // the straw patches (x lush, y dry) and the blades' colours, as meadow.glsl has them; the blades' height is no patch's (it is the blade's own number)
-vec2 meadowPatch(vec2 xz) { return vec2(smoothstep(0.3, 0.7, mdN(xz * 0.031)), smoothstep(0.62, 0.85, mdN(xz * 0.0113 + 7.3))); }
+vec2 meadowPatch(vec2 xz) { return vec2(smoothstep(0.3, 0.7, mdN(xz * 0.031)), smoothstep(0.76, 0.9, mdN(xz * 0.0113 + 7.3))); }
 float meadowGrain(vec2 xz) { return mdN(xz * 0.35); }
-const vec3 MD_BASE = vec3(0.04, 0.06, 0.012), MD_TIP = vec3(0.17, 0.21, 0.045);   // linear, before the light: the reference's meadow (its mean about 0.14, 0.18, 0.035 as lit)
+const vec3 MD_BASE = vec3(0.03, 0.06, 0.012), MD_TIP = vec3(0.11, 0.2, 0.032);   // linear, before the light: the reference's meadow (its mean about 0.14, 0.18, 0.035 as lit)
 vec3 meadowBladeCol(float tm, float dry) {
-  return mix(mix(MD_BASE, MD_TIP, tm), mix(MD_BASE * vec3(2.0, 1.4, 1.7), MD_TIP * vec3(2.0, 1.15, 1.7), tm), 0.2 * dry);
+  return mix(mix(MD_BASE, MD_TIP, tm), mix(MD_BASE * vec3(1.5, 1.2, 1.4), MD_TIP * vec3(1.4, 1.1, 1.4), tm), 0.15 * dry);
 }
 float grassDensity(float d) { return 1.0 + 2.2 * (1.0 - smoothstep(2.5, 8.0, d)); }
 const float BLADE_PX = 6.0;       // a blade is lost when its length spans this many pixels, whole at twice that
@@ -65,27 +65,50 @@ float windGustLod(vec2 xz, float fp) {
           + 0.3 * mix(0.5, windOctave(a, c, 2.2, 4.4, 1.2, ph, 5.0), resolved(2.2, fp));
   return clamp(0.5 + 1.35 * (g - 0.5), 0.0, 1.0);
 }
+// one upright stroke in a cell: a thin segment from its root along the cell's v (away from the eye), tapering, its tip leaning across by lean, lit toward the tip; the covered share's mean is taken off
+float strokeCell(vec2 q, float lean, float ncell, float seed) {
+  vec2 id = floor(q); vec2 fq = q - id;
+  id.x = mod(id.x, ncell);
+  float h1 = mdH(id + seed), h2 = mdH(id * 1.7 + seed + 3.1), h3 = mdH(id.yx + seed + 9.7);
+  float ry = 0.04 + 0.2 * h2, len = 0.6 + 0.12 * h3, rx = 0.3 + 0.4 * h1;
+  float s = (fq.y - ry) / len;
+  float cx = rx + lean * clamp(s, 0.0, 1.0) * (0.6 + 0.8 * h3);
+  float hw = 0.2 * (1.0 - 0.7 * clamp(s, 0.0, 1.0));
+  float m = smoothstep(0.0, 0.08, s) * (1.0 - smoothstep(0.88, 1.0, s)) * (1.0 - smoothstep(0.5 * hw, hw, abs(fq.x - cx)));
+  return m * (0.2 + 0.8 * s * s) * (0.7 + 0.6 * h1) - 0.045;
+}
 // a brightness multiplier about 1 (its mean is 1 at any footprint)
 float meadowStrokes(vec2 xz, float fp) {
   float gust = windGustLod(xz, fp);
   float swell = windSwell(xz, fp);
   vec2 wd0 = windDir(xz);
   float sunSide = dot(wd0, normalize(fr_sun.xz + 1e-4));
+  vec2 e = xz - fr_eye.xz;
+  float r = max(length(e), 0.05);
+  float phi = atan(e.y, e.x) * 0.159155 + 0.5;       // 0 to 1 round the eye: the cells are the world's, so turning the eye reshuffles nothing
+  float hEye = max(fr_eye.y - fr_origin.y, 0.1);
+  vec2 rightG = normalize(fr_camR.xz + 1e-5);
+  float lean = clamp(dot(wd0, rightG) * (1.6 * gust - 0.45), -0.3, 0.3);
   float m = 0.0;
   for (int k = 0; k < 4; k++) {
-    float L = 0.3 * pow(3.0, float(k));
-    float w = resolved(L, 1.5 * fp);
+    float wk = 0.03 * pow(3.0, float(k)), Hk = 0.3 * pow(3.0, float(k));
+    float w = resolved(wk, 1.5 * fp);
     if (w <= 0.0) continue;
-    float ang = (mdN(xz / (10.0 * L) + float(k) * 7.1) - 0.5) * 0.7 + (gust - 0.5) * 0.5;
-    float ca = cos(ang), sa = sin(ang);
-    vec2 wd = vec2(wd0.x * ca - wd0.y * sa, wd0.x * sa + wd0.y * ca), wc = vec2(-wd.y, wd.x);
-    vec2 q = vec2(dot(xz, wd) / L, dot(xz, wc) / (0.16 * L)) + float(k) * 13.7;
-    float n = mdN(q) * 0.65 + mdN(q * 2.3 + 5.0) * 0.35;
-    float c = clamp((n - 0.5) * 5.0, -1.0, 1.0);
-    m += w * (0.4 - 0.07 * float(k)) * (0.7 + 0.6 * gust) * c;
+    float cw = 2.5 * wk, h = max(hEye, Hk);
+    float n = log(r / cw) * 0.9102;                  // bands: the cell's world width is cw within a factor of 3 of the band's own; two bands blend
+    float n0 = floor(n), t = smoothstep(0.0, 1.0, n - n0);
+    float acc = 0.0;
+    for (int b = 0; b < 2; b++) {
+      float rq = cw * pow(3.0, n0 + float(b));
+      float nc = max(1.0, floor(6.2831853 * rq / cw + 0.5));
+      vec2 q = vec2(phi * nc, log(r) * h / (Hk * 1.67) + float(k) * 5.3 + float(b) * 2.1);
+      acc += (b == 0 ? 1.0 - t : t) * strokeCell(q, lean, nc, float(k) * 7.1 + float(b) * 3.3);
+    }
+    acc *= 0.7071 * inversesqrt((1.0 - t) * (1.0 - t) + t * t);
+    m += w * (1.1 - 0.15 * float(k)) * (0.7 + 0.6 * gust) * acc;
   }
-  float lean = 0.4 + 0.6 * sunSide;
-  return max(0.1, 1.0 + m + 0.5 * (swell - 0.5) * lean + 0.35 * (gust - 0.5) * lean * resolved(2.0, fp));
+  float lit = 0.4 + 0.6 * sunSide;
+  return max(0.1, 1.0 + m + 0.5 * (swell - 0.5) * lit + 0.35 * (gust - 0.5) * lit * resolved(2.0, fp));
 }
 `;
 
