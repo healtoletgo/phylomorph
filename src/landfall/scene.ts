@@ -66,12 +66,13 @@ import * as shaders from './shaders.ts';
 import { createSky } from './sky/sky.ts';
 import { lightAt } from './sky/sun.ts';
 import { airOf } from './sky/weather.ts';
-import { createTiles, type Tiles } from './tiles.ts';
+import { createTiles, DX as TILE_DX, type Tiles } from './tiles.ts';
 import { step } from './trail.ts';
 import { waveRows } from './water.ts';
 import { gustRows, windRow } from './wind.ts';
 
-const EYE_HEIGHT = 1.7; // metres above the ground
+/** the eye's height above the ground, metres: the one value (the scene's `groundAtEye` is the ground's height under the eye, not this) */
+const EYE_HEIGHT = 1.7;
 // the weather is the old v8's own (a few cumulus, a light wind, 300 km of sight) until the scene text carries it
 // the wind blows at the speed whose windCurve is 0.3 (the meadow's lean), from 81.5 degrees (north -z, east +x),
 // its gusts swinging 75% of the mean
@@ -140,7 +141,24 @@ export type FramePart = 'blades' | 'blade pixels' | 'rocks' | 'volume' | 'water'
 export class Spine {
   /** ms spent giving a field its ground at the eye (the CPU body) and baking its stores, since last read (the page's drag numbers) */
   readonly lap = { eye: 0, store: 0 };
-  readonly programs = new Cache<Prog>('programs', 20, (p) => p.gl.deleteProgram(p.program));
+  // a program the scene still holds (to draw with) is never deleted, however old; a deleted one forgets its uniform locations
+  readonly programs = new Cache<Prog>(
+    'programs',
+    20,
+    (p) => {
+      this.uniformAt.delete(p.program);
+      p.gl.deleteProgram(p.program);
+    },
+    (p) =>
+      [
+        this.bakeProg,
+        this.groundCacheProg,
+        this.groundProg,
+        this.bladeBakeProg,
+        this.grassProg,
+        this.rockProg,
+      ].includes(p),
+  );
   readonly bakes: Cache<WebGLTexture>;
   private readonly frame: FrameBlock;
   private readonly textures: Textures;
@@ -222,10 +240,14 @@ export class Spine {
   }
   grassCellCount = 0;
   private basis = { fwd: [1, 0, 0], right: [0, 0, 1], up: [0, 1, 0] };
-  private readonly uniformAt = new Map<string, WebGLUniformLocation | null>();
+  private readonly uniformAt = new Map<WebGLProgram, Map<string, WebGLUniformLocation | null>>(); // by program object, so a label can never find another's
   private matterK: number[] = []; // the ground's matter, then the river's, packed after the field's constants (see packMatter)
   private riverAt = -1; // the index of the river's matter in the constants, or -1
   private world: Pick<World, 'sea' | 'ocean' | 'air' | 'horizon' | 'zenith'> | undefined;
+  /** the sea level: the one value, the scene's ocean level, read everywhere */
+  private get sea(): number {
+    return this.look.sea;
+  }
   /** the world's look: it exists once setWorld has run, and a frame, a bake or a measure before that is a mistake in the caller */
   private get look(): Pick<World, 'sea' | 'ocean' | 'air' | 'horizon' | 'zenith'> {
     if (!this.world) throw new Error('the scene has no world yet: setWorld comes before any frame, bake or measure');
@@ -751,7 +773,7 @@ export class Spine {
     const wat = this.bakes.get(`water:${l.value}|${eye}`, () => this.bake(water, 'water', undefined, false, true));
     this.textures.set('uWater', wat);
     // the simulated tiles: made once for this world, rocks and eye, from what the two stores say (read back once)
-    const key = `${l.value}|${this.rockKey}|${eye}`;
+    const key = `${l.value}|${this.rockKey}|${this.sea}|${eye}`;
     if (key !== this.tilesKey) {
       this.last = 'making the water tiles';
       this.tiles?.dispose();
@@ -764,7 +786,7 @@ export class Spine {
         this.gl,
         this.eye,
         stores,
-        this.look.sea,
+        this.sea,
         this.rocks.map((r) => ({ x: r.x, z: r.z, width: r.width })),
         WORLD_NUMBER,
       );
@@ -798,9 +820,8 @@ export class Spine {
       });
       this.textures.set(
         'uMeadow',
-        this.bakes.get(
-          `meadow:${l.value}|${where.value}|${this.matterKey}|${this.rockKey}|${this.look.sea}|${eye}`,
-          () => this.bake(mcover, 'meadow cover', undefined, true),
+        this.bakes.get(`meadow:${l.value}|${where.value}|${this.matterKey}|${this.rockKey}|${this.sea}|${eye}`, () =>
+          this.bake(mcover, 'meadow cover', undefined, true),
         ),
       );
       this.ensureBladeTiles();
@@ -967,7 +988,7 @@ export class Spine {
     f.set('origin', [this.eye[0], this.eye[1], this.ground, this.time]);
     f.set('sun', [...this.light.dir, 0]);
     f.set('light', [...this.light.sun, this.light.beta]);
-    f.set('weather', [this.light.cover, (eye[1] ?? 0) - this.look.sea, this.light.wind, this.light.rain]);
+    f.set('weather', [this.light.cover, (eye[1] ?? 0) - this.sea, this.light.wind, this.light.rain]);
     f.set('wind', windRow(WEATHER.windSpeed, WEATHER.windFrom, WEATHER.windGust));
     // time, in double precision here and exact in the shaders: whole cells and fractions, phases wrapped
     const gust = gustRows(this.time, WEATHER.windSpeed);
@@ -1012,6 +1033,8 @@ export class Spine {
         const dz = z - this.eye[1];
         const d = Math.hypot(dx, dz);
         if (d < r) return true;
+        // past this distance a tile's smallest wave (two cells) is under a pixel at this fov: stepping it changes nothing seen
+        if (d - r > (2 * TILE_DX) / this.pxDetail()) return false;
         const off = Math.abs(
           Math.atan2(Math.sin(Math.atan2(dz, dx) - this.camera.yaw), Math.cos(Math.atan2(dz, dx) - this.camera.yaw)),
         );
@@ -1035,7 +1058,7 @@ export class Spine {
     this.sky.scale = 0.5;
     this.sky.draw(
       { yaw: this.camera.yaw * deg + 90, pitch: this.camera.pitch * deg, fov: this.fov * deg },
-      Math.max(1, this.ground + EYE_HEIGHT - this.look.sea),
+      Math.max(1, this.ground + EYE_HEIGHT - this.sea),
       this.time,
     );
     this.textures.set('uAmb', this.sky.ambient);
@@ -1150,9 +1173,13 @@ export class Spine {
       gl.drawElements(gl.TRIANGLES, n * COLUMN_INDICES, gl.UNSIGNED_INT, first * COLUMN_INDICES * 4);
   }
   private loc(p: Prog, name: string): WebGLUniformLocation | null {
-    const key = `${p.label}:${name}`;
-    if (!this.uniformAt.has(key)) this.uniformAt.set(key, this.gl.getUniformLocation(p.program, name));
-    return this.uniformAt.get(key) ?? null;
+    let at = this.uniformAt.get(p.program);
+    if (!at) {
+      at = new Map();
+      this.uniformAt.set(p.program, at);
+    }
+    if (!at.has(name)) at.set(name, this.gl.getUniformLocation(p.program, name));
+    return at.get(name) ?? null;
   }
   /** The rocks sorted into mesh depths by their distance from the eye (a rock's depth is fixed by the footprint at the most zoom). */
   private classifyRocks(): void {

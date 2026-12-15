@@ -274,11 +274,17 @@ function tileCells(
       const z = oz + (j + 0.5) * DX;
       const lvl = read(x, z, 0, rb.water);
       const h = read(x, z, 0, rb.ground);
-      const vx = read(x, z, 1, rb.water) ?? 0;
-      const vz = read(x, z, 2, rb.water) ?? 0;
-      let wall = lvl === null || h === null || h >= Math.max(sea, lvl);
+      const vx = read(x, z, 1, rb.water);
+      const vz = read(x, z, 2, rb.water);
+      // off the eye grid nothing is read: that is a wall, said here (a failed read is NaN, which throws below)
+      const off = lvl === null || h === null || vx === null || vz === null;
+      if (!off && ![lvl, h, vx, vz].every(Number.isFinite))
+        throw new Error(
+          `the water's tile at ${x.toFixed(1)}, ${z.toFixed(1)}: the stores read ${lvl}, ${h}, ${vx}, ${vz} there`,
+        );
+      let wall = off || h >= Math.max(sea, lvl);
       let stir = 0;
-      const speed = Math.hypot(vx, vz);
+      const speed = Math.hypot(vx ?? 0, vz ?? 0); // a wall has no flow
       if (speed >= RAPIDS) stir = 1;
       for (const r of wallRocks) if (Math.hypot(x - r.x, z - r.z) < r.width / 2) wall = true;
       for (const r of near) {
@@ -288,12 +294,12 @@ function tileCells(
         const d = Math.hypot(x - (r.x + (r.vx / s) * 1.5 * rad), z - (r.z + (r.vz / s) * 1.5 * rad));
         stir = Math.max(stir, 1 - smooth(0.6 * rad, 1.2 * rad + 0.3, d));
       }
-      const head = (vx * vx + vz * vz) / (2 * G);
+      const head = ((vx ?? 0) ** 2 + (vz ?? 0) ** 2) / (2 * G);
       const o = (j * CELLS + i) * 4;
       data[o] = stir * (0.3 + 20 * head);
       data[o + 1] = wall ? -1 : DAMPING;
-      data[o + 2] = vx;
-      data[o + 3] = vz;
+      data[o + 2] = vx ?? 0; // a wall has no flow
+      data[o + 3] = vz ?? 0;
     }
   tileMemo.set(key, data);
   while (tileMemo.size > TILE_MEMO_MAX) {

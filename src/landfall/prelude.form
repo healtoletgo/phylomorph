@@ -96,6 +96,10 @@ let range = object {
 // course). The ground it runs through cuts its bed.
 let river = object {
   input course: Course
+  // the bed where no place writes its own: the width across, the water's depth, and the width the ground climbs over
+  input width: Length = 6m
+  input depth: Length = 1m
+  input valleyWidth: Length = 80m
   // the water: its colour, how much the surface breaks up its reflection, how much of its body shows the bed
   input matter: Matter = matter(color(0.5375, 0.0625, 209.98°, 1), 0, 0.35)
 }

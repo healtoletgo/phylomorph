@@ -1044,14 +1044,27 @@ const NATIVES: [string, Value][] = [
           'List forms like river { course = ... }.',
         );
       const course = c as Course;
-      const v = (name: string, i: number, dflt: number): number => course.values[name]?.[i] ?? dflt;
+      // a place's own value, else the river's declared input of that name (its default in the prelude)
+      const v = (name: string, i: number): number => {
+        const own = course.values[name]?.[i];
+        if (own !== undefined) return own;
+        const d = lookup(it, name) ? read(it, name, spans[1] as Span) : undefined;
+        if (d?.t !== 'num' || d.dim !== 'length')
+          fail(
+            'no-member',
+            spans[1] as Span,
+            `A river's ${name} is written at each place of its course or once on the river, and this has neither.`,
+            `Write ${name} = ... in each place, or on the river.`,
+          );
+        return d.v;
+      };
       const level = course.values['level'] as number[] | undefined;
       const reaches = course.knots.map(([x, z], i) => ({
         x,
         z,
-        width: v('width', i, 6),
-        depth: v('depth', i, 1),
-        valleyWidth: v('valleyWidth', i, 80),
+        width: v('width', i),
+        depth: v('depth', i),
+        valleyWidth: v('valleyWidth', i),
         level: level?.[i],
       }));
       try {
