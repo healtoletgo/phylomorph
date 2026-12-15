@@ -1043,7 +1043,8 @@ export class Spine {
           CELL0 * 2 ** k,
           px,
         );
-        for (const [slots, ij] of groups) {
+        // the most slots first: a ring's nearer cells have the more blades (nearest first again)
+        for (const [slots, ij] of [...groups].sort((x, y) => y[0] - x[0])) {
           draws.push({ k, near, far, before, cut: far < ring.end, slots, at: all.length / 4, n: ij.length / 4 });
           for (const v of ij) all.push(v);
         }

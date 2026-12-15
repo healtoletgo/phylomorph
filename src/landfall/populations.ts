@@ -619,6 +619,7 @@ export function grassCells(
   const S = subdivisions(whole);
   const cell = whole / S;
   const groups = new Map<number, number[]>();
+  const near_ = new Map<number, [number, number, number, number, number][]>();
   let x0 = ex - far;
   let x1 = ex + far;
   let z0 = ez - far;
@@ -684,11 +685,18 @@ export function grassCells(
           const slots = 2 ** Math.ceil(Math.log2(want));
           // the subcell's number among the cell's S x S, which its tufts' numbers fall in (GRASS_VS)
           const sub = si + S * sj;
-          const g = groups.get(slots);
-          if (g) g.push(pi, pj, sub, c.sine);
-          else groups.set(slots, [pi, pj, sub, c.sine]);
+          const g = near_.get(slots);
+          if (g) g.push([cd, pi, pj, sub, c.sine]);
+          else near_.set(slots, [[cd, pi, pj, sub, c.sine]]);
         }
     }
+  // each group nearest first: a nearer blade drawn first hides those behind it from the blade's pixel shader (the depth test before it), and a far ring's cells stand hill behind hill
+  for (const [slots, list] of near_) {
+    list.sort((a, b) => a[0] - b[0]);
+    const flat: number[] = [];
+    for (const [, pi, pj, sub, sine] of list) flat.push(pi, pj, sub, sine);
+    groups.set(slots, flat);
+  }
   return groups;
 }
 export const D0 = 195; // blades a square metre at the first density (5 a cell of 0.16 m)
