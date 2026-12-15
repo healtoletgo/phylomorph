@@ -1,6 +1,6 @@
 # Flows and what they move: one wind, one kind of brush (2026-12-15, reviewed by Orin)
 
-Status: **design, not built.** It comes after the review's near-term work (one wind field, one hash, the grass rewrite: `landfall-review-2026-12-15.md`), and that work is written so this can plug in later.
+Status: **design, not built; Shawn's five decisions answered 2026-12-15 (end of the page).** It comes after the review's near-term work (one wind field, one hash, the grass rewrite: `landfall-review-2026-12-15.md`), and that work is written so this can plug in later.
 
 Orin's review (below, "Orin's review") changed the body where marked *(Orin)*. In short: neither "flow" nor "medium" is a new kind. A flow is a `Field` of velocities, and a medium is any object whose inputs take fields. The kernel change is to widen `Field`, add pointwise arithmetic, and add six natives.
 
@@ -36,7 +36,7 @@ A look is a chain: **a flow pushes a thing, and the thing responds in its own wa
 
 The test: **a brush on a flow shows on everything the flow crosses; a brush on a thing shows only on that thing.** A whirl in the wind lays the grass in a spiral, swirls a catspaw on the water and bends the smoke. A patch of long grass changes the grass only.
 
-*(Orin)* The design said "and the clouds slow". That holds only if the wind is the same at every height. A lee is as tall as the hill that casts it, and the clouds are above it. See Decision 3.
+*(Orin)* The design said "and the clouds slow". That holds only if the wind is the same at every height. A lee is as tall as the hill that casts it, and the clouds are above it. *Decided (3): a wind feature can fade with height, so whether it reaches the clouds is said per feature.*
 
 **One vocabulary of flow features.** A whirlpool is a vortex in the water's current, and a whirlwind is the same vortex in the air. *(Orin: eddy removed)* The primitives are the textbook elementary flows: **uniform**, **vortex** and **source** (a negative source is a sink), plus **gusts** (turbulence carried by the flow). Flows add with `+` and scale with `*` by a number field. An **eddy** behind a rock is a vortex placed there by hand, or later a vortex the rock sheds by itself (derived from the rocks in the current). It is not a primitive. A **lee** and a **funnel** are the wind multiplied by a region field. They are not features.
 
@@ -169,13 +169,15 @@ world {
 
 ### The one wind function: what it must be now so nothing is reworked
 
-1. **It returns a velocity**, as `vec2` in world x, z and m/s: `vec2 wind(vec2 xz, float footprint, out float unresolved)`. It must not return a 0-to-1 strength plus a separate direction. A vortex changes direction, so a strength-and-direction API is rebuilt the day features arrive.
+1. **It returns a velocity**, as `vec2` in world x, z and m/s: `vec2 wind(vec2 xz, float above, float footprint, out float unresolved)`. It must not return a 0-to-1 strength plus a separate direction. A vortex changes direction, so a strength-and-direction API is rebuilt the day features arrive.
 2. **Its body is the lowering of `gusts(uniform(speed, from), amount)`.** Speed, bearing and amount come from the frame block (one uniform set from `WEATHER` today and from `world.wind` later), never from GLSL constants. Features and region scales arrive as more terms of the same expression, so leave one marked place where the lowered sum goes.
 3. **The gusts are frozen turbulence carried by the mean wind:** noise at `xz - U t`, so a gust travels downwind at the wind's speed. Today's phase `(1.5 + 6 uWind) t` is a fitted stand-in for this.
 4. **It is filtered by the footprint.** Each octave goes through the one `resolved()`, and the variance it drops comes back in `unresolved`. The water adds it to roughness and the grass to its volume: the same hand-off, by construction. All three octaves and the veer apply to everyone; the water's lack of veer was a copy's drift, not a choice.
 5. **It has its own hash stream** (item 4), seeded by the world's number, so a gust is the same gust on both sides of the shore.
 6. **It knows no reader.** The response (`MEADOW_WIND`'s lean, the catspaw threshold, `seaSpeed`'s fetch curve) stays in each reader and is scaled there by that thing's `damping` (1 for now). There is one `windCurve` of speed, if one is needed at all, and it lives beside the function, not inside a reader.
-7. **It is per frame and pure** in (xz, t, footprint). It takes no store read, so the blade table (per place) never bakes wind into its rows.
+7. **It is per frame and pure** in (xz, above, t, footprint). It takes no store read, so the blade table (per place) never bakes wind into its rows.
+
+8. **It takes the height above the ground** (`above`, metres; 0 for grass and water, the cloud's height for clouds), because of Decision 3: a wind feature may fade with height. Today nothing fades and `above` is unread; it is in the signature now so the clouds' reads are not rewritten later.
 
 ### Minimal PR plan
 
@@ -186,10 +188,10 @@ world {
 
 Each commit reverts on its own: commits 2 to 4 only add, and commit 1 replaces two copies with one.
 
-### Decisions for Shawn
+### Decisions for Shawn: answered 2026-12-15
 
-1. **Collapse "flow" and "medium" into `Field` and ordinary objects** (no new kinds; what a thing reads is the fluid it stands in, wired by the renderer). Orin recommends yes.
-2. **`damping` as the one response word on every moved thing** (a slick on water, stiffness on grass, later on trees and clouds), instead of a word per thing. Orin recommends yes.
-3. **Does the wind vary with height?** If not, a lee slows the clouds too, which is wrong. The smallest honest answer: clouds read only the uniform part of `world.wind`, or each feature fades above the ground over its own radius. Orin recommends the fade.
-4. **Water's own surface causes** (the lab's wavemaker and the sea's swell, and "turbulent" painted where the current is calm) fit neither link. Should they become an ocean input (`swell`), be derived from the current and the bed, or wait?
-5. **A patch of long grass as a second stand** (sketch c), or a later `height` that varies over the ground (a Range field)? Orin recommends stands: they need nothing new.
+1. **Yes: "flow" and "medium" collapse into `Field` and ordinary objects.** No new kinds; a thing reads the fluid it stands in.
+2. **Yes: `damping` is the one response word** on every thing a flow moves (a slick on water, stiffness on grass, later trees and clouds).
+3. **Wind effects can fade with height.** Each wind feature (a lee, a whirl, a gusty patch) can be given a fade above the ground, so a lee behind a hill need not slow the clouds. Shawn's words: "should be able to fade", so the fade is an input of the feature, not a fixed rule.
+4. **Pinned.** When the water's own surface causes are built, they are painted on the water (a field bound to the water); the sea probably needs a `swell` input. Shawn is unsure; decide when they are built.
+5. **A patch of long grass is a second stand** (sketch c): it needs nothing new.

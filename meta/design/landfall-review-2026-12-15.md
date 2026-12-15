@@ -115,7 +115,7 @@ The review above did not compare them; it should have. Full design: `meta/design
    - The meadow's patches and the wind ignore the meadow's number, which breaks "one number per thing".
 5. **Split the Spine.** It is a class of about 60 fields owning place, view, frame, probe and measuring. It becomes three: place, view, frame. The measuring code moves to scripts.
 
-6. **Flows and media** (`flows-and-media.md`), after items 1 to 4: Field widened past heights, wind and current as flows with features (vortex, source, eddy), every medium's inputs able to take a field.
+6. **Flows and media** (`flows-and-media.md`), after items 1 to 4: Field widened past heights, the wind and the current as velocity fields built from `uniform`, `gusts`, `vortex` and `source`, every thing's inputs able to take a field. Reviewed by Orin and decided by Shawn the same day: no new kinds (a flow is a velocity field), `damping` the one response word, wind features may fade with height, a long-grass patch is a second stand, water's own surface causes (swell, painted turbulence) pinned until built.
 
 Amended by the comparison above:
 - **One wind** (the decisions handoff's first task) is one GLSL wind function (direction, veer, gusts) that water, grass and clouds include, not only one number; written so a flow's features can add to it.
