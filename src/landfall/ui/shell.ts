@@ -373,11 +373,7 @@ export function createShell(o: ShellOptions) {
     });
     presets.append(msgRow);
 
-    // ---- About: one row (when this build was made, the reload, an arrow into the page) and the page ----
-    const about = pane('About');
-    top.append(about);
-    // reload: an icon where the other rows have their arrow; gold when a new version is out.
-    // One function makes it; the row and the page each hold one, checkNewer lights both
+    // The footer and the About page each have a reload button. checkNewer lights both.
     const reloads: HTMLButtonElement[] = [];
     const makeReload = () => {
       const b = el('button', 'ico reload');
@@ -403,9 +399,9 @@ export function createShell(o: ShellOptions) {
       : el('span', 'built', 'unknown');
     // the build's date is a link to its commit on GitHub, wherever it shows (Shawn);
     // a click on it opens the commit, not the row's page
-    const builtLink = (): HTMLElement => {
-      if (!__COMMIT__) return el('span', 'built', when(page.built));
-      const a = link(when(page.built), `${REPO}/commit/${__COMMIT__}`);
+    const builtLink = (text = when(page.built)): HTMLElement => {
+      if (!__COMMIT__) return el('span', 'built', text);
+      const a = link(text, `${REPO}/commit/${__COMMIT__}`);
       a.classList.add('built');
       a.title = `the commit this build is from: ${__COMMIT__.slice(0, 7)}${__DIRTY__ ? ', with edits since' : ''}`;
       a.addEventListener('click', (e) => e.stopPropagation());
@@ -432,7 +428,10 @@ export function createShell(o: ShellOptions) {
       block('Licence', ...words.licence),
       ...(words.debug ? [words.debug] : []),
     );
-    about.append(more('About', aboutPage, row('About', builtLink(), makeReload())));
+    const version = __COMMIT__ ? ` · ${__COMMIT__.slice(0, 7)}${__DIRTY__ ? ' + edits' : ''}` : '';
+    top.append(
+      buildFooter(builtLink(`${when(page.built)}${version}`), makeReload(), (b) => drill('About', aboutPage, b)),
+    );
     const report = el('textarea', 'report');
     report.readOnly = true;
     report.hidden = true;
@@ -523,4 +522,18 @@ export function createShell(o: ShellOptions) {
       open();
     },
   };
+}
+
+function buildFooter(built: HTMLElement, reload: HTMLButtonElement, openAbout: (button: HTMLButtonElement) => void) {
+  const footer = el('div', 'build-footer');
+  const info = el('button', 'ico info');
+  info.type = 'button';
+  info.setAttribute('aria-label', 'About');
+  info.title = 'About';
+  info.innerHTML =
+    '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" ' +
+    'stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/></svg>';
+  info.onclick = () => openAbout(info);
+  footer.append(built, reload, info);
+  return footer;
 }

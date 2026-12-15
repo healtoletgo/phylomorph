@@ -14,8 +14,8 @@ The one backlog for Landfall. The order follows the project's values: simple, th
 Sizes are S (an hour), M (a session) and L (several). The old Land study's backlog is in archive/backlog-land-study-2026-12-11.md.
 
 ## Waiting on Shawn
-- [ ] **A cool-phone bench of b20de5d** or later. The blade pool's buddy allocator has not been benched yet. [H]
-- [ ] **The hang toast** from trail.ts, which names the last step before a hang. [H]
+- [x] **A phone bench after the blade-pool changes.** The later LRU fix (a43f90f) brought the worst work on arrival down to 7–20 ms per view. [H]
+- [ ] **If the phone hang recurs, capture the new trail report.** The first report (a3910a3) stopped at “drawing the ground” on frame 779. The last completed frame took 45 ms. That leaves a GPU stall and an iOS tab kill open. Since 58f4f79 the report names the ground draw step and records GPU bytes by owner. [H]
 - [ ] **`/usage`** at the end of each session, for the designer's row in meta/tokens.md (2026-12-15: cleared before it was read, so no row). [H]
 - [x] **Terrain's copy of the sky deleted** (Shawn: yes); Terrain's pages import Landfall's (5cd8059). [W7]
 - [x] **Lint rules** (Shawn: yes): functions at most 150 lines (biome, Landfall and scripts; the 8 longer today carry a biome-ignore naming their backlog item). Line width: see section 4. [C]
@@ -36,7 +36,7 @@ Sizes are S (an hour), M (a session) and L (several). The old Land study's backl
 - [x] (7606866) **Cache keys and GL lifetime:** the uniform-location cache is keyed by label and never cleared, and a program can be deleted while in use. The water tiles' key leaves out the sea level. [G6, G7]
 - [ ] **Seams that move with zoom:** the rock and snow layers read the dulled normal (fix: they read the undulled one). Changes the look. [G3]
 - [ ] **Rocks and ground rest on different surfaces:** the mesh uses store heights only, but a rock's base reads store plus tail, so far rocks float or sink. Confirm by picture first. [G1] M.
-- [ ] **The sun's floor:** the key light is held at 1.7° (sun.ts:30), so at sunset the glint doesn't sit under the sun's disc and never fades. [W5]
+- [x] **The sun's floor:** the one light uses the true direction (1cd256f), and each body's direct contribution goes to zero when its disc sets (208fa37). The noon, twilight and night checks continue in [the lighting design](design/lighting.md). [W5]
 - [ ] **The cube is 8-bit, gamma-coded, with its mips averaged in gamma,** so ambient light and blurred reflections come out too dim. Changes the look. [W11]
 - [x] (7606866: the eye stays 1.7 m; the design's 1.65 m is the ground under it; one sea level getter) **The eye's height** is 1.7 m in scene.ts:71 and 1.65 m in the design. The sea level is held in three places. [L6, L7]
 - [ ] Check by picture: a possible bald disc under the eye. [G8]
