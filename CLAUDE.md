@@ -70,5 +70,5 @@ Build before shot. Never hand-roll Chrome or a server for a picture; use shot.
 - Port the originals' drawing code, never approximate. Judge looks across all styles x day/night; never call a look beautiful.
 - Never `git reset --hard` or discard uncommitted work; catch up with `git fetch && git rebase --autostash origin/main`. Once a change passes its check, commit and push to main without asking (Shawn, 2026-12-09: "yes, always"); say what went live.
 - Commit messages: the global rule ("Commit messages tell the story" in ~/.claude/CLAUDE.md): what changed and why, ledger rows in the same commit as the work, a sourced Buddhist quote at the end.
-- Prototype: build and `npm run quick`, one shot you have looked at, ~15 tool calls. No tests, no full check. Production: full `npm run check`, tests, the style x day/night composite.
+- **Every job is prototype unless Shawn says "production"** (Shawn, 2026-12-15: rapid iteration, see changes quickly, fewest tokens). Prototype: build and `npm run quick`, one shot you have looked at, ~15 tool calls. No tests, no full check. Production: full `npm run check`, tests, the style x day/night composite.
 - Keep loops fast: if a build or check passes its budget (build < 1 min, check < 2 min), say so and fix it first.
