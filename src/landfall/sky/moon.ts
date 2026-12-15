@@ -141,7 +141,7 @@ void main() {
 
 /** the albedo map, fetched once (moon.bin, 512 x 256 bytes) */
 async function load(file: string): Promise<Uint8Array> {
-  const res = await fetch(file); // beside the page, as stars.bin
+  const res = await fetch(file, { signal: AbortSignal.timeout(15000) }); // beside the page, as stars.bin
   if (!res.ok) throw new Error(`${file}: ${res.status}`);
   const data = new Uint8Array(await res.arrayBuffer());
   if (data.length !== W * H) throw new Error(`${file}: ${data.length} bytes, expected ${W * H}`);

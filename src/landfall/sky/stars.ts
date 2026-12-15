@@ -115,7 +115,7 @@ void main() {
 
 /** a catalogue file (stars.bin 830 KB, too big for the bundle; near.bin 73 KB), fetched once */
 async function load(file: string): Promise<Float32Array> {
-  const res = await fetch(file); // beside the page, as built.txt
+  const res = await fetch(file, { signal: AbortSignal.timeout(15000) }); // beside the page, as built.txt
   if (!res.ok) throw new Error(`${file}: ${res.status}`);
   return new Float32Array(await res.arrayBuffer());
 }

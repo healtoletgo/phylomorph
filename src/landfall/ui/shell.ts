@@ -4,7 +4,7 @@
 // the copied report and the settings button with its badge. A page brings its own rows
 // (`top`, `presets`) and its own About text; the shell knows no row of any page.
 
-import { type Message, messages, note, onMessage } from '../log.ts';
+import { type Message, messages, note, onMessage, problem } from '../log.ts';
 import mark from './mark.svg';
 import { stamp } from './math.ts';
 import { onCopy } from './notice.ts';
@@ -270,7 +270,7 @@ export function createShell(o: ShellOptions) {
     refreshAll();
     o.onOpen?.();
     apply();
-    void checkNewer();
+    checkNewer().catch((e) => problem('checking for a new version', e));
     // it opens at the top page, wherever it was left: back at once, with no slide
     if (deep) {
       body.classList.add('instant');
@@ -464,7 +464,10 @@ export function createShell(o: ShellOptions) {
     checkNewer = async () => {
       if (document.hidden) return;
       try {
-        const res = await fetch(`built.txt?${Date.now()}`, { cache: 'no-store' }); // the build's stamp, a few bytes
+        const res = await fetch(`built.txt?${Date.now()}`, {
+          cache: 'no-store',
+          signal: AbortSignal.timeout(15000),
+        }); // the build's stamp, a few bytes
         if (!res.ok) throw new Error(`built.txt: ${res.status}`);
         const t = (await res.text()).trim();
         if (!/^\d{4}-/.test(t)) throw new Error(`built.txt is not a build stamp: ${t.slice(0, 40)}`);
@@ -484,10 +487,12 @@ export function createShell(o: ShellOptions) {
     showBadge();
     document.body.append(sheet, button);
     apply();
-    setInterval(checkNewer, 120000);
+    setInterval(() => checkNewer().catch((e) => problem('checking for a new version', e)), 120000);
     // back to the page: often when a phone would notice
-    document.addEventListener('visibilitychange', () => void checkNewer());
-    void checkNewer();
+    document.addEventListener('visibilitychange', () =>
+      checkNewer().catch((e) => problem('checking for a new version', e)),
+    );
+    checkNewer().catch((e) => problem('checking for a new version', e));
   }
 
   return {

@@ -31,12 +31,6 @@ export function isoOf(day: number): string {
   return `${yy}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
 }
 
-/** the date and place as the config keeps them, made safe: a bad date is the default, the latitude held to -90..90 */
-export const sane = (date: unknown, lat: unknown) => ({
-  date: typeof date === 'string' && dayNumber(date) !== null ? date : DEFAULT_DATE,
-  lat: Math.min(90, Math.max(-90, Number.isFinite(Number(lat)) ? Number(lat) : 40)),
-});
-
 /**
  * the three rows (east, up, north) taking an equatorial direction (of the date) to the horizon,
  * for a sidereal time and latitude (radians)
@@ -114,7 +108,8 @@ export type Heaven = {
  * elevations in radians, bearings in degrees (north 0, east 90)
  */
 export function heaven(date: string, hours: number, lat: number): Heaven {
-  const day = dayNumber(date) ?? (dayNumber(DEFAULT_DATE) as number);
+  const day = dayNumber(date);
+  if (day === null) throw new Error(`the date ${JSON.stringify(date)} is not an ISO date (YYYY-MM-DD)`);
   const when = new Date((day + hours / 24) * DAY);
   const d = day + hours / 24 - 10957.5; // UT days since J2000
   const T = d / 36525;

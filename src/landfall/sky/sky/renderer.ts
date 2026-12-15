@@ -3,7 +3,7 @@
 // first asked for, in parallel; the full programs draw until it has linked), the lattice, quad and turret textures it reads, and the
 // cloud target the rays are marched through. Uniforms and compiling go through gl.ts.
 import { type Building, build, linked, locations } from '../gl.ts';
-import { limit } from '../problems.ts';
+import { limit, problem } from '../problems.ts';
 import type { Genus, SkyState } from '../skystate.ts';
 import { DEFAULT_CAMERA } from './camera.ts';
 import { PERSEUS, sunShape, TRUE_SUN_DISC } from './celestial.ts';
@@ -114,8 +114,19 @@ export function createSkyRenderer(
     }),
     make(null, true),
   ];
+  /** a lost context never finishes a compile: the polling stops, and says so once */
+  let saidLost = false;
+  const lostContext = (what: string): boolean => {
+    if (!gl.isContextLost()) return false;
+    if (!saidLost) {
+      saidLost = true;
+      problem(`the GPU context was lost while the sky's ${what} was compiling: the compile polling stopped`);
+    }
+    return true;
+  };
   const waitFull = () => {
     const tick = () => {
+      if (lostContext('full programs')) return;
       poll(full[0] as Program);
       poll(full[1] as Program);
       if (!(full[0] as Program).ready || !(full[1] as Program).ready) {
@@ -128,6 +139,7 @@ export function createSkyRenderer(
   /** a variant is polled until it links even when no frame comes, and then the page draws again (a still page would keep the full program's picture) */
   const watch = (p: Program) => {
     const tick = () => {
+      if (lostContext(`variant ${p.b.name}`)) return;
       if (poll(p)) onVariant();
       else if (p.b.state !== 'failed') setTimeout(tick, 16);
     };

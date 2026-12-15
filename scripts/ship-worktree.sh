@@ -14,7 +14,8 @@ if [[ -n "$(git status --porcelain -- src tests docs scripts package.json | grep
     if [[ -n "$bad" ]] || git diff --name-only --diff-filter=U | grep -qE '^docs/phylomorph/(design|kernel)\.html$'; then
       echo "CONFLICT in: $bad (or a hand-written page); work kept in git stash"; exit 1
     fi
-    git diff --name-only --diff-filter=U | xargs git checkout -q origin/main -- && git reset -q
+    git diff --name-only --diff-filter=U | xargs git checkout -q origin/main -- || { echo "could not take main's copy of the generated files; work kept in git stash"; exit 1; }
+    git reset -q
     git stash drop -q
   fi
 elif [[ -n "$(git log --oneline origin/main..HEAD)" ]]; then
@@ -23,8 +24,10 @@ elif [[ -n "$(git log --oneline origin/main..HEAD)" ]]; then
 else
   echo "nothing to ship"; exit 1
 fi
-npm run build >/dev/null 2>&1
-npm run format >/dev/null 2>&1 || true
+# a failing step shows the tail of its own output and stops
+step() { local out; out=$("$@" 2>&1) || { echo "FAILED: $*"; echo "$out" | tail -25; exit 1; }; }
+step npm run build
+step npm run format
 # prototype ships on the quick check (built, typed, linted: seconds); CHECK=check ships on the full one (Chrome look checks, ~25 s)
 npm run "${CHECK:-quick}" > ../check.log 2>&1 || npm run "${CHECK:-quick}" > ../check.log 2>&1 || { grep -E "FAIL|not ok|×|error" ../check.log | head -5; git diff -- src tests scripts package.json > "../$(basename "$wt")-unshipped.patch"; echo "CHECK FAILED; work kept uncommitted and saved to ../$(basename "$wt")-unshipped.patch"; exit 1; }
 if [[ -z "${replay:-}" ]]; then
@@ -36,8 +39,12 @@ left=$(git status --porcelain | grep -v '^??.*node_modules' | grep -v '^?? node_
 # a push main has moved past: replay this worktree's commits onto the new main (generated pages from main, then rebuilt),
 # up to three times; a conflict in source stops with the commits kept in this worktree
 for try in 1 2 3; do
-  git push -q origin HEAD:main 2>/dev/null && break
-  [[ $try == 3 ]] && { echo "PUSH REJECTED three times; commits kept here"; exit 1; }
+  pushed=$(git push -q origin HEAD:main 2>&1) && break
+  # only a push that main has moved past is replayed; any other refusal (the pre-push gate, auth) is shown and stops
+  if ! echo "$pushed" | grep -qE 'non-fast-forward|fetch first|\(.*rejected.*\)|stale info'; then
+    echo "PUSH FAILED (not because main moved):"; echo "$pushed" | tail -25; exit 1
+  fi
+  [[ $try == 3 ]] && { echo "PUSH REJECTED three times because main moved; commits kept here"; exit 1; }
   echo "main moved; replaying onto it"
   git fetch -q
   mine=($(git rev-list --reverse origin/main..HEAD)); was=$(git rev-parse HEAD)
@@ -46,9 +53,10 @@ for try in 1 2 3; do
     if ! git cherry-pick --no-commit $c >/dev/null 2>&1; then
       bad=$(git diff --name-only --diff-filter=U | grep -v '^docs/' || true)
       [[ -z "$bad" ]] || { echo "CONFLICT replaying $c in: $bad; worktree put back at $was"; git reset -q --hard $was; exit 1; }
-      git diff --name-only --diff-filter=U | xargs git checkout -q origin/main --
+      git diff --name-only --diff-filter=U | xargs git checkout -q origin/main -- \
+        || { echo "could not take main's copy of the generated files; worktree put back at $was"; git reset -q --hard $was; exit 1; }
     fi
-    npm run build >/dev/null 2>&1
+    step npm run build
     git add -A src docs tests scripts package.json CLAUDE.md meta
     git commit -q -C $c
   done

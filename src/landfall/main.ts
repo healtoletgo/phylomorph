@@ -3,6 +3,7 @@
 // Forms (its parts; a part selected is drawn in gold), Views (where the eye turns), About (the messages log,
 // Copy report). Every failure goes to the messages log (log.ts).
 
+import { viewOfAddress } from './address.ts';
 import { DiagError, type Diagnostic, formatDiagnostic } from './form/diagnostics.ts';
 import { evaluate, type World, worldOf } from './form/eval.ts';
 import { edit, printPolar } from './form/print.ts';
@@ -213,8 +214,20 @@ function boot(): void {
     try {
       spine.setWorld(built.w);
     } catch (e) {
-      problem('drawing the edited text (the last good world is drawn again)', e);
-      if (lastWorld) spine.setWorld(lastWorld);
+      let again: unknown = null;
+      if (lastWorld) {
+        try {
+          spine.setWorld(lastWorld);
+        } catch (e2) {
+          again = e2;
+        }
+      }
+      if (again === null) problem('drawing the edited text (the last good world is drawn again)', e);
+      else
+        problem(
+          'drawing the edited text, then the last good world again (nothing is drawn; the second error is the cause)',
+          new Error(e instanceof Error ? e.message : String(e), { cause: again }),
+        );
       diags = [];
       stale = true;
       onSource();
@@ -303,7 +316,11 @@ function boot(): void {
   const strip = createTimeStrip({
     time: () => when.time,
     set: (h) => setWhen({ time: h }),
-    day: () => dayNumber(when.date) ?? 0,
+    day: () => {
+      const d = dayNumber(when.date);
+      if (d === null) throw new Error(`the date ${JSON.stringify(when.date)} is not an ISO date (YYYY-MM-DD)`);
+      return d;
+    },
     setDay: (d) => setWhen({ date: isoOf(d) }),
     lat: () => when.lat,
   });
@@ -394,7 +411,12 @@ function boot(): void {
   };
   /** the handles of a part, their heights read once for the scene (the field's CPU body is slow) */
   const handleHeights = new Map<string, number>();
-  const handleGround = (x: number, z: number): number => (drag ? drag.y : (handleHeights.get(`${x},${z}`) ?? 0));
+  const handleGround = (x: number, z: number): number => {
+    if (drag) return drag.y;
+    const y = handleHeights.get(`${x},${z}`);
+    if (y === undefined) throw new Error(`a handle at ${x},${z} was drawn before its ground height was read`);
+    return y;
+  };
   const handlesCache = (p: Part): Handle[] => {
     for (const h of p.handles) {
       const key = `${h.x},${h.z}`;
@@ -1147,11 +1169,13 @@ function boot(): void {
   const first = views[0];
   if (first) turnTo(first);
   else problem('the scene has no views', new Error('the eye looks north at its default'));
-  if (hash.has('pan') || hash.has('tilt') || hash.has('fov'))
+  const asked = viewOfAddress(hash, { fov: [MAX_ZOOM, WIDEST] });
+  for (const m of asked.mistakes) note(m);
+  if (asked.pan !== undefined || asked.tilt !== undefined || asked.fov !== undefined)
     look({
-      yaw: Number(hash.get('pan') ?? view.yaw) || 0,
-      pitch: Number(hash.get('tilt') ?? view.pitch) || 0,
-      zoom: zoomFor(Number(hash.get('fov') ?? 40) || 40),
+      yaw: asked.pan ?? view.yaw,
+      pitch: asked.tilt ?? view.pitch,
+      zoom: asked.fov !== undefined ? zoomFor(asked.fov) : view.zoom,
     });
   const named = hash.get('view');
   if (named) {

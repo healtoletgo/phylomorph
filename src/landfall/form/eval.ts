@@ -234,7 +234,7 @@ function notLowerable(v: Value, at: Span): never {
     at,
     `${describe(v)} cannot stand where a field is wanted: the GPU computes only fields (noise, cone, flat, blur, ` +
       'shore) and their sums.',
-    'Build the value from noise(...), cone(...), flat(...), blur(...), and + or sum([...]).',
+    'Build the value from the field natives (noise, cone, flat, blur, shore, ...) and + or sum([...]).',
   );
 }
 const asField = (v: Value, at: Span): Node => (v.t === 'field' ? v.node : notLowerable(v, at));
@@ -1070,7 +1070,10 @@ const NATIVES: [string, Value][] = [
 export interface Overrides {
   [name: string]: { v: number; dim: Dim };
 }
-/** Force every member that has a value: the checker. Required inputs nobody set are skipped; parts are followed. */
+/**
+ * Force every member that has a value: the checker. Required inputs nobody set are skipped (a prototype
+ * leaves them to its users); parts and the forms in lists are followed.
+ */
 export function check(o: Obj, at: Span, seen = new Set<Obj>()): void {
   if (seen.has(o)) return;
   seen.add(o);
@@ -1079,8 +1082,12 @@ export function check(o: Obj, at: Span, seen = new Set<Obj>()): void {
     if (m.expr === undefined) continue;
     const v = read(o, n, at);
     if (v.t === 'obj') check(v, m.span, seen);
+    else if (v.t === 'list') for (const it of v.items) if (it.t === 'obj') check(it, m.span, seen);
   }
 }
+
+/** where each evaluated scene was written, so the world's mistakes are shown there and not at line 1 */
+const sceneSpans = new WeakMap<Obj, Span>();
 
 /** Evaluate a document to its scene object; the document's lets are visible to every expression. */
 export function evaluate(src: string, overrides: Overrides = {}, prelude?: string): Obj {
@@ -1121,6 +1128,7 @@ export function evaluate(src: string, overrides: Overrides = {}, prelude?: strin
     scene = extend(scene, { decls, span: doc.scene.span }, env);
   }
   check(scene, doc.scene.span);
+  sceneSpans.set(scene, doc.scene.span);
   return scene;
 }
 
@@ -1159,8 +1167,8 @@ const numberOf = (o: Obj, path: string, at: Span): number => {
   }
   return Number.parseInt(cyrb53(path).slice(-7), 16) % 1_000_003;
 };
-export function worldOf(scene: Obj): World {
-  const at: Span = { start: 0, end: 0, line: 1, col: 1 };
+export function worldOf(scene: Obj, sceneSpan?: Span): World {
+  const at: Span = sceneSpan ?? sceneSpans.get(scene) ?? { start: 0, end: 0, line: 1, col: 1 };
   const part = (o: Obj, name: string): Obj => {
     const v = read(o, name, at);
     return v.t === 'obj'
@@ -1236,14 +1244,30 @@ export function worldOf(scene: Obj): World {
   unread(ground, 'ground.');
   const rivers = lookup(ground, 'rivers') ? get(ground, 'rivers', 'list').items : [];
   const first = rivers[0];
+  const vat = lookup(scene, 'views')?.span ?? at; // a view's mistake is shown at the views list
   const viewList = lookup(scene, 'views') ? get(scene, 'views', 'list').items : [];
   const views = viewList.map((v) => {
+    if (v.t !== 'obj')
+      return fail(
+        'type-mismatch',
+        vat,
+        `A view must be a form, found ${describe(v)}.`,
+        'Write view { name = "...", pan = ..., tilt = ..., fov = ... }.',
+      );
     const g = (n: string): number => {
-      const x = v.t === 'obj' && lookup(v, n) ? read(v, n, at) : undefined;
-      return x?.t === 'num' ? x.v : Number.NaN;
+      const x = lookup(v, n) ? read(v, n, vat) : undefined;
+      return x?.t === 'num'
+        ? x.v
+        : fail(
+            'unbound-input',
+            vat,
+            `A view has no number "${n}"${x ? `, found ${describe(x)}` : ''}.`,
+            `Write ${n} = ... in the view.`,
+          );
     };
-    const nm = v.t === 'obj' && lookup(v, 'name') ? read(v, 'name', at) : undefined;
-    return { name: nm?.t === 'str' ? nm.v : '?', pan: g('pan'), tilt: g('tilt'), fov: g('fov') };
+    const nm = lookup(v, 'name') ? read(v, 'name', vat) : undefined;
+    if (nm?.t !== 'str') fail('unbound-input', vat, 'A view has no name.', 'Write name = "..." in the view.');
+    return { name: nm.v, pan: g('pan'), tilt: g('tilt'), fov: g('fov') };
   });
   return {
     river: first?.t === 'obj' && lookup(first, 'matter') ? (read(first, 'matter', at) as Matter) : undefined,
