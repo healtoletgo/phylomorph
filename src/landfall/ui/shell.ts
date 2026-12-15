@@ -32,6 +32,8 @@ export type ShellOptions = {
 export type AboutText = {
   /** the paragraphs under the name */
   intro: HTMLElement[];
+  /** a page's own block, after the intro */
+  extra?: HTMLElement;
   /** the licence paragraphs */
   licence: HTMLElement[];
   /** a page's own block at the end (Terrain's Debug) */
@@ -419,6 +421,7 @@ export function createShell(o: ShellOptions) {
     aboutPage.append(
       aboutBrand,
       block('Phylomorph', ...words.intro),
+      ...(words.extra ? [words.extra] : []),
       block('Theme', themeRow),
       block(
         'Version',

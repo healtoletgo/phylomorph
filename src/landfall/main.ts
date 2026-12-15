@@ -4,6 +4,7 @@
 // Copy report). Every failure goes to the messages log (log.ts).
 
 import { viewOfAddress } from './address.ts';
+import { dayAndNight, paced } from './daynight.ts';
 import { DiagError, type Diagnostic, formatDiagnostic } from './form/diagnostics.ts';
 import { evaluate, type World, worldOf } from './form/eval.ts';
 import { edit, printPolar } from './form/print.ts';
@@ -114,6 +115,8 @@ declare global {
       groundRows(col: number, distances: number[]): number[];
       /** hold the page clock at a time in seconds (null lets it run) */
       hold(seconds: number | null): void;
+      /** the day and night held at a share (0 to 1) of the way through, for pictures */
+      dayAndNight(share: number): void;
       /** the benchmark of About → Debug (its numbers go to the messages) */
       bench(): Promise<void>;
       holdDensity(dpr: number | null): void;
@@ -306,6 +309,15 @@ function boot(): void {
     instruments();
   };
   let stopHoming = () => {};
+  /** the eye, the time and the selection as they are now; the function returned puts them back */
+  const keeping = (): (() => void) => {
+    const was = { view: { ...view }, when: { ...when }, selected };
+    return () => {
+      look(was.view);
+      setWhen(was.when);
+      select(was.selected);
+    };
+  };
   const compass = createCompass({
     yaw: () => view.yaw,
     turn: (deg) => look({ yaw: deg }),
@@ -573,6 +585,7 @@ function boot(): void {
     return best;
   };
   canvas.addEventListener('pointerdown', (e) => {
+    if (playing) return;
     const hi = handleUnder(e);
     if (hi >= 0 && touches.size === 0) {
       const p = parts.find((x) => x.path === selected);
@@ -624,6 +637,7 @@ function boot(): void {
     'wheel',
     (e) => {
       e.preventDefault();
+      if (playing) return;
       look({ zoom: Math.min(view.zoom, widest()) * Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.001)) });
     },
     { passive: false },
@@ -631,6 +645,10 @@ function boot(): void {
   addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && drag) {
       dragEnd(false);
+      return;
+    }
+    if (playing) {
+      if (e.key === 'Escape') stop();
       return;
     }
     const t = e.target as HTMLElement;
@@ -776,7 +794,9 @@ function boot(): void {
     );
   };
   const runBench = async (say: (s: string) => void): Promise<void> => {
-    const keep = { view: { ...view }, when: { ...when }, selected };
+    if (playing) throw new Error('the day and night is playing: stop it first');
+    const keep = { view: { ...view }, when: { ...when } };
+    const putBack = keeping();
     const t0 = performance.now();
     // the canvas held at the moving density for the whole run (a still stage would otherwise try the sharp one midway),
     // so every run times the same pixels
@@ -886,10 +906,92 @@ function boot(): void {
       bench.sample = null;
       spine.off.clear();
       if (drag) dragEnd(false);
-      look(keep.view);
-      setWhen(keep.when);
-      select(keep.selected);
+      putBack();
     }
+  };
+
+  // ---- day and night (About): daynight.ts played over a length of time, the picture alone on the screen ----
+  let playing: { ms: number; from: number; at: number | null; putBack: () => void } | null = null;
+  let awake: WakeLockSentinel | null = null;
+  /** the screen kept on while it plays (a phone left alone would lock itself) */
+  const stayAwake = async (): Promise<void> => {
+    if (!navigator.wakeLock) {
+      note('this browser cannot keep the screen on, so the device may lock during the day and night');
+      return;
+    }
+    try {
+      const lock = await navigator.wakeLock.request('screen');
+      if (playing && !awake) awake = lock;
+      else await lock.release();
+    } catch (e) {
+      note(`the screen may turn off during the day and night: keeping it on was refused (${e})`);
+    }
+  };
+  const letSleep = (): void => {
+    const lock = awake;
+    awake = null;
+    lock?.release().catch((e: unknown) => note(`letting the screen turn off again was refused (${e})`));
+  };
+  // the browser drops the lock when the page is hidden
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) letSleep();
+    else if (playing && performance.now() - playing.from < playing.ms) void stayAwake();
+  });
+  const stopBtn = el('button', 'btn', 'Stop');
+  stopBtn.id = 'stopbtn';
+  stopBtn.type = 'button';
+  stopBtn.hidden = true;
+  document.body.append(stopBtn);
+  const play = (ms: number, at: number | null = null): void => {
+    if (bench.running) {
+      notice('hint', 'The benchmark is running: wait for it to finish.');
+      return;
+    }
+    if (playing) return;
+    stopHoming();
+    if (drag) dragEnd(false);
+    touches.clear();
+    tap = null;
+    shell.shut();
+    playing = { ms, from: performance.now(), at, putBack: keeping() };
+    select(null);
+    document.body.classList.add('playing');
+    stopBtn.hidden = false;
+    if (at !== null) return;
+    void stayAwake();
+    const root = document.documentElement;
+    if (root.requestFullscreen)
+      root
+        .requestFullscreen()
+        .then(() => (playing ? undefined : document.exitFullscreen()))
+        .catch((e: unknown) => note(`the day and night plays in the window: full screen was refused (${e})`));
+    else note('the day and night plays in the window: this browser has no full screen for a page');
+  };
+  const stop = (): void => {
+    const p = playing;
+    if (!p) return;
+    playing = null;
+    document.body.classList.remove('playing');
+    stopBtn.hidden = true;
+    letSleep();
+    if (document.fullscreenElement)
+      document.exitFullscreen().catch((e: unknown) => note(`leaving full screen was refused (${e})`));
+    p.putBack();
+  };
+  stopBtn.onclick = stop;
+  // Escape in full screen goes to the browser, which only leaves full screen
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement) stop();
+  });
+  const playStep = (): void => {
+    if (!playing) return;
+    const gone = (performance.now() - playing.from) / playing.ms;
+    if (gone >= 1 && playing.at === null) letSleep(); // it rests on the sunrise
+    const high = fovAt(widest());
+    const across = fromTanHalf((tanHalf(high) * canvas.clientWidth) / Math.max(1, canvas.clientHeight));
+    const m = dayAndNight(playing.at ?? paced(gone), { high, across });
+    turnTo(m.view);
+    setWhen(m.when);
   };
   // ---- the drawer ----
   const shell = createShell({
@@ -1091,6 +1193,30 @@ function boot(): void {
         benchBtn.disabled = false;
       });
   };
+  const lengthIn = el('input', 'length');
+  lengthIn.type = 'number';
+  lengthIn.inputMode = 'decimal';
+  lengthIn.min = '0';
+  lengthIn.step = 'any';
+  lengthIn.value = '10';
+  lengthIn.setAttribute('aria-label', 'duration');
+  const unitIn = el('select', 'length');
+  unitIn.setAttribute('aria-label', 'unit of the duration');
+  unitIn.append(new Option('minutes', '60000'), new Option('seconds', '1000'));
+  const lengthBad = para('Write how long it should take: a number above 0.');
+  lengthBad.style.color = 'var(--bad-ink)';
+  lengthBad.hidden = true;
+  const goBtn = el('button', 'btn', 'Go');
+  goBtn.type = 'button';
+  goBtn.setAttribute('aria-label', 'play the day and night');
+  goBtn.onclick = () => {
+    const ms = lengthIn.valueAsNumber * Number(unitIn.value);
+    lengthBad.hidden = ms > 0;
+    if (ms > 0) play(ms);
+  };
+  lengthIn.onkeydown = (e) => {
+    if (e.key === 'Enter') goBtn.click();
+  };
   const paintDrag = (): void => {
     dragLine.textContent = lastDrag
       ? `Handle drag: ${lastDrag.moves} moves, median ${lastDrag.medianMs.toFixed(1)} ms (worst ` +
@@ -1109,6 +1235,12 @@ function boot(): void {
   opener('Forms', formsPane);
   opener('Views', viewsPane);
   shell.finish({
+    extra: block(
+      'Day and night',
+      para('One day and one night, sunrise to sunrise, the eye following the sun and then the moon round the land.'),
+      row('Duration', lengthIn, unitIn, goBtn),
+      lengthBad,
+    ),
     intro: [
       para(
         'Phylomorph is a representation of consciousness, within which worlds, bodies, thoughts and other forms ' +
@@ -1208,6 +1340,10 @@ function boot(): void {
       held = seconds;
     },
     bench: () => runBench(() => {}),
+    dayAndNight(share) {
+      stop();
+      play(1, share);
+    },
     blades: () => ({
       slots: spine.grassSlots,
       cells: spine.grassCellCount,
@@ -1324,6 +1460,7 @@ function boot(): void {
     }
     try {
       fit();
+      playStep();
       aim(); // the box may have changed: the view's height is the window's
       spine.time = held ?? t / 1000;
       // detail chosen at the moving density, whatever the canvas's
