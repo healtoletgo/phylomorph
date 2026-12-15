@@ -331,3 +331,5 @@
 | 2026-12-15 | builder | Landfall bench: the arrival's own work split into listing, pool, upload, bake calls | 72,439 | 24 calls |
 | 2026-12-15 | builder | Landfall grass listing: cheaper per-cell arithmetic (cell facts were already kept per place) | 71,170 | 19 calls |
 | 2026-12-15 | builder | Landfall blade pool: LRU eviction list, in-use blocks never evicted | 51,423 | 9 calls |
+| 2026-12-15 | builder | Landfall: the dot shows a deploy under way (spinner) and done (gold); built.txt every 5 s, the runs API about once a minute | 58,253 | 18 calls |
+| 2026-12-15 | builder | Landfall: meadow volume at half size only; full path, #volume, Debug button and bench pair removed | 54,465 | 8 calls |
