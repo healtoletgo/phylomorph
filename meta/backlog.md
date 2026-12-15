@@ -94,8 +94,12 @@ Sizes are S (an hour), M (a session) and L (several). The old Land study's backl
      the same. Not yet benched on the phone.
   2. [ ] **Keep what the land is, light it every frame:** shape and material kept by direction, so a turn or a zoom
      reuses them.
-  3. [ ] **The undergrowth as Shawn's overlapping pictures,** moving with the wind every frame. A prototype first: half the
-     volume's 4 ms on the phone or less, and no difference to be seen.
+  3. [ ] **The undergrowth as Shawn's overlapping pictures,** moving with the wind every frame (strips.ts). Live for
+     Shawn to judge on the phone: grass at its true size, standing strips near, placed once a place; from where they are
+     under 30 pixels tall, pictures of the meadow lying on the ground, four scales from blades to a hillside, lit every
+     frame. The meadow's colour drifts less with zoom (0.130, was 0.174). The marched volume stays, to compare (the
+     bench's 'grass pictures' lines). Left: the half-size pass redraws the whole ground (about 0.6 ms on the desktop,
+     even empty); drop the volume once the pictures are accepted; find why the near strips' blades look blunt at 30°.
 - [x] **The clouds cast shadows** (the sky's own map, read inside `shadowAt()`, so the ground, blades, volume, rocks and water all take them; it slides with the wind between makes). The scene's cumulus went from 0.12 to 0.28: at 0.12 the clouds were too thin to shade anything. Not yet benched on the phone. The moon casts no cloud shadows.
 - [x] **Shadows keep up with the sky** (Shawn, 2026-12-15: they lagged when he dragged time). The land's map was made an
   eighth a frame and shown 8 to 15 frames late; now the slice the view sees is made whole in the frame that reads it,

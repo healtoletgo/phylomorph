@@ -160,7 +160,7 @@ interface GrassDraw {
 const POOL_ROWS = 1024;
 const CELL_FLOATS = 6; // a listed instance: aCell (4), then the first row of its block, then which part of its subcell
 /** the parts of a frame the benchmark can leave out, to time each: the water tiles' steps, and the blades' pixels alone (their vertices still run, each blade drawn with no width) */
-export type FramePart = 'blades' | 'rocks' | 'volume' | 'water' | 'cloud shadows' | 'night';
+export type FramePart = 'blades' | 'rocks' | 'volume' | 'grass pictures' | 'water' | 'cloud shadows' | 'night';
 export class Spine {
   /** ms spent giving a field its ground at the eye (the CPU body) and baking its stores, since last read (the page's drag numbers) */
   readonly lap = { eye: 0, store: 0 };
@@ -339,8 +339,11 @@ export class Spine {
   }
   /** parts of the frame left out, to time what each costs (the benchmark's stages): the geometry blades, the rocks, the meadow's volume */
   off = new Set<FramePart>();
-  /** the study: the undergrowth drawn as pictures (strips.ts) in place of the marched volume (a switch of its own: leaveOut([]) must not turn it on) */
-  pictures = false as boolean;
+  /** the undergrowth drawn as pictures (strips.ts), or (false, or the part 'grass pictures' left out) as the marched volume it replaced: kept to compare the two */
+  pictures = true as boolean;
+  private get drawsPictures(): boolean {
+    return this.pictures && !this.off.has('grass pictures');
+  }
   private counting = false as boolean;
   private stripProg: Prog | undefined;
   private placeProg: Prog | undefined;
@@ -1123,7 +1126,7 @@ export class Spine {
     f.set('meadow', [
       this.meadow?.number ?? 0,
       this.off.has('volume') ? 1 : 0,
-      this.pictures && !this.off.has('volume') ? 1 : 0,
+      this.drawsPictures && !this.off.has('volume') ? 1 : 0,
     ]);
     const w = this.look;
     const base = this.lowered?.constants.length ?? 0;
@@ -1217,7 +1220,7 @@ export class Spine {
     this.drawMesh('the ground: drawing its mesh');
     this.last = 'the ground: after its draw';
     gl.bindVertexArray(null);
-    if (!this.off.has('volume') && this.pictures && this.meadow) this.drawStrips();
+    if (!this.off.has('volume') && this.drawsPictures && this.meadow) this.drawStrips();
     // the first frames, then once a second's frames: an error later is named within a second, and getError (a wait on the GPU) is not paid every frame
     if (this.frames++ < 3 || this.frames % 60 === 0) checkError(gl, `drawing a frame (frame ${this.frames})`);
   }

@@ -520,7 +520,8 @@ void main() {
     Shadow sh = shadowAt(vec3(vP.x, vH, vP.y));
     vec3 rdv = normalize(to);
     // the pictures of the meadow lying on the ground (the standing strips are drawn after), or the marched volume
-    oC = fr_meadow.z > 0.5 ? groundLayer(vP, rdv, gn, f, dist, sh) : meadowVolume(vP, rdv, gn, f, sh); oD = vec4(dist, 0.0, 0.0, 1.0);
+    oC = fr_meadow.z > 0.5 ? groundLayer(vP, rdv, gn, f, dist, sh) : meadowVolume(vP, rdv, gn, f, sh); oD =
+      vec4(dist, 0.0, 0.0, 1.0);
   }
 }`,
 });
