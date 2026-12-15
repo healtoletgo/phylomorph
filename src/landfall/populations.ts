@@ -150,7 +150,7 @@ vec4 meadowVolume(vec2 P, vec3 rdv, vec3 gn, float f, Shadow shadow) {
   // fs is the pixel in that grown canopy. The tile itself is read at Q, sc times the widening kw (a pixel wider than a blade reads fewer, wider blades, as the geometry's survivors widen); Q is
   // never a continuous function of distance in the read (that sends every point along a line of sight to one place in the tile: vertical streaks), but two octaves of it, shared among the steps
   float dE = length(P - fr_eye.xz);
-  float sc = max(1.0, dE / FAR_D0);
+  float sc = 1.0;   // true size at every distance: the grass is not grown with distance
   float fs = f / sc;
   float kw = max(1.0, fs / mix(FAR_F0, FAR_F1, smoothstep(FAR_D0, 2.0 * FAR_D0, dE)));
   float Q = sc * kw;

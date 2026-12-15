@@ -73,7 +73,18 @@ import { ShadowMap } from './shadow.ts';
 import { createSky } from './sky/sky.ts';
 import { lightAt } from './sky/sun.ts';
 import { airOf } from './sky/weather.ts';
-import { PIC_H, PIC_LAYERS, PIC_W, pictureProgram, rings, stripProgram } from './strips.ts';
+import {
+  PIC_H,
+  PIC_LAYERS,
+  PIC_W,
+  PLACE_W,
+  pictureProgram,
+  placeProgram,
+  RING_MAX,
+  rings,
+  stripCount,
+  stripProgram,
+} from './strips.ts';
 import { createTiles, DX as TILE_DX, type Tiles } from './tiles.ts';
 import { step } from './trail.ts';
 import { waveRows } from './water.ts';
@@ -322,6 +333,7 @@ export class Spine {
   pictures = false;
   private counting = false;
   private stripProg: Prog | undefined;
+  private placeProg: Prog | undefined;
   fov = (60 * Math.PI) / 180; // vertical, radians
   /** the density detail is chosen at, as a share of the canvas's (Shawn, 2026-12-15: the grass chosen at 2x always): a phone's sharp 3x canvas at rest draws the same blades,
    * bands and fades as its 2x canvas while moving, only with finer pixels, so coming to rest changes no colour. 1: the canvas's own */
@@ -623,6 +635,10 @@ export class Spine {
     this.stripProg = this.programs.get(`strips:${l.shape}`, () => {
       const s = stripProgram(l);
       return program(this.gl, 'strips', s.vs, s.fs);
+    });
+    this.placeProg = this.programs.get(`place:${l.shape}`, () => {
+      const s = placeProgram(l);
+      return program(this.gl, 'strip placement', s.vs, s.fs);
     });
     this.groundProg = this.programs.get(`ground:${l.shape}`, () => {
       const s = shaders.ground(l);
@@ -1349,7 +1365,11 @@ export class Spine {
       gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
       if (aniso)
-        gl.texParameterf(gl.TEXTURE_2D_ARRAY, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) as number));
+        gl.texParameterf(
+          gl.TEXTURE_2D_ARRAY,
+          aniso.TEXTURE_MAX_ANISOTROPY_EXT,
+          Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) as number),
+        );
       checkError(gl, 'undergrowth picture mips');
       info(`baked undergrowth pictures: ${(performance.now() - t0).toFixed(0)} ms`);
       return tx;
@@ -1385,12 +1405,64 @@ export class Spine {
     }
     return { mean: pixels ? sum / pixels : 0, worst, pixels };
   }
+  /** Where every strip stands, the ground under it, its cover and its dropped share: worked out once for the place (the eye is fixed), kept as a texture of four texels a strip. */
+  private ensurePlacement(): WebGLTexture {
+    const gl = this.gl;
+    const p = this.placeProg;
+    const m = this.meadow;
+    if (!p || !m) throw new Error('strips: no field or meadow set');
+    const l = this.lowered;
+    if (!l) throw new Error('strips: no lowered field');
+    return this.bakes.get(
+      `strips:${l.value}|${m.number}|${this.matterKey}|${this.rockKey}|${this.sea}|${this.eye}|${this.finestFov}`,
+      () => {
+        const t0 = performance.now();
+        const all = rings();
+        if (all.length > RING_MAX)
+          throw new Error(`strips: ${all.length} rings, more than the ${RING_MAX} the placement holds`);
+        const total = stripCount();
+        const rows = Math.ceil(total / PLACE_W);
+        const tx = gl.createTexture();
+        if (!tx) throw new Error('strips: could not create the placement texture');
+        gl.bindTexture(gl.TEXTURE_2D, tx);
+        gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, PLACE_W * 4, rows);
+        gpuHold('bakes', tx, texBytes('RGBA32F', PLACE_W * 4, rows));
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        this.last = 'placing the undergrowth strips';
+        this.writeFrame();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
+        try {
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tx, 0);
+          checkFramebuffer(gl, 'strip placement');
+          gl.viewport(0, 0, PLACE_W * 4, rows);
+          gl.disable(gl.DEPTH_TEST);
+          gl.disable(gl.BLEND);
+          this.textures.use(p);
+          const flat = new Float32Array(RING_MAX * 4);
+          for (const [i, r] of all.entries()) flat.set([r.r, r.n, r.first, r.s], i * 4);
+          gl.uniform4fv(this.loc(p, 'uRings'), flat);
+          gl.uniform1f(this.loc(p, 'uTotal'), total);
+          gl.uniform1f(this.loc(p, 'uNr'), all.length);
+          gl.uniform1f(this.loc(p, 'uFinePx'), this.finestPx());
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+          gl.finish();
+          checkError(gl, 'strip placement');
+        } finally {
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        }
+        info(`placed ${total} undergrowth strips in ${all.length} rings: ${(performance.now() - t0).toFixed(0)} ms`);
+        return tx;
+      },
+    );
+  }
   /** The strips, far to near, over the ground. */
   private drawStrips(): void {
     const gl = this.gl;
     const p = this.stripProg;
     if (!p) throw new Error('no field set');
     this.last = 'the undergrowth pictures';
+    this.textures.set('uPlace', this.ensurePlacement());
     this.textures.use(p);
     gl.enable(gl.BLEND);
     if (this.counting) gl.blendFunc(gl.ONE, gl.ONE);
@@ -1402,12 +1474,7 @@ export class Spine {
     gl.disable(gl.CULL_FACE);
     gl.uniform4f(this.loc(p, 'uWedge'), ...this.grassWedge);
     gl.uniform1f(this.loc(p, 'uFinePx'), this.finestPx());
-    const all = rings();
-    for (let k = all.length - 1; k >= 0; k--) {
-      const r = all[k] as { r: number; n: number; s: number };
-      gl.uniform4f(this.loc(p, 'uStrip'), r.r, r.s, r.n, k);
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, r.n);
-    }
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, stripCount());
     gl.depthMask(true);
     gl.disable(gl.BLEND);
   }
