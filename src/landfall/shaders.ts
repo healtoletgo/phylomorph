@@ -284,45 +284,43 @@ void main() {
   vec2 pq = polarOf(vP);
   float up = pq.x, th = pq.y;
   float t0 = tailAt(vP, f, r0), tx = tailAt(vP + vec2(f, 0.0), f, r1), tz = tailAt(vP + vec2(0.0, f), f, r2);
-  float h0 = storeAt(vP) + t0;
+  float baseH = storeAt(vP), h0 = baseH + t0;
+  bool haveSlope = up > 0.2 && up < float(NU) * DU - 2.0 * DU;
   vec4 sh = vec4(0.0);
-  vec3 n;
-  if (up > 0.2 && up < float(NU) * DU - 2.0 * DU) {
+  vec2 g;
+  if (haveSlope) {
     // the store's slope read from the nodes' own gradients, interpolated:
     // continuous across texels (the height's bilinear slope steps at each one)
     sh = texture(uShade, gridUV(up, th));
     float c = cos(th), s = sin(th);
-    vec2 g = sh.x * vec2(c, s) + sh.y * vec2(-s, c);      // (dh/dx, dh/dz) of the store
-    n = normalize(vec3(-(g.x + (tx - t0) / f), 1.0, -(g.y + (tz - t0) / f)));
+    g = sh.x * vec2(c, s) + sh.y * vec2(-s, c);      // (dh/dx, dh/dz) of the store
   } else {
-    float hx = storeAt(vP + vec2(f, 0.0)) + tx, hz = storeAt(vP + vec2(0.0, f)) + tz;
-    n = normalize(vec3(h0 - hx, f, h0 - hz));
+    float s = gridS(up);
+    vec2 h = vec2(storeAt(vP + vec2(s, 0.0)), storeAt(vP + vec2(0.0, s)));
+    g = (h - baseH) / s;
   }
+  vec2 detail = g + (vec2(tx, tz) - t0) / f;
+  vec3 gn = normalize(vec3(-detail.x, 1.0, -detail.y));
   // the rocks under a pixel are not drawn: what they would show goes to the roughness too (a class counts once the
   // pixel spans it)
   float rocks = 0.0;
-  if (up > 0.2 && up < float(NU) * DU - 2.0 * DU) {
+  if (haveSlope) {
     vec4 rc = texture(uRockCover, gridUV(up, th));
     rocks = rc.x * smoothstep(0.1, 0.25, f) + rc.y * smoothstep(0.32, 0.8, f) + rc.z * smoothstep(1.0, 2.5, f);
   }
   float rel = clamp(r0 / (2.0 * f) + rocks, 0.0, 1.0);
-  // the ground's own plane (the blades stand on it, dulled or not)
-  vec3 gn = n;
-  n = normalize(mix(n, vec3(0.0, 1.0, 0.0), rel));      // what resolved dropped dulls the normal
-  // matter by height and slope, lit as Terrain lights the land (land.frag.glsl):
-  // the sun, the sky's own light from above, the horizon's from the side
-  float slope = acos(clamp(n.y, 0.0, 1.0));
-  Matter mt = matterAt(slope, h0 - fr_sea.x);
+  vec3 n = normalize(mix(gn, vec3(0.0, 1.0, 0.0), rel));  // what resolved dropped dulls the lighting normal
+  // Rock, snow and meadow follow the store's height and slope at every zoom.
+  float slope = atan(length(g)), above = baseH - fr_sea.x;
+  Matter mt = matterAt(slope, above);
   vec3 alb = mt.color;
   float mc = 0.0;
-  // the store holds the meadow's cover but for the slope; the slope is the one the matter is drawn from (n),
-  // so the grass stands on what is drawn as grass, never a green face without its blades
-  if (up > 0.2 && up < float(NU) * DU - 2.0 * DU) mc = meadowCoverAt(texture(uMeadow, gridUV(up, th)).x, slope,
-    h0 - fr_sea.x);
+  // The grass shares the matter's slope and height with the baked blades.
+  if (haveSlope) mc = meadowCoverAt(texture(uMeadow, gridUV(up, th)).x, slope, above);
   // past the store's range the cover is computed directly: grassCover alone. Approximated:
   // the meadow's field (its \`where\`), the rivers' margin and the small rocks are not read there (far away,
   // a pixel spans them)
-  else if (up >= float(NU) * DU - 2.0 * DU && h0 >= fr_sea.x) mc = grassCover(slope, h0 - fr_sea.x);
+  else if (up >= float(NU) * DU - 2.0 * DU && above >= 0.0) mc = grassCover(slope, above);
   if (mc > 0.01) {
     alb *= mix(1.0, 0.95 + 0.1 * meadowGrain(vP), mc);   // the earth under the blades: the grass's matter
     alb *= mix(vec3(1.0), VOL_EARTH, mc);

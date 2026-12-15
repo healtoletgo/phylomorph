@@ -259,14 +259,14 @@ void main() {
   float h = storeNode(ij.x, ij.y);
   float wl = texelFetch(uWater, ij, 0).x;
   float stones = texelFetch(uRockCover, ij, 0).w;
-  float cover = h >= fr_sea.x && meadowDry(p, h, wl, stones) ? grassCover(0.0, h - fr_sea.x) : 0.0;   // (the slope is the pixel's: the matter it is drawn as, see the ground's shader)
+  float cover = h >= fr_sea.x && meadowDry(p, h, wl, stones) ? grassCover(0.0, h - fr_sea.x) : 0.0;   // the ground and blades apply the store's slope when drawing
   o = vec4(cover, 0.0, 0.0, 1.0);
 }`,
 });
 
 /** The blade table (meta/design/landfall-review-2026-12-15.md, "three clocks"): what a blade is for this PLACE, worked out once (BLADE_BAKE_VS) and read by each of its vertices every frame (GRASS_VS).
- * A table row is (the ground's height under the blade's root, 1), or zero for a slot that is nothing here: outside the ring, under the sea, not meadow. Nothing in it depends on the view: the ground
- * and the cover are read at the place's finest footprint (uFinePx), so a row baked at any zoom is right at every zoom. The view's own tests (the wedge, rank against keep, bladeSeen, behind the eye) are the draw's.
+ * A table row is (the ground's height under the blade's root, 1), or zero for a slot outside the ring, under the sea or outside the meadow.
+ * The root uses the place's finest footprint (uFinePx). Cover uses the store's slope and height, like the ground's matter.
  * The root itself is not in it: the draw works it out from the blade's numbers (three hashes) to thin by rank before it reads the table, as most slots are thinned away.
  * A subcell's slots are a block of rows: the instance's aBase, then the slot; laid in rows of TABLE_W (the scene's pool keeps a block for each subcell while the place lasts). */
 export const TABLE_W = 4096;
@@ -331,17 +331,18 @@ void main() {
   vec2 rel = xz - eyeXZ;
   float dist = length(rel);
   float fpx = max(0.05, dist * uFinePx), rr;
-  float hg = storeAt(xz) + tailAt(xz, fpx, rr);   // the ground as it is drawn at this distance at the tightest zoom (its finest bands kept), the same at every zoom
+  float baseH = storeAt(xz);
+  float hg = baseH + tailAt(xz, fpx, rr);   // ground height at the place's finest footprint, the same at every zoom
   if (hg < fr_sea.x) return;
   // where the meadow stands, as the ground's shader reads it: in the store's range the meadow's cover store (its field positive, dry of the rivers, clear of the small rocks: baked once a place)
   // times the cover the slope leaves; past it the matter alone. Within a few metres of the eye (no store there) the field, the water and the rocks are read here
   vec2 pq = polarOf(xz); float up = pq.x, th = pq.y;
   vec2 guv = gridUV(up, th);
-  float above = hg - fr_sea.x;
+  float above = baseH - fr_sea.x;
   bool gone;
   if (up > 0.2 && up < float(NU) * DU - 2.0 * DU) {
     vec4 sh = texture(uShade, guv);
-    float slope = atan(length(sh.xy)) * (1.0 - clamp(rr / (2.0 * fpx), 0.0, 1.0));   // dulled as the ground's shader dulls its normal (what the pixel's footprint dropped)
+    float slope = atan(length(sh.xy));
     gone = r.z > 1.1 * meadowCoverAt(texture(uMeadow, guv).x, slope, above);
   } else if (up <= 0.2) {
     float wl = gridRead(uWater, up, th);
