@@ -74,6 +74,28 @@ function through(keys: [number, number][], hour: number): number {
   );
 }
 
+/**
+ * the skyline from the eye, degrees up, every 10 degrees of bearing from north: the greatest angle of the ground's
+ * height (heightAt, the sea at 0) along each. Measured 2026-12-15; like the hours above it belongs to this scene
+ */
+const SKYLINE = [
+  20.3, 14.1, 18.5, 21.5, 16.2, 16.2, 15.2, 13.9, 16.7, 17, 13.1, 9.2, 9.6, 6.6, 1.5, 1.9, 2.5, 1.3, 0.9, 0.7, 0.3, 0.3,
+  0, 0, 0, 0, 0, 0, 0, 0, 5.4, 12, 14.3, 11.1, 10, 10,
+];
+/** the skyline's mean height over a frame `across` degrees wide, the middle counting most, so it changes smoothly */
+const landAt = (pan: number, across: number): number => {
+  let sum = 0;
+  let weights = 0;
+  SKYLINE.forEach((up, i) => {
+    const off = wrapDeg(i * 10 - pan) / across;
+    if (Math.abs(off) >= 0.75) return;
+    const w = Math.cos((off * Math.PI) / 1.5) ** 2;
+    sum += w * up;
+    weights += w;
+  });
+  return sum / weights;
+};
+
 /** the moment at a share (0 to 1) of the way through, for a picture of this size */
 export function dayAndNight(share: number, frame: Frame): Moment {
   const hour = RISE + (MOON_GONE - RISE) * Math.min(1, Math.max(0, share));
@@ -92,13 +114,16 @@ export function dayAndNight(share: number, frame: Frame): Moment {
     ],
     hour,
   );
-  // the land's level stands a third of the way up, the eye rising as far as the body it follows needs, but never so
-  // far that the land leaves the frame
+  const pan = h.sun.bearing - behind;
+  // the land takes the lowest third of the frame, the eye rising and falling with the skyline; higher only as the
+  // body it follows needs, and never so far that the land leaves the frame
+  const land = landAt(pan, Math.max(50, frame.across));
+  const third = Math.atan(Math.tan((frame.high * RAD) / 2) / 3) / RAD;
   const moonly = smooth01(SET - 4, SET, hour);
   const up = (h.sun.elevation * (1 - moonly) + h.moon.elevation * moonly) / RAD;
-  const tilt = lesser(greater(frame.high / 6, up - 0.36 * frame.high, 4), frame.high / 2 - 5, 2);
+  const tilt = lesser(greater(land + third, up - 0.4 * frame.high, 3), land + frame.high / 2 - 5, 2);
   return {
-    view: { pan: h.sun.bearing - behind, tilt, fov: frame.high },
+    view: { pan, tilt, fov: frame.high },
     when: { time: hour % 24, date: isoOf(DAY + Math.floor(hour / 24)), lat: LAT },
   };
 }
