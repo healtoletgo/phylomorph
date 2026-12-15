@@ -315,3 +315,4 @@
 | 2026-12-15 | general-purpose (sonnet) | Landfall ground, rocks and renderer core review (meta/reviews/2026-12-15-ground-core.md) | 107,151 | 18 calls |
 | 2026-12-15 | general-purpose (sonnet) | Landfall errors and hangs sweep (meta/reviews/2026-12-15-errors.md) | 72,720 | 11 calls |
 | 2026-12-15 | general-purpose (sonnet) | Landfall code-quality spot checks (meta/reviews/2026-12-15-code-quality.md) | 67,452 | 14 calls |
+| 2026-12-15 | builder | Landfall line width: ~780 lines wrapped in 70 files, scripts/widths.ts in npm run lint (one run stopped by an account change, then finished) | 112,021 | 44 calls |

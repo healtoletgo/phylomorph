@@ -55,7 +55,7 @@ Sizes are S (an hour), M (a session) and L (several). The old Land study's backl
 - [ ] **Split the long functions:** `boot()` (1,017 lines, 25 lets: the bench first, then the source and the drag), `createShell`, `createTimeStrip`; each carries a biome-ignore until split. [C1] M.
 - [ ] **Shared GLSL chunks:** camera basis (3 copies), `gridRead`/`gridRead4`, and the hashes once item 1.2 is done. [C3] S.
 - [ ] **`make()` in field.ts as a table** of per-kind facts, not nested ternaries. [C6] S.
-- [ ] **Wrap the one-line essays, and check line width:** 238 lines over 160 characters in Landfall; a check in `npm run lint` holds every line (comments and GLSL strings too) to 120 once they are wrapped. [C2] S.
+- [x] **Wrap the one-line essays, and check line width** (f5ce284; scripts/widths.ts in `npm run lint`, populations.ts, water.ts and scene.ts exempt until rewritten): 238 lines over 160 characters in Landfall; a check in `npm run lint` holds every line (comments and GLSL strings too) to 120 once they are wrapped. [C2] S.
 
 ## 5. The language (Orin's plan; [L] "Minimal PR plan")
 1. [ ] **One `world`** for the sea level, the eye, time, date, latitude and weather. This deletes TypeScript constants, including the weather constants written twice in scene.ts. [L6, L7, L11, L12, W8] M.
