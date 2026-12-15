@@ -299,8 +299,9 @@ void main() {
     vec2 h = vec2(storeAt(vP + vec2(s, 0.0)), storeAt(vP + vec2(0.0, s)));
     g = (h - baseH) / s;
   }
-  vec2 detail = g + (vec2(tx, tz) - t0) / f;
-  vec3 gn = normalize(vec3(-detail.x, 1.0, -detail.y));
+  vec2 detail = (vec2(tx, tz) - t0) / f;
+  vec2 plane = g + detail;
+  vec3 gn = normalize(vec3(-plane.x, 1.0, -plane.y));
   // the rocks under a pixel are not drawn: what they would show goes to the roughness too (a class counts once the
   // pixel spans it)
   float rocks = 0.0;
@@ -309,7 +310,9 @@ void main() {
     rocks = rc.x * smoothstep(0.1, 0.25, f) + rc.y * smoothstep(0.32, 0.8, f) + rc.z * smoothstep(1.0, 2.5, f);
   }
   float rel = clamp(r0 / (2.0 * f) + rocks, 0.0, 1.0);
-  vec3 n = normalize(mix(gn, vec3(0.0, 1.0, 0.0), rel));  // what resolved dropped dulls the lighting normal
+  // Unresolved detail softens the relief around the stored slope.
+  vec2 litSlope = g + detail * (1.0 - rel);
+  vec3 n = normalize(vec3(-litSlope.x, 1.0, -litSlope.y));
   // Rock, snow and meadow follow the store's height and slope at every zoom.
   float slope = atan(length(g)), above = baseH - fr_sea.x;
   Matter mt = matterAt(slope, above);
