@@ -74,11 +74,11 @@ import { gustRows, windRow } from './wind.ts';
 
 /** the eye's height above the ground, metres: the one value (the scene's `groundAtEye` is the ground's height under the eye, not this) */
 const EYE_HEIGHT = 1.7;
-// the weather is the old v8's own (a few cumulus, a light wind, 300 km of sight) until the scene text carries it
+// the weather is the old v8's own (fair-weather cumulus, enough that a shadow crosses the meadow every minute or two, a light wind, 300 km of sight) until the scene text carries it
 // the wind blows at the speed whose windCurve is 0.3 (the meadow's lean), from 81.5 degrees (north -z, east +x),
 // its gusts swinging 75% of the mean
 const WEATHER = {
-  clouds: { cumulus: 0.12 },
+  clouds: { cumulus: 0.28 },
   windSpeed: 33 * 0.3 ** 1.25,
   windFrom: 81.5,
   windGust: 0.75,
@@ -168,7 +168,9 @@ export class Spine {
   private readonly sky: ReturnType<typeof createSky>;
   private exposure: number | null = null;
   private exposureAt = 0;
-  private light = { dir: [0, 1, 0], sun: [1, 1, 1], exposure: 1, beta: 0, cover: 0, wind: 0, rain: 0 };
+  private light = { dir: [0, 1, 0], sun: [1, 1, 1], exposure: 1, beta: 0, cover: 0, wind: 0, rain: 0, sunVis: 1 };
+  /** the clouds' shadow map this frame: each layer's centre and side, and how much it counts (sky.shadow fills it) */
+  private readonly clouds = [0, 0, 1, 0, 0, 0, 1, 0];
   private readonly fbo: WebGLFramebuffer;
   private readonly mesh: { vao: WebGLVertexArrayObject; count: number };
   private readonly constants: WebGLTexture;
@@ -423,6 +425,7 @@ export class Spine {
       cover: air.cover,
       wind: air.wind,
       rain: air.rain,
+      sunVis: air.sunVis,
     };
   }
   /** the hour (local mean solar time), the date and the latitude: the sky is made again and the light read from it */
@@ -1041,6 +1044,9 @@ export class Spine {
     f.set('sun', [...this.light.dir, this.exposure]);
     f.set('light', [...this.light.sun, this.light.beta]);
     f.set('weather', [this.light.cover, (eye[1] ?? 0) - this.sea, this.light.wind, this.light.rain]);
+    const [nx, nz, near, share, fx, fz, far] = this.clouds as [number, number, number, number, number, number, number];
+    f.set('cloudsNear', [nx, nz, near, share * this.light.sunVis]); // (under a full overcast no pattern, only its dimming)
+    f.set('cloudsFar', [fx, fz, far, Math.max(1 - 0.75 * this.light.cover, 0.25)]);
     f.set('wind', windRow(WEATHER.windSpeed, WEATHER.windFrom, WEATHER.windGust));
     // time, in double precision here and exact in the shaders: whole cells and fractions, phases wrapped
     const gust = gustRows(this.time, WEATHER.windSpeed);
@@ -1095,6 +1101,10 @@ export class Spine {
       this.textures.set('uSimH', this.tiles.h());
       this.last = 'drawing the frame';
     }
+    this.last = "making the clouds' shadow map";
+    const eyeY = this.ground + EYE_HEIGHT;
+    this.sky.shadow([this.eye[0], eyeY, this.eye[1]], eyeY - this.sea, this.clouds);
+    this.textures.set('uCloudShadow', this.sky.cloudShadow);
     this.writeFrame();
     this.last = 'making the shadow map';
     const lit = this.light.sun.some((c) => c > 0);

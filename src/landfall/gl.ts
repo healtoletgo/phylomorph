@@ -75,7 +75,8 @@ export class Textures {
   private readonly gl: WebGL2RenderingContext;
   constructor(gl: WebGL2RenderingContext) {
     this.gl = gl;
-    this.max = gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS) as number;
+    // a program's two stages together (at least 32); each stage's own limit (at least 16) is the linker's to refuse
+    this.max = gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS) as number;
   }
   set(name: string, t: WebGLTexture): void {
     this.textures.set(name, t);
@@ -142,6 +143,10 @@ export const FRAME_FIELDS = [
   ['vec4', 'stand'],
   // x: the meadow's number; y: 1 when its volume is switched off (the benchmark's stages, Spine.off)
   ['vec4', 'meadow'],
+  // the clouds' shadow map, two layers: each its centre (x, z) and its side (metres); w of the near one how much it
+  // counts (0: none), w of the far one the mean share of the light these clouds let through
+  ['vec4', 'cloudsNear'],
+  ['vec4', 'cloudsFar'],
 ] as const;
 export type FrameField = (typeof FRAME_FIELDS)[number][1];
 export const FRAME_GLSL = `layout(std140) uniform Frame {\n${FRAME_FIELDS.map(([t, n]) => `  ${t} fr_${n};`).join(

@@ -16,6 +16,8 @@ const SIZE = 256;
 /** the sun's sine under which the shadows fade out (a low sun's are long and offset; under the horizon there are none) */
 const SUN_FROM = 0.03;
 const SUN_TO = 0.1;
+/** metres the cumulus's shadows move for one unit of the clouds' drift (shadow.glsl: planeAt at H_CU, CU_ALT, u_windOff / CU_L) */
+const SLIDE = 1500 / ((0.95 * 2.5) / 2) / 2;
 /** the eye's height over the sea above which the map is not made (Above) */
 const EYE_MAX = 6000;
 const smooth = (a: number, b: number, x: number) => {
@@ -48,6 +50,7 @@ export function createCloudShadow(gl: WebGL2RenderingContext, noise: WebGLTextur
   gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
 
   let key = '';
+  let madeAt = 0; // the clouds' drift when the map was made
   let ms = 0; // CPU ms of the last make (the GPU's is in the passes' timer: 'shadow')
   let made_ = 0;
 
@@ -145,8 +148,17 @@ export function createCloudShadow(gl: WebGL2RenderingContext, noise: WebGLTextur
           (x) => Math.round(x * 100),
         ),
       ].join(' ');
-      if (now === key) return;
+      // between makes the map slides with the clouds' drift, so a shadow moves every frame, not a step a second
+      const slide = (): void => {
+        const by = (windOff - madeAt) * SLIDE;
+        for (const i of [0, 4]) {
+          out[i] = (out[i] as number) - by;
+          out[i + 1] = (out[i + 1] as number) + 0.15 * by; // (the sky's z runs the other way)
+        }
+      };
+      if (now === key) return slide();
       key = now;
+      madeAt = windOff;
       const t0 = performance.now();
       gl.useProgram(b.prog);
       gl.disable(gl.DEPTH_TEST);

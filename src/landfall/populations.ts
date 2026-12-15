@@ -140,7 +140,7 @@ vec4 tileGrad(float layer, vec2 xz, float size, float cell, float seed, vec2 ax,
 // the meadow's albedo seen by the ray rdv (eye to ground) arriving at the ground point P, a pixel f metres across: stepped down through the canopy from its top, each step the tile read at the
 // ray's place (less the wind's bend at that height), at the mip its footprint (across: f, along the ray: the step's run) asks for, its coverage the step's chance to stop the ray
 // Returns the blades' own lit colour (bladeShade at each hit, premultiplied by its coverage) and in .a what the ray leaves for the ground beneath; clumpK (mean one) scales the whole.
-vec4 meadowVolume(vec2 P, vec3 rdv, vec3 gn, float f, vec2 shadow, out float clumpK) {
+vec4 meadowVolume(vec2 P, vec3 rdv, vec3 gn, float f, Shadow shadow, out float clumpK) {
   clumpK = 1.0;
   float Hm = fr_stand.w;
   if (Hm <= 0.0 || fr_meadow.y > 0.5) return vec4(0.0, 0.0, 0.0, 1.0);   // fr_meadow.y: the volume switched off (the benchmark's stages, Spine.off)
@@ -421,7 +421,7 @@ void main() {
   vCol = meadowBladeCol(tm) * tone;
   vT = t0 + (1.0 - t0) * t;
   vP = q;
-  vPast = lightPast(shadowAt(xz), p.y - hg);
+  vPast = lightPast(shadowAt(vec3(xz.x, hg, xz.y)), p.y - hg);
   gl_Position = fr_viewProj * vec4(p, 1.0);
 }`;
 
@@ -477,7 +477,7 @@ void main() {
   vAlb = pow(vec3(K(b + 8), K(b + 9), K(b + 10)), vec3(2.2));
   float roughness = K(b + 11);
   vVariance = diffuseVariance(roughness * roughness);
-  vPast = lightPast(shadowAt(w), y - gv);
+  vPast = lightPast(shadowAt(vec3(w.x, y, w.y)), y - gv);
   vec2 q = w - fr_eye.xz;
   vP = vec3(q.x, y - dot(q, q) / (2.0 * R_EARTH) - fr_eye.y, q.y);
   gl_Position = fr_viewProj * vec4(w.x, y, w.y, 1.0);

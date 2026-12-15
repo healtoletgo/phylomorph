@@ -1,6 +1,6 @@
 # Lighting: one light, one visibility, one response, one output (design, 2026-12-15)
 
-Status: **approved by Shawn and being built.** Steps 1 to 3 are built (1cd256f, 208fa37, 9272301, then `lightOn()` and src/landfall/shadow.ts), less the cloud shadows and the phone bench. Steps 4 and 5 are open. As built, the shadow map holds the height over the ground a point needs to see the light, not over the sea, so a half float is enough. Evidence: meta/reviews/2026-12-15-lighting.md (the code audit: a table of every lit thing, 15 defects) and the critic's grid (pictures in the session scratchpad; summary below).
+Status: **approved by Shawn and being built.** Steps 1 to 3 are built (1cd256f, 208fa37, 9272301, then `lightOn()` and src/landfall/shadow.ts), the cloud shadows inside `shadowAt()`. Steps 4 and 5 are open. As built, the shadow map holds the height over the ground a point needs to see the light, not over the sea, so a half float is enough. Evidence: meta/reviews/2026-12-15-lighting.md (the code audit: a table of every lit thing, 15 defects) and the critic's grid (pictures in the session scratchpad; summary below).
 
 ## Shawn's question
 

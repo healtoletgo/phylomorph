@@ -363,6 +363,8 @@ export function createSky(
     shadow(eye: [number, number, number], above: number, out: number[]) {
       shadow.update(state.current, state.drift.wind, state.drift.evolution, eye, above, out);
     },
+    /** the map itself: the light the clouds let through, two layers */
+    cloudShadow: shadow.texture,
     /** how many times the shadow map has been made, and the CPU ms of the last (for checks) */
     shadowStats: () => ({ made: shadow.made, ms: shadow.ms }),
     /** the shadow map's layer, 256 x 256 bytes (a read for checks only) */

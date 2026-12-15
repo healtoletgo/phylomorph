@@ -56,14 +56,33 @@ export const DIFFUSE_VARIANCE = /* glsl */ `
 float diffuseVariance(float variance) { return 0.4 * (1.0 - exp(-variance / 0.4)); }
 `;
 
-/** The read (needs GRID): the share of the light that reaches a point `above` metres over the ground at xz. */
+/**
+ * The shadows' read (needs GRID): what stands between the light and a place, the land (shadow.ts) and the clouds
+ * (sky/sky/shadow.ts), and the share of the light that reaches a point `above` metres over the ground there.
+ */
 export const SHADOW = /* glsl */ `
 uniform sampler2D uShadow;
-vec2 shadowAt(vec2 xz) {
-  vec2 q = polarOf(xz);
-  return textureLod(uShadow, gridUV(min(q.x, float(NU) * DU), q.y), 0.0).xy;
+uniform highp sampler2DArray uCloudShadow;   // the light the clouds let through: a near layer and a far one
+// land: how far over the ground the light is seen from, and half the soft edge (metres); clouds: their share of the
+// light, against the mean the light's own colour is already dimmed to (so over 1 in a gap)
+struct Shadow { vec2 land; float clouds; };
+float cloudsAt(vec3 p) {
+  if (fr_cloudsNear.w <= 0.0) return 1.0;
+  vec2 q = p.xz - fr_sun.xz / max(fr_sun.y, 0.05) * (p.y - fr_eye.y);   // down the light's ray to the map's level
+  vec2 near = (q - fr_cloudsNear.xy) / fr_cloudsNear.z, far = (q - fr_cloudsFar.xy) / fr_cloudsFar.z;
+  float outNear = smoothstep(0.35, 0.5, max(abs(near.x), abs(near.y)));
+  float outFar = smoothstep(0.38, 0.5, max(abs(far.x), abs(far.y)));
+  float mean = fr_cloudsFar.w, t = mean;
+  if (outNear > 0.0) t = mix(textureLod(uCloudShadow, vec3(far + 0.5, 1.0), 0.0).r, mean, outFar);
+  if (outNear < 1.0) t = mix(textureLod(uCloudShadow, vec3(near + 0.5, 0.0), 0.0).r, t, outNear);
+  return mix(1.0, t / mean, fr_cloudsNear.w);
 }
-float lightPast(vec2 shadow, float above) { return smoothstep(-shadow.y, shadow.y, above - shadow.x); }
+// p: the place, at the height its surface stands
+Shadow shadowAt(vec3 p) {
+  vec2 q = polarOf(p.xz);
+  return Shadow(textureLod(uShadow, gridUV(min(q.x, float(NU) * DU), q.y), 0.0).xy, cloudsAt(p));
+}
+float lightPast(Shadow s, float above) { return smoothstep(-s.land.y, s.land.y, above - s.land.x) * s.clouds; }
 `;
 
 // The sky is Terrain's library, drawn by scene.ts (its cube, ambient light and clouds); the ground reads its light.
@@ -397,7 +416,7 @@ void main() {
   vec3 gn = vec3(g1.z, sqrt(max(0.0, 1.0 - g1.z * g1.z - g1.w * g1.w)), g1.w);
   vec3 alb = g2.rgb;
   float mc = g2.a;
-  vec2 shadow = shadowAt(vP);
+  Shadow shadow = shadowAt(vec3(vP.x, vH, vP.y));
   float clumpK = 1.0;
   vec4 vol = vec4(0.0, 0.0, 0.0, 1.0);
   float dd = abs(dFdx(dist)) + abs(dFdy(dist));   // (outside any branch: the upsample's tolerance)
@@ -452,7 +471,7 @@ void main() {
     vec3 wcol = inRiver ? vec3(K(rm), K(rm + 1), K(rm + 2)) : fr_sea.yzw;
     float wrough = inRiver ? K(rm + 3) : fr_seaFeel.x; float wtrans = inRiver ? K(rm + 4) : fr_seaFeel.y;
     col = waterShade(rdv, xzw, depth, wfx, wfy, fpw, wflow, pow(wcol, vec3(2.2)), col, wtrans, wrough,
-      lightPast(shadowAt(xzw), inRiver ? lv - h0 : 0.0));
+      lightPast(shadowAt(vec3(xzw.x, lv, xzw.y)), inRiver ? lv - h0 : 0.0));
     // the haze is the surface's, not the ground's under it
     to = rdv * tHit;
   }
@@ -491,7 +510,7 @@ void main() {
     float f = max(dist * fr_view.x, 0.003);
     vec3 gn = vec3(g1.z, sqrt(max(0.0, 1.0 - g1.z * g1.z - g1.w * g1.w)), g1.w);
     float clumpK = 1.0;
-    vec4 vol = meadowVolume(vP, normalize(to), gn, f, shadowAt(vP), clumpK);
+    vec4 vol = meadowVolume(vP, normalize(to), gn, f, shadowAt(vec3(vP.x, vH, vP.y)), clumpK);
     oC = vec4(vol.rgb * clumpK, vol.a * clumpK); oD = vec4(dist, 0.0, 0.0, 1.0);
   }
 }`,
