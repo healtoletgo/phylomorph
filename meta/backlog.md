@@ -14,7 +14,12 @@ The one backlog for Landfall. The order follows the project's values: simple, th
 Sizes are S (an hour), M (a session) and L (several). The old Land study's backlog is in archive/backlog-land-study-2026-12-11.md.
 
 ## Waiting on Shawn
-- [ ] **A cool-phone bench of b20de5d** or later. The blade pool's buddy allocator has not been benched yet. [H]
+- [x] **Phone bench at ad168b3** (2026-12-15, 10:22). It throttled 1.49x again, so read proportions. Still, ms a draw: 60° 14.2 (was 20.0 warm), 5° 14.9 (was 22.2). No "pool is full" lines: the buddy pool works.
+  - 60°: the volume is 8.2 of 14.2 (without it, 6.0). The ground and sky are 3.3. Rocks and water steps cost under 1 each.
+  - 5°: the blades are about 9 (without the volume, 12.5; ground and sky, 3.7). Without the blades it is *slower* (19.7; 25.4 with their vertices still run), because they hide volume pixels.
+  - Turning at 60° to 5°: 38 to 47 fps, baking 1k to 164k rows. The drag is 171 ms a move (check 58, stores 40, draw 48, 100 bakes), unchanged.
+  - New: hitches of 70 to 130 ms on arriving at a view ("Grass and small stones" 129, "Sweeping coast" 83): the first listing's bake of up to 1.3M rows. After the bench, at rest at 26° and tilt 3, frames took a median of 50 ms (hot phone, or something left running: check on a cool phone).
+  - Note: 23 woodland forms are in the scene and nothing draws them (trees not built).
 - [ ] **The hang toast** from trail.ts, which names the last step before a hang. [H]
 - [ ] **`/usage`** at the end of each session, for the designer's row in meta/tokens.md (2026-12-15: cleared before it was read, so no row). [H]
 - [x] **Terrain's copy of the sky deleted** (Shawn: yes); Terrain's pages import Landfall's (5cd8059). [W7]
@@ -46,6 +51,7 @@ Sizes are S (an hour), M (a session) and L (several). The old Land study's backl
 - [ ] **Rocks run the whole field twice per vertex every frame.** Mesh heights per place fixes it. [G9, R3] M.
 - [ ] **The `rockCover` bake costs texels × rocks** (about 508k texels) on every place change. Bakes also read back and call `gl.finish()`. [G5, G12] M.
 - [ ] **The handle drag takes 178 ms a move** (100 bakes), and the ground cache is redrawn every drag frame. [H, G15] M.
+- [ ] **Arriving at a view hitches 70 to 130 ms** on the phone: the first listing bakes up to 1.3M blade rows in one frame. Spread it over frames (nearest first). [bench ad168b3] S/M.
 - [ ] **A world change blocks in one task** with nothing naming the block while it runs. Yield, or have the watchdog name the step. [E hangs 1] M.
 
 ## 4. Architecture (simpler, no change to the look)
