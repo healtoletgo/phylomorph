@@ -1081,8 +1081,18 @@ function boot(): void {
       para(link('How Landfall works, and the 2026-12-13 review', '../../landfall-review.html')),
     ],
     licence: [
-      para('Phylomorph is offered under the Peer Production License.'),
-      para('Grass blades after SimonDev’s Quick_Grass (MIT).'),
+      para(
+        'Phylomorph is offered under the ',
+        link('Peer Production License', 'https://github.com/healtoletgo/phylomorph/blob/main/LICENSE'),
+        '.',
+      ),
+      para(
+        'Grass blades after SimonDev’s ',
+        link('Quick_Grass', 'https://github.com/simondevyoutube/Quick_Grass'),
+        ' (',
+        link('MIT', 'https://github.com/simondevyoutube/Quick_Grass/blob/main/LICENSE'),
+        ').',
+      ),
     ],
     debug: block(
       'Debug',
