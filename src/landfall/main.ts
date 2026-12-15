@@ -117,7 +117,7 @@ declare global {
       /** the benchmark of About → Debug (its numbers go to the messages) */
       bench(): Promise<void>;
       holdDensity(dpr: number | null): void;
-      blades(): { slots: number; cells: number; baked: number };
+      blades(): { slots: number; cells: number; baked: number; takeCost(): unknown };
       /**
        * leave parts of the frame out (the benchmark's FramePart names:
        * blades, volume, ...), to measure what each draws; [] puts all back
@@ -687,6 +687,7 @@ function boot(): void {
    * then the stage's numbers, as a line in the messages
    */
   const stage = async (name: string, ms: number, step: (f: number) => void, repeat = 1): Promise<void> => {
+    spine.grassCost = null;
     bench.sample = [];
     bench.repeat = repeat;
     const t0 = performance.now();
@@ -700,6 +701,15 @@ function boot(): void {
     }
     const got = bench.sample;
     bench.sample = null;
+    const ownWork = (): string => {
+      const c = spine.grassCost;
+      spine.grassCost = null;
+      return c
+        ? `; the costliest listing's own work ${c.total.toFixed(1)} ms (${(c.rows / 1000).toFixed(0)}k rows): ` +
+            `listing ${c.list.toFixed(1)}, pool ${c.pool.toFixed(1)}, upload ${c.upload.toFixed(1)}, ` +
+            `bake calls ${c.bake.toFixed(1)} (${c.draws} draws, ~${c.calls} GL calls)`
+        : '; no listing baked rows';
+    };
     const fps = got.length / (ms / 1000);
     // drawn `repeat` times a frame: a draw's cost is the mean interval over repeat (the mean, not the median:
     // an interval is a whole number of refreshes, and only the mean
@@ -715,7 +725,8 @@ function boot(): void {
       `bench ${name}: ${got.length} frames in ${(ms / 1000).toFixed(1)} s (${fps.toFixed(0)} fps); interval ` +
         `${spread(got.map((x) => x.gap))} ms, the loop's own work ${spread(got.map((x) => x.work))} ms ` +
         `(median/p90/worst)${each}; blade slots ${(spine.grassSlots / 1000).toFixed(0)}k in ${spine.grassCellCount} ` +
-        `cells (the last frame; ${(spine.grassBaked / 1000).toFixed(0)}k rows baked by the last listing)`,
+        `cells (the last frame; ${(spine.grassBaked / 1000).toFixed(0)}k rows baked by the last listing)` +
+        ownWork(),
     );
   };
   const runBench = async (say: (s: string) => void): Promise<void> => {
@@ -1165,7 +1176,16 @@ function boot(): void {
       held = seconds;
     },
     bench: () => runBench(() => {}),
-    blades: () => ({ slots: spine.grassSlots, cells: spine.grassCellCount, baked: spine.grassBaked }),
+    blades: () => ({
+      slots: spine.grassSlots,
+      cells: spine.grassCellCount,
+      baked: spine.grassBaked,
+      takeCost() {
+        const c = spine.grassCost;
+        spine.grassCost = null;
+        return c;
+      },
+    }),
     leaveOut(off) {
       spine.off.clear();
       for (const o of off) spine.off.add(o);

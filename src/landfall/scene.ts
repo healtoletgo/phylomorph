@@ -195,6 +195,18 @@ export class Spine {
   private grassWedge: [number, number, number] = [0, 0, 4];
   /** rows the last listing baked (the blocks no earlier view had made) */
   grassBaked = 0;
+  /** the costliest blade listing since it was last read (main's bench line): ms by part, and the GL calls of its bake */
+  grassCost: {
+    total: number;
+    list: number;
+    pool: number;
+    upload: number;
+    bake: number;
+    other: number;
+    draws: number;
+    calls: number;
+    rows: number;
+  } | null = null;
   /** the tightest zoom the view allows (radians, vertical): the footprint the blades' ground and cover are read at, so a baked row is right at every zoom */
   finestFov = (5 * Math.PI) / 180;
   private rockProg: Prog | undefined;
@@ -1321,6 +1333,7 @@ export class Spine {
       this.poolPx = fine;
     }
     this.last = 'listing the blades';
+    const tStart = performance.now();
     const w = wedge({
       eye: [ex, 0, ez],
       fwd: this.basis.fwd,
@@ -1352,6 +1365,7 @@ export class Spine {
         lists.push({ k, near, far, before, cut: far < ring.end, slots, ij });
       before = ring.end;
     }
+    const tListed = performance.now();
     // the blocks: each instance's (ring, i, j, subcell) has one; the pool full, earlier listings' blocks are evicted, least recently asked first; when this listing's own blocks, split
     // among the earlier ones' gaps, still leave no room, all are dropped and this listing's made again (said once)
     const place = (): { draws: GrassDraw[]; all: number[]; fresh: number[]; baked: number } | null => {
@@ -1392,6 +1406,7 @@ export class Spine {
       if (!placed)
         throw new Error(`the view's blades need more than the blade table's ${this.bladePool.capacity} rows`);
     }
+    const tPlaced = performance.now();
     const { draws, all, fresh } = placed;
     gl.bindVertexArray(this.grassVao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.grassCells);
@@ -1409,9 +1424,12 @@ export class Spine {
     this.grassDraws = draws;
     this.grassCellCount = drawn / CELL_FLOATS;
     this.grassBaked = placed.baked;
+    const tUploaded = performance.now();
     this.grassWedge = w
       ? [Math.sin(0.5 * (w[0] + w[1])), -Math.cos(0.5 * (w[0] + w[1])), 0.5 * (w[1] - w[0])]
       : [0, 0, 4];
+    let bakeDraws = 0;
+    let bakeCalls = 9; // the fixed ones: bind framebuffer, viewport, 2 disables, the table's textures (counted as 1), 2 uniforms, getError
     if (placed.baked > 0) {
       this.last = 'baking the blade table';
       if (!this.bladeTable) {
@@ -1444,11 +1462,30 @@ export class Spine {
         this.grassUniforms(bake, d);
         this.pointAtCells(d.bakeAt);
         gl.drawArraysInstanced(gl.POINTS, 0, d.slots, d.bakeN);
+        bakeDraws++;
+        bakeCalls += 7; // 4 uniform sets, 2 attribute pointers, 1 draw
       }
       checkError(gl, `baking the blade table (${placed.baked} rows)`);
     }
     gl.bindVertexArray(null);
     this.last = 'drawing the frame';
+    this.noteGrassCost([tStart, tListed, tPlaced, tUploaded, performance.now()], bakeDraws, bakeCalls, placed.baked);
+  }
+  /** keeps the costliest listing's parts (ms) for the bench line */
+  private noteGrassCost(t: number[], draws: number, calls: number, rows: number): void {
+    const [a, b, c, d, e] = t as [number, number, number, number, number];
+    if (rows === 0 || (this.grassCost && e - a <= this.grassCost.total)) return;
+    this.grassCost = {
+      total: e - a,
+      list: b - a,
+      pool: c - b,
+      upload: d - c,
+      bake: e - d,
+      other: 0,
+      draws,
+      calls,
+      rows,
+    };
   }
   /** the cells' attributes from the instance at in the buffer: aCell (the cell, the subcell, the sine) and aBase (its block's first row) */
   private pointAtCells(at: number): void {
