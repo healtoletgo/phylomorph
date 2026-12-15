@@ -343,6 +343,8 @@ export const ground = (l: Lowered, meadow: string) => ({
   fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${WIND}${WATER}${meadow}
 in vec2 vP; in float vH; out vec4 o;
 uniform highp sampler2D uG0, uG1, uG2, uG3;   // the ground's fixed work for this view (groundCache): a texel a pixel
+uniform highp sampler2D uVolC, uVolD;   // the half-size volume (groundVolume): colour, and the depth it has (0: none)
+uniform float uVolHalf;                  // 1: read the volume from the half-size pass; 0: march it here
 void main() {
   ivec2 at = ivec2(gl_FragCoord.xy);
   // an edge pixel (the ground covers some of its samples, not its centre, where the cache was made):
@@ -364,8 +366,32 @@ void main() {
   float mc = g2.a, rel = g3.x, cav = g3.y;
   float clumpK = 1.0;
   vec4 vol = vec4(0.0, 0.0, 0.0, 1.0);
-  // the blades' volume, marched from the pixel's own footprint, already lit
-  if (mc > 0.01) vol = meadowVolume(vP, normalize(to), gn, f, clumpK);
+  float dd = abs(dFdx(dist)) + abs(dFdy(dist));   // (outside any branch: the upsample's tolerance)
+  // the blades' volume, marched from the pixel's own footprint, already lit: in place (volume=full), or read from
+  // the half-size pass (groundVolume), its four nearest samples weighted by how near they are on screen and in depth
+  if (mc > 0.01) {
+    bool done = false;
+    if (uVolHalf > 0.5) {
+      ivec2 hs = textureSize(uVolD, 0);
+      vec2 hp = gl_FragCoord.xy * 0.5 - 0.5;
+      ivec2 b = ivec2(floor(hp));
+      vec2 fr = hp - vec2(b);
+      vec4 sum = vec4(0.0); float wsum = 0.0;
+      float tol = 0.02 * dist + 4.0 * dd;
+      for (int k = 0; k < 4; k++) {
+        ivec2 q = clamp(b + ivec2(k & 1, k >> 1), ivec2(0), hs - 1);
+        float d = texelFetch(uVolD, q, 0).x;
+        if (d <= 0.0) continue;   // no volume there: it would darken this pixel's blades
+        float bw = ((k & 1) == 1 ? fr.x : 1.0 - fr.x) * ((k >> 1) == 1 ? fr.y : 1.0 - fr.y);
+        float r = (d - dist) / tol;
+        float w = (bw + 1e-3) / (1e-3 + r * r * r * r);
+        sum += w * texelFetch(uVolC, q, 0); wsum += w;
+      }
+      // (a pixel none of whose samples is at its depth marches its own volume)
+      if (wsum > 0.01) { vol = sum / wsum; done = true; }
+    }
+    if (!done) vol = meadowVolume(vP, normalize(to), gn, f, clumpK);
+  }
   vec3 vv = normalize(-to);
   float sun = lit(n, fr_sun.xyz, vv, rel * rel);
   float skyW = 0.5 + 0.5 * n.y, skyAO = 0.75 + 0.35 * cav;
@@ -405,6 +431,42 @@ void main() {
   }
   col = weathered(col, to);
   o = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);
+}`,
+});
+
+/** The meadow's volume at half the ground's size in each direction (a quarter of the pixels): the same mesh, each pixel
+ * reading the cache at its own place (twice its coordinates), writing the volume's colour and what it leaves
+ * (clumpK folded in) and the distance it was marched at (0 where there is no meadow). The ground's pass reads it back,
+ * weighted by that distance. */
+export const groundVolume = (l: Lowered, meadow: string) => ({
+  vs: groundVs(l),
+  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${WIND}${WATER}${meadow}
+in vec2 vP; in float vH;
+uniform highp sampler2D uG1, uG2, uG3;
+layout(location = 0) out vec4 oC; layout(location = 1) out vec4 oD;
+void main() {
+  ivec2 sz = textureSize(uG3, 0);
+  ivec2 at = min(ivec2(gl_FragCoord.xy * 2.0), sz - 1);
+  if (texelFetch(uG3, at, 0).w < 0.5) {
+    ivec2 o[8] = ivec2[8](ivec2(0, -1), ivec2(-1, 0), ivec2(1, 0), ivec2(0, 1), ivec2(-1, -1), ivec2(1, -1),
+      ivec2(-1, 1), ivec2(1, 1));
+    for (int k = 0; k < 8; k++) {
+      ivec2 q = clamp(at + o[k], ivec2(0), sz - 1);
+      if (texelFetch(uG3, q, 0).w > 0.5) { at = q; break; }
+    }
+  }
+  vec4 g1 = texelFetch(uG1, at, 0), g2 = texelFetch(uG2, at, 0);
+  oC = vec4(0.0, 0.0, 0.0, 1.0); oD = vec4(0.0);
+  float mc = g2.a;
+  if (mc > 0.01) {
+    vec3 to = vec3(vP.x, vH, vP.y) - fr_eye.xyz;
+    float dist = length(to);
+    float f = max(dist * fr_view.x, 0.003);
+    vec3 gn = vec3(g1.z, sqrt(max(0.0, 1.0 - g1.z * g1.z - g1.w * g1.w)), g1.w);
+    float clumpK = 1.0;
+    vec4 vol = meadowVolume(vP, normalize(to), gn, f, clumpK);
+    oC = vec4(vol.rgb * clumpK, vol.a * clumpK); oD = vec4(dist, 0.0, 0.0, 1.0);
+  }
 }`,
 });
 

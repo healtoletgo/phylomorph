@@ -154,6 +154,7 @@ export class Spine {
         this.bakeProg,
         this.groundCacheProg,
         this.groundProg,
+        this.volumeProg,
         this.bladeBakeProg,
         this.grassProg,
         this.rockProg,
@@ -259,6 +260,11 @@ export class Spine {
   /** the ground's fixed work for the view (shaders.groundCache): four textures a texel a pixel and their depth, made when groundKey changes */
   private groundCacheProg: Prog | undefined;
   private readonly groundFbo: WebGLFramebuffer;
+  /** the meadow's volume at half size (shaders.groundVolume): colour and depth textures and a depth of their own, drawn each frame when volume is 'half' */
+  private volumeProg: Prog | undefined;
+  private readonly volumeFbo: WebGLFramebuffer;
+  private volumeTex: WebGLTexture[] = [];
+  private volumeDepth: WebGLRenderbuffer | undefined;
   private groundTex: WebGLTexture[] = [];
   private groundDepth: WebGLRenderbuffer | undefined;
   private groundSize = '';
@@ -279,6 +285,8 @@ export class Spine {
   }
   /** parts of the frame left out, to time what each costs (the benchmark's stages): the geometry blades, the rocks, the meadow's volume */
   off = new Set<FramePart>();
+  /** where the meadow's volume is marched: 'half' in its own pass at half the ground's size each way, read back by depth (a third of the cost); 'full' in the ground's own pass, a march a pixel */
+  volume: 'half' | 'full' = 'half';
   fov = (60 * Math.PI) / 180; // vertical, radians
   /** the density detail is chosen at, as a share of the canvas's (Shawn, 2026-12-15: the grass chosen at 2x always): a phone's sharp 3x canvas at rest draws the same blades,
    * bands and fades as its 2x canvas while moving, only with finer pixels, so coming to rest changes no colour. 1: the canvas's own */
@@ -353,6 +361,9 @@ export class Spine {
     const gf = gl.createFramebuffer();
     if (!gf) throw new Error('could not create the ground cache framebuffer (context lost?)');
     this.groundFbo = gf;
+    const vf = gl.createFramebuffer();
+    if (!vf) throw new Error('could not create the volume framebuffer (context lost?)');
+    this.volumeFbo = vf;
     const bf = gl.createFramebuffer();
     if (!bf) throw new Error('could not create the blade table framebuffer (context lost?)');
     this.bladeFbo = bf;
@@ -550,6 +561,10 @@ export class Spine {
     this.groundCacheProg = this.programs.get(`groundcache:${l.shape}`, () => {
       const s = shaders.groundCache(l, MEADOW_BEND + MEADOW);
       return program(this.gl, 'ground cache', s.vs, s.fs);
+    });
+    this.volumeProg = this.programs.get(`volume:${l.shape}`, () => {
+      const s = shaders.groundVolume(l, MEADOW_BEND + MEADOW + BLADE_LIGHT + VOLUME);
+      return program(this.gl, 'ground volume', s.vs, s.fs);
     });
     this.groundProg = this.programs.get(`ground:${l.shape}`, () => {
       const s = shaders.ground(l, MEADOW_BEND + MEADOW + BLADE_LIGHT + VOLUME);
@@ -1046,6 +1061,7 @@ export class Spine {
     this.writeFrame();
     if (!this.off.has('blades')) this.listGrass();
     this.cacheGround();
+    const halfVolume = this.volume === 'half' && !this.off.has('volume') && this.meadow !== undefined;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clearColor(0, 0, 0, 1);
@@ -1063,6 +1079,11 @@ export class Spine {
     );
     this.textures.set('uAmb', this.sky.ambient);
     this.textures.set('uCube', this.sky.cube);
+    if (halfVolume) {
+      this.drawVolume();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    }
     // the rocks and blades first, then the ground: its shader (the blades' volume, the dearest per pixel) is then skipped by the depth test wherever they hide it
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
@@ -1073,6 +1094,7 @@ export class Spine {
     this.last = 'the ground: binding its textures and program';
     gl.disable(gl.BLEND);
     this.textures.use(this.groundProg);
+    gl.uniform1f(this.loc(this.groundProg, 'uVolHalf'), halfVolume ? 1 : 0);
     this.drawMesh('the ground: drawing its mesh');
     this.last = 'the ground: after its draw';
     gl.bindVertexArray(null);
@@ -1134,6 +1156,7 @@ export class Spine {
       gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2, gl.COLOR_ATTACHMENT3]);
       checkFramebuffer(gl, `the ground cache (${size})`);
       checkError(gl, `making the ground cache (${size})`);
+      this.makeVolumeTargets(w, h);
       this.groundSize = size;
       this.groundKey = '';
     }
@@ -1152,6 +1175,66 @@ export class Spine {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     this.textures.use(p);
     this.drawMesh('the ground cache: drawing its mesh');
+    gl.bindVertexArray(null);
+    this.last = 'drawing the frame';
+  }
+  /** The volume's half-size targets for a ground cache of w by h: colour (RGBA16F) and the depth it was marched at (R32F), with a depth buffer of their own. */
+  private makeVolumeTargets(w: number, h: number): void {
+    const gl = this.gl;
+    const hw = Math.ceil(w / 2);
+    const hh = Math.ceil(h / 2);
+    for (const t of this.volumeTex) {
+      gpuFree(t);
+      gl.deleteTexture(t);
+    }
+    if (this.volumeDepth) {
+      gpuFree(this.volumeDepth);
+      gl.deleteRenderbuffer(this.volumeDepth);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.volumeFbo);
+    this.volumeTex = [
+      ['uVolC', gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, 'RGBA16F'] as const,
+      ['uVolD', gl.R32F, gl.RED, gl.FLOAT, 'R32F'] as const,
+    ].map(([name, internal, format, type, label], i) => {
+      const t = gl.createTexture();
+      if (!t) throw new Error('could not create a volume texture (context lost?)');
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, internal, hw, hh, 0, format, type, null);
+      gpuHold('ground cache', t, texBytes(label, hw, hh));
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0);
+      this.textures.set(name, t);
+      return t;
+    });
+    const d = gl.createRenderbuffer();
+    if (!d) throw new Error('could not create the volume depth (context lost?)');
+    gl.bindRenderbuffer(gl.RENDERBUFFER, d);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, hw, hh);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, d);
+    this.volumeDepth = d;
+    gpuHold('ground cache', d, texBytes('DEPTH24', hw, hh));
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+    checkFramebuffer(gl, `the volume's half-size target (${hw}x${hh})`);
+    checkError(gl, `making the volume's half-size target (${hw}x${hh})`);
+  }
+  /** The meadow's volume, marched once per pixel of a half-size target over the ground mesh (the ground's pass reads it back). */
+  private drawVolume(): void {
+    const gl = this.gl;
+    const p = this.volumeProg;
+    if (!p) throw new Error('no field set');
+    this.last = 'the meadow volume (half size)';
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.volumeFbo);
+    gl.viewport(0, 0, Math.ceil(this.canvas.width / 2), Math.ceil(this.canvas.height / 2));
+    gl.disable(gl.BLEND);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.depthMask(true);
+    gl.clearDepth(1);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    this.textures.use(p);
+    this.drawMesh('the meadow volume: drawing the mesh');
     gl.bindVertexArray(null);
     this.last = 'drawing the frame';
   }

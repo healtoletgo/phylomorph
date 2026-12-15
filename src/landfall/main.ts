@@ -1016,6 +1016,12 @@ function boot(): void {
     'Runs a fixed tour of about 55 s: every view, five zooms, the tightest zoom with each part left out, two full ' +
       'turns, a day, a handle drag. Leave the page alone while it runs; then Copy report.',
   );
+  const volumeBtn = el('button', 'btn', `Meadow volume: ${spine.volume}`);
+  volumeBtn.type = 'button';
+  volumeBtn.onclick = () => {
+    spine.volume = spine.volume === 'half' ? 'full' : 'half';
+    volumeBtn.textContent = `Meadow volume: ${spine.volume}`;
+  };
   const benchBtn = el('button', 'btn', 'Run benchmark');
   benchBtn.type = 'button';
   benchBtn.onclick = () => {
@@ -1077,6 +1083,11 @@ function boot(): void {
       'Debug',
       row('Report', shell.copyBtn),
       para('Copies the build, the device, the view and the messages to the clipboard.'),
+      row('Volume', volumeBtn),
+      para(
+        "Half marches the meadow's volume at half size each way (#volume=half, the default); " +
+          'full marches it a pixel (#volume=full).',
+      ),
       row('Benchmark', benchBtn),
       benchLine,
       dragLine,
@@ -1171,6 +1182,10 @@ function boot(): void {
   else problem('the scene has no views', new Error('the eye looks north at its default'));
   const asked = viewOfAddress(hash, { fov: [MAX_ZOOM, WIDEST] });
   for (const m of asked.mistakes) note(m);
+  if (asked.volume !== undefined) {
+    spine.volume = asked.volume;
+    volumeBtn.textContent = `Meadow volume: ${spine.volume}`;
+  }
   if (asked.pan !== undefined || asked.tilt !== undefined || asked.fov !== undefined)
     look({
       yaw: asked.pan ?? view.yaw,

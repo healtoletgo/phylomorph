@@ -10,6 +10,8 @@ export interface AddressView {
   pan?: number;
   tilt?: number;
   fov?: number;
+  /** where the meadow's volume is marched (#volume=half or full) */
+  volume?: 'half' | 'full';
   /** one sentence per mistake: the word, what was given, what is allowed */
   mistakes: string[];
 }
@@ -34,5 +36,10 @@ export function viewOfAddress(words: URLSearchParams, ranges: AddressRanges): Ad
     `a number of degrees from ${ranges.fov[0]} to ${ranges.fov[1]}`,
     (n) => n >= ranges.fov[0] && n <= ranges.fov[1],
   );
+  const vol = words.get('volume');
+  if (vol !== null) {
+    if (vol === 'half' || vol === 'full') out.volume = vol;
+    else out.mistakes.push(`the address says volume=${vol}, which is not half or full; the default, half, is used`);
+  }
   return out;
 }
