@@ -10,6 +10,7 @@ import prelude from './prelude.form';
 import { type FramePart, Spine } from './scene.ts';
 import source from './scenes/v8.form';
 import { type Cam, drawHandle, drawPlaced, handleAt, type Placed, pixelsFrom, placedOf, planeAt } from './select.ts';
+import { startTrail, frame as trailFrame, step as trailStep } from './trail.ts';
 import { createCompass } from './ui/compass.ts';
 import { tween } from './ui/instrument.ts';
 import { easeOutCubic } from './ui/math.ts';
@@ -123,6 +124,7 @@ function fit(): void {
 }
 
 function boot(): void {
+  startTrail(`${__COMMIT__}${__DIRTY__ ? ' (dirty)' : ''}, built ${__BUILT__}`);
   const gl = canvas.getContext('webgl2', { antialias: true });
   if (!gl) throw new Error('WebGL 2 is not available in this browser');
   const spine = new Spine(gl, canvas);
@@ -391,6 +393,7 @@ function boot(): void {
   const dragTo = (x: number, z: number): void => {
     const d = drag;
     if (!d) return;
+    trailStep('a handle drag: the world rebuilt from the moved text');
     const t0 = performance.now();
     const east = x + d.grab[0];
     const north = -(z + d.grab[1]);
@@ -1058,6 +1061,10 @@ function boot(): void {
   let held: number | null = null; // the look's measuring holds the page's clock at a time (seconds), so two pictures differ only by the wind
   const loop = (t: number): void => {
     if (lost) return;
+    trailFrame(
+      lastT === null ? null : t - lastT,
+      `view yaw ${view.yaw.toFixed(1)}, pitch ${view.pitch.toFixed(1)}, zoom ${view.zoom.toFixed(1)}; canvas ${canvas.width}x${canvas.height}`,
+    );
     if (lastT !== null) {
       gaps.push(t - lastT);
       if (gaps.length > 240) gaps.shift();

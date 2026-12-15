@@ -65,6 +65,7 @@ import { createSky } from './sky/sky.ts';
 import { lightAt } from './sky/sun.ts';
 import { airOf } from './sky/weather.ts';
 import { createTiles, type Tiles } from './tiles.ts';
+import { step } from './trail.ts';
 
 const EYE_HEIGHT = 1.7; // metres above the ground
 const HORIZON_BINS = 1440; // the grass's horizon: directions round the eye (a quarter degree each)
@@ -191,7 +192,14 @@ export class Spine {
   time = 0;
   private lastTime: number | null = null;
   /** what the frame was doing last (the watchdog says it when a frame runs over a second) */
-  last = '';
+  private lastStep = '';
+  get last(): string {
+    return this.lastStep;
+  }
+  set last(what: string) {
+    this.lastStep = what;
+    step(what); // the trail: written before the step runs, so a hang in it is named on the next load
+  }
   /** parts of the frame left out, to time what each costs (the benchmark's stages): the geometry blades, the rocks, the meadow's volume */
   off = new Set<FramePart>();
   fov = (60 * Math.PI) / 180; // vertical, radians
@@ -953,6 +961,7 @@ export class Spine {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     // sky: Terrain's library draws it (compass degrees for the view), and its light is read by the ground
     gl.disable(gl.DEPTH_TEST);
+    this.last = 'drawing the sky';
     const deg = 180 / Math.PI;
     this.sky.scale = 0.5;
     this.sky.draw(
@@ -965,8 +974,11 @@ export class Spine {
     // the rocks and blades first, then the ground: its shader (the blades' volume, the dearest per pixel) is then skipped by the depth test wherever they hide it
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
+    this.last = 'drawing the rocks';
     if (!this.off.has('rocks')) this.drawRocks();
+    this.last = 'drawing the blades';
     if (!this.off.has('blades')) this.drawGrass();
+    this.last = 'drawing the ground';
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
     gl.disable(gl.BLEND);
