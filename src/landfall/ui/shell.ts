@@ -66,6 +66,45 @@ const errors = () => messages.filter((m) => m.lv === 'err').length;
 /** a message's time of day, small */
 const span = (m: Message) => m.at.slice(11, 19);
 
+/**
+ * Is a GitHub Pages run for a commit newer than this build queued or running? Unauthenticated: 60 requests an
+ * hour per IP, so about once a minute, conditional (a 304 costs nothing), stretched by what the headers say is
+ * left, and stopped until the reset when none is. Nothing is asked while the tab is hidden.
+ */
+function deployWatch(built: string, isNewer: () => boolean, set: (deploying: boolean) => void) {
+  const RUNS = 'https://api.github.com/repos/healtoletgo/phylomorph/actions/workflows/pages.yml/runs?per_page=1';
+  let etag = '';
+  let nextDeploy = 0; // performance.now() before which no request is made
+  return async (force = false) => {
+    if (document.hidden || isNewer() || (!force && performance.now() < nextDeploy)) return;
+    nextDeploy = performance.now() + 60000;
+    try {
+      const res = await fetch(RUNS, {
+        headers: etag ? { 'If-None-Match': etag } : {},
+        cache: 'no-store',
+        signal: AbortSignal.timeout(15000),
+      });
+      const left = Number(res.headers.get('X-RateLimit-Remaining'));
+      const reset = Number(res.headers.get('X-RateLimit-Reset')) * 1000 - Date.now();
+      if (res.headers.get('X-RateLimit-Remaining') !== null && Number.isFinite(left) && reset > 0) {
+        // spread what is left over the time to the reset, never faster than once a minute
+        nextDeploy = performance.now() + (left <= 2 ? reset + 1000 : Math.max(60000, reset / (left - 1)));
+        if (left <= 2)
+          note(
+            `deploy status: GitHub's request limit is used up; not asking again for ${Math.ceil(reset / 60000)} min`,
+          );
+      }
+      if (res.status === 304) return;
+      if (!res.ok) throw new Error(`GitHub runs: ${res.status}`);
+      etag = res.headers.get('ETag') ?? '';
+      const run = (await res.json()).workflow_runs?.[0];
+      set(!!run && run.status !== 'completed' && Date.parse(run.created_at) > Date.parse(built));
+    } catch (e) {
+      note(`whether a new version is deploying could not be checked: ${e}`);
+    }
+  };
+}
+
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: backlog 4: split the shell by panel
 export function createShell(o: ShellOptions) {
   const { page } = o;
@@ -166,6 +205,7 @@ export function createShell(o: ShellOptions) {
   top.append(presets);
 
   let newer = false; // a new version is out (checkNewer)
+  let deploying = false; // a Pages run for a newer commit is queued or running (checkDeploy)
   let seenErrors = 0; // how many errors the Messages page has shown: past that, the button's dot is red
   const copyBtn = el('button', 'btn', 'Copy report');
   copyBtn.type = 'button';
@@ -179,7 +219,7 @@ export function createShell(o: ShellOptions) {
     '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" ' +
     'stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" ' +
     'cy="17" r="2"/></svg>';
-  // the button's one dot: red for errors not yet seen in Messages, else gold for a new version
+  // the button's one dot: red for unseen errors, else gold for a new version, else a spinner while deploying
   function showBadge() {
     const fresh = errors() > seenErrors;
     // the button and the back arrow carry the same dot: what each leads to (the top page:
@@ -187,8 +227,15 @@ export function createShell(o: ShellOptions) {
     for (const d of [button, back]) {
       d.classList.toggle('bad', fresh);
       d.classList.toggle('newer', newer && !fresh);
+      d.classList.toggle('deploying', deploying && !newer && !fresh);
     }
-    button.title = fresh ? 'new errors: see Messages' : newer ? 'a new version: reload in the sheet' : 'settings';
+    button.title = fresh
+      ? 'new errors: see Messages'
+      : newer
+        ? 'a new version: reload in the sheet'
+        : deploying
+          ? 'a new version is deploying'
+          : 'settings';
   }
 
   // ---- open, closed, the detents ----
@@ -265,12 +312,14 @@ export function createShell(o: ShellOptions) {
   addEventListener('resize', () => isOpen && apply());
   (window as unknown as { setSheetWidth: typeof setWidth }).setSheetWidth = setWidth;
   let checkNewer = async () => {};
+  let checkDeploy = async (_force = false) => {};
   const open = () => {
     isOpen = true;
     refreshAll();
     o.onOpen?.();
     apply();
     checkNewer().catch((e) => problem('checking for a new version', e));
+    checkDeploy(true).catch((e) => problem('checking for a deploy', e));
     // it opens at the top page, wherever it was left: back at once, with no slide
     if (deep) {
       body.classList.add('instant');
@@ -475,24 +524,40 @@ export function createShell(o: ShellOptions) {
       } catch (e) {
         note(`whether a new version is out could not be checked: ${e}`); // offline, say: noted once, tried again later
       }
+      paintDeploy();
+    };
+    const paintDeploy = () => {
+      const spin = deploying && !newer;
       for (const r of reloads) {
         r.classList.toggle('newer', newer);
-        r.title = newer ? 'New version: reload' : 'Reload';
-        r.setAttribute('aria-label', newer ? 'new version: reload' : 'reload');
+        r.classList.toggle('deploying', spin);
+        r.title = newer ? 'New version: reload' : spin ? 'A new version is deploying' : 'Reload';
+        r.setAttribute('aria-label', newer ? 'new version: reload' : spin ? 'a new version is deploying' : 'reload');
       }
       showBadge();
     };
+    checkDeploy = deployWatch(
+      page.built,
+      () => newer,
+      (d) => {
+        deploying = d;
+        paintDeploy();
+      },
+    );
     onMessage(fillMessages);
     fillMessages();
     showBadge();
     document.body.append(sheet, button);
     apply();
-    setInterval(() => checkNewer().catch((e) => problem('checking for a new version', e)), 120000);
-    // back to the page: often when a phone would notice
-    document.addEventListener('visibilitychange', () =>
-      checkNewer().catch((e) => problem('checking for a new version', e)),
-    );
-    checkNewer().catch((e) => problem('checking for a new version', e));
+    // the build's stamp every 5 s, the deploy's state about every minute; both only while the tab is visible,
+    // and at once on coming back to the page (often when a phone would notice)
+    const tick = (force = false) => {
+      checkNewer().catch((e) => problem('checking for a new version', e));
+      checkDeploy(force).catch((e) => problem('checking for a deploy', e));
+    };
+    setInterval(tick, 5000);
+    document.addEventListener('visibilitychange', () => tick(true));
+    tick();
   }
 
   return {

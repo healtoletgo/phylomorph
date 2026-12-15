@@ -425,6 +425,35 @@
     .dot.bad::after {
       background: #ff6b5b;
     }
+    /* a deploy under way: a quiet ring of the dot's size, turning; still when reduced motion is asked for */
+    .dot.deploying::after {
+      content: "";
+      position: absolute;
+      top: var(--dot-at, -4px);
+      left: var(--dot-at, -4px);
+      width: 10px;
+      height: 10px;
+      box-sizing: border-box;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      border-top-color: var(--acc);
+      background: rgba(0, 0, 0, 0.45);
+      animation: dotspin 0.9s linear infinite;
+    }
+    .ico.reload.deploying svg {
+      animation: dotspin 1.2s linear infinite;
+    }
+    @keyframes dotspin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .dot.deploying::after,
+      .ico.reload.deploying svg {
+        animation-duration: 3s;
+      }
+    }
     .dhead .back {
       --dot-at: 6px;
     }
