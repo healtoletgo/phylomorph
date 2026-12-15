@@ -63,7 +63,6 @@ export function program(gl: WebGL2RenderingContext, label: string, vs: string, f
 
 /** The texture registry: a texture has a name; a program's samplers are the names it reads; units are assigned here, never by hand. */
 export class Textures {
-  private readonly units = new Map<string, number>();
   private readonly textures = new Map<string, WebGLTexture>();
   private readonly max: number;
   private readonly gl: WebGL2RenderingContext;
@@ -72,20 +71,18 @@ export class Textures {
     this.max = gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS) as number;
   }
   set(name: string, t: WebGLTexture): void {
-    if (!this.units.has(name)) {
-      if (this.units.size >= this.max) throw new Error(`texture "${name}": all ${this.max} texture units are taken`);
-      this.units.set(name, this.units.size);
-    }
     this.textures.set(name, t);
   }
-  /** Bind every texture the program reads and point its samplers at them. */
+  /** Bind every texture the program reads and point its samplers at them: a program's samplers take the units in turn, so the world may hold many more textures than there are units
+   * (a world with several passes ran out at 17 when units were the world's) while each program reads few. */
   use(p: Prog): void {
     const gl = this.gl;
     gl.useProgram(p.program);
-    for (const { loc, name, target } of p.samplers) {
+    if (p.samplers.length > this.max)
+      throw new Error(`${p.label}: reads ${p.samplers.length} textures, and there are ${this.max} texture units`);
+    for (const [unit, { loc, name, target }] of p.samplers.entries()) {
       const t = this.textures.get(name);
-      const unit = this.units.get(name);
-      if (!t || unit === undefined) throw new Error(`${p.label}: reads texture "${name}", which nothing registered`);
+      if (!t) throw new Error(`${p.label}: reads texture "${name}", which nothing registered`);
       gl.activeTexture(gl.TEXTURE0 + unit);
       gl.bindTexture(target, t);
       gl.uniform1i(loc, unit);

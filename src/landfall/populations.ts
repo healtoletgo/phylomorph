@@ -259,24 +259,23 @@ void main() {
 }`,
 });
 
-/** The blade's vertex shader: Quick_Grass's taper, lean, wind and thickening (SimonDev, MIT), as grass.vert.glsl; the ground is the store's (`groundH`). The tuft's width and the blade's height are drawn by its own number. */
-const GRASS_VS = /* glsl */ `
-uniform highp sampler2D uWater;
-uniform sampler2D uShade;
-uniform sampler2D uRockCover;
-uniform sampler2D uMeadow;
+/** The blade table (meta/design/landfall-perf-review.md, item 1): what a blade is for this view, worked out once a view (BLADE_BAKE_VS) and read by each of its vertices every frame (GRASS_VS).
+ * A table row is (the ground's height under the blade's root, 1), or zero for a slot drawn as nothing: thinned away, outside the ring or the wedge, under the sea, behind the eye, not meadow, too small to see.
+ * The root itself is not in it: the draw works it out from the blade's numbers (three hashes) to thin by rank before it reads the table, as most slots are thinned away.
+ * A slot's row is uBase + its instance * uSlots + the slot, laid in rows of TABLE_W. */
+export const TABLE_W = 4096;
+const BLADE_COMMON = /* glsl */ `
 uniform float uCell, uSegs;
 uniform float uSub;   // the cell's subcells a side (subdivisions): a draw is of one subcell's blades, those whose tuft's number falls in it
-uniform float uNoPixels;   // 1: the benchmark's stage that times the blades' vertices alone (each drawn with no width)
 uniform vec3 uWedge;   // the view's wedge on the ground: its axis (x, z) and half angle (radians; 4: all round). A blade is drawn within 2 m (WEDGE_M) of it
 layout(location = 0) in vec4 aCell;   // the cell (its world index), the subcell, and how squarely the eye sees its ground (grassCells lists the subcells the view's wedge holds, so none is run only to be thrown away)
 uniform vec3 uRing;    // the ring's near and far end, and a cell's blades at the most there can be: a blade's rank is (its index + its jitter) over this, the same at every zoom
 uniform vec4 uBand;    // where the ring's blades come in (from, to) and go out (from, to)
-out vec3 vCol; out vec3 vN; out vec3 vP; out float vT;
+uniform int uBase, uSlots;   // the draw's first row in the blade table, and its slots a cell
+const int TABLE_W = ${TABLE_W};
 const int TUFT = 3;
 const float GRASS_DMAX = 3.2;
 const float GROW = 0.25;
-const float RIVER_MARGIN = 0.65;   // metres: grass keeps this far off the water (the water's surface falls a metre a metre past the bed's edge, so a height is a distance)
 uvec4 pcg4(uvec4 v) {
   v = v * 1664525u + 1013904223u;
   v.x += v.y * v.w; v.y += v.z * v.x; v.z += v.x * v.y; v.w += v.y * v.z;
@@ -284,42 +283,72 @@ uvec4 pcg4(uvec4 v) {
   v.x += v.y * v.w; v.y += v.z * v.x; v.z += v.x * v.y; v.w += v.y * v.z;
   return v;
 }
-void main() {
-  int V = (2 * int(uSegs) - 1) * 3;
-  int blade = gl_VertexID / V, k = gl_VertexID - blade * V;
+// the draw's slot as the cell's own blade: its tuft is the subcell's, every S*S-th tuft of the cell (so a blade is the same blade at every zoom, its subcell or not)
+int bladeOf(int slot) { int S = int(uSub), sub = int(aCell.z), tl = slot / TUFT; return (sub + S * S * tl) * TUFT + (slot - tl * TUFT); }
+// its own numbers: r (jitter, cover, rank), s (facing, height, lean, width); and its root on the ground
+void bladeNumbers(int blade, out vec4 r, out vec4 s) {
+  uint seed = uint(fr_meadow.x) * 2654435761u;
+  uvec2 c = uvec2(ivec2(aCell.xy));
+  r = vec4(pcg4(uvec4(c, uint(blade), 17u ^ seed))) / 4294967295.0;
+  s = vec4(pcg4(uvec4(c, uint(blade), 91u ^ seed))) / 4294967295.0;
+}
+vec2 bladeRoot(int blade, vec4 r) {
+  uint seed = uint(fr_meadow.x) * 2654435761u;
   ivec2 c = ivec2(aCell.xy);
-  // the draw's blade as the cell's own number: its tuft is the subcell's, every S*S-th tuft of the cell (so a blade is the same blade at every zoom, its subcell or not)
-  int S = int(uSub), sub = int(aCell.z), tl = blade / TUFT;
-  blade = (sub + S * S * tl) * TUFT + (blade - tl * TUFT);
+  int S = int(uSub), sub = int(aCell.z);
+  vec4 tu = vec4(pcg4(uvec4(uvec2(c), uint(blade / TUFT), 5u ^ seed))) / 4294967295.0;
+  return (vec2(c) + (vec2(float(sub % S), float(sub / S)) + tu.xy) / uSub) * uCell + (r.xy - 0.5) * 0.012;
+}
+// the share of the cell's blades kept at this distance and pixel, and the ring's band: a blade is drawn while its rank is under keep
+float bladeKeep(float dist, float px, out float share) {
+  share = meadowCount(dist, px);
+  share *= meadowThin(aCell.w, dist * px, 195.0 * grassDensity(dist) * share);   // (195: D0, a square metre's blades at the first density)
+  float ring = (uBand.y > 0.0 ? smoothstep(uBand.x, uBand.y, dist) : 1.0) * (uBand.w > 0.0 ? 1.0 - smoothstep(uBand.z, uBand.w, dist) : 1.0);
+  return share * grassDensity(dist) * ring / GRASS_DMAX;
+}
+int tableRow(int slot) { return uBase + gl_InstanceID * uSlots + slot; }
+`;
+
+/** The bake: one point a slot, its row written into the table. Everything here is fixed while the view is: the eye's place, the camera and the zoom. */
+const BLADE_BAKE_VS = /* glsl */ `
+uniform highp sampler2D uWater;
+uniform sampler2D uShade;
+uniform sampler2D uRockCover;
+uniform sampler2D uMeadow;
+uniform float uTableRows;
+flat out vec4 vRow;
+const float RIVER_MARGIN = 0.65;   // metres: grass keeps this far off the water (the water's surface falls a metre a metre past the bed's edge, so a height is a distance)
+void main() {
+  int slot = gl_VertexID, at = tableRow(slot);
+  gl_Position = vec4((vec2(float(at % TABLE_W), float(at / TABLE_W)) + 0.5) / vec2(float(TABLE_W), uTableRows) * 2.0 - 1.0, 0.0, 1.0);
+  gl_PointSize = 1.0;
+  vRow = vec4(0.0);
+  int blade = bladeOf(slot);
+  ivec2 c = ivec2(aCell.xy);
   vec2 eyeXZ = fr_eye.xz;
   float px = fr_view.x * fr_view.y;
   vec2 cc = (vec2(c) + 0.5) * uCell - eyeXZ;
   float cd = length(cc);
   float slack = 1.5 * uCell;
-  if (cd - slack > uRing.y || cd + slack < uRing.x) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-  uint seed = uint(fr_meadow.x) * 2654435761u;
-  vec4 r = vec4(pcg4(uvec4(uvec2(c), uint(blade), 17u ^ seed))) / 4294967295.0;
-  vec4 s = vec4(pcg4(uvec4(uvec2(c), uint(blade), 91u ^ seed))) / 4294967295.0;
-  vec4 tu = vec4(pcg4(uvec4(uvec2(c), uint(blade / TUFT), 5u ^ seed))) / 4294967295.0;
-  vec2 xz = (vec2(c) + (vec2(float(sub % S), float(sub / S)) + tu.xy) / uSub) * uCell + (r.xy - 0.5) * 0.012;
+  if (cd - slack > uRing.y || cd + slack < uRing.x) return;
+  vec4 r, s;
+  bladeNumbers(blade, r, s);
+  vec2 xz = bladeRoot(blade, r);
   vec2 rel = xz - eyeXZ;
   float dist = length(rel);
   // outside the view's wedge (with WEDGE_M beside it): a far cell is wider than a narrow view, so most of its blades are, and cost here only these few sums
   float along = dot(rel, uWedge.xy), aside = abs(rel.x * uWedge.y - rel.y * uWedge.x);
-  if (uWedge.z < 3.0 && dist > 3.0 && (along < 0.0 || aside > along * tan(uWedge.z) + 2.0)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-  float share = meadowCount(dist, px);
-  share *= meadowThin(aCell.w, dist * px, 195.0 * grassDensity(dist) * share);   // (195: D0, a square metre's blades at the first density)
-  float ring = (uBand.y > 0.0 ? smoothstep(uBand.x, uBand.y, dist) : 1.0) * (uBand.w > 0.0 ? 1.0 - smoothstep(uBand.z, uBand.w, dist) : 1.0);
-  float dens = grassDensity(dist);
+  if (uWedge.z < 3.0 && dist > 3.0 && (along < 0.0 || aside > along * tan(uWedge.z) + 2.0)) return;
+  float share;
+  float keep = bladeKeep(dist, px, share);
   float rank = (float(blade) + r.w) / uRing.z;
-  float keep = share * dens * ring / GRASS_DMAX;
-  if (rank >= keep) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }   // (first: most slots are thinned away, and the ground's reads below are the vertex's dearest)
+  if (rank >= keep) return;   // (first: most slots are thinned away, and the ground's reads below are the dearest)
+  float H = mix(fr_stand.z, fr_stand.w, s.y);   // its height is its own number, never its rank or its distance
+  if (bladeSeen(H, dist, px) <= 0.0) return;
   float fpx = max(0.05, dist * px), rr;
   float hg = storeAt(xz) + tailAt(xz, fpx, rr);   // the ground as it is drawn at this distance (its finer bands dropped for the pixel), or a far blade stands under the surface seen
-  vec3 eye = fr_eye.xyz;
-  vec3 base = vec3(xz.x, hg - 0.05, xz.y);
-  vec3 pe = base - eye;
-  if (hg < fr_sea.x || dot(pe, fr_camF.xyz) < -3.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  vec3 pe = vec3(xz.x, hg - 0.05, xz.y) - fr_eye.xyz;
+  if (hg < fr_sea.x || dot(pe, fr_camF.xyz) < -3.0) return;
   // where the meadow stands, as the ground's shader reads it: in the store's range the meadow's cover store (its field positive, dry of the rivers, clear of the small rocks: baked once a place)
   // times the cover the slope leaves; past it the matter alone. Within a few metres of the eye (no store there) the field, the water and the rocks are read here
   float up = log(1.0 + dist / R0); float th = atan(rel.y, rel.x);
@@ -335,13 +364,44 @@ void main() {
     float stones = texture(uRockCover, guv).w;
     gone = W_store(xz, 1e30) <= 0.0 || r.z > 1.1 * grassCover(0.0, above) || hg < wl + RIVER_MARGIN || stones > 0.5;
   } else gone = r.z > 1.1 * grassCover(0.0, above);
-  if (gone) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if (gone) return;
+  vRow = vec4(hg, 1.0, 0.0, 0.0);
+}`;
+const BLADE_BAKE_FS = /* glsl */ `
+flat in vec4 vRow;
+out vec4 o;
+void main() { o = vRow; }`;
+
+/** The blade's vertex shader: Quick_Grass's taper, lean, wind and thickening (SimonDev, MIT), as grass.vert.glsl. Its root and the ground under it are its row of the blade table; the tuft's width and the blade's height are drawn by its own number. */
+const GRASS_VS = /* glsl */ `
+uniform highp sampler2D uBlades;
+uniform float uNoPixels;   // 1: the benchmark's stage that times the blades' vertices alone (each drawn with no width)
+out vec3 vCol; out vec3 vN; out vec3 vP; out float vT;
+void main() {
+  int V = (2 * int(uSegs) - 1) * 3;
+  int slot = gl_VertexID / V, k = gl_VertexID - slot * V;
+  int blade = bladeOf(slot);
+  vec4 r, s;
+  bladeNumbers(blade, r, s);
+  vec2 xz = bladeRoot(blade, r);
+  vec3 eye = fr_eye.xyz;
+  vec2 rel = xz - eye.xz;
+  float dist = length(rel);
+  float px = fr_view.x * fr_view.y;
+  float share;
+  float keep = bladeKeep(dist, px, share);
+  float rank = (float(blade) + r.w) / uRing.z;
+  if (rank >= keep) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }   // (thinned away: no read of the table)
+  int at = tableRow(slot);
+  vec2 row = texelFetch(uBlades, ivec2(at % TABLE_W, at / TABLE_W), 0).xy;
+  if (row.y == 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  float hg = row.x;
+  vec3 base = vec3(xz.x, hg - 0.05, xz.y);
   int tri = k / 3, corner = k - tri * 3;
   int v = tri + (((tri & 1) == 0) ? corner : (corner == 0 ? 0 : 3 - corner));
-  float row = float(v / 2), side = float(v & 1), t = row / uSegs;
+  float row_ = float(v / 2), side = float(v & 1), t = row_ / uSegs;
   float H = mix(fr_stand.z, fr_stand.w, s.y);   // its height is its own number, never its rank or its distance
   float seen = bladeSeen(H, dist, px);
-  if (seen <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float pxm = px * dist;
   float foot = uSegs > 2.5 ? 0.3 : (uSegs > 1.5 ? 0.6 : 1.0);
   float taperW = v == 2 * int(uSegs) ? 0.0 : (t < 0.1 ? mix(foot, 1.0, t / 0.1) : 1.0 - 0.92 * (t - 0.1) / 0.9);
@@ -385,9 +445,14 @@ void main() {
   o = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);
 }`;
 
-/** The grass program's sources: the ground's field and the meadow's `where` (lowered as `W`, its constants after the others') are in the one shader. */
-export const grassProgram = (ground: Lowered, where: Lowered) => ({
-  vs: `${HEAD}${FIELD_PRELUDE}${GRID}${MATTER}${ground.glsl}${HEIGHT}${where.glsl}${WIND_VARS}${WIND}${RESOLVED}${MEADOW}${GRASS_VS}`,
+/** The blade table's bake: the ground's field and the meadow's `where` (lowered as `W`, its constants after the others') are in its one shader. */
+export const bladeBakeProgram = (ground: Lowered, where: Lowered) => ({
+  vs: `${HEAD}${FIELD_PRELUDE}${GRID}${MATTER}${ground.glsl}${HEIGHT}${where.glsl}${WIND_VARS}${WIND}${RESOLVED}${MEADOW}${BLADE_COMMON}${BLADE_BAKE_VS}`,
+  fs: `${HEAD}${BLADE_BAKE_FS}`,
+});
+/** The blades' draw: no field in it; the table holds what the field said. */
+export const grassProgram = () => ({
+  vs: `${HEAD}${WIND_VARS}${WIND}${RESOLVED}${MEADOW}${BLADE_COMMON}${GRASS_VS}`,
   fs: `${HEAD}${LAND}${BLADE_LIGHT}${GRASS_FS}`,
 });
 

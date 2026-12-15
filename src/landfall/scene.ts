@@ -34,6 +34,7 @@ import { DU, MESH_COLS, MESH_ROWS, meshIndices, NT, NU, R0 } from './grid.ts';
 import { info, note, problem } from './log.ts';
 import {
   BLADE_LIGHT,
+  bladeBakeProgram,
   CELL0,
   type CellFacts,
   D0,
@@ -51,6 +52,7 @@ import {
   rockDepth,
   rockProgram,
   subdivisions,
+  TABLE_W,
   TILE_PX,
   TILES,
   tileProgram,
@@ -95,6 +97,7 @@ interface GrassDraw {
   slots: number;
   at: number;
   n: number;
+  base: number; // its first row in the blade table
 }
 /** the parts of a frame the benchmark can leave out, to time each: the water tiles' steps, and the blades' pixels alone (their vertices still run, each blade drawn with no width) */
 export type FramePart = 'blades' | 'blade pixels' | 'rocks' | 'volume' | 'water';
@@ -126,6 +129,11 @@ export class Spine {
   /** the ground store read back once for the world and eye: the look's measuring reads the ground from it (the field's CPU body costs 24 ms a place) */
   private groundStore: Float32Array | undefined;
   private grassProg: Prog | undefined;
+  /** the blade table (populations.ts): each listed slot's root and ground, baked when the view changes (grassKey) */
+  private bladeBakeProg: Prog | undefined;
+  private bladeTable: WebGLTexture | undefined;
+  private readonly bladeFbo: WebGLFramebuffer;
+  private bladeRows = 0;
   private rockProg: Prog | undefined;
   private readonly rockMeshes: { vao: WebGLVertexArrayObject; inst: WebGLBuffer; count: number; n: number }[] = [];
   /** the blades' cells: one (i, j) a draw instance, listed each frame by grassCells */
@@ -240,6 +248,9 @@ export class Spine {
     gl.bindVertexArray(null);
     this.grassVao = gv;
     this.grassCells = gb;
+    const bf = gl.createFramebuffer();
+    if (!bf) throw new Error('could not create the blade table framebuffer (context lost?)');
+    this.bladeFbo = bf;
     for (let d = 0; d <= MAX_DEPTH; d++) {
       const ico = icosphere(d);
       const rv = gl.createVertexArray();
@@ -441,12 +452,19 @@ export class Spine {
       const s = shaders.ground(l, WIND + MEADOW + BLADE_LIGHT + VOLUME);
       return program(this.gl, 'ground', s.vs, s.fs);
     });
+    this.bladeBakeProg = this.where
+      ? this.programs.get(`bladebake:${l.shape}:${this.where.shape}`, () => {
+          const sh = bladeBakeProgram(l, this.where as Lowered);
+          return program(this.gl, 'blade table', sh.vs, sh.fs);
+        })
+      : undefined;
     this.grassProg = this.where
-      ? this.programs.get(`grass:${l.shape}:${this.where.shape}`, () => {
-          const sh = grassProgram(l, this.where as Lowered);
+      ? this.programs.get('grass', () => {
+          const sh = grassProgram();
           return program(this.gl, 'grass', sh.vs, sh.fs);
         })
       : undefined;
+    this.grassKey = ''; // a new program reads a new table
     this.rockProg = this.rocks.length
       ? this.programs.get(`rocks:${l.shape}`, () => {
           const sh = rockProgram(l);
@@ -920,6 +938,7 @@ export class Spine {
       this.last = 'drawing the frame';
     }
     this.writeFrame();
+    if (!this.off.has('blades')) this.listGrass();
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clearColor(0, 0, 0, 1);
@@ -984,33 +1003,15 @@ export class Spine {
     }
     gl.bindVertexArray(null);
   }
-  /** The blades: rings of world cells, each blade the same blade at every zoom (its cell and number are the world's); the view's wedge bounds the cells drawn. */
-  private drawGrass(): void {
+  /** The blades' cells, listed for the view, and (when the view changed) their table baked: rings of world cells, each blade the same blade at every zoom (its cell and number are the
+   * world's); the view's wedge bounds the cells drawn. The list and the table depend only on the view (the place's eye, the camera's angles and zoom, the canvas): a still view keeps both,
+   * so only a moving view pays for listing and baking, and every frame's blades read their rows (the wind is the draw's). Before the frame's own pass: it draws into the table. */
+  private listGrass(): void {
     const gl = this.gl;
-    const p = this.grassProg;
-    const meadow = this.meadow;
-    if (!p || !meadow) return;
-    this.textures.use(p);
-    gl.disable(gl.BLEND);
-    gl.disable(gl.CULL_FACE);
-    gl.enable(gl.DEPTH_TEST);
+    const bake = this.bladeBakeProg;
+    if (!bake || !this.grassProg || !this.meadow) return;
     const px = (2 * Math.tan(this.fov / 2)) / this.canvas.height;
     const [ex, ez] = this.eye;
-    const w = wedge({
-      eye: [ex, 0, ez],
-      fwd: this.basis.fwd,
-      right: this.basis.right,
-      up: this.basis.up,
-      tn: Math.tan(this.fov / 2),
-      aspect: this.canvas.width / Math.max(1, this.canvas.height),
-    });
-    if (w) {
-      const mid = 0.5 * (w[0] + w[1]);
-      gl.uniform3f(this.loc(p, 'uWedge'), Math.sin(mid), -Math.cos(mid), 0.5 * (w[1] - w[0]));
-    } else gl.uniform3f(this.loc(p, 'uWedge'), 0, 0, 4);
-    // the cells of every ring, listed first so they go up in one buffer; each ring's groups (by slot count) are its draws. The list depends only on the view (the place's eye, the camera's
-    // angles and zoom, the canvas): a still view keeps it, buffer and all (the blades' wind is the shader's), so only a moving view pays for listing
-    const R = GRASS_REACH;
     const key = [
       this.camera.yaw,
       this.camera.pitch,
@@ -1022,62 +1023,137 @@ export class Spine {
       this.ground,
       this.cells.size,
     ].join(' ');
+    if (key === this.grassKey) return;
+    this.grassKey = key;
+    this.last = 'listing the blades';
+    const w = wedge({
+      eye: [ex, 0, ez],
+      fwd: this.basis.fwd,
+      right: this.basis.right,
+      up: this.basis.up,
+      tn: Math.tan(this.fov / 2),
+      aspect: this.canvas.width / Math.max(1, this.canvas.height),
+    });
+    const R = GRASS_REACH;
+    const draws: GrassDraw[] = [];
+    const all: number[] = [];
+    let before = 0;
+    let base = 0;
+    for (const [k, ring] of RINGS.entries()) {
+      const near = 0.8 * before;
+      if (near >= R) break;
+      const far = Math.min(ring.end, R);
+      const groups = grassCells(
+        [ex, this.ground + EYE_HEIGHT, ez],
+        (i, j, cell) => this.cellFacts(i, j, cell),
+        { fwd: this.basis.fwd, up: this.basis.up, tn: Math.tan(this.fov / 2) },
+        w,
+        near,
+        far,
+        CELL0 * 2 ** k,
+        px,
+      );
+      // the most slots first: a ring's nearer cells have the more blades (nearest first again)
+      for (const [slots, ij] of [...groups].sort((x, y) => y[0] - x[0])) {
+        const n = ij.length / 4;
+        draws.push({ k, near, far, before, cut: far < ring.end, slots, at: all.length / 4, n, base });
+        base += slots * n;
+        for (const v of ij) all.push(v);
+      }
+      before = ring.end;
+    }
     gl.bindVertexArray(this.grassVao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.grassCells);
-    if (key !== this.grassKey) {
-      this.grassKey = key;
-      const draws: GrassDraw[] = [];
-      const all: number[] = [];
-      let before = 0;
-      for (const [k, ring] of RINGS.entries()) {
-        const near = 0.8 * before;
-        if (near >= R) break;
-        const far = Math.min(ring.end, R);
-        const groups = grassCells(
-          [ex, this.ground + EYE_HEIGHT, ez],
-          (i, j, cell) => this.cellFacts(i, j, cell),
-          { fwd: this.basis.fwd, up: this.basis.up, tn: Math.tan(this.fov / 2) },
-          w,
-          near,
-          far,
-          CELL0 * 2 ** k,
-          px,
-        );
-        // the most slots first: a ring's nearer cells have the more blades (nearest first again)
-        for (const [slots, ij] of [...groups].sort((x, y) => y[0] - x[0])) {
-          draws.push({ k, near, far, before, cut: far < ring.end, slots, at: all.length / 4, n: ij.length / 4 });
-          for (const v of ij) all.push(v);
-        }
-        before = ring.end;
-      }
-      const data = new Float32Array(all);
-      if (data.byteLength > this.grassCellsSize) {
-        this.grassCellsSize = 2 * data.byteLength;
-        gl.bufferData(gl.ARRAY_BUFFER, this.grassCellsSize, gl.DYNAMIC_DRAW);
-      }
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, data);
-      this.grassDraws = draws;
-      this.grassCellCount = all.length / 4;
+    const data = new Float32Array(all);
+    if (data.byteLength > this.grassCellsSize) {
+      this.grassCellsSize = 2 * data.byteLength;
+      gl.bufferData(gl.ARRAY_BUFFER, this.grassCellsSize, gl.DYNAMIC_DRAW);
     }
-    const draws = this.grassDraws;
-    this.grassSlots = 0;
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, data);
+    this.grassDraws = draws;
+    this.grassCellCount = all.length / 4;
+    // the table: a row a slot, grown (never shrunk) as the views ask
+    this.last = 'baking the blade table';
+    const rows = Math.max(1, Math.ceil(base / TABLE_W));
+    const grown = !this.bladeTable || rows > this.bladeRows;
+    if (grown) {
+      const most = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
+      if (rows > most)
+        throw new Error(
+          `the blade table needs ${rows} rows of ${TABLE_W} (${base} slots); this GPU's textures hold ${most}`,
+        );
+      const n = Math.min(most, Math.ceil(1.25 * rows));
+      if (this.bladeTable) gl.deleteTexture(this.bladeTable);
+      const t = gl.createTexture();
+      if (!t) throw new Error('could not create the blade table (context lost?)');
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, TABLE_W, n, 0, gl.RG, gl.FLOAT, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.bladeFbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      checkFramebuffer(gl, 'the blade table');
+      this.bladeTable = t;
+      this.bladeRows = n;
+      this.textures.set('uBlades', t);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.bladeFbo);
+    gl.viewport(0, 0, TABLE_W, this.bladeRows);
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.BLEND);
+    this.textures.use(bake);
+    gl.uniform1f(this.loc(bake, 'uTableRows'), this.bladeRows);
+    if (w) {
+      const mid = 0.5 * (w[0] + w[1]);
+      gl.uniform3f(this.loc(bake, 'uWedge'), Math.sin(mid), -Math.cos(mid), 0.5 * (w[1] - w[0]));
+    } else gl.uniform3f(this.loc(bake, 'uWedge'), 0, 0, 4);
     for (const d of draws) {
+      this.grassUniforms(bake, d);
+      gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, d.at * 16);
+      gl.drawArraysInstanced(gl.POINTS, 0, d.slots, d.n);
+    }
+    gl.bindVertexArray(null);
+    if (grown) checkError(gl, `baking the blade table (${base} slots, ${this.bladeRows} rows)`);
+    this.last = 'drawing the frame';
+  }
+  /** what a draw of the blades says to the table's bake and to the blades alike: its ring, its band and its rows */
+  private grassUniforms(p: Prog, d: GrassDraw): void {
+    const gl = this.gl;
+    const ring = RINGS[d.k] as { end: number; segs: number };
+    const cell = CELL0 * 2 ** d.k;
+    const last = d.k === RINGS.length - 1;
+    const R = GRASS_REACH;
+    gl.uniform1f(this.loc(p, 'uCell'), cell);
+    gl.uniform1f(this.loc(p, 'uSegs'), ring.segs);
+    gl.uniform1f(this.loc(p, 'uSub'), subdivisions(cell));
+    gl.uniform3f(this.loc(p, 'uRing'), d.near, d.far, D0 * DMAX * cell * cell);
+    // the blades go out over the ring's own last fifth, or (the ring the reach cuts) over the reach's last 40%: thinned by rank into the volume beneath, never cut at a line
+    gl.uniform4f(
+      this.loc(p, 'uBand'),
+      d.near,
+      d.before,
+      d.cut ? 0.6 * R : last ? 0 : 0.8 * ring.end,
+      d.cut ? R : last ? 0 : ring.end,
+    );
+    gl.uniform1i(this.loc(p, 'uBase'), d.base);
+    gl.uniform1i(this.loc(p, 'uSlots'), d.slots);
+  }
+  /** The blades, each reading its row of the table listGrass baked. */
+  private drawGrass(): void {
+    const gl = this.gl;
+    const p = this.grassProg;
+    if (!p || !this.meadow || !this.bladeTable) return;
+    this.textures.use(p);
+    gl.disable(gl.BLEND);
+    gl.disable(gl.CULL_FACE);
+    gl.enable(gl.DEPTH_TEST);
+    gl.uniform1f(this.loc(p, 'uNoPixels'), this.off.has('blade pixels') ? 1 : 0);
+    gl.bindVertexArray(this.grassVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.grassCells);
+    this.grassSlots = 0;
+    for (const d of this.grassDraws) {
       const ring = RINGS[d.k] as { end: number; segs: number };
-      const cell = CELL0 * 2 ** d.k;
-      const last = d.k === RINGS.length - 1;
-      gl.uniform1f(this.loc(p, 'uCell'), cell);
-      gl.uniform1f(this.loc(p, 'uSegs'), ring.segs);
-      gl.uniform1f(this.loc(p, 'uSub'), subdivisions(cell));
-      gl.uniform1f(this.loc(p, 'uNoPixels'), this.off.has('blade pixels') ? 1 : 0);
-      gl.uniform3f(this.loc(p, 'uRing'), d.near, d.far, D0 * DMAX * cell * cell);
-      // the blades go out over the ring's own last fifth, or (the ring the reach cuts) over the reach's last 40%: thinned by rank into the volume beneath, never cut at a line
-      gl.uniform4f(
-        this.loc(p, 'uBand'),
-        d.near,
-        d.before,
-        d.cut ? 0.6 * R : last ? 0 : 0.8 * ring.end,
-        d.cut ? R : last ? 0 : ring.end,
-      );
+      this.grassUniforms(p, d);
       gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, d.at * 16);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, d.slots * (2 * ring.segs - 1) * 3, d.n);
       this.grassSlots += d.slots * d.n;
