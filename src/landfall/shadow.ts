@@ -1,26 +1,32 @@
-// The land's cast shadows (meta/design/lighting.md, step 3): one map over the eye grid, made again when the light has
-// moved. A texel holds how far above the ground there a point must stand to see the light (negative: the ground itself
+// The land's cast shadows (meta/design/lighting.md, step 3): one map over the eye grid. Light has no
+// memory: every texel a frame reads is made in that frame from that frame's light, so the shadows move with the sky.
+// Only what the view can read is made (a slice of the circle round the eye, and the disc at its feet), and only where
+// the map is not already of this light: a still sun and a still view cost nothing, a turn costs what it newly shows.
+// A texel holds how far above the ground there a point must stand to see the light (negative: the ground itself
 // is lit, with that much to spare; under the sea, above its surface) and half the width of the shadow's soft edge, both
 // in metres (the read is shaders.ts SHADOW). So the ground, a blade's
 // tip, a rock's top and the water's surface read the same texel, each at its own height.
 import { FIELD_PRELUDE } from './field.ts';
 import { checkError, checkFramebuffer, type Prog, program, type Textures } from './gl.ts';
 import { gpuHold } from './gpumem.ts';
-import { NT, NU } from './grid.ts';
-import { info } from './log.ts';
+import { DU, meshColumns, NT, NU, R0 } from './grid.ts';
 import { FULL, GRID, HEAD, ROCK_STRIDE } from './shaders.ts';
 
 const TAPS = 48;
-/** the map is made in this many strips, one a frame, so a moving sun never holds a frame up */
-const STRIPS = 8;
-/** the light has moved when its direction has turned this far (0.1 degree) */
-const MOVED = 0.1 * (Math.PI / 180);
+/**
+ * How far (metres) a thing drawn can stand from a place the view shows and still be read for it: a blade's root or a
+ * rock's corner just off the picture. Past NEAR metres that is SPILL / NEAR radians beside the slice; nearer, the
+ * whole disc is made.
+ */
+const SPILL = 1;
+const NEAR = 15;
+const DISC = Math.ceil(Math.log(1 + NEAR / R0) / DU) + 1; // the disc's texels outward
 
 const bake = () => ({
   vs: `${HEAD}${FULL}\nvoid main() { gl_Position = fullscreen(); }`,
   fs: `${HEAD}${FIELD_PRELUDE}${GRID}
 uniform sampler2D uShade;   // w: the store's height over the ground at the eye
-uniform vec3 uToLight;      // the light this map is made for (its strips span frames)
+uniform vec3 uToLight;      // toward the light
 out vec4 o;
 const float DISC = 0.0047;     // the sun's and the moon's angular radius
 const float HIGHEST = 3200.0;  // metres: nothing stands higher over the lowest ground, so no ray is followed past it
@@ -70,82 +76,78 @@ export class ShadowMap {
   private readonly gl: WebGL2RenderingContext;
   private readonly textures: Textures;
   private readonly fbo: WebGLFramebuffer;
-  private readonly maps: [WebGLTexture, WebGLTexture];
   private prog: Prog | undefined;
-  private shown = 0;
-  /** the place the shown map is of, and the light it was made for */
-  private place = '';
-  private made: number[] = [0, 0, 0];
-  /** the map being made: its light, and the strips done */
-  private next: { light: number[]; done: number } | undefined;
+  private toLight: WebGLUniformLocation | null = null;
+  /** the place and the light the map is of, and which of its rows (angles round the eye) are made past the disc */
+  private of = '';
+  private readonly rows = new Uint8Array(NT);
+  /** the texels made in the last update (for checks) */
+  texels = 0;
 
   constructor(gl: WebGL2RenderingContext, textures: Textures) {
     this.gl = gl;
     this.textures = textures;
     const fbo = gl.createFramebuffer();
-    if (!fbo) throw new Error('shadows: could not create a framebuffer (context lost?)');
+    const t = gl.createTexture();
+    if (!fbo || !t) throw new Error('shadows: could not create a framebuffer and a texture (context lost?)');
     this.fbo = fbo;
-    const map = (): WebGLTexture => {
-      const t = gl.createTexture();
-      if (!t) throw new Error('shadows: could not create a texture (context lost?)');
-      gl.bindTexture(gl.TEXTURE_2D, t);
-      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG16F, NU + 1, NT);
-      gpuHold('bakes', t, (NU + 1) * NT * 4);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
-      return t;
-    };
-    this.maps = [map(), map()];
-    checkError(gl, 'making the shadow maps');
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG16F, NU + 1, NT);
+    gpuHold('bakes', t, (NU + 1) * NT * 4);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+    checkFramebuffer(gl, 'the shadow map');
+    gl.clearBufferfv(gl.COLOR, 0, [0, 1, 0, 1]); // never read before it is made; a soft edge of 0 would be no number
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    textures.set('uShadow', t);
+    checkError(gl, 'making the shadow map');
   }
 
-  /** Brings the map toward the light: a new place whole, a moved light a strip a frame, an unmoved one nothing. */
-  update(place: string, light: number[], lit: boolean): void {
-    if (place !== this.place) {
-      const t0 = performance.now();
-      this.next = { light, done: 0 };
-      this.strips(STRIPS);
-      this.place = place;
-      this.gl.finish(); // as the other bakes of a place: the time is its own (a moving light pays an eighth a frame)
-      info(`baked the shadow map: ${(performance.now() - t0).toFixed(0)} ms`);
-      return;
+  /** Makes what a view (its wedge of the ground, null: all round) will read and the map does not yet hold. */
+  update(place: string, light: readonly number[], view: [number, number] | null): void {
+    const of = `${place}|${light.join(',')}`;
+    const moved = of !== this.of;
+    if (moved) {
+      this.of = of;
+      this.rows.fill(0);
     }
-    if (!this.next) {
-      const turned = Math.hypot(...light.map((x, i) => x - (this.made[i] as number)));
-      if (!lit || turned < MOVED) return;
-      this.next = { light, done: 0 };
+    this.texels = 0;
+    const runs: [number, number][] = []; // rows [first, count] not yet made
+    const beside = SPILL / NEAR;
+    for (const [first, n] of meshColumns(view && [view[0] - beside, view[1] + beside]))
+      for (let j = first; j < first + n; j++) {
+        if (this.rows[j]) continue;
+        this.rows[j] = 1;
+        const last = runs[runs.length - 1];
+        if (last && last[0] + last[1] === j) last[1]++;
+        else runs.push([j, 1]);
+      }
+    if (!runs.length) return; // (a moved light always has rows to make)
+    const { gl } = this;
+    if (!this.prog) {
+      const s = bake();
+      this.prog = program(gl, 'shadow', s.vs, s.fs);
+      this.toLight = gl.getUniformLocation(this.prog.program, 'uToLight');
     }
-    this.strips(1);
-  }
-
-  private strips(n: number): void {
-    const { gl, next } = this;
-    if (!next) return;
-    this.prog ??= ((s) => program(gl, 'shadow', s.vs, s.fs))(bake());
-    const p = this.prog;
-    const target = this.maps[1 - this.shown] as WebGLTexture;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, target, 0);
-    if (next.done === 0) checkFramebuffer(gl, 'the shadow map');
     gl.viewport(0, 0, NU + 1, NT);
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.BLEND);
-    this.textures.use(p);
-    gl.uniform3f(gl.getUniformLocation(p.program, 'uToLight'), ...(next.light as [number, number, number]));
-    const row = (k: number): number => Math.round((k * NT) / STRIPS);
+    this.textures.use(this.prog);
+    gl.uniform3f(this.toLight, ...(light as [number, number, number]));
     gl.enable(gl.SCISSOR_TEST);
-    gl.scissor(0, row(next.done), NU + 1, row(next.done + n) - row(next.done));
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    const make = (x: number, y: number, w: number, h: number): void => {
+      gl.scissor(x, y, w, h);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      this.texels += w * h;
+    };
+    if (moved) make(0, 0, DISC, NT);
+    for (const [first, n] of runs) make(DISC, first, NU + 1 - DISC, n);
     gl.disable(gl.SCISSOR_TEST);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    next.done += n;
-    if (next.done < STRIPS) return;
-    this.shown = 1 - this.shown;
-    this.made = next.light;
-    this.next = undefined;
-    this.textures.set('uShadow', target);
-    checkError(gl, 'making the shadow map');
   }
 }

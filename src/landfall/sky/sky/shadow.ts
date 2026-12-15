@@ -1,8 +1,8 @@
 // Vendored from Terrain's sky/shadow.ts (Terrain's sky, ported unchanged so Landfall owns its sky; since 2026-12-15 the only copy: Terrain's pages import it).
 // The clouds' shadows: a world-aligned map of the sunlight the sky's own clouds let through (shadow.glsl reads the same cloud functions
 // and the same drift the sky draws with), in two layers round the eye: a near one (the meadow's shadows, sharp) and a far one (the range).
-// The land, the water and the blades read it (haze.glsl, cloudSun) and dim only their direct sunlight. Made when the clouds, the sun or
-// the eye have moved enough, not every frame. A failure is a problem() and the scene draws without shadows.
+// The land, the water and the blades read it (haze.glsl, cloudSun) and dim only their direct sunlight. Made when the sun has
+// moved at all, or the clouds or the eye enough. A failure is a problem() and the scene draws without shadows.
 import { build, linked, locations, made } from '../gl.ts';
 import { note, problem } from '../problems.ts';
 import type { SkyState } from '../skystate.ts';
@@ -135,8 +135,8 @@ export function createCloudShadow(gl: WebGL2RenderingContext, noise: WebGLTextur
       const now = [
         Math.round(windOff / 0.01),
         Math.round(evo / 0.03),
-        Math.round(s.sunElevation * 1500),
-        Math.round(s.sunBearing * 40),
+        s.sunElevation, // exactly: the shadows move with the sun the frame shows, never a step behind it
+        s.sunBearing,
         Math.round(s.wind * 50),
         Math.round(eye[0] / 4),
         Math.round(eye[2] / 4),

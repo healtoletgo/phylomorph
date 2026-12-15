@@ -1124,11 +1124,10 @@ export class Spine {
     this.textures.set('uCloudShadow', this.sky.cloudShadow);
     this.writeFrame();
     this.last = 'making the shadow map';
-    const lit = this.light.sun.some((c) => c > 0);
     this.shadows.update(
       `${this.lowered?.value}|${this.rockKey}|${this.sea}|${this.eye.join(',')}`,
       this.light.dir,
-      lit,
+      this.groundWedge(),
     );
     if (!this.off.has('blades')) this.listGrass();
     this.cacheGround();
@@ -1310,10 +1309,9 @@ export class Spine {
     gl.bindVertexArray(null);
     this.last = 'drawing the frame';
   }
-  /** The ground mesh, only the columns the view's wedge holds (at 60° about a sixth of them, at 5° a few): the vertices behind the eye are never run */
-  private drawMesh(what: string): void {
-    const gl = this.gl;
-    const w = wedge({
+  /** the bearings of the ground the view sees (null: all round) */
+  private groundWedge(): [number, number] | null {
+    return wedge({
       eye: [this.eye[0], 0, this.eye[1]],
       fwd: this.basis.fwd,
       right: this.basis.right,
@@ -1321,6 +1319,11 @@ export class Spine {
       tn: Math.tan(this.fov / 2),
       aspect: this.canvas.width / Math.max(1, this.canvas.height),
     });
+  }
+  /** The ground mesh, only the columns the view's wedge holds (at 60° about a sixth of them, at 5° a few): the vertices behind the eye are never run */
+  private drawMesh(what: string): void {
+    const gl = this.gl;
+    const w = this.groundWedge();
     gl.bindVertexArray(this.mesh.vao);
     const columns = [...meshColumns(w)];
     this.last = `${what} (${columns.length} column runs, ${columns.reduce((a, [, n]) => a + n, 0)} columns)`; // before the draws that may hang the GPU
@@ -1394,14 +1397,7 @@ export class Spine {
     }
     this.last = 'listing the blades';
     const tStart = performance.now();
-    const w = wedge({
-      eye: [ex, 0, ez],
-      fwd: this.basis.fwd,
-      right: this.basis.right,
-      up: this.basis.up,
-      tn: Math.tan(this.fov / 2),
-      aspect: this.canvas.width / Math.max(1, this.canvas.height),
-    });
+    const w = this.groundWedge();
     const R = GRASS_REACH;
     const lists: { k: number; near: number; far: number; before: number; cut: boolean; slots: number; ij: number[] }[] =
       [];
