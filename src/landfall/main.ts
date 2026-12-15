@@ -29,6 +29,7 @@ const DPR_SHARP = 3;
 const STILL_MS = 500;
 const SHARP_MS = 33;
 const FULL_RATE_MS = 18; // a frame interval at the refresh's own rate (60 Hz: 16.7 ms)
+const REPEAT = 8; // the bench's still and part-by-part stages draw each frame this many times, so a cost under the refresh's 16.7 ms shows (the refresh's step, over 8, is 2 ms)
 const SHARP_FRAMES = 20;
 let movedAt = 0;
 let sharp: 'no' | 'trying' | 'yes' | 'refused' = 'no';
@@ -571,7 +572,24 @@ function boot(): void {
   };
   // ---- the benchmark (About → Debug): a fixed tour on the page's own frame loop, as the person sees it. Each stage's frame intervals
   // and the loop's own work go to the messages (so Copy report carries them); the view, the time and the text are put back after ----
-  const bench: { sample: { gap: number; work: number }[] | null; running: boolean } = { sample: null, running: false };
+  // repeat: the frame drawn this many times each frame (a stage's), so a cost under the screen's refresh shows: the interval is then the draws' cost, not the refresh's
+  const bench: { sample: { gap: number; work: number }[] | null; running: boolean; repeat: number } = {
+    sample: null,
+    running: false,
+    repeat: 1,
+  };
+  /** a fixed CPU task's time (ms, the best of three): the same at the start and end of a cool run; slower at the end when the phone throttled */
+  const heat = (): number => {
+    let best = Infinity;
+    let sink = 0;
+    for (let k = 0; k < 3; k++) {
+      const t = performance.now();
+      for (let i = 0; i < 2_000_000; i++) sink += Math.sqrt(i + sink * 1e-9) % 7;
+      best = Math.min(best, performance.now() - t);
+    }
+    if (!Number.isFinite(sink)) throw new Error('the heat probe overflowed');
+    return best;
+  };
   const nextFrame = () => new Promise<number>((ok) => requestAnimationFrame(ok));
   const spread = (xs: number[]): string => {
     if (!xs.length) return 'none';
@@ -579,24 +597,41 @@ function boot(): void {
     const at = (q: number) => (s[Math.min(s.length - 1, Math.floor(q * s.length))] as number).toFixed(1);
     return `${at(0.5)}/${at(0.9)}/${at(1)}`;
   };
-  /** before each frame for `ms`, step(f) with f from 0 to 1; then the stage's numbers, as a line in the messages */
-  const stage = async (name: string, ms: number, step: (f: number) => void): Promise<void> => {
+  /** before each frame for `ms`, step(f) with f from 0 to 1, the frame drawn `repeat` times; then the stage's numbers, as a line in the messages */
+  const stage = async (name: string, ms: number, step: (f: number) => void, repeat = 1): Promise<void> => {
     bench.sample = [];
+    bench.repeat = repeat;
     const t0 = performance.now();
-    for (let f = 0; f < 1; f = (performance.now() - t0) / ms) {
-      step(f);
-      await nextFrame();
+    try {
+      for (let f = 0; f < 1; f = (performance.now() - t0) / ms) {
+        step(f);
+        await nextFrame();
+      }
+    } finally {
+      bench.repeat = 1;
     }
     const got = bench.sample;
     bench.sample = null;
     const fps = got.length / (ms / 1000);
+    // drawn `repeat` times a frame: a draw's cost is the mean interval over repeat (the mean, not the median: an interval is a whole number of refreshes, and only the mean
+    // of a run of them reads between), unless the frames still came at the refresh's rate (then a draw costs that or less)
+    const mean = got.length ? got.reduce((a, x) => a + x.gap, 0) / got.length : 0;
+    const each =
+      repeat > 1
+        ? `; drawn ${repeat} times a frame: ${mean <= FULL_RATE_MS ? 'under ' : ''}${(mean / repeat).toFixed(1)} ms a draw`
+        : '';
     info(
-      `bench ${name}: ${got.length} frames in ${(ms / 1000).toFixed(1)} s (${fps.toFixed(0)} fps); interval ${spread(got.map((x) => x.gap))} ms, the loop's own work ${spread(got.map((x) => x.work))} ms (median/p90/worst); blade slots ${(spine.grassSlots / 1000).toFixed(0)}k in ${spine.grassCellCount} cells (the last frame)`,
+      `bench ${name}: ${got.length} frames in ${(ms / 1000).toFixed(1)} s (${fps.toFixed(0)} fps); interval ${spread(got.map((x) => x.gap))} ms, the loop's own work ${spread(got.map((x) => x.work))} ms (median/p90/worst)${each}; blade slots ${(spine.grassSlots / 1000).toFixed(0)}k in ${spine.grassCellCount} cells (the last frame)`,
     );
   };
   const runBench = async (say: (s: string) => void): Promise<void> => {
     const keep = { view: { ...view }, when: { ...when }, selected };
     const t0 = performance.now();
+    // the canvas held at the moving density for the whole run (a still stage would otherwise try the sharp one midway), so every run times the same pixels
+    const densityWas = densityHeld;
+    densityHeld = Math.min(window.devicePixelRatio || 1, DPR_CAP);
+    fit();
+    const heatStart = heat();
     info(
       `bench: started; canvas ${canvas.width}x${canvas.height} at ${devicePixelRatio}x, ${views.length} views, the meadow still at 60° and 5°, five zooms turning, the meadow part by part at 60° and 5°, two turns, a day and a handle drag`,
     );
@@ -614,7 +649,7 @@ function boot(): void {
         for (const fov of [60, 5]) {
           say(`zoom ${fov}°, still`);
           look({ yaw: meadowView.pan, pitch: meadowView.tilt, zoom: zoomFor(fov) });
-          await stage(`zoom ${fov}° on "${meadowView.name}", still`, 2000, () => {});
+          await stage(`zoom ${fov}° on "${meadowView.name}", still`, 2000, () => {}, REPEAT);
         }
         for (const fov of [60, 30, 15, 8, 5]) {
           say(`zoom ${fov}°`);
@@ -638,8 +673,11 @@ function boot(): void {
             spine.off.clear();
             for (const o of off) spine.off.add(o);
             try {
-              await stage(`zoom ${fov}° ${name}`, 2000, (f) =>
-                look({ yaw: meadowView.pan + 20 * f, pitch: meadowView.tilt, zoom: zoomFor(fov) }),
+              await stage(
+                `zoom ${fov}° ${name}`,
+                2000,
+                (f) => look({ yaw: meadowView.pan + 20 * f, pitch: meadowView.tilt, zoom: zoomFor(fov) }),
+                REPEAT,
               );
             } finally {
               spine.off.clear();
@@ -678,8 +716,17 @@ function boot(): void {
           `bench a drag of ${pin.path}: ${out.moves} moves, ${spread(out.ms)} ms (median/p90/worst); check ${out.split.check.toFixed(1)}, renderer ${out.split.set.toFixed(1)} (eye ground ${out.split.eye.toFixed(1)}, stores ${out.split.store.toFixed(1)}), frame ${out.split.draw.toFixed(1)}; ${out.compiles} programs compiled, ${out.bakes} baked`,
         );
       }
-      info(`bench: done in ${((performance.now() - t0) / 1000).toFixed(0)} s`);
+      const heatEnd = heat();
+      const slower = heatEnd / heatStart;
+      info(
+        `bench: done in ${((performance.now() - t0) / 1000).toFixed(0)} s; a fixed CPU task took ${heatStart.toFixed(1)} ms at the start and ${heatEnd.toFixed(1)} ms at the end (${slower.toFixed(2)}x)`,
+      );
+      if (slower > 1.3)
+        note(
+          `bench: the phone slowed ${slower.toFixed(1)}x during the run (its fixed CPU task, start to end): it throttled, so the later lines read slower than a cool phone draws; run it again when the phone is cool`,
+        );
     } finally {
+      densityHeld = densityWas;
       bench.sample = null;
       spine.off.clear();
       if (drag) dragEnd(false);
@@ -1057,7 +1104,7 @@ function boot(): void {
         const [x, z] = drag.at;
         drag.at = null;
         dragTo(x, z);
-      } else spine.draw();
+      } else for (let i = 0; i < bench.repeat; i++) spine.draw();
       paintSelection();
     } catch (e) {
       problem('drawing a frame (the loop has stopped)', e);
