@@ -3,7 +3,7 @@
 // (never the zoom), a blade is seen by its length on screen (whole at 6 pixels, gone at 3) and comes and goes by narrowing to nothing, a rock has no cap (its numbers are in the constants texture).
 import { FIELD_PRELUDE, type Lowered } from './field.ts';
 import { HASH, hash3, RESOLVED, STREAM } from './hash.ts';
-import { FULL, GRID, HEAD, HEIGHT, LAND, MATTER, ROCK_STRIDE } from './shaders.ts';
+import { DIFFUSE_VARIANCE, FULL, GRID, HEAD, HEIGHT, LAND, MATTER, ROCK_STRIDE } from './shaders.ts';
 import { WIND } from './wind.ts';
 
 // ---- the meadow's response to the one wind (wind.ts), and its colour (meadow.glsl) ----
@@ -457,6 +457,7 @@ uniform highp sampler2D uWater;
 layout(location = 0) in vec3 aD;
 layout(location = 1) in int aIdx;   // the rock's index, one per instance
 out vec3 vP; out float vY; out vec3 vW; out vec3 vAlb;
+flat out float vVariance;
 const float R_EARTH = 6371000.0;
 ${HASH}
 float vn(vec3 x) { return vnoise3(x, streamSalt(uint(fr_meadow.x), S_ROCK_SHAPE)); }
@@ -478,6 +479,8 @@ void main() {
   vY = yl;
   vW = vec3(w.x, y, w.y);
   vAlb = pow(vec3(K(b + 8), K(b + 9), K(b + 10)), vec3(2.2));
+  float roughness = K(b + 11);
+  vVariance = diffuseVariance(roughness * roughness);
   vec2 q = w - fr_eye.xz;
   vP = vec3(q.x, y - dot(q, q) / (2.0 * R_EARTH) - fr_eye.y, q.y);
   gl_Position = fr_viewProj * vec4(w.x, y, w.y, 1.0);
@@ -485,25 +488,22 @@ void main() {
 
 const ROCK_FS = /* glsl */ `
 in vec3 vP; in float vY; in vec3 vW; in vec3 vAlb;
+flat in float vVariance;
 out vec4 o;
 ${HASH}
 void main() {
   vec3 n = normalize(cross(dFdx(vP), dFdy(vP)));   // flat facets
   if (dot(n, vP) > 0.0) n = -n;
   float speck = 0.8 + 0.4 * rand01(streamSalt(uint(fr_meadow.x), S_ROCK_SPECK), ivec3(floor(vW * 1.5)));
-  vec3 alb = vAlb * speck * (0.7 + 0.3 * smoothstep(-0.3, 0.5, vY));
-  float sun = max(dot(n, fr_sun.xyz), 0.0);
-  float sky = 0.5 + 0.5 * n.y;
-  vec3 fillDir = normalize(vec3(-fr_sun.x, 0.4, -fr_sun.z));
-  float fill = max(dot(n, fillDir), 0.0);
-  vec3 uSkyCol = texelFetch(uAmb, ivec2(0, 0), 0).rgb, uGndCol = texelFetch(uAmb, ivec2(1, 0), 0).rgb, uHorCol = texelFetch(uAmb, ivec2(2, 0), 0).rgb;
-  vec3 col = alb * (fr_light.rgb * 2.4 * sun + mix(uGndCol, uSkyCol, sky) * 0.9 + uHorCol * 0.45 * fill);
+  // Faces close to the ground see less of the sky than the crown of the rock.
+  float cavity = mix(-0.6, 0.6, smoothstep(-0.3, 0.5, vY));
+  vec3 col = shade(vAlb * speck, n, normalize(-vP), vVariance, cavity);
   col = weathered(col, vP);
   o = vec4(output_(col, fr_sun.w), 1.0);
 }`;
 
 export const rockProgram = (ground: Lowered) => ({
-  vs: `${HEAD}${FIELD_PRELUDE}${GRID}${ground.glsl}${HEIGHT}${ROCK_VS}`,
+  vs: `${HEAD}${FIELD_PRELUDE}${GRID}${ground.glsl}${HEIGHT}${DIFFUSE_VARIANCE}${ROCK_VS}`,
   fs: `${HEAD}${LAND}${ROCK_FS}`,
 });
 
@@ -518,8 +518,9 @@ export interface Rock {
   number: number;
   /** display-encoded colour */
   color: [number, number, number];
+  roughness: number;
 }
-/** a rock's constants (ROCK_STRIDE): x, z, height, width, its number's offsets in the noise and its turn, its colour */
+/** a rock's constants (ROCK_STRIDE): x, z, height, width, noise offsets, turn, colour and roughness */
 export function rockConstants(r: Rock): number[] {
   return [
     r.x,
@@ -531,7 +532,7 @@ export function rockConstants(r: Rock): number[] {
     fraction(r.number + 3.1) * 50,
     fraction(r.number + 5.3) * 6.2832,
     ...r.color,
-    0,
+    r.roughness,
   ];
 }
 /** the finest mesh a rock gets: an icosphere's edge splits */

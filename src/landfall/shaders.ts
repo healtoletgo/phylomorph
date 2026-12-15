@@ -10,7 +10,7 @@ import { WIND } from './wind.ts';
 
 /**
  * A rock's constants in the constants texture: x, z, height, width, its number's offsets in the noise and its turn,
- * its colour (populations.ts rockConstants).
+ * its colour and roughness (populations.ts rockConstants).
  */
 export const ROCK_STRIDE = 12;
 
@@ -52,6 +52,10 @@ float storeNode(int i, int j) { return gridNode(uStore, i, j); }
 float storeH(float u, float th) { return gridRead(uStore, u, th); }
 `;
 
+export const DIFFUSE_VARIANCE = /* glsl */ `
+float diffuseVariance(float variance) { return 0.4 * (1.0 - exp(-variance / 0.4)); }
+`;
+
 // The sky is Terrain's library, drawn by scene.ts (its cube, ambient light and clouds); the ground reads its light.
 // Below: the land's lighting as
 // terrain/land.frag.glsl and haze.glsl have it, with their constants.
@@ -66,19 +70,29 @@ const int AIR_N = 32;
 // the sun on ground whose bumps (slope variance var) are too small to draw:
 // Oren-Nayar's diffuse and the bumps' own shadow (land.frag.glsl lit)
 float lit(vec3 n, vec3 l, vec3 v, float var) {
-  float ci = dot(n, l), cr = max(dot(n, v), 0.01);
+  float ci = dot(n, l);
   if (ci <= 0.0) return 0.0;
   if (var <= 1e-6) return ci;
-  var = 0.4 * (1.0 - exp(-var / 0.4));
   float A = 1.0 - 0.5 * var / (var + 0.33), B = 0.45 * var / (var + 0.09);
-  float si = sqrt(max(0.0, 1.0 - ci * ci)), sr = sqrt(max(0.0, 1.0 - cr * cr));
-  float sinA = ci < cr ? si : sr, tanB = ci < cr ? sr / cr : si / max(ci, 0.01);
-  vec3 lp = l - n * ci, vp = v - n * cr;
-  float cosPhi = dot(lp, vp) / max(length(lp) * length(vp), 1e-4);
-  float diff = ci * (A + B * max(cosPhi, 0.0) * sinA * tanB);
-  float te = ci / max(si, 1e-3);
-  float shadow = 0.4 * exp(-te * te / (var + 1e-3));
+  // The projected light/view dot gives cos(phi) times both sines in the Oren-Nayar term.
+  float nv = dot(n, v), cr = max(nv, 0.01);
+  float azimuth = max(dot(l, v) - ci * nv, 0.0) / max(ci, cr);
+  float diff = ci * (A + B * azimuth);
+  float ci2 = ci * ci;
+  float shadow = 0.4 * exp(-ci2 / (max(1.0 - ci2, 1e-6) * (var + 1e-3)));
   return diff * (1.0 - shadow);
+}
+// Linear diffuse lighting. The surface supplies its slope variance and how sheltered it is.
+vec3 shade(vec3 albedo, vec3 n, vec3 v, float variance, float cavity) {
+  float sun = lit(n, fr_sun.xyz, v, variance);
+  float skyW = 0.5 + 0.5 * n.y, skyAO = 0.75 + 0.35 * cavity;
+  vec3 fillDir = normalize(vec3(-fr_sun.x, 0.4, -fr_sun.z));
+  float fill = max(dot(n, fillDir), 0.0);
+  vec3 sky = texelFetch(uAmb, ivec2(0, 0), 0).rgb;
+  vec3 ground = texelFetch(uAmb, ivec2(1, 0), 0).rgb;
+  vec3 horizon = texelFetch(uAmb, ivec2(2, 0), 0).rgb;
+  return albedo * (fr_light.rgb * 2.4 * sun + mix(ground, sky, skyW) * 0.9 * skyAO + horizon * 0.45 * fill)
+    * (0.85 + 0.25 * cavity);
 }
 // haze.glsl: Koschmieder's law over the air's path, the air's colour toward a bearing the clear sky's own at the
 // horizon
@@ -267,7 +281,7 @@ void main() {
 }`;
 export const groundCache = (l: Lowered, meadow: string) => ({
   vs: groundVs(l),
-  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${WIND}${WATER}${MATTER}${l.glsl}${HEIGHT}${meadow}
+  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${WIND}${WATER}${MATTER}${DIFFUSE_VARIANCE}${l.glsl}${HEIGHT}${meadow}
 uniform highp sampler2D uWater;
 uniform sampler2D uMeadow;     // the share of the ground that is meadow (the meadow's cover store)
 // the rocks too small to draw: area density by size class (width under 25 cm, 80 cm, 2.5 m),
@@ -338,7 +352,7 @@ void main() {
   g0 = vec4(h0 - vH, wl - vH, wflow);
   g1 = vec4(n.x, n.z, gn.x, gn.z);
   g2 = vec4(alb, mc);
-  g3 = vec4(rel, sh.z, 0.0, 1.0);
+  g3 = vec4(diffuseVariance(mt.roughness * mt.roughness + rel * rel), sh.z, 0.0, 1.0);
 }`,
 });
 export const ground = (l: Lowered, meadow: string) => ({
@@ -365,7 +379,7 @@ void main() {
   vec3 n = vec3(g1.x, sqrt(max(0.0, 1.0 - g1.x * g1.x - g1.y * g1.y)), g1.y);
   vec3 gn = vec3(g1.z, sqrt(max(0.0, 1.0 - g1.z * g1.z - g1.w * g1.w)), g1.w);
   vec3 alb = g2.rgb;
-  float mc = g2.a, rel = g3.x, cav = g3.y;
+  float mc = g2.a;
   float clumpK = 1.0;
   vec4 vol = vec4(0.0, 0.0, 0.0, 1.0);
   float dd = abs(dFdx(dist)) + abs(dFdy(dist));   // (outside any branch: the upsample's tolerance)
@@ -395,14 +409,7 @@ void main() {
     if (!done) vol = meadowVolume(vP, normalize(to), gn, f, clumpK);
   }
   vec3 vv = normalize(-to);
-  float sun = lit(n, fr_sun.xyz, vv, rel * rel);
-  float skyW = 0.5 + 0.5 * n.y, skyAO = 0.75 + 0.35 * cav;
-  vec3 fillDir = normalize(vec3(-fr_sun.x, 0.4, -fr_sun.z));
-  float fill = max(dot(n, fillDir), 0.0);
-  vec3 uSkyCol = texelFetch(uAmb, ivec2(0, 0), 0).rgb, uGndCol = texelFetch(uAmb, ivec2(1, 0), 0).rgb,
-    uHorCol = texelFetch(uAmb, ivec2(2, 0), 0).rgb;
-  vec3 col = alb * (fr_light.rgb * 2.4 * sun + mix(uGndCol, uSkyCol,
-    skyW) * 0.9 * skyAO + uHorCol * 0.45 * fill) * (0.85 + 0.25 * cav);
+  vec3 col = shade(alb, n, vv, g3.x, g3.y);
   // the canopy: slopes away from the sun clearly darker, and a small glow where the sun is behind the grass
   col *= mix(1.0, 0.4 + 1.3 * smoothstep(-0.35, 0.6, dot(n, fr_sun.xyz)), 0.85 * mc);
   col += alb * fr_light.rgb * 0.5 * pow(max(dot(-vv, fr_sun.xyz), 0.0), 3.0) * mc;

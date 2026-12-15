@@ -55,6 +55,7 @@ Sizes are S (an hour), M (a session) and L (several). The old Land study's backl
 
 ## 4. Architecture (simpler, no change to the look)
 - [ ] **Mesh heights per place,** so no per-frame program carries field code, and **one light function** `shade(albedo, n, v, t, ao)` for the blades, volume, rocks and ground. [R3] M.
+  Ground and rocks now share `shade()`, with material roughness and local occlusion. Grass, volume and water still need to use it. The iPhone comparison is open.
 - [ ] **One GLSL body per native:** the CPU bodies, `passMemo` (up to 150 MB), `heightMemo` and most of the probe go, and the rare CPU queries become one batched read-back. [R] L.
 - [ ] **Split the Spine** (about 60 fields) into place, view and frame, and move the measuring code to scripts. [R5, C4] M.
 - [ ] **Split the long functions:** `boot()` (1,017 lines, 25 lets: the bench first, then the source and the drag), `createShell`, `createTimeStrip`; each carries a biome-ignore until split. [C1] M.

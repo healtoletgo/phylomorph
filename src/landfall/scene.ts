@@ -557,7 +557,7 @@ export class Spine {
     this.matterK = w.river ? [...ground, ...packMatter(w.river)] : ground;
     this.riverAt = w.river ? ground.length : -1;
     this.meadow = w.meadow;
-    this.rocks = w.rocks.map((r) => ({ ...r, color: r.matter.color }));
+    this.rocks = w.rocks.map((r) => ({ ...r, color: r.matter.color, roughness: r.matter.roughness }));
     this.setField(w.height);
   }
   /** A new field: lowered, its program found by the shape hash, its constants uploaded, its store found by the value hash. */
