@@ -1,3 +1,4 @@
+import { gpuHold } from './gpumem.ts';
 // WebGL plumbing for the spine: every call that can fail is checked,
 // and failures go up as errors with their words (the page's
 // boundary puts them in the messages log). One uniform block per frame (the frame block),
@@ -165,6 +166,7 @@ export class FrameBlock {
     const b = gl.createBuffer();
     if (!b) throw new Error('frame block: gl.createBuffer returned null (context lost?)');
     this.buffer = b;
+    gpuHold('other', b, this.data.byteLength);
     gl.bindBuffer(gl.UNIFORM_BUFFER, b);
     gl.bufferData(gl.UNIFORM_BUFFER, this.data.byteLength, gl.DYNAMIC_DRAW);
     gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, b);

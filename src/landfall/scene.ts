@@ -31,6 +31,7 @@ import {
   program,
   Textures,
 } from './gl.ts';
+import { gpuFree, gpuHold, texBytes } from './gpumem.ts';
 import { COLUMN_INDICES, DU, MESH_COLS, MESH_ROWS, meshColumns, meshIndices, NT, NU, R0 } from './grid.ts';
 import { info, note, problem } from './log.ts';
 import {
@@ -278,7 +279,10 @@ export class Spine {
     this.bakes = new Cache<WebGLTexture>(
       'bakes',
       12,
-      (t) => gl.deleteTexture(t),
+      (t) => {
+        gpuFree(t);
+        gl.deleteTexture(t);
+      },
       (t) => this.textures.holds(t),
     );
     // the sky is Terrain's library as it is: the cube, the ambient light and the clouds it draws, for the same day as Landfall's default (Jun 21, 10 am, latitude 49)
@@ -309,6 +313,7 @@ export class Spine {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
     const idx = meshIndices();
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+    gpuHold('other', ib, idx.byteLength);
     gl.bindVertexArray(null);
     this.mesh = { vao, count: idx.length };
     const gv = gl.createVertexArray();
@@ -339,10 +344,12 @@ export class Spine {
       gl.bindVertexArray(rv);
       gl.bindBuffer(gl.ARRAY_BUFFER, vb);
       gl.bufferData(gl.ARRAY_BUFFER, ico.dirs, gl.STATIC_DRAW);
+      gpuHold('other', vb, ico.dirs.byteLength);
       gl.enableVertexAttribArray(0);
       gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, rib);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ico.tris, gl.STATIC_DRAW);
+      gpuHold('other', rib, ico.tris.byteLength);
       gl.bindBuffer(gl.ARRAY_BUFFER, inst);
       gl.enableVertexAttribArray(1);
       gl.vertexAttribIPointer(1, 1, gl.INT, 0, 0);
@@ -706,6 +713,7 @@ export class Spine {
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, CONST_W, h, gl.RED, gl.FLOAT, data);
     else {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, CONST_W, h, 0, gl.RED, gl.FLOAT, data);
+      gpuHold('other', this.constants, texBytes('R32F', CONST_W, h));
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -807,6 +815,7 @@ export class Spine {
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
         checkError(gl, 'the empty meadow texture');
         this.noMeadow = t;
+        gpuHold('other', t, 4);
       }
       this.textures.set('uMeadow', this.noMeadow);
       this.textures.set('uTiles', this.noTiles());
@@ -824,6 +833,7 @@ export class Spine {
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     checkError(gl, 'the empty tiles texture');
     this.noTilesTex = t;
+    gpuHold('other', t, 4);
     return t;
   }
   /** The blades' tiles (the meadow's own blades seen from above, with mips; one array texture, a layer a tile): baked once per meadow number and blade heights, never per place or frame. */
@@ -843,6 +853,7 @@ export class Spine {
       if (!tx) throw new Error('blade tiles: could not create the texture');
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, tx);
       gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.log2(TILE_PX) + 1, gl.RGBA16F, TILE_PX, TILE_PX, TILES.length);
+      gpuHold('bakes', tx, texBytes('RGBA16F', TILE_PX, TILE_PX, TILES.length, true));
       gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.REPEAT);
@@ -914,7 +925,9 @@ export class Spine {
     if (!t) throw new Error('bake: could not create the store texture');
     gl.bindTexture(gl.TEXTURE_2D, t);
     const [w, h] = size ?? [NU + 1, NT];
-    gl.texStorage2D(gl.TEXTURE_2D, 1, derived ? gl.RGBA16F : flow ? gl.RGBA32F : gl.R32F, w, h); // `flow`: the water's store, level then current
+    gl.texStorage2D(gl.TEXTURE_2D, 1, derived ? gl.RGBA16F : flow ? gl.RGBA32F : gl.R32F, w, h);
+    gpuHold(what === 'store' ? 'store' : 'bakes', t, texBytes(derived ? 'RGBA16F' : flow ? 'RGBA32F' : 'R32F', w, h));
+    // `flow`: the water's store, level then current
     const filter = derived ? gl.LINEAR : gl.NEAREST; // the derived slope and cavity are read bilinear, the angle wrapped
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
@@ -1034,10 +1047,11 @@ export class Spine {
     if (!this.off.has('rocks')) this.drawRocks();
     this.last = 'drawing the blades';
     if (!this.off.has('blades')) this.drawGrass();
-    this.last = 'drawing the ground';
+    this.last = 'the ground: binding its textures and program';
     gl.disable(gl.BLEND);
     this.textures.use(this.groundProg);
-    this.drawMesh();
+    this.drawMesh('the ground: drawing its mesh');
+    this.last = 'the ground: after its draw';
     gl.bindVertexArray(null);
     // the first frames, then once a second's frames: an error later is named within a second, and getError (a wait on the GPU) is not paid every frame
     if (this.frames++ < 3 || this.frames % 60 === 0) checkError(gl, `drawing a frame (frame ${this.frames})`);
@@ -1066,14 +1080,21 @@ export class Spine {
     const size = `${w}x${h}`;
     if (size !== this.groundSize) {
       this.last = 'making the ground cache';
-      for (const t of this.groundTex) gl.deleteTexture(t);
-      if (this.groundDepth) gl.deleteRenderbuffer(this.groundDepth);
+      for (const t of this.groundTex) {
+        gpuFree(t);
+        gl.deleteTexture(t);
+      }
+      if (this.groundDepth) {
+        gpuFree(this.groundDepth);
+        gl.deleteRenderbuffer(this.groundDepth);
+      }
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.groundFbo);
       this.groundTex = [0, 1, 2, 3].map((i) => {
         const t = gl.createTexture();
         if (!t) throw new Error('could not create a ground cache texture (context lost?)');
         gl.bindTexture(gl.TEXTURE_2D, t);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+        gpuHold('ground cache', t, texBytes('RGBA16F', w, h));
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
         gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0);
@@ -1086,6 +1107,7 @@ export class Spine {
       gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
       gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, d);
       this.groundDepth = d;
+      gpuHold('ground cache', d, texBytes('DEPTH24', w, h));
       gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2, gl.COLOR_ATTACHMENT3]);
       checkFramebuffer(gl, `the ground cache (${size})`);
       checkError(gl, `making the ground cache (${size})`);
@@ -1106,12 +1128,12 @@ export class Spine {
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     this.textures.use(p);
-    this.drawMesh();
+    this.drawMesh('the ground cache: drawing its mesh');
     gl.bindVertexArray(null);
     this.last = 'drawing the frame';
   }
   /** The ground mesh, only the columns the view's wedge holds (at 60° about a sixth of them, at 5° a few): the vertices behind the eye are never run */
-  private drawMesh(): void {
+  private drawMesh(what: string): void {
     const gl = this.gl;
     const w = wedge({
       eye: [this.eye[0], 0, this.eye[1]],
@@ -1122,7 +1144,9 @@ export class Spine {
       aspect: this.canvas.width / Math.max(1, this.canvas.height),
     });
     gl.bindVertexArray(this.mesh.vao);
-    for (const [first, n] of meshColumns(w))
+    const columns = [...meshColumns(w)];
+    this.last = `${what} (${columns.length} column runs, ${columns.reduce((a, [, n]) => a + n, 0)} columns)`; // before the draws that may hang the GPU
+    for (const [first, n] of columns)
       gl.drawElements(gl.TRIANGLES, n * COLUMN_INDICES, gl.UNSIGNED_INT, first * COLUMN_INDICES * 4);
   }
   private loc(p: Prog, name: string): WebGLUniformLocation | null {
@@ -1141,6 +1165,7 @@ export class Spine {
       const ids = Int32Array.from(by[d] as number[]);
       gl.bindBuffer(gl.ARRAY_BUFFER, m.inst);
       gl.bufferData(gl.ARRAY_BUFFER, ids, gl.DYNAMIC_DRAW);
+      gpuHold('other', m.inst, ids.byteLength);
       m.n = ids.length;
     });
     gl.bindBuffer(gl.ARRAY_BUFFER, null);
@@ -1267,6 +1292,7 @@ export class Spine {
     if (data.byteLength > this.grassCellsSize) {
       this.grassCellsSize = 2 * data.byteLength;
       gl.bufferData(gl.ARRAY_BUFFER, this.grassCellsSize, gl.DYNAMIC_DRAW);
+      gpuHold('blade pool', this.grassCells, this.grassCellsSize);
     }
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, data);
     for (const d of draws) d.bakeAt += drawn / CELL_FLOATS;
@@ -1286,6 +1312,7 @@ export class Spine {
         if (!t) throw new Error('could not create the blade table (context lost?)');
         gl.bindTexture(gl.TEXTURE_2D, t);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, TABLE_W, POOL_ROWS, 0, gl.RG, gl.FLOAT, null);
+        gpuHold('blade pool', t, texBytes('RG32F', TABLE_W, POOL_ROWS));
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
         gl.bindFramebuffer(gl.FRAMEBUFFER, this.bladeFbo);

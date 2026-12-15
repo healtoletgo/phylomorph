@@ -1,3 +1,4 @@
+import { gpuFree, gpuHold, texBytes } from './gpumem.ts';
 // The water's simulated band (round 7, step 2 of meta/design/water-bands.md),
 // ported from Terrain's sim.ts and rewritten: a linear wave equation on a height and its rate, carried by the baked
 // current (semi-Lagrangian), on fixed tiles of 256 x 256 cells of 0.1 m (25.6 m).
@@ -349,6 +350,7 @@ export function createTiles(
     const t = made(gl.createTexture(), 'texture');
     gl.bindTexture(gl.TEXTURE_2D, t);
     gl.texStorage2D(gl.TEXTURE_2D, 1, internal, w, h);
+    gpuHold('water tiles', t, texBytes(internal === gl.RGBA32F ? 'RGBA32F' : 'RGBA16F', w, h));
     if (array) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, format, type, array);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
@@ -382,6 +384,9 @@ export function createTiles(
     h: () => (states[cur] as { t: WebGLTexture }).t,
     count: n,
     dispose() {
+      gpuFree(tableTex);
+      gpuFree(dataTex);
+      for (const s of states) gpuFree(s.t);
       gl.deleteTexture(tableTex);
       gl.deleteTexture(dataTex);
       for (const s of states) {

@@ -7,6 +7,8 @@
 // only a live page can run that handler, so a trail found open on the next load means the page stopped while it was
 // being looked at
 // (a hang, or the browser killing the tab, for example out of memory).
+
+import { gpuSummary } from './gpumem.ts';
 import { note } from './log.ts';
 import { notice } from './ui/notice.ts';
 
@@ -20,6 +22,7 @@ interface Trail {
   stepAt: string; // when (ISO)
   frame: number; // frames drawn so far
   gaps: number[]; // the last frames' intervals, ms
+  gpu: string; // the bytes held on the GPU, by owner, as the frame began
   view: string; // the camera and canvas, as the loop last said
   open: boolean; // false once the page was hidden: the visit ended cleanly
 }
@@ -55,8 +58,8 @@ export function startTrail(build: string): void {
       'error',
       'The last visit stopped while open (a hang, or the browser killed the tab). Its last step was ' +
         `"${before.step}", begun ${before.stepAt} (${secs.toFixed(0)} s after it opened, frame ${before.frame}); ` +
-        `the frames before it took ${before.gaps.map((g) => g.toFixed(0)).join(', ')} ms; ${before.view}; build ` +
-        `${before.build}. Copy the report to send it.`,
+        `the frames before it took ${before.gaps.map((g) => g.toFixed(0)).join(', ')} ms; ${before.view}; ` +
+        `${before.gpu || 'GPU bytes not kept'}; build ${before.build}. Copy the report to send it.`,
     );
   }
   const now = new Date().toISOString();
@@ -67,6 +70,7 @@ export function startTrail(build: string): void {
     stepAt: now,
     frame: 0,
     gaps: [],
+    gpu: '',
     view: '',
     open: document.visibilityState === 'visible',
   };
@@ -100,5 +104,6 @@ export function frame(gap: number | null, view: string): void {
     if (trail.gaps.length > GAPS) trail.gaps.shift();
   }
   trail.view = view;
+  trail.gpu = gpuSummary();
   step(`frame ${trail.frame}: the loop's own work (fit, aim, selection)`);
 }
