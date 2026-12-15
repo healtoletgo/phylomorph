@@ -14,12 +14,14 @@ export const EXT_RADIUS = REACH; // the mesh runs to the store's edge
 export const MESH_ROWS = Math.ceil(Math.log(1 + EXT_RADIUS / R0) / (DU * STRIDE)) + 1;
 export const MESH_STORE_ROWS = NU / STRIDE + 1; // rows 0 .. NU/2 sit on store nodes
 
-/** Triangles over the mesh (vertex = row * MESH_COLS + col; the columns wrap). The vertices carry no attributes: the shader reads gl_VertexID. */
+/** Triangles over the mesh (vertex = row * MESH_COLS + col; the columns wrap). The vertices carry no attributes: the shader reads gl_VertexID. Laid out column by column,
+ * so the columns a view can see are one run of indices (two where it wraps): meshColumns. */
+export const COLUMN_INDICES = (MESH_ROWS - 1) * 6;
 export function meshIndices(): Uint32Array {
   const idx = new Uint32Array((MESH_ROWS - 1) * MESH_COLS * 6);
   let n = 0;
-  for (let r = 0; r < MESH_ROWS - 1; r++)
-    for (let c = 0; c < MESH_COLS; c++) {
+  for (let c = 0; c < MESH_COLS; c++)
+    for (let r = 0; r < MESH_ROWS - 1; r++) {
       const c1 = (c + 1) % MESH_COLS;
       const a = r * MESH_COLS + c;
       const b = r * MESH_COLS + c1;
@@ -29,4 +31,19 @@ export function meshIndices(): Uint32Array {
       n += 6;
     }
   return idx;
+}
+/** The runs of mesh columns [first, count] a view's wedge holds (its bearings from north through east, as populations.ts wedge gives them; null: all round), with a
+ * column's slack each side. A column c spans the angle th from c to c + 1 steps of DU, th measured from east toward south (the grid's atan(z, x)) */
+export function meshColumns(w: [number, number] | null): [number, number][] {
+  if (!w || w[1] - w[0] >= 2 * Math.PI) return [[0, MESH_COLS]];
+  const SLACK = 2;
+  const c0 = Math.floor((w[0] - Math.PI / 2) / (DU * STRIDE)) - SLACK;
+  const c1 = Math.ceil((w[1] - Math.PI / 2) / (DU * STRIDE)) + SLACK;
+  const n = Math.min(MESH_COLS, c1 - c0);
+  const first = ((c0 % MESH_COLS) + MESH_COLS) % MESH_COLS;
+  if (first + n <= MESH_COLS) return [[first, n]];
+  return [
+    [first, MESH_COLS - first],
+    [0, first + n - MESH_COLS],
+  ];
 }

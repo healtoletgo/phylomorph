@@ -30,7 +30,7 @@ import {
   program,
   Textures,
 } from './gl.ts';
-import { DU, MESH_COLS, MESH_ROWS, meshIndices, NT, NU, R0 } from './grid.ts';
+import { COLUMN_INDICES, DU, MESH_COLS, MESH_ROWS, meshColumns, meshIndices, NT, NU, R0 } from './grid.ts';
 import { info, note, problem } from './log.ts';
 import {
   BLADE_LIGHT,
@@ -1005,8 +1005,7 @@ export class Spine {
     gl.depthFunc(gl.LEQUAL);
     gl.disable(gl.BLEND);
     this.textures.use(this.groundProg);
-    gl.bindVertexArray(this.mesh.vao);
-    gl.drawElements(gl.TRIANGLES, this.mesh.count, gl.UNSIGNED_INT, 0);
+    this.drawMesh();
     gl.bindVertexArray(null);
     // the first frames, then once a second's frames: an error later is named within a second, and getError (a wait on the GPU) is not paid every frame
     if (this.frames++ < 3 || this.frames % 60 === 0) checkError(gl, `drawing a frame (frame ${this.frames})`);
@@ -1070,10 +1069,24 @@ export class Spine {
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     this.textures.use(p);
-    gl.bindVertexArray(this.mesh.vao);
-    gl.drawElements(gl.TRIANGLES, this.mesh.count, gl.UNSIGNED_INT, 0);
+    this.drawMesh();
     gl.bindVertexArray(null);
     this.last = 'drawing the frame';
+  }
+  /** The ground mesh, only the columns the view's wedge holds (at 60° about a sixth of them, at 5° a few): the vertices behind the eye are never run */
+  private drawMesh(): void {
+    const gl = this.gl;
+    const w = wedge({
+      eye: [this.eye[0], 0, this.eye[1]],
+      fwd: this.basis.fwd,
+      right: this.basis.right,
+      up: this.basis.up,
+      tn: Math.tan(this.fov / 2),
+      aspect: this.canvas.width / Math.max(1, this.canvas.height),
+    });
+    gl.bindVertexArray(this.mesh.vao);
+    for (const [first, n] of meshColumns(w))
+      gl.drawElements(gl.TRIANGLES, n * COLUMN_INDICES, gl.UNSIGNED_INT, first * COLUMN_INDICES * 4);
   }
   private loc(p: Prog, name: string): WebGLUniformLocation | null {
     const key = `${p.label}:${name}`;
