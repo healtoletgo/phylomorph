@@ -1,42 +1,56 @@
-// A PNG (8 bits, RGB or RGBA, not interlaced: what Chrome's screenshots are) read into RGBA bytes.
+// A PNG decoder for the measuring scripts (8-bit RGB or RGBA, not interlaced: what shot writes): pixels as RGBA bytes.
 import { inflateSync } from 'node:zlib';
 
 export function decodePng(buf: Buffer): { w: number; h: number; px: Uint8Array } {
-  const w = buf.readUInt32BE(16);
-  const h = buf.readUInt32BE(20);
-  const type = buf[25];
-  if (buf[24] !== 8 || buf[28] !== 0 || (type !== 2 && type !== 6))
-    throw new Error(`unreadable PNG (depth ${buf[24]}, type ${type})`);
+  if (buf.readUInt32BE(0) !== 0x89504e47) throw new Error('not a PNG');
+  let pos = 8;
+  let iw = 0;
+  let ih = 0;
+  let ch = 0;
   const idat: Buffer[] = [];
-  for (let o = 8; o < buf.length; ) {
-    const n = buf.readUInt32BE(o);
-    if (buf.toString('latin1', o + 4, o + 8) === 'IDAT') idat.push(buf.subarray(o + 8, o + 8 + n));
-    o += 12 + n;
+  while (pos < buf.length) {
+    const len = buf.readUInt32BE(pos);
+    const type = buf.toString('latin1', pos + 4, pos + 8);
+    const data = buf.subarray(pos + 8, pos + 8 + len);
+    if (type === 'IHDR') {
+      iw = data.readUInt32BE(0);
+      ih = data.readUInt32BE(4);
+      const depth = data[8];
+      const ctype = data[9];
+      if (depth !== 8 || (ctype !== 2 && ctype !== 6) || data[12] !== 0)
+        throw new Error(`unsupported PNG (depth ${depth}, colour type ${ctype}, interlace ${data[12]})`);
+      ch = ctype === 6 ? 4 : 3;
+    } else if (type === 'IDAT') idat.push(data);
+    pos += 12 + len;
   }
   const raw = inflateSync(Buffer.concat(idat));
-  const bpp = type === 6 ? 4 : 3;
-  const stride = w * bpp;
-  const px = new Uint8Array(w * h * 4);
+  const stride = iw * ch;
+  const px = new Uint8Array(iw * ih * 4);
   let prev = new Uint8Array(stride);
-  for (let y = 0; y < h; y++) {
-    const f = raw[y * (stride + 1)];
+  for (let y = 0; y < ih; y++) {
+    const f = raw[y * (stride + 1)] as number;
     const line = new Uint8Array(raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1)));
     for (let i = 0; i < stride; i++) {
-      const a = i >= bpp ? (line[i - bpp] ?? 0) : 0;
-      const b = prev[i] ?? 0;
-      const c = i >= bpp ? (prev[i - bpp] ?? 0) : 0;
-      const p = a + b - c;
-      const pa = Math.abs(p - a);
-      const pb = Math.abs(p - b);
-      const pc = Math.abs(p - c);
-      const add =
-        f === 0 ? 0 : f === 1 ? a : f === 2 ? b : f === 3 ? (a + b) >> 1 : pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
-      line[i] = ((line[i] ?? 0) + add) & 255;
+      const a = i >= ch ? (line[i - ch] as number) : 0;
+      const b = prev[i] as number;
+      const c = i >= ch ? (prev[i - ch] as number) : 0;
+      let add = 0;
+      if (f === 1) add = a;
+      else if (f === 2) add = b;
+      else if (f === 3) add = (a + b) >> 1;
+      else if (f === 4) {
+        const p = a + b - c;
+        const pa = Math.abs(p - a);
+        const pb = Math.abs(p - b);
+        const pc = Math.abs(p - c);
+        add = pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+      }
+      line[i] = ((line[i] as number) + add) & 255;
     }
-    for (let x = 0; x < w; x++)
-      for (let k = 0; k < 4; k++)
-        px[(y * w + x) * 4 + k] = k < 3 ? (line[x * bpp + k] ?? 0) : bpp === 4 ? (line[x * 4 + 3] ?? 0) : 255;
+    for (let x = 0; x < iw; x++) {
+      px.set([line[x * ch] as number, line[x * ch + 1] as number, line[x * ch + 2] as number, 255], (y * iw + x) * 4);
+    }
     prev = line;
   }
-  return { w, h, px };
+  return { w: iw, h: ih, px };
 }
