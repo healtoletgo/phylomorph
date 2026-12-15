@@ -13,6 +13,7 @@ import { note } from './log.ts';
 import { notice } from './ui/notice.ts';
 
 const KEY = 'landfall.trail';
+const STILL = 2000; // ms without a step before the timer's beats are kept
 const GAPS = 12; // the frame intervals kept: frames slowing before a hang say something
 
 interface Trail {
@@ -24,6 +25,8 @@ interface Trail {
   gaps: number[]; // the last frames' intervals, ms
   gpu: string; // the bytes held on the GPU, by owner, as the frame began
   view: string; // the camera and canvas, as the loop last said
+  /** the page's own timer's last beat with no step since STILL ms (ISO): the page lived, and no frame came */
+  alive?: string;
   open: boolean; // false once the page was hidden: the visit ended cleanly
 }
 
@@ -43,6 +46,15 @@ function write(): void {
   }
 }
 
+/** What the beats say of how a visit stopped: the page alive with no frames, or nothing at all. */
+function ending(t: Trail): string {
+  const secs = t.alive ? (Date.parse(t.alive) - Date.parse(t.stepAt)) / 1000 : 0;
+  return secs > 0
+    ? `the page itself ran on for ${secs.toFixed(0)} s after it without a frame: ` +
+        'the GPU or the browser stopped giving them'
+    : 'nothing of the page ran in the seconds after it: that step never returned, or the browser closed the tab';
+}
+
 /** Reads the last visit's trail (and says, loudly, if it ended while open), then starts this visit's. */
 export function startTrail(build: string): void {
   let before: Trail | null = null;
@@ -59,7 +71,7 @@ export function startTrail(build: string): void {
       'The last visit stopped while open (a hang, or the browser killed the tab). Its last step was ' +
         `"${before.step}", begun ${before.stepAt} (${secs.toFixed(0)} s after it opened, frame ${before.frame}); ` +
         `the frames before it took ${before.gaps.map((g) => g.toFixed(0)).join(', ')} ms; ${before.view}; ` +
-        `${before.gpu || 'GPU bytes not kept'}; build ${before.build}. Copy the report to send it.`,
+        `${before.gpu || 'GPU bytes not kept'}; ${ending(before)}; build ${before.build}. Copy the report to send it.`,
     );
   }
   const now = new Date().toISOString();
@@ -78,8 +90,14 @@ export function startTrail(build: string): void {
   document.addEventListener('visibilitychange', () => {
     if (!trail) return;
     trail.open = document.visibilityState === 'visible';
-    write();
+    if (trail.open) step('the page shown again: waiting for its first frame');
+    else write();
   });
+  setInterval(() => {
+    if (!trail?.open || Date.now() - Date.parse(trail.stepAt) < STILL) return;
+    trail.alive = new Date().toISOString();
+    write();
+  }, 1000);
   addEventListener('pagehide', () => {
     if (!trail) return;
     trail.open = false;
@@ -91,6 +109,7 @@ export function startTrail(build: string): void {
 export function step(what: string): void {
   if (!trail) return;
   trail.step = what;
+  delete trail.alive; // the page is stepping again
   trail.stepAt = new Date().toISOString();
   write();
 }

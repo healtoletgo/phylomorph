@@ -28,7 +28,11 @@ function shader(gl: WebGL2RenderingContext, type: number, src: string, label: st
   return s;
 }
 
+/** ms spent waiting for programs to compile and link since the page opened (a browser that has kept them is quick) */
+export let compileMs = 0;
+
 export function program(gl: WebGL2RenderingContext, label: string, vs: string, fs: string): Prog {
+  const t0 = performance.now();
   const v = shader(gl, gl.VERTEX_SHADER, vs, label);
   const f = shader(gl, gl.FRAGMENT_SHADER, fs, label);
   const p = gl.createProgram();
@@ -40,6 +44,7 @@ export function program(gl: WebGL2RenderingContext, label: string, vs: string, f
     throw new Error(`${label}: the program did not link:\n${gl.getProgramInfoLog(p) ?? '(no info log)'}`);
   gl.deleteShader(v);
   gl.deleteShader(f);
+  compileMs += performance.now() - t0;
   (p as unknown as { label: string }).label = label; // the cost harness names its draws by this
   const block = gl.getUniformBlockIndex(p, 'Frame');
   // a program that does not read the frame block has none

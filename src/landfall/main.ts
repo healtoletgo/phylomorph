@@ -1308,6 +1308,7 @@ function boot(): void {
       ready = true;
       setReady('ready');
     }
+    trailStep('the frame done: waiting for the browser to give the next one');
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);

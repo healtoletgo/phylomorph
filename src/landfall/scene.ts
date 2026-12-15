@@ -23,6 +23,7 @@ import type { Matter, World } from './form/eval.ts';
 import {
   checkError,
   checkFramebuffer,
+  compileMs,
   FrameBlock,
   lookAlong,
   mul,
@@ -640,7 +641,9 @@ export class Spine {
     this.ensureStore();
     this.lap.eye += t1 - t0;
     this.lap.store += performance.now() - t1;
-    info(`field shape ${l.shape.slice(0, 6)} value ${l.value.slice(0, 6)}: ${this.counters()}`);
+    info(
+      `field shape ${l.shape.slice(0, 6)} value ${l.value.slice(0, 6)}: ${this.counters()}; ${compileMs.toFixed(0)} ms compiling`,
+    );
   }
   setEye(x: number, z: number): void {
     this.eye = [x, z];
