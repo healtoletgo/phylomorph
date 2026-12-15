@@ -15,6 +15,26 @@ Read `CLAUDE.md` for the repository map and standing conventions. Landfall lives
 3. Treat ordinary work as a prototype. Use existing scripts for fast checks and
    captures. Shawn will say when he wants production work.
 
+## Delegate by role
+
+Shawn authorizes delegation on this project. Keep one-file fixes and other work
+that takes a few tool calls in the lead session. Give a scoped implementation to
+a **builder** on GPT-6.2 Sol at medium effort. Use a **runner** on GPT-6 Luna at
+high effort for bounded mechanical work, a **critic** on GPT-6.1 Terra at medium
+effort for visual evidence, and a **designer** or **reviewer** on GPT-6.3 Astra at
+high effort for structural decisions or consequential reviews.
+
+Give each agent a fresh brief with the decision already made, its files or
+worktree, the definition of done, and the verification command. Use about six
+tool calls and 40 words back for a fix, or about 15 calls and 80 words back for a
+prototype. Ask for partial findings when the budget runs out. Parallelize work
+that can finish independently. The lead integrates, checks, and publishes.
+
+The profiles and setup are in [`meta/codex/`](meta/codex/README.md). When the
+named profiles are unavailable, use the corresponding built-in agent with the
+same explicit model and effort. For usage totals, run
+`python3 meta/codex/workflow.py report --by-agent` once the local hook is active.
+
 ## Check and publish Landfall
 
 - Run `npm run quick` before publishing. It includes the headless Chrome smoke

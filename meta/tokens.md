@@ -1,5 +1,8 @@
 # Tokens: agents and the designer, by session
 
+For Codex usage by model and agent, run `python3 meta/codex/workflow.py report --by-agent`.
+See [the Codex workflow](codex/README.md) for the local ledger and setup.
+
 | date | agent | job (mode) | tokens | work |
 |---|---|---|---|---|
 | 2026-12-09 | builder | eye on drawn ground (fix) | 82,247 | 32 calls |
