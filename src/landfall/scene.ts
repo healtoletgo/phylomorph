@@ -195,6 +195,13 @@ export class Spine {
   /** parts of the frame left out, to time what each costs (the benchmark's stages): the geometry blades, the rocks, the meadow's volume */
   off = new Set<FramePart>();
   fov = (60 * Math.PI) / 180; // vertical, radians
+  /** the density detail is chosen at, as a share of the canvas's (Shawn, 2026-12-15: the grass chosen at 2x always): a phone's sharp 3x canvas at rest draws the same blades,
+   * bands and fades as its 2x canvas while moving, only with finer pixels, so coming to rest changes no colour. 1: the canvas's own */
+  detailScale = 1;
+  /** radians a pixel spans, at the density detail is chosen at (fr_view.x, the footprints and the blades' thinning) */
+  private pxDetail(): number {
+    return (2 * Math.tan(this.fov / 2)) / Math.max(1, this.canvas.height * this.detailScale);
+  }
   camera: Camera = { yaw: 0, pitch: 0.02 };
 
   private readonly gl: WebGL2RenderingContext;
@@ -886,7 +893,7 @@ export class Spine {
     f.set('light', [...this.light.sun, this.light.beta]);
     f.set('weather', [this.light.cover, (eye[1] ?? 0) - (this.look?.sea ?? 0), this.light.wind, this.light.rain]);
     f.set('grid', [R0, DU, NU, NT]);
-    f.set('view', [(2 * Math.tan(this.fov / 2)) / this.canvas.height, 1, Math.tan(this.fov / 2), aspect]);
+    f.set('view', [this.pxDetail(), 1, Math.tan(this.fov / 2), aspect]);
     f.set('camF', [...fwd, 0]);
     f.set('camR', [...right, 0]);
     f.set('camU', [...up, 0]);
@@ -1010,7 +1017,7 @@ export class Spine {
     const gl = this.gl;
     const bake = this.bladeBakeProg;
     if (!bake || !this.grassProg || !this.meadow) return;
-    const px = (2 * Math.tan(this.fov / 2)) / this.canvas.height;
+    const px = this.pxDetail();
     const [ex, ez] = this.eye;
     const key = [
       this.camera.yaw,
@@ -1018,6 +1025,7 @@ export class Spine {
       this.fov,
       this.canvas.width,
       this.canvas.height,
+      this.detailScale,
       ex,
       ez,
       this.ground,

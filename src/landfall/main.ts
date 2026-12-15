@@ -109,9 +109,11 @@ addEventListener('wheel', (e) => e.ctrlKey && e.preventDefault(), { passive: fal
 const canvas = document.getElementById('c') as HTMLCanvasElement;
 const selCanvas = document.getElementById('sel') as HTMLCanvasElement;
 
+let canvasDpr = 1; // the canvas's density, as fit() last set it
 function fit(): void {
   const dpr =
     densityHeld ?? Math.min(window.devicePixelRatio || 1, sharp === 'trying' || sharp === 'yes' ? DPR_SHARP : DPR_CAP);
+  canvasDpr = dpr;
   const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
   const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
   if (canvas.width !== w || canvas.height !== h) {
@@ -1099,6 +1101,7 @@ function boot(): void {
       fit();
       aim(); // the box may have changed: the view's height is the window's
       spine.time = held ?? t / 1000;
+      spine.detailScale = Math.min(canvasDpr, DPR_CAP) / canvasDpr; // detail chosen at the moving density, whatever the canvas's
       if (drag?.at) {
         // a handle moved: the world is built from the moved text and drawn, and the frame's cost is the whole of it
         const [x, z] = drag.at;
