@@ -244,10 +244,11 @@ export class Spine {
     const cx = gx - this.eye[0];
     const cz = gz - this.eye[1];
     const sine = Math.abs(
-      (cx * nx + (h - ey) * 2 * e + cz * nz) / (Math.hypot(nx, 2 * e, nz) * Math.hypot(cx, h - ey, cz)),
+      (cx * nx + (h - ey) * 2 * e + cz * nz) /
+        (Math.sqrt(nx * nx + 4 * e * e + nz * nz) * Math.sqrt(cx * cx + (h - ey) * (h - ey) + cz * cz)),
     );
     const top = h + 1 + Math.abs(nx) + Math.abs(nz);
-    const facts = { h, nx, nz, sine, hidden: this.hidden(cx, cz, Math.hypot(cx, cz), 0.75 * cell, top) };
+    const facts = { h, nx, nz, sine, hidden: this.hidden(cx, cz, Math.sqrt(cx * cx + cz * cz), 0.75 * cell, top) };
     byCell.set(key, facts);
     return facts;
   }
@@ -479,18 +480,23 @@ export class Spine {
     const s = this.groundStore as Float32Array;
     const dx = x - this.eye[0];
     const dz = z - this.eye[1];
-    const u = Math.log(1 + Math.hypot(dx, dz) / R0);
-    const th = (Math.atan2(dz, dx) + 2 * Math.PI) % (2 * Math.PI);
+    const u = Math.log(1 + Math.sqrt(dx * dx + dz * dz) / R0);
+    let th = Math.atan2(dz, dx);
+    if (th < 0) th += 2 * Math.PI;
     const fx = Math.min(u / DU, NU - 1e-6);
     const fy = th / DU;
     const i = Math.floor(fx);
     const j = Math.floor(fy);
     const tx = fx - i;
     const ty = fy - j;
-    const at = (a: number, b: number): number =>
-      s[(((b % NT) + NT) % NT) * (NU + 1) * 4 + Math.min(a, NU) * 4] as number;
+    const row = (NU + 1) * 4;
+    const c0 = Math.min(i, NU) * 4;
+    const c1 = Math.min(i + 1, NU) * 4;
+    const r0 = (((j % NT) + NT) % NT) * row;
+    const r1 = ((((j + 1) % NT) + NT) % NT) * row;
     return (
-      (at(i, j) * (1 - tx) + at(i + 1, j) * tx) * (1 - ty) + (at(i, j + 1) * (1 - tx) + at(i + 1, j + 1) * tx) * ty
+      ((s[r0 + c0] as number) * (1 - tx) + (s[r0 + c1] as number) * tx) * (1 - ty) +
+      ((s[r1 + c0] as number) * (1 - tx) + (s[r1 + c1] as number) * tx) * ty
     );
   }
   /** the screen rows (canvas pixels, down from the top) where the ground lies at each horizontal distance from the eye, along the view's direction through canvas column `col`; the field's CPU body, so it needs no frame (the look's measuring, never drawn) */

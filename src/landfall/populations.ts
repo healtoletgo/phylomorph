@@ -720,7 +720,7 @@ export function grassCells(
           const j = pj * S + sj;
           const cx = (i + 0.5) * cell - ex;
           const cz = (j + 0.5) * cell - ez;
-          const cd = Math.hypot(cx, cz);
+          const cd = Math.sqrt(cx * cx + cz * cz);
           if (!inside(cx, cz, cd, cell)) continue;
           const c = facts(i, j, cell);
           if (c.hidden) continue;
