@@ -9,7 +9,7 @@ import { DiagError, type Diagnostic, formatDiagnostic } from './form/diagnostics
 import { evaluate, type World, worldOf } from './form/eval.ts';
 import { edit, printPolar } from './form/print.ts';
 import { type Handle, type Part, partsOf } from './forms.ts';
-import { hold, info, note, problem, release, report, setReady } from './log.ts';
+import { hold, info, messages, note, onMessage, problem, release, report, setReady } from './log.ts';
 import prelude from './prelude.form';
 import { type FramePart, Spine } from './scene.ts';
 import source from './scenes/v8.form';
@@ -951,7 +951,7 @@ function boot(): void {
     shell.shut();
     playing = { ms, from: performance.now(), at };
     select(null);
-    document.body.classList.add('playing');
+    document.body.classList.add('playing', 'quiet');
     playBar.hidden = false;
     if (at !== null) return;
     void stayAwake();
@@ -967,13 +967,17 @@ function boot(): void {
   const stop = (): void => {
     if (!playing) return;
     playing = null;
-    document.body.classList.remove('playing');
+    document.body.classList.remove('playing', 'quiet');
     playBar.hidden = true;
     letSleep();
     if (document.fullscreenElement)
       document.exitFullscreen().catch((e: unknown) => note(`leaving full screen was refused (${e})`));
   };
   stopBtn.onclick = stop;
+  // the notices open before Go wait until the end; an error while it plays shows them at once
+  onMessage(() => {
+    if (messages.at(-1)?.lv === 'err') document.body.classList.remove('quiet');
+  });
   // Escape in full screen goes to the browser, which only leaves full screen
   document.addEventListener('fullscreenchange', () => {
     if (!document.fullscreenElement) stop();

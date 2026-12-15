@@ -385,6 +385,16 @@
     }
 
     /* the settings button (its dot: .dot) */
+    #sheetbtn,
+    #playbar > * {
+      color: var(--fg);
+      /* the floating panels' glass, not a row button's faint tint: it sits on the land and must stay legible on grass */
+      background: var(--glass);
+      backdrop-filter: blur(14px) saturate(1.2);
+      -webkit-backdrop-filter: blur(14px) saturate(1.2);
+      border: 1px solid var(--line);
+      box-shadow: 0 4px 22px rgba(0, 20, 40, 0.22);
+    }
     #sheetbtn {
       position: fixed;
       z-index: 6;
@@ -394,13 +404,6 @@
       height: var(--tap);
       padding: 0;
       border-radius: 12px;
-      color: var(--fg);
-      /* the floating panels' glass, not a row button's faint tint: it sits on the land and must stay legible on grass */
-      background: var(--glass);
-      backdrop-filter: blur(14px) saturate(1.2);
-      -webkit-backdrop-filter: blur(14px) saturate(1.2);
-      border: 1px solid var(--line);
-      box-shadow: 0 4px 22px rgba(0, 20, 40, 0.22);
     }
     /* the day and night plays: the picture alone, the time left and Stop */
     body.playing {
@@ -408,35 +411,32 @@
       --band-bottom: 0px;
       --band-left: 0px;
     }
-    body.playing :is(#compass, #strip, #tilt, #sheetbtn, #sheet) {
+    body.playing :is(#compass, #strip, #tilt, #sheetbtn, #sheet),
+    body.quiet #notices {
       display: none;
     }
     body.playing canvas#c {
       cursor: default;
     }
+    /* where the settings button was, and of the same glass */
     #playbar {
       position: fixed;
       z-index: 6;
       right: calc(12px + env(safe-area-inset-right));
       bottom: calc(12px + env(safe-area-inset-bottom));
       display: flex;
+      gap: 8px;
+    }
+    #playbar > * {
+      display: flex;
       align-items: center;
-      gap: 10px;
-      color: #fff;
+      justify-content: center;
+      min-width: var(--tap);
+      height: var(--tap);
+      padding: 0 14px;
+      font-size: 15px;
       font-variant-numeric: tabular-nums;
-      text-shadow: 0 0 6px rgba(0, 0, 0, 0.7);
-      opacity: 0.7;
-    }
-    #playbar:is(:hover, :focus-within) {
-      opacity: 1;
-    }
-    #playbar[hidden] {
-      display: none;
-    }
-    #playbar .btn {
-      color: #fff;
-      background: rgba(0, 0, 0, 0.28);
-      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 12px;
     }
     input.duration {
       width: 7em;
