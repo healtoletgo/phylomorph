@@ -170,3 +170,7 @@ Net: per pixel, one new fetch (the shadow) against a dozen ALU removed and one p
 4. ~~The moon's shadows~~ Settled by the one slot: one map, following the slot's direction. *New 4:* accept that, at the dusk crossing, the glint and the shadows swing smoothly from the sun's side to the moon's while both are dim (the cost of one slot), or pay for two lights.
 6. A general specular lobe on every matter (wet rock, glossy leaf): no for now, because it is not free. Agree?
 5. The vendored sky changed to emit linear radiance (step 5): approve the library change, or keep its display colours and match the land to it at the horizon.
+
+## Shawn's decisions (2026-12-15)
+
+"Go, with your recommendations": 1. build in steps, each benched on the phone and judged on the grid; 2. the shadow-height map; 3. night exposure adapts, within bounds; 4. at dusk the one light (glint and shadows with it) swings smoothly from the sun to the moon; 5. the vendored sky is changed to give linear light; 6. no general specular for now (later as a matter property).
