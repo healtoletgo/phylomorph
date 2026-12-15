@@ -286,19 +286,19 @@ void main() {
 }`,
 });
 
-/** The blade table (meta/design/landfall-perf-review.md, item 1): what a blade is for this view, worked out once a view (BLADE_BAKE_VS) and read by each of its vertices every frame (GRASS_VS).
- * A table row is (the ground's height under the blade's root, 1), or zero for a slot drawn as nothing: thinned away, outside the ring or the wedge, under the sea, behind the eye, not meadow, too small to see.
+/** The blade table (meta/design/landfall-review-2026-12-15.md, "three clocks"): what a blade is for this PLACE, worked out once (BLADE_BAKE_VS) and read by each of its vertices every frame (GRASS_VS).
+ * A table row is (the ground's height under the blade's root, 1), or zero for a slot that is nothing here: outside the ring, under the sea, not meadow. Nothing in it depends on the view: the ground
+ * and the cover are read at the place's finest footprint (uFinePx), so a row baked at any zoom is right at every zoom. The view's own tests (the wedge, rank against keep, bladeSeen, behind the eye) are the draw's.
  * The root itself is not in it: the draw works it out from the blade's numbers (three hashes) to thin by rank before it reads the table, as most slots are thinned away.
- * A slot's row is uBase + its instance * uSlots + the slot, laid in rows of TABLE_W. */
+ * A subcell's slots are a block of rows: the instance's aBase, then the slot; laid in rows of TABLE_W (the scene's pool keeps a block for each subcell while the place lasts). */
 export const TABLE_W = 4096;
 const BLADE_COMMON = /* glsl */ `
 uniform float uCell, uSegs;
 uniform float uSub;   // the cell's subcells a side (subdivisions): a draw is of one subcell's blades, those whose tuft's number falls in it
-uniform vec3 uWedge;   // the view's wedge on the ground: its axis (x, z) and half angle (radians; 4: all round). A blade is drawn within 2 m (WEDGE_M) of it
 layout(location = 0) in vec4 aCell;   // the cell (its world index), the subcell, and how squarely the eye sees its ground (grassCells lists the subcells the view's wedge holds, so none is run only to be thrown away)
 uniform vec3 uRing;    // the ring's near and far end, and a cell's blades at the most there can be: a blade's rank is (its index + its jitter) over this, the same at every zoom
 uniform vec4 uBand;    // where the ring's blades come in (from, to) and go out (from, to)
-uniform int uBase, uSlots;   // the draw's first row in the blade table, and its slots a cell
+layout(location = 1) in float aBase;   // the first row of the subcell's block in the blade table
 const int TABLE_W = ${TABLE_W};
 const int TUFT = 3;
 const float GROW = 0.25;
@@ -326,7 +326,7 @@ float bladeKeep(float dist, float px, out float share) {
   float ring = (uBand.y > 0.0 ? smoothstep(uBand.x, uBand.y, dist) : 1.0) * (uBand.w > 0.0 ? 1.0 - smoothstep(uBand.z, uBand.w, dist) : 1.0);
   return share * GRASS_DENSITY * ring / GRASS_DENSITY;
 }
-int tableRow(int slot) { return uBase + gl_InstanceID * uSlots + slot; }
+int tableRow(int slot) { return int(aBase) + slot; }
 `;
 
 /** The bake: one point a slot, its row written into the table. Everything here is fixed while the view is: the eye's place, the camera and the zoom. */
@@ -336,6 +336,7 @@ uniform sampler2D uShade;
 uniform sampler2D uRockCover;
 uniform sampler2D uMeadow;
 uniform float uTableRows;
+uniform float uFinePx;   // radians a pixel spans at the place's tightest zoom: the footprint the ground and the cover are read at, whatever the view
 flat out vec4 vRow;
 void main() {
   int slot = gl_VertexID, at = tableRow(slot);
@@ -345,7 +346,6 @@ void main() {
   int blade = bladeOf(slot);
   ivec2 c = ivec2(aCell.xy);
   vec2 eyeXZ = fr_eye.xz;
-  float px = fr_view.x;
   vec2 cc = (vec2(c) + 0.5) * uCell - eyeXZ;
   float cd = length(cc);
   float slack = 1.5 * uCell;
@@ -355,19 +355,9 @@ void main() {
   vec2 xz = bladeRoot(blade, r);
   vec2 rel = xz - eyeXZ;
   float dist = length(rel);
-  // outside the view's wedge (with WEDGE_M beside it): a far cell is wider than a narrow view, so most of its blades are, and cost here only these few sums
-  float along = dot(rel, uWedge.xy), aside = abs(rel.x * uWedge.y - rel.y * uWedge.x);
-  if (uWedge.z < 3.0 && dist > 3.0 && (along < 0.0 || aside > along * tan(uWedge.z) + 2.0)) return;
-  float share;
-  float keep = bladeKeep(dist, px, share);
-  float rank = (float(blade) + r.w) / uRing.z;
-  if (rank >= keep) return;   // (first: most slots are thinned away, and the ground's reads below are the dearest)
-  float H = mix(fr_stand.z, fr_stand.w, s.y);   // its height is its own number, never its rank or its distance
-  if (bladeSeen(H, dist, px) <= 0.0) return;
-  float fpx = max(0.05, dist * px), rr;
-  float hg = storeAt(xz) + tailAt(xz, fpx, rr);   // the ground as it is drawn at this distance (its finer bands dropped for the pixel), or a far blade stands under the surface seen
-  vec3 pe = vec3(xz.x, hg - 0.05, xz.y) - fr_eye.xyz;
-  if (hg < fr_sea.x || dot(pe, fr_camF.xyz) < -3.0) return;
+  float fpx = max(0.05, dist * uFinePx), rr;
+  float hg = storeAt(xz) + tailAt(xz, fpx, rr);   // the ground as it is drawn at this distance at the tightest zoom (its finest bands kept), the same at every zoom
+  if (hg < fr_sea.x) return;
   // where the meadow stands, as the ground's shader reads it: in the store's range the meadow's cover store (its field positive, dry of the rivers, clear of the small rocks: baked once a place)
   // times the cover the slope leaves; past it the matter alone. Within a few metres of the eye (no store there) the field, the water and the rocks are read here
   vec2 pq = polarOf(xz); float up = pq.x, th = pq.y;
@@ -394,6 +384,7 @@ void main() { o = vRow; }`;
 /** The blade's vertex shader: Quick_Grass's taper, lean, wind and thickening (SimonDev, MIT), as grass.vert.glsl. Its root and the ground under it are its row of the blade table; the tuft's width and the blade's height are drawn by its own number. */
 const GRASS_VS = /* glsl */ `
 uniform highp sampler2D uBlades;
+uniform vec3 uWedge;   // the view's wedge on the ground: its axis (x, z) and half angle (radians; 4: all round). A blade is drawn within 2 m (WEDGE_M) of it
 uniform float uNoPixels;   // 1: the benchmark's stage that times the blades' vertices alone (each drawn with no width)
 out vec3 vCol; out vec3 vN; out vec3 vP; out float vT;
 void main() {
@@ -407,20 +398,25 @@ void main() {
   vec2 rel = xz - eye.xz;
   float dist = length(rel);
   float px = fr_view.x;
+  // outside the view's wedge (with WEDGE_M beside it): a far cell is wider than a narrow view, so most of its blades are
+  float along = dot(rel, uWedge.xy), aside = abs(rel.x * uWedge.y - rel.y * uWedge.x);
+  if (uWedge.z < 3.0 && dist > 3.0 && (along < 0.0 || aside > along * tan(uWedge.z) + 2.0)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float share;
   float keep = bladeKeep(dist, px, share);
   float rank = (float(blade) + r.w) / uRing.z;
   if (rank >= keep) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }   // (thinned away: no read of the table)
+  float H = mix(fr_stand.z, fr_stand.w, s.y);   // its height is its own number, never its rank or its distance
+  float seen = bladeSeen(H, dist, px);
+  if (seen <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   int at = tableRow(slot);
   vec2 row = texelFetch(uBlades, ivec2(at % TABLE_W, at / TABLE_W), 0).xy;
   if (row.y == 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float hg = row.x;
   vec3 base = vec3(xz.x, hg - 0.05, xz.y);
+  if (dot(base - eye, fr_camF.xyz) < -3.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }   // behind the eye
   int tri = k / 3, corner = k - tri * 3;
   int v = tri + (((tri & 1) == 0) ? corner : (corner == 0 ? 0 : 3 - corner));
   float row_ = float(v / 2), side = float(v & 1), t = row_ / uSegs;
-  float H = mix(fr_stand.z, fr_stand.w, s.y);   // its height is its own number, never its rank or its distance
-  float seen = bladeSeen(H, dist, px);
   float pxm = px * dist;
   float foot = uSegs > 2.5 ? 0.3 : (uSegs > 1.5 ? 0.6 : 1.0);
   float taperW = v == 2 * int(uSegs) ? 0.0 : (t < 0.1 ? mix(foot, 1.0, t / 0.1) : 1.0 - 0.92 * (t - 0.1) / 0.9);
