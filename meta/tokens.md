@@ -308,3 +308,4 @@
 | 2026-12-15 | orin | Landfall deep review: the three clocks (per place, per view, per frame), the grass as one population shown two ways, one GLSL body per native, the ten worst pieces of cruft, expressiveness gaps (meta/design/landfall-review-2026-12-15.md) | 147,764 | 25 calls |
 | 2026-12-15 | Explore | Landfall cruft inventory: dead code, duplicates, bench knobs, silent fallbacks; found the two winds | 133,495 | 21 calls |
 | 2026-12-15 | builder | Landfall cleanup: dead GLSL and frame-block fields, polar/uv/cover helpers, one pcg4 and h31, one view key and basis, the sea getter that throws; pixel-identical | 147,273 | 45 calls |
+| 2026-12-15 | builder | Landfall per-place blade pools: a block of rows per subcell kept for the place (bladepool.ts), the bake at the finest footprint, the view's tests moved to the draw; turning back bakes 0 rows | 127,244 | 60 calls |

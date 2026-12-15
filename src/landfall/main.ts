@@ -97,7 +97,7 @@ declare global {
       /** the benchmark of About → Debug (its numbers go to the messages) */
       bench(): Promise<void>;
       holdDensity(dpr: number | null): void;
-      blades(): { slots: number; cells: number };
+      blades(): { slots: number; cells: number; baked: number };
       /** leave parts of the frame out (the benchmark's FramePart names: blades, volume, ...), to measure what each draws; [] puts all back */
       leaveOut(parts: FramePart[]): void;
       density(): { width: number; height: number; sharp: string; sinceMoved: number; judged: number };
@@ -228,6 +228,7 @@ function boot(): void {
     spine.camera.yaw = ((view.yaw - 90) * Math.PI) / 180;
     spine.camera.pitch = (view.pitch * Math.PI) / 180;
     spine.fov = (fovAt(view.zoom) * Math.PI) / 180;
+    spine.finestFov = (fovAt(MAX_ZOOM) * Math.PI) / 180;
   };
   const look = (v: Partial<typeof view>): typeof view => {
     view = { ...view, ...v };
@@ -628,7 +629,7 @@ function boot(): void {
         ? `; drawn ${repeat} times a frame: ${mean <= FULL_RATE_MS ? 'under ' : ''}${(mean / repeat).toFixed(1)} ms a draw`
         : '';
     info(
-      `bench ${name}: ${got.length} frames in ${(ms / 1000).toFixed(1)} s (${fps.toFixed(0)} fps); interval ${spread(got.map((x) => x.gap))} ms, the loop's own work ${spread(got.map((x) => x.work))} ms (median/p90/worst)${each}; blade slots ${(spine.grassSlots / 1000).toFixed(0)}k in ${spine.grassCellCount} cells (the last frame)`,
+      `bench ${name}: ${got.length} frames in ${(ms / 1000).toFixed(1)} s (${fps.toFixed(0)} fps); interval ${spread(got.map((x) => x.gap))} ms, the loop's own work ${spread(got.map((x) => x.work))} ms (median/p90/worst)${each}; blade slots ${(spine.grassSlots / 1000).toFixed(0)}k in ${spine.grassCellCount} cells (the last frame; ${(spine.grassBaked / 1000).toFixed(0)}k rows baked by the last listing)`,
     );
   };
   const runBench = async (say: (s: string) => void): Promise<void> => {
@@ -1023,7 +1024,7 @@ function boot(): void {
       held = seconds;
     },
     bench: () => runBench(() => {}),
-    blades: () => ({ slots: spine.grassSlots, cells: spine.grassCellCount }),
+    blades: () => ({ slots: spine.grassSlots, cells: spine.grassCellCount, baked: spine.grassBaked }),
     leaveOut(off) {
       spine.off.clear();
       for (const o of off) spine.off.add(o);
