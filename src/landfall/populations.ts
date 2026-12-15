@@ -3,7 +3,7 @@
 // (never the zoom), a blade is seen by its length on screen (whole at 6 pixels, gone at 3) and comes and goes by narrowing to nothing, a rock has no cap (its numbers are in the constants texture).
 import { FIELD_PRELUDE, type Lowered } from './field.ts';
 import { HASH, hash3, RESOLVED, STREAM } from './hash.ts';
-import { DIFFUSE_VARIANCE, FULL, GRID, HEAD, HEIGHT, LAND, MATTER, ROCK_STRIDE } from './shaders.ts';
+import { DIFFUSE_VARIANCE, FULL, GRID, HEAD, HEIGHT, LAND, MATTER, ROCK_STRIDE, SHADOW } from './shaders.ts';
 import { WIND } from './wind.ts';
 
 // ---- the meadow's response to the one wind (wind.ts), and its colour (meadow.glsl) ----
@@ -41,23 +41,16 @@ float meadowThin(float facing, float f, float n) { return min(meadowFacing(facin
 float bladeSeen(float h, float d, float px) { return resolved(h / BLADE_PX, d * px); }
 `;
 
-/** A blade's colour and light, one function for the geometry blades and the volume's hits: its albedo (meadowBladeCol and tone), the sun with the glow where it is behind the blade, the sky and ground
- * ambient dimmed toward the root, the horizon's fill. t is the height up its own blade, n its normal, v the way to the eye. Lit colour, before the haze. */
+/** A blade's light, one function for the geometry blades and the volume's hits: the land's own sum (lightOn), the sun with the glow where it is behind the blade, both dimmed toward the root.
+ * t is the height up its own blade, n its normal, past the light the land's shadows let reach it. Lit colour, before the haze. */
 export const BLADE_LIGHT = /* glsl */ `
-// what bladeShade reads that is one value for a pixel (the sky's light, the fill's way, the glow toward the eye v): the volume makes it once, before its steps
-struct BladeAmb { vec3 sky; vec3 gnd; vec3 hor; vec3 fillDir; float glow; };
-BladeAmb bladeAmb(vec3 v) {
-  return BladeAmb(texelFetch(uAmb, ivec2(0, 0), 0).rgb, texelFetch(uAmb, ivec2(1, 0), 0).rgb, texelFetch(uAmb, ivec2(2, 0), 0).rgb,
-    normalize(vec3(-fr_sun.x, 0.4, -fr_sun.z)), 0.5 * pow(max(dot(-v, fr_sun.xyz), 0.0), 3.0));
-}
-vec3 bladeShadeA(vec3 alb, float t, vec3 n, BladeAmb a) {
+// the glow where the light is behind a blade seen along rd: one value for a pixel
+float bladeGlow(vec3 rd) { return 0.5 * pow(max(dot(rd, fr_sun.xyz), 0.0), 3.0); }
+vec3 bladeShade(vec3 alb, float t, vec3 n, float glow, float past, SkyLight sky) {
   alb *= 1.0 + t * t * t * t;   // the tips a little brighter
-  float sun = max(dot(n, fr_sun.xyz), 0.0) + a.glow * t;
-  float sky = 0.5 + 0.5 * n.y, ao = mix(0.4, 1.0, t);
-  float fill = max(dot(n, a.fillDir), 0.0);
-  return alb * (fr_light.rgb * 2.4 * sun * mix(0.5, 1.0, t) + mix(a.gnd, a.sky, sky) * 0.9 * ao + a.hor * 0.45 * fill);
+  float sun = (max(dot(n, fr_sun.xyz), 0.0) + glow * t) * mix(0.5, 1.0, t) * past;
+  return alb * lightOn(n, sun, mix(0.4, 1.0, t), sky);
 }
-vec3 bladeShade(vec3 alb, float t, vec3 n, vec3 v) { return bladeShadeA(alb, t, n, bladeAmb(v)); }
 `;
 
 // ---- the meadow's blade volume: the ground's shader marches through the blades' own tile ----
@@ -147,7 +140,7 @@ vec4 tileGrad(float layer, vec2 xz, float size, float cell, float seed, vec2 ax,
 // the meadow's albedo seen by the ray rdv (eye to ground) arriving at the ground point P, a pixel f metres across: stepped down through the canopy from its top, each step the tile read at the
 // ray's place (less the wind's bend at that height), at the mip its footprint (across: f, along the ray: the step's run) asks for, its coverage the step's chance to stop the ray
 // Returns the blades' own lit colour (bladeShade at each hit, premultiplied by its coverage) and in .a what the ray leaves for the ground beneath; clumpK (mean one) scales the whole.
-vec4 meadowVolume(vec2 P, vec3 rdv, vec3 gn, float f, out float clumpK) {
+vec4 meadowVolume(vec2 P, vec3 rdv, vec3 gn, float f, vec2 shadow, out float clumpK) {
   clumpK = 1.0;
   float Hm = fr_stand.w;
   if (Hm <= 0.0 || fr_meadow.y > 0.5) return vec4(0.0, 0.0, 0.0, 1.0);   // fr_meadow.y: the volume switched off (the benchmark's stages, Spine.off)
@@ -192,7 +185,8 @@ vec4 meadowVolume(vec2 P, vec3 rdv, vec3 gn, float f, out float clumpK) {
   vec3 acc = vec3(0.0);
   float T = 1.0;
   // one value for the pixel, out of the steps: the light's inputs, the grain's tone, the lean
-  BladeAmb amb = bladeAmb(-rdv);
+  SkyLight sky = skyLight();
+  float glow = bladeGlow(rdv);
   float grainK = 0.8 + 0.4 * meadowGrain(P);
   float lean = length(bend) * lenF;
   for (int i = 0; i < 12; i++) {
@@ -220,7 +214,7 @@ vec4 meadowVolume(vec2 P, vec3 rdv, vec3 gn, float f, out float clumpK) {
     // the blade as the geometry draws it: its normal faces the view, leaning with the wind more toward the tip, a share of it up (GRASS_VS)
     vec3 bn = normalize(vec3(eyeDir.x, lean * zr * 0.8, eyeDir.z));
     bn = normalize(mix(vec3(0.0, 1.0, 0.0), bn, 0.4));
-    vec3 bc = bladeShadeA(meadowBladeCol(sqrt(zr)) * mix(2.0, 1.0, zr * zr) * tone, zr, bn, amb);
+    vec3 bc = bladeShade(meadowBladeCol(sqrt(zr)) * mix(2.0, 1.0, zr * zr) * tone, zr, bn, glow, lightPast(shadow, z), sky);
     acc += T * alpha * bc;
     T *= 1.0 - alpha;
   }
@@ -362,7 +356,7 @@ const GRASS_VS = /* glsl */ `
 uniform highp sampler2D uBlades;
 uniform vec3 uWedge;   // the view's wedge on the ground: its axis (x, z) and half angle (radians; 4: all round). A blade is drawn within 2 m (WEDGE_M) of it
 uniform float uNoPixels;   // 1: the benchmark's stage that times the blades' vertices alone (each drawn with no width)
-out vec3 vCol; out vec3 vN; out vec3 vP; out float vT;
+out vec3 vCol; out vec3 vN; out vec3 vP; out float vT; out float vPast;
 void main() {
   int V = (2 * int(uSegs) - 1) * 3;
   int slot = gl_VertexID / V, k = gl_VertexID - slot * V;
@@ -427,14 +421,15 @@ void main() {
   vCol = meadowBladeCol(tm) * tone;
   vT = t0 + (1.0 - t0) * t;
   vP = q;
+  vPast = lightPast(shadowAt(xz), p.y - hg);
   gl_Position = fr_viewProj * vec4(p, 1.0);
 }`;
 
 const GRASS_FS = /* glsl */ `
-in vec3 vCol; in vec3 vN; in vec3 vP; in float vT;
+in vec3 vCol; in vec3 vN; in vec3 vP; in float vT; in float vPast;
 out vec4 o;
 void main() {
-  vec3 col = bladeShade(vCol, vT, normalize(vN), normalize(-vP));
+  vec3 col = bladeShade(vCol, vT, normalize(vN), bladeGlow(normalize(vP)), vPast, skyLight());
   col = weathered(col, vP);
   o = vec4(output_(col, fr_sun.w), 1.0);
 }`;
@@ -447,7 +442,7 @@ ${WIND}${MEADOW_BEND}${RESOLVED}${MEADOW}${BLADE_COMMON}${BLADE_BAKE_VS}`,
 });
 /** The blades' draw: no field in it; the table holds what the field said. */
 export const grassProgram = () => ({
-  vs: `${HEAD}${WIND}${MEADOW_BEND}${RESOLVED}${MEADOW}${BLADE_COMMON}${GRASS_VS}`,
+  vs: `${HEAD}${GRID}${SHADOW}${WIND}${MEADOW_BEND}${RESOLVED}${MEADOW}${BLADE_COMMON}${GRASS_VS}`,
   fs: `${HEAD}${LAND}${BLADE_LIGHT}${GRASS_FS}`,
 });
 
@@ -458,6 +453,7 @@ layout(location = 0) in vec3 aD;
 layout(location = 1) in int aIdx;   // the rock's index, one per instance
 out vec3 vP; out float vY; out vec3 vW; out vec3 vAlb;
 flat out float vVariance;
+out float vPast;
 const float R_EARTH = 6371000.0;
 ${HASH}
 float vn(vec3 x) { return vnoise3(x, streamSalt(uint(fr_meadow.x), S_ROCK_SHAPE)); }
@@ -481,6 +477,7 @@ void main() {
   vAlb = pow(vec3(K(b + 8), K(b + 9), K(b + 10)), vec3(2.2));
   float roughness = K(b + 11);
   vVariance = diffuseVariance(roughness * roughness);
+  vPast = lightPast(shadowAt(w), y - gv);
   vec2 q = w - fr_eye.xz;
   vP = vec3(q.x, y - dot(q, q) / (2.0 * R_EARTH) - fr_eye.y, q.y);
   gl_Position = fr_viewProj * vec4(w.x, y, w.y, 1.0);
@@ -489,6 +486,7 @@ void main() {
 const ROCK_FS = /* glsl */ `
 in vec3 vP; in float vY; in vec3 vW; in vec3 vAlb;
 flat in float vVariance;
+in float vPast;
 out vec4 o;
 ${HASH}
 void main() {
@@ -497,13 +495,13 @@ void main() {
   float speck = 0.8 + 0.4 * rand01(streamSalt(uint(fr_meadow.x), S_ROCK_SPECK), ivec3(floor(vW * 1.5)));
   // Faces close to the ground see less of the sky than the crown of the rock.
   float cavity = mix(-0.6, 0.6, smoothstep(-0.3, 0.5, vY));
-  vec3 col = shade(vAlb * speck, n, normalize(-vP), vVariance, cavity);
+  vec3 col = shade(vAlb * speck, n, normalize(-vP), vVariance, cavity, vPast);
   col = weathered(col, vP);
   o = vec4(output_(col, fr_sun.w), 1.0);
 }`;
 
 export const rockProgram = (ground: Lowered) => ({
-  vs: `${HEAD}${FIELD_PRELUDE}${GRID}${ground.glsl}${HEIGHT}${DIFFUSE_VARIANCE}${ROCK_VS}`,
+  vs: `${HEAD}${FIELD_PRELUDE}${GRID}${ground.glsl}${HEIGHT}${SHADOW}${DIFFUSE_VARIANCE}${ROCK_VS}`,
   fs: `${HEAD}${LAND}${ROCK_FS}`,
 });
 

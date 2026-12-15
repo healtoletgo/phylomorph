@@ -57,7 +57,10 @@ Sizes are S (an hour), M (a session) and L (several). The old Land study's backl
 
 ## 4. Architecture (simpler, no change to the look)
 - [ ] **Mesh heights per place,** so no per-frame program carries field code, and **one light function** `shade(albedo, n, v, t, ao)` for the blades, volume, rocks and ground. [R3] M.
-  Ground and rocks now share `shade()`, with material roughness and local occlusion. Grass, volume and water still need to use it. The iPhone comparison is open.
+  The light function is done: everything in the land is lit by one sum, `lightOn()` (shaders.ts); ground and rocks through `shade()`, blades and volume through `bladeShade()`, the water's body and foam directly. Mesh heights per place are still open.
+- [x] **The land casts shadows** (lighting step 3, src/landfall/shadow.ts): one map over the eye grid, read by the ground, blades, volume, rocks and water, each at its own height; hills and rocks cast, by sun and moon. Desktop frame cost unchanged; the map bakes in 4 ms, an eighth a frame while the light moves. Zoom sweep 0.179 off (was 0.208).
+- [ ] **Bench the shadows on the phone** (Shawn): the blades read the map once a vertex, which is the phone's limit at zoom. If it is slower, put the shadow in the blade table's spare channels when the map is made. S.
+- [ ] **Next in lighting:** cloud shadows into the same `past` term (built, still unread), then step 4 (a linear cube, so shaded rock stops being navy blue; SH ambient; AO per place). [design/lighting.md] M.
 - [ ] **One GLSL body per native:** the CPU bodies, `passMemo` (up to 150 MB), `heightMemo` and most of the probe go, and the rare CPU queries become one batched read-back. [R] L.
 - [ ] **Split the Spine** (about 60 fields) into place, view and frame, and move the measuring code to scripts. [R5, C4] M.
 - [ ] **Split the long functions:** `boot()` (1,017 lines, 25 lets: the bench first, then the source and the drag), `createShell`, `createTimeStrip`; each carries a biome-ignore until split. [C1] M.

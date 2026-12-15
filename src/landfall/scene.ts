@@ -63,6 +63,7 @@ import {
   wedge,
 } from './populations.ts';
 import * as shaders from './shaders.ts';
+import { ShadowMap } from './shadow.ts';
 import { createSky } from './sky/sky.ts';
 import { lightAt } from './sky/sun.ts';
 import { airOf } from './sky/weather.ts';
@@ -163,6 +164,7 @@ export class Spine {
   readonly bakes: Cache<WebGLTexture>;
   private readonly frame: FrameBlock;
   private readonly textures: Textures;
+  private readonly shadows: ShadowMap;
   private readonly sky: ReturnType<typeof createSky>;
   private exposure: number | null = null;
   private exposureAt = 0;
@@ -319,6 +321,7 @@ export class Spine {
       throw new Error('this browser cannot render to float textures (EXT_color_buffer_float), which the store needs');
     this.frame = new FrameBlock(gl);
     this.textures = new Textures(gl);
+    this.shadows = new ShadowMap(gl, this.textures);
     this.bakes = new Cache<WebGLTexture>(
       'bakes',
       12,
@@ -1093,6 +1096,13 @@ export class Spine {
       this.last = 'drawing the frame';
     }
     this.writeFrame();
+    this.last = 'making the shadow map';
+    const lit = this.light.sun.some((c) => c > 0);
+    this.shadows.update(
+      `${this.lowered?.value}|${this.rockKey}|${this.sea}|${this.eye.join(',')}`,
+      this.light.dir,
+      lit,
+    );
     if (!this.off.has('blades')) this.listGrass();
     this.cacheGround();
     const halfVolume = !this.off.has('volume') && this.meadow !== undefined;

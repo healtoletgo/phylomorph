@@ -56,6 +56,16 @@ export const DIFFUSE_VARIANCE = /* glsl */ `
 float diffuseVariance(float variance) { return 0.4 * (1.0 - exp(-variance / 0.4)); }
 `;
 
+/** The read (needs GRID): the share of the light that reaches a point `above` metres over the ground at xz. */
+export const SHADOW = /* glsl */ `
+uniform sampler2D uShadow;
+vec2 shadowAt(vec2 xz) {
+  vec2 q = polarOf(xz);
+  return textureLod(uShadow, gridUV(min(q.x, float(NU) * DU), q.y), 0.0).xy;
+}
+float lightPast(vec2 shadow, float above) { return smoothstep(-shadow.y, shadow.y, above - shadow.x); }
+`;
+
 // The sky is Terrain's library, drawn by scene.ts (its cube, ambient light and clouds); the ground reads its light.
 // Below: the land's lighting as
 // terrain/land.frag.glsl and haze.glsl have it, with their constants.
@@ -82,17 +92,22 @@ float lit(vec3 n, vec3 l, vec3 v, float var) {
   float shadow = 0.4 * exp(-ci2 / (max(1.0 - ci2, 1e-6) * (var + 1e-3)));
   return diff * (1.0 - shadow);
 }
-// Linear diffuse lighting. The surface supplies its slope variance and how sheltered it is.
-vec3 shade(vec3 albedo, vec3 n, vec3 v, float variance, float cavity) {
-  float sun = lit(n, fr_sun.xyz, v, variance);
-  float skyW = 0.5 + 0.5 * n.y, skyAO = 0.75 + 0.35 * cavity;
-  vec3 fillDir = normalize(vec3(-fr_sun.x, 0.4, -fr_sun.z));
-  float fill = max(dot(n, fillDir), 0.0);
-  vec3 sky = texelFetch(uAmb, ivec2(0, 0), 0).rgb;
-  vec3 ground = texelFetch(uAmb, ivec2(1, 0), 0).rgb;
-  vec3 horizon = texelFetch(uAmb, ivec2(2, 0), 0).rgb;
-  return albedo * (fr_light.rgb * 2.4 * sun + mix(ground, sky, skyW) * 0.9 * skyAO + horizon * 0.45 * fill)
-    * (0.85 + 0.25 * cavity);
+// the sky's own light, one value for a pixel: from above, from the ground, and from the horizon away from the sun
+struct SkyLight { vec3 above; vec3 below; vec3 horizon; vec3 horizonDir; };
+SkyLight skyLight() {
+  return SkyLight(texelFetch(uAmb, ivec2(0, 0), 0).rgb, texelFetch(uAmb, ivec2(1, 0), 0).rgb,
+    texelFetch(uAmb, ivec2(2, 0), 0).rgb, normalize(vec3(-fr_sun.x, 0.4, -fr_sun.z)));
+}
+// The light arriving at a surface that faces n: the one sum everything in the land is lit by. sun is the share of the
+// direct light it takes (its angle, its shadow), open the share of the sky it sees.
+vec3 lightOn(vec3 n, float sun, float open, SkyLight s) {
+  return fr_light.rgb * 2.4 * sun + mix(s.below, s.above, 0.5 + 0.5 * n.y) * 0.9 * open
+    + s.horizon * 0.45 * max(dot(n, s.horizonDir), 0.0);
+}
+// A rough solid surface (ground, rock): its slope variance, how sheltered it is, and the light its shadow lets past.
+vec3 shade(vec3 albedo, vec3 n, vec3 v, float variance, float cavity, float past) {
+  float sun = lit(n, fr_sun.xyz, v, variance) * past;
+  return albedo * lightOn(n, sun, 0.75 + 0.35 * cavity, skyLight()) * (0.85 + 0.25 * cavity);
 }
 // haze.glsl: Koschmieder's law over the air's path, the air's colour toward a bearing the clear sky's own at the
 // horizon
@@ -222,7 +237,7 @@ void main() {
 });
 
 /**
- * The store's derived texture: per node the slope in the polar basis (central differences)
+ * The store's derived texture: per node the slope in the polar basis (central differences), the height
  * and Terrain's cavity (shade.ts: the height over the mean of a ring of 6 texels, over 0.6 of the radius).
  */
 export const shade = () => ({
@@ -243,7 +258,9 @@ void main() {
   float sum = 0.0;
   for (int k = 0; k < 8; k++) { float a = float(k) * 0.785398; sum += hAt(p + rr * vec2(cos(a), sin(a))); }
   float cav = clamp((storeNode(i, j) - sum / 8.0) / (rr * 0.6), -1.0, 1.0);
-  o = vec4(hu / (r + R0), ht / max(r, 0.2 * R0), cav, 0.0);
+  // the height too, over the eye's ground: the shadow map's taps read it filtered, and a half float holds it to a
+  // thousandth of itself
+  o = vec4(hu / (r + R0), ht / max(r, 0.2 * R0), cav, storeNode(i, j) - fr_origin.z);
 }`,
 });
 
@@ -357,7 +374,7 @@ void main() {
 });
 export const ground = (l: Lowered, meadow: string) => ({
   vs: groundVs(l),
-  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${WIND}${WATER}${meadow}
+  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${SHADOW}${WIND}${WATER}${meadow}
 in vec2 vP; in float vH; out vec4 o;
 uniform highp sampler2D uG0, uG1, uG2, uG3;   // the ground's fixed work for this view (groundCache): a texel a pixel
 uniform highp sampler2D uVolC, uVolD;   // the half-size volume (groundVolume): colour, and the depth it has (0: none)
@@ -380,6 +397,7 @@ void main() {
   vec3 gn = vec3(g1.z, sqrt(max(0.0, 1.0 - g1.z * g1.z - g1.w * g1.w)), g1.w);
   vec3 alb = g2.rgb;
   float mc = g2.a;
+  vec2 shadow = shadowAt(vP);
   float clumpK = 1.0;
   vec4 vol = vec4(0.0, 0.0, 0.0, 1.0);
   float dd = abs(dFdx(dist)) + abs(dFdy(dist));   // (outside any branch: the upsample's tolerance)
@@ -406,13 +424,13 @@ void main() {
       // (a pixel none of whose samples is at its depth marches its own volume)
       if (wsum > 0.01) { vol = sum / wsum; done = true; }
     }
-    if (!done) vol = meadowVolume(vP, normalize(to), gn, f, clumpK);
+    if (!done) vol = meadowVolume(vP, normalize(to), gn, f, shadow, clumpK);
   }
   vec3 vv = normalize(-to);
-  vec3 col = shade(alb, n, vv, g3.x, g3.y);
-  // the canopy: slopes away from the sun clearly darker, and a small glow where the sun is behind the grass
-  col *= mix(1.0, 0.4 + 1.3 * smoothstep(-0.35, 0.6, dot(n, fr_sun.xyz)), 0.85 * mc);
-  col += alb * fr_light.rgb * 0.5 * pow(max(dot(-vv, fr_sun.xyz), 0.0), 3.0) * mc;
+  float past = lightPast(shadow, 0.0);
+  vec3 col = shade(alb, n, vv, g3.x, g3.y, past);
+  // a small glow where the sun is behind the grass
+  col += alb * fr_light.rgb * 0.5 * pow(max(dot(-vv, fr_sun.xyz), 0.0), 3.0) * mc * past;
   // the lit blades over the lit earth beneath them; the haze comes once, below
   col = mix(col, (vol.rgb + vol.a * col) * clumpK, mc);
   // the one water surface: the sea at the sea's level, a river at its level in the bed (the water's store:
@@ -433,9 +451,8 @@ void main() {
     // the water's matter: the river's, or the sea's
     vec3 wcol = inRiver ? vec3(K(rm), K(rm + 1), K(rm + 2)) : fr_sea.yzw;
     float wrough = inRiver ? K(rm + 3) : fr_seaFeel.x; float wtrans = inRiver ? K(rm + 4) : fr_seaFeel.y;
-    vec3 wsky = texelFetch(uAmb, ivec2(0, 0), 0).rgb;
-    vec3 body = pow(wcol, vec3(2.2)) * (fr_light.rgb * 0.6 * max(fr_sun.y, 0.0) + wsky * 0.9);
-    col = waterShade(rdv, xzw, depth, wfx, wfy, fpw, wflow, body, col, wtrans, wrough);
+    col = waterShade(rdv, xzw, depth, wfx, wfy, fpw, wflow, pow(wcol, vec3(2.2)), col, wtrans, wrough,
+      lightPast(shadowAt(xzw), inRiver ? lv - h0 : 0.0));
     // the haze is the surface's, not the ground's under it
     to = rdv * tHit;
   }
@@ -450,7 +467,7 @@ void main() {
  * weighted by that distance. */
 export const groundVolume = (l: Lowered, meadow: string) => ({
   vs: groundVs(l),
-  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${WIND}${WATER}${meadow}
+  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${SHADOW}${WIND}${WATER}${meadow}
 in vec2 vP; in float vH;
 uniform highp sampler2D uG1, uG2, uG3;
 layout(location = 0) out vec4 oC; layout(location = 1) out vec4 oD;
@@ -474,7 +491,7 @@ void main() {
     float f = max(dist * fr_view.x, 0.003);
     vec3 gn = vec3(g1.z, sqrt(max(0.0, 1.0 - g1.z * g1.z - g1.w * g1.w)), g1.w);
     float clumpK = 1.0;
-    vec4 vol = meadowVolume(vP, normalize(to), gn, f, clumpK);
+    vec4 vol = meadowVolume(vP, normalize(to), gn, f, shadowAt(vP), clumpK);
     oC = vec4(vol.rgb * clumpK, vol.a * clumpK); oD = vec4(dist, 0.0, 0.0, 1.0);
   }
 }`,

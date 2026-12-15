@@ -4,7 +4,7 @@
 // The bands: the swell and the wind's waves (analytic, directional); the ripples, two layers carried by the flow whose weights' squares sum to 1 (a low-frequency offset of their ages keeps places
 // from pulsing together); foam where the flow is fast; the sun's glints from the bands' own slope; the sea's reflection of the sky (the cube, read at the mip the dropped roughness spreads).
 // Round 7's simulated tiles plug in at `waterBand` (a band that only adds: slope += resolved(2 dx, fp) grad h, its dropped share to roughness).
-// Needs the frame block, LAND (uAmb, uCube, weathered) and, for the caller, nothing else: it reads no field.
+// Needs the frame block, LAND (uCube, skyLight, lightOn, weathered) and, for the caller, nothing else: it reads no field.
 import { HASH, RESOLVED } from './hash.ts';
 
 /** The eight analytic waves' angular speeds (rad/s) and phases (rad); the GLSL reads their phase through the frame block (waveRows), never omega times a large t. */
@@ -145,8 +145,10 @@ const float MIRROR_SLOPE = 0.4; // the share of the surface's slope that bends t
 const mat2 WR1 = mat2(0.8, -0.6, 0.6, 0.8), WR2 = mat2(0.28, -0.96, 0.96, 0.28);
 
 /** The water's colour (linear, before the haze): rd the view's ray (unit, from the eye), xz the place on the water's plane, depth how far the bed is below it, fx and fy the pixel's steps on
- * the plane, fp its footprint (metres), flow the current there, body the water's own colour (linear, lit), bed what the water shows of the ground, wtrans the share of the body that is the bed, wrough the matter's roughness. */
-vec3 waterShade(vec3 rd, vec2 xz, float depth, vec2 fx, vec2 fy, float fp, vec2 flow, vec3 body, vec3 bed, float wtrans, float wrough) {
+ * the plane, fp its footprint (metres), flow the current there, albedo the water's own colour (linear), bed what the water shows of the ground, wtrans the share of the body that is the bed, wrough the matter's roughness,
+ * past the share of the direct light the land's shadows let reach the surface. */
+vec3 waterShade(vec3 rd, vec2 xz, float depth, vec2 fx, vec2 fy, float fp, vec2 flow, vec3 albedo,
+  vec3 bed, float wtrans, float wrough, float past) {
   vec3 v = -rd;
   float t = uT;
   vec2 wdir = WIND_DIR, wperp = vec2(-wdir.y, wdir.x);
@@ -172,13 +174,15 @@ vec3 waterShade(vec3 rd, vec2 xz, float depth, vec2 fx, vec2 fy, float fp, vec2 
     const float S0 = 1.0 / 18000.0;
     float ss = S0 + angSd * angSd;
     float core = clamp(2.2 * (S0 / ss) * exp(-ang * ang / (2.0 * ss)), 0.0, 1.0);
-    mir += fr_light.rgb * (core * 1.2 + exp(-ang * 4.0) * 0.05);
+    mir += past * fr_light.rgb * (core * 1.2 + exp(-ang * 4.0) * 0.05);
   }
   float cosT = clamp(dot(v, normalize(vec3(-0.15 * slope.x, 1.0, -0.15 * slope.y))), 0.0, 1.0);
   float f1 = 1.0 - cosT;
   float fres = 0.06 + (0.94 - 0.3 * clamp(3.0 * angSd, 0.0, 1.0)) * sqrt(f1) * (0.5 + 0.5 * f1);
-  vec3 skyAmb = texelFetch(uAmb, ivec2(0, 0), 0).rgb;
-  vec3 eSun = fr_light.rgb * 2.4 * max(fr_sun.y, 0.0) * 0.7;
+  const vec3 UP = vec3(0.0, 1.0, 0.0);
+  SkyLight sky = skyLight();
+  float down = max(fr_sun.y, 0.0) * past;
+  vec3 body = albedo * lightOn(UP, 0.25 * down, 1.0, sky);   // a quarter of the sun's light scatters back out of the water
   vec3 under = mix(body, bed * exp(-depth * 0.2), wtrans);   // the water's transmission: the share of its body that is the bed showing, dimmed by depth
   vec3 lin = mix(under, mir, fres);
   // foam: where the flow is fast (the rapids, the plume's root); its cover c is the share of the surface white, the lace a noise cut at that cover, drawn as far as the footprint resolves its 0.3 m;
@@ -187,7 +191,7 @@ vec3 waterShade(vec3 rd, vec2 xz, float depth, vec2 fx, vec2 fy, float fp, vec2 
   if (c > 0.0) {
     float lace = wvN(WR1 * xz * 3.3 + flow * t * -0.5, S_FOAM_A) * 0.65 + wvN(WR2 * xz * 9.0 + flow * t * -0.5, S_FOAM_B) * 0.35;
     float shown = smoothstep(1.0 - c - 0.12, 1.0 - c + 0.12, lace);
-    lin = mix(lin, vec3(0.8) * (eSun * 0.5 + skyAmb * 0.9), mix(c, shown, resolved(0.3, fp)) * 0.8);
+    lin = mix(lin, 0.8 * lightOn(UP, 0.35 * down, 1.0, sky), mix(c, shown, resolved(0.3, fp)) * 0.8);
   }
   return lin;
 }

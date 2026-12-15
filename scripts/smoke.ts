@@ -460,8 +460,8 @@ async function smokePage(name: string): Promise<Result> {
     // a rock placed on the CPU must not float over the GPU's ground)
     const r = (await evaluate('JSON.stringify(window.__landfall.probe())').catch((e) =>
       fail(`the field probe: ${e}`),
-    )) as string;
-    const p = JSON.parse(r) as { n: number; maxDiff: number; worst: string } | null;
+    )) as string | undefined;
+    const p = JSON.parse(r ?? 'null') as { n: number; maxDiff: number; worst: string } | null;
     if (!p) fail('the field probe returned nothing');
     else if (!(p.maxDiff < 0.01)) fail(`the CPU and GPU fields differ by ${p.maxDiff} m ${p.worst}`);
   }
