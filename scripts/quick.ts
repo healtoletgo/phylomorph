@@ -14,7 +14,7 @@ const npm = (name: string) => `nice -n 8 npm run --silent ${name}`;
 const steps: Step[] = [
   { name: 'typecheck', cmd: npm('typecheck') },
   { name: 'lint', cmd: npm('lint') },
-  { name: 'test', cmd: 'node --test "tests/landfall*.test.ts"' },
+  { name: 'test', cmd: npm('test') },
 ];
 steps.unshift({
   name: 'smoke',

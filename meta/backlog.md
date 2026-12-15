@@ -27,7 +27,7 @@ Sizes are S (an hour), M (a session) and L (several). The old Land study's backl
 3. [ ] **The grass rewrite.** Dead blades are dropped when a pool block is made, and the volume comes from the same population as the blades, with water's resolved-band-to-roughness model as the pattern. `THIN_GAIN`, `VOL_K` and the separate tile go. Measure the alive share and the parallax first. [R1-2] L.
 
 - [ ] **The zoom sweep holds the clock but not the clouds:** at 7.3 m/s the clouds sit elsewhere at its held time and the meadow reads 11% darker (the sky's light; the grass is unchanged, measured with the clouds at 3 m/s). Hold the weather too. S.
-- [ ] **The full check is red on the abandoned demos only:** terrain-language (2 tests), terrain-same and ink-light fail, and did before today. Decide: drop their checks from `npm run check`, or delete those demos. [Shawn]
+- [x] **The full check is Landfall's only** (Shawn: keep the demos, drop their checks). `npm run check` passes in 13 s; the demos' checks run by hand (`npm run test:demos`: 2 old Terrain failures).
 
 ## 2. Wrong today: quick fixes (mostly S, no change to the look unless noted)
 - [ ] **Errors** [E]: ship-worktree.sh hides failures of format, build and push (`|| true`, `>/dev/null`; a push refused by the gate reads as "main moved"). An invalid `pan`, `tilt` or `fov` in the address silently becomes 0 or 40 (main.ts:1051). The restore of the last good world is unguarded (main.ts:177). A failed read becomes calm water (tiles.ts:241). `void checkNewer()` has no catch. Fetches have no timeout. The sky's compile poll never ends after a lost context.
