@@ -1,6 +1,6 @@
 // The light of the sky's state: the sun's (or moon's) direction and colour, from the same resolved state the sky draws (skystate.ts),
 // weather included (cloud, rain, snow and wind dim it, as they dim the sky's own sun). The ambient light (sky, ground, horizon) is the sky's own (sky.ts).
-import { celestialLights } from './sky/lights.ts';
+import { celestialLights } from '../../landfall/sky/sky/lights.ts';
 import type { SkyState } from './skystate.ts';
 
 const RAD = Math.PI / 180;

@@ -1,7 +1,7 @@
 // When and where: a day (ISO 'YYYY-MM-DD', years from -10000 to 10000 and beyond), the hour (local mean solar time at longitude 0, taken as UT) and a latitude
 // give the sun, the moon and the stars' turn, all from one sidereal time, so they always agree. The sun and the moon are the sky library's Meeus
 // series (sky/ephemeris.ts), their ecliptic longitudes taken to the equator of the date; the stars are J2000 and precessed to the date.
-import { lunarEclipse, lunarEcliptic, obliquityOfDate, solarEcliptic } from './sky/ephemeris.ts';
+import { lunarEclipse, lunarEcliptic, obliquityOfDate, solarEcliptic } from '../../landfall/sky/sky/ephemeris.ts';
 
 const RAD = Math.PI / 180;
 const DAY = 86400000;

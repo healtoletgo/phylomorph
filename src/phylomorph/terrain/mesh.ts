@@ -1,6 +1,8 @@
 // The land's mesh: log-polar rings round the eye out to a fixed radius, the angular density halving in bands as the rings widen.
 // Nothing is stored per vertex: the vertex shader places each from its index and reads its height from the level stack.
 
+import { basics, noise, stars } from '../../landfall/sky/sky/shader.ts';
+import { SHADOW_UNIT } from '../../landfall/sky/sky/shadow.ts';
 import { MAX_PX_ANGLE } from './config.ts';
 import footprint from './footprint.glsl';
 import { FRAME_GLSL, type Frame, frameBlock, R_MAX } from './frame.ts';
@@ -17,8 +19,6 @@ import resolved from './resolved.glsl';
 import { createRocks, type Rock } from './rocks.ts';
 import { FAR_FROM, shadeRes } from './shade.ts';
 import { createSim, type Sim, topOf, type WaterSources } from './sim.ts';
-import { basics, noise, stars } from './sky/shader.ts';
-import { SHADOW_UNIT } from './sky/shadow.ts';
 import waterFrag from './water.frag.glsl';
 import waves from './waves.glsl';
 import wind from './wind.glsl';

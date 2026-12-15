@@ -1,4 +1,4 @@
-// Vendored from Terrain's sky/ephemeris.ts (Terrain's sky, ported unchanged so Landfall owns its sky; Terrain's own copy stays Terrain's).
+// Vendored from Terrain's sky/ephemeris.ts (Terrain's sky, ported unchanged so Landfall owns its sky; since 2026-12-15 the only copy: Terrain's pages import it).
 // sun, moon, phase and eclipse from the date and the place (Meeus).
 // From takustaqu/atmosphere (MIT, see LICENSE): the model verbatim, only moved into a module. Left untyped on purpose (it is the library's own arithmetic).
 // @ts-nocheck

@@ -3,13 +3,14 @@
 // One small cube (CUBE_PX a face, mipped) is redrawn by the library from the sky's state (skystate.ts), all six faces, only when the state has moved (its dirty flag); a second cube is drawn of the same sky without its clouds (the air's colour: smooth round the horizon, never a cloud's shape); a float texture (sky, ground, horizon light, the clear horizon's light, then the clear air's colour at AIR_N bearings; linear) is made from their mips on the GPU then. The land reads those, and the cube by bearing (haze, reflection).
 // State: the sky leaves its program, buffers and flags set; `draw` sets ours it needs before (no VAO, depth/blend/cull/scissor off) and
 // restores the few things it changes that other passes read without setting (UNPACK_ALIGNMENT at construction); every later pass of ours sets its own state in full.
+
+import { CUBE_FACE_CAMERAS } from '../../landfall/sky/sky/camera.ts';
+import { createSkyRenderer } from '../../landfall/sky/sky/renderer.ts';
+import { createCloudShadow } from '../../landfall/sky/sky/shadow.ts';
 import { locations, made, program } from './gl.ts';
 import { R_EARTH } from './math.ts';
 import { createMoon } from './moon.ts';
 import { complete } from './problems.ts';
-import { CUBE_FACE_CAMERAS } from './sky/camera.ts';
-import { createSkyRenderer } from './sky/renderer.ts';
-import { createCloudShadow } from './sky/shadow.ts';
 import { createSkyState, type SkyConfig, type SkyState } from './skystate.ts';
 import { createStars } from './stars.ts';
 

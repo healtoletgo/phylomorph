@@ -1,5 +1,7 @@
 // The sheet: a top page (Sky and Land as rows that open their lists, with an arrow to their details; Messages; About) and a detail page.
 // Desktop: a closable column on the right. Phone: a bottom sheet with closed, half and full detents, the scene framed above it.
+
+import { DEFAULT_MOON_MAGNIFICATION, DEFAULT_SUN_MAGNIFICATION } from '../../landfall/sky/sky/celestial.ts';
 import { type Config, toConfig } from './config.ts';
 import { createLand } from './landrows.ts';
 import { LANDS, presetOf } from './lands.ts';
@@ -8,7 +10,6 @@ import { notice } from './notice.ts';
 import { openPresets, presetRow } from './picker.ts';
 import { type Entry, note } from './problems.ts';
 import { block, createShell, link, para } from './shell.ts';
-import { DEFAULT_MOON_MAGNIFICATION, DEFAULT_SUN_MAGNIFICATION } from './sky/celestial.ts';
 import type { SkyConfig } from './skystate.ts';
 import {
   CELESTIAL_DEFAULT,

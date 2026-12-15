@@ -1,4 +1,4 @@
-// Vendored from Terrain's when.ts (Terrain's sky, ported unchanged so Landfall owns its sky; Terrain's own copy stays Terrain's).
+// Vendored from Terrain's when.ts (Terrain's sky, ported unchanged so Landfall owns its sky; since 2026-12-15 the only copy: Terrain's pages import it).
 // When and where: a day (ISO 'YYYY-MM-DD', years from -10000 to 10000 and beyond), the hour (local mean solar time at longitude 0, taken as UT) and a latitude
 // give the sun, the moon and the stars' turn, all from one sidereal time, so they always agree. The sun and the moon are the sky library's Meeus
 // series (sky/ephemeris.ts), their ecliptic longitudes taken to the equator of the date; the stars are J2000 and precessed to the date.

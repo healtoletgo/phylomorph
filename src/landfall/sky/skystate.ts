@@ -1,4 +1,4 @@
-// Vendored from Terrain's skystate.ts (Terrain's sky, ported unchanged so Landfall owns its sky; Terrain's own copy stays Terrain's).
+// Vendored from Terrain's skystate.ts (Terrain's sky, ported unchanged so Landfall owns its sky; since 2026-12-15 the only copy: Terrain's pages import it).
 // The sky's one state, in our words and units.
 // Resolved ONCE when the config's sky or time changes (`set`), and there at once (a slider moves the sky as it moves); `step` drifts the
 // clouds by the frame's clock. The sun's light (sun.ts) and the sky's drawing (sky.ts) both read `current`.

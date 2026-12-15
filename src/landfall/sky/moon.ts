@@ -1,4 +1,4 @@
-// Vendored from Terrain's moon.ts (Terrain's sky, ported unchanged so Landfall owns its sky; Terrain's own copy stays Terrain's).
+// Vendored from Terrain's moon.ts (Terrain's sky, ported unchanged so Landfall owns its sky; since 2026-12-15 the only copy: Terrain's pages import it).
 // The moon's disc, drawn crisp: at the canvas's own pixels, after the sky is laid down and the stars added, so it stays sharp however small the sky's target is.
 // The sky's pass keeps what is soft (the moon's light on the clouds, its halo and bloom) and writes into its target's alpha how much of the disc the sky lets through
 // at each pixel (cloud, haze, gloom); this pass multiplies by it, as the crisp stars do (stars.ts), so a cloud still hides it smoothly.

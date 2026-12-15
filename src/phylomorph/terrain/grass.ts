@@ -1,6 +1,8 @@
 // Grass blades near the eye, drawn after the land where the land says `material: 'grass'`: a grid of tufts round the eye (snapped to its cells so a blade stays where it grew),
 // each placed on the height stack, thinned by the grass's coverage, swayed by the weather's wind. Beyond its range the land itself is green (land.frag.glsl).
 // The knob (the governor's, `grass`, 0 to 1) is the field's reach and density; it eases between values.
+
+import { SHADOW_UNIT } from '../../landfall/sky/sky/shadow.ts';
 import { FRAME_GLSL, type Frame, frameBlock } from './frame.ts';
 import { locations, program } from './gl.ts';
 import frag from './grass.frag.glsl';
@@ -13,7 +15,6 @@ import { materialColours } from './materials.ts';
 import meadow from './meadow.glsl';
 import { note } from './problems.ts';
 import resolved from './resolved.glsl';
-import { SHADOW_UNIT } from './sky/shadow.ts';
 import wind from './wind.glsl';
 
 const NL = LEVELS.length;

@@ -1,4 +1,4 @@
-// Vendored from Terrain's sky/shader.ts (Terrain's sky, ported unchanged so Landfall owns its sky; Terrain's own copy stays Terrain's).
+// Vendored from Terrain's sky/shader.ts (Terrain's sky, ported unchanged so Landfall owns its sky; since 2026-12-15 the only copy: Terrain's pages import it).
 // The sky's shader, assembled: GLSL 300 es parts in the order the library's one shader had them (functions, then main's body), with the
 // constants the tables and the shader share, and the weather class's #defines (a tier absent from the sky is a constant 0).
 

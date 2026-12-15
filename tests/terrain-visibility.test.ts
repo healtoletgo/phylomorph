@@ -1,8 +1,8 @@
 // The visibility: kilometres above 0 or the word infinity; Koschmieder's extinction; rain and snow do not fog.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { hazeCurve } from '../src/landfall/sky/sky/weather.ts';
 import { toConfig } from '../src/phylomorph/terrain/config.ts';
-import { hazeCurve } from '../src/phylomorph/terrain/sky/weather.ts';
 import { extinctionOf, skyStateOf } from '../src/phylomorph/terrain/skystate.ts';
 import { airOf } from '../src/phylomorph/terrain/weather.ts';
 

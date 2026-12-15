@@ -3,14 +3,15 @@
 // clouds by the frame's clock. The sun's light (sun.ts) and the sky's drawing (sky.ts) both read `current`.
 // Units: hours of the day; elevation above the horizon in radians, bearing a compass bearing in degrees (north 0, east 90);
 // every amount 0..1 (rain and snow by the first terrain page's curve of mm/h, wind of m/s, haze of the visibility).
-import { wrapBy } from './math.ts';
+
 import {
   CELESTIAL_PRESETS as CELESTIAL,
   DEFAULT_MOON_MAGNIFICATION,
   DEFAULT_SUN_MAGNIFICATION,
   resolveCelestial,
-} from './sky/celestial.ts';
-import { resolveWeather, WEATHER_PRESETS as WEATHER } from './sky/weather.ts';
+} from '../../landfall/sky/sky/celestial.ts';
+import { resolveWeather, WEATHER_PRESETS as WEATHER } from '../../landfall/sky/sky/weather.ts';
+import { wrapBy } from './math.ts';
 import { DEFAULT_DATE, heaven } from './when.ts';
 
 /** how far one sees, as a config writes it: kilometres (a number above 0), or the word `infinity` (one sees forever: the air takes nothing) */
