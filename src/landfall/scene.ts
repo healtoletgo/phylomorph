@@ -1225,6 +1225,7 @@ export class Spine {
    * bigger one), so a turn or a zoom bakes only what it newly shows, and every frame's blades read their rows (the wind is the draw's). Before the frame's own pass: it draws into the table. */
   private listGrass(): void {
     const gl = this.gl;
+    const t00 = performance.now();
     const bake = this.bladeBakeProg;
     if (!bake || !this.grassProg || !this.meadow) return;
     const px = this.pxDetail();
@@ -1271,30 +1272,45 @@ export class Spine {
     }
     // the blocks: each instance's (ring, i, j, subcell) has one; the pool full, earlier listings' blocks are evicted, least recently asked first; when this listing's own blocks, split
     // among the earlier ones' gaps, still leave no room, all are dropped and this listing's made again (said once)
+    let deferred = 0;
     const place = (): { draws: GrassDraw[]; all: number[]; fresh: number[]; baked: number } | null => {
       this.bladePool.begin();
       const draws: GrassDraw[] = [];
       const all: number[] = [];
       const fresh: number[] = [];
       let baked = 0;
+      deferred = 0;
       for (const l of lists) {
         const at = all.length / CELL_FLOATS;
-        const n = l.ij.length / 4;
+        const cellsIn = l.ij.length / 4;
         const own: number[] = [];
-        for (let c = 0; c < n; c++) {
+        for (let c = 0; c < cellsIn; c++) {
           const i = l.ij[4 * c] as number;
           const j = l.ij[4 * c + 1] as number;
           const sub = l.ij[4 * c + 2] as number;
           const sine = l.ij[4 * c + 3] as number;
-          const blk = this.bladePool.block(blockKey(l.k, i, j, sub), l.slots);
+          const bkey = blockKey(l.k, i, j, sub);
+          const blk = this.bladePool.block(bkey, l.slots);
           if (!blk) return null;
+          if (blk.fresh && baked > 0 && baked + blk.size > BAKE_ROWS_PER_FRAME) {
+            // over this frame's budget: not baked, not drawn (the volume stands in); the next frame lists the view again
+            this.bladePool.discard(bkey);
+            deferred++;
+            continue;
+          }
           all.push(i, j, sub, sine, blk.base);
           if (blk.fresh) {
             own.push(i, j, sub, sine, blk.base);
             baked += blk.size;
           }
         }
-        draws.push({ ...l, at, n, bakeAt: fresh.length / CELL_FLOATS, bakeN: own.length / CELL_FLOATS });
+        draws.push({
+          ...l,
+          at,
+          n: all.length / CELL_FLOATS - at,
+          bakeAt: fresh.length / CELL_FLOATS,
+          bakeN: own.length / CELL_FLOATS,
+        });
         for (const v of own) fresh.push(v);
       }
       return { draws, all, fresh, baked };
@@ -1326,6 +1342,7 @@ export class Spine {
     this.grassDraws = draws;
     this.grassCellCount = drawn / CELL_FLOATS;
     this.grassBaked = placed.baked;
+    if (deferred > 0) this.grassKey = ''; // rows are still to bake: list again next frame (from the then view: an old view's remainder is never kept)
     this.grassWedge = w
       ? [Math.sin(0.5 * (w[0] + w[1])), -Math.cos(0.5 * (w[0] + w[1])), 0.5 * (w[1] - w[0])]
       : [0, 0, 4];
@@ -1366,7 +1383,24 @@ export class Spine {
     }
     gl.bindVertexArray(null);
     this.last = 'drawing the frame';
+    this.noteBake(placed.baked, deferred, performance.now() - t00);
   }
+  /** the once-a-view line: rows baked, frames taken, the worst frame's CPU time */
+  private noteBake(baked: number, deferred: number, ms: number): void {
+    if (baked > 0 || this.bakeStat.frames > 0) {
+      this.bakeStat.rows += baked;
+      this.bakeStat.frames++;
+      this.bakeStat.worst = Math.max(this.bakeStat.worst, ms);
+      if (deferred === 0) {
+        const b = this.bakeStat;
+        note(
+          `blade rows: ${b.rows} baked over ${b.frames} frames, worst frame ${b.worst.toFixed(1)} ms (CPU side of the listing and bake calls)`,
+        );
+        this.bakeStat = { rows: 0, frames: 0, worst: 0 };
+      }
+    }
+  }
+  private bakeStat = { rows: 0, frames: 0, worst: 0 };
   /** the cells' attributes from the instance at in the buffer: aCell (the cell, the subcell, the sine) and aBase (its block's first row) */
   private pointAtCells(at: number): void {
     const gl = this.gl;
@@ -1420,6 +1454,9 @@ export class Spine {
     return `${MESH_ROWS} x ${MESH_COLS}`;
   }
 }
+
+/** rows of the blade table baked in one frame: ~65k is under ~8 ms on the phone's measure (129 ms for 1.3M rows), so a view's rows arrive over frames, nearest first */
+const BAKE_ROWS_PER_FRAME = 65536;
 
 /** a subcell's name in the pool: its ring, the cell's world index and the subcell (the indices within 2^18 of zero, the subcell under 256, fewer than 16 rings) */
 const blockKey = (k: number, i: number, j: number, sub: number): number => {

@@ -65,6 +65,13 @@ export class BladePool {
     this.blocks.set(key, { base, size: slots, asked: this.listing });
     return { base, size: slots, fresh: true };
   }
+  /** give back a block just made fresh and not baked, so a later listing makes it again */
+  discard(key: number): void {
+    const b = this.blocks.get(key);
+    if (!b) return;
+    this.blocks.delete(key);
+    this.release(b.base, b.size);
+  }
   /** forget every block (the place changed, the footprint changed, or the pool is full of this listing's own) */
   reset(): void {
     this.free.clear();
