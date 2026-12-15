@@ -1083,14 +1083,14 @@ function boot(): void {
     licence: [
       para(
         'Phylomorph is offered under the ',
-        link('Peer Production License', 'https://github.com/healtoletgo/phylomorph/blob/main/LICENSE'),
+        link('Peer Production License', 'https://raw.githubusercontent.com/healtoletgo/phylomorph/main/LICENSE'),
         '.',
       ),
       para(
         'Grass blades after SimonDev’s ',
         link('Quick_Grass', 'https://github.com/simondevyoutube/Quick_Grass'),
         ' (',
-        link('MIT', 'https://github.com/simondevyoutube/Quick_Grass/blob/main/LICENSE'),
+        link('MIT', 'https://raw.githubusercontent.com/simondevyoutube/Quick_Grass/main/LICENSE'),
         ').',
       ),
     ],
