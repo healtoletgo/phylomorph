@@ -169,8 +169,9 @@ vec4 meadowVolume(vec2 P, vec3 rdv, vec3 gn, float f, out float clumpK) {
   float jcell = exp2(floor(log2(max(0.004 * Q, 0.5 * f))));
   float jit = rand01(streamSalt(MEADOW_NO, S_MEADOW_JITTER), ivec3(ivec2(floor((P + slope * Hs) / jcell)), 0));
   vec3 eyeDir = normalize(vec3(-rdv.x, 0.0, -rdv.z) + vec3(1e-4, 0.0, 0.0));   // toward the eye along the ground: an upright blade turns its face to the view
-  // the steps: 12, 8 and 5 by the pixel's size in the grown canopy, the count itself continuous (a float, the last step cut by the jitter), so no line where the count changes
-  float nf = mix(mix(12.0, 8.0, smoothstep(0.007, 0.014, fs)), 5.0, smoothstep(0.04, 0.09, fs));
+  // the steps: as many as the canopy's parallax has pixels. The ray's run from the canopy's top to its base is |slope| Hs metres along the ground, a pixel across the view f metres, so the top and base of
+  // the canopy separate on screen by |slope| Hs / f pixels, and a step a pixel apart (never fewer than VOL_UNDER_STEPS, never more than 12) shows no gap. The count is a float, the last step cut by the jitter
+  float nf = clamp(length(slope) * Hs / max(f, 1e-5), VOL_UNDER_STEPS, 12.0);
   nf = mix(nf, VOL_UNDER_STEPS, smoothstep(FAR_D0, 2.0 * FAR_D0, dE));   // past the blades' first 30 m the geometry blades stand over it everywhere: it shows only between them, so a few steps do
   int n = int(ceil(nf));
   float ds = length(slope) * Hs / nf;
