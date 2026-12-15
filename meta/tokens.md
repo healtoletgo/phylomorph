@@ -321,3 +321,4 @@
 | 2026-12-15 | builder | Landfall one hash with 31 named streams (hash.ts), one resolved(), WORLD_NUMBER, time wrapped on the CPU | 147,241 | 48 calls |
 | 2026-12-15 | builder | Landfall grass rewrite step 1: the volume from the same population (1 - kept), THIN_GAIN and VOL_K deleted, HIDE fitted | 68,965 | 19 calls |
 | 2026-12-15 | builder | Landfall grass: HIDE derived from density, height and elevation; pool alive share measured (100%); volume steps by parallax | 83,739 | 31 calls |
+| 2026-12-15 | builder | Landfall tilt-6 meadow colour: cause looked for, not fixed (the clamp in hidden() binds past ~65 m; reverted) | 51,021 | 10 calls |
