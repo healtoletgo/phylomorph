@@ -74,6 +74,13 @@ import { createSky } from './sky/sky.ts';
 import { lightAt } from './sky/sun.ts';
 import { airOf } from './sky/weather.ts';
 import {
+  GP_ANGLES_DEG,
+  GP_LAYERS,
+  GP_S0,
+  GP_SCALES,
+  GP_SIZE,
+  GROUND_LAYER,
+  groundPictureProgram,
   PIC_H,
   PIC_LAYERS,
   PIC_W,
@@ -82,6 +89,7 @@ import {
   placeProgram,
   RING_MAX,
   rings,
+  STRIP_OVERLAP,
   stripCount,
   stripProgram,
 } from './strips.ts';
@@ -159,7 +167,7 @@ export class Spine {
   // a program the scene still holds (to draw with) is never deleted, however old; a deleted one forgets its uniform locations
   readonly programs = new Cache<Prog>(
     'programs',
-    20,
+    32,
     (p) => {
       this.uniformAt.delete(p.program);
       p.gl.deleteProgram(p.program);
@@ -173,6 +181,8 @@ export class Spine {
         this.bladeBakeProg,
         this.grassProg,
         this.rockProg,
+        this.stripProg,
+        this.placeProg,
       ].includes(p),
   );
   readonly bakes: Cache<WebGLTexture>;
@@ -330,8 +340,8 @@ export class Spine {
   /** parts of the frame left out, to time what each costs (the benchmark's stages): the geometry blades, the rocks, the meadow's volume */
   off = new Set<FramePart>();
   /** the study: the undergrowth drawn as pictures (strips.ts) in place of the marched volume (a switch of its own: leaveOut([]) must not turn it on) */
-  pictures = false;
-  private counting = false;
+  pictures = false as boolean;
+  private counting = false as boolean;
   private stripProg: Prog | undefined;
   private placeProg: Prog | undefined;
   fov = (60 * Math.PI) / 180; // vertical, radians
@@ -641,7 +651,7 @@ export class Spine {
       return program(this.gl, 'strip placement', s.vs, s.fs);
     });
     this.groundProg = this.programs.get(`ground:${l.shape}`, () => {
-      const s = shaders.ground(l);
+      const s = shaders.ground(l, MEADOW_BEND + MEADOW + BLADE_LIGHT + STRIP_OVERLAP + GROUND_LAYER);
       return program(this.gl, 'ground', s.vs, s.fs);
     });
     this.bladeBakeProg = this.where
@@ -917,6 +927,7 @@ export class Spine {
       );
       this.ensureBladeTiles();
       this.ensurePictures();
+      this.ensureGroundPictures();
     } else {
       if (!this.noMeadow) {
         const gl = this.gl;
@@ -932,6 +943,7 @@ export class Spine {
       }
       this.textures.set('uMeadow', this.noMeadow);
       this.textures.set('uTiles', this.noTiles());
+      this.textures.set('uGP', this.noTiles());
     }
   }
   /** The tiles of a world with no meadow: one empty texel (the ground never reads it). */
@@ -1108,7 +1120,11 @@ export class Spine {
     f.set('camF', [...fwd, 0]);
     this.basis = { fwd, right, up };
     f.set('stand', [this.standAt[0], this.standAt[1], this.meadow?.height[0] ?? 0, this.meadow?.height[1] ?? 0]);
-    f.set('meadow', [this.meadow?.number ?? 0, this.off.has('volume') || this.pictures ? 1 : 0]);
+    f.set('meadow', [
+      this.meadow?.number ?? 0,
+      this.off.has('volume') || this.pictures ? 1 : 0,
+      this.pictures && !this.off.has('volume') ? 1 : 0,
+    ]);
     const w = this.look;
     const base = this.lowered?.constants.length ?? 0;
     f.set('matter', [base, this.riverAt < 0 ? -1 : base + this.riverAt]);
@@ -1376,6 +1392,63 @@ export class Spine {
     });
     this.textures.set('uPics', tex);
   }
+  /** The ground layer's pictures (strips.ts): the meadow from above at GP_SCALES scales and GP_ANGLES_DEG angles, baked once per meadow. */
+  private ensureGroundPictures(): void {
+    const m = this.meadow;
+    if (!m) return;
+    const gl = this.gl;
+    const tex = this.bakes.get(`groundpictures:${m.number}|${m.height[0]}|${m.height[1]}`, () => {
+      const p = this.programs.get('groundpictures', () => {
+        const sh = groundPictureProgram();
+        return program(gl, 'ground pictures', sh.vs, sh.fs);
+      });
+      const t0 = performance.now();
+      this.last = 'baking the ground layer pictures';
+      this.writeFrame();
+      const tx = gl.createTexture();
+      if (!tx) throw new Error('ground pictures: could not create the texture');
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, tx);
+      gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.log2(GP_SIZE) + 1, gl.RGBA8, GP_SIZE, GP_SIZE, GP_LAYERS);
+      gpuHold('bakes', tx, texBytes('RGBA8', GP_SIZE, GP_SIZE, GP_LAYERS, true));
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.REPEAT);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
+      try {
+        gl.viewport(0, 0, GP_SIZE, GP_SIZE);
+        gl.disable(gl.DEPTH_TEST);
+        gl.disable(gl.BLEND);
+        this.textures.use(p);
+        for (let si = 0; si < GP_SCALES; si++)
+          for (const [ai, deg] of GP_ANGLES_DEG.entries()) {
+            gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, tx, 0, si * GP_ANGLES_DEG.length + ai);
+            checkFramebuffer(gl, 'ground layer pictures');
+            gl.uniform1f(this.loc(p, 'uScale'), GP_S0 * 4 ** si);
+            gl.uniform1f(this.loc(p, 'uElev'), (deg * Math.PI) / 180);
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+          }
+        gl.finish();
+        checkError(gl, 'ground layer pictures');
+      } finally {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      }
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, tx);
+      gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
+      if (aniso)
+        gl.texParameterf(
+          gl.TEXTURE_2D_ARRAY,
+          aniso.TEXTURE_MAX_ANISOTROPY_EXT,
+          Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) as number),
+        );
+      checkError(gl, 'ground layer picture mips');
+      info(`baked ground layer pictures: ${(performance.now() - t0).toFixed(0)} ms`);
+      return tx;
+    });
+    this.textures.set('uGP', tex);
+  }
   /** The study's count: after a frame, the strips drawn again over a cleared colour buffer, each fragment adding 1/255 to red: the layers blended per pixel that has any (mean, worst, pixels). */
   countLayers(): { mean: number; worst: number; pixels: number } {
     const gl = this.gl;
@@ -1403,7 +1476,7 @@ export class Spine {
       sum += c;
       if (c > worst) worst = c;
     }
-    return { mean: pixels ? sum / pixels : 0, worst, pixels };
+    return { mean: pixels > 0 ? sum / pixels : 0, worst, pixels };
   }
   /** Where every strip stands, the ground under it, its cover and its dropped share: worked out once for the place (the eye is fixed), kept as a texture of four texels a strip. */
   private ensurePlacement(): WebGLTexture {

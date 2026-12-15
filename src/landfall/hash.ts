@@ -58,6 +58,9 @@ export const STREAM = {
   TILE_KICK: 31, // the simulated tiles' stir
   TUFT_PLACE: 33, // which quarter of its subcell, then which sixteenth, each tuft in turn stands in
   STRIP: 34, // a strip of the undergrowth's pictures: its place round its ring, its picture and offset
+  GROUND_CELL: 35, // a cell of the ground layer's pictures: its offset in the picture
+  GROUND_WOBBLE_X: 36, // the wobble of that cell's border
+  GROUND_WOBBLE_Y: 37,
   TILE_CELL: 32, // a tile cell's turn and offset (9 and 10 were these, apart)
 } as const;
 export type StreamName = keyof typeof STREAM;
