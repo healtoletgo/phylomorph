@@ -5,6 +5,7 @@ import { FIELD_PRELUDE, type Lowered } from './field.ts';
 import { FRAME_GLSL } from './gl.ts';
 import { MESH_COLS, STRIDE } from './grid.ts';
 import { WATER } from './water.ts';
+import { WIND } from './wind.ts';
 
 /**
  * A rock's constants in the constants texture: x, z, height, width, its number's offsets in the noise and its turn,
@@ -264,7 +265,7 @@ void main() {
 }`;
 export const groundCache = (l: Lowered, meadow: string) => ({
   vs: groundVs(l),
-  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${WATER}${MATTER}${l.glsl}${HEIGHT}${meadow}
+  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${WIND}${WATER}${MATTER}${l.glsl}${HEIGHT}${meadow}
 uniform highp sampler2D uWater;
 uniform sampler2D uMeadow;     // the share of the ground that is meadow (the meadow's cover store)
 // the rocks too small to draw: area density by size class (width under 25 cm, 80 cm, 2.5 m),
@@ -339,7 +340,7 @@ void main() {
 });
 export const ground = (l: Lowered, meadow: string) => ({
   vs: groundVs(l),
-  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${WATER}${meadow}
+  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${WIND}${WATER}${meadow}
 in vec2 vP; in float vH; out vec4 o;
 uniform highp sampler2D uG0, uG1, uG2, uG3;   // the ground's fixed work for this view (groundCache): a texel a pixel
 void main() {

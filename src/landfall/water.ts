@@ -6,14 +6,10 @@
 // Round 7's simulated tiles plug in at `waterBand` (a band that only adds: slope += resolved(2 dx, fp) grad h, its dropped share to roughness).
 // Needs the frame block, LAND (uAmb, uCube, weathered) and, for the caller, nothing else: it reads no field.
 export const WATER = /* glsl */ `
-#define uT fr_origin.w
 #define uWind fr_weather.z      // the weather's wind, 0 to 1 (windCurve of the speed)
 #define uRain fr_weather.w
-const vec2 WIND_DIR = vec2(-0.989, 0.148);
 float resolved(float size, float footprint) { return 1.0 - smoothstep(0.5, 1.0, footprint / size); }
 void dropped(inout float roughness, float variance, float share) { roughness += variance * (1.0 - share * share); }
-float wsH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float wsN(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(wsH(i), wsH(i + vec2(1, 0)), f.x), mix(wsH(i + vec2(0, 1)), wsH(i + vec2(1)), f.x), f.y); }
 float wvH(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float wvN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(wvH(i), wvH(i + vec2(1, 0)), f.x), mix(wvH(i + vec2(0, 1)), wvH(i + vec2(1, 1)), f.x), f.y); }
 vec2 wvGrad(vec2 p) {
@@ -21,19 +17,6 @@ vec2 wvGrad(vec2 p) {
   float a = wvH(i), b = wvH(i + vec2(1, 0)), c = wvH(i + vec2(0, 1)), d = wvH(i + vec2(1, 1));
   return du * vec2(mix(b - a, d - c, u.y), mix(c - a, d - b, u.x));
 }
-// the gusts at the two larger sizes, each as far as the footprint resolves it (wind.glsl windGustCoarse)
-float wsOctave(float a, float c, float fa, float fc, float size, float across, float speed, float ph, float k) {
-  float v = wsN(vec2(a - speed * ph, c * size / across) / size + k);
-  return mix(0.5, v, (1.0 - smoothstep(0.5, 1.0, fa / size)) * (1.0 - smoothstep(0.5, 1.0, fc / across)));
-}
-float windGustCoarse(vec2 xz, vec2 fw) {
-  vec2 wd = WIND_DIR, wc = vec2(-wd.y, wd.x);
-  float fa = dot(abs(wd), fw), fc = dot(abs(wc), fw);
-  float a = dot(xz, wd), c = dot(xz, wc), ph = (1.5 + 6.0 * uWind) * uT;
-  float g = (0.3 * wsOctave(a, c, fa, fc, 16.0, 40.0, 1.0, ph, 0.0) + 0.4 * wsOctave(a, c, fa, fc, 6.0, 12.0, 1.1, ph, 3.0)) / 0.7;
-  return clamp(0.5 + 1.35 * (g - 0.5), 0.0, 1.0);
-}
-
 // the wind's wave spectrum, eight analytic waves (waves.glsl): a wave of wavelength L carries a slope A(U) up to the fetch-limited peak, past which it fades; each is as long as it is resolved, the rest of its
 // variance is the roughness; they run downwind, crests sharpened, directions spread within about 55 degrees, phases unrelated
 const float WL[8] = float[8](6.5000, 3.1700, 1.5500, 0.7550, 0.3680, 0.1800, 0.0876, 0.0427);
@@ -46,9 +29,8 @@ float wavePhase(int i, vec2 d, vec2 p, float t) {
   float a = dot(d, p), c = d.x * p.y - d.y * p.x;
   return k * a - WOM[i] * t + WPH[i] + 0.9 * sin(k * 0.21 * c + WPH[i] * 2.3 + 0.07 * k * a);
 }
-float seaSpeed(float gust) {
-  float U = max(33.0 * pow(max(uWind, 0.0), 1.25), 5.0 * uRain);
-  return U * mix(0.55, 1.45, gust);
+float seaSpeed(float speed) {
+  return max(speed, 5.0 * uRain);
 }
 vec2 windWaves(vec2 p, float t, float U, vec2 fx, vec2 fy, out float roughness) {
   roughness = 0.0;
@@ -68,7 +50,7 @@ vec2 windWaves(vec2 p, float t, float U, vec2 fx, vec2 fy, out float roughness) 
     dropped(roughness, s2, i >= nW ? 0.0 : att);
     if (i >= nW || att <= 0.0) continue;
     float ph = wavePhase(i, d, p, t);
-    if (i < 3) att *= 0.35 + 1.3 * wsN(p * (0.3 / L) + float(i) * 7.3 + 0.05 * t);
+    if (i < 3) att *= 0.35 + 1.3 * vnoise(p * (0.3 / L) + float(i) * 7.3 + 0.05 * t);
     sl += d * (s * att * 2.155 * cos(ph) * exp(sin(ph) - 1.0));
   }
   return sl;
@@ -158,9 +140,13 @@ vec3 waterShade(vec3 rd, vec2 xz, float depth, vec2 fx, vec2 fy, float fp, vec2 
   vec3 v = -rd;
   float t = uT;
   vec2 wdir = WIND_DIR, wperp = vec2(-wdir.y, wdir.x);
-  float gust = windGustCoarse(xz, abs(fx) + abs(fy));
+  float unres;
+  vec2 wv = wind(xz, 0.0, fp, unres);
+  float mean = max(fr_wind.x, 1e-3), amt = max(fr_wind.w, 1e-3);
+  // the gust's share, 0 to 1, out of the wind's speed
+  float gust = clamp((length(wv) / mean - (1.0 - fr_wind.w)) / (2.0 * amt), 0.0, 1.0);
   float windy = smoothstep(0.0, 0.25, uWind);
-  float U = seaSpeed(gust);
+  float U = seaSpeed(length(wv));
   float catspaw = 0.15 + 0.85 * smoothstep(0.3, 0.75, gust);
   float rippleAmp = (0.22 + 0.5 * clamp(uWind, 0.0, 1.0)) * max(windy * catspaw, 0.5 * uRain + 0.5 * smoothstep(0.3, 2.0, length(flow)));
   float roughness;

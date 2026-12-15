@@ -122,6 +122,8 @@ export const FRAME_FIELDS = [
   ['vec4', 'light'],
   // x: the cloud cover; y: the eye's height above the sea (haze's uEyeY); z: the wind, 0 to 1; w: the rain
   ['vec4', 'weather'],
+  // the one wind (wind.ts): x the mean speed (m/s); yz the direction it blows toward; w the gust amount
+  ['vec4', 'wind'],
   // the rocks in the constants texture: x the index of the first, y how many (twelve constants each); z, w:
   // the meadow's blade height, lowest and highest
   ['vec4', 'stand'],

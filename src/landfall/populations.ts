@@ -3,6 +3,7 @@
 // (never the zoom), a blade is seen by its length on screen (whole at 6 pixels, gone at 3) and comes and goes by narrowing to nothing, a rock has no cap (its numbers are in the constants texture).
 import { FIELD_PRELUDE, type Lowered } from './field.ts';
 import { FULL, GRID, HEAD, HEIGHT, LAND, MATTER, ROCK_STRIDE } from './shaders.ts';
+import { WIND } from './wind.ts';
 
 // ---- shared GLSL: the blades' and rocks' hashes, each written once ----
 const PCG = /* glsl */ `uvec4 pcg4(uvec4 v) {
@@ -16,37 +17,19 @@ const PCG = /* glsl */ `uvec4 pcg4(uvec4 v) {
 const H31 = /* glsl */ `float h31(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 `;
 
-// ---- the one wind and the meadow's colour (terrain/wind.glsl, meadow.glsl) ----
-const WIND_VARS = /* glsl */ `
-#define uT fr_origin.w
-const vec2 WIND_DIR = vec2(-0.989, 0.148);
-`;
+// ---- the meadow's response to the one wind (wind.ts), and its colour (meadow.glsl) ----
 export const RESOLVED =
   /* glsl */ 'float resolved(float size, float footprint) { return clamp(size / footprint - 1.0, 0.0, 1.0); }';
-export const WIND = /* glsl */ `
-// the meadow's wind, 0 to 1 (the old v8's light breeze), one for its blades and its volume: the volume read the weather's (0.15 for its 3 m/s) while the blades swayed at
-// this, so the two drawings of one meadow leaned apart. The water keeps the weather's (water.ts uWind); one wind for both waits on Shawn
-const float MEADOW_WIND = 0.3;
-float mdH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float mdN(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(mdH(i), mdH(i + vec2(1, 0)), f.x), mix(mdH(i + vec2(0, 1)), mdH(i + vec2(1)), f.x), f.y); }
-vec2 windDir(vec2 xz) {
-  float veer = 0.8 * (mdN(xz * 0.008 + 0.01 * uT) - 0.5);
-  float cv = cos(veer), sv = sin(veer);
-  return vec2(WIND_DIR.x * cv - WIND_DIR.y * sv, WIND_DIR.x * sv + WIND_DIR.y * cv);
-}
-float windOctave(float a, float c, float size, float across, float speed, float ph, float k) { return mdN(vec2(a - speed * ph, c * size / across) / size + k); }
-float windGust(vec2 xz) {
-  vec2 wd = WIND_DIR, wc = vec2(-wd.y, wd.x);
-  float a = dot(xz, wd), c = dot(xz, wc), ph = (1.5 + 6.0 * MEADOW_WIND) * uT;
-  float g = 0.3 * windOctave(a, c, 16.0, 40.0, 1.0, ph, 0.0) + 0.4 * windOctave(a, c, 6.0, 12.0, 1.1, ph, 3.0) + 0.3 * windOctave(a, c, 2.2, 4.4, 1.2, ph, 5.0);
-  return clamp(0.5 + 1.35 * (g - 0.5), 0.0, 1.0);
-}
-vec2 meadowBend(vec2 xz) { return windDir(xz) * (MEADOW_WIND * (0.2 + 1.2 * windGust(xz))); }
+export const MEADOW_BEND = /* glsl */ `
+// how far the blades lean for a metre a second of wind: 0.24 / 7.3 m/s, what the old v8's breeze (0.3) bent them,
+// so the meadow looks as it did; the meadow reads the wind's velocity and answers it, the wind knows no meadow
+const float GRASS_LEAN = 0.0329;
+vec2 meadowBend(vec2 xz) { float un; return wind(xz, 0.0, 0.0, un) * GRASS_LEAN; }
 `;
 
 export const MEADOW = /* glsl */ `
 // the patches (x lush) and the blades' colours; the reference meadow has no dry patches, so the colour takes none; the blades' height is no patch's (it is the blade's own number)
-float meadowGrain(vec2 xz) { return mdN(xz * 0.35); }
+float meadowGrain(vec2 xz) { return vnoise(xz * 0.35); }
 // the earth between the blades, as a multiplier of the grass matter (the blades themselves are bladeShade's)
 const vec3 VOL_EARTH = vec3(1.4, 1.0, 1.5);
 const vec3 MD_BASE = vec3(0.034, 0.064, 0.011), MD_TIP = vec3(0.15, 0.22, 0.038);   // linear, before the light: the reference's meadow (its mean about 0.14, 0.18, 0.035 as lit)
@@ -153,20 +136,20 @@ const float VOL_UNDER_STEPS = 3.0;   // the volume's steps under the geometry bl
 const vec3 VOL_K = vec3(0.71, 0.79, 0.76);
 // a tile read through the world cell it stands in: the cell's own turn and offset, its border wobbled by noise (no straight seam)
 vec4 tileRead(float layer, vec2 xz, float size, float cell, float seed, float lod) {
-  vec2 w = vec2(mdN(xz * 0.31 + seed), mdN(xz * 0.31 + seed + 7.7)) - 0.5;
+  vec2 w = vec2(vnoise(xz * 0.31 + seed), vnoise(xz * 0.31 + seed + 7.7)) - 0.5;
   vec2 id = floor(xz / cell + 0.6 * w);
-  float a = 6.2831853 * mdH(id * 1.31 + seed);
-  vec2 off = vec2(mdH(id + seed + 3.1), mdH(id.yx * 1.7 + seed + 9.7)) * size;
+  float a = 6.2831853 * vhash(id * 1.31 + seed);
+  vec2 off = vec2(vhash(id + seed + 3.1), vhash(id.yx * 1.7 + seed + 9.7)) * size;
   float c = cos(a), s = sin(a);
   return textureLod(uTiles, vec3((vec2(c * xz.x - s * xz.y, s * xz.x + c * xz.y) + off) / size, layer), lod);
 }
 // the same read with the pixel's footprint given as two axes on the ground (metres): a long one along the ray's run, a short one across it. The tile's mips are anisotropically filtered, so a thin upright blade
 // stays a stroke along the run and does not blur into the mean (the mip follows the short axis)
 vec4 tileGrad(float layer, vec2 xz, float size, float cell, float seed, vec2 ax, vec2 ay) {
-  vec2 w = vec2(mdN(xz * 0.31 + seed), mdN(xz * 0.31 + seed + 7.7)) - 0.5;
+  vec2 w = vec2(vnoise(xz * 0.31 + seed), vnoise(xz * 0.31 + seed + 7.7)) - 0.5;
   vec2 id = floor(xz / cell + 0.6 * w);
-  float a = 6.2831853 * mdH(id * 1.31 + seed);
-  vec2 off = vec2(mdH(id + seed + 3.1), mdH(id.yx * 1.7 + seed + 9.7)) * size;
+  float a = 6.2831853 * vhash(id * 1.31 + seed);
+  vec2 off = vec2(vhash(id + seed + 3.1), vhash(id.yx * 1.7 + seed + 9.7)) * size;
   float c = cos(a), s = sin(a);
   mat2 R = mat2(c, s, -s, c) / size;
   return textureGrad(uTiles, vec3((vec2(c * xz.x - s * xz.y, s * xz.x + c * xz.y) + off) / size, layer), R * ax, R * ay);
@@ -194,7 +177,7 @@ vec4 meadowVolume(vec2 P, vec3 rdv, vec3 gn, float f, out float clumpK) {
   if (sl > 5.0) slope *= 5.0 / sl;                // (the canopy seen from under 11 degrees is read as from 11: the run stays within a few tile cells)
   // the start's jitter belongs to the grass: a hash of where the ray enters the canopy, in cells of a power of two near the pixel (a cell that grows with distance streaks the same way)
   float jcell = exp2(floor(log2(max(0.004 * Q, 0.5 * f))));
-  float jit = mdH(floor((P + slope * Hs) / jcell) * 0.37 + 5.3);
+  float jit = vhash(floor((P + slope * Hs) / jcell) * 0.37 + 5.3);
   vec3 eyeDir = normalize(vec3(-rdv.x, 0.0, -rdv.z) + vec3(1e-4, 0.0, 0.0));   // toward the eye along the ground: an upright blade turns its face to the view
   // the steps: 12, 8 and 5 by the pixel's size in the grown canopy, the count itself continuous (a float, the last step cut by the jitter), so no line where the count changes
   float nf = mix(mix(12.0, 8.0, smoothstep(0.007, 0.014, fs)), 5.0, smoothstep(0.04, 0.09, fs));
@@ -207,8 +190,8 @@ vec4 meadowVolume(vec2 P, vec3 rdv, vec3 gn, float f, out float clumpK) {
   vec2 sd = slope / max(length(slope), 1e-4);
   vec2 axRun = sd * max(ds, f), axAcross = vec2(-sd.y, sd.x) * f;
   // the world's own variation at 3 to 15 m: blade height, clump density, tone
-  float hs = 0.75 + 0.5 * (0.6 * mdN(P * 0.12 + 11.0) + 0.4 * mdN(P * 0.3 + 5.0));
-  float dw = 0.5 + 0.7 * (0.6 * mdN(P * 0.2 + 31.0) + 0.4 * mdN(P * 0.08 + 13.0));
+  float hs = 0.75 + 0.5 * (0.6 * vnoise(P * 0.12 + 11.0) + 0.4 * vnoise(P * 0.3 + 5.0));
+  float dw = 0.5 + 0.7 * (0.6 * vnoise(P * 0.2 + 31.0) + 0.4 * vnoise(P * 0.08 + 13.0));
   vec2 bend = meadowBend(P);
   float Hg = 0.8 * Hs * hs, lenF = clamp(Hg / (0.45 * sc), 0.6, 1.7);
   vec3 acc = vec3(0.0);
@@ -254,7 +237,7 @@ vec4 meadowVolume(vec2 P, vec3 rdv, vec3 gn, float f, out float clumpK) {
   float mot = (ma.x + mb.x) / max(ta.x + tb.x, 1e-4);
   // and the irregular mottling of the pixel's own size (a power of two near it), from the world: two octaves of noise, mean one
   float cell = exp2(floor(log2(max(2.5 * f, 0.04))));
-  float fine = (mdN(P / cell + 3.7) - 0.5) + 0.7 * (mdN(P / (3.1 * cell) + 9.1) - 0.5);
+  float fine = (vnoise(P / cell + 3.7) - 0.5) + 0.7 * (vnoise(P / (3.1 * cell) + 9.1) - 0.5);
   float clump = clamp(1.0 + (mot - 1.0) + 0.4 * fine, 0.4, 1.8);
   clumpK = mix(1.0, clump, coarse * smoothstep(0.003, 0.025, f) * (1.0 - smoothstep(0.03, 0.09, f)));
   return vec4(acc, T);
@@ -428,8 +411,8 @@ void main() {
   vec2 bend = meadowBend(xz);
   float lenF = clamp(H / 0.45, 0.6, 1.7);
   float own = lenF * (0.12 + 0.5 * s.z) * 0.8;
-  vec2 Lv = mix(face * own, bend * lenF + face * (0.25 * own), 0.8 * smoothstep(0.0, 0.25, MEADOW_WIND));
-  float flutter = 0.04 * sin(uT * 3.1 + 40.0 * s.x) * (0.3 + MEADOW_WIND);
+  vec2 Lv = mix(face * own, bend * lenF + face * (0.25 * own), 0.8 * smoothstep(0.0, 0.25, fr_weather.z));
+  float flutter = 0.04 * sin(uT * 3.1 + 40.0 * s.x) * (0.3 + fr_weather.z);
   float lean = length(Lv) + flutter;
   vec2 ldir = normalize(Lv + 1e-4);
   vec2 vd = normalize(-rel + 1e-4);
@@ -462,12 +445,13 @@ void main() {
 
 /** The blade table's bake: the ground's field and the meadow's `where` (lowered as `W`, its constants after the others') are in its one shader. */
 export const bladeBakeProgram = (ground: Lowered, where: Lowered) => ({
-  vs: `${HEAD}${FIELD_PRELUDE}${GRID}${MATTER}${ground.glsl}${HEIGHT}${where.glsl}${MEADOW_COVER}${WIND_VARS}${WIND}${RESOLVED}${MEADOW}${BLADE_COMMON}${BLADE_BAKE_VS}`,
+  vs: `${HEAD}${FIELD_PRELUDE}${GRID}${MATTER}${ground.glsl}${HEIGHT}${where.glsl}${MEADOW_COVER}
+${WIND}${MEADOW_BEND}${RESOLVED}${MEADOW}${BLADE_COMMON}${BLADE_BAKE_VS}`,
   fs: `${HEAD}${BLADE_BAKE_FS}`,
 });
 /** The blades' draw: no field in it; the table holds what the field said. */
 export const grassProgram = () => ({
-  vs: `${HEAD}${WIND_VARS}${WIND}${RESOLVED}${MEADOW}${BLADE_COMMON}${GRASS_VS}`,
+  vs: `${HEAD}${WIND}${MEADOW_BEND}${RESOLVED}${MEADOW}${BLADE_COMMON}${GRASS_VS}`,
   fs: `${HEAD}${LAND}${BLADE_LIGHT}${GRASS_FS}`,
 });
 

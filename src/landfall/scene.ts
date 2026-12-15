@@ -46,6 +46,7 @@ import {
   icosphere,
   MAX_DEPTH,
   MEADOW,
+  MEADOW_BEND,
   meadowCoverProgram,
   RINGS,
   type Rock,
@@ -58,7 +59,6 @@ import {
   TILES,
   tileProgram,
   VOLUME,
-  WIND,
   wedge,
 } from './populations.ts';
 import * as shaders from './shaders.ts';
@@ -67,10 +67,19 @@ import { lightAt } from './sky/sun.ts';
 import { airOf } from './sky/weather.ts';
 import { createTiles, type Tiles } from './tiles.ts';
 import { step } from './trail.ts';
+import { windRow } from './wind.ts';
 
 const EYE_HEIGHT = 1.7; // metres above the ground
 // the weather is the old v8's own (a few cumulus, a light wind, 300 km of sight) until the scene text carries it
-const WEATHER = { clouds: { cumulus: 0.12 }, windSpeed: 3, visibility: 300 };
+// the wind blows at the speed whose windCurve is 0.3 (the meadow's lean), from 81.5 degrees (north -z, east +x),
+// its gusts swinging 75% of the mean
+const WEATHER = {
+  clouds: { cumulus: 0.12 },
+  windSpeed: 33 * 0.3 ** 1.25,
+  windFrom: 81.5,
+  windGust: 0.75,
+  visibility: 300,
+};
 /** The camera's basis from its angles: forward, right, and up (right x forward). */
 function basisOf(
   yaw: number,
@@ -507,11 +516,11 @@ export class Spine {
       return program(this.gl, 'bake', s.vs, s.fs);
     });
     this.groundCacheProg = this.programs.get(`groundcache:${l.shape}`, () => {
-      const s = shaders.groundCache(l, WIND + MEADOW);
+      const s = shaders.groundCache(l, MEADOW_BEND + MEADOW);
       return program(this.gl, 'ground cache', s.vs, s.fs);
     });
     this.groundProg = this.programs.get(`ground:${l.shape}`, () => {
-      const s = shaders.ground(l, WIND + MEADOW + BLADE_LIGHT + VOLUME);
+      const s = shaders.ground(l, MEADOW_BEND + MEADOW + BLADE_LIGHT + VOLUME);
       return program(this.gl, 'ground', s.vs, s.fs);
     });
     this.bladeBakeProg = this.where
@@ -942,6 +951,7 @@ export class Spine {
     f.set('sun', [...this.light.dir, 0]);
     f.set('light', [...this.light.sun, this.light.beta]);
     f.set('weather', [this.light.cover, (eye[1] ?? 0) - this.look.sea, this.light.wind, this.light.rain]);
+    f.set('wind', windRow(WEATHER.windSpeed, WEATHER.windFrom, WEATHER.windGust));
     f.set('grid', [R0, DU, NU, NT]);
     f.set('view', [this.pxDetail()]);
     f.set('camF', [...fwd, 0]);

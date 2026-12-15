@@ -22,7 +22,7 @@ Sizes are S (an hour), M (a session) and L (several). The old Land study's backl
 - Pinned: the water's own surface causes (swell, painted turbulence). Decide when they are built. [F]
 
 ## 1. Now, in order (decided)
-1. [ ] **One wind function.** It returns a velocity in m/s at (xz, height above ground, t, footprint). Water, grass and clouds all include it; the weather blows at about 7.3 m/s. `MEADOW_WIND`, `WIND_VARS` and the second copy of the gusts go. Contract: [F] "The one wind function". S/M.
+1. [x] **One wind function.** It returns a velocity in m/s at (xz, height above ground, t, footprint). Water, grass and clouds all include it; the weather blows at about 7.3 m/s. `MEADOW_WIND`, `WIND_VARS` and the second copy of the gusts go. Contract: [F] "The one wind function". S/M. Done: src/landfall/wind.ts; the clouds take the same speed through skystate and drift the same way (their sampling plane is z-flipped), but do not include the function yet.
 2. [ ] **One integer hash with named streams, and one `resolved()` curve.** Today there are five hash families, two of them sin hashes, and three `resolved()` (water.ts, populations.ts, sky/resolved.glsl). Wrap `uT`. Re-baseline the seam and zoom checks. [R4, W6, W10] M.
 3. [ ] **The grass rewrite.** Dead blades are dropped when a pool block is made, and the volume comes from the same population as the blades, with water's resolved-band-to-roughness model as the pattern. `THIN_GAIN`, `VOL_K` and the separate tile go. Measure the alive share and the parallax first. [R1-2] L.
 
