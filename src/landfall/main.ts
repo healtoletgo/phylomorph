@@ -4,7 +4,7 @@
 // Copy report). Every failure goes to the messages log (log.ts).
 
 import { viewOfAddress } from './address.ts';
-import { countdown, dayAndNight, durationOf, paced } from './daynight.ts';
+import { dayAndNight, durationOf, paced } from './daynight.ts';
 import { DiagError, type Diagnostic, formatDiagnostic } from './form/diagnostics.ts';
 import { evaluate, type World, worldOf } from './form/eval.ts';
 import { edit, printPolar } from './form/print.ts';
@@ -19,6 +19,7 @@ import { createCompass } from './ui/compass.ts';
 import { tween } from './ui/instrument.ts';
 import { easeOutCubic } from './ui/math.ts';
 import { notice } from './ui/notice.ts';
+import { createPlayer, type PlayerState } from './ui/player.ts';
 import { block, createShell, link, para } from './ui/shell.ts';
 import { createTilt } from './ui/tilt.ts';
 import { createTimeStrip } from './ui/timestrip.ts';
@@ -115,7 +116,7 @@ declare global {
       groundRows(col: number, distances: number[]): number[];
       /** hold the page clock at a time in seconds (null lets it run) */
       hold(seconds: number | null): void;
-      /** the day and night held at a share (0 to 1) of the way through, for pictures */
+      /** the day and night paused at a share (0 to 1) of its time, for pictures */
       dayAndNight(share: number): void;
       /** the benchmark of About → Debug (its numbers go to the messages) */
       bench(): Promise<void>;
@@ -639,7 +640,8 @@ function boot(): void {
       return;
     }
     if (playing) {
-      if (e.key === 'Escape') stop();
+      if (e.key === 'Escape') pausePlay();
+      else if (e.key === ' ' && !(e.target instanceof HTMLButtonElement)) press();
       return;
     }
     const t = e.target as HTMLElement;
@@ -785,7 +787,7 @@ function boot(): void {
     );
   };
   const runBench = async (say: (s: string) => void): Promise<void> => {
-    if (playing) throw new Error('the day and night is playing: stop it first');
+    if (playing) throw new Error('the day and night is playing: leave it first (Done)');
     const keep = { view: { ...view }, when: { ...when }, selected };
     const t0 = performance.now();
     // the canvas held at the moving density for the whole run (a still stage would otherwise try the sharp one midway),
@@ -903,7 +905,12 @@ function boot(): void {
   };
 
   // ---- day and night (About): daynight.ts played over a length of time, the picture alone on the screen ----
-  let playing: { ms: number; from: number; at: number | null } | null = null;
+  // `gone`: the ms played before `since`, the moment it last began or went on (null while it is paused)
+  let playing: { ms: number; gone: number; since: number | null } | null = null;
+  const goneMs = (p: NonNullable<typeof playing>): number =>
+    Math.min(p.ms, p.gone + (p.since === null ? 0 : performance.now() - p.since));
+  const stateOf = (p: NonNullable<typeof playing>): PlayerState =>
+    goneMs(p) >= p.ms ? 'complete' : p.since === null ? 'paused' : 'playing';
   let awake: WakeLockSentinel | null = null;
   /** the screen kept on while it plays (a phone left alone would lock itself) */
   const stayAwake = async (): Promise<void> => {
@@ -913,7 +920,7 @@ function boot(): void {
     }
     try {
       const lock = await navigator.wakeLock.request('screen');
-      if (playing && !awake) awake = lock;
+      if (playing && stateOf(playing) === 'playing' && !awake) awake = lock;
       else await lock.release();
     } catch (e) {
       note(`the screen may turn off during the day and night: keeping it on was refused (${e})`);
@@ -927,17 +934,22 @@ function boot(): void {
   // the browser drops the lock when the page is hidden
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) letSleep();
-    else if (playing) void stayAwake();
+    else if (playing && stateOf(playing) === 'playing') void stayAwake();
   });
-  const stopBtn = el('button', 'btn', 'Stop');
-  stopBtn.type = 'button';
-  const leftText = el('span');
-  leftText.setAttribute('role', 'timer');
-  const playBar = el('div');
-  playBar.id = 'playbar';
-  playBar.hidden = true;
-  playBar.append(leftText, stopBtn);
-  document.body.append(playBar);
+  /** the player's one button: pause; play on; or, complete, from the start again */
+  const press = (): void => {
+    const p = playing;
+    if (!p) return;
+    const state = stateOf(p);
+    p.gone = state === 'complete' ? 0 : goneMs(p);
+    p.since = state === 'playing' ? null : performance.now();
+    if (state === 'playing') letSleep();
+    else void stayAwake();
+  };
+  const pausePlay = (): void => {
+    if (playing && stateOf(playing) === 'playing') press();
+  };
+  /** plays it over `ms`; with `at`, paused at that share of the time (for pictures) */
   const play = (ms: number, at: number | null = null): void => {
     if (bench.running) {
       notice('hint', 'The benchmark is running: wait for it to finish.');
@@ -949,10 +961,10 @@ function boot(): void {
     touches.clear();
     tap = null;
     shell.shut();
-    playing = { ms, from: performance.now(), at };
+    playing = { ms, gone: (at ?? 0) * ms, since: at === null ? performance.now() : null };
+    posed = '';
     select(null);
     document.body.classList.add('playing', 'quiet');
-    playBar.hidden = false;
     if (at !== null) return;
     void stayAwake();
     const root = document.documentElement;
@@ -964,35 +976,39 @@ function boot(): void {
     else note('the day and night plays in the window: this browser has no full screen for a page');
   };
   /** the page's instruments come back over the picture as it stands: the view, the day and the hour stay */
-  const stop = (): void => {
+  const leave = (): void => {
     if (!playing) return;
     playing = null;
     document.body.classList.remove('playing', 'quiet');
-    playBar.hidden = true;
+    player.hide();
     letSleep();
     if (document.fullscreenElement)
       document.exitFullscreen().catch((e: unknown) => note(`leaving full screen was refused (${e})`));
   };
-  stopBtn.onclick = stop;
+  const player = createPlayer({ press, done: leave });
   // the notices open before Go wait until the end; an error while it plays shows them at once
   onMessage(() => {
     if (messages.at(-1)?.lv === 'err') document.body.classList.remove('quiet');
   });
-  // Escape in full screen goes to the browser, which only leaves full screen
+  // Escape pauses, as in Bell & Silence; in full screen it goes to the browser, which only leaves full screen
   document.addEventListener('fullscreenchange', () => {
-    if (!document.fullscreenElement) stop();
+    if (!document.fullscreenElement) pausePlay();
   });
+  let posed = ''; // the moment and the frame last posed: paused or complete, the view is at rest and draws as one
   const playStep = (): void => {
     if (!playing) return;
-    const gone = (performance.now() - playing.from) / playing.ms;
+    const gone = goneMs(playing);
+    const state = stateOf(playing);
+    player.show(state, playing.ms - gone);
+    if (state === 'complete' && awake) letSleep();
     const high = fovAt(widest());
     const across = fromTanHalf((tanHalf(high) * canvas.clientWidth) / Math.max(1, canvas.clientHeight));
-    const m = dayAndNight(playing.at ?? paced(gone), { high, across });
+    const pose = `${gone} ${high} ${across}`;
+    if (pose === posed) return;
+    posed = pose;
+    const m = dayAndNight(paced(gone / playing.ms), { high, across });
     turnTo(m.view);
     setWhen(m.when);
-    const left = countdown(playing.ms * (1 - (playing.at ?? gone)));
-    if (leftText.textContent !== left) leftText.textContent = left;
-    if (gone >= 1 && playing.at === null) stop();
   };
   // ---- the drawer ----
   const shell = createShell({
@@ -1266,6 +1282,13 @@ function boot(): void {
         link('MIT', 'https://raw.githubusercontent.com/simondevyoutube/Quick_Grass/main/LICENSE'),
         ').',
       ),
+      para(
+        'The player’s words are set in ',
+        link('Montserrat', 'https://github.com/JulietaUla/Montserrat'),
+        ' (',
+        link('SIL Open Font License 1.1', 'https://openfontlicense.org/open-font-license-official-text/'),
+        ').',
+      ),
     ],
     debug: block(
       'Debug',
@@ -1342,8 +1365,8 @@ function boot(): void {
     },
     bench: () => runBench(() => {}),
     dayAndNight(share) {
-      stop();
-      play(1, share);
+      leave();
+      play(600_000, share);
     },
     blades: () => ({
       slots: spine.grassSlots,

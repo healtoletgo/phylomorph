@@ -385,8 +385,7 @@
     }
 
     /* the settings button (its dot: .dot) */
-    #sheetbtn,
-    #playbar > * {
+    #sheetbtn {
       color: var(--fg);
       /* the floating panels' glass, not a row button's faint tint: it sits on the land and must stay legible on grass */
       background: var(--glass);
@@ -394,8 +393,6 @@
       -webkit-backdrop-filter: blur(14px) saturate(1.2);
       border: 1px solid var(--line);
       box-shadow: 0 4px 22px rgba(0, 20, 40, 0.22);
-    }
-    #sheetbtn {
       position: fixed;
       z-index: 6;
       right: 12px;
@@ -405,7 +402,7 @@
       padding: 0;
       border-radius: 12px;
     }
-    /* the day and night plays: the picture alone, the time left and Stop */
+    /* the day and night plays: the picture alone, and the player */
     body.playing {
       --band-top: 0px;
       --band-bottom: 0px;
@@ -418,25 +415,84 @@
     body.playing canvas#c {
       cursor: default;
     }
-    /* where the settings button was, and of the same glass */
-    #playbar {
+    /* the player (ui/player.ts): Bell & Silence's, its measures and colours (by night) kept */
+    #player {
+      --player-ink: #f7f2e6;
       position: fixed;
       z-index: 6;
-      right: calc(12px + env(safe-area-inset-right));
-      bottom: calc(12px + env(safe-area-inset-bottom));
-      display: flex;
-      gap: 8px;
+      left: 0;
+      right: 0;
+      bottom: calc(26px + env(safe-area-inset-bottom, 0px));
+      pointer-events: none;
+      font-family: Montserrat, "Avenir Next", "Segoe UI", system-ui, sans-serif;
     }
-    #playbar > * {
-      display: flex;
+    #player button {
+      pointer-events: auto;
+      border: 0;
+      cursor: pointer;
+    }
+    #player .pcontrols {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr; /* the button on the time's axis */
+      gap: 20px;
       align-items: center;
-      justify-content: center;
-      min-width: var(--tap);
-      height: var(--tap);
+    }
+    #player .pplay {
+      grid-column: 2;
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      border-radius: 50%;
+      color: #1d241b;
+      background: #b5c391;
+    }
+    #player .pplay svg {
+      width: 24px;
+      height: 24px;
+    }
+    #player .pword {
+      grid-column: 3;
+      justify-self: start;
+      height: 44px;
+      min-width: 44px;
+      padding: 0 16px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.42); /* a quiet ground, so the word reads over any scene */
+      -webkit-backdrop-filter: blur(6px);
+      backdrop-filter: blur(6px);
+      color: var(--player-ink);
+      font-size: 14px;
+      letter-spacing: 0.06em;
+    }
+    #player .pword:hover {
+      background: rgba(0, 0, 0, 0.58);
+    }
+    #player .ptime {
+      width: fit-content;
+      height: 30px;
+      margin: 8px auto 0;
       padding: 0 14px;
-      font-size: 15px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.42); /* Done's ground: a halo alone was lost on bright water */
+      -webkit-backdrop-filter: blur(6px);
+      backdrop-filter: blur(6px);
+      font-weight: 300;
+      font-size: 18px;
+      line-height: 30px;
+      letter-spacing: 0.08em;
       font-variant-numeric: tabular-nums;
-      border-radius: 12px;
+      color: var(--player-ink);
+    }
+    #player .ptime:empty {
+      visibility: hidden; /* complete: its room is kept, so the button does not move */
+    }
+    #player .u {
+      font-size: 12px;
+      opacity: 0.8;
+      margin-left: 0.04em;
+      letter-spacing: 0.02em;
     }
     input.duration {
       width: 7em;

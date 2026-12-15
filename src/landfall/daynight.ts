@@ -140,11 +140,3 @@ export function durationOf(written: string): number | null {
   const ms = 1000 * (3600 * Number(m[1] ?? 0) + 60 * Number(m[2] ?? 0) + Number(m[3] ?? 0));
   return Number.isFinite(ms) && ms > 0 ? ms : null;
 }
-
-/** the time left, as a clock counts it down: "9:05", "1:02:09" */
-export function countdown(ms: number): string {
-  const s = Math.max(0, Math.ceil(ms / 1000));
-  const two = (n: number) => String(n).padStart(2, '0');
-  const [h, m] = [Math.floor(s / 3600), Math.floor(s / 60) % 60];
-  return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`;
-}

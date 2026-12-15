@@ -299,7 +299,7 @@ export async function buildPhylomorph(): Promise<string[]> {
     entryPoints: [join(ROOT, 'src/landfall/main.ts')],
     bundle: true,
     // the sky library is Terrain's: its GLSL, star and moon data
-    loader: { '.form': 'text', '.glsl': 'text', '.svg': 'text', '.bin': 'binary' },
+    loader: { '.form': 'text', '.glsl': 'text', '.svg': 'text', '.bin': 'binary', '.woff2': 'dataurl' },
     outfile: join(nd, 'main.js'),
     format: 'iife',
     target: 'es2022',
