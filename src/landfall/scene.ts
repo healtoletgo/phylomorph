@@ -226,9 +226,14 @@ export class Spine {
     this.canvas = canvas;
     if (!gl.getExtension('EXT_color_buffer_float'))
       throw new Error('this browser cannot render to float textures (EXT_color_buffer_float), which the store needs');
-    this.bakes = new Cache<WebGLTexture>('bakes', 12, (t) => gl.deleteTexture(t));
     this.frame = new FrameBlock(gl);
     this.textures = new Textures(gl);
+    this.bakes = new Cache<WebGLTexture>(
+      'bakes',
+      12,
+      (t) => gl.deleteTexture(t),
+      (t) => this.textures.holds(t),
+    );
     // the sky is Terrain's library as it is: the cube, the ambient light and the clouds it draws, for the same day as Landfall's default (Jun 21, 10 am, latitude 49)
     this.sky = createSky(
       gl,
@@ -1003,7 +1008,8 @@ export class Spine {
     gl.bindVertexArray(this.mesh.vao);
     gl.drawElements(gl.TRIANGLES, this.mesh.count, gl.UNSIGNED_INT, 0);
     gl.bindVertexArray(null);
-    if (this.frames++ < 3) checkError(gl, 'drawing a frame');
+    // the first frames, then once a second's frames: an error later is named within a second, and getError (a wait on the GPU) is not paid every frame
+    if (this.frames++ < 3 || this.frames % 60 === 0) checkError(gl, `drawing a frame (frame ${this.frames})`);
   }
   /** The ground's fixed work, made again when the view or the world changed (groundKey): the mesh drawn by groundCache into four float textures and a depth of their own. */
   private cacheGround(): void {

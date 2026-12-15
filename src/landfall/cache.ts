@@ -6,10 +6,13 @@ export class Cache<V> {
   readonly name: string;
   readonly capacity: number;
   private readonly drop: (v: V) => void;
-  constructor(name: string, capacity: number, drop: (v: V) => void) {
+  private readonly held: (v: V) => boolean;
+  /** held: a value still in use (a texture the frame reads) is never dropped, however old; the cache holds more than its capacity until it is let go */
+  constructor(name: string, capacity: number, drop: (v: V) => void, held: (v: V) => boolean = () => false) {
     this.name = name;
     this.capacity = capacity;
     this.drop = drop;
+    this.held = held;
   }
   has(key: string): boolean {
     return this.map.has(key);
@@ -25,12 +28,14 @@ export class Cache<V> {
     this.misses++;
     const v = make();
     this.map.set(key, v);
-    while (this.map.size > this.capacity) {
-      const oldest = this.map.keys().next();
-      if (oldest.done) break;
-      const gone = this.map.get(oldest.value);
-      this.map.delete(oldest.value);
-      if (gone !== undefined) this.drop(gone);
+    // the oldest first, passing over what is still held (a bake the frame reads: dropping it deleted a texture still bound by name, which drew nothing, silently)
+    let over = this.map.size - this.capacity;
+    for (const [k, old] of [...this.map]) {
+      if (over <= 0) break;
+      if (old === v || this.held(old)) continue;
+      this.map.delete(k);
+      this.drop(old);
+      over--;
     }
     return v;
   }

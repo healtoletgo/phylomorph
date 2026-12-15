@@ -73,6 +73,11 @@ export class Textures {
   set(name: string, t: WebGLTexture): void {
     this.textures.set(name, t);
   }
+  /** whether a texture is registered under some name (the frame may read it) */
+  holds(t: WebGLTexture): boolean {
+    for (const v of this.textures.values()) if (v === t) return true;
+    return false;
+  }
   /** Bind every texture the program reads and point its samplers at them: a program's samplers take the units in turn, so the world may hold many more textures than there are units
    * (a world with several passes ran out at 17 when units were the world's) while each program reads few. */
   use(p: Prog): void {
