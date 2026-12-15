@@ -839,7 +839,8 @@ function boot(): void {
       if (slower > 1.3)
         note(
           `bench: the phone slowed ${slower.toFixed(1)}x during the run (its fixed CPU task, start to end): it ` +
-            'throttled, so the later lines read slower than a cool phone draws; run it again when the phone is cool',
+            'throttled, as it will in use, so the later lines are the warm phone; compare them with the same lines ' +
+            'of another run',
         );
     } finally {
       densityHeld = densityWas;
