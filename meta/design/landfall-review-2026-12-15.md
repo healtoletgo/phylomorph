@@ -90,6 +90,15 @@ The hand-off then matches without fitted constants, at every light and every zoo
 6. **Per-place blade pools** (plan item 1, merged after the plan below was written): each subcell's blades are baked once a place into a pool block. Turning back or zooming back bakes 0 rows (it was every listed slot, every frame). Desktop frame time 12.9 → 10.9 ms. Same picture, and the zoom sweep is unchanged.
 7. **The zoom sweep is a script** (`scripts/landfall-zoom.ts`, in CLAUDE.md): run it on every change to the meadow.
 
+## Water and grass compared (added 2026-12-15, after Shawn's question)
+
+The review above did not compare them; it should have. Full design: `meta/design/flows-and-media.md`.
+
+- **The gusts are written twice** (water.ts `windGustCoarse`, populations.ts `windGust`): the same octaves and phase, different hashes and wind values, so a gust is not the same gust across the shore.
+- **`resolved()` has two curves** with one name (water.ts:13, populations.ts:25).
+- **Water already does what plan item 2 is after:** each wave band is drawn as far as resolved, and what it drops goes to `roughness`, matched by construction. The grass rewrite should copy that pattern.
+- **Flows push media.** A brush is one kind, a painted field; bound to a flow (wind, water's current) it changes the cause and shows on everything the flow crosses; bound to a medium (grass, water's surface) it changes only that thing's response. Whirlpool and boil belong to the current, not the wind; a vortex is one feature of any flow.
+
 ## The plan, ranked by what it buys
 
 1. **Per-place blade pools** (the three clocks for grass). **Done (see above).** What is left of it is dropping dead blades when a block is made, so the draw stops running vertices for slots that will never be drawn.
@@ -105,6 +114,13 @@ The hand-off then matches without fitted constants, at every light and every zoo
    - Today there are five hash families, two of them sin hashes that lose precision kilometres out on phones.
    - The meadow's patches and the wind ignore the meadow's number, which breaks "one number per thing".
 5. **Split the Spine.** It is a class of about 60 fields owning place, view, frame, probe and measuring. It becomes three: place, view, frame. The measuring code moves to scripts.
+
+6. **Flows and media** (`flows-and-media.md`), after items 1 to 4: Field widened past heights, wind and current as flows with features (vortex, source, eddy), every medium's inputs able to take a field.
+
+Amended by the comparison above:
+- **One wind** (the decisions handoff's first task) is one GLSL wind function (direction, veer, gusts) that water, grass and clouds include, not only one number; written so a flow's features can add to it.
+- **Item 4, the hash:** the wind has its own stream; and one `resolved()` curve, then the hand-offs re-measured.
+- **Items 1 and 2:** brief the grass rewrite with water's band-to-roughness code as the pattern.
 
 ## Expressiveness: what a scene cannot say today
 
