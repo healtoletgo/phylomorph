@@ -7,12 +7,14 @@ import { FULL, GRID, HEAD, HEIGHT, LAND, MATTER } from './shaders.ts';
 // ---- the one wind and the meadow's colour (terrain/wind.glsl, meadow.glsl) ----
 const WIND_VARS = /* glsl */ `
 #define uT fr_origin.w
-const float uWind = 0.3;   // the weather's wind, 0 to 1 (the old v8's light breeze)
 const vec2 WIND_DIR = vec2(-0.989, 0.148);
 `;
 export const RESOLVED =
   /* glsl */ 'float resolved(float size, float footprint) { return clamp(size / footprint - 1.0, 0.0, 1.0); }';
 export const WIND = /* glsl */ `
+// the meadow's wind, 0 to 1 (the old v8's light breeze), one for its blades and its volume: the volume read the weather's (0.15 for its 3 m/s) while the blades swayed at
+// this, so the two drawings of one meadow leaned apart. The water keeps the weather's (water.ts uWind); one wind for both waits on Shawn
+const float MEADOW_WIND = 0.3;
 float mdH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float mdN(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(mdH(i), mdH(i + vec2(1, 0)), f.x), mix(mdH(i + vec2(0, 1)), mdH(i + vec2(1)), f.x), f.y); }
 vec2 windDir(vec2 xz) {
@@ -23,11 +25,11 @@ vec2 windDir(vec2 xz) {
 float windOctave(float a, float c, float size, float across, float speed, float ph, float k) { return mdN(vec2(a - speed * ph, c * size / across) / size + k); }
 float windGust(vec2 xz) {
   vec2 wd = WIND_DIR, wc = vec2(-wd.y, wd.x);
-  float a = dot(xz, wd), c = dot(xz, wc), ph = (1.5 + 6.0 * uWind) * uT;
+  float a = dot(xz, wd), c = dot(xz, wc), ph = (1.5 + 6.0 * MEADOW_WIND) * uT;
   float g = 0.3 * windOctave(a, c, 16.0, 40.0, 1.0, ph, 0.0) + 0.4 * windOctave(a, c, 6.0, 12.0, 1.1, ph, 3.0) + 0.3 * windOctave(a, c, 2.2, 4.4, 1.2, ph, 5.0);
   return clamp(0.5 + 1.35 * (g - 0.5), 0.0, 1.0);
 }
-vec2 meadowBend(vec2 xz) { return windDir(xz) * (uWind * (0.2 + 1.2 * windGust(xz))); }
+vec2 meadowBend(vec2 xz) { return windDir(xz) * (MEADOW_WIND * (0.2 + 1.2 * windGust(xz))); }
 `;
 
 export const MEADOW = /* glsl */ `
@@ -428,8 +430,8 @@ void main() {
   vec2 bend = meadowBend(xz);
   float lenF = clamp(H / 0.45, 0.6, 1.7);
   float own = lenF * (0.12 + 0.5 * s.z) * 0.8;
-  vec2 Lv = mix(face * own, bend * lenF + face * (0.25 * own), 0.8 * smoothstep(0.0, 0.25, uWind));
-  float flutter = 0.04 * sin(uT * 3.1 + 40.0 * s.x) * (0.3 + uWind);
+  vec2 Lv = mix(face * own, bend * lenF + face * (0.25 * own), 0.8 * smoothstep(0.0, 0.25, MEADOW_WIND));
+  float flutter = 0.04 * sin(uT * 3.1 + 40.0 * s.x) * (0.3 + MEADOW_WIND);
   float lean = length(Lv) + flutter;
   vec2 ldir = normalize(Lv + 1e-4);
   vec2 vd = normalize(-rel + 1e-4);
