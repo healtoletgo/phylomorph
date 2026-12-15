@@ -344,3 +344,4 @@ See [the Codex workflow](codex/README.md) for the local ledger and setup.
 | 2026-12-15 | builder | Landfall undergrowth as standing strips of pictures, round one (prototype) | 153,944 | 51 calls |
 | 2026-12-15 | builder | Landfall undergrowth strips at true size, placed once a place (prototype) | 123,655 | 41 calls |
 | 2026-12-15 | builder | Landfall far grass: pictures at four scales lying on the ground (prototype) | 165,671 | 50 calls |
+| 2026-12-15 | designer (Opus 5.5) | Shadows in step with the sky, the bench's on/off pairs, the meadow's march, the blades a view sees, the grass as pictures (Opus totals include the rendering-rethink agent's) | 285.4k output, 943.0k cache write, 37.2M cache read | 126 requests on the main thread, $20.04 estimated; the session $24.12 with the builders' Sonnet ($4.02) |

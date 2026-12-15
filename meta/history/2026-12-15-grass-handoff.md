@@ -83,4 +83,5 @@ Each part of a subcell now has a block of its own (a quarter fewer rows at 5°),
 
 ## Ledger
 
-Four agent rows today are in `meta/tokens.md` (the study, and three builders). Ask Shawn for `/usage` for the designer's row.
+Four agent rows today are in `meta/tokens.md` (the study, and three builders). The designer's row is in too: the session
+came to about $24, $20 of it Opus.
