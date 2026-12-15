@@ -1,0 +1,443 @@
+diff --git a/scripts/frame-cost.ts b/scripts/frame-cost.ts
+index 2127e4d..648e3c1 100644
+--- a/scripts/frame-cost.ts
++++ b/scripts/frame-cost.ts
+@@ -44,7 +44,11 @@ const fail = (m: string): never => {
+   process.exit(1);
+ };
+ if (!CHROME) fail('no Chrome (set CHROME to its path)');
+-if (!existsSync(join(DOCS, landfall ? page.replace(/index\.html$/, 'main.js') : 'terrain/main.js')))
++if (
++  !existsSync(
++    join(DOCS, landfall ? (page.split('#')[0] ?? page).replace(/index\.html$/, 'main.js') : 'terrain/main.js'),
++  )
++)
+   fail('the pages are not built (docs/phylomorph/*.html are generated): run npm run build first');
+ 
+ // runs in the page before anything else
+diff --git a/src/landfall/gl.ts b/src/landfall/gl.ts
+index b6ba01f..0812167 100644
+--- a/src/landfall/gl.ts
++++ b/src/landfall/gl.ts
+@@ -63,7 +63,6 @@ export function program(gl: WebGL2RenderingContext, label: string, vs: string, f
+ 
+ /** The texture registry: a texture has a name; a program's samplers are the names it reads; units are assigned here, never by hand. */
+ export class Textures {
+-  private readonly units = new Map<string, number>();
+   private readonly textures = new Map<string, WebGLTexture>();
+   private readonly max: number;
+   private readonly gl: WebGL2RenderingContext;
+@@ -72,20 +71,17 @@ export class Textures {
+     this.max = gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS) as number;
+   }
+   set(name: string, t: WebGLTexture): void {
+-    if (!this.units.has(name)) {
+-      if (this.units.size >= this.max) throw new Error(`texture "${name}": all ${this.max} texture units are taken`);
+-      this.units.set(name, this.units.size);
+-    }
+     this.textures.set(name, t);
+   }
+-  /** Bind every texture the program reads and point its samplers at them. */
++  /** Bind every texture the program reads and point its samplers at them: a program's samplers take the units in turn, so the world's textures may be many more than the units while each program reads few. */
+   use(p: Prog): void {
+     const gl = this.gl;
+     gl.useProgram(p.program);
+-    for (const { loc, name, target } of p.samplers) {
++    if (p.samplers.length > this.max)
++      throw new Error(`${p.label}: reads ${p.samplers.length} textures, and there are ${this.max} texture units`);
++    for (const [unit, { loc, name, target }] of p.samplers.entries()) {
+       const t = this.textures.get(name);
+-      const unit = this.units.get(name);
+-      if (!t || unit === undefined) throw new Error(`${p.label}: reads texture "${name}", which nothing registered`);
++      if (!t) throw new Error(`${p.label}: reads texture "${name}", which nothing registered`);
+       gl.activeTexture(gl.TEXTURE0 + unit);
+       gl.bindTexture(target, t);
+       gl.uniform1i(loc, unit);
+diff --git a/src/landfall/populations.ts b/src/landfall/populations.ts
+index 0fcd328..d78b164 100644
+--- a/src/landfall/populations.ts
++++ b/src/landfall/populations.ts
+@@ -193,20 +193,20 @@ void main() {
+ }`,
+ });
+ 
+-/** The blade's vertex shader: Quick_Grass's taper, lean, wind and thickening (SimonDev, MIT), as grass.vert.glsl; the ground is the store's (`groundH`). The tuft's width and the blade's height are drawn by its own number. */
+-const GRASS_VS = /* glsl */ `
++/** The blade table's width in blades (a blade two texels side by side: its place, then its own numbers; one texture, for texture units are few). */
++export const TABLE_W = 2048;
++
++/** The blade table: per blade slot of a ring (a cell's blades, cell after cell), what never changes with the view: the root, the ground under it, whether the meadow stands there, the blade's own numbers. Baked once per place; the vertex shader only bends and draws. */
++export const bladeTableProgram = (ground: Lowered, where: Lowered) => ({
++  vs: `${HEAD}${FULL}\nvoid main() { gl_Position = fullscreen(); }`,
++  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${MATTER}${ground.glsl}${HEIGHT}${where.glsl}${WIND_VARS}${WIND}${RESOLVED}${MEADOW}
+ uniform highp sampler2D uWater;
+ uniform sampler2D uShade;
+ uniform sampler2D uRockCover;
+-uniform float uCell, uW, uSegs;
+-uniform vec2 uC0;
+-uniform vec3 uWedge;   // the view's wedge on the ground: its axis (x, z) and the cosine of its half angle (below -1: all round)
+-uniform vec3 uRing;    // the ring's near and far end, and a cell's blades at the most there can be: a blade's rank is (its index + its jitter) over this, the same at every zoom
+-uniform vec4 uBand;    // where the ring's blades come in (from, to) and go out (from, to)
+-out vec3 vCol; out vec3 vN; out vec3 vP; out float vT;
++uniform vec4 uBox;   // the ring's first cell (x, z), its cells to a row, and the cell's size
++uniform vec3 uTab;   // the ring's blades to a cell, its blades in all, its first row in the table
++out vec4 o;   // a blade's first texel: root x, root z, ground height, the blade's rank number (below 0: no blade stands here); its second: height, facing, the width and lean numbers packed, tone
+ const int TUFT = 3;
+-const float GRASS_DMAX = 3.2;
+-const float GROW = 0.25;
+ const float RIVER_MARGIN = 0.65;   // metres: grass keeps this far off the water (the water's surface falls a metre a metre past the bed's edge, so a height is a distance)
+ uvec4 pcg4(uvec4 v) {
+   v = v * 1664525u + 1013904223u;
+@@ -216,33 +216,25 @@ uvec4 pcg4(uvec4 v) {
+   return v;
+ }
+ void main() {
+-  int V = (2 * int(uSegs) - 1) * 3;
+-  int blade = gl_VertexID / V, k = gl_VertexID - blade * V;
+-  int w = int(uW);
+-  ivec2 c = ivec2(uC0) + ivec2(gl_InstanceID % w, gl_InstanceID / w);
++  o = vec4(0.0, 0.0, 0.0, -1.0);
++  ivec2 fc = ivec2(gl_FragCoord.xy);
++  bool second = (fc.x & 1) == 1;
++  int n = (fc.y - int(uTab.z)) * ${TABLE_W} + fc.x / 2;
++  if (n >= int(uTab.y)) { if (second) o = vec4(0.0); return; }
++  int NB = int(uTab.x);
++  int blade = n % NB, cellIdx = n / NB;
++  int tw = int(uBox.z);
++  ivec2 c = ivec2(uBox.xy) + ivec2(cellIdx % tw, cellIdx / tw);
+   vec2 eyeXZ = fr_eye.xz;
+-  float px = fr_view.x * fr_view.y;
+-  vec2 cc = (vec2(c) + 0.5) * uCell - eyeXZ;
+-  float cd = length(cc);
+-  float slack = 1.5 * uCell;
+-  if (cd - slack > uRing.y || cd + slack < uRing.x || (cd > 2.0 * slack + 3.0 && dot(cc, uWedge.xy) < uWedge.z * cd)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+   uint seed = uint(fr_meadow.x) * 2654435761u;
+   vec4 r = vec4(pcg4(uvec4(uvec2(c), uint(blade), 17u ^ seed))) / 4294967295.0;
+   vec4 s = vec4(pcg4(uvec4(uvec2(c), uint(blade), 91u ^ seed))) / 4294967295.0;
+   vec4 tu = vec4(pcg4(uvec4(uvec2(c), uint(blade / TUFT), 5u ^ seed))) / 4294967295.0;
+-  vec2 xz = (vec2(c) + tu.xy) * uCell + (r.xy - 0.5) * 0.012;
++  vec2 xz = (vec2(c) + tu.xy) * uBox.w + (r.xy - 0.5) * 0.012;
+   vec2 rel = xz - eyeXZ;
+   float dist = length(rel);
+-  float share = meadowCount(dist, px);
+-  float ring = (uBand.y > 0.0 ? smoothstep(uBand.x, uBand.y, dist) : 1.0) * (uBand.w > 0.0 ? 1.0 - smoothstep(uBand.z, uBand.w, dist) : 1.0);
+   float hg = groundH(xz, 0.05);
+-  vec3 eye = fr_eye.xyz;
+-  vec3 base = vec3(xz.x, hg - 0.05, xz.y);
+-  vec3 pe = base - eye;
+-  float dens = grassDensity(dist);
+-  float rank = (float(blade) + r.w) / uRing.z;
+-  float keep = share * dens * ring / GRASS_DMAX;
+-  if (rank >= keep || hg < fr_sea.x || dot(pe, fr_camF.xyz) < -3.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
++  if (hg < fr_sea.x) { if (second) o = vec4(0.0); return; }
+   // where the meadow stands: its field is positive, the land's matter leaves it grass (not steep, not high), it is dry of the rivers, and clear of the small rocks
+   float wl = -1e5; float up = log(1.0 + dist / R0); float th = atan(rel.y, rel.x);
+   if (up < float(NU) * DU) wl = gridRead(uWater, up, th);
+@@ -253,11 +245,62 @@ void main() {
+   }
+   float cov = grassCover(slope, hg - fr_sea.x);
+   float stones = up < float(NU) * DU ? texture(uRockCover, vec2((up / DU + 0.5) / float(NU + 1), (th / DU + 0.5) / float(NT))).w : 0.0;
+-  if (W_store(xz, 1e30) <= 0.0 || r.z > cov * 1.1 || hg < wl + RIVER_MARGIN || stones > 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
++  if (W_store(xz, 1e30) <= 0.0 || r.z > cov * 1.1 || hg < wl + RIVER_MARGIN || stones > 0.5) { if (second) o = vec4(0.0); return; }
++  float tone = (0.8 + 0.4 * fract(r.w * 61.7)) * (0.8 + 0.4 * meadowGrain(xz));
++  float pk = floor(s.z * 4095.0 + 0.5) * 4096.0 + floor(s.w * 4095.0 + 0.5);
++  o = second ? vec4(mix(fr_stand.z, fr_stand.w, s.y), s.x, pk, tone) : vec4(xz, hg, r.w);   // its height is its own number, never its rank or its distance
++}`,
++});
++
++/** The blade's vertex shader: Quick_Grass's taper, lean, wind and thickening (SimonDev, MIT), as grass.vert.glsl; the blade's place and numbers are read from the table (bladeTableProgram). */
++const GRASS_VS = /* glsl */ `
++uniform highp sampler2D uBlade;
++uniform float uCell, uW, uSegs;
++uniform vec2 uC0;
++uniform vec3 uWedge;   // the view's wedge on the ground: its axis (x, z) and the cosine of its half angle (below -1: all round)
++uniform vec3 uRing;    // the ring's near and far end, and a cell's blades at the most there can be: a blade's rank is (its index + its jitter) over this, the same at every zoom
++uniform vec4 uBand;    // where the ring's blades come in (from, to) and go out (from, to)
++uniform vec4 uBox;     // the ring's table: its first cell (x, z), its cells to a row
++uniform vec3 uTab;     // the ring's blades to a cell, its first texel in the table
++out vec3 vCol; out vec3 vN; out vec3 vP; out float vT;
++const float GRASS_DMAX = 3.2;
++const float GROW = 0.25;
++void main() {
++  int V = (2 * int(uSegs) - 1) * 3;
++  int blade = gl_VertexID / V, k = gl_VertexID - blade * V;
++  int w = int(uW);
++  ivec2 c = ivec2(uC0) + ivec2(gl_InstanceID % w, gl_InstanceID / w);
++  vec2 eyeXZ = fr_eye.xz;
++  float px = fr_view.x * fr_view.y;
++  vec2 cc = (vec2(c) + 0.5) * uCell - eyeXZ;
++  float cd = length(cc);
++  float slack = 1.5 * uCell;
++  if (cd - slack > uRing.y || cd + slack < uRing.x || (cd > 2.0 * slack + 3.0 && dot(cc, uWedge.xy) < uWedge.z * cd)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
++  ivec2 rc = c - ivec2(uBox.xy);
++  int slot = int(uTab.y) + (rc.y * int(uBox.z) + rc.x) * int(uTab.x) + blade;
++  ivec2 tc = ivec2(2 * (slot % ${TABLE_W}), slot / ${TABLE_W});
++  vec4 A = texelFetch(uBlade, tc, 0);
++  vec2 xz = A.xy;
++  { gl_Position = vec4(float(slot % 2048) / 1024.0 - 1.0, A.x * 0.2 + 0.1 * float(k), 0.5, 1.0); vCol = vec3(1.0, 0.0, 0.0); vN = vec3(0.0, 1.0, 0.0); vP = vec3(1.0); vT = 1.0; return; }
++  vec2 rel = xz - eyeXZ;
++  float dist = length(rel);
++  float share = meadowCount(dist, px);
++  float ring = (uBand.y > 0.0 ? smoothstep(uBand.x, uBand.y, dist) : 1.0) * (uBand.w > 0.0 ? 1.0 - smoothstep(uBand.z, uBand.w, dist) : 1.0);
++  vec3 eye = fr_eye.xyz;
++  vec3 base = vec3(xz.x, A.z - 0.05, xz.y);
++  vec3 pe = base - eye;
++  float dens = grassDensity(dist);
++  float rank = (float(blade) + A.w) / uRing.z;
++  float keep = share * dens * ring / GRASS_DMAX;
++  if (A.w < -5.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
++  vec4 B = texelFetch(uBlade, tc + ivec2(1, 0), 0);
++  float zi = floor(B.z / 4096.0);
++  vec4 s = vec4(B.y, 0.0, zi / 4095.0, (B.z - zi * 4096.0) / 4095.0);   // its facing, its lean number, its width number
++
+   int tri = k / 3, corner = k - tri * 3;
+   int v = tri + (((tri & 1) == 0) ? corner : (corner == 0 ? 0 : 3 - corner));
+   float row = float(v / 2), side = float(v & 1), t = row / uSegs;
+-  float H = mix(fr_stand.z, fr_stand.w, s.y);   // its height is its own number, never its rank or its distance
++  float H = B.x;
+   float seen = bladeSeen(H, dist, px);
+   if (seen <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+   float pxm = px * dist;
+@@ -287,9 +330,8 @@ void main() {
+   vec3 q = p - eye;
+   if (dot(n, q) > 0.0) n = -n;
+   vN = normalize(mix(vec3(0.0, 1.0, 0.0), n, 0.4));
+-  float tone = (0.8 + 0.4 * fract(r.w * 61.7)) * (0.8 + 0.4 * meadowGrain(xz));
+   float tm = mix(0.33, t * t, smoothstep(0.0, 1.0, share));
+-  vCol = meadowBladeCol(tm) * tone;
++  vCol = meadowBladeCol(tm) * B.w;
+   vT = t;
+   vP = q;
+   gl_Position = fr_viewProj * vec4(p, 1.0);
+@@ -311,9 +353,9 @@ void main() {
+   o = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);
+ }`;
+ 
+-/** The grass program's sources: the ground's field and the meadow's `where` (lowered as `W`, its constants after the others') are in the one shader. */
+-export const grassProgram = (ground: Lowered, where: Lowered) => ({
+-  vs: `${HEAD}${FIELD_PRELUDE}${GRID}${MATTER}${ground.glsl}${HEIGHT}${where.glsl}${WIND_VARS}${WIND}${RESOLVED}${MEADOW}${GRASS_VS}`,
++/** The grass program's sources: the blade table gives each blade's place and numbers (bladeTableProgram), so the shader needs neither the ground's field nor the meadow's `where`. */
++export const grassProgram = () => ({
++  vs: `${HEAD}${WIND_VARS}${WIND}${RESOLVED}${MEADOW}${GRASS_VS}`,
+   fs: `${HEAD}${LAND}${GRASS_FS}`,
+ });
+ 
+diff --git a/src/landfall/scene.ts b/src/landfall/scene.ts
+index bf99fb4..e8a658d 100644
+--- a/src/landfall/scene.ts
++++ b/src/landfall/scene.ts
+@@ -33,12 +33,13 @@ import {
+ import { DU, MESH_COLS, MESH_ROWS, meshIndices, NT, NU, R0 } from './grid.ts';
+ import { info, problem } from './log.ts';
+ import {
++  bladeTableProgram,
+   CELL0,
+   D0,
+   DMAX,
+   dens,
+-  grassProgram,
+   GRASS_REACH,
++  grassProgram,
+   icosphere,
+   MAX_DEPTH,
+   MEADOW,
+@@ -49,6 +50,7 @@ import {
+   rockDepth,
+   rockProgram,
+   share,
++  TABLE_W,
+   TILE_PX,
+   TILES,
+   tileProgram,
+@@ -71,6 +73,46 @@ export interface Camera {
+ }
+ 
+ /** A matter for the shader, in the constants texture: its colour, roughness, transmission, the layer count, then each layer (by: 0 slope, 1 height; at; softness; its colour, roughness, transmission). The layer count is data, so a layer is no recompile. */
++/** One ring's blade table: its cells (a box round the eye), the blades a cell holds, its place in the table's rows. */
++interface BladeRing {
++  k: number;
++  near: number;
++  far: number;
++  cell: number;
++  i0: number;
++  j0: number;
++  tw: number;
++  th: number;
++  nb: number;
++  n: number;
++  row: number;
++  rows: number;
++}
++/** The rings of geometry blades round an eye: out to GRASS_REACH, whatever the zoom (the blades by distance in metres). */
++function bladeRings(eye: readonly [number, number]): BladeRing[] {
++  const out: BladeRing[] = [];
++  let before = 0;
++  let row = 0;
++  for (const [k, ring] of RINGS.entries()) {
++    const near = 0.8 * before;
++    if (near >= GRASS_REACH) break;
++    const far = Math.min(ring.end, GRASS_REACH);
++    const cell = CELL0 * 2 ** k;
++    const i0 = Math.floor((eye[0] - far) / cell) - 1;
++    const j0 = Math.floor((eye[1] - far) / cell) - 1;
++    const tw = Math.floor((eye[0] + far) / cell) + 1 - i0 + 1;
++    const th = Math.floor((eye[1] + far) / cell) + 1 - j0 + 1;
++    const nb = Math.max(1, Math.ceil(D0 * dens(near) * cell * cell));
++    const n = tw * th * nb;
++    const rows = Math.ceil(n / TABLE_W);
++    out.push({ k, near, far, cell, i0, j0, tw, th, nb, n, row, rows });
++    row += rows;
++    before = ring.end;
++    if (ring.end >= GRASS_REACH) break;
++  }
++  return out;
++}
++
+ export function packMatter(m: Matter): number[] {
+   const own = (x: Matter) => [...x.color, x.roughness, x.transmission];
+   return [
+@@ -108,11 +150,12 @@ export class Spine {
+   /** the ground store read back once for the world and eye: the look's measuring reads the ground from it (the field's CPU body costs 24 ms a place) */
+   private groundStore: Float32Array | undefined;
+   private grassProg: Prog | undefined;
++  private bladeRings: BladeRing[] = [];
+   private rockProg: Prog | undefined;
+   private readonly rockMeshes: { vao: WebGLVertexArrayObject; inst: WebGLBuffer; count: number; n: number }[] = [];
+   private readonly emptyVao: WebGLVertexArrayObject;
+   private basis = { fwd: [1, 0, 0], right: [0, 0, 1], up: [0, 1, 0] };
+-  private readonly uniformAt = new Map<string, WebGLUniformLocation | null>();
++  private readonly uniformAt = new WeakMap<WebGLProgram, Map<string, WebGLUniformLocation | null>>();
+   private matterK: number[] = []; // the ground's matter, then the river's, packed after the field's constants (see packMatter)
+   private riverAt = -1; // the index of the river's matter in the constants, or -1
+   private look: Pick<World, 'sea' | 'ocean' | 'air' | 'horizon' | 'zenith'> | undefined;
+@@ -138,7 +181,7 @@ export class Spine {
+     this.canvas = canvas;
+     if (!gl.getExtension('EXT_color_buffer_float'))
+       throw new Error('this browser cannot render to float textures (EXT_color_buffer_float), which the store needs');
+-    this.bakes = new Cache<WebGLTexture>('bakes', 12, (t) => gl.deleteTexture(t));
++    this.bakes = new Cache<WebGLTexture>('bakes', 16, (t) => gl.deleteTexture(t));
+     this.frame = new FrameBlock(gl);
+     this.textures = new Textures(gl);
+     // the sky is Terrain's library as it is: the cube, the ambient light and the clouds it draws, for the same day as Landfall's default (Jun 21, 10 am, latitude 49)
+@@ -332,8 +375,8 @@ export class Spine {
+       return program(this.gl, 'ground', s.vs, s.fs);
+     });
+     this.grassProg = this.where
+-      ? this.programs.get(`grass:${l.shape}:${this.where.shape}`, () => {
+-          const sh = grassProgram(l, this.where as Lowered);
++      ? this.programs.get('grass', () => {
++          const sh = grassProgram();
+           return program(this.gl, 'grass', sh.vs, sh.fs);
+         })
+       : undefined;
+@@ -589,6 +632,7 @@ export class Spine {
+         ),
+       );
+       this.ensureBladeTiles();
++      this.ensureBladeTable(l, where);
+     } else {
+       if (!this.noMeadow) {
+         const gl = this.gl;
+@@ -619,6 +663,56 @@ export class Spine {
+     this.noTilesTex = t;
+     return t;
+   }
++  /** The blade table: per ring, each blade slot's place and numbers, baked once per place (the eye, the ground, the meadow, the rocks); the frame only bends and draws them. */
++  private ensureBladeTable(l: Lowered, where: Lowered): void {
++    const gl = this.gl;
++    const rings = bladeRings(this.eye);
++    const rows = rings.reduce((a, r) => a + r.rows, 0);
++    const key = `blades:${l.value}|${where.value}|${this.matterKey}|${this.rockKey}|${this.look?.sea ?? 0}|${this.eye}|${this.meadow?.number}|${this.meadow?.height}`;
++    const tex = this.bakes.get(key, () => {
++      const p = this.programs.get(`bladetable:${l.shape}:${where.shape}`, () => {
++        const sh = bladeTableProgram(l, where);
++        return program(gl, 'bladetable', sh.vs, sh.fs);
++      });
++      const t0 = performance.now();
++      this.last = 'baking the blade table';
++      this.writeFrame();
++      const tex = gl.createTexture();
++      if (!tex) throw new Error('blade table: could not create the texture');
++      gl.bindTexture(gl.TEXTURE_2D, tex);
++      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, 2 * TABLE_W, Math.max(1, rows));
++      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
++      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
++      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
++      try {
++        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
++        checkFramebuffer(gl, 'blade table');
++        gl.disable(gl.DEPTH_TEST);
++        this.textures.use(p);
++        for (const r of rings) {
++          gl.viewport(0, r.row, 2 * TABLE_W, r.rows);
++          gl.uniform4f(this.loc(p, 'uBox'), r.i0, r.j0, r.tw, r.cell);
++          gl.uniform3f(this.loc(p, 'uTab'), r.nb, r.n, r.row);
++          gl.drawArrays(gl.TRIANGLES, 0, 3);
++        }
++        gl.finish();
++        checkError(gl, 'blade table');
++        const dbg = new Float32Array(4 * 2 * TABLE_W);
++        gl.readPixels(0, 0, 2 * TABLE_W, 1, gl.RGBA, gl.FLOAT, dbg);
++        let alive = 0;
++        for (let i = 0; i < 2 * TABLE_W; i += 2) if ((dbg[4 * i + 3] ?? -1) >= 0) alive++;
++        info(`DBG ground ${this.ground} eye ${this.eye} sea ${this.look?.sea}; alive ${alive} of ${TABLE_W}; first ${Array.from(dbg.slice(0, 8)).join(',')}`);
++      } finally {
++        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
++      }
++      const ms = performance.now() - t0;
++      info(`baked the blade table (${rows * TABLE_W} slots): ${ms.toFixed(0)} ms`);
++      if (ms > 1000) problem(`baking the blade table took ${ms.toFixed(0)} ms`, new Error('a bake over 1 s'));
++      return tex;
++    });
++    this.textures.set('uBlade', tex);
++    this.bladeRings = rings;
++  }
+   /** The blades' tiles (the meadow's own blades seen from above, with mips; one array texture, a layer a tile): baked once per meadow number and blade heights, never per place or frame. */
+   private ensureBladeTiles(): void {
+     const m = this.meadow;
+@@ -824,9 +918,10 @@ export class Spine {
+     if (this.frames++ < 3) checkError(gl, 'drawing a frame');
+   }
+   private loc(p: Prog, name: string): WebGLUniformLocation | null {
+-    const key = `${p.label}:${name}`;
+-    if (!this.uniformAt.has(key)) this.uniformAt.set(key, this.gl.getUniformLocation(p.program, name));
+-    return this.uniformAt.get(key) ?? null;
++    let at = this.uniformAt.get(p.program);
++    if (!at) this.uniformAt.set(p.program, (at = new Map()));
++    if (!at.has(name)) at.set(name, this.gl.getUniformLocation(p.program, name));
++    return at.get(name) ?? null;
+   }
+   /** The rocks sorted into mesh depths by their distance from the eye (a rock's depth is fixed by the footprint at the most zoom). */
+   private classifyRocks(): void {
+@@ -882,13 +977,9 @@ export class Spine {
+       const mid = 0.5 * (w[0] + w[1]);
+       gl.uniform3f(this.loc(p, 'uWedge'), Math.sin(mid), -Math.cos(mid), Math.cos(0.5 * (w[1] - w[0])));
+     } else gl.uniform3f(this.loc(p, 'uWedge'), 0, 0, -2);
+-    const R = GRASS_REACH;
+-    let before = 0;
+-    for (const [k, ring] of RINGS.entries()) {
+-      const near = 0.8 * before;
+-      if (near >= R) break;
+-      const far = Math.min(ring.end, R);
+-      const cell = CELL0 * 2 ** k;
++    for (const r of this.bladeRings) {
++      const { k, near, far, cell } = r;
++      const ring = RINGS[k] as { end: number; segs: number };
+       const nb = Math.max(1, Math.ceil(D0 * dens(near) * share(near, px) * cell * cell));
+       let x0 = ex;
+       let x1 = ex;
+@@ -919,10 +1010,11 @@ export class Spine {
+       gl.uniform1f(this.loc(p, 'uSegs'), ring.segs);
+       gl.uniform2f(this.loc(p, 'uC0'), i0, j0);
+       gl.uniform3f(this.loc(p, 'uRing'), near, far, D0 * DMAX * cell * cell);
+-      const last = k === RINGS.length - 1;
+-      gl.uniform4f(this.loc(p, 'uBand'), near, before, last ? 0 : 0.8 * ring.end, last ? 0 : ring.end);
++      gl.uniform4f(this.loc(p, 'uBox'), r.i0, r.j0, r.tw, cell);
++      gl.uniform3f(this.loc(p, 'uTab'), r.nb, r.row * TABLE_W, 0);
++      gl.uniform4f(this.loc(p, 'uBand'), near, RINGS[k - 1]?.end ?? 0, 0.8 * far, far);
++      if (this.frames < 2) info(`DBG ring ${k} nb ${nb} inst ${wc}x${hc} locs ${['uBox', 'uTab', 'uRing', 'uCell'].map((n) => String(this.loc(p, n) !== null))} err ${gl.getError()} samplers ${p.samplers.map((q) => q.name)}`);
+       gl.drawArraysInstanced(gl.TRIANGLES, 0, nb * (2 * ring.segs - 1) * 3, wc * hc);
+-      before = ring.end;
+     }
+     gl.bindVertexArray(null);
+   }
