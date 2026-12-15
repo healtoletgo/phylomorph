@@ -322,3 +322,5 @@
 | 2026-12-15 | builder | Landfall grass rewrite step 1: the volume from the same population (1 - kept), THIN_GAIN and VOL_K deleted, HIDE fitted | 68,965 | 19 calls |
 | 2026-12-15 | builder | Landfall grass: HIDE derived from density, height and elevation; pool alive share measured (100%); volume steps by parallax | 83,739 | 31 calls |
 | 2026-12-15 | builder | Landfall tilt-6 meadow colour: cause looked for, not fixed (the clamp in hidden() binds past ~65 m; reverted) | 51,021 | 10 calls |
+| 2026-12-15 | builder | Landfall trail: GPU bytes by owner and the ground draw's steps, for the next hang report | 72,115 | 12 calls |
+| 2026-12-15 | builder | Landfall small fixes: river defaults in the prelude, tile reads throw, uniform cache and program lifetime, water tiles' key and distance, one eye height and sea level | 71,863 | 20 calls |

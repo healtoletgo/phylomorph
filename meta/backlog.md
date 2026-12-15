@@ -31,19 +31,19 @@ Sizes are S (an hour), M (a session) and L (several). The old Land study's backl
 
 ## 2. Wrong today: quick fixes (mostly S, no change to the look unless noted)
 - [x] **Errors and silent fallbacks** (a70235b): the ship script, address pan/tilt/fov (noted, the scene's view used), the world restore, invalid dates throw, unread handle heights throw, checkNewer, fetch timeouts, the sky's compile poll, views and `worldOf` errors at their source position.
-- [ ] **Left from it:** the river's width/depth/valleyWidth defaults 6 m, 1 m, 80 m are still in TypeScript (form/eval.ts:1052-1054; move them into the prelude); a failed read still becomes calm water (tiles.ts:241); `check()` still skips unset required inputs. S.
+- [x] **Left from it** (7606866, except `check()` skipping unset required inputs): the river's width/depth/valleyWidth defaults 6 m, 1 m, 80 m are still in TypeScript (form/eval.ts:1052-1054; move them into the prelude); a failed read still becomes calm water (tiles.ts:241); `check()` still skips unset required inputs. S.
 - [ ] **The checker and the runtime disagree:** `check()` skips list items and unset inputs, and every `worldOf` error points at line 1, column 1. The `not-lowerable` help is stale. [L3, L24]
-- [ ] **Cache keys and GL lifetime:** the uniform-location cache is keyed by label and never cleared, and a program can be deleted while in use. The water tiles' key leaves out the sea level. [G6, G7]
+- [x] (7606866) **Cache keys and GL lifetime:** the uniform-location cache is keyed by label and never cleared, and a program can be deleted while in use. The water tiles' key leaves out the sea level. [G6, G7]
 - [ ] **Seams that move with zoom:** the rock and snow layers read the dulled normal (fix: they read the undulled one). Changes the look. [G3]
 - [ ] **Rocks and ground rest on different surfaces:** the mesh uses store heights only, but a rock's base reads store plus tail, so far rocks float or sink. Confirm by picture first. [G1] M.
 - [ ] **The sun's floor:** the key light is held at 1.7° (sun.ts:30), so at sunset the glint doesn't sit under the sun's disc and never fades. [W5]
 - [ ] **The cube is 8-bit, gamma-coded, with its mips averaged in gamma,** so ambient light and blurred reflections come out too dim. Changes the look. [W11]
-- [ ] **The eye's height** is 1.7 m in scene.ts:71 and 1.65 m in the design. The sea level is held in three places. [L6, L7]
+- [x] (7606866: the eye stays 1.7 m; the design's 1.65 m is the ground under it; one sea level getter) **The eye's height** is 1.7 m in scene.ts:71 and 1.65 m in the design. The sea level is held in three places. [L6, L7]
 - [ ] Check by picture: a possible bald disc under the eye. [G8]
 - [ ] **Float32 at kilometres:** the noise lattice and the tail use absolute world coordinates, so fine bands jitter past about 10 km. [G2] M.
 
 ## 3. Slow: work in the wrong clock or not needed (perf)
-- [ ] **Water tiles are stepped at any distance** in the view's angle (scene.ts:972). `waterBand` loops over every tile for every water pixel. [W1, W2] S.
+- [x] (7606866, the distance limit; `waterBand`'s loop over every tile is still open) **Water tiles are stepped at any distance** in the view's angle (scene.ts:972). `waterBand` loops over every tile for every water pixel. [W1, W2] S.
 - [ ] **Sky work built every frame and never read:** cloud shadows, the night reflection pass (`stars.draw`), `moonLight`. Remove it, or wire it in under section 5. [W3] S.
 - [ ] **The sky target** is drawn at half scale over the whole canvas every frame, behind a ground that covers most of it. [W17] M.
 - [ ] **Rocks run the whole field twice per vertex every frame.** Mesh heights per place fixes it. [G9, R3] M.
