@@ -139,7 +139,7 @@ interface GrassDraw {
 const POOL_ROWS = 1024;
 const CELL_FLOATS = 5; // a listed instance: aCell (4), then the first row of its block
 /** the parts of a frame the benchmark can leave out, to time each: the water tiles' steps, and the blades' pixels alone (their vertices still run, each blade drawn with no width) */
-export type FramePart = 'blades' | 'blade pixels' | 'rocks' | 'volume' | 'water';
+export type FramePart = 'blades' | 'rocks' | 'volume' | 'water' | 'cloud shadows' | 'night';
 export class Spine {
   /** ms spent giving a field its ground at the eye (the CPU body) and baking its stores, since last read (the page's drag numbers) */
   readonly lap = { eye: 0, store: 0 };
@@ -613,7 +613,7 @@ export class Spine {
       return program(this.gl, 'ground volume', s.vs, s.fs);
     });
     this.groundProg = this.programs.get(`ground:${l.shape}`, () => {
-      const s = shaders.ground(l, MEADOW_BEND + MEADOW + BLADE_LIGHT + VOLUME);
+      const s = shaders.ground(l);
       return program(this.gl, 'ground', s.vs, s.fs);
     });
     this.bladeBakeProg = this.where
@@ -1058,7 +1058,7 @@ export class Spine {
           (this.light.exposure - this.exposure) * (1 - Math.exp(-Math.min(1, (now - this.exposureAt) / 1000)));
     this.exposureAt = now;
     f.set('sun', [...this.light.dir, this.exposure]);
-    f.set('glow', [...this.light.glow, this.light.night]);
+    f.set('glow', this.off.has('night') ? [0, 0, 0, 0] : [...this.light.glow, this.light.night]);
     f.set('light', [...this.light.sun, this.light.beta]);
     f.set('weather', [this.light.cover, (eye[1] ?? 0) - this.sea, this.light.wind, this.light.rain]);
     const [nx, nz, near, share, fx, fz, far] = this.clouds as [number, number, number, number, number, number, number];
@@ -1088,9 +1088,11 @@ export class Spine {
     f.upload();
   }
 
-  /** wait for the GPU to finish what was drawn (a time that includes it) */
+  /** wait for the GPU to finish what was drawn (a time that includes it): a pixel read back, as a browser may let gl.finish return early */
   finish(): void {
-    this.gl.finish();
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
   }
   /** One drawn frame: the frame block once, then the passes. */
   draw(): void {
@@ -1120,7 +1122,8 @@ export class Spine {
     }
     this.last = "making the clouds' shadow map";
     const eyeY = this.ground + EYE_HEIGHT;
-    this.sky.shadow([this.eye[0], eyeY, this.eye[1]], eyeY - this.sea, this.clouds);
+    if (this.off.has('cloud shadows')) this.clouds.fill(0);
+    else this.sky.shadow([this.eye[0], eyeY, this.eye[1]], eyeY - this.sea, this.clouds);
     this.textures.set('uCloudShadow', this.sky.cloudShadow);
     this.writeFrame();
     this.last = 'making the shadow map';
@@ -1156,7 +1159,7 @@ export class Spine {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     }
-    // the rocks and blades first, then the ground: its shader (the blades' volume, the dearest per pixel) is then skipped by the depth test wherever they hide it
+    // the rocks and blades first, then the ground: its shader is then skipped by the depth test wherever they hide it
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
     this.last = 'drawing the rocks';
@@ -1584,7 +1587,6 @@ export class Spine {
     gl.disable(gl.BLEND);
     gl.disable(gl.CULL_FACE);
     gl.enable(gl.DEPTH_TEST);
-    gl.uniform1f(this.loc(p, 'uNoPixels'), this.off.has('blade pixels') ? 1 : 0);
     gl.uniform3f(this.loc(p, 'uWedge'), ...this.grassWedge);
     gl.bindVertexArray(this.grassVao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.grassCells);

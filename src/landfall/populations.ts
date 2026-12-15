@@ -113,35 +113,33 @@ const float FAR_F0 = 0.03;    // metres a pixel spans where the blades are first
 const float FAR_F1 = 0.004;   // and past them (from twice their reach): earlier, so the far meadow's blades stay strokes and never thin to speckle
 const float FAR_D0 = 30.0;   // the geometry blades' end: past it the canopy grows with distance
 const float VOL_UNDER_STEPS = 3.0;   // the volume's steps under the geometry blades, past twice FAR_D0
-// a tile read through the world cell it stands in: the cell's own turn and offset, its border wobbled by noise (no straight seam)
-// the cell a tile is read through: its turn a and offset off, from the cell's number and the tile's own (the meadow's, and 0 or 41: its place in TILES), the border wobbled by noise
-void tileCellOf(vec2 xz, float size, float cell, float seed, out float a, out vec2 off) {
-  uint tn = uint(fr_meadow.x) * 64u + uint(seed);
-  vec2 w = vec2(vnoise(xz * 0.31, streamSalt(tn, S_TILE_WOBBLE_X)), vnoise(xz * 0.31, streamSalt(tn, S_TILE_WOBBLE_Y))) - 0.5;
-  ivec2 id = ivec2(floor(xz / cell + 0.6 * w));
-  a = 6.2831853 * rand01(streamSalt(tn, S_TILE_TURN), ivec3(id, 0));
-  uint so = streamSalt(tn, S_TILE_OFFSET);
-  off = vec2(rand01(so, ivec3(id, 0)), rand01(so, ivec3(id, 1))) * size;
+// a tile is read through the world cell it stands in: the cell's own turn and offset, its border wobbled by noise (no straight seam)
+// the wobble at a place: slow (3 m and up), so a pixel works it out once for all its steps
+vec2 tileWobble(vec2 xz) {
+  return vec2(vnoise(xz * 0.31, streamSalt(MEADOW_NO, S_TILE_WOBBLE_X)), vnoise(xz * 0.31, streamSalt(MEADOW_NO, S_TILE_WOBBLE_Y))) - 0.5;
 }
-// a tile read through the world cell it stands in
-vec4 tileRead(float layer, vec2 xz, float size, float cell, float seed, float lod) {
-  float a; vec2 off; tileCellOf(xz, size, cell, seed, a, off);
-  float c = cos(a), s = sin(a);
-  return textureLod(uTiles, vec3((vec2(c * xz.x - s * xz.y, s * xz.x + c * xz.y) + off) / size, layer), lod);
+// the place in the tile (seed: 0 or 41, its own in TILES), and R, the cell's turn over the tile's size
+vec2 tileAt(vec2 xz, vec2 wobble, float size, float cell, float seed, out mat2 R) {
+  ivec2 id = ivec2(floor(xz / cell + 0.6 * wobble));
+  vec4 r = rand4(streamSalt(uint(fr_meadow.x) * 64u + uint(seed), S_TILE_CELL), ivec3(id, 0));
+  float a = 6.2831853 * r.x, c = cos(a), s = sin(a);
+  R = mat2(c, s, -s, c) / size;
+  return R * xz + r.yz;
+}
+vec4 tileRead(float layer, vec2 xz, vec2 wobble, float size, float cell, float seed, float lod) {
+  mat2 R; vec2 uv = tileAt(xz, wobble, size, cell, seed, R);
+  return textureLod(uTiles, vec3(uv, layer), lod);
 }
 // the same read with the pixel's footprint given as two axes on the ground (metres): a long one along the ray's run, a short one across it. The tile's mips are anisotropically filtered, so a thin upright blade
 // stays a stroke along the run and does not blur into the mean (the mip follows the short axis)
-vec4 tileGrad(float layer, vec2 xz, float size, float cell, float seed, vec2 ax, vec2 ay) {
-  float a; vec2 off; tileCellOf(xz, size, cell, seed, a, off);
-  float c = cos(a), s = sin(a);
-  mat2 R = mat2(c, s, -s, c) / size;
-  return textureGrad(uTiles, vec3((vec2(c * xz.x - s * xz.y, s * xz.x + c * xz.y) + off) / size, layer), R * ax, R * ay);
+vec4 tileGrad(float layer, vec2 xz, vec2 wobble, float size, float cell, float seed, vec2 ax, vec2 ay) {
+  mat2 R; vec2 uv = tileAt(xz, wobble, size, cell, seed, R);
+  return textureGrad(uTiles, vec3(uv, layer), R * ax, R * ay);
 }
 // the meadow's albedo seen by the ray rdv (eye to ground) arriving at the ground point P, a pixel f metres across: stepped down through the canopy from its top, each step the tile read at the
 // ray's place (less the wind's bend at that height), at the mip its footprint (across: f, along the ray: the step's run) asks for, its coverage the step's chance to stop the ray
-// Returns the blades' own lit colour (bladeShade at each hit, premultiplied by its coverage) and in .a what the ray leaves for the ground beneath; clumpK (mean one) scales the whole.
-vec4 meadowVolume(vec2 P, vec3 rdv, vec3 gn, float f, Shadow shadow, out float clumpK) {
-  clumpK = 1.0;
+// Returns the blades' own lit colour (bladeShade at each hit, premultiplied by its coverage) and in .a what the ray leaves for the ground beneath; the clumps (mean one) scales the whole.
+vec4 meadowVolume(vec2 P, vec3 rdv, vec3 gn, float f, Shadow shadow) {
   float Hm = fr_stand.w;
   if (Hm <= 0.0 || fr_meadow.y > 0.5) return vec4(0.0, 0.0, 0.0, 1.0);   // fr_meadow.y: the volume switched off (the benchmark's stages, Spine.off)
   // past the blades' end the canopy grows with distance (heights, run and widths alike, by sc): the far meadow is the meadow at the blades' end seen again, its strokes the size they are there.
@@ -162,11 +160,15 @@ vec4 meadowVolume(vec2 P, vec3 rdv, vec3 gn, float f, Shadow shadow, out float c
   float jcell = exp2(floor(log2(max(0.004 * Q, 0.5 * f))));
   float jit = rand01(streamSalt(MEADOW_NO, S_MEADOW_JITTER), ivec3(ivec2(floor((P + slope * Hs) / jcell)), 0));
   vec3 eyeDir = normalize(vec3(-rdv.x, 0.0, -rdv.z) + vec3(1e-4, 0.0, 0.0));   // toward the eye along the ground: an upright blade turns its face to the view
+  // the population is one: the geometry draws the ranks it keeps (its share, as bladeKeep reckons it), the volume draws what it drops, as the dropped share of the same tile's cover
+  float kept = meadowCount(f, 1.0);
+  kept *= meadowThin(max(-dot(rdv, gn), 0.0), f, 195.0 * GRASS_DENSITY * kept);
+  float dropped = 1.0 - kept;
   // the steps: as many as the canopy's parallax has pixels. The ray's run from the canopy's top to its base is |slope| Hs metres along the ground, a pixel across the view f metres, so the top and base of
   // the canopy separate on screen by |slope| Hs / f pixels, and a step a pixel apart (never fewer than VOL_UNDER_STEPS, never more than 12) shows no gap. The count is a float, the last step cut by the jitter
   float nf = clamp(length(slope) * Hs / max(f, 1e-5), VOL_UNDER_STEPS, 12.0);
   nf = mix(nf, VOL_UNDER_STEPS, smoothstep(FAR_D0, 2.0 * FAR_D0, dE));   // past the blades' first 30 m the geometry blades stand over it everywhere: it shows only between them, so a few steps do
-  int n = int(ceil(nf));
+  int n = dropped < 0.002 ? 0 : int(ceil(nf));   // (where the geometry draws every blade, under the eye, no step could add a thing)
   float ds = length(slope) * Hs / nf;
   float fp = 1.5 * f / Q;   // the pixel in the tile's own metres: what blurs a blade into the mean is the pixel across the view; the run along the ray is read as a stroke (tileGrad)
   float lodA = clamp(log2(fp * TILE_PX / TILE_A), 0.0, 10.0), lodB = clamp(log2(fp * TILE_PX / TILE_B), 0.0, 10.0);
@@ -178,10 +180,6 @@ vec4 meadowVolume(vec2 P, vec3 rdv, vec3 gn, float f, Shadow shadow, out float c
   float dw = 0.5 + 0.7 * (0.6 * vnoise(P * 0.2, streamSalt(MEADOW_NO, S_MEADOW_DENSITY_A)) + 0.4 * vnoise(P * 0.08, streamSalt(MEADOW_NO, S_MEADOW_DENSITY_B)));
   vec2 bend = meadowBend(P);
   float Hg = 0.8 * Hs * hs, lenF = clamp(Hg / (0.45 * sc), 0.6, 1.7);
-  // the population is one: the geometry draws the ranks it keeps (its share, as bladeKeep reckons it), the volume draws what it drops, as the dropped share of the same tile's cover
-  float kept = meadowCount(f, 1.0);
-  kept *= meadowThin(max(-dot(rdv, gn), 0.0), f, 195.0 * GRASS_DENSITY * kept);
-  float dropped = 1.0 - kept;
   vec3 acc = vec3(0.0);
   float T = 1.0;
   // one value for the pixel, out of the steps: the light's inputs, the grain's tone, the lean
@@ -189,6 +187,7 @@ vec4 meadowVolume(vec2 P, vec3 rdv, vec3 gn, float f, Shadow shadow, out float c
   float glow = bladeGlow(rdv);
   float grainK = 0.8 + 0.4 * meadowGrain(P);
   float lean = length(bend) * lenF;
+  vec2 wob1 = tileWobble(P / q0), wob2 = tileWobble(P / (2.0 * q0));   // the two octaves'
   for (int i = 0; i < 12; i++) {
     if (i >= n || T < 0.002) break;   // (past the step that leaves under 0.2% of the light, the rest can't be seen)
     if (float(i) + jit >= nf) break;
@@ -196,9 +195,11 @@ vec4 meadowVolume(vec2 P, vec3 rdv, vec3 gn, float f, Shadow shadow, out float c
     float tt = clamp(z / Hg, 0.0, 1.0);
     vec2 root = P + slope * z - bend * (Hg * lenF * (0.45 * tt + 0.55 * tt * tt));
     // each step reads one of the two octaves, the finer with the chance 1 - qw (a hash of the step and the grass's own jitter): the blend is in the steps, at one read a step
-    float qs = fract(jit * 7.31 + float(i) * 0.618034) < qw ? 2.0 * q0 : q0;
-    vec4 a = tileGrad(0.0, root / qs, TILE_A, 2.0, 0.0, axRun / qs, axAcross / qs);
-    vec4 b = tileGrad(1.0, root / qs, TILE_B, 3.3, 41.0, axRun / qs, axAcross / qs);
+    bool upper = fract(jit * 7.31 + float(i) * 0.618034) < qw;
+    float qs = upper ? 2.0 * q0 : q0;
+    vec2 wob = upper ? wob2 : wob1;
+    vec4 a = tileGrad(0.0, root / qs, wob, TILE_A, 2.0, 0.0, axRun / qs, axAcross / qs);
+    vec4 b = tileGrad(1.0, root / qs, wob, TILE_B, 3.3, 41.0, axRun / qs, axAcross / qs);
     float c = a.w + b.w - a.w * b.w;
     if (c < 0.003) continue;
     vec3 q = mix(b.xyz / max(b.w, 1e-3), a.xyz / max(a.w, 1e-3), a.w / (a.w + b.w + 1e-5));   // height fraction, number, radius
@@ -220,16 +221,17 @@ vec4 meadowVolume(vec2 P, vec3 rdv, vec3 gn, float f, Shadow shadow, out float c
   }
   // past a blade under a pixel the canopy shows its clumps: the tile's own cover and height at the pixel's scale (never finer than 2 cm), a contrast about their mean (so the mean stays)
   float fm = max(1.5 * f, 0.06);
-  vec4 ma = tileRead(0.0, P, TILE_A, 2.0, 0.0, clamp(log2(fm * TILE_PX / TILE_A), 0.0, 10.0));
-  vec4 mb = tileRead(1.0, P, TILE_B, 3.3, 41.0, clamp(log2(fm * TILE_PX / TILE_B), 0.0, 10.0));
+  vec2 wobP = tileWobble(P);
+  vec4 ma = tileRead(0.0, P, wobP, TILE_A, 2.0, 0.0, clamp(log2(fm * TILE_PX / TILE_A), 0.0, 10.0));
+  vec4 mb = tileRead(1.0, P, wobP, TILE_B, 3.3, 41.0, clamp(log2(fm * TILE_PX / TILE_B), 0.0, 10.0));
   vec4 ta = textureLod(uTiles, vec3(0.5, 0.5, 0.0), 10.0), tb = textureLod(uTiles, vec3(0.5, 0.5, 1.0), 10.0);
   float mot = (ma.x + mb.x) / max(ta.x + tb.x, 1e-4);
   // and the irregular mottling of the pixel's own size (a power of two near it), from the world: two octaves of noise, mean one
   float cell = exp2(floor(log2(max(2.5 * f, 0.04))));
   float fine = (vnoise(P / cell, streamSalt(MEADOW_NO, S_MEADOW_MOTTLE_A)) - 0.5) + 0.7 * (vnoise(P / (3.1 * cell), streamSalt(MEADOW_NO, S_MEADOW_MOTTLE_B)) - 0.5);
   float clump = clamp(1.0 + (mot - 1.0) + 0.4 * fine, 0.4, 1.8);
-  clumpK = mix(1.0, clump, coarse * smoothstep(0.003, 0.025, f) * (1.0 - smoothstep(0.03, 0.09, f)));
-  return vec4(acc, T);
+  float clumpK = mix(1.0, clump, coarse * smoothstep(0.003, 0.025, f) * (1.0 - smoothstep(0.03, 0.09, f)));
+  return vec4(acc, T) * clumpK;
 }
 `;
 
@@ -355,7 +357,6 @@ void main() { o = vRow; }`;
 const GRASS_VS = /* glsl */ `
 uniform highp sampler2D uBlades;
 uniform vec3 uWedge;   // the view's wedge on the ground: its axis (x, z) and half angle (radians; 4: all round). A blade is drawn within 2 m (WEDGE_M) of it
-uniform float uNoPixels;   // 1: the benchmark's stage that times the blades' vertices alone (each drawn with no width)
 out vec3 vCol; out vec3 vN; out vec3 vP; out float vT; out float vPast;
 void main() {
   int V = (2 * int(uSegs) - 1) * 3;
@@ -392,7 +393,7 @@ void main() {
   float taperW = v == 2 * int(uSegs) ? 0.0 : (t < 0.1 ? mix(foot, 1.0, t / 0.1) : 1.0 - 0.92 * (t - 0.1) / 0.9);
   float W = 0.011 * (0.7 + 0.6 * s.w) / max(share, 1e-3);   // thin and wiry, as the volume's blades
   W = min(max(W, pxm), H / mix(15.0, 6.0, smoothstep(3.0, 12.0, dist))) * taperW;
-  W *= seen * clamp((keep - rank) / (GROW * keep), 0.0, 1.0) / (1.0 - 0.5 * GROW) * (1.0 - uNoPixels);
+  W *= seen * clamp((keep - rank) / (GROW * keep), 0.0, 1.0) / (1.0 - 0.5 * GROW);
   float a = 6.2831853 * s.x;
   vec2 face = vec2(cos(a), sin(a)), across = vec2(-face.y, face.x);
   vec2 bend = meadowBend(xz);

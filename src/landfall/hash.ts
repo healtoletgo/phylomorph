@@ -35,8 +35,6 @@ export const STREAM = {
   TILE_BLADE_TRAIT: 6,
   TILE_WOBBLE_X: 7, // the wobble of a tile cell's border
   TILE_WOBBLE_Y: 8,
-  TILE_TURN: 9, // a tile cell's turn
-  TILE_OFFSET: 10, // and offset
   MEADOW_PATCH: 11, // the meadow's patches
   MEADOW_JITTER: 12, // the volume's start jitter
   MEADOW_HEIGHT_A: 13, // the canopy's height, two octaves
@@ -58,6 +56,7 @@ export const STREAM = {
   FOAM_A: 29,
   FOAM_B: 30,
   TILE_KICK: 31, // the simulated tiles' stir
+  TILE_CELL: 32, // a tile cell's turn and offset (9 and 10 were these, apart)
 } as const;
 export type StreamName = keyof typeof STREAM;
 

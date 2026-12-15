@@ -154,6 +154,7 @@ ${OUTPUT}
 // The eye in the dark: its colour vision fades with the light that reaches it, and what is left leans blue. It goes by
 // each place's own brightness, not the hour alone, so a lamp's pool keeps its colours in the middle of the night.
 vec3 byNight(vec3 col) {
+  if (fr_glow.w <= 0.0) return col;   // by day
   float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
   float dark = fr_glow.w * (1.0 - smoothstep(0.03, 0.3, lum));
   return mix(col, lum * vec3(0.6, 0.98, 1.8), 0.75 * dark);
@@ -402,9 +403,9 @@ void main() {
   g3 = vec4(diffuseVariance(mt.roughness * mt.roughness + rel * rel), sh.z, 0.0, 1.0);
 }`,
 });
-export const ground = (l: Lowered, meadow: string) => ({
+export const ground = (l: Lowered) => ({
   vs: groundVs(l),
-  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${SHADOW}${WIND}${WATER}${meadow}
+  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${SHADOW}${WIND}${WATER}
 in vec2 vP; in float vH; out vec4 o;
 uniform highp sampler2D uG0, uG1, uG2, uG3;   // the ground's fixed work for this view (groundCache): a texel a pixel
 uniform highp sampler2D uVolC, uVolD;   // the half-size volume (groundVolume): colour, and the depth it has (0: none)
@@ -428,33 +429,29 @@ void main() {
   vec3 alb = g2.rgb;
   float mc = g2.a;
   Shadow shadow = shadowAt(vec3(vP.x, vH, vP.y));
-  float clumpK = 1.0;
   vec4 vol = vec4(0.0, 0.0, 0.0, 1.0);
   float dd = abs(dFdx(dist)) + abs(dFdy(dist));   // (outside any branch: the upsample's tolerance)
   // the blades' volume, marched from the pixel's own footprint, already lit: read from
   // the half-size pass (groundVolume), its four nearest samples weighted by how near they are on screen and in depth
-  if (mc > 0.01) {
-    bool done = false;
-    {
-      ivec2 hs = textureSize(uVolD, 0);
-      vec2 hp = gl_FragCoord.xy * 0.5 - 0.5;
-      ivec2 b = ivec2(floor(hp));
-      vec2 fr = hp - vec2(b);
-      vec4 sum = vec4(0.0); float wsum = 0.0;
-      float tol = 0.02 * dist + 4.0 * dd;
-      for (int k = 0; k < 4; k++) {
-        ivec2 q = clamp(b + ivec2(k & 1, k >> 1), ivec2(0), hs - 1);
-        float d = texelFetch(uVolD, q, 0).x;
-        if (d <= 0.0) continue;   // no volume there: it would darken this pixel's blades
-        float bw = ((k & 1) == 1 ? fr.x : 1.0 - fr.x) * ((k >> 1) == 1 ? fr.y : 1.0 - fr.y);
-        float r = (d - dist) / tol;
-        float w = (bw + 1e-3) / (1e-3 + r * r * r * r);
-        sum += w * texelFetch(uVolC, q, 0); wsum += w;
-      }
-      // (a pixel none of whose samples is at its depth marches its own volume)
-      if (wsum > 0.01) { vol = sum / wsum; done = true; }
+  if (mc > 0.01 && fr_meadow.y < 0.5) {
+    ivec2 hs = textureSize(uVolD, 0);
+    vec2 hp = gl_FragCoord.xy * 0.5 - 0.5;
+    ivec2 b = ivec2(floor(hp));
+    vec2 fr = hp - vec2(b);
+    vec4 sum = vec4(0.0); float wsum = 0.0;
+    float tol = 0.02 * dist + 4.0 * dd;
+    for (int k = 0; k < 4; k++) {
+      ivec2 q = clamp(b + ivec2(k & 1, k >> 1), ivec2(0), hs - 1);
+      float d = texelFetch(uVolD, q, 0).x;
+      if (d <= 0.0) continue;   // no volume there: it would darken this pixel's blades
+      float bw = ((k & 1) == 1 ? fr.x : 1.0 - fr.x) * ((k >> 1) == 1 ? fr.y : 1.0 - fr.y);
+      float r = (d - dist) / tol;
+      float w = (bw + 1e-3) / (1e-3 + r * r * r * r);
+      sum += w * texelFetch(uVolC, q, 0); wsum += w;
     }
-    if (!done) vol = meadowVolume(vP, normalize(to), gn, f, shadow, clumpK);
+    // a pixel none of whose samples is at its depth takes the nearest in depth. It never marches its own: the march
+    // in this shader made every ground pixel dearer, 2 ms of the volume's 2.6 (measured 2026-12-15)
+    if (wsum > 0.0) vol = sum / wsum;
   }
   vec3 vv = normalize(-to);
   float past = lightPast(shadow, 0.0);
@@ -462,7 +459,7 @@ void main() {
   // a small glow where the sun is behind the grass
   col += alb * fr_light.rgb * 0.5 * pow(max(dot(-vv, fr_sun.xyz), 0.0), 3.0) * mc * past;
   // the lit blades over the lit earth beneath them; the haze comes once, below
-  col = mix(col, (vol.rgb + vol.a * col) * clumpK, mc);
+  col = mix(col, vol.rgb + vol.a * col, mc);
   // the one water surface: the sea at the sea's level, a river at its level in the bed (the water's store:
   // R the level, GB the current); the water is drawn where the ground is below it
   float wl = vH + gw.y; vec2 wflow = gw.zw;
@@ -493,7 +490,7 @@ void main() {
 
 /** The meadow's volume at half the ground's size in each direction (a quarter of the pixels): the same mesh, each pixel
  * reading the cache at its own place (twice its coordinates), writing the volume's colour and what it leaves
- * (clumpK folded in) and the distance it was marched at (0 where there is no meadow). The ground's pass reads it back,
+ * and the distance it was marched at (0 where there is no meadow). The ground's pass reads it back,
  * weighted by that distance. */
 export const groundVolume = (l: Lowered, meadow: string) => ({
   vs: groundVs(l),
@@ -520,9 +517,7 @@ void main() {
     float dist = length(to);
     float f = max(dist * fr_view.x, 0.003);
     vec3 gn = vec3(g1.z, sqrt(max(0.0, 1.0 - g1.z * g1.z - g1.w * g1.w)), g1.w);
-    float clumpK = 1.0;
-    vec4 vol = meadowVolume(vP, normalize(to), gn, f, shadowAt(vec3(vP.x, vH, vP.y)), clumpK);
-    oC = vec4(vol.rgb * clumpK, vol.a * clumpK); oD = vec4(dist, 0.0, 0.0, 1.0);
+    oC = meadowVolume(vP, normalize(to), gn, f, shadowAt(vec3(vP.x, vH, vP.y))); oD = vec4(dist, 0.0, 0.0, 1.0);
   }
 }`,
 });

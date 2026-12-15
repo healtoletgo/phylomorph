@@ -70,6 +70,15 @@ Sizes are S (an hour), M (a session) and L (several). The old Land study's backl
   earlier run started at 45 to 46. Everything is 2 to 2.6x slower: at 60° 30.1 ms a draw (was 13.3), the ground alone 10.2
   (was 4.4), the volume about 14.3 (was 6.5, still half); at 5° 43.0 (was 16.8); turning 17 to 22 fps (was 36 to 46). The
   parts slowed alike, so nothing points at the cloud shadows or the night; a small cost could still hide in it.
+  **A second warm run** (072ad4c): the CPU started at its usual 45 ms, yet draws were 1.6x 922b9c3's (21.4 ms at 60°), the
+  ground alone 1.9x: two runs can't separate the heat from a part's cost. So the bench now switches each part on and off
+  within a fraction of a second (`pair()` in main.ts; repeats to 0.1 ms on the desktop). There the cloud shadows and the
+  night cost 1 to 2% each. Read those lines on the phone.
+  **The meadow's volume made cheaper, the look kept:** most of its cost was not the volume but its march compiled into
+  the ground's shader as a fallback few pixels took; that march is gone (such a pixel takes its neighbour nearest in
+  depth), the tiles' wobble is worked out once a pixel, and no step is marched where the blades carry it all. Desktop at
+  the phone's size, "Rolling grass hills": 6.5 to 3.6 ms a draw. Zoom sweep 0.176 (was 0.179). **The phone is not
+  measured yet.**
 - [x] **The clouds cast shadows** (the sky's own map, read inside `shadowAt()`, so the ground, blades, volume, rocks and water all take them; it slides with the wind between makes). The scene's cumulus went from 0.12 to 0.28: at 0.12 the clouds were too thin to shade anything. Not yet benched on the phone. The moon casts no cloud shadows.
 - [x] **Shadows keep up with the sky** (Shawn, 2026-12-15: they lagged when he dragged time). The land's map was made an
   eighth a frame and shown 8 to 15 frames late; now the slice the view sees is made whole in the frame that reads it,

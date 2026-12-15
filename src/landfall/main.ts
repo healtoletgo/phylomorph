@@ -729,6 +729,48 @@ function boot(): void {
         ownWork(),
     );
   };
+  /**
+   * one part's cost: the view held, the part switched on, off, off, on ... within a fraction of a second, each side
+   * a few draws timed until the GPU has finished them (a frame's interval is whole refreshes: too coarse for a part).
+   * Says the cost (the median of the neighbouring on-and-off differences, and their spread) and what a draw takes
+   * with the part.
+   */
+  const pair = async (name: string, off: FramePart): Promise<void> => {
+    const [COUPLES, DRAWS] = [9, 6];
+    const side = async (without: boolean): Promise<number> => {
+      await nextFrame();
+      if (without) spine.off.add(off);
+      else spine.off.delete(off);
+      spine.draw(); // the switch's own work (a list made again) and what the GPU still had in hand: not counted
+      spine.finish();
+      const t = performance.now();
+      for (let i = 0; i < DRAWS; i++) spine.draw();
+      spine.finish();
+      return (performance.now() - t) / DRAWS;
+    };
+    const costs: number[] = [];
+    const whole: number[] = [];
+    try {
+      for (let c = 0; c < COUPLES; c++) {
+        const first = await side(c % 2 === 1);
+        const second = await side(c % 2 === 0);
+        const [on, without] = c % 2 === 0 ? [first, second] : [second, first];
+        costs.push(on - without);
+        whole.push(on);
+      }
+    } finally {
+      spine.off.delete(off);
+    }
+    const sorted = (xs: number[]): number[] => [...xs].sort((a, b) => a - b);
+    const mid = (xs: number[]): number => sorted(xs)[xs.length >> 1] as number;
+    const all = sorted(costs);
+    info(
+      `bench ${name}, ${off} on and off: costs ${mid(costs).toFixed(1)} ms a draw ` +
+        `(${(all[0] as number).toFixed(1)} to ` +
+        `${(all[all.length - 1] as number).toFixed(1)}) of ${mid(whole).toFixed(1)}, ` +
+        `${((100 * mid(costs)) / mid(whole)).toFixed(0)}%`,
+    );
+  };
   const runBench = async (say: (s: string) => void): Promise<void> => {
     const keep = { view: { ...view }, when: { ...when }, selected };
     const t0 = performance.now();
@@ -740,8 +782,8 @@ function boot(): void {
     const heatStart = heat();
     info(
       `bench: started; canvas ${canvas.width}x${canvas.height} at ${devicePixelRatio}x, ${views.length} views, the ` +
-        'meadow still at 60° and 5°, five zooms turning, the meadow part by part at 60° and 5°, two turns, a day ' +
-        'and a handle drag',
+        'meadow still at 60° and 5°, five zooms turning, the parts switched on and off at 60° and 5°, two turns, ' +
+        'a day and a handle drag',
     );
     try {
       for (const v of views) {
@@ -767,33 +809,25 @@ function boot(): void {
             look({ yaw: meadowView.pan + 20 * f, pitch: meadowView.tilt, zoom: zoomFor(fov) }),
           );
         }
-        // each part left out in turn, at the meadow's widest view and at 5°:
-        // the frame's cost by part where it is drawn every day and where it is dearest
-        const leftOut: [string, FramePart[]][] = [
-          ['everything', []],
-          ['without the blades', ['blades']],
-          ["without the blades' pixels (their vertices still run)", ['blade pixels']],
-          ['without the volume', ['volume']],
-          ['without the rocks', ['rocks']],
-          ["without the water tiles' steps", ['water']],
-          ['without blades, volume, rocks and water', ['blades', 'volume', 'rocks', 'water']],
-        ];
-        for (const fov of [60, 5])
-          for (const [name, off] of leftOut) {
-            say(`${fov}° ${name}`);
-            spine.off.clear();
-            for (const o of off) spine.off.add(o);
-            try {
-              await stage(
-                `zoom ${fov}° ${name}`,
-                2000,
-                (f) => look({ yaw: meadowView.pan + 20 * f, pitch: meadowView.tilt, zoom: zoomFor(fov) }),
-                REPEAT,
-              );
-            } finally {
-              spine.off.clear();
-            }
+        // each part switched off and on in turn within seconds, so both sides are equally warm and the difference
+        // is the part's own cost (two runs, or two stages, differ more by the phone's heat than by a part)
+        const parts60: FramePart[] = ['volume', 'blades', 'rocks', 'water', 'cloud shadows'];
+        for (const [fov, offs] of [
+          [60, parts60],
+          [5, ['volume', 'blades']],
+        ] as [number, FramePart[]][]) {
+          look({ yaw: meadowView.pan, pitch: meadowView.tilt, zoom: zoomFor(fov) });
+          for (const off of offs) {
+            say(`${fov}°, ${off} on and off`);
+            await pair(`zoom ${fov}°`, off);
           }
+        }
+        say('midnight, night on and off');
+        look({ yaw: meadowView.pan, pitch: meadowView.tilt, zoom: zoomFor(60) });
+        setWhen({ time: 0 });
+        for (let i = 0; i < 20; i++) await nextFrame(); // the sky's cube redrawn for the hour, a step a frame
+        await pair('zoom 60° at midnight', 'night');
+        setWhen(keep.when);
       }
       say('a turn, wide');
       await stage('a turn, wide', 4000, (f) => look({ yaw: keep.view.yaw + 360 * f, pitch: 3, zoom: widest() }));
