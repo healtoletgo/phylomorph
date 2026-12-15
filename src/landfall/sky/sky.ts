@@ -78,7 +78,7 @@ export function createSky(
   gl: WebGL2RenderingContext,
   canvas: HTMLCanvasElement,
   onReady: (ok: boolean) => void,
-  onStars: () => void = () => {},
+  onStars: () => void, // the stars', the moon's or a weather class's own program or map arrived: the caller draws again
   part: <T>(name: string, f: () => T) => T = (_, f) => f(), // the bench's timing of the night sky's parts
 ) {
   const created = performance.now();

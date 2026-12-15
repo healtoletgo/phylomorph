@@ -102,18 +102,15 @@ export const FRAME_FIELDS = [
   ['vec4', 'origin'], // xz: the grid's centre (the eye's place on the ground); y: ground height there; w: time (s)
   ['vec4', 'sun'], // xyz: direction to the sun
   ['vec4', 'grid'], // r0, du, NU, NT
-  ['vec4', 'view'], // radians per pixel, detail bias, tan(half the vertical field of view), aspect
-  ['vec4', 'camF'], // the view's forward, right and up
-  ['vec4', 'camR'],
-  ['vec4', 'camU'],
-  ['vec4', 'matter'], // the ground's matter in the constants texture: x the index of its first constant, y its layer count
+  ['vec4', 'view'], // x: radians per pixel, at the density detail is chosen at
+  ['vec4', 'camF'], // the view's forward
+  ['vec4', 'matter'], // x: the index of the ground's matter in the constants texture; y: the river's, or -1
   ['vec4', 'sea'], // x: the sea's level (eye datum); yzw: the ocean's colour (display-encoded)
   ['vec4', 'seaFeel'], // the sea's roughness and transmission
-  ['vec4', 'air'], // rgb: the colour of the air, display-encoded
   ['vec4', 'light'], // rgb: the key light's colour (linear, dimmed by the cover); w: the air's extinction a metre (Terrain's uBeta)
   ['vec4', 'weather'], // x: the cloud cover; y: the eye's height above the sea (haze's uEyeY); z: the wind, 0 to 1; w: the rain
   ['vec4', 'stand'], // the rocks in the constants texture: x the index of the first, y how many (twelve constants each); z, w: the meadow's blade height, lowest and highest
-  ['vec4', 'meadow'], // x: the meadow's number; y, z: a tuft's width, narrowest and widest; w: the index of its `where` field's first constant
+  ['vec4', 'meadow'], // x: the meadow's number; y: 1 when its volume is switched off (the benchmark's stages, Spine.off)
 ] as const;
 export type FrameField = (typeof FRAME_FIELDS)[number][1];
 export const FRAME_GLSL = `layout(std140) uniform Frame {\n${FRAME_FIELDS.map(([t, n]) => `  ${t} fr_${n};`).join('\n')}\n};\n`;

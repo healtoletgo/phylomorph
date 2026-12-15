@@ -5,6 +5,9 @@ import { FRAME_GLSL } from './gl.ts';
 import { MESH_COLS, STRIDE } from './grid.ts';
 import { WATER } from './water.ts';
 
+/** A rock's constants in the constants texture: x, z, height, width, its number's offsets in the noise and its turn, its colour (populations.ts rockConstants). */
+export const ROCK_STRIDE = 12;
+
 export const HEAD = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 ${FRAME_GLSL}`;
@@ -12,20 +15,29 @@ ${FRAME_GLSL}`;
 // the grid's own arithmetic and the store reads (needs uStore, and the frame block)
 export const GRID = /* glsl */ `
 uniform highp sampler2D uStore;
-const float TAU = 6.28318530718;
 #define R0 fr_grid.x
 #define DU fr_grid.y
 #define NU int(fr_grid.z)
 #define NT int(fr_grid.w)
 float gridS(float u) { return R0 * exp(u) * DU; }            // the store's texel size at u: (r + r0) * du
 vec2 placeAt(float u, float th) { return fr_origin.xy + R0 * (exp(u) - 1.0) * vec2(cos(th), sin(th)); }
-float gridNode(highp sampler2D t, int i, int j) { return texelFetch(t, ivec2(i, ((j % NT) + NT) % NT), 0).r; }
+vec4 gridNode4(highp sampler2D t, int i, int j) { return texelFetch(t, ivec2(i, ((j % NT) + NT) % NT), 0); }
+float gridNode(highp sampler2D t, int i, int j) { return gridNode4(t, i, j).r; }
 float gridRead(highp sampler2D t, float u, float th) {         // bilinear over the nodes, the angle wrapped
   float x = u / DU; float y = th / DU;
   float fx = floor(x); float fy = floor(y); float tx = x - fx; float ty = y - fy;
   int i = int(fx); int j = int(fy); int i1 = min(i + 1, NU);
   return mix(mix(gridNode(t, i, j), gridNode(t, i1, j), tx), mix(gridNode(t, i, j + 1), gridNode(t, i1, j + 1), tx), ty);
 }
+vec4 gridRead4(highp sampler2D t, float u, float th) {          // the same bilinear read of a four-channel store
+  float x = u / DU; float y = th / DU;
+  float fx = floor(x); float fy = floor(y); float tx = x - fx; float ty = y - fy;
+  int i = int(fx); int j = int(fy); int i1 = min(i + 1, NU);
+  return mix(mix(gridNode4(t, i, j), gridNode4(t, i1, j), tx), mix(gridNode4(t, i, j + 1), gridNode4(t, i1, j + 1), tx), ty);
+}
+vec2 polarOf(vec2 p) { vec2 d = p - fr_origin.xy; return vec2(log(1.0 + length(d) / R0), atan(d.y, d.x)); }   // a place's (u, theta) on the grid
+vec2 gridUV(float up, float th) { return vec2((up / DU + 0.5) / float(NU + 1), (th / DU + 0.5) / float(NT)); }   // where a node's texel is, in a texture of the grid's size
+bool inStore(float up) { return up < float(NU) * DU; }
 float storeNode(int i, int j) { return gridNode(uStore, i, j); }
 float storeH(float u, float th) { return gridRead(uStore, u, th); }
 `;
@@ -98,6 +110,8 @@ float grassCover(float slope, float above) {
   }
   return c;
 }
+// the meadow's cover at a place in the store's range: the stored cover (the field, the rivers, the small rocks) times the cover the slope leaves, as the matter is drawn
+float meadowCoverAt(float stored, float slope, float above) { return stored * grassCover(slope, above) / max(grassCover(0.0, above), 1e-3); }
 `;
 
 export const FULL =
@@ -107,15 +121,13 @@ export const FULL =
 export const HEIGHT = /* glsl */ `
 float tailAt(vec2 p, float f, out float rough) {
   rough = 0.0;
-  vec2 d = p - fr_origin.xy;
-  float u = log(1.0 + length(d) / R0);
-  if (u < float(NU) * DU) return F_tail(p, gridS(u), f, rough);
+  float u = polarOf(p).x;
+  if (inStore(u)) return F_tail(p, gridS(u), f, rough);
   return F_tail(p, 1e30, f, rough);
 }
 float storeAt(vec2 p) {
-  vec2 d = p - fr_origin.xy;
-  float u = log(1.0 + length(d) / R0);
-  return u < float(NU) * DU ? storeH(u, atan(d.y, d.x)) : F_store(p, 1e30);
+  vec2 q = polarOf(p);
+  return inStore(q.x) ? storeH(q.x, q.y) : F_store(p, 1e30);
 }
 float groundH(vec2 p, float f) { float r; return storeAt(p) + tailAt(p, f, r); }
 `;
@@ -169,7 +181,7 @@ export const shade = () => ({
   vs: `${HEAD}${FULL}\nvoid main() { gl_Position = fullscreen(); }`,
   fs: `${HEAD}${GRID}
 out vec4 o;
-float hAt(vec2 p) { vec2 d = p - fr_origin.xy; return storeH(min(log(1.0 + length(d) / R0), float(NU) * DU - 1e-4), atan(d.y, d.x)); }
+float hAt(vec2 p) { vec2 q = polarOf(p); return storeH(min(q.x, float(NU) * DU - 1e-4), q.y); }
 void main() {
   ivec2 ij = ivec2(gl_FragCoord.xy);
   int i = ij.x, j = ij.y;
@@ -222,17 +234,17 @@ layout(location = 0) out vec4 g0; layout(location = 1) out vec4 g1; layout(locat
 void main() {
   vec3 to = vec3(vP.x, vH, vP.y) - fr_eye.xyz;
   float dist = length(to);
-  float f = max(dist * fr_view.x * fr_view.y, 0.003);   // the pixel's size on the ground, metres
+  float f = max(dist * fr_view.x, 0.003);   // the pixel's size on the ground, metres
   float r0, r1, r2;
-  vec2 dp = vP - fr_origin.xy;
-  float up = log(1.0 + length(dp) / R0), th = atan(dp.y, dp.x);
+  vec2 pq = polarOf(vP);
+  float up = pq.x, th = pq.y;
   float t0 = tailAt(vP, f, r0), tx = tailAt(vP + vec2(f, 0.0), f, r1), tz = tailAt(vP + vec2(0.0, f), f, r2);
   float h0 = storeAt(vP) + t0;
   vec4 sh = vec4(0.0);
   vec3 n;
   if (up > 0.2 && up < float(NU) * DU - 2.0 * DU) {
     // the store's slope read from the nodes' own gradients, interpolated: continuous across texels (the height's bilinear slope steps at each one)
-    sh = texture(uShade, vec2((up / DU + 0.5) / float(NU + 1), (th / DU + 0.5) / float(NT)));
+    sh = texture(uShade, gridUV(up, th));
     float c = cos(th), s = sin(th);
     vec2 g = sh.x * vec2(c, s) + sh.y * vec2(-s, c);      // (dh/dx, dh/dz) of the store
     n = normalize(vec3(-(g.x + (tx - t0) / f), 1.0, -(g.y + (tz - t0) / f)));
@@ -243,7 +255,7 @@ void main() {
   // the rocks under a pixel are not drawn: what they would show goes to the roughness too (a class counts once the pixel spans it)
   float rocks = 0.0;
   if (up > 0.2 && up < float(NU) * DU - 2.0 * DU) {
-    vec4 rc = texture(uRockCover, vec2((up / DU + 0.5) / float(NU + 1), (th / DU + 0.5) / float(NT)));
+    vec4 rc = texture(uRockCover, gridUV(up, th));
     rocks = rc.x * smoothstep(0.1, 0.25, f) + rc.y * smoothstep(0.32, 0.8, f) + rc.z * smoothstep(1.0, 2.5, f);
   }
   float rel = clamp(r0 / (2.0 * f) + rocks, 0.0, 1.0);
@@ -255,7 +267,7 @@ void main() {
   vec3 alb = mt.color;
   float mc = 0.0;
   // the store holds the meadow's cover but for the slope; the slope is the one the matter is drawn from (n), so the grass stands on what is drawn as grass, never a green face without its blades
-  if (up > 0.2 && up < float(NU) * DU - 2.0 * DU) mc = texture(uMeadow, vec2((up / DU + 0.5) / float(NU + 1), (th / DU + 0.5) / float(NT))).x * grassCover(slope, h0 - fr_sea.x) / max(grassCover(0.0, h0 - fr_sea.x), 1e-3);
+  if (up > 0.2 && up < float(NU) * DU - 2.0 * DU) mc = meadowCoverAt(texture(uMeadow, gridUV(up, th)).x, slope, h0 - fr_sea.x);
   // past the store's range the cover is computed directly: grassCover alone. Approximated: the meadow's field (its \`where\`), the rivers' margin and the small rocks are not read there (far away, a pixel spans them)
   else if (up >= float(NU) * DU - 2.0 * DU && h0 >= fr_sea.x) mc = grassCover(slope, h0 - fr_sea.x);
   if (mc > 0.01) {
@@ -263,12 +275,8 @@ void main() {
     alb *= mix(vec3(1.0), VOL_EARTH, mc);
   }
   float wl = -1e5; vec2 wflow = vec2(0.0);
-  if (up < float(NU) * DU) {
-    float x = up / DU, y = th / DU; float fx0 = floor(x), fy0 = floor(y); float ax = x - fx0, ay = y - fy0;
-    int i0 = int(fx0), j0 = int(fy0), i1 = min(i0 + 1, NU);
-    vec4 w00 = texelFetch(uWater, ivec2(i0, ((j0 % NT) + NT) % NT), 0), w10 = texelFetch(uWater, ivec2(i1, ((j0 % NT) + NT) % NT), 0);
-    vec4 w01 = texelFetch(uWater, ivec2(i0, (((j0 + 1) % NT) + NT) % NT), 0), w11 = texelFetch(uWater, ivec2(i1, (((j0 + 1) % NT) + NT) % NT), 0);
-    vec4 wq = mix(mix(w00, w10, ax), mix(w01, w11, ax), ay);
+  if (inStore(up)) {
+    vec4 wq = gridRead4(uWater, up, th);
     wl = wq.x; wflow = wq.yz;
   }
   if (wl < -1e4) wl = vH - 3e4;   // no water read here: far below (the cache holds heights about the mesh's, in half floats)
@@ -280,10 +288,7 @@ void main() {
 });
 export const ground = (l: Lowered, meadow: string) => ({
   vs: groundVs(l),
-  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${WATER}${MATTER}${l.glsl}${HEIGHT}${meadow}
-uniform highp sampler2D uWater;
-uniform sampler2D uMeadow;     // the share of the ground that is meadow (the meadow's cover store)
-uniform sampler2D uRockCover;   // the rocks too small to draw: area density by size class (width under 25 cm, 80 cm, 2.5 m), and a mask where the grass keeps off
+  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${WATER}${meadow}
 in vec2 vP; in float vH; out vec4 o;
 uniform highp sampler2D uG0, uG1, uG2, uG3;   // the ground's fixed work for this view (groundCache): a texel a pixel
 void main() {
@@ -296,7 +301,7 @@ void main() {
   vec4 gw = texelFetch(uG0, at, 0), g1 = texelFetch(uG1, at, 0), g2 = texelFetch(uG2, at, 0), g3 = texelFetch(uG3, at, 0);
   vec3 to = vec3(vP.x, vH, vP.y) - fr_eye.xyz;
   float dist = length(to);
-  float f = max(dist * fr_view.x * fr_view.y, 0.003);   // the pixel's size on the ground, metres
+  float f = max(dist * fr_view.x, 0.003);   // the pixel's size on the ground, metres
   float h0 = vH + gw.x;
   vec3 n = vec3(g1.x, sqrt(max(0.0, 1.0 - g1.x * g1.x - g1.y * g1.y)), g1.y);
   vec3 gn = vec3(g1.z, sqrt(max(0.0, 1.0 - g1.z * g1.z - g1.w * g1.w)), g1.w);
@@ -318,16 +323,16 @@ void main() {
   col = mix(col, (vol.rgb + vol.a * col) * clumpK * VOL_K, mc);   // the lit blades over the lit earth beneath them; the haze comes once, below
   // the one water surface: the sea at the sea's level, a river at its level in the bed (the water's store: R the level, GB the current); the water is drawn where the ground is below it
   float wl = vH + gw.y; vec2 wflow = gw.zw;
-  bool inRiver = h0 < wl && h0 >= fr_sea.x && fr_matter.z >= 0.0;
+  bool inRiver = h0 < wl && h0 >= fr_sea.x && fr_matter.y >= 0.0;
   float lv = inRiver ? wl : fr_sea.x;
   vec3 rdv = normalize(to);
   float tHit = rdv.y < -1e-4 ? clamp((lv - fr_eye.y) / rdv.y, 0.0, dist) : dist;   // where the ray meets the surface (never past the ground it is over)
   vec2 xzw = fr_eye.xz + rdv.xz * tHit;
-  vec2 wfx = dFdx(xzw) * fr_view.y, wfy = dFdy(xzw) * fr_view.y;
+  vec2 wfx = dFdx(xzw), wfy = dFdy(xzw);
   if (h0 < fr_sea.x || inRiver) {
-    float fpw = max(tHit * fr_view.x * fr_view.y, 0.003) / max(-rdv.y, 0.02);   // the pixel's footprint on the surface's plane, along the view
+    float fpw = max(tHit * fr_view.x, 0.003) / max(-rdv.y, 0.02);   // the pixel's footprint on the surface's plane, along the view
     float depth = max(lv - h0, 0.0);
-    int rm = int(fr_matter.z);
+    int rm = int(fr_matter.y);
     vec3 wcol = inRiver ? vec3(K(rm), K(rm + 1), K(rm + 2)) : fr_sea.yzw;       // the water's matter: the river's, or the sea's
     float wrough = inRiver ? K(rm + 3) : fr_seaFeel.x; float wtrans = inRiver ? K(rm + 4) : fr_seaFeel.y;
     vec3 body = pow(wcol, vec3(2.2)) * (vec3(1.0, 0.93, 0.80) * max(fr_sun.y, 0.0) * 0.6 + 0.4);
@@ -351,7 +356,7 @@ void main() {
   vec2 p = placeAt(u, th); float s = gridS(u);
   vec3 dens = vec3(0.0); float keep = 0.0;
   for (int i = 0, n = int(fr_stand.y); i < n; i++) {
-    int b = int(fr_stand.x) + 12 * i;
+    int b = int(fr_stand.x) + ${ROCK_STRIDE} * i;
     float d = length(p - vec2(K(b), K(b + 1))); float w = K(b + 3);
     float area = 0.7854 * w * w;
     float t = max(0.0, 1.0 - d / s) * area / (s * s);

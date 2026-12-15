@@ -9,7 +9,6 @@ export const WATER = /* glsl */ `
 #define uT fr_origin.w
 #define uWind fr_weather.z      // the weather's wind, 0 to 1 (windCurve of the speed)
 #define uRain fr_weather.w
-#define uDetail fr_view.y       // the detail bias: the bands are filtered by the footprint times it
 const vec2 WIND_DIR = vec2(-0.989, 0.148);
 float resolved(float size, float footprint) { return 1.0 - smoothstep(0.5, 1.0, footprint / size); }
 void dropped(inout float roughness, float variance, float share) { roughness += variance * (1.0 - share * share); }

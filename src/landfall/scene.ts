@@ -38,7 +38,7 @@ import {
   CELL0,
   type CellFacts,
   D0,
-  DMAX,
+  GRASS_DENSITY,
   GRASS_REACH,
   grassCells,
   grassProgram,
@@ -68,6 +68,23 @@ import { createTiles, type Tiles } from './tiles.ts';
 import { step } from './trail.ts';
 
 const EYE_HEIGHT = 1.7; // metres above the ground
+// the weather is the old v8's own (a few cumulus, a light wind, 300 km of sight) until the scene text carries it
+const WEATHER = { clouds: { cumulus: 0.12 }, windSpeed: 3, visibility: 300 };
+/** The camera's basis from its angles: forward, right, and up (right x forward). */
+function basisOf(
+  yaw: number,
+  pitch: number,
+): { fwd: [number, number, number]; right: [number, number, number]; up: [number, number, number] } {
+  const cp = Math.cos(pitch);
+  const fwd: [number, number, number] = [cp * Math.cos(yaw), Math.sin(pitch), cp * Math.sin(yaw)];
+  const right: [number, number, number] = [-Math.sin(yaw), 0, Math.cos(yaw)];
+  const up: [number, number, number] = [
+    right[1] * fwd[2] - right[2] * fwd[1],
+    right[2] * fwd[0] - right[0] * fwd[2],
+    right[0] * fwd[1] - right[1] * fwd[0],
+  ];
+  return { fwd, right, up };
+}
 const HORIZON_BINS = 1440; // the grass's horizon: directions round the eye (a quarter degree each)
 const HORIZON_STEP = 2; // metres between its samples outward
 const HORIZON_MARGIN = 0.003; // a cell counts as hidden only this far (as a tangent) under the nearer ground: the store is coarser than the ground drawn
@@ -182,7 +199,12 @@ export class Spine {
   private readonly uniformAt = new Map<string, WebGLUniformLocation | null>();
   private matterK: number[] = []; // the ground's matter, then the river's, packed after the field's constants (see packMatter)
   private riverAt = -1; // the index of the river's matter in the constants, or -1
-  private look: Pick<World, 'sea' | 'ocean' | 'air' | 'horizon' | 'zenith'> | undefined;
+  private world: Pick<World, 'sea' | 'ocean' | 'air' | 'horizon' | 'zenith'> | undefined;
+  /** the world's look: it exists once setWorld has run, and a frame, a bake or a measure before that is a mistake in the caller */
+  private get look(): Pick<World, 'sea' | 'ocean' | 'air' | 'horizon' | 'zenith'> {
+    if (!this.world) throw new Error('the scene has no world yet: setWorld comes before any frame, bake or measure');
+    return this.world;
+  }
   private root: Node | undefined;
   private bakeProg: Prog | undefined;
   private groundProg: Prog | undefined;
@@ -242,11 +264,10 @@ export class Spine {
         if (!ok)
           problem('compiling the sky library', new Error('the sky library did not link (see the browser console)'));
       },
-      () => {},
+      () => {}, // (Landfall draws a frame every animation frame, so nothing arriving later needs asking for one)
     );
-    // the weather is the old v8's own (a few cumulus, a light wind, 300 km of sight) until the scene text carries it
     this.sky.set({
-      sky: { weather: { clouds: { cumulus: 0.12 }, windSpeed: 3, visibility: 300 } },
+      sky: { weather: WEATHER },
       hours: 10,
       date: '2026-06-21',
       lat: 49,
@@ -315,7 +336,7 @@ export class Spine {
   }
   /** the hour (local mean solar time), the date and the latitude: the sky is made again and the light read from it */
   setWhen(hours: number, date: string, lat: number): void {
-    this.sky.set({ sky: { weather: { clouds: { cumulus: 0.12 }, windSpeed: 3, visibility: 300 } }, hours, date, lat });
+    this.sky.set({ sky: { weather: WEATHER }, hours, date, lat });
     this.relight();
   }
   /** the sun and the moon: bearing (degrees clockwise from north) and elevation (degrees) */
@@ -397,15 +418,7 @@ export class Spine {
   groundRows(col: number, distances: number[]): number[] {
     if (!this.root || !this.groundStore)
       throw new Error('groundRows: the ground store is not baked yet (draw a frame first)');
-    const { yaw, pitch } = this.camera;
-    const cp = Math.cos(pitch);
-    const fwd = [cp * Math.cos(yaw), Math.sin(pitch), cp * Math.sin(yaw)] as const;
-    const right = [-Math.sin(yaw), 0, Math.cos(yaw)] as const;
-    const up = [
-      right[1] * fwd[2] - right[2] * fwd[1],
-      right[2] * fwd[0] - right[0] * fwd[2],
-      right[0] * fwd[1] - right[1] * fwd[0],
-    ] as const;
+    const { fwd, right, up } = basisOf(this.camera.yaw, this.camera.pitch);
     const w = this.canvas.width;
     const h = this.canvas.height;
     const tn = Math.tan(this.fov / 2);
@@ -446,7 +459,7 @@ export class Spine {
 
   /** A new world: its look goes to the frame block (no recompile, no re-bake), its ground height is the field. */
   setWorld(w: World): void {
-    this.look = w;
+    this.world = w;
     const ground = packMatter(w.matter);
     this.matterK = w.river ? [...ground, ...packMatter(w.river)] : ground;
     this.riverAt = w.river ? ground.length : -1;
@@ -455,7 +468,7 @@ export class Spine {
     this.setField(w.height);
   }
   /** A new field: lowered, its program found by the shape hash, its constants uploaded, its store found by the value hash. */
-  setField(root: Node): void {
+  private setField(root: Node): void {
     const l = lower(root);
     this.root = root;
     this.lowered = l;
@@ -479,10 +492,9 @@ export class Spine {
       return program(this.gl, 'bake', s.vs, s.fs);
     });
     this.groundCacheProg = this.programs.get(`groundcache:${l.shape}`, () => {
-      const s = shaders.groundCache(l, WIND + MEADOW + BLADE_LIGHT + VOLUME);
+      const s = shaders.groundCache(l, WIND + MEADOW);
       return program(this.gl, 'ground cache', s.vs, s.fs);
     });
-    this.groundKey = ''; // a new world: its ground made again
     this.groundProg = this.programs.get(`ground:${l.shape}`, () => {
       const s = shaders.ground(l, WIND + MEADOW + BLADE_LIGHT + VOLUME);
       return program(this.gl, 'ground', s.vs, s.fs);
@@ -717,7 +729,7 @@ export class Spine {
         this.gl,
         this.eye,
         stores,
-        this.look?.sea ?? 0,
+        this.look.sea,
         this.rocks.map((r) => ({ x: r.x, z: r.z, width: r.width })),
       );
       this.tiles = tiles;
@@ -751,7 +763,7 @@ export class Spine {
       this.textures.set(
         'uMeadow',
         this.bakes.get(
-          `meadow:${l.value}|${where.value}|${this.matterKey}|${this.rockKey}|${this.look?.sea ?? 0}|${eye}`,
+          `meadow:${l.value}|${where.value}|${this.matterKey}|${this.rockKey}|${this.look.sea}|${eye}`,
           () => this.bake(mcover, 'meadow cover', undefined, true),
         ),
       );
@@ -905,13 +917,7 @@ export class Spine {
 
   private writeFrame(): void {
     const f = this.frame;
-    const { yaw, pitch } = this.camera;
-    const cp = Math.cos(pitch);
-    const fwd = [cp * Math.cos(yaw), Math.sin(pitch), cp * Math.sin(yaw)];
-    const right = [-Math.sin(yaw), 0, Math.cos(yaw)];
-    const [fx = 0, fy = 0, fz = 0] = fwd;
-    const [rx = 0, ry = 0, rz = 0] = right;
-    const up = [ry * fz - rz * fy, rz * fx - rx * fz, rx * fy - ry * fx]; // right x forward
+    const { fwd, right, up } = basisOf(this.camera.yaw, this.camera.pitch);
     const eye = [this.eye[0], this.ground + EYE_HEIGHT, this.eye[1]];
     const aspect = this.canvas.width / Math.max(1, this.canvas.height);
     const proj = perspective(this.fov, aspect, 0.3, 200_000);
@@ -920,36 +926,26 @@ export class Spine {
     f.set('origin', [this.eye[0], this.eye[1], this.ground, this.time]);
     f.set('sun', [...this.light.dir, 0]);
     f.set('light', [...this.light.sun, this.light.beta]);
-    f.set('weather', [this.light.cover, (eye[1] ?? 0) - (this.look?.sea ?? 0), this.light.wind, this.light.rain]);
+    f.set('weather', [this.light.cover, (eye[1] ?? 0) - this.look.sea, this.light.wind, this.light.rain]);
     f.set('grid', [R0, DU, NU, NT]);
-    f.set('view', [this.pxDetail(), 1, Math.tan(this.fov / 2), aspect]);
+    f.set('view', [this.pxDetail()]);
     f.set('camF', [...fwd, 0]);
-    f.set('camR', [...right, 0]);
-    f.set('camU', [...up, 0]);
     this.basis = { fwd, right, up };
     f.set('stand', [this.standAt[0], this.standAt[1], this.meadow?.height[0] ?? 0, this.meadow?.height[1] ?? 0]);
-    f.set('meadow', [
-      this.meadow?.number ?? 0,
-      this.meadow?.tuftWidth[0] ?? 0,
-      this.meadow?.tuftWidth[1] ?? 0,
-      this.off.has('volume') ? 1 : 0,
-    ]);
+    f.set('meadow', [this.meadow?.number ?? 0, this.off.has('volume') ? 1 : 0]);
     const w = this.look;
-    if (w) {
-      const base = this.lowered?.constants.length ?? 0;
-      f.set('matter', [base, this.matterK[5] ?? 0, this.riverAt < 0 ? -1 : base + this.riverAt, 0]);
-      f.set('sea', [w.sea, ...w.ocean.color]);
-      f.set('seaFeel', [w.ocean.roughness, w.ocean.transmission, 0, 0]);
-      f.set('air', [...w.air.color, 0]);
-    }
+    const base = this.lowered?.constants.length ?? 0;
+    f.set('matter', [base, this.riverAt < 0 ? -1 : base + this.riverAt]);
+    f.set('sea', [w.sea, ...w.ocean.color]);
+    f.set('seaFeel', [w.ocean.roughness, w.ocean.transmission, 0, 0]);
     f.upload();
   }
 
-  /** One drawn frame: the frame block once, then the passes. */
   /** wait for the GPU to finish what was drawn (a time that includes it) */
   finish(): void {
     this.gl.finish();
   }
+  /** One drawn frame: the frame block once, then the passes. */
   draw(): void {
     const gl = this.gl;
     if (!this.groundProg) throw new Error('no field set');
@@ -988,7 +984,7 @@ export class Spine {
     this.sky.scale = 0.5;
     this.sky.draw(
       { yaw: this.camera.yaw * deg + 90, pitch: this.camera.pitch * deg, fov: this.fov * deg },
-      Math.max(1, this.ground + EYE_HEIGHT - (this.look?.sea ?? 0)),
+      Math.max(1, this.ground + EYE_HEIGHT - this.look.sea),
       this.time,
     );
     this.textures.set('uAmb', this.sky.ambient);
@@ -1001,14 +997,26 @@ export class Spine {
     this.last = 'drawing the blades';
     if (!this.off.has('blades')) this.drawGrass();
     this.last = 'drawing the ground';
-    gl.enable(gl.DEPTH_TEST);
-    gl.depthFunc(gl.LEQUAL);
     gl.disable(gl.BLEND);
     this.textures.use(this.groundProg);
     this.drawMesh();
     gl.bindVertexArray(null);
     // the first frames, then once a second's frames: an error later is named within a second, and getError (a wait on the GPU) is not paid every frame
     if (this.frames++ < 3 || this.frames % 60 === 0) checkError(gl, `drawing a frame (frame ${this.frames})`);
+  }
+  /** What the ground's cache and the blades' list depend on: the place's eye, the camera's angles and zoom, the canvas and the detail scale. */
+  private viewKey(): string {
+    return [
+      this.camera.yaw,
+      this.camera.pitch,
+      this.fov,
+      this.canvas.width,
+      this.canvas.height,
+      this.detailScale,
+      this.eye[0],
+      this.eye[1],
+      this.ground,
+    ].join(' ');
   }
   /** The ground's fixed work, made again when the view or the world changed (groundKey): the mesh drawn by groundCache into four float textures and a depth of their own. */
   private cacheGround(): void {
@@ -1046,16 +1054,7 @@ export class Spine {
       this.groundSize = size;
       this.groundKey = '';
     }
-    const key = [
-      this.camera.yaw,
-      this.camera.pitch,
-      this.fov,
-      size,
-      this.detailScale,
-      this.eye[0],
-      this.eye[1],
-      this.ground,
-    ].join(' ');
+    const key = this.viewKey();
     if (key === this.groundKey) return;
     this.groundKey = key;
     this.last = 'caching the ground';
@@ -1131,18 +1130,7 @@ export class Spine {
     if (!bake || !this.grassProg || !this.meadow) return;
     const px = this.pxDetail();
     const [ex, ez] = this.eye;
-    const key = [
-      this.camera.yaw,
-      this.camera.pitch,
-      this.fov,
-      this.canvas.width,
-      this.canvas.height,
-      this.detailScale,
-      ex,
-      ez,
-      this.ground,
-      this.cells.size,
-    ].join(' ');
+    const key = `${this.viewKey()} ${this.cells.size}`;
     if (key === this.grassKey) return;
     this.grassKey = key;
     this.last = 'listing the blades';
@@ -1246,7 +1234,7 @@ export class Spine {
     gl.uniform1f(this.loc(p, 'uCell'), cell);
     gl.uniform1f(this.loc(p, 'uSegs'), ring.segs);
     gl.uniform1f(this.loc(p, 'uSub'), subdivisions(cell));
-    gl.uniform3f(this.loc(p, 'uRing'), d.near, d.far, D0 * DMAX * cell * cell);
+    gl.uniform3f(this.loc(p, 'uRing'), d.near, d.far, D0 * GRASS_DENSITY * cell * cell);
     // the blades go out over the ring's own last fifth, or (the ring the reach cuts) over the reach's last 40%: thinned by rank into the volume beneath, never cut at a line
     gl.uniform4f(
       this.loc(p, 'uBand'),
