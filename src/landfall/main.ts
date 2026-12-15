@@ -13,6 +13,7 @@ import { type Cam, drawHandle, drawPlaced, handleAt, type Placed, pixelsFrom, pl
 import { createCompass } from './ui/compass.ts';
 import { tween } from './ui/instrument.ts';
 import { easeOutCubic } from './ui/math.ts';
+import { notice } from './ui/notice.ts';
 import { block, createShell, link, para } from './ui/shell.ts';
 import { createTilt } from './ui/tilt.ts';
 import { createTimeStrip } from './ui/timestrip.ts';
@@ -852,15 +853,18 @@ function boot(): void {
     if (bench.running) return;
     bench.running = true;
     benchBtn.disabled = true;
+    shell.shut(); // the whole screen is the canvas while it runs: a drawer left open would time a smaller picture
     runBench((st) => {
       benchLine.textContent = `Running: ${st}…`;
     })
       .then(() => {
         benchLine.textContent = 'Done: the numbers are in the messages. Copy report to send them.';
+        notice('hint', 'Benchmark done: copy the report to send the numbers.', { ms: 0 });
       })
       .catch((e: unknown) => {
         problem('the benchmark (stopped; the view and the text are put back)', e);
         benchLine.textContent = 'Stopped by an error: see the messages.';
+        notice('error', 'The benchmark stopped on an error: copy the report to send it.');
       })
       .finally(() => {
         bench.running = false;

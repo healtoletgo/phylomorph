@@ -5,6 +5,7 @@
 import { type Message, messages, note, onMessage } from '../log.ts';
 import mark from './mark.svg';
 import { stamp } from './math.ts';
+import { onCopy } from './notice.ts';
 import { CHOICES, type Choice, choiceOf, setTheme } from './theme.ts';
 import { chip, clamp, copyButton, DONE_ICON, el, lit, row } from './ui.ts';
 import word from './word.svg';
@@ -441,6 +442,7 @@ export function createShell(o: ShellOptions) {
       }
     };
     for (const c of [...copies, copyBtn]) c.onclick = () => void copyReport(c);
+    onCopy(copyReport); // the toast's copy is the same report, its lines first
 
     aboutPage.append(report);
     checkNewer = async () => {

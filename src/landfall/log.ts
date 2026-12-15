@@ -33,6 +33,8 @@ export function problem(doing: string, e: unknown): void {
   const words = e instanceof Error ? e.message : String(e);
   push('err', `${doing}: ${words}`, chain(e));
 }
+/** A failure already put in words (the notice's error line): recorded as one, with its stack when there is one. */
+export const recordError = (msg: string, stack?: string): void => push('err', msg, stack);
 /** A fallback or a quiet failure: said, with what was done instead. */
 export const note = (msg: string): void => push('note', msg);
 export const info = (msg: string): void => {
