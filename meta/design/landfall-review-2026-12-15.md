@@ -86,11 +86,13 @@ The hand-off then matches without fitted constants, at every light and every zoo
    - GL errors were read only on the first three frames. They are now read once a second.
    - This is a candidate cause of the intermittent hang and of blank parts; not reproduced.
 4. **The ground mesh draws only the columns the view can see** (06cec65). That is about a sixth of a million triangles at 60°, and a few columns at 5°. The picture is identical.
-5. **Cruft cleanup** (a builder, merged if pixel-identical): dead code, frame-block fields nobody reads, the grid's polar and uv arithmetic written five times, the meadow cover test written three times, two copies of `pcg4`, and one silent `?? 0`.
+5. **Cruft cleanup** (1c620d5, pixel-identical): dead GLSL and frame-block fields, the grid's polar/uv arithmetic and the meadow cover test each one function, one `pcg4` and `h31`, one view key, and a sea getter that throws instead of `?? 0`.
+6. **Per-place blade pools** (plan item 1, merged after the plan below was written): each subcell's blades are baked once a place into a pool block. Turning back or zooming back bakes 0 rows (it was every listed slot, every frame). Desktop frame time 12.9 → 10.9 ms. Same picture, and the zoom sweep is unchanged.
+7. **The zoom sweep is a script** (`scripts/landfall-zoom.ts`, in CLAUDE.md): run it on every change to the meadow.
 
 ## The plan, ranked by what it buys
 
-1. **Per-place blade pools** (the three clocks for grass).
+1. **Per-place blade pools** (the three clocks for grass). **Done (see above).** What is left of it is dropping dead blades when a block is made, so the draw stops running vertices for slots that will never be drawn.
    - It removes the per-view table, `grassCells`' per-view cell facts, and dead vertex slots.
    - Expected: at 5° the blades' 7 ms falls to the record fetch and wind, perhaps 2 to 3 ms. Turns stop rebaking.
    - Risk: the table failed twice before. The cause (texture units) is now fixed, and a per-view table already works (8c54834), so this is a change of lifetime, not a new mechanism.
