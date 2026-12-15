@@ -33,10 +33,7 @@ float meadowFacing(float facing, float f) { return mix(1.0, clamp(facing / FACIN
 // and never more than PIXEL_BLADES a pixel: n blades a square metre, a pixel f metres across seeing its ground at the sine facing spans f * f / facing of it. Half a blade a
 // pixel binds only where a narrow view looks along far ground (counted at 5° on a phone: about six a pixel there, none of the views at 60° changed); the stricter of the two rules applies
 const float PIXEL_BLADES = 0.5;
-// a blade kept when the meadow is thinned (share under 1) stands with fewer neighbours, so more of its darker base is seen: it is brightened by what the dense
-// meadow would hide, so a patch keeps the colour it has zoomed in at every zoom (Shawn, 2026-12-15). Fitted by the zoom sweep: three patches at 20, 40 and 56 m,
-// 5° to 60°, the blades' own mean solved apart from the volume's: the gain each zoom needed is 1 + 0.42 (1 - share), within 3%
-const float THIN_GAIN = 0.42;
+const float HIDE = 0.28;   // the share of a blade the dense meadow hides at the base, where nothing else is left of it
 float meadowThin(float facing, float f, float n) { return min(meadowFacing(facing, f), PIXEL_BLADES * max(facing, 0.02) / max(n * f * f, 1e-9)); }
 float bladeSeen(float h, float d, float px) { return resolved(h / BLADE_PX, d * px); }
 `;
@@ -120,9 +117,6 @@ const float FAR_F0 = 0.03;    // metres a pixel spans where the blades are first
 const float FAR_F1 = 0.004;   // and past them (from twice their reach): earlier, so the far meadow's blades stay strokes and never thin to speckle
 const float FAR_D0 = 30.0;   // the geometry blades' end: past it the canopy grows with distance
 const float VOL_UNDER_STEPS = 3.0;   // the volume's steps under the geometry blades, past twice FAR_D0
-// the volume's colour as a share of its own: the meadow's look zoomed in (the dense blades' mean), where the volume shows (between thinned blades, and alone past them).
-// Measured by the zoom sweep (Shawn, 2026-12-15: a hill changed colour as it was zoomed): the patch's mean at 5° with blades, against the volume alone at 40° to 60°
-const vec3 VOL_K = vec3(0.71, 0.79, 0.76);
 // a tile read through the world cell it stands in: the cell's own turn and offset, its border wobbled by noise (no straight seam)
 // the cell a tile is read through: its turn a and offset off, from the cell's number and the tile's own (the meadow's, and 0 or 41: its place in TILES), the border wobbled by noise
 void tileCellOf(vec2 xz, float size, float cell, float seed, out float a, out vec2 off) {
@@ -187,6 +181,10 @@ vec4 meadowVolume(vec2 P, vec3 rdv, vec3 gn, float f, out float clumpK) {
   float dw = 0.5 + 0.7 * (0.6 * vnoise(P * 0.2, streamSalt(MEADOW_NO, S_MEADOW_DENSITY_A)) + 0.4 * vnoise(P * 0.08, streamSalt(MEADOW_NO, S_MEADOW_DENSITY_B)));
   vec2 bend = meadowBend(P);
   float Hg = 0.8 * Hs * hs, lenF = clamp(Hg / (0.45 * sc), 0.6, 1.7);
+  // the population is one: the geometry draws the ranks it keeps (its share, as bladeKeep reckons it), the volume draws what it drops, as the dropped share of the same tile's cover
+  float kept = meadowCount(f, 1.0);
+  kept *= meadowThin(max(-dot(rdv, gn), 0.0), f, 195.0 * GRASS_DENSITY * kept);
+  float dropped = 1.0 - kept;
   vec3 acc = vec3(0.0);
   float T = 1.0;
   // one value for the pixel, out of the steps: the light's inputs, the grain's tone, the lean
@@ -212,7 +210,7 @@ vec4 meadowVolume(vec2 P, vec3 rdv, vec3 gn, float f, out float clumpK) {
     float inside = mix(smoothstep(tw + 0.12, tw - 0.12, q.z), tw, coarse);
     float thin = mix(smoothstep(dw + 0.08, dw - 0.08, q.y), clamp(dw, 0.0, 1.0), coarse);
     float cov = c * vis * inside * thin;
-    float alpha = 1.0 - pow(1.0 - min(cov, 0.99), clamp(ds / (BLADE_W * Q), 1.0, 12.0));
+    float alpha = (1.0 - pow(1.0 - min(cov, 0.99), clamp(ds / (BLADE_W * Q), 1.0, 12.0))) * dropped;
     float zr = clamp(z / max(H, 1e-3), 0.0, 1.0);
     float tone = mix(0.8 + 0.4 * fract(q.y * 61.7), 1.0, coarse) * grainK;
     // the blade as the geometry draws it: its normal faces the view, leaning with the wind more toward the tip, a share of it up (GRASS_VS)
@@ -417,9 +415,11 @@ void main() {
   if (dot(n, q) > 0.0) n = -n;
   vN = normalize(mix(vec3(0.0, 1.0, 0.0), n, 0.4));
   float tone = (0.8 + 0.4 * fract(r.w * 61.7)) * (0.8 + 0.4 * meadowGrain(xz));
-  float tm = mix(0.33, t * t, smoothstep(0.0, 1.0, share));
-  vCol = meadowBladeCol(tm) * tone * (1.0 + THIN_GAIN * (1.0 - share));
-  vT = t;
+  // the neighbours the dropped ranks would have been hide the base: a thinned blade is seen from t0 up, its colour the mean of that part
+  float t0 = HIDE * (1.0 - share);
+  float tm = mix((1.0 + t0 + t0 * t0) / 3.0, t * t, smoothstep(0.0, 1.0, share));
+  vCol = meadowBladeCol(tm) * tone;
+  vT = t0 + (1.0 - t0) * t;
   vP = q;
   gl_Position = fr_viewProj * vec4(p, 1.0);
 }`;
