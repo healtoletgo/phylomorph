@@ -639,7 +639,7 @@ export class Spine {
       return program(this.gl, 'ground cache', s.vs, s.fs);
     });
     this.volumeProg = this.programs.get(`volume:${l.shape}`, () => {
-      const s = shaders.groundVolume(l, MEADOW_BEND + MEADOW + BLADE_LIGHT + VOLUME);
+      const s = shaders.groundVolume(l, MEADOW_BEND + MEADOW + BLADE_LIGHT + VOLUME + STRIP_OVERLAP + GROUND_LAYER);
       return program(this.gl, 'ground volume', s.vs, s.fs);
     });
     this.stripProg = this.programs.get(`strips:${l.shape}`, () => {
@@ -651,7 +651,7 @@ export class Spine {
       return program(this.gl, 'strip placement', s.vs, s.fs);
     });
     this.groundProg = this.programs.get(`ground:${l.shape}`, () => {
-      const s = shaders.ground(l, MEADOW_BEND + MEADOW + BLADE_LIGHT + STRIP_OVERLAP + GROUND_LAYER);
+      const s = shaders.ground(l);
       return program(this.gl, 'ground', s.vs, s.fs);
     });
     this.bladeBakeProg = this.where
@@ -1122,7 +1122,7 @@ export class Spine {
     f.set('stand', [this.standAt[0], this.standAt[1], this.meadow?.height[0] ?? 0, this.meadow?.height[1] ?? 0]);
     f.set('meadow', [
       this.meadow?.number ?? 0,
-      this.off.has('volume') || this.pictures ? 1 : 0,
+      this.off.has('volume') ? 1 : 0,
       this.pictures && !this.off.has('volume') ? 1 : 0,
     ]);
     const w = this.look;
@@ -1179,7 +1179,7 @@ export class Spine {
     );
     if (!this.off.has('blades')) this.listGrass();
     this.cacheGround();
-    const halfVolume = !this.off.has('volume') && !this.pictures && this.meadow !== undefined;
+    const halfVolume = !this.off.has('volume') && this.meadow !== undefined;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clearColor(0, 0, 0, 1);

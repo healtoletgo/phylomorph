@@ -167,6 +167,9 @@ vec4 groundLayer(vec2 P, vec3 rdv, vec3 gn, float f, float dist, Shadow shadow) 
   kept *= meadowThin(max(-dot(rdv, gn), 0.0), f, 195.0 * GRASS_DENSITY * kept);
   float dropped = 1.0 - kept;
   if (dropped < 0.002) return vec4(0.0, 0.0, 0.0, 1.0);
+  float hs = 0.75 + 0.5 * (0.6 * vnoise(P * 0.12, streamSalt(MEADOW_NO, S_MEADOW_HEIGHT_A)) + 0.4 * vnoise(P * 0.3, streamSalt(MEADOW_NO, S_MEADOW_HEIGHT_B)));
+  float ov = stripOverlap(dist, rdv, gn, Hm * hs);
+  if (ov > 0.995) return vec4(0.0, 0.0, 0.0, 1.0);   // the strips cover the ground here
   float sinE = clamp(-dot(rdv, gn), 0.03, 1.0);
   float eDeg = degrees(asin(sinE));
   float ap = eDeg < 25.0 ? (eDeg - 10.0) / 15.0 : (eDeg < 45.0 ? 1.0 + (eDeg - 25.0) / 20.0 : 2.0 + (eDeg - 45.0) / 35.0);
@@ -178,7 +181,6 @@ vec4 groundLayer(vec2 P, vec3 rdv, vec3 gn, float f, float dist, Shadow shadow) 
   vec2 rd2 = normalize(rdv.xz + vec2(1e-5));
   vec2 across = vec2(-rd2.y, rd2.x) * f, along = rd2 * (f / sinE);
   GpCell c0 = gpCell(s0, relP, across, along), c1 = gpCell(s0 + 1, relP, across, along);
-  float hs = 0.75 + 0.5 * (0.6 * vnoise(P * 0.12, streamSalt(MEADOW_NO, S_MEADOW_HEIGHT_A)) + 0.4 * vnoise(P * 0.3, streamSalt(MEADOW_NO, S_MEADOW_HEIGHT_B)));
   float dw = 0.5 + 0.7 * (0.6 * vnoise(P * 0.2, streamSalt(MEADOW_NO, S_MEADOW_DENSITY_A)) + 0.4 * vnoise(P * 0.08, streamSalt(MEADOW_NO, S_MEADOW_DENSITY_B)));
   // the wind: a blade leans by meadowBend, more toward its tip; the picture is read where the blade's root is, by height up it
   vec2 bend = meadowBend(P);
@@ -190,7 +192,6 @@ vec4 groundLayer(vec2 P, vec3 rdv, vec3 gn, float f, float dist, Shadow shadow) 
   vec4 m1 = gpTex(c1, s0 + 1, s0 + 1 < 2 ? sh : vec2(0.0), ap);
   vec4 m = mix(m0, m1, ws);
   float A = m.a;
-  float ov = stripOverlap(dist, rdv, gn, Hm * hs);
   float Ae = 1.0 - pow(1.0 - min(A, 0.995), dropped * clamp(dw / ${THIN0.toFixed(2)}, 0.0, 1.4) * hs * (1.0 - ov));
   if (Ae < 0.002) return vec4(0.0, 0.0, 0.0, 1.0);
   float zr = clamp(m.r, 0.0, 1.0);

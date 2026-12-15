@@ -403,9 +403,9 @@ void main() {
   g3 = vec4(diffuseVariance(mt.roughness * mt.roughness + rel * rel), sh.z, 0.0, 1.0);
 }`,
 });
-export const ground = (l: Lowered, layer: string) => ({
+export const ground = (l: Lowered) => ({
   vs: groundVs(l),
-  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${SHADOW}${WIND}${WATER}${layer}
+  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${SHADOW}${WIND}${WATER}
 in vec2 vP; in float vH; out vec4 o;
 uniform highp sampler2D uG0, uG1, uG2, uG3;   // the ground's fixed work for this view (groundCache): a texel a pixel
 uniform highp sampler2D uVolC, uVolD;   // the half-size volume (groundVolume): colour, and the depth it has (0: none)
@@ -452,9 +452,6 @@ void main() {
     // a pixel none of whose samples is at its depth takes the nearest in depth. It never marches its own: the march
     // in this shader made every ground pixel dearer, 2 ms of the volume's 2.6 (measured 2026-12-15)
     if (wsum > 0.0) vol = sum / wsum;
-  } else if (mc > 0.01 && fr_meadow.z > 0.5) {
-    // the ground layer (strips.ts): the meadow's dropped share read from pictures, lit here, no march
-    vol = groundLayer(vP, normalize(to), gn, f, dist, shadow);
   }
   vec3 vv = normalize(-to);
   float past = lightPast(shadow, 0.0);
@@ -520,7 +517,10 @@ void main() {
     float dist = length(to);
     float f = max(dist * fr_view.x, 0.003);
     vec3 gn = vec3(g1.z, sqrt(max(0.0, 1.0 - g1.z * g1.z - g1.w * g1.w)), g1.w);
-    oC = meadowVolume(vP, normalize(to), gn, f, shadowAt(vec3(vP.x, vH, vP.y))); oD = vec4(dist, 0.0, 0.0, 1.0);
+    Shadow sh = shadowAt(vec3(vP.x, vH, vP.y));
+    vec3 rdv = normalize(to);
+    // the pictures of the meadow lying on the ground (the standing strips are drawn after), or the marched volume
+    oC = fr_meadow.z > 0.5 ? groundLayer(vP, rdv, gn, f, dist, sh) : meadowVolume(vP, rdv, gn, f, sh); oD = vec4(dist, 0.0, 0.0, 1.0);
   }
 }`,
 });
