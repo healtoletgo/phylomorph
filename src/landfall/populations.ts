@@ -33,7 +33,10 @@ float meadowFacing(float facing, float f) { return mix(1.0, clamp(facing / FACIN
 // and never more than PIXEL_BLADES a pixel: n blades a square metre, a pixel f metres across seeing its ground at the sine facing spans f * f / facing of it. Half a blade a
 // pixel binds only where a narrow view looks along far ground (counted at 5° on a phone: about six a pixel there, none of the views at 60° changed); the stricter of the two rules applies
 const float PIXEL_BLADES = 0.5;
-const float HIDE = 0.28;   // the share of a blade the dense meadow hides at the base, where nothing else is left of it
+// the height up a blade the dropped ranks hide, as a share of it: a ray to a point at height t up crosses (1-t) H / tan(elevation) of the canopy, meeting n_dropped * w blades a metre of it, so it is
+// clear with chance exp(-k (1-t)) with k = n_dropped w H / tan(elevation); the expected hidden share is 1 - (1 - exp(-k)) / k. w: the volume's blade width (0.011) times its taper's mean (a half) and the mean of |sin| of its facing (2/pi)
+const float BLADE_W_SEEN = 0.011 * 0.5 * 0.6366;
+float hidden(float dropped, float H, float tanElev) { float k = dropped * BLADE_W_SEEN * H / max(tanElev, 0.03); return k < 1e-3 ? 0.5 * k : 1.0 - (1.0 - exp(-k)) / k; }
 float meadowThin(float facing, float f, float n) { return min(meadowFacing(facing, f), PIXEL_BLADES * max(facing, 0.02) / max(n * f * f, 1e-9)); }
 float bladeSeen(float h, float d, float px) { return resolved(h / BLADE_PX, d * px); }
 `;
@@ -416,7 +419,8 @@ void main() {
   vN = normalize(mix(vec3(0.0, 1.0, 0.0), n, 0.4));
   float tone = (0.8 + 0.4 * fract(r.w * 61.7)) * (0.8 + 0.4 * meadowGrain(xz));
   // the neighbours the dropped ranks would have been hide the base: a thinned blade is seen from t0 up, its colour the mean of that part
-  float t0 = HIDE * (1.0 - share);
+  float tanE = (eye.y - hg) / max(dist, 0.1), nAll = 195.0 * GRASS_DENSITY;
+  float t0 = max(hidden(nAll, H, tanE) - hidden(nAll * share, H, tanE), 0.0);
   float tm = mix((1.0 + t0 + t0 * t0) / 3.0, t * t, smoothstep(0.0, 1.0, share));
   vCol = meadowBladeCol(tm) * tone;
   vT = t0 + (1.0 - t0) * t;
