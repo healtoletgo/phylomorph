@@ -137,6 +137,7 @@ const REDIRECT = `<!doctype html>
 </html>
 `;
 
+// biome-ignore lint/complexity/noExcessiveLinesPerFunction: the build's one list of pages; backlog 4 may split it
 export async function buildPhylomorph(): Promise<string[]> {
   const css = readFileSync(join(SRC, 'studies/studies.css'), 'utf8');
   const pages = [

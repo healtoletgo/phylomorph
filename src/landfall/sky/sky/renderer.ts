@@ -39,6 +39,7 @@ type Program = {
 
 const hasCloudStack = (c: SkyState['clouds']) => (CLOUD_GENERA_IDS as Genus[]).some((g) => c[g] > 1e-3);
 
+// biome-ignore lint/complexity/noExcessiveLinesPerFunction: vendored sky library, ported unchanged
 export function createSkyRenderer(
   gl: WebGL2RenderingContext,
   onReady: (ok: boolean) => void,

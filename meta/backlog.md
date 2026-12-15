@@ -16,9 +16,9 @@ Sizes are S (an hour), M (a session) and L (several). The old Land study's backl
 ## Waiting on Shawn
 - [ ] **A cool-phone bench of b20de5d** or later. The blade pool's buddy allocator has not been benched yet. [H]
 - [ ] **The hang toast** from trail.ts, which names the last step before a hang. [H]
-- [ ] **`/usage`** at the end of a session, for the designer's row in meta/tokens.md. [H]
-- [ ] Decision: **delete Terrain's copy of the sky** (src/phylomorph/terrain/sky, the abandoned demo), so Landfall's ~9,800 lines of sky code are the only copy? Or keep both? [W7]
-- [ ] Decision: **add a lint rule** for line and comment width (say 120 characters) and for function size. There are 238 lines over 160 characters today. [C]
+- [ ] **`/usage`** at the end of each session, for the designer's row in meta/tokens.md (2026-12-15: cleared before it was read, so no row). [H]
+- [x] **Terrain's copy of the sky deleted** (Shawn: yes); Terrain's pages import Landfall's (5cd8059). [W7]
+- [x] **Lint rules** (Shawn: yes): functions at most 150 lines (biome, Landfall and scripts; the 8 longer today carry a biome-ignore naming their backlog item). Line width: see section 4. [C]
 - Pinned: the water's own surface causes (swell, painted turbulence). Decide when they are built. [F]
 
 ## 1. Now, in order (decided)
@@ -52,10 +52,10 @@ Sizes are S (an hour), M (a session) and L (several). The old Land study's backl
 - [ ] **Mesh heights per place,** so no per-frame program carries field code, and **one light function** `shade(albedo, n, v, t, ao)` for the blades, volume, rocks and ground. [R3] M.
 - [ ] **One GLSL body per native:** the CPU bodies, `passMemo` (up to 150 MB), `heightMemo` and most of the probe go, and the rare CPU queries become one batched read-back. [R] L.
 - [ ] **Split the Spine** (about 60 fields) into place, view and frame, and move the measuring code to scripts. [R5, C4] M.
-- [ ] **Split `boot()`** (1,017 lines, 25 lets): the bench first, then the source and the drag. [C1] M.
+- [ ] **Split the long functions:** `boot()` (1,017 lines, 25 lets: the bench first, then the source and the drag), `createShell`, `createTimeStrip`; each carries a biome-ignore until split. [C1] M.
 - [ ] **Shared GLSL chunks:** camera basis (3 copies), `gridRead`/`gridRead4`, and the hashes once item 1.2 is done. [C3] S.
 - [ ] **`make()` in field.ts as a table** of per-kind facts, not nested ternaries. [C6] S.
-- [ ] **Wrap the one-line essays:** 33 lines over 200 characters. Do it with the lint rule, if Shawn wants it. [C2] S.
+- [ ] **Wrap the one-line essays, and check line width:** 238 lines over 160 characters in Landfall; a check in `npm run lint` holds every line (comments and GLSL strings too) to 120 once they are wrapped. [C2] S.
 
 ## 5. The language (Orin's plan; [L] "Minimal PR plan")
 1. [ ] **One `world`** for the sea level, the eye, time, date, latitude and weather. This deletes TypeScript constants, including the weather constants written twice in scene.ts. [L6, L7, L11, L12, W8] M.

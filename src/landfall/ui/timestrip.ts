@@ -95,6 +95,7 @@ const hourLabel = (h: number) => {
   return `${k % 12 || 12}${k < 12 ? 'am' : 'pm'}`;
 };
 
+// biome-ignore lint/complexity/noExcessiveLinesPerFunction: backlog 4: split the time strip's drawing from its input
 export function createTimeStrip(src: Source) {
   const box = el('div', 'glass');
   box.id = 'strip';

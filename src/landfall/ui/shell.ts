@@ -64,6 +64,7 @@ const errors = () => messages.filter((m) => m.lv === 'err').length;
 /** a message's time of day, small */
 const span = (m: Message) => m.at.slice(11, 19);
 
+// biome-ignore lint/complexity/noExcessiveLinesPerFunction: backlog 4: split the shell by panel
 export function createShell(o: ShellOptions) {
   const { page } = o;
   const sheet = el('div', 'glass');

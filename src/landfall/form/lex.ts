@@ -51,6 +51,7 @@ const OPS1 = '+-*/!=<>.,;:()[]{}';
 const isDigit = (c: string | undefined) => c !== undefined && c >= '0' && c <= '9';
 const isAlpha = (c: string | undefined) => c !== undefined && /[A-Za-z_]/.test(c);
 
+// biome-ignore lint/complexity/noExcessiveLinesPerFunction: a lexer is one loop over the text; dense but fine (meta/reviews/2026-12-15-code-quality.md)
 export function lex(src: string): Tok[] {
   const toks: Tok[] = [];
   const stack: string[] = [];

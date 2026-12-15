@@ -435,6 +435,7 @@ function judge(r: Read, dpr: number): string[] {
   return bad;
 }
 
+// biome-ignore lint/complexity/noExcessiveLinesPerFunction: the old ink pages' light check (abandoned demo), not split
 async function main(): Promise<number> {
   if (!CHROME) {
     process.stdout.write('ink light: skipped (no Chrome; set CHROME to its path)\n');

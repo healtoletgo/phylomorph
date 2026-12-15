@@ -74,6 +74,7 @@ const clearOf = (s: SkyState): SkyState => ({
   icePlates: 0,
 });
 
+// biome-ignore lint/complexity/noExcessiveLinesPerFunction: vendored from Terrain's sky; to be split when the sky is worked on
 export function createSky(
   gl: WebGL2RenderingContext,
   canvas: HTMLCanvasElement,

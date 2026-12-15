@@ -125,6 +125,7 @@ function fit(): void {
   }
 }
 
+// biome-ignore lint/complexity/noExcessiveLinesPerFunction: backlog 4, split boot(): the bench first, then the source and the drag
 function boot(): void {
   startTrail(`${__COMMIT__}${__DIRTY__ ? ' (dirty)' : ''}, built ${__BUILT__}`);
   const gl = canvas.getContext('webgl2', { antialias: true });

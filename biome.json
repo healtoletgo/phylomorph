@@ -8,7 +8,6 @@
   "files": {
     "includes": [
       "src/**",
-      "!src/phylomorph/terrain/sky/{clouds,celestial,ephemeris,weather,camera,lights,parhelia,noise,turrets}.ts",
       "!src/landfall/sky/sky/{clouds,celestial,ephemeris,weather,camera,lights,parhelia,noise,turrets}.ts",
       "scripts/**",
       "tests/**",
@@ -83,7 +82,8 @@
         "useLiteralKeys": "off",
         "noImportantStyles": "off",
         "noUselessUndefinedInitialization": "error",
-        "noUselessStringConcat": "error"
+        "noUselessStringConcat": "error",
+        "noExcessiveLinesPerFunction": { "level": "error", "options": { "maxLines": 150, "skipBlankLines": true } }
       },
       "nursery": {
         "noFloatingPromises": "error",
@@ -119,6 +119,10 @@
     }
   },
   "overrides": [
+    {
+      "includes": ["src/phylomorph/**", "src/ink/**", "src/engine/**", "src/studio/**"],
+      "linter": { "rules": { "complexity": { "noExcessiveLinesPerFunction": "off" } } }
+    },
     {
       "includes": ["src/phylomorph/growth.ts"],
       "linter": {
