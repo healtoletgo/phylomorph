@@ -310,3 +310,8 @@
 | 2026-12-15 | builder | Landfall cleanup: dead GLSL and frame-block fields, polar/uv/cover helpers, one pcg4 and h31, one view key and basis, the sea getter that throws; pixel-identical | 147,273 | 45 calls |
 | 2026-12-15 | builder | Landfall per-place blade pools: a block of rows per subcell kept for the place (bladepool.ts), the bake at the finest footprint, the view's tests moved to the draw; turning back bakes 0 rows | 127,244 | 60 calls |
 | 2026-12-15 | orin | Flows and media: one kind of brush (a painted field), flow and medium collapsed into Field and ordinary objects, damping as the one response word, the one wind function's contract, sketches in .form (meta/design/flows-and-media.md) | 75,882 | 9 calls |
+| 2026-12-15 | orin | Landfall language against its specification: kinds x forms, the second catalog in worldOf, silent fallbacks, checker/runtime gaps, terrain authoring (meta/reviews/2026-12-15-language.md) | 96,606 | 18 calls |
+| 2026-12-15 | general-purpose (sonnet) | Landfall water, wind and sky review (meta/reviews/2026-12-15-water-sky.md) | 105,149 | 14 calls |
+| 2026-12-15 | general-purpose (sonnet) | Landfall ground, rocks and renderer core review (meta/reviews/2026-12-15-ground-core.md) | 107,151 | 18 calls |
+| 2026-12-15 | general-purpose (sonnet) | Landfall errors and hangs sweep (meta/reviews/2026-12-15-errors.md) | 72,720 | 11 calls |
+| 2026-12-15 | general-purpose (sonnet) | Landfall code-quality spot checks (meta/reviews/2026-12-15-code-quality.md) | 67,452 | 14 calls |

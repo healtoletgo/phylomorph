@@ -1,128 +1,88 @@
-# Backlog: the Land study
+# Landfall backlog (one list, since 2026-12-15)
 
-The loop: perf, visual critique and the backlog run side by side. Perf and critique add items here; builders take them from
-the top. Order of values: simple >> normal >> elegant >> visually spectacular >> performant. Performance means realtime
-zoom, pan and animation. No gates.
+The one backlog for Landfall. The order follows the project's values: simple, then normal, then elegant, then spectacular, then performant. Within that, things that are wrong come before things that are slow. Take items from the top. When one is done, tick it and add the commit. Find an item's evidence through its source tag:
 
-## Open
-- [ ] Fast (see Baselines 'True frame GPU': real frame is 11-21 ms; the per-draw sums below overstate 2-3x): desktop sun 39, turn 33, zoom 25 ms; ink pass 8-10
-  (occlusion and shadow rays 4.5-8, light-through 4-6), field sums 5-8, piece sums 4-6.5, sky 2-4, tone 3-4.
-  Phone is about the same at 1.4x the pixels, so cost is per pass and per thing, not per pixel: fewer passes, not
-  lower resolution. Measure only with no builder running.
-- [ ] Night, the real cause under 356ee32: the ink pass never registers `uMoon`, so drops have no moon direction; and
-  the mesh's moon `cloudShade` read ~.06 everywhere (a near-total deck shadow from a high moon with few clouds: the
-  moon key's vector, length or elevation is wrong). 356ee32 turns the deck off for the moon key, which reads well but
-  is a branch over a bug. Register uMoon in the ink pass, fix the moon's cloudShade, then take the branch out. Meadow now
-  brighter than the blades at night (99,144,138 vs 37,65,61).
-  Ruled out (two rounds): the moon key is unit length with a sane elevation (moonKey, air.ts:359), so the blur
-  radius is not the cause. Next suspect: the mesh's cloud uniforms at night (uCL density or count set differently from
-  the day). Read uCL in the mesh program by readPixels at night against the day. Parked: the branch reads well.
-- [ ] Ship script: its own `git stash`/pop leaves "stash entry kept" after most ships (the commit lands); the stash pile
-  in the worktrees grows. Replace the stash with a patch file (git diff > p; reset; git apply p).
-- [ ] Cirrus (8467585): combed streaks, pink at sunset; still blobby, not feathered or curled; sparse at sunset.
-- [ ] Sunset sun disc near white; the target's is gold.
-- [ ] The shore's staircase: mesh edges cut in 2-CSS-px field texels (`fieldScale` capped at 0.5 texel per CSS px,
-  `FS_BUDGET`). Same at dpr 1 and 2. Fix the edge, not the budget: the field's mesh coverage should resolve to a
-  sub-texel edge (interpolated), as the MSAA land edges do.
-- Sea, decided: the visible sea is a distant grazing strip, so it is a mirror with a glint band, as in the targets.
-  No near waves to show (water-body colour by 1-F tried: no visible change, not shipped). Stable on pan since 4321d99.
-- [ ] Night 0.75: the ground mesh is near black while the grass drops on it are moonlit (n75.png). One light should
-  give both the same moon key: find why the mesh's moon key or exposure differs.
-- [ ] Backlit grass at a low sun reads as black silhouettes (comp.png, sunset panels): blades against the sun should
-  glow (light through) and catch rim light, as in the sunset target.
-(groomed 2026-12-07 night at d85724e; the critique history is in git)
-Look, most visible first:
-- [x] The range's comb fans: foot vertices read gentle and went meadow green; now the steepest slope nearby (ba49920).
-- [x] The vertical seam in the sunset sky: the planet-shadow test switched on at cz<0, a great circle 90 degrees from a
-  level sun; now one continuous formula, the sun above the point's own horizon (fb9c49b). It predated today (bisect).
-- [x] Recheck (rc/, at d85724e): ridge stair steps GONE, blotches on tufts GONE. Unsure, not seen in frame: the sun's
-  edge cut by hills, beach edges, leaf halos, sand under a cloud shadow.
-- [x] Ghost leaves: the tree's leaves had opacity .94, and with sheen that sent them down the glass path (415dffc).
-- [x] The glass path is continuous: one `mir` value from sheen and clearness, no `dr.x<1.` test (68a5857). Sea unchanged.
-- [x] Phone white block on the far sea: a zero normal on sea-edge pixels made `rad` non-finite (94cb71d).
-- Horizon dashes (1-2 px, x≈625 and 1178-1235, rows 450-451 at 1400x900, every weather): not the clouds, glitter,
-  ink, or the sea's outer ring (1600 segments; a skirt at 1.5×FAR changed nothing). They sit over dry far sand. Next,
-  if ever: a per-pass dump of those pixels to see which pass writes them. Low priority: two rounds spent.
-- [ ] 1-2 px white dashes at the horizon under weather=8, made outside the ink pass; the noon sea's specks (mirrored
-  cloud rims) sparkle a lot.
-- [x] Dusk clouds: the red key leaked into the shaded base; the self-shadow is squared below a high sun (28f92ba). Pink
-  tops, slate bases. A builder's added blue tint was dropped: not needed.
-- Morning 0.1, measured (no fix): key 0.3 on blades and ground alike, ridge vis 1, deck 0.4, blade reach 0.5 (80% goes
-  to light-through, `through` about 1). Nothing is broken. The critique-7 sheet's 0.1 tile reads well; closed unless it
-  shows again.
-- [x] Close grass roots: drop colour 0.4 at the foot to 1 at 0.3 height (fbad2f6). A colour, not light: revisit when
-  drops carry `open`. Near blades still bead-like close up.
-- [x] The dark strip along the shore: a cumulus shadow on the sand, correct. Ambient is blue (ambV .70,.79,1); the
-  sand's yellow cancels it to grey, as it should. One cloud, the same in both views from the same eye.
-- [ ] Night grass blades a little lighter than the ground they stand on.
-- [x] Grass round a moved eye, by world cell (3a6b50c).
-- [x] The land's rings, colour, relief and valleys centre on the eye (341aa39); the near ground there is still smoother
-  than the default's (cpu_b.png).
-- [x] Overview sun's grey box: the glow reached ~100 px, the glowing field's margin was 64; now 128 (bc15315). Better:
-  derive the margin from the glow's reach, one number.
-- [x] Phone pictures: `shot --phone` (a3505dd). The framing looks right.
-- Shawn's call: the sun disc near white at 0.46 (it is the brightest point; gold only very low); the overview on black.
+- **[R]**: meta/design/landfall-review-2026-12-15.md (the plan)
+- **[F]**: meta/design/flows-and-media.md (decided 2026-12-15)
+- **[L]**: meta/reviews/2026-12-15-language.md (Orin)
+- **[W]**: meta/reviews/2026-12-15-water-sky.md
+- **[G]**: meta/reviews/2026-12-15-ground-core.md
+- **[E]**: meta/reviews/2026-12-15-errors.md
+- **[C]**: meta/reviews/2026-12-15-code-quality.md
+- **[H]**: the handoffs in meta/history/
 
-Perf (budget: realtime zoom, pan, animate; last measured sun ~32-35, turn ~25-34, zoom ~25, overview zoom ~30 ms GPU,
-machine busy):
-- [x] Glow mipmaps: measured not a share (COST_OFF=mip, ozoom field pass 14.6 off vs 11.4-16.6 on; noise ±2 ms). The
-  cost is the fixed per-field passes, below.
-- [ ] The overview's small field and ink pairs: a fixed ~3.5 ms each. Ruled out: mipmaps, unscissored clears, read-backs,
-  invalidate. Untested guess: render-pass switches (fbo, rfbo, target) each load/store the full buffer on a tiled GPU;
-  the fix would batch the small fields into one pass. Noise ±5 ms at ozoom: measure with more runs first.
-- [ ] Field texels capped at half a CSS px: why finer ones drop the mesh ground is unknown; thin strokes lost on phones.
+Sizes are S (an hour), M (a session) and L (several). The old Land study's backlog is in archive/backlog-land-study-2026-12-11.md.
 
-## From meta/intention.md (doors to keep open; designs go through orin first)
-- [x] The eye as one value, `Eye = {at, up}` (b8e1bad, 203e9cf, 2497216); `#eye=x,z` moves it.
-- [x] The cloud layers read the eye (f38e91f). Only the default in space.ts holds 1.87.
-- [ ] The sky bodies as things: the disc in FS_SKY becomes the cheap representation of a Thing at depth infinity.
-- [ ] One stated look rule ("drawn at the eye's level from physical colours") in place of per-body caps (moon, sun
-  440dbe8 with a 0.6 rad sky cap round it: check for a visible ring).
-- Later, by design: 3-D divide/gather; interface marks as things at depth 0; a bounded subjective depth; the
-  first-person body.
+## Waiting on Shawn
+- [ ] **A cool-phone bench of b20de5d** or later. The blade pool's buddy allocator has not been benched yet. [H]
+- [ ] **The hang toast** from trail.ts, which names the last step before a hang. [H]
+- [ ] **`/usage`** at the end of a session, for the designer's row in meta/tokens.md. [H]
+- [ ] Decision: **delete Terrain's copy of the sky** (src/phylomorph/terrain/sky, the abandoned demo), so Landfall's ~9,800 lines of sky code are the only copy? Or keep both? [W7]
+- [ ] Decision: **add a lint rule** for line and comment width (say 120 characters) and for function size. There are 238 lines over 160 characters today. [C]
+- Pinned: the water's own surface causes (swell, painted turbulence). Decide when they are built. [F]
 
-## Next
-- [ ] GPU drops, the rest: ground, stars and discs as world drops; strips kept per array; wind as a vertex-shader bend.
-- [ ] Clouds: gold and orange near the sun (muted now); mackerel faint; half-resolution cloud term; motion check at real
-  seconds; light shafts.
-- [ ] Moon: the Overview moon as a lit sphere; clouds lit from the moon at night; review MOON_RADIUS 0.275°, MOON_SCREEN
-  0.9, RING_SHARE 0.12.
-- [ ] Terrain: snow dulled by haze; re-measure the sea's share; the Overview's dark patches.
-- [ ] Light v5: step 4 (water), step 5 (the ink grade).
-- [ ] Small: remove page({redraw}); phylomorph's own playwright-core; orin's review of compass/tilt, lens, Diagnostics in
-  About; Ink, Plant and Body pages on to `control(...)`.
+## 1. Now, in order (decided)
+1. [ ] **One wind function.** It returns a velocity in m/s at (xz, height above ground, t, footprint). Water, grass and clouds all include it; the weather blows at about 7.3 m/s. `MEADOW_WIND`, `WIND_VARS` and the second copy of the gusts go. Contract: [F] "The one wind function". S/M.
+2. [ ] **One integer hash with named streams, and one `resolved()` curve.** Today there are five hash families, two of them sin hashes, and three `resolved()` (water.ts, populations.ts, sky/resolved.glsl). Wrap `uT`. Re-baseline the seam and zoom checks. [R4, W6, W10] M.
+3. [ ] **The grass rewrite.** Dead blades are dropped when a pool block is made, and the volume comes from the same population as the blades, with water's resolved-band-to-roughness model as the pattern. `THIN_GAIN`, `VOL_K` and the separate tile go. Measure the alive share and the parallax first. [R1-2] L.
 
-## Baselines (npm run cost, desktop 1280x720, 2026-12-07)
-| Measure | Before |
-|---|---|
-| CPU per sun change | 138 ms |
-| GPU per frame | 209 ms |
-| of which ridge air-shadow | 117 ms |
+## 2. Wrong today: quick fixes (mostly S, no change to the look unless noted)
+- [ ] **Errors** [E]: ship-worktree.sh hides failures of format, build and push (`|| true`, `>/dev/null`; a push refused by the gate reads as "main moved"). An invalid `pan`, `tilt` or `fov` in the address silently becomes 0 or 40 (main.ts:1051). The restore of the last good world is unguarded (main.ts:177). A failed read becomes calm water (tiles.ts:241). `void checkNewer()` has no catch. Fetches have no timeout. The sky's compile poll never ends after a lost context.
+- [ ] **More silent fallbacks** (my sweep, after [E]): an invalid date becomes the default date (sky/when.ts:32, :101). An unread handle height becomes 0 (main.ts:356). A missing view name becomes `'?'`, a missing pan becomes NaN, a misspelled course value is ignored, and missing river widths, depths and valley widths become 6 m, 1 m and 80 m (eval.ts:910, 1028, 1127, 1167, 1211-1214). [L2]
+- [ ] **The checker and the runtime disagree:** `check()` skips list items and unset inputs, and every `worldOf` error points at line 1, column 1. The `not-lowerable` help is stale. [L3, L24]
+- [ ] **Cache keys and GL lifetime:** the uniform-location cache is keyed by label and never cleared, and a program can be deleted while in use. The water tiles' key leaves out the sea level. [G6, G7]
+- [ ] **Seams that move with zoom:** the rock and snow layers read the dulled normal (fix: they read the undulled one). Changes the look. [G3]
+- [ ] **Rocks and ground rest on different surfaces:** the mesh uses store heights only, but a rock's base reads store plus tail, so far rocks float or sink. Confirm by picture first. [G1] M.
+- [ ] **The sun's floor:** the key light is held at 1.7° (sun.ts:30), so at sunset the glint doesn't sit under the sun's disc and never fades. [W5]
+- [ ] **The cube is 8-bit, gamma-coded, with its mips averaged in gamma,** so ambient light and blurred reflections come out too dim. Changes the look. [W11]
+- [ ] **The eye's height** is 1.7 m in scene.ts:71 and 1.65 m in the design. The sea level is held in three places. [L6, L7]
+- [ ] Check by picture: a possible bald disc under the eye. [G8]
+- [ ] **Float32 at kilometres:** the noise lattice and the tail use absolute world coordinates, so fine bands jitter past about 10 km. [G2] M.
 
-## Eye view by pass (npm run cost --quick, desktop 1280x720, GPU ms, medians of 3 runs, busy machine, 2026-12-07)
-| Row | total | ink | field | piece | project | sky | tone | airvol | mesh |
-|---|---|---|---|---|---|---|---|---|---|
-| sun | 37-47 | 7-10 | 7-10 | 6-9 | 3-4 | 2.2-2.9 | - | 5.6-10 | ~2 |
-| turn | 21-34 | 9.0 | 6.9 | 5.1 | 2.0 | 3.0 | 2.9 | - | - |
-| zoom | 25-31 | 9.4 | 4.6 | 4.4 | 1.3 | 3.3 | 3.3 | - | - |
-Biggest: the per-field ink pass (about 35%), then field and piece sums (each field a fixed ~2-3 ms), then sky and tone (~3 each, near fixed). The air march is only a cost on sun change. Unmeasured idea: bake far fields (far range) once.
+## 3. Slow: work in the wrong clock or not needed (perf)
+- [ ] **Water tiles are stepped at any distance** in the view's angle (scene.ts:972). `waterBand` loops over every tile for every water pixel. [W1, W2] S.
+- [ ] **Sky work built every frame and never read:** cloud shadows, the night reflection pass (`stars.draw`), `moonLight`. Remove it, or wire it in under section 5. [W3] S.
+- [ ] **The sky target** is drawn at half scale over the whole canvas every frame, behind a ground that covers most of it. [W17] M.
+- [ ] **Rocks run the whole field twice per vertex every frame.** Mesh heights per place fixes it. [G9, R3] M.
+- [ ] **The `rockCover` bake costs texels × rocks** (about 508k texels) on every place change. Bakes also read back and call `gl.finish()`. [G5, G12] M.
+- [ ] **The handle drag takes 178 ms a move** (100 bakes), and the ground cache is redrawn every drag frame. [H, G15] M.
+- [ ] **A world change blocks in one task** with nothing naming the block while it runs. Yield, or have the watchdog name the step. [E hangs 1] M.
 
-## True frame GPU (npm run cost --quick, one timer query round the whole frame, 2026-12-07, load 5-7 from a system job, 2 runs)
-The per-pass rows above put a timer query on every draw; on this tiled GPU that splits passes and inflates the total 2-3x
-(sum 33-43 ms against a true 11-16). The cost tool now prints the true frame ("TRUE frame GPU") first; use it for the 16 ms goal.
-| Row | Desktop 1280x720 | Phone 390x844 dpr3 |
-|---|---|---|
-| sun (air rebuilt) | 16.2 / 13.9 | 15.9 / 16.2 |
-| turn | 13.0 / 11.1 | 11.0 / 12.4 |
-| zoom (p90 up to 27) | 16.0 / 16.9 | 19.4 / 21.1 |
-| overview zoom | 21.4 / 20.8 | 16.6 / 18.5 |
-56 draw calls per frame; about 5 fields. Largest left: overview zoom (ink + field sums 12-15 of the summed 31), zoom frames' tail.
+## 4. Architecture (simpler, no change to the look)
+- [ ] **Mesh heights per place,** so no per-frame program carries field code, and **one light function** `shade(albedo, n, v, t, ao)` for the blades, volume, rocks and ground. [R3] M.
+- [ ] **One GLSL body per native:** the CPU bodies, `passMemo` (up to 150 MB), `heightMemo` and most of the probe go, and the rare CPU queries become one batched read-back. [R] L.
+- [ ] **Split the Spine** (about 60 fields) into place, view and frame, and move the measuring code to scripts. [R5, C4] M.
+- [ ] **Split `boot()`** (1,017 lines, 25 lets): the bench first, then the source and the drag. [C1] M.
+- [ ] **Shared GLSL chunks:** camera basis (3 copies), `gridRead`/`gridRead4`, and the hashes once item 1.2 is done. [C3] S.
+- [ ] **`make()` in field.ts as a table** of per-kind facts, not nested ternaries. [C6] S.
+- [ ] **Wrap the one-line essays:** 33 lines over 200 characters. Do it with the lint rule, if Shawn wants it. [C2] S.
 
-## Quiet measurement at 3be27c9 (npm run cost --steps 8, nothing else running)
-| Measure | Desktop 1280x720 | Phone 390x844 dpr3 |
-|---|---|---|
-| CPU per sun step | 0.46 ms | 0.36 ms |
-| GPU per frame (full res; half res while moving) | 16.3 ms | 30.0 ms |
-Phone's biggest: moon's second march 7.5, occlusion rays 6.4, air march 5.3, glow mipmaps 3.6.
-- 2026-12-10: [scatter dossier](scatter-dossier-2026-12-10.yaml): exploratory research on scatter and progressive detail (grass to the horizon, placement by slope and features); not a spec. Read before designing scatter or vegetation.
-- 2026-12-11: [grass continuity](grass-continuity-2026-12-11.md): the meadow must read as one meadow from the feet to the horizon; backlog of photographic-comparison notes (mountains, hills, lighting, atmosphere, sun).
+## 5. The language (Orin's plan; [L] "Minimal PR plan")
+1. [ ] **One `world`** for the sea level, the eye, time, date, latitude and weather. This deletes TypeScript constants, including the weather constants written twice in scene.ts. [L6, L7, L11, L12, W8] M.
+2. [ ] **Drawn by derivation, not by shape:** today `worldOf` decides a rock, grass or river by its members and by fixed part names, which is a second catalog in TypeScript. **Dead inputs** go too (`tuftWidth`, and every grass form after the first). [L1, L8, R] M.
+3. [ ] **Flows and media:** fields carry a dimension, there is one pointwise `op` node, and the wind and the current are velocity fields built from `uniform`, `gusts`, `vortex` and `source`, with `damping` on everything a flow moves. Wind features can fade with height; long grass is a second stand. [F] L.
+4. [ ] **Regions and populations:** the polar sector literal replaces `range`'s `from`, `to`, `near` and `far` (decided in landfall.md:246, not built). A `part` bound to a list is a population, so rocks and pins stop being written out by hand. Record-argument natives (not 13 positional numbers), and one rule for `number`. [L4, L5, L9, L10, L25] L.
+5. [ ] **Words:** `pin` has two jobs, object and form are two words for one meaning, and `where` has two kinds. [L14-16] S each.
+
+## 6. Expressiveness and look (after sections 1 to 5)
+- **Terrain authoring** [L17-23]:
+  - more than one coast, saddle or river colour (zero, one, infinity);
+  - a river stated once;
+  - the coast's profile on the coast;
+  - snow and rock lines per scene, not global;
+  - ridges and valleys;
+  - rivers with confluences, lakes and falls.
+- **Ground and rock** [G16]:
+  - matter-layer edges broken by the field's own noise, not drawn contours;
+  - rocks as a population: strata, clusters, talus under steep faces, none standing in a river;
+  - say in the design that there are no overhangs or caves.
+- **Rocks hand off cleanly:** today they vanish with a hard cut while the ground's stand-in fades out over different distances. [G4]
+- **Water** [W4, W13, W14, W15, W19]:
+  - the sea shows the moon and stars, and the land gets cloud shadows;
+  - the surface moves (it is a flat plane with a normal map today);
+  - the bed's depth law, refraction and sky light in the water's body;
+  - the shore's derivatives;
+  - rapids drawn as foam.
+- **Sky:** refraction and parallax in the ephemeris, the clock's wrap, fitted constants given sources. [W12, W16, W18]
+- **Past the store** (beyond 60 km) the cover follows a different rule. [G14]
+- The wake: a body moving through water or grass. [F]
