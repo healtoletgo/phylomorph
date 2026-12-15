@@ -26,6 +26,8 @@
 // footprint) = clamp(wavelength/footprint - 1, 0, 1);
 // what resolved drops goes to `roughness`. The weights are smooth in s, so store + tail has no seam.
 
+import { HASH, hash3 } from './hash.ts';
+
 export type Type = 'Length';
 export type Role = 'uniform' | 'varying';
 export interface Arg {
@@ -91,15 +93,10 @@ export interface Node {
  */
 export class FieldError extends Error {}
 
-// ---- 32-bit integer hash: the same on the CPU (Math.imul) and the GPU (uint), so they agree bit for bit ----
-export function hash3(a: number, b: number, c: number): number {
-  let h = (Math.imul(a, 0x27d4eb2f) ^ Math.imul(b, 0x165667b1) ^ Math.imul(c, 0x9e3779b1)) >>> 0;
-  h = (h ^ (h >>> 15)) >>> 0;
-  h = Math.imul(h, 0x85ebca6b) >>> 0;
-  h = (h ^ (h >>> 13)) >>> 0;
-  h = Math.imul(h, 0xc2b2ae35) >>> 0;
-  return (h ^ (h >>> 16)) >>> 0;
-}
+// ---- the one integer hash (hash.ts): the same on the CPU (Math.imul) and the GPU (uint), so they agree bit for bit
+// ----
+export { hash3 };
+
 const unit = (h: number): number => (h >>> 8) / 8388608 - 1; // [-1, 1), 24 bits: exact in float32
 const quintic = (t: number): number => t * t * t * (t * (t * 6 - 15) + 10);
 /** One band of value noise in [-1, 1]: lattice values from hash3(ix, iz, salt). */
@@ -1091,14 +1088,9 @@ export interface Lowered {
 }
 
 /** What the lowered GLSL expects around it (shared by the bake, the vertex and the fragment shader). */
-export const FIELD_PRELUDE = /* glsl */ `
+export const FIELD_PRELUDE = /* glsl */ `${HASH}
 uniform highp sampler2D uConstants;
 float K(int i) { return texelFetch(uConstants, ivec2(i & 255, i >> 8), 0).r; }
-uint hash3(uint a, uint b, uint c) {
-  uint h = (a * 0x27d4eb2fu) ^ (b * 0x165667b1u) ^ (c * 0x9e3779b1u);
-  h ^= h >> 15; h *= 0x85ebca6bu; h ^= h >> 13; h *= 0xc2b2ae35u; h ^= h >> 16;
-  return h;
-}
 float lat(int i, int j, uint salt) { return float(hash3(uint(i), uint(j), salt) >> 8) / 8388608.0 - 1.0; }
 float band(vec2 q, uint salt) {
   vec2 c = floor(q); vec2 f = q - c; ivec2 i = ivec2(c);

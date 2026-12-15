@@ -47,15 +47,6 @@ export const stamp = (ms: number): string => {
 };
 
 /**
- * the share (0 to 1) of a feature of `size` metres that a sample `footprint` metres wide shows:
- * whole while the feature is two footprints across, none at one, smooth between (the twin of resolved.glsl)
- */
-export const resolved = (size: number, footprint: number) => {
-  const t = Math.min(1, Math.max(0, (footprint / size - 0.5) / 0.5));
-  return 1 - t * t * (3 - 2 * t);
-};
-
-/**
  * the footprint of a pixel on the ground, metres, at distance `r` metres from the eye,
  * for a pixel `pxAngle` radians wide (the twin of footprint() in footprint.glsl,
  * which reads it from the screen's own derivatives)

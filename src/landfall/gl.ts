@@ -124,6 +124,18 @@ export const FRAME_FIELDS = [
   ['vec4', 'weather'],
   // the one wind (wind.ts): x the mean speed (m/s); yz the direction it blows toward; w the gust amount
   ['vec4', 'wind'],
+  // the whole cells and the fraction the gusts' octaves (x, y, z) and the veer's drift (w) have been carried: exact
+  // in double precision on the CPU (wind.ts, gustRows)
+  ['vec4', 'gustInt'],
+  ['vec4', 'gustFrac'],
+  // the water's time, exact: the eight waves' phases (omega t + phase, wrapped to 2 pi) in two rows
+  ['vec4', 'wavePhA'],
+  ['vec4', 'wavePhB'],
+  // x, y: the swell's modulation drift (0.05 t cells) whole and fraction; z, w: the ripples' age clock (t / T) whole
+  // and fraction
+  ['vec4', 'drift'],
+  // x: the world's number: the wind's and the water's noise are streams of it (hash.ts)
+  ['vec4', 'world'],
   // the rocks in the constants texture: x the index of the first, y how many (twelve constants each); z, w:
   // the meadow's blade height, lowest and highest
   ['vec4', 'stand'],

@@ -13,6 +13,7 @@
 
 import { checkError, checkFramebuffer, type Prog, program } from './gl.ts';
 import { DU, NT, NU, R0 } from './grid.ts';
+import { HASH } from './hash.ts';
 import { info, note } from './log.ts';
 
 export const CELLS = 256;
@@ -65,13 +66,8 @@ void main() { vec2 v = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2
   gl_Position = vec4(v * 2.0 - 1.0, 0.0, 1.0); }`;
 const FS = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
-uniform sampler2D uData, uState; uniform float uFrame, uDt; out vec4 o;
+${HASH}uniform sampler2D uData, uState; uniform float uFrame, uDt; uniform uint uWorld; out vec4 o;
 const int N = ${CELLS}; const float DX = ${DX.toFixed(2)}, C2 = ${(SPEED * SPEED).toFixed(2)};
-float hash(vec2 p) {
-  vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-float vnoise(vec2 p, float k) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i + k), hash(i + vec2(1, 0) + k), f.x),
-    mix(hash(i + vec2(0, 1) + k), hash(i + vec2(1, 1) + k), f.x), f.y); }
 void main() {
   ivec2 px = ivec2(gl_FragCoord.xy), tile = px / N, loc = px - tile * N, base = tile * N;
   vec2 atlas = vec2(textureSize(uData, 0));
@@ -91,7 +87,8 @@ void main() {
   vec2 e = min(vec2(loc), vec2(N - 1 - loc)); float edge = min(e.x, e.y); // the tile's edge absorbs
   float damp = d.y + 40.0 * (1.0 - smoothstep(0.0, 24.0, edge));
   // stirring, a few cells wide, new at every step
-  float kick = (vnoise(vec2(loc) * 0.25 + vec2(tile) * 17.0, floor(uFrame) * 7.31) - 0.5) * 2.0;
+  uint kickSalt = hash3(streamSalt(uWorld, S_TILE_KICK), uint(uFrame), 0u);   // a new stir each frame
+  float kick = (vnoise(vec2(loc) * 0.25 + vec2(tile) * 17.0, kickSalt) - 0.5) * 2.0;
   // damping implicit: stable at any step (the edge sponge reaches 41/s)
   float rate = (s.y + (C2 * lap / (DX * DX) + ${FORCE.toFixed(3)} * d.x * kick) * uDt) / (1.0 + damp * uDt);
   o = vec4(s.x + rate * uDt, rate, 0.0, 0.0);
@@ -316,6 +313,7 @@ export function createTiles(
   rb: Readback,
   sea: number,
   rocks: TileRock[],
+  world: number,
 ): Tiles {
   const t0 = performance.now();
   const { rapids, wakes } = findSources(eye, rb, sea, rocks);
@@ -438,6 +436,7 @@ export function createTiles(
       gl.viewport(0, 0, px, px);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, dataTex);
+      gl.uniform1ui(gl.getUniformLocation(prog.program, 'uWorld'), world);
       gl.uniform1i(gl.getUniformLocation(prog.program, 'uData'), 0);
       gl.uniform1i(gl.getUniformLocation(prog.program, 'uState'), 1);
       const uFrame = gl.getUniformLocation(prog.program, 'uFrame');

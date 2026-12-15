@@ -67,7 +67,8 @@ import { lightAt } from './sky/sun.ts';
 import { airOf } from './sky/weather.ts';
 import { createTiles, type Tiles } from './tiles.ts';
 import { step } from './trail.ts';
-import { windRow } from './wind.ts';
+import { waveRows } from './water.ts';
+import { gustRows, windRow } from './wind.ts';
 
 const EYE_HEIGHT = 1.7; // metres above the ground
 // the weather is the old v8's own (a few cumulus, a light wind, 300 km of sight) until the scene text carries it
@@ -80,6 +81,8 @@ const WEATHER = {
   windGust: 0.75,
   visibility: 300,
 };
+// the world's number: the wind's and the water's noise are streams of it (hash.ts). One number, here for now; the language backlog's "one world" moves it into the scene text.
+const WORLD_NUMBER = 1;
 /** The camera's basis from its angles: forward, right, and up (right x forward). */
 function basisOf(
   yaw: number,
@@ -755,6 +758,7 @@ export class Spine {
         stores,
         this.look.sea,
         this.rocks.map((r) => ({ x: r.x, z: r.z, width: r.width })),
+        WORLD_NUMBER,
       );
       this.tiles = tiles;
       this.tilesKey = key;
@@ -952,6 +956,15 @@ export class Spine {
     f.set('light', [...this.light.sun, this.light.beta]);
     f.set('weather', [this.light.cover, (eye[1] ?? 0) - this.look.sea, this.light.wind, this.light.rain]);
     f.set('wind', windRow(WEATHER.windSpeed, WEATHER.windFrom, WEATHER.windGust));
+    // time, in double precision here and exact in the shaders: whole cells and fractions, phases wrapped
+    const gust = gustRows(this.time, WEATHER.windSpeed);
+    f.set('gustInt', gust.whole);
+    f.set('gustFrac', gust.frac);
+    const waves = waveRows(this.time);
+    f.set('wavePhA', waves.phases.slice(0, 4));
+    f.set('wavePhB', waves.phases.slice(4));
+    f.set('drift', waves.drift);
+    f.set('world', [WORLD_NUMBER, 0, 0, 0]);
     f.set('grid', [R0, DU, NU, NT]);
     f.set('view', [this.pxDetail()]);
     f.set('camF', [...fwd, 0]);

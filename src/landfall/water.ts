@@ -5,29 +5,37 @@
 // from pulsing together); foam where the flow is fast; the sun's glints from the bands' own slope; the sea's reflection of the sky (the cube, read at the mip the dropped roughness spreads).
 // Round 7's simulated tiles plug in at `waterBand` (a band that only adds: slope += resolved(2 dx, fp) grad h, its dropped share to roughness).
 // Needs the frame block, LAND (uAmb, uCube, weathered) and, for the caller, nothing else: it reads no field.
-export const WATER = /* glsl */ `
+import { HASH, RESOLVED } from './hash.ts';
+
+/** The eight analytic waves' angular speeds (rad/s) and phases (rad); the GLSL reads their phase through the frame block (waveRows), never omega times a large t. */
+export const WAVE_OM = [3.0794, 4.4096, 6.3065, 9.0378, 12.9562, 18.5898, 27.0358, 40.9791] as const;
+export const WAVE_PH = [0.0, 2.399, 4.798, 0.9138, 3.3128, 5.7118, 1.8276, 4.2266] as const;
+/** The water's frame rows at time t (s), worked out in double precision and wrapped exactly: the waves' phases (omega t + phase mod 2 pi, two rows) and the drift row (the swell modulation's
+ * 0.05 t cells and the ripples' t / T cycles, each as whole and fraction): a phase wrapped at 2 pi is the same wave, so nothing jumps, and it keeps its bits at any t. */
+export function waveRows(t: number): { phases: number[]; drift: number[] } {
+  const tau = 2 * Math.PI;
+  const wrap = (x: number) => x - tau * Math.floor(x / tau);
+  const mod = 0.05 * t;
+  return {
+    phases: WAVE_OM.map((om, i) => wrap(om * t + (WAVE_PH[i] ?? 0))),
+    drift: [Math.floor(mod), mod - Math.floor(mod), Math.floor(t), t - Math.floor(t)],
+  };
+}
+export const WATER = /* glsl */ `${HASH}${RESOLVED}
 #define uWind fr_weather.z      // the weather's wind, 0 to 1 (windCurve of the speed)
 #define uRain fr_weather.w
-float resolved(float size, float footprint) { return 1.0 - smoothstep(0.5, 1.0, footprint / size); }
-void dropped(inout float roughness, float variance, float share) { roughness += variance * (1.0 - share * share); }
-float wvH(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
-float wvN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(wvH(i), wvH(i + vec2(1, 0)), f.x), mix(wvH(i + vec2(0, 1)), wvH(i + vec2(1, 1)), f.x), f.y); }
-vec2 wvGrad(vec2 p) {
-  vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f), du = 6.0 * f * (1.0 - f);
-  float a = wvH(i), b = wvH(i + vec2(1, 0)), c = wvH(i + vec2(0, 1)), d = wvH(i + vec2(1, 1));
-  return du * vec2(mix(b - a, d - c, u.y), mix(c - a, d - b, u.x));
-}
+float wvN(vec2 p, uint stream) { return vnoise(p, streamSalt(WORLD, stream)); }
 // the wind's wave spectrum, eight analytic waves (waves.glsl): a wave of wavelength L carries a slope A(U) up to the fetch-limited peak, past which it fades; each is as long as it is resolved, the rest of its
 // variance is the roughness; they run downwind, crests sharpened, directions spread within about 55 degrees, phases unrelated
 const float WL[8] = float[8](6.5000, 3.1700, 1.5500, 0.7550, 0.3680, 0.1800, 0.0876, 0.0427);
-const float WOM[8] = float[8](3.0794, 4.4096, 6.3065, 9.0378, 12.9562, 18.5898, 27.0358, 40.9791);
 const float WPH[8] = float[8](0.0000, 2.3990, 4.7980, 0.9138, 3.3128, 5.7118, 1.8276, 4.2266);
 const float WT[8] = float[8](1.0000, 1.0000, 1.0000, 1.0000, 0.9121, 0.7360, 0.5930, 0.4780);
 const vec2 WC[8] = vec2[8](vec2(1.0000, 0.0000), vec2(0.9511, 0.3090), vec2(0.9848, -0.1736), vec2(0.8988, 0.4384), vec2(0.9272, -0.3746), vec2(0.9848, 0.1736), vec2(0.8660, -0.5000), vec2(0.9397, 0.3420));
-float wavePhase(int i, vec2 d, vec2 p, float t) {
+float wavePh(int i) { return i < 4 ? fr_wavePhA[i] : fr_wavePhB[i - 4]; }   // omega t + phase, wrapped on the CPU (waveRows)
+float wavePhase(int i, vec2 d, vec2 p) {
   float k = 6.2832 / WL[i];
   float a = dot(d, p), c = d.x * p.y - d.y * p.x;
-  return k * a - WOM[i] * t + WPH[i] + 0.9 * sin(k * 0.21 * c + WPH[i] * 2.3 + 0.07 * k * a);
+  return k * a + wavePh(i) + 0.9 * sin(k * 0.21 * c + WPH[i] * 2.3 + 0.07 * k * a);
 }
 float seaSpeed(float speed) {
   return max(speed, 5.0 * uRain);
@@ -49,8 +57,8 @@ vec2 windWaves(vec2 p, float t, float U, vec2 fx, vec2 fy, out float roughness) 
     float att = resolved(L, abs(dot(d, fx)) + abs(dot(d, fy)));
     dropped(roughness, s2, i >= nW ? 0.0 : att);
     if (i >= nW || att <= 0.0) continue;
-    float ph = wavePhase(i, d, p, t);
-    if (i < 3) att *= 0.35 + 1.3 * vnoise(p * (0.3 / L) + float(i) * 7.3 + 0.05 * t);
+    float ph = wavePhase(i, d, p);
+    if (i < 3) att *= 0.35 + 1.3 * vnoiseS(p * (0.3 / L) + float(i) * 7.3 + fr_drift.y, hash3(streamSalt(WORLD, S_WAVE_MODULATION), uint(i), 0u), ivec2(int(fr_drift.x)));
     sl += d * (s * att * 2.155 * cos(ph) * exp(sin(ph) - 1.0));
   }
   return sl;
@@ -72,13 +80,15 @@ vec2 ripples(vec2 p, float t, vec2 flow, vec2 wdir, float fp, float amp, out flo
   float sp = (0.25 + 0.5 * uWind) * (1.0 - cf);
   vec2 st = vec2(size * (1.8 + 2.5 * cf * min(fl, 4.0)), size);
   const float T = 1.0;
-  float o = wvN(p * 0.04 + 5.3);
+  float o = wvN(p * 0.04 + 5.3, S_RIPPLE_AGE);
+  uint layerSalt = streamSalt(WORLD, S_RIPPLE_LAYER), slopeSalt = streamSalt(WORLD, S_RIPPLE_SLOPE);
   for (int k = 0; k < 2; k++) {
-    float u = t / T + 0.5 * float(k) + o, c = floor(u), age = fract(u) * T;
+    float u = fr_drift.w + 0.5 * float(k) + o, age = fract(u) * T;   // t / T is whole cycles (fr_drift.z) and a fraction, exact (waveRows); T is 1
+    int c = int(fr_drift.z) + int(floor(u));
     float w = sin(3.14159265 * age / T);
-    vec2 pk = p - flow * age + vec2(wvH(vec2(c, float(k))), wvH(vec2(c + 17.0, float(k)))) * 97.0;
+    vec2 pk = p - flow * age + vec2(rand01(layerSalt, ivec3(c, k, 0)), rand01(layerSalt, ivec3(c, k, 1))) * 97.0;
     vec2 q = vec2(dot(pk, dir) - sp * t, dot(pk, perp)) / st + 13.7;
-    vec2 g = wvGrad(q);
+    vec2 g = vnoiseGrad(q, slopeSalt);
     s += (dir * (g.x / st.x) + perp * (g.y / st.y)) * size * shown * w;
   }
   return s * amp;
@@ -176,7 +186,7 @@ vec3 waterShade(vec3 rd, vec2 xz, float depth, vec2 fx, vec2 fy, float fp, vec2 
   // what a pixel cannot resolve is the cover itself, so it never shimmers. (Round 7 adds the simulated band's stir here.)
   float c = clamp(0.6 * smoothstep(0.9, 2.2, length(flow)), 0.0, 1.0) * 0.55 * smoothstep(0.0, 0.05, depth);
   if (c > 0.0) {
-    float lace = wvN(WR1 * xz * 3.3 + flow * t * -0.5) * 0.65 + wvN(WR2 * xz * 9.0 + flow * t * -0.5) * 0.35;
+    float lace = wvN(WR1 * xz * 3.3 + flow * t * -0.5, S_FOAM_A) * 0.65 + wvN(WR2 * xz * 9.0 + flow * t * -0.5, S_FOAM_B) * 0.35;
     float shown = smoothstep(1.0 - c - 0.12, 1.0 - c + 0.12, lace);
     lin = mix(lin, vec3(0.8) * (eSun * 0.5 + skyAmb * 0.9), mix(c, shown, resolved(0.3, fp)) * 0.8);
   }
