@@ -1194,8 +1194,10 @@ export class Spine {
         lists.push({ k, near, far, before, cut: far < ring.end, slots, ij });
       before = ring.end;
     }
-    // the blocks: each instance's (ring, i, j, subcell) has one; the pool full, all are dropped and this listing's made again (said once)
+    // the blocks: each instance's (ring, i, j, subcell) has one; the pool full, earlier listings' blocks are evicted, least recently asked first; when this listing's own blocks, split
+    // among the earlier ones' gaps, still leave no room, all are dropped and this listing's made again (said once)
     const place = (): { draws: GrassDraw[]; all: number[]; fresh: number[]; baked: number } | null => {
+      this.bladePool.begin();
       const draws: GrassDraw[] = [];
       const all: number[] = [];
       const fresh: number[] = [];
@@ -1225,7 +1227,7 @@ export class Spine {
     let placed = place();
     if (!placed) {
       note(
-        `the blade table's pool (${this.bladePool.capacity} rows) is full: its blocks are dropped and the view's blades baked again`,
+        `the blade table's pool (${this.bladePool.capacity} rows) is full of this view's own blocks: they are dropped and the view's blades baked again`,
       );
       this.bladePool.reset();
       placed = place();
