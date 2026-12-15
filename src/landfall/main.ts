@@ -829,7 +829,7 @@ function boot(): void {
         // each part switched off and on in turn within seconds, so both sides are equally warm and the difference
         // is the part's own cost (two runs, or two stages, differ more by the phone's heat than by a part).
         // 'grass pictures' off is the marched volume they replaced: its cost is new less old, below zero a saving
-        const parts60: FramePart[] = ['grass pictures', 'volume', 'blades', 'rocks', 'water', 'cloud shadows'];
+        const parts60: FramePart[] = ['grass pictures', 'volume', 'blades', 'rocks', 'cloud shadows'];
         for (const [fov, offs] of [
           [60, parts60],
           [5, ['grass pictures', 'volume', 'blades']],

@@ -55,7 +55,6 @@ export const STREAM = {
   RIPPLE_SLOPE: 28, // the ripples' slope noise
   FOAM_A: 29,
   FOAM_B: 30,
-  TILE_KICK: 31, // the simulated tiles' stir
   TUFT_PLACE: 33, // which quarter of its subcell, then which sixteenth, each tuft in turn stands in
   STRIP: 34, // a strip of the undergrowth's pictures: its place round its ring, its picture and offset
   GROUND_CELL: 35, // a cell of the ground layer's pictures: its offset in the picture

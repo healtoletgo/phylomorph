@@ -3,7 +3,7 @@
 // iPhone report 2026-12-15: a tab stopped in "drawing the ground"; the total tells a memory kill from a long draw.
 // Sizes are the data's own (width x height x layers x texel size, mips as 4/3); a driver may round up.
 
-export type Owner = 'store' | 'bakes' | 'blade pool' | 'water tiles' | 'ground cache' | 'other';
+export type Owner = 'store' | 'bakes' | 'blade pool' | 'ground cache' | 'other';
 
 const BYTES: Record<string, number> = { R32F: 4, RG32F: 8, RGBA32F: 16, RGBA16F: 8, RGBA8: 4, DEPTH24: 4 };
 

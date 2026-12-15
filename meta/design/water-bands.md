@@ -14,6 +14,8 @@
 - `T ≈ 1 s` bounds the stretch to `v·T·|∇v|`, and what is left reads as streaks, as now.
 - These are ripples born and damped in the water, not a fade between two pictures.
 
+**(Since 2026-12-15 nothing is simulated: the land never changes while it is seen, so src/landfall/waters.ts works out once per place where the swell, the rapids and the standing waves are. What follows is the simulated band it replaced.)**
+
 **3. The simulated band.** A linear wave equation on h and ∂h/∂t, advected by the baked `flow` (semi-Lagrangian), on **tiles**: 256² cells at Δ = 0.1 m (25.6 m), world-aligned, fixed per place.
 - **Tiles:** a greedy rule opens one tile on each source not yet covered. Tiles are packed in one atlas pair (RGBA16F, ping-pong) and stepped by one draw per pass at 120 Hz (`stepsDue`). The tile table is a small texture, so there is no constant cap.
 - **Sources are the existing ones:**

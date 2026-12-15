@@ -1,6 +1,6 @@
 // The water: one surface, the sea at the sea's level, a river at its own (the water store's R), drawn where the ground is
 // below it, on the one mesh; its current is the store's GB, in world x, z (m/s), baked from the course (field.ts, TF).
-// Its shape is the waves' picture (waves.ts) and the simulated tiles (tiles.ts). Its light is three things read by each
+// Its shape is the waves' picture (waves.ts) and what each place makes of its water (waters.ts); none is simulated. Its light is three things read by each
 // pixel: the sky's cube, the land's profile (mirror.ts) and the sun and moon themselves, worked out where they stand in
 // this frame; and under it the bed, where the bent ray meets it.
 import { HASH, RESOLVED } from './hash.ts';
@@ -9,37 +9,16 @@ import { WAVE_TILES } from './waves.ts';
 export const WATER = /* glsl */ `${HASH}${RESOLVED}
 #define uRain fr_weather.w
 #define uCycle fr_seaFeel.w          // the time in the ripples' lives (a second each), wrapped on the CPU
-const float TILE_RIPPLES = ${WAVE_TILES[0]}.0, TILE_WAVES = ${WAVE_TILES[1]}.0;
+const float TILE_RIPPLES = ${WAVE_TILES[0]}.0, TILE_WAVES = ${WAVE_TILES[1]}.0, TILE_RAPIDS = ${WAVE_TILES[2]}.0;
 float wvN(vec2 p, uint stream) { return vnoise(p, streamSalt(WORLD, stream)); }
-// round 7: the simulated tiles' band (tiles.ts: height fields of 0.1 m cells in one atlas, a table a texel a tile), which only adds: slope += resolved(2 dx, footprint) grad h, its dropped share to roughness.
-// A tile fades to nothing over its outer 2.5 m, so where tiles overlap or end their waves sum and no edge shows. Nothing is read when there are no tiles.
-uniform highp sampler2D uSimTiles;   // a texel a tile: x, z of its corner (m), its slot (columns, rows) in the atlas; a slot below 0: none
-uniform highp sampler2D uSimH;       // the atlas: R height, G rate, 256 cells a tile
-vec2 waterBand(vec2 p, float fp, inout float roughness) {
-  const float N = 256.0, DXS = 0.1;
-  float shown = resolved(2.0 * DXS, fp);
-  if (shown <= 0.0) return vec2(0.0);   // (too far for any tile to show: none is stepped there either)
-  vec2 atlas = vec2(textureSize(uSimH, 0)), g = vec2(0.0);
-  int n = textureSize(uSimTiles, 0).x;
-  for (int k = 0; k < n; k++) {
-    vec4 t = texelFetch(uSimTiles, ivec2(k, 0), 0);
-    vec2 c = (p - t.xy) / DXS;
-    if (t.z < 0.0 || c.x < 1.0 || c.y < 1.0 || c.x > N - 1.0 || c.y > N - 1.0) continue;
-    float w = smoothstep(0.0, 25.0, min(min(c.x, N - c.x), min(c.y, N - c.y)));
-    vec2 a = t.zw * N + c;
-    float hx = texture(uSimH, (a + vec2(1.0, 0.0)) / atlas).x - texture(uSimH, (a - vec2(1.0, 0.0)) / atlas).x;
-    float hz = texture(uSimH, (a + vec2(0.0, 1.0)) / atlas).x - texture(uSimH, (a - vec2(0.0, 1.0)) / atlas).x;
-    g += w * vec2(hx, hz) / (2.0 * DXS);
-  }
-  dropped(roughness, 0.5 * dot(g, g), shown);
-  return g * shown;
-}
-
 // The surface's slope at world place p (m) and in rough the variance of the slopes the pixel cannot see: the waves'
-// picture (waves.ts), its ripples carried by the flow, and the simulated tiles. px, py: the pixel's steps on the
-// surface; gust: the wind's share here, round 1; open: the water's room for waves, 1 on the sea, little in a river.
+// picture (waves.ts), its ripples carried by the flow, and the waves the place itself makes (waters.ts). px, py: the
+// pixel's steps on the surface; gust: the wind's share here, round 1.
 uniform highp sampler2DArray uWaves;
-vec2 surf(vec2 p, vec2 px, vec2 py, float fp, float gust, float open, vec2 flow, out float rough) {
+vec2 surf(vec2 p, vec2 px, vec2 py, float fp, float gust, vec2 flow, out float rough) {
+  float open, rapid, unseen = 0.0;
+  vec2 placed = placedWaves(p, fp, open, rapid, unseen);
+  open = mix(0.3, 1.0, open);
   vec2 a = WIND_DIR, b = vec2(-a.y, a.x);   // the picture's axes: along the wind and across it
   mat2 to = mat2(a.x, b.x, a.y, b.y);
   vec2 q = to * p, qx = to * px, qy = to * py, f = to * flow;
@@ -47,7 +26,7 @@ vec2 surf(vec2 p, vec2 px, vec2 py, float fp, float gust, float open, vec2 flow,
   vec2 s = big.xy * open, all = big.zw * open * open;
   // the ripples ride the flow: two copies, each carried for its own second and born where it weighs nothing, their
   // weights' squares summing to 1 so nothing pulses; a slow offset of the ages keeps places from beating together
-  float amp = mix(0.3, 1.0, open) * gust + 0.3 * smoothstep(0.2, 1.8, length(flow));
+  float amp = open * gust + 0.3 * smoothstep(0.2, 1.8, length(flow));
   if (dot(flow, flow) < 4e-3) {   // (under 6 cm/s nothing is seen to be carried)
     // two readings, the second turned and larger, so the tile's repeat never lines up
     const mat2 TURN = mat2(0.8, -0.6, 0.6, 0.8);
@@ -66,9 +45,12 @@ vec2 surf(vec2 p, vec2 px, vec2 py, float fp, float gust, float open, vec2 flow,
       s += m.xy * w; all += m.zw * w * w;
     }
   }
-  rough = max(0.5 * (all.x + all.y - dot(s, s)), 0.0);   // the variance of the slope one way
-  vec2 slope = a * s.x + b * s.y;
-  return slope + waterBand(p, fp, rough);
+  if (rapid > 0.01) {   // the picture's third tile: waves that stay over the bed, rising and sinking, the river through them
+    vec4 m = textureGrad(uWaves, vec3(q / TILE_RAPIDS, 2.0), qx / TILE_RAPIDS, qy / TILE_RAPIDS);
+    s += m.xy * rapid; all += m.zw * rapid * rapid;
+  }
+  rough = max(0.5 * (all.x + all.y - dot(s, s)), 0.0) + unseen;   // the variance of the slope one way
+  return placed + a * s.x + b * s.y;
 }
 `;
 /** The water's shading (needs LAND, SHADOW, WATER and mirror.ts's MIRROR). */
@@ -100,14 +82,13 @@ float caustics(vec2 p, float t, float depth, float fp) {
 
 /**
  * The water's colour (linear, before the haze). rd: the view's ray (unit, from the eye); xz, level: the place on the
- * surface; fx, fy: the pixel's steps on it; fp: its footprint (metres); flow: the current there; open: its room for
- * waves (surf); albedo: the water's
+ * surface; fx, fy: the pixel's steps on it; fp: its footprint (metres); flow: the current there; albedo: the water's
  * own colour (linear); clear: its transmission; wrough: its matter's roughness; past: the share of the direct light the
  * land's and the clouds' shadows let reach the surface.
  * What comes up from it: the bed, where the bent ray meets it, its light filtered by the water both ways, under the
  * water's own scattered light; what it turns back: the sky, the land (mirror.ts), the sun and the moon.
  */
-vec3 waterShade(vec3 rd, vec2 xz, float level, vec2 fx, vec2 fy, float fp, vec2 flow, float open, vec3 albedo,
+vec3 waterShade(vec3 rd, vec2 xz, float level, vec2 fx, vec2 fy, float fp, vec2 flow, vec3 albedo,
   float clear, float wrough, float past) {
   vec3 v = -rd;
   float t = uT;
@@ -115,7 +96,7 @@ vec3 waterShade(vec3 rd, vec2 xz, float level, vec2 fx, vec2 fy, float fp, vec2 
   float unres, mean = max(fr_wind.x, 1e-3);
   float gust = clamp(0.25 + 0.75 * length(wind(xz, 0.0, fp, unres)) / mean, 0.3, 1.8) + 0.5 * uRain;
   float rough;
-  vec2 slope = surf(xz, fx, fy, fp, gust, open, flow, rough);
+  vec2 slope = surf(xz, fx, fy, fp, gust, flow, rough);
   rough += wrough * wrough;
   float sd = sqrt(rough);
   vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
@@ -171,7 +152,7 @@ vec3 waterShade(vec3 rd, vec2 xz, float level, vec2 fx, vec2 fy, float fp, vec2 
   }
   lin = mix(lin, mir, fres);
   // foam: where the flow is fast (the rapids, the plume's root); its cover c is the share of the surface white, the lace a noise cut at that cover, drawn as far as the footprint resolves its 0.3 m;
-  // what a pixel cannot resolve is the cover itself, so it never shimmers. (Round 7 adds the simulated band's stir here.)
+  // what a pixel cannot resolve is the cover itself, so it never shimmers.
   float c = clamp(0.6 * smoothstep(0.9, 2.2, length(flow)), 0.0, 1.0) * 0.55 * smoothstep(0.0, 0.05, depth);
   if (c > 0.0) {
     float lace = wvN(WR1 * xz * 3.3 + flow * t * -0.5, S_FOAM_A) * 0.65 + wvN(WR2 * xz * 9.0 + flow * t * -0.5, S_FOAM_B) * 0.35;

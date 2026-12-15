@@ -131,6 +131,8 @@ export const FRAME_FIELDS = [
   // the sun and the moon as the sky draws them, for the water's mirror: the way to each (unit), its disc's falloff
   // (exp(-angle^2 w)), and its disc's light (linear, what the clouds let through, none once it has set)
   ['vec4', 'river'], // a river's water: its colour (display-encoded) and roughness
+  // the swell (waters.ts): xy the way it goes, zw its two trains' phases (wrapped)
+  ['vec4', 'swell'],
   ['vec4', 'sunAt'],
   ['vec4', 'sunSeen'],
   ['vec4', 'moonAt'],

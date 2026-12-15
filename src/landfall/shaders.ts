@@ -4,6 +4,7 @@
 import { FIELD_PRELUDE, type Lowered } from './field.ts';
 import { FRAME_GLSL } from './gl.ts';
 import { MESH_COLS, STRIDE } from './grid.ts';
+import { HASH, RESOLVED } from './hash.ts';
 import { OUTPUT } from './output.ts';
 import { WATER, WATER_LIGHT } from './water.ts';
 import { WIND } from './wind.ts';
@@ -330,7 +331,9 @@ void main() {
 }`;
 export const groundCache = (l: Lowered, meadow: string) => ({
   vs: groundVs(l),
-  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${WIND}${WATER}${MATTER}${DIFFUSE_VARIANCE}${l.glsl}${HEIGHT}${meadow}
+  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${WIND}${HASH}${RESOLVED}${MATTER}${DIFFUSE_VARIANCE}${l.glsl}${HEIGHT}${
+    meadow
+  }
 uniform highp sampler2D uWater;
 uniform sampler2D uMeadow;     // the share of the ground that is meadow (the meadow's cover store)
 // the rocks too small to draw: area density by size class (width under 25 cm, 80 cm, 2.5 m),
@@ -421,25 +424,25 @@ const WET = /* glsl */ `
     // the pixel's steps on the surface, across the view and along it: from the ray itself, so a shore breaks nothing
     float across = max(tHit * fr_view.x, 0.002), fpw = across / max(-rdv.y, 0.004);
     vec2 ahead = normalize(rdv.xz);
-    // a river becomes the sea over the last metre and a half it falls: its colour, its clearness, its room for waves
+    // a river becomes the sea over the last metre and a half it falls: its colour and its clearness
     float sea = inRiver ? 1.0 - smoothstep(0.0, 1.5, lv - fr_sea.x) : 1.0;
     vec3 wcol = pow(mix(fr_river.xyz, fr_sea.yzw, sea), vec3(2.2));
     float past = lightPast(shadowAt(vec3(xzw.x, lv, xzw.y)), inRiver ? lv - h0 : 0.0);
-    col = waterShade(rdv, xzw, lv, vec2(-ahead.y, ahead.x) * across, ahead * fpw, fpw, gw.zw, mix(0.3, 1.0, sea),
+    col = waterShade(rdv, xzw, lv, vec2(-ahead.y, ahead.x) * across, ahead * fpw, fpw, gw.zw,
       wcol, mix(fr_seaFeel.z, fr_seaFeel.y, sea), mix(fr_river.w, fr_seaFeel.x, sea), past);
     // the haze is the surface's, not the ground's under it
     to = rdv * tHit;
   } else {
 `;
 /**
- * `mirror`: the land as the water mirrors it (mirror.ts MIRROR), for the mesh's cells that hold water; without it the
- * program is the dry ground's alone, and no pixel of land carries the water's shading (0.5 to 0.9 ms of a frame at
- * 2536 x 1336 on an M2 Max, 2026-12-15)
+ * `wet`: the waters' own waves (waters.ts WATERS) and the land they mirror (mirror.ts MIRROR), for the mesh's cells
+ * that hold water; without it the program is the dry ground's alone, and no pixel of land carries the water's shading
+ * (0.5 to 0.9 ms of a frame at 2536 x 1336 on an M2 Max, 2026-12-15)
  */
-export const ground = (l: Lowered, mirror?: string) => ({
+export const ground = (l: Lowered, wet?: { waters: string; mirror: string }) => ({
   vs: groundVs(l),
   fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${SHADOW}${
-    mirror === undefined ? '' : `${WIND}${WATER}${mirror}${WATER_LIGHT}`
+    wet ? `${WIND}${RESOLVED}${wet.waters}${WATER}${wet.mirror}${WATER_LIGHT}` : ''
   }
 in vec2 vP; in float vH; out vec4 o;
 uniform highp sampler2D uG0, uG1, uG2, uG3;   // the ground's fixed work for this view (groundCache): a texel a pixel
@@ -461,7 +464,7 @@ void main() {
   float h0 = vH + gw.x;
   float dd = abs(dFdx(dist)) + abs(dFdy(dist));   // (outside any branch: the upsample's tolerance)
   vec3 col;
-${mirror === undefined ? '  {\n' : WET}    vec3 n = vec3(g1.x, sqrt(max(0.0, 1.0 - g1.x * g1.x - g1.y * g1.y)), g1.y);
+${wet ? WET : '  {\n'}    vec3 n = vec3(g1.x, sqrt(max(0.0, 1.0 - g1.x * g1.x - g1.y * g1.y)), g1.y);
     vec3 gn = vec3(g1.z, sqrt(max(0.0, 1.0 - g1.z * g1.z - g1.w * g1.w)), g1.w);
     vec3 alb = g2.rgb;
     float mc = g2.a;
@@ -508,7 +511,7 @@ ${mirror === undefined ? '  {\n' : WET}    vec3 n = vec3(g1.x, sqrt(max(0.0, 1.0
  * weighted by that distance. */
 export const groundVolume = (meadow: string) => ({
   vs: `${HEAD}${FULL}\nvoid main() { gl_Position = fullscreen(); }`,
-  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${SHADOW}${WIND}${WATER}${meadow}
+  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${SHADOW}${WIND}${HASH}${RESOLVED}${meadow}
 uniform vec3 uFwd, uAcross, uUpward;   // the view's forward, and half its width and height a metre ahead
 uniform highp sampler2D uG1, uG2, uG3;
 layout(location = 0) out vec4 oC; layout(location = 1) out vec4 oD;

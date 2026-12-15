@@ -96,8 +96,8 @@ import {
   stripProgram,
   stripsSeen,
 } from './strips.ts';
-import { createTiles, DX as TILE_DX, type Tiles } from './tiles.ts';
 import { step } from './trail.ts';
+import { standingProgram, swellProgram, swellRow, WATERS } from './waters.ts';
 import { Waves } from './waves.ts';
 import { gustRows, windRow } from './wind.ts';
 
@@ -164,8 +164,8 @@ interface GrassDraw {
 /** the blade table's pool: 4M rows (TABLE_W wide, POOL_ROWS tall) */
 const POOL_ROWS = 1024;
 const CELL_FLOATS = 6; // a listed instance: aCell (4), then the first row of its block, then which part of its subcell
-/** the parts of a frame the benchmark can leave out, to time each: the water tiles' steps, and the blades' pixels alone (their vertices still run, each blade drawn with no width) */
-export type FramePart = 'blades' | 'rocks' | 'volume' | 'grass pictures' | 'water' | 'cloud shadows' | 'night';
+/** the parts of a frame the benchmark can leave out, to time each: the blades' pixels alone (their vertices still run, each blade drawn with no width) */
+export type FramePart = 'blades' | 'rocks' | 'volume' | 'grass pictures' | 'cloud shadows' | 'night';
 export class Spine {
   /** ms spent giving a field its ground at the eye (the CPU body) and baking its stores, since last read (the page's drag numbers) */
   readonly lap = { eye: 0, store: 0 };
@@ -227,8 +227,7 @@ export class Spine {
   private matterKey = '';
   private noTilesTex: WebGLTexture | undefined;
   private noMeadow: WebGLTexture | undefined; // the cover store of a world with no meadow: all zero
-  private tiles: Tiles | undefined; // the water's simulated tiles, made once for this world and eye
-  private tilesKey = '';
+  private storesKey = '';
   /** the ground store read back once for the world and eye: the look's measuring reads the ground from it (the field's CPU body costs 24 ms a place) */
   private groundStore: Float32Array | undefined;
   private grassProg: Prog | undefined;
@@ -336,7 +335,6 @@ export class Spine {
   private ground = 0; // height at the eye (the CPU body of the field)
   private frames = 0;
   time = 0;
-  private lastTime: number | null = null;
   /** what the frame was doing last (the watchdog says it when a frame runs over a second) */
   private lastStep = '';
   get last(): string {
@@ -677,7 +675,7 @@ export class Spine {
       return program(this.gl, 'ground', s.vs, s.fs);
     });
     this.waterProg = this.programs.get(`water's ground:${l.shape}`, () => {
-      const s = shaders.ground(l, MIRROR);
+      const s = shaders.ground(l, { waters: WATERS, mirror: MIRROR });
       return program(this.gl, 'water and its banks', s.vs, s.fs);
     });
     this.bladeBakeProg = this.where
@@ -899,29 +897,18 @@ export class Spine {
     });
     const wat = this.bakes.get(`water:${l.value}|${eye}`, () => this.bake(water, 'water', undefined, false, true));
     this.textures.set('uWater', wat);
-    // the simulated tiles: made once for this world, rocks and eye, from what the two stores say (read back once)
+    // the two stores, read back once for this world, sea and eye: the page asks them for heights, and they part the mesh
     const key = `${l.value}|${this.rockKey}|${this.sea}|${eye}`;
-    if (key !== this.tilesKey) {
-      this.last = 'making the water tiles';
-      this.tiles?.dispose();
+    if (key !== this.storesKey) {
+      this.last = 'reading the stores back';
       const stores = { water: this.readBack(wat), ground: this.readBack(store) };
       this.groundStore = stores.ground;
       this.partMesh(stores.ground, stores.water);
       this.horizon = undefined; // made again for this store on the next frame with blades
       this.cells.clear(); // and the cells' facts with it
       this.resetGrass(); // and the listed blades and their rows: the ground they stand on has changed
-      const tiles = createTiles(
-        this.gl,
-        this.eye,
-        stores,
-        this.sea,
-        this.rocks.map((r) => ({ x: r.x, z: r.z, width: r.width })),
-        WORLD_NUMBER,
-      );
-      this.tiles = tiles;
-      this.tilesKey = key;
+      this.storesKey = key;
     }
-    if (this.tiles) this.textures.set('uSimTiles', this.tiles.table);
     const shade = this.programs.get('shade', () => {
       const sh = shaders.shade();
       return program(this.gl, 'shade', sh.vs, sh.fs);
@@ -971,6 +958,21 @@ export class Spine {
       this.textures.set('uMeadow', this.noMeadow);
       this.textures.set('uTiles', this.noTiles());
       this.textures.set('uGP', this.noTiles());
+    }
+    // the waves each place makes of its own (waters.ts)
+    for (const [name, make, of] of [
+      ['uSwell', swellProgram, ''],
+      ['uStanding', standingProgram, this.rockKey],
+    ] as const) {
+      const p = this.programs.get(name, () => {
+        const sh = make();
+        return program(this.gl, name, sh.vs, sh.fs);
+      });
+      const what = name === 'uSwell' ? 'the swell' : 'the standing waves';
+      this.textures.set(
+        name,
+        this.bakes.get(`${name}:${l.value}|${of}|${this.sea}|${eye}`, () => this.bake(p, what, undefined, true)),
+      );
     }
     // the land as the water sees it, and the profile each place of the water mirrors (mirror.ts)
     const seenKey = `${l.value}|${where?.value}|${this.matterKey}|${this.rockKey}|${this.sea}|${this.meadow?.height}|${eye}`;
@@ -1197,6 +1199,7 @@ export class Spine {
     f.set('gustInt', gust.whole);
     f.set('gustFrac', gust.frac);
     this.setBodies();
+    f.set('swell', swellRow(this.time));
     f.set('world', [WORLD_NUMBER, 0, 0, 0]);
     f.set('grid', [R0, DU, NU, NT]);
     f.set('view', [this.pxDetail()]);
@@ -1229,27 +1232,6 @@ export class Spine {
     const gl = this.gl;
     if (!this.groundProg || !this.waterProg) throw new Error('no field set');
     this.last = 'drawing the frame';
-    if (this.tiles && !this.off.has('water')) {
-      this.last = 'stepping the water tiles';
-      // the water's tiles advance (their own passes, before the frame's): by the real time since the last frame, and only the tiles near the view
-      const dt = this.lastTime === null ? 0 : this.time - this.lastTime;
-      this.lastTime = this.time;
-      const half = Math.atan(Math.tan(this.fov / 2) * (this.canvas.width / Math.max(1, this.canvas.height)));
-      this.tiles.step(dt, (x, z, r) => {
-        const dx = x - this.eye[0];
-        const dz = z - this.eye[1];
-        const d = Math.hypot(dx, dz);
-        if (d < r) return true;
-        // past this distance a tile's smallest wave (two cells) is under a pixel at this fov: stepping it changes nothing seen
-        if (d - r > (2 * TILE_DX) / this.pxDetail()) return false;
-        const off = Math.abs(
-          Math.atan2(Math.sin(Math.atan2(dz, dx) - this.camera.yaw), Math.cos(Math.atan2(dz, dx) - this.camera.yaw)),
-        );
-        return off < half + Math.asin(Math.min(1, r / d));
-      });
-      this.textures.set('uSimH', this.tiles.h());
-      this.last = 'drawing the frame';
-    }
     this.last = "making the clouds' shadow map";
     const eyeY = this.ground + EYE_HEIGHT;
     if (this.off.has('cloud shadows')) this.clouds.fill(0);

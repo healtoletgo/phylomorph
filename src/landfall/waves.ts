@@ -1,17 +1,17 @@
 // The water's waves as one small picture, made once a frame and read by every water pixel: what the grass does with its
-// pictures. Two square tiles that repeat without a seam (every wave fits its tile a whole number of times): the ripples
-// and the waves. A texel holds the surface's slope along and across the wind, and the squares of both; its mips average
-// them, so a far pixel reads the mean slope it sees and, from the squares, the variance of what it cannot see: the
-// roughness that spreads a reflection. No footprint rule and no noise of its own is needed.
+// pictures. Three square tiles that repeat without a seam (every wave fits its tile a whole number of times): the
+// ripples, the waves and the rapids. A texel holds the surface's slope along and across the wind, and the squares of
+// both; its mips average them, so a far pixel reads the mean slope it sees and, from the squares, the variance of what
+// it cannot see: the roughness that spreads a reflection. No footprint rule and no noise of its own is needed.
 import { checkError, checkFramebuffer, type Prog, program } from './gl.ts';
 import { gpuHold, texBytes } from './gpumem.ts';
 import { hash3 } from './hash.ts';
 
 const SIZE = 256;
-/** metres a tile spans: the ripples', the waves' */
-export const WAVE_TILES = [7, 89] as const;
+/** metres a tile spans: the ripples', the waves', the rapids' */
+export const WAVE_TILES = [7, 89, 11] as const;
 const PER_TILE = 28;
-const GRAVITY = 9.81;
+export const GRAVITY = 9.81;
 const TENSION = 7.4e-5; // water's surface tension over its density, m3/s2
 
 type Wave = { along: number; across: number; slope: number; omega: number; phase: number };
@@ -19,8 +19,15 @@ type Wave = { along: number; across: number; slope: number; omega: number; phase
 /** a wind's waves in a tile: lengths spread evenly by octave, crossing the wind's way more the shorter they are */
 export function wavesOf(tile: number, wind: number): Wave[] {
   const size = WAVE_TILES[tile] as number;
-  const [longest, shortest] = tile === 0 ? [1.9, 0.11] : [45, 2];
-  const spread = tile === 0 ? 1.5 : 0.75;
+  const [longest, shortest] = (
+    [
+      [1.9, 0.11],
+      [16, 2],
+      [2.6, 0.3],
+    ] as const
+  )[tile] as readonly [number, number];
+  const rapids = tile === 2;
+  const spread = tile === 1 ? 0.75 : 1.5;
   // as Terrain's spectrum: a wave carries a slope up to the longest the wind has had room to raise
   const steep = (0.035 + 0.0045 * wind) * (1 + 0.025 * wind) * Math.min(1, wind / 1.5);
   const peak = 1.6 * (0.09 * wind * wind + 0.4);
@@ -32,13 +39,12 @@ export function wavesOf(tile: number, wind: number): Wave[] {
     const across = Math.round((size / length) * Math.sin(way));
     const k = (2 * Math.PI * Math.max(1, Math.hypot(along, across))) / size;
     const real = (2 * Math.PI) / k;
-    // the swell comes from far off, whatever the wind here
-    const swell = real > 12 ? 0.017 : 0;
     return {
       along,
       across,
-      slope: (0.62 * steep) / (1 + (real / peak) ** 3) + swell,
-      omega: Math.sqrt(GRAVITY * k + TENSION * k ** 3),
+      slope: rapids ? 0.085 : (0.62 * steep) / (1 + (real / peak) ** 3),
+      // a rapid's waves run up the river as fast as it runs down: over the bed they only rise and sink
+      omega: Math.sqrt(GRAVITY * k + TENSION * k ** 3) * (rapids ? 0.22 : 1),
       phase: rand(i, 3) * 2 * Math.PI,
     };
   });
@@ -84,8 +90,8 @@ export class Waves {
     this.at = gl.getUniformLocation(this.prog.program, 'uWave');
     const A = gl.TEXTURE_2D_ARRAY;
     gl.bindTexture(A, t);
-    gl.texStorage3D(A, Math.log2(SIZE) + 1, gl.RGBA16F, SIZE, SIZE, 2);
-    gpuHold('other', t, texBytes('RGBA16F', SIZE, SIZE, 2, true));
+    gl.texStorage3D(A, Math.log2(SIZE) + 1, gl.RGBA16F, SIZE, SIZE, WAVE_TILES.length);
+    gpuHold('other', t, texBytes('RGBA16F', SIZE, SIZE, WAVE_TILES.length, true));
     gl.texParameteri(A, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(A, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     // (without it far waves are only a little smoother)
