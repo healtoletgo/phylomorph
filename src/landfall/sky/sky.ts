@@ -26,6 +26,8 @@ import { createSkyState, type SkyConfig, type SkyState } from './skystate.ts';
 import { createStars } from './stars.ts';
 
 const CUBE_PX = 128;
+/** the mesh is the sea's bed, 60 km out and some hundreds of metres down: its edge is under the horizon by less */
+const FAR_EDGE = 0.02;
 /**
  * the air's colour round the horizon: this many bearings in the ambient texture after its four colours (haze.glsl reads
  * them back and mixes neighbours)
@@ -445,14 +447,19 @@ export function createSky(
       starCam[2] = cam.fov;
       starCam[3] = w / h;
       const ce = state.current.celestial;
-      // the sea's reflection reads this one (blurred)
-      if (night) part('sky.reflect', () => stars.draw(cam, w, h, state.current.horizon, ce.bortle, travelled));
       if (!show) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.depthMask(true);
         return;
       }
+      // only above the horizon: it is a level row of the picture (the view never rolls), and the land and the sea cover
+      // everything under it. FAR_EDGE: how far under it (radians) the sea's far edge may lie, where the sky still shows
+      const row = 0.5 - Math.tan(view.pitch * rad + dip + FAR_EDGE) / Math.tan(cam.fov / 2) / 2 - 0.01;
+      const above = (full: number) => Math.min(full, Math.max(0, Math.floor(full * row)));
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(0, above(h), w, h - above(h));
       part('sky.target', () => render(cam, w, h, target.fbo));
+      gl.scissor(0, above(ch), cw, ch - above(ch));
       part('sky.blit', () => {
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.viewport(0, 0, cw, ch);
@@ -465,6 +472,7 @@ export function createSky(
         gl.uniform3f(screenU('uGlow'), ...glow);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       });
+      gl.disable(gl.SCISSOR_TEST);
       // the crisp stars at the canvas's pixels, each as much as the sky's alpha lets through
       if (night) stars.drawCrisp(cam, cw, ch, state.current.horizon, ce.bortle, travelled, target.tex);
       part('sky.moon', () => moon.draw(cam, cw, ch, state.current, target.tex));

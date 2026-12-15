@@ -7,6 +7,8 @@
     // gain the core and clamp → produces a flat, saturated white patch at the
     // center. Its falloff (900 by default) sets how wide it is drawn
     float core = clamp(exp(-sunAng * sunAng * u_sunLook.x) * 2.2, 0.0, 1.0);
+    // the cube the water mirrors is redrawn a face a frame: the disc in it would lag, so the water draws its own
+    if (u_probe > 0.5) core = 0.0;
     // At the horizon the disc itself is dimmed and reddened by the air it
     // comes through — an orange you can look at, not a white you cannot.
     // The blowout is kept for a sun with any height

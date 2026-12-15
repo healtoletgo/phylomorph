@@ -61,6 +61,10 @@ export const STREAM = {
   GROUND_CELL: 35, // a cell of the ground layer's pictures: its offset in the picture
   GROUND_WOBBLE_X: 36, // the wobble of that cell's border
   GROUND_WOBBLE_Y: 37,
+  CAUSTIC_A: 38, // the light gathered on a bed, two drifting layers
+  CAUSTIC_B: 39,
+  BED_A: 40, // the stones of a bed, two sizes
+  BED_B: 41,
   TILE_CELL: 32, // a tile cell's turn and offset (9 and 10 were these, apart)
 } as const;
 export type StreamName = keyof typeof STREAM;

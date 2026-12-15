@@ -5,7 +5,7 @@ import { FIELD_PRELUDE, type Lowered } from './field.ts';
 import { FRAME_GLSL } from './gl.ts';
 import { MESH_COLS, STRIDE } from './grid.ts';
 import { OUTPUT } from './output.ts';
-import { WATER } from './water.ts';
+import { WATER, WATER_LIGHT } from './water.ts';
 import { WIND } from './wind.ts';
 
 /**
@@ -316,6 +316,7 @@ void main() { o = vec4(F_store(uP[int(gl_FragCoord.x)], 0.001), 0.0, 0.0, 1.0); 
  * so the depth test skips what they hide. */
 const groundVs = (l: Lowered) => `${HEAD}${FIELD_PRELUDE}${GRID}${l.glsl}
 out vec2 vP; out float vH;
+invariant gl_Position;   // the dry ground and the wet are two programs: their shared edges must meet
 void main() {
   int row = gl_VertexID / ${MESH_COLS}; int col = gl_VertexID % ${MESH_COLS};
   float u = float(row * ${STRIDE}) * DU; float th = float(col * ${STRIDE}) * DU;
@@ -405,9 +406,41 @@ void main() {
     length(vec3(vP.x, vH, vP.y) - fr_eye.xyz), 1.0);
 }`,
 });
-export const ground = (l: Lowered) => ({
+/** a wet cell's pixel: water where the ground is under its surface, else the ground (the branch left open) */
+const WET = /* glsl */ `
+  // the one water surface: the sea at the sea's level, a river at its level in the bed (the water's store:
+  // R the level, GB the current); the water is drawn where the ground is below it
+  float wl = vH + gw.y;
+  bool inRiver = h0 < wl && h0 >= fr_sea.x && fr_matter.y >= 0.0;
+  if (h0 < fr_sea.x || inRiver) {
+    float lv = inRiver ? wl : fr_sea.x;
+    vec3 rdv = normalize(to);
+    // where the ray meets the surface (never past the ground it is over)
+    float tHit = rdv.y < -1e-4 ? clamp((lv - fr_eye.y) / rdv.y, 0.0, dist) : dist;
+    vec2 xzw = fr_eye.xz + rdv.xz * tHit;
+    // the pixel's steps on the surface, across the view and along it: from the ray itself, so a shore breaks nothing
+    float across = max(tHit * fr_view.x, 0.002), fpw = across / max(-rdv.y, 0.004);
+    vec2 ahead = normalize(rdv.xz);
+    // a river becomes the sea over the last metre and a half it falls: its colour, its clearness, its room for waves
+    float sea = inRiver ? 1.0 - smoothstep(0.0, 1.5, lv - fr_sea.x) : 1.0;
+    vec3 wcol = pow(mix(fr_river.xyz, fr_sea.yzw, sea), vec3(2.2));
+    float past = lightPast(shadowAt(vec3(xzw.x, lv, xzw.y)), inRiver ? lv - h0 : 0.0);
+    col = waterShade(rdv, xzw, lv, vec2(-ahead.y, ahead.x) * across, ahead * fpw, fpw, gw.zw, mix(0.3, 1.0, sea),
+      wcol, mix(fr_seaFeel.z, fr_seaFeel.y, sea), mix(fr_river.w, fr_seaFeel.x, sea), past);
+    // the haze is the surface's, not the ground's under it
+    to = rdv * tHit;
+  } else {
+`;
+/**
+ * `mirror`: the land as the water mirrors it (mirror.ts MIRROR), for the mesh's cells that hold water; without it the
+ * program is the dry ground's alone, and no pixel of land carries the water's shading (0.5 to 0.9 ms of a frame at
+ * 2536 x 1336 on an M2 Max, 2026-12-15)
+ */
+export const ground = (l: Lowered, mirror?: string) => ({
   vs: groundVs(l),
-  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${SHADOW}${WIND}${WATER}
+  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${SHADOW}${
+    mirror === undefined ? '' : `${WIND}${WATER}${mirror}${WATER_LIGHT}`
+  }
 in vec2 vP; in float vH; out vec4 o;
 uniform highp sampler2D uG0, uG1, uG2, uG3;   // the ground's fixed work for this view (groundCache): a texel a pixel
 uniform highp sampler2D uVolC, uVolD;   // the half-size volume (groundVolume): colour, and the depth it has (0: none)
@@ -426,64 +459,43 @@ void main() {
   float dist = length(to);
   float f = max(dist * fr_view.x, 0.003);   // the pixel's size on the ground, metres
   float h0 = vH + gw.x;
-  vec3 n = vec3(g1.x, sqrt(max(0.0, 1.0 - g1.x * g1.x - g1.y * g1.y)), g1.y);
-  vec3 gn = vec3(g1.z, sqrt(max(0.0, 1.0 - g1.z * g1.z - g1.w * g1.w)), g1.w);
-  vec3 alb = g2.rgb;
-  float mc = g2.a;
-  Shadow shadow = shadowAt(vec3(vP.x, vH, vP.y));
-  vec4 vol = vec4(0.0, 0.0, 0.0, 1.0);
   float dd = abs(dFdx(dist)) + abs(dFdy(dist));   // (outside any branch: the upsample's tolerance)
-  // the blades' volume, marched from the pixel's own footprint, already lit: read from
-  // the half-size pass (groundVolume), its four nearest samples weighted by how near they are on screen and in depth
-  if (mc > 0.01 && fr_meadow.y < 0.5) {
-    ivec2 hs = textureSize(uVolD, 0);
-    vec2 hp = gl_FragCoord.xy * 0.5 - 0.5;
-    ivec2 b = ivec2(floor(hp));
-    vec2 fr = hp - vec2(b);
-    vec4 sum = vec4(0.0); float wsum = 0.0;
-    float tol = 0.02 * dist + 4.0 * dd;
-    for (int k = 0; k < 4; k++) {
-      ivec2 q = clamp(b + ivec2(k & 1, k >> 1), ivec2(0), hs - 1);
-      float d = texelFetch(uVolD, q, 0).x;
-      if (d <= 0.0) continue;   // no volume there: it would darken this pixel's blades
-      float bw = ((k & 1) == 1 ? fr.x : 1.0 - fr.x) * ((k >> 1) == 1 ? fr.y : 1.0 - fr.y);
-      float r = (d - dist) / tol;
-      float w = (bw + 1e-3) / (1e-3 + r * r * r * r);
-      sum += w * texelFetch(uVolC, q, 0); wsum += w;
+  vec3 col;
+${mirror === undefined ? '  {\n' : WET}    vec3 n = vec3(g1.x, sqrt(max(0.0, 1.0 - g1.x * g1.x - g1.y * g1.y)), g1.y);
+    vec3 gn = vec3(g1.z, sqrt(max(0.0, 1.0 - g1.z * g1.z - g1.w * g1.w)), g1.w);
+    vec3 alb = g2.rgb;
+    float mc = g2.a;
+    Shadow shadow = shadowAt(vec3(vP.x, vH, vP.y));
+    vec4 vol = vec4(0.0, 0.0, 0.0, 1.0);
+    // the blades' volume, marched from the pixel's own footprint, already lit: read from
+    // the half-size pass (groundVolume), its four nearest samples weighted by how near they are on screen and in depth
+    if (mc > 0.01 && fr_meadow.y < 0.5) {
+      ivec2 hs = textureSize(uVolD, 0);
+      vec2 hp = gl_FragCoord.xy * 0.5 - 0.5;
+      ivec2 b = ivec2(floor(hp));
+      vec2 fr = hp - vec2(b);
+      vec4 sum = vec4(0.0); float wsum = 0.0;
+      float tol = 0.02 * dist + 4.0 * dd;
+      for (int k = 0; k < 4; k++) {
+        ivec2 q = clamp(b + ivec2(k & 1, k >> 1), ivec2(0), hs - 1);
+        float d = texelFetch(uVolD, q, 0).x;
+        if (d <= 0.0) continue;   // no volume there: it would darken this pixel's blades
+        float bw = ((k & 1) == 1 ? fr.x : 1.0 - fr.x) * ((k >> 1) == 1 ? fr.y : 1.0 - fr.y);
+        float r = (d - dist) / tol;
+        float w = (bw + 1e-3) / (1e-3 + r * r * r * r);
+        sum += w * texelFetch(uVolC, q, 0); wsum += w;
+      }
+      // a pixel none of whose samples is at its depth takes the nearest in depth. It never marches its own: the march
+      // in this shader made every ground pixel dearer, 2 ms of the volume's 2.6 (measured 2026-12-15)
+      if (wsum > 0.0) vol = sum / wsum;
     }
-    // a pixel none of whose samples is at its depth takes the nearest in depth. It never marches its own: the march
-    // in this shader made every ground pixel dearer, 2 ms of the volume's 2.6 (measured 2026-12-15)
-    if (wsum > 0.0) vol = sum / wsum;
-  }
-  vec3 vv = normalize(-to);
-  float past = lightPast(shadow, 0.0);
-  vec3 col = shade(alb, n, vv, g3.x, g3.y, past);
-  // a small glow where the sun is behind the grass
-  col += alb * fr_light.rgb * 0.5 * pow(max(dot(-vv, fr_sun.xyz), 0.0), 3.0) * mc * past;
-  // the lit blades over the lit earth beneath them; the haze comes once, below
-  col = mix(col, vol.rgb + vol.a * col, mc);
-  // the one water surface: the sea at the sea's level, a river at its level in the bed (the water's store:
-  // R the level, GB the current); the water is drawn where the ground is below it
-  float wl = vH + gw.y; vec2 wflow = gw.zw;
-  bool inRiver = h0 < wl && h0 >= fr_sea.x && fr_matter.y >= 0.0;
-  float lv = inRiver ? wl : fr_sea.x;
-  vec3 rdv = normalize(to);
-  // where the ray meets the surface (never past the ground it is over)
-  float tHit = rdv.y < -1e-4 ? clamp((lv - fr_eye.y) / rdv.y, 0.0, dist) : dist;
-  vec2 xzw = fr_eye.xz + rdv.xz * tHit;
-  vec2 wfx = dFdx(xzw), wfy = dFdy(xzw);
-  if (h0 < fr_sea.x || inRiver) {
-    // the pixel's footprint on the surface's plane, along the view
-    float fpw = max(tHit * fr_view.x, 0.003) / max(-rdv.y, 0.02);
-    float depth = max(lv - h0, 0.0);
-    int rm = int(fr_matter.y);
-    // the water's matter: the river's, or the sea's
-    vec3 wcol = inRiver ? vec3(K(rm), K(rm + 1), K(rm + 2)) : fr_sea.yzw;
-    float wrough = inRiver ? K(rm + 3) : fr_seaFeel.x; float wtrans = inRiver ? K(rm + 4) : fr_seaFeel.y;
-    col = waterShade(rdv, xzw, depth, wfx, wfy, fpw, wflow, pow(wcol, vec3(2.2)), col, wtrans, wrough,
-      lightPast(shadowAt(vec3(xzw.x, lv, xzw.y)), inRiver ? lv - h0 : 0.0));
-    // the haze is the surface's, not the ground's under it
-    to = rdv * tHit;
+    vec3 vv = normalize(-to);
+    float past = lightPast(shadow, 0.0);
+    col = shade(alb, n, vv, g3.x, g3.y, past);
+    // a small glow where the sun is behind the grass
+    col += alb * fr_light.rgb * 0.5 * pow(max(dot(-vv, fr_sun.xyz), 0.0), 3.0) * mc * past;
+    // the lit blades over the lit earth beneath them; the haze comes once, below
+    col = mix(col, vol.rgb + vol.a * col, mc);
   }
   col = weathered(col, to);
   o = vec4(output_(col, fr_sun.w), 1.0);

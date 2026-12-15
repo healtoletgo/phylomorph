@@ -33,9 +33,10 @@ import {
   Textures,
 } from './gl.ts';
 import { gpuFree, gpuHold, texBytes } from './gpumem.ts';
-import { COLUMN_INDICES, DU, MESH_COLS, MESH_ROWS, meshColumns, meshIndices, NT, NU, R0 } from './grid.ts';
+import { type CellParts, DU, MESH_COLS, MESH_ROWS, meshColumns, NT, NU, partCells, R0 } from './grid.ts';
 import { hash3, STREAM, streamSalt } from './hash.ts';
 import { info, note, problem } from './log.ts';
+import { compileMirror, landSeenProgram, MIRROR, makeMirror } from './mirror.ts';
 import {
   BLADE_LIGHT,
   bladeBakeProgram,
@@ -70,7 +71,7 @@ import {
 } from './populations.ts';
 import * as shaders from './shaders.ts';
 import { ShadowMap } from './shadow.ts';
-import { DEFAULT_MOON_MAGNIFICATION } from './sky/sky/celestial.ts';
+import { DEFAULT_MOON_MAGNIFICATION, sunShape } from './sky/sky/celestial.ts';
 import { createSky } from './sky/sky.ts';
 import { lightAt } from './sky/sun.ts';
 import { airOf } from './sky/weather.ts';
@@ -97,7 +98,7 @@ import {
 } from './strips.ts';
 import { createTiles, DX as TILE_DX, type Tiles } from './tiles.ts';
 import { step } from './trail.ts';
-import { waveRows } from './water.ts';
+import { Waves } from './waves.ts';
 import { gustRows, windRow } from './wind.ts';
 
 /** the eye's height above the ground, metres: the one value (the scene's `groundAtEye` is the ground's height under the eye, not this) */
@@ -181,6 +182,7 @@ export class Spine {
         this.bakeProg,
         this.groundCacheProg,
         this.groundProg,
+        this.waterProg,
         this.volumeProg,
         this.bladeBakeProg,
         this.grassProg,
@@ -211,7 +213,8 @@ export class Spine {
   /** the clouds' shadow map this frame: each layer's centre and side, and how much it counts (sky.shadow fills it) */
   private readonly clouds = [0, 0, 1, 0, 0, 0, 1, 0];
   private readonly fbo: WebGLFramebuffer;
-  private readonly mesh: { vao: WebGLVertexArrayObject; count: number };
+  private readonly mesh: { vao: WebGLVertexArrayObject; indices: WebGLBuffer };
+  private parts: CellParts | undefined; // the mesh's cells, the dry then the wet (parted with the stores)
   private readonly constants: WebGLTexture;
   private constantsSize = [0, 0] as [number, number];
   private lowered: Lowered | undefined;
@@ -301,6 +304,7 @@ export class Spine {
   private basis = { fwd: [1, 0, 0], right: [0, 0, 1], up: [0, 1, 0] };
   private readonly uniformAt = new Map<WebGLProgram, Map<string, WebGLUniformLocation | null>>(); // by program object, so a label can never find another's
   private matterK: number[] = []; // the ground's matter, then the river's, packed after the field's constants (see packMatter)
+  private riverMatter: World['river'];
   private riverAt = -1; // the index of the river's matter in the constants, or -1
   private world: Pick<World, 'sea' | 'ocean' | 'air' | 'horizon' | 'zenith'> | undefined;
   /** the sea level: the one value, the scene's ocean level, read everywhere */
@@ -315,6 +319,7 @@ export class Spine {
   private root: Node | undefined;
   private bakeProg: Prog | undefined;
   private groundProg: Prog | undefined;
+  private waterProg: Prog | undefined; // the ground's, for the cells that hold water
   /** the ground's fixed work for the view (shaders.groundCache): four textures a texel a pixel and their depth, made when groundKey changes */
   private groundCacheProg: Prog | undefined;
   private readonly groundFbo: WebGLFramebuffer;
@@ -343,6 +348,7 @@ export class Spine {
   }
   /** parts of the frame left out, to time what each costs (the benchmark's stages): the geometry blades, the rocks, the meadow's volume */
   off = new Set<FramePart>();
+  private readonly waves: Waves;
   /** the undergrowth drawn as pictures (strips.ts), or (false, or the part 'grass pictures' left out) as the marched volume it replaced: kept to compare the two */
   pictures = true as boolean;
   private get drawsPictures(): boolean {
@@ -376,6 +382,8 @@ export class Spine {
     this.frame = new FrameBlock(gl);
     this.textures = new Textures(gl);
     this.shadows = new ShadowMap(gl, this.textures);
+    this.waves = new Waves(gl);
+    this.textures.set('uWaves', this.waves.texture);
     this.bakes = new Cache<WebGLTexture>(
       'bakes',
       12,
@@ -411,11 +419,8 @@ export class Spine {
     this.constants = constants;
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
-    const idx = meshIndices();
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
-    gpuHold('other', ib, idx.byteLength);
     gl.bindVertexArray(null);
-    this.mesh = { vao, count: idx.length };
+    this.mesh = { vao, indices: ib };
     const gv = gl.createVertexArray();
     const gb = gl.createBuffer();
     if (!gv || !gb) throw new Error('could not create GL objects (context lost?)');
@@ -622,6 +627,7 @@ export class Spine {
     const ground = packMatter(w.matter);
     this.matterK = w.river ? [...ground, ...packMatter(w.river)] : ground;
     this.riverAt = w.river ? ground.length : -1;
+    this.riverMatter = w.river;
     this.meadow = w.meadow;
     this.rocks = w.rocks.map((r) => ({ ...r, color: r.matter.color, roughness: r.matter.roughness }));
     this.setField(w.height);
@@ -669,6 +675,10 @@ export class Spine {
     this.groundProg = this.programs.get(`ground:${l.shape}`, () => {
       const s = shaders.ground(l);
       return program(this.gl, 'ground', s.vs, s.fs);
+    });
+    this.waterProg = this.programs.get(`water's ground:${l.shape}`, () => {
+      const s = shaders.ground(l, MIRROR);
+      return program(this.gl, 'water and its banks', s.vs, s.fs);
     });
     this.bladeBakeProg = this.where
       ? this.programs.get(`bladebake:${l.shape}:${this.where.shape}`, () => {
@@ -896,6 +906,7 @@ export class Spine {
       this.tiles?.dispose();
       const stores = { water: this.readBack(wat), ground: this.readBack(store) };
       this.groundStore = stores.ground;
+      this.partMesh(stores.ground, stores.water);
       this.horizon = undefined; // made again for this store on the next frame with blades
       this.cells.clear(); // and the cells' facts with it
       this.resetGrass(); // and the listed blades and their rows: the ground they stand on has changed
@@ -961,6 +972,21 @@ export class Spine {
       this.textures.set('uTiles', this.noTiles());
       this.textures.set('uGP', this.noTiles());
     }
+    // the land as the water sees it, and the profile each place of the water mirrors (mirror.ts)
+    const seenKey = `${l.value}|${where?.value}|${this.matterKey}|${this.rockKey}|${this.sea}|${this.meadow?.height}|${eye}`;
+    const seen = this.programs.get('land seen', () => {
+      const sh = landSeenProgram(MEADOW);
+      return program(this.gl, 'land seen', sh.vs, sh.fs);
+    });
+    this.textures.set(
+      'uLandSeen',
+      this.bakes.get(`seen:${seenKey}`, () => this.bake(seen, 'the land as the water sees it', undefined, true)),
+    );
+    const mirror = this.programs.get('water mirror', () => compileMirror(this.gl));
+    this.textures.set(
+      'uMirror',
+      this.bakes.get(`mirror:${seenKey}`, () => makeMirror(this.gl, this.textures, mirror)),
+    );
   }
   /** The tiles of a world with no meadow: one empty texel (the ground never reads it). */
   private noTiles(): WebGLTexture {
@@ -1042,6 +1068,24 @@ export class Spine {
     this.textures.set('uTiles', tex);
   }
   /** A store's nodes as floats (RGBA, a node a texel), once: the tiles' sources are found from them. */
+  private partMesh(ground: Float32Array, water: Float32Array): void {
+    const gl = this.gl;
+    const t0 = performance.now();
+    const parts = partCells((row, col) => {
+      const at = (col * (NU + 1) + row) * 4;
+      return (ground[at] as number) - Math.max(this.sea, water[at] as number);
+    }, this.parts);
+    if (parts === this.parts) return;
+    this.parts = parts;
+    gl.bindVertexArray(this.mesh.vao); // (the element buffer is the vertex array's)
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.mesh.indices);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, this.parts.index, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    gpuHold('other', this.mesh.indices, this.parts.index.byteLength);
+    const wet = (100 * (1 - (parts.wet[0] as number) / parts.index.length)).toFixed(0);
+    info(`parted the mesh: ${wet}% of its cells may show water, in ${(performance.now() - t0).toFixed(0)} ms`);
+    this.parts.index = new Uint32Array(0); // the GPU has it
+  }
   private readBack(t: WebGLTexture): Float32Array {
     const gl = this.gl;
     const out = new Float32Array((NU + 1) * NT * 4);
@@ -1097,6 +1141,32 @@ export class Spine {
     return t;
   }
 
+  /** the sun and the moon as the water mirrors them: where they stand now and the light of their drawn discs */
+  private setBodies(): void {
+    const s = this.sky.current;
+    const open = 1 - 0.75 * s.cloudCover;
+    const at = (elevation: number, bearing: number): [number, number, number] => {
+      const b = (bearing * Math.PI) / 180;
+      return [Math.cos(elevation) * Math.sin(b), Math.sin(elevation), -Math.cos(elevation) * Math.cos(b)];
+    };
+    const ramp = (a: number, b: number, x: number): number => {
+      const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+      return t * t * (3 - 2 * t);
+    };
+    // the sun's disc as sky/sky/pass/sun.glsl draws it: white by day, an orange one can look at when it is low
+    const sun = at(s.sunElevation, s.sunBearing);
+    const low = ramp(0.14, -0.02, sun[1]);
+    const up = ramp(-0.02, 0.01, sun[1]) * open;
+    const ORANGE = [1, 0.147, 0.022];
+    this.frame.set('sunAt', [...sun, sunShape(s.sunMagnification)[0] as number]);
+    this.frame.set('sunSeen', [...ORANGE.map((c) => 12 * up * (1 - low + low * 0.35 * c)), 0]);
+    const moon = at(s.moonElevation, s.moonBearing);
+    const lit = (1 - (moon[0] * sun[0] + moon[1] * sun[1] + moon[2] * sun[2])) / 2;
+    const shown = 2.6 * lit * ramp(-0.02, 0.02, moon[1]) * open * (1 - Math.min(1, Math.max(0, s.moonEclipse)));
+    this.frame.set('moonAt', [...moon, 1.5 / s.moonRadius ** 2]);
+    this.frame.set('moonSeen', [shown, 0.97 * shown, 0.9 * shown, 0]);
+  }
+
   private writeFrame(): void {
     const f = this.frame;
     const { fwd, right, up } = basisOf(this.camera.yaw, this.camera.pitch);
@@ -1126,10 +1196,7 @@ export class Spine {
     const gust = gustRows(this.time, WEATHER.windSpeed);
     f.set('gustInt', gust.whole);
     f.set('gustFrac', gust.frac);
-    const waves = waveRows(this.time);
-    f.set('wavePhA', waves.phases.slice(0, 4));
-    f.set('wavePhB', waves.phases.slice(4));
-    f.set('drift', waves.drift);
+    this.setBodies();
     f.set('world', [WORLD_NUMBER, 0, 0, 0]);
     f.set('grid', [R0, DU, NU, NT]);
     f.set('view', [this.pxDetail()]);
@@ -1145,7 +1212,9 @@ export class Spine {
     const base = this.lowered?.constants.length ?? 0;
     f.set('matter', [base, this.riverAt < 0 ? -1 : base + this.riverAt]);
     f.set('sea', [w.sea, ...w.ocean.color]);
-    f.set('seaFeel', [w.ocean.roughness, w.ocean.transmission, 0, 0]);
+    const river = this.riverMatter;
+    f.set('seaFeel', [w.ocean.roughness, w.ocean.transmission, river?.transmission ?? 0, this.time % 4096]);
+    f.set('river', river ? [...river.color, river.roughness] : [0, 0, 0, 0]);
     f.upload();
   }
 
@@ -1158,7 +1227,7 @@ export class Spine {
   /** One drawn frame: the frame block once, then the passes. */
   draw(): void {
     const gl = this.gl;
-    if (!this.groundProg) throw new Error('no field set');
+    if (!this.groundProg || !this.waterProg) throw new Error('no field set');
     this.last = 'drawing the frame';
     if (this.tiles && !this.off.has('water')) {
       this.last = 'stepping the water tiles';
@@ -1186,6 +1255,7 @@ export class Spine {
     if (this.off.has('cloud shadows')) this.clouds.fill(0);
     else this.sky.shadow([this.eye[0], eyeY, this.eye[1]], eyeY - this.sea, this.clouds);
     this.textures.set('uCloudShadow', this.sky.cloudShadow);
+    this.waves.update(this.time, WEATHER.windSpeed);
     this.writeFrame();
     this.last = 'making the shadow map';
     this.shadows.update(
@@ -1230,7 +1300,9 @@ export class Spine {
     this.last = 'the ground: binding its textures and program';
     gl.disable(gl.BLEND);
     this.textures.use(this.groundProg);
-    this.drawMesh('the ground: drawing its mesh');
+    this.drawMesh('the dry ground: drawing its mesh', 'dry');
+    this.textures.use(this.waterProg);
+    this.drawMesh('the water and its banks: drawing their mesh', 'wet');
     this.last = 'the ground: after its draw';
     gl.bindVertexArray(null);
     if (!this.off.has('volume') && this.drawsPictures && this.meadow) this.drawStrips();
@@ -1627,14 +1699,20 @@ export class Spine {
     });
   }
   /** The ground mesh, only the columns the view's wedge holds (at 60° about a sixth of them, at 5° a few): the vertices behind the eye are never run */
-  private drawMesh(what: string): void {
+  /** the mesh's columns the view can see: the cells of one part, or of both */
+  private drawMesh(what: string, part?: 'dry' | 'wet'): void {
     const gl = this.gl;
     const w = this.groundWedge();
     gl.bindVertexArray(this.mesh.vao);
     const columns = [...meshColumns(w)];
     this.last = `${what} (${columns.length} column runs, ${columns.reduce((a, [, n]) => a + n, 0)} columns)`; // before the draws that may hang the GPU
-    for (const [first, n] of columns)
-      gl.drawElements(gl.TRIANGLES, n * COLUMN_INDICES, gl.UNSIGNED_INT, first * COLUMN_INDICES * 4);
+    if (!this.parts) throw new Error('the mesh has no cells yet: the stores part them before any draw');
+    for (const start of part ? [this.parts[part]] : [this.parts.dry, this.parts.wet])
+      for (const [first, n] of columns) {
+        const from = start[first] as number;
+        const count = (start[first + n] as number) - from;
+        if (count) gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, from * 4);
+      }
   }
   private loc(p: Prog, name: string): WebGLUniformLocation | null {
     let at = this.uniformAt.get(p.program);

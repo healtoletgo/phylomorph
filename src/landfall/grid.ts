@@ -55,3 +55,44 @@ export function meshColumns(w: [number, number] | null): [number, number][] {
     [0, first + n - MESH_COLS],
   ];
 }
+
+/**
+ * The mesh's triangles parted in two: `dry`, the cells with no water to show, then `wet`, the rest; each column by
+ * column, column c's being indices [part[c], part[c + 1]) of the one list.
+ */
+export type CellParts = { index: Uint32Array; dry: Uint32Array; wet: Uint32Array; near: Uint8Array };
+/**
+ * `over`: how far the ground stands over the water's surface at a node (row, column), metres; a cell is dry when its
+ * four nodes stand clear by more than the detail finer than the mesh can dig. `before`: the last parting, given back
+ * itself when the water's edge has not crossed a node (most edits of the land).
+ */
+export function partCells(over: (row: number, col: number) => number, before?: CellParts): CellParts {
+  const near = new Uint8Array(MESH_ROWS * MESH_COLS); // a node near water
+  for (let r = 0; r < MESH_ROWS; r++) {
+    const clear = 0.4 + 0.15 * R0 * Math.exp(r * DU * STRIDE) * DU * STRIDE;
+    for (let c = 0; c < MESH_COLS; c++)
+      if (over(Math.min(r * STRIDE, NU), c * STRIDE) < clear) near[r * MESH_COLS + c] = 1;
+  }
+  if (before?.near.every((v, i) => v === near[i])) return before;
+  const all = meshIndices();
+  const index = new Uint32Array(all.length);
+  let n = 0;
+  const take = (wet: boolean): Uint32Array => {
+    const start = new Uint32Array(MESH_COLS + 1);
+    for (let c = 0; c < MESH_COLS; c++) {
+      start[c] = n;
+      const c1 = (c + 1) % MESH_COLS;
+      for (let r = 0; r < MESH_ROWS - 1; r++) {
+        const a = r * MESH_COLS;
+        const b = a + MESH_COLS;
+        if (!!(near[a + c] || near[a + c1] || near[b + c] || near[b + c1]) !== wet) continue;
+        const at = (c * (MESH_ROWS - 1) + r) * 6;
+        for (let k = 0; k < 6; k++) index[n++] = all[at + k] as number;
+      }
+    }
+    start[MESH_COLS] = n;
+    return start;
+  };
+  const dry = take(false);
+  return { index, dry, wet: take(true), near };
+}

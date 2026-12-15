@@ -102,7 +102,7 @@ let river = object {
   input depth: Length = 1m
   input valleyWidth: Length = 80m
   // the water: its colour, how much the surface breaks up its reflection, how much of its body shows the bed
-  input matter: Matter = matter(color(0.5375, 0.0625, 209.98°, 1), 0, 0.35)
+  input matter: Matter = matter(color(0.5375, 0.0625, 209.98°, 1), 0, 0.8)
 }
 
 // What stands on the ground. A rock stands where it is written; its shape is its one number's (a `number` is used as
@@ -155,7 +155,7 @@ let view = object {
 let ocean = object {
   input level: Length
   // the sea: its colour, how much the surface breaks up its reflection, how much of its body shows the bed
-  input matter: Matter = matter(color(0.4961, 0.0796, 235.29°, 1), 0, 0)
+  input matter: Matter = matter(color(0.4961, 0.0796, 235.29°, 1), 0, 0.7)
 }
 
 // The day sky: Terrain's gradient, its horizon and zenith (display-encoded, in OKLCH here).

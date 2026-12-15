@@ -124,9 +124,17 @@ export const FRAME_FIELDS = [
   ['vec4', 'camF'], // the view's forward
   ['vec4', 'matter'], // x: the index of the ground's matter in the constants texture; y: the river's, or -1
   ['vec4', 'sea'], // x: the sea's level (eye datum); yzw: the ocean's colour (display-encoded)
-  ['vec4', 'seaFeel'], // the sea's roughness and transmission
+  // the sea's roughness and transmission, a river's transmission, the ripples' lives so far (a second each, wrapped)
+  ['vec4', 'seaFeel'],
   // rgb: the one light's radiance (linear, cloud-dimmed, 0 with no body up); w: the air's extinction a metre
   ['vec4', 'light'],
+  // the sun and the moon as the sky draws them, for the water's mirror: the way to each (unit), its disc's falloff
+  // (exp(-angle^2 w)), and its disc's light (linear, what the clouds let through, none once it has set)
+  ['vec4', 'river'], // a river's water: its colour (display-encoded) and roughness
+  ['vec4', 'sunAt'],
+  ['vec4', 'sunSeen'],
+  ['vec4', 'moonAt'],
+  ['vec4', 'moonSeen'],
   // x: the cloud cover; y: the eye's height above the sea (haze's uEyeY); z: the wind, 0 to 1; w: the rain
   ['vec4', 'weather'],
   // the one wind (wind.ts): x the mean speed (m/s); yz the direction it blows toward; w the gust amount
@@ -135,12 +143,6 @@ export const FRAME_FIELDS = [
   // in double precision on the CPU (wind.ts, gustRows)
   ['vec4', 'gustInt'],
   ['vec4', 'gustFrac'],
-  // the water's time, exact: the eight waves' phases (omega t + phase, wrapped to 2 pi) in two rows
-  ['vec4', 'wavePhA'],
-  ['vec4', 'wavePhB'],
-  // x, y: the swell's modulation drift (0.05 t cells) whole and fraction; z, w: the ripples' age clock (t / T) whole
-  // and fraction
-  ['vec4', 'drift'],
   // x: the world's number: the wind's and the water's noise are streams of it (hash.ts)
   ['vec4', 'world'],
   // the rocks in the constants texture: x the index of the first, y how many (twelve constants each); z, w:

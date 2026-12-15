@@ -144,10 +144,10 @@ Sizes are S (an hour), M (a session) and L (several). The old Land study's backl
   - say in the design that there are no overhangs or caves.
 - **Rocks hand off cleanly:** today they vanish with a hard cut while the ground's stand-in fades out over different distances. [G4]
 - **Water** [W4, W13, W14, W15, W19]:
-  - the sea shows the moon and stars, and the land gets cloud shadows;
+  - the sea shows the stars (the moon, the sun and the land it does since 2026-12-15: water.ts, mirror.ts);
   - the surface moves (it is a flat plane with a normal map today);
-  - the bed's depth law, refraction and sky light in the water's body;
-  - the shore's derivatives;
+  - [x] the bed's depth law, refraction, the light on it, and the shore's derivatives (2026-12-15);
+  - a bed's matter as a word of the scene (its gravel colour is a constant in mirror.ts);
   - rapids drawn as foam.
 - **Sky:** refraction and parallax in the ephemeris, the clock's wrap, fitted constants given sources. [W12, W16, W18]
 - **Past the store** (beyond 60 km) the cover follows a different rule. [G14]
