@@ -98,6 +98,8 @@ declare global {
       bench(): Promise<void>;
       holdDensity(dpr: number | null): void;
       blades(): { slots: number; cells: number };
+      /** leave parts of the frame out (the benchmark's FramePart names: blades, volume, ...), to measure what each draws; [] puts all back */
+      leaveOut(parts: FramePart[]): void;
       density(): { width: number; height: number; sharp: string; sinceMoved: number; judged: number };
     };
   }
@@ -1022,6 +1024,10 @@ function boot(): void {
     },
     bench: () => runBench(() => {}),
     blades: () => ({ slots: spine.grassSlots, cells: spine.grassCellCount }),
+    leaveOut(off) {
+      spine.off.clear();
+      for (const o of off) spine.off.add(o);
+    },
     holdDensity(dpr) {
       densityHeld = dpr;
     },

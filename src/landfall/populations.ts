@@ -137,6 +137,15 @@ const float MOTTLE = 1.0;
 const float VOL_UNDER_STEPS = 3.0;   // the volume's steps under the geometry blades, past twice FAR_D0
 // the earth between the blades, as a multiplier of the grass matter (the blades themselves are bladeShade's)
 const vec3 VOL_EARTH = vec3(1.4, 1.0, 1.5);
+const float VOL_REACH = ${GRASS_REACH}.0;   // the geometry blades' reach (GRASS_REACH): past it the volume is alone
+// the volume's colour where it draws the meadow alone (no geometry blades there: shorter than BLADE_PX on screen, or past their reach), as a share of its own: the mean
+// colour the same grass has with its blades standing in it, so a hill does not change colour as its blades come in (Shawn, 2026-12-15). Measured at 60°: blades over the
+// volume against the volume alone, linear, then a far hill at 60° (volume alone) against the same at 15° (blades). Where blades stand the volume is as it was (it shows between them): volTint fades it in as they fade out
+const vec3 VOL_TINT = vec3(0.59, 0.69, 0.67);
+vec3 volTint(float dist, float px) {
+  float blades = bladeSeen(0.5 * (fr_stand.z + fr_stand.w), dist, px) * (1.0 - smoothstep(0.6 * VOL_REACH, VOL_REACH, dist));
+  return mix(VOL_TINT, vec3(1.0), blades);
+}
 // a tile read through the world cell it stands in: the cell's own turn and offset, its border wobbled by noise (no straight seam)
 vec4 tileRead(float layer, vec2 xz, float size, float cell, float seed, float lod) {
   vec2 w = vec2(mdN(xz * 0.31 + seed), mdN(xz * 0.31 + seed + 7.7)) - 0.5;

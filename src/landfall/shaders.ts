@@ -315,7 +315,7 @@ void main() {
   // the canopy: slopes away from the sun clearly darker, and a small glow where the sun is behind the grass
   col *= mix(1.0, 0.4 + 1.3 * smoothstep(-0.35, 0.6, dot(n, fr_sun.xyz)), 0.85 * mc);
   col += alb * fr_light.rgb * 0.5 * pow(max(dot(-vv, fr_sun.xyz), 0.0), 3.0) * mc;
-  col = mix(col, (vol.rgb + vol.a * col) * clumpK, mc);   // the lit blades over the lit earth beneath them; the haze comes once, below
+  col = mix(col, (vol.rgb + vol.a * col) * clumpK * volTint(dist, fr_view.x * fr_view.y), mc);   // the lit blades over the lit earth beneath them; the haze comes once, below
   // the one water surface: the sea at the sea's level, a river at its level in the bed (the water's store: R the level, GB the current); the water is drawn where the ground is below it
   float wl = vH + gw.y; vec2 wflow = gw.zw;
   bool inRiver = h0 < wl && h0 >= fr_sea.x && fr_matter.z >= 0.0;
