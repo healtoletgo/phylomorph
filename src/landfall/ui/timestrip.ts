@@ -1,5 +1,7 @@
-// The time strip: a ribbon that slides under a fixed mark; drag or scroll either way. Two scales, one at a time: the hours of a day (wraps round midnight,
-// glides on after a flick; under the hours, stylized sky colours: night, sunrise, day, sunset) and the months and years of the date (glides). The scale not showing is a
+// The time strip: a ribbon that slides under a fixed mark; drag or scroll either way. Two scales, one at a time:
+// the hours of a day (wraps round midnight,
+// glides on after a flick; under the hours, stylized sky colours: night, sunrise, day,
+// sunset) and the months and years of the date (glides). The scale not showing is a
 // compact label at the left; tap it to swap.
 
 import { dragSpeed, glide, onKeys, onWheel, repainted, sliderCanvas, wheelBy } from './instrument.ts';
@@ -7,7 +9,10 @@ import { easeInOut } from './math.ts';
 import { clamp, clock, clockWords, el, needle, sized } from './ui.ts';
 import { isoOf } from './when.ts';
 
-/** the strip reads and sets the hour, and the day (a day number: days since 1970-01-01), which the config keeps as a date; `lat` tells the summer's side */
+/**
+ * the strip reads and sets the hour, and the day (a day number: days since 1970-01-01),
+ * which the config keeps as a date; `lat` tells the summer's side
+ */
 type Source = {
   time: () => number;
   set: (hours: number) => void;
@@ -46,7 +51,9 @@ export const skyAt = (hr: number) => {
   return [m(r0, r1), m(g0, g1), m(b0, b1)] as const;
 };
 const css = ([r, g, b]: readonly number[]) => `rgb(${r},${g},${b})`;
-/** the hours' ink over the ribbon at `hr`: black or white, whichever contrasts more with the colour beneath (WCAG relative luminance;
+/**
+ * the hours' ink over the ribbon at `hr`: black or white, whichever contrasts more with the colour beneath (WCAG
+ * relative luminance;
  * the better of the two is never under 4.6 to 1) */
 const inkOf = ([r, g, b]: readonly number[]) => {
   const lin = (byte: number) => {
@@ -58,7 +65,8 @@ const inkOf = ([r, g, b]: readonly number[]) => {
 };
 const inkAt = (hr: number) => inkOf(skyAt(((hr % 24) + 24) % 24));
 
-// the date's ribbon: a calm blue, lighter toward the summer of the chosen hemisphere (by the day's place in the year, the solstice at day 172)
+// the date's ribbon: a calm blue, lighter toward the summer of the chosen hemisphere (by the day's place in the year,
+// the solstice at day 172)
 const WINTER = [24, 36, 84] as const;
 const SUMMER = [96, 148, 206] as const;
 const seasonAt = (day: number, lat: number) => {
@@ -105,7 +113,8 @@ export function createTimeStrip(src: Source) {
   box.append(cv, leftBtn);
   document.body.append(box);
 
-  // one strip, three scales, never two at once: the hours of a day, the months and years (the hour holds), or the way round the loop
+  // one strip, three scales, never two at once: the hours of a day, the months and years (the hour holds),
+  // or the way round the loop
   let mode: Mode = 'time';
   let pos = src.day(); // the date's position, in fractional days (the config keeps whole ones)
   const day = () => (Math.round(pos) === src.day() ? pos : src.day());
@@ -173,11 +182,13 @@ export function createTimeStrip(src: Source) {
       c.fillStyle = inkOf(seasonAt(a + 15, lat));
       c.globalAlpha = e;
       c.font = `${jan ? 'bold 11px' : '11px'} system-ui, sans-serif`;
-      c.fillText(jan ? yearLabel(Math.floor(m / 12)) : (MONTHS[((m % 12) + 12) % 12] ?? ''), x, h / 2 + 1); // the year stands at January
+      // the year stands at January
+      c.fillText(jan ? yearLabel(Math.floor(m / 12)) : (MONTHS[((m % 12) + 12) % 12] ?? ''), x, h / 2 + 1);
     }
   };
 
-  // a swap slides: the date comes in from the left as the time goes out to the right, and back; the needle holds still over both
+  // a swap slides: the date comes in from the left as the time goes out to the right, and back;
+  // the needle holds still over both
   const SLIDE = 320; // ms
   let slide: { from: HTMLCanvasElement; dir: number; t0: number } | null = null;
   const content = (c: CanvasRenderingContext2D, w: number, h: number) => {
@@ -228,7 +239,10 @@ export function createTimeStrip(src: Source) {
     }
     draw();
   };
-  /** the page calls this whenever it may have changed: the strip is made again only if the scale showing, the hour, the day, the latitude or the box moved */
+  /**
+   * the page calls this whenever it may have changed: the strip is made again only if the scale showing, the hour,
+   * the day, the latitude or the box moved
+   */
   const update = repainted(cv, () => `${mode}|${src.time()}|${day()}|${src.lat()}|${box.clientWidth}`, paint);
   const swapTo = (target: Mode, dir: number) => {
     // the picture as it was, without the needle, to slide away
@@ -257,7 +271,8 @@ export function createTimeStrip(src: Source) {
   };
   let stopGlide = () => {};
   onKeys(cv, (e) => {
-    const by = mode === 'time' ? (e.shiftKey ? 1 : 0.25) : e.shiftKey ? 365 : 1; // a quarter hour, an hour with shift; a day, a year
+    // a quarter hour, an hour with shift; a day, a year
+    const by = mode === 'time' ? (e.shiftKey ? 1 : 0.25) : e.shiftKey ? 365 : 1;
     if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') move(val() - by);
     else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') move(val() + by);
     else return false;
@@ -272,7 +287,8 @@ export function createTimeStrip(src: Source) {
   cv.addEventListener('pointermove', (e) => {
     if (!drag) return;
     const now = performance.now();
-    drag.speed = dragSpeed(drag.speed, e.clientX - drag.last, pxPer(), now - drag.at); // units a ms; dragging right: the mark reads earlier
+    // units a ms; dragging right: the mark reads earlier
+    drag.speed = dragSpeed(drag.speed, e.clientX - drag.last, pxPer(), now - drag.at);
     drag.last = e.clientX;
     drag.at = now;
     move(drag.v - (e.clientX - drag.x) / pxPer());

@@ -1,6 +1,11 @@
-// GPU ms per frame of the water lab (/water2/), desktop and phone: node scripts/water-cost.ts [--scene boiling] [--frames 90] [--old] [--grid N] [--page water2/index.html] [--timeout 120000]
-// One load per size (desktop 1280x720 dpr 1; phone 390x844 dpr 3, touch), the scene opened by its id, then a timer query (EXT_disjoint_timer_query_webgl2) round each animation frame's callback: the median and p10-p90 of the
-// frames' GPU ms. The wave step alone: a second run with a query on each draw into a framebuffer of the page's own. --old runs the old step (globalThis.phyWaterStep = 'old'), for the before. Fails without the timer query.
+// GPU ms per frame of the water lab (/water2/), desktop and phone:
+// node scripts/water-cost.ts [--scene boiling] [--frames 90] [--old] [--grid N] [--page water2/index.html] [--timeout
+// 120000]
+// One load per size (desktop 1280x720 dpr 1; phone 390x844 dpr 3, touch), the scene opened by its id,
+// then a timer query (EXT_disjoint_timer_query_webgl2) round each animation frame's callback:
+// the median and p10-p90 of the
+// frames' GPU ms. The wave step alone: a second run with a query on each draw into a framebuffer of the page's own.
+// --old runs the old step (globalThis.phyWaterStep = 'old'), for the before. Fails without the timer query.
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -37,14 +42,17 @@ const INJECT = `(() => {
   ${old ? "globalThis.phyWaterStep = 'old'; globalThis.phyWaterDraw = 'old';" : ''}
   ${oldDraw ? "globalThis.phyWaterDraw = 'old';" : ''}
   ${grid ? `globalThis.phyWaterGrid = ${Number(grid)};` : ''}
-  const W = (window.__cost = { partQs: [], parts: false, ctx: null, ext: null, qs: [], on: false, step: false, mine: [] });
+  const W = (window.__cost = {
+    partQs: [], parts: false, ctx: null, ext: null, qs: [], on: false, step: false, mine: [] });
   const getContext = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (...a) {
     const c = getContext.apply(this, a);
     if (c && a[0] === 'webgl2' && !W.ctx) { W.ctx = c; W.ext = c.getExtension('EXT_disjoint_timer_query_webgl2'); }
     return c;
   };
-  // the wave step draws into framebuffers of its own (the figure's maps, which a scene without a person lacks, are the only others): in W.step mode each such draw gets a query of its own, and a frame's are summed (a query cannot nest in the frame's)
+  // the wave step draws into framebuffers of its own (the figure's maps, which a scene without a person lacks,
+  // are the only others): in W.step mode each such draw gets a query of its own,
+  // and a frame's are summed (a query cannot nest in the frame's)
   const P = WebGL2RenderingContext.prototype;
   const draw = P.drawArrays;
   W.frames = [];
@@ -61,7 +69,8 @@ const INJECT = `(() => {
   window.requestAnimationFrame = (cb) => raf((t) => {
     if (!W.on || !W.ext) return cb(t);
     if (W.parts) {
-      // the frame's phases (engine.ts, phyWaterPhase), each with a query of its own: the step's draws and the phases are summed by name
+      // the frame's phases (engine.ts, phyWaterPhase), each with a query of its own:
+      // the step's draws and the phases are summed by name
       W.cur = null; W.mine = [];
       globalThis.phyWaterPhase = (name) => {
         if (W.cur) W.ctx.endQuery(W.ext.TIME_ELAPSED_EXT);
@@ -96,7 +105,8 @@ const INJECT = `(() => {
     const c = W.ctx;
     const sums = {};
     for (const f of W.partQs) for (const [name, q] of f) {
-      for (let i = 0; i < 100 && !c.getQueryParameter(q, c.QUERY_RESULT_AVAILABLE); i++) await new Promise((r) => setTimeout(r, 20));
+      for (let i = 0; i < 100 && !c.getQueryParameter(q, c.QUERY_RESULT_AVAILABLE);
+        i++) await new Promise((r) => setTimeout(r, 20));
       (sums[name] ||= []).push(c.getQueryParameter(q, c.QUERY_RESULT) / 1e6);
     }
     return sums;
@@ -111,7 +121,8 @@ const INJECT = `(() => {
     for (const qs of W.qs) {
       let t = 0;
       for (const q of qs) {
-        for (let i = 0; i < 100 && !c.getQueryParameter(q, c.QUERY_RESULT_AVAILABLE); i++) await new Promise((r) => setTimeout(r, 20));
+        for (let i = 0; i < 100 && !c.getQueryParameter(q, c.QUERY_RESULT_AVAILABLE);
+          i++) await new Promise((r) => setTimeout(r, 20));
         t += c.getQueryParameter(q, c.QUERY_RESULT) / 1e6;
       }
       out.push(t);
@@ -256,7 +267,9 @@ try {
       );
     }
     process.stdout.write(
-      `${label} (pointer coarse: ${touch}; ${old ? 'old step' : 'fast step'}${grid ? `, grid ${grid}` : ''}; scene ${scene}): frame GPU ${spread(run)} over ${run.length} frames; the wave step's own draws ${spread(still)}\n`,
+      `${label} (pointer coarse: ${touch}; ${old ? 'old step' : 'fast step'}${grid ? `, grid ${grid}` : ''}; scene ` +
+        `${scene}): frame GPU ${spread(run)} over ${run.length} frames; the wave step's own draws ` +
+        `${spread(still)}\n`,
     );
   }
   done(0);

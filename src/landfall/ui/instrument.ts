@@ -1,8 +1,13 @@
-// What the page's instruments (the compass, the time strip, the tilt) share: a canvas that is a slider for the keyboard and a screen reader,
-// the drag's speed, the glide after a flick, an eased move, the wheel and the keys, and a picture repainted only when what it shows changed.
+// What the page's instruments (the compass, the time strip, the tilt) share:
+// a canvas that is a slider for the keyboard and a screen reader,
+// the drag's speed, the glide after a flick, an eased move, the wheel and the keys,
+// and a picture repainted only when what it shows changed.
 import { clamp, el } from './ui.ts';
 
-/** a canvas that is a slider (`id`, if given, is for the page's styles): focusable, with its label and range for a screen reader */
+/**
+ * a canvas that is a slider (`id`, if given, is for the page's styles):
+ * focusable, with its label and range for a screen reader
+ */
 export function sliderCanvas(label: string, min: number, max: number, id = ''): HTMLCanvasElement {
   const cv = el('canvas');
   if (id) cv.id = id;
@@ -14,11 +19,19 @@ export function sliderCanvas(label: string, min: number, max: number, id = ''): 
   return cv;
 }
 
-/** the drag's speed in units a ms, smoothed over the moves (`prev` the last; `dx` the pointer's move in pixels this move, `perUnit` pixels to a unit, `dt` ms since the last move); dragging right reads earlier */
+/**
+ * the drag's speed in units a ms, smoothed over the moves (`prev` the last;
+ * `dx` the pointer's move in pixels this move, `perUnit` pixels to a unit, `dt` ms since the last move);
+ * dragging right reads earlier
+ */
 export const dragSpeed = (prev: number, dx: number, perUnit: number, dt: number) =>
   0.7 * prev + 0.3 * (-dx / perUnit / Math.max(1, dt));
 
-/** a flick's glide: `step(by)` is called each frame with the distance gone, the speed (units a ms) falling by e in `tau` ms, until it is under `min`; a frame is at most `maxDt` ms. Returns what stops it */
+/**
+ * a flick's glide: `step(by)` is called each frame with the distance gone,
+ * the speed (units a ms) falling by e in `tau` ms, until it is under `min`; a frame is at most `maxDt` ms.
+ * Returns what stops it
+ */
 export function glide(
   speed: number,
   tau: number,
@@ -40,7 +53,9 @@ export function glide(
   return () => cancelAnimationFrame(id);
 }
 
-/** an eased move over `ms`: `step(k)` each frame with the eased progress 0..1, the last one at 1. Returns what stops it */
+/**
+ * an eased move over `ms`: `step(k)` each frame with the eased progress 0..1, the last one at 1. Returns what stops it
+ */
 export function tween(ms: number, ease: (k: number) => number, step: (k: number) => void): () => void {
   const t0 = performance.now();
   let id = 0;
@@ -75,7 +90,10 @@ export const onKeys = (cv: HTMLElement, run: (e: KeyboardEvent) => boolean) =>
     e.stopPropagation();
   });
 
-/** the picture of `cv`: `paint` runs when `key()` (everything the picture reads) or the box's size changed, and always when the box resizes. Returns the page's `update` */
+/**
+ * the picture of `cv`: `paint` runs when `key()` (everything the picture reads) or the box's size changed,
+ * and always when the box resizes. Returns the page's `update`
+ */
 export function repainted(cv: HTMLCanvasElement, key: () => string, paint: () => void) {
   let last = '';
   const update = (force = false) => {

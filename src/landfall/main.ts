@@ -1,5 +1,7 @@
-// Landfall, round 8: the interface, read-only. The canvas, and over it the instruments (the compass, the time strip, the tilt band) and the drawer: Source (the scene's text),
-// Forms (its parts; a part selected is drawn in gold), Views (where the eye turns), About (the messages log, Copy report). Every failure goes to the messages log (log.ts).
+// Landfall, round 8: the interface, read-only. The canvas, and over it the instruments (the compass, the time strip,
+// the tilt band) and the drawer: Source (the scene's text),
+// Forms (its parts; a part selected is drawn in gold), Views (where the eye turns), About (the messages log,
+// Copy report). Every failure goes to the messages log (log.ts).
 
 import { DiagError, type Diagnostic, formatDiagnostic } from './form/diagnostics.ts';
 import { evaluate, type World, worldOf } from './form/eval.ts';
@@ -23,20 +25,28 @@ import { dayNumber, isoOf } from './ui/when.ts';
 
 const MAX_ZOOM = 5; // degrees: the least the view's height may be
 const WIDEST = 70; // degrees: the most, on the shorter side of a window
-const DPR_CAP = 2; // the canvas's density while the view moves: a phone's 3x canvas is more pixels than the tail's loops should be asked for then
-// Adaptive density: once the view has been still for STILL_MS the canvas goes to the screen's own density (to 3x), so a 3x phone is as crisp as the desktop when looked at;
-// only if the frames at rest at DPR_CAP already come at the refresh's rate (FULL_RATE_MS); and if its own first SHARP_FRAMES (the first few left out) take longer, it goes back to DPR_CAP until the view moves again
+// the canvas's density while the view moves: a phone's 3x canvas is more pixels than the tail's loops should be asked
+// for then
+const DPR_CAP = 2;
+// Adaptive density: once the view has been still for STILL_MS the canvas goes to the screen's own density (to 3x),
+// so a 3x phone is as crisp as the desktop when looked at;
+// only if the frames at rest at DPR_CAP already come at the refresh's rate (FULL_RATE_MS);
+// and if its own first SHARP_FRAMES (the first few left out) take longer,
+// it goes back to DPR_CAP until the view moves again
 const DPR_SHARP = 3;
 const STILL_MS = 500;
 const SHARP_MS = 33;
 const FULL_RATE_MS = 18; // a frame interval at the refresh's own rate (60 Hz: 16.7 ms)
-const REPEAT = 8; // the bench's still and part-by-part stages draw each frame this many times, so a cost under the refresh's 16.7 ms shows (the refresh's step, over 8, is 2 ms)
+// the bench's still and part-by-part stages draw each frame this many times,
+// so a cost under the refresh's 16.7 ms shows (the refresh's step, over 8, is 2 ms)
+const REPEAT = 8;
 const SHARP_FRAMES = 20;
 let movedAt = 0;
 let sharp: 'no' | 'trying' | 'yes' | 'refused' = 'no';
 let sharpGaps: number[] = [];
 let sharpRefusals = 0;
-let densityHeld: number | null = null; // a density the measuring holds (holdDensity), so its numbers compare across runs
+// a density the measuring holds (holdDensity), so its numbers compare across runs
+let densityHeld: number | null = null;
 const moved = (): void => {
   movedAt = performance.now();
   sharp = 'no';
@@ -76,9 +86,15 @@ declare global {
     __landfall: {
       /** edit the height of a named pin in the scene's text (`summit`), as an author would, and evaluate again */
       setPin(name: string, height: number): void;
-      /** drag a handle of a part (`ground.alpine.summit`, handle 0) by (east, north) metres in `steps` moves, through the same path as the pointer's; the drag's numbers */
+      /**
+       * drag a handle of a part (`ground.alpine.summit`, handle 0) by (east, north) metres in `steps` moves,
+       * through the same path as the pointer's; the drag's numbers
+       */
       drag(path: string, index: number, east: number, north: number, steps?: number): DragStats;
-      /** replace the Source box's text as typing would (and check it at once, not after the pause); the diagnostics, if it has a mistake */
+      /**
+       * replace the Source box's text as typing would (and check it at once, not after the pause);
+       * the diagnostics, if it has a mistake
+       */
       type(text: string): Diagnostic[];
       text(): string;
       stale(): boolean;
@@ -90,7 +106,10 @@ declare global {
       probe(): ReturnType<Spine['probe']>;
       /** the ground's height (metres above the datum) under a place: x east, z south */
       heightAt(x: number, z: number): number;
-      /** the canvas rows where the ground is at each horizontal distance from the eye, along the ray through a canvas column (the look's measuring) */
+      /**
+       * the canvas rows where the ground is at each horizontal distance from the eye,
+       * along the ray through a canvas column (the look's measuring)
+       */
       groundRows(col: number, distances: number[]): number[];
       /** hold the page clock at a time in seconds (null lets it run) */
       hold(seconds: number | null): void;
@@ -98,7 +117,10 @@ declare global {
       bench(): Promise<void>;
       holdDensity(dpr: number | null): void;
       blades(): { slots: number; cells: number; baked: number };
-      /** leave parts of the frame out (the benchmark's FramePart names: blades, volume, ...), to measure what each draws; [] puts all back */
+      /**
+       * leave parts of the frame out (the benchmark's FramePart names:
+       * blades, volume, ...), to measure what each draws; [] puts all back
+       */
       leaveOut(parts: FramePart[]): void;
       density(): { width: number; height: number; sharp: string; sinceMoved: number; judged: number };
     };
@@ -125,13 +147,16 @@ function fit(): void {
   }
 }
 
-// biome-ignore lint/complexity/noExcessiveLinesPerFunction: backlog 4, split boot(): the bench first, then the source and the drag
+// backlog 4, split boot():
+// the bench first, then the source and the drag
+// biome-ignore lint/complexity/noExcessiveLinesPerFunction: the reason is in the comment above
 function boot(): void {
   startTrail(`${__COMMIT__}${__DIRTY__ ? ' (dirty)' : ''}, built ${__BUILT__}`);
   const gl = canvas.getContext('webgl2', { antialias: true });
   if (!gl) throw new Error('WebGL 2 is not available in this browser');
   const spine = new Spine(gl, canvas);
-  // a lost context (iOS drops it when the GPU is kept too long, and the page then looks hung): stop, say so on screen and in the log; when it returns the page is rebuilt
+  // a lost context (iOS drops it when the GPU is kept too long, and the page then looks hung):
+  // stop, say so on screen and in the log; when it returns the page is rebuilt
   let lost = false;
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
@@ -148,17 +173,28 @@ function boot(): void {
   let saidNotDrawn = '';
   let views: World['views'] = [];
   let lastWorld: World | null = null;
-  /** the evaluated parts' drawn places, read when first needed (a tap, a selection) and again after the scene changes */
+  /**
+   * the evaluated parts' drawn places, read when first needed (a tap, a selection) and again after the scene changes
+   */
   let placed: Map<string, Placed[]> | null = null;
-  /** the Source box's state: the diagnostics of the text last checked (a mistake keeps the last good world drawn, and says so) */
+  /**
+   * the Source box's state: the diagnostics of the text last checked (a mistake keeps the last good world drawn,
+   * and says so)
+   */
   let diags: Diagnostic[] = [];
   let stale = false;
   let onSource = (): void => {};
   let onParts = (): void => {};
   let drag: Drag | null = null;
-  /** where a rebuild's time goes (ms since last read): checking the text (evaluate, the world, the parts), giving the world to the renderer (constants, the field's CPU body), the frame (the bakes and the draw) */
+  /**
+   * where a rebuild's time goes (ms since last read): checking the text (evaluate, the world, the parts),
+   * giving the world to the renderer (constants, the field's CPU body), the frame (the bakes and the draw)
+   */
   const lap = { check: 0, set: 0, draw: 0 };
-  /** The text, checked and drawn. A mistake (a diagnostic at a span, or any failure) leaves the last good world as it was. True when the text is now the world. */
+  /**
+   * The text, checked and drawn. A mistake (a diagnostic at a span,
+   * or any failure) leaves the last good world as it was. True when the text is now the world.
+   */
   const tryText = (t: string): boolean => {
     let built: { w: World; parts: Part[] };
     const t0 = performance.now();
@@ -204,7 +240,10 @@ function boot(): void {
     return true;
   };
   if (!tryText(text)) throw new Error('the scene text does not check (its diagnostic is in the messages)');
-  /** the ground under a place: the field's, but while a handle is dragged the level it stands at (the field's CPU body costs tens of ms a place, and the picture must follow the pointer) */
+  /**
+   * the ground under a place: the field's, but while a handle is dragged the level it stands at (the field's CPU body
+   * costs tens of ms a place, and the picture must follow the pointer)
+   */
   const ground = (x: number, z: number): number => (drag ? drag.y : spine.heightAt(x, z));
   const placeOf = (p: Part): Placed[] => {
     placed ??= new Map();
@@ -216,7 +255,8 @@ function boot(): void {
     return got;
   };
 
-  // ---- the view: the eye's pan (degrees clockwise from north), tilt (degrees, up positive) and zoom (the view's height in degrees at a reference window) ----
+  // ---- the view: the eye's pan (degrees clockwise from north), tilt (degrees,
+  // up positive) and zoom (the view's height in degrees at a reference window) ----
   let view = { zoom: 40, yaw: 0, pitch: 3 };
   const tanHalf = (deg: number) => Math.tan((deg * Math.PI) / 360);
   const fromTanHalf = (t: number) => (2 * Math.atan(t) * 180) / Math.PI;
@@ -363,7 +403,8 @@ function boot(): void {
     return p.handles;
   };
 
-  // ---- dragging a handle: each move prints the new literal into its span and builds the world from that text, by the value hash (constants move, no program compiles) ----
+  // ---- dragging a handle: each move prints the new literal into its span and builds the world from that text,
+  // by the value hash (constants move, no program compiles) ----
   const wrap360 = (d: number): number => ((d % 360) + 360) % 360;
   const dragStart = (index: number, at: [number, number] | null): Drag | null => {
     const p = parts.find((x) => x.path === selected);
@@ -393,7 +434,9 @@ function boot(): void {
     spine.lap.eye = spine.lap.store = 0;
     return drag;
   };
-  /** build the world with the handle at (x, z): the moved literal in the text, checked, evaluated, drawn; the ms it took */
+  /**
+   * build the world with the handle at (x, z): the moved literal in the text, checked, evaluated, drawn; the ms it took
+   */
   const dragTo = (x: number, z: number): void => {
     const d = drag;
     if (!d) return;
@@ -418,7 +461,8 @@ function boot(): void {
       return;
     }
     const nowPart = parts.find((q) => q.path === d.path)?.handles[d.index];
-    if (nowPart) d.h = { ...d.h, x: nowPart.x, z: nowPart.z }; // the glyph follows the literal (the span stays the one in the text the drag began from)
+    // the glyph follows the literal (the span stays the one in the text the drag began from)
+    if (nowPart) d.h = { ...d.h, x: nowPart.x, z: nowPart.z };
     const t2 = performance.now();
     spine.draw();
     spine.finish();
@@ -463,13 +507,17 @@ function boot(): void {
       writeBack(d.base, d.h.span, d.literal);
       lastDrag = out;
       info(
-        `handle drag of ${d.path}: ${out.moves} moves, median ${out.medianMs.toFixed(1)} ms, ${out.compiles} programs compiled, ${out.bakes} baked (${quiet} rebuild lines not listed)`,
+        `handle drag of ${d.path}: ${out.moves} moves, median ${out.medianMs.toFixed(1)} ms, ${out.compiles} ` +
+          `programs compiled, ${out.bakes} baked (${quiet} rebuild lines not listed)`,
       );
     }
     onDrag();
     return out;
   };
-  /** the box shows the text of the drag's end, written as typing would (selecting the old literal and inserting the new keeps the box's undo) */
+  /**
+   * the box shows the text of the drag's end, written as typing would (selecting the old literal and inserting the new
+   * keeps the box's undo)
+   */
   let writeBack = (_base: string, _span: { start: number; end: number }, _literal: string): void => {};
 
   // ---- the pointer: drag to look, two fingers or the wheel to zoom, a tap to select ----
@@ -579,15 +627,21 @@ function boot(): void {
     const at = (q: number) => +(s[Math.min(s.length - 1, Math.floor(q * s.length))] as number).toFixed(1);
     return { n: s.length, medianMs: at(0.5), p90Ms: at(0.9), worstMs: at(1) };
   };
-  // ---- the benchmark (About → Debug): a fixed tour on the page's own frame loop, as the person sees it. Each stage's frame intervals
-  // and the loop's own work go to the messages (so Copy report carries them); the view, the time and the text are put back after ----
-  // repeat: the frame drawn this many times each frame (a stage's), so a cost under the screen's refresh shows: the interval is then the draws' cost, not the refresh's
+  // ---- the benchmark (About → Debug): a fixed tour on the page's own frame loop, as the person sees it.
+  // Each stage's frame intervals
+  // and the loop's own work go to the messages (so Copy report carries them);
+  // the view, the time and the text are put back after ----
+  // repeat: the frame drawn this many times each frame (a stage's), so a cost under the screen's refresh shows:
+  // the interval is then the draws' cost, not the refresh's
   const bench: { sample: { gap: number; work: number }[] | null; running: boolean; repeat: number } = {
     sample: null,
     running: false,
     repeat: 1,
   };
-  /** a fixed CPU task's time (ms, the best of three): the same at the start and end of a cool run; slower at the end when the phone throttled */
+  /**
+   * a fixed CPU task's time (ms, the best of three): the same at the start and end of a cool run;
+   * slower at the end when the phone throttled
+   */
   const heat = (): number => {
     let best = Infinity;
     let sink = 0;
@@ -606,7 +660,10 @@ function boot(): void {
     const at = (q: number) => (s[Math.min(s.length - 1, Math.floor(q * s.length))] as number).toFixed(1);
     return `${at(0.5)}/${at(0.9)}/${at(1)}`;
   };
-  /** before each frame for `ms`, step(f) with f from 0 to 1, the frame drawn `repeat` times; then the stage's numbers, as a line in the messages */
+  /**
+   * before each frame for `ms`, step(f) with f from 0 to 1, the frame drawn `repeat` times;
+   * then the stage's numbers, as a line in the messages
+   */
   const stage = async (name: string, ms: number, step: (f: number) => void, repeat = 1): Promise<void> => {
     bench.sample = [];
     bench.repeat = repeat;
@@ -622,35 +679,46 @@ function boot(): void {
     const got = bench.sample;
     bench.sample = null;
     const fps = got.length / (ms / 1000);
-    // drawn `repeat` times a frame: a draw's cost is the mean interval over repeat (the mean, not the median: an interval is a whole number of refreshes, and only the mean
-    // of a run of them reads between), unless the frames still came at the refresh's rate (then a draw costs that or less)
+    // drawn `repeat` times a frame: a draw's cost is the mean interval over repeat (the mean, not the median:
+    // an interval is a whole number of refreshes, and only the mean
+    // of a run of them reads between), unless the frames still came at the refresh's rate (then a draw costs that or
+    // less)
     const mean = got.length ? got.reduce((a, x) => a + x.gap, 0) / got.length : 0;
     const each =
       repeat > 1
-        ? `; drawn ${repeat} times a frame: ${mean <= FULL_RATE_MS ? 'under ' : ''}${(mean / repeat).toFixed(1)} ms a draw`
+        ? `; drawn ${repeat} times a frame: ${mean <= FULL_RATE_MS ? 'under ' : ''}${(mean / repeat).toFixed(1)} ms ` +
+          'a draw'
         : '';
     info(
-      `bench ${name}: ${got.length} frames in ${(ms / 1000).toFixed(1)} s (${fps.toFixed(0)} fps); interval ${spread(got.map((x) => x.gap))} ms, the loop's own work ${spread(got.map((x) => x.work))} ms (median/p90/worst)${each}; blade slots ${(spine.grassSlots / 1000).toFixed(0)}k in ${spine.grassCellCount} cells (the last frame; ${(spine.grassBaked / 1000).toFixed(0)}k rows baked by the last listing)`,
+      `bench ${name}: ${got.length} frames in ${(ms / 1000).toFixed(1)} s (${fps.toFixed(0)} fps); interval ` +
+        `${spread(got.map((x) => x.gap))} ms, the loop's own work ${spread(got.map((x) => x.work))} ms ` +
+        `(median/p90/worst)${each}; blade slots ${(spine.grassSlots / 1000).toFixed(0)}k in ${spine.grassCellCount} ` +
+        `cells (the last frame; ${(spine.grassBaked / 1000).toFixed(0)}k rows baked by the last listing)`,
     );
   };
   const runBench = async (say: (s: string) => void): Promise<void> => {
     const keep = { view: { ...view }, when: { ...when }, selected };
     const t0 = performance.now();
-    // the canvas held at the moving density for the whole run (a still stage would otherwise try the sharp one midway), so every run times the same pixels
+    // the canvas held at the moving density for the whole run (a still stage would otherwise try the sharp one midway),
+    // so every run times the same pixels
     const densityWas = densityHeld;
     densityHeld = Math.min(window.devicePixelRatio || 1, DPR_CAP);
     fit();
     const heatStart = heat();
     info(
-      `bench: started; canvas ${canvas.width}x${canvas.height} at ${devicePixelRatio}x, ${views.length} views, the meadow still at 60° and 5°, five zooms turning, the meadow part by part at 60° and 5°, two turns, a day and a handle drag`,
+      `bench: started; canvas ${canvas.width}x${canvas.height} at ${devicePixelRatio}x, ${views.length} views, the ` +
+        'meadow still at 60° and 5°, five zooms turning, the meadow part by part at 60° and 5°, two turns, a day ' +
+        'and a handle drag',
     );
     try {
       for (const v of views) {
         say(`view ${v.name}`);
         await stage(`view "${v.name}"`, 500, () => turnTo(v));
       }
-      // zooming in (Shawn, 2026-12-14: smooth zoomed out, sluggish zoomed far in): the meadow's view held still at the widest and tightest zoom (early, while the phone is
-      // cool: a still view keeps its blade table, the frame's work when looked at), then turning slowly at each zoom, then at the widest and tightest zoom with each part left
+      // zooming in (Shawn, 2026-12-14: smooth zoomed out, sluggish zoomed far in):
+      // the meadow's view held still at the widest and tightest zoom (early, while the phone is
+      // cool: a still view keeps its blade table, the frame's work when looked at), then turning slowly at each zoom,
+      // then at the widest and tightest zoom with each part left
       // out in turn, so the frame time each part costs shows on a device with no GPU timer
       const meadowView = views.find((v) => v.name === 'Rolling grass hills') ?? views[0];
       if (!meadowView) note('bench: the scene has no views, so no zoom stages');
@@ -666,7 +734,8 @@ function boot(): void {
             look({ yaw: meadowView.pan + 20 * f, pitch: meadowView.tilt, zoom: zoomFor(fov) }),
           );
         }
-        // each part left out in turn, at the meadow's widest view and at 5°: the frame's cost by part where it is drawn every day and where it is dearest
+        // each part left out in turn, at the meadow's widest view and at 5°:
+        // the frame's cost by part where it is drawn every day and where it is dearest
         const leftOut: [string, FramePart[]][] = [
           ['everything', []],
           ['without the blades', ['blades']],
@@ -722,17 +791,22 @@ function boot(): void {
         lastDrag = out;
         paintDrag();
         info(
-          `bench a drag of ${pin.path}: ${out.moves} moves, ${spread(out.ms)} ms (median/p90/worst); check ${out.split.check.toFixed(1)}, renderer ${out.split.set.toFixed(1)} (eye ground ${out.split.eye.toFixed(1)}, stores ${out.split.store.toFixed(1)}), frame ${out.split.draw.toFixed(1)}; ${out.compiles} programs compiled, ${out.bakes} baked`,
+          `bench a drag of ${pin.path}: ${out.moves} moves, ${spread(out.ms)} ms (median/p90/worst); check ` +
+            `${out.split.check.toFixed(1)}, renderer ${out.split.set.toFixed(1)} (eye ground ` +
+            `${out.split.eye.toFixed(1)}, stores ${out.split.store.toFixed(1)}), frame ` +
+            `${out.split.draw.toFixed(1)}; ${out.compiles} programs compiled, ${out.bakes} baked`,
         );
       }
       const heatEnd = heat();
       const slower = heatEnd / heatStart;
       info(
-        `bench: done in ${((performance.now() - t0) / 1000).toFixed(0)} s; a fixed CPU task took ${heatStart.toFixed(1)} ms at the start and ${heatEnd.toFixed(1)} ms at the end (${slower.toFixed(2)}x)`,
+        `bench: done in ${((performance.now() - t0) / 1000).toFixed(0)} s; a fixed CPU task took ` +
+          `${heatStart.toFixed(1)} ms at the start and ${heatEnd.toFixed(1)} ms at the end (${slower.toFixed(2)}x)`,
       );
       if (slower > 1.3)
         note(
-          `bench: the phone slowed ${slower.toFixed(1)}x during the run (its fixed CPU task, start to end): it throttled, so the later lines read slower than a cool phone draws; run it again when the phone is cool`,
+          `bench: the phone slowed ${slower.toFixed(1)}x during the run (its fixed CPU task, start to end): it ` +
+            'throttled, so the later lines read slower than a cool phone draws; run it again when the phone is cool',
         );
     } finally {
       densityHeld = densityWas;
@@ -749,7 +823,20 @@ function boot(): void {
     page: {
       built: __BUILT__,
       report: () =>
-        `${report()}\n\n${JSON.stringify({ view, when, selected, window: [innerWidth, innerHeight, devicePixelRatio], canvas: [canvas.width, canvas.height, sharp], frames: frames(), counts: spine.counts(), lastDrag }, null, 1)}`,
+        `${report()}\n\n${JSON.stringify(
+          {
+            view,
+            when,
+            selected,
+            window: [innerWidth, innerHeight, devicePixelRatio],
+            canvas: [canvas.width, canvas.height, sharp],
+            frames: frames(),
+            counts: spine.counts(),
+            lastDrag,
+          },
+          null,
+          1,
+        )}`,
     },
     widthKey: 'landfall.sheetWidth',
   });
@@ -760,7 +847,8 @@ function boot(): void {
     b.onclick = () => shell.drill(name, make(), b);
     shell.presets.append(b);
   };
-  // The Source box: one textarea, which is the document (its own undo is the undo). Typing is checked after a pause; a mistake is shown at its span and the last good world stays drawn.
+  // The Source box: one textarea, which is the document (its own undo is the undo).
+  // Typing is checked after a pause; a mistake is shown at its span and the last good world stays drawn.
   const srcBox = el('div');
   const flag = el('div', 'stale');
   const wrap = el('div', 'src');
@@ -879,7 +967,9 @@ function boot(): void {
       b.classList.add('on');
       b.scrollIntoView({ block: 'nearest' });
       const n = placeOf(p).length;
-      detail.textContent = `${p.path}\n${p.written.join('\n') || '(nothing written)'}\n${n ? '' : 'it has no place of its own to draw'}`;
+      detail.textContent =
+        `${p.path}\n${p.written.join('\n') || '(nothing written)'}\n` +
+        `${n ? '' : 'it has no place of its own to draw'}`;
     };
     onParts = () => {
       fill();
@@ -901,7 +991,8 @@ function boot(): void {
   };
   const dragLine = para('Handle drag: none yet.');
   const benchLine = para(
-    'Runs a fixed tour of about 55 s: every view, five zooms, the tightest zoom with each part left out, two full turns, a day, a handle drag. Leave the page alone while it runs; then Copy report.',
+    'Runs a fixed tour of about 55 s: every view, five zooms, the tightest zoom with each part left out, two full ' +
+      'turns, a day, a handle drag. Leave the page alone while it runs; then Copy report.',
   );
   const benchBtn = el('button', 'btn', 'Run benchmark');
   benchBtn.type = 'button';
@@ -929,7 +1020,11 @@ function boot(): void {
   };
   const paintDrag = (): void => {
     dragLine.textContent = lastDrag
-      ? `Handle drag: ${lastDrag.moves} moves, median ${lastDrag.medianMs.toFixed(1)} ms (worst ${Math.max(...lastDrag.ms).toFixed(1)}; check ${lastDrag.split.check.toFixed(1)}, renderer ${lastDrag.split.set.toFixed(1)} (eye ground ${lastDrag.split.eye.toFixed(1)}, stores ${lastDrag.split.store.toFixed(1)}), frame ${lastDrag.split.draw.toFixed(1)}), ${lastDrag.compiles} programs compiled, ${lastDrag.bakes} baked.`
+      ? `Handle drag: ${lastDrag.moves} moves, median ${lastDrag.medianMs.toFixed(1)} ms (worst ` +
+        `${Math.max(...lastDrag.ms).toFixed(1)}; check ${lastDrag.split.check.toFixed(1)}, renderer ` +
+        `${lastDrag.split.set.toFixed(1)} (eye ground ${lastDrag.split.eye.toFixed(1)}, stores ` +
+        `${lastDrag.split.store.toFixed(1)}), frame ${lastDrag.split.draw.toFixed(1)}), ${lastDrag.compiles} ` +
+        `programs compiled, ${lastDrag.bakes} baked.`
       : 'Handle drag: none yet.';
   };
   const afterDrag = onDrag;
@@ -943,10 +1038,12 @@ function boot(): void {
   shell.finish({
     intro: [
       para(
-        'Phylomorph is a representation of consciousness, within which worlds, bodies, thoughts and other forms arise, transform and dissolve.',
+        'Phylomorph is a representation of consciousness, within which worlds, bodies, thoughts and other forms ' +
+          'arise, transform and dissolve.',
       ),
       para(
-        'Landfall is the V8 coast written in the new Form: its ground, river, rocks and grass are drawn from the scene.',
+        'Landfall is the V8 coast written in the new Form: its ground, river, rocks and grass are drawn from the ' +
+          'scene.',
       ),
       para(link('How Landfall works, and the 2026-12-13 review', '../../landfall-review.html')),
     ],
@@ -972,7 +1069,10 @@ function boot(): void {
     return turnTo(v);
   };
   w['__world'] = () => ({ parts: parts.map((p) => p.path), views, view, when, selected });
-  /** the place on the level plane at height `y` under a point of the picture (CSS pixels from the canvas's corner): where a pixel is, for pictures and checks */
+  /**
+   * the place on the level plane at height `y` under a point of the picture (CSS pixels from the canvas's corner):
+   * where a pixel is, for pictures and checks
+   */
   w['__planeAt'] = (px: number, py: number, y: number) => planeAt(camNow(), y, px, py);
   w['__select'] = (path: string | null) => select(path);
   w['__when'] = (patch: Partial<typeof when>) => setWhen(patch);
@@ -1062,16 +1162,19 @@ function boot(): void {
   selCanvas.hidden = true;
   let ready = false;
   let lastT: number | null = null;
-  // a hidden page draws no frames: the time it was hidden is not a frame's (a report once showed a 23.7 s "frame" from a tab left in the background)
+  // a hidden page draws no frames: the time it was hidden is not a frame's (a report once showed a 23.7 s "frame" from
+  // a tab left in the background)
   document.addEventListener('visibilitychange', () => {
     lastT = null;
   });
-  let held: number | null = null; // the look's measuring holds the page's clock at a time (seconds), so two pictures differ only by the wind
+  // the look's measuring holds the page's clock at a time (seconds), so two pictures differ only by the wind
+  let held: number | null = null;
   const loop = (t: number): void => {
     if (lost) return;
     trailFrame(
       lastT === null ? null : t - lastT,
-      `view yaw ${view.yaw.toFixed(1)}, pitch ${view.pitch.toFixed(1)}, zoom ${view.zoom.toFixed(1)}; canvas ${canvas.width}x${canvas.height}`,
+      `view yaw ${view.yaw.toFixed(1)}, pitch ${view.pitch.toFixed(1)}, zoom ${view.zoom.toFixed(1)}; canvas ` +
+        `${canvas.width}x${canvas.height}`,
     );
     if (lastT !== null) {
       gaps.push(t - lastT);
@@ -1079,11 +1182,14 @@ function boot(): void {
     }
     lastT = t;
     const t0 = performance.now();
-    // adaptive density (DPR_SHARP): still long enough, try the screen's own; judge it on its frames; moving (moved()) goes back at once
+    // adaptive density (DPR_SHARP): still long enough, try the screen's own; judge it on its frames;
+    // moving (moved()) goes back at once
     if (densityHeld === null && (window.devicePixelRatio || 1) > DPR_CAP && !drag) {
       if (sharp === 'no' && t0 - movedAt > STILL_MS && gaps.length >= 10) {
-        // tried only when the frames at rest already come at the screen's full rate (a frame's interval is the refresh's, however little it does, so a slower view's cost at the
-        // sharp density cannot be read from it, and a view slower than the refresh would not hold 2.25 times the pixels): no second of slow frames and visible switch each time it comes to rest
+        // tried only when the frames at rest already come at the screen's full rate (a frame's interval is the
+        // refresh's, however little it does, so a slower view's cost at the
+        // sharp density cannot be read from it, and a view slower than the refresh would not hold 2.25 times the
+        // pixels): no second of slow frames and visible switch each time it comes to rest
         const recent = gaps.slice(-10).sort((x, y) => x - y);
         const median = recent[5] as number;
         if (median <= FULL_RATE_MS) {
@@ -1093,7 +1199,9 @@ function boot(): void {
           sharp = 'refused';
           if (sharpRefusals++ === 0)
             note(
-              `the canvas stays at ${DPR_CAP}x: frames here take ${median.toFixed(0)} ms, slower than the screen's refresh, so its own density (${Math.min(window.devicePixelRatio, DPR_SHARP)}x, more than twice the pixels) is not tried; it looks again each time the view comes to rest`,
+              `the canvas stays at ${DPR_CAP}x: frames here take ${median.toFixed(0)} ms, slower than the screen's ` +
+                `refresh, so its own density (${Math.min(window.devicePixelRatio, DPR_SHARP)}x, more than twice the ` +
+                'pixels) is not tried; it looks again each time the view comes to rest',
             );
         }
       } else if (sharp === 'trying' && gaps.length) {
@@ -1106,7 +1214,11 @@ function boot(): void {
             sharp = 'refused';
             if (sharpRefusals++ === 0)
               note(
-                `the canvas stays at ${DPR_CAP}x: still frames at the screen's ${Math.min(window.devicePixelRatio, DPR_SHARP)}x took ${median.toFixed(0)} ms (over ${SHARP_MS}); it tries again each time the view comes to rest`,
+                `the canvas stays at ${DPR_CAP}x: still frames at the screen's ${Math.min(
+                  window.devicePixelRatio,
+                  DPR_SHARP,
+                )}x took ${median.toFixed(0)} ms (over ${SHARP_MS});
+                  it tries again each time the view comes to rest`,
               );
           }
         }
@@ -1116,7 +1228,8 @@ function boot(): void {
       fit();
       aim(); // the box may have changed: the view's height is the window's
       spine.time = held ?? t / 1000;
-      spine.detailScale = Math.min(canvasDpr, DPR_CAP) / canvasDpr; // detail chosen at the moving density, whatever the canvas's
+      // detail chosen at the moving density, whatever the canvas's
+      spine.detailScale = Math.min(canvasDpr, DPR_CAP) / canvasDpr;
       if (drag?.at) {
         // a handle moved: the world is built from the moved text and drawn, and the frame's cost is the whole of it
         const [x, z] = drag.at;

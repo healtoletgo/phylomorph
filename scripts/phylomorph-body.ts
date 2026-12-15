@@ -1,9 +1,13 @@
-// Bakes docs/phylomorph/body.bin from the Human Form explorer: the default body at rest (skin and clothes, with their skin
-// weights and parts), the rig, every labelled pose and every route between two of them, as the explorer itself plays them.
-// It serves docs/human-form on a local port, opens the explorer in headless Chrome with scripts/phylomorph-body/bake.js after
+// Bakes docs/phylomorph/body.bin from the Human Form explorer: the default body at rest (skin and clothes,
+// with their skin
+// weights and parts), the rig, every labelled pose and every route between two of them,
+// as the explorer itself plays them.
+// It serves docs/human-form on a local port, opens the explorer in headless Chrome with scripts/phylomorph-body/bake.js
+// after
 // its own script, and packs what that sends. Run it when the explorer's body, poses or routes change:
 //   node scripts/phylomorph-body.ts
-// The file: a little-endian u32 header length, a JSON header (names, counts, labels, each block's offset), then the blocks.
+// The file: a little-endian u32 header length, a JSON header (names, counts, labels, each block's offset),
+// then the blocks.
 
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -48,14 +52,18 @@ interface Baked {
   routes: Record<string, number[][]>;
 }
 
-// BAKE_CACHE names a file to keep the explorer's answer in (and to read it from, when it is there): packing again is then instant
+// BAKE_CACHE names a file to keep the explorer's answer in (and to read it from, when it is there):
+// packing again is then instant
 const CACHE = process.env['BAKE_CACHE'];
 const baked: Baked & { error?: string } =
   CACHE && existsSync(CACHE)
     ? (JSON.parse(readFileSync(CACHE, 'utf8')) as Baked)
     : await new Promise<Baked & { error?: string }>((resolve, reject) => {
         // the explorer's page ends with its script (no closing body tag): the bake runs after it
-        const page = `${readFileSync(join(HF, 'explorer.html'), 'utf8')}\n<script>${readFileSync(join(ROOT, 'scripts/phylomorph-body/bake.js'), 'utf8')}</script>\n`;
+        const page = `${readFileSync(
+          join(HF, 'explorer.html'),
+          'utf8',
+        )}\n<script>${readFileSync(join(ROOT, 'scripts/phylomorph-body/bake.js'), 'utf8')}</script>\n`;
         let chrome: ReturnType<typeof launchChrome> | null = null;
         const server = createServer((req, res) => {
           if (req.method === 'POST' && req.url === '/log') {
@@ -93,7 +101,8 @@ const baked: Baked & { error?: string } =
             res.end(readFileSync(join(HF, name)));
           } catch (e) {
             if ((e as NodeJS.ErrnoException).code !== 'ENOENT')
-              process.stderr.write(`serve ${name}: ${e}; answered 404\n`); // a missing file is the answer; anything else is reported
+              // a missing file is the answer; anything else is reported
+              process.stderr.write(`serve ${name}: ${e}; answered 404\n`);
             res.statusCode = 404;
             res.end();
           }
@@ -125,7 +134,8 @@ const baked: Baked & { error?: string } =
 
 if (baked.error) throw new Error(`the explorer said: ${baked.error}`);
 if (CACHE && !existsSync(CACHE)) writeFileSync(CACHE, JSON.stringify(baked));
-// ---- pack: positions as f32, weights and parts as u8, bone indices u8, triangles u16; poses and frames as f32 (place) and
+// ---- pack: positions as f32, weights and parts as u8, bone indices u8, triangles u16;
+// poses and frames as f32 (place) and
 // i16 quaternions (×32767)
 const blocks: { name: string; type: string; data: ArrayBufferView }[] = [];
 const block = (name: string, type: string, data: ArrayBufferView): void => {
@@ -134,8 +144,10 @@ const block = (name: string, type: string, data: ArrayBufferView): void => {
 block('pos', 'f32', Float32Array.from(baked.pos));
 block('skin_i', 'u8', Uint8Array.from(baked.skin_i));
 block('skin_w', 'u8', Uint8Array.from(baked.skin_w));
-// the body's regions, which only touch one another (docs/ink/human-form.html): the trunk with the neck and head, and each
-// upper limb with its hand and each lower limb with its foot (anatomy's words). Each point's region is decided here, once,
+// the body's regions, which only touch one another (docs/ink/human-form.html):
+// the trunk with the neck and head, and each
+// upper limb with its hand and each lower limb with its foot (anatomy's words).
+// Each point's region is decided here, once,
 // from the explorer's part of the body it lies on (a point's part is 1 + its index in parts).
 const REGIONS = ['trunk', 'lower limb.L', 'lower limb.R', 'upper limb.L', 'upper limb.R'];
 const regionOf = (part: number): number => {
@@ -153,7 +165,8 @@ if (baked.skinFits)
     block(`skin_fit:${pose}:points`, 'u16', Uint16Array.from(points));
     block(`skin_fit:${pose}:moves`, 'i16', packMoves(moves));
   }
-// the body at other ages (the explorer's own age blend and joint fitting): per age, the skin's places and the rig's joints as moves from
+// the body at other ages (the explorer's own age blend and joint fitting):
+// per age, the skin's places and the rig's joints as moves from
 // the default body's (BAKE_AGES, comma-separated, keeps only some of those baked)
 const AGE_STEP = 5e-5;
 const wanted = process.env['BAKE_AGES']?.split(',').map(Number);
@@ -191,7 +204,8 @@ if (baked.cloth) {
   }
 }
 const NB = baked.bones.length;
-// a bone that turns the same in every pose and every frame (the face's, most fingers' and toes') is kept once, in 'still'; a
+// a bone that turns the same in every pose and every frame (the face's, most fingers' and toes') is kept once,
+// in 'still'; a
 // frame keeps only the bones that move ('moving' lists them)
 const all = [...Object.values(baked.poses), ...Object.values(baked.routes).flat()];
 const first = all[0] ?? [];
@@ -262,6 +276,8 @@ blocks.forEach((b, i) => {
 writeFileSync(join(ROOT, 'docs/phylomorph/body.bin'), out);
 const frames = Object.values(routes).reduce((a, b) => a + b, 0);
 process.stdout.write(
-  `docs/phylomorph/body.bin ${(out.length / 1024).toFixed(0)} KB: ${baked.nbody} skin points, ${baked.cloth?.N ?? 0} cloth points, ${NB} bones (${moving.length} move), ${keys.length} poses (${keys.join(', ')}), ${Object.keys(routes).length} routes, ${frames} frames\n`,
+  `docs/phylomorph/body.bin ${(out.length / 1024).toFixed(0)} KB: ${baked.nbody} skin points, ` +
+    `${baked.cloth?.N ?? 0} cloth points, ${NB} bones (${moving.length} move), ${keys.length} poses ` +
+    `(${keys.join(', ')}), ${Object.keys(routes).length} routes, ${frames} frames\n`,
 );
 process.exit(0);

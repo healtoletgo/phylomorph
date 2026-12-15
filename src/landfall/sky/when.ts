@@ -1,7 +1,11 @@
-// Vendored from Terrain's when.ts (Terrain's sky, ported unchanged so Landfall owns its sky; since 2026-12-15 the only copy: Terrain's pages import it).
-// When and where: a day (ISO 'YYYY-MM-DD', years from -10000 to 10000 and beyond), the hour (local mean solar time at longitude 0, taken as UT) and a latitude
-// give the sun, the moon and the stars' turn, all from one sidereal time, so they always agree. The sun and the moon are the sky library's Meeus
-// series (sky/ephemeris.ts), their ecliptic longitudes taken to the equator of the date; the stars are J2000 and precessed to the date.
+// Vendored from Terrain's when.ts (Terrain's sky, ported unchanged so Landfall owns its sky;
+// since 2026-12-15 the only copy: Terrain's pages import it).
+// When and where: a day (ISO 'YYYY-MM-DD', years from -10000 to 10000 and beyond),
+// the hour (local mean solar time at longitude 0, taken as UT) and a latitude
+// give the sun, the moon and the stars' turn, all from one sidereal time, so they always agree.
+// The sun and the moon are the sky library's Meeus
+// series (sky/ephemeris.ts), their ecliptic longitudes taken to the equator of the date;
+// the stars are J2000 and precessed to the date.
 import { lunarEclipse, lunarEcliptic, obliquityOfDate, solarEcliptic } from './sky/ephemeris.ts';
 
 const RAD = Math.PI / 180;
@@ -33,7 +37,10 @@ export const sane = (date: unknown, lat: unknown) => ({
   lat: Math.min(90, Math.max(-90, Number.isFinite(Number(lat)) ? Number(lat) : 40)),
 });
 
-/** the three rows (east, up, north) taking an equatorial direction (of the date) to the horizon, for a sidereal time and latitude (radians) */
+/**
+ * the three rows (east, up, north) taking an equatorial direction (of the date) to the horizon,
+ * for a sidereal time and latitude (radians)
+ */
 function horizonRows(lst: number, lat: number): number[] {
   const c = Math.cos(lst);
   const s = Math.sin(lst);
@@ -89,20 +96,30 @@ export type Heaven = {
     eclipse: number;
     /** its angular radius, radians, from its distance */
     radius: number;
-    /** the direction (east, up, north) of the moon's north pole, the way the ecliptic's pole lies: the face turns with it as the sky does */
+    /**
+     * the direction (east, up, north) of the moon's north pole, the way the ecliptic's pole lies:
+     * the face turns with it as the sky does
+     */
     pole: [number, number, number];
   };
-  /** the rows (east, up, north) taking a J2000 equatorial direction to the horizon: precession and the sidereal turn in one */
+  /**
+   * the rows (east, up, north) taking a J2000 equatorial direction to the horizon:
+   * precession and the sidereal turn in one
+   */
   stars: number[];
 };
 
-/** the heavens at `hours` of the day `date` and latitude `lat` (degrees): elevations in radians, bearings in degrees (north 0, east 90) */
+/**
+ * the heavens at `hours` of the day `date` and latitude `lat` (degrees):
+ * elevations in radians, bearings in degrees (north 0, east 90)
+ */
 export function heaven(date: string, hours: number, lat: number): Heaven {
   const day = dayNumber(date) ?? (dayNumber(DEFAULT_DATE) as number);
   const when = new Date((day + hours / 24) * DAY);
   const d = day + hours / 24 - 10957.5; // UT days since J2000
   const T = d / 36525;
-  const lst = (280.46061837 + 360.98564736629 * d + 0.000387933 * T * T) * RAD; // Greenwich mean sidereal time = local, at longitude 0
+  // Greenwich mean sidereal time = local, at longitude 0
+  const lst = (280.46061837 + 360.98564736629 * d + 0.000387933 * T * T) * RAD;
   const H = horizonRows(lst, lat * RAD);
   const eps = obliquityOfDate(when);
   const place = (ra: number, dec: number) => {
@@ -122,7 +139,8 @@ export function heaven(date: string, hours: number, lat: number): Heaven {
     Math.atan2(Math.sin(ml) * Math.cos(eps) - Math.tan(mb) * Math.sin(eps), Math.cos(ml)),
     Math.asin(Math.sin(mb) * Math.cos(eps) + Math.cos(mb) * Math.sin(eps) * Math.sin(ml)),
   );
-  // the moon's axis stands within 1.5 degrees of the ecliptic's pole (right ascension 270, declination 90 less the obliquity)
+  // the moon's axis stands within 1.5 degrees of the ecliptic's pole (right ascension 270,
+  // declination 90 less the obliquity)
   const pole = place(-Math.PI / 2, Math.PI / 2 - eps).v;
   const cosE = sun.v[0] * moon.v[0] + sun.v[1] * moon.v[1] + sun.v[2] * moon.v[2];
   return {

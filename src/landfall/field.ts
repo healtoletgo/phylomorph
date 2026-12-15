@@ -1,18 +1,29 @@
-// Fields: functions of a place (x, z) to a Length, as a DAG built in TypeScript (round 1 of meta/design/landfall-next.md).
-// Three natives: `noise`, `cone`, `add`. The sum is VARIADIC and PACKED: `add` merges every term of one native into one node whose
-// constants are a flat list of its terms (arity numbers each), so the shape hash does not see how many terms there are. A GLSL loop
-// reads the count from the constants texture. This is why adding a pin (a cone) re-bakes and does not recompile in round 3 (the
-// simplest way to get there: no list-typed constants, no second hash; the cost is that the sum's order is by kind, not as written,
-// which is harmless because `add` is commutative). A term of another native adds a node and a new shape, as it should. Each native DECLARES what the design says a native declares (its arguments, which are
-// uniform, that it is pointwise, whether it has bands, its CPU body and its GLSL body), so lowering reads declarations and never syntax.
+// Fields: functions of a place (x, z) to a Length, as a DAG built in TypeScript (round 1 of
+// meta/design/landfall-next.md).
+// Three natives: `noise`, `cone`, `add`. The sum is VARIADIC and PACKED:
+// `add` merges every term of one native into one node whose
+// constants are a flat list of its terms (arity numbers each), so the shape hash does not see how many terms there are.
+// A GLSL loop
+// reads the count from the constants texture. This is why adding a pin (a cone)
+// re-bakes and does not recompile in round 3 (the
+// simplest way to get there: no list-typed constants, no second hash;
+// the cost is that the sum's order is by kind, not as written,
+// which is harmless because `add` is commutative). A term of another native adds a node and a new shape, as it should.
+// Each native DECLARES what the design says a native declares (its arguments, which are
+// uniform, that it is pointwise, whether it has bands, its CPU body and its GLSL body),
+// so lowering reads declarations and never syntax.
 // Pure (no DOM, no GL): the node tests import it.
 //
-// The two hashes (design, "Recompute by hash"): the SHAPE hash abstracts every constant (it keys a compiled program), the VALUE
+// The two hashes (design, "Recompute by hash"): the SHAPE hash abstracts every constant (it keys a compiled program),
+// the VALUE
 // hash includes them (it keys a bake). Both are Merkle hashes of the node and its children, memoized per node.
 //
-// The store/tail split (design, additive rule): a banded native in additive position (here: reached only through `add`) is split
-// by band. Band k has wavelength scale/2^k; the store (a texture of texel size s) carries it with weight ws = clamp(wavelength/s - 2, 0, 1),
-// and the fragment's tail carries the rest, (1 - ws), through resolved(wavelength, footprint) = clamp(wavelength/footprint - 1, 0, 1);
+// The store/tail split (design, additive rule): a banded native in additive position (here:
+// reached only through `add`) is split
+// by band. Band k has wavelength scale/2^k; the store (a texture of texel size s)
+// carries it with weight ws = clamp(wavelength/s - 2, 0, 1),
+// and the fragment's tail carries the rest, (1 - ws), through resolved(wavelength,
+// footprint) = clamp(wavelength/footprint - 1, 0, 1);
 // what resolved drops goes to `roughness`. The weights are smooth in s, so store + tail has no seam.
 
 export type Type = 'Length';
@@ -46,12 +57,18 @@ export interface Native {
   readonly out: Type;
   /** reads neighbours: the lowering bakes it to a store of its own (reach in metres) */
   readonly pass: boolean;
-  /** not linear in its field argument: that argument is baked whole (its finer bands go to roughness), never split into store and tail */
+  /**
+   * not linear in its field argument: that argument is baked whole (its finer bands go to roughness),
+   * never split into store and tail
+   */
   readonly nonlinear: boolean;
   readonly bands: boolean; // octave k -> a contribution, so the store/tail split applies
   /** a packed native merges the terms of a sum into one node, `args` constants each; the others hold one term */
   readonly packed: boolean;
-  /** what the constants carry of the program's shape (a trench with no written level reads a pass, one that has them reads none): part of the shape hash */
+  /**
+   * what the constants carry of the program's shape (a trench with no written level reads a pass,
+   * one that has them reads none): part of the shape hash
+   */
   readonly shape?: (k: readonly number[]) => string;
   /** k: every term, packed; kid(i, place): the i-th child at any place */
   readonly cpu: (
@@ -68,7 +85,10 @@ export interface Node {
   readonly kids: readonly Node[];
 }
 
-/** A field that cannot be lowered or built: named, with the path to the node (spans come with the Form evaluator, round 2). */
+/**
+ * A field that cannot be lowered or built: named, with the path to the node (spans come with the Form evaluator,
+ * round 2).
+ */
 export class FieldError extends Error {}
 
 // ---- 32-bit integer hash: the same on the CPU (Math.imul) and the GPU (uint), so they agree bit for bit ----
@@ -93,7 +113,8 @@ export function band(x: number, z: number, salt: number): number {
   const b = v(ix, iz + 1) + (v(ix + 1, iz + 1) - v(ix, iz + 1)) * fx;
   return a + (b - a) * fz;
 }
-const GAIN = 0.5; // amplitude per octave: an internal constant of the native (the design: "or internal constants of a native")
+// amplitude per octave: an internal constant of the native (the design: "or internal constants of a native")
+const GAIN = 0.5;
 const MAX_OCTAVES = 24;
 
 const smooth = (t: number): number => t * t * (3 - 2 * t);
@@ -105,7 +126,10 @@ const tap = (j: number, reach: number): [number, number] => {
   const a = j * 2.399963;
   return [r * Math.cos(a), r * Math.sin(a)];
 };
-/** the coast: the signed distance to a course (positive on the left of travel, the sea; negative on the land), from knots x0,z0,x1,z1... */
+/**
+ * the coast: the signed distance to a course (positive on the left of travel, the sea;
+ * negative on the land), from knots x0,z0,x1,z1...
+ */
 export function seaside(p: readonly [number, number], k: readonly number[], closed: boolean): number {
   const n = k.length / 2;
   let best = Number.POSITIVE_INFINITY;
@@ -127,7 +151,10 @@ export function seaside(p: readonly [number, number], k: readonly number[], clos
   }
   return side * best;
 }
-/** the coast's profile on a course (k: level, bank, beach, lip, depth, closed, knots...): the land comes down to the level over `bank`, the sea falls away in a lip and a beach */
+/**
+ * the coast's profile on a course (k: level, bank, beach, lip, depth, closed, knots...):
+ * the land comes down to the level over `bank`, the sea falls away in a lip and a beach
+ */
 const LIP_SLOPE = Math.tan((60 * Math.PI) / 180); // the steep lip's slope: an internal constant of the native
 export const SHORE_HEAD = 6;
 function shore(h: number, s: number, k: readonly number[]): number {
@@ -136,16 +163,24 @@ function shore(h: number, s: number, k: readonly number[]): number {
   return Math.min(h, level + (h - level) * smooth(clamp01(-s / bank)));
 }
 
-// ---- the trench (Terrain's `trenched`, rewritten): a course's bed cut into the ground, and the river's level along it ----
+// ---- the trench (Terrain's `trenched`, rewritten): a course's bed cut into the ground,
+// and the river's level along it ----
 export const TRENCH_HEAD = 2; // k: fromGround (1: the levels are the ground's running minimum), n, then n samples
-export const TRENCH_STRIDE = 6; // x, z, half the bed's width, the water's depth, the valley's radius, the level (written; unread when fromGround)
-/** the trench's profile at a distance from the course: a round channel to the floor (level - depth), the bank climbing from the level at the bed's edge to the ground over the valley's radius; never raises the ground */
+// x, z, half the bed's width, the water's depth, the valley's radius, the level (written; unread when fromGround)
+export const TRENCH_STRIDE = 6;
+/**
+ * the trench's profile at a distance from the course: a round channel to the floor (level - depth),
+ * the bank climbing from the level at the bed's edge to the ground over the valley's radius; never raises the ground
+ */
 function trenchProfile(h: number, e: number, hw: number, dp: number, valley: number, lv: number): number {
   if (e < hw) return Math.min(h, lv - dp * (1 - (e * e) / Math.max(hw * hw, 1e-6)));
   return Math.min(h, lv + (h - lv) * smooth(clamp01((e - hw) / Math.max(valley - hw, 1e-3))));
 }
 const runLows = new WeakMap<readonly number[], number[]>();
-/** the samples' levels: written, or the ground's running minimum down the course (the land before the trench at each sample, the lowest so far) */
+/**
+ * the samples' levels: written, or the ground's running minimum down the course (the land before the trench at each
+ * sample, the lowest so far)
+ */
 function trenchLevel(k: readonly number[], j: number, land: (p: readonly [number, number]) => number): number {
   if (k[0] === 0) return k[TRENCH_HEAD + TRENCH_STRIDE * j + 5] as number;
   const low = runLows.get(k) ?? [];
@@ -190,7 +225,10 @@ function trench(
   const l1 = trenchLevel(k, seg + 1, land);
   return trenchProfile(h, e, hw, at(3), valley, l0 + (l1 - l0) * t);
 }
-/** the river's water level at a place (the surface, above the bed's floor), or NaN where the bed has none: the level of the course there, within the bed's half width */
+/**
+ * the river's water level at a place (the surface, above the bed's floor), or NaN where the bed has none:
+ * the level of the course there, within the bed's half width
+ */
 export function riverLevelAt(node: Node, p: readonly [number, number]): number {
   if (node.kind !== 'trench') throw new FieldError('riverLevelAt: not a trench');
   const { seg, t, e } = nearestSample(p, node.k);
@@ -217,7 +255,10 @@ const polyDistance = (p: readonly [number, number], k: readonly number[], from: 
 };
 /** a bearing (degrees clockwise from north) of a place, x east and z south */
 const bearingOf = (x: number, z: number): number => ((((Math.atan2(x, -z) * 180) / Math.PI) % 360) + 360) % 360;
-/** the sector's factor: 0 outside the compass sector `from` clockwise to `to` and the ring near..far, rising to 1 over `edge` metres (Terrain's sector.glsl) */
+/**
+ * the sector's factor: 0 outside the compass sector `from` clockwise to `to` and the ring near..far,
+ * rising to 1 over `edge` metres (Terrain's sector.glsl)
+ */
 const sectorFactor = (x: number, z: number, k: readonly number[]): number => {
   const [from, to, near, far, edge] = k as [number, number, number, number, number];
   const r = Math.hypot(x, z);
@@ -282,7 +323,8 @@ export function gullyAt(
   let prevF = Math.min(1, Math.max(-1, (h - 0.35) / 0.35));
   const L = 0.7 * Math.max(Math.hypot(gx, gz), 0.5);
   for (let i = 0; i < Math.min(octaves, 8); i++) {
-    const w0 = s > 0 ? clamp01(1 / f / s - 1) : 1; // an octave the texel cannot show is not baked (the fragment's tail does not carry it either)
+    // an octave the texel cannot show is not baked (the fragment's tail does not carry it either)
+    const w0 = s > 0 ? clamp01(1 / f / s - 1) : 1;
     if (w0 <= 0) break;
     const Gx = gx + dx * (1 + 2 * br);
     const Gz = gz + dz * (1 + 2 * br);
@@ -378,7 +420,8 @@ const arg = (name: string): Arg => ({ name, type: 'Length', role: 'uniform' });
 export const natives: Record<Kind, Native> = {
   noise: {
     name: 'noise',
-    args: [arg('scale'), arg('amp'), arg('octaves'), arg('seed')], // scale: wavelength of octave 0; amp: amplitude of octave 0
+    // scale: wavelength of octave 0; amp: amplitude of octave 0
+    args: [arg('scale'), arg('amp'), arg('octaves'), arg('seed')],
     out: 'Length',
     pass: false,
     nonlinear: false,
@@ -432,7 +475,8 @@ export const natives: Record<Kind, Native> = {
     nonlinear: false,
     bands: false,
     packed: true,
-    // Terrain's pin rule: each pin pulls by the inverse-distance share (1/r - 1/R)^2, so overlapping pins interpolate by nearness, and the pull
+    // Terrain's pin rule: each pin pulls by the inverse-distance share (1/r - 1/R)^2,
+    // so overlapping pins interpolate by nearness, and the pull
     // fades in over the pin's outer half (smoothstep of 1 - r/R from 0 to 0.5)
     cpu: ([x, z], k) => {
       let sw = 0;
@@ -549,7 +593,8 @@ export const natives: Record<Kind, Native> = {
     cpu: (p, k, kid) => kid(0, p) * sectorFactor(p[0], p[1], k),
   },
   ridge: {
-    // `height` along a polyline of places, falling to 0 at `radius` from it, the fall taking `falloff` of the radius (Terrain's path)
+    // `height` along a polyline of places, falling to 0 at `radius` from it,
+    // the fall taking `falloff` of the radius (Terrain's path)
     name: 'ridge',
     args: [arg('radius'), arg('height'), arg('falloff'), arg('course')],
     out: 'Length',
@@ -566,8 +611,10 @@ export const natives: Record<Kind, Native> = {
     },
   },
   gullies: {
-    // Terrain's gullies (gullies.glsl, land.ts), ported: stripes down the fall line, each finer octave following the slope of the land plus the octaves before it.
-    // The slope is read at taps a fixed 20 m apart (the old read them at the level's texel); an octave the store's texel cannot show is weighted out
+    // Terrain's gullies (gullies.glsl, land.ts), ported: stripes down the fall line,
+    // each finer octave following the slope of the land plus the octaves before it.
+    // The slope is read at taps a fixed 20 m apart (the old read them at the level's texel);
+    // an octave the store's texel cannot show is weighted out
     name: 'gullies',
     args: [
       { name: 'field', type: 'Length', role: 'varying' },
@@ -588,7 +635,8 @@ export const natives: Record<Kind, Native> = {
     cpu: (p, k, kid) => gullyAt((x, z) => kid(0, [x, z]), p[0], p[1], k),
   },
   erode: {
-    // the lowest of the field under a ball of `radius` metres (Terrain's round, first half): a pass reading neighbours on a lattice of metres
+    // the lowest of the field under a ball of `radius` metres (Terrain's round, first half):
+    // a pass reading neighbours on a lattice of metres
     name: 'erode',
     args: [{ name: 'field', type: 'Length', role: 'varying' }, arg('radius')],
     out: 'Length',
@@ -630,7 +678,8 @@ export const natives: Record<Kind, Native> = {
     cpu: (p, k, kid) => shore(kid(0, p), seaside(p, k.slice(SHORE_HEAD), k[5] === 1), k),
   },
   inland: {
-    // how far inland of a course's coast a place stands, less `margin` (negative at sea and within the margin): a meadow's `where` stands where it is positive
+    // how far inland of a course's coast a place stands, less `margin` (negative at sea and within the margin):
+    // a meadow's `where` stands where it is positive
     name: 'inland',
     args: [arg('margin'), arg('closed'), arg('course')],
     out: 'Length',
@@ -641,7 +690,8 @@ export const natives: Record<Kind, Native> = {
     cpu: (p, k) => -seaside(p, k.slice(INLAND_HEAD), k[1] === 1) - (k[0] as number),
   },
   trench: {
-    // a course's bed cut into the ground (see `trench` above); with no written levels it reads the ground's running minimum down the course (a pass of its own)
+    // a course's bed cut into the ground (see `trench` above); with no written levels it reads the ground's running
+    // minimum down the course (a pass of its own)
     name: 'trench',
     args: [{ name: 'field', type: 'Length', role: 'varying' }, arg('fromGround'), arg('samples')],
     out: 'Length',
@@ -685,7 +735,13 @@ function make(kind: Kind, k: number[], kids: Node[]): Node {
             (kind !== 'shore' && kind !== 'ridge' && kind !== 'inland' && kind !== 'trench' && k.length !== head))
   )
     throw new FieldError(
-      `${n.name}: expects ${n.packed ? `a multiple of ${uniforms}` : kind === 'shore' || kind === 'ridge' || kind === 'inland' || kind === 'trench' ? 'its settings and at least two knots' : 'its settings'}, got ${k.length} constants`,
+      `${n.name}: expects ${
+        n.packed
+          ? `a multiple of ${uniforms}`
+          : kind === 'shore' || kind === 'ridge' || kind === 'inland' || kind === 'trench'
+            ? 'its settings and at least two knots'
+            : 'its settings'
+      }, got ${k.length} constants`,
     );
   for (const [i, v] of k.entries())
     if (!Number.isFinite(v))
@@ -781,7 +837,10 @@ export const shoreOf = (field: Node, c: Shore): Node => {
   if (c.knots.length < 2) throw new FieldError(`coast: a course needs at least two places, got ${c.knots.length}`);
   return make('shore', [c.level, c.bank, c.beach, c.lip, c.depth, c.closed ? 1 : 0, ...c.knots.flat()], [field]);
 };
-/** How far inland of a course's coast, less `margin` metres: positive on the land past the margin. A population's `where` reads it. */
+/**
+ * How far inland of a course's coast, less `margin` metres: positive on the land past the margin.
+ * A population's `where` reads it.
+ */
 export const inlandOf = (
   c: { knots: readonly (readonly [number, number])[]; closed: boolean },
   margin: number,
@@ -789,7 +848,10 @@ export const inlandOf = (
   if (c.knots.length < 2) throw new FieldError(`inland: a course needs at least two places, got ${c.knots.length}`);
   return make('inland', [margin, c.closed ? 1 : 0, ...c.knots.flat()], []);
 };
-/** One place of a course the trench follows: where, the bed's width across, the water's depth, the valley's width across, and a written level (or none: the ground's running minimum) */
+/**
+ * One place of a course the trench follows: where, the bed's width across, the water's depth,
+ * the valley's width across, and a written level (or none: the ground's running minimum)
+ */
 export interface Reach {
   x: number;
   z: number;
@@ -799,8 +861,10 @@ export interface Reach {
   level?: number | undefined;
 }
 /**
- * Cut a course's bed into a field (Terrain's trench, rewritten). The course is smoothed through its places (the centripetal curve, `PIECES` samples between two places,
- * every value interpolated by the same fraction), so the bed bends as the river does. The levels are all written or all the ground's: a mix is the author's mistake.
+ * Cut a course's bed into a field (Terrain's trench, rewritten). The course is smoothed through its places (the
+ * centripetal curve, `PIECES` samples between two places,
+ * every value interpolated by the same fraction), so the bed bends as the river does.
+ * The levels are all written or all the ground's: a mix is the author's mistake.
  */
 const PIECES = 4;
 export const trenchOf = (field: Node, reaches: readonly Reach[]): Node => {
@@ -808,7 +872,8 @@ export const trenchOf = (field: Node, reaches: readonly Reach[]): Node => {
   const written = reaches.filter((r) => r.level !== undefined).length;
   if (written !== 0 && written !== reaches.length)
     throw new FieldError(
-      `trench: ${written} of ${reaches.length} places write a level; write all of them or none (none takes the ground's)`,
+      `trench: ${written} of ${reaches.length} places write a level; write all of them or none (none takes the ` +
+        `ground's)`,
     );
   const dense = sampleCourse(
     reaches.map((r) => [r.x, r.z] as const),
@@ -830,7 +895,10 @@ export const trenchOf = (field: Node, reaches: readonly Reach[]): Node => {
   }
   return make('trench', k, [field]);
 };
-/** the centripetal Catmull-Rom curve through places (Terrain's path.glsl): `pieces` samples between two places, each with its span and the fraction along it */
+/**
+ * the centripetal Catmull-Rom curve through places (Terrain's path.glsl):
+ * `pieces` samples between two places, each with its span and the fraction along it
+ */
 export function sampleCourse(
   pts: readonly (readonly [number, number])[],
   pieces: number,
@@ -862,12 +930,19 @@ export function sampleCourse(
   return out;
 }
 /**
- * Hold the ground to each pin's height. Each pin pulls its place toward its height by the difference there, with a weight that is 1 at
- * its place and 0 at its radius; where pulls overlap they are shares of one (see `bump`), so overlapping pins average and never pile up.
- * An isolated pin is met exactly; pins closer than their radii are met to within their neighbours' pull. The difference is a constant
+ * Hold the ground to each pin's height. Each pin pulls its place toward its height by the difference there,
+ * with a weight that is 1 at
+ * its place and 0 at its radius; where pulls overlap they are shares of one (see `bump`),
+ * so overlapping pins average and never pile up.
+ * An isolated pin is met exactly; pins closer than their radii are met to within their neighbours' pull.
+ * The difference is a constant
  * of the bump, so editing a height re-bakes and does not recompile. Additive: the field's bands stay split.
  */
-/** A field's height at a place, remembered by the field's value hash: dragging one pin leaves the others' places and the field under them as they were, so only the moved pin is read (the CPU body costs tens of ms a place). */
+/**
+ * A field's height at a place, remembered by the field's value hash:
+ * dragging one pin leaves the others' places and the field under them as they were,
+ * so only the moved pin is read (the CPU body costs tens of ms a place).
+ */
 const heightMemo = new Map<string, number>();
 const heightAtPlace = (field: Node, x: number, z: number): number => {
   const key = `${valueHash(field)}@${x},${z}`;
@@ -888,7 +963,10 @@ export const pin = (field: Node, pins: readonly { x: number; z: number; height: 
           bump({ x: p.x, z: p.z, delta: p.height - heightAtPlace(field, p.x, p.z), radius: p.radius }),
         ),
       );
-/** The sum of any number of fields: nested sums are flattened and the terms of one packed native are merged into one node (see the header). */
+/**
+ * The sum of any number of fields: nested sums are flattened and the terms of one packed native are merged into one
+ * node (see the header).
+ */
 export const add = (...terms: Node[]): Node => {
   const flatTerms = terms.flatMap((t) => (t.kind === 'add' ? t.kids : [t]));
   const kinds = (Object.keys(natives) as Kind[]).filter((kind) => natives[kind].packed);
@@ -936,7 +1014,10 @@ export function valueHash(n: Node): string {
   return h;
 }
 
-/** The field with its balls and gullies left out (each its own input): the probe checks these on a field of their own, since exact they cost the square of the lattice at every place. */
+/**
+ * The field with its balls and gullies left out (each its own input):
+ * the probe checks these on a field of their own, since exact they cost the square of the lattice at every place.
+ */
 export function withoutBalls(n: Node): Node {
   const kids = n.kids.map(withoutBalls);
   if (n.kind === 'gullies' || n.kind === 'erode' || n.kind === 'dilate' || n.kind === 'trench') return kids[0] as Node;
@@ -944,13 +1025,17 @@ export function withoutBalls(n: Node): Node {
 }
 
 /**
- * What a pass found at each place, remembered by the pass's value hash (a pass reads many neighbours, and the neighbours' neighbours lie on
- * one lattice, so a place's neighbours are mostly found already). A field's value hash says everything it reads, so the memory lasts across
- * fields: dragging a pin leaves the passes under it as they were and nothing under it is read again; the pins' places share one lattice.
+ * What a pass found at each place, remembered by the pass's value hash (a pass reads many neighbours,
+ * and the neighbours' neighbours lie on
+ * one lattice, so a place's neighbours are mostly found already). A field's value hash says everything it reads,
+ * so the memory lasts across
+ * fields: dragging a pin leaves the passes under it as they were and nothing under it is read again;
+ * the pins' places share one lattice.
  */
 const passMemo = new Map<string, Map<string, number>>();
 let passMemoSize = 0;
-const PASS_MEMO_MAX = 3_000_000; // places remembered over all passes (about 150 MB at most); past it the memory is started again
+// places remembered over all passes (about 150 MB at most); past it the memory is started again
+const PASS_MEMO_MAX = 3_000_000;
 
 /** The CPU body: the whole field, every band, at a place. */
 export function evalField(n: Node, place: readonly [number, number]): number {
@@ -981,9 +1066,15 @@ export function evalField(n: Node, place: readonly [number, number]): number {
 export interface Pass {
   readonly id: number;
   readonly node: Node;
-  /** the GLSL of this pass alone (its child's functions and `float B<id>(vec2 p, float s)`, the blur at a place); the passes it reads come before it */
+  /**
+   * the GLSL of this pass alone (its child's functions and `float B<id>(vec2 p, float s)`, the blur at a place);
+   * the passes it reads come before it
+   */
   readonly glsl: string;
-  /** a pass over a course's samples, not over the grid: it bakes `course` texels (one a sample) into `uLevel<id>`, the ground's running minimum down the course */
+  /**
+   * a pass over a course's samples, not over the grid: it bakes `course` texels (one a sample) into `uLevel<id>`,
+   * the ground's running minimum down the course
+   */
   readonly course?: number;
 }
 export interface Lowered {
@@ -991,7 +1082,9 @@ export interface Lowered {
   readonly value: string;
   /** every constant, in the order the GLSL reads them (K(i)): they go to a texture, never a capped array */
   readonly constants: Float32Array;
-  /** `float F_store(vec2 p, float s)` and `float F_tail(vec2 p, float s, float f, inout float rough)`; needs K(), band() */
+  /**
+   * `float F_store(vec2 p, float s)` and `float F_tail(vec2 p, float s, float f, inout float rough)`; needs K(), band()
+   */
   readonly glsl: string;
   /** the passes the store reads, in the order to bake them: each bakes to a texture `uPass<id>` over the grid */
   readonly passes: readonly Pass[];
@@ -1023,7 +1116,10 @@ const TERMS: Partial<Record<Kind, string>> = {
   flat: 'K(o)',
 };
 
-/** The GLSL of each pass native: `float B<i>(vec2 p, float s)`, the pass at a place for a store texel s; Q<i> is its input; b the index of its constants */
+/**
+ * The GLSL of each pass native: `float B<i>(vec2 p, float s)`, the pass at a place for a store texel s;
+ * Q<i> is its input; b the index of its constants
+ */
 const PASS_BODY: Record<'blur' | 'gullies' | 'erode' | 'dilate', (i: number, b: number) => string> = {
   blur: (i, b) => `float B${i}(vec2 p, float s) {
   float sum = 0.0;
@@ -1045,7 +1141,8 @@ float B${i}(vec2 xz, float s) {
   const float U0 = ${GU_U0.toFixed(1)}; const float R0g = ${GU_R0.toFixed(1)}; const float e = ${GU_TAP.toFixed(1)};
   float scale = K(${b}); int oct = int(K(${b + 1})); float gain = K(${b + 2}); float depth = K(${b + 3});
   float sharp = K(${b + 4}); float br = K(${b + 5}); float slopeDeg = K(${b + 6}); int seed = int(K(${b + 7}));
-  vec2 g = vec2(Q${i}(xz + vec2(e, 0.0), s) - Q${i}(xz - vec2(e, 0.0), s), Q${i}(xz + vec2(0.0, e), s) - Q${i}(xz - vec2(0.0, e), s)) / (2.0 * e) * (R0g / U0);
+  vec2 g = vec2(Q${i}(xz + vec2(e, 0.0), s) - Q${i}(xz - vec2(e, 0.0), s),
+    Q${i}(xz + vec2(0.0, e), s) - Q${i}(xz - vec2(0.0, e), s)) / (2.0 * e) * (R0g / U0);
   float h = Q${i}(xz, s) / U0;
   float angle = radians(slopeDeg);
   float acc = 0.0; float a = depth / U0; float f = 1.0 / scale;
@@ -1069,8 +1166,10 @@ float B${i}(vec2 xz, float s) {
       ivec2 c = bb + ivec2(k, j);
       vec2 d = q0 - (vec2(c) + gh${i}(c, seed, i));
       float w = max(exp(-2.5 * dot(d, d)) - 0.01, 0.0); float x = dot(d, perp); float ph = 6.283185307 * x;
-      float cs = cos(ph); float sn = sin(ph); float tr = 1.0 - 4.0 * abs(fract(x + 0.5) - 0.5); float dtr = -4.0 * sign(fract(x + 0.5) - 0.5);
-      sv += w * mix(cs, tr, sharp); sdv += w * mix(-sn * 6.283185307, dtr, sharp) * f * R0g; sw += w; sc += w * cs; ss += w * sn;
+      float cs = cos(ph); float sn = sin(ph); float tr = 1.0 - 4.0 * abs(fract(x + 0.5) - 0.5);
+        float dtr = -4.0 * sign(fract(x + 0.5) - 0.5);
+      sv += w * mix(cs, tr, sharp); sdv += w * mix(-sn * 6.283185307, dtr, sharp) * f * R0g; sw += w; sc += w * cs;
+        ss += w * sn;
     }
     sw = max(sw, 1e-6);
     float nrm = 1.0 / mix(1.0, max(length(vec2(sc, ss)) / sw, 0.3), 0.6);
@@ -1098,13 +1197,17 @@ function ball_glsl(i: number, b: number, up: boolean): string {
 }
 
 /**
- * Lower a field to GLSL. `inline` (the probe) draws a pass as the exact computation at the place, with no store behind it.
- * The additive rule (design): a banded native reached from the output through `add` only is split into store and tail; under
- * anything nonlinear (blur, shore) a banded native is baked whole at the store's texel and its finer bands go to roughness.
+ * Lower a field to GLSL. `inline` (the probe) draws a pass as the exact computation at the place,
+ * with no store behind it.
+ * The additive rule (design): a banded native reached from the output through `add` only is split into store and tail;
+ * under
+ * anything nonlinear (blur, shore) a banded native is baked whole at the store's texel and its finer bands go to
+ * roughness.
  */
 export function lower(root: Node, inline = false, own: { name?: string; id0?: number; k0?: number } = {}): Lowered {
   const name = own.name ?? 'F';
-  const K0 = own.k0 ?? 0; // where this field's constants begin in the one constants texture (another field's come before)
+  // where this field's constants begin in the one constants texture (another field's come before)
+  const K0 = own.k0 ?? 0;
   const constants: number[] = [];
   const defs: string[] = [];
   const passes: Pass[] = [];
@@ -1128,7 +1231,8 @@ export function lower(root: Node, inline = false, own: { name?: string; id0?: nu
       defs.push(PASS_BODY[n.kind as 'blur' | 'gullies' | 'erode' | 'dilate'](i, b));
       if (inline) defs.push(`float PL${i}(vec2 p, float s) { return B${i}(p, s); }`);
       else {
-        // inside the grid the pass's store; past its edge the store's last row (only the cheap, additive bands may be evaluated directly out there)
+        // inside the grid the pass's store; past its edge the store's last row (only the cheap,
+        // additive bands may be evaluated directly out there)
         passes.push({ id: i, node: n, glsl: defs.slice(from).join('\n') });
         defs.push(`uniform highp sampler2D uPass${i};
 float PL${i}(vec2 p, float s) {
@@ -1223,7 +1327,8 @@ float PL${i}(vec2 p, float s) {
       constants.push((n.k.length - SHORE_HEAD) / 2, ...n.k);
       defs.push(`float S${i}(vec2 p, float s) {
   float h = ${kid.store};
-  float level = K(${b + 1}); float bank = K(${b + 2}); float beach = K(${b + 3}); float lip = K(${b + 4}); float depth = K(${b + 5});
+  float level = K(${b + 1}); float bank = K(${b + 2}); float beach = K(${b + 3}); float lip = K(${b + 4});
+    float depth = K(${b + 5});
   int n = int(K(${b})); bool closed = K(${b + 6}) > 0.5;
   float best = 1e30; float side = 1.0;
   for (int j = 0; j < n; j++) {
@@ -1249,7 +1354,8 @@ float PL${i}(vec2 p, float s) {
       const at = (j: string, c: number) => `K(${b + TRENCH_HEAD + c} + ${TRENCH_STRIDE} * ${j})`;
       defs.push(`float Q${i}(vec2 p, float s) { return ${kid.store}; }`);
       if (lowest) {
-        // the ground's running minimum down the course: a value along the course, read from a texture of its own (or, for the probe, found exactly)
+        // the ground's running minimum down the course: a value along the course, read from a texture of its own (or,
+        // for the probe, found exactly)
         defs.push(`float LVX${i}(int idx) {
   float m = 1e30;
   for (int q = 0; q <= idx; q++) m = min(m, Q${i}(vec2(${at('q', 0)}, ${at('q', 1)}), 0.001));
@@ -1259,7 +1365,8 @@ float PL${i}(vec2 p, float s) {
         else {
           passes.push({ id: i, node: n, glsl: defs.slice(from).join('\n'), course: count });
           defs.push(
-            `uniform highp sampler2D uLevel${i};\nfloat LV${i}(int j) { return texelFetch(uLevel${i}, ivec2(j, 0), 0).r; }`,
+            `uniform highp sampler2D uLevel${i};\nfloat LV${i}(int j) { return texelFetch(uLevel${i}, ivec2(j, 0), ` +
+              '0).r; }',
           );
         }
       } else defs.push(`float LV${i}(int j) { return ${at('j', 5)}; }`);
@@ -1289,10 +1396,15 @@ float TH${i}(vec2 p, float s) {
 }
 float TW${i}(vec2 p, float s) {
   float lv, hw, dp, valley, e; T${i}(p, s, lv, hw, dp, valley, e);
-  return e < valley ? lv - max(e - hw, 0.0) : -1e5;   // the level, falling by a metre a metre past the bed's edge, so the store is smooth and the water's edge is the ground's
+  // the level, falling by a metre a metre past the bed's edge, so the store is smooth and the water's edge is the
+  // ground's
+  return e < valley ? lv - max(e - hw, 0.0) : -1e5;
 }`);
-      // the river's current, in world x, z (m/s): the segment's direction, head to mouth, at the speed continuity gives, v = discharge / A with A = (2/3) width depth (the round bed), the discharge
-      // Manning's at the head and gathered as the bed widens; across the bed 1 - (e/hw)^2. Past the last place the current carries on as a plane jet (the plume): v sqrt(b0/b) exp(-(e/b)^2), b = b0 + 0.2 s
+      // the river's current, in world x, z (m/s): the segment's direction, head to mouth,
+      // at the speed continuity gives, v = discharge / A with A = (2/3) width depth (the round bed), the discharge
+      // Manning's at the head and gathered as the bed widens; across the bed 1 - (e/hw)^2.
+      // Past the last place the current carries on as a plane jet (the plume):
+      // v sqrt(b0/b) exp(-(e/b)^2), b = b0 + 0.2 s
       defs.push(`vec2 TF${i}(vec2 p, float s) {
   int n = int(K(${b + 1}));
   float best = 1e30; int seg = 0; float tt = 0.0, raw = 0.0;
@@ -1367,7 +1479,8 @@ void N${i}(vec2 p, float s, float f, int mode, inout float rough, inout float su
   else if (mode == 1) {
     lo = max(0, int(floor(log2(scale / (3.0 * s)))) + 1);
     hi = min(oct - 1, int(ceil(log2(scale / f))));
-    // what is dropped past the finest band kept: the geometric sum of the bands left out, so the roughness is continuous as hi steps
+    // what is dropped past the finest band kept: the geometric sum of the bands left out,
+    // so the roughness is continuous as hi steps
     if (hi + 1 < oct) rough += 2.0 * amp * exp2(-float(hi + 1)) * (1.0 - exp2(-float(oct - hi - 1)));
   }
   for (int k = lo; k <= hi; k++) {
@@ -1382,8 +1495,10 @@ void N${i}(vec2 p, float s, float f, int mode, inout float rough, inout float su
 }
 float N${i}_store(vec2 p, float s) { float sum = 0.0; float r = 0.0; N${i}(p, s, 1.0, 0, r, sum); return sum; }
 float N${i}_whole(vec2 p, float s) { float sum = 0.0; float r = 0.0; N${i}(p, s, 1.0, 2, r, sum); return sum; }
-float N${i}_rough(float s, inout float rough) { float sum = 0.0; vec2 p = vec2(0.0); N${i}(p, s, 1.0, 3, rough, sum); return 0.0; }
-float N${i}_tail(vec2 p, float s, float f, inout float rough) { float sum = 0.0; N${i}(p, s, f, 1, rough, sum); return sum; }`);
+float N${i}_rough(float s, inout float rough) {
+  float sum = 0.0; vec2 p = vec2(0.0); N${i}(p, s, 1.0, 3, rough, sum); return 0.0; }
+float N${i}_tail(vec2 p, float s, float f, inout float rough) {
+  float sum = 0.0; N${i}(p, s, f, 1, rough, sum); return sum; }`);
     if (whole) return { store: `N${i}_whole(p, s)`, tail: `N${i}_rough(s, rough)` };
     return { store: `N${i}_store(p, s)`, tail: `N${i}_tail(p, s, f, rough)` };
   };

@@ -1,8 +1,15 @@
-// The seam check on Landfall: where the picture changes how it is drawn (a hand-off) both sides must look the same there. For each hand-off distance it shoots the view, takes a narrow band of ground just
-// inside and just outside the distance (the ground rows at d*(1-w) .. d and d .. d*(1+w) along the canvas's middle column, 300 px wide, at least 6 px high) and prints each band's mean OKLab L/a/b, contrast (std of L)
-// and detail (mean |gradient of L| per pixel), and the outside minus the inside. A line that moves with zoom is a threshold on the pixel's footprint: --sweep shoots the same place at several fovs.
-//   node scripts/landfall-seams.ts --out /abs/prefix [--view "Rolling grass hills"] [--pitch 2] [--fov 60 | --sweep 60,30,15,8,5] [--dist 12,30,75,150] [--w 0.08] [--size 1086x1448] [--hold 3.0] [--wait 3000]
-// writes prefix-fov<N>.png per fov and prints a table (and prefix.json). Noise: compare with the same table at a distance with no hand-off (e.g. add 400 to --dist). Build first (npm run build).
+// The seam check on Landfall: where the picture changes how it is drawn (a hand-off)
+// both sides must look the same there. For each hand-off distance it shoots the view,
+// takes a narrow band of ground just
+// inside and just outside the distance (the ground rows at d*(1-w) .. d and d ..
+// d*(1+w) along the canvas's middle column, 300 px wide, at least 6 px high) and prints each band's mean OKLab L/a/b,
+// contrast (std of L)
+// and detail (mean |gradient of L| per pixel), and the outside minus the inside.
+// A line that moves with zoom is a threshold on the pixel's footprint: --sweep shoots the same place at several fovs.
+//   node scripts/landfall-seams.ts --out /abs/prefix [--view "Rolling grass hills"] [--pitch 2] [--fov 60 | --sweep
+//   60,30,15,8,5] [--dist 12,30,75,150] [--w 0.08] [--size 1086x1448] [--hold 3.0] [--wait 3000]
+// writes prefix-fov<N>.png per fov and prints a table (and prefix.json). Noise:
+// compare with the same table at a distance with no hand-off (e.g. add 400 to --dist). Build first (npm run build).
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -98,7 +105,10 @@ for (const fov of fovs) {
   const png = `${out}-fov${fov}.png`;
   const result = join(tmp, `rows-${fov}.json`);
   const all = dists.flatMap((d) => [d * (1 - w), d, d * (1 + w)]);
-  const js = `window.__landfall.cameraTo(window.__world().view.yaw, ${pitch}, ${fov}); ${hold ? `window.__landfall.hold(${hold});` : ''} await new Promise(r => setTimeout(r, 1500)); return window.__landfall.groundRows(${Math.floor(W / 2)}, ${JSON.stringify(all)});`;
+  const js =
+    `window.__landfall.cameraTo(window.__world().view.yaw, ${pitch}, ${fov}); ` +
+    `${hold ? `window.__landfall.hold(${hold});` : ''} await new Promise(r => setTimeout(r, 1500)); return ` +
+    `window.__landfall.groundRows(${Math.floor(W / 2)}, ${JSON.stringify(all)});`;
   const r = spawnSync(
     'npm',
     [
@@ -156,7 +166,9 @@ for (const fov of fovs) {
     };
     table.push({ fov, dist: d, y: yD, inside: in2, outside: out2, diff });
     process.stdout.write(
-      `fov ${String(fov).padStart(3)}  d ${String(d).padStart(5)} m  y ${String(yD).padStart(4)}  dL${f3(diff.L)} da${f3(diff.a)} db${f3(diff.b)}  dContrast${f3(diff.contrast)}  dDetail${f3(diff.detail)}   (inside L${f3(in2.L)} contrast${f3(in2.contrast)} detail${f3(in2.detail)})\n`,
+      `fov ${String(fov).padStart(3)}  d ${String(d).padStart(5)} m  y ${String(yD).padStart(4)}  dL${f3(diff.L)} ` +
+        `da${f3(diff.a)} db${f3(diff.b)}  dContrast${f3(diff.contrast)}  dDetail${f3(diff.detail)}   (inside ` +
+        `L${f3(in2.L)} contrast${f3(in2.contrast)} detail${f3(in2.detail)})\n`,
     );
   });
 }

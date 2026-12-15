@@ -1,7 +1,11 @@
-// The trail: what the page was doing, kept in localStorage as it goes, so a visit that hangs for good (the whole tab frozen: no drawer, no
-// report; Shawn, 2026-12-14 and 2026-12-15, desktop and phone) says on the next load where it stopped. A frozen page can report nothing itself,
-// so each step is written before it runs. A visit ends cleanly when the page is hidden (closed, switched away from, put in the background):
-// only a live page can run that handler, so a trail found open on the next load means the page stopped while it was being looked at
+// The trail: what the page was doing, kept in localStorage as it goes,
+// so a visit that hangs for good (the whole tab frozen: no drawer, no
+// report; Shawn, 2026-12-14 and 2026-12-15, desktop and phone) says on the next load where it stopped.
+// A frozen page can report nothing itself,
+// so each step is written before it runs. A visit ends cleanly when the page is hidden (closed, switched away from,
+// put in the background):
+// only a live page can run that handler, so a trail found open on the next load means the page stopped while it was
+// being looked at
 // (a hang, or the browser killing the tab, for example out of memory).
 import { note } from './log.ts';
 import { notice } from './ui/notice.ts';
@@ -30,7 +34,8 @@ function write(): void {
   } catch (e) {
     broken = true;
     note(
-      `the trail (what the page was doing, kept so a hang can be read on the next load) is off: localStorage refused it: ${String(e)}`,
+      'the trail (what the page was doing, kept so a hang can be read on the next load) is off: localStorage ' +
+        `refused it: ${String(e)}`,
     );
   }
 }
@@ -48,7 +53,10 @@ export function startTrail(build: string): void {
     const secs = (Date.parse(before.stepAt) - Date.parse(before.opened)) / 1000;
     notice(
       'error',
-      `The last visit stopped while open (a hang, or the browser killed the tab). Its last step was "${before.step}", begun ${before.stepAt} (${secs.toFixed(0)} s after it opened, frame ${before.frame}); the frames before it took ${before.gaps.map((g) => g.toFixed(0)).join(', ')} ms; ${before.view}; build ${before.build}. Copy the report to send it.`,
+      'The last visit stopped while open (a hang, or the browser killed the tab). Its last step was ' +
+        `"${before.step}", begun ${before.stepAt} (${secs.toFixed(0)} s after it opened, frame ${before.frame}); ` +
+        `the frames before it took ${before.gaps.map((g) => g.toFixed(0)).join(', ')} ms; ${before.view}; build ` +
+        `${before.build}. Copy the report to send it.`,
     );
   }
   const now = new Date().toISOString();

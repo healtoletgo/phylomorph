@@ -1,7 +1,11 @@
-// One-time bake of the water lab's scale figure: the default body (MakeHuman's, CC0, as body.ts says) standing at rest, from docs/phylomorph/body.bin,
-// simplified by vertex clustering to a few thousand triangles, scaled to 1.75 m with the feet at z = 0 and the face toward +y (z up), and written to
-// src/phylomorph/water/person.bin. Run by hand when the figure should change (`node scripts/water-person.ts`); the output is committed and the page never loads body.bin.
-// person.bin: 'PRSN', u32 vertex count, u32 index count, u32 0; then f32 positions (3 each), f32 normals (3 each), u16 indices.
+// One-time bake of the water lab's scale figure: the default body (MakeHuman's, CC0, as body.ts says) standing at rest,
+// from docs/phylomorph/body.bin,
+// simplified by vertex clustering to a few thousand triangles, scaled to 1.75 m with the feet at z = 0 and the face
+// toward +y (z up), and written to
+// src/phylomorph/water/person.bin. Run by hand when the figure should change (`node scripts/water-person.ts`);
+// the output is committed and the page never loads body.bin.
+// person.bin: 'PRSN', u32 vertex count, u32 index count, u32 0; then f32 positions (3 each), f32 normals (3 each),
+// u16 indices.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fk, poseOf, readBody, skinned } from '../src/phylomorph/body.ts';
 
@@ -81,7 +85,8 @@ for (let t = 0; t < T.length; t += 3) {
   seen.add(k);
   idx.push(a, b, c);
 }
-// area-weighted normals; the winding flips with the mirrored X, so test it against the outward direction from the body's axis
+// area-weighted normals; the winding flips with the mirrored X, so test it against the outward direction from the
+// body's axis
 const nor = new Float32Array(m * 3);
 for (let t = 0; t < idx.length; t += 3) {
   const [a, b, c] = [idx[t] as number, idx[t + 1] as number, idx[t + 2] as number];

@@ -1,9 +1,18 @@
-// Vendored from Terrain's sky.ts (Terrain's sky, ported unchanged so Landfall owns its sky; since 2026-12-15 the only copy: Terrain's pages import it).
-// The sky: the library's renderer (sky/renderer.ts, ours to change) drawing into our own WebGL2 context, as the first pass of a frame.
-// It draws into an offscreen target at scale k of the canvas (the frame's own camera and clock), and one pass lays that behind the land (linear upsample).
-// One small cube (CUBE_PX a face, mipped) is redrawn by the library from the sky's state (skystate.ts), all six faces, only when the state has moved (its dirty flag); a second cube is drawn of the same sky without its clouds (the air's colour: smooth round the horizon, never a cloud's shape); a float texture (sky, ground, horizon light, the clear horizon's light, then the clear air's colour at AIR_N bearings; linear) is made from their mips on the GPU then. The land reads those, and the cube by bearing (haze, reflection).
-// State: the sky leaves its program, buffers and flags set; `draw` sets ours it needs before (no VAO, depth/blend/cull/scissor off) and
-// restores the few things it changes that other passes read without setting (UNPACK_ALIGNMENT at construction); every later pass of ours sets its own state in full.
+// Vendored from Terrain's sky.ts (Terrain's sky, ported unchanged so Landfall owns its sky;
+// since 2026-12-15 the only copy: Terrain's pages import it).
+// The sky: the library's renderer (sky/renderer.ts, ours to change) drawing into our own WebGL2 context,
+// as the first pass of a frame.
+// It draws into an offscreen target at scale k of the canvas (the frame's own camera and clock),
+// and one pass lays that behind the land (linear upsample).
+// One small cube (CUBE_PX a face, mipped) is redrawn by the library from the sky's state (skystate.ts), all six faces,
+// only when the state has moved (its dirty flag); a second cube is drawn of the same sky without its clouds (the air's
+// colour: smooth round the horizon, never a cloud's shape); a float texture (sky, ground, horizon light,
+// the clear horizon's light, then the clear air's colour at AIR_N bearings;
+// linear) is made from their mips on the GPU then. The land reads those, and the cube by bearing (haze, reflection).
+// State: the sky leaves its program, buffers and flags set; `draw` sets ours it needs before (no VAO,
+// depth/blend/cull/scissor off) and
+// restores the few things it changes that other passes read without setting (UNPACK_ALIGNMENT at construction);
+// every later pass of ours sets its own state in full.
 import { locations, made, program } from './gl.ts';
 import { R_EARTH } from './math.ts';
 import { createMoon } from './moon.ts';
@@ -15,9 +24,15 @@ import { createSkyState, type SkyConfig, type SkyState } from './skystate.ts';
 import { createStars } from './stars.ts';
 
 const CUBE_PX = 128;
-/** the air's colour round the horizon: this many bearings in the ambient texture after its four colours (haze.glsl reads them back and mixes neighbours) */
-export /** the checks' hook (main.ts): a page begun with window.__pin set draws at a fixed clock; it redraws the cube whole, so its frames repeat exactly */
-const PINNED = typeof (globalThis as Record<string, unknown>)['__pin'] === 'number';
+/**
+ * the air's colour round the horizon: this many bearings in the ambient texture after its four colours (haze.glsl reads
+ * them back and mixes neighbours)
+ */
+/**
+ * the checks' hook (main.ts): a page begun with window.__pin set draws at a fixed clock; it redraws the cube whole,
+ * so its frames repeat exactly
+ */
+export const PINNED = typeof (globalThis as Record<string, unknown>)['__pin'] === 'number';
 const AIR_N = 32;
 const AMB_W = 4 + AIR_N;
 
@@ -25,11 +40,14 @@ const CLOUD_CLOCK_WRAP = 4096;
 
 const TRI = `#version 300 es
 uniform float uFlip; out vec2 v;
-void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); v = vec2(p.x, mix(p.y, 1.0 - p.y, uFlip)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
+void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+  v = vec2(p.x, mix(p.y, 1.0 - p.y, uFlip)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
 const BLIT = `#version 300 es
 precision highp float; uniform sampler2D uT; in vec2 v; out vec4 o;
 void main() { o = vec4(texture(uT, v).rgb, 1.0); }`;
-// sky, ground, horizon light (linear) from the cube's coarse mips, as the first terrain page's probe measured them: the sky is the whole upper hemisphere's average (equal-area taps, so the sunset glow counts, not the zenith alone), the ground the lower's, the horizon the band 0 to 15 degrees up
+// sky, ground, horizon light (linear) from the cube's coarse mips, as the first terrain page's probe measured them:
+// the sky is the whole upper hemisphere's average (equal-area taps, so the sunset glow counts, not the zenith alone),
+// the ground the lower's, the horizon the band 0 to 15 degrees up
 const AMB = `#version 300 es
 precision highp float; uniform samplerCube uC, uK; out vec4 o;
 vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
@@ -45,23 +63,31 @@ void main() {
     o = vec4(c / 48.0, 1.0);
   } else if (i == 2) {
     for (int j = 0; j < 3; j++) for (int k = 0; k < 8; k++) {
-      float e = (float(j) + 0.5) * 0.0872665, a = (float(k) + 0.5 * float(j & 1)) * 0.7853982; // 2.5, 7.5, 12.5 degrees up
+      // 2.5, 7.5, 12.5 degrees up
+      float e = (float(j) + 0.5) * 0.0872665, a = (float(k) + 0.5 * float(j & 1)) * 0.7853982;
       c += lin(textureLod(uC, vec3(cos(e) * cos(a), sin(e), cos(e) * sin(a)), 4.0).rgb);
     }
     o = vec4(c / 24.0, 1.0);
-  } else if (i == 3) { // the same band of the sky without its clouds: what the cloud cover does to the horizon's light is the ratio of the two
+  // the same band of the sky without its clouds: what the cloud cover does to the horizon's light is the ratio of the
+  // two
+  } else if (i == 3) {
     for (int j = 0; j < 3; j++) for (int k = 0; k < 8; k++) {
       float e = (float(j) + 0.5) * 0.0872665, a = (float(k) + 0.5 * float(j & 1)) * 0.7853982;
       c += lin(textureLod(uK, vec3(cos(e) * cos(a), sin(e), cos(e) * sin(a)), 4.0).rgb);
     }
     o = vec4(c / 24.0, 1.0);
-  } else { // the air: the clear sky's colour 2 degrees up round the horizon, AIR_N bearings from the cube's +X turning to +Z (the shader's hazeAt reads it back)
+  // the air: the clear sky's colour 2 degrees up round the horizon,
+  // AIR_N bearings from the cube's +X turning to +Z (the shader's hazeAt reads it back)
+  } else {
     float a = (float(i - 4) + 0.5) * 6.2831853 / float(AIR_N), e = 0.035;
     o = vec4(lin(textureLod(uK, vec3(cos(e) * cos(a), sin(e), cos(e) * sin(a)), 2.0).rgb), 1.0);
   }
 }`.replaceAll('AIR_N', String(AIR_N));
 
-/** the sky as it would be without a cloud, rain or snow: the air's colour is of the sky's light alone (its other parts, the sun, the haze and the time, stay) */
+/**
+ * the sky as it would be without a cloud, rain or snow: the air's colour is of the sky's light alone (its other parts,
+ * the sun, the haze and the time, stay)
+ */
 const clearOf = (s: SkyState): SkyState => ({
   ...s,
   cloudCover: 0,
@@ -74,7 +100,9 @@ const clearOf = (s: SkyState): SkyState => ({
   icePlates: 0,
 });
 
-// biome-ignore lint/complexity/noExcessiveLinesPerFunction: vendored from Terrain's sky; to be split when the sky is worked on
+// vendored from Terrain's sky;
+// to be split when the sky is worked on
+// biome-ignore lint/complexity/noExcessiveLinesPerFunction: the reason is in the comment above
 export function createSky(
   gl: WebGL2RenderingContext,
   canvas: HTMLCanvasElement,
@@ -98,7 +126,8 @@ export function createSky(
   const stars = createStars(gl, onStars, part);
   const moon = createMoon(gl, onStars); // its map arriving asks for a frame as a catalogue does
   const moonLight = [0, 1, 0, 0];
-  const starCam = [0, 0, 1, 1]; // yaw, pitch, fov, aspect of the last frame's sky target: the water projects the reflected ray with it
+  // yaw, pitch, fov, aspect of the last frame's sky target: the water projects the reflected ray with it
+  const starCam = [0, 0, 1, 1];
   let travelled = 0; // the journey, degrees round the loop: where the stars are seen from
   let clock = 0; // the frame's own seconds, as draw is given them
   const blit = program(gl, TRI, BLIT, 'sky blit');
@@ -121,7 +150,8 @@ export function createSky(
     return { tex: tex as WebGLTexture, fbo: fbo as WebGLFramebuffer, w, h };
   };
   let target = target2d(1, 1);
-  const face = target2d(CUBE_PX, CUBE_PX); // a face is drawn here, then flipped into the cube (the cube's rows run from the top)
+  // a face is drawn here, then flipped into the cube (the cube's rows run from the top)
+  const face = target2d(CUBE_PX, CUBE_PX);
 
   const makeCube = () => {
     const t = made(gl.createTexture(), 'texture');
@@ -133,11 +163,13 @@ export function createSky(
     gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     return t;
   };
-  // the cube the land reads, and the same sky without its clouds; a redraw is made in the other pair, a face at a time, and the pairs swap when it is whole
+  // the cube the land reads, and the same sky without its clouds; a redraw is made in the other pair, a face at a time,
+  // and the pairs swap when it is whole
   let live = { cube: makeCube(), clear: makeCube() };
   let back = { cube: makeCube(), clear: makeCube() };
   const cubeFbo = made(gl.createFramebuffer(), 'framebuffer');
-  const ambient = made(gl.createTexture(), 'texture'); // AMB_W x 1 (linear): sky, ground, horizon, the clear horizon, then the clear air round the horizon
+  // AMB_W x 1 (linear): sky, ground, horizon, the clear horizon, then the clear air round the horizon
+  const ambient = made(gl.createTexture(), 'texture');
   gl.bindTexture(gl.TEXTURE_2D, ambient);
   gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, AMB_W, 1);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
@@ -173,7 +205,11 @@ export function createSky(
     r.render(w, h, at % CLOUD_CLOCK_WRAP, from, cam, drift.wind, drift.evolution, into, probe);
   };
 
-  /** a redraw of the cube in progress: the sky as it was when it began (so a redraw is the same however it is spread), and the steps done: a face of the cloudy cube (0 to 5), of the clear one (6 to 11), then the mips and the ambient light (12) */
+  /**
+   * a redraw of the cube in progress: the sky as it was when it began (so a redraw is the same however it is spread),
+   * and the steps done: a face of the cloudy cube (0 to 5), of the clear one (6 to 11),
+   * then the mips and the ambient light (12)
+   */
   let job: {
     from: SkyState;
     clear: SkyState;
@@ -222,7 +258,11 @@ export function createSky(
     if (st.cubeAt.length > 64) st.cubeAt.shift();
   };
 
-  /** the cube from the state: when the state has moved a redraw begins, and each call does one step of it (a face), so no frame pays for all six faces twice; the first redraw, and `whole`, do every step at once. True if a step was done */
+  /**
+   * the cube from the state: when the state has moved a redraw begins, and each call does one step of it (a face),
+   * so no frame pays for all six faces twice; the first redraw, and `whole`, do every step at once.
+   * True if a step was done
+   */
   const cubeFrom = (whole = false): boolean => {
     const ready: boolean = r.ready;
     if (!ready) return false;
@@ -262,8 +302,14 @@ export function createSky(
     },
     /** the sky's value-noise lattice (the water's Milky Way reads it) */
     noise: r.noise,
-    /** the stars as drawn in the last frame, in the sky target's pixels, and the camera they were drawn for (yaw, pitch, fov, aspect): the water reads both */
-    /** something the sky draws with is still arriving (a program compiling, a star catalogue loading): a picture taken now would differ from one a moment later */
+    /**
+     * the stars as drawn in the last frame, in the sky target's pixels, and the camera they were drawn for (yaw, pitch,
+     * fov, aspect): the water reads both
+     */
+    /**
+     * something the sky draws with is still arriving (a program compiling, a star catalogue loading):
+     * a picture taken now would differ from one a moment later
+     */
     get pending(): boolean {
       return r.pending || stars.pending || moon.pending;
     },
@@ -277,7 +323,10 @@ export function createSky(
     get starCam(): number[] {
       return starCam;
     },
-    /** the moon as the sea mirrors it: its direction (x east, y up, z north) and how much of its light there is (the lit fraction of its disc, none below the horizon, less the eclipse) */
+    /**
+     * the moon as the sea mirrors it: its direction (x east, y up, z north)
+     * and how much of its light there is (the lit fraction of its disc, none below the horizon, less the eclipse)
+     */
     get moonLight(): number[] {
       const s = state.current;
       const rad = Math.PI / 180;
@@ -293,7 +342,10 @@ export function createSky(
       moonLight[3] = lit * up * (1 - Math.min(1, Math.max(0, s.moonEclipse)));
       return moonLight;
     },
-    /** the clouds' shadow map for this frame's eye (made again if the clouds, sun or eye moved enough), its layers' numbers into `out`, bound for the land, water and blades (sky/shadow.ts) */
+    /**
+     * the clouds' shadow map for this frame's eye (made again if the clouds, sun or eye moved enough),
+     * its layers' numbers into `out`, bound for the land, water and blades (sky/shadow.ts)
+     */
     shadow(eye: [number, number, number], above: number, out: number[]) {
       shadow.update(state.current, state.drift.wind, state.drift.evolution, eye, above, out);
     },
@@ -332,7 +384,13 @@ export function createSky(
     set scale(k: number) {
       scale = k;
     },
-    /** `show` false: only the sky's light is made (the cube) and the stars the water reads; nothing is drawn to the canvas. Draws the sky (at the frame's time `t`, seconds) at its scale into its target (the eye's view, degrees; the horizon is lowered to the true one at height `eyeAbove`), then the target behind everything into the default framebuffer, the whole of it */
+    /**
+     * `show` false: only the sky's light is made (the cube) and the stars the water reads;
+     * nothing is drawn to the canvas. Draws the sky (at the frame's time `t`,
+     * seconds) at its scale into its target (the eye's view, degrees;
+     * the horizon is lowered to the true one at height `eyeAbove`), then the target behind everything into the default
+     * framebuffer, the whole of it
+     */
     draw(view: { yaw: number; pitch: number; fov: number }, eyeAbove: number, t = clock, show = true) {
       state.step(Math.min(0.1, Math.max(0, t - clock))); // the clouds drift by the frame's clock
       clock = t;
@@ -361,7 +419,8 @@ export function createSky(
       starCam[2] = cam.fov;
       starCam[3] = w / h;
       const ce = state.current.celestial;
-      if (night) part('sky.reflect', () => stars.draw(cam, w, h, state.current.horizon, ce.bortle, travelled)); // the sea's reflection reads this one (blurred)
+      // the sea's reflection reads this one (blurred)
+      if (night) part('sky.reflect', () => stars.draw(cam, w, h, state.current.horizon, ce.bortle, travelled));
       if (!show) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.depthMask(true);

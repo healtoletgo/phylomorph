@@ -1,10 +1,15 @@
-// The scene's parts, as the Forms pane lists them: the evaluated tree (objects with parts), each with what its text writes on it. The tree and the values are the
-// evaluator's (form/eval.ts); the kind and the written lines are read from the scene's parse, since an object remembers its layers and not their names.
+// The scene's parts, as the Forms pane lists them: the evaluated tree (objects with parts),
+// each with what its text writes on it. The tree and the values are the
+// evaluator's (form/eval.ts); the kind and the written lines are read from the scene's parse,
+// since an object remembers its layers and not their names.
 import type { Body, Decl, Expr, Interval } from './form/ast.ts';
 import { type Obj, objParts, read } from './form/eval.ts';
 import { parse } from './form/parse.ts';
 
-/** a written point: a move handle on a part whose `where` is written, a knot on each written point of a course. `x` east, `z` south (the world's), `span` the literal in the text */
+/**
+ * a written point: a move handle on a part whose `where` is written, a knot on each written point of a course.
+ * `x` east, `z` south (the world's), `span` the literal in the text
+ */
 export interface Handle {
   kind: 'move' | 'knot';
   x: number;
@@ -48,7 +53,10 @@ function pointOf(e: Expr, kind: Handle['kind']): Handle | null {
     elevation: e.elevation,
   };
 }
-/** the handles a body writes on its own part: its `where`, and the points of its `course([...])` (each a place, or a record that writes a `where`) */
+/**
+ * the handles a body writes on its own part: its `where`, and the points of its `course([...])` (each a place,
+ * or a record that writes a `where`)
+ */
 function handlesOf(body: Body | null): Handle[] {
   const out: Handle[] = [];
   for (const d of body?.decls ?? []) {

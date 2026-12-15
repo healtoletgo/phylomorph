@@ -1,13 +1,20 @@
-// The notice: the one way the page speaks to a person, in one place near the top, in one look. One toast holds every open line:
+// The notice: the one way the page speaks to a person, in one place near the top, in one look.
+// One toast holds every open line:
 //   error    a red line with a warning sign; pins the toast open until the toast's ×
 //   hint     a calm line; goes with the toast after `ms` (default 8 s; 0 pins the toast)
-//   question a calm line carrying its buttons (Keep or Cancel, Undo, Reload); pressing one answers it and removes the line (ms 0 pins)
-// A new message never removes another: it adds a line at the top (the same words again only bump the line's "+n"). The toast has one
-// copy button (the page's report with every open line first) and one ×, at its top; it scrolls when long. It closes when the longest
-// timeout among its lines has run out, counted from the latest message; a line with no timeout pins it. A line that stands for a running
-// process is withdrawn by its source with `withdraw(handle)`, the handle `notice` returns; no other way removes one line.
+//   question a calm line carrying its buttons (Keep or Cancel, Undo, Reload);
+//   pressing one answers it and removes the line (ms 0 pins)
+// A new message never removes another: it adds a line at the top (the same words again only bump the line's "+n").
+// The toast has one
+// copy button (the page's report with every open line first) and one ×, at its top; it scrolls when long.
+// It closes when the longest
+// timeout among its lines has run out, counted from the latest message; a line with no timeout pins it.
+// A line that stands for a running
+// process is withdrawn by its source with `withdraw(handle)`, the handle `notice` returns;
+// no other way removes one line.
 // Every notice shown is also recorded in Messages (log.ts): an error as an error, a hint or question as a note.
-// Ported from Terrain's notice.ts unchanged but for the log it records in (Landfall's) and its say of a failure (`problem` in log.ts says and shows one).
+// Ported from Terrain's notice.ts unchanged but for the log it records in (Landfall's)
+// and its say of a failure (`problem` in log.ts says and shows one).
 import { note, recordError } from '../log.ts';
 import { COPY_ICON, copyButton, DONE_ICON, el } from './ui.ts';
 
@@ -18,7 +25,9 @@ export type Options = { buttons?: Buttons; ms?: number; stack?: string | undefin
 export type Handle = { readonly variant: Variant; readonly text: string };
 
 const WARN =
-  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg>';
+  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" ' +
+  'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 ' +
+  '10v5M12 18v.5"/></svg>';
 const HINT_MS = 8000;
 
 type Line = {
@@ -66,7 +75,10 @@ function close(): void {
   list = null;
 }
 
-/** the toast closes when the longest timeout of its lines has run out, counted from the latest message; a line with none pins it */
+/**
+ * the toast closes when the longest timeout of its lines has run out, counted from the latest message;
+ * a line with none pins it
+ */
 function schedule(): void {
   clearTimeout(timer);
   if (!lines.length) {
@@ -86,8 +98,11 @@ function build(stack: HTMLElement): void {
     const words = lines.map((l) => `${l.variant}: ${l.text}${l.n > 1 ? ` (+${l.n - 1})` : ''}`).join('\n');
     if (copier) void copier(copy, words);
     else {
-      // no sheet yet (the page failed before it was built): copy the notice's own lines, the address and the browser, so a start-up failure can still be reported
-      const report = `${words}\n\naddress: ${location.href}\nbrowser: ${navigator.userAgent}\nwhen: ${new Date().toISOString()}`;
+      // no sheet yet (the page failed before it was built): copy the notice's own lines, the address and the browser,
+      // so a start-up failure can still be reported
+      const report =
+        `${words}\n\naddress: ${location.href}\nbrowser: ${navigator.userAgent}\nwhen: ` +
+        `${new Date().toISOString()}`;
       navigator.clipboard.writeText(report).then(
         () => {
           copy.innerHTML = DONE_ICON;
@@ -110,7 +125,10 @@ function build(stack: HTMLElement): void {
   stack.append(toast);
 }
 
-/** says `text` as a `variant`, records it, and returns its line's handle. An error stays until the toast's ×; say one with `problem` in problems.ts */
+/**
+ * says `text` as a `variant`, records it, and returns its line's handle.
+ * An error stays until the toast's ×; say one with `problem` in problems.ts
+ */
 export function notice(variant: Variant, text: string, o: Options = {}): Handle {
   if (variant === 'error') recordError(text, o.stack);
   else note(text);
@@ -174,7 +192,10 @@ function show(line: Line, o: Options): void {
   schedule();
 }
 
-/** takes away the one line the handle stands for (the process it stood for has ended); the toast closes if it was the last */
+/**
+ * takes away the one line the handle stands for (the process it stood for has ended);
+ * the toast closes if it was the last
+ */
 export function withdraw(h: Handle): void {
   const line = h as Line;
   if (line.gone || !lines.includes(line)) return;

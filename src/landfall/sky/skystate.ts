@@ -1,8 +1,11 @@
-// Vendored from Terrain's skystate.ts (Terrain's sky, ported unchanged so Landfall owns its sky; since 2026-12-15 the only copy: Terrain's pages import it).
+// Vendored from Terrain's skystate.ts (Terrain's sky, ported unchanged so Landfall owns its sky;
+// since 2026-12-15 the only copy: Terrain's pages import it).
 // The sky's one state, in our words and units.
-// Resolved ONCE when the config's sky or time changes (`set`), and there at once (a slider moves the sky as it moves); `step` drifts the
+// Resolved ONCE when the config's sky or time changes (`set`), and there at once (a slider moves the sky as it moves);
+// `step` drifts the
 // clouds by the frame's clock. The sun's light (sun.ts) and the sky's drawing (sky.ts) both read `current`.
-// Units: hours of the day; elevation above the horizon in radians, bearing a compass bearing in degrees (north 0, east 90);
+// Units: hours of the day; elevation above the horizon in radians, bearing a compass bearing in degrees (north 0,
+// east 90);
 // every amount 0..1 (rain and snow by the first terrain page's curve of mm/h, wind of m/s, haze of the visibility).
 import { wrapBy } from './math.ts';
 import {
@@ -14,12 +17,18 @@ import {
 import { resolveWeather, WEATHER_PRESETS as WEATHER } from './sky/weather.ts';
 import { DEFAULT_DATE, heaven } from './when.ts';
 
-/** how far one sees, as a config writes it: kilometres (a number above 0), or the word `infinity` (one sees forever: the air takes nothing) */
+/**
+ * how far one sees, as a config writes it: kilometres (a number above 0), or the word `infinity` (one sees forever:
+ * the air takes nothing)
+ */
 export type Visibility = number | typeof INFINITY;
 export const INFINITY = 'infinity';
 /** the greatest finite visibility (km), the slider's last stop before infinity */
 export const LAST_FINITE_KM = 300;
-/** Koschmieder: the contrast left at the visibility is 2%, so the air's extinction a metre is 3.912 over it (0 for infinity); a value that is neither a number above 0 nor `infinity` is a fault, said */
+/**
+ * Koschmieder: the contrast left at the visibility is 2%, so the air's extinction a metre is 3.912 over it (0 for
+ * infinity); a value that is neither a number above 0 nor `infinity` is a fault, said
+ */
 export function extinctionOf(v: unknown): number {
   if (v === undefined || v === INFINITY) return 0;
   if (typeof v === 'number' && Number.isFinite(v) && v > 0) return 3.912 / (v * 1000);
@@ -27,7 +36,9 @@ export function extinctionOf(v: unknown): number {
 }
 /** the weather a sky gets when it names none: Clear */
 export const DEFAULT_WEATHER = 'clear';
-// biome-ignore lint/suspicious/noExplicitAny: the presets are the library's tables, read by name (Clear sees forever; the library's own says 45 km)
+// the presets are the library's tables, read by name (Clear sees forever;
+// the library's own says 45 km)
+// biome-ignore lint/suspicious/noExplicitAny: the reason is in the comment above
 export const WEATHER_PRESETS: Record<string, any> = {
   ...WEATHER,
   clear: { ...WEATHER.clear, visibility: INFINITY },
@@ -75,7 +86,10 @@ export type SkyState = {
   contrails: number;
   /** the seed's independent streams, one per phenomenon: lightning, meteors (0 0 for seed 0: the sky as it was) */
   streams: [number, number];
-  /** the rows (east, up, north) taking a J2000 equatorial direction to the horizon: the stars' place, for the date, hour and latitude */
+  /**
+   * the rows (east, up, north) taking a J2000 equatorial direction to the horizon:
+   * the stars' place, for the date, hour and latitude
+   */
   horizon: number[];
   celestial: { bortle: number; milkyWay: number; meteors: number; radiant: [number, number] | null; aurora: number };
 };
@@ -96,19 +110,26 @@ const EVO_START = 7.3;
 const RAINBOW_TRACE_MM = 2.5;
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
-/** the first terrain page's SKY_DEFAULT.celestial: a dark site with a little aurora and meteors; a config's own values lay over it */
+/**
+ * the first terrain page's SKY_DEFAULT.celestial: a dark site with a little aurora and meteors;
+ * a config's own values lay over it
+ */
 export const CELESTIAL_DEFAULT = { bortle: 2, meteors: 3000, radiant: null, aurora: 0.5 };
 const celestialOf = (c: unknown) =>
   c === undefined ? CELESTIAL_DEFAULT : typeof c === 'string' || c === null ? c : { ...CELESTIAL_DEFAULT, ...c };
 
-/** the sky for a config and an hour. As the first terrain page: the clouds are of dry weather (the sky is drawn dry), rain and snow are the weather's own */
+/**
+ * the sky for a config and an hour. As the first terrain page: the clouds are of dry weather (the sky is drawn dry),
+ * rain and snow are the weather's own
+ */
 export function skyStateOf(sky: SkyConfig, hours: number, date = DEFAULT_DATE, lat = 40): SkyState {
   const named = sky?.weather ?? DEFAULT_WEATHER;
   const preset = typeof named === 'string' ? WEATHER_PRESETS[named] : named;
   const h = ((hours % 24) + 24) % 24;
   const sky3 = heaven(date, h, lat);
   const sun = sky3.sun;
-  // as the first terrain page: dry, but with the sun up and rain falling a trace of rain (the least that shows the whole bow; the sky's drawing adds it to the light too). For 7d.3
+  // as the first terrain page: dry, but with the sun up and rain falling a trace of rain (the least that shows the
+  // whole bow; the sky's drawing adds it to the light too). For 7d.3
   const bow = preset && preset['precipitationType'] !== 'snow' && preset['precipitation'] > 0.05 && sun.elevation > 0;
   const dry = preset ? { ...preset, precipitation: bow ? RAINBOW_TRACE_MM : 0 } : named;
   const w = resolveWeather(dry);

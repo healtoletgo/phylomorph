@@ -1,11 +1,15 @@
-// The spine's shaders. The field's own GLSL is lowered from the DAG (field.ts) and spliced in between the shared prelude and each
+// The spine's shaders. The field's own GLSL is lowered from the DAG (field.ts)
+// and spliced in between the shared prelude and each
 // program's body. The sky and its colours are a plain gradient this round (the ported sky library comes in round 3).
 import { FIELD_PRELUDE, type Lowered } from './field.ts';
 import { FRAME_GLSL } from './gl.ts';
 import { MESH_COLS, STRIDE } from './grid.ts';
 import { WATER } from './water.ts';
 
-/** A rock's constants in the constants texture: x, z, height, width, its number's offsets in the noise and its turn, its colour (populations.ts rockConstants). */
+/**
+ * A rock's constants in the constants texture: x, z, height, width, its number's offsets in the noise and its turn,
+ * its colour (populations.ts rockConstants).
+ */
 export const ROCK_STRIDE = 12;
 
 export const HEAD = `#version 300 es
@@ -27,29 +31,38 @@ float gridRead(highp sampler2D t, float u, float th) {         // bilinear over 
   float x = u / DU; float y = th / DU;
   float fx = floor(x); float fy = floor(y); float tx = x - fx; float ty = y - fy;
   int i = int(fx); int j = int(fy); int i1 = min(i + 1, NU);
-  return mix(mix(gridNode(t, i, j), gridNode(t, i1, j), tx), mix(gridNode(t, i, j + 1), gridNode(t, i1, j + 1), tx), ty);
+  return mix(mix(gridNode(t, i, j), gridNode(t, i1, j), tx), mix(gridNode(t, i, j + 1), gridNode(t, i1, j + 1), tx),
+    ty);
 }
 vec4 gridRead4(highp sampler2D t, float u, float th) {          // the same bilinear read of a four-channel store
   float x = u / DU; float y = th / DU;
   float fx = floor(x); float fy = floor(y); float tx = x - fx; float ty = y - fy;
   int i = int(fx); int j = int(fy); int i1 = min(i + 1, NU);
-  return mix(mix(gridNode4(t, i, j), gridNode4(t, i1, j), tx), mix(gridNode4(t, i, j + 1), gridNode4(t, i1, j + 1), tx), ty);
+  return mix(mix(gridNode4(t, i, j), gridNode4(t, i1, j), tx), mix(gridNode4(t, i, j + 1), gridNode4(t, i1, j + 1), tx),
+    ty);
 }
-vec2 polarOf(vec2 p) { vec2 d = p - fr_origin.xy; return vec2(log(1.0 + length(d) / R0), atan(d.y, d.x)); }   // a place's (u, theta) on the grid
-vec2 gridUV(float up, float th) { return vec2((up / DU + 0.5) / float(NU + 1), (th / DU + 0.5) / float(NT)); }   // where a node's texel is, in a texture of the grid's size
+// a place's (u, theta) on the grid
+vec2 polarOf(vec2 p) { vec2 d = p - fr_origin.xy; return vec2(log(1.0 + length(d) / R0), atan(d.y, d.x)); }
+// where a node's texel is, in a texture of the grid's size
+vec2 gridUV(float up, float th) { return vec2((up / DU + 0.5) / float(NU + 1), (th / DU + 0.5) / float(NT)); }
 bool inStore(float up) { return up < float(NU) * DU; }
 float storeNode(int i, int j) { return gridNode(uStore, i, j); }
 float storeH(float u, float th) { return gridRead(uStore, u, th); }
 `;
 
-// The sky is Terrain's library, drawn by scene.ts (its cube, ambient light and clouds); the ground reads its light. Below: the land's lighting as
+// The sky is Terrain's library, drawn by scene.ts (its cube, ambient light and clouds); the ground reads its light.
+// Below: the land's lighting as
 // terrain/land.frag.glsl and haze.glsl have it, with their constants.
 export const LAND = /* glsl */ `
-uniform sampler2D uAmb;      // the sky's light, linear, one row: sky, ground, horizon, the clear horizon, then the clear air's colour at AIR_N bearings (sky.ts)
+// the sky's light, linear, one row: sky, ground, horizon, the clear horizon,
+// then the clear air's colour at AIR_N bearings (sky.ts)
+uniform sampler2D uAmb;
 uniform samplerCube uCube;   // the sky by bearing (x east, y up, z north), display-encoded: the sea's mirror
-uniform sampler2D uShade;    // the store's slope (dh/dr, dh/dt, metres per metre, in the polar basis) and cavity, a texel to a store node, bilinear
+// the store's slope (dh/dr, dh/dt, metres per metre, in the polar basis) and cavity, a texel to a store node, bilinear
+uniform sampler2D uShade;
 const int AIR_N = 32;
-// the sun on ground whose bumps (slope variance var) are too small to draw: Oren-Nayar's diffuse and the bumps' own shadow (land.frag.glsl lit)
+// the sun on ground whose bumps (slope variance var) are too small to draw:
+// Oren-Nayar's diffuse and the bumps' own shadow (land.frag.glsl lit)
 float lit(vec3 n, vec3 l, vec3 v, float var) {
   float ci = dot(n, l), cr = max(dot(n, v), 0.01);
   if (ci <= 0.0) return 0.0;
@@ -65,7 +78,8 @@ float lit(vec3 n, vec3 l, vec3 v, float var) {
   float shadow = 0.4 * exp(-te * te / (var + 1e-3));
   return diff * (1.0 - shadow);
 }
-// haze.glsl: Koschmieder's law over the air's path, the air's colour toward a bearing the clear sky's own at the horizon
+// haze.glsl: Koschmieder's law over the air's path, the air's colour toward a bearing the clear sky's own at the
+// horizon
 const float HAZE_TOP = 3000.0, HAZE_SCALE = 1500.0;
 float airBelow(float h) { return h < HAZE_TOP ? h : HAZE_TOP + HAZE_SCALE * (1.0 - exp(-(h - HAZE_TOP) / HAZE_SCALE)); }
 float hazeLength(vec3 vP) {
@@ -87,7 +101,8 @@ vec3 airAt(vec3 d) {
 vec3 weathered(vec3 col, vec3 vP) { return mix(col, airAt(vP), 1.0 - exp(-fr_light.w * hazeLength(vP))); }
 `;
 
-// the ground's matter, read from the constants texture after the field's: colour, roughness, transmission, the layers by slope or height above the sea
+// the ground's matter, read from the constants texture after the field's:
+// colour, roughness, transmission, the layers by slope or height above the sea
 export const MATTER = /* glsl */ `
 struct Matter { vec3 color; float roughness; float transmission; };
 Matter matterAt(float slope, float above) {
@@ -95,29 +110,38 @@ Matter matterAt(float slope, float above) {
   Matter m = Matter(pow(vec3(K(o), K(o + 1), K(o + 2)), vec3(2.2)), K(o + 3), K(o + 4));
   for (int j = 0, n = int(K(o + 5)); j < n; j++) {
     int q = o + 6 + 8 * j; float at = K(q + 1); float soft = K(q + 2);
-    float w = K(q) < 0.5 ? smoothstep(at * (1.0 - soft), at * (1.0 + soft), slope) : smoothstep(at * (1.0 - soft), at, above);
+    float w = K(q) < 0.5 ? smoothstep(at * (1.0 - soft), at * (1.0 + soft), slope) : smoothstep(at * (1.0 - soft), at,
+      above);
     m.color = mix(m.color, pow(vec3(K(q + 3), K(q + 4), K(q + 5)), vec3(2.2)), w);
     m.roughness = mix(m.roughness, K(q + 6), w); m.transmission = mix(m.transmission, K(q + 7), w);
   }
   return m;
 }
-// the share of the ground the layers leave to grass: each layer that takes the land over (steep, high) takes that much of the grass
+// the share of the ground the layers leave to grass: each layer that takes the land over (steep,
+// high) takes that much of the grass
 float grassCover(float slope, float above) {
   int o = int(fr_matter.x); float c = 1.0;
   for (int j = 0, n = int(K(o + 5)); j < n; j++) {
     int q = o + 6 + 8 * j; float at = K(q + 1); float soft = K(q + 2);
-    c *= 1.0 - (K(q) < 0.5 ? smoothstep(at * (1.0 - soft), at * (1.0 + soft), slope) : smoothstep(at * (1.0 - soft), at, above));
+    c *= 1.0 - (K(q) < 0.5 ? smoothstep(at * (1.0 - soft), at * (1.0 + soft), slope) : smoothstep(at * (1.0 - soft), at,
+      above));
   }
   return c;
 }
-// the meadow's cover at a place in the store's range: the stored cover (the field, the rivers, the small rocks) times the cover the slope leaves, as the matter is drawn
-float meadowCoverAt(float stored, float slope, float above) { return stored * grassCover(slope, above) / max(grassCover(0.0, above), 1e-3); }
+// the meadow's cover at a place in the store's range: the stored cover (the field, the rivers,
+// the small rocks) times the cover the slope leaves, as the matter is drawn
+float meadowCoverAt(float stored, float slope, float above) {
+  return stored * grassCover(slope, above) / max(grassCover(0.0, above), 1e-3); }
 `;
 
 export const FULL =
-  'vec4 fullscreen() { vec2 v = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); return vec4(v * 2.0 - 1.0, 0.0, 1.0); }';
+  'vec4 fullscreen() { vec2 v = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); return vec4(v * 2.0 - ' +
+  '1.0, 0.0, 1.0); }';
 
-/** The ground's height anywhere: the store's, and the tail (the bands finer than its texel) at a place seen with footprint f. Needs the field's GLSL (F_), GRID and the store. */
+/**
+ * The ground's height anywhere: the store's, and the tail (the bands finer than its texel)
+ * at a place seen with footprint f. Needs the field's GLSL (F_), GRID and the store.
+ */
 export const HEIGHT = /* glsl */ `
 float tailAt(vec2 p, float f, out float rough) {
   rough = 0.0;
@@ -156,7 +180,10 @@ void main() {
 }`,
 });
 
-/** A pass over a course's samples: one texel a sample, the ground's running minimum there (the grid's stores the pass reads are bound by name). */
+/**
+ * A pass over a course's samples: one texel a sample, the ground's running minimum there (the grid's stores the pass
+ * reads are bound by name).
+ */
 export const levels = (id: number, glsl: string) => ({
   vs: `${HEAD}${FULL}\nvoid main() { gl_Position = fullscreen(); }`,
   fs: `${HEAD}${FIELD_PRELUDE}${GRID}${glsl}
@@ -172,11 +199,15 @@ out vec4 o;
 void main() {
   ivec2 ij = ivec2(gl_FragCoord.xy);
   float u = float(ij.x) * DU; float th = float(ij.y) * DU;
-  vec2 p = placeAt(u, th); o = vec4(F_water(p, gridS(u)), F_flow(p, gridS(u)), 1.0);   // the level, then the flow (world x, z)
+  // the level, then the flow (world x, z)
+  vec2 p = placeAt(u, th); o = vec4(F_water(p, gridS(u)), F_flow(p, gridS(u)), 1.0);
 }`,
 });
 
-/** The store's derived texture: per node the slope in the polar basis (central differences) and Terrain's cavity (shade.ts: the height over the mean of a ring of 6 texels, over 0.6 of the radius). */
+/**
+ * The store's derived texture: per node the slope in the polar basis (central differences)
+ * and Terrain's cavity (shade.ts: the height over the mean of a ring of 6 texels, over 0.6 of the radius).
+ */
 export const shade = () => ({
   vs: `${HEAD}${FULL}\nvoid main() { gl_Position = fullscreen(); }`,
   fs: `${HEAD}${GRID}
@@ -199,7 +230,10 @@ void main() {
 }`,
 });
 
-/** The probe: the whole field (every band: the store part at a texel far below the shortest wavelength) at 16 places, one per pixel. */
+/**
+ * The probe: the whole field (every band: the store part at a texel far below the shortest wavelength) at 16 places,
+ * one per pixel.
+ */
 export const probe = (l: Lowered) => ({
   vs: `${HEAD}${FULL}\nvoid main() { gl_Position = fullscreen(); }`,
   fs: `${HEAD}${FIELD_PRELUDE}${l.glsl}
@@ -208,9 +242,13 @@ out vec4 o;
 void main() { o = vec4(F_store(uP[int(gl_FragCoord.x)], 0.001), 0.0, 0.0, 1.0); }`,
 });
 
-/** The ground, drawn in two programs over the same mesh. groundCache: the work fixed while the view is (the ground's height to the pixel's footprint, its normal,
- * matter, meadow cover, cavity and water), into four textures a texel a pixel, made when the view changes. ground: every frame, the light, the meadow's volume (the
- * wind moves it), the water and the haze, reading those textures; drawn after the blades and rocks, so the depth test skips what they hide. */
+/**
+ * The ground, drawn in two programs over the same mesh. groundCache:
+ * the work fixed while the view is (the ground's height to the pixel's footprint, its normal,
+ * matter, meadow cover, cavity and water), into four textures a texel a pixel, made when the view changes. ground:
+ * every frame, the light, the meadow's volume (the
+ * wind moves it), the water and the haze, reading those textures; drawn after the blades and rocks,
+ * so the depth test skips what they hide. */
 const groundVs = (l: Lowered) => `${HEAD}${FIELD_PRELUDE}${GRID}${l.glsl}
 out vec2 vP; out float vH;
 void main() {
@@ -219,7 +257,8 @@ void main() {
   vec2 p = placeAt(u, th);
   float h;
   if (row * ${STRIDE} <= NU) h = storeNode(row * ${STRIDE}, col * ${STRIDE});
-  else { float rough = 0.0; h = F_store(p, 1e30) + F_tail(p, 1e30, ${STRIDE}.0 * gridS(u), rough); } // past the grid: the field directly
+  // past the grid: the field directly
+  else { float rough = 0.0; h = F_store(p, 1e30) + F_tail(p, 1e30, ${STRIDE}.0 * gridS(u), rough); }
   vP = p; vH = h;
   gl_Position = fr_viewProj * vec4(p.x, h, p.y, 1.0);
 }`;
@@ -228,9 +267,12 @@ export const groundCache = (l: Lowered, meadow: string) => ({
   fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${WATER}${MATTER}${l.glsl}${HEIGHT}${meadow}
 uniform highp sampler2D uWater;
 uniform sampler2D uMeadow;     // the share of the ground that is meadow (the meadow's cover store)
-uniform sampler2D uRockCover;   // the rocks too small to draw: area density by size class (width under 25 cm, 80 cm, 2.5 m), and a mask where the grass keeps off
+// the rocks too small to draw: area density by size class (width under 25 cm, 80 cm, 2.5 m),
+// and a mask where the grass keeps off
+uniform sampler2D uRockCover;
 in vec2 vP; in float vH;
-layout(location = 0) out vec4 g0; layout(location = 1) out vec4 g1; layout(location = 2) out vec4 g2; layout(location = 3) out vec4 g3;
+layout(location = 0) out vec4 g0; layout(location = 1) out vec4 g1; layout(location = 2) out vec4 g2;
+  layout(location = 3) out vec4 g3;
 void main() {
   vec3 to = vec3(vP.x, vH, vP.y) - fr_eye.xyz;
   float dist = length(to);
@@ -243,7 +285,8 @@ void main() {
   vec4 sh = vec4(0.0);
   vec3 n;
   if (up > 0.2 && up < float(NU) * DU - 2.0 * DU) {
-    // the store's slope read from the nodes' own gradients, interpolated: continuous across texels (the height's bilinear slope steps at each one)
+    // the store's slope read from the nodes' own gradients, interpolated:
+    // continuous across texels (the height's bilinear slope steps at each one)
     sh = texture(uShade, gridUV(up, th));
     float c = cos(th), s = sin(th);
     vec2 g = sh.x * vec2(c, s) + sh.y * vec2(-s, c);      // (dh/dx, dh/dz) of the store
@@ -252,23 +295,30 @@ void main() {
     float hx = storeAt(vP + vec2(f, 0.0)) + tx, hz = storeAt(vP + vec2(0.0, f)) + tz;
     n = normalize(vec3(h0 - hx, f, h0 - hz));
   }
-  // the rocks under a pixel are not drawn: what they would show goes to the roughness too (a class counts once the pixel spans it)
+  // the rocks under a pixel are not drawn: what they would show goes to the roughness too (a class counts once the
+  // pixel spans it)
   float rocks = 0.0;
   if (up > 0.2 && up < float(NU) * DU - 2.0 * DU) {
     vec4 rc = texture(uRockCover, gridUV(up, th));
     rocks = rc.x * smoothstep(0.1, 0.25, f) + rc.y * smoothstep(0.32, 0.8, f) + rc.z * smoothstep(1.0, 2.5, f);
   }
   float rel = clamp(r0 / (2.0 * f) + rocks, 0.0, 1.0);
-  vec3 gn = n;                                           // the ground's own plane (the blades stand on it, dulled or not)
+  // the ground's own plane (the blades stand on it, dulled or not)
+  vec3 gn = n;
   n = normalize(mix(n, vec3(0.0, 1.0, 0.0), rel));      // what resolved dropped dulls the normal
-  // matter by height and slope, lit as Terrain lights the land (land.frag.glsl): the sun, the sky's own light from above, the horizon's from the side
+  // matter by height and slope, lit as Terrain lights the land (land.frag.glsl):
+  // the sun, the sky's own light from above, the horizon's from the side
   float slope = acos(clamp(n.y, 0.0, 1.0));
   Matter mt = matterAt(slope, h0 - fr_sea.x);
   vec3 alb = mt.color;
   float mc = 0.0;
-  // the store holds the meadow's cover but for the slope; the slope is the one the matter is drawn from (n), so the grass stands on what is drawn as grass, never a green face without its blades
-  if (up > 0.2 && up < float(NU) * DU - 2.0 * DU) mc = meadowCoverAt(texture(uMeadow, gridUV(up, th)).x, slope, h0 - fr_sea.x);
-  // past the store's range the cover is computed directly: grassCover alone. Approximated: the meadow's field (its \`where\`), the rivers' margin and the small rocks are not read there (far away, a pixel spans them)
+  // the store holds the meadow's cover but for the slope; the slope is the one the matter is drawn from (n),
+  // so the grass stands on what is drawn as grass, never a green face without its blades
+  if (up > 0.2 && up < float(NU) * DU - 2.0 * DU) mc = meadowCoverAt(texture(uMeadow, gridUV(up, th)).x, slope,
+    h0 - fr_sea.x);
+  // past the store's range the cover is computed directly: grassCover alone. Approximated:
+  // the meadow's field (its \`where\`), the rivers' margin and the small rocks are not read there (far away,
+  // a pixel spans them)
   else if (up >= float(NU) * DU - 2.0 * DU && h0 >= fr_sea.x) mc = grassCover(slope, h0 - fr_sea.x);
   if (mc > 0.01) {
     alb *= mix(1.0, 0.95 + 0.1 * meadowGrain(vP), mc);   // the earth under the blades: the grass's matter
@@ -279,7 +329,8 @@ void main() {
     vec4 wq = gridRead4(uWater, up, th);
     wl = wq.x; wflow = wq.yz;
   }
-  if (wl < -1e4) wl = vH - 3e4;   // no water read here: far below (the cache holds heights about the mesh's, in half floats)
+  // no water read here: far below (the cache holds heights about the mesh's, in half floats)
+  if (wl < -1e4) wl = vH - 3e4;
   g0 = vec4(h0 - vH, wl - vH, wflow);
   g1 = vec4(n.x, n.z, gn.x, gn.z);
   g2 = vec4(alb, mc);
@@ -293,12 +344,15 @@ in vec2 vP; in float vH; out vec4 o;
 uniform highp sampler2D uG0, uG1, uG2, uG3;   // the ground's fixed work for this view (groundCache): a texel a pixel
 void main() {
   ivec2 at = ivec2(gl_FragCoord.xy);
-  // an edge pixel (the ground covers some of its samples, not its centre, where the cache was made): its nearest neighbour that holds ground (g3.w is 1 where the cache drew)
+  // an edge pixel (the ground covers some of its samples, not its centre, where the cache was made):
+  // its nearest neighbour that holds ground (g3.w is 1 where the cache drew)
   if (texelFetch(uG3, at, 0).w < 0.5) {
-    ivec2 o[8] = ivec2[8](ivec2(0, -1), ivec2(-1, 0), ivec2(1, 0), ivec2(0, 1), ivec2(-1, -1), ivec2(1, -1), ivec2(-1, 1), ivec2(1, 1));
+    ivec2 o[8] = ivec2[8](ivec2(0, -1), ivec2(-1, 0), ivec2(1, 0), ivec2(0, 1), ivec2(-1, -1), ivec2(1, -1),
+      ivec2(-1, 1), ivec2(1, 1));
     for (int k = 0; k < 8; k++) if (texelFetch(uG3, at + o[k], 0).w > 0.5) { at += o[k]; break; }
   }
-  vec4 gw = texelFetch(uG0, at, 0), g1 = texelFetch(uG1, at, 0), g2 = texelFetch(uG2, at, 0), g3 = texelFetch(uG3, at, 0);
+  vec4 gw = texelFetch(uG0, at, 0), g1 = texelFetch(uG1, at, 0), g2 = texelFetch(uG2, at, 0),
+    g3 = texelFetch(uG3, at, 0);
   vec3 to = vec3(vP.x, vH, vP.y) - fr_eye.xyz;
   float dist = length(to);
   float f = max(dist * fr_view.x, 0.003);   // the pixel's size on the ground, metres
@@ -309,43 +363,54 @@ void main() {
   float mc = g2.a, rel = g3.x, cav = g3.y;
   float clumpK = 1.0;
   vec4 vol = vec4(0.0, 0.0, 0.0, 1.0);
-  if (mc > 0.01) vol = meadowVolume(vP, normalize(to), gn, f, clumpK);    // the blades' volume, marched from the pixel's own footprint, already lit
+  // the blades' volume, marched from the pixel's own footprint, already lit
+  if (mc > 0.01) vol = meadowVolume(vP, normalize(to), gn, f, clumpK);
   vec3 vv = normalize(-to);
   float sun = lit(n, fr_sun.xyz, vv, rel * rel);
   float skyW = 0.5 + 0.5 * n.y, skyAO = 0.75 + 0.35 * cav;
   vec3 fillDir = normalize(vec3(-fr_sun.x, 0.4, -fr_sun.z));
   float fill = max(dot(n, fillDir), 0.0);
-  vec3 uSkyCol = texelFetch(uAmb, ivec2(0, 0), 0).rgb, uGndCol = texelFetch(uAmb, ivec2(1, 0), 0).rgb, uHorCol = texelFetch(uAmb, ivec2(2, 0), 0).rgb;
-  vec3 col = alb * (fr_light.rgb * 2.4 * sun + mix(uGndCol, uSkyCol, skyW) * 0.9 * skyAO + uHorCol * 0.45 * fill) * (0.85 + 0.25 * cav);
+  vec3 uSkyCol = texelFetch(uAmb, ivec2(0, 0), 0).rgb, uGndCol = texelFetch(uAmb, ivec2(1, 0), 0).rgb,
+    uHorCol = texelFetch(uAmb, ivec2(2, 0), 0).rgb;
+  vec3 col = alb * (fr_light.rgb * 2.4 * sun + mix(uGndCol, uSkyCol,
+    skyW) * 0.9 * skyAO + uHorCol * 0.45 * fill) * (0.85 + 0.25 * cav);
   // the canopy: slopes away from the sun clearly darker, and a small glow where the sun is behind the grass
   col *= mix(1.0, 0.4 + 1.3 * smoothstep(-0.35, 0.6, dot(n, fr_sun.xyz)), 0.85 * mc);
   col += alb * fr_light.rgb * 0.5 * pow(max(dot(-vv, fr_sun.xyz), 0.0), 3.0) * mc;
-  col = mix(col, (vol.rgb + vol.a * col) * clumpK * VOL_K, mc);   // the lit blades over the lit earth beneath them; the haze comes once, below
-  // the one water surface: the sea at the sea's level, a river at its level in the bed (the water's store: R the level, GB the current); the water is drawn where the ground is below it
+  // the lit blades over the lit earth beneath them; the haze comes once, below
+  col = mix(col, (vol.rgb + vol.a * col) * clumpK * VOL_K, mc);
+  // the one water surface: the sea at the sea's level, a river at its level in the bed (the water's store:
+  // R the level, GB the current); the water is drawn where the ground is below it
   float wl = vH + gw.y; vec2 wflow = gw.zw;
   bool inRiver = h0 < wl && h0 >= fr_sea.x && fr_matter.y >= 0.0;
   float lv = inRiver ? wl : fr_sea.x;
   vec3 rdv = normalize(to);
-  float tHit = rdv.y < -1e-4 ? clamp((lv - fr_eye.y) / rdv.y, 0.0, dist) : dist;   // where the ray meets the surface (never past the ground it is over)
+  // where the ray meets the surface (never past the ground it is over)
+  float tHit = rdv.y < -1e-4 ? clamp((lv - fr_eye.y) / rdv.y, 0.0, dist) : dist;
   vec2 xzw = fr_eye.xz + rdv.xz * tHit;
   vec2 wfx = dFdx(xzw), wfy = dFdy(xzw);
   if (h0 < fr_sea.x || inRiver) {
-    float fpw = max(tHit * fr_view.x, 0.003) / max(-rdv.y, 0.02);   // the pixel's footprint on the surface's plane, along the view
+    // the pixel's footprint on the surface's plane, along the view
+    float fpw = max(tHit * fr_view.x, 0.003) / max(-rdv.y, 0.02);
     float depth = max(lv - h0, 0.0);
     int rm = int(fr_matter.y);
-    vec3 wcol = inRiver ? vec3(K(rm), K(rm + 1), K(rm + 2)) : fr_sea.yzw;       // the water's matter: the river's, or the sea's
+    // the water's matter: the river's, or the sea's
+    vec3 wcol = inRiver ? vec3(K(rm), K(rm + 1), K(rm + 2)) : fr_sea.yzw;
     float wrough = inRiver ? K(rm + 3) : fr_seaFeel.x; float wtrans = inRiver ? K(rm + 4) : fr_seaFeel.y;
     vec3 body = pow(wcol, vec3(2.2)) * (vec3(1.0, 0.93, 0.80) * max(fr_sun.y, 0.0) * 0.6 + 0.4);
     col = waterShade(rdv, xzw, depth, wfx, wfy, fpw, wflow, body, col, wtrans, wrough);
-    to = rdv * tHit;                                                  // the haze is the surface's, not the ground's under it
+    // the haze is the surface's, not the ground's under it
+    to = rdv * tHit;
   }
   col = weathered(col, to);
   o = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);
 }`,
 });
 
-/** The rocks' coverage store: per grid node, the share of the node's ground that rocks narrower than 25 cm, 80 cm and 2.5 m cover (a tent a texel wide round each rock's centre), and 1 where a rock under a metre wide
- * stands within a width and a half (the grass keeps off). The rocks are in the constants texture: fr_stand.x their first constant, .y how many, twelve each (x, z, height, width, ...). */
+/** The rocks' coverage store: per grid node, the share of the node's ground that rocks narrower than 25 cm,
+  80 cm and 2.5 m cover (a tent a texel wide round each rock's centre), and 1 where a rock under a metre wide
+ * stands within a width and a half (the grass keeps off). The rocks are in the constants texture:
+ * fr_stand.x their first constant, .y how many, twelve each (x, z, height, width, ...). */
 export const rockCover = () => ({
   vs: `${HEAD}${FULL}\nvoid main() { gl_Position = fullscreen(); }`,
   fs: `${HEAD}${FIELD_PRELUDE}${GRID}

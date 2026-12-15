@@ -1,9 +1,16 @@
-// The blade table's pool (populations.ts BLADE_COMMON): rows of RG32F, one block of rows a subcell instance, kept while the place lasts.
-// A buddy allocator: blocks are powers of two, aligned to their size; a free block splits to give a smaller one and merges with its free twin when freed, so space freed at one size serves
-// every other. A block asked to hold more is allocated again and baked whole, the old one freed; asked for fewer or the same, it is reused (the draw reads a prefix). When the pool is full,
-// the blocks the current listing has not asked for are evicted, the least recently asked first, until the new block fits: a turn back to a recent view still finds its rows.
+// The blade table's pool (populations.ts BLADE_COMMON): rows of RG32F, one block of rows a subcell instance,
+// kept while the place lasts.
+// A buddy allocator: blocks are powers of two, aligned to their size;
+// a free block splits to give a smaller one and merges with its free twin when freed, so space freed at one size serves
+// every other. A block asked to hold more is allocated again and baked whole, the old one freed;
+// asked for fewer or the same, it is reused (the draw reads a prefix). When the pool is full,
+// the blocks the current listing has not asked for are evicted, the least recently asked first,
+// until the new block fits: a turn back to a recent view still finds its rows.
 
-/** where a subcell's block stands: its first row, its size in rows, and whether it was just allocated (the caller bakes it) */
+/**
+ * where a subcell's block stands: its first row, its size in rows,
+ * and whether it was just allocated (the caller bakes it)
+ */
 export interface Block {
   base: number;
   size: number;
@@ -27,7 +34,10 @@ export class BladePool {
   begin(): void {
     this.listing++;
   }
-  /** the block of a subcell (any number that names it), at least slots rows (a power of two); null when even evicting every block of earlier listings leaves no room */
+  /**
+   * the block of a subcell (any number that names it), at least slots rows (a power of two);
+   * null when even evicting every block of earlier listings leaves no room
+   */
   block(key: number, slots: number): Block | null {
     if (slots < 1 || (slots & (slots - 1)) !== 0)
       throw new Error(`a blade block of ${slots} rows is not a power of two`);

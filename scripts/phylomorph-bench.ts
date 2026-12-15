@@ -1,4 +1,5 @@
-// Times the Phylomorph scene's frames in headless Chrome: serves docs/phylomorph, opens the scene with ?bench=WxHxDPR and an
+// Times the Phylomorph scene's frames in headless Chrome: serves docs/phylomorph,
+// opens the scene with ?bench=WxHxDPR and an
 // address (a chapter, a pose, a divide), and prints what the ink core's bench posts back. Development only:
 //   node scripts/phylomorph-bench.ts 390x390x3 "chapter=1" "chapter=3" "night&drops=1&scope=all"
 
@@ -49,7 +50,8 @@ const run = (address: string): Promise<{ frame: Timing } | null> =>
         if (name.endsWith('.html')) res.setHeader('content-type', 'text/html');
         res.end(readFileSync(join(DOCS, name)));
       } catch (e) {
-        if ((e as NodeJS.ErrnoException).code !== 'ENOENT') process.stderr.write(`serve ${name}: ${e}; answered 404\n`); // a missing file is the answer; anything else is reported
+        // a missing file is the answer; anything else is reported
+        if ((e as NodeJS.ErrnoException).code !== 'ENOENT') process.stderr.write(`serve ${name}: ${e}; answered 404\n`);
         res.statusCode = 404;
         res.end();
       }
@@ -74,7 +76,8 @@ for (const a of addresses.length ? addresses : ['chapter=1']) {
   const f = r?.frame;
   process.stdout.write(
     f
-      ? `${a.padEnd(36)} cpu ${f.cpu.toFixed(1)} ms  finished ${f.finished.toFixed(1)} ms  ${f.drops} drops  ${f.fields} fields  ${f.lights} lights\n`
+      ? `${a.padEnd(36)} cpu ${f.cpu.toFixed(1)} ms  finished ${f.finished.toFixed(1)} ms  ${f.drops} drops  ` +
+          `${f.fields} fields  ${f.lights} lights\n`
       : `${a.padEnd(36)} no answer\n`,
   );
 }

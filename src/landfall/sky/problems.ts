@@ -1,4 +1,5 @@
-// Written for Landfall: the few names Terrain's sky modules take from Terrain's problems.ts, said into Landfall's own messages log (../log.ts).
+// Written for Landfall: the few names Terrain's sky modules take from Terrain's problems.ts,
+// said into Landfall's own messages log (../log.ts).
 import { note, problem as record } from '../log.ts';
 
 /** an error: recorded in the page's messages log */

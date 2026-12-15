@@ -1,6 +1,9 @@
-// Selection (S1 and S2): what is selected is a part, by its path; what is drawn is read from the part's own values, never from its kind. A place is a pin (or, with a
-// `radius`, a fence round it; with a `width`, a rock's outline; with an `across` and an `along`, an ellipse), a course is a band with posts at its knots, a range is
-// the two edges of its sector. The gold is drawn over the picture on a 2D canvas, from the camera's own numbers, so the renderer is not asked for anything but heights.
+// Selection (S1 and S2): what is selected is a part, by its path; what is drawn is read from the part's own values,
+// never from its kind. A place is a pin (or, with a
+// `radius`, a fence round it; with a `width`, a rock's outline; with an `across` and an `along`, an ellipse),
+// a course is a band with posts at its knots, a range is
+// the two edges of its sector. The gold is drawn over the picture on a 2D canvas, from the camera's own numbers,
+// so the renderer is not asked for anything but heights.
 import { type Course, lookup, type Obj, type Place, read } from './form/eval.ts';
 
 type XZ = [number, number];
@@ -73,7 +76,8 @@ export function placedOf(o: Obj, ground: Ground): Placed[] {
   const from = num(o, 'from');
   const to = num(o, 'to');
   if (from !== undefined && to !== undefined) {
-    // a range: the edges of its sector (bearings, degrees clockwise from north), out to the farthest of its summits' reach
+    // a range: the edges of its sector (bearings, degrees clockwise from north),
+    // out to the farthest of its summits' reach
     const edge = (deg: number): XZ[] =>
       Array.from({ length: 41 }, (_, i) => {
         const r = (12000 * i) / 40;
@@ -129,7 +133,10 @@ export function project(c: Cam, p: XYZ): XZ | null {
   return [((x + 1) / 2) * c.w, ((1 - y) / 2) * c.h];
 }
 
-/** the place on the level plane at height `y` under a point of the picture (CSS pixels), or null where the ray never meets it (a handle is dragged over the plane it stands in) */
+/**
+ * the place on the level plane at height `y` under a point of the picture (CSS pixels),
+ * or null where the ray never meets it (a handle is dragged over the plane it stands in)
+ */
 export function planeAt(c: Cam, y: number, px: number, py: number): XZ | null {
   const cp = Math.cos(c.pitch);
   const fwd = [cp * Math.cos(c.yaw), Math.sin(c.pitch), cp * Math.sin(c.yaw)] as const;

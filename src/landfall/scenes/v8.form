@@ -1,7 +1,10 @@
-// Landfall's V8 ground in the new words: the coast, the summits and hills as pins, the sea, the sky. Bearings are degrees clockwise from
-// north, a place stands on the ground when it writes no height, and there is no Form suffix. Round 4 of meta/design/landfall-next.md: the river and all of today's
+// Landfall's V8 ground in the new words: the coast, the summits and hills as pins, the sea, the sky.
+// Bearings are degrees clockwise from
+// north, a place stands on the ground when it writes no height, and there is no Form suffix.
+// Round 4 of meta/design/landfall-next.md: the river and all of today's
 // v8.form; the rocks and the grass are drawn (round 5); the woodland is written and waits.
-// The masses under the summits are hand-placed cones (the old range scattered them at random): the pins hold the heights.
+// The masses under the summits are hand-placed cones (the old range scattered them at random):
+// the pins hold the heights.
 world {
   seaLevel = -13.65m
   groundAtEye = -1.65m
@@ -71,8 +74,10 @@ world {
     part northwest = pin { where = @WNW.91111111/97.726m/24.137m }
   }
 
-  // The river runs from the hills to the sea. Each place writes its bed's width, the water's depth and the valley's width across; no place writes a level, so the water
-  // stands where the ground is lowest so far down the course (today's Landfall read the sections' heights as written and used the ground's).
+  // The river runs from the hills to the sea. Each place writes its bed's width,
+  // the water's depth and the valley's width across; no place writes a level, so the water
+  // stands where the ground is lowest so far down the course (today's Landfall read the sections' heights as written
+  // and used the ground's).
   part river = river {
     course = course([
       { where = @ESE.05553309/5462.6m; width = 3m; depth = 0.4m; valleyWidth = 300m }, // source
@@ -95,7 +100,8 @@ world {
       { where = @SSW.67666645/134.015m; width = 16m; depth = 1.5m; valleyWidth = 50m }, // section18
       { where = @SSW.75969114/172.595m; width = 22m; depth = 1.8m; valleyWidth = 60m }, // section19
       { where = @SSW.92285757/233.452m; width = 32m; depth = 2.2m; valleyWidth = 76m }, // mouth
-      { where = @SW.01562564/292.692m; width = 32m; depth = 2.2m; valleyWidth = 76m } // the bed runs on 60 m out under the sea, so the beach is cut through to it
+      // the bed runs on 60 m out under the sea, so the beach is cut through to it
+      { where = @SW.01562564/292.692m; width = 32m; depth = 2.2m; valleyWidth = 76m }
     ])
   }
 
@@ -142,17 +148,26 @@ world {
     }
   }
 
-  // Trees grow in groves and stand alone. The old generation space (no trees within 7 m of the coast, 4 m of the water, 19 m of the eye, above 1386 m, or in three clearings) is not written yet. Not drawn yet.
+  // Trees grow in groves and stand alone. The old generation space (no trees within 7 m of the coast, 4 m of the water,
+  // 19 m of the eye, above 1386 m, or in three clearings) is not written yet. Not drawn yet.
   part woodland = woodland {
-    part nearGrove = grove { where = @NNW.41153245/34.928m; across = 11m; along = 18m; spacing = 5.6m; height = 9m..18m }
-    part coastalGrove = grove { where = @NW.5283848/137.295m; across = 32m; along = 28m; spacing = 10m; height = 6m..12m }
-    part headlandGrove = grove { where = @WNW.46025431/285.701m; across = 65m; along = 23m; spacing = 18m; height = 4m..9m }
-    part hillsideGrove = grove { where = @ESE.04127524/196.173m; across = 35m; along = 22m; spacing = 20m; height = 7m..13m }
-    part valleyGrove = grove { where = @ESE.49733633/432.666m; across = 50m; along = 28m; spacing = 18m; height = 8m..15m }
+    part nearGrove = grove {
+      where = @NNW.41153245/34.928m; across = 11m; along = 18m; spacing = 5.6m; height = 9m..18m }
+    part coastalGrove = grove {
+      where = @NW.5283848/137.295m; across = 32m; along = 28m; spacing = 10m; height = 6m..12m }
+    part headlandGrove = grove {
+      where = @WNW.46025431/285.701m; across = 65m; along = 23m; spacing = 18m; height = 4m..9m }
+    part hillsideGrove = grove {
+      where = @ESE.04127524/196.173m; across = 35m; along = 22m; spacing = 20m; height = 7m..13m }
+    part valleyGrove = grove {
+      where = @ESE.49733633/432.666m; across = 50m; along = 28m; spacing = 18m; height = 8m..15m }
     part northeastGrove = grove { where = @NE/424.264m; across = 90m; along = 50m; spacing = 18m; height = 9m..18m }
-    part foothillGrove = grove { where = @NNE.87883062/1486.607m; across = 350m; along = 250m; spacing = 24m; height = 10m..21m }
-    part alpineGrove = grove { where = @NNE.2534057/7829.432m; across = 550m; along = 850m; spacing = 35m; height = 9m..19m }
-    part easternGrove = grove { where = @NNE.66634015/9200.543m; across = 550m; along = 600m; spacing = 40m; height = 9m..19m }
+    part foothillGrove = grove {
+      where = @NNE.87883062/1486.607m; across = 350m; along = 250m; spacing = 24m; height = 10m..21m }
+    part alpineGrove = grove {
+      where = @NNE.2534057/7829.432m; across = 550m; along = 850m; spacing = 35m; height = 9m..19m }
+    part easternGrove = grove {
+      where = @NNE.66634015/9200.543m; across = 550m; along = 600m; spacing = 40m; height = 9m..19m }
     part groveNearTrunk = tree { where = @NNW.11111111/7.5m; height = 13m; crownWidth = 3.1m; crownBase = 4.1m }
     part groveTree1 = tree { where = @NNW.6/10m; height = 15m; crownWidth = 3.4m; crownBase = 4.5m }
     part groveTree2 = tree { where = @NW.84444444/13m; height = 12m; crownWidth = 3.1m; crownBase = 3.8m }
@@ -160,16 +175,24 @@ world {
     part groveTree4 = tree { where = @NW.66666667/23m; height = 15m; crownWidth = 3.6m; crownBase = 4m }
     part northFrameLeft = tree { where = @NNW.46666667/15m; height = 14m; crownWidth = 3.2m; crownBase = 4.4m }
     part northFrameRight = tree { where = @N.4/17m; height = 12m; crownWidth = 2.5m; crownBase = 4.5m }
-    part riversideTree = tree { where = @SSW.11111111/19m; height = 7.5m; crownWidth = 5.2m; crownBase = 2.2m; habit = "deciduous" }
-    part hillsideTree1 = tree { where = @E.97777778/75m; height = 10m; crownWidth = 6m; crownBase = 2.5m; habit = "deciduous" }
-    part hillsideTree2 = tree { where = @ESE.2/104m; height = 12m; crownWidth = 7m; crownBase = 3m; habit = "deciduous" }
-    part hillsideTree3 = tree { where = @ESE.46666667/145m; height = 11m; crownWidth = 6m; crownBase = 3m; habit = "deciduous" }
-    part coastalTree = tree { where = @WNW.77777778/95m; height = 6.5m; crownWidth = 4.5m; crownBase = 1.7m; habit = "deciduous" }
-    part farBankTreeA = tree { where = @SSE.51111111/86m; height = 6.8m; crownWidth = 4.1m; crownBase = 1.6m; habit = "deciduous" }
-    part farBankTreeB = tree { where = @SSE.86666667/105m; height = 8.1m; crownWidth = 4.8m; crownBase = 2m; habit = "deciduous" }
+    part riversideTree = tree {
+      where = @SSW.11111111/19m; height = 7.5m; crownWidth = 5.2m; crownBase = 2.2m; habit = "deciduous" }
+    part hillsideTree1 = tree {
+      where = @E.97777778/75m; height = 10m; crownWidth = 6m; crownBase = 2.5m; habit = "deciduous" }
+    part hillsideTree2 = tree {
+      where = @ESE.2/104m; height = 12m; crownWidth = 7m; crownBase = 3m; habit = "deciduous" }
+    part hillsideTree3 = tree {
+      where = @ESE.46666667/145m; height = 11m; crownWidth = 6m; crownBase = 3m; habit = "deciduous" }
+    part coastalTree = tree {
+      where = @WNW.77777778/95m; height = 6.5m; crownWidth = 4.5m; crownBase = 1.7m; habit = "deciduous" }
+    part farBankTreeA = tree {
+      where = @SSE.51111111/86m; height = 6.8m; crownWidth = 4.1m; crownBase = 1.6m; habit = "deciduous" }
+    part farBankTreeB = tree {
+      where = @SSE.86666667/105m; height = 8.1m; crownWidth = 4.8m; crownBase = 2m; habit = "deciduous" }
   }
 
-  // The meadow: grass everywhere but within 2 m of the coast; it keeps 65 cm off the river's edge of its own accord (the water's own surface says where that is).
+  // The meadow: grass everywhere but within 2 m of the coast; it keeps 65 cm off the river's edge of its own accord
+  // (the water's own surface says where that is).
   part meadow = grass { where = inland(coast.course, 2m) }
 
   // Where the eye turns; these never move it.

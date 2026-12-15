@@ -1,5 +1,7 @@
-// Every headless Chrome our scripts start goes through launchChrome: it carries a marker flag, gets its own profile under the OS temp
-// dir, and always dies with the script (exit, SIGINT, SIGTERM, any process.exit, timeouts). At import, a sweep kills the
+// Every headless Chrome our scripts start goes through launchChrome:
+// it carries a marker flag, gets its own profile under the OS temp
+// dir, and always dies with the script (exit, SIGINT, SIGTERM, any process.exit, timeouts).
+// At import, a sweep kills the
 // marked headless Chromes left behind by a script that was itself killed hard (parent is launchd, ppid 1).
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -42,7 +44,8 @@ function killAll(): void {
     try {
       execFileSync('pkill', ['-9', '-f', l.profile]); // its helper processes carry the profile path too
     } catch (e) {
-      if ((e as { status?: number }).status !== 1) warn('pkill of helpers failed', e); // exit 1 is only: no process matched
+      // exit 1 is only: no process matched
+      if ((e as { status?: number }).status !== 1) warn('pkill of helpers failed', e);
     }
     try {
       rmSync(l.profile, { recursive: true, force: true });
@@ -65,8 +68,10 @@ for (const [sig, code] of [
     process.exit(code);
   });
 
-/** the debugging port a Chrome started with --remote-debugging-port=0 chose, from its profile (throws until Chrome has written it: call it in the retry loop).
- * Port 0 and not a random one: a random port in a small range collided between Chromes started at once, and one script then drove another's */
+/** the debugging port a Chrome started with --remote-debugging-port=0 chose,
+  from its profile (throws until Chrome has written it: call it in the retry loop).
+ * Port 0 and not a random one: a random port in a small range collided between Chromes started at once,
+ * and one script then drove another's */
 export const portOf = (chrome: { profile: string }): string =>
   (readFileSync(join(chrome.profile, 'DevToolsActivePort'), 'utf8').split('\n')[0] ?? '').trim();
 

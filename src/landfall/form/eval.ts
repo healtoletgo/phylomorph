@@ -1,14 +1,20 @@
-// The kernel evaluator (round 2 of meta/design/landfall-next.md). Three forms: lambda, application, and an OBJECT with a late-bound
+// The kernel evaluator (round 2 of meta/design/landfall-next.md). Three forms:
+// lambda, application, and an OBJECT with a late-bound
 // `self` that can be extended and can drop a field. Everything else is a field of an object:
 //   input  a settable field (a default, or required)     output  a field that cannot be set
-//   part   a field holding any value (an object, usually) let     a field that is local: only the object's own expressions see it
+//   part   a field holding any value (an object, usually) let     a field that is local:
+//   only the object's own expressions see it
 //   omit   drops an inherited field                       name = value  (an override) sets an inherited input
 // A record `{ a = 1 }` is an object whose fields are inputs; `object` is the empty object; `base { ... }` is extend.
-// Late binding: a member's expression is evaluated with `self` = the object it was asked of, not the layer that wrote it, so an
-// extension that changes `peak` changes every member that reads `peak`. Names resolve innermost first: a lambda's parameters, then the
+// Late binding: a member's expression is evaluated with `self` = the object it was asked of,
+// not the layer that wrote it, so an
+// extension that changes `peak` changes every member that reads `peak`. Names resolve innermost first:
+// a lambda's parameters, then the
 // members of `self`, then the document's lets and the natives.
-// A field is a value of the kind `Field` (a DAG node of ../field.ts); the natives build them, `+` of two fields and `sum` add them.
-// Anything else in a field position (a number, text, an object, a product of fields) is a `not-lowerable` error at its span; the
+// A field is a value of the kind `Field` (a DAG node of ../field.ts);
+// the natives build them, `+` of two fields and `sum` add them.
+// Anything else in a field position (a number, text, an object, a product of fields)
+// is a `not-lowerable` error at its span; the
 // evaluation is lazy, so `check` forces every member and that is the checker.
 import {
   add,
@@ -66,7 +72,9 @@ export interface Native {
   name: string;
   call(args: Value[], argSpans: Span[], at: Span): Value;
 }
-/** A place on the ground plane: x east and z south, in metres; a place with no height stands on the ground (or the sea). */
+/**
+ * A place on the ground plane: x east and z south, in metres; a place with no height stands on the ground (or the sea).
+ */
 export interface Place {
   t: 'place';
   x: number;
@@ -81,7 +89,8 @@ export interface Range {
   dim: Dim;
 }
 /**
- * An ordered curve through places, with values at its knots (a width, a depth, a level: any length a knot's form writes beside its `where`). The sea is on its left, the land
+ * An ordered curve through places, with values at its knots (a width, a depth, a level:
+ * any length a knot's form writes beside its `where`). The sea is on its left, the land
  * on its right. A value is written at every knot or at none.
  */
 export interface Course {
@@ -91,9 +100,12 @@ export interface Course {
   values: Record<string, number[]>;
 }
 /**
- * What a thing is made of: one fixed shape on every form. The sea uses all three (its colour, how much the surface breaks up its reflection, how
- * much of its body shows the bed); the sky's colour tints the air and its other two are unused; the land's shading reads its colour by its layers.
- * A layer lays another matter over this one where the ground is steeper than `at` (radians) or higher than `at` (metres above the sea).
+ * What a thing is made of: one fixed shape on every form. The sea uses all three (its colour,
+ * how much the surface breaks up its reflection, how
+ * much of its body shows the bed); the sky's colour tints the air and its other two are unused;
+ * the land's shading reads its colour by its layers.
+ * A layer lays another matter over this one where the ground is steeper than `at` (radians)
+ * or higher than `at` (metres above the sea).
  */
 export interface Matter {
   t: 'matter';
@@ -220,7 +232,8 @@ function notLowerable(v: Value, at: Span): never {
   fail(
     'not-lowerable',
     at,
-    `${describe(v)} cannot stand where a field is wanted: the GPU computes only fields (noise, cone, flat, blur, shore) and their sums.`,
+    `${describe(v)} cannot stand where a field is wanted: the GPU computes only fields (noise, cone, flat, blur, ` +
+      'shore) and their sums.',
     'Build the value from noise(...), cone(...), flat(...), blur(...), and + or sum([...]).',
   );
 }
@@ -235,7 +248,8 @@ function resolve(env: Env | null, name: string, at: Span): Value {
     if (v) return v;
     if (e.self) {
       const m = lookup(e.self, name);
-      // a name inside its own definition means the one outside (part ground = ground { ... }); with none outside, it is a loop
+      // a name inside its own definition means the one outside (part ground = ground { ...
+      // }); with none outside, it is a loop
       if (m && e.self.busy.has(name)) loop ??= e.self;
       else if (m) return read(e.self, name, at);
       known.push(...memberNames(e.self));
@@ -555,7 +569,8 @@ function declare(o: Obj, base: Obj, d: Decl, env: Env): void {
         fail(
           'output-override',
           d.span,
-          `"${d.name}" is ${m.kind === 'output' ? 'an output, which is read-only' : `a ${m.kind}, which is not settable`}.`,
+          `"${d.name}" is ` +
+            `${m.kind === 'output' ? 'an output, which is read-only' : `a ${m.kind}, which is not settable`}.`,
           'Set an input.',
         );
       o.members.set(d.name, { kind: 'input', type: m.type, expr: d.expr, span: d.span, env });
@@ -630,7 +645,8 @@ function checkArgs(name: string, a: Value[], spans: Span[], at: Span, ws: Want[]
     fail(
       'bad-call',
       at,
-      `${name} takes ${ws.length - optional === ws.length ? ws.length : `${ws.length - optional} to ${ws.length}`} arguments, got ${a.length}.`,
+      `${name} takes ${ws.length - optional === ws.length ? ws.length : `${ws.length - optional} to ${ws.length}`} ` +
+        `arguments, got ${a.length}.`,
       `Check the arguments of ${name}.`,
     );
   a.forEach((v, i) => {
@@ -660,7 +676,9 @@ function checkArgs(name: string, a: Value[], spans: Span[], at: Span, ws: Want[]
       fail(
         'type-mismatch',
         spans[i] as Span,
-        `Argument ${i + 1} of ${name} must be ${w === 'length' ? 'a length' : w === 'none' ? 'a plain number' : w === 'angle' ? 'an angle' : `a ${w}`}, found ${describe(v)}.`,
+        `Argument ${i + 1} of ${name} must be ` +
+          `${w === 'length' ? 'a length' : w === 'none' ? 'a plain number' : w === 'angle' ? 'an angle' : `a ${w}`}, ` +
+          `found ${describe(v)}.`,
         w === 'length' ? 'Write a length, like 40m.' : `Write ${w === 'none' ? 'a plain number' : `a ${w}`}.`,
       );
     }
@@ -779,7 +797,8 @@ const NATIVES: [string, Value][] = [
     t: 'field',
     node: sector((a[0] as Field).node, { from: nn(a[1]), to: nn(a[2]), near: nn(a[3]), far: nn(a[4]), edge: nn(a[5]) }),
   })),
-  // the masses of a range: Terrain's scatter of cones over the sector, standing where the summits do (their distances widened by reachIn and
+  // the masses of a range: Terrain's scatter of cones over the sector,
+  // standing where the summits do (their distances widened by reachIn and
   // reachOut), of a height that is a share of the tallest summit above `level`
   fn(
     'scatter',
@@ -884,7 +903,8 @@ const NATIVES: [string, Value][] = [
     return { t: 'field', node: base };
   }),
   fn('blur', ['field', 'length'], 0, (a) => ({ t: 'field', node: blur((a[0] as Field).node, nn(a[1])) })),
-  // a course: its places, each a place or a form that writes its `where` and, beside it, the lengths the course carries at that knot
+  // a course: its places, each a place or a form that writes its `where` and, beside it,
+  // the lengths the course carries at that knot
   fn('course', ['list', 'bool'], 1, (a, spans) => {
     const l = a[0] as List;
     const names: string[][] = [];
@@ -926,7 +946,8 @@ const NATIVES: [string, Value][] = [
         fail(
           'bad-call',
           spans[0] as Span,
-          `Item ${i + 1} of the course writes ${n.join(', ') || 'no values'}, but item 1 writes ${first.join(', ') || 'none'}.`,
+          `Item ${i + 1} of the course writes ${n.join(', ') || 'no values'}, but item 1 writes ` +
+            `${first.join(', ') || 'none'}.`,
           'Write the same values at every place of a course.',
         );
     });
@@ -974,7 +995,8 @@ const NATIVES: [string, Value][] = [
     transmission: nn(a[2]),
     layers: [],
   })),
-  // `under` with `over` laid on it where the ground is steeper than the angle, or higher above the sea than the length, over the softness (a share of it)
+  // `under` with `over` laid on it where the ground is steeper than the angle, or higher above the sea than the length,
+  // over the softness (a share of it)
   fn('steeper', ['matter', 'matter', 'angle', 'none'], 0, (a) => layered(a, 'slope', (nn(a[2]) * Math.PI) / 180)),
   fn('higher', ['matter', 'matter', 'length', 'none'], 0, (a) => layered(a, 'height', nn(a[2]))),
   fn('color', ['none', 'none', 'angle', 'none'], 0, (a) => ({ t: 'color', rgb: oklch(nn(a[0]), nn(a[1]), nn(a[2])) })),
@@ -982,7 +1004,8 @@ const NATIVES: [string, Value][] = [
     const o = a[0] as Obj;
     return { t: 'list', items: objParts(o).map((n) => read(o, n, spans[0] as Span)) };
   }),
-  // hold the ground to the height each listed form's `where` states (a place with no height stands on the ground: nothing to hold)
+  // hold the ground to the height each listed form's `where` states (a place with no height stands on the ground:
+  // nothing to hold)
   fn('pinned', ['field', 'list'], 0, (a, spans) => {
     const pins: { x: number; z: number; height: number; radius: number }[] = [];
     // a form with no place of its own (a range) is followed to its parts
@@ -1007,7 +1030,8 @@ const NATIVES: [string, Value][] = [
     for (const it of (a[1] as List).items) visit(it);
     return { t: 'field', node: pin((a[0] as Field).node, pins) };
   }),
-  // cut the bed of each listed form's `course` into the ground: its width, depth and valleyWidth at each place, and its level (written at every place, or none: the ground's running minimum down it)
+  // cut the bed of each listed form's `course` into the ground: its width, depth and valleyWidth at each place,
+  // and its level (written at every place, or none: the ground's running minimum down it)
   fn('trenched', ['field', 'list'], 0, (a, spans) => {
     let node = (a[0] as Field).node;
     for (const it of (a[1] as List).items) {
@@ -1115,12 +1139,19 @@ export interface World {
   views: { name: string; pan: number; tilt: number; fov: number }[];
   /** the rocks the scene writes: where each stands, how high and wide, its one number, what it is made of */
   rocks: { x: number; z: number; height: number; width: number; number: number; matter: Matter }[];
-  /** the grass the scene writes (the first stand): a blade's height and a tuft's width are ranges drawn by the blade's own number; it stands where `where` is positive */
+  /**
+   * the grass the scene writes (the first stand): a blade's height and a tuft's width are ranges drawn by the blade's
+   * own number; it stands where `where` is positive
+   */
   meadow?:
     | { height: [number, number]; tuftWidth: [number, number]; number: number; matter: Matter; where: Node }
     | undefined;
 }
-/** One number per thing (decided: round 6 item 32): a written `number` is used; an omitted one is a hash of the part's path. TODO(Shawn): the rule is not decided (a sub-stream of the parent's number by the path is the proposal); this is today's, the path's hash alone. */
+/**
+ * One number per thing (decided: round 6 item 32): a written `number` is used;
+ * an omitted one is a hash of the part's path. TODO(Shawn): the rule is not decided (a sub-stream of the parent's
+ * number by the path is the proposal); this is today's, the path's hash alone.
+ */
 const numberOf = (o: Obj, path: string, at: Span): number => {
   if (lookup(o, 'number')) {
     const v = read(o, 'number', at);
@@ -1145,7 +1176,8 @@ export function worldOf(scene: Obj): World {
   const ground = part(scene, 'ground');
   const ocean = part(scene, 'ocean');
   const sky = part(scene, 'sky');
-  // the forms nothing here draws yet: the scene's parts and the ground's, but the ones the world reads (and a pin or a range, which the ground reads as its parts)
+  // the forms nothing here draws yet: the scene's parts and the ground's,
+  // but the ones the world reads (and a pin or a range, which the ground reads as its parts)
   const read1 = new Set(['coast', 'ground', 'ocean', 'sky', 'river']);
   const notDrawn: string[] = [];
   const rocks: World['rocks'] = [];

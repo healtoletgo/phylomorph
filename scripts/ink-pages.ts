@@ -1,5 +1,6 @@
 // The ink core in the single-file design pages (docs/ink/core.html, section 5). Every page under docs/ that carries
-// <script id="ink-core"></script> gets src/ink bundled into that element, as one script that sets the global Ink. A page is
+// <script id="ink-core"></script> gets src/ink bundled into that element, as one script that sets the global Ink.
+// A page is
 // rewritten only when its core differs; tests/ink-pages.test.ts fails if any page carries a core other than this one.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
@@ -24,7 +25,10 @@ export async function inkBundle(): Promise<string> {
   });
   const js = out.outputFiles[0]?.text;
   if (!js) throw new Error('no ink bundle');
-  return `\n// The ink core (src/ink), set here by npm run build. Do not edit: change src/ink and build.\n${js.replaceAll('</script', '<\\/script')}`;
+  return (
+    '\n// The ink core (src/ink), set here by npm run build. Do not edit: change src/ink and ' +
+    `build.\n${js.replaceAll('</script', '<\\/script')}`
+  );
 }
 
 /** Every page under docs/ that carries the core's element. */

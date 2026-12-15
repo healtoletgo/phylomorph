@@ -1,5 +1,7 @@
-// The interface's theme (not the scene's day and night): System follows the device, or Light, or Dark. The choice is kept in
-// localStorage; the resolved theme is data-theme on <html> ('light' or 'dark'), set before first paint by the inline script in
+// The interface's theme (not the scene's day and night): System follows the device, or Light, or Dark.
+// The choice is kept in
+// localStorage; the resolved theme is data-theme on <html> ('light' or 'dark'),
+// set before first paint by the inline script in
 // index.html and kept here. Canvases read their colours from the page's variables with `ink()`.
 
 import { note } from '../log.ts';

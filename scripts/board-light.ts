@@ -1,9 +1,11 @@
-// Backlit translucency on the light board (docs/phylomorph/board.html): headless Chrome opens the built board, reads each cell's
+// Backlit translucency on the light board (docs/phylomorph/board.html):
+// headless Chrome opens the built board, reads each cell's
 // pixels, and checks what Shawn's references show when white matter is lit from behind (Day, Translucent):
 //   1. the leaf is brighter lit from behind than from the front (mean at least 1.15x), blazing through its whole blade;
 //   2. the hand's thinnest parts (its fingers) are at least 1.3x its thickest (the palm);
 //   3. the leaf's veins, which are thicker, are 10 to 20% darker than the blade beside them.
-// The Thickness view (a chooser value on the board) supplies the masks: it draws each thing's thickness as the shader reads it.
+// The Thickness view (a chooser value on the board) supplies the masks:
+// it draws each thing's thickness as the shader reads it.
 // Without Chrome it says so and passes.
 
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
@@ -27,7 +29,10 @@ const TYPES: Record<string, string> = {
   ico: 'image/x-icon',
 };
 
-/** run in the page: set the board's choosers, wait, and return each cell's luma (rows 0 sphere, 1 hand, 2 leaf; columns 0 behind, 1 in front) */
+/**
+ * run in the page: set the board's choosers, wait, and return each cell's luma (rows 0 sphere, 1 hand, 2 leaf;
+ * columns 0 behind, 1 in front)
+ */
 const READ = `(async (matter, background) => {
   const set = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('change')); };
   set('matter', matter); set('background', background);
@@ -36,7 +41,8 @@ const READ = `(async (matter, background) => {
   for (const r of [1, 2]) for (const c of [0, 1]) {
     const cv = document.getElementById('b' + r + c);
     const w = cv.width, h = cv.height, t = document.createElement('canvas'); t.width = w; t.height = h;
-    const x = t.getContext('2d', { willReadFrequently: true }); x.fillStyle = 'rgb(128,128,128)'; x.fillRect(0, 0, w, h); x.drawImage(cv, 0, 0);
+    const x = t.getContext('2d', { willReadFrequently: true }); x.fillStyle = 'rgb(128,128,128)';
+      x.fillRect(0, 0, w, h); x.drawImage(cv, 0, 0);
     const d = x.getImageData(0, 0, w, h).data, L = new Float32Array(w * h);
     for (let i = 0; i < w * h; i++) L[i] = 0.3 * d[i * 4] + 0.59 * d[i * 4 + 1] + 0.11 * d[i * 4 + 2];
     out[r + '' + c] = { w, h, L: Array.from(L, (v) => Math.round(v * 10) / 10) };
@@ -82,7 +88,8 @@ export function measure(thick: Cells, behind: Cells) {
   const lb = B('20').L;
   const lf = B('21').L;
   const pick = (a: number[], m: boolean[]) => a.filter((_, i) => m[i]);
-  const sheet = pick(lt.L, lm).sort((a, b) => a - b)[Math.floor(pick(lt.L, lm).length / 2)] ?? 0; // the blade's own thickness
+  // the blade's own thickness
+  const sheet = pick(lt.L, lm).sort((a, b) => a - b)[Math.floor(pick(lt.L, lm).length / 2)] ?? 0;
   const vein = lm.map((m, i) => m && (lt.L[i] ?? 0) > sheet + 25);
   const near = grow(vein, lt.w, lt.h, 5, true);
   const touch = grow(vein, lt.w, lt.h, 1, true);
@@ -133,7 +140,8 @@ async function main(): Promise<number> {
       res.writeHead(200, { 'content-type': TYPES[name.split('.').pop() ?? ''] ?? 'application/octet-stream' });
       res.end(body);
     } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') process.stderr.write(`serve ${name}: ${e}; answered 404\n`); // a missing file is the answer; anything else is reported
+      // a missing file is the answer; anything else is reported
+      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') process.stderr.write(`serve ${name}: ${e}; answered 404\n`);
       res.writeHead(404).end();
     }
   });
@@ -187,7 +195,8 @@ async function main(): Promise<number> {
         ws.send(JSON.stringify({ id: i, method, params }));
       });
     await send('Page.enable');
-    // the render scale (half size while the view moves) is off: this check reads full-size pixels (ink-light does the same)
+    // the render scale (half size while the view moves) is off: this check reads full-size pixels (ink-light does the
+    // same)
     await send('Page.addScriptToEvaluateOnNewDocument', { source: 'globalThis.phyScale = 1;' });
     await send('Emulation.setDeviceMetricsOverride', { width: 1500, height: 900, deviceScaleFactor: 1, mobile: false });
     await send('Page.navigate', { url: `http://127.0.0.1:${served}/board.html` });

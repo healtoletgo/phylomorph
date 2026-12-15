@@ -1,7 +1,12 @@
-// One picture of a built page (docs/phylomorph): serves the folder, drives headless Chrome, writes a PNG, prints its path.
-//   npm run shot -- land.html#turn=180&sun=0.3 --out /path/x.png [--el id] [--wait 3000] [--size 1400x900] [--dpr 1] [--phone (390x844, dpr 3, touch)] [--js code] [--cpu N: throttle the CPU N times] [--result file: the JSON the --js code returns] [--pre code] [--timeout 60000]
-// A hard timeout kills Chrome and exits 1 (headless Chrome can hang on WebGL pages). --el crops to the element with that id (or a
-// CSS selector); page errors, console errors and warnings, and Chrome's own log entries (Log.entryAdded) go to stderr. --js runs in the page before the shot, after the page has loaded and --wait has passed (its result is ignored).
+// One picture of a built page (docs/phylomorph): serves the folder, drives headless Chrome, writes a PNG,
+// prints its path.
+//   npm run shot -- land.html#turn=180&sun=0.3 --out /path/x.png [--el id] [--wait 3000] [--size 1400x900] [--dpr 1]
+//   [--phone (390x844, dpr 3, touch)] [--js code] [--cpu N: throttle the CPU N times] [--result file:
+//   the JSON the --js code returns] [--pre code] [--timeout 60000]
+// A hard timeout kills Chrome and exits 1 (headless Chrome can hang on WebGL pages).
+// --el crops to the element with that id (or a
+// CSS selector); page errors, console errors and warnings, and Chrome's own log entries (Log.entryAdded) go to stderr.
+// --js runs in the page before the shot, after the page has loaded and --wait has passed (its result is ignored).
 
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -62,13 +67,15 @@ const server = createServer((req, res) => {
     res.writeHead(200, { 'content-type': TYPES[name.split('.').pop() ?? ''] ?? 'application/octet-stream' });
     res.end(body);
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') process.stderr.write(`serve ${name}: ${e}; answered 404\n`); // a missing file is the answer; anything else is reported
+    // a missing file is the answer; anything else is reported
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') process.stderr.write(`serve ${name}: ${e}; answered 404\n`);
     res.writeHead(404).end();
   }
 });
 await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
 const served = (server.address() as { port: number }).port;
-// port 0: Chrome picks a free one and writes it to DevToolsActivePort in the profile (a random port in a small range collided between shots running at once, and a shot then drove another shot's Chrome)
+// port 0: Chrome picks a free one and writes it to DevToolsActivePort in the profile (a random port in a small range
+// collided between shots running at once, and a shot then drove another shot's Chrome)
 const dir = mkdtempSync(join(tmpdir(), 'shot-'));
 const chrome = launchChrome(
   CHROME as string,
@@ -123,16 +130,24 @@ try {
     if (d.id) pend.get(d.id)?.(d);
     if (d.method === 'Runtime.exceptionThrown')
       process.stderr.write(
-        `page error: ${JSON.stringify(d.params.exceptionDetails?.exception?.description ?? d.params.exceptionDetails?.text).slice(0, 1500)}\n`,
+        `page error: ${JSON.stringify(
+          d.params.exceptionDetails?.exception?.description ?? d.params.exceptionDetails?.text,
+        ).slice(0, 1500)}\n`,
       );
     // Chrome's own log: WebGL warnings (INVALID_OPERATION and the like) appear only here
     if (d.method === 'Log.entryAdded' && (d.params.entry?.level === 'error' || d.params.entry?.level === 'warning'))
       process.stderr.write(
-        `chrome log ${d.params.entry.level} (${d.params.entry.source}): ${JSON.stringify(d.params.entry.text).slice(0, 1500)}${d.params.entry.url ? ` ${d.params.entry.url}` : ''}\n`,
+        `chrome log ${d.params.entry.level} (${d.params.entry.source}): ${JSON.stringify(d.params.entry.text).slice(
+          0,
+          1500,
+        )}${d.params.entry.url ? ` ${d.params.entry.url}` : ''}\n`,
       );
     if (d.method === 'Runtime.consoleAPICalled' && (d.params.type === 'error' || d.params.type === 'warning'))
       process.stderr.write(
-        `console error: ${JSON.stringify(d.params.args?.[0]?.value ?? d.params.args?.[0]?.description).slice(0, 1500)}\n`,
+        `console error: ${JSON.stringify(d.params.args?.[0]?.value ?? d.params.args?.[0]?.description).slice(
+          0,
+          1500,
+        )}\n`,
       );
   });
   const send = (method: string, params = {}) =>
@@ -165,7 +180,9 @@ try {
   const shot: Record<string, unknown> = { format: 'png' };
   if (el) {
     const r = (await evaluate(
-      `(()=>{const e=document.getElementById(${JSON.stringify(el)})||document.querySelector(${JSON.stringify(el)});if(!e)return null;e.scrollIntoView({block:'center',inline:'center'});const b=e.getBoundingClientRect();return {x:b.x,y:b.y,width:b.width,height:b.height}})()`,
+      `(()=>{const e=document.getElementById(${JSON.stringify(el)})||document.querySelector(${JSON.stringify(el)});` +
+        `if(!e)return null;e.scrollIntoView({block:'center',inline:'center'});const b=e.getBoundingClientRect();` +
+        'return {x:b.x,y:b.y,width:b.width,height:b.height}})()',
     )) as { x: number; y: number; width: number; height: number } | null;
     if (!r) fail(`no element ${el}`);
     await sleep(1500); // a canvas draws only once it is on screen (IntersectionObserver): give it time to wake

@@ -1,4 +1,5 @@
-// Round 1's ground, in the kernel: hills of noise and three peaks of cones. The page's settings extend this form (peak = ...).
+// Round 1's ground, in the kernel: hills of noise and three peaks of cones.
+// The page's settings extend this form (peak = ...).
 object {
   input hillAmp: Length = 60m
   input hillScale: Length = 5000m

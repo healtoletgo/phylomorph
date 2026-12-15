@@ -1,5 +1,7 @@
-// WebGL plumbing for the spine: every call that can fail is checked, and failures go up as errors with their words (the page's
-// boundary puts them in the messages log). One uniform block per frame (the frame block), a texture registry (no hand-numbered units).
+// WebGL plumbing for the spine: every call that can fail is checked,
+// and failures go up as errors with their words (the page's
+// boundary puts them in the messages log). One uniform block per frame (the frame block),
+// a texture registry (no hand-numbered units).
 
 export interface Prog {
   readonly gl: WebGL2RenderingContext;
@@ -39,7 +41,8 @@ export function program(gl: WebGL2RenderingContext, label: string, vs: string, f
   gl.deleteShader(f);
   (p as unknown as { label: string }).label = label; // the cost harness names its draws by this
   const block = gl.getUniformBlockIndex(p, 'Frame');
-  if (block !== gl.INVALID_INDEX) gl.uniformBlockBinding(p, block, 0); // a program that does not read the frame block has none
+  // a program that does not read the frame block has none
+  if (block !== gl.INVALID_INDEX) gl.uniformBlockBinding(p, block, 0);
   const samplers: { loc: WebGLUniformLocation; name: string; target: number }[] = [];
   const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) as number;
   for (let i = 0; i < n; i++) {
@@ -61,7 +64,10 @@ export function program(gl: WebGL2RenderingContext, label: string, vs: string, f
   return { gl, program: p, label, samplers };
 }
 
-/** The texture registry: a texture has a name; a program's samplers are the names it reads; units are assigned here, never by hand. */
+/**
+ * The texture registry: a texture has a name; a program's samplers are the names it reads;
+ * units are assigned here, never by hand.
+ */
 export class Textures {
   private readonly textures = new Map<string, WebGLTexture>();
   private readonly max: number;
@@ -78,7 +84,9 @@ export class Textures {
     for (const v of this.textures.values()) if (v === t) return true;
     return false;
   }
-  /** Bind every texture the program reads and point its samplers at them: a program's samplers take the units in turn, so the world may hold many more textures than there are units
+  /**
+   * Bind every texture the program reads and point its samplers at them:
+   * a program's samplers take the units in turn, so the world may hold many more textures than there are units
    * (a world with several passes ran out at 17 when units were the world's) while each program reads few. */
   use(p: Prog): void {
     const gl = this.gl;
@@ -95,7 +103,10 @@ export class Textures {
   }
 }
 
-/** The frame block: everything that is one value for the whole drawn frame. One definition makes both the GLSL and the layout. */
+/**
+ * The frame block: everything that is one value for the whole drawn frame.
+ * One definition makes both the GLSL and the layout.
+ */
 export const FRAME_FIELDS = [
   ['mat4', 'viewProj'],
   ['vec4', 'eye'], // xyz camera position
@@ -107,13 +118,20 @@ export const FRAME_FIELDS = [
   ['vec4', 'matter'], // x: the index of the ground's matter in the constants texture; y: the river's, or -1
   ['vec4', 'sea'], // x: the sea's level (eye datum); yzw: the ocean's colour (display-encoded)
   ['vec4', 'seaFeel'], // the sea's roughness and transmission
-  ['vec4', 'light'], // rgb: the key light's colour (linear, dimmed by the cover); w: the air's extinction a metre (Terrain's uBeta)
-  ['vec4', 'weather'], // x: the cloud cover; y: the eye's height above the sea (haze's uEyeY); z: the wind, 0 to 1; w: the rain
-  ['vec4', 'stand'], // the rocks in the constants texture: x the index of the first, y how many (twelve constants each); z, w: the meadow's blade height, lowest and highest
-  ['vec4', 'meadow'], // x: the meadow's number; y: 1 when its volume is switched off (the benchmark's stages, Spine.off)
+  // rgb: the key light's colour (linear, dimmed by the cover); w: the air's extinction a metre (Terrain's uBeta)
+  ['vec4', 'light'],
+  // x: the cloud cover; y: the eye's height above the sea (haze's uEyeY); z: the wind, 0 to 1; w: the rain
+  ['vec4', 'weather'],
+  // the rocks in the constants texture: x the index of the first, y how many (twelve constants each); z, w:
+  // the meadow's blade height, lowest and highest
+  ['vec4', 'stand'],
+  // x: the meadow's number; y: 1 when its volume is switched off (the benchmark's stages, Spine.off)
+  ['vec4', 'meadow'],
 ] as const;
 export type FrameField = (typeof FRAME_FIELDS)[number][1];
-export const FRAME_GLSL = `layout(std140) uniform Frame {\n${FRAME_FIELDS.map(([t, n]) => `  ${t} fr_${n};`).join('\n')}\n};\n`;
+export const FRAME_GLSL = `layout(std140) uniform Frame {\n${FRAME_FIELDS.map(([t, n]) => `  ${t} fr_${n};`).join(
+  '\n',
+)}\n};\n`;
 const FRAME_OFFSET = (() => {
   let at = 0;
   const m = new Map<FrameField, number>();

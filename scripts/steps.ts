@@ -1,5 +1,7 @@
-// Runs named shell steps as child processes (each its own process group, so a kill takes its whole tree), in parallel where
-// the steps say so, times each, and can kill everything at a wall-clock limit. Used by quick.ts (the 10 s gate) and check.ts.
+// Runs named shell steps as child processes (each its own process group, so a kill takes its whole tree),
+// in parallel where
+// the steps say so, times each, and can kill everything at a wall-clock limit.
+// Used by quick.ts (the 10 s gate) and check.ts.
 import { spawn } from 'node:child_process';
 
 export type Step = {

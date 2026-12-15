@@ -1,5 +1,7 @@
-// The sheet's shell (ported from Terrain's, rewritten for this tree): the two layouts (a right-hand column, a bottom sheet with detents), the top page and
-// the detail pages that slide over it, Messages, About (theme, version, licence), the copied report and the settings button with its badge. A page brings its own rows
+// The sheet's shell (ported from Terrain's, rewritten for this tree):
+// the two layouts (a right-hand column, a bottom sheet with detents), the top page and
+// the detail pages that slide over it, Messages, About (theme, version, licence),
+// the copied report and the settings button with its badge. A page brings its own rows
 // (`top`, `presets`) and its own About text; the shell knows no row of any page.
 
 import { type Message, messages, note, onMessage } from '../log.ts';
@@ -71,11 +73,14 @@ export function createShell(o: ShellOptions) {
   sheet.id = 'sheet';
   sheet.setAttribute('role', 'dialog');
   sheet.setAttribute('aria-label', 'settings');
-  // the grab handle is the sheet's own (it drags the sheet); everything else, header too, belongs to a page and slides with it
+  // the grab handle is the sheet's own (it drags the sheet); everything else, header too,
+  // belongs to a page and slides with it
   const grab = el('div', 'grab');
   const copies: HTMLButtonElement[] = [];
   const closes: HTMLButtonElement[] = [];
-  /** a page's header: what leads it (the brand, or back and a title), then copy the report and close, as on every page */
+  /**
+   * a page's header: what leads it (the brand, or back and a title), then copy the report and close, as on every page
+   */
   const header = (...lead: HTMLElement[]) => {
     const h = el('div', 'dhead');
     // copy the report (the build, the device, the config and its messages) to the clipboard
@@ -142,7 +147,9 @@ export function createShell(o: ShellOptions) {
     return r;
   };
 
-  /** what each row shows is read again when a part it reads has changed (`null`: whenever the sheet is told, or opens) */
+  /**
+   * what each row shows is read again when a part it reads has changed (`null`: whenever the sheet is told, or opens)
+   */
   const refreshers: { parts: readonly string[] | null; run: () => void }[] = [];
   const refresher = (parts: readonly string[] | null, run: () => void) => refreshers.push({ parts, run });
   const refreshAll = () => {
@@ -154,7 +161,8 @@ export function createShell(o: ShellOptions) {
     s.setAttribute('aria-label', name);
     return s;
   };
-  const presets = pane('Scene, sky and land'); // the page's rows: a button that opens a list, and an arrow to its details
+  // the page's rows: a button that opens a list, and an arrow to its details
+  const presets = pane('Scene, sky and land');
   top.append(presets);
 
   let newer = false; // a new version is out (checkNewer)
@@ -168,11 +176,14 @@ export function createShell(o: ShellOptions) {
   button.type = 'button';
   button.setAttribute('aria-label', 'settings');
   button.innerHTML =
-    '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>';
+    '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" ' +
+    'stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" ' +
+    'cy="17" r="2"/></svg>';
   // the button's one dot: red for errors not yet seen in Messages, else gold for a new version
   function showBadge() {
     const fresh = errors() > seenErrors;
-    // the button and the back arrow carry the same dot: what each leads to (the top page: Messages, the reload) wants a look
+    // the button and the back arrow carry the same dot: what each leads to (the top page:
+    // Messages, the reload) wants a look
     for (const d of [button, back]) {
       d.classList.toggle('bad', fresh);
       d.classList.toggle('newer', newer && !fresh);
@@ -365,7 +376,8 @@ export function createShell(o: ShellOptions) {
     // ---- About: one row (when this build was made, the reload, an arrow into the page) and the page ----
     const about = pane('About');
     top.append(about);
-    // reload: an icon where the other rows have their arrow; gold when a new version is out. One function makes it; the row and the page each hold one, checkNewer lights both
+    // reload: an icon where the other rows have their arrow; gold when a new version is out.
+    // One function makes it; the row and the page each hold one, checkNewer lights both
     const reloads: HTMLButtonElement[] = [];
     const makeReload = () => {
       const b = el('button', 'ico reload');
@@ -373,7 +385,9 @@ export function createShell(o: ShellOptions) {
       b.setAttribute('aria-label', 'reload');
       b.title = 'Reload';
       b.innerHTML =
-        '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4.5h-4.5"/></svg>';
+        '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" ' +
+        'stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 ' +
+        '4v4.5h-4.5"/></svg>';
       b.onclick = () => location.reload();
       reloads.push(b);
       return b;
@@ -387,7 +401,8 @@ export function createShell(o: ShellOptions) {
     const commit = __COMMIT__
       ? link(__COMMIT__.slice(0, 7), `${REPO}/commit/${__COMMIT__}`)
       : el('span', 'built', 'unknown');
-    // the build's date is a link to its commit on GitHub, wherever it shows (Shawn); a click on it opens the commit, not the row's page
+    // the build's date is a link to its commit on GitHub, wherever it shows (Shawn);
+    // a click on it opens the commit, not the row's page
     const builtLink = (): HTMLElement => {
       if (!__COMMIT__) return el('span', 'built', when(page.built));
       const a = link(when(page.built), `${REPO}/commit/${__COMMIT__}`);
@@ -470,7 +485,8 @@ export function createShell(o: ShellOptions) {
     document.body.append(sheet, button);
     apply();
     setInterval(checkNewer, 120000);
-    document.addEventListener('visibilitychange', () => void checkNewer()); // back to the page: often when a phone would notice
+    // back to the page: often when a phone would notice
+    document.addEventListener('visibilitychange', () => void checkNewer());
     void checkNewer();
   }
 

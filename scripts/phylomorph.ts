@@ -10,10 +10,12 @@ import { build } from 'esbuild';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = join(ROOT, 'src/phylomorph');
 const DOCS = join(ROOT, 'docs/phylomorph');
-// the source's own fingerprint, not HEAD's: a page stamped with HEAD is stale the moment it is committed, so every build
+// the source's own fingerprint, not HEAD's: a page stamped with HEAD is stale the moment it is committed,
+// so every build
 // after a commit changed the page and every ship saw a dirty docs/ (a build of the same source must give the same page)
 // when the pages were built, as an ISO instant; a page shows it in the viewer's own time zone
-// (the last commit to the sources, so the same source builds the same page; now, when the sources have uncommitted edits)
+// (the last commit to the sources, so the same source builds the same page;
+// now, when the sources have uncommitted edits)
 const BUILT = (() => {
   const git = (a: string) => execFileSync('git', a.split(' '), { cwd: ROOT }).toString().trim();
   try {
@@ -36,7 +38,8 @@ const COMMIT = (() => {
   walk(join(ROOT, 'src'));
   return h.digest('hex').slice(0, 7);
 })();
-// the commit the sources last changed in (as BUILT is the time of it): the About page links to it; DIRTY when the sources have edits since
+// the commit the sources last changed in (as BUILT is the time of it):
+// the About page links to it; DIRTY when the sources have edits since
 const GIT = (() => {
   const git = (a: string) => execFileSync('git', a.split(' '), { cwd: ROOT }).toString().trim();
   try {
@@ -66,7 +69,8 @@ function appPage(name: string, key: string, css: string, content: string): strin
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport"
+  content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -113,13 +117,21 @@ ${MARK}
 `;
 }
 
-// /terrain2/ was the page's address while the first Terrain page lived at /terrain/: a static redirect, keeping #hash and dropping ?query
-/** the older demos are abandoned (Shawn, 2026-12-13): each carries one bar at its top that points at Landfall; `up` is the path from the page to the site's root */
+// /terrain2/ was the page's address while the first Terrain page lived at /terrain/:
+// a static redirect, keeping #hash and dropping ?query
+/**
+ * the older demos are abandoned (Shawn, 2026-12-13): each carries one bar at its top that points at Landfall;
+ * `up` is the path from the page to the site's root
+ */
 const retired = (html: string, up: string): string => {
   const at = html.search(/<body[^>]*>/i);
   if (at < 0) throw new Error('a retired page has no <body> to put the Landfall bar in');
   const end = html.indexOf('>', at) + 1;
-  const bar = `<a href="${up}landfall/" style="position:fixed;top:0;left:0;right:0;z-index:2147483647;display:block;padding:6px 12px;font:13px/1.3 system-ui,sans-serif;text-align:center;color:#fff4cc;background:rgba(24,19,11,.88);text-decoration:none;border-bottom:1px solid #ffd478">This demo is retired. The new one is <b>Landfall</b> &rarr;</a>`;
+  const bar =
+    `<a href="${up}landfall/" style="position:fixed;top:0;left:0;right:0;z-index:2147483647;display:block;` +
+    'padding:6px 12px;font:13px/1.3 system-ui,sans-serif;text-align:center;color:#fff4cc;background:rgba(24,19,11,' +
+    `.88);text-decoration:none;border-bottom:1px solid #ffd478">This demo is retired. The new one is <b>Landfall</b> ` +
+    '&rarr;</a>';
   return html.slice(0, end) + bar + html.slice(end);
 };
 const REDIRECT = `<!doctype html>
@@ -203,10 +215,13 @@ export async function buildPhylomorph(): Promise<string[]> {
     ),
   ); // stamped like the other pages: a cached bundle never runs under a new page
   cpSync(join(SRC, 'terrain/moon.bin'), join(t2, 'moon.bin')); // the moon's albedo map, 128 KB, fetched by the page
-  cpSync(join(SRC, 'terrain/stars.bin'), join(t2, 'stars.bin')); // the star catalogue: 830 KB, fetched by the page, not in the bundle
-  cpSync(join(SRC, 'terrain/near.bin'), join(t2, 'near.bin')); // the faint stars near the Sun: 73 KB, fetched when the journey first leaves home
+  // the star catalogue: 830 KB, fetched by the page, not in the bundle
+  cpSync(join(SRC, 'terrain/stars.bin'), join(t2, 'stars.bin'));
+  // the faint stars near the Sun: 73 KB, fetched when the journey first leaves home
+  cpSync(join(SRC, 'terrain/near.bin'), join(t2, 'near.bin'));
   writeFileSync(join(t2, 'built.txt'), BUILT); // the page reads this tiny stamp to tell whether a newer build is up
-  // the water lab, /water/: its own folder page on Terrain's sheet shell, so its page takes Terrain's theme script and style (one stylesheet for both)
+  // the water lab, /water/: its own folder page on Terrain's sheet shell,
+  // so its page takes Terrain's theme script and style (one stylesheet for both)
   const w2 = join(DOCS, 'water');
   mkdirSync(w2, { recursive: true });
   await build({
@@ -241,7 +256,8 @@ export async function buildPhylomorph(): Promise<string[]> {
     ),
   );
   writeFileSync(join(w2, 'built.txt'), BUILT);
-  // the water lab rewrite, /water2/: its own folder page on Terrain's sheet shell, so its page takes Terrain's theme script and style (one stylesheet for both)
+  // the water lab rewrite, /water2/: its own folder page on Terrain's sheet shell,
+  // so its page takes Terrain's theme script and style (one stylesheet for both)
   const wd = join(DOCS, 'water2');
   mkdirSync(wd, { recursive: true });
   await build({
@@ -272,7 +288,8 @@ export async function buildPhylomorph(): Promise<string[]> {
     ),
   );
   writeFileSync(join(wd, 'built.txt'), BUILT);
-  // Landfall, /landfall/: the rewrite from scratch (meta/design/landfall-next.md), nothing shared with the older demos' code
+  // Landfall, /landfall/: the rewrite from scratch (meta/design/landfall-next.md),
+  // nothing shared with the older demos' code
   // (the first Landfall, on Terrain's code, is in archive/landfall-v1/ since 2026-12-14)
   const nd = join(DOCS, 'landfall');
   mkdirSync(nd, { recursive: true });
@@ -281,7 +298,8 @@ export async function buildPhylomorph(): Promise<string[]> {
   await build({
     entryPoints: [join(ROOT, 'src/landfall/main.ts')],
     bundle: true,
-    loader: { '.form': 'text', '.glsl': 'text', '.svg': 'text', '.bin': 'binary' }, // the sky library is Terrain's: its GLSL, star and moon data
+    // the sky library is Terrain's: its GLSL, star and moon data
+    loader: { '.form': 'text', '.glsl': 'text', '.svg': 'text', '.bin': 'binary' },
     outfile: join(nd, 'main.js'),
     format: 'iife',
     target: 'es2022',
@@ -304,11 +322,13 @@ export async function buildPhylomorph(): Promise<string[]> {
       () => `<script src="main.js?v=${encodeURIComponent(BUILT)}"></script>`,
     ),
   );
-  // /landfall/next/, where the rewrite was served until 2026-12-14: a redirect to /landfall/ that keeps the address's hash (the scene and view)
+  // /landfall/next/, where the rewrite was served until 2026-12-14:
+  // a redirect to /landfall/ that keeps the address's hash (the scene and view)
   mkdirSync(join(nd, 'next'), { recursive: true });
   writeFileSync(
     join(nd, 'next', 'index.html'),
-    '<!doctype html><meta charset="utf-8"><title>Landfall</title><script>location.replace("../" + location.hash)</script><a href="../">Landfall has moved</a>\n',
+    '<!doctype html><meta charset="utf-8"><title>Landfall</title><script>location.replace("../" + ' +
+      'location.hash)</script><a href="../">Landfall has moved</a>\n',
   );
   // the current's solver of /water2/, a module Worker the page starts by this address (off the page's thread)
   await build({
@@ -320,7 +340,8 @@ export async function buildPhylomorph(): Promise<string[]> {
     legalComments: 'none',
     sourcemap: 'linked',
   });
-  // the coastal world of V8, /coastal/: a viewer that reads the published V8 files in coastal/v8/ at runtime (hand-written, committed: coastal/scene.html and v8/)
+  // the coastal world of V8, /coastal/: a viewer that reads the published V8 files in coastal/v8/ at runtime
+  // (hand-written, committed: coastal/scene.html and v8/)
   const cd = join(DOCS, 'coastal');
   mkdirSync(cd, { recursive: true });
   await build({

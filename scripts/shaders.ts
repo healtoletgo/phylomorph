@@ -1,5 +1,7 @@
-// Compiles every shader of the ink renderer (src/ink/gl.ts SHADERS) and links its programs, in headless Chrome's own WebGL2 (the real
-// compiler, no page, no scene), so a shader that does not compile fails `npm run quick`, not the page. Prints the first error.
+// Compiles every shader of the ink renderer (src/ink/gl.ts SHADERS) and links its programs,
+// in headless Chrome's own WebGL2 (the real
+// compiler, no page, no scene), so a shader that does not compile fails `npm run quick`, not the page.
+// Prints the first error.
 
 import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';

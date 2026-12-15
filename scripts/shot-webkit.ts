@@ -1,6 +1,8 @@
 // One picture of a built page in WebKit (Playwright's WebKit, the engine under iOS Chrome/Safari).
-//   node scripts/shot-webkit.ts land.html#sun=0.54&turn=20 --out /path/x.png [--size 393x662] [--dpr 3] [--wait 4000] [--el id] [--info] [--strict]
-// Prints the PNG path, then (with --info) the WebGL renderer and extensions. Needs playwright-core: set PLAYWRIGHT_CORE to its folder
+//   node scripts/shot-webkit.ts land.html#sun=0.54&turn=20 --out /path/x.png [--size 393x662] [--dpr 3] [--wait 4000]
+//   [--el id] [--info] [--strict]
+// Prints the PNG path, then (with --info) the WebGL renderer and extensions. Needs playwright-core:
+// set PLAYWRIGHT_CORE to its folder
 // if it is not found beside this repo or in ~/projects/glyphrunner/node_modules.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -54,7 +56,8 @@ const server = createServer((req, res) => {
     res.writeHead(200, { 'content-type': TYPES[name.split('.').pop() ?? ''] ?? 'application/octet-stream' });
     res.end(readFileSync(join(DOCS, name)));
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') process.stderr.write(`serve ${name}: ${e}; answered 404\n`); // a missing file is the answer; anything else is reported
+    // a missing file is the answer; anything else is reported
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') process.stderr.write(`serve ${name}: ${e}; answered 404\n`);
     res.writeHead(404).end();
   }
 });

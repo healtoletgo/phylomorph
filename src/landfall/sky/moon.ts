@@ -1,13 +1,22 @@
-// Vendored from Terrain's moon.ts (Terrain's sky, ported unchanged so Landfall owns its sky; since 2026-12-15 the only copy: Terrain's pages import it).
-// The moon's disc, drawn crisp: at the canvas's own pixels, after the sky is laid down and the stars added, so it stays sharp however small the sky's target is.
-// The sky's pass keeps what is soft (the moon's light on the clouds, its halo and bloom) and writes into its target's alpha how much of the disc the sky lets through
-// at each pixel (cloud, haze, gloom); this pass multiplies by it, as the crisp stars do (stars.ts), so a cloud still hides it smoothly.
-//  - the face is a real albedo map (moon.bin: 512 x 256 bytes, greyscale, equirectangular, longitude 0 at the middle, north up), from NASA's Scientific Visualization
-//    Studio, the CGI Moon Kit (https://svs.gsfc.nasa.gov/4720/, lroc_color_poles_2k.tif from the Lunar Reconnaissance Orbiter Camera, public domain), made grey and
+// Vendored from Terrain's moon.ts (Terrain's sky, ported unchanged so Landfall owns its sky;
+// since 2026-12-15 the only copy: Terrain's pages import it).
+// The moon's disc, drawn crisp: at the canvas's own pixels, after the sky is laid down and the stars added,
+// so it stays sharp however small the sky's target is.
+// The sky's pass keeps what is soft (the moon's light on the clouds,
+// its halo and bloom) and writes into its target's alpha how much of the disc the sky lets through
+// at each pixel (cloud, haze, gloom); this pass multiplies by it, as the crisp stars do (stars.ts),
+// so a cloud still hides it smoothly.
+//  - the face is a real albedo map (moon.bin: 512 x 256 bytes, greyscale, equirectangular, longitude 0 at the middle,
+//  north up), from NASA's Scientific Visualization
+//    Studio, the CGI Moon Kit (https://svs.gsfc.nasa.gov/4720/, lroc_color_poles_2k.tif from the Lunar Reconnaissance
+//    Orbiter Camera, public domain), made grey and
 //    scaled down; fetched once beside the page, like stars.bin. The near side faces us (no libration).
-//  - the disc is the near face of a sphere seen from the observer: its north pole is where the ecliptic's lies in the sky (when.ts), so it turns with the latitude and the
-//    hour, and in the south it stands on its head against the north; the sun lights it from where the sun is, by Lommel-Seeliger (the regolith's law: no limb darkening at
-//    full, a soft terminator), so the phase and the bright limb follow from the two places; the night side holds earthshine; an eclipse tints it.
+//  - the disc is the near face of a sphere seen from the observer:
+//  its north pole is where the ecliptic's lies in the sky (when.ts), so it turns with the latitude and the
+//    hour, and in the south it stands on its head against the north;
+//    the sun lights it from where the sun is, by Lommel-Seeliger (the regolith's law: no limb darkening at
+//    full, a soft terminator), so the phase and the bright limb follow from the two places;
+//    the night side holds earthshine; an eclipse tints it.
 //  - its size is its angular radius, from the ephemeris's distance (the sky's pass reads the same number for its halo).
 import { locations, made, program } from './gl.ts';
 import { problem } from './problems.ts';
@@ -93,13 +102,15 @@ void main() {
 
   // the surface under this pixel: its selenographic longitude and latitude (the near side faces us), the map read there
   vec2 mp = vec2(0.5 + atan(m.x, mu) / (2.0 * PI), 0.5 - asin(clamp(m.y, -1.0, 1.0)) / PI);
-  float albedo = pow(texture(uMap, mp).r / 0.62, 1.6); // the highlands about 1, the seas a third (the map is stretched for looking at)
+  // the highlands about 1, the seas a third (the map is stretched for looking at)
+  float albedo = pow(texture(uMap, mp).r / 0.62, 1.6);
 
   // Lommel-Seeliger: flat across a full moon, nothing at the terminator, softly; and the surge about opposition
   float ls = max(mu0, 0.0) * 2.0 / max(mu0 + mu, 1e-3);
   ls *= 1.0 + 0.5 * smoothstep(0.7, 1.0, phase);
 
-  // the Earth's shadow: a circle near three times the moon's width, its centre the point opposite the sun, biting in from the limb the moon moves toward
+  // the Earth's shadow: a circle near three times the moon's width, its centre the point opposite the sun,
+  // biting in from the limb the moon moves toward
   float umbra = 0.0, deep = 0.0, penDim = 0.0;
   if (uEclipse > 0.0) {
     vec2 toShadow = normalize(-vec2(dot(uSun, right), dot(uSun, up)) + vec2(1e-7, 0.0));
@@ -112,8 +123,10 @@ void main() {
     penDim = smoothstep(UMBRA_R + 1.8, UMBRA_R, dist) * smoothstep(0.0, 0.05, uEclipse);
   }
 
-  // the sky's own light, as the sky pass left it (linear, without the stars, which come in their own pass): the air between us and the moon glows in front of
-  // its dark face as it does in front of far mountains, so the dark face shows the sky's colour, never black; it hides only the stars behind it. By night the
+  // the sky's own light, as the sky pass left it (linear, without the stars, which come in their own pass):
+  // the air between us and the moon glows in front of
+  // its dark face as it does in front of far mountains, so the dark face shows the sky's colour, never black;
+  // it hides only the stars behind it. By night the
   // rock adds its earthshine on top
   vec3 back = L(gate.rgb);
   vec3 shine = L(vec3(0.62, 0.68, 0.78)) * albedo * 0.012 * (1.4 - phase) * MOON_LUM;
@@ -170,8 +183,10 @@ export function createMoon(gl: WebGL2RenderingContext, ready: () => void) {
       return loading;
     },
     /**
-     * adds the moon to the framebuffer bound now (the canvas, cw x ch pixels, the sky and stars just laid in it): `gate` is the sky's target, its alpha what of
-     * the disc gets through. The state's moon and sun (elevations radians, bearings degrees), the camera as the sky was drawn with.
+     * adds the moon to the framebuffer bound now (the canvas, cw x ch pixels, the sky and stars just laid in it):
+     * `gate` is the sky's target, its alpha what of
+     * the disc gets through. The state's moon and sun (elevations radians, bearings degrees),
+     * the camera as the sky was drawn with.
      */
     draw(
       cam: { yaw: number; pitch: number; fov: number },

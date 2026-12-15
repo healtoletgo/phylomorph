@@ -1,8 +1,13 @@
-// The zoom sweep on Landfall: a patch of the world must keep its colour at every zoom (Shawn, 2026-12-15: a hill changed colour as it was zoomed). For each patch (a bearing
-// and a tilt) it shoots the view at each fov, takes the part of the picture the narrowest fov holds (the same directions, so the same ground), and prints its mean linear
-// colour (green pixels only: the meadow) as a share of the narrowest's. A share far from 1 is a representation whose mean changes with the pixel's footprint.
-//   node scripts/landfall-zoom.ts [--yaw -43.16] [--tilts -6,2,6] [--fovs 5,9,15,25,40,60] [--leave blades] [--size 393x671] [--dpr 2] [--tol 0.08]
-// Exit 1 when any share is further from 1 than --tol. Build first (npm run build). About 2.5 minutes for the default three patches.
+// The zoom sweep on Landfall: a patch of the world must keep its colour at every zoom (Shawn, 2026-12-15:
+// a hill changed colour as it was zoomed). For each patch (a bearing
+// and a tilt) it shoots the view at each fov, takes the part of the picture the narrowest fov holds (the same
+// directions, so the same ground), and prints its mean linear
+// colour (green pixels only: the meadow) as a share of the narrowest's.
+// A share far from 1 is a representation whose mean changes with the pixel's footprint.
+//   node scripts/landfall-zoom.ts [--yaw -43.16] [--tilts -6,2,6] [--fovs 5,9,15,25,40,60] [--leave blades] [--size
+//   393x671] [--dpr 2] [--tol 0.08]
+// Exit 1 when any share is further from 1 than --tol. Build first (npm run build).
+// About 2.5 minutes for the default three patches.
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -64,7 +69,10 @@ function patchMean(png: string, fov: number): [number, number, number] {
 }
 function shoot(tilt: number, fov: number): string {
   const png = join(dir, `t${tilt}-f${fov}.png`);
-  const js = `window.__landfall.cameraTo(${yaw}, ${tilt}, ${fov}); window.__landfall.leaveOut(${JSON.stringify(leave ? leave.split(',') : [])}); window.__landfall.hold(10); await new Promise(r => setTimeout(r, 2500));`;
+  const js =
+    `window.__landfall.cameraTo(${yaw}, ${tilt}, ${fov}); ` +
+    `window.__landfall.leaveOut(${JSON.stringify(leave ? leave.split(',') : [])}); window.__landfall.hold(10); await ` +
+    'new Promise(r => setTimeout(r, 2500));';
   for (const attempt of [1, 2]) {
     const r = spawnSync(
       'npm',

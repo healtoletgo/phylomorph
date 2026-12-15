@@ -1,10 +1,15 @@
 // The star catalogue for Terrain, made once by hand (not part of the build: no network there):
 //   node scripts/stars.ts
-// Downloads the HYG database (v4.1, from Hipparcos, Yale Bright Star and Gliese; CC BY-SA 4.0: https://github.com/astronexus/HYG-Database),
-// keeps stars to apparent magnitude 8 (not the Sun) and writes src/phylomorph/terrain/stars.bin: little-endian Float32 per star
-// [x, y, z, mag, ci]: equatorial J2000 position in light years (x to the vernal equinox, z to the north pole), apparent magnitude, B-V (0.65 when missing).
-// Every fainter star within NEAR_LY of the Sun goes to near.bin (the same layout), fetched only when the journey leaves the Sun: seen from far round the loop,
-// the stars near it are missing from the first file. Also writes journeystars.ts: the named bright stars the loop passes (journey.ts), for the strip's ribbon.
+// Downloads the HYG database (v4.1, from Hipparcos, Yale Bright Star and Gliese; CC BY-SA 4.0:
+// https://github.com/astronexus/HYG-Database),
+// keeps stars to apparent magnitude 8 (not the Sun) and writes src/phylomorph/terrain/stars.bin:
+// little-endian Float32 per star
+// [x, y, z, mag, ci]: equatorial J2000 position in light years (x to the vernal equinox, z to the north pole),
+// apparent magnitude, B-V (0.65 when missing).
+// Every fainter star within NEAR_LY of the Sun goes to near.bin (the same layout),
+// fetched only when the journey leaves the Sun: seen from far round the loop,
+// the stars near it are missing from the first file. Also writes journeystars.ts:
+// the named bright stars the loop passes (journey.ts), for the strip's ribbon.
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { eyeAt, travelled } from '../src/phylomorph/terrain/journey.ts';
@@ -69,7 +74,8 @@ const write = (path: string, list: number[][]) => {
 write(OUT, rows);
 write(NEAR_OUT, near);
 
-// the stars the loop passes: each named star's closest approach (to 0.02 degree), kept when near and bright enough from there; a pair that is one
+// the stars the loop passes: each named star's closest approach (to 0.02 degree),
+// kept when near and bright enough from there; a pair that is one
 // place (Alpha Centauri's two names) is the brighter name alone
 const eyes = Array.from({ length: 18000 }, (_, k) => eyeAt(k * 0.02));
 const passes: { deg: number; name: string; at: number; ly: number; mag: number; home: number }[] = [];
@@ -91,11 +97,13 @@ passes.sort((a, b) => a.deg - b.deg || a.home - b.home);
 const kept = passes.filter((p, i) => !passes.some((q, j) => j < i && Math.abs(q.deg - p.deg) < 1));
 for (const p of kept)
   process.stdout.write(
-    `  ${p.name}: ${p.at.toFixed(1)} ly away at ${p.deg.toFixed(1)} deg (${p.ly.toFixed(0)} ly round), magnitude ${p.mag.toFixed(1)} there\n`,
+    `  ${p.name}: ${p.at.toFixed(1)} ly away at ${p.deg.toFixed(1)} deg (${p.ly.toFixed(0)} ly round), magnitude ` +
+      `${p.mag.toFixed(1)} there\n`,
   );
 writeFileSync(
   PASSES_OUT,
-  `// The named bright stars the journey's loop passes (made by scripts/stars.ts): [degrees round the loop at the closest approach, name, light years away then]
+  `// The named bright stars the journey's loop passes (made by scripts/stars.ts): [degrees round the loop at the ` +
+    `closest approach, name, light years away then]
 export const PASSES: [number, string, number][] = [
 ${kept.map((p) => `  [${p.deg.toFixed(2)}, ${JSON.stringify(p.name)}, ${p.at.toFixed(1)}],`).join('\n')}
 ];

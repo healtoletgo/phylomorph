@@ -1,7 +1,12 @@
-// The tilt and zoom band: a vertical band along the left of the scene, the horizon across its middle, straight up and straight down
-// toward its ends (which reach half the widest view past them, so the window is always whole) (the sky's colour for the hour above it, the land's below). A window on it is what the view shows: drag the window to tilt, drag
-// its top or bottom edge to zoom (the other edge stays, until the zoom reaches its limit: then it comes along, and the drag tilts).
-// A tick and a label mark each named zoom point (1x, Life size) as the window would be at it: dragging an edge near one snaps to it, a tap
+// The tilt and zoom band: a vertical band along the left of the scene, the horizon across its middle,
+// straight up and straight down
+// toward its ends (which reach half the widest view past them, so the window is always whole)
+// (the sky's colour for the hour above it, the land's below). A window on it is what the view shows:
+// drag the window to tilt, drag
+// its top or bottom edge to zoom (the other edge stays, until the zoom reaches its limit:
+// then it comes along, and the drag tilts).
+// A tick and a label mark each named zoom point (1x, Life size) as the window would be at it:
+// dragging an edge near one snaps to it, a tap
 // on a label glides to it.
 import { onKeys, onWheel, repainted, sliderCanvas } from './instrument.ts';
 import { skyAt } from './timestrip.ts';
@@ -29,7 +34,8 @@ export function createTilt(src: Source) {
   box.append(cv);
   document.body.append(box);
 
-  const end = () => 90 + src.range()[1] / 2; // the band's ends, degrees of tilt: straight up or down, and half the widest view beyond
+  // the band's ends, degrees of tilt: straight up or down, and half the widest view beyond
+  const end = () => 90 + src.range()[1] / 2;
   const yOf = (deg: number, h: number) => ((end() - deg) / (2 * end())) * h; // a tilt to the band's pixels
   const degOf = (y: number, h: number) => end() - (y / h) * 2 * end();
 
@@ -67,7 +73,8 @@ export function createTilt(src: Source) {
     if (y0 > 0) c.fillRect(0, y0 - 1, bw, 2);
     if (y1 < h) c.fillRect(0, y1 - 1, bw, 2);
     c.restore();
-    // the zoom points: a tick at each edge the window would have there, the label beside one of them (the lower if the upper is at the end
+    // the zoom points: a tick at each edge the window would have there,
+    // the label beside one of them (the lower if the upper is at the end
     // of the band or on the last label)
     labels = [];
     c.font = '600 10px system-ui, sans-serif';
@@ -102,7 +109,10 @@ export function createTilt(src: Source) {
     cv.setAttribute('aria-valuetext', `tilt ${Math.round(src.pitch())} degrees, ${Math.round(src.fov())} degrees fov`);
     draw();
   };
-  /** the page calls this whenever it may have changed: the picture is made again only if the tilt, the height, its limits or the hour moved */
+  /**
+   * the page calls this whenever it may have changed: the picture is made again only if the tilt, the height,
+   * its limits or the hour moved
+   */
   const update = repainted(
     cv,
     () => `${src.pitch()}|${src.fov()}|${src.range()}|${src.hour()}|${src.points().map((p) => p.fov)}`,
@@ -128,7 +138,8 @@ export function createTilt(src: Source) {
     const bottom = p - t / 2;
     const y0 = yOf(top, h);
     const y1 = yOf(bottom, h);
-    // what a finger takes: the window's middle always moves it; a band inside each edge (up to a quarter of the window) and a finger's
+    // what a finger takes: the window's middle always moves it; a band inside each edge (up to a quarter of the window)
+    // and a finger's
     // width outside it zoom; farther off, the window comes to the finger and follows it
     const inside = Math.min(16, (y1 - y0) / 4);
     const FINGER = 44;

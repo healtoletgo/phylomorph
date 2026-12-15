@@ -1,7 +1,11 @@
-// The gate that runs on every publish: a HARD 10 s of wall time. Everything runs in parallel where it can, each step is timed, and
-// at the limit every child is killed and the gate fails. Since 2026-12-13 the older demos are abandoned (Shawn: "we dont need to
-// run their tests"); the gate covers Landfall only: typecheck and lint of everything (they are fast and keep the build whole),
-// Landfall's tests, and the browser smoke of Landfall (src/landfall/, at /landfall/) once built. The full check is `npm run check`.
+// The gate that runs on every publish: a HARD 10 s of wall time. Everything runs in parallel where it can,
+// each step is timed, and
+// at the limit every child is killed and the gate fails. Since 2026-12-13 the older demos are abandoned (Shawn:
+// "we dont need to
+// run their tests"); the gate covers Landfall only: typecheck and lint of everything (they are fast and keep the build
+// whole),
+// Landfall's tests, and the browser smoke of Landfall (src/landfall/, at /landfall/) once built.
+// The full check is `npm run check`.
 //   npm run quick
 import { report, runSteps, type Step, secs } from './steps.ts';
 

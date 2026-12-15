@@ -1,5 +1,7 @@
-// The polar printer and the source edit: S3 writes a moved literal back into the source text. A bearing is printed in degrees clockwise from north (`@247.5°/120m`),
-// to a millionth of a degree; a length in metres to the millimetre (km for a whole number of hundreds of metres from 1 km up). What is printed is lexed again and must be what was meant.
+// The polar printer and the source edit: S3 writes a moved literal back into the source text.
+// A bearing is printed in degrees clockwise from north (`@247.5°/120m`),
+// to a millionth of a degree; a length in metres to the millimetre (km for a whole number of hundreds of metres from 1
+// km up). What is printed is lexed again and must be what was meant.
 
 import type { Interval } from './ast.ts';
 import type { Span } from './diagnostics.ts';

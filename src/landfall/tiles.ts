@@ -1,8 +1,14 @@
-// The water's simulated band (round 7, step 2 of meta/design/water-bands.md), ported from Terrain's sim.ts and rewritten: a linear wave equation on a height and its rate, carried by the baked
-// current (semi-Lagrangian), on fixed tiles of 256 x 256 cells of 0.1 m (25.6 m). A tile is opened round each source not yet covered: the rapids (water running fast) and the water just behind a rock that
-// stands in the river, found from the stores' own numbers (the current, the water's level against the ground), never by a form's name. All the tiles live in one atlas pair (ping-pong, RGBA16F: R height,
-// G its rate); a table, a texel a tile, says where each stands, so there is no cap on them (the atlas is as big as the tiles need, and the GPU's texture size is the only bound, which is checked).
-// Static per cell: stir (the forcing), damping (below 0: a wall, a rock or dry ground), the current. Tile edges absorb. The band only adds to the surface: water.ts reads it through resolved(2 dx, footprint).
+// The water's simulated band (round 7, step 2 of meta/design/water-bands.md),
+// ported from Terrain's sim.ts and rewritten: a linear wave equation on a height and its rate, carried by the baked
+// current (semi-Lagrangian), on fixed tiles of 256 x 256 cells of 0.1 m (25.6 m).
+// A tile is opened round each source not yet covered: the rapids (water running fast)
+// and the water just behind a rock that
+// stands in the river, found from the stores' own numbers (the current, the water's level against the ground),
+// never by a form's name. All the tiles live in one atlas pair (ping-pong, RGBA16F: R height,
+// G its rate); a table, a texel a tile, says where each stands, so there is no cap on them (the atlas is as big as the
+// tiles need, and the GPU's texture size is the only bound, which is checked).
+// Static per cell: stir (the forcing), damping (below 0: a wall, a rock or dry ground), the current.
+// Tile edges absorb. The band only adds to the surface: water.ts reads it through resolved(2 dx, footprint).
 // Made once per place (the eye, the world); zoom computes nothing.
 
 import { checkError, checkFramebuffer, type Prog, program } from './gl.ts';
@@ -12,8 +18,10 @@ import { info, note } from './log.ts';
 export const CELLS = 256;
 export const DX = 0.1;
 export const SIDE = CELLS * DX; // a tile's side, m
-// one step a frame, as long as the frame (2026-12-14: a fixed 1/60 s step held a 30 fps phone at half speed); a frame longer than
-// MAX_DT is stepped MAX_DT, so the simulation's clock slows and never queues work. MAX_DT keeps the step stable: the wave's Courant
+// one step a frame, as long as the frame (2026-12-14: a fixed 1/60 s step held a 30 fps phone at half speed);
+// a frame longer than
+// MAX_DT is stepped MAX_DT, so the simulation's clock slows and never queues work. MAX_DT keeps the step stable:
+// the wave's Courant
 // number SPEED * MAX_DT / DX is 0.33 (under 1/sqrt 2), and the current's advection is semi-Lagrangian
 const MAX_DT = 1 / 30;
 const G = 9.8;
@@ -21,7 +29,9 @@ const SPEED = 1.0; // the band's wave speed, m/s
 const FORCE = 0.1; // the forcing a unit of stir gives the rate of change, m/s^2
 const DAMPING = 1.5; // 1/s: stirred water settles within a second or two of the stirring
 const RAPIDS = 0.8; // m/s: water running faster than this over a bed is stirred
-const FROUDE = 0.6; // water this fast for its depth (v / sqrt(g d)) over a bed is rapids: the scene writes no rapids form, so the stores' own numbers say where they run
+// water this fast for its depth (v / sqrt(g d)) over a bed is rapids:
+// the scene writes no rapids form, so the stores' own numbers say where they run
+const FROUDE = 0.6;
 const CLUSTER = 3; // m: rapids are found in clusters this wide
 const MARGIN = 8; // m: a source within this of a tile's centre is covered by it
 
@@ -37,7 +47,10 @@ export interface TileRock {
   width: number;
 }
 export interface Tiles {
-  /** a texel a tile: x, z of its corner (m), its slot in the atlas (columns, rows); a slot below 0: none (the table is never empty) */
+  /**
+   * a texel a tile: x, z of its corner (m), its slot in the atlas (columns, rows); a slot below 0:
+   * none (the table is never empty)
+   */
   table: WebGLTexture;
   /** the atlas's height and rate */
   h(): WebGLTexture;
@@ -48,20 +61,24 @@ export interface Tiles {
 }
 
 const VS = `#version 300 es
-void main() { vec2 v = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(v * 2.0 - 1.0, 0.0, 1.0); }`;
+void main() { vec2 v = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+  gl_Position = vec4(v * 2.0 - 1.0, 0.0, 1.0); }`;
 const FS = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 uniform sampler2D uData, uState; uniform float uFrame, uDt; out vec4 o;
 const int N = ${CELLS}; const float DX = ${DX.toFixed(2)}, C2 = ${(SPEED * SPEED).toFixed(2)};
-float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float hash(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float vnoise(vec2 p, float k) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i + k), hash(i + vec2(1, 0) + k), f.x), mix(hash(i + vec2(0, 1) + k), hash(i + vec2(1, 1) + k), f.x), f.y); }
+  return mix(mix(hash(i + k), hash(i + vec2(1, 0) + k), f.x),
+    mix(hash(i + vec2(0, 1) + k), hash(i + vec2(1, 1) + k), f.x), f.y); }
 void main() {
   ivec2 px = ivec2(gl_FragCoord.xy), tile = px / N, loc = px - tile * N, base = tile * N;
   vec2 atlas = vec2(textureSize(uData, 0));
   vec4 d = texelFetch(uData, px, 0);
   if (d.y < 0.0) { o = vec4(0.0); return; } // a wall: a rock or dry ground
-  vec2 src = clamp(vec2(loc) + 0.5 - d.zw * uDt / DX, vec2(0.5), vec2(float(N) - 0.5)); // the current carries the band (semi-Lagrangian)
+  // the current carries the band (semi-Lagrangian)
+  vec2 src = clamp(vec2(loc) + 0.5 - d.zw * uDt / DX, vec2(0.5), vec2(float(N) - 0.5));
   vec4 s = texture(uState, (vec2(base) + src) / atlas);
   vec4 c = texelFetch(uState, px, 0);
   float lap = -4.0 * c.x;
@@ -73,8 +90,10 @@ void main() {
   }
   vec2 e = min(vec2(loc), vec2(N - 1 - loc)); float edge = min(e.x, e.y); // the tile's edge absorbs
   float damp = d.y + 40.0 * (1.0 - smoothstep(0.0, 24.0, edge));
-  float kick = (vnoise(vec2(loc) * 0.25 + vec2(tile) * 17.0, floor(uFrame) * 7.31) - 0.5) * 2.0; // stirring, a few cells wide, new at every step
-  float rate = (s.y + (C2 * lap / (DX * DX) + ${FORCE.toFixed(3)} * d.x * kick) * uDt) / (1.0 + damp * uDt); // damping implicit: stable at any step (the edge sponge reaches 41/s)
+  // stirring, a few cells wide, new at every step
+  float kick = (vnoise(vec2(loc) * 0.25 + vec2(tile) * 17.0, floor(uFrame) * 7.31) - 0.5) * 2.0;
+  // damping implicit: stable at any step (the edge sponge reaches 41/s)
+  float rate = (s.y + (C2 * lap / (DX * DX) + ${FORCE.toFixed(3)} * d.x * kick) * uDt) / (1.0 + damp * uDt);
   o = vec4(s.x + rate * uDt, rate, 0.0, 0.0);
 }`;
 
@@ -114,7 +133,10 @@ function reader(eye: [number, number]) {
 
 type Source = { x: number; z: number };
 
-/** The sources: rapids (wet texels whose current runs over RAPIDS and whose Froude number is over FROUDE, one for each cluster) and the water just behind each rock standing in the river. */
+/**
+ * The sources: rapids (wet texels whose current runs over RAPIDS and whose Froude number is over FROUDE,
+ * one for each cluster) and the water just behind each rock standing in the river.
+ */
 export function findSources(
   eye: [number, number],
   rb: Readback,
@@ -142,7 +164,8 @@ export function findSources(
     const h = read(r.x, r.z, 0, rb.ground);
     const vx = read(r.x, r.z, 1, rb.water);
     const vz = read(r.x, r.z, 2, rb.water);
-    // a rock stands in the river where the water's level is over the ground at its foot (the sea's own level is not a river's)
+    // a rock stands in the river where the water's level is over the ground at its foot (the sea's own level is not a
+    // river's)
     if (lvl === null || h === null || vx === null || vz === null || lvl <= h) continue;
     wakes.push({ ...r, vx, vz });
   }
@@ -162,7 +185,11 @@ export function openTiles(sources: Source[]): [number, number][] {
   return corners;
 }
 
-/** The nodes of the eye's grid a tile's cells read (a rectangle of the grid, whole rings when the tile holds the eye or crosses the axis it measures angles from), hashed with the numbers a tile reads from them */
+/**
+ * The nodes of the eye's grid a tile's cells read (a rectangle of the grid,
+ * whole rings when the tile holds the eye or crosses the axis it measures angles from),
+ * hashed with the numbers a tile reads from them
+ */
 function nodesHash(ox: number, oz: number, eye: [number, number], rb: Readback): string {
   const x0 = ox - eye[0];
   const z0 = oz - eye[1];
@@ -205,7 +232,11 @@ function nodesHash(ox: number, oz: number, eye: [number, number], rb: Readback):
   return `${(h1 >>> 0).toString(36)}${(h2 >>> 0).toString(36)}`;
 }
 
-/** The cells found for a tile, by what they were found from: the nodes under the tile, the sea, the rocks near it. A drag that leaves a tile's surroundings as they were finds its cells again (a tile's cells cost a few ms to find, a hundred tiles' worth in a world); the cells are returned, never changed. */
+/**
+ * The cells found for a tile, by what they were found from: the nodes under the tile, the sea, the rocks near it.
+ * A drag that leaves a tile's surroundings as they were finds its cells again (a tile's cells cost a few ms to find,
+ * a hundred tiles' worth in a world); the cells are returned, never changed.
+ */
 const tileMemo = new Map<string, Float32Array>();
 const TILE_MEMO_MAX = 48; // blocks of 1 MB
 function tileCells(
@@ -224,7 +255,14 @@ function tileCells(
   const wallRocks = rocks.filter(
     (r) => Math.abs(r.x - (ox + SIDE / 2)) < SIDE / 2 + r.width && Math.abs(r.z - (oz + SIDE / 2)) < SIDE / 2 + r.width,
   );
-  const key = `${ox},${oz}|${eye.join(',')}|${sea}|${nodesHash(ox, oz, eye, rb)}|${near.map((r) => `${r.x},${r.z},${r.width},${r.vx},${r.vz}`).join(';')}|${wallRocks.map((r) => `${r.x},${r.z},${r.width}`).join(';')}`;
+  const key = `${ox},${oz}|${eye.join(',')}|${sea}|${nodesHash(
+    ox,
+    oz,
+    eye,
+    rb,
+  )}|${near.map((r) => `${r.x},${r.z},${r.width},${r.vx},${r.vz}`).join(';')}|${wallRocks
+    .map((r) => `${r.x},${r.z},${r.width}`)
+    .join(';')}`;
   const had = tileMemo.get(key);
   if (had) {
     tileMemo.delete(key);
@@ -268,7 +306,10 @@ function tileCells(
   return data;
 }
 
-/** Makes the tiles for a place: reads what the stores say (once), opens the tiles, fills their static cells, and returns the machinery that steps them. */
+/**
+ * Makes the tiles for a place: reads what the stores say (once), opens the tiles, fills their static cells,
+ * and returns the machinery that steps them.
+ */
 export function createTiles(
   gl: WebGL2RenderingContext,
   eye: [number, number],
@@ -331,7 +372,8 @@ export function createTiles(
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   checkError(gl, 'making the water tiles');
   info(
-    `water tiles: ${n} (${rapids.length} rapids clusters, ${wakes.length} rocks in the river), atlas ${side}², made in ${(performance.now() - t0).toFixed(0)} ms`,
+    `water tiles: ${n} (${rapids.length} rapids clusters, ${wakes.length} rocks in the river), atlas ${side}², made ` +
+      `in ${(performance.now() - t0).toFixed(0)} ms`,
   );
   let prog: Prog | undefined;
   let cur = 0;
@@ -352,8 +394,10 @@ export function createTiles(
     },
     step(dt: number, visible: (x: number, z: number, r: number) => boolean) {
       if (!n) return;
-      // the clock: one step of the frame's real time, at most MAX_DT; while frames run longer the simulation runs slower than real
-      // time. Said when slow frames have lasted half a second (one hitch is not news), and again when it has kept up for 2 s
+      // the clock: one step of the frame's real time, at most MAX_DT;
+      // while frames run longer the simulation runs slower than real
+      // time. Said when slow frames have lasted half a second (one hitch is not news),
+      // and again when it has kept up for 2 s
       const now = performance.now();
       if (dt > MAX_DT) {
         slow = slow ?? { at: now, count: 0, said: false };
@@ -366,7 +410,8 @@ export function createTiles(
       } else if (slow && now - (slow.last ?? slow.at) > 2000) {
         if (slow.said)
           note(
-            `water tiles: back to real time (${slow.count} slow frames, over ${(((slow.last ?? slow.at) - slow.at) / 1000).toFixed(1)} s)`,
+            `water tiles: back to real time (${slow.count} slow frames, over ` +
+              `${(((slow.last ?? slow.at) - slow.at) / 1000).toFixed(1)} s)`,
           );
         slow = null;
       }

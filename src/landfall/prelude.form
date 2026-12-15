@@ -1,14 +1,19 @@
-// The prelude: the catalog of Landfall, written in Form. The constants an older lowering held are the visible defaults below.
-// Any form may be a part of any other; nothing here knows a kind. A form that states a height in its place holds the ground to it.
+// The prelude: the catalog of Landfall, written in Form. The constants an older lowering held are the visible defaults
+// below.
+// Any form may be a part of any other; nothing here knows a kind. A form that states a height in its place holds the
+// ground to it.
 
-// What a form is made of (matter): colour, roughness, transmission, one shape on every form. A form that says nothing is plain grey stuff.
+// What a form is made of (matter): colour, roughness, transmission, one shape on every form.
+// A form that says nothing is plain grey stuff.
 let plain = matter(color(0.5, 0, 0°, 1), 0.5, 0)
 // The land's three matters (Terrain's materials, the grass's colour seen from far, the rock's blue grey, the snow)
-let grassMatter = matter(color(0.4717, 0.0874, 124.93°, 1), 0.8, 0.2) // the meadow's green (2026-12-14, from Shawn's meadow photos; the blades' MD_BASE..MD_TIP at 0.4)
+// the meadow's green (2026-12-14, from Shawn's meadow photos; the blades' MD_BASE..MD_TIP at 0.4)
+let grassMatter = matter(color(0.4717, 0.0874, 124.93°, 1), 0.8, 0.2)
 let rockMatter = matter(color(0.5505, 0.0194, 262.5793°, 1), 0.6, 0)
 let snowMatter = matter(color(0.9335, 0.0074, 264.1363°, 1), 0.3, 0.1)
 
-// A pin holds the ground at a place to the place's height, over `radius` metres: a summit, a saddle, a ridge, a hill, a control.
+// A pin holds the ground at a place to the place's height, over `radius` metres:
+// a summit, a saddle, a ridge, a hill, a control.
 let pin = object {
   input where: Place
   input radius: Length = 150m
@@ -21,7 +26,8 @@ let coast = object {
   input matter: Matter = plain
 }
 
-// The ground: one height, and what it is made of. Its masses (heights above the sea, from a range) stand over flat land at the eye, its fine relief is noise, the land comes down to
+// The ground: one height, and what it is made of. Its masses (heights above the sea,
+// from a range) stand over flat land at the eye, its fine relief is noise, the land comes down to
 // the sea over `bank`, the sea falls away in a lip and a beach, and its parts (the pins) hold their heights.
 let ground = object {
   input level: Length
@@ -39,14 +45,18 @@ let ground = object {
   input snowSoftness: Number = 0.3
   input rockSlope: Angle = 32°
   input rockSoftness: Number = 0.2
-  // grass everywhere, rock where the ground is steeper than `rockSlope`, snow above `snowLine` (as Terrain's materials lay them)
-  input matter: Matter = higher(steeper(grassMatter, rockMatter, rockSlope, rockSoftness), snowMatter, snowLine, snowSoftness)
+  // grass everywhere, rock where the ground is steeper than `rockSlope`,
+  // snow above `snowLine` (as Terrain's materials lay them)
+  input matter: Matter = higher(steeper(grassMatter, rockMatter, rockSlope, rockSoftness), snowMatter, snowLine,
+    snowSoftness)
   let land = sum([high([flat(groundAtEye), sum([masses, flat(level)])]), noise(90m, detail, 9, 1)])
   output height: Field = trenched(pinned(shore(land, shoreline, level, bank, beach, lip, depth), parts(self)), rivers)
 }
 
-// A range: masses scattered over a compass sector where its summits stand (Terrain's mountain character: scattered, blurred, curved, faded at the
-// sector's edge), and a crest joining the summits to a saddle. Its parts are the summits (pins); the saddle is a pin of its own.
+// A range: masses scattered over a compass sector where its summits stand (Terrain's mountain character:
+// scattered, blurred, curved, faded at the
+// sector's edge), and a crest joining the summits to a saddle. Its parts are the summits (pins);
+// the saddle is a pin of its own.
 let range = object {
   input from: Angle
   input to: Angle
@@ -74,27 +84,34 @@ let range = object {
   input ridgeFalloff: Number = 0.8
   part pass = pin { where = saddle; radius = saddleRadius }
   let top = tallest(parts(self), level)
-  let curved = curve(blur(scatter(parts(self), level, from, to, near, far, spacing, evenness, number, massRadius, massHeight, reachIn, reachOut), smoothing), power, contrast, top)
-  output relief: Field = high([sector(round(gullies(curved, gullyScale, 6, 0.5, gullyDepth * top, 0.9, 0.6, 3°, 0), roundRadius), from, to, near, far, edge), crest(parts(self), saddle, ridgeRadius, ridgeFalloff, level)])
+  let curved = curve(blur(scatter(parts(self), level, from, to, near, far, spacing, evenness, number, massRadius,
+    massHeight, reachIn, reachOut), smoothing), power, contrast, top)
+  output relief: Field = high([sector(round(gullies(curved, gullyScale, 6, 0.5, gullyDepth * top, 0.9, 0.6, 3°, 0),
+    roundRadius), from, to, near, far, edge), crest(parts(self), saddle, ridgeRadius, ridgeFalloff, level)])
 }
 
-// A river: a course whose places each write their `where` and, beside it, the bed's `width` across, the water's `depth`, and the `valleyWidth` across which the ground climbs from the
-// bank to its own height; a `level` too, at every place or at none (none takes the ground's lowest so far down the course). The ground it runs through cuts its bed.
+// A river: a course whose places each write their `where` and, beside it, the bed's `width` across,
+// the water's `depth`, and the `valleyWidth` across which the ground climbs from the
+// bank to its own height; a `level` too, at every place or at none (none takes the ground's lowest so far down the
+// course). The ground it runs through cuts its bed.
 let river = object {
   input course: Course
   // the water: its colour, how much the surface breaks up its reflection, how much of its body shows the bed
   input matter: Matter = matter(color(0.5375, 0.0625, 209.98°, 1), 0, 0.35)
 }
 
-// What stands on the ground. A rock stands where it is written; its shape is its one number's (a `number` is used as written; an omitted one is a hash of its path).
+// What stands on the ground. A rock stands where it is written; its shape is its one number's (a `number` is used as
+// written; an omitted one is a hash of its path).
 let rock = object {
   input where: Place
   input height: Length
   input width: Length
   input matter: Matter = rockMatter
 }
-// A stand of grass: blades everywhere `where` is positive (a field: how far inland of a coast, less a margin, is one), thinned where the land is steep or high (its matter). A blade's
-// height and a tuft's width are drawn from these ranges by the blade's own number, never by its distance. The blades the eye cannot tell apart are not drawn, and the land's matter stands in.
+// A stand of grass: blades everywhere `where` is positive (a field:
+// how far inland of a coast, less a margin, is one), thinned where the land is steep or high (its matter). A blade's
+// height and a tuft's width are drawn from these ranges by the blade's own number, never by its distance.
+// The blades the eye cannot tell apart are not drawn, and the land's matter stands in.
 let grass = object {
   input where: Field = flat(1m)
   input height: Range = 29cm..81cm

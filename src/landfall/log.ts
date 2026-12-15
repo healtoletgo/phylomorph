@@ -41,7 +41,8 @@ export const info = (msg: string): void => {
   if (held) held.n++;
   else push('info', msg);
 };
-/** While a drag rebuilds the world on every move, its routine info lines (bakes, counts) are counted, not listed: the drag's own line
+/** While a drag rebuilds the world on every move, its routine info lines (bakes, counts) are counted,
+  not listed: the drag's own line
  * says what they added up to. Notes and problems are never held. */
 let held: { n: number } | null = null;
 export const hold = (): void => {
@@ -55,7 +56,9 @@ export const release = (): number => {
 };
 
 export function report(): string {
-  const head = `Landfall ${__COMMIT__}${__DIRTY__ ? ' (dirty)' : ''}, built ${__BUILT__}\n${navigator.userAgent}\n${new Date().toISOString()}\n`;
+  const head =
+    `Landfall ${__COMMIT__}${__DIRTY__ ? ' (dirty)' : ''}, built ` +
+    `${__BUILT__}\n${navigator.userAgent}\n${new Date().toISOString()}\n`;
   return (
     head +
     messages

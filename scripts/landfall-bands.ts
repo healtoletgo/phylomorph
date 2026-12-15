@@ -1,7 +1,11 @@
-// The look's yardstick on Landfall: shoots a view of the built page and writes the distance bands (rects in pixels of the picture, as the reference's ref-bands.json) beside it.
-//   node scripts/landfall-bands.ts --out /abs/prefix [--view "Rolling grass hills"] [--pan 0] [--tilt 2] [--fov 60] [--size 1086x1448] [--hold 3.0] [--wait 3000]
-// writes prefix.png and prefix.bands.json; then: python3 -I meadow_stats.py prefix.png prefix.bands.json. A band is the ground at that horizontal distance from the eye, along the
-// canvas's middle column, 300 px wide (150 from 500 m), as high as the reference's band of that distance (scaled to the picture); a distance whose ground is off the picture is clamped to its edge.
+// The look's yardstick on Landfall: shoots a view of the built page and writes the distance bands (rects in pixels of
+// the picture, as the reference's ref-bands.json) beside it.
+//   node scripts/landfall-bands.ts --out /abs/prefix [--view "Rolling grass hills"] [--pan 0] [--tilt 2] [--fov 60]
+//   [--size 1086x1448] [--hold 3.0] [--wait 3000]
+// writes prefix.png and prefix.bands.json; then: python3 -I meadow_stats.py prefix.png prefix.bands.json.
+// A band is the ground at that horizontal distance from the eye, along the
+// canvas's middle column, 300 px wide (150 from 500 m), as high as the reference's band of that distance (scaled to the
+// picture); a distance whose ground is off the picture is clamped to its edge.
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -29,7 +33,10 @@ const DIST = [1, 5, 10, 50, 100, 500, 1000, 5000];
 const REF_H = [120, 70, 47, 30, 20, 12, 8, 5]; // the reference's band heights at 1448 px
 const tmp = mkdtempSync(join(tmpdir(), 'lf-bands-'));
 const result = join(tmp, 'rows.json');
-const js = `window.__landfall.cameraTo(window.__world().view.yaw + ${pan}, ${tilt}, ${fov}); ${hold ? `window.__landfall.hold(${hold});` : ''} await new Promise(r => setTimeout(r, 1500)); return window.__landfall.groundRows(${Math.floor(W / 2)}, ${JSON.stringify(DIST)});`;
+const js =
+  `window.__landfall.cameraTo(window.__world().view.yaw + ${pan}, ${tilt}, ${fov}); ` +
+  `${hold ? `window.__landfall.hold(${hold});` : ''} await new Promise(r => setTimeout(r, 1500)); return ` +
+  `window.__landfall.groundRows(${Math.floor(W / 2)}, ${JSON.stringify(DIST)});`;
 const r = spawnSync(
   'npm',
   [

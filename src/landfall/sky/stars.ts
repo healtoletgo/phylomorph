@@ -1,13 +1,22 @@
-// Vendored from Terrain's stars.ts (Terrain's sky, ported unchanged so Landfall owns its sky; since 2026-12-15 the only copy: Terrain's pages import it).
-// The real stars: the HYG catalogue (stars.bin, made by scripts/stars.ts) drawn as points, in two ways from one vertex program.
-//  - crisp: straight into the canvas at its own resolution after the sky is laid down, additive, each star a gaussian of sigma 0.5 pixel (the smallest that does not
-//    shimmer as the view pans: its total light stays steady while its peak moves between pixels); brightness is the intensity, not the size; only the very
-//    brightest (magnitude under 0) have a slight glow. The sky pass decides how much starlight gets through at each pixel (night, cloud, haze, the skyline: its target's alpha,
-//    sky/stars.glsl `starKeep`); each fragment multiplies by that, sampled smoothly, so a star stays crisp while a cloud still hides it. The fine grain of the Milky Way
-//    (sky/stars.glsl `starGrain`) is not here: it is faint texture, drawn in the sky's own target (a full-screen pass at the canvas's pixels cost 1 to 2 ms on a phone).
-//  - blurred: into a texture the size of the sky's target, linear light, for the sea's reflection (water.frag.glsl reads it at the reflected ray's place on screen,
+// Vendored from Terrain's stars.ts (Terrain's sky, ported unchanged so Landfall owns its sky;
+// since 2026-12-15 the only copy: Terrain's pages import it).
+// The real stars: the HYG catalogue (stars.bin, made by scripts/stars.ts) drawn as points,
+// in two ways from one vertex program.
+//  - crisp: straight into the canvas at its own resolution after the sky is laid down, additive,
+//  each star a gaussian of sigma 0.5 pixel (the smallest that does not
+//    shimmer as the view pans: its total light stays steady while its peak moves between pixels);
+//    brightness is the intensity, not the size; only the very
+//    brightest (magnitude under 0) have a slight glow. The sky pass decides how much starlight gets through at each
+//    pixel (night, cloud, haze, the skyline: its target's alpha,
+//    sky/stars.glsl `starKeep`); each fragment multiplies by that, sampled smoothly,
+//    so a star stays crisp while a cloud still hides it. The fine grain of the Milky Way
+//    (sky/stars.glsl `starGrain`) is not here: it is faint texture,
+//    drawn in the sky's own target (a full-screen pass at the canvas's pixels cost 1 to 2 ms on a phone).
+//  - blurred: into a texture the size of the sky's target, linear light,
+//  for the sea's reflection (water.frag.glsl reads it at the reflected ray's place on screen,
 //    through its own gates): a ripple blurs it anyway.
-// The eye is at `journey` degrees round the loop (journey.ts): each star is seen from there (its place and its brightness by distance). The solar system travels as one:
+// The eye is at `journey` degrees round the loop (journey.ts): each star is seen from there (its place and its
+// brightness by distance). The solar system travels as one:
 // the Sun is never drawn as a star. The faint stars near the Sun (near.bin) are fetched when the eye first leaves it.
 // The matrix to the horizon (precession, sidereal time and latitude in one) comes from the sky's state (when.ts).
 import { locations, made, program } from './gl.ts';
@@ -71,7 +80,8 @@ void main() {
   c = mix(vec3(1.0), c / max(c.r, max(c.g, c.b)), 0.75); // the eye sees colour weakly
   if (uCrisp > 0.5) {
     float h = clamp(asin(clamp(d.y, -1.0, 1.0)) / 1.5707963, 0.0, 1.0);
-    c *= mix(vec3(1.0), vec3(0.95, 0.72, 0.52), uDeep * smoothstep(0.30, 0.02, h)); // reddened near the skyline, as the sky's own
+    // reddened near the skyline, as the sky's own
+    c *= mix(vec3(1.0), vec3(0.95, 0.72, 0.52), uDeep * smoothstep(0.30, 0.02, h));
     float peak = min(0.075 * pow(f, 0.72), 1.2); // the intensity carries the brightness
     float glow = smoothstep(0.5, -2.0, mag); // only the very brightest (under magnitude 0) bloom, slightly
     vCol = c * peak;
@@ -120,7 +130,8 @@ export function createStars(
   const fbo = made(gl.createFramebuffer(), 'framebuffer');
   let tex: WebGLTexture | null = null;
   let size = [0, 0];
-  // the catalogue is in sets, each its own buffer: the stars from Earth (stars.bin) and the faint ones near the Sun (near.bin, fetched at the first journey)
+  // the catalogue is in sets, each its own buffer: the stars from Earth (stars.bin)
+  // and the faint ones near the Sun (near.bin, fetched at the first journey)
   const sets: { vao: WebGLVertexArrayObject; count: number }[] = [];
   let loading = 0; // sets asked for and not yet arrived
   const fetchSet = (file: string) => {
@@ -150,7 +161,10 @@ export function createStars(
   };
   void fetchSet('stars.bin'); // it reports its own failure
   let nearAsked = false;
-  /** the faint stars near the Sun are fetched the first time the eye is off it (once; a failure is reported, not retried every frame) */
+  /**
+   * the faint stars near the Sun are fetched the first time the eye is off it (once;
+   * a failure is reported, not retried every frame)
+   */
   const wantNear = (journey: number) => {
     if (journey === 0 || nearAsked) return;
     nearAsked = true;
@@ -195,7 +209,10 @@ export function createStars(
     get texture(): WebGLTexture | null {
       return tex;
     },
-    /** draws the stars into the texture of w x h pixels for this camera, the horizon matrix, sky (the Bortle class) and journey (degrees round the loop) */
+    /**
+     * draws the stars into the texture of w x h pixels for this camera, the horizon matrix,
+     * sky (the Bortle class) and journey (degrees round the loop)
+     */
     draw(
       cam: { yaw: number; pitch: number; fov: number },
       w: number,
@@ -228,7 +245,8 @@ export function createStars(
       gl.clear(gl.COLOR_BUFFER_BIT);
       if (!sets.length) return;
       common(cam, w / h, horizon, bortle, journey, false);
-      // this pass reads no gate, but the sampler still names a unit: point it at an empty one, or it can name this very target (a feedback loop)
+      // this pass reads no gate, but the sampler still names a unit: point it at an empty one,
+      // or it can name this very target (a feedback loop)
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, null);
       gl.uniform1i(u('uGate'), 0);
@@ -238,8 +256,10 @@ export function createStars(
       gl.disable(gl.BLEND);
     },
     /**
-     * adds the crisp stars to the framebuffer bound now (the canvas, cw x ch pixels, the sky just laid in it), each light multiplied by the
-     * alpha of `gate` (the sky's target) at its pixel: the camera, horizon matrix, sky (Bortle class) and journey as the sky was drawn with
+     * adds the crisp stars to the framebuffer bound now (the canvas, cw x ch pixels, the sky just laid in it),
+     * each light multiplied by the
+     * alpha of `gate` (the sky's target) at its pixel: the camera, horizon matrix,
+     * sky (Bortle class) and journey as the sky was drawn with
      */
     drawCrisp(
       cam: { yaw: number; pitch: number; fov: number },

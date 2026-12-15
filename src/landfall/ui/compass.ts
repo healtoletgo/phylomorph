@@ -1,4 +1,5 @@
-// The compass: a band along the top, edge to edge; the heading in the middle, ticks and letters either side, the sun and the moon at
+// The compass: a band along the top, edge to edge; the heading in the middle, ticks and letters either side,
+// the sun and the moon at
 // their bearings. Drag to turn (it glides on after a flick, as the time strip does); tap a mark to face it.
 import { dragSpeed, glide, onKeys, onWheel, repainted, sliderCanvas, tween, wheelBy } from './instrument.ts';
 import { easeOutCubic, wrapDeg } from './math.ts';
@@ -60,7 +61,8 @@ export function createCompass(src: Source) {
         c.stroke();
         c.fill();
       } else {
-        // a crescent: the lit disc less a disc a little to one side; its outline the same shape a little larger, in the band's colour
+        // a crescent: the lit disc less a disc a little to one side; its outline the same shape a little larger,
+        // in the band's colour
         const crescent = (grow: number, fill: string) => {
           c.beginPath();
           c.fillStyle = fill;
@@ -93,11 +95,16 @@ export function createCompass(src: Source) {
     cv.setAttribute('aria-valuenow', String(Math.round(deg)));
     cv.setAttribute(
       'aria-valuetext',
-      `${Math.round(deg)} degrees, ${['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'][Math.round(deg / 45) % 8]}`,
+      `${Math.round(deg)} degrees, ${
+        ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'][Math.round(deg / 45) % 8]
+      }`,
     );
     draw();
   };
-  /** the page calls this whenever it may have changed: the picture is made again only if the yaw, the sun or the moon moved (or the box resized) */
+  /**
+   * the page calls this whenever it may have changed: the picture is made again only if the yaw,
+   * the sun or the moon moved (or the box resized)
+   */
   const update = repainted(
     cv,
     () => `${theme()}|${src.yaw()}|${src.marks().map((m) => `${m.kind},${m.bearing},${m.elevation}`)}`,

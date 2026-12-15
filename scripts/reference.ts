@@ -1,12 +1,15 @@
-// The reference pictures (docs/phylomorph/kernel.html, rule 5: "the originals are the reference pictures"). The two explorations the
-// ink core ports, the vegetation study as tagged before the port and the Human Form explorer, are drawn at a fixed time,
+// The reference pictures (docs/phylomorph/kernel.html, rule 5: "the originals are the reference pictures").
+// The two explorations the
+// ink core ports, the vegetation study as tagged before the port and the Human Form explorer,
+// are drawn at a fixed time,
 // sun and number, in every view and style, by Day and by Night, and kept as PNGs; a port's pictures are diffed against
 // them, so "matched" is a number, not an opinion.
 //
 //   node scripts/reference.ts shoot [dir]      draw the originals into dir (default refs/look/originals)
 //   node scripts/reference.ts shoot dir --only=hero   only the shots whose name contains "hero"
 //   node scripts/reference.ts diff a b [out]   compare two folders of shots: changed pixels and the largest change per
-//                                              shot; out (default refs/look/diff) gets a page showing a, b and the change
+//                                              shot; out (default refs/look/diff) gets a page showing a,
+//                                              b and the change
 //
 // Each shot is drawn twice and must come out the same, or the rig says it is not a reference. Nothing here is
 // published: refs/look/ is ignored by git.
@@ -19,7 +22,10 @@ import { launchChrome, portOf } from './browser.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const STUDY_TAG = 'study-before-core-port';
-/** the core's own ink look as it was before light was rebuilt: its pages are originals too, so the rebuild cannot lose it */
+/**
+ * the core's own ink look as it was before light was rebuilt: its pages are originals too,
+ * so the rebuild cannot lose it
+ */
 const INK_TAG = 'ink-look-before-light';
 const CHROME = [
   process.env['CHROME'],
@@ -64,7 +70,9 @@ const study = (): Shot[] => {
   const out: Shot[] = [];
   for (const tod of TODS)
     for (const side of SIDES) {
-      const hash = `tod=${tod}&sun=0.64,${tod === 'dusk' ? 0.56 : tod === 'night' ? 0.3 : 0.34},${side}&no=4127&t=12&grow=1&moon=0.42&theme=light`;
+      const hash =
+        `tod=${tod}&sun=0.64,${tod === 'dusk' ? 0.56 : tod === 'night' ? 0.3 : 0.34},` +
+        `${side}&no=4127&t=12&grow=1&moon=0.42&theme=light`;
       for (const [view, el, index] of STUDY_VIEWS)
         out.push({
           name: `study-${view}-${tod}-${side}`,
@@ -87,7 +95,9 @@ const explorer = (): Shot[] => {
   const at = (name: string, hash: string): Shot => ({
     name,
     page: '/human-form/explorer.html',
-    url: `/human-form/explorer.html#yaw=30&pitch=0&pose=standing&reduced=1&breath=0&handles=0&colour=none&scene=plain&${hash}`,
+    url:
+      '/human-form/explorer.html#yaw=30&pitch=0&pose=standing&reduced=1&breath=0&handles=0&colour=none&scene=plain' +
+      `&${hash}`,
     el: '#cvUi',
     wait: 4000,
     // the explorer's buttons and words over the figure: not the picture
@@ -128,7 +138,8 @@ const ink = (): Shot[] => {
   ];
 };
 
-// The port: the same views, drawn by the pages on the ink core (docs/ as built), under the same names, so diff lines them
+// The port: the same views, drawn by the pages on the ink core (docs/ as built), under the same names,
+// so diff lines them
 // up. A view is listed here once it is ported.
 const ported = (): Shot[] => [
   { name: 'body-ink-day-clothes+skin', url: '/port/phylomorph/body.html', el: '#body-view', wait: 3000 },
@@ -282,10 +293,13 @@ async function picture(c: Cdp, s: Shot): Promise<Buffer> {
     returnByValue: true,
     awaitPromise: true,
     expression: `(async () => { await document.fonts.ready;
-      if (${JSON.stringify(s.hide ?? '')}) { const st = document.createElement('style'); st.textContent = ${JSON.stringify(s.hide ?? '')} + '{visibility:hidden!important}'; document.head.append(st); }
+      if (${JSON.stringify(s.hide ?? '')}) {
+        const st = document.createElement('style');
+        st.textContent = ${JSON.stringify(s.hide ?? '')} + '{visibility:hidden!important}'; document.head.append(st); }
       const e = document.querySelectorAll(${JSON.stringify(s.el)})[${s.index ?? 0}]; if (!e) return null;
       e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect();
-      return { x: r.left + scrollX, y: r.top + scrollY, width: r.width, height: Math.min(r.height, ${s.most ?? 1e9}) }; })()`,
+      return { x: r.left + scrollX, y: r.top + scrollY, width: r.width, height: Math.min(r.height, ${s.most ?? 1e9}) };
+        })()`,
   });
   type Box = { x: number; y: number; width: number; height: number };
   const found = box.result?.['result'] as { value: Box | null } | undefined;
@@ -326,7 +340,8 @@ async function shoot(dir: string, only: string, isPort = false): Promise<void> {
       deviceScaleFactor: 1,
       mobile: false,
     });
-    // reduced motion: the originals' own still mode (nothing flutters; the air is held at t), so a picture is one moment
+    // reduced motion: the originals' own still mode (nothing flutters;
+    // the air is held at t), so a picture is one moment
     await c.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
     // what the pages say went wrong, said here
     await c.send('Runtime.enable');
@@ -387,7 +402,8 @@ async function shoot(dir: string, only: string, isPort = false): Promise<void> {
   }
 }
 
-// ---------------------------------------------------------------- the diff, done in the browser (it reads PNGs; node alone does not)
+// ---------------------------------------------------------------- the diff, done in the browser (it reads PNGs;
+// node alone does not)
 interface Compared {
   /** pixels whose largest channel changed by more than 8 */
   changed: number;
@@ -405,10 +421,12 @@ async function compare(c: Cdp, a: Buffer, b: Buffer): Promise<Compared> {
     awaitPromise: true,
     returnByValue: true,
     expression: `(async () => {
-      const load = (u) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = u; });
+      const load = (u) => new Promise((ok, no) => {
+        const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = u; });
       const [A, B] = await Promise.all([load(${JSON.stringify(ua)}), load(${JSON.stringify(ub)})]);
       const w = Math.min(A.width, B.width), h = Math.min(A.height, B.height);
-      const px = (I) => { const c = new OffscreenCanvas(w, h), g = c.getContext('2d'); g.drawImage(I, 0, 0); return g.getImageData(0, 0, w, h).data; };
+      const px = (I) => { const c = new OffscreenCanvas(w, h), g = c.getContext('2d'); g.drawImage(I, 0, 0);
+        return g.getImageData(0, 0, w, h).data; };
       const p = px(A), q = px(B), c = new OffscreenCanvas(w, h), g = c.getContext('2d'), d = g.createImageData(w, h);
       let changed = 0, max = 0, sum = 0;
       for (let i = 0; i < p.length; i += 4) {
@@ -418,7 +436,8 @@ async function compare(c: Cdp, a: Buffer, b: Buffer): Promise<Compared> {
       }
       g.putImageData(d, 0, 0);
       const blob = await c.convertToBlob({ type: 'image/png' });
-      const u = await new Promise((ok) => { const f = new FileReader(); f.onload = () => ok(f.result); f.readAsDataURL(blob); });
+      const u = await new Promise((ok) => {
+        const f = new FileReader(); f.onload = () => ok(f.result); f.readAsDataURL(blob); });
       return { changed, max, total: w * h, mean: sum / (w * h), png: u };
     })()`,
   });
@@ -446,17 +465,23 @@ async function diff(a: string, b: string, out: string): Promise<void> {
   const rel = (d: string, n: string) => join(resolve(d), `${n}.png`);
   writeFileSync(
     join(out, 'index.html'),
-    `<!DOCTYPE html><meta charset="utf-8"><title>Reference diff</title><style>body{font:14px system-ui;margin:16px;background:#111;color:#ddd}
+    `<!DOCTYPE html><meta charset="utf-8"><title>Reference diff</title><style>body{font:14px ` +
+      `system-ui;margin:16px;background:#111;color:#ddd}
     img{max-width:32vw;height:auto;margin-right:6px}h3{margin:18px 0 6px}</style><h1>${a} vs ${b}</h1>${rows
       .map(
         (r) =>
-          `<h3>${r.name}: ${((100 * r.changed) / r.total).toFixed(2)}% changed, largest ${r.max}, mean ${r.mean.toFixed(2)}</h3><img src="file://${rel(a, r.name)}"><img src="file://${rel(b, r.name)}"><img src="${r.name}.png">`,
+          `<h3>${r.name}: ${((100 * r.changed) / r.total).toFixed(2)}% changed, largest ${r.max},
+            mean ${r.mean.toFixed(2)}</h3><img src="file://${rel(a, r.name)}"><img src="file://${rel(
+              b,
+              r.name,
+            )}"><img src="${r.name}.png">`,
       )
       .join('')}`,
   );
   for (const r of rows.sort((p, q) => q.changed - p.changed))
     process.stdout.write(
-      `${r.name.padEnd(44)} ${((100 * r.changed) / r.total).toFixed(2).padStart(6)}% changed  largest ${String(r.max).padStart(3)}  mean ${r.mean.toFixed(2)}\n`,
+      `${r.name.padEnd(44)} ${((100 * r.changed) / r.total).toFixed(2).padStart(6)}% changed  largest ` +
+        `${String(r.max).padStart(3)}  mean ${r.mean.toFixed(2)}\n`,
     );
   process.stdout.write(`the pictures side by side: ${join(resolve(out), 'index.html')}\n`);
 }

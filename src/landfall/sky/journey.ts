@@ -1,7 +1,11 @@
-// Vendored from Terrain's journey.ts (Terrain's sky, ported unchanged so Landfall owns its sky; since 2026-12-15 the only copy: Terrain's pages import it).
-// The journey: the whole solar system travels round a loop, a circle 100 light years across (radius 50) in the galactic plane, through the Sun; only the
-// stars beyond shift (the Sun, the Moon, day and night stay). The loop's place is an angle in degrees, 0 to 360, 0 the Sun (home); the eye's offset is in the
-// catalogue's frame (equatorial J2000, light years: x to the vernal equinox, z to the north pole). Pure: scripts/stars.ts reads it to find the stars the loop passes.
+// Vendored from Terrain's journey.ts (Terrain's sky, ported unchanged so Landfall owns its sky;
+// since 2026-12-15 the only copy: Terrain's pages import it).
+// The journey: the whole solar system travels round a loop, a circle 100 light years across (radius 50)
+// in the galactic plane, through the Sun; only the
+// stars beyond shift (the Sun, the Moon, day and night stay). The loop's place is an angle in degrees, 0 to 360,
+// 0 the Sun (home); the eye's offset is in the
+// catalogue's frame (equatorial J2000, light years: x to the vernal equinox, z to the north pole). Pure:
+// scripts/stars.ts reads it to find the stars the loop passes.
 
 /** the loop's radius, light years */
 export const RADIUS = 50;
@@ -10,8 +14,10 @@ export const AROUND = 2 * Math.PI * RADIUS;
 /** how far round the loop an angle is, light years */
 export const travelled = (deg: number) => (RADIUS * deg * Math.PI) / 180;
 
-// the galactic plane's pole (north galactic pole, J2000: RA 192.859 deg, Dec +27.128 deg); the loop's centre lies PLANE_TURN round the plane from the
-// plane's own first axis. 265 was found by scanning every direction: the loop then passes within 5 light years of Alpha Centauri, Sirius, Procyon, Altair and Ruchbah.
+// the galactic plane's pole (north galactic pole, J2000: RA 192.859 deg, Dec +27.128 deg);
+// the loop's centre lies PLANE_TURN round the plane from the
+// plane's own first axis. 265 was found by scanning every direction:
+// the loop then passes within 5 light years of Alpha Centauri, Sirius, Procyon, Altair and Ruchbah.
 const POLE: [number, number, number] = (() => {
   const ra = (192.85948 * Math.PI) / 180;
   const dec = (27.12825 * Math.PI) / 180;

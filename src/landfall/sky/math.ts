@@ -1,5 +1,7 @@
-// Vendored from Terrain's math.ts (Terrain's sky, ported unchanged so Landfall owns its sky; since 2026-12-15 the only copy: Terrain's pages import it).
-// The small numbers the page's parts share: one seeded generator, angles, easings, the Earth's radius, the touch test, a time stamp.
+// Vendored from Terrain's math.ts (Terrain's sky, ported unchanged so Landfall owns its sky;
+// since 2026-12-15 the only copy: Terrain's pages import it).
+// The small numbers the page's parts share: one seeded generator, angles, easings, the Earth's radius, the touch test,
+// a time stamp.
 
 /** the Earth's radius, metres (the ground falls away by d * d / (2 * R_EARTH) at distance d) */
 export const R_EARTH = 6371000;
@@ -39,14 +41,23 @@ export const smooth01 = (a: number, b: number, x: number) => {
 export const stamp = (ms: number): string => {
   const d = new Date(ms);
   const h = d.getHours();
-  return `${d.toLocaleString('en-US', { month: 'short' })} ${d.getDate()} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}${h < 12 ? 'am' : 'pm'}`;
+  return `${d.toLocaleString('en-US', {
+    month: 'short',
+  })} ${d.getDate()} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}${h < 12 ? 'am' : 'pm'}`;
 };
 
-/** the share (0 to 1) of a feature of `size` metres that a sample `footprint` metres wide shows: whole while the feature is two footprints across, none at one, smooth between (the twin of resolved.glsl) */
+/**
+ * the share (0 to 1) of a feature of `size` metres that a sample `footprint` metres wide shows:
+ * whole while the feature is two footprints across, none at one, smooth between (the twin of resolved.glsl)
+ */
 export const resolved = (size: number, footprint: number) => {
   const t = Math.min(1, Math.max(0, (footprint / size - 0.5) / 0.5));
   return 1 - t * t * (3 - 2 * t);
 };
 
-/** the footprint of a pixel on the ground, metres, at distance `r` metres from the eye, for a pixel `pxAngle` radians wide (the twin of footprint() in footprint.glsl, which reads it from the screen's own derivatives) */
+/**
+ * the footprint of a pixel on the ground, metres, at distance `r` metres from the eye,
+ * for a pixel `pxAngle` radians wide (the twin of footprint() in footprint.glsl,
+ * which reads it from the screen's own derivatives)
+ */
 export const footprintAt = (r: number, pxAngle: number) => r * pxAngle;

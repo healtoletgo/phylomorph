@@ -1,13 +1,22 @@
-// Where the frame time goes (Land study). Drives headless Chrome with the GPU on, loads land.html, sweeps the sun slider, and reports
-// load-to-first-frame, CPU ms per frame, and GPU ms per frame total and by part, at 1280x720 and at a phone's 390x844 at dpr 3.
-//   npm run cost [-- --quick] [--frames 48] [--timeout 120000]          Landfall (landfall/index.html), desktop and phone: GPU ms per frame, total and by program
-//   npm run cost -- --page land.html [--shaders]                         the old Land study (abandoned): the rest of this header is about it
-// Steady by construction: one load per size, WARM frames dropped, then the median and p10-p90 of per-frame GPU ms over a fixed set of sun
-// positions. Part differences run base and variant interleaved (A B A B ...) and report the median difference with its spread; a spread
-// that spans zero is noise. --quick: totals only. --shaders: add the shader-edit rows (a reload each, so slower and not interleaved).
-// The GPU by part: EXT_disjoint_timer_query_webgl2 on every draw, grouped by program (field, piece, mesh, contour, surface, light,
+// Where the frame time goes (Land study). Drives headless Chrome with the GPU on, loads land.html,
+// sweeps the sun slider, and reports
+// load-to-first-frame, CPU ms per frame, and GPU ms per frame total and by part,
+// at 1280x720 and at a phone's 390x844 at dpr 3.
+//   npm run cost [-- --quick] [--frames 48] [--timeout 120000]          Landfall (landfall/index.html),
+//   desktop and phone: GPU ms per frame, total and by program
+//   npm run cost -- --page land.html [--shaders]                         the old Land study (abandoned):
+//   the rest of this header is about it
+// Steady by construction: one load per size, WARM frames dropped, then the median and p10-p90 of per-frame GPU ms over
+// a fixed set of sun
+// positions. Part differences run base and variant interleaved (A B A B ...)
+// and report the median difference with its spread; a spread
+// that spans zero is noise. --quick: totals only. --shaders: add the shader-edit rows (a reload each,
+// so slower and not interleaved).
+// The GPU by part: EXT_disjoint_timer_query_webgl2 on every draw, grouped by program (field, piece, mesh, contour,
+// surface, light,
 // ink, sky, tone). What no draw call separates (the air march, the moon's second march) is switched off in
-// turn (uniform or shader source edited by a script injected before the page, so the page itself is untouched) and the GPU total is
+// turn (uniform or shader source edited by a script injected before the page,
+// so the page itself is untouched) and the GPU total is
 // differenced. Needs the timer query: fails without it.
 
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
@@ -33,7 +42,8 @@ const pageFlag = flag('page', '');
 const landfall = pageFlag === '' || pageFlag.startsWith('landfall/');
 const page = pageFlag === '' ? 'landfall/index.html' : pageFlag;
 const quick = args.includes('--quick');
-const frames = Number(flag('frames', quick ? '32' : '48')); // timed frames per measure: the sun cycles through 8 fixed positions
+// timed frames per measure: the sun cycles through 8 fixed positions
+const frames = Number(flag('frames', quick ? '32' : '48'));
 const WARM = 8; // frames dropped first: shaders compile, textures bake
 const BLOCKS = 5; // A B A B ... blocks per interleaved difference
 const BLOCK = 8; // frames per block (one full cycle of the 8 sun positions)
@@ -57,7 +67,9 @@ const SCALE = flag('scale', '');
 const INJECT = `(() => {
   ${SCALE ? `globalThis.phyScale = ${Number(SCALE)};` : ''}
   const P = WebGL2RenderingContext.prototype;
-  const W = (window.__cost = { kind: 'sun', off: new Set(), edits: ${JSON.stringify(EDIT.length === 2 ? [EDIT] : [])}, first: 0, ctxs: [], draws: 0, timed: false, log: [], ext: null, renderer: '' });
+  const W = (window.__cost = {
+    kind: 'sun', off: new Set(), edits: ${JSON.stringify(EDIT.length === 2 ? [EDIT] : [])}, first: 0, ctxs: [],
+    draws: 0, timed: false, log: [], ext: null, renderer: '' });
   const wrap = (name, f) => { const o = P[name]; P[name] = function (...a) { return f.call(this, o, a); }; };
   const getContext = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (...a) {
@@ -71,25 +83,35 @@ const INJECT = `(() => {
     return c;
   };
   const nameOf = (p) => (p && p.label) || '?'; // the renderer names each program when it makes it (prog in ink/gl.ts)
-  wrap('shaderSource', function (o, [s, src]) { for (const [from, to] of W.edits) src = src.split(from).join(to); return o.call(this, s, src); });
+  wrap('shaderSource', function (o, [s, src]) {
+    for (const [from, to] of W.edits) src = src.split(from).join(to); return o.call(this, s, src); });
   wrap('useProgram', function (o, [p]) { this.__p = p; return o.call(this, p); });
-  wrap('getUniformLocation', function (o, [p, n]) { const l = o.call(this, p, n); if (l) { l.__n = n; l.__p = nameOf(p); } return l; });
+  wrap('getUniformLocation', function (o, [p, n]) {
+    const l = o.call(this, p, n); if (l) { l.__n = n; l.__p = nameOf(p); } return l; });
   wrap('generateMipmap', function (o, a) { if (W.off.has('mip')) return; return o.apply(this, a); });
-  wrap('uniform4f', function (o, [l, x, y, z, w]) { if (W.off.has('air') && l && l.__n === 'uAP' && l.__p === 'ink') w = 0; return o.call(this, l, x, y, z, w); });
+  wrap('uniform4f', function (o, [l, x, y, z, w]) {
+    if (W.off.has('air') && l && l.__n === 'uAP' && l.__p === 'ink') w = 0; return o.call(this, l, x, y, z, w); });
   for (const k of ['drawArrays', 'drawArraysInstanced', 'drawElements', 'drawElementsInstanced']) {
     wrap(k, function (o, a) {
       const n = nameOf(this.__p);
       if (!W.first) W.first = performance.now();
       W.draws++;
       if (W.off.has(n)) return;
-      if (W.off.has('small') && this.isEnabled(this.SCISSOR_TEST)) { const b = this.getParameter(this.SCISSOR_BOX); if (Math.max(b[2], b[3]) < 300 && (n === 'ink' || (n === 'field' && !(a[3] > 1)))) return; }
-      if (W.whole && W.ext) { if (!W.wq) { W.wq = [this, this.createQuery()]; this.beginQuery(W.ext.TIME_ELAPSED_EXT, W.wq[1]); } return o.apply(this, a); }
+      if (W.off.has('small') && this.isEnabled(this.SCISSOR_TEST)) {
+        const b = this.getParameter(this.SCISSOR_BOX);
+        if (Math.max(b[2], b[3]) < 300 && (n === 'ink' || (n === 'field' && !(a[3] > 1)))) return; }
+      if (W.whole && W.ext) {
+        if (!W.wq) { W.wq = [this, this.createQuery()]; this.beginQuery(W.ext.TIME_ELAPSED_EXT, W.wq[1]);
+        } return o.apply(this, a); }
       if (!W.timed || !W.ext) return o.apply(this, a);
       const q = this.createQuery();
       this.beginQuery(W.ext.TIME_ELAPSED_EXT, q);
       const r = o.apply(this, a);
       this.endQuery(W.ext.TIME_ELAPSED_EXT);
-      W.log.push([this, q, n, (n === 'ink' ? '' : n + ' ') + (this.isEnabled(this.SCISSOR_TEST) ? this.getParameter(this.SCISSOR_BOX).slice(2).join('x') : '') + (a[3] > 1 ? '*' + a[3] : ''), W.cur]);
+      W.log.push([this, q, n,
+        (n === 'ink' ? '' : n + ' ') +
+          (this.isEnabled(this.SCISSOR_TEST) ? this.getParameter(this.SCISSOR_BOX).slice(2).join('x') : '') +
+          (a[3] > 1 ? '*' + a[3] : ''), W.cur]);
       return r;
     });
   }
@@ -98,11 +120,15 @@ const INJECT = `(() => {
     const d = Object.getOwnPropertyDescriptor(P, k);
     if (!d || typeof d.value !== 'function' || k === 'constructor') continue;
     const f = d.value;
-    P[k] = function (...a) { if (!W.glOn) return f.apply(this, a); const t = performance.now(); const r = f.apply(this, a); const e = W.gl[k] ?? (W.gl[k] = [0, 0]); e[0] += performance.now() - t; e[1]++; return r; };
+    P[k] = function (...a) {
+      if (!W.glOn) return f.apply(this, a); const t = performance.now(); const r = f.apply(this, a);
+      const e = W.gl[k] ?? (W.gl[k] = [0, 0]); e[0] += performance.now() - t; e[1]++; return r; };
   }
-  // gl.finish() returns at once on ANGLE Metal; reading one pixel back of the default framebuffer waits for the frame's GPU work
+  // gl.finish() returns at once on ANGLE Metal; reading one pixel back of the default framebuffer waits for the frame's
+  // GPU work
   const px = new Uint8Array(4);
-  W.finish = () => { for (const c of W.ctxs) { c.bindFramebuffer(c.FRAMEBUFFER, null); c.readPixels(0, 0, 1, 1, c.RGBA, c.UNSIGNED_BYTE, px); } };
+  W.finish = () => { for (const c of W.ctxs) {
+    c.bindFramebuffer(c.FRAMEBUFFER, null); c.readPixels(0, 0, 1, 1, c.RGBA, c.UNSIGNED_BYTE, px); } };
   // the page draws in its animation frame: time each frame's callbacks, then wait for the GPU
   const raf = window.requestAnimationFrame.bind(window);
   W.samples = []; W.onframe = null; W.cur = 0;
@@ -115,13 +141,15 @@ const INJECT = `(() => {
     if (W.draws !== d0) { W.finish(); W.samples.push([t1 - t0, performance.now() - t0]); W.onframe?.(); }
   });
   W.wl = []; W.whole = false;
-  // the frame's true GPU time: one query round the whole frame's draws (a query per draw splits the tiled GPU's passes and costs more)
+  // the frame's true GPU time: one query round the whole frame's draws (a query per draw splits the tiled GPU's passes
+  // and costs more)
   W.sweepWhole = async (n) => {
     W.whole = true; W.wl = [];
     await W.sweep(n, false);
     W.whole = false;
     const v = W.wl.map(([c, q]) => c.getQueryParameter(q, c.QUERY_RESULT) / 1e6).sort((x, y) => x - y);
-    return { med: v[Math.floor(v.length / 2)] ?? 0, p10: v[Math.floor(v.length * 0.1)] ?? 0, p90: v[Math.floor(v.length * 0.9)] ?? 0, n: v.length };
+    return { med: v[Math.floor(v.length / 2)] ?? 0, p10: v[Math.floor(v.length * 0.1)] ?? 0,
+      p90: v[Math.floor(v.length * 0.9)] ?? 0, n: v.length };
   };
   W.sweep = async (n, timed) => {
     W.timed = timed; W.log = []; W.draws = 0; W.samples = [];
@@ -145,7 +173,8 @@ const INJECT = `(() => {
       await got;
     }
     W.timed = false;
-    if (W.kind === 'turn') document.getElementById('eye-view').dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, pointerType: 'touch', bubbles: true }));
+    if (W.kind === 'turn') document.getElementById('eye-view').dispatchEvent(new PointerEvent('pointerup', {
+      pointerId: 7, pointerType: 'touch', bubbles: true }));
     const by = {}; let bad = false;
     const inks = {}; const gpuF = [];
     for (const [c, q, n2, box, fi] of W.log) {
@@ -158,7 +187,9 @@ const INJECT = `(() => {
     const k = Math.max(1, W.samples.length);
     for (const key in by) by[key] /= k;
     const mean = (i) => W.samples.reduce((x, y) => x + y[i], 0) / k;
-    return { gpuF: Array.from(gpuF, (x) => x ?? 0), cpu: mean(0), wall: mean(1), by, inks: Object.fromEntries(Object.entries(inks).map(([a, b]) => [a, b / k])), drawsPerFrame: W.draws / k, frames: W.samples.length, bad };
+    return { gpuF: Array.from(gpuF, (x) => x ?? 0), cpu: mean(0), wall: mean(1), by,
+      inks: Object.fromEntries(Object.entries(inks).map(([a, b]) => [a, b / k])), drawsPerFrame: W.draws / k,
+      frames: W.samples.length, bad };
   };
 })();`;
 
@@ -178,7 +209,8 @@ const server = createServer((req, res) => {
     res.writeHead(200, { 'content-type': types[name.split('.').pop() ?? ''] ?? 'application/octet-stream' });
     res.end(readFileSync(join(DOCS, name)));
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') process.stderr.write(`serve ${name}: ${e}; answered 404\n`); // a missing file is the answer; anything else is reported
+    // a missing file is the answer; anything else is reported
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') process.stderr.write(`serve ${name}: ${e}; answered 404\n`);
     res.writeHead(404).end();
   }
 });
@@ -295,8 +327,10 @@ try {
         JSON.parse(String(s)),
       )) as R;
     if (landfall) {
-      // Landfall draws on its own: wait for its first draw, say loudly when there is none, then time its frames as they come
-      // the canvas held at the base density (the page goes to the screen's own when still and fast: a faster frame could switch it, and the numbers would not compare)
+      // Landfall draws on its own: wait for its first draw, say loudly when there is none,
+      // then time its frames as they come
+      // the canvas held at the base density (the page goes to the screen's own when still and fast:
+      // a faster frame could switch it, and the numbers would not compare)
       const held = Math.min(dpr, 2);
       await ev(`window.__landfall.holdDensity(${held})`);
       await ev('window.__cost.kind="idle"');
@@ -308,11 +342,16 @@ try {
       const k = await run(Math.min(frames, 32), true);
       if (k.frames === 0) fail(`${label}: Landfall drew no frame while measured`);
       out.push(
-        `\nLandfall ${label} (canvas held at ${held}x): load to first draw ${first} ms; ${k.frames} frames timed${k.bad ? ' (disjoint, unreliable)' : ''}`,
+        `\nLandfall ${label} (canvas held at ${held}x): load to first draw ${first} ms; ${k.frames} frames ` +
+          `timed${k.bad ? ' (disjoint, unreliable)' : ''}`,
       );
-      // (one query round the whole frame is not possible: the page's own passes (passes.ts) hold the one TIME_ELAPSED query; so this is the sum of one query per draw, which on a tiled GPU reads a little high)
+      // (one query round the whole frame is not possible: the page's own passes (passes.ts)
+      // hold the one TIME_ELAPSED query; so this is the sum of one query per draw,
+      // which on a tiled GPU reads a little high)
       const total = Object.values(k.by).reduce((x, y) => x + y, 0);
-      // the truth is the frame to a pixel read-back (the GPU's work waited for); the per-draw queries each split the tiled GPU's multisample pass, so their sum reads several times too high and only ranks the programs
+      // the truth is the frame to a pixel read-back (the GPU's work waited for);
+      // the per-draw queries each split the tiled GPU's multisample pass,
+      // so their sum reads several times too high and only ranks the programs
       const real = async (off: string[]) => {
         await ev(`window.__cost.off=new Set(${JSON.stringify(off)})`);
         const r = await run(24, false);
@@ -321,22 +360,23 @@ try {
       };
       const whole = await real([]);
       out.push(
-        `  frame to pixel read-back (real GPU+CPU, no queries): ${whole.toFixed(1)} ms; sum of per-draw queries ${total.toFixed(1)} ms (inflated: each query splits the multisample pass)`,
+        `  frame to pixel read-back (real GPU+CPU, no queries): ${whole.toFixed(1)} ms; sum of per-draw queries ` +
+          `${total.toFixed(1)} ms (inflated: each query splits the multisample pass)`,
       );
       const none = await real(Object.keys(k.by));
       const saved: string[] = [];
       for (const n of Object.keys(k.by)) saved.push(`${n} ${(whole - (await real([n]))).toFixed(1)}`);
       out.push(
-        `  ms saved per frame when a program's draws are skipped (no draws at all: ${none.toFixed(1)} ms, the CPU floor): ${saved.join(', ')}`,
+        `  ms saved per frame when a program's draws are skipped (no draws at all: ${none.toFixed(1)} ms, the CPU ` +
+          `floor): ${saved.join(', ')}`,
       );
       out.push(
-        `  CPU per frame ${k.cpu.toFixed(2)} ms; draws ${k.drawsPerFrame.toFixed(0)}; by program ms/frame: ${Object.entries(
-          k.by,
-        )
-          .sort((x, y) => y[1] - x[1])
-          .slice(0, 7)
-          .map(([n, v]) => `${n} ${v.toFixed(2)}`)
-          .join(', ')}`,
+        `  CPU per frame ${k.cpu.toFixed(2)} ms; draws ${k.drawsPerFrame.toFixed(0)}; by program ms/frame: ` +
+          `${Object.entries(k.by)
+            .sort((x, y) => y[1] - x[1])
+            .slice(0, 7)
+            .map(([n, v]) => `${n} ${v.toFixed(2)}`)
+            .join(', ')}`,
       );
       continue;
     }
@@ -350,7 +390,8 @@ try {
     };
     out.push(`\n== ${label}: load to first draw ${first} ms; GPU timer query ${hasTimer ? 'yes' : 'no'}`);
     out.push(
-      `CPU per frame (dispatch of the sun slider) ${base.cpu.toFixed(2)} ms; frame to gl.finish ${base.wall.toFixed(2)} ms; draw calls per frame ${base.drawsPerFrame.toFixed(1)}`,
+      `CPU per frame (dispatch of the sun slider) ${base.cpu.toFixed(2)} ms; frame to gl.finish ` +
+        `${base.wall.toFixed(2)} ms; draw calls per frame ${base.drawsPerFrame.toFixed(1)}`,
     );
     if (args.includes('--profile')) {
       await ev('window.__cost.gl={};window.__cost.glOn=true');
@@ -459,11 +500,11 @@ try {
     await set(flag('off', '').split(',').filter(Boolean));
     const base0 = await timed();
     out.push(
-      `GPU total ${spread(base0.gpuF)} over ${base0.gpuF.length} frames${base0.bad ? ' (disjoint, unreliable)' : ''}; ink draws (scissor box: ms per frame): ${Object.entries(
-        base0.inks,
-      )
-        .map(([k, v]) => `${k}: ${v.toFixed(2)}`)
-        .join(', ')}`,
+      `GPU total ${spread(base0.gpuF)} over ${base0.gpuF.length} ` +
+        `frames${base0.bad ? ' (disjoint, unreliable)' : ''}; ink draws (scissor box: ms per frame): ` +
+        `${Object.entries(base0.inks)
+          .map(([k, v]) => `${k}: ${v.toFixed(2)}`)
+          .join(', ')}`,
     );
     // the GPU per pass for each kind of frame: a sun change (rebuilds the air), a turn, an eye zoom, an overview zoom
     for (const kind of ['sun', 'turn', 'zoom', 'ozoom']) {
@@ -493,7 +534,8 @@ try {
         p90: number;
       };
       out.push(
-        `[${kind}] TRUE frame GPU (one query round the frame): median ${whole.med.toFixed(2)} ms (p10 ${whole.p10.toFixed(2)} .. p90 ${whole.p90.toFixed(2)})`,
+        `[${kind}] TRUE frame GPU (one query round the frame): median ${whole.med.toFixed(2)} ms (p10 ` +
+          `${whole.p10.toFixed(2)} .. p90 ${whole.p90.toFixed(2)})`,
       );
       out.push(
         `[${kind}] GPU total ${spread(k.gpuF)}${k.bad ? ' (disjoint)' : ''}; per pass ms/frame: ${Object.entries(k.by)

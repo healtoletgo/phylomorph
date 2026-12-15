@@ -1,12 +1,20 @@
-// The browser smoke test: every built page of docs/phylomorph loaded in one headless Chrome, in parallel tabs, and judged on what the
-// browser and the page say. A page FAILS on: an uncaught exception or unhandled rejection; console.error or console.warn; any
-// Chrome log entry of level error or warning (WebGL warnings are only there); a failed request or an HTTP status >= 400; a canvas
-// that is blank (one colour); an error in the page's own messages log (Terrain: window.__messages; notes are printed, not failed).
-// Terrain also gets a scripted tour (the sheet, every sky, land and place, the time strip in both modes, the tilt bar, a double tap,
-// extreme latitude and dates), and fails on any new error during it. Its old addresses are loaded too: /terrain2/ (the redirect: it must land
-// on /terrain/ with the hash and without the query) and the first page's links (?inpage, a hash in the first page's language, malformed hashes).
+// The browser smoke test: every built page of docs/phylomorph loaded in one headless Chrome, in parallel tabs,
+// and judged on what the
+// browser and the page say. A page FAILS on: an uncaught exception or unhandled rejection;
+// console.error or console.warn; any
+// Chrome log entry of level error or warning (WebGL warnings are only there);
+// a failed request or an HTTP status >= 400; a canvas
+// that is blank (one colour); an error in the page's own messages log (Terrain:
+// window.__messages; notes are printed, not failed).
+// Terrain also gets a scripted tour (the sheet, every sky, land and place, the time strip in both modes, the tilt bar,
+// a double tap,
+// extreme latitude and dates), and fails on any new error during it. Its old addresses are loaded too:
+// /terrain2/ (the redirect: it must land
+// on /terrain/ with the hash and without the query) and the first page's links (?inpage,
+// a hash in the first page's language, malformed hashes).
 //   node scripts/smoke.ts [--only name] [--budget 9000] [--no-tour]
-// Exits 1 on any failure, printing each. Part of `npm run quick`, which kills it at its own limit; Chrome dies with this script.
+// Exits 1 on any failure, printing each. Part of `npm run quick`, which kills it at its own limit;
+// Chrome dies with this script.
 
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -22,10 +30,12 @@ const CHROME = [
   '/usr/bin/google-chrome',
   '/usr/bin/chromium',
 ].find((p) => p && existsSync(p));
-// where the tour goes on: a cursor into its steps (random with no state), moved past the steps this run reached, so that over runs
+// where the tour goes on: a cursor into its steps (random with no state), moved past the steps this run reached,
+// so that over runs
 // the tour covers every step whatever time it gets (gitignored)
 const STATE = new URL('../.smoke-state', import.meta.url).pathname;
-// ms: how long each step took when it last ran, so that a step starts only if it fits before the deadline (a late heavy step ran past the kill)
+// ms: how long each step took when it last ran, so that a step starts only if it fits before the deadline (a late heavy
+// step ran past the kill)
 type TourState = { cursor?: number; resume?: Record<string, number>; ms?: Record<string, number> };
 type Tour = { cursor?: number; resume: Record<string, number>; ms: Record<string, number> };
 function readState(): Tour {
@@ -92,7 +102,8 @@ const server = createServer((req, res) => {
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== 'ENOENT')
       process.stderr.write(`smoke: serve ${name}: ${e}; answered 404\n`);
-    res.writeHead(404).end(); // the page asked for a file the build does not make: the browser reports the 404, which fails the page
+    // the page asked for a file the build does not make: the browser reports the 404, which fails the page
+    res.writeHead(404).end();
   }
 });
 await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
@@ -185,9 +196,11 @@ const pages = [
     .filter((d) => d.isDirectory() && d.name !== 'terrain2' && existsSync(join(DOCS, d.name, 'index.html')))
     .map((d) => `${d.name}/index.html`),
 ].filter((p) => !only || p.includes(only));
-// the old addresses of Terrain: how the page reads them is tested without a browser (tests/terrain-address.test.ts); the redirect is a page's work
+// the old addresses of Terrain: how the page reads them is tested without a browser (tests/terrain-address.test.ts);
+// the redirect is a page's work
 const q = (v: unknown) => `#c=${encodeURIComponent(JSON.stringify(v))}`;
-// the water lab with one of every water kind in its address: their detail pages and the step are built on load, which the empty default scene never reaches
+// the water lab with one of every water kind in its address: their detail pages and the step are built on load,
+// which the empty default scene never reaches
 // (2026-12-12: a Wave's skew note called a const declared further down, and the page died on load)
 const WATER_KINDS = ['calm', 'turbulent', 'ripple', 'wave', 'cascade', 'whirlpool', 'boil', 'wavemaker'];
 const OLD_ALL: [string, string][] = [
@@ -196,7 +209,8 @@ const OLD_ALL: [string, string][] = [
     'water, every kind',
     `water/index.html${q({ version: 9, water: WATER_KINDS.map((kind, i) => ({ kind, distance: 6, angle: i * 45 })) })}`,
   ],
-  // /water2/: its scene is Terrain's land with a path of river beds, so this address has a river, a confluence's join, a pool and one of every water kind
+  // /water2/: its scene is Terrain's land with a path of river beds, so this address has a river, a confluence's join,
+  // a pool and one of every water kind
   [
     'water2, every kind',
     `water2/index.html${q({
@@ -241,7 +255,9 @@ const OLD_ALL: [string, string][] = [
       water: WATER_KINDS.map((kind, i) => ({ kind, distance: 6, angle: i * 45 })),
     })}`,
   ],
-  // /water2/ with a sea: a river that runs out into it, a breakwater, the tide and the swell from the sea's stretch of the edge (the sea step compiles, the rim mask and the tide are uploaded, the step runs)
+  // /water2/ with a sea: a river that runs out into it, a breakwater,
+  // the tide and the swell from the sea's stretch of the edge (the sea step compiles,
+  // the rim mask and the tide are uploaded, the step runs)
   [
     'water2, a sea',
     `water2/index.html${q({
@@ -335,7 +351,8 @@ async function smokePage(name: string): Promise<Result> {
       fails.push(msg);
     }
   };
-  // small windows: the software renderer's cost goes with the pixels; Terrain's is a phone-width one (the sheet is then a bottom sheet)
+  // small windows: the software renderer's cost goes with the pixels;
+  // Terrain's is a phone-width one (the sheet is then a bottom sheet)
   const [vw, vh] = base.startsWith('terrain') ? [640, 400] : [480, 640];
   const { targetId } = await call('Target.createTarget', { url: 'about:blank' });
   const { sessionId } = await call('Target.attachToTarget', { targetId, flatten: true });
@@ -359,7 +376,8 @@ async function smokePage(name: string): Promise<Result> {
       case 'Log.entryAdded':
         if (p['entry']?.level === 'error' || p['entry']?.level === 'warning')
           fail(
-            `Chrome log ${p['entry'].level} (${p['entry'].source}): ${p['entry'].text}${p['entry'].url ? ` ${p['entry'].url}` : ''}`,
+            `Chrome log ${p['entry'].level} (${p['entry'].source}): ` +
+              `${p['entry'].text}${p['entry'].url ? ` ${p['entry'].url}` : ''}`,
           );
         break;
       case 'Network.requestWillBeSent':
@@ -393,11 +411,13 @@ async function smokePage(name: string): Promise<Result> {
     return r['result']?.value;
   };
   const isT2 = base.startsWith('terrain');
-  // the coastal viewer keeps Terrain's two conventions: window.__ready once its first frame is drawn, and window.__messages
+  // the coastal viewer keeps Terrain's two conventions: window.__ready once its first frame is drawn,
+  // and window.__messages
   const isCoastal = base.startsWith('coastal/') || base.startsWith('landfall/');
   let steps = '';
   if (base.startsWith('terrain2/')) {
-    // the redirect: the page it replaces itself with is the one judged, at the address it must reach (the page then writes its own
+    // the redirect: the page it replaces itself with is the one judged,
+    // at the address it must reach (the page then writes its own
     // config into the hash, so what is kept is seen in the config: the one asked for had an empty land)
     let got = '';
     let last: unknown;
@@ -415,7 +435,8 @@ async function smokePage(name: string): Promise<Result> {
   }
   if (isT2 || isCoastal) {
     await evaluate(
-      `new Promise((ok,no)=>{const t0=performance.now();(function w(){if(window.__ready==='ready')ok();else if(performance.now()-t0>5000)no(new Error('the page is not ready after 5 s'));else setTimeout(w,30)})()})`,
+      `new Promise((ok,no)=>{const t0=performance.now();(function w(){if(window.__ready==='ready')ok();else ` +
+        `if(performance.now()-t0>5000)no(new Error('the page is not ready after 5 s'));else setTimeout(w,30)})()})`,
     ).catch((e) => fail(String(e)));
     await sleep(100);
   } else await sleep(200);
@@ -435,7 +456,8 @@ async function smokePage(name: string): Promise<Result> {
   };
   await messages().catch((e) => fail(`reading the page's messages: ${e}`));
   if (base.startsWith('landfall/')) {
-    // the CPU body and the GLSL body of the field agree (the design: a rock placed on the CPU must not float over the GPU's ground)
+    // the CPU body and the GLSL body of the field agree (the design:
+    // a rock placed on the CPU must not float over the GPU's ground)
     const r = (await evaluate('JSON.stringify(window.__landfall.probe())').catch((e) =>
       fail(`the field probe: ${e}`),
     )) as string;
@@ -448,15 +470,20 @@ async function smokePage(name: string): Promise<Result> {
   step = 'canvas';
   // only the canvases are shown (the page's other layers, drawn over them, must not make a blank one look drawn)
   await evaluate(
-    `(()=>{const s=document.createElement('style');s.id='smoke-only-canvases';s.textContent='*{visibility:hidden!important}canvas{visibility:visible!important}';document.head.append(s)})()`,
+    `(()=>{const s=document.createElement('style');s.id='smoke-only-canvases';s.textContent='*{` +
+      `visibility:hidden!important}canvas{visibility:visible!important}';document.head.append(s)})()`,
   );
   const boxes = (await evaluate(
-    `JSON.stringify([...document.querySelectorAll('canvas')].map((c)=>{const b=c.getBoundingClientRect();const s=getComputedStyle(c);return {x:b.x,y:b.y,w:b.width,h:b.height,id:c.id||c.className||'canvas',hide:s.visibility==='hidden'||s.display==='none'||+s.opacity===0}}).filter((b)=>!b.hide&&Math.min(b.x+b.w,innerWidth)-Math.max(b.x,0)>=100&&Math.min(b.y+b.h,innerHeight)-Math.max(b.y,0)>=100))`,
+    `JSON.stringify([...document.querySelectorAll('canvas')].map((c)=>{const b=c.getBoundingClientRect();const ` +
+      `s=getComputedStyle(c);return {x:b.x,y:b.y,w:b.width,h:b.height,id:c.id||c.className||'canvas',` +
+      `hide:s.visibility==='hidden'||s.display==='none'||+s.opacity===0}}).filter((b)=>!b.hide&&Math.min(b.x+b.w,` +
+      'innerWidth)-Math.max(b.x,0)>=100&&Math.min(b.y+b.h,innerHeight)-Math.max(b.y,0)>=100))',
   )) as string;
   for (const b of JSON.parse(boxes) as { x: number; y: number; w: number; h: number; id: string }[]) {
     const x = Math.max(0, b.x);
     const y = Math.max(0, b.y);
-    // a canvas may draw late (on screen, or when its data arrives): a blank one is looked at again, twice, before it fails
+    // a canvas may draw late (on screen, or when its data arrives): a blank one is looked at again, twice,
+    // before it fails
     let blank = true as boolean;
     for (let look = 0; look < 3 && blank; look++) {
       if (look > 0) await sleep(350);
@@ -468,7 +495,8 @@ async function smokePage(name: string): Promise<Result> {
       if (process.env['SMOKE_DUMP'])
         writeFileSync(`${process.env['SMOKE_DUMP']}/${name.replace(/\W/g, '_')}-${b.id}.png`, png);
       const { px } = decodePng(png);
-      // blank: all but a sliver (a torn frame, a few specks: under 2%) is one colour, the commonest one (to within 3 of each channel)
+      // blank: all but a sliver (a torn frame, a few specks: under 2%) is one colour,
+      // the commonest one (to within 3 of each channel)
       const count = new Map<number, number>();
       const key = (i: number) => (((px[i] ?? 0) >> 3) << 10) | (((px[i + 1] ?? 0) >> 3) << 5) | ((px[i + 2] ?? 0) >> 3);
       for (let i = 0; i < px.length; i += 4) count.set(key(i), (count.get(key(i)) ?? 0) + 1);
@@ -490,6 +518,15 @@ async function smokePage(name: string): Promise<Result> {
 }
 
 // ---- the Terrain tour ----
+// the first point on the page, below its top third, where the land canvas is the topmost element
+const LAND_POINT =
+  '(()=>{for(let y=0.3;y<0.95;y+=0.05)for(let x=0.05;x<0.95;x+=0.05){const ' +
+  `e=document.elementFromPoint(x*innerWidth,y*innerHeight);if(e&&e.tagName==='CANVAS')return ` +
+  '[Math.round(x*innerWidth),Math.round(y*innerHeight)]}return null})()';
+// the view pushed to both poles and a wide field
+const EXTREME_VIEWS =
+  'window.__view({pitch: 90, fov: 0.0005}); window.__view({pitch: -90, fov: 170}); window.__view({pitch: 3, ' +
+  'fov: 50})';
 type Send = (method: string, params?: Record<string, unknown>) => Promise<Record<string, Any>>;
 async function tour(
   send: Send,
@@ -499,8 +536,10 @@ async function tour(
   setStep: (s: string) => void,
 ): Promise<string> {
   const SLICE_MS = 700; // the most one picker's presets take of a run
-  // the tour stops starting steps 2.5 s short of the budget: a step's planned time is its last run's, and on a loaded machine (other builds, load 15) the last
-  // step ran long and the smoke was killed past 7.5 s. Every step is still covered, round-robin over runs, a few fewer each run
+  // the tour stops starting steps 2.5 s short of the budget: a step's planned time is its last run's,
+  // and on a loaded machine (other builds, load 15) the last
+  // step ran long and the smoke was killed past 7.5 s. Every step is still covered, round-robin over runs,
+  // a few fewer each run
   const deadline = budget - 2500;
   const state = readState();
   const partial: string[] = [];
@@ -520,7 +559,8 @@ async function tour(
     });
   const rect = async (sel: string): Promise<{ x: number; y: number; w: number; h: number }> => {
     const r = await evaluate(
-      `(()=>{const e=document.querySelector(${JSON.stringify(sel)});if(!e)return null;const b=e.getBoundingClientRect();return {x:b.x,y:b.y,w:b.width,h:b.height}})()`,
+      `(()=>{const e=document.querySelector(${JSON.stringify(sel)});if(!e)return null;const ` +
+        'b=e.getBoundingClientRect();return {x:b.x,y:b.y,w:b.width,h:b.height}})()',
     );
     if (!r) throw new Error(`no element ${sel}`);
     return r;
@@ -539,7 +579,9 @@ async function tour(
   const settle = (ms = 60) => sleep(ms);
   /** opens a preset row's picker (by its label) and picks each item in turn by index */
   const pickAll = async (label: string, all = true) => {
-    const open = `[...document.querySelectorAll('.row')].find((r)=>r.querySelector('.lab')?.textContent==='${label}')?.querySelector('button.name')`;
+    const open =
+      `[...document.querySelectorAll('.row')].find((r)=>r.querySelector('.lab')?.textContent==='${label}')` +
+      `?.querySelector('button.name')`;
     const count = async () => {
       await evaluate(`(()=>{const b=${open};if(!b)throw new Error('no ${label} row');b.click()})()`);
       return evaluate(`document.querySelectorAll('.picker:not(.going) .item').length`) as Promise<number>;
@@ -547,7 +589,8 @@ async function tour(
     const n = await count();
     if (!n) throw new Error(`the ${label} picker lists nothing`);
     await evaluate(`document.querySelector('.picker:not(.going) button[aria-label=close]').click()`);
-    // a picker may list hundreds (Place: 700+): each run takes a slice of it, from where the last run stopped, so that every step runs
+    // a picker may list hundreds (Place: 700+): each run takes a slice of it, from where the last run stopped,
+    // so that every step runs
     // every time and the presets are covered over runs
     const from = all ? (state.resume[label] ?? 0) % n : 0;
     const until = Math.min(deadline, since() + SLICE_MS);
@@ -555,7 +598,8 @@ async function tour(
     const began = since();
     for (let k = 0; k < (all ? n : 1); k++) {
       const i = (from + k) % n;
-      // stop when the next one would run past the slice (judged by the mean so far), not after it has: a place takes ~300 ms
+      // stop when the next one would run past the slice (judged by the mean so far), not after it has:
+      // a place takes ~300 ms
       if (k > 0 && since() + (since() - began) / k > until) {
         // at least one each run, however late: a step that starts past the deadline still moves forward
         state.resume[label] = i;
@@ -570,12 +614,14 @@ async function tour(
   };
 
   step('the toast keeps its lines, and its timeout resets', async () => {
-    // a hint (200 ms), 100 ms later another: the first must stay (the toast's end moves to 200 ms after the latest), then both go
+    // a hint (200 ms), 100 ms later another: the first must stay (the toast's end moves to 200 ms after the latest),
+    // then both go
     // together; a line with no timeout pins the toast and goes only by its handle; one x closes all
     const r = (await evaluate(`(async()=>{
       const n = window.__notice, w = window.__withdraw, sleep = (m) => new Promise((ok) => setTimeout(ok, m));
       const count = () => document.querySelectorAll('#notices .notice').length;
-      document.querySelector('#notices [aria-label=dismiss]')?.click(); // the page's own lines (Building, the first hint) go first
+      // the page's own lines (Building, the first hint) go first
+      document.querySelector('#notices [aria-label=dismiss]')?.click();
       const seen = [];
       n('hint', 'smoke first', { ms: 200 });
       await sleep(100);
@@ -652,9 +698,7 @@ async function tour(
   });
   step('double-tap to go home', async () => {
     // on the land itself: the sheet is open (setup), and a tap on it could follow one of its links away from the page
-    const at = (await evaluate(
-      `(()=>{for(let y=0.3;y<0.95;y+=0.05)for(let x=0.05;x<0.95;x+=0.05){const e=document.elementFromPoint(x*innerWidth,y*innerHeight);if(e&&e.tagName==='CANVAS')return [Math.round(x*innerWidth),Math.round(y*innerHeight)]}return null})()`,
-    )) as [number, number] | null;
+    const at = (await evaluate(LAND_POINT)) as [number, number] | null;
     if (!at) throw new Error('no point on the page where the land canvas is on top');
     const [x, y] = at;
     await mouse('mousePressed', x, y, 1);
@@ -675,9 +719,7 @@ async function tour(
       await evaluate(`window.__when(${JSON.stringify(p)})`);
       await settle(50);
     }
-    await evaluate(
-      'window.__view({pitch: 90, fov: 0.0005}); window.__view({pitch: -90, fov: 170}); window.__view({pitch: 3, fov: 50})',
-    );
+    await evaluate(EXTREME_VIEWS);
     await settle();
   });
   // the sheet is opened first (the pickers need it open); then the steps from the cursor, round and round
@@ -710,7 +752,8 @@ async function tour(
       fail(`the step failed: ${e instanceof Error ? e.message : e}`);
     }
   }
-  // the next run starts at the first step this one did not reach (when all were run, one on, so that the start still moves)
+  // the next run starts at the first step this one did not reach (when all were run, one on,
+  // so that the start still moves)
   state.cursor = (start + (reached < count ? reached : 1)) % count;
   writeFileSync(STATE, JSON.stringify(state));
   const part = partial.length ? `; part only: ${partial.join(', ')}` : '';

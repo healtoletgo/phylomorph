@@ -1,6 +1,8 @@
 // @ts-nocheck (a one-off fit: dense matrix indexing)
-// Fits the wave step's separable Gaussians (src/phylomorph/water/kernel.ts GAUSSIANS) to iWave's table: node scripts/fit-kernel.ts
-// For a choice of the Gaussians' widths the weights are the least squares of the RELATIVE error in the spectrum (so in phase speed) over k = 0.15..2 rad per texel along three directions; the widths are searched by random restarts.
+// Fits the wave step's separable Gaussians (src/phylomorph/water/kernel.ts GAUSSIANS) to iWave's table:
+// node scripts/fit-kernel.ts
+// For a choice of the Gaussians' widths the weights are the least squares of the RELATIVE error in the spectrum (so in
+// phase speed) over k = 0.15..2 rad per texel along three directions; the widths are searched by random restarts.
 import { type Gauss, iwaveKernel, spectrumGauss, spectrumOf } from '../src/phylomorph/water/kernel.ts';
 
 const table = iwaveKernel();
@@ -12,7 +14,8 @@ const radiusOf = (s: number) => Math.min(9, Math.ceil(3 * s));
 // no mode may have a negative omega^2: the spectrum stays above zero over the whole Brillouin zone (but the flat mode)
 const positive = (gs: Gauss[]): boolean => {
   if (gs.some((g) => Math.abs(g.weight) > 4)) return false; // huge weights cancelling each other lose float precision
-  for (let i = 1; i < gs.length; i++) if ((gs[i] as Gauss).sigma < 1.35 * (gs[i - 1] as Gauss).sigma) return false; // near-equal widths are a derivative, badly conditioned
+  // near-equal widths are a derivative, badly conditioned
+  for (let i = 1; i < gs.length; i++) if ((gs[i] as Gauss).sigma < 1.35 * (gs[i - 1] as Gauss).sigma) return false;
   for (let a = 0; a <= 16; a++)
     for (let b = 0; b <= a; b++) {
       if (a === 0) continue;
@@ -23,7 +26,8 @@ const positive = (gs: Gauss[]): boolean => {
 function weights(sig: number[]): { gs: Gauss[]; err: number } {
   const unit = sig.map((s) => ({ sigma: s, radius: radiusOf(s), weight: 1 }));
   const cols = unit.map((g) => ks.map(([x, y]) => spectrumGauss([g], x, y)));
-  // NNLS over every subset of the columns: least squares on the subset (weights may be negative: a decaying spectrum needs band-pass differences), kept if the spectrum stays positive
+  // NNLS over every subset of the columns: least squares on the subset (weights may be negative:
+  // a decaying spectrum needs band-pass differences), kept if the spectrum stays positive
   let best: { w: number[]; err: number } = { w: sig.map(() => 0), err: Infinity };
   for (let mask = 1; mask < 1 << sig.length; mask++) {
     const idx = sig.map((_, i) => i).filter((i) => mask & (1 << i));
@@ -89,5 +93,11 @@ for (let it = 0; it < 3000; it++) {
 }
 process.stdout.write(`rms phase-speed error ${Math.sqrt(best.err / ks.length).toFixed(4)}\n`);
 process.stdout.write(
-  `${JSON.stringify(best.gs.map((g) => ({ sigma: +g.sigma.toFixed(3), radius: g.radius, weight: +g.weight.toFixed(5) })))}\n`,
+  `${JSON.stringify(
+    best.gs.map((g) => ({
+      sigma: +g.sigma.toFixed(3),
+      radius: g.radius,
+      weight: +g.weight.toFixed(5),
+    })),
+  )}\n`,
 );

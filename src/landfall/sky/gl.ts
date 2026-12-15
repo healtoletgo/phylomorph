@@ -1,4 +1,5 @@
-// Vendored from Terrain's gl.ts (Terrain's sky, ported unchanged so Landfall owns its sky; since 2026-12-15 the only copy: Terrain's pages import it).
+// Vendored from Terrain's gl.ts (Terrain's sky, ported unchanged so Landfall owns its sky;
+// since 2026-12-15 the only copy: Terrain's pages import it).
 // The one shader builder and the uniform-location cache.
 
 import { limit, problem } from './problems.ts';
@@ -11,9 +12,13 @@ export function made<T>(x: T | null, what: string): T {
 
 /** the vertex shader of a full-screen triangle (no buffers: draw 3 vertices) */
 export const FULLSCREEN = `#version 300 es
-void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
+void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
 
-/** the filter a float texture is read with (a baked step wants to blend texels): linear where the device can, else nearest, said once */
+/**
+ * the filter a float texture is read with (a baked step wants to blend texels):
+ * linear where the device can, else nearest, said once
+ */
 export function floatLinear(gl: WebGL2RenderingContext): number {
   if (gl.getExtension('OES_texture_float_linear')) return gl.LINEAR;
   limit('no OES_texture_float_linear: float textures are read nearest (levels, shade)');
@@ -112,8 +117,11 @@ function finish(gl: WebGL2RenderingContext, b: Building): boolean {
   return b.state === 'linked';
 }
 
-/** a program's uniform locations, each asked of the driver once. `n` or else any of `or` (a uniform a variant may rename, as the sky's
- * tiers). None there is no fault when the source mentions one of the names (the compiler removed it as unused, or a variant made it a
+/**
+ * a program's uniform locations, each asked of the driver once. `n` or else any of `or` (a uniform a variant may
+ * rename, as the sky's
+ * tiers). None there is no fault when the source mentions one of the names (the compiler removed it as unused,
+ * or a variant made it a
  * constant); when the source mentions none, the name is misspelt and sets nothing: an error. */
 export function locations(gl: WebGL2RenderingContext, p: WebGLProgram) {
   const m = new Map<string, WebGLUniformLocation | null>();

@@ -13,9 +13,12 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text
 }
 
 export const COPY_ICON =
-  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>';
+  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" ' +
+  'stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 ' +
+  '0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>';
 export const DONE_ICON =
-  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" ' +
+  'stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
 /** the copy icon button: the sheet's header and every notice use this one */
 export function copyButton(cls = 'ico'): HTMLButtonElement {
@@ -95,7 +98,10 @@ export type SliderOpts = {
   from?: (v: number) => number;
 };
 
-/** the one slider: one thumb or two (a range), straight or log; the caller lays its inputs out and reads its values through `input` */
+/**
+ * the one slider: one thumb or two (a range), straight or log; the caller lays its inputs out and reads its values
+ * through `input`
+ */
 export function slider(o: SliderOpts) {
   const to = o.to ?? ((p: number) => p);
   const from = o.from ?? ((v: number) => v);
