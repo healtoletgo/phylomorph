@@ -1,6 +1,6 @@
 # Lighting: one light, one visibility, one response, one output (design, 2026-12-15)
 
-Status: **design, for Orin and Shawn; not built.** Evidence: meta/reviews/2026-12-15-lighting.md (the code audit: a table of every lit thing, 15 defects) and the critic's grid (pictures in the session scratchpad; summary below).
+Status: **approved by Shawn and being built.** Step 1 is live (1cd256f, 208fa37); step 2 has the ground and rocks (9272301). Evidence: meta/reviews/2026-12-15-lighting.md (the code audit: a table of every lit thing, 15 defects) and the critic's grid (pictures in the session scratchpad; summary below).
 
 ## Shawn's question
 

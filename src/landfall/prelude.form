@@ -43,7 +43,8 @@ let ground = object {
   input depth: Length = 500m
   input snowLine: Length = 1700m
   input snowSoftness: Number = 0.3
-  input rockSlope: Angle = 32°
+  // read against the ground's own slope, never softened by distance; at 46° the steep meadow hills still showed rock
+  input rockSlope: Angle = 52°
   input rockSoftness: Number = 0.2
   // grass everywhere, rock where the ground is steeper than `rockSlope`,
   // snow above `snowLine` (as Terrain's materials lay them)

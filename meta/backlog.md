@@ -35,12 +35,14 @@ Sizes are S (an hour), M (a session) and L (several). The old Land study's backl
 - [ ] **The checker and the runtime disagree:** `check()` skips list items and unset inputs, and every `worldOf` error points at line 1, column 1. The `not-lowerable` help is stale. [L3, L24]
 - [x] (7606866) **Cache keys and GL lifetime:** the uniform-location cache is keyed by label and never cleared, and a program can be deleted while in use. The water tiles' key leaves out the sea level. [G6, G7]
 - [x] **Rock and snow layers moved with zoom.** Materials and grass cover now use the store's terrain height and slope. [G3]
+- [x] **The meadow's hills turned to rock** (found reviewing b576b48): `rockSlope` was 32°, fitted to slopes that distance had flattened, and the true slope passed it on the near hills at every zoom. It is 52° now. The zoom sweep's worst share is 0.208 off (0.633 with the rock, 0.258 before b576b48).
+- [ ] **The dome in "Rolling grass hills" is a cliff** (`control05`, 131 m high at 700 m): its sides pass 58°, so it is drawn as rock. Flat shading hid it. Widen the pin, or keep the cliff: Shawn's choice, as it changes the land's shape. S.
 - [x] **Snow lost its light and shade when zooming in** (Shawn, 2026-12-15). At the reported camera and time, the roughness factor reached 1 at all 63 sampled snow points at 23°, turning their lighting normals straight up. The shader now softens fine relief around the stored slope. In headless Chrome the same snow points differed by 1.7 levels of luma on average between 23° and 57°, down from 12.9 on a 0–255 scale. The wide view has deeper shade on faces turned away from the sun. [Lighting design steps 1–3]
 - [ ] **Rocks and ground rest on different surfaces:** the mesh uses store heights only, but a rock's base reads store plus tail, so far rocks float or sink. Confirm by picture first. [G1] M.
 - [x] **The sun's floor:** the one light uses the true direction (1cd256f), and each body's direct contribution goes to zero when its disc sets (208fa37). The noon, twilight and night checks continue in [the lighting design](design/lighting.md). [W5]
 - [ ] **The cube is 8-bit, gamma-coded, with its mips averaged in gamma,** so ambient light and blurred reflections come out too dim. Changes the look. [W11]
 - [x] (7606866: the eye stays 1.7 m; the design's 1.65 m is the ground under it; one sea level getter) **The eye's height** is 1.7 m in scene.ts:71 and 1.65 m in the design. The sea level is held in three places. [L6, L7]
-- [ ] Check by picture: a possible bald disc under the eye. [G8]
+- [x] **A bald disc under the eye** (seen at tilt -80): the ground read no meadow cover within 0.44 m. It reads the cover store there too. [G8]
 - [ ] **Float32 at kilometres:** the noise lattice and the tail use absolute world coordinates, so fine bands jitter past about 10 km. [G2] M.
 
 ## 3. Slow: work in the wrong clock or not needed (perf)

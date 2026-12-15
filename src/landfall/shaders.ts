@@ -332,12 +332,12 @@ void main() {
   Matter mt = matterAt(slope, above);
   vec3 alb = mt.color;
   float mc = 0.0;
-  // The grass shares the matter's slope and height with the baked blades.
-  if (haveSlope) mc = meadowCoverAt(texture(uMeadow, gridUV(up, th)).x, slope, above);
+  // The grass shares the matter's slope and height with the baked blades (the store's cover reaches the eye's feet).
+  if (up < float(NU) * DU - 2.0 * DU) mc = meadowCoverAt(texture(uMeadow, gridUV(up, th)).x, slope, above);
   // past the store's range the cover is computed directly: grassCover alone. Approximated:
   // the meadow's field (its \`where\`), the rivers' margin and the small rocks are not read there (far away,
   // a pixel spans them)
-  else if (up >= float(NU) * DU - 2.0 * DU && above >= 0.0) mc = grassCover(slope, above);
+  else if (above >= 0.0) mc = grassCover(slope, above);
   if (mc > 0.01) {
     alb *= mix(1.0, 0.95 + 0.1 * meadowGrain(vP), mc);   // the earth under the blades: the grass's matter
     alb *= mix(vec3(1.0), VOL_EARTH, mc);
