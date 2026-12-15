@@ -186,6 +186,13 @@ export class Spine {
   private root: Node | undefined;
   private bakeProg: Prog | undefined;
   private groundProg: Prog | undefined;
+  /** the ground's fixed work for the view (shaders.groundCache): four textures a texel a pixel and their depth, made when groundKey changes */
+  private groundCacheProg: Prog | undefined;
+  private readonly groundFbo: WebGLFramebuffer;
+  private groundTex: WebGLTexture[] = [];
+  private groundDepth: WebGLRenderbuffer | undefined;
+  private groundSize = '';
+  private groundKey = '';
   private eye: [number, number] = [0, 0];
   private ground = 0; // height at the eye (the CPU body of the field)
   private frames = 0;
@@ -263,6 +270,9 @@ export class Spine {
     gl.bindVertexArray(null);
     this.grassVao = gv;
     this.grassCells = gb;
+    const gf = gl.createFramebuffer();
+    if (!gf) throw new Error('could not create the ground cache framebuffer (context lost?)');
+    this.groundFbo = gf;
     const bf = gl.createFramebuffer();
     if (!bf) throw new Error('could not create the blade table framebuffer (context lost?)');
     this.bladeFbo = bf;
@@ -463,6 +473,11 @@ export class Spine {
       const s = shaders.bake(l);
       return program(this.gl, 'bake', s.vs, s.fs);
     });
+    this.groundCacheProg = this.programs.get(`groundcache:${l.shape}`, () => {
+      const s = shaders.groundCache(l, WIND + MEADOW + BLADE_LIGHT + VOLUME);
+      return program(this.gl, 'ground cache', s.vs, s.fs);
+    });
+    this.groundKey = ''; // a new world: its ground made again
     this.groundProg = this.programs.get(`ground:${l.shape}`, () => {
       const s = shaders.ground(l, WIND + MEADOW + BLADE_LIGHT + VOLUME);
       return program(this.gl, 'ground', s.vs, s.fs);
@@ -637,6 +652,7 @@ export class Spine {
 
   private uploadConstants(k: Float32Array): void {
     const gl = this.gl;
+    this.groundKey = ''; // the matter and the field's numbers are in them: the ground's cache made again
     const h = Math.max(1, Math.ceil(k.length / CONST_W));
     const data = new Float32Array(CONST_W * h);
     data.set(k);
@@ -954,6 +970,7 @@ export class Spine {
     }
     this.writeFrame();
     if (!this.off.has('blades')) this.listGrass();
+    this.cacheGround();
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clearColor(0, 0, 0, 1);
@@ -987,6 +1004,70 @@ export class Spine {
     gl.drawElements(gl.TRIANGLES, this.mesh.count, gl.UNSIGNED_INT, 0);
     gl.bindVertexArray(null);
     if (this.frames++ < 3) checkError(gl, 'drawing a frame');
+  }
+  /** The ground's fixed work, made again when the view or the world changed (groundKey): the mesh drawn by groundCache into four float textures and a depth of their own. */
+  private cacheGround(): void {
+    const gl = this.gl;
+    const p = this.groundCacheProg;
+    if (!p) throw new Error('no field set');
+    const w = this.canvas.width;
+    const h = this.canvas.height;
+    const size = `${w}x${h}`;
+    if (size !== this.groundSize) {
+      this.last = 'making the ground cache';
+      for (const t of this.groundTex) gl.deleteTexture(t);
+      if (this.groundDepth) gl.deleteRenderbuffer(this.groundDepth);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.groundFbo);
+      this.groundTex = [0, 1, 2, 3].map((i) => {
+        const t = gl.createTexture();
+        if (!t) throw new Error('could not create a ground cache texture (context lost?)');
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0);
+        this.textures.set(`uG${i}`, t);
+        return t;
+      });
+      const d = gl.createRenderbuffer();
+      if (!d) throw new Error('could not create the ground cache depth (context lost?)');
+      gl.bindRenderbuffer(gl.RENDERBUFFER, d);
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, d);
+      this.groundDepth = d;
+      gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2, gl.COLOR_ATTACHMENT3]);
+      checkFramebuffer(gl, `the ground cache (${size})`);
+      checkError(gl, `making the ground cache (${size})`);
+      this.groundSize = size;
+      this.groundKey = '';
+    }
+    const key = [
+      this.camera.yaw,
+      this.camera.pitch,
+      this.fov,
+      size,
+      this.detailScale,
+      this.eye[0],
+      this.eye[1],
+      this.ground,
+    ].join(' ');
+    if (key === this.groundKey) return;
+    this.groundKey = key;
+    this.last = 'caching the ground';
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.groundFbo);
+    gl.viewport(0, 0, w, h);
+    gl.disable(gl.BLEND);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.depthMask(true);
+    gl.clearDepth(1);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    this.textures.use(p);
+    gl.bindVertexArray(this.mesh.vao);
+    gl.drawElements(gl.TRIANGLES, this.mesh.count, gl.UNSIGNED_INT, 0);
+    gl.bindVertexArray(null);
+    this.last = 'drawing the frame';
   }
   private loc(p: Prog, name: string): WebGLUniformLocation | null {
     const key = `${p.label}:${name}`;

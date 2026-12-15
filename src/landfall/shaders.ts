@@ -196,9 +196,10 @@ out vec4 o;
 void main() { o = vec4(F_store(uP[int(gl_FragCoord.x)], 0.001), 0.0, 0.0, 1.0); }`,
 });
 
-/** The ground: the mesh's vertices read the store (past its edge the field directly); the fragment reads store plus tail. */
-export const ground = (l: Lowered, meadow: string) => ({
-  vs: `${HEAD}${FIELD_PRELUDE}${GRID}${l.glsl}
+/** The ground, drawn in two programs over the same mesh. groundCache: the work fixed while the view is (the ground's height to the pixel's footprint, its normal,
+ * matter, meadow cover, cavity and water), into four textures a texel a pixel, made when the view changes. ground: every frame, the light, the meadow's volume (the
+ * wind moves it), the water and the haze, reading those textures; drawn after the blades and rocks, so the depth test skips what they hide. */
+const groundVs = (l: Lowered) => `${HEAD}${FIELD_PRELUDE}${GRID}${l.glsl}
 out vec2 vP; out float vH;
 void main() {
   int row = gl_VertexID / ${MESH_COLS}; int col = gl_VertexID % ${MESH_COLS};
@@ -209,12 +210,15 @@ void main() {
   else { float rough = 0.0; h = F_store(p, 1e30) + F_tail(p, 1e30, ${STRIDE}.0 * gridS(u), rough); } // past the grid: the field directly
   vP = p; vH = h;
   gl_Position = fr_viewProj * vec4(p.x, h, p.y, 1.0);
-}`,
+}`;
+export const groundCache = (l: Lowered, meadow: string) => ({
+  vs: groundVs(l),
   fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${WATER}${MATTER}${l.glsl}${HEIGHT}${meadow}
 uniform highp sampler2D uWater;
 uniform sampler2D uMeadow;     // the share of the ground that is meadow (the meadow's cover store)
 uniform sampler2D uRockCover;   // the rocks too small to draw: area density by size class (width under 25 cm, 80 cm, 2.5 m), and a mask where the grass keeps off
-in vec2 vP; in float vH; out vec4 o;
+in vec2 vP; in float vH;
+layout(location = 0) out vec4 g0; layout(location = 1) out vec4 g1; layout(location = 2) out vec4 g2; layout(location = 3) out vec4 g3;
 void main() {
   vec3 to = vec3(vP.x, vH, vP.y) - fr_eye.xyz;
   float dist = length(to);
@@ -249,8 +253,7 @@ void main() {
   float slope = acos(clamp(n.y, 0.0, 1.0));
   Matter mt = matterAt(slope, h0 - fr_sea.x);
   vec3 alb = mt.color;
-  float mc = 0.0, clumpK = 1.0;
-  vec4 vol = vec4(0.0, 0.0, 0.0, 1.0);
+  float mc = 0.0;
   // the store holds the meadow's cover but for the slope; the slope is the one the matter is drawn from (n), so the grass stands on what is drawn as grass, never a green face without its blades
   if (up > 0.2 && up < float(NU) * DU - 2.0 * DU) mc = texture(uMeadow, vec2((up / DU + 0.5) / float(NU + 1), (th / DU + 0.5) / float(NT))).x * grassCover(slope, h0 - fr_sea.x) / max(grassCover(0.0, h0 - fr_sea.x), 1e-3);
   // past the store's range the cover is computed directly: grassCover alone. Approximated: the meadow's field (its \`where\`), the rivers' margin and the small rocks are not read there (far away, a pixel spans them)
@@ -258,10 +261,51 @@ void main() {
   if (mc > 0.01) {
     alb *= mix(1.0, 0.95 + 0.1 * meadowGrain(vP), mc);   // the earth under the blades: the grass's matter
     alb *= mix(vec3(1.0), VOL_EARTH, mc);
-    vol = meadowVolume(vP, normalize(to), gn, f, clumpK);    // the blades' volume, marched from the pixel's own footprint, already lit
   }
+  float wl = -1e5; vec2 wflow = vec2(0.0);
+  if (up < float(NU) * DU) {
+    float x = up / DU, y = th / DU; float fx0 = floor(x), fy0 = floor(y); float ax = x - fx0, ay = y - fy0;
+    int i0 = int(fx0), j0 = int(fy0), i1 = min(i0 + 1, NU);
+    vec4 w00 = texelFetch(uWater, ivec2(i0, ((j0 % NT) + NT) % NT), 0), w10 = texelFetch(uWater, ivec2(i1, ((j0 % NT) + NT) % NT), 0);
+    vec4 w01 = texelFetch(uWater, ivec2(i0, (((j0 + 1) % NT) + NT) % NT), 0), w11 = texelFetch(uWater, ivec2(i1, (((j0 + 1) % NT) + NT) % NT), 0);
+    vec4 wq = mix(mix(w00, w10, ax), mix(w01, w11, ax), ay);
+    wl = wq.x; wflow = wq.yz;
+  }
+  if (wl < -1e4) wl = vH - 3e4;   // no water read here: far below (the cache holds heights about the mesh's, in half floats)
+  g0 = vec4(h0 - vH, wl - vH, wflow);
+  g1 = vec4(n.x, n.z, gn.x, gn.z);
+  g2 = vec4(alb, mc);
+  g3 = vec4(rel, sh.z, 0.0, 1.0);
+}`,
+});
+export const ground = (l: Lowered, meadow: string) => ({
+  vs: groundVs(l),
+  fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${WATER}${MATTER}${l.glsl}${HEIGHT}${meadow}
+uniform highp sampler2D uWater;
+uniform sampler2D uMeadow;     // the share of the ground that is meadow (the meadow's cover store)
+uniform sampler2D uRockCover;   // the rocks too small to draw: area density by size class (width under 25 cm, 80 cm, 2.5 m), and a mask where the grass keeps off
+in vec2 vP; in float vH; out vec4 o;
+uniform highp sampler2D uG0, uG1, uG2, uG3;   // the ground's fixed work for this view (groundCache): a texel a pixel
+void main() {
+  ivec2 at = ivec2(gl_FragCoord.xy);
+  // an edge pixel (the ground covers some of its samples, not its centre, where the cache was made): its nearest neighbour that holds ground (g3.w is 1 where the cache drew)
+  if (texelFetch(uG3, at, 0).w < 0.5) {
+    ivec2 o[8] = ivec2[8](ivec2(0, -1), ivec2(-1, 0), ivec2(1, 0), ivec2(0, 1), ivec2(-1, -1), ivec2(1, -1), ivec2(-1, 1), ivec2(1, 1));
+    for (int k = 0; k < 8; k++) if (texelFetch(uG3, at + o[k], 0).w > 0.5) { at += o[k]; break; }
+  }
+  vec4 gw = texelFetch(uG0, at, 0), g1 = texelFetch(uG1, at, 0), g2 = texelFetch(uG2, at, 0), g3 = texelFetch(uG3, at, 0);
+  vec3 to = vec3(vP.x, vH, vP.y) - fr_eye.xyz;
+  float dist = length(to);
+  float f = max(dist * fr_view.x * fr_view.y, 0.003);   // the pixel's size on the ground, metres
+  float h0 = vH + gw.x;
+  vec3 n = vec3(g1.x, sqrt(max(0.0, 1.0 - g1.x * g1.x - g1.y * g1.y)), g1.y);
+  vec3 gn = vec3(g1.z, sqrt(max(0.0, 1.0 - g1.z * g1.z - g1.w * g1.w)), g1.w);
+  vec3 alb = g2.rgb;
+  float mc = g2.a, rel = g3.x, cav = g3.y;
+  float clumpK = 1.0;
+  vec4 vol = vec4(0.0, 0.0, 0.0, 1.0);
+  if (mc > 0.01) vol = meadowVolume(vP, normalize(to), gn, f, clumpK);    // the blades' volume, marched from the pixel's own footprint, already lit
   vec3 vv = normalize(-to);
-  float cav = sh.z;                                      // the store's cavity (0 where it is not read: near the eye)
   float sun = lit(n, fr_sun.xyz, vv, rel * rel);
   float skyW = 0.5 + 0.5 * n.y, skyAO = 0.75 + 0.35 * cav;
   vec3 fillDir = normalize(vec3(-fr_sun.x, 0.4, -fr_sun.z));
@@ -273,15 +317,7 @@ void main() {
   col += alb * fr_light.rgb * 0.5 * pow(max(dot(-vv, fr_sun.xyz), 0.0), 3.0) * mc;
   col = mix(col, (vol.rgb + vol.a * col) * clumpK, mc);   // the lit blades over the lit earth beneath them; the haze comes once, below
   // the one water surface: the sea at the sea's level, a river at its level in the bed (the water's store: R the level, GB the current); the water is drawn where the ground is below it
-  float wl = -1e5; vec2 wflow = vec2(0.0);
-  if (up < float(NU) * DU) {
-    float x = up / DU, y = th / DU; float fx0 = floor(x), fy0 = floor(y); float ax = x - fx0, ay = y - fy0;
-    int i0 = int(fx0), j0 = int(fy0), i1 = min(i0 + 1, NU);
-    vec4 w00 = texelFetch(uWater, ivec2(i0, ((j0 % NT) + NT) % NT), 0), w10 = texelFetch(uWater, ivec2(i1, ((j0 % NT) + NT) % NT), 0);
-    vec4 w01 = texelFetch(uWater, ivec2(i0, (((j0 + 1) % NT) + NT) % NT), 0), w11 = texelFetch(uWater, ivec2(i1, (((j0 + 1) % NT) + NT) % NT), 0);
-    vec4 wq = mix(mix(w00, w10, ax), mix(w01, w11, ax), ay);
-    wl = wq.x; wflow = wq.yz;
-  }
+  float wl = vH + gw.y; vec2 wflow = gw.zw;
   bool inRiver = h0 < wl && h0 >= fr_sea.x && fr_matter.z >= 0.0;
   float lv = inRiver ? wl : fr_sea.x;
   vec3 rdv = normalize(to);
