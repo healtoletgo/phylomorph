@@ -59,6 +59,9 @@ import {
   TILE_PX,
   TILES,
   tileProgram,
+  UNBAKED,
+  UNBAKED_W,
+  unbakedIndex,
   VOLUME,
   wedge,
 } from './populations.ts';
@@ -133,8 +136,8 @@ interface GrassDraw {
   bakeAt: number; // the instances of it that were given new blocks this listing: where they stand in the buffer (after the draws'), and how many
   bakeN: number;
 }
-/** the blade table's pool: 4M rows (TABLE_W wide, POOL_ROWS tall) */
-const POOL_ROWS = 1024;
+/** the blade table's pool: 8M rows (the tightest view's working set is ~5M: a view's blocks must all stay) (TABLE_W wide, POOL_ROWS tall) */
+const POOL_ROWS = 2048;
 const CELL_FLOATS = 5; // a listed instance: aCell (4), then the first row of its block
 /** the parts of a frame the benchmark can leave out, to time each: the water tiles' steps, and the blades' pixels alone (their vertices still run, each blade drawn with no width) */
 export type FramePart = 'blades' | 'blade pixels' | 'rocks' | 'volume' | 'water';
@@ -189,6 +192,10 @@ export class Spine {
   private bladeTable: WebGLTexture | undefined;
   private readonly bladeFbo: WebGLFramebuffer;
   private readonly bladePool = new BladePool(TABLE_W * POOL_ROWS);
+  /** the flags of the subcells whose blades are listed but not yet baked (the volume stands in for them): the table's texels, those set now, and whether the texture lags them */
+  private readonly unbaked = new Uint8Array(UNBAKED_W * UNBAKED_W);
+  private unbakedSet: number[] = [];
+  private unbakedTex: WebGLTexture | undefined;
   /** the finest footprint the pool was baked at: a new one (the canvas or the detail changed) bakes the place again */
   private poolPx = 0;
   /** the last listing's wedge (draw's uWedge) */
@@ -367,6 +374,16 @@ export class Spine {
     const bf = gl.createFramebuffer();
     if (!bf) throw new Error('could not create the blade table framebuffer (context lost?)');
     this.bladeFbo = bf;
+    const ut = gl.createTexture();
+    if (!ut) throw new Error('could not create the unbaked-subcell table (context lost?)');
+    gl.bindTexture(gl.TEXTURE_2D, ut);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, UNBAKED_W, UNBAKED_W, 0, gl.RED, gl.UNSIGNED_BYTE, this.unbaked);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    checkError(gl, 'making the unbaked-subcell table');
+    gpuHold('blade pool', ut, UNBAKED_W * UNBAKED_W);
+    this.unbakedTex = ut;
+    this.textures.set('uUnbaked', ut);
     for (let d = 0; d <= MAX_DEPTH; d++) {
       const ico = icosphere(d);
       const rv = gl.createVertexArray();
@@ -563,11 +580,11 @@ export class Spine {
       return program(this.gl, 'ground cache', s.vs, s.fs);
     });
     this.volumeProg = this.programs.get(`volume:${l.shape}`, () => {
-      const s = shaders.groundVolume(l, MEADOW_BEND + MEADOW + BLADE_LIGHT + VOLUME);
+      const s = shaders.groundVolume(l, MEADOW_BEND + MEADOW + BLADE_LIGHT + UNBAKED + VOLUME);
       return program(this.gl, 'ground volume', s.vs, s.fs);
     });
     this.groundProg = this.programs.get(`ground:${l.shape}`, () => {
-      const s = shaders.ground(l, MEADOW_BEND + MEADOW + BLADE_LIGHT + VOLUME);
+      const s = shaders.ground(l, MEADOW_BEND + MEADOW + BLADE_LIGHT + UNBAKED + VOLUME);
       return program(this.gl, 'ground', s.vs, s.fs);
     });
     this.bladeBakeProg = this.where
@@ -1356,6 +1373,7 @@ export class Spine {
     // the blocks: each instance's (ring, i, j, subcell) has one; the pool full, earlier listings' blocks are evicted, least recently asked first; when this listing's own blocks, split
     // among the earlier ones' gaps, still leave no room, all are dropped and this listing's made again (said once)
     let deferred = 0;
+    const lagging: number[] = [];
     const place = (): { draws: GrassDraw[]; all: number[]; fresh: number[]; baked: number } | null => {
       this.bladePool.begin();
       const draws: GrassDraw[] = [];
@@ -1363,6 +1381,7 @@ export class Spine {
       const fresh: number[] = [];
       let baked = 0;
       deferred = 0;
+      lagging.length = 0;
       for (const l of lists) {
         const at = all.length / CELL_FLOATS;
         const cellsIn = l.ij.length / 4;
@@ -1379,6 +1398,8 @@ export class Spine {
             // over this frame's budget: not baked, not drawn (the volume stands in); the next frame lists the view again
             this.bladePool.discard(bkey);
             deferred++;
+            const S = subdivisions(CELL0 * 2 ** l.k);
+            lagging.push(unbakedIndex(l.k, i * S + (sub % S), j * S + Math.floor(sub / S)));
             continue;
           }
           all.push(i, j, sub, sine, blk.base);
@@ -1409,6 +1430,7 @@ export class Spine {
         throw new Error(`the view's blades need more than the blade table's ${this.bladePool.capacity} rows`);
     }
     const { draws, all, fresh } = placed;
+    this.setUnbaked(lagging);
     gl.bindVertexArray(this.grassVao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.grassCells);
     const drawn = all.length;
@@ -1468,22 +1490,46 @@ export class Spine {
     this.last = 'drawing the frame';
     this.noteBake(placed.baked, deferred, performance.now() - t00);
   }
+  /** the subcells whose blades wait for their rows (the volume draws all of theirs): the table's texels set to these, the texture sent when they changed */
+  private setUnbaked(now: number[]): void {
+    if (now.length === 0 && this.unbakedSet.length === 0) return;
+    for (const at of this.unbakedSet) this.unbaked[at] = 0;
+    for (const at of now) this.unbaked[at] = 255;
+    this.unbakedSet = [...new Set(now)];
+    const gl = this.gl;
+    gl.bindTexture(gl.TEXTURE_2D, this.unbakedTex as WebGLTexture);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, UNBAKED_W, UNBAKED_W, gl.RED, gl.UNSIGNED_BYTE, this.unbaked);
+    checkError(gl, 'sending the unbaked-subcell table');
+  }
   /** the once-a-view line: rows baked, frames taken, the worst frame's CPU time */
   private noteBake(baked: number, deferred: number, ms: number): void {
     if (baked > 0 || this.bakeStat.frames > 0) {
       this.bakeStat.rows += baked;
       this.bakeStat.frames++;
       this.bakeStat.worst = Math.max(this.bakeStat.worst, ms);
-      if (deferred === 0) {
+      this.bladeRowsTotal += baked;
+      // one line a view at rest, and never more than one a second: a turn lists the view every frame, its rows are added to the next line
+      const now = performance.now();
+      if (deferred === 0 && now - this.bakeNoted >= 1000) {
         const b = this.bakeStat;
+        this.bakeNoted = now;
         note(
-          `blade rows: ${b.rows} baked over ${b.frames} frames, worst frame ${b.worst.toFixed(1)} ms (CPU side of the listing and bake calls)`,
+          `blade rows: ${b.rows} baked over ${b.frames} frames, worst frame ${b.worst.toFixed(1)} ms (CPU side of the listing and bake calls); the pool holds ${this.bladePool.used} of ${this.bladePool.capacity} rows`,
         );
         this.bakeStat = { rows: 0, frames: 0, worst: 0 };
       }
     }
   }
   private bakeStat = { rows: 0, frames: 0, worst: 0 };
+  private bakeNoted = -1e9;
+  /** rows baked since the scene began (the benchmark reads the difference) */
+  bladeRowsTotal = 0;
+  get bladePoolUsed(): number {
+    return this.bladePool.used;
+  }
+  get bladePoolCapacity(): number {
+    return this.bladePool.capacity;
+  }
   /** the cells' attributes from the instance at in the buffer: aCell (the cell, the subcell, the sine) and aBase (its block's first row) */
   private pointAtCells(at: number): void {
     const gl = this.gl;
