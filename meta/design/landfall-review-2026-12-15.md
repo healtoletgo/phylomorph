@@ -122,6 +122,8 @@ The hand-off then matches without fitted constants, at every light and every zoo
 
 ## Decisions for Shawn
 
+**Answered 2026-12-15 (morning):** 1. one wind, and the weather blows harder; 2. rewrite the grass; 3. a new hash may change the patterns, provided independent phenomena draw from independent streams. The plan is in meta/history/2026-12-15-decisions-handoff.md.
+
 1. **One wind for land and water?** The grass sways at 0.3 (the old v8's light breeze). The water and clouds use the weather's 3 m/s, which is 0.15. Either the weather blows harder (about 7 m/s for 0.3: bigger waves, faster clouds), or the grass calms to 0.15.
 2. **Go ahead with the rewrite of the grass** (plan items 1 and 2) as the next work? It changes no look on purpose, and the zoom sweep and pixel diffs are the checks.
 3. Plan item 4 changes every pattern a little (a new hash means new random numbers). Accept that once, or keep today's patterns?
