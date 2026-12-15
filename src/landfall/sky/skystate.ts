@@ -119,6 +119,18 @@ const celestialOf = (c: unknown) =>
   c === undefined ? CELESTIAL_DEFAULT : typeof c === 'string' || c === null ? c : { ...CELESTIAL_DEFAULT, ...c };
 
 /**
+ * the sun's drawn size for the size it should look: its blown-out edge shows wider than its disc, and more by day than
+ * low down, where the air dims it (the same dimming as pass/sun.glsl's `low`). Measured against the moon's disc
+ */
+const glare = (elevation: number): number => {
+  const t = clamp01((0.14 - Math.sin(elevation)) / 0.16);
+  const low = t * t * (3 - 2 * t);
+  return GLARE_DAY + (GLARE_LOW - GLARE_DAY) * low;
+};
+const GLARE_DAY = 0.44;
+const GLARE_LOW = 0.7;
+
+/**
  * the sky for a config and an hour. As the first terrain page: the clouds are of dry weather (the sky is drawn dry),
  * rain and snow are the weather's own
  */
@@ -149,7 +161,7 @@ export function skyStateOf(sky: SkyConfig, hours: number, date = DEFAULT_DATE, l
     moonAge: moon.age,
     moonEclipse: moon.eclipse,
     moonRadius: moon.radius * (sky?.magnification?.moon ?? DEFAULT_MOON_MAGNIFICATION),
-    sunMagnification: sky?.magnification?.sun ?? DEFAULT_SUN_MAGNIFICATION,
+    sunMagnification: (sky?.magnification?.sun ?? DEFAULT_SUN_MAGNIFICATION) * glare(sun.elevation),
     moonPole: moon.pole,
     horizon: sky3.stars,
     cloudCover: w.cloudCover,

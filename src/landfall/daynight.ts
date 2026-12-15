@@ -15,7 +15,7 @@ import { smooth01, wrapDeg } from './ui/math.ts';
 const DATE = '2026-03-23';
 const LAT = 80;
 /** the hour the sun is still just behind the eastern hill */
-const RISE = 7.75;
+const RISE = 8.15;
 /** the hour, the next morning, the moon has just gone behind the first northern peak */
 const MOON_GONE = 24 + 4.7;
 /** the hour it sets in the sea */

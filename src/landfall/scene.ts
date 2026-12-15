@@ -70,6 +70,7 @@ import {
 } from './populations.ts';
 import * as shaders from './shaders.ts';
 import { ShadowMap } from './shadow.ts';
+import { DEFAULT_MOON_MAGNIFICATION } from './sky/sky/celestial.ts';
 import { createSky } from './sky/sky.ts';
 import { lightAt } from './sky/sun.ts';
 import { airOf } from './sky/weather.ts';
@@ -111,11 +112,8 @@ const WEATHER = {
   windGust: 0.75,
   visibility: 300,
 };
-/**
- * the sun looks as large as the moon (Shawn, 2026-12-15): 7 times its true size where the moon is 10, as its glow adds
- * the rest (measured across both at sunset)
- */
-const SKY = { weather: WEATHER, magnification: { sun: 7 } };
+/** the sun looks as large as the moon (Shawn, 2026-12-15) */
+const SKY = { weather: WEATHER, magnification: { sun: DEFAULT_MOON_MAGNIFICATION } };
 // the world's number: the wind's and the water's noise are streams of it (hash.ts). One number, here for now; the language backlog's "one world" moves it into the scene text.
 const WORLD_NUMBER = 1;
 /** The camera's basis from its angles: forward, right, and up (right x forward). */

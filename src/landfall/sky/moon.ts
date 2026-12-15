@@ -39,8 +39,10 @@ void main() {
   if (v.z <= 1e-3) return;
   float t = tan(uCam.z * 0.5);
   vec2 c = vec2(v.x / (v.z * t * uCam.w), v.y / (v.z * t));
-  // a square round the disc, with three pixels to spare for its edge
-  float half_ = uR / (v.z * t) + 3.0 * 2.0 / uSize.y;
+  // a square round the disc, with three pixels to spare for its edge. Away from the view's middle the perspective
+  // stretches the disc outward: its far edge is at tan(off + uR), off being the moon's angle from the middle
+  float off = length(v.xy) / v.z, r = tan(uR);
+  float half_ = r * (1.0 + off * off) / (max(1.0 - r * off, 0.1) * t) + 3.0 * 2.0 / uSize.y;
   vec2 corner = vec2(gl_VertexID & 1, (gl_VertexID >> 1) & 1) * 2.0 - 1.0;
   gl_Position = vec4(c + corner * half_ * vec2(1.0 / uCam.w, 1.0), 0.0, 1.0);
 }`;
