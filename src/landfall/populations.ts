@@ -53,15 +53,20 @@ float bladeSeen(float h, float d, float px) { return resolved(h / BLADE_PX, d * 
 /** A blade's colour and light, one function for the geometry blades and the volume's hits: its albedo (meadowBladeCol and tone), the sun with the glow where it is behind the blade, the sky and ground
  * ambient dimmed toward the root, the horizon's fill. t is the height up its own blade, n its normal, v the way to the eye. Lit colour, before the haze. */
 export const BLADE_LIGHT = /* glsl */ `
-vec3 bladeShade(vec3 alb, float t, vec3 n, vec3 v) {
-  alb *= 1.0 + t * t * t * t;   // the tips a little brighter
-  float sun = max(dot(n, fr_sun.xyz), 0.0) + 0.5 * pow(max(dot(-v, fr_sun.xyz), 0.0), 3.0) * t;
-  float sky = 0.5 + 0.5 * n.y, ao = mix(0.4, 1.0, t);
-  vec3 fillDir = normalize(vec3(-fr_sun.x, 0.4, -fr_sun.z));
-  float fill = max(dot(n, fillDir), 0.0);
-  vec3 skyCol = texelFetch(uAmb, ivec2(0, 0), 0).rgb, gndCol = texelFetch(uAmb, ivec2(1, 0), 0).rgb, horCol = texelFetch(uAmb, ivec2(2, 0), 0).rgb;
-  return alb * (fr_light.rgb * 2.4 * sun * mix(0.5, 1.0, t) + mix(gndCol, skyCol, sky) * 0.9 * ao + horCol * 0.45 * fill);
+// what bladeShade reads that is one value for a pixel (the sky's light, the fill's way, the glow toward the eye v): the volume makes it once, before its steps
+struct BladeAmb { vec3 sky; vec3 gnd; vec3 hor; vec3 fillDir; float glow; };
+BladeAmb bladeAmb(vec3 v) {
+  return BladeAmb(texelFetch(uAmb, ivec2(0, 0), 0).rgb, texelFetch(uAmb, ivec2(1, 0), 0).rgb, texelFetch(uAmb, ivec2(2, 0), 0).rgb,
+    normalize(vec3(-fr_sun.x, 0.4, -fr_sun.z)), 0.5 * pow(max(dot(-v, fr_sun.xyz), 0.0), 3.0));
 }
+vec3 bladeShadeA(vec3 alb, float t, vec3 n, BladeAmb a) {
+  alb *= 1.0 + t * t * t * t;   // the tips a little brighter
+  float sun = max(dot(n, fr_sun.xyz), 0.0) + a.glow * t;
+  float sky = 0.5 + 0.5 * n.y, ao = mix(0.4, 1.0, t);
+  float fill = max(dot(n, a.fillDir), 0.0);
+  return alb * (fr_light.rgb * 2.4 * sun * mix(0.5, 1.0, t) + mix(a.gnd, a.sky, sky) * 0.9 * ao + a.hor * 0.45 * fill);
+}
+vec3 bladeShade(vec3 alb, float t, vec3 n, vec3 v) { return bladeShadeA(alb, t, n, bladeAmb(v)); }
 `;
 
 // ---- the meadow's blade volume: the ground's shader marches through the blades' own tile ----
@@ -194,8 +199,12 @@ vec4 meadowVolume(vec2 P, vec3 rdv, vec3 gn, float f, out float clumpK) {
   float Hg = 0.8 * Hs * hs, lenF = clamp(Hg / (0.45 * sc), 0.6, 1.7);
   vec3 acc = vec3(0.0);
   float T = 1.0;
+  // one value for the pixel, out of the steps: the light's inputs, the grain's tone, the lean
+  BladeAmb amb = bladeAmb(-rdv);
+  float grainK = 0.8 + 0.4 * meadowGrain(P);
+  float lean = length(bend) * lenF;
   for (int i = 0; i < 12; i++) {
-    if (i >= n) break;
+    if (i >= n || T < 0.002) break;   // (past the step that leaves under 0.2% of the light, the rest can't be seen)
     if (float(i) + jit >= nf) break;
     float z = Hs * (1.0 - (float(i) + jit) / nf);
     float tt = clamp(z / Hg, 0.0, 1.0);
@@ -215,12 +224,11 @@ vec4 meadowVolume(vec2 P, vec3 rdv, vec3 gn, float f, out float clumpK) {
     float cov = c * vis * inside * thin;
     float alpha = 1.0 - pow(1.0 - min(cov, 0.99), clamp(ds / (BLADE_W * Q), 1.0, 12.0));
     float zr = clamp(z / max(H, 1e-3), 0.0, 1.0);
-    float tone = mix(0.8 + 0.4 * fract(q.y * 61.7), 1.0, coarse) * (0.8 + 0.4 * meadowGrain(P));
+    float tone = mix(0.8 + 0.4 * fract(q.y * 61.7), 1.0, coarse) * grainK;
     // the blade as the geometry draws it: its normal faces the view, leaning with the wind more toward the tip, a share of it up (GRASS_VS)
-    float lean = length(bend) * lenF;
     vec3 bn = normalize(vec3(eyeDir.x, lean * zr * 0.8, eyeDir.z));
     bn = normalize(mix(vec3(0.0, 1.0, 0.0), bn, 0.4));
-    vec3 bc = bladeShade(meadowBladeCol(sqrt(zr)) * mix(2.0, 1.0, zr * zr) * tone, zr, bn, -rdv);
+    vec3 bc = bladeShadeA(meadowBladeCol(sqrt(zr)) * mix(2.0, 1.0, zr * zr) * tone, zr, bn, amb);
     acc += T * alpha * bc;
     T *= 1.0 - alpha;
   }
