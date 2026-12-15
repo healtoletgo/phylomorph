@@ -4,6 +4,7 @@
 import { FIELD_PRELUDE, type Lowered } from './field.ts';
 import { FRAME_GLSL } from './gl.ts';
 import { MESH_COLS, STRIDE } from './grid.ts';
+import { OUTPUT } from './output.ts';
 import { WATER } from './water.ts';
 import { WIND } from './wind.ts';
 
@@ -99,6 +100,7 @@ vec3 airAt(vec3 d) {
   vec3 air = clear * dim;
   return mix(air, vec3(dot(air, L)), 0.6 * fr_weather.x);
 }
+${OUTPUT}
 vec3 weathered(vec3 col, vec3 vP) { return mix(col, airAt(vP), 1.0 - exp(-fr_light.w * hazeLength(vP))); }
 `;
 
@@ -423,13 +425,14 @@ void main() {
     // the water's matter: the river's, or the sea's
     vec3 wcol = inRiver ? vec3(K(rm), K(rm + 1), K(rm + 2)) : fr_sea.yzw;
     float wrough = inRiver ? K(rm + 3) : fr_seaFeel.x; float wtrans = inRiver ? K(rm + 4) : fr_seaFeel.y;
-    vec3 body = pow(wcol, vec3(2.2)) * (vec3(1.0, 0.93, 0.80) * max(fr_sun.y, 0.0) * 0.6 + 0.4);
+    vec3 wsky = texelFetch(uAmb, ivec2(0, 0), 0).rgb;
+    vec3 body = pow(wcol, vec3(2.2)) * (fr_light.rgb * 0.6 * max(fr_sun.y, 0.0) + wsky * 0.9);
     col = waterShade(rdv, xzw, depth, wfx, wfy, fpw, wflow, body, col, wtrans, wrough);
     // the haze is the surface's, not the ground's under it
     to = rdv * tHit;
   }
   col = weathered(col, to);
-  o = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);
+  o = vec4(output_(col, fr_sun.w), 1.0);
 }`,
 });
 

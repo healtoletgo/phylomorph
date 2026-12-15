@@ -112,14 +112,14 @@ export const FRAME_FIELDS = [
   ['mat4', 'viewProj'],
   ['vec4', 'eye'], // xyz camera position
   ['vec4', 'origin'], // xz: the grid's centre (the eye's place on the ground); y: ground height there; w: time (s)
-  ['vec4', 'sun'], // xyz: direction to the sun
+  ['vec4', 'sun'], // xyz: direction to the one light (sun and moon summed); w: exposure
   ['vec4', 'grid'], // r0, du, NU, NT
   ['vec4', 'view'], // x: radians per pixel, at the density detail is chosen at
   ['vec4', 'camF'], // the view's forward
   ['vec4', 'matter'], // x: the index of the ground's matter in the constants texture; y: the river's, or -1
   ['vec4', 'sea'], // x: the sea's level (eye datum); yzw: the ocean's colour (display-encoded)
   ['vec4', 'seaFeel'], // the sea's roughness and transmission
-  // rgb: the key light's colour (linear, dimmed by the cover); w: the air's extinction a metre (Terrain's uBeta)
+  // rgb: the one light's radiance (linear, cloud-dimmed, 0 with no body up); w: the air's extinction a metre
   ['vec4', 'light'],
   // x: the cloud cover; y: the eye's height above the sea (haze's uEyeY); z: the wind, 0 to 1; w: the rain
   ['vec4', 'weather'],

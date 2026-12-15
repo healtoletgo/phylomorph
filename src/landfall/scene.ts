@@ -164,7 +164,9 @@ export class Spine {
   private readonly frame: FrameBlock;
   private readonly textures: Textures;
   private readonly sky: ReturnType<typeof createSky>;
-  private light = { dir: [0, 1, 0], sun: [1, 1, 1], beta: 0, cover: 0, wind: 0, rain: 0 };
+  private exposure: number | null = null;
+  private exposureAt = 0;
+  private light = { dir: [0, 1, 0], sun: [1, 1, 1], exposure: 1, beta: 0, cover: 0, wind: 0, rain: 0 };
   private readonly fbo: WebGLFramebuffer;
   private readonly mesh: { vao: WebGLVertexArrayObject; count: number };
   private readonly constants: WebGLTexture;
@@ -410,7 +412,15 @@ export class Spine {
   private relight(): void {
     const l = lightAt(this.sky.current);
     const air = airOf(this.sky.current);
-    this.light = { dir: l.dir, sun: l.sun, beta: air.beta, cover: air.cover, wind: air.wind, rain: air.rain };
+    this.light = {
+      dir: l.dir,
+      sun: l.sun,
+      exposure: l.exposure,
+      beta: air.beta,
+      cover: air.cover,
+      wind: air.wind,
+      rain: air.rain,
+    };
   }
   /** the hour (local mean solar time), the date and the latitude: the sky is made again and the light read from it */
   setWhen(hours: number, date: string, lat: number): void {
@@ -1017,7 +1027,15 @@ export class Spine {
     f.set('viewProj', mul(proj, lookAlong(eye, fwd, right, up)));
     f.set('eye', [...eye, 0]);
     f.set('origin', [this.eye[0], this.eye[1], this.ground, this.time]);
-    f.set('sun', [...this.light.dir, 0]);
+    // the eye adapts (a time constant of 1 s, by the wall clock so a held page still settles); the first frame is at its target
+    const now = performance.now();
+    this.exposure =
+      this.exposure === null
+        ? this.light.exposure
+        : this.exposure +
+          (this.light.exposure - this.exposure) * (1 - Math.exp(-Math.min(1, (now - this.exposureAt) / 1000)));
+    this.exposureAt = now;
+    f.set('sun', [...this.light.dir, this.exposure]);
     f.set('light', [...this.light.sun, this.light.beta]);
     f.set('weather', [this.light.cover, (eye[1] ?? 0) - this.sea, this.light.wind, this.light.rain]);
     f.set('wind', windRow(WEATHER.windSpeed, WEATHER.windFrom, WEATHER.windGust));
@@ -1088,6 +1106,7 @@ export class Spine {
     this.last = 'drawing the sky';
     const deg = 180 / Math.PI;
     this.sky.scale = 0.5;
+    this.sky.exposure = this.exposure ?? 1;
     this.sky.draw(
       { yaw: this.camera.yaw * deg + 90, pitch: this.camera.pitch * deg, fov: this.fov * deg },
       Math.max(1, this.ground + EYE_HEIGHT - this.sea),

@@ -12,6 +12,8 @@ const RAD = Math.PI / 180;
 export type Light = {
   dir: [number, number, number];
   sun: [number, number, number];
+  /** what the output multiplies by this moment (1 by day; where the eye is adapting to, not where it is) */
+  exposure: number;
 };
 
 /**
@@ -23,9 +25,17 @@ const direction = (elevation: number, azimuth: number): [number, number, number]
   return [c * Math.sin(azimuth), Math.sin(elevation), -c * Math.cos(azimuth)];
 };
 
+const smooth = (a: number, b: number, x: number): number => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
 /**
- * the light of the state: direction toward the key light, a little above the horizon so the shadow march ends;
- * colour linear
+ * the light of the state: one directional light, the sun and the moon summed by their intensities (the sky model's
+ * own, zero for a body under its horizon), so it moves continuously through dusk and has no switch. The direction is
+ * the true one of the sum; the radiance of each colour channel is the length of the sum of that channel's
+ * intensity-weighted directions, which is exact for diffuse light on any face that sees both bodies. A sky with no
+ * light has radiance 0 (dark), and its direction is the sun's. Colour linear.
  */
 export function lightAt(s: SkyState): Light {
   const ls = celestialLights(
@@ -33,13 +43,23 @@ export function lightAt(s: SkyState): Light {
     { yaw: 0, pitch: 0, fov: 1 },
     1,
   );
-  // biome-ignore lint/suspicious/noExplicitAny: the library's light table, read by its own key
-  const key = ls.key ? (ls as Record<string, any>)[ls.key] : null;
-  const d = key ? direction(key.elevation, key.azimuth) : [0, 1, 0];
-  const v = [d[0] as number, Math.max(d[1] as number, 0.03), d[2] as number];
+  const bodies = [ls.sun, ls.moon].map((b) => ({
+    d: direction(b.elevation, b.azimuth),
+    i: b.intensity as number,
+    c: b.color as number[],
+  }));
+  const sum = (f: (b: (typeof bodies)[number]) => number[]): number[] =>
+    [0, 1, 2].map((k) => bodies.reduce((a, b) => a + (f(b)[k] as number), 0));
+  const v = sum((b) => b.d.map((x) => x * b.i));
   const l = Math.hypot(v[0] as number, v[1] as number, v[2] as number);
-  return {
-    dir: [(v[0] as number) / l, (v[1] as number) / l, (v[2] as number) / l],
-    sun: key ? key.color.map((x: number) => x * key.intensity) : [0, 0, 0],
-  };
+  const dir = (l > 1e-9 ? v.map((x) => x / l) : (bodies[0] as (typeof bodies)[number]).d) as [number, number, number];
+  const radiance = [0, 1, 2].map((ch) =>
+    Math.hypot(...[0, 1, 2].map((k) => bodies.reduce((a, b) => a + b.i * (b.c[ch] as number) * (b.d[k] as number), 0))),
+  ) as [number, number, number];
+  // the eye's adaptation, from the sky's own day factor (lights.ts): the night is read up to EXPOSURE_NIGHT times
+  const day = smooth(-0.17, 0.14, Math.sin(s.sunElevation));
+  return { dir, sun: radiance, exposure: EXPOSURE_NIGHT + (1 - EXPOSURE_NIGHT) * day };
 }
+
+/** the most the eye's adaptation reads the night up by (the day is 1) */
+const EXPOSURE_NIGHT = 2.5;

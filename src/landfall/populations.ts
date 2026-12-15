@@ -435,7 +435,7 @@ out vec4 o;
 void main() {
   vec3 col = bladeShade(vCol, vT, normalize(vN), normalize(-vP));
   col = weathered(col, vP);
-  o = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);
+  o = vec4(output_(col, fr_sun.w), 1.0);
 }`;
 
 /** The blade table's bake: the ground's field and the meadow's `where` (lowered as `W`, its constants after the others') are in its one shader. */
@@ -498,7 +498,7 @@ void main() {
   vec3 uSkyCol = texelFetch(uAmb, ivec2(0, 0), 0).rgb, uGndCol = texelFetch(uAmb, ivec2(1, 0), 0).rgb, uHorCol = texelFetch(uAmb, ivec2(2, 0), 0).rgb;
   vec3 col = alb * (fr_light.rgb * 2.4 * sun + mix(uGndCol, uSkyCol, sky) * 0.9 + uHorCol * 0.45 * fill);
   col = weathered(col, vP);
-  o = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);
+  o = vec4(output_(col, fr_sun.w), 1.0);
 }`;
 
 export const rockProgram = (ground: Lowered) => ({

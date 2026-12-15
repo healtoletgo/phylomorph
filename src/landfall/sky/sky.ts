@@ -13,6 +13,8 @@
 // depth/blend/cull/scissor off) and
 // restores the few things it changes that other passes read without setting (UNPACK_ALIGNMENT at construction);
 // every later pass of ours sets its own state in full.
+
+import { OUTPUT } from '../output.ts';
 import { locations, made, program } from './gl.ts';
 import { R_EARTH } from './math.ts';
 import { createMoon } from './moon.ts';
@@ -42,6 +44,15 @@ const TRI = `#version 300 es
 uniform float uFlip; out vec2 v;
 void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
   v = vec2(p.x, mix(p.y, 1.0 - p.y, uFlip)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
+// the sky on the screen: display-coded sRGB in, through the same output transform the land ends with
+const SCREEN = `#version 300 es
+precision highp float; uniform sampler2D uT; uniform float uExposure; in vec2 v; out vec4 o;
+${OUTPUT}
+void main() {
+  vec3 c = texture(uT, v).rgb;
+  c = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
+  o = vec4(output_(c, uExposure), 1.0);
+}`;
 const BLIT = `#version 300 es
 precision highp float; uniform sampler2D uT; in vec2 v; out vec4 o;
 void main() { o = vec4(texture(uT, v).rgb, 1.0); }`;
@@ -132,6 +143,8 @@ export function createSky(
   let clock = 0; // the frame's own seconds, as draw is given them
   const blit = program(gl, TRI, BLIT, 'sky blit');
   const blitU = locations(gl, blit);
+  const screen = program(gl, TRI, SCREEN, 'sky screen');
+  const screenU = locations(gl, screen);
   const amb = program(gl, TRI, AMB, 'ambient');
   const ambU = locations(gl, amb);
 
@@ -179,6 +192,7 @@ export function createSky(
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, ambient, 0);
   complete(gl, 'sky ambient');
 
+  let exposure = 1; // the output transform's, from the frame (the land's own)
   let scale = 1; // the share of the canvas the sky is drawn at, before the night floor; the governor's to set
   const st = { k: 1, w: 0, h: 0, cubeDraws: 0, cubeMs: 0, cubeAt: [] as number[] };
 
@@ -378,6 +392,12 @@ export function createSky(
       travelled = journey;
     },
     /** the share of the canvas the sky is drawn at (before the night floor) */
+    get exposure() {
+      return exposure;
+    },
+    set exposure(e: number) {
+      exposure = e;
+    },
     get scale() {
       return scale;
     },
@@ -430,11 +450,12 @@ export function createSky(
       part('sky.blit', () => {
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.viewport(0, 0, cw, ch);
-        gl.useProgram(blit);
+        gl.useProgram(screen);
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, target.tex);
-        gl.uniform1i(blitU('uT'), 0);
-        gl.uniform1f(blitU('uFlip'), 0);
+        gl.uniform1i(screenU('uT'), 0);
+        gl.uniform1f(screenU('uFlip'), 0);
+        gl.uniform1f(screenU('uExposure'), exposure);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       });
       // the crisp stars at the canvas's pixels, each as much as the sky's alpha lets through
