@@ -34,6 +34,13 @@
       touch-action: manipulation; /* no double-tap zoom anywhere; the elements that take gestures say none or pan-y */
       -webkit-tap-highlight-color: transparent;
     }
+    /* installed on an iPhone, held upright: iOS can make the window short by the status bar (WebKit 301108); a page as
+       tall as the screen gets the whole of it. Where the top inset is 0 the window is right, and this changes nothing */
+    @media (display-mode: standalone), (display-mode: fullscreen) {
+      html {
+        min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px)));
+      }
+    }
     canvas#c {
       position: fixed;
       inset: 0;

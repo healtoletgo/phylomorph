@@ -109,6 +109,7 @@ declare global {
       probe(): ReturnType<Spine['probe']>;
       /** the ground's height (metres above the datum) under a place: x east, z south */
       heightAt(x: number, z: number): number;
+      groundAt(x: number, z: number): number;
       /**
        * the canvas rows where the ground is at each horizontal distance from the eye,
        * along the ray through a canvas column (the look's measuring)
@@ -262,10 +263,10 @@ function boot(): void {
   };
   if (!tryText(text)) throw new Error('the scene text does not check (its diagnostic is in the messages)');
   /**
-   * the ground under a place: the field's, but while a handle is dragged the level it stands at (the field's CPU body
-   * costs tens of ms a place, and the picture must follow the pointer)
+   * the ground under a part's drawn place: the store's (thousands of places are read at a tap; the field's CPU body, at
+   * tens of ms each, froze the page for a minute), but while a handle is dragged the level it stands at
    */
-  const ground = (x: number, z: number): number => (drag ? drag.y : spine.heightAt(x, z));
+  const ground = (x: number, z: number): number => (drag ? drag.y : spine.groundAt(x, z));
   const placeOf = (p: Part): Placed[] => {
     placed ??= new Map();
     let got = placed.get(p.path);
@@ -428,7 +429,7 @@ function boot(): void {
   const handlesCache = (p: Part): Handle[] => {
     for (const h of p.handles) {
       const key = `${h.x},${h.z}`;
-      if (!handleHeights.has(key)) handleHeights.set(key, spine.heightAt(h.x, h.z));
+      if (!handleHeights.has(key)) handleHeights.set(key, spine.groundAt(h.x, h.z));
     }
     return p.handles;
   };
@@ -444,7 +445,7 @@ function boot(): void {
       note('the text has a mistake, so there is nothing to drag: fix it first');
       return null;
     }
-    const y = handleHeights.get(`${h.x},${h.z}`) ?? spine.heightAt(h.x, h.z);
+    const y = handleHeights.get(`${h.x},${h.z}`) ?? spine.groundAt(h.x, h.z);
     drag = {
       path: p.path,
       index,
@@ -1010,6 +1011,18 @@ function boot(): void {
     turnTo(m.view);
     setWhen(m.when);
   };
+  // the last presses, where the browser says they were and on what (the report's): a button that does not answer is
+  // then told from a press that never came, or came elsewhere
+  const taps: string[] = [];
+  addEventListener(
+    'pointerdown',
+    (e) => {
+      const on = e.target instanceof Element ? (e.target.closest('[id]')?.id ?? e.target.tagName) : 'the window';
+      taps.push(`${Math.round(e.clientX)},${Math.round(e.clientY)} of ${innerWidth}x${innerHeight} on ${on}`);
+      if (taps.length > 12) taps.shift();
+    },
+    { capture: true },
+  );
   // ---- the drawer ----
   const shell = createShell({
     page: {
@@ -1021,6 +1034,10 @@ function boot(): void {
             when,
             selected,
             window: [innerWidth, innerHeight, devicePixelRatio],
+            screen: [screen.width, screen.height],
+            visible: visualViewport && [visualViewport.width, visualViewport.height, visualViewport.offsetTop],
+            installed: matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches,
+            taps,
             canvas: [canvas.width, canvas.height, sharp],
             frames: frames(),
             counts: spine.counts(),
@@ -1359,6 +1376,7 @@ function boot(): void {
     draw: () => spine.draw(),
     probe: () => spine.probe(),
     heightAt: (x, z) => spine.heightAt(x, z),
+    groundAt: (x, z) => spine.groundAt(x, z),
     groundRows: (col, distances) => spine.groundRows(col, distances),
     hold(seconds) {
       held = seconds;

@@ -500,7 +500,6 @@ export class Spine {
     if (!this.root) throw new Error('no field set');
     return evalField(this.root, [x, z]);
   }
-  /** the ground's height at a place, bilinear over the read-back store nodes (log-polar about the eye, as the shaders read it) */
   /** the horizon of nearer ground, per HORIZON_BINS directions and HORIZON_STEP metres: [bin * steps + s] is the greatest tangent (height over the eye's, over distance) of the ground from 3 m out to s steps */
   private horizonOf(): Float32Array {
     if (this.horizon) return this.horizon;
@@ -546,6 +545,11 @@ export class Spine {
     }
     return true;
   }
+  /** the ground's height under a place, quickly: the store the land is drawn from, or before its first bake the field's own (slow) body */
+  groundAt(x: number, z: number): number {
+    return this.groundStore ? this.storeHeight(x, z) : this.heightAt(x, z);
+  }
+  /** the ground's height at a place, bilinear over the read-back store nodes (log-polar about the eye, as the shaders read it) */
   private storeHeight(x: number, z: number): number {
     const s = this.groundStore as Float32Array;
     const dx = x - this.eye[0];
