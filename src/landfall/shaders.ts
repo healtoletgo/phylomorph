@@ -400,7 +400,9 @@ void main() {
   g0 = vec4(h0 - vH, wl - vH, wflow);
   g1 = vec4(n.x, n.z, gn.x, gn.z);
   g2 = vec4(alb, mc);
-  g3 = vec4(diffuseVariance(mt.roughness * mt.roughness + rel * rel), sh.z, 0.0, 1.0);
+  // w: there is ground here; z: how far it is, for the half-size pass
+  g3 = vec4(diffuseVariance(mt.roughness * mt.roughness + rel * rel), sh.z,
+    length(vec3(vP.x, vH, vP.y) - fr_eye.xyz), 1.0);
 }`,
 });
 export const ground = (l: Lowered) => ({
@@ -492,10 +494,10 @@ void main() {
  * reading the cache at its own place (twice its coordinates), writing the volume's colour and what it leaves
  * and the distance it was marched at (0 where there is no meadow). The ground's pass reads it back,
  * weighted by that distance. */
-export const groundVolume = (l: Lowered, meadow: string) => ({
-  vs: groundVs(l),
+export const groundVolume = (meadow: string) => ({
+  vs: `${HEAD}${FULL}\nvoid main() { gl_Position = fullscreen(); }`,
   fs: `${HEAD}${FIELD_PRELUDE}${GRID}${LAND}${SHADOW}${WIND}${WATER}${meadow}
-in vec2 vP; in float vH;
+uniform vec3 uFwd, uAcross, uUpward;   // the view's forward, and half its width and height a metre ahead
 uniform highp sampler2D uG1, uG2, uG3;
 layout(location = 0) out vec4 oC; layout(location = 1) out vec4 oD;
 void main() {
@@ -513,12 +515,15 @@ void main() {
   oC = vec4(0.0, 0.0, 0.0, 1.0); oD = vec4(0.0);
   float mc = g2.a;
   if (mc > 0.01) {
-    vec3 to = vec3(vP.x, vH, vP.y) - fr_eye.xyz;
-    float dist = length(to);
+    // the place on the ground: along the pixel's ray, as far as the ground's cache has it
+    vec2 nd = (vec2(at) + 0.5) / vec2(sz) * 2.0 - 1.0;
+    vec3 rdv = normalize(uFwd + nd.x * uAcross + nd.y * uUpward);
+    float dist = texelFetch(uG3, at, 0).z;
+    vec3 Pw = fr_eye.xyz + rdv * dist;
+    vec2 vP = Pw.xz; float vH = Pw.y;
     float f = max(dist * fr_view.x, 0.003);
     vec3 gn = vec3(g1.z, sqrt(max(0.0, 1.0 - g1.z * g1.z - g1.w * g1.w)), g1.w);
     Shadow sh = shadowAt(vec3(vP.x, vH, vP.y));
-    vec3 rdv = normalize(to);
     // the pictures of the meadow lying on the ground (the standing strips are drawn after), or the marched volume
     oC = fr_meadow.z > 0.5 ? groundLayer(vP, rdv, gn, f, dist, sh) : meadowVolume(vP, rdv, gn, f, sh); oD =
       vec4(dist, 0.0, 0.0, 1.0);

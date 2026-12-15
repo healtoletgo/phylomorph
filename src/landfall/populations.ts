@@ -314,7 +314,7 @@ float bladeKeep(float dist, float px, out float share) {
   float ring = (uBand.y > 0.0 ? smoothstep(uBand.x, uBand.y, dist) : 1.0) * (uBand.w > 0.0 ? 1.0 - smoothstep(uBand.z, uBand.w, dist) : 1.0);
   return share * GRASS_DENSITY * ring / GRASS_DENSITY;
 }
-int tableRow(int slot) { return int(aBase) + slot; }
+int tableRow(int drawn) { return int(aBase) + drawn; }
 `;
 
 /** The bake: one point a slot, its row written into the table. Everything here is fixed while the view is: the eye's place, the camera and the zoom. */
@@ -331,7 +331,7 @@ void main() {
   gl_Position = vec4((vec2(float(at % TABLE_W), float(at / TABLE_W)) + 0.5) / vec2(float(TABLE_W), uTableRows) * 2.0 - 1.0, 0.0, 1.0);
   gl_PointSize = 1.0;
   vRow = vec4(0.0);
-  int blade = bladeOf(slot);
+  int blade = bladeOf(blockSlot(slot));
   ivec2 c = ivec2(aCell.xy);
   vec2 eyeXZ = fr_eye.xz;
   vec2 cc = (vec2(c) + 0.5) * uCell - eyeXZ;
@@ -396,7 +396,7 @@ void main() {
   float H = mix(fr_stand.z, fr_stand.w, s.y);   // its height is its own number, never its rank or its distance
   float seen = bladeSeen(H, dist, px);
   if (seen <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-  int at = tableRow(slot);
+  int at = tableRow(drawn);
   vec2 row = texelFetch(uBlades, ivec2(at % TABLE_W, at / TABLE_W), 0).xy;
   if (row.y == 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float hg = row.x;
@@ -687,7 +687,7 @@ export interface CellFacts {
   hidden: boolean;
 }
 /** What one draw runs: subcells (or parts of them, parts of the subcell's 4 or 16 at a time; 1: whole) that need the same number of tufts. at holds PART_FLOATS numbers each: the cell i, j, the
- * subcell, its sine, the part, and the rows its whole subcell's block must hold (a power of two) */
+ * subcell, its sine, the part, and the rows its own block must hold (a power of two) */
 export interface GrassGroup {
   parts: number;
   tufts: number;
@@ -707,6 +707,8 @@ const roundTufts = (n: number): number => {
   const step = 2 ** Math.max(0, Math.floor(Math.log2(n)) - 2);
   return Math.ceil(n / step) * step;
 };
+/** the rows of the block that holds that many blades. A draw may run a few slots past it (roundTufts): their ranks are past every blade kept, so whatever rows they read, none is drawn */
+const blockRows = (blades: number): number => 2 ** Math.ceil(Math.log2(Math.max(1, Math.ceil(blades))));
 /** Part of a subcell is listed apart when the subcell is wider than this share of the view's width where it stands */
 const PART_VIEW = 0.25;
 /** The cells of one ring the view's wedge holds, grouped by how many tufts each needs: the most its nearest point can keep (share falls with distance, and the ring's band). Each group is one draw,
@@ -799,13 +801,12 @@ export function grassCells(
     if (c.hidden || offScreen(cx, cz, cell, c)) return;
     const most = blades(cd, cell, c.sine);
     if (most <= 0) return;
-    const rows = 2 ** Math.ceil(Math.log2(Math.max(1, Math.ceil(most))));
     // the subcell's number among the cell's S x S, which its tufts' numbers fall in (GRASS_VS)
     const sub = si + S * sj;
     const wide = cell / Math.max(1e-6, 2 * PART_VIEW * half * cd);
     const side = cell < PARTED_M || wide <= 1 ? 1 : wide <= 2 ? 2 : 4;
     if (side === 1) {
-      add(1, most, [pi, pj, sub, c.sine, 0, rows]);
+      add(1, most, [pi, pj, sub, c.sine, 0, blockRows(most)]);
       return;
     }
     const size = cell / side;
@@ -821,7 +822,7 @@ export function grassCells(
         const q = facts(qi, qj, size);
         if (q.hidden || offScreen(gx, gz, size, q)) continue;
         const some = blades(gd, size, c.sine);
-        if (some > 0) add(side * side, some, [pi, pj, sub, c.sine, partOf(u, qx, qz, side), rows]);
+        if (some > 0) add(side * side, some, [pi, pj, sub, c.sine, partOf(u, qx, qz, side), blockRows(some)]);
       }
   };
   // the ring's own cells first, then (a cell wider than SUB_M) the subcells of those that pass

@@ -98,8 +98,11 @@ Sizes are S (an hour), M (a session) and L (several). The old Land study's backl
      Shawn to judge on the phone: grass at its true size, standing strips near, placed once a place; from where they are
      under 30 pixels tall, pictures of the meadow lying on the ground, four scales from blades to a hillside, lit every
      frame. The meadow's colour drifts less with zoom (0.130, was 0.174). The marched volume stays, to compare (the
-     bench's 'grass pictures' lines). Left: the half-size pass redraws the whole ground (about 0.6 ms on the desktop,
-     even empty); drop the volume once the pictures are accepted; find why the near strips' blades look blunt at 30°.
+     bench's 'grass pictures' lines). Phone bench of 5e73e63: new less old -0.7 of 19.8 ms at 60°, +1.3 of 15.5 at 5°;
+     still at 60° 9.0 ms a draw (was 11.7 in 4e2686f), at 5° 10.2 (was 16.8); but from 20 s in every moving stage
+     fell to 16 to 25 fps, not explained (the desktop shows no such change). Since then: no second drawing of the
+     ground for the half-size pass, and only the strips a view can hold are run. Left: a turn makes the ground's
+     cache again every frame, about as dear as the rest of the frame (step 2); drop the volume once the pictures are accepted; find why the near strips' blades look blunt at 30°.
 - [x] **The clouds cast shadows** (the sky's own map, read inside `shadowAt()`, so the ground, blades, volume, rocks and water all take them; it slides with the wind between makes). The scene's cumulus went from 0.12 to 0.28: at 0.12 the clouds were too thin to shade anything. Not yet benched on the phone. The moon casts no cloud shadows.
 - [x] **Shadows keep up with the sky** (Shawn, 2026-12-15: they lagged when he dragged time). The land's map was made an
   eighth a frame and shown 8 to 15 frames late; now the slice the view sees is made whole in the frame that reads it,

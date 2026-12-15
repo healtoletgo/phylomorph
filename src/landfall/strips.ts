@@ -39,8 +39,42 @@ export const rings = (): { r: number; n: number; s: number; first: number }[] =>
   }
   return out;
 };
+/** pixels: a strip shorter than this on screen is not drawn (stripTall) */
+export const STRIP_LEAST_PX = 12;
 export const RING_MAX = 512;
 export const stripCount = (): number => rings().reduce((a, r) => a + r.n, 0);
+
+/**
+ * The numbers of the strips a view can hold, far to near: in its wedge of bearings (null: all round), and in the rings
+ * near enough that a strip of the meadow's tallest stand passes stripTall's least height at px radians a pixel
+ */
+export function stripsSeen(
+  w: readonly [number, number] | null,
+  px: number,
+  tallest: number,
+  reach: number,
+): Uint32Array<ArrayBuffer> {
+  const out: number[] = [];
+  const all = rings();
+  const turn = 2 * Math.PI;
+  for (const [i, { r, n, first }] of all.entries()) {
+    const near = r * 0.95; // a strip stands up to 4% off its ring (placeProgram)
+    if (tallest * 1.25 < STRIP_LEAST_PX * Math.max(near * px, 0.003)) continue;
+    const shift = ((all.length - 1 - i) * 0.618034 + 0.5) % 1;
+    const half = w ? 0.5 * (w[1] - w[0]) + Math.asin(Math.min(1, (reach + STRIP_QUAD) / near)) : Math.PI;
+    if (!w || near < 3 || half >= Math.PI) {
+      for (let j = 0; j < n; j++) out.push(first + j);
+      continue;
+    }
+    // a bearing a is (sin a, -cos a) on the ground; a strip's angle runs from x toward z
+    const mid = 0.5 * (w[0] + w[1]) - Math.PI / 2;
+    const j0 = Math.floor(((mid - half) / turn) * n - shift);
+    const j1 = Math.ceil(((mid + half) / turn) * n - shift);
+    if (j1 - j0 >= n) for (let j = 0; j < n; j++) out.push(first + j);
+    else for (let j = j0; j <= j1; j++) out.push(first + (((j % n) + n) % n));
+  }
+  return Uint32Array.from(out);
+}
 
 const MEADOW_SET = `${MEADOW_BEND}${MEADOW}${BLADE_LIGHT}`;
 
@@ -60,7 +94,7 @@ export const GP_LAYERS = GP_SCALES * GP_ANGLES_DEG.length;
 export const STRIP_OVERLAP = /* glsl */ `
 // how far a strip of height H still reads as standing grass, at f metres a pixel: none under 12 pixels tall, whole
 // from 30. Below that the pictures on the ground carry the grass
-float stripTall(float H, float f) { return smoothstep(12.0, 30.0, H / f); }
+float stripTall(float H, float f) { return smoothstep(${STRIP_LEAST_PX.toFixed(1)}, 30.0, H / f); }
 float stripOverlap(float dist, vec3 rdv, vec3 gn, float H) {
   float sinE = clamp(-dot(rdv, gn), 0.03, 1.0);
   float cosEl = sqrt(max(0.0, 1.0 - rdv.y * rdv.y));
@@ -365,6 +399,7 @@ void main() {
 });
 
 const STRIP_VS = /* glsl */ `
+layout(location = 0) in uint aStrip;   // the strip's number: only those the view can hold are listed (stripsSeen)
 uniform vec4 uWedge;
 uniform sampler2D uPlace;
 out vec2 vUV;          // across the strip in pictures, up it 0 to 1
@@ -379,7 +414,7 @@ flat out vec4 vB;
 flat out vec4 vC;      // eye direction (x, z), the wind's lean, depth exponent
 const vec4 OFF = vec4(2.0, 2.0, 2.0, 1.0);
 void main() {
-  int s = gl_InstanceID, corner = gl_VertexID;
+  int s = int(aStrip), corner = gl_VertexID;
   ivec2 at = ivec2((s % ${PLACE_W}) * 4, s / ${PLACE_W});
   vec4 t0 = texelFetch(uPlace, at, 0);
   vec2 cn = vec2(corner == 1 || corner == 4 || corner == 5 ? 0.5 : -0.5, corner == 2 || corner == 3 || corner ==

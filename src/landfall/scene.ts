@@ -92,6 +92,7 @@ import {
   STRIP_OVERLAP,
   stripCount,
   stripProgram,
+  stripsSeen,
 } from './strips.ts';
 import { createTiles, DX as TILE_DX, type Tiles } from './tiles.ts';
 import { step } from './trail.ts';
@@ -345,6 +346,11 @@ export class Spine {
     return this.pictures && !this.off.has('grass pictures');
   }
   private counting = false as boolean;
+  private stripVao: WebGLVertexArrayObject | null = null;
+  private stripList: WebGLBuffer | null = null;
+  private stripKey = '';
+  private stripsListed = 0;
+  private tableFull = false as boolean; // said once
   private stripProg: Prog | undefined;
   private placeProg: Prog | undefined;
   fov = (60 * Math.PI) / 180; // vertical, radians
@@ -642,7 +648,7 @@ export class Spine {
       return program(this.gl, 'ground cache', s.vs, s.fs);
     });
     this.volumeProg = this.programs.get(`volume:${l.shape}`, () => {
-      const s = shaders.groundVolume(l, MEADOW_BEND + MEADOW + BLADE_LIGHT + VOLUME + STRIP_OVERLAP + GROUND_LAYER);
+      const s = shaders.groundVolume(MEADOW_BEND + MEADOW + BLADE_LIGHT + VOLUME + STRIP_OVERLAP + GROUND_LAYER);
       return program(this.gl, 'ground volume', s.vs, s.fs);
     });
     this.stripProg = this.programs.get(`strips:${l.shape}`, () => {
@@ -1532,6 +1538,26 @@ export class Spine {
       },
     );
   }
+  /** the strips this view can hold, listed when the view changes; how many */
+  private listStrips(): number {
+    const key = this.viewKey();
+    if (key === this.stripKey) return this.stripsListed;
+    const gl = this.gl;
+    const list = stripsSeen(this.groundWedge(), this.pxDetail(), this.meadow?.height[1] ?? 0, this.grassWedge[3]);
+    this.stripVao ??= gl.createVertexArray();
+    this.stripList ??= gl.createBuffer();
+    if (!this.stripVao || !this.stripList) throw new Error('strips: could not create their list (context lost?)');
+    gl.bindVertexArray(this.stripVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.stripList);
+    gl.bufferData(gl.ARRAY_BUFFER, list, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribIPointer(0, 1, gl.UNSIGNED_INT, 0, 0);
+    gl.vertexAttribDivisor(0, 1);
+    gl.bindVertexArray(null);
+    this.stripKey = key;
+    this.stripsListed = list.length;
+    return list.length;
+  }
   /** The strips, far to near, over the ground. */
   private drawStrips(): void {
     const gl = this.gl;
@@ -1550,11 +1576,14 @@ export class Spine {
     gl.disable(gl.CULL_FACE);
     gl.uniform4f(this.loc(p, 'uWedge'), ...this.grassWedge);
     gl.uniform1f(this.loc(p, 'uFinePx'), this.finestPx());
-    gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, stripCount());
+    const n = this.listStrips();
+    gl.bindVertexArray(this.stripVao);
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, n);
+    gl.bindVertexArray(null);
     gl.depthMask(true);
     gl.disable(gl.BLEND);
   }
-  /** The meadow's volume, marched once per pixel of a half-size target over the ground mesh (the ground's pass reads it back). */
+  /** The meadow's volume, marched or read from its pictures, once a pixel of a half-size target, at the places the ground's cache holds (the ground's pass reads it back). */
   private drawVolume(): void {
     const gl = this.gl;
     const p = this.volumeProg;
@@ -1563,15 +1592,20 @@ export class Spine {
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.volumeFbo);
     gl.viewport(0, 0, Math.ceil(this.canvas.width / 2), Math.ceil(this.canvas.height / 2));
     gl.disable(gl.BLEND);
-    gl.enable(gl.DEPTH_TEST);
-    gl.depthFunc(gl.LEQUAL);
-    gl.depthMask(true);
-    gl.clearDepth(1);
-    gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.disable(gl.DEPTH_TEST);
     this.textures.use(p);
-    this.drawMesh('the meadow volume: drawing the mesh');
+    const tn = Math.tan(this.fov / 2);
+    const tx = (tn * this.canvas.width) / Math.max(1, this.canvas.height);
+    const along = (name: string, v: readonly number[], by: number): void =>
+      gl.uniform3fv(
+        this.loc(p, name),
+        v.map((x) => x * by),
+      );
+    along('uFwd', this.basis.fwd, 1);
+    along('uAcross', this.basis.right, tx);
+    along('uUpward', this.basis.up, tn);
     gl.bindVertexArray(null);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
     this.last = 'drawing the frame';
   }
   /** the bearings of the ground the view sees (null: all round) */
@@ -1685,16 +1719,17 @@ export class Spine {
     const tListed = performance.now();
     // the blocks: each instance's (ring, i, j, subcell) has one; the pool full, earlier listings' blocks are evicted, least recently asked first; when this listing's own blocks, split
     // among the earlier ones' gaps, still leave no room, all are dropped and this listing's made again (said once)
-    const place = (): { draws: GrassDraw[]; all: number[]; bakes: GrassDraw[]; baked: number } | null => {
+    // whole: every block must fit (null when not); else those that don't are left out
+    const place = (whole: boolean): { draws: GrassDraw[]; all: number[]; bakes: GrassDraw[]; baked: number } | null => {
       this.bladePool.begin();
-      const keyAt = (k: number, at: number[], c: number): number =>
-        blockKey(k, at[c] as number, at[c + 1] as number, at[c + 2] as number);
+      const keyAt = (k: number, parts: number, at: number[], c: number): number =>
+        blockKey(k, at[c] as number, at[c + 1] as number, at[c + 2] as number, parts, at[c + 4] as number);
       // stamp every block this view uses first, so allocating its new ones never evicts one it still draws
       for (const { k, group } of lists)
-        for (let c = 0; c < group.at.length; c += PART_FLOATS) this.bladePool.touch(keyAt(k, group.at, c));
+        for (let c = 0; c < group.at.length; c += PART_FLOATS) this.bladePool.touch(keyAt(k, group.parts, group.at, c));
       const draws: GrassDraw[] = [];
       const all: number[] = [];
-      const fresh = new Map<number, { k: number; size: number; at: number[] }>(); // the blocks to bake, by ring and size
+      const fresh = new Map<number, { k: number; parts: number; size: number; at: number[] }>(); // the blocks to bake, by ring, size and parts
       let baked = 0;
       for (const { k, group } of lists) {
         const at = all.length / CELL_FLOATS;
@@ -1707,17 +1742,20 @@ export class Spine {
             number,
             number,
           ];
-          const blk = this.bladePool.block(keyAt(k, group.at, c), rows);
-          if (!blk) return null;
+          const blk = this.bladePool.block(keyAt(k, group.parts, group.at, c), rows);
+          if (!blk) {
+            if (whole) return null;
+            continue;
+          }
           all.push(i, j, sub, sine, blk.base, part);
           if (!blk.fresh) continue;
-          const bakeKey = k * 2 ** 32 + blk.size;
+          const bakeKey = (k * 32 + group.parts) * 2 ** 32 + blk.size;
           let f = fresh.get(bakeKey);
           if (!f) {
-            f = { k, size: blk.size, at: [] };
+            f = { k, parts: group.parts, size: blk.size, at: [] };
             fresh.set(bakeKey, f);
           }
-          f.at.push(i, j, sub, sine, blk.base, 0);
+          f.at.push(i, j, sub, sine, blk.base, part);
           baked += blk.size;
         }
         draws.push({ k, parts: group.parts, slots: group.tufts * 3, at, n: all.length / CELL_FLOATS - at });
@@ -1726,7 +1764,7 @@ export class Spine {
       for (const f of fresh.values()) {
         bakes.push({
           k: f.k,
-          parts: 1,
+          parts: f.parts,
           slots: f.size,
           at: all.length / CELL_FLOATS,
           n: f.at.length / CELL_FLOATS,
@@ -1735,15 +1773,25 @@ export class Spine {
       }
       return { draws, all, bakes, baked };
     };
-    let placed = place();
+    let placed = place(true);
     if (!placed) {
       note(
         `the blade table's pool (${this.bladePool.capacity} rows) cannot hold this view's blocks beside its own (the view needs more rows than fit): they are dropped and the view's blades baked again`,
       );
       this.bladePool.reset();
-      placed = place();
-      if (!placed)
-        throw new Error(`the view's blades need more than the blade table's ${this.bladePool.capacity} rows`);
+      placed = place(true);
+      if (!placed) {
+        // never stop for it: draw the blades that fit (the near rings are placed first), and say so
+        this.bladePool.reset();
+        placed = place(false);
+        if (!placed) throw new Error('the blade table took no blocks at all');
+        if (!this.tableFull)
+          problem(
+            'listing the blades (the far ones that did not fit are not drawn)',
+            new Error(`the view's blades need more than the blade table's ${this.bladePool.capacity} rows`),
+          );
+        this.tableFull = true;
+      }
     }
     const tPlaced = performance.now();
     const { draws, all, bakes } = placed;
@@ -1887,10 +1935,11 @@ const ringOf = (k: number): Ring | undefined => {
     band: [near, before, out[0] as number, out[1] as number],
   };
 };
-/** a subcell's name in the pool: its ring, the cell's world index and the subcell (the indices within 2^18 of zero, the subcell under 256, fewer than 16 rings) */
-const blockKey = (k: number, i: number, j: number, sub: number): number => {
-  const OFF = 262144;
+/** a block's name in the pool: its ring, the cell's world index, the subcell and which of its 1, 4 or 16 parts (the indices within 2^17 of zero, the subcell under 256, fewer than 16 rings: 53 bits, all a number holds) */
+const blockKey = (k: number, i: number, j: number, sub: number, parts: number, part: number): number => {
+  const OFF = 131072;
   if (Math.abs(i) >= OFF || Math.abs(j) >= OFF || sub >= 256 || k >= 16)
     throw new Error(`blade cell ${k}/${i}/${j}/${sub} is out of the blade pool's key range`);
-  return ((k * 2 * OFF + i + OFF) * 2 * OFF + j + OFF) * 256 + sub;
+  const which = (parts === 1 ? 0 : parts === 4 ? 1 : 5) + part;
+  return (((k * 2 * OFF + i + OFF) * 2 * OFF + j + OFF) * 256 + sub) * 32 + which;
 };
