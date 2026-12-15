@@ -769,12 +769,8 @@ function boot(): void {
         }
         // each part left out in turn, at the meadow's widest view and at 5°:
         // the frame's cost by part where it is drawn every day and where it is dearest
-        // the third word, when given, is where the volume is marched for that stage
-        // (Shawn, 2026-12-15: compare half and full in one run); the others keep the page's own
-        const leftOut: [string, FramePart[], ('half' | 'full')?][] = [
+        const leftOut: [string, FramePart[]][] = [
           ['everything', []],
-          ['everything, the volume at half size', [], 'half'],
-          ['everything, the volume at full size', [], 'full'],
           ['without the blades', ['blades']],
           ["without the blades' pixels (their vertices still run)", ['blade pixels']],
           ['without the volume', ['volume']],
@@ -783,12 +779,10 @@ function boot(): void {
           ['without blades, volume, rocks and water', ['blades', 'volume', 'rocks', 'water']],
         ];
         for (const fov of [60, 5])
-          for (const [name, off, volume] of leftOut) {
+          for (const [name, off] of leftOut) {
             say(`${fov}° ${name}`);
             spine.off.clear();
             for (const o of off) spine.off.add(o);
-            const pageVolume = spine.volume;
-            if (volume) spine.volume = volume;
             try {
               await stage(
                 `zoom ${fov}° ${name}`,
@@ -798,7 +792,6 @@ function boot(): void {
               );
             } finally {
               spine.off.clear();
-              spine.volume = pageVolume;
             }
           }
       }
@@ -1034,12 +1027,6 @@ function boot(): void {
     'Runs a fixed tour of about 55 s: every view, five zooms, the tightest zoom with each part left out, two full ' +
       'turns, a day, a handle drag. Leave the page alone while it runs; then Copy report.',
   );
-  const volumeBtn = el('button', 'btn', `Meadow volume: ${spine.volume}`);
-  volumeBtn.type = 'button';
-  volumeBtn.onclick = () => {
-    spine.volume = spine.volume === 'half' ? 'full' : 'half';
-    volumeBtn.textContent = `Meadow volume: ${spine.volume}`;
-  };
   const benchBtn = el('button', 'btn', 'Run benchmark');
   benchBtn.type = 'button';
   benchBtn.onclick = () => {
@@ -1101,11 +1088,6 @@ function boot(): void {
       'Debug',
       row('Report', shell.copyBtn),
       para('Copies the build, the device, the view and the messages to the clipboard.'),
-      row('Volume', volumeBtn),
-      para(
-        "Half marches the meadow's volume at half size each way (#volume=half, the default); " +
-          'full marches it a pixel (#volume=full).',
-      ),
       row('Benchmark', benchBtn),
       benchLine,
       dragLine,
@@ -1209,10 +1191,6 @@ function boot(): void {
   else problem('the scene has no views', new Error('the eye looks north at its default'));
   const asked = viewOfAddress(hash, { fov: [MAX_ZOOM, WIDEST] });
   for (const m of asked.mistakes) note(m);
-  if (asked.volume !== undefined) {
-    spine.volume = asked.volume;
-    volumeBtn.textContent = `Meadow volume: ${spine.volume}`;
-  }
   if (asked.pan !== undefined || asked.tilt !== undefined || asked.fov !== undefined)
     look({
       yaw: asked.pan ?? view.yaw,

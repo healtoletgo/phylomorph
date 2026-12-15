@@ -344,7 +344,6 @@ export const ground = (l: Lowered, meadow: string) => ({
 in vec2 vP; in float vH; out vec4 o;
 uniform highp sampler2D uG0, uG1, uG2, uG3;   // the ground's fixed work for this view (groundCache): a texel a pixel
 uniform highp sampler2D uVolC, uVolD;   // the half-size volume (groundVolume): colour, and the depth it has (0: none)
-uniform float uVolHalf;                  // 1: read the volume from the half-size pass; 0: march it here
 void main() {
   ivec2 at = ivec2(gl_FragCoord.xy);
   // an edge pixel (the ground covers some of its samples, not its centre, where the cache was made):
@@ -367,11 +366,11 @@ void main() {
   float clumpK = 1.0;
   vec4 vol = vec4(0.0, 0.0, 0.0, 1.0);
   float dd = abs(dFdx(dist)) + abs(dFdy(dist));   // (outside any branch: the upsample's tolerance)
-  // the blades' volume, marched from the pixel's own footprint, already lit: in place (volume=full), or read from
+  // the blades' volume, marched from the pixel's own footprint, already lit: read from
   // the half-size pass (groundVolume), its four nearest samples weighted by how near they are on screen and in depth
   if (mc > 0.01) {
     bool done = false;
-    if (uVolHalf > 0.5) {
+    {
       ivec2 hs = textureSize(uVolD, 0);
       vec2 hp = gl_FragCoord.xy * 0.5 - 0.5;
       ivec2 b = ivec2(floor(hp));

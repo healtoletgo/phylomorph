@@ -273,7 +273,7 @@ export class Spine {
   /** the ground's fixed work for the view (shaders.groundCache): four textures a texel a pixel and their depth, made when groundKey changes */
   private groundCacheProg: Prog | undefined;
   private readonly groundFbo: WebGLFramebuffer;
-  /** the meadow's volume at half size (shaders.groundVolume): colour and depth textures and a depth of their own, drawn each frame when volume is 'half' */
+  /** the meadow's volume at half size (shaders.groundVolume): colour and depth textures and a depth of their own, drawn each frame */
   private volumeProg: Prog | undefined;
   private readonly volumeFbo: WebGLFramebuffer;
   private volumeTex: WebGLTexture[] = [];
@@ -298,8 +298,6 @@ export class Spine {
   }
   /** parts of the frame left out, to time what each costs (the benchmark's stages): the geometry blades, the rocks, the meadow's volume */
   off = new Set<FramePart>();
-  /** where the meadow's volume is marched: 'half' in its own pass at half the ground's size each way, read back by depth (a third of the cost); 'full' in the ground's own pass, a march a pixel */
-  volume: 'half' | 'full' = 'half';
   fov = (60 * Math.PI) / 180; // vertical, radians
   /** the density detail is chosen at, as a share of the canvas's (Shawn, 2026-12-15: the grass chosen at 2x always): a phone's sharp 3x canvas at rest draws the same blades,
    * bands and fades as its 2x canvas while moving, only with finer pixels, so coming to rest changes no colour. 1: the canvas's own */
@@ -1079,7 +1077,7 @@ export class Spine {
     this.writeFrame();
     if (!this.off.has('blades')) this.listGrass();
     this.cacheGround();
-    const halfVolume = this.volume === 'half' && !this.off.has('volume') && this.meadow !== undefined;
+    const halfVolume = !this.off.has('volume') && this.meadow !== undefined;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clearColor(0, 0, 0, 1);
@@ -1112,7 +1110,6 @@ export class Spine {
     this.last = 'the ground: binding its textures and program';
     gl.disable(gl.BLEND);
     this.textures.use(this.groundProg);
-    gl.uniform1f(this.loc(this.groundProg, 'uVolHalf'), halfVolume ? 1 : 0);
     this.drawMesh('the ground: drawing its mesh');
     this.last = 'the ground: after its draw';
     gl.bindVertexArray(null);
