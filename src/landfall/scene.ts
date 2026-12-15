@@ -1376,6 +1376,12 @@ export class Spine {
     // among the earlier ones' gaps, still leave no room, all are dropped and this listing's made again (said once)
     const place = (): { draws: GrassDraw[]; all: number[]; fresh: number[]; baked: number } | null => {
       this.bladePool.begin();
+      // stamp every block this view uses first, so allocating its new ones never evicts one it still draws
+      for (const l of lists)
+        for (let c = 0; c < l.ij.length / 4; c++)
+          this.bladePool.touch(
+            blockKey(l.k, l.ij[4 * c] as number, l.ij[4 * c + 1] as number, l.ij[4 * c + 2] as number),
+          );
       const draws: GrassDraw[] = [];
       const all: number[] = [];
       const fresh: number[] = [];
@@ -1405,7 +1411,7 @@ export class Spine {
     let placed = place();
     if (!placed) {
       note(
-        `the blade table's pool (${this.bladePool.capacity} rows) is full of this view's own blocks: they are dropped and the view's blades baked again`,
+        `the blade table's pool (${this.bladePool.capacity} rows) cannot hold this view's blocks beside its own (the view needs more rows than fit): they are dropped and the view's blades baked again`,
       );
       this.bladePool.reset();
       placed = place();
