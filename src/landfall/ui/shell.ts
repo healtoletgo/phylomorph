@@ -75,8 +75,11 @@ function deployWatch(built: string, isNewer: () => boolean, set: (deploying: boo
   const RUNS = 'https://api.github.com/repos/healtoletgo/phylomorph/actions/workflows/pages.yml/runs?per_page=1';
   let etag = '';
   let nextDeploy = 0; // performance.now() before which no request is made
+  // only the published page has a deploy to watch: a local copy (the smoke, a dev server) never asks GitHub
+  const published = location.hostname.endsWith('github.io');
+  if (!published) note(`deploy status: not watched here (${location.hostname || 'a file'} is not the published page)`);
   return async (force = false) => {
-    if (document.hidden || isNewer() || (!force && performance.now() < nextDeploy)) return;
+    if (!published || document.hidden || isNewer() || (!force && performance.now() < nextDeploy)) return;
     nextDeploy = performance.now() + 60000;
     try {
       const res = await fetch(RUNS, {
